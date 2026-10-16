@@ -1,0 +1,2 @@
+# git 훅은 Windows에서도 LF여야 sh가 실행한다
+.githooks/* text eol=lf

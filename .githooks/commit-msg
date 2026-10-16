@@ -1,0 +1,30 @@
+#!/bin/sh
+# 커밋 메시지 형식 검사. 규칙: docs/conventions/jira.md "이름 규칙"
+#   phase 브랜치(001-signup/u1): S001-U1-T010 feat: 설명
+#   그 외 브랜치:                feat: 설명
+
+msg=$(head -n 1 "$1")
+labels='feat|fix|chore|refactor|test|docs'
+
+case "$msg" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *) exit 0 ;;
+esac
+
+branch=$(git symbolic-ref --short -q HEAD)
+phase=$(printf '%s' "$branch" | sed -nE 's#^([0-9]{3})-[^/]+/([up])([0-9]+)$#S\1-\2\3#p' | tr 'up' 'UP')
+
+if [ -n "$phase" ]; then
+  printf '%s' "$msg" | grep -qE "^$phase-T[0-9]{3} ($labels): .+" && exit 0
+  expected="$phase-T010 feat: 설명  (T010은 이번에 끝낸 tasks.md 체크박스 ID)"
+else
+  printf '%s' "$msg" | grep -qE "^($labels): .+" && exit 0
+  expected="feat: 설명"
+fi
+
+echo "커밋 메시지 형식이 맞지 않습니다." >&2
+echo "  브랜치: ${branch:-(detached)}" >&2
+echo "  입력:   $msg" >&2
+echo "  형식:   $expected" >&2
+echo "  label:  feat, fix, chore, refactor, test, docs" >&2
+echo "  규칙:   docs/conventions/jira.md 의 '이름 규칙'" >&2
+exit 1
