@@ -20,6 +20,20 @@ allprojects {
     }
 }
 
+// 모든 모듈에 ktlint와 Android lint를 건다. 규칙은 .editorconfig, lint.xml(상위 폴더에서 자동 탐색)에 있다.
+val ktlintVersion = libs.versions.ktlint.get()
+
+subprojects {
+    apply(plugin = "org.jlleitschuh.gradle.ktlint")
+    extensions.configure<org.jlleitschuh.gradle.ktlint.KtlintExtension> {
+        version.set(ktlintVersion)
+    }
+    // 순수 JVM 모듈도 ./gradlew lint 대상에 넣는다.
+    pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
+        apply(plugin = "com.android.lint")
+    }
+}
+
 // feature 모듈은 core:domain port와 core:designsystem만 쓴다.
 // Retrofit·OkHttp·Room을 직접 쓰거나 core:data·다른 feature 모듈을 참조하면 빌드를 실패시킨다.
 val forbiddenFeatureGroups = setOf("com.squareup.retrofit2", "com.squareup.okhttp3", "androidx.room")
