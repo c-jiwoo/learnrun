@@ -63,6 +63,7 @@ class FakePermissionStateProvider(
             os = os.copy(locationCanRequest = canRequest)
             state.value = state.value.copy(locationCanRequest = canRequest)
         }
+        if (action == PermissionAction.ShowBatteryGuide) state.value = state.value.copy(batteryGuideSeen = true)
         return refresh()
     }
 

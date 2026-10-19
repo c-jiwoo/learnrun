@@ -215,6 +215,38 @@ class AndroidPermissionStateProviderTest {
             assertEquals(PermissionAction.OpenAppSettings, provider.openSettings())
         }
 
+    // US3: 배터리 안내를 보거나 건너뛰면 본 것으로 저장하고, 새 provider(앱 재시작)도 이어받는다.
+    @Test
+    fun `배터리 안내를 마치면 batteryGuideSeen을 저장하고 더 할 action이 없다`() =
+        runTest {
+            grant(FINE, BACKGROUND, ACTIVITY, NOTIFICATION)
+            val provider = provider(backgroundScope)
+            assertEquals(PermissionAction.ShowBatteryGuide, provider.requestNext())
+
+            val state = provider.onActionResult(PermissionAction.ShowBatteryGuide)
+
+            assertTrue(state.batteryGuideSeen)
+            assertTrue(stored()!!.batteryGuideSeen)
+            assertEquals(null, provider.requestNext())
+            assertTrue(provider(backgroundScope).refresh().batteryGuideSeen)
+        }
+
+    @Test
+    fun `배터리 안내 저장이 실패하면 다음 refresh에서 다시 쓴다`() =
+        runTest {
+            grant(FINE, BACKGROUND, ACTIVITY, NOTIFICATION)
+            val provider = provider(backgroundScope)
+            provider.refresh()
+            account.failOn("permission_states", "UPDATE", "NEW.battery_guide_seen <> OLD.battery_guide_seen")
+
+            assertTrue(provider.onActionResult(PermissionAction.ShowBatteryGuide).batteryGuideSeen)
+            assertFalse(stored()!!.batteryGuideSeen)
+
+            account.clearFailures("permission_states", "UPDATE")
+            assertTrue(provider.refresh().batteryGuideSeen)
+            assertTrue(stored()!!.batteryGuideSeen)
+        }
+
     @Test
     fun `진행 상태는 호출하는 쪽이 넘기고 provider는 기억하지 않는다`() =
         runTest {

@@ -116,7 +116,10 @@ class AndroidPermissionStateProvider(
                 notificationApplicable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
                 observedAt = clock.now(),
             )
-        val next = save(observed) ?: observed
+        val saved = save(observed)
+        // 배터리 안내는 한 번 보면 끝이다. 앞서 DB에 못 썼으면 여기서 다시 쓰고, 그래도 실패하면 메모리 true를 남긴다.
+        if (saved != null && observed.batteryGuideSeen && !saved.batteryGuideSeen) writeBatteryGuideSeen(saved)
+        val next = saved?.let { if (observed.batteryGuideSeen) it.copy(batteryGuideSeen = true) else it } ?: observed
         state.value = next
         if (previous != null && next.location < previous.location) {
             revocations.tryEmit(LocationRevocation(previous.location, next.location, next.observedAt))
@@ -144,10 +147,28 @@ class AndroidPermissionStateProvider(
                 val base = state.value ?: refreshLocked()
                 state.value = base.copy(locationCanRequest = canRequest)
             }
+            if (action == PermissionAction.ShowBatteryGuide) markBatteryGuideSeen()
             refreshLocked()
         }
 
     override fun openSettings(): PermissionAction = PermissionAction.OpenAppSettings
+
+    // 배터리 안내를 봤거나 건너뛴 것을 남긴다(US3). 메모리에 true를 두면 뒤따르는 refreshLocked가 DB에 쓴다.
+    private suspend fun markBatteryGuideSeen() {
+        val base = state.value ?: refreshLocked()
+        state.value = base.copy(batteryGuideSeen = true)
+    }
+
+    // refresh의 saveObserved는 battery_guide_seen 열을 건드리지 않으므로 따로 쓴다.
+    private suspend fun writeBatteryGuideSeen(stored: PermissionState) {
+        try {
+            databases.currentOrNull()?.permissionStateDao()?.markBatteryGuideSeen(stored.toEntity().deviceId)
+        } catch (_: SQLiteException) {
+            // 메모리 값은 남아 있고 다음 refresh에서 다시 쓴다.
+        } catch (_: IllegalStateException) {
+            // 쓰는 사이 로그아웃으로 DB가 닫혔다.
+        }
+    }
 
     private fun granted(permission: String): Boolean = appContext.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 

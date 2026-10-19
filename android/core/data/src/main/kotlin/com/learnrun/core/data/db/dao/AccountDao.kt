@@ -124,6 +124,9 @@ interface PermissionStateDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(state: PermissionStateEntity): Long
 
+    @Query("UPDATE permission_states SET battery_guide_seen = 1 WHERE device_id = :deviceId")
+    suspend fun markBatteryGuideSeen(deviceId: String): Int
+
     /**
      * OS에서 읽은 권한 열만 쓰고 저장된 행을 돌려준다. battery_guide_seen은 배터리 안내(US3)가 따로 쓰므로 행이 있으면 건드리지 않는다.
      */
