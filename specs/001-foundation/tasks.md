@@ -1,3 +1,5 @@
+Epic: S15P31E104-82
+
 # Tasks: 기반 — 계정·권한·동의·공통 도메인 모델
 
 **Input**: `specs/001-foundation/`의 spec.md, plan.md, research.md, data-model.md, contracts/(openapi.yaml, android-interfaces.md), quickstart.md
@@ -17,30 +19,30 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-83)
 
 **목적**: 모노레포 전체(android·server·shared)를 만들고 로컬과 CI에서 lint·test를 돌릴 수 있게 한다. 002~012의 Setup은 자기 feature 모듈만 추가하고 이 phase를 전제로 한다.
 
-- [ ] T001 Android Gradle 프로젝트 뼈대를 만든다: Gradle wrapper, `settings.gradle.kts`(`:app`, `:wear`, `:core:domain`, `:core:data`, `:core:designsystem`, `:core:fixtures`, `:feature:foundation` include), 루트 `build.gradle.kts` (android/settings.gradle.kts, android/build.gradle.kts, android/gradlew, android/gradlew.bat, android/gradle/wrapper/)
-- [ ] T002 version catalog에 Kotlin 2.2.20, AGP, Compose BOM, Compose for Wear OS, Hilt, Coroutines, Room, WorkManager, Retrofit, OkHttp, kotlinx.serialization, Credential Manager, JUnit5, Turbine, Robolectric 버전을 고정하고 dependency locking을 켠다 (android/gradle/libs.versions.toml, android/gradle.properties)
-- [ ] T003 [P] `core/domain` 순수 Kotlin JVM 모듈을 만든다. Android·Room·Retrofit 의존성 없이 JUnit5·coroutines-test·Turbine만 둔다 (android/core/domain/build.gradle.kts)
-- [ ] T004 [P] `core/data` Android library 모듈을 만든다. minSdk 28, compileSdk 37, JVM 17, core library desugaring, Room schema export, `fake`/`server` product flavor를 설정한다 (android/core/data/build.gradle.kts)
-- [ ] T005 [P] `core/designsystem`(Compose), `core/fixtures`(debug/test 전용 소비) 모듈을 만든다 (android/core/designsystem/build.gradle.kts, android/core/fixtures/build.gradle.kts)
-- [ ] T006 [P] phone 앱 모듈을 만든다. `fake`/`server` flavor로 `fakeDebug`·`serverDebug` variant를 구성하고 Hilt Application·MainActivity를 둔다 (android/app/build.gradle.kts, android/app/src/main/AndroidManifest.xml, android/app/src/main/kotlin/com/learnrun/app/LearnRunApplication.kt, android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt)
-- [ ] T007 [P] Wear OS 앱 모듈을 만든다(minSdk 30, Compose for Wear OS, `core:domain`·`core:data` 의존) (android/wear/build.gradle.kts, android/wear/src/main/AndroidManifest.xml, android/wear/src/main/kotlin/com/learnrun/wear/WearApplication.kt)
-- [ ] T008 [P] `feature/foundation` 모듈을 만들고 `core:domain`·`core:designsystem`만 의존하게 한다. feature에서 Retrofit·DAO와 다른 feature 모듈을 직접 참조하지 못하게 의존성을 막는다 (android/feature/foundation/build.gradle.kts)
-- [ ] T009 [P] Android ktlint·Android lint 설정을 넣고 `./gradlew lint ktlintCheck`가 전 모듈에서 돌게 한다 (android/.editorconfig, android/lint.xml, android/build.gradle.kts)
-- [ ] T010 서버 Spring Boot 3.5.16 프로젝트를 만든다: Gradle wrapper, Kotlin 2.2.20 plugin, JDK 21 toolchain, Spring MVC·Security·Data JPA·Flyway·Jackson Kotlin, JUnit5·Testcontainers, `local` profile 환경 변수 바인딩 (server/settings.gradle.kts, server/build.gradle.kts, server/gradlew, server/src/main/kotlin/com/learnrun/LearnRunServerApplication.kt, server/src/main/resources/application.yml, server/src/main/resources/application-local.yml)
-- [ ] T011 [P] PostgreSQL 16 개발 환경을 healthcheck와 함께 정의한다 (server/compose.yaml)
-- [ ] T012 [P] 서버 ktlint 설정을 넣고 `./gradlew ktlintCheck test`가 돌게 한다 (server/.editorconfig, server/build.gradle.kts)
-- [ ] T013 [P] `shared/` 폴더를 만들고 코치 규칙 원본 초기본을 둔다: `version`, `displayName=코치`, `speechLevel=HAEYO`, `maxSentencesPerUtterance=1`, `maxSpeechDurationMs=3000`, `textWarningLength=20`, `forbiddenExpressions`, `safeStopPhrase=멈추고 쉬어요` (shared/coach/coach-rules.json)
-- [ ] T014 GitLab CI에서 Android `lint`·`ktlintCheck`·`:core:domain:test`·`:core:data:testFakeDebugUnitTest`·`:core:fixtures:test`, 서버 `ktlintCheck`·`test`(Docker 서비스로 Testcontainers)를 돌린다 (.gitlab-ci.yml)
+- [x] T001 Android Gradle 프로젝트 뼈대를 만든다: Gradle wrapper, `settings.gradle.kts`(`:app`, `:wear`, `:core:domain`, `:core:data`, `:core:designsystem`, `:core:fixtures`, `:feature:foundation` include), 루트 `build.gradle.kts` (android/settings.gradle.kts, android/build.gradle.kts, android/gradlew, android/gradlew.bat, android/gradle/wrapper/)
+- [x] T002 version catalog에 Kotlin 2.2.20, AGP, Compose BOM, Compose for Wear OS, Hilt, Coroutines, Room, WorkManager, Retrofit, OkHttp, kotlinx.serialization, Credential Manager, JUnit5, Turbine, Robolectric 버전을 고정하고 dependency locking을 켠다 (android/gradle/libs.versions.toml, android/gradle.properties)
+- [x] T003 [P] `core/domain` 순수 Kotlin JVM 모듈을 만든다. Android·Room·Retrofit 의존성 없이 JUnit5·coroutines-test·Turbine만 둔다 (android/core/domain/build.gradle.kts)
+- [x] T004 [P] `core/data` Android library 모듈을 만든다. minSdk 28, compileSdk 37, JVM 17, core library desugaring, Room schema export, `fake`/`server` product flavor를 설정한다 (android/core/data/build.gradle.kts)
+- [x] T005 [P] `core/designsystem`(Compose), `core/fixtures`(debug/test 전용 소비) 모듈을 만든다 (android/core/designsystem/build.gradle.kts, android/core/fixtures/build.gradle.kts)
+- [x] T006 [P] phone 앱 모듈을 만든다. `fake`/`server` flavor로 `fakeDebug`·`serverDebug` variant를 구성하고 Hilt Application·MainActivity를 둔다 (android/app/build.gradle.kts, android/app/src/main/AndroidManifest.xml, android/app/src/main/kotlin/com/learnrun/app/LearnRunApplication.kt, android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt)
+- [x] T007 [P] Wear OS 앱 모듈을 만든다(minSdk 30, Compose for Wear OS, `core:domain`·`core:data` 의존) (android/wear/build.gradle.kts, android/wear/src/main/AndroidManifest.xml, android/wear/src/main/kotlin/com/learnrun/wear/WearApplication.kt)
+- [x] T008 [P] `feature/foundation` 모듈을 만들고 `core:domain`·`core:designsystem`만 의존하게 한다. feature에서 Retrofit·DAO와 다른 feature 모듈을 직접 참조하지 못하게 의존성을 막는다 (android/feature/foundation/build.gradle.kts)
+- [x] T009 [P] Android ktlint·Android lint 설정을 넣고 `./gradlew lint ktlintCheck`가 전 모듈에서 돌게 한다 (android/.editorconfig, android/lint.xml, android/build.gradle.kts)
+- [x] T010 서버 Spring Boot 3.5.16 프로젝트를 만든다: Gradle wrapper, Kotlin 2.2.20 plugin, JDK 21 toolchain, Spring MVC·Security·Data JPA·Flyway·Jackson Kotlin, JUnit5·Testcontainers, `local` profile 환경 변수 바인딩 (server/settings.gradle.kts, server/build.gradle.kts, server/gradlew, server/src/main/kotlin/com/learnrun/LearnRunServerApplication.kt, server/src/main/resources/application.yml, server/src/main/resources/application-local.yml)
+- [x] T011 [P] PostgreSQL 16 개발 환경을 healthcheck와 함께 정의한다 (server/compose.yaml)
+- [x] T012 [P] 서버 ktlint 설정을 넣고 `./gradlew ktlintCheck test`가 돌게 한다 (server/.editorconfig, server/build.gradle.kts)
+- [x] T013 [P] `shared/` 폴더를 만들고 코치 규칙 원본 초기본을 둔다: `version`, `displayName=코치`, `speechLevel=HAEYO`, `maxSentencesPerUtterance=1`, `maxSpeechDurationMs=3000`, `textWarningLength=20`, `forbiddenExpressions`, `safeStopPhrase=멈추고 쉬어요` (shared/coach/coach-rules.json)
+- [x] T014 GitLab CI에서 Android `lint`·`ktlintCheck`·`:core:domain:test`·`:core:data:testFakeDebugUnitTest`·`:core:fixtures:test`, 서버 `ktlintCheck`·`test`(Docker 서비스로 Testcontainers)를 돌린다 (.gitlab-ci.yml)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 CI가 초록이다. `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-84)
 
 **목적**: 002~014가 기다리는 공통 계약 1.1.0을 코드로 만든다. 도메인 모델·port, 코치 문구 검사기, Room·outbox·SyncCoordinator, 인증 클라이언트, fake API, 샘플 fixture, 앱 내비게이션 뼈대·시각 표시, 서버 공통 계층·도메인 이벤트·동의 문구·기반 상태 동기화다.
 
@@ -145,7 +147,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 계정을 만들고 어디서든 내 기록을 이어 본다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 계정을 만들고 어디서든 내 기록을 이어 본다 (Priority: P1) 🎯 MVP (S15P31E104-85)
 
 **Goal**: Google 계정으로 가입·로그인·로그아웃·계정 삭제를 하고, 재설치 뒤 같은 계정으로 닉네임·목표·스테이지·기록을 그대로 본다.
 
@@ -177,7 +179,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 왜 권한이 필요한지 알고 허용한다 (Priority: P1)
+## Phase 4: User Story 2 - 왜 권한이 필요한지 알고 허용한다 (Priority: P1) (S15P31E104-86)
 
 **Goal**: 권한 설명 → 위치(사용 중) → 위치(항상) → 동작·피트니스 → 알림 순서로 요청하고, 결과를 권한 상태로 유지해 다른 spec이 읽게 한다.
 
@@ -200,7 +202,7 @@
 
 ---
 
-## Phase 5: User Story 4 - 모든 기능에서 같은 사용자 데이터를 쓴다 (Priority: P1)
+## Phase 5: User Story 4 - 모든 기능에서 같은 사용자 데이터를 쓴다 (Priority: P1) (S15P31E104-87)
 
 **Goal**: 오프라인에서 저장한 기록이 연결 뒤 자동으로 서버에 반영되고, 여러 기기의 기록을 잃지 않고 합치며, 시작 조건과 확정 결과를 바꾸지 않는다.
 
@@ -227,7 +229,7 @@
 
 ---
 
-## Phase 6: User Story 5 - 가입할 때 건강 정보가 어디에 쓰이는지 알고 동의한다 (Priority: P1)
+## Phase 6: User Story 5 - 가입할 때 건강 정보가 어디에 쓰이는지 알고 동의한다 (Priority: P1) (S15P31E104-88)
 
 **Goal**: 동의 항목별로 문구 버전·동의·철회 시각을 남기고, 철회·재동의·문구 변경을 처리하며, 서버가 동의 이력으로 외부 전송 허용 여부를 최종 판단한다.
 
@@ -252,7 +254,7 @@
 
 ---
 
-## Phase 7: User Story 3 - 배터리 절전 때문에 기록이 끊기지 않게 한다 (Priority: P2)
+## Phase 7: User Story 3 - 배터리 절전 때문에 기록이 끊기지 않게 한다 (Priority: P2) (S15P31E104-89)
 
 **Goal**: 배터리 최적화 제외와 제조사별 절전 예외 설정을 안내하고, 건너뛰어도 설정에서 다시 볼 수 있게 한다.
 
@@ -266,7 +268,7 @@
 
 ---
 
-## Phase 8: User Story 6 - 어디서든 같은 코치가 말을 건다 (Priority: P3)
+## Phase 8: User Story 6 - 어디서든 같은 코치가 말을 건다 (Priority: P3) (S15P31E104-90)
 
 **Goal**: Foundational에서 만든 `CoachPhraseRuleChecker`·`PhraseRegistry`·`checkCoachPhrases`에 더해, 서버도 같은 규칙 파일을 읽고 안전 문구 규칙이 실제 기록에서 지켜지는지 확인한다.
 
@@ -280,7 +282,7 @@
 
 ---
 
-## Phase 9: Polish & Cross-Cutting Concerns
+## Phase 9: Polish & Cross-Cutting Concerns (S15P31E104-91)
 
 **목적**: 여러 Story에 걸친 보안·성능 검증과 quickstart 전체 확인.
 

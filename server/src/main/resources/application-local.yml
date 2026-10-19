@@ -1,0 +1,14 @@
+# 로컬 개발용. 값은 quickstart.md 2절의 환경 변수로 넣는다.
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+
+learnrun:
+  google:
+    client-ids: ${LEARNRUN_GOOGLE_CLIENT_IDS}
+  jwt:
+    signing-key: ${LEARNRUN_JWT_SIGNING_KEY}
+  feedback:
+    provider: ${LEARNRUN_FEEDBACK_PROVIDER:fake}

@@ -1,0 +1,25 @@
+# API base는 /api/v1이다. server.servlet.context-path는 쓰지 않고 컨트롤러 @RequestMapping("/api/v1/...")에 붙인다.
+server:
+  port: 8080
+
+spring:
+  application:
+    name: learnrun-server
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    time-zone: UTC
+
+# 비밀값은 환경 변수로만 받는다. 값은 프로필별 파일에서 바인딩한다.
+learnrun:
+  feedback:
+    provider: fake
