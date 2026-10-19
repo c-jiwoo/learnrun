@@ -15,6 +15,7 @@ android {
 
     defaultConfig {
         minSdk = 28
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -96,4 +97,9 @@ dependencies {
     testImplementation(libs.room.testing)
     testImplementation(libs.work.testing)
     testImplementation(libs.okhttp.mockwebserver)
+
+    // Room migration 테스트(MigrationTestHelper). schemas/는 Room plugin이 androidTest assets로 넣는다.
+    androidTestImplementation(libs.room.testing)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
 }
