@@ -1,35 +1,55 @@
-# Specification Quality Checklist: 스테이지·유닛 진행
+# Specification Quality Checklist: 스테이지 진행과 달리기 선택
 
-**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Purpose**: 명세 완성도와 구현 전 확인할 사항을 점검한다.
 **Created**: 2026-10-16
+**Updated**: 2026-10-19
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
-- [x] No implementation details (languages, frameworks, APIs)
-- [x] Focused on user value and business needs
-- [x] Written for non-technical stakeholders
-- [x] All mandatory sections completed
+- [x] 구현 기술을 지정하지 않는다.
+- [x] 사용자 가치와 동작을 중심으로 작성했다.
+- [x] 운동 목표·현재 단계·이번 달리기 단계·도전을 설명했다.
+- [x] 필수 항목을 작성했다.
 
 ## Requirement Completeness
 
-- [x] No [NEEDS CLARIFICATION] markers remain
-- [x] Requirements are testable and unambiguous
-- [x] Success criteria are measurable
-- [x] Success criteria are technology-agnostic (no implementation details)
-- [x] All acceptance scenarios are defined
-- [x] Edge cases are identified
-- [x] Scope is clearly bounded
-- [x] Dependencies and assumptions identified
+- [x] 유닛 번호·4주 훈련 묶음·유닛 내 주차를 제거했다.
+- [x] 낮은 단계 선택은 이번 달리기에만 적용하며 현재 단계를 유지한다.
+- [x] 회차와 관계없이 기록 도전을 선택할 수 있다.
+- [x] 도전 목표는 현재 바로 다음 단계의 기본 목표다.
+- [x] 두 번째에 통과하면 세 번째는 승급한 단계 기준이다.
+- [x] 실패·목표 미달·낮은 단계 선택·횟수 미달로 자동 강등하지 않는다.
+- [x] 승급 후 남은 회차의 기본 종류와 목표 갱신을 설명했다.
+- [x] 추가 달리기·인터벌 변경·지연·중복 판정·주 경계를 다뤘다.
+- [x] 007과 동일하게 기본 배치와 관계없이 기록 유지 선택 시 인터벌을 허용하고, 기록 도전 선택 상태에서는 인터벌을 적용하지 않는다.
+- [x] 마지막 기록 도전 회차도 기록 유지로 변경하면 인터벌을 선택할 수 있고, 다시 기록 도전을 선택하면 인터벌 선택과 구성을 해제한다.
+- [x] 인터벌 취소 후 일반 기록 도전으로의 시작 전 전환을 004·007에 명시했다.
+- [x] 인터벌은 007의 완료 조건을 사용하고 기록 유지 1회로 인정하며 자체 통과로 승급하지 않는다.
+- [x] 성과 기준을 측정 가능한 결과로 적었다.
+- [x] 사용자 확정 사항과 가정·초안 값을 구분했다.
+- [ ] 모든 운동 목표의 최고 단계 규칙이 확정됐다.
+- [ ] 연관 명세와 변경된 규칙이 일치한다.
 
 ## Feature Readiness
 
-- [x] All functional requirements have clear acceptance criteria
-- [x] User scenarios cover primary flows
-- [x] Feature meets measurable outcomes defined in Success Criteria
-- [x] No implementation details leak into specification
+- [x] 네 가지 변경에 대한 사용자 시나리오와 확인 방법이 있다.
+- [x] 개별 기록 도전 결과로 승급을 설명한다.
+- [x] 현재 6단계에서 5단계로 달려도 현재 단계를 유지하는 사례가 있다.
+- [ ] 연관 명세 정합성 확인을 마쳐 구현 기준으로 사용할 수 있다.
 
 ## Notes
 
-- 기능 명세의 범위(시간 1~2분, 거리 0.2~0.5km, 기록 1~2분) 안에서 증가분 초안 값을 골랐고, 체중 줄이기 축의 증가 규칙·인터벌 비율·윗 스테이지 도전 기준·"다시 하기" 해석은 명세에 없어 초안으로 정해 Assumptions에 적었다. 점수·통과(009)와 XP(012)는 읽기만 하고 다시 계산하지 않는다(FR-011, FR-016).
-- `/speckit-clarify`에서 먼저 확인할 것: (1) 윗 스테이지 도전의 대상이 "다음 주 스테이지보다 한 칸 위"(N+2)가 맞는지, 통과 시 어느 단계로 올리는지(FR-020·FR-021), (2) "다시 하기"가 같은 주 안의 재도전까지 뜻하는지(FR-015), (3) 첫 스테이지 주를 확정한 날이 속한 주로 시작할지 다음 주 월요일로 할지(FR-005).
+- 최신 dev의 목표 범위(시간 1~120분, 거리 100m~42.195km, 기록 줄이기 최저 1초)를 반영했다. 수치는 초안이며 더 어려운 목표가 없으면 최고 단계로 처리한다.
+- 운동 목표·목표 값 변경은 다음 주 월요일 적용으로 가정했다. 유닛 제거에 따른 대체 시점이며 사용자 확정 사항과 구분했다.
+- 001의 상태·기록 항목, 002의 변경 시점, 009의 도전 예약 처리는 이전 규칙과 충돌한다. 004의 연관 명세 정합성 확인 절에 필요한 변경을 적었다. 003·012도 확인 대상이다. 인터벌 선택・완료・승급 제외 규칙은 이번에 007과 맞췄다.
+- 스테이지 변경은 기존 spec 004와 이 목록에 반영했다. 후속 인터벌 정합성 수정은 004·007의 명세와 검증 목록에 반영했다. 새 기능 폴더나 브랜치를 만들지 않았으며 검토 중인 Draft 상태다.
+
+- [x] 첫 측정 필수·임시 스테이지 미제공·자유 달리기 미제공을 최신 dev와 맞췄다.
+- [x] 재측정 선택 목표의 중복 계산 방지, 단계 번호 연결, 예약 유지·취소, 기록 보존을 반영했다.
+- [x] 교체 후 이전 사다리의 늦은 판정이 새 단계를 바꾸지 않도록 구분했다.
+- [x] 낮은 단계 선택 범위를 현재 사다리로 한정하고 충돌 통합 검증 사례를 추가했다.
+- 재측정 교체는 유닛 제거에 따라 다음 주 월요일 적용으로 가정했다. 연관 명세 수정은 별도 확인 대상으로 남긴다.
+- [x] 목표 변경 시 새 사다리 첫 목표는 최근 통과한 도전 기록(없으면 마지막 유효 측정)의 실제 값을 비율 없이 쓰도록 정해 FR-008과 맞췄다.
+- [x] 사다리 교체 시작 번호를 재측정·목표 변경 모두 "도달한 가장 높은 현재 단계 +1"로 정했다(FR-034). 보여 준 도전 대상과 실패한 도전 대상은 기준에서 뺀다.
+- [x] 2단계 이후 목표 페이스 범위를 정했다. 시간·거리·체중 줄이기는 첫 단계 범위 유지, 기록 줄이기는 단계마다 다시 계산한다(FR-007).
