@@ -51,7 +51,7 @@ android:
     - yes | "$ANDROID_HOME/cmdline-tools/latest/bin/android" --sdk="$ANDROID_HOME" sdk install $ANDROID_PACKAGES > /dev/null
   script:
     - cd android
-    - ./gradlew lint ktlintCheck checkCoachPhrases :core:domain:test :core:data:testFakeDebugUnitTest :core:fixtures:test
+    - ./gradlew lint ktlintCheck checkCoachPhrases :core:domain:test :core:data:testFakeDebugUnitTest :core:fixtures:test :app:assembleFakeDebug :wear:assembleFakeDebug
   artifacts:
     when: always
     reports:
