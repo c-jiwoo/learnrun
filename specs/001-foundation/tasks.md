@@ -24,7 +24,7 @@ Epic: S15P31E104-82
 **목적**: 모노레포 전체(android·server·shared)를 만들고 로컬과 CI에서 lint·test를 돌릴 수 있게 한다. 002~012의 Setup은 자기 feature 모듈만 추가하고 이 phase를 전제로 한다.
 
 - [x] T001 Android Gradle 프로젝트 뼈대를 만든다: Gradle wrapper, `settings.gradle.kts`(`:app`, `:wear`, `:core:domain`, `:core:data`, `:core:designsystem`, `:core:fixtures`, `:feature:foundation` include), 루트 `build.gradle.kts` (android/settings.gradle.kts, android/build.gradle.kts, android/gradlew, android/gradlew.bat, android/gradle/wrapper/)
-- [ ] T002 version catalog에 Kotlin 2.2.20, AGP, Compose BOM, Compose for Wear OS, Hilt, Coroutines, Room, WorkManager, Retrofit, OkHttp, kotlinx.serialization, Credential Manager, JUnit5, Turbine, Robolectric 버전을 고정하고 dependency locking을 켠다 (android/gradle/libs.versions.toml, android/gradle.properties)
+- [x] T002 version catalog에 Kotlin 2.2.20, AGP, Compose BOM, Compose for Wear OS, Hilt, Coroutines, Room, WorkManager, Retrofit, OkHttp, kotlinx.serialization, Credential Manager, JUnit5, Turbine, Robolectric 버전을 고정하고 dependency locking을 켠다 (android/gradle/libs.versions.toml, android/gradle.properties)
 - [ ] T003 [P] `core/domain` 순수 Kotlin JVM 모듈을 만든다. Android·Room·Retrofit 의존성 없이 JUnit5·coroutines-test·Turbine만 둔다 (android/core/domain/build.gradle.kts)
 - [ ] T004 [P] `core/data` Android library 모듈을 만든다. minSdk 28, compileSdk 37, JVM 17, core library desugaring, Room schema export, `fake`/`server` product flavor를 설정한다 (android/core/data/build.gradle.kts)
 - [ ] T005 [P] `core/designsystem`(Compose), `core/fixtures`(debug/test 전용 소비) 모듈을 만든다 (android/core/designsystem/build.gradle.kts, android/core/fixtures/build.gradle.kts)
