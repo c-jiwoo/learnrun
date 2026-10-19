@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.coach
 
+import com.learnrun.core.domain.model.CoachCharacterRules
 import com.learnrun.core.domain.port.CoachPhraseRuleChecker
 import java.io.File
 import kotlin.system.exitProcess

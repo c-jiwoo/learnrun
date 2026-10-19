@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.coach
 
+import com.learnrun.core.domain.model.CoachCharacterRules
 import com.learnrun.core.domain.port.CoachPhraseRuleChecker
 
 // FR-023, data-model 15절 규칙 검사. 문장 단위 규칙(해요체·금지 표현)은 모든 채널에 건다.

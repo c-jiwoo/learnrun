@@ -1,5 +1,7 @@
 package com.learnrun.core.domain.coach
 
+import com.learnrun.core.domain.model.CoachCharacterRules
+import com.learnrun.core.domain.model.SpeechLevel
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json

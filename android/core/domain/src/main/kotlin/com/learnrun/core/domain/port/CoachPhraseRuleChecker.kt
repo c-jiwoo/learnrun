@@ -1,8 +1,8 @@
 package com.learnrun.core.domain.port
 
 import com.learnrun.core.domain.coach.CoachChannel
-import com.learnrun.core.domain.coach.CoachCharacterRules
 import com.learnrun.core.domain.coach.RuleViolation
+import com.learnrun.core.domain.model.CoachCharacterRules
 
 // android-interfaces.md 1.1.0 CoachPhraseRuleChecker 절. 구현은 coach 패키지에 있다.
 interface CoachPhraseRuleChecker {

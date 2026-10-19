@@ -1,5 +1,7 @@
 package com.learnrun.core.domain.coach
 
+import com.learnrun.core.domain.model.CoachCharacterRules
+import com.learnrun.core.domain.model.SpeechLevel
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
