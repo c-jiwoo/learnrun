@@ -36,6 +36,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
@@ -48,6 +49,11 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testImplementation("org.testcontainers:junit-jupiter")
     testImplementation("org.testcontainers:postgresql")
+    // OpenAPI 3.1 schema(JSON Schema 2020-12)로 요청·응답을 검사한다.
+    testImplementation("com.networknt:json-schema-validator:1.5.9")
+    // Docker 없이도 Flyway migration을 실제 PostgreSQL 16에서 확인한다.
+    testImplementation("io.zonky.test:embedded-postgres:2.2.2")
+    testImplementation(platform("io.zonky.test.postgres:embedded-postgres-binaries-bom:16.15.0"))
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -61,6 +67,10 @@ ktlint {
     version.set("1.8.0")
 }
 
+val openApiContract = layout.projectDirectory.file("../specs/001-foundation/contracts/openapi.yaml")
+
 tasks.withType<Test> {
     useJUnitPlatform()
+    inputs.file(openApiContract)
+    systemProperty("learnrun.openapi.path", openApiContract.asFile.absolutePath)
 }
