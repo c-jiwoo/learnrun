@@ -1,0 +1,121 @@
+# 006 데이터 모델
+
+001 [data-model.md](../001-foundation/data-model.md)의 `RunRecord`(5절)와 `RunStartSnapshot`(6절)을 그대로 쓴다. 여기서는 006이 만드는 로컬 상태, 001 필드에 쓰는 규칙, 001 계약에 더해야 할 필드만 적는다. 타입 표기(`Id`, `Instant`, `DurationMs`, `Meters`, `Pace`, `PaceRange`)는 001을 따른다.
+
+## 1. 진행 중 달리기 — RunSession
+
+저장: Room `run_sessions`(로컬 전용, 동기화 안 함). PK/FK `runId` → `runs.id`. 휴대폰에 `state ∈ {PREPARING, RUNNING, PAUSED, FINISHING}`인 행은 최대 1개다. 종료 처리가 끝나면 행을 지운다.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| runId | Id | 001 `RunRepository.start`가 발급한 값. 이어 달리기·재전송에서도 같은 값(FR-037). |
+| policy | `STAGE` / `ASSESSMENT` / `INTERVAL` | `runs.kind`에서 정한다. ASSESSMENT는 003, INTERVAL은 007 `RunPolicy`를 붙인다. |
+| mode | RunMode | `PHONE` 또는 `PHONE_WATCH`. `WATCH`는 워치 앱(013)이 자기 세션을 둔다. |
+| state, pauseKind | 아래 상태, `AUTO` / `MANUAL`? | PAUSED일 때만 pauseKind 필수. |
+| autoPauseEnabled | Boolean | 시작 때 프로필(005) 값 복사. 달리는 중 바꾸지 않는다. |
+| startedAt, startElapsedNanos, bootCount | Instant, Long, Int | 시각 변환 기준(research 3절). |
+| lastCheckpointAt, lastCheckpointElapsedNanos | Instant, Long | 10초마다 갱신. 복구 공백 계산에 쓴다. |
+| elapsedMs, movingMs | DurationMs | 0 ≤ moving ≤ elapsed. AUTO·MANUAL 일시정지와 `APP_GAP`은 moving에서 뺀다. 자동 일시정지가 꺼져 있을 때의 `STOPPED_EXCLUDED`는 elapsed·moving 모두에 남고 판정에서만 빠진다. |
+| distanceMeters | Meters | 채택 점 거리 합. 신호 불량 구간은 메우지 않는다. |
+| currentContinuousMs, maxContinuousMovingMs | DurationMs, DurationMs? | 시간 축 스테이지 달리기만 값이 있다(FR-038). |
+| durationGoalAchieved, goalCompletedAt | Boolean?, Instant? | 한 번 true·값이 들어가면 바뀌지 않는다. |
+| nextSplitIndex, lastPointSeq, lastCadenceSeq | Int | 다음 저장 위치. seq는 0부터, 중복 금지. |
+| stepCounterBase | Double? | 시작 시 `TYPE_STEP_COUNTER` 값. 센서·권한이 없으면 null. |
+| cadenceSource | `PHONE` / `WATCH`? | 한 달리기에서 바뀌지 않는다(FR-012). 케이던스를 못 재면 null. |
+| paceCoachState | JSON | 상태별 확정 시각, phraseKey별 마지막 발화 시각, 처음 1km 여부. 복구 뒤 60초 반복 금지를 이어 지키기 위해 저장한다. |
+| metronome | `{enabled, targetSpm, targetSource: RECENT/DEFAULT, userTurnedOff}` | targetSpm 120~220. userTurnedOff는 이번 달리기에서 사용자가 직접 끈 적이 있으면 true(FR-028). |
+| policyState | JSON? | `RunPolicy`가 소유. 007은 현재 구간 index·남은 시간·조정 횟수를 둔다. |
+| warnings | `{batteryLow:Boolean, pauseLong:Boolean, noCadence:Boolean}` | 한 번만 알리는 안내의 발화 여부. |
+| ruleVersion | String | `tracking-1`처럼 `TrackingRuleConfig` 버전. |
+
+### 상태 전이
+
+```text
+PREPARING ──첫 위치 수신·FGS 시작──▶ RUNNING
+PREPARING ──FGS 시작 실패──────────▶ FINISHING(START_FAILED)
+RUNNING ──수동 일시정지──▶ PAUSED(MANUAL) ──재개──▶ RUNNING
+RUNNING ──멈춤 5초(자동 켜짐)──▶ PAUSED(AUTO) ──이동 3초──▶ RUNNING
+RUNNING|PAUSED ──종료 길게 누르기──▶ FINISHING(USER)
+RUNNING ──003 목표·안전 상한·멈춤 20초──▶ FINISHING(GOAL|SAFETY_LIMIT|STOP)
+RUNNING|PAUSED ──위치 서비스 꺼짐──▶ FINISHING(LOCATION_OFF)
+RUNNING|PAUSED ──프로세스 종료──▶ (행이 남음) ──앱 실행──▶ 복구 판단
+    복구 판단 ──이어 가기──▶ RUNNING (APP_GAP 구간 추가)
+    복구 판단 ──안 이어 감·측정 공백 20초 초과·24시간──▶ FINISHING(APP_EXIT)
+    복구 판단 ──위치 권한 없음──▶ FINISHING(PERMISSION_REVOKED)
+FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 009 결과 화면
+```
+
+자동 일시정지가 꺼져 있으면 멈춤은 상태를 바꾸지 않고 `STOPPED_EXCLUDED` 구간만 연다. 신호 불량도 상태를 바꾸지 않는다. 화면에는 `RUNNING` 아래 보조 플래그(`stopped`, `signalLost`)로 보여 준다.
+
+## 2. 기록 구간 — TrackSegment (001 보강 요청)
+
+저장: Room `run_track_segments`(runId FK, `(runId, seq)` unique). 서버는 `tracking.segments` JSONB. 001 1.0.0에 없는 항목이라 [contracts/run-record-output.md](contracts/run-record-output.md)에서 선택 필드 추가(minor)를 요청한다.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| seq | Int | 0부터, 시작 시각 순. |
+| kind | `SIGNAL_LOSS` / `STOPPED_EXCLUDED` / `HEADWIND` / `APP_GAP` | 신호 불량(FR-007), 자동 일시정지 꺼짐 상태의 멈춤(FR-031), 맞바람(FR-035), 앱 종료 공백(FR-005). |
+| startedAt, endedAt | Instant, Instant? | 시작 ≤ 끝. 종료 확정 때 열린 구간은 `endedAt`으로 닫는다. |
+| headingDegrees, headwindMps | Double?, Double? | HEADWIND만. 방위 [0,360), 맞바람 성분 ≥ 0. |
+| announced | Boolean | 이 구간에서 안내를 말했는지. HEADWIND는 3분 반복 금지로 false일 수 있다. |
+
+같은 kind끼리는 겹치지 않는다. 다른 kind는 겹칠 수 있다(예: 맞바람 중 신호 불량). 수동·자동 일시정지는 001 `pauses`에만 두고 여기에 중복 기록하지 않는다.
+
+## 3. 안내 문구 종류 — VoiceCue
+
+저장: 코드 상수 + `shared/coach/coach-rules.json`(001)의 문구. 표를 만들지 않는다. 발화 결과만 001 `voiceLogs`에 남는다.
+
+| phraseKey | 문구(요지) | 우선순위 | 최소 반복 | 만료 |
+| --- | --- | --- | --- | --- |
+| `tracking.location_lost` | 위치를 잃어 기록을 멈췄어요 | 0 안전 | — | 10초 |
+| `assessment.*` | 003 문구(시작·목표 도달·안전 상한) | 0 안전 | — | 10초 |
+| `interval.*` | 007 구간 예고·전환 | 1 | — | 2초 |
+| `fatigue.*` | 008 상태 안내 | 2 | 008이 관리 | 10초 |
+| `pace.first_km` / `pace.first_km_overload` | 처음 1km는 참아요 / 처음부터 너무 빨라요, 늦춰요 | 3 | 60초 | 5초 |
+| `pace.fast` / `pace.in_range` / `pace.sway` | 조금 빨라요 / 목표 페이스예요 / 페이스를 고르게 가요 | 3 | 60초 | 5초 |
+| `split.km` | N킬로 구간 페이스와 남은 시간(거리) | 3 | — | 10초 |
+| `goal.completed` | 목표를 채웠어요 | 3 | 달리기당 1회 | 10초 |
+| `cadence.unavailable` | 케이던스는 기록되지 않아요 | 4 | 달리기당 1회 | 10초 |
+| `wind.headwind` | 맞바람 구간이에요 | 4 | 3분 | 10초 |
+| `battery.low` | 배터리 안내 | 4 | 달리기당 1회 | 10초 |
+| `metronome.cadence_drop` | 발걸음이 느려졌어요, 박자에 맞춰요 | 2(008 소유) | 008이 관리 | 10초 |
+
+자동 일시정지·재개 신호음은 음성이 아니라 로그에 남기지 않는다.
+
+## 4. 메트로놈 설정 — MetronomeSetting
+
+`RunSession.metronome`에 들어 있다. 별도 표 없음. 목표 케이던스 계산 입력은 001 `runs`의 `cadenceSamples`·`cadenceValid`·`mode`이며 결과를 다시 쓰지 않는다. 기본 상태는 꺼짐이다.
+
+## 5. 001 RunRecord에 쓰는 값
+
+006은 001 `RunRepository.appendTracking`(10초 중간 저장)과 `finish`(종료 확정)로 tracking 영역만 쓴다. start 영역은 `RunRepository.start`가 만들고 이후 바꾸지 않는다(FR-037).
+
+| 001 필드 | 006 규칙 |
+| --- | --- |
+| `endedAt` | FINISHING 진입 시각. APP_EXIT·PERMISSION_REVOKED는 마지막 저장 시각. |
+| `elapsedMs`, `movingMs` | RunSession 값. |
+| `maxContinuousMovingMs`, `durationGoalAchieved` | 시간 축 스테이지 달리기만. 그 외 null. |
+| `distanceMeters`, `averagePaceSecPerKm` | 거리 0이거나 채택 점이 없으면 평균 페이스 null. |
+| `routePoints` | 수신한 모든 점(정확도 나쁜 점 포함). 거리 계산에서 뺀 점도 `accuracyMeters`로 알 수 있다. 버린 점(시간 역전·속도 초과)은 저장하지 않는다. |
+| `splits`, `gapSplits` | 1km + 마지막 잔여. GAP 계산 불가(고도 없음)면 `gapSplits=[]`. |
+| `cadenceSamples`, `stepCount` | 5초 간격. 권한·센서 없음은 `[]`·null. 워치 끊김 구간은 비운다. |
+| `pauses` | AUTO·MANUAL. 열린 pause는 종료 때 닫는다. |
+| `weather` | 005가 시작 때 넣은 값. 006은 읽기만 한다. |
+| `heartRateSamples` | 휴대폰+워치에서 013 실시간 값(`WATCH_LIVE`). 휴대폰만은 null. |
+| `voiceLogs` | 실제 재생한 발화만. 008·007 발화도 같은 큐를 거쳐 여기 남는다. |
+| `intervals` | 007이 `RunPolicy`로 채운다. 006은 저장만 한다. |
+| `trackingEndReason` | 아래 코드 중 하나. |
+
+`trackingEndReason` 코드: `USER`, `GOAL`, `SAFETY_LIMIT`, `STOP`(003 멈춤 20초), `APP_EXIT`, `PERMISSION_REVOKED`, `LOCATION_OFF`, `START_FAILED`. 003 `MeasurementResult.endReason`은 이 값에서 `LOCATION_OFF`→`PERMISSION_REVOKED`, `START_FAILED`→측정 없음으로 옮긴다(003 소유).
+
+## 6. 001 계약에 더할 필드
+
+001 `Tracking` 스키마는 `additionalProperties: false`라 아래 값을 지금은 담을 수 없다. 모두 선택 필드 추가라 001 research 6절 기준 minor(1.1.0) 개정이다. 상세 wire 형식은 [run-record-output.md](contracts/run-record-output.md).
+
+| 필드 | 타입 | 이유 |
+| --- | --- | --- |
+| `segments` | List<TrackSegment> | 신호 불량·멈춤(판정 제외)·맞바람·앱 공백을 008·009·003이 같은 구간으로 읽어야 한다(FR-007·FR-031·FR-035, 009 FR-024). |
+| `cadenceValid` | Boolean? | FR-013 "케이던스 무효" 표시. 케이던스를 못 쟀으면 null. |
+| `completed` | Boolean? | FR-039 완료 여부. 측정은 null(003 유효 기준 사용). |
+| `goalCompletedAt` | Instant? | 목표를 채운 뒤 계속 달린 경우 판정 구간 끝(spec Edge Case 초안). |
+| `trackingRuleVersion` | String | 필터·자동 일시정지·GAP 규칙 버전. 같은 샘플의 재계산 재현(003 FR-010)에 필요하다. |

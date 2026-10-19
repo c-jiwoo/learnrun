@@ -1,0 +1,102 @@
+# 005 기술 결정
+
+기준일: 2026-10-19. 공통 스택·동기화·권한 흐름은 [001 research](../001-foundation/research.md)와 [001 android-interfaces](../001-foundation/contracts/android-interfaces.md)를 따른다. 초안 값은 `PreRunConfig`에 모은다.
+
+## 1. GPS 준비 판정
+
+- **Decision**: core/data `LocationSource`(FusedLocationProviderClient, `PRIORITY_HIGH_ACCURACY`, 간격 1초, 최소 간격 500ms)를 화면이 STARTED일 때만 구독한다. `GpsReadinessEvaluator`는 아래 상태를 낸다.
+
+| 상태 | 조건 |
+| --- | --- |
+| `PERMISSION_REQUIRED` | 001 PermissionState.location = NONE |
+| `LOCATION_OFF` | 위치 서비스 꺼짐 |
+| `SEARCHING` | 위 둘이 아니고 아직 READY 조건을 못 채움 |
+| `SLOW` | SEARCHING이 60초 이상 계속됨. 안내만 바꾸고 버튼은 잠금 |
+| `READY` | 마지막 fix의 `accuracy ≤ 20m`이고 fix 나이(`elapsedRealtimeNanos` 기준) ≤ 5초 |
+
+READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 넘게 조건을 못 채우면 SEARCHING으로 돌아간다. 60초 타이머는 화면 진입, 권한 획득, 위치 서비스 켜짐 때 다시 시작한다.
+- **Rationale**: Fused provider는 GNSS·Wi-Fi·셀을 합쳐 첫 fix가 빠르고, 006 추적과 같은 소스를 써야 시작 직후 위치 품질이 이어진다. 오래된 fix(캐시)는 정확도 값이 좋아도 현재 위치가 아니라서 나이 제한을 둔다. 10초 유예는 정확도가 20m 언저리에서 흔들릴 때 버튼이 깜박이는 것을 막는다.
+- **Alternatives considered**: `LocationManager.GPS_PROVIDER` 직접 사용은 순수 GNSS라 기준이 명확하지만 첫 fix가 느리고 006과 소스가 달라진다. 위성 수(`GnssStatus`) 기준은 기기별 편차가 커서 정확도 값보다 설명하기 어렵다.
+
+화면을 벗어나면(ON_STOP) 요청을 해제한다(FR-022). 시작 버튼을 누른 경우에는 006 foreground service가 자기 위치 요청을 등록했다는 신호를 받은 뒤 해제해 fix가 끊기지 않게 한다. 워치만 방식이면 휴대폰은 GPS를 요청하지 않는다(spec Edge Cases).
+
+## 2. 위치 서비스 꺼짐 감지
+
+- **Decision**: `LocationServiceStatusProvider`가 `LocationManagerCompat.isLocationEnabled`와 `PROVIDERS_CHANGED_ACTION` broadcast로 `Flow<Boolean>`을 낸다. 권한 카드는 001 `PermissionStateProvider.requestNext()`/`openSettings()`를 쓰고, 위치 서비스가 꺼졌으면 `Settings.ACTION_LOCATION_SOURCE_SETTINGS`로 보낸다.
+- **Rationale**: 001 PermissionState는 권한만 다루고 위치 서비스 스위치는 없다. FR-021은 둘 다 권한 카드로 처리하라고 한다.
+- **Alternatives considered**: `SettingsClient.checkLocationSettings`의 resolution dialog는 한 번 눌러 켤 수 있어 편하지만 "OS 설정으로 가는 길"(001)과 흐름이 달라진다. 구현 때 보조 수단으로 쓸 수 있으며 기본은 설정 화면 이동이다.
+
+## 3. 날씨 제공자
+
+- **Decision**: 서버가 기상청 단기예보 조회서비스의 초단기예보(`getUltraSrtFcst`)를 호출한다. 앱은 `GET /weather/wind?lat&lon`만 부른다([contracts/weather-api.yaml](contracts/weather-api.yaml)). 서버는 좌표를 기상청 5km 격자(nx, ny)로 바꿔 외부에 격자만 보내고, `(nx, ny, baseDateTime)` 키로 Caffeine 캐시(최대 65분)를 둔다. 응답은 지금 시각이 속한 정시부터 3시간의 `WSD`·`VEC`다. 제공자는 `WeatherProvider` port 뒤에 둔다.
+- **Rationale**: 국내 사용자에게 시간별 풍속·풍향을 1시간 간격으로 무료 제공하고, 격자 단위라 정밀 좌표가 외부로 나가지 않는다. 같은 격자 사용자끼리 캐시를 나눠 호출 수가 사용자 수가 아니라 "격자 × 시간"에 비례한다. 서비스 키를 앱에 넣지 않는다.
+- **Alternatives considered**: Open-Meteo는 키 없이 쓰기 쉽지만 무료 API는 비상업 조건이라 상업 이용 시 유료 계약이 필요하다. OpenWeatherMap One Call 3.0은 일정 호출 이후 과금이다. 앱에서 직접 호출하면 키 노출과 좌표 외부 전송이 생긴다.
+- **확인 필요(후속: 005)**: 공공데이터포털 개발·운영 계정의 일일 호출 한도, 초단기예보 발표 시각과 실제 제공 지연, 공공누리 이용 조건(출처 표시 위치), 국외 위치 처리. 임시 기본값: 개발 계정 한도 안에서 격자 캐시로 운영, 출처 표기는 날씨 칸 하단 작은 글씨, 격자 범위 밖 좌표는 422 `OUT_OF_COVERAGE`로 응답하고 앱은 "날씨를 못 가져왔어요"로 처리한다. 확인 결과에 따라 FR-023 3시간과 FR-027 1시간을 조정한다(spec Assumptions).
+
+## 4. 날씨 캐시와 위치 기준
+
+- **Decision**: 앱 Room `weather_cache`에 마지막 응답 하나를 둔다. 재사용 조건은 `fetchedAt`이 1시간 이내이고 질의 위치와 현재 위치가 10km 미만이다. GPS fix 전에는 `lastLocation`으로 묻고, 그것도 없으면 첫 fix(정확도 무관)를 기다린다. 이후 READY fix가 질의 위치와 10km 이상 다르면 다시 묻는다. 1시간이 지났는데 다시 받지 못하면 오래된 값을 쓰지 않고 비운다(FR-027).
+- **Rationale**: FR-027·FR-028과 Edge Cases를 그대로 옮겼다. 좌표는 소수 둘째 자리(약 1km)로 줄여 보내므로 10km 기준과 충돌하지 않는다.
+- **Alternatives considered**: 서버 캐시만 쓰면 오프라인 재진입 때 1시간 안 값을 보여 줄 수 없다(US4-5).
+
+출발 시 run의 `weather`에는 화면에 보인 시간별 항목(최대 3개)을 그대로 복사한다. 실패면 빈 목록이다. 조회 시각·질의 위치는 로컬 캐시에만 두고 run에는 넣지 않는다.
+
+## 5. 준비 상태 보관(30분)
+
+- **Decision**: Room 로컬 전용 `prerun_drafts`에 사용자당 한 행을 둔다. 체크인을 마친 시각부터 30분이 지나면 읽을 때 버리고 처음부터 묻는다. 시작 버튼을 누르면(run 생성 성공 후) 지운다. 자동 일시정지는 프로필 값이라 draft에 따로 두지 않는다.
+- **Rationale**: FR-009. 프로세스가 죽어도 남아야 해서 메모리(`SavedStateHandle`)만으로는 부족하다. 서버에 올릴 이유가 없다(출발 시 run으로 간다).
+- **Alternatives considered**: DataStore도 가능하지만 001이 Room을 로컬 저장 기준으로 정했고 계정별 잠금(001 로그아웃 규칙)을 같은 방식으로 적용하기 쉽다.
+
+## 6. 기본값 저장 시점
+
+- **Decision**: 자동 일시정지는 토글 즉시 `ProfileRepository.patch`(FR-031). 달리기 방식·휴대폰 위치는 시작 버튼(또는 워치로 보내기) 성공 때 patch한다.
+- **Rationale**: 준비만 하고 취소한 값이 다음 기본값을 바꾸지 않게 한다. US2-3("달리기를 끝낸다 → 프로필도 손")도 만족한다.
+
+## 7. 접힘 요약과 펼침 조건
+
+- **Decision**: 방식·휴대폰 위치·자동 일시정지는 "휴대폰만 · 주머니 · 자동 일시정지 켜짐"처럼 한 줄로 접는다. 아래 중 하나면 펼친 채로 연다.
+  1. 휴대폰 위치를 한 번도 고른 적이 없다(§11 표 1행).
+  2. 기본 방식이 지금 잠겨 있다: 워치만인데 인터벌·측정, 워치 방식인데 워치가 "권한 없음"·"끊김"·미연결.
+- **Rationale**: FR-002는 처음 사용자와 워치만 잠금만 예로 들지만, 기본값이 잠겼으면 어차피 다시 골라야 한다. 같은 규칙으로 묶었다.
+
+## 8. 워치만 전달과 시작 조건
+
+- **Decision**: 워치만은 시작 버튼 대신 "워치로 보내기"를 쓴다. 005가 `PreRunHandoff`를 만들고 013 `WatchPrepSender.send`가 전달한다. 휴대폰 GPS·위치 권한은 이 버튼을 막지 않는다(워치 GPS는 013 FR-022). 004 선택은 `ResolveRunSelection`으로 해석한 `ResolvedRunTarget`과 `localDate`를 함께 보낸다(013 FR-036).
+- **Rationale**: FR-016. 출발 시각·run id는 워치가 정하므로 휴대폰에서 `prepareStart`를 부르지 않는다. 재측정 교체 예약 적용은 기록이 휴대폰에 넘어온 뒤가 아니라 워치 출발 시점 기준이어야 해서 013과 맞출 점으로 남긴다(§11).
+
+## 9. 통증 부위 코드
+
+- **Decision**: `PainArea` = `KNEE`(무릎), `ANKLE`(발목), `SOLE`(발바닥), `SHIN`(정강이), `CALF`(종아리), `THIGH`(허벅지), `LOWER_BACK`(허리), `OTHER`(기타). 표시 순서도 이 순서다.
+- **Rationale**: FR-010 초안 목록. 008·010은 코드만 읽고 LLM에도 코드만 넘긴다(001 CheckIn).
+- **Alternatives considered**: 자유 입력은 의료 정보가 섞이고 LLM 전송 규칙(001 §7)과 맞지 않는다.
+
+## 10. 초안 값과 기본값
+
+| 항목 | spec 근거 | 임시 기본값 |
+| --- | --- | --- |
+| GPS 잡힘 정확도 | FR-017 | 20m(fix 나이 5초 이내, 이탈 유예 10초는 이번 설계 기본값) |
+| GPS 안내 전환 | FR-020 | 60초 |
+| 체크인 유지 | FR-009 | 30분 |
+| 날씨 표시 범위 | FR-023 | 지금 정시부터 3시간 |
+| 날씨 유효 시간 | FR-027 | 1시간 |
+| 날씨 재요청 거리 | FR-028 | 10km |
+| 강풍 기준 | FR-024 | 3시간 중 하나라도 5m/s 이상. `WindRules.STRONG_WIND_MPS`를 006 맞바람 안내와 공유 |
+| 통증 부위 | FR-010 | §9의 8개 |
+| 자동 일시정지 기본 | FR-030 | 켜짐(001 profile 초기값과 같음) |
+| 인터벌·측정의 워치만 잠금 | FR-015 | 잠금, 안내 문구 spec 그대로 |
+| 날씨 요청 타임아웃 | 이번 설계 | 앱 5초, 서버→기상청 3초 |
+
+## 11. spec·001과 어긋나는 점(구현 전 정리 필요)
+
+spec.md는 고치지 않았다. 아래 임시 처리로 설계했다.
+
+| 항목 | 내용 | 임시 처리 |
+| --- | --- | --- |
+| 휴대폰 위치 "기본 선택 없음" | US2-1은 처음 사용자에게 기본 선택이 없다고 하지만 001 UserProfile.defaultPhonePosition은 필수이며 초기 POCKET이다. | `phonePosition`이 들어간 run이 한 번도 없으면 처음 사용자로 보고 선택 없이 펼친다. 001에서 nullable로 바꾸는 개정 후보. |
+| 통증 부위 복수 선택 | FR-005·US1-3은 여러 부위를 고르지만 001 CheckIn.painArea는 문자열 하나다. | 출발 시 코드를 정해진 순서로 쉼표로 이어 `painArea`에 넣는다(예: `KNEE,CALF`). 001에 `painAreas: List<PainArea>`를 추가하는 개정 후보. |
+| 자동 일시정지의 run 기록 | FR-031은 이번 달리기에 반영하라고 하고 009는 "자동 일시정지를 꺼 둔 기록"을 구분하지만 001 RunStart에 autoPause가 없다. | `PreRunHandoff.autoPause`로 006·013에 넘긴다. run에 남기려면 001 RunStart에 `autoPause: Boolean` 추가 필요. |
+| 자동 일시정지 담당 | 001 data-model은 "동작은 005가 정한다", 005 Assumptions는 "멈춤 감지 기준은 006"이라고 한다. | 005는 켜짐/꺼짐 값만, 감지 기준은 006으로 본다. |
+| 위치 서비스 꺼짐 | 001 PermissionState에 위치 서비스 상태가 없다. | §2의 별도 provider. |
+| 워치만과 위치 권한 카드 | FR-021은 "시작 화면"에서 시작 버튼 자리에 권한 카드를 두지만, 워치만은 휴대폰에서 시작하지 않는다. | 워치만은 휴대폰 위치 권한으로 막지 않는다(§8). 날씨는 위치가 없으면 실패 처리. |
+| 워치만 + 재측정 교체 예약 | 004는 예약을 "다음 스테이지 달리기 출발" 때 적용하는데, 워치만은 휴대폰이 출발 시점을 모른다. 013 Key Entities는 "새 사다리 기준 값을 전달"한다고만 한다. | 005는 예약 미리보기 기준 값(`pendingReplacement`)으로 해석한 목표를 보낸다. 예약 적용 트랜잭션은 기록이 휴대폰에 넘어올 때 013·004가 처리하도록 맞춰야 한다. |
+| GPS 상태 "불가" | Key Entities에 GPS 상태 "불가"가 있으나 FR에 정의가 없다. | `PERMISSION_REQUIRED`·`LOCATION_OFF`를 "불가"로 본다. |

@@ -1,0 +1,119 @@
+# 005 데이터 모델
+
+공통 타입과 001 엔티티는 [001 data-model](../001-foundation/data-model.md)을 따른다. 005는 출발 전 임시 상태만 새로 두고, 출발 순간 그 값을 001 엔티티로 넘긴다. 서버 DB 표는 추가하지 않는다.
+
+| 001 엔티티 | 005의 역할 |
+| --- | --- |
+| §2 UserProfile | `defaultRunMode`, `defaultPhonePosition`, `autoPause`를 읽고 쓴다(FR-013, FR-029~031) |
+| §5 RunRecord | 출발 시 `mode`, `phonePosition`, `weather`, `checkIn`이 들어가도록 `PreRunHandoff`로 넘긴다. 작성은 006·013 |
+| §12 CheckIn | 체크인 값의 최종 저장 형태. 측정은 null |
+| §13 PermissionState | 위치 권한 확인과 권한 카드 |
+| §4 StageState 등 | 직접 읽지 않고 004 `TodayRunPlan`을 통해 본다 |
+
+## 1. PreRunDraft (005 신규, spec "달리기 전 준비 상태")
+
+저장: Room `prerun_drafts`만. 사용자당 최대 한 행(PK `userId`). 서버에 올리지 않는다.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| userId | Id | 소유자. 계정 잠금은 001 로그아웃 규칙을 따른다 |
+| draftId | Id | 준비 한 번의 식별자. 안내 노출 여부를 묶는 단위 |
+| mode | `STAGE` / `ASSESSMENT` | 화면 모드. ASSESSMENT면 체크인·종류 선택 필드를 쓰지 않는다 |
+| assessmentType | `FIRST` / `REASSESSMENT`? | ASSESSMENT면 필수 |
+| selectionKind | `MAINTENANCE`/`CHALLENGE`/`INTERVAL`? | 004 `RunSelection.kind`. STAGE에서 사용자가 바꿨을 때만 저장, 없으면 004 기본값 |
+| selectionLowerStage | Int? | 004 `RunSelection.stage = Lower(n)`의 n. null이면 Current |
+| pain | Boolean? | STAGE에서 필수 입력(FR-006). 미응답 null |
+| painAreas | Set<PainArea> | pain = true일 때만 값 허용, 선택 항목(빈 집합 가능). pain = false로 바꾸면 비운다 |
+| fatigue | Int? | 1~5. STAGE에서 필수 입력 |
+| checkInCompletedAt | Instant? | pain·fatigue가 모두 채워진 시각. 다시 고치면 갱신 |
+| runMode | RunMode? | 이번 준비에서 고른 값. null이면 profile 기본값 |
+| phonePosition | PhonePosition? | runMode = PHONE일 때만 의미. 다른 방식이면 무시 |
+| painNoticeShownAt, windNoticeShownAt, gpsJumpNoticeShownAt | Instant? | 안내 한 번 노출(SC-005) |
+| createdAt, updatedAt | Instant | Clock 주입 |
+
+만료: `checkInCompletedAt + 30분 < now`이면 읽을 때 행을 지우고 새 draft로 시작한다(FR-009). 체크인 전 draft는 화면을 떠나면 버린다. ASSESSMENT draft는 체크인이 없으므로 화면을 떠나면 버린다.
+
+상태 전이:
+
+```text
+(없음) → OPEN(생성) → CHECKED_IN(checkInCompletedAt 기록)
+CHECKED_IN → EXPIRED(30분 경과, 삭제) → (없음)
+OPEN|CHECKED_IN → HANDED_OFF(run 생성 또는 워치 전달 성공, 삭제) → (없음)
+```
+
+## 2. PreRunState (값 타입, 화면 상태)
+
+`ObservePreRunState()`가 내는 화면 모델. 저장하지 않는다.
+
+| 필드 | 타입 | 출처 |
+| --- | --- | --- |
+| screenMode | `STAGE` / `ASSESSMENT` / `REDIRECT_ONBOARDING` / `REDIRECT_LADDER_SELECTION` | 004 `TodayRunPlan.readiness`와 진입 경로(FR-004) |
+| todayPlan | TodayRunPlan? | 004. STAGE만 |
+| resolvedTarget | ResolvedRunTarget? | 004 `ResolveRunSelection(plan, draft 선택)` |
+| weekOrdinal | Int? | `todayPlan.completedRuns + 1`(FR-001) |
+| assessmentGuide | AssessmentGuide? | 003 제공(측정 방식·종료 조건·안전 상한·첫 측정 문구). ASSESSMENT만 |
+| checkIn | `{pain, painAreas, fatigue, complete}` | draft |
+| runModeOptions | List<`{mode, enabled, lockReason?}`> | `RunModePolicy`(FR-011, FR-015) |
+| runModeSummary | `{mode, phonePosition?, autoPause, expanded}` | §1·profile, research §7 |
+| weather | `Loading` / `Loaded(hours: List<WeatherHour>, strongWind: Boolean)` / `Unavailable` | `WeatherRepository` |
+| gps | `GpsStatus` | research §1. 워치만이면 `NOT_USED` |
+| primaryAction | `Start(enabled)` / `SendToWatch(enabled)` / `PermissionCard(kind: PERMISSION/LOCATION_OFF)` | 아래 규칙 |
+
+`primaryAction` 규칙:
+- runMode = WATCH → `SendToWatch(enabled = 체크인 완료(STAGE) && 방식 잠금 아님)`.
+- 위치 권한 NONE → `PermissionCard(PERMISSION)`, 위치 서비스 꺼짐 → `PermissionCard(LOCATION_OFF)`(FR-021).
+- 그 외 → `Start(enabled = gps == READY && (ASSESSMENT || 체크인 완료) && 방식 잠금 아님 && screenMode ∈ {STAGE, ASSESSMENT})`.
+
+## 3. RunModeLock (값 타입)
+
+| lockReason | 대상 방식 | 조건 | 문구 |
+| --- | --- | --- | --- |
+| `WATCH_NOT_CONNECTED` | PHONE_WATCH, WATCH | 013 워치 상태가 연결됨이 아님. 미연결이면 방식 선택 자체를 숨기고 PHONE 고정 | — |
+| `WATCH_PERMISSION` / `WATCH_DISCONNECTED` | PHONE_WATCH, WATCH | 013 상태 "권한 없음"·"끊김" | 이유 + 설정 이동(US2-8) |
+| `INTERVAL_NEEDS_PHONE` | WATCH | 선택 종류 INTERVAL | "인터벌은 휴대폰을 들고 달려야 해요" |
+| `ASSESSMENT_NEEDS_PHONE` | WATCH | 측정 모드 | "실력 재기는 휴대폰을 들고 달려야 해요" |
+
+## 4. WeatherCache (005 신규, spec "날씨 정보")
+
+저장: Room `weather_cache`만. 사용자당 한 행.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| userId | Id | 소유자 |
+| fetchedAt | Instant | 앱이 응답을 받은 시각. 1시간 유효(FR-027) |
+| queryLatitude, queryLongitude | Double | 소수 둘째 자리로 줄인 질의 좌표. 10km 재요청 판단용(FR-028). run에는 넣지 않는다 |
+| issuedAt | Instant | 기상청 발표 시각(서버 응답) |
+| hours | List<WeatherHour> | 001 `{at, windSpeedMps, windDirectionDegrees}`. 정시 오름차순, 최대 3개 |
+
+검증: `windSpeedMps ≥ 0`, `0 ≤ windDirectionDegrees < 360`(001). 실패 응답은 저장하지 않는다. 오래된 행은 다시 받지 못하면 화면에 쓰지 않는다.
+
+강풍 판단: `hours.any { it.windSpeedMps ≥ 5.0 }`(research §10).
+
+## 5. PainArea (값 범위)
+
+`KNEE`, `ANKLE`, `SOLE`, `SHIN`, `CALF`, `THIGH`, `LOWER_BACK`, `OTHER`. 001 CheckIn.painArea의 값 범위다. 복수 선택은 research §11의 임시 직렬화(`,` 연결, 위 순서)를 쓴다.
+
+## 6. 출발 시 매핑
+
+| 005 값 | 001 저장 위치 | 비고 |
+| --- | --- | --- |
+| pain, painAreas, fatigue, checkInCompletedAt | RunStart.checkIn `{pain, painArea, fatigue, recordedAt}` | 측정은 null(FR-005) |
+| runMode | RunStart.mode | |
+| phonePosition | RunStart.phonePosition | PHONE일 때만, 그 외 null(FR-014) |
+| weather.hours | Tracking.weather | 실패면 `[]`(FR-026). 006이 첫 tracking 저장 때 넣는다 |
+| resolvedTarget | RunStart 단계·목표 필드 | 004 `prepareStart`가 최종 해석 |
+| autoPause | profile.autoPause(즉시), handoff.autoPause | run 저장 위치 없음(research §11) |
+| runMode, phonePosition | profile.defaultRunMode, defaultPhonePosition | 출발·전달 성공 때 patch(FR-013) |
+
+## 7. 검증 규칙 요약 (FR 매핑)
+
+| 규칙 | FR |
+| --- | --- |
+| STAGE는 pain·fatigue 없으면 진행 불가, painAreas는 선택 | FR-005, FR-006, Edge Cases |
+| 측정은 체크인·종류 선택 없음, 인터벌 전환 불가 | FR-002, FR-003, FR-005 |
+| PHONE일 때만 휴대폰 위치 | FR-012, FR-014 |
+| 워치만은 인터벌·측정에서 잠금 | FR-011, FR-015 |
+| GPS READY 전 Start 비활성 | FR-017, SC-002 |
+| 권한·위치 서비스 없으면 Start 자리에 권한 카드 | FR-021 |
+| 날씨 실패가 Start를 막지 않음 | FR-026, SC-007 |
+| 안내 3종은 draft당 한 번 | FR-007, FR-019, FR-024, SC-005 |

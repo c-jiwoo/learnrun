@@ -1,0 +1,51 @@
+# 009 결과 화면 자리 계약 1.0.0
+
+결과 화면의 순서와, 다른 스펙이 내용을 채우는 자리(slot)를 정한다. 각 스펙은 자리 모델만 넘기고 배치·간격·순서는 009가 정한다. 자리가 비어도 다른 항목의 순서는 바뀌지 않는다(FR-013).
+
+## 순서 (FR-008)
+
+| # | 블록 | 내용 원천 | 비어 있을 때 |
+| --- | --- | --- | --- |
+| 1 | 판정 줄 | 통과·미통과·"판정 중", "목표 페이스로 달린 시간 N% · 기준 70%", 구간 페이스 고르기, `XP` 자리 | 측정: 003 결과 흐름이 대신함 |
+| 2 | 경로 그림 | `RouteMapRenderer`(출발·도착·끊긴 구간) | 경로 점 없음: "경로 없음" |
+| 3 | 요약 수치 | 거리·시간·평균 페이스·케이던스·걸음 수·칼로리(추정) | 항목별 "측정 안 됨" |
+| 4 | `INTERVAL` 자리 | 007 | 인터벌이 아니면 블록 없음 |
+| 5 | `FATIGUE` 자리 | 008 | 008 모델이 없으면 블록 없음 |
+| 6 | 다음에 고칠 점 | 009 `Improvement` | 항상 하나 |
+| 7 | 다음 달리기 추천 | 009 `Recommendation` + "알겠어요" 버튼 | 측정: 블록 없음 |
+| 8 | `AI_FEEDBACK` 자리 | 010 | 빈 공간 없이 접는다 |
+| 9 | 체감 강도 | 토끼 표정 5단계 | 무효 측정: 블록 없음 |
+| 10 | 축하·카드·자세히 보기 | 비교 대상 축하(한 번), "오늘의 한 장", "자세히 보기" | |
+
+4·5는 spec 순서에 명시가 없어 요약과 고칠 점 사이에 둔다. 고칠 점(6)이 피로 섹션(5)을 근거로 하므로 그 바로 아래다.
+
+## 자리별 계약
+
+모든 자리 모델은 `core/domain`의 불변 데이터이고, 결과 화면과 011 상세가 같은 모델을 그린다. 문구는 모두 001 코치 규칙 checker를 통과해야 한다.
+
+### `INTERVAL` — 007
+
+`IntervalSectionModel(segments: List<IntervalBar>, fastAverageAchievement: Double?, recoveryAverageAchievement: Double?, passed: Boolean?, adjustments: List<String>)`. `IntervalBar(index, kind, achievement: Double?, excluded: Boolean)`. 달성률은 0~1, 화면 문구는 "달성률"이며 "목표 페이스로 달린 시간"을 쓰지 않는다. 인터벌 기록의 판정 줄(1)은 "빠른 구간 평균 달성률 N% · 기준 70%"를 이 모델에서 가져온다.
+
+### `FATIGUE` — 008
+
+[../../008-fatigue-detection/contracts/fatigue-section.md](../../008-fatigue-detection/contracts/fatigue-section.md)의 `FatigueSectionModel`. 009는 `state`별 문구를 그대로 보이고, 심박 줄은 `heartRate != null`일 때만 그린다. `improvementHint`는 고칠 점(6)의 1순위 입력이다.
+
+### `AI_FEEDBACK` — 010
+
+`AiFeedbackSlot(state: HIDDEN | WAITING | READY | EXPIRED, sentences: List<String>, feedbackId: Id?)`.
+
+- `HIDDEN`: 동의 없음·철회. 블록을 그리지 않는다.
+- `WAITING`: 요청 후 8초 이내. 자리 높이를 고정하지 않고 작은 대기 표시만 둔다.
+- `READY`: 1~2문장. 반응 버튼("도움이 됐어요")은 010이 이 자리 안에 둔다.
+- `EXPIRED`: 8초가 지났다. 결과 화면에서는 접고, 늦게 온 문장은 011 상세에서만 보인다(010 FR-014).
+
+009는 `FeedbackRepository.observe(runId)`를 관찰해 이 모델로 바꾼다.
+
+### `XP` — 012
+
+`XpBadge(amount: Int)`. 적립이 있을 때만 판정 줄 오른쪽에 "+N XP". 없으면 그리지 않는다(012 FR-005. 009 spec에는 자리가 명시돼 있지 않다).
+
+## 화면 상태
+
+`ResultUiState(header, route, summary, slots: Map<Slot, SlotModel?>, improvement, recommendation, perceivedExertion, celebration, entry)`. 기록이 Room에서 갱신되면(늦게 온 심박, AI 문장) 해당 자리만 다시 그린다. 3초 표시 기준(SC-001)은 1·2·3·6 블록이 그려진 시점이다.

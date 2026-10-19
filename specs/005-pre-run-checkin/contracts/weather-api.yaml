@@ -1,0 +1,54 @@
+openapi: 3.1.0
+info:
+  title: Learn Run 005 바람 예보 API
+  version: 1.0.0
+  description: >-
+    001 공통 API에 더하는 005 전용 endpoint. 인증·오류 형식은
+    ../../001-foundation/contracts/openapi.yaml을 따른다. 서버는 좌표를 기상청 5km 격자로 바꿔
+    격자만 외부 제공자에 보내고, 좌표를 저장하거나 로그에 남기지 않는다. 같은 격자·발표 시각은
+    서버 캐시를 쓴다. 외부 제공자 장애는 503, 격자 범위 밖은 422 OUT_OF_COVERAGE다.
+    앱은 어떤 실패든 "날씨를 못 가져왔어요"로 처리하고 시작을 막지 않는다.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: 로컬 개발
+security:
+  - bearerAuth: []
+paths:
+  /weather/wind:
+    get:
+      operationId: getWindForecast
+      summary: 현재 위치의 시간별 풍속·풍향
+      description: >-
+        요청 시각이 속한 정시부터 hours개(기본 3)의 1시간 간격 예보를 돌려준다. 좌표는 앱이
+        소수 둘째 자리로 줄여 보낸다. 응답 hours는 at 오름차순이며 제공자가 일부 시간을 주지
+        않으면 그 시간은 빠진다(빈 목록 가능).
+      parameters:
+        - {name: lat, in: query, required: true, schema: {type: number, minimum: -90, maximum: 90, multipleOf: 0.01}}
+        - {name: lon, in: query, required: true, schema: {type: number, minimum: -180, maximum: 180, multipleOf: 0.01}}
+        - {name: hours, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 6, default: 3}}
+      responses:
+        '200':
+          description: 바람 예보
+          headers:
+            Cache-Control: {description: 'private, max-age=남은 유효 초', schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WindForecast'}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    WindForecast:
+      type: object
+      additionalProperties: false
+      required: [provider, issuedAt, servedAt, hours, attribution]
+      properties:
+        provider: {type: string, enum: [KMA_ULTRA_SHORT, FAKE], description: 'WeatherProvider port 구현 식별자'}
+        issuedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        servedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        hours:
+          type: array
+          maxItems: 6
+          items: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/WeatherHour'}
+        attribution: {type: string, description: '출처 표시 문구(예: 기상청). 날씨 칸에 작게 표시'}

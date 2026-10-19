@@ -1,0 +1,51 @@
+# 음성 안내·메트로놈 요청 계약 1.0.0
+
+006이 음성 재생과 메트로놈을 혼자 맡는다. 003·007·008은 아래 인터페이스로 요청만 보내고 TTS·오디오 포커스를 직접 다루지 않는다. 인터페이스는 `core/domain/tracking`, 구현은 `feature/tracking/audio`에 있다.
+
+## VoiceGuidance
+
+| signature | 설명 |
+| --- | --- |
+| `fun request(req: GuidanceRequest): GuidanceTicket` | 큐에 넣고 바로 돌아온다. 진행 중 달리기가 없으면 `Rejected(NO_SESSION)`. |
+| `val results: SharedFlow<GuidanceResult>` | 요청마다 결과 한 번. |
+
+`GuidanceRequest`
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| phraseKey | String | `shared/coach/coach-rules.json`에 있는 키. 없는 키는 `Rejected(UNKNOWN_PHRASE)`. |
+| args | Map<String, String> | 문구 자리 값(숫자·구간 길이). 조립한 문장이 001 `CoachPhraseRuleChecker`를 통과해야 한다. |
+| source | `TRACKING / ASSESSMENT / INTERVAL / FATIGUE` | 우선순위를 정한다. |
+| priority | Int? | 생략하면 source 기본값(아래 표). |
+| interruptLower | Boolean | INTERVAL 전환만 true 허용. 재생 중인 낮은 우선순위 발화를 끊는다. 다른 source가 true를 보내면 무시한다. |
+| expiresAfterMs | Long | 큐에서 기다릴 수 있는 시간. 지나면 버린다. |
+| triggerSignalId | Id? | 008 신호 id. `VoiceLog.triggerSignalId`에 들어간다. |
+| metronomeRequested | Boolean | true면 아래 `MetronomeRequests.requestOn`을 같이 처리한 것으로 로그에 남긴다. |
+| dedupeKey | String? | 같은 키 요청이 큐에 있으면 새 요청으로 바꾼다. |
+
+기본 우선순위(작을수록 먼저): `ASSESSMENT` 안전·종료 0, `INTERVAL` 1, `FATIGUE` 2, `TRACKING` 3, 맞바람·배터리 4. 같은 우선순위는 먼저 온 순서. 007 FR-013·006 Edge Case의 "구간 전환 → 008 상태 → 페이스" 순서가 이 표에서 나온다. 008 안의 과강도 → 피로 → 걷기 순서는 008이 요청 순서와 시각으로 정한다.
+
+`GuidanceResult`: `Spoken(ticket, at, text)`, `Skipped(ticket, reason)`. reason은 `EXPIRED`, `IN_CALL`, `FOCUS_DENIED`, `VOICE_DISABLED`(설정에서 끔), `TTS_UNAVAILABLE`, `REPEAT_SUPPRESSED`(006 페이스 문구 60초), `NO_SESSION`, `UNKNOWN_PHRASE`. `Spoken`만 001 `voiceLogs`에 남는다.
+
+### 처음 1km 과강도 대체
+
+달리기 거리가 1km 미만이고 008이 `source=FATIGUE`, 신호 종류 `OVERLOAD` 요청을 보내면 006은 그 요청을 `pace.first_km_overload`("처음부터 너무 빨라요, 늦춰요")로 바꿔 한 번 재생하고 `triggerSignalId`를 유지한다(006 FR-019, 008 FR-025). 008은 따로 처리하지 않는다. 결과는 원래 ticket에 `Spoken`으로 돌아간다.
+
+### 재생 규칙
+
+- 한 번에 한 문장. 재생 중 다음 요청은 기다린다(INTERVAL 끊기 예외).
+- 음성 안내가 꺼져 있어도 요청은 받고 `Skipped(VOICE_DISABLED)`를 돌려준다. 008·007의 판정과 기록은 그대로 이어진다.
+- 재생 동안 다른 앱 음악은 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`으로 줄고, 메트로놈은 gain 0.3으로 줄었다가 돌아온다.
+
+## MetronomeRequests
+
+| signature | 설명 |
+| --- | --- |
+| `fun requestOn(source: MetronomeSource, signalId: Id?): MetronomeOutcome` | 008 케이던스 하락(`FATIGUE`). 이미 켜져 있으면 `AlreadyOn`. 사용자가 이번 달리기에서 껐으면 `SuggestedOnly`(켜지 않음, 006 FR-028). 그 외 `TurnedOn(targetSpm)`. |
+| `val state: StateFlow<MetronomeState>` | `{enabled, targetSpm, targetSource, userTurnedOff}` |
+
+008은 `SuggestedOnly`일 때도 같은 문구를 요청한다. 006 화면은 메트로놈 켜기 제안을 보여 준다.
+
+## 워치만
+
+`mode=WATCH`에는 이 계약이 없다. 워치 앱은 같은 `PaceCoach` 판정으로 진동만 낸다(013 FR-024).

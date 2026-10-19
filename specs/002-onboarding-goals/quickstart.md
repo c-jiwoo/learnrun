@@ -1,0 +1,112 @@
+# Quickstart: 002 온보딩 검증
+
+준비물·서버 실행·variant 설치는 [001 quickstart](../001-foundation/quickstart.md) §1~2와 같다. 데이터 규칙은 [data-model.md](data-model.md), 계약은 [contracts/](contracts/)를 기준으로 한다. 013·011·012 구현 없이 `core/fixtures`의 fake port로 모든 시나리오를 돌린다.
+
+## 1. 자동 테스트
+
+```bash
+cd android
+# 범위·단위 검사, 기본 추천, 즉시/예약 분기, 다음 주 월요일 계산
+./gradlew :core:domain:test --tests 'com.learnrun.core.domain.onboarding.*'
+
+# 진행 상태 Room 저장·이어 가기·outbox
+./gradlew :core:data:testFakeDebugUnitTest --tests '*Onboarding*'
+
+# 화면 흐름 (에뮬레이터 필요)
+./gradlew :feature:onboarding:connectedFakeDebugAndroidTest
+
+cd ../server
+# GoalInputPolicy, /me/onboarding, 예약 생성 검사 (Testcontainers)
+./gradlew test --tests 'com.learnrun.onboarding.*'
+```
+
+`GoalInputValidator`(client)와 `GoalInputPolicy`(server)는 같은 표 fixture(`OnboardingFixtures.goalInputCases`)를 읽는다. 두 테스트가 모두 통과해야 규칙이 일치한다.
+
+## 2. 시나리오와 기대 결과
+
+수동 확인은 `fakeDebug`에 새 계정으로 가입한 직후 상태에서 시작한다. 서버 반영이 필요한 항목은 `serverDebug`로 다시 확인한다.
+
+### US1 경험·맞춤 질문
+
+| # | 대상 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| 1-1 | AS1, FR-001 | 가입 완료 | "달려 본 적 있어요?"와 세 선택지, 하나만 선택 가능 |
+| 1-2 | AS2, FR-002 | "지금도 달려요" → 다음 | 맞춤 질문과 다섯 선택지. "잘 모르겠어요" 없음 |
+| 1-3 | AS3 | "처음 달려요" → "잘 모르겠어요" 저장 | 프로필 `continuousRunAnswerMinutes=0`, 진행 상태 `runAnswerChoice=UNKNOWN` |
+| 1-4 | AS4, FR-003 | 두 답 저장 | 프로필 `experience`·답 저장, 목표 화면으로 이동 |
+| 1-5 | AS5 | 답 없이 다음 | 넘어가지 않고 선택 요청 안내 |
+
+### US2 목표 종류·값
+
+| # | 대상 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| 2-1 | AS1, FR-004 | NEW·PAST·CURRENT 각각으로 목표 화면 진입 | 미리 골라진 축이 DURATION·DURATION·DISTANCE |
+| 2-2 | AS2, FR-006 | DURATION에 5·12·125분 입력 | 5·125는 `DURATION_OUT_OF_RANGE`, 12는 `DURATION_STEP_MISMATCH`로 저장 안 됨. 30분은 저장, 비워도 저장(`goal=null`) |
+| 2-3 | AS3, FR-007 | DISTANCE 프리셋 하프 선택 | `goal.distanceMeters=21097.5` |
+| 2-4 | AS4 | RECORD, 거리 5km, 목표 기록 비움 | `targetDistanceMeters=5000`, `goal=null`. 거리 없이 저장하면 `TARGET_DISTANCE_REQUIRED` |
+| 2-5 | FR-008 | RECORD 5km에 목표 기록 9:00, 80:00 | 둘 다 `TARGET_TIME_OUT_OF_RANGE`(1km당 2~15분 밖). 30:00은 저장 |
+| 2-6 | AS5, Edge | 직접 입력 0.3km, 50km, 5.3km | 앞의 둘은 범위, 5.3km는 단위 안내. 반올림 제안 없이 다시 입력 |
+| 2-7 | AS6 | 저장 후 설정 "목표·주간 빈도" | 같은 축·값 표시 |
+
+### US3 주간 빈도·알림
+
+| # | 대상 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| 3-1 | AS1·2, FR-015 | NEW·PAST / CURRENT로 진입 | 기본값 2 / 3, "일주일에 몇 번 달릴지 정해요" 설명 |
+| 3-2 | AS3, FR-014 | 2에서 −, 5에서 + | 값 유지, 버튼 비활성 |
+| 3-3 | AS4, FR-016 | 4로 저장 | 프로필 `weeklyFrequency=4`, 알림 안내로 이동. 요일 자동 지정 없음 |
+| 3-4 | AS5 | 알림 건너뛰기 | `ReminderSettingsPort.setEnabled` 호출 0회, `reminderOutcome=SKIPPED`, `completedAt` 기록. 다음 화면이 001 권한 설명 → 배터리 안내 → 005 측정 모드 시작 화면(첫 측정 안내 카드) 순서 |
+| 3-5 | AS6, FR-025·026 | 시간 선택기 초깃값 확인 후 19:00, "매일" 선택해 켜기 | 초깃값 07:00. 프로필 `notificationTime=19:00:00`, `notificationDays=[1..7]`, 012 켜짐 true. 주간 빈도 3이어도 요일 제한 없음 |
+| 3-6 | AS7 | 요일 미선택으로 켜기 | 최소 하루 선택 안내. 취소하면 꺼진 채 완료 |
+| 3-7 | Edge | OS 알림 권한 거절 상태로 켜기 | 온보딩 완료 가능, 이후 001 권한 흐름에서 알림 권한 요청 |
+
+### US4 체중 줄이기
+
+| # | 대상 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| 4-1 | AS1, FR-010 | WEIGHT 선택, 현재 70.0 저장(목표·기간 비움) | 프로필 `currentWeightKg=70.0`, `goal=null`, fake `WeightRecordPort`에 MANUAL 70.0 한 건 |
+| 4-2 | AS1 | 현재 체중 없이 저장, 29.9kg·70.05kg 입력 | `CURRENT_WEIGHT_REQUIRED`, `WEIGHT_OUT_OF_RANGE`, `WEIGHT_STEP_MISMATCH` |
+| 4-3 | AS2, FR-011 | fake `HealthWeightReader`에 69.8kg(오늘) 주입 | 기본값 69.8과 날짜 표시, 수정 가능. 25kg 주입 시 기본값 없음(Edge) |
+| 4-4 | AS3, FR-012 | 현재 70, 목표 72 | `TARGET_WEIGHT_NOT_LOWER`, 저장 안 됨 |
+| 4-5 | AS4 | 현재 70, 목표 60, 기간 4주 | 주당 2.5kg → 경고 한 번, 저장 허용 |
+| 4-6 | research R4 | 목표 체중만 넣고 기간 비움 | `WEIGHT_GOAL_INCOMPLETE` 안내(001 `Goal` 개정 전 임시 동작) |
+| 4-7 | AS5 | WEIGHT 저장 후 004 fixture로 stage 생성 | 004가 읽는 축이 WEIGHT |
+| 4-8 | FR-013 | 체중 화면·경고 문구 검토 | 식단·섭취 칼로리 질문 없음, 의료·영양 진단 표현 없음 |
+
+### US5 목표·주간 빈도 변경
+
+`FIRST_VALID` fixture로 stage를 만든 뒤 fixed clock을 2026-10-21(수) 10:00 Asia/Seoul로 둔다.
+
+| # | 대상 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| 5-1 | AS1 | 설정 "목표·주간 빈도" | 현재 값과 "목표를 바꾸면 다음 주 월요일부터 적용돼요" |
+| 5-2 | AS2, FR-018 | 축 DISTANCE → DURATION 저장 | `AXIS` 예약(+값이 있으면 `GOAL`), `effectiveOn=2026-10-26`, stage 축은 DISTANCE 유지 |
+| 5-3 | AS3, SC-005 | clock을 2026-10-26 00:00으로 이동, 004 fake rule engine 실행 | 예약 `APPLIED`, stage 축 DURATION, 끝낸 달리기 수·XP 감소 0 |
+| 5-4 | AS4, FR-020 | 주간 빈도 3 → 4 | `WEEKLY_FREQUENCY` 예약, 이번 주 배치 그대로 |
+| 5-5 | AS5, FR-019 | stage 없는 계정(`INVALID_ASSESSMENT` fixture)에서 축 변경 | 예약 없이 프로필 즉시 수정, stage 화면 잠금 유지 |
+| 5-6 | AS6 | 체중 없는 계정에서 WEIGHT로 변경 | 체중 입력을 먼저 받음, 프로필과 MANUAL 체중 기록 저장 |
+| 5-7 | AS7, Edge | 예약 후 다시 열어 취소 / 다른 축으로 재변경 | 취소 시 `CANCELLED`, 옛 축 유지. 재변경 시 이전 예약 `CANCELLED` + 새 예약 하나 |
+| 5-8 | R7 | 2026-10-26(월) 09:00에 변경 | `effectiveOn=2026-11-02` |
+| 5-9 | 서버 | stage 있는 계정으로 `PATCH /me/profile {axis}` 직접 호출 | 422 `RESERVATION_REQUIRED` |
+
+### 진행 상태·offline
+
+| # | 대상 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| 6-1 | Edge, SC-006 | 목표 저장 직후 앱 강제 종료 → 재실행 | 주간 빈도 화면부터. 앞 단계 값 유지 |
+| 6-2 | FR-024 | 온보딩 미완료로 004 홈·005 시작 진입 | "온보딩을 마쳐요"로 이어 갈 화면 이동 |
+| 6-3 | Edge | 비행기 모드로 전체 온보딩 → 네트워크 복구 | Room에 먼저 저장, 복구 후 `GET /me/profile`·`GET /me/onboarding` 값 일치 |
+| 6-4 | FR-001 복원 | 온보딩 완료 계정 재설치 후 로그인 | 온보딩 미표시, 001 권한 흐름 또는 홈으로 이동 |
+| 6-5 | SC-002 | 필수 값 일부 비운 채 `PUT /me/onboarding {COMPLETED}` | 422 `ONBOARDING_INCOMPLETE` |
+
+## 3. 지표 확인
+
+```sql
+-- SC-001: 3분 안에 완료한 비율
+SELECT avg((completed_at - started_at <= interval '3 minutes')::int)
+FROM onboarding_progress WHERE completed_at IS NOT NULL;
+
+-- SC-003: 추천 축·주간 빈도를 모두 그대로 둔 비율
+SELECT avg((axis_kept_default AND weekly_frequency_kept_default)::int)
+FROM onboarding_progress WHERE completed_at IS NOT NULL;
+```

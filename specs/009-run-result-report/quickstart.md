@@ -1,0 +1,117 @@
+# 009 검증 시나리오
+
+006 없이 001 `SampleRunGenerator` 기록과 009 `ReportGoldenSamples`로 검증한다. 모든 시나리오는 seed `9009`, clock `2026-10-20T06:00:00Z`, `Asia/Seoul`, 목표 페이스 범위 `fast=360, slow=420`(초/km)를 기본으로 한다. DEM은 테스트에서 `FakeElevationRepository`(고정 고도 또는 `Unavailable`)로 바꾼다.
+
+## 준비
+
+```bash
+cd android
+./gradlew :core:domain:test --tests "com.learnrun.core.domain.report.*"
+./gradlew :feature:report:testDebugUnitTest
+./gradlew :feature:report:connectedDebugAndroidTest     # Compose UI, 에뮬레이터 API 28·37
+./gradlew :benchmark:connectedBenchmarkAndroidTest      # 실기기 release 빌드
+cd ../server
+./gradlew test --tests "com.learnrun.elevation.*" --tests "*ReportConsistencyValidator*"
+```
+
+기대: 모든 테스트 통과. 같은 seed로 두 번 돌려도 결과 값이 같다.
+
+## SC-002 손계산 표본 10개
+
+`ReportGoldenSampleTest`가 표본마다 손계산 값과 비교한다. 비율은 소수 넷째 자리, 변동계수는 넷째 자리까지 같아야 한다.
+
+| 표본 | 입력 요지 | 기대 비율 / 변동계수 / 통과 | 대응 |
+| --- | --- | --- | --- |
+| `G01_IN_RANGE_88` | 1분 창 25개 중 22개 범위 안, MAINTENANCE | 0.8800 / 구간 값대로 / true, 화면 "88% · 기준 70%" | US1-1 |
+| `G02_IN_RANGE_65` | 창 20개 중 13개 | 0.6500 / - / false, 고칠 점 보임 | US1-2 |
+| `G03_UNEVEN_SPLITS` | 창 25개 중 24개, 1km GAP 330·360·300·370·310초 | 0.9600 / 0.0817 / true, 고칠 점 `VARIATION` | US1-3 |
+| `G04_BOUNDARY_70` | 창 20개 중 14개 | 0.7000 / - / true | FR-003 |
+| `G05_BOUNDARY_696` | 범위 안 835초 / 판정 1200초 | 0.6958 / - / false, 화면 "69%" | research 2절 |
+| `G06_RECORD_FAIL` | RECORD 5km 31:00 도전, 비율 0.80, 5km 도달 이동 31:20 | 0.8000 / - / false, 실측 1,880,000ms 저장 | US1-10, FR-035 |
+| `G07_RECORD_PASS` | 같은 도전, 비율 0.75, 도달 30:50 | 0.7500 / - / true | FR-035 |
+| `G08_PAUSES` | 12분에 자동 일시정지 2분, 20분에 멈춤(판정 제외) 1분 | 일시정지·멈춤 시간이 판정 시간에서 빠진 값 | FR-001 |
+| `G09_NO_DEM` | DEM `Unavailable` | 원 페이스로 계산, `gapSource=NONE`, 고도 그래프 "없음" | Edge(고도 없음) |
+| `G10_SHORT_400M` | 004 목표 400m 달성, 이동 2:40 | 정상 판정, 완주 구간 0개라 변동계수 null | US1-8, FR-006 |
+
+## US1 결과 화면
+
+| 시나리오 | fixture | 기대 결과 | 대응 |
+| --- | --- | --- | --- |
+| 섹션 순서 | 001 `MAINTENANCE` | 판정 줄 → 경로 → 요약 → 고칠 점 → AI 자리 → 체감 강도 순, 점수·별 없음 | US1-4, FR-008 |
+| 비교 대상 처음 넘음 | `MILESTONE_MARATHON`(누적 41.5km + 1km) | 이정표 `celebratedAt` null → 축하 1회 후 `MARK_CELEBRATED` sync, 재열람·이미 축하한 대상 → 축하 없음 | US1-5, FR-011 |
+| 첫 측정 | 001 `FIRST_VALID` | 비율·통과 비움, 003 결과 흐름으로 이동 | US1-6, FR-005 |
+| 케이던스 없음 | 001 `NO_CADENCE` | 케이던스·걸음 수 "측정 안 됨" | US1-7, FR-009 |
+| 무효 측정 | 001 `INVALID_ASSESSMENT` | 무효 이유·해결 방법·"다시 재기"만, 체감 강도 없음 | US1-9 |
+| 짧은 기록 | `SHORT_300M`(목표 미달) | 판정 없음, "저장할까요?" | FR-006 |
+| 판정 중 | 001 `WATCH_ONLY` + RECORD 도전, 수신 미완료 | 통과 자리 "판정 중", 실측 자리 "계산 중" | FR-036 |
+| 3초 표시 | 2시간 기록, DEM 1.4초 지연 fake | 종료 → 판정 줄·경로·요약·고칠 점 그려짐 3초 이내 | SC-001 |
+| 칼로리 | 001 `NO_WEIGHT`, 5km 30분 | MET 9.991, 65kg, 324.7kcal(±0.1), `weightSource=DEFAULT` | FR-010 |
+
+`ReportBenchmark.finishToResult`가 SC-001 시간을 잰다. 기대: 중앙값 3초 이내, P90도 3초 이내.
+
+## US2 체감 강도
+
+| 동작 | 기대 결과 | 대응 |
+| --- | --- | --- |
+| "힘들어요" 탭 | `perceivedExertion=4`, 표정 강조 | US2-1 |
+| 고르지 않고 닫기 | null로 저장, 011 상세에서 입력 가능 | US2-2, FR-015 |
+| 다른 표정으로 변경 | 새 값으로 바뀜. 화면을 나간 뒤에는 011에서만 변경 | US2-3 |
+| 4~5 선택 | 추천이 다시 계산돼 `CHALLENGE` 억제(`RPE_HIGH`) | US2-4 |
+
+## US3 고칠 점·추천
+
+`ImprovementSelectorTest`, `RecommendationPolicyTest`.
+
+| 입력 | 기대 결과 | 대응 |
+| --- | --- | --- |
+| 008 `CADENCE_DROP_15MIN` 기록 | 고칠 점 하나 "15분부터 케이던스가 떨어졌어요" | US3-1, FR-018 |
+| `G03_UNEVEN_SPLITS` | "페이스를 고르게 가요" 하나 | US3-2 |
+| CHALLENGE, 비율 0.96, 억제 없음 | `CHALLENGE` 추천, "알겠어요" 하나, 004 예약 없음 | US3-3, SC-004 |
+| 같은 조건 + 체감 5 | `MAINTENANCE`, reason `RPE_HIGH`, 다음 달리기 기록 도전 선택 가능 | US3-4, SC-004 |
+| MAINTENANCE 기록 | `MAINTENANCE`, reason `NOT_CHALLENGE` | US3-5 |
+| 010 fake 문장이 "다음엔 기록 도전" | 추천이 `MAINTENANCE`면 010이 버림, 고칠 점만 보임 | US3-6 |
+| "알겠어요" 누르고 닫기 | `userChoice=ACKNOWLEDGED`, `chosenAt` 저장 | US3-7, FR-021 |
+| 모든 표본 | 고칠 점이 정확히 1개 | SC-003 |
+
+## US4 지표 그래프
+
+| 시나리오 | 기대 결과 | 대응 |
+| --- | --- | --- |
+| 페이스·케이던스·고도 기록 | 지표별 차트가 같은 시간축으로 쌓이고 한 차트에 단위가 다른 선이 없음 | US4-1, FR-022 |
+| 20분 지점 탭 | 세로 커서와 페이스·GAP·케이던스·고도(·심박) 값, 값은 원본 시계열 값 | US4-2, FR-023 |
+| 처음 1km, 15분 피로, 30분 일시정지 | 띠 시작·끝이 기록 값과 같음(맞바람 띠는 001 구간 목록 추가 전까지 없음) | US4-3, SC-007 |
+| 001 `INTERVAL` | 빠른·회복 띠 추가 | US4-4 |
+| 심박 일부를 나중에 채움 | 먼저 그린 뒤 Room 갱신으로 빈 구간이 채워짐 | US4-5, FR-027 |
+| 2시간 기록 | 지표당 표시 점 ≤ 600, `ReportBenchmark.dragCursor` 프레임 드롭 0 | US4-6, SC-006 |
+| 011 상세에서 열기 | 같은 `SyncedMetricCharts` 화면 | US4-7, FR-028 |
+
+## US5 기록 카드
+
+| 동작 | 기대 결과 | 대응 |
+| --- | --- | --- |
+| "오늘의 한 장" → 사진 선택 | 스테이지·달린 시간·"목표 페이스로 달린 시간 N%" 미리보기 | US5-1 |
+| 비교 문구 켜기 | 011 문구 추가 | US5-2 |
+| 공유 | 공유 시트 열림, 3번 탭 이내, PNG에 EXIF 없음·좌표 문자열 없음 | US5-3, SC-008 |
+| 사진 없이 닫기 | `AUTO` 카드 저장, 011 앨범 "자동" | US5-4 |
+| 선택기 취소 | 자동 카드만 생성 | US5-5 |
+
+## 화면 이동 (FR-037)
+
+| 진입 | 닫기 후 |
+| --- | --- |
+| 달리기 종료(`FINISH`) | 홈(스테이지), 뒤로 가기로 결과가 다시 열리지 않음 |
+| 011 상세(`RECORDS`) | 011 상세 |
+| "워치만" 결과 알림(`NOTIFICATION`) | 홈 |
+| 첫 측정·재측정 | 003 흐름(체감 강도·사다리 선택, 무효면 다시 재기) 뒤 홈 |
+
+## 서버
+
+```bash
+cd server
+./gradlew bootRun --args='--spring.profiles.active=local'
+curl -s -X POST http://localhost:8080/api/v1/elevation:lookup \
+  -H "Authorization: Bearer $DEV_TOKEN" -H "Content-Type: application/json" \
+  -d '{"points":[{"latitude":37.5665,"longitude":126.9780},{"latitude":33.0,"longitude":125.0}]}'
+```
+
+기대: `200`, `dataset="copernicus-glo30"`, 첫 값은 숫자, 바다 점은 null. 4,001개 점은 `400`. 서버 로그에 좌표가 없다. `ReportConsistencyValidator` 테스트는 비율 0.69 + `passed=true`, RECORD 도전 실측 null + `passed=true`, 확정 비율 변경 mutation을 각각 422로 거절한다.

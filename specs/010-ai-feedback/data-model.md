@@ -1,0 +1,114 @@
+# 010 데이터 모델
+
+공통 타입(`Id`, `Instant`, `DurationMs` 등)과 RunRecord·RunStartSnapshot·CheckIn·ConsentRecord·CoachCharacterRules는 [001 data-model](../001-foundation/data-model.md)을 따른다. 여기서는 010이 소유하는 표만 정의한다. `?`는 null 허용이다.
+
+## 상태 enum — FeedbackStatus
+
+| 값 | spec 상태 | 뜻 | 결과 화면 AI 자리 |
+| --- | --- | --- | --- |
+| `PENDING` | (대기) | 요청 행이 생겼고 아직 보내지 않음. 측정 결과를 기다리는 경우 포함 | 비움 |
+| `REQUESTING` | (요청 중) | 외부 호출 중이거나 재시도 대기 | 비움 |
+| `GENERATED` | 생성됨 | 검사를 통과한 문장 1~2개 | `displayOnResult=true`면 문장 |
+| `FAILED` | 실패 | 재시도 후에도 오류 | 비움 |
+| `TIMED_OUT` | 시간 초과 | 두 시도 모두 hard timeout | 비움 |
+| `REJECTED` | 검사 탈락 | 출력 검사 실패, 문장 폐기 | 비움 |
+| `NO_CONSENT` | 미동의 | 동의 판정 실패, 외부 호출 없음 | 동의 안내 한 줄(FR-018) |
+| `PAUSED` | 일시 중지 | 운영자 중지 중 생성 | 비움 |
+| `HIDDEN` | 감춤 | 운영자가 감춘 문장 | 비움 |
+
+비움이어도 다른 항목의 순서와 위치는 그대로다(FR-016). 앱 Room에 행이 없거나 run이 아직 서버에 반영되지 않았으면 `PENDING`과 같게 다룬다. 단, 시작 snapshot의 `aiConsentId`가 null이거나 로컬 동의 상태가 `GRANTED`가 아니면 서버 응답 전이라도 동의 안내를 보여 준다.
+
+## 1. 피드백 요청 — FeedbackRequest
+
+저장: PostgreSQL `feedback_requests`만. 앱에는 없다. run 1:0..1. 운영 기록이며 일부 필드는 90일 뒤 지운다.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| id | Id | 서버 발급. |
+| runId | Id | unique. 001 `runs.id` FK. 다른 계정 run 참조 불가. |
+| userId | Id | 소유자. 운영 표본·로그로 노출하지 않는다. |
+| status | FeedbackStatus | 아래 상태 전이. `HIDDEN`은 결과에만 있다. |
+| consentId, consentTextVersion | Id?, String? | 판정에 쓴 `AI_FEEDBACK` 동의 행과 문구 버전. `NO_CONSENT`면 null 가능. |
+| inputSummary | FeedbackInput? | [contracts/feedback-provider.md](contracts/feedback-provider.md)의 허용 필드만. JSONB. 동의 실패면 만들지 않는다. 보관 기간 후 null. |
+| promptVersion, inputItemsVersion, validatorVersion, coachRulesVersion | String | 생성 당시 버전. 판정 기준 버전(FR-021). |
+| attempts | Int | 0~2. 외부 호출 시도 수. |
+| createdAt | Instant | report 반영 트랜잭션 시각. |
+| firstSentAt, lastSentAt, completedAt | Instant? | 첫·마지막 외부 호출과 최종 상태 시각. |
+| latencyMs | Long? | `completedAt - firstSentAt`. 응답 시간(FR-021). |
+| leaseUntil, nextAttemptAt | Instant?, Instant? | worker lease와 재시도 예정 시각. |
+| failureReason | String? | `TIMEOUT`, `HTTP_5XX`, `HTTP_429`, `HTTP_4XX`, `NETWORK`, `FORMAT`, `EMPTY`, `TOO_LONG`, `NOT_KOREAN`, `COACH_RULE`, `PAIN_CAUSE`, `NUMBER_MISMATCH`, `ACTION_MISMATCH`, `CONSENT_*`, `PAUSED`. |
+| validation | ValidationReport? | 검사별 통과 여부와 걸린 표현. JSONB. 보관 기간 후 null. |
+| rawResponse | String? | provider 응답 원문(검토용). 보관 기간 후 null. 로그에 남기지 않는다. |
+| providerName, providerModel | String, String? | `fake`/`gms`와 모델명. |
+| purgedAt | Instant? | 보관 기간 정리 시각. |
+
+상태 전이:
+
+```text
+(report 반영) ─┬─ 동의 실패 ──────────────▶ NO_CONSENT
+               ├─ 일시 중지 중 ────────────▶ PAUSED
+               ├─ 무효 측정 ───────────────▶ (행을 만들지 않음)
+               └─▶ PENDING ──(worker, 동의 재확인 실패)──▶ NO_CONSENT
+                     │  └──(일시 중지 중)────────────────▶ PAUSED
+                     ▼
+                  REQUESTING ──응답·검사 통과──▶ GENERATED
+                     │  ├──응답·검사 실패──────▶ REJECTED
+                     │  └──재시도 가능 오류, attempts<2 ──▶ REQUESTING(nextAttemptAt)
+                     └──attempts=2 실패──▶ TIMED_OUT(둘 다 timeout) / FAILED
+```
+
+- 최종 상태(`GENERATED`, `FAILED`, `TIMED_OUT`, `REJECTED`, `NO_CONSENT`, `PAUSED`)에서는 `completedAt` 필수이고 다시 `PENDING`으로 돌아가지 않는다.
+- 측정 run에서 `MeasurementResult`가 아직 없으면 `PENDING`에 머물고 worker가 집지 않는다. 결과가 무효로 들어오면 행을 지운다(외부 호출 전이므로 운영 기록 손실 없음).
+- 같은 runId의 trigger·앱 보강 요청이 겹치면 unique 제약으로 기존 행을 돌려준다.
+
+## 2. 피드백 결과 — FeedbackResult
+
+저장: PostgreSQL `feedback_results`, 앱 Room `feedback_results`. PK/FK runId. 사용자에게 보이는 부분이며 run과 수명이 같다.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| runId | Id | PK. |
+| status | FeedbackStatus | 요청 상태를 복사. `GENERATED → HIDDEN`만 결과 쪽에서 추가로 일어난다. |
+| sentences | List<String> | `GENERATED`·`HIDDEN`이면 1~2개, 각 60자 이하. 그 외 `[]`. |
+| displayOnResult | Boolean | `GENERATED`이고 `latencyMs ≤ 8000`일 때만 true. 한 번 정하면 바꾸지 않는다. |
+| requestedAt, generatedAt | Instant?, Instant? | `firstSentAt`, `completedAt` 복사. |
+| hiddenAt | Instant? | 감춘 시각. HIDDEN이면 필수. |
+| revision, updatedAt, changeSeq | Long, Instant, Long | 001 서버 메타데이터. 증분 조회용. |
+
+검증: 앱은 `HIDDEN`이면 문장을 표시하지 않고 Room에서도 `sentences`를 비운다. 결과 화면은 `displayOnResult=true`인 `GENERATED`만, 011 상세는 `GENERATED` 전부를 보여 준다. 재열람은 요청을 만들지 않는다.
+
+## 3. 반응 — FeedbackReaction
+
+저장: 앱 Room `feedback_reactions` + 001 outbox, PostgreSQL `feedback_reactions`. PK runId.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| runId | Id | `feedback_results` 행이 `GENERATED`일 때만 만든다. |
+| shownOnResultAt | Instant? | 결과 화면에서 문장이 처음 보인 시각. 한 번 쓰면 바꾸지 않는다. |
+| helpfulAt | Instant? | "도움이 됐어요"를 누른 시각. null → 값 한 번만. |
+| mutationId | Id | 001 outbox 멱등 키. |
+
+서버 병합: 필드별로 처음 들어온 non-null 값을 유지한다. `helpfulAt`이 있는데 `shownOnResultAt`이 없으면 011 상세에서 누른 것이 아니므로(버튼은 009 자리에만 있다) 422로 거절한다.
+
+## 4. 품질 점검 표본 — FeedbackReviewSample / FeedbackReviewItem
+
+저장: PostgreSQL만. 계정 식별자를 담지 않는다.
+
+| 표 | 필드 |
+| --- | --- |
+| `feedback_review_samples` | `id:Id`, `drawnAt:Instant`, `reviewerSubjectHash:String`, `periodFrom:Instant`, `periodTo:Instant`, `size:Int` |
+| `feedback_review_items` | `id:Id(reviewItemId)`, `sampleId:Id`, `sentences:List<String>`, `inputSummary:FeedbackInput`, `promptVersion:String`, `validatorVersion:String`, `verdict:SUITABLE/UNSUITABLE?`, `reason:FORBIDDEN_EXPRESSION/FACT_MISMATCH/ACTION_MISMATCH/TONE/OTHER?`, `note:String?`, `judgedAt:Instant?` |
+| `feedback_review_links` | `reviewItemId:Id`, `requestId:Id`. 서버 내부 전용. 감춤 처리와 보관 정리에만 쓴다. |
+
+표본 항목은 추출 시점 값을 복사한다. `UNSUITABLE` 판정과 함께 감춤을 요청하면 링크로 결과를 `HIDDEN`으로 바꾼다. 보관 기간 정리 때 원 요청이 정리되면 항목의 `inputSummary`와 링크도 지운다.
+
+## 5. 운영 설정 — FeedbackSettings
+
+저장: PostgreSQL `feedback_settings` 단일 행. `generationEnabled:Boolean`(기본 true), `changedAt:Instant`, `changedBy:String`(운영자 subject hash), `reason:String?`. 변경 이력은 append-only `feedback_settings_history`에 남긴다. 기동 시 R4의 동의 문구 버전 불일치를 발견하면 서버가 `generationEnabled=false`, `reason=INPUT_ITEMS_VERSION_MISMATCH`로 바꾼다.
+
+## 001 엔티티와의 관계
+
+- RunRecord(001 5·6절): `start.aiConsentId`, `start.kind`, `start.selectedStageNumber`, `goalSnapshot`, `tracking`의 구간·케이던스·거리·이동 시간, `report`의 비율·통과·체감·고칠 점·추천, `fatigueSignals`를 읽기만 한다.
+- ConsentRecord(001 14절): `ConsentGate`가 이력과 effective 상태를 읽는다. 010은 동의 행을 쓰지 않는다.
+- CoachCharacterRules(001 15절): 검사 규칙 원본. 결과에 `coachRulesVersion`을 남긴다.
+- 계정 삭제(001 FR-004): 010의 모든 표를 001 삭제 절차에 포함한다. 표본 항목은 계정 식별자가 없지만 링크를 통해 함께 지운다.

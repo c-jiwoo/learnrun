@@ -1,0 +1,69 @@
+# 012 Android 계약 1.0.0
+
+002·009·011이 쓰는 012 계약과 012가 004에서 읽는 port다. 표현 규칙(`Flow`, `DomainResult`, Clock·IdGenerator 주입)은 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)를 따른다. 아래 signature는 구현 코드가 아닌 공개 계약이다.
+
+## 012가 제공하는 port (core/domain)
+
+| 인터페이스 | 주요 signature | 사용처 |
+| --- | --- | --- |
+| `XpRepository` | `observeRunAward(runId): Flow<XpAward?>`, `observeTotal(): Flow<Int>`, `observeAwards(week: LocalDate?): Flow<List<XpAward>>` | 009 결과 "+N XP", 011 상단 누적·상세 적립 내역 |
+| `StreakRepository` | `observe(): Flow<StreakSummary>`, `evaluateNow(reason: EvaluateReason)` | 011 상단, 앱 시작·run 도착 hook |
+| `NotificationSettingsRepository` | `observe(): Flow<NotificationSettingsView>`, `save(input: NotificationSettingsInput): DomainResult<Unit>`, `claimThisDevice(): DomainResult<Unit>` | 002 온보딩 마지막 단계, 설정 화면 |
+| `ReminderScheduler` | `reschedule(reason)`, `cancelAll()` | 설정 저장·부팅·시간대 변경·권한 변경·로그아웃·계정 삭제 |
+
+```text
+StreakSummary(currentStreak, bestStreak, thisWeekCompleted, thisWeekFrequency, thisWeekStart)
+NotificationSettingsView(enabled, time: LocalTime?, days: Set<Int>, isThisDeviceNotificationDevice,
+                         nextAt: ZonedDateTime?, blockedReason?, exactAlarmAllowed)
+NotificationSettingsInput(enabled, time: LocalTime?, days: Set<Int>)   // 저장한 기기가 알림 기기가 된다
+EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTORED
+```
+
+- `save`는 enabled=true인데 시간이 없거나 요일이 비면 `Validation(DAYS_REQUIRED|TIME_REQUIRED)`를 돌려주고 저장하지 않는다(FR-021, US4-5). 저장 성공 시 Room·outbox 한 트랜잭션 후 `reschedule`.
+- `thisWeekCompleted`와 `thisWeekFrequency`는 004 값을 그대로 옮긴다. 011 FR-009와 같은 숫자다.
+- 001 `ProfileRepository.patch`로 알림 시간·요일을 바꾸지 않는다. 012 `save`만 쓴다.
+
+## 순수 규칙 (core/domain)
+
+| 함수 | 입력 → 출력 |
+| --- | --- |
+| `XpRules.award(run: RunRecord, measurement: MeasurementResult?, rules: XpRuleTable): XpAwardDraft?` | research R2 표. 판정 PENDING이면 null. |
+| `StreakCalculator.evaluate(weeks, completedByWeek, frequencyByWeek, arrivals, firstWeek, now, zone): StreakResult` | research R4·R5. 새 주 행·바뀐 주 행·current·best. 같은 입력이면 같은 출력. |
+| `ReminderPlanner.next(settings, now, zone, weekProgress, lastSentOn): ReminderPlan` | 다음 예약 시각과 설정 화면 표시 시각(이번 주 목표 달성이면 다음 주 첫 선택 요일). |
+| `ReminderPlanner.decide(context): ReminderDecision` | research R10 순서로 SENT 또는 첫 skip 사유. |
+| `LookbackFinder.find(today, runsOn: (LocalDate) -> List<RunRef>): LookbackItem?` | research R11. |
+
+## 012가 004·001에서 읽는 port
+
+| port | signature | 제공 |
+| --- | --- | --- |
+| `WeeklyProgressReader` | `observeThisWeek(): Flow<WeeklyProgress>`, `completedRuns(week: LocalDate): List<RunRef>`, `frequencyAt(week: LocalDate): Int`, `firstCountingWeek(): LocalDate?` | 004. 인정 run 목록·주간 빈도 이력·첫 주. 012가 다시 계산하지 않는다. |
+| `NextRunKindReader` | `nextDefaultKind(today: LocalDate): RunKindOfDay?` | 004. MAINTENANCE/CHALLENGE/INTERVAL. 스테이지가 없으면 null. |
+| `StageRepository.observe()` | 001 | 스테이지 존재 여부. |
+| `RunRepository.observePage(RunQuery)` | 001 | 오늘 시작한 run, 한 달 전 같은 날짜 run. |
+| `PermissionStateProvider.observe()` | 001 | 알림 권한. |
+
+`WeeklyProgressReader`·`NextRunKindReader`는 004 plan이 구현하며 이름이 달라지면 004 쪽 이름을 따른다.
+
+## Compose 컴포넌트 (feature/engagement)
+
+| 컴포넌트 | 사용처 | 동작 |
+| --- | --- | --- |
+| `XpEarnedBadge(runId)` | 009 결과 화면 | XpAward가 있으면 "+N XP". 없으면 아무것도 그리지 않는다(US1-4). |
+| `EngagementSummaryHeader()` | 011 상단 | 누적 XP, "이번 주 {완료}/{빈도}, 연속 {N}주", 최고 연속. |
+| `RunReminderPrompt(onDone, onSkip)` | 002 온보딩 마지막 단계 | "달리기 알림을 받을까요?". 시간 초깃값 07:00, 요일 미선택, "매일" 칩. 켤 때 API 33+면 `POST_NOTIFICATIONS` 요청. 건너뛰기는 저장 없이 onSkip. |
+| `NotificationSettingsScreen` | 설정 > 알림 | 켜짐·시간·요일·"다음 알림" 또는 차단 사유 안내, "정시에 받기" 링크, 다른 기기 알림 중이면 "이 기기로 받기". |
+
+## 딥링크
+
+| URI | 화면 |
+| --- | --- |
+| `learnrun://prerun` | 005 달리기 시작 화면 |
+| `learnrun://records/{runId}` | 011 기록 상세 |
+
+딥링크로 열 때 로그인 계정이 없거나 run이 다른 계정 것이면 홈으로 보낸다.
+
+## Fake와 서버 경계
+
+- fakeDebug: `FakeEngagementApi`가 XP 확정을 run 동기화 직후 같은 규칙으로 흉내 내고, FCM은 debug 메뉴의 "설정 변경 수신" 버튼으로 대신한다. debug 메뉴에서 Clock을 옮겨 주 경계·알람을 검증한다.
+- 서버가 필요한 검증: XP 확정 유일성, 주 병합 검증, 다른 기기 예약 정리(FCM), 계정 삭제 정리.

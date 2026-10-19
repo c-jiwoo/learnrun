@@ -1,0 +1,70 @@
+﻿# 001 공통 기술 결정
+
+기준일: 2026-10-19. 사용자 확정 선택과 이번 설계의 기본값을 구분했다. 후속 plan은 이 문서를 참조한다.
+
+## 1. 앱 플랫폼과 버전
+
+- **Decision**: 사용자 확정대로 phone은 Kotlin + Jetpack Compose, watch는 Kotlin + Compose for Wear OS. 초기 고정값은 Kotlin 2.2.20, JDK 21, phone minSdk 28, compileSdk/targetSdk 37이다. Android 바이트코드는 JVM 17, `java.time`은 desugaring한다. Health Connect와 Wear Data Layer를 쓴다.
+- **Rationale**: foreground service·GPS·센서·TTS·메트로놈이 핵심이다. MVP1에 iOS가 없어 네이티브 기능을 직접 쓰는 편이 단순하다. [Android 17 SDK 설정](https://developer.android.com/about/versions/17/setup-sdk)과 [정식 출시](https://android-developers.googleblog.com/2026/06/Android-17.html)를 기준으로 API 37을 골랐다. [Kotlin 2.2.20](https://kotlinlang.org/docs/whatsnew2220.html)은 최신 버전 추종보다 초기 조합의 재현성을 우선한 선택이다.
+- **Alternatives considered**: React Native는 foreground service·센서·Wear Data Layer·Health Connect bridge 관리가 추가되고 iOS 이점도 없어 제외했다. Flutter도 같은 이유로 제외했다. KMP로 iOS를 준비하는 작업은 범위 밖이다.
+
+Health Connect SDK 자체는 API 26부터지만 실제 이용은 API 28 이상과 Google Play services가 필요하다. Android 14 이상은 시스템 모듈, 13 이하는 별도 앱이므로 `getSdkStatus()`와 개별 권한을 확인한다. [시작 가이드](https://developer.android.com/health-and-fitness/health-connect/get-started), [지원 환경](https://developer.android.com/health-and-fitness/health-connect/availability).
+
+## 2. 서버와 DB
+
+- **Decision**: 사용자 확정대로 Kotlin Spring Boot 3.x + PostgreSQL 16. 기본은 Boot 3.5.16, JDK 21, MVC·JPA·Flyway다. Kotlin plugin·stdlib·reflect는 2.2.20으로 맞추고 PostgreSQL 16.x 보안 패치를 반영한다.
+- **Rationale**: 계정·동의·기록 저장에 트랜잭션과 유일성 제약이 필요하다. 단일 앱을 도메인 package로 나누면 충분하다. [Boot 3.5 요구사항](https://docs.spring.io/spring-boot/3.5/system-requirements.html), [Kotlin 지원](https://docs.spring.io/spring-boot/3.5/reference/features/kotlin.html)에 맞춰 BOM 정렬과 JUnit5를 쓴다.
+- **Alternatives considered**: Boot 4는 사용자 지정 3.x 범위 밖이다. WebFlux·microservice·MongoDB는 초기 규모에서 복잡도가 더 크다. 서버는 Jackson Kotlin, 앱은 kotlinx.serialization을 사용하되 wire 계약을 동일하게 검사한다.
+
+## 3. 앱 구조와 서버 없는 개발
+
+- **Decision**: MVVM + 단방향 상태, Hilt, Coroutines/Flow, Room, WorkManager, Retrofit + OkHttp + kotlinx.serialization. `core/domain`에 port·순수 규칙, `core/data`에 구현, `feature/*`에 화면·use case를 둔다.
+- **Rationale**: UI가 Room만 읽으면 offline·online 화면이 갈리지 않는다. phone/watch는 같은 rule engine을 쓰고 장치 접근만 adapter로 분리한다. fake API + 실제 Room으로 저장·복구·재시도까지 서버 없이 검증한다. 서버가 필요한 작업은 plan의 구조 결정과 Android 계약에 구분했다.
+- **Alternatives considered**: Ktor client도 가능하지만 Android 중심의 Retrofit·OkHttp를 선택했다. 화면의 직접 HTTP 호출과 feature별 repository 중복 정의는 FR-019와 fake 교체를 어렵게 한다.
+
+## 4. 인증·나이·삭제
+
+- **Decision**: Credential Manager의 Google ID token을 서버가 검증하고 자체 access/refresh JWT를 발급한다. 서명·issuer·audience·expiry·challenge nonce를 검사하며 Google `sub`를 계정 키로 쓴다. access 15분, refresh 30일과 매번 회전을 기본값으로 둔다. 서버는 매 요청 계정·session 폐기 상태를 검사한다.
+- **Rationale**: 앱은 Google token을 자체 access token처럼 쓰지 않는다. 새 가입은 닉네임·생년월일·필수 동의를 한 트랜잭션으로 검증한 뒤 만든다. Google token이 생일을 제공한다고 가정하지 않는다. 만 나이는 입력 생년월일과 서버 날짜(Asia/Seoul)로 계산한다. 생년월일 원문은 저장하지 않고 확인 기준일·시각만 남기며 선택 프로필 `birthYear`와 분리한다. [Google 서버 검증 지침](https://developers.google.com/identity/sign-in/android/backend-auth)을 따른다.
+- **Alternatives considered**: Google token 직접 인증, Firebase Auth 의존, 생년만으로 만 나이를 계산하는 방식은 제외했다. 가입 전 계정은 저장하지 않고 짧은 challenge만 유지한다. 삭제는 UI 두 번 확인 + 일회성 confirmation token으로 확정하고 즉시 차단한 뒤 30일간 격리·삭제한다. 삭제 대기 중 복구는 없다.
+
+## 5. 동기화·충돌·시간
+
+- **Decision**: 시작 장치가 UUIDv4 `runId`를 한 번 만든다. watch→phone→server에서도 유지한다. Room run 변경과 outbox 추가는 한 트랜잭션이다. 같은 id는 갱신, 다른 id는 시작 시각이 같아도 보존한다. 서버가 `revision`, `updatedAt`, 단조 증가 `changeSeq`를 발급한다.
+- **Rationale**: profile은 전달된 필드만 서버 수신 순서로 last-write한다. run은 `start`·`tracking`·`report`·`judgement` 영역을 나누고 영역별 revision을 검사한다. 중복 `mutationId`는 원래 응답을 재사용한다. 오래된 영역 revision은 충돌로 돌려주며 재조회 후 보충 필드만 합친다. 시작 조건·확정 결과를 초기화해서 충돌을 해결하지 않는다. 시간은 `Instant` UTC + IANA `zoneId` + `localDate` + Monday `belongingWeek`를 시작 시 고정한다. 표시 시간대 변경은 달력 소속을 바꾸지 않는다.
+- **Alternatives considered**: timestamp 기록 키는 동시 기록을 잃는다. 기기 시계 기반 last-write는 시계 오차에 취약하다. run 전체 last-write와 CRDT는 각각 유실 위험과 불필요한 복잡도가 있다.
+
+WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한다. 앱 복귀·종료 저장·연결 복구 때 같은 coordinator를 즉시 호출한다. 재시도는 지수 backoff·jitter, 401은 refresh 후 한 번, 409는 병합 대기, 422는 수정 필요로 남긴다. 주기 작업은 최소 15분이라 5분 요구에 쓰지 않는다. OS가 실행을 제한하는 동안은 5분 SLA를 보장하지 않는다. 정상 실행 조건의 SC-006과 Doze·강제 중지 지연을 따로 측정한다. [PeriodicWorkRequest](https://developer.android.com/reference/androidx/work/PeriodicWorkRequest), [작업 요청](https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work).
+
+## 6. API·공통 계약 버전
+
+- **Decision**: REST `/api/v1`, JSON camelCase, UTC RFC3339, UUID 문자열, 오류 `{error:{code,message,traceId,details}}`. 목록은 계정 범위 opaque cursor, 최대 100개다. 공통 엔티티 초기 배포 버전은 `1.0.0`이다.
+- **Rationale**: 배포 데이터가 없어 2026-10-19의 점수·별 삭제와 stage 개정을 초기 버전에 포함한다. 이후 필드·의미 삭제·변경은 major, 선택 필드 추가는 minor, 설명 정리는 patch다. 필수 필드 추가도 major다. `spec.md` 공통 계약 개정 → data model·OpenAPI·fixture → 영향 spec 순으로 바꾼다. 삭제·이름 변경은 MR에 영향 목록을 적는다.
+- **Alternatives considered**: 날짜만으로 버전 식별, feature별 DTO, offset pagination은 호환성과 동기화에 불리하다. 기존 `/api/v1`을 깨면 `/api/v2`로 병행한다. 앱은 알 수 없는 선택 필드를 무시하고 알 수 없는 enum은 계산하지 않은 채 원문을 보존한다.
+
+## 7. 동의와 외부 LLM
+
+- **Decision**: 사용자 확정대로 GMS는 서버에서만 호출한다. `FeedbackProvider.generate(FeedbackInput)` 뒤에 provider를 숨긴다. 모델·rate limit은 **확인 필요(후속: 010)**. 임시 기본값은 외부 호출 비활성 + fake provider다.
+- **Rationale**: 동의는 문구 버전별 이력으로 남기고 철회 시각을 한 번 기록한다. 재동의는 새 행이다. run 시작 시 consent id를 복사하고 서버가 시작 당시 유효성·현재 버전·철회 상태를 다시 확인한다. 시작 때 미동의였던 run은 나중에 동의해도 전송하지 않는다. 철회 시 미발송 queue도 막는 보수적 기본값을 쓴다. 이미 생성된 피드백은 보존한다. offline 철회는 로컬에서 즉시 막고 동의 outbox를 run보다 먼저 반영한다. 서버가 아직 알 수 없는 offline 철회는 수신 전 원격 집행이 불가능하므로 앱에 전송 대기를 표시한다.
+- **Alternatives considered**: 앱 직접 호출과 클라이언트 boolean만 믿는 방식은 제외했다. `FeedbackInput`은 허용한 수치·분류만 갖는 DTO다. 좌표·경로·이름·닉네임·연락처·계정 식별자·날짜를 serializer·로그·prompt에서 제외한다. 학습 외부 전송에도 같은 금지 규칙을 적용하며 보관은 011이 정한다.
+
+## 8. 테스트·샘플·코치
+
+- **Decision**: JUnit5, coroutines-test/Turbine, Robolectric·Compose UI test, Room in-memory, Testcontainers, OpenAPI contract test. `core/fixtures`에 seed·clock 주입형 generator와 fake repository를 제공한다. 서버 sample endpoint는 두지 않는다. debug 앱에서 주입한 표본을 일반 sync로 보내며 운영 앱에는 generator를 넣지 않는다.
+- **Rationale**: 006 없이 002~014가 같은 숫자·null·판정·예약 전이를 검증해야 한다. 시간대 경계·미동의·권한 회수·중복 전송·watch id 유지 표본을 포함한다. 코치는 `shared/coach/coach-rules.json`에서 phone/watch/server resource를 생성하고 lint-style checker로 검사한다. 이름은 디자인 확정 전 `코치`를 임시 표시명으로 쓴다. 해요체, 음성 한 번 한 문장·3초를 기본으로 둔다.
+- **Alternatives considered**: feature별 샘플, 운영 sample API, 화면별 규칙 복사는 제외했다. 글자 수만으로 3초를 보장할 수 없어 정적 20자 경고와 TTS 실측을 함께 쓴다. 금지 문자열만으로 의료 판단을 완전히 잡을 수 없어 AI 출력 검사·고정 안전 문구·표본 검토를 병행한다.
+
+## 9. 외부 확인 항목과 임시 기본값
+
+| 항목 | 결정·근거 | 검토한 대안·확인 담당 |
+| --- | --- | --- |
+| 배터리 최적화 직접 제외 요청 | **확인 필요(후속: 001/006)**. 설정 링크와 삼성 안내만 제공하고 건너뛰기를 허용한다. | 직접 exemption intent는 Play 정책 적합성 확인 후 검토한다. |
+| 민감정보 필수 동의·국외 이전·위치정보 의무 | **확인 필요(후속: 001/010/011)**. 개발에서는 FR-013의 필수 AI·선택 학습을 분리해 검증한다. 실제 외부 전송·운영 가입 공개는 법무 확인 후 연다. | 필수 불가 판단이면 FR-013을 먼저 개정해 선택으로 내리고 010 철회 동작을 쓴다. 30일 삭제 보관의 적정성도 확인한다. |
+| GMS 모델·rate limit·국외 처리 | **확인 필요(후속: 010)**. 외부 호출 비활성, timeout·retry·quota를 adapter 설정으로 격리한다. | 임의 모델·quota를 추정하지 않는다. provider 교체는 port 계약을 유지한다. |
+| 009 지도 provider | **확인 필요(후속: 009)**. 개발 중 로컬 경로 renderer로 지도 없이 표시한다. | Google Maps·Naver Maps 등은 비용·키·라이선스·위치 전송 검토 후 선택한다. FR-017에 따라 좌표를 외부 provider에 보내는 기본값은 허용하지 않는다. |
+
+## 10. 계획 통합 단위
+
+- **Decision**: 사용자 결정대로 001~012 plan 12개를 한 MR로 제출한다. 이번 산출물은 그중 001이다.
+- **Rationale**: 공통 결정과 후속 참조를 함께 검토한다. 실제 작업 브랜치는 변경하지 않는다.
+- **Alternatives considered**: plan별 MR은 선택하지 않았다. 구현 phase별 커밋·Jira·MR 규칙까지 통합하는 결정은 아니다.

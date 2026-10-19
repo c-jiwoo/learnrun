@@ -1,0 +1,166 @@
+# 006 기술 조사와 결정
+
+기준일 2026-10-19. 001 [research.md](../001-foundation/research.md)의 공통 결정(스택, Room·outbox, runId 발급, 코치 규칙)은 다시 다루지 않는다. spec의 초안 값은 아래 결정을 임시 기본값으로 쓰고, 모두 `TrackingRuleConfig`(버전 `tracking-1`) 한 곳에 모아 바꿀 수 있게 한다. 기록에는 쓴 규칙 버전을 남긴다.
+
+## 1. 화면이 꺼져도 도는 실행 단위
+
+- **Decision**: `LifecycleService`를 `foregroundServiceType="location"`으로 선언하고, 시작 버튼을 누른 직후(앱이 보이는 상태) `ServiceCompat.startForeground(..., FOREGROUND_SERVICE_TYPE_LOCATION)`으로 올린다. 권한은 `ACCESS_FINE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`(API 34+), `POST_NOTIFICATIONS`(API 33+), `ACTIVITY_RECOGNITION`(API 29+), `WAKE_LOCK`. 달리는 동안 `PARTIAL_WAKE_LOCK`을 잡고 종료 때 놓는다. `onStartCommand`는 `START_NOT_STICKY`를 돌려준다. 백그라운드 위치(`ACCESS_BACKGROUND_LOCATION`)는 요청하지 않는다.
+- **Rationale**: 앱이 보일 때 시작한 위치 FGS는 사용 중 위치 권한만으로 화면 끔 상태에서도 위치를 받는다. Android 14+는 FGS 타입별 권한을 검사하고, 시스템이 백그라운드에서 다시 띄운 FGS에는 사용 중 위치 권한이 주어지지 않는다. 그래서 sticky 재시작에 기대지 않고 앱을 다시 열 때 이어 가는 흐름(FR-005)으로 맞췄다. wake lock은 1Hz 위치 콜백 사이에도 구간 타이머(007 ±2초), 메트로놈, 음성 큐가 밀리지 않게 하려는 것이다.
+- **Alternatives considered**: WorkManager·AlarmManager 주기 작업은 1Hz 기록이 불가능하다. `:tracking` 별도 프로세스로 UI 크래시와 기록을 떼는 방식은 Room 다중 인스턴스 무효화와 IPC가 필요해 MVP에서는 제외한다. UI 크래시로 기록이 끊긴 사례가 현장 테스트에서 나오면 다시 검토한다. `health` FGS 타입은 걸음 센서 수신에 필요하지 않아 쓰지 않는다.
+
+진행 중 알림은 `IMPORTANCE_LOW` 채널 "달리기 기록"에 띄운다. 경과 시간은 `setUsesChronometer`로 시스템이 그리고, 거리는 중간 저장 때(10초) 갱신한다. 일시정지·재개는 알림 action으로 바로 처리하고, "종료"는 달리기 화면을 열어 길게 누르기로 끝낸다(FR-001·FR-003). 알림 권한이 없으면 서비스는 그대로 돌고 알림만 숨는다. 이 경우 시작 때 한 번 알린다.
+
+Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크 항목으로 둔다.
+
+## 2. 위치 수집
+
+- **Decision**: `FusedLocationProviderClient.requestLocationUpdates`에 `LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L).setMinUpdateIntervalMillis(1000L).setMaxUpdateDelayMillis(0).setWaitForAccurateLocation(false)`를 쓴다. 콜백은 서비스 전용 `HandlerThread` looper에서 받는다. `LocationAvailability` 콜백과 `PROVIDERS_CHANGED_ACTION`으로 위치 서비스 꺼짐을 감지한다.
+- **Rationale**: 1초 간격이어야 1km 구간 경계, 자동 일시정지 5초·3초, 007 구간 판정을 초 단위로 맞출 수 있다. 실시간 코칭이라 배치 전달은 쓰지 않는다. Galaxy·Pixel 모두 GMS가 있어 FLP의 Doppler 속도(`Location.speed`)와 정확도 추정을 그대로 쓸 수 있다.
+- **Alternatives considered**: `LocationManager.GPS_PROVIDER` 직접 사용은 Play services 의존이 없지만 실내·도심 초기 fix가 느리고 속도 정확도 처리를 직접 해야 한다. GMS 없는 기기는 001 범위 밖이다. 2초 이상 간격은 배터리에 유리하지만 자동 일시정지·구간 경계 오차가 커져 제외했다.
+
+배터리 목표(60분 15% 이하)는 GNSS 1Hz + 화면 끔 + wake lock 기준 실측으로 확인한다. 넘으면 정지·일시정지 중에만 `PRIORITY_BALANCED_POWER_ACCURACY` 5초로 내리는 것을 먼저 적용한다.
+
+## 3. 시각과 순서
+
+- **Decision**: 모든 경과·이동 시간은 `SystemClock.elapsedRealtimeNanos` 차이로 잰다. 기록 시각은 `startedAt`(시작 때 `Clock` 값) + (샘플의 `elapsedRealtimeNanos` − 시작 시 `elapsedRealtimeNanos`)로 만든다. 위치 샘플은 `Location.elapsedRealtimeNanos`를 쓴다. 중간 저장에는 wall clock, elapsedRealtime, `Settings.Global.BOOT_COUNT`를 함께 남긴다.
+- **Rationale**: 기기 시각·시간대가 바뀌어도 경과 시간과 경로 점 순서가 흔들리지 않는다(FR-011). 재부팅 뒤에는 elapsedRealtime이 0부터 다시 시작하므로 boot count가 바뀌었으면 공백 길이를 wall clock으로 추정한다.
+- **Alternatives considered**: `Location.time`(GNSS UTC)은 fused 위치에서 시스템 시각이 섞일 수 있어 순서 기준으로 쓰지 않는다. `System.currentTimeMillis` 차이는 시각 보정에 깨진다.
+
+## 4. 위치 이상치 필터와 신호 불량
+
+- **Decision**: 위치 점마다 아래 순서로 거른다.
+  1. elapsedRealtime이 직전 점 이하 → 버림
+  2. 수평 정확도 > 20m → 경로 점으로는 저장(`accuracyMeters` 그대로)하되 거리·페이스 계산에서 뺌
+  3. 직전 채택 점 대비 속도 > 10m/s(36km/h) → 버림
+  4. 멈춤 상태에서 이동량이 정확도 반경 안이면 거리 0으로 봄(제자리 흔들림 억제)
+
+  채택할 점이 10초 넘게 없거나 정확도 > 20m 상태가 10초 넘게 이어지면 그 시작 시각부터 `SIGNAL_LOSS` 구간을 연다. 좋은 점이 연속 3개 들어오면 닫는다. 구간 사이 거리는 메우지 않고(FR-007), 경로는 끊어 그린다.
+- **Rationale**: 정확도·속도 게이트만으로도 400m 트랙 ±3%를 넘는 주원인(터널 출구 튐, 건물 반사)을 대부분 거른다. 20m는 003 "위치 정확도 나쁜 구간" 비율과 같은 기준으로 쓴다.
+- **Alternatives considered**: Kalman filter는 위치를 부드럽게 하지만 튜닝 비용이 크고 터널 구간을 보간해 "메우지 않는다"는 요구와 충돌할 수 있다. MVP는 게이트 방식으로 시작하고 SC-002 실측이 기준을 못 넘으면 도입한다. 지도 매칭은 지도 provider가 미정(001 research 9절)이라 제외했다.
+
+## 5. 현재 페이스와 페이스 상태
+
+- **Decision**: 현재 페이스는 FLP Doppler 속도의 5초 지수 이동 평균으로 계산한다. 속도가 없는 점은 채택 점 간 거리/시간으로 대신한다. 평균 페이스는 이동 시간 / 채택 거리다. 실시간 게이지와 음성 안내는 GAP를 쓰지 않은 페이스로 판정한다. 상태는 매초 `SLOW / IN_RANGE / FAST`로 나누고, 같은 상태가 10초 이어지면 확정한다.
+- **Rationale**: 1Hz 위치 차분은 3~5m 흔들림 때문에 10초 창에서도 ±15% 넘게 튄다. Doppler 속도는 오차가 작아 10초 판정에 맞다. GAP는 고도 평활화에 수십 초가 걸려 실시간 안내가 늦어진다. 통과 판정(009)은 끝난 뒤 GAP 1분 페이스로 따로 계산하므로 실시간 안내와 섞지 않는다.
+- **Alternatives considered**: 실시간 GAP 게이지는 오르막에서 덜 "느림"으로 보이는 장점이 있지만 지연과 고도 잡음이 커서 뒤로 미룬다. 사용자 테스트에서 오르막 오해가 크면 다시 본다.
+
+## 6. 페이스 안내 규칙 (FR-016~020)
+
+| 항목 | 임시 기본값 | 근거·대안 |
+| --- | --- | --- |
+| 1km 구간 안내 | 구간 경계 통과 시 "N킬로 M분 S초, 남은 시간 X분이에요" 한 문장 | 001 코치 규칙(한 문장·3초) 검사 대상. 3초를 넘으면 숫자 표현을 줄인다. |
+| 처음 1km | 거리 1km 전, FAST 확정 시 "처음 1km는 참아요". 008 과강도 신호가 있으면 같은 자리에 "처음부터 너무 빨라요, 늦춰요" | FR-019. 008 요청을 006이 처음 1km 문구로 바꿔 한 번만 말한다([voice-guidance.md](contracts/voice-guidance.md)). |
+| 빠름 | FAST 10초 확정 | spec 초안 그대로 |
+| 범위 안 | 범위 밖 → IN_RANGE 10초 확정 | spec 초안 그대로 |
+| 흔들림 | 최근 60초 안 10초 평균 페이스의 최댓값−최솟값 ≥ 목표 범위 폭 → "페이스를 고르게 가요" | spec 초안. 008의 "호흡을 고르고 가요"와 다른 문구. 인터벌에서는 끈다(구간 전환 자체가 흔들림이라서). |
+| 같은 문구 간격 | phraseKey별 60초 | spec 초안 |
+| 느림 | 게이지만 "느림" 표시, 음성 없음 | spec FR-018에 느림 문구가 없어 만들지 않는다. |
+
+측정(003)과 워밍업·쿨다운(007)처럼 목표 페이스가 없으면 페이스 안내를 하지 않는다(FR-010).
+
+## 7. 자동 일시정지·멈춤 감지 (FR-029~032, 003 FR-006)
+
+- **Decision**: `MotionDetector` 하나가 세 용도를 같이 판정한다. 입력은 Doppler 속도 3점 중앙값과(권한이 있으면) 최근 걸음 수다.
+  - 멈춤: 속도 < 1.5km/h가 5초. 단, 걸음이 최근 5초 안에 3보 이상이면 멈춤으로 보지 않는다(걷기 보호).
+  - 재개: 속도 ≥ 3km/h가 3초, 또는 걸음 3초 연속 + 속도 ≥ 1.5km/h.
+  - 자동 일시정지 켜짐 → `Pause(kind=AUTO)` 기록, 경과 시간·구간 타이머 정지, 짧은 신호음.
+  - 꺼짐 → 타이머는 계속, `STOPPED_EXCLUDED` 구간 기록(FR-031).
+  - 003 측정 → 설정과 관계없이 멈춤 20초 이어지면 측정 종료.
+  - 일시정지 30분 → "달리기를 끝낼까요?" 알림 한 번(FR-032).
+- **Rationale**: 1.5km/h(0.42m/s)는 정지 상태 GPS 속도 잡음과 비슷한 크기라 속도만으로는 신호 대기를 놓칠 수 있다. 걸음 수를 보조로 쓰면 걷기는 멈춤으로 보지 않는다는 003·007 요구도 지킨다. 같은 감지기를 008·009가 읽는 "멈춘 구간"의 원본으로 써서 기준을 하나로 둔다.
+- **Alternatives considered**: Activity Recognition API(`STILL` 전환)는 지연이 수십 초라 5초 기준에 못 맞춘다. 가속도 직접 분석은 배터리와 주머니·팔 위치별 튜닝 비용이 크다.
+
+신호음은 `ToneGenerator` 대신 메트로놈과 같은 `AudioTrack` 정적 버퍼(80ms 클릭)로 낸다. 음악 앱 소리를 낮추지 않는다.
+
+## 8. 연속 이동과 완료 (FR-038·FR-039)
+
+- **Decision**: `ContinuousMovingTracker`는 수동 일시정지, 자동 일시정지, `STOPPED_EXCLUDED`, `APP_GAP`(13절)에서 현재 연속 구간을 끝낸다. `maxContinuousMovingMs`는 시간 축(`DURATION`) 기록 유지·도전에서만 저장하고 다른 축·측정·인터벌은 null이다. 목표 시간 이상이 되는 순간 `durationGoalAchieved=true`를 고정하고 이후 휴식으로 되돌리지 않는다. `CompletionEvaluator`는 시간 축은 `durationGoalAchieved`, 거리·기록 줄이기·체중 줄이기는 `distanceMeters ≥ 목표 거리`로 완료를 정한다. 인터벌은 007 `IntervalPolicy`, 측정은 003이 정한다.
+- **Rationale**: spec 예시(10분·5분 휴식·10분 = 최대 10분)를 그대로 재현한다. `SIGNAL_LOSS`는 사용자가 멈춘 게 아니므로 연속 구간을 끊지 않는다.
+- **Alternatives considered**: 누적 이동 시간으로 완료를 보는 방식은 FR-039가 명시적으로 막는다.
+
+"목표를 채웠어요" 뒤 계속 달리면 `goalCompletedAt`을 남겨 009가 판정 구간을 목표 시점까지로 자를 수 있게 한다(spec Edge Case 초안).
+
+## 9. 1km 구간과 GAP (FR-006)
+
+- **Decision**: 1km 경계는 채택 점 사이를 선형 보간해 통과 시각을 구한다. 마지막 잔여 구간도 저장한다(001 `Split`). GAP는 Minetti(2002) 에너지 비용 다항식 `C(i)=155.4i⁵−30.4i⁴−43.3i³+46.3i²+19.5i+3.6`으로 경사 i의 등가 평지 속도를 `v·C(i)/C(0)`로 구한다. 경사는 수평 30m 이상 창에서 고도차로 계산하고 ±0.25로 자른다. 고도는 기압 센서가 있으면 기압 상대 고도(시작 GNSS 고도 기준), 없으면 GNSS 고도 5점 중앙값 평활값을 쓴다. 계산은 종료 시 한 번 하고 `gapSplits`에 저장한다. 계산식은 `core/domain`의 `GapCalculator`로 공개해 009의 1분 GAP 페이스와 008이 같은 식을 쓰게 한다.
+- **Rationale**: Minetti 식은 러닝 GAP에서 가장 널리 쓰는 공개 모델이다. 휴대폰 GNSS 고도 오차가 10m 단위라 기압계가 있으면 상대 변화가 훨씬 안정적이다.
+- **Alternatives considered**: Strava식 경험 모델은 공개 식이 없다. 수치표고모델(DEM)은 009 고도 그래프에서 검토하는 항목이고 지도·외부 전송 결정(001) 전이라 기록 단계에서 쓰지 않는다.
+
+## 10. 걸음 수·케이던스 (FR-012~014)
+
+- **Decision**: `TYPE_STEP_COUNTER`를 `maxReportLatencyUs=0`으로 등록해 걸음 누적값을 받고, 5초마다 최근 10초 걸음 증가분으로 SPM을 계산해 `CadenceSample(source=PHONE)`으로 저장한다. 시작 시 카운터 값을 기준점으로 잡아 `stepCount`를 계산한다. 휴대폰+워치면 013 실시간 값만 `source=WATCH`로 저장하고 워치가 끊긴 구간은 휴대폰 값으로 메우지 않는다. 센서가 없거나 권한이 없으면 시작 때 "케이던스는 기록되지 않아요"를 한 번 알리고 `cadenceSamples=[]`, `stepCount=null`로 둔다.
+- **케이던스 무효**: 이동 시간(일시정지·멈춤·신호 불량·워치 끊김 제외) 중 SPM < 120 또는 > 220인 시간이 30% 이상이면 `cadenceValid=false`(spec 초안). 범위 안 시간 비율·통과에는 쓰지 않는다.
+- **Rationale**: 걸음 카운터는 하드웨어 저전력 센서다. 주머니·팔 위치 차이는 하드웨어 알고리즘이 흡수한다.
+- **Alternatives considered**: `TYPE_STEP_DETECTOR`는 이벤트가 걸음마다 와서 wake가 많다. 가속도 원시값 분석은 배터리·튜닝 비용이 크다. 갤럭시 워치 고급 러닝 지표(접지 시간 등)는 spec의 확인 필요 항목으로 013이 확인한다. 그 전까지 006은 SPM만 쓴다.
+
+## 11. 음성 안내 (FR-016~024)
+
+- **Decision**: `TextToSpeech`를 서비스 시작 때 초기화하고 한국어(`Locale.KOREAN`) 가능 여부를 확인한다. 발화마다 `AudioFocusRequest(AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)`와 `AudioAttributes(USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, CONTENT_TYPE_SPEECH)`를 쓰고 `UtteranceProgressListener.onDone`에서 포커스를 놓는다. 큐는 우선순위 순서로 한 번에 하나만 재생한다.
+  - 우선순위: 안전·종료(측정 자동 종료, 위치 잃음) > 007 구간 전환 > 008 상태 안내 > 006 페이스·구간·목표 안내 > 맞바람·배터리
+  - 높은 우선순위 중 007 구간 전환만 재생 중인 낮은 우선순위 발화를 끊는다(±2초 요구). 나머지는 기다린다.
+  - 요청마다 만료 시간을 둔다(페이스 안내 5초, 그 외 10초). 만료되면 버리고 로그에 남기지 않는다.
+  - `AudioManager.mode`가 `MODE_IN_CALL`·`MODE_IN_COMMUNICATION`이거나 포커스 요청이 실패하면 건너뛴다(FR-023). 통화가 끝나면 다음 요청부터 자연스럽게 재생된다. `READ_PHONE_STATE`는 요청하지 않는다.
+  - 출력 장치는 `AudioManager.getDevices(GET_DEVICES_OUTPUTS)`로 유선·BT A2DP·BLE·USB 헤드셋 여부를 본다. 없으면 스피커로 재생한다(spec 초안). `ACTION_AUDIO_BECOMING_NOISY`에도 재생을 막지 않는다.
+  - 실제로 재생을 시작한 발화만 `VoiceLog`에 남긴다(FR-024).
+- **Rationale**: 시스템 TTS면 숫자가 들어간 구간 안내를 녹음 없이 만들 수 있다. `MAY_DUCK`은 음악을 멈추지 않고 줄였다가 되돌린다(FR-021).
+- **Alternatives considered**: 미리 녹음한 음원은 음질이 일정하지만 페이스·남은 시간 숫자 조합이 많아 제외했다. 고정 문구만 녹음으로 바꾸는 건 디자인 확정 뒤 검토한다. 클라우드 TTS는 오프라인 요구(001 FR-019)와 맞지 않는다.
+
+한국어 음성이 없으면 화면에 한 번 알리고 기록은 계속한다. 음성 안내 켜기·끄기(FR-022)는 001 프로필에 필드가 없어 기기 DataStore `voiceGuidanceEnabled`(기본 true)에 둔다. 다른 기기로 복원되지 않는다.
+
+## 12. 메트로놈 (FR-026~028)
+
+- **Decision**: `AudioTrack`(`MODE_STREAM`, 48kHz mono PCM16, `PERFORMANCE_MODE_LOW_LATENCY`)에 전용 스레드가 클릭 샘플과 무음을 프레임 단위로 써 넣는다. 다음 비트 위치를 프레임 수로 계산하므로 누적 드리프트가 없다. `AudioAttributes(USAGE_ASSISTANCE_SONIFICATION)`로 재생하고 오디오 포커스는 잡지 않는다(음악과 같이 들림). TTS `onStart`~`onDone` 동안 메트로놈 gain을 0.3으로 낮춘다.
+- **목표 케이던스**: 첫 측정 기록과 최근 5회 기록 중 이번 달리기와 케이던스 출처가 같고 `cadenceValid=true`인 기록의 기록별 SPM 중앙값을 모아 다시 중앙값을 낸다. 없으면 170SPM. 결과는 120~220으로 자른다(spec 초안 값).
+- **008 요청**: 메트로놈이 꺼져 있으면 켠다. 이번 달리기에서 사용자가 직접 껐으면 켜지 않고 008 문구만 재생한다(spec 초안).
+- **Rationale**: 메트로놈은 입력 지연이 아니라 템포 안정성이 중요하다. `AudioTrack` 스트리밍은 Kotlin만으로 샘플 정확도를 얻는다.
+- **Alternatives considered**: `SoundPool` + `Handler` 예약은 스케줄 지연이 10~50ms씩 쌓인다. Oboe(C++)는 정확하지만 NDK 빌드가 추가되고 이 용도에 비해 과하다.
+
+## 13. 중간 저장과 이어 달리기 (FR-005·FR-037, SC-007)
+
+- **Decision**: `RunCheckpointWriter`가 10초마다 지난 저장 뒤 추가된 경로 점·케이던스·심박·일시정지·구간·음성 로그와 `run_sessions` 상태(누적 시간, 연속 구간, 페이스 코치 상태, 007 구간 위치, 메트로놈)를 한 Room 트랜잭션으로 쓴다. 일시정지·종료·구간 전환 같은 사건 때도 즉시 저장한다. runId는 시작 때 001 `RunRepository.start`가 발급한 값을 계속 쓴다.
+- **복구**: 앱 실행 시 `run_sessions`에 `RUNNING`/`PAUSED`인데 서비스가 없으면 복구 화면을 띄운다.
+  - 공백 = 지금 − 마지막 저장(같은 boot면 elapsedRealtime, 아니면 wall clock)
+  - 위치 권한이 없으면 묻지 않고 마지막 저장 지점에서 종료, `trackingEndReason=PERMISSION_REVOKED`. 권한 회수는 OS가 프로세스를 죽이므로 이 경로로 감지된다.
+  - 측정(003): 공백 ≤ 20초이면 "이어서 달릴까요?" → 이어 가면 공백 구간은 연속 달리기 시간에 넣되 거리는 메우지 않고 `APP_GAP` 구간으로 남긴다. 20초 초과면 묻지 않고 마지막 저장 지점에서 끝내고 `trackingEndReason=APP_EXIT`, 유효성은 003 FR-009로 판정한다.
+  - 일반·인터벌: 공백 길이와 관계없이 묻는다. 이어 가면 공백은 `APP_GAP` 구간으로 남기고 이동 시간·연속 구간에서 뺀다(연속 구간은 새로 센다). 이어 가지 않으면 마지막 저장 지점에서 종료, `APP_EXIT`.
+  - 24시간 안에 답이 없으면 다음 실행 때 묻지 않고 `APP_EXIT`로 닫는다.
+- **Rationale**: 10초마다 추가분만 쓰면 1시간 360회, 회당 수십 행이라 Room 부담이 작다. 종료 때 한 번만 outbox에 tracking 전체를 올려 달리는 중 네트워크를 쓰지 않는다.
+- **Alternatives considered**: 매 점 즉시 저장은 쓰기 횟수가 10배다. 30초 간격은 SC-007(10초)을 못 지킨다. 진행 중 tracking을 주기적으로 서버에 올리는 방식은 배터리와 데이터를 쓰고 다중 기기 복원 요구도 없다.
+
+시작 버튼 처리 순서는 `StageRepository.prepareStart` → `RunRepository.start`(runId·시작 조건·outbox 한 트랜잭션) → FGS 시작이다. FGS 시작이 예외로 실패하면 같은 run을 `trackingEndReason=START_FAILED`, 거리 0으로 닫는다. 011·012는 이 사유의 run을 목록·연속 기록에서 뺀다([run-record-output.md](contracts/run-record-output.md)).
+
+## 14. 권한 회수·위치 꺼짐·배터리 (FR-008·FR-009)
+
+- **Decision**: 위치 서비스 꺼짐은 `LocationAvailability.isLocationAvailable=false` + `LocationManager.isLocationEnabled=false`로 확인하고 기록을 멈춘 뒤 "위치를 잃어 기록을 멈췄어요"를 말하고 저장한다(`LOCATION_OFF`). 배터리는 `ACTION_BATTERY_CHANGED`를 받아 15% 미만 첫 진입 때 한 번 알린다(spec 초안).
+- **Rationale**: 위치 서비스 꺼짐은 프로세스가 살아 있으므로 바로 안내할 수 있다. 권한 회수는 프로세스가 죽어 13절 복구에서 처리한다.
+
+## 15. 맞바람 (FR-033~036)
+
+- **Decision**: 채택 점을 100m 단위로 묶어(마지막 50m 이상 잔여도 포함) 시작점→끝점 방위각을 진행 방향으로 쓴다. 해당 시각에 가장 가까운 이전 시간대 `WeatherHour`의 풍향(바람이 불어오는 방향, 기상 관례)과 비교해 맞바람 성분 `ws·cos(windFrom − heading)`이 5m/s 이상이면 `HEADWIND` 구간으로 기록하고 "맞바람 구간이에요"를 말한다. 같은 안내는 3분 안에 반복하지 않는다. 날씨가 비어 있으면 계산하지 않는다.
+- **Rationale**: spec 예시(서풍 6m/s, 서쪽 100m 진행 → 안내)와 그대로 맞는다. 5m/s는 005 바람 안내와 같은 값이다.
+- **Alternatives considered**: 50m 단위는 GPS 방향 잡음이 커서 지그재그 경로에서 오탐이 많다. 바람 판정 보정(RP-08)은 범위 밖이다.
+
+## 16. 상태 공유 방식
+
+- **Decision**: `ActiveRunSessionHolder`(@Singleton)가 `StateFlow<RunSessionSnapshot>`과 `SharedFlow<RunEvent>`를 갖고, 서비스의 `RunEngine`이 1초마다 갱신한다. 화면·007·008·013은 이 창구만 구독한다. 명령은 `RunSessionController`(suspend)로 받는다.
+- **Rationale**: 같은 프로세스 안에서 Flow를 바로 쓰면 바인딩 수명 관리가 필요 없다. 007·008은 `core/domain` 인터페이스만 보므로 fake로 단위 테스트할 수 있다.
+- **Alternatives considered**: bound service + Messenger는 같은 프로세스에선 이점이 없다. Room을 1초마다 관찰하는 방식은 쓰기 부하가 크다.
+
+## 17. 남은 초안 값
+
+| spec 항목 | 임시 기본값 | 다시 볼 때 |
+| --- | --- | --- |
+| 종료 길게 누르기(FR-003) | 1.5초 누르기, 진행 링 표시 | 디자인에서 두 번 확인 방식과 비교 |
+| 진행 중 알림 내용(FR-001) | 거리·경과 시간, 일시정지/재개 action, 종료는 화면 열기 | 디자인 확정 |
+| 중간 저장 간격 | 10초 | SC-007 실측 |
+| 케이던스 무효 | 이동 시간 30% 이상이 120 미만·220 초과 | SC-005 실측 |
+| 메트로놈 | 최근 5회 중앙값, 기본 170SPM, 같은 출처만 | 사용자 테스트 |
+| 008 요청 시 사용자가 끈 메트로놈 | 켜지 않고 문구만 | 사용자 테스트 |
+| 자동 일시정지 | 1.5km/h 5초 멈춤, 3km/h 3초 재개 | SC-004 현장 테스트 |
+| 맞바람 | 100m 구간, 5m/s, 3분 | 사용자 테스트 |
+| 배터리·일시정지 방치 | 15%, 30분 | — |
+| 이어폰 없을 때 | 스피커 재생 | 사용자 테스트 |
+| 목표 달성 뒤 계속 달리기 | 판정은 `goalCompletedAt`까지(009가 자름) | 009와 함께 확정 |
+| 배터리 최적화 직접 제외 요청 | 쓰지 않음, 001 안내만 | 001 확인 필요 항목 |
+| 워치만 진동 안내 | 013이 같은 `PaceCoach` 판정으로 진동 | 013 |
+| 갤럭시 고급 러닝 지표 | 쓰지 않음 | 013 확인 뒤 spec 개정 |

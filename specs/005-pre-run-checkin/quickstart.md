@@ -1,0 +1,93 @@
+# 005 검증 가이드
+
+구현 후 spec의 인수 시나리오와 SC를 확인하는 순서다. 환경 준비는 001 quickstart를 따른다. 004·006 없이 001 fixture와 004 샘플 시나리오만으로 검증한다(US1 Independent Test).
+
+## 1. 순수 규칙 단위 검증
+
+```bash
+cd android
+./gradlew :core:domain:test --tests "com.learnrun.core.domain.prerun.*"
+```
+
+| 케이스 | 기대 | 근거 |
+| --- | --- | --- |
+| fix 정확도 25m → 18m(나이 1초) | SEARCHING → READY | FR-017, FR-018 |
+| 정확도 18m지만 fix 나이 30초(캐시) | SEARCHING | research §1 |
+| READY 뒤 정확도 30m 8초 / 12초 | READY 유지 / SEARCHING | research §1 |
+| 60초 동안 READY 못 됨 | SLOW, Start 비활성 | FR-020, US3-4 |
+| pain 없음·fatigue 없음 | 진행 불가 | FR-006, US1-5 |
+| pain 있음·부위 없음·fatigue 3 | 진행 가능 | Edge Cases |
+| 체크인 완료 29분 / 31분 뒤 읽기 | 유지 / 만료 | FR-009, US1-6 |
+| INTERVAL·측정에서 기본값 WATCH | WATCH 잠금, 펼친 상태 | FR-015, US2-7·9 |
+| 날씨 fetchedAt 59분 / 61분 | 재사용 / 재요청, 실패 시 Unavailable | FR-027, Edge Cases |
+| 질의 위치와 fix가 9km / 11km | 재사용 / 재요청 | FR-028 |
+| 풍속 [3.2, 5.0, 4.1] | 강풍 안내 대상 | FR-024 |
+
+## 2. 날씨 서버
+
+```bash
+cd server
+./gradlew test --tests "com.learnrun.weather.*"
+```
+
+기대 결과:
+- 서울시청(37.57, 126.98) → 기상청 격자 (60, 127).
+- WireMock 기상청 응답의 `WSD`·`VEC`가 `hours[].windSpeedMps`·`windDirectionDegrees`로 정시 오름차순 3개.
+- 같은 격자 두 번째 요청은 외부 호출 없이 캐시 응답.
+- 외부 503·타임아웃 → 503, 격자 범위 밖 좌표 → 422 `OUT_OF_COVERAGE`.
+- 요청 로그에 lat·lon 원문이 남지 않는다.
+- 응답이 [contracts/weather-api.yaml](contracts/weather-api.yaml)과 일치.
+
+로컬 수동 확인(서비스 키가 있을 때):
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/v1/weather/wind?lat=37.57&lon=126.98"
+```
+
+기대 결과: 200, `hours` 3개, `attribution` 포함.
+
+## 3. 화면 시나리오 (debug 앱, fakeDebug)
+
+```bash
+cd android
+./gradlew :app:installFakeDebug
+```
+
+debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), FakeLocationSource(정확도·지연), FakeWeatherApi(성공·실패·지연), 워치 상태를 고른다.
+
+| 순서 | 준비 | 조작 | 기대 결과 | 근거 |
+| --- | --- | --- | --- | --- |
+| 1 | 현재 5단계, 기록 유지 25분, 7:00~7:30 | 시작 화면 열기 | 종류·목표·페이스·"이번 주 1번째"가 첫 화면에 보임 | US1-1, FR-001 |
+| 2 | 1번 | 통증 없음, 피로도 2 | 체크인 저장, 방식 요약으로 이동 | US1-2 |
+| 3 | 1번 | 통증 있음 → 무릎·종아리 | 부위 목록 펼침, 복수 선택, 안내 문구 한 번, 진행 가능 | US1-3·4, FR-007 |
+| 4 | 3번 | 앱 종료 후 20분 뒤 재진입 / 40분 뒤 재진입 | 값 유지 / 처음부터 | US1-6 |
+| 5 | 현재 6단계 | 5단계 기록 유지 선택 → 시작 | 기록 시작 조건 kind=MAINTENANCE, selected=5, current=6, 목표는 5단계 | US1-8, FR-032 |
+| 6 | 첫 측정 전 | 스테이지 잠금 화면의 측정 시작 | 측정 모드: 맨 위 003 안내 카드, 체크인·종류 선택 없음, 방식 → GPS로 진행 | US1-7, FR-001·002 |
+| 7 | 워치 미연결, 휴대폰 위치 이력 없음 | 시작 화면 | 방식 선택 없이 주머니·암밴드·손 펼침, 기본 선택 없음, 케이던스 안내 | US2-1 |
+| 8 | 지난 기록 암밴드 | 시작 화면 | "휴대폰만 · 암밴드 · 자동 일시정지 켜짐" 한 줄, 눌러 펼치면 변경 가능 | US2-2, FR-002 |
+| 9 | 8번에서 손 선택 → 출발 → 종료 | 기록·프로필 확인 | run.phonePosition=HAND, profile 기본 HAND | US2-3 |
+| 10 | 워치 CONNECTED, 지난번 휴대폰+워치 | 방식 펼침 | 세 방식, 휴대폰+워치 선택됨, 위치 묻지 않음, "케이던스와 심박은 워치로 재요" | US2-4·5 |
+| 11 | 워치 CONNECTED | 워치만 → 확인 | GPS 대기 없음, 워치로 전달, "워치에서 시작해 주세요" | US2-6, FR-016 |
+| 12 | 오늘 인터벌 | 방식 펼침 | 워치만 잠금, "인터벌은 휴대폰을 들고 달려야 해요" | US2-7 |
+| 13 | 워치 NO_PERMISSION / DISCONNECTED | 방식 펼침 | 워치 방식 두 개 잠금, 이유와 설정 이동 | US2-8 |
+| 14 | 재측정, 기본값 워치만 | 측정 모드 열기 | 워치만 잠금, 펼친 상태, "실력 재기는 휴대폰을 들고 달려야 해요" | US2-9 |
+| 15 | GPS 없음 | 시작 화면 | Start 잠금, "GPS를 찾는 중이에요" | US3-1 |
+| 16 | 15번 | Fake fix 정확도 15m 주입 | Start 자동 활성, "잡혔어요", 첫 구간 튐 안내 한 번 | US3-2·3 |
+| 17 | GPS 없음 60초 | 대기 | "하늘이 보이는 곳으로 나가 보세요", Start 잠금 | US3-4 |
+| 18 | 위치 권한 NONE / 위치 서비스 꺼짐 | 스테이지·측정 시작 화면 | Start 자리에 권한 카드, 재요청·설정 이동, 뒤로 가 기록·설정 사용 가능, 허용 후 돌아오면 GPS 재탐색 | US3-5, FR-021 |
+| 19 | 16번 | 뒤로 가기 | 위치 요청 해제(FakeLocationSource 구독 0) | FR-022 |
+| 20 | Fake 날씨 성공 | 시작 화면 | 3시간 풍속·풍향 표시 | US4-1 |
+| 21 | 풍속 6m/s 포함 | 화면 재진입 2회 | 강풍 안내는 이 준비에서 한 번만 | US4-2, SC-005 |
+| 22 | 20번 | 출발 → 종료 | run.weather에 같은 시간별 값 | US4-3, FR-025 |
+| 23 | Fake 날씨 실패·오프라인 | 시작 화면 → 출발 | "날씨를 못 가져왔어요", 시작 가능, run.weather 빈 목록 | US4-4, SC-007 |
+| 24 | 30분 전에 받은 날씨, 오프라인 | 재진입 | 받아 둔 값 표시 | US4-5 |
+| 25 | 신규 설치 | 시작 화면 | 자동 일시정지 켜짐 | US5-1 |
+| 26 | 설정에서 끔 | 시작 화면 | 꺼짐 | US5-2 |
+| 27 | 시작 화면에서 켬 | 출발 후 설정 확인 | handoff.autoPause=true, 설정도 켜짐 | US5-3, FR-031 |
+
+## 4. 성과 지표
+
+- SC-002: 3절 15~18번에서 READY 전 Start 활성 0건. 추가로 `RunLauncher.start`에 non-READY handoff를 넣으면 거절되는 단위 테스트.
+- SC-003: 출발한 모든 fixture run에 checkIn(측정 제외)·mode, PHONE이면 phonePosition이 있는지 Room 조회 테스트로 확인.
+- SC-005: 안내 3종 노출 기록이 draft당 최대 1회.
+- SC-001·SC-004·SC-006: 사용성 테스트와 운영 지표(체크인 완료까지 시간, 날씨 표시율, 방식 변경 없이 진행 비율)로 측정한다.

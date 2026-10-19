@@ -1,0 +1,102 @@
+openapi: 3.1.0
+info:
+  title: Learn Run 002 온보딩 API (001 확장)
+  version: 1.0.0
+  description: >-
+    001 openapi.yaml에 더하는 경로와 스키마만 담는다. 인증·오류·동기화 규칙은 001을 따른다.
+    프로필 값은 001 PATCH /me/profile, 목표 변경 예약은 001 POST /me/foundation:sync로 저장한다.
+    이 spec은 그 두 경로와 PUT /me/onboarding에 같은 목표 범위 검사(GoalInputPolicy)를 더한다.
+    위반은 422이며 error.details.code가 GoalValidationCode, error.details.field가 위반 필드다.
+    스테이지 상태가 있는 사용자의 축·목표·목표 거리·주간 빈도 직접 PATCH는 001대로 422 RESERVATION_REQUIRED다.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: 로컬 개발
+security:
+  - bearerAuth: []
+paths:
+  /me/onboarding:
+    get:
+      operationId: getOnboardingProgress
+      summary: 온보딩 진행 상태 복원
+      description: 아직 시작하지 않은 계정은 lastSavedStep=null, revision=0인 기본값을 돌려준다.
+      responses:
+        '200': {description: 현재 진행 상태, content: {application/json: {schema: {$ref: '#/components/schemas/OnboardingProgress'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+    put:
+      operationId: putOnboardingProgress
+      summary: 온보딩 진행 상태 저장
+      description: >-
+        baseRevision이 서버 revision과 다르면 409. 같은 mutationId/body는 원래 응답을 재사용한다.
+        lastSavedStep은 줄일 수 없고 COMPLETED 이후 변경은 409 ONBOARDING_ALREADY_COMPLETED다.
+        COMPLETED 저장은 프로필에 experience, continuousRunAnswerMinutes, axis, weeklyFrequency가 있고
+        RECORD면 targetDistanceMeters, WEIGHT면 currentWeightKg가 있어야 하며 아니면 422 ONBOARDING_INCOMPLETE다.
+        프로필 단계 값이 함께 바뀐 경우 클라이언트는 PATCH /me/profile을 먼저 보낸다(outbox 순서).
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OnboardingProgressMutation'}}}}
+      responses:
+        '200': {description: 저장된 진행 상태, content: {application/json: {schema: {$ref: '#/components/schemas/OnboardingProgress'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    OnboardingStep:
+      type: string
+      enum: [EXPERIENCE, RUN_ANSWER, GOAL, WEEKLY_FREQUENCY, REMINDER, COMPLETED]
+    RunAnswerChoice:
+      type: string
+      description: 맞춤 질문 선택지 원문. UNKNOWN은 experience=NEW에서만 허용한다.
+      enum: [UNDER_5, FROM_5_TO_10, FROM_10_TO_20, FROM_20_TO_30, OVER_30, UNKNOWN]
+    OnboardingProgressFields:
+      type: object
+      additionalProperties: false
+      required: [lastSavedStep, startedAt, lastSavedAt, completedAt, runAnswerChoice, recommendedAxis, axisKeptDefault, recommendedWeeklyFrequency, weeklyFrequencyKeptDefault, reminderOutcome]
+      properties:
+        lastSavedStep: {anyOf: [{$ref: '#/components/schemas/OnboardingStep'}, {type: 'null'}]}
+        startedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        lastSavedAt: {type: [string, 'null'], format: date-time}
+        completedAt: {type: [string, 'null'], format: date-time, description: lastSavedStep=COMPLETED일 때만 값이 있다}
+        runAnswerChoice: {anyOf: [{$ref: '#/components/schemas/RunAnswerChoice'}, {type: 'null'}]}
+        recommendedAxis: {anyOf: [{$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Axis'}, {type: 'null'}]}
+        axisKeptDefault: {type: [boolean, 'null']}
+        recommendedWeeklyFrequency: {type: [integer, 'null'], minimum: 2, maximum: 5}
+        weeklyFrequencyKeptDefault: {type: [boolean, 'null']}
+        reminderOutcome: {type: [string, 'null'], enum: [ENABLED, SKIPPED, null]}
+    OnboardingProgress:
+      allOf:
+        - {$ref: '#/components/schemas/OnboardingProgressFields'}
+        - type: object
+          required: [userId, revision, updatedAt]
+          properties:
+            userId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+            revision: {type: integer, minimum: 0}
+            updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+    OnboardingProgressMutation:
+      type: object
+      additionalProperties: false
+      required: [mutationId, baseRevision, progress]
+      properties:
+        mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        baseRevision: {type: integer, minimum: 0}
+        progress: {$ref: '#/components/schemas/OnboardingProgressFields'}
+    GoalValidationCode:
+      type: string
+      description: >-
+        422 error.details.code. 초안 범위는 research R13. DURATION 10~120분·5분 단위,
+        거리 1~42.195km·0.5km 단위(프리셋 21.0975·42.195 허용), 목표 기록 1km당 2~15분,
+        체중 30~200kg·0.1kg, 목표 체중 < 현재 체중, 기간 4~24주, 주간 빈도 2~5.
+      enum:
+        - DURATION_OUT_OF_RANGE
+        - DURATION_STEP_MISMATCH
+        - DISTANCE_OUT_OF_RANGE
+        - DISTANCE_STEP_MISMATCH
+        - TARGET_DISTANCE_REQUIRED
+        - TARGET_TIME_OUT_OF_RANGE
+        - CURRENT_WEIGHT_REQUIRED
+        - WEIGHT_OUT_OF_RANGE
+        - WEIGHT_STEP_MISMATCH
+        - TARGET_WEIGHT_NOT_LOWER
+        - PERIOD_OUT_OF_RANGE
+        - WEIGHT_GOAL_INCOMPLETE
+        - WEEKLY_FREQUENCY_OUT_OF_RANGE
+        - RUN_ANSWER_INVALID
+        - GOAL_AXIS_MISMATCH

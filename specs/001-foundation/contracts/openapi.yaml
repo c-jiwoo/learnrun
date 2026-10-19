@@ -1,0 +1,782 @@
+openapi: 3.1.0
+info:
+  title: Learn Run 001 공통 API
+  version: 1.0.0
+  description: >-
+    FOUNDATION 계약. 업무 검증은 ../data-model.md를 함께 따른다. JSON camelCase,
+    UTC RFC3339, UUID. me 경로는 JWT subject 계정에만 접근한다. 로컬 외에는 TLS 필수.
+    400 형식 오류, 401 인증 실패, 403 계정 차단, 404 소유 리소스 없음,
+    409 revision/멱등 충돌, 410 cursor 만료, 422 업무 규칙 위반, 429 요청 제한,
+    503 일시 장애. 오류에 token·건강 수치·개인정보를 넣지 않는다.
+    GMS·FCM은 후속 spec의 API다. 서버 sample endpoint는 두지 않는다.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: 로컬 개발
+security:
+  - bearerAuth: []
+paths:
+  /auth/challenges:
+    post:
+      operationId: createAuthChallenge
+      summary: Google 로그인 nonce 발급
+      security: []
+      responses:
+        '201': {description: 발급 완료, content: {application/json: {schema: {$ref: '#/components/schemas/AuthChallenge'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /auth/google:
+    post:
+      operationId: signInGoogle
+      summary: Google 검증 후 가입 또는 로그인
+      description: >-
+        서명·issuer·audience·expiry·challenge nonce를 검증하고 sub로 계정을 찾는다.
+        기존 계정은 signup 없이 로그인한다. 신규 계정은 signup 필수(409 SIGNUP_REQUIRED).
+        만 14세 미만 또는 필수 동의 누락은 422, 삭제 대기 계정은 403이다.
+        계정·프로필·필수 동의 생성은 한 트랜잭션이며 실패·취소 시 계정을 남기지 않는다.
+      security: []
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/GoogleSignIn'}}}}
+      responses:
+        '200': {description: 로그인 완료, content: {application/json: {schema: {$ref: '#/components/schemas/TokenPair'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: refresh JWT 회전
+      description: 재사용 시 session family 전체를 폐기한다. 삭제 계정은 갱신할 수 없다.
+      security: []
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RefreshRequest'}}}}
+      responses:
+        '200': {description: 갱신 완료, content: {application/json: {schema: {$ref: '#/components/schemas/TokenPair'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: 현재 session 폐기
+      description: access·refresh를 즉시 무효화한다. 통신 실패 시 로컬 로그아웃 후 서버 폐기를 재시도한다.
+      responses:
+        '204': {description: 로그아웃 완료}
+        default: {$ref: '#/components/responses/Failure'}
+  /me/deletion-challenges:
+    post:
+      operationId: createDeletionChallenge
+      summary: 계정 삭제 첫 확인
+      responses:
+        '201': {description: 5분짜리 일회성 확인 token, content: {application/json: {schema: {$ref: '#/components/schemas/DeletionChallenge'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /me:
+    delete:
+      operationId: deleteAccount
+      summary: 계정 삭제 두 번째 확인
+      description: UI 두 번째 확인 뒤 호출한다. 계정 차단·모든 session 폐기는 원자적이며 복구할 수 없다. 30일 뒤 개인 데이터를 삭제한다.
+      parameters:
+        - {name: X-Deletion-Confirmation, in: header, required: true, schema: {type: string}}
+      responses:
+        '202': {description: 삭제 대기 전환, content: {application/json: {schema: {$ref: '#/components/schemas/DeletionReceipt'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /me/profile:
+    get:
+      operationId: getProfile
+      summary: 계정·프로필 복원
+      responses:
+        '200': {description: 현재 값, content: {application/json: {schema: {$ref: '#/components/schemas/ProfileView'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+    patch:
+      operationId: patchProfile
+      summary: 전달한 필드만 갱신
+      description: >-
+        서버 수신 순서의 필드별 last-write. 생략은 유지, nullable 필드의 null은 삭제다.
+        동일 mutationId 재전송은 재적용하지 않는다. 온보딩 이후 축·목표·목표 거리·주간 빈도
+        직접 변경은 422 RESERVATION_REQUIRED이며 foundation의 GoalChange로 예약한다.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProfilePatch'}}}}
+      responses:
+        '200': {description: 갱신된 값, content: {application/json: {schema: {$ref: '#/components/schemas/ProfileView'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /consent-documents:
+    get:
+      operationId: getConsentDocuments
+      summary: 현재 동의 문구 조회
+      security: []
+      responses:
+        '200': {description: 현재 버전, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/ConsentDocument'}}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /me/consents:
+    get:
+      operationId: getConsents
+      summary: 동의 이력과 현재 효력 조회
+      responses:
+        '200': {description: 동의 상태, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentView'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+    post:
+      operationId: recordConsent
+      summary: 현재 문구에 새로 동의
+      description: 재동의는 새 행이다. 이전 문구 버전은 409 CONSENT_VERSION_CHANGED. 같은 mutationId는 원래 응답을 돌려준다.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentCreate'}}}}
+      responses:
+        '201': {description: 동의 기록, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentRecord'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /me/consents/{consentId}/withdraw:
+    post:
+      operationId: withdrawConsent
+      summary: 동의 철회
+      description: >-
+        철회 재시도는 동일 결과다. 미발송 외부 작업도 차단한다. observedAt은 감사용으로
+        남기며 클라이언트 시각만으로 전송을 허용하지 않는다. 이미 생성된 피드백은 보존한다.
+      parameters:
+        - {name: consentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentWithdraw'}}}}
+      responses:
+        '200': {description: 철회된 동의, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentRecord'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /me/runs:sync:
+    post:
+      operationId: syncRuns
+      summary: 달리기 기록 영역별 batch upsert
+      description: >-
+        소유자는 JWT에서 정한다. 입력 순서대로 항목별 트랜잭션을 실행한다.
+        같은 runId는 보충하고 다른 id는 시작 시각이 같아도 보존한다. start는 최초 생성만
+        허용한다. 각 영역 baseRevision으로 비교하며 확정 결과 초기화는 거절한다.
+        같은 mutationId/body는 원래 ack, 같은 mutationId의 다른 body는 충돌이다.
+        부분 실패는 HTTP 200 results에 표시한다. 최대 100개, 요청 본문 10MiB 초과는 413이다.
+        이 한도를 넘는 긴 기록은 추적 표본 분할 전송 계약을 006/013에서 추가하기 전까지
+        로컬에 보관하며 샘플을 버려 맞추지 않는다.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RunBatch'}}}}
+      responses:
+        '200': {description: 항목별 결과, content: {application/json: {schema: {$ref: '#/components/schemas/BatchResult'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /me/runs:
+    get:
+      operationId: listRuns
+      summary: cursor 이후 변경된 기록 조회
+      description: >-
+        cursor 없이 전체 복원을 시작한다. 서버 changeSeq 순서와 조회 상한을 cursor에 고정한다.
+        마지막 nextCursor를 다음 증분 조회에 쓴다. 계정별 cursor이며 중복은 id/revision으로 합친다.
+        만료 시 410 CURSOR_EXPIRED. 전체 재조회하되 미반영 로컬 기록을 지우지 않는다.
+      parameters:
+        - {name: cursor, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+      responses:
+        '200': {description: 변경 페이지, content: {application/json: {schema: {$ref: '#/components/schemas/RunPage'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /me/foundation:
+    get:
+      operationId: getFoundation
+      summary: stage·측정·예약·교체 이력 복원
+      responses:
+        '200': {description: 기반 상태, content: {application/json: {schema: {$ref: '#/components/schemas/FoundationState'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+  /me/foundation:sync:
+    post:
+      operationId: syncFoundation
+      summary: 측정·예약·stage 보충
+      description: >-
+        baseRevision 비교 후 하나의 트랜잭션으로 처리한다. 목록은 id 기준 upsert이며 누락된
+        행을 삭제하지 않는다. stage=null은 유지다. 예약 적용은 profile 목표·stage·이력을
+        함께 갱신한다. 상태 전이·FK·적용 시각·004 규칙을 서버가 검증하며 임의 승급은 거절한다.
+        참조 run은 먼저 sync한다. 충돌은 409로 돌려주고 클라이언트는 원문을 보존한다.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FoundationMutation'}}}}
+      responses:
+        '200': {description: 반영된 기반 상태, content: {application/json: {schema: {$ref: '#/components/schemas/FoundationState'}}}}
+        default: {$ref: '#/components/responses/Failure'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  responses:
+    Failure:
+      description: 동일 요청 재시도는 mutationId/body 유지. 409 병합 뒤에는 새 mutationId를 쓴다.
+      headers:
+        Retry-After: {description: 429·503 재시도 대기 초 또는 HTTP date, schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Id: {type: string, format: uuid}
+    Instant: {type: string, format: date-time}
+    Axis: {type: string, enum: [DURATION, DISTANCE, RECORD, WEIGHT]}
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, traceId, details]
+          properties:
+            code: {type: string}
+            message: {type: string}
+            traceId: {type: string}
+            details: {type: object, additionalProperties: true}
+    AuthChallenge:
+      type: object
+      required: [challengeId, nonce, expiresAt]
+      properties:
+        challengeId: {$ref: '#/components/schemas/Id'}
+        nonce: {type: string}
+        expiresAt: {$ref: '#/components/schemas/Instant'}
+    GoogleSignIn:
+      type: object
+      additionalProperties: false
+      required: [challengeId, idToken]
+      properties:
+        challengeId: {$ref: '#/components/schemas/Id'}
+        idToken: {type: string}
+        signup: {$ref: '#/components/schemas/Signup'}
+    Signup:
+      type: object
+      additionalProperties: false
+      required: [nickname, birthDate, consents]
+      properties:
+        nickname: {type: string, minLength: 2, maxLength: 12}
+        birthDate: {type: string, format: date}
+        consents:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: object
+            required: [kind, textVersion, agreed]
+            properties:
+              kind: {type: string, enum: [AI_FEEDBACK, TRAINING]}
+              textVersion: {type: string}
+              agreed: {type: boolean}
+          description: 종류별로 한 항목씩. AI_FEEDBACK은 true 필수, TRAINING은 false 가능.
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken, tokenType, expiresIn, userId]
+      properties:
+        accessToken: {type: string}
+        refreshToken: {type: string}
+        tokenType: {type: string, const: Bearer}
+        expiresIn: {type: integer, minimum: 1}
+        userId: {$ref: '#/components/schemas/Id'}
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refreshToken]
+      properties:
+        refreshToken: {type: string}
+    DeletionChallenge:
+      type: object
+      required: [confirmationToken, expiresAt]
+      properties:
+        confirmationToken: {type: string}
+        expiresAt: {$ref: '#/components/schemas/Instant'}
+    DeletionReceipt:
+      type: object
+      required: [deletionRequestedAt, purgeAt]
+      properties:
+        deletionRequestedAt: {$ref: '#/components/schemas/Instant'}
+        purgeAt: {$ref: '#/components/schemas/Instant'}
+    User:
+      type: object
+      required: [id, provider, nickname, createdAt, deletionRequestedAt, status]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        provider: {type: string, const: GOOGLE}
+        nickname: {type: string, minLength: 2, maxLength: 12}
+        createdAt: {$ref: '#/components/schemas/Instant'}
+        deletionRequestedAt: {type: [string, 'null'], format: date-time}
+        status: {type: string, enum: [ACTIVE, DELETION_PENDING]}
+    Goal:
+      type: object
+      additionalProperties: false
+      required: [axis]
+      description: 축에 맞는 필드만 채운다. RECORD는 거리·목표 시간, WEIGHT는 목표 체중·기간이 필수다. profile 목표 전체는 선택이다.
+      properties:
+        axis: {$ref: '#/components/schemas/Axis'}
+        durationMs: {type: integer, minimum: 1}
+        distanceMeters: {type: number, exclusiveMinimum: 0}
+        targetTimeMs: {type: integer, minimum: 1}
+        targetWeightKg: {type: number, exclusiveMinimum: 0}
+        periodWeeks: {type: integer, minimum: 1}
+    PaceRange:
+      type: object
+      required: [fastSecPerKm, slowSecPerKm]
+      description: fastSecPerKm <= slowSecPerKm
+      properties:
+        fastSecPerKm: {type: number, exclusiveMinimum: 0}
+        slowSecPerKm: {type: number, exclusiveMinimum: 0}
+    ProfileFields:
+      type: object
+      additionalProperties: false
+      properties:
+        nickname: {type: string, minLength: 2, maxLength: 12}
+        experience: {type: [string, 'null'], enum: [NEW, PAST, CURRENT, null]}
+        continuousRunAnswerMinutes: {type: [integer, 'null'], minimum: 0}
+        axis: {anyOf: [{$ref: '#/components/schemas/Axis'}, {type: 'null'}]}
+        targetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0}
+        goal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
+        weeklyFrequency: {type: [integer, 'null'], minimum: 2, maximum: 5}
+        currentWeightKg: {type: [number, 'null'], exclusiveMinimum: 0}
+        birthYear: {type: [integer, 'null'], minimum: 1}
+        defaultRunMode: {type: string, enum: [PHONE, PHONE_WATCH, WATCH]}
+        defaultPhonePosition: {type: string, enum: [POCKET, ARMBAND, HAND]}
+        autoPause: {type: boolean}
+        notificationTime: {type: [string, 'null'], pattern: '^\d{2}:\d{2}:\d{2}$'}
+        notificationDays: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 7}}
+        friendNotificationPublic: {type: boolean}
+    Profile:
+      type: object
+      required: [userId, fields, watchConnected, revision, updatedAt]
+      properties:
+        userId: {$ref: '#/components/schemas/Id'}
+        fields:
+          allOf:
+            - {$ref: '#/components/schemas/ProfileFields'}
+            - required: [nickname, experience, continuousRunAnswerMinutes, axis, targetDistanceMeters, goal, weeklyFrequency, currentWeightKg, birthYear, defaultRunMode, defaultPhonePosition, autoPause, notificationTime, notificationDays, friendNotificationPublic]
+        watchConnected: {type: boolean}
+        revision: {type: integer, minimum: 0}
+        updatedAt: {$ref: '#/components/schemas/Instant'}
+    ProfilePatch:
+      type: object
+      additionalProperties: false
+      required: [mutationId, fields]
+      properties:
+        mutationId: {$ref: '#/components/schemas/Id'}
+        fields: {allOf: [{$ref: '#/components/schemas/ProfileFields'}, {minProperties: 1}]}
+    ProfileView:
+      type: object
+      required: [user, profile]
+      properties:
+        user: {$ref: '#/components/schemas/User'}
+        profile: {$ref: '#/components/schemas/Profile'}
+    ConsentDocument:
+      type: object
+      required: [kind, textVersion, effectiveAt, requiredForSignup, text]
+      properties:
+        kind: {type: string, enum: [AI_FEEDBACK, TRAINING]}
+        textVersion: {type: string}
+        effectiveAt: {$ref: '#/components/schemas/Instant'}
+        requiredForSignup: {type: boolean}
+        text: {type: string}
+    ConsentRecord:
+      type: object
+      required: [id, kind, textVersion, agreedAt, withdrawnAt, withdrawalObservedAt, serverReceivedAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        kind: {type: string, enum: [AI_FEEDBACK, TRAINING]}
+        textVersion: {type: string}
+        agreedAt: {$ref: '#/components/schemas/Instant'}
+        withdrawnAt: {type: [string, 'null'], format: date-time}
+        withdrawalObservedAt: {type: [string, 'null'], format: date-time}
+        serverReceivedAt: {$ref: '#/components/schemas/Instant'}
+    ConsentCreate:
+      type: object
+      additionalProperties: false
+      required: [mutationId, kind, textVersion]
+      properties:
+        mutationId: {$ref: '#/components/schemas/Id'}
+        kind: {type: string, enum: [AI_FEEDBACK, TRAINING]}
+        textVersion: {type: string}
+    ConsentWithdraw:
+      type: object
+      additionalProperties: false
+      required: [mutationId, observedAt]
+      properties:
+        mutationId: {$ref: '#/components/schemas/Id'}
+        observedAt: {$ref: '#/components/schemas/Instant'}
+    ConsentView:
+      type: object
+      required: [records, effective]
+      properties:
+        records: {type: array, items: {$ref: '#/components/schemas/ConsentRecord'}}
+        effective:
+          type: array
+          items:
+            type: object
+            required: [kind, status, consentId]
+            properties:
+              kind: {type: string, enum: [AI_FEEDBACK, TRAINING]}
+              status: {type: string, enum: [GRANTED, WITHDRAWN, NOT_GRANTED, RECONSENT_REQUIRED]}
+              consentId: {type: [string, 'null'], format: uuid}
+    CheckIn:
+      type: object
+      required: [pain, painArea, fatigue, recordedAt]
+      properties:
+        pain: {type: boolean}
+        painArea: {type: [string, 'null']}
+        fatigue: {type: integer, minimum: 1, maximum: 5}
+        recordedAt: {$ref: '#/components/schemas/Instant'}
+    RunStart:
+      type: object
+      additionalProperties: false
+      required: [kind, goalSnapshot, mode, startedAt, axis, targetDistanceMeters, ladderId, currentStageNumber, selectedStageNumber, challengeStageNumber, challengeGoal, targetPace, zoneId, localDate, belongingWeek, weightKg, weightSource, phonePosition, checkIn, aiConsentId, trainingConsentId]
+      description: >-
+        최초 생성 뒤 불변. RECORD 목표 거리, stage run의 사다리·현재/선택 단계,
+        CHALLENGE의 도전 대상·목표는 필수다. localDate는 시작 시각의 zoneId 날짜,
+        belongingWeek는 해당 주 월요일. weightKg는 당시 값 또는 기본 65kg이다.
+      properties:
+        kind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE, INTERVAL]}
+        goalSnapshot: {$ref: '#/components/schemas/GoalSnapshot'}
+        mode: {type: string, enum: [PHONE, PHONE_WATCH, WATCH]}
+        startedAt: {$ref: '#/components/schemas/Instant'}
+        axis: {$ref: '#/components/schemas/Axis'}
+        targetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0}
+        ladderId: {type: [string, 'null'], format: uuid}
+        currentStageNumber: {type: [integer, 'null'], minimum: 1}
+        selectedStageNumber: {type: [integer, 'null'], minimum: 1}
+        challengeStageNumber: {type: [integer, 'null'], minimum: 1}
+        challengeGoal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
+        targetPace: {anyOf: [{$ref: '#/components/schemas/PaceRange'}, {type: 'null'}]}
+        zoneId: {type: string, examples: [Asia/Seoul]}
+        localDate: {type: string, format: date}
+        belongingWeek: {type: string, format: date}
+        weightKg: {type: number, exclusiveMinimum: 0}
+        weightSource: {type: string, enum: [PROFILE, DEFAULT]}
+        phonePosition: {type: [string, 'null'], enum: [POCKET, ARMBAND, HAND, null]}
+        checkIn: {anyOf: [{$ref: '#/components/schemas/CheckIn'}, {type: 'null'}]}
+        aiConsentId: {type: [string, 'null'], format: uuid}
+        trainingConsentId: {type: [string, 'null'], format: uuid}
+    GoalSnapshot:
+      type: object
+      required: [kind, goal, ladderId, stageNumber, assessmentConfiguration, safetyLimitMs]
+      description: STAGE는 ladderId·stageNumber, ASSESSMENT는 configuration·safetyLimitMs 필수. 비해당은 null.
+      properties:
+        kind: {type: string, enum: [STAGE, ASSESSMENT]}
+        goal: {$ref: '#/components/schemas/Goal'}
+        ladderId: {type: [string, 'null'], format: uuid}
+        stageNumber: {type: [integer, 'null'], minimum: 1}
+        assessmentConfiguration: {type: [string, 'null'], enum: [WALK_RUN, COMFORTABLE, null]}
+        safetyLimitMs: {type: [integer, 'null'], minimum: 1}
+    Tracking:
+      type: object
+      additionalProperties: false
+      required: [endedAt, elapsedMs, movingMs, maxContinuousMovingMs, durationGoalAchieved, distanceMeters, averagePaceSecPerKm, routePoints, splits, gapSplits, cadenceSamples, stepCount, pauses, weather, heartRateSamples, fatigueSignals, voiceLogs, intervals, trackingEndReason]
+      description: 영역의 현재 snapshot. movingMs <= elapsedMs. sample seq 중복·시각 역전 금지. 다른 영역은 수정하지 않는다.
+      properties:
+        endedAt: {type: [string, 'null'], format: date-time}
+        elapsedMs: {type: integer, minimum: 0}
+        movingMs: {type: integer, minimum: 0}
+        maxContinuousMovingMs: {type: [integer, 'null'], minimum: 0}
+        durationGoalAchieved: {type: [boolean, 'null']}
+        distanceMeters: {type: number, minimum: 0}
+        averagePaceSecPerKm: {type: [number, 'null'], exclusiveMinimum: 0}
+        routePoints: {type: array, items: {$ref: '#/components/schemas/RoutePoint'}}
+        splits: {type: array, items: {$ref: '#/components/schemas/Split'}}
+        gapSplits: {type: array, items: {$ref: '#/components/schemas/Split'}}
+        cadenceSamples: {type: array, items: {$ref: '#/components/schemas/CadenceSample'}}
+        stepCount: {type: [integer, 'null'], minimum: 0}
+        pauses: {type: array, items: {$ref: '#/components/schemas/Pause'}}
+        weather: {type: array, items: {$ref: '#/components/schemas/WeatherHour'}}
+        heartRateSamples: {type: [array, 'null'], items: {$ref: '#/components/schemas/HeartRateSample'}}
+        fatigueSignals: {type: array, items: {$ref: '#/components/schemas/FatigueSignal'}}
+        voiceLogs: {type: array, items: {$ref: '#/components/schemas/VoiceLog'}}
+        intervals: {type: [array, 'null'], items: {$ref: '#/components/schemas/Interval'}}
+        trackingEndReason: {type: [string, 'null']}
+    RoutePoint:
+      type: object
+      required: [seq, at, latitude, longitude, altitudeMeters, accuracyMeters]
+      properties:
+        seq: {type: integer, minimum: 0}
+        at: {$ref: '#/components/schemas/Instant'}
+        latitude: {type: number, minimum: -90, maximum: 90}
+        longitude: {type: number, minimum: -180, maximum: 180}
+        altitudeMeters: {type: [number, 'null']}
+        accuracyMeters: {type: number, minimum: 0}
+    Split:
+      type: object
+      required: [index, distanceMeters, movingMs, paceSecPerKm]
+      properties:
+        index: {type: integer, minimum: 0}
+        distanceMeters: {type: number, minimum: 0}
+        movingMs: {type: integer, minimum: 0}
+        paceSecPerKm: {type: [number, 'null'], exclusiveMinimum: 0}
+    CadenceSample:
+      type: object
+      required: [seq, at, spm, source]
+      properties:
+        seq: {type: integer, minimum: 0}
+        at: {$ref: '#/components/schemas/Instant'}
+        spm: {type: number, minimum: 0}
+        source: {type: string, enum: [PHONE, WATCH]}
+    HeartRateSample:
+      type: object
+      required: [seq, at, bpm, trusted, source]
+      properties:
+        seq: {type: integer, minimum: 0}
+        at: {$ref: '#/components/schemas/Instant'}
+        bpm: {type: integer, minimum: 1}
+        trusted: {type: boolean}
+        source: {type: string, enum: [WATCH_LIVE, WATCH_RETRY, HEALTH_CONNECT]}
+    Pause:
+      type: object
+      required: [startedAt, endedAt, kind]
+      properties:
+        startedAt: {$ref: '#/components/schemas/Instant'}
+        endedAt: {type: [string, 'null'], format: date-time}
+        kind: {type: string, enum: [AUTO, MANUAL]}
+    WeatherHour:
+      type: object
+      required: [at, windSpeedMps, windDirectionDegrees]
+      properties:
+        at: {$ref: '#/components/schemas/Instant'}
+        windSpeedMps: {type: number, minimum: 0}
+        windDirectionDegrees: {type: number, minimum: 0, exclusiveMaximum: 360}
+    FatigueSignal:
+      type: object
+      required: [id, kind, startedAt, endedAt, causes, evidence, sensitive, spoken, ruleVersion]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        kind: {type: string, enum: [FATIGUE, OVERLOAD, DRIFT]}
+        startedAt: {$ref: '#/components/schemas/Instant'}
+        endedAt: {type: [string, 'null'], format: date-time}
+        causes: {type: array, items: {type: string}}
+        evidence: {type: object, additionalProperties: {type: number}}
+        sensitive: {type: boolean}
+        spoken: {type: boolean}
+        ruleVersion: {type: string}
+    VoiceLog:
+      type: object
+      required: [at, phraseKey, text, triggerSignalId, metronomeRequested, ruleVersion]
+      properties:
+        at: {$ref: '#/components/schemas/Instant'}
+        phraseKey: {type: string}
+        text: {type: string}
+        triggerSignalId: {type: [string, 'null'], format: uuid}
+        metronomeRequested: {type: boolean}
+        ruleVersion: {type: string}
+    Interval:
+      type: object
+      required: [index, kind, plannedMs, targetPace, targetHeartRateMin, targetHeartRateMax, adjusted, originalTargetPace, startedAt, endedAt, movingMs, averagePaceSecPerKm, inRangeTimeRatio, inHeartRateRangeRatio, excluded, excludedReason]
+      properties:
+        index: {type: integer, minimum: 0}
+        kind: {type: string, enum: [WARMUP, FAST, RECOVERY, COOLDOWN]}
+        plannedMs: {type: integer, minimum: 1}
+        targetPace: {anyOf: [{$ref: '#/components/schemas/PaceRange'}, {type: 'null'}]}
+        targetHeartRateMin: {type: [integer, 'null'], minimum: 1}
+        targetHeartRateMax: {type: [integer, 'null'], minimum: 1}
+        adjusted: {type: boolean}
+        originalTargetPace: {anyOf: [{$ref: '#/components/schemas/PaceRange'}, {type: 'null'}]}
+        startedAt: {type: [string, 'null'], format: date-time}
+        endedAt: {type: [string, 'null'], format: date-time}
+        movingMs: {type: [integer, 'null'], minimum: 0}
+        averagePaceSecPerKm: {type: [number, 'null'], exclusiveMinimum: 0}
+        inRangeTimeRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
+        inHeartRateRangeRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
+        excluded: {type: boolean}
+        excludedReason: {type: [string, 'null']}
+    CalorieEstimate:
+      type: object
+      required: [weightKg, weightSource, movingMs, paceSecPerKm, metVersion, caloriesKcal, calculatedAt]
+      properties:
+        weightKg: {type: number, exclusiveMinimum: 0}
+        weightSource: {type: string, enum: [PROFILE, DEFAULT]}
+        movingMs: {type: integer, minimum: 0}
+        paceSecPerKm: {type: [number, 'null'], exclusiveMinimum: 0}
+        metVersion: {type: string}
+        caloriesKcal: {type: number, minimum: 0}
+        calculatedAt: {$ref: '#/components/schemas/Instant'}
+    TargetDistanceMeasurement:
+      type: object
+      required: [targetDistanceMeters, movingMs, reachedAt, calculatedAt, ruleVersion]
+      properties:
+        targetDistanceMeters: {type: number, exclusiveMinimum: 0}
+        movingMs: {type: integer, minimum: 0}
+        reachedAt: {$ref: '#/components/schemas/Instant'}
+        calculatedAt: {$ref: '#/components/schemas/Instant'}
+        ruleVersion: {type: string}
+    Recommendation:
+      type: object
+      required: [kind, reason, userChoice, chosenAt]
+      properties:
+        kind: {type: string, enum: [MAINTENANCE, CHALLENGE, NONE]}
+        reason: {type: [string, 'null']}
+        userChoice: {type: [string, 'null']}
+        chosenAt: {type: [string, 'null'], format: date-time}
+    Report:
+      type: object
+      additionalProperties: false
+      required: [perceivedExertion, inRangeTimeRatio, splitPaceVariationSecPerKm, passed, calories, targetDistanceMeasurement, recommendation, ruleVersion]
+      description: 009 보충 결과. INTERVAL 전체 inRangeTimeRatio는 null. 확정 결과는 재열람 때문에 다시 계산하지 않는다.
+      properties:
+        perceivedExertion: {type: [integer, 'null'], minimum: 1, maximum: 5}
+        inRangeTimeRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
+        splitPaceVariationSecPerKm: {type: [number, 'null'], minimum: 0}
+        passed: {type: [boolean, 'null']}
+        calories: {anyOf: [{$ref: '#/components/schemas/CalorieEstimate'}, {type: 'null'}]}
+        targetDistanceMeasurement: {anyOf: [{$ref: '#/components/schemas/TargetDistanceMeasurement'}, {type: 'null'}]}
+        recommendation: {anyOf: [{$ref: '#/components/schemas/Recommendation'}, {type: 'null'}]}
+        ruleVersion: {type: string}
+    Judgement:
+      type: object
+      additionalProperties: false
+      required: [status, finalizedAt, promotionApplied, stageRunRecognized]
+      description: PENDING만 finalizedAt=null. 최종 판정은 되돌리지 않는다. 허용된 도전에만 승급을 한 번 반영한다.
+      properties:
+        status: {type: string, enum: [PENDING, PASSED, FAILED, NOT_APPLICABLE]}
+        finalizedAt: {type: [string, 'null'], format: date-time}
+        promotionApplied: {type: boolean}
+        stageRunRecognized: {type: [boolean, 'null']}
+    Run:
+      type: object
+      required: [id, userId, contractVersion, start, tracking, report, judgement, sectionRevisions, revision, updatedAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        userId: {$ref: '#/components/schemas/Id'}
+        contractVersion: {type: string, const: 1.0.0}
+        start: {$ref: '#/components/schemas/RunStart'}
+        tracking: {anyOf: [{$ref: '#/components/schemas/Tracking'}, {type: 'null'}]}
+        report: {anyOf: [{$ref: '#/components/schemas/Report'}, {type: 'null'}]}
+        judgement: {anyOf: [{$ref: '#/components/schemas/Judgement'}, {type: 'null'}]}
+        sectionRevisions:
+          type: object
+          required: [start, tracking, report, judgement]
+          properties:
+            start: {type: integer, minimum: 0}
+            tracking: {type: integer, minimum: 0}
+            report: {type: integer, minimum: 0}
+            judgement: {type: integer, minimum: 0}
+        revision: {type: integer, minimum: 0}
+        updatedAt: {$ref: '#/components/schemas/Instant'}
+    RunMutation:
+      type: object
+      additionalProperties: false
+      required: [mutationId, runId, section, baseRevision, payload]
+      properties:
+        mutationId: {$ref: '#/components/schemas/Id'}
+        runId: {$ref: '#/components/schemas/Id'}
+        section: {type: string, enum: [start, tracking, report, judgement]}
+        baseRevision: {type: integer, minimum: 0}
+        payload: {type: object}
+      oneOf:
+        - properties: {section: {const: start}, payload: {$ref: '#/components/schemas/RunStart'}}
+        - properties: {section: {const: tracking}, payload: {$ref: '#/components/schemas/Tracking'}}
+        - properties: {section: {const: report}, payload: {$ref: '#/components/schemas/Report'}}
+        - properties: {section: {const: judgement}, payload: {$ref: '#/components/schemas/Judgement'}}
+    RunBatch:
+      type: object
+      additionalProperties: false
+      required: [contractVersion, items]
+      properties:
+        contractVersion: {type: string, const: 1.0.0}
+        items: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/RunMutation'}}
+    BatchResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [mutationId, entityId, status, revision, sectionRevision, updatedAt, error]
+            properties:
+              mutationId: {$ref: '#/components/schemas/Id'}
+              entityId: {$ref: '#/components/schemas/Id'}
+              status: {type: string, enum: [APPLIED, DUPLICATE, CONFLICT, REJECTED]}
+              revision: {type: [integer, 'null'], minimum: 0}
+              sectionRevision: {type: [integer, 'null'], minimum: 0}
+              updatedAt: {type: [string, 'null'], format: date-time}
+              error: {anyOf: [{$ref: '#/components/schemas/Error'}, {type: 'null'}]}
+    RunPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Run'}}
+        nextCursor: {type: string}
+        hasMore: {type: boolean}
+    GoalChange:
+      type: object
+      required: [id, field, previousValue, newValue, changedAt, effectiveOn, zoneId, status, appliedAt, cancelledAt]
+      description: field와 값 타입 일치. GOAL은 목표 거리 포함. 다음 주 월요일 적용, 동일 항목 재변경은 이전 예약 취소.
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        field: {type: string, enum: [AXIS, GOAL, WEEKLY_FREQUENCY]}
+        previousValue: {oneOf: [{$ref: '#/components/schemas/Goal'}, {$ref: '#/components/schemas/Axis'}, {type: integer, minimum: 2, maximum: 5}]}
+        newValue: {oneOf: [{$ref: '#/components/schemas/Goal'}, {$ref: '#/components/schemas/Axis'}, {type: integer, minimum: 2, maximum: 5}]}
+        changedAt: {$ref: '#/components/schemas/Instant'}
+        effectiveOn: {type: string, format: date}
+        zoneId: {type: string}
+        status: {type: string, enum: [PENDING, APPLIED, CANCELLED]}
+        appliedAt: {type: [string, 'null'], format: date-time}
+        cancelledAt: {type: [string, 'null'], format: date-time}
+    StageState:
+      type: object
+      required: [currentStageNumber, reachedAt, axis, maintenanceGoal, challengeGoal, targetPace, ladderId, firstStageNumber, firstStageGoal, assessmentId, weeklyCompletedRuns, belongingWeek]
+      properties:
+        currentStageNumber: {type: integer, minimum: 1}
+        reachedAt: {$ref: '#/components/schemas/Instant'}
+        axis: {$ref: '#/components/schemas/Axis'}
+        maintenanceGoal: {$ref: '#/components/schemas/Goal'}
+        challengeGoal: {$ref: '#/components/schemas/Goal'}
+        targetPace: {$ref: '#/components/schemas/PaceRange'}
+        ladderId: {$ref: '#/components/schemas/Id'}
+        firstStageNumber: {type: integer, minimum: 1}
+        firstStageGoal: {$ref: '#/components/schemas/Goal'}
+        assessmentId: {$ref: '#/components/schemas/Id'}
+        weeklyCompletedRuns: {type: integer, minimum: 0}
+        belongingWeek: {type: string, format: date}
+    MeasurementResult:
+      type: object
+      required: [id, runId, type, configuration, sustainedMs, distanceMeters, comfortablePaceSecPerKm, endReason, perceivedExertion, valid, invalidReason, measuredAt, axis, goal]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        runId: {$ref: '#/components/schemas/Id'}
+        type: {type: string, enum: [FIRST, REASSESSMENT]}
+        configuration: {type: string, enum: [WALK_RUN, COMFORTABLE]}
+        sustainedMs: {type: integer, minimum: 0}
+        distanceMeters: {type: number, minimum: 0}
+        comfortablePaceSecPerKm: {type: [number, 'null'], exclusiveMinimum: 0}
+        endReason: {type: string, enum: [USER, STOP, GOAL, SAFETY_LIMIT, APP_EXIT, PERMISSION_REVOKED]}
+        perceivedExertion: {type: [integer, 'null'], minimum: 1, maximum: 5}
+        valid: {type: boolean}
+        invalidReason: {type: [string, 'null']}
+        measuredAt: {$ref: '#/components/schemas/Instant'}
+        axis: {$ref: '#/components/schemas/Axis'}
+        goal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
+    LadderReservation:
+      type: object
+      required: [id, measurementId, axis, goal, recommendedFirstGoal, reason, recommendedPace, choice, selectedFirstGoal, selectedAt, boundary, status, appliedLadderId, startStageNumber, appliedAt, appliedWeek]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        measurementId: {$ref: '#/components/schemas/Id'}
+        axis: {$ref: '#/components/schemas/Axis'}
+        goal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
+        recommendedFirstGoal: {$ref: '#/components/schemas/Goal'}
+        reason: {type: string}
+        recommendedPace: {$ref: '#/components/schemas/PaceRange'}
+        choice: {type: [string, 'null'], enum: [DEFAULT, EASIER, KEEP, null]}
+        selectedFirstGoal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
+        selectedAt: {type: [string, 'null'], format: date-time}
+        boundary: {type: string, enum: [INITIAL_SELECTION, NEXT_STAGE_RUN]}
+        status: {type: string, enum: [AWAITING_SELECTION, RESERVED, APPLIED, CANCELLED, KEPT]}
+        appliedLadderId: {type: [string, 'null'], format: uuid}
+        startStageNumber: {type: [integer, 'null'], minimum: 1}
+        appliedAt: {type: [string, 'null'], format: date-time}
+        appliedWeek: {type: [string, 'null'], format: date}
+    LadderHistory:
+      type: object
+      required: [id, previousLadderId, newLadderId, reason, referenceRunId, goalChangeReservationId, selectedAt, appliedAt, appliedWeek, previousLastStageNumber, newStartStageNumber, newAxis, newGoal]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        previousLadderId: {$ref: '#/components/schemas/Id'}
+        newLadderId: {$ref: '#/components/schemas/Id'}
+        reason: {type: string, enum: [REASSESSMENT, GOAL_CHANGE]}
+        referenceRunId: {type: [string, 'null'], format: uuid}
+        goalChangeReservationId: {type: [string, 'null'], format: uuid}
+        selectedAt: {$ref: '#/components/schemas/Instant'}
+        appliedAt: {$ref: '#/components/schemas/Instant'}
+        appliedWeek: {type: string, format: date}
+        previousLastStageNumber: {type: integer, minimum: 1}
+        newStartStageNumber: {type: integer, minimum: 1}
+        newAxis: {$ref: '#/components/schemas/Axis'}
+        newGoal: {$ref: '#/components/schemas/Goal'}
+    FoundationState:
+      type: object
+      required: [revision, updatedAt, stage, goalChanges, measurements, ladderReservations, ladderHistory]
+      properties:
+        revision: {type: integer, minimum: 0}
+        updatedAt: {$ref: '#/components/schemas/Instant'}
+        stage: {anyOf: [{$ref: '#/components/schemas/StageState'}, {type: 'null'}]}
+        goalChanges: {type: array, items: {$ref: '#/components/schemas/GoalChange'}}
+        measurements: {type: array, items: {$ref: '#/components/schemas/MeasurementResult'}}
+        ladderReservations: {type: array, items: {$ref: '#/components/schemas/LadderReservation'}}
+        ladderHistory: {type: array, items: {$ref: '#/components/schemas/LadderHistory'}}
+    FoundationMutation:
+      type: object
+      additionalProperties: false
+      required: [mutationId, baseRevision, stage, goalChanges, measurements, ladderReservations, ladderHistory]
+      properties:
+        mutationId: {$ref: '#/components/schemas/Id'}
+        baseRevision: {type: integer, minimum: 0}
+        stage: {anyOf: [{$ref: '#/components/schemas/StageState'}, {type: 'null'}]}
+        goalChanges: {type: array, items: {$ref: '#/components/schemas/GoalChange'}}
+        measurements: {type: array, items: {$ref: '#/components/schemas/MeasurementResult'}}
+        ladderReservations: {type: array, items: {$ref: '#/components/schemas/LadderReservation'}}
+        ladderHistory: {type: array, items: {$ref: '#/components/schemas/LadderHistory'}}
