@@ -1,0 +1,81 @@
+package com.learnrun.core.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Upsert
+import com.learnrun.core.data.db.entity.OutboxEntity
+import com.learnrun.core.data.db.entity.SyncCursorEntity
+import com.learnrun.core.domain.model.run.SyncState
+import kotlinx.coroutines.flow.Flow
+import java.time.Instant
+
+@Dao
+interface OutboxDao {
+    // 같은 mutationId는 새로 넣지 않는다. 재전송은 같은 행을 쓴다.
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(entity: OutboxEntity)
+
+    @Query("SELECT * FROM outbox WHERE mutation_id = :mutationId")
+    suspend fun get(mutationId: String): OutboxEntity?
+
+    @Query("SELECT * FROM outbox WHERE entity_id = :entityId ORDER BY rowid")
+    suspend fun listByEntity(entityId: String): List<OutboxEntity>
+
+    /** 지금 보낼 수 있는 항목. 종류별 순서는 SyncCoordinator가 정하고 여기서는 넣은 순서를 지킨다. */
+    @Query(
+        """
+        SELECT * FROM outbox
+        WHERE state IN ('PENDING', 'RETRY') AND (next_attempt_at IS NULL OR next_attempt_at <= :now)
+        ORDER BY rowid
+        """,
+    )
+    suspend fun listReady(now: Instant): List<OutboxEntity>
+
+    @Query("SELECT COUNT(*) FROM outbox")
+    fun observeCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM outbox WHERE state = 'CONFLICT'")
+    fun observeConflictCount(): Flow<Int>
+
+    @Query(
+        """
+        UPDATE outbox SET state = :state, attempts = :attempts, next_attempt_at = :nextAttemptAt, last_error = :lastError
+        WHERE mutation_id = :mutationId
+        """,
+    )
+    suspend fun updateState(
+        mutationId: String,
+        state: SyncState,
+        attempts: Int,
+        nextAttemptAt: Instant?,
+        lastError: String?,
+    )
+
+    /** 프로세스가 전송 중에 죽으면 SYNCING이 남는다. 시작할 때 PENDING으로 되돌린다(data-model 16절). */
+    @Query("UPDATE outbox SET state = 'PENDING' WHERE state = 'SYNCING'")
+    suspend fun recoverSyncing(): Int
+
+    /** ack 반영과 같은 트랜잭션에서만 부른다. */
+    @Query("DELETE FROM outbox WHERE mutation_id = :mutationId")
+    suspend fun delete(mutationId: String)
+}
+
+@Dao
+interface SyncCursorDao {
+    @Query("SELECT * FROM sync_cursors WHERE user_id = :userId AND stream = :stream")
+    suspend fun get(
+        userId: String,
+        stream: String,
+    ): SyncCursorEntity?
+
+    @Upsert
+    suspend fun upsert(entity: SyncCursorEntity)
+
+    @Query("DELETE FROM sync_cursors WHERE user_id = :userId AND stream = :stream")
+    suspend fun delete(
+        userId: String,
+        stream: String,
+    )
+}

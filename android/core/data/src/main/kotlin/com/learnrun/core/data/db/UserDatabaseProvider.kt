@@ -1,0 +1,76 @@
+package com.learnrun.core.data.db
+
+import android.content.Context
+import androidx.room.Room
+import com.learnrun.core.domain.model.Id
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * 계정별 DB 파일을 열고 잠근다(data-model 16절).
+ * 한 번에 한 계정 DB만 열어 두고, 로그아웃 때 [lock]하면 같은 계정으로 다시 로그인해야 그 기록·outbox가 보인다.
+ * 다른 계정의 DB는 열지 않으므로 다른 계정으로 전송될 일이 없다.
+ */
+class UserDatabaseProvider(
+    context: Context,
+    private val factory: (Context, String) -> LearnRunDatabase = ::defaultDatabase,
+) {
+    private val appContext = context.applicationContext
+    private val mutex = Mutex()
+    private val opened = MutableStateFlow<OpenedDatabase?>(null)
+
+    /** 열린 계정 DB. 잠겨 있으면 null이다. */
+    val current: StateFlow<OpenedDatabase?> = opened.asStateFlow()
+
+    fun currentOrNull(): LearnRunDatabase? = opened.value?.database
+
+    fun currentUserId(): Id? = opened.value?.userId
+
+    fun require(): LearnRunDatabase = checkNotNull(currentOrNull()) { "열린 계정 DB가 없다. 로그인 뒤에 쓴다." }
+
+    /** [userId]의 DB를 연다. 다른 계정 DB가 열려 있으면 먼저 닫는다. */
+    suspend fun open(userId: Id): LearnRunDatabase =
+        mutex.withLock {
+            opened.value?.let { if (it.userId == userId) return@withLock it.database }
+            opened.value?.database?.close()
+            val database = factory(appContext, fileName(userId))
+            opened.value = OpenedDatabase(userId, database)
+            database
+        }
+
+    /** 열린 DB를 닫는다. 파일은 남는다. */
+    suspend fun lock() {
+        mutex.withLock {
+            opened.value?.database?.close()
+            opened.value = null
+        }
+    }
+
+    /** 계정 삭제 확정 때 DB 파일과 outbox를 지운다. */
+    suspend fun delete(userId: Id) {
+        mutex.withLock {
+            if (opened.value?.userId == userId) {
+                opened.value?.database?.close()
+                opened.value = null
+            }
+            appContext.deleteDatabase(fileName(userId))
+        }
+    }
+
+    data class OpenedDatabase(
+        val userId: Id,
+        val database: LearnRunDatabase,
+    )
+
+    companion object {
+        fun fileName(userId: Id): String = "learnrun-$userId.db"
+
+        private fun defaultDatabase(
+            context: Context,
+            name: String,
+        ): LearnRunDatabase = Room.databaseBuilder(context, LearnRunDatabase::class.java, name).build()
+    }
+}
