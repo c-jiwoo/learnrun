@@ -4,8 +4,10 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import androidx.room.Upsert
 import com.learnrun.core.data.db.entity.OutboxEntity
+import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.entity.SyncCursorEntity
 import com.learnrun.core.domain.model.run.SyncState
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +24,37 @@ interface OutboxDao {
 
     @Query("SELECT * FROM outbox WHERE entity_id = :entityId ORDER BY rowid")
     suspend fun listByEntity(entityId: String): List<OutboxEntity>
+
+    /** 넣은 순서대로 전체. 보낼지 말지는 SyncCoordinator가 상태·종류를 보고 정한다. */
+    @Query("SELECT * FROM outbox ORDER BY rowid")
+    suspend fun listAll(): List<OutboxEntity>
+
+    @Query("SELECT COUNT(*) FROM outbox WHERE kind = :kind")
+    suspend fun countByKind(kind: OutboxKind): Int
+
+    /** 아직 한 번도 보내지 않은 같은 영역 mutation. 새 snapshot으로 덮어써도 서버와 어긋나지 않는다. */
+    @Query(
+        """
+        SELECT * FROM outbox
+        WHERE entity_id = :entityId AND kind = :kind AND section = :section AND state = 'PENDING' AND attempts = 0
+        ORDER BY rowid DESC LIMIT 1
+        """,
+    )
+    suspend fun unsent(
+        entityId: String,
+        kind: OutboxKind,
+        section: String,
+    ): OutboxEntity?
+
+    @Update
+    suspend fun update(entity: OutboxEntity)
+
+    /** 서버가 새 id를 준 엔티티(동의 기록)의 남은 mutation을 새 id로 옮긴다. */
+    @Query("UPDATE outbox SET entity_id = :newId WHERE entity_id = :oldId")
+    suspend fun reassignEntity(
+        oldId: String,
+        newId: String,
+    )
 
     /** 지금 보낼 수 있는 항목. 종류별 순서는 SyncCoordinator가 정하고 여기서는 넣은 순서를 지킨다. */
     @Query(

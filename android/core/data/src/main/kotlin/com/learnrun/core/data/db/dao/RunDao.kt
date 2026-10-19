@@ -26,6 +26,7 @@ import com.learnrun.core.data.db.entity.run.RunTargetDistanceMeasurementEntity
 import com.learnrun.core.data.db.entity.run.RunVoiceLogEntity
 import com.learnrun.core.data.db.entity.run.RunWeatherEntity
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.SyncState
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.LocalDate
@@ -94,6 +95,16 @@ abstract class RunDao {
 
     @Query("DELETE FROM runs WHERE id = :id")
     abstract suspend fun deleteRun(id: String)
+
+    @Query("UPDATE runs SET sync_state = :state WHERE id = :id")
+    abstract suspend fun updateSyncState(
+        id: String,
+        state: SyncState,
+    )
+
+    /** 전송 중에 프로세스가 죽어 남은 SYNCING을 되돌린다(data-model 16절). */
+    @Query("UPDATE runs SET sync_state = 'PENDING' WHERE sync_state = 'SYNCING'")
+    abstract suspend fun recoverSyncing(): Int
 
     @Upsert
     abstract suspend fun upsertCheckIn(checkIn: CheckInEntity)

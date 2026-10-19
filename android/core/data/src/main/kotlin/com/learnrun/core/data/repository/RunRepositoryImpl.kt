@@ -1,0 +1,323 @@
+package com.learnrun.core.data.repository
+
+import com.learnrun.core.data.db.LearnRunDatabase
+import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.db.entity.run.RunAggregate
+import com.learnrun.core.data.db.entity.run.RunSyncColumns
+import com.learnrun.core.data.db.mapper.toAggregate
+import com.learnrun.core.data.db.mapper.toDomain
+import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.common.ValidationCodes
+import com.learnrun.core.domain.common.flatMap
+import com.learnrun.core.domain.common.map
+import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.GapSource
+import com.learnrun.core.domain.model.run.Judgement
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.SyncState
+import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.port.CompletionOrigin
+import com.learnrun.core.domain.port.ReportResult
+import com.learnrun.core.domain.port.RunCompleted
+import com.learnrun.core.domain.port.RunQuery
+import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.port.StartRequest
+import com.learnrun.core.domain.port.TrackingPatch
+import com.learnrun.core.domain.port.TrackingResult
+import com.learnrun.core.domain.port.TrackingSupplement
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+
+/**
+ * Room run 저장소(T047~T049). 모든 쓰기는 한 Room 트랜잭션에서 run과 영역별 outbox를 같이 저장한다.
+ * 영역(start·tracking·report·judgement)마다 local revision을 올리고 outbox 행에 그 값을 남긴다.
+ */
+class RunRepositoryImpl
+    @Inject
+    constructor(
+        private val databases: UserDatabaseProvider,
+        private val outbox: OutboxWriter,
+        private val clock: Clock,
+        private val idGenerator: IdGenerator,
+        private val notifier: RunCompletionNotifier,
+    ) : RunRepository {
+        override val completedEvents: Flow<RunCompleted> = notifier.events
+
+        override fun observe(id: RunId): Flow<RunRecord?> =
+            databases
+                .observeAccount(flowOf(null)) { db, _ ->
+                    db.runDao().observeAggregate(id.toString()).map { it?.toDomain() }
+                }.distinctUntilChanged()
+
+        override fun observePage(query: RunQuery): Flow<List<RunRecord>> =
+            databases
+                .observeAccount(flowOf(emptyList())) { db, _ ->
+                    db
+                        .runDao()
+                        .observePage(query.kinds.toList(), query.fromLocalDate, query.toLocalDate, query.beforeStartedAt, query.limit)
+                        .map { page -> page.map { it.toDomain() } }
+                }.distinctUntilChanged()
+
+        override suspend fun start(request: StartRequest): DomainResult<RunId> {
+            val snapshot = request.startSnapshot ?: return validationFailure(ValidationCodes.REQUIRED, "startSnapshot")
+            val goalSnapshot = request.goalSnapshot ?: return validationFailure(ValidationCodes.REQUIRED, "goalSnapshot")
+            return databases.write { db, userId ->
+                // watch가 넘긴 id는 그대로 쓴다(research 5절).
+                val id = request.runId ?: idGenerator.newId()
+                val record =
+                    RunRecord(
+                        id = id,
+                        userId = userId,
+                        kind = request.kind,
+                        goalSnapshot = goalSnapshot,
+                        mode = request.mode,
+                        startedAt = request.startedAt ?: clock.now(),
+                        start = snapshot.copy(runId = id),
+                        phonePosition = request.phonePosition,
+                        checkIn = request.checkIn?.toCheckIn(id),
+                        tracking = Tracking.empty().copy(weather = request.weather),
+                        report = null,
+                        judgement = Judgement.initial(),
+                        syncState = SyncState.PENDING,
+                    )
+                record.validate().flatMap { valid ->
+                    db.transact {
+                        // 시작 snapshot은 처음 저장한 뒤 바꾸지 않는다(data-model 6절, 서버 409).
+                        if (db.runDao().getRun(id.toString()) != null) {
+                            return@transact DomainResult.Failure(DomainError.Conflict(START_ALREADY_SAVED))
+                        }
+                        val sync = RunSyncColumns.NEW.bump(RunSection.START)
+                        db.runDao().upsertAggregate(valid.toAggregate(sync))
+                        outbox.run(db, valid, RunSection.START, sync.localRevision(RunSection.START))
+                        DomainResult.Success(id)
+                    }
+                }
+            }
+        }
+
+        override suspend fun appendTracking(
+            id: RunId,
+            patch: TrackingPatch,
+        ): DomainResult<Unit> =
+            update(id) { run, _ ->
+                if (!run.inProgress) {
+                    validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
+                } else {
+                    DomainResult.Success(Change(run.copy(tracking = run.tracking.merge(patch)), setOf(RunSection.TRACKING)))
+                }
+            }
+
+        override suspend fun finish(
+            id: RunId,
+            result: TrackingResult,
+            origin: CompletionOrigin,
+        ): DomainResult<Unit> {
+            val valid = result.validate()
+            if (valid is DomainResult.Failure) return valid
+            val saved =
+                update(id) { run, _ ->
+                    if (!run.inProgress) {
+                        validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
+                    } else {
+                        DomainResult.Success(Change(run.copy(tracking = result.tracking), setOf(RunSection.TRACKING)))
+                    }
+                }
+            // 커밋이 끝난 뒤에만 낸다. 실패하면 내지 않는다(data-model 16절).
+            if (saved is DomainResult.Success) notifier.publish(RunCompleted(id, origin))
+            return saved
+        }
+
+        override suspend fun supplementReport(
+            id: RunId,
+            result: ReportResult,
+        ): DomainResult<Unit> =
+            update(id) { run, stored ->
+                if (run.inProgress) {
+                    validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
+                } else {
+                    // gapSource는 GAP 보충 묶음 값이라 report 보충이 비워 두면 저장된 값을 지킨다.
+                    val gapSource = result.report.gapSource ?: stored.run.report.gapSource
+                    DomainResult.Success(Change(run.copy(report = result.report.copy(gapSource = gapSource)), setOf(RunSection.REPORT)))
+                }
+            }
+
+        override suspend fun supplementTracking(
+            id: RunId,
+            supplement: TrackingSupplement,
+        ): DomainResult<Unit> =
+            update(id) { run, _ ->
+                when {
+                    run.inProgress -> {
+                        validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
+                    }
+
+                    supplement.group in run.supplementedGroups -> {
+                        validationFailure(ValidationCodes.SUPPLEMENT_ALREADY_APPLIED, "supplementedGroups")
+                    }
+
+                    else -> {
+                        DomainResult.Success(supplemented(run, supplement))
+                    }
+                }
+            }
+
+        /** 001 sync가 완료된 run을 처음 저장한 뒤 부른다(T095·T115). */
+        internal suspend fun notifyRestoredCompleted(runId: RunId) {
+            notifier.publish(RunCompleted(runId, CompletionOrigin.SYNC_RESTORE))
+        }
+
+        private fun supplemented(
+            run: RunRecord,
+            supplement: TrackingSupplement,
+        ): Change {
+            val groups = run.supplementedGroups + supplement.group
+            return when (supplement) {
+                // gapSource는 Report에 둔다. report가 아직 없으면 열에만 남겨 두고 report 보충 때 합친다.
+                is TrackingSupplement.Gap -> {
+                    Change(
+                        record =
+                            run.copy(
+                                tracking = run.tracking.copy(gapSplits = supplement.gapSplits),
+                                report = run.report?.copy(gapSource = supplement.gapSource),
+                                supplementedGroups = groups,
+                            ),
+                        sections = if (run.report != null) setOf(RunSection.TRACKING, RunSection.REPORT) else setOf(RunSection.TRACKING),
+                        gapSourceWithoutReport = supplement.gapSource,
+                    )
+                }
+
+                is TrackingSupplement.Fatigue -> {
+                    Change(
+                        record =
+                            run.copy(
+                                tracking =
+                                    run.tracking.copy(
+                                        fatigueSignals = supplement.fatigueSignals,
+                                        fatigueEvaluation = supplement.fatigueEvaluation,
+                                    ),
+                                supplementedGroups = groups,
+                            ),
+                        sections = setOf(RunSection.TRACKING),
+                    )
+                }
+            }
+        }
+
+        /** 저장된 run을 읽어 [change]로 바꾸고, 바뀐 영역의 local revision·outbox와 함께 한 트랜잭션에 저장한다. */
+        private suspend fun update(
+            id: RunId,
+            change: (RunRecord, RunAggregate) -> DomainResult<Change>,
+        ): DomainResult<Unit> =
+            databases.write { db, _ ->
+                db.transact {
+                    val stored = db.runDao().getAggregate(id.toString()) ?: return@transact runNotFound()
+                    change(stored.toDomain(), stored).flatMap { saveChange(db, stored, it) }
+                }
+            }
+
+        private suspend fun saveChange(
+            db: LearnRunDatabase,
+            stored: RunAggregate,
+            change: Change,
+        ): DomainResult<Unit> =
+            change.record.copy(syncState = SyncState.PENDING).validate().map { record ->
+                val sync = change.sections.fold(stored.run.sync) { acc, section -> acc.bump(section) }
+                var aggregate = record.toAggregate(sync)
+                if (record.report == null) {
+                    val gapSource = change.gapSourceWithoutReport ?: stored.run.report.gapSource
+                    aggregate = aggregate.copy(run = aggregate.run.copy(report = aggregate.run.report.copy(gapSource = gapSource)))
+                }
+                db.runDao().upsertAggregate(aggregate)
+                change.sections.forEach { outbox.run(db, record, it, sync.localRevision(it)) }
+            }
+
+        private fun runNotFound(): DomainResult.Failure = DomainResult.Failure(DomainError.Conflict(RUN_NOT_FOUND))
+
+        /** 한 번에 저장할 run과 바뀐 영역. */
+        private class Change(
+            val record: RunRecord,
+            val sections: Set<RunSection>,
+            val gapSourceWithoutReport: GapSource? = null,
+        )
+
+        companion object {
+            const val START_ALREADY_SAVED = "START_ALREADY_SAVED"
+            const val RUN_NOT_FOUND = "RUN_NOT_FOUND"
+        }
+    }
+
+internal fun RunSyncColumns.bump(section: RunSection): RunSyncColumns =
+    when (section) {
+        RunSection.START -> copy(startLocalRevision = startLocalRevision + 1)
+        RunSection.TRACKING -> copy(trackingLocalRevision = trackingLocalRevision + 1)
+        RunSection.REPORT -> copy(reportLocalRevision = reportLocalRevision + 1)
+        RunSection.JUDGEMENT -> copy(judgementLocalRevision = judgementLocalRevision + 1)
+    }
+
+internal fun RunSyncColumns.localRevision(section: RunSection): Long =
+    when (section) {
+        RunSection.START -> startLocalRevision
+        RunSection.TRACKING -> trackingLocalRevision
+        RunSection.REPORT -> reportLocalRevision
+        RunSection.JUDGEMENT -> judgementLocalRevision
+    }
+
+/** 진행 중 patch 병합. 수치는 현재 값으로 바꾸고 목록은 seq·index 기준으로 더하거나 갱신한다(TrackingPatch KDoc). */
+private fun Tracking.merge(patch: TrackingPatch): Tracking =
+    copy(
+        elapsedMs = patch.elapsedMs,
+        movingMs = patch.movingMs,
+        maxContinuousMovingMs = patch.maxContinuousMovingMs,
+        durationGoalAchieved = patch.durationGoalAchieved,
+        distanceMeters = patch.distanceMeters,
+        averagePaceSecPerKm = patch.averagePaceSecPerKm,
+        stepCount = patch.stepCount,
+        routePoints = upsert(routePoints, patch.routePoints) { it.seq }.sortedBy { it.seq },
+        splits = upsert(splits, patch.splits) { it.index }.sortedBy { it.index },
+        cadenceSamples = upsert(cadenceSamples, patch.cadenceSamples) { it.seq }.sortedBy { it.seq },
+        pauses = upsert(pauses, patch.pauses) { it.startedAt }.sortedBy { it.startedAt },
+        weather = upsert(weather, patch.weather) { it.at }.sortedBy { it.at },
+        heartRateSamples =
+            if (patch.heartRateSamples.isEmpty()) {
+                heartRateSamples
+            } else {
+                upsert(heartRateSamples.orEmpty(), patch.heartRateSamples) { it.seq }.sortedBy { it.seq }
+            },
+        fatigueSignals = upsert(fatigueSignals, patch.fatigueSignals) { it.id },
+        voiceLogs = upsert(voiceLogs, patch.voiceLogs) { it.at to it.phraseKey },
+        intervals =
+            if (patch.intervals.isEmpty()) {
+                intervals
+            } else {
+                upsert(
+                    intervals.orEmpty(),
+                    patch.intervals,
+                ) { it.index }.sortedBy { it.index }
+            },
+        segments = upsert(segments, patch.segments) { it.seq }.sortedBy { it.seq },
+        // 목표를 처음 채운 시각은 바뀌지 않는다(data-model 5절).
+        goalCompletedAt = goalCompletedAt ?: patch.goalCompletedAt,
+        cadenceValid = patch.cadenceValid ?: cadenceValid,
+        trackingRuleVersion = patch.trackingRuleVersion ?: trackingRuleVersion,
+    )
+
+private fun <T, K> upsert(
+    current: List<T>,
+    added: List<T>,
+    key: (T) -> K,
+): List<T> {
+    if (added.isEmpty()) return current
+    val merged = LinkedHashMap<K, T>()
+    current.forEach { merged[key(it)] = it }
+    added.forEach { merged[key(it)] = it }
+    return merged.values.toList()
+}
