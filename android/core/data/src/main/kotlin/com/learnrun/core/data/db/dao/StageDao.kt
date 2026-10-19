@@ -42,6 +42,9 @@ interface StageDao {
     suspend fun getReservation(id: String): LadderReservationEntity?
 
     @Query("SELECT * FROM ladder_reservations WHERE user_id = :userId ORDER BY rowid")
+    suspend fun listReservations(userId: String): List<LadderReservationEntity>
+
+    @Query("SELECT * FROM ladder_reservations WHERE user_id = :userId ORDER BY rowid")
     fun observeReservations(userId: String): Flow<List<LadderReservationEntity>>
 
     // append-only. 같은 id가 다시 오면 기존 행을 그대로 둔다.
