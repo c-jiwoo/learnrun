@@ -126,7 +126,7 @@ Epic: S15P31E104-82
 ### 서버 공통 (server)
 
 - [x] T069 [P] 서버 테스트 기반을 만든다: Testcontainers PostgreSQL 16 base class, `specs/001-foundation/contracts/openapi.yaml`로 요청·응답을 검사하는 `OpenApiContractValidator` (server/src/test/kotlin/com/learnrun/support/PostgresIntegrationTest.kt, server/src/test/kotlin/com/learnrun/support/OpenApiContractValidator.kt)
-- [ ] T070 [P] 공통 오류 응답 `{error:{code,message,traceId,details}}`, 전역 예외 처리, `Clock` bean, 계약 버전 상수(1.0.0·1.1.0 수용), 로그 redaction 필터(토큰·생년월일·좌표)를 만든다 (server/src/main/kotlin/com/learnrun/shared/)
+- [x] T070 [P] 공통 오류 응답 `{error:{code,message,traceId,details}}`, 전역 예외 처리, `Clock` bean, 계약 버전 상수(1.0.0·1.1.0 수용), 로그 redaction 필터(토큰·생년월일·좌표)를 만든다 (server/src/main/kotlin/com/learnrun/shared/)
 - [ ] T071 [P] 서버 도메인 이벤트를 정의한다: `RunAreaApplied(userId, runId, section, revision)`, `ConsentWithdrawn(userId, consentId, kind, withdrawnAt)`, `AccountDeletionRequested(userId, requestedAt)` Spring `ApplicationEvent`와 커밋 뒤 처리 규칙(android-interfaces 1.1.0 서버 도메인 이벤트) (server/src/main/kotlin/com/learnrun/shared/event/FoundationEvents.kt)
 - [ ] T072 [P] 서버 `FeedbackProvider` port를 010 시그니처 `suspend fun generate(request: ProviderRequest): ProviderOutcome`로 선언하고 `ProviderRequest`·`RenderedPrompt`·`ProviderOutcome`·`ProviderOutput` 타입을 010 contracts/feedback-provider.md 그대로 둔다. 구현·fake·동의 gate·설정 키는 010이 만든다 (server/src/main/kotlin/com/learnrun/feedback/port/FeedbackProvider.kt)
 - [ ] T073 계정·동의·세션 표 Flyway migration을 만든다: `users`, `user_profiles`, `auth_sessions`, `consent_documents`, `consent_records`, `sync_mutations`, `change_log` (server/src/main/resources/db/migration/V1__foundation_accounts.sql)

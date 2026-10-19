@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 메시지·예외 출력에 LogRedactor를 거친다(token·생년월일·좌표 제거). -->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <conversionRule conversionWord="m" class="com.learnrun.shared.logging.RedactingMessageConverter"/>
+    <conversionRule conversionWord="msg" class="com.learnrun.shared.logging.RedactingMessageConverter"/>
+    <conversionRule conversionWord="message" class="com.learnrun.shared.logging.RedactingMessageConverter"/>
+    <conversionRule conversionWord="wEx" class="com.learnrun.shared.logging.RedactingThrowableConverter"/>
+    <conversionRule conversionWord="wex" class="com.learnrun.shared.logging.RedactingThrowableConverter"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>
