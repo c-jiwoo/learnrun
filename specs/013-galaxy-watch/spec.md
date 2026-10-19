@@ -82,7 +82,7 @@
 
 1. **Given** 연결됐고 Health Connect에 새 체중 기록이 있다, **When** 앱을 연다, **Then** 가장 최근 체중이 프로필 현재 체중이 되고 출처가 Health Connect로 표시된다.
 2. **Given** 사용자가 오늘 직접 70.5kg을 입력했고 Health Connect에 오늘 70.1kg이 있다, **When** 현재 체중을 정한다, **Then** 직접 입력 70.5kg을 우선한다.
-3. **Given** Health Connect 체중 기록이 여러 개다, **When** 011 체중 추이를 본다, **Then** 모두 출처 "Health Connect"로 시간순에 들어간다.
+3. **Given** Health Connect 체중 기록이 여러 개다, **When** 011 체중 추이를 본다, **Then** 원본은 모두 출처 "Health Connect"와 측정 시각을 보존하고, 그래프에는 011 FR-025의 일별 대표값이 표시된다. 같은 날 직접 입력이 있으면 그 값을 우선한다.
 4. **Given** Health Connect 체중 읽기 권한만 거절했다, **When** 앱을 연다, **Then** 심박은 그대로 들어오고 체중은 "권한이 없어 읽지 못해요"라고 설정에서 안내한다.
 5. **Given** 같은 체중 기록을 두 번 읽었다, **When** 추이를 본다, **Then** 한 점으로만 보인다.
 
