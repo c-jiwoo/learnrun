@@ -48,7 +48,9 @@ data class ConsentState(
                     val latest =
                         records
                             .filter { it.kind == kind }
-                            .maxWithOrNull(compareBy<ConsentRecord> { it.agreedAt }.thenBy { it.serverReceivedAt })
+                            // 시각이 같으면 목록에서 뒤에 있는(나중에 넣은) 행을 최신으로 본다.
+                            .sortedWith(compareBy<ConsentRecord> { it.agreedAt }.thenBy { it.serverReceivedAt })
+                            .lastOrNull()
                     val currentVersion = currentVersions[kind]
                     when {
                         latest == null -> {

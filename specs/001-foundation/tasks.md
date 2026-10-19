@@ -247,7 +247,7 @@ Epic: S15P31E104-82
 
 - [x] T122 [US5] 동의 기록·철회 API와 효력·전송 허용 계산 `ConsentPolicyService`를 만들고 철회 커밋 뒤 `ConsentWithdrawn`을 발행한다 (server/src/main/kotlin/com/learnrun/consent/ConsentController.kt, server/src/main/kotlin/com/learnrun/consent/ConsentPolicyService.kt)
 - [x] T123 [US5] run 시작 snapshot의 동의 참조를 서버 이력으로 다시 확인하는 검증을 `RunSyncService`의 start 처리에 넣는다 (server/src/main/kotlin/com/learnrun/consent/RunConsentVerifier.kt)
-- [ ] T124 [US5] `ConsentRepositoryImpl`에 record·withdraw·버전 변경 감지·`observeEffective`를 더하고 `RunRepository.start`가 `snapshotAtStart()`의 동의 id를 복사하게 한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ConsentRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/RunRepositoryImpl.kt)
+- [x] T124 [US5] `ConsentRepositoryImpl`에 record·withdraw·버전 변경 감지·`observeEffective`를 더하고 `RunRepository.start`가 `snapshotAtStart()`의 동의 id를 복사하게 한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ConsentRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/RunRepositoryImpl.kt)
 - [ ] T125 [US5] 설정 "개인정보·동의" 그룹(항목별 철회·재동의, 동기화 대기 표시)과 앱 실행 시 재동의 화면을 만든다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/consent/)
 
 **Checkpoint**: 010·011이 `ConsentRepository.observeEffective()`, run의 동의 참조, 서버 `ConsentPolicyService`·`ConsentWithdrawn`으로 전송·저장 여부를 정할 수 있다.

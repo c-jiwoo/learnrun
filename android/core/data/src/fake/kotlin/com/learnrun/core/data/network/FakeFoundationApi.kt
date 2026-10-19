@@ -282,7 +282,10 @@ class FakeFoundationApi(
             consentResponses[body.mutationId]?.let { return@call Response.success(201, it) }
             val document = documents[body.kind] ?: return@call error(400, "INVALID_CONSENT_KIND")
             if (document.textVersion != body.textVersion) return@call error(409, "CONSENT_VERSION_CHANGED")
-            val record = addConsent(body.kind, body.textVersion)
+            // 서버와 같이 같은 종류·버전의 활성 행이 있으면 새로 만들지 않고 그 행을 준다.
+            val record =
+                consents.firstOrNull { it.kind == body.kind && it.textVersion == body.textVersion && it.withdrawnAt == null }
+                    ?: addConsent(body.kind, body.textVersion)
             consentResponses[body.mutationId] = record
             Response.success(201, record)
         }
@@ -297,7 +300,9 @@ class FakeFoundationApi(
             val record = consents[index]
             // 재시도는 같은 결과다.
             if (record.withdrawnAt != null) return@call Response.success(record)
-            val withdrawn = record.copy(withdrawnAt = clock.now(), withdrawalObservedAt = body.observedAt)
+            // 효력 시각은 기기 시각과 서버 수신 시각 중 이른 쪽이고 동의 시각보다 앞서지 않는다(서버 ConsentService).
+            val withdrawnAt = maxOf(minOf(body.observedAt, clock.now()), record.agreedAt)
+            val withdrawn = record.copy(withdrawnAt = withdrawnAt, withdrawalObservedAt = body.observedAt)
             consents[index] = withdrawn
             Response.success(withdrawn)
         }

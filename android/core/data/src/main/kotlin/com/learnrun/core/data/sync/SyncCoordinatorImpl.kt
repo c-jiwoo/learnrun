@@ -116,6 +116,7 @@ class SyncBackoff(
  * - 전송 중에 새 행이 생기면 [MAX_ROUNDS]까지 다시 돈다. 실행 중인 unique work(KEEP)는 새 예약을 받지 않기 때문이다.
  * - 진행 중(endedAt == null) run의 tracking 행은 보내지 않고 남겨 둔다(1.1.0). start는 그대로 보낸다.
  * - 열린 계정 DB만 다룬다. 예약 작업의 계정과 지금 열린 계정이 다르면 아무것도 보내지 않는다.
+ * - 옛 문구 동의(409 CONSENT_VERSION_CHANGED)는 로컬 동의와 outbox 행을 지우고 현재 문구를 다시 받는다.
  * - 보낸 뒤 서버 run 변경분을 받아 409 영역을 병합하고(T115 [ChangePuller]), 병합해 새로 넣은 mutation은 같은 전송에서 한 번 더 보낸다.
  */
 class SyncCoordinatorImpl(
@@ -128,6 +129,7 @@ class SyncCoordinatorImpl(
     private val backoff: SyncBackoff = SyncBackoff(),
     outbox: OutboxWriter = OutboxWriter(RandomIdGenerator),
     restoredRuns: RestoredRunListener = RestoredRunListener {},
+    private val consentDocuments: ConsentDocumentStore? = null,
 ) : SyncCoordinator {
     private val puller = ChangePuller(outbox, restoredRuns)
     private val mutex = Mutex()
@@ -346,7 +348,12 @@ class SyncCoordinatorImpl(
                         }
                     } ?: return
                 val prepared = markSyncing(db, row)
-                handle(db, listOf(prepared), call(request), result) { ackConsent(db, userId, prepared, it) }
+                val outcome = call(request)
+                if (row.section != OutboxSections.CONSENT_WITHDRAW && outcome.isConsentVersionChanged()) {
+                    dropStaleConsent(db, prepared, result)
+                    return
+                }
+                handle(db, listOf(prepared), outcome, result) { ackConsent(db, userId, prepared, it) }
             }
 
             OutboxKind.PROFILE -> {
@@ -390,6 +397,25 @@ class SyncCoordinatorImpl(
         // 서버가 아직 모르는 offline 철회 시각은 지킨다(보수적 차단).
         dao.upsert(server.copy(withdrawalObservedAt = server.withdrawalObservedAt ?: local?.withdrawalObservedAt).toEntity())
     }
+
+    /**
+     * 옛 문구에 한 동의(서버 409 CONSENT_VERSION_CHANGED)는 서버에 없는 동의라 로컬 행과 남은 철회 요청을 지운다(T124).
+     * 다시 보내도 같은 결과라 CONFLICT로 남기지 않는다. 그 동의를 참조한 run start는 그대로 두고 서버가 불허로 판단한다.
+     * 지운 뒤 현재 문구를 다시 받아 재동의 화면이 새 버전을 보게 한다.
+     */
+    private suspend fun dropStaleConsent(
+        db: LearnRunDatabase,
+        row: OutboxEntity,
+        result: PassResult,
+    ) {
+        ack(db, listOf(row), result) {
+            db.outboxDao().listByEntity(row.entityId).forEach { db.outboxDao().delete(it.mutationId) }
+            db.consentRecordDao().delete(row.entityId)
+        }
+        consentDocuments?.refresh()
+    }
+
+    private fun Outcome<*>.isConsentVersionChanged(): Boolean = this is Outcome.Failed && failure.code == CONSENT_VERSION_CHANGED
 
     /**
      * 한 번도 보내지 않은(PENDING·attempts 0) run start만 동의 id를 바꾼다. ack와 같은 트랜잭션이다.
@@ -883,6 +909,7 @@ class SyncCoordinatorImpl(
         private const val LOCAL_INVALID_ROW = "LOCAL_INVALID_ROW"
         private const val ACK_REJECTED = "ACK_APPLY_REJECTED"
         private const val CURSOR_EXPIRED = "CURSOR_EXPIRED"
+        private const val CONSENT_VERSION_CHANGED = "CONSENT_VERSION_CHANGED"
         private const val MAX_BATCH = 100
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_FORBIDDEN = 403

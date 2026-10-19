@@ -8,6 +8,7 @@ import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
+import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.RestoredRunListener
 import com.learnrun.core.data.sync.SessionRefresher
@@ -91,6 +92,7 @@ object DataModule {
         clock: Clock,
         outbox: OutboxWriter,
         runs: RunRepositoryImpl,
+        consentDocuments: ConsentDocumentStore,
     ): SyncCoordinatorImpl =
         SyncCoordinatorImpl(
             databases = databases,
@@ -102,6 +104,7 @@ object DataModule {
             backoff = SyncBackoff(),
             outbox = outbox,
             restoredRuns = RestoredRunListener(runs::notifyRestoredCompleted),
+            consentDocuments = consentDocuments,
         )
 }
 

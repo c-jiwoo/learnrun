@@ -6,6 +6,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserId
+import com.learnrun.core.domain.model.consent.ConsentDocument
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.consent.ConsentRecord
 import com.learnrun.core.domain.model.consent.ConsentSnapshot
@@ -14,6 +15,7 @@ import com.learnrun.core.domain.port.ConsentRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 /**
  * 순수 단위 테스트용 [ConsentRepository]. [online]이 false면 철회를 기기 시각(withdrawalObservedAt)만 남기고
@@ -71,6 +73,19 @@ class InMemoryConsentRepository(
     }
 
     override suspend fun snapshotAtStart(): ConsentSnapshot = ConsentState.from(store.value, versions.value).snapshot()
+
+    override fun observeDocuments(): Flow<List<ConsentDocument>> =
+        versions.map { current -> current.map { (kind, version) -> document(kind, version) } }
+
+    override suspend fun refreshDocuments(): DomainResult<List<ConsentDocument>> {
+        if (!online) return DomainResult.Failure(DomainError.Offline)
+        return DomainResult.Success(versions.value.map { (kind, version) -> document(kind, version) })
+    }
+
+    private fun document(
+        kind: ConsentKind,
+        version: String,
+    ) = ConsentDocument(kind, version, clock.now(), requiredForSignup = kind == ConsentKind.AI_FEEDBACK, text = "${kind.name} $version")
 
     companion object {
         const val CONSENT_NOT_FOUND = "CONSENT_NOT_FOUND"
