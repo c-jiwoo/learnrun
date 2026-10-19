@@ -36,6 +36,7 @@ import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 
@@ -52,9 +53,10 @@ object LearnRunRoutes {
     // 002 온보딩 첫 화면 자리. 002가 이 route에 첫 화면을 붙인다. 그 전에는 자리 표시 화면이다.
     const val ONBOARDING = "onboarding"
 
-    // 온보딩(002) 다음 권한 설명 → 배터리 안내(US3) 순서다(FR-006).
+    // 온보딩(002) 다음 권한 설명 → 배터리 안내(US3) → 005 측정 모드 시작 화면 순서다(FR-006).
     const val PERMISSION = "permission"
     const val BATTERY_GUIDE = "battery-guide"
+    const val RUN_START = "run-start"
 
     fun settingsItem(item: SettingsItem) = "$SETTINGS/${item.routeSegment}"
 }
@@ -166,18 +168,51 @@ fun LearnRunNavHost(
                     DestinationPlaceholder(title = stringResource(R.string.settings_item_permission))
                 }
             }
-            // 배터리 안내 화면은 US3가 만든다.
             composable(LearnRunRoutes.BATTERY_GUIDE) {
-                DestinationPlaceholder(title = stringResource(R.string.settings_item_battery))
+                if (permissionStateProvider != null) {
+                    BatteryGuideRoute(
+                        provider = permissionStateProvider,
+                        onFinished = {
+                            navController.navigate(LearnRunRoutes.RUN_START) {
+                                popUpTo(LearnRunRoutes.BATTERY_GUIDE) { inclusive = true }
+                            }
+                        },
+                    )
+                } else {
+                    DestinationPlaceholder(title = stringResource(R.string.settings_item_battery))
+                }
+            }
+            // 005가 측정 모드 시작 화면(첫 측정 안내 카드)을 만든다.
+            composable(LearnRunRoutes.RUN_START) {
+                DestinationPlaceholder(title = stringResource(R.string.run_start_title))
             }
             visibleSettingsItems(featureFlags).forEach { item ->
                 composable(LearnRunRoutes.settingsItem(item)) {
-                    if (accountScreen != null && item.group == SettingsGroup.ACCOUNT) {
-                        accountScreen(item)
-                    } else if (item == SettingsItem.PERMISSION && permissionStateProvider != null) {
-                        PermissionSettingsRoute(provider = permissionStateProvider)
-                    } else {
-                        DestinationPlaceholder(title = stringResource(item.title))
+                    when {
+                        accountScreen != null && item.group == SettingsGroup.ACCOUNT -> {
+                            accountScreen(item)
+                        }
+
+                        permissionStateProvider == null -> {
+                            DestinationPlaceholder(title = stringResource(item.title))
+                        }
+
+                        // 권한 상태 안의 "기록이 끊겨요"도 설정 목록의 같은 항목 route로 보낸다.
+                        item == SettingsItem.PERMISSION -> {
+                            PermissionSettingsRoute(
+                                provider = permissionStateProvider,
+                                onOpenBatteryGuide = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.BATTERY)) },
+                            )
+                        }
+
+                        // 설정에서 다시 연 배터리 안내는 끝나면 이전 화면으로 돌아간다(FR-011).
+                        item == SettingsItem.BATTERY -> {
+                            BatteryGuideRoute(provider = permissionStateProvider, onFinished = { navController.popBackStack() })
+                        }
+
+                        else -> {
+                            DestinationPlaceholder(title = stringResource(item.title))
+                        }
                     }
                 }
             }
