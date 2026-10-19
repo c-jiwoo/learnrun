@@ -1,5 +1,7 @@
 package com.learnrun.core.data.di
 
+import com.learnrun.core.data.auth.FakeGoogleCredentialAdapter
+import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.network.FakeFoundationApi
 import com.learnrun.core.data.network.FoundationApi
@@ -17,9 +19,14 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object ApiModule {
+    // 처음 로그인하면 가입 단계를 거치게 신규 계정 상태로 시작한다.
     @Provides
     @Singleton
-    fun foundationApi(clock: Clock): FoundationApi = FakeFoundationApi(clock)
+    fun foundationApi(clock: Clock): FoundationApi = FakeFoundationApi(clock).apply { requireSignup() }
+
+    @Provides
+    @Singleton
+    fun googleCredentialAdapter(): GoogleCredentialAdapter = FakeGoogleCredentialAdapter()
 
     @Provides
     @Singleton

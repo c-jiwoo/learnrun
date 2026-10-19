@@ -1,6 +1,9 @@
 package com.learnrun.core.data.di
 
 import android.content.Context
+import com.learnrun.core.data.auth.AuthRepositoryImpl
+import com.learnrun.core.data.auth.ForegroundActivityTracker
+import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.network.FoundationApi
@@ -8,6 +11,7 @@ import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
+import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncBackoff
@@ -18,6 +22,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
+import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
@@ -39,7 +44,7 @@ import javax.inject.Singleton
 
 /**
  * fakeDebug·serverDebug가 같이 쓰는 Room repository·동기화 주입(T054).
- * FoundationApi·SessionRefresher는 flavor별 ApiModule이 준다(fake는 FakeFoundationApi, server는 Retrofit).
+ * FoundationApi·SessionRefresher·GoogleCredentialAdapter는 flavor별 ApiModule이 준다(fake는 FakeFoundationApi, server는 Retrofit).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -98,6 +103,23 @@ object DataModule {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             backoff = SyncBackoff(),
         )
+
+    // app의 Application이 install해야 Credential Manager가 지금 보이는 Activity로 계정 선택을 띄운다.
+    @Provides
+    @Singleton
+    fun foregroundActivityTracker(): ForegroundActivityTracker = ForegroundActivityTracker()
+
+    @Provides
+    @Singleton
+    fun authRepository(
+        api: FoundationApi,
+        tokenStore: TokenStore,
+        databases: UserDatabaseProvider,
+        sync: SyncCoordinatorImpl,
+        scheduler: SyncScheduler,
+        restore: InitialRestore,
+        credentials: GoogleCredentialAdapter,
+    ): AuthRepositoryImpl = AuthRepositoryImpl(api, tokenStore, databases, sync, scheduler, restore, credentials)
 }
 
 @Module
@@ -123,4 +145,7 @@ abstract class DataBindings {
 
     @Binds
     abstract fun syncCoordinator(impl: SyncCoordinatorImpl): SyncCoordinator
+
+    @Binds
+    abstract fun authRepository(impl: AuthRepositoryImpl): AuthRepository
 }
