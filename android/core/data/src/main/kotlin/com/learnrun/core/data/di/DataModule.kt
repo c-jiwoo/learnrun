@@ -13,6 +13,7 @@ import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.data.sync.RestoredRunListener
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncBackoff
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
@@ -93,6 +94,8 @@ object DataModule {
         sessionRefresher: SessionRefresher,
         scheduler: SyncScheduler,
         clock: Clock,
+        outbox: OutboxWriter,
+        runs: RunRepositoryImpl,
     ): SyncCoordinatorImpl =
         SyncCoordinatorImpl(
             databases = databases,
@@ -102,6 +105,8 @@ object DataModule {
             clock = clock,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             backoff = SyncBackoff(),
+            outbox = outbox,
+            restoredRuns = RestoredRunListener(runs::notifyRestoredCompleted),
         )
 
     // app의 Application이 install해야 Credential Manager가 지금 보이는 Activity로 계정 선택을 띄운다.

@@ -15,6 +15,7 @@ import com.learnrun.core.data.network.dto.ProfilePatchDto
 import com.learnrun.core.data.network.dto.ProfileViewDto
 import com.learnrun.core.data.network.dto.RefreshRequestDto
 import com.learnrun.core.data.network.dto.RunBatchDto
+import com.learnrun.core.data.network.dto.RunPageDto
 import com.learnrun.core.data.network.dto.RunSection
 import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
@@ -221,6 +222,8 @@ class SyncCoordinatorTest {
             coordinator.syncNow()
             runs.supplementReport(runId, RepositoryFixtures.report())
             fake.bumpRunRevision(runId.value, RunSection.REPORT)
+            // 다른 기기 변경분을 아직 못 받은 상황. 받으면 병합한다(T115, ConflictMergeAndRestoreTest).
+            api.hideRunChanges = true
 
             coordinator.syncNow()
 
@@ -594,6 +597,7 @@ private class RecordingApi(
 ) : FoundationApi by delegate {
     val calls = mutableListOf<String>()
     var beforeSyncRuns: (suspend () -> Unit)? = null
+    var hideRunChanges = false
     var beforePatchProfile: (suspend () -> Unit)? = null
 
     override suspend fun recordConsent(body: ConsentCreateDto): Response<ConsentRecordDto> {
@@ -611,6 +615,12 @@ private class RecordingApi(
         calls += "syncFoundation"
         return delegate.syncFoundation(body)
     }
+
+    override suspend fun listRuns(
+        cursor: String?,
+        limit: Int?,
+    ): Response<RunPageDto> =
+        if (hideRunChanges) Response.success(RunPageDto(emptyList(), cursor ?: "0", false)) else delegate.listRuns(cursor, limit)
 
     override suspend fun syncRuns(body: RunBatchDto): Response<BatchResultDto> {
         calls += "syncRuns"
