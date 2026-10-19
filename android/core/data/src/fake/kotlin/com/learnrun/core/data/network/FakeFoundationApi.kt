@@ -60,6 +60,7 @@ import java.util.UUID
  * - 부분 성공: [rejectRuns]에 넣은 run의 mutation만 REJECTED(422)
  * - 동의 문구 버전 변경: [publishConsentDocument] 뒤 이전 버전 동의는 409 CONSENT_VERSION_CHANGED
  * - 로그인 응답 accountHint: [accountHint]
+ * - run 변경분: 저장·[bumpRunRevision]마다 changeSeq를 올리고 GET /me/runs는 cursor 뒤 변경분을 changeSeq 순서로 준다
  */
 class FakeFoundationApi(
     private val clock: Clock = SystemClock,
@@ -106,6 +107,8 @@ class FakeFoundationApi(
     private val profileMutations = mutableSetOf<UUID>()
     private val consentResponses = mutableMapOf<UUID, ConsentRecordDto>()
     private val runs = linkedMapOf<UUID, RunDto>()
+    private val runChangeSeqs = mutableMapOf<UUID, Long>()
+    private var changeSeq = 0L
     private var deletionToken: String? = null
 
     private val documents =
@@ -175,7 +178,7 @@ class FakeFoundationApi(
         section: RunSection,
     ) = synchronized(lock) {
         val run = runs.getValue(runId)
-        runs[runId] = run.withSectionRevision(section, run.sectionRevision(section) + 1, clock.now())
+        saveRun(run.withSectionRevision(section, run.sectionRevision(section) + 1, clock.now()))
     }
 
     fun bumpFoundationRevision() =
@@ -310,11 +313,12 @@ class FakeFoundationApi(
         limit: Int?,
     ): Response<RunPageDto> =
         call(Endpoint.LIST_RUNS) {
-            val from = cursor?.toIntOrNull() ?: 0
-            if (cursor != null && cursor.toIntOrNull() == null) return@call error(410, "CURSOR_EXPIRED")
-            val page = runs.values.drop(from).take((limit ?: MAX_BATCH).coerceIn(1, MAX_BATCH))
-            val next = from + page.size
-            Response.success(RunPageDto(page, next.toString(), hasMore = next < runs.size))
+            val from = cursor?.toLongOrNull() ?: 0
+            if (cursor != null && cursor.toLongOrNull() == null) return@call error(410, "CURSOR_EXPIRED")
+            val changed = runChangeSeqs.entries.filter { it.value > from }.sortedBy { it.value }
+            val page = changed.take((limit ?: MAX_BATCH).coerceIn(1, MAX_BATCH))
+            val next = page.lastOrNull()?.value ?: from
+            Response.success(RunPageDto(page.map { runs.getValue(it.key) }, next.toString(), hasMore = page.size < changed.size))
         }
 
     override suspend fun getFoundation(): Response<FoundationStateDto> = call(Endpoint.GET_FOUNDATION) { Response.success(foundation) }
@@ -402,7 +406,7 @@ class FakeFoundationApi(
                     val start = json.decodeFromJsonElement<RunStartDto>(item.payload)
                     val created =
                         RunDto(item.runId, userId, contractVersion, start, null, null, null, SectionRevisionsDto(1, 0, 0, 0), 1, now)
-                    runs[item.runId] = created
+                    saveRun(created)
                     applied(item, created, RunSection.START)
                 }
 
@@ -417,12 +421,17 @@ class FakeFoundationApi(
                             RunSection.START -> existing
                         }.copy(contractVersion = contractVersion)
                             .withSectionRevision(item.section, item.baseRevision + 1, now)
-                    runs[item.runId] = updated
+                    saveRun(updated)
                     applied(item, updated, item.section)
                 }
             }
         appliedMutations[item.mutationId] = result
         return result
+    }
+
+    private fun saveRun(run: RunDto) {
+        runs[run.id] = run
+        runChangeSeqs[run.id] = ++changeSeq
     }
 
     private fun applied(

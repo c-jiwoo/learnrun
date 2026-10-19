@@ -34,6 +34,7 @@ import com.learnrun.core.data.repository.transact
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.SyncState
@@ -115,6 +116,7 @@ class SyncBackoff(
  * - 전송 중에 새 행이 생기면 [MAX_ROUNDS]까지 다시 돈다. 실행 중인 unique work(KEEP)는 새 예약을 받지 않기 때문이다.
  * - 진행 중(endedAt == null) run의 tracking 행은 보내지 않고 남겨 둔다(1.1.0). start는 그대로 보낸다.
  * - 열린 계정 DB만 다룬다. 예약 작업의 계정과 지금 열린 계정이 다르면 아무것도 보내지 않는다.
+ * - 보낸 뒤 서버 run 변경분을 받아 409 영역을 병합하고(T115 [ChangePuller]), 병합해 새로 넣은 mutation은 같은 전송에서 한 번 더 보낸다.
  */
 class SyncCoordinatorImpl(
     private val databases: UserDatabaseProvider,
@@ -124,7 +126,10 @@ class SyncCoordinatorImpl(
     private val clock: Clock,
     private val scope: CoroutineScope,
     private val backoff: SyncBackoff = SyncBackoff(),
+    outbox: OutboxWriter = OutboxWriter(RandomIdGenerator),
+    restoredRuns: RestoredRunListener = RestoredRunListener {},
 ) : SyncCoordinator {
+    private val puller = ChangePuller(outbox, restoredRuns)
     private val mutex = Mutex()
     private val state = MutableStateFlow(AccountState())
 
@@ -194,6 +199,7 @@ class SyncCoordinatorImpl(
                     break
                 }
             }
+            if (!result.stopped) pullChanges(db, userId, result)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -285,6 +291,35 @@ class SyncCoordinatorImpl(
             )
         }
         retryAt?.let { scheduler.enqueue(userId, Duration.between(now, it)) }
+    }
+
+    // run 변경분 수신과 409 병합
+
+    private suspend fun pullChanges(
+        db: LearnRunDatabase,
+        userId: Id,
+        result: PassResult,
+    ) {
+        val pulled =
+            puller.pull(db, userId) { cursor ->
+                when (val outcome = call { api.listRuns(cursor, MAX_BATCH) }) {
+                    is Outcome.Ok -> {
+                        RunPageResult.Loaded(outcome.body)
+                    }
+
+                    is Outcome.Failed -> {
+                        if (outcome.failure.code == CURSOR_EXPIRED) {
+                            RunPageResult.CursorExpired
+                        } else {
+                            result.record(outcome.failure)
+                            RunPageResult.Failed
+                        }
+                    }
+                }
+            }
+        if (pulled.resent && !result.stopped) sendRuns(db, result)
+        // 이번 전송에서 받은 409를 모두 병합해 보냈으면 더 확인할 것이 없다.
+        if (db.outboxDao().listAll().none { it.state == SyncState.CONFLICT }) result.clearConflict()
     }
 
     // 동의·profile·기반 상태: 한 행씩 보낸다.
@@ -782,6 +817,7 @@ class SyncCoordinatorImpl(
         var error: DomainError? = null
         var actionRequired = false
         var stopped = false
+        private var kind: FailureKind? = null
         var blocked = false
 
         // backoff·차단 때문에 아무것도 보내지 않고 기다렸다.
@@ -795,6 +831,7 @@ class SyncCoordinatorImpl(
 
         fun record(failure: Failure) {
             error = failure.error
+            kind = failure.kind
             when (failure.kind) {
                 FailureKind.RETRY -> {
                     stopped = true
@@ -814,6 +851,13 @@ class SyncCoordinatorImpl(
                     actionRequired = true
                 }
             }
+        }
+
+        fun clearConflict() {
+            if (kind != FailureKind.CONFLICT) return
+            error = null
+            kind = null
+            actionRequired = false
         }
     }
 
@@ -838,6 +882,7 @@ class SyncCoordinatorImpl(
         private const val LOCAL_ERROR = "LOCAL_APPLY_FAILED"
         private const val LOCAL_INVALID_ROW = "LOCAL_INVALID_ROW"
         private const val ACK_REJECTED = "ACK_APPLY_REJECTED"
+        private const val CURSOR_EXPIRED = "CURSOR_EXPIRED"
         private const val MAX_BATCH = 100
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_FORBIDDEN = 403
