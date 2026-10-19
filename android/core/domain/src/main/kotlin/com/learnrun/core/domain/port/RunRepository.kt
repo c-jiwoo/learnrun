@@ -38,7 +38,10 @@ interface RunRepository {
 
     fun observePage(query: RunQuery): Flow<List<RunRecord>>
 
-    /** 바깥 Room 트랜잭션 안에서 부를 수 있다. watch가 넘긴 runId는 새로 만들지 않는다. */
+    /**
+     * 바깥 Room 트랜잭션 안에서 부를 수 있다. watch가 넘긴 runId는 새로 만들지 않는다.
+     * [StartRequest.startSnapshot]이 없으면 Validation(REQUIRED, "startSnapshot")으로 거절한다.
+     */
     suspend fun start(request: StartRequest): DomainResult<RunId>
 
     /** 진행 중 run에만 쓴다. 종료 뒤에는 [supplementTracking]만 쓴다. */
@@ -87,6 +90,7 @@ data class StartRequest(
     val weather: List<WeatherHour> = emptyList(),
     // watch에서 이미 시작한 run의 시작 시각. null이면 Clock 값을 쓴다.
     val startedAt: Instant? = null,
+    // prepareStart에 넘길 때는 아직 없어서 null이다. start에 넘길 때는 prepareStart 결과(측정은 006이 만든 값)가 꼭 있어야 한다.
     val startSnapshot: RunStartSnapshot? = null,
 )
 
@@ -122,6 +126,8 @@ data class TrackingPatch(
     val segments: List<TrackSegment> = emptyList(),
     val goalCompletedAt: Instant? = null,
     val cadenceValid: Boolean? = null,
+    // 006 추적 규칙 버전. 진행 중에도 기록해 두고 종료 때 TrackingResult로 확정한다.
+    val trackingRuleVersion: String? = null,
 )
 
 /** 종료 확정 tracking 전체 snapshot. endedAt이 있어야 한다. */

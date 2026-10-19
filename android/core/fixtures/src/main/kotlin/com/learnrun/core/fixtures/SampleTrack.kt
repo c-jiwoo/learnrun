@@ -197,7 +197,7 @@ internal class SampleTrack private constructor(
             goalCompletedAt = goalCompletedAt,
             cadenceValid = spec.cadence != null,
             // TrackingPatch에 규칙 버전이 없어 진행 중에는 비워 둔다.
-            trackingRuleVersion = if (spec.inProgress) null else SampleVersions.TRACKING,
+            trackingRuleVersion = SampleVersions.TRACKING,
             intervalSummary = null,
             fatigueEvaluation = null,
         )

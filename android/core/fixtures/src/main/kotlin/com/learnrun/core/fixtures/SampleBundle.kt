@@ -348,4 +348,5 @@ private fun com.learnrun.core.domain.model.run.Tracking.toPatch(): TrackingPatch
         segments = segments,
         goalCompletedAt = goalCompletedAt,
         cadenceValid = cadenceValid,
+        trackingRuleVersion = trackingRuleVersion,
     )

@@ -218,6 +218,7 @@ private fun Tracking.merge(patch: TrackingPatch): Tracking =
         // 목표를 처음 채운 시각은 바뀌지 않는다.
         goalCompletedAt = goalCompletedAt ?: patch.goalCompletedAt,
         cadenceValid = patch.cadenceValid ?: cadenceValid,
+        trackingRuleVersion = patch.trackingRuleVersion ?: trackingRuleVersion,
     )
 
 private fun <T, K> upsert(
