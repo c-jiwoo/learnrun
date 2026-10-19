@@ -39,6 +39,8 @@
 - [x] Link later RPE input, delayed AI feedback, XP, and streak displays to their owning specifications.
 - [x] Define monthly 4×4 album pages, month navigation, more than 16 running days, and multiple runs per day (DEC-011-01).
 - [x] Separate measured finish times from estimated assessment results (DEC-011-02).
+- [x] Separate assessment duration from challenge moving time; compare assessment durations only within the same stored measurement configuration (DEC-011-04).
+- [x] Cover rest and resume, mixed walk/run assessments, single-point histories, missing measurement metadata, and unchanged score, promotion, and XP rules.
 - [x] Define optional learning consent, collection start, reconsent, withdrawal, follow-up updates, deletion, and retention expiry (DEC-011-03).
 - [x] Define original weight records, daily representative values, manual input, sources, missing values, and historical calorie preservation.
 - [x] Correct the comparison example and define zero distance, equal distance, fallback selection, and rounding.
@@ -54,5 +56,6 @@
 - Items marked incomplete require further specification review before `/speckit-plan`.
 - Checked items describe specification content reviewed, not successful application, performance, or user tests.
 - The related-specification consistency table in `spec.md` tracks unresolved dependencies. Other MR branches have not been merged into this branch, and their outstanding work is not marked complete.
-- Unresolved related-specification rules and growth-time comparability prevent the overall clarity and readiness items from being marked complete.
+- Growth-time comparability is resolved by separating assessment duration and challenge moving time. Measurement configurations are kept separate, and neither existing timing rules nor score, promotion, or XP rules are changed.
+- Unresolved related-specification rules still prevent the overall clarity and readiness items from being marked complete. The timing basis for ordinary time-goal completion remains a separate review item owned by the tracking and progression specifications.
 - The specification changes are available for review; implementation planning is not yet ready.
