@@ -24,6 +24,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        // Robolectric SDK 36 sandbox가 JDK 내부 SharedSecrets로 FileDescriptor를 만든다. JDK 17+에서는 export를 열어 줘야 한다.
+        unitTests.all { it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED") }
+    }
 }
 
 kotlin {
@@ -46,7 +51,11 @@ dependencies {
     testImplementation(project(":core:fixtures"))
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)
+    // permissionsFor의 OS 버전별 분기는 Robolectric(JUnit4)으로 본다.
+    testRuntimeOnly(libs.junit5.vintage.engine)
     testRuntimeOnly(libs.junit5.platform.launcher)
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     androidTestImplementation(project(":core:fixtures"))

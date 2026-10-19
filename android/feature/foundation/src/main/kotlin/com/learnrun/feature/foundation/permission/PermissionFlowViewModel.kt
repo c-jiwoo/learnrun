@@ -6,6 +6,7 @@ import com.learnrun.core.domain.model.LocationPermission
 import com.learnrun.core.domain.model.PermissionAction
 import com.learnrun.core.domain.model.PermissionState
 import com.learnrun.core.domain.permission.PermissionFlow
+import com.learnrun.core.domain.permission.PermissionFlowProgress
 import com.learnrun.core.domain.port.PermissionStateProvider
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +41,9 @@ class PermissionFlowViewModel(
     private val state = MutableStateFlow(PermissionFlowUiState())
     val uiState: StateFlow<PermissionFlowUiState> = state.asStateFlow()
 
+    // 이번 화면의 흐름에서 이미 묻거나 건너뛴 단계. provider는 Singleton이라 화면을 다시 열면 처음부터 묻도록 여기서 든다.
+    private var progress = PermissionFlowProgress()
+
     private val launchRequests = Channel<PermissionAction>(Channel.BUFFERED)
     val launches: Flow<PermissionAction> = launchRequests.receiveAsFlow()
 
@@ -55,7 +59,7 @@ class PermissionFlowViewModel(
 
     fun onSkipBackground() =
         perform {
-            provider.onActionResult(PermissionAction.ExplainBackgroundLocation)
+            progress = progress.after(PermissionAction.ExplainBackgroundLocation)
             advance()
         }
 
@@ -66,7 +70,7 @@ class PermissionFlowViewModel(
     /** 위치 없이 다음 단계로 간다. 위치 NONE은 달리기 시작만 막는다(US2 AS3). */
     fun onNextFromDenied() =
         perform {
-            provider.onActionResult(PermissionAction.RequestForegroundLocation)
+            progress = progress.after(PermissionAction.RequestForegroundLocation)
             advance()
         }
 
@@ -75,6 +79,7 @@ class PermissionFlowViewModel(
         action: PermissionAction,
         canAskAgain: Boolean?,
     ) = perform {
+        progress = progress.after(action)
         val permission = provider.onActionResult(action, canAskAgain)
         val locationStep = action == PermissionAction.RequestForegroundLocation || action == PermissionAction.OpenAppSettings
         if (locationStep && permission.location == LocationPermission.NONE) {
@@ -85,7 +90,7 @@ class PermissionFlowViewModel(
     }
 
     private suspend fun advance() {
-        when (val action = provider.requestNext()) {
+        when (val action = provider.requestNext(progress)) {
             null, PermissionAction.ShowBatteryGuide -> {
                 moveTo(PermissionFlowStep.BATTERY_GUIDE)
             }

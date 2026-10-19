@@ -141,4 +141,23 @@ class PermissionFlowViewModelTest {
                     ?.notification,
             )
         }
+
+    @Test
+    fun `같은 프로세스에서 권한 화면에 다시 들어오면 앞에서 거절한 권한부터 다시 묻는다`() =
+        runTest {
+            provider.updateOs { it.copy(location = LocationPermission.ALWAYS) }
+            viewModel.launches.test {
+                viewModel.onContinue()
+                assertEquals(PermissionAction.RequestActivity, awaitItem())
+                viewModel.onActionResult(PermissionAction.RequestActivity, canAskAgain = true)
+                assertEquals(PermissionAction.RequestNotification, awaitItem())
+            }
+
+            // 설정 등에서 권한 화면을 새로 연다. provider는 Singleton이라 그대로다.
+            val reentered = PermissionFlowViewModel(provider)
+            reentered.launches.test {
+                reentered.onContinue()
+                assertEquals(PermissionAction.RequestActivity, awaitItem())
+            }
+        }
 }

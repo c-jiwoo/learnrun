@@ -39,11 +39,7 @@ fun rememberPermissionActionLauncher(onResult: PermissionActionResult): Permissi
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
             val action = pending ?: return@rememberLauncherForActivityResult
             pending = null
-            // 위치는 정확·대략 중 하나만 허용해도 된다.
-            val granted = results.values.any { it }
-            // 거절 뒤 rationale이 false면 OS가 더 묻지 않는다("다시 묻지 않음").
-            val canAskAgain = granted || activity?.let { a -> results.keys.any(a::shouldShowRequestPermissionRationale) } ?: true
-            currentOnResult(action, canAskAgain)
+            currentOnResult(action, canAskAgainAfter(results, activity?.let { it::shouldShowRequestPermissionRationale }))
         }
     val settings =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -75,6 +71,21 @@ fun rememberPermissionActionLauncher(onResult: PermissionActionResult): Permissi
         }
     }
 }
+
+/**
+ * 요청 결과로 OS가 다시 물을 수 있는지 정한다(FR-010). 위치는 정확·대략 중 하나만 허용해도 된다.
+ * 거절 뒤 rationale이 false면 OS가 더 묻지 않는다("다시 묻지 않음"). 결과가 비면 요청이 취소된 것이라 null로 두고 기존 값을 쓴다.
+ * Activity가 없어 rationale을 못 보면([shouldShowRationale]이 null) 다시 물을 수 있다고 본다.
+ */
+internal fun canAskAgainAfter(
+    results: Map<String, Boolean>,
+    shouldShowRationale: ((String) -> Boolean)?,
+): Boolean? =
+    when {
+        results.isEmpty() -> null
+        results.values.any { it } -> true
+        else -> shouldShowRationale?.let { results.keys.any(it) } ?: true
+    }
 
 // API 30 이상에서 백그라운드 위치를 요청하면 OS가 설정 화면을 연다.
 internal fun permissionsFor(action: PermissionAction): Array<String> =
