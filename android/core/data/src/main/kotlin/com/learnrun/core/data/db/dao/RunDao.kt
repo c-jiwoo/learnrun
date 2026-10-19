@@ -1,0 +1,258 @@
+package com.learnrun.core.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import com.learnrun.core.data.db.entity.run.CheckInEntity
+import com.learnrun.core.data.db.entity.run.RunAggregate
+import com.learnrun.core.data.db.entity.run.RunCadenceSampleEntity
+import com.learnrun.core.data.db.entity.run.RunCalorieEstimateEntity
+import com.learnrun.core.data.db.entity.run.RunElevationProfileEntity
+import com.learnrun.core.data.db.entity.run.RunEntity
+import com.learnrun.core.data.db.entity.run.RunFatigueEvaluationEntity
+import com.learnrun.core.data.db.entity.run.RunHeartRateSampleEntity
+import com.learnrun.core.data.db.entity.run.RunIntervalAdjustmentEntity
+import com.learnrun.core.data.db.entity.run.RunIntervalEntity
+import com.learnrun.core.data.db.entity.run.RunIntervalSummaryEntity
+import com.learnrun.core.data.db.entity.run.RunPauseEntity
+import com.learnrun.core.data.db.entity.run.RunRoutePointEntity
+import com.learnrun.core.data.db.entity.run.RunSegmentEntity
+import com.learnrun.core.data.db.entity.run.RunSignalEntity
+import com.learnrun.core.data.db.entity.run.RunSplitEntity
+import com.learnrun.core.data.db.entity.run.RunTargetDistanceMeasurementEntity
+import com.learnrun.core.data.db.entity.run.RunVoiceLogEntity
+import com.learnrun.core.data.db.entity.run.RunWeatherEntity
+import com.learnrun.core.domain.model.run.RunKind
+import kotlinx.coroutines.flow.Flow
+import java.time.Instant
+import java.time.LocalDate
+
+/**
+ * run aggregate DAO. 본체 열만 바꿀 때는 [upsertRun], 하위 표까지 바꿀 때는 [upsertAggregate]를 쓴다.
+ * outbox와 묶으려면 바깥에서 `withTransaction`으로 감싼다.
+ */
+@Dao
+abstract class RunDao {
+    // REPLACE는 행을 지웠다 다시 넣어 하위 표가 CASCADE로 지워지므로 upsert를 쓴다.
+    @Upsert
+    abstract suspend fun upsertRun(run: RunEntity)
+
+    @Query("SELECT * FROM runs WHERE id = :id")
+    abstract suspend fun getRun(id: String): RunEntity?
+
+    @Transaction
+    @Query("SELECT * FROM runs WHERE id = :id")
+    abstract suspend fun getAggregate(id: String): RunAggregate?
+
+    @Transaction
+    @Query("SELECT * FROM runs WHERE id = :id")
+    abstract fun observeAggregate(id: String): Flow<RunAggregate?>
+
+    /** startedAt 내림차순 keyset 페이지. localDate는 ISO TEXT라 문자열 비교로 범위를 거른다. */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM runs
+        WHERE kind IN (:kinds)
+          AND (:fromLocalDate IS NULL OR start_local_date >= :fromLocalDate)
+          AND (:toLocalDate IS NULL OR start_local_date <= :toLocalDate)
+          AND (:beforeStartedAt IS NULL OR started_at < :beforeStartedAt)
+        ORDER BY started_at DESC, id DESC
+        LIMIT :limit
+        """,
+    )
+    abstract suspend fun loadPage(
+        kinds: List<RunKind>,
+        fromLocalDate: LocalDate?,
+        toLocalDate: LocalDate?,
+        beforeStartedAt: Instant?,
+        limit: Int,
+    ): List<RunAggregate>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM runs
+        WHERE kind IN (:kinds)
+          AND (:fromLocalDate IS NULL OR start_local_date >= :fromLocalDate)
+          AND (:toLocalDate IS NULL OR start_local_date <= :toLocalDate)
+          AND (:beforeStartedAt IS NULL OR started_at < :beforeStartedAt)
+        ORDER BY started_at DESC, id DESC
+        LIMIT :limit
+        """,
+    )
+    abstract fun observePage(
+        kinds: List<RunKind>,
+        fromLocalDate: LocalDate?,
+        toLocalDate: LocalDate?,
+        beforeStartedAt: Instant?,
+        limit: Int,
+    ): Flow<List<RunAggregate>>
+
+    @Query("DELETE FROM runs WHERE id = :id")
+    abstract suspend fun deleteRun(id: String)
+
+    @Upsert
+    abstract suspend fun upsertCheckIn(checkIn: CheckInEntity)
+
+    @Query("DELETE FROM check_ins WHERE run_id = :runId")
+    abstract suspend fun deleteCheckIn(runId: String)
+
+    /** 본체와 하위 표를 aggregate 값으로 바꾼다. 빠진 하위 행은 지운다. */
+    @Transaction
+    open suspend fun upsertAggregate(aggregate: RunAggregate) {
+        val runId = aggregate.run.id
+        upsertRun(aggregate.run)
+        deleteCheckIn(runId)
+        aggregate.checkIn?.let { upsertCheckIn(it) }
+        replaceTracking(aggregate)
+        replaceSupplements(aggregate)
+    }
+
+    /** tracking 하위 표(시계열·신호·음성·인터벌·1.1.0 구간·요약·피로 판정)만 바꾼다. */
+    @Transaction
+    open suspend fun replaceTracking(aggregate: RunAggregate) {
+        val runId = aggregate.run.id
+        deleteRoutePoints(runId)
+        insertRoutePoints(aggregate.routePoints)
+        deleteSplits(runId)
+        insertSplits(aggregate.splits)
+        deleteCadenceSamples(runId)
+        insertCadenceSamples(aggregate.cadenceSamples)
+        deleteHeartRateSamples(runId)
+        insertHeartRateSamples(aggregate.heartRateSamples)
+        deletePauses(runId)
+        insertPauses(aggregate.pauses)
+        deleteWeather(runId)
+        insertWeather(aggregate.weather)
+        deleteSegments(runId)
+        insertSegments(aggregate.segments)
+        deleteSignals(runId)
+        insertSignals(aggregate.signals)
+        deleteVoiceLogs(runId)
+        insertVoiceLogs(aggregate.voiceLogs)
+        deleteIntervals(runId)
+        insertIntervals(aggregate.intervals)
+        deleteIntervalSummary(runId)
+        aggregate.intervalSummary?.let { insertIntervalSummary(it) }
+        deleteIntervalAdjustments(runId)
+        insertIntervalAdjustments(aggregate.intervalAdjustments)
+        deleteFatigueEvaluation(runId)
+        aggregate.fatigueEvaluation?.let { insertFatigueEvaluation(it) }
+    }
+
+    /** report 하위 표(칼로리·목표 거리 실측·1.1.0 고도 프로필)만 바꾼다. */
+    @Transaction
+    open suspend fun replaceSupplements(aggregate: RunAggregate) {
+        val runId = aggregate.run.id
+        deleteCalorieEstimate(runId)
+        aggregate.calorieEstimate?.let { insertCalorieEstimate(it) }
+        deleteTargetDistanceMeasurement(runId)
+        aggregate.targetDistanceMeasurement?.let { insertTargetDistanceMeasurement(it) }
+        deleteElevationProfile(runId)
+        aggregate.elevationProfile?.let { insertElevationProfile(it) }
+    }
+
+    // 시계열(T034)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertRoutePoints(rows: List<RunRoutePointEntity>)
+
+    @Query("DELETE FROM run_route_points WHERE run_id = :runId")
+    abstract suspend fun deleteRoutePoints(runId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertSplits(rows: List<RunSplitEntity>)
+
+    @Query("DELETE FROM run_splits WHERE run_id = :runId")
+    abstract suspend fun deleteSplits(runId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertCadenceSamples(rows: List<RunCadenceSampleEntity>)
+
+    @Query("DELETE FROM run_cadence_samples WHERE run_id = :runId")
+    abstract suspend fun deleteCadenceSamples(runId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertHeartRateSamples(rows: List<RunHeartRateSampleEntity>)
+
+    @Query("DELETE FROM run_heart_rate_samples WHERE run_id = :runId")
+    abstract suspend fun deleteHeartRateSamples(runId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertPauses(rows: List<RunPauseEntity>)
+
+    @Query("DELETE FROM run_pauses WHERE run_id = :runId")
+    abstract suspend fun deletePauses(runId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertWeather(rows: List<RunWeatherEntity>)
+
+    @Query("DELETE FROM run_weather WHERE run_id = :runId")
+    abstract suspend fun deleteWeather(runId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertSegments(rows: List<RunSegmentEntity>)
+
+    @Query("DELETE FROM run_segments WHERE run_id = :runId")
+    abstract suspend fun deleteSegments(runId: String)
+
+    // 신호·보충(T035)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertSignals(rows: List<RunSignalEntity>)
+
+    @Query("DELETE FROM run_signals WHERE run_id = :runId")
+    abstract suspend fun deleteSignals(runId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertVoiceLogs(rows: List<RunVoiceLogEntity>)
+
+    @Query("DELETE FROM run_voice_logs WHERE run_id = :runId")
+    abstract suspend fun deleteVoiceLogs(runId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertIntervals(rows: List<RunIntervalEntity>)
+
+    @Query("DELETE FROM run_intervals WHERE run_id = :runId")
+    abstract suspend fun deleteIntervals(runId: String)
+
+    @Upsert
+    abstract suspend fun insertCalorieEstimate(row: RunCalorieEstimateEntity)
+
+    @Query("DELETE FROM run_calorie_estimates WHERE run_id = :runId")
+    abstract suspend fun deleteCalorieEstimate(runId: String)
+
+    @Upsert
+    abstract suspend fun insertTargetDistanceMeasurement(row: RunTargetDistanceMeasurementEntity)
+
+    @Query("DELETE FROM run_target_distance_measurements WHERE run_id = :runId")
+    abstract suspend fun deleteTargetDistanceMeasurement(runId: String)
+
+    @Upsert
+    abstract suspend fun insertIntervalSummary(row: RunIntervalSummaryEntity)
+
+    @Query("DELETE FROM run_interval_summaries WHERE run_id = :runId")
+    abstract suspend fun deleteIntervalSummary(runId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertIntervalAdjustments(rows: List<RunIntervalAdjustmentEntity>)
+
+    @Query("DELETE FROM run_interval_adjustments WHERE run_id = :runId")
+    abstract suspend fun deleteIntervalAdjustments(runId: String)
+
+    @Upsert
+    abstract suspend fun insertFatigueEvaluation(row: RunFatigueEvaluationEntity)
+
+    @Query("DELETE FROM run_fatigue_evaluations WHERE run_id = :runId")
+    abstract suspend fun deleteFatigueEvaluation(runId: String)
+
+    @Upsert
+    abstract suspend fun insertElevationProfile(row: RunElevationProfileEntity)
+
+    @Query("DELETE FROM run_elevation_profiles WHERE run_id = :runId")
+    abstract suspend fun deleteElevationProfile(runId: String)
+}
