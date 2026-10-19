@@ -113,7 +113,7 @@ Epic: S15P31E104-82
 - [x] T060 시나리오 `NO_WEIGHT`, `TARGET_DISTANCE_REACHED`, `TARGET_DISTANCE_INCOMPLETE`, `WEEK_BOUNDARY`, `TIMEZONE_CHANGED`, `LADDER_REPLACED`를 더한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/scenario/CalendarScenarios.kt)
 - [x] T061 동기화·동의 시나리오를 더한다: `OFFLINE_PENDING`, `DUPLICATE_MUTATION`, `SAME_TIME_DIFFERENT_IDS`, `CONSENT_WITHDRAWN`, `CONSENT_VERSION_CHANGED`, `RECONSENTED` (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/SyncConsentScenarios.kt)
 - [x] T062 [P] 순수 단위 테스트용 InMemory repository를 만든다(`completedEvents` 포함) (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fake/)
-- [ ] T063 debug 빌드 전용 샘플 주입 메뉴를 만든다. 운영 빌드에는 generator가 들어가지 않는다 (android/app/src/debug/kotlin/com/learnrun/app/debug/SampleInjectorScreen.kt)
+- [x] T063 debug 빌드 전용 샘플 주입 메뉴를 만든다. 운영 빌드에는 generator가 들어가지 않는다 (android/app/src/debug/kotlin/com/learnrun/app/debug/SampleInjectorScreen.kt)
 
 ### 앱 뼈대 (designsystem·app)
 
