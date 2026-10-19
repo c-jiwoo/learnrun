@@ -71,12 +71,14 @@ object NavigationTestTags {
 }
 
 // hasValidMeasurement: 첫 유효 측정 여부(003 FR-016). 지금은 호출하는 쪽이 넘기고, 004 StageRepository가 생기면 거기서 받는다.
+// consentSettings: 설정 "개인정보·동의" 화면(US5). Hilt 없이 그리는 테스트는 넘기지 않아 자리 표시 화면이 된다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean,
     modifier: Modifier = Modifier,
     featureFlags: AppFeatureFlags = AppFeatureFlags(),
     navController: NavHostController = rememberNavController(),
+    consentSettings: (@Composable () -> Unit)? = null,
 ) {
     val tabs = visibleTopLevelDestinations(featureFlags)
     Scaffold(
@@ -111,7 +113,11 @@ fun LearnRunNavHost(
             }
             visibleSettingsItems(featureFlags).forEach { item ->
                 composable(LearnRunRoutes.settingsItem(item)) {
-                    DestinationPlaceholder(title = stringResource(item.title))
+                    if (item == SettingsItem.CONSENT && consentSettings != null) {
+                        consentSettings()
+                    } else {
+                        DestinationPlaceholder(title = stringResource(item.title))
+                    }
                 }
             }
         }
