@@ -34,7 +34,7 @@
 
 ## 6. 고도(DEM)와 GAP
 
-- **Decision**: 
+- **Decision**:
   - 고도 원본: 우리 서버에 DEM 타일을 두고 `POST /elevation:lookup`([contracts/openapi.yaml](contracts/openapi.yaml))으로 조회한다. **확인 필요(후속: 009)**: 국토지리정보원 수치표고모델(5m, 지표면 DEM)의 공공누리 유형·상업 이용 조건. 임시 기본값은 Copernicus DEM GLO-30(30m, 무료·상업 이용 가능, 출처 표기)이며 한반도 범위(N33~N39, E124~E132) 타일을 서버에 미리 받아 둔다. 서버는 `mil.nga:tiff`로 읽고 쌍선형 보간한다.
   - 조회: 종료 처리에서 경로를 누적 거리 10m 간격(최대 4,000점)으로 뽑아 한 번 보낸다. timeout 1.5초. 실패·오프라인이면 GAP 없이 원 페이스로 계산하고 `gapSource=NONE`, 고도 그래프는 "없음"이다. 나중에 다시 조회해 결과를 바꾸지 않는다.
   - GAP: 고도를 거리 30m 이동 평균으로 다듬고 20m 구간 경사 `i`를 ±0.30으로 자른다. Minetti(2002) 에너지 비용 `C(i) = 155.4i⁵ − 30.4i⁴ − 43.3i³ + 46.3i² + 19.5i + 3.6`으로 GAP 거리 = 거리 × C(i) ÷ C(0). 계산은 `core/domain/report/gap`에 두고 006·008도 같은 함수를 쓴다([contracts/gap-elevation.md](contracts/gap-elevation.md)).
