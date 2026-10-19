@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.hilt)
     alias(libs.plugins.android.junit5)
 }
 
@@ -20,7 +21,15 @@ android {
     flavorDimensions += "api"
     productFlavors {
         create("fake") { dimension = "api" }
-        create("server") { dimension = "api" }
+        create("server") {
+            dimension = "api"
+            // 에뮬레이터에서 호스트 PC의 로컬 서버(openapi servers)로 붙는다. 기기·배포 주소는 이 값을 바꾼다.
+            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/api/v1/\"")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {
@@ -31,6 +40,8 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Robolectric SDK 36 sandbox가 JDK 내부 SharedSecrets로 FileDescriptor를 만든다. JDK 17+에서는 export를 열어 줘야 한다.
+        unitTests.all { it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED") }
     }
 }
 
@@ -55,10 +66,18 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.work.runtime.ktx)
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    // app·wear의 Hilt 그래프가 SyncWorker 팩토리 타입을 봐야 해서 api로 둔다.
+    api(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
 
+    // debug 샘플 주입(RoomFoundationSeedWriter)만 쓴다. 운영 빌드에는 들어가지 않는다.
+    debugImplementation(project(":core:fixtures"))
+    testImplementation(project(":core:fixtures"))
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)
     testRuntimeOnly(libs.junit5.vintage.engine)
@@ -69,4 +88,5 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.room.testing)
     testImplementation(libs.work.testing)
+    testImplementation(libs.okhttp.mockwebserver)
 }

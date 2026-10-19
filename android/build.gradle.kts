@@ -56,3 +56,82 @@ subprojects {
         }
     }
 }
+
+// 코치 규칙 원본(shared/coach/coach-rules.json)을 phone·watch assets(coach/coach-rules.json)로 복사하고,
+// checkCoachPhrases에서 사본의 version·sha256이 원본과 같은지 확인한다. 문구 검사는 :core:domain:checkCoachPhrases가 한다.
+val coachRulesSource = layout.projectDirectory.file("../shared/coach/coach-rules.json")
+
+abstract class CopyCoachRulesTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val rulesFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val target = outputDir.get().dir("coach").asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        rulesFile.get().asFile.copyTo(target.resolve("coach-rules.json"))
+    }
+}
+
+abstract class VerifyCoachRulesTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val rulesFile: RegularFileProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val copies: ConfigurableFileCollection
+
+    @TaskAction
+    fun verify() {
+        val source = rulesFile.get().asFile
+        val expectedHash = sha256(source)
+        val expectedVersion = version(source)
+        val files = copies.asFileTree.matching { include("coach/coach-rules.json") }.files
+        if (files.isEmpty()) throw GradleException("coach-rules.json 사본이 없다")
+        files.forEach { copy ->
+            if (version(copy) != expectedVersion || sha256(copy) != expectedHash) {
+                throw GradleException("$copy 가 shared/coach/coach-rules.json($expectedVersion, $expectedHash)과 다르다")
+            }
+        }
+        logger.lifecycle("코치 규칙 사본 ${files.size}개: version $expectedVersion, sha256 $expectedHash")
+    }
+
+    private fun sha256(file: File): String =
+        java.security.MessageDigest
+            .getInstance("SHA-256")
+            .digest(file.readBytes())
+            .joinToString("") { "%02x".format(it) }
+
+    private fun version(file: File): String =
+        ((groovy.json.JsonSlurper().parse(file) as Map<*, *>)["version"] as? String)
+            ?.takeIf { it.isNotBlank() }
+            ?: throw GradleException("$file 에 version이 없다")
+}
+
+subprojects {
+    if (path != ":app" && path != ":wear") return@subprojects
+    pluginManager.withPlugin("com.android.application") {
+        val verify =
+            tasks.register<VerifyCoachRulesTask>("checkCoachPhrases") {
+                group = "verification"
+                description = "assets의 coach-rules.json 사본이 원본과 같은 version·hash인지 확인한다."
+                rulesFile.set(coachRulesSource)
+            }
+        extensions.configure<com.android.build.api.variant.ApplicationAndroidComponentsExtension> {
+            onVariants { variant ->
+                val copy =
+                    tasks.register<CopyCoachRulesTask>("copy${variant.name.replaceFirstChar { it.uppercase() }}CoachRules") {
+                        rulesFile.set(coachRulesSource)
+                    }
+                variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyCoachRulesTask::outputDir)
+                verify.configure { copies.from(copy.flatMap { it.outputDir }) }
+            }
+        }
+    }
+}

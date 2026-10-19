@@ -47,6 +47,13 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Robolectric UI 테스트가 strings.xml 등 앱 리소스를 읽는다.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // Robolectric SDK 36 sandbox가 JDK 내부 SharedSecrets로 FileDescriptor를 만든다. JDK 17+에서는 export를 열어 줘야 한다.
+        unitTests.all { it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED") }
+    }
 }
 
 androidComponents {
@@ -80,6 +87,8 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.hilt.work)
+    implementation(libs.work.runtime.ktx)
 
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)

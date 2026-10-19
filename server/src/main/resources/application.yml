@@ -5,6 +5,9 @@ server:
 spring:
   application:
     name: learnrun-server
+  # 자체 JWT만 쓴다. 기본 in-memory 사용자(생성 비밀번호 로그)를 만들지 않는다.
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
   jpa:
     open-in-view: false
     hibernate:
@@ -18,6 +21,13 @@ spring:
     locations: classpath:db/migration
   jackson:
     time-zone: UTC
+    # 계약(Key Entities)에 없는 필드·타입이 다른 값은 400으로 돌려준다(openapi additionalProperties).
+    deserialization:
+      fail-on-unknown-properties: true
+      fail-on-null-for-primitives: true
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
 
 # 비밀값은 환경 변수로만 받는다. 값은 프로필별 파일에서 바인딩한다.
 learnrun:

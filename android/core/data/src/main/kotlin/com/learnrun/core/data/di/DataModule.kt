@@ -1,0 +1,126 @@
+package com.learnrun.core.data.di
+
+import android.content.Context
+import com.learnrun.core.data.auth.TokenStore
+import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.network.FoundationApi
+import com.learnrun.core.data.repository.ConsentRepositoryImpl
+import com.learnrun.core.data.repository.ProfileRepositoryImpl
+import com.learnrun.core.data.repository.RunRepositoryImpl
+import com.learnrun.core.data.repository.StageRepositoryImpl
+import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.data.sync.SessionRefresher
+import com.learnrun.core.data.sync.SyncBackoff
+import com.learnrun.core.data.sync.SyncCoordinatorImpl
+import com.learnrun.core.data.sync.SyncScheduler
+import com.learnrun.core.data.sync.WorkManagerSyncScheduler
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.common.RandomIdGenerator
+import com.learnrun.core.domain.common.SystemClock
+import com.learnrun.core.domain.port.ConsentRepository
+import com.learnrun.core.domain.port.ProfileRepository
+import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.port.StageRuleEngine
+import com.learnrun.core.domain.port.SyncCoordinator
+import dagger.Binds
+import dagger.BindsOptionalOf
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import java.util.Optional
+import javax.inject.Singleton
+
+/**
+ * fakeDebug·serverDebug가 같이 쓰는 Room repository·동기화 주입(T054).
+ * FoundationApi·SessionRefresher는 flavor별 ApiModule이 준다(fake는 FakeFoundationApi, server는 Retrofit).
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+object DataModule {
+    @Provides
+    @Singleton
+    fun clock(): Clock = SystemClock
+
+    @Provides
+    @Singleton
+    fun idGenerator(): IdGenerator = RandomIdGenerator
+
+    @Provides
+    @Singleton
+    fun userDatabaseProvider(
+        @ApplicationContext context: Context,
+    ): UserDatabaseProvider = UserDatabaseProvider(context)
+
+    @Provides
+    @Singleton
+    fun tokenStore(
+        @ApplicationContext context: Context,
+    ): TokenStore = TokenStore.create(context)
+
+    @Provides
+    @Singleton
+    fun syncScheduler(
+        @ApplicationContext context: Context,
+    ): SyncScheduler = WorkManagerSyncScheduler(context)
+
+    // 004 StageRuleEngine이 아직 없으면 저장만 하고 규칙이 필요한 첫 측정 선택은 Unavailable이다.
+    @Provides
+    @Singleton
+    fun stageRepository(
+        databases: UserDatabaseProvider,
+        outbox: OutboxWriter,
+        clock: Clock,
+        ruleEngine: Optional<StageRuleEngine>,
+    ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null))
+
+    @Provides
+    @Singleton
+    fun syncCoordinator(
+        databases: UserDatabaseProvider,
+        api: FoundationApi,
+        sessionRefresher: SessionRefresher,
+        scheduler: SyncScheduler,
+        clock: Clock,
+    ): SyncCoordinatorImpl =
+        SyncCoordinatorImpl(
+            databases = databases,
+            api = api,
+            sessionRefresher = sessionRefresher,
+            scheduler = scheduler,
+            clock = clock,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            backoff = SyncBackoff(),
+        )
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class DataBindings {
+    @BindsOptionalOf
+    abstract fun stageRuleEngine(): StageRuleEngine
+
+    @Binds
+    @Singleton
+    abstract fun runRepository(impl: RunRepositoryImpl): RunRepository
+
+    @Binds
+    @Singleton
+    abstract fun profileRepository(impl: ProfileRepositoryImpl): ProfileRepository
+
+    @Binds
+    @Singleton
+    abstract fun consentRepository(impl: ConsentRepositoryImpl): ConsentRepository
+
+    @Binds
+    abstract fun stageRepository(impl: StageRepositoryImpl): StageRepository
+
+    @Binds
+    abstract fun syncCoordinator(impl: SyncCoordinatorImpl): SyncCoordinator
+}

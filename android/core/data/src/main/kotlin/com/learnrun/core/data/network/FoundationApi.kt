@@ -1,0 +1,132 @@
+package com.learnrun.core.data.network
+
+import com.learnrun.core.data.network.dto.AuthChallengeDto
+import com.learnrun.core.data.network.dto.BatchResultDto
+import com.learnrun.core.data.network.dto.ConsentCreateDto
+import com.learnrun.core.data.network.dto.ConsentDocumentDto
+import com.learnrun.core.data.network.dto.ConsentRecordDto
+import com.learnrun.core.data.network.dto.ConsentViewDto
+import com.learnrun.core.data.network.dto.ConsentWithdrawDto
+import com.learnrun.core.data.network.dto.DeletionChallengeDto
+import com.learnrun.core.data.network.dto.DeletionReceiptDto
+import com.learnrun.core.data.network.dto.FoundationMutationDto
+import com.learnrun.core.data.network.dto.FoundationStateDto
+import com.learnrun.core.data.network.dto.GoogleSignInDto
+import com.learnrun.core.data.network.dto.ProfilePatchDto
+import com.learnrun.core.data.network.dto.ProfileViewDto
+import com.learnrun.core.data.network.dto.RefreshRequestDto
+import com.learnrun.core.data.network.dto.RunBatchDto
+import com.learnrun.core.data.network.dto.RunPageDto
+import com.learnrun.core.data.network.dto.TokenPairDto
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.Headers
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
+import java.util.UUID
+
+/**
+ * openapi.yaml 1.1.0 `/api/v1` 계약. 상태 코드·Retry-After를 호출한 쪽이 판단하도록 모두 [Response]로 받는다.
+ * fake flavor는 같은 인터페이스를 FakeFoundationApi로 구현한다.
+ * `security: []`인 endpoint는 [NO_AUTH] 헤더로 표시해 [AuthInterceptor]가 토큰을 붙이지 않게 한다.
+ */
+interface FoundationApi {
+    @Headers(NO_AUTH)
+    @POST("auth/challenges")
+    suspend fun createAuthChallenge(): Response<AuthChallengeDto>
+
+    @Headers(NO_AUTH)
+    @POST("auth/google")
+    suspend fun signInGoogle(
+        @Body body: GoogleSignInDto,
+    ): Response<TokenPairDto>
+
+    @Headers(NO_AUTH)
+    @POST("auth/refresh")
+    suspend fun refreshSession(
+        @Body body: RefreshRequestDto,
+    ): Response<TokenPairDto>
+
+    @POST("auth/logout")
+    suspend fun logout(): Response<Unit>
+
+    @POST("me/deletion-challenges")
+    suspend fun createDeletionChallenge(): Response<DeletionChallengeDto>
+
+    @DELETE("me")
+    suspend fun deleteAccount(
+        @Header("X-Deletion-Confirmation") confirmationToken: String,
+    ): Response<DeletionReceiptDto>
+
+    @GET("me/profile")
+    suspend fun getProfile(): Response<ProfileViewDto>
+
+    @PATCH("me/profile")
+    suspend fun patchProfile(
+        @Body body: ProfilePatchDto,
+    ): Response<ProfileViewDto>
+
+    @Headers(NO_AUTH)
+    @GET("consent-documents")
+    suspend fun getConsentDocuments(): Response<List<ConsentDocumentDto>>
+
+    @GET("me/consents")
+    suspend fun getConsents(): Response<ConsentViewDto>
+
+    @POST("me/consents")
+    suspend fun recordConsent(
+        @Body body: ConsentCreateDto,
+    ): Response<ConsentRecordDto>
+
+    @POST("me/consents/{consentId}/withdraw")
+    suspend fun withdrawConsent(
+        @Path("consentId") consentId: UUID,
+        @Body body: ConsentWithdrawDto,
+    ): Response<ConsentRecordDto>
+
+    @POST("me/runs:sync")
+    suspend fun syncRuns(
+        @Body body: RunBatchDto,
+    ): Response<BatchResultDto>
+
+    @GET("me/runs")
+    suspend fun listRuns(
+        @Query("cursor") cursor: String?,
+        @Query("limit") limit: Int? = null,
+    ): Response<RunPageDto>
+
+    @GET("me/foundation")
+    suspend fun getFoundation(): Response<FoundationStateDto>
+
+    @POST("me/foundation:sync")
+    suspend fun syncFoundation(
+        @Body body: FoundationMutationDto,
+    ): Response<FoundationStateDto>
+
+    companion object {
+        const val NO_AUTH_HEADER = "X-LearnRun-No-Auth"
+        const val NO_AUTH = "$NO_AUTH_HEADER: true"
+        const val LOCAL_BASE_URL = "http://localhost:8080/api/v1/"
+
+        fun create(
+            baseUrl: String,
+            client: OkHttpClient,
+        ): FoundationApi =
+            Retrofit
+                .Builder()
+                .baseUrl(baseUrl)
+                .client(client)
+                .addConverterFactory(NetworkJson.json.asConverterFactory("application/json".toMediaType()))
+                .build()
+                .create(FoundationApi::class.java)
+    }
+}

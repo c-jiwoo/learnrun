@@ -1,0 +1,56 @@
+package com.learnrun.core.domain.port
+
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.run.Judgement
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.LadderChoice
+import com.learnrun.core.domain.model.stage.LadderReplacementHistory
+import com.learnrun.core.domain.model.stage.LadderReservation
+import com.learnrun.core.domain.model.stage.StageState
+
+/** 004 스테이지 규칙 port. 순수 함수이며 저장은 [StageRepository]가 한다. 004 구현 전에는 core/fixtures의 fake를 쓴다. */
+interface StageRuleEngine {
+    fun prepare(
+        state: StageState?,
+        reservations: List<LadderReservation>,
+        clock: Clock,
+    ): StartDecision
+
+    fun applyJudgement(
+        state: StageState,
+        run: RunRecord,
+    ): StageDecision
+
+    /** 첫 측정 사다리 선택용. */
+    fun createInitialLadder(
+        reservation: LadderReservation,
+        choice: LadderChoice,
+        clock: Clock,
+    ): InitialLadder
+}
+
+/** 출발 전 월요일 평가·예약 적용 결과. 004가 필드를 더한다. */
+data class StartDecision(
+    val stageState: StageState?,
+    val reservations: List<LadderReservation>,
+    val replacement: LadderReplacementHistory?,
+)
+
+/** 판정 결과. stageState가 null이면 상태를 바꾸지 않는다. 004가 필드를 더한다. */
+data class StageDecision(
+    val judgement: Judgement,
+    val stageState: StageState?,
+)
+
+/** 첫 사다리. 적용 주 첫 guide(004 WeeklyRunGuide)는 004가 더한다. */
+data class InitialLadder(
+    val ladderId: Id,
+    val firstStageNumber: Int,
+    val firstStageGoal: Goal,
+    // 최고 단계면 null.
+    val challengeGoal: Goal?,
+    val targetPace: PaceRange,
+)

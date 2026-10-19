@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- debug 빌드에만 합쳐진다. 운영 빌드에는 샘플 주입 화면이 없다. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- 앱 내비게이션을 건드리지 않으려고 별도 런처 항목으로 연다. -->
+        <activity
+            android:name=".debug.SampleInjectorActivity"
+            android:exported="true"
+            android:label="@string/sample_injector_label"
+            android:taskAffinity="com.learnrun.debug.sample">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
