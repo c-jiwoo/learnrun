@@ -10,20 +10,20 @@
 
 ## 2. 1분 GAP 페이스와 범위 안 시간 비율
 
-- **Decision**: 이동 시간 축으로 1분 창을 자른다. 자동·수동 일시정지와 멈춤(판정 제외) 구간은 빼고 시계를 멈춘다. 창 페이스 = 창 이동 시간 ÷ 창 GAP 거리(GAP이 없으면 원 거리). 마지막 창은 실제 길이로 넣는다. 위치를 잃어 거리를 알 수 없는 창은 분자·분모 모두에서 뺀다. 비율 = 범위 안(`fast ≤ pace ≤ slow`) 창 시간 합 ÷ 판정 창 시간 합. 판정 창 시간 합이 0이면 비율·통과는 null이다. 저장은 0~1 Double 원값, 화면은 백분율을 **내림**한 정수로 보여 준다.
-- **Rationale**: FR-001 그대로다. 내림 표시는 69.6%를 "70% · 기준 70% 미통과"로 보이는 모순을 막는다. 창 단위 판정이라 손계산 표본(SC-002)을 만들기 쉽다.
-- **Alternatives considered**: 경로 점마다 순간 페이스로 시간 가중하면 GPS 노이즈에 민감하고 손계산이 어렵다. 1km 구간 단위는 해상도가 낮다.
+- **Decision**: `core/domain/report/MinutePaceSeries`(009 소유, 008도 같이 씀)가 이동 시간 축으로 1분 창을 자른다. 입력은 경로 점, `pauses`, 001 1.1.0 `Tracking.segments`, 점 사이 GAP 거리(호출하는 쪽이 006 `GapCalculator`로 만든 값, 없으면 null)다. 자동·수동 일시정지와 `STOPPED_EXCLUDED`(006이 기록한 멈춤)는 빼고 시계를 멈춘다. `SIGNAL_LOST`·`APP_GAP`에서는 창을 끊고 그 구간을 어느 창에도 넣지 않는다. `HEADWIND`는 계산에 영향을 주지 않고 그래프 띠로만 쓴다. 창 페이스 = 창 이동 시간 ÷ 창 GAP 거리(GAP이 없으면 원 거리). 마지막 창은 실제 길이로 넣는다. 위치를 잃어 거리를 알 수 없는 창은 분자·분모 모두에서 뺀다. 비율 = 범위 안(`fast ≤ pace ≤ slow`) 창 시간 합 ÷ 판정 창 시간 합. 판정 창 시간 합이 0이면 비율·통과는 null이다. 저장은 0~1 Double 원값, 화면은 백분율을 **내림**한 정수로 보여 준다.
+- **Rationale**: FR-001 그대로다. 내림 표시는 69.6%를 "70% · 기준 70% 미통과"로 보이는 모순을 막는다. 창 단위 판정이라 손계산 표본(SC-002)을 만들기 쉽다. 멈춤·끊김을 `segments` 하나로 받으므로 `Pause.kind`에 새 값이 필요 없다.
+- **Alternatives considered**: 경로 점마다 순간 페이스로 시간 가중하면 GPS 노이즈에 민감하고 손계산이 어렵다. 1km 구간 단위는 해상도가 낮다. 008이 따로 1분 창을 만들면 리포트 숫자와 피로 판정이 어긋날 수 있다.
 
 ## 3. 구간 페이스 변동 폭
 
-- **Decision**: 1km GAP 구간 페이스(`gapSplits`, GAP 없으면 `splits`)에서 1km를 다 채운 구간만 골라 모표준편차 ÷ 평균을 변동계수(0~1)로 저장한다. 페이스가 null인 구간은 뺀다. 남은 구간이 2개 미만이면 null. 0.08 이상이면 "큰 변동 폭"이다. 화면 "구간 페이스 고르기"는 "구간 페이스 차이 N%"와 고름 정도(고름 / 보통 / 들쭉날쭉: <4%, 4~8%, ≥8%, 초안)로 보여 준다.
+- **Decision**: 1km GAP 구간 페이스(종료 처리에서 확정한 `gapSplits`, GAP 없으면 `splits`)에서 1km를 다 채운 구간만 골라 모표준편차 ÷ 평균을 변동계수(0~1)로 001 계약 1.1.0의 새 필드 `Report.splitPaceCv`에 저장한다. 페이스가 null인 구간은 뺀다. 남은 구간이 2개 미만이면 null. 0.08 이상이면 "큰 변동 폭"이다. 화면 "구간 페이스 고르기"는 "구간 페이스 차이 N%"와 고름 정도(고름 / 보통 / 들쭉날쭉: <4%, 4~8%, ≥8%, 초안)로 보여 준다.
 - **Rationale**: spec Assumptions의 변동계수 정의를 따른다. 모표준편차는 구간 수와 관계없이 같은 식이라 손계산과 맞추기 쉽다.
-- **Alternatives considered**: 최고 − 최저는 이상치 하나에 크게 흔들린다. 001 1.0.0 필드 이름이 `splitPaceVariationSecPerKm`(초/km)라 단위가 맞지 않는다. 001 1.1.0에서 `splitPaceCv`로 바꾸도록 요청하고, 개정 전에는 같은 자리에 변동계수를 넣되 Room 컬럼과 Kotlin 이름은 `splitPaceCv`로 쓴다(14절).
+- **Alternatives considered**: 최고 − 최저는 이상치 하나에 크게 흔들린다. 001 1.0.0 필드 `splitPaceVariationSecPerKm`는 초/km 단위라 0~1 변동계수를 넣지 않는다. 001 1.1.0에서 이 필드는 deprecated로 남기고(삭제·개명은 major라 하지 않음) 009는 쓰지 않는다.
 
 ## 4. 지표 그래프
 
-- **Decision**: Compose Canvas로 직접 만든다. `core/designsystem/chart/SyncedMetricCharts`가 지표별 작은 차트를 세로로 쌓고, 끌기·누르기 위치를 시각 하나(`cursorAt`)로 올려 모든 차트가 공유한다. 선 `Path`는 데이터가 바뀔 때만 만들고, 커서는 `drawWithContent` 위 레이어에만 다시 그린다. 페이스는 10초 이동 평균 후 LTTB로 지표당 600점 이하로 줄이고, 커서 값은 원본 시계열에서 이진 탐색으로 찾는다. 배경 띠는 시각 구간 목록으로 그린다.
-- **Rationale**: 공유 커서·시간 구간 띠·지표별 y축이 핵심인데 Canvas면 모두 한 컴포넌트 안에서 해결된다. 지표당 600점이면 5개 차트를 그려도 프레임 예산 안에 든다(SC-006은 Macrobenchmark로 검증). 011 상세도 같은 컴포넌트를 쓴다(FR-028).
+- **Decision**: Compose Canvas로 직접 만든다. 선·막대 기본형(`LineChart`, `BarChart`)은 011이 자기 Foundational에서 `core/designsystem/chart`에 만들고, 009는 `LineChart`를 재사용·확장해 `core/designsystem/chart/SyncedMetricCharts`를 만든다. 009가 기본형에 더하는 것은 외부에서 주는 커서 시각, 시간 구간 배경 띠, y 범위 띠 옵션뿐이다. `SyncedMetricCharts`는 지표별 작은 차트를 세로로 쌓고, 끌기·누르기 위치를 시각 하나(`cursorAt`)로 올려 모든 차트가 공유한다. 선 `Path`는 데이터가 바뀔 때만 만들고, 커서는 `drawWithContent` 위 레이어에만 다시 그린다. 페이스는 10초 이동 평균 후 LTTB로 지표당 600점 이하로 줄이고, 커서 값은 원본 시계열에서 이진 탐색으로 찾는다. 배경 띠는 시각 구간 목록으로 그린다.
+- **Rationale**: 공유 커서·시간 구간 띠·지표별 y축이 핵심인데 Canvas면 모두 한 컴포넌트 안에서 해결된다. 지표당 600점이면 5개 차트를 그려도 프레임 예산 안에 든다(SC-006은 Macrobenchmark로 검증). 011 상세도 같은 컴포넌트를 쓴다(FR-028). 011 요약·성장세 화면이 P1이라 기본형이 009 그래프(P2)보다 먼저 필요하므로 011이 만든다.
 - **Alternatives considered**: Vico(Compose)는 단일 차트 marker는 좋지만 여러 차트의 커서 동기화와 x축 구간 띠를 decoration으로 따로 맞춰야 하고 버전 업에 API가 자주 바뀌었다. MPAndroidChart는 View 기반이고 유지보수가 멈췄다.
 
 ## 5. 경로 지도
@@ -36,10 +36,10 @@
 
 - **Decision**:
   - 고도 원본: 우리 서버에 DEM 타일을 두고 `POST /elevation:lookup`([contracts/openapi.yaml](contracts/openapi.yaml))으로 조회한다. **확인 필요(후속: 009)**: 국토지리정보원 수치표고모델(5m, 지표면 DEM)의 공공누리 유형·상업 이용 조건. 임시 기본값은 Copernicus DEM GLO-30(30m, 무료·상업 이용 가능, 출처 표기)이며 한반도 범위(N33~N39, E124~E132) 타일을 서버에 미리 받아 둔다. 서버는 `mil.nga:tiff`로 읽고 쌍선형 보간한다.
-  - 조회: 종료 처리에서 경로를 누적 거리 10m 간격(최대 4,000점)으로 뽑아 한 번 보낸다. timeout 1.5초. 실패·오프라인이면 GAP 없이 원 페이스로 계산하고 `gapSource=NONE`, 고도 그래프는 "없음"이다. 나중에 다시 조회해 결과를 바꾸지 않는다.
-  - GAP: 고도를 거리 30m 이동 평균으로 다듬고 20m 구간 경사 `i`를 ±0.30으로 자른다. Minetti(2002) 에너지 비용 `C(i) = 155.4i⁵ − 30.4i⁴ − 43.3i³ + 46.3i² + 19.5i + 3.6`으로 GAP 거리 = 거리 × C(i) ÷ C(0). 계산은 `core/domain/report/gap`에 두고 006·008도 같은 함수를 쓴다([contracts/gap-elevation.md](contracts/gap-elevation.md)).
-  - 달리는 중 GAP은 006이 기기 고도로 계산한 임시 값이고, 종료 처리에서 DEM GAP으로 1km `gapSplits`를 확정한다.
-- **Rationale**: spec Assumptions가 GPS 고도 대신 DEM을 요구한다. 좌표는 어차피 우리 서버로 동기화되므로 자체 서버 조회는 외부 전송을 늘리지 않는다. 요청은 저장·로그하지 않는다. GLO-30은 건물·수목 높이가 섞인 DSM이라 도심에서 오차가 있어, 평활화·경사 상한으로 줄이고 NGII DEM 확인 후 바꾼다.
+  - 조회: 종료 처리에서 경로를 누적 거리 10m 간격(최대 4,000점)으로 뽑아 한 번 보낸다. timeout 1.5초. 실패·오프라인이면 006이 기기 고도로 쓴 `gapSplits`를 그대로 두고(`gapSource=DEVICE`), 기기 고도도 없으면 원 페이스로 계산한다(`gapSource=NONE`). DEM 실패 시 고도 그래프는 "없음"이다. 나중에 다시 조회해 결과를 바꾸지 않는다.
+  - GAP 계산식은 006 `GapCalculator`(`core/domain/tracking/gap`, Minetti, 경사 ±0.25, 수평 30m 평활) 하나다. 009는 별도 식을 두지 않는다. `FinalizeRunResultUseCase`가 DEM 고도를 `GapCalculator`에 넣어 1km `gapSplits`를 다시 계산하고 tracking 영역에 한 번 쓴다. 이 use case가 `gapSplits` 확정값의 유일한 writer다([contracts/gap-elevation.md](contracts/gap-elevation.md)).
+  - 달리는 중 GAP은 006이 기압계·GPS 고도로 계산한 `LiveGap`이고 008 판정에 쓴다. 1분 창 GAP 거리도 `gapSource`에 맞춰 DEM 고도 또는 기기 고도로 같은 `GapCalculator`를 불러 만든다.
+- **Rationale**: spec Assumptions가 GPS 고도 대신 DEM을 요구한다. 좌표는 어차피 우리 서버로 동기화되므로 자체 서버 조회는 외부 전송을 늘리지 않는다. 요청은 저장·로그하지 않는다. GLO-30은 건물·수목 높이가 섞인 DSM이라 도심에서 오차가 있어, `GapCalculator`의 평활화·경사 상한으로 줄이고 NGII DEM 확인 후 바꾼다. 계산식이 하나여야 006·008·009·011이 같은 `gapSplits`를 본다.
 - **Alternatives considered**: Google Elevation API는 좌표를 외부로 보내고 과금된다. Open-Elevation·OpenTopoData 공용 API는 SLA가 없고 외부 전송이다. 기기에 DEM을 넣으면 한반도 30m만 수백 MB라 앱 크기에 맞지 않는다. 기압계 고도는 기기마다 없고 절대값이 흔들린다.
 
 ## 7. 목표 거리 실측 기록
@@ -81,7 +81,7 @@
 - **Decision**:
   - 이동(FR-037): Navigation Compose route `report/{runId}?entry=FINISH|RECORDS|NOTIFICATION`. `FINISH`·`NOTIFICATION`에서 닫으면 `popUpTo(stage)`로 홈, `RECORDS`면 `popBackStack()`. `ASSESSMENT` 기록은 003 결과 route로 넘기고 003 흐름이 끝난 뒤 홈으로 간다.
   - 판정 중(FR-036): 001 `judgement.status == PENDING`이면 통과 자리에 "판정 중", 실측 기록 자리에 "계산 중"을 보인다. PENDING은 RECORD 기록 도전에서 013 수신 완료 전처럼 실측 기록을 아직 계산할 수 없을 때만 생긴다.
-  - 짧은 기록(FR-006): 거리 < 500m 또는 이동 < 3분이고 004가 배치한 목표를 채우지 않았으면 판정하지 않고 "저장할까요?"를 묻는다. 저장하면 비율·통과 null로 report를 쓰고, 버리면 서버 ack 전인 기록만 로컬에서 기록·outbox를 함께 지운다. 이미 서버에 올라간 기록은 지우지 않고 판정 없이 남긴다(14절).
+  - 짧은 기록(FR-006): 거리 < 500m 또는 이동 < 3분이고 004가 배치한 목표를 채우지 않았으면 판정하지 않고 "저장할까요?"를 묻는다. 저장하면 비율·통과 null로 report를 쓰고, 버리면 서버 ack 전인 기록만 로컬에서 기록·outbox를 함께 지운다. 이미 서버에 올라간 기록은 지우지 않고 판정 없이 남긴다(spec FR-006).
 - **Rationale**: spec FR-006·FR-036·FR-037, 004 Assumptions의 "판정 중" 정의.
 - **Alternatives considered**: 결과 화면을 back stack에 남기면 홈에서 뒤로 가기로 다시 결과가 열린다.
 
@@ -100,22 +100,25 @@
 | `defaultWeightKg` | 65 | 001·spec |
 | `outOfRangeFixRatio` | 0.10 | plan 초안 |
 | `demTimeoutMs`, `demSampleSpacingMeters`, `demMaxPoints` | 1500, 10, 4000 | plan 초안 |
-| `elevationSmoothingMeters`, `gradeSegmentMeters`, `gradeClamp` | 30, 20, 0.30 | plan 초안 |
 | `metVersion` | met-1.0.0 | plan 초안 |
 | `cardSizePx` | 1080×1350 | plan 초안 |
 
-## 14. spec·계약과 맞출 점
+## 14. spec·계약과 맞춘 결과 (2026-10-19 분석 반영)
 
-spec은 고치지 않았다. 괄호 안이 임시 동작이다.
+맞춘 것:
 
-1. 001 Report 필드 `splitPaceVariationSecPerKm`(초/km)와 spec의 변동계수(%) 단위가 다르다(001 1.1.0에서 `splitPaceCv`로 개명 요청, 그 전엔 같은 자리에 0~1 값).
-2. 001 Report에 고칠 점, GAP 출처, 그래프에 쓰는 DEM 고도가 없다(001 1.1.0 선택 필드 추가 요청, [data-model.md](data-model.md) 1절).
-3. 012 FR-005는 결과 화면에 "+N XP"를 보이라고 하지만 009 FR-008·FR-013의 순서와 자리 목록에 XP가 없다(통과 줄 옆 `XP` 자리, [contracts/screen-slots.md](contracts/screen-slots.md)).
-4. 011의 "누적 거리 이정표"와 spec의 "비교 대상 축하 이력"이 같은 데이터다(plan에서는 011 이정표 하나로 합치고 009는 `celebratedAt`만 쓴다. spec 문구 정리는 후속).
-5. FR-024·SC-007은 맞바람 안내 구간(006 RN-09)을 띠로 그리라고 하지만 001 기록에 맞바람 구간 목록이 없다(006·001이 구간 목록을 추가하기 전까지 맞바람 띠는 그리지 않음).
-6. Edge Cases의 "GPS 이상으로 버린 구간"을 001 `RoutePoint`로 표현할 수 없다(연속 점 시각 차 10초 초과를 끊긴 구간으로 그림).
-7. Edge Cases의 "서버가 찾은 멈춘 구간"은 006 FR-031(기기가 기록)과 다르고, 001 `Pause.kind`에 멈춤 값이 없다(008 research 13절과 같음).
-8. US5-5 "사진 접근 권한 거절"은 Photo Picker를 쓰면 권한 요청이 없다(선택기 사용 불가·취소를 같은 흐름으로 처리).
-9. FR-006 "저장 여부"에서 버리기를 고르면 기록을 지워야 하지만 001에 기록 삭제 API가 없다(12절).
-10. 006 FR-006은 달리는 중 GAP을, 009는 DEM GAP을 요구한다. 008·010·011이 같은 `gapSplits`를 보려면 종료 처리에서 DEM 값으로 확정해야 한다([contracts/gap-elevation.md](contracts/gap-elevation.md), 006 plan과 맞출 것).
-11. 인터벌 기록은 001에서 전체 `inRangeTimeRatio`가 null이고 통과는 007 FR-016이 정하는데, FR-008 맨 위 줄에 무엇을 보일지 정하지 않았다(맨 위는 통과 여부와 "빠른 구간 평균 달성률 N% · 기준 70%", 비율 줄 생략).
+1. 변동계수: 001 1.1.0 새 필드 `Report.splitPaceCv`(0~1)에 쓴다. `splitPaceVariationSecPerKm`는 deprecated로 남고 009는 쓰지 않는다(3절).
+2. 고칠 점·GAP 출처·DEM 고도: 001 1.1.0 `Report.improvement`·`Report.gapSource`(`DEM`/`DEVICE`/`NONE`)·`Report.elevationProfile`([data-model.md](data-model.md) 1·2절).
+3. XP 자리: spec FR-008 순서에 넣었다(판정 줄 같은 줄, [contracts/screen-slots.md](contracts/screen-slots.md)). 추천·인터벌·피로 자리와 "자세히 보기"(FR-012) 위치도 FR-008에 넣었다.
+4. 비교 대상 축하: spec Key Entities·FR-011을 011 누적 거리 이정표 참조로 고쳤다(11절).
+5. 맞바람 띠: 001 1.1.0 `Tracking.segments`의 `HEADWIND`로 그린다.
+6. 멈춘 구간: spec Edge Cases·FR-001을 "006이 기록한 멈춤(판정 제외) 구간"으로 고쳤다. `Tracking.segments`의 `STOPPED_EXCLUDED`를 읽고 `Pause.kind`에 새 값을 요청하지 않는다.
+7. FR-006 버리기: 서버 반영 전에만 지우고 반영 뒤에는 판정 없이 보관한다고 spec에 넣었다(12절).
+8. GAP: 계산식은 006 `GapCalculator` 하나, 확정 `gapSplits`의 writer는 009 `FinalizeRunResultUseCase` 하나다(6절).
+9. FR-017 "없음": 기본 문구 하나(`report.fix.none`)를 보인다고 spec에 넣었다(9절).
+
+남은 것(괄호 안이 임시 동작):
+
+1. Edge Cases의 "GPS 이상으로 버린 구간"은 `segments`의 `SIGNAL_LOST`로 그리고, 그 밖에 연속 점 시각 차가 10초를 넘으면 끊긴 구간으로 그린다.
+2. US5-5 "사진 접근 권한 거절"은 Photo Picker를 쓰면 권한 요청이 없다(선택기 사용 불가·취소를 같은 흐름으로 처리).
+3. 인터벌 기록은 001에서 전체 `inRangeTimeRatio`가 null이고 통과는 007 FR-016이 정하는데, FR-008 맨 위 줄에 무엇을 보일지 spec에 없다(맨 위는 통과 여부와 "빠른 구간 평균 달성률 N% · 기준 70%", 비율 줄 생략).

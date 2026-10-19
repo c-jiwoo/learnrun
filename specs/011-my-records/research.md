@@ -51,9 +51,9 @@
 
 ## 8. 기록 줄이기 예상값의 출처
 
-- **Decision**: **확인 필요(후속: 001/003)**. 001 `MeasurementResult`에 예상 기록 필드가 없다. 임시로 003이 `core/domain`에 두는 순수 함수 `RecordEstimator.estimate(comfortablePaceSecPerKm, targetDistanceMeters)`를 011이 같은 입력으로 호출해 화면에만 표시하고 저장하지 않는다. 측정 거리가 목표 거리 이상이면 예상값을 만들지 않는다.
-- **Rationale**: spec은 "003이 계산한 예상 기록"을 보여 주라고 한다. 같은 함수를 쓰면 003의 출발점 값과 어긋나지 않는다.
-- **Alternatives considered**: 011이 자체 공식을 두면 003과 값이 달라질 수 있다. 권장안은 001 `MeasurementResult`에 `estimatedTargetTimeMs?`를 minor로 추가하고 003이 저장하는 것이다. 추가되면 011은 저장값을 읽도록 바꾼다.
+- **Decision**: 001 계약 1.1.0의 `MeasurementResult.estimatedTargetTimeMs`를 읽는다. 003이 측정 때 계산해 저장하고, 011은 다시 계산하지 않는다. 값이 null이면(측정 거리가 목표 거리 이상, 필드 추가 전 기록) `RECORD_ESTIMATE` 점을 만들지 않는다.
+- **Rationale**: spec은 "003이 계산한 예상 기록"을 보여 주라고 한다. 저장값을 읽으면 003 결과 화면·사다리 출발점과 값이 항상 같고, 003 공식이 바뀌어도 과거 측정의 예상값이 바뀌지 않는다.
+- **Alternatives considered**: 011이 003의 `RecordEstimator.estimate`를 같은 입력으로 다시 호출하는 방식은 공식 버전이 바뀌면 과거 값이 달라지고 003과 계산 지점이 둘이 된다. 011 자체 공식은 003과 값이 달라질 수 있다.
 
 ## 9. 누적 거리 비교 대상
 
@@ -67,9 +67,9 @@
 
 ## 10. 누적 거리 이정표와 축하 1회
 
-- **Decision**: `distance_milestones(userId, targetKey)` unique. `RunRepository.finish`로 기록이 이 기기에 처음 완료 저장되는 트랜잭션 뒤 `MilestoneDetector`가 저장 전·후 누적 거리로 새로 넘은 대상을 찾아 행을 만든다. 009는 결과 화면에서 이 행을 읽고 축하한 뒤 `celebratedAt`을 채운다. 서버 전체 복원·cursor 동기화로 들어온 기록에서는 이정표를 만들지 않는다. 서버는 `(userId, targetKey)` 첫 행을 유지하고 `celebratedAt`은 null→값으로 한 번만 바꾼다.
+- **Decision**: `distance_milestones(userId, targetKey)` unique. 001 계약 1.1.0 `RunRepository`가 완료 저장 뒤 내는 `RunCompleted(runId, origin)` Flow를 011 `RunCompletedSubscriber`가 구독한다. origin이 `LOCAL_FINISH`(휴대폰에서 끝냄)·`WATCH_TRANSFER`(워치에서 넘어옴)일 때만 `MilestoneDetector`가 저장 전·후 누적 거리로 새로 넘은 대상을 찾아 행을 만든다. 009는 결과 화면에서 이 행을 읽고 축하한 뒤 `celebratedAt`을 채운다. 전체 복원(`SYNC_RESTORE`)·cursor 동기화로 들어온 기록에서는 이정표를 만들지 않는다. 서버는 `(userId, targetKey)` 첫 행을 유지하고 `celebratedAt`은 null→값으로 한 번만 바꾼다.
 - **Rationale**: FR-019의 재전송·재열람·지연 기록 중복 축하를 막는다. 재설치 뒤 복원된 과거 기록 때문에 옛 대상을 다시 축하하지 않는다. 워치 지연 기록은 휴대폰 도착이 "처음 저장"이므로 그 기록이 넘었으면 한 번 축하할 수 있다.
-- **Alternatives considered**: 009의 "비교 대상 축하 이력"을 따로 두면 같은 사실을 두 곳에 저장한다. 이 엔티티 하나를 009와 공유한다(spec 정합성 메모 참고). 이정표를 매번 누적 거리로 다시 계산하는 방식은 축하 여부를 보관할 곳이 없다.
+- **Alternatives considered**: 001 `RunRepository.finish` 안에 011 hook을 직접 넣는 방식은 001이 011을 알게 되고 워치 전송 경로를 따로 처리해야 한다. 009의 "비교 대상 축하 이력"을 따로 두면 같은 사실을 두 곳에 저장한다. 이 엔티티 하나를 009와 공유한다(spec 정합성 메모 참고). 이정표를 매번 누적 거리로 다시 계산하는 방식은 축하 여부를 보관할 곳이 없다.
 
 ## 11. 앨범 paging
 
@@ -79,7 +79,7 @@
 
 ## 12. "새 결과" 표시
 
-- **Decision**: Room 전용 `run_result_views(runId, firstViewedAt)`. 009 결과 화면이나 011 상세가 열리면 `ResultSeenRepository.markSeen(runId)`로 행을 만든다. 행이 없는 완료 기록에 "새 결과"를 붙인다. 서버 전체 복원으로 들어온 기록은 복원 트랜잭션에서 열람한 것으로 표시한다. 서버에 동기화하지 않는다.
+- **Decision**: Room 전용 `run_result_views(runId, firstViewedAt)`. 009 결과 화면이나 011 상세가 열리면 `ResultSeenRepository.markSeen(runId)`로 행을 만든다. 행이 없는 완료 기록에 "새 결과"를 붙인다. 서버 전체 복원으로 들어온 기록은 `RunCompletedSubscriber`가 `RunCompleted(origin = SYNC_RESTORE)`를 받아 `markSeen(runId, RESTORE)`로 열람한 것으로 표시한다. 서버에 동기화하지 않는다.
 - **Rationale**: 기기에서 보는 UI 상태라 서버 계약을 늘릴 이유가 없다. 복원 처리 덕분에 재설치 뒤 모든 기록에 "새 결과"가 붙지 않는다. 워치에서 넘어온 기록은 새 결과로 보인다.
 - **Alternatives considered**: 서버 동기화는 기기 간 표시를 맞출 수 있지만 MVP1은 휴대폰 한 대 사용이 기본이다. run 표에 열을 추가하면 001 계약 개정이 필요하다.
 
@@ -91,8 +91,8 @@
 
 ## 14. 그래프 라이브러리
 
-- **Decision**: 009와 같이 외부 라이브러리 없이 Compose Canvas로 그린다. 009가 만드는 `core/designsystem/chart`에 선(`LineChart`)·막대(`BarChart`) 컴포넌트를 더해 성장세 선, 요일별 막대, 1km 구간 막대, 체중 추이 선을 그린다. 축 서식·색 token·점 표시(출처별 marker, "예상" 점)·접근성 설명은 009의 `SyncedMetricCharts`와 같은 그리기 기반을 공유한다.
-- **Rationale**: 009가 공유 커서·시간 구간 띠 때문에 Canvas 직접 구현을 택했다. 같은 기반을 쓰면 결과 화면 그래프와 나의 기록 그래프가 같은 모양이고, 차트 의존성이 하나도 늘지 않는다. 011 그래프는 점 수가 적고(주·월 단위) 끌기 커서가 필요 없어 선·막대만 더하면 된다.
+- **Decision**: 외부 라이브러리 없이 Compose Canvas로 그린다. 선(`LineChart`)·막대(`BarChart`) 기본형은 011이 Foundational에서 `core/designsystem/chart`에 만들고 소유한다. 성장세 선, 요일별 막대, 1km 구간 막대, 체중 추이 선을 그리며 축 서식·색 token·점 표시(출처별 marker, "예상" 점)·null 점 생략·접근성 설명을 담는다. 009는 이 기본형을 재사용·확장해 공유 커서·시간 구간 띠가 있는 `SyncedMetricCharts`를 만든다.
+- **Rationale**: 011 그래프는 P1(US2 막대)부터 필요하므로 011이 먼저 만들어야 일정이 막히지 않는다. 같은 기본형을 쓰면 결과 화면 그래프와 나의 기록 그래프가 같은 모양이고, 차트 의존성이 하나도 늘지 않는다. 011 그래프는 점 수가 적고(주·월 단위) 끌기 커서가 필요 없어 기본형만으로 충분하고, 커서 동기화는 009 확장으로 둔다.
 - **Alternatives considered**: Vico 2.x는 선·막대·marker를 바로 쓸 수 있지만 009와 렌더러가 둘로 갈리고, 009의 여러 차트 커서 동기화에는 맞지 않는다. MPAndroidChart는 View 기반이라 Compose interop가 필요하고 유지보수가 멈춘 상태다.
 
 ## 15. 체중 기록 저장과 일별 대표값
@@ -103,9 +103,9 @@
 
 ## 16. 체중 입력 검증과 프로필 반영
 
-- **Decision**: 직접 입력은 30~200kg, 0.1kg 단위(초안, 002와 동일). HC 값은 30~200kg 범위만 검사하고 원래 정밀도로 저장한다. 저장 트랜잭션에서 `CurrentWeightPolicy`로 프로필 현재 체중 후보를 정한다. 전체 기록 중 `measuredAt` 최신 날짜의 일별 대표값이며, 그 값이 기존 프로필 값과 다를 때만 `ProfileRepository.patch(currentWeightKg)`를 outbox에 넣는다. 체중 기록 수정·삭제 UI는 spec에 없어 두지 않는다.
+- **Decision**: 직접 입력은 30~200kg, 0.1kg 단위(초안, 002와 동일). HC 값은 30~200kg 범위만 검사하고 원래 정밀도로 저장한다. 체중 쓰기의 원본은 `WeightRecordRepository` 하나다. 직접 입력은 `addManual(input, entryPoint)`로만 들어오고 entryPoint는 `ONBOARDING`(002 온보딩)·`GOAL_CHANGE`(002 목표 변경)·`RECORDS`(011 체중 화면)다. `core/data` 안의 Room 트랜잭션 하나에서 체중 기록 insert·outbox와 프로필 `currentWeightKg` 갱신을 함께 쓴다. `CurrentWeightPolicy`가 전체 기록 중 `measuredAt` 최신 날짜의 일별 대표값을 후보로 정하고, 그 값이 기존 프로필 값과 다를 때만 프로필을 바꾸고 profile patch를 outbox에 넣는다. 002·013은 프로필 체중을 직접 patch하지 않는다. 체중 기록 수정·삭제 UI는 spec에 없어 두지 않는다.
 - **Rationale**: FR-038과 013 FR-028(최신 체중, 같은 날 직접 입력 우선)을 한 함수로 처리해 011·013·002 경로가 같은 결과를 낸다. 과거 날짜 입력이 더 새 HC 값을 덮지 않는다.
-- **Alternatives considered**: 입력 경로마다 프로필을 따로 갱신하면 우선순위가 갈린다. 시작 당시 체중(001 snapshot)과 칼로리는 이 반영으로 바뀌지 않는다(FR-004).
+- **Alternatives considered**: 입력 경로마다 프로필을 따로 갱신하면 우선순위가 갈리고 체중 기록과 프로필이 어긋날 수 있다. 002가 프로필을 먼저 patch하고 체중 기록을 따로 쓰는 방식은 두 쓰기 사이에 실패하면 원본과 프로필이 달라진다. 시작 당시 체중(001 snapshot)과 칼로리는 이 반영으로 바뀌지 않는다(FR-004).
 
 ## 17. 주간 감량 속도 안내
 
@@ -127,7 +127,7 @@
 
 ## 20. 학습용 기록 — 수집 시점과 보충
 
-- **Decision**: 서버 run sync 트랜잭션에서 영역(start·tracking·report·judgement) 반영이 성공하면 `training_jobs`에 runId를 넣고, 1분 간격 worker가 처리한다. 수집 조건은 모두 참이어야 한다.
+- **Decision**: 001 계약 1.1.0 서버는 run sync 영역(start·tracking·report·judgement) 반영 뒤 `RunAreaApplied` `ApplicationEvent`를 발행한다. 011 `TrainingJobEnqueuer`가 이 이벤트를 커밋 뒤(`AFTER_COMMIT`) 받아 `training_jobs`에 runId를 넣고, 1분 간격 worker가 처리한다. 수집 조건은 모두 참이어야 한다.
   1. `start.trainingConsentId`가 있고, 그 동의가 지금도 유효(철회 없음, 현재 문구 버전, 재동의 필요 아님)
   2. `startedAt ≥ consent.agreedAt`
   3. 계정이 `ACTIVE`
@@ -139,13 +139,15 @@
 ## 21. 학습용 기록 — 담는 값
 
 - **Decision**: FR-029 항목을 `startConditions`, `outcome`, `signals`, `recommendation`, `environment`, `nextRun` JSONB로 나눠 저장한다. 날짜·시각은 담지 않고 `sequenceIndex`(가명 키 안 순번), `dayOfWeek`, `startHourLocal`, `daysSincePrevious`만 둔다. 음성 안내는 `phraseKey`만, 피로 신호는 종류·원인 코드·근거 수치만 담는다. 심박은 평균·최대·드리프트 요약(있을 때)만 담는다.
+  - 출처는 서버에 저장된 001 run 영역을 읽기만 한다: 005 체크인(`start.checkIn`의 pain·painAreas·fatigue), 006 GAP(`tracking.gapSplits`, 009가 확정하고 `gapSource` 표시)·날씨(`tracking.weather`)·음성 기록(`voiceLogs`), 008 피로(`fatigueSignals`, `fatigueEvaluation`), 009 추천 응답(report 영역). 항목별 매핑은 `TR_FIELD_MAP` 테스트로 고정한다.
 - **Rationale**: FR-030 금지 항목(식별자·닉네임·좌표·연락처·사진)을 DTO에 필드 자체가 없게 만든다. 001 research §7의 외부 전송 날짜 제외 규칙과 맞춘다. 학습에는 순서와 간격이면 충분하다.
 - **Alternatives considered**: 원본 run JSON 복사는 금지 항목이 섞일 위험이 크다. 심박 요약은 FR-029 목록에 없지만 US7.7·FR-039가 심박 보충을 말해 포함했다(spec 정합성 메모).
 
 ## 22. 학습용 기록 — 철회·보관·계정 삭제
 
 - **Decision**:
-  - 철회가 서버에 반영되면 같은 트랜잭션에서 해당 가명 링크에 `revokedAt`을 찍어 이후 생성·보충을 막는다. 1시간 간격 purge job이 `revokedAt`이 있는 링크의 학습용 기록·다음 기록 연결·대응표를 지운다. 기한은 서버 수신 후 24시간이다.
+  - 001 서버가 동의 철회·계정 삭제 커밋 뒤 발행하는 `ConsentWithdrawn`·`AccountDeletionRequested` `ApplicationEvent`를 011 `TrainingConsentListener`가 커밋 뒤(`AFTER_COMMIT`) 받는다. 수집 worker는 처리 때마다 동의·계정 상태를 다시 확인하므로 이벤트 처리 전에도 생성·보충은 막힌다.
+  - 철회 이벤트를 받으면 해당 가명 링크에 `revokedAt`을 찍어 이후 생성·보충을 막는다. 1시간 간격 purge job이 `revokedAt`이 있는 링크의 학습용 기록·다음 기록 연결·대응표를 지운다. 기한은 서버 수신 후 24시간이다.
   - 보관 기간은 생성 후 2년(DEC-011-08 확정). `expiresAt = createdAt + 2y`이고 보충으로 늘리지 않는다. 만료 기록은 purge하고 다른 기록의 `nextRun` 연결에서도 뺀다.
   - 계정 삭제 요청이 서버에 반영되면 즉시 생성을 멈추고, 001 purge(요청 + 30일)에 학습용 기록과 대응표를 포함한다. 철회와 겹치면 더 이른 기한을 쓴다.
   - 개별 원본 삭제는 학습용 기록을 지우지 않는다(동의가 유효할 때).
@@ -171,6 +173,6 @@
 | 철회 후 삭제 | 서버 수신 후 24시간, purge 1시간 간격 | spec 확정값, 주기는 설계값 |
 | 케이던스 유효 간격 | 10초 | 확인 필요(후속: 006) |
 | 1km 구간 허용 오차 | 0.5m | 확인 필요(후속: 006) |
-| 예상 기록 저장 | 003 함수 호출, 비저장 | 확인 필요(후속: 001/003) |
+| 예상 기록 저장 | 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`(003 저장, 011 읽기) | 확정 |
 | 학습 저장소 분리 수준 | 같은 인스턴스, schema·role 분리 | 확인 필요(후속: 001/011 법무) |
 | 목록 page·앨범 page | 30개, 16일 | 설계값 |

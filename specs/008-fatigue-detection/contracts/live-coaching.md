@@ -1,58 +1,88 @@
-# 008 달리는 중 계약 1.0.0
+# 008 달리는 중 계약 2.0.0
 
-006(기록·음성·메트로놈), 007(인터벌 조정), 009(기록 도전 추천 억제)가 008과 주고받는 값이다. 타입은 `core/domain/fatigue`에 둔 순수 Kotlin 공개 계약이며 아래 signature는 구현 코드가 아니다. 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 의존 방향과 오류 표현을 따른다.
+006(진행 중 달리기·음성·메트로놈), 007(인터벌 구간·조정), 009(종료 처리·기록 도전 추천 억제)와 008이 주고받는 값이다. 008이 006·007 인터페이스에 맞춘다. 008 쪽 타입은 `core/domain/fatigue`에 둔 순수 Kotlin 공개 계약이며 아래 signature는 구현 코드가 아니다. 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 의존 방향과 오류 표현을 따른다.
 
-## 006 → 008: 입력
+1.0.0에서 바뀐 점: 006이 008에 프레임·구간 경계를 밀어 주던 방식(`FatigueSession.onFrame`, `onIntervalBoundary`, `CoachOutputPort`)과 `firstKmOverload`를 없앴다. 008이 006·007 Flow를 구독하고, 음성은 006 `VoiceGuidance`로 요청한다.
 
-`FatigueSession.start(runId, context: FatigueContext)`, `onFrame(frame: LiveRunFrame)`, `onIntervalBoundary(interval: IntervalBoundary)`, `finish(): FatigueEvaluation`.
+## 006 → 008: 입력 (008이 구독)
 
-`LiveRunFrame`은 006이 5초마다 한 번 보낸다.
+| 006 인터페이스 | 008이 쓰는 값 |
+| --- | --- |
+| `RunSessionReader.events` | `Started` → 세션 시작, `Finished(runId)` → 세션 정리. `StoppedExcludedStarted/Ended`, `SignalLost/Recovered`, `Paused`/`Resumed`, `SamplesDropped`. |
+| `RunSessionReader.snapshot` | `runId`, `kind`, `mode`, `state`, `pauseKind`, `stopped`, `signalLost`, `cadenceSource`. |
+| `RunSessionReader.samples` | 1Hz `RunSample`. 006 [run-session.md](../../006-run-tracking-coach/contracts/run-session.md). `excluded`·`excludedReason`, `cadenceSpm`·`cadenceSource`, `heartRateBpm`, `policyTag`. 달리는 중 GAP은 샘플에 담긴 006 `liveGap`(기기 고도로 `GapCalculator`가 계산한 `gapPaceSecPerKm`)을 쓴다. |
 
-| 필드 | 타입 | 규칙 |
-| --- | --- | --- |
-| `at` | Instant | 프레임 시각. 단조 증가. |
-| `movingMs`, `distanceMeters` | Long, Meters | 출발부터 누적. |
-| `state` | `RUNNING` / `PAUSED_AUTO` / `PAUSED_MANUAL` / `STOPPED_EXCLUDED` | `STOPPED_EXCLUDED`는 자동 일시정지가 꺼졌을 때 006 FR-031이 찾은 멈춤. |
-| `newRoutePoints` | List<RoutePoint> | 직전 프레임 이후 점. 001 타입. |
-| `gapDistanceMeters?` | Meters | 직전 프레임 이후 GAP 환산 거리. 고도가 없으면 null. |
-| `newCadenceSamples` | List<CadenceSample> | 001 타입. 권한 거절이면 항상 빈 목록. |
-| `newHeartRateSamples` | List<HeartRateSample> | `WATCH_LIVE`만. 워치 없음이면 빈 목록. |
-| `cadencePermission` | `GRANTED` / `DENIED` / `NOT_AVAILABLE` | |
+`FatigueSession`은 위 값을 `LiveFrameAssembler`(008 Foundational)로 5초 `LiveRunFrame`으로 묶어 `FatigueEngine.step`에 넣는다. 006은 008을 위해 따로 프레임을 만들지 않는다.
 
-`IntervalBoundary(index, kind: WARMUP/FAST/RECOVERY/COOLDOWN, startedAt, endedAt?)`는 007이 구간을 바꿀 때 006을 거쳐 전달한다.
-
-## 008 → 006: 안내 요청
-
-`FatigueSession.requests: Flow<CoachingRequest>`.
+`LiveRunFrame`
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| `requestId` | Id | 멱등 키. |
-| `phraseKey`, `text` | String, String | `fatigue.cadence` / `fatigue.unstable` / `fatigue.overload` / `fatigue.walk` / `fatigue.stop`. 문구는 코치 규칙 원본 값. |
-| `priority` | `STOP` > `OVERLOAD` > `FATIGUE` > `WALK` | 006 큐는 007 전환 안내 다음, 006 페이스 안내 앞에 둔다(007 FR-013). |
-| `turnOnMetronome` | Boolean | `fatigue.cadence`만 true. 사용자가 이번 달리기에서 끈 경우 006은 켜지 않고 제안만 한다(006 FR-028). |
-| `triggerSignalId` | Id | |
-| `deadlineAt` | Instant | 신호 시각 + 10초. 이 시각까지 재생을 시작하지 못하면 006은 버리고 `Dropped`를 돌려준다. |
+| `at` | Instant | 묶은 마지막 샘플 시각. 단조 증가. |
+| `movingMs`, `distanceMeters` | Long, Meters | 출발부터 누적. 마지막 샘플 값. |
+| `state` | `RUNNING` / `PAUSED` / `STOPPED_EXCLUDED` / `SIGNAL_LOST` | 샘플의 `excludedReason`(`PAUSED_MANUAL`·`PAUSED_AUTO`는 `PAUSED`)에서 얻는다. 5초 안에 여럿이면 판정에서 빼는 쪽을 따른다. 저장 기록 재생에서는 001 `pauses`와 `Tracking.segments`(`STOPPED_EXCLUDED`, `SIGNAL_LOST`, `APP_GAP`)로 같은 값을 만든다. |
+| `routeDeltaMeters` | Meters | 이 프레임 동안 늘어난 거리. `excluded=true` 샘플은 넣지 않는다. |
+| `gapDistanceMeters?` | Meters | 샘플마다 `liveGap.gapPaceSecPerKm`을 1초 동안의 GAP 거리(1000 ÷ gapPace)로 바꿔 더한 값. 기기 고도가 없어 `liveGap`이 null인 샘플이 있으면 null. |
+| `cadence` | List<(at, spm)> | `cadenceSource`가 출발 때와 같은 값만. 권한 거절이면 빈 목록. |
+| `heartRate` | List<(at, bpm)> | 휴대폰+워치 실시간 값(`WATCH_LIVE`). 워치 없음이면 빈 목록. |
+| `dropped` | Boolean | `SamplesDropped`로 빠진 샘플이 있으면 true. 그 프레임은 1분 창에서 빼고 지속 시간을 늘리지 않는다. |
 
-006은 `onSpoken(requestId, spokenAt)` 또는 `onDropped(requestId, reason)`로 결과를 돌려준다. 008은 `onSpoken`에서만 `VoiceLog`를 만들고, `onDropped`면 같은 원인을 다음 tick에 다시 평가한다. 90초 간격은 실제 발화 시각 기준이다.
+1분 창 페이스는 009 `MinutePaceSeries`(`core/domain/report`)를 그대로 쓴다. 008은 따로 1분 창 페이스를 계산하지 않고, 그 창 경계에 케이던스·심박 평균만 붙인다.
 
-"워치만" 기록은 `FatigueSession`을 만들지 않는다.
+## 007 → 008: 인터벌 구간 (008이 구독)
 
-## 008 → 006 RN-04: 처음 1km 과강도
+`IntervalSegmentsReader.current: StateFlow<ActiveSegment?>`(007 [interval-result.md](../../007-interval-running/contracts/interval-result.md)). `{index, kind, startedAt, targetPace}`가 바뀌면 엔진의 구간 상태를 바꾼다. 006은 구간 경계를 전달하지 않는다. 저장 기록 재생은 001 `intervals`의 `startedAt`·`endedAt`을 쓴다.
 
-`FatigueSession.firstKmOverload: StateFlow<Boolean>`. 이동 거리 1000m 전에 `OVERLOAD` 신호가 열리면 true. 006은 "처음 1km는 참아요" 대신 "처음부터 너무 빨라요, 늦춰요"를 쓰고 로그는 006이 남긴다. 이 경우 008은 같은 신호로 `fatigue.overload`를 따로 말하지 않는다.
+## 008 → 006: 음성·메트로놈 요청
 
-## 008 → 007·009: 신호 feed
+006 [voice-guidance.md](../../006-run-tracking-coach/contracts/voice-guidance.md)의 `VoiceGuidance.request(GuidanceRequest)`와 `MetronomeRequests.requestOn(FATIGUE, signalId)`를 그대로 부른다.
 
-`FatigueSignalFeed.observe(runId): StateFlow<SignalSnapshot>`.
+| `GuidanceRequest` 필드 | 008 값 |
+| --- | --- |
+| `phraseKey` | `fatigue.cadence` / `fatigue.unstable` / `fatigue.overload` / `fatigue.walk` / `fatigue.stop`. 문구는 `shared/coach/coach-rules.json` 원본. |
+| `source` | `FATIGUE`. 006 큐에서 007 전환 안내 다음, 006 페이스 안내 앞이다. 008 안의 멈춤 → 과강도 → 피로 → 걷기 권유 순서는 008이 한 tick에 하나만 요청해서 지킨다. |
+| `expiresAfterMs` | 신호 판정 시각 + 10초 − 요청 시각. 0 이하이면 요청하지 않는다. |
+| `triggerSignalId` | 해당 `FatigueSignal.id`. |
+| `metronomeRequested` | `fatigue.cadence`만 true. 이때 008은 먼저 `MetronomeRequests.requestOn(FATIGUE, signalId)`를 부른다. 결과가 `SuggestedOnly`(사용자가 끔)여도 같은 문구를 요청한다. |
+| `dedupeKey` | `fatigue:{phraseKey}`. |
 
-| 필드 | 타입 | 쓰는 곳 |
+결과는 `VoiceGuidance.results`에서 ticket으로 맞춘다.
+
+| 결과 | 008 동작 |
+| --- | --- |
+| `Spoken(ticket, at, text)` | 신호 `spoken=true`. 90초 간격과 3회 상한은 `at` 기준으로 센다. `VoiceLog`는 006이 남긴다(`Spoken`만 로그). |
+| `Skipped(EXPIRED / IN_CALL / FOCUS_DENIED / TTS_UNAVAILABLE)` | 발화로 세지 않는다. 신호가 열려 있으면 다음 tick에 다시 평가한다. |
+| `Skipped(VOICE_DISABLED)` | 발화로 세지 않고 이번 달리기에서 같은 신호로 다시 요청하지 않는다. 판정·기록은 그대로 한다. |
+| `Skipped(REPEAT_SUPPRESSED / NO_SESSION / UNKNOWN_PHRASE)` | 다시 요청하지 않는다. `UNKNOWN_PHRASE`는 테스트 실패로 본다. |
+
+처음 1km 과강도: 008은 거리와 관계없이 `fatigue.overload`를 요청한다. 거리 1km 전이면 006이 `pace.first_km_overload`("처음부터 너무 빨라요, 늦춰요")로 바꿔 재생하고 결과를 같은 ticket에 `Spoken`으로 돌려준다(006 FR-019, 008 FR-025). 008은 이 경우를 따로 처리하지 않는다.
+
+"워치만" 기록은 `FatigueSession`을 만들지 않으므로 이 요청이 없다.
+
+## 008 → 006·007·009: 신호
+
+`FatigueSignalSource`(`core/domain/fatigue`, 구현은 `feature/fatigue`의 `FatigueSignalFeed`).
+
+| 멤버 | 타입 | 쓰는 곳 |
 | --- | --- | --- |
-| `signals` | List<FatigueSignal> | 001 타입. 열린 신호 포함. |
-| `latestEvent` | `Opened(signal)` / `Closed(signal)` / null | 007: `FATIGUE` 열림 → 다음 빠른 구간 목표 20초/km 완화(007 FR-024), `OVERLOAD` 열림 → 10초 안에 회복 구간 전환(007 FR-025). |
-| `hasFatigueOrOverload` | Boolean | 009 RP-04: 달리기 중 한 번이라도 `FATIGUE`·`OVERLOAD`가 있었으면 true. 끝난 뒤에는 저장된 `fatigueSignals`로 같은 값을 계산한다. |
+| `events` | `SharedFlow<FatigueSignal>` | 신호가 열릴 때와 닫힐 때(`endedAt` 채움) 한 번씩 낸다. replay 0, buffer 16. 006 엔진이 구독해 `RunPolicy.onExternalSignal(state, signal)`로 넘긴다. 007은 직접 구독하지 않고 엔진이 넘긴 신호에서 `kind ∈ {FATIGUE, OVERLOAD}`를 id당 한 번 반영한다(007 FR-024·FR-025). |
+| `observe(runId)` | `StateFlow<SignalSnapshot>` | 늦게 구독한 쪽이 지금 상태를 읽는다. `signals`(열린 신호 포함), `hasFatigueOrOverload`(009 RP-04: 한 번이라도 `FATIGUE`·`OVERLOAD`가 있었으면 true). |
 
-feed는 프로세스 안 상태이며 저장 원본은 001 `RunRecord.fatigueSignals`다. 달리기가 끝나면 feed를 닫는다.
+`events`는 놓친 값을 다시 주지 않는다. 지금 상태가 필요하면 `observe`를 읽는다. 둘 다 프로세스 안 값이며 저장 원본은 001 `RunRecord.fatigueSignals`다. 달리는 중 열리고 닫힌 신호는 `FatigueSession`이 `RunRepository.appendTracking`으로 바로 쓴다. 끝난 뒤 009는 저장된 `fatigueSignals`로 같은 값을 계산한다.
+
+## 세션 수명
+
+- `FatigueSession`은 `RunSessionReader.events`의 `Started`에서 `FatigueContextLoader.load(runId)`로 `FatigueContext`(체크인, 직전 기록 체감 강도·직전 스테이지 통과, 경험, 생년)를 한 번 고정하고 시작한다.
+- `Finished(runId)`에서 `FatigueSession.finish()`는 구독을 끊고 메모리 상태만 정리한다. 열린 신호 닫기, `later*` 확정, `fatigueEvaluation` 저장은 하지 않는다.
+- 프로세스가 죽었다가 006이 복구하면 `FatigueSession`은 중간 저장된 기록을 재생해 엔진 상태를 되살린 뒤 이어서 구독한다.
+
+## 009 → 008: 마감
+
+`FatigueFinalizer.finish(runId): DomainResult<FatigueEvaluation>`(port는 `core/domain/fatigue`, 구현은 `feature/fatigue`). 009 `FinalizeRunResultUseCase`가 DEM GAP 확정 뒤 한 번 부른다([../../009-run-result-report/contracts/result-values.md](../../009-run-result-report/contracts/result-values.md)).
+
+- `mode=WATCH`이면 저장 기록을 재생해 신호를 만든다. 그 밖에는 달리는 중 저장된 신호를 그대로 두고 열린 신호를 `run.endedAt`으로 닫는다.
+- `later*` 근거 값, 미판정 사유, 디커플링·드리프트·과강도 누적을 계산해 `fatigueSignals`와 001 1.1.0 `Tracking.fatigueEvaluation`을 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Fatigue(fatigueSignals, fatigueEvaluation))` 한 번으로 쓴다. 001은 이 묶음을 종료 뒤 한 번만 받으므로 이미 저장됐으면 저장값을 돌려준다.
+- 같은 runId로 다시 부르면 저장된 값을 돌려주고 다시 쓰지 않는다.
 
 ## 변경 규칙
 

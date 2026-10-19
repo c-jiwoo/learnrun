@@ -1,4 +1,4 @@
-# 음성 안내·메트로놈 요청 계약 1.0.0
+# 음성 안내·메트로놈 요청 계약 1.1.0
 
 006이 음성 재생과 메트로놈을 혼자 맡는다. 003·007·008은 아래 인터페이스로 요청만 보내고 TTS·오디오 포커스를 직접 다루지 않는다. 인터페이스는 `core/domain/tracking`, 구현은 `feature/tracking/audio`에 있다.
 
@@ -13,7 +13,7 @@
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| phraseKey | String | `shared/coach/coach-rules.json`에 있는 키. 없는 키는 `Rejected(UNKNOWN_PHRASE)`. |
+| phraseKey | String | 각 spec이 001 `PhraseRegistry`에 등록한 키(문구 원본 `shared/coach/coach-rules.json`). 등록되지 않은 키는 `Rejected(UNKNOWN_PHRASE)`. |
 | args | Map<String, String> | 문구 자리 값(숫자·구간 길이). 조립한 문장이 001 `CoachPhraseRuleChecker`를 통과해야 한다. |
 | source | `TRACKING / ASSESSMENT / INTERVAL / FATIGUE` | 우선순위를 정한다. |
 | priority | Int? | 생략하면 source 기본값(아래 표). |
@@ -29,7 +29,7 @@
 
 ### 처음 1km 과강도 대체
 
-달리기 거리가 1km 미만이고 008이 `source=FATIGUE`, 신호 종류 `OVERLOAD` 요청을 보내면 006은 그 요청을 `pace.first_km_overload`("처음부터 너무 빨라요, 늦춰요")로 바꿔 한 번 재생하고 `triggerSignalId`를 유지한다(006 FR-019, 008 FR-025). 008은 따로 처리하지 않는다. 결과는 원래 ticket에 `Spoken`으로 돌아간다.
+008은 과강도 신호가 나면 거리와 관계없이 `source=FATIGUE`, `phraseKey=fatigue.overload` 요청을 보낸다. 달리기 거리가 1km 미만이면 006이 그 요청을 `pace.first_km_overload`("처음부터 너무 빨라요, 늦춰요")로 바꿔 한 번 재생하고 `triggerSignalId`를 유지한다(006 FR-019, 008 FR-025). 008은 처음 1km 여부를 따로 판단하지 않는다. 1km 이후에는 `fatigue.overload`를 그대로 재생한다. 결과는 원래 ticket에 `Spoken`으로 돌아간다.
 
 ### 재생 규칙
 

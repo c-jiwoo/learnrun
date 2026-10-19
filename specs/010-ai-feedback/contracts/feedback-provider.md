@@ -1,6 +1,6 @@
 # FeedbackProvider port 계약 1.0.0
 
-001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 서버 port `FeedbackProvider.generate(FeedbackInput): FeedbackResult`를 구체화한다. provider 중립 계약이며 GMS·fake·이후 교체 provider가 모두 같은 계약을 지킨다. 아래 signature는 구현 코드가 아닌 공개 계약이다.
+001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 서버 port `FeedbackProvider`를 구체화한다. 001 계약 1.1.0은 이 문서의 시그니처(`suspend generate(ProviderRequest): ProviderOutcome`)로 port를 선언만 하고(`server/src/main/kotlin/com/learnrun/feedback/port/FeedbackProvider.kt`), 구현(`GmsFeedbackProvider`·`FakeFeedbackProvider`), 동의 판정 `ConsentGate`, provider 선택 설정 키 `feedback.provider`는 010이 만든다. 001은 이 구현들을 만들지 않는다. provider 중립 계약이며 GMS·fake·이후 교체 provider가 모두 같은 계약을 지킨다. 아래 signature는 구현 코드가 아닌 공개 계약이다.
 
 ## 책임 경계
 

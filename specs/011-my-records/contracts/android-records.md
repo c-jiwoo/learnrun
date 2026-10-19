@@ -6,32 +6,33 @@
 
 | 인터페이스 | 주요 signature | 사용 spec·책임 |
 | --- | --- | --- |
-| `WeightRecordRepository` | `observeAll(): Flow<List<WeightRecord>>`, `observeDaily(range: LocalDateRange): Flow<List<DailyWeight>>`, `observeLatest(): Flow<WeightRecord?>`, `addManual(input: ManualWeightInput, entryPoint: WeightEntryPoint): DomainResult<WeightRecord>`, `upsertFromHealthConnect(items: List<HealthConnectWeight>): DomainResult<HcImportResult>` | 002(온보딩·목표 변경 입력), 011(직접 입력), 013(HC 읽기). 아래 "체중 기록 쓰기 규칙". |
+| `WeightRecordRepository` | `observeAll(): Flow<List<WeightRecord>>`, `observeDaily(range: LocalDateRange): Flow<List<DailyWeight>>`, `observeLatest(): Flow<WeightRecord?>`, `addManual(input: ManualWeightInput, entryPoint: WeightEntryPoint): DomainResult<WeightRecord>`, `upsertFromHealthConnect(items: List<HealthConnectWeight>): DomainResult<HcImportResult>` | 002(온보딩·목표 변경 입력), 011(직접 입력), 013(HC 읽기). 체중 쓰기의 유일한 원본. 011 Foundational에서 구현. 아래 "체중 기록 쓰기 규칙". |
 | `DistanceMilestoneRepository` | `observeForRun(runId: Id): Flow<List<MilestoneForRun>>`, `markCelebrated(runId: Id, targetKey: String): DomainResult<Unit>`, `observeCumulative(): Flow<CumulativeDistanceCard>`, `phrasesFor(totalMeters: Double, previousFirstKey: String?): List<ComparisonPhrase>` | 009(결과 화면 축하, 카드 비교 문구). 아래 "이정표·비교 문구 규칙". |
 | `ResultSeenRepository` | `markSeen(runId: Id, origin: ViewOrigin)`, `observeNewResultIds(): Flow<Set<Id>>` | 009 결과 화면 진입, 011 상세 진입. 001 복원 처리. |
 | `RecordsReadRepository` | `pagedList(): Flow<PagingData<RecordListItem>>`, `observeDetail(runId): Flow<RecordDetail?>`, `observeWeeklySummary(): Flow<WeeklySummary>`, `observeGrowth(axis: Axis?, targetDistanceMeters: Double?): Flow<GrowthView>`, `observeAlbumMonths(): Flow<List<YearMonth>>`, `observeAlbumPage(month: YearMonth, page: Int): Flow<AlbumPage>`, `observeWeightTrend(): Flow<WeightTrend>` | 011 화면 전용. 다른 feature는 쓰지 않는다. |
-| `MilestoneDetector` (pure) | `detect(before: Double, after: Double, catalog: ComparisonTargetCatalog, existing: Set<String>): List<String>` | 011 data가 run finish 뒤 호출. 009 테스트도 같은 함수로 기대값을 만든다. |
+| `MilestoneDetector` (pure) | `detect(before: Double, after: Double, catalog: ComparisonTargetCatalog, existing: Set<String>): List<String>` | 011 data가 `RunCompleted`(`LOCAL_FINISH`·`WATCH_TRANSFER`)를 받은 뒤 호출. 009 테스트도 같은 함수로 기대값을 만든다. |
 | `ComparisonPhraseFormatter` (pure) | `format(totalMeters: Double, target: ComparisonTarget): ComparisonPhrase` | 009 기록 카드 문구와 011 상단 카드가 같은 결과를 낸다. |
 
 ### 체중 기록 쓰기 규칙
 
 - `ManualWeightInput = {measuredAt: Instant, zoneId: ZoneId, weightKg: Double}`. 30~200kg·0.1kg 단위가 아니면 `Validation`을 돌려주고 저장하지 않는다.
+- `addManual`의 `entryPoint`는 `ONBOARDING`(002 온보딩), `GOAL_CHANGE`(002 목표 변경), `RECORDS`(011 체중 화면) 중 하나다. `HEALTH_CONNECT`를 넘기면 `Validation`이다. HC 값의 entryPoint는 `upsertFromHealthConnect`가 넣는다.
 - `HealthConnectWeight = {externalRecordId: String, measuredAt: Instant, zoneOffset: ZoneOffset?, weightKg: Double}`. 30~200kg 밖은 건너뛰고 `HcImportResult.skippedOutOfRange`로 센다. 같은 `externalRecordId`는 `skippedDuplicate`로 센다(013 FR-029·FR-030).
-- 저장 트랜잭션 안에서 Room insert + outbox 추가 + `CurrentWeightPolicy` 결과가 바뀌면 `ProfileRepository.patch(currentWeightKg)`까지 한 번에 처리한다. 호출하는 쪽(002·013)은 프로필 현재 체중을 따로 patch하지 않는다.
-- 002가 온보딩 중 계정·프로필이 아직 없으면 프로필 저장과 같은 트랜잭션에서 `addManual(..., ONBOARDING)`을 부른다.
+- 구현(`core/data`)이 Room 트랜잭션 하나에서 체중 기록 insert + outbox 추가 + `CurrentWeightPolicy` 결과가 바뀔 때 프로필 `currentWeightKg` 갱신과 profile patch outbox까지 한 번에 쓴다. 중간에 실패하면 모두 롤백한다. 호출하는 쪽(002·013)은 이 port만 부르고 프로필 현재 체중을 따로 patch하거나 트랜잭션을 열지 않는다.
+- 002 온보딩은 프로필을 만든 뒤 체중 단계에서 `addManual(..., ONBOARDING)`을, 목표 변경은 `addManual(..., GOAL_CHANGE)`를 부른다.
 - 이미 시작한 run의 체중·칼로리에는 영향이 없다.
 
 ### 이정표·비교 문구 규칙
 
 - `MilestoneForRun = {targetKey, targetName, distanceMeters, celebratedAt: Instant?}`. 009는 `celebratedAt == null`인 항목만 축하하고, 화면에 보여 준 직후 `markCelebrated`를 부른다. 여러 개면 무엇을 보여 줄지는 009가 정하되 보여 주지 않은 항목도 `markCelebrated`해서 다시 뜨지 않게 한다.
-- 이정표 행은 `RunRepository.finish`가 이 기기에서 run을 처음 완료 저장한 뒤 만들어진다. 서버 복원·cursor로 받은 run에는 생기지 않는다. 따라서 009가 결과 화면을 열 때 `observeForRun`이 빈 목록이면 축하하지 않는다.
+- 이정표 행은 011이 001 계약 1.1.0 `RunRepository`의 `RunCompleted(runId, origin)` Flow를 구독해, origin이 `LOCAL_FINISH`·`WATCH_TRANSFER`일 때만 만든다. `SYNC_RESTORE`(전체 복원)·cursor로 받은 run에는 생기지 않는다. 따라서 009가 결과 화면을 열 때 `observeForRun`이 빈 목록이면 축하하지 않는다.
 - `phrasesFor`는 최대 2개를 돌려준다. `previousFirstKey`를 넘기면 후보가 2개 이상일 때 그 대상을 첫 자리에 두지 않는다. 누적 0이면 빈 목록이며 화면이 "첫 달리기를 하면 비교가 시작돼요"를 쓴다.
 - 009 기록 카드의 "비교 문구 넣기"는 카드 만들 때의 `observeCumulative()` 값으로 문구를 고정해 카드에 저장한다. 카드 재열람 때 다시 고르지 않는 것은 009 소유다.
 
 ### "새 결과" 규칙
 
 - 009 결과 화면이 열리면 `markSeen(runId, RESULT_SCREEN)`, 011 상세가 열리면 `markSeen(runId, RECORD_DETAIL)`. 이미 있으면 무시한다.
-- 001 전체 복원(cursor 없는 `GET /me/runs`) 결과를 Room에 반영하는 트랜잭션에서 `RESTORE`로 함께 넣는다. 이 호출은 001 `RunSyncAdapter`가 한다.
+- 001 전체 복원(cursor 없는 `GET /me/runs`)으로 들어온 run은 001이 `RunCompleted(origin = SYNC_RESTORE)`를 내고, 011 `RunCompletedSubscriber`가 이를 받아 `markSeen(runId, RESTORE)`를 부른다. 001은 011 port를 직접 부르지 않는다.
 
 ## 011이 의존하는 port
 
@@ -44,11 +45,18 @@
 | 지표 그래프 화면 destination (`ReportGraphDestination(runId)`) | 009 | 상세 "그래프 보기". |
 | 체감 강도 후속 수정 (`updatePerceivedExertion(runId, value)`) | 009 | 상세 입력. report 영역 보충만 하고 판정·승급·사다리 선택을 바꾸지 않는다. 측정이면 003 흐름 이어 가기 신호를 돌려준다. |
 | 측정 결과의 미완료 사다리 선택 이어 가기 destination | 003 | 상세·빈 화면 안내. |
-| 기록 줄이기 예상 기록 계산 (`RecordEstimator.estimate`) | 003 | 예상 점 표시(research §8). |
+| 기록 줄이기 예상 기록 (`MeasurementResult.estimatedTargetTimeMs`, 001 계약 1.1.0) | 003이 측정 때 저장 | 예상 점 표시. 011은 다시 계산하지 않는다(research §8). |
 | run별 피드백 상태·문장 (`FeedbackRepository.observe(runId)`) | 010 | 상세 표시. `request`는 부르지 않는다. |
 | 누적 XP·현재/최고 연속 기록, run별 적립 내역 | 012 | 상단 카드·상세. 조회만 한다. |
 | HC 체중 읽기 트리거 | 013 | 013이 앱 진입 때 읽고 `upsertFromHealthConnect`를 부른다. |
 | 001 run·측정·사다리 이력·동의 | 001 | `RunRepository`, `StageRepository`, `ProfileRepository`, `ConsentRepository`를 그대로 읽는다. |
+| 완료 이벤트 `RunCompleted(runId, origin = LOCAL_FINISH / SYNC_RESTORE / WATCH_TRANSFER)` Flow | 001(계약 1.1.0) | 이정표 생성과 복원 열람 표시. |
+| 서버 `RunAreaApplied`, `ConsentWithdrawn`, `AccountDeletionRequested` Spring `ApplicationEvent`(커밋 뒤 처리) | 001(계약 1.1.0) | 서버 학습용 기록 작업 등록과 철회·삭제 기한 설정. |
+| 학습용 기록 출처(FR-029) | 005·006·008·009 | 서버에 저장된 run 영역을 읽기만 한다: 005 체크인(`start.checkIn`), 006 GAP(`tracking.gapSplits`)·날씨(`tracking.weather`)·음성 기록(`voiceLogs`), 008 피로(`fatigueSignals`, `fatigueEvaluation`), 009 추천 응답. |
+
+## 011이 제공하는 그래프 기본형
+
+`core/designsystem/chart`의 `LineChart`·`BarChart`는 011이 만들고 소유한다. 계열 key별 선 끊기, 선 없는 점 계열, 점별 marker, null 점 생략, 막대 0 값, 접근성 설명을 지원한다. 009는 이를 재사용·확장해 `SyncedMetricCharts`를 만들고, 기본형 API를 바꿀 때는 011과 함께 고친다.
 
 ## 화면 진입점
 

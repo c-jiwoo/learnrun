@@ -83,12 +83,13 @@
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| runId | Id | `feedback_results` 행이 `GENERATED`일 때만 만든다. |
-| shownOnResultAt | Instant? | 결과 화면에서 문장이 처음 보인 시각. 한 번 쓰면 바꾸지 않는다. |
+| runId | Id | 동의 상태 run의 AI 자리가 결과 화면에 처음 들어올 때 만든다. `ConsentOff`·무효 측정(`NOT_APPLICABLE`)이면 만들지 않는다. |
+| resultOpenedAt | Instant? | AI 자리가 결과 화면에 처음 들어온 시각. SC-001 측정 시작점. 한 번 쓰면 바꾸지 않는다. |
+| shownOnResultAt | Instant? | 결과 화면에서 문장이 처음 보인 시각. `GENERATED`일 때만. 한 번 쓰면 바꾸지 않는다. |
 | helpfulAt | Instant? | "도움이 됐어요"를 누른 시각. null → 값 한 번만. |
 | mutationId | Id | 001 outbox 멱등 키. |
 
-서버 병합: 필드별로 처음 들어온 non-null 값을 유지한다. `helpfulAt`이 있는데 `shownOnResultAt`이 없으면 011 상세에서 누른 것이 아니므로(버튼은 009 자리에만 있다) 422로 거절한다.
+서버 병합: 필드별로 처음 들어온 non-null 값을 유지한다. 서버에 요청 행이 아직 없으면 409 `FEEDBACK_NOT_READY`로 거절해 outbox가 다시 보낸다. `shownOnResultAt`·`helpfulAt`은 결과가 `GENERATED`일 때만 받는다(아니면 422 `NOT_GENERATED`). `helpfulAt`이 있는데 `shownOnResultAt`이 없으면 버튼은 009 자리에만 있으므로 422 `NOT_SHOWN_ON_RESULT`로 거절한다.
 
 ## 4. 품질 점검 표본 — FeedbackReviewSample / FeedbackReviewItem
 
@@ -108,7 +109,7 @@
 
 ## 001 엔티티와의 관계
 
-- RunRecord(001 5·6절): `start.aiConsentId`, `start.kind`, `start.selectedStageNumber`, `goalSnapshot`, `tracking`의 구간·케이던스·거리·이동 시간, `report`의 비율·통과·체감·고칠 점·추천, `fatigueSignals`를 읽기만 한다.
+- RunRecord(001 5·6절, 계약 1.1.0): `start.aiConsentId`, `start.kind`, `start.selectedStageNumber`, `goalSnapshot`(측정이면 `goal` null), `tracking`의 구간·케이던스·거리·이동 시간·`fatigueEvaluation`(심박 드리프트·과강도 누적), `report`의 비율·통과·체감·`improvement`(고칠 점 종류·근거 숫자)·추천, `checkIn.painAreas`, `fatigueSignals`를 읽기만 한다. 선택 필드가 null이면 대응하는 입력 필드도 null이다.
 - ConsentRecord(001 14절): `ConsentGate`가 이력과 effective 상태를 읽는다. 010은 동의 행을 쓰지 않는다.
 - CoachCharacterRules(001 15절): 검사 규칙 원본. 결과에 `coachRulesVersion`을 남긴다.
 - 계정 삭제(001 FR-004): 010의 모든 표를 001 삭제 절차에 포함한다. 표본 항목은 계정 식별자가 없지만 링크를 통해 함께 지운다.

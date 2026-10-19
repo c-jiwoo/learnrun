@@ -21,7 +21,7 @@
 
 전이: (없음) → `PROVISIONAL`(앱, 판정 확정 직후) → `CONFIRMED`(서버 행 수신). 서버 행이 먼저 오면 바로 CONFIRMED. 값이 다르면 서버 값으로 바꾼다. 확정 뒤에는 바뀌지 않는다.
 
-생성 조건은 [research.md](research.md) R2 표를 따른다. 판정 `PENDING`, `stageRunRecognized != true`(측정 제외), 측정의 `endReason ∈ {APP_EXIT, PERMISSION_REVOKED}`이면 만들지 않는다.
+생성 조건은 [research.md](research.md) R2 표를 따른다. 판정 `PENDING`, `tracking.completed != true`(001 계약 1.1.0, 측정 제외), 측정의 `endReason ∈ {APP_EXIT, PERMISSION_REVOKED}`이면 만들지 않는다. 004 `stageRunRecognized`는 조건에 쓰지 않는다.
 
 누적 XP = 사용자의 `xp_awards.amount` 합. 별도 합계 열을 두지 않고 Room 조회 시 합산한다(FR-005, 011 상단).
 
@@ -99,13 +99,13 @@ PendingIntent requestCode는 계정당 하나로 고정해 중복 예약을 막�
 
 ## 6. 발송 기록 — ReminderLog
 
-저장: 앱 Room `reminder_logs` + outbox, PostgreSQL `reminder_logs`(append-only). PK `(userId, deviceId, localDate)`.
+저장: 앱 Room `reminder_logs` + outbox, PostgreSQL `reminder_logs`(append-only). PK `(userId, deviceId, localDate, firedAt)`. 알람이 울릴 때마다 한 행이며 같은 날 여러 행이 있을 수 있다(두 번째 행은 보통 `SKIPPED_ALREADY_SENT`). 같은 PK를 다시 받으면 무시한다.
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| userId, deviceId, localDate | Id, Id, LocalDate | 알람이 울린 날짜(현재 시간대). 하루 한 행. |
-| scheduledFor, firedAt, postedAt | Instant, Instant, Instant? | postedAt은 SENT일 때만. |
-| outcome | `SENT/SKIPPED_NOT_ACTIVE/MISSED_LATE/SKIPPED_NO_PERMISSION/SKIPPED_NO_STAGE/SKIPPED_ALREADY_SENT/SKIPPED_RAN_TODAY/SKIPPED_WEEK_DONE` | research R10 순서의 첫 사유. |
+| userId, deviceId, localDate | Id, Id, LocalDate | 알람이 울린 날짜(현재 시간대). |
+| scheduledFor, firedAt, postedAt | Instant, Instant, Instant? | firedAt은 receiver가 실행된 시각이며 PK에 들어간다. postedAt은 SENT일 때만. |
+| outcome | `SENT/SKIPPED_NOT_ACTIVE/SKIPPED_NOT_SELECTED_DAY/MISSED_LATE/SKIPPED_NO_PERMISSION/SKIPPED_NO_STAGE/SKIPPED_ALREADY_SENT/SKIPPED_RAN_TODAY/SKIPPED_WEEK_DONE` | research R10 순서의 첫 사유. |
 | runKindShown | `MAINTENANCE/CHALLENGE/INTERVAL`? | SENT일 때 문구의 종류. |
 | lookbackIncluded | Boolean | 돌아보기를 붙였는지. |
 | exact | Boolean | 정확한 알람 경로였는지(SC-003 구분). |
@@ -136,7 +136,7 @@ PendingIntent requestCode는 계정당 하나로 고정해 중복 예약을 막�
 
 ## 001·004와의 관계
 
-- 읽기: RunRecord `start.kind`·`start.localDate`·`start.belongingWeek`·`distanceMeters`·`movingMs`, Judgement `status`·`promotionApplied`·`stageRunRecognized`, MeasurementResult `endReason`, UserProfile `weeklyFrequency`·`notificationTime`·`notificationDays`, GoalChangeReservation(주간 빈도 이력), LadderReservation `appliedWeek`, StageState 존재 여부, PermissionState `notification`.
+- 읽기: RunRecord `start.kind`·`start.localDate`·`start.belongingWeek`·`distanceMeters`·`movingMs`·`tracking.completed`(001 계약 1.1.0), Judgement `status`·`promotionApplied`, MeasurementResult `endReason`, 로그인 응답 `accountHint`(001 계약 1.1.0), UserProfile `weeklyFrequency`·`notificationTime`·`notificationDays`, GoalChangeReservation(주간 빈도 이력), LadderReservation `appliedWeek`, StageState 존재 여부, PermissionState `notification`.
 - 004 계산 결과(주간 완료 수·인정 run 목록·다음 기본 종류)는 004 port로 읽고 012가 다시 계산하지 않는다.
 - 쓰기: 001 profile의 알림 시간·요일은 012 설정 저장 트랜잭션에서만 함께 쓴다. 그 밖의 001 엔티티는 쓰지 않는다.
 - 계정 삭제(001 FR-004): 012의 모든 표를 삭제 절차에 포함하고 알람·token을 정리한다.

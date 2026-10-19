@@ -60,6 +60,7 @@ paths:
     get:
       operationId: getNotificationSettings
       summary: 알림 켜짐·시간·요일·알림 기기 조회
+      description: 저장한 적이 없으면(온보딩 알림 단계를 건너뜀) 기본값 enabled=false, 시간 null, 요일 빈 목록, revision 0을 돌려준다.
       responses:
         '200': {description: 현재 설정, content: {application/json: {schema: {$ref: '#/components/schemas/NotificationSettings'}}}}
         default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
@@ -79,7 +80,7 @@ paths:
     post:
       operationId: syncReminderLogs
       summary: 기기의 알림 발송 기록 append
-      description: (userId, deviceId, localDate) 기준 멱등. SENT면 notification_settings.lastSentOn을 max로 갱신한다.
+      description: (userId, deviceId, localDate, firedAt) 기준 멱등 append. 같은 날 알람이 여러 번 울리면 행도 여러 개다. SENT면 notification_settings.lastSentOn을 max로 갱신한다.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ReminderLogBatch'}}}}
       responses:
         '200': {description: 반영 완료, content: {application/json: {schema: {$ref: '#/components/schemas/ReminderLogBatchResult'}}}}
@@ -217,7 +218,7 @@ components:
         scheduledFor: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
         firedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
         postedAt: {type: [string, 'null'], format: date-time}
-        outcome: {type: string, enum: [SENT, SKIPPED_NOT_ACTIVE, MISSED_LATE, SKIPPED_NO_PERMISSION, SKIPPED_NO_STAGE, SKIPPED_ALREADY_SENT, SKIPPED_RAN_TODAY, SKIPPED_WEEK_DONE]}
+        outcome: {type: string, enum: [SENT, SKIPPED_NOT_ACTIVE, SKIPPED_NOT_SELECTED_DAY, MISSED_LATE, SKIPPED_NO_PERMISSION, SKIPPED_NO_STAGE, SKIPPED_ALREADY_SENT, SKIPPED_RAN_TODAY, SKIPPED_WEEK_DONE]}
         runKindShown: {type: [string, 'null'], enum: [MAINTENANCE, CHALLENGE, INTERVAL, null]}
         lookbackIncluded: {type: boolean}
         exact: {type: boolean}

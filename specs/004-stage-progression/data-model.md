@@ -83,9 +83,9 @@
 | 주 전환(월요일 평가) | weeklyCompletedRuns = 이번 주 guide의 completedRuns(보통 0), belongingWeek = 이번 주. current는 그대로(FR-005) |
 | 판정 반영: 인정 | run의 belongingWeek가 이번 주면 weeklyCompletedRuns 갱신 |
 | 판정 반영: 승급 | 조건(같은 ladderId, PASSED, challengeStageNumber > current)이면 current = challengeStageNumber, reachedAt = finalizedAt, goals·targetPace = `stepAt(current)`. 조건이 안 맞으면 변경 없음(FR-031) |
-| 사다리 교체 | ladderId·firstStageNumber·firstStageGoal = 새 사다리, current = firstStageNumber, reachedAt = appliedAt, goals = `stepAt(current)`. 재측정이면 assessmentId 갱신 |
+| 사다리 교체 | ladderId·firstStageNumber·firstStageGoal = 새 사다리, current = firstStageNumber, reachedAt = appliedAt, goals = `stepAt(current)`. 재측정이면 assessmentId 갱신. 재측정 교체는 스테이지 달리기 출발과 워치만 전달의 `prepareStart`에서 적용한다 |
 
-최고 단계에서 `challengeGoal`은 `maintenanceGoal`과 같은 값을 넣는다(research §12). current는 어떤 이벤트에서도 줄지 않는다. 사다리 교체는 번호가 current + 1이므로 역시 줄지 않는다.
+최고 단계에서 `challengeGoal`은 null이다(001 계약 1.1.0, FR-010). current는 어떤 이벤트에서도 줄지 않는다. 사다리 교체는 번호가 current + 1이므로 역시 줄지 않는다.
 
 ## 4. 달리기별 선택 (값 타입, 저장 안 함)
 
@@ -120,7 +120,7 @@ INTERVAL을 고른 상태에서 CHALLENGE로 바꾸면 인터벌 선택과 구�
 | --- | --- |
 | judgementStatus | research §4 표. 최종 상태는 되돌리지 않는다 |
 | finalizedAt | 최종 상태로 바꾼 로컬 시각(Clock) |
-| stageRunRecognized | 측정 false, 그 외 `CompletionRule` 결과 |
+| stageRunRecognized | 측정 false, 그 외 `CompletionRule` 결과. `CompletionRule`은 001 계약 1.1.0 `Tracking.completed`(006이 씀)를 읽고 값이 없을 때만 계산한다. 004는 `completed`를 쓰지 않는다 |
 | promotionApplied | 이번 판정으로 StageState.current가 실제로 올랐을 때만 true. false → true 한 번 |
 
 판정·StageState·guide 갱신과 outbox 추가는 한 Room 트랜잭션이다. 이미 최종 상태인 run은 다시 처리하지 않는다(멱등, FR-026). sync 순서는 사다리 → foundation(stage·예약·이력) → runs(judgement) → weekly guides다.
@@ -142,4 +142,5 @@ INTERVAL을 고른 상태에서 CHALLENGE로 바꾸면 인터벌 선택과 구�
 | 인터벌은 kind = MAINTENANCE 자리에서만, CHALLENGE와 동시 불가 | FR-023 |
 | 측정 run은 guide·승급에서 제외 | FR-017 |
 | 승급 조건: CHALLENGE + 완료 + report.passed + 같은 사다리 + 대상 > current | FR-011, FR-012, FR-021, FR-031 |
+| 교체 뒤 늦게 온 이전 사다리 기록도 `Tracking.completed`는 그대로 둔다 | FR-016 |
 | 주 경계 = 사용자 시간대 월요일 0시, 소속 주는 시작 시각 | FR-027 |

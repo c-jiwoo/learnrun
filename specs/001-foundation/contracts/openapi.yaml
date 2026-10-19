@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Learn Run 001 공통 API
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     FOUNDATION 계약. 업무 검증은 ../data-model.md를 함께 따른다. JSON camelCase,
     UTC RFC3339, UUID. me 경로는 JWT subject 계정에만 접근한다. 로컬 외에는 TLS 필수.
@@ -9,6 +9,10 @@ info:
     409 revision/멱등 충돌, 410 cursor 만료, 422 업무 규칙 위반, 429 요청 제한,
     503 일시 장애. 오류에 token·건강 수치·개인정보를 넣지 않는다.
     GMS·FCM은 후속 spec의 API다. 서버 sample endpoint는 두지 않는다.
+    1.1.0(2026-10-19)은 선택 필드만 더한 minor 개정이다. 기존 schema·필드는 지우거나
+    이름을 바꾸지 않고, 대체되는 필드는 deprecated로 남긴다(research 11절).
+    서버는 contractVersion 1.0.0·1.1.0 payload를 모두 받고, 1.0.0 payload에 없는 새 필드는
+    null·빈 목록으로 읽는다.
 servers:
   - url: http://localhost:8080/api/v1
     description: 로컬 개발
@@ -246,6 +250,12 @@ components:
         tokenType: {type: string, const: Bearer}
         expiresIn: {type: integer, minimum: 1}
         userId: {$ref: '#/components/schemas/Id'}
+        accountHint:
+          type: string
+          pattern: '^[0-9a-f]{16}$'
+          description: >-
+            1.1.0. 계정마다 서버가 만든 무작위 값의 SHA-256 앞 16자(hex). 계정 식별자를 대신하지 않는다.
+            012 ACCOUNT_DELETED FCM 메시지의 accountHint와 대조하는 데만 쓴다.
     RefreshRequest:
       type: object
       additionalProperties: false
@@ -278,7 +288,10 @@ components:
       type: object
       additionalProperties: false
       required: [axis]
-      description: 축에 맞는 필드만 채운다. RECORD는 거리·목표 시간, WEIGHT는 목표 체중·기간이 필수다. profile 목표 전체는 선택이다.
+      description: >-
+        축에 맞는 필드만 채운다. 1.1.0부터 RECORD는 distanceMeters만 필수이고 targetTimeMs는 선택,
+        WEIGHT는 targetWeightKg·periodWeeks가 각각 선택이다. DURATION·DISTANCE는 해당 값 하나를 채운다.
+        profile 목표 전체는 선택이다.
       properties:
         axis: {$ref: '#/components/schemas/Axis'}
         durationMs: {type: integer, minimum: 1}
@@ -307,7 +320,7 @@ components:
         currentWeightKg: {type: [number, 'null'], exclusiveMinimum: 0}
         birthYear: {type: [integer, 'null'], minimum: 1}
         defaultRunMode: {type: string, enum: [PHONE, PHONE_WATCH, WATCH]}
-        defaultPhonePosition: {type: string, enum: [POCKET, ARMBAND, HAND]}
+        defaultPhonePosition: {type: [string, 'null'], enum: [POCKET, ARMBAND, HAND, null], description: 1.1.0부터 nullable. 첫 사용자는 null이고 출발에 성공하면 005가 채운다.}
         autoPause: {type: boolean}
         notificationTime: {type: [string, 'null'], pattern: '^\d{2}:\d{2}:\d{2}$'}
         notificationDays: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 7}}
@@ -389,9 +402,15 @@ components:
     CheckIn:
       type: object
       required: [pain, painArea, fatigue, recordedAt]
+      description: 1.1.0부터 통증 부위는 painAreas에 쓴다. 1.0.0 payload의 painArea는 한 항목짜리 painAreas로 읽는다.
       properties:
         pain: {type: boolean}
-        painArea: {type: [string, 'null']}
+        painArea: {type: [string, 'null'], deprecated: true, description: 1.0.0 단일 부위. 1.1.0을 쓰는 쪽은 null로 보내고 painAreas를 쓴다.}
+        painAreas:
+          type: array
+          uniqueItems: true
+          items: {type: string}
+          description: 1.1.0. 005 PainArea 코드 목록. pain=false면 빈 목록이다.
         fatigue: {type: integer, minimum: 1, maximum: 5}
         recordedAt: {$ref: '#/components/schemas/Instant'}
     RunStart:
@@ -424,13 +443,14 @@ components:
         checkIn: {anyOf: [{$ref: '#/components/schemas/CheckIn'}, {type: 'null'}]}
         aiConsentId: {type: [string, 'null'], format: uuid}
         trainingConsentId: {type: [string, 'null'], format: uuid}
+        autoPause: {type: boolean, description: 1.1.0. 출발 당시 자동 일시정지 켜짐 여부(005). 1.0.0 payload에는 없다.}
     GoalSnapshot:
       type: object
       required: [kind, goal, ladderId, stageNumber, assessmentConfiguration, safetyLimitMs]
-      description: STAGE는 ladderId·stageNumber, ASSESSMENT는 configuration·safetyLimitMs 필수. 비해당은 null.
+      description: STAGE는 ladderId·stageNumber·goal, ASSESSMENT는 configuration·safetyLimitMs 필수. 비해당은 null. 1.1.0부터 측정처럼 목표가 없는 달리기는 goal=null이다.
       properties:
         kind: {type: string, enum: [STAGE, ASSESSMENT]}
-        goal: {$ref: '#/components/schemas/Goal'}
+        goal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
         ladderId: {type: [string, 'null'], format: uuid}
         stageNumber: {type: [integer, 'null'], minimum: 1}
         assessmentConfiguration: {type: [string, 'null'], enum: [WALK_RUN, COMFORTABLE, null]}
@@ -439,7 +459,12 @@ components:
       type: object
       additionalProperties: false
       required: [endedAt, elapsedMs, movingMs, maxContinuousMovingMs, durationGoalAchieved, distanceMeters, averagePaceSecPerKm, routePoints, splits, gapSplits, cadenceSamples, stepCount, pauses, weather, heartRateSamples, fatigueSignals, voiceLogs, intervals, trackingEndReason]
-      description: 영역의 현재 snapshot. movingMs <= elapsedMs. sample seq 중복·시각 역전 금지. 다른 영역은 수정하지 않는다.
+      description: >-
+        영역의 현재 snapshot. movingMs <= elapsedMs. sample seq 중복·시각 역전 금지. 다른 영역은 수정하지 않는다.
+        진행 중(endedAt=null) run의 tracking mutation은 클라이언트 SyncCoordinator가 보내지 않는다.
+        1.1.0 선택 필드(segments~fatigueEvaluation)가 없으면 null·빈 목록으로 읽는다.
+        1.1.0 종료(endedAt 있음) 뒤에는 보충 묶음 gapSplits(009, gapSource는 Report에 저장)와
+        fatigueSignals+fatigueEvaluation(008)만 묶음별로 한 번 바꿀 수 있다. 두 번째 변경과 묶음 밖 필드 변경은 409다.
       properties:
         endedAt: {type: [string, 'null'], format: date-time}
         elapsedMs: {type: integer, minimum: 0}
@@ -459,7 +484,87 @@ components:
         fatigueSignals: {type: array, items: {$ref: '#/components/schemas/FatigueSignal'}}
         voiceLogs: {type: array, items: {$ref: '#/components/schemas/VoiceLog'}}
         intervals: {type: [array, 'null'], items: {$ref: '#/components/schemas/Interval'}}
-        trackingEndReason: {type: [string, 'null']}
+        trackingEndReason:
+          type: [string, 'null']
+          enum: [USER, GOAL, SAFETY_LIMIT, STOP, APP_EXIT, PERMISSION_REVOKED, LOCATION_OFF, START_FAILED, null]
+          description: 1.1.0에서 코드 목록을 고정했다(006). 진행 중이면 null.
+        segments:
+          type: array
+          items: {$ref: '#/components/schemas/TrackSegment'}
+          description: 1.1.0. 신호 끊김·멈춤(판정 제외)·맞바람·앱 공백 구간. 006만 쓰고 008·009는 읽기만 한다. 일시정지는 pauses에 둔다.
+        completed: {type: [boolean, 'null'], description: 1.1.0. 006 FR-039 축별 완료 여부(인터벌은 007 기준). 측정은 null. 종료 뒤 바뀌지 않는다.}
+        goalCompletedAt: {type: [string, 'null'], format: date-time, description: 1.1.0. 그 달리기의 목표를 처음 채운 시각.}
+        cadenceValid: {type: [boolean, 'null'], description: 1.1.0. 케이던스를 판정에 쓸 수 있는지. 권한 거절·결측이면 false.}
+        trackingRuleVersion: {type: [string, 'null'], description: 1.1.0. 006 추적 규칙(GAP·멈춤 감지 포함) 버전.}
+        intervalSummary:
+          anyOf: [{$ref: '#/components/schemas/IntervalSummary'}, {type: 'null'}]
+          description: 1.1.0. 인터벌 달리기 요약(007). 인터벌이 아니면 null.
+        fatigueEvaluation:
+          anyOf: [{$ref: '#/components/schemas/FatigueEvaluation'}, {type: 'null'}]
+          description: 1.1.0. 피로 판정 요약(008). 판정 전이면 null.
+    TrackSegment:
+      type: object
+      required: [seq, kind, startedAt, endedAt, headingDegrees, headwindMps, announced]
+      description: 1.1.0. 시각 역전 금지, 같은 kind끼리 겹치지 않는다. endedAt=null은 진행 중 run에서만 허용한다.
+      properties:
+        seq: {type: integer, minimum: 0}
+        kind: {type: string, enum: [SIGNAL_LOST, STOPPED_EXCLUDED, HEADWIND, APP_GAP]}
+        startedAt: {$ref: '#/components/schemas/Instant'}
+        endedAt: {type: [string, 'null'], format: date-time}
+        headingDegrees: {type: [number, 'null'], minimum: 0, exclusiveMaximum: 360}
+        headwindMps: {type: [number, 'null'], minimum: 0}
+        announced: {type: boolean}
+    IntervalSummary:
+      type: object
+      required: [variant, source, stageTargetPace, maxHeartRate, maxHeartRateEstimated, plannedWorkSegments, finishedWorkSegments, completed, fastAverageRatio, recoveryAverageRatio, judgeable, passed, adjustmentCount, adjustments, finishSuggestedAt, ruleVersion]
+      description: 1.1.0. 007 소유. completed는 tracking.completed와 같은 값이다.
+      properties:
+        variant: {type: string, enum: [DEFAULT, WALK_RUN]}
+        source: {type: string, enum: [PLACEMENT, USER_SELECTED]}
+        stageTargetPace: {$ref: '#/components/schemas/PaceRange'}
+        maxHeartRate: {type: [integer, 'null'], minimum: 1}
+        maxHeartRateEstimated: {type: [boolean, 'null']}
+        plannedWorkSegments: {type: integer, minimum: 1}
+        finishedWorkSegments: {type: integer, minimum: 0}
+        completed: {type: [boolean, 'null']}
+        fastAverageRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
+        recoveryAverageRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
+        judgeable: {type: [boolean, 'null']}
+        passed: {type: [boolean, 'null']}
+        adjustmentCount: {type: integer, minimum: 0}
+        adjustments: {type: array, items: {$ref: '#/components/schemas/IntervalAdjustment'}}
+        finishSuggestedAt: {type: [string, 'null'], format: date-time}
+        ruleVersion: {type: string}
+    IntervalAdjustment:
+      type: object
+      required: [at, reason, signalId, segmentIndex, fromPace, toPace]
+      description: 1.1.0. 007 FR-027 조정 내역.
+      properties:
+        at: {$ref: '#/components/schemas/Instant'}
+        reason: {type: string, enum: [FATIGUE, OVERLOAD]}
+        signalId: {$ref: '#/components/schemas/Id'}
+        segmentIndex: {type: integer, minimum: 0}
+        fromPace: {anyOf: [{$ref: '#/components/schemas/PaceRange'}, {type: 'null'}]}
+        toPace: {anyOf: [{$ref: '#/components/schemas/PaceRange'}, {type: 'null'}]}
+    FatigueEvaluation:
+      type: object
+      required: [ruleVersion, evaluated, notEvaluatedReason, sensitive, sensitiveReasons, cadenceAvailable, gapAvailable, hrLimitBpm, hrLimitSource, decouplingPct, driftDetected, overloadTotalMs, liveEvaluated, evaluatedAt]
+      description: 1.1.0. 008 소유. evaluated=false면 notEvaluatedReason 필수. 심박 항목은 심박 기록이 있을 때만 채운다. sensitiveReasons는 010 LLM 입력에 넘기지 않는다.
+      properties:
+        ruleVersion: {type: string}
+        evaluated: {type: boolean}
+        notEvaluatedReason: {type: [string, 'null'], enum: [TOO_SHORT, NO_PACE_DATA, null]}
+        sensitive: {type: boolean}
+        sensitiveReasons: {type: array, uniqueItems: true, items: {type: string, enum: [CHECKIN_PAIN, CHECKIN_FATIGUE, PREV_RPE_HIGH, PREV_STAGE_FAILED]}}
+        cadenceAvailable: {type: boolean}
+        gapAvailable: {type: boolean}
+        hrLimitBpm: {type: [integer, 'null'], minimum: 1}
+        hrLimitSource: {type: [string, 'null'], enum: [BIRTH_YEAR, DEFAULT, null]}
+        decouplingPct: {type: [number, 'null']}
+        driftDetected: {type: [boolean, 'null']}
+        overloadTotalMs: {type: [integer, 'null'], minimum: 0}
+        liveEvaluated: {type: boolean}
+        evaluatedAt: {$ref: '#/components/schemas/Instant'}
     RoutePoint:
       type: object
       required: [seq, at, latitude, longitude, altitudeMeters, accuracyMeters]
@@ -551,7 +656,10 @@ components:
         inRangeTimeRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
         inHeartRateRangeRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
         excluded: {type: boolean}
-        excludedReason: {type: [string, 'null']}
+        excludedReason:
+          type: [string, 'null']
+          enum: [PAUSED, SIGNAL_LOST, STOPPED_EXCLUDED, APP_GAP, UNFINISHED, null]
+          description: 1.1.0에서 코드 목록을 고정했다(007). excluded=false면 null.
     CalorieEstimate:
       type: object
       required: [weightKg, weightSource, movingMs, paceSecPerKm, metVersion, caloriesKcal, calculatedAt]
@@ -588,12 +696,44 @@ components:
       properties:
         perceivedExertion: {type: [integer, 'null'], minimum: 1, maximum: 5}
         inRangeTimeRatio: {type: [number, 'null'], minimum: 0, maximum: 1}
-        splitPaceVariationSecPerKm: {type: [number, 'null'], minimum: 0}
+        splitPaceVariationSecPerKm: {type: [number, 'null'], minimum: 0, deprecated: true, description: 1.0.0 필드. 1.1.0부터 splitPaceCv를 쓰고 이 필드는 null로 보낸다.}
+        splitPaceCv: {type: [number, 'null'], minimum: 0, maximum: 1, description: 1.1.0. 1km GAP 구간 페이스 변동계수(0~1). 완주 구간 2개 미만이면 null. 통과에 쓰지 않는다.}
         passed: {type: [boolean, 'null']}
         calories: {anyOf: [{$ref: '#/components/schemas/CalorieEstimate'}, {type: 'null'}]}
         targetDistanceMeasurement: {anyOf: [{$ref: '#/components/schemas/TargetDistanceMeasurement'}, {type: 'null'}]}
         recommendation: {anyOf: [{$ref: '#/components/schemas/Recommendation'}, {type: 'null'}]}
         ruleVersion: {type: string}
+        improvement:
+          anyOf: [{$ref: '#/components/schemas/Improvement'}, {type: 'null'}]
+          description: 1.1.0. 고칠 점 하나(009 FR-017). 1.0.0 payload에는 없다.
+        gapSource: {type: [string, 'null'], enum: [DEM, DEVICE, NONE, null], description: 1.1.0. gapSplits 확정값의 고도 출처. DEM 확정에 실패하면 DEVICE(006 기기 값 유지).}
+        elevationProfile:
+          anyOf: [{$ref: '#/components/schemas/ElevationProfile'}, {type: 'null'}]
+          description: 1.1.0. DEM 고도 프로필. 조회 실패면 null.
+    Improvement:
+      type: object
+      required: [kind, phraseKey, numbers]
+      description: 1.1.0. 문구 원문은 phraseKey로 다시 만든다.
+      properties:
+        kind: {type: string, enum: [FATIGUE, VARIATION, FAST, SLOW, NONE]}
+        phraseKey: {type: string}
+        numbers: {type: object, additionalProperties: {type: number}}
+    ElevationProfile:
+      type: object
+      required: [dataset, points, fetchedAt]
+      description: 1.1.0. 009가 DEM으로 만든 10m 간격 고도.
+      properties:
+        dataset: {type: string, examples: [copernicus-glo30]}
+        points:
+          type: array
+          maxItems: 4000
+          items:
+            type: object
+            required: [distanceMeters, elevationMeters]
+            properties:
+              distanceMeters: {type: number, minimum: 0}
+              elevationMeters: {type: [number, 'null']}
+        fetchedAt: {$ref: '#/components/schemas/Instant'}
     Judgement:
       type: object
       additionalProperties: false
@@ -610,7 +750,7 @@ components:
       properties:
         id: {$ref: '#/components/schemas/Id'}
         userId: {$ref: '#/components/schemas/Id'}
-        contractVersion: {type: string, const: 1.0.0}
+        contractVersion: {type: string, enum: ['1.0.0', '1.1.0']}
         start: {$ref: '#/components/schemas/RunStart'}
         tracking: {anyOf: [{$ref: '#/components/schemas/Tracking'}, {type: 'null'}]}
         report: {anyOf: [{$ref: '#/components/schemas/Report'}, {type: 'null'}]}
@@ -645,7 +785,7 @@ components:
       additionalProperties: false
       required: [contractVersion, items]
       properties:
-        contractVersion: {type: string, const: 1.0.0}
+        contractVersion: {type: string, enum: ['1.0.0', '1.1.0']}
         items: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/RunMutation'}}
     BatchResult:
       type: object
@@ -694,7 +834,7 @@ components:
         reachedAt: {$ref: '#/components/schemas/Instant'}
         axis: {$ref: '#/components/schemas/Axis'}
         maintenanceGoal: {$ref: '#/components/schemas/Goal'}
-        challengeGoal: {$ref: '#/components/schemas/Goal'}
+        challengeGoal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}], description: 1.1.0부터 nullable. 최고 단계면 도전 목표가 없다(004 FR-010).}
         targetPace: {$ref: '#/components/schemas/PaceRange'}
         ladderId: {$ref: '#/components/schemas/Id'}
         firstStageNumber: {type: integer, minimum: 1}
@@ -720,6 +860,7 @@ components:
         measuredAt: {$ref: '#/components/schemas/Instant'}
         axis: {$ref: '#/components/schemas/Axis'}
         goal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
+        estimatedTargetTimeMs: {type: [integer, 'null'], minimum: 1, description: 1.1.0. 기록 줄이기 축에서 003이 측정 때 계산한 목표 거리 예상 기록. 011이 읽는다. 그 밖에는 null.}
     LadderReservation:
       type: object
       required: [id, measurementId, axis, goal, recommendedFirstGoal, reason, recommendedPace, choice, selectedFirstGoal, selectedAt, boundary, status, appliedLadderId, startStageNumber, appliedAt, appliedWeek]

@@ -4,9 +4,9 @@
 
 | 001 엔티티 | 005의 역할 |
 | --- | --- |
-| §2 UserProfile | `defaultRunMode`, `defaultPhonePosition`, `autoPause`를 읽고 쓴다(FR-013, FR-029~031) |
-| §5 RunRecord | 출발 시 `mode`, `phonePosition`, `weather`, `checkIn`이 들어가도록 `PreRunHandoff`로 넘긴다. 작성은 006·013 |
-| §12 CheckIn | 체크인 값의 최종 저장 형태. 측정은 null |
+| §2 UserProfile | `defaultRunMode`, `defaultPhonePosition`(계약 1.1.0에서 nullable, 처음 사용자는 null), `autoPause`를 읽고 쓴다(FR-013, FR-029~031) |
+| §5 RunRecord | 출발 시 `mode`, `phonePosition`, `autoPause`, `weather`, `checkIn`이 들어가도록 006 `RunStartRequest`로 넘긴다. 작성은 006·013 |
+| §12 CheckIn | 체크인 값의 최종 저장 형태(계약 1.1.0 `painAreas` 목록). 측정은 null |
 | §13 PermissionState | 위치 권한 확인과 권한 카드 |
 | §4 StageState 등 | 직접 읽지 않고 004 `TodayRunPlan`을 통해 본다 |
 
@@ -38,7 +38,7 @@
 ```text
 (없음) → OPEN(생성) → CHECKED_IN(checkInCompletedAt 기록)
 CHECKED_IN → EXPIRED(30분 경과, 삭제) → (없음)
-OPEN|CHECKED_IN → HANDED_OFF(run 생성 또는 워치 전달 성공, 삭제) → (없음)
+OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → (없음)
 ```
 
 ## 2. PreRunState (값 타입, 화면 상태)
@@ -51,7 +51,8 @@ OPEN|CHECKED_IN → HANDED_OFF(run 생성 또는 워치 전달 성공, 삭제) �
 | todayPlan | TodayRunPlan? | 004. STAGE만 |
 | resolvedTarget | ResolvedRunTarget? | 004 `ResolveRunSelection(plan, draft 선택)` |
 | weekOrdinal | Int? | `todayPlan.completedRuns + 1`(FR-001) |
-| assessmentGuide | AssessmentGuide? | 003 제공(측정 방식·종료 조건·안전 상한·첫 측정 문구). ASSESSMENT만 |
+| assessmentPlan | AssessmentPlan? | 003 `AssessmentPlanFactory.create(profile, stage, clock)`. `FirstAssessmentGuideCard(plan)`에 넘기고 시작 요청 `policyInput`에 쓴다. ASSESSMENT만 |
+| intervalPlan | IntervalPlan? | 007 `IntervalPlanner.build`. 선택 종류가 INTERVAL일 때만. `IntervalPlanSection(plan)`에 넘기고 시작 요청 `policyInput`에 그대로 쓴다 |
 | checkIn | `{pain, painAreas, fatigue, complete}` | draft |
 | runModeOptions | List<`{mode, enabled, lockReason?}`> | `RunModePolicy`(FR-011, FR-015) |
 | runModeSummary | `{mode, phonePosition?, autoPause, expanded}` | §1·profile, research §7 |
@@ -91,19 +92,20 @@ OPEN|CHECKED_IN → HANDED_OFF(run 생성 또는 워치 전달 성공, 삭제) �
 
 ## 5. PainArea (값 범위)
 
-`KNEE`, `ANKLE`, `SOLE`, `SHIN`, `CALF`, `THIGH`, `LOWER_BACK`, `OTHER`. 001 CheckIn.painArea의 값 범위다. 복수 선택은 research §11의 임시 직렬화(`,` 연결, 위 순서)를 쓴다.
+`KNEE`, `ANKLE`, `SOLE`, `SHIN`, `CALF`, `THIGH`, `LOWER_BACK`, `OTHER`. 001 계약 1.1.0 `CheckIn.painAreas: List<String>`의 값 범위다. 위 순서대로 목록에 넣는다.
 
 ## 6. 출발 시 매핑
 
 | 005 값 | 001 저장 위치 | 비고 |
 | --- | --- | --- |
-| pain, painAreas, fatigue, checkInCompletedAt | RunStart.checkIn `{pain, painArea, fatigue, recordedAt}` | 측정은 null(FR-005) |
+| pain, painAreas, fatigue, checkInCompletedAt | RunStart.checkIn `{pain, painAreas, fatigue, recordedAt}` | 측정은 null(FR-005) |
 | runMode | RunStart.mode | |
 | phonePosition | RunStart.phonePosition | PHONE일 때만, 그 외 null(FR-014) |
 | weather.hours | Tracking.weather | 실패면 `[]`(FR-026). 006이 첫 tracking 저장 때 넣는다 |
-| resolvedTarget | RunStart 단계·목표 필드 | 004 `prepareStart`가 최종 해석 |
-| autoPause | profile.autoPause(즉시), handoff.autoPause | run 저장 위치 없음(research §11) |
-| runMode, phonePosition | profile.defaultRunMode, defaultPhonePosition | 출발·전달 성공 때 patch(FR-013) |
+| selection | RunStart 단계·목표 필드 | 004 `prepareStart`가 최종 해석(워치만은 005가 직접 불러 교체 반영 snapshot을 워치로 보냄) |
+| assessmentPlan / intervalPlan | `RunStartRequest.policy`·`policyInput` | 006이 정책 시작 상태로 저장(007은 계획 `intervals`·`intervalSummary`) |
+| autoPause | profile.autoPause(즉시), RunStart.autoPause | 001 계약 1.1.0(FR-031) |
+| runMode, phonePosition | profile.defaultRunMode, defaultPhonePosition | 출발·전달에 성공했을 때 patch(FR-013, US2-3) |
 
 ## 7. 검증 규칙 요약 (FR 매핑)
 

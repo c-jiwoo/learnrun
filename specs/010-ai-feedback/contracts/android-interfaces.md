@@ -9,6 +9,7 @@
 | `observe(runId: Id): Flow<FeedbackView>` | Room `feedback_results`와 로컬 동의·run 동기화 상태를 합쳐 내보낸다. 행이 없으면 `FeedbackView.Waiting`. |
 | `request(runId: Id): DomainResult<Unit>` | 001 계약의 이름을 유지한다. run report가 서버에 반영됐는데 상태를 받지 못했을 때만 `POST /me/runs/{runId}/feedback`(멱등)을 부른다. 화면 재열람에서 부르지 않는다. |
 | `startResultPolling(runId: Id, scope)` | 009 결과 화면이 보이는 동안만 1초 polling. 종료 조건은 [research.md](../research.md) R9. 결과는 Room에 쓰고 화면은 `observe`로 받는다. |
+| `markResultOpened(runId: Id, at: Instant)` | 동의 상태 run의 AI 자리가 결과 화면에 처음 들어왔을 때 한 번(SC-001 시작점). `ConsentOff`·`NOT_APPLICABLE`이면 부르지 않는다. outbox에 반응 mutation 추가. |
 | `markShownOnResult(runId: Id, at: Instant)` | 결과 화면에서 문장이 처음 보였을 때 한 번. outbox에 반응 mutation 추가. |
 | `markHelpful(runId: Id, at: Instant): DomainResult<Unit>` | "도움이 됐어요". 이미 눌렀으면 아무것도 하지 않는다. |
 | `syncChanges(): DomainResult<Unit>` | `GET /me/feedback?cursor` 증분 조회. 001 `SyncCoordinator`가 run 동기화 뒤에 부른다. |
@@ -25,13 +26,13 @@ sealed FeedbackView
 
 - `NOT_APPLICABLE`: 무효 측정. 009가 003 결과 흐름을 보여 주므로 자리 자체를 그리지 않는다.
 - 결과 화면은 `Ready && displayOnResult`만 문장을 그린다. 011 상세는 `Ready`면 항상 그린다.
-- `HIDDEN`을 받으면 Room의 문장을 지운다.
+- `HIDDEN`을 받으면 Room의 문장을 지우고 `Empty(HIDDEN)`을 내보낸다. 결과 화면과 011 상세 모두 빈 자리다(US4-4).
 
 ## Compose 컴포넌트 (feature/feedback)
 
 | 컴포넌트 | 사용처 | 동작 |
 | --- | --- | --- |
-| `AiFeedbackSlot(runId, modifier)` | 009 결과 화면, 고칠 점 바로 아래 | 고정 높이 자리. `Waiting`·`Empty`면 빈 자리, `Ready`면 문장 1~2개와 "도움이 됐어요" 버튼, `ConsentOff`면 "설정에서 AI 피드백을 켤 수 있어요" 한 줄과 설정의 개인정보·동의 그룹 링크. 문장이 도착해도 자리 높이가 바뀌지 않아 아래 항목이 밀리지 않는다(US1-7). 화면에 들어오면 polling 시작, 나가면 중단. |
+| `AiFeedbackSlot(runId, modifier)` | 009 결과 화면, 고칠 점 바로 아래 | 고정 높이 자리. `Waiting`·`Empty`면 빈 자리, `Ready`면 문장 1~2개와 "도움이 됐어요" 버튼, `ConsentOff`면 "설정에서 AI 피드백을 켤 수 있어요" 한 줄과 설정의 개인정보·동의 그룹 링크. 문장이 도착해도 자리 높이가 바뀌지 않아 아래 항목이 밀리지 않는다(US1-7). 화면에 들어오면 `markResultOpened`와 polling 시작, 나가면 polling 중단. |
 | `AiFeedbackDetailSection(runId)` | 011 기록 상세 | `Ready`면 문장만 보여 준다. 버튼은 없다. 재열람으로 요청하지 않는다. |
 
 자리 높이는 문장 2개·60자 기준 최대 높이로 고정한다. 정확한 값은 디자인 확정 때 정한다.

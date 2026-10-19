@@ -8,13 +8,13 @@
 
 011은 001에 저장된 달리기 기록·측정 결과·사다리 이력과 004·009·010·012·013의 결과를 읽어 나의 기록 탭을 만든다. 목록·상세, 최근 7일 요약과 이번 주 진행, 축별 성장세, 누적 거리 비교, 월별 4×4 앨범, 주간 칼로리·체중 추이를 보여 주고, 서버에서는 개인화 학습 동의 기간의 달리기만 가명 학습용 기록으로 쌓는다.
 
-화면 값은 모두 Room에서 계산한다. 통과·승급·인정·XP·칼로리는 각 소유 spec이 저장한 값을 읽기만 하고 다시 계산하지 않는다. 011이 새로 소유하는 저장 데이터는 체중 기록, 누적 거리 이정표, "새 결과" 열람 표시 세 가지와 서버 전용 학습용 기록·가명 대응표다. 체중 기록과 이정표는 001과 같은 outbox·cursor 방식으로 동기화한다. 학습용 기록은 run sync 뒤 서버 job이 만들며 앱에는 API를 열지 않는다. 그래프는 009가 만드는 `core/designsystem/chart`의 Compose Canvas 컴포넌트로 그린다.
+화면 값은 모두 Room에서 계산한다. 통과·승급·인정·XP·칼로리는 각 소유 spec이 저장한 값을 읽기만 하고 다시 계산하지 않는다. 011이 새로 소유하는 저장 데이터는 체중 기록, 누적 거리 이정표, "새 결과" 열람 표시 세 가지와 서버 전용 학습용 기록·가명 대응표다. 체중 기록과 이정표는 001과 같은 outbox·cursor 방식으로 동기화한다. 학습용 기록은 run sync 뒤 서버 job이 만들며 앱에는 API를 열지 않는다. 그래프는 011이 Foundational에서 `core/designsystem/chart`에 만드는 Compose Canvas `LineChart`·`BarChart` 기본형으로 그린다. 009는 이 기본형을 재사용·확장해 `SyncedMetricCharts`를 만든다. 체중 쓰기는 `WeightRecordRepository.addManual(input, entryPoint)` 하나가 원본이며 `core/data` 트랜잭션 하나에서 체중 기록과 프로필 `currentWeightKg`를 함께 쓴다. 이정표·복원 열람 표시는 001 계약 1.1.0 `RunCompleted(runId, origin)` Flow를, 학습용 기록 수집·삭제는 001 서버 `RunAreaApplied`·`ConsentWithdrawn`·`AccountDeletionRequested` `ApplicationEvent`를 받는다.
 
 ## Technical Context
 
 **Language/Version**: 001 plan을 따른다. Kotlin 2.2.20, JDK 21, Spring Boot 3.5.x, PostgreSQL 16.
 
-**Primary Dependencies**: 001의 Compose·Hilt·Room·WorkManager·Retrofit 스택에 더해 Paging 3(`androidx.paging`, `room-paging`)를 쓴다. 정확한 버전은 구현 때 `gradle/libs.versions.toml`에 고정한다. 그래프는 외부 차트 라이브러리 없이 009가 정한 `core/designsystem/chart`의 Compose Canvas 컴포넌트를 함께 쓴다(009 research 차트 결정). 서버는 001 스택에 Spring `@Scheduled` job만 더한다.
+**Primary Dependencies**: 001의 Compose·Hilt·Room·WorkManager·Retrofit 스택에 더해 Paging 3(`androidx.paging`, `room-paging`)를 쓴다. 정확한 버전은 구현 때 `gradle/libs.versions.toml`에 고정한다. 그래프는 외부 차트 라이브러리 없이 011이 `core/designsystem/chart`에 만드는 Compose Canvas `LineChart`·`BarChart` 기본형을 쓰고, 009가 이를 재사용·확장한다(research §14). 서버는 001 스택에 Spring `@Scheduled` job만 더한다.
 
 **Storage**: Room — 001의 `runs` 계열 표와 `measurement_results`·`ladder_replacement_history`를 읽고, 011 소유 표 `weight_records`, `distance_milestones`, `run_result_views`, `weight_pace_notices`와 파생 표 `run_cadence_summaries`를 둔다. PostgreSQL — `weight_records`, `distance_milestones`는 기본 schema, 학습용 기록은 `training` schema, 가명 대응표는 `training_link` schema에 두고 DB role을 나눈다. 상세는 [data-model.md](data-model.md).
 
@@ -37,11 +37,11 @@
 | 원칙·게이트 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
 | I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, `docs/conventions/jira.md`, 헌법, 001 plan 산출물, 011 spec·checklist와 002·003·004·009·010·012·013 관련 절을 읽었다. Cushion 라이브러리 지정은 없다. |
-| II. spec·Jira 우선 | PASS | PASS | spec Jira 키 `S15P31E104-79`가 있는 011의 plan 단계다. 코드·tasks·Jira는 바꾸지 않는다. spec과 다른 점은 research.md에 임시 기본값과 담당 spec으로 남겼다. |
+| II. spec·Jira 우선 | PASS | PASS | spec Jira 키 `S15P31E104-79`가 있는 011의 설계 단계다. 코드·Jira는 바꾸지 않는다. spec과 다른 점은 research.md에 임시 기본값과 담당 spec으로 남겼다. |
 | III. 브랜치·통합 | PASS | PASS | `core.hooksPath=.githooks`를 확인했다. git 쓰기는 하지 않았고 상위 최신 병합은 통합 전에 따로 확인한다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 001~012 plan 단일 MR은 사용자 지시(001 research §10)를 따른다. 구현 phase별 커밋·MR 규칙은 바꾸지 않는다. |
 | V. 한국 개발자의 글 | PASS | PASS | 설명은 한국어, 타입·경로·라이브러리는 영어 식별자로 쓴다. 화면 문구는 spec 문구("목표 페이스로 달린 시간" 등)를 그대로 쓴다. |
-| 산출물 위치·범위 | PASS | PASS | `specs/011-my-records/` 안에만 썼다. spec 원문은 고치지 않았다. |
+| 산출물 위치·범위 | PASS | PASS | `specs/011-my-records/` 안에만 썼다. spec은 분석 결과 반영(FR-017 판정 기준, US4 독립 테스트, Edge 주간 횟수 문장)만 고쳤다. |
 | 001 공통 결정 재사용 | PASS | PASS | 스택·동기화·식별자·달력 소속·동의 모델을 다시 정하지 않고 참조한다. 새 API는 001 schema를 `$ref`로 쓴다. |
 
 `.specify/extensions.yml`이 없어 전후 hook은 없다. 위반이 없어 Complexity Tracking은 두지 않는다.
@@ -57,13 +57,12 @@ specs/011-my-records/
 ├── research.md
 ├── data-model.md
 ├── quickstart.md
+├── tasks.md
 ├── contracts/
 │   ├── openapi.yaml               # 체중 기록·누적 거리 이정표 API
 │   └── android-records.md         # 009·012·013 등이 쓰는 Android port
 └── checklists/requirements.md
 ```
-
-`tasks.md`는 다음 `/speckit-tasks` 단계에서 만든다.
 
 ### Source Code (repository root)
 
@@ -85,8 +84,12 @@ android/
 │   │   ├── DailyWeightSelector.kt          # FR-025
 │   │   ├── CurrentWeightPolicy.kt          # FR-038, 013 FR-028
 │   │   └── WeightPaceNoticeRule.kt         # FR-026
+│   ├── designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/
+│   │   └── LineChart.kt / BarChart.kt     # 그래프 기본형(011 소유, 009 재사용·확장)
 │   ├── data/src/main/kotlin/com/learnrun/core/data/records/
 │   │   ├── RecordsDao.kt / RecordsViews.kt # Room 집계 query·DatabaseView
+│   │   ├── WeightRecordRepositoryImpl.kt   # 체중 기록 + 프로필 currentWeightKg 한 트랜잭션
+│   │   ├── RunCompletedSubscriber.kt       # 001 RunCompleted 구독(이정표·복원 열람 표시)
 │   │   ├── WeightRecordEntity.kt / DistanceMilestoneEntity.kt / RunResultViewEntity.kt
 │   │   ├── CadenceSummaryProjector.kt      # run_cadence_summaries 갱신
 │   │   └── RecordsSyncAdapter.kt           # 체중·이정표 outbox·cursor

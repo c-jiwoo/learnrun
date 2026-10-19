@@ -52,6 +52,7 @@
 | `SUNDAY_WATCH_LATE` | 10-18(일) 23:30 시작 워치 run이 10-19에 도착, 이후 체중·단계 변경 | 10-12 주·10-18에 반영, 당시 목표·칼로리 유지(SC-008) |
 | `DUP_RESEND` | 같은 runId 2회 수신 + 같은 시각 다른 id 1개 | 실제 두 run만 합산·표시 |
 | `RECOGNIZED_INVARIANT` | 위 주간 fixture | 004 완료 수 = `stageRunRecognized=true` run 수 |
+| `SUMMARY_500` | run 500개(최근 7일 포함) | 화면 진입 뒤 최근 7일 카드·이번 주 카드 표시까지 1초 이내(plan Performance Goals) |
 
 ## 3. 성장세 (US3, FR-011~014, SC-010·SC-012)
 
@@ -81,7 +82,9 @@
 | `ROTATE` | 누적 4km, 고정 Random | 다시 열면 첫 대상이 바뀜. 후보 1개면 유지 |
 | `SUM_ALL` | 스테이지 10km + 측정 5km | 15km |
 | `MILESTONE_ONCE` | 누적 40km에서 3km run 완료 | `FULL_MARATHON` 이정표 1개, 009 축하 1회 후 celebratedAt 채움. 재열람·재전송·복원 후 재축하 0건 |
-| `MILESTONE_RESTORE` | 서버 전체 복원으로 run 50km 수신, 이정표 없음 | 이정표 생성 0건 |
+| `MILESTONE_RESTORE` | 서버 전체 복원으로 run 50km 수신(`RunCompleted` origin `SYNC_RESTORE`), 이정표 없음 | 이정표 생성 0건, `RESTORE` 열람 표시 |
+| `MILESTONE_ORIGIN` | 누적 40km에서 휴대폰으로 끝낸 3km run(`LOCAL_FINISH`), 같은 조건에서 워치에서 넘어온 3km run(`WATCH_TRANSFER`) | 각 경우 `FULL_MARATHON` 이정표 1개 |
+| `OTHER_USER` | 내 run 10km + 같은 기기 Room에 남은 다른 userId run 50km | 누적 10km, 다른 사용자 run으로 이정표·문구가 바뀌지 않음(FR-020) |
 | `ZERO` | 누적 0 | "첫 달리기를 하면 비교가 시작돼요" |
 
 ## 5. 앨범 (US5, FR-021~023, SC-009)
@@ -129,6 +132,7 @@
 | `TR_RECONSENT` | 철회 → 재동의 → 새 run | 새 pseudonymKey, 이전 기록과 연결 없음, 철회 기간 run 소급 없음 |
 | `TR_VERSION_CHANGED` | TRAINING 문구 새 버전 발효, 재동의 전 run | 생성 0건 |
 | `TR_EXPIRE` | createdAt 2년 + 1일 경과(시계 이동) | 기록 삭제, 앞 기록 nextRun에서 제거. 보충이 있었어도 만료 연장 없음 |
+| `TR_FIELD_MAP` | 005 체크인(통증 2곳·피로), 006 GAP·날씨·음성 기록, 008 피로 신호·평가, 009 추천 응답이 모두 있는 run과 일부가 없는 run | 항목마다 학습용 기록 필드로 그대로 옮겨짐. 없는 값은 null이며 0·실패·통증 없음으로 바뀌지 않음(FR-029) |
 | `TR_ACCOUNT_DELETE` | 계정 삭제 요청 | 생성 즉시 중단, 001 purge(30일)에 함께 삭제. 철회가 먼저면 24시간 기한 |
 
 ## 8. 동기화 API (contracts/openapi.yaml)

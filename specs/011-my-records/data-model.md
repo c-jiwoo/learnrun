@@ -26,7 +26,7 @@
 | zoneId, localDate | ZoneId, LocalDate | 측정 시점의 시간대·날짜. 직접 입력은 입력 화면의 날짜·시각과 기기 시간대, HC는 기록의 zone offset으로 정한다. 저장 후 바꾸지 않는다. |
 | weightKg | Kg | 30 ≤ w ≤ 200(초안). MANUAL은 0.1kg 단위. |
 | source | `MANUAL` / `HEALTH_CONNECT` | MANUAL은 011·002, HEALTH_CONNECT는 013이 만든다. |
-| entryPoint | `RECORDS` / `ONBOARDING` / `GOAL_CHANGE` / `HEALTH_CONNECT`? | 감사·테스트용. 표시 규칙에는 쓰지 않는다. |
+| entryPoint | `RECORDS` / `ONBOARDING` / `GOAL_CHANGE` / `HEALTH_CONNECT`? | `addManual`은 `RECORDS`·`ONBOARDING`·`GOAL_CHANGE`만 받고, `HEALTH_CONNECT`는 `upsertFromHealthConnect`가 넣는다. 감사·테스트용이며 표시 규칙에는 쓰지 않는다. |
 | externalRecordId | String? | HEALTH_CONNECT면 필수(HC metadata id). `(userId, source, externalRecordId)` unique. MANUAL은 null. |
 | createdAt | Instant | 로컬 저장 시각. |
 | revision, updatedAt, changeSeq | 001 서버 메타데이터 | 서버 발급. |
@@ -34,7 +34,7 @@
 
 - 상태 전이: 생성 뒤 값 변경·삭제 없음(append-only). 같은 HC 기록 재수신은 기존 행을 유지하고 새 행을 만들지 않는다(013 FR-029). 계정 삭제 때 001 purge로 지운다.
 - 일별 대표값(`DailyWeight`)은 저장하지 않는 조회 값이다: `{localDate, weightKg, source, recordId}`. 같은 날 MANUAL 중 `measuredAt` 최신, 없으면 HEALTH_CONNECT 중 최신.
-- 프로필 반영: 저장 후 `CurrentWeightPolicy`가 전체 기록 중 최신 `localDate`의 일별 대표값을 001 `UserProfile.currentWeightKg` 후보로 정한다. 값이 다를 때만 profile patch를 만든다. 이미 시작한 run의 `RunStartSnapshot.weightKg`·칼로리는 바뀌지 않는다.
+- 프로필 반영: `WeightRecordRepository`가 체중 쓰기의 유일한 원본이다. 체중 기록 insert와 같은 `core/data` Room 트랜잭션에서 `CurrentWeightPolicy`가 전체 기록 중 최신 `localDate`의 일별 대표값을 001 `UserProfile.currentWeightKg` 후보로 정하고, 값이 다를 때만 프로필을 바꾸고 profile patch를 outbox에 넣는다. 002·013은 `currentWeightKg`를 직접 patch하지 않는다. 이미 시작한 run의 `RunStartSnapshot.weightKg`·칼로리는 바뀌지 않는다.
 
 ## 2. 누적 거리 이정표 — DistanceMilestone
 
@@ -49,7 +49,7 @@
 | celebratedAt | Instant? | 009가 축하를 보여 준 시각. null → 값으로 한 번만. |
 | revision, updatedAt, changeSeq, syncState | 001과 같음 | |
 
-- 생성 조건: `RunRepository.finish`로 이 기기에서 처음 완료 저장된 run에 대해서만 평가한다. 서버 복원·cursor로 받은 run에서는 만들지 않는다. 한 run이 여러 대상을 넘으면 대상마다 행이 생긴다.
+- 생성 조건: 001 계약 1.1.0 `RunCompleted(runId, origin)`의 origin이 `LOCAL_FINISH`·`WATCH_TRANSFER`인 run만 평가한다. `SYNC_RESTORE`(전체 복원)·cursor로 받은 run에서는 만들지 않는다. 한 run이 여러 대상을 넘으면 대상마다 행이 생긴다.
 - 상태 전이: `CREATED(celebratedAt=null) → CELEBRATED`. 되돌리지 않는다. 서버는 같은 `(userId, targetKey)`의 두 번째 생성 요청을 `DUPLICATE`로 처리하고 기존 행을 돌려준다.
 - 009의 "비교 대상 축하 이력"과 같은 사실이므로 009는 이 엔티티를 읽고 `celebratedAt`만 쓴다.
 
@@ -57,7 +57,7 @@
 
 필드: `runId: Id`(PK, run FK), `firstViewedAt: Instant`, `origin: RESULT_SCREEN / RECORD_DETAIL / RESTORE`.
 
-- 행이 없는 완료 run은 목록에서 "새 결과". 009 결과 화면·011 상세 진입 때 insert-or-ignore.
+- 행이 없는 완료 run은 목록에서 "새 결과". 009 결과 화면·011 상세 진입 때 insert-or-ignore. `RESTORE`는 011 `RunCompletedSubscriber`가 `RunCompleted(origin = SYNC_RESTORE)`를 받을 때 넣는다.
 - 서버 전체 복원 트랜잭션에서 받은 run은 `origin = RESTORE`로 함께 넣는다.
 
 ## 4. 감량 안내 표시 — WeightPaceNotice (Room 전용)
@@ -133,7 +133,7 @@
 | judgementState | `PENDING`("판정 중") / `PASSED` / `FAILED` / `NOT_APPLICABLE` | 001 judgement 그대로 |
 | isFirstValid, isLatestValid | Boolean, Boolean | 계열 안 최초·최근 유효 측정 |
 | ladderId, stageNumbers | Id?, `{current, selected, challenge}`? | 당시 snapshot |
-| estimateSourceDistanceMeters | Meters? | RECORD_ESTIMATE일 때 측정 거리 |
+| estimateSourceDistanceMeters | Meters? | RECORD_ESTIMATE일 때 측정 거리. 값(`value`)은 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`(003 저장)를 그대로 쓰고, null이면 점을 만들지 않는다 |
 
 계열 구성 규칙:
 
@@ -171,7 +171,7 @@
 | consentTextVersion, consentAgreedAt | String, Instant | 적용 동의. |
 | sequenceIndex | Int | 같은 pseudonymKey 안 시작 순번(0부터). |
 | dayOfWeek, startHourLocal, daysSincePrevious | Int, Int, Int? | 날짜 대신 쓰는 상대 정보. |
-| startConditions | JSONB | kind, axis, currentStage, selectedStage, challengeStage?, goal, targetPace?, checkIn `{pain, painArea?, fatigue}`? |
+| startConditions | JSONB | kind, axis, currentStage, selectedStage, challengeStage?, goal, targetPace?, checkIn `{pain, painAreas, fatigue}`?(001 계약 1.1.0 `painAreas`) |
 | outcome | JSONB | inRangeTimeRatio?, passed?, judgementStatus, promotionApplied, perceivedExertion?, distanceMeters, movingMs, splitPaces, gapSplitPaces, cadence `{avg, early, late}`?, heartRate `{avg, max, drift}`? |
 | signals | JSONB | fatigue `[{kind, causes, evidence, spoken}]`, voice `[{phraseKey, triggerKind?}]` |
 | recommendation | JSONB? | `{kind, userChoice?}`(009 FR-021 응답). 실제 다음 선택이 아님. |
@@ -209,4 +209,9 @@
 | AI 피드백 상태·문장 | 010 | 상세 표시, 재요청 없음 |
 | 누적 XP·연속 기록·run별 적립 | 012 | 상단·상세 표시 |
 | HC 체중 원본 | 013 | `WeightRecordRepository`로 저장 |
-| 예상 기록 계산 함수 | 003 | 기록 줄이기 예상 점(research §8) |
+| 예상 기록 `MeasurementResult.estimatedTargetTimeMs` | 003(001 계약 1.1.0 필드) | 기록 줄이기 예상 점. 다시 계산하지 않음(research §8) |
+| 완료 이벤트 `RunCompleted(runId, origin)` | 001 | 이정표 생성(`LOCAL_FINISH`·`WATCH_TRANSFER`), 복원 열람 표시(`SYNC_RESTORE`) |
+| 서버 `RunAreaApplied`, `ConsentWithdrawn`, `AccountDeletionRequested` `ApplicationEvent` | 001 | 학습용 기록 작업 등록, 철회·삭제 기한 설정 |
+| 체크인 통증·피로(`start.checkIn`) | 005 | 학습용 기록 `startConditions.checkIn` |
+| GAP 구간 페이스(`tracking.gapSplits`, `gapSource`)·날씨(`tracking.weather`)·음성 기록(`voiceLogs`) | 006(GAP 최종값은 009) | 학습용 기록 `outcome.gapSplitPaces`·`environment.weather`·`signals.voice` |
+| 피로·과강도 신호(`fatigueSignals`, `fatigueEvaluation`) | 008 | 학습용 기록 `signals.fatigue` |

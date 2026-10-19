@@ -67,13 +67,13 @@ docker compose -f compose.yaml up -d
 | 28 | Edge(두 번) | 한 달 전 같은 날 2회 | 본문 | 거리·시간 합계 |
 | 29 | US3-4, FR-017 | API 33 기기에서 권한 거절 | 07:00, 설정 화면 | 예약 없음, 설정 화면에 권한 안내. 켜짐 상태 유지 |
 | 30 | US3-5, FR-018 | 24·26의 알림 | 본문 탭 / action 탭 | 005 시작 화면 / 011 상세 |
-| 31 | US3-6, SC-003 | 같은 날 알람 두 번 실행 | logs | 두 번째 `SKIPPED_ALREADY_SENT` |
+| 31 | US3-6, SC-003 | 같은 날 알람 두 번 실행 | logs | `firedAt`이 다른 두 행. 두 번째 `SKIPPED_ALREADY_SENT`, 서버에도 두 행 |
 | 32 | US3-7, FR-015 | 이번 주 3/3, 한 달 전 기록 있음 | 07:00 | 알림·단독 돌아보기 모두 없음, `SKIPPED_WEEK_DONE`. 설정 화면 "이번 주 목표를 채웠어요" + 다음 주 예정 |
 | 33 | US3-8 | 32 다음 주 월요일 07:00, 조건 충족 | 알림 | 다시 켜지 않아도 옴 |
 | 34 | FR-013 | 스테이지 없음(첫 측정 전) | 07:00 | `SKIPPED_NO_STAGE`, 재측정 권유 알림 없음 |
 | 35 | Edge(꺼진 휴대폰) | 06:50 전원 끔 → 08:10 켬 | 그날 | 부팅 후 다음 선택 요일로 재예약, 그날 알림 없음 |
 | 36 | R7 늦은 알람 | 예정보다 61분 늦게 receiver 실행 | logs | `MISSED_LATE` |
-| 37 | SC-003 정확한 알람 | Android 14, 정확한 알람 허용 | 표시 지연 | 5분 이내. 거부 기기는 `exact=false`로 따로 기록 |
+| 37 | SC-003 정확한 알람 | Android 14, 정확한 알람 허용 / 거부, Android 12 | 표시 지연 | 허용 기기(`exact=true`) 5분 이내, 거부 기기(`exact=false`) 60분 이내 |
 | 38 | R9 하루 한 번(다중 기기) | 기기 A에서 저장 → 기기 B에서 "이 기기로 받기" | 두 기기 예약·FCM 로그 | A가 `ENGAGEMENT_SETTINGS_CHANGED` 수신 후 예약 취소, B만 예약 |
 | 39 | Edge(계정 삭제) | 두 기기 로그인 상태에서 삭제 | 알람·logs | 삭제한 기기 즉시 취소, 다른 기기 `ACCOUNT_DELETED`(또는 다음 401)에서 취소 |
 
@@ -82,7 +82,7 @@ docker compose -f compose.yaml up -d
 | # | spec 기준 | 조작 | 기대 결과 |
 | --- | --- | --- | --- |
 | 40 | US4-1, FR-020 | 온보딩 주간 빈도 3 저장 후 알림 설정 첫 화면 | 꺼짐, 요일 미선택, 시간 07:00 표시만(저장 안 됨) |
-| 41 | US4-6 | 온보딩 "달리기 알림을 받을까요?" 건너뛰기 | 꺼짐 유지, 온보딩 완료, 서버 설정 enabled=false |
+| 41 | US4-6 | 온보딩 "달리기 알림을 받을까요?"(002가 넣은 012 `RunReminderPrompt`) 건너뛰기 | 꺼짐 유지, 온보딩 완료. `save` 호출·`PUT /me/notification-settings` 요청 0건, 권한 요청 없음. `GET /me/notification-settings`는 기본값(enabled=false, 시간 null, 요일 빈 목록) |
 | 42 | US4-7 | "매일" + 19:00 저장 | days 1~7, 매일 19:00 예약. 요일 수를 빈도로 제한하지 않음 |
 | 43 | US4-2 | 19:00, 화·목·토 저장 | "다음 알림: 화요일 19:00" |
 | 44 | US4-4, FR-023 | 월·수·금 → 화·목·토 | 기존 예약 취소, 새 예약 하나만(PendingIntent 1개) |
@@ -106,6 +106,6 @@ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/me/xp-awa
 
 ## 지표 확인
 
-- SC-003: `reminder_logs`의 `postedAt - scheduledFor`, `exact`별 분포. 같은 계정·날짜 SENT 2건 이상 0.
+- SC-003: `reminder_logs`의 `postedAt - scheduledFor`, `exact=true`는 5분 이내, `exact=false`는 60분 이내 비율. 같은 계정·날짜 SENT 2건 이상 0.
 - SC-004: SENT 날짜의 run 비율 vs 알림 꺼진 사용자의 일별 run 비율.
 - SC-005: `streak_weeks`에서 4주 연속 success 직후 주에 인정 run 1회 이상 비율.

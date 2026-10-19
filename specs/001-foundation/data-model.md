@@ -1,6 +1,8 @@
-﻿# 공통 데이터 모델 1.0.0
+﻿# 공통 데이터 모델 1.1.0
 
 001의 Key Entities 16개 항목을 아래에 모두 매핑한다. 이름·뜻은 spec을 따르고 저장용 식별자·revision만 추가한다. `?`는 null 허용이며 그 외 필드는 필수다. 목록은 기본 `[]`이고 `null`은 미측정·해당 없음·아직 미확정을 뜻한다. 0으로 대체하지 않는다.
+
+**1.1.0 개정(2026-10-19)**: 002~012 plan이 요청한 항목을 선택 필드로 더했다(minor). 기존 필드는 지우거나 이름을 바꾸지 않는다. 대체되는 `Report.splitPaceVariationSecPerKm`, `CheckIn.painArea`는 deprecated로 남기고 새 값은 `splitPaceCv`, `painAreas`에 쓴다. 1.0.0 payload에 없는 필드는 null·빈 목록으로 읽는다. 바뀐 곳은 표 안에 `(1.1.0)`으로 표시했고, 새 하위 타입은 17절에 모았다. 출시 전이라 Room은 1.1.0을 포함한 schema 1로 시작하고, 서버는 1.1.0 열을 별도 Flyway migration으로 더한다.
 
 ## 공통 타입·저장 원칙
 
@@ -11,7 +13,7 @@
 | `LocalDate`, `ZoneId`, `LocalTime` | ISO 날짜, IANA zone id, HH:mm:ss. Room TEXT, PostgreSQL date/text/time. |
 | `DurationMs`, `Meters`, `Kg`, `Pace` | Long ms ≥0, Double m ≥0, Decimal kg >0, Double sec/km >0. NaN·Infinity는 거절한다. |
 | `Axis` | `DURATION`, `DISTANCE`, `RECORD`, `WEIGHT`. 순서대로 이어 달리는 시간·달리는 거리·기록 줄이기·체중 줄이기다. |
-| `Goal` | `{axis, durationMs?, distanceMeters?, targetTimeMs?, targetWeightKg?, periodWeeks?}`. 축에 맞는 값만 채운다. RECORD는 distanceMeters + targetTimeMs, WEIGHT는 targetWeightKg + periodWeeks를 한 묶음으로 둔다. profile의 목표 값 자체는 선택이다. |
+| `Goal` | `{axis, durationMs?, distanceMeters?, targetTimeMs?, targetWeightKg?, periodWeeks?}`. 축에 맞는 값만 채운다. (1.1.0) RECORD는 distanceMeters 필수·targetTimeMs 선택, WEIGHT는 targetWeightKg·periodWeeks가 각각 선택이다. DURATION·DISTANCE는 해당 값 하나를 채운다. profile의 목표 값 자체는 선택이다. |
 | `PaceRange` | `{fastSecPerKm: Double, slowSecPerKm: Double}`, 0 < fast ≤ slow. |
 | `RunMode`, `PhonePosition` | `PHONE`, `PHONE_WATCH`, `WATCH`; `POCKET`, `ARMBAND`, `HAND`. |
 | 서버 메타데이터 | 동기화 엔티티에 `revision: Long`, `updatedAt: Instant`, `changeSeq: Long`. 서버가 발급하며 client 시각으로 덮어쓰지 않는다. |
@@ -29,6 +31,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | createdAt, deletionRequestedAt | Instant, Instant? | 가입 성공 트랜잭션 시각. 삭제 요청은 되돌리지 않는다. |
 | status, purgeAt | `ACTIVE/DELETION_PENDING`, Instant? | 요청 즉시 DELETION_PENDING·session 폐기, purgeAt = 요청 + 30일(FR-004). |
 | ageVerifiedAt, ageVerifiedOn | Instant, LocalDate | 서버 만 14세 검사 통과 증거. 입력 birthDate는 가입 검증 후 폐기한다(FR-005). |
+| accountHint | String | (1.1.0) 서버가 계정마다 만든 무작위 값의 SHA-256 앞 16자(hex). 로그인 응답(`TokenPair.accountHint`)으로 받아 기기에 보관하고 012 계정 삭제 FCM 메시지와 대조하는 데만 쓴다. 계정 식별자로 쓰지 않는다. |
 
 삭제 완료는 행 제거로 표현한다. 30일 내 Google subject 재가입·복구를 막는다. 보관 데이터는 서비스 조회에서 격리하며 기간 종료 시 원본·복제본·개인 로그·백업 복원 절차까지 삭제 정책을 적용한다. 011의 가명 학습 데이터는 별도 보관 정책과 철회 규칙을 따른다. 로그인 실패·가입 취소는 User를 만들지 않는다.
 
@@ -42,7 +45,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | axis, targetDistanceMeters, goal | Axis?, Meters?, Goal? | RECORD이면 targetDistanceMeters >0 필수. goal.axis는 axis와 같고 목표 기록의 거리도 일치한다. |
 | weeklyFrequency | Int? | 온보딩 완료 시 필수, 2~5. |
 | currentWeightKg, birthYear | Kg?, Int? | 체중은 선택. 생년은 현재 연도 이하 양수이며 심박 계산용 선택값이다. 가입 나이 검증을 대체하지 않는다. |
-| defaultRunMode, defaultPhonePosition | RunMode, PhonePosition | 기본 PHONE·POCKET. |
+| defaultRunMode, defaultPhonePosition | RunMode, PhonePosition? | 달리기 방식 기본 PHONE. (1.1.0) 휴대폰 위치는 첫 사용자 null이고 출발에 성공하면 005가 채운다. |
 | autoPause | Boolean | 초기 true. 동작은 005가 정한다. |
 | notificationTime, notificationDays | LocalTime?, Set<Int> | ISO 요일 1~7, 중복 금지. 알림 선택 시 시간·요일을 함께 저장한다. 켜짐 여부는 012 소유다. |
 | watchConnected, friendNotificationPublic | Boolean, Boolean | 초기 false. watchConnected는 현재 장치 관측 캐시이며 OS 연결을 대신하지 않는다. 친구 공개는 MVP2다. |
@@ -69,7 +72,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | currentStageNumber, reachedAt, axis | Int, Instant, Axis | 번호 ≥1, 주차와 무관. |
-| maintenanceGoal, challengeGoal, targetPace | Goal, Goal, PaceRange | 현재 단계 유지·다음 단계 도전 목표. |
+| maintenanceGoal, challengeGoal, targetPace | Goal, Goal?, PaceRange | 현재 단계 유지·다음 단계 도전 목표. (1.1.0) 최고 단계면 challengeGoal=null(004 FR-010). |
 | ladderId, firstStageNumber, firstStageGoal | Id, Int, Goal | 첫 사다리는 1, 교체 사다리는 적용 당시 current +1에서 시작한다. |
 | assessmentId | Id | 유효 MeasurementResult FK. |
 | weeklyCompletedRuns, belongingWeek | Int, LocalDate | ≥0. 주간 수의 기준 Monday를 함께 저장한다. |
@@ -78,12 +81,12 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 ## 5. 달리기 기록 — RunRecord
 
-저장: 양쪽 `runs`. Room의 `run_route_points`, `run_splits`, `run_cadence_samples`, `run_heart_rate_samples`, `run_pauses`, `run_weather`, `run_signals`, `run_voice_logs`, `run_intervals`가 runId FK로 붙는다. 서버는 같은 이름의 typed JSONB 영역으로 보관한다. 아래 start·칼로리·실측도 이 aggregate의 일부이며 별도 달리기를 만들지 않는다.
+저장: 양쪽 `runs`. Room의 `run_route_points`, `run_splits`, `run_cadence_samples`, `run_heart_rate_samples`, `run_pauses`, `run_weather`, `run_signals`, `run_voice_logs`, `run_intervals`와 1.1.0의 `run_segments`, `run_interval_summaries`, `run_interval_adjustments`, `run_fatigue_evaluations`, `run_elevation_profiles`가 runId FK로 붙는다. 서버는 같은 이름의 typed JSONB 영역으로 보관한다. 아래 start·칼로리·실측도 이 aggregate의 일부이며 별도 달리기를 만들지 않는다.
 
 | 필드 | 타입 | 규칙·담당 |
 | --- | --- | --- |
 | id, userId, kind | Id, Id, `ASSESSMENT/MAINTENANCE/CHALLENGE/INTERVAL` | 시작 시 UUID. 재측정도 ASSESSMENT이며 MeasurementResult에서 구분한다. 자유 달리기 없음. |
-| goalSnapshot, mode, startedAt, endedAt | GoalSnapshot, RunMode, Instant, Instant? | 목표 snapshot은 스테이지의 사다리·단계·목표 또는 측정의 종료 목표·안전 상한을 담는다. 006·013 생성. |
+| goalSnapshot, mode, startedAt, endedAt | GoalSnapshot, RunMode, Instant, Instant? | 목표 snapshot은 스테이지의 사다리·단계·목표 또는 측정의 종료 목표·안전 상한을 담는다. (1.1.0) `GoalSnapshot.goal`은 측정처럼 목표가 없는 달리기에서 null이다. 006·013 생성. |
 | elapsedMs, movingMs, maxContinuousMovingMs, durationGoalAchieved | Long, Long, Long?, Boolean? | 0 ≤ moving ≤ elapsed. 시간 축만 연속 이동·달성 여부 사용, 근거 없는 과거 기록은 null. |
 | distanceMeters, averagePaceSecPerKm | Meters, Pace? | 평균 페이스는 거리 0 또는 유효 이동 자료 없음이면 null. |
 | routePoints | List<RoutePoint> | `{seq:Int, at:Instant, latitude:Double, longitude:Double, altitudeMeters:Double?, accuracyMeters:Double}`. seq unique, 시각 정렬, 위도 ±90·경도 ±180, 정확도 ≥0. 샘플 간격·정밀도는 006 소유. |
@@ -92,15 +95,22 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | stepCount, caloriesKcal | Long?, Double? | ≥0, 계산 전 null. caloriesKcal는 칼로리 근거의 결과와 일치한다. |
 | pauses | List<Pause> | `{startedAt, endedAt:Instant?, kind:AUTO/MANUAL}`. 시간 역전 금지. 종료 기록의 열린 pause는 endedAt으로 닫는다. |
 | checkIn, perceivedExertion | CheckIn?, Int? | 체감 1~5. 무효 측정의 체감은 null. |
-| inRangeTimeRatio, splitPaceVariationSecPerKm, passed | Double?, Double?, Boolean? | 비율 0~1, 변동 폭 ≥0. 일반 달리기 통과는 009의 비율 규칙만 사용한다. 인터벌 전체 비율은 null, 구간 달성률과 별도 판정 사용. |
+| inRangeTimeRatio, splitPaceVariationSecPerKm, passed | Double?, Double?, Boolean? | 비율 0~1, 변동 폭 ≥0. 일반 달리기 통과는 009의 비율 규칙만 사용한다. 인터벌 전체 비율은 null, 구간 달성률과 별도 판정 사용. `splitPaceVariationSecPerKm`는 1.1.0부터 deprecated로 새로 쓰지 않는다(null). |
+| splitPaceCv | Double? | (1.1.0) 1km GAP 구간 페이스 변동계수 0~1. 완주 구간 2개 미만이면 null. 통과에 쓰지 않는다. 009 작성. |
+| improvement, gapSource, elevationProfile | Improvement?, `DEM/DEVICE/NONE`?, ElevationProfile? | (1.1.0) 009 작성. 고칠 점 하나, gapSplits 확정값의 고도 출처(DEM 실패면 DEVICE로 006 값 유지), DEM 고도 프로필. 17절. |
 | stageRunRecognized, phonePosition | Boolean?, PhonePosition? | 인정 미확정 null. PHONE이면 위치 필수, 다른 방식은 null 가능. |
 | weather | List<WeatherHour> | `{at, windSpeedMps:Double, windDirectionDegrees:Double}`. 풍속 ≥0, 방향 [0,360). |
 | heartRateSamples | List<HeartRateSample>? | watch를 찬 달리기에서 선택. `{seq, at, bpm:Int, trusted:Boolean, source:WATCH_LIVE/WATCH_RETRY/HEALTH_CONNECT}`. bpm >0, 시각 보정은 013. 미수집 null, 관측 중 결측은 빈 구간. |
 | fatigueSignals | List<FatigueSignal> | `{id, kind:FATIGUE/OVERLOAD/DRIFT, startedAt, endedAt?, causes:List<String>, evidence:Map<String,Double>, sensitive:Boolean, spoken:Boolean, ruleVersion:String}`. 원인 코드는 008 소유, 의료 진단 아님. |
 | voiceLogs | List<VoiceLog> | `{at, phraseKey:String, text:String, triggerSignalId:Id?, metronomeRequested:Boolean, ruleVersion:String}`. 코치 검사 통과 문구만 사용. |
 | recommendation | Recommendation? | `{kind:MAINTENANCE/CHALLENGE/NONE, reason:String?, userChoice:String?, chosenAt:Instant?}`. 추천과 실제 선택을 분리해 보존한다. |
-| intervals | List<Interval>? | 순서·종류·예정 시간·목표 페이스/심박·조정 전 목표·실제 시작/끝·이동 시간·평균 페이스·범위 내 비율·심박 비율·판정 제외 사유. 상세 값은 007 소유, 비율 0~1. |
-| trackingEndReason | String? | 006의 종료·권한 회수·앱 종료 사유. 권한 회수 흔적을 보존한다. |
+| intervals | List<Interval>? | 순서·종류·예정 시간·목표 페이스/심박·조정 전 목표·실제 시작/끝·이동 시간·평균 페이스·범위 내 비율·심박 비율·판정 제외 사유. 상세 값은 007 소유, 비율 0~1. (1.1.0) `excludedReason` 코드: `PAUSED`, `SIGNAL_LOST`, `STOPPED_EXCLUDED`, `APP_GAP`, `UNFINISHED`. |
+| trackingEndReason | `USER/GOAL/SAFETY_LIMIT/STOP/APP_EXIT/PERMISSION_REVOKED/LOCATION_OFF/START_FAILED`? | 006의 종료·권한 회수·앱 종료 사유. 권한 회수 흔적을 보존한다. (1.1.0) 코드 목록을 고정했다. 진행 중 null. |
+| segments | List<TrackSegment> | (1.1.0) 신호 끊김·멈춤(판정 제외)·맞바람·앱 공백 구간(`SIGNAL_LOST/STOPPED_EXCLUDED/HEADWIND/APP_GAP`, 시작·끝 시각). 006만 쓰고 008·009는 읽기만 한다. 일시정지는 `pauses`에 두고 `Pause.kind`에 값을 더하지 않는다. 17절. |
+| completed, goalCompletedAt | Boolean?, Instant? | (1.1.0) 006 FR-039 축별 완료 여부(인터벌은 007 기준, 측정은 null)와 목표를 처음 채운 시각. 종료 뒤 바뀌지 않는다. 004 인정·012 XP 조건이 읽는다. |
+| cadenceValid, trackingRuleVersion | Boolean?, String? | (1.1.0) 케이던스를 판정에 쓸 수 있는지, 006 추적 규칙 버전. |
+| intervalSummary | IntervalSummary? | (1.1.0) 007 인터벌 요약과 조정 내역(`adjustments`). 인터벌이 아니면 null. 17절. |
+| fatigueEvaluation | FatigueEvaluation? | (1.1.0) 008 피로 판정 요약(판정 제외 사유·규칙 버전·디커플링·과강도 누적 시간). 17절. |
 | syncState | `PENDING/SYNCING/SYNCED/RETRY/CONFLICT` | Room 전용. 서버 반영 여부는 현재 localRevision의 ack 유무로 판단한다. 서버 응답 자체는 반영된 상태다. |
 
 ## 6. 달리기 기록 식별·시작 조건 — RunStartSnapshot / Judgement
@@ -115,6 +125,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | zoneId, localDate, belongingWeek | ZoneId, LocalDate, LocalDate | startedAt을 zoneId로 변환한 날짜, 그 날짜가 속한 Monday. 저장 후 timezone 변경에도 불변. |
 | weightKg, weightSource | Kg, `PROFILE/DEFAULT` | 시작 당시 복사. 미입력 기본 65kg, 값·출처를 함께 보존한다. |
 | aiConsentId, trainingConsentId | Id?, Id? | 시작 당시 유효 동의 참조. 미동의 null. 클라이언트 값만으로 전송 허용하지 않는다. |
+| autoPause | Boolean? | (1.1.0) 출발 당시 자동 일시정지 켜짐 여부(005). 1.0.0 기록은 null. |
 | judgementStatus, finalizedAt, promotionApplied | `PENDING/PASSED/FAILED/NOT_APPLICABLE`, Instant?, Boolean | 판정은 004 담당, 보고 지표는 009 담당. 초기 promotionApplied=false. |
 
 `PENDING → PASSED/FAILED/NOT_APPLICABLE`. 최종 상태에서는 finalizedAt 필수, PENDING은 null이다. 판정 변경은 일반 sync로 되돌리지 않는다. `promotionApplied`는 조건을 만족하는 도전에만 false→true 한 번 전이한다. 재열람은 판정·승급을 실행하지 않는다. measurement와 stage 비대상은 NOT_APPLICABLE이고 승급하지 않는다. 시작 장치의 snapshot 최초 저장 후 수정 요청은 409다.
@@ -141,7 +152,9 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 저장: 양쪽 `measurement_results`. id PK, runId unique FK. 한 측정 run에 하나.
 
-필드: `id:Id`, `userId:Id`, `runId:Id`, `type:FIRST/REASSESSMENT`, `configuration:WALK_RUN/COMFORTABLE`, `sustainedMs:Long`, `distanceMeters:Meters`, `comfortablePaceSecPerKm:Pace?`, `endReason:USER/STOP/GOAL/SAFETY_LIMIT/APP_EXIT/PERMISSION_REVOKED`, `perceivedExertion:Int?`, `valid:Boolean`, `invalidReason:String?`, `measuredAt:Instant`, `axis:Axis`, `goal:Goal?`.
+필드: `id:Id`, `userId:Id`, `runId:Id`, `type:FIRST/REASSESSMENT`, `configuration:WALK_RUN/COMFORTABLE`, `sustainedMs:Long`, `distanceMeters:Meters`, `comfortablePaceSecPerKm:Pace?`, `endReason:USER/STOP/GOAL/SAFETY_LIMIT/APP_EXIT/PERMISSION_REVOKED`, `perceivedExertion:Int?`, `valid:Boolean`, `invalidReason:String?`, `measuredAt:Instant`, `axis:Axis`, `goal:Goal?`, `estimatedTargetTimeMs:Long?`(1.1.0).
+
+`estimatedTargetTimeMs`는 기록 줄이기 축의 유효 측정 중 측정 거리가 목표 거리보다 짧을 때 003이 측정 때 계산해 저장하는 목표 거리 예상 기록이다(003 Edge Case). 011은 다시 계산하지 않고 이 값을 읽는다. 다른 축·무효 측정은 null이다.
 
 유효면 체감 1~5, invalidReason=null. 무효면 체감 null, 무효 사유 필수. 축·목표·측정 구성은 당시 값을 보존한다. 무효 측정으로 stage를 만들거나 교체하지 않는다. 003이 생성하고 004·011이 읽는다.
 
@@ -165,7 +178,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 저장: 양쪽 `check_ins`, `runId:Id` unique FK. 출발 전 준비 값은 005의 임시 상태이며 출발 시 run과 함께 저장한다.
 
-필드: `runId:Id`, `pain:Boolean`, `painArea:String?`, `fatigue:Int`, `recordedAt:Instant`. fatigue 1~5. 통증 없음이면 부위 null, 통증 있으면 부위 선택 가능. 부위 코드는 005의 고정 목록을 쓴다. LLM에 넘길 때도 허용된 분류·수치만 선택한다.
+필드: `runId:Id`, `pain:Boolean`, `painArea:String?`(1.1.0 deprecated), `painAreas:List<String>`(1.1.0), `fatigue:Int`, `recordedAt:Instant`. fatigue 1~5. 통증 없음이면 부위는 빈 목록, 통증 있으면 부위를 여러 개 고를 수 있다(빈 목록 가능). 부위 코드는 005의 고정 목록을 쓰고 중복을 허용하지 않는다. 1.0.0 기록의 `painArea`는 한 항목짜리 `painAreas`로 읽고, 1.1.0을 쓰는 쪽은 `painArea`를 null로 둔다. LLM에 넘길 때도 허용된 분류·수치만 선택한다.
 
 ## 13. 권한 상태 — PermissionState
 
@@ -203,8 +216,23 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 | `auth_sessions` / PostgreSQL | session id·user id·refresh hash·family id·만료·폐기 시각. refresh 재사용은 family 전체 폐기. |
 | `change_log` / PostgreSQL | userId·changeSeq·entityId·revision·종류. 계정별 직렬 증가를 커밋과 묶어 cursor 누락을 막는다. |
 
-`PENDING → SYNCING → SYNCED`; 재시도 가능 오류는 RETRY→SYNCING, revision 충돌은 CONFLICT→병합 후 새 mutation의 PENDING. 프로세스 종료 후 SYNCING은 PENDING으로 복구한다. ack 받은 revision보다 로컬이 앞서면 SYNCED로 표시하지 않는다. outbox 삭제는 ack 반영과 같은 트랜잭션에서만 한다.
+`PENDING → SYNCING → SYNCED`; 재시도 가능 오류는 RETRY→SYNCING, revision 충돌은 CONFLICT→병합 후 새 mutation의 PENDING. 프로세스 종료 후 SYNCING은 PENDING으로 복구한다. ack 받은 revision보다 로컬이 앞서면 SYNCED로 표시하지 않는다. outbox 삭제는 ack 반영과 같은 트랜잭션에서만 한다. (1.1.0) 진행 중(`endedAt == null`) run의 tracking mutation은 보내지 않고 보류한다. start mutation은 그대로 보낸다.
 
-서버 batch는 항목별 트랜잭션이다. `start`는 최초 생성만, `tracking`은 기록 장치, `report`는 009, `judgement`는 004가 작성한다. 서버는 revision과 상태 전이·권한을 검증한다. 확정 snapshot·판정을 덮어쓰는 재전송은 거절하고 미확정 보충만 허용한다. 재시도에서 확정 결과를 지우지 않는다. 다른 기기의 같은 run 수정 충돌은 원문을 로컬에 보존하고 최신 서버 값과 병합한다.
+(1.1.0) 완료 이벤트: `RunRepository`는 run 완료를 Room에 커밋한 뒤 `RunCompleted(runId, origin)`을 Flow로 한 번 낸다. origin은 `LOCAL_FINISH`(이 기기에서 종료), `WATCH_TRANSFER`(워치만 달리기를 넘겨받아 저장), `SYNC_RESTORE`(로그인 뒤 전체 복원·다른 기기 변경분 수신으로 완료된 run을 처음 저장)다. 커밋이 실패하면 내지 않는다. 011 등 소비자는 runId로 중복을 걸러야 한다. 서버는 run 영역 반영 커밋 뒤 `RunAreaApplied(userId, runId, section, revision)`, 동의 철회 커밋 뒤 `ConsentWithdrawn(userId, consentId, kind, withdrawnAt)`, 계정 삭제 요청 커밋 뒤 `AccountDeletionRequested(userId, requestedAt)`를 Spring `ApplicationEvent`로 발행한다. 같은 mutationId 재전송(DUPLICATE)은 다시 발행하지 않는다.
+
+서버 batch는 항목별 트랜잭션이다. `start`는 최초 생성만, `tracking`은 기록 장치, `report`는 009, `judgement`는 004가 작성한다. 서버는 revision과 상태 전이·권한을 검증한다. 확정 snapshot·판정을 덮어쓰는 재전송은 거절하고 미확정 보충만 허용한다. (1.1.0) `endedAt`이 있는 run의 tracking은 종료 뒤 보충 묶음 두 개만 바꿀 수 있다: 009 `gapSplits`+`gapSource`(`Report.gapSource`), 008 `fatigueSignals`+`fatigueEvaluation`. Android는 `RunRepository.supplementTracking(id, TrackingSupplement)`으로만 쓰고, 서버는 바뀐 필드가 한 묶음 안에 있고 그 묶음을 아직 보충하지 않았을 때만 받아 묶음별 적용 여부를 run에 남긴다. 같은 묶음 두 번째 변경과 묶음 밖 필드 변경은 409다. 재시도에서 확정 결과를 지우지 않는다. 다른 기기의 같은 run 수정 충돌은 원문을 로컬에 보존하고 최신 서버 값과 병합한다.
 
 로그아웃 전 미반영 기록이 있으면 올린 뒤 로그아웃하거나 로컬에 보관하는 선택을 준다. 보관한 DB·outbox는 계정별로 잠그고 그 계정으로 다시 로그인해야 보인다. 다른 계정으로 전송하지 않는다. 삭제 요청을 확정하면 로컬 기록·outbox도 제거하고 해당 계정 작업을 취소한다.
+
+## 17. 1.1.0 추가 하위 타입
+
+| 타입 | 필드 | 규칙·소유 |
+| --- | --- | --- |
+| `TrackSegment` | `seq:Int`, `kind:SIGNAL_LOST/STOPPED_EXCLUDED/HEADWIND/APP_GAP`, `startedAt:Instant`, `endedAt:Instant?`, `headingDegrees:Double?`, `headwindMps:Double?`, `announced:Boolean` | 006 작성. seq unique, 시각 역전 금지, 같은 kind끼리 겹치지 않는다. endedAt=null은 진행 중 run에서만 허용한다. 방향 [0,360), 맞바람 ≥0은 HEADWIND만 채운다. `APP_GAP`은 이동 시간·거리에 넣지 않는다. Room `run_segments`. |
+| `IntervalSummary` | `variant:DEFAULT/WALK_RUN`, `source:PLACEMENT/USER_SELECTED`, `stageTargetPace:PaceRange`, `maxHeartRate:Int?`, `maxHeartRateEstimated:Boolean?`, `plannedWorkSegments:Int`, `finishedWorkSegments:Int`, `completed:Boolean?`, `fastAverageRatio:Double?`, `recoveryAverageRatio:Double?`, `judgeable:Boolean?`, `passed:Boolean?`, `adjustmentCount:Int`, `adjustments:List<IntervalAdjustment>`, `finishSuggestedAt:Instant?`, `ruleVersion:String` | 007 작성. 비율 0~1, `completed`는 `tracking.completed`와 같은 값. Room `run_interval_summaries`. |
+| `IntervalAdjustment` | `at:Instant`, `reason:FATIGUE/OVERLOAD`, `signalId:Id`, `segmentIndex:Int`, `fromPace:PaceRange?`, `toPace:PaceRange?` | 007 FR-027 조정 내역. 시각 순. Room `run_interval_adjustments`. |
+| `FatigueEvaluation` | `ruleVersion:String`, `evaluated:Boolean`, `notEvaluatedReason:TOO_SHORT/NO_PACE_DATA?`, `sensitive:Boolean`, `sensitiveReasons:Set<CHECKIN_PAIN/CHECKIN_FATIGUE/PREV_RPE_HIGH/PREV_STAGE_FAILED>`, `cadenceAvailable:Boolean`, `gapAvailable:Boolean`, `hrLimitBpm:Int?`, `hrLimitSource:BIRTH_YEAR/DEFAULT?`, `decouplingPct:Double?`, `driftDetected:Boolean?`, `overloadTotalMs:Long?`, `liveEvaluated:Boolean`, `evaluatedAt:Instant` | 008 작성. evaluated=false면 사유 필수. 심박 항목은 심박 기록이 있을 때만 채우고 013 보충 뒤 심박 항목만 다시 쓴다. `sensitiveReasons`는 010 LLM 입력에 넘기지 않는다. Room `run_fatigue_evaluations`. |
+| `Improvement` | `kind:FATIGUE/VARIATION/FAST/SLOW/NONE`, `phraseKey:String`, `numbers:Map<String,Double>` | 009 작성. 고칠 점은 항상 하나이고 근거 숫자를 함께 둔다. Room `runs`의 report 열. |
+| `ElevationProfile` | `dataset:String`, `points:List<{distanceMeters:Double, elevationMeters:Double?}>`, `fetchedAt:Instant` | 009 작성. 10m 간격, 최대 4,000점. DEM 조회 실패면 null. Room `run_elevation_profiles`. |
+
+전체 1.1.0 추가 항목과 영향 spec은 spec.md Key Entities의 `공통 계약 개정: 2026-10-19 (1.1.0)`에 적었다.

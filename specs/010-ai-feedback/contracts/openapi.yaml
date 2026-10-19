@@ -40,11 +40,12 @@ paths:
       - {name: runId, in: path, required: true, schema: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
     put:
       operationId: putFeedbackReaction
-      summary: 결과 화면 노출·도움이 됐어요 기록
+      summary: 결과 화면 진입·노출·도움이 됐어요 기록
       description: >-
         outbox로 보낸다. 같은 mutationId/body는 원래 응답을 돌려준다. 필드별로 처음 받은 non-null 값을
-        유지하고 덮어쓰지 않는다. GENERATED가 아니면 422 NOT_GENERATED, shownOnResultAt 없이
-        helpfulAt만 있으면 422 NOT_SHOWN_ON_RESULT.
+        유지하고 덮어쓰지 않는다. 요청 행이 아직 없으면 409 FEEDBACK_NOT_READY(outbox가 다시 보낸다).
+        resultOpenedAt은 상태와 관계없이 받는다. shownOnResultAt·helpfulAt은 GENERATED가 아니면
+        422 NOT_GENERATED, shownOnResultAt 없이 helpfulAt만 있으면 422 NOT_SHOWN_ON_RESULT.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackReactionPut'}}}}
       responses:
         '200': {description: 병합된 반응, content: {application/json: {schema: {$ref: '#/components/schemas/FeedbackReaction'}}}}
@@ -130,16 +131,18 @@ components:
     FeedbackReactionPut:
       type: object
       additionalProperties: false
-      required: [mutationId, shownOnResultAt, helpfulAt]
+      required: [mutationId, resultOpenedAt, shownOnResultAt, helpfulAt]
       properties:
         mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        resultOpenedAt: {type: [string, 'null'], format: date-time, description: AI 자리가 결과 화면에 처음 들어온 시각(SC-001 시작점)}
         shownOnResultAt: {type: [string, 'null'], format: date-time}
         helpfulAt: {type: [string, 'null'], format: date-time}
     FeedbackReaction:
       type: object
-      required: [runId, shownOnResultAt, helpfulAt]
+      required: [runId, resultOpenedAt, shownOnResultAt, helpfulAt]
       properties:
         runId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        resultOpenedAt: {type: [string, 'null'], format: date-time}
         shownOnResultAt: {type: [string, 'null'], format: date-time}
         helpfulAt: {type: [string, 'null'], format: date-time}
     FeedbackSettings:
@@ -229,10 +232,10 @@ components:
         checkIn:
           type: [object, 'null']
           additionalProperties: false
-          required: [pain, painArea, fatigue]
+          required: [pain, painAreas, fatigue]
           properties:
             pain: {type: boolean}
-            painArea: {type: [string, 'null'], description: 005 고정 부위 코드}
+            painAreas: {type: array, items: {type: string}, description: 005 고정 부위 코드 목록(001 계약 1.1.0 CheckIn.painAreas). 통증이 없으면 빈 목록}
             fatigue: {type: integer, minimum: 1, maximum: 5}
         fatigueSignals:
           type: array
@@ -246,7 +249,7 @@ components:
               causes: {type: array, items: {type: string, description: 008 원인 코드}}
         heartRateDriftPercent: {type: [number, 'null']}
         overloadMs: {type: [integer, 'null'], minimum: 0}
-        improvementKind: {type: [string, 'null'], enum: [FATIGUE, VARIATION, FAST, SLOW, NONE, null], description: 009 고칠 점 종류. 철자는 009 plan과 맞춘다.}
+        improvementKind: {type: [string, 'null'], enum: [FATIGUE, VARIATION, FAST, SLOW, NONE, null], description: 001 계약 1.1.0 Report.improvement의 종류(009가 씀). null이면 improvementEvidence는 빈 객체다. 철자는 009 plan과 맞춘다.}
         improvementEvidence: {type: object, additionalProperties: {type: number}}
         recommendationKind: {type: [string, 'null'], enum: [MAINTENANCE, CHALLENGE, NONE, null]}
         experience: {type: [string, 'null'], enum: [NEW, PAST, CURRENT, null]}

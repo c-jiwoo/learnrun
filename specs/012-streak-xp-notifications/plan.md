@@ -6,7 +6,7 @@
 
 ## Summary
 
-XP, 연속 기록, 하루 한 번 알림을 각각 다른 위치에서 계산한다. XP는 run 하나의 확정 데이터만으로 정해지므로 앱이 판정 확정 직후 임시로 계산해 바로 보여 주고, 서버가 같은 규칙(`shared/engagement/xp-rules.json`)으로 runId당 한 번 확정한다(FR-004). 연속 기록은 앱에 있는 기록이 기준이고(spec Edge Cases) 앱이 꺼져 있던 주도 열 때 판정해야 하므로 앱의 순수 함수 `StreakCalculator`가 주 단위 결과를 만들고, 서버는 주별 결과를 단조 병합으로 보관해 다른 기기 복원에 쓴다. 알림은 앱 안에서 그날 이미 달렸는지, 이번 주 목표를 채웠는지를 알아야 하므로 AlarmManager로 로컬 예약하고 울린 순간에 발송 조건을 확인한다. FCM은 설정이 바뀐 다른 기기의 예약을 정리하는 data message와 계정 삭제 정리에만 쓴다.
+XP, 연속 기록, 하루 한 번 알림을 각각 다른 위치에서 계산한다. XP는 run 하나의 확정 데이터(종류, 001 계약 1.1.0 `Tracking.completed`, 승급 반영 여부, 측정 종료 사유)만으로 정해지므로 앱이 판정 확정 직후 임시로 계산해 바로 보여 주고, 서버가 같은 규칙(`shared/engagement/xp-rules.json`)으로 runId당 한 번 확정한다(FR-004). 연속 기록은 앱에 있는 기록이 기준이고(spec Edge Cases) 앱이 꺼져 있던 주도 열 때 판정해야 하므로 앱의 순수 함수 `StreakCalculator`가 주 단위 결과를 만들고, 서버는 주별 결과를 단조 병합으로 보관해 다른 기기 복원에 쓴다. 알림은 앱 안에서 그날 이미 달렸는지, 이번 주 목표를 채웠는지를 알아야 하므로 AlarmManager로 로컬 예약하고 울린 순간에 발송 조건을 확인한다. FCM은 설정이 바뀐 다른 기기의 예약을 정리하는 data message와 계정 삭제 정리에만 쓴다.
 
 ## Technical Context
 
@@ -20,9 +20,9 @@ XP, 연속 기록, 하루 한 번 알림을 각각 다른 위치에서 계산한
 
 **Target Platform**: phone(minSdk 28, targetSdk 37). Android 13+ `POST_NOTIFICATIONS` runtime 권한, Android 12+ `SCHEDULE_EXACT_ALARM` 특수 권한 처리. 알림은 phone에서만 예약하고 워치에는 OS 알림 브리징으로 보인다.
 
-**Project Type**: Android phone + REST API. `feature/engagement`가 알림 설정 화면, 온보딩 마지막 알림 안내 컴포넌트(002가 배치), 009 결과 화면의 XP 배지, 011 상단 요약 컴포넌트를 제공한다.
+**Project Type**: Android phone + REST API. `feature/engagement`가 알림 설정 화면, 온보딩 마지막 알림 안내 컴포넌트 `RunReminderPrompt`(화면·저장·OS 알림 권한 요청은 012 소유, 002는 마지막 단계에 넣기만 한다), 009 결과 화면의 XP 배지, 011 상단 요약 컴포넌트를 제공한다.
 
-**Performance Goals**: SC-003 발송 조건을 충족한 알림은 설정 시각 5분 안에 도착. 정확한 알람이 허용된 기기에서 보장하고, 허용되지 않은 기기는 지연을 따로 측정한다. 결과 화면의 "+N XP"는 판정 확정 후 1초 안에 Room에서 보인다.
+**Performance Goals**: SC-003 발송 조건을 충족한 알림은 정확한 알람이 허용된 기기에서 설정 시각 5분 안, 그 밖의 기기에서 60분 안에 도착한다. `reminder_logs.exact`로 두 집단을 나눠 잰다. 결과 화면의 "+N XP"는 판정 확정 후 1초 안에 Room에서 보인다(US1 테스트로 확인).
 
 **Constraints**: offline-first(001 FR-019). XP는 깎지 않는다(FR-003). 주 경계는 저장된 `belongingWeek`(001 FR-025, 004 FR-027)를 그대로 쓰고 시간대 변경으로 옮기지 않는다. 연속 기록은 004 완료 결과를 읽고 012가 인정 여부를 다시 정하지 않는다. 알림은 계정당 하루 한 번이며, 놓친 알림을 몰아서 보내지 않는다. 알림 payload와 FCM data에 건강 수치·닉네임을 넣지 않는다.
 
@@ -35,12 +35,12 @@ XP, 연속 기록, 하루 한 번 알림을 각각 다른 위치에서 계산한
 | 원칙·게이트 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
 | I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, 헌법, 001 plan 산출물, 012 spec·checklist, 연관 002·004·006·007·009·011·013·014 spec을 읽었다. |
-| II. spec·Jira 우선 | PASS | PASS | 기존 012 spec의 plan 단계다. 코드·tasks·Jira는 변경하지 않는다. spec 해석이 필요한 부분은 research에 결정으로 남기고 spec 원문은 고치지 않았다. |
+| II. spec·Jira 우선 | PASS | PASS | 기존 012 spec의 plan 단계다. 코드·Jira는 변경하지 않는다. spec 해석이 필요한 부분은 research에 결정으로 남기고, 분석에서 어긋난 spec 문구(FR-001 완료 기준, FR-006 7일 필터, SC-003, 측정 XP)는 spec에 반영했다. |
 | III. 브랜치·통합 | PASS | PASS | 001과 같은 작업 브랜치 `docs/S15P31E104-73`에서 문서만 추가한다. git 쓰기는 하지 않는다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 001~012 plan 단일 MR 지시(001 research 10)를 따른다. 구현 phase별 규칙은 바꾸지 않는다. |
 | V. 한국 개발자의 글 | PASS | PASS | 설명은 한국어, 타입·경로·enum은 English 식별자. |
 | 산출물 위치·범위 | PASS | PASS | `specs/012-streak-xp-notifications/` 안에만 썼다. 001 schema는 상대 `$ref`로 재사용하고 profile 알림 필드를 다시 정의하지 않았다. |
-| 공통 계약·검증 | PASS | PASS | 001 RunRecord·Judgement·UserProfile·PermissionState와 004 주간 완료 수를 읽기만 한다. 초안 값·확인 필요 항목은 research에 임시 기본값을 두었다. |
+| 공통 계약·검증 | PASS | PASS | 001 계약 1.1.0의 RunRecord(`Tracking.completed`)·Judgement·UserProfile·PermissionState·로그인 응답 `accountHint`와 004 주간 완료 수를 읽기만 한다. 초안 값·확인 필요 항목은 research에 임시 기본값을 두었다. |
 
 ## Project Structure
 
@@ -53,14 +53,13 @@ specs/012-streak-xp-notifications/
 ├── research.md
 ├── data-model.md
 ├── quickstart.md
+├── tasks.md
 ├── contracts/
 │   ├── openapi.yaml               # XP·연속 기록·알림 설정·push token endpoint
 │   ├── fcm-messages.md            # FCM data message payload
 │   └── android-interfaces.md      # 002·009·011이 쓰는 Android 계약
 └── checklists/requirements.md
 ```
-
-`tasks.md`는 다음 `/speckit-tasks` 단계에서 만든다.
 
 ### Source Code (repository root)
 
@@ -85,9 +84,10 @@ android/
 │   ├── reminder/RescheduleReceiver.kt      # BOOT_COMPLETED·TIMEZONE_CHANGED·TIME_SET·MY_PACKAGE_REPLACED·정확한 알람 권한 변경
 │   └── push/PushTokenRegistrar.kt
 ├── app/src/main/kotlin/com/learnrun/app/push/LearnRunMessagingService.kt   # FCM 수신 분기
+├── app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt     # 001 소유. 설정 > 알림 route만 더한다
 └── feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/
     ├── settings/NotificationSettingsScreen.kt + ViewModel
-    ├── onboarding/RunReminderPrompt.kt     # 002 온보딩 마지막 단계에 끼움
+    ├── onboarding/RunReminderPrompt.kt + ViewModel   # 화면·save·POST_NOTIFICATIONS 요청. 002 온보딩 마지막 단계가 넣는다
     ├── XpEarnedBadge.kt                    # 009 결과 화면
     └── EngagementSummaryHeader.kt          # 011 상단
 server/src/main/kotlin/com/learnrun/engagement/
