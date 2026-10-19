@@ -67,7 +67,7 @@ Epic: S15P31E104-82
 
 - [x] T027 [P] `CoachPhraseRuleChecker` 단위 테스트를 쓴다: 이름 불일치, 해요체 불일치, 한 발화 여러 문장, 금지 표현, 20자 초과 경고, `checkSpeech` 3초 초과 실패, `PhraseRegistry`에 같은 phrase key 중복 등록 거절 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/coach/CoachPhraseRuleCheckerTest.kt)
 - [x] T028 코치 규칙 parser와 `CoachPhraseRuleChecker` 구현, 각 spec이 phrase key를 등록하는 `PhraseRegistry`를 만든다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/coach/)
-- [ ] T029 `checkCoachPhrases` Gradle task를 만든다: `shared/coach/coach-rules.json`을 phone·watch resource로 복사하고 version·hash 일치 확인, 등록된 phrase key 전부 검사(실패는 빌드 실패, 20자 초과는 경고) (android/build.gradle.kts, android/app/build.gradle.kts, android/wear/build.gradle.kts)
+- [x] T029 `checkCoachPhrases` Gradle task를 만든다: `shared/coach/coach-rules.json`을 phone·watch resource로 복사하고 version·hash 일치 확인, 등록된 phrase key 전부 검사(실패는 빌드 실패, 20자 초과는 경고) (android/build.gradle.kts, android/app/build.gradle.kts, android/wear/build.gradle.kts)
 - [ ] T030 CI에 `checkCoachPhrases`를 추가한다 (.gitlab-ci.yml)
 
 ### Room·outbox (core/data)
