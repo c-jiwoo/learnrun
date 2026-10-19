@@ -6,6 +6,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserId
+import com.learnrun.core.domain.model.consent.ConsentDocument
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.consent.ConsentRecord
 import com.learnrun.core.domain.model.consent.ConsentSnapshot
@@ -14,6 +15,8 @@ import com.learnrun.core.domain.port.ConsentRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import java.time.Instant
 
 /**
  * 순수 단위 테스트용 [ConsentRepository]. [online]이 false면 철회를 기기 시각(withdrawalObservedAt)만 남기고
@@ -27,6 +30,7 @@ class InMemoryConsentRepository(
 ) : ConsentRepository {
     private val store = MutableStateFlow<List<ConsentRecord>>(emptyList())
     private val versions = MutableStateFlow(currentVersions)
+    private val reconsent = MutableStateFlow<Map<ConsentKind, Instant>>(emptyMap())
 
     var online: Boolean = true
 
@@ -44,8 +48,16 @@ class InMemoryConsentRepository(
         versions.value = versions.value + (kind to textVersion)
     }
 
+    /** 옛 문구라 서버가 거절해 지운 동의(SyncCoordinatorImpl 409 CONSENT_VERSION_CHANGED)를 흉내 낸다. */
+    fun dropStale(
+        kind: ConsentKind,
+        agreedAt: Instant,
+    ) {
+        reconsent.value = reconsent.value + (kind to agreedAt)
+    }
+
     override fun observeEffective(): Flow<ConsentState> =
-        combine(store, versions) { records, current -> ConsentState.from(records, current) }
+        combine(store, versions, reconsent) { records, current, dropped -> ConsentState.from(records, current, dropped) }
 
     override suspend fun record(
         kind: ConsentKind,
@@ -53,12 +65,18 @@ class InMemoryConsentRepository(
     ): DomainResult<ConsentRecord> {
         // 같은 종류·버전의 활성 행은 하나뿐이다.
         store.value.firstOrNull { it.kind == kind && it.textVersion == textVersion && !it.withdrawn }?.let {
+            reconsent.value = reconsent.value - kind
             return DomainResult.Success(it)
         }
         val now = clock.now()
         val record = ConsentRecord(idGenerator.newId(), owner, kind, textVersion, now, null, null, now)
         store.value = store.value + record
+        reconsent.value = reconsent.value - kind
         return DomainResult.Success(record)
+    }
+
+    override suspend fun clearReconsent(kind: ConsentKind) {
+        reconsent.value = reconsent.value - kind
     }
 
     override suspend fun withdraw(consentId: Id): DomainResult<ConsentRecord> {
@@ -70,7 +88,20 @@ class InMemoryConsentRepository(
         return DomainResult.Success(withdrawn)
     }
 
-    override suspend fun snapshotAtStart(): ConsentSnapshot = ConsentState.from(store.value, versions.value).snapshot()
+    override suspend fun snapshotAtStart(): ConsentSnapshot = ConsentState.from(store.value, versions.value, reconsent.value).snapshot()
+
+    override fun observeDocuments(): Flow<List<ConsentDocument>> =
+        versions.map { current -> current.map { (kind, version) -> document(kind, version) } }
+
+    override suspend fun refreshDocuments(): DomainResult<List<ConsentDocument>> {
+        if (!online) return DomainResult.Failure(DomainError.Offline)
+        return DomainResult.Success(versions.value.map { (kind, version) -> document(kind, version) })
+    }
+
+    private fun document(
+        kind: ConsentKind,
+        version: String,
+    ) = ConsentDocument(kind, version, clock.now(), requiredForSignup = kind == ConsentKind.AI_FEEDBACK, text = "${kind.name} $version")
 
     companion object {
         const val CONSENT_NOT_FOUND = "CONSENT_NOT_FOUND"

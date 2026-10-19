@@ -38,9 +38,11 @@ import com.learnrun.core.data.network.dto.TokenPairDto
 import com.learnrun.core.data.network.dto.UserDto
 import com.learnrun.core.data.network.dto.toDto
 import com.learnrun.core.data.network.dto.toStartDto
+import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.RepositoryFixtures
 import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
+import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.SessionRefresher
@@ -130,7 +132,9 @@ class AuthRepositoryImplTest {
             }
         tokenStore = TokenStore(context.getSharedPreferences("auth-repository-test", Context.MODE_PRIVATE), cipher)
         tokenStore.clear()
-        runs = RunRepositoryImpl(databases, OutboxWriter(ids), clock, ids, notifier)
+        val outbox = OutboxWriter(ids)
+        val consents = ConsentRepositoryImpl(databases, outbox, clock, ids, ConsentDocumentStore(api))
+        runs = RunRepositoryImpl(databases, outbox, clock, ids, notifier, consents)
         restore = InitialRestore(api, databases, runs, clock)
         val sync =
             SyncCoordinatorImpl(

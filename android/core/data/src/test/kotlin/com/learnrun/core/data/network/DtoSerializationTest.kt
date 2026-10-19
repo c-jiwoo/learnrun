@@ -1,6 +1,7 @@
 package com.learnrun.core.data.network
 
 import com.learnrun.core.data.db.RunFixtures
+import com.learnrun.core.data.network.dto.ConsentCreateDto
 import com.learnrun.core.data.network.dto.ConsentViewDto
 import com.learnrun.core.data.network.dto.FoundationStateDto
 import com.learnrun.core.data.network.dto.ProfileViewDto
@@ -293,6 +294,18 @@ class DtoSerializationTest {
         assertEquals(ConsentStatus.RECONSENT_REQUIRED, view.state.of(ConsentKind.AI_FEEDBACK).status)
         assertEquals(ConsentStatus.NOT_GRANTED, view.state.of(ConsentKind.TRAINING).status)
         assertEquals(Id(UUID.fromString("dddddddd-dddd-4ddd-8ddd-000000000001")), view.records.single().id)
+    }
+
+    @Test
+    fun `동의 생성 1_1_0 agreedObservedAt을 UTC로 보내고 필드 없는 이전 outbox payload는 null로 읽는다`() {
+        val mutationId = UUID.fromString("eeeeeeee-eeee-4eee-8eee-000000000001")
+        val dto = ConsentCreateDto(mutationId, "AI_FEEDBACK", "v1", Instant.parse("2026-10-20T09:00:00+09:00"))
+
+        val encoded = json.encodeToJsonElement(ConsentCreateDto.serializer(), dto).jsonObject
+
+        assertEquals(JsonPrimitive("2026-10-20T00:00:00Z"), encoded["agreedObservedAt"])
+        val legacy = json.decodeFromString<ConsentCreateDto>("""{"mutationId":"$mutationId","kind":"AI_FEEDBACK","textVersion":"v1"}""")
+        assertNull(legacy.agreedObservedAt)
     }
 
     private fun minimalTracking(endedAt: String = "null") =

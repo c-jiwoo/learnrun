@@ -33,30 +33,12 @@ import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders
 import org.springframework.transaction.event.TransactionalEventListener
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.Date
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
-
-/** 테스트가 시각을 옮길 수 있는 Clock. */
-class MutableClock(
-    @Volatile var now: Instant,
-) : Clock() {
-    override fun getZone(): ZoneId = ZoneOffset.UTC
-
-    override fun withZone(zone: ZoneId): Clock = this
-
-    override fun instant(): Instant = now
-
-    fun advance(duration: Duration) {
-        now = now.plus(duration)
-    }
-}
 
 /** 외부 호출 없이 Google ID token을 흉내 낸다. 직접 만든 RSA 키로 서명하고 그 공개키를 [GoogleKeySource]로 준다. */
 object TestGoogleTokens {

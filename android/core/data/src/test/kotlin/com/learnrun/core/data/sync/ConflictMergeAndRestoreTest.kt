@@ -90,7 +90,7 @@ class ConflictMergeAndRestoreTest {
         server = RunServerStub(account.userId.value) { clock.now() }
         notifier = RunCompletionNotifier()
         val outbox = OutboxWriter(ids)
-        runs = RunRepositoryImpl(account.databases, outbox, clock, ids, notifier)
+        runs = RunRepositoryImpl(account.databases, outbox, clock, ids, notifier, account.consents(outbox, clock, ids))
         coordinator =
             SyncCoordinatorImpl(
                 databases = account.databases,

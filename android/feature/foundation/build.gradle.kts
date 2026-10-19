@@ -48,6 +48,7 @@ dependencies {
     // 권한 요청·설정 화면 Activity result를 UI adapter에서 실행한다.
     implementation(libs.androidx.activity.compose)
 
+    // InMemory repository·고정 시계로 ViewModel과 화면을 확인한다.
     testImplementation(project(":core:fixtures"))
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)
