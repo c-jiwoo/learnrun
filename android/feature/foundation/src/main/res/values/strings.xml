@@ -35,4 +35,19 @@
     <string name="permission_settings_activity_denied_note">케이던스를 기록하지 않아요.</string>
     <string name="permission_settings_notification_denied_note">달리기 알림을 받을 수 없어요.</string>
     <string name="permission_settings_open_os">OS 설정에서 바꾸기</string>
+
+    <!-- 설정 > 권한·기록 안정성 > 기록이 끊겨요 (FR-011) -->
+    <string name="permission_settings_battery">기록이 끊겨요</string>
+    <string name="permission_settings_battery_note">배터리 절전 설정을 다시 안내해요.</string>
+
+    <!-- 배터리 안내 (US3, FR-011). 직접 제외 요청은 쓰지 않고 설정 화면으로만 안내한다(research 9절). -->
+    <string name="battery_guide_title">화면이 꺼져도 기록이 끊기지 않게 해 주세요</string>
+    <string name="battery_guide_reason">휴대폰이 배터리를 아끼려고 화면이 꺼진 앱을 멈추면 달리기 기록이 중간에 끊길 수 있어요. 배터리 최적화에서 이 앱을 빼 주세요.</string>
+    <string name="battery_guide_steps">설정에서 \'모든 앱\'을 보고 LearnRun을 찾아 \'최적화 안 함\'으로 바꿔요.</string>
+    <string name="battery_guide_open_settings">배터리 최적화 설정 열기</string>
+    <string name="battery_guide_samsung_title">삼성 휴대폰은 한 번 더 설정해 주세요</string>
+    <string name="battery_guide_samsung_steps">1. 앱 정보에서 \'배터리\'를 누르고 \'제한 없음\'을 골라요.\n2. 설정 > 배터리 > 백그라운드 사용 한도에서 \'절전 예외 앱\'에 LearnRun을 추가해요.\n\'잠자는 앱\'이나 \'깊은 잠자는 앱\' 목록에 있으면 빼 주세요.</string>
+    <string name="battery_guide_open_app_details">앱 정보 열기</string>
+    <string name="battery_guide_done">설정했어요</string>
+    <string name="battery_guide_skip">나중에</string>
 </resources>

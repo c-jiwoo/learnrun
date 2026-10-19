@@ -106,8 +106,8 @@ class AndroidPermissionStateProvider(
                     location = location,
                     activity = activity(),
                     notification = notification(),
-                    // 배터리 안내 여부는 US3가 DB에 쓰므로 저장값을 먼저 본다.
-                    batteryGuideSeen = stored?.batteryGuideSeen ?: previous?.batteryGuideSeen ?: false,
+                    // 배터리 안내는 한 번 보면 끝이다. DB 저장이 실패했어도 메모리 값을 잃지 않게 둘 중 하나만 봐도 본 것으로 한다.
+                    batteryGuideSeen = stored?.batteryGuideSeen == true || previous?.batteryGuideSeen == true,
                     locationCanRequest = location != LocationPermission.NONE || previous?.locationCanRequest ?: true,
                     activityApplicable = activityApplicable,
                     notificationApplicable = notificationApplicable,
@@ -131,6 +131,13 @@ class AndroidPermissionStateProvider(
             progress = progress.after(action)
             if (action == PermissionAction.RequestForegroundLocation && canAskAgain != null) {
                 state.value = (state.value ?: readStored())?.copy(locationCanRequest = canAskAgain)
+            }
+            // 안내를 봤거나 건너뛴 것을 남긴다. refresh가 저장값을 먼저 보므로 DB에도 쓴다.
+            if (action == PermissionAction.ShowBatteryGuide) {
+                (state.value ?: readStored())?.copy(batteryGuideSeen = true)?.let {
+                    state.value = it
+                    save(it)
+                }
             }
         }
         return refresh()
