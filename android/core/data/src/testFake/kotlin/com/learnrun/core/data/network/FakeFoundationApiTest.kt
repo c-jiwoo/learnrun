@@ -1,0 +1,156 @@
+package com.learnrun.core.data.network
+
+import com.learnrun.core.data.db.RunFixtures
+import com.learnrun.core.data.network.dto.ConsentCreateDto
+import com.learnrun.core.data.network.dto.FoundationMutationDto
+import com.learnrun.core.data.network.dto.GoogleSignInDto
+import com.learnrun.core.data.network.dto.ProfilePatchDto
+import com.learnrun.core.data.network.dto.RefreshRequestDto
+import com.learnrun.core.data.network.dto.RunBatchDto
+import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.data.network.dto.SignupConsentDto
+import com.learnrun.core.data.network.dto.SignupDto
+import com.learnrun.core.data.network.dto.toMutationDto
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.net.SocketTimeoutException
+import java.time.Duration
+import java.time.LocalDate
+import java.util.UUID
+
+class FakeFoundationApiTest {
+    private val api = FakeFoundationApi()
+
+    private fun mutationId() = UUID.randomUUID()
+
+    @Test
+    fun `로그인 응답에 accountHint를 담고 신규 계정은 signup을 요구한다`() =
+        runTest {
+            api.requireSignup()
+            val challenge = api.createAuthChallenge().body()!!.challengeId
+
+            assertEquals(409, api.signInGoogle(GoogleSignInDto(challenge, "id-token")).code())
+
+            val signup = SignupDto("러너", LocalDate.of(2000, 1, 1), listOf(SignupConsentDto("AI_FEEDBACK", "v1", true)))
+            val tokens = api.signInGoogle(GoogleSignInDto(challenge, "id-token", signup)).body()!!
+            assertEquals("0123456789abcdef", tokens.accountHint)
+        }
+
+    @Test
+    fun `세션이 만료되면 refresh 전까지 401이다`() =
+        runTest {
+            val tokens = api.signInGoogle(GoogleSignInDto(UUID.randomUUID(), "t")).body()!!
+            api.expireSession()
+
+            assertEquals(401, api.getProfile().code())
+            assertEquals(200, api.refreshSession(RefreshRequestDto(tokens.refreshToken)).code())
+            assertEquals(200, api.getProfile().code())
+            // 이미 쓴 refresh token은 거절한다.
+            assertEquals(401, api.refreshSession(RefreshRequestDto(tokens.refreshToken)).code())
+        }
+
+    @Test
+    fun `429와 timeout을 한 번씩 재현한다`() =
+        runTest {
+            api.failNext(
+                FakeFoundationApi.Endpoint.GET_FOUNDATION,
+                FakeFoundationApi.Failure.Http(429, "RATE_LIMITED", Duration.ofSeconds(30)),
+            )
+            api.failNext(FakeFoundationApi.Endpoint.GET_FOUNDATION, FakeFoundationApi.Failure.Timeout)
+
+            val limited = api.getFoundation()
+            assertEquals(429, limited.code())
+            assertEquals("30", limited.headers()["Retry-After"])
+            assertThrows<SocketTimeoutException> { api.getFoundation() }
+            assertEquals(200, api.getFoundation().code())
+        }
+
+    @Test
+    fun `run 영역 revision 충돌·부분 성공·중복 전송을 항목별로 돌려준다`() =
+        runTest {
+            val first = RunFixtures.fullIntervalRun(RunFixtures.runId(1))
+            val second = RunFixtures.fullIntervalRun(RunFixtures.runId(2))
+            api.rejectRuns(second.id.value)
+            val startFirst = first.toMutationDto(RunSection.START, mutationId(), 0)
+
+            val result =
+                api
+                    .syncRuns(RunBatchDto.of(listOf(startFirst, second.toMutationDto(RunSection.START, mutationId(), 0))))
+                    .body()!!
+                    .results
+            assertEquals(listOf("APPLIED", "REJECTED"), result.map { it.status })
+            assertEquals("1.1.0", api.storedRun(first.id.value)!!.contractVersion)
+
+            assertEquals(
+                "DUPLICATE",
+                api
+                    .syncRuns(RunBatchDto.of(listOf(startFirst)))
+                    .body()!!
+                    .results
+                    .single()
+                    .status,
+            )
+
+            api.bumpRunRevision(first.id.value, RunSection.TRACKING)
+            val stale = api.syncRuns(RunBatchDto.of(listOf(first.toMutationDto(RunSection.TRACKING, mutationId(), 0)))).body()!!
+            assertEquals("CONFLICT", stale.results.single().status)
+            assertEquals(1L, stale.results.single().sectionRevision)
+            val fresh = api.syncRuns(RunBatchDto.of(listOf(first.toMutationDto(RunSection.TRACKING, mutationId(), 1)))).body()!!
+            assertEquals("APPLIED", fresh.results.single().status)
+        }
+
+    @Test
+    fun `기반 상태 baseRevision이 다르면 409다`() =
+        runTest {
+            api.bumpFoundationRevision()
+            val mutation = FoundationMutationDto(mutationId(), 0, null, emptyList(), emptyList(), emptyList(), emptyList())
+
+            assertEquals(409, api.syncFoundation(mutation).code())
+            assertEquals(200, api.syncFoundation(mutation.copy(baseRevision = 1)).code())
+        }
+
+    @Test
+    fun `동의 문구 버전이 바뀌면 이전 버전 동의는 409이고 효력은 재동의 필요다`() =
+        runTest {
+            assertEquals(201, api.recordConsent(ConsentCreateDto(mutationId(), "TRAINING", "v1")).code())
+            api.publishConsentDocument("TRAINING", "v2")
+
+            assertEquals(
+                "v2",
+                api
+                    .getConsentDocuments()
+                    .body()!!
+                    .single { it.kind == "TRAINING" }
+                    .textVersion,
+            )
+            assertEquals(409, api.recordConsent(ConsentCreateDto(mutationId(), "TRAINING", "v1")).code())
+            assertEquals(
+                "RECONSENT_REQUIRED",
+                api
+                    .getConsents()
+                    .body()!!
+                    .effective
+                    .single { it.kind == "TRAINING" }
+                    .status,
+            )
+        }
+
+    @Test
+    fun `프로필 patch는 생략한 필드를 유지하고 명시한 null로 지운다`() =
+        runTest {
+            val fields = JsonObject(mapOf("currentWeightKg" to JsonPrimitive(70.0), "defaultPhonePosition" to JsonPrimitive("HAND")))
+            api.patchProfile(ProfilePatchDto(mutationId(), fields))
+
+            val view = api.patchProfile(ProfilePatchDto(mutationId(), JsonObject(mapOf("currentWeightKg" to JsonNull)))).body()!!
+
+            assertNull(view.profile.fields.currentWeightKg)
+            assertEquals("HAND", view.profile.fields.defaultPhonePosition)
+            assertEquals(2L, view.profile.revision)
+        }
+}
