@@ -239,7 +239,7 @@ Epic: S15P31E104-82
 
 - [x] T117 [P] [US5] 동의 endpoint 계약 테스트를 쓴다: `GET·POST /me/consents`, `POST /me/consents/{consentId}/withdraw` (server/src/test/kotlin/com/learnrun/consent/ConsentContractTest.kt)
 - [x] T118 [P] [US5] 동의 이력 통합 테스트를 쓴다: 같은 종류·버전 활성 행 최대 1개, 재동의는 새 id, 새 문구 발효 시 `RECONSENT_REQUIRED`, offline 철회의 `withdrawalObservedAt`와 효력 시각 구분, 철회 커밋 뒤 `ConsentWithdrawn` 한 번 발행 (server/src/test/kotlin/com/learnrun/consent/ConsentHistoryIntegrationTest.kt)
-- [ ] T119 [P] [US5] 동의 집행 판단 테스트를 쓴다: `CONSENT_WITHDRAWN`·`RECONSENTED` fixture에서 철회 뒤 시작한 run은 `aiConsentId=null`이고 `ConsentPolicyService`가 전송을 허용하지 않음, 시작 때 미동의 run은 나중에 동의해도 불허, 철회 뒤에는 이전 run도 미발송 요청 불허, 이미 만든 피드백 기록은 유지 (server/src/test/kotlin/com/learnrun/consent/ConsentEnforcementTest.kt)
+- [x] T119 [P] [US5] 동의 집행 판단 테스트를 쓴다: `CONSENT_WITHDRAWN`·`RECONSENTED` fixture에서 철회 뒤 시작한 run은 `aiConsentId=null`이고 `ConsentPolicyService`가 전송을 허용하지 않음, 시작 때 미동의 run은 나중에 동의해도 불허, 철회 뒤에는 이전 run도 미발송 요청 불허, 이미 만든 피드백 기록은 유지 (server/src/test/kotlin/com/learnrun/consent/ConsentEnforcementTest.kt)
 - [ ] T120 [P] [US5] Android 동의 테스트를 쓴다: offline 철회 즉시 로컬 차단·동기화 대기 표시, 동의 outbox가 run보다 먼저 전송, 과거 run의 동의 참조 불변 (android/core/data/src/test/kotlin/com/learnrun/core/data/repository/ConsentRepositoryImplTest.kt)
 - [ ] T121 [P] [US5] 설정 동의 화면과 재동의 안내 Compose UI 테스트를 쓴다(철회·재동의, 문구 변경 뒤 앱 실행 시 재동의 화면, 거절해도 앱 사용 가능) (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/consent/ConsentSettingsTest.kt)
 
