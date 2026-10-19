@@ -1,0 +1,180 @@
+package com.learnrun.feature.foundation.account
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.User
+import com.learnrun.core.domain.port.AuthRepository
+import com.learnrun.core.domain.port.DeletionChallenge
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.port.ProfileRepository
+import com.learnrun.core.domain.port.SyncCoordinator
+import com.learnrun.core.domain.port.UnsyncedPolicy
+import com.learnrun.feature.foundation.signup.NicknameError
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class LogoutDialog {
+    // 미반영 기록이 없을 때 한 번 확인한다.
+    CONFIRM,
+
+    // "아직 올라가지 않은 기록이 있어요"와 올리고 로그아웃·기기에 두고 로그아웃 선택.
+    UNSYNCED,
+
+    // 올리고 로그아웃을 골랐지만 다 올리지 못했다.
+    UPLOAD_FAILED,
+}
+
+enum class DeletionStep {
+    FIRST_CONFIRM,
+    FINAL_CONFIRM,
+}
+
+enum class AccountProblem {
+    OFFLINE,
+    SERVER_UNAVAILABLE,
+    UNKNOWN,
+}
+
+data class AccountUiState(
+    val pendingCount: Int = 0,
+    val busy: Boolean = false,
+    val nickname: String = "",
+    val nicknameError: NicknameError? = null,
+    val nicknameSaved: Boolean = false,
+    val logoutDialog: LogoutDialog? = null,
+    val deletionStep: DeletionStep? = null,
+    val problem: AccountProblem? = null,
+)
+
+/**
+ * 설정 계정 그룹(T098, FR-002·FR-004): 닉네임 변경, 로그아웃, 계정 삭제.
+ * 로그아웃·삭제가 끝나면 세션이 사라지고 app이 로그인 화면으로 보낸다.
+ */
+class AccountViewModel(
+    private val auth: AuthRepository,
+    private val profiles: ProfileRepository,
+    sync: SyncCoordinator,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow(AccountUiState())
+    val state: StateFlow<AccountUiState> = mutableState.asStateFlow()
+
+    // 첫 확인 뒤 서버가 준 일회성 확인 토큰. 두 번째 확인에서만 쓴다.
+    private var deletionChallenge: DeletionChallenge? = null
+
+    init {
+        viewModelScope.launch {
+            sync.observeStatus().collect { status -> mutableState.update { it.copy(pendingCount = status.pendingCount) } }
+        }
+    }
+
+    fun onNicknameChange(value: String) = mutableState.update { it.copy(nickname = value, nicknameError = null, nicknameSaved = false) }
+
+    fun saveNickname() {
+        val normalized = User.normalizeNickname(state.value.nickname)
+        if (normalized.codePointCount(0, normalized.length) !in User.NICKNAME_LENGTH) {
+            mutableState.update { it.copy(nicknameError = NicknameError.LENGTH) }
+            return
+        }
+        launchAction {
+            when (val result = profiles.patch(ProfilePatch(nickname = Patch.Set(normalized)))) {
+                is DomainResult.Success -> mutableState.update { it.copy(nickname = normalized, nicknameSaved = true) }
+                is DomainResult.Failure -> onNicknameFailed(result.error)
+            }
+        }
+    }
+
+    fun requestLogout() =
+        mutableState.update { it.copy(logoutDialog = if (it.pendingCount > 0) LogoutDialog.UNSYNCED else LogoutDialog.CONFIRM) }
+
+    fun logout(policy: UnsyncedPolicy) {
+        launchAction {
+            when (val result = auth.logout(policy)) {
+                is DomainResult.Success -> {
+                    mutableState.update { it.copy(logoutDialog = null) }
+                }
+
+                is DomainResult.Failure -> {
+                    mutableState.update { it.copy(logoutDialog = LogoutDialog.UPLOAD_FAILED, problem = problemOf(result.error)) }
+                }
+            }
+        }
+    }
+
+    fun dismissLogout() = mutableState.update { it.copy(logoutDialog = null, problem = null) }
+
+    fun startDeletion() = mutableState.update { it.copy(deletionStep = DeletionStep.FIRST_CONFIRM, problem = null) }
+
+    /** 첫 확인. 서버에서 확인 토큰을 받아 두고 두 번째 확인을 띄운다. */
+    fun confirmDeletionFirst() {
+        launchAction {
+            when (val result = auth.requestDeletion()) {
+                is DomainResult.Success -> {
+                    deletionChallenge = result.value
+                    mutableState.update { it.copy(deletionStep = DeletionStep.FINAL_CONFIRM) }
+                }
+
+                is DomainResult.Failure -> {
+                    mutableState.update { it.copy(deletionStep = null, problem = problemOf(result.error)) }
+                }
+            }
+        }
+    }
+
+    fun confirmDeletionFinal() {
+        val challenge = deletionChallenge ?: return startDeletion()
+        launchAction {
+            when (val result = auth.confirmDeletion(challenge.confirmationToken)) {
+                is DomainResult.Success -> {
+                    deletionChallenge = null
+                    mutableState.update { it.copy(deletionStep = null) }
+                }
+
+                // 확인 토큰이 만료됐을 수 있어 처음 확인부터 다시 받는다.
+                is DomainResult.Failure -> {
+                    deletionChallenge = null
+                    mutableState.update { it.copy(deletionStep = null, problem = problemOf(result.error)) }
+                }
+            }
+        }
+    }
+
+    fun dismissDeletion() {
+        deletionChallenge = null
+        mutableState.update { it.copy(deletionStep = null) }
+    }
+
+    fun dismissProblem() = mutableState.update { it.copy(problem = null) }
+
+    private fun onNicknameFailed(error: DomainError) {
+        if (error is DomainError.Validation) {
+            mutableState.update { it.copy(nicknameError = NicknameError.LENGTH) }
+        } else {
+            mutableState.update { it.copy(problem = problemOf(error)) }
+        }
+    }
+
+    private fun launchAction(block: suspend () -> Unit) {
+        if (state.value.busy) return
+        mutableState.update { it.copy(busy = true, problem = null) }
+        viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                mutableState.update { it.copy(busy = false) }
+            }
+        }
+    }
+
+    private fun problemOf(error: DomainError): AccountProblem =
+        when (error) {
+            DomainError.Offline -> AccountProblem.OFFLINE
+            is DomainError.Unavailable -> AccountProblem.SERVER_UNAVAILABLE
+            else -> AccountProblem.UNKNOWN
+        }
+}
