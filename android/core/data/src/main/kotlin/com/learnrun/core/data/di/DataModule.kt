@@ -1,14 +1,20 @@
 package com.learnrun.core.data.di
 
+import android.app.Application
 import android.content.Context
+import com.learnrun.core.data.auth.AuthRepositoryImpl
+import com.learnrun.core.data.auth.ForegroundActivityTracker
+import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.network.FoundationApi
+import com.learnrun.core.data.permission.AndroidPermissionStateProvider
 import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.sync.ConsentDocumentStore
+import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.RestoredRunListener
 import com.learnrun.core.data.sync.SessionRefresher
@@ -20,7 +26,9 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
+import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.ConsentRepository
+import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
@@ -41,7 +49,7 @@ import javax.inject.Singleton
 
 /**
  * fakeDebug·serverDebug가 같이 쓰는 Room repository·동기화 주입(T054).
- * FoundationApi·SessionRefresher는 flavor별 ApiModule이 준다(fake는 FakeFoundationApi, server는 Retrofit).
+ * FoundationApi·SessionRefresher·GoogleCredentialAdapter는 flavor별 ApiModule이 준다(fake는 FakeFoundationApi, server는 Retrofit).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -82,6 +90,21 @@ object DataModule {
         ruleEngine: Optional<StageRuleEngine>,
     ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null))
 
+    // 앱 복귀·설정 복귀 때 다시 읽도록 Activity resume에 건다(T103).
+    @Provides
+    @Singleton
+    fun permissionStateProvider(
+        @ApplicationContext context: Context,
+        databases: UserDatabaseProvider,
+        clock: Clock,
+    ): AndroidPermissionStateProvider =
+        AndroidPermissionStateProvider(
+            context = context,
+            databases = databases,
+            clock = clock,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        ).also { provider -> (context as? Application)?.let(provider::refreshOnResume) }
+
     @Provides
     @Singleton
     fun syncCoordinator(
@@ -105,6 +128,33 @@ object DataModule {
             outbox = outbox,
             restoredRuns = RestoredRunListener(runs::notifyRestoredCompleted),
             consentDocuments = consentDocuments,
+        )
+
+    // app의 Application이 install해야 Credential Manager가 지금 보이는 Activity로 계정 선택을 띄운다.
+    @Provides
+    @Singleton
+    fun foregroundActivityTracker(): ForegroundActivityTracker = ForegroundActivityTracker()
+
+    @Provides
+    @Singleton
+    fun authRepository(
+        api: FoundationApi,
+        tokenStore: TokenStore,
+        databases: UserDatabaseProvider,
+        sync: SyncCoordinatorImpl,
+        scheduler: SyncScheduler,
+        restore: InitialRestore,
+        credentials: GoogleCredentialAdapter,
+    ): AuthRepositoryImpl =
+        AuthRepositoryImpl(
+            api,
+            tokenStore,
+            databases,
+            sync,
+            scheduler,
+            restore,
+            credentials,
+            CoroutineScope(SupervisorJob() + Dispatchers.IO),
         )
 }
 
@@ -130,5 +180,11 @@ abstract class DataBindings {
     abstract fun stageRepository(impl: StageRepositoryImpl): StageRepository
 
     @Binds
+    abstract fun permissionStateProvider(impl: AndroidPermissionStateProvider): PermissionStateProvider
+
+    @Binds
     abstract fun syncCoordinator(impl: SyncCoordinatorImpl): SyncCoordinator
+
+    @Binds
+    abstract fun authRepository(impl: AuthRepositoryImpl): AuthRepository
 }

@@ -27,4 +27,113 @@
     <string name="reconsent_description">바뀐 내용을 확인하고 계속 동의할지 골라 주세요. 동의하지 않으면 철회로 처리하고, 앱은 그대로 쓸 수 있어요.</string>
     <string name="reconsent_agree">동의해요</string>
     <string name="reconsent_decline">동의하지 않아요</string>
+
+    <!-- 가입·로그인 (US1, T096) -->
+    <string name="signup_login_title">달리기를 배우러 왔어요</string>
+    <string name="signup_login_message">Google 계정으로 시작하면 휴대폰을 바꾸거나 앱을 다시 설치해도 기록이 그대로 남아요.</string>
+    <string name="signup_login_google">Google로 시작하기</string>
+    <string name="signup_back">이전</string>
+    <string name="signup_next">다음</string>
+
+    <string name="signup_nickname_title">닉네임을 정해 주세요</string>
+    <string name="signup_nickname_message">코치가 이 이름으로 불러요. 나중에 설정에서 바꿀 수 있어요.</string>
+    <string name="signup_nickname_label">닉네임</string>
+    <string name="signup_nickname_error_length">닉네임은 2~12자로 정해 주세요.</string>
+
+    <string name="signup_birth_title">생년월일을 알려 주세요</string>
+    <string name="signup_birth_message">만 14세 이상만 가입할 수 있어요. 나이 확인에만 쓰고 생년월일은 저장하지 않아요.</string>
+    <string name="signup_birth_label">생년월일 8자리 (예: 19950301)</string>
+    <string name="signup_birth_error_invalid">날짜를 다시 확인해 주세요.</string>
+    <string name="signup_birth_error_under_age">만 14세 미만은 가입할 수 없어요.</string>
+
+    <!-- 가입 동의 (US5 AS1·AS2, T097) -->
+    <string name="signup_consent_title">건강 정보를 어디에 쓰는지 확인해 주세요</string>
+    <string name="signup_consent_message">항목마다 따로 동의할 수 있어요.</string>
+    <string name="signup_consent_ai_title">AI 피드백을 위한 건강 정보 외부 전송 (필수)</string>
+    <string name="signup_consent_ai_sends">보내는 것: 달린 시간·거리·페이스, 통증·피로 체크, 심박처럼 피드백에 필요한 달리기 기록</string>
+    <string name="signup_consent_training_title">개인화를 위한 학습 활용 (선택)</string>
+    <string name="signup_consent_training_sends">쓰는 것: 달리기 기록과 통증·피로·심박 같은 민감한 건강 정보. 동의하지 않아도 가입과 달리기, AI 피드백은 그대로 쓸 수 있어요.</string>
+    <string name="signup_consent_not_sent">보내지 않는 것: 위치 좌표, 이름, 연락처</string>
+    <string name="signup_consent_agree">동의해요</string>
+    <string name="signup_consent_submit">가입하기</string>
+    <string name="signup_consent_rejected_title">AI 피드백 동의가 있어야 가입할 수 있어요</string>
+    <string name="signup_consent_rejected_message">달리기마다 AI 코치 피드백을 드리려면 건강 정보를 외부로 보내야 해요. 동의하지 않으면 계정을 만들지 않아요.</string>
+    <string name="signup_consent_reconsent">다시 동의</string>
+    <string name="signup_consent_cancel">가입 취소</string>
+
+    <!-- 가입 중 문제 -->
+    <string name="signup_problem_offline">인터넷에 연결되어 있지 않아 가입할 수 없어요. 연결한 뒤 다시 시도해 주세요.</string>
+    <string name="signup_problem_server">지금은 서버에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요.</string>
+    <string name="signup_problem_no_google_account">이 기기에 Google 계정이 없어요. 기기 설정에서 계정을 추가한 뒤 다시 시도해 주세요.</string>
+    <string name="signup_problem_deletion_pending">삭제를 요청한 계정이라 로그인할 수 없어요.</string>
+    <string name="signup_problem_unknown">문제가 생겨 진행하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="signup_retry">다시 시도</string>
+
+    <!-- 설정 계정 그룹 (FR-002·FR-004, T098) -->
+    <string name="account_nickname_title">닉네임 변경</string>
+    <string name="account_nickname_save">저장</string>
+    <string name="account_nickname_saved">닉네임을 바꿨어요.</string>
+
+    <string name="account_logout_title">로그아웃</string>
+    <string name="account_logout_message">로그아웃하면 이 기기 화면에서 내 기록이 보이지 않아요. 같은 계정으로 다시 로그인하면 그대로 볼 수 있어요.</string>
+    <string name="account_logout_button">로그아웃</string>
+    <string name="account_logout_confirm_title">로그아웃할까요?</string>
+    <string name="account_logout_unsynced_title">아직 올라가지 않은 기록이 있어요</string>
+    <string name="account_logout_unsynced_message">올린 뒤 로그아웃하거나 이 기기에 그대로 둘 수 있어요. 기기에 둔 기록은 같은 계정으로 다시 로그인해야 보여요.</string>
+    <string name="account_logout_upload_first">올리고 로그아웃</string>
+    <string name="account_logout_keep_local">기기에 두고 로그아웃</string>
+    <string name="account_logout_upload_failed_title">기록을 다 올리지 못했어요</string>
+    <string name="account_logout_upload_failed_message">연결을 확인하고 다시 시도하거나, 기기에 두고 로그아웃할 수 있어요.</string>
+
+    <string name="account_delete_title">계정 삭제</string>
+    <string name="account_delete_message">계정을 삭제하면 닉네임·목표·스테이지·달리기 기록이 모두 삭제 대상이 되고 30일 뒤 완전히 지워져요. 그동안에도 복구할 수 없어요.</string>
+    <string name="account_delete_button">계정 삭제</string>
+    <string name="account_delete_first_title">계정을 삭제할까요?</string>
+    <string name="account_delete_first_message">모든 기록이 삭제 대상이 되고 같은 Google 계정으로 다시 로그인할 수 없어요.</string>
+    <string name="account_delete_continue">계속</string>
+    <string name="account_delete_final_title">정말 삭제할까요?</string>
+    <string name="account_delete_final_message">삭제를 요청하면 되돌릴 수 없어요.</string>
+    <string name="account_delete_confirm">삭제</string>
+
+    <string name="account_cancel">취소</string>
+    <string name="account_problem_title">진행하지 못했어요</string>
+    <string name="account_problem_offline">인터넷에 연결되어 있지 않아요. 연결한 뒤 다시 시도해 주세요.</string>
+    <string name="account_problem_server">지금은 서버에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요.</string>
+    <string name="account_problem_unknown">문제가 생겨 진행하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="account_ok">확인</string>
+    <!-- 권한 설명 (US2 AS1, FR-006). 권한마다 쓰임새를 한두 문장으로 쓴다. -->
+    <string name="permission_explain_title">달리기 전에 권한을 허용해 주세요</string>
+    <string name="permission_explain_message">아래 권한으로 달리기를 기록하고 알려 드려요.</string>
+    <string name="permission_location_title">위치</string>
+    <string name="permission_location_body">달린 거리와 페이스를 재요. 화면이 꺼져도 기록하려면 \'항상 허용\'이 필요해요.</string>
+    <string name="permission_activity_title">동작·피트니스</string>
+    <string name="permission_activity_body">발걸음을 세서 케이던스를 기록해요. 허용하지 않아도 달릴 수는 있어요.</string>
+    <string name="permission_notification_title">알림</string>
+    <string name="permission_notification_body">달리는 중 상태와 달리기 알림을 보내요.</string>
+    <string name="permission_continue">계속</string>
+
+    <!-- 백그라운드 위치 (FR-007) -->
+    <string name="permission_background_title">화면이 꺼져도 기록하려면</string>
+    <string name="permission_background_body">위치 권한을 \'항상 허용\'으로 바꿔 주세요. 바꾸지 않으면 화면이 꺼진 뒤 기록이 끊길 수 있어요.</string>
+    <string name="permission_background_confirm">항상 허용으로 바꾸기</string>
+    <string name="permission_background_skip">나중에</string>
+
+    <!-- 위치 거절 (US2 AS3·AS4, FR-010, SC-004) -->
+    <string name="permission_location_denied_title">위치가 없으면 달리기를 기록할 수 없어요</string>
+    <string name="permission_location_denied_body">지금은 건너뛰어도 돼요. 위치를 허용하기 전까지 달리기 시작만 막혀요.</string>
+    <string name="permission_retry_location">위치 권한 다시 요청</string>
+    <string name="permission_open_settings">설정에서 허용하기</string>
+    <string name="permission_next">다음으로</string>
+
+    <!-- 설정 > 권한·기록 안정성 > 권한 상태 (FR-009·FR-012) -->
+    <string name="permission_settings_title">권한 상태</string>
+    <string name="permission_settings_location_always">항상 허용</string>
+    <string name="permission_settings_location_while_in_use">앱 사용 중에만 허용</string>
+    <string name="permission_settings_location_none">허용 안 함</string>
+    <string name="permission_settings_location_while_in_use_note">화면이 꺼지면 기록이 끊길 수 있어요.</string>
+    <string name="permission_settings_granted">허용</string>
+    <string name="permission_settings_denied">허용 안 함</string>
+    <string name="permission_settings_activity_denied_note">케이던스를 기록하지 않아요.</string>
+    <string name="permission_settings_notification_denied_note">달리기 알림을 받을 수 없어요.</string>
+    <string name="permission_settings_open_os">OS 설정에서 바꾸기</string>
 </resources>

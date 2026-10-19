@@ -13,7 +13,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,9 +31,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
+import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
+import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.feature.foundation.permission.PermissionFlowRoute
+import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
 object LearnRunRoutes {
@@ -39,6 +45,16 @@ object LearnRunRoutes {
     const val RECORDS = "records"
     const val SETTINGS = "settings"
     const val FRIENDS = "friends"
+
+    // 세션이 없을 때의 가입·로그인 화면(001 US1).
+    const val SIGNUP = "signup"
+
+    // 002 온보딩 첫 화면 자리. 002가 이 route에 첫 화면을 붙인다. 그 전에는 자리 표시 화면이다.
+    const val ONBOARDING = "onboarding"
+
+    // 온보딩(002) 다음 권한 설명 → 배터리 안내(US3) 순서다(FR-006).
+    const val PERMISSION = "permission"
+    const val BATTERY_GUIDE = "battery-guide"
 
     fun settingsItem(item: SettingsItem) = "$SETTINGS/${item.routeSegment}"
 }
@@ -71,25 +87,52 @@ object NavigationTestTags {
 }
 
 // hasValidMeasurement: 첫 유효 측정 여부(003 FR-016). 지금은 호출하는 쪽이 넘기고, 004 StageRepository가 생기면 거기서 받는다.
+// signedIn이 false면 가입·로그인 화면에서 시작하고, 로그인 중에 세션이 사라지면(로그아웃·삭제·refresh 거절) 그 화면으로 돌아간다.
+// 가입·계정 화면은 Hilt 그래프가 필요해 MainActivity가 signupScreen·accountScreen으로 넘긴다.
+// permissionStateProvider: Hilt 그래프의 port. 없으면(화면 뼈대 테스트) 권한 화면 대신 자리 표시 화면을 그린다.
 // consentSettings: 설정 "개인정보·동의" 화면(US5). Hilt 없이 그리는 테스트는 넘기지 않아 자리 표시 화면이 된다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean,
     modifier: Modifier = Modifier,
+    permissionStateProvider: PermissionStateProvider? = null,
     featureFlags: AppFeatureFlags = AppFeatureFlags(),
     navController: NavHostController = rememberNavController(),
+    signedIn: Boolean = true,
+    signupScreen: @Composable (onFinished: (newAccount: Boolean) -> Unit) -> Unit = {},
+    accountScreen: (@Composable (SettingsItem) -> Unit)? = null,
     consentSettings: (@Composable () -> Unit)? = null,
 ) {
     val tabs = visibleTopLevelDestinations(featureFlags)
+    // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
+    val startDestination = remember { if (signedIn) LearnRunRoutes.STAGE else LearnRunRoutes.SIGNUP }
+    val currentRoute =
+        navController
+            .currentBackStackEntryAsState()
+            .value
+            ?.destination
+            ?.route
     Scaffold(
         modifier = modifier,
-        bottomBar = { LearnRunBottomBar(tabs = tabs, navController = navController) },
+        bottomBar = { if (currentRoute != LearnRunRoutes.SIGNUP) LearnRunBottomBar(tabs = tabs, navController = navController) },
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = LearnRunRoutes.STAGE,
+            startDestination = startDestination,
             modifier = Modifier.padding(innerPadding),
         ) {
+            composable(LearnRunRoutes.SIGNUP) {
+                signupScreen { newAccount ->
+                    // 새 계정은 002 온보딩으로, 기존 계정은 홈으로 간다(US1 AS1).
+                    navController.navigate(if (newAccount) LearnRunRoutes.ONBOARDING else LearnRunRoutes.STAGE) {
+                        popUpTo(LearnRunRoutes.SIGNUP) { inclusive = true }
+                    }
+                }
+            }
+            // 002가 온보딩 첫 화면을 붙이기 전까지는 자리 표시 화면이다. 하단 탭은 그대로 두어 설정으로 갈 수 있게 한다.
+            composable(LearnRunRoutes.ONBOARDING) {
+                DestinationPlaceholder(title = stringResource(R.string.onboarding_placeholder_title))
+            }
             composable(LearnRunRoutes.STAGE) {
                 if (hasValidMeasurement) {
                     DestinationPlaceholder(title = stringResource(R.string.stage_home_title), tag = NavigationTestTags.STAGE_HOME)
@@ -111,14 +154,45 @@ fun LearnRunNavHost(
                     DestinationPlaceholder(title = stringResource(R.string.friends_home_title), tag = NavigationTestTags.FRIENDS_HOME)
                 }
             }
+            composable(LearnRunRoutes.PERMISSION) {
+                if (permissionStateProvider != null) {
+                    PermissionFlowRoute(
+                        provider = permissionStateProvider,
+                        onFinished = {
+                            navController.navigate(LearnRunRoutes.BATTERY_GUIDE) {
+                                popUpTo(LearnRunRoutes.PERMISSION) { inclusive = true }
+                            }
+                        },
+                    )
+                } else {
+                    DestinationPlaceholder(title = stringResource(R.string.settings_item_permission))
+                }
+            }
+            // 배터리 안내 화면은 US3가 만든다.
+            composable(LearnRunRoutes.BATTERY_GUIDE) {
+                DestinationPlaceholder(title = stringResource(R.string.settings_item_battery))
+            }
             visibleSettingsItems(featureFlags).forEach { item ->
                 composable(LearnRunRoutes.settingsItem(item)) {
-                    if (item == SettingsItem.CONSENT && consentSettings != null) {
+                    if (accountScreen != null && item.group == SettingsGroup.ACCOUNT) {
+                        accountScreen(item)
+                    } else if (item == SettingsItem.PERMISSION && permissionStateProvider != null) {
+                        PermissionSettingsRoute(provider = permissionStateProvider)
+                    } else if (item == SettingsItem.CONSENT && consentSettings != null) {
                         consentSettings()
                     } else {
                         DestinationPlaceholder(title = stringResource(item.title))
                     }
                 }
+            }
+        }
+    }
+    LaunchedEffect(signedIn) {
+        // 처음부터 세션이 없으면 시작 화면이 이미 가입 화면이다. 그래프가 아직 없을 때(route null)도 건드리지 않는다.
+        val route = navController.currentDestination?.route
+        if (!signedIn && route != null && route != LearnRunRoutes.SIGNUP) {
+            navController.navigate(LearnRunRoutes.SIGNUP) {
+                popUpTo(navController.graph.id) { inclusive = true }
             }
         }
     }

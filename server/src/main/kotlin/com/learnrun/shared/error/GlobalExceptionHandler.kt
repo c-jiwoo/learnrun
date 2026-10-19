@@ -1,6 +1,7 @@
 package com.learnrun.shared.error
 
 import com.fasterxml.jackson.databind.JsonMappingException
+import com.learnrun.auth.RateLimitedException
 import com.learnrun.shared.web.TraceIds
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
@@ -24,6 +25,23 @@ class GlobalExceptionHandler {
         e: ApiException,
         request: HttpServletRequest,
     ): ResponseEntity<ErrorResponse> = respond(request, e.status, e.code, e.message, e.details)
+
+    // openapi Failure: 429는 Retry-After(초)를 같이 준다.
+    @ExceptionHandler(RateLimitedException::class)
+    fun handleRateLimited(
+        e: RateLimitedException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ErrorResponse> {
+        val response = respond(request, e.status, e.code, e.message)
+        return ResponseEntity
+            .status(response.statusCode)
+            .header(
+                "Retry-After",
+                e.retryAfter.seconds
+                    .coerceAtLeast(1)
+                    .toString(),
+            ).body(response.body)
+    }
 
     // 알 수 없는 필드·타입 불일치·필수 값 누락. 받은 값은 details에 넣지 않고 경로만 알려 준다.
     @ExceptionHandler(HttpMessageNotReadableException::class)
