@@ -36,7 +36,7 @@ Epic: S15P31E104-82
 - [x] T011 [P] PostgreSQL 16 개발 환경을 healthcheck와 함께 정의한다 (server/compose.yaml)
 - [x] T012 [P] 서버 ktlint 설정을 넣고 `./gradlew ktlintCheck test`가 돌게 한다 (server/.editorconfig, server/build.gradle.kts)
 - [x] T013 [P] `shared/` 폴더를 만들고 코치 규칙 원본 초기본을 둔다: `version`, `displayName=코치`, `speechLevel=HAEYO`, `maxSentencesPerUtterance=1`, `maxSpeechDurationMs=3000`, `textWarningLength=20`, `forbiddenExpressions`, `safeStopPhrase=멈추고 쉬어요` (shared/coach/coach-rules.json)
-- [ ] T014 GitLab CI에서 Android `lint`·`ktlintCheck`·`:core:domain:test`·`:core:data:testFakeDebugUnitTest`·`:core:fixtures:test`, 서버 `ktlintCheck`·`test`(Docker 서비스로 Testcontainers)를 돌린다 (.gitlab-ci.yml)
+- [x] T014 GitLab CI에서 Android `lint`·`ktlintCheck`·`:core:domain:test`·`:core:data:testFakeDebugUnitTest`·`:core:fixtures:test`, 서버 `ktlintCheck`·`test`(Docker 서비스로 Testcontainers)를 돌린다 (.gitlab-ci.yml)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 CI가 초록이다. `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
