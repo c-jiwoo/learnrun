@@ -286,7 +286,7 @@ Epic: S15P31E104-82
 
 **목적**: 여러 Story에 걸친 보안·성능 검증과 quickstart 전체 확인.
 
-- [ ] T132 [P] 서버 로그·DB에 토큰 평문, 생년월일 원문, 좌표, `accountHint` 원천 값이 남지 않는지 검사하는 테스트를 쓴다 (server/src/test/kotlin/com/learnrun/shared/LogRedactionTest.kt)
+- [x] T132 [P] 서버 로그·DB에 토큰 평문, 생년월일 원문, 좌표, `accountHint` 원천 값이 남지 않는지 검사하는 테스트를 쓴다 (server/src/test/kotlin/com/learnrun/shared/LogRedactionTest.kt)
 - [ ] T133 [P] Room migration 테스트 틀을 만들어 schema 1(계약 1.1.0) 이후 변경이 검증되게 한다 (android/core/data/src/androidTest/kotlin/com/learnrun/core/data/db/LearnRunDatabaseMigrationTest.kt)
 - [ ] T134 SC-006 측정용 instrumentation 테스트를 쓴다: 정상 실행 조건에서 연결 복구 후 5분 안에 SYNCED, 유실 0. Doze·강제 중지 지연은 별도 기록 (android/app/src/androidTest/kotlin/com/learnrun/app/sync/OfflineSyncLatencyTest.kt)
 - [ ] T135 quickstart.md 전체 시나리오(US1~US6)를 `fakeDebug`·`serverDebug`로 돌리고 시나리오별 결과와 어긋난 점을 결과 기록 파일에 남긴다 (specs/001-foundation/verification.md)

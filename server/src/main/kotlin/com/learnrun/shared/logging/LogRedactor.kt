@@ -21,12 +21,13 @@ object LogRedactor {
             // JSON 문자열 값: "key": "value"
             Regex("""(?i)("(?:$SECRET_KEYS|$BIRTH_KEYS)"\s*:\s*)"(?:[^"\\]|\\.)*"""") to "$1\"$MASK\"",
             // key=value, key: value
-            Regex("""(?i)\b((?:$SECRET_KEYS|$BIRTH_KEYS)\s*[=:]\s*)[^\s,;&}\]]+""") to "$1$MASK",
+            // 앞 규칙이 이미 가린 값([REDACTED])은 다시 건드리지 않는다.
+            Regex("""(?i)\b((?:$SECRET_KEYS|$BIRTH_KEYS)\s*[=:]\s*)(?!\[REDACTED])[^\s,;&}\]]+""") to "$1$MASK",
             // 좌표: "latitude": 37.5, latitude=37.5
             Regex("""(?i)("(?:$COORD_KEYS)"\s*:\s*)-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?""") to "$1\"$MASK\"",
             Regex("""(?i)\b((?:$COORD_KEYS)\s*[=:]\s*)-?\d+(?:\.\d+)?""") to "$1$MASK",
-            // 이름 없는 좌표 쌍: 37.566535, 126.977969
-            Regex("""(?<![\d.])-?\d{1,3}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}(?![\d.])""") to MASK,
+            // 이름 없는 좌표 쌍: 37.566535, 126.977969 / 37.5665, 126.978. 소수 3자리(약 100m)부터 위치가 드러난다.
+            Regex("""(?<![\d.])-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}(?![\d.])""") to MASK,
         )
 
     fun redact(text: String?): String {
