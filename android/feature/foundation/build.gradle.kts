@@ -41,6 +41,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
 
+    // InMemory repository·고정 시계로 ViewModel과 화면을 확인한다.
+    testImplementation(project(":core:fixtures"))
+    androidTestImplementation(project(":core:fixtures"))
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)
     testRuntimeOnly(libs.junit5.platform.launcher)
