@@ -1,6 +1,6 @@
 # 001 검증 결과 (T135)
 
-[quickstart.md](quickstart.md) 4절 시나리오(US1~US6)를 어디까지 확인했는지 적는다. 기준 시점은 2026-10-20 `dev`(P1·P2·US1·US2·US3·US4·US6 머지, US5 동의 MR은 아직 안 들어옴)에 Phase 9 작업을 더한 상태다.
+[quickstart.md](quickstart.md) 4절 시나리오(US1~US6)를 어디까지 확인했는지 적는다. 기준 시점은 2026-10-20 `dev`(P1·P2·US1~US6 머지)에 Phase 9 작업을 더한 상태다.
 
 이 환경에는 에뮬레이터·기기, Docker, 실제 Google OAuth client, 띄워 둔 서버가 없다. 그래서 `fakeDebug`·`serverDebug` 앱을 기기에서 직접 돌리는 확인은 하나도 못 했다. 아래 "확인"은 전부 자동 테스트(JVM 단위·Robolectric·embedded PostgreSQL 16)로 본 것이다.
 
@@ -62,16 +62,16 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 
 ## US5 동의
 
-US5 MR이 아직 `dev`에 없어 설정의 철회·재동의(5-4~5-6)는 이 상태로 확인할 수 없다. 가입 동의(5-1~5-3)는 US1에서 함께 다뤘다.
+가입 동의(5-1~5-3)는 US1에서 함께 다뤘다. 설정의 철회·재동의(5-4~5-6)는 US5 머지 뒤 서버 embedded PostgreSQL 테스트와 Android Robolectric·ViewModel 테스트로 봤고, 재동의·설정 동의 화면 기기 테스트(`ConsentSettingsTest`)는 컴파일만 했다.
 
 | # | 결과 | 확인한 것 (근거) | 못 본 것 |
 | --- | --- | --- | --- |
 | 5-1 | 일부 | 두 동의를 따로 보냄(`SignupViewModelTest`) | 보내지 않는 항목 설명이 화면에 보이는지. `SignupFlowTest`는 컴파일만 함 |
 | 5-2 | 확인 | AI 동의 없으면 계정 미생성(`SignupIntegrationTest`), 다시 동의·가입 취소(`SignupViewModelTest`), AI 동의 없는 가입 입력은 서버에 안 보냄(`AuthRepositoryImplTest`) | - |
 | 5-3 | 일부 | AI만 동의하면 동의 행 하나(`SignupIntegrationTest`) | 이후 run의 `trainingConsentId=null`. run 시작은 006 담당 |
-| 5-4 | 미확인 | `CONSENT_WITHDRAWN` fixture 형태만(`SampleRunGeneratorTest`) | US5 구현 머지 뒤 확인 |
-| 5-5 | 미확인 | `RECONSENTED` fixture 형태만(`SampleRunGeneratorTest`) | US5 구현 머지 뒤 확인 |
-| 5-6 | 미확인 | 이전 버전 동의는 409·재동의 필요(`FakeFoundationApiTest`), 현재 문구가 아닌 버전으로 가입하면 409(`SignupIntegrationTest`) | 재동의 화면, 서버 문구 발효 흐름 |
+| 5-4 | 일부 | 철회 `withdrawnAt`·`ConsentWithdrawn` 1회(`ConsentHistoryIntegrationTest`), `CONSENT_WITHDRAWN` 재생에서 철회 뒤 run 전송 불허·이전 run 참조 불변(`ConsentEnforcementTest`), offline 철회 즉시 차단(`ConsentRepositoryImplTest`) | 설정 화면에서 철회하는 기기 흐름, 피드백 유지·provider 호출 0회는 010 |
+| 5-5 | 확인 | 재동의는 새 id·새 run만 참조·소급 없음(`ConsentEnforcementTest` `RECONSENTED`), run 시작 때 동의 id 복사(`ConsentRepositoryImplTest`) | - |
+| 5-6 | 일부 | 새 문구 발효 시 `RECONSENT_REQUIRED`(`ConsentHistoryIntegrationTest`·`ConsentRepositoryImplTest`), 재동의 화면 동의·거절과 거절해도 진행(`ConsentViewModelTest`), 옛 버전 409(`ConsentContractTest`·`FakeFoundationApiTest`) | 앱 재실행 시 재동의 화면이 실제 기기에서 뜨는지(`ConsentSettingsTest` 컴파일만) |
 | 5-7 | 미확인 | - | 010 담당 |
 
 ## US6 코치 규칙
@@ -110,4 +110,4 @@ US5 MR이 아직 `dev`에 없어 설정의 철회·재동의(5-4~5-6)는 이 상
 - Docker로 Testcontainers 테스트(`FoundationContractTest`, `FoundationSyncIntegrationTest`) 실행
 - Google OAuth client를 받아 `serverDebug`로 1-1·1-3·1-6 실제 왕복
 - `OfflineSyncLatencyTest` 실행과 Doze·강제 중지 지연 기록
-- US5 머지 뒤 5-4~5-6
+- 5-4·5-6의 기기 화면 흐름(`ConsentSettingsTest`)

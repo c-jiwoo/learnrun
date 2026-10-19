@@ -26,7 +26,11 @@ class ConsentDocumentService(
     private val clock: Clock,
 ) {
     @Transactional(readOnly = true)
-    fun current(): List<ConsentDocument> =
+    fun current(): List<ConsentDocument> = at(clock.instant())
+
+    /** [at] 시각에 발효 중이던 문구. 시작 snapshot의 동의가 그때 현재 버전이었는지 볼 때 쓴다. */
+    @Transactional(readOnly = true)
+    fun at(at: Instant): List<ConsentDocument> =
         jdbc.query(
             """
             SELECT DISTINCT ON (kind) kind, text_version, effective_at, required_for_signup, body
@@ -43,10 +47,15 @@ class ConsentDocumentService(
                     text = rs.getString("body"),
                 )
             },
-            clock.instant().atOffset(ZoneOffset.UTC),
+            at.atOffset(ZoneOffset.UTC),
         )
 
     fun currentVersion(kind: ConsentKind): ConsentDocument? = current().firstOrNull { it.kind == kind }
+
+    fun versionAt(
+        kind: ConsentKind,
+        at: Instant,
+    ): ConsentDocument? = at(at).firstOrNull { it.kind == kind }
 }
 
 @RestController

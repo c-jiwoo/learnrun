@@ -237,18 +237,18 @@ Epic: S15P31E104-82
 
 ### Tests for User Story 5
 
-- [ ] T117 [P] [US5] 동의 endpoint 계약 테스트를 쓴다: `GET·POST /me/consents`, `POST /me/consents/{consentId}/withdraw` (server/src/test/kotlin/com/learnrun/consent/ConsentContractTest.kt)
-- [ ] T118 [P] [US5] 동의 이력 통합 테스트를 쓴다: 같은 종류·버전 활성 행 최대 1개, 재동의는 새 id, 새 문구 발효 시 `RECONSENT_REQUIRED`, offline 철회의 `withdrawalObservedAt`와 효력 시각 구분, 철회 커밋 뒤 `ConsentWithdrawn` 한 번 발행 (server/src/test/kotlin/com/learnrun/consent/ConsentHistoryIntegrationTest.kt)
-- [ ] T119 [P] [US5] 동의 집행 판단 테스트를 쓴다: `CONSENT_WITHDRAWN`·`RECONSENTED` fixture에서 철회 뒤 시작한 run은 `aiConsentId=null`이고 `ConsentPolicyService`가 전송을 허용하지 않음, 시작 때 미동의 run은 나중에 동의해도 불허, 철회 뒤에는 이전 run도 미발송 요청 불허, 이미 만든 피드백 기록은 유지 (server/src/test/kotlin/com/learnrun/consent/ConsentEnforcementTest.kt)
-- [ ] T120 [P] [US5] Android 동의 테스트를 쓴다: offline 철회 즉시 로컬 차단·동기화 대기 표시, 동의 outbox가 run보다 먼저 전송, 과거 run의 동의 참조 불변 (android/core/data/src/test/kotlin/com/learnrun/core/data/repository/ConsentRepositoryImplTest.kt)
-- [ ] T121 [P] [US5] 설정 동의 화면과 재동의 안내 Compose UI 테스트를 쓴다(철회·재동의, 문구 변경 뒤 앱 실행 시 재동의 화면, 거절해도 앱 사용 가능) (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/consent/ConsentSettingsTest.kt)
+- [x] T117 [P] [US5] 동의 endpoint 계약 테스트를 쓴다: `GET·POST /me/consents`, `POST /me/consents/{consentId}/withdraw` (server/src/test/kotlin/com/learnrun/consent/ConsentContractTest.kt)
+- [x] T118 [P] [US5] 동의 이력 통합 테스트를 쓴다: 같은 종류·버전 활성 행 최대 1개, 재동의는 새 id, 새 문구 발효 시 `RECONSENT_REQUIRED`, offline 철회의 `withdrawalObservedAt`와 효력 시각 구분, 철회 커밋 뒤 `ConsentWithdrawn` 한 번 발행 (server/src/test/kotlin/com/learnrun/consent/ConsentHistoryIntegrationTest.kt)
+- [x] T119 [P] [US5] 동의 집행 판단 테스트를 쓴다: `CONSENT_WITHDRAWN`·`RECONSENTED` fixture에서 철회 뒤 시작한 run은 `aiConsentId=null`이고 `ConsentPolicyService`가 전송을 허용하지 않음, 시작 때 미동의 run은 나중에 동의해도 불허, 철회 뒤에는 이전 run도 미발송 요청 불허, 이미 만든 피드백 기록은 유지 (server/src/test/kotlin/com/learnrun/consent/ConsentEnforcementTest.kt)
+- [x] T120 [P] [US5] Android 동의 테스트를 쓴다: offline 철회 즉시 로컬 차단·동기화 대기 표시, 동의 outbox가 run보다 먼저 전송, 과거 run의 동의 참조 불변 (android/core/data/src/test/kotlin/com/learnrun/core/data/repository/ConsentRepositoryImplTest.kt)
+- [x] T121 [P] [US5] 설정 동의 화면과 재동의 안내 Compose UI 테스트를 쓴다(철회·재동의, 문구 변경 뒤 앱 실행 시 재동의 화면, 거절해도 앱 사용 가능) (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/consent/ConsentSettingsTest.kt)
 
 ### Implementation for User Story 5
 
-- [ ] T122 [US5] 동의 기록·철회 API와 효력·전송 허용 계산 `ConsentPolicyService`를 만들고 철회 커밋 뒤 `ConsentWithdrawn`을 발행한다 (server/src/main/kotlin/com/learnrun/consent/ConsentController.kt, server/src/main/kotlin/com/learnrun/consent/ConsentPolicyService.kt)
-- [ ] T123 [US5] run 시작 snapshot의 동의 참조를 서버 이력으로 다시 확인하는 검증을 `RunSyncService`의 start 처리에 넣는다 (server/src/main/kotlin/com/learnrun/consent/RunConsentVerifier.kt)
-- [ ] T124 [US5] `ConsentRepositoryImpl`에 record·withdraw·버전 변경 감지·`observeEffective`를 더하고 `RunRepository.start`가 `snapshotAtStart()`의 동의 id를 복사하게 한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ConsentRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/RunRepositoryImpl.kt)
-- [ ] T125 [US5] 설정 "개인정보·동의" 그룹(항목별 철회·재동의, 동기화 대기 표시)과 앱 실행 시 재동의 화면을 만든다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/consent/)
+- [x] T122 [US5] 동의 기록·철회 API와 효력·전송 허용 계산 `ConsentPolicyService`를 만들고 철회 커밋 뒤 `ConsentWithdrawn`을 발행한다 (server/src/main/kotlin/com/learnrun/consent/ConsentController.kt, server/src/main/kotlin/com/learnrun/consent/ConsentPolicyService.kt)
+- [x] T123 [US5] run 시작 snapshot의 동의 참조를 서버 이력으로 다시 확인하는 검증을 `RunSyncService`의 start 처리에 넣는다 (server/src/main/kotlin/com/learnrun/consent/RunConsentVerifier.kt)
+- [x] T124 [US5] `ConsentRepositoryImpl`에 record·withdraw·버전 변경 감지·`observeEffective`를 더하고 `RunRepository.start`가 `snapshotAtStart()`의 동의 id를 복사하게 한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ConsentRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/RunRepositoryImpl.kt)
+- [x] T125 [US5] 설정 "개인정보·동의" 그룹(항목별 철회·재동의, 동기화 대기 표시)과 앱 실행 시 재동의 화면을 만든다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/consent/)
 
 **Checkpoint**: 010·011이 `ConsentRepository.observeEffective()`, run의 동의 참조, 서버 `ConsentPolicyService`·`ConsentWithdrawn`으로 전송·저장 여부를 정할 수 있다.
 

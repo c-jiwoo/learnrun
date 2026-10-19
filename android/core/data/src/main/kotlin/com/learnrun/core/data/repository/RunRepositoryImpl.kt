@@ -17,12 +17,14 @@ import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.consent.ConsentSnapshot
 import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.port.CompletionOrigin
+import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.ReportResult
 import com.learnrun.core.domain.port.RunCompleted
 import com.learnrun.core.domain.port.RunQuery
@@ -49,6 +51,7 @@ class RunRepositoryImpl
         private val clock: Clock,
         private val idGenerator: IdGenerator,
         private val notifier: RunCompletionNotifier,
+        private val consents: ConsentRepository,
     ) : RunRepository {
         override val completedEvents: Flow<RunCompleted> = notifier.events
 
@@ -70,6 +73,14 @@ class RunRepositoryImpl
         override suspend fun start(request: StartRequest): DomainResult<RunId> {
             val snapshot = request.startSnapshot ?: return validationFailure(ValidationCodes.REQUIRED, "startSnapshot")
             val goalSnapshot = request.goalSnapshot ?: return validationFailure(ValidationCodes.REQUIRED, "goalSnapshot")
+            // 이 기기에서 지금 시작하는 run은 호출한 쪽 값 대신 지금 유효한 동의를 복사한다(T124). 이후 철회·재동의로 바뀌지 않는다.
+            // 이미 시작한 run(startedAt 지정: 워치 전달·표본 주입)은 시작 당시 값을 넘겨받으므로 그대로 둔다.
+            val consent =
+                if (request.startedAt == null) {
+                    consents.snapshotAtStart()
+                } else {
+                    ConsentSnapshot(snapshot.aiConsentId, snapshot.trainingConsentId)
+                }
             return databases.write { db, userId ->
                 // watch가 넘긴 id는 그대로 쓴다(research 5절).
                 val id = request.runId ?: idGenerator.newId()
@@ -81,7 +92,12 @@ class RunRepositoryImpl
                         goalSnapshot = goalSnapshot,
                         mode = request.mode,
                         startedAt = request.startedAt ?: clock.now(),
-                        start = snapshot.copy(runId = id),
+                        start =
+                            snapshot.copy(
+                                runId = id,
+                                aiConsentId = consent.aiConsentId,
+                                trainingConsentId = consent.trainingConsentId,
+                            ),
                         phonePosition = request.phonePosition,
                         checkIn = request.checkIn?.toCheckIn(id),
                         tracking = Tracking.empty().copy(weather = request.weather),

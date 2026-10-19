@@ -14,8 +14,10 @@ import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
+import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.data.sync.ReconsentMarks
 import com.learnrun.core.data.sync.RestoredRunListener
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncBackoff
@@ -76,6 +78,12 @@ object DataModule {
 
     @Provides
     @Singleton
+    fun reconsentMarks(
+        @ApplicationContext context: Context,
+    ): ReconsentMarks = ReconsentMarks(context.getSharedPreferences(ReconsentMarks.PREFS_NAME, Context.MODE_PRIVATE))
+
+    @Provides
+    @Singleton
     fun syncScheduler(
         @ApplicationContext context: Context,
     ): SyncScheduler = WorkManagerSyncScheduler(context)
@@ -115,6 +123,7 @@ object DataModule {
         clock: Clock,
         outbox: OutboxWriter,
         runs: RunRepositoryImpl,
+        consentDocuments: ConsentDocumentStore,
     ): SyncCoordinatorImpl =
         SyncCoordinatorImpl(
             databases = databases,
@@ -126,6 +135,7 @@ object DataModule {
             backoff = SyncBackoff(),
             outbox = outbox,
             restoredRuns = RestoredRunListener(runs::notifyRestoredCompleted),
+            consentDocuments = consentDocuments,
         )
 
     // app의 Application이 install해야 연결 복구 때 바로 보낸다(SC-006).

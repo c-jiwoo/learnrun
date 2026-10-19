@@ -80,9 +80,9 @@ class SyncCoordinatorTest {
         fake = FakeFoundationApi(clock, userId = account.userId.value)
         api = RecordingApi(fake)
         val outbox = OutboxWriter(ids)
-        runs = RunRepositoryImpl(account.databases, outbox, clock, ids, RunCompletionNotifier())
+        consents = account.consents(outbox, clock, ids)
+        runs = RunRepositoryImpl(account.databases, outbox, clock, ids, RunCompletionNotifier(), consents)
         profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids)
-        consents = ConsentRepositoryImpl(account.databases, outbox, clock, ids)
     }
 
     @After

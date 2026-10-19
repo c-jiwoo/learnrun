@@ -28,8 +28,10 @@ import com.learnrun.core.data.network.dto.ProfilePatchDto
 import com.learnrun.core.data.network.dto.ProfileViewDto
 import com.learnrun.core.data.network.dto.RunBatchDto
 import com.learnrun.core.data.network.dto.RunPageDto
+import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
+import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
@@ -135,7 +137,9 @@ class OfflineSyncLatencyTest {
                 Room.inMemoryDatabaseBuilder(ctx, LearnRunDatabase::class.java).build()
             }
         runBlocking { databases.open(userId) }
-        runs = RunRepositoryImpl(databases, OutboxWriter(RandomIdGenerator), SystemClock, RandomIdGenerator, RunCompletionNotifier())
+        val outbox = OutboxWriter(RandomIdGenerator)
+        val consents = ConsentRepositoryImpl(databases, outbox, SystemClock, RandomIdGenerator, ConsentDocumentStore(network))
+        runs = RunRepositoryImpl(databases, outbox, SystemClock, RandomIdGenerator, RunCompletionNotifier(), consents)
         coordinator = newCoordinator()
     }
 

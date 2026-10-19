@@ -92,6 +92,7 @@ object NavigationTestTags {
 // signedIn이 false면 가입·로그인 화면에서 시작하고, 로그인 중에 세션이 사라지면(로그아웃·삭제·refresh 거절) 그 화면으로 돌아간다.
 // 가입·계정 화면은 Hilt 그래프가 필요해 MainActivity가 signupScreen·accountScreen으로 넘긴다.
 // permissionStateProvider: Hilt 그래프의 port. 없으면(화면 뼈대 테스트) 권한 화면 대신 자리 표시 화면을 그린다.
+// consentSettings: 설정 "개인정보·동의" 화면(US5). Hilt 없이 그리는 테스트는 넘기지 않아 자리 표시 화면이 된다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean,
@@ -102,6 +103,7 @@ fun LearnRunNavHost(
     signedIn: Boolean = true,
     signupScreen: @Composable (onFinished: (newAccount: Boolean) -> Unit) -> Unit = {},
     accountScreen: (@Composable (SettingsItem) -> Unit)? = null,
+    consentSettings: (@Composable () -> Unit)? = null,
 ) {
     val tabs = visibleTopLevelDestinations(featureFlags)
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
@@ -191,6 +193,10 @@ fun LearnRunNavHost(
                     when {
                         accountScreen != null && item.group == SettingsGroup.ACCOUNT -> {
                             accountScreen(item)
+                        }
+
+                        item == SettingsItem.CONSENT && consentSettings != null -> {
+                            consentSettings()
                         }
 
                         permissionStateProvider == null -> {

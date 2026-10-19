@@ -378,6 +378,7 @@ components:
         mutationId: {$ref: '#/components/schemas/Id'}
         kind: {type: string, enum: [AI_FEEDBACK, TRAINING]}
         textVersion: {type: string}
+        agreedObservedAt: {type: [string, 'null'], format: date-time, description: '1.1.0. 기기에서 동의한 시각. 서버는 이 값과 서버 시각 중 이른 쪽을 agreedAt으로 쓰되 문구 발효 시각·같은 종류 이전 동의 시각보다 앞당기지 않는다. 없으면 서버 수신 시각이다.'}
     ConsentWithdraw:
       type: object
       additionalProperties: false
