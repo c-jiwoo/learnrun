@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 동기화 상태 배너(T116) -->
+    <string name="sync_banner_syncing">기록 %1$d건을 서버에 올리고 있어요</string>
+    <string name="sync_banner_waiting">기록 %1$d건이 연결되면 올라가요</string>
+    <string name="sync_banner_delayed">기록 %1$d건이 늦어지고 있어요. 절전 모드나 배터리 최적화 때문에 늦어질 수 있어요</string>
+    <string name="sync_banner_action_required">동기화하지 못한 기록이 있어요. 확인해 주세요</string>
+</resources>

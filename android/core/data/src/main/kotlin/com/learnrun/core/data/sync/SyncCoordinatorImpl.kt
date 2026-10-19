@@ -1,6 +1,7 @@
 package com.learnrun.core.data.sync
 
 import android.database.sqlite.SQLiteException
+import android.util.Log
 import com.learnrun.core.data.auth.StoredTokens
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.LearnRunDatabase
@@ -26,12 +27,14 @@ import com.learnrun.core.data.network.dto.RefreshRequestDto
 import com.learnrun.core.data.network.dto.RunBatchDto
 import com.learnrun.core.data.network.dto.RunMutationDto
 import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.data.network.dto.RunStartDto
 import com.learnrun.core.data.network.dto.toDomain
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.SyncState
@@ -39,6 +42,7 @@ import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.SyncPhase
 import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.SyncStatus
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,7 +59,11 @@ import retrofit2.Response
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
 
 /** 401을 받았을 때 세션을 한 번 갱신한다. 갱신했으면 true. */
@@ -101,8 +109,14 @@ class SyncBackoff(
  * - ack 반영·outbox 삭제·cursor 갱신은 한 Room 트랜잭션이다. ack 뒤에도 같은 run에 남은 행이 있으면 SYNCED가 아니다.
  * - 401은 [SessionRefresher]로 한 번만 갱신해 다시 보낸다. 409는 CONFLICT로 병합을 기다리고, 그 밖의 4xx(422 등)도
  *   다시 보내도 같은 결과라 CONFLICT 행으로 두고 lastError에 REJECTED를 남긴다. 429·5xx·네트워크 오류는 RETRY다.
+ * - 403은 계정 차단(openapi)이라 행을 PENDING으로 두고 lastError에 BLOCKED를 남긴다. 다시 로그인하기 전까지 보내지 않는다.
+ * - RETRY 행의 nextAttemptAt(backoff와 서버 Retry-After 중 늦은 쪽)이 안 지났으면 이번 전송은 아무것도 보내지 않는다.
+ *   RETRY는 서버·네트워크 전체 장애라 다른 행도 같이 기다린다. 예외는 [SyncReason.MANUAL]의 네트워크 오류(OFFLINE) 행뿐이다.
+ * - payload를 못 읽는 행은 그 행만 REJECTED로 격리하고 다음 행을 보낸다.
+ * - 전송 중에 새 행이 생기면 [MAX_ROUNDS]까지 다시 돈다. 실행 중인 unique work(KEEP)는 새 예약을 받지 않기 때문이다.
  * - 진행 중(endedAt == null) run의 tracking 행은 보내지 않고 남겨 둔다(1.1.0). start는 그대로 보낸다.
  * - 열린 계정 DB만 다룬다. 예약 작업의 계정과 지금 열린 계정이 다르면 아무것도 보내지 않는다.
+ * - 보낸 뒤 서버 run 변경분을 받아 409 영역을 병합하고(T115 [ChangePuller]), 병합해 새로 넣은 mutation은 같은 전송에서 한 번 더 보낸다.
  */
 class SyncCoordinatorImpl(
     private val databases: UserDatabaseProvider,
@@ -112,16 +126,22 @@ class SyncCoordinatorImpl(
     private val clock: Clock,
     private val scope: CoroutineScope,
     private val backoff: SyncBackoff = SyncBackoff(),
+    outbox: OutboxWriter = OutboxWriter(RandomIdGenerator),
+    restoredRuns: RestoredRunListener = RestoredRunListener {},
 ) : SyncCoordinator {
+    private val puller = ChangePuller(outbox, restoredRuns)
     private val mutex = Mutex()
     private val state = MutableStateFlow(AccountState())
+
+    // pass 밖(예약 실패 등)에서 난 예외로 앱이 죽지 않게 한다. 메시지에 토큰이 섞일 수 있어 종류만 남긴다.
+    private val exceptionHandler = CoroutineExceptionHandler { _, e -> Log.w(TAG, "sync failed: ${e.javaClass.simpleName}") }
 
     override fun requestSync(reason: SyncReason) {
         val userId = databases.currentUserId() ?: return
         // 네트워크가 없어도 WorkManager가 연결되는 대로 실행한다.
         scheduler.enqueue(userId)
         // 앱 복귀·종료 저장·연결 복구 등은 바로 한 번 보낸다. 잦은 로컬 저장은 예약 작업에 맡긴다.
-        if (reason != SyncReason.LOCAL_CHANGE) scope.launch { syncFor(userId) }
+        if (reason != SyncReason.LOCAL_CHANGE) scope.launch(exceptionHandler) { syncFor(userId, reason) }
     }
 
     override fun observeStatus(): Flow<SyncStatus> =
@@ -132,6 +152,7 @@ class SyncCoordinatorImpl(
                     val phase =
                         when {
                             mine.running -> SyncPhase.SYNCING
+                            mine.blocked -> SyncPhase.ACCOUNT_BLOCKED
                             conflicts > 0 || mine.actionRequired -> SyncPhase.ACTION_REQUIRED
                             mine.retryAt != null && count > 0 -> SyncPhase.RETRY_SCHEDULED
                             count > 0 -> SyncPhase.WAITING
@@ -141,52 +162,102 @@ class SyncCoordinatorImpl(
                 }
             }.distinctUntilChanged()
 
-    /** 지금 열린 계정의 outbox를 한 번 보낸다. */
-    suspend fun syncNow() {
-        databases.currentUserId()?.let { syncFor(it) }
+    /** 지금 열린 계정의 outbox를 한 번 보낸다. 기본은 자동 트리거와 같이 backoff를 지킨다. */
+    suspend fun syncNow(reason: SyncReason = SyncReason.APP_FOREGROUND) {
+        databases.currentUserId()?.let { syncFor(it, reason) }
     }
 
-    /** [userId] 계정 DB가 열려 있을 때만 보낸다. SyncWorker가 부른다. */
-    suspend fun syncFor(userId: Id) {
+    /** [userId] 계정 DB가 열려 있을 때만 보낸다. SyncWorker는 자동 트리거로 부른다. */
+    suspend fun syncFor(
+        userId: Id,
+        reason: SyncReason = SyncReason.APP_FOREGROUND,
+    ) {
         mutex.withLock {
             val opened = databases.current.value
             if (opened == null || opened.userId != userId) return
-            pass(opened.database, userId)
+            pass(opened.database, userId, reason)
         }
     }
 
     private suspend fun pass(
         db: LearnRunDatabase,
         userId: Id,
+        reason: SyncReason,
     ) {
         state.update { (if (it.userId == userId) it else AccountState(userId)).copy(running = true) }
         val result = PassResult()
         try {
             db.outboxDao().recoverSyncing()
             db.runDao().recoverSyncing()
-            sendInOrder(db, userId, result)
-        } catch (_: SQLiteException) {
+            // 차단이 풀려야 로그인할 수 있으므로 로그인·사용자 재시도 때만 차단 표시를 지우고 다시 보내 본다.
+            if (reason == SyncReason.LOGIN || reason == SyncReason.MANUAL) db.outboxDao().clearBlocked()
+            var rounds = 0
+            while (sendRound(db, userId, reason, result) > 0 && !result.stopped) {
+                if (++rounds >= MAX_ROUNDS) {
+                    // 계속 쌓이면 끊고 다음 예약 작업에 넘긴다.
+                    scheduler.enqueue(userId)
+                    break
+                }
+            }
+            if (!result.stopped) pullChanges(db, userId, result)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // DB가 닫혔거나(로그아웃·계정 전환) 예상 못 한 오류. 다음 트리거에서 다시 보낸다.
+            runCatching {
+                db.outboxDao().recoverSyncing()
+                db.runDao().recoverSyncing()
+            }
             result.record(Failure(DomainError.Unavailable(), FailureKind.RETRY, LOCAL_ERROR))
         } finally {
             finishPass(db, userId, result)
         }
     }
 
-    private suspend fun sendInOrder(
+    /** 한 바퀴 보낸다. 보낸(격리 포함) 행 수를 돌려준다. */
+    private suspend fun sendRound(
         db: LearnRunDatabase,
         userId: Id,
+        reason: SyncReason,
         result: PassResult,
-    ) {
+    ): Int {
         val queued = db.outboxDao().listAll()
+        if (queued.any { it.lastError?.startsWith(BLOCKED_PREFIX) == true }) {
+            result.hold(blocked = true)
+            return 0
+        }
+        if (backoffUntil(queued, reason) != null) {
+            result.hold(blocked = false)
+            return 0
+        }
+        var sent = 0
         for (kind in SINGLE_ORDER) {
             for (row in queued.filter { it.kind == kind }) {
                 // 앞선 ack가 행을 바꿨을 수 있어(동의 id 교체) 다시 읽는다.
                 val current = db.outboxDao().get(row.mutationId)?.takeIf { it.isSendable() } ?: continue
                 sendSingle(db, userId, current, result)
-                if (result.stopped) return
+                sent++
+                if (result.stopped) return sent
             }
         }
-        sendRuns(db, result)
+        return sent + sendRuns(db, result)
+    }
+
+    /**
+     * 아직 안 지난 backoff 시각. 사용자가 직접 누른 재시도(MANUAL)는 네트워크 오류 행의 backoff만 건너뛴다.
+     * 서버 응답(429·5xx)으로 생긴 대기는 Retry-After가 섞여 있어 MANUAL이어도 지킨다.
+     */
+    private fun backoffUntil(
+        rows: List<OutboxEntity>,
+        reason: SyncReason,
+    ): Instant? {
+        val now = clock.now()
+        return rows
+            .filter { it.state == SyncState.RETRY }
+            .filterNot { reason == SyncReason.MANUAL && it.lastError == OFFLINE_ERROR }
+            .mapNotNull { it.nextAttemptAt }
+            .filter { it.isAfter(now) }
+            .maxOrNull()
     }
 
     private suspend fun finishPass(
@@ -195,23 +266,60 @@ class SyncCoordinatorImpl(
         result: PassResult,
     ) {
         val now = clock.now()
+        // 모든 RETRY 행의 대기가 끝나야 다시 보내므로 가장 늦은 시각에 예약한다.
         val retryAt =
-            runCatching { db.outboxDao().listAll() }
-                .getOrDefault(emptyList())
-                .filter { it.state == SyncState.RETRY }
-                .mapNotNull { it.nextAttemptAt }
-                .minOrNull()
-        retryAt?.let { scheduler.enqueue(userId, Duration.between(now, it).coerceAtLeast(Duration.ZERO)) }
+            if (result.blocked) {
+                null
+            } else {
+                runCatching { db.outboxDao().listAll() }
+                    .getOrDefault(emptyList())
+                    .filter { it.state == SyncState.RETRY }
+                    .mapNotNull { it.nextAttemptAt }
+                    .filter { it.isAfter(now) }
+                    .maxOrNull()
+            }
         state.update { previous ->
             val base = if (previous.userId == userId) previous else AccountState(userId)
+            // 기다리기만 한 전송은 이전 결과 표시를 그대로 둔다.
             base.copy(
                 running = false,
-                actionRequired = result.actionRequired,
+                blocked = result.blocked,
+                actionRequired = if (result.held) base.actionRequired else result.actionRequired,
                 retryAt = retryAt,
-                lastSucceededAt = if (result.error == null) now else base.lastSucceededAt,
-                lastError = result.error,
+                lastSucceededAt = if (result.error == null && !result.held) now else base.lastSucceededAt,
+                lastError = if (result.held) base.lastError else result.error,
             )
         }
+        retryAt?.let { scheduler.enqueue(userId, Duration.between(now, it)) }
+    }
+
+    // run 변경분 수신과 409 병합
+
+    private suspend fun pullChanges(
+        db: LearnRunDatabase,
+        userId: Id,
+        result: PassResult,
+    ) {
+        val pulled =
+            puller.pull(db, userId) { cursor ->
+                when (val outcome = call { api.listRuns(cursor, MAX_BATCH) }) {
+                    is Outcome.Ok -> {
+                        RunPageResult.Loaded(outcome.body)
+                    }
+
+                    is Outcome.Failed -> {
+                        if (outcome.failure.code == CURSOR_EXPIRED) {
+                            RunPageResult.CursorExpired
+                        } else {
+                            result.record(outcome.failure)
+                            RunPageResult.Failed
+                        }
+                    }
+                }
+            }
+        if (pulled.resent && !result.stopped) sendRuns(db, result)
+        // 이번 전송에서 받은 409를 모두 병합해 보냈으면 더 확인할 것이 없다.
+        if (db.outboxDao().listAll().none { it.state == SyncState.CONFLICT }) result.clearConflict()
     }
 
     // 동의·profile·기반 상태: 한 행씩 보낸다.
@@ -223,32 +331,38 @@ class SyncCoordinatorImpl(
         result: PassResult,
     ) {
         val json = NetworkJson.json
+        // payload는 보내기 전에 먼저 읽는다. 못 읽으면 그 행만 격리한다.
         when (row.kind) {
             OutboxKind.CONSENT -> {
+                val request: suspend () -> Response<ConsentRecordDto> =
+                    decodeOrIsolate(db, row, result) {
+                        if (row.section == OutboxSections.CONSENT_WITHDRAW) {
+                            val consentId = UUID.fromString(row.entityId)
+                            val body = json.decodeFromString(ConsentWithdrawDto.serializer(), row.payload)
+                            suspend { api.withdrawConsent(consentId, body) }
+                        } else {
+                            val body = json.decodeFromString(ConsentCreateDto.serializer(), row.payload)
+                            suspend { api.recordConsent(body) }
+                        }
+                    } ?: return
                 val prepared = markSyncing(db, row)
-                val outcome =
-                    if (row.section == OutboxSections.CONSENT_WITHDRAW) {
-                        val body = json.decodeFromString(ConsentWithdrawDto.serializer(), row.payload)
-                        call { api.withdrawConsent(UUID.fromString(row.entityId), body) }
-                    } else {
-                        call { api.recordConsent(json.decodeFromString(ConsentCreateDto.serializer(), row.payload)) }
-                    }
-                handle(db, listOf(prepared), outcome, result) { ackConsent(db, userId, prepared, it) }
+                handle(db, listOf(prepared), call(request), result) { ackConsent(db, userId, prepared, it) }
             }
 
             OutboxKind.PROFILE -> {
+                val body = decodeOrIsolate(db, row, result) { json.decodeFromString(ProfilePatchDto.serializer(), row.payload) } ?: return
                 val prepared = markSyncing(db, row)
-                val outcome = call { api.patchProfile(json.decodeFromString(ProfilePatchDto.serializer(), row.payload)) }
-                handle(db, listOf(prepared), outcome, result) { ackProfile(db, userId, prepared, it) }
+                handle(db, listOf(prepared), call { api.patchProfile(body) }, result) { ackProfile(db, userId, prepared, it) }
             }
 
             OutboxKind.FOUNDATION -> {
+                val decoded =
+                    decodeOrIsolate(db, row, result) { json.decodeFromString(FoundationMutationDto.serializer(), row.payload) } ?: return
                 // 한 번이라도 보낸 행은 같은 본문으로 다시 보낸다. 처음 보내면 지금 아는 서버 revision을 쓴다.
                 val known = db.syncCursorDao().get(userId.toString(), SyncCursorEntity.STREAM_FOUNDATION)?.revision ?: 0
                 val prepared = markSyncing(db, row, baseRevision = if (row.attempts > 0) row.baseRevision else known)
-                val body = json.decodeFromString(FoundationMutationDto.serializer(), row.payload).copy(baseRevision = prepared.baseRevision)
-                val outcome = call { api.syncFoundation(body) }
-                handle(db, listOf(prepared), outcome, result) { ackFoundation(db, userId, prepared, it) }
+                val body = decoded.copy(baseRevision = prepared.baseRevision)
+                handle(db, listOf(prepared), call { api.syncFoundation(body) }, result) { ackFoundation(db, userId, prepared, it) }
             }
 
             OutboxKind.RUN -> {
@@ -267,13 +381,52 @@ class SyncCoordinatorImpl(
         val server = body.toDomain(userId).getOrNull() ?: return
         val dao = db.consentRecordDao()
         val local = dao.get(row.entityId)?.toDomain()
-        // 동의 생성 요청에는 id가 없어 서버가 새 id를 준다. 남은 철회 요청도 새 id로 옮긴다.
+        // 동의 생성 요청에는 id가 없어 서버가 새 id를 준다. 남은 철회 요청과 아직 안 보낸 run start도 새 id로 옮긴다.
         if (server.id.toString() != row.entityId) {
             dao.delete(row.entityId)
             db.outboxDao().reassignEntity(row.entityId, server.id.toString())
+            remapStartConsent(db, row.entityId, server.id)
         }
         // 서버가 아직 모르는 offline 철회 시각은 지킨다(보수적 차단).
         dao.upsert(server.copy(withdrawalObservedAt = server.withdrawalObservedAt ?: local?.withdrawalObservedAt).toEntity())
+    }
+
+    /**
+     * 한 번도 보내지 않은(PENDING·attempts 0) run start만 동의 id를 바꾼다. ack와 같은 트랜잭션이다.
+     * 한 번이라도 보낸 start는 서버가 이미 받았을 수 있어 시작 조건(data-model 6절, 서버 409)을 바꾸지 않는다.
+     * 그런 run이 서버에서 옛 id로 거절되면 REJECTED로 남는다.
+     */
+    private suspend fun remapStartConsent(
+        db: LearnRunDatabase,
+        oldId: String,
+        newId: Id,
+    ) {
+        val json = NetworkJson.json
+        val runs = db.runDao()
+        val unsentStarts =
+            db.outboxDao().listAll().filter {
+                it.kind == OutboxKind.RUN && it.section == OutboxSections.START && it.state == SyncState.PENDING && it.attempts == 0
+            }
+        for (row in unsentStarts) {
+            // 못 읽는 start는 보낼 때 따로 격리하므로 여기서는 건너뛴다.
+            val start = runCatching { json.decodeFromString(RunStartDto.serializer(), row.payload) }.getOrNull() ?: continue
+            val ai = start.aiConsentId?.toString() == oldId
+            val training = start.trainingConsentId?.toString() == oldId
+            if (!ai && !training) continue
+            val remapped =
+                start.copy(
+                    aiConsentId = if (ai) newId.value else start.aiConsentId,
+                    trainingConsentId = if (training) newId.value else start.trainingConsentId,
+                )
+            db.outboxDao().update(row.copy(payload = json.encodeToString(RunStartDto.serializer(), remapped)))
+            val run = runs.getRun(row.entityId) ?: continue
+            val columns =
+                run.start.copy(
+                    aiConsentId = if (run.start.aiConsentId == oldId) newId.toString() else run.start.aiConsentId,
+                    trainingConsentId = if (run.start.trainingConsentId == oldId) newId.toString() else run.start.trainingConsentId,
+                )
+            runs.upsertRun(run.copy(start = columns))
+        }
     }
 
     private suspend fun ackProfile(
@@ -322,7 +475,7 @@ class SyncCoordinatorImpl(
     private suspend fun sendRuns(
         db: LearnRunDatabase,
         result: PassResult,
-    ) {
+    ): Int {
         val rows = db.outboxDao().listAll().filter { it.kind == OutboxKind.RUN }
         // 충돌한 영역은 병합 전까지 그 뒤 변경도 보내지 않는다.
         val blocked = rows.filter { it.state == SyncState.CONFLICT }.map { it.entityId to it.section }.toSet()
@@ -345,8 +498,9 @@ class SyncCoordinatorImpl(
             }
         for (chunk in sendable.chunked(MAX_BATCH)) {
             sendRunChunk(db, chunk, result)
-            if (result.stopped) return
+            if (result.stopped) break
         }
+        return sendable.size
     }
 
     private suspend fun sendRunChunk(
@@ -354,10 +508,26 @@ class SyncCoordinatorImpl(
         chunk: List<OutboxEntity>,
         result: PassResult,
     ) {
+        // 못 읽는 행은 batch에서 빼고 그 행만 격리한다.
+        val decoded =
+            chunk.mapNotNull { row ->
+                decodeOrIsolate(db, row, result) {
+                    row to
+                        RunMutationDto(
+                            mutationId = UUID.fromString(row.mutationId),
+                            runId = UUID.fromString(row.entityId),
+                            section = requireNotNull(OutboxSections.runSection(row.section)),
+                            baseRevision = 0,
+                            payload = NetworkJson.json.parseToJsonElement(row.payload),
+                        )
+                }
+            }
+        if (decoded.isEmpty()) return
         // 같은 영역 행이 여럿이면 서버가 앞 행을 반영한 뒤의 revision을 이어서 쓴다.
         val next = mutableMapOf<Pair<String, String>, Long>()
+        val mutations = mutableListOf<RunMutationDto>()
         val prepared =
-            chunk.map { row ->
+            decoded.map { (row, mutation) ->
                 val key = row.entityId to row.section
                 val known = next[key] ?: serverRevision(db, row)
                 val base =
@@ -367,21 +537,11 @@ class SyncCoordinatorImpl(
                         else -> known
                     }
                 next[key] = base + 1
+                mutations += mutation.copy(baseRevision = base)
                 markSyncing(db, row, base)
             }
         prepared.map { it.entityId }.distinct().forEach { db.runDao().updateSyncState(it, SyncState.SYNCING) }
-        val body =
-            RunBatchDto.of(
-                prepared.map {
-                    RunMutationDto(
-                        mutationId = UUID.fromString(it.mutationId),
-                        runId = UUID.fromString(it.entityId),
-                        section = requireNotNull(OutboxSections.runSection(it.section)),
-                        baseRevision = it.baseRevision,
-                        payload = NetworkJson.json.parseToJsonElement(it.payload),
-                    )
-                },
-            )
+        val body = RunBatchDto.of(mutations)
         when (val outcome = call { api.syncRuns(body) }) {
             is Outcome.Failed -> {
                 fail(db, prepared, outcome.failure, result)
@@ -483,7 +643,10 @@ class SyncCoordinatorImpl(
         }
     }
 
-    /** ack 반영을 한 트랜잭션으로 한다. 로컬 반영이 실패하면 outbox를 지우지 않고 다시 보낸다. */
+    /**
+     * ack 반영을 한 트랜잭션으로 한다. DB 오류(닫힌 DB 포함)면 outbox를 지우지 않고 다시 보낸다.
+     * 그 밖의 예외는 응답을 반영할 수 없는 행이라 격리한다. 같은 mutationId라 나중에 다시 보내도 서버는 중복으로 본다.
+     */
     private suspend fun ack(
         db: LearnRunDatabase,
         rows: List<OutboxEntity>,
@@ -495,10 +658,30 @@ class SyncCoordinatorImpl(
                 apply()
                 DomainResult.Success(Unit)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: SQLiteException) {
             fail(db, rows, Failure(DomainError.Unavailable(), FailureKind.RETRY, LOCAL_ERROR), result)
+        } catch (_: IllegalStateException) {
+            fail(db, rows, Failure(DomainError.Unavailable(), FailureKind.RETRY, LOCAL_ERROR), result)
+        } catch (_: Exception) {
+            fail(db, rows, Failure(DomainError.Validation(ACK_REJECTED), FailureKind.REJECTED, ACK_REJECTED), result)
         }
     }
+
+    /** 행을 요청으로 바꾼다. 형식이 깨졌으면(직렬화·UUID·section) 그 행만 REJECTED로 격리하고 null을 준다. */
+    private suspend fun <T> decodeOrIsolate(
+        db: LearnRunDatabase,
+        row: OutboxEntity,
+        result: PassResult,
+        decode: () -> T,
+    ): T? =
+        try {
+            decode()
+        } catch (_: IllegalArgumentException) {
+            fail(db, listOf(row), Failure(DomainError.Validation(LOCAL_INVALID_ROW), FailureKind.REJECTED, LOCAL_INVALID_ROW), result)
+            null
+        }
 
     private suspend fun fail(
         db: LearnRunDatabase,
@@ -514,7 +697,7 @@ class SyncCoordinatorImpl(
                     FailureKind.RETRY -> SyncState.RETRY to SyncState.RETRY
 
                     // 서버에 닿지 않았으므로 시도 횟수를 늘리지 않고 다시 로그인한 뒤 보낸다.
-                    FailureKind.AUTH -> SyncState.PENDING to SyncState.PENDING
+                    FailureKind.AUTH, FailureKind.BLOCKED -> SyncState.PENDING to SyncState.PENDING
 
                     FailureKind.CONFLICT, FailureKind.REJECTED -> SyncState.CONFLICT to SyncState.CONFLICT
                 }
@@ -522,7 +705,7 @@ class SyncCoordinatorImpl(
             db.outboxDao().updateState(
                 mutationId = row.mutationId,
                 state = state,
-                attempts = if (failure.kind == FailureKind.AUTH) row.attempts else attempts,
+                attempts = if (failure.kind == FailureKind.AUTH || failure.kind == FailureKind.BLOCKED) row.attempts else attempts,
                 nextAttemptAt = next,
                 lastError = "${failure.kind}:${failure.code}",
             )
@@ -549,7 +732,7 @@ class SyncCoordinatorImpl(
                     }.getOrNull()
                 }
                 ?: "HTTP_${response.code()}"
-        val retryAfter = response.headers()["Retry-After"]?.toLongOrNull()?.let { Duration.ofSeconds(it) }
+        val retryAfter = retryAfterOf(response.headers()["Retry-After"], clock.now())
         return Outcome.Failed(failureFor(response.code(), code, retryAfter))
     }
 
@@ -573,8 +756,13 @@ class SyncCoordinatorImpl(
         retryAfter: Duration?,
     ): Failure =
         when {
-            status == HTTP_UNAUTHORIZED || status == HTTP_FORBIDDEN -> {
+            status == HTTP_UNAUTHORIZED -> {
                 Failure(DomainError.Unauthenticated, FailureKind.AUTH, code)
+            }
+
+            // 서버는 403을 계정 차단(ACCOUNT_BLOCKED)에만 쓴다(openapi, JwtAuthenticationFilter). 다시 로그인해도 같다.
+            status == HTTP_FORBIDDEN -> {
+                Failure(DomainError.Unauthenticated, FailureKind.BLOCKED, code)
             }
 
             status == HTTP_CONFLICT -> {
@@ -596,11 +784,13 @@ class SyncCoordinatorImpl(
             }
         }
 
+    // backoff(nextAttemptAt)는 행마다 보지 않고 sendRound 앞에서 전송 전체를 멈춘다.
     private fun OutboxEntity.isSendable(): Boolean = state == SyncState.PENDING || state == SyncState.RETRY
 
     private enum class FailureKind {
         RETRY,
         AUTH,
+        BLOCKED,
         CONFLICT,
         REJECTED,
     }
@@ -622,14 +812,26 @@ class SyncCoordinatorImpl(
         ) : Outcome<Nothing>
     }
 
-    /** 이번 전송의 결과. 일시 장애·인증 실패는 뒤 순서를 멈춘다. */
+    /** 이번 전송의 결과. 일시 장애·인증 실패·계정 차단은 뒤 순서를 멈춘다. */
     private class PassResult {
         var error: DomainError? = null
         var actionRequired = false
         var stopped = false
+        private var kind: FailureKind? = null
+        var blocked = false
+
+        // backoff·차단 때문에 아무것도 보내지 않고 기다렸다.
+        var held = false
+
+        fun hold(blocked: Boolean) {
+            stopped = true
+            held = true
+            this.blocked = blocked
+        }
 
         fun record(failure: Failure) {
             error = failure.error
+            kind = failure.kind
             when (failure.kind) {
                 FailureKind.RETRY -> {
                     stopped = true
@@ -640,33 +842,54 @@ class SyncCoordinatorImpl(
                     actionRequired = true
                 }
 
+                FailureKind.BLOCKED -> {
+                    stopped = true
+                    blocked = true
+                }
+
                 FailureKind.CONFLICT, FailureKind.REJECTED -> {
                     actionRequired = true
                 }
             }
+        }
+
+        fun clearConflict() {
+            if (kind != FailureKind.CONFLICT) return
+            error = null
+            kind = null
+            actionRequired = false
         }
     }
 
     private data class AccountState(
         val userId: Id? = null,
         val running: Boolean = false,
+        val blocked: Boolean = false,
         val actionRequired: Boolean = false,
         val retryAt: Instant? = null,
         val lastSucceededAt: Instant? = null,
         val lastError: DomainError? = null,
     )
 
-    private companion object {
-        val SINGLE_ORDER = listOf(OutboxKind.CONSENT, OutboxKind.PROFILE, OutboxKind.FOUNDATION)
-        val OFFLINE = Outcome.Failed(Failure(DomainError.Offline, FailureKind.RETRY, "OFFLINE"))
-        const val LOCAL_ERROR = "LOCAL_APPLY_FAILED"
-        const val MAX_BATCH = 100
-        const val HTTP_UNAUTHORIZED = 401
-        const val HTTP_FORBIDDEN = 403
-        const val HTTP_CONFLICT = 409
-        const val HTTP_UNPROCESSABLE = 422
-        const val HTTP_TOO_MANY = 429
-        const val HTTP_SERVER_ERROR = 500
+    companion object {
+        // 전송 중 새 행이 계속 생길 때 한 번에 도는 최대 횟수.
+        const val MAX_ROUNDS = 5
+        private val SINGLE_ORDER = listOf(OutboxKind.CONSENT, OutboxKind.PROFILE, OutboxKind.FOUNDATION)
+        private const val TAG = "SyncCoordinator"
+        private val OFFLINE = Outcome.Failed(Failure(DomainError.Offline, FailureKind.RETRY, "OFFLINE"))
+        private const val OFFLINE_ERROR = "RETRY:OFFLINE"
+        private const val BLOCKED_PREFIX = "BLOCKED:"
+        private const val LOCAL_ERROR = "LOCAL_APPLY_FAILED"
+        private const val LOCAL_INVALID_ROW = "LOCAL_INVALID_ROW"
+        private const val ACK_REJECTED = "ACK_APPLY_REJECTED"
+        private const val CURSOR_EXPIRED = "CURSOR_EXPIRED"
+        private const val MAX_BATCH = 100
+        private const val HTTP_UNAUTHORIZED = 401
+        private const val HTTP_FORBIDDEN = 403
+        private const val HTTP_CONFLICT = 409
+        private const val HTTP_UNPROCESSABLE = 422
+        private const val HTTP_TOO_MANY = 429
+        private const val HTTP_SERVER_ERROR = 500
     }
 }
 
@@ -702,6 +925,20 @@ class TokenStoreSessionRefresher(
     }
 
     private companion object {
-        const val HTTP_UNAUTHORIZED = 401
+        private const val HTTP_UNAUTHORIZED = 401
+    }
+}
+
+/** Retry-After 헤더(openapi: 초 또는 HTTP date)를 대기 시간으로 읽는다. 못 읽으면 null. */
+internal fun retryAfterOf(
+    header: String?,
+    now: Instant,
+): Duration? {
+    val value = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    value.toLongOrNull()?.let { return Duration.ofSeconds(it.coerceAtLeast(0)) }
+    return try {
+        Duration.between(now, ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant()).coerceAtLeast(Duration.ZERO)
+    } catch (_: DateTimeParseException) {
+        null
     }
 }

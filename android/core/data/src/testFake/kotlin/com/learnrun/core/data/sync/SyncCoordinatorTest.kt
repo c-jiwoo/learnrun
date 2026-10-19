@@ -15,6 +15,7 @@ import com.learnrun.core.data.network.dto.ProfilePatchDto
 import com.learnrun.core.data.network.dto.ProfileViewDto
 import com.learnrun.core.data.network.dto.RefreshRequestDto
 import com.learnrun.core.data.network.dto.RunBatchDto
+import com.learnrun.core.data.network.dto.RunPageDto
 import com.learnrun.core.data.network.dto.RunSection
 import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
@@ -23,6 +24,7 @@ import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentKind
@@ -33,10 +35,13 @@ import com.learnrun.core.domain.port.GoalChangeInput
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.SyncPhase
+import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.TrackingSupplement
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -83,16 +88,19 @@ class SyncCoordinatorTest {
     @After
     fun tearDown() = account.close()
 
-    private fun coordinator(refresher: SessionRefresher = SessionRefresher { false }) =
-        SyncCoordinatorImpl(
-            databases = account.databases,
-            api = api,
-            sessionRefresher = refresher,
-            scheduler = scheduler,
-            clock = clock,
-            scope = CoroutineScope(SupervisorJob()),
-            backoff = SyncBackoff(random = Random(1)),
-        )
+    private fun coordinator(
+        refresher: SessionRefresher = SessionRefresher { false },
+        scope: CoroutineScope = CoroutineScope(SupervisorJob()),
+        syncScheduler: SyncScheduler = scheduler,
+    ) = SyncCoordinatorImpl(
+        databases = account.databases,
+        api = api,
+        sessionRefresher = refresher,
+        scheduler = syncScheduler,
+        clock = clock,
+        scope = scope,
+        backoff = SyncBackoff(random = Random(1)),
+    )
 
     private suspend fun finishedRun() {
         runs.start(RepositoryFixtures.maintenanceStart(runId = runId))
@@ -161,6 +169,7 @@ class SyncCoordinatorTest {
             coordinator().syncNow()
             assertTrue(account.outbox().all { it.state == SyncState.RETRY })
 
+            clock.advance(Duration.ofHours(2))
             coordinator().syncNow()
 
             assertTrue(account.outbox().isEmpty())
@@ -213,6 +222,8 @@ class SyncCoordinatorTest {
             coordinator.syncNow()
             runs.supplementReport(runId, RepositoryFixtures.report())
             fake.bumpRunRevision(runId.value, RunSection.REPORT)
+            // 다른 기기 변경분을 아직 못 받은 상황. 받으면 병합한다(T115, ConflictMergeAndRestoreTest).
+            api.hideRunChanges = true
 
             coordinator.syncNow()
 
@@ -268,17 +279,22 @@ class SyncCoordinatorTest {
         runTest {
             finishedRun()
             runs.supplementReport(runId, RepositoryFixtures.report())
-            // 전송 중에 같은 tracking 영역이 다시 바뀐다.
+            // 전송 중에 같은 tracking 영역이 다시 바뀐다. 남은 행을 다시 보내는 두 번째 전송은 실패시켜 남긴다.
+            var calls = 0
             api.beforeSyncRuns = {
-                runs.supplementTracking(runId, TrackingSupplement.Gap(listOf(Split(0, 1000.0, 370_000, 370.0)), GapSource.DEM))
+                if (calls++ == 0) {
+                    runs.supplementTracking(runId, TrackingSupplement.Gap(listOf(Split(0, 1000.0, 370_000, 370.0)), GapSource.DEM))
+                } else {
+                    fake.failNext(FakeFoundationApi.Endpoint.SYNC_RUNS, FakeFoundationApi.Failure.Timeout)
+                }
             }
 
             coordinator().syncNow()
 
-            assertEquals(SyncState.PENDING, storedRun().syncState)
+            assertTrue(storedRun().syncState != SyncState.SYNCED)
             val left = account.outbox()
             assertTrue(left.isNotEmpty())
-            assertTrue(left.all { it.state == SyncState.PENDING && it.entityId == runId.toString() })
+            assertTrue(left.all { it.entityId == runId.toString() })
             assertTrue(left.any { it.section == "tracking" && it.localRevision == 2L })
         }
 
@@ -315,6 +331,264 @@ class SyncCoordinatorTest {
             assertTrue(api.calls.isEmpty())
             assertEquals(2, account.outbox().size)
         }
+
+    // 리뷰 1: backoff·Retry-After
+
+    @Test
+    fun `backoff가 남은 RETRY 행은 자동 트리거로 다시 보내지 않는다`() =
+        runTest {
+            finishedRun()
+            fake.failNext(
+                FakeFoundationApi.Endpoint.SYNC_RUNS,
+                FakeFoundationApi.Failure.Http(503, "UNAVAILABLE", retryAfter = Duration.ofSeconds(600)),
+            )
+            val coordinator = coordinator()
+            coordinator.syncNow()
+            api.calls.clear()
+            // backoff 중에 새 변경이 생겨도 보내지 않는다.
+            profiles.patch(ProfilePatch(weeklyFrequency = Patch.Set(3)))
+
+            coordinator.syncNow(SyncReason.APP_FOREGROUND)
+            coordinator.syncNow(SyncReason.CONNECTIVITY_RESTORED)
+            coordinator.syncFor(account.userId)
+
+            assertTrue(api.calls.isEmpty())
+            assertEquals(SyncPhase.RETRY_SCHEDULED, coordinator.observeStatus().first().phase)
+            // 사용자 재시도도 서버 Retry-After는 지킨다.
+            coordinator.syncNow(SyncReason.MANUAL)
+            assertTrue(api.calls.isEmpty())
+
+            clock.advance(Duration.ofSeconds(601))
+            coordinator.syncNow()
+
+            assertEquals(listOf("patchProfile", "syncRuns"), api.calls)
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test
+    fun `사용자 재시도는 네트워크 오류 backoff만 건너뛴다`() =
+        runTest {
+            finishedRun()
+            fake.failNext(FakeFoundationApi.Endpoint.SYNC_RUNS, FakeFoundationApi.Failure.Timeout)
+            val coordinator = coordinator()
+            coordinator.syncNow()
+            api.calls.clear()
+
+            coordinator.syncNow()
+            assertTrue(api.calls.isEmpty())
+
+            coordinator.syncNow(SyncReason.MANUAL)
+
+            assertEquals(listOf("syncRuns"), api.calls)
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test
+    fun `Retry-After는 초와 HTTP date를 모두 읽는다`() {
+        // HTTP date는 초 단위다.
+        val now = clock.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+        assertEquals(Duration.ofSeconds(120), retryAfterOf("120", now))
+        val date =
+            java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME
+                .format(now.plusSeconds(300).atZone(java.time.ZoneOffset.UTC))
+        assertEquals(Duration.ofSeconds(300), retryAfterOf(date, now))
+        assertEquals(Duration.ZERO, retryAfterOf("Mon, 01 Jan 2001 00:00:00 GMT", now))
+        assertNull(retryAfterOf("soon", now))
+        assertNull(retryAfterOf(null, now))
+    }
+
+    // 리뷰 3: 전송 중 쌓인 변경
+
+    @Test
+    fun `전송 중에 쌓인 변경도 같은 전송에서 보낸다`() =
+        runTest {
+            finishedRun()
+            api.beforeSyncRuns = {
+                api.beforeSyncRuns = null
+                profiles.patch(ProfilePatch(weeklyFrequency = Patch.Set(3)))
+            }
+            val coordinator = coordinator()
+
+            coordinator.syncNow()
+
+            assertEquals(listOf("syncRuns", "patchProfile"), api.calls)
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(SyncPhase.IDLE, coordinator.observeStatus().first().phase)
+        }
+
+    @Test
+    fun `변경이 끝없이 쌓이면 정해진 횟수만 돌고 다시 예약한다`() =
+        runTest {
+            var n = 0
+            profiles.patch(ProfilePatch(nickname = Patch.Set("러너${n++}")))
+            api.beforePatchProfile = { profiles.patch(ProfilePatch(nickname = Patch.Set("러너${n++}"))) }
+            scheduler.delays.clear()
+
+            coordinator().syncNow()
+
+            assertEquals(SyncCoordinatorImpl.MAX_ROUNDS, api.calls.count { it == "patchProfile" })
+            assertEquals(1, account.outbox().size)
+            assertEquals(Duration.ZERO, scheduler.delays.last())
+        }
+
+    // 리뷰 4: 예외 격리
+
+    @Test
+    fun `payload가 깨진 행은 그 행만 격리하고 다음 행을 보낸다`() =
+        runTest {
+            profiles.patch(ProfilePatch(weeklyFrequency = Patch.Set(3)))
+            finishedRun()
+            val dao = account.db.outboxDao()
+            val profile = dao.listAll().single { it.kind == OutboxKind.PROFILE }
+            dao.update(profile.copy(payload = "{broken"))
+            val tracking = dao.listAll().single { it.section == "tracking" }
+            dao.update(tracking.copy(payload = "{broken"))
+            val coordinator = coordinator()
+
+            coordinator.syncNow()
+
+            val left = account.outbox()
+            assertEquals(setOf(profile.mutationId, tracking.mutationId), left.map { it.mutationId }.toSet())
+            assertTrue(left.all { it.state == SyncState.CONFLICT && it.lastError == "REJECTED:LOCAL_INVALID_ROW" })
+            assertTrue(fake.storedRun(runId.value) != null)
+            assertEquals(SyncState.CONFLICT, storedRun().syncState)
+            assertEquals(SyncPhase.ACTION_REQUIRED, coordinator.observeStatus().first().phase)
+        }
+
+    @Test
+    fun `예상 못 한 예외가 나도 전송을 끝내고 SYNCING을 남기지 않는다`() =
+        runTest {
+            finishedRun()
+            fake.expireSession()
+            val coordinator = coordinator(SessionRefresher { throw IllegalStateException("boom") })
+
+            coordinator.syncNow()
+
+            assertTrue(account.outbox().all { it.state == SyncState.PENDING })
+            assertEquals(SyncState.PENDING, storedRun().syncState)
+            val status = coordinator.observeStatus().first()
+            assertTrue(status.phase != SyncPhase.SYNCING)
+            assertEquals(DomainError.Unavailable(), status.lastError)
+        }
+
+    @Test
+    fun `requestSync에서 난 예외는 scope 밖으로 새지 않는다`() =
+        runTest {
+            finishedRun()
+            fake.failNext(FakeFoundationApi.Endpoint.SYNC_RUNS, FakeFoundationApi.Failure.Http(503, "UNAVAILABLE"))
+            val escaped = mutableListOf<Throwable>()
+            val job = SupervisorJob()
+            val scope = CoroutineScope(job + CoroutineExceptionHandler { _, e -> escaped += e })
+            // WorkManager 초기화 전처럼 지연 예약이 실패한다.
+            val throwing =
+                object : SyncScheduler {
+                    override fun enqueue(
+                        userId: Id,
+                        delay: Duration,
+                    ) {
+                        if (!delay.isZero) throw IllegalStateException("WorkManager is not initialized")
+                    }
+
+                    override fun cancel(userId: Id) = Unit
+                }
+            val coordinator = coordinator(scope = scope, syncScheduler = throwing)
+
+            coordinator.requestSync(SyncReason.APP_FOREGROUND)
+            job.children.forEach { it.join() }
+
+            assertTrue(escaped.isEmpty())
+            assertEquals(SyncPhase.RETRY_SCHEDULED, coordinator.observeStatus().first().phase)
+        }
+
+    // 리뷰 5: 동의 id 교체
+
+    @Test
+    fun `동의 ack로 id가 바뀌면 아직 안 보낸 run start의 동의 id도 바꾼다`() =
+        runTest {
+            val local = consents.record(ConsentKind.AI_FEEDBACK, "v1").getOrNull()!!
+            startRunWithConsent(local.id)
+
+            coordinator().syncNow()
+
+            val serverId =
+                account.db
+                    .consentRecordDao()
+                    .listByKind(account.userId.toString(), ConsentKind.AI_FEEDBACK)
+                    .single()
+                    .id
+            assertTrue(serverId != local.id.toString())
+            assertEquals(
+                serverId,
+                account.db
+                    .runDao()
+                    .getRun(runId.toString())!!
+                    .start.aiConsentId,
+            )
+            assertEquals(
+                serverId,
+                fake
+                    .storedRun(runId.value)!!
+                    .start.aiConsentId
+                    .toString(),
+            )
+        }
+
+    @Test
+    fun `이미 서버로 보낸 run start는 동의 id를 바꾸지 않는다`() =
+        runTest {
+            val local = consents.record(ConsentKind.AI_FEEDBACK, "v1").getOrNull()!!
+            startRunWithConsent(local.id)
+            // start를 한 번 보냈지만 ack를 못 받은 상태(서버가 이미 반영했을 수 있다).
+            val dao = account.db.outboxDao()
+            val start = dao.listAll().single { it.section == "start" }
+            dao.updateState(start.mutationId, SyncState.PENDING, 1, null, "RETRY:OFFLINE")
+
+            coordinator().syncNow()
+
+            assertEquals(
+                local.id.toString(),
+                account.db
+                    .runDao()
+                    .getRun(runId.toString())!!
+                    .start.aiConsentId,
+            )
+            assertEquals(local.id.value, fake.storedRun(runId.value)!!.start.aiConsentId)
+        }
+
+    private suspend fun startRunWithConsent(consentId: Id) {
+        val request = RepositoryFixtures.maintenanceStart(runId = runId)
+        runs.start(request.copy(startSnapshot = request.startSnapshot!!.copy(aiConsentId = consentId)))
+    }
+
+    // 리뷰 6: 403 계정 차단
+
+    @Test
+    fun `403 계정 차단이면 전송을 멈추고 자동으로 다시 보내지 않는다`() =
+        runTest {
+            finishedRun()
+            fake.failNext(FakeFoundationApi.Endpoint.SYNC_RUNS, FakeFoundationApi.Failure.Http(403, "ACCOUNT_BLOCKED"))
+            val coordinator = coordinator()
+            scheduler.delays.clear()
+
+            coordinator.syncNow()
+
+            assertTrue(
+                account.outbox().all { it.state == SyncState.PENDING && it.attempts == 0 && it.lastError == "BLOCKED:ACCOUNT_BLOCKED" },
+            )
+            assertTrue(scheduler.delays.none { it > Duration.ZERO })
+            assertEquals(SyncPhase.ACCOUNT_BLOCKED, coordinator.observeStatus().first().phase)
+
+            api.calls.clear()
+            coordinator.syncNow(SyncReason.APP_FOREGROUND)
+            coordinator().syncNow(SyncReason.CONNECTIVITY_RESTORED)
+            assertTrue(api.calls.isEmpty())
+            assertEquals(SyncPhase.ACCOUNT_BLOCKED, coordinator.observeStatus().first().phase)
+
+            // 다시 로그인하면(차단이 풀린 계정) 다시 보낸다.
+            coordinator.syncNow(SyncReason.LOGIN)
+            assertEquals(listOf("syncRuns"), api.calls)
+            assertTrue(account.outbox().isEmpty())
+        }
 }
 
 /** 호출 순서를 남기고 전송 중 끼어들 동작을 넣을 수 있는 FakeFoundationApi 래퍼. */
@@ -323,6 +597,8 @@ private class RecordingApi(
 ) : FoundationApi by delegate {
     val calls = mutableListOf<String>()
     var beforeSyncRuns: (suspend () -> Unit)? = null
+    var hideRunChanges = false
+    var beforePatchProfile: (suspend () -> Unit)? = null
 
     override suspend fun recordConsent(body: ConsentCreateDto): Response<ConsentRecordDto> {
         calls += "recordConsent"
@@ -331,6 +607,7 @@ private class RecordingApi(
 
     override suspend fun patchProfile(body: ProfilePatchDto): Response<ProfileViewDto> {
         calls += "patchProfile"
+        beforePatchProfile?.invoke()
         return delegate.patchProfile(body)
     }
 
@@ -338,6 +615,12 @@ private class RecordingApi(
         calls += "syncFoundation"
         return delegate.syncFoundation(body)
     }
+
+    override suspend fun listRuns(
+        cursor: String?,
+        limit: Int?,
+    ): Response<RunPageDto> =
+        if (hideRunChanges) Response.success(RunPageDto(emptyList(), cursor ?: "0", false)) else delegate.listRuns(cursor, limit)
 
     override suspend fun syncRuns(body: RunBatchDto): Response<BatchResultDto> {
         calls += "syncRuns"

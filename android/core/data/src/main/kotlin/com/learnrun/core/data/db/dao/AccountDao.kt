@@ -1,7 +1,10 @@
 package com.learnrun.core.data.db.dao
 
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.learnrun.core.data.db.entity.ConsentRecordEntity
 import com.learnrun.core.data.db.entity.GoalChangeReservationEntity
@@ -9,8 +12,11 @@ import com.learnrun.core.data.db.entity.PermissionStateEntity
 import com.learnrun.core.data.db.entity.UserEntity
 import com.learnrun.core.data.db.entity.UserProfileEntity
 import com.learnrun.core.domain.model.GoalChangeField
+import com.learnrun.core.domain.model.GrantState
+import com.learnrun.core.domain.model.LocationPermission
 import com.learnrun.core.domain.model.consent.ConsentKind
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 @Dao
 interface UserDao {
@@ -95,4 +101,51 @@ interface PermissionStateDao {
 
     @Query("SELECT * FROM permission_states WHERE device_id = :deviceId")
     fun observe(deviceId: String): Flow<PermissionStateEntity?>
+
+    @Query("SELECT * FROM permission_states WHERE device_id = :deviceId")
+    suspend fun get(deviceId: String): PermissionStateEntity?
+
+    @Query(
+        "UPDATE permission_states SET location = :location, activity = :activity, notification = :notification, " +
+            "location_can_request = :locationCanRequest, activity_applicable = :activityApplicable, " +
+            "notification_applicable = :notificationApplicable, observed_at = :observedAt WHERE device_id = :deviceId",
+    )
+    suspend fun updateObserved(
+        deviceId: String,
+        location: LocationPermission,
+        activity: GrantState,
+        notification: GrantState,
+        locationCanRequest: Boolean,
+        activityApplicable: Boolean,
+        notificationApplicable: Boolean,
+        observedAt: Instant,
+    ): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(state: PermissionStateEntity): Long
+
+    @Query("UPDATE permission_states SET battery_guide_seen = 1 WHERE device_id = :deviceId")
+    suspend fun markBatteryGuideSeen(deviceId: String): Int
+
+    /**
+     * OS에서 읽은 권한 열만 쓰고 저장된 행을 돌려준다. battery_guide_seen은 배터리 안내(US3)가 따로 쓰므로 행이 있으면 건드리지 않는다.
+     */
+    @Transaction
+    suspend fun saveObserved(state: PermissionStateEntity): PermissionStateEntity? {
+        val updated =
+            with(state) {
+                updateObserved(
+                    deviceId,
+                    location,
+                    activity,
+                    notification,
+                    locationCanRequest,
+                    activityApplicable,
+                    notificationApplicable,
+                    observedAt,
+                )
+            }
+        if (updated == 0) insertIfAbsent(state)
+        return get(state.deviceId)
+    }
 }

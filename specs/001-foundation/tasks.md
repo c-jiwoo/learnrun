@@ -155,25 +155,25 @@ Epic: S15P31E104-82
 
 ### Tests for User Story 1
 
-- [ ] T083 [P] [US1] 인증 endpoint 계약 테스트를 쓴다: `POST /auth/challenges`, `/auth/google`(응답 `accountHint` 포함), `/auth/refresh`, `/auth/logout`, `/me/deletion-challenges`, `DELETE /me`, `GET·PATCH /me/profile`(`defaultPhonePosition` null 허용) (server/src/test/kotlin/com/learnrun/auth/AuthContractTest.kt)
-- [ ] T084 [P] [US1] 가입 통합 테스트를 쓴다: 만 14세 미만 422·`users`/`consent_records` 행 없음, 생년월일 원문이 DB·로그에 없음, User·Profile·AI_FEEDBACK 동의가 한 트랜잭션, 같은 Google subject는 새로 만들지 않고 로그인, AI 동의 없으면 계정 미생성(SC-009), 같은 계정의 `accountHint`는 로그인마다 같음 (server/src/test/kotlin/com/learnrun/auth/SignupIntegrationTest.kt)
-- [ ] T085 [P] [US1] 세션·삭제 통합 테스트를 쓴다: refresh 회전, 재사용 시 family 전체 폐기, 로그아웃 뒤 refresh 401, 삭제 요청 즉시 DELETION_PENDING·session 폐기·`purgeAt=요청+30일`, 대기 중 로그인·재가입 거절, 삭제 커밋 뒤 `AccountDeletionRequested` 한 번 발행 (server/src/test/kotlin/com/learnrun/auth/SessionAndDeletionIntegrationTest.kt)
-- [ ] T086 [P] [US1] `AuthRepositoryImpl` 테스트를 쓴다: 로그아웃 `UPLOAD_FIRST`/`KEEP_LOCAL`, 보관한 DB·outbox는 같은 계정 재로그인에서만 열림, 삭제 확정 시 로컬 기록·outbox 제거와 작업 취소, 로그인 응답 `accountHint` 보관, 초기 복원으로 저장한 완료 run마다 `RunCompleted(origin=SYNC_RESTORE)` 한 번 (android/core/data/src/test/kotlin/com/learnrun/core/data/auth/AuthRepositoryImplTest.kt)
-- [ ] T087 [P] [US1] 가입 화면 Compose UI 테스트를 쓴다: 닉네임 2~12자 검증, 네트워크 없을 때 이유와 재시도, 닉네임·동의 단계에서 종료 후 재실행하면 닉네임부터 다시 시작, 필수 동의 거절 시 "다시 동의"·"가입 취소" (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/signup/SignupFlowTest.kt)
+- [x] T083 [P] [US1] 인증 endpoint 계약 테스트를 쓴다: `POST /auth/challenges`, `/auth/google`(응답 `accountHint` 포함), `/auth/refresh`, `/auth/logout`, `/me/deletion-challenges`, `DELETE /me`, `GET·PATCH /me/profile`(`defaultPhonePosition` null 허용) (server/src/test/kotlin/com/learnrun/auth/AuthContractTest.kt)
+- [x] T084 [P] [US1] 가입 통합 테스트를 쓴다: 만 14세 미만 422·`users`/`consent_records` 행 없음, 생년월일 원문이 DB·로그에 없음, User·Profile·AI_FEEDBACK 동의가 한 트랜잭션, 같은 Google subject는 새로 만들지 않고 로그인, AI 동의 없으면 계정 미생성(SC-009), 같은 계정의 `accountHint`는 로그인마다 같음 (server/src/test/kotlin/com/learnrun/auth/SignupIntegrationTest.kt)
+- [x] T085 [P] [US1] 세션·삭제 통합 테스트를 쓴다: refresh 회전, 재사용 시 family 전체 폐기, 로그아웃 뒤 refresh 401, 삭제 요청 즉시 DELETION_PENDING·session 폐기·`purgeAt=요청+30일`, 대기 중 로그인·재가입 거절, 삭제 커밋 뒤 `AccountDeletionRequested` 한 번 발행 (server/src/test/kotlin/com/learnrun/auth/SessionAndDeletionIntegrationTest.kt)
+- [x] T086 [P] [US1] `AuthRepositoryImpl` 테스트를 쓴다: 로그아웃 `UPLOAD_FIRST`/`KEEP_LOCAL`, 보관한 DB·outbox는 같은 계정 재로그인에서만 열림, 삭제 확정 시 로컬 기록·outbox 제거와 작업 취소, 로그인 응답 `accountHint` 보관, 초기 복원으로 저장한 완료 run마다 `RunCompleted(origin=SYNC_RESTORE)` 한 번 (android/core/data/src/test/kotlin/com/learnrun/core/data/auth/AuthRepositoryImplTest.kt)
+- [x] T087 [P] [US1] 가입 화면 Compose UI 테스트를 쓴다: 닉네임 2~12자 검증, 네트워크 없을 때 이유와 재시도, 닉네임·동의 단계에서 종료 후 재실행하면 닉네임부터 다시 시작, 필수 동의 거절 시 "다시 동의"·"가입 취소" (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/signup/SignupFlowTest.kt)
 
 ### Implementation for User Story 1
 
-- [ ] T088 [US1] Google ID token 검증기(서명·issuer·audience·expiry·challenge nonce)와 challenge 발급·만료 저장소를 만든다 (server/src/main/kotlin/com/learnrun/auth/GoogleIdTokenVerifier.kt, server/src/main/kotlin/com/learnrun/auth/AuthChallengeService.kt)
-- [ ] T089 [US1] 가입·로그인 서비스를 만든다: 닉네임 NFC 정규화, 만 나이를 Asia/Seoul 서버 날짜로 계산하고 생년월일 원문은 버림, `ageVerifiedAt`·`ageVerifiedOn` 저장, User·Profile·AI_FEEDBACK 동의를 원자적으로 생성, 계정 생성 때 `accountHint` 원천 무작위 값 저장 (server/src/main/kotlin/com/learnrun/auth/SignupService.kt, server/src/main/kotlin/com/learnrun/auth/AgePolicy.kt)
-- [ ] T090 [US1] access 15분·refresh 30일 발급, 매번 회전, refresh 해시 저장, 재사용 감지 시 family 폐기, 로그아웃을 만들고 `AuthController`에 연결한다. 로그인 응답에 `accountHint`(SHA-256 앞 16자)를 넣는다 (server/src/main/kotlin/com/learnrun/auth/SessionService.kt, server/src/main/kotlin/com/learnrun/auth/AuthController.kt)
-- [ ] T091 [US1] 계정 삭제를 만든다: 일회성 confirmation token, 즉시 DELETION_PENDING·session 폐기, 커밋 뒤 `AccountDeletionRequested` 발행, 30일 뒤 개인 데이터 삭제 job, 대기 중 같은 subject 재가입 차단 (server/src/main/kotlin/com/learnrun/profile/AccountDeletionService.kt, server/src/main/kotlin/com/learnrun/profile/AccountPurgeJob.kt)
-- [ ] T092 [US1] `GET·PATCH /me/profile`을 만든다: 필드 생략은 유지, 명시적 null은 삭제, 즉시 적용 필드는 서버 수신 순서 last-write, 축·목표·빈도는 예약으로만 변경, 1.1.0 `defaultPhonePosition` null 허용 (server/src/main/kotlin/com/learnrun/profile/ProfileController.kt, server/src/main/kotlin/com/learnrun/profile/ProfileService.kt)
-- [ ] T093 [P] [US1] Credential Manager로 Google ID token을 받는 플랫폼 adapter를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/GoogleCredentialAdapter.kt)
-- [ ] T094 [US1] `AuthRepositoryImpl`을 만든다: signIn(가입 입력 포함, `accountHint` 보관), 계정별 DB 전환, 로그아웃 정책, 삭제 요청·확정 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt)
-- [ ] T095 [US1] 로그인 뒤 서버 상태를 Room으로 받는 초기 복원을 만든다(`GET /me/profile`, `/me/foundation`, `/me/runs` 페이지 끝까지, cursor 저장). 완료된 run을 처음 저장하면 `RunCompleted(origin=SYNC_RESTORE)`를 낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/InitialRestore.kt)
-- [ ] T096 [US1] 로그인·닉네임·생년월일 입력 화면과 ViewModel을 만든다. 가입 중간 상태는 저장하지 않는다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/)
-- [ ] T097 [US1] 가입 동의 단계를 만든다: `GET /consent-documents`의 현재 문구로 AI 피드백 외부 전송(필수)·학습 활용(선택)을 따로 받고 보내는 것/보내지 않는 것(위치 좌표·이름·연락처) 설명, 필수 거절 시 "다시 동의"·"가입 취소", 완료하면 002 온보딩 첫 화면 route로 이동 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupConsentStep.kt)
-- [ ] T098 [US1] 설정 계정 그룹을 만든다: 닉네임 변경, 로그아웃(미반영 기록이 있으면 "아직 올라가지 않은 기록이 있어요"와 선택지), 계정 삭제 두 번 확인 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
+- [x] T088 [US1] Google ID token 검증기(서명·issuer·audience·expiry·challenge nonce)와 challenge 발급·만료 저장소를 만든다 (server/src/main/kotlin/com/learnrun/auth/GoogleIdTokenVerifier.kt, server/src/main/kotlin/com/learnrun/auth/AuthChallengeService.kt)
+- [x] T089 [US1] 가입·로그인 서비스를 만든다: 닉네임 NFC 정규화, 만 나이를 Asia/Seoul 서버 날짜로 계산하고 생년월일 원문은 버림, `ageVerifiedAt`·`ageVerifiedOn` 저장, User·Profile·AI_FEEDBACK 동의를 원자적으로 생성, 계정 생성 때 `accountHint` 원천 무작위 값 저장 (server/src/main/kotlin/com/learnrun/auth/SignupService.kt, server/src/main/kotlin/com/learnrun/auth/AgePolicy.kt)
+- [x] T090 [US1] access 15분·refresh 30일 발급, 매번 회전, refresh 해시 저장, 재사용 감지 시 family 폐기, 로그아웃을 만들고 `AuthController`에 연결한다. 로그인 응답에 `accountHint`(SHA-256 앞 16자)를 넣는다 (server/src/main/kotlin/com/learnrun/auth/SessionService.kt, server/src/main/kotlin/com/learnrun/auth/AuthController.kt)
+- [x] T091 [US1] 계정 삭제를 만든다: 일회성 confirmation token, 즉시 DELETION_PENDING·session 폐기, 커밋 뒤 `AccountDeletionRequested` 발행, 30일 뒤 개인 데이터 삭제 job, 대기 중 같은 subject 재가입 차단 (server/src/main/kotlin/com/learnrun/profile/AccountDeletionService.kt, server/src/main/kotlin/com/learnrun/profile/AccountPurgeJob.kt)
+- [x] T092 [US1] `GET·PATCH /me/profile`을 만든다: 필드 생략은 유지, 명시적 null은 삭제, 즉시 적용 필드는 서버 수신 순서 last-write, 축·목표·빈도는 예약으로만 변경, 1.1.0 `defaultPhonePosition` null 허용 (server/src/main/kotlin/com/learnrun/profile/ProfileController.kt, server/src/main/kotlin/com/learnrun/profile/ProfileService.kt)
+- [x] T093 [P] [US1] Credential Manager로 Google ID token을 받는 플랫폼 adapter를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/GoogleCredentialAdapter.kt)
+- [x] T094 [US1] `AuthRepositoryImpl`을 만든다: signIn(가입 입력 포함, `accountHint` 보관), 계정별 DB 전환, 로그아웃 정책, 삭제 요청·확정 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt)
+- [x] T095 [US1] 로그인 뒤 서버 상태를 Room으로 받는 초기 복원을 만든다(`GET /me/profile`, `/me/foundation`, `/me/runs` 페이지 끝까지, cursor 저장). 완료된 run을 처음 저장하면 `RunCompleted(origin=SYNC_RESTORE)`를 낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/InitialRestore.kt)
+- [x] T096 [US1] 로그인·닉네임·생년월일 입력 화면과 ViewModel을 만든다. 가입 중간 상태는 저장하지 않는다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/)
+- [x] T097 [US1] 가입 동의 단계를 만든다: `GET /consent-documents`의 현재 문구로 AI 피드백 외부 전송(필수)·학습 활용(선택)을 따로 받고 보내는 것/보내지 않는 것(위치 좌표·이름·연락처) 설명, 필수 거절 시 "다시 동의"·"가입 취소", 완료하면 002 온보딩 첫 화면 route로 이동 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupConsentStep.kt)
+- [x] T098 [US1] 설정 계정 그룹을 만든다: 닉네임 변경, 로그아웃(미반영 기록이 있으면 "아직 올라가지 않은 기록이 있어요"와 선택지), 계정 삭제 두 번 확인 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
 
 **Checkpoint**: `fakeDebug`로 가입·로그아웃·삭제가 되고, `serverDebug`로 quickstart 1-1·1-2·1-4~1-8이 통과한다. 1-3(재설치 복원)은 US4 서버 동기화 endpoint까지 끝나야 최종 확인된다.
 
@@ -210,20 +210,20 @@ Epic: S15P31E104-82
 
 ### Tests for User Story 4
 
-- [ ] T106 [P] [US4] run 동기화 endpoint 계약 테스트를 쓴다: `POST /me/runs:sync`, `GET /me/runs`(opaque cursor, 최대 100), Key Entities에 없는 필드는 400(`additionalProperties`), `contractVersion` 1.0.0·1.1.0 payload 모두 수용 (server/src/test/kotlin/com/learnrun/run/RunSyncContractTest.kt)
-- [ ] T107 [P] [US4] run 동기화 통합 테스트를 쓴다: 같은 runId는 갱신, 다른 id는 시작 시각이 같아도 보존, 같은 mutationId 재전송은 원래 ack·다른 body는 409, 오래된 영역 revision 409, 시작 snapshot 수정 409, 확정 판정 덮어쓰기 거절, 종료된 run의 tracking 변경은 보충 묶음(`gapSplits`+`gapSource`, `fatigueSignals`+`fatigueEvaluation`) 안에서 묶음별 한 번만 수용·두 번째와 묶음 밖 필드 변경은 409, 다른 계정 FK 거절, 항목 커밋 뒤 `RunAreaApplied` 한 번 발행·DUPLICATE는 미발행 (server/src/test/kotlin/com/learnrun/run/RunSyncIntegrationTest.kt)
-- [ ] T108 [P] [US4] 1.1.0 run payload 검증 테스트를 쓴다: `segments` 시각 역전·겹침 400, 종료된 run의 열린 구간 400, `completed` 확정 뒤 변경 거절, `splitPaceCv` 범위, `trackingEndReason`·`excludedReason` 코드 목록, 1.0.0 `painArea`만 있는 체크인 수용 (server/src/test/kotlin/com/learnrun/run/RunPayloadValidatorTest.kt)
-- [ ] T109 [P] [US4] Android 충돌 병합·복원 일치 테스트를 쓴다: CONFLICT 원문 보존 후 최신 서버 값과 병합(확정 값 유지), 서버 응답과 Room 값의 필드 단위 비교(SC-002), `TIMEZONE_CHANGED`·`WEEK_BOUNDARY`·`LADDER_REPLACED` 재열람 시 재계산 없음, 다른 기기에서 완료된 run을 처음 받으면 `RunCompleted(origin=SYNC_RESTORE)` 한 번 (android/core/data/src/test/kotlin/com/learnrun/core/data/sync/ConflictMergeAndRestoreTest.kt)
-- [ ] T110 [P] [US4] 샘플 공유 검증 테스트를 쓴다: `MAINTENANCE` seed=42를 두 번 만들어 같은 값, 004·009·011이 읽을 거리·시간·평균 페이스·케이던스·통과 여부가 한 값으로 나옴, 축 `DISTANCE`·빈도 3이 스테이지 화면과 설정에서 같은 `ProfileRepository.observe()` 값 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/SharedSampleConsistencyTest.kt)
+- [x] T106 [P] [US4] run 동기화 endpoint 계약 테스트를 쓴다: `POST /me/runs:sync`, `GET /me/runs`(opaque cursor, 최대 100), Key Entities에 없는 필드는 400(`additionalProperties`), `contractVersion` 1.0.0·1.1.0 payload 모두 수용 (server/src/test/kotlin/com/learnrun/run/RunSyncContractTest.kt)
+- [x] T107 [P] [US4] run 동기화 통합 테스트를 쓴다: 같은 runId는 갱신, 다른 id는 시작 시각이 같아도 보존, 같은 mutationId 재전송은 원래 ack·다른 body는 409, 오래된 영역 revision 409, 시작 snapshot 수정 409, 확정 판정 덮어쓰기 거절, 종료된 run의 tracking 변경은 보충 묶음(`gapSplits`+`gapSource`, `fatigueSignals`+`fatigueEvaluation`) 안에서 묶음별 한 번만 수용·두 번째와 묶음 밖 필드 변경은 409, 다른 계정 FK 거절, 항목 커밋 뒤 `RunAreaApplied` 한 번 발행·DUPLICATE는 미발행 (server/src/test/kotlin/com/learnrun/run/RunSyncIntegrationTest.kt)
+- [x] T108 [P] [US4] 1.1.0 run payload 검증 테스트를 쓴다: `segments` 시각 역전·겹침 400, 종료된 run의 열린 구간 400, `completed` 확정 뒤 변경 거절, `splitPaceCv` 범위, `trackingEndReason`·`excludedReason` 코드 목록, 1.0.0 `painArea`만 있는 체크인 수용 (server/src/test/kotlin/com/learnrun/run/RunPayloadValidatorTest.kt)
+- [x] T109 [P] [US4] Android 충돌 병합·복원 일치 테스트를 쓴다: CONFLICT 원문 보존 후 최신 서버 값과 병합(확정 값 유지), 서버 응답과 Room 값의 필드 단위 비교(SC-002), `TIMEZONE_CHANGED`·`WEEK_BOUNDARY`·`LADDER_REPLACED` 재열람 시 재계산 없음, 다른 기기에서 완료된 run을 처음 받으면 `RunCompleted(origin=SYNC_RESTORE)` 한 번 (android/core/data/src/test/kotlin/com/learnrun/core/data/sync/ConflictMergeAndRestoreTest.kt)
+- [x] T110 [P] [US4] 샘플 공유 검증 테스트를 쓴다: `MAINTENANCE` seed=42를 두 번 만들어 같은 값, 004·009·011이 읽을 거리·시간·평균 페이스·케이던스·통과 여부가 한 값으로 나옴, 축 `DISTANCE`·빈도 3이 스테이지 화면과 설정에서 같은 `ProfileRepository.observe()` 값 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/SharedSampleConsistencyTest.kt)
 
 ### Implementation for User Story 4
 
-- [ ] T111 [US4] run JPA entity와 JSONB 영역 검증을 만든다(OpenAPI 스키마와 같은 규칙, NaN·시각 역전·seq 중복 거절) (server/src/main/kotlin/com/learnrun/run/RunEntity.kt, server/src/main/kotlin/com/learnrun/run/RunPayloadValidator.kt)
-- [ ] T112 [US4] `RunPayloadValidator`에 1.1.0 규칙을 더한다: `segments`, `completed`·`goalCompletedAt` 불변, `intervalSummary`·`fatigueEvaluation`·`improvement`·`elevationProfile` 형식, deprecated 필드 읽기와 `runs.completed`·`ended_at` 열 채우기 (server/src/main/kotlin/com/learnrun/run/RunPayloadValidator.kt, server/src/main/kotlin/com/learnrun/run/RunEntity.kt)
-- [ ] T113 [US4] `POST /me/runs:sync`를 만든다: 항목별 트랜잭션, `start`는 최초 생성만, `tracking`·`report`·`judgement` 영역별 revision 검사와 작성자 권한, 미확정 보충만 허용, `endedAt`이 있는 run의 tracking 변경은 바뀐 필드가 보충 묶음(009 `gapSplits`+`gapSource`, 008 `fatigueSignals`+`fatigueEvaluation`) 하나 안에 있고 그 묶음을 아직 보충하지 않았을 때만 받고 묶음별 적용 여부를 남김, 항목 커밋 뒤 `RunAreaApplied` 발행 (server/src/main/kotlin/com/learnrun/run/RunSyncService.kt, server/src/main/kotlin/com/learnrun/run/RunController.kt)
-- [ ] T114 [US4] `GET /me/runs` 계정 범위 cursor 페이지 조회를 만든다 (server/src/main/kotlin/com/learnrun/run/RunQueryService.kt)
-- [ ] T115 [US4] Android에서 서버 변경분을 cursor로 받아 Room에 반영하고 CONFLICT를 병합하는 `ChangePuller`·`ConflictMerger`를 만들어 `SyncCoordinatorImpl`에 연결한다. 완료된 run을 처음 저장하면 `RunCompleted(origin=SYNC_RESTORE)`를 낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ChangePuller.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ConflictMerger.kt)
-- [ ] T116 [US4] 동기화 대기·지연 상태를 사용자에게 보여 주는 공통 표시(대기 건수, Doze 등으로 늦어짐)를 만든다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/SyncStatusBanner.kt)
+- [x] T111 [US4] run JPA entity와 JSONB 영역 검증을 만든다(OpenAPI 스키마와 같은 규칙, NaN·시각 역전·seq 중복 거절) (server/src/main/kotlin/com/learnrun/run/RunEntity.kt, server/src/main/kotlin/com/learnrun/run/RunPayloadValidator.kt)
+- [x] T112 [US4] `RunPayloadValidator`에 1.1.0 규칙을 더한다: `segments`, `completed`·`goalCompletedAt` 불변, `intervalSummary`·`fatigueEvaluation`·`improvement`·`elevationProfile` 형식, deprecated 필드 읽기와 `runs.completed`·`ended_at` 열 채우기 (server/src/main/kotlin/com/learnrun/run/RunPayloadValidator.kt, server/src/main/kotlin/com/learnrun/run/RunEntity.kt)
+- [x] T113 [US4] `POST /me/runs:sync`를 만든다: 항목별 트랜잭션, `start`는 최초 생성만, `tracking`·`report`·`judgement` 영역별 revision 검사와 작성자 권한, 미확정 보충만 허용, `endedAt`이 있는 run의 tracking 변경은 바뀐 필드가 보충 묶음(009 `gapSplits`+`gapSource`, 008 `fatigueSignals`+`fatigueEvaluation`) 하나 안에 있고 그 묶음을 아직 보충하지 않았을 때만 받고 묶음별 적용 여부를 남김, 항목 커밋 뒤 `RunAreaApplied` 발행 (server/src/main/kotlin/com/learnrun/run/RunSyncService.kt, server/src/main/kotlin/com/learnrun/run/RunController.kt)
+- [x] T114 [US4] `GET /me/runs` 계정 범위 cursor 페이지 조회를 만든다 (server/src/main/kotlin/com/learnrun/run/RunQueryService.kt)
+- [x] T115 [US4] Android에서 서버 변경분을 cursor로 받아 Room에 반영하고 CONFLICT를 병합하는 `ChangePuller`·`ConflictMerger`를 만들어 `SyncCoordinatorImpl`에 연결한다. 완료된 run을 처음 저장하면 `RunCompleted(origin=SYNC_RESTORE)`를 낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ChangePuller.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ConflictMerger.kt)
+- [x] T116 [US4] 동기화 대기·지연 상태를 사용자에게 보여 주는 공통 표시(대기 건수, Doze 등으로 늦어짐)를 만든다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/SyncStatusBanner.kt)
 
 **Checkpoint**: quickstart 1-3(재설치 복원)과 4-1~4-7이 `serverDebug`에서 통과한다.
 
@@ -274,9 +274,9 @@ Epic: S15P31E104-82
 
 **Independent Test**: quickstart US6 6-1~6-3. `./gradlew checkCoachPhrases`가 위반 0건(SC-008)이고 `HIGH_HEART_RATE` voice log가 `멈추고 쉬어요`만 쓰며, 서버 규칙 version·hash가 phone과 같으면 통과.
 
-- [ ] T129 [P] [US6] `HIGH_HEART_RATE` fixture의 voice log가 안전 문구만 쓰고 질환명·원인 단정이 없는지 검사하는 테스트를 쓴다 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/CoachSafetyPhraseTest.kt)
-- [ ] T130 [P] [US6] 서버 코치 규칙 로더 테스트를 쓴다: resource의 version·hash가 `shared/coach/coach-rules.json`과 같고, 파일이 없거나 형식이 틀리면 기동 실패 (server/src/test/kotlin/com/learnrun/shared/coach/CoachRulesTest.kt)
-- [ ] T131 [US6] 서버가 같은 규칙 파일을 resource로 읽고 version·hash를 노출하는 로더를 만든다(010 AI 출력 검사에서 사용) (server/build.gradle.kts, server/src/main/kotlin/com/learnrun/shared/coach/CoachRules.kt)
+- [x] T129 [P] [US6] `HIGH_HEART_RATE` fixture의 voice log가 안전 문구만 쓰고 질환명·원인 단정이 없는지 검사하는 테스트를 쓴다 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/CoachSafetyPhraseTest.kt)
+- [x] T130 [P] [US6] 서버 코치 규칙 로더 테스트를 쓴다: resource의 version·hash가 `shared/coach/coach-rules.json`과 같고, 파일이 없거나 형식이 틀리면 기동 실패 (server/src/test/kotlin/com/learnrun/shared/coach/CoachRulesTest.kt)
+- [x] T131 [US6] 서버가 같은 규칙 파일을 resource로 읽고 version·hash를 노출하는 로더를 만든다(010 AI 출력 검사에서 사용) (server/build.gradle.kts, server/src/main/kotlin/com/learnrun/shared/coach/CoachRules.kt)
 
 **Checkpoint**: 006·008·010·012가 `PhraseRegistry`에 문구를 등록하면 CI에서 자동 검사되고, 010은 서버 로더로 같은 규칙을 쓴다.
 

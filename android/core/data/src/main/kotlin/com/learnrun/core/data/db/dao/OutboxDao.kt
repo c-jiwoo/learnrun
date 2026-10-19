@@ -86,6 +86,10 @@ interface OutboxDao {
         lastError: String?,
     )
 
+    /** 403 계정 차단 표시(lastError BLOCKED:)를 지운다. 다시 로그인했을 때 다시 보내 보려고 쓴다. */
+    @Query("UPDATE outbox SET last_error = NULL WHERE last_error LIKE 'BLOCKED:%'")
+    suspend fun clearBlocked(): Int
+
     /** 프로세스가 전송 중에 죽으면 SYNCING이 남는다. 시작할 때 PENDING으로 되돌린다(data-model 16절). */
     @Query("UPDATE outbox SET state = 'PENDING' WHERE state = 'SYNCING'")
     suspend fun recoverSyncing(): Int

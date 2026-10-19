@@ -28,7 +28,6 @@ class FakePermissionStateProvider(
     private var os = initial
     private val state = MutableStateFlow(initial)
     private val revocations = MutableSharedFlow<LocationRevocation>(extraBufferCapacity = 8)
-    private var progress = PermissionFlowProgress()
 
     var refreshCount = 0
         private set
@@ -52,16 +51,17 @@ class FakePermissionStateProvider(
         return next
     }
 
-    override suspend fun requestNext(): PermissionAction? = PermissionFlow.next(refresh(), progress)
+    override suspend fun requestNext(progress: PermissionFlowProgress): PermissionAction? = PermissionFlow.next(refresh(), progress)
 
     override suspend fun onActionResult(
         action: PermissionAction,
         canAskAgain: Boolean?,
     ): PermissionState {
-        progress = progress.after(action)
-        if (action == PermissionAction.RequestForegroundLocation && canAskAgain != null) {
-            os = os.copy(locationCanRequest = canAskAgain)
-            state.value = state.value.copy(locationCanRequest = canAskAgain)
+        // 실제 provider처럼 설정에서 돌아오면 다시 요청할 수 있다고 본다.
+        val canRequest = if (action == PermissionAction.OpenAppSettings) true else canAskAgain
+        if ((action == PermissionAction.RequestForegroundLocation || action == PermissionAction.OpenAppSettings) && canRequest != null) {
+            os = os.copy(locationCanRequest = canRequest)
+            state.value = state.value.copy(locationCanRequest = canRequest)
         }
         if (action == PermissionAction.ShowBatteryGuide) state.value = state.value.copy(batteryGuideSeen = true)
         return refresh()

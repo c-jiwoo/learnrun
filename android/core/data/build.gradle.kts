@@ -25,6 +25,9 @@ android {
             dimension = "api"
             // 에뮬레이터에서 호스트 PC의 로컬 서버(openapi servers)로 붙는다. 기기·배포 주소는 이 값을 바꾼다.
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/api/v1/\"")
+            // 서버가 Google ID token audience로 검사하는 OAuth 웹 클라이언트 ID. -Plearnrun.googleServerClientId=... 로 넣는다.
+            val googleServerClientId = providers.gradleProperty("learnrun.googleServerClientId").getOrElse("")
+            buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"$googleServerClientId\"")
         }
     }
 
@@ -74,6 +77,10 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
+    implementation(libs.androidx.credentials)
+    // Android 13 이하에서 Credential Manager가 Play 서비스로 계정 선택을 띄운다.
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
 
     // debug 샘플 주입(RoomFoundationSeedWriter)만 쓴다. 운영 빌드에는 들어가지 않는다.
     debugImplementation(project(":core:fixtures"))
