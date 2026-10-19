@@ -21,6 +21,9 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -33,6 +36,9 @@ class ConsentHistoryIntegrationTest : EmbeddedPostgresIntegrationTest() {
 
     @Autowired
     private lateinit var events: RecordedConsentEvents
+
+    @Autowired
+    private lateinit var consents: ConsentService
 
     @BeforeEach
     fun reset() {
@@ -53,6 +59,41 @@ class ConsentHistoryIntegrationTest : EmbeddedPostgresIntegrationTest() {
 
         assertEquals(first, second)
         assertEquals(1, activeRows(account, ConsentKind.AI_FEEDBACK))
+    }
+
+    @Test
+    fun `같은 종류·버전에 mutationId만 다른 동의가 동시에 와도 500 없이 같은 행 하나를 준다`() {
+        repeat(5) {
+            val account = createAccount()
+            val results =
+                concurrently(
+                    List(4) {
+                        {
+                            consents.record(
+                                account.userId,
+                                ConsentCreate(UUID.randomUUID(), ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION),
+                            )
+                        }
+                    },
+                )
+
+            assertEquals(1, results.map { it.id }.toSet().size)
+            assertEquals(1, activeRows(account, ConsentKind.AI_FEEDBACK))
+        }
+    }
+
+    @Test
+    fun `agreedAt·serverReceivedAt이 같으면 id(문자열 순서)가 큰 행을 최신으로 본다`() {
+        val account = createAccount()
+        val at = clock.now.minus(Duration.ofDays(1))
+        val withdrawn = ConsentSamples.insertConsent(jdbc, account.userId, ConsentKind.TRAINING, at, withdrawnAt = at)
+        val active = ConsentSamples.insertConsent(jdbc, account.userId, ConsentKind.TRAINING, at)
+        val latest = maxOf(withdrawn, active, compareBy { it.toString() })
+
+        val training = effective(json(get(account, CONSENTS)), ConsentKind.TRAINING)
+
+        assertEquals(latest.toString(), training["consentId"].asText())
+        assertEquals(if (latest == active) "GRANTED" else "WITHDRAWN", training["status"].asText())
     }
 
     @Test
@@ -199,6 +240,18 @@ class ConsentHistoryIntegrationTest : EmbeddedPostgresIntegrationTest() {
         view: JsonNode,
         kind: ConsentKind,
     ): JsonNode = view["effective"].single { it["kind"].asText() == kind.name }
+
+    private fun <T> concurrently(tasks: List<() -> T>): List<T> {
+        val pool = Executors.newFixedThreadPool(tasks.size)
+        try {
+            val ready = CountDownLatch(1)
+            val futures = tasks.map { task -> pool.submit<T> { ready.await().let { task() } } }
+            ready.countDown()
+            return futures.map { it.get(30, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
 
     private fun json(result: MvcResult): JsonNode = objectMapper.readTree(result.response.contentAsString)
 

@@ -120,6 +120,56 @@ class ConsentEnforcementTest : EmbeddedPostgresIntegrationTest() {
     }
 
     @Test
+    fun `offline 동의는 기기 동의 시각(agreedObservedAt)을 agreedAt으로 써서 그 뒤 시작한 run을 허용한다`() {
+        val account = createAccount()
+        // 화요일 시작 전에 offline으로 동의하고, 동기화는 NOW(11-02)에 됐다.
+        val observed = TUESDAY.minusSeconds(600)
+        val consent = consents.record(account.userId, create(ConsentKind.AI_FEEDBACK, observed))
+        val runId = UUID.randomUUID()
+
+        sync(account, item(objectMapper, runId, "start", start(TUESDAY, consent.id, null)))
+
+        assertEquals(observed, consent.agreedAt)
+        assertEquals(NOW, consent.serverReceivedAt)
+        assertNull(policy.startDenial(account.userId, ConsentKind.AI_FEEDBACK, consent.id, TUESDAY))
+        assertTrue(policy.decide(account.userId, runId, ConsentKind.AI_FEEDBACK).allowed)
+    }
+
+    @Test
+    fun `agreedObservedAt이 없으면 서버 수신 시각이 agreedAt이라 그 전에 시작한 run은 불허한다`() {
+        val account = createAccount()
+        val consent = consents.record(account.userId, create(ConsentKind.AI_FEEDBACK, null))
+        val runId = UUID.randomUUID()
+
+        sync(account, item(objectMapper, runId, "start", start(TUESDAY, consent.id, null)))
+
+        assertEquals(NOW, consent.agreedAt)
+        assertDenied(account, runId, ConsentKind.AI_FEEDBACK, ConsentDenial.AGREED_AFTER_START)
+    }
+
+    @Test
+    fun `agreedObservedAt은 서버 시각을 넘지 않고 문구 발효 시각과 이전 동의 시각보다 앞서지 않는다`() {
+        val account = createAccount()
+        // 기기 시계가 앞서 있어도 서버 시각까지만 인정한다.
+        val ahead = consents.record(account.userId, create(ConsentKind.TRAINING, NOW.plusSeconds(18_000)))
+        assertEquals(NOW, ahead.agreedAt)
+
+        // 문구 발효 전 시각은 발효 시각으로 맞춘다.
+        ConsentSamples.insertDocument(jdbc, ConsentKind.AI_FEEDBACK, V2, V2_EFFECTIVE_AT)
+        val early = consents.record(account.userId, create(ConsentKind.AI_FEEDBACK, AGREED_AT, V2))
+        assertEquals(V2_EFFECTIVE_AT, early.agreedAt)
+
+        // 철회 뒤 재동의가 이전 동의보다 이른 시각으로 오면 이전 행이 최신으로 읽혀 효력이 뒤집히므로 이전 동의 시각으로 맞춘다.
+        consents.withdraw(account.userId, early.id, ConsentWithdraw(UUID.randomUUID(), NOW))
+        clock.now = NOW.plusSeconds(60)
+        val renewed = consents.record(account.userId, create(ConsentKind.AI_FEEDBACK, V2_EFFECTIVE_AT.minusSeconds(60), V2))
+        assertEquals(V2_EFFECTIVE_AT, renewed.agreedAt)
+        val ai = policy.effective(account.userId).single { it.kind == ConsentKind.AI_FEEDBACK }
+        assertEquals(EffectiveStatus.GRANTED, ai.status)
+        assertEquals(renewed.id, ai.consentId)
+    }
+
+    @Test
     fun `RECONSENTED 새 버전 발효 뒤에는 재동의 전까지 막고 재동의 뒤 시작한 run만 새 id로 허용한다`() {
         val account = createAccount()
         val v1 = ConsentSamples.insertConsent(jdbc, account.userId, ConsentKind.AI_FEEDBACK, AGREED_AT)
@@ -198,6 +248,12 @@ class ConsentEnforcementTest : EmbeddedPostgresIntegrationTest() {
         assertTrue(policy.decide(other.userId, runId, ConsentKind.AI_FEEDBACK).allowed)
         assertDenied(account, runId, ConsentKind.AI_FEEDBACK, ConsentDenial.RUN_NOT_FOUND)
     }
+
+    private fun create(
+        kind: ConsentKind,
+        agreedObservedAt: Instant?,
+        textVersion: String = ConsentSamples.SEED_VERSION,
+    ) = ConsentCreate(UUID.randomUUID(), kind, textVersion, agreedObservedAt)
 
     private fun start(
         startedAt: Instant,

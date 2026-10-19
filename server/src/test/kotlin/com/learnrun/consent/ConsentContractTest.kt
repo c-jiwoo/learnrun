@@ -6,6 +6,7 @@ import com.learnrun.support.TestAccount
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.MvcResult
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -42,6 +43,26 @@ class ConsentContractTest : EmbeddedPostgresIntegrationTest() {
         assertEquals("GRANTED", ai["status"].asText())
         assertEquals(created["id"], ai["consentId"])
         assertEquals("NOT_GRANTED", view["effective"].single { it["kind"].asText() == "TRAINING" }["status"].asText())
+    }
+
+    @Test
+    fun `1_1_0 agreedObservedAt을 보내면 그 시각을 agreedAt으로 쓰고 서버 수신 시각은 따로 둔다`() {
+        val account = createAccount()
+        val observed = Instant.now().minusSeconds(600).truncatedTo(ChronoUnit.MILLIS)
+        val body =
+            mapOf(
+                "mutationId" to UUID.randomUUID().toString(),
+                "kind" to "TRAINING",
+                "textVersion" to ConsentSamples.SEED_VERSION,
+                "agreedObservedAt" to observed.toString(),
+            )
+
+        val result = post(account, CONSENTS, body)
+
+        assertEquals(201, result.response.status, result.response.contentAsString)
+        val created = json(result)
+        assertEquals(observed, Instant.parse(created["agreedAt"].asText()))
+        assertTrue(Instant.parse(created["serverReceivedAt"].asText()).isAfter(observed))
     }
 
     @Test

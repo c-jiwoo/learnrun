@@ -52,7 +52,7 @@ class ConsentService(
                         mapOf("kind" to request.kind.name, "currentTextVersion" to current?.textVersion),
                     )
                 }
-                records.findActive(userId, request.kind, request.textVersion) ?: insert(userId, request)
+                records.findActive(userId, request.kind, request.textVersion) ?: insert(userId, request, current)
             }.response
 
     /**
@@ -89,13 +89,31 @@ class ConsentService(
     private fun insert(
         userId: UUID,
         request: ConsentCreate,
+        document: ConsentDocument,
     ): ConsentRecord {
         val now = clock.instant().truncatedTo(ChronoUnit.MILLIS)
-        // ConsentCreate에 클라이언트 id가 없어 서버가 id를 정한다. 동의 시각도 서버 수신 시각이다.
-        val record = ConsentRecord(UUID.randomUUID(), request.kind, request.textVersion, now, null, null, now)
+        // ConsentCreate에 클라이언트 id가 없어 서버가 id를 정한다.
+        val record =
+            ConsentRecord(UUID.randomUUID(), request.kind, request.textVersion, agreedAt(userId, request, document, now), null, null, now)
         records.insert(userId, record)
         changeLog.append(userId, ChangeEntityType.CONSENT, record.id, REVISION_CREATED, now)
         return record
+    }
+
+    /**
+     * offline 동의도 동의한 뒤 시작한 run부터 쓰도록 기기 시각을 인정한다(FR-016). 철회처럼 서버 시각을 넘지 않는다.
+     * 문구 발효 전이나 같은 종류의 이전 동의보다 앞서면 효력 계산(가장 늦은 동의 행)이 뒤집혀 그 시각으로 맞춘다.
+     */
+    private fun agreedAt(
+        userId: UUID,
+        request: ConsentCreate,
+        document: ConsentDocument,
+        now: Instant,
+    ): Instant {
+        // PostgreSQL timestamptz 정밀도(µs)에 맞춰 응답과 저장 값이 같게 한다.
+        val observed = request.agreedObservedAt?.truncatedTo(ChronoUnit.MICROS) ?: return now
+        val previous = records.findAll(userId).filter { it.kind == request.kind }.maxOfOrNull { it.agreedAt }
+        return listOfNotNull(minOf(observed, now), document.effectiveAt, previous).max()
     }
 
     private fun notFound() = ApiException(HttpStatus.NOT_FOUND, ErrorCodes.NOT_FOUND, "동의 기록을 찾을 수 없어요.")

@@ -23,6 +23,8 @@ data class ConsentCreate(
     val mutationId: UUID,
     val kind: ConsentKind,
     val textVersion: String,
+    // 1.1.0. 기기에서 동의한 시각. 없으면 서버 수신 시각을 agreedAt으로 쓴다.
+    val agreedObservedAt: Instant? = null,
 )
 
 data class ConsentWithdraw(

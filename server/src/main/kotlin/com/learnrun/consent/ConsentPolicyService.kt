@@ -58,7 +58,7 @@ class ConsentPolicyService(
     fun effective(history: List<ConsentRecord>): List<EffectiveConsent> {
         val current = documents.current().associate { it.kind to it.textVersion }
         return ConsentKind.entries.map { kind ->
-            val latest = history.filter { it.kind == kind }.maxWithOrNull(compareBy({ it.agreedAt }, { it.serverReceivedAt }))
+            val latest = history.filter { it.kind == kind }.maxWithOrNull(LATEST_FIRST)
             val status =
                 when {
                     latest == null -> EffectiveStatus.NOT_GRANTED
@@ -126,6 +126,11 @@ class ConsentPolicyService(
         consentId: UUID?,
         denial: ConsentDenial,
     ) = ConsentDecision(false, consentId, denial)
+
+    private companion object {
+        // Android ConsentState.from과 같은 순서다. 시각이 같으면 id 문자열이 큰 행을 최신으로 본다.
+        val LATEST_FIRST: Comparator<ConsentRecord> = compareBy({ it.agreedAt }, { it.serverReceivedAt }, { it.id.toString() })
+    }
 }
 
 internal fun RunStart.consentId(kind: ConsentKind): UUID? =
