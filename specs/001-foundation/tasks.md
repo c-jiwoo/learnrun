@@ -137,7 +137,7 @@ Epic: S15P31E104-82
 
 ### 서버 동의 문구·기반 상태 동기화 (server)
 
-- [ ] T078 [P] 기반 endpoint 계약 테스트를 쓴다: `GET /consent-documents`, `GET /me/foundation`, `POST /me/foundation:sync`, Key Entities에 없는 필드는 400(`additionalProperties`), 1.1.0 nullable `challengeGoal`·`estimatedTargetTimeMs` 왕복 (server/src/test/kotlin/com/learnrun/stage/FoundationContractTest.kt)
+- [x] T078 [P] 기반 endpoint 계약 테스트를 쓴다: `GET /consent-documents`, `GET /me/foundation`, `POST /me/foundation:sync`, Key Entities에 없는 필드는 400(`additionalProperties`), 1.1.0 nullable `challengeGoal`·`estimatedTargetTimeMs` 왕복 (server/src/test/kotlin/com/learnrun/stage/FoundationContractTest.kt)
 - [ ] T079 [P] 기반 상태 동기화 통합 테스트를 쓴다: 목표 변경 예약 PENDING→APPLIED/CANCELLED, 사다리 예약 전이(`selectLadder` 결과인 APPLIED + 첫 stage 동시 반영), 교체 이력 append-only, `changeSeq` 계정별 직렬 증가와 cursor 누락 없음, 같은 mutationId 재전송은 원래 응답 (server/src/test/kotlin/com/learnrun/stage/FoundationSyncIntegrationTest.kt)
 - [ ] T080 동의 문구 문서 seed migration과 `GET /consent-documents`를 만든다(종류·버전·발효 시각·고지 본문, 민감정보 처리 목적·항목·보관 기간·거부권 고지 포함). 가입 동의 단계가 이 문구 버전을 쓴다 (server/src/main/resources/db/migration/V5__consent_documents_seed.sql, server/src/main/kotlin/com/learnrun/consent/ConsentDocumentController.kt)
 - [ ] T081 `sync_mutations` 멱등 처리(`(userId, mutationId)` unique, payload hash, 원래 ack 재사용)와 `change_log`·`changeSeq` 발급을 커밋과 묶는 공통 서비스를 만든다 (server/src/main/kotlin/com/learnrun/shared/sync/MutationLedger.kt, server/src/main/kotlin/com/learnrun/shared/sync/ChangeLogService.kt)
