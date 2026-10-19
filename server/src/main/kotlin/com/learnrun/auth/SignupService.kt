@@ -70,45 +70,61 @@ class SignupService(
     fun signIn(request: GoogleSignInRequest): TokenPair {
         val identity = google.verify(request.idToken)
         challenges.consume(request.challengeId, identity.nonce)
-        val existing =
-            jdbc
-                .query(
-                    "SELECT id, status FROM users WHERE provider = 'GOOGLE' AND provider_subject = ?",
-                    { rs, _ -> rs.getObject("id", UUID::class.java) to rs.getString("status") },
-                    identity.subject,
-                ).firstOrNull()
-        if (existing != null) {
-            val (userId, status) = existing
-            // 삭제 대기 중에는 로그인도 재가입도 받지 않는다(data-model 1절).
-            if (status != "ACTIVE") throw AccountDeletionPendingException()
-            return sessions.issue(userId)
-        }
+        findAccount(identity.subject)?.let { return logIn(it) }
         val signup = request.signup ?: throw ConflictException(AuthErrorCodes.SIGNUP_REQUIRED, "가입 정보를 입력해 주세요.")
-        return sessions.issue(createAccount(identity.subject, signup))
+        val created = createAccount(identity.subject, signup)
+        // 같은 subject 가입이 겹쳐 다른 요청이 먼저 만들었으면 그 계정으로 로그인한다. 커밋된 행을 다시 읽는다.
+        return if (created != null) {
+            sessions.issue(created)
+        } else {
+            logIn(checkNotNull(findAccount(identity.subject)) { "가입 충돌 뒤 계정을 찾지 못했다" })
+        }
     }
 
+    private fun findAccount(subject: String): Pair<UUID, String>? =
+        jdbc
+            .query(
+                "SELECT id, status FROM users WHERE provider = 'GOOGLE' AND provider_subject = ?",
+                { rs, _ -> rs.getObject("id", UUID::class.java) to rs.getString("status") },
+                subject,
+            ).firstOrNull()
+
+    private fun logIn(account: Pair<UUID, String>): TokenPair {
+        val (userId, status) = account
+        // 삭제 대기 중에는 로그인도 재가입도 받지 않는다(data-model 1절).
+        if (status != "ACTIVE") throw AccountDeletionPendingException()
+        return sessions.issue(userId)
+    }
+
+    /**
+     * 새 계정 id. 같은 subject 행이 이미 있으면(동시 가입) null이고 아무것도 만들지 않는다.
+     * 유니크 위반 예외를 잡으면 PostgreSQL 트랜잭션이 깨지므로 `ON CONFLICT DO NOTHING`으로 받는다.
+     */
     private fun createAccount(
         subject: String,
         signup: SignupRequest,
-    ): UUID {
+    ): UUID? {
         val nickname = Nicknames.normalize(signup.nickname)
         val age = agePolicy.verify(signup.birthDate)
         val agreed = checkConsents(signup.consents)
         val now = age.verifiedAt.atOffset(ZoneOffset.UTC)
         val userId = UUID.randomUUID()
-        jdbc.update(
-            """
-            INSERT INTO users (id, provider, provider_subject, nickname, created_at, status, age_verified_at, age_verified_on, account_hint)
-            VALUES (?, 'GOOGLE', ?, ?, ?, 'ACTIVE', ?, ?, ?)
-            """.trimIndent(),
-            userId,
-            subject,
-            nickname,
-            now,
-            now,
-            age.verifiedOn,
-            newAccountHint(),
-        )
+        val inserted =
+            jdbc.update(
+                """
+                INSERT INTO users (id, provider, provider_subject, nickname, created_at, status, age_verified_at, age_verified_on, account_hint)
+                VALUES (?, 'GOOGLE', ?, ?, ?, 'ACTIVE', ?, ?, ?)
+                ON CONFLICT ON CONSTRAINT users_provider_subject_key DO NOTHING
+                """.trimIndent(),
+                userId,
+                subject,
+                nickname,
+                now,
+                now,
+                age.verifiedOn,
+                newAccountHint(),
+            )
+        if (inserted == 0) return null
         jdbc.update("INSERT INTO user_profiles (user_id, updated_at) VALUES (?, ?)", userId, now)
         agreed.forEach { consent ->
             jdbc.update(

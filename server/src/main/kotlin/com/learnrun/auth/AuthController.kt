@@ -1,5 +1,6 @@
 package com.learnrun.auth
 
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.PostMapping
@@ -20,10 +21,15 @@ class AuthController(
     private val challenges: AuthChallengeService,
     private val signup: SignupService,
     private val sessions: SessionService,
+    private val challengeLimiter: ChallengeRateLimiter,
 ) {
     @PostMapping("/challenges")
     @ResponseStatus(HttpStatus.CREATED)
-    fun createChallenge(): AuthChallenge = challenges.create()
+    fun createChallenge(request: HttpServletRequest): AuthChallenge {
+        // 인증 없이 부르는 endpoint라 DB에 행을 만들기 전에 주소별로 막는다.
+        challengeLimiter.acquire(request.remoteAddr)
+        return challenges.create()
+    }
 
     @PostMapping("/google")
     fun signInGoogle(

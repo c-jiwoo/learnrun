@@ -25,6 +25,7 @@ object AuthErrorCodes {
     const val GOOGLE_TOKEN_INVALID = "GOOGLE_TOKEN_INVALID"
     const val REFRESH_REJECTED = "REFRESH_REJECTED"
     const val DELETION_CONFIRMATION_INVALID = "DELETION_CONFIRMATION_INVALID"
+    const val RATE_LIMITED = "RATE_LIMITED"
 }
 
 /** 비밀값 생성·해시. DB에는 SHA-256 hex만 남긴다. */
@@ -56,10 +57,10 @@ class AuthChallengeService(
     private val jdbc: JdbcTemplate,
     private val clock: java.time.Clock,
 ) {
+    // 만료 행 정리는 요청 경로에서 하지 않고 AccountPurgeJob이 맡는다.
     @Transactional
     fun create(): AuthChallenge {
         val now = clock.instant().truncatedTo(ChronoUnit.MILLIS)
-        jdbc.update("DELETE FROM auth_challenges WHERE expires_at <= ?", now.atOffset(ZoneOffset.UTC))
         val challenge = AuthChallenge(UUID.randomUUID(), Secrets.randomToken(), now.plus(TTL))
         jdbc.update(
             "INSERT INTO auth_challenges (id, nonce_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",

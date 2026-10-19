@@ -2,6 +2,7 @@ package com.learnrun.support
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.learnrun.auth.ChallengeRateLimiter
 import com.learnrun.auth.GoogleKeySource
 import com.learnrun.shared.event.AccountDeletionRequested
 import com.nimbusds.jose.JWSAlgorithm
@@ -140,6 +141,9 @@ abstract class EmbeddedPostgresSpringTest {
     @Autowired
     protected lateinit var deletionEvents: DeletionEventCollector
 
+    @Autowired
+    private lateinit var challengeLimiter: ChallengeRateLimiter
+
     protected val contract: OpenApiContractValidator = OpenApiContractValidator.shared
 
     @BeforeEach
@@ -148,6 +152,7 @@ abstract class EmbeddedPostgresSpringTest {
         jdbc.execute("DELETE FROM auth_challenges")
         clock.now = START
         deletionEvents.events.clear()
+        challengeLimiter.clear()
     }
 
     /** 서울 2026-11-02(월) 12:00. */
