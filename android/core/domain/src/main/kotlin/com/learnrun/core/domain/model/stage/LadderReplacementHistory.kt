@@ -1,0 +1,48 @@
+package com.learnrun.core.domain.model.stage
+
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
+import com.learnrun.core.domain.common.validated
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunCalendar
+import java.time.Instant
+import java.time.LocalDate
+
+enum class LadderReplacementReason {
+    REASSESSMENT,
+    GOAL_CHANGE,
+}
+
+/** 사다리 교체 이력(data-model 11절). append-only. 첫 사다리 생성은 이력이 아니다. */
+data class LadderReplacementHistory(
+    val id: Id,
+    val userId: Id,
+    val previousLadderId: Id,
+    val newLadderId: Id,
+    val reason: LadderReplacementReason,
+    val referenceRunId: Id?,
+    val goalChangeReservationId: Id?,
+    val selectedAt: Instant,
+    val appliedAt: Instant,
+    val appliedWeek: LocalDate,
+    val previousLastStageNumber: Int,
+    val newStartStageNumber: Int,
+    val newAxis: Axis,
+    val newGoal: Goal,
+) {
+    fun validate(): DomainResult<LadderReplacementHistory> =
+        validated {
+            when (reason) {
+                LadderReplacementReason.REASSESSMENT -> required(referenceRunId, "referenceRunId")
+                LadderReplacementReason.GOAL_CHANGE -> required(goalChangeReservationId, "goalChangeReservationId")
+            }
+            atLeast(previousLastStageNumber, 1, "previousLastStageNumber")
+            check(newStartStageNumber == previousLastStageNumber + 1, "newStartStageNumber", ValidationCodes.MISMATCH)
+            nested("newGoal", newGoal.validate())
+            check(newGoal.axis == newAxis, "newGoal.axis", ValidationCodes.MISMATCH)
+            notBefore(selectedAt, appliedAt, "appliedAt")
+            check(RunCalendar.belongingWeekOf(appliedWeek) == appliedWeek, "appliedWeek", ValidationCodes.MISMATCH)
+        }
+}
