@@ -58,5 +58,8 @@ data class SyncCursorEntity(
     companion object {
         const val STREAM_RUNS = "runs"
         const val STREAM_FOUNDATION = "foundation"
+
+        // 초기 run 복원을 마지막 쪽(hasMore=false)까지 받았다는 표시. cursor·revision은 비워 둔다(schema 1을 바꾸지 않으려고 행으로 둔다).
+        const val STREAM_RUNS_RESTORED = "runs_restored"
     }
 }

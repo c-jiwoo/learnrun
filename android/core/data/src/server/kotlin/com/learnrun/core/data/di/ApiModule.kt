@@ -1,6 +1,9 @@
 package com.learnrun.core.data.di
 
 import com.learnrun.core.data.BuildConfig
+import com.learnrun.core.data.auth.CredentialManagerGoogleAdapter
+import com.learnrun.core.data.auth.ForegroundActivityTracker
+import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.network.ApiTokenRefresher
 import com.learnrun.core.data.network.AuthInterceptor
@@ -40,4 +43,9 @@ object ApiModule {
     @Provides
     @Singleton
     fun sessionRefresher(): SessionRefresher = SessionRefresher { false }
+
+    @Provides
+    @Singleton
+    fun googleCredentialAdapter(tracker: ForegroundActivityTracker): GoogleCredentialAdapter =
+        CredentialManagerGoogleAdapter(tracker::current, BuildConfig.GOOGLE_SERVER_CLIENT_ID)
 }

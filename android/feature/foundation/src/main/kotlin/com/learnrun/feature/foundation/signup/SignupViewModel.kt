@@ -1,0 +1,319 @@
+package com.learnrun.feature.foundation.signup
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.SystemClock
+import com.learnrun.core.domain.model.User
+import com.learnrun.core.domain.model.consent.ConsentKind
+import com.learnrun.core.domain.port.AuthRepository
+import com.learnrun.core.domain.port.GoogleCredential
+import com.learnrun.core.domain.port.SignupConsent
+import com.learnrun.core.domain.port.SignupInput
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.DateTimeException
+import java.time.LocalDate
+import java.time.Period
+import java.time.ZoneId
+
+enum class SignupStep {
+    LOGIN,
+    NICKNAME,
+    BIRTH_DATE,
+    CONSENT,
+}
+
+enum class NicknameError {
+    LENGTH,
+}
+
+enum class BirthDateError {
+    INVALID,
+    UNDER_AGE,
+}
+
+/** 화면에 이유와 재시도를 보여 줄 문제. */
+enum class SignupProblem {
+    OFFLINE,
+    SERVER_UNAVAILABLE,
+    NO_GOOGLE_ACCOUNT,
+    DELETION_PENDING,
+    UNKNOWN,
+}
+
+enum class SignupResult {
+    SIGNED_IN,
+    SIGNED_UP,
+}
+
+data class SignupUiState(
+    val step: SignupStep = SignupStep.LOGIN,
+    val busy: Boolean = false,
+    val nickname: String = "",
+    val nicknameError: NicknameError? = null,
+    val birthDate: String = "",
+    val birthDateError: BirthDateError? = null,
+    val documents: List<ConsentDocument> = emptyList(),
+    val aiFeedbackAgreed: Boolean = false,
+    val trainingAgreed: Boolean = false,
+    val showConsentRejected: Boolean = false,
+    val problem: SignupProblem? = null,
+    val finished: SignupResult? = null,
+)
+
+/**
+ * 로그인 → 닉네임 → 생년월일 → 동의 → 가입(T096·T097).
+ * 가입 중간 상태는 메모리에만 둔다. 앱이 종료되면 처음(로그인)부터, 닉네임은 빈 값으로 다시 시작하고(spec Edge Cases)
+ * 서버에는 마지막 단계에서 한 번에 보내므로 반쯤 만든 계정이 남지 않는다.
+ */
+class SignupViewModel(
+    private val auth: AuthRepository,
+    private val credentials: GoogleCredentialRequester,
+    private val consentDocuments: ConsentDocumentSource,
+    private val clock: Clock = SystemClock,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow(SignupUiState())
+    val state: StateFlow<SignupUiState> = mutableState.asStateFlow()
+
+    // 문제가 난 동작. 재시도 버튼이 다시 부른다.
+    private var lastAction: (() -> Unit)? = null
+
+    fun signInWithGoogle() {
+        launchAction(::signInWithGoogle) {
+            val credential = credential() ?: return@launchAction
+            when (val result = auth.signIn(credential, signup = null)) {
+                is DomainResult.Success -> {
+                    mutableState.update { it.copy(finished = SignupResult.SIGNED_IN) }
+                }
+
+                is DomainResult.Failure -> {
+                    val error = result.error
+                    if (error is DomainError.Conflict && error.code == SIGNUP_REQUIRED) {
+                        // 새 계정이면 이전 입력 없이 닉네임부터 받는다.
+                        mutableState.value = SignupUiState(step = SignupStep.NICKNAME)
+                    } else {
+                        fail(error)
+                    }
+                }
+            }
+        }
+    }
+
+    fun onNicknameChange(value: String) = mutableState.update { it.copy(nickname = value, nicknameError = null) }
+
+    /** FR-002: 앞뒤·연속 공백을 정리하고 NFC로 맞춘 뒤 2~12자인지 본다. 서버도 같은 규칙으로 다시 검사한다. */
+    fun submitNickname() {
+        val normalized = User.normalizeNickname(state.value.nickname)
+        if (normalized.codePointCount(0, normalized.length) !in User.NICKNAME_LENGTH) {
+            mutableState.update { it.copy(nicknameError = NicknameError.LENGTH) }
+            return
+        }
+        mutableState.update { it.copy(nickname = normalized, step = SignupStep.BIRTH_DATE) }
+    }
+
+    /** 숫자 8자리(YYYYMMDD)만 받는다. 구분 기호는 지운다. */
+    fun onBirthDateChange(value: String) =
+        mutableState.update { it.copy(birthDate = value.filter(Char::isDigit).take(BIRTH_DATE_DIGITS), birthDateError = null) }
+
+    /**
+     * 만 14세 미만은 가입할 수 없다(FR-005). 최종 판단은 서버가 Asia/Seoul 날짜로 하고,
+     * 여기서는 같은 기준으로 먼저 알려 동의까지 갔다가 거절되는 일을 줄인다. 생년월일은 가입 요청에만 담고 저장하지 않는다.
+     */
+    fun submitBirthDate() {
+        val birthDate = parseBirthDate(state.value.birthDate)
+        val today = clock.now().atZone(AGE_ZONE).toLocalDate()
+        val error =
+            when {
+                birthDate == null || birthDate.isAfter(today) -> BirthDateError.INVALID
+                Period.between(birthDate, today).years < MIN_AGE -> BirthDateError.UNDER_AGE
+                else -> null
+            }
+        if (error != null) {
+            mutableState.update { it.copy(birthDateError = error) }
+            return
+        }
+        mutableState.update { it.copy(step = SignupStep.CONSENT) }
+        loadDocuments()
+    }
+
+    fun loadDocuments() {
+        launchAction(::loadDocuments) {
+            when (val result = consentDocuments.load()) {
+                is DomainResult.Success -> mutableState.update { it.copy(documents = result.value) }
+                is DomainResult.Failure -> fail(result.error)
+            }
+        }
+    }
+
+    fun setAiFeedbackAgreed(agreed: Boolean) = mutableState.update { it.copy(aiFeedbackAgreed = agreed) }
+
+    fun setTrainingAgreed(agreed: Boolean) = mutableState.update { it.copy(trainingAgreed = agreed) }
+
+    /** AI 피드백 동의(필수) 없이는 서버에 보내지 않는다(FR-013, SC-009). */
+    fun submitConsent() {
+        val current = state.value
+        if (!current.aiFeedbackAgreed) {
+            mutableState.update { it.copy(showConsentRejected = true) }
+            return
+        }
+        val birthDate = parseBirthDate(current.birthDate) ?: return mutableState.update { it.copy(step = SignupStep.BIRTH_DATE) }
+        val aiVersion = versionOf(ConsentKind.AI_FEEDBACK)
+        val trainingVersion = versionOf(ConsentKind.TRAINING)
+        // 문구를 아직 못 받았으면 받는 것부터 다시 한다. 가입 요청에는 두 동의의 현재 버전이 다 있어야 한다(openapi Signup).
+        if (aiVersion == null || trainingVersion == null) return loadDocuments()
+        val input =
+            SignupInput(
+                nickname = current.nickname,
+                birthDate = birthDate,
+                consents =
+                    listOf(
+                        SignupConsent(ConsentKind.AI_FEEDBACK, aiVersion, agreed = true),
+                        SignupConsent(ConsentKind.TRAINING, trainingVersion, current.trainingAgreed),
+                    ),
+            )
+        launchAction(::submitConsent) {
+            // 로그인 때 받은 challenge는 서버가 이미 썼으므로 새 credential로 보낸다.
+            val credential = credential() ?: return@launchAction
+            when (val result = auth.signIn(credential, input)) {
+                is DomainResult.Success -> mutableState.update { it.copy(finished = SignupResult.SIGNED_UP) }
+                is DomainResult.Failure -> onSignupFailed(result.error)
+            }
+        }
+    }
+
+    /** "다시 동의": 동의 화면으로 돌아간다. */
+    fun reconsent() = mutableState.update { it.copy(showConsentRejected = false) }
+
+    /** "가입 취소": 입력한 값을 모두 버리고 로그인 화면으로 돌아간다. */
+    fun cancelSignup() {
+        lastAction = null
+        mutableState.value = SignupUiState()
+    }
+
+    fun back() {
+        when (state.value.step) {
+            SignupStep.LOGIN -> Unit
+            SignupStep.NICKNAME -> cancelSignup()
+            SignupStep.BIRTH_DATE -> mutableState.update { it.copy(step = SignupStep.NICKNAME, problem = null) }
+            SignupStep.CONSENT -> mutableState.update { it.copy(step = SignupStep.BIRTH_DATE, problem = null) }
+        }
+    }
+
+    fun retry() {
+        lastAction?.invoke()
+    }
+
+    fun dismissProblem() = mutableState.update { it.copy(problem = null) }
+
+    private fun onSignupFailed(error: DomainError) {
+        when {
+            error is DomainError.ConsentRequired -> {
+                mutableState.update { it.copy(showConsentRejected = true) }
+            }
+
+            error is DomainError.Validation && error.mentions("AGE", "BIRTH") -> {
+                mutableState.update { it.copy(step = SignupStep.BIRTH_DATE, birthDateError = BirthDateError.UNDER_AGE) }
+            }
+
+            error is DomainError.Validation && error.mentions("NICKNAME") -> {
+                mutableState.update { it.copy(step = SignupStep.NICKNAME, nicknameError = NicknameError.LENGTH) }
+            }
+
+            // 가입 중에 동의 문구가 바뀌었으면 새 문구를 다시 보여 준다(FR-015).
+            error is DomainError.Conflict && error.code == CONSENT_VERSION_CHANGED -> {
+                mutableState.update { it.copy(aiFeedbackAgreed = false, trainingAgreed = false) }
+                loadDocuments()
+            }
+
+            else -> {
+                fail(error)
+            }
+        }
+    }
+
+    /** 계정 선택 결과. 닫았거나 실패했으면 상태를 정리하고 null이다. */
+    private suspend fun credential(): GoogleCredential? =
+        when (val result = credentials.request()) {
+            is CredentialRequestResult.Obtained -> {
+                result.credential
+            }
+
+            CredentialRequestResult.Cancelled -> {
+                null
+            }
+
+            CredentialRequestResult.NoGoogleAccount -> {
+                mutableState.update { it.copy(problem = SignupProblem.NO_GOOGLE_ACCOUNT) }
+                null
+            }
+
+            is CredentialRequestResult.Failed -> {
+                fail(result.error)
+                null
+            }
+        }
+
+    private fun fail(error: DomainError) = mutableState.update { it.copy(problem = problemOf(error)) }
+
+    private fun launchAction(
+        action: () -> Unit,
+        block: suspend () -> Unit,
+    ) {
+        if (state.value.busy) return
+        lastAction = action
+        mutableState.update { it.copy(busy = true, problem = null) }
+        viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                mutableState.update { it.copy(busy = false) }
+            }
+        }
+    }
+
+    private fun versionOf(kind: ConsentKind): String? =
+        state.value.documents
+            .firstOrNull { it.kind == kind }
+            ?.textVersion
+
+    private fun DomainError.Validation.mentions(vararg words: String): Boolean =
+        words.any { word -> code.contains(word, ignoreCase = true) || field?.contains(word, ignoreCase = true) == true }
+
+    private fun problemOf(error: DomainError): SignupProblem =
+        when {
+            error == DomainError.Offline -> SignupProblem.OFFLINE
+
+            error is DomainError.Unavailable -> SignupProblem.SERVER_UNAVAILABLE
+
+            // 삭제 대기 계정은 403이다(openapi signInGoogle).
+            error is DomainError.Conflict && isBlockedAccount(error.code) -> SignupProblem.DELETION_PENDING
+
+            else -> SignupProblem.UNKNOWN
+        }
+
+    private fun isBlockedAccount(code: String): Boolean = code.contains("DELETION") || code == ACCOUNT_BLOCKED
+
+    private fun parseBirthDate(digits: String): LocalDate? {
+        if (digits.length != BIRTH_DATE_DIGITS) return null
+        return try {
+            LocalDate.of(digits.substring(0, 4).toInt(), digits.substring(4, 6).toInt(), digits.substring(6, 8).toInt())
+        } catch (_: DateTimeException) {
+            null
+        }
+    }
+
+    private companion object {
+        const val SIGNUP_REQUIRED = "SIGNUP_REQUIRED"
+        const val CONSENT_VERSION_CHANGED = "CONSENT_VERSION_CHANGED"
+        const val ACCOUNT_BLOCKED = "ACCOUNT_BLOCKED"
+        const val BIRTH_DATE_DIGITS = 8
+        const val MIN_AGE = 14
+        val AGE_ZONE: ZoneId = ZoneId.of("Asia/Seoul")
+    }
+}
