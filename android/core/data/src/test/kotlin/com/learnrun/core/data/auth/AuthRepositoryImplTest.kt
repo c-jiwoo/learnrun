@@ -1,0 +1,592 @@
+package com.learnrun.core.data.auth
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.learnrun.core.data.db.LearnRunDatabase
+import com.learnrun.core.data.db.RunFixtures
+import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.db.entity.SyncCursorEntity
+import com.learnrun.core.data.network.FoundationApi
+import com.learnrun.core.data.network.NetworkJson
+import com.learnrun.core.data.network.dto.AuthChallengeDto
+import com.learnrun.core.data.network.dto.BatchItemResultDto
+import com.learnrun.core.data.network.dto.BatchResultDto
+import com.learnrun.core.data.network.dto.ConsentCreateDto
+import com.learnrun.core.data.network.dto.ConsentDocumentDto
+import com.learnrun.core.data.network.dto.ConsentRecordDto
+import com.learnrun.core.data.network.dto.ConsentViewDto
+import com.learnrun.core.data.network.dto.ConsentWithdrawDto
+import com.learnrun.core.data.network.dto.DeletionChallengeDto
+import com.learnrun.core.data.network.dto.DeletionReceiptDto
+import com.learnrun.core.data.network.dto.EffectiveConsentDto
+import com.learnrun.core.data.network.dto.ErrorBodyDto
+import com.learnrun.core.data.network.dto.ErrorDto
+import com.learnrun.core.data.network.dto.FoundationMutationDto
+import com.learnrun.core.data.network.dto.FoundationStateDto
+import com.learnrun.core.data.network.dto.GoogleSignInDto
+import com.learnrun.core.data.network.dto.ProfileDto
+import com.learnrun.core.data.network.dto.ProfileFieldsDto
+import com.learnrun.core.data.network.dto.ProfilePatchDto
+import com.learnrun.core.data.network.dto.ProfileViewDto
+import com.learnrun.core.data.network.dto.RefreshRequestDto
+import com.learnrun.core.data.network.dto.RunBatchDto
+import com.learnrun.core.data.network.dto.RunDto
+import com.learnrun.core.data.network.dto.RunPageDto
+import com.learnrun.core.data.network.dto.SectionRevisionsDto
+import com.learnrun.core.data.network.dto.TokenPairDto
+import com.learnrun.core.data.network.dto.UserDto
+import com.learnrun.core.data.network.dto.toDto
+import com.learnrun.core.data.network.dto.toStartDto
+import com.learnrun.core.data.repository.RepositoryFixtures
+import com.learnrun.core.data.repository.RunCompletionNotifier
+import com.learnrun.core.data.repository.RunRepositoryImpl
+import com.learnrun.core.data.sync.InitialRestore
+import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.data.sync.SessionRefresher
+import com.learnrun.core.data.sync.SyncCoordinatorImpl
+import com.learnrun.core.data.sync.SyncScheduler
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.errorOrNull
+import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.consent.ConsentKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.port.CompletionOrigin
+import com.learnrun.core.domain.port.RunCompleted
+import com.learnrun.core.domain.port.Session
+import com.learnrun.core.domain.port.SignupConsent
+import com.learnrun.core.domain.port.SignupInput
+import com.learnrun.core.domain.port.UnsyncedPolicy
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import retrofit2.Response
+import java.io.IOException
+import java.time.Duration
+import java.time.LocalDate
+import java.util.UUID
+
+// T086. 서버 없이 쓰는 API 대역을 두어 fake·server 두 flavor에서 같이 돈다.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class AuthRepositoryImplTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val clock = FixedClock(RunFixtures.START, RunFixtures.SEOUL)
+    private val ids = SeededIdGenerator(7)
+    private val api = ScriptedApi()
+    private val scheduler = RecordingScheduler()
+    private val notifier = RunCompletionNotifier()
+    private lateinit var databases: UserDatabaseProvider
+    private lateinit var tokenStore: TokenStore
+    private lateinit var runs: RunRepositoryImpl
+    private lateinit var restore: InitialRestore
+    private lateinit var auth: AuthRepositoryImpl
+
+    // Keystore는 Robolectric에서 돌지 않아 그대로 두는 cipher로 바꾼다.
+    private val cipher =
+        object : TokenCipher {
+            override fun encrypt(plain: ByteArray): ByteArray = plain
+
+            override fun decrypt(encrypted: ByteArray): ByteArray = encrypted
+        }
+
+    @Before
+    fun setUp() {
+        // 로그아웃 뒤에도 파일이 남아야 하므로 계정별 파일 DB를 쓴다.
+        databases =
+            UserDatabaseProvider(context) { ctx, name ->
+                Room.databaseBuilder(ctx, LearnRunDatabase::class.java, name).allowMainThreadQueries().build()
+            }
+        tokenStore = TokenStore(context.getSharedPreferences("auth-repository-test", Context.MODE_PRIVATE), cipher)
+        tokenStore.clear()
+        runs = RunRepositoryImpl(databases, OutboxWriter(ids), clock, ids, notifier)
+        restore = InitialRestore(api, databases, runs, clock)
+        val sync =
+            SyncCoordinatorImpl(
+                databases = databases,
+                api = api,
+                sessionRefresher = SessionRefresher { false },
+                scheduler = scheduler,
+                clock = clock,
+                // requestSync가 띄우는 즉시 전송은 돌리지 않는다. 전송은 syncNow로만 확인한다.
+                scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher()),
+            )
+        auth =
+            AuthRepositoryImpl(
+                api = api,
+                tokenStore = tokenStore,
+                databases = databases,
+                sync = sync,
+                scheduler = scheduler,
+                restore = restore,
+                credentials = GoogleCredentialAdapter { nonce -> GoogleIdTokenResult.Obtained("google-id-token:$nonce") },
+            )
+    }
+
+    @After
+    fun tearDown() {
+        runBlocking {
+            databases.lock()
+            listOf(USER_A, USER_B).forEach { context.deleteDatabase(UserDatabaseProvider.fileName(it)) }
+        }
+        tokenStore.clear()
+    }
+
+    private suspend fun signIn(
+        userId: Id = USER_A,
+        hint: String? = HINT_A,
+        signup: SignupInput? = null,
+    ): DomainResult<Session> {
+        api.userId = userId.value
+        api.accountHint = hint
+        val credential = auth.requestGoogleCredential().getOrNull()!!
+        return auth.signIn(credential, signup)
+    }
+
+    private suspend fun finishedRun(runId: Id = RepositoryFixtures.WATCH_RUN_ID) {
+        runs.start(RepositoryFixtures.maintenanceStart(runId = runId))
+        runs.finish(runId, RepositoryFixtures.finished())
+    }
+
+    private suspend fun outboxCount(): Int =
+        databases
+            .require()
+            .outboxDao()
+            .listAll()
+            .size
+
+    private fun dbFileExists(userId: Id): Boolean = context.getDatabasePath(UserDatabaseProvider.fileName(userId)).exists()
+
+    @Test
+    fun `로그인 응답 accountHint를 세션·토큰·users 행에 보관한다`() =
+        runTest {
+            val session = signIn().getOrNull()!!
+
+            assertEquals(Session(USER_A, HINT_A), session)
+            assertEquals(HINT_A, tokenStore.read()?.accountHint)
+            assertEquals(Session(USER_A, HINT_A), auth.observeSession().first())
+            assertEquals(USER_A, databases.currentUserId())
+            assertEquals(
+                HINT_A,
+                databases
+                    .require()
+                    .userDao()
+                    .get(USER_A.toString())
+                    ?.accountHint,
+            )
+            // 로그인에 쓴 challenge와 그 nonce로 받은 Google token을 같이 보낸다.
+            assertEquals(CHALLENGE_ID, api.lastSignIn?.challengeId)
+        }
+
+    @Test
+    fun `신규 계정은 SIGNUP_REQUIRED이고 AI 피드백 동의 없는 가입 입력은 서버에 보내지 않는다`() =
+        runTest {
+            api.signupRequired = true
+
+            assertEquals(DomainError.Conflict(AuthRepositoryImpl.SIGNUP_REQUIRED), signIn().errorOrNull())
+            assertNull(tokenStore.read())
+
+            val noAi = signupInput(aiAgreed = false)
+            val callsBefore = api.calls.count { it == "signInGoogle" }
+            assertEquals(DomainError.ConsentRequired(ConsentKind.AI_FEEDBACK), signIn(signup = noAi).errorOrNull())
+            assertEquals(callsBefore, api.calls.count { it == "signInGoogle" })
+            assertNull(tokenStore.read())
+
+            assertEquals(Session(USER_A, HINT_A), signIn(signup = signupInput(aiAgreed = true)).getOrNull())
+            assertEquals("러너01", api.lastSignIn?.signup?.nickname)
+        }
+
+    @Test
+    fun `UPLOAD_FIRST는 미반영 기록을 올린 뒤 로그아웃한다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            assertTrue(outboxCount() > 0)
+
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.UPLOAD_FIRST))
+
+            assertTrue("syncRuns" in api.calls)
+            assertTrue("logout" in api.calls)
+            assertNull(tokenStore.read())
+            assertNull(databases.current.value)
+            assertNull(auth.observeSession().first())
+            // 다 올렸으므로 같은 계정으로 다시 열어도 outbox가 비어 있다.
+            databases.open(USER_A)
+            assertEquals(0, outboxCount())
+        }
+
+    @Test
+    fun `UPLOAD_FIRST에서 올리지 못하면 로그아웃하지 않고 기록을 남긴다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            val pending = outboxCount()
+            api.syncOffline = true
+
+            assertEquals(DomainError.Offline, auth.logout(UnsyncedPolicy.UPLOAD_FIRST).errorOrNull())
+
+            assertNotNull(tokenStore.read())
+            assertEquals(USER_A, databases.currentUserId())
+            assertEquals(pending, outboxCount())
+            assertFalse("logout" in api.calls)
+        }
+
+    @Test
+    fun `KEEP_LOCAL로 보관한 DB·outbox는 같은 계정으로 다시 로그인해야 열린다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            val pending = outboxCount()
+            assertTrue(pending > 0)
+
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.KEEP_LOCAL))
+            assertFalse("syncRuns" in api.calls)
+            assertNull(databases.current.value)
+            assertTrue(dbFileExists(USER_A))
+
+            // 다른 계정에는 A의 기록·outbox가 보이지 않는다.
+            signIn(USER_B, HINT_B)
+            assertEquals(USER_B, databases.currentUserId())
+            assertEquals(0, outboxCount())
+            assertNull(runs.observe(RepositoryFixtures.WATCH_RUN_ID).first())
+            auth.logout(UnsyncedPolicy.KEEP_LOCAL)
+
+            signIn(USER_A, HINT_A)
+            assertEquals(USER_A, databases.currentUserId())
+            assertEquals(pending, outboxCount())
+            assertNotNull(runs.observe(RepositoryFixtures.WATCH_RUN_ID).first())
+        }
+
+    @Test
+    fun `삭제 확정 시 로컬 기록·outbox를 지우고 그 계정 작업을 취소한다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            assertTrue(outboxCount() > 0)
+
+            val challenge = auth.requestDeletion().getOrNull()!!
+            val receipt = auth.confirmDeletion(challenge.confirmationToken).getOrNull()!!
+
+            assertEquals(Duration.ofDays(30), Duration.between(receipt.deletionRequestedAt, receipt.purgeAt))
+            assertTrue(USER_A in scheduler.cancelled)
+            assertNull(tokenStore.read())
+            assertNull(databases.current.value)
+            assertFalse(dbFileExists(USER_A))
+            assertNull(auth.observeSession().first())
+
+            databases.open(USER_A)
+            assertEquals(0, outboxCount())
+            assertNull(runs.observe(RepositoryFixtures.WATCH_RUN_ID).first())
+        }
+
+    @Test
+    fun `삭제 확인 토큰이 틀리면 로컬 기록을 지우지 않는다`() =
+        runTest {
+            signIn()
+            finishedRun()
+            auth.requestDeletion()
+
+            assertTrue(auth.confirmDeletion("wrong-token").errorOrNull() is DomainError.Validation)
+
+            assertNotNull(tokenStore.read())
+            assertTrue(outboxCount() > 0)
+            assertTrue(scheduler.cancelled.isEmpty())
+        }
+
+    @Test
+    fun `초기 복원은 프로필·동의·기반 상태와 run 전체 페이지를 Room에 받고 cursor를 남긴다`() =
+        runTest {
+            api.runsByUser[USER_A.value] = listOf(completedRun(1), inProgressRun(2), completedRun(3))
+
+            signIn()
+
+            val db = databases.require()
+            assertEquals("러너01", db.userDao().get(USER_A.toString())?.nickname)
+            assertEquals(3L, db.userProfileDao().get(USER_A.toString())?.revision)
+            assertEquals(listOf(ConsentKind.AI_FEEDBACK), db.consentRecordDao().listAll(USER_A.toString()).map { it.kind })
+            assertEquals(2L, db.syncCursorDao().get(USER_A.toString(), SyncCursorEntity.STREAM_FOUNDATION)?.revision)
+            // 페이지 크기 2라 두 번 받는다.
+            assertEquals(listOf(null, "2"), api.runCursors)
+            assertEquals("3", db.syncCursorDao().get(USER_A.toString(), SyncCursorEntity.STREAM_RUNS)?.cursor)
+            listOf(1, 2, 3).forEach { assertNotNull(runs.observe(RunFixtures.runId(it)).first()) }
+            assertEquals(0, outboxCount())
+        }
+
+    @Test
+    fun `초기 복원으로 처음 저장한 완료 run마다 RunCompleted(SYNC_RESTORE)를 한 번 낸다`() =
+        runTest {
+            api.runsByUser[USER_A.value] = listOf(completedRun(1), inProgressRun(2), completedRun(3))
+            val events = mutableListOf<RunCompleted>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { runs.completedEvents.toList(events) }
+
+            signIn()
+
+            assertEquals(
+                listOf(
+                    RunCompleted(RunFixtures.runId(1), CompletionOrigin.SYNC_RESTORE),
+                    RunCompleted(RunFixtures.runId(3), CompletionOrigin.SYNC_RESTORE),
+                ),
+                events,
+            )
+
+            // cursor를 지우고 처음부터 다시 받아도 이미 완료로 저장한 run은 다시 내지 않는다.
+            databases.require().syncCursorDao().delete(USER_A.toString(), SyncCursorEntity.STREAM_RUNS)
+            assertTrue(restore.restore(USER_A, HINT_A) is DomainResult.Success)
+            assertEquals(2, events.size)
+
+            // 진행 중이던 run이 다른 기기에서 끝났으면 그때 처음 완료로 저장하므로 한 번 낸다.
+            databases.require().syncCursorDao().delete(USER_A.toString(), SyncCursorEntity.STREAM_RUNS)
+            api.runsByUser[USER_A.value] = listOf(completedRun(1), completedRun(2), completedRun(3))
+            restore.restore(USER_A, HINT_A)
+            assertEquals(RunCompleted(RunFixtures.runId(2), CompletionOrigin.SYNC_RESTORE), events.last())
+            assertEquals(3, events.size)
+        }
+
+    @Test
+    fun `네트워크가 없으면 로그인 전에 Offline으로 끝나고 계정 DB를 열지 않는다`() =
+        runTest {
+            api.offline = true
+
+            assertEquals(DomainError.Offline, auth.requestGoogleCredential().errorOrNull())
+            assertNull(databases.current.value)
+            assertNull(tokenStore.read())
+        }
+
+    private fun signupInput(aiAgreed: Boolean) =
+        SignupInput(
+            nickname = "  러너01 ",
+            birthDate = LocalDate.of(1995, 3, 1),
+            consents =
+                listOf(
+                    SignupConsent(ConsentKind.AI_FEEDBACK, "v1", aiAgreed),
+                    SignupConsent(ConsentKind.TRAINING, "v1", false),
+                ),
+        )
+
+    private fun completedRun(n: Int): RunDto = RunFixtures.fullIntervalRun(RunFixtures.runId(n)).toServerDto()
+
+    private fun inProgressRun(n: Int): RunDto = RunFixtures.freshAssessmentRun(RunFixtures.runId(n)).toServerDto()
+
+    private fun RunRecord.toServerDto(): RunDto =
+        RunDto(
+            id = id.value,
+            userId = userId.value,
+            contractVersion = NetworkJson.CONTRACT_VERSION,
+            start = toStartDto(),
+            tracking = tracking.toDto(),
+            report = report?.toDto(),
+            judgement = judgement.toDto(),
+            sectionRevisions = SectionRevisionsDto(1, 2, if (report != null) 1 else 0, 1),
+            revision = 5,
+            updatedAt = RunFixtures.START,
+        )
+
+    private class RecordingScheduler : SyncScheduler {
+        val cancelled = mutableListOf<Id>()
+
+        override fun enqueue(
+            userId: Id,
+            delay: Duration,
+        ) = Unit
+
+        override fun cancel(userId: Id) {
+            cancelled += userId
+        }
+    }
+
+    /** 인증·복원·run 전송만 흉내 내는 서버 대역. 쓰지 않는 endpoint는 부르면 실패한다. */
+    private class ScriptedApi : FoundationApi {
+        val calls = mutableListOf<String>()
+        val runCursors = mutableListOf<String?>()
+        val runsByUser = mutableMapOf<UUID, List<RunDto>>()
+        var userId: UUID = USER_A.value
+        var accountHint: String? = HINT_A
+        var signupRequired = false
+        var offline = false
+        var syncOffline = false
+        var lastSignIn: GoogleSignInDto? = null
+        private var deletionToken: String? = null
+
+        private fun <T> call(
+            name: String,
+            block: () -> Response<T>,
+        ): Response<T> {
+            calls += name
+            if (offline) throw IOException("offline")
+            return block()
+        }
+
+        override suspend fun createAuthChallenge(): Response<AuthChallengeDto> =
+            call(
+                "createAuthChallenge",
+            ) { Response.success(201, AuthChallengeDto(CHALLENGE_ID, "nonce-1", RunFixtures.START.plusSeconds(300))) }
+
+        override suspend fun signInGoogle(body: GoogleSignInDto): Response<TokenPairDto> =
+            call("signInGoogle") {
+                lastSignIn = body
+                if (signupRequired && body.signup == null) {
+                    error(409, AuthRepositoryImpl.SIGNUP_REQUIRED)
+                } else {
+                    Response.success(TokenPairDto("access-$userId", "refresh-$userId", "Bearer", 900, userId, accountHint))
+                }
+            }
+
+        override suspend fun refreshSession(body: RefreshRequestDto): Response<TokenPairDto> = unsupported()
+
+        override suspend fun logout(): Response<Unit> = call("logout") { Response.success(204, Unit) }
+
+        override suspend fun createDeletionChallenge(): Response<DeletionChallengeDto> =
+            call("createDeletionChallenge") {
+                val token = "delete-${UUID.randomUUID()}"
+                deletionToken = token
+                Response.success(201, DeletionChallengeDto(token, RunFixtures.START.plusSeconds(300)))
+            }
+
+        override suspend fun deleteAccount(confirmationToken: String): Response<DeletionReceiptDto> =
+            call("deleteAccount") {
+                if (confirmationToken != deletionToken) {
+                    error(422, "DELETION_CONFIRMATION_INVALID")
+                } else {
+                    Response.success(202, DeletionReceiptDto(RunFixtures.START, RunFixtures.START.plus(Duration.ofDays(30))))
+                }
+            }
+
+        override suspend fun getProfile(): Response<ProfileViewDto> =
+            call("getProfile") {
+                Response.success(
+                    ProfileViewDto(
+                        UserDto(userId, "GOOGLE", "러너01", RunFixtures.START, null, "ACTIVE"),
+                        ProfileDto(userId, profileFields(), watchConnected = false, revision = 3, updatedAt = RunFixtures.START),
+                    ),
+                )
+            }
+
+        override suspend fun patchProfile(body: ProfilePatchDto): Response<ProfileViewDto> = unsupported()
+
+        override suspend fun getConsentDocuments(): Response<List<ConsentDocumentDto>> =
+            call("getConsentDocuments") {
+                Response.success(listOf(ConsentDocumentDto("AI_FEEDBACK", "v1", RunFixtures.START, true, "AI 피드백 동의")))
+            }
+
+        override suspend fun getConsents(): Response<ConsentViewDto> =
+            call("getConsents") {
+                val record = ConsentRecordDto(CONSENT_ID, "AI_FEEDBACK", "v1", RunFixtures.START, null, null, RunFixtures.START)
+                Response.success(ConsentViewDto(listOf(record), listOf(EffectiveConsentDto("AI_FEEDBACK", "GRANTED", CONSENT_ID))))
+            }
+
+        override suspend fun recordConsent(body: ConsentCreateDto): Response<ConsentRecordDto> = unsupported()
+
+        override suspend fun withdrawConsent(
+            consentId: UUID,
+            body: ConsentWithdrawDto,
+        ): Response<ConsentRecordDto> = unsupported()
+
+        override suspend fun syncRuns(body: RunBatchDto): Response<BatchResultDto> =
+            call("syncRuns") {
+                if (syncOffline) throw IOException("offline")
+                Response.success(
+                    BatchResultDto(
+                        body.items.map {
+                            BatchItemResultDto(it.mutationId, it.runId, "APPLIED", 1, it.baseRevision + 1, RunFixtures.START, null)
+                        },
+                    ),
+                )
+            }
+
+        override suspend fun listRuns(
+            cursor: String?,
+            limit: Int?,
+        ): Response<RunPageDto> =
+            call("listRuns") {
+                runCursors += cursor
+                val all = runsByUser[userId].orEmpty()
+                val from = cursor?.toInt() ?: 0
+                val page = all.drop(from).take(PAGE_SIZE)
+                val next = from + page.size
+                Response.success(RunPageDto(page, next.toString(), hasMore = next < all.size))
+            }
+
+        override suspend fun getFoundation(): Response<FoundationStateDto> =
+            call("getFoundation") { Response.success(FoundationStateDto(2, RunFixtures.START, null)) }
+
+        override suspend fun syncFoundation(body: FoundationMutationDto): Response<FoundationStateDto> = unsupported()
+
+        private fun <T> unsupported(): Response<T> = throw UnsupportedOperationException("테스트에서 쓰지 않는 endpoint")
+
+        private fun <T> error(
+            code: Int,
+            errorCode: String,
+        ): Response<T> {
+            val body = ErrorDto(ErrorBodyDto(errorCode, errorCode, "trace"))
+            val raw =
+                okhttp3.Response
+                    .Builder()
+                    .code(code)
+                    .message(errorCode)
+                    .protocol(Protocol.HTTP_1_1)
+                    .request(Request.Builder().url("http://test.learnrun/api/v1/").build())
+                    .build()
+            return Response.error(
+                NetworkJson.json.encodeToString(ErrorDto.serializer(), body).toResponseBody("application/json".toMediaType()),
+                raw,
+            )
+        }
+
+        private fun profileFields() =
+            ProfileFieldsDto(
+                nickname = "러너01",
+                experience = null,
+                continuousRunAnswerMinutes = null,
+                axis = null,
+                targetDistanceMeters = null,
+                goal = null,
+                weeklyFrequency = null,
+                currentWeightKg = null,
+                birthYear = null,
+                defaultRunMode = "PHONE",
+                defaultPhonePosition = null,
+                autoPause = true,
+                notificationTime = null,
+                notificationDays = emptyList(),
+                friendNotificationPublic = false,
+            )
+
+        private companion object {
+            const val PAGE_SIZE = 2
+        }
+    }
+
+    private companion object {
+        val USER_A: Id = RunFixtures.USER_ID
+        val USER_B: Id = Id(UUID.fromString("44444444-4444-4444-8444-444444444444"))
+        const val HINT_A = "0123456789abcdef"
+        const val HINT_B = "fedcba9876543210"
+        val CHALLENGE_ID: UUID = UUID.fromString("55555555-5555-4555-8555-555555555555")
+        val CONSENT_ID: UUID = UUID.fromString("66666666-6666-4666-8666-666666666666")
+    }
+}
