@@ -1,6 +1,7 @@
 // 순수 Kotlin 도메인 모듈. Android·Room·Retrofit에 의존하지 않는다.
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -17,6 +18,7 @@ java {
 
 dependencies {
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)
@@ -27,4 +29,16 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+// 등록된 코치 문구 전부를 shared/coach/coach-rules.json 규칙으로 검사한다. 실패가 있으면 빌드 실패, 20자 초과는 경고만 낸다.
+// 문구 등록 방법은 coach/CoachPhraseSources.kt 주석에 있다. ./gradlew checkCoachPhrases는 app·wear의 규칙 사본 검사도 같이 돈다.
+tasks.register<JavaExec>("checkCoachPhrases") {
+    group = "verification"
+    description = "등록된 코치 문구를 coach-rules.json으로 검사한다."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("com.learnrun.core.domain.coach.CoachPhraseCheckKt")
+    val rulesFile = rootProject.layout.projectDirectory.file("../shared/coach/coach-rules.json")
+    inputs.file(rulesFile)
+    args(rulesFile.asFile.absolutePath)
 }
