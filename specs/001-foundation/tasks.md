@@ -187,7 +187,7 @@ Epic: S15P31E104-82
 
 ### Tests for User Story 2
 
-- [ ] T099 [P] [US2] 권한 흐름 단위 테스트를 쓴다: action 순서, `canRequest=false`면 `OpenAppSettings`, 비적용 권한(API 28 동작, API 32 이하 알림) 건너뜀, 위치 NONE이면 시작만 막음 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/permission/PermissionFlowTest.kt)
+- [x] T099 [P] [US2] 권한 흐름 단위 테스트를 쓴다: action 순서, `canRequest=false`면 `OpenAppSettings`, 비적용 권한(API 28 동작, API 32 이하 알림) 건너뜀, 위치 NONE이면 시작만 막음 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/permission/PermissionFlowTest.kt)
 - [ ] T100 [P] [US2] Robolectric으로 OS 상태 매핑 테스트를 쓴다: API 28·33·34에서 `activityApplicable`·`notificationApplicable`, 설정 복귀 시 재조회, 실행 중 위치 회수 이벤트 (android/core/data/src/test/kotlin/com/learnrun/core/data/permission/AndroidPermissionStateProviderTest.kt)
 - [ ] T101 [P] [US2] 권한 화면 Compose UI 테스트를 쓴다: 세 권한 쓰임새 문구, 위치 거절 안내("위치가 없으면 달리기를 기록할 수 없어요")·재요청·OS 설정 버튼·다음 단계 진행, 알림 거절 뒤 배터리 안내로 이동 (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/permission/PermissionFlowScreenTest.kt)
 
