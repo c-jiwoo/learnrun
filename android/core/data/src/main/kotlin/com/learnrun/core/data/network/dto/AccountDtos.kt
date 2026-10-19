@@ -193,6 +193,8 @@ data class ConsentCreateDto(
     val mutationId: UUID,
     val kind: String,
     val textVersion: String,
+    // 1.1.0. 기기에서 동의한 시각. 서버가 서버 시각을 넘지 않는 범위에서 agreedAt으로 쓴다.
+    val agreedObservedAt: Instant? = null,
 )
 
 @Serializable

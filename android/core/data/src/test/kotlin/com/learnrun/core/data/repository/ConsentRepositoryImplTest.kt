@@ -1,5 +1,7 @@
 package com.learnrun.core.data.repository
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.network.NetworkJson
@@ -17,6 +19,7 @@ import com.learnrun.core.data.network.dto.RunSection
 import com.learnrun.core.data.network.dto.RunStartDto
 import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.data.sync.ReconsentMarks
 import com.learnrun.core.data.sync.SyncBackoff
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
 import com.learnrun.core.data.sync.SyncScheduler
@@ -65,6 +68,7 @@ class ConsentRepositoryImplTest {
     private lateinit var account: TestAccount
     private lateinit var server: ConsentServerStub
     private lateinit var documents: ConsentDocumentStore
+    private lateinit var marks: ReconsentMarks
     private lateinit var consents: ConsentRepositoryImpl
     private lateinit var runs: RunRepositoryImpl
     private lateinit var coordinator: SyncCoordinatorImpl
@@ -74,7 +78,8 @@ class ConsentRepositoryImplTest {
         account = TestAccount.open()
         server = ConsentServerStub { clock.now() }
         val outbox = OutboxWriter(ids)
-        documents = ConsentDocumentStore(server)
+        marks = ReconsentMarks(prefs())
+        documents = ConsentDocumentStore(server, marks)
         consents = ConsentRepositoryImpl(account.databases, outbox, clock, ids, documents)
         runs = RunRepositoryImpl(account.databases, outbox, clock, ids, RunCompletionNotifier(), consents)
         coordinator =
@@ -93,6 +98,8 @@ class ConsentRepositoryImplTest {
 
     @After
     fun tearDown() = account.close()
+
+    private fun prefs() = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("reconsent-test", Context.MODE_PRIVATE)
 
     private suspend fun effective(kind: ConsentKind = ConsentKind.AI_FEEDBACK) = consents.observeEffective().first().of(kind)
 
@@ -260,6 +267,62 @@ class ConsentRepositoryImplTest {
             )
             assertNotEquals(SyncPhase.ACTION_REQUIRED, coordinator.observeStatus().first().phase)
         }
+
+    @Test
+    fun `서버가 옛 문구라 지운 활성 동의는 동의 id 없이 RECONSENT_REQUIRED로 남고 현재 문구로 동의하면 풀린다`() =
+        runTest {
+            consents.refreshDocuments()
+            val local = consents.record(ConsentKind.AI_FEEDBACK, "v1").getOrNull()!!
+            // offline 동의를 보내기 전에 새 문구가 발효됐다.
+            server.publish(ConsentKind.AI_FEEDBACK, "v2")
+
+            coordinator.syncNow()
+
+            assertNull(account.db.consentRecordDao().get(local.id.toString()))
+            assertEquals(ConsentStatus.RECONSENT_REQUIRED, effective().status)
+            assertNull(effective().consentId)
+            assertNull(consents.snapshotAtStart().aiConsentId)
+            // 앱을 다시 실행해도 남는다.
+            assertEquals(mapOf(ConsentKind.AI_FEEDBACK to local.agreedAt), ReconsentMarks(prefs()).of(account.userId))
+
+            clock.advance(Duration.ofMinutes(1))
+            consents.record(ConsentKind.AI_FEEDBACK, "v2")
+            assertEquals(ConsentStatus.GRANTED, effective().status)
+            assertTrue(ReconsentMarks(prefs()).of(account.userId).isEmpty())
+        }
+
+    @Test
+    fun `지운 동의의 재동의를 거절하면 표시만 지우고 미동의가 된다`() =
+        runTest {
+            consents.refreshDocuments()
+            consents.record(ConsentKind.TRAINING, "v1")
+            server.publish(ConsentKind.TRAINING, "v2")
+            coordinator.syncNow()
+            assertEquals(ConsentStatus.RECONSENT_REQUIRED, effective(ConsentKind.TRAINING).status)
+
+            consents.clearReconsent(ConsentKind.TRAINING)
+
+            assertEquals(ConsentStatus.NOT_GRANTED, effective(ConsentKind.TRAINING).status)
+            assertTrue(account.outbox().isEmpty())
+            assertTrue(server.records.isEmpty())
+        }
+
+    @Test
+    fun `offline 동의는 기기 동의 시각을 agreedObservedAt으로 보내 서버 agreedAt이 된다`() =
+        runTest {
+            consents.refreshDocuments()
+            val agreedAt = clock.now()
+            consents.record(ConsentKind.AI_FEEDBACK, "v1")
+            clock.advance(Duration.ofMinutes(30))
+
+            coordinator.syncNow()
+
+            val stored = server.records.single()
+            assertEquals(agreedAt, stored.agreedAt)
+            assertEquals(clock.now(), stored.serverReceivedAt)
+            val local = account.db.consentRecordDao().get(stored.id.toString())!!
+            assertEquals(agreedAt, local.agreedAt)
+        }
 }
 
 /** 서버 동의 API(ConsentService)와 같은 규칙으로 응답하는 stub. run은 start만 받는다. */
@@ -308,7 +371,8 @@ private class ConsentServerStub(
             val kind = ConsentKind.valueOf(body.kind)
             if (documents[kind] != body.textVersion) return@answer error(409, "CONSENT_VERSION_CHANGED")
             val existing = records.firstOrNull { it.kind == body.kind && it.textVersion == body.textVersion && it.withdrawnAt == null }
-            val record = existing ?: ConsentRecordDto(UUID.randomUUID(), body.kind, body.textVersion, now(), null, null, now())
+            val agreedAt = body.agreedObservedAt?.let { minOf(it, now()) } ?: now()
+            val record = existing ?: ConsentRecordDto(UUID.randomUUID(), body.kind, body.textVersion, agreedAt, null, null, now())
             if (existing == null) records += record
             Response.success(201, record)
         }

@@ -20,6 +20,12 @@ interface ConsentRepository {
 
     suspend fun withdraw(consentId: Id): DomainResult<ConsentRecord>
 
+    /**
+     * 옛 문구라 서버가 거절해 지운 동의(동의 id 없는 RECONSENT_REQUIRED)의 재동의를 거절했을 때 그 표시만 지운다.
+     * 철회할 동의 행이 없어 NOT_GRANTED가 된다. 현재 문구로 [record]하면 표시는 저절로 지워진다.
+     */
+    suspend fun clearReconsent(kind: ConsentKind)
+
     /** 달리기 시작 때 RunStartSnapshot에 복사할 동의 참조. */
     suspend fun snapshotAtStart(): ConsentSnapshot
 

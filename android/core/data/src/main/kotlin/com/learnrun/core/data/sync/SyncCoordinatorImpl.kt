@@ -37,6 +37,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.consent.ConsentRecord
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.SyncPhase
@@ -401,6 +402,7 @@ class SyncCoordinatorImpl(
     /**
      * 옛 문구에 한 동의(서버 409 CONSENT_VERSION_CHANGED)는 서버에 없는 동의라 로컬 행과 남은 철회 요청을 지운다(T124).
      * 다시 보내도 같은 결과라 CONFLICT로 남기지 않는다. 그 동의를 참조한 run start는 그대로 두고 서버가 불허로 판단한다.
+     * 철회하지 않은 동의였으면 그 종류를 재동의 대상으로 남겨 재동의 화면이 현재 문구로 다시 묻게 한다(FR-015).
      * 지운 뒤 현재 문구를 다시 받아 재동의 화면이 새 버전을 보게 한다.
      */
     private suspend fun dropStaleConsent(
@@ -408,10 +410,15 @@ class SyncCoordinatorImpl(
         row: OutboxEntity,
         result: PassResult,
     ) {
+        var dropped: ConsentRecord? = null
         ack(db, listOf(row), result) {
+            val local = db.consentRecordDao().get(row.entityId)?.toDomain()
             db.outboxDao().listByEntity(row.entityId).forEach { db.outboxDao().delete(it.mutationId) }
             db.consentRecordDao().delete(row.entityId)
+            // 지우기까지 끝났을 때만 표시한다.
+            dropped = local
         }
+        dropped?.takeIf { !it.withdrawn }?.let { consentDocuments?.reconsent?.mark(it.userId, it.kind, it.agreedAt) }
         consentDocuments?.refresh()
     }
 

@@ -16,6 +16,7 @@ import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.data.sync.ReconsentMarks
 import com.learnrun.core.data.sync.RestoredRunListener
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncBackoff
@@ -73,6 +74,12 @@ object DataModule {
     fun tokenStore(
         @ApplicationContext context: Context,
     ): TokenStore = TokenStore.create(context)
+
+    @Provides
+    @Singleton
+    fun reconsentMarks(
+        @ApplicationContext context: Context,
+    ): ReconsentMarks = ReconsentMarks(context.getSharedPreferences(ReconsentMarks.PREFS_NAME, Context.MODE_PRIVATE))
 
     @Provides
     @Singleton

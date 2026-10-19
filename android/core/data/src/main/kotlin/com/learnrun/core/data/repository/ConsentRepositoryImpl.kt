@@ -38,8 +38,12 @@ class ConsentRepositoryImpl
         override fun observeEffective(): Flow<ConsentState> =
             databases
                 .observeAccount { db, userId ->
-                    combine(db.consentRecordDao().observeAll(userId.toString()), documents.documents) { rows, current ->
-                        ConsentState.from(rows.map { it.toDomain() }, current.associate { it.kind to it.textVersion })
+                    combine(
+                        db.consentRecordDao().observeAll(userId.toString()),
+                        documents.documents,
+                        documents.reconsent.observe(userId),
+                    ) { rows, current, dropped ->
+                        ConsentState.from(rows.map { it.toDomain() }, current.associate { it.kind to it.textVersion }, dropped)
                     }
                 }.distinctUntilChanged()
 
@@ -54,23 +58,32 @@ class ConsentRepositoryImpl
             // 옛 문구에 동의하면 서버가 409로 거절하므로 미리 막는다. 문구를 못 받았으면 서버에 맡긴다.
             val current = documents.currentVersions()[kind]
             if (current != null && current != textVersion) return DomainResult.Failure(DomainError.Conflict(CONSENT_VERSION_CHANGED))
-            return databases.write { db, userId ->
-                db.transact {
-                    val dao = db.consentRecordDao()
-                    // 같은 종류·버전의 활성 행은 하나뿐이다(data-model 14절).
-                    dao
-                        .listByKind(userId.toString(), kind)
-                        .map { it.toDomain() }
-                        .firstOrNull { it.textVersion == textVersion && !it.withdrawn }
-                        ?.let { return@transact DomainResult.Success(it) }
-                    val now = clock.now()
-                    // 서버 수신 시각은 ack 때 서버 값으로 바꾼다. 그 전에는 기기 시각을 임시로 둔다.
-                    val record = ConsentRecord(idGenerator.newId(), userId, kind, textVersion, now, null, null, now)
-                    dao.upsert(record.toEntity())
-                    outbox.consentRecord(db, record)
-                    DomainResult.Success(record)
+            val result =
+                databases.write { db, userId ->
+                    db.transact {
+                        val dao = db.consentRecordDao()
+                        // 같은 종류·버전의 활성 행은 하나뿐이다(data-model 14절).
+                        dao
+                            .listByKind(userId.toString(), kind)
+                            .map { it.toDomain() }
+                            .firstOrNull { it.textVersion == textVersion && !it.withdrawn }
+                            ?.let { return@transact DomainResult.Success(it) }
+                        val now = clock.now()
+                        // 서버 수신 시각은 ack 때 서버 값으로 바꾼다. 그 전에는 기기 시각을 임시로 둔다.
+                        val record = ConsentRecord(idGenerator.newId(), userId, kind, textVersion, now, null, null, now)
+                        dao.upsert(record.toEntity())
+                        outbox.consentRecord(db, record)
+                        DomainResult.Success(record)
+                    }
                 }
-            }
+            // 현재 문구로 다시 동의했으니 지운 동의의 재동의 표시는 더 필요 없다.
+            if (result is DomainResult.Success) documents.reconsent.clear(result.value.userId, kind)
+            return result
+        }
+
+        override suspend fun clearReconsent(kind: ConsentKind) {
+            val userId = databases.currentUserId() ?: return
+            documents.reconsent.clear(userId, kind)
         }
 
         /** offline이어도 기기 철회 시각을 남겨 바로 철회로 본다. 서버 효력 시각(withdrawnAt)은 ack로 채운다. */
@@ -97,10 +110,13 @@ class ConsentRepositoryImpl
                     .consentRecordDao()
                     .listAll(opened.userId.toString())
                     .map { it.toDomain() }
-            return state(records).snapshot()
+            return state(records, opened.userId).snapshot()
         }
 
-        private fun state(records: List<ConsentRecord>): ConsentState = ConsentState.from(records, documents.currentVersions())
+        private fun state(
+            records: List<ConsentRecord>,
+            userId: Id,
+        ): ConsentState = ConsentState.from(records, documents.currentVersions(), documents.reconsent.of(userId))
 
         companion object {
             const val CONSENT_NOT_FOUND = "CONSENT_NOT_FOUND"

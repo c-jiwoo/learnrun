@@ -15,12 +15,14 @@ import javax.inject.Singleton
 /**
  * `GET /consent-documents`로 받은 현재 문구(T124). 계정과 상관없는 공개 문구라 계정 DB가 아닌 메모리에 둔다.
  * 새 버전은 서버에서만 발효되므로 앱을 실행할 때마다 다시 받는다(FR-015). 못 받으면 이전 값을 그대로 둔다.
+ * 옛 문구라 지운 동의의 재동의 표시([reconsent])도 문구 버전과 같이 효력 계산에 쓰여 여기서 같이 들고 있는다.
  */
 @Singleton
 class ConsentDocumentStore
     @Inject
     constructor(
         private val api: FoundationApi,
+        val reconsent: ReconsentMarks = ReconsentMarks(),
     ) {
         private val state = MutableStateFlow<List<ConsentDocument>>(emptyList())
 

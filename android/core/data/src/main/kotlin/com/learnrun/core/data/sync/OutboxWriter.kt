@@ -98,7 +98,8 @@ class OutboxWriter
             record: ConsentRecord,
         ) {
             val mutationId = idGenerator.newId()
-            val body = ConsentCreateDto(mutationId.value, record.kind.name, record.textVersion)
+            // offline 동의도 동의한 뒤 시작한 run부터 쓰이도록 기기 동의 시각을 같이 보낸다(FR-016).
+            val body = ConsentCreateDto(mutationId.value, record.kind.name, record.textVersion, record.agreedAt)
             val payload = NetworkJson.json.encodeToString(ConsentCreateDto.serializer(), body)
             insert(db, record.userId, record.id, OutboxKind.CONSENT, OutboxSections.CONSENT_RECORD, 0, payload, mutationId)
         }

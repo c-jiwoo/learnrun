@@ -40,7 +40,8 @@ class MainActivity : ComponentActivity() {
             LearnRunTheme {
                 val gate: SessionGateViewModel = hiltViewModel()
                 val signedIn by gate.signedIn.collectAsStateWithLifecycle()
-                // 재동의 게이트 안팎으로 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
+                val userId by gate.userId.collectAsStateWithLifecycle()
+                // 로그인 전후로 재동의 게이트 안팎을 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
                 val navHost =
                     remember {
                         movableContentOf { isSignedIn: Boolean ->
@@ -57,11 +58,12 @@ class MainActivity : ComponentActivity() {
                     }
                 // 저장된 세션을 확인하기 전에는 아무것도 그리지 않는다. 로그인 화면이 잠깐 보였다가 사라지지 않게 한다.
                 signedIn?.let { isSignedIn ->
-                    if (isSignedIn) {
+                    val account = userId
+                    if (isSignedIn && account != null) {
                         // 동의 기록은 계정 DB에 있어 로그인한 뒤에만 묻는다. 문구가 바뀌었으면 재동의부터 묻고, 거절해도 넘어간다(FR-015).
-                        ReconsentGate(consents = consents, sync = foundation.sync) { navHost(true) }
+                        ReconsentGate(userId = account, consents = consents, sync = foundation.sync) { navHost(true) }
                     } else {
-                        navHost(false)
+                        navHost(isSignedIn)
                     }
                 }
             }

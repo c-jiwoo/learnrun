@@ -285,7 +285,7 @@ class FakeFoundationApi(
             // 서버와 같이 같은 종류·버전의 활성 행이 있으면 새로 만들지 않고 그 행을 준다.
             val record =
                 consents.firstOrNull { it.kind == body.kind && it.textVersion == body.textVersion && it.withdrawnAt == null }
-                    ?: addConsent(body.kind, body.textVersion)
+                    ?: addConsent(body.kind, body.textVersion, agreedAt(body, document))
             consentResponses[body.mutationId] = record
             Response.success(201, record)
         }
@@ -373,17 +373,33 @@ class FakeFoundationApi(
     private fun addConsent(
         kind: String,
         textVersion: String,
+        agreedAt: Instant = clock.now(),
     ): ConsentRecordDto {
         val now = clock.now()
-        val record = ConsentRecordDto(UUID.randomUUID(), kind, textVersion, now, null, null, now)
+        val record = ConsentRecordDto(UUID.randomUUID(), kind, textVersion, agreedAt, null, null, now)
         consents += record
         return record
+    }
+
+    // 서버 ConsentService와 같다. 기기 시각은 서버 시각을 넘지 않고 문구 발효·이전 동의 시각보다 앞서지 않는다.
+    private fun agreedAt(
+        body: ConsentCreateDto,
+        document: ConsentDocumentDto,
+    ): Instant {
+        val now = clock.now()
+        val observed = body.agreedObservedAt ?: return now
+        val previous = consents.filter { it.kind == body.kind }.maxOfOrNull { it.agreedAt }
+        return listOfNotNull(minOf(observed, now), document.effectiveAt, previous).max()
     }
 
     private fun consentView(): ConsentViewDto {
         val effective =
             documents.values.map { doc ->
-                val latest = consents.filter { it.kind == doc.kind }.maxByOrNull { it.agreedAt }
+                // 서버·ConsentState와 같은 순서다. 시각이 같으면 id 문자열이 큰 행이 최신이다.
+                val latest =
+                    consents
+                        .filter { it.kind == doc.kind }
+                        .maxWithOrNull(compareBy({ it.agreedAt }, { it.serverReceivedAt }, { it.id.toString() }))
                 val status =
                     when {
                         latest == null -> "NOT_GRANTED"

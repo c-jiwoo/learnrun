@@ -11,6 +11,7 @@ import com.learnrun.core.data.network.dto.RunSection
 import com.learnrun.core.data.network.dto.SignupConsentDto
 import com.learnrun.core.data.network.dto.SignupDto
 import com.learnrun.core.data.network.dto.toMutationDto
+import com.learnrun.core.fixtures.fake.FixedClock
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -21,7 +22,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.net.SocketTimeoutException
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 
 class FakeFoundationApiTest {
@@ -113,6 +116,26 @@ class FakeFoundationApiTest {
 
             assertEquals(409, api.syncFoundation(mutation).code())
             assertEquals(200, api.syncFoundation(mutation.copy(baseRevision = 1)).code())
+        }
+
+    @Test
+    fun `1_1_0 agreedObservedAt은 서버 시각을 넘지 않는 범위에서 agreedAt이 된다`() =
+        runTest {
+            val now = Instant.parse("2026-10-20T00:00:00Z")
+            val fake = FakeFoundationApi(clock = FixedClock(now, ZoneOffset.UTC))
+            val observed = now.minusSeconds(600)
+
+            val offline = fake.recordConsent(ConsentCreateDto(mutationId(), "AI_FEEDBACK", "v1", observed)).body()!!
+            val ahead = fake.recordConsent(ConsentCreateDto(mutationId(), "TRAINING", "v1", now.plusSeconds(600))).body()!!
+            val legacy =
+                FakeFoundationApi(clock = FixedClock(now, ZoneOffset.UTC))
+                    .recordConsent(ConsentCreateDto(mutationId(), "AI_FEEDBACK", "v1"))
+                    .body()!!
+
+            assertEquals(observed, offline.agreedAt)
+            assertEquals(now, offline.serverReceivedAt)
+            assertEquals(now, ahead.agreedAt)
+            assertEquals(now, legacy.agreedAt)
         }
 
     @Test

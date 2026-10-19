@@ -37,6 +37,7 @@ object ConsentTestTags {
     const val CONFIRM_WITHDRAW = "consent_confirm_withdraw"
     const val MESSAGE = "consent_message"
     const val RECONSENT_SCREEN = "reconsent_screen"
+    const val RECONSENT_CHECKING = "reconsent_checking"
 
     fun item(kind: ConsentKind) = "consent_item_${kind.name}"
 

@@ -27,6 +27,7 @@
     <string name="reconsent_description">바뀐 내용을 확인하고 계속 동의할지 골라 주세요. 동의하지 않으면 철회로 처리하고, 앱은 그대로 쓸 수 있어요.</string>
     <string name="reconsent_agree">동의해요</string>
     <string name="reconsent_decline">동의하지 않아요</string>
+    <string name="reconsent_checking">동의 문구를 확인하고 있어요</string>
 
     <!-- 가입·로그인 (US1, T096) -->
     <string name="signup_login_title">달리기를 배우러 왔어요</string>
