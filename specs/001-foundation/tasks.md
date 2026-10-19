@@ -117,7 +117,7 @@ Epic: S15P31E104-82
 
 ### 앱 뼈대 (designsystem·app)
 
-- [ ] T064 [P] Compose 테마·색·타이포·공통 버튼/다이얼로그를 만든다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/)
+- [x] T064 [P] Compose 테마·색·타이포·공통 버튼/다이얼로그를 만든다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/)
 - [ ] T065 [P] 시각 표시 포맷터 테스트를 쓴다: UTC `Instant`를 사용자 시간대 날짜·시각으로 표시, 기기 시간대를 바꾸면 표시만 바뀌고 저장된 `localDate`·`belongingWeek`는 그대로, 경과 시간·페이스 표기 (android/core/designsystem/src/test/kotlin/com/learnrun/core/designsystem/format/TimeFormatterTest.kt)
 - [ ] T066 시각 표시 포맷터(FR-022)를 만든다: 사용자 시간대로 날짜·시각·요일을 보여 주는 `TimeFormatter`와 경과 시간·페이스 표기. 모든 feature 화면이 이것을 쓴다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/format/TimeFormatter.kt)
 - [ ] T067 [P] 내비게이션·설정 뼈대 UI 테스트를 쓴다: 하단 탭 스테이지·나의 기록·설정 3개, 첫 유효 측정 전 잠긴 스테이지 홈, 설정 그룹 순서(계정→목표·달리기→알림→연결→권한·기록 안정성→개인정보·동의) (android/app/src/test/kotlin/com/learnrun/app/navigation/NavigationShellTest.kt)
