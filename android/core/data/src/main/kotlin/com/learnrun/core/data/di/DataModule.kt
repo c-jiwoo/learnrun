@@ -119,7 +119,17 @@ object DataModule {
         scheduler: SyncScheduler,
         restore: InitialRestore,
         credentials: GoogleCredentialAdapter,
-    ): AuthRepositoryImpl = AuthRepositoryImpl(api, tokenStore, databases, sync, scheduler, restore, credentials)
+    ): AuthRepositoryImpl =
+        AuthRepositoryImpl(
+            api,
+            tokenStore,
+            databases,
+            sync,
+            scheduler,
+            restore,
+            credentials,
+            CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        )
 }
 
 @Module

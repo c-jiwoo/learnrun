@@ -15,6 +15,7 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.AuthRepository
@@ -25,14 +26,35 @@ import com.learnrun.core.domain.port.Session
 import com.learnrun.core.domain.port.SignupInput
 import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.UnsyncedPolicy
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.util.UUID
+
+/** 초기 복원 진행 상태. 화면이 복원 중 표시를 할 때 쓴다. */
+sealed interface RestoreStatus {
+    data object Idle : RestoreStatus
+
+    data object Running : RestoreStatus
+
+    data object Done : RestoreStatus
+
+    data class Failed(
+        val error: DomainError,
+    ) : RestoreStatus
+}
 
 /**
  * 계정 저장소(T094, data-model 16절).
@@ -40,6 +62,7 @@ import java.util.UUID
  * - 로그아웃: UPLOAD_FIRST는 outbox를 다 올린 뒤에만 로그아웃하고, KEEP_LOCAL은 DB 파일을 남긴 채 잠근다.
  *   잠근 DB·outbox는 같은 계정으로 다시 로그인해야 열린다.
  * - 삭제 확정: 서버가 받아 준 뒤 그 계정 작업을 취소하고 DB 파일(기록·outbox)을 지운다.
+ * - 로그아웃·삭제가 끝나면 Credential Manager 상태를 지워 다음 로그인에서 다른 Google 계정을 고를 수 있게 한다.
  */
 class AuthRepositoryImpl(
     private val api: FoundationApi,
@@ -49,8 +72,16 @@ class AuthRepositoryImpl(
     private val scheduler: SyncScheduler,
     private val restore: InitialRestore,
     private val credentials: GoogleCredentialAdapter,
+    // 앱을 다시 열 때의 초기 복원을 돌리는 앱 수명 scope.
+    private val scope: CoroutineScope,
 ) : AuthRepository {
     private val mutex = Mutex()
+    private val restoreState = MutableStateFlow<RestoreStatus>(RestoreStatus.Idle)
+
+    @Volatile
+    private var restoreJob: Job? = null
+
+    val restoreStatus: StateFlow<RestoreStatus> = restoreState.asStateFlow()
 
     // 마지막으로 받은 Google token과 그 nonce를 발급한 challenge. 서버가 한 번 쓰면 버린다고 보고 로그인 시도마다 새로 받는다.
     @Volatile
@@ -95,7 +126,8 @@ class AuthRepositoryImpl(
     suspend fun consentDocuments(): DomainResult<List<ConsentDocumentDto>> = apiCall { api.getConsentDocuments() }
 
     /**
-     * 앱을 다시 열 때 저장된 세션의 계정 DB를 연다. 복원을 시작한 적이 없으면 초기 복원을 한다.
+     * 앱을 다시 열 때 저장된 세션의 계정 DB를 열고 바로 돌려준다. 네트워크를 기다리지 않는다.
+     * 초기 복원을 끝내지 못한 계정이면 [scope]에서 이어 받고 진행은 [restoreStatus]로 알린다.
      * 복원 실패는 세션을 끊지 않는다. 다음에 다시 열 때 이어 받는다.
      */
     suspend fun resumeSession(): Session? =
@@ -106,16 +138,51 @@ class AuthRepositoryImpl(
                 return@withLock null
             }
             databases.open(tokens.userId)
-            if (restore.needsRestore(tokens.userId)) restore.restore(tokens.userId, tokens.accountHint)
-            sync.requestSync(SyncReason.APP_FOREGROUND)
+            restoreJob = scope.launch { resumeRestore(tokens.userId, tokens.accountHint) }
             Session(tokens.userId, tokens.accountHint)
         }
+
+    private suspend fun resumeRestore(
+        userId: Id,
+        accountHint: String?,
+    ) {
+        mutex.withLock {
+            // 기다리는 사이 로그아웃·계정 전환이 있었으면 하지 않는다.
+            if (databases.currentUserId() != userId) return
+            if (restore.needsRestore(userId)) runRestore(userId, accountHint) else restoreState.value = RestoreStatus.Done
+        }
+        sync.requestSync(SyncReason.APP_FOREGROUND)
+    }
+
+    private suspend fun runRestore(
+        userId: Id,
+        accountHint: String?,
+    ) {
+        restoreState.value = RestoreStatus.Running
+        try {
+            restoreState.value =
+                when (val result = restore.restore(userId, accountHint)) {
+                    is DomainResult.Success -> RestoreStatus.Done
+                    is DomainResult.Failure -> RestoreStatus.Failed(result.error)
+                }
+        } catch (e: CancellationException) {
+            restoreState.value = RestoreStatus.Idle
+            throw e
+        }
+    }
+
+    // 로그인·로그아웃·삭제 전에 돌고 있는 복원을 멈춘다. 잠그거나 지울 DB에 쓰지 않게 한다.
+    private suspend fun stopRestore() {
+        restoreJob?.cancelAndJoin()
+        restoreJob = null
+    }
 
     override suspend fun signIn(
         credential: GoogleCredential,
         signup: SignupInput?,
-    ): DomainResult<Session> =
-        mutex.withLock {
+    ): DomainResult<Session> {
+        stopRestore()
+        return mutex.withLock {
             val challenge =
                 pending?.takeIf { it.idToken == credential.idToken }
                     ?: return@withLock validationFailure(ValidationCodes.REQUIRED, "challengeId")
@@ -147,15 +214,17 @@ class AuthRepositoryImpl(
             // 인증이 필요한 복원 요청보다 먼저 토큰을 둔다.
             tokenStore.save(StoredTokens(pair.accessToken, pair.refreshToken, session.userId, session.accountHint))
             databases.open(session.userId)
-            // 복원이 실패해도 로그인은 끝낸다. run cursor가 없으면 다음에 앱을 열 때 resumeSession이 다시 받는다.
-            restore.restore(session.userId, session.accountHint)
+            // 복원이 실패해도 로그인은 끝낸다. 마지막 쪽까지 못 받았으면 다음에 앱을 열 때 resumeSession이 이어 받는다.
+            runRestore(session.userId, session.accountHint)
             // 같은 계정으로 다시 로그인했으면 보관해 둔 outbox를 이어서 보낸다.
             sync.requestSync(SyncReason.LOGIN)
             DomainResult.Success(session)
         }
+    }
 
-    override suspend fun logout(policy: UnsyncedPolicy): DomainResult<Unit> =
-        mutex.withLock {
+    override suspend fun logout(policy: UnsyncedPolicy): DomainResult<Unit> {
+        stopRestore()
+        return mutex.withLock {
             val opened = databases.current.value
             if (opened != null && policy == UnsyncedPolicy.UPLOAD_FIRST) {
                 sync.syncFor(opened.userId)
@@ -170,8 +239,11 @@ class AuthRepositoryImpl(
             opened?.let { scheduler.cancel(it.userId) }
             databases.lock()
             tokenStore.clear()
+            restoreState.value = RestoreStatus.Idle
+            credentials.clearCredentialState()
             DomainResult.Success(Unit)
         }
+    }
 
     override suspend fun requestDeletion(): DomainResult<DeletionChallenge> =
         when (val result = apiCall { api.createDeletionChallenge() }) {
@@ -179,8 +251,9 @@ class AuthRepositoryImpl(
             is DomainResult.Success -> DomainResult.Success(result.value.toDomain())
         }
 
-    override suspend fun confirmDeletion(token: String): DomainResult<DeletionReceipt> =
-        mutex.withLock {
+    override suspend fun confirmDeletion(token: String): DomainResult<DeletionReceipt> {
+        stopRestore()
+        return mutex.withLock {
             val receipt =
                 when (val result = apiCall { api.deleteAccount(token) }) {
                     is DomainResult.Failure -> return@withLock result
@@ -193,8 +266,11 @@ class AuthRepositoryImpl(
                 databases.delete(it)
             }
             tokenStore.clear()
+            restoreState.value = RestoreStatus.Idle
+            credentials.clearCredentialState()
             DomainResult.Success(receipt)
         }
+    }
 
     private fun signInError(error: DomainError): DomainError {
         val consentMissing = error is DomainError.Validation && error.code == CONSENT_REQUIRED

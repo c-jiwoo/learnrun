@@ -61,8 +61,11 @@ import com.learnrun.core.domain.port.SignupInput
 import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -70,6 +73,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
@@ -106,6 +110,8 @@ class AuthRepositoryImplTest {
     private lateinit var runs: RunRepositoryImpl
     private lateinit var restore: InitialRestore
     private lateinit var auth: AuthRepositoryImpl
+    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var credentialClears = 0
 
     // Keystore는 Robolectric에서 돌지 않아 그대로 두는 cipher로 바꾼다.
     private val cipher =
@@ -144,12 +150,21 @@ class AuthRepositoryImplTest {
                 sync = sync,
                 scheduler = scheduler,
                 restore = restore,
-                credentials = GoogleCredentialAdapter { nonce -> GoogleIdTokenResult.Obtained("google-id-token:$nonce") },
+                credentials =
+                    object : GoogleCredentialAdapter {
+                        override suspend fun requestIdToken(nonce: String) = GoogleIdTokenResult.Obtained("google-id-token:$nonce")
+
+                        override suspend fun clearCredentialState() {
+                            credentialClears += 1
+                        }
+                    },
+                scope = backgroundScope,
             )
     }
 
     @After
     fun tearDown() {
+        backgroundScope.cancel()
         runBlocking {
             databases.lock()
             listOf(USER_A, USER_B).forEach { context.deleteDatabase(UserDatabaseProvider.fileName(it)) }
@@ -235,6 +250,7 @@ class AuthRepositoryImplTest {
             assertNull(tokenStore.read())
             assertNull(databases.current.value)
             assertNull(auth.observeSession().first())
+            assertEquals(1, credentialClears)
             // 다 올렸으므로 같은 계정으로 다시 열어도 outbox가 비어 있다.
             databases.open(USER_A)
             assertEquals(0, outboxCount())
@@ -254,6 +270,7 @@ class AuthRepositoryImplTest {
             assertEquals(USER_A, databases.currentUserId())
             assertEquals(pending, outboxCount())
             assertFalse("logout" in api.calls)
+            assertEquals(0, credentialClears)
         }
 
     @Test
@@ -298,6 +315,7 @@ class AuthRepositoryImplTest {
             assertNull(databases.current.value)
             assertFalse(dbFileExists(USER_A))
             assertNull(auth.observeSession().first())
+            assertEquals(1, credentialClears)
 
             databases.open(USER_A)
             assertEquals(0, outboxCount())
@@ -316,6 +334,7 @@ class AuthRepositoryImplTest {
             assertNotNull(tokenStore.read())
             assertTrue(outboxCount() > 0)
             assertTrue(scheduler.cancelled.isEmpty())
+            assertEquals(0, credentialClears)
         }
 
     @Test
@@ -365,6 +384,53 @@ class AuthRepositoryImplTest {
             restore.restore(USER_A, HINT_A)
             assertEquals(RunCompleted(RunFixtures.runId(2), CompletionOrigin.SYNC_RESTORE), events.last())
             assertEquals(3, events.size)
+        }
+
+    @Test
+    fun `run 복원이 2쪽에서 끊기면 완료로 보지 않고 다음 복원이 저장한 cursor부터 이어 받는다`() =
+        runTest {
+            api.runsByUser[USER_A.value] = listOf(completedRun(1), completedRun(2), completedRun(3))
+            api.failRunsAt = "2"
+
+            // 복원이 끊겨도 로그인은 끝난다.
+            assertTrue(signIn() is DomainResult.Success)
+            assertNotNull(runs.observe(RunFixtures.runId(2)).first())
+            assertNull(runs.observe(RunFixtures.runId(3)).first())
+            assertTrue(restore.needsRestore(USER_A))
+
+            api.failRunsAt = null
+            api.runCursors.clear()
+            assertTrue(restore.restore(USER_A, HINT_A) is DomainResult.Success)
+
+            assertEquals(listOf<String?>("2"), api.runCursors)
+            assertNotNull(runs.observe(RunFixtures.runId(3)).first())
+            assertFalse(restore.needsRestore(USER_A))
+        }
+
+    @Test
+    fun `앱을 다시 열 때 세션 확인은 초기 복원 네트워크 호출을 기다리지 않는다`(): Unit =
+        runBlocking {
+            api.runsByUser[USER_A.value] = listOf(completedRun(1), completedRun(2), completedRun(3))
+            api.failRunsAt = "2"
+            signIn()
+            // 앱 프로세스를 다시 띄운 상황. 토큰만 남아 있다.
+            databases.lock()
+            api.failRunsAt = null
+            val gate = CompletableDeferred<Unit>()
+            api.runsGate = gate
+
+            val session = withTimeout(5_000) { auth.resumeSession() }
+
+            assertEquals(Session(USER_A, HINT_A), session)
+            assertEquals(USER_A, databases.currentUserId())
+            withTimeout(5_000) { auth.restoreStatus.first { it == RestoreStatus.Running } }
+            assertNull(runs.observe(RunFixtures.runId(3)).first())
+
+            gate.complete(Unit)
+
+            assertEquals(RestoreStatus.Done, withTimeout(5_000) { auth.restoreStatus.first { it != RestoreStatus.Running } })
+            assertNotNull(runs.observe(RunFixtures.runId(3)).first())
+            assertFalse(restore.needsRestore(USER_A))
         }
 
     @Test
@@ -429,6 +495,12 @@ class AuthRepositoryImplTest {
         var signupRequired = false
         var offline = false
         var syncOffline = false
+
+        // 이 cursor로 run 페이지를 달라고 하면 네트워크 오류를 낸다.
+        var failRunsAt: String? = null
+
+        // 값이 있으면 run 페이지 응답을 이 값이 끝날 때까지 미룬다.
+        var runsGate: CompletableDeferred<Unit>? = null
         var lastSignIn: GoogleSignInDto? = null
         private var deletionToken: String? = null
 
@@ -521,15 +593,18 @@ class AuthRepositoryImplTest {
         override suspend fun listRuns(
             cursor: String?,
             limit: Int?,
-        ): Response<RunPageDto> =
-            call("listRuns") {
+        ): Response<RunPageDto> {
+            runsGate?.await()
+            return call("listRuns") {
                 runCursors += cursor
+                if (cursor != null && cursor == failRunsAt) throw IOException("offline")
                 val all = runsByUser[userId].orEmpty()
                 val from = cursor?.toInt() ?: 0
                 val page = all.drop(from).take(PAGE_SIZE)
                 val next = from + page.size
                 Response.success(RunPageDto(page, next.toString(), hasMore = next < all.size))
             }
+        }
 
         override suspend fun getFoundation(): Response<FoundationStateDto> =
             call("getFoundation") { Response.success(FoundationStateDto(2, RunFixtures.START, null)) }

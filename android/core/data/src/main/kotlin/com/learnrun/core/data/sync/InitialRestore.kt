@@ -27,7 +27,7 @@ import javax.inject.Inject
 /**
  * 로그인 뒤 서버 상태를 계정 DB로 받는다(T095, FR-003, quickstart 1-3).
  * 순서는 프로필 → 동의 → 기반 상태 → run이다. run은 `GET /me/runs`를 페이지 끝까지 받고 페이지마다 cursor를 같이 저장해,
- * 중간에 끊겨도 다음 복원이 저장한 cursor부터 이어 받는다.
+ * 중간에 끊겨도 다음 복원이 저장한 cursor부터 이어 받는다. 마지막 쪽까지 받으면 [SyncCursorEntity.STREAM_RUNS_RESTORED] 행을 남긴다.
  *
  * - 같은 계정으로 다시 로그인해 보관한 기록·outbox가 있으면(KEEP_LOCAL) 아직 안 보낸 쪽이 앞서 있으므로 그 항목은 덮어쓰지 않는다.
  *   병합은 변경분 수신(T115)이 맡는다.
@@ -64,13 +64,13 @@ class InitialRestore
             }
         }
 
-        /** 한 번도 run 복원을 시작하지 않은 계정인지. 앱을 다시 열 때 복원을 이어 할지 정한다. */
+        /** run 복원을 마지막 쪽까지 끝내지 못한 계정인지. 앱을 다시 열 때 복원을 이어 할지 정한다. */
         suspend fun needsRestore(userId: Id): Boolean {
             val db =
                 databases.current.value
                     ?.takeIf { it.userId == userId }
                     ?.database ?: return false
-            return db.syncCursorDao().get(userId.toString(), SyncCursorEntity.STREAM_RUNS) == null
+            return db.syncCursorDao().get(userId.toString(), SyncCursorEntity.STREAM_RUNS_RESTORED) == null
         }
 
         private suspend fun restoreProfile(
@@ -184,10 +184,13 @@ class InitialRestore
                         }
                     }
                 val newlyCompleted = mutableListOf<RunId>()
+                val last = !page.hasMore || page.items.isEmpty()
                 val committed =
                     db.transact {
                         page.items.forEach { dto -> if (storeRun(db, userId, dto, newlyCompleted)) stored += 1 }
                         cursors.upsert(SyncCursorEntity(userId.toString(), SyncCursorEntity.STREAM_RUNS, page.nextCursor, null))
+                        // 마지막 쪽을 저장한 트랜잭션에서만 완료로 표시한다. 중간에 끊기면 needsRestore가 계속 true다.
+                        if (last) cursors.upsert(SyncCursorEntity(userId.toString(), SyncCursorEntity.STREAM_RUNS_RESTORED, null, null))
                         DomainResult.Success(Unit)
                     }
                 if (committed is DomainResult.Failure) return committed
@@ -195,7 +198,7 @@ class InitialRestore
                 newlyCompleted.forEach { runs.notifyRestoredCompleted(it) }
                 completed += newlyCompleted
                 cursor = page.nextCursor
-                if (!page.hasMore || page.items.isEmpty()) break
+                if (last) break
             }
             return DomainResult.Success(Summary(stored, completed))
         }

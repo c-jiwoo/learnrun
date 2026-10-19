@@ -1,9 +1,11 @@
 package com.learnrun.core.data.auth
 
 import android.content.Context
+import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
@@ -34,6 +36,9 @@ sealed interface GoogleIdTokenResult {
  */
 fun interface GoogleCredentialAdapter {
     suspend fun requestIdToken(nonce: String): GoogleIdTokenResult
+
+    /** 로그아웃·삭제 뒤 부른다. 자동 선택으로 이전 계정이 바로 골라지지 않게 한다. 실패해도 로그아웃은 끝난 것으로 본다. */
+    suspend fun clearCredentialState() = Unit
 }
 
 /**
@@ -72,6 +77,15 @@ class CredentialManagerGoogleAdapter(
             GoogleIdTokenResult.Failed
         } catch (_: GoogleIdTokenParsingException) {
             GoogleIdTokenResult.Failed
+        }
+    }
+
+    override suspend fun clearCredentialState() {
+        val context = activity() ?: return
+        try {
+            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+        } catch (_: ClearCredentialException) {
+            // 지우지 못해도 다음 로그인에서 계정 선택이 한 번 자동으로 될 뿐이다.
         }
     }
 }
