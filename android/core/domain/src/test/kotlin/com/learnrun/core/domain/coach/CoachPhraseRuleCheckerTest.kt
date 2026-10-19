@@ -141,6 +141,18 @@ class CoachPhraseRuleCheckerTest {
         }
 
         @Test
+        fun `빈 금지 표현이 있으면 거절한다`() {
+            assertThrows<IllegalArgumentException> {
+                CoachRulesParser.parse(
+                    """
+                    {"version":"1","displayName":"코치","speechLevel":"HAEYO","maxSentencesPerUtterance":1,
+                    "maxSpeechDurationMs":3000,"textWarningLength":20,"forbiddenExpressions":["진단"," "],"safeStopPhrase":"멈추고 쉬어요"}
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        @Test
         fun `필드가 빠지거나 모르는 말투면 거절한다`() {
             assertThrows<IllegalArgumentException> { CoachRulesParser.parse("""{"version":"1"}""") }
             assertThrows<IllegalArgumentException> {
