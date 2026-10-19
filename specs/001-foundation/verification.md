@@ -1,0 +1,113 @@
+# 001 검증 결과 (T135)
+
+[quickstart.md](quickstart.md) 4절 시나리오(US1~US6)를 어디까지 확인했는지 적는다. 기준 시점은 2026-10-20 `dev`(P1·P2·US1~US6 머지)에 Phase 9 작업을 더한 상태다.
+
+이 환경에는 에뮬레이터·기기, Docker, 실제 Google OAuth client, 띄워 둔 서버가 없다. 그래서 `fakeDebug`·`serverDebug` 앱을 기기에서 직접 돌리는 확인은 하나도 못 했다. 아래 "확인"은 전부 자동 테스트(JVM 단위·Robolectric·embedded PostgreSQL 16)로 본 것이다.
+
+## 돌린 명령
+
+| 명령 | 결과 |
+| --- | --- |
+| `cd server && ./gradlew ktlintCheck test build --write-locks` | 통과. 테스트 159개 중 142개 통과, 17개 건너뜀(`FoundationContractTest` 8개·`FoundationSyncIntegrationTest` 9개, Testcontainers라 Docker 없어서 건너뜀), 실패 0 |
+| `cd android && ./gradlew :core:data:assembleFakeDebugAndroidTest :app:assembleFakeDebugAndroidTest ktlintCheck lint --write-locks` | 통과. androidTest APK 두 개 컴파일, ktlint·lint 위반 0 |
+| `cd android && ./gradlew build checkCoachPhrases :feature:foundation:assembleDebugAndroidTest` | 통과. JVM·Robolectric 테스트 583개 모두 통과(건너뜀 0). `checkCoachPhrases`는 "코치 규칙 1.0.0: 문구 0개, 실패 0건, 경고 0건" |
+
+`src/androidTest` 테스트(`SignupFlowTest`, `PermissionFlowScreenTest`, `BatteryGuideTest`, `LearnRunDatabaseMigrationTest`, `OfflineSyncLatencyTest`)는 컴파일만 했고 실행하지 않았다. Robolectric 테스트는 `@Config(sdk = [36])`로 돌렸다(아래 어긋난 점 참고).
+
+## 표 읽는 법
+
+- **확인**: 기대 결과의 핵심을 자동 테스트로 봤다.
+- **일부**: 규칙·상태 전이는 테스트로 봤지만 기기 화면, 실제 서버 연결, 시간 실측 같은 나머지는 못 봤다.
+- **미확인**: 확인할 환경이 없거나 담당 구현이 아직 없다.
+
+## US1 계정·복원
+
+| # | 결과 | 확인한 것 (근거) | 못 본 것 |
+| --- | --- | --- | --- |
+| 1-1 | 일부 | users·Profile·AI_FEEDBACK 동의를 같은 시각으로 함께 만듦(`SignupIntegrationTest`), TokenPair·accountHint 응답 형식(`AuthContractTest`), 가입 단계 진행(`SignupViewModelTest`), 가입 후 온보딩 자리로 이동(`SessionGateNavigationTest`) | 실제 Google 계정 선택, `serverDebug` 기기 실행, SC-001 2분 실측 |
+| 1-2 | 확인 | 만 14세 미만 422·`users`/`consent_records` 행 없음, 생년월일 원문이 DB·로그에 없음(`SignupIntegrationTest`, `LogRedactionTest`), 서버 거절 시 생년월일 단계로 돌아감(`SignupViewModelTest`) | 기기 화면 |
+| 1-3 | 일부 | 서버 응답과 Room 값 필드 단위 비교(`ConflictMergeAndRestoreTest`), 초기 복원·중단 뒤 이어 받기(`AuthRepositoryImplTest`), `GET /me/runs` cursor(`RunSyncContractTest`), fixture를 Room에 넣고 outbox 남김(`RoomFoundationSeedWriterTest`) | 앱 삭제·재설치, `serverDebug`와 실제 서버 왕복. `/me/foundation` 계약 테스트(`FoundationContractTest`)는 Docker가 없어 건너뜀 |
+| 1-4 | 일부 | 로그아웃 뒤 refresh·access 401(`SessionAndDeletionIntegrationTest`), 로그아웃 후 가입 화면(`SessionGateNavigationTest`), 로그아웃 확인(`AccountViewModelTest`) | 기기에서 개인 데이터가 화면에서 사라지는지 |
+| 1-5 | 일부 | `UPLOAD_FIRST`·`KEEP_LOCAL`, 보관 DB는 같은 계정 재로그인에서만 열림(`AuthRepositoryImplTest`, `OutboxDaoTest`), 선택지 표시(`AccountViewModelTest`), `OFFLINE_PENDING` 요약(`SampleInjectorSummaryTest`) | 기기에서 안내 문구·흐름 |
+| 1-6 | 확인 | `DELETION_PENDING`·`purgeAt=요청+30일`·모든 session 폐기, 같은 Google 계정 로그인·재가입 거절, 30일 뒤 삭제 job(`SessionAndDeletionIntegrationTest`), 두 번 확인(`AccountViewModelTest`), 로컬 기록·outbox 삭제(`AuthRepositoryImplTest`) | 기기 화면 |
+| 1-7 | 일부 | 네트워크 없으면 이유와 재시도(`SignupViewModelTest`), 로그인 전에 Offline으로 끝나고 계정 DB를 열지 않음(`AuthRepositoryImplTest`) | 실제 비행기 모드 |
+| 1-8 | 일부 | 가입 도중 종료 후 닉네임부터 다시 시작(`SignupViewModelTest`), 같은 subject 동시 가입은 계정 하나(`AuthAbuseIntegrationTest`) | 실제 강제 종료. `SignupFlowTest`는 컴파일만 함 |
+
+## US2·US3 권한·배터리
+
+API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없다. OS 권한 dialog와 설정 화면 왕복은 전부 미확인이고, 판단 로직만 Robolectric·단위 테스트로 봤다.
+
+| # | 결과 | 확인한 것 (근거) | 못 본 것 |
+| --- | --- | --- | --- |
+| 2-1 | 일부 | 설명 화면 → 위치 요청 흐름(`PermissionFlowViewModelTest`) | 화면 문구 표시. `PermissionFlowScreenTest`는 컴파일만 함 |
+| 2-2 | 일부 | 위치 허용 뒤 항상 허용 안내, API별 요청 권한(`PermissionFlowTest`, `PermissionsForTest`), API 28은 전경 위치만으로 `ALWAYS`(`AndroidPermissionStateProviderTest`) | OS 설정 이동 |
+| 2-3 | 일부 | 거절 안내·재요청·다음 단계 진행(`PermissionFlowViewModelTest`), 위치 NONE은 달리기 시작만 막음(`PermissionFlowTest`) | 기기 화면. 005 시작 화면 안내 카드는 005 담당 |
+| 2-4 | 일부 | 다시 묻지 않음이면 OS 설정으로 보냄, 복귀 시 재조회(`PermissionFlowTest`, `PermissionCanAskAgainTest`, `AndroidPermissionStateProviderTest`, `PermissionSettingsViewModelTest`) | 실제 OS 동작 |
+| 2-5 | 일부 | 동작 권한 거절은 달리기를 막지 않고 케이던스만 비움(`PermissionFlowTest`), `NO_CADENCE` fixture(`SampleRunGeneratorTest`) | 케이던스 미기록 안내 1회는 006 담당 |
+| 2-6 | 일부 | 알림 거절해도 배터리 안내로 감(`PermissionFlowViewModelTest`), API 32 이하 알림 단계 건너뜀(`PermissionFlowTest`, `AndroidPermissionStateProviderTest`) | 설정 화면 알림 불가 표시 |
+| 2-7 | 일부 | 일반·삼성 안내, 나중에 저장, 설정에서 다시 열림, 직접 제외 요청 intent 안 씀(`BatteryGuideViewModelTest`, `BatterySettingsLauncherTest`) | 실제 삼성 기기. `BatteryGuideTest`는 컴파일만 함 |
+| 2-8 | 일부 | 달리는 중 회수 이벤트 한 번, 프로세스가 죽은 사이 회수도 알림(`AndroidPermissionStateProviderTest`), `PERMISSION_REVOKED` fixture의 종료 사유(`SampleRunGeneratorTest`) | 006 연결 |
+
+## US4 공통 데이터·동기화
+
+| # | 결과 | 확인한 것 (근거) | 못 본 것 |
+| --- | --- | --- | --- |
+| 4-1 | 확인 | 스테이지 화면과 설정이 같은 `observe` 값을 읽음(`SharedSampleConsistencyTest`), 프로필 저장(`ProfileRepositoryImplTest`) | 004 stage 화면 자체 |
+| 4-2 | 확인 | 같은 seed·clock·owner면 같은 bundle, 004·009·011이 읽는 값이 하나(`SampleRunGeneratorTest`, `SharedSampleConsistencyTest`) | - |
+| 4-3 | 일부 | outbox 유지, 죽은 프로세스의 SYNCING 복구, backoff 재예약(`SyncCoordinatorTest`, `OutboxDaoTest`). SC-006 측정 테스트 `OfflineSyncLatencyTest`를 작성했다 | `OfflineSyncLatencyTest` 실행(기기 필요). 5분 실측은 아직 없음. Doze·강제 중지 지연도 미측정 |
+| 4-4 | 일부 | 다른 기기에서 완료된 run을 받으면 `SYNC_RESTORE` 한 번(`ConflictMergeAndRestoreTest`), cursor 증분 수신(`RunSyncContractTest`) | 기기 두 대 |
+| 4-5 | 확인 | 시작 시각이 같아도 두 run 보존, 같은 mutationId는 원래 ack·다른 body 409(`RunSyncIntegrationTest`, `SyncLedgerEmbeddedPostgresTest`, `FakeFoundationApiTest`), fixture(`SampleRunGeneratorTest`) | - |
+| 4-6 | 확인 | `TIMEZONE_CHANGED`·`WEEK_BOUNDARY`·`LADDER_REPLACED`를 다시 열어도 재계산 없음(`ConflictMergeAndRestoreTest`), 달력 소속 불변(`CalendarAndTransitionTest`, `TimeFormatterTest`), 시작 snapshot 수정 409·확정 판정 덮어쓰기 거절(`RunSyncIntegrationTest`) | 기기 시간대 실제 변경 |
+| 4-7 | 확인 | Key Entities에 없는 필드는 400(`RunSyncContractTest`, `RunPayloadValidatorTest`) | - |
+
+## US5 동의
+
+가입 동의(5-1~5-3)는 US1에서 함께 다뤘다. 설정의 철회·재동의(5-4~5-6)는 US5 머지 뒤 서버 embedded PostgreSQL 테스트와 Android Robolectric·ViewModel 테스트로 봤고, 재동의·설정 동의 화면 기기 테스트(`ConsentSettingsTest`)는 컴파일만 했다.
+
+| # | 결과 | 확인한 것 (근거) | 못 본 것 |
+| --- | --- | --- | --- |
+| 5-1 | 일부 | 두 동의를 따로 보냄(`SignupViewModelTest`) | 보내지 않는 항목 설명이 화면에 보이는지. `SignupFlowTest`는 컴파일만 함 |
+| 5-2 | 확인 | AI 동의 없으면 계정 미생성(`SignupIntegrationTest`), 다시 동의·가입 취소(`SignupViewModelTest`), AI 동의 없는 가입 입력은 서버에 안 보냄(`AuthRepositoryImplTest`) | - |
+| 5-3 | 일부 | AI만 동의하면 동의 행 하나(`SignupIntegrationTest`) | 이후 run의 `trainingConsentId=null`. run 시작은 006 담당 |
+| 5-4 | 일부 | 철회 `withdrawnAt`·`ConsentWithdrawn` 1회(`ConsentHistoryIntegrationTest`), `CONSENT_WITHDRAWN` 재생에서 철회 뒤 run 전송 불허·이전 run 참조 불변(`ConsentEnforcementTest`), offline 철회 즉시 차단(`ConsentRepositoryImplTest`) | 설정 화면에서 철회하는 기기 흐름, 피드백 유지·provider 호출 0회는 010 |
+| 5-5 | 확인 | 재동의는 새 id·새 run만 참조·소급 없음(`ConsentEnforcementTest` `RECONSENTED`), run 시작 때 동의 id 복사(`ConsentRepositoryImplTest`) | - |
+| 5-6 | 일부 | 새 문구 발효 시 `RECONSENT_REQUIRED`(`ConsentHistoryIntegrationTest`·`ConsentRepositoryImplTest`), 재동의 화면 동의·거절과 거절해도 진행(`ConsentViewModelTest`), 옛 버전 409(`ConsentContractTest`·`FakeFoundationApiTest`) | 앱 재실행 시 재동의 화면이 실제 기기에서 뜨는지(`ConsentSettingsTest` 컴파일만) |
+| 5-7 | 미확인 | - | 010 담당 |
+
+## US6 코치 규칙
+
+| # | 결과 | 확인한 것 (근거) | 못 본 것 |
+| --- | --- | --- | --- |
+| 6-1 | 일부 | `checkCoachPhrases` 통과(phone·watch·server 사본 version·hash 일치), 서버 사본 일치(`CoachRulesTest`), 검사 규칙(`CoachPhraseRuleCheckerTest`) | 등록된 `PhraseSource`가 아직 0개라 실제 문구 검사는 한 건도 없음. 006·008·010·012가 등록한 뒤 다시 돌려야 함 |
+| 6-2 | 확인 | `HIGH_HEART_RATE` 음성 기록은 안전 문구만, 질환명·원인 단정 없음(`CoachSafetyPhraseTest`) | - |
+| 6-3 | 일부 | `checkSpeech` 3초 초과 실패 규칙(`CoachPhraseRuleCheckerTest`, 측정값 주입) | 실제 TTS 실측(기기 필요) |
+
+## Phase 9 추가 검사
+
+| task | 결과 | 내용 |
+| --- | --- | --- |
+| T132 | 확인 | `LogRedactionTest`: embedded PostgreSQL 16에서 가입·로그인·refresh·run 동기화·실패 요청을 돌리고 root를 DEBUG로 내린 상태에서 logback 출력과 public schema 전체 행을 훑었다. token·Google ID token·nonce·생년월일 원문·좌표가 없고, 좌표는 `runs.tracking`에만 있고, `accountHint`는 `users.account_hint` 16자로만 남는다. 이 테스트에서 소수 3자리 좌표 쌍(`37.5665, 126.978`)이 로그에서 안 지워지는 걸 찾아 `LogRedactor`를 고쳤다 |
+| T133 | 컴파일만 | `LearnRunDatabaseMigrationTest`: schema 1 JSON으로 DB를 만들고 앱 builder로 열어 Room 검증을 거친다. version을 올릴 때 쓸 자리를 주석으로 둠 |
+| T134 | 컴파일만 | `OfflineSyncLatencyTest`: 오프라인에서 run 3개를 끝내며 바로 보내기를 실패시켜 RETRY·backoff를 만들고, 앱 재실행을 흉내 낸 뒤 연결 복구부터 SYNCED까지를 실제 시계로 잰다. 서버 유실 0도 확인한다. Doze·강제 중지 측정 방법은 파일 주석에 적음 |
+
+## 어긋난 점
+
+- **accountHint 원천 값**: T089는 "계정 생성 때 `accountHint` 원천 무작위 값 저장"인데, 구현은 원천 값을 저장하지 않고 SHA-256 앞 16자만 `users.account_hint`에 둔다(US1에서 정함, data-model 1절과 맞음). T132 검사도 이 기준이다. tasks.md T089 문구를 고쳐야 한다.
+- **오류 코드가 openapi에 없음**: `AGE_RESTRICTED`, `GOOGLE_TOKEN_INVALID`, `RATE_LIMITED`, `INVALID_TRANSITION`과 `details.reason`(`START_IMMUTABLE`, `JUDGEMENT_FINALIZED`, `PROMOTION_FINAL` 등)은 서버가 쓰지만 openapi.yaml에는 `SIGNUP_REQUIRED`, `RESERVATION_REQUIRED` 정도만 적혀 있다.
+- **삭제 대기 계정 오류 코드 두 개**: JWT 필터는 403 `ACCOUNT_BLOCKED`, 로그인은 403 `ACCOUNT_DELETION_PENDING`을 준다. 하나로 맞출지 정해야 한다.
+- **android-interfaces.md와 다른 port**: `PermissionStateProvider.requestNext(progress)`·`locationRevocations`·`onActionResult`, `ConsentRepository.observeDocuments`·`refreshDocuments`, 단발 명령을 `DomainResult`로 감싼 것, `SyncPhase.ACCOUNT_BLOCKED`가 문서에 없다.
+- **phraseKey 등록 위치**: 006·007·008 문서는 phraseKey를 coach-rules.json에 넣는다고 쓰지만, 실제로는 `PhraseSource`로 등록하는 걸로 정했다.
+- **009 시그니처**: `ReportResult`·`JudgementEngine` 시그니처가 009 문서와 다르다.
+- **동의 id**: `ConsentCreate`에 client id가 없어 서버가 id를 새로 준다. 앱은 ack로 받은 id로 로컬 id와 아직 안 보낸 run start의 참조를 바꾼다.
+- **quickstart `./gradlew flywayInfo`**: 서버에 Flyway Gradle plugin이 없어 동작하지 않는다. migration은 앱 기동 때 적용된다.
+- **Robolectric SDK**: Robolectric 4.17이 SDK 37을 지원하지 않아 Robolectric 테스트는 sdk 36으로 돈다(compileSdk·targetSdk는 37).
+- **CI**: GitLab 프로젝트에 runner가 0개라 CI 파이프라인은 한 번도 돌지 않았다. 위 결과는 전부 로컬 실행이다.
+- **SC-006과 backoff**: 오프라인이 길면 즉시 전송이 계속 실패해 `attempts`가 쌓인다. 두 가지로 연결 복구 뒤 5분을 지킨다. (1) `ConnectivitySyncTrigger`가 기본 네트워크가 인터넷 검증을 마칠 때 연결 하나당 한 번 `CONNECTIVITY_RESTORED`를 요청하고, 이 이유와 `MANUAL`일 때만 네트워크 오류(`RETRY:OFFLINE`) 행의 backoff를 건너뛴다. (2) 네트워크 오류 backoff는 최대 4분(jitter로 2~4분)까지만 늘려, callback을 못 받아도(프로세스가 없을 때 등) 예약 작업이 연결 뒤 4분 안에 돈다. 서버 응답(429·5xx, Retry-After)으로 생긴 대기는 연결 복구에도 지키고 최대 1시간 상한도 그대로다. 연결된 채 Timeout이 반복되면 트리거가 다시 오지 않으므로 15초~4분 backoff를 지킨다(`SyncCoordinatorTest`, `ConnectivitySyncTriggerTest`). `OfflineSyncLatencyTest`는 오프라인 중 실패를 여러 번 쌓은 뒤 잰다. Doze·강제 중지에서는 WorkManager가 늦게 돌아 5분을 넘길 수 있다(따로 측정).
+
+## 남은 확인
+
+- 에뮬레이터(API 28·33·34)에서 `connectedFakeDebugAndroidTest`(feature·core:data·app) 실행
+- Docker로 Testcontainers 테스트(`FoundationContractTest`, `FoundationSyncIntegrationTest`) 실행
+- Google OAuth client를 받아 `serverDebug`로 1-1·1-3·1-6 실제 왕복
+- `OfflineSyncLatencyTest` 실행과 Doze·강제 중지 지연 기록
+- 5-4·5-6의 기기 화면 흐름(`ConsentSettingsTest`)

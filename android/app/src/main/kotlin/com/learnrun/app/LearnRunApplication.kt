@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.learnrun.core.data.auth.ForegroundActivityTracker
+import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -19,9 +20,14 @@ class LearnRunApplication :
     @Inject
     lateinit var activityTracker: ForegroundActivityTracker
 
+    // 연결이 돌아오면 네트워크 오류 backoff를 기다리지 않고 바로 보낸다(SC-006).
+    @Inject
+    lateinit var connectivitySyncTrigger: ConnectivitySyncTrigger
+
     override fun onCreate() {
         super.onCreate()
         activityTracker.install(this)
+        connectivitySyncTrigger.install()
     }
 
     override val workManagerConfiguration: Configuration

@@ -98,4 +98,12 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
+
+    // SC-006 측정(OfflineSyncLatencyTest). core:data가 implementation으로 둔 Room·Retrofit·coroutines 타입을 테스트가 직접 쓴다.
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.work.testing)
+    androidTestImplementation(libs.room.runtime)
+    androidTestImplementation(libs.retrofit)
+    androidTestImplementation(libs.kotlinx.coroutines.android)
 }

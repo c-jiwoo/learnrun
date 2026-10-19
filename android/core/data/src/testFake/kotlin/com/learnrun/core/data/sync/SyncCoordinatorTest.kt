@@ -383,6 +383,79 @@ class SyncCoordinatorTest {
             assertTrue(account.outbox().isEmpty())
         }
 
+    // SC-006: 연결 복구 뒤 5분 안에 반영
+
+    @Test
+    fun `연결 복구 트리거는 쌓인 네트워크 오류 backoff를 기다리지 않고 바로 보낸다`() =
+        runTest {
+            finishedRun()
+            // 오프라인이 길어 즉시 전송이 여러 번 실패한 상태.
+            val dao = account.db.outboxDao()
+            dao.listAll().forEach {
+                dao.updateState(it.mutationId, SyncState.RETRY, 12, clock.now().plus(Duration.ofHours(1)), "RETRY:OFFLINE")
+            }
+            val coordinator = coordinator()
+
+            coordinator.syncNow(SyncReason.APP_FOREGROUND)
+            assertTrue(api.calls.isEmpty())
+
+            coordinator.syncNow(SyncReason.CONNECTIVITY_RESTORED)
+
+            assertEquals(listOf("syncRuns"), api.calls)
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(SyncState.SYNCED, storedRun().syncState)
+        }
+
+    @Test
+    fun `429 Retry-After는 연결 복구 트리거에도 지킨다`() =
+        runTest {
+            finishedRun()
+            fake.failNext(
+                FakeFoundationApi.Endpoint.SYNC_RUNS,
+                FakeFoundationApi.Failure.Http(429, "RATE_LIMITED", retryAfter = Duration.ofSeconds(300)),
+            )
+            val coordinator = coordinator()
+            coordinator.syncNow()
+            api.calls.clear()
+
+            coordinator.syncNow(SyncReason.CONNECTIVITY_RESTORED)
+            assertTrue(api.calls.isEmpty())
+
+            clock.advance(Duration.ofSeconds(301))
+            coordinator.syncNow(SyncReason.CONNECTIVITY_RESTORED)
+
+            assertEquals(listOf("syncRuns"), api.calls)
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test
+    fun `연결된 상태에서 Timeout이 반복돼도 지연 없이 다시 보내지 않고 대기는 SC-006 안으로 묶는다`() =
+        runTest {
+            finishedRun()
+            val coordinator = coordinator()
+            repeat(12) { attempt ->
+                fake.failNext(FakeFoundationApi.Endpoint.SYNC_RUNS, FakeFoundationApi.Failure.Timeout)
+                scheduler.delays.clear()
+                api.calls.clear()
+
+                coordinator.syncNow(SyncReason.APP_FOREGROUND)
+                assertEquals(listOf("syncRuns"), api.calls)
+                val rows = account.outbox()
+                assertTrue(rows.all { it.state == SyncState.RETRY && it.attempts == attempt + 1 })
+                val wait = Duration.between(clock.now(), rows.maxOf { it.nextAttemptAt!! })
+                assertTrue("대기 $wait", wait >= Duration.ofSeconds(15) && wait <= SyncBackoff.OFFLINE_MAX)
+                assertTrue(scheduler.delays.last() >= Duration.ofSeconds(15))
+
+                // 대기가 남아 있으면 자동 트리거(예약 작업 재실행 등)는 보내지 않는다.
+                api.calls.clear()
+                coordinator.syncNow(SyncReason.APP_FOREGROUND)
+                coordinator.syncFor(account.userId)
+                assertTrue(api.calls.isEmpty())
+
+                clock.advance(wait)
+            }
+        }
+
     @Test
     fun `Retry-After는 초와 HTTP date를 모두 읽는다`() {
         // HTTP date는 초 단위다.

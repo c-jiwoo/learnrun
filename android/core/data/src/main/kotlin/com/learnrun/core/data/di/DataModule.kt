@@ -13,6 +13,7 @@ import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
+import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.OutboxWriter
@@ -136,6 +137,14 @@ object DataModule {
             restoredRuns = RestoredRunListener(runs::notifyRestoredCompleted),
             consentDocuments = consentDocuments,
         )
+
+    // app의 Application이 install해야 연결 복구 때 바로 보낸다(SC-006).
+    @Provides
+    @Singleton
+    fun connectivitySyncTrigger(
+        @ApplicationContext context: Context,
+        sync: SyncCoordinator,
+    ): ConnectivitySyncTrigger = ConnectivitySyncTrigger(context, sync)
 
     // app의 Application이 install해야 Credential Manager가 지금 보이는 Activity로 계정 선택을 띄운다.
     @Provides

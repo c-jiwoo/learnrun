@@ -38,6 +38,14 @@ class LogRedactorTest {
     }
 
     @Test
+    fun `소수 3자리 좌표 쌍도 지우고 이미 가린 값은 다시 가리지 않는다`() {
+        val redacted = LogRedactor.redact("at 37.5665, 126.978 refreshToken=$jwt")
+
+        listOf("37.5665", "126.978", jwt).forEach { assertFalse(it in redacted, "$it 이 남았다: $redacted") }
+        assertFalse("[REDACTED]]" in redacted, redacted)
+    }
+
+    @Test
     fun `민감하지 않은 값은 그대로 둔다`() {
         val text = "runId=0b7c sync revision=3 distanceMeters=5000.0 pace=390"
 
