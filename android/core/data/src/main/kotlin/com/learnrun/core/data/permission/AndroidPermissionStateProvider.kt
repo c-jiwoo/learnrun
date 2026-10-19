@@ -24,12 +24,13 @@ import com.learnrun.core.domain.permission.PermissionFlow
 import com.learnrun.core.domain.permission.PermissionFlowProgress
 import com.learnrun.core.domain.port.PermissionStateProvider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -49,15 +50,17 @@ class AndroidPermissionStateProvider(
     private val databases: UserDatabaseProvider,
     private val clock: Clock,
     private val scope: CoroutineScope,
-    private val deviceId: Id = deviceId(context),
+    deviceId: Id? = null,
 ) : PermissionStateProvider {
     private val appContext = context.applicationContext
     private val mutex = Mutex()
     private val state = MutableStateFlow<PermissionState?>(null)
 
+    // SharedPreferences 첫 읽기가 주 스레드에서 돌지 않게 scope(Default)에서 처음 쓸 때 읽는다.
+    private val deviceId = scope.async(start = CoroutineStart.LAZY) { deviceId ?: Companion.deviceId(appContext) }
+
     // 달리는 중에 받을 사람이 없으면 버린다. 006은 달리기 동안만 구독한다.
     private val revocations = MutableSharedFlow<LocationRevocation>(extraBufferCapacity = 8)
-    private var progress = PermissionFlowProgress()
 
     /** 앱 복귀와 OS 설정에서 돌아올 때 다시 읽는다. 둘 다 Activity resume으로 들어온다. */
     fun refreshOnResume(application: Application) {
@@ -92,49 +95,57 @@ class AndroidPermissionStateProvider(
 
     override fun locationRevocations(): Flow<LocationRevocation> = revocations.asSharedFlow()
 
-    override suspend fun refresh(): PermissionState =
-        mutex.withLock {
-            // 프로세스가 죽은 사이 회수됐을 수 있어 메모리 값이 없으면 저장된 값과 비교한다.
-            val stored = readStored()
-            val previous = state.value ?: stored
-            val location = location()
-            val activityApplicable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-            val notificationApplicable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-            val next =
-                PermissionState(
-                    deviceId = deviceId,
-                    location = location,
-                    activity = activity(),
-                    notification = notification(),
-                    // 배터리 안내 여부는 US3가 DB에 쓰므로 저장값을 먼저 본다.
-                    batteryGuideSeen = stored?.batteryGuideSeen ?: previous?.batteryGuideSeen ?: false,
-                    locationCanRequest = location != LocationPermission.NONE || previous?.locationCanRequest ?: true,
-                    activityApplicable = activityApplicable,
-                    notificationApplicable = notificationApplicable,
-                    observedAt = clock.now(),
-                )
-            save(next)
-            state.value = next
-            if (previous != null && next.location < previous.location) {
-                revocations.tryEmit(LocationRevocation(previous.location, next.location, next.observedAt))
-            }
-            next
-        }
+    override suspend fun refresh(): PermissionState = mutex.withLock { refreshLocked() }
 
-    override suspend fun requestNext(): PermissionAction? = PermissionFlow.next(refresh(), progress)
+    private suspend fun refreshLocked(): PermissionState {
+        val current = state.value
+        // 프로세스가 죽은 사이 회수됐을 수 있어 메모리 값이 없으면 저장된 값과 비교한다.
+        val previous = current ?: readStored()
+        val location = location()
+        val observed =
+            PermissionState(
+                deviceId = deviceId.await(),
+                location = location,
+                activity = activity(),
+                notification = notification(),
+                // DB에 쓸 때는 이 값을 쓰지 않는다. 저장된 값이 있으면 아래 save 결과로 바뀐다.
+                batteryGuideSeen = previous?.batteryGuideSeen ?: false,
+                // 저장된 false는 믿지 않는다. 앱이 꺼진 사이 설정에서 "매번 묻기"로 바꿨을 수 있어 다음 요청 결과로 다시 정한다(FR-010).
+                locationCanRequest = location != LocationPermission.NONE || current?.locationCanRequest ?: true,
+                activityApplicable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+                notificationApplicable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                observedAt = clock.now(),
+            )
+        val next = save(observed) ?: observed
+        state.value = next
+        if (previous != null && next.location < previous.location) {
+            revocations.tryEmit(LocationRevocation(previous.location, next.location, next.observedAt))
+        }
+        return next
+    }
+
+    override suspend fun requestNext(progress: PermissionFlowProgress): PermissionAction? = PermissionFlow.next(refresh(), progress)
 
     override suspend fun onActionResult(
         action: PermissionAction,
         canAskAgain: Boolean?,
-    ): PermissionState {
+    ): PermissionState =
         mutex.withLock {
-            progress = progress.after(action)
-            if (action == PermissionAction.RequestForegroundLocation && canAskAgain != null) {
-                state.value = (state.value ?: readStored())?.copy(locationCanRequest = canAskAgain)
+            val canRequest =
+                when (action) {
+                    PermissionAction.RequestForegroundLocation -> canAskAgain
+
+                    // 설정에서 "매번 묻기"로 바꿨을 수 있다. 실제로 막혔는지는 다음 요청 결과로 다시 정한다.
+                    PermissionAction.OpenAppSettings -> true
+
+                    else -> null
+                }
+            if (canRequest != null) {
+                val base = state.value ?: refreshLocked()
+                state.value = base.copy(locationCanRequest = canRequest)
             }
+            refreshLocked()
         }
-        return refresh()
-    }
 
     override fun openSettings(): PermissionAction = PermissionAction.OpenAppSettings
 
@@ -173,8 +184,7 @@ class AndroidPermissionStateProvider(
             databases
                 .currentOrNull()
                 ?.permissionStateDao()
-                ?.observe(deviceId.toString())
-                ?.first()
+                ?.get(deviceId.await().toString())
                 ?.toDomain()
         } catch (_: SQLiteException) {
             null
@@ -183,15 +193,21 @@ class AndroidPermissionStateProvider(
             null
         }
 
-    private suspend fun save(state: PermissionState) {
+    /** 권한 열만 쓰고 저장된 행을 돌려준다. DB가 없거나 실패하면 null. */
+    private suspend fun save(state: PermissionState): PermissionState? =
         try {
-            databases.currentOrNull()?.permissionStateDao()?.upsert(state.toEntity())
+            databases
+                .currentOrNull()
+                ?.permissionStateDao()
+                ?.saveObserved(state.toEntity())
+                ?.toDomain()
         } catch (_: SQLiteException) {
             // OS가 원본이라 저장에 실패해도 다음 refresh에서 다시 쓴다.
+            null
         } catch (_: IllegalStateException) {
             // 쓰는 사이 로그아웃으로 DB가 닫혔다. 다음 계정 DB에는 다음 refresh가 쓴다.
+            null
         }
-    }
 
     companion object {
         private const val PREFS = "learnrun_device"

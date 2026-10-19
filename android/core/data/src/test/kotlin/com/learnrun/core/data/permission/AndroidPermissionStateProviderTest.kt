@@ -7,11 +7,13 @@ import app.cash.turbine.test
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.LocationPermission
 import com.learnrun.core.domain.model.LocationRevocation
 import com.learnrun.core.domain.model.PermissionAction
+import com.learnrun.core.domain.permission.PermissionFlowProgress
 import com.learnrun.core.fixtures.fake.FixedClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -31,6 +33,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 
 // T100. OS 권한은 Robolectric shadow로 바꾼다. SDK 버전은 테스트마다 @Config로 고른다.
@@ -190,20 +194,89 @@ class AndroidPermissionStateProviderTest {
     fun `요청 흐름은 OS 상태를 다시 읽고 다음 action을 정한다`() =
         runTest {
             val provider = provider(backgroundScope)
-            assertEquals(PermissionAction.RequestForegroundLocation, provider.requestNext())
+            var progress = PermissionFlowProgress()
+            assertEquals(PermissionAction.RequestForegroundLocation, provider.requestNext(progress))
 
             grant(FINE)
             provider.onActionResult(PermissionAction.RequestForegroundLocation)
-            assertEquals(PermissionAction.ExplainBackgroundLocation, provider.requestNext())
+            progress = progress.after(PermissionAction.RequestForegroundLocation)
+            assertEquals(PermissionAction.ExplainBackgroundLocation, provider.requestNext(progress))
 
             // 백그라운드 위치를 건너뛰어도 다음 단계로 간다.
             provider.onActionResult(PermissionAction.ExplainBackgroundLocation)
-            assertEquals(PermissionAction.RequestActivity, provider.requestNext())
+            progress = progress.after(PermissionAction.ExplainBackgroundLocation)
+            assertEquals(PermissionAction.RequestActivity, provider.requestNext(progress))
             provider.onActionResult(PermissionAction.RequestActivity, canAskAgain = true)
-            assertEquals(PermissionAction.RequestNotification, provider.requestNext())
+            progress = progress.after(PermissionAction.RequestActivity)
+            assertEquals(PermissionAction.RequestNotification, provider.requestNext(progress))
             provider.onActionResult(PermissionAction.RequestNotification, canAskAgain = true)
-            assertEquals(PermissionAction.ShowBatteryGuide, provider.requestNext())
+            progress = progress.after(PermissionAction.RequestNotification)
+            assertEquals(PermissionAction.ShowBatteryGuide, provider.requestNext(progress))
             assertEquals(PermissionAction.OpenAppSettings, provider.openSettings())
+        }
+
+    @Test
+    fun `진행 상태는 호출하는 쪽이 넘기고 provider는 기억하지 않는다`() =
+        runTest {
+            val provider = provider(backgroundScope)
+            grant(FINE, BACKGROUND)
+            provider.onActionResult(PermissionAction.RequestActivity, canAskAgain = true)
+
+            // 앞 흐름에서 동작 권한을 거절했어도 새 흐름은 처음부터 다시 정한다.
+            assertEquals(PermissionAction.RequestActivity, provider.requestNext())
+            val asked = PermissionFlowProgress().after(PermissionAction.RequestActivity)
+            assertEquals(PermissionAction.RequestNotification, provider.requestNext(asked))
+        }
+
+    @Test
+    fun `refresh 도중 배터리 안내 여부가 저장돼도 덮어쓰지 않는다`() =
+        runTest {
+            val racing = RacingClock(clock)
+            val provider =
+                AndroidPermissionStateProvider(
+                    context = application,
+                    databases = account.databases,
+                    clock = racing,
+                    scope = backgroundScope,
+                    deviceId = DEVICE_ID,
+                )
+            provider.refresh()
+            assertFalse(stored()!!.batteryGuideSeen)
+
+            // refresh가 저장된 행을 읽은 뒤 쓰기 전에 US3가 배터리 안내 여부를 쓴다.
+            racing.onNow = {
+                account.db.openHelper.writableDatabase
+                    .execSQL("UPDATE permission_states SET battery_guide_seen = 1")
+            }
+            grant(FINE)
+            val state = provider.refresh()
+
+            assertTrue(stored()!!.batteryGuideSeen)
+            assertEquals(LocationPermission.WHILE_IN_USE, stored()!!.location)
+            assertTrue(state.batteryGuideSeen)
+        }
+
+    @Test
+    fun `다시 묻지 않음 뒤 설정에서 돌아오면 거절 상태여도 다시 요청할 수 있다고 본다`() =
+        runTest {
+            val provider = provider(backgroundScope)
+            assertFalse(provider.onActionResult(PermissionAction.RequestForegroundLocation, canAskAgain = false).locationCanRequest)
+
+            // 설정에서 "매번 묻기"로 바꿨을 수 있다. 실제로 막혔는지는 다음 요청 결과로 다시 정한다.
+            val returned = provider.onActionResult(PermissionAction.OpenAppSettings)
+            assertEquals(LocationPermission.NONE, returned.location)
+            assertTrue(returned.locationCanRequest)
+            assertEquals(PermissionAction.RequestForegroundLocation, provider.requestNextLocationRetry())
+        }
+
+    @Test
+    fun `앱을 다시 켜면 저장된 다시 묻지 않음 값을 믿지 않는다`() =
+        runTest {
+            provider(backgroundScope).onActionResult(PermissionAction.RequestForegroundLocation, canAskAgain = false)
+            assertFalse(stored()!!.locationCanRequest)
+
+            val restarted = provider(backgroundScope)
+            assertTrue(restarted.refresh().locationCanRequest)
         }
 
     @Test
@@ -220,6 +293,20 @@ class AndroidPermissionStateProviderTest {
     private suspend fun AndroidPermissionStateProvider.requestNextLocationRetry(): PermissionAction =
         com.learnrun.core.domain.permission.PermissionFlow
             .retryLocation(refresh())
+
+    private class RacingClock(
+        private val base: FixedClock,
+    ) : Clock {
+        var onNow: (() -> Unit)? = null
+
+        override fun now(): Instant {
+            onNow?.invoke()
+            onNow = null
+            return base.now()
+        }
+
+        override fun zoneId(): ZoneId = base.zoneId()
+    }
 
     companion object {
         private val DEVICE_ID = Id(UUID.fromString("22222222-2222-4222-8222-222222222222"))
