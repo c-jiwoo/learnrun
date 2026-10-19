@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.learnrun.core.domain.model.Id
@@ -12,8 +13,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.UnrecoverableKeyException
 import java.util.UUID
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -30,7 +34,11 @@ data class StoredTokens(
     override fun toString(): String = "StoredTokens(accessToken=***, refreshToken=***, userId=$userId, accountHint=$accountHint)"
 }
 
-/** 토큰 암호화부. 운영은 [KeystoreTokenCipher], Robolectric 테스트는 가짜 구현을 쓴다. */
+/**
+ * 토큰 암호화부. 운영은 [KeystoreTokenCipher], Robolectric 테스트는 가짜 구현을 쓴다.
+ * 다시 풀 수 없는 경우는 [KeyPermanentlyInvalidatedException]·[UnrecoverableKeyException]·[AEADBadTagException]·
+ * [TokenKeyMissingException]으로 던진다. 그 밖의 예외는 일시 오류로 본다.
+ */
 interface TokenCipher {
     fun encrypt(plain: ByteArray): ByteArray
 
@@ -39,7 +47,8 @@ interface TokenCipher {
 
 /**
  * 토큰 보관소(plan Storage). 토큰은 [TokenCipher]로 암호화한 값만 SharedPreferences에 두고 DB·로그에 남기지 않는다.
- * 복호화가 안 되면(재설치·키 무효화) 저장값을 지우고 로그아웃 상태로 본다.
+ * 복호화가 영영 안 되면(재설치·키 무효화·값 손상) 저장값을 지우고 로그아웃 상태로 본다.
+ * Keystore 일시 오류(부팅 직후·busy)는 저장값을 남기고 null을 돌려준 뒤, 다음 [read]에서 다시 푼다.
  * 토큰이 바뀐 직후 요청을 다시 보내므로 apply가 아니라 commit으로 바로 기록한다.
  */
 @SuppressLint("ApplySharedPref")
@@ -53,7 +62,7 @@ class TokenStore(
     /** 현재 토큰. 세션 관찰(AuthRepository.observeSession)에 쓴다. */
     val tokens: StateFlow<StoredTokens?> = state.asStateFlow()
 
-    fun read(): StoredTokens? = synchronized(lock) { state.value }
+    fun read(): StoredTokens? = synchronized(lock) { state.value ?: load()?.also { state.value = it } }
 
     fun save(tokens: StoredTokens) {
         synchronized(lock) {
@@ -70,17 +79,28 @@ class TokenStore(
         }
     }
 
+    // 예외 메시지에 토큰이 섞일 수 있어 어느 쪽이든 남기지 않는다.
     private fun load(): StoredTokens? {
         val encoded = prefs.getString(KEY, null) ?: return null
-        return runCatching {
+        return try {
             val plain = cipher.decrypt(Base64.decode(encoded, Base64.NO_WRAP))
             json.decodeFromString(Stored.serializer(), plain.toString(Charsets.UTF_8)).toTokens()
-        }.getOrElse {
-            // 예외 메시지에 토큰이 섞일 수 있어 남기지 않는다.
-            prefs.edit().remove(KEY).commit()
+        } catch (e: Exception) {
+            if (e.isUnrecoverable()) prefs.edit().remove(KEY).commit()
             null
         }
     }
+
+    // Base64·JSON·UUID가 깨진 값(IllegalArgumentException)도 다시 읽어도 같으므로 지운다.
+    private fun Exception.isUnrecoverable(): Boolean =
+        this is IllegalArgumentException ||
+            this is IndexOutOfBoundsException ||
+            generateSequence<Throwable>(this) { it.cause }.any {
+                it is KeyPermanentlyInvalidatedException ||
+                    it is UnrecoverableKeyException ||
+                    it is AEADBadTagException ||
+                    it is TokenKeyMissingException
+            }
 
     @Serializable
     private data class Stored(
@@ -117,13 +137,19 @@ class KeystoreTokenCipher(
 
     override fun decrypt(encrypted: ByteArray): ByteArray {
         val iv = encrypted.copyOfRange(0, IV_SIZE)
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv)) }
+        // 키가 없으면 새로 만들어도 못 푼다.
+        val key = existingKey() ?: throw TokenKeyMissingException()
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv)) }
         return cipher.doFinal(encrypted, IV_SIZE, encrypted.size - IV_SIZE)
     }
 
-    private fun key(): SecretKey {
+    private fun existingKey(): SecretKey? {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
+        return keyStore.getKey(alias, null) as? SecretKey
+    }
+
+    private fun key(): SecretKey {
+        existingKey()?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         generator.init(
             KeyGenParameterSpec
@@ -143,3 +169,6 @@ class KeystoreTokenCipher(
         const val TAG_BITS = 128
     }
 }
+
+/** 암호화 키가 Keystore에 없다(재설치·데이터 삭제). 저장된 토큰은 다시 풀 수 없다. */
+class TokenKeyMissingException : GeneralSecurityException("token key missing")
