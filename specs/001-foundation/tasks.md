@@ -155,7 +155,7 @@ Epic: S15P31E104-82
 
 ### Tests for User Story 1
 
-- [ ] T083 [P] [US1] 인증 endpoint 계약 테스트를 쓴다: `POST /auth/challenges`, `/auth/google`(응답 `accountHint` 포함), `/auth/refresh`, `/auth/logout`, `/me/deletion-challenges`, `DELETE /me`, `GET·PATCH /me/profile`(`defaultPhonePosition` null 허용) (server/src/test/kotlin/com/learnrun/auth/AuthContractTest.kt)
+- [x] T083 [P] [US1] 인증 endpoint 계약 테스트를 쓴다: `POST /auth/challenges`, `/auth/google`(응답 `accountHint` 포함), `/auth/refresh`, `/auth/logout`, `/me/deletion-challenges`, `DELETE /me`, `GET·PATCH /me/profile`(`defaultPhonePosition` null 허용) (server/src/test/kotlin/com/learnrun/auth/AuthContractTest.kt)
 - [ ] T084 [P] [US1] 가입 통합 테스트를 쓴다: 만 14세 미만 422·`users`/`consent_records` 행 없음, 생년월일 원문이 DB·로그에 없음, User·Profile·AI_FEEDBACK 동의가 한 트랜잭션, 같은 Google subject는 새로 만들지 않고 로그인, AI 동의 없으면 계정 미생성(SC-009), 같은 계정의 `accountHint`는 로그인마다 같음 (server/src/test/kotlin/com/learnrun/auth/SignupIntegrationTest.kt)
 - [ ] T085 [P] [US1] 세션·삭제 통합 테스트를 쓴다: refresh 회전, 재사용 시 family 전체 폐기, 로그아웃 뒤 refresh 401, 삭제 요청 즉시 DELETION_PENDING·session 폐기·`purgeAt=요청+30일`, 대기 중 로그인·재가입 거절, 삭제 커밋 뒤 `AccountDeletionRequested` 한 번 발행 (server/src/test/kotlin/com/learnrun/auth/SessionAndDeletionIntegrationTest.kt)
 - [ ] T086 [P] [US1] `AuthRepositoryImpl` 테스트를 쓴다: 로그아웃 `UPLOAD_FIRST`/`KEEP_LOCAL`, 보관한 DB·outbox는 같은 계정 재로그인에서만 열림, 삭제 확정 시 로컬 기록·outbox 제거와 작업 취소, 로그인 응답 `accountHint` 보관, 초기 복원으로 저장한 완료 run마다 `RunCompleted(origin=SYNC_RESTORE)` 한 번 (android/core/data/src/test/kotlin/com/learnrun/core/data/auth/AuthRepositoryImplTest.kt)
