@@ -19,3 +19,26 @@ allprojects {
         lockAllConfigurations()
     }
 }
+
+// feature 모듈은 core:domain port와 core:designsystem만 쓴다.
+// Retrofit·OkHttp·Room을 직접 쓰거나 core:data·다른 feature 모듈을 참조하면 빌드를 실패시킨다.
+val forbiddenFeatureGroups = setOf("com.squareup.retrofit2", "com.squareup.okhttp3", "androidx.room")
+
+subprojects {
+    if (!path.startsWith(":feature:")) return@subprojects
+    val featurePath = path
+    configurations.configureEach {
+        dependencies.configureEach {
+            val violation =
+                when (this) {
+                    is ProjectDependency -> path == ":core:data" || (path.startsWith(":feature:") && path != featurePath)
+                    else -> group in forbiddenFeatureGroups
+                }
+            if (violation) {
+                throw GradleException(
+                    "$featurePath 에서 '${group ?: ""}:$name' 의존성은 쓸 수 없다. core:domain port를 통해 접근한다.",
+                )
+            }
+        }
+    }
+}
