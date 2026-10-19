@@ -82,7 +82,8 @@ class RunTrackingSupplementTest {
     @Before
     fun setUp() {
         account = TestAccount.open()
-        repository = RunRepositoryImpl(account.databases, OutboxWriter(ids), clock, ids, RunCompletionNotifier())
+        val outbox = OutboxWriter(ids)
+        repository = RunRepositoryImpl(account.databases, outbox, clock, ids, RunCompletionNotifier(), account.consents(outbox, clock, ids))
     }
 
     @After

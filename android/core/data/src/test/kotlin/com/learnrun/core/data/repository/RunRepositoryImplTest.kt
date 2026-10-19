@@ -39,7 +39,8 @@ class RunRepositoryImplTest {
     fun setUp() {
         account = TestAccount.open()
         // run id만 [ids]로 만들게 mutation id 생성기는 따로 둔다.
-        repository = RunRepositoryImpl(account.databases, OutboxWriter(SeededIdGenerator(1)), clock, ids, RunCompletionNotifier())
+        val outbox = OutboxWriter(SeededIdGenerator(1))
+        repository = RunRepositoryImpl(account.databases, outbox, clock, ids, RunCompletionNotifier(), account.consents(outbox, clock, ids))
     }
 
     @After

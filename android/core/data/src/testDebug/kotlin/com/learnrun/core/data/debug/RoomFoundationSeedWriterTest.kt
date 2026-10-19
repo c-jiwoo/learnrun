@@ -1,7 +1,6 @@
 package com.learnrun.core.data.debug
 
 import com.learnrun.core.data.db.RunFixtures
-import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
@@ -38,12 +37,13 @@ class RoomFoundationSeedWriterTest {
                     val ids = SeededIdGenerator(5)
                     val outbox = OutboxWriter(ids)
                     val bundle = SampleRunGenerator.generate(scenario, seed = 11, clock = clock, owner = account.userId)
+                    val consents = account.consents(outbox, clock, ids)
                     val repositories =
                         SampleRepositories(
                             profile = ProfileRepositoryImpl(account.databases, outbox, clock, ids),
                             stage = StageRepositoryImpl(account.databases, outbox, clock, ruleEngine = null),
-                            run = RunRepositoryImpl(account.databases, outbox, clock, ids, RunCompletionNotifier()),
-                            consent = ConsentRepositoryImpl(account.databases, outbox, clock, ids),
+                            run = RunRepositoryImpl(account.databases, outbox, clock, ids, RunCompletionNotifier(), consents),
+                            consent = consents,
                             foundation = RoomFoundationSeedWriter(account.databases, outbox),
                         )
 
