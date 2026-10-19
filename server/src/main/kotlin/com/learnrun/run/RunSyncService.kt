@@ -13,6 +13,7 @@ import com.learnrun.shared.sync.ChangeEntityType
 import com.learnrun.shared.sync.ChangeLogService
 import com.learnrun.shared.sync.MutationLedger
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
@@ -76,11 +77,15 @@ class RunSyncService(
         val m = item.mutation
         return try {
             val result =
-                transactions.execute {
-                    ledger.execute(userId, m.mutationId, SCOPE, ledgerPayload(m), BatchItemResult::class.java) {
-                        apply(userId, contractVersion, item)
-                    }
-                }!!
+                try {
+                    applyInTransaction(userId, contractVersion, item)
+                } catch (e: DataIntegrityViolationException) {
+                    // 같은 계정의 mutation은 MutationLedger가 계정 행을 잠가 차례로 처리한다.
+                    // 다른 계정이 같은 runId로 동시에 start하면 둘 다 행이 없다고 읽고 INSERT해 PK가 겹친다.
+                    // 한 번 더 처리하면 먼저 커밋된 행이 보여 다른 계정 run(404)이나 같은 값 확인으로 정리된다.
+                    if (item.payload !is StartPayload) throw e
+                    applyInTransaction(userId, contractVersion, item)
+                }
             if (result.duplicate) result.response.copy(status = BatchItemStatus.DUPLICATE) else result.response
         } catch (e: ApiException) {
             val status = if (e.status == HttpStatus.CONFLICT) BatchItemStatus.CONFLICT else BatchItemStatus.REJECTED
@@ -95,6 +100,16 @@ class RunSyncService(
             )
         }
     }
+
+    private fun applyInTransaction(
+        userId: UUID,
+        contractVersion: String,
+        item: ParsedMutation,
+    ) = transactions.execute {
+        ledger.execute(userId, item.mutation.mutationId, SCOPE, ledgerPayload(item.mutation), BatchItemResult::class.java) {
+            apply(userId, contractVersion, item)
+        }
+    }!!
 
     // payload 키 순서가 달라도 같은 body로 보도록 Map으로 바꿔 넘긴다(MutationLedger가 키 순서로 정렬해 해시한다).
     private fun ledgerPayload(m: RunMutation): Any = objectMapper.convertValue(m, Map::class.java)
