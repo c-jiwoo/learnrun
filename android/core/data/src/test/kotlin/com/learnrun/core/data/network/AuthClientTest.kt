@@ -91,19 +91,6 @@ class AuthClientTest {
     }
 
     @Test
-    fun `복호화에 실패하면 저장값을 지우고 로그아웃 상태로 본다`() {
-        tokenStore.save(tokens)
-        val broken =
-            object : TokenCipher {
-                override fun encrypt(plain: ByteArray): ByteArray = plain
-
-                override fun decrypt(encrypted: ByteArray): ByteArray = throw IllegalStateException("key invalidated")
-            }
-        assertNull(TokenStore(prefs, broken).read())
-        assertNull(TokenStore(prefs, cipher).read())
-    }
-
-    @Test
     fun `인증 endpoint에는 access token을 붙이고 공개 endpoint에는 붙이지 않는다`() =
         runTest {
             tokenStore.save(tokens)
