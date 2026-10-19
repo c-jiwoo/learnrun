@@ -1,3 +1,5 @@
+Epic: S15P31E104-82
+
 # Tasks: 기반 — 계정·권한·동의·공통 도메인 모델
 
 **Input**: `specs/001-foundation/`의 spec.md, plan.md, research.md, data-model.md, contracts/(openapi.yaml, android-interfaces.md), quickstart.md
@@ -17,11 +19,11 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-83)
 
 **목적**: 모노레포 전체(android·server·shared)를 만들고 로컬과 CI에서 lint·test를 돌릴 수 있게 한다. 002~012의 Setup은 자기 feature 모듈만 추가하고 이 phase를 전제로 한다.
 
-- [ ] T001 Android Gradle 프로젝트 뼈대를 만든다: Gradle wrapper, `settings.gradle.kts`(`:app`, `:wear`, `:core:domain`, `:core:data`, `:core:designsystem`, `:core:fixtures`, `:feature:foundation` include), 루트 `build.gradle.kts` (android/settings.gradle.kts, android/build.gradle.kts, android/gradlew, android/gradlew.bat, android/gradle/wrapper/)
+- [x] T001 Android Gradle 프로젝트 뼈대를 만든다: Gradle wrapper, `settings.gradle.kts`(`:app`, `:wear`, `:core:domain`, `:core:data`, `:core:designsystem`, `:core:fixtures`, `:feature:foundation` include), 루트 `build.gradle.kts` (android/settings.gradle.kts, android/build.gradle.kts, android/gradlew, android/gradlew.bat, android/gradle/wrapper/)
 - [ ] T002 version catalog에 Kotlin 2.2.20, AGP, Compose BOM, Compose for Wear OS, Hilt, Coroutines, Room, WorkManager, Retrofit, OkHttp, kotlinx.serialization, Credential Manager, JUnit5, Turbine, Robolectric 버전을 고정하고 dependency locking을 켠다 (android/gradle/libs.versions.toml, android/gradle.properties)
 - [ ] T003 [P] `core/domain` 순수 Kotlin JVM 모듈을 만든다. Android·Room·Retrofit 의존성 없이 JUnit5·coroutines-test·Turbine만 둔다 (android/core/domain/build.gradle.kts)
 - [ ] T004 [P] `core/data` Android library 모듈을 만든다. minSdk 28, compileSdk 37, JVM 17, core library desugaring, Room schema export, `fake`/`server` product flavor를 설정한다 (android/core/data/build.gradle.kts)
@@ -40,7 +42,7 @@
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-84)
 
 **목적**: 002~014가 기다리는 공통 계약 1.1.0을 코드로 만든다. 도메인 모델·port, 코치 문구 검사기, Room·outbox·SyncCoordinator, 인증 클라이언트, fake API, 샘플 fixture, 앱 내비게이션 뼈대·시각 표시, 서버 공통 계층·도메인 이벤트·동의 문구·기반 상태 동기화다.
 
@@ -145,7 +147,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 계정을 만들고 어디서든 내 기록을 이어 본다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 계정을 만들고 어디서든 내 기록을 이어 본다 (Priority: P1) 🎯 MVP (S15P31E104-85)
 
 **Goal**: Google 계정으로 가입·로그인·로그아웃·계정 삭제를 하고, 재설치 뒤 같은 계정으로 닉네임·목표·스테이지·기록을 그대로 본다.
 
@@ -177,7 +179,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 왜 권한이 필요한지 알고 허용한다 (Priority: P1)
+## Phase 4: User Story 2 - 왜 권한이 필요한지 알고 허용한다 (Priority: P1) (S15P31E104-86)
 
 **Goal**: 권한 설명 → 위치(사용 중) → 위치(항상) → 동작·피트니스 → 알림 순서로 요청하고, 결과를 권한 상태로 유지해 다른 spec이 읽게 한다.
 
@@ -200,7 +202,7 @@
 
 ---
 
-## Phase 5: User Story 4 - 모든 기능에서 같은 사용자 데이터를 쓴다 (Priority: P1)
+## Phase 5: User Story 4 - 모든 기능에서 같은 사용자 데이터를 쓴다 (Priority: P1) (S15P31E104-87)
 
 **Goal**: 오프라인에서 저장한 기록이 연결 뒤 자동으로 서버에 반영되고, 여러 기기의 기록을 잃지 않고 합치며, 시작 조건과 확정 결과를 바꾸지 않는다.
 
@@ -227,7 +229,7 @@
 
 ---
 
-## Phase 6: User Story 5 - 가입할 때 건강 정보가 어디에 쓰이는지 알고 동의한다 (Priority: P1)
+## Phase 6: User Story 5 - 가입할 때 건강 정보가 어디에 쓰이는지 알고 동의한다 (Priority: P1) (S15P31E104-88)
 
 **Goal**: 동의 항목별로 문구 버전·동의·철회 시각을 남기고, 철회·재동의·문구 변경을 처리하며, 서버가 동의 이력으로 외부 전송 허용 여부를 최종 판단한다.
 
@@ -252,7 +254,7 @@
 
 ---
 
-## Phase 7: User Story 3 - 배터리 절전 때문에 기록이 끊기지 않게 한다 (Priority: P2)
+## Phase 7: User Story 3 - 배터리 절전 때문에 기록이 끊기지 않게 한다 (Priority: P2) (S15P31E104-89)
 
 **Goal**: 배터리 최적화 제외와 제조사별 절전 예외 설정을 안내하고, 건너뛰어도 설정에서 다시 볼 수 있게 한다.
 
@@ -266,7 +268,7 @@
 
 ---
 
-## Phase 8: User Story 6 - 어디서든 같은 코치가 말을 건다 (Priority: P3)
+## Phase 8: User Story 6 - 어디서든 같은 코치가 말을 건다 (Priority: P3) (S15P31E104-90)
 
 **Goal**: Foundational에서 만든 `CoachPhraseRuleChecker`·`PhraseRegistry`·`checkCoachPhrases`에 더해, 서버도 같은 규칙 파일을 읽고 안전 문구 규칙이 실제 기록에서 지켜지는지 확인한다.
 
@@ -280,7 +282,7 @@
 
 ---
 
-## Phase 9: Polish & Cross-Cutting Concerns
+## Phase 9: Polish & Cross-Cutting Concerns (S15P31E104-91)
 
 **목적**: 여러 Story에 걸친 보안·성능 검증과 quickstart 전체 확인.
 
