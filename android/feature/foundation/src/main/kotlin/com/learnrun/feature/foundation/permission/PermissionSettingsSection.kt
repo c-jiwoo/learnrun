@@ -1,6 +1,7 @@
 package com.learnrun.feature.foundation.permission
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,6 +40,7 @@ object PermissionSettingsTestTags {
     const val ACTIVITY = "permission_settings_activity"
     const val NOTIFICATION = "permission_settings_notification"
     const val OPEN_OS_SETTINGS = "permission_settings_open_os"
+    const val BATTERY_GUIDE = "permission_settings_battery"
 }
 
 /** 설정 > 권한·기록 안정성 > 권한 상태(FR-009·FR-012). */
@@ -63,14 +65,20 @@ class PermissionSettingsViewModel(
 @Composable
 fun PermissionSettingsRoute(
     provider: PermissionStateProvider,
+    onOpenBatteryGuide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    PermissionSettingsRoute(viewModel = viewModel { PermissionSettingsViewModel(provider) }, modifier = modifier)
+    PermissionSettingsRoute(
+        viewModel = viewModel { PermissionSettingsViewModel(provider) },
+        onOpenBatteryGuide = onOpenBatteryGuide,
+        modifier = modifier,
+    )
 }
 
 @Composable
 fun PermissionSettingsRoute(
     viewModel: PermissionSettingsViewModel,
+    onOpenBatteryGuide: () -> Unit,
     modifier: Modifier = Modifier,
     launcherFactory: @Composable (PermissionActionResult) -> PermissionActionLauncher = { rememberPermissionActionLauncher(it) },
 ) {
@@ -84,15 +92,23 @@ fun PermissionSettingsRoute(
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
         )
-        PermissionSettingsSection(permission = permission, onOpenSettings = viewModel::onOpenSettings)
+        PermissionSettingsSection(
+            permission = permission,
+            onOpenSettings = viewModel::onOpenSettings,
+            onOpenBatteryGuide = onOpenBatteryGuide,
+        )
     }
 }
 
-/** 권한 상태 행. 비적용 동작 권한(API 28)은 행을 숨기고, 알림은 OS 버전과 관계없이 켜짐 여부를 보여 준다. */
+/**
+ * 권한 상태 행과 "기록이 끊겨요"(배터리 안내 재진입, FR-011).
+ * 비적용 동작 권한(API 28)은 행을 숨기고, 알림은 OS 버전과 관계없이 켜짐 여부를 보여 준다.
+ */
 @Composable
 fun PermissionSettingsSection(
     permission: PermissionState?,
     onOpenSettings: () -> Unit,
+    onOpenBatteryGuide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -132,6 +148,14 @@ fun PermissionSettingsSection(
                 Modifier
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .testTag(PermissionSettingsTestTags.OPEN_OS_SETTINGS),
+        )
+        ListItem(
+            headlineContent = { Text(text = stringResource(R.string.permission_settings_battery)) },
+            supportingContent = { Text(text = stringResource(R.string.permission_settings_battery_note)) },
+            modifier =
+                Modifier
+                    .testTag(PermissionSettingsTestTags.BATTERY_GUIDE)
+                    .clickable(onClick = onOpenBatteryGuide),
         )
     }
 }
