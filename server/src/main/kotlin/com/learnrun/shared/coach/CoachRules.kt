@@ -81,6 +81,8 @@ class CoachRules(
             check(rules.maxSpeechDurationMs > 0) { "maxSpeechDurationMs는 1 이상" }
             check(rules.textWarningLength > 0) { "textWarningLength는 1 이상" }
             check(rules.safeStopPhrase.isNotBlank()) { "safeStopPhrase가 비어 있다" }
+            // 빈 금지어는 contains가 항상 참이라 모든 문구를 위반으로 만든다.
+            check(rules.forbiddenExpressions.none { it.isBlank() }) { "forbiddenExpressions에 빈 값이 있다" }
             return rules
         }
     }

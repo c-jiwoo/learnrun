@@ -62,6 +62,7 @@ class CoachRulesTest {
             listOf(
                 "not json",
                 original.replace("\"HAEYO\"", "\"HAERA\""),
+                original.replace("\"forbiddenExpressions\": [", "\"forbiddenExpressions\": [\"  \", "),
                 original.replace("\"version\": \"$sourceVersion\"", "\"version\": \"\""),
                 original.replace("\"safeStopPhrase\"", "\"stopPhrase\""),
                 original.replace("\"maxSentencesPerUtterance\": 1", "\"maxSentencesPerUtterance\": \"1\""),
