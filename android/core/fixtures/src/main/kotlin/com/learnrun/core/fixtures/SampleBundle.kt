@@ -1,0 +1,351 @@
+package com.learnrun.core.fixtures
+
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
+import com.learnrun.core.domain.common.errorOrNull
+import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.GoalChangeReservation
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunCalendar
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.UserId
+import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.consent.ConsentKind
+import com.learnrun.core.domain.model.consent.ConsentRecord
+import com.learnrun.core.domain.model.run.CheckInInput
+import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.TrackingSupplementGroup
+import com.learnrun.core.domain.model.stage.LadderReplacementHistory
+import com.learnrun.core.domain.model.stage.LadderReservation
+import com.learnrun.core.domain.model.stage.MeasurementResult
+import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.port.CompletionOrigin
+import com.learnrun.core.domain.port.ConsentRepository
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.port.ProfileRepository
+import com.learnrun.core.domain.port.ReportResult
+import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.port.StageDecision
+import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.port.StartRequest
+import com.learnrun.core.domain.port.TrackingPatch
+import com.learnrun.core.domain.port.TrackingResult
+import com.learnrun.core.domain.port.TrackingSupplement
+import java.time.Instant
+import java.time.ZoneId
+
+/** DUPLICATE_MUTATION용 재전송 묶음. [sameBody]면 원래 ack를, 아니면 409를 기대한다. */
+data class MutationReplay(
+    val mutationId: Id,
+    val run: RunRecord,
+    val sameBody: Boolean,
+)
+
+/**
+ * 시나리오 하나의 표본(android-interfaces.md 샘플 기록 생성기).
+ * profile·stage·측정·예약·run·동의 이력을 담고 [seedInto]로 repository에 넣는다.
+ */
+data class SampleBundle(
+    val scenario: SampleScenario,
+    val seed: Long,
+    val owner: UserId,
+    val generatedAt: Instant,
+    val deviceZone: ZoneId,
+    val profile: UserProfile,
+    val stageState: StageState?,
+    val measurements: List<MeasurementResult>,
+    val ladderReservations: List<LadderReservation>,
+    val ladderReplacements: List<LadderReplacementHistory>,
+    val goalChangeReservations: List<GoalChangeReservation>,
+    val runs: List<RunRecord>,
+    val consents: List<ConsentRecord>,
+    // 이 시나리오에서 서버가 현재 발효 중이라고 보는 동의 문구 버전.
+    val consentVersions: Map<ConsentKind, String>,
+    val mutationReplays: List<MutationReplay> = emptyList(),
+) {
+    /** owner를 뺀, generator가 새로 만든 id 전부. 같은 id가 두 번 나오면 그대로 두 번 들어 있다. */
+    fun generatedIds(): List<Id> =
+        buildList {
+            addAll(measurements.map { it.id })
+            addAll(ladderReservations.map { it.id })
+            addAll(ladderReservations.mapNotNull { it.appliedLadderId })
+            addAll(ladderReplacements.map { it.id })
+            addAll(goalChangeReservations.map { it.id })
+            addAll(runs.map { it.id })
+            addAll(runs.flatMap { run -> run.tracking.fatigueSignals.map { it.id } })
+            addAll(consents.map { it.id })
+            addAll(mutationReplays.map { it.mutationId }.distinct())
+        }
+
+    /** 각 모델의 validate()와 bundle 안 참조(owner·동의·측정·사다리·신호)를 확인한다. 첫 오류만 돌려준다. */
+    fun validate(): DomainResult<SampleBundle> {
+        val currentYear = RunCalendar.localDateOf(generatedAt, deviceZone).year
+        val modelResults =
+            sequence {
+                yield("profile" to profile.validate(currentYear))
+                stageState?.let { yield("stageState" to it.validate()) }
+                measurements.forEachIndexed { i, it -> yield("measurements[$i]" to it.validate()) }
+                ladderReservations.forEachIndexed { i, it -> yield("ladderReservations[$i]" to it.validate()) }
+                ladderReplacements.forEachIndexed { i, it -> yield("ladderReplacements[$i]" to it.validate()) }
+                goalChangeReservations.forEachIndexed { i, it -> yield("goalChangeReservations[$i]" to it.validate()) }
+                runs.forEachIndexed { i, it -> yield("runs[$i]" to it.validate()) }
+                consents.forEachIndexed { i, it -> yield("consents[$i]" to it.validate()) }
+                mutationReplays.forEachIndexed { i, it -> yield("mutationReplays[$i].run" to it.run.validate()) }
+            }
+        modelResults.firstNotNullOfOrNull { (path, result) -> result.errorOrNull()?.let { path to it } }?.let { (path, error) ->
+            return if (error is DomainError.Validation) {
+                validationFailure(error.code, listOfNotNull(path, error.field).joinToString("."))
+            } else {
+                DomainResult.Failure(error)
+            }
+        }
+        return referenceError()?.let { (code, field) -> validationFailure(code, field) } ?: DomainResult.Success(this)
+    }
+
+    private fun referenceError(): Pair<String, String>? {
+        val ids = generatedIds()
+        if (ids.size != ids.toSet().size) return ValidationCodes.DUPLICATE to "generatedIds"
+        if (profile.userId != owner) return ValidationCodes.MISMATCH to "profile.userId"
+
+        val ownedUserIds =
+            listOfNotNull(stageState?.userId) +
+                measurements.map { it.userId } +
+                ladderReservations.map { it.userId } +
+                ladderReplacements.map { it.userId } +
+                goalChangeReservations.map { it.userId } +
+                runs.map { it.userId } +
+                consents.map { it.userId }
+        if (ownedUserIds.any { it != owner }) return ValidationCodes.MISMATCH to "userId"
+
+        val consentKinds = consents.associate { it.id to it.kind }
+        runs.forEachIndexed { i, run ->
+            run.start.aiConsentId?.let {
+                if (consentKinds[it] != ConsentKind.AI_FEEDBACK) return ValidationCodes.MISMATCH to "runs[$i].start.aiConsentId"
+            }
+            run.start.trainingConsentId?.let {
+                if (consentKinds[it] != ConsentKind.TRAINING) return ValidationCodes.MISMATCH to "runs[$i].start.trainingConsentId"
+            }
+            val signalIds =
+                run.tracking.fatigueSignals
+                    .map { it.id }
+                    .toSet()
+            run.tracking.voiceLogs.forEach { log ->
+                if (log.triggerSignalId != null && log.triggerSignalId !in signalIds) {
+                    return ValidationCodes.MISMATCH to "runs[$i].tracking.voiceLogs.triggerSignalId"
+                }
+            }
+            run.tracking.intervalSummary?.adjustments?.forEach { adjustment ->
+                if (adjustment.signalId !in signalIds) {
+                    return ValidationCodes.MISMATCH to "runs[$i].tracking.intervalSummary.adjustments.signalId"
+                }
+            }
+        }
+
+        val assessmentRunIds = runs.filter { it.kind == RunKind.ASSESSMENT }.map { it.id }.toSet()
+        measurements.forEachIndexed { i, measurement ->
+            if (measurement.runId !in assessmentRunIds) return ValidationCodes.MISMATCH to "measurements[$i].runId"
+        }
+        val measurementIds = measurements.map { it.id }.toSet()
+        ladderReservations.forEachIndexed { i, reservation ->
+            if (reservation.measurementId !in measurementIds) return ValidationCodes.MISMATCH to "ladderReservations[$i].measurementId"
+        }
+        stageState?.let { state ->
+            if (measurements.none { it.id == state.assessmentId && it.valid }) return ValidationCodes.MISMATCH to "stageState.assessmentId"
+            val ladderIds = ladderReservations.mapNotNull { it.appliedLadderId } + ladderReplacements.map { it.newLadderId }
+            if (state.ladderId !in ladderIds) return ValidationCodes.MISMATCH to "stageState.ladderId"
+            if (profile.axis != state.axis) return ValidationCodes.MISMATCH to "stageState.axis"
+        }
+        mutationReplays.forEachIndexed { i, replay ->
+            if (runs.none { it.id == replay.run.id }) return ValidationCodes.MISMATCH to "mutationReplays[$i].run.id"
+        }
+        return null
+    }
+
+    /**
+     * repository port로 표본을 넣는다. 순서는 동의 → profile → 측정·stage → run이다.
+     * port로 표현할 수 없는 값(StageState, 사다리 예약·이력, 목표 변경 예약, 동의 원본 id·시각)은
+     * [SampleRepositories.foundation]이 있으면 그대로 넣고, 없으면 건너뛰고 [SeedResult.skipped]에 남긴다.
+     * foundation 없이 넣은 동의는 repository가 새 id를 주므로 run의 동의 참조를 그 id로 바꿔 넣는다.
+     */
+    suspend fun seedInto(repositories: SampleRepositories): DomainResult<SeedResult> {
+        val skipped = mutableListOf<String>()
+        val consentIds = mutableMapOf<Id, Id>()
+        val foundation = repositories.foundation
+
+        if (foundation != null) {
+            foundation.putConsents(consents)
+            consents.forEach { consentIds[it.id] = it.id }
+        } else {
+            for (record in consents.sortedBy { it.agreedAt }) {
+                val saved = repositories.consent.record(record.kind, record.textVersion).orReturn { return it }
+                consentIds[record.id] = saved.id
+                if (record.withdrawn) repositories.consent.withdraw(saved.id).orReturn { return it }
+            }
+            if (consents.isNotEmpty()) skipped += "consents: 원본 id·동의 시각 대신 repository가 만든 값을 쓴다"
+        }
+
+        repositories.profile.patch(profile.toPatch()).orReturn { return it }
+
+        for (measurement in measurements) {
+            repositories.stage.saveAssessment(measurement).orReturn { return it }
+        }
+        if (foundation != null) {
+            foundation.putStage(stageState, ladderReservations, ladderReplacements)
+            foundation.putGoalChangeReservations(goalChangeReservations)
+        } else {
+            if (stageState != null) skipped += "stageState"
+            if (ladderReservations.isNotEmpty()) skipped += "ladderReservations"
+            if (ladderReplacements.isNotEmpty()) skipped += "ladderReplacements"
+            if (goalChangeReservations.isNotEmpty()) skipped += "goalChangeReservations"
+        }
+
+        for (original in runs.sortedBy { it.startedAt }) {
+            val run =
+                original.copy(
+                    start =
+                        original.start.copy(
+                            aiConsentId = original.start.aiConsentId?.let { consentIds[it] ?: it },
+                            trainingConsentId = original.start.trainingConsentId?.let { consentIds[it] ?: it },
+                        ),
+                )
+            seedRun(run, repositories.run, repositories.stage).orReturn { return it }
+        }
+        return DomainResult.Success(SeedResult(runIds = runs.map { it.id }, consentIds = consentIds, skipped = skipped))
+    }
+
+    private suspend fun seedRun(
+        run: RunRecord,
+        runs: RunRepository,
+        stage: StageRepository,
+    ): DomainResult<Unit> {
+        val request =
+            StartRequest(
+                runId = run.id,
+                kind = run.kind,
+                goalSnapshot = run.goalSnapshot,
+                mode = run.mode,
+                phonePosition = run.phonePosition,
+                checkIn = run.checkIn?.let { CheckInInput(it.pain, it.painAreas, it.fatigue, it.recordedAt) },
+                autoPause = run.start.autoPause ?: true,
+                weather = run.tracking.weather,
+                startedAt = run.startedAt,
+                startSnapshot = run.start,
+            )
+        runs.start(request).orReturn { return it }
+
+        val tracking = run.tracking
+        if (run.inProgress) {
+            return runs.appendTracking(run.id, tracking.toPatch())
+        }
+
+        val supplemented = run.supplementedGroups
+        val finishTracking =
+            tracking.copy(
+                gapSplits = if (TrackingSupplementGroup.GAP in supplemented) emptyList() else tracking.gapSplits,
+                fatigueSignals = if (TrackingSupplementGroup.FATIGUE in supplemented) emptyList() else tracking.fatigueSignals,
+                fatigueEvaluation = if (TrackingSupplementGroup.FATIGUE in supplemented) null else tracking.fatigueEvaluation,
+            )
+        // 워치만 달린 run은 013이 넘겨받아 저장하는 경로를 흉내 낸다.
+        val origin = if (run.mode == RunMode.WATCH) CompletionOrigin.WATCH_TRANSFER else CompletionOrigin.LOCAL_FINISH
+        runs.finish(run.id, TrackingResult(finishTracking), origin).orReturn { return it }
+
+        run.report?.let { runs.supplementReport(run.id, ReportResult(it)).orReturn { failure -> return failure } }
+        if (TrackingSupplementGroup.GAP in supplemented) {
+            val gapSource = run.report?.gapSource ?: return validationFailure(ValidationCodes.REQUIRED, "report.gapSource")
+            runs.supplementTracking(run.id, TrackingSupplement.Gap(tracking.gapSplits, gapSource)).orReturn { return it }
+        }
+        if (TrackingSupplementGroup.FATIGUE in supplemented) {
+            val evaluation = tracking.fatigueEvaluation ?: return validationFailure(ValidationCodes.REQUIRED, "tracking.fatigueEvaluation")
+            runs.supplementTracking(run.id, TrackingSupplement.Fatigue(tracking.fatigueSignals, evaluation)).orReturn { return it }
+        }
+        if (run.judgement.status != JudgementStatus.PENDING) {
+            stage.finalizeJudgement(run.id, StageDecision(run.judgement, stageState = null)).orReturn { return it }
+        }
+        return DomainResult.Success(Unit)
+    }
+}
+
+/** [SampleBundle.seedInto]가 쓰는 repository 묶음. */
+data class SampleRepositories(
+    val profile: ProfileRepository,
+    val stage: StageRepository,
+    val run: RunRepository,
+    val consent: ConsentRepository,
+    val foundation: FoundationSeedWriter? = null,
+)
+
+/**
+ * port로 넣을 수 없는 기반 상태를 그대로 넣는 통로. 004·003이 만드는 값이라 공개 port에는 쓰기 메서드가 없다.
+ * InMemory repository가 구현하고, debug 주입은 Room 구현이 생기면 같은 인터페이스로 붙인다.
+ */
+interface FoundationSeedWriter {
+    suspend fun putConsents(records: List<ConsentRecord>)
+
+    suspend fun putStage(
+        state: StageState?,
+        reservations: List<LadderReservation>,
+        replacements: List<LadderReplacementHistory>,
+    )
+
+    suspend fun putGoalChangeReservations(reservations: List<GoalChangeReservation>)
+}
+
+data class SeedResult(
+    val runIds: List<RunId>,
+    // bundle 동의 id → 저장된 동의 id. foundation으로 넣었으면 같은 값이다.
+    val consentIds: Map<Id, Id>,
+    // 넣지 못했거나 원본과 다르게 넣은 항목.
+    val skipped: List<String>,
+)
+
+private inline fun <T> DomainResult<T>.orReturn(onFailure: (DomainResult.Failure) -> Nothing): T =
+    when (this) {
+        is DomainResult.Success -> value
+        is DomainResult.Failure -> onFailure(this)
+    }
+
+private fun UserProfile.toPatch(): ProfilePatch =
+    ProfilePatch(
+        experience = Patch.Set(experience),
+        continuousRunAnswerMinutes = Patch.Set(continuousRunAnswerMinutes),
+        axis = Patch.Set(axis),
+        targetDistanceMeters = Patch.Set(targetDistanceMeters),
+        goal = Patch.Set(goal),
+        weeklyFrequency = Patch.Set(weeklyFrequency),
+        currentWeightKg = Patch.Set(currentWeightKg),
+        birthYear = Patch.Set(birthYear),
+        defaultRunMode = Patch.Set(defaultRunMode),
+        defaultPhonePosition = Patch.Set(defaultPhonePosition),
+        autoPause = Patch.Set(autoPause),
+        notificationTime = Patch.Set(notificationTime),
+        notificationDays = Patch.Set(notificationDays),
+        friendNotificationPublic = Patch.Set(friendNotificationPublic),
+    )
+
+private fun com.learnrun.core.domain.model.run.Tracking.toPatch(): TrackingPatch =
+    TrackingPatch(
+        elapsedMs = elapsedMs,
+        movingMs = movingMs,
+        maxContinuousMovingMs = maxContinuousMovingMs,
+        durationGoalAchieved = durationGoalAchieved,
+        distanceMeters = distanceMeters,
+        averagePaceSecPerKm = averagePaceSecPerKm,
+        stepCount = stepCount,
+        routePoints = routePoints,
+        splits = splits,
+        cadenceSamples = cadenceSamples,
+        pauses = pauses,
+        weather = weather,
+        heartRateSamples = heartRateSamples.orEmpty(),
+        fatigueSignals = fatigueSignals,
+        voiceLogs = voiceLogs,
+        intervals = intervals.orEmpty(),
+        segments = segments,
+        goalCompletedAt = goalCompletedAt,
+        cadenceValid = cadenceValid,
+    )
