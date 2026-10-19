@@ -17,7 +17,7 @@ internal data class MergedRun(
  * 같은 run을 다른 기기가 먼저 바꿨을 때 로컬 원문과 최신 서버 값을 영역별로 합친다(data-model 16절, FR-020·FR-025).
  * - start: 처음 만든 시작 조건이 서버에 있으므로 서버 값을 쓴다.
  * - tracking: 종료된 tracking은 서버 값을 쓰고, 로컬에서만 보충한 묶음(GAP·FATIGUE)을 얹는다.
- *   서버에 이미 GAP이 있으면 그 값이 확정이다. 묶음을 두 번 받을지는 서버가 정한다(두 번째는 409).
+ *   서버에 이미 GAP 구간이나 FATIGUE 평가가 있으면 그 값이 확정이다. 서버는 묶음마다 한 번만 받는다(두 번째는 409).
  * - report: 서버에 있는 값은 확정으로 두고 서버가 비워 둔 필드만 로컬 값으로 채운다(미확정 보충만 허용).
  * - judgement: 서버가 확정했으면 서버 값, 서버가 미확정이고 로컬이 확정했으면 로컬 값이다.
  */
@@ -81,8 +81,10 @@ internal object ConflictMerger {
         if (TrackingSupplementGroup.GAP in local.supplementedGroups && theirs.gapSplits.isEmpty() && mine.gapSplits.isNotEmpty()) {
             merged = merged.copy(gapSplits = mine.gapSplits)
         }
-        val fatigueDiffers = mine.fatigueSignals != theirs.fatigueSignals || mine.fatigueEvaluation != theirs.fatigueEvaluation
-        if (TrackingSupplementGroup.FATIGUE in local.supplementedGroups && fatigueDiffers) {
+        // FATIGUE 평가는 보충 전까지 비어 있다. 서버에 평가가 있으면 다른 기기가 먼저 보충한 것이라 서버는 다시 받지 않는다.
+        if (TrackingSupplementGroup.FATIGUE in local.supplementedGroups && theirs.fatigueEvaluation == null &&
+            mine.fatigueEvaluation != null
+        ) {
             merged = merged.copy(fatigueSignals = mine.fatigueSignals, fatigueEvaluation = mine.fatigueEvaluation)
         }
         return merged to (merged != theirs)

@@ -203,6 +203,62 @@ class ConflictMergeAndRestoreTest {
         }
 
     @Test
+    fun `서버가 이미 FATIGUE 값을 가졌으면 그 값을 확정으로 두고 로컬 보충을 다시 보내지 않는다`() =
+        runTest {
+            val other = maintenance()
+            server.put(other.toServerDto())
+            coordinator.syncNow()
+            val serverEvaluation = sample(SampleScenario.FATIGUE).mapNotNull { it.tracking.fatigueEvaluation }.first()
+            // 다른 기기가 FATIGUE 묶음을 먼저 보충했다.
+            server.update(other.id.value) { run ->
+                val supplemented = other.tracking.copy(fatigueEvaluation = serverEvaluation).toDto()
+                run.copy(tracking = supplemented).bump(RunSection.TRACKING)
+            }
+            // 이 기기도 오프라인에서 다른 값으로 보충했다.
+            val localEvaluation = serverEvaluation.copy(evaluatedAt = serverEvaluation.evaluatedAt.plusSeconds(60))
+            runs.supplementTracking(other.id, TrackingSupplement.Fatigue(other.tracking.fatigueSignals, localEvaluation))
+            val sentBefore = server.mutations.size
+
+            coordinator.syncNow()
+
+            val trackingSent = server.mutations.drop(sentBefore).filter { it.section == RunSection.TRACKING }
+            assertEquals(1, trackingSent.size)
+            assertEquals(serverEvaluation, stored(other.id).tracking.fatigueEvaluation)
+            assertEquals(server.run(other.id.value).tracking, stored(other.id).tracking.toDto())
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(SyncState.SYNCED, stored(other.id).syncState)
+        }
+
+    @Test
+    fun `반영하지 못한 run이 있으면 그 페이지 cursor를 올리지 않아 다음 pull에서 다시 받는다`() =
+        runTest {
+            val good = maintenance()
+            val broken = sample(SampleScenario.INTERVAL).first()
+            // 이 앱이 모르는 kind라 읽을 수 없는 서버 값이다.
+            server.put(broken.toServerDto().let { it.copy(start = it.start.copy(kind = "SPRINT")) })
+            server.put(good.toServerDto())
+
+            coordinator.syncNow()
+
+            assertEquals(good.id, stored(good.id).id)
+            assertEquals(null, runs.observe(broken.id).first())
+            assertEquals(null, runsCursor())
+
+            // 앱을 업데이트해 읽을 수 있게 된 상황. 서버에서는 다시 바뀌지 않았다.
+            server.replace(broken.id.value) { broken.toServerDto() }
+            coordinator.syncNow()
+
+            assertEquals(broken.id, stored(broken.id).id)
+            assertNotNull(runsCursor())
+        }
+
+    private suspend fun runsCursor(): String? =
+        account.db
+            .syncCursorDao()
+            .get(account.userId.toString(), SyncCursorEntity.STREAM_RUNS)
+            ?.cursor
+
+    @Test
     fun `서버 응답과 Room 값이 필드 단위로 같다`() =
         runTest {
             val samples =
@@ -388,6 +444,14 @@ private class RunServerStub(
     fun run(id: UUID): RunDto = runs.getValue(id)
 
     fun put(run: RunDto) = save(run)
+
+    // changeSeq를 올리지 않고 값만 바꾼다. 클라이언트가 읽는 방식만 달라진 상황을 흉내 낸다.
+    fun replace(
+        id: UUID,
+        change: (RunDto) -> RunDto,
+    ) {
+        runs[id] = change(runs.getValue(id))
+    }
 
     fun update(
         id: UUID,
