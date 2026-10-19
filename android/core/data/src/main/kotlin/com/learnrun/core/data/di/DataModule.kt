@@ -1,9 +1,11 @@
 package com.learnrun.core.data.di
 
+import android.app.Application
 import android.content.Context
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.network.FoundationApi
+import com.learnrun.core.data.permission.AndroidPermissionStateProvider
 import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunRepositoryImpl
@@ -19,6 +21,7 @@ import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.port.ConsentRepository
+import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
@@ -80,6 +83,21 @@ object DataModule {
         ruleEngine: Optional<StageRuleEngine>,
     ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null))
 
+    // 앱 복귀·설정 복귀 때 다시 읽도록 Activity resume에 건다(T103).
+    @Provides
+    @Singleton
+    fun permissionStateProvider(
+        @ApplicationContext context: Context,
+        databases: UserDatabaseProvider,
+        clock: Clock,
+    ): AndroidPermissionStateProvider =
+        AndroidPermissionStateProvider(
+            context = context,
+            databases = databases,
+            clock = clock,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        ).also { provider -> (context as? Application)?.let(provider::refreshOnResume) }
+
     @Provides
     @Singleton
     fun syncCoordinator(
@@ -120,6 +138,9 @@ abstract class DataBindings {
 
     @Binds
     abstract fun stageRepository(impl: StageRepositoryImpl): StageRepository
+
+    @Binds
+    abstract fun permissionStateProvider(impl: AndroidPermissionStateProvider): PermissionStateProvider
 
     @Binds
     abstract fun syncCoordinator(impl: SyncCoordinatorImpl): SyncCoordinator
