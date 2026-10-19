@@ -172,7 +172,7 @@ Epic: S15P31E104-82
 - [x] T094 [US1] `AuthRepositoryImpl`을 만든다: signIn(가입 입력 포함, `accountHint` 보관), 계정별 DB 전환, 로그아웃 정책, 삭제 요청·확정 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt)
 - [x] T095 [US1] 로그인 뒤 서버 상태를 Room으로 받는 초기 복원을 만든다(`GET /me/profile`, `/me/foundation`, `/me/runs` 페이지 끝까지, cursor 저장). 완료된 run을 처음 저장하면 `RunCompleted(origin=SYNC_RESTORE)`를 낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/InitialRestore.kt)
 - [x] T096 [US1] 로그인·닉네임·생년월일 입력 화면과 ViewModel을 만든다. 가입 중간 상태는 저장하지 않는다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/)
-- [ ] T097 [US1] 가입 동의 단계를 만든다: `GET /consent-documents`의 현재 문구로 AI 피드백 외부 전송(필수)·학습 활용(선택)을 따로 받고 보내는 것/보내지 않는 것(위치 좌표·이름·연락처) 설명, 필수 거절 시 "다시 동의"·"가입 취소", 완료하면 002 온보딩 첫 화면 route로 이동 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupConsentStep.kt)
+- [x] T097 [US1] 가입 동의 단계를 만든다: `GET /consent-documents`의 현재 문구로 AI 피드백 외부 전송(필수)·학습 활용(선택)을 따로 받고 보내는 것/보내지 않는 것(위치 좌표·이름·연락처) 설명, 필수 거절 시 "다시 동의"·"가입 취소", 완료하면 002 온보딩 첫 화면 route로 이동 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupConsentStep.kt)
 - [ ] T098 [US1] 설정 계정 그룹을 만든다: 닉네임 변경, 로그아웃(미반영 기록이 있으면 "아직 올라가지 않은 기록이 있어요"와 선택지), 계정 삭제 두 번 확인 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
 
 **Checkpoint**: `fakeDebug`로 가입·로그아웃·삭제가 되고, `serverDebug`로 quickstart 1-1·1-2·1-4~1-8이 통과한다. 1-3(재설치 복원)은 US4 서버 동기화 endpoint까지 끝나야 최종 확인된다.
