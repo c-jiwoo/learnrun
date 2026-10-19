@@ -124,10 +124,10 @@ Doze·강제 중지 상태의 지연은 SC-006과 따로 기록한다(research �
 | 5-1 | AS1, FR-013 | 가입 중 동의 화면 | 필수 AI 피드백·선택 학습 두 항목이 따로 보이고 보내지 않는 항목(위치 좌표·이름·연락처) 설명 포함 |
 | 5-2 | AS2, SC-009 | AI 피드백 미동의로 가입 | 계정 미생성, 안내 + "다시 동의"·"가입 취소". 가입 취소 시 서버·Room에 흔적 없음 |
 | 5-3 | AS3 | AI만 동의 | 가입 성공, 이후 run `trainingConsentId=null` |
-| 5-4 | AS4, FR-016, SC-007 | 설정에서 AI 동의 철회 → `CONSENT_WITHDRAWN` fixture 재생 | `withdrawnAt` 기록, 철회 뒤 시작한 run `aiConsentId=null`, fake provider 호출 0회. 이전 run의 생성된 피드백은 유지 |
+| 5-4 | AS4, FR-016, SC-007 | 설정에서 AI 동의 철회 → `CONSENT_WITHDRAWN` fixture 재생 | `withdrawnAt` 기록, 철회 뒤 시작한 run `aiConsentId=null`, `ConsentPolicyService`가 전송 불허, `ConsentWithdrawn` 이벤트 1회. 이전 run의 생성된 피드백은 유지. fake provider 호출 0회 확인은 010 quickstart에서 한다 |
 | 5-5 | AS5 | 다시 동의 → 새 run 시작 | 새 consent id, 새 run만 참조. 과거 run에 소급하지 않음 |
 | 5-6 | AS6, FR-015 | 서버 `consent_documents`에 새 버전 발효 → 앱 재실행 | 재동의 화면, 거절해도 앱 사용 가능, 효력 `RECONSENT_REQUIRED` |
-| 5-7 | FR-017 | `FeedbackInput` serializer 테스트 | 좌표·이름·닉네임·연락처·계정 식별자·날짜 필드가 존재하지 않음 |
+| 5-7 | FR-017 | 010 `FeedbackInput` serializer 테스트(010 소유) | 좌표·이름·닉네임·연락처·계정 식별자·날짜 필드가 존재하지 않음 |
 
 ### US6 코치 규칙
 

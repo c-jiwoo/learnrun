@@ -10,10 +10,10 @@
 | `continuousRunAnswerMinutes` | 맞춤 질문 | 0·5·10·20·30 중 하나. "잘 모르겠어요"는 0이고 NEW에서만 가능(FR-002, research R2) |
 | `axis` | 목표 화면 | 필수. 기본값은 경험별 추천(FR-004) |
 | `targetDistanceMeters` | 목표 화면(RECORD) | RECORD면 필수, 그 외 null. 프리셋 1000·3000·5000·10000·21097.5·42195 또는 1000~42000의 500 배수(FR-007) |
-| `goal` | 목표 화면 | 축별 표현은 research R4. DURATION `durationMs` 10~120분·5분 배수(FR-006). DISTANCE `distanceMeters`는 위 거리 규칙. RECORD `targetTimeMs`는 목표 거리 km × 120~900초(FR-008). WEIGHT `targetWeightKg` < `currentWeightKg`, `periodWeeks` 4~24(FR-010·012) |
-| `currentWeightKg` | 체중 입력 | WEIGHT면 필수. 30.0~200.0, 소수 첫째 자리까지(FR-010) |
+| `goal` | 목표 화면 | 축별 표현은 research R4(001 계약 1.1.0의 선택 필드). DURATION `durationMs` 10~120분·5분 배수(FR-006). DISTANCE `distanceMeters`는 위 거리 규칙. RECORD는 `distanceMeters` 필수, `targetTimeMs`는 선택이며 있으면 목표 거리 km × 120~900초(FR-008). WEIGHT `targetWeightKg`(< `currentWeightKg`)와 `periodWeeks`(4~24)는 각각 선택(FR-010·012) |
+| `currentWeightKg` | 체중 입력 | WEIGHT면 필수. 30.0~200.0, 소수 첫째 자리까지(FR-010). 002가 직접 patch하지 않고 011 `WeightRecordRepository.addManual`이 체중 기록과 함께 쓴다(§4) |
 | `weeklyFrequency` | 주간 빈도 | 2~5 정수, 기본값 NEW·PAST 2, CURRENT 3(FR-014·015) |
-| `notificationTime`, `notificationDays` | 알림 안내 | 켤 때만 저장. 시간 `HH:mm:00`, 요일 ISO 1~7 하나 이상 중복 없음(FR-025·026) |
+| `notificationTime`, `notificationDays` | 012 알림 안내 | 002가 쓰지 않는다. 012 `NotificationSettingsRepository.save`가 켤 때 저장한다(FR-025·026, §4) |
 
 축을 바꾸면 이전 축 전용 값은 지운다(예: RECORD → DURATION이면 `targetDistanceMeters=null`). 현재 체중은 축과 무관하게 유지한다.
 
@@ -55,22 +55,22 @@ null → EXPERIENCE → RUN_ANSWER → GOAL → WEEKLY_FREQUENCY → REMINDER �
 | --- | --- |
 | 001 `StageState` 없음 | 예약 없이 프로필 즉시 수정(FR-019, research R5) |
 | `StageState` 있음, 축 변경 | `AXIS` + 새 축의 `GOAL`(값이 있을 때) 예약을 같은 `effectiveOn`으로 생성(research R6) |
-| `StageState` 있음, 목표 값·목표 거리 변경 | `GOAL` 예약 |
+| `StageState` 있음, 목표 값·목표 거리 변경 | `GOAL` 예약. RECORD 목표 기록을 비워도 목표 거리만 담은 `Goal`로 예약한다(001 계약 1.1.0) |
 | `StageState` 있음, 주간 빈도 변경 | `WEEKLY_FREQUENCY` 예약 |
 | 같은 항목 대기 예약이 있음 | 이전 예약 `PENDING → CANCELLED` 후 새 예약. 현재 값으로 되돌리면 취소만 |
 | 사용자가 취소 | `PENDING → CANCELLED` |
 
-`effectiveOn`은 변경 시점 `zoneId` 기준 다음 주 월요일이다. `PENDING → APPLIED` 전이와 새 사다리 생성은 004가, 이미 예약된 재측정 사다리 교체의 취소 판단은 003이 맡는다(002 FR-022). 이미 끝난 달리기·XP·연속 기록은 어떤 경우에도 바꾸지 않는다(FR-021).
+`effectiveOn`은 변경 시점 `zoneId` 기준 다음 주 월요일이다. `PENDING → APPLIED` 전이와 새 사다리 생성은 004가 맡는다. 이미 예약된 재측정 사다리 교체의 취소 판단은 004 `LadderReplacementRule`, 취소 뒤 재선택 안내는 003 US3이 맡는다(002 FR-022). 이미 끝난 달리기·XP·연속 기록은 어떤 경우에도 바꾸지 않는다(FR-021).
 
 ## 4. 다른 spec 소유 엔티티에 쓰는 값
 
 | 엔티티(소유) | 이 spec이 쓰는 값 | 경로 |
 | --- | --- | --- |
-| 알림 설정(012) | 켜짐 여부 true | `ReminderSettingsPort.setEnabled`. 건너뛰면 쓰지 않는다 |
-| 체중 기록(011) | 측정 시각=저장 시각, 체중, 출처 `MANUAL` | `WeightRecordPort.addManual`. 프로필 `currentWeightKg`와 같은 트랜잭션 |
+| 알림 설정(012)과 프로필 알림 시간·요일 | 켜짐 여부·시간·요일 | 002는 쓰지 않는다. 온보딩 마지막 단계에 넣은 012 `RunReminderPrompt`가 `NotificationSettingsRepository.save(enabled, time, days)`로 저장한다. 건너뛰면 저장 없음. 002는 결과만 `reminderOutcome`에 남긴다 |
+| 체중 기록(011)과 프로필 `currentWeightKg` | 측정 시각=저장 시각, 체중, 진입점 `ONBOARDING`(온보딩) / `GOAL_CHANGE`(설정 목표 변경) | `WeightRecordRepository.addManual(input, entryPoint)`. 011이 한 트랜잭션에서 체중 기록과 프로필 현재 체중을 쓴다. 002의 목표·진행 상태 저장과 묶을 때는 002 `core/data` repository 트랜잭션 안에서 호출한다 |
 | Health Connect 체중(013) | 읽기만 | `HealthWeightReader.latest()`. 30~200kg 밖이면 무시 |
 
-포트 signature는 [contracts/android-interfaces.md](contracts/android-interfaces.md)에 있다.
+사용하는 port는 [contracts/android-interfaces.md](contracts/android-interfaces.md)에 있다.
 
 ## 5. Room·PostgreSQL 위치 요약
 

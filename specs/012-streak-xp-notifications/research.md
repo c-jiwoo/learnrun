@@ -8,7 +8,7 @@
   - 앱: 004가 run 판정을 확정하는 로컬 트랜잭션 뒤 `XpAwardWriter`가 `xp_awards`에 `PROVISIONAL` 행을 만든다. 009 결과 화면의 "+N XP"는 이 행을 읽는다.
   - 서버: `POST /me/runs:sync`에서 run의 `judgement` 영역이 최종 상태로 반영되는 트랜잭션, 측정 run이면 `POST /me/foundation:sync`에서 `MeasurementResult`가 반영되는 트랜잭션 안에서 같은 규칙으로 `xp_awards`를 만든다. `(userId, runId)` unique라 몇 번 반영돼도 한 번만 생긴다.
   - 앱은 `GET /me/xp-awards?cursor` 증분 조회로 서버 행을 받아 같은 runId의 임시 행을 `CONFIRMED`로 바꾼다. 값이 다르면 서버 값을 쓰고 불일치 로그를 남긴다.
-- **Rationale**: XP는 run 하나의 확정 데이터(종류, 완료, 판정, 승급 반영 여부)만으로 정해지는 순수 함수다. 서버가 같은 데이터를 갖고 있으므로 앱이 보낸 XP 값을 믿을 이유가 없고, 앱은 offline에서도 결과 화면에 바로 보여 줘야 한다(FR-005). 확정값을 서버가 만들면 여러 기기·재전송에도 FR-004가 DB 제약 하나로 지켜진다.
+- **Rationale**: XP는 run 하나의 확정 데이터(종류, 001 계약 1.1.0 `Tracking.completed`, 판정, 승급 반영 여부)만으로 정해지는 순수 함수다. 서버가 같은 데이터를 갖고 있으므로 앱이 보낸 XP 값을 믿을 이유가 없고, 앱은 offline에서도 결과 화면에 바로 보여 줘야 한다(FR-005). 확정값을 서버가 만들면 여러 기기·재전송에도 FR-004가 DB 제약 하나로 지켜진다.
 - **Alternatives considered**: 앱이 XP 행을 올리고 서버가 검증만 하는 방식은 검증 로직이 결국 서버 계산과 같아 이중 작업이다. 서버만 계산하는 방식은 offline 결과 화면에서 XP를 못 보여 준다.
 
 XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서버 build가 읽는다. 표를 바꾸면 version을 올리고, 이미 만든 행은 다시 계산하지 않는다(FR-003). 서버와 앱은 001 `SampleRunGenerator`의 같은 fixture로 같은 결과가 나오는지 계약 테스트한다.
@@ -19,16 +19,16 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 
 | run | 조건 | lines |
 | --- | --- | --- |
-| MAINTENANCE | `judgement` 최종 + `stageRunRecognized=true` | `MAINTENANCE_COMPLETE` 10 |
+| MAINTENANCE | `judgement` 최종(PENDING 아님) + `tracking.completed=true`(001 계약 1.1.0, 006 FR-039) | `MAINTENANCE_COMPLETE` 10 |
 | CHALLENGE | 위와 같음 | `CHALLENGE_COMPLETE` 10, `status=PASSED && promotionApplied=true`면 `CHALLENGE_PASS_BONUS` 10 추가 |
-| INTERVAL | 위와 같음(007 FR-012 완료가 004 인정으로 저장됨) | `INTERVAL_COMPLETE` 10 |
+| INTERVAL | 위와 같음(007 FR-012 완료를 007이 `tracking.completed`에 같은 값으로 채움) | `INTERVAL_COMPLETE` 10 |
 | ASSESSMENT | `MeasurementResult` 존재 + `endReason ∉ {APP_EXIT, PERMISSION_REVOKED}` | `ASSESSMENT_COMPLETE` 10 (FIRST·REASSESSMENT 모두, 유효·무효 무관) |
 | 그 외 | 완료 조건 미충족 | 행 없음 |
 
-- **Rationale**: 완료 여부는 006 FR-039·007 FR-012 기준으로 004가 `stageRunRecognized`에 저장한다(004 FR-016). 004는 주간 빈도를 넘은 달리기·낮은 단계 달리기도 완료하면 인정하므로 이 값이 곧 "종류별 완료"이고, 012가 다시 계산하지 않는다. 통과 보너스는 FR-002대로 `promotionApplied`가 true일 때만 준다. 지연 도착한 이전 사다리 통과는 `PASSED`여도 `promotionApplied=false`라 보너스가 없다. 행을 run당 하나로 두면 US1 Independent Test의 "적립 기록 네 개"(유지 완료·도전 통과·도전 미통과·주간 초과 추가 완료)와 맞고 FR-004의 "한 번만 적립"이 행 유일성으로 바로 표현된다.
+- **Rationale**: 완료 여부는 006 FR-039·007 FR-012 기준으로 006·007이 001 계약 1.1.0 `Tracking.completed`에 저장하고, 012는 이 값과 run 종류만 보며 다시 계산하지 않는다. 004의 `stageRunRecognized`는 쓰지 않는다. 인정 여부는 교체 뒤 늦게 도착한 이전 사다리 기록처럼 완료했어도 거짓일 수 있는데, FR-001은 인정 여부로 XP를 제한하지 말라고 하기 때문이다(004 FR-016 근처의 "늦게 도착한 이전 사다리 기록도 완료면 완료로 본다"와 맞춤). `judgement` 최종을 기다리는 이유는 통과 보너스를 같은 행에서 함께 정하기 위해서다. 통과 보너스는 FR-002대로 `promotionApplied`가 true일 때만 준다. 지연 도착한 이전 사다리 통과는 `PASSED`여도 `promotionApplied=false`라 보너스가 없다. 행을 run당 하나로 두면 US1 Independent Test의 "적립 기록 네 개"(유지 완료·도전 통과·도전 미통과·주간 초과 추가 완료)와 맞고 FR-004의 "한 번만 적립"이 행 유일성으로 바로 표현된다.
 - **Alternatives considered**: 사유별 행(runId+reason unique)은 보너스가 완료보다 늦게 확정될 때 유리하지만, 001에서 `promotionApplied`는 판정 확정 트랜잭션에서 같이 정해지므로 늦게 붙을 일이 없다. 사유별 행이면 같은 테스트에서 행이 다섯 개가 되어 spec 문장과 어긋난다.
 
-판정이 `PENDING`이면 만들지 않는다. 기록 삭제(제공될 경우)·사다리 교체·목표 변경은 XP 행을 지우지 않는다. `xp_awards.runId`는 FK cascade를 걸지 않는 참조다. 계정 삭제 때만 함께 지운다.
+판정이 `PENDING`이거나 `tracking.completed`가 null·false(측정 제외)면 만들지 않는다. 기록 삭제(제공될 경우)·사다리 교체·목표 변경은 XP 행을 지우지 않는다. `xp_awards.runId`는 FK cascade를 걸지 않는 참조다. 계정 삭제 때만 함께 지운다.
 
 ## R3. 연속 기록을 어디서 계산하는가
 
@@ -83,11 +83,11 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 - **Rationale**: Android 14부터 새로 설치한 앱(target 13+)은 `SCHEDULE_EXACT_ALARM`이 기본 거부라 정확한 알람을 전제로 할 수 없다. `USE_EXACT_ALARM`은 Play 정책상 알람·캘린더 앱용이다. Android 12+ 부정확 알람은 보통 예정 시각 1시간 안에 울린다고 문서화돼 있어 60분 한도를 넘는 경우는 기기가 꺼져 있었거나 강한 배터리 제한이 걸린 경우로 본다(spec: 꺼져 있었으면 늦게 보내지 않음).
 - **Alternatives considered**: `setWindow`는 Android 12+에서 최소 10분 창이 적용돼 5분을 못 맞추고 Doze에서 미뤄진다. `setAlarmClock`은 상태 표시줄에 알람 아이콘이 떠 사용자에게 알람 앱처럼 보인다.
 
-**확인 필요(후속)**: 사용자 선택 시각 리마인더 용도의 `SCHEDULE_EXACT_ALARM` 선언이 Play 정책 심사에서 문제가 없는지. 임시 기본값은 위 결정(선언 + 사용자 선택 허용 + 부정확 대체)이다. 문제가 되면 선언을 빼고 부정확 예약만 쓰며 SC-003 측정 대상을 "정확한 알람 허용 기기"에서 "전체"로 바꿔 지연을 다시 잰다.
+**확인 필요(후속)**: 사용자 선택 시각 리마인더 용도의 `SCHEDULE_EXACT_ALARM` 선언이 Play 정책 심사에서 문제가 없는지. 임시 기본값은 위 결정(선언 + 사용자 선택 허용 + 부정확 대체)이다. 문제가 되면 선언을 빼고 부정확 예약만 쓰며, 그때는 모든 기기가 SC-003의 "그 밖의 기기"(60분 안) 기준으로 측정된다.
 
 ## R8. 알림 권한(Android 13+)
 
-- **Decision**: 사용자가 알림을 켜는 순간(002 온보딩 마지막 안내, 012 설정 화면) API 33 이상이면 `POST_NOTIFICATIONS`를 요청한다. OS 권한 허용만으로 켜지 않는다(FR-020). 사용자가 켰는데 권한이 없거나 `run_reminder` 채널이 꺼져 있으면 설정은 켜짐으로 저장하되 예약하지 않고, 설정 화면에 "알림 권한이 꺼져 있어 보내지 못해요"와 OS 설정 링크를 보여 준다(FR-017). 권한 상태는 001 `PermissionStateProvider`를 읽는다. API 32 이하는 `notificationApplicable=false`이며 `areNotificationsEnabled()`만 본다.
+- **Decision**: 사용자가 "켜기"를 누르는 순간 API 33 이상이면 012가 `POST_NOTIFICATIONS`를 요청한다. 온보딩 마지막 단계도 002가 012 `RunReminderPrompt`를 넣은 것이라 요청 코드는 두 경우 모두 012에 있고, 002는 권한을 요청하지 않는다(002 R11은 이 결정을 따른다). OS 권한 허용만으로 켜지 않는다(FR-020). 사용자가 켰는데 권한이 없거나 `run_reminder` 채널이 꺼져 있으면 설정은 켜짐으로 저장하되 예약하지 않고, 설정 화면에 "알림 권한이 꺼져 있어 보내지 못해요"와 OS 설정 링크를 보여 준다(FR-017). 권한 상태는 001 `PermissionStateProvider`를 읽는다. API 32 이하는 `notificationApplicable=false`이며 `areNotificationsEnabled()`만 본다.
 - **Rationale**: 사용자의 의도(켜짐)와 OS 상태를 분리해 두면 권한을 나중에 허용했을 때 다시 설정하지 않아도 된다.
 - **Alternatives considered**: 권한 거절 시 설정을 꺼짐으로 되돌리는 방식은 사용자의 시간·요일 선택을 잃는다.
 
@@ -106,7 +106,7 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 | 순서 | 조건 | 걸리면 |
 | --- | --- | --- |
 | 1 | 로그인 계정 활성, 설정 켜짐, 이 기기가 알림 기기 | `SKIPPED_NOT_ACTIVE` |
-| 2 | 오늘(현재 시간대 날짜)이 선택 요일 | 예약 오류, 다음 예약만 |
+| 2 | 오늘(현재 시간대 날짜)이 선택 요일 | `SKIPPED_NOT_SELECTED_DAY`(예약 오류. 알림 없이 다음 예약만) |
 | 3 | 예정 시각 + 60분 이내 | `MISSED_LATE` |
 | 4 | 알림 권한·채널 허용 | `SKIPPED_NO_PERMISSION` |
 | 5 | 스테이지 있음(001 StageState non-null) | `SKIPPED_NO_STAGE` |
@@ -143,7 +143,7 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 
 ## R14. 지표 수집
 
-- **Decision**: `reminder_logs`(날짜, 예정 시각, 울린 시각, 결과 사유, 돌아보기 포함, 정확한 알람 여부)를 Room에 남기고 engagement sync로 서버에 append한다. SC-003 지연 = 표시 시각 − 예정 시각, 정확한 알람 여부로 나눠 본다. SC-004는 `SENT` 날짜의 run 비율과 알림 꺼진 사용자의 일별 run 비율을 비교한다. SC-005는 `streak_weeks`와 run으로 계산한다. SC-001·SC-002는 fixture 테스트, SC-006은 사용자 검증(001과 같은 방식)으로 잰다.
+- **Decision**: `reminder_logs`(날짜, 예정 시각, 울린 시각, 결과 사유, 돌아보기 포함, 정확한 알람 여부)를 Room에 남기고 engagement sync로 서버에 append한다. 같은 날 알람이 두 번 울리면(재예약·부팅 등) 행도 두 개이며 PK에 `firedAt`이 들어간다. SC-003 지연 = 표시 시각 − 예정 시각이고, `exact=true`는 5분, `exact=false`는 60분 기준으로 나눠 본다. SC-004는 `SENT` 날짜의 run 비율과 알림 꺼진 사용자의 일별 run 비율을 비교한다. SC-005는 `streak_weeks`와 run으로 계산한다. SC-001·SC-002는 fixture 테스트, SC-006은 사용자 검증(001과 같은 방식)으로 잰다.
 - **Rationale**: 알림 결과는 기기에서만 알 수 있으므로 로그를 올려야 서버에서 비율을 낼 수 있다. 건강 수치는 담지 않는다.
 - **Alternatives considered**: 외부 analytics SDK는 이 지표 하나 때문에 제3자 전송을 늘린다.
 

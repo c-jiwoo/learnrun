@@ -1,10 +1,10 @@
 # 007 데이터 모델
 
-001 [data-model.md](../001-foundation/data-model.md)의 `RunRecord.intervals`(`Interval`)를 구간 저장소로 쓰고 다시 정의하지 않는다. 여기서는 그 필드를 007이 어떻게 채우는지, 달리는 중 상태, 001에 더할 인터벌 요약만 적는다. 006이 요청한 001 보강(`tracking.segments`, `completed` 등)은 [006 run-record-output.md](../006-run-tracking-coach/contracts/run-record-output.md)를 따른다.
+001 [data-model.md](../001-foundation/data-model.md)의 `RunRecord.intervals`(`Interval`)를 구간 저장소로 쓰고 다시 정의하지 않는다. 여기서는 그 필드를 007이 어떻게 채우는지, 달리는 중 상태, 001에 더할 인터벌 요약만 적는다. 001 계약 1.1.0 필드(`tracking.segments`, `completed`, `intervalSummary` 등)는 [006 run-record-output.md](../006-run-tracking-coach/contracts/run-record-output.md)와 001 data-model을 따른다.
 
 ## 1. 인터벌 구성 — IntervalPlan
 
-시작 전 `IntervalPlanner`가 만들고, 시작할 때 `intervals`(계획 값)와 `intervalSummary`(구성 정보)로 나눠 저장한다. 시작 전에는 저장하지 않는다(005 준비 상태가 버려지면 같이 사라진다).
+시작 전 `IntervalPlanner`가 만들고, 시작할 때 `IntervalPolicy.initialRecord`가 `intervals`(계획 값)와 `intervalSummary`(구성 정보)로 나눠 돌려주면 006이 run 생성과 같은 트랜잭션에 저장한다. 시작 전에는 저장하지 않는다(005 준비 상태가 버려지면 같이 사라진다).
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
@@ -68,22 +68,22 @@ COOLDOWN DONE ──▶ 인터벌 끝, 기록은 사용자가 끝낼 때까지 �
 | averagePaceSecPerKm | 구간 이동 거리 / 이동 시간. 거리 0이면 null. |
 | inRangeTimeRatio | FAST: 목표 범위 안 초 / 이동 초. RECOVERY: 스테이지 범위 빠른 쪽보다 느리거나 같은 초 / 이동 초. WARMUP·COOLDOWN·제외 구간은 null. 0~1. |
 | inHeartRateRangeRatio | 휴대폰+워치의 FAST·RECOVERY. 심박이 이동 시간의 50% 미만이면 null. 013 보충 뒤 다시 계산. |
-| excluded, excludedReason | 제외 사유 `SIGNAL_LOSS` / `PAUSED` / `APP_GAP` / `UNFINISHED` 중 첫 번째. 제외면 inRangeTimeRatio는 null. WARMUP·COOLDOWN은 판정 대상이 아니므로 excluded=false, 비율 null. |
+| excluded, excludedReason | 제외 사유 `PAUSED` / `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `APP_GAP` / `UNFINISHED` 중 이 순서의 첫 번째(001 계약 1.1.0 코드). 제외면 inRangeTimeRatio는 null. WARMUP·COOLDOWN은 판정 대상이 아니므로 excluded=false, 비율 null. |
 | adjusted, originalTargetPace | 피로 조정이 적용된 FAST, 과강도로 CUT된 FAST. 원래 목표를 남긴다. |
 
-## 4. 인터벌 요약 — IntervalSummary (001 보강 요청)
+## 4. 인터벌 요약 — IntervalSummary (001 계약 1.1.0)
 
-저장: 001 `tracking.intervalSummary`(Room `runs`의 typed JSON 열, 서버 tracking JSONB). 001 1.0.0에 없어 006 보강 요청에 함께 넣는다. 인터벌 달리기에만 있고 다른 종류는 null이다. 작성자는 휴대폰 tracking(종료 시 007 정책 `finalize`)이다.
+저장: 001 1.1.0 `tracking.intervalSummary`(Room `run_interval_summaries`·`run_interval_adjustments`, 서버 tracking JSONB). 인터벌 달리기에만 있고 다른 종류는 null이다. 작성자는 휴대폰 tracking(종료 시 007 정책 `finalize`)이다.
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | variant, source | 1절 값 | 시작 때 저장, 이후 불변. |
 | stageTargetPace | PaceRange | 회복 달성률 기준. |
 | maxHeartRate, maxHeartRateEstimated | Int?, Boolean? | 휴대폰+워치만. |
-| plannedWorkSegments, finishedWorkSegments | Int, Int | FAST+RECOVERY 수 / DONE·CUT 수. |
+| plannedWorkSegments, finishedWorkSegments | Int, Int | 계획된 FAST+RECOVERY 전체 수(완료 분모) / DONE·CUT 수. |
 | completed | Boolean? | 시작 때 null, 종료 때 `finished ≥ planned × 0.5`. 006 `tracking.completed`에도 같은 값. |
 | fastAverageRatio, recoveryAverageRatio | Double?, Double? | 판정 가능한 구간이 없으면 null. 0~1. |
-| judgeable | Boolean? | 끝난 FAST 중 제외가 절반 미만이고 1개 이상. |
+| judgeable | Boolean? | 끝난 FAST 중 제외가 절반 미만이고 판정 가능한 FAST가 1개 이상. PLANNED로 남은 구간은 세지 않는다. |
 | passed | Boolean? | `completed && judgeable && fastAverageRatio ≥ 0.70`. 미완료·판정 불가면 null. |
 | adjustmentCount | Int | ≥ 0. |
 | adjustments | List<IntervalAdjustment> | 아래. 시각 순. |
@@ -98,9 +98,9 @@ COOLDOWN DONE ──▶ 인터벌 끝, 기록은 사용자가 끝낼 때까지 �
 | --- | --- |
 | `report.inRangeTimeRatio` | null(001 규칙). 구간 달성률을 넣지 않는다. |
 | `report.passed` | 009가 `intervalSummary.passed`를 복사한다. |
-| `report.splitPaceVariationSecPerKm` | 009 규칙대로 계산하되 인터벌 섹션에는 쓰지 않는다. |
+| `report.splitPaceCv` | 0~1. 009 규칙대로 계산하되 인터벌 섹션에는 쓰지 않는다. |
 | `tracking.completed` | `intervalSummary.completed`와 같은 값(006 FR-039). |
-| `judgement.stageRunRecognized` | 004가 `completed`로 기록 유지 1회 인정 여부를 정한다. `passed`로 승급하지 않는다. |
+| `judgement.stageRunRecognized` | 004가 `completed`로 기록 유지 1회 인정 여부를 정한다. `passed`로 승급하지 않는다. 012 XP·연속 기록은 이 값이 아니라 `tracking.completed`로 센다. |
 | `tracking.maxContinuousMovingMs`, `durationGoalAchieved` | null(006 FR-038 적용 안 함). |
 | `recommendation` | 인터벌 조정을 넣지 않는다(research 9절). |
 

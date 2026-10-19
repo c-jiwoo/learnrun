@@ -8,14 +8,14 @@
 | --- | --- | --- |
 | `XpRepository` | `observeRunAward(runId): Flow<XpAward?>`, `observeTotal(): Flow<Int>`, `observeAwards(week: LocalDate?): Flow<List<XpAward>>` | 009 결과 "+N XP", 011 상단 누적·상세 적립 내역 |
 | `StreakRepository` | `observe(): Flow<StreakSummary>`, `evaluateNow(reason: EvaluateReason)` | 011 상단, 앱 시작·run 도착 hook |
-| `NotificationSettingsRepository` | `observe(): Flow<NotificationSettingsView>`, `save(input: NotificationSettingsInput): DomainResult<Unit>`, `claimThisDevice(): DomainResult<Unit>` | 002 온보딩 마지막 단계, 설정 화면 |
+| `NotificationSettingsRepository` | `observe(): Flow<NotificationSettingsView>`, `save(enabled: Boolean, time: LocalTime?, days: Set<Int>): DomainResult<Unit>`, `claimThisDevice(): DomainResult<Unit>` | 012 `RunReminderPrompt`(002 온보딩 마지막 단계에 들어감), 설정 화면 |
 | `ReminderScheduler` | `reschedule(reason)`, `cancelAll()` | 설정 저장·부팅·시간대 변경·권한 변경·로그아웃·계정 삭제 |
 
 ```text
 StreakSummary(currentStreak, bestStreak, thisWeekCompleted, thisWeekFrequency, thisWeekStart)
 NotificationSettingsView(enabled, time: LocalTime?, days: Set<Int>, isThisDeviceNotificationDevice,
                          nextAt: ZonedDateTime?, blockedReason?, exactAlarmAllowed)
-NotificationSettingsInput(enabled, time: LocalTime?, days: Set<Int>)   // 저장한 기기가 알림 기기가 된다
+// save(enabled, time, days): 저장한 기기가 알림 기기가 된다. days는 ISO 요일 1(월)~7(일)
 EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTORED
 ```
 
@@ -51,8 +51,21 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 | --- | --- | --- |
 | `XpEarnedBadge(runId)` | 009 결과 화면 | XpAward가 있으면 "+N XP". 없으면 아무것도 그리지 않는다(US1-4). |
 | `EngagementSummaryHeader()` | 011 상단 | 누적 XP, "이번 주 {완료}/{빈도}, 연속 {N}주", 최고 연속. |
-| `RunReminderPrompt(onDone, onSkip)` | 002 온보딩 마지막 단계 | "달리기 알림을 받을까요?". 시간 초깃값 07:00, 요일 미선택, "매일" 칩. 켤 때 API 33+면 `POST_NOTIFICATIONS` 요청. 건너뛰기는 저장 없이 onSkip. |
+| `RunReminderPrompt(onDone, onSkip)` | 002 온보딩 마지막 단계 | "달리기 알림을 받을까요?". 화면·저장·권한 요청은 012 소유. 아래 "002 연결 계약" 참고. |
 | `NotificationSettingsScreen` | 설정 > 알림 | 켜짐·시간·요일·"다음 알림" 또는 차단 사유 안내, "정시에 받기" 링크, 다른 기기 알림 중이면 "이 기기로 받기". |
+
+## 002 연결 계약 — 온보딩 마지막 알림 단계
+
+002 마지막 단계는 012의 `RunReminderPrompt`를 그대로 넣는다. 002는 알림 화면을 따로 만들지 않고, 프로필 알림 필드나 켜짐 여부를 직접 쓰지 않으며, OS 알림 권한도 요청하지 않는다.
+
+| 항목 | 계약 |
+| --- | --- |
+| 위치 | `android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/onboarding/RunReminderPrompt.kt`. 002는 feature 모듈을 직접 참조하지 않고 app 모듈 `LearnRunNavHost.kt`의 온보딩 route에서 slot으로 받는다. |
+| 초기 상태 | 꺼짐, 요일 미선택, 시간 선택기 초깃값 07:00(저장 전 표시용, profile에 쓰지 않음), "매일" 칩 = 1~7 |
+| "켜기" | 요일이 비면 "최소 하루는 골라 주세요" 안내 후 저장 안 함. 요일이 있으면 API 33 이상에서 012가 `POST_NOTIFICATIONS`를 요청하고, 권한 결과와 관계없이 `NotificationSettingsRepository.save(enabled = true, time, days)`를 부른 뒤 성공하면 `onDone()`. 권한을 거절해도 켜짐으로 저장하고 설정 화면이 권한 안내를 보여 준다(research R8). |
+| "건너뛰기"·취소 | 아무것도 저장하지 않고 `onSkip()`. 서버에는 알림 설정 행이 없고 기본값(꺼짐)이 적용된다. |
+| 저장 실패 | `save`가 `Validation`(`DAYS_REQUIRED`·`TIME_REQUIRED`)이면 해당 안내를, 그 밖의 오류면 다시 시도 안내를 보여 주고 콜백을 부르지 않는다. 사용자는 건너뛰기로 온보딩을 마칠 수 있다. |
+| 002가 하는 일 | `onDone`·`onSkip`을 받으면 온보딩 단계를 완료로 저장하고 다음 화면(001 권한 설명)으로 이동한다. |
 
 ## 딥링크
 

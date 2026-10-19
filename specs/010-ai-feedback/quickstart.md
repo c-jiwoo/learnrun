@@ -52,7 +52,7 @@ cd ../android
 | 25 | US4-2, FR-022 | 10건 생성 | – | `POST /admin/feedback/samples {size:10}` | 응답에 userId·runId·날짜 없음, `reviewItemId`만 |
 | 26 | US4-3, FR-023 | 생성 시각을 91일 전으로 바꾼 행 | – | `FeedbackRetentionJob` 수동 실행 | `inputSummary`·`rawResponse`·`validation` null, `feedback_results.sentences` 유지 |
 | 27 | US4-4, FR-024 | 25의 항목 | – | `PUT /admin/feedback/review-items/{id} {verdict:UNSUITABLE, hide:true}` | 결과 `HIDDEN`. 앱 다음 조회에서 자리 비움, 011에도 안 보임 |
-| 28 | SC-007 | 1의 결과 | – | 결과 화면에서 "도움이 됐어요" 누름(오프라인 포함) | 연결 뒤 `feedback_reactions`에 `shownOnResultAt`·`helpfulAt`. 두 번 눌러도 값 하나 |
+| 28 | SC-001·SC-007 | 1의 결과 | – | 결과 화면에서 "도움이 됐어요" 누름(오프라인 포함) | 연결 뒤 `feedback_reactions`에 `resultOpenedAt`·`shownOnResultAt`·`helpfulAt`. 두 번 눌러도 값 하나. 011 상세에서는 반응 행이 생기지 않음 |
 | 29 | R4 | 동의 문구 버전만 올린 서버 설정 | – | 서버 재기동 | `generationEnabled=false`, `reason=INPUT_ITEMS_VERSION_MISMATCH` |
 
 ## 수동 API 확인 예
@@ -65,7 +65,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 
 ## 지표 확인
 
-- SC-001: 동의 GRANTED run 중 `displayOnResult=true` 비율. 서버 반영 지연(`feedback_requests.createdAt - run 종료`)은 따로 본다.
+- SC-001: `resultOpenedAt`이 있는 run 중 `shownOnResultAt - resultOpenedAt ≤ 8초` 비율(결과 화면 진입부터 문장 표시까지). 원인 분석용으로 서버 기준 `displayOnResult=true` 비율과 서버 반영 지연(`feedback_requests.createdAt - run 종료`)을 따로 본다.
 - SC-004: 운영 표본 50건의 `UNSUITABLE` 비율 ≤ 5%.
 - SC-005: 8·9·11·13 시나리오에서 결과 화면의 다른 항목이 모두 정상인지 Compose UI test로 확인.
 - SC-007: `helpfulAt` 수 ÷ `shownOnResultAt` 수.

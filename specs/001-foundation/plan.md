@@ -2,7 +2,7 @@
 
 **Branch**: `docs/S15P31E104-73` | **Date**: 2026-10-19 | **Spec**: [spec.md](spec.md)
 
-**Input**: `specs/001-foundation/spec.md`의 2026-10-19 공통 계약 개정까지 반영한다.
+**Input**: `specs/001-foundation/spec.md`의 2026-10-19 공통 계약 개정까지 반영한다. 공통 계약은 1.1.0이다(002~012 요청을 선택 필드로 더한 minor 개정, [research.md](research.md) 11절).
 
 ## Summary
 
@@ -37,12 +37,12 @@
 | 원칙·게이트 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
 | I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, `docs/conventions/` 전부, 헌법·001 명세를 읽었다. Cushion 라이브러리 지정은 없다. |
-| II. spec·Jira 우선 | PASS | PASS | 기존 001의 plan 단계다. 코드·tasks·Jira는 변경하지 않는다. 구현 전 tasks의 phase Jira 키를 확인한다. |
+| II. spec·Jira 우선 | PASS | PASS | 기존 001의 plan 단계다. 코드·Jira는 변경하지 않는다. 구현 전 tasks의 phase Jira 키를 확인한다. |
 | III. 브랜치·통합 | PASS | PASS | `core.hooksPath=.githooks` 확인. 상위 최신 병합은 통합 전에 별도 확인한다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 12개 plan 단일 MR은 사용자의 명시적 지시로 따르며 phase별 구현 MR 규칙을 바꾸지는 않는다. |
 | V. 한국 개발자의 글 | PASS | PASS | 설명은 한국어, 타입·라이브러리·경로는 English 식별자를 유지한다.|
 | 산출물 위치·범위 | PASS | PASS | spec-kit 산출물은 레포에 둔다. `specs/001-foundation/` 밖에는 쓰지 않으며 spec 원문도 유지한다. |
-| 공통 계약·검증 | PASS | PASS | 엔티티·REST·Android port·fixture·인수 검증을 연결했다. 외부 확인 항목에는 담당 후속 spec과 임시 동작이 있다. |
+| 공통 계약·검증 | PASS | PASS | 엔티티·REST·Android port·fixture·인수 검증을 연결했다. 1.1.0 추가 필드와 완료 이벤트·서버 도메인 이벤트도 data-model·contracts·tasks에 같이 반영했다. 외부 확인 항목에는 담당 후속 spec과 임시 동작이 있다. |
 
 기존 plan 템플릿의 절 구조를 사용했다. `.specify/extensions.yml`이 없어 전후 hook은 없다. 적용 범위 내 위반이 없어 Complexity Tracking은 두지 않는다.
 
@@ -57,13 +57,12 @@ specs/001-foundation/
 ├── research.md
 ├── data-model.md
 ├── quickstart.md
+├── tasks.md
 ├── contracts/
 │   ├── openapi.yaml
 │   └── android-interfaces.md
 └── checklists/requirements.md
 ```
-
-`tasks.md`는 다음 `/speckit-tasks` 단계에서 만든다.
 
 ### Source Code (repository root)
 

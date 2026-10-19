@@ -43,7 +43,7 @@ cd ../server
 | 2-1 | AS1, FR-004 | NEW·PAST·CURRENT 각각으로 목표 화면 진입 | 미리 골라진 축이 DURATION·DURATION·DISTANCE |
 | 2-2 | AS2, FR-006 | DURATION에 5·12·125분 입력 | 5·125는 `DURATION_OUT_OF_RANGE`, 12는 `DURATION_STEP_MISMATCH`로 저장 안 됨. 30분은 저장, 비워도 저장(`goal=null`) |
 | 2-3 | AS3, FR-007 | DISTANCE 프리셋 하프 선택 | `goal.distanceMeters=21097.5` |
-| 2-4 | AS4 | RECORD, 거리 5km, 목표 기록 비움 | `targetDistanceMeters=5000`, `goal=null`. 거리 없이 저장하면 `TARGET_DISTANCE_REQUIRED` |
+| 2-4 | AS4, FR-005 | RECORD, 거리 5km, 목표 기록 비움 | `targetDistanceMeters=5000`, `goal={RECORD, distanceMeters=5000, targetTimeMs=null}`. 거리 없이 저장하면 `TARGET_DISTANCE_REQUIRED` |
 | 2-5 | FR-008 | RECORD 5km에 목표 기록 9:00, 80:00 | 둘 다 `TARGET_TIME_OUT_OF_RANGE`(1km당 2~15분 밖). 30:00은 저장 |
 | 2-6 | AS5, Edge | 직접 입력 0.3km, 50km, 5.3km | 앞의 둘은 범위, 5.3km는 단위 안내. 반올림 제안 없이 다시 입력 |
 | 2-7 | AS6 | 저장 후 설정 "목표·주간 빈도" | 같은 축·값 표시 |
@@ -55,21 +55,21 @@ cd ../server
 | 3-1 | AS1·2, FR-015 | NEW·PAST / CURRENT로 진입 | 기본값 2 / 3, "일주일에 몇 번 달릴지 정해요" 설명 |
 | 3-2 | AS3, FR-014 | 2에서 −, 5에서 + | 값 유지, 버튼 비활성 |
 | 3-3 | AS4, FR-016 | 4로 저장 | 프로필 `weeklyFrequency=4`, 알림 안내로 이동. 요일 자동 지정 없음 |
-| 3-4 | AS5 | 알림 건너뛰기 | `ReminderSettingsPort.setEnabled` 호출 0회, `reminderOutcome=SKIPPED`, `completedAt` 기록. 다음 화면이 001 권한 설명 → 배터리 안내 → 005 측정 모드 시작 화면(첫 측정 안내 카드) 순서 |
-| 3-5 | AS6, FR-025·026 | 시간 선택기 초깃값 확인 후 19:00, "매일" 선택해 켜기 | 초깃값 07:00. 프로필 `notificationTime=19:00:00`, `notificationDays=[1..7]`, 012 켜짐 true. 주간 빈도 3이어도 요일 제한 없음 |
+| 3-4 | AS5 | 012 `RunReminderPrompt`에서 건너뛰기 | `NotificationSettingsRepository.save` 호출 0회, `reminderOutcome=SKIPPED`, `completedAt` 기록. 다음 화면이 001 권한 설명 → 배터리 안내 → 005 측정 모드 시작 화면(첫 측정 안내 카드) 순서 |
+| 3-5 | AS6, FR-025·026 | 012 `RunReminderPrompt`에서 시간 선택기 초깃값 확인 후 19:00, "매일" 선택해 켜기 | 초깃값 07:00. `NotificationSettingsRepository.save(enabled=true, 19:00, [1..7])` 한 번, `reminderOutcome=ENABLED`. 주간 빈도 3이어도 요일 제한 없음. 012 구현 전에는 fake slot으로 `onDone` 연결만 확인 |
 | 3-6 | AS7 | 요일 미선택으로 켜기 | 최소 하루 선택 안내. 취소하면 꺼진 채 완료 |
-| 3-7 | Edge | OS 알림 권한 거절 상태로 켜기 | 온보딩 완료 가능, 이후 001 권한 흐름에서 알림 권한 요청 |
+| 3-7 | Edge, research R11 | "켜기"를 눌러 012가 요청한 OS 알림 권한 거절 | 온보딩 완료 가능. 권한 없음 안내는 001·012를 따른다 |
 
 ### US4 체중 줄이기
 
 | # | 대상 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
-| 4-1 | AS1, FR-010 | WEIGHT 선택, 현재 70.0 저장(목표·기간 비움) | 프로필 `currentWeightKg=70.0`, `goal=null`, fake `WeightRecordPort`에 MANUAL 70.0 한 건 |
+| 4-1 | AS1, FR-010 | WEIGHT 선택, 현재 70.0 저장(목표·기간 비움) | `goal=null`, fake `WeightRecordRepository.addManual(70.0, ONBOARDING)` 한 건. 프로필 `currentWeightKg`는 011 repository가 바꾸고 002는 patch하지 않음 |
 | 4-2 | AS1 | 현재 체중 없이 저장, 29.9kg·70.05kg 입력 | `CURRENT_WEIGHT_REQUIRED`, `WEIGHT_OUT_OF_RANGE`, `WEIGHT_STEP_MISMATCH` |
 | 4-3 | AS2, FR-011 | fake `HealthWeightReader`에 69.8kg(오늘) 주입 | 기본값 69.8과 날짜 표시, 수정 가능. 25kg 주입 시 기본값 없음(Edge) |
 | 4-4 | AS3, FR-012 | 현재 70, 목표 72 | `TARGET_WEIGHT_NOT_LOWER`, 저장 안 됨 |
 | 4-5 | AS4 | 현재 70, 목표 60, 기간 4주 | 주당 2.5kg → 경고 한 번, 저장 허용 |
-| 4-6 | research R4 | 목표 체중만 넣고 기간 비움 | `WEIGHT_GOAL_INCOMPLETE` 안내(001 `Goal` 개정 전 임시 동작) |
+| 4-6 | FR-010, research R4 | 목표 체중 65만 넣고 기간 비움 | 저장, `goal={WEIGHT, targetWeightKg=65, periodWeeks=null}`(001 계약 1.1.0) |
 | 4-7 | AS5 | WEIGHT 저장 후 004 fixture로 stage 생성 | 004가 읽는 축이 WEIGHT |
 | 4-8 | FR-013 | 체중 화면·경고 문구 검토 | 식단·섭취 칼로리 질문 없음, 의료·영양 진단 표현 없음 |
 
@@ -84,10 +84,11 @@ cd ../server
 | 5-3 | AS3, SC-005 | clock을 2026-10-26 00:00으로 이동, 004 fake rule engine 실행 | 예약 `APPLIED`, stage 축 DURATION, 끝낸 달리기 수·XP 감소 0 |
 | 5-4 | AS4, FR-020 | 주간 빈도 3 → 4 | `WEEKLY_FREQUENCY` 예약, 이번 주 배치 그대로 |
 | 5-5 | AS5, FR-019 | stage 없는 계정(`INVALID_ASSESSMENT` fixture)에서 축 변경 | 예약 없이 프로필 즉시 수정, stage 화면 잠금 유지 |
-| 5-6 | AS6 | 체중 없는 계정에서 WEIGHT로 변경 | 체중 입력을 먼저 받음, 프로필과 MANUAL 체중 기록 저장 |
+| 5-6 | AS6 | 체중 없는 계정에서 WEIGHT로 변경 | 체중 입력을 먼저 받음, `addManual(..., GOAL_CHANGE)` 한 건과 계획 적용이 한 트랜잭션 |
 | 5-7 | AS7, Edge | 예약 후 다시 열어 취소 / 다른 축으로 재변경 | 취소 시 `CANCELLED`, 옛 축 유지. 재변경 시 이전 예약 `CANCELLED` + 새 예약 하나 |
 | 5-8 | R7 | 2026-10-26(월) 09:00에 변경 | `effectiveOn=2026-11-02` |
 | 5-9 | 서버 | stage 있는 계정으로 `PATCH /me/profile {axis}` 직접 호출 | 422 `RESERVATION_REQUIRED` |
+| 5-10 | Edge, research R9 | RECORD 5km 측정(`estimatedTargetTimeMs=31:30`)이 있는 계정에서 설정의 RECORD 5km 목표 기록 비움 | 목표 기록 자리에 31:30 추천 표시, 고르지 않으면 비운 채 저장. 측정 없는 계정이나 거리가 다르면 추천 없음 |
 
 ### 진행 상태·offline
 

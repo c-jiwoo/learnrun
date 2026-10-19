@@ -44,7 +44,7 @@ WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한�
 
 ## 7. 동의와 외부 LLM
 
-- **Decision**: 사용자 확정대로 GMS는 서버에서만 호출한다. `FeedbackProvider.generate(FeedbackInput)` 뒤에 provider를 숨긴다. 모델·rate limit은 **확인 필요(후속: 010)**. 임시 기본값은 외부 호출 비활성 + fake provider다.
+- **Decision**: 사용자 확정대로 GMS는 서버에서만 호출한다. `FeedbackProvider` port 뒤에 provider를 숨긴다. 1.1.0부터 시그니처는 010 정의 `suspend generate(ProviderRequest): ProviderOutcome`이고, 001은 port 선언만 두며 구현·fake·동의 gate는 010이 만든다(11절). 모델·rate limit은 **확인 필요(후속: 010)**. 임시 기본값은 외부 호출 비활성 + fake provider다.
 - **Rationale**: 동의는 문구 버전별 이력으로 남기고 철회 시각을 한 번 기록한다. 재동의는 새 행이다. run 시작 시 consent id를 복사하고 서버가 시작 당시 유효성·현재 버전·철회 상태를 다시 확인한다. 시작 때 미동의였던 run은 나중에 동의해도 전송하지 않는다. 철회 시 미발송 queue도 막는 보수적 기본값을 쓴다. 이미 생성된 피드백은 보존한다. offline 철회는 로컬에서 즉시 막고 동의 outbox를 run보다 먼저 반영한다. 서버가 아직 알 수 없는 offline 철회는 수신 전 원격 집행이 불가능하므로 앱에 전송 대기를 표시한다.
 - **Alternatives considered**: 앱 직접 호출과 클라이언트 boolean만 믿는 방식은 제외했다. `FeedbackInput`은 허용한 수치·분류만 갖는 DTO다. 좌표·경로·이름·닉네임·연락처·계정 식별자·날짜를 serializer·로그·prompt에서 제외한다. 학습 외부 전송에도 같은 금지 규칙을 적용하며 보관은 011이 정한다.
 
@@ -68,3 +68,11 @@ WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한�
 - **Decision**: 사용자 결정대로 001~012 plan 12개를 한 MR로 제출한다. 이번 산출물은 그중 001이다.
 - **Rationale**: 공통 결정과 후속 참조를 함께 검토한다. 실제 작업 브랜치는 변경하지 않는다.
 - **Alternatives considered**: plan별 MR은 선택하지 않았다. 구현 phase별 커밋·Jira·MR 규칙까지 통합하는 결정은 아니다.
+
+## 11. 공통 계약 1.1.0
+
+- **Decision**: 002~012 plan의 001 보강 요청을 2026-10-19에 1.1.0 minor 개정으로 한 번에 반영한다. 새 항목은 모두 선택 필드(OpenAPI `required`에 넣지 않음)이고, 기존 schema·필드는 지우거나 이름을 바꾸지 않는다. 의미를 바꿔야 하는 값은 새 필드를 더하고 이전 필드를 `deprecated`로 남긴다. 그래서 009가 요청한 `splitPaceVariationSecPerKm → splitPaceCv` 개명은 `splitPaceCv`(0~1 변동계수) 추가 + 기존 필드 deprecated로 처리했고, 005의 여러 통증 부위도 `painArea`를 남긴 채 `painAreas`를 더했다. `Goal` 하위 필드·`GoalSnapshot.goal`·`StageState.challengeGoal`·`defaultPhonePosition`의 필수 조건 완화도 기존 값이 계속 유효하므로 minor로 본다. 서버는 `contractVersion` 1.0.0·1.1.0 payload를 모두 받는다.
+- **Rationale**: 6절 버전 규칙상 필드 삭제·개명은 major다. 이름만 바꾸면 기존 이름을 읽는 쪽(004·011·013 등)과 1.0.0 payload가 함께 깨진다. 단위도 sec/km 변동 폭에서 0~1 변동계수로 바뀌어 같은 필드에 넣으면 저장된 값의 뜻이 달라진다. 새 필드로 두면 1.0.0 기록은 `splitPaceCv=null`로 읽히고 값의 뜻이 섞이지 않는다. 구현 전이라 Room은 1.1.0을 포함한 schema 1로 시작하고, 서버는 1.1.0 열을 별도 Flyway migration으로 더해 계약 버전과 migration을 1:1로 맞춘다.
+- **Alternatives considered**: 2.0.0 major로 개명하는 안은 `/api/v2` 병행과 영향 spec 전체 수정이 필요해 제외했다. 각 spec이 자기 Room 표에만 두는 안은 다른 기기 복원(FR-003)과 서버 판정에서 값이 사라져 제외했다. `Pause.kind`에 멈춤·맞바람·앱 공백을 더하는 안은 기존 enum 의미가 바뀌어 `Tracking.segments` 하나로 모았다.
+
+영향 spec: 002(Goal), 003(Goal·`estimatedTargetTimeMs`·`selectLadder`), 004(`challengeGoal`·`completed`·`selectLadder`), 005(`painAreas`·`autoPause`·`defaultPhonePosition`), 006(`segments`·`completed` 등·`trackingEndReason`·진행 중 tracking 보류), 007(`intervalSummary`·`excludedReason`), 008(`fatigueEvaluation`), 009(`splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`), 010(`FeedbackProvider` 시그니처·서버 이벤트), 011(`RunCompleted`·`estimatedTargetTimeMs`), 012(`accountHint`·`completed`·서버 이벤트), 013(`WATCH_TRANSFER`).

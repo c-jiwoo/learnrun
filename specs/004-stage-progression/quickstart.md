@@ -15,12 +15,16 @@ cd android
 | --- | --- | --- |
 | 시간 축 5단계 20분 → 도전 목표 | 22분 | US2-1, FR-007 |
 | 거리 3.0km → 도전 목표 | 3.3km | US2-2 |
+| 체중 줄이기 3.0km → 도전 목표 | 3.3km | FR-007 |
 | 기록 줄이기 5km 32분 → 도전 목표 | 31분, 페이스 중심 6:12/km, 폭 유지 | US2-3, FR-007 |
 | 119분 단계 → 다음 | 120분, 그다음 없음(`maxStageNumber`) | FR-010 |
 | 주 3회 기본 배치 | 유지/유지/도전 | US1-2, FR-002 |
 | 체중 줄이기 주 3회·주 5회 | 인터벌/유지/도전, 인터벌/인터벌/유지/유지/도전 | US5-1, FR-022 |
 | 현재 6 선택 범위 | 1..6, 기본 6, 도전 7 | US3-1, US3-5 |
 | 현재 = 사다리 첫 단계 | 낮은 단계 없음, 유지 또는 도전 | US3-6 |
+| 현재 6, INTERVAL·5단계 선택 | 선택 단계 5, 5단계 페이스 범위, 현재 6 유지 | FR-028 |
+| 009 도전 추천 없음·추천 제외 | 도전 선택 가능 | US2-8, FR-018 |
+| 주 3회의 네 번째 회차 | 기본 종류 기록 유지 | FR-002 |
 | 기록 유지로 다음 단계 수준 기록 | 승급 없음 | US2-7, FR-021 |
 | 기록 줄이기 도전 비율 80%·실측 31:20(목표 31:00), report.passed=false | FAILED, 현재 5 유지 | US2-9 |
 | 같은 run 판정 두 번 | 두 번째는 변화 없음 | FR-026 |
@@ -29,6 +33,7 @@ cd android
 | 시간→거리 축 변경(최근 통과 22분·3.1km, 현재 6) | 다음 월요일 7단계 3.1km, 003 비율 미적용 | FR-008, 충돌 검증 사례 |
 | 재측정 예약 후 축 변경 | 예약 CANCELLED, 재선택 안내 | FR-033 |
 | 재측정 예약 후 주간 빈도만 변경 | 예약 유지 | FR-033 |
+| 최고 단계 StageState | `challengeGoal = null` | FR-010 |
 
 재현성(SC-005):
 
@@ -60,7 +65,7 @@ cd android
 ./gradlew :app:installFakeDebug
 ```
 
-debug 메뉴의 샘플 주입에서 시나리오를 고른다([stage-interfaces.md §6](contracts/stage-interfaces.md)).
+debug 메뉴의 샘플 주입에서 시나리오를 고른다([stage-interfaces.md §8](contracts/stage-interfaces.md)).
 
 | 순서 | 조작 | 기대 결과 | 근거 |
 | --- | --- | --- | --- |
@@ -91,6 +96,7 @@ debug 메뉴의 Clock 조작으로 확인한다.
 | 주간 빈도 3→4 변경 수요일 | 이번 주 N=3 유지, 다음 월요일 N=4 | Edge Cases |
 | 시간대를 Asia/Seoul → America/Los_Angeles로 변경 | 저장된 run의 소속 주 그대로, 이번 주 계산만 새 시간대 | FR-027 |
 | `STAGE_GOAL_CHANGE_MONDAY` | 월요일 첫 화면 진입 때 새 사다리 7단계 3.1km, 교체 이력 사유 GOAL_CHANGE | FR-003, FR-008, FR-034 |
+| RESERVED 재측정 예약 상태에서 005가 "워치만"으로 전달 | `prepareStart(mode = WATCH)`가 교체를 적용하고 새 사다리 목표를 워치로 보냄, 같은 draft 재전달은 한 번만 적용 | FR-003, FR-032 |
 
 ## 5. 성과 지표
 

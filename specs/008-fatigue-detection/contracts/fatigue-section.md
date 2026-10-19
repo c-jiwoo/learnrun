@@ -4,7 +4,7 @@
 
 ## 제공 함수
 
-`FatigueSectionMapper.map(run: RunRecord, evaluation: FatigueEvaluation?): FatigueSectionModel` (`core/domain/fatigue/report`). 순수 함수이며 저장된 값만 읽고 다시 판정하지 않는다. 결과 화면과 011 상세가 같은 함수를 쓴다.
+`FatigueSectionMapper.map(run: RunRecord, evaluation: FatigueEvaluation?): FatigueSectionModel` (`core/domain/fatigue/report`). 순수 함수이며 저장된 값(`fatigueSignals`, 001 1.1.0 `Tracking.fatigueEvaluation`)만 읽고 다시 판정하지 않는다. 결과 화면과 011 상세가 같은 함수를 쓴다.
 
 ## FatigueSectionModel
 

@@ -1,6 +1,6 @@
 # 009 데이터 모델
 
-001 [data-model.md](../001-foundation/data-model.md)의 `RunRecord` report 영역(`perceivedExertion`, `inRangeTimeRatio`, `splitPaceVariationSecPerKm`, `passed`, `recommendation`), `CalorieEstimate`, `TargetDistanceMeasurement`, `RunStartSnapshot / Judgement`를 다시 정의하지 않고 009가 채우는 규칙과 추가 항목만 적는다. `?`는 null 허용이다.
+001 [data-model.md](../001-foundation/data-model.md)의 `RunRecord` report 영역(`perceivedExertion`, `inRangeTimeRatio`, `passed`, `recommendation`과 계약 1.1.0의 `splitPaceCv`, `improvement`, `gapSource`, `elevationProfile`), `CalorieEstimate`, `TargetDistanceMeasurement`, `RunStartSnapshot / Judgement`를 다시 정의하지 않고 009가 채우는 규칙과 추가 항목만 적는다. `?`는 null 허용이다.
 
 ## 1. 결과 리포트 — Report
 
@@ -9,7 +9,11 @@
 | 001 필드 | 009 규칙 |
 | --- | --- |
 | `inRangeTimeRatio?` | 0~1 원값. 목표 페이스가 없거나(측정), 짧은 기록, 판정 창 시간 0, 인터벌이면 null. |
-| `splitPaceVariationSecPerKm?` | 1km GAP 구간 변동계수 0~1을 넣는다(이름은 001 1.1.0에서 `splitPaceCv`로 개명 요청). 완주 구간 2개 미만이면 null. 통과에 쓰지 않는다. |
+| `splitPaceCv?` (1.1.0 새 필드) | 1km GAP 구간 변동계수 0~1. 완주 구간 2개 미만이면 null. 통과에 쓰지 않는다. |
+| `splitPaceVariationSecPerKm?` (1.1.0 deprecated) | 009는 쓰지 않는다(null). 초/km 필드에 0~1 값을 넣지 않는다. |
+| `improvement` (1.1.0) | 아래 `Improvement`. 항상 하나. |
+| `gapSource` (1.1.0) | `DEM` / `DEVICE` / `NONE`. 종료 처리에서 확정한 `gapSplits`의 고도 출처([contracts/gap-elevation.md](contracts/gap-elevation.md)). |
+| `elevationProfile?` (1.1.0) | 아래 2절 `ElevationProfile`. DEM 조회가 실패하면 null. |
 | `passed?` | 일반: `ratio ≥ 0.70`. RECORD 축 `CHALLENGE`: 위 조건 + `TargetDistanceMeasurement` 존재 + `movingMs ≤ challengeGoal.targetTimeMs`. INTERVAL: 007 빠른 구간 평균 달성률 ≥ 0.70. 비율이 null이면 null(인터벌 제외). |
 | `perceivedExertion?` | 1~5. 결과 화면·011에서 바꿀 수 있다. 무효 측정은 항상 null. |
 | `calories` | `MetCalorieEstimator` 결과, `metVersion = met-1.0.0`. 이동 시간 0이면 null. |
@@ -17,29 +21,26 @@
 | `recommendation` | `kind` = `MAINTENANCE` / `CHALLENGE` / `NONE`. `reason` = 억제 사유 코드를 `,`로 이은 문자열(`FATIGUE_SIGNAL`, `RPE_HIGH`, `CHECKIN_FATIGUE_HIGH`, `BELOW_THRESHOLD`, `NOT_CHALLENGE`) 또는 null. `userChoice` = `ACKNOWLEDGED` 또는 null. `chosenAt`은 `userChoice`와 함께 채운다. |
 | `ruleVersion` | `report-1.0.0`. |
 
-### 009 추가 필드 (ReportDetail)
+### 009 기기 보조값 (ReportDetail)
 
-저장: Room `run_report_details`(PK/FK `runId`). 001 1.1.0에서 `Report`에 같은 이름의 선택 필드로 추가해 동기화하도록 요청한다. 개정 전에는 Room에만 있고 다른 기기는 저장된 001 값과 같은 규칙으로 다시 만든다(확정 값은 001 필드에서 읽으므로 바뀌지 않는다).
+저장: Room `run_report_details`(PK/FK `runId`)만. 서버로 보내지 않는 기기 보조값이다. 결과 화면이 쓰는 확정 값은 모두 001 report 영역에 있으므로, 다른 기기에서는 이 행이 없어도 화면을 그린다(검증용 분자·분모만 비어 있다).
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | `runId` | Id | |
 | `judgementSkippedReason?` | `NO_TARGET_PACE` / `TOO_SHORT` / `NO_VALID_TIME` / `INTERVAL` | 비율이 null인 이유. |
-| `gapSource` | `DEM` / `NONE` | 판정에 GAP을 썼는지. |
-| `demDataset?` | String | 예 `copernicus-glo30`. `gapSource=DEM`일 때만. |
 | `inRangeMs`, `judgedMs` | Long?, Long? | 비율의 분자·분모. 손계산 검증용. |
 | `fastOutMs`, `slowOutMs` | Long?, Long? | 범위보다 빠른·느린 시간. 고칠 점 선택에 쓴다. |
-| `improvement` | Improvement | 항상 하나. |
 | `durationGoalAchieved?` | Boolean | DURATION 축에서 006 값을 복사해 화면에 따로 보인다(FR-007). |
 | `finalizedAt` | Instant | 비율·통과·실측 기록을 쓴 시각. |
 | `recommendationClosedAt?` | Instant | 결과 화면을 떠나 추천을 확정한 시각. |
 
-`Improvement`
+`Improvement` (001 1.1.0 `Report.improvement`)
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| `kind` | `FATIGUE` / `VARIATION` / `FAST` / `SLOW` / `NONE` | spec Key Entities의 피로 / 변동 / 빠름 / 느림 / 없음. 우선순위 FR-017. |
-| `phraseKey`, `text` | String, String | `FATIGUE`는 008 `ImprovementHint.text`, 나머지는 `report.fix.*`. |
+| `kind` | `FATIGUE` / `VARIATION` / `FAST` / `SLOW` / `NONE` | spec Key Entities의 피로 / 변동 / 빠름 / 느림 / 없음. 우선순위 FR-017. `NONE`도 기본 문구 하나를 보인다. |
+| `phraseKey`, `text` | String, String | `FATIGUE`는 008 `ImprovementHint.text`, 나머지는 `report.fix.*`. `NONE`은 `report.fix.none`("지금처럼 달려요"). |
 | `numbers` | Map<String, Double> | 근거 숫자. `FATIGUE`는 008 값, `VARIATION`은 `splitPaceCv`, `FAST`·`SLOW`는 해당 시간 비율. |
 
 ### 상태 전이
@@ -50,7 +51,7 @@
                 └─ RECORD 기록 도전·데이터 수신 전 ─▶ (report 없음, 004 judgement=PENDING) ──수신 완료──▶ FINALIZED
 ```
 
-- FINALIZED 뒤 `inRangeTimeRatio`, 변동계수, `passed`, `targetDistanceMeasurement`, `calories`, `gapSource`는 바꾸지 않는다. 서버는 바꾸려는 mutation을 422 `REPORT_FINALIZED`로 거절한다.
+- FINALIZED 뒤 `inRangeTimeRatio`, `splitPaceCv`, `passed`, `targetDistanceMeasurement`, `calories`, `gapSource`, `improvement`, `elevationProfile`과 tracking의 확정 `gapSplits`는 바꾸지 않는다. 서버는 바꾸려는 mutation을 422 `REPORT_FINALIZED`로 거절한다.
 - `perceivedExertion`은 언제든 바꿀 수 있다. `recommendation.kind`·`reason`은 `recommendationClosedAt` 전까지만 다시 계산한다. `userChoice`는 닫힌 뒤에도 011에서 바꾸지 않는다.
 
 ## 2. 지표 그래프 데이터 — ChartData
@@ -62,15 +63,15 @@
 | `series` | Map<Metric, Series> | `Metric` = `PACE`, `GAP`, `CADENCE`, `ELEVATION`, `HEART_RATE`. 값이 없는 지표는 빠진다. |
 | `Series.display` | List<(at: Instant, value: Double)> | 페이스는 10초 이동 평균 후 LTTB 600점 이하. |
 | `Series.raw` | List<(at: Instant, value: Double)> | 커서 값 조회용 원본. 심박은 `trusted` 샘플만. |
-| `Series.gaps` | List<TimeRange> | 값이 없는 구간(심박 끊김, 위치 잃음). 선을 끊는다. |
+| `Series.gaps` | List<TimeRange> | 값이 없는 구간(심박 끊김, `SIGNAL_LOST`·`APP_GAP`). 선을 끊는다. |
 | `bands` | List<Band> | `Band(kind, start, end)`. `kind` = `TARGET_RANGE`(페이스 차트 y 범위 띠), `FIRST_KM`, `AFTER_FATIGUE`, `HEADWIND`, `PAUSE`, `FAST`, `RECOVERY`. |
-| `timeAxis` | `(start: Instant, end: Instant)` | 모든 차트 공용. 시작 ~ 종료 경과 시각. |
+| `timeAxis` | `(start: Instant, end: Instant)` | 모든 차트 공용. 시작 ~ 종료 경과 시각. 심박 시각은 013이 휴대폰 기준으로 보정해 저장한 값을 그대로 쓰고 009가 다시 보정하지 않는다(FR-027). |
 
-띠 원천: `FIRST_KM`는 누적 거리 1000m 도달 시각까지, `AFTER_FATIGUE`는 첫 `FATIGUE` 신호 `startedAt`부터 종료까지, `PAUSE`는 001 `pauses`, `FAST`·`RECOVERY`는 001 `intervals`. `HEADWIND`는 001에 구간 목록이 생기기 전까지 비운다(research 14절).
+띠 원천: `FIRST_KM`는 누적 거리 1000m 도달 시각까지, `AFTER_FATIGUE`는 첫 `FATIGUE` 신호 `startedAt`부터 종료까지, `PAUSE`는 001 `pauses`와 `Tracking.segments`의 `STOPPED_EXCLUDED`, `HEADWIND`는 `Tracking.segments`의 `HEADWIND`, `FAST`·`RECOVERY`는 001 `intervals`.
 
 ### 고도 프로필 — ElevationProfile (저장)
 
-저장: Room `run_elevation_profiles`(PK/FK `runId`). 001 1.1.0 `Report.elevationProfile` 선택 필드로 동기화를 요청한다. DEM 결과를 재열람·다른 기기에서 다시 조회하지 않기 위해서다.
+저장: 001 계약 1.1.0 `Report.elevationProfile`. DEM 결과를 재열람·다른 기기에서 다시 조회하지 않기 위해서다. 009 전용 Room 표는 두지 않는다.
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
@@ -106,5 +107,6 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 ## 5. 001과의 관계
 
 - 읽기: 시작 조건(`targetPace`, `axis`, `challengeGoal`, `weightKg`), tracking 영역 전체, 체크인, 004 `judgement`.
-- 쓰기: report 영역, `CalorieEstimate`, `TargetDistanceMeasurement`. `RunRepository.supplementReport`로 쓰고 영역 revision은 001 규칙을 따른다.
-- 008의 `FatigueEvaluation`과 007의 인터벌 결과는 읽기만 하고 다시 계산하지 않는다.
+- 구간: tracking의 `pauses`, `segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`·`HEADWIND`). 멈춤·끊김·맞바람은 006이 기록하고 009는 읽기만 한다.
+- 쓰기: report 영역, `CalorieEstimate`, `TargetDistanceMeasurement`. `RunRepository.supplementReport`로 쓰고 영역 revision은 001 규칙을 따른다. tracking의 확정 `gapSplits`는 종료 처리에서 한 번만 쓴다(유일한 writer, [contracts/gap-elevation.md](contracts/gap-elevation.md)).
+- 008의 `FatigueEvaluation`(`tracking.fatigueEvaluation`)과 007의 인터벌 결과는 읽기만 하고 다시 계산하지 않는다. `FatigueEvaluation`은 종료 처리에서 008 `FatigueFinalizer.finish(runId)`를 불러 얻는다.

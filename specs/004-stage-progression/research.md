@@ -16,7 +16,7 @@
 
 ## 3. 월요일 경계 처리
 
-- **Decision**: 예약 작업 없이 늦게 평가한다. `WeekCalendar.weekOf(instant, zoneId)`는 사용자 현재 시간대의 월요일 0시 기준 날짜를 돌려준다. 스테이지 화면 진입, 005 시작 화면, 출발(`prepareStart`), 판정 반영 때 `StageRuleEngine.prepare(state, reservations, clock)`이 (1) 주 전환, (2) `effectiveOn ≤ 오늘`인 목표 변경 예약 적용, (3) 주간 빈도 교체를 순서대로 처리하고 결과를 한 트랜잭션으로 저장한다. 화면이 열려 있으면 `observeNow()`가 자정·시간 변경 broadcast에 다시 계산한다.
+- **Decision**: 예약 작업 없이 늦게 평가한다. `WeekCalendar.weekOf(instant, zoneId)`는 사용자 현재 시간대의 월요일 0시 기준 날짜를 돌려준다. 스테이지 화면 진입, 005 시작 화면, 출발과 워치만 전달(`prepareStart`), 판정 반영 때 `StageRuleEngine.prepare(state, reservations, clock)`이 (1) 주 전환, (2) `effectiveOn ≤ 오늘`인 목표 변경 예약 적용, (3) 주간 빈도 교체를 순서대로 처리하고 결과를 한 트랜잭션으로 저장한다. 화면이 열려 있으면 core/data `ClockTicker.observeNow()`가 자정·시간 변경 broadcast에 다시 방출해 다시 계산한다. `WeekCalendar`는 순수 함수로 둔다.
 - **Rationale**: 같은 이벤트 목록과 시각이면 어느 기기·서버에서도 같은 결과가 나온다(FR-026). Doze·앱 종료와 무관하다. 001 research §5의 "UI와 offline rule engine이 같은 effectiveOn 사용" 원칙과 맞는다.
 - **Alternatives considered**: 월요일 0시 WorkManager/AlarmManager는 정확한 실행을 보장하지 못하고(Doze, 정확 알람 권한), 실행 전후로 화면이 다른 값을 보일 수 있다. 서버 cron 적용은 오프라인 기기와 충돌한다.
 
@@ -38,9 +38,9 @@
 
 ## 5. 완료 판단
 
-- **Decision**: `CompletionRule.isCompleted(start, tracking, intervals)`를 `core/domain`에 두고 006 FR-039를 그대로 옮긴다. 이어 달리는 시간은 `durationGoalAchieved == true`, 거리·기록 줄이기·체중 줄이기는 `distanceMeters ≥ goalSnapshot.goal.distanceMeters`, 인터벌은 007이 제공하는 `IntervalCompletion.isCompleted(intervals)`를 쓴다.
-- **Rationale**: 001 RunRecord에는 축 공통 "완료 여부" 필드가 없고 `durationGoalAchieved`만 있다. 저장된 tracking과 시작 snapshot만으로 결정적으로 계산할 수 있어 별도 필드 없이도 재현된다.
-- **Alternatives considered**: 006이 완료 여부를 새 필드로 저장하는 방식이 더 명확하지만 001 계약 개정이 필요하다. 아래 §12에 개정 후보로 남긴다.
+- **Decision**: 완료 여부의 원본은 006이 쓰는 001 계약 1.1.0 `Tracking.completed`(006 FR-039)다. `CompletionRule.isCompleted(start, tracking, intervals)`는 `core/domain`에서 이 값을 먼저 읽고, 값이 없는 기록(1.1.0 이전 기록)만 006 FR-039를 그대로 옮긴 규칙으로 계산한다. 이어 달리는 시간은 `durationGoalAchieved == true`, 거리·기록 줄이기·체중 줄이기는 `distanceMeters ≥ goalSnapshot.goal.distanceMeters`, 인터벌은 007이 제공하는 `IntervalCompletion.isCompleted(intervals)`를 쓴다.
+- **Rationale**: 완료 여부를 한 곳(006)에서 저장하면 004 인정, 012 XP, 011 기록 표시가 같은 값을 본다. 계산 규칙을 남겨 두면 옛 기록도 같은 결과로 재현된다(FR-026).
+- **Alternatives considered**: 004가 매번 계산만 하는 방식은 006·012와 판단이 갈릴 수 있다. 004가 `completed`를 쓰는 방식은 tracking 영역의 작성자가 둘이 된다.
 
 ## 6. 주간 달리기 안내 저장과 동기화
 
@@ -60,16 +60,16 @@
 
 - **Decision**: `LadderReplacementRule`은 아래 순서를 고정한다.
   1. 월요일 평가: `effectiveOn ≤ 오늘`인 목표 변경 예약(AXIS·GOAL)을 적용해 이번 주 축·목표 값을 확정한다.
-  2. RESERVED 상태 재측정 예약의 추천 당시 축·목표 값이 1의 값과 같으면 유지, 다르면 CANCELLED + 재선택 안내(FR-033). 주간 빈도만 바뀐 경우는 유지한다.
+  2. RESERVED 상태 재측정 예약의 추천 당시 축·목표 값이 1의 값과 같으면 유지, 다르면 CANCELLED + 재선택 안내(FR-033). 주간 빈도만 바뀐 경우는 유지한다. 이 판단은 `LadderReplacementRule.checkReservation`으로 공개해 003도 같은 함수를 호출한다(FR-033 판단 소유자는 004). 예약 생성, "지금 스테이지 유지" 취소, 무효 측정 무시는 003이 하고, 취소 뒤 재선택 안내 UI는 003 US3이 맡는다.
   3. 목표 변경이 있었고 유지된 재측정 예약이 없으면 FR-008 규칙으로 새 사다리를 만든다. 유지된 예약이 있으면 목표 변경용 사다리를 만들지 않는다(FR-003 우선순위).
-  4. 출발(`prepareStart`): 스테이지 달리기 출발이고 RESERVED 예약이 있으면 그 사다리를 적용하고 이력을 남긴 뒤 선택을 다시 해석한다(001 `StageRepository.prepareStart`의 한 트랜잭션).
+  4. 출발(`prepareStart`): 스테이지 달리기 출발이고 RESERVED 예약이 있으면 그 사다리를 적용하고 이력을 남긴 뒤 선택을 다시 해석한다(001 `StageRepository.prepareStart`의 한 트랜잭션). 005가 "워치만"으로 넘길 때도 `prepareStart`(`mode = WATCH`, 휴대폰 run 없음)를 불러 같은 교체를 적용하고, 교체가 반영된 목표를 워치로 보낸다(§12).
 - 시작 번호는 적용 직전 `currentStageNumber + 1`이다. 현재 단계는 내려가지 않으므로 "도달한 가장 높은 현재 단계"와 같다(FR-034).
 - **Rationale**: spec Edge Cases와 FR-003·FR-033·FR-034를 한 함수로 모아 경계마다 같은 결과를 낸다.
 
 ## 9. 목표 변경 사다리의 첫 목표(FR-008)
 
 - **Decision**: 근거 기록은 `judgementStatus = PASSED`인 가장 최근 CHALLENGE run(사다리 무관), 없으면 마지막으로 적용한 유효 측정의 run이다. 새 축 값은 이어 달리는 시간 = `movingMs`, 거리·체중 줄이기 = `distanceMeters`, 기록 줄이기 = 같은 목표 거리의 `TargetDistanceMeasurement.movingMs`가 있으면 그 값, 없으면 `averagePaceSecPerKm × 새 목표 거리`다. 목표 페이스 범위는 네 축 모두 근거 기록의 평균 페이스 ±15초/km로 둔다. 평균 페이스가 없는 측정이면 `MeasurementResult.comfortablePaceSecPerKm`을 쓴다. 마지막으로 FR-010 범위로 자른다.
-- **Rationale**: spec의 "이때 목표 페이스 범위는…" 문장이 기록 줄이기 바로 뒤에 있지만, 다른 축에도 새 페이스 근거가 필요하고 003과 같은 폭을 쓰는 것이 자연스럽다. 해석 차이는 §12에 남긴다.
+- **Rationale**: spec FR-008이 "목표 페이스 범위는 네 축 모두"로 정했다. 다른 축에도 새 페이스 근거가 필요하고 003과 같은 폭을 쓴다.
 
 ## 10. 초안 값과 기본값
 
@@ -82,7 +82,7 @@
 | 그 외 축 페이스 | FR-007 | 사다리 첫 단계 범위를 모든 단계에 그대로 쓴다. |
 | 교체 페이스 폭 | FR-008 | 평균 페이스 ±15초/km(003과 같은 초안 값) |
 | 체중 줄이기 인터벌 배치 | FR-022 | N=2·3이면 1회, N=4·5면 2회. 앞쪽 기록 유지 자리부터. 예: N=3 → 인터벌/유지/도전, N=5 → 인터벌/인터벌/유지/유지/도전 |
-| 주간 빈도를 넘긴 추가 회차 기본 종류 | spec 미정(FR-002는 1~N만 정의) | 기록 유지. 선택 제한 없음(FR-015). |
+| 주간 빈도를 넘긴 추가 회차 기본 종류 | FR-002 | 기록 유지. 선택 제한 없음(FR-015). |
 | 낮은 단계 제안 | FR-014 | `current > firstStageNumber`이고 `weekOf(reachedAt)`부터 만 3주가 지나 네 번째 주가 시작되면 그 주에 한 번. 노출 여부는 그 주 guide의 `lowerStageSuggestedAt`에 저장 |
 | 완료 수 시작 주 | FR-005, Edge Cases | 첫 사다리 적용 시각(`LadderReservation.appliedAt`)의 주부터 guide를 만든다. |
 | 목표 변경 적용 시점 | FR-003 | 001 GoalChangeReservation의 다음 주 월요일 그대로 |
@@ -95,17 +95,15 @@
 - **Rationale**: 001 `foundation:sync`의 "임의 승급은 거절"을 실제로 수행하려면 서버에도 규칙이 필요하다. 계산은 client가 하고 서버는 검증만 해 오프라인 출발과 충돌하지 않는다.
 - **Alternatives considered**: 서버가 단독 계산하면 오프라인에서 승급이 다음 달리기에 반영되지 않는다(SC-003 위반).
 
-## 12. spec·001과 어긋나는 점(구현 전 정리 필요)
+## 12. spec·001과 어긋나는 점
 
-spec.md는 고치지 않았다. 아래 임시 처리로 설계했다.
+2026-10-19 분석 반영으로 spec FR-002·FR-008·FR-010·FR-016 문구와 checklist를 고쳤고, 001 계약 1.1.0에 맞춰 설계를 바꿨다. 남은 항목만 임시 처리로 둔다.
 
-| 항목 | 내용 | 임시 처리 |
+| 항목 | 내용 | 처리 |
 | --- | --- | --- |
-| 001 StageState.challengeGoal 필수 | 최고 단계에서는 도전 목표가 없다(FR-010). | 최고 단계면 `challengeGoal = maintenanceGoal`로 채우고 도전 가능 여부는 사다리 `maxStageNumber`로 판단한다. 001에서 nullable로 바꾸는 개정 후보. |
-| 001 Goal의 WEIGHT 규칙 | Goal 설명은 WEIGHT에 목표 체중·기간을 필수로 두지만, 체중 줄이기 스테이지 목표는 거리다(FR-007). | 스테이지 목표는 `Goal{axis=WEIGHT, distanceMeters}`로 쓰고 체중 필드는 비운다. 001 Goal 검증을 "profile 목표"와 "스테이지 목표"로 구분하는 개정 후보. |
-| 완료 여부 저장 위치 | 006 FR-039는 완료 여부를 "저장"한다고 하지만 001에는 축 공통 필드가 없다. | §5처럼 저장된 값으로 계산. 001에 `completed: Boolean?`를 추가하는 개정 후보. |
-| 기록 유지·인터벌의 judgementStatus | 001은 "stage 비대상은 NOT_APPLICABLE"이라고만 한다. | §4 표대로 NOT_APPLICABLE. 001 data-model에 명시하는 개정 후보. |
-| FR-008 페이스 범위 문장 범위 | 기록 줄이기에만 붙은 문장인지 모든 축인지 모호하다. | §9처럼 모든 축에 적용. |
-| 추가 회차 기본 종류 | 주간 빈도 초과 회차의 기본 종류가 없다. | 기록 유지(§10). |
-| checklist Notes | "006은 시간 축 완료만 정의"라고 적혀 있으나 006 FR-039가 이제 모든 축을 정의한다. | 006 FR-039 기준으로 설계. checklist 갱신 필요. |
+| 001 StageState.challengeGoal | 최고 단계에서는 도전 목표가 없다(FR-010). | 001 계약 1.1.0에서 nullable. 최고 단계면 null로 두고 도전 가능 여부는 사다리 `maxStageNumber`로 판단한다. |
+| 001 Goal의 WEIGHT 규칙 | 체중 줄이기 스테이지 목표는 거리다(FR-007). | 001 계약 1.1.0에서 `Goal` 하위 필드가 선택이 되어 `Goal{axis=WEIGHT, distanceMeters}`로 쓴다. |
+| 완료 여부 저장 위치 | 006 FR-039 완료 여부. | 001 계약 1.1.0 `Tracking.completed`를 006이 쓰고 004는 읽는다(§5). |
+| 기록 유지·인터벌의 judgementStatus | 001은 "stage 비대상은 NOT_APPLICABLE"이라고만 한다. | §4 표대로 NOT_APPLICABLE. 001 data-model에 명시하는 개정 후보로 남는다. |
 | 주간 안내 동기화 | 001 FoundationMutation에 주간 안내·사다리 자리가 없다. | 004 전용 endpoint를 추가했다([contracts/stage-api.yaml](contracts/stage-api.yaml)). |
+| 워치만 출발과 재측정 교체 | 워치만은 휴대폰이 출발 시점을 모른다. | 005가 워치로 넘길 때 `prepareStart`(`mode = WATCH`)를 불러 RESERVED 교체를 그 시점에 적용한다. 워치 전달 성공을 출발로 본다. 전달 뒤 워치에서 시작하지 않으면 "준비만 하고 취소하면 교체하지 않는다"(005 FR-001)와 어긋날 수 있어 013과 확인이 필요하다. |

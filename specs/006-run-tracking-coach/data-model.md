@@ -11,8 +11,8 @@
 | runId | Id | 001 `RunRepository.start`가 발급한 값. 이어 달리기·재전송에서도 같은 값(FR-037). |
 | policy | `STAGE` / `ASSESSMENT` / `INTERVAL` | `runs.kind`에서 정한다. ASSESSMENT는 003, INTERVAL은 007 `RunPolicy`를 붙인다. |
 | mode | RunMode | `PHONE` 또는 `PHONE_WATCH`. `WATCH`는 워치 앱(013)이 자기 세션을 둔다. |
-| state, pauseKind | 아래 상태, `AUTO` / `MANUAL`? | PAUSED일 때만 pauseKind 필수. |
-| autoPauseEnabled | Boolean | 시작 때 프로필(005) 값 복사. 달리는 중 바꾸지 않는다. |
+| state, pauseKind | 아래 상태, `AUTO` / `MANUAL`? | PAUSED일 때만 pauseKind 필수. 종료 저장이 실패하면 FINISHING으로 남아 다음 실행 때 다시 확정한다. |
+| autoPauseEnabled | Boolean | 시작 조건 `RunStart.autoPause`(001 계약 1.1.0, 005가 시작 화면 값으로 채움)를 복사. 달리는 중 바꾸지 않는다. |
 | startedAt, startElapsedNanos, bootCount | Instant, Long, Int | 시각 변환 기준(research 3절). |
 | lastCheckpointAt, lastCheckpointElapsedNanos | Instant, Long | 10초마다 갱신. 복구 공백 계산에 쓴다. |
 | elapsedMs, movingMs | DurationMs | 0 ≤ moving ≤ elapsed. AUTO·MANUAL 일시정지와 `APP_GAP`은 moving에서 뺀다. 자동 일시정지가 꺼져 있을 때의 `STOPPED_EXCLUDED`는 elapsed·moving 모두에 남고 판정에서만 빠진다. |
@@ -47,14 +47,14 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 
 자동 일시정지가 꺼져 있으면 멈춤은 상태를 바꾸지 않고 `STOPPED_EXCLUDED` 구간만 연다. 신호 불량도 상태를 바꾸지 않는다. 화면에는 `RUNNING` 아래 보조 플래그(`stopped`, `signalLost`)로 보여 준다.
 
-## 2. 기록 구간 — TrackSegment (001 보강 요청)
+## 2. 기록 구간 — TrackSegment (001 계약 1.1.0)
 
-저장: Room `run_track_segments`(runId FK, `(runId, seq)` unique). 서버는 `tracking.segments` JSONB. 001 1.0.0에 없는 항목이라 [contracts/run-record-output.md](contracts/run-record-output.md)에서 선택 필드 추가(minor)를 요청한다.
+저장: 001 1.1.0 Room `run_segments`(runId FK, `(runId, seq)` unique, 001이 만든다). 서버는 `tracking.segments` JSONB. 001 계약 1.1.0의 `Tracking.segments`이고 wire 형식은 [contracts/run-record-output.md](contracts/run-record-output.md). 이 구간을 쓰는 곳은 006 하나이고 008·009·003은 읽기만 한다.
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | seq | Int | 0부터, 시작 시각 순. |
-| kind | `SIGNAL_LOSS` / `STOPPED_EXCLUDED` / `HEADWIND` / `APP_GAP` | 신호 불량(FR-007), 자동 일시정지 꺼짐 상태의 멈춤(FR-031), 맞바람(FR-035), 앱 종료 공백(FR-005). |
+| kind | `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `HEADWIND` / `APP_GAP` | 신호 불량(FR-007), 자동 일시정지 꺼짐 상태의 멈춤(FR-031), 맞바람(FR-035), 앱 종료 공백(FR-005). `APP_GAP`은 이동 시간·거리에 넣지 않는다. 일반 달리기에서는 연속 구간을 끊고, 측정에서 20초 이하면 연속을 끊지 않되 공백 시간은 연속 시간에 더하지 않는다. |
 | startedAt, endedAt | Instant, Instant? | 시작 ≤ 끝. 종료 확정 때 열린 구간은 `endedAt`으로 닫는다. |
 | headingDegrees, headwindMps | Double?, Double? | HEADWIND만. 방위 [0,360), 맞바람 성분 ≥ 0. |
 | announced | Boolean | 이 구간에서 안내를 말했는지. HEADWIND는 3분 반복 금지로 false일 수 있다. |
@@ -97,20 +97,21 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `maxContinuousMovingMs`, `durationGoalAchieved` | 시간 축 스테이지 달리기만. 그 외 null. |
 | `distanceMeters`, `averagePaceSecPerKm` | 거리 0이거나 채택 점이 없으면 평균 페이스 null. |
 | `routePoints` | 수신한 모든 점(정확도 나쁜 점 포함). 거리 계산에서 뺀 점도 `accuracyMeters`로 알 수 있다. 버린 점(시간 역전·속도 초과)은 저장하지 않는다. |
-| `splits`, `gapSplits` | 1km + 마지막 잔여. GAP 계산 불가(고도 없음)면 `gapSplits=[]`. |
+| `splits`, `gapSplits` | 1km + 마지막 잔여. `gapSplits`는 기기 고도로 계산한 잠정값이고 009가 DEM 고도로 같은 `GapCalculator`를 불러 덮어쓸 수 있다. GAP 계산 불가(고도 없음)면 `gapSplits=[]`. |
 | `cadenceSamples`, `stepCount` | 5초 간격. 권한·센서 없음은 `[]`·null. 워치 끊김 구간은 비운다. |
 | `pauses` | AUTO·MANUAL. 열린 pause는 종료 때 닫는다. |
 | `weather` | 005가 시작 때 넣은 값. 006은 읽기만 한다. |
 | `heartRateSamples` | 휴대폰+워치에서 013 실시간 값(`WATCH_LIVE`). 휴대폰만은 null. |
 | `voiceLogs` | 실제 재생한 발화만. 008·007 발화도 같은 큐를 거쳐 여기 남는다. |
-| `intervals` | 007이 `RunPolicy`로 채운다. 006은 저장만 한다. |
+| `intervals`, `intervalSummary` | 007이 `RunPolicy`로 채운다. 계획 값은 시작 때 `initialRecord`로 run 생성과 같은 트랜잭션에, 실제 값은 종료 때 `finalize`로 받는다. 006은 저장만 한다. |
+| `completed` | FR-039 완료 여부. 006이 종료 확정 때 쓴다. 인터벌은 007 `finalize` 값, 측정은 null. |
 | `trackingEndReason` | 아래 코드 중 하나. |
 
 `trackingEndReason` 코드: `USER`, `GOAL`, `SAFETY_LIMIT`, `STOP`(003 멈춤 20초), `APP_EXIT`, `PERMISSION_REVOKED`, `LOCATION_OFF`, `START_FAILED`. 003 `MeasurementResult.endReason`은 이 값에서 `LOCATION_OFF`→`PERMISSION_REVOKED`, `START_FAILED`→측정 없음으로 옮긴다(003 소유).
 
-## 6. 001 계약에 더할 필드
+## 6. 001 계약 1.1.0에서 쓰는 필드
 
-001 `Tracking` 스키마는 `additionalProperties: false`라 아래 값을 지금은 담을 수 없다. 모두 선택 필드 추가라 001 research 6절 기준 minor(1.1.0) 개정이다. 상세 wire 형식은 [run-record-output.md](contracts/run-record-output.md).
+001 1.0.0 `Tracking`에 없어 1.1.0(minor)에서 선택 필드로 들어간 값이다. 상세 wire 형식은 [run-record-output.md](contracts/run-record-output.md).
 
 | 필드 | 타입 | 이유 |
 | --- | --- | --- |

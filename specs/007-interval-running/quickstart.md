@@ -16,10 +16,10 @@
 | 사용자 A, 005에서 종류 인터벌 선택 | 구역 펼침: 워밍업 5분, 빠르게 1분 + 천천히 2분 × 6, 쿨다운 3분, 빠른 목표 6:30~7:00, 회복 "천천히 또는 걷기" | US1-1·3, FR-002·004 |
 | 사용자 B | "달리기 1분 + 걷기 2분 × 6" | US1-2, FR-003 |
 | 사용자 C | 빠른 구간 152~171bpm(Z4), 회복 114~133bpm(Z2) | US1-4, FR-005 |
-| 기록 도전 기본 회차 → 기록 유지 → 인터벌 → 기록 도전 | 인터벌 선택 가능 → 다시 기록 도전이면 구역 접힘, 일반 도전 목표 표시 | US1-6, FR-007 |
+| 기록 도전 기본 회차 → 기록 유지 → 인터벌 → 기록 도전 | 인터벌 선택 가능 → 다시 기록 도전이면 구역 접힘·plan 버림(`build`는 `NOT_INTERVAL`), 일반 도전 목표 표시 | US1-6, FR-007 |
 | 인터벌 예정 회차에서 기록 도전 선택 | 구성 미적용, 다음 단계 기본 목표, 시작 시 `kind=CHALLENGE` | US1-7 |
 | 달리기 방식 워치만 입력 | `WATCH_ONLY_NOT_ALLOWED` | Edge Case |
-| 시작 버튼 | Room에 `intervals` 14개(실제 값 null)와 `intervalSummary` 구성 정보가 run 생성과 같은 트랜잭션에 저장, 첫 구간 워밍업 | US1-5, FR-006 |
+| 시작 버튼 | `initialRecord`가 준 `intervals` 14개(실제 값 null)와 `intervalSummary` 구성 정보가 run 생성과 같은 트랜잭션에 저장, 첫 구간 워밍업 | US1-5, FR-006 |
 
 ## 2. 실행 (fake 엔진)
 
@@ -34,7 +34,8 @@
 | 같은 tick에 전환·008·페이스 요청 | 재생 순서 전환 → 008 → 페이스, 재생 중 페이스 안내는 끊김 | FR-013 |
 | 워밍업·쿨다운 | 페이스 안내 요청 0건, 판정 null | FR-010·014 |
 | 쿨다운 끝 | `interval.done` 1회, 이후 시간은 구간 밖, "목표를 채웠어요" 없음 | research 8절 |
-| 빠른 구간 4개 중 2개에 `SIGNAL_LOSS` | `judgeable=false`, `passed=null`, `completed` 유지 | FR-018, Edge Case |
+| 끝난 빠른 구간 4개 중 2개에 `SIGNAL_LOST` | `judgeable=false`, `passed=null`, `completed` 유지 | FR-018, Edge Case |
+| 자동 일시정지 꺼짐, 빠른 구간 중 멈춤 | 그 구간 `excludedReason=STOPPED_EXCLUDED` | FR-018 |
 | 회복 3번째 구간 중 종료(끝난 구간 5/12) | `completed=false`, 진행 중 구간 `UNFINISHED`, 이후 구간 null | FR-012 |
 | 끝난 구간 6/12에서 종료 | `completed=true` | FR-012 |
 | 빠른 평균 0.70 / 0.69 | `passed=true` / `false` | FR-016 |
@@ -48,7 +49,8 @@
 | --- | --- | --- |
 | 빠른 구간 2 중 FATIGUE | 구간 2 목표 유지, 구간 3부터 6:50~7:20, `interval.adjust_easier`, `adjusted=true`, `originalTargetPace` 저장 | US4-1, FR-024 |
 | 빠른 구간 중 OVERLOAD | 1초 안 구간 `CUT`, 회복 2분 시작, `interval.switch_recovery` | US4-2, FR-025, SC-005 |
-| 조정 2회 뒤 FATIGUE | 조정 없음, `interval.suggest_finish`, 종료 제안 카드, 계속 누르면 기록 이어짐 | US4-3, FR-026 |
+| 조정 2회 뒤 세 번째 FATIGUE | 조정 없음, `interval.suggest_finish`, 종료 제안 카드, 계속 누르면 기록 이어짐 | US4-3, FR-026 |
+| 조정 2회 뒤 OVERLOAD | 회복 전환 + 종료 제안 | FR-025·026 |
 | 같은 신호 id 2번 | 한 번만 반영 | research 9절 |
 | 결과 | 조정 구간은 조정 목표로 판정, `intervalSummary.adjustments`에 시각·사유·전후 목표 | US4-4, FR-027 |
 | 모든 007 문구 `CoachPhraseRuleChecker` | 위반 0, 원인·질환 언급 없음 | FR-028 |

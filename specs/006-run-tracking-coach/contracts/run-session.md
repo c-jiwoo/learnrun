@@ -1,4 +1,4 @@
-# RunSession 계약 1.0.0
+# RunSession 계약 1.1.0
 
 진행 중 달리기의 상태를 읽고 조작하는 `core/domain/tracking` 공개 인터페이스다. 007·008·013·003과 006 화면이 쓴다. 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 표현 규칙(`Flow`, `suspend` + `DomainResult`, 주입한 `Clock`)을 따른다. 아래 signature는 계약이며 구현 코드가 아니다.
 
@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `snapshot` | `StateFlow<RunSessionSnapshot?>` | 진행 중 달리기가 없으면 null. 1초마다, 그리고 상태가 바뀔 때 갱신한다. |
 | `events` | `SharedFlow<RunEvent>` | 지난 이벤트를 다시 주지 않는다(replay 0). 놓치면 안 되는 값은 snapshot에도 있다. |
-| `samples` | `SharedFlow<RunSample>` | 채택한 1Hz 샘플. 008 판정 입력. buffer 120, 넘치면 오래된 것부터 버리고 `RunEvent.SamplesDropped`를 낸다. |
+| `samples` | `SharedFlow<RunSample>` | 채택한 1Hz 샘플. 008 판정 입력(008이 이 Flow를 받아 5초 묶음으로 바꾸는 어댑터를 만든다). buffer 120, 넘치면 오래된 것부터 버리고 `RunEvent.SamplesDropped`를 낸다. |
 
 `RunSessionSnapshot`
 
@@ -33,20 +33,34 @@
 
 `RunEvent` 종류: `Started`, `Paused(kind)`, `Resumed`, `StoppedExcludedStarted/Ended`, `SignalLost/Recovered`, `SplitCompleted(index, paceSecPerKm, gapless)`, `PaceStateConfirmed(state)`, `GoalCompleted`, `HeadwindEntered/Left`, `LocationUnavailable`, `Finishing(reason)`, `Finished(runId)`, `SamplesDropped(count)`.
 
-`RunSample`: `at: Instant`, `elapsedMs`, `movingMs`, `distanceMeters`, `speedMps: Double?`, `paceSecPerKm: Double?`, `cadenceSpm: Double?`, `heartRateBpm: Int?`, `altitudeMeters: Double?`, `excluded: Boolean`(일시정지·멈춤·신호 불량 중이면 true), `policyTag: String?`(007은 `FAST:2` 같은 구간 표시).
+`RunSample` — 1초에 하나. 일시정지 중에도 나온다(`excluded=true`).
+
+| 필드 | 타입 | 비고 |
+| --- | --- | --- |
+| at | Instant | `startedAt` + elapsedRealtime 차이(FR-011). |
+| elapsedMs, movingMs | Long, Long | snapshot과 같은 계산. |
+| distanceMeters | Double | 채택 거리 누적. |
+| speedMps, paceSecPerKm | Double?, Double? | Doppler 5초 EMA. 멈춤·신호 불량이면 null. |
+| liveGap | `LiveGap?` | `{gapPaceSecPerKm: Double, grade: Double, altitudeSource: BAROMETER / GNSS}`. `GapCalculator`로 최근 수평 30m 이상 창에서 계산, 경사 ±0.25 자름. 고도가 없거나 창이 30m 미만이면 null. 실시간 안내에는 쓰지 않고 008 판정 입력이다. |
+| cadenceSpm, cadenceSource | Double?, `PHONE / WATCH`? | 마지막 5초 계산값. |
+| heartRateBpm | Int? | 휴대폰+워치에서 최근 5초 안 값. |
+| altitudeMeters | Double? | 평활한 기기 고도. |
+| excluded, excludedReason | Boolean, `PAUSED_MANUAL / PAUSED_AUTO / STOPPED_EXCLUDED / SIGNAL_LOST / null` | 판정에서 뺄 초인지와 그 이유. 같은 초에 여럿이면 앞 순서가 우선. |
+| policyTag | String? | 정책이 붙이는 표시. 007은 `WARMUP:0`, `FAST:n`, `RECOVERY:n`, `COOLDOWN:0`, `AFTER`. STAGE·ASSESSMENT는 null. |
+| paceState | `SLOW / IN_RANGE / FAST`? | 그 초의 확정 상태. |
 
 ## 명령 — RunSessionController
 
 | signature | 설명 |
 | --- | --- |
-| `suspend fun start(request: RunStartRequest): DomainResult<Id>` | 005·003 시작 버튼. 001 `StageRepository.prepareStart` → `RunRepository.start` → FGS 시작. 진행 중 run이 있으면 `Validation`. |
+| `suspend fun start(request: RunStartRequest): DomainResult<Id>` | 005 시작 버튼(005 `PreRunStartRequestFactory`가 요청을 만든다)·003 측정 시작. 001 `StageRepository.prepareStart` → `RunRepository.start`와 `RunPolicy.initialRecord` 결과를 한 Room 트랜잭션으로 저장 → FGS 시작. 진행 중 run이 있으면 `Validation`. |
 | `suspend fun pause()` / `resume()` | 수동 일시정지·재개. 알림 action도 같은 명령을 쓴다. |
 | `suspend fun finish(reason: FinishReason = USER)` | 종료. 길게 누르기 판정은 화면 책임. |
 | `suspend fun setMetronome(enabled: Boolean)` | 사용자 조작. false면 `userTurnedOff=true`. |
 | `suspend fun recover(decision: RecoveryDecision)` | 복구 화면 응답(`RESUME` / `FINISH`). |
 | `fun observeRecovery(): Flow<RecoveryPrompt?>` | 앱 실행 때 복구할 세션이 있으면 값. 013의 "워치만" 결과 화면보다 먼저 보여 준다(013 FR-026). |
 
-`RunStartRequest`는 001 `StartRequest`에 `policy`와 `policyInput`(007은 `IntervalPlan`)을 더한 것이다. 워치 실시간 연결은 `mode=PHONE_WATCH`일 때 013이 `RunEvent.Started`를 보고 시작한다.
+`RunStartRequest`는 001 `StartRequest`에 `policy`와 `policyInput`(007은 `IntervalPlan`)을 더한 것이다. 시작 버튼 연결은 005가 맡고, 006은 이 명령만 제공한다. 워치 실시간 연결은 `mode=PHONE_WATCH`일 때 013이 `RunEvent.Started`를 보고 시작한다.
 
 ## 확장점 — RunPolicy
 
@@ -54,10 +68,11 @@
 
 | signature | 설명 |
 | --- | --- |
+| `fun initialRecord(start: RunStartSnapshot): RecordSupplement?` | 시작 때 한 번, run 생성과 같은 Room 트랜잭션에 넣을 기록 보충값. 007은 계획 `intervals`와 `intervalSummary` 구성 정보를 돌려준다. 기본 구현은 null. |
 | `fun initialState(input: PolicyInput, start: RunStartSnapshot): PolicyState` | 시작 때 한 번. 직렬화해 `run_sessions.policyState`에 저장한다. |
-| `fun onTick(state, tick: EngineTick): PolicyDecision` | `EngineTick` = 이동 시간·거리·일시정지 여부·최근 샘플. |
+| `fun onTick(state, tick: EngineTick): PolicyDecision` | `EngineTick` = 이동 시간·거리·일시정지 여부·멈춤 지속 시간(`MotionDetector`, 자동 일시정지 설정과 관계없이 채움)·최근 샘플. |
 | `fun onEvent(state, event: RunEvent): PolicyDecision` | |
-| `fun onExternalSignal(state, signal: FatigueSignal): PolicyDecision` | 008 신호(007만 사용). |
+| `fun onExternalSignal(state, signal: FatigueSignal): PolicyDecision` | 008 신호(007만 사용). 엔진이 008이 공개한 `SharedFlow<FatigueSignal>`(001 타입)을 구독해 넘긴다. |
 | `fun finalize(state, tracking: TrackingDraft, reason): PolicyResult` | 종료 때 tracking 보충값(007은 `intervals`·구간 결과, 003은 측정값)과 `completed`. |
 
 `PolicyDecision`은 아래 값의 조합이다.

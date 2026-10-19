@@ -1,4 +1,4 @@
-# 004 Android 계약 1.0.0
+# 004 Android 계약 1.1.0
 
 005·009·011·012·013과 003이 쓰는 004의 공개 계약이다. 표현 규칙(`Flow`, `suspend` + `DomainResult`, 오류 종류, Clock·IdGenerator 주입)은 [001 android-interfaces](../../001-foundation/contracts/android-interfaces.md)를 따른다. 타입 필드는 [data-model.md](../data-model.md)에 있다. 아래 signature는 port 계약이며 구현 코드가 아니다.
 
@@ -8,10 +8,13 @@
 | --- | --- |
 | `StageRuleEngine.prepare(state, reservations, clock): StartDecision` | 월요일 평가(주 전환·목표 변경 예약·주간 빈도)와 재측정 예약 유지/취소를 계산한다. 순수 함수. |
 | `StageRuleEngine.applyJudgement(state, run): StageDecision` | research §4 규칙. 결과에 run 판정 영역·StageState 변경·guide 추가를 담는다. |
-| `StageRepository.prepareStart(StartRequest): RunStartSnapshot` | 한 Room 트랜잭션에서 월요일 평가 → RESERVED 재측정 예약 적용(스테이지 달리기일 때) → `RunSelection` 재해석 → snapshot 반환. 측정 출발은 stage 값을 비운 snapshot을 돌려준다. |
+| `StageRuleEngine.createInitialLadder(reservation: LadderReservation, choice: LadderChoice, clock: Clock): InitialLadder` | 첫 측정 선택용. `LadderCalculator.create(FIRST_ASSESSMENT, …, firstStageNumber = 1)`로 만든 새 사다리, 첫 단계 목표·목표 페이스, 도전 목표(최고 단계면 null), `WeeklyPlanner`로 계산한 적용 주 첫 guide를 돌려준다. 순수 함수. 저장은 001 `StageRepository.selectLadder`가 하고 004는 `selectLadder`를 구현하지 않는다(§5). |
+| `StageRepository.prepareStart(StartRequest): RunStartSnapshot` | 001 `StageRepositoryImpl`(`android/core/data/.../repository/`)에 004가 규칙 연결을 더한다. 한 Room 트랜잭션에서 월요일 평가 → RESERVED 재측정 예약 적용(스테이지 달리기일 때) → `RunSelection` 재해석 → snapshot 반환. 측정 출발은 stage 값을 비운 snapshot을 돌려준다. 006 `RunSessionController.start`가 부르고, 005가 "워치만"으로 넘길 때도 `mode = WATCH`로 직접 부른다(아래). |
 | `StageRepository.finalizeJudgement(runId, result)` | `JudgementApplier`가 호출. 이미 최종 상태면 아무것도 하지 않고 기존 값을 돌려준다. |
 
-`StartRequest`의 004 관련 필드: `selection: RunSelection?`(측정이면 null), `preparedPlanVersion: Long`(아래 `TodayRunPlan.version`). 나머지 필드는 005 [prerun-handoff.md](../../005-pre-run-checkin/contracts/prerun-handoff.md)와 006이 채운다.
+`StartRequest`의 004 관련 필드: `selection: RunSelection?`(측정이면 null), `preparedPlanVersion: Long`(아래 `TodayRunPlan.version`). 나머지 필드는 005 `PreRunStartRequestFactory`([prerun-handoff.md](../../005-pre-run-checkin/contracts/prerun-handoff.md))가 006 `RunStartRequest`로 채운다.
+
+워치만 경로: 005가 워치로 넘기기 직전 `prepareStart(mode = WATCH)`를 부른다. 휴대폰 run은 만들지 않지만 스테이지 달리기 출발과 같이 RESERVED 재측정 교체를 적용하고(이력 추가, 예약 APPLIED) 새 사다리 기준 snapshot을 돌려준다. 005는 이 snapshot의 단계·목표를 워치로 보내고(005 FR-016), 013은 그 값으로 시작 조건을 고정한다. 같은 draft로 다시 불러도 교체를 두 번 적용하지 않는다.
 
 `prepareStart` 오류:
 
@@ -27,6 +30,8 @@
 ObserveTodayRunPlan(): Flow<TodayRunPlan>
 ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<ResolvedRunTarget>
 ```
+
+위치: 005·013이 feature/stage에 의존하지 않도록 `ObserveTodayRunPlan`(Room 관찰)은 `android/core/data/.../stage/usecase/`, `ResolveRunSelection`(순수 함수)은 `android/core/domain/.../stage/usecase/`에 둔다. 004 화면 전용 `MarkLowerStageSuggested`만 `feature/stage/usecase/`에 남는다.
 
 `TodayRunPlan`
 
@@ -50,6 +55,28 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 
 선택 규칙: INTERVAL은 `kind = MAINTENANCE` 자리를 대체한다. CHALLENGE로 바꾸면 `stage`를 Current로 정규화하고 인터벌 정보를 버린다(FR-023). 013 watch는 넘겨받은 `ResolvedRunTarget`이 없거나 날짜가 다르면 `ResolveRunSelection`을 쓰지 않고 "현재 단계 기록 유지"만 허용한다(013 FR-036).
 
+### 주간 진행 읽기 — 011·012
+
+```text
+WeeklyProgressReader.observeThisWeek(): Flow<WeeklyProgress>
+WeeklyProgressReader.completedRuns(week: LocalDate): List<RunRef>
+WeeklyProgressReader.frequencyAt(week: LocalDate): Int
+WeeklyProgressReader.firstCountingWeek(): LocalDate?
+NextRunKindReader.nextDefaultKind(today: LocalDate): RunKindOfDay?
+WeeklyRunGuideRepository.observeWeeklyGuide(week: LocalDate): Flow<WeeklyRunGuide?>
+```
+
+| 이름 | 설명 |
+| --- | --- |
+| `WeeklyProgress` | `{weekStart, completedRuns, weeklyFrequency}`. 이번 주 완료 수·주간 목표(012 상단 "이번 주 {완료}/{빈도}"). 빈도를 넘으면 실제 수(예 4/3) |
+| `completedRuns(week)` | 그 주 guide에 들어간 인정 run 목록(`RunRef` = runId·startedAt). 측정은 들어가지 않는다. 늦게 온 기록이 추가되면 `observeThisWeek`가 다시 방출한다 |
+| `frequencyAt(week)` | 그 주 첫 평가 때 고정한 N. guide가 없는 주는 012가 "기준 없음"으로 처리하므로 `firstCountingWeek()` 이후 주만 묻는다 |
+| `firstCountingWeek()` | 첫 guide가 있는 주. 스테이지가 없으면 null |
+| `nextDefaultKind(today)` | 다음 회차 기본 종류 `RunKindOfDay` = MAINTENANCE / CHALLENGE / INTERVAL(`WeeklyPlanner`, FR-002·FR-022). 스테이지가 없으면 null. 012 알림 문구용 |
+| `observeWeeklyGuide(week)` | 주 안의 아무 날짜를 받아 그 주 guide를 낸다(`observe(weekStart)`와 같은 값). 011 이번 주 N/M용. guide 없는 주는 null |
+
+011·012는 이 값을 다시 세지 않는다. 인터페이스는 `core/domain/stage/`, 구현은 `core/data/stage/`에 둔다.
+
 ## 3. 판정 결과 읽기 — 009·011·012
 
 004는 001 RunRecord의 judgement 영역에 쓰고, 다른 spec은 Room의 run을 관찰한다. 별도 콜백은 없다.
@@ -57,7 +84,7 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | 소비자 | 읽는 값 | 의미 |
 | --- | --- | --- |
 | 009 결과 화면 | `judgementStatus = PENDING` && RECORD 도전 && 종료 | "판정 중" 표시(009 FR-036) |
-| 012 XP | `stageRunRecognized`, `promotionApplied` | 완료 XP, 통과 보너스(승급 반영된 통과만) |
+| 012 XP | 001 계약 1.1.0 `Tracking.completed`와 kind, `promotionApplied` | 완료 XP는 완료 여부로(인정·승급 반영과 별개, 교체 뒤 늦게 온 이전 사다리 기록 포함, FR-016), 통과 보너스는 승급 반영된 통과만 |
 | 011 기록 상세 | `selectedStageNumber`, `challengeStageNumber`, `judgementStatus` | 단계·판정 표시 |
 
 009는 `report`를 쓰기만 하고 004를 호출하지 않는다. 004는 `report.passed`를 다시 계산하지 않는다(FR-011).
@@ -70,7 +97,7 @@ WeeklyRunGuideRepository.observeRange(from: LocalDate, to: LocalDate): Flow<List
 ```
 
 - 012 연속 기록은 `completedRuns ≥ weeklyFrequency`로 그 주 성공을 판정한다(012 FR-006). 늦게 온 기록은 같은 guide에 runId가 추가되며 Flow로 다시 방출된다(012 FR-024).
-- 011 이번 주 진행은 `observe(현재 weekStart)`의 `completedRuns / weeklyFrequency`를 쓴다.
+- 011 이번 주 진행은 `observeWeeklyGuide(오늘)`(§2)의 `completedRuns / weeklyFrequency`를 쓴다. 012는 §2의 `WeeklyProgressReader`로 같은 guide 값을 읽는다.
 - guide가 없는 주(첫 사다리 적용 전, 앱을 쓰지 않은 주)는 null이다. 012는 null 주를 "기준 없음"으로 처리한다.
 
 ## 5. 사다리 생성 — 003
@@ -83,9 +110,33 @@ LadderCalculator.create(
 LadderCalculator.stepAt(ladder: StageLadder, n: Int): LadderStep?
 ```
 
-003은 첫 측정 선택 확정 때 001 `StageRepository.selectLadder`를 호출하고, 그 구현이 `create(FIRST_ASSESSMENT, …, firstStageNumber = 1)`로 사다리를 만든 뒤 StageState를 생성한다. 재측정은 예약만 저장하고 사다리는 출발 때 만든다. 003의 "쉽게" 조정 목표는 이미 FR-010 범위로 자른 값이어야 하며, 004는 그 값을 다시 계산하지 않는다(FR-008).
+003은 첫 측정 선택 확정 때 001 `StageRepository.selectLadder`를 호출한다. 001 `selectLadder`가 004 `createInitialLadder`(사다리·도전 목표·첫 주 guide)를 불러 저장한다. `createInitialLadder`는 안에서 `create(FIRST_ASSESSMENT, …, firstStageNumber = 1)`과 `WeeklyPlanner`를 쓴다. 재측정은 예약만 저장하고 사다리는 출발(또는 워치만 전달) 때 만든다. 003의 "쉽게" 조정 목표는 이미 FR-010 범위로 자른 값이어야 하며, 004는 그 값을 다시 계산하지 않는다(FR-008).
 
-## 6. 샘플 시나리오 (core/fixtures 추가)
+### LadderRules — 003 추천 계산
+
+인터페이스는 003이 `core/domain/stage/LadderRules.kt`에 선언하고, 004 구현은 `core/domain/stage/DefaultLadderRules.kt`다. 증가분(FR-007), 축별 목표 범위 자르기(FR-010), 다음 단계 목표(최고 단계면 null), `ruleVersion`을 내는 읽기 전용 규칙이다. 004가 `StageRuleConfig`·`LadderCalculator`로 구현하고, 003 `LadderRecommender`가 이 구현을 받아 쓴다. 003은 수치를 복제하지 않고 테스트에서는 `FakeLadderRules`를 쓴다. 메서드 이름은 003 [android-interfaces](../../003-first-assessment/contracts/android-interfaces.md)의 표기를 따른다.
+
+## 6. 재측정 예약 유지 판단(FR-033) — 003
+
+```text
+LadderReplacementRule.checkReservation(
+    reservation: LadderReservation, effectiveAxis: Axis, effectiveGoal: Goal?, targetDistanceMeters: Meters?
+): ReservationCheck   // Keep / Cancel(reason = AXIS_OR_GOAL_CHANGED)
+```
+
+FR-033 판단의 소유자는 004다. 적용할 축·목표 값이 추천 당시와 다르면 `Cancel`, 주간 빈도만 바뀌었으면 `Keep`이다. 004 `prepare`와 003이 같은 함수를 부른다. 예약 생성, "지금 스테이지 유지" 취소, 무효 측정·미선택 결과 무시는 003이 하고, 취소 뒤 재선택 안내 UI는 003 US3이 `TodayRunPlan.reselectionRequired`를 읽어 만든다.
+
+## 7. 화면 slot — app 모듈
+
+feature/stage는 다른 feature 모듈을 참조하지 않는다. app 모듈 `LearnRunNavHost`가 아래처럼 연결한다.
+
+| 004 화면 | 받는 인자 | app 모듈이 넣는 것 |
+| --- | --- | --- |
+| `StageHomeScreen` | `lockedContent: @Composable () -> Unit`, `onStartRun: () -> Unit` | READY가 아닐 때 003 `StageLockedContent(onStart = { PreRunRoute.assessment(FIRST) 이동 })`, 출발은 005 `PreRunRoute.stage()` 이동 |
+| `StageHomeScreen` 재선택 안내 | `reselectionContent: @Composable (() -> Unit)?` | `TodayRunPlan.reselectionRequired`이면 003 `ReselectionNotice` |
+| `RunSelectionPanel` | `plan: TodayRunPlan`, `selection: RunSelection`, `onSelectionChange` | 005 시작 화면의 선택 slot에 꽂는다 |
+
+## 8. 샘플 시나리오 (core/fixtures 추가)
 
 001 `SampleRunGenerator`에 아래 시나리오를 추가한다. RunRecord를 재정의하지 않고 001 시나리오를 조합한다.
 
@@ -99,3 +150,5 @@ LadderCalculator.stepAt(ladder: StageLadder, n: Int): LadderStep?
 | `STAGE_WEIGHT_INTERVAL` | 체중 줄이기 주 3회 → 인터벌/유지/도전, 인터벌 완료 → 유지 1회 인정 |
 | `STAGE_MAX_DURATION` | 120분 도달 → 도전 불가, 최고 단계 안내 |
 | `STAGE_GOAL_CHANGE_MONDAY` | 시간 축 6단계(최근 통과 22분·3.1km) → 거리 축 변경 → 다음 월요일 7단계 3.1km |
+
+

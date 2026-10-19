@@ -8,13 +8,14 @@
 
 `FinalizeRunResultUseCase(runId)`(feature/report)가 종료 처리 순서를 지킨다.
 
-1. 013 수신 완료 확인("워치만"). 미완료면 report를 쓰지 않고 5로 건너뛴다(004가 `PENDING`).
-2. `ElevationRepository.lookup`(1.5초) → GAP 확정([gap-elevation.md](gap-elevation.md)).
-3. 008 `FatigueFinalizer.finish` → `FatigueEvaluation`.
-4. `evaluate` → `RunRepository.supplementReport(runId, ReportResult)`(한 트랜잭션: report 영역·칼로리·실측 기록·ReportDetail·outbox).
-5. `StageRepository.finalizeJudgement(runId, result)` 호출. 004가 judgement 영역을 쓴다.
+1. 013 수신 완료 확인("워치만"). 미완료면 report를 쓰지 않고 6으로 건너뛴다(004가 `PENDING`).
+2. `ElevationRepository.lookup`(1.5초).
+3. `FinalGapResolver.resolve` → 006 `GapCalculator`로 DEM `gapSplits`를 계산하고 `gapSource`(`DEM`/`DEVICE`/`NONE`)를 정해 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Gap(...))`으로 한 번 쓴다. 이 단계가 확정 `gapSplits`의 유일한 writer다([gap-elevation.md](gap-elevation.md)).
+4. 008 `FatigueFinalizer.finish(runId)`를 한 번 부른다 → `FatigueEvaluation`(008이 `fatigueSignals`·`tracking.fatigueEvaluation`을 쓴다. 008 [live-coaching.md](../../008-fatigue-detection/contracts/live-coaching.md)).
+5. `evaluate` → `RunRepository.supplementReport(runId, ReportResult)`(한 트랜잭션: report 영역(001 1.1.0 `splitPaceCv`·`improvement`·`gapSource`·`elevationProfile` 포함)·칼로리·실측 기록·`ReportDetail`·outbox).
+6. `StageRepository.finalizeJudgement(runId, result)` 호출. 004가 judgement 영역을 쓴다.
 
-재열람(011·알림)은 이 순서를 실행하지 않는다.
+재열람(011·알림)은 이 순서를 실행하지 않는다. deprecated `splitPaceVariationSecPerKm`는 쓰지 않는다.
 
 ## ReportResult (004가 읽는 값)
 
@@ -40,12 +41,12 @@
 
 ## 010이 읽는 값
 
-`ReportForFeedback`: `inRangeTimeRatio?`, `passed?`, `improvement.kind`, `improvement.phraseKey`, `improvement.numbers`, `recommendation.kind`, `recommendation.reason`. 010은 이 값과 어긋나는 다음 행동을 권하는 문장을 버린다(010 FR-012).
+`ReportForFeedback`: `inRangeTimeRatio?`, `passed?`, `improvement.kind`, `improvement.phraseKey`, `improvement.numbers`, `recommendation.kind`, `recommendation.reason`. `improvement`는 001 1.1.0 `Report.improvement`에서 읽는다. 010은 이 값과 어긋나는 다음 행동을 권하는 문장을 버린다(010 FR-012).
 
 ## 011이 읽는 값
 
-- 상세: 001 report 영역 + `ReportDetail` 그대로. 화면 문구는 "목표 페이스로 달린 시간 N%"(내림 정수)로 결과 화면과 같다.
-- 그래프: `ChartSeriesBuilder.build(run, elevationProfile, fatigue, intervals)`와 `SyncedMetricCharts`(core/designsystem)를 그대로 쓴다.
+- 상세: 001 report 영역(`splitPaceCv`, `improvement`, `gapSource` 포함) 그대로. `ReportDetail`은 그 기기에만 있는 보조값이라 없을 수 있고, 화면은 이 값 없이도 그린다. 화면 문구는 "목표 페이스로 달린 시간 N%"(내림 정수)로 결과 화면과 같다.
+- 그래프: `ChartSeriesBuilder.build(run, elevationProfile, fatigue, intervals)`와 `SyncedMetricCharts`(core/designsystem, 011 `LineChart` 기본형 확장)를 그대로 쓴다. `elevationProfile`은 001 1.1.0 `Report.elevationProfile`이다.
 - 칼로리: 저장된 `CalorieEstimate`만 쓰고 `MetCalorieEstimator`를 다시 부르지 않는다. 새 기록의 칼로리 계산은 009 종료 처리 한 곳에서만 한다.
 - 체감 강도 수정: `RunRepository.supplementReport`로 `perceivedExertion`만 바꾼다. 추천은 다시 계산하지 않는다.
 
@@ -55,4 +56,4 @@
 
 ## 호환 규칙
 
-필드 추가는 minor, 의미 변경·삭제는 major. 001 Report 1.1.0 개정(변동계수 개명, `ReportDetail`·`ElevationProfile` 선택 필드)이 이 계약의 선행 조건이다.
+필드 추가는 minor, 의미 변경·삭제는 major. 001 계약 1.1.0(`Report.splitPaceCv` 새 필드와 `splitPaceVariationSecPerKm` deprecated, `Report.improvement`, `Report.gapSource`, `Report.elevationProfile`, `Tracking.segments`, `Tracking.fatigueEvaluation`)이 이 계약의 선행 조건이다.

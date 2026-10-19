@@ -11,7 +11,9 @@ cd android
 ./gradlew :core:fixtures:test --tests "*FatigueScenarios*"
 ```
 
-기대: 모든 테스트 통과. 재생 결과는 같은 seed로 두 번 돌려도 신호 id·시각·evidence가 같다.
+기대: 모든 테스트 통과. 재생 결과는 같은 seed로 두 번 돌려도 신호 id·시각·evidence가 같다. 같은 1Hz 샘플을 `LiveFrameAssembler`(달리는 중)와 `RecordFrameSource`(저장 기록)에 넣으면 같은 5초 프레임이 나온다.
+
+실행 결과는 `specs/008-fatigue-detection/verification.md`에 명령, 실행 일시, 통과·실패 수, 표와 다른 항목을 남긴다.
 
 ## US1 휴대폰 피로 신호
 
@@ -20,6 +22,7 @@ cd android
 | 15분부터 케이던스 −7%, GAP 페이스 +12%가 3분 | `CADENCE_DROP_15MIN`(001 `FATIGUE` 기반) | `FATIGUE` 1개, `startedAt` = 이동 15:00, causes `[CADENCE_DROP, PACE_SLOWDOWN]` | US1-1 |
 | 케이던스 유지, 1분 GAP 페이스 변동 폭 2.3배가 2분 30초 | `PACE_UNSTABLE` | `FATIGUE` 1개, causes `[PACE_UNSTABLE]` | US1-2 |
 | 12분에 30초 자동 일시정지 | `AUTO_PAUSE_30S` | 신호 0개 | US1-3, SC-007 |
+| 자동 일시정지 끔, 14분에 40초 `STOPPED_EXCLUDED` 구간 | `STOPPED_40S` | 신호 0개, 그 구간은 1분 창에서 빠짐 | FR-002, SC-007 |
 | 시작 2분 안 큰 흔들림 | `EARLY_SPIKE` | 신호 0개 | US1-4, SC-007 |
 | 18분에 10초 GPS 튐 | `GPS_SPIKE_10S` | 신호 0개 | US1-5 |
 | 체크인 피로도 4, 케이던스 하락 1분 10초 | `SENSITIVE_CHECKIN` | `FATIGUE` 1개, `sensitive=true` | US1-6 |
@@ -30,16 +33,21 @@ cd android
 
 ## US2 코칭
 
-`CoachingPolicyTest`에 신호 이벤트 목록을 넣고 `CoachingRequest`·`VoiceLog`를 확인한다. 006은 `FakeCoachOutputPort`(요청 즉시 `onSpoken`)로 대신한다.
+`CoachingPolicyTest`에 신호 이벤트 목록을 넣고 안내 결정을, `FatigueSessionTest`로 006에 보낸 `GuidanceRequest`·`MetronomeRequests.requestOn` 호출을 확인한다. 006은 `FakeVoiceGuidance`(재생 지연을 정해 `Spoken(at)`·`Skipped`를 돌려줌)와 `FakeMetronomeRequests`로 대신한다.
 
 | 입력 | 기대 결과 | 대응 |
 | --- | --- | --- |
-| `CADENCE_DROP` 신호 열림 | 10초 안 `fatigue.cadence`, `turnOnMetronome=true`, VoiceLog에 trigger·metronome 기록 | US2-1, SC-002 |
+| `CADENCE_DROP` 신호 열림 | `requestOn(FATIGUE, signalId)` 뒤 `fatigue.cadence` 요청(`source=FATIGUE`, `metronomeRequested=true`, `triggerSignalId`), fake 재생 지연 0~8초에서 `Spoken.at` − 신호 판정 시각 ≤ 10초 | US2-1, SC-002 |
+| 케이던스 없이 `PACE_SLOWDOWN`만 | `fatigue.cadence` + 메트로놈 요청 | FR-018 |
+| 메트로놈을 사용자가 끔(`SuggestedOnly`) | 같은 문구를 그대로 요청 | FR-018 |
+| fake 재생 지연 12초 | `Skipped(EXPIRED)`, 발화로 세지 않고 신호가 열려 있으면 다음 tick 재평가 | SC-002 |
+| 이동 600m에서 과강도 | 008은 `fatigue.overload` 요청, 006 fake가 `pace.first_km_overload`로 바꿔 같은 ticket에 `Spoken` | FR-025 |
 | `experience=NEW`, 안내 뒤 신호 2분 지속 | `fatigue.walk` 1회 | US2-2, SC-006 |
 | 60초 전 같은 안내 | 요청 없음, 90초 뒤 요청 | US2-3, SC-002 |
 | 같은 종류 4번째 | 요청 없음, 신호 `spoken`은 이전 값 유지 | US2-4 |
 | 피로·과강도 동시 | `fatigue.overload` 먼저, 다음 간격에 `fatigue.cadence` | US2-5 |
 | 상한 초과 5분 | `fatigue.stop` 1회, 이후 없음 | US2-6, US3-5 |
+| 모든 US1·US3 fixture를 세션으로 재생 | 신호마다 `Spoken.at` − 판정 시각 ≤ 10초, 같은 `phraseKey`의 `Spoken.at` 간격 ≥ 90초 | SC-002 |
 
 ## US3 심박
 
@@ -50,7 +58,7 @@ cd android
 | 20분부터 40초 심박 끊김 | `HR_GAP_40S` | 끊긴 동안 심박 판정 없음, 복귀 후 다시 판정 | US3-3 |
 | birthYear 없음 | `NO_BIRTH_YEAR` | `hrLimitBpm=171`, `hrLimitSource=DEFAULT` | US3-4 |
 | 끊긴 구간을 013이 나중에 채움 | `HR_BACKFILL` | 달리는 중 신호는 그대로, `overloadTotalMs`·`decouplingPct`만 갱신 | Edge |
-| "워치만" 기록 | 001 `WATCH_ONLY` | 신호는 같은 규칙으로 생성, `voiceLogs` 빈 목록, `liveEvaluated=false` | Edge |
+| "워치만" 기록 | 001 `WATCH_ONLY` | `FatigueFinalizer.finish`가 재생으로 신호 생성, `voiceLogs` 빈 목록, `liveEvaluated=false` | Edge |
 
 ## US4 리포트 값
 

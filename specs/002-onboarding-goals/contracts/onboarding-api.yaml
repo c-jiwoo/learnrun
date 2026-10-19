@@ -84,6 +84,7 @@ components:
         422 error.details.code. 초안 범위는 research R13. DURATION 10~120분·5분 단위,
         거리 1~42.195km·0.5km 단위(프리셋 21.0975·42.195 허용), 목표 기록 1km당 2~15분,
         체중 30~200kg·0.1kg, 목표 체중 < 현재 체중, 기간 4~24주, 주간 빈도 2~5.
+        001 계약 1.1.0에 따라 RECORD 목표 기록과 WEIGHT 목표 체중·기간은 각각 비워 둘 수 있다.
       enum:
         - DURATION_OUT_OF_RANGE
         - DURATION_STEP_MISMATCH
@@ -96,7 +97,6 @@ components:
         - WEIGHT_STEP_MISMATCH
         - TARGET_WEIGHT_NOT_LOWER
         - PERIOD_OUT_OF_RANGE
-        - WEIGHT_GOAL_INCOMPLETE
         - WEEKLY_FREQUENCY_OUT_OF_RANGE
         - RUN_ANSWER_INVALID
         - GOAL_AXIS_MISMATCH

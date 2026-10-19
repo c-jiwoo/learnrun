@@ -14,17 +14,20 @@
 | --- | --- | --- |
 | `TRACK_400M_5LAPS` 재생 | 거리 2,000m ±3%, 1km split 2개 | SC-002, US1 |
 | 시각을 +9시간 바꾼 뒤 재생 계속 | 경과 시간·점 순서 변화 없음 | FR-011 |
-| `TUNNEL_60S` | `SIGNAL_LOSS` 구간 1개, 그 사이 거리 0, 경로 끊김 | FR-007 |
+| `TUNNEL_60S` | `SIGNAL_LOST` 구간 1개, 그 사이 거리 0, 경로 끊김 | FR-007 |
 | `SIGNAL_WAIT_30S` 자동 켜짐 | `Pause(AUTO)` 1개, 이동 시간에서 30초 빠짐, 신호음 2회 | US5-1·2 |
 | `SIGNAL_WAIT_30S` 자동 꺼짐 | 경과 시간 계속, `STOPPED_EXCLUDED` 1개 | US5-3, FR-031 |
+| `HILL_5PCT_1KM` | 매초 `liveGap` 값, 종료 `gapSplits`와 같은 식 | FR-006 |
+| 종료 저장 실패 주입 | `run_sessions` FINISHING 유지, 재시도 뒤 outbox tracking 1건 | FR-004 |
+| `LONG_RUN_6H` 재생 | 힙 상한 안, 중간 저장 p95 50ms 유지 | plan 성능 목표 |
 | 걷기 4km/h 2분 | 일시정지 0회 | 003 FR-006, 007 Edge Case |
 | 20분 목표, 10분 이동·5분 휴식·10분 이동 | `maxContinuousMovingMs`=10분, `durationGoalAchieved=false`, `completed=false` | FR-038 |
 | 25분 연속 → 휴식 | 달성 뒤 0·달성 표시 유지, `completed=true` 유지 | FR-002, FR-038 |
 | 5km 거리 축, 5.01km 종료 | `completed=true`, 남은 거리 표시 | US1-3, FR-039 |
 | `CADENCE_LOW_40PCT` | `cadenceValid=false`, 범위 안 비율·통과 계산 입력은 그대로 | US2-2, FR-013 |
 | 휴대폰+워치, 워치 3분 끊김 | 그 구간 케이던스 빈 칸, 무효 계산에서 제외, 출처 WATCH만 | US2-4·5 |
-| `SPRINT_THEN_EASY` 첫 1km | `pace.first_km` 1회, 008 OVERLOAD fake 주입 시 `pace.first_km_overload` | US3-1, FR-019 |
-| 빠름 10초 → 범위 안 10초 | `pace.fast` → `pace.in_range`, 각각 상태 확정 후 5초 안 | US3-3·5, SC-003 |
+| `SPRINT_THEN_EASY` 첫 1km | `pace.first_km` 1회, 008 `fatigue.overload` fake 요청 시 `pace.first_km_overload` | US3-1, FR-019 |
+| 빠름 10초 → 범위 안 10초 | `pace.fast` → `pace.in_range`, 각각 판정 확정 후 5초 안 | US3-3·5, SC-003 |
 | 빠름 상태 90초 유지 | `pace.fast` 2회, 간격 60초 이상 | US3-6, FR-020 |
 | `SWAY_1MIN` | `pace.sway` 1회, 문구 "페이스를 고르게 가요" | US3-4 |
 | 007·008·006 요청을 같은 tick에 주입 | 재생 순서 구간 전환 → 008 → 페이스 | Edge Case, 007 FR-013 |
@@ -40,7 +43,7 @@
 에뮬레이터(API 28, 34, 37 이미지)의 Extended controls → Location → GPX 재생 또는 `FusedLocationProviderClient.setMockMode(true)` + `setMockLocation`으로 위 스트림을 넣는다. 걸음 센서는 fake `StepCounterSource`를 Hilt로 바꾼다.
 
 1. 시작 → `adb shell input keyevent KEYCODE_POWER`로 화면 끔 → 10분 재생 → 화면 켬. 진행 중 알림이 계속 있고 거리·경과 시간이 끊김 없이 이어진다(US1-1).
-2. 알림의 일시정지·재개 action → 시간·거리가 멈췄다 이어지고 `Pause(MANUAL)`(US1-4).
+2. 알림의 일시정지·재개 action → 시간·거리가 멈췄다 이어지고 `Pause(MANUAL)`(US1-4). 알림의 "종료" action → 바로 끝나지 않고 달리기 화면이 열림(FR-001).
 3. 종료 버튼 짧게 누름 → 종료 안 됨, 1.5초 누름 → 009 결과 화면, Room `runs.endedAt` 채워짐, outbox에 tracking 1건(US1-5, FR-004).
 4. 달리는 중 `adb shell am force-stop com.learnrun`으로 강제 종료한 뒤 앱 실행 → "이어서 달릴까요?" → 이어 가기. 잃은 기록 10초 이내, 같은 runId, `APP_GAP` 1개(US1-6, SC-007, FR-037).
 5. 측정 모드에서 4번을 공백 15초로 → 이어서 측정, 공백 35초로 → 묻지 않고 종료, `trackingEndReason=APP_EXIT`, 이동 3분·300m 이상이면 003 유효(FR-005).
@@ -56,9 +59,9 @@
 | --- | --- | --- | --- |
 | 트랙 거리 | 400m 트랙 5바퀴, 화면 끔, 주머니 | 2,000m ±3%, 1km split 2개 저장 | SC-002, US1 독립 테스트 |
 | 화면 끔 60분 | 배터리 100%·최적화 제외 상태로 60분 달리기, 화면 한 번도 켜지 않음, 이어폰 음악 재생 | 위치 점 최대 간격 10초 이하(신호 불량 구간 제외), 기록 끊김 0, 배터리 소모 15% 이하 | SC-001, SC-006 |
-| GPS 끊김 | 지하보도·터널 100m 이상 통과 | `SIGNAL_LOSS` 구간, 거리 튐 없음, 지도 경로 끊김 | FR-007 |
+| GPS 끊김 | 지하보도·터널 100m 이상 통과 | `SIGNAL_LOST` 구간, 거리 튐 없음, 지도 경로 끊김 | FR-007 |
 | 신호 대기 | 도심 5km, 신호 대기 포함 / 신호 없는 5km | 대기마다 자동 일시정지 / 잘못 걸린 일시정지 1회 이하 | SC-004 |
-| 케이던스 | 동작 권한 허용 10회 달리기 | 9.5회 이상 `cadenceValid=true` | SC-005 |
+| 케이던스 | 동작 권한 허용 20회 달리기 | 19회 이상(95%) `cadenceValid=true` | SC-005 |
 | 음악 낮추기 | 음악 앱 재생 중 안내 | 안내 동안 음악 작아졌다 돌아옴, 메트로놈도 작아짐 | US3-7, US4-3, FR-021 |
 | 전화 | 달리는 중 전화 받기 | 통화 중 안내 없음(`Skipped(IN_CALL)`), 기록 계속, 통화 뒤 안내 재개 | FR-023 |
 | 이어폰 없음 | 이어폰 빼고 달리기 | 스피커로 안내 | FR-022 |

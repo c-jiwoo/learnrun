@@ -16,6 +16,8 @@ cd ../server
 
 기대: 모든 테스트 통과. 같은 seed로 두 번 돌려도 결과 값이 같다.
 
+실행 결과는 `specs/009-run-result-report/verification.md`에 명령, 실행 일시, 기기·API 레벨, 통과·실패 수, 벤치마크 중앙값·P90, 표와 다른 항목을 남긴다.
+
 ## SC-002 손계산 표본 10개
 
 `ReportGoldenSampleTest`가 표본마다 손계산 값과 비교한다. 비율은 소수 넷째 자리, 변동계수는 넷째 자리까지 같아야 한다.
@@ -29,22 +31,25 @@ cd ../server
 | `G05_BOUNDARY_696` | 범위 안 835초 / 판정 1200초 | 0.6958 / - / false, 화면 "69%" | research 2절 |
 | `G06_RECORD_FAIL` | RECORD 5km 31:00 도전, 비율 0.80, 5km 도달 이동 31:20 | 0.8000 / - / false, 실측 1,880,000ms 저장 | US1-10, FR-035 |
 | `G07_RECORD_PASS` | 같은 도전, 비율 0.75, 도달 30:50 | 0.7500 / - / true | FR-035 |
-| `G08_PAUSES` | 12분에 자동 일시정지 2분, 20분에 멈춤(판정 제외) 1분 | 일시정지·멈춤 시간이 판정 시간에서 빠진 값 | FR-001 |
-| `G09_NO_DEM` | DEM `Unavailable` | 원 페이스로 계산, `gapSource=NONE`, 고도 그래프 "없음" | Edge(고도 없음) |
+| `G08_PAUSES` | 12분에 자동 일시정지 2분, 20분에 `segments` `STOPPED_EXCLUDED` 1분, 25분에 `SIGNAL_LOST` 20초 | 일시정지·멈춤 시간이 판정 시간에서 빠지고 끊김에서 창이 끊긴 값 | FR-001 |
+| `G09_NO_DEM` | DEM `Unavailable`, 006 기기 고도 `gapSplits` 있음 | 006 `gapSplits` 그대로, `gapSource=DEVICE`, 고도 그래프 "없음". 기기 고도도 없는 변형은 원 페이스·`gapSource=NONE` | Edge(고도 없음) |
 | `G10_SHORT_400M` | 004 목표 400m 달성, 이동 2:40 | 정상 판정, 완주 구간 0개라 변동계수 null | US1-8, FR-006 |
 
 ## US1 결과 화면
 
 | 시나리오 | fixture | 기대 결과 | 대응 |
 | --- | --- | --- | --- |
-| 섹션 순서 | 001 `MAINTENANCE` | 판정 줄 → 경로 → 요약 → 고칠 점 → AI 자리 → 체감 강도 순, 점수·별 없음 | US1-4, FR-008 |
+| 섹션 순서 | 001 `MAINTENANCE` + 피로 신호 + XP 적립 | 판정 줄(XP 같은 줄) → 경로 → 요약 → `FATIGUE` → 고칠 점 → 추천 → AI 자리 → 체감 강도 → 축하·카드·자세히 보기 순, 점수·별 없음 | US1-4, FR-008 |
+| 구간 페이스 고르기 | `G03_UNEVEN_SPLITS` | 판정 줄에 "구간 페이스 차이 8%"와 "들쭉날쭉", 통과 표시는 비율로만 정해짐 | US1-3, FR-002 |
+| DEM GAP 확정 | 경사 기록 + DEM 고정 고도 fake | 종료 처리가 006 `GapCalculator`로 `gapSplits`를 한 번 쓰고 `gapSource=DEM`, 008 `FatigueFinalizer.finish`는 그 뒤 한 번 | research 6절 |
 | 비교 대상 처음 넘음 | `MILESTONE_MARATHON`(누적 41.5km + 1km) | 이정표 `celebratedAt` null → 축하 1회 후 `MARK_CELEBRATED` sync, 재열람·이미 축하한 대상 → 축하 없음 | US1-5, FR-011 |
 | 첫 측정 | 001 `FIRST_VALID` | 비율·통과 비움, 003 결과 흐름으로 이동 | US1-6, FR-005 |
 | 케이던스 없음 | 001 `NO_CADENCE` | 케이던스·걸음 수 "측정 안 됨" | US1-7, FR-009 |
 | 무효 측정 | 001 `INVALID_ASSESSMENT` | 무효 이유·해결 방법·"다시 재기"만, 체감 강도 없음 | US1-9 |
-| 짧은 기록 | `SHORT_300M`(목표 미달) | 판정 없음, "저장할까요?" | FR-006 |
+| 짧은 기록 | `SHORT_300M`(목표 미달) | 판정 없음, "저장할까요?". 버리기: 서버 반영 전이면 로컬에서 지움, 반영 뒤면 판정 없이 보관 | FR-006 |
 | 판정 중 | 001 `WATCH_ONLY` + RECORD 도전, 수신 미완료 | 통과 자리 "판정 중", 실측 자리 "계산 중" | FR-036 |
 | 3초 표시 | 2시간 기록, DEM 1.4초 지연 fake | 종료 → 판정 줄·경로·요약·고칠 점 그려짐 3초 이내 | SC-001 |
+| "워치만" 3초 표시 | 001 `WATCH_ONLY`, 013 수신 완료 fake, DEM 1.4초 지연 | 수신 완료 → 결과 알림 진입 → 판정 줄·경로·요약·고칠 점 3초 이내 | SC-001 |
 | 칼로리 | 001 `NO_WEIGHT`, 5km 30분 | MET 9.991, 65kg, 324.7kcal(±0.1), `weightSource=DEFAULT` | FR-010 |
 
 `ReportBenchmark.finishToResult`가 SC-001 시간을 잰다. 기대: 중앙값 3초 이내, P90도 3초 이내.
@@ -66,6 +71,7 @@ cd ../server
 | --- | --- | --- |
 | 008 `CADENCE_DROP_15MIN` 기록 | 고칠 점 하나 "15분부터 케이던스가 떨어졌어요" | US3-1, FR-018 |
 | `G03_UNEVEN_SPLITS` | "페이스를 고르게 가요" 하나 | US3-2 |
+| 피로 없음, 변동 작음, 범위 밖 시간 10% 미만 | `report.fix.none` "지금처럼 달려요" 하나 | FR-017 |
 | CHALLENGE, 비율 0.96, 억제 없음 | `CHALLENGE` 추천, "알겠어요" 하나, 004 예약 없음 | US3-3, SC-004 |
 | 같은 조건 + 체감 5 | `MAINTENANCE`, reason `RPE_HIGH`, 다음 달리기 기록 도전 선택 가능 | US3-4, SC-004 |
 | MAINTENANCE 기록 | `MAINTENANCE`, reason `NOT_CHALLENGE` | US3-5 |
@@ -79,11 +85,12 @@ cd ../server
 | --- | --- | --- |
 | 페이스·케이던스·고도 기록 | 지표별 차트가 같은 시간축으로 쌓이고 한 차트에 단위가 다른 선이 없음 | US4-1, FR-022 |
 | 20분 지점 탭 | 세로 커서와 페이스·GAP·케이던스·고도(·심박) 값, 값은 원본 시계열 값 | US4-2, FR-023 |
-| 처음 1km, 15분 피로, 30분 일시정지 | 띠 시작·끝이 기록 값과 같음(맞바람 띠는 001 구간 목록 추가 전까지 없음) | US4-3, SC-007 |
+| 처음 1km, 15분 피로, 23~25분 `HEADWIND`, 30분 일시정지 | 네 띠 시작·끝이 기록 값(`segments` 포함)과 같음 | US4-3, SC-007 |
 | 001 `INTERVAL` | 빠른·회복 띠 추가 | US4-4 |
 | 심박 일부를 나중에 채움 | 먼저 그린 뒤 Room 갱신으로 빈 구간이 채워짐 | US4-5, FR-027 |
+| 워치 시각이 휴대폰보다 3초 빠른 기록(013이 보정해 저장) | 심박 점이 경로 점과 같은 시간축(±2초)에 놓이고 009가 다시 보정하지 않음 | FR-027 |
 | 2시간 기록 | 지표당 표시 점 ≤ 600, `ReportBenchmark.dragCursor` 프레임 드롭 0 | US4-6, SC-006 |
-| 011 상세에서 열기 | 같은 `SyncedMetricCharts` 화면 | US4-7, FR-028 |
+| 011 상세에서 열기 | 같은 `SyncedMetricCharts` 화면(011 `LineChart` 기본형 위) | US4-7, FR-028 |
 
 ## US5 기록 카드
 

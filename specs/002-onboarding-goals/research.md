@@ -22,20 +22,19 @@
 - **Alternatives considered**: 클라이언트 이벤트 로그 수집은 001 범위 밖 인프라가 필요하다.
 - 경험 단계를 다시 바꿔도 이미 고른 목표·주간 빈도는 덮어쓰지 않는다. 아직 그 단계를 저장하지 않았을 때만 새 추천으로 미리 고른다.
 
-## R4. 비워 둘 수 있는 목표 값과 001 `Goal` 계약
+## R4. 비워 둘 수 있는 목표 값과 001 계약 1.1.0의 `Goal`
 
-- **Decision**: 목표 값은 다음처럼 001 프로필에 담는다.
+- **Decision**: 001 계약 1.1.0은 `Goal` 하위 필드를 선택으로 바꿨다(RECORD `distanceMeters` 필수·`targetTimeMs` 선택, WEIGHT `targetWeightKg`·`periodWeeks` 각각 선택). 목표 값은 다음처럼 001 프로필에 담는다.
 
   | 축 | `targetDistanceMeters` | `goal` |
   | --- | --- | --- |
   | DURATION | null | 값이 있으면 `{DURATION, durationMs}`, 비우면 null |
   | DISTANCE | null | 값이 있으면 `{DISTANCE, distanceMeters}`, 비우면 null |
-  | RECORD | 필수 | 목표 기록이 있으면 `{RECORD, distanceMeters, targetTimeMs}`, 비우면 null |
-  | WEIGHT | null | 목표 체중·기간이 모두 있으면 `{WEIGHT, targetWeightKg, periodWeeks}`, 아니면 null |
+  | RECORD | 필수 | `{RECORD, distanceMeters, targetTimeMs?}`. 목표 기록을 비우면 `targetTimeMs=null` |
+  | WEIGHT | null | 목표 체중·기간 중 하나라도 있으면 `{WEIGHT, targetWeightKg?, periodWeeks?}`, 둘 다 비우면 null |
 
-  체중 줄이기에서 목표 체중과 기간 중 하나만 넣으면 임시로 "목표 체중과 기간은 함께 넣거나 함께 비워요"라고 안내하고 저장하지 않는다.
-- **Rationale**: 001 `Goal`은 RECORD에 거리·목표 시간을, WEIGHT에 목표 체중·기간을 한 묶음으로 요구한다. 온보딩에서는 RECORD 거리를 `targetDistanceMeters`로 따로 담을 수 있어 spec을 그대로 지킬 수 있다.
-- **충돌**: (1) spec FR-010은 목표 체중·기간을 따로 비울 수 있다고 읽힌다. (2) 스테이지가 생긴 뒤 RECORD로 바꾸면서 목표 기록을 비우면 001 `GoalChange`에 목표 거리를 실을 자리가 없다(`newValue`가 `Goal`·`Axis`·Int뿐). **확인 필요(후속: 001)**: `Goal`의 RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`를 각각 선택으로 바꾸는 001 minor 개정을 요청한다. 개정 전 임시 동작: 설정에서 RECORD로 바꿀 때는 목표 기록을 받되 003의 편한 페이스로 계산한 예상 기록을 미리 채워 준다(spec Edge Case의 추천값). 이 임시 동작은 개정이 들어오면 지운다.
+  목표 체중과 기간은 따로 비울 수 있다(FR-010). 스테이지가 생긴 뒤 RECORD로 바꿀 때도 목표 기록 없이 `GOAL` 예약에 목표 거리만 실을 수 있다.
+- **Rationale**: spec FR-005·FR-010의 "비워 둘 수 있음"을 그대로 지킨다. 001 계약 1.1.0 전에 두었던 임시 동작(목표 체중·기간 묶음 강제, RECORD 변경 때 목표 기록 강제)은 없앴다.
 - **Alternatives considered**: 목표 기록 0이나 sentinel 값은 001 data-model의 "0으로 대체하지 않는다" 원칙에 어긋난다. 002 전용 표로 목표 거리를 따로 보관하면 같은 값의 원본이 둘이 된다.
 
 ## R5. 즉시 적용과 예약의 경계
@@ -66,22 +65,22 @@
 
 ## R9. 목표 기록 입력
 
-- **Decision**: 분:초 입력, 분은 59를 넘을 수 있다(풀코스 최대 632분). 목표 거리 × 1km당 2분~15분 범위만 받는다(FR-008 초안). 저장은 `targetTimeMs`. 목표 기록을 비우면 화면에 003 측정 뒤 예상 기록을 추천으로 보여 줄 자리를 남긴다(측정 전에는 표시하지 않음).
+- **Decision**: 분:초 입력, 분은 59를 넘을 수 있다(풀코스 최대 632분). 목표 거리 × 1km당 2분~15분 범위만 받는다(FR-008 초안). 저장은 `targetTimeMs`. 목표 기록을 비우면 마지막 유효 측정의 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`(003이 측정 때 계산해 저장)를 추천값으로 보여 준다. 측정 목표 거리와 입력한 목표 거리가 같을 때만 보여 주고, 측정 전이거나 값이 없으면 보여 주지 않는다. 추천값은 사용자가 고를 때만 목표 기록에 넣는다.
 - **Rationale**: 시:분:초 입력은 한 화면 입력을 늘린다. 1km당 범위는 거리에 비례해 계산한다.
 - **Alternatives considered**: 페이스(분/km)로 입력받는 방식은 spec의 "목표 기록" 표현과 다르다.
 
 ## R10. 체중 입력과 외부 port
 
-- **Decision**: 현재 체중 30~200kg·0.1kg, 목표 체중 < 현재 체중, 기간 4~24주. 주당 감량 폭 `(현재 − 목표) / 기간 > 1.0kg`이면 한 번 경고하고 저장은 허용한다. 저장 시 001 프로필 `currentWeightKg`(즉시 적용 필드)와 011 체중 기록(출처 직접 입력)을 같은 Room 트랜잭션에 쓴다. 011 `WeightRecordPort`가 없으면 fake로 대신한다. Health Connect 최근 체중은 013 `HealthWeightReader.latest()`로 읽고, 범위 밖이거나 연결이 없으면 기본값으로 쓰지 않는다. 경고 문구는 의료·영양 진단으로 읽히지 않게 "무리한 목표일 수 있어요" 수준으로 둔다(FR-013).
-- **Rationale**: 체중은 002·011·013이 함께 쓰지만 기록 원본은 011이 갖는다. port로 분리하면 013 없이 모든 시나리오를 검증할 수 있다.
-- **Alternatives considered**: 002가 체중 기록 표를 직접 만들면 011과 원본이 갈린다.
+- **Decision**: 현재 체중 30~200kg·0.1kg, 목표 체중 < 현재 체중, 기간 4~24주. 주당 감량 폭 `(현재 − 목표) / 기간 > 1.0kg`이면 한 번 경고하고 저장은 허용한다. 체중은 011 `WeightRecordRepository.addManual(input, entryPoint)`로 저장한다. 온보딩은 `ONBOARDING`, 설정의 목표 변경은 `GOAL_CHANGE`를 넘긴다. 011 repository가 `core/data`에서 한 트랜잭션으로 체중 기록과 프로필 `currentWeightKg`를 함께 쓰므로 002는 `currentWeightKg`를 직접 patch하지 않는다. 목표(`goal`)·진행 상태와 체중 저장을 묶어야 하는 트랜잭션은 002의 `core/data` repository(`OnboardingRepositoryImpl`, `GoalSettingsRepositoryImpl`) 안에서 열고, feature 모듈은 port만 호출한다. 011 구현 전에는 fake로 대신한다. Health Connect 최근 체중은 013 `HealthWeightReader.latest()`로 읽고, 범위 밖이거나 연결이 없으면 기본값으로 쓰지 않는다. 경고 문구는 의료·영양 진단으로 읽히지 않게 "무리한 목표일 수 있어요" 수준으로 둔다(FR-013).
+- **Rationale**: 체중은 002·011·013이 함께 쓰지만 기록 원본은 011이 갖는다. 프로필 현재 체중을 바꾸는 곳도 011 하나로 둬야 체중 기록과 프로필 값이 어긋나지 않는다.
+- **Alternatives considered**: 002가 체중 기록 port를 따로 두고 프로필을 직접 patch하면 011 `CurrentWeightPolicy`(같은 날 여러 기록 등)와 결과가 갈린다. 002가 체중 기록 표를 직접 만들면 011과 원본이 갈린다.
 - **확인 필요(후속: 013)**: 013이 Health Connect 체중을 프로필에 반영할 때도 30~200kg 범위를 지키는지. 서버 `GoalInputPolicy`는 프로필 `currentWeightKg`에 같은 범위를 적용하므로 013이 범위 밖 값을 쓰면 422가 난다.
 
 ## R11. 달리기 알림 단계
 
-- **Decision**: 초기값은 꺼짐·요일 미선택, 시간 선택기 초깃값 07:00. "매일"은 요일 1~7 전체 선택. 켜려면 시간과 요일 하루 이상이 필요하다. 저장하면 시간·요일은 001 프로필(`notificationTime`, `notificationDays`), 켜짐은 012 `ReminderSettingsPort.setEnabled(true)`로 쓴다. 건너뛰거나 취소하면 아무것도 쓰지 않는다(012 기본값이 꺼짐). 이 단계에서 OS 알림 권한을 요청하지 않는다. 권한 요청은 온보딩 뒤 001 권한 흐름이 맡는다.
-- **Rationale**: FR-025·FR-026과 012 FR-020·FR-022. 권한 화면은 온보딩 뒤에 온다.
-- **Alternatives considered**: 이 단계에서 바로 알림 권한을 묻는 방식은 001 권한 설명 화면과 중복된다.
+- **Decision**: 온보딩 마지막 단계는 012 `RunReminderPrompt(onDone, onSkip)`을 그대로 넣는다. feature 모듈끼리 직접 참조하지 않으므로 `OnboardingNavGraph`는 알림 단계 composable slot만 열고, `app` 모듈 `LearnRunNavHost.kt`가 그 slot에 012 composable을 넘긴다. 시간 초깃값 07:00, 요일 미선택, "매일" 칩, 켤 때 시간·요일 하루 이상 검사, 저장(`NotificationSettingsRepository.save(enabled, time, days)`)은 모두 012가 한다. 002는 `onDone`이면 `reminderOutcome=ENABLED`, `onSkip`이면 `SKIPPED`로 진행 상태를 저장하고 온보딩을 완료한다. OS `POST_NOTIFICATIONS` 권한은 사용자가 "켜기"를 누를 때 012가 요청한다. 권한을 거절해도 온보딩 완료는 막지 않는다.
+- **Rationale**: FR-025·FR-026과 012 FR-020·FR-022. 알림 화면과 저장의 원본을 012 하나로 두면 온보딩과 설정 > 알림이 같은 검사·저장을 쓴다.
+- **Alternatives considered**: 002가 알림 화면을 따로 만들고 시간·요일은 프로필에, 켜짐은 012 port에 나눠 쓰는 방식은 012 `save`의 검사·예약(`reschedule`)을 건너뛰고 저장 경로가 둘이 된다. 이 단계에서 권한을 묻지 않고 001 권한 흐름에 미루는 방식은 012 `RunReminderPrompt` 동작과 맞지 않는다.
 
 ## R12. 온보딩 미완료 차단
 
@@ -102,7 +101,7 @@
 | 목표 기록 | 1km당 2~15분 | FR-008 |
 | 체중 | 30~200kg·0.1kg, 기간 4~24주, 주당 감량 경고 1kg | FR-010·012 |
 | 주간 빈도 | 2~5, NEW·PAST 2, CURRENT 3 | FR-014·015 |
-| 알림 시간 초깃값 | 07:00 | FR-025 |
+| 알림 시간 초깃값 | 07:00(012 `RunReminderPrompt`가 적용) | FR-025 |
 | 적용 시점 | 다음 주 월요일(사용자 시간대) | FR-018·020 |
 | 화면 순서 | 경험 → 맞춤 질문 → 목표 → 주간 빈도 → 알림 | FR-023, clarify 후보 1. 확정 전까지 이 순서 |
 

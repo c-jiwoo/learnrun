@@ -1,6 +1,6 @@
 # 010 기술 결정
 
-기준일: 2026-10-19. 001 research의 공통 결정(서버 전용 GMS 호출, `FeedbackProvider` port, 동의 이력 모델, outbox 동기화)은 다시 정하지 않고 010에 필요한 부분만 정한다.
+기준일: 2026-10-19. 001 research의 공통 결정(서버 전용 GMS 호출, `FeedbackProvider` port, 동의 이력 모델, outbox 동기화)은 다시 정하지 않고 010에 필요한 부분만 정한다. 001 계약 1.1.0은 `FeedbackProvider` port 선언만 두고, 시그니처(`suspend generate(ProviderRequest): ProviderOutcome`)는 010 [contracts/feedback-provider.md](contracts/feedback-provider.md)를 따른다. 구현·fake·`ConsentGate`·설정 키 `feedback.provider`는 010이 만든다.
 
 ## R1. 요청 시점과 트리거
 
@@ -10,7 +10,7 @@
 
 `report` 반영 시 `perceivedExertion`이 아직 null일 수 있다(체감 강도 입력이 결과 화면 맨 아래에 있다). 입력을 기다리면 8초 안에 보여 줄 수 없으므로 null인 채로 보낸다. 체감 강도가 나중에 들어와도 피드백을 다시 만들지 않는다(FR-003).
 
-무효 측정은 행을 만들지 않는다. 판단은 같은 run의 `MeasurementResult.valid`로 하며, 측정 결과가 아직 서버에 없으면 `WAITING_INPUT`으로 두고 foundation sync에서 측정 결과가 들어올 때 다시 판정한다.
+무효 측정은 행을 만들지 않는다. 판단은 같은 run의 `MeasurementResult.valid`로 하며, 측정 결과가 아직 서버에 없으면 `PENDING`(worker가 집지 않음)으로 두고 foundation sync에서 측정 결과가 들어올 때 다시 판정한다.
 
 ## R2. 동의 판정
 
@@ -35,10 +35,10 @@ offline 철회는 001 SyncCoordinator가 동의 outbox를 run보다 먼저 보�
 | 목표 | `goalDurationMs?`, `goalDistanceMeters?`, `goalTargetTimeMs?`, `targetPaceFastSecPerKm`, `targetPaceSlowSecPerKm` | 001 start(goal·targetPace) |
 | 수행 | `gapSplitPacesSecPerKm[]`, `cadenceAvgSpm?`, `cadenceEarlySpm?`, `cadenceLateSpm?`, `distanceMeters`, `movingMs` | 001 tracking |
 | 결과 | `inRangeTimeRatio?`, `passed?`, `perceivedExertion?` | 009 report |
-| 체크인 | `pain`, `painArea?`(005 고정 코드), `fatigue` | 001 CheckIn |
+| 체크인 | `pain`, `painAreas[]`(005 고정 코드), `fatigue` | 001 계약 1.1.0 `CheckIn.painAreas`(deprecated `painArea`는 읽지 않는다) |
 | 피로 | `fatigueSignals[]{kind, startOffsetSec, causes[]}` | 008 |
-| 심박(워치만) | `heartRateDriftPercent?`, `overloadMs?` | 008 |
-| 코칭 기준 | `improvementKind`, `improvementEvidence{}`, `recommendationKind` | 009 report |
+| 심박(워치만) | `heartRateDriftPercent?`, `overloadMs?` | 001 계약 1.1.0 `Tracking.fatigueEvaluation`(008이 씀) |
+| 코칭 기준 | `improvementKind`, `improvementEvidence{}`, `recommendationKind` | 001 계약 1.1.0 `Report.improvement`(009가 씀), report 추천 |
 | 사용자 | `experience` | 001 profile |
 
 - **Rationale**: FR-005·FR-006을 그대로 옮겼다. FR-007의 날짜 금지 때문에 피로 시작 시각도 offset으로 바꾼다. 목표 체중(`targetWeightKg`)은 FR-005의 "시간·거리·목표 페이스 범위"에 없고 민감도가 높아 뺀다. 고칠 점은 009가 만든 문구 대신 종류와 근거 숫자만 보낸다. 문구는 앱에서 만든 문자열이라 서버가 내용을 보장할 수 없다.
@@ -50,7 +50,8 @@ offline 철회는 001 SyncCoordinator가 동의 outbox를 run보다 먼저 보�
 - 케이던스 초반·후반: 이동 시간 앞 1/3, 뒤 1/3 구간의 평균 spm. 케이던스 표본이 없으면 셋 다 null.
 - `gapSplitPacesSecPerKm`: 1km 완주 구간만. GAP 미계산이면 빈 목록.
 - 측정(ASSESSMENT): `inRangeTimeRatio`·`passed`는 null, `stageNumber`·`stageRunOrdinal`·`recommendationKind`도 null(spec Edge Cases).
-- 심박 두 값은 run `mode`가 PHONE_WATCH·WATCH이고 008이 값을 저장했을 때만 넣는다. 저장 위치는 008 plan이 정하며 010은 읽기만 한다.
+- 심박 두 값은 run `mode`가 PHONE_WATCH·WATCH이고 `Tracking.fatigueEvaluation`의 디커플링·과강도 누적 값이 있을 때만 넣는다. `fatigueEvaluation`이 null이거나(008 판정 제외·워치 없음) 값이 비어 있으면 null로 보낸다.
+- `Report.improvement`가 null이면(측정 등 009가 고칠 점을 만들지 않은 run) `improvementKind`는 null, `improvementEvidence`는 빈 객체다. 문구 키는 보내지 않고 종류와 근거 숫자만 보낸다.
 
 검증: 계약 테스트가 `FeedbackInput` JSON의 key 집합을 `feedback/input-items-v1.json`과 비교하고, 금지 패턴(위도·경도 범위의 소수 쌍, `@`, 전화번호, UUID, ISO 날짜)이 직렬화 결과에 없는지 전수 검사한다(SC-002). 로그에는 requestId·상태·지연만 남기고 입력·응답 본문은 남기지 않는다.
 
@@ -98,12 +99,25 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 | 고칠 점 SLOW | 속도 낮추기 권유(`더 천천히`) |
 | 고칠 점 VARIATION | 구간마다 다르게 달리라는 권유(`후반에 올려`, `막판 스퍼트`) |
 
-모델이 돌려준 `nextAction`도 같은 표로 비교한다. 둘 중 하나라도 충돌하면 탈락이다. 고칠 점 종류 이름은 009 결과 리포트(피로/변동/빠름/느림/없음)를 따르며 enum 철자는 009 plan과 맞춘다.
+모델이 돌려준 `nextAction`은 표현 표가 아니라 아래 `nextAction` 충돌표로 따로 비교한다. 문장 표현과 `nextAction` 중 하나라도 충돌하면 탈락이다. 고칠 점 종류 이름은 001 계약 1.1.0 `Report.improvement`의 종류(피로/변동/빠름/느림/없음)를 따르며 enum 철자는 009 plan과 맞춘다.
+
+`nextAction` 충돌표(`action-lexicon-v1.json`의 `nextActionConflicts`, 초안):
+
+| 009 기준 | 탈락하는 `nextAction` |
+| --- | --- |
+| 추천 MAINTENANCE 또는 NONE | `CHALLENGE` |
+| 추천 CHALLENGE | `REST`, `MAINTENANCE` |
+| 추천 null(측정) | `CHALLENGE` |
+| 고칠 점 SLOW | `SLOW_DOWN` |
+| 고칠 점 FATIGUE·FAST·VARIATION·NONE | 없음(속도 올리기 값이 enum에 없으므로 표현 표로만 본다) |
+
+- `nextAction`이 null이면 이 표는 건너뛰고 문장 표현만 본다.
+- `nextAction`이 enum(`MAINTENANCE`, `CHALLENGE`, `PACE_EVEN`, `SLOW_DOWN`, `REST`, `NONE`) 밖의 값이면 1단계 형식 검사에서 `FORMAT`으로 탈락한다.
 
 ## R7. 시간 한도·재시도·결과 화면 표시
 
 - **Decision**: 시도별 hard timeout 20초(초안), 결과 화면 표시 한도 8초(spec 초안 값)를 분리한다. 표시 한도는 첫 시도를 보낸 시각(`firstSentAt`)부터 생성 완료(`completedAt`)까지다. 재시도는 1회(spec 초안 값)이며 대상은 timeout·연결 오류·5xx·429다. 429는 `Retry-After`가 남은 hard timeout 안이면 기다리고, 아니면 바로 실패로 본다. 4xx(429 제외)는 재시도하지 않는다. 최종 상태는 두 시도 모두 timeout이면 `TIMED_OUT`, 그 외 실패면 `FAILED`다. 8초 넘어 생성되면 `GENERATED`이지만 `displayOnResult=false`가 되어 결과 화면에는 안 보이고 011 상세에서만 보인다.
-- **Rationale**: US2-1은 늦게 도착한 문장을 011에서 보여 주라고 하므로 8초에서 연결을 끊으면 안 된다. 표시 여부를 서버가 한 번 정해 저장해야 결과 화면을 다시 열어도 같은 판단이 나온다.
+- **Rationale**: US2-1은 늦게 도착한 문장을 011에서 보여 주라고 하므로 8초에서 연결을 끊으면 안 된다. 표시 여부를 서버가 한 번 정해 저장해야 결과 화면을 다시 열어도 같은 판단이 나온다. SC-001은 사용자가 체감하는 시간(결과 화면 진입부터 문장 표시까지)이라 서버 기준과 따로 잰다. 앱이 `resultOpenedAt`(AI 자리가 처음 화면에 들어온 시각)과 `shownOnResultAt`을 남기고, 지표는 둘의 차이가 8초 이내인 run의 비율이다(R13).
 - **Alternatives considered**: 8초에서 요청을 취소하면 늦은 문장을 잃는다. 앱이 화면을 연 시각으로 판단하면 같은 기록의 표시 여부가 기기·재열람마다 달라진다.
 
 ## R8. 멱등과 worker 복구
@@ -146,8 +160,8 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 ## R13. "도움이 됐어요" 측정(SC-007)
 
-- **Decision**: 009 AI 자리에 "도움이 됐어요" 버튼 하나를 둔다. 앱은 문장이 결과 화면에 처음 보인 시각(`shownOnResultAt`)과 버튼을 누른 시각(`helpfulAt`)을 `feedback_reactions`에 저장하고 outbox로 `PUT /me/runs/{runId}/feedback/reaction`에 올린다. 한 번 누르면 되돌리지 않는다(초안). 지표는 `helpfulAt != null` 수 ÷ `shownOnResultAt != null` 수다. 011 상세에서만 본 문장은 분모에 넣지 않는다.
-- **Rationale**: SC-007은 "결과 화면에서 문장을 본 사용자 중" 비율이라 노출 기록이 분모로 필요하다. offline에서도 잃지 않도록 001 outbox를 탄다.
+- **Decision**: 009 AI 자리에 "도움이 됐어요" 버튼 하나를 둔다. 앱은 동의 상태 run의 AI 자리가 결과 화면에 처음 들어온 시각(`resultOpenedAt`), 문장이 결과 화면에 처음 보인 시각(`shownOnResultAt`), 버튼을 누른 시각(`helpfulAt`)을 `feedback_reactions`에 저장하고 outbox로 `PUT /me/runs/{runId}/feedback/reaction`에 올린다. 한 번 누르면 되돌리지 않는다(초안). SC-007은 `helpfulAt != null` 수 ÷ `shownOnResultAt != null` 수다. 011 상세에서만 본 문장은 분모에 넣지 않는다. SC-001은 `resultOpenedAt != null`인 run 중 `shownOnResultAt - resultOpenedAt ≤ 8초`인 비율이다. 8초 전에 화면을 나가 문장을 못 본 run도 분모에 넣는다(보수적 집계, 초안).
+- **Rationale**: SC-007은 "결과 화면에서 문장을 본 사용자 중" 비율이라 노출 기록이 분모로 필요하다. SC-001은 결과 화면 진입 시각이 있어야 체감 시간을 잴 수 있다. offline에서도 잃지 않도록 001 outbox를 탄다. 서버에 요청 행이 아직 없으면 409로 거절해 outbox가 나중에 다시 보낸다.
 - **Alternatives considered**: 좋아요·싫어요 두 버튼은 spec에 없는 UI다. 외부 analytics SDK는 건강 관련 문맥을 제3자에게 보내게 되어 제외했다.
 
 ## R14. 초안 값 정리

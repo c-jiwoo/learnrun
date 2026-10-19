@@ -40,11 +40,12 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 | 1-5 | AS4, FR-004 | `AssessmentEndPolicy`에 진행 상태 주입 | HUD에 경과·거리·페이스·목표까지 남은 거리(목표 없으면 안전 상한까지 남은 시간) |
 | 1-6 | AS5, FR-005 | 8분 지점 "더 이상 못 뛰겠어요" | `endReason=USER`, 세 측정값 표시 |
 | 1-7 | AS6 | 5km 도달 표본 / 90분 경과 표본 | 확인 없이 자동 종료, `GOAL` / `SAFETY_LIMIT`, 해당 cue |
-| 1-8 | AS7, FR-006 | 12분 지점부터 25초 정지 표본(자동 일시정지 꺼짐) | 정지 20초 시점에 종료, `endReason=STOP`, `sustainedMs`는 12분 지점까지의 이동 시간 |
+| 1-8 | AS7, FR-006 | 12분 지점부터 25초 정지 표본(자동 일시정지 꺼짐) | 정지 20초 시점에 종료, `endReason=STOP`, `sustainedMs`는 12분 지점까지의 이동 시간. 같은 표본을 자동 일시정지 켜짐으로 돌려도 결과가 같음 |
 | 1-9 | research R4 | 5분 지점 10초 정지 후 재개, 15분에 USER 종료 | 측정 계속, `sustainedMs`=15분−10초 |
-| 1-10 | Edge, FR-009 | 앱 종료 공백 15초 후 재개 / 40초 후 재실행 | 이어서 측정, 공백 제외 / 마지막 중간 저장 시각에 `APP_EXIT` 종료 후 유효 기준 판정 |
+| 1-10 | Edge, FR-009 | 앱 종료 공백(`APP_GAP`) 15초 후 재개 / 40초 후 재실행 | 이어서 측정, 버틴 시간 연속 유지·공백 15초는 더하지 않음 / 마지막 중간 저장 시각에 `APP_EXIT` 종료 후 유효 기준 판정 |
 | 1-11 | Edge | NEW 걷기 구간에서 25초 정지 | 정지 시점까지 버틴 시간, 걷기 자체는 멈춤 아님 |
 | 1-12 | AS8, FR-016, SC-004 | 첫 유효 측정 전 004 홈 | 잠금 화면 문구와 측정 시작 버튼, 나의 기록·설정 탭 사용 가능, 자유 달리기 진입점 없음 |
+| 1-13 | FR-002, research R3 | DURATION 목표 없음 / WEIGHT / RECORD 목표 기록 없음 측정 run을 `POST /me/runs:sync` | 모두 수용. `goalSnapshot.goal`은 null / 프로필 WEIGHT 목표 복사(없으면 null) / `{RECORD, distanceMeters}` (001 계약 1.1.0) |
 
 ### US2 체감 강도와 첫 사다리
 
@@ -54,7 +55,7 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 | 2-2 | AS2, FR-012·013 | DURATION, 버틴 시간 20분, 체감 3, 편한 페이스 7:00/km | 1단계 16분, 이유 "20분을 쉬지 않고 달렸으니 16분부터 시작해요", 페이스 6:45~7:15 |
 | 2-3 | AS3 | DURATION 20분, 체감 4 | 14분, 이유에 체감 강도로 쉽게 잡았다는 내용 |
 | 2-4 | AS3, Edge | DISTANCE 300m, 체감 5 | 240m − 300m → 최저 100m |
-| 2-5 | FR-012 | RECORD 5km, 3km 측정·편한 페이스 6:00/km, 체감 2 | 예상 30:00 × 1.05 = 31:30 |
+| 2-5 | FR-012, research R7 | RECORD 5km, 3km 측정·편한 페이스 6:00/km, 체감 2 | 예상 30:00 × 1.05 = 31:30. `MeasurementResult.estimatedTargetTimeMs`=30:00 저장. 5km 이상 달린 측정이면 null |
 | 2-6 | FR-012 | WEIGHT, 2.4km, 체감 3 | 1.92km(10m 단위 내림 1,920m) |
 | 2-7 | AS4, FR-015 | 2-2에서 "기본으로 시작" | `LadderReservation` `DEFAULT`·`APPLIED`, `StageState` 현재 1·목표 16분·페이스 범위·`assessmentId` 저장 |
 | 2-8 | AS5, FR-014 | 2-2에서 "조금 쉽게" | 14분, `EASIER`·`APPLIED` |
@@ -75,7 +76,7 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 | 3-7 | AS5·9, FR-020 | 현재 8단계, 9단계 도전 실패 후 새로 짜기 → 같은 주 다음 스테이지 달리기 출발(004 fake) | 예약 `RESERVED` → `APPLIED`, 새 사다리 시작 9, 교체 이력 생성. 이전 run·XP·연속 기록 그대로 |
 | 3-8 | AS6 | 지금 스테이지 유지 | `KEPT`, stage 불변, 측정 결과는 이력에 남음 |
 | 3-9 | AS7 | `RESERVED` 상태에서 재측정 후 유지 / 무효 / 선택 안 함 | 앞 예약 `CANCELLED` / 유지 / 유지 |
-| 3-10 | AS8, 002 FR-022 | `RESERVED` 후 축 변경 예약 → 월요일 적용 뒤 다음 스테이지 달리기 | `isStillApplicable=false`, 예약 `CANCELLED`, 재선택 안내 |
+| 3-10 | AS8, 002 FR-022 | `RESERVED` 후 축 변경 예약 → 월요일 적용 뒤 다음 스테이지 달리기 | 004 `LadderReplacementRule.checkReservation`=`Cancel`, 예약 `CANCELLED`, 004 홈에 `ReselectionNotice`. "다시 고르기"를 누르면 같은 측정값·바뀐 목표로 새 제안 |
 | 3-11 | research R9 | `RESERVED` 후 주간 빈도만 변경 | 예약 유지 |
 | 3-12 | Edge | 재측정 두 번 연속 새로 짜기 | 마지막 선택만 `RESERVED`, 앞 예약 `CANCELLED` |
 
@@ -87,6 +88,7 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 | 4-2 | stage 있는 계정에 `type=FIRST` | 422 `FIRST_AFTER_STAGE` |
 | 4-3 | 첫 측정 예약에 `choice=KEEP` | 422 `KEEP_NOT_ALLOWED` |
 | 4-4 | golden fixture 출력 전체 sync 후 `GET /me/foundation` | 모두 수용, Room 값과 일치 |
+| 4-5 | `goal=null`인 측정 결과·`estimatedTargetTimeMs`가 있는 RECORD 결과 `foundation:sync` | 모두 수용(001 계약 1.1.0) |
 
 ## 3. 지표 확인
 

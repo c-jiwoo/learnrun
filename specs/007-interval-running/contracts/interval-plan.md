@@ -1,4 +1,4 @@
-# 인터벌 구성 계약 1.0.0
+# 인터벌 구성 계약 1.1.0
 
 004·005가 인터벌 구성을 얻고 005 시작 화면에 보여 준 뒤 006 엔진으로 시작하는 경로다. 인터페이스는 `core/domain/interval`, 화면 조각은 `feature/interval`에 있다. 표현 규칙은 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)를 따른다.
 
@@ -30,14 +30,14 @@
 )
 ```
 
-- 005 화면이 종류 `INTERVAL`을 고르면 종류 선택 아래에 이 구역을 펼친다. 상태(plan)는 005 ViewModel이 `IntervalPlanner.build`로 만들어 넘긴다. 이 구역은 버튼을 갖지 않는다. 시작은 005의 단일 시작 버튼이다(FR-001).
+- 005 화면이 종류 `INTERVAL`을 고르면 종류 선택 아래 slot(`intervalSection`)에 이 구역을 펼친다. 상태(plan)는 005 ViewModel이 `IntervalPlanner.build`로 만들어 넘긴다. 이 구역은 버튼을 갖지 않는다. 시작은 005의 단일 시작 버튼이다(FR-001).
 - 보여 줄 것: 워밍업 길이, "빠르게 1분 + 천천히 2분 × 6"(걷기·달리기는 "달리기 1분 + 걷기 2분 × 6"), 쿨다운 길이, 빠른 구간 목표 페이스 범위, 회복 구간 "천천히 또는 걷기", 휴대폰+워치면 구간별 목표 심박(bpm 범위, 추정이면 "추정" 표시). 오늘 몇 번 빠르게 달리는지를 첫 줄에 둔다(SC-002).
-- 005가 종류를 `CHALLENGE`로 바꾸면 구역을 접고 plan을 버린다. 다시 `MAINTENANCE`→`INTERVAL`로 오면 새로 만든다(FR-007).
+- 005가 종류를 `CHALLENGE`로 바꾸면 구역을 접고 plan을 버린다. `IntervalPlanner.build`도 `INTERVAL`이 아닌 종류는 `NOT_INTERVAL`로 거절하므로 시작 요청에 인터벌 정책이 들어가지 않는다. 다시 `MAINTENANCE`→`INTERVAL`로 오면 새로 만든다(FR-007).
 - 달리기 방식이 `WATCH`로 바뀌는 것은 005 FR-015가 먼저 막는다.
 
 ## 시작 요청
 
-005 시작 버튼은 006 `RunSessionController.start(RunStartRequest)`를 부른다.
+시작 버튼 연결은 005가 맡는다. 005 `PreRunStartRequestFactory`가 ViewModel의 plan으로 아래 요청을 만들어 006 `RunSessionController.start(RunStartRequest)`를 부른다.
 
 | RunStartRequest 필드 | 인터벌 값 |
 | --- | --- |
@@ -47,7 +47,7 @@
 | policy | `INTERVAL` |
 | policyInput | `IntervalPlan` |
 
-006은 `RunRepository.start`와 같은 Room 트랜잭션에서 `IntervalPolicy.initialState`가 돌려준 계획 `intervals`와 `intervalSummary`(구성 정보)를 저장한다. 첫 구간은 워밍업이다(US1-5).
+006은 `RunRepository.start`와 같은 Room 트랜잭션에서 `IntervalPolicy.initialRecord(start)`가 돌려준 `RecordSupplement`(계획 `intervals`와 `intervalSummary` 구성 정보)를 저장한다. 이어서 `initialState`로 정책 상태를 만들고, 첫 구간은 워밍업이다(US1-5).
 
 ## 화면 조각 — IntervalRunPanel
 

@@ -12,6 +12,8 @@
 | 첫 스테이지 | `POST /me/foundation:sync` | `StageState` |
 | 복원 | `GET /me/foundation`, `GET /me/runs` | `FoundationState`, `RunPage` |
 
+측정 run의 `goalSnapshot.goal`과 측정 결과의 `goal`은 목표가 없으면 null이다(001 계약 1.1.0). 서버는 이 값을 거절하지 않는다.
+
 서버는 `foundation:sync` 처리 중 `MeasurementValidationPolicy`로 구조·상태 전이를 검증한다(research R14). 위반은 001 오류 형식의 `422`이며 `error.details.code`는 다음 중 하나다.
 
 | code | 조건 |

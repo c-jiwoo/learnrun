@@ -14,9 +14,9 @@
 
 **Language/Version**: 001 결정 그대로. [001 plan](../001-foundation/plan.md) 참고.
 
-**Primary Dependencies**: 001 공통 스택. 실행은 006 [run-session.md](../006-run-tracking-coach/contracts/run-session.md)의 `RunPolicy`·`RunSessionReader`, 음성은 006 [voice-guidance.md](../006-run-tracking-coach/contracts/voice-guidance.md), 피로 신호는 008의 실시간 신호 Flow(008 FR-026), 최대 심박·심박 구간은 013(FR-031)의 값을 쓴다. 새 라이브러리는 없다.
+**Primary Dependencies**: 001 공통 스택. 실행은 006 [run-session.md](../006-run-tracking-coach/contracts/run-session.md)의 `RunPolicy`(시작 저장 `initialRecord` 포함)·`RunSessionReader`, 음성은 006 [voice-guidance.md](../006-run-tracking-coach/contracts/voice-guidance.md), 피로 신호는 008의 실시간 신호(008 FR-026)를 006 엔진이 구독해 `onExternalSignal`로 넘겨 준 값, 최대 심박·심박 구간은 013(FR-031)의 값을 쓴다. 새 라이브러리는 없다.
 
-**Storage**: 001 Room `run_intervals`(= `RunRecord.intervals`)에 구간 계획과 결과를 쓴다. 구성 종류·출처·판정 요약·조정 내역은 006이 요청한 001 보강 필드 `tracking.intervalSummary`에 둔다([data-model.md](data-model.md)). 달리는 중 구간 위치는 006 `run_sessions.policyState`에 저장해 복구한다.
+**Storage**: 001 Room `run_intervals`(= `RunRecord.intervals`)에 구간 계획과 결과를 쓴다. 구성 종류·출처·판정 요약·조정 내역은 001 계약 1.1.0 필드 `tracking.intervalSummary`(Room `run_interval_summaries`·`run_interval_adjustments`)에 둔다([data-model.md](data-model.md)). 계획 `intervals`와 `intervalSummary` 구성 정보는 시작 때 `IntervalPolicy.initialRecord`가 돌려주고 006이 run 생성과 같은 트랜잭션에 저장한다. 달리는 중 구간 위치는 006 `run_sessions.policyState`에 저장해 복구한다.
 
 **Testing**: 001 테스트 스택. 구성·판정은 JUnit5 표 기반 테스트, 정책은 006 fake 엔진 tick으로 coroutines-test, 화면 조각은 Compose UI test, 전환 시각은 에뮬레이터 GPX 재생과 실기기 녹음([quickstart.md](quickstart.md)).
 
@@ -41,11 +41,11 @@
 | 원칙·게이트 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
 | I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, 헌법, 001 plan 산출물, 007 spec과 관련 spec(004·005·006·008·009·013)을 읽었다. |
-| II. spec·Jira 우선 | PASS | PASS | 기존 007 spec의 plan 단계다. 코드·tasks·Jira는 바꾸지 않는다. spec 간 어긋남은 research에 임시 기본값으로 두고 보고했다. |
+| II. spec·Jira 우선 | PASS | PASS | 기존 007 spec의 plan 단계다. 코드·Jira는 바꾸지 않는다. spec 간 어긋남은 research에 임시 기본값으로 두고 보고했다. |
 | III. 브랜치·통합 | PASS | PASS | 작업 브랜치 `docs/S15P31E104-73`. 통합 전 `origin/dev` 병합은 MR 단계에서 확인한다. |
 | IV. 이름·커밋·MR 단위 | PASS | PASS | 001~012 plan 단일 MR은 사용자 지시를 따른다. 구현 MR 규칙은 바꾸지 않는다. |
 | V. 한국 개발자의 글 | PASS | PASS | 설명은 한국어, 식별자는 영어로 쓴다. |
-| 산출물 위치·범위 | PASS | PASS | `specs/007-interval-running/` 안에만 썼다. 001 보강 필드는 006 [run-record-output.md](../006-run-tracking-coach/contracts/run-record-output.md)의 요청에 함께 묶었다. |
+| 산출물 위치·범위 | PASS | PASS | `specs/007-interval-running/` 안에만 썼다. 001 계약 1.1.0 필드를 참조하고 001 파일은 고치지 않았다([006 run-record-output.md](../006-run-tracking-coach/contracts/run-record-output.md)). |
 | 001·006 결정 재사용 | PASS | PASS | 스택·저장·엔진·음성 큐를 다시 정하지 않고 확장점만 구현한다. |
 
 위반이 없어 Complexity Tracking은 두지 않는다.
@@ -61,13 +61,12 @@ specs/007-interval-running/
 ├── research.md
 ├── data-model.md
 ├── quickstart.md
+├── tasks.md
 ├── contracts/
 │   ├── interval-plan.md      # 004·005 입력, 005 구역, 006 시작 요청
 │   └── interval-result.md    # 구간 결과·요약 출력 (004·008·009·012·013 사용)
 └── checklists/requirements.md
 ```
-
-`tasks.md`는 `/speckit-tasks` 단계에서 만든다.
 
 ### Source Code (repository root)
 
@@ -76,7 +75,9 @@ android/
 ├── core/domain/src/main/kotlin/com/learnrun/core/domain/interval/
 │   ├── IntervalPlan.kt              # 구성·구간 타입
 │   ├── IntervalPlanner.kt           # 기본·걷기달리기 구성, 목표 페이스·심박 구간
-│   ├── IntervalPolicy.kt            # 006 RunPolicy 구현(구간 타이머·안내·조정)
+│   ├── IntervalPolicy.kt            # 006 RunPolicy 구현(initialRecord·구간 타이머·안내·조정)
+│   ├── IntervalSegmentsReader.kt    # 현재 구간 StateFlow 인터페이스(008이 구독)
+│   ├── IntervalPhrases.kt           # 007 문구 키를 001 PhraseRegistry에 등록
 │   ├── SegmentJudge.kt              # 구간별 범위 비율·판정 제외
 │   ├── IntervalSummaryCalculator.kt # 평균 달성률·완료·통과
 │   └── IntervalRuleConfig.kt        # 초안 값 묶음, ruleVersion interval-1
@@ -84,8 +85,9 @@ android/
 │   └── IntervalSamples.kt           # 구간 샘플 기록·008 신호 주입
 └── feature/interval/src/
     ├── main/kotlin/com/learnrun/feature/interval/
-    │   ├── plan/IntervalPlanSection.kt      # 005 시작 화면 안 인터벌 구역
+    │   ├── plan/IntervalPlanSection.kt      # 005 시작 화면 인터벌 구역 slot에 들어가는 구성 표시
     │   ├── run/IntervalRunPanel.kt          # 006 달리기 화면 구간 표시
+    │   ├── run/IntervalSegmentsTracker.kt   # IntervalSegmentsReader 구현(006 snapshot의 IntervalView로 갱신)
     │   ├── result/IntervalResultSection.kt  # 009 결과 화면 인터벌 섹션
     │   ├── IntervalHeartRateRecalculator.kt # 013 심박 보충 뒤 재계산
     │   └── di/IntervalModule.kt             # RunPolicy @IntoMap(INTERVAL)
@@ -93,4 +95,4 @@ android/
     └── androidTest/
 ```
 
-**Structure Decision**: `feature/interval`은 다른 feature 모듈에 의존하지 않는다. 005·006·009 화면은 각각 slot 파라미터를 두고 `app` 모듈 내비게이션이 `IntervalPlanSection`·`IntervalRunPanel`·`IntervalResultSection`을 꽂는다. 엔진은 Hilt `Map<RunPolicyKey, RunPolicy>`에서 `INTERVAL` 정책을 찾는다. 판정은 `core/domain`이라 009 서버 재계산이 필요해지면 같은 규칙을 fixture로 맞춘다.
+**Structure Decision**: `feature/interval`은 다른 feature 모듈에 의존하지 않는다. 005·006·009 화면은 각각 slot 파라미터를 두고 `app` 모듈 내비게이션이 `IntervalPlanSection`·`IntervalRunPanel`·`IntervalResultSection`을 꽂는다. 007은 `IntervalPlanner`·`IntervalPolicy`·화면 조각을 제공하고, 시작 버튼 연결(005 ViewModel이 plan을 만들고 `RunStartRequest`에 `IntervalPlan`·`INTERVAL` 정책을 넣는 일)은 005가 한다. 실제 006 엔진과 묶는 통합 테스트는 `app` 모듈 androidTest에 둔다. 008은 `IntervalSegmentsReader.current`를 구독해 구간 경계를 얻고, 006은 경계를 따로 밀어 주지 않는다. 엔진은 Hilt `Map<RunPolicyKey, RunPolicy>`에서 `INTERVAL` 정책을 찾는다. 판정은 `core/domain`이라 009 서버 재계산이 필요해지면 같은 규칙을 fixture로 맞춘다.
