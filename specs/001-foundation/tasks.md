@@ -132,7 +132,7 @@ Epic: S15P31E104-82
 - [x] T073 계정·동의·세션 표 Flyway migration을 만든다: `users`, `user_profiles`, `auth_sessions`, `consent_documents`, `consent_records`, `sync_mutations`, `change_log` (server/src/main/resources/db/migration/V1__foundation_accounts.sql)
 - [x] T074 기록 표 Flyway migration을 만든다: `runs`(조회 키·상태 열 + `start_snapshot`·`tracking`·`report`·`judgement` JSONB, 영역별 revision), `run_calorie_estimates`, `run_target_distance_measurements`, `check_ins` (server/src/main/resources/db/migration/V2__foundation_runs.sql)
 - [x] T075 스테이지 표 Flyway migration을 만든다: `goal_change_reservations`, `stage_states`, `measurement_results`, `ladder_reservations`, `ladder_replacement_history` (server/src/main/resources/db/migration/V3__foundation_stage.sql)
-- [ ] T076 공통 계약 1.1.0 Flyway migration을 만든다: `users.account_hint`, `user_profiles.default_phone_position` nullable, `stage_states.challenge_goal` nullable, `measurement_results.estimated_target_time_ms`, `check_ins.pain_areas`, `runs.completed`·`runs.ended_at` 조회 열과 index, `runs.contract_version` 허용값 1.1.0 (server/src/main/resources/db/migration/V4__contract_1_1_0.sql)
+- [x] T076 공통 계약 1.1.0 Flyway migration을 만든다: `users.account_hint`, `user_profiles.default_phone_position` nullable, `stage_states.challenge_goal` nullable, `measurement_results.estimated_target_time_ms`, `check_ins.pain_areas`, `runs.completed`·`runs.ended_at` 조회 열과 index, `runs.contract_version` 허용값 1.1.0 (server/src/main/resources/db/migration/V4__contract_1_1_0.sql)
 - [ ] T077 자체 access JWT 검증 필터와 SecurityConfig를 만든다. 매 요청 계정 status·session 폐기를 확인한다(발급·refresh는 US1) (server/src/main/kotlin/com/learnrun/auth/JwtService.kt, server/src/main/kotlin/com/learnrun/auth/SecurityConfig.kt)
 
 ### 서버 동의 문구·기반 상태 동기화 (server)
