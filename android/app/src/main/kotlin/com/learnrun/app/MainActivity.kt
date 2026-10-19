@@ -13,6 +13,7 @@ import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.port.PermissionStateProvider
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -20,6 +21,9 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject
     lateinit var foundation: FoundationDependencies
+
+    @Inject
+    lateinit var permissionStateProvider: PermissionStateProvider
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +40,7 @@ class MainActivity : ComponentActivity() {
                         signedIn = isSignedIn,
                         signupScreen = { onFinished -> SignupDestination(foundation, onFinished) },
                         accountScreen = { item -> AccountDestination(foundation, item) },
+                        permissionStateProvider = permissionStateProvider,
                     )
                 }
             }

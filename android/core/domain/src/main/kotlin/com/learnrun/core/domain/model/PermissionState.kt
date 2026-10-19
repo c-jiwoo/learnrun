@@ -45,3 +45,10 @@ enum class PermissionAction {
     RequestNotification,
     ShowBatteryGuide,
 }
+
+/** 위치 권한이 [previous]에서 [current]로 낮아진 것을 [observedAt]에 확인했다. */
+data class LocationRevocation(
+    val previous: LocationPermission,
+    val current: LocationPermission,
+    val observedAt: Instant,
+)

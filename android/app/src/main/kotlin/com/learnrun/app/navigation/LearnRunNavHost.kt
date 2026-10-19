@@ -35,6 +35,9 @@ import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
+import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.feature.foundation.permission.PermissionFlowRoute
+import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
 object LearnRunRoutes {
@@ -48,6 +51,10 @@ object LearnRunRoutes {
 
     // 002 온보딩 첫 화면 자리. 002가 이 route에 첫 화면을 붙인다. 그 전에는 자리 표시 화면이다.
     const val ONBOARDING = "onboarding"
+
+    // 온보딩(002) 다음 권한 설명 → 배터리 안내(US3) 순서다(FR-006).
+    const val PERMISSION = "permission"
+    const val BATTERY_GUIDE = "battery-guide"
 
     fun settingsItem(item: SettingsItem) = "$SETTINGS/${item.routeSegment}"
 }
@@ -82,10 +89,12 @@ object NavigationTestTags {
 // hasValidMeasurement: 첫 유효 측정 여부(003 FR-016). 지금은 호출하는 쪽이 넘기고, 004 StageRepository가 생기면 거기서 받는다.
 // signedIn이 false면 가입·로그인 화면에서 시작하고, 로그인 중에 세션이 사라지면(로그아웃·삭제·refresh 거절) 그 화면으로 돌아간다.
 // 가입·계정 화면은 Hilt 그래프가 필요해 MainActivity가 signupScreen·accountScreen으로 넘긴다.
+// permissionStateProvider: Hilt 그래프의 port. 없으면(화면 뼈대 테스트) 권한 화면 대신 자리 표시 화면을 그린다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean,
     modifier: Modifier = Modifier,
+    permissionStateProvider: PermissionStateProvider? = null,
     featureFlags: AppFeatureFlags = AppFeatureFlags(),
     navController: NavHostController = rememberNavController(),
     signedIn: Boolean = true,
@@ -143,10 +152,30 @@ fun LearnRunNavHost(
                     DestinationPlaceholder(title = stringResource(R.string.friends_home_title), tag = NavigationTestTags.FRIENDS_HOME)
                 }
             }
+            composable(LearnRunRoutes.PERMISSION) {
+                if (permissionStateProvider != null) {
+                    PermissionFlowRoute(
+                        provider = permissionStateProvider,
+                        onFinished = {
+                            navController.navigate(LearnRunRoutes.BATTERY_GUIDE) {
+                                popUpTo(LearnRunRoutes.PERMISSION) { inclusive = true }
+                            }
+                        },
+                    )
+                } else {
+                    DestinationPlaceholder(title = stringResource(R.string.settings_item_permission))
+                }
+            }
+            // 배터리 안내 화면은 US3가 만든다.
+            composable(LearnRunRoutes.BATTERY_GUIDE) {
+                DestinationPlaceholder(title = stringResource(R.string.settings_item_battery))
+            }
             visibleSettingsItems(featureFlags).forEach { item ->
                 composable(LearnRunRoutes.settingsItem(item)) {
                     if (accountScreen != null && item.group == SettingsGroup.ACCOUNT) {
                         accountScreen(item)
+                    } else if (item == SettingsItem.PERMISSION && permissionStateProvider != null) {
+                        PermissionSettingsRoute(provider = permissionStateProvider)
                     } else {
                         DestinationPlaceholder(title = stringResource(item.title))
                     }

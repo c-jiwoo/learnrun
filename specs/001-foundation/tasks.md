@@ -187,16 +187,16 @@ Epic: S15P31E104-82
 
 ### Tests for User Story 2
 
-- [ ] T099 [P] [US2] 권한 흐름 단위 테스트를 쓴다: action 순서, `canRequest=false`면 `OpenAppSettings`, 비적용 권한(API 28 동작, API 32 이하 알림) 건너뜀, 위치 NONE이면 시작만 막음 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/permission/PermissionFlowTest.kt)
-- [ ] T100 [P] [US2] Robolectric으로 OS 상태 매핑 테스트를 쓴다: API 28·33·34에서 `activityApplicable`·`notificationApplicable`, 설정 복귀 시 재조회, 실행 중 위치 회수 이벤트 (android/core/data/src/test/kotlin/com/learnrun/core/data/permission/AndroidPermissionStateProviderTest.kt)
-- [ ] T101 [P] [US2] 권한 화면 Compose UI 테스트를 쓴다: 세 권한 쓰임새 문구, 위치 거절 안내("위치가 없으면 달리기를 기록할 수 없어요")·재요청·OS 설정 버튼·다음 단계 진행, 알림 거절 뒤 배터리 안내로 이동 (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/permission/PermissionFlowScreenTest.kt)
+- [x] T099 [P] [US2] 권한 흐름 단위 테스트를 쓴다: action 순서, `canRequest=false`면 `OpenAppSettings`, 비적용 권한(API 28 동작, API 32 이하 알림) 건너뜀, 위치 NONE이면 시작만 막음 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/permission/PermissionFlowTest.kt)
+- [x] T100 [P] [US2] Robolectric으로 OS 상태 매핑 테스트를 쓴다: API 28·33·34에서 `activityApplicable`·`notificationApplicable`, 설정 복귀 시 재조회, 실행 중 위치 회수 이벤트 (android/core/data/src/test/kotlin/com/learnrun/core/data/permission/AndroidPermissionStateProviderTest.kt)
+- [x] T101 [P] [US2] 권한 화면 Compose UI 테스트를 쓴다: 세 권한 쓰임새 문구, 위치 거절 안내("위치가 없으면 달리기를 기록할 수 없어요")·재요청·OS 설정 버튼·다음 단계 진행, 알림 거절 뒤 배터리 안내로 이동 (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/permission/PermissionFlowScreenTest.kt)
 
 ### Implementation for User Story 2
 
-- [ ] T102 [US2] 권한 다음 행동을 정하는 순수 규칙을 만든다(`RequestForegroundLocation`, `ExplainBackgroundLocation`, `OpenAppSettings`, `RequestActivity`, `RequestNotification`, `ShowBatteryGuide`) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/permission/PermissionFlow.kt)
-- [ ] T103 [US2] `AndroidPermissionStateProvider`를 만든다: OS 버전별 요청 방식, `permission_states` 저장, 앱 복귀·설정 복귀·달리기 출발 때 refresh, 위치 회수를 Flow 이벤트로 전달 (android/core/data/src/main/kotlin/com/learnrun/core/data/permission/AndroidPermissionStateProvider.kt)
-- [ ] T104 [US2] 권한 설명 화면과 단계별 요청·거절 안내 UI를 만들고 Activity result 실행을 UI adapter로 둔다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/)
-- [ ] T105 [US2] 설정 "권한·기록 안정성" 그룹에 권한 상태 행을 넣는다: 알림 거절 시 달리기 알림을 받을 수 없다는 표시, 위치·동작 상태와 OS 설정 링크 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/PermissionSettingsSection.kt)
+- [x] T102 [US2] 권한 다음 행동을 정하는 순수 규칙을 만든다(`RequestForegroundLocation`, `ExplainBackgroundLocation`, `OpenAppSettings`, `RequestActivity`, `RequestNotification`, `ShowBatteryGuide`) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/permission/PermissionFlow.kt)
+- [x] T103 [US2] `AndroidPermissionStateProvider`를 만든다: OS 버전별 요청 방식, `permission_states` 저장, 앱 복귀·설정 복귀·달리기 출발 때 refresh, 위치 회수를 Flow 이벤트로 전달 (android/core/data/src/main/kotlin/com/learnrun/core/data/permission/AndroidPermissionStateProvider.kt)
+- [x] T104 [US2] 권한 설명 화면과 단계별 요청·거절 안내 UI를 만들고 Activity result 실행을 UI adapter로 둔다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/)
+- [x] T105 [US2] 설정 "권한·기록 안정성" 그룹에 권한 상태 행을 넣는다: 알림 거절 시 달리기 알림을 받을 수 없다는 표시, 위치·동작 상태와 OS 설정 링크 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/PermissionSettingsSection.kt)
 
 **Checkpoint**: 005·006·012가 `PermissionStateProvider.observe()`로 권한 상태를 읽을 수 있다.
 
