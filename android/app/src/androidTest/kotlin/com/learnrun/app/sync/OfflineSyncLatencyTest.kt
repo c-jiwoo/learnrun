@@ -86,6 +86,8 @@ import java.util.UUID
  * WorkManager는 test helper로 바꾸고 실제 [WorkManagerSyncScheduler]·[SyncWorker]를 쓴다. 테스트 WorkManager는 시간을
  * 흘려 주지 않으므로 [driveWorkManager]가 실제 시계로 initial delay가 지난 작업만 풀어 준다. 그래서 측정값은
  * backoff 대기를 포함한 실제 경과 시간이다. Hilt 그래프는 쓰지 않는다(DataModule과 같은 생성자 인자로 직접 만든다).
+ * 연결 복구는 ConnectivitySyncTrigger가 하는 것처럼 [SyncReason.CONNECTIVITY_RESTORED]를 한 번 요청해 흉내 낸다.
+ * 이 요청이 네트워크 오류 backoff를 건너뛰고, 놓쳐도 backoff 상한(SyncBackoff.OFFLINE_MAX)과 예약 작업이 5분 안에 보낸다.
  *
  * "정상 실행 조건"만 잰다: 앱 프로세스가 살아 있고 Doze·앱 대기 버킷 제한이 없다.
  * Doze·강제 중지 지연은 SC-006과 따로 기록한다(quickstart 4-3 아래, research 5절). 실제 WorkManager로 기기에서 잰다.
@@ -146,13 +148,15 @@ class OfflineSyncLatencyTest {
     @Test
     fun offlineRunsAreSyncedWithinFiveMinutesAfterReconnectWithoutLoss() =
         runBlocking {
-            // 1. 비행기 모드에서 달리기를 끝낸다. 첫 종료의 즉시 전송이 실패해 RETRY·backoff가 생기고, 나머지는 backoff 중이라 보내지 않는다.
+            // 1. 비행기 모드에서 달리기를 끝낸다. 매 종료마다 오프라인 backoff를 건너뛰는 사용자 재시도까지 실패시켜
+            //    attempts를 쌓는다(오프라인이 길었던 상황). 상한이 없으면 backoff가 1시간까지 커진다.
             network.online = false
             val runIds =
                 (0 until RUN_COUNT).map { i ->
                     val id = finishRun(Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(Duration.ofHours((RUN_COUNT - i).toLong())))
                     coordinator.requestSync(SyncReason.LOCAL_CHANGE)
                     coordinator.syncNow(SyncReason.RUN_FINISHED)
+                    repeat(OFFLINE_RETRIES) { coordinator.syncNow(SyncReason.MANUAL) }
                     id
                 }
             assertTrue(runIds.all { runs.observe(it).first()!!.syncState != SyncState.SYNCED })
@@ -170,6 +174,7 @@ class OfflineSyncLatencyTest {
             // 3. 연결 복구. 여기서부터 잰다.
             network.online = true
             val restoredAt = System.nanoTime()
+            coordinator.requestSync(SyncReason.CONNECTIVITY_RESTORED)
             val deadline = restoredAt + SC_006_LIMIT.toNanos()
             while (!allSynced(runIds)) {
                 if (System.nanoTime() > deadline) fail("연결 복구 뒤 ${SC_006_LIMIT.toMinutes()}분 안에 SYNCED가 안 됐다")
@@ -312,6 +317,7 @@ class OfflineSyncLatencyTest {
     private companion object {
         const val TAG = "SC006"
         const val RUN_COUNT = 3
+        const val OFFLINE_RETRIES = 4
         val SC_006_LIMIT: Duration = Duration.ofMinutes(5)
         val POLL: Duration = Duration.ofSeconds(1)
         val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")

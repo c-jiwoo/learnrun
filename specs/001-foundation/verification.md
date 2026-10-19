@@ -102,7 +102,7 @@ US5 MR이 아직 `dev`에 없어 설정의 철회·재동의(5-4~5-6)는 이 상
 - **quickstart `./gradlew flywayInfo`**: 서버에 Flyway Gradle plugin이 없어 동작하지 않는다. migration은 앱 기동 때 적용된다.
 - **Robolectric SDK**: Robolectric 4.17이 SDK 37을 지원하지 않아 Robolectric 테스트는 sdk 36으로 돈다(compileSdk·targetSdk는 37).
 - **CI**: GitLab 프로젝트에 runner가 0개라 CI 파이프라인은 한 번도 돌지 않았다. 위 결과는 전부 로컬 실행이다.
-- **SC-006과 backoff**: 오프라인일 때 앱 복귀·달리기 종료 같은 즉시 전송이 backoff가 끝난 뒤마다 다시 실패하면 행의 `attempts`가 늘고, backoff는 30초에서 시작해 두 배씩 최대 1시간까지 커진다(`attempts` 5면 4~8분, 7이면 16~32분). 연결 복구 뒤 자동 전송은 이 backoff를 지키므로(`MANUAL`만 OFFLINE backoff를 건너뜀) 오래 오프라인으로 쓰다 연결하면 5분을 넘길 수 있다. `OfflineSyncLatencyTest`는 첫 실패 한 번(대기 15~30초)만 만들어 이 경우를 잡지 못한다. 연결 복구 때도 OFFLINE backoff를 건너뛸지 정해야 한다.
+- **SC-006과 backoff**: 오프라인이 길면 즉시 전송이 계속 실패해 `attempts`가 쌓인다. 두 가지로 연결 복구 뒤 5분을 지킨다. (1) `ConnectivitySyncTrigger`가 기본 네트워크가 인터넷 검증을 마칠 때 연결 하나당 한 번 `CONNECTIVITY_RESTORED`를 요청하고, 이 이유와 `MANUAL`일 때만 네트워크 오류(`RETRY:OFFLINE`) 행의 backoff를 건너뛴다. (2) 네트워크 오류 backoff는 최대 4분(jitter로 2~4분)까지만 늘려, callback을 못 받아도(프로세스가 없을 때 등) 예약 작업이 연결 뒤 4분 안에 돈다. 서버 응답(429·5xx, Retry-After)으로 생긴 대기는 연결 복구에도 지키고 최대 1시간 상한도 그대로다. 연결된 채 Timeout이 반복되면 트리거가 다시 오지 않으므로 15초~4분 backoff를 지킨다(`SyncCoordinatorTest`, `ConnectivitySyncTriggerTest`). `OfflineSyncLatencyTest`는 오프라인 중 실패를 여러 번 쌓은 뒤 잰다. Doze·강제 중지에서는 WorkManager가 늦게 돌아 5분을 넘길 수 있다(따로 측정).
 
 ## 남은 확인
 

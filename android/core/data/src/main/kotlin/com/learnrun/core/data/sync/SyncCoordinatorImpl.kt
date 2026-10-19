@@ -81,24 +81,33 @@ interface SyncScheduler {
     fun cancel(userId: Id)
 }
 
-/** 지수 backoff에 equal jitter를 더한다(research 5절). 서버 Retry-After보다 일찍 다시 보내지 않는다. */
+/**
+ * 지수 backoff에 equal jitter를 더한다(research 5절). 서버 Retry-After보다 일찍 다시 보내지 않는다.
+ * 네트워크 오류(서버 응답 없음)는 [offlineMax]까지만 늘린다. 연결 복구 callback을 못 받는 경우(프로세스가 없을 때 등)에도
+ * 연결된 뒤 늦어도 이 시간 안에 예약 작업이 돌아 SC-006(복구 뒤 5분 안 반영)을 지키게 하려는 상한이다.
+ */
 class SyncBackoff(
     private val base: Duration = Duration.ofSeconds(30),
     private val max: Duration = Duration.ofHours(1),
+    private val offlineMax: Duration = OFFLINE_MAX,
     private val random: Random = Random.Default,
 ) {
     fun delayFor(
         attempts: Int,
         retryAfter: Duration?,
+        offline: Boolean = false,
     ): Duration {
         val exponential = base.toMillis() shl (attempts - 1).coerceIn(0, MAX_SHIFT)
-        val capped = minOf(exponential, max.toMillis())
+        val capped = minOf(exponential, (if (offline) minOf(max, offlineMax) else max).toMillis())
         val jittered = Duration.ofMillis(capped / 2 + random.nextLong(capped / 2 + 1))
         return maxOf(jittered, retryAfter ?: Duration.ZERO)
     }
 
-    private companion object {
-        const val MAX_SHIFT = 16
+    companion object {
+        private const val MAX_SHIFT = 16
+
+        // 상한에 닿으면 equal jitter로 2~4분을 기다린다. WorkManager 실행 지연을 더해도 5분 안에 들게 둔다.
+        val OFFLINE_MAX: Duration = Duration.ofMinutes(4)
     }
 }
 
@@ -111,7 +120,9 @@ class SyncBackoff(
  *   다시 보내도 같은 결과라 CONFLICT 행으로 두고 lastError에 REJECTED를 남긴다. 429·5xx·네트워크 오류는 RETRY다.
  * - 403은 계정 차단(openapi)이라 행을 PENDING으로 두고 lastError에 BLOCKED를 남긴다. 다시 로그인하기 전까지 보내지 않는다.
  * - RETRY 행의 nextAttemptAt(backoff와 서버 Retry-After 중 늦은 쪽)이 안 지났으면 이번 전송은 아무것도 보내지 않는다.
- *   RETRY는 서버·네트워크 전체 장애라 다른 행도 같이 기다린다. 예외는 [SyncReason.MANUAL]의 네트워크 오류(OFFLINE) 행뿐이다.
+ *   RETRY는 서버·네트워크 전체 장애라 다른 행도 같이 기다린다. 예외는 [SyncReason.MANUAL]·[SyncReason.CONNECTIVITY_RESTORED]의
+ *   네트워크 오류(OFFLINE) 행뿐이다. 연결 복구는 [ConnectivitySyncTrigger]가 새 연결이 검증될 때 한 번만 보내므로
+ *   연결된 채 Timeout이 반복되면 backoff를 그대로 지킨다(SC-006).
  * - payload를 못 읽는 행은 그 행만 REJECTED로 격리하고 다음 행을 보낸다.
  * - 전송 중에 새 행이 생기면 [MAX_ROUNDS]까지 다시 돈다. 실행 중인 unique work(KEEP)는 새 예약을 받지 않기 때문이다.
  * - 진행 중(endedAt == null) run의 tracking 행은 보내지 않고 남겨 둔다(1.1.0). start는 그대로 보낸다.
@@ -244,8 +255,8 @@ class SyncCoordinatorImpl(
     }
 
     /**
-     * 아직 안 지난 backoff 시각. 사용자가 직접 누른 재시도(MANUAL)는 네트워크 오류 행의 backoff만 건너뛴다.
-     * 서버 응답(429·5xx)으로 생긴 대기는 Retry-After가 섞여 있어 MANUAL이어도 지킨다.
+     * 아직 안 지난 backoff 시각. 사용자가 직접 누른 재시도(MANUAL)와 연결 복구(CONNECTIVITY_RESTORED)는 네트워크 오류 행의
+     * backoff만 건너뛴다. 서버 응답(429·5xx)으로 생긴 대기는 Retry-After가 섞여 있어 이때도 지킨다.
      */
     private fun backoffUntil(
         rows: List<OutboxEntity>,
@@ -254,7 +265,7 @@ class SyncCoordinatorImpl(
         val now = clock.now()
         return rows
             .filter { it.state == SyncState.RETRY }
-            .filterNot { reason == SyncReason.MANUAL && it.lastError == OFFLINE_ERROR }
+            .filterNot { reason in SKIPS_OFFLINE_BACKOFF && it.lastError == OFFLINE_ERROR }
             .mapNotNull { it.nextAttemptAt }
             .filter { it.isAfter(now) }
             .maxOrNull()
@@ -701,7 +712,12 @@ class SyncCoordinatorImpl(
 
                     FailureKind.CONFLICT, FailureKind.REJECTED -> SyncState.CONFLICT to SyncState.CONFLICT
                 }
-            val next = if (failure.kind == FailureKind.RETRY) now.plus(backoff.delayFor(attempts, failure.retryAfter)) else null
+            val next =
+                if (failure.kind == FailureKind.RETRY) {
+                    now.plus(backoff.delayFor(attempts, failure.retryAfter, offline = failure.code == OFFLINE_CODE))
+                } else {
+                    null
+                }
             db.outboxDao().updateState(
                 mutationId = row.mutationId,
                 state = state,
@@ -876,8 +892,10 @@ class SyncCoordinatorImpl(
         const val MAX_ROUNDS = 5
         private val SINGLE_ORDER = listOf(OutboxKind.CONSENT, OutboxKind.PROFILE, OutboxKind.FOUNDATION)
         private const val TAG = "SyncCoordinator"
-        private val OFFLINE = Outcome.Failed(Failure(DomainError.Offline, FailureKind.RETRY, "OFFLINE"))
-        private const val OFFLINE_ERROR = "RETRY:OFFLINE"
+        private const val OFFLINE_CODE = "OFFLINE"
+        private val OFFLINE = Outcome.Failed(Failure(DomainError.Offline, FailureKind.RETRY, OFFLINE_CODE))
+        private const val OFFLINE_ERROR = "RETRY:$OFFLINE_CODE"
+        private val SKIPS_OFFLINE_BACKOFF = setOf(SyncReason.MANUAL, SyncReason.CONNECTIVITY_RESTORED)
         private const val BLOCKED_PREFIX = "BLOCKED:"
         private const val LOCAL_ERROR = "LOCAL_APPLY_FAILED"
         private const val LOCAL_INVALID_ROW = "LOCAL_INVALID_ROW"
