@@ -1,0 +1,85 @@
+# FeedbackProvider port 계약 1.0.0
+
+001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 서버 port `FeedbackProvider.generate(FeedbackInput): FeedbackResult`를 구체화한다. provider 중립 계약이며 GMS·fake·이후 교체 provider가 모두 같은 계약을 지킨다. 아래 signature는 구현 코드가 아닌 공개 계약이다.
+
+## 책임 경계
+
+| 단계 | 담당 | provider 안? |
+| --- | --- | --- |
+| 동의 판정(생성 시·호출 직전) | `ConsentGate` | 아니오 |
+| 입력 요약 조립·허용 목록 검사 | `FeedbackInputAssembler` | 아니오 |
+| prompt 렌더링 | `PromptTemplateRegistry` → `RenderedPrompt` | 아니오 |
+| 외부 호출·timeout·응답 파싱 | `FeedbackProvider` 구현 | 예 |
+| 재시도 횟수·deadline·상태 저장 | `FeedbackWorker` | 아니오 |
+| 출력 검사 | `FeedbackOutputValidator` | 아니오 |
+| 로그 redaction | 공통 logging filter | 아니오 |
+
+provider는 동의·저장·재시도를 모른다. 한 번의 `generate` 호출은 외부 요청 한 번이다(내부 재시도 금지). 재시도는 worker가 `attempts`로 센다.
+
+## 타입
+
+```text
+interface FeedbackProvider {
+    val name: String                       // "gms", "fake"
+    suspend fun generate(request: ProviderRequest): ProviderOutcome
+}
+
+ProviderRequest(
+    requestId: Id,                         // feedback_requests.id. 외부로 보내지 않는다.
+    attempt: Int,                          // 1 또는 2
+    prompt: RenderedPrompt,
+    timeout: Duration                      // 시도별 hard timeout(초안 20초)
+)
+
+RenderedPrompt(
+    promptVersion: String,                 // "feedback-v1"
+    system: String,
+    user: String,                          // FeedbackInput을 템플릿에 넣은 결과
+    responseFormat: JSON_SENTENCES
+)
+
+sealed ProviderOutcome
+    Success(rawText: String, parsed: ProviderOutput?, model: String?, latency: Duration)
+    Failure(kind: TIMEOUT | NETWORK | HTTP_429 | HTTP_5XX | HTTP_4XX | UNAVAILABLE,
+            retryAfter: Duration?, latency: Duration)
+
+ProviderOutput(
+    sentences: List<String>,               // 검사 전 원문. 개수·길이 제한은 validator가 본다.
+    nextAction: String?                    // MAINTENANCE | CHALLENGE | PACE_EVEN | SLOW_DOWN | REST | NONE
+)
+```
+
+`FeedbackInput` 필드는 [openapi.yaml](openapi.yaml)의 `FeedbackInput` schema와 같다. provider는 `FeedbackInput`을 직접 받지 않고 렌더링된 prompt만 받는다. 그래서 provider 구현이 입력에 필드를 덧붙일 방법이 없다.
+
+## 규칙
+
+1. 금지 정보: prompt·HTTP header·query·metadata에 userId, runId, requestId, 닉네임, 이메일, 기기 id, 날짜, 좌표를 넣지 않는다. 외부에서 추적용 id가 필요하면 요청마다 새 무작위 값을 쓰고 저장하지 않는다.
+2. timeout: `request.timeout`을 연결·응답 전체에 적용한다. 넘으면 `Failure(TIMEOUT)`를 돌려준다. 예외를 밖으로 던지지 않는다.
+3. 오류 분류: 429는 `retryAfter`를 채운다. 인증 실패·잘못된 요청은 `HTTP_4XX`로 재시도하지 않게 한다. provider 설정이 비어 있으면 `UNAVAILABLE`.
+4. 파싱: 응답 본문에서 JSON `{sentences, nextAction}`을 찾지 못하면 `Success(parsed=null)`로 돌려주고 validator가 `FORMAT`으로 탈락시킨다.
+5. 로그: `requestId`, `attempt`, outcome 종류, latency, HTTP status만 남긴다. prompt·응답 본문은 로그에 남기지 않고 `feedback_requests.rawResponse`에만 저장한다.
+6. 설정: endpoint, model, credential, 동시 실행 수, 초당 호출 수는 `feedback.gms.*` 설정으로 받는다. credential은 환경 변수·secret에서만 읽고 앱·DB·로그에 두지 않는다.
+
+## GMS adapter
+
+- `GmsFeedbackProvider`는 위 계약의 운영 구현이다. 모델명·endpoint·인증 방식·JSON 모드 지원·rate limit·입력 보관 정책은 **확인 필요(후속)**이며([research.md](../research.md) R10), 확인 전에는 `feedback.provider=fake`가 기본이다.
+- 요청 형식은 GMS 문서를 따른다. chat completion 형태라면 `system`·`user` 메시지 두 개, 낮은 temperature(초안 0.3), 최대 출력 토큰 제한(초안 200)을 쓴다. 형식이 다르면 adapter 안에서만 바꾼다.
+- 동시 실행 수와 초당 호출 수를 넘는 요청은 adapter 앞의 limiter가 대기시키고, 대기가 hard timeout을 넘으면 `Failure(UNAVAILABLE)`로 본다.
+
+## Fake provider
+
+`FakeFeedbackProvider`는 test와 `fake-feedback` profile에서 주입한다. 응답을 순서대로 꺼내는 script를 받는다. script가 비면 `OK` 기본 응답을 쓴다.
+
+| script 항목 | 동작 |
+| --- | --- |
+| `OK(sentences, nextAction, delayMs=300)` | 지연 후 Success |
+| `SLOW(delayMs)` | delay 뒤 Success. 8초보다 길면 늦은 도착 검증, timeout보다 길면 TIMEOUT |
+| `ERROR(kind, retryAfterMs?)` | Failure |
+| `RAW(text)` | 파싱 실패·빈 응답·외국어 등 원문 그대로 |
+
+script는 test 코드에서 `enqueue(...)`로, 수동 검증에서는 `feedback.fake.script` 파일(YAML 목록)로 넣는다. fake도 받은 `RenderedPrompt`를 메모리에 남겨 test가 금지 정보 유무를 검사할 수 있게 한다.
+
+## 계약 테스트
+
+- 모든 provider 구현은 같은 계약 테스트를 통과해야 한다: timeout 준수, 예외 없는 Failure 반환, 4xx/5xx/429 분류, 파싱 실패 처리, 로그에 본문 없음.
+- `FeedbackInputAssembler` 테스트는 001 `SampleRunGenerator`의 `FATIGUE`, `HIGH_HEART_RATE`, `INTERVAL`, `CHALLENGE_PASS`, `FIRST_VALID` 시나리오로 입력을 만들고 key 집합과 금지 패턴을 검사한다.

@@ -1,0 +1,71 @@
+# 010 검증 시나리오
+
+구현 후 아래 순서로 검증한다. 외부 GMS는 쓰지 않고 `FakeFeedbackProvider`로 응답을 고정한다. 샘플 기록은 001 `SampleRunGenerator`(core/fixtures)의 시나리오를 debug 앱에서 주입해 일반 sync로 서버에 올린다.
+
+## 준비
+
+```bash
+# 서버: PostgreSQL + fake provider
+cd server
+docker compose -f compose.yaml up -d
+./gradlew bootRun --args='--spring.profiles.active=local,fake-feedback --feedback.fake.script=src/test/resources/feedback/fake-script.yaml'
+
+# 자동 검증
+./gradlew test --tests 'com.learnrun.feedback.*'
+
+# 앱
+cd ../android
+./gradlew :feature:feedback:testDebugUnitTest :core:data:testDebugUnitTest
+./gradlew :app:installServerDebug     # 실제 서버 연동 확인용
+```
+
+`fake-script.yaml`은 시나리오마다 다음 응답 순서를 담는다. 아래 표의 "fake 응답" 열이 그 내용이다. 토큰은 001 quickstart의 debug 로그인으로 받고 `$TOKEN`에 둔다.
+
+## 시나리오
+
+| # | spec 기준 | 샘플·계정 | fake 응답 | 확인 | 기대 결과 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | US1-1, SC-001 | `CHALLENGE_PASS`, 동의 GRANTED | `OK(["오늘 목표 페이스 안에서 92% 달렸어요."], MAINTENANCE)`, 300ms | 결과 화면, `GET /me/runs/{runId}/feedback` | `GENERATED`, `displayOnResult=true`, 고칠 점 아래 자리에 문장 1개. 서버 `latencyMs` < 8000 |
+| 2 | US1-2 | `FATIGUE`(15분 시작) | `OK(["15분쯤부터 발걸음이 느려졌어요."], PACE_EVEN)` | DB `feedback_requests.input_summary` | `fatigueSignals[0].startOffsetSec=900`, causes 포함. 문장 통과 |
+| 3 | US1-3 | `HIGH_HEART_RATE`(워치, 과강도 3분) | `OK(["뒤로 갈수록 심박이 올라갔어요."], MAINTENANCE)` | input_summary | `heartRateDriftPercent`, `overloadMs=180000` 존재. `PHONE` 모드 샘플에서는 둘 다 null |
+| 4 | US1-4, SC-002 | 1~3의 요청 전부 | – | `./gradlew test --tests '*FeedbackInputContractTest'` | key 집합이 `input-items-v1.json`과 같고 좌표·닉네임·이메일·UUID·ISO 날짜 패턴 0건. fake가 받은 prompt에도 0건 |
+| 5 | US1-5, FR-012 | 고칠 점 VARIATION, 추천 MAINTENANCE | `OK(["다음엔 한 단계 올려 도전해 봐요."], CHALLENGE)` | 상태·사유 | `REJECTED`, `ACTION_MISMATCH`. 결과 화면은 고칠 점만 |
+| 6 | US1-6, FR-004 | 1과 같음, 결과 화면을 바로 닫음 | `SLOW(3000)` | 011 상세 | 3초 뒤 상세에 같은 문장. 재열람 시 `feedback_requests` 행 수 1 그대로 |
+| 7 | US1-7, FR-016 | 1과 같음 | `SLOW(2000)` | 결과 화면 스크린샷 비교(도착 전·후) | 고칠 점·체감 강도 입력의 y 좌표가 같다 |
+| 8 | US2-1, FR-014 | `MAINTENANCE` | `SLOW(12000)` | 결과 화면, 011 상세 | 결과 화면 자리 비움, polling 10초 안에 종료. 생성 후 `GENERATED`·`displayOnResult=false`, 011에서만 보임 |
+| 9 | US2-2, FR-015 | `MAINTENANCE` | `ERROR(HTTP_5XX)`, `ERROR(HTTP_5XX)` | 상태 | `attempts=2`, `FAILED`, `failureReason=HTTP_5XX`. 사용자 오류 메시지 없음 |
+| 10 | US2-2 | `MAINTENANCE` | `ERROR(HTTP_5XX)`, `OK([...])` | 상태 | 두 번째 시도에서 `GENERATED` |
+| 11 | R7 | `MAINTENANCE` | `SLOW(25000)`, `SLOW(25000)` | 상태 | `TIMED_OUT` |
+| 12 | US2-3, FR-002 | `OFFLINE_PENDING` | – | 비행기 모드로 종료 → 복구 | 오프라인 동안 `feedback_requests` 행 없음, polling 없음. sync ack 뒤 요청 생성 |
+| 13 | US2-4, FR-009·010 | `MAINTENANCE` | 61자 문장 / `["무릎 염증 때문에 느려졌어요."]` / `RAW("")` / `RAW("Great job!")` | 상태 | 각각 `TOO_LONG`, `COACH_RULE` 또는 `PAIN_CAUSE`, `EMPTY`, `NOT_KOREAN`로 `REJECTED` |
+| 14 | FR-011 | `MAINTENANCE`(거리 5.0km) | `OK(["오늘 7km를 잘 달렸어요."])` | 상태 | `NUMBER_MISMATCH` |
+| 15 | Edge(3문장) | `MAINTENANCE` | 통과 가능한 문장 3개 | 결과 | 앞 2개만 저장 |
+| 16 | US2-5, FR-003, SC-006 | 1과 같은 runId | – | 같은 run을 두 기기에서 sync, `POST .../feedback` 3회 | 요청 행 1개, fake 호출 1회 |
+| 17 | Edge(같은 시각) | `SAME_TIME_DIFFERENT_IDS` | `OK` ×2 | 행 수 | runId별로 1개씩, 총 2개 |
+| 18 | US3-1, FR-019, SC-003 | `CONSENT_WITHDRAWN` | – | 상태·fake 호출 수 | 철회 뒤 run은 `NO_CONSENT`, fake 호출 0. 결과 화면에 "설정에서 AI 피드백을 켤 수 있어요". 철회 전 run 문장은 유지 |
+| 19 | US3-2, FR-020 | `CONSENT_VERSION_CHANGED` | – | 상태 | 재동의 전 run은 `NO_CONSENT` |
+| 20 | US3-3 | `RECONSENTED` | `OK` | 상태 | 재동의 뒤 시작한 run만 생성. 철회 기간 run에 소급 요청 0 |
+| 21 | R2 대기 중 철회 | `MAINTENANCE`, fake `SLOW` 전에 worker 정지 | – | 요청 생성 → 철회 → worker 재개 | 호출 직전 재확인에서 `NO_CONSENT`, 호출 0 |
+| 22 | Edge(측정) | `FIRST_VALID` / `INVALID_ASSESSMENT` | `OK` | input_summary·행 | 유효: 비율·통과·추천 null로 생성. 무효: 행 없음, 자리 미표시 |
+| 23 | FR-017 | 아무 샘플 | – | `PUT /admin/feedback/settings {generationEnabled:false}` 후 달리기 | `PAUSED`, 호출 0. 재개 뒤에도 그 행은 `PAUSED` |
+| 24 | US4-1, FR-021 | 1의 요청 | – | DB 조회 | 문장·입력 요약·`latencyMs`·상태·`promptVersion`·`validatorVersion`·`coachRulesVersion` 존재 |
+| 25 | US4-2, FR-022 | 10건 생성 | – | `POST /admin/feedback/samples {size:10}` | 응답에 userId·runId·날짜 없음, `reviewItemId`만 |
+| 26 | US4-3, FR-023 | 생성 시각을 91일 전으로 바꾼 행 | – | `FeedbackRetentionJob` 수동 실행 | `inputSummary`·`rawResponse`·`validation` null, `feedback_results.sentences` 유지 |
+| 27 | US4-4, FR-024 | 25의 항목 | – | `PUT /admin/feedback/review-items/{id} {verdict:UNSUITABLE, hide:true}` | 결과 `HIDDEN`. 앱 다음 조회에서 자리 비움, 011에도 안 보임 |
+| 28 | SC-007 | 1의 결과 | – | 결과 화면에서 "도움이 됐어요" 누름(오프라인 포함) | 연결 뒤 `feedback_reactions`에 `shownOnResultAt`·`helpfulAt`. 두 번 눌러도 값 하나 |
+| 29 | R4 | 동의 문구 버전만 올린 서버 설정 | – | 서버 재기동 | `generationEnabled=false`, `reason=INPUT_ITEMS_VERSION_MISMATCH` |
+
+## 수동 API 확인 예
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" \
+  http://localhost:8080/api/v1/me/runs/$RUN_ID/feedback
+# 기대: {"runId":"...","status":"GENERATED","sentences":["..."],"displayOnResult":true,...}
+```
+
+## 지표 확인
+
+- SC-001: 동의 GRANTED run 중 `displayOnResult=true` 비율. 서버 반영 지연(`feedback_requests.createdAt - run 종료`)은 따로 본다.
+- SC-004: 운영 표본 50건의 `UNSUITABLE` 비율 ≤ 5%.
+- SC-005: 8·9·11·13 시나리오에서 결과 화면의 다른 항목이 모두 정상인지 Compose UI test로 확인.
+- SC-007: `helpfulAt` 수 ÷ `shownOnResultAt` 수.

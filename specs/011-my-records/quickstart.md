@@ -1,0 +1,175 @@
+# 011 검증 시나리오
+
+구현 후 아래 시나리오로 spec의 Acceptance Scenario·SC를 검증한다. 현재 레포에는 Gradle 프로젝트가 없으므로 명령은 001 plan의 구조가 만들어진 뒤 실행한다. 표의 값은 fixture 기대값이며 실제 앱에서 통과했다는 뜻은 아니다.
+
+## 공통 준비
+
+- 고정 시계: `2026-10-23T21:00+09:00`(금), 시간대 `Asia/Seoul`. 이번 주 월요일 `2026-10-19`, 최근 7일 `2026-10-17 ~ 2026-10-23`.
+- fixture: `core/fixtures/records/RecordsScenarios`(001 `SampleRunGenerator` + 체중·이정표·카드·004 주간 안내·012 보상 fake). seed 고정.
+- 빌드 변형: 서버 없는 검증은 `fakeDebug`, 동기화·학습용 기록은 `serverDebug` + Testcontainers.
+
+```bash
+# 순수 규칙(집계식·문구·계열·체중)
+./android/gradlew -p android :core:domain:test --tests "*records*"
+# Room 집계·paging·outbox
+./android/gradlew -p android :core:data:testFakeDebugUnitTest --tests "*Records*"
+# 화면(Compose UI, 기기·에뮬레이터 필요)
+./android/gradlew -p android :feature:records:connectedFakeDebugAndroidTest
+# 서버 API·학습용 기록(Docker 필요)
+./server/gradlew -p server test --tests "com.learnrun.weight.*" --tests "com.learnrun.milestone.*" --tests "com.learnrun.training.*"
+```
+
+기대: 모든 테스트 통과, 실패 0건. 아래 시나리오 이름은 테스트 이름의 접두어로 쓴다.
+
+## 1. 목록·상세 (US1, FR-001~005·FR-034~037, SC-001·SC-002·SC-013)
+
+| 시나리오 | 입력 | 기대 결과 |
+| --- | --- | --- |
+| `LIST_ORDER` | run 5개(10-15·17·19·21·23) | 10-23부터 최신순 5개, 날짜·종류·거리·이동 시간 표시 |
+| `LIST_500` | run 500개 | 첫 page(30개) 표시까지 1초 이내(SC-001, macrobenchmark 또는 UI test 시간 측정) |
+| `DETAIL_EQUALS` | 거리 5,000m·이동 30:00·split 5개·걸음 5,400·케이던스 sample·칼로리 320kcal | 상세 값이 001 run과 100% 일치(SC-002), 칼로리에 "추정" |
+| `NO_CADENCE` | cadence sample 없음, inRangeTimeRatio 0.82·passed=true | 케이던스 "측정 안 됨", "목표 페이스로 달린 시간 82%"·통과 유지 |
+| `EMPTY_BEFORE_ASSESSMENT` | run 없음, stage 없음 | 첫 측정 안내와 005 측정 시작 경로. 온보딩 미완료면 002로 |
+| `NOT_UPLOADED` | syncState=PENDING인 run 1개 | "아직 올라가지 않음" 배지, 집계에는 1회 포함 |
+| `NEW_RESULT` | 워치에서 넘어온 run 1개, 열람 기록 없음 | "새 결과" 표시. 상세 1회 진입 후 사라짐. 전체 복원 run에는 표시 없음 |
+| `PAST_LOWER_STAGE` | snapshot current=6·selected=5, 현재 stage 8 | 상세에 당시 6단계·선택 5단계·당시 목표 |
+| `LATE_RPE` | perceivedExertion=null 도전 run(PASSED, promotionApplied=true) | 상세에서 3 입력 → report만 갱신, judgement·promotionApplied·사다리 불변 |
+| `LATE_FEEDBACK` | 010 상태 READY / HIDDEN / NOT_GENERATED | READY 문장만 표시, HIDDEN은 문장 없음, 재열람 시 request 호출 0회 |
+| `REWARD_HEADER` | 012 누적 1,240XP·연속 3주·최고 5주, 004 완료 4·N 3 | 상단 "4/3회 완료"와 012 값, 상세에 해당 run 적립 내역 |
+| `DURATION_CONTINUOUS` | 시간 축 목표 20분, 10분 이동·5분 휴식·10분 이동, maxContinuous=10분, achieved=false | 전체 이동 20분·최대 연속 10분·미달(SC-013). 과거 null이면 "정보 없음" |
+
+## 2. 최근 7일·이번 주 (US2, FR-006~010, SC-003)
+
+| 시나리오 | 입력 | 기대 결과 |
+| --- | --- | --- |
+| `WINDOW_7D` | 10-18·20·22 run, 10-16(8일 전) run | 평균은 3개 기준, 10-16 제외 |
+| `AGG_PACE` | 1km·6:00, 5km·40:00 | 평균 페이스 7:40/km(46분÷6km). 7:00 아님 |
+| `CADENCE_WEIGHTED` | 160SPM·10분, 180SPM·20분, 결측 10분 | 약 173.3SPM. 결측 0 대입 없음. 모두 결측이면 "측정 안 됨" |
+| `SPLIT_AVG` | 3.0km 기록, 1.4km 기록 | 1km 구간은 두 기록, 2·3km 구간은 3km 기록만. 0.4km 잔여 제외 |
+| `WEEK_BARS` | 월·수·금 run | 월·수·금만 막대, 나머지 0 |
+| `WEEK_4_OF_3` | N=3, 004 완료 4(낮은 단계·인터벌·추가 달리기 포함), 측정 1회 | "이번 주 4/3회 완료". 측정 거리는 요일별·누적 거리에 포함, 완료 수에는 없음 |
+| `NO_RECENT` | 최근 7일 run 없음 | "최근 7일 기록이 없어요" |
+| `SUNDAY_WATCH_LATE` | 10-18(일) 23:30 시작 워치 run이 10-19에 도착, 이후 체중·단계 변경 | 10-12 주·10-18에 반영, 당시 목표·칼로리 유지(SC-008) |
+| `DUP_RESEND` | 같은 runId 2회 수신 + 같은 시각 다른 id 1개 | 실제 두 run만 합산·표시 |
+| `RECOGNIZED_INVARIANT` | 위 주간 fixture | 004 완료 수 = `stageRunRecognized=true` run 수 |
+
+## 3. 성장세 (US3, FR-011~014, SC-010·SC-012)
+
+| 시나리오 | 입력 | 기대 결과 |
+| --- | --- | --- |
+| `DISTANCE_LINE` | 거리 축 첫 측정 2.0km, 도전 2.4·2.8·3.0km | `DISTANCE` 계열 하나, 첫 측정이 출발점 |
+| `RECORD_SPLIT` | 기록 줄이기 5km. 3km 측정(예상 5km 32:10), 5km 실측 31:20, 4km 미완주 | `RECORD_ACTUAL` 선은 31:20 한 점, 예상은 "예상"·측정 거리 3km 별도 점, 4km는 미완주(SC-010) |
+| `RECORD_CALCULATING` | 워치만 기록 줄이기 도전, report 없음, judgement PENDING | 값 자리 "계산 중", 판정 "판정 중", 선 연결 없음. report 반영 후 연결 |
+| `DURATION_SPLIT` | 측정 sustained 10분(COMFORTABLE), 도전 10분 이동·5분 휴식·10분 이동 | 측정 지속 시간 10분, 별도 영역 도전 이동 시간 20분. 두 점 연결·"두 배" 표현 없음(SC-012) |
+| `CONFIG_SPLIT` | WALK_RUN 측정 10분, COMFORTABLE 재측정 12분, 사다리 교체 | 구성별 선 2개, 각 구성의 "최근 측정" 표시, 교체 이력(적용 주·시작 번호) 표시, XP·연속 기록 불변 |
+| `SINGLE_POINT` | 유효 첫 측정 1개 | 한 점 + 기록 부족 안내. 재측정 요구·알림 생성 0건 |
+| `MISSING_INFO` | 측정 configuration 또는 sustainedMs 결측 | 목록·상세에는 남고 비교 선에서 제외, 정보 부족 안내 |
+| `INVALID_REASSESS` | 무효 재측정 | 목록에 무효 이유, 비교 기준 불변 |
+| `KEEP_LADDER` | 유효 재측정 후 KEEP | 이전 점 유지, 새 측정 "최근 측정" |
+| `LOWER_STAGE_KEEP` | current 6에서 5단계 기록 유지 완료 | 성장 점 없음, 승급·도전 결과로 표시 안 함 |
+| `LATE_OLD_LADDER` | 교체 뒤 이전 사다리 도전 판정 도착 | 이전 기록 판정만 갱신, 새 사다리 단계·목표 불변 |
+| `AXIS_RESERVED` | 축 변경 예약(적용 전) | 현재 축 기본. 적용 후 새 축 기본, 이전 축 선택 가능 |
+
+## 4. 누적 거리 비교 (US4, FR-015~020, SC-004)
+
+| 시나리오 | 입력 | 기대 결과 |
+| --- | --- | --- |
+| `PHRASE_EIFFEL` | 누적 3km, 대상 에펠탑 0.33km | "에펠탑 높이 9개만큼 달렸어요" |
+| `PHRASE_HALF` | 누적 200km, 대상 서울–부산 400km | "서울에서 부산까지의 절반" |
+| `PHRASE_TABLE_20` | 누적 0, 0.03, 0.5, 1, 1.5, 3, 4, 8, 12, 21.1, 30, 40, 42.195, 60, 100, 140, 200, 300, 600, 6,000km | 각 문구가 범위·범위 밖 대체·0km 안내·반올림 규칙과 일치(SC-004) |
+| `FALLBACK_NEAREST` | 누적 6,000km(표 최대 494km의 10배 초과) | 가장 가까운 한강 길이 하나 |
+| `ROTATE` | 누적 4km, 고정 Random | 다시 열면 첫 대상이 바뀜. 후보 1개면 유지 |
+| `SUM_ALL` | 스테이지 10km + 측정 5km | 15km |
+| `MILESTONE_ONCE` | 누적 40km에서 3km run 완료 | `FULL_MARATHON` 이정표 1개, 009 축하 1회 후 celebratedAt 채움. 재열람·재전송·복원 후 재축하 0건 |
+| `MILESTONE_RESTORE` | 서버 전체 복원으로 run 50km 수신, 이정표 없음 | 이정표 생성 0건 |
+| `ZERO` | 누적 0 | "첫 달리기를 하면 비교가 시작돼요" |
+
+## 5. 앨범 (US5, FR-021~023, SC-009)
+
+| 시나리오 | 입력 | 기대 결과 |
+| --- | --- | --- |
+| `ALBUM_8` | 10월 달린 날 8일 | 4×4에 최신순 8칸, 나머지 빈 칸 |
+| `ALBUM_KIND` | 사진 카드 날, 자동 카드만 있는 날 | PHOTO·AUTO 구분 |
+| `ALBUM_TODAY` | 10-23 run | 해당 칸 "오늘" |
+| `ALBUM_17` | 10월 17일치, 9월 1일치 | 10월 page0 16칸·page1 1칸, 9월 1칸. 누락·중복 0(SC-009) |
+| `ALBUM_TWO_RUNS` | 10-21에 run 2개 | 한 칸에 2회 표시, 누르면 둘 다 |
+| `ALBUM_EMPTY_MONTH` | 기록 없는 달 | 빈 안내 |
+
+## 6. 칼로리·체중 (US6, FR-024~027·FR-038)
+
+| 시나리오 | 입력 | 기대 결과 |
+| --- | --- | --- |
+| `KCAL_WEEK` | 이번 주 250·300·280kcal | 830kcal, "추정" |
+| `KCAL_MISSING` | 위 + caloriesKcal=null run 1개 | 830kcal + 제외 1개 표시 |
+| `WEIGHT_MIXED` | 직접 입력 3개, HC 2개(다른 날) | 일별 대표 선 하나, 점마다 출처 |
+| `WEIGHT_SAME_DAY` | 10-22 08:00 직접 70.5kg, 10-22 21:00 HC 70.1kg | 대표 70.5kg(직접), 원본 2개 보존. 프로필 현재 체중 70.5kg |
+| `WEIGHT_TOO_FAST` | 지난주 마지막 72.0kg, 이번 주 마지막 70.5kg | 안내 1회. 같은 주 재진입 시 다시 안 뜸 |
+| `WEIGHT_INSUFFICIENT` | 지난주 체중 없음 | "비교할 기록이 부족해요", 경고 없음 |
+| `WEIGHT_EMPTY` | 체중 없음 | 입력·워치 연결 안내만 |
+| `WEIGHT_COLLAPSED` | 축 DISTANCE | 주간 칼로리 표시, 체중 영역 접힘 |
+| `WEIGHT_INPUT_RANGE` | 29.9kg, 200.1kg, 70.25kg 직접 입력 | 모두 저장 거부. 70.2kg은 저장 |
+| `HC_DUP` | 같은 externalRecordId 2회 | 한 점 |
+| `KCAL_FROZEN` | run 뒤 프로필 체중 65→70kg | 지난 run 칼로리·주간 합 불변 |
+
+## 7. 학습용 기록 (US7, FR-028~033·FR-039, SC-006·SC-007·SC-011)
+
+서버 Testcontainers로 실행한다. 각 계정은 같은 run fixture를 sync한다.
+
+| 시나리오 | 입력 | 기대 결과 |
+| --- | --- | --- |
+| `TR_CONSENTED` | TRAINING 동의 후 시작한 run 1개 | 학습용 기록 1개, pseudonymKey·sourceRefKey 있음 |
+| `TR_NOT_CONSENTED` | TRAINING 미동의, AI_FEEDBACK만 동의 | 생성 0건(SC-006) |
+| `TR_BEFORE_CONSENT` | 동의 전에 시작한 run이 동의 후 도착 | 생성 0건 |
+| `TR_FIELDS` | 생성된 기록 | userId·runId·닉네임·좌표·연락처·사진·절대 날짜 열·키 없음(SC-006). `training` role로 `training_link` 조회 불가 |
+| `TR_RESEND_SUPPLEMENT` | 같은 run 재전송, 이후 심박·체감 강도·판정 보충 | 기록 1개, `supplementedAt` 영역별 갱신, 없는 값은 null(SC-011) |
+| `TR_NEXT_LINK` | 도전 추천에 "알겠어요", 다음 run은 낮은 단계 유지 | 이전 기록 recommendation과 nextRun(kind·selectedStage) 따로 저장 |
+| `TR_NEXT_ORDER` | run B(10-20)가 run A(10-21)보다 늦게 도착 | nextRun은 시작 시각순(B→A) |
+| `TR_WITHDRAW` | 기록 3개 후 철회 서버 반영 | 이후 생성·보충 0건, 24시간 안(purge job 실행 후) 기록·링크 0건(SC-007) |
+| `TR_WITHDRAW_LATE` | 철회 뒤 예전 run 재전송·보충 도착 | 생성·복원 0건(SC-011) |
+| `TR_RECONSENT` | 철회 → 재동의 → 새 run | 새 pseudonymKey, 이전 기록과 연결 없음, 철회 기간 run 소급 없음 |
+| `TR_VERSION_CHANGED` | TRAINING 문구 새 버전 발효, 재동의 전 run | 생성 0건 |
+| `TR_EXPIRE` | createdAt 2년 + 1일 경과(시계 이동) | 기록 삭제, 앞 기록 nextRun에서 제거. 보충이 있었어도 만료 연장 없음 |
+| `TR_ACCOUNT_DELETE` | 계정 삭제 요청 | 생성 즉시 중단, 001 purge(30일)에 함께 삭제. 철회가 먼저면 24시간 기한 |
+
+## 8. 동기화 API (contracts/openapi.yaml)
+
+| 시나리오 | 요청 | 기대 결과 |
+| --- | --- | --- |
+| `API_WEIGHT_DUP` | 같은 mutationId·body 2회 | 두 번째 DUPLICATE, 행 1개 |
+| `API_WEIGHT_HC_DUP` | 다른 id, 같은 externalRecordId | DUPLICATE, 기존 행 유지 |
+| `API_WEIGHT_RANGE` | weightKg 25 | 항목 REJECTED(422), 다른 항목은 APPLIED |
+| `API_MILESTONE_RACE` | 두 기기가 같은 targetKey CREATE | 먼저 도착한 행 유지, 두 번째 DUPLICATE |
+| `API_MILESTONE_CELEBRATE` | MARK_CELEBRATED 2회 | 첫 값 유지 |
+| `API_MILESTONE_RUN_MISSING` | 서버에 없는 runId로 CREATE | 422 RUN_NOT_SYNCED |
+| `API_RESTORE` | cursor 없이 GET 후 nextCursor로 증분 | 전체 복원 후 이후 변경만 수신 |
+
+## 9. spec 검토용 확인 사례 대응
+
+spec의 "검토용 확인 사례" 표 각 행은 위 시나리오로 검증한다.
+
+| spec 입력 | 시나리오 |
+| --- | --- |
+| 1km·6분, 5km·40분 | `AGG_PACE` |
+| 케이던스 160·10분, 180·20분, 결측 10분 | `CADENCE_WEIGHTED` |
+| N=3, 인정 4회, 측정 1회 | `WEEK_4_OF_3` |
+| 같은 식별자 2회, 같은 시각 다른 식별자 | `DUP_RESEND` |
+| 일요일 시작·월요일 수신, 이후 변경 | `SUNDAY_WATCH_LATE`, `KCAL_FROZEN` |
+| 3km 측정 예상, 5km 실측, 4km 미완주 | `RECORD_SPLIT` |
+| 측정 10분, 도전 10·휴식 5·10 | `DURATION_SPLIT` |
+| 혼합 10분, 달리기 전용 12분, 교체 | `CONFIG_SPLIT` |
+| 측정점 하나, 버틴 시간·구성 결측 | `SINGLE_POINT`, `MISSING_INFO` |
+| 월 17일, 하루 2회, 지난달 1일 | `ALBUM_17`, `ALBUM_TWO_RUNS` |
+| 3km÷0.33km, 0km, 10배 초과 | `PHRASE_EIFFEL`, `ZERO`, `FALLBACK_NEAREST` |
+| 직접 체중과 같은 날 늦은 HC | `WEIGHT_SAME_DAY` |
+| AI만 동의, 동의 전 시작, 철회 후 지연 | `TR_NOT_CONSENTED`, `TR_BEFORE_CONSENT`, `TR_WITHDRAW_LATE` |
+| 재전송·후속 결과, 철회·재동의 | `TR_RESEND_SUPPLEMENT`, `TR_WITHDRAW`, `TR_RECONSENT` |
+| 기록 줄이기 31분 목표, 실측 31:20, 비율 80% | `RECORD_CALCULATING` 이후 상태로 상세·성장세 확인: 실측·비율 보존, 미통과 표시 |
+| 같은 단계 두 도전 통과, 승급 반영 하나 | `REWARD_HEADER` 변형: 012 적립 내역을 그대로 표시, 조회로 지급 0건 |
+| 지난주 워치 기록 7일 이내/경과 | `SUNDAY_WATCH_LATE` 변형: 원래 소속 주 유지, 연속 기록은 012 값 조회 |
+| N=3, 004 완료 4, 알림 켜짐 | `WEEK_4_OF_3`: 011·012 같은 4/3 |
+| 워치 전송 후 휴대폰 단계 변경 | `PAST_LOWER_STAGE` 변형: 013이 보존한 시작 조건 그대로 표시 |
+| 추천 "알겠어요" 후 낮은 단계 유지 | `TR_NEXT_LINK` |
+
+## 사용성 지표
+
+SC-005(80%가 10초 안에 이번 주 횟수를 말함)는 자동 테스트가 아니라 사용자 테스트로 잰다. 5명 이상에게 `WEEK_4_OF_3` fixture 화면을 보여 주고 응답 시간을 기록한다.

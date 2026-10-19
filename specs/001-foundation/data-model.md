@@ -1,0 +1,210 @@
+﻿# 공통 데이터 모델 1.0.0
+
+001의 Key Entities 16개 항목을 아래에 모두 매핑한다. 이름·뜻은 spec을 따르고 저장용 식별자·revision만 추가한다. `?`는 null 허용이며 그 외 필드는 필수다. 목록은 기본 `[]`이고 `null`은 미측정·해당 없음·아직 미확정을 뜻한다. 0으로 대체하지 않는다.
+
+## 공통 타입·저장 원칙
+
+| 타입 | 표현·검증 |
+| --- | --- |
+| `Id` | UUIDv4. Room TEXT, PostgreSQL uuid. 사용자 소유 엔티티에는 `userId: Id`를 둔다. 다른 계정의 FK를 허용하지 않는다. |
+| `Instant` | UTC RFC3339 문자열, Room epoch millis INTEGER, PostgreSQL timestamptz. 시각 비교는 UTC로 한다(FR-022). |
+| `LocalDate`, `ZoneId`, `LocalTime` | ISO 날짜, IANA zone id, HH:mm:ss. Room TEXT, PostgreSQL date/text/time. |
+| `DurationMs`, `Meters`, `Kg`, `Pace` | Long ms ≥0, Double m ≥0, Decimal kg >0, Double sec/km >0. NaN·Infinity는 거절한다. |
+| `Axis` | `DURATION`, `DISTANCE`, `RECORD`, `WEIGHT`. 순서대로 이어 달리는 시간·달리는 거리·기록 줄이기·체중 줄이기다. |
+| `Goal` | `{axis, durationMs?, distanceMeters?, targetTimeMs?, targetWeightKg?, periodWeeks?}`. 축에 맞는 값만 채운다. RECORD는 distanceMeters + targetTimeMs, WEIGHT는 targetWeightKg + periodWeeks를 한 묶음으로 둔다. profile의 목표 값 자체는 선택이다. |
+| `PaceRange` | `{fastSecPerKm: Double, slowSecPerKm: Double}`, 0 < fast ≤ slow. |
+| `RunMode`, `PhonePosition` | `PHONE`, `PHONE_WATCH`, `WATCH`; `POCKET`, `ARMBAND`, `HAND`. |
+| 서버 메타데이터 | 동기화 엔티티에 `revision: Long`, `updatedAt: Instant`, `changeSeq: Long`. 서버가 발급하며 client 시각으로 덮어쓰지 않는다. |
+
+Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 다중 기기 복원의 원본이다. Room에서는 하위 표로 정규화하고 서버에서는 조회 키·상태는 열, 시작 snapshot·시계열은 검증된 JSONB로 저장한다. JSONB도 아래 타입과 OpenAPI 계약 검사를 통과해야 한다. 모든 목록에는 안정적인 순서 또는 sample id를 둔다.
+
+## 1. 사용자(계정) — User
+
+저장: Room `users`(현재 계정 캐시), PostgreSQL `users`. 사용자 1:N run·consent, 1:1 profile, 1:0..1 stage.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| id, provider, providerSubject | Id, `GOOGLE`, String | 서버만 providerSubject를 보관한다. `(provider, providerSubject)` unique. Google `sub` 사용. |
+| nickname | String | 공백 정리·NFC 정규화 후 Unicode 문자 2~12자, 중복 허용(FR-002). |
+| createdAt, deletionRequestedAt | Instant, Instant? | 가입 성공 트랜잭션 시각. 삭제 요청은 되돌리지 않는다. |
+| status, purgeAt | `ACTIVE/DELETION_PENDING`, Instant? | 요청 즉시 DELETION_PENDING·session 폐기, purgeAt = 요청 + 30일(FR-004). |
+| ageVerifiedAt, ageVerifiedOn | Instant, LocalDate | 서버 만 14세 검사 통과 증거. 입력 birthDate는 가입 검증 후 폐기한다(FR-005). |
+
+삭제 완료는 행 제거로 표현한다. 30일 내 Google subject 재가입·복구를 막는다. 보관 데이터는 서비스 조회에서 격리하며 기간 종료 시 원본·복제본·개인 로그·백업 복원 절차까지 삭제 정책을 적용한다. 011의 가명 학습 데이터는 별도 보관 정책과 철회 규칙을 따른다. 로그인 실패·가입 취소는 User를 만들지 않는다.
+
+## 2. 사용자 프로필 — UserProfile
+
+저장: Room/PostgreSQL `user_profiles`. PK/FK `userId`.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| experience, continuousRunAnswerMinutes | `NEW/PAST/CURRENT`?, Int? | 온보딩 전 null. 답은 0 이상, 선택지·상한은 002가 확정한다. |
+| axis, targetDistanceMeters, goal | Axis?, Meters?, Goal? | RECORD이면 targetDistanceMeters >0 필수. goal.axis는 axis와 같고 목표 기록의 거리도 일치한다. |
+| weeklyFrequency | Int? | 온보딩 완료 시 필수, 2~5. |
+| currentWeightKg, birthYear | Kg?, Int? | 체중은 선택. 생년은 현재 연도 이하 양수이며 심박 계산용 선택값이다. 가입 나이 검증을 대체하지 않는다. |
+| defaultRunMode, defaultPhonePosition | RunMode, PhonePosition | 기본 PHONE·POCKET. |
+| autoPause | Boolean | 초기 true. 동작은 005가 정한다. |
+| notificationTime, notificationDays | LocalTime?, Set<Int> | ISO 요일 1~7, 중복 금지. 알림 선택 시 시간·요일을 함께 저장한다. 켜짐 여부는 012 소유다. |
+| watchConnected, friendNotificationPublic | Boolean, Boolean | 초기 false. watchConnected는 현재 장치 관측 캐시이며 OS 연결을 대신하지 않는다. 친구 공개는 MVP2다. |
+
+축·목표 값·주간 빈도는 기존 profile이 활성화된 뒤 직접 덮어쓰지 않고 목표 변경 예약으로 보낸다. 닉네임·체중 등 즉시 적용 필드는 서버 수신 순서의 필드별 last-write다. PATCH의 필드 생략은 유지, nullable 필드의 명시적 null은 삭제다. profile 복원 응답에는 User.nickname과 stage·예약·이력을 함께 포함한다.
+
+## 3. 목표 변경 예약 — GoalChangeReservation
+
+저장: 양쪽 `goal_change_reservations`. User 1:N.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| id, userId | Id, Id | 예약 식별자·소유자. |
+| field, previousValue, newValue | `AXIS/GOAL/WEEKLY_FREQUENCY`, typed JSON, typed JSON | field에 맞는 Axis/Goal/Int. 목표 거리 변경은 GOAL의 거리 또는 AXIS 전환 입력 묶음에 포함한다. RECORD는 목표 거리를 빠뜨릴 수 없다. |
+| changedAt, effectiveOn, zoneId | Instant, LocalDate, ZoneId | 변경 당시 시간대에서 다음 주 월요일. 오늘이 월요일이어도 다음 월요일이다. |
+| status, appliedAt, cancelledAt | `PENDING/APPLIED/CANCELLED`, Instant?, Instant? | 대기 중 동일 항목 재변경은 이전 예약 취소 + 새 예약. 적용된 예약은 수정하지 않는다. |
+
+`PENDING → APPLIED/CANCELLED`. 적용 시 profile·필요한 새 사다리·교체 이력을 원자적으로 갱신한다. UI와 offline rule engine도 같은 effectiveOn을 사용하고 서버 동기화 때 중복 적용하지 않는다.
+
+## 4. 스테이지 상태 — StageState
+
+저장: 양쪽 `stage_states`, PK/FK userId. 첫 유효 측정 전 행이 없다. 사다리 자체의 단계 목록은 004 소유다.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| currentStageNumber, reachedAt, axis | Int, Instant, Axis | 번호 ≥1, 주차와 무관. |
+| maintenanceGoal, challengeGoal, targetPace | Goal, Goal, PaceRange | 현재 단계 유지·다음 단계 도전 목표. |
+| ladderId, firstStageNumber, firstStageGoal | Id, Int, Goal | 첫 사다리는 1, 교체 사다리는 적용 당시 current +1에서 시작한다. |
+| assessmentId | Id | 유효 MeasurementResult FK. |
+| weeklyCompletedRuns, belongingWeek | Int, LocalDate | ≥0. 주간 수의 기준 Monday를 함께 저장한다. |
+
+004만 변경한다. 판정 확정과 승급 적용은 runId 기준으로 한 번만 처리한다. 낮은 단계 선택은 현재 단계 하락이 아니다. 유닛·4주 묶음·윗 스테이지 도전 예약을 다시 만들지 않는다.
+
+## 5. 달리기 기록 — RunRecord
+
+저장: 양쪽 `runs`. Room의 `run_route_points`, `run_splits`, `run_cadence_samples`, `run_heart_rate_samples`, `run_pauses`, `run_weather`, `run_signals`, `run_voice_logs`, `run_intervals`가 runId FK로 붙는다. 서버는 같은 이름의 typed JSONB 영역으로 보관한다. 아래 start·칼로리·실측도 이 aggregate의 일부이며 별도 달리기를 만들지 않는다.
+
+| 필드 | 타입 | 규칙·담당 |
+| --- | --- | --- |
+| id, userId, kind | Id, Id, `ASSESSMENT/MAINTENANCE/CHALLENGE/INTERVAL` | 시작 시 UUID. 재측정도 ASSESSMENT이며 MeasurementResult에서 구분한다. 자유 달리기 없음. |
+| goalSnapshot, mode, startedAt, endedAt | GoalSnapshot, RunMode, Instant, Instant? | 목표 snapshot은 스테이지의 사다리·단계·목표 또는 측정의 종료 목표·안전 상한을 담는다. 006·013 생성. |
+| elapsedMs, movingMs, maxContinuousMovingMs, durationGoalAchieved | Long, Long, Long?, Boolean? | 0 ≤ moving ≤ elapsed. 시간 축만 연속 이동·달성 여부 사용, 근거 없는 과거 기록은 null. |
+| distanceMeters, averagePaceSecPerKm | Meters, Pace? | 평균 페이스는 거리 0 또는 유효 이동 자료 없음이면 null. |
+| routePoints | List<RoutePoint> | `{seq:Int, at:Instant, latitude:Double, longitude:Double, altitudeMeters:Double?, accuracyMeters:Double}`. seq unique, 시각 정렬, 위도 ±90·경도 ±180, 정확도 ≥0. 샘플 간격·정밀도는 006 소유. |
+| splits, gapSplits | List<Split> | `{index:Int, distanceMeters:Meters, movingMs:Long, paceSecPerKm:Pace?}`. 1km 및 마지막 잔여 구간. GAP 미계산은 빈 목록. |
+| cadenceSamples | List<CadenceSample> | `{seq, at, spm:Double, source:PHONE/WATCH}`, spm ≥0. 권한 거절은 빈 목록, 0 측정과 구분한다. |
+| stepCount, caloriesKcal | Long?, Double? | ≥0, 계산 전 null. caloriesKcal는 칼로리 근거의 결과와 일치한다. |
+| pauses | List<Pause> | `{startedAt, endedAt:Instant?, kind:AUTO/MANUAL}`. 시간 역전 금지. 종료 기록의 열린 pause는 endedAt으로 닫는다. |
+| checkIn, perceivedExertion | CheckIn?, Int? | 체감 1~5. 무효 측정의 체감은 null. |
+| inRangeTimeRatio, splitPaceVariationSecPerKm, passed | Double?, Double?, Boolean? | 비율 0~1, 변동 폭 ≥0. 일반 달리기 통과는 009의 비율 규칙만 사용한다. 인터벌 전체 비율은 null, 구간 달성률과 별도 판정 사용. |
+| stageRunRecognized, phonePosition | Boolean?, PhonePosition? | 인정 미확정 null. PHONE이면 위치 필수, 다른 방식은 null 가능. |
+| weather | List<WeatherHour> | `{at, windSpeedMps:Double, windDirectionDegrees:Double}`. 풍속 ≥0, 방향 [0,360). |
+| heartRateSamples | List<HeartRateSample>? | watch를 찬 달리기에서 선택. `{seq, at, bpm:Int, trusted:Boolean, source:WATCH_LIVE/WATCH_RETRY/HEALTH_CONNECT}`. bpm >0, 시각 보정은 013. 미수집 null, 관측 중 결측은 빈 구간. |
+| fatigueSignals | List<FatigueSignal> | `{id, kind:FATIGUE/OVERLOAD/DRIFT, startedAt, endedAt?, causes:List<String>, evidence:Map<String,Double>, sensitive:Boolean, spoken:Boolean, ruleVersion:String}`. 원인 코드는 008 소유, 의료 진단 아님. |
+| voiceLogs | List<VoiceLog> | `{at, phraseKey:String, text:String, triggerSignalId:Id?, metronomeRequested:Boolean, ruleVersion:String}`. 코치 검사 통과 문구만 사용. |
+| recommendation | Recommendation? | `{kind:MAINTENANCE/CHALLENGE/NONE, reason:String?, userChoice:String?, chosenAt:Instant?}`. 추천과 실제 선택을 분리해 보존한다. |
+| intervals | List<Interval>? | 순서·종류·예정 시간·목표 페이스/심박·조정 전 목표·실제 시작/끝·이동 시간·평균 페이스·범위 내 비율·심박 비율·판정 제외 사유. 상세 값은 007 소유, 비율 0~1. |
+| trackingEndReason | String? | 006의 종료·권한 회수·앱 종료 사유. 권한 회수 흔적을 보존한다. |
+| syncState | `PENDING/SYNCING/SYNCED/RETRY/CONFLICT` | Room 전용. 서버 반영 여부는 현재 localRevision의 ack 유무로 판단한다. 서버 응답 자체는 반영된 상태다. |
+
+## 6. 달리기 기록 식별·시작 조건 — RunStartSnapshot / Judgement
+
+저장: Room `runs`의 typed snapshot, PostgreSQL `runs.start_snapshot`·`runs.judgement`. run과 1:1. FR-025.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| runId, axis, targetDistanceMeters | Id, Axis, Meters? | runId와 id 동일. RECORD이면 목표 거리 필수. |
+| ladderId, currentStageNumber, selectedStageNumber | Id?, Int?, Int? | 측정은 null. 스테이지 달리기는 필수. 번호 ≥1. |
+| challengeStageNumber, challengeGoal, targetPace | Int?, Goal?, PaceRange? | 도전이면 도전 대상·목표 필수. 시작 당시 값 복사. |
+| zoneId, localDate, belongingWeek | ZoneId, LocalDate, LocalDate | startedAt을 zoneId로 변환한 날짜, 그 날짜가 속한 Monday. 저장 후 timezone 변경에도 불변. |
+| weightKg, weightSource | Kg, `PROFILE/DEFAULT` | 시작 당시 복사. 미입력 기본 65kg, 값·출처를 함께 보존한다. |
+| aiConsentId, trainingConsentId | Id?, Id? | 시작 당시 유효 동의 참조. 미동의 null. 클라이언트 값만으로 전송 허용하지 않는다. |
+| judgementStatus, finalizedAt, promotionApplied | `PENDING/PASSED/FAILED/NOT_APPLICABLE`, Instant?, Boolean | 판정은 004 담당, 보고 지표는 009 담당. 초기 promotionApplied=false. |
+
+`PENDING → PASSED/FAILED/NOT_APPLICABLE`. 최종 상태에서는 finalizedAt 필수, PENDING은 null이다. 판정 변경은 일반 sync로 되돌리지 않는다. `promotionApplied`는 조건을 만족하는 도전에만 false→true 한 번 전이한다. 재열람은 판정·승급을 실행하지 않는다. measurement와 stage 비대상은 NOT_APPLICABLE이고 승급하지 않는다. 시작 장치의 snapshot 최초 저장 후 수정 요청은 409다.
+
+## 7. 칼로리 추정 근거 — CalorieEstimate
+
+저장: 양쪽 `run_calorie_estimates`, PK/FK runId. start의 체중을 읽고 009가 결과를 보충한다.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| runId, weightKg, weightSource | Id, Kg, `PROFILE/DEFAULT` | 시작 조건과 같아야 한다. 프로필 변경으로 재계산하지 않는다. |
+| movingMs, paceSecPerKm, metVersion | Long, Pace?, String | 계산에 실제 사용한 입력·MET 기준 버전. |
+| caloriesKcal, calculatedAt | Double, Instant | 결과 ≥0. 계산 불가이면 행 자체가 없고 run.caloriesKcal=null이다. |
+
+구체적인 MET 표·계산식은 009에서 버전으로 관리한다. 상세·주간 합계는 저장한 결과를 사용한다.
+
+## 8. 목표 거리 실측 기록 — TargetDistanceMeasurement
+
+저장: 양쪽 `run_target_distance_measurements`, PK/FK runId. 009가 보충한다.
+
+필드: `runId:Id`, `targetDistanceMeters:Meters`, `movingMs:Long`, `reachedAt:Instant`, `calculatedAt:Instant`, `ruleVersion:String`. RECORD 축에서 당시 목표 거리를 처음 채운 시점까지의 이동 시간만 저장한다. 미완주·유효 자료 없음이면 행 전체가 없다. 예상 기록·총 경과 시간으로 대체하지 않는다. 저장 후 재열람 시 계산하지 않는다.
+
+## 9. 측정 결과 — MeasurementResult
+
+저장: 양쪽 `measurement_results`. id PK, runId unique FK. 한 측정 run에 하나.
+
+필드: `id:Id`, `userId:Id`, `runId:Id`, `type:FIRST/REASSESSMENT`, `configuration:WALK_RUN/COMFORTABLE`, `sustainedMs:Long`, `distanceMeters:Meters`, `comfortablePaceSecPerKm:Pace?`, `endReason:USER/STOP/GOAL/SAFETY_LIMIT/APP_EXIT/PERMISSION_REVOKED`, `perceivedExertion:Int?`, `valid:Boolean`, `invalidReason:String?`, `measuredAt:Instant`, `axis:Axis`, `goal:Goal?`.
+
+유효면 체감 1~5, invalidReason=null. 무효면 체감 null, 무효 사유 필수. 축·목표·측정 구성은 당시 값을 보존한다. 무효 측정으로 stage를 만들거나 교체하지 않는다. 003이 생성하고 004·011이 읽는다.
+
+## 10. 사다리 추천·교체 예약 — LadderReservation
+
+저장: 양쪽 `ladder_reservations`. User 1:N, measurementId FK.
+
+필드: `id:Id`, `userId:Id`, `measurementId:Id`, `axis:Axis`, `goal:Goal?`, `recommendedFirstGoal:Goal`, `reason:String`, `recommendedPace:PaceRange`, `choice:DEFAULT/EASIER/KEEP?`, `selectedFirstGoal:Goal?`, `selectedAt:Instant?`, `boundary:INITIAL_SELECTION/NEXT_STAGE_RUN`, `status:AWAITING_SELECTION/RESERVED/APPLIED/CANCELLED/KEPT`, `appliedLadderId:Id?`, `startStageNumber:Int?`, `appliedAt:Instant?`, `appliedWeek:LocalDate?`.
+
+첫 측정은 선택 확정 때 초기 stage를 만들고 APPLIED. 재측정은 `AWAITING_SELECTION → RESERVED → APPLIED`이며 다음 스테이지 달리기 출발 트랜잭션에서 적용한다. KEEP은 재측정만 가능하며 `AWAITING_SELECTION → KEPT`. 대기·예약은 CANCELLED 가능. 선택 이후 selectedAt·selectedFirstGoal 필수(KEEP은 현재 목표 복사). 적용 후 사다리·단계·시각·주 필수. RESERVED 상태에서는 기존 stage를 덮어쓰지 않는다. 축·목표 변경 예약은 이 엔티티로 표현하지 않는다.
+
+## 11. 사다리 교체 이력 — LadderReplacementHistory
+
+저장: 양쪽 `ladder_replacement_history`. User 1:N, 삭제 전 append-only.
+
+필드: `id:Id`, `userId:Id`, `previousLadderId:Id`, `newLadderId:Id`, `reason:REASSESSMENT/GOAL_CHANGE`, `referenceRunId:Id?`, `goalChangeReservationId:Id?`, `selectedAt:Instant`, `appliedAt:Instant`, `appliedWeek:LocalDate`, `previousLastStageNumber:Int`, `newStartStageNumber:Int`, `newAxis:Axis`, `newGoal:Goal`.
+
+재측정이면 referenceRunId, 목표 변경이면 goalChangeReservationId가 필수다. newStartStageNumber = 적용 당시 previousLastStageNumber +1. 첫 사다리 생성은 교체 이력이 아니다. 이전 run·stage 이력·XP·연속 기록을 삭제하거나 새 사다리 값으로 재계산하지 않는다.
+
+## 12. 체크인 — CheckIn
+
+저장: 양쪽 `check_ins`, `runId:Id` unique FK. 출발 전 준비 값은 005의 임시 상태이며 출발 시 run과 함께 저장한다.
+
+필드: `runId:Id`, `pain:Boolean`, `painArea:String?`, `fatigue:Int`, `recordedAt:Instant`. fatigue 1~5. 통증 없음이면 부위 null, 통증 있으면 부위 선택 가능. 부위 코드는 005의 고정 목록을 쓴다. LLM에 넘길 때도 허용된 분류·수치만 선택한다.
+
+## 13. 권한 상태 — PermissionState
+
+저장: Room `permission_states`만. OS가 원본이며 PostgreSQL에 저장하지 않는다. 장치별로 다르고 재설치 후 서버에서 복원하지 않는다.
+
+필드: `deviceId:Id`, `location:NONE/WHILE_IN_USE/ALWAYS`, `activity:GRANTED/DENIED`, `notification:GRANTED/DENIED`, `batteryGuideSeen:Boolean`, `locationCanRequest:Boolean`, `activityApplicable:Boolean`, `notificationApplicable:Boolean`, `observedAt:Instant`.
+
+API 28에서 별도 동작 권한, API 32 이하 알림 runtime 권한처럼 OS별 비적용은 applicable=false로 구분한다. 앱 복귀·설정 복귀·달리기 출발·권한 변경 시 OS를 다시 읽어 Flow로 전달한다. location NONE은 시작만 막고 온보딩·기록·설정은 허용한다. activity DENIED는 달리기를 허용하되 cadence를 비운다. locationCanRequest=false면 설정 링크를 쓴다. batteryGuideSeen은 실제 최적화 제외 상태를 뜻하지 않는다.
+
+## 14. 동의 기록 — ConsentRecord
+
+저장: 양쪽 `consent_records`, User 1:N. 서버 `consent_documents`에 종류·문구 버전·발효 시각·고지 본문을 별도 보관한다.
+
+필드: `id:Id`, `userId:Id`, `kind:AI_FEEDBACK/TRAINING`, `textVersion:String`, `agreedAt:Instant`, `withdrawnAt:Instant?`, `withdrawalObservedAt:Instant?`, `serverReceivedAt:Instant`. 서버 수신 시각과 사용자가 철회한 기기 시각을 구분한다. withdrawnAt은 서버가 인정한 효력 시각이다. offline 철회가 있으면 전송 허용을 보수적으로 차단한다.
+
+이력 전이는 `미동의 → 동의 행 추가 → 철회 시각 기록`, 재동의는 새 id다. 같은 종류·버전의 활성 행은 최대 하나. 새 버전 발효 시 이전 행을 삭제하지 않고 effective 상태를 `RECONSENT_REQUIRED`로 해석한다. 최신 버전 동의 전까지 외부 사용을 막되 앱은 계속 쓴다. 신규 가입은 AI_FEEDBACK 동의와 계정 생성을 원자적으로 저장한다. TRAINING 거절은 가입을 막지 않는다. 시작 snapshot 참조 + 서버 이력으로 목적별 허용을 계산하며 조회 때 과거 run의 동의 참조를 바꾸지 않는다.
+
+## 15. 코치 캐릭터 규칙 — CoachCharacterRules
+
+저장: `shared/coach/coach-rules.json` 단일 버전 관리 resource. Room/PostgreSQL 표를 만들지 않는다.
+
+필드: `version:String`, `displayName:String`, `speechLevel:HAEYO`, `maxSentencesPerUtterance:Int=1`, `maxSpeechDurationMs:Long=3000`, `textWarningLength:Int=20`, `forbiddenExpressions:List<String>`, `safeStopPhrase:String`.
+
+표시명은 디자인 확정 전 `코치`, 안전 문구는 `멈추고 쉬어요`다. 질환명·원인 단정·의료 판단은 금지한다. 정적 문구와 AI 출력 모두 같은 규칙 버전을 남긴다. 음성 3초는 글자 수가 아닌 TTS 실측으로 통과시킨다. 010의 1~2문장 화면 출력도 문장별 규칙을 지키며 한 번의 음성 발화는 한 문장이다.
+
+## 16. 저장·전송 보조 모델과 상태 전이
+
+Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`은 한 aggregate로 세므로 위 1~15절에 16개 원문 항목이 모두 포함돼 있다. 아래 표는 기능 엔티티를 늘리지 않는 구현용 보조 표다.
+
+| 표·위치 | 필드·역할 |
+| --- | --- |
+| `outbox` / Room | `mutationId:Id`, `userId:Id`, `entityId:Id`, `kind`, `section`, `baseRevision:Long`, `localRevision:Long`, `payload`, `state`, `attempts:Int`, `nextAttemptAt:Instant?`, `lastError:String?`. run 저장과 원자적 추가. |
+| `sync_cursors` / Room | 계정·stream별 opaque cursor. 응답 반영과 cursor 갱신을 한 트랜잭션에 넣는다. |
+| `sync_mutations` / PostgreSQL | `(userId, mutationId)` unique, payload hash·처리 결과·ack. 같은 mutation 다른 body는 409. |
+| `auth_sessions` / PostgreSQL | session id·user id·refresh hash·family id·만료·폐기 시각. refresh 재사용은 family 전체 폐기. |
+| `change_log` / PostgreSQL | userId·changeSeq·entityId·revision·종류. 계정별 직렬 증가를 커밋과 묶어 cursor 누락을 막는다. |
+
+`PENDING → SYNCING → SYNCED`; 재시도 가능 오류는 RETRY→SYNCING, revision 충돌은 CONFLICT→병합 후 새 mutation의 PENDING. 프로세스 종료 후 SYNCING은 PENDING으로 복구한다. ack 받은 revision보다 로컬이 앞서면 SYNCED로 표시하지 않는다. outbox 삭제는 ack 반영과 같은 트랜잭션에서만 한다.
+
+서버 batch는 항목별 트랜잭션이다. `start`는 최초 생성만, `tracking`은 기록 장치, `report`는 009, `judgement`는 004가 작성한다. 서버는 revision과 상태 전이·권한을 검증한다. 확정 snapshot·판정을 덮어쓰는 재전송은 거절하고 미확정 보충만 허용한다. 재시도에서 확정 결과를 지우지 않는다. 다른 기기의 같은 run 수정 충돌은 원문을 로컬에 보존하고 최신 서버 값과 병합한다.
+
+로그아웃 전 미반영 기록이 있으면 올린 뒤 로그아웃하거나 로컬에 보관하는 선택을 준다. 보관한 DB·outbox는 계정별로 잠그고 그 계정으로 다시 로그인해야 보인다. 다른 계정으로 전송하지 않는다. 삭제 요청을 확정하면 로컬 기록·outbox도 제거하고 해당 계정 작업을 취소한다.

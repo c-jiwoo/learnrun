@@ -1,0 +1,167 @@
+# 010 기술 결정
+
+기준일: 2026-10-19. 001 research의 공통 결정(서버 전용 GMS 호출, `FeedbackProvider` port, 동의 이력 모델, outbox 동기화)은 다시 정하지 않고 010에 필요한 부분만 정한다.
+
+## R1. 요청 시점과 트리거
+
+- **Decision**: 서버가 `POST /me/runs:sync`에서 run의 `report` 영역을 처음 반영하는 트랜잭션 안에서 `feedback_requests` 행을 만든다(runId unique). 커밋 뒤 after-commit 이벤트로 worker를 바로 깨우고, 놓친 행은 1초 간격 poller가 집는다. 앱의 `POST /me/runs/{runId}/feedback`은 같은 행을 만들거나 기존 행을 돌려주는 멱등 보강 경로다.
+- **Rationale**: FR-002는 결과가 저장되고 서버에 반영된 뒤 요청하라고 한다. 고칠 점·추천·범위 안 시간 비율이 `report`에 있으므로 `start`·`tracking`만 반영된 시점에는 입력을 만들 수 없다. 같은 트랜잭션에서 만들면 기록 반영과 요청 생성이 어긋나지 않는다. 앱 보강 경로는 서버 배포 순서나 장애로 trigger가 빠졌을 때만 쓰인다.
+- **Alternatives considered**: 앱이 동기화 ack 뒤에 요청하는 방식은 앱이 꺼지면 요청이 빠진다. message broker(Kafka·RabbitMQ)는 단일 서버 규모에서 운영 부담만 늘린다.
+
+`report` 반영 시 `perceivedExertion`이 아직 null일 수 있다(체감 강도 입력이 결과 화면 맨 아래에 있다). 입력을 기다리면 8초 안에 보여 줄 수 없으므로 null인 채로 보낸다. 체감 강도가 나중에 들어와도 피드백을 다시 만들지 않는다(FR-003).
+
+무효 측정은 행을 만들지 않는다. 판단은 같은 run의 `MeasurementResult.valid`로 하며, 측정 결과가 아직 서버에 없으면 `WAITING_INPUT`으로 두고 foundation sync에서 측정 결과가 들어올 때 다시 판정한다.
+
+## R2. 동의 판정
+
+- **Decision**: `ConsentGate`가 두 번 판정한다. (1) 요청 행 생성 때, (2) GMS 호출 직전. 통과 조건은 모두 만족해야 한다.
+  1. run `start.aiConsentId`가 null이 아니고 같은 계정의 `AI_FEEDBACK` 동의 행이다.
+  2. 그 행의 `agreedAt` ≤ run `startedAt`이고, 시작 시점에 철회되지 않았다.
+  3. 판정 시점에 그 행이 철회되지 않았다(`withdrawnAt` null).
+  4. 판정 시점의 effective 상태가 `GRANTED`다. 문구 버전이 바뀌어 `RECONSENT_REQUIRED`면 막는다.
+  하나라도 실패하면 결과 상태를 `NO_CONSENT`로 저장하고 외부 호출을 하지 않는다.
+- **Rationale**: FR-001·FR-019·FR-020과 001 research 7의 보수적 기본값(철회 시 미발송 요청도 차단)을 그대로 적용한다. 앱이 보낸 boolean이 아니라 서버 이력만 믿는다. 재동의 후 시작한 run만 새 consent id를 가지므로 철회 기간 run에 소급 생성하지 않는다.
+- **Alternatives considered**: 생성 시점 한 번만 확인하면 대기 중 철회를 놓친다. 현재 상태만 보는 방식은 철회 기간 run에 소급 전송한다.
+
+offline 철회는 001 SyncCoordinator가 동의 outbox를 run보다 먼저 보내므로 대부분 (1) 단계에서 막힌다. 서버가 아직 모르는 철회는 집행할 수 없고, 앱은 001 규칙대로 전송 대기 상태를 보여 준다.
+
+## R3. 입력 요약 허용 목록
+
+- **Decision**: `FeedbackInput`은 아래 필드만 갖는 DTO다. 이 밖의 정보를 담을 필드 자체가 없다. 시각은 모두 달리기 시작 기준 offset(초)이다.
+
+| 그룹 | 필드 | 출처 |
+| --- | --- | --- |
+| 달리기 | `runKind`, `stageNumber`(선택 단계), `stageRunOrdinal`, `axis` | 001 start |
+| 목표 | `goalDurationMs?`, `goalDistanceMeters?`, `goalTargetTimeMs?`, `targetPaceFastSecPerKm`, `targetPaceSlowSecPerKm` | 001 start(goal·targetPace) |
+| 수행 | `gapSplitPacesSecPerKm[]`, `cadenceAvgSpm?`, `cadenceEarlySpm?`, `cadenceLateSpm?`, `distanceMeters`, `movingMs` | 001 tracking |
+| 결과 | `inRangeTimeRatio?`, `passed?`, `perceivedExertion?` | 009 report |
+| 체크인 | `pain`, `painArea?`(005 고정 코드), `fatigue` | 001 CheckIn |
+| 피로 | `fatigueSignals[]{kind, startOffsetSec, causes[]}` | 008 |
+| 심박(워치만) | `heartRateDriftPercent?`, `overloadMs?` | 008 |
+| 코칭 기준 | `improvementKind`, `improvementEvidence{}`, `recommendationKind` | 009 report |
+| 사용자 | `experience` | 001 profile |
+
+- **Rationale**: FR-005·FR-006을 그대로 옮겼다. FR-007의 날짜 금지 때문에 피로 시작 시각도 offset으로 바꾼다. 목표 체중(`targetWeightKg`)은 FR-005의 "시간·거리·목표 페이스 범위"에 없고 민감도가 높아 뺀다. 고칠 점은 009가 만든 문구 대신 종류와 근거 숫자만 보낸다. 문구는 앱에서 만든 문자열이라 서버가 내용을 보장할 수 없다.
+- **Alternatives considered**: RunRecord를 통째로 보내고 provider adapter에서 지우는 방식은 누락 한 번이 곧 유출이라 제외했다. 날짜를 "n일 전"으로 바꿔 보내는 방식도 FR-007 취지에 어긋난다.
+
+세부 산출 규칙(초안):
+
+- `stageRunOrdinal`: 같은 계정에서 `kind`가 MAINTENANCE·CHALLENGE·INTERVAL인 run을 `startedAt` 순으로 센 이 run의 순번(1부터). 측정은 세지 않는다.
+- 케이던스 초반·후반: 이동 시간 앞 1/3, 뒤 1/3 구간의 평균 spm. 케이던스 표본이 없으면 셋 다 null.
+- `gapSplitPacesSecPerKm`: 1km 완주 구간만. GAP 미계산이면 빈 목록.
+- 측정(ASSESSMENT): `inRangeTimeRatio`·`passed`는 null, `stageNumber`·`stageRunOrdinal`·`recommendationKind`도 null(spec Edge Cases).
+- 심박 두 값은 run `mode`가 PHONE_WATCH·WATCH이고 008이 값을 저장했을 때만 넣는다. 저장 위치는 008 plan이 정하며 010은 읽기만 한다.
+
+검증: 계약 테스트가 `FeedbackInput` JSON의 key 집합을 `feedback/input-items-v1.json`과 비교하고, 금지 패턴(위도·경도 범위의 소수 쌍, `@`, 전화번호, UUID, ISO 날짜)이 직렬화 결과에 없는지 전수 검사한다(SC-002). 로그에는 requestId·상태·지연만 남기고 입력·응답 본문은 남기지 않는다.
+
+## R4. 입력 항목과 동의 문구 맞추기(FR-008)
+
+- **Decision**: `input-items-v1.json`에 입력 항목 목록과 대응하는 `AI_FEEDBACK` 동의 문구 버전을 함께 적는다. 서버 기동 시 현재 effective 동의 문서 버전과 항목 파일의 버전이 다르면 피드백 생성을 `PAUSED`로 시작하고 경고한다. 항목을 늘리면 001 동의 문구 버전도 올린다.
+- **Rationale**: 항목과 고지가 어긋난 채로 전송하는 상황을 배포 단계에서 막는다.
+- **Alternatives considered**: 문서 리뷰만으로 맞추는 방식은 누락을 막지 못한다.
+
+## R5. 프롬프트 템플릿과 버전
+
+- **Decision**: 템플릿은 `feedback/prompts/{promptVersion}/system.txt`, `user.txt`로 서버 resource에 둔다. 초기값 `feedback-v1`. 활성 버전은 설정값이고 요청마다 `promptVersion`, `coachRulesVersion`, `validatorVersion`, `inputItemsVersion`을 저장한다(FR-021의 "판정 기준 버전"). 모델에는 JSON `{"sentences": [..], "nextAction": "..."}`만 돌려 달라고 요청한다. 시스템 지시에는 코치 이름·해요체·1~2문장·각 60자·입력에 있는 숫자만·원인·질환 금지·고칠 점/추천과 같은 방향의 행동만 권하기를 넣는다.
+- **Rationale**: 버전을 남겨야 표본 검토에서 문제가 난 템플릿을 찾을 수 있다. 구조화된 응답이 있어야 문장 수와 행동 일치를 기계적으로 검사할 수 있다.
+- **Alternatives considered**: DB에 템플릿을 두고 운영 중 수정하는 방식은 리뷰 없이 바뀐다. 자유 텍스트 응답은 문장 분리가 불안정하다.
+
+GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하지 않으면 지시문으로만 JSON을 요구하고, 파싱 실패는 `REJECTED`(사유 `FORMAT`)로 처리한다.
+
+## R6. 출력 검사
+
+- **Decision**: `FeedbackOutputValidator`가 아래 순서로 검사하고 처음 실패한 항목을 사유로 남긴다. 실패하면 다시 생성하지 않는다(검사 탈락은 재시도 대상이 아니다).
+
+| 순서 | 검사 | 규칙(초안) | 사유 코드 |
+| --- | --- | --- | --- |
+| 1 | 형식 | JSON 파싱, `sentences` 배열 | `FORMAT` |
+| 2 | 개수 | 공백 제거 후 빈 문장 제외. 0개면 탈락, 3개 이상이면 앞 2개만 사용 | `EMPTY` |
+| 3 | 길이 | NFC 정규화 후 문장별 60자(code point) 이하 | `TOO_LONG` |
+| 4 | 언어 | 문자 중 한글 비율 0.6 이상, 허용 라틴 토큰은 `km`, `bpm`, `GAP`뿐 | `NOT_KOREAN` |
+| 5 | 코치 규칙 | 001 `CoachPhraseRuleChecker.check(text, AI_FEEDBACK, rules)` 실패 0건(이름·해요체·금지 표현·원인 단정·질환명) | `COACH_RULE` |
+| 6 | 통증 원인 | 통증 부위 단어와 원인 표현(`때문`, `탓`, `원인`, `부상`, `염증` 등 lexicon)이 함께 나오면 탈락 | `PAIN_CAUSE` |
+| 7 | 숫자 일치 | 문장의 모든 숫자가 입력에서 만든 허용 숫자 집합에 있어야 한다 | `NUMBER_MISMATCH` |
+| 8 | 행동 일치 | 아래 행동 충돌표에 걸리면 탈락 | `ACTION_MISMATCH` |
+
+- **Rationale**: FR-009~FR-013을 결정적으로 검사할 수 있는 규칙으로 바꿨다. 다시 생성하지 않는 이유는 8초 안에 두 번 생성할 여유가 없고, GMS quota가 확인되지 않았기 때문이다.
+- **Alternatives considered**: 두 번째 LLM으로 검사하는 방식은 비용·지연이 두 배이고 결과도 비결정적이다. 금지 문자열만 보는 방식은 숫자·행동 불일치를 못 잡는다.
+
+허용 숫자 집합: 입력의 모든 수치를 화면에 쓰는 표현으로 바꿔 만든다. 시간은 분 단위 정수(내림·반올림 둘 다), 거리는 km 소수 1자리와 정수, 비율은 % 정수, 페이스는 분:초와 분, 심박 드리프트는 % 정수, 단계 번호·순번·구간 번호·문장에 흔한 `1`, `2`(구간 서수)는 허용한다. 한글 수사("세 번째")는 지시문으로 숫자 사용을 요구하고, 놓친 경우는 표본 검토(US4)가 잡는다.
+
+행동 충돌표(`action-lexicon-v1.json`, 초안):
+
+| 009 기준 | 문장에 나오면 탈락하는 행동 표현 |
+| --- | --- |
+| 추천 MAINTENANCE 또는 NONE | 기록 도전·단계 올리기 권유(`도전해`, `다음 단계`, `올려 봐요`) |
+| 추천 CHALLENGE | 쉬기·낮은 단계 권유(`낮은 단계`, `쉬어 가요`) |
+| 고칠 점 FATIGUE·FAST | 속도 올리기 권유(`더 빠르게`, `속도를 올려`) |
+| 고칠 점 SLOW | 속도 낮추기 권유(`더 천천히`) |
+| 고칠 점 VARIATION | 구간마다 다르게 달리라는 권유(`후반에 올려`, `막판 스퍼트`) |
+
+모델이 돌려준 `nextAction`도 같은 표로 비교한다. 둘 중 하나라도 충돌하면 탈락이다. 고칠 점 종류 이름은 009 결과 리포트(피로/변동/빠름/느림/없음)를 따르며 enum 철자는 009 plan과 맞춘다.
+
+## R7. 시간 한도·재시도·결과 화면 표시
+
+- **Decision**: 시도별 hard timeout 20초(초안), 결과 화면 표시 한도 8초(spec 초안 값)를 분리한다. 표시 한도는 첫 시도를 보낸 시각(`firstSentAt`)부터 생성 완료(`completedAt`)까지다. 재시도는 1회(spec 초안 값)이며 대상은 timeout·연결 오류·5xx·429다. 429는 `Retry-After`가 남은 hard timeout 안이면 기다리고, 아니면 바로 실패로 본다. 4xx(429 제외)는 재시도하지 않는다. 최종 상태는 두 시도 모두 timeout이면 `TIMED_OUT`, 그 외 실패면 `FAILED`다. 8초 넘어 생성되면 `GENERATED`이지만 `displayOnResult=false`가 되어 결과 화면에는 안 보이고 011 상세에서만 보인다.
+- **Rationale**: US2-1은 늦게 도착한 문장을 011에서 보여 주라고 하므로 8초에서 연결을 끊으면 안 된다. 표시 여부를 서버가 한 번 정해 저장해야 결과 화면을 다시 열어도 같은 판단이 나온다.
+- **Alternatives considered**: 8초에서 요청을 취소하면 늦은 문장을 잃는다. 앱이 화면을 연 시각으로 판단하면 같은 기록의 표시 여부가 기기·재열람마다 달라진다.
+
+## R8. 멱등과 worker 복구
+
+- **Decision**: `feedback_requests.runId` unique, `feedback_results.runId` PK. worker는 `SELECT ... FOR UPDATE SKIP LOCKED`로 한 행을 집고 `leaseUntil`(60초)을 건다. lease가 지난 `REQUESTING` 행은 진행 중 시도를 실패 1회로 세고 재시도 규칙을 적용한다. 시도 수는 최대 2이며 3번째 외부 호출은 없다. 같은 계정의 대기 행은 `createdAt` 순으로 처리한다(서버 반영 순서, spec Edge Cases).
+- **Rationale**: FR-003·SC-006. 재전송·다른 기기 업로드로 같은 runId가 여러 번 와도 unique 제약에서 멈춘다. 다른 runId는 시작 시각이 같아도 각각 만든다.
+- **Alternatives considered**: 애플리케이션 메모리 lock은 서버 재시작에서 깨진다.
+
+## R9. 앱으로 결과 전달
+
+- **Decision**: FCM을 쓰지 않는다. 결과 화면(009)에 AI 자리가 보이는 동안만 `GET /me/runs/{runId}/feedback`을 1초 간격으로 부른다. 종료 조건은 최종 상태 수신, `firstSentAt + 8초 + 2초 여유` 경과, 화면 이탈 중 먼저 오는 것이다. run이 아직 서버에 반영되지 않았으면 polling하지 않고 `SyncCoordinator` ack를 기다린다. 그 밖의 시점에는 011 상세 진입, 앱 시작 증분 동기화(`GET /me/feedback?cursor`)로 Room을 채운다.
+- **Rationale**: 피드백은 사용자에게 알리는 알림이 아니라 열려 있는 화면을 채우는 데이터다. 길어야 10초 남짓의 polling이 FCM token 관리·전달 지연보다 단순하다. 화면이 닫힌 뒤 도착한 문장은 011에서 열 때 받아도 FR-004를 만족한다.
+- **Alternatives considered**: FCM data message는 token 등록(012 담당)과 Doze 지연이 끼고, 화면이 떠 있을 때의 8초 경험을 더 좋게 만들지 못한다. long polling은 Spring MVC thread를 오래 잡고 이득이 작다. SSE·WebSocket은 이 기능 하나에는 과하다.
+
+## R10. GMS provider 확인 항목과 임시 기본값
+
+| 항목 | 임시 기본값 | 확인 후 할 일 |
+| --- | --- | --- |
+| 모델 이름·endpoint·인증 방식 | **확인 필요(후속)**. `feedback.provider=fake`가 기본이고 `gms` adapter는 설정이 모두 채워졌을 때만 켠다. credential은 서버 환경 변수로만 받는다. | 확정되면 `GmsFeedbackProvider` 설정값만 채운다. port 계약은 바꾸지 않는다. |
+| rate limit·quota·비용 | **확인 필요(후속)**. worker 동시 실행 2, 초당 1회(token bucket), 일일 상한 없음을 설정 기본값으로 둔다. | 공식 한도의 70%로 설정한다. |
+| 입력 보관·학습 사용·국외 처리 | **확인 필요(후속, 001 research 9와 같은 항목)**. 법무 확인 전에는 운영 환경에서 외부 호출을 켜지 않는다. | 국외 이전 고지가 필요하면 001 동의 문구 버전을 올리고 R4 파일도 올린다. |
+| JSON 응답 모드·한국어 품질·응답 시간 | **확인 필요(후속)**. 지시문 JSON + 파싱 실패 탈락. | p95 응답 시간이 8초를 넘으면 SC-001을 못 맞추므로 모델 교체나 출력 길이 축소를 검토한다. |
+
+- **Rationale**: 001 research 7·9가 GMS 세부 값을 010으로 넘겼다. 임의 모델·quota를 추정하지 않고 adapter 설정으로 격리한다.
+- **Alternatives considered**: 공급자 비교(spec Assumptions)는 GMS가 사용자 확정 선택이므로 port 뒤 교체 가능성만 남긴다.
+
+## R11. 운영자 기능과 인증
+
+- **Decision**: `/api/v1/admin/feedback/**`에 일시 중지·재개, 표본 추출, 표본 판정, 감춤을 둔다. 운영자 인증은 001 Google 로그인 계정 중 서버 설정 `operator.subjects` 허용 목록에 있는 계정에 `ROLE_OPERATOR`를 붙이는 방식(초안)이다. 일시 중지 중 새 요청은 `PAUSED`로 끝나고, 재개해도 `PAUSED` 행을 다시 만들지 않는다(초안).
+- **Rationale**: FR-017·FR-022·FR-024. 별도 운영 콘솔 없이 API로 시작한다. 재개 뒤 밀린 요청을 한꺼번에 보내면 quota를 넘기고, 생성돼도 결과 화면에는 보이지 않아 이득이 작다.
+- **Alternatives considered**: 정적 API key는 사람별 이력이 남지 않는다. 운영자 인증 체계 전체는 001 범위를 넘으므로 확정이 필요하면 001에 추가한다.
+
+표본은 `reviewItemId`(무작위 UUID)로만 노출한다. runId·userId와의 대응은 서버 내부 표에만 있고 표본 응답에 넣지 않는다(FR-022). 감춤은 `feedback_results.status=HIDDEN`, `hiddenAt` 기록이며 앱은 다음 조회에서 자리를 비우고 RP-02만 보여 준다.
+
+## R12. 보관 기간
+
+- **Decision**: 매일 1회 `FeedbackRetentionJob`이 `createdAt`이 90일(spec 초안 값) 지난 `feedback_requests`의 `inputSummary`, `rawResponse`, 검사 상세, 표본 대응표를 지운다. 행 자체는 상태·버전·지연 통계용으로 남긴다. `feedback_results`의 문장은 run과 같은 수명이며 계정 삭제(001 FR-004) 때 함께 지운다.
+- **Rationale**: FR-023. 사용자에게 보인 문장은 기록의 일부다.
+- **Alternatives considered**: 행 전체 삭제는 SC-001·SC-004 장기 추이를 잃는다.
+
+## R13. "도움이 됐어요" 측정(SC-007)
+
+- **Decision**: 009 AI 자리에 "도움이 됐어요" 버튼 하나를 둔다. 앱은 문장이 결과 화면에 처음 보인 시각(`shownOnResultAt`)과 버튼을 누른 시각(`helpfulAt`)을 `feedback_reactions`에 저장하고 outbox로 `PUT /me/runs/{runId}/feedback/reaction`에 올린다. 한 번 누르면 되돌리지 않는다(초안). 지표는 `helpfulAt != null` 수 ÷ `shownOnResultAt != null` 수다. 011 상세에서만 본 문장은 분모에 넣지 않는다.
+- **Rationale**: SC-007은 "결과 화면에서 문장을 본 사용자 중" 비율이라 노출 기록이 분모로 필요하다. offline에서도 잃지 않도록 001 outbox를 탄다.
+- **Alternatives considered**: 좋아요·싫어요 두 버튼은 spec에 없는 UI다. 외부 analytics SDK는 건강 관련 문맥을 제3자에게 보내게 되어 제외했다.
+
+## R14. 초안 값 정리
+
+| 값 | 초안 | 위치 |
+| --- | --- | --- |
+| 결과 화면 표시 한도 | 8초 | `feedback.display-deadline` |
+| 시도별 hard timeout | 20초 | `feedback.gms.timeout` |
+| 재시도 | 1회 | `feedback.max-attempts=2` |
+| 문장 수·길이 | 1~2개, 각 60자 | validator 설정 |
+| 한글 비율 | 0.6 | validator 설정 |
+| 보관 기간 | 90일 | retention 설정 |
+| 표본 크기·부적합 상한 | 50건, 5% | 운영 절차 |
+| 도움 비율 목표 | 60% | 지표 |
+| worker lease | 60초 | worker 설정 |
+
+모든 값은 설정으로 빼고 바꾸면 `validatorVersion` 또는 설정 이력으로 남긴다.

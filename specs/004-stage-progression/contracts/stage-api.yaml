@@ -1,0 +1,164 @@
+openapi: 3.1.0
+info:
+  title: Learn Run 004 스테이지 사다리·주간 안내 API
+  version: 1.0.0
+  description: >-
+    001 공통 API에 더하는 004 전용 endpoint. 인증·오류 형식·멱등 규칙·상태 코드 의미는
+    ../../001-foundation/contracts/openapi.yaml을 따른다. StageState·판정은 001의
+    foundation:sync와 runs:sync(judgement 영역)를 그대로 쓴다. 동기화 순서는
+    stage-ladders:sync → foundation:sync → runs:sync → weekly-run-guides:sync다.
+    서버는 규칙을 검증만 하고 스스로 승급·예약 적용을 하지 않는다. 위반은 422
+    STAGE_RULE_VIOLATION.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: 로컬 개발
+security:
+  - bearerAuth: []
+paths:
+  /me/stage-ladders:
+    get:
+      operationId: listStageLadders
+      summary: 계정의 사다리 전체 복원
+      description: 교체된 이전 사다리까지 appliedAt 오름차순으로 돌려준다. 계정당 수가 적어 cursor를 쓰지 않는다.
+      responses:
+        '200':
+          description: 사다리 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/StageLadder'}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/stage-ladders:sync:
+    post:
+      operationId: syncStageLadders
+      summary: 사다리 생성(생성 후 불변)
+      description: >-
+        항목별 트랜잭션. 같은 id·같은 내용은 DUPLICATE, 같은 id·다른 내용은 CONFLICT이며
+        error.details.server에 서버 값을 담는다. 근거 예약·측정·run은 같은 계정이어야 한다.
+        firstStageNumber는 FIRST_ASSESSMENT면 1, 교체면 서버가 아는 직전 current + 1과 같아야 한다.
+        maxStageNumber와 ruleVersion은 서버 규칙으로 다시 계산해 일치를 확인한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mutationId, items]
+              properties:
+                mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+                items: {type: array, minItems: 1, maxItems: 20, items: {$ref: '#/components/schemas/StageLadderCreate'}}
+      responses:
+        '200': {description: 항목별 결과, content: {application/json: {schema: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/BatchResult'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/weekly-run-guides:
+    get:
+      operationId: listWeeklyRunGuides
+      summary: 주간 달리기 안내 조회
+      description: from·to는 월요일 날짜(포함). 생략하면 최근 12주. 최대 53주. 012 연속 기록 재판정과 011 이번 주 진행이 같은 값을 읽는다.
+      parameters:
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: 주간 안내 목록(weekStart 오름차순)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WeeklyRunGuide'}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/weekly-run-guides:sync:
+    post:
+      operationId: syncWeeklyRunGuides
+      summary: 주간 안내 생성·인정 기록 추가
+      description: >-
+        weekStart별 upsert. 첫 저장의 weeklyFrequency·axis·slotKinds를 유지하고 이후 다른 값은
+        무시하고 서버 값을 돌려준다. recognizedRunIds는 합집합으로 병합하며 제거하지 않는다.
+        각 runId는 같은 계정, start.belongingWeek = weekStart, judgement.stageRunRecognized = true여야
+        하고 아직 서버에 없는 run은 해당 항목을 REJECTED(RUN_NOT_SYNCED)로 돌려준다.
+        completedRuns는 서버가 다시 센다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mutationId, items]
+              properties:
+                mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+                items: {type: array, minItems: 1, maxItems: 53, items: {$ref: '#/components/schemas/WeeklyRunGuideUpsert'}}
+      responses:
+        '200': {description: 항목별 결과, content: {application/json: {schema: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/BatchResult'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    LadderSource:
+      type: string
+      enum: [FIRST_ASSESSMENT, REASSESSMENT, GOAL_CHANGE]
+    RunSlotKind:
+      type: string
+      enum: [MAINTENANCE, CHALLENGE, INTERVAL]
+    StageLadderCreate:
+      type: object
+      additionalProperties: false
+      required: [id, axis, targetDistanceMeters, source, ladderReservationId, goalChangeReservationId, basisRunId, basisMeasurementId, firstStageNumber, firstStageGoal, firstPaceRange, maxStageNumber, ruleVersion, createdAt, appliedAt]
+      description: >-
+        FIRST_ASSESSMENT·REASSESSMENT는 ladderReservationId, GOAL_CHANGE는 goalChangeReservationId와
+        basisRunId가 필수다. RECORD는 targetDistanceMeters와 firstStageGoal.distanceMeters가 같아야 한다.
+      properties:
+        id: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        axis: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Axis'}
+        targetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0}
+        source: {$ref: '#/components/schemas/LadderSource'}
+        ladderReservationId: {type: [string, 'null'], format: uuid}
+        goalChangeReservationId: {type: [string, 'null'], format: uuid}
+        basisRunId: {type: [string, 'null'], format: uuid}
+        basisMeasurementId: {type: [string, 'null'], format: uuid}
+        firstStageNumber: {type: integer, minimum: 1}
+        firstStageGoal: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Goal'}
+        firstPaceRange: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/PaceRange'}
+        maxStageNumber: {type: [integer, 'null'], minimum: 1}
+        ruleVersion: {type: string, examples: [stage-1.0.0]}
+        createdAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        appliedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+    StageLadder:
+      allOf:
+        - {$ref: '#/components/schemas/StageLadderCreate'}
+        - type: object
+          required: [userId, revision, updatedAt]
+          properties:
+            userId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+            revision: {type: integer, minimum: 0}
+            updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+    WeeklyRunGuideUpsert:
+      type: object
+      additionalProperties: false
+      required: [weekStart, zoneId, weeklyFrequency, axis, slotKinds, recognizedRunIds, lowerStageSuggestedAt]
+      description: weekStart는 월요일. slotKinds 길이는 weeklyFrequency와 같다.
+      properties:
+        weekStart: {type: string, format: date}
+        zoneId: {type: string, examples: [Asia/Seoul]}
+        weeklyFrequency: {type: integer, minimum: 2, maximum: 5}
+        axis: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Axis'}
+        slotKinds: {type: array, minItems: 2, maxItems: 5, items: {$ref: '#/components/schemas/RunSlotKind'}}
+        recognizedRunIds: {type: array, uniqueItems: true, items: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
+        lowerStageSuggestedAt: {type: [string, 'null'], format: date-time}
+    WeeklyRunGuide:
+      allOf:
+        - {$ref: '#/components/schemas/WeeklyRunGuideUpsert'}
+        - type: object
+          required: [completedRuns, createdAt, revision, updatedAt]
+          properties:
+            completedRuns: {type: integer, minimum: 0, description: 서버가 recognizedRunIds로 센 값. weeklyFrequency를 넘을 수 있다.}
+            createdAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+            revision: {type: integer, minimum: 0}
+            updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
