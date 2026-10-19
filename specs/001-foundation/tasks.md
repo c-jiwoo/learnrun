@@ -34,7 +34,7 @@ Epic: S15P31E104-82
 - [x] T009 [P] Android ktlint·Android lint 설정을 넣고 `./gradlew lint ktlintCheck`가 전 모듈에서 돌게 한다 (android/.editorconfig, android/lint.xml, android/build.gradle.kts)
 - [x] T010 서버 Spring Boot 3.5.16 프로젝트를 만든다: Gradle wrapper, Kotlin 2.2.20 plugin, JDK 21 toolchain, Spring MVC·Security·Data JPA·Flyway·Jackson Kotlin, JUnit5·Testcontainers, `local` profile 환경 변수 바인딩 (server/settings.gradle.kts, server/build.gradle.kts, server/gradlew, server/src/main/kotlin/com/learnrun/LearnRunServerApplication.kt, server/src/main/resources/application.yml, server/src/main/resources/application-local.yml)
 - [x] T011 [P] PostgreSQL 16 개발 환경을 healthcheck와 함께 정의한다 (server/compose.yaml)
-- [ ] T012 [P] 서버 ktlint 설정을 넣고 `./gradlew ktlintCheck test`가 돌게 한다 (server/.editorconfig, server/build.gradle.kts)
+- [x] T012 [P] 서버 ktlint 설정을 넣고 `./gradlew ktlintCheck test`가 돌게 한다 (server/.editorconfig, server/build.gradle.kts)
 - [x] T013 [P] `shared/` 폴더를 만들고 코치 규칙 원본 초기본을 둔다: `version`, `displayName=코치`, `speechLevel=HAEYO`, `maxSentencesPerUtterance=1`, `maxSpeechDurationMs=3000`, `textWarningLength=20`, `forbiddenExpressions`, `safeStopPhrase=멈추고 쉬어요` (shared/coach/coach-rules.json)
 - [ ] T014 GitLab CI에서 Android `lint`·`ktlintCheck`·`:core:domain:test`·`:core:data:testFakeDebugUnitTest`·`:core:fixtures:test`, 서버 `ktlintCheck`·`test`(Docker 서비스로 Testcontainers)를 돌린다 (.gitlab-ci.yml)
 

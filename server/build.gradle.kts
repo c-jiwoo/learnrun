@@ -4,6 +4,7 @@ plugins {
     kotlin("plugin.jpa") version "2.2.20"
     id("org.springframework.boot") version "3.5.16"
     id("io.spring.dependency-management") version "1.1.7"
+    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
 }
 
 group = "com.learnrun"
@@ -54,6 +55,10 @@ allOpen {
     annotation("jakarta.persistence.Entity")
     annotation("jakarta.persistence.MappedSuperclass")
     annotation("jakarta.persistence.Embeddable")
+}
+
+ktlint {
+    version.set("1.8.0")
 }
 
 tasks.withType<Test> {
