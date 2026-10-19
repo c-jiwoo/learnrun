@@ -1,0 +1,72 @@
+package com.learnrun.core.data.debug
+
+import com.learnrun.core.data.db.LearnRunDatabase
+import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.repository.transact
+import com.learnrun.core.data.repository.write
+import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.GoalChangeReservation
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.consent.ConsentRecord
+import com.learnrun.core.domain.model.stage.LadderReplacementHistory
+import com.learnrun.core.domain.model.stage.LadderReservation
+import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.fixtures.FoundationSeedWriter
+
+/**
+ * debug 샘플 주입용. port에 쓰기 메서드가 없는 동의·스테이지·예약·교체 이력을 Room에 그대로 넣고,
+ * 일반 sync로 보내도록 같은 트랜잭션에 outbox를 만든다. 측정 결과는 saveAssessment로 먼저 넣어야 예약 FK가 맞는다.
+ */
+class RoomFoundationSeedWriter(
+    private val databases: UserDatabaseProvider,
+    private val outbox: OutboxWriter,
+) : FoundationSeedWriter {
+    override suspend fun putConsents(records: List<ConsentRecord>) =
+        seed { db, _ ->
+            records.forEach { record ->
+                db.consentRecordDao().upsert(record.toEntity())
+                outbox.consentRecord(db, record)
+                (record.withdrawalObservedAt ?: record.withdrawnAt)?.let { outbox.consentWithdraw(db, record, it) }
+            }
+        }
+
+    override suspend fun putStage(
+        state: StageState?,
+        reservations: List<LadderReservation>,
+        replacements: List<LadderReplacementHistory>,
+    ) = seed { db, userId ->
+        val dao = db.stageDao()
+        state?.let { dao.upsertStage(it.toEntity()) }
+        dao.upsertReservations(reservations.map { it.toEntity() })
+        dao.insertHistory(replacements.map { it.toEntity() })
+        if (state != null || reservations.isNotEmpty() || replacements.isNotEmpty()) {
+            outbox.foundation(
+                db,
+                userId,
+                state?.ladderId ?: userId,
+                stage = state,
+                ladderReservations = reservations,
+                ladderHistory = replacements,
+            )
+        }
+    }
+
+    override suspend fun putGoalChangeReservations(reservations: List<GoalChangeReservation>) =
+        seed { db, userId ->
+            db.goalChangeReservationDao().upsertAll(reservations.map { it.toEntity() })
+            if (reservations.isNotEmpty()) outbox.foundation(db, userId, reservations.first().id, goalChanges = reservations)
+        }
+
+    private suspend fun seed(block: suspend (LearnRunDatabase, Id) -> Unit) {
+        val result =
+            databases.write { db, userId ->
+                db.transact {
+                    block(db, userId)
+                    DomainResult.Success(Unit)
+                }
+            }
+        check(result is DomainResult.Success) { "샘플 기반 상태를 넣지 못했다: $result" }
+    }
+}
