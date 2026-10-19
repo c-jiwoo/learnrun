@@ -1,39 +1,41 @@
 # Specification Quality Checklist: 나의 기록
 
-**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Purpose**: 구현 계획 전에 요구사항의 누락·모순과 연관 명세 의존성을 확인한다.
 **Created**: 2026-10-16
+**Updated**: 2026-10-19
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
-- [x] No implementation details (languages, frameworks, APIs)
-- [x] Focused on user value and business needs
-- [x] Written for non-technical stakeholders
-- [x] All mandatory sections completed
+- [x] 사용자 흐름·표시 값·소유 명세를 중심으로 작성했다.
+- [x] 필수 섹션과 일곱 사용자 시나리오를 유지했다.
+- [x] 프레임워크·저장소 제품·구현 코드를 요구하지 않는다.
+- [x] 구현 전 확인 기준과 실제 실행 결과를 구분했다.
 
 ## Requirement Completeness
 
-- [x] No [NEEDS CLARIFICATION] markers remain
-- [x] Requirements are testable and unambiguous
-- [x] Success criteria are measurable
-- [x] Success criteria are technology-agnostic (no implementation details)
-- [x] All acceptance scenarios are defined
-- [x] Edge cases are identified
-- [x] Scope is clearly bounded
-- [x] Dependencies and assumptions identified
+- [x] FR-001~FR-033의 기존 ID를 보존하고 후속 조회·입력·동기화는 FR-034~FR-039로 추가했다.
+- [x] 주간 N회와 현재 난이도를 구분하고 낮은 단계·인터벌·추가 달리기·측정의 인정 기준을 명시했다.
+- [x] 최근 7일 기간, 이동 시간, 합산 페이스, 케이던스 가중치·결측과 완성된 1km 구간 기준을 명시했다.
+- [x] 과거 축·단계·목표·날짜·칼로리와 지연 전송·중복 기록을 다뤘다.
+- [x] 체감 강도 후속 입력·늦은 AI 피드백·XP·연속 기록을 각 소유 명세와 연결했다.
+- [x] 월별 4×4 앨범, 월 이동·16일 초과·같은 날 여러 기록을 명시했다(DEC-011-01).
+- [x] 실측 완주 성장선과 예상 측정값을 분리했다(DEC-011-02).
+- [x] 선택 학습 동의의 수집 시작·재동의·철회·보충·삭제·보관 만료를 명시했다(DEC-011-03).
+- [x] 체중 원본과 일별 대표값, 직접 입력·결측·출처·칼로리 과거 값 보존을 명시했다.
+- [x] 비교 범위와 모순되던 예시를 고치고 0·동일 거리·범위 밖 대체를 명시했다.
+- [x] 성공 기준과 검토용 입력·기대값을 작성했다.
 
 ## Feature Readiness
 
-- [x] All functional requirements have clear acceptance criteria
-- [x] User scenarios cover primary flows
-- [x] Feature meets measurable outcomes defined in Success Criteria
-- [x] No implementation details leak into specification
+- [x] 사용자 선택이 필요한 앨범·예상 기록·동의 수집 범위 결정을 받았다.
+- [x] 001의 공통 기록 계약과 009 칼로리·013 체중 표시의 직접 충돌을 보완했다.
+- [ ] MR !4·!7 병합 뒤 001·003·004·010과 정합성을 최종 확인했다.
+- [ ] 007·009·012의 별도 윗 스테이지 도전·예약·보너스·주차 배치를 !4의 새 모델과 맞췄다.
+- [ ] MET·기본 체중·감량 안내·비교 대상 거리·보관 기간 초안과 건강 정보 학습 동의 요건을 출시 전 확정했다.
 
 ## Notes
 
-- Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
-- 검증 결과: 2026-10-16 기준 모든 항목 통과. Health Connect·MET는 범위를 정하는 외부 제품·계산 방식 이름으로만 썼다.
-- `/speckit-clarify`에서 확인할 만한 가정:
-  - 동의 철회 시 이미 만든 학습용 기록까지 삭제하는 초안(FR-031)이 맞는지, 가명 처리 데이터는 보관해도 되는지.
-  - 누적 거리에 걷기 판정 구간을 더하고 GPS 이상 구간을 빼는 규칙이 006이 남기는 "거리"와 같은지.
-  - 비교 대상 표의 거리 숫자와 "1/10~10배" 선택 규칙을 그대로 쓸지.
+- 앞의 체크는 문서에 검증 가능한 규칙이 있는지를 뜻한다. 앱 동작·성능·사용자 성공률을 검증한 결과가 아니다.
+- `spec.md`의 "연관 명세 정합성 확인" 표가 미해결 의존성 목록이다. 다른 MR의 브랜치 전체를 합치거나 담당 범위를 모두 수정했다고 표시하지 않는다.
+- 현재 상태는 검토 가능한 문서 보완 완료이며, 위 미완료 항목 때문에 `/speckit-plan` 착수 준비 완료로 표시하지 않는다.
