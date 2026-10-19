@@ -232,6 +232,22 @@ class AndroidPermissionStateProviderTest {
         }
 
     @Test
+    fun `배터리 안내 저장이 실패하면 다음 refresh에서 다시 쓴다`() =
+        runTest {
+            grant(FINE, BACKGROUND, ACTIVITY, NOTIFICATION)
+            val provider = provider(backgroundScope)
+            provider.refresh()
+            account.failOn("permission_states", "UPDATE", "NEW.battery_guide_seen <> OLD.battery_guide_seen")
+
+            assertTrue(provider.onActionResult(PermissionAction.ShowBatteryGuide).batteryGuideSeen)
+            assertFalse(stored()!!.batteryGuideSeen)
+
+            account.clearFailures("permission_states", "UPDATE")
+            assertTrue(provider.refresh().batteryGuideSeen)
+            assertTrue(stored()!!.batteryGuideSeen)
+        }
+
+    @Test
     fun `진행 상태는 호출하는 쪽이 넘기고 provider는 기억하지 않는다`() =
         runTest {
             val provider = provider(backgroundScope)

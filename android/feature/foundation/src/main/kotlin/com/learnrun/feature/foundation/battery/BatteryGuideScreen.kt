@@ -32,6 +32,7 @@ object BatteryGuideTestTags {
     const val OPEN_APP_DETAILS = "battery_open_app_details"
     const val DONE = "battery_done"
     const val SKIP = "battery_skip"
+    const val SETTINGS_UNAVAILABLE = "battery_settings_unavailable"
 }
 
 /**
@@ -63,11 +64,15 @@ fun BatteryGuideRoute(
     val launcher by rememberUpdatedState(launcherFactory())
     val currentOnFinished by rememberUpdatedState(onFinished)
 
-    LaunchedEffect(viewModel) { viewModel.launches.collect { launcher.launch(it) } }
+    LaunchedEffect(viewModel) {
+        viewModel.launches.collect { if (!launcher.launch(it)) viewModel.onSettingsUnavailable() }
+    }
     LaunchedEffect(viewModel) { viewModel.finished.collect { currentOnFinished() } }
 
     BatteryGuideScreen(
         samsung = state.samsung,
+        finishing = state.finishing,
+        settingsUnavailable = state.settingsUnavailable,
         onOpenBatterySettings = viewModel::onOpenBatterySettings,
         onOpenAppDetails = viewModel::onOpenAppDetails,
         onDone = viewModel::onDone,
@@ -79,6 +84,8 @@ fun BatteryGuideRoute(
 @Composable
 fun BatteryGuideScreen(
     samsung: Boolean,
+    finishing: Boolean,
+    settingsUnavailable: Boolean,
     onOpenBatterySettings: () -> Unit,
     onOpenAppDetails: () -> Unit,
     onDone: () -> Unit,
@@ -97,6 +104,14 @@ fun BatteryGuideScreen(
             onClick = onOpenBatterySettings,
             modifier = Modifier.testTag(BatteryGuideTestTags.OPEN_BATTERY_SETTINGS),
         )
+        if (settingsUnavailable) {
+            Text(
+                text = stringResource(R.string.battery_guide_settings_unavailable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag(BatteryGuideTestTags.SETTINGS_UNAVAILABLE),
+            )
+        }
         if (samsung) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -114,11 +129,13 @@ fun BatteryGuideScreen(
         LearnRunPrimaryButton(
             text = stringResource(R.string.battery_guide_done),
             onClick = onDone,
+            enabled = !finishing,
             modifier = Modifier.testTag(BatteryGuideTestTags.DONE),
         )
         LearnRunTextButton(
             text = stringResource(R.string.battery_guide_skip),
             onClick = onSkip,
+            enabled = !finishing,
             modifier = Modifier.testTag(BatteryGuideTestTags.SKIP),
         )
     }

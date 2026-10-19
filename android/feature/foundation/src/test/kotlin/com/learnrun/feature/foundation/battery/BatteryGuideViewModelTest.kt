@@ -4,12 +4,17 @@ import android.provider.Settings
 import app.cash.turbine.test
 import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.LocationPermission
+import com.learnrun.core.domain.model.PermissionAction
+import com.learnrun.core.domain.model.PermissionState
+import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.fixtures.fake.FakePermissionStateProvider
 import com.learnrun.core.fixtures.fake.FixedClock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -128,5 +133,77 @@ class BatteryGuideViewModelTest {
             settingsActions(BatterySettingsTarget.BATTERY_OPTIMIZATION).first(),
         )
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, settingsActions(BatterySettingsTarget.APP_DETAILS).first())
+    }
+
+    @Test
+    fun `완료 버튼을 연달아 눌러도 다음 단계로는 한 번만 넘긴다`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val slow = SlowProvider(provider, gate)
+            val viewModel = BatteryGuideViewModel(slow, manufacturer = "Google")
+
+            viewModel.finished.test {
+                viewModel.onDone()
+                // 저장이 끝나기 전에는 버튼을 막는다.
+                assertTrue(viewModel.uiState.value.finishing)
+                viewModel.onDone()
+                viewModel.onSkip()
+                gate.complete(Unit)
+                awaitItem()
+                expectNoEvents()
+            }
+            assertEquals(1, slow.batteryGuideResults)
+        }
+
+    @Test
+    fun `본 것 저장이 실패해도 다음 단계로 넘긴다`() =
+        runTest {
+            val failing =
+                object : PermissionStateProvider by provider {
+                    override suspend fun onActionResult(
+                        action: PermissionAction,
+                        canAskAgain: Boolean?,
+                    ): PermissionState = throw IllegalStateException("DB 닫힘")
+                }
+            val viewModel = BatteryGuideViewModel(failing, manufacturer = "Google")
+
+            viewModel.finished.test {
+                viewModel.onSkip()
+                awaitItem()
+            }
+        }
+
+    @Test
+    fun `설정 화면을 하나도 못 열면 직접 찾으라는 안내를 띄우고 다시 누르면 지운다`() =
+        runTest {
+            val viewModel = BatteryGuideViewModel(provider, manufacturer = "Google")
+            assertFalse(viewModel.uiState.value.settingsUnavailable)
+
+            viewModel.onSettingsUnavailable()
+            assertTrue(viewModel.uiState.value.settingsUnavailable)
+
+            viewModel.launches.test {
+                viewModel.onOpenBatterySettings()
+                awaitItem()
+            }
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.settingsUnavailable)
+        }
+
+    private class SlowProvider(
+        private val delegate: PermissionStateProvider,
+        private val gate: CompletableDeferred<Unit>,
+    ) : PermissionStateProvider by delegate {
+        var batteryGuideResults = 0
+            private set
+
+        override suspend fun onActionResult(
+            action: PermissionAction,
+            canAskAgain: Boolean?,
+        ): PermissionState {
+            if (action == PermissionAction.ShowBatteryGuide) batteryGuideResults++
+            gate.await()
+            return delegate.onActionResult(action, canAskAgain)
+        }
     }
 }

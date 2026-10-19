@@ -123,4 +123,5 @@
     <string name="battery_guide_open_app_details">앱 정보 열기</string>
     <string name="battery_guide_done">설정했어요</string>
     <string name="battery_guide_skip">나중에</string>
+    <string name="battery_guide_settings_unavailable">이 휴대폰에서는 설정 화면을 바로 열 수 없어요. 설정 앱에서 \'배터리\'나 \'앱\' 메뉴를 열고 LearnRun을 직접 찾아 주세요.</string>
 </resources>

@@ -43,14 +43,22 @@ class BatteryGuideTest {
         @StringRes id: Int,
     ) = composeRule.activity.getString(id)
 
-    private fun setGuide(manufacturer: String) {
+    private fun setGuide(
+        manufacturer: String,
+        opens: Boolean = true,
+    ) {
         val viewModel = BatteryGuideViewModel(provider, manufacturer)
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
                 BatteryGuideRoute(
                     viewModel = viewModel,
                     onFinished = { finished++ },
-                    launcherFactory = { BatterySettingsLauncher { launched += it } },
+                    launcherFactory = {
+                        BatterySettingsLauncher {
+                            launched += it
+                            opens
+                        }
+                    },
                 )
             }
         }
@@ -96,7 +104,12 @@ class BatteryGuideTest {
                             finished++
                             showGuide = false
                         },
-                        launcherFactory = { BatterySettingsLauncher { launched += it } },
+                        launcherFactory = {
+                            BatterySettingsLauncher {
+                                launched += it
+                                true
+                            }
+                        },
                     )
                 } else {
                     PermissionSettingsSection(
@@ -124,5 +137,29 @@ class BatteryGuideTest {
             .performClick()
         composeRule.onNodeWithText(string(R.string.battery_guide_title)).assertIsDisplayed()
         composeRule.onNodeWithTag(BatteryGuideTestTags.OPEN_BATTERY_SETTINGS).performScrollTo().assertIsDisplayed()
+    }
+
+    // 설정 화면을 하나도 못 열면 직접 찾으라고 알려 준다.
+    @Test
+    fun showsHintWhenNoSettingsScreenOpens() {
+        setGuide(manufacturer = "Google", opens = false)
+        composeRule.onNodeWithTag(BatteryGuideTestTags.SETTINGS_UNAVAILABLE).assertDoesNotExist()
+
+        composeRule.onNodeWithTag(BatteryGuideTestTags.OPEN_BATTERY_SETTINGS).performScrollTo().performClick()
+        composeRule.onNodeWithTag(BatteryGuideTestTags.SETTINGS_UNAVAILABLE).performScrollTo().assertIsDisplayed()
+    }
+
+    // 연달아 눌러도 다음 단계로는 한 번만 넘긴다.
+    @Test
+    fun doubleTapFinishesOnce() {
+        setGuide(manufacturer = "Google")
+
+        composeRule
+            .onNodeWithTag(BatteryGuideTestTags.DONE)
+            .performScrollTo()
+            .performClick()
+            .performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, finished)
     }
 }

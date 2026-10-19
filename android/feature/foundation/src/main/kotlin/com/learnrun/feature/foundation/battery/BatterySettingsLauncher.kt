@@ -12,7 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 
 /** [BatterySettingsTarget]을 OS 설정 화면으로 여는 UI adapter. 테스트는 가짜 구현을 넣는다. */
 fun interface BatterySettingsLauncher {
-    fun launch(target: BatterySettingsTarget)
+    /** 설정 화면을 하나라도 열었으면 true. */
+    fun launch(target: BatterySettingsTarget): Boolean
 }
 
 @Composable
@@ -40,19 +41,22 @@ internal fun settingsActions(target: BatterySettingsTarget): List<String> =
         }
     }
 
-private fun openSettings(
+internal fun openSettings(
     context: Context,
     target: BatterySettingsTarget,
-) {
+): Boolean {
     for (action in settingsActions(target)) {
         val intent = Intent(action)
         if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) intent.data = Uri.fromParts("package", context.packageName, null)
         if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             context.startActivity(intent)
-            return
+            return true
         } catch (_: ActivityNotFoundException) {
             // 다음 화면으로 넘어간다.
+        } catch (_: SecurityException) {
+            // 일부 제조사 ROM은 설정 화면을 막아 두고 SecurityException을 던진다.
         }
     }
+    return false
 }
