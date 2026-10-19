@@ -69,8 +69,17 @@ ktlint {
 
 val openApiContract = layout.projectDirectory.file("../specs/001-foundation/contracts/openapi.yaml")
 
+// 코치 규칙 원본을 phone·watch와 같은 경로(coach/coach-rules.json)로 resource에 넣는다. 사본을 레포에 두지 않는다.
+val coachRulesSource = layout.projectDirectory.file("../shared/coach/coach-rules.json")
+
+tasks.processResources {
+    from(coachRulesSource) { into("coach") }
+}
+
 tasks.withType<Test> {
     useJUnitPlatform()
     inputs.file(openApiContract)
     systemProperty("learnrun.openapi.path", openApiContract.asFile.absolutePath)
+    inputs.file(coachRulesSource)
+    systemProperty("learnrun.coach.source.path", coachRulesSource.asFile.absolutePath)
 }

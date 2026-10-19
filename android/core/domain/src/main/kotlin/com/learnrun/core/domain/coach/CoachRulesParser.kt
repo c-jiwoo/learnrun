@@ -26,6 +26,8 @@ object CoachRulesParser {
         require(raw.maxSpeechDurationMs > 0) { "maxSpeechDurationMs는 1 이상" }
         require(raw.textWarningLength > 0) { "textWarningLength는 1 이상" }
         require(raw.safeStopPhrase.isNotBlank()) { "safeStopPhrase가 비어 있다" }
+        // 빈 금지어는 contains가 항상 참이라 모든 문구를 위반으로 만든다.
+        require(raw.forbiddenExpressions.none { it.isBlank() }) { "forbiddenExpressions에 빈 값이 있다" }
         return CoachCharacterRules(
             version = raw.version,
             displayName = raw.displayName,

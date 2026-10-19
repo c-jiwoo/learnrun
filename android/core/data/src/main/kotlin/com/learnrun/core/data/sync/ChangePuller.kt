@@ -43,6 +43,8 @@ internal data class PullResult(
 /**
  * 서버 run 변경분을 cursor로 받아 Room에 반영한다(T115, openapi GET /me/runs, data-model 16절).
  * - 페이지마다 반영과 cursor 갱신을 한 트랜잭션에 넣는다. 410 CURSOR_EXPIRED면 처음부터 다시 받되 로컬 기록은 지우지 않는다.
+ * - 반영하지 못한 run(읽을 수 없는 서버 값, 병합 결과 검증 실패)이 있으면 그 페이지 cursor를 올리지 않는다.
+ *   뒤 페이지는 계속 반영하고, 다음 pull은 그 페이지부터 다시 받는다. 이미 반영한 run은 같은 값이라 다시 써도 바뀌지 않는다.
  * - 안 보낸 outbox가 없으면 서버 값을 그대로 쓴다. 있으면 서버가 앞선 영역과 409를 받은 영역을 [ConflictMerger]로 합친다.
  *   합친 영역의 기존 행(409 원문 포함)은 지우고, 서버와 다른 값만 새 mutationId로 다시 넣는다(openapi Failure: 병합 뒤 새 mutationId).
  *   서버가 앞서지 않은 영역의 안 보낸 행은 그대로 둔다.
@@ -61,6 +63,8 @@ internal class ChangePuller(
         var cursor = cursors.get(userId.toString(), SyncCursorEntity.STREAM_RUNS)?.cursor
         var restarted = false
         var resent = false
+        // 반영하지 못한 run이 나온 뒤로는 cursor를 저장하지 않는다. 다음 pull이 그 페이지부터 다시 받는다.
+        var held = false
         while (true) {
             when (val result = fetch(cursor)) {
                 RunPageResult.Failed -> {
@@ -77,11 +81,21 @@ internal class ChangePuller(
                 is RunPageResult.Loaded -> {
                     val page = result.page
                     val applied = mutableListOf<Applied>()
+                    var skipped = false
                     db.transact {
-                        page.items.forEach { dto -> apply(db, dto)?.let { applied += it } }
-                        cursors.upsert(SyncCursorEntity(userId.toString(), SyncCursorEntity.STREAM_RUNS, page.nextCursor, null))
+                        page.items.forEach { dto ->
+                            val outcome = apply(db, dto)
+                            if (outcome == null) skipped = true else applied += outcome
+                        }
+                        when {
+                            // 이 페이지를 요청한 cursor를 남긴다. 410 뒤 처음부터 받던 중이면 null이다.
+                            !held && skipped -> cursors.upsert(SyncCursorEntity(userId.toString(), STREAM, cursor, null))
+
+                            !held -> cursors.upsert(SyncCursorEntity(userId.toString(), STREAM, page.nextCursor, null))
+                        }
                         DomainResult.Success(Unit)
                     }
+                    if (skipped) held = true
                     if (applied.any { it.resent }) resent = true
                     applied.filter { it.firstCompleted }.forEach { listener.onRestoredCompleted(it.runId) }
                     if (!page.hasMore || page.items.isEmpty()) return PullResult(resent, failed = false)
@@ -155,5 +169,6 @@ internal class ChangePuller(
 
     private companion object {
         const val CONFLICT_PREFIX = "CONFLICT:"
+        const val STREAM = SyncCursorEntity.STREAM_RUNS
     }
 }
