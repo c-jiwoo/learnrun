@@ -47,7 +47,8 @@
 - [x] Provide success criteria and review inputs with expected results.
 - [x] Record user decisions for album grouping, estimated results, and learning collection scope.
 - [x] Update the directly related 001 record contract, 009 calorie rules, and 013 weight display scenario.
-- [ ] Recheck 001, 003, 004, and 010 after MRs !4 and !7 are merged.
+- [x] Integrate the dev versions containing MRs !4 and !7, retain the 001 consent and record contracts, and recheck the rules read by 011.
+- [ ] Finish the remaining cross-specification cleanup of 001 stage terminology and 003 ladder replacement timing recorded in the consistency table.
 - [ ] Align related 007, 009, and 012 challenge, reservation, reward, and scheduling rules with the new stage model.
 - [ ] Confirm draft MET rules, default weight, weight-change guidance, comparison distances, retention periods, and health-data consent requirements before release.
 
@@ -55,7 +56,7 @@
 
 - Items marked incomplete require further specification review before `/speckit-plan`.
 - Checked items describe specification content reviewed, not successful application, performance, or user tests.
-- The related-specification consistency table in `spec.md` tracks unresolved dependencies. Other MR branches have not been merged into this branch, and their outstanding work is not marked complete.
+- The related-specification consistency table in `spec.md` tracks unresolved follow-up work. MRs !4 and !7 are included through dev; their remaining cross-specification cleanup is not marked complete.
 - Growth-time comparability is resolved by separating assessment duration and challenge moving time. Measurement configurations are kept separate, and neither existing timing rules nor score, promotion, or XP rules are changed.
 - Unresolved related-specification rules still prevent the overall clarity and readiness items from being marked complete. The timing basis for ordinary time-goal completion remains a separate review item owned by the tracking and progression specifications.
 - The specification changes are available for review; implementation planning is not yet ready.
