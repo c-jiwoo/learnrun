@@ -1,0 +1,39 @@
+package com.learnrun.core.domain.port
+
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.RunStartSnapshot
+import com.learnrun.core.domain.model.stage.LadderChoice
+import com.learnrun.core.domain.model.stage.LadderReservation
+import com.learnrun.core.domain.model.stage.MeasurementResult
+import com.learnrun.core.domain.model.stage.StageState
+import kotlinx.coroutines.flow.Flow
+
+/** 스테이지 저장 port. 규칙 계산은 [StageRuleEngine](004)에 맡긴다. */
+interface StageRepository {
+    /** 첫 유효 측정 전에는 null. */
+    fun observe(): Flow<StageState?>
+
+    fun observeReservations(): Flow<List<LadderReservation>>
+
+    suspend fun saveAssessment(result: MeasurementResult): DomainResult<Unit>
+
+    /**
+     * 1.1.0. 첫 측정 선택이면 예약 APPLIED·첫 StageState·outbox를 한 트랜잭션에 저장하고 상태를 돌려준다.
+     * 재측정 선택은 RESERVED(KEEP은 KEPT)로만 바꾸고 null을 돌려준다.
+     */
+    suspend fun selectLadder(
+        reservationId: Id,
+        choice: LadderChoice,
+    ): DomainResult<StageState?>
+
+    /** 예약 적용·이력 생성·snapshot 저장을 한 로컬 트랜잭션으로 처리한다. */
+    suspend fun prepareStart(request: StartRequest): DomainResult<RunStartSnapshot>
+
+    /** runId 기준으로 한 번만 저장한다. 이미 최종 상태면 아무것도 하지 않는다. */
+    suspend fun finalizeJudgement(
+        runId: RunId,
+        result: StageDecision,
+    ): DomainResult<Unit>
+}
