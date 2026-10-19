@@ -260,7 +260,7 @@ Epic: S15P31E104-82
 
 **Independent Test**: quickstart 2-7. 제조사에 맞는 절차가 보이고 "나중에"로 건너뛴 뒤 설정 "기록이 끊겨요"에서 다시 열리면 통과.
 
-- [ ] T126 [P] [US3] 배터리 안내 Compose UI 테스트를 쓴다: 일반 안내·설정 링크, 삼성 기기면 삼성 절전 예외 절차 추가, "나중에" 뒤 설정에서 재진입, `batteryGuideSeen` 저장 (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/battery/BatteryGuideTest.kt)
+- [x] T126 [P] [US3] 배터리 안내 Compose UI 테스트를 쓴다: 일반 안내·설정 링크, 삼성 기기면 삼성 절전 예외 절차 추가, "나중에" 뒤 설정에서 재진입, `batteryGuideSeen` 저장 (android/feature/foundation/src/androidTest/kotlin/com/learnrun/feature/foundation/battery/BatteryGuideTest.kt)
 - [ ] T127 [US3] 배터리 안내 화면을 만든다: 제조사 판별, 배터리 최적화 설정 화면 링크만 사용(직접 제외 요청 intent는 쓰지 않음), 건너뛰기, 권한 흐름 다음 단계로 연결 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/battery/BatteryGuideScreen.kt)
 - [ ] T128 [US3] 설정 "권한·기록 안정성" 그룹에 "기록이 끊겨요" 항목을 넣어 배터리 안내로 연결한다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/permission/PermissionSettingsSection.kt)
 

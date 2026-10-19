@@ -206,6 +206,22 @@ class AndroidPermissionStateProviderTest {
             assertEquals(PermissionAction.OpenAppSettings, provider.openSettings())
         }
 
+    // US3: 배터리 안내를 보거나 건너뛰면 본 것으로 저장하고, 새 provider(앱 재시작)도 이어받는다.
+    @Test
+    fun `배터리 안내를 마치면 batteryGuideSeen을 저장하고 더 할 action이 없다`() =
+        runTest {
+            grant(FINE, BACKGROUND, ACTIVITY, NOTIFICATION)
+            val provider = provider(backgroundScope)
+            assertEquals(PermissionAction.ShowBatteryGuide, provider.requestNext())
+
+            val state = provider.onActionResult(PermissionAction.ShowBatteryGuide)
+
+            assertTrue(state.batteryGuideSeen)
+            assertTrue(stored()!!.batteryGuideSeen)
+            assertEquals(null, provider.requestNext())
+            assertTrue(provider(backgroundScope).refresh().batteryGuideSeen)
+        }
+
     @Test
     fun `계정 DB가 잠겨 있어도 상태를 읽고 Flow로 보낸다`() =
         runTest {
