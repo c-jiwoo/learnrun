@@ -54,6 +54,9 @@ interface GoalChangeReservationDao {
         field: GoalChangeField,
     ): List<GoalChangeReservationEntity>
 
+    @Query("SELECT * FROM goal_change_reservations WHERE user_id = :userId AND status = 'PENDING' ORDER BY changed_at, id")
+    suspend fun listPending(userId: String): List<GoalChangeReservationEntity>
+
     @Query("SELECT * FROM goal_change_reservations WHERE user_id = :userId ORDER BY changed_at, id")
     fun observeAll(userId: String): Flow<List<GoalChangeReservationEntity>>
 }
@@ -74,6 +77,12 @@ interface ConsentRecordDao {
         userId: String,
         kind: ConsentKind,
     ): List<ConsentRecordEntity>
+
+    @Query("SELECT * FROM consent_records WHERE user_id = :userId ORDER BY agreed_at, server_received_at")
+    suspend fun listAll(userId: String): List<ConsentRecordEntity>
+
+    @Query("DELETE FROM consent_records WHERE id = :id")
+    suspend fun delete(id: String)
 
     @Query("SELECT * FROM consent_records WHERE user_id = :userId ORDER BY agreed_at, server_received_at")
     fun observeAll(userId: String): Flow<List<ConsentRecordEntity>>
