@@ -33,6 +33,9 @@ enum class SyncPhase {
 
     // 409 병합·422 수정·재로그인처럼 사용자나 다른 처리가 필요하다.
     ACTION_REQUIRED,
+
+    // 서버가 403 ACCOUNT_BLOCKED(차단·삭제 대기)로 거절했다. 다시 로그인하기 전까지 보내지 않는다.
+    ACCOUNT_BLOCKED,
 }
 
 /** 동기화 대기·지연 표시용 상태. */
