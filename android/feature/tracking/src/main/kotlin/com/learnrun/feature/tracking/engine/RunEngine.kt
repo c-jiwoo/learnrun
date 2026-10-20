@@ -56,6 +56,7 @@ import com.learnrun.core.domain.tracking.gap.LiveGapWindow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Duration
 import java.time.Instant
 import kotlin.math.exp
 
@@ -84,6 +85,12 @@ class RunEngine(
     phoneCadenceAvailable: Boolean = false,
     // 한국어 TTS를 쓸 수 없으면 true. 화면에 한 번 알린다.
     private val voiceUnavailable: () -> Boolean = { false },
+    // 자동 일시정지·재개 신호음(FR-029). 음성이 아니라 로그에 남기지 않는다.
+    private val pauseTone: () -> Unit = {},
+    // 일시정지 30분째 "달리기를 끝낼까요?" 알림(FR-032).
+    private val onPauseLong: () -> Unit = {},
+    // 재개·종료 때 30분 알림을 지운다.
+    private val onPauseLongDismiss: () -> Unit = {},
 ) {
     private var session = session
     private var state = session.state
@@ -132,6 +139,9 @@ class RunEngine(
     private var policyState = policy.decodeState(session.policyState, policyInput, context.start)
     private var decision: PolicyDecision = policy.onEvent(policyState, RunEvent.Started(context.runId))
     private var pendingFinish: FinishReason? = null
+
+    // advance()에서 자동 일시정지에 들어가거나 풀리면 true. 그 틱에 바로 중간 저장한다(수동 pause·resume과 같다).
+    private var autoPauseChanged = false
     private var finalTracking: Tracking? = null
 
     // 처음 종료를 시작한 사유. 재시도는 이 사유로 한다.
@@ -282,10 +292,11 @@ class RunEngine(
         advance(nowNanos)
         apply(policy.onTick(policyState, engineTick(nowNanos)))
         coachPace(nowNanos)
+        checkPauseTimeout(nowNanos)
         val sample = sampleAt(nowNanos)
         holder.emit(sample)
         publish(sample)
-        if (nowNanos - lastCheckpointNanos >= config.checkpointIntervalMs * NANOS_PER_MS) checkpoint(nowNanos)
+        if (autoPauseChanged || nowNanos - lastCheckpointNanos >= config.checkpointIntervalMs * NANOS_PER_MS) checkpoint(nowNanos)
         pendingFinish?.let { finish(it) }
     }
 
@@ -296,6 +307,7 @@ class RunEngine(
         advance(nowNanos)
         apply(policy.onTick(policyState, engineTick(nowNanos)))
         publish(sampleAt(nowNanos))
+        if (autoPauseChanged) checkpoint(nowNanos)
         pendingFinish?.let { finish(it) }
     }
 
@@ -313,16 +325,25 @@ class RunEngine(
         lastTickNanos = nowNanos
         elapsedMs += dt
         filter.tick(nowNanos)?.let { onSignalEvent(it) }
+        // 자동 일시정지 중에도 다시 움직이는지는 계속 본다(FR-029).
+        // 이 틱에 재개했으면 재개 시각부터 지금까지만 이동 시간에 넣었으니 dt를 또 더하거나 motion을 다시 부르지 않는다.
+        if (state == RunSessionState.PAUSED && pauseKind == PauseKind.AUTO) {
+            val resumedMs = watchAutoResume(nowNanos)
+            if (resumedMs != null) {
+                if (tracker.add(resumedMs)) reachGoal(nowNanos)
+                cadence.tick(nowNanos, wallAt(nowNanos), excluded = filter.signalLost)
+                return
+            }
+        }
         if (state != RunSessionState.RUNNING) {
             cadence.tick(nowNanos, wallAt(nowNanos), excluded = true)
             return
         }
         movingMs += dt
-        val speed = lastFix?.takeIf { nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }?.speedMps
-        val result = motion.update(nowNanos / NANOS_PER_MS, speed, latestSteps)
+        val result = motion.update(nowNanos / NANOS_PER_MS, freshSpeed(nowNanos), latestSteps)
         lastMotion = result
         when (val transition = result.transition) {
-            is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs * NANOS_PER_MS)
+            is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs * NANOS_PER_MS, nowNanos, dt)
             is MotionDetector.Transition.Resumed -> onMoving(transition.resumedAtMs * NANOS_PER_MS)
             null -> Unit
         }
@@ -346,12 +367,86 @@ class RunEngine(
 
     // ---------- 멈춤·신호 ----------
 
-    // 자동 일시정지 꺼짐 상태의 멈춤은 STOPPED_EXCLUDED 구간만 연다(FR-031). 연속 구간은 끝낸다(FR-038).
-    private fun onStopped(sinceNanos: Long) {
+    /**
+     * 멈춤 판정(T074). 자동 일시정지가 켜져 있으면 멈춘 시각부터 PAUSED(AUTO)로 바꿔 이동 시간을 그때부터 빼고 신호음을 낸다.
+     * 꺼져 있거나 측정이면(003은 설정과 관계없이 일시정지하지 않는다) STOPPED_EXCLUDED 구간만 연다(FR-031). 둘 다 연속 구간을 끝낸다(FR-038).
+     */
+    private fun onStopped(
+        sinceNanos: Long,
+        nowNanos: Long,
+        // 이 틱의 dt. movingMs에는 이미 더했지만 멈춤으로 판정됐으니 연속 구간에는 더하지 않는다.
+        tickMs: Long,
+    ) {
+        if (session.autoPauseEnabled && context.kind != RunKind.ASSESSMENT) {
+            val at = wallAt(sinceNanos)
+            val removedMs = (nowNanos - sinceNanos) / NANOS_PER_MS
+            movingMs = (movingMs - removedMs).coerceAtLeast(0)
+            // 멈춤 판정 동안 연속 구간에 더한 시간도 같이 뺀다. 안 빼면 maxContinuousMovingMs가 movingMs를 넘는다.
+            tracker.retract(removedMs - tickMs)
+            tracker.breakSegment()
+            state = RunSessionState.PAUSED
+            pauseKind = PauseKind.AUTO
+            pausedAt = at
+            pauses += Pause(at, null, PauseKind.AUTO)
+            autoPauseChanged = true
+            pauseTone()
+            emitAndDecide(RunEvent.Paused(PauseKind.AUTO))
+            return
+        }
         tracker.breakSegment()
         openSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(sinceNanos))
         emitAndDecide(RunEvent.StoppedExcludedStarted)
     }
+
+    /**
+     * 자동 일시정지 중 재개 판정. 다시 움직이기 시작한 시각에 일시정지를 닫고 그 뒤 이동 시간을 더한다.
+     * 재개했으면 더한 이동 시간(ms)을, 아니면 null을 돌려준다.
+     */
+    private fun watchAutoResume(nowNanos: Long): Long? {
+        val result = motion.update(nowNanos / NANOS_PER_MS, freshSpeed(nowNanos), latestSteps)
+        lastMotion = result
+        val resumed = result.transition as? MotionDetector.Transition.Resumed ?: return null
+        val atNanos = resumed.resumedAtMs * NANOS_PER_MS
+        closeOpenPause(wallAt(atNanos))
+        val resumedMs = ((nowNanos - atNanos) / NANOS_PER_MS).coerceAtLeast(0)
+        movingMs += resumedMs
+        state = RunSessionState.RUNNING
+        pauseKind = null
+        pausedAt = null
+        dismissPauseLong()
+        autoPauseChanged = true
+        pauseTone()
+        emitAndDecide(RunEvent.Resumed)
+        return resumedMs
+    }
+
+    // 30분 알림을 띄웠으면 지우고 다음 일시정지에서 다시 띄울 수 있게 한다.
+    private fun dismissPauseLong() {
+        if (!session.warnings.pauseLong) return
+        session = session.copy(warnings = session.warnings.copy(pauseLong = false))
+        onPauseLongDismiss()
+    }
+
+    /**
+     * 일시정지 방치(FR-032, T075). 30분이면 "달리기를 끝낼까요?" 알림을 한 번 띄우고, 60분이면 일시정지 시작을 끝으로 자동 종료한다.
+     * 화면이 꺼져 있어도 엔진 tick으로 판단한다.
+     */
+    private suspend fun checkPauseTimeout(nowNanos: Long) {
+        val since = pausedAt ?: return
+        if (state != RunSessionState.PAUSED) return
+        val pausedFor = Duration.between(since, wallAt(nowNanos)).toMillis()
+        if (pausedFor >= config.pauseAutoFinishMs) {
+            pendingFinish = FinishReason.PAUSE_TIMEOUT
+            return
+        }
+        if (pausedFor >= config.pauseLongNoticeMs && !session.warnings.pauseLong) {
+            session = session.copy(warnings = session.warnings.copy(pauseLong = true))
+            onPauseLong()
+            checkpoint(nowNanos)
+        }
+    }
+
+    private fun freshSpeed(nowNanos: Long): Double? = lastFix?.takeIf { nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }?.speedMps
 
     private fun onMoving(atNanos: Long) {
         closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(atNanos))
@@ -378,6 +473,8 @@ class RunEngine(
         if (state != RunSessionState.RUNNING) return
         val nowNanos = now()
         advance(nowNanos)
+        // 같은 틱에 advance()가 자동 일시정지를 걸었으면 그 일시정지를 그대로 두고 저장만 한다. Pause를 겹쳐 쌓지 않는다.
+        if (state != RunSessionState.RUNNING) return saveNow(nowNanos)
         val at = wallAt(nowNanos)
         state = RunSessionState.PAUSED
         pauseKind = kind
@@ -393,13 +490,21 @@ class RunEngine(
         if (state != RunSessionState.PAUSED) return
         val nowNanos = now()
         advance(nowNanos)
+        // 같은 틱에 advance()가 자동 재개했으면 Resumed를 또 내지 않고 저장만 한다.
+        if (state != RunSessionState.PAUSED) return saveNow(nowNanos)
         val at = wallAt(nowNanos)
         closeOpenPause(at)
         state = RunSessionState.RUNNING
         pauseKind = null
         pausedAt = null
+        dismissPauseLong()
         motion.reset()
         emitAndDecide(RunEvent.Resumed)
+        publish(sampleAt(nowNanos))
+        checkpoint(nowNanos)
+    }
+
+    private suspend fun saveNow(nowNanos: Long) {
         publish(sampleAt(nowNanos))
         checkpoint(nowNanos)
     }
@@ -422,6 +527,8 @@ class RunEngine(
         val nowNanos = now()
         advance(nowNanos)
         state = RunSessionState.FINISHING
+        // 끝난 달리기를 두고 끝낼지 묻는 알림이 남지 않게 한다.
+        if (session.warnings.pauseLong) onPauseLongDismiss()
         emit(RunEvent.Finishing(reason))
         publish(sampleAt(nowNanos))
         awaitVoiceStarted()
@@ -583,6 +690,7 @@ class RunEngine(
     // ---------- 저장 ----------
 
     private suspend fun checkpoint(nowNanos: Long) {
+        autoPauseChanged = false
         drain()
         val patch =
             TrackingPatch(

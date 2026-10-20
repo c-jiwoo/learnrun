@@ -18,6 +18,10 @@ class ContinuousMovingTracker(
     var currentMs: Long = 0
         private set
     private var maxMs = 0L
+
+    // 지금 구간 전까지의 최대. [retract]가 지금 구간을 줄일 때 최대를 되돌리는 기준이다.
+    private var maxBeforeSegment = 0L
+
     private var achieved = false
 
     val maxContinuousMovingMs: Long? get() = if (enabled) maxMs else null
@@ -35,9 +39,20 @@ class ContinuousMovingTracker(
         return false
     }
 
+    /**
+     * 지금 구간에서 [ms]를 거슬러 뺀다. 자동 일시정지가 멈춤 판정 동안 더한 이동 시간을 빼면 연속 구간에서도 같이 뺀다(FR-029·038).
+     * 이미 채운 목표([goalAchieved])는 되돌리지 않는다.
+     */
+    fun retract(ms: Long) {
+        if (!enabled || ms <= 0) return
+        currentMs = (currentMs - ms).coerceAtLeast(0)
+        maxMs = maxOf(maxBeforeSegment, currentMs)
+    }
+
     /** 지금 구간을 끝낸다. 다음 이동부터 새 구간을 센다. */
     fun breakSegment() {
         currentMs = 0
+        maxBeforeSegment = maxMs
     }
 
     /**
@@ -61,6 +76,8 @@ class ContinuousMovingTracker(
     ) {
         currentMs = current
         maxMs = max ?: 0
+        // 저장값만으로는 지금 구간 전의 최대를 알 수 없다. 최대가 지금 구간보다 크면 그건 앞 구간의 값이다.
+        maxBeforeSegment = if (maxMs > current) maxMs else 0
         achieved = goalAchieved == true
     }
 
