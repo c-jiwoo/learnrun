@@ -160,7 +160,7 @@ Epic: S15P31E104-111
 ### Implementation for User Story 4
 
 - [x] T063 [US4] `GoalInputValidator`에 WEIGHT 규칙과 `weightLossWarning`을 구현한다. 목표 체중과 기간은 각각 선택이다(FR-010, research R4) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidator.kt)
-- [ ] T064 [US4] `GoalProfileMapper`에 WEIGHT 변환을 더한다. 목표 체중·기간 중 있는 값만 `goal`에 넣고 현재 체중은 patch에 넣지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
+- [x] T064 [US4] `GoalProfileMapper`에 WEIGHT 변환을 더한다. 목표 체중·기간 중 있는 값만 `goal`에 넣고 현재 체중은 patch에 넣지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
 - [ ] T065 [US4] 서버 `GoalInputPolicy`에 같은 WEIGHT 규칙과 `currentWeightKg` 30~200kg·0.1kg 검사를 더한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
 - [ ] T066 [US4] `OnboardingRepositoryImpl.saveStep(GOAL)`에서 WEIGHT 입력이면 같은 Room 트랜잭션 안에서 011 `WeightRecordRepository.addManual(input, ONBOARDING)`을 호출한다(research R10) (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
 - [ ] T067 [US4] 체중 입력 화면을 만든다. 현재 체중(0.1kg)·목표 체중·기간(주), `HealthWeightReader.latest()` 기본값과 날짜, 30~200kg 밖이면 기본값 미사용, "무리한 목표일 수 있어요" 한 번 경고. 식단·칼로리 질문과 의료·영양 진단 문구를 넣지 않는다(FR-013) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/WeightGoalSection.kt)
