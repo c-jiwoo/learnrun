@@ -185,7 +185,7 @@ Epic: S15P31E104-111
 
 ### Tests for User Story 5
 
-- [ ] T069 [P] [US5] `GoalChangePlanner` 테스트를 쓴다: `StageState` 없으면 `ImmediatePatch`, 있으면 축은 `AXIS`+`GOAL` 같은 `effectiveOn`, 목표 값만이면 `GOAL`, RECORD 목표 기록을 비우면 목표 거리만 담은 `GOAL` 예약, 주간 빈도는 `WEEKLY_FREQUENCY`, 대기 예약 재변경 시 이전 취소, 현재 값으로 되돌리면 취소만, 월요일 변경은 다음 월요일, 시간대 경계 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalChangePlannerTest.kt)
+- [x] T069 [P] [US5] `GoalChangePlanner` 테스트를 쓴다: `StageState` 없으면 `ImmediatePatch`, 있으면 축은 `AXIS`+`GOAL` 같은 `effectiveOn`, 목표 값만이면 `GOAL`, RECORD 목표 기록을 비우면 목표 거리만 담은 `GOAL` 예약, 주간 빈도는 `WEEKLY_FREQUENCY`, 대기 예약 재변경 시 이전 취소, 현재 값으로 되돌리면 취소만, 월요일 변경은 다음 월요일, 시간대 경계 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalChangePlannerTest.kt)
 - [ ] T070 [P] [US5] Room in-memory 테스트를 쓴다: `GoalSettingsRepositoryImpl.apply`가 `patch`·`reserveChange`·`cancelChange`와 체중 입력이 있을 때의 `addManual(input, GOAL_CHANGE)`를 한 트랜잭션으로 처리하는지, 끝낸 달리기·XP 데이터를 건드리지 않는지 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImplTest.kt)
 - [ ] T071 [P] [US5] `RecordGoalSuggestion` 테스트를 쓴다: 마지막 유효 측정의 `estimatedTargetTimeMs`가 있고 측정 목표 거리가 입력 목표 거리와 같을 때만 추천, 측정 없음·거리 다름·값 null이면 추천 없음(spec Edge Case, research R9) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/RecordGoalSuggestionTest.kt)
 - [ ] T072 [P] [US5] 서버 테스트를 쓴다: stage 있는 계정의 `PATCH /me/profile {axis}`는 422 `RESERVATION_REQUIRED`, `POST /me/foundation:sync`의 범위 밖 목표 변경 예약은 422 `GoalValidationCode` (server/src/test/java/com/learnrun/onboarding/GoalChangeReservationPolicyTest.java)
