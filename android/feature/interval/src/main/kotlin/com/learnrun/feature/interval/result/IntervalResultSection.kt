@@ -127,6 +127,7 @@ private fun SegmentBar(
                     )
                 }
             }
+            // 판정 제외 구간에도 심박 비율을 보인다. 제외는 GPS·멈춤 때문이고 심박 분모는 구간 이동 시간이라 무관하다(data-model 3절).
             if (watch && interval.startedAt != null) {
                 heartRateText(interval.inHeartRateRangeRatio, heartRateFilling)?.let { text ->
                     Text(text = text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

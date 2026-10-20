@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.interval.ExcludedReason
 import com.learnrun.core.domain.interval.SegmentKind
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.Interval
@@ -146,6 +147,25 @@ class IntervalResultSectionTest {
         composeRule.onAllNodesWithText("심박 채우는 중").assertCountEquals(2)
         // 페이스 달성률은 먼저 보인다.
         composeRule.onNode(hasText(percent(record.intervals()[5].inRangeTimeRatio)) and inBar(5)).assertExists()
+    }
+
+    @Test
+    fun excludedSegmentStillShowsHeartRate() {
+        val record = IntervalSamples.heartRatePartial()
+        // 빠른 구간 2(index 3)가 GPS 끊김으로 판정 제외됐어도 심박 비율은 남는다.
+        val intervals =
+            record.intervals().map { interval ->
+                if (interval.index == 3) {
+                    interval.copy(inRangeTimeRatio = null, excluded = true, excludedReason = ExcludedReason.SIGNAL_LOST)
+                } else {
+                    interval
+                }
+            }
+        val heartRatio = requireNotNull(intervals[3].inHeartRateRangeRatio)
+        show(intervals, record.summary())
+
+        composeRule.onNode(hasText("판정 제외") and inBar(3)).assertExists()
+        composeRule.onNode(hasText("심박 ${percent(heartRatio)}") and inBar(3)).assertExists()
     }
 
     @Test
