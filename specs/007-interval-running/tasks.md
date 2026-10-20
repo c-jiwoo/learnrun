@@ -55,7 +55,7 @@ Epic: S15P31E104-136
 ### Tests for User Story 1
 
 - [x] T007 [P] [US1] `IntervalPlanner` 테스트: A는 기본 구성·빠른 목표 6:30~7:00·회복 null, B는 `WALK_RUN` 라벨 "달리기"/"걷기"·달리기 목표는 스테이지 범위 그대로, C는 빠른 152~171bpm·회복 114~133bpm, 빠른 쪽 180초/km 하한, `selectedKind≠INTERVAL`이면 `NOT_INTERVAL`, `mode=WATCH`면 `WATCH_ONLY_NOT_ALLOWED`, 같은 입력 같은 결과 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPlannerTest.kt)
-- [ ] T008 [P] [US1] `IntervalPlanSection` Compose UI 테스트: 첫 줄에 빠른 구간 횟수, 워밍업·쿨다운 길이, "빠르게 1분 + 천천히 2분 × 6"(B는 "달리기 1분 + 걷기 2분 × 6"), 회복 "천천히 또는 걷기", C는 구간별 bpm과 추정 표시, 버튼 없음 (android/feature/interval/src/androidTest/kotlin/com/learnrun/feature/interval/plan/IntervalPlanSectionTest.kt)
+- [x] T008 [P] [US1] `IntervalPlanSection` Compose UI 테스트: 첫 줄에 빠른 구간 횟수, 워밍업·쿨다운 길이, "빠르게 1분 + 천천히 2분 × 6"(B는 "달리기 1분 + 걷기 2분 × 6"), 회복 "천천히 또는 걷기", C는 구간별 bpm과 추정 표시, 버튼 없음 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/plan/IntervalPlanSectionTest.kt)
 - [ ] T009 [P] [US1] 시작 보충값 테스트: `IntervalPolicy.initialRecord`가 계획 `intervals` 14개(실제 값 null, 첫 구간 워밍업)와 `intervalSummary` 구성 정보(variant·source·stageTargetPace·심박 기준, 결과 값 null)를 돌려주고, `initialState`는 워밍업 ACTIVE·`currentIndex=0` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalInitialRecordTest.kt)
 - [x] T010 [P] [US1] 인터벌 선택 해제 테스트(FR-007): 기록 도전 기본 회차에서 선택 종류를 기록 유지 → 인터벌로 바꾸면 `build`가 구성을 만들고(`source=USER_SELECTED`), 다시 기록 도전으로 바꾸면 `NOT_INTERVAL`로 구성이 없으며, 인터벌 예정 회차(`source=PLACEMENT`)에서도 기록 도전이면 구성이 없음. 판단은 이번에 선택한 종류로만 한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalSelectionTest.kt)
 
