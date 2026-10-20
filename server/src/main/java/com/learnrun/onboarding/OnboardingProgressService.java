@@ -1,0 +1,135 @@
+package com.learnrun.onboarding;
+
+import com.learnrun.shared.error.ConflictException;
+import com.learnrun.shared.error.ErrorCodes;
+import com.learnrun.shared.error.ValidationException;
+import com.learnrun.shared.sync.MutationLedger;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Map;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.lang.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * {@code GET·PUT /me/onboarding}(002 contracts/onboarding-api.yaml).
+ *
+ * <ul>
+ *   <li>시작 전 계정은 lastSavedStep=null, revision=0 기본값이다. 처음 저장할 때 행을 만든다.
+ *   <li>baseRevision이 서버 revision과 다르면 409 REVISION_CONFLICT, 같은 mutationId는 MutationLedger가 처리한다.
+ *   <li>lastSavedStep 감소는 409 ONBOARDING_STEP_DECREASED, COMPLETED 이후 변경은 409
+ *       ONBOARDING_ALREADY_COMPLETED다.
+ *   <li>COMPLETED 저장 때 프로필 필수 값 검사(422 ONBOARDING_INCOMPLETE)는 US3 T054에서 더한다.
+ * </ul>
+ *
+ * <p>001 change log에는 온보딩 종류가 없어 기록하지 않는다. 다른 기기는 GET으로 복원한다(research R1).
+ */
+@Service
+@RequiredArgsConstructor
+public class OnboardingProgressService {
+  public static final String SCOPE = "onboarding:put";
+  public static final String STEP_DECREASED = "ONBOARDING_STEP_DECREASED";
+  public static final String ALREADY_COMPLETED = "ONBOARDING_ALREADY_COMPLETED";
+  private static final int WEEKLY_FREQUENCY_MIN = 2;
+  private static final int WEEKLY_FREQUENCY_MAX = 5;
+
+  private final OnboardingProgressRepository progresses;
+  private final MutationLedger ledger;
+  private final Clock clock;
+
+  @Transactional(readOnly = true)
+  public OnboardingProgressView get(UUID userId) {
+    return progresses
+        .findById(userId)
+        .map(OnboardingProgressView::of)
+        .orElseGet(() -> OnboardingProgressView.of(notStarted(userId)));
+  }
+
+  @Transactional
+  public OnboardingProgressView put(UUID userId, OnboardingProgressMutation mutation) {
+    validate(mutation);
+    return ledger
+        .execute(
+            userId,
+            mutation.mutationId(),
+            SCOPE,
+            mutation,
+            OnboardingProgressView.class,
+            () -> apply(userId, mutation))
+        .response();
+  }
+
+  private OnboardingProgressView apply(UUID userId, OnboardingProgressMutation mutation) {
+    OnboardingProgressEntity entity =
+        progresses.findById(userId).orElseGet(() -> notStarted(userId));
+    if (entity.getRevision() != mutation.baseRevision()) {
+      throw new ConflictException(
+          ErrorCodes.REVISION_CONFLICT,
+          "다른 기기에서 온보딩 진행 상태가 먼저 바뀌었어요.",
+          Map.of("revision", entity.getRevision()));
+    }
+    if (entity.isCompleted()) {
+      throw new ConflictException(ALREADY_COMPLETED, "온보딩을 이미 마쳤어요.");
+    }
+    OnboardingProgressFields fields = mutation.progress();
+    if (order(fields.lastSavedStep()) < order(entity.getLastSavedStep())) {
+      throw new ConflictException(
+          STEP_DECREASED,
+          "이미 저장한 단계보다 앞 단계로 되돌릴 수 없어요.",
+          Map.of("lastSavedStep", String.valueOf(entity.getLastSavedStep())));
+    }
+    entity.setLastSavedStep(fields.lastSavedStep());
+    entity.setStartedAt(fields.startedAt());
+    entity.setLastSavedAt(fields.lastSavedAt());
+    entity.setCompletedAt(fields.completedAt());
+    entity.setRunAnswerChoice(fields.runAnswerChoice());
+    entity.setRecommendedAxis(fields.recommendedAxis());
+    entity.setAxisKeptDefault(fields.axisKeptDefault());
+    entity.setRecommendedWeeklyFrequency(fields.recommendedWeeklyFrequency());
+    entity.setWeeklyFrequencyKeptDefault(fields.weeklyFrequencyKeptDefault());
+    entity.setReminderOutcome(fields.reminderOutcome());
+    entity.setRevision(entity.getRevision() + 1);
+    entity.setUpdatedAt(now());
+    return OnboardingProgressView.of(progresses.saveAndFlush(entity));
+  }
+
+  private void validate(OnboardingProgressMutation mutation) {
+    OnboardingProgressFields fields = mutation.progress();
+    if (mutation.mutationId() == null || mutation.baseRevision() == null || fields == null) {
+      throw new ValidationException("mutationId·baseRevision·progress가 필요해요.");
+    }
+    if (mutation.baseRevision() < 0) {
+      throw new ValidationException("baseRevision은 0 이상이에요.", Map.of("field", "baseRevision"));
+    }
+    if (fields.startedAt() == null) {
+      throw new ValidationException("startedAt이 필요해요.", Map.of("field", "progress.startedAt"));
+    }
+    boolean completed = fields.lastSavedStep() == OnboardingStep.COMPLETED;
+    if (completed != (fields.completedAt() != null)) {
+      throw new ValidationException(
+          "completedAt은 COMPLETED일 때만 넣어요.", Map.of("field", "progress.completedAt"));
+    }
+    Integer frequency = fields.recommendedWeeklyFrequency();
+    if (frequency != null
+        && (frequency < WEEKLY_FREQUENCY_MIN || frequency > WEEKLY_FREQUENCY_MAX)) {
+      throw new ValidationException(
+          "추천 주간 빈도는 2~5회예요.", Map.of("field", "progress.recommendedWeeklyFrequency"));
+    }
+  }
+
+  private OnboardingProgressEntity notStarted(UUID userId) {
+    Instant now = now();
+    return new OnboardingProgressEntity(userId, now, now);
+  }
+
+  private Instant now() {
+    return clock.instant().truncatedTo(ChronoUnit.MILLIS);
+  }
+
+  private static int order(@Nullable OnboardingStep step) {
+    return step == null ? -1 : step.ordinal();
+  }
+}
