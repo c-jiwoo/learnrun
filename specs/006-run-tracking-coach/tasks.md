@@ -229,7 +229,7 @@ Epic: S15P31E104-134
 - [ ] T086 [P] 현장 테스트 - 자동 일시정지·케이던스: 신호 대기 포함 도심 5km에서 대기마다 자동 일시정지, 신호 없는 5km에서 오작동 1회 이하, 동작 권한 허용 달리기 20회 중 19회 이상(95%) `cadenceValid=true` (specs/006-run-tracking-coach/field-test-results.md)
 - [ ] T087 [P] 현장 테스트 - 오디오: 음악 재생 중 안내 시 음악·메트로놈 낮아졌다 복귀, 통화 중 `Skipped(IN_CALL)`·기록 계속·통화 뒤 재개, 이어폰 없으면 스피커, 달리는 중 BT 이어폰 끊으면 스피커로 이어서·다시 연결하면 이어폰으로, 170SPM 10분 녹음으로 비트 간격 ±5ms (specs/006-run-tracking-coach/field-test-results.md)
 - [ ] T088 사용자 테스트: 같은 사용자가 음성 켬/끔으로 각각 달려 범위 안 시간 비율 비교, 켬이 더 높은지 확인 (specs/006-run-tracking-coach/field-test-results.md)
-- [ ] T089 [P] 출시 체크: Play Console 위치 foreground service 사용 신고(용도 설명·영상) 준비 항목 정리 (specs/006-run-tracking-coach/field-test-results.md)
+- [x] T089 [P] 출시 체크: Play Console 위치 foreground service 사용 신고(용도 설명·영상) 준비 항목 정리 (specs/006-run-tracking-coach/field-test-results.md)
 
 ---
 
