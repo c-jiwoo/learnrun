@@ -14,6 +14,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -22,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -35,11 +37,20 @@ import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
+import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.feature.assessment.AssessmentNavigation
+import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.assessment.assessmentGraph
+import com.learnrun.feature.assessment.locked.StageLockedContent
+import com.learnrun.feature.assessment.reselect.ReselectionRoute
+import com.learnrun.feature.assessment.reselect.ReselectionViewModel
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
+import kotlinx.coroutines.flow.flowOf
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
 object LearnRunRoutes {
@@ -82,7 +93,9 @@ object NavigationTestTags {
     const val BOTTOM_TAB = "bottom_tab_label"
     const val STAGE_LOCKED = "stage_locked"
     const val STAGE_HOME = "stage_home"
+    const val STAGE_RESELECT = "stage_reselect"
     const val RECORDS_HOME = "records_home"
+    const val RECORDS_REASSESS = "records_reassess"
     const val FRIENDS_HOME = "friends_home"
     const val PLACEHOLDER = "destination_placeholder"
 
@@ -94,6 +107,8 @@ object NavigationTestTags {
 // 가입·계정 화면은 Hilt 그래프가 필요해 MainActivity가 signupScreen·accountScreen으로 넘긴다.
 // permissionStateProvider: Hilt 그래프의 port. 없으면(화면 뼈대 테스트) 권한 화면 대신 자리 표시 화면을 그린다.
 // consentSettings: 설정 "개인정보·동의" 화면(US5). Hilt 없이 그리는 테스트는 넘기지 않아 자리 표시 화면이 된다.
+// assessment: 003 측정 결과·제안 저장소. 없으면(화면 뼈대 테스트) 측정 화면 대신 자리 표시 화면을 그린다.
+// stages: 001 스테이지 저장소. 003 재선택 안내가 사다리 예약을 읽는다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean,
@@ -105,6 +120,8 @@ fun LearnRunNavHost(
     signupScreen: @Composable (onFinished: (newAccount: Boolean) -> Unit) -> Unit = {},
     accountScreen: (@Composable (SettingsItem) -> Unit)? = null,
     consentSettings: (@Composable () -> Unit)? = null,
+    assessment: AssessmentRepository? = null,
+    stages: StageRepository? = null,
 ) {
     val tabs = visibleTopLevelDestinations(featureFlags)
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
@@ -138,18 +155,61 @@ fun LearnRunNavHost(
             }
             composable(LearnRunRoutes.STAGE) {
                 if (hasValidMeasurement) {
-                    DestinationPlaceholder(title = stringResource(R.string.stage_home_title), tag = NavigationTestTags.STAGE_HOME)
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        // 재측정 교체 예약이 목표 변경으로 취소됐으면 재선택 안내를 홈 위에 둔다(003 FR-020, US3 AS8).
+                        // 004 TodayRunPlan.reselectionRequired와 홈 slot이 생기면 그 값과 자리로 옮긴다.
+                        if (assessment != null && stages != null) {
+                            val reservationsFlow = remember(stages) { stages.observeReservations() }
+                            val reservations by reservationsFlow.collectAsState(initial = emptyList())
+                            if (ReselectionViewModel.reselectionRequired(reservations)) {
+                                ReselectionRoute(
+                                    viewModel = viewModel { ReselectionViewModel(assessment, stages) },
+                                    onProposal = { navController.navigate(AssessmentRoutes.recommend(it)) },
+                                    modifier = Modifier.padding(horizontal = 24.dp).testTag(NavigationTestTags.STAGE_RESELECT),
+                                )
+                            }
+                        }
+                        DestinationPlaceholder(
+                            title = stringResource(R.string.stage_home_title),
+                            tag = NavigationTestTags.STAGE_HOME,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 } else {
-                    LockedStageHome()
+                    // 측정 시작 버튼은 005 측정 모드 시작 화면으로 간다. 자유 달리기 진입점은 두지 않는다.
+                    // 측정은 끝났는데 체감 강도·시작 강도를 아직 고르지 않았으면 이어서 고르게 한다(003 FR-016).
+                    val pendingFlow = remember(assessment) { assessment?.observePending() ?: flowOf(null) }
+                    val pending by pendingFlow.collectAsState(initial = null)
+                    LockedStageHome(
+                        onStart = { navController.navigate(LearnRunRoutes.RUN_START) },
+                        onContinueSelection = pending?.let { next -> { navController.navigate(AssessmentRoutes.pending(next)) } },
+                    )
                 }
             }
             composable(LearnRunRoutes.RECORDS) {
-                DestinationPlaceholder(title = stringResource(R.string.records_home_title), tag = NavigationTestTags.RECORDS_HOME)
+                // 011이 나의 기록 화면을 붙이면 "실력 재기"는 011 화면에서 AssessmentRoutes.REASSESS로 보낸다(003 FR-018).
+                Column(modifier = Modifier.fillMaxSize()) {
+                    DestinationPlaceholder(
+                        title = stringResource(R.string.records_home_title),
+                        tag = NavigationTestTags.RECORDS_HOME,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LearnRunTextButton(
+                        text = stringResource(R.string.settings_item_measurement),
+                        onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
+                        modifier = Modifier.padding(24.dp).testTag(NavigationTestTags.RECORDS_REASSESS),
+                    )
+                }
             }
             composable(LearnRunRoutes.SETTINGS) {
                 SettingsScreen(
                     featureFlags = featureFlags,
-                    onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
+                    onItemClick = { item ->
+                        // "목표·달리기"의 "실력 재기"는 003 재측정 진입으로 간다(FR-018).
+                        navController.navigate(
+                            if (item == SettingsItem.MEASUREMENT) AssessmentRoutes.REASSESS else LearnRunRoutes.settingsItem(item),
+                        )
+                    },
                 )
             }
             if (featureFlags.friendsEnabled) {
@@ -190,7 +250,29 @@ fun LearnRunNavHost(
                 DestinationPlaceholder(title = stringResource(R.string.run_start_title))
             }
             // 003 측정 결과·사다리 제안·실력 재기.
-            assessmentGraph()
+            assessmentGraph(
+                repository = assessment,
+                navigation =
+                    AssessmentNavigation(
+                        toProposal = { reservationId ->
+                            navController.navigate(AssessmentRoutes.recommend(reservationId)) {
+                                popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
+                            }
+                        },
+                        // 실력 재기 진입(assessment/reassess)은 뒤로 가기에 남기지 않는다.
+                        toMeasurementStart = {
+                            navController.navigate(LearnRunRoutes.RUN_START) {
+                                popUpTo(AssessmentRoutes.REASSESS) { inclusive = true }
+                            }
+                        },
+                        onFinished = {
+                            navController.navigate(LearnRunRoutes.STAGE) {
+                                popUpTo(navController.graph.findStartDestination().id)
+                                launchSingleTop = true
+                            }
+                        },
+                    ),
+            )
             visibleSettingsItems(featureFlags).forEach { item ->
                 composable(LearnRunRoutes.settingsItem(item)) {
                     when {
@@ -270,18 +352,19 @@ private fun LearnRunBottomBar(
     }
 }
 
+// 004 스테이지 홈이 생기기 전 첫 유효 측정 전 화면. 잠금 문구와 측정 시작 버튼은 003 StageLockedContent다(FR-016).
 @Composable
-private fun LockedStageHome(modifier: Modifier = Modifier) {
+private fun LockedStageHome(
+    onStart: () -> Unit,
+    onContinueSelection: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp).testTag(NavigationTestTags.STAGE_LOCKED),
         verticalArrangement = Arrangement.spacedBy(12.dp, alignment = Alignment.CenterVertically),
     ) {
         Text(text = stringResource(R.string.stage_locked_title), style = MaterialTheme.typography.headlineSmall)
-        Text(
-            text = stringResource(R.string.stage_locked_message),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        StageLockedContent(onStart = onStart, onContinueSelection = onContinueSelection, modifier = Modifier.weight(1f))
     }
 }
 

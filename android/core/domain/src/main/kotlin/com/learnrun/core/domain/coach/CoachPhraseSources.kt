@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.coach
 
+import com.learnrun.core.domain.assessment.AssessmentPhrases
 import com.learnrun.core.domain.port.PhraseRegistry
 
 /*
@@ -11,7 +12,10 @@ import com.learnrun.core.domain.port.PhraseRegistry
  * phraseKey는 spec 접두어(tracking., pace., fatigue., interval., assessment. 등)를 붙여 전체에서 겹치지 않게 한다.
  */
 object CoachPhraseSources {
-    val ALL: List<PhraseSource> = listOf()
+    val ALL: List<PhraseSource> =
+        listOf(
+            AssessmentPhrases,
+        )
 
     fun registry(sources: List<PhraseSource> = ALL): PhraseRegistry =
         InMemoryPhraseRegistry().also { registry -> sources.forEach { it.registerTo(registry) } }

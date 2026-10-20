@@ -3,6 +3,7 @@ package com.learnrun.app
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import dagger.hilt.android.HiltAndroidApp
@@ -24,10 +25,15 @@ class LearnRunApplication :
     @Inject
     lateinit var connectivitySyncTrigger: ConnectivitySyncTrigger
 
+    // 003: 시작 강도·교체를 고르기 전에 축·목표가 바뀌면 같은 측정값으로 제안을 다시 만든다(FR-002).
+    @Inject
+    lateinit var pendingProposalRefresher: PendingProposalRefresher
+
     override fun onCreate() {
         super.onCreate()
         activityTracker.install(this)
         connectivitySyncTrigger.install()
+        pendingProposalRefresher.install()
     }
 
     override val workManagerConfiguration: Configuration
