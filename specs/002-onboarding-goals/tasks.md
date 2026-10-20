@@ -22,7 +22,7 @@ Epic: S15P31E104-111
 
 **Purpose**: 002 기능 모듈과 서버 패키지 생성. 저장소 전체 초기화는 001 Setup이 끝낸 상태다.
 
-- [ ] T001 `feature/onboarding` Android library 모듈을 만들고 `core:domain`·`core:designsystem` 의존성과 Hilt·Compose 플러그인을 설정한다 (android/feature/onboarding/build.gradle.kts)
+- [x] T001 `feature/onboarding` Android library 모듈을 만들고 `core:domain`·`core:designsystem` 의존성과 Hilt·Compose 플러그인을 설정한다 (android/feature/onboarding/build.gradle.kts)
 - [ ] T002 `:feature:onboarding`을 settings에 등록하고 `app` 모듈 의존성에 추가한다 (android/settings.gradle.kts, android/app/build.gradle.kts)
 - [ ] T003 [P] 서버 `com.learnrun.onboarding` 패키지와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/onboarding/, server/src/test/java/com/learnrun/onboarding/)
 
