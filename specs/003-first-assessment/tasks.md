@@ -44,7 +44,7 @@ Epic: S15P31E104-96
 - [x] T011 `AssessmentRepositoryImpl` 뼈대와 Hilt 바인딩을 만든다. 001 `StageRepository`·`RunRepository`를 주입받고 메서드는 각 Story에서 채운다 (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentDataModule.kt)
 - [x] T012 [P] `AssessmentNavGraph`에 `assessment/result/{runId}`, `assessment/recommend/{reservationId}`, `assessment/reassess` destination 자리를 만들고 001 `LearnRunNavHost.kt`에 graph를 등록한다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/AssessmentNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T013 [P] 서버 `foundation:sync`에서 측정 결과 참조 run이 같은 사용자의 `kind=ASSESSMENT`가 아니면 422 `ASSESSMENT_RUN_REQUIRED`인지 Testcontainers 테스트를 쓴다 (server/src/test/java/com/learnrun/assessment/MeasurementValidationPolicyTest.java)
-- [ ] T014 서버 `MeasurementValidationPolicy`를 만들어 001 `foundation:sync` 처리에서 측정 결과·사다리 예약 저장 전에 호출하고 `ASSESSMENT_RUN_REQUIRED` 검사를 구현한다. 나머지 코드는 각 Story에서 더한다 (server/src/main/java/com/learnrun/assessment/MeasurementValidationPolicy.java)
+- [x] T014 서버 `MeasurementValidationPolicy`를 만들어 001 `foundation:sync` 처리에서 측정 결과·사다리 예약 저장 전에 호출하고 `ASSESSMENT_RUN_REQUIRED` 검사를 구현한다. 나머지 코드는 각 Story에서 더한다 (server/src/main/java/com/learnrun/assessment/MeasurementValidationPolicy.java)
 
 **Checkpoint**: 규칙 구현과 golden 테스트를 붙일 모델·fixture·저장 진입점이 준비됐다
 
