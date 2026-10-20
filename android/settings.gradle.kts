@@ -28,4 +28,5 @@ include(
     ":feature:assessment",
     ":feature:interval",
     ":feature:prerun",
+    ":feature:stage",
 )

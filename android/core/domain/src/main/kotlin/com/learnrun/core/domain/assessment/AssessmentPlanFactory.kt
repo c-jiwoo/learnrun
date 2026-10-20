@@ -28,6 +28,7 @@ object AssessmentPlanFactory {
         stage: StageState?,
     ): DomainResult<AssessmentPlan> {
         val axis = profile.axis ?: return validationFailure(ValidationCodes.REQUIRED, "axis")
+        if (axis == Axis.WEIGHT) return validationFailure(ValidationCodes.NOT_ALLOWED, "axis")
         val experience = profile.experience ?: return validationFailure(ValidationCodes.REQUIRED, "experience")
         if (axis == Axis.RECORD && profile.targetDistanceMeters == null) {
             return validationFailure(ValidationCodes.REQUIRED, "targetDistanceMeters")

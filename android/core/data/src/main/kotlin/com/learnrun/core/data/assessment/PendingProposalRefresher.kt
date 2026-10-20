@@ -11,6 +11,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.map
+import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
@@ -61,6 +62,12 @@ class PendingProposalRefresher(
                 val pending =
                     reservations.lastOrNull { it.status == LadderReservationStatus.AWAITING_SELECTION }
                         ?: return@transact DomainResult.Success(null)
+                if (axis == Axis.WEIGHT) {
+                    return@transact ReservationPolicy.onProposalOutdated(reservations, pending.id).map { cancelled ->
+                        saveFoundationRows(db, outbox, userId, cancelled.id, listOf(cancelled))
+                        null
+                    }
+                }
                 if (rule.checkReservation(pending, axis, goal, current.targetDistanceMeters) == ReservationCheck.Keep) {
                     return@transact DomainResult.Success(null)
                 }
