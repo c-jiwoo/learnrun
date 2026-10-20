@@ -67,6 +67,9 @@ public class FoundationPayloadValidator {
   }
 
   private void checkStage(String path, StageState s, List<String> issues) {
+    if (s.axis() == Axis.WEIGHT) {
+      issues.add(path + ".axis must be a running stage axis");
+    }
     if (s.currentStageNumber() < 1) {
       issues.add(path + ".currentStageNumber must be >= 1");
     }
@@ -88,6 +91,9 @@ public class FoundationPayloadValidator {
     }
     if (s.challengeGoal() != null && s.challengeGoal().axis() != s.axis()) {
       issues.add(path + ".challengeGoal.axis must equal axis");
+    }
+    if (s.firstStageGoal().axis() != s.axis()) {
+      issues.add(path + ".firstStageGoal.axis must equal axis");
     }
   }
 
@@ -179,12 +185,24 @@ public class FoundationPayloadValidator {
   }
 
   private void checkReservation(String path, LadderReservation r, List<String> issues) {
+    if (r.axis() == Axis.WEIGHT) {
+      issues.add(path + ".axis must be a running stage axis");
+    }
     if (r.goal() != null) {
       checkGoal(path + ".goal", r.goal(), issues);
+      if (r.goal().axis() != r.axis()) {
+        issues.add(path + ".goal.axis must equal axis");
+      }
     }
     checkGoal(path + ".recommendedFirstGoal", r.recommendedFirstGoal(), issues);
+    if (r.recommendedFirstGoal().axis() != r.axis()) {
+      issues.add(path + ".recommendedFirstGoal.axis must equal axis");
+    }
     if (r.selectedFirstGoal() != null) {
       checkGoal(path + ".selectedFirstGoal", r.selectedFirstGoal(), issues);
+      if (r.selectedFirstGoal().axis() != r.axis()) {
+        issues.add(path + ".selectedFirstGoal.axis must equal axis");
+      }
     }
     checkPace(path + ".recommendedPace", r.recommendedPace(), issues);
     if (r.startStageNumber() != null && r.startStageNumber() < 1) {
@@ -196,6 +214,9 @@ public class FoundationPayloadValidator {
   }
 
   private void checkHistory(String path, LadderHistory h, List<String> issues) {
+    if (h.newAxis() == Axis.WEIGHT) {
+      issues.add(path + ".newAxis must be a running stage axis");
+    }
     if (h.previousLastStageNumber() < 1) {
       issues.add(path + ".previousLastStageNumber must be >= 1");
     }
@@ -204,6 +225,9 @@ public class FoundationPayloadValidator {
     }
     checkMonday(path + ".appliedWeek", h.appliedWeek(), issues);
     checkGoal(path + ".newGoal", h.newGoal(), issues);
+    if (h.newGoal().axis() != h.newAxis()) {
+      issues.add(path + ".newGoal.axis must equal newAxis");
+    }
   }
 
   private void checkGoal(String path, Goal goal, List<String> issues) {

@@ -1,3 +1,5 @@
+Epic: S15P31E104-139
+
 # Tasks: 달리기 전 준비 — 체크인·GPS·날씨
 
 **Input**: `specs/005-pre-run-checkin/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
@@ -21,16 +23,16 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-141)
 
 **Purpose**: 005 기능 모듈과 서버 패키지 자리를 만든다. 저장소 전체 초기화는 001이 끝냈다는 전제다.
 
-- [ ] T001 `android/feature/prerun` 모듈을 만들고 `android/settings.gradle.kts`에 등록한다. `core:domain`·`core:data`·`core:designsystem` 의존성을 001 convention plugin으로 붙이고 다른 feature 모듈에는 의존하지 않는다(004·003·007 화면 조각은 app 모듈이 slot으로 넣는다) (android/feature/prerun/build.gradle.kts, android/settings.gradle.kts)
-- [ ] T002 [P] 서버 `weather` 패키지 뼈대와 `learnrun.weather.kma.*` 설정 키(서비스 키는 환경 변수)를 만든다 (server/src/main/java/com/learnrun/weather/, server/src/main/resources/application.yaml)
+- [x] T001 `android/feature/prerun` 모듈을 만들고 `android/settings.gradle.kts`에 등록한다. `core:domain`·`core:data`·`core:designsystem` 의존성을 001 convention plugin으로 붙이고 다른 feature 모듈에는 의존하지 않는다(004·003·007 화면 조각은 app 모듈이 slot으로 넣는다) (android/feature/prerun/build.gradle.kts, android/settings.gradle.kts)
+- [x] T002 [P] 서버 `weather` 패키지 뼈대와 `learnrun.weather.kma.*` 설정 키(서비스 키는 환경 변수)를 만든다 (server/src/main/java/com/learnrun/weather/, server/src/main/resources/application.yaml)
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-143)
 
 **Purpose**: 모든 User Story가 기다리는 초안 값, 모델, 준비 상태 저장소, 화면 뼈대와 slot, 다른 spec의 fake
 
@@ -52,7 +54,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 오늘의 달리기를 확인하고 체크인한다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 오늘의 달리기를 확인하고 체크인한다 (Priority: P1) 🎯 MVP (S15P31E104-145)
 
 **Goal**: 시작 화면에서 오늘의 달리기 종류·목표·페이스·이번 주 몇 번째인지 보여 주고, 종류·단계를 고르고(인터벌이면 007 구역을 펼치고), 통증·피로도 체크인을 받아 006 시작 요청에 넣는다. 측정 모드는 체크인 없이 003 안내 카드를 위에 둔다.
 
@@ -82,23 +84,23 @@
 
 ---
 
-## Phase 4: User Story 2 - 워치를 찰지, 휴대폰을 어디에 둘지 고른다 (Priority: P1)
+## Phase 4: User Story 2 - 워치를 찰지, 휴대폰을 어디에 둘지 고른다 (Priority: P1) (S15P31E104-147)
 
 **Goal**: 워치 상태에 따라 달리기 방식을 고르고, 휴대폰만이면 휴대폰 위치를 받는다. 지난 값은 접힌 한 줄로 보여 주고, 인터벌·측정·워치 상태 때문에 기본값을 못 쓰거나 기본값이 없으면 펼친다. 워치만이면 GPS 대기 없이 004 교체가 반영된 목표를 워치로 넘긴다.
 
-**Independent Test**: 워치 없이 휴대폰 위치를 고르고 출발한 뒤 다음 시작 화면에 같은 값이 미리 선택되어 있고 시작 요청에 휴대폰 위치가 있으면 통과. 워치 연결 fake로 "휴대폰+워치"를 고르면 휴대폰 위치 단계가 사라지고 요청 방식이 `PHONE_WATCH`면 통과
+**Independent Test**: `defaultPhonePosition == null`인 PHONE 사용자는 위치를 고르기 전까지 시작 버튼이 비활성화되고, 주머니·암밴드·손 중 하나를 고르면 다른 시작 조건을 만족했을 때 활성화되는지 확인한다. 선택 후 출발하면 시작 요청에 같은 위치가 있고 다음 시작 화면에도 기본값으로 복원되면 통과. 워치 연결 fake로 "휴대폰+워치"를 고르면 휴대폰 위치 단계가 사라지고 요청 방식이 `PHONE_WATCH`면 통과
 
 ### Tests for User Story 2
 
-- [ ] T028 [P] [US2] `RunModePolicy` 테스트: 워치 미연결이면 PHONE 고정, `NO_PERMISSION`·`DISCONNECTED`면 워치 방식 두 개 잠금, 인터벌이면 WATCH 잠금, 측정이면 WATCH 잠금, 기본값 WATCH가 잠기거나 `defaultPhonePosition == null`(처음 사용자)이면 펼친 상태(FR-011, FR-015, research §7) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/RunModePolicyTest.kt)
-- [ ] T029 [P] [US2] Compose UI test: 처음 사용자는 주머니·암밴드·손이 기본 선택 없이 펼쳐지고 케이던스 안내가 보임, 지난 값은 "휴대폰만 · 암밴드 · 자동 일시정지 켜짐" 한 줄, 휴대폰+워치면 위치를 묻지 않고 "케이던스와 심박은 워치로 재요", 잠긴 방식은 이유와 설정 이동(US2-1·2·4·5·7·8·9) (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/RunModeSectionTest.kt)
-- [ ] T030 [P] [US2] `SendToWatch` 테스트: 워치만이면 004 `prepareStart(mode = WATCH)`를 부르고 RESERVED 재측정 교체가 적용된 snapshot의 단계·목표를 `WatchPrepSender`로 보냄, `prepareStart` 오류면 보내지 않고 draft 유지, 휴대폰 GPS·위치 권한으로 막지 않음, 성공 때만 프로필 기본값 갱신(US2-6, FR-016) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/SendToWatchTest.kt)
+- [ ] T028 [P] [US2] 휴대폰 위치 규칙 단위 테스트: `RunModePolicy`는 워치 미연결이면 PHONE 고정, `NO_PERMISSION`·`DISCONNECTED`면 워치 방식 두 개 잠금, 인터벌·측정이면 WATCH 잠금, 기본값 WATCH가 잠기거나 유효 방식이 PHONE인데 profile 기본값과 draft의 `phonePosition`이 모두 null이면 펼치고 임의 위치를 선택하지 않는다. `PreRunStartRequestFactory`는 PHONE + null 요청을 거부하고 POCKET·ARMBAND·HAND 중 선택한 값은 그대로 요청에 넣는다(FR-011, FR-012, FR-015, SC-003, research §7) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/RunModePolicyTest.kt, android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactoryTest.kt)
+- [ ] T029 [P] [US2] Compose UI test: `defaultPhonePosition == null`인 처음 사용자는 주머니·암밴드·손이 기본 선택 없이 펼쳐지고 케이던스 안내와 비활성화된 시작 버튼이 보이며, 위치 하나를 고르면 draft에 연결되고 다른 시작 조건을 만족했을 때 버튼이 활성화된다. 지난 값은 "휴대폰만 · 암밴드 · 자동 일시정지 켜짐" 한 줄, 휴대폰+워치면 위치를 묻지 않고 "케이던스와 심박은 워치로 재요", 잠긴 방식은 이유와 설정 이동을 확인한다(US2-1·2·4·5·7·8·9, FR-012) (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/RunModeSectionTest.kt)
+- [ ] T030 [P] [US2] 시작·워치 전달 결과 테스트: PHONE 출발 성공 뒤에만 선택한 `phonePosition`을 `ProfileRepository.patch`로 기본값에 저장하고 요청 실패·취소 때는 저장하지 않는다. 워치만이면 004 `prepareStart(mode = WATCH)`를 부르고 RESERVED 재측정 교체가 적용된 snapshot의 단계·목표를 `WatchPrepSender`로 보내며, `prepareStart` 오류면 보내지 않고 draft를 유지하고 휴대폰 GPS·위치 권한으로 막지 않으며 전달 성공 때만 프로필 기본값을 갱신한다(US2-3·6, FR-013, FR-016) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/StartRunPhonePositionDefaultTest.kt, android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/SendToWatchTest.kt)
 
 ### Implementation for User Story 2
 
 - [ ] T031 [US2] `RunModePolicy`로 선택지·잠금 이유·접힘/펼침을 계산한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/RunModePolicy.kt)
-- [ ] T032 [US2] `RunModeSummary` 섹션(접힌 한 줄, 펼친 방식 선택, 휴대폰 위치 3개, 케이던스 안내, 잠금 이유)을 만들고 013 `WatchStatusProvider` 상태를 연결한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/RunModeSummary.kt)
-- [ ] T033 [US2] 시작 요청에 `mode`·`phonePosition`(PHONE일 때만)을 넣고, 출발에 성공했을 때(워치만은 전달에 성공했을 때) `ProfileRepository.patch`로 `defaultRunMode`·`defaultPhonePosition`을 바꾼다. 취소한 준비는 기본값을 바꾸지 않는다(US2-3, FR-013, FR-014, research §6) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/StartRun.kt)
+- [ ] T032 [US2] `RunModeSummary` 섹션(접힌 한 줄, 펼친 방식 선택, 휴대폰 위치 3개, 케이던스 안내, 잠금 이유)을 만들고 013 `WatchStatusProvider` 상태를 연결한다. 유효 방식이 PHONE이고 저장된 기본값이 null이면 위치를 미선택 상태로 보여 주며, POCKET·ARMBAND·HAND 선택을 draft의 `phonePosition` 변경으로 연결한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/RunModeSummary.kt)
+- [ ] T033 [US2] 시작 요청에 `mode`·`phonePosition`(PHONE일 때만)을 넣고 PHONE + null이면 `PreRunStartRequestFactory`에서 요청 생성을 거부한다. `RunSessionController.start`가 성공한 뒤에만 `ProfileRepository.patch`로 `defaultRunMode`·선택한 `defaultPhonePosition`을 저장하고, 요청 실패·취소한 준비는 기본값을 바꾸지 않는다. 워치만은 전달 성공 뒤 기본값을 저장한다(US2-3, FR-012~014, SC-003, research §6) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/StartRun.kt)
 - [ ] T034 [US2] `SendToWatch` use case: 워치만이면 시작 버튼 대신 "워치로 보내기"를 두고, `PreRunStartRequestFactory`로 만든 요청으로 004 `StageRepository.prepareStart(mode = WATCH)`를 불러 교체가 적용된 snapshot을 받은 뒤 요청·snapshot·`localDate`를 013 `WatchPrepSender.send`로 넘기고 "워치에서 시작해 주세요"를 보여 준다(US2-6, FR-016, research §8) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/SendToWatch.kt)
 - [ ] T035 [US2] 시작 화면에서 인터벌로 바꿨는데 방식이 워치만이면 방식 섹션을 펼치고 "휴대폰+워치"로 바꾸라고 안내한다(Edge Cases) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunViewModel.kt)
 
@@ -106,7 +108,7 @@
 
 ---
 
-## Phase 5: User Story 3 - GPS가 잡힌 뒤에 출발한다 (Priority: P1)
+## Phase 5: User Story 3 - GPS가 잡힌 뒤에 출발한다 (Priority: P1) (S15P31E104-149)
 
 **Goal**: 위치 정확도 20m 안의 최신 fix가 들어올 때까지 시작 버튼을 잠그고, 잡히면 자동으로 켠다. 권한이 없거나 위치 서비스가 꺼져 있으면 시작 버튼 자리에 권한 카드를 둔다. 화면을 벗어나면 GPS 요청을 멈춘다.
 
@@ -116,14 +118,14 @@
 
 - [ ] T036 [P] [US3] `GpsReadinessEvaluator` 테스트: 25m → 18m(나이 1초) SEARCHING → READY, 18m·나이 30초는 SEARCHING, READY 뒤 30m 8초 유지·12초 SEARCHING, 60초 못 잡으면 SLOW, 권한 NONE·위치 서비스 꺼짐 상태, 권한 획득·위치 서비스 켜짐 때 60초 타이머 재시작(FR-017, FR-018, FR-020, research §1) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/GpsReadinessEvaluatorTest.kt)
 - [ ] T037 [P] [US3] `GpsFixMonitor` 테스트: STARTED일 때만 구독, ON_STOP이면 FakeLocationSource 구독 0, 출발 때는 006 요청 등록 ack를 받은 뒤 해제, 워치만이면 구독하지 않음(FR-022) (android/core/data/src/test/kotlin/com/learnrun/core/data/prerun/location/GpsFixMonitorTest.kt)
-- [ ] T038 [P] [US3] READY가 아닌 상태에서는 PHONE·PHONE_WATCH 시작 요청을 만들 수 없고 `primaryAction.Start(enabled = false)`인지 검사한다(SC-002) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/StartGateTest.kt)
+- [ ] T038 [P] [US3] 시작 게이트 테스트: GPS가 READY가 아니면 PHONE·PHONE_WATCH 시작 요청을 만들 수 없고 `primaryAction.Start(enabled = false)`다. GPS가 READY여도 유효 방식이 PHONE이고 `phonePosition == null`이면 비활성화되며, 위치를 선택하고 나머지 조건을 만족해야 활성화된다(SC-002, SC-003, data-model §4) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/StartGateTest.kt)
 - [ ] T039 [P] [US3] Compose UI test: "GPS를 찾는 중이에요" → fix 주입 → "잡혔어요"·버튼 활성·첫 구간 튐 안내 한 번, 60초 뒤 "하늘이 보이는 곳으로 나가 보세요", 권한 NONE·위치 서비스 꺼짐이면 권한 카드(스테이지·측정 모드 모두)(US3-1~5, SC-005) (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/GpsStartBarTest.kt)
 
 ### Implementation for User Story 3
 
 - [ ] T040 [P] [US3] `LocationServiceStatusProvider`를 `LocationManagerCompat.isLocationEnabled`와 `PROVIDERS_CHANGED_ACTION`으로 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/location/LocationServiceStatusProvider.kt)
 - [ ] T041 [US3] `GpsReadinessEvaluator`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/GpsReadinessEvaluator.kt)
-- [ ] T042 [US3] `GpsFixMonitor`를 006 `FusedLocationSource`(core/data, 1초 고정밀) 위에 `repeatOnLifecycle(STARTED)`로 구현하고 `ObservePreRunState.gps`와 `primaryAction` 규칙에 연결한다. 005 전용 위치 소스는 만들지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/location/GpsFixMonitor.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunState.kt)
+- [ ] T042 [US3] `GpsFixMonitor`를 006 `FusedLocationSource`(core/data, 1초 고정밀) 위에 `repeatOnLifecycle(STARTED)`로 구현하고 `ObservePreRunState.gps`와 `primaryAction` 규칙에 연결한다. `primaryAction.Start`는 GPS·체크인·방식 잠금 조건과 함께 PHONE의 `phonePosition` 필수 조건을 적용하며, 005 전용 위치 소스는 만들지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/location/GpsFixMonitor.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunState.kt)
 - [ ] T043 [US3] `GpsStartBar`(상태 문구, 시작 버튼, 첫 구간 튐 안내 한 번·`gpsJumpNoticeShownAt` 저장)를 만들고 시작 요청에 `lastFix`를 넣는다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/GpsStartBar.kt)
 - [ ] T044 [US3] `LocationPermissionCard`: 001 `PermissionStateProvider.requestNext()`/`openSettings()`, 위치 서비스 꺼짐이면 `Settings.ACTION_LOCATION_SOURCE_SETTINGS`, 돌아오면 GPS 재탐색. 화면 밖 다른 기능은 막지 않는다(FR-021) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/LocationPermissionCard.kt)
 
@@ -131,7 +133,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 오늘 바람을 미리 안다 (Priority: P2)
+## Phase 6: User Story 4 - 오늘 바람을 미리 안다 (Priority: P2) (S15P31E104-150)
 
 **Goal**: 서버가 기상청 초단기예보를 대신 받아 지금부터 3시간 풍속·풍향을 보여 주고, 강풍이면 한 번 안내한다. 받은 값은 달리기 기록에 넘기고, 실패해도 시작은 막지 않는다.
 
@@ -160,7 +162,7 @@
 
 ---
 
-## Phase 7: User Story 5 - 자동 일시정지를 켜고 끈다 (Priority: P3)
+## Phase 7: User Story 5 - 자동 일시정지를 켜고 끈다 (Priority: P3) (S15P31E104-151)
 
 **Goal**: 설정 화면과 시작 화면에서 같은 001 프로필 값으로 자동 일시정지를 켜고 끄며, 시작 화면에서 바꾼 값을 이번 달리기 시작 조건(`autoPause`)과 프로필에 바로 반영한다.
 
@@ -179,7 +181,7 @@
 
 ---
 
-## Phase 8: Polish & Cross-Cutting Concerns
+## Phase 8: Polish & Cross-Cutting Concerns (S15P31E104-152)
 
 **Purpose**: 다른 spec 실제 연동 확인, 저장 결과 검증, quickstart 확인
 

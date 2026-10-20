@@ -44,7 +44,8 @@ null → EXPERIENCE → RUN_ANSWER → GOAL → WEEKLY_FREQUENCY → REMINDER �
 - 각 전이는 해당 단계 값의 프로필 반영과 같은 Room 트랜잭션에서 일어나고 outbox를 하나 추가한다.
 - 뒤로 가서 앞 단계를 다시 저장해도 `lastSavedStep`은 줄이지 않는다. 바뀐 값만 프로필에 다시 쓴다.
 - 재진입 화면 = `lastSavedStep`의 다음 단계. `COMPLETED`면 온보딩을 다시 보여 주지 않는다(SC-006).
-- `COMPLETED`로 가려면 프로필에 `experience`, `continuousRunAnswerMinutes`, `axis`, `weeklyFrequency`가 있고, RECORD면 `targetDistanceMeters`, WEIGHT면 `currentWeightKg`가 있어야 한다(FR-024, SC-002). 서버도 같은 조건을 검사한다.
+- 경험을 다시 저장해 기존 맞춤 질문 답이 새 경험에서 허용되지 않으면(`UNKNOWN`은 NEW만) `runAnswerChoice`와 프로필 `continuousRunAnswerMinutes`를 함께 비운다. `lastSavedStep`은 줄이지 않고, 재진입 화면은 맞춤 질문이다.
+- `COMPLETED`로 가려면 프로필에 `experience`, `continuousRunAnswerMinutes`, 달리기 스테이지 축(DURATION·DISTANCE·RECORD), `weeklyFrequency`가 있고, RECORD면 `targetDistanceMeters`가 있어야 한다(FR-024, SC-002). WEIGHT 프로필로는 후속 연결 설계 전까지 완료할 수 없다(422 `GOAL_AXIS_UNAVAILABLE`). 서버도 같은 조건을 검사한다.
 - `COMPLETED`는 되돌리지 않는다. 이후 변경은 설정 화면(§3)으로만 한다.
 
 ## 3. 목표·주간 빈도 변경 — 001 GoalChangeReservation(001 §3) 사용
@@ -78,5 +79,5 @@ null → EXPERIENCE → RUN_ANSWER → GOAL → WEEKLY_FREQUENCY → REMINDER �
 | --- | --- | --- |
 | 프로필 값 | `user_profiles`(001) | `user_profiles`(001) |
 | 목표 변경 예약 | `goal_change_reservations`(001) | `goal_change_reservations`(001) |
-| 온보딩 진행 상태 | `onboarding_progress` | `onboarding_progress`(`V002_1__onboarding_progress.sql`) |
+| 온보딩 진행 상태 | `onboarding_progress` | `onboarding_progress`(`V21__onboarding_progress.sql`) |
 | 화면 입력 중 임시 값 | ViewModel `SavedStateHandle` | 없음 |

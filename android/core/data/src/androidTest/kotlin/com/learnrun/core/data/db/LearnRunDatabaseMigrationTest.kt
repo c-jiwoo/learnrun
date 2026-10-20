@@ -11,7 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * T133: Room migration 테스트 틀. 지금은 계약 1.1.0을 담은 schema 1뿐이다(data-model 머리말).
+ * T133: Room migration 테스트. schema 1은 계약 1.1.0, schema 2는 002 onboarding_progress 추가다.
  * schemas/의 export JSON으로 옛 version DB를 만들고, 앱이 쓰는 builder로 다시 열어 Room schema 검증을 통과하는지 본다.
  *
  * version을 올릴 때:
@@ -55,16 +55,29 @@ class LearnRunDatabaseMigrationTest {
         }
     }
 
-    // version 2를 만들면 주석을 풀고 채운다.
-    // @Test
-    // fun migrate1To2() {
-    //     helper.createDatabase(DB_NAME, 1).use { db ->
-    //         // schema 1 기준으로 users·runs·outbox 행을 넣는다.
-    //     }
-    //     helper.runMigrationsAndValidate(DB_NAME, 2, true, MIGRATION_1_2).use { db ->
-    //         // 넣은 행과 새 열 기본값을 확인한다.
-    //     }
-    // }
+    @Test
+    fun migrate1To2KeepsRowsAndAddsOnboardingProgress() {
+        helper.createDatabase(DB_NAME, 1).use { db ->
+            db.execSQL(
+                "INSERT INTO outbox (mutation_id, user_id, entity_id, kind, section, base_revision, local_revision, payload, " +
+                    "state, attempts) VALUES ('m-1', 'u-1', 'u-1', 'PROFILE', 'patch', 0, 0, '{}', 'PENDING', 0)",
+            )
+        }
+
+        // 002: onboarding_progress 표만 늘어난다(AutoMigration). 기존 outbox 행은 그대로다.
+        helper.runMigrationsAndValidate(DB_NAME, 2, true, *MIGRATIONS).use { db ->
+            db.query("SELECT payload FROM outbox WHERE mutation_id = 'm-1'").use { cursor ->
+                assertEquals(1, cursor.count)
+            }
+            db.execSQL(
+                "INSERT INTO onboarding_progress (user_id, last_saved_step, started_at) VALUES ('u-1', 'EXPERIENCE', 1793588400000)",
+            )
+            db.query("SELECT last_saved_step FROM onboarding_progress WHERE user_id = 'u-1'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("EXPERIENCE", cursor.getString(0))
+            }
+        }
+    }
 
     private companion object {
         const val DB_NAME = "migration-test.db"

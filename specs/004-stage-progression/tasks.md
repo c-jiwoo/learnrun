@@ -1,3 +1,5 @@
+Epic: S15P31E104-122
+
 # Tasks: 스테이지 진행과 달리기 선택
 
 **Input**: `specs/004-stage-progression/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
@@ -21,33 +23,34 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-123)
 
 **Purpose**: 004 기능 모듈과 서버 패키지 자리를 만든다. 저장소 전체 초기화는 001이 끝냈다는 전제다.
 
-- [ ] T001 `android/feature/stage` 모듈을 만들고 `android/settings.gradle.kts`에 등록한다. `core:domain`·`core:data`·`core:designsystem` 의존성과 Compose·Hilt 설정을 001 convention plugin으로 붙인다. 다른 feature 모듈에는 의존하지 않는다 (android/feature/stage/build.gradle.kts, android/settings.gradle.kts)
-- [ ] T002 [P] 서버 `stage` 패키지 뼈대(`ladder`, `weekly`, `rule`)와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/stage/, server/src/test/java/com/learnrun/stage/)
-- [ ] T003 [P] phone·서버 공용 golden case 파일과 JSON 스키마 주석(케이스 id, 입력 이벤트, 기대 결과, 근거 FR)을 만든다 (shared/stage/stage-rule-cases.json)
+- [x] T001 `android/feature/stage` 모듈을 만들고 `android/settings.gradle.kts`에 등록한다. `core:domain`·`core:designsystem` 의존성과 Compose·Hilt 설정은 001의 기존 모듈과 같이 version catalog의 플러그인·라이브러리 별칭으로 붙인다. `core:data`와 다른 feature 모듈에는 의존하지 않는다 (android/feature/stage/build.gradle.kts, android/settings.gradle.kts)
+- [x] T002 [P] 서버 `stage` 패키지 뼈대(`ladder`, `weekly`, `rule`)와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/stage/, server/src/test/java/com/learnrun/stage/)
+- [x] T003 [P] phone·서버 공용 golden case 파일과 JSON 스키마 주석(케이스 id, 입력 이벤트, 기대 결과, 근거 FR)을 만든다. 사다리별 30단계와 수치 상한에 먼저 닿는 경우, 교체 사다리의 연속 번호를 예시로 둔다 (shared/stage/stage-rule-cases.json)
+- [x] T091 [P] 체중 전용 사다리를 제외하는 계약을 001·002·003·004·005·006·007·011·013에 반영하고, 프로필 체중 목표·체중 기록·칼로리 표시는 유지한다. 001·003의 완료된 phase 구현 변경은 각 변경 Task로 추적한다 (specs/, android/core/domain/, android/core/fixtures/, server/src/main/java/com/learnrun/stage/)
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-124)
 
 **Purpose**: 모든 User Story와 003이 기다리는 규칙 상수, 모델, 주 경계, 사다리 계산, `LadderRules`, 주간 기본 배치, Room 저장소, 첫 사다리 생성
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다
 
-- [ ] T004 초안 수치를 `StageRuleConfig`에 모으고 `ruleVersion = "stage-1.0.0"`으로 묶는다(증가분, 목표 범위, 교체 페이스 폭 ±15초/km, 인터벌 배치 수, 낮은 단계 제안 3주) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/StageRuleConfig.kt)
+- [ ] T004 초안 수치를 `StageRuleConfig`에 모으고 `ruleVersion = "stage-1.0.0"`으로 묶는다(증가분, 목표 범위, 사다리별 최대 30단계, 교체 페이스 폭 ±15초/km, 낮은 단계 제안 3주). 인터벌 자동 배치 수는 두지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/StageRuleConfig.kt)
 - [ ] T005 [P] 사다리 모델 `StageLadder`, `LadderStep`, `LadderSource`, `LadderBasis`를 data-model §1대로 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/model/StageLadder.kt)
 - [ ] T006 [P] 주간·선택 모델 `WeeklyRunGuide`, `RunSlotKind`, `RunSelection`, `ResolvedRunTarget`, `TodayRunPlan`, `ChallengeAvailability`를 data-model §2·§4와 stage-interfaces §2대로 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/model/)
 - [ ] T007 [P] golden case 로더와 공용 assertion 헬퍼를 만든다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/GoldenCases.kt)
 - [ ] T008 [P] `WeekCalendar` 단위 테스트를 먼저 쓴다: 월요일 0시 경계, 일요일 23:50 시작 run의 소속 주, 시간대 변경 시 저장된 소속 주 유지(FR-027) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/WeekCalendarTest.kt)
 - [ ] T009 `WeekCalendar.weekOf(instant, zoneId)`와 `belongingWeek(startedAt, zoneId)`를 순수 함수로 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeekCalendar.kt)
-- [ ] T010 [P] `LadderCalculator` 테스트를 먼저 쓰고 golden case에 추가한다: 시간 20→22분, 거리 3.0→3.3km, 체중 줄이기 3.0→3.3km(FR-007), 기록 줄이기 32→31분·페이스 중심 6:12/km·폭 유지, 119→120분 뒤 다음 없음, FR-010 범위 자르기, `stepAt(n).challengeGoal == stepAt(n+1).maintenanceGoal`, 최고 단계 `challengeGoal == null` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LadderCalculatorTest.kt, shared/stage/stage-rule-cases.json)
-- [ ] T011 `LadderCalculator.create`·`stepAt`과 `maxStageNumber` 계산을 구현한다(research §1·§10). 체중 줄이기 스테이지 목표는 001 계약 1.1.0의 선택 필드 `Goal`에 거리만 채운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/LadderCalculator.kt)
-- [ ] T012 003이 읽는 `LadderRules`(증가분·축별 범위 자르기·다음 단계 목표, `ruleVersion`)를 `StageRuleConfig`·`LadderCalculator`로 구현하고, 003 `FakeLadderRules`와 같은 케이스로 테스트한다. 003은 이 구현을 읽기만 하고 수치를 복제하지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/DefaultLadderRules.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LadderRulesTest.kt)
+- [ ] T010 [P] `LadderCalculator` 테스트를 먼저 쓰고 golden case에 추가한다: 시간 20→22분, 거리 3.0→3.3km, 기록 줄이기 32→31분·페이스 중심 6:12/km·폭 유지, 사다리 30번째 단계 뒤 다음 없음, 교체 사다리 시작 번호 연결, 119→120분 뒤 다음 없음, FR-010 범위 자르기, WEIGHT 사다리 생성 거절, `stepAt(n).challengeGoal == stepAt(n+1).maintenanceGoal`, 최고 단계 `challengeGoal == null` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LadderCalculatorTest.kt, shared/stage/stage-rule-cases.json)
+- [ ] T011 `LadderCalculator.create`·`stepAt`과 `maxStageNumber` 계산을 구현한다(research §1·§10). 스테이지 축은 DURATION·DISTANCE·RECORD만 허용하고 체중 목표를 거리 사다리로 변환하지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/LadderCalculator.kt)
+- [ ] T012 003이 읽는 `LadderRules`(증가분·축별 범위 자르기·다음 목표 수치, `ruleVersion`)를 `StageRuleConfig`·`LadderCalculator`로 구현하고, 003 `FakeLadderRules`와 같은 케이스로 테스트한다. `nextStageGoal`은 사다리 번호가 없으므로 수치 상한만 판단하고 30단계 제한은 `LadderCalculator.stepAt`이 판단한다. 003은 이 구현을 읽기만 하고 수치를 복제하지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/DefaultLadderRules.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LadderRulesTest.kt)
 - [ ] T013 [P] `WeeklyPlanner` 기본 배치 테스트를 golden case에 추가한다: 주 2~5회 기본 배치(1~N-1 유지, N 도전), N을 넘긴 추가 회차는 기록 유지(FR-002), `nextSlotIndex = completedRuns + 1` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/WeeklyPlannerTest.kt, shared/stage/stage-rule-cases.json)
-- [ ] T014 `WeeklyPlanner`로 회차별 기본 종류(`slotKinds`)와 추가 회차 기본값을 계산한다. 체중 줄이기 인터벌 배치는 스토리 5에서 더한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyPlanner.kt)
+- [ ] T014 `WeeklyPlanner`로 회차별 기본 종류(`slotKinds`)와 추가 회차 기본값을 계산한다. 인터벌은 기본 배치하지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyPlanner.kt)
 - [ ] T015 [P] 사다리 Room 엔티티·DAO를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/room/StageLadderEntity.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/stage/room/StageLadderDao.kt)
 - [ ] T016 [P] 주간 안내 Room 엔티티(`weekly_run_guides`, `weekly_run_guide_runs`)와 로컬 전용 `stage_rule_cursor` 엔티티·DAO를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/room/WeeklyRunGuideEntity.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/stage/room/WeeklyRunGuideDao.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/stage/room/StageRuleCursorEntity.kt)
 - [ ] T017 004 표 Room migration을 작성하고 001 Room database에 엔티티·migration을 등록한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/room/StageMigrations.kt)
@@ -55,14 +58,14 @@
 - [ ] T019 `WeeklyRunGuideRepositoryImpl`의 `observe(weekStart)`, `observeRange(from, to)`와 runId 추가(합집합, 삭제 없음)를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/WeeklyRunGuideRepositoryImpl.kt)
 - [ ] T020 `StageRuleEngineImpl.createInitialLadder(reservation, choice, clock): InitialLadder`를 순수 함수로 구현한다: `LadderCalculator.create(FIRST_ASSESSMENT, …, firstStageNumber = 1)`로 만든 새 사다리, 도전 목표(최고 단계면 null), `WeeklyPlanner`로 계산한 적용 주 첫 guide를 돌려준다. 예약 `APPLIED`·StageState 생성·guide·outbox 저장은 001 `StageRepository.selectLadder`(001 T051)가 한 Room 트랜잭션으로 하고 004는 `selectLadder`를 따로 구현하지 않는다. 사다리·도전 목표·guide 값을 검사하는 테스트를 같이 쓴다(FR-005, data-model §3) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/StageRuleEngineImpl.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/CreateInitialLadderTest.kt)
 - [ ] T021 [P] `WeeklyProgressReader`·`NextRunKindReader`·`WeeklyRunGuideRepository.observeWeeklyGuide` Room 테스트를 먼저 쓴다: `observeThisWeek()`는 이번 주 guide의 완료 수·주간 빈도와 같고 늦게 온 runId가 추가되면 다시 방출, `completedRuns(week)`는 그 주 guide run 목록 그대로(측정 제외), `frequencyAt(week)`는 그 주에 고정된 N, `firstCountingWeek()`는 첫 guide 주이고 없으면 null, `nextDefaultKind(today)`는 `WeeklyPlanner`의 다음 회차 기본 종류이고 스테이지가 없으면 null, `observeWeeklyGuide(week)`는 주 안의 아무 날짜를 받아도 그 주 guide를 내고 guide 없는 주는 null (android/core/data/src/test/kotlin/com/learnrun/core/data/stage/WeeklyProgressReaderTest.kt)
-- [ ] T022 012·011이 읽는 주간 진행 port를 만든다: `WeeklyProgressReader`·`NextRunKindReader` 인터페이스(core/domain)와 guide·StageState를 읽는 core/data 구현, `WeeklyRunGuideRepository.observeWeeklyGuide(week)`(stage-interfaces §2). 값은 guide에 저장된 것을 그대로 내고 다시 세지 않는다. 체중 줄이기 INTERVAL 기본 종류는 스토리 5의 `WeeklyPlanner` 배치가 들어오면 그대로 반영된다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyProgressReader.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/NextRunKindReader.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/stage/WeeklyProgressReaderImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/stage/WeeklyRunGuideRepositoryImpl.kt)
+- [ ] T022 012·011이 읽는 주간 진행 port를 만든다: `WeeklyProgressReader`·`NextRunKindReader` 인터페이스(core/domain)와 guide·StageState를 읽는 core/data 구현, `WeeklyRunGuideRepository.observeWeeklyGuide(week)`(stage-interfaces §2). 값은 guide에 저장된 것을 그대로 내고 다시 세지 않는다. 인터벌은 기본 회차에 자동 배치하지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyProgressReader.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/NextRunKindReader.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/stage/WeeklyProgressReaderImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/stage/WeeklyRunGuideRepositoryImpl.kt)
 - [ ] T023 [P] 004 샘플 시나리오 등록 틀과 `STAGE_WEEK_3X_FRESH`(주 3회·5단계·완료 0)를 001 `SampleRunGenerator`·debug 메뉴에 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
 
 **Checkpoint**: 첫 사다리를 만들고 n단계 목표와 주간 기본 배치를 계산할 수 있으며 주간 안내가 Room에 저장된다. 003은 `LadderRules`를 실제 구현으로 쓸 수 있고, 011·012는 주간 진행 port를 실제 구현으로 쓸 수 있다
 
 ---
 
-## Phase 3: User Story 1 - 이번 달리기의 종류와 목표를 확인한다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 이번 달리기의 종류와 목표를 확인한다 (Priority: P1) 🎯 MVP (S15P31E104-125)
 
 **Goal**: 현재 스테이지·운동 목표·완료 수/N·다음 달리기의 기본 종류와 목표를 한 화면에 보여 주고, 어느 회차에서도 시작 전에 기록 도전을 고를 수 있게 한다. 첫 유효 측정 전에는 003 잠금 내용을 보여 준다.
 
@@ -90,7 +93,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 언제든 기록 도전하고 다음 달리기부터 한 단계 오른다 (Priority: P1)
+## Phase 4: User Story 2 - 언제든 기록 도전하고 다음 달리기부터 한 단계 오른다 (Priority: P1) (S15P31E104-126)
 
 **Goal**: 009가 확정한 기록 도전 통과로 현재 단계를 즉시 올리고, 같은 주의 다음 달리기부터 새 단계 목표로 안내한다. 실패·기록 유지 좋은 기록·중복 판정으로는 단계가 바뀌지 않는다.
 
@@ -98,7 +101,7 @@
 
 ### Tests for User Story 2
 
-- [ ] T036 [P] [US2] `CompletionRule` 테스트: 001 계약 1.1.0 `Tracking.completed`(006 FR-039)가 있으면 그 값을 그대로 쓰고, 값이 없는 기록(1.1.0 이전)만 같은 규칙으로 계산한다. 계산 규칙은 시간 축 `durationGoalAchieved`, 거리·기록 줄이기·체중 줄이기 `distanceMeters ≥ 목표 거리`이며 누적 이동 시간·범위 안 시간 비율만으로는 완료 아님(FR-011) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/CompletionRuleTest.kt)
+- [ ] T036 [P] [US2] `CompletionRule` 테스트: 001 계약 1.1.0 `Tracking.completed`(006 FR-039)가 있으면 그 값을 그대로 쓰고, 값이 없는 기록(1.1.0 이전)만 같은 규칙으로 계산한다. 계산 규칙은 시간 축 `durationGoalAchieved`, 거리·기록 줄이기 `distanceMeters ≥ 목표 거리`이며 누적 이동 시간·범위 안 시간 비율만으로는 완료 아님(FR-011) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/CompletionRuleTest.kt)
 - [ ] T037 [P] [US2] `JudgementRule` 테스트를 golden case에 추가한다: 도전 통과 → 승급, 실패 → 유지, 같은 주 두 번 승급, 기록 유지 좋은 기록 → 승급 없음, 기록 줄이기 비율 80%·실측 31:20 `report.passed=false` → FAILED, 같은 run 두 번 → 변화 없음, 같은 대상 두 개 통과 → 그 대상까지만, 다른 사다리 늦은 통과 → `promotionApplied=false`, 낮은 대상 결과로 단계 하락 없음(US2-4~9, FR-011~013, FR-021, FR-026, FR-031) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/JudgementRuleTest.kt, shared/stage/stage-rule-cases.json)
 - [ ] T038 [P] [US2] `JudgementApplier` Room 테스트: PENDING run에 report가 들어오면 판정·StageState·guide·outbox가 한 트랜잭션으로 바뀌고, 이미 시작한 run의 snapshot은 그대로이며, 다음 `TodayRunPlan`은 새 단계 기준(SC-003, FR-030) (android/core/data/src/test/kotlin/com/learnrun/core/data/stage/JudgementApplierTest.kt)
 - [ ] T039 [P] [US2] 도전 추천과 선택 자격 분리 테스트: 009 도전 추천이 없거나 피로 등 추천 제외 조건에 걸린 기록 뒤에도 `TodayRunPlan.challenge = Available`이고 `ResolveRunSelection`이 CHALLENGE를 받아들인다. `SelectionPolicy`는 추천 값을 입력으로 받지 않는다(US2-8, FR-018) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/ChallengeRecommendationIndependenceTest.kt)
@@ -110,14 +113,14 @@
 - [ ] T042 [US2] `JudgementApplier`가 `endedAt != null && judgementStatus = PENDING`인 run을 Flow로 관찰하고 앱 시작·sync 수신 직후 한 번 훑게 한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/JudgementApplier.kt)
 - [ ] T043 [US2] `StageRepository.finalizeJudgement`를 멱등으로 구현한다: 이미 최종 상태면 기존 값 반환, 판정·StageState·guide 갱신과 001 outbox 추가를 한 Room 트랜잭션으로 묶는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/StageRepositoryImpl.kt)
 - [ ] T044 [US2] `TodayRunPlan.judgementPendingRunIds`("판정 중"은 RECORD 도전·종료·PENDING일 때만)와 스테이지 홈의 "판정 중" 표시를 추가하고, 판정 중에도 선택을 허용한다(Edge Cases, FR-031) (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/usecase/ObserveTodayRunPlan.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
-- [ ] T045 [US2] 최고 단계에서 `challenge = MaxStageReached`로 도전 자리에 최고 단계 도달 안내를 보여 주고, StageState `challengeGoal`은 null로 둔다(FR-010, 001 계약 1.1.0) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/JudgementRule.kt)
-- [ ] T046 [P] [US2] 샘플 시나리오 `STAGE_SECOND_RUN_CHALLENGE_PASS`, `STAGE_RECORD_PENDING`, `STAGE_LATE_OLD_LADDER_PASS`, `STAGE_MAX_DURATION`을 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
+- [ ] T045 [US2] 사다리의 최고 단계(30번째 또는 수치 상한)에서 `challenge = MaxStageReached`로 도전 자리에 최고 단계 도달 안내와 003 `assessment/reassess` 진입을 보여 준다. app 모듈이 `onReassess`를 연결하고 StageState `challengeGoal`은 null로 둔다. 기록 유지·낮은 단계·인터벌 선택은 유지한다(FR-010, 001 계약 1.1.0) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/JudgementRule.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [ ] T046 [P] [US2] 샘플 시나리오 `STAGE_SECOND_RUN_CHALLENGE_PASS`, `STAGE_RECORD_PENDING`, `STAGE_LATE_OLD_LADDER_PASS`, `STAGE_MAX_DURATION`, `STAGE_MAX_LADDER`를 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
 
 **Checkpoint**: 009 report만 넣으면 승급·완료 수가 반영되고 다음 달리기 목표가 바뀐다
 
 ---
 
-## Phase 5: User Story 3 - 현재보다 낮은 스테이지를 골라 달린다 (Priority: P1)
+## Phase 5: User Story 3 - 현재보다 낮은 스테이지를 골라 달린다 (Priority: P1) (S15P31E104-127)
 
 **Goal**: 기록 유지 시작 전에 현재 사다리 첫 단계부터 현재 단계까지 고를 수 있고, 그 선택이 현재 단계를 바꾸지 않게 한다.
 
@@ -138,7 +141,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 같은 단계를 반복하거나 추가로 달린다 (Priority: P2)
+## Phase 6: User Story 4 - 같은 단계를 반복하거나 추가로 달린다 (Priority: P2) (S15P31E104-128)
 
 **Goal**: 주간 빈도를 넘긴 추가 달리기와 같은 단계 반복을 제한 없이 허용하고, 측정은 완료 수·승급에서 빼며, 세 주 연속 승급이 없으면 낮은 단계를 한 번 제안한다.
 
@@ -159,32 +162,32 @@
 
 ---
 
-## Phase 7: User Story 5 - 인터벌을 선택하거나 기록 도전으로 바꾼다 (Priority: P3)
+## Phase 7: User Story 5 - 인터벌을 선택하거나 기록 도전으로 바꾼다 (Priority: P3) (S15P31E104-129)
 
-**Goal**: 체중 줄이기 기본 배치에 인터벌을 넣고, 어느 축이든 기록 유지를 고른 상태에서 인터벌을 고를 수 있게 한다. 기록 도전으로 바꾸면 인터벌을 해제하고, 완료한 인터벌은 기록 유지 1회로 인정하되 승급에는 쓰지 않는다.
+**Goal**: 기록 유지를 고른 상태에서 인터벌을 고를 수 있게 한다. 기록 도전으로 바꾸면 인터벌을 해제하고, 완료한 인터벌은 기록 유지 1회로 인정하되 승급에는 쓰지 않는다. 인터벌 자동 배치는 하지 않는다.
 
-**Independent Test**: 체중 줄이기·주 3회 기본 배치가 인터벌/유지/도전이고, 첫 회차 인터벌을 기록 도전으로 바꾸면 다음 단계 목표가 보이며, 마지막 회차를 기록 유지로 바꾸면 인터벌 선택 가능. 인터벌 완료는 유지 1회 인정·승급 없음
+**Independent Test**: 주 3회 기본 배치는 유지/유지/도전이다. 첫 회차에서 인터벌을 고른 뒤 기록 도전으로 바꾸면 다음 단계 목표가 보이며, 마지막 회차를 기록 유지로 바꾸면 인터벌을 고를 수 있다. 인터벌 완료는 유지 1회 인정·승급 없음
 
 ### Tests for User Story 5
 
-- [ ] T057 [P] [US5] 체중 줄이기 인터벌 배치 테스트를 golden case에 추가한다: N=2·3 → 1회, N=4·5 → 2회, 앞쪽 유지 자리부터(N=3 인터벌/유지/도전, N=5 인터벌/인터벌/유지/유지/도전), 빠진 인터벌을 다른 회차에 추가하지 않음(US5-1·2, FR-022) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/WeeklyPlannerIntervalTest.kt, shared/stage/stage-rule-cases.json)
+- [ ] T057 [P] [US5] `WeeklyPlanner`가 인터벌을 자동 배치하지 않는지 golden case에 추가한다: N=3은 유지/유지/도전이며 사용자가 인터벌을 취소해도 다른 회차의 기본 종류는 바뀌지 않는다(FR-022) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/WeeklyPlannerIntervalTest.kt, shared/stage/stage-rule-cases.json)
 - [ ] T058 [P] [US5] 인터벌 선택 테스트: 기록 유지 상태에서만 INTERVAL 가능(기본이 도전인 회차도 유지로 바꾸면 가능), INTERVAL → CHALLENGE 전환 시 인터벌 정보 해제, `experience = NEW`면 `WALK_RUN`(US5-3·4·6, FR-023, FR-024) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyIntervalTest.kt)
 - [ ] T059 [P] [US5] 인터벌과 낮은 단계 테스트: 현재 6에서 INTERVAL·`Lower(5)`를 고르면 선택 단계 5, `ResolvedRunTarget.paceRange`(007에 넘길 단계 범위)는 5단계 기준, current 6 유지, 이 상태에서 CHALLENGE로 바꾸면 Current로 정규화(FR-028, FR-023) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyIntervalLowerStageTest.kt)
 - [ ] T060 [P] [US5] 인터벌 판정 테스트: 007 완료 조건을 채우면 `NOT_APPLICABLE`·`stageRunRecognized=true`·완료 수 +1, 인터벌 자체 통과로 승급 없음(US5-5, FR-025) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/IntervalJudgementTest.kt)
 
 ### Implementation for User Story 5
 
-- [ ] T061 [US5] `WeeklyPlanner`에 체중 줄이기 인터벌 배치를 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyPlanner.kt)
+- [ ] T061 [US5] `WeeklyPlanner`의 기본 회차 종류가 사용자 인터벌 선택·취소로 바뀌지 않도록 한다(FR-022) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyPlanner.kt)
 - [ ] T062 [US5] `SelectionPolicy`에 INTERVAL 선택 조건, INTERVAL의 `Lower(n)` 해석(FR-028), CHALLENGE 전환 시 해제, `intervalStyle` 결정을 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/SelectionPolicy.kt)
 - [ ] T063 [US5] `CompletionRule`의 인터벌 분기(`tracking.completed`가 없을 때만 쓰는 계산)를 007 `IntervalCompletion.isCompleted(intervals)` port로 연결하고, 007 구현 전까지는 core/fixtures의 fake로 검증한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/CompletionRule.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/FakeIntervalCompletion.kt)
 - [ ] T064 [US5] `RunSelectionPanel`에 인터벌 선택지를 추가하고, 기록 도전으로 바꾸면 인터벌 선택을 지우고 일반 도전 목표를 보여 준다. 인터벌 구성 구역은 005 화면의 007 slot이 맡는다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt)
-- [ ] T065 [P] [US5] 샘플 시나리오 `STAGE_WEIGHT_INTERVAL`을 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
+- [ ] T065 [P] [US5] 기록 유지에서 인터벌을 선택하는 샘플 시나리오 `STAGE_INTERVAL_SELECTED`를 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
 
 **Checkpoint**: 인터벌 배치·선택·인정 규칙이 004 쪽에서 모두 동작한다
 
 ---
 
-## Phase 8: 사다리 교체와 목표 변경 적용
+## Phase 8: 사다리 교체와 목표 변경 적용 (S15P31E104-130)
 
 **Purpose**: 재측정 교체 예약(003)과 운동 목표·목표 값 변경 예약(002)을 경계마다 같은 순서로 적용한다. FR-033 예약 유지/취소 판단은 004 `LadderReplacementRule`이 소유하고 003이 호출한다(FR-003, FR-008, FR-032~034, research §8·§9)
 
@@ -203,14 +206,14 @@
 
 ---
 
-## Phase 9: 서버 동기화와 규칙 검증
+## Phase 9: 서버 동기화와 규칙 검증 (S15P31E104-131)
 
 **Purpose**: 사다리·주간 안내 복원 endpoint 4개와 서버 측 규칙 검증(research §11, contracts/stage-api.yaml)
 
 - [ ] T076 [P] 서버 규칙이 같은 golden case 파일로 phone과 같은 결과를 내는지 검사하는 테스트를 쓴다 (server/src/test/java/com/learnrun/stage/rule/StageRuleGoldenCaseTest.java)
 - [ ] T077 [P] 계약 테스트: 응답이 `stage-api.yaml`과 일치하는지 검사한다 (server/src/test/java/com/learnrun/stage/StageApiContractTest.java)
 - [ ] T078 [P] Testcontainers 테스트: 사다리 같은 id·같은 내용 → DUPLICATE, 다른 내용 → CONFLICT, 교체 `firstStageNumber ≠ 직전 current + 1` → 422 `STAGE_RULE_VIOLATION`, guide runId 집합 두 번 → 합집합, 서버에 없는 run → `REJECTED(RUN_NOT_SYNCED)` (server/src/test/java/com/learnrun/stage/StageSyncIntegrationTest.java)
-- [ ] T079 서버 규칙(시작 번호, `ruleVersion`·`maxStageNumber` 재계산, `promotionApplied` judgement가 같은 사다리·`challengeStageNumber = 이전 current + 1`인지, guide run의 계정·소속 주·인정 여부)을 구현한다 (server/src/main/java/com/learnrun/stage/rule/StageRuleValidator.java)
+- [ ] T079 서버 규칙(시작 번호, `ruleVersion`·사다리별 30단계와 수치 상한을 반영한 `maxStageNumber` 재계산, `promotionApplied` judgement가 같은 사다리·`challengeStageNumber = 이전 current + 1`인지, guide run의 계정·소속 주·인정 여부)을 구현한다 (server/src/main/java/com/learnrun/stage/rule/StageRuleValidator.java)
 - [ ] T080 `GET /me/stage-ladders`, `POST /me/stage-ladders:sync` controller·service·repository를 구현한다 (server/src/main/java/com/learnrun/stage/ladder/)
 - [ ] T081 `GET /me/weekly-run-guides`, `POST /me/weekly-run-guides:sync`를 구현한다. N·`slotKinds`·`axis`는 먼저 저장된 값을 유지한다 (server/src/main/java/com/learnrun/stage/weekly/)
 - [ ] T082 001 `foundation:sync`·`runs:sync` judgement 처리에 `StageRuleValidator`를 연결해 임의 승급을 422로 거절한다 (server/src/main/java/com/learnrun/stage/rule/StageSyncValidationHook.java)
@@ -221,7 +224,7 @@
 
 ---
 
-## Phase 10: Polish & Cross-Cutting Concerns
+## Phase 10: Polish & Cross-Cutting Concerns (S15P31E104-132)
 
 **Purpose**: 재현성 검증, 실제 연동, quickstart 확인
 
@@ -263,7 +266,7 @@
 004 task에서 001을 직접 고치지 않는다. 아래 1.1.0 항목을 전제로 구현한다.
 
 - `StageState.challengeGoal` nullable: 최고 단계에서 null로 둔다(T045).
-- `Goal` 하위 필드 선택화: 체중 줄이기 스테이지 목표는 거리만 채운다(T011).
+- 스테이지 축은 DURATION·DISTANCE·RECORD만 허용한다. 체중 목표용 `Goal`은 프로필에 남고 사다리 목표로 쓰지 않는다(T011).
 - `Tracking.completed`: `CompletionRule`은 이 값을 읽고 없을 때만 계산한다(T040).
 
 1.1.0에 들어가지 않아 남은 후보:

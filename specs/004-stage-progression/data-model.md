@@ -1,6 +1,6 @@
 # 004 데이터 모델
 
-공통 타입(`Id`, `Instant`, `LocalDate`, `ZoneId`, `Goal`, `PaceRange`, `Axis`)과 서버 메타데이터(`revision`, `updatedAt`, `changeSeq`)는 [001 data-model](../001-foundation/data-model.md)을 따른다. 아래 001 엔티티는 재정의하지 않고 004가 쓰는 규칙만 적는다.
+공통 타입(`Id`, `Instant`, `LocalDate`, `ZoneId`, `Goal`, `PaceRange`, `Axis`, `StageAxis`)과 서버 메타데이터(`revision`, `updatedAt`, `changeSeq`)는 [001 data-model](../001-foundation/data-model.md)을 따른다. 아래 001 엔티티는 재정의하지 않고 004가 쓰는 규칙만 적는다.
 
 | 001 엔티티 | 004의 역할 |
 | --- | --- |
@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | id | Id | UUIDv5(userId + 근거 id). research §2 |
 | userId | Id | 소유자 |
-| axis | Axis | 사다리 축 |
+| axis | StageAxis | 사다리 축. DURATION·DISTANCE·RECORD만 허용 |
 | targetDistanceMeters | Meters? | RECORD면 필수(>0), 그 외 null. 모든 단계에서 유지 |
 | source | `FIRST_ASSESSMENT` / `REASSESSMENT` / `GOAL_CHANGE` | 출발 목표 근거 |
 | ladderReservationId | Id? | FIRST_ASSESSMENT·REASSESSMENT면 필수 |
@@ -28,9 +28,9 @@
 | basisRunId | Id? | GOAL_CHANGE에서 쓴 근거 기록(최근 통과 도전 또는 측정 run). 측정 근거면 measurementId도 함께 |
 | basisMeasurementId | Id? | 근거가 측정이면 필수 |
 | firstStageNumber | Int | ≥1. FIRST_ASSESSMENT는 1, 교체는 적용 당시 current + 1 |
-| firstStageGoal | Goal | FR-010 범위 안. 축에 맞는 필드만(DURATION: durationMs, DISTANCE·WEIGHT: distanceMeters, RECORD: distanceMeters + targetTimeMs) |
+| firstStageGoal | Goal | FR-010 범위 안. 축에 맞는 필드만(DURATION: durationMs, DISTANCE: distanceMeters, RECORD: distanceMeters + targetTimeMs). WEIGHT 사다리는 만들지 않음 |
 | firstPaceRange | PaceRange | 0 < fast ≤ slow |
-| maxStageNumber | Int? | 더 어려운 다음 목표가 없어지는 단계. 범위 안에서 무한히 갈 수 없으므로 생성 시 계산해 저장 |
+| maxStageNumber | Int | `firstStageNumber + 29`와 더 어려운 다음 목표가 없어지는 단계 중 먼저 오는 번호. 사다리 생성 시 계산해 저장 |
 | ruleVersion | String | 생성 당시 `StageRuleConfig.ruleVersion` |
 | createdAt, appliedAt | Instant, Instant | 생성 시각, 실제 적용 시각(첫 측정은 선택 확정, 재측정은 출발, 목표 변경은 월요일 평가) |
 | revision, updatedAt | Long, Instant | 서버 발급 |
@@ -42,7 +42,7 @@
 
 ### LadderStep (값 타입, 저장 안 함)
 
-`LadderCalculator.stepAt(ladder, n)`의 결과. `n ∈ [firstStageNumber, maxStageNumber ?: ∞)`.
+`LadderCalculator.stepAt(ladder, n)`의 결과. `n ∈ [firstStageNumber, maxStageNumber]`이며 사다리당 단계 수는 1~30개다. 범위 밖 조회는 단계가 없다.
 
 | 필드 | 타입 | 계산 |
 | --- | --- | --- |
@@ -64,7 +64,7 @@
 | weekStart | LocalDate | 월요일. 첫 사다리 적용 주보다 이를 수 없다 |
 | zoneId | ZoneId | guide를 처음 만들 때의 사용자 시간대(표시용, 경계 계산은 run의 belongingWeek로 함) |
 | weeklyFrequency | Int | 2~5. 그 주 첫 평가 때 profile 값(목표 변경 예약 적용 후)을 고정. 이후 변경 금지 |
-| axis | Axis | 그 주 첫 평가 때의 축(체중 줄이기 인터벌 배치 근거) |
+| axis | StageAxis | 그 주 첫 평가 때의 스테이지 축 |
 | slotKinds | List<`MAINTENANCE`/`CHALLENGE`/`INTERVAL`> | 길이 = weeklyFrequency. FR-002·FR-022로 계산해 고정 |
 | recognizedRunIds | Set<Id> | stageRunRecognized = true이고 belongingWeek = weekStart인 run. 추가만 가능 |
 | completedRuns | Int | `recognizedRunIds.size`. 저장값은 캐시이며 서버가 다시 센다. N을 넘을 수 있다(FR-016) |

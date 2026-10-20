@@ -275,29 +275,6 @@ object AssessmentFixtures {
                 ),
         )
 
-    /**
-     * 2-6: 체중 줄이기 2.4km, 체감 3. 1.92km(10m 단위 내림).
-     * 체중 줄이기 단계 목표는 거리다(004 research). 001 `Goal`은 아직 WEIGHT 축에 distanceMeters를 허용하지 않는다(tasks.md 협의 사항).
-     */
-    val RECOMMEND_WEIGHT_2_4KM_EX3 =
-        RecommendSample(
-            name = "RECOMMEND_WEIGHT_2_4KM_EX3",
-            axis = Axis.WEIGHT,
-            goal = Goal(Axis.WEIGHT, targetWeightKg = 63.0),
-            sustainedMs = 16 * MIN,
-            distanceMeters = 2_400.0,
-            paceSecPerKm = 400.0,
-            perceivedExertion = 3,
-            expected =
-                LadderRecommendation(
-                    firstGoal = Goal(Axis.WEIGHT, distanceMeters = 1_920.0),
-                    reason = "2.4km를 쉬지 않고 달렸으니 1.92km부터 시작해요",
-                    pace = PaceRange(385.0, 415.0),
-                    easedByExertion = false,
-                    easierGoal = Goal(Axis.WEIGHT, distanceMeters = 1_620.0),
-                ),
-        )
-
     /** quickstart US2 추천 표본 전체. */
     val US2: List<RecommendSample> by lazy {
         listOf(
@@ -305,7 +282,6 @@ object AssessmentFixtures {
             RECOMMEND_DURATION_20MIN_EX4,
             RECOMMEND_DISTANCE_300M_EX5,
             RECOMMEND_RECORD_3KM_EX2,
-            RECOMMEND_WEIGHT_2_4KM_EX3,
         )
     }
 

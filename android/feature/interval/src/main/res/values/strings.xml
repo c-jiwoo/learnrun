@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="interval_minutes">%1$d분</string>
+    <string name="interval_seconds">%1$d초</string>
+    <string name="interval_minutes_seconds">%1$d분 %2$d초</string>
+    <!-- 005 시작 화면 인터벌 구역(FR-001~005, SC-002). 첫 줄은 오늘 빠른 구간 횟수다. -->
+    <string name="interval_plan_headline">오늘은 빠르게 %1$d번 달려요</string>
+    <string name="interval_plan_headline_walk_run">오늘은 달리기 구간이 %1$d번이에요</string>
+    <string name="interval_plan_warmup">워밍업</string>
+    <string name="interval_plan_cooldown">쿨다운</string>
+    <string name="interval_plan_repeat">%1$s %2$s + %3$s %4$s × %5$d</string>
+    <string name="interval_plan_repeat_slow">천천히</string>
+    <string name="interval_plan_fast_segment">빠른 구간</string>
+    <string name="interval_plan_run_segment">달리기 구간</string>
+    <string name="interval_plan_recovery_segment">회복 구간</string>
+    <string name="interval_plan_target_pace">%1$s 목표 페이스</string>
+    <string name="interval_plan_target_heart_rate">%1$s 목표 심박</string>
+    <string name="interval_plan_pace_range">%1$s ~ %2$s</string>
+    <string name="interval_plan_heart_rate">%1$d~%2$dbpm</string>
+    <string name="interval_plan_heart_rate_estimated">%1$d~%2$dbpm 추정</string>
+    <string name="interval_plan_heart_rate_basis_estimated">나이 정보가 없어 최대 심박 %1$dbpm으로 추정했어요</string>
+</resources>
