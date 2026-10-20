@@ -126,7 +126,7 @@ components:
         firstStageNumber: {type: integer, minimum: 1}
         firstStageGoal: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Goal'}
         firstPaceRange: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/PaceRange'}
-        maxStageNumber: {type: [integer, 'null'], minimum: 1}
+        maxStageNumber: {type: integer, minimum: 1, description: '사다리별 최대 30단계. firstStageNumber 이상, firstStageNumber + 29 이하'}
         ruleVersion: {type: string, examples: [stage-1.0.0]}
         createdAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
         appliedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}

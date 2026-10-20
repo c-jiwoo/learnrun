@@ -30,7 +30,7 @@
 | firstStageNumber | Int | ≥1. FIRST_ASSESSMENT는 1, 교체는 적용 당시 current + 1 |
 | firstStageGoal | Goal | FR-010 범위 안. 축에 맞는 필드만(DURATION: durationMs, DISTANCE: distanceMeters, RECORD: distanceMeters + targetTimeMs). WEIGHT 사다리는 만들지 않음 |
 | firstPaceRange | PaceRange | 0 < fast ≤ slow |
-| maxStageNumber | Int? | 더 어려운 다음 목표가 없어지는 단계. 범위 안에서 무한히 갈 수 없으므로 생성 시 계산해 저장 |
+| maxStageNumber | Int | `firstStageNumber + 29`와 더 어려운 다음 목표가 없어지는 단계 중 먼저 오는 번호. 사다리 생성 시 계산해 저장 |
 | ruleVersion | String | 생성 당시 `StageRuleConfig.ruleVersion` |
 | createdAt, appliedAt | Instant, Instant | 생성 시각, 실제 적용 시각(첫 측정은 선택 확정, 재측정은 출발, 목표 변경은 월요일 평가) |
 | revision, updatedAt | Long, Instant | 서버 발급 |
@@ -42,7 +42,7 @@
 
 ### LadderStep (값 타입, 저장 안 함)
 
-`LadderCalculator.stepAt(ladder, n)`의 결과. `n ∈ [firstStageNumber, maxStageNumber ?: ∞)`.
+`LadderCalculator.stepAt(ladder, n)`의 결과. `n ∈ [firstStageNumber, maxStageNumber]`이며 사다리당 단계 수는 1~30개다. 범위 밖 조회는 단계가 없다.
 
 | 필드 | 타입 | 계산 |
 | --- | --- | --- |
