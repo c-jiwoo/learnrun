@@ -64,7 +64,7 @@ Epic: S15P31E104-96
 - [x] T018 [P] [US1] `AssessmentFixtures`에 quickstart US1 표본(8분 USER, 5km GOAL, 90분 SAFETY_LIMIT, 12분 지점 25초 정지(자동 일시정지 켜짐·꺼짐), 5분 지점 10초 정지 후 15분 USER, `APP_GAP` 15초·40초, NEW 걷기 중 25초 정지, RECORD 5km 목표에 3km 측정)과 기대 측정값을 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/assessment/AssessmentFixtures.kt)
 - [x] T019 [P] [US1] `MeasurementCalculator` golden 테스트를 쓴다: `sustainedMs`(짧은 멈춤 제외, 20초 이하 `APP_GAP`은 연속 유지·공백 시간 미포함), 거리, 편한 페이스(`WALK_RUN`은 달리기 구간만), `estimatedTargetTimeMs`(RECORD이고 측정 거리 < 목표 거리일 때만, 그 밖에는 null), 유효성과 무효 사유 우선순위(research R6), 같은 run 두 번 계산 시 같은 결과(FR-010, SC-002) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/MeasurementCalculatorTest.kt)
 - [x] T020 [P] [US1] 목표 없는 측정의 서버 수용 테스트를 쓴다: `goalSnapshot.goal=null`(DURATION 목표 없음·WEIGHT 목표 없음)과 `{RECORD, distanceMeters}`만 있는 측정 run이 `POST /me/runs:sync`에서, `goal=null`인 측정 결과가 `foundation:sync`에서 거절되지 않는지(001 계약 1.1.0, quickstart 1-13) (server/src/test/java/com/learnrun/assessment/AssessmentGoalSnapshotSyncTest.java)
-- [ ] T021 [P] [US1] 잠금 화면·안내 카드·HUD Compose UI test를 쓴다: 잠금 문구와 측정 시작 버튼, 나의 기록·설정 접근 가능, 안내 카드의 구성·종료 조건·안전 상한·목표 없음 안내, HUD의 남은 목표 또는 안전 상한까지 남은 시간과 "더 이상 못 뛰겠어요" (android/feature/assessment/src/androidTest/kotlin/com/learnrun/feature/assessment/AssessmentEntryUiTest.kt)
+- [x] T021 [P] [US1] 잠금 화면·안내 카드·HUD Compose UI test를 쓴다: 잠금 문구와 측정 시작 버튼, 나의 기록·설정 접근 가능, 안내 카드의 구성·종료 조건·안전 상한·목표 없음 안내, HUD의 남은 목표 또는 안전 상한까지 남은 시간과 "더 이상 못 뛰겠어요" (android/feature/assessment/src/androidTest/kotlin/com/learnrun/feature/assessment/AssessmentEntryUiTest.kt)
 
 ### Implementation for User Story 1
 
