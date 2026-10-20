@@ -76,7 +76,9 @@ quickstart 3절 실기기 현장 테스트(T083~T088)와 출시 체크(T089)를 
 
 ### 위치 권한
 
-- `ACCESS_FINE_LOCATION`·`ACCESS_COARSE_LOCATION`만 쓰고 `ACCESS_BACKGROUND_LOCATION`은 요청하지 않는다(사용 중 위치로 FGS를 띄운다). 백그라운드 위치 신고 양식은 내지 않는다.
+- 006 기록 기능은 `ACCESS_FINE_LOCATION`·`ACCESS_COARSE_LOCATION`(사용 중 위치)만으로 동작한다. 앱이 보일 때 시작한 위치 FGS라 화면이 꺼져도 위치를 받는다. 006 모듈 manifest(`android/feature/tracking/src/main/AndroidManifest.xml`)에는 `ACCESS_BACKGROUND_LOCATION`이 없다.
+- 다만 앱 manifest(`android/app/src/main/AndroidManifest.xml`)에는 001 권한 흐름(001 FR-007, US2 AS2, `contracts/android-interfaces.md` 권한 순서)이 넣은 `ACCESS_BACKGROUND_LOCATION`이 선언돼 있고, 001 권한 화면(`PermissionActionLauncher`)이 API 29 이상에서 이 권한을 요청한다. 합쳐진 manifest에 이 권한이 있으므로 Play Console 앱 콘텐츠의 위치 권한(백그라운드 위치) 신고 양식을 내야 한다.
+- 신고 양식에는 백그라운드 위치가 꼭 필요한 핵심 기능과 시연 영상을 적어야 한다. 006 기록은 이 권한 없이 동작하므로 006만으로는 근거를 대기 어렵다. 001 담당이 권한을 유지할지(유지하면 신고서 사용 사례 작성), 뺄지(빼면 001 spec FR-007·권한 흐름 개정) 정한다. 확인 필요.
 - 프로세스가 죽으면 시스템이 서비스를 다시 띄우지 않는다(`START_NOT_STICKY`). 사용자가 앱을 다시 열 때 이어 달릴지 묻는다.
 
 ### 그 밖의 권한 설명
@@ -99,3 +101,4 @@ quickstart 3절 실기기 현장 테스트(T083~T088)와 출시 체크(T089)를 
 - [ ] 시연 영상 촬영·업로드
 - [ ] 개인정보처리방침에 달리기 위치·걸음·심박 항목이 있는지 001·법무 담당과 확인
 - [ ] 데이터 보안 양식 위치·건강 항목 작성
+- [ ] `ACCESS_BACKGROUND_LOCATION` 유지 여부를 001 담당과 정함. 유지하면 백그라운드 위치 신고 양식(사용 사례·시연 영상) 작성
