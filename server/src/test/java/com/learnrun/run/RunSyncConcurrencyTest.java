@@ -46,7 +46,7 @@ class RunSyncConcurrencyTest extends EmbeddedPostgresIntegrationTest {
     TestAccount account = createAccount();
     for (int n = 0; n < 5; n++) {
       UUID runId = UUID.randomUUID();
-      sync(account, item(getObjectMapper(), runId, "start", RunSamples.start()));
+      sync(account, item(objectMapper, runId, "start", RunSamples.start()));
 
       List<BatchItemResult> results =
           flatten(
@@ -55,15 +55,12 @@ class RunSyncConcurrencyTest extends EmbeddedPostgresIntegrationTest {
                       sync(
                           account,
                           item(
-                              getObjectMapper(),
-                              runId,
-                              "report",
-                              RunSamples.report().withPassed(null))),
+                              objectMapper, runId, "report", RunSamples.report().withPassed(null))),
                   () ->
                       sync(
                           account,
                           item(
-                              getObjectMapper(),
+                              objectMapper,
                               runId,
                               "report",
                               RunSamples.report().withPassed(null).withGapSource(null)))));
@@ -73,8 +70,7 @@ class RunSyncConcurrencyTest extends EmbeddedPostgresIntegrationTest {
           results.stream().map(BatchItemResult::status).sorted().toList());
       assertEquals(
           1L,
-          getJdbc()
-              .queryForObject("SELECT report_revision FROM runs WHERE id = ?", Long.class, runId));
+          jdbc.queryForObject("SELECT report_revision FROM runs WHERE id = ?", Long.class, runId));
     }
   }
 
@@ -90,8 +86,8 @@ class RunSyncConcurrencyTest extends EmbeddedPostgresIntegrationTest {
     List<BatchItemResult> results =
         flatten(
             concurrently(
-                () -> sync(owner, item(getObjectMapper(), runId, "start", RunSamples.start())),
-                () -> sync(intruder, item(getObjectMapper(), runId, "start", RunSamples.start()))));
+                () -> sync(owner, item(objectMapper, runId, "start", RunSamples.start())),
+                () -> sync(intruder, item(objectMapper, runId, "start", RunSamples.start()))));
 
     assertEquals(
         List.of(BatchItemStatus.APPLIED, BatchItemStatus.REJECTED),
@@ -99,17 +95,16 @@ class RunSyncConcurrencyTest extends EmbeddedPostgresIntegrationTest {
     BatchItemResult rejected =
         results.stream().filter(it -> it.status() == BatchItemStatus.REJECTED).findFirst().get();
     assertNotNull(rejected.error());
-    assertEquals("NOT_FOUND", rejected.error().getError().getCode());
+    assertEquals("NOT_FOUND", rejected.error().error().code());
     assertEquals(
-        1,
-        getJdbc().queryForObject("SELECT count(*) FROM runs WHERE id = ?", Integer.class, runId));
+        1, jdbc.queryForObject("SELECT count(*) FROM runs WHERE id = ?", Integer.class, runId));
   }
 
   private List<BatchItemResult> sync(TestAccount account, ObjectNode... items) throws Exception {
     return syncService
         .sync(
-            account.getUserId(),
-            getObjectMapper().treeToValue(batch(getObjectMapper(), items), RunBatch.class),
+            account.userId(),
+            objectMapper.treeToValue(batch(objectMapper, items), RunBatch.class),
             "trace")
         .results();
   }

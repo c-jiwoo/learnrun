@@ -53,20 +53,19 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     UUID b = UUID.randomUUID();
     sync(
         account,
-        item(getObjectMapper(), a, "start", RunSamples.start()),
-        item(getObjectMapper(), b, "start", RunSamples.start()));
+        item(objectMapper, a, "start", RunSamples.start()),
+        item(objectMapper, b, "start", RunSamples.start()));
 
-    sync(account, item(getObjectMapper(), a, "tracking", RunSamples.tracking(null, null)));
+    sync(account, item(objectMapper, a, "tracking", RunSamples.tracking(null, null)));
     JsonNode updated =
-        single(sync(account, item(getObjectMapper(), a, "tracking", RunSamples.tracking(), 1)));
+        single(sync(account, item(objectMapper, a, "tracking", RunSamples.tracking(), 1)));
 
     assertEquals("APPLIED", updated.get("status").asText());
     assertEquals(2, updated.get("sectionRevision").asLong());
     assertEquals(3, updated.get("revision").asLong());
     assertEquals(2, count(account));
     Map<String, Object> row =
-        getJdbc()
-            .queryForMap("SELECT completed, ended_at, tracking_revision FROM runs WHERE id = ?", a);
+        jdbc.queryForMap("SELECT completed, ended_at, tracking_revision FROM runs WHERE id = ?", a);
     assertEquals(true, row.get("completed"));
     assertEquals(RunSamples.ENDED_AT, ((Timestamp) row.get("ended_at")).toInstant());
     assertEquals(2L, row.get("tracking_revision"));
@@ -80,16 +79,12 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     UUID mutationId = UUID.randomUUID();
     JsonNode first =
         single(
-            sync(
-                account,
-                item(getObjectMapper(), runId, "start", RunSamples.start(), 0, mutationId)));
+            sync(account, item(objectMapper, runId, "start", RunSamples.start(), 0, mutationId)));
     events.clear();
 
     JsonNode again =
         single(
-            sync(
-                account,
-                item(getObjectMapper(), runId, "start", RunSamples.start(), 0, mutationId)));
+            sync(account, item(objectMapper, runId, "start", RunSamples.start(), 0, mutationId)));
     assertEquals("DUPLICATE", again.get("status").asText());
     assertEquals(first.get("revision"), again.get("revision"));
     assertEquals(first.get("updatedAt"), again.get("updatedAt"));
@@ -98,7 +93,7 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
         single(
             sync(
                 account,
-                item(getObjectMapper(), runId, "start", RunSamples.start(70.0), 0, mutationId)));
+                item(objectMapper, runId, "start", RunSamples.start(70.0), 0, mutationId)));
     assertEquals("CONFLICT", other.get("status").asText());
     assertEquals("MUTATION_CONFLICT", other.get("error").get("error").get("code").asText());
     assertTrue(events.all.isEmpty(), "DUPLICATE·충돌은 이벤트를 내지 않는다");
@@ -109,11 +104,11 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void staleSectionRevisionConflicts() throws Exception {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    sync(account, item(getObjectMapper(), runId, "start", RunSamples.start()));
-    sync(account, item(getObjectMapper(), runId, "report", RunSamples.report().withPassed(null)));
+    sync(account, item(objectMapper, runId, "start", RunSamples.start()));
+    sync(account, item(objectMapper, runId, "report", RunSamples.report().withPassed(null)));
 
     JsonNode stale =
-        single(sync(account, item(getObjectMapper(), runId, "report", RunSamples.report(), 0)));
+        single(sync(account, item(objectMapper, runId, "report", RunSamples.report(), 0)));
 
     assertEquals("CONFLICT", stale.get("status").asText());
     assertEquals("REVISION_CONFLICT", stale.get("error").get("error").get("code").asText());
@@ -126,16 +121,15 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void startSnapshotIsImmutable() throws Exception {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    sync(account, item(getObjectMapper(), runId, "start", RunSamples.start()));
+    sync(account, item(objectMapper, runId, "start", RunSamples.start()));
     events.clear();
 
-    JsonNode same =
-        single(sync(account, item(getObjectMapper(), runId, "start", RunSamples.start())));
+    JsonNode same = single(sync(account, item(objectMapper, runId, "start", RunSamples.start())));
     assertEquals("APPLIED", same.get("status").asText());
     assertEquals(1, same.get("revision").asLong());
 
     JsonNode changed =
-        single(sync(account, item(getObjectMapper(), runId, "start", RunSamples.start(72.0))));
+        single(sync(account, item(objectMapper, runId, "start", RunSamples.start(72.0))));
     assertEquals("CONFLICT", changed.get("status").asText());
     assertEquals(
         "START_IMMUTABLE", changed.get("error").get("error").get("details").get("reason").asText());
@@ -147,18 +141,13 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void finalJudgementAndPromotionAreKept() throws Exception {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    sync(account, item(getObjectMapper(), runId, "start", RunSamples.start(RunKind.CHALLENGE)));
+    sync(account, item(objectMapper, runId, "start", RunSamples.start(RunKind.CHALLENGE)));
     sync(
         account,
-        item(getObjectMapper(), runId, "judgement", RunSamples.judgement(JudgementStatus.PENDING)));
+        item(objectMapper, runId, "judgement", RunSamples.judgement(JudgementStatus.PENDING)));
     sync(
         account,
-        item(
-            getObjectMapper(),
-            runId,
-            "judgement",
-            RunSamples.judgement(JudgementStatus.PASSED),
-            1));
+        item(objectMapper, runId, "judgement", RunSamples.judgement(JudgementStatus.PASSED), 1));
     assertEquals("PASSED", judgementStatus(runId));
 
     JsonNode failed =
@@ -166,7 +155,7 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
             sync(
                 account,
                 item(
-                    getObjectMapper(),
+                    objectMapper,
                     runId,
                     "judgement",
                     RunSamples.judgement(JudgementStatus.FAILED),
@@ -179,7 +168,7 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     Judgement promoted = RunSamples.judgement(JudgementStatus.PASSED, true);
     assertEquals(
         "APPLIED",
-        single(sync(account, item(getObjectMapper(), runId, "judgement", promoted, 2)))
+        single(sync(account, item(objectMapper, runId, "judgement", promoted, 2)))
             .get("status")
             .asText());
     JsonNode reset =
@@ -187,7 +176,7 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
             sync(
                 account,
                 item(
-                    getObjectMapper(),
+                    objectMapper,
                     runId,
                     "judgement",
                     RunSamples.judgement(JudgementStatus.PASSED),
@@ -202,14 +191,14 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void maintenanceRunCannotPromote() throws Exception {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    sync(account, item(getObjectMapper(), runId, "start", RunSamples.start()));
+    sync(account, item(objectMapper, runId, "start", RunSamples.start()));
 
     JsonNode result =
         single(
             sync(
                 account,
                 item(
-                    getObjectMapper(),
+                    objectMapper,
                     runId,
                     "judgement",
                     RunSamples.judgement(JudgementStatus.PASSED, true))));
@@ -228,15 +217,15 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     Tracking ended = RunSamples.tracking();
     sync(
         account,
-        item(getObjectMapper(), runId, "start", RunSamples.start()),
-        item(getObjectMapper(), runId, "tracking", ended));
+        item(objectMapper, runId, "start", RunSamples.start()),
+        item(objectMapper, runId, "tracking", ended));
 
     Tracking gap =
         ended.withGapSplits(
             IntStream.range(0, 5).mapToObj(i -> RunSamples.split(i, 350_000)).toList());
     assertEquals(
         "APPLIED",
-        single(sync(account, item(getObjectMapper(), runId, "tracking", gap, 1)))
+        single(sync(account, item(objectMapper, runId, "tracking", gap, 1)))
             .get("status")
             .asText());
     assertEquals(List.of("GAP"), groups(runId));
@@ -244,8 +233,7 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     Tracking gapAgain =
         gap.withGapSplits(
             IntStream.range(0, 5).mapToObj(i -> RunSamples.split(i, 340_000)).toList());
-    JsonNode second =
-        single(sync(account, item(getObjectMapper(), runId, "tracking", gapAgain, 2)));
+    JsonNode second = single(sync(account, item(objectMapper, runId, "tracking", gapAgain, 2)));
     assertEquals("CONFLICT", second.get("status").asText());
     assertEquals(
         "SUPPLEMENT_ALREADY_APPLIED",
@@ -254,8 +242,7 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     JsonNode outside =
         single(
             sync(
-                account,
-                item(getObjectMapper(), runId, "tracking", gap.withDistanceMeters(5050.0), 2)));
+                account, item(objectMapper, runId, "tracking", gap.withDistanceMeters(5050.0), 2)));
     assertEquals(
         "TRACKING_FINALIZED",
         outside.get("error").get("error").get("details").get("reason").asText());
@@ -265,15 +252,14 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
             .withFatigueEvaluation(RunSamples.fatigueEvaluation());
     assertEquals(
         "APPLIED",
-        single(sync(account, item(getObjectMapper(), runId, "tracking", fatigue, 2)))
+        single(sync(account, item(objectMapper, runId, "tracking", fatigue, 2)))
             .get("status")
             .asText());
     assertEquals(List.of("FATIGUE", "GAP"), groups(runId).stream().sorted().toList());
 
     Tracking fatigueAgain =
         fatigue.withFatigueEvaluation(RunSamples.fatigueEvaluation().withDriftDetected(true));
-    JsonNode third =
-        single(sync(account, item(getObjectMapper(), runId, "tracking", fatigueAgain, 3)));
+    JsonNode third = single(sync(account, item(objectMapper, runId, "tracking", fatigueAgain, 3)));
     assertEquals(
         "SUPPLEMENT_ALREADY_APPLIED",
         third.get("error").get("error").get("details").get("reason").asText());
@@ -293,14 +279,14 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     TestAccount owner = createAccount();
     TestAccount intruder = createAccount();
     UUID runId = UUID.randomUUID();
-    sync(owner, item(getObjectMapper(), runId, "start", RunSamples.start()));
+    sync(owner, item(objectMapper, runId, "start", RunSamples.start()));
 
     List<JsonNode> results =
         sync(
             intruder,
-            item(getObjectMapper(), runId, "tracking", RunSamples.tracking()),
-            item(getObjectMapper(), runId, "start", RunSamples.start()),
-            item(getObjectMapper(), UUID.randomUUID(), "report", RunSamples.report()));
+            item(objectMapper, runId, "tracking", RunSamples.tracking()),
+            item(objectMapper, runId, "start", RunSamples.start()),
+            item(objectMapper, UUID.randomUUID(), "report", RunSamples.report()));
 
     assertEquals(
         List.of("REJECTED", "REJECTED", "REJECTED"),
@@ -310,8 +296,7 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
             .allMatch(it -> it.get("error").get("error").get("code").asText().equals("NOT_FOUND")));
     assertEquals(0, count(intruder));
     assertNull(
-        getJdbc()
-            .queryForObject("SELECT tracking::text FROM runs WHERE id = ?", String.class, runId));
+        jdbc.queryForObject("SELECT tracking::text FROM runs WHERE id = ?", String.class, runId));
   }
 
   @Test
@@ -323,9 +308,9 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     List<JsonNode> results =
         sync(
             account,
-            item(getObjectMapper(), runId, "start", RunSamples.start()),
-            item(getObjectMapper(), runId, "report", RunSamples.report(), 5),
-            item(getObjectMapper(), runId, "tracking", RunSamples.tracking()));
+            item(objectMapper, runId, "start", RunSamples.start()),
+            item(objectMapper, runId, "report", RunSamples.report(), 5),
+            item(objectMapper, runId, "tracking", RunSamples.tracking()));
 
     assertEquals(
         List.of("APPLIED", "CONFLICT", "APPLIED"),
@@ -338,8 +323,8 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void publishesRunAreaAppliedAfterCommitOnly() throws Exception {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    ObjectNode startItem = item(getObjectMapper(), runId, "start", RunSamples.start());
-    sync(account, startItem, item(getObjectMapper(), runId, "tracking", RunSamples.tracking()));
+    ObjectNode startItem = item(objectMapper, runId, "start", RunSamples.start());
+    sync(account, startItem, item(objectMapper, runId, "tracking", RunSamples.tracking()));
 
     assertEquals(
         List.of(Map.entry(RunSection.START, 1L), Map.entry(RunSection.TRACKING, 2L)),
@@ -347,10 +332,10 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertTrue(
         events.all.stream()
             .allMatch(
-                it -> it.getUserId().equals(account.getUserId()) && it.getRunId().equals(runId)));
+                it -> it.getUserId().equals(account.userId()) && it.getRunId().equals(runId)));
 
     events.clear();
-    sync(account, startItem, item(getObjectMapper(), runId, "tracking", RunSamples.tracking(), 0));
+    sync(account, startItem, item(objectMapper, runId, "tracking", RunSamples.tracking(), 0));
     assertTrue(events.all.isEmpty());
   }
 
@@ -361,30 +346,27 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     UUID runId = UUID.randomUUID();
     sync(
         account,
-        item(getObjectMapper(), runId, "start", RunSamples.start()),
-        item(getObjectMapper(), runId, "report", RunSamples.report()));
+        item(objectMapper, runId, "start", RunSamples.start()),
+        item(objectMapper, runId, "report", RunSamples.report()));
 
     Map<String, Object> checkIn =
-        getJdbc()
-            .queryForMap(
-                "SELECT pain, pain_areas::text AS areas, fatigue FROM check_ins WHERE run_id = ?",
-                runId);
+        jdbc.queryForMap(
+            "SELECT pain, pain_areas::text AS areas, fatigue FROM check_ins WHERE run_id = ?",
+            runId);
     assertEquals("{KNEE}", checkIn.get("areas"));
     assertEquals(2, checkIn.get("fatigue"));
     assertEquals(
         330.0,
-        getJdbc()
-            .queryForObject(
-                "SELECT calories_kcal FROM run_calorie_estimates WHERE run_id = ?",
-                Double.class,
-                runId));
+        jdbc.queryForObject(
+            "SELECT calories_kcal FROM run_calorie_estimates WHERE run_id = ?",
+            Double.class,
+            runId));
     assertEquals(
         1,
-        getJdbc()
-            .queryForObject(
-                "SELECT count(*) FROM run_target_distance_measurements WHERE run_id = ?",
-                Integer.class,
-                runId));
+        jdbc.queryForObject(
+            "SELECT count(*) FROM run_target_distance_measurements WHERE run_id = ?",
+            Integer.class,
+            runId));
   }
 
   @Test
@@ -394,15 +376,15 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     UUID runId = UUID.randomUUID();
     sync(
         account,
-        item(getObjectMapper(), runId, "start", RunSamples.start()),
-        item(getObjectMapper(), runId, "report", RunSamples.report().withGapSource(null)));
+        item(objectMapper, runId, "start", RunSamples.start()),
+        item(objectMapper, runId, "report", RunSamples.report().withGapSource(null)));
 
     JsonNode filled =
         single(
             sync(
                 account,
                 item(
-                    getObjectMapper(),
+                    objectMapper,
                     runId,
                     "report",
                     RunSamples.report().withGapSource(GapSource.DEM),
@@ -413,7 +395,7 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
             sync(
                 account,
                 item(
-                    getObjectMapper(),
+                    objectMapper,
                     runId,
                     "report",
                     RunSamples.report().withPassed(null).withGapSource(GapSource.DEM),
@@ -424,7 +406,7 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
   }
 
   private List<JsonNode> sync(TestAccount account, ObjectNode... items) throws Exception {
-    MvcResult result = post(account, SYNC, batch(getObjectMapper(), items), true);
+    MvcResult result = post(account, SYNC, batch(objectMapper, items), true);
     assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
     List<JsonNode> results = new ArrayList<>();
     json(result).get("results").forEach(results::add);
@@ -438,25 +420,22 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
 
   private int count(TestAccount account) {
     return Objects.requireNonNull(
-        getJdbc()
-            .queryForObject(
-                "SELECT count(*) FROM runs WHERE user_id = ?", Integer.class, account.getUserId()));
+        jdbc.queryForObject(
+            "SELECT count(*) FROM runs WHERE user_id = ?", Integer.class, account.userId()));
   }
 
   private String judgementStatus(UUID runId) {
     return Objects.requireNonNull(
-        getJdbc()
-            .queryForObject("SELECT judgement_status FROM runs WHERE id = ?", String.class, runId));
+        jdbc.queryForObject("SELECT judgement_status FROM runs WHERE id = ?", String.class, runId));
   }
 
   private List<String> groups(UUID runId) {
-    return getJdbc()
-        .queryForList(
-            "SELECT unnest(supplemented_groups) FROM runs WHERE id = ?", String.class, runId);
+    return jdbc.queryForList(
+        "SELECT unnest(supplemented_groups) FROM runs WHERE id = ?", String.class, runId);
   }
 
   private JsonNode json(MvcResult result) throws Exception {
-    return getObjectMapper().readTree(result.getResponse().getContentAsString());
+    return objectMapper.readTree(result.getResponse().getContentAsString());
   }
 
   static class RecordedRunEvents {

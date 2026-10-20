@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 
 /** T108: 1.1.0 run payload 형식·불변 규칙. DB 없이 validator만 본다. */
 class RunPayloadValidatorTest {
-  private final ObjectMapper mapper = TestObjectMapper.INSTANCE.getInstance();
+  private final ObjectMapper mapper = TestObjectMapper.instance;
   private final RunPayloadValidator validator = new RunPayloadValidator(mapper);
 
   @Test

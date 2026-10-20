@@ -54,7 +54,7 @@ class AuthContractTest : EmbeddedPostgresSpringTest() {
                 "extra" to true,
             )
 
-        val result = call(post("$API/auth/google"), body, checkRequest = false)
+        val result = call(post("$API/auth/google"), body, null, false)
 
         assertEquals(400, result.response.status)
         assertEquals("VALIDATION_FAILED", errorCode(result))
@@ -76,7 +76,7 @@ class AuthContractTest : EmbeddedPostgresSpringTest() {
         val pair = signedUp()
 
         assertEquals(401, call(post("$API/auth/logout")).response.status)
-        val result = call(post("$API/auth/logout"), accessToken = pair["accessToken"].asText())
+        val result = call(post("$API/auth/logout"), null, pair["accessToken"].asText())
 
         assertEquals(204, result.response.status)
         assertEquals("", result.response.contentAsString)
@@ -86,7 +86,7 @@ class AuthContractTest : EmbeddedPostgresSpringTest() {
     fun `POST me deletion-challenges는 201과 확인 token을 돌려준다`() {
         val pair = signedUp()
 
-        val result = call(post("$API/me/deletion-challenges"), accessToken = pair["accessToken"].asText())
+        val result = call(post("$API/me/deletion-challenges"), null, pair["accessToken"].asText())
 
         assertEquals(201, result.response.status)
         val body = json(result)
@@ -98,9 +98,9 @@ class AuthContractTest : EmbeddedPostgresSpringTest() {
     fun `DELETE me는 확인 token 헤더를 받아 202 DeletionReceipt를 돌려준다`() {
         val pair = signedUp()
         val access = pair["accessToken"].asText()
-        val token = json(call(post("$API/me/deletion-challenges"), accessToken = access))["confirmationToken"].asText()
+        val token = json(call(post("$API/me/deletion-challenges"), null, access))["confirmationToken"].asText()
 
-        val result = call(delete("$API/me").header("X-Deletion-Confirmation", token), accessToken = access)
+        val result = call(delete("$API/me").header("X-Deletion-Confirmation", token), null, access)
 
         assertEquals(202, result.response.status)
         val receipt = json(result)
@@ -112,7 +112,7 @@ class AuthContractTest : EmbeddedPostgresSpringTest() {
     fun `DELETE me에 확인 헤더가 없으면 400이다`() {
         val pair = signedUp()
 
-        val result = call(delete("$API/me"), accessToken = pair["accessToken"].asText())
+        val result = call(delete("$API/me"), null, pair["accessToken"].asText())
 
         assertEquals(400, result.response.status)
     }
@@ -121,7 +121,7 @@ class AuthContractTest : EmbeddedPostgresSpringTest() {
     fun `GET me profile은 첫 사용자의 defaultPhonePosition을 null로 돌려준다`() {
         val pair = signedUp()
 
-        val result = call(get("$API/me/profile"), accessToken = pair["accessToken"].asText())
+        val result = call(get("$API/me/profile"), null, pair["accessToken"].asText())
 
         assertEquals(200, result.response.status)
         val view = json(result)
@@ -169,7 +169,7 @@ class AuthContractTest : EmbeddedPostgresSpringTest() {
         assertEquals("07:30:00", fields["notificationTime"].asText())
         assertEquals(listOf(1, 3), fields["notificationDays"].map { it.asInt() })
         assertEquals("새이름", fields["nickname"].asText())
-        val user = json(call(get("$API/me/profile"), accessToken = access))["user"]
+        val user = json(call(get("$API/me/profile"), null, access))["user"]
         assertEquals("새이름", user["nickname"].asText())
     }
 
@@ -202,7 +202,7 @@ class AuthContractTest : EmbeddedPostgresSpringTest() {
 
         assertEquals(422, result.response.status)
         assertEquals("RESERVATION_REQUIRED", errorCode(result))
-        assertEquals(3, json(call(get("$API/me/profile"), accessToken = access))["profile"]["fields"]["weeklyFrequency"].asInt())
+        assertEquals(3, json(call(get("$API/me/profile"), null, access))["profile"]["fields"]["weeklyFrequency"].asInt())
     }
 
     @Test
@@ -223,7 +223,7 @@ class AuthContractTest : EmbeddedPostgresSpringTest() {
     ) = call(
         patch("$API/me/profile"),
         mapOf("mutationId" to mutationId.toString(), "fields" to fields),
-        accessToken = access,
-        checkRequest = checkRequest,
+        access,
+        checkRequest,
     )
 }

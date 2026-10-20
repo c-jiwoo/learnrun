@@ -25,7 +25,7 @@ public class RunController {
       @AuthenticationPrincipal AuthenticatedUser user,
       @RequestBody RunBatch batch,
       HttpServletRequest request) {
-    return syncService.sync(user.getUserId(), batch, TraceIds.INSTANCE.current(request));
+    return syncService.sync(user.userId(), batch, TraceIds.current(request));
   }
 
   @GetMapping("/runs")
@@ -33,6 +33,6 @@ public class RunController {
       @AuthenticationPrincipal AuthenticatedUser user,
       @RequestParam(name = "cursor", required = false) @Nullable String cursor,
       @RequestParam(name = "limit", defaultValue = "100") int limit) {
-    return queryService.page(user.getUserId(), cursor, limit);
+    return queryService.page(user.userId(), cursor, limit);
   }
 }

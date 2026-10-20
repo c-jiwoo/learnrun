@@ -89,8 +89,8 @@ public class RunPayloadValidator {
 
   public List<ParsedMutation> validate(RunBatch batch) {
     List<String> issues = new ArrayList<>();
-    if (!ContractVersion.INSTANCE.isSupported(batch.contractVersion())) {
-      issues.add("contractVersion must be one of " + ContractVersion.INSTANCE.getSUPPORTED());
+    if (!ContractVersion.isSupported(batch.contractVersion())) {
+      issues.add("contractVersion must be one of " + ContractVersion.SUPPORTED);
     }
     if (batch.items().isEmpty() || batch.items().size() > MAX_ITEMS) {
       issues.add("items must have 1.." + MAX_ITEMS + " entries");
@@ -277,7 +277,7 @@ public class RunPayloadValidator {
     Goal challengeGoal = s.challengeGoal();
     if (challengeGoal != null) {
       goal(path + ".challengeGoal", challengeGoal, issues);
-      if (challengeGoal.getAxis() != s.axis()) {
+      if (challengeGoal.axis() != s.axis()) {
         issues.add(path + ".challengeGoal.axis must equal axis");
       }
     }

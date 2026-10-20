@@ -40,11 +40,11 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
         sync(
             account,
             batch(
-                getObjectMapper(),
-                item(getObjectMapper(), runId, "start", RunSamples.start()),
-                item(getObjectMapper(), runId, "tracking", RunSamples.tracking()),
-                item(getObjectMapper(), runId, "report", RunSamples.report()),
-                item(getObjectMapper(), runId, "judgement", RunSamples.judgement())));
+                objectMapper,
+                item(objectMapper, runId, "start", RunSamples.start()),
+                item(objectMapper, runId, "tracking", RunSamples.tracking()),
+                item(objectMapper, runId, "report", RunSamples.report()),
+                item(objectMapper, runId, "judgement", RunSamples.judgement())));
 
     assertEquals(
         List.of("APPLIED", "APPLIED", "APPLIED", "APPLIED"),
@@ -65,7 +65,7 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(1, items.size());
     JsonNode run = items.get(0);
     assertEquals(runId.toString(), run.get("id").asText());
-    assertEquals(account.getUserId().toString(), run.get("userId").asText());
+    assertEquals(account.userId().toString(), run.get("userId").asText());
     assertEquals(4, run.get("revision").asLong());
     assertEquals(List.of("KNEE"), texts(run.get("start").get("checkIn").get("painAreas")));
     assertEquals("PASSED", run.get("judgement").get("status").asText());
@@ -79,9 +79,9 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
     sync(
         account,
         batch(
-            getObjectMapper(),
+            objectMapper,
             ids.stream()
-                .map(id -> item(getObjectMapper(), id, "start", RunSamples.start()))
+                .map(id -> item(objectMapper, id, "start", RunSamples.start()))
                 .toArray(ObjectNode[]::new)));
 
     JsonNode first = json(get(account, RUNS + "?limit=2"));
@@ -97,9 +97,7 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
     assertTrue(json(get(account, RUNS + "?cursor=" + cursor)).get("items").isEmpty());
     sync(
         account,
-        batch(
-            getObjectMapper(),
-            item(getObjectMapper(), ids.get(0), "tracking", RunSamples.tracking())));
+        batch(objectMapper, item(objectMapper, ids.get(0), "tracking", RunSamples.tracking())));
     JsonNode delta = json(get(account, RUNS + "?cursor=" + cursor));
     assertEquals(List.of(ids.get(0).toString()), ids(delta.get("items")));
     assertEquals(1, delta.get("items").get(0).get("sectionRevisions").get("tracking").asLong());
@@ -112,9 +110,7 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
     TestAccount other = createAccount();
     sync(
         account,
-        batch(
-            getObjectMapper(),
-            item(getObjectMapper(), UUID.randomUUID(), "start", RunSamples.start())));
+        batch(objectMapper, item(objectMapper, UUID.randomUUID(), "start", RunSamples.start())));
     String cursor = json(get(account, RUNS + "?limit=1")).get("nextCursor").asText();
 
     assertTrue(json(get(other, RUNS)).get("items").isEmpty());
@@ -129,14 +125,10 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
   void unknownFieldsAreRejected() throws Exception {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    ObjectNode start = node(getObjectMapper(), RunSamples.start()).put("shoeBrand", "x");
+    ObjectNode start = node(objectMapper, RunSamples.start()).put("shoeBrand", "x");
 
     MvcResult inPayload =
-        post(
-            account,
-            SYNC,
-            batch(getObjectMapper(), item(getObjectMapper(), runId, "start", start)),
-            false);
+        post(account, SYNC, batch(objectMapper, item(objectMapper, runId, "start", start)), false);
     assertEquals(400, inPayload.getResponse().getStatus());
     assertEquals("VALIDATION_FAILED", json(inPayload).get("error").get("code").asText());
     assertTrue(
@@ -147,10 +139,9 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
             .contains("items[0].payload.shoeBrand"));
 
     ObjectNode inItem =
-        item(getObjectMapper(), runId, "start", RunSamples.start()).put("deviceName", "pixel");
+        item(objectMapper, runId, "start", RunSamples.start()).put("deviceName", "pixel");
     assertEquals(
-        400,
-        post(account, SYNC, batch(getObjectMapper(), inItem), false).getResponse().getStatus());
+        400, post(account, SYNC, batch(objectMapper, inItem), false).getResponse().getStatus());
     assertEquals(0, count(account));
   }
 
@@ -159,10 +150,9 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
   void nullBaseRevisionIsRejected() throws Exception {
     TestAccount account = createAccount();
     ObjectNode item =
-        item(getObjectMapper(), UUID.randomUUID(), "start", RunSamples.start())
-            .putNull("baseRevision");
+        item(objectMapper, UUID.randomUUID(), "start", RunSamples.start()).putNull("baseRevision");
 
-    MvcResult result = post(account, SYNC, batch(getObjectMapper(), item), false);
+    MvcResult result = post(account, SYNC, batch(objectMapper, item), false);
 
     assertEquals(400, result.getResponse().getStatus());
     assertEquals("VALIDATION_FAILED", json(result).get("error").get("code").asText());
@@ -174,22 +164,22 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
   void acceptsLegacyPayloadAndReturnsEmptyNewFields() throws Exception {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    ObjectNode start = dropFields(node(getObjectMapper(), RunSamples.start()), "autoPause");
+    ObjectNode start = dropFields(node(objectMapper, RunSamples.start()), "autoPause");
     ((ObjectNode) start.get("checkIn")).put("painArea", "ANKLE").remove("painAreas");
     ObjectNode tracking =
-        dropFields(node(getObjectMapper(), RunSamples.tracking()), RunSamples.TRACKING_1_1_0);
+        dropFields(node(objectMapper, RunSamples.tracking()), RunSamples.TRACKING_1_1_0);
     ObjectNode report =
-        dropFields(node(getObjectMapper(), RunSamples.report()), RunSamples.REPORT_1_1_0);
+        dropFields(node(objectMapper, RunSamples.report()), RunSamples.REPORT_1_1_0);
 
     List<JsonNode> results =
         sync(
             account,
             batch(
-                getObjectMapper(),
+                objectMapper,
                 "1.0.0",
-                item(getObjectMapper(), runId, "start", start),
-                item(getObjectMapper(), runId, "tracking", tracking),
-                item(getObjectMapper(), runId, "report", report)));
+                item(objectMapper, runId, "start", start),
+                item(objectMapper, runId, "tracking", tracking),
+                item(objectMapper, runId, "report", report)));
 
     assertEquals(
         List.of("APPLIED", "APPLIED", "APPLIED"),
@@ -209,28 +199,25 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
   @DisplayName("지원하지 않는 contractVersion과 100개 초과 batch는 400이다")
   void unsupportedVersionAndOversizedBatchAreRejected() throws Exception {
     TestAccount account = createAccount();
-    ObjectNode one = item(getObjectMapper(), UUID.randomUUID(), "start", RunSamples.start());
+    ObjectNode one = item(objectMapper, UUID.randomUUID(), "start", RunSamples.start());
 
     assertEquals(
         400,
-        post(account, SYNC, batch(getObjectMapper(), "2.0.0", one), false)
-            .getResponse()
-            .getStatus());
+        post(account, SYNC, batch(objectMapper, "2.0.0", one), false).getResponse().getStatus());
     ObjectNode[] many =
         IntStream.range(0, 101)
-            .mapToObj(i -> item(getObjectMapper(), UUID.randomUUID(), "start", RunSamples.start()))
+            .mapToObj(i -> item(objectMapper, UUID.randomUUID(), "start", RunSamples.start()))
             .toArray(ObjectNode[]::new);
     assertEquals(
-        400, post(account, SYNC, batch(getObjectMapper(), many), false).getResponse().getStatus());
+        400, post(account, SYNC, batch(objectMapper, many), false).getResponse().getStatus());
   }
 
   @Test
   @DisplayName("인증 없이 부르면 401이다")
   void unauthenticatedIs401() throws Exception {
     assertEquals(401, get(null, RUNS).getResponse().getStatus());
-    ObjectNode one = item(getObjectMapper(), UUID.randomUUID(), "start", RunSamples.start());
-    assertEquals(
-        401, post(null, SYNC, batch(getObjectMapper(), one), true).getResponse().getStatus());
+    ObjectNode one = item(objectMapper, UUID.randomUUID(), "start", RunSamples.start());
+    assertEquals(401, post(null, SYNC, batch(objectMapper, one), true).getResponse().getStatus());
   }
 
   private List<JsonNode> sync(TestAccount account, ObjectNode body) throws Exception {
@@ -243,13 +230,12 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
 
   private int count(TestAccount account) {
     return Objects.requireNonNull(
-        getJdbc()
-            .queryForObject(
-                "SELECT count(*) FROM runs WHERE user_id = ?", Integer.class, account.getUserId()));
+        jdbc.queryForObject(
+            "SELECT count(*) FROM runs WHERE user_id = ?", Integer.class, account.userId()));
   }
 
   private JsonNode json(MvcResult result) throws Exception {
-    return getObjectMapper().readTree(result.getResponse().getContentAsString());
+    return objectMapper.readTree(result.getResponse().getContentAsString());
   }
 
   private static List<String> ids(JsonNode items) {

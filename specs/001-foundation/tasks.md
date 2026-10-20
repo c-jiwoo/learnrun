@@ -148,8 +148,8 @@ Epic: S15P31E104-82
 - [x] T080 동의 문구 문서 seed migration과 `GET /consent-documents`를 만든다(종류·버전·발효 시각·고지 본문, 민감정보 처리 목적·항목·보관 기간·거부권 고지 포함). 가입 동의 단계가 이 문구 버전을 쓴다 (server/src/main/resources/db/migration/V5__consent_documents_seed.sql, server/src/main/kotlin/com/learnrun/consent/ConsentDocumentController.kt)
 - [x] T081 `sync_mutations` 멱등 처리(`(userId, mutationId)` unique, payload hash, 원래 ack 재사용)와 `change_log`·`changeSeq` 발급을 커밋과 묶는 공통 서비스를 만든다 (server/src/main/kotlin/com/learnrun/shared/sync/MutationLedger.kt, server/src/main/kotlin/com/learnrun/shared/sync/ChangeLogService.kt)
 - [x] T082 `GET /me/foundation`, `POST /me/foundation:sync`를 만든다: 목표 변경 예약, 스테이지 상태, 측정 결과, 사다리 예약·교체 이력의 전이 검증과 다른 spec이 붙일 저장 전 검증 hook 자리 (server/src/main/kotlin/com/learnrun/stage/FoundationSyncService.kt, server/src/main/kotlin/com/learnrun/stage/FoundationController.kt)
-- [ ] T145 서버 공통 계층(오류 응답·Clock·redaction·도메인 이벤트·`FeedbackProvider` port·JWT 필터·SecurityConfig)을 Java로 옮긴다. 동작·응답 형식 그대로 (T070~T072·T077 변경) (server/src/main/java/com/learnrun/) (S15P31E104-104)
-- [ ] T146 기반 상태 동기화(`MutationLedger`·`ChangeLogService`·동의 문구·`foundation:sync`)와 테스트 기반·계약 검증기·관련 테스트를 Java로 옮긴다. migration SQL 그대로 (T069·T078~T082 변경) (server/src/) (S15P31E104-104)
+- [x] T145 서버 공통 계층(오류 응답·Clock·redaction·도메인 이벤트·`FeedbackProvider` port·JWT 필터·SecurityConfig)을 Java로 옮긴다. 동작·응답 형식 그대로 (T070~T072·T077 변경) (server/src/main/java/com/learnrun/) (S15P31E104-104)
+- [x] T146 기반 상태 동기화(`MutationLedger`·`ChangeLogService`·동의 문구·`foundation:sync`)와 테스트 기반·계약 검증기·관련 테스트를 Java로 옮긴다. migration SQL 그대로 (T069·T078~T082 변경) (server/src/) (S15P31E104-104)
 
 **Checkpoint**: 002~014는 `core/domain` 1.1.0 모델·port, `core/fixtures` 샘플, `fakeDebug` variant, `PhraseRegistry`·`checkCoachPhrases`, 서버 `foundation:sync`·`GET /consent-documents`·도메인 이벤트로 자기 기능을 개발할 수 있다(SC-005).
 

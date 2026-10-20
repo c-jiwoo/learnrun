@@ -102,9 +102,9 @@ public class RunSyncService {
         if (!(item.payload() instanceof StartPayload)) throw e;
         result = applyInTransaction(userId, contractVersion, item);
       }
-      return result.getDuplicate()
-          ? result.getResponse().withStatus(BatchItemStatus.DUPLICATE)
-          : result.getResponse();
+      return result.duplicate()
+          ? result.response().withStatus(BatchItemStatus.DUPLICATE)
+          : result.response();
     } catch (ApiException e) {
       BatchItemStatus status =
           e.getStatus() == HttpStatus.CONFLICT
