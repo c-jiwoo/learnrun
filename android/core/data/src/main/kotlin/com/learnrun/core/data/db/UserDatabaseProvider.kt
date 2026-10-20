@@ -2,6 +2,7 @@ package com.learnrun.core.data.db
 
 import android.content.Context
 import androidx.room.Room
+import com.learnrun.core.data.prerun.room.PRE_RUN_MIGRATION_2_3
 import com.learnrun.core.domain.model.Id
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,6 +72,10 @@ class UserDatabaseProvider(
         private fun defaultDatabase(
             context: Context,
             name: String,
-        ): LearnRunDatabase = Room.databaseBuilder(context, LearnRunDatabase::class.java, name).build()
+        ): LearnRunDatabase =
+            Room
+                .databaseBuilder(context, LearnRunDatabase::class.java, name)
+                .addMigrations(PRE_RUN_MIGRATION_2_3)
+                .build()
     }
 }
