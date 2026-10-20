@@ -76,7 +76,7 @@ Epic: S15P31E104-111
 ### Implementation for User Story 1
 
 - [x] T026 [US1] `RunAnswerChoice`의 분 변환과 허용 검사를 구현한다(research R2) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/RunAnswerChoice.kt)
-- [ ] T027 [US1] `ExperienceViewModel`을 만들어 `EXPERIENCE`·`RUN_ANSWER` 단계를 `saveStep`으로 저장한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceViewModel.kt)
+- [x] T027 [US1] `ExperienceViewModel`을 만들어 `EXPERIENCE`·`RUN_ANSWER` 단계를 `saveStep`으로 저장한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceViewModel.kt)
 - [ ] T028 [P] [US1] "달려 본 적 있어요?" 경험 선택 화면을 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceScreen.kt)
 - [ ] T029 [P] [US1] "쉬지 않고 얼마나 달릴 수 있어요?" 맞춤 질문 화면과 미선택 안내를 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/RunAnswerScreen.kt)
 - [ ] T030 [US1] 두 화면을 `OnboardingNavGraph`에 연결하고 저장 후 목표 화면으로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt)
