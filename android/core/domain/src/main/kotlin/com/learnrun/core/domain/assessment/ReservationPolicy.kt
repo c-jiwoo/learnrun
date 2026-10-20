@@ -38,7 +38,7 @@ object ReservationPolicy {
 
     /**
      * 선택. 첫 측정(INITIAL_SELECTION)은 검증만 하고 빈 목록을 돌려준다. APPLIED와 첫 StageState는 001 selectLadder가 한 트랜잭션에서 만든다.
-     * 첫 측정에서는 "지금 스테이지 유지"를 고를 수 없다.
+     * 첫 측정에서는 "지금 스테이지 유지"를 고를 수 없다. 재측정(NEXT_STAGE_RUN)은 바뀐 예약 행을 돌려준다.
      */
     fun onNewSelection(
         existing: List<LadderReservation>,
@@ -60,9 +60,33 @@ object ReservationPolicy {
             }
 
             ReservationBoundary.NEXT_STAGE_RUN -> {
-                validationFailure(ValidationCodes.NOT_ALLOWED, "boundary")
+                DomainResult.Success(reassessSelection(existing, reservation, selection))
             }
         }
+    }
+
+    /**
+     * 재측정 선택(research R9·R10). "새로 짜기"는 RESERVED, "지금 스테이지 유지"는 KEPT이고 둘 다 앞선 RESERVED를 취소한다(마지막 선택만 적용).
+     * 시작 단계 번호는 004가 적용할 때 정하므로 비워 둔다. 001 목표 변경 예약은 건드리지 않는다.
+     */
+    private fun reassessSelection(
+        existing: List<LadderReservation>,
+        reservation: LadderReservation,
+        selection: Selection,
+    ): List<LadderReservation> {
+        val keep = selection.choice == LadderChoice.KEEP
+        val selected =
+            reservation.copy(
+                choice = selection.choice,
+                selectedFirstGoal = selection.selectedFirstGoal,
+                selectedAt = selection.selectedAt,
+                status = if (keep) LadderReservationStatus.KEPT else LadderReservationStatus.RESERVED,
+            )
+        val replaced =
+            existing
+                .filter { it.id != reservation.id && it.status == LadderReservationStatus.RESERVED }
+                .map { it.copy(status = LadderReservationStatus.CANCELLED) }
+        return listOf(selected) + replaced
     }
 
     /** 선택 전에 지금 적용 중인 축·목표가 바뀌어 004 checkReservation이 Cancel이면 대기 제안을 취소한다. 같은 측정값으로 새 제안을 만드는 일은 저장소가 한다. */
