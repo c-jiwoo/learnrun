@@ -73,6 +73,9 @@ object AssessmentPlanFactory {
         )
     }
 
+    /** 프로필의 지금 축·목표를 측정·추천에 쓰는 목표로 바꾼다(research R3 표). 축이 없으면 null. */
+    fun goalOf(profile: UserProfile): Goal? = profile.axis?.let { snapshotGoal(it, profile.goal, profile.targetDistanceMeters) }
+
     private fun plan(
         type: MeasurementType,
         configuration: AssessmentConfiguration,

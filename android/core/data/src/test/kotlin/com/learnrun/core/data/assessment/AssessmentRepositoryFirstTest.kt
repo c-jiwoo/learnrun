@@ -108,7 +108,13 @@ class AssessmentRepositoryFirstTest {
 
             repository.saveValid(run.id, perceivedExertion = 2)
 
-            assertEquals(1_800_000L, account.db.stageDao().getMeasurementByRun(run.id.toString())!!.estimatedTargetTimeMs)
+            assertEquals(
+                1_800_000L,
+                account.db
+                    .stageDao()
+                    .getMeasurementByRun(run.id.toString())!!
+                    .estimatedTargetTimeMs,
+            )
         }
 
     @Test
@@ -166,7 +172,14 @@ class AssessmentRepositoryFirstTest {
 
             val reservation = repository.saveValid(run.id, perceivedExertion = 3).getOrNull()!!
             assertEquals(PendingAssessment.AwaitingSelection(reservation), repository.observePending().first())
-            assertEquals(reservation.measurementId, repository.evaluate(run.id).getOrNull()!!.saved?.id)
+            assertEquals(
+                reservation.measurementId,
+                repository
+                    .evaluate(run.id)
+                    .getOrNull()!!
+                    .saved
+                    ?.id,
+            )
 
             repository.choose(reservation.id, LadderChoice.DEFAULT)
             assertNull(repository.observePending().first())
@@ -216,7 +229,15 @@ class AssessmentRepositoryFirstTest {
             val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
             val outbox = OutboxWriter(ids)
             val withoutRules =
-                AssessmentRepositoryImpl(account.databases, outbox, clock, ids, stages, ProfileRepositoryImpl(account.databases, outbox, clock, ids), null)
+                AssessmentRepositoryImpl(
+                    account.databases,
+                    outbox,
+                    clock,
+                    ids,
+                    stages,
+                    ProfileRepositoryImpl(account.databases, outbox, clock, ids),
+                    null,
+                )
 
             assertEquals(DomainResult.Failure(DomainError.Unavailable()), withoutRules.saveValid(run.id, perceivedExertion = 3))
             assertNull(account.db.stageDao().getMeasurementByRun(run.id.toString()))

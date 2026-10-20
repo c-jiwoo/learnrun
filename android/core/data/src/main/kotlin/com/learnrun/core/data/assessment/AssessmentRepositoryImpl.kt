@@ -148,12 +148,10 @@ class AssessmentRepositoryImpl(
                     val plan = AssessmentPlanFactory.fromRun(run, type)
                     val computation = MeasurementCalculator.compute(run, plan)
                     if (!computation.valid) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "valid")
+                    val writer = ProposalWriter(outbox, ids, rules)
                     measurement(run, userId, type, computation, perceivedExertion, invalidReason = null).validate().flatMap { measurement ->
-                        proposal(userId, measurement, plan.axis, plan.goal, plan.targetDistanceMeters, rules).validate().map { proposal ->
-                            val rows = ReservationPolicy.onNewProposal(reservations, proposal)
-                            db.stageDao().upsertMeasurements(listOf(measurement.toEntity()))
-                            db.stageDao().upsertReservations(rows.map { it.toEntity() })
-                            outbox.foundation(db, userId, measurement.id, measurements = listOf(measurement), ladderReservations = rows)
+                        writer.create(userId, measurement, plan.axis, plan.goal, plan.targetDistanceMeters).validate().map { proposal ->
+                            writer.save(db, userId, measurement.id, ReservationPolicy.onNewProposal(reservations, proposal), measurement)
                             proposal
                         }
                     }
@@ -263,43 +261,6 @@ class AssessmentRepositoryImpl(
             axis = plan.axis,
             goal = plan.goal,
             estimatedTargetTimeMs = computation.estimatedTargetTimeMs,
-        )
-    }
-
-    private fun proposal(
-        userId: Id,
-        measurement: MeasurementResult,
-        axis: Axis,
-        goal: Goal?,
-        targetDistanceMeters: Double?,
-        rules: LadderRules,
-    ): LadderReservation {
-        val recommendation = LadderRecommender.recommend(measurement, axis, goal, targetDistanceMeters, rules)
-        return LadderReservation(
-            id = ids.newId(),
-            userId = userId,
-            measurementId = measurement.id,
-            axis = axis,
-            goal = goal,
-            recommendedFirstGoal = recommendation.firstGoal,
-            reason = recommendation.reason,
-            recommendedPace = recommendation.pace,
-            choice = null,
-            selectedFirstGoal = null,
-            selectedAt = null,
-            boundary =
-                if (measurement.type ==
-                    MeasurementType.FIRST
-                ) {
-                    ReservationBoundary.INITIAL_SELECTION
-                } else {
-                    ReservationBoundary.NEXT_STAGE_RUN
-                },
-            status = LadderReservationStatus.AWAITING_SELECTION,
-            appliedLadderId = null,
-            startStageNumber = null,
-            appliedAt = null,
-            appliedWeek = null,
         )
     }
 
