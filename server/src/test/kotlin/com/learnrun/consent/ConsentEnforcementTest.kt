@@ -259,7 +259,7 @@ class ConsentEnforcementTest : EmbeddedPostgresIntegrationTest() {
         startedAt: Instant,
         aiConsentId: UUID?,
         trainingConsentId: UUID?,
-    ) = RunSamples.start(startedAt = startedAt).copy(aiConsentId = aiConsentId, trainingConsentId = trainingConsentId)
+    ) = RunSamples.start(startedAt, aiConsentId, trainingConsentId)
 
     private fun sync(
         account: TestAccount,
