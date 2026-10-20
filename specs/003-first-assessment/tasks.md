@@ -100,7 +100,7 @@ Epic: S15P31E104-96
 ### Implementation for User Story 2
 
 - [x] T037 [US2] `LadderRecommender`를 구현한다. 증가분·범위는 주입받은 `LadderRules`에서 읽고 수치를 복제하지 않는다. RECORD 기본값은 `ExpectedRecord`를 쓴다. 이유 문구 key는 `AssessmentPhrases`에 더해 코치 규칙 검사를 통과시킨다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/LadderRecommender.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentPhrases.kt)
-- [ ] T038 [US2] `ReservationPolicy.onNewSelection`의 첫 측정 전이(대기 생성·취소·적용)를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/ReservationPolicy.kt)
+- [x] T038 [US2] `ReservationPolicy.onNewSelection`의 첫 측정 전이(대기 생성·취소·적용)를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/ReservationPolicy.kt)
 - [ ] T039 [US2] `AssessmentRepositoryImpl`에 `observePending`, `saveValid`(`estimatedTargetTimeMs` 저장 포함), 첫 측정 `choose`(001 `selectLadder`로 `StageState` 생성), `observeHistory`를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryImpl.kt)
 - [ ] T040 [US2] 선택 전 적용 중인 축·목표 값이 바뀌면 대기 예약을 취소하고 같은 측정값으로 새 제안을 만드는 관찰자를 구현한다. 바뀌었는지는 004 `LadderReplacementRule.checkReservation`으로 판단하고 같은 규칙을 003에 두지 않는다(FR-002, 002 FR-019) (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/PendingProposalRefresher.kt)
 - [ ] T041 [US2] 측정 결과 화면과 ViewModel을 만든다. 세 측정값, 체감 강도 5단계(1 거뜬해요 ~ 5 한계예요), 선택 전 다음 막기, 재실행 시 체감 강도부터 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultViewModel.kt)
