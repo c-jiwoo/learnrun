@@ -145,7 +145,7 @@ public class ConsentPolicyService {
     };
   }
 
-  // Kotlin 때처럼 Jackson 예외를 감싸지 않고 그대로 던진다.
+  // Jackson 예외를 감싸지 않고 그대로 던진다.
   @SneakyThrows
   private RunStart readStart(String snapshot) {
     return objectMapper.readValue(snapshot, RunStart.class);

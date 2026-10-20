@@ -255,7 +255,7 @@ class ConsentContractTest extends EmbeddedPostgresIntegrationTest {
     return nodes;
   }
 
-  // Kotlin single처럼 조건에 맞는 원소가 정확히 하나가 아니면 실패한다.
+  // 조건에 맞는 원소가 정확히 하나가 아니면 실패한다.
   private static JsonNode single(JsonNode array, Predicate<JsonNode> predicate) {
     List<JsonNode> matched = list(array).stream().filter(predicate).toList();
     if (matched.size() != 1) {
