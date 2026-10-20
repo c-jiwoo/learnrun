@@ -70,7 +70,7 @@ Epic: S15P31E104-139
 
 ### Implementation for User Story 1
 
-- [ ] T019 [US1] `PreRunValidator`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PreRunValidator.kt)
+- [x] T019 [US1] `PreRunValidator`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PreRunValidator.kt)
 - [ ] T020 [US1] `ObservePreRunState`에 화면 분기(FR-004), `todayPlan`, `resolvedTarget`, `weekOrdinal = completedRuns + 1`, 측정 모드의 `assessmentPlan`(003 `AssessmentPlanFactory.create(profile, stage, clock)`)을 채운다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunState.kt)
 - [ ] T021 [US1] `TodayRunCard`에 종류·목표(시간·거리·목표 기록)·목표 페이스 범위·이번 주 회차와 재측정 교체 미리보기(`pendingReplacement`)를 보여 주고, `selectionPanel` slot에서 받은 종류·단계를 draft(`selectionKind`, `selectionLowerStage`)에 저장한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/TodayRunCard.kt)
 - [ ] T022 [US1] app 모듈 `LearnRunNavHost`의 `selectionPanel` slot에 004 `RunSelectionPanel(plan, selection, onSelectionChange)`을 넣는다. 004 구현 전에는 자리 표시 composable을 둔다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
