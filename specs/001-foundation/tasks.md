@@ -41,7 +41,7 @@ Epic: S15P31E104-82
 - [ ] T137 Jenkinsfile을 만들어 GitLab MR 생성·갱신 때 바뀐 모듈만 돌린다: `android/` 변경이면 Android `lint`·`ktlintCheck`·단위 테스트·`:app`·`:wear` assemble, `server/` 변경이면 서버 `spotlessCheck`·`test`(Docker로 Testcontainers), `shared/` 변경이면 둘 다 (T014 변경) (Jenkinsfile) (S15P31E104-93)
 - [ ] T138 Jenkins 결과를 GitLab commit status(이름 `jenkins/build` 고정)로 MR에 남기고 webhook을 받는 즉시 `pending`부터 올려 결과 전 머지를 막으며, 성공·실패를 Mattermost 채널로 알리며, GitLab 프로젝트를 "파이프라인 성공 시에만 머지"로 바꾼다(FR-029) (Jenkinsfile) (S15P31E104-93)
 - [ ] T139 `dev` 머지 때 바뀐 모듈을 빌드해 서버는 EC2 개발 서버에 배포하고 앱은 APK를 Jenkins artifact로 보관한다. 빌드·배포 결과도 Mattermost로 알리고, 배포가 실패하면 이전 버전을 그대로 둔다(FR-028·FR-029) (Jenkinsfile, server 배포 설정) (S15P31E104-93)
-- [ ] T144 서버 빌드를 Java로 바꾼다: `java`(release 21)·Lombok·Spotless를 넣고(Kotlin plugin은 이식이 끝나는 T151에서 뺀다), 앱 진입점과 단위 테스트를 Java로 옮긴다. ktlint 대신 `spotlessCheck` (T010·T012 변경) (server/build.gradle.kts, server/src/) (S15P31E104-103)
+- [x] T144 서버 빌드를 Java로 바꾼다: `java`(release 21)·Lombok·Spotless를 넣고(Kotlin plugin은 이식이 끝나는 T151에서 뺀다), 앱 진입점과 단위 테스트를 Java로 옮긴다. ktlint 대신 `spotlessCheck` (T010·T012 변경) (server/build.gradle.kts, server/src/) (S15P31E104-103)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
