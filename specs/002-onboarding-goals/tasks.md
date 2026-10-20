@@ -36,7 +36,7 @@ Epic: S15P31E104-111
 
 - [x] T004 [P] `OnboardingStep` enum과 `OnboardingProgress` 모델(필드·`reminderOutcome`·`RunAnswerChoice` 포함)을 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingStep.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgress.kt)
 - [x] T005 [P] research R13의 초안 값을 `OnboardingRules` 상수로 모은다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingRules.kt)
-- [ ] T006 [P] `OnboardingRepository` port(`observe`, `observeCompleted`, `saveStep`, `complete`)를 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingRepository.kt)
+- [x] T006 [P] `OnboardingRepository` port(`observe`, `observeCompleted`, `saveStep`, `complete`)를 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingRepository.kt)
 - [ ] T007 [P] 013 소유 `HealthWeightReader`의 사용 계약을 contracts/android-interfaces.md대로 정의한다. 011 `WeightRecordRepository`는 011이 선언한 port를 그대로 쓰고 002에 따로 두지 않는다. 013이 다른 signature를 정했으면 그쪽을 따른다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/port/HealthWeightReader.kt)
 - [ ] T008 [P] fake를 만든다: `FakeHealthWeightReader`(주입 값), `FakeWeightRecordRepository`(`addManual` 호출·`entryPoint` 기록, 실패 주입), 알림 단계 slot 대역 `FakeReminderPrompt`(`onDone`·`onSkip` 버튼만 있음) (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeOnboardingPorts.kt)
 - [ ] T009 [P] 단계별 중단 상태와 축별 입력 표본을 담은 `OnboardingFixtures` 뼈대를 만든다. `goalInputCases`는 각 Story에서 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
