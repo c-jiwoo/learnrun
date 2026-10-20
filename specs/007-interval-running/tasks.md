@@ -110,7 +110,7 @@ Epic: S15P31E104-136
 
 ### Implementation for User Story 3
 
-- [ ] T028 [P] [US3] `IntervalResultSection(intervals, summary)` 컴포저블: 막대·평균·통과·판정 제외·심박·조정 표시 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/result/IntervalResultSection.kt)
+- [x] T028 [P] [US3] `IntervalResultSection(intervals, summary)` 컴포저블: 막대·평균·통과·판정 제외·심박·조정 표시 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/result/IntervalResultSection.kt)
 - [ ] T029 [P] [US3] `IntervalHeartRateRecalculator`: `RunRepository.observe(runId)`의 `heartRateSamples` 변화 또는 013 호출로 `SegmentJudge` 심박 비율만 다시 계산해 tracking 영역 갱신 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/IntervalHeartRateRecalculator.kt)
 
 **Checkpoint**: 결과 섹션이 샘플 기록만으로 동작한다. 009 slot 연결은 Polish에서 한다.
