@@ -107,6 +107,28 @@ class LearnRunDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate3To4KeepsRowsAndAddsRunSessions() {
+        helper.createDatabase(DB_NAME, 3).use { db ->
+            db.execSQL(
+                "INSERT INTO prerun_drafts " +
+                    "(user_id, draft_id, mode, pain_areas, created_at, updated_at) " +
+                    "VALUES ('u-1', 'd-1', 'STAGE', '[]', 1793588400000, 1793588400000)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(DB_NAME, 4, true, *MIGRATIONS).use { db ->
+            db.query("SELECT draft_id FROM prerun_drafts WHERE user_id = 'u-1'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("d-1", cursor.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM run_sessions").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val DB_NAME = "migration-test.db"
 

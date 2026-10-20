@@ -1,0 +1,214 @@
+package com.learnrun.feature.tracking.audio
+
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.model.run.VoiceLog
+import com.learnrun.core.domain.port.PhraseRegistry
+import com.learnrun.core.domain.tracking.GuidanceRequest
+import com.learnrun.core.domain.tracking.GuidanceResult
+import com.learnrun.core.domain.tracking.GuidanceSource
+import com.learnrun.core.domain.tracking.GuidanceTicket
+import com.learnrun.core.domain.tracking.SkipReason
+import com.learnrun.core.domain.tracking.VoiceGuidance
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/** 실제로 소리를 내는 쪽. TTS(TtsVoiceOutput)와 테스트 fake가 구현한다. */
+interface VoiceOutput {
+    /** [text]를 재생하고 끝나면 돌아온다. 소리가 나기 시작하면 [onStarted]를 한 번 부른다. */
+    suspend fun speak(
+        text: String,
+        onStarted: () -> Unit,
+    ): SpeakOutcome
+
+    /** 재생 중인 문장을 끊는다(INTERVAL 전환). */
+    fun stop()
+}
+
+enum class SpeakOutcome {
+    DONE,
+    INTERRUPTED,
+    IN_CALL,
+    FOCUS_DENIED,
+    TTS_UNAVAILABLE,
+}
+
+/**
+ * 006 음성 큐(contracts/voice-guidance.md, research 11절). 한 번에 한 문장, 우선순위가 작은 것부터, 같으면 먼저 온 순서로 재생한다.
+ * 밀린 요청은 요청에 담긴 [GuidanceRequest.expiresAfterMs]·isStillValid·refreshArgs만 보고 처리한다(006 기준을 다른 spec 요청에 덧씌우지 않는다).
+ * 실제로 재생을 시작한 발화만 [drainVoiceLogs]로 001 voiceLogs에 넘긴다(FR-024).
+ */
+class VoiceGuidanceQueue(
+    private val phrases: PhraseRegistry,
+    private val output: VoiceOutput,
+    private val clock: Clock,
+    private val elapsedMs: () -> Long,
+    private val scope: CoroutineScope,
+    private val sessionActive: () -> Boolean,
+    private val voiceEnabled: () -> Boolean,
+    private val ruleVersion: String,
+) : VoiceGuidance {
+    private class Entry(
+        val ticket: GuidanceTicket,
+        val request: GuidanceRequest,
+        val enqueuedAtMs: Long,
+        val order: Long,
+    ) {
+        val priority: Int get() = request.effectivePriority
+    }
+
+    private val lock = Any()
+    private val pending = mutableListOf<Entry>()
+    private val logs = mutableListOf<VoiceLog>()
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private val resultFlow = MutableSharedFlow<GuidanceResult>(extraBufferCapacity = RESULT_BUFFER)
+    private val speakingFlow = MutableStateFlow(false)
+    private var nextTicket = 1L
+    private var nextOrder = 0L
+    private var playing: Entry? = null
+
+    override val results: SharedFlow<GuidanceResult> = resultFlow.asSharedFlow()
+
+    /** TTS가 소리를 내는 동안 true. 메트로놈이 gain을 낮추는 데 쓴다(FR-027). */
+    val speaking: StateFlow<Boolean> = speakingFlow.asStateFlow()
+
+    fun start() {
+        scope.launch {
+            while (isActive) {
+                val next = takeNext()
+                if (next == null) {
+                    wake.receive()
+                } else {
+                    play(next)
+                }
+            }
+        }
+    }
+
+    override fun request(req: GuidanceRequest): GuidanceTicket {
+        val ticket = synchronized(lock) { GuidanceTicket(nextTicket++) }
+        val rejected =
+            when {
+                !sessionActive() -> SkipReason.NO_SESSION
+
+                phrases.find(req.phraseKey) == null -> SkipReason.UNKNOWN_PHRASE
+
+                // 꺼져 있어도 요청은 받고 결과만 돌려준다. 008·007 판정과 기록은 그대로 간다.
+                !voiceEnabled() -> SkipReason.VOICE_DISABLED
+
+                else -> null
+            }
+        if (rejected != null) {
+            emit(GuidanceResult.Skipped(ticket, rejected))
+            return ticket
+        }
+        val replaced =
+            synchronized(lock) {
+                val old = req.dedupeKey?.let { key -> pending.filter { it.request.dedupeKey == key } }.orEmpty()
+                pending.removeAll(old)
+                pending += Entry(ticket, req, elapsedMs(), nextOrder++)
+                old
+            }
+        replaced.forEach { emit(GuidanceResult.Skipped(it.ticket, SkipReason.STALE)) }
+        interruptIfAllowed(req)
+        wake.trySend(Unit)
+        return ticket
+    }
+
+    /** 지난번 이후 재생을 시작한 발화. 중간 저장이 가져간다. */
+    fun drainVoiceLogs(): List<VoiceLog> =
+        synchronized(lock) {
+            val drained = logs.toList()
+            logs.clear()
+            drained
+        }
+
+    /** 달리기가 끝나면 남은 요청을 모두 버린다. */
+    fun clear() {
+        val dropped =
+            synchronized(lock) {
+                val all = pending.toList()
+                pending.clear()
+                all
+            }
+        dropped.forEach { emit(GuidanceResult.Skipped(it.ticket, SkipReason.NO_SESSION)) }
+    }
+
+    // INTERVAL 전환만 재생 중인 낮은 우선순위 발화를 끊는다. 다른 source가 보낸 interruptLower는 무시한다.
+    private fun interruptIfAllowed(req: GuidanceRequest) {
+        if (!req.interruptLower || req.source != GuidanceSource.INTERVAL) return
+        val current = synchronized(lock) { playing } ?: return
+        if (current.priority > req.effectivePriority) output.stop()
+    }
+
+    private fun takeNext(): Entry? =
+        synchronized(lock) {
+            val next = pending.minWithOrNull(compareBy<Entry> { it.priority }.thenBy { it.order }) ?: return null
+            pending.remove(next)
+            next
+        }
+
+    private suspend fun play(entry: Entry) {
+        val req = entry.request
+        val waited = elapsedMs() - entry.enqueuedAtMs
+        val expiresAfter = req.expiresAfterMs
+        when {
+            expiresAfter != null && waited > expiresAfter -> return emit(GuidanceResult.Skipped(entry.ticket, SkipReason.EXPIRED))
+            req.isStillValid?.invoke() == false -> return emit(GuidanceResult.Skipped(entry.ticket, SkipReason.STALE))
+            !voiceEnabled() -> return emit(GuidanceResult.Skipped(entry.ticket, SkipReason.VOICE_DISABLED))
+        }
+        val template = phrases.find(req.phraseKey)?.text ?: return emit(GuidanceResult.Skipped(entry.ticket, SkipReason.UNKNOWN_PHRASE))
+        val text = fill(template, req.refreshArgs?.invoke() ?: req.args)
+        synchronized(lock) { playing = entry }
+        var started = false
+        val outcome =
+            try {
+                output.speak(text) {
+                    started = true
+                    speakingFlow.value = true
+                    val at = clock.now()
+                    synchronized(
+                        lock,
+                    ) { logs += VoiceLog(at, req.phraseKey, text, req.triggerSignalId, req.metronomeRequested, ruleVersion) }
+                    emit(GuidanceResult.Spoken(entry.ticket, at, text))
+                }
+            } finally {
+                speakingFlow.value = false
+                synchronized(lock) { playing = null }
+            }
+        if (started) return
+        val reason =
+            when (outcome) {
+                SpeakOutcome.IN_CALL -> SkipReason.IN_CALL
+
+                SpeakOutcome.FOCUS_DENIED -> SkipReason.FOCUS_DENIED
+
+                // 시작 전에 끊겼으면 더 급한 안내에 밀린 것이라 dedupe 교체와 같이 STALE로 돌려준다.
+                SpeakOutcome.INTERRUPTED -> SkipReason.STALE
+
+                SpeakOutcome.DONE, SpeakOutcome.TTS_UNAVAILABLE -> SkipReason.TTS_UNAVAILABLE
+            }
+        emit(GuidanceResult.Skipped(entry.ticket, reason))
+    }
+
+    private fun emit(result: GuidanceResult) {
+        resultFlow.tryEmit(result)
+    }
+
+    private companion object {
+        const val RESULT_BUFFER = 256
+
+        /** 문구의 `{이름}` 자리를 값으로 바꾼다. */
+        fun fill(
+            template: String,
+            args: Map<String, String>,
+        ): String = args.entries.fold(template) { text, (key, value) -> text.replace("{$key}", value) }
+    }
+}
