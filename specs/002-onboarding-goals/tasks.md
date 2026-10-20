@@ -150,7 +150,7 @@ Epic: S15P31E104-111
 
 ### Tests for User Story 4
 
-- [ ] T057 [P] [US4] `goalInputCases`에 WEIGHT 표본(현재 체중 누락, 29.9kg, 70.05kg, 목표 ≥ 현재, 기간 3·25주, 목표 체중만 입력 정상, 기간만 입력 정상)과 기대 코드를 더한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
+- [x] T057 [P] [US4] `goalInputCases`에 WEIGHT 표본(현재 체중 누락, 29.9kg, 70.05kg, 목표 ≥ 현재, 기간 3·25주, 목표 체중만 입력 정상, 기간만 입력 정상)과 기대 코드를 더한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
 - [ ] T058 [P] [US4] `GoalInputValidator` WEIGHT 규칙과 `weightLossWarning`(주당 1kg 초과, 목표 체중·기간이 모두 있을 때만) 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/WeightGoalValidatorTest.kt)
 - [ ] T059 [P] [US4] `GoalProfileMapperTest`에 WEIGHT 표본(목표 체중만, 기간만, 둘 다 → `goal`의 해당 필드만 채움, 둘 다 비움 → `goal=null`, `currentWeightKg`는 patch에 넣지 않음)을 더한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapperTest.kt)
 - [ ] T060 [P] [US4] 서버 `GoalInputPolicy`의 WEIGHT 규칙과 프로필 `currentWeightKg` 범위 검사 테스트를 쓴다 (server/src/test/java/com/learnrun/onboarding/WeightGoalPolicyTest.java)
