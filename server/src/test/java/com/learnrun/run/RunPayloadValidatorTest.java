@@ -496,7 +496,7 @@ class RunPayloadValidatorTest {
     }
   }
 
-  // Kotlin data class의 copy()처럼 같은 값의 새 인스턴스를 만든다.
+  // 같은 값으로 새 인스턴스를 만든다.
   private static Tracking copy(Tracking t) {
     return t.withSegments(List.copyOf(t.segments()));
   }

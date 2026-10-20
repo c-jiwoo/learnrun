@@ -23,7 +23,7 @@ public final class Nicknames {
     return normalized;
   }
 
-  // Kotlin String.trim()과 같게 Character.isWhitespace·isSpaceChar 문자를 양끝에서 지운다(NBSP 포함).
+  // Character.isWhitespace·isSpaceChar 문자를 양끝에서 지운다. String.trim()과 달리 NBSP도 지운다.
   private static String trim(String value) {
     int start = 0;
     int end = value.length();

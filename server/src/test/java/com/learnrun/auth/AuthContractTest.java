@@ -277,7 +277,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
     return call(patch(API + "/me/profile"), body, access, checkRequest);
   }
 
-  // Kotlin mapOf처럼 넣은 순서를 지키고 null 값을 받는다.
+  // 넣은 순서를 지키고 null 값도 받는다(Map.of는 둘 다 안 됨).
   private static Map<String, Object> mapOf(Object... pairs) {
     Map<String, Object> map = new LinkedHashMap<>();
     for (int i = 0; i < pairs.length; i += 2) {

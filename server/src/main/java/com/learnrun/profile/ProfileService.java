@@ -302,7 +302,7 @@ public class ProfileService {
     }
   }
 
-  // Kotlin Double? 비교(==)와 같게 둘 다 null이거나 값이 같으면 같다고 본다.
+  // 둘 다 null이거나 값이 같으면 같다고 본다.
   private static boolean sameNumber(@Nullable Double left, @Nullable Double right) {
     if (left == null || right == null) {
       return left == right;
@@ -410,7 +410,7 @@ public class ProfileService {
     return new ValidationException("프로필 값 형식이 맞지 않아요.", Map.of("field", field));
   }
 
-  // Kotlin 원본처럼 Jackson 예외를 그대로 던진다.
+  // Jackson 예외를 감싸지 않고 그대로 던진다.
   @SneakyThrows
   private String writeJson(Goal goal) {
     return objectMapper.writeValueAsString(goal);

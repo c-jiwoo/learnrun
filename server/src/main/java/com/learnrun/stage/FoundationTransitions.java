@@ -538,7 +538,7 @@ public final class FoundationTransitions {
     }
   }
 
-  // Kotlin `map + list.associateBy { id }`와 같다. 기존 key 자리는 그대로 두고 값만 바꾼다.
+  // id가 같은 항목은 기존 key 자리를 그대로 두고 값만 바꾸고, 새 id는 뒤에 붙인다.
   private static <T> Map<UUID, T> merge(Map<UUID, T> base, List<T> items, Function<T, UUID> id) {
     Map<UUID, T> merged = new LinkedHashMap<>(base);
     for (T item : items) {
