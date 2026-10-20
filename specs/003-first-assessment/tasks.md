@@ -34,7 +34,7 @@ Epic: S15P31E104-96
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다
 
-- [ ] T004 [P] research R16의 초안 값을 `AssessmentRules` 상수로 모으고 `rulesVersion`을 둔다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentRules.kt)
+- [x] T004 [P] research R16의 초안 값을 `AssessmentRules` 상수로 모으고 `rulesVersion`을 둔다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentRules.kt)
 - [ ] T005 [P] data-model §5의 값 객체(`AssessmentPlan`·`Segment`, `AssessmentLiveState`, `EndDecision`, `AssessmentHudState`, `MeasurementComputation`, `LadderRecommendation`, `InvalidAdvice`)와 무효 사유 코드 enum을 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/model/)
 - [ ] T006 [P] `AssessmentRepository` port(`observePending`, `saveInvalid`, `saveValid`, `choose`, `repropose`, `observeHistory`)와 `PendingAssessment`를 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentRepository.kt)
 - [ ] T007 [P] contracts/android-interfaces.md대로 `LadderRules` interface(`increment`, `clamp`, `nextStageGoal`, `ruleVersion`)와 `GoalStep`을 선언한다. 구현은 004가 한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/LadderRules.kt)
