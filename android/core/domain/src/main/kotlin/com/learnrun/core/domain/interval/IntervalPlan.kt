@@ -232,6 +232,7 @@ data class ActiveSegment(
 /**
  * `SegmentJudge` 입력 한 초. 006 RunSample 대신 쓰는 007 타입이고, 변환은 IntervalPolicy.finalize가 한다.
  * [paceSecPerKm]는 006 실시간 페이스와 같은 값이며 위치를 못 얻은 초는 null이다.
+ * 초당 하나를 기대하고, 같은 초가 여러 개면 SegmentJudge는 목록에서 마지막 값을 쓴다.
  */
 data class PaceSecond(
     val at: Instant,

@@ -6,6 +6,7 @@ import com.learnrun.core.domain.interval.IntervalPlan
 import com.learnrun.core.domain.interval.IntervalPlanInput
 import com.learnrun.core.domain.interval.IntervalRuleConfig
 import com.learnrun.core.domain.interval.IntervalSegmentPlan
+import com.learnrun.core.domain.interval.IntervalSummaryCalculator
 import com.learnrun.core.domain.interval.SegmentKind
 import com.learnrun.core.domain.interval.SegmentStatus
 import com.learnrun.core.domain.model.Axis
@@ -25,7 +26,6 @@ import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.Interval
 import com.learnrun.core.domain.model.run.IntervalSource
-import com.learnrun.core.domain.model.run.IntervalSummary
 import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunKind
@@ -47,7 +47,7 @@ import java.util.UUID
 /**
  * 007 인터벌 표본(quickstart "준비"). 같은 seed면 같은 id·시각·수치를 만든다.
  * 사용자 A·B·C와 그 기대 구성, 구간 결과가 채워진 기록, 008 신호 주입 도우미를 둔다.
- * 기록 수치는 표본 값이다. 판정 규칙의 원본은 SegmentJudge·IntervalSummaryCalculator다.
+ * 구간 비율은 표본 값이고, 요약은 IntervalSummaryCalculator로 계산한다.
  */
 object IntervalSamples {
     const val DEFAULT_SEED = 7_007L
@@ -269,14 +269,16 @@ object IntervalSamples {
         val endIndex = end?.index ?: plan.segments.size
         val totalMovingMs = if (end == null) starts.last() else starts[end.index] + end.movingMs
 
-        val intervals =
+        val statuses =
             plan.segments.map { segment ->
-                val status =
-                    when {
-                        segment.index < endIndex -> SegmentStatus.DONE
-                        segment.index == endIndex -> SegmentStatus.UNFINISHED
-                        else -> SegmentStatus.PLANNED
-                    }
+                when {
+                    segment.index < endIndex -> SegmentStatus.DONE
+                    segment.index == endIndex -> SegmentStatus.UNFINISHED
+                    else -> SegmentStatus.PLANNED
+                }
+            }
+        val intervals =
+            plan.segments.zip(statuses).map { (segment, status) ->
                 val work = segment.kind == SegmentKind.FAST || segment.kind == SegmentKind.RECOVERY
                 val reason =
                     when {
@@ -316,7 +318,7 @@ object IntervalSamples {
                 }
             }
 
-        val summary = summary(plan, intervals, config)
+        val summary = IntervalSummaryCalculator.summarize(plan, intervals, statuses, config = config)
         val distanceMeters =
             round1(
                 intervals.sumOf { interval ->
@@ -381,41 +383,6 @@ object IntervalSamples {
         )
     }
 
-    // 표본 요약. research 7절 규칙을 그대로 따른 값이다.
-    private fun summary(
-        plan: IntervalPlan,
-        intervals: List<Interval>,
-        config: IntervalRuleConfig,
-    ): IntervalSummary {
-        val finished = intervals.filter { it.endedAt != null && it.excludedReason != ExcludedReason.UNFINISHED }
-        val finishedWork = finished.filter { it.kind == SegmentKind.FAST || it.kind == SegmentKind.RECOVERY }
-        val finishedFast = finishedWork.filter { it.kind == SegmentKind.FAST }
-        val planned = config.plannedWorkSegments
-        val completed = finishedWork.size >= planned * config.completionRatio
-        val fastAverage = finishedFast.mapNotNull { it.inRangeTimeRatio }.averageOrNull()
-        val recoveryAverage = finishedWork.filter { it.kind == SegmentKind.RECOVERY }.mapNotNull { it.inRangeTimeRatio }.averageOrNull()
-        val excludedFast = finishedFast.count { it.excluded }
-        val judgeable = excludedFast < finishedFast.size * config.excludedLimitRatio && fastAverage != null
-        return IntervalSummary(
-            variant = plan.variant,
-            source = plan.source,
-            stageTargetPace = plan.stageTargetPace,
-            maxHeartRate = plan.heartRateBasis?.maxHeartRate,
-            maxHeartRateEstimated = plan.heartRateBasis?.estimated,
-            plannedWorkSegments = planned,
-            finishedWorkSegments = finishedWork.size,
-            completed = completed,
-            fastAverageRatio = fastAverage,
-            recoveryAverageRatio = recoveryAverage,
-            judgeable = judgeable,
-            passed = if (completed && judgeable) fastAverage!! >= config.passRatio else null,
-            adjustmentCount = 0,
-            adjustments = emptyList(),
-            finishSuggestedAt = null,
-            ruleVersion = plan.ruleVersion,
-        )
-    }
-
     // 끊긴 구간을 뺀 5초 간격 실시간 심박.
     private fun heartRateSamples(
         intervals: List<Interval>,
@@ -461,8 +428,6 @@ object IntervalSamples {
             SegmentKind.RECOVERY -> recoveryMs
             SegmentKind.COOLDOWN -> cooldownMs
         }
-
-    private fun List<Double>.averageOrNull(): Double? = if (isEmpty()) null else average()
 
     private const val HEART_RATE_STEP_MS = 5_000L
 }

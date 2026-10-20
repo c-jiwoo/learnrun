@@ -7,6 +7,9 @@ import androidx.compose.ui.unit.dp
  * core:designsystem에 간격 토큰이 생기면 그쪽으로 옮긴다.
  */
 internal object IntervalDimens {
+    // 화면 좌우 여백
+    val screenPadding = 20.dp
+
     // 카드 안쪽
     val cardPadding = 16.dp
 
