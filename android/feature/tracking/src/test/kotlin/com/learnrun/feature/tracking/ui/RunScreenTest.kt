@@ -133,4 +133,19 @@ class RunScreenTest {
 
         assertEquals(listOf(RecoveryDecision.RESUME), recovered)
     }
+
+    @Test
+    fun `워치를 차면 심박을, 케이던스를 못 재면 한 번 안내를 보여 준다`() {
+        show(RunUiState(running.copy(heartRateBpm = 152, cadenceSource = CadenceSource.WATCH)))
+        compose.onNodeWithTag(RunScreenTags.HEART_RATE).assertTextEquals("152")
+
+        show(
+            RunUiState(
+                running.copy(cadenceSpm = null, cadenceSource = null, cadenceUnavailable = true),
+                notices = setOf(RunNotice.CADENCE_UNAVAILABLE),
+            ),
+        )
+        compose.onNodeWithTag(RunScreenTags.CADENCE).assertTextEquals("-")
+        compose.onNodeWithText("케이던스는 기록되지 않아요.").assertIsDisplayed()
+    }
 }
