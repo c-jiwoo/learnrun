@@ -41,7 +41,7 @@ class RunNotification
             val builder =
                 NotificationCompat
                     .Builder(context, CHANNEL_ID)
-                    .setSmallIcon(context.applicationInfo.icon)
+                    .setSmallIcon(R.drawable.ic_tracking_activity)
                     .setContentTitle(
                         context.getString(
                             if (paused) R.string.tracking_notification_paused_title else R.string.tracking_notification_title,
@@ -68,7 +68,7 @@ class RunNotification
         fun pauseLong(): Notification =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
-                .setSmallIcon(context.applicationInfo.icon)
+                .setSmallIcon(R.drawable.ic_tracking_activity)
                 .setContentTitle(context.getString(R.string.tracking_pause_long_title))
                 .setContentText(context.getString(R.string.tracking_pause_long_text))
                 .setContentIntent(openRunScreen())
