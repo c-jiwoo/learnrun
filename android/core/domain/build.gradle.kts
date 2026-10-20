@@ -20,6 +20,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
 
+    // 002 goalInputCases처럼 서버와 같이 쓰는 표본을 읽는다.
+    testImplementation(project(":core:fixtures"))
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)
     testRuntimeOnly(libs.junit5.platform.launcher)
