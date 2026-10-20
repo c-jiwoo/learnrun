@@ -40,7 +40,7 @@ class PaceCoach(
     private val paces = ArrayDeque<Pair<Long, Double>>()
     private val averages = ArrayDeque<Pair<Long, Double>>()
 
-    /** [nowMs]는 단조 시각(ms), [paceSecPerKm]가 null이면(멈춤·신호 불량·일시정지) 판정을 바꾸지 않는다. */
+    /** [nowMs]는 단조 시각(ms). [paceSecPerKm]가 null이면(멈춤·신호 불량·일시정지) 확정 상태는 두고, 다음 확정은 페이스가 돌아온 뒤 10초를 새로 센다. */
     fun update(
         nowMs: Long,
         paceSecPerKm: Double?,
@@ -53,7 +53,12 @@ class PaceCoach(
             reset()
             return Output(null, null, emptyList())
         }
-        if (paceSecPerKm == null) return Output(confirmed, null, emptyList())
+        if (paceSecPerKm == null) {
+            // 공백(멈춤·신호 불량·일시정지)이 끼면 10초 확정을 처음부터 다시 센다(FR-018 "10초 이어지면"). 확정 상태는 그대로 둔다.
+            // 흔들림 창은 nowMs로 잘라 내므로 공백 뒤에도 최근 10초·60초 안 값만 쓴다.
+            raw = null
+            return Output(confirmed, null, emptyList())
+        }
         val state = classify(paceSecPerKm, target)
         if (state != raw) {
             raw = state

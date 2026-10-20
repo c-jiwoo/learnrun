@@ -123,6 +123,17 @@ class PaceCoachTest {
     }
 
     @Test
+    fun `페이스가 끊긴 공백 뒤에는 10초를 처음부터 다시 센다`() {
+        // 빠름 5초, 신호등에서 60초 멈춤(페이스 없음), 다시 빠름 20초. 공백 전 5초와 공백 시간을 확정 시간에 넣지 않는다.
+        val paces = List<Double?>(5) { 400.0 } + List<Double?>(60) { null } + List<Double?>(20) { 400.0 }
+
+        val (spoken, confirmed) = run(paces)
+
+        assertEquals(listOf(74 to PaceState.FAST), confirmed)
+        assertEquals(listOf(74), spoken.map { it.second })
+    }
+
+    @Test
     fun `이어 달리기 뒤에도 60초 반복 금지를 지킨다`() {
         val first = PaceCoach()
         run(List(30) { 400.0 }, coach = first)

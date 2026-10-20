@@ -106,7 +106,8 @@ object TrackingModule {
             elapsedMs = { monotonic.elapsedRealtimeNanos() / 1_000_000 },
             scope = scope,
             sessionActive = { holder.snapshot.value != null },
-            voiceEnabled = { settings.enabled.value },
+            voiceEnabled = { settings.current },
+            awaitVoiceEnabled = { settings.awaitEnabled() },
             ruleVersion = config.version,
             firstKilometer = { holder.snapshot.value?.firstKilometer == true },
         ).also { it.start() }

@@ -77,7 +77,10 @@ class VoiceGuidanceQueueTest {
                 ).forEach { register(it, if (it == "split.km") "{km}킬로, 남은 {remaining}이에요" else "$it 이에요", CoachChannel.VOICE) }
             }
         var active = true
-        var enabled = true
+
+        // null이면 설정을 아직 읽지 못한 상태다. 그때는 [loaded]가 채워질 때까지 재생을 미룬다.
+        var enabled: Boolean? = true
+        val loaded = CompletableDeferred<Boolean>()
         val loopScope = CoroutineScope(StandardTestDispatcher(test.testScheduler))
         val queue =
             VoiceGuidanceQueue(
@@ -88,6 +91,7 @@ class VoiceGuidanceQueueTest {
                 scope = loopScope,
                 sessionActive = { active },
                 voiceEnabled = { enabled },
+                awaitVoiceEnabled = { loaded.await() },
                 ruleVersion = "tracking-1",
             )
         val results = mutableMapOf<GuidanceTicket, GuidanceResult>()
@@ -253,6 +257,37 @@ class VoiceGuidanceQueueTest {
             assertEquals(GuidanceResult.Skipped(disabled, SkipReason.VOICE_DISABLED), h.results[disabled])
             assertEquals(GuidanceResult.Skipped(noSession, SkipReason.NO_SESSION), h.results[noSession])
             assertEquals(emptyList<String>(), h.spokenKeys())
+        }
+
+    @Test
+    fun `설정을 읽기 전에 들어온 요청은 읽을 때까지 미루고 꺼져 있으면 건너뛴다`() =
+        harness { h ->
+            h.enabled = null
+            val ticket = h.request("pace.fast", GuidanceSource.TRACKING)
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(null, h.results[ticket])
+
+            h.loaded.complete(false)
+            runCurrent()
+
+            assertEquals(GuidanceResult.Skipped(ticket, SkipReason.VOICE_DISABLED), h.results[ticket])
+            assertEquals(emptyList<String>(), h.spokenKeys())
+        }
+
+    @Test
+    fun `설정을 읽기 전에 들어온 요청은 켜져 있으면 읽은 뒤 재생한다`() =
+        harness { h ->
+            h.enabled = null
+            val ticket = h.request("pace.fast", GuidanceSource.TRACKING)
+            advanceTimeBy(100)
+
+            h.loaded.complete(true)
+            advanceTimeBy(100)
+            runCurrent()
+
+            assertTrue(h.results[ticket] is GuidanceResult.Spoken)
+            assertEquals(listOf("pace.fast"), h.spokenKeys())
         }
 
     @Test
