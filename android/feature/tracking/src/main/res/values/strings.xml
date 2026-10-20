@@ -35,4 +35,7 @@
     <string name="run_notice_cadence">케이던스는 기록되지 않아요.</string>
     <string name="run_notice_voice">한국어 음성이 없어 음성 안내를 할 수 없어요. 기록은 계속돼요.</string>
     <string name="run_notice_close">닫기</string>
+    <!-- 음성 안내 설정(FR-022). -->
+    <string name="voice_guidance_title">음성 안내</string>
+    <string name="voice_guidance_description">끄면 구간·페이스 안내를 말하지 않아요. 기록과 판정은 그대로예요.</string>
 </resources>

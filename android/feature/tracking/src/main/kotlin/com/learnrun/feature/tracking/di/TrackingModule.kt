@@ -19,6 +19,7 @@ import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
+import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import dagger.Binds
 import dagger.BindsOptionalOf
 import dagger.Module
@@ -95,6 +96,7 @@ object TrackingModule {
         monotonic: MonotonicClock,
         holder: ActiveRunSessionHolder,
         config: TrackingRuleConfig,
+        settings: VoiceGuidanceSettings,
         @TrackingScope scope: CoroutineScope,
     ): VoiceGuidanceQueue =
         VoiceGuidanceQueue(
@@ -104,7 +106,7 @@ object TrackingModule {
             elapsedMs = { monotonic.elapsedRealtimeNanos() / 1_000_000 },
             scope = scope,
             sessionActive = { holder.snapshot.value != null },
-            voiceEnabled = { true },
+            voiceEnabled = { settings.enabled.value },
             ruleVersion = config.version,
             firstKilometer = { holder.snapshot.value?.firstKilometer == true },
         ).also { it.start() }

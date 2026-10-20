@@ -120,6 +120,7 @@ object NavigationTestTags {
 // runScreen: 006 달리기 화면. 끝나면 runId로 009 결과 화면에 간다. 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 달리기 화면으로 간다.
+// voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean,
@@ -134,6 +135,7 @@ fun LearnRunNavHost(
     assessment: AssessmentRepository? = null,
     stages: StageRepository? = null,
     runScreen: (@Composable (onFinished: (runId: String) -> Unit) -> Unit)? = null,
+    voiceGuideSettings: (@Composable () -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
 ) {
@@ -316,6 +318,11 @@ fun LearnRunNavHost(
 
                         item == SettingsItem.CONSENT && consentSettings != null -> {
                             consentSettings()
+                        }
+
+                        // 006 음성 안내 켜기·끄기(FR-022).
+                        item == SettingsItem.VOICE_GUIDE && voiceGuideSettings != null -> {
+                            voiceGuideSettings()
                         }
 
                         permissionStateProvider == null -> {

@@ -26,6 +26,8 @@ import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.service.RunNotification
+import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
+import com.learnrun.feature.tracking.settings.VoiceGuidanceSettingsRoute
 import com.learnrun.feature.tracking.ui.RunRoute
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +55,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var runReader: RunSessionReader
+
+    @Inject
+    lateinit var voiceGuidance: VoiceGuidanceSettings
 
     // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
     private val openRunSignal = MutableStateFlow(0)
@@ -91,6 +96,7 @@ class MainActivity : ComponentActivity() {
                                 runScreen = { onFinished ->
                                     RunRoute(viewModel = hiltViewModel(), onFinished = { onFinished(it.toString()) })
                                 },
+                                voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
                                 runRequested = running,
                                 openRunSignal = openSignal,
                             )
