@@ -41,13 +41,37 @@ internal object GoldenCases {
                 val fr = entry.required("fr").jsonArray.map { it.jsonPrimitive.content }
                 require(fr.isNotEmpty() && fr.all { it.matches(Regex("FR-\\d{3}")) }) { "$id: 근거 FR이 필요하다" }
                 val events = entry.required("inputEvents").jsonArray.map { parseEvent(it.jsonObject) }
-                require(events.firstOrNull() is GoldenInputEvent.CreateLadder) { "$id: 첫 이벤트는 createLadder여야 한다" }
-                require(events.drop(1).all { it is GoldenInputEvent.StepAt }) { "$id: 생성 뒤에는 stepAt만 올 수 있다" }
+                when (events.firstOrNull()) {
+                    is GoldenInputEvent.CreateLadder -> {
+                        require(events.drop(1).all { it is GoldenInputEvent.StepAt }) {
+                            "$id: 생성 뒤에는 stepAt만 올 수 있다"
+                        }
+                    }
+
+                    is GoldenInputEvent.PlanWeek -> {
+                        require(events.drop(1).all { it is GoldenInputEvent.NextRun }) {
+                            "$id: 주간 배치 뒤에는 nextRun만 올 수 있다"
+                        }
+                    }
+
+                    else -> {
+                        error("$id: 첫 이벤트는 createLadder 또는 planWeek여야 한다")
+                    }
+                }
                 val expected = entry.required("expected").jsonObject
                 require(expected.isNotEmpty()) { "$id: 기대 결과가 비어 있다" }
                 expected["steps"]?.let { steps ->
                     require(steps.jsonArray.size == events.count { it is GoldenInputEvent.StepAt }) {
                         "$id: stepAt 이벤트와 expected.steps 개수가 다르다"
+                    }
+                }
+                if (events.first() is GoldenInputEvent.PlanWeek) {
+                    val plan = events.first() as GoldenInputEvent.PlanWeek
+                    require(expected.required("slotKinds").jsonArray.size == plan.weeklyFrequency) {
+                        "$id: slotKinds 길이가 주간 빈도와 다르다"
+                    }
+                    require(expected.required("nextRuns").jsonArray.size == events.count { it is GoldenInputEvent.NextRun }) {
+                        "$id: nextRun 이벤트와 expected.nextRuns 개수가 다르다"
                     }
                 }
                 GoldenCase(id, entry.string("description"), fr, events, expected)
@@ -116,6 +140,14 @@ internal object GoldenCases {
                 GoldenInputEvent.StepAt(event.required("stageNumber").jsonPrimitive.int)
             }
 
+            "planWeek" -> {
+                GoldenInputEvent.PlanWeek(event.required("weeklyFrequency").jsonPrimitive.int)
+            }
+
+            "nextRun" -> {
+                GoldenInputEvent.NextRun(event.required("completedRuns").jsonPrimitive.int)
+            }
+
             else -> {
                 error("지원하지 않는 golden 이벤트: $type")
             }
@@ -165,6 +197,14 @@ internal sealed interface GoldenInputEvent {
 
     data class StepAt(
         val stageNumber: Int,
+    ) : GoldenInputEvent
+
+    data class PlanWeek(
+        val weeklyFrequency: Int,
+    ) : GoldenInputEvent
+
+    data class NextRun(
+        val completedRuns: Int,
     ) : GoldenInputEvent
 }
 

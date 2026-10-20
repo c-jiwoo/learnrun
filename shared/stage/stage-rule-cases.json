@@ -8,6 +8,9 @@
     "inputEvents": "케이스별 독립된 입력 배열. 배열 순서대로 적용하며 다른 케이스의 상태를 이어 쓰지 않는다.",
     "createLadder": "첫 이벤트. LadderCalculator.create의 수치 입력(axis, targetDistanceMeters, firstGoal, firstPace, firstStageNumber)만 담는다. 식별자·근거·시각·서버 메타데이터는 이 계산 케이스의 비교 대상이 아니다.",
     "stepAt": "같은 케이스에서 만든 사다리의 stageNumber를 조회한다. 상태 변경이나 승급 이벤트가 아니다.",
+    "planWeek": "주간 배치 케이스의 첫 이벤트. weeklyFrequency는 2~5회다. 인터벌은 기본 배치하지 않는다.",
+    "nextRun": "planWeek 뒤에 오며 완료 수 completedRuns로 다음 회차를 조회한다. 각 조회는 독립적이며 앞 조회의 상태를 이어 쓰지 않는다.",
+    "weeklyExpected": "slotKinds는 주간 빈도 길이의 기본 배치다. nextRuns는 nextRun 이벤트 순서대로 nextSlotIndex와 defaultKind를 비교한다. N을 넘긴 추가 회차의 기본 종류는 MAINTENANCE다.",
     "expected": "명시한 필드만 비교한다. maxStageNumber는 생성한 사다리의 최고 단계이며 steps는 stepAt 이벤트 순서에 대응하는 LadderStep 또는 null이다. null은 사다리 범위를 벗어난 조회다. rejected=true는 createLadder 입력 자체가 허용되지 않아 생성이 거절돼야 하는 경우다.",
     "fr": "specs/004-stage-progression/spec.md의 근거 FR 식별자 배열. 수치·페이스 계산의 세부 결정은 research.md §10과 data-model.md §1을 따른다.",
     "units": "시간은 밀리초, 거리는 미터, 페이스는 초/km다. 사다리는 DURATION·DISTANCE·RECORD만 허용하고 Goal은 축에 맞는 필드만 포함한다.",
@@ -578,6 +581,340 @@
       ],
       "expected": {
         "rejected": true
+      }
+    },
+    {
+      "id": "weekly-plan-2-runs",
+      "description": "주 2회는 마지막 기본 회차만 기록 도전이며 추가 회차는 기록 유지다. 다음 회차는 완료 수에 1을 더한다.",
+      "fr": [
+        "FR-002",
+        "FR-022"
+      ],
+      "inputEvents": [
+        {
+          "type": "planWeek",
+          "weeklyFrequency": 2
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 0
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 1
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 2
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 3
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 4
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 20
+        }
+      ],
+      "expected": {
+        "slotKinds": [
+          "MAINTENANCE",
+          "CHALLENGE"
+        ],
+        "nextRuns": [
+          {
+            "nextSlotIndex": 1,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 2,
+            "defaultKind": "CHALLENGE"
+          },
+          {
+            "nextSlotIndex": 3,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 4,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 5,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 21,
+            "defaultKind": "MAINTENANCE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "weekly-plan-3-runs",
+      "description": "주 3회는 마지막 기본 회차만 기록 도전이며 추가 회차는 기록 유지다. 다음 회차는 완료 수에 1을 더한다.",
+      "fr": [
+        "FR-002",
+        "FR-022"
+      ],
+      "inputEvents": [
+        {
+          "type": "planWeek",
+          "weeklyFrequency": 3
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 0
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 1
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 2
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 3
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 4
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 5
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 20
+        }
+      ],
+      "expected": {
+        "slotKinds": [
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "CHALLENGE"
+        ],
+        "nextRuns": [
+          {
+            "nextSlotIndex": 1,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 2,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 3,
+            "defaultKind": "CHALLENGE"
+          },
+          {
+            "nextSlotIndex": 4,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 5,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 6,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 21,
+            "defaultKind": "MAINTENANCE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "weekly-plan-4-runs",
+      "description": "주 4회는 마지막 기본 회차만 기록 도전이며 추가 회차는 기록 유지다. 다음 회차는 완료 수에 1을 더한다.",
+      "fr": [
+        "FR-002",
+        "FR-022"
+      ],
+      "inputEvents": [
+        {
+          "type": "planWeek",
+          "weeklyFrequency": 4
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 0
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 1
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 2
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 3
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 4
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 5
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 6
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 20
+        }
+      ],
+      "expected": {
+        "slotKinds": [
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "CHALLENGE"
+        ],
+        "nextRuns": [
+          {
+            "nextSlotIndex": 1,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 2,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 3,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 4,
+            "defaultKind": "CHALLENGE"
+          },
+          {
+            "nextSlotIndex": 5,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 6,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 7,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 21,
+            "defaultKind": "MAINTENANCE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "weekly-plan-5-runs",
+      "description": "주 5회는 마지막 기본 회차만 기록 도전이며 추가 회차는 기록 유지다. 다음 회차는 완료 수에 1을 더한다.",
+      "fr": [
+        "FR-002",
+        "FR-022"
+      ],
+      "inputEvents": [
+        {
+          "type": "planWeek",
+          "weeklyFrequency": 5
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 0
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 1
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 2
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 3
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 4
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 5
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 6
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 7
+        },
+        {
+          "type": "nextRun",
+          "completedRuns": 20
+        }
+      ],
+      "expected": {
+        "slotKinds": [
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "MAINTENANCE",
+          "CHALLENGE"
+        ],
+        "nextRuns": [
+          {
+            "nextSlotIndex": 1,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 2,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 3,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 4,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 5,
+            "defaultKind": "CHALLENGE"
+          },
+          {
+            "nextSlotIndex": 6,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 7,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 8,
+            "defaultKind": "MAINTENANCE"
+          },
+          {
+            "nextSlotIndex": 21,
+            "defaultKind": "MAINTENANCE"
+          }
+        ]
       }
     }
   ]

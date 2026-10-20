@@ -36,30 +36,32 @@ class LadderCalculatorTest {
 
     @TestFactory
     fun `공유 golden case의 목표 페이스 최고 단계와 범위 밖 조회가 일치한다`(): List<DynamicTest> =
-        goldenFile.cases.map { case ->
-            DynamicTest.dynamicTest("${case.id}: ${case.description}") {
-                val input = case.inputEvents.first() as GoldenInputEvent.CreateLadder
-                if (case.expected["rejected"] == JsonPrimitive(true)) {
-                    assertThrows(IllegalArgumentException::class.java) { create(input) }
-                } else {
-                    val ladder = create(input)
-                    val steps =
-                        case.inputEvents.filterIsInstance<GoldenInputEvent.StepAt>().map {
-                            calculator.stepAt(
-                                ladder,
-                                it.stageNumber,
-                            )
-                        }
+        goldenFile.cases
+            .filter { it.inputEvents.first() is GoldenInputEvent.CreateLadder }
+            .map { case ->
+                DynamicTest.dynamicTest("${case.id}: ${case.description}") {
+                    val input = case.inputEvents.first() as GoldenInputEvent.CreateLadder
+                    if (case.expected["rejected"] == JsonPrimitive(true)) {
+                        assertThrows(IllegalArgumentException::class.java) { create(input) }
+                    } else {
+                        val ladder = create(input)
+                        val steps =
+                            case.inputEvents.filterIsInstance<GoldenInputEvent.StepAt>().map {
+                                calculator.stepAt(
+                                    ladder,
+                                    it.stageNumber,
+                                )
+                            }
 
-                    assertEquals("stage-1.0.0", ladder.ruleVersion)
-                    assertEquals(goldenFile.ruleVersion, ladder.ruleVersion)
-                    assertEquals(input.firstStageNumber, ladder.firstStageNumber)
-                    assertEquals(requireNotNull(steps.first()).maintenanceGoal, ladder.firstStageGoal)
-                    case.assertResult(ladder.maxStageNumber, steps)
-                    assertLadderInvariants(ladder)
+                        assertEquals("stage-1.0.0", ladder.ruleVersion)
+                        assertEquals(goldenFile.ruleVersion, ladder.ruleVersion)
+                        assertEquals(input.firstStageNumber, ladder.firstStageNumber)
+                        assertEquals(requireNotNull(steps.first()).maintenanceGoal, ladder.firstStageGoal)
+                        case.assertResult(ladder.maxStageNumber, steps)
+                        assertLadderInvariants(ladder)
+                    }
                 }
             }
-        }
 
     @ParameterizedTest
     @EnumSource(LadderSource::class)
