@@ -98,9 +98,31 @@ class IntervalPlanTest {
 
     @Test
     fun `심박 범위는 하한이 상한 이하이고 심박 기준이 있을 때만 둔다`() {
-        val fastHr = { s: IntervalSegmentPlan -> s.copy(targetHeartRateMin = 152, targetHeartRateMax = 171) }
-        val withHr = defaultSegments().map { if (it.kind == SegmentKind.FAST) fastHr(it) else it }
-        assertTrue(plan(segments = withHr, heartRateBasis = HeartRateBasis(190, estimated = false)).validate() is DomainResult.Success)
+        val withHr =
+            defaultSegments().map {
+                when (it.kind) {
+                    SegmentKind.FAST -> it.copy(targetHeartRateMin = 152, targetHeartRateMax = 171)
+                    SegmentKind.RECOVERY -> it.copy(targetHeartRateMin = 114, targetHeartRateMax = 133)
+                    else -> it
+                }
+            }
+        val basis = HeartRateBasis(190, estimated = false)
+        assertTrue(plan(segments = withHr, heartRateBasis = basis).validate() is DomainResult.Success)
+        // 심박 기준이 있는데 회복 구간 목표 심박이 빠지면 거절한다.
+        val missingRecoveryHr =
+            withHr.map {
+                if (it.kind ==
+                    SegmentKind.RECOVERY
+                ) {
+                    it.copy(targetHeartRateMin = null, targetHeartRateMax = null)
+                } else {
+                    it
+                }
+            }
+        assertEquals(
+            DomainError.Validation(ValidationCodes.REQUIRED, "segments[2].targetHeartRateMin"),
+            plan(segments = missingRecoveryHr, heartRateBasis = basis).validate().errorOrNull(),
+        )
         assertEquals(
             DomainError.Validation(ValidationCodes.NOT_ALLOWED, "segments[1].targetHeartRateMin"),
             plan(segments = withHr).validate().errorOrNull(),
@@ -153,6 +175,11 @@ class IntervalPlanTest {
         assertEquals(
             DomainError.Validation(ValidationCodes.MISMATCH, "segmentStatus"),
             state.copy(currentIndex = 1).validate().errorOrNull(),
+        )
+        // 깨진 복구 값은 예외 없이 검증 실패로 돌려준다.
+        assertEquals(
+            DomainError.Validation(ValidationCodes.OUT_OF_RANGE, "currentIndex"),
+            state.copy(currentIndex = -1).validate().errorOrNull(),
         )
         val done = state.copy(currentIndex = 14, segmentStatus = List(14) { SegmentStatus.DONE })
         assertTrue(done.validate() is DomainResult.Success)

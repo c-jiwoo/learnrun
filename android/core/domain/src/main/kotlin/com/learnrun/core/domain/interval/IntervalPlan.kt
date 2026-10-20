@@ -143,6 +143,14 @@ data class IntervalPlan(
             check(repetitions == segments.count { it.kind == SegmentKind.RECOVERY }, "segments", ValidationCodes.MISMATCH)
             if (heartRateBasis == null) {
                 segments.forEachIndexed { i, segment -> absent(segment.targetHeartRateMin, "segments[$i].targetHeartRateMin") }
+            } else {
+                // 휴대폰+워치면 빠른·회복 구간마다 목표 심박이 있어야 한다(FR-005).
+                segments.forEachIndexed { i, segment ->
+                    if (segment.kind == SegmentKind.FAST || segment.kind == SegmentKind.RECOVERY) {
+                        required(segment.targetHeartRateMin, "segments[$i].targetHeartRateMin")
+                        required(segment.targetHeartRateMax, "segments[$i].targetHeartRateMax")
+                    }
+                }
             }
         }
 }
@@ -188,7 +196,10 @@ data class IntervalPolicyState(
             atLeast(adjustmentCount, 0, "adjustmentCount")
             check(segmentStatus.isNotEmpty(), "segmentStatus", ValidationCodes.REQUIRED)
             check(segmentStatus.count { it == SegmentStatus.ACTIVE } <= 1, "segmentStatus", ValidationCodes.DUPLICATE)
-            if (!finished) check(segmentStatus[currentIndex] == SegmentStatus.ACTIVE, "segmentStatus", ValidationCodes.MISMATCH)
+            // 깨진 복구 값(음수 등)에서 예외 대신 검증 실패를 돌려주도록 범위 안에서만 읽는다.
+            if (currentIndex in segmentStatus.indices) {
+                check(segmentStatus[currentIndex] == SegmentStatus.ACTIVE, "segmentStatus", ValidationCodes.MISMATCH)
+            }
         }
 }
 
