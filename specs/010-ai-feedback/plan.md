@@ -10,9 +10,9 @@
 
 ## Technical Context
 
-**Language/Version**: 001과 같다. 서버 Kotlin 2.2.20 + Spring Boot 3.5.x(JDK 21), 앱 Kotlin + Jetpack Compose.
+**Language/Version**: 001과 같다. 앱 Kotlin + Jetpack Compose, 서버 Java 21 + Spring Boot 3.5.x(Lombok, DTO는 `record`).
 
-**Primary Dependencies**: 001 스택 그대로. `FeedbackProvider` port는 001 계약 1.1.0이 선언만 하고 시그니처(`suspend generate(ProviderRequest): ProviderOutcome`)는 [contracts/feedback-provider.md](contracts/feedback-provider.md)를 따른다. 구현(GMS adapter·`FakeFeedbackProvider`), 동의 판정 `ConsentGate`, provider 선택 설정 키 `feedback.provider`는 010이 만들고 001은 만들지 않는다. GMS adapter는 Spring `RestClient` + JDK HttpClient를 쓰고 timeout을 adapter 설정으로 둔다. 비동기 처리는 별도 broker 없이 PostgreSQL 작업 표 + `@Scheduled` poller + after-commit 즉시 실행이다. 앱은 001의 Retrofit·Room·WorkManager outbox를 쓴다. 문장 검사는 001의 `CoachPhraseRuleChecker`와 `shared/coach/coach-rules.json`을 서버에서 그대로 쓴다.
+**Primary Dependencies**: 001 스택 그대로. `FeedbackProvider` port는 001 계약 1.1.0이 선언만 하고 시그니처(`ProviderOutcome generate(ProviderRequest request)`, 동기 호출)는 [contracts/feedback-provider.md](contracts/feedback-provider.md)를 따른다. 구현(GMS adapter·`FakeFeedbackProvider`), 동의 판정 `ConsentGate`, provider 선택 설정 키 `feedback.provider`는 010이 만들고 001은 만들지 않는다. GMS adapter는 Spring `RestClient` + JDK HttpClient를 쓰고 timeout을 adapter 설정으로 둔다. 비동기 처리는 별도 broker 없이 PostgreSQL 작업 표 + `@Scheduled` poller + after-commit 즉시 실행이다. 앱은 001의 Retrofit·Room·WorkManager outbox를 쓴다. 문장 검사는 001의 `CoachPhraseRuleChecker`와 `shared/coach/coach-rules.json`을 서버에서 그대로 쓴다.
 
 **Storage**: PostgreSQL `feedback_requests`(운영 기록, 90일 뒤 입력 요약·응답 원문 삭제), `feedback_results`(사용자에게 보이는 문장·상태, 기록과 함께 보관), `feedback_reactions`, `feedback_review_samples`, `feedback_settings`(일시 중지 플래그). 앱 Room `feedback_results`, `feedback_reactions` + 001 outbox. 상세는 [data-model.md](data-model.md).
 
@@ -80,27 +80,27 @@ android/
     ├── AiFeedbackSlot.kt            # 009 결과 화면 자리(문장·도움이 됐어요·동의 안내)
     ├── AiFeedbackDetailSection.kt   # 011 상세 자리
     └── AiFeedbackSlotViewModel.kt
-server/src/main/kotlin/com/learnrun/feedback/
+server/src/main/java/com/learnrun/feedback/
 ├── api/                             # /me/runs/{runId}/feedback, /me/feedback
 ├── admin/                           # 표본 추출·감춤·일시 중지
 ├── application/
-│   ├── FeedbackTrigger.kt           # report 반영 트랜잭션 안에서 요청 행 생성
-│   ├── FeedbackWorker.kt            # lease·재시도·deadline
-│   └── ConsentGate.kt               # 001 consent 이력으로 판정(010 소유)
-├── input/FeedbackInputAssembler.kt  # 허용 항목만 조립
-├── prompt/PromptTemplateRegistry.kt
+│   ├── FeedbackTrigger.java           # report 반영 트랜잭션 안에서 요청 행 생성
+│   ├── FeedbackWorker.java            # lease·재시도·deadline
+│   └── ConsentGate.java               # 001 consent 이력으로 판정(010 소유)
+├── input/FeedbackInputAssembler.java  # 허용 항목만 조립
+├── prompt/PromptTemplateRegistry.java
 ├── validation/                      # Length·Language·CoachRule·Number·Action 검사
-├── port/FeedbackProvider.kt         # 001이 선언(시그니처는 contracts/feedback-provider.md). 010은 다시 만들지 않는다
-├── adapter/FeedbackProviderConfig.kt # `feedback.provider` 선택
-├── adapter/gms/GmsFeedbackProvider.kt
-├── adapter/fake/FakeFeedbackProvider.kt
-└── retention/FeedbackRetentionJob.kt
+├── port/FeedbackProvider.java         # 001이 선언(시그니처는 contracts/feedback-provider.md). 010은 다시 만들지 않는다
+├── adapter/FeedbackProviderConfig.java # `feedback.provider` 선택
+├── adapter/gms/GmsFeedbackProvider.java
+├── adapter/fake/FakeFeedbackProvider.java
+└── retention/FeedbackRetentionJob.java
 server/src/main/resources/
 ├── feedback/prompts/feedback-v1/{system.txt,user.txt}
 ├── feedback/action-lexicon-v1.json
 ├── feedback/input-items-v1.json     # 동의 문구와 맞추는 입력 항목 목록
 └── db/migration/V010_1__feedback.sql
-server/src/test/kotlin/com/learnrun/feedback/   # 단위·Testcontainers·계약
+server/src/test/java/com/learnrun/feedback/   # 단위·Testcontainers·계약
 ```
 
 **Structure Decision**: 피드백 생성·검사·보관은 전부 서버 `feedback` package에 둔다. 앱은 runId로 상태를 조회하고 반응만 올린다. 화면 배치는 009·011이 소유하고 010은 끼워 넣는 컴포넌트와 Room 데이터를 제공한다. 서버 없이(fakeDebug) 개발할 때는 `FakeFeedbackApi`가 같은 상태 전이를 흉내 낸다. 실제 동의 집행·입력 제한·GMS 호출은 서버가 있어야 검증된다.

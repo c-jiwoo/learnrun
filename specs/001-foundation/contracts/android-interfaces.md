@@ -26,7 +26,7 @@
 | `FeedbackRepository` | `observe(runId)`, `request(runId)` | 010. 앱은 runId만 서버에 전달한다. GMS credential·prompt 조립은 앱에 없다. 실제 endpoint는 010이 추가한다. |
 | `CoachPhraseRuleChecker`, `PhraseRegistry` | 아래 CoachPhraseRuleChecker 절 | 001. 인터페이스는 `core/domain/port`, 구현·등록 목록은 `core/domain/coach`에 있다. 006·007·008·010·012가 `PhraseSource`로 문구를 등록한다. |
 
-서버 `FeedbackProvider` port는 010 정의를 그대로 쓴다: `suspend fun generate(request: ProviderRequest): ProviderOutcome`([010 feedback-provider.md](../../010-ai-feedback/contracts/feedback-provider.md)). 001은 `server/.../feedback/port/FeedbackProvider.kt`에 port와 요청·결과 타입 선언만 두고, GMS·fake 구현, `FeedbackInput`, 동의 gate(`ConsentGate`), 설정 키(`feedback.provider`)는 010이 만든다. 전송 허용 판단의 원본은 001 `ConsentPolicyService`(시작 snapshot 동의 참조 + 서버 이력)다.
+서버 `FeedbackProvider` port는 010 정의를 그대로 쓴다: `ProviderOutcome generate(ProviderRequest request)`(Java, 동기 메서드. 2026-10-20 서버를 Java로 바꿈)([010 feedback-provider.md](../../010-ai-feedback/contracts/feedback-provider.md)). 001은 `server/.../feedback/port/FeedbackProvider.kt`에 port와 요청·결과 타입 선언만 두고, GMS·fake 구현, `FeedbackInput`, 동의 gate(`ConsentGate`), 설정 키(`feedback.provider`)는 010이 만든다. 전송 허용 판단의 원본은 001 `ConsentPolicyService`(시작 snapshot 동의 참조 + 서버 이력)다.
 
 ## 서버 도메인 이벤트 (1.1.0)
 

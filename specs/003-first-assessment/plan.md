@@ -15,7 +15,7 @@
 
 ## Technical Context
 
-**Language/Version**: 001과 같다(Kotlin 2.2.20, JDK 21, Spring Boot 3.5.x).
+**Language/Version**: 001과 같다(앱 Kotlin 2.2.20, 서버 Java 21, Spring Boot 3.5.x).
 
 **Primary Dependencies**: 001 공통 스택. 추가 라이브러리는 없다. 음성 안내는 006의 TTS 엔진에 phrase key를 넘기고, phrase key는 001 `PhraseRegistry`에 등록한다.
 
@@ -104,9 +104,9 @@ android/
     ├── navigation/LearnRunNavHost.kt        # 001 NavHost. assessment route, 004 홈 slot 연결
     └── settings/SettingsScreen.kt           # 001 설정 화면. "실력 재기" 항목
 server/
-├── src/main/kotlin/com/learnrun/assessment/
-│   └── MeasurementValidationPolicy.kt       # foundation:sync에서 측정 결과·예약 구조 검증
-└── src/test/kotlin/com/learnrun/assessment/
+├── src/main/java/com/learnrun/assessment/
+│   └── MeasurementValidationPolicy.java       # foundation:sync에서 측정 결과·예약 구조 검증
+└── src/test/java/com/learnrun/assessment/
 ```
 
 마이그레이션은 없다. 표는 001 마이그레이션이 만든다.

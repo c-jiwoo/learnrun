@@ -17,7 +17,7 @@
   - data: `android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/`, `android/core/data/src/main/kotlin/com/learnrun/core/data/weather/`
   - feature: `android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/`
   - app: `android/app/src/main/kotlin/com/learnrun/app/`
-  - server: `server/src/main/kotlin/com/learnrun/weather/`
+  - server: `server/src/main/java/com/learnrun/weather/`
 
 ---
 
@@ -26,7 +26,7 @@
 **Purpose**: 005 기능 모듈과 서버 패키지 자리를 만든다. 저장소 전체 초기화는 001이 끝냈다는 전제다.
 
 - [ ] T001 `android/feature/prerun` 모듈을 만들고 `android/settings.gradle.kts`에 등록한다. `core:domain`·`core:data`·`core:designsystem` 의존성을 001 convention plugin으로 붙이고 다른 feature 모듈에는 의존하지 않는다(004·003·007 화면 조각은 app 모듈이 slot으로 넣는다) (android/feature/prerun/build.gradle.kts, android/settings.gradle.kts)
-- [ ] T002 [P] 서버 `weather` 패키지 뼈대와 `learnrun.weather.kma.*` 설정 키(서비스 키는 환경 변수)를 만든다 (server/src/main/kotlin/com/learnrun/weather/, server/src/main/resources/application.yaml)
+- [ ] T002 [P] 서버 `weather` 패키지 뼈대와 `learnrun.weather.kma.*` 설정 키(서비스 키는 환경 변수)를 만든다 (server/src/main/java/com/learnrun/weather/, server/src/main/resources/application.yaml)
 
 ---
 
@@ -139,18 +139,18 @@
 
 ### Tests for User Story 4
 
-- [ ] T045 [P] [US4] 서버 격자 변환 테스트: 서울시청(37.57, 126.98) → (60, 127), 격자 범위 밖 좌표 → `OUT_OF_COVERAGE` (server/src/test/kotlin/com/learnrun/weather/KmaGridConverterTest.kt)
-- [ ] T046 [P] [US4] 서버 WireMock 테스트: `WSD`·`VEC`가 정시 오름차순 3개 `hours`로 바뀜, 같은 격자 두 번째 요청은 외부 호출 없음, 외부 503·타임아웃 → 503, 범위 밖 → 422, 요청 로그에 lat·lon 원문 없음 (server/src/test/kotlin/com/learnrun/weather/WeatherServiceTest.kt)
-- [ ] T047 [P] [US4] 계약 테스트: `GET /weather/wind` 응답이 weather-api.yaml과 일치(`provider`, `issuedAt`, `servedAt`, `hours`, `attribution`, Cache-Control) (server/src/test/kotlin/com/learnrun/weather/WeatherApiContractTest.kt)
+- [ ] T045 [P] [US4] 서버 격자 변환 테스트: 서울시청(37.57, 126.98) → (60, 127), 격자 범위 밖 좌표 → `OUT_OF_COVERAGE` (server/src/test/java/com/learnrun/weather/KmaGridConverterTest.java)
+- [ ] T046 [P] [US4] 서버 WireMock 테스트: `WSD`·`VEC`가 정시 오름차순 3개 `hours`로 바뀜, 같은 격자 두 번째 요청은 외부 호출 없음, 외부 503·타임아웃 → 503, 범위 밖 → 422, 요청 로그에 lat·lon 원문 없음 (server/src/test/java/com/learnrun/weather/WeatherServiceTest.java)
+- [ ] T047 [P] [US4] 계약 테스트: `GET /weather/wind` 응답이 weather-api.yaml과 일치(`provider`, `issuedAt`, `servedAt`, `hours`, `attribution`, Cache-Control) (server/src/test/java/com/learnrun/weather/WeatherApiContractTest.java)
 - [ ] T048 [P] [US4] `WeatherFreshnessPolicy`·`WindRules` 테스트: fetchedAt 59분 재사용·61분 재요청, 질의 위치와 fix 9km 재사용·11km 재요청, 1시간 넘은 값은 재요청 실패 시 Unavailable, 풍속 [3.2, 5.0, 4.1] 강풍(FR-024, FR-027, FR-028) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/WeatherFreshnessPolicyTest.kt)
 - [ ] T049 [P] [US4] `WeatherRepository` 테스트: GPS 전 `lastLocation`으로 요청, 좌표를 소수 둘째 자리로 줄여 보냄, 5초 타임아웃·실패 → Unavailable·캐시 미저장, 오프라인에서 1시간 안 캐시 표시(US4-4·5, SC-007) (android/core/data/src/test/kotlin/com/learnrun/core/data/weather/WeatherRepositoryTest.kt)
 - [ ] T050 [P] [US4] 강풍 안내 한 번 테스트: 같은 draft에서 화면 재진입·날씨 재요청·10km 이동 재요청 뒤에도 `windNoticeShownAt`이 있으면 다시 보이지 않고, 새 draft에서는 다시 보인다(SC-005, FR-024) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/WindNoticeOnceTest.kt)
 
 ### Implementation for User Story 4
 
-- [ ] T051 [US4] `KmaGridConverter`(위경도 → Lambert 격자)를 구현한다 (server/src/main/kotlin/com/learnrun/weather/KmaGridConverter.kt)
-- [ ] T052 [US4] `WeatherProvider` port와 `KmaUltraShortForecastClient`(`getUltraSrtFcst`, RestClient, 타임아웃 3초), FAKE provider를 구현한다 (server/src/main/kotlin/com/learnrun/weather/WeatherProvider.kt, server/src/main/kotlin/com/learnrun/weather/kma/KmaUltraShortForecastClient.kt)
-- [ ] T053 [US4] `WeatherService`(격자·발표 시각 키 Caffeine 캐시 최대 65분, 3시간 slice)와 `WeatherController`(`GET /weather/wind`, Cache-Control, 좌표 미저장·미로그)를 구현한다 (server/src/main/kotlin/com/learnrun/weather/WeatherService.kt, server/src/main/kotlin/com/learnrun/weather/WeatherController.kt)
+- [ ] T051 [US4] `KmaGridConverter`(위경도 → Lambert 격자)를 구현한다 (server/src/main/java/com/learnrun/weather/KmaGridConverter.java)
+- [ ] T052 [US4] `WeatherProvider` port와 `KmaUltraShortForecastClient`(`getUltraSrtFcst`, RestClient, 타임아웃 3초), FAKE provider를 구현한다 (server/src/main/java/com/learnrun/weather/WeatherProvider.java, server/src/main/java/com/learnrun/weather/kma/KmaUltraShortForecastClient.java)
+- [ ] T053 [US4] `WeatherService`(격자·발표 시각 키 Caffeine 캐시 최대 65분, 3시간 slice)와 `WeatherController`(`GET /weather/wind`, Cache-Control, 좌표 미저장·미로그)를 구현한다 (server/src/main/java/com/learnrun/weather/WeatherService.java, server/src/main/java/com/learnrun/weather/WeatherController.java)
 - [ ] T054 [P] [US4] `WindRules.STRONG_WIND_MPS = 5.0`(006과 공유)과 `WeatherFreshnessPolicy`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/weather/WindRules.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/WeatherFreshnessPolicy.kt)
 - [ ] T055 [US4] `WeatherApi` Retrofit과 `FakeWeatherApi`(성공·실패·지연)를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/weather/remote/WeatherApi.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/prerun/FakeWeatherApi.kt)
 - [ ] T056 [US4] `WeatherRepositoryImpl`을 Room 캐시 우선, 1시간·10km 재요청, 실패 시 빈 값으로 구현한다. GPS 전 위치는 006 `FusedLocationSource`의 마지막 위치를 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/weather/WeatherRepositoryImpl.kt)

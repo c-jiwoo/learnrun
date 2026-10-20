@@ -18,7 +18,7 @@
 
 ## Technical Context
 
-**Language/Version**: 001과 같다(Kotlin 2.2.20, JDK 21, Spring Boot 3.5.x, PostgreSQL 16). 추가 언어·런타임 없음.
+**Language/Version**: 001과 같다(앱 Kotlin 2.2.20, 서버 Java 21, Spring Boot 3.5.x, PostgreSQL 16). 추가 언어·런타임 없음.
 
 **Primary Dependencies**: 001 공통 스택만 쓴다. 004 전용 라이브러리는 없다. 날짜 계산은 `java.time`(`TemporalAdjusters.previousOrSame(MONDAY)`), 결정적 사다리 id는 UUIDv5(name-based, SHA-1)로 만든다.
 
@@ -34,7 +34,7 @@
 - `StageRuleEngine`(001 port)의 구현과 하위 순수 함수: `LadderCalculator`, `WeeklyPlanner`, `SelectionPolicy`, `CompletionRule`, `JudgementRule`, `LadderReplacementRule`. 003이 읽는 `LadderRules`(증가분·범위·다음 단계 목표)와 FR-033 예약 유지 판단 `LadderReplacementRule.checkReservation`도 004가 제공한다.
 - 월요일 경계: `WeekCalendar`(core/domain, 순수 함수)가 사용자 현재 시간대로 이번 주 월요일을 계산한다. 화면이 열려 있으면 core/data `ClockTicker.observeNow()`가 다음 자정과 `ACTION_TIME_CHANGED`·`ACTION_TIMEZONE_CHANGED`에서 다시 방출한다. WorkManager·AlarmManager 예약은 쓰지 않는다.
 - 판정 감시: `JudgementApplier`가 Room의 `judgementStatus = PENDING`이고 종료된 run을 Flow로 관찰한다. 앱 시작·sync 수신 직후에도 한 번 훑는다.
-- 서버 `com.learnrun.stage`: 같은 규칙을 Kotlin으로 별도 구현해 client가 보낸 승급·사다리·완료 수를 검증한다. Android 모듈을 가져오지 않는다(001 구조 결정).
+- 서버 `com.learnrun.stage`: 같은 규칙을 Java로 따로 구현해 client가 보낸 승급·사다리·완료 수를 검증한다. Android 모듈을 가져오지 않는다(001 구조 결정).
 
 **Performance Goals**: SC-001 한 화면 표시는 Room 조회만으로 그리며 첫 프레임 300ms 이내(내부 목표). 판정 반영은 report 저장 뒤 1초 이내에 화면에 반영(SC-003 체감용 내부 목표). SC-005 재적용 일치율 100%, SC-006 4주 승급률 60%는 사용자 데이터로 측정한다.
 
@@ -110,14 +110,14 @@ android/
     ├── home/                        # StageHomeScreen·ViewModel(주간/다음 달리기, 잠금은 lockedContent slot)
     ├── selection/                   # RunSelectionPanel(app 모듈이 005 시작 화면 slot에 꽂음)
     └── usecase/                     # MarkLowerStageSuggested(004 화면 전용)
-server/src/main/kotlin/com/learnrun/stage/
+server/src/main/java/com/learnrun/stage/
 ├── ladder/                          # StageLadderController·Service·Repository
 ├── weekly/                          # WeeklyRunGuideController·Service·Repository
 └── rule/                            # 서버 측 규칙 구현(승급·시작 번호·완료 수 검증)
 server/src/main/resources/db/migration/
 ├── V4_1__create_stage_ladders.sql
 └── V4_2__create_weekly_run_guides.sql
-server/src/test/kotlin/com/learnrun/stage/   # golden case·Testcontainers·계약 테스트
+server/src/test/java/com/learnrun/stage/   # golden case·Testcontainers·계약 테스트
 shared/stage/stage-rule-cases.json           # phone·server 공용 golden case
 ```
 

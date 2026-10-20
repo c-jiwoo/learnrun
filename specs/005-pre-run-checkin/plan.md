@@ -109,14 +109,14 @@ android/
 └── app/src/main/kotlin/com/learnrun/app/
     ├── navigation/LearnRunNavHost.kt   # PreRunRoute 등록, 004·007·003 slot 연결(001 파일에 추가)
     └── settings/SettingsScreen.kt      # AutoPauseSettingItem 배치(001 파일에 추가)
-server/src/main/kotlin/com/learnrun/weather/
-├── WeatherController.kt
-├── WeatherService.kt                # 3시간 slice, 캐시
-├── KmaGridConverter.kt              # 위경도 → (nx, ny)
-├── WeatherProvider.kt               # port
-└── kma/KmaUltraShortForecastClient.kt
+server/src/main/java/com/learnrun/weather/
+├── WeatherController.java
+├── WeatherService.java                # 3시간 slice, 캐시
+├── KmaGridConverter.java              # 위경도 → (nx, ny)
+├── WeatherProvider.java               # port
+└── kma/KmaUltraShortForecastClient.java
 server/src/main/resources/application.yaml   # learnrun.weather.kma.* (service key는 환경 변수)
-server/src/test/kotlin/com/learnrun/weather/  # 격자 변환·WireMock·계약 테스트
+server/src/test/java/com/learnrun/weather/  # 격자 변환·WireMock·계약 테스트
 shared/coach/coach-rules.json                 # 005 문구 키 추가
 ```
 

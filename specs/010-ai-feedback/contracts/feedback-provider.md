@@ -1,6 +1,6 @@
 # FeedbackProvider port 계약 1.0.0
 
-001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 서버 port `FeedbackProvider`를 구체화한다. 001 계약 1.1.0은 이 문서의 시그니처(`suspend generate(ProviderRequest): ProviderOutcome`)로 port를 선언만 하고(`server/src/main/kotlin/com/learnrun/feedback/port/FeedbackProvider.kt`), 구현(`GmsFeedbackProvider`·`FakeFeedbackProvider`), 동의 판정 `ConsentGate`, provider 선택 설정 키 `feedback.provider`는 010이 만든다. 001은 이 구현들을 만들지 않는다. provider 중립 계약이며 GMS·fake·이후 교체 provider가 모두 같은 계약을 지킨다. 아래 signature는 구현 코드가 아닌 공개 계약이다.
+001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 서버 port `FeedbackProvider`를 구체화한다. 001 계약 1.1.0은 이 문서의 시그니처(`ProviderOutcome generate(ProviderRequest request)`, 동기 호출)로 port를 선언만 하고(`server/src/main/java/com/learnrun/feedback/port/FeedbackProvider.java`), 구현(`GmsFeedbackProvider`·`FakeFeedbackProvider`), 동의 판정 `ConsentGate`, provider 선택 설정 키 `feedback.provider`는 010이 만든다. 001은 이 구현들을 만들지 않는다. provider 중립 계약이며 GMS·fake·이후 교체 provider가 모두 같은 계약을 지킨다. 아래 signature는 구현 코드가 아닌 공개 계약이다.
 
 ## 책임 경계
 
@@ -18,35 +18,37 @@ provider는 동의·저장·재시도를 모른다. 한 번의 `generate` 호출
 
 ## 타입
 
-```text
-interface FeedbackProvider {
-    val name: String                       // "gms", "fake"
-    suspend fun generate(request: ProviderRequest): ProviderOutcome
+```java
+public interface FeedbackProvider {
+    String name();                                  // "gms", "fake"
+    ProviderOutcome generate(ProviderRequest request); // 동기 호출. 예외를 던지지 않는다.
 }
 
-ProviderRequest(
-    requestId: Id,                         // feedback_requests.id. 외부로 보내지 않는다.
-    attempt: Int,                          // 1 또는 2
-    prompt: RenderedPrompt,
-    timeout: Duration                      // 시도별 hard timeout(초안 20초)
-)
+public record ProviderRequest(
+    UUID requestId,                                 // feedback_requests.id. 외부로 보내지 않는다.
+    int attempt,                                    // 1 또는 2
+    RenderedPrompt prompt,
+    Duration timeout                                // 시도별 hard timeout(초안 20초)
+) {}
 
-RenderedPrompt(
-    promptVersion: String,                 // "feedback-v1"
-    system: String,
-    user: String,                          // FeedbackInput을 템플릿에 넣은 결과
-    responseFormat: JSON_SENTENCES
-)
+public record RenderedPrompt(
+    String promptVersion,                           // "feedback-v1"
+    String system,
+    String user,                                    // FeedbackInput을 템플릿에 넣은 결과
+    ResponseFormat responseFormat                   // JSON_SENTENCES
+) {}
 
-sealed ProviderOutcome
-    Success(rawText: String, parsed: ProviderOutput?, model: String?, latency: Duration)
-    Failure(kind: TIMEOUT | NETWORK | HTTP_429 | HTTP_5XX | HTTP_4XX | UNAVAILABLE,
-            retryAfter: Duration?, latency: Duration)
+public sealed interface ProviderOutcome {
+    record Success(String rawText, @Nullable ProviderOutput parsed,
+                   @Nullable String model, Duration latency) implements ProviderOutcome {}
+    record Failure(FailureKind kind,                // TIMEOUT | NETWORK | HTTP_429 | HTTP_5XX | HTTP_4XX | UNAVAILABLE
+                   @Nullable Duration retryAfter, Duration latency) implements ProviderOutcome {}
+}
 
-ProviderOutput(
-    sentences: List<String>,               // 검사 전 원문. 개수·길이 제한은 validator가 본다.
-    nextAction: String?                    // MAINTENANCE | CHALLENGE | PACE_EVEN | SLOW_DOWN | REST | NONE
-)
+public record ProviderOutput(
+    List<String> sentences,                         // 검사 전 원문. 개수·길이 제한은 validator가 본다.
+    @Nullable String nextAction                     // MAINTENANCE | CHALLENGE | PACE_EVEN | SLOW_DOWN | REST | NONE
+) {}
 ```
 
 `FeedbackInput` 필드는 [openapi.yaml](openapi.yaml)의 `FeedbackInput` schema와 같다. provider는 `FeedbackInput`을 직접 받지 않고 렌더링된 prompt만 받는다. 그래서 provider 구현이 입력에 필드를 덧붙일 방법이 없다.
