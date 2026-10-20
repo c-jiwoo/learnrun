@@ -12,11 +12,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTextStyles
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.interval.SegmentKind
+import com.learnrun.feature.interval.IntervalDimens
 import com.learnrun.feature.interval.R
 
 object IntervalRunPanelTestTags {
@@ -38,12 +38,12 @@ fun IntervalRunPanel(
     val time = LocalTimeFormatter.current
     val work = view.kind == SegmentKind.FAST || view.kind == SegmentKind.RECOVERY
     Column(
-        modifier = modifier.fillMaxWidth().padding(IntervalRunDimens.screenPadding).testTag(IntervalRunPanelTestTags.PANEL),
-        verticalArrangement = Arrangement.spacedBy(IntervalRunDimens.itemGap),
+        modifier = modifier.fillMaxWidth().padding(IntervalDimens.screenPadding).testTag(IntervalRunPanelTestTags.PANEL),
+        verticalArrangement = Arrangement.spacedBy(IntervalDimens.itemGap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(IntervalRunDimens.itemGap),
+            horizontalArrangement = Arrangement.spacedBy(IntervalDimens.itemGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -103,12 +103,3 @@ private fun kindText(kind: SegmentKind): Int =
 private fun ceilToSecond(ms: Long): Long = (ms.coerceAtLeast(0) + SECOND_MS - 1) / SECOND_MS * SECOND_MS
 
 private const val SECOND_MS = 1_000L
-
-// DESIGN.md 간격 표의 값. core:designsystem에 간격 토큰이 생기면 그쪽으로 옮긴다.
-private object IntervalRunDimens {
-    // 화면 좌우 여백
-    val screenPadding = 20.dp
-
-    // 요소 사이
-    val itemGap = 8.dp
-}
