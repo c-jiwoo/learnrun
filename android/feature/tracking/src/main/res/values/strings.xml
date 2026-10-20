@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 진행 중 알림(006 research 1절, FR-001). 채널 이름은 설정 앱 알림 목록에 보인다. -->
+    <string name="tracking_channel_name">달리기 기록</string>
+    <string name="tracking_notification_title">달리는 중</string>
+    <string name="tracking_notification_paused_title">일시정지했어요</string>
+    <string name="tracking_notification_distance">%1$s km</string>
+    <string name="tracking_action_pause">일시정지</string>
+    <string name="tracking_action_resume">다시 달리기</string>
+    <string name="tracking_action_finish">종료</string>
+    <string name="tracking_pause_long_title">달리기를 끝낼까요?</string>
+    <string name="tracking_pause_long_text">30분째 멈춰 있어요. 이어서 달리거나 끝내요.</string>
+    <!-- 달리기 화면(FR-002·FR-003). -->
+    <string name="run_remaining_time">남은 시간</string>
+    <string name="run_remaining_distance">남은 거리</string>
+    <string name="run_elapsed">경과 시간</string>
+    <string name="run_distance_unit">km</string>
+    <string name="run_current_pace">현재 페이스</string>
+    <string name="run_average_pace">평균 페이스</string>
+    <string name="run_cadence">케이던스</string>
+    <string name="run_heart_rate">심박</string>
+    <string name="run_no_value">-</string>
+    <string name="run_paused">일시정지 중</string>
+    <string name="run_stopped">멈춤(판정 제외)</string>
+    <string name="run_signal_lost">위치 신호가 약해요</string>
+    <string name="run_goal_completed">목표를 채웠어요</string>
+    <string name="run_pause">일시정지</string>
+    <string name="run_resume">다시 달리기</string>
+    <string name="run_finish_hold">길게 눌러 종료</string>
+    <string name="run_recovery_title">이어서 달릴까요?</string>
+    <string name="run_recovery_message">앱이 꺼진 동안은 기록하지 않았어요. %1$s km에서 이어 가요.</string>
+    <string name="run_recovery_resume">이어 달리기</string>
+    <string name="run_recovery_finish">여기서 끝내기</string>
+    <string name="run_notice_notification">알림 권한이 꺼져 있어 진행 중 알림이 보이지 않아요. 기록은 계속돼요.</string>
+    <string name="run_notice_cadence">케이던스는 기록되지 않아요.</string>
+    <string name="run_notice_voice">한국어 음성이 없어 음성 안내를 할 수 없어요. 기록은 계속돼요.</string>
+    <string name="run_notice_close">닫기</string>
+    <!-- 음성 안내 설정(FR-022). -->
+    <string name="voice_guidance_title">음성 안내</string>
+    <string name="voice_guidance_description">끄면 구간·페이스 안내를 말하지 않아요. 기록과 판정은 그대로예요.</string>
+    <!-- 페이스 게이지(FR-017). 색과 함께 라벨로도 구분한다. -->
+    <string name="pace_slow">느림</string>
+    <string name="pace_in_range">목표 범위</string>
+    <string name="pace_fast">빠름</string>
+    <!-- 메트로놈(FR-027·FR-028). -->
+    <string name="metronome_title">메트로놈</string>
+    <string name="metronome_target">목표 %1$d SPM</string>
+    <string name="metronome_turn_on">켜기</string>
+    <string name="metronome_turn_off">끄기</string>
+    <string name="metronome_suggestion">발걸음이 느려졌어요. 메트로놈을 켜 볼까요?</string>
+</resources>

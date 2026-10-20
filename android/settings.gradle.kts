@@ -29,4 +29,5 @@ include(
     ":feature:interval",
     ":feature:prerun",
     ":feature:stage",
+    ":feature:tracking",
 )

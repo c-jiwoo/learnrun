@@ -1,0 +1,199 @@
+package com.learnrun.core.domain.tracking
+
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.CadenceSource
+import com.learnrun.core.domain.model.run.PauseKind
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.TrackingEndReason
+import java.time.Instant
+
+// 진행 중 달리기 상태 타입(contracts/run-session.md). PauseKind·TrackSegmentKind·TrackingEndReason은 001 계약 1.1.0 타입(model.run)을 그대로 쓴다.
+
+/** data-model 1절 상태. 신호 불량·자동 일시정지 꺼짐 상태의 멈춤은 RUNNING 아래 보조 플래그로 둔다. */
+enum class RunSessionState {
+    PREPARING,
+    RUNNING,
+    PAUSED,
+    FINISHING,
+}
+
+/** 10초 확정 페이스 상태. 느림은 게이지에만 보이고 음성이 없다(FR-018). */
+enum class PaceState {
+    SLOW,
+    IN_RANGE,
+    FAST,
+}
+
+enum class AltitudeSource {
+    BAROMETER,
+    GNSS,
+}
+
+/** 달리는 중 GAP. 008 판정 입력이고 실시간 게이지·음성에는 쓰지 않는다(research 5·9절). */
+data class LiveGap(
+    val gapPaceSecPerKm: Double,
+    val grade: Double,
+    val altitudeSource: AltitudeSource,
+)
+
+/** 가장 크게 보여 줄 남은 값(FR-002). 시간 축은 현재 연속 구간 기준이고 달성 뒤 0이다. */
+sealed interface Remaining {
+    data class Time(
+        val ms: Long,
+    ) : Remaining
+
+    data class Distance(
+        val meters: Double,
+    ) : Remaining
+}
+
+/** 판정에서 뺄 초의 이유. 같은 초에 여럿이면 앞 순서가 우선이다. */
+enum class ExcludedReason {
+    PAUSED_MANUAL,
+    PAUSED_AUTO,
+    STOPPED_EXCLUDED,
+    SIGNAL_LOST,
+}
+
+/**
+ * 006 안의 종료 이유. 기록에는 [toEndReason]으로 001 [TrackingEndReason]을 남긴다.
+ * 일시정지 방치 자동 종료(FR-032)에 맞는 001 값이 아직 없어 001 개정 전까지 USER로 남긴다(tasks.md 다른 spec 연동).
+ */
+enum class FinishReason {
+    USER,
+    GOAL,
+    SAFETY_LIMIT,
+    STOP,
+    APP_EXIT,
+    PERMISSION_REVOKED,
+    LOCATION_OFF,
+    START_FAILED,
+    PAUSE_TIMEOUT,
+    ;
+
+    fun toEndReason(): TrackingEndReason =
+        when (this) {
+            USER, PAUSE_TIMEOUT -> TrackingEndReason.USER
+            GOAL -> TrackingEndReason.GOAL
+            SAFETY_LIMIT -> TrackingEndReason.SAFETY_LIMIT
+            STOP -> TrackingEndReason.STOP
+            APP_EXIT -> TrackingEndReason.APP_EXIT
+            PERMISSION_REVOKED -> TrackingEndReason.PERMISSION_REVOKED
+            LOCATION_OFF -> TrackingEndReason.LOCATION_OFF
+            START_FAILED -> TrackingEndReason.START_FAILED
+        }
+}
+
+data class MetronomeView(
+    val enabled: Boolean,
+    val targetSpm: Int,
+)
+
+/** 진행 중 달리기 화면·007·008·013이 읽는 값. 1초마다, 그리고 상태가 바뀔 때 갱신한다. */
+data class RunSessionSnapshot(
+    val runId: RunId,
+    val kind: RunKind,
+    val mode: RunMode,
+    val state: RunSessionState,
+    // PAUSED일 때만.
+    val pauseKind: PauseKind?,
+    val stopped: Boolean,
+    val signalLost: Boolean,
+    val elapsedMs: Long,
+    val movingMs: Long,
+    val distanceMeters: Double,
+    // 멈춤·신호 불량·거리 0이면 null.
+    val currentPaceSecPerKm: Double?,
+    val averagePaceSecPerKm: Double?,
+    // 목표 페이스가 없으면 null. 10초 확정 상태다.
+    val paceState: PaceState?,
+    val targetPace: PaceRange?,
+    val cadenceSpm: Double?,
+    val cadenceSource: CadenceSource?,
+    val heartRateBpm: Int?,
+    val remaining: Remaining?,
+    val goalCompleted: Boolean,
+    val currentSplitIndex: Int,
+    val firstKilometer: Boolean,
+    val metronome: MetronomeView,
+    val policyView: PolicyView?,
+    // 케이던스를 못 재는 달리기면 true. 화면에 한 번 표시한다(FR-014).
+    val cadenceUnavailable: Boolean = false,
+    // 한국어 TTS가 없으면 true. 화면에 한 번 알린다(research 11절).
+    val voiceUnavailable: Boolean = false,
+    // 정책이 화면에 종료 제안 카드를 띄우라고 했으면 true(007 FR-026).
+    val suggestFinish: Boolean = false,
+)
+
+/** 지난 이벤트를 다시 주지 않는다. 놓치면 안 되는 값은 snapshot에도 있다. */
+sealed interface RunEvent {
+    data class Started(
+        val runId: RunId,
+    ) : RunEvent
+
+    data class Paused(
+        val kind: PauseKind,
+    ) : RunEvent
+
+    data object Resumed : RunEvent
+
+    data object StoppedExcludedStarted : RunEvent
+
+    data object StoppedExcludedEnded : RunEvent
+
+    data object SignalLost : RunEvent
+
+    data object SignalRecovered : RunEvent
+
+    data class SplitCompleted(
+        val index: Int,
+        val paceSecPerKm: Double?,
+        val gapless: Boolean,
+    ) : RunEvent
+
+    data class PaceStateConfirmed(
+        val state: PaceState,
+    ) : RunEvent
+
+    data object GoalCompleted : RunEvent
+
+    data object HeadwindEntered : RunEvent
+
+    data object HeadwindLeft : RunEvent
+
+    data object LocationUnavailable : RunEvent
+
+    data class Finishing(
+        val reason: FinishReason,
+    ) : RunEvent
+
+    data class Finished(
+        val runId: RunId,
+    ) : RunEvent
+
+    data class SamplesDropped(
+        val count: Int,
+    ) : RunEvent
+}
+
+/** 1초에 하나. 일시정지 중에도 나온다(excluded=true). 008 판정 입력이다. */
+data class RunSample(
+    val at: Instant,
+    val elapsedMs: Long,
+    val movingMs: Long,
+    val distanceMeters: Double,
+    val speedMps: Double?,
+    val paceSecPerKm: Double?,
+    val liveGap: LiveGap?,
+    val cadenceSpm: Double?,
+    val cadenceSource: CadenceSource?,
+    val heartRateBpm: Int?,
+    val altitudeMeters: Double?,
+    val excluded: Boolean,
+    val excludedReason: ExcludedReason?,
+    // 정책이 붙이는 표시. 007은 WARMUP:0, FAST:n, RECOVERY:n, COOLDOWN:0, AFTER. STAGE·ASSESSMENT는 null.
+    val policyTag: String?,
+    val paceState: PaceState?,
+)
