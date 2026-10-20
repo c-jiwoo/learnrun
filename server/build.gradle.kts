@@ -1,10 +1,8 @@
 plugins {
-    kotlin("jvm") version "2.2.20"
-    kotlin("plugin.spring") version "2.2.20"
-    kotlin("plugin.jpa") version "2.2.20"
+    java
     id("org.springframework.boot") version "3.5.16"
     id("io.spring.dependency-management") version "1.1.7"
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+    id("com.diffplug.spotless") version "8.10.4"
 }
 
 group = "com.learnrun"
@@ -16,11 +14,9 @@ java {
     }
 }
 
-kotlin {
-    jvmToolchain(21)
-    compilerOptions {
-        freeCompilerArgs.addAll("-Xjsr305=strict")
-    }
+tasks.withType<JavaCompile> {
+    options.release = 21
+    options.encoding = "UTF-8"
 }
 
 repositories {
@@ -39,14 +35,15 @@ dependencies {
     implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
-    implementation("org.jetbrains.kotlin:kotlin-reflect")
+    compileOnly("org.projectlombok:lombok")
+    annotationProcessor("org.projectlombok:lombok")
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.springframework.security:spring-security-test")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    testCompileOnly("org.projectlombok:lombok")
+    testAnnotationProcessor("org.projectlombok:lombok")
     testImplementation("org.testcontainers:junit-jupiter")
     testImplementation("org.testcontainers:postgresql")
     // OpenAPI 3.1 schema(JSON Schema 2020-12)로 요청·응답을 검사한다.
@@ -57,14 +54,11 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-allOpen {
-    annotation("jakarta.persistence.Entity")
-    annotation("jakarta.persistence.MappedSuperclass")
-    annotation("jakarta.persistence.Embeddable")
-}
-
-ktlint {
-    version.set("1.8.0")
+spotless {
+    java {
+        target("src/**/*.java")
+        googleJavaFormat()
+    }
 }
 
 val openApiContract = layout.projectDirectory.file("../specs/001-foundation/contracts/openapi.yaml")
