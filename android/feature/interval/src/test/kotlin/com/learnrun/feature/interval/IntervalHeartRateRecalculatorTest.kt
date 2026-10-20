@@ -1,5 +1,6 @@
 package com.learnrun.feature.interval
 
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.Interval
@@ -9,7 +10,9 @@ import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.interval.IntervalSamples
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -37,10 +40,17 @@ class IntervalHeartRateRecalculatorTest {
     private val clock = FixedClock(IntervalSamples.STARTED_AT, IntervalSamples.ZONE)
     private val runs = InMemoryRunRepository(base.userId, clock, SeededIdGenerator(1))
 
-    // tracking 갱신을 세고 저장소에도 반영한다.
+    // tracking 갱신을 세고 저장소에도 반영한다. [failuresLeft]만큼은 쓰지 않고 실패한다.
     private val writes = mutableListOf<Pair<RunId, List<Interval>>>()
+    private var attempts = 0
+    private var failuresLeft = 0
     private val writer =
         IntervalHeartRateWriter { runId, intervals ->
+            attempts++
+            if (failuresLeft > 0) {
+                failuresLeft--
+                return@IntervalHeartRateWriter DomainResult.Failure(DomainError.Offline)
+            }
             writes += runId to intervals
             val run = runs.records().first { it.id == runId }
             runs.restore(run.copy(tracking = run.tracking.copy(intervals = intervals)))
@@ -102,16 +112,62 @@ class IntervalHeartRateRecalculatorTest {
     fun `heartRateSamples가 바뀌면 관찰만으로 다시 계산하고 자기 갱신에는 다시 쓰지 않는다`() =
         runTest {
             runs.restore(base)
-            backgroundScope.launch { recalculator.watch(base.id) }
+            val results = mutableListOf<DomainResult<Boolean>>()
+            backgroundScope.launch { recalculator.watch(base.id).toList(results) }
             runCurrent()
             // 이미 맞는 값이면 쓰지 않는다.
+            assertEquals(listOf(DomainResult.Success(false)), results)
             assertTrue(writes.isEmpty())
 
             runs.restore(supplemented(base))
             runCurrent()
 
             assertEquals(1, writes.size)
+            assertEquals(DomainResult.Success(true), results.last())
             gapSegments.forEach { assertNotNull(stored().intervals()[it].inHeartRateRangeRatio) }
+        }
+
+    @Test
+    fun `watch에서 쓰기가 한 번 실패하면 잠시 뒤 다시 시도해 갱신 1건을 쓴다`() =
+        runTest {
+            runs.restore(supplemented(base))
+            failuresLeft = 1
+            val results = mutableListOf<DomainResult<Boolean>>()
+            backgroundScope.launch { recalculator.watch(base.id).toList(results) }
+
+            runCurrent()
+            assertEquals(1, attempts)
+            assertTrue(results.isEmpty())
+
+            advanceTimeBy(IntervalHeartRateRecalculator.RETRY_DELAY_MS)
+            runCurrent()
+
+            assertEquals(2, attempts)
+            assertEquals(1, writes.size)
+            assertEquals(listOf(DomainResult.Success(true)), results)
+        }
+
+    @Test
+    fun `watch에서 쓰기가 계속 실패하면 3번 시도한 뒤 Failure를 내보낸다`() =
+        runTest {
+            runs.restore(supplemented(base))
+            failuresLeft = Int.MAX_VALUE
+            val results = mutableListOf<DomainResult<Boolean>>()
+            backgroundScope.launch { recalculator.watch(base.id).toList(results) }
+
+            // 처음 시도 뒤 간격 두 번을 지나면 세 번째 시도가 끝난다.
+            runCurrent()
+            advanceTimeBy(IntervalHeartRateRecalculator.RETRY_DELAY_MS * 2)
+            runCurrent()
+
+            assertEquals(IntervalHeartRateRecalculator.MAX_ATTEMPTS, attempts)
+            assertEquals(3, attempts)
+            assertTrue(writes.isEmpty())
+            assertEquals(listOf(DomainResult.Failure(DomainError.Offline)), results)
+            // 같은 심박으로는 더 시도하지 않는다.
+            advanceTimeBy(IntervalHeartRateRecalculator.RETRY_DELAY_MS * 10)
+            runCurrent()
+            assertEquals(3, attempts)
         }
 
     @Test
