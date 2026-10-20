@@ -125,7 +125,7 @@ Epic: S15P31E104-96
 - [x] T047 [P] [US3] 재측정 예약 전이 테스트를 쓴다: 새로 짜기 `RESERVED`·이전 `RESERVED` 취소, 유지 `KEPT`·이전 `RESERVED` 취소, 무효·미선택은 기존 예약 유지, `startStageNumber=null`. 축·목표 불일치 취소는 004 판단이라 여기서 다루지 않는다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/ReservationPolicyReassessTest.kt)
 - [x] T048 [P] [US3] Room in-memory 테스트를 쓴다: `saveInvalid`가 종료 즉시 `valid=false`·체감 강도 null로 저장하고 예약을 만들거나 바꾸지 않음, 재측정 `choose`가 `StageState`를 덮어쓰지 않음, `repropose`가 취소된 예약의 `measurementId`와 지금 적용 중인 축·목표로 새 `AWAITING_SELECTION`을 만듦 (android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryReassessTest.kt)
 - [x] T049 [P] [US3] FR-020 보존 테스트를 쓴다: 현재 8단계에서 새로 짜기 → 004 fake `prepareStart`로 `APPLIED`된 뒤에도 이전 run·단계 기록(001)과 012 fake의 XP·연속 기록 값이 그대로이고, 측정 결과가 이력에 남는지 (android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/ReassessmentPreservesHistoryTest.kt)
-- [ ] T050 [P] [US3] 서버 테스트를 쓴다: 422 `INVALID_REASON_MISMATCH`, `RESERVATION_TRANSITION_INVALID`, `INVALID_MEASUREMENT_RESERVATION` (server/src/test/java/com/learnrun/assessment/ReassessmentValidationTest.java)
+- [x] T050 [P] [US3] 서버 테스트를 쓴다: 422 `INVALID_REASON_MISMATCH`, `RESERVATION_TRANSITION_INVALID`, `INVALID_MEASUREMENT_RESERVATION` (server/src/test/java/com/learnrun/assessment/ReassessmentValidationTest.java)
 - [ ] T051 [P] [US3] 무효 결과·재측정 제안·재선택 안내 Compose UI test를 쓴다: 무효 시 "다시 재기"만, `POOR_GPS` 문구, 3연속 강조, 재측정 제안의 적용 축·목표와 "선택 후 다음 달리기부터 적용", 새로 짜기(기본/조금 쉽게)·지금 스테이지 유지, `ReselectionNotice`의 "다시 고르기"가 새 제안 화면으로 이동 (android/feature/assessment/src/androidTest/kotlin/com/learnrun/feature/assessment/InvalidAndReassessFlowTest.kt)
 
 ### Implementation for User Story 3
