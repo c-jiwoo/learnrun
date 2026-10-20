@@ -1,3 +1,5 @@
+Epic: S15P31E104-111
+
 # Tasks: 온보딩 — 목표·러닝 경험·주간 빈도
 
 **Input**: `specs/002-onboarding-goals/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
@@ -16,7 +18,7 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-112)
 
 **Purpose**: 002 기능 모듈과 서버 패키지 생성. 저장소 전체 초기화는 001 Setup이 끝낸 상태다.
 
@@ -26,7 +28,7 @@
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-113)
 
 **Purpose**: 모든 User Story가 기다리는 진행 상태 모델·저장·동기화·서버 API, 초안 값 상수, 외부 계약의 fake
 
@@ -56,7 +58,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 달려 본 경험을 말하고 맞춤 질문에 답한다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 달려 본 경험을 말하고 맞춤 질문에 답한다 (Priority: P1) 🎯 MVP (S15P31E104-114)
 
 **Goal**: 러닝 경험과 맞춤 질문 답을 받아 001 프로필과 진행 상태에 저장한다
 
@@ -81,7 +83,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 어떤 목표로 달릴지 고른다 (Priority: P1)
+## Phase 4: User Story 2 - 어떤 목표로 달릴지 고른다 (Priority: P1) (S15P31E104-115)
 
 **Goal**: 경험별 추천 축을 미리 고른 목표 화면에서 축과 목표 값을 받아 범위·단위를 검사하고 프로필에 저장한다. 설정 "목표·주간 빈도"에서 저장한 값을 볼 수 있다
 
@@ -111,7 +113,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 일주일에 몇 번 달릴지 정한다 (Priority: P1)
+## Phase 5: User Story 3 - 일주일에 몇 번 달릴지 정한다 (Priority: P1) (S15P31E104-116)
 
 **Goal**: 주간 빈도를 −/+로 받고, 012 달리기 알림 안내를 넣은 선택 단계를 거쳐 온보딩을 완료한다. 완료 뒤 001 권한 설명 → 배터리 안내 → 005 측정 모드 시작 화면으로 보내고, 미완료 사용자는 달리기 진입을 막는다
 
@@ -138,7 +140,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 체중 줄이기를 목표로 고르고 체중을 넣는다 (Priority: P2)
+## Phase 6: User Story 4 - 체중 줄이기를 목표로 고르고 체중을 넣는다 (Priority: P2) (S15P31E104-117)
 
 **Goal**: 체중 줄이기 축에서 현재 체중·목표 체중·기간을 받고, Health Connect 최근 체중을 기본값으로 보여 주며, 체중은 011 `WeightRecordRepository.addManual(input, ONBOARDING)`로 저장한다(프로필 현재 체중은 011이 함께 갱신)
 
@@ -166,7 +168,7 @@
 
 ---
 
-## Phase 7: User Story 5 - 나중에 목표와 주간 빈도를 바꾼다 (Priority: P2)
+## Phase 7: User Story 5 - 나중에 목표와 주간 빈도를 바꾼다 (Priority: P2) (S15P31E104-118)
 
 **Goal**: 설정에서 축·목표 값·주간 빈도를 바꾸면 스테이지 전에는 즉시, 스테이지가 있으면 다음 주 월요일 적용 예약으로 저장하고, 대기 중 예약을 보여 주고 취소할 수 있게 한다. 이미 예약된 재측정 교체의 취소 판단은 004, 재선택 안내 화면은 003 스토리 3이 맡는다(FR-022)
 
@@ -195,7 +197,7 @@
 
 ---
 
-## Phase 8: Polish & Cross-Cutting Concerns
+## Phase 8: Polish & Cross-Cutting Concerns (S15P31E104-119)
 
 **Purpose**: Story를 가로지르는 이어 가기·offline·복원 검증, 실제 011·012·013 연동, 지표 확인
 
