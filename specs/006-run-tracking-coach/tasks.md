@@ -208,7 +208,7 @@ Epic: S15P31E104-134
 
 ### Implementation for User Story 6
 
-- [ ] T077 [P] [US6] `HeadwindDetector`: 채택 점 100m 묶음 방위각, 직전 시간대 `WeatherHour` 풍향과 `ws·cos(windFrom − heading)` 5m/s 비교, 3분 반복 금지 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/HeadwindDetector.kt)
+- [x] T077 [P] [US6] `HeadwindDetector`: 채택 점 100m 묶음 방위각, 직전 시간대 `WeatherHour` 풍향과 `ws·cos(windFrom − heading)` 5m/s 비교, 3분 반복 금지 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/HeadwindDetector.kt)
 - [ ] T078 [US6] 엔진에 맞바람 연결: `HEADWIND` 구간(`headingDegrees`, `headwindMps`, `announced`) 저장, `wind.headwind` 요청, `HeadwindEntered/Left` 이벤트. 001 계약 1.1.0의 `segments` 필드 필요 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
 
 **Checkpoint**: 모든 User Story가 독립적으로 동작한다.
