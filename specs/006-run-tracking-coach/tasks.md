@@ -23,17 +23,17 @@ Epic: S15P31E104-134
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-153)
 
 **Purpose**: `feature/tracking` 모듈과 위치 foreground service 선언. 저장소 전체 초기화는 001 Setup에서 끝났다고 본다.
 
-- [ ] T001 version catalog에 `play-services-location`, `androidx.lifecycle:lifecycle-service` 추가 (android/gradle/libs.versions.toml)
-- [ ] T002 `feature/tracking` 모듈 생성과 `settings.gradle.kts` 등록, `core/domain`·`core/data`·`core/designsystem` 의존 추가 (android/feature/tracking/build.gradle.kts, android/settings.gradle.kts)
-- [ ] T003 매니페스트에 `ACCESS_FINE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, `ACTIVITY_RECOGNITION`, `WAKE_LOCK` 권한과 `RunTrackingService`(`foregroundServiceType="location"`) 선언. `ACCESS_BACKGROUND_LOCATION`은 넣지 않는다 (android/feature/tracking/src/main/AndroidManifest.xml)
+- [x] T001 version catalog에 `play-services-location`, `androidx.lifecycle:lifecycle-service` 추가 (android/gradle/libs.versions.toml)
+- [x] T002 `feature/tracking` 모듈 생성과 `settings.gradle.kts` 등록, `core/domain`·`core/data`·`core/designsystem` 의존 추가 (android/feature/tracking/build.gradle.kts, android/settings.gradle.kts)
+- [x] T003 매니페스트에 `ACCESS_FINE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, `ACTIVITY_RECOGNITION`, `WAKE_LOCK` 권한과 `RunTrackingService`(`foregroundServiceType="location"`) 선언. `ACCESS_BACKGROUND_LOCATION`은 넣지 않는다 (android/feature/tracking/src/main/AndroidManifest.xml)
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-154)
 
 **Purpose**: 모든 User Story와 003·007·008·013이 기다리는 공개 인터페이스, 규칙 설정, 로컬 저장, 공통 감지기, 음성 큐, 문구 키, fake 구현
 
@@ -64,7 +64,7 @@ Epic: S15P31E104-134
 
 ---
 
-## Phase 3: User Story 1 - 화면이 꺼져도 달리기가 기록된다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 화면이 꺼져도 달리기가 기록된다 (Priority: P1) 🎯 MVP (S15P31E104-155)
 
 **Goal**: 시작 버튼부터 종료까지 화면이 꺼져도 위치·시간이 끊김 없이 기록되고, 종료하면 001 `RunRecord` tracking 영역이 확정돼 009로 넘어간다. 멈춤 감지와 1Hz 샘플(`liveGap` 포함)이 이 단계부터 나온다. 앱이 죽어도 이어 달리기와 003 측정 20초 규칙이 동작한다.
 
@@ -106,7 +106,7 @@ Epic: S15P31E104-134
 
 ---
 
-## Phase 4: User Story 2 - 걸음 수와 케이던스를 잰다 (Priority: P1)
+## Phase 4: User Story 2 - 걸음 수와 케이던스를 잰다 (Priority: P1) (S15P31E104-156)
 
 **Goal**: 휴대폰 걸음 센서 또는 워치 값으로 케이던스 시계열과 걸음 수를 기록하고, 비정상이면 "케이던스 무효"만 붙인다. 케이던스를 못 재면 시작 때 한 번 알린다.
 
@@ -130,7 +130,7 @@ Epic: S15P31E104-134
 
 ---
 
-## Phase 5: User Story 3 - 구간과 페이스를 음성으로 듣는다 (Priority: P1)
+## Phase 5: User Story 3 - 구간과 페이스를 음성으로 듣는다 (Priority: P1) (S15P31E104-157)
 
 **Goal**: 1km 구간 안내, 느림·범위·빠름 게이지, 상태별 페이스 문구를 반복 간격 규칙과 001 코치 규칙에 맞게 재생하고 음악 소리를 잠깐 낮춘다.
 
@@ -154,7 +154,7 @@ Epic: S15P31E104-134
 
 ---
 
-## Phase 6: User Story 4 - 메트로놈 비트에 발을 맞춘다 (Priority: P2)
+## Phase 6: User Story 4 - 메트로놈 비트에 발을 맞춘다 (Priority: P2) (S15P31E104-158)
 
 **Goal**: 평소 케이던스로 메트로놈을 켜고 끄며, 음성 안내 동안 비트를 낮추고, 008 케이던스 하락 요청을 처리한다.
 
@@ -176,7 +176,7 @@ Epic: S15P31E104-134
 
 ---
 
-## Phase 7: User Story 5 - 멈추면 자동으로 일시정지된다 (Priority: P2)
+## Phase 7: User Story 5 - 멈추면 자동으로 일시정지된다 (Priority: P2) (S15P31E104-159)
 
 **Goal**: 멈춤 감지(스토리 1에서 연결)에 자동 일시정지 켜기/끄기를 더한다. 켜짐이면 멈춤·재개를 자동 처리하고, 꺼짐이면 타이머는 계속 가되 멈춘 구간을 `STOPPED_EXCLUDED`로 남긴다.
 
@@ -196,7 +196,7 @@ Epic: S15P31E104-134
 
 ---
 
-## Phase 8: User Story 6 - 맞바람 구간을 미리 듣는다 (Priority: P3)
+## Phase 8: User Story 6 - 맞바람 구간을 미리 듣는다 (Priority: P3) (S15P31E104-160)
 
 **Goal**: 005가 받아 둔 풍향·풍속과 진행 방향을 비교해 강한 맞바람이면 한 번 안내하고 구간을 기록한다. 판정 범위는 바꾸지 않는다.
 
@@ -215,7 +215,7 @@ Epic: S15P31E104-134
 
 ---
 
-## Phase 9: Polish & Cross-Cutting Concerns
+## Phase 9: Polish & Cross-Cutting Concerns (S15P31E104-161)
 
 **Purpose**: 다른 spec과의 연동 확인, 장시간 기록 검증, 에뮬레이터 보강 검증, quickstart 3절 실기기 현장 테스트
 
