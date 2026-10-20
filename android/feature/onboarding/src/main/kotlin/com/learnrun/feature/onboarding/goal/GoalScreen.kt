@@ -161,6 +161,7 @@ private fun DurationInput(
         label = R.string.onboarding_goal_duration_label,
         hint = R.string.onboarding_goal_duration_hint,
         tag = GoalTestTags.DURATION_INPUT,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -190,6 +191,7 @@ private fun DistanceInput(
         hint = if (required) R.string.onboarding_goal_distance_hint_required else R.string.onboarding_goal_distance_hint,
         tag = GoalTestTags.DISTANCE_INPUT,
         decimal = true,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -229,7 +231,7 @@ private fun NumberField(
     onChange: (String) -> Unit,
     @StringRes label: Int,
     tag: String,
-    modifier: Modifier = Modifier.fillMaxWidth(),
+    modifier: Modifier = Modifier,
     @StringRes hint: Int? = null,
     decimal: Boolean = false,
 ) {
