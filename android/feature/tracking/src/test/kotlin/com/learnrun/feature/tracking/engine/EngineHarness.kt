@@ -163,6 +163,9 @@ class EngineHarness(
     guidance: VoiceGuidance? = null,
     drainLogs: (() -> List<VoiceLog>)? = null,
 ) {
+    var tones = 0
+    var pauseLongNotices = 0
+
     val context =
         RunContext(
             runId = request.runId!!,
@@ -197,6 +200,8 @@ class EngineHarness(
                 drainVoiceLogs = drainLogs ?: voice::drain,
                 holder = holder,
                 phoneCadenceAvailable = phoneCadenceAvailable,
+                pauseTone = { tones += 1 },
+                onPauseLong = { pauseLongNotices += 1 },
             )
     }
 

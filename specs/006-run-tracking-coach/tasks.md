@@ -184,7 +184,7 @@ Epic: S15P31E104-134
 
 ### Tests for User Story 5
 
-- [ ] T072 [P] [US5] 엔진 자동 일시정지 테스트: `SIGNAL_WAIT_30S` 켜짐이면 `Pause(AUTO)` 1개·`STOPPED_EXCLUDED` 없음·신호음 2회, 꺼짐이면 `STOPPED_EXCLUDED` 1개, 걷기 4km/h 2분 일시정지 0회, 연속 구간이 멈춤에서 끊김, 일시정지 30분(fake clock) 뒤 종료 묻는 알림 1회, 30분 더 무반응이면 `PAUSE_TIMEOUT` 자동 종료·`endedAt`=일시정지 시작 시각·그 일시정지는 `pauses`에 없음, 003 측정은 켜짐이어도 일시정지하지 않음 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/RunEngineAutoPauseTest.kt)
+- [x] T072 [P] [US5] 엔진 자동 일시정지 테스트: `SIGNAL_WAIT_30S` 켜짐이면 `Pause(AUTO)` 1개·`STOPPED_EXCLUDED` 없음·신호음 2회, 꺼짐이면 `STOPPED_EXCLUDED` 1개, 걷기 4km/h 2분 일시정지 0회, 연속 구간이 멈춤에서 끊김, 일시정지 30분(fake clock) 뒤 종료 묻는 알림 1회, 30분 더 무반응이면 `PAUSE_TIMEOUT` 자동 종료·`endedAt`=일시정지 시작 시각·그 일시정지는 `pauses`에 없음, 003 측정은 켜짐이어도 일시정지하지 않음 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/RunEngineAutoPauseTest.kt)
 
 ### Implementation for User Story 5
 
