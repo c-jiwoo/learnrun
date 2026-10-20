@@ -70,7 +70,7 @@ Epic: S15P31E104-111
 ### Tests for User Story 1
 
 - [x] T023 [P] [US1] `RunAnswerChoice` → 분 변환(구간 하한, `UNKNOWN`=0)과 `UNKNOWN`은 NEW에서만 허용하는 규칙 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/RunAnswerChoiceTest.kt)
-- [ ] T024 [P] [US1] 경험·맞춤 질문 화면 Compose UI test를 쓴다: 단일 선택, NEW에서만 "잘 모르겠어요" 표시, 답 없이 다음 누르면 안내 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/experience/ExperienceFlowTest.kt)
+- [x] T024 [P] [US1] 경험·맞춤 질문 화면 Compose UI test를 쓴다: 단일 선택, NEW에서만 "잘 모르겠어요" 표시, 답 없이 다음 누르면 안내 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/experience/ExperienceFlowTest.kt, 화면 테스트용 android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeOnboardingRepository.kt)
 - [ ] T025 [P] [US1] 서버 `PUT /me/onboarding`에서 NEW가 아닌데 `runAnswerChoice=UNKNOWN`이면 422 `RUN_ANSWER_INVALID`인지 Testcontainers 테스트를 쓴다 (server/src/test/java/com/learnrun/onboarding/RunAnswerValidationTest.java)
 
 ### Implementation for User Story 1
