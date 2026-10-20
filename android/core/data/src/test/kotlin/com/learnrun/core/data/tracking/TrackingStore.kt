@@ -11,6 +11,7 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RoutePoint
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.port.TrackingPatch
+import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.tracking.MetronomeSetting
 import com.learnrun.core.domain.tracking.MetronomeTargetSource
 import com.learnrun.core.domain.tracking.RunPolicyKey
@@ -21,6 +22,7 @@ import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
+import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.ZoneId
 
@@ -98,6 +100,19 @@ class TrackingStore(
             stepCount = elapsedMs / 1_000 * 3,
             routePoints = points(seqs),
             trackingRuleVersion = "tracking-1",
+        )
+
+    /** 지금 저장된 tracking에 종료 시각만 넣은 확정 값. */
+    suspend fun finished(
+        runId: RunId,
+        endedAt: Instant = at(30),
+    ): TrackingResult =
+        TrackingResult(
+            runs
+                .observe(runId)
+                .first()!!
+                .tracking
+                .copy(endedAt = endedAt),
         )
 
     fun close() = account.close()

@@ -3,6 +3,7 @@ package com.learnrun.core.domain.coach
 import com.learnrun.core.domain.assessment.AssessmentPhrases
 import com.learnrun.core.domain.interval.IntervalPhrases
 import com.learnrun.core.domain.port.PhraseRegistry
+import com.learnrun.core.domain.prerun.PreRunPhrases
 import com.learnrun.core.domain.tracking.TrackingPhrases
 
 /*
@@ -18,6 +19,7 @@ object CoachPhraseSources {
         listOf(
             AssessmentPhrases,
             IntervalPhrases,
+            PreRunPhrases,
             TrackingPhrases,
         )
 

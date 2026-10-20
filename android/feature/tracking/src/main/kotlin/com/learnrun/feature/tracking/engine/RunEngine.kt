@@ -1,6 +1,7 @@
 package com.learnrun.feature.tracking.engine
 
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.FatigueSignal
@@ -52,6 +53,9 @@ import com.learnrun.core.domain.tracking.WatchLiveSample
 import com.learnrun.core.domain.tracking.gap.AltitudeSmoother
 import com.learnrun.core.domain.tracking.gap.GapPoint
 import com.learnrun.core.domain.tracking.gap.LiveGapWindow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.exp
@@ -140,6 +144,12 @@ class RunEngine(
     private var autoPauseChanged = false
     private var finalTracking: Tracking? = null
 
+    // 처음 종료를 시작한 사유. 재시도는 이 사유로 한다.
+    private var finishReason: FinishReason? = session.finishReason
+
+    // finish·retryFinish는 음성 대기·저장에서 suspend한다. 한 스레드라도 그 사이 다른 호출이 끼어들지 않게 묶는다.
+    private val finishLock = Mutex()
+
     /** 종료 확정까지 끝났으면 true. */
     var finished: Boolean = false
         private set
@@ -162,6 +172,7 @@ class RunEngine(
     /** FGS가 올라온 뒤 부른다. */
     suspend fun begin() {
         state = RunSessionState.RUNNING
+        filter.begin(now())
         announceCadenceUnavailable()
         emit(RunEvent.Started(context.runId))
         publish(sampleAt(now()))
@@ -186,7 +197,7 @@ class RunEngine(
         session = session.copy(appGapMs = session.appGapMs + gapMs)
         segments += TrackSegment(nextSegmentSeq(), TrackSegmentKind.APP_GAP, gapStart, nowWall, null, null, false)
         tracker.onAppGap(gapMs, assessment = context.kind == RunKind.ASSESSMENT, limitMs = config.assessmentGapLimitMs)
-        filter.reset()
+        filter.begin(nowNanos)
         motion.reset()
         gapWindow.reset()
         smoother.reset()
@@ -502,8 +513,16 @@ class RunEngine(
      * 종료 확정(T039). tracking 전체를 만들어 001 `RunRepository.finish`로 쓰고 세션 행을 지운다.
      * 저장이 실패하면 FINISHING으로 남아 [retryFinish]로 다시 시도한다(FR-004).
      */
-    suspend fun finish(reason: FinishReason): DomainResult<Unit> {
-        finalTracking?.let { return persist(reason) }
+    suspend fun finish(reason: FinishReason): DomainResult<Unit> = finishLock.withLock { finishLocked(reason) }
+
+    /** 종료 저장이 실패한 뒤 다시 시도한다. 사유는 처음 종료할 때의 값을 쓴다. */
+    suspend fun retryFinish(): DomainResult<Unit> = finishLock.withLock { finishLocked(finishReason ?: FinishReason.USER) }
+
+    private suspend fun finishLocked(requested: FinishReason): DomainResult<Unit> {
+        if (finished) return DomainResult.Success(Unit)
+        if (finalTracking != null) return persist()
+        val reason = finishReason ?: requested
+        finishReason = reason
         pendingFinish = null
         val nowNanos = now()
         advance(nowNanos)
@@ -514,13 +533,7 @@ class RunEngine(
         publish(sampleAt(nowNanos))
         awaitVoiceStarted()
         finalTracking = buildFinal(reason, nowNanos)
-        return persist(reason)
-    }
-
-    /** 종료 저장이 실패한 뒤 다시 시도한다. */
-    suspend fun retryFinish(): DomainResult<Unit> {
-        val reason = session.finishReason ?: FinishReason.USER
-        return if (finalTracking == null) finish(reason) else persist(reason)
+        return persist()
     }
 
     private fun buildFinal(
@@ -561,17 +574,30 @@ class RunEngine(
         return policy.finalize(policyState, final, reason).tracking
     }
 
-    private suspend fun persist(reason: FinishReason): DomainResult<Unit> {
+    private suspend fun persist(): DomainResult<Unit> {
         val tracking = finalTracking ?: return DomainResult.Success(Unit)
+        val reason = finishReason ?: FinishReason.USER
         session = sessionRecord(now()).copy(state = RunSessionState.FINISHING, finishReason = reason)
-        val result = store.finish(session, TrackingResult(tracking))
+        // Room 예외도 저장 실패로 보고 FINISHING으로 남겨 다시 시도한다(FR-004).
+        val result = guarded { store.finish(session, TrackingResult(tracking)) }
         if (result is DomainResult.Success) {
             finished = true
             emit(RunEvent.Finished(context.runId))
+            // 시작 실패는 시작한 쪽이 실패로 받는다. 결과 화면으로 보내지 않는다.
+            if (reason != FinishReason.START_FAILED) holder.markFinished(context.runId)
             holder.clear()
         }
         return result
     }
+
+    private suspend fun guarded(block: suspend () -> DomainResult<Unit>): DomainResult<Unit> =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            DomainResult.Failure(DomainError.Unavailable())
+        }
 
     // ---------- 정책·목표 ----------
 
@@ -687,7 +713,8 @@ class RunEngine(
                 trackingRuleVersion = config.version,
             )
         val record = sessionRecord(nowNanos)
-        if (store.checkpoint(record, patch) is DomainResult.Success) {
+        // 실패하면(예외 포함) 저장 지점을 옮기지 않아 다음 tick에 같은 내용을 다시 쓴다.
+        if (guarded { store.checkpoint(record, patch) } is DomainResult.Success) {
             session = record
             savedPoints = routePoints.size
             savedSplits = allSplits.size

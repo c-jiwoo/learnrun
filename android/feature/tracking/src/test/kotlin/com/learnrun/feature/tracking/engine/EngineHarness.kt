@@ -48,6 +48,10 @@ class FakeRunSessionStore(
     val finished = mutableListOf<Tracking>()
     var row: RunSessionRecord? = null
     var failFinish = 0
+
+    // 지정하면 Room 오류처럼 예외를 던진다.
+    var checkpointError: Throwable? = null
+    var finishError: Throwable? = null
     private val flow = MutableStateFlow<RunSessionRecord?>(null)
 
     override suspend fun active(): RunSessionRecord? = row
@@ -58,6 +62,7 @@ class FakeRunSessionStore(
         session: RunSessionRecord,
         patch: TrackingPatch?,
     ): DomainResult<Unit> {
+        checkpointError?.let { throw it }
         checkpoints += session to patch
         patch?.let { runs?.appendTracking(session.runId, it) }
         row = session
@@ -69,6 +74,7 @@ class FakeRunSessionStore(
         session: RunSessionRecord,
         result: TrackingResult,
     ): DomainResult<Unit> {
+        finishError?.let { throw it }
         assertEquals(DomainResult.Success(result.tracking), result.tracking.validate(), "종료 tracking이 001 규칙을 어긴다")
         if (failFinish > 0) {
             failFinish -= 1
@@ -162,6 +168,7 @@ class EngineHarness(
     // 실제 음성 큐를 붙일 때 쓴다. 없으면 요청만 남기는 RecordingVoice다.
     guidance: VoiceGuidance? = null,
     drainLogs: (() -> List<VoiceLog>)? = null,
+    awaitVoiceStarted: suspend () -> Unit = {},
 ) {
     var tones = 0
     var pauseLongNotices = 0
@@ -204,6 +211,7 @@ class EngineHarness(
                 pauseTone = { tones += 1 },
                 onPauseLong = { pauseLongNotices += 1 },
                 onPauseLongDismiss = { pauseLongDismissals += 1 },
+                awaitVoiceStarted = awaitVoiceStarted,
             )
     }
 

@@ -143,7 +143,7 @@ Epic: S15P31E104-134
 
 ### Implementation for User Story 3
 
-- [x] T060 [P] [US3] `PaceCoach`: 매초 SLOW·IN_RANGE·FAST 분류, 10초 확정, 처음 1km·흔들림(최근 60초 10초 평균 최댓값−최솟값 ≥ 범위 폭) 판정, phraseKey별 60초 반복 금지, 상태를 `paceCoachState`로 직렬화 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/PaceCoach.kt)
+- [x] T060 [P] [US3] `PaceCoach`: 매초 SLOW·IN_RANGE·FAST 분류, 10초 확정, 처음 1km·흔들림(최근 60초 안 10초 평균 페이스가 범위 폭 이상 오른 뒤 다시 범위 폭 이상 내리거나 그 반대, 즉 범위 폭 이상 움직임이 방향을 바꿔 두 번 이상 나옴) 판정, phraseKey별 60초 반복 금지, 상태를 `paceCoachState`로 직렬화 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/PaceCoach.kt)
 - [x] T061 [US3] 엔진에 `PaceCoach`·1km 구간 안내(`refreshArgs`로 재생 직전 남은 값)·목표 달성 안내 연결, 목표 달성(`goalCompletedAt`) 뒤 페이스 상태·1km 구간 안내 중단(008·배터리·위치 안내는 유지), 정책의 `targetPace`·`paceCues`·`disableCues` 반영, `PaceStateConfirmed` 이벤트 발행 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
 - [x] T062 [US3] 큐에 처음 1km 과강도 대체 규칙 추가: 거리 1km 미만 + `source=FATIGUE`·`phraseKey=fatigue.overload` 요청을 `pace.first_km_overload`로 바꿔 한 번 재생하고 원래 ticket에 결과 반환 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceQueue.kt)
 - [x] T063 [US3] `TtsVoiceOutput` 오디오 처리: 발화마다 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`·`USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`, `onDone`에서 포커스 반환, `MODE_IN_CALL`·포커스 실패면 `Skipped(IN_CALL/FOCUS_DENIED)`, 이어폰 없으면 스피커 재생, 달리는 중 이어폰이 끊기면(`ACTION_AUDIO_BECOMING_NOISY`·BT 해제) 다음 발화부터 스피커로 이어서 재생하고 다시 연결되면 이어폰으로 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/TtsVoiceOutput.kt)
@@ -262,8 +262,8 @@ Epic: S15P31E104-134
 - **007·008 (2026-10-20 clarify 후속)**: 006은 007 전환·008 안내를 자기 7초·재확인 기준으로 버리지 않고 요청에 담긴 `expiresAfterMs`만 따른다. 008 계약(신호 판정 뒤 10초)은 바뀌지 않는다.
 
 - **001 (2026-10-20 구현 중 발견) 빌드 규칙**: 루트 `build.gradle.kts`가 feature 모듈의 `core:data` 의존을 막는다. 그래서 006은 T002의 `core:data` 의존 대신 `core:domain/tracking`의 port(`RunSessionStore` 등)로 저장·위치를 받고, `core:data`가 구현해 Hilt로 넘긴다(T014·T034·T040).
-- **001 (2026-10-20 구현 중 발견) 중간 저장 성능**: 001 `RunRepositoryImpl.appendTracking`은 저장할 때마다 경로 점·케이던스 등 하위 표를 모두 지우고 다시 넣고, tracking outbox 행을 새로 쓴다. in-memory DB에서도 30분 이후 1회 저장 p95가 50~85ms라 T013의 50ms와 T082(6시간)를 맞추지 못한다. 001에 진행 중 run의 증분 추가(새 seq만 insert)와 진행 중 tracking outbox 생략을 요청한다. 그 전까지 T013 성능 단언은 `@Ignore`로 둔다.
-- **001 (2026-10-20 구현 중 발견) Room 버전**: 002가 먼저 version 2(onboarding_progress)를 써서 006 `run_sessions`는 version 3(auto migration 2→3)이다. 다른 spec이 표를 더하면 4부터 쓴다.
+- **001 (2026-10-20 구현 중 발견) 중간 저장 성능**: 001 `RunRepositoryImpl.appendTracking`은 저장할 때마다 경로 점·케이던스 등 하위 표를 모두 지우고 다시 넣고, tracking outbox 행을 새로 쓴다. in-memory DB에서도 30분 이후 1회 저장 p95가 50~85ms라 T013의 50ms와 T082(6시간)를 맞추지 못한다. 001에 진행 중 run의 증분 추가(새 seq만 insert)와 진행 중 tracking outbox 생략을 요청한다. 그 전까지 T013 성능 단언은 `@Ignore`로 두고(2026-10-20 WSL·Robolectric 측정 p95 146~247ms, 누적 점 수에 비례해 늘어남), 006 쪽은 저장마다 새 seq만 넘기는지를 단위 테스트로 막는다. 50ms 단언은 001 증분 저장이 들어간 뒤 실기기 T082에서 한다. 001 협의 Jira 이슈는 아직 없다.
+- **001 (2026-10-20 구현 중 발견) Room 버전**: 002가 version 2(onboarding_progress), 005가 version 3(prerun_drafts·weather_cache)을 먼저 써서 006 `run_sessions`는 version 4(auto migration 3→4)다. 다른 spec이 표를 더하면 5부터 쓴다.
 - **001·007 (2026-10-20 구현 중 발견) 시작 보충값**: 001 `TrackingPatch`에 `intervalSummary`가 없어 `RecordSupplement`는 계획 `intervals`만 담는다. 007이 시작 때 구성 정보를 같이 남기려면 001 patch 필드가 필요하다.
 - **001 (2026-10-20 구현 중 발견) 타입 재사용**: T005의 `PauseKind`·`TrackSegmentKind`·`TrackingEndReason`은 001 계약 1.1.0에 이미 있어(`core/domain/model/run`) 006이 새로 만들지 않고 그대로 쓴다.
 
