@@ -1,0 +1,25 @@
+package com.learnrun.feature.assessment.result
+
+import com.learnrun.core.domain.assessment.model.InvalidReason
+
+sealed interface AssessmentResultUiState {
+    data object Loading : AssessmentResultUiState
+
+    // run이 없거나 측정 run이 아니다.
+    data object Missing : AssessmentResultUiState
+
+    /** 유효 측정. 체감 강도를 고르기 전에는 다음으로 넘어가지 않는다(FR-011). */
+    data class Valid(
+        val sustainedMs: Long,
+        val distanceMeters: Double,
+        val comfortablePaceSecPerKm: Double?,
+        val selectedExertion: Int?,
+        val saving: Boolean,
+        val problem: ResultProblem? = null,
+    ) : AssessmentResultUiState
+
+    /** 무효 측정. 체감 강도를 묻지 않고 이유와 "다시 재기"만 준다(FR-017). */
+    data class Invalid(
+        val reason: InvalidReason?,
+    ) : AssessmentResultUiState
+}

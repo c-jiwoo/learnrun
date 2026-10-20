@@ -1,5 +1,9 @@
 package com.learnrun.feature.assessment
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -7,10 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.performScrollTo
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
@@ -58,7 +59,7 @@ class FirstLadderFlowTest {
         composeRule.onNodeWithText("2.86km").assertIsDisplayed()
         composeRule.onNodeWithText("7'00\"").assertIsDisplayed()
         listOf("거뜬해요", "괜찮아요", "적당해요", "힘들어요", "한계예요").forEach {
-            composeRule.onNodeWithText(it, substring = true).assertIsDisplayed()
+            composeRule.onNodeWithText(it, substring = true).performScrollTo().assertIsDisplayed()
         }
     }
 
@@ -81,9 +82,9 @@ class FirstLadderFlowTest {
             }
         }
 
-        composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).assertIsNotEnabled()
-        composeRule.onNodeWithText("적당해요", substring = true).performClick()
-        composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).assertIsEnabled().performClick()
+        composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
+        composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().assertIsEnabled().performClick()
 
         assertEquals(listOf(3), chosen)
         assertEquals(1, next)
@@ -109,9 +110,9 @@ class FirstLadderFlowTest {
         composeRule.onNodeWithText("16분").assertIsDisplayed()
         composeRule.onNodeWithText("20분을 쉬지 않고 달렸으니 16분부터 시작해요").assertIsDisplayed()
         composeRule.onNodeWithText("6'45\" ~ 7'15\"", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("조금 쉽게", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("기본으로 시작").performClick()
-        composeRule.onNodeWithText("조금 쉽게 · 14분").performClick()
+        composeRule.onNodeWithText("조금 쉽게", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("기본으로 시작").performScrollTo().performClick()
+        composeRule.onNodeWithText("조금 쉽게 · 14분").performScrollTo().performClick()
 
         assertEquals(listOf(LadderChoice.DEFAULT, LadderChoice.EASIER), chosen)
     }

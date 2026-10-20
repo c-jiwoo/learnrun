@@ -37,4 +37,28 @@
     <string name="assessment_minutes">%1$d분</string>
     <string name="assessment_seconds">%1$d초</string>
     <string name="assessment_minutes_seconds">%1$d분 %2$d초</string>
+    <!-- 측정 결과·체감 강도(US2 AS1, FR-011) -->
+    <string name="assessment_result_sustained">쉬지 않고 버틴 시간</string>
+    <string name="assessment_result_distance">달린 거리</string>
+    <string name="assessment_result_pace">편한 페이스</string>
+    <string name="assessment_result_exertion_title">얼마나 힘들었나요?</string>
+    <string name="assessment_exertion_1">거뜬해요</string>
+    <string name="assessment_exertion_2">괜찮아요</string>
+    <string name="assessment_exertion_3">적당해요</string>
+    <string name="assessment_exertion_4">힘들어요</string>
+    <string name="assessment_exertion_5">한계예요</string>
+    <string name="assessment_result_next">다음</string>
+    <string name="assessment_result_save_failed">지금은 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
+    <string name="assessment_result_rules_unavailable">스테이지 규칙이 준비되면 시작 강도를 고를 수 있어요.</string>
+    <string name="assessment_result_missing">측정 기록을 찾지 못했어요.</string>
+    <!-- 무효 측정(FR-017) -->
+    <string name="assessment_invalid_title">이번 측정은 쓸 수 없어요</string>
+    <string name="assessment_invalid_retry">다시 재기</string>
+    <!-- 사다리 제안(US2 AS2~AS5, FR-012~014) -->
+    <string name="assessment_recommend_first_goal">1단계 목표</string>
+    <string name="assessment_recommend_pace">목표 페이스 %1$s ~ %2$s</string>
+    <string name="assessment_recommend_default">기본으로 시작</string>
+    <string name="assessment_recommend_easier">조금 쉽게 · %1$s</string>
+    <string name="assessment_recommend_unavailable">이 제안은 더 이상 고를 수 없어요.</string>
+    <string name="assessment_recommend_failed">지금은 고르지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
 </resources>
