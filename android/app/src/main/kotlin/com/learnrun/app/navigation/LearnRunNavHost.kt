@@ -14,6 +14,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,12 +36,16 @@ import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
+import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.feature.assessment.AssessmentNavigation
+import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.assessment.assessmentGraph
 import com.learnrun.feature.assessment.locked.StageLockedContent
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
+import kotlinx.coroutines.flow.flowOf
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
 object LearnRunRoutes {
@@ -95,6 +100,7 @@ object NavigationTestTags {
 // 가입·계정 화면은 Hilt 그래프가 필요해 MainActivity가 signupScreen·accountScreen으로 넘긴다.
 // permissionStateProvider: Hilt 그래프의 port. 없으면(화면 뼈대 테스트) 권한 화면 대신 자리 표시 화면을 그린다.
 // consentSettings: 설정 "개인정보·동의" 화면(US5). Hilt 없이 그리는 테스트는 넘기지 않아 자리 표시 화면이 된다.
+// assessment: 003 측정 결과·제안 저장소. 없으면(화면 뼈대 테스트) 측정 화면 대신 자리 표시 화면을 그린다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean,
@@ -106,6 +112,7 @@ fun LearnRunNavHost(
     signupScreen: @Composable (onFinished: (newAccount: Boolean) -> Unit) -> Unit = {},
     accountScreen: (@Composable (SettingsItem) -> Unit)? = null,
     consentSettings: (@Composable () -> Unit)? = null,
+    assessment: AssessmentRepository? = null,
 ) {
     val tabs = visibleTopLevelDestinations(featureFlags)
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
@@ -142,7 +149,13 @@ fun LearnRunNavHost(
                     DestinationPlaceholder(title = stringResource(R.string.stage_home_title), tag = NavigationTestTags.STAGE_HOME)
                 } else {
                     // 측정 시작 버튼은 005 측정 모드 시작 화면으로 간다. 자유 달리기 진입점은 두지 않는다.
-                    LockedStageHome(onStart = { navController.navigate(LearnRunRoutes.RUN_START) })
+                    // 측정은 끝났는데 체감 강도·시작 강도를 아직 고르지 않았으면 이어서 고르게 한다(003 FR-016).
+                    val pendingFlow = remember(assessment) { assessment?.observePending() ?: flowOf(null) }
+                    val pending by pendingFlow.collectAsState(initial = null)
+                    LockedStageHome(
+                        onStart = { navController.navigate(LearnRunRoutes.RUN_START) },
+                        onContinueSelection = pending?.let { next -> { navController.navigate(AssessmentRoutes.pending(next)) } },
+                    )
                 }
             }
             composable(LearnRunRoutes.RECORDS) {
@@ -192,7 +205,24 @@ fun LearnRunNavHost(
                 DestinationPlaceholder(title = stringResource(R.string.run_start_title))
             }
             // 003 측정 결과·사다리 제안·실력 재기.
-            assessmentGraph()
+            assessmentGraph(
+                repository = assessment,
+                navigation =
+                    AssessmentNavigation(
+                        toProposal = { reservationId ->
+                            navController.navigate(AssessmentRoutes.recommend(reservationId)) {
+                                popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
+                            }
+                        },
+                        toMeasurementStart = { navController.navigate(LearnRunRoutes.RUN_START) },
+                        onFinished = {
+                            navController.navigate(LearnRunRoutes.STAGE) {
+                                popUpTo(navController.graph.findStartDestination().id)
+                                launchSingleTop = true
+                            }
+                        },
+                    ),
+            )
             visibleSettingsItems(featureFlags).forEach { item ->
                 composable(LearnRunRoutes.settingsItem(item)) {
                     when {
@@ -276,6 +306,7 @@ private fun LearnRunBottomBar(
 @Composable
 private fun LockedStageHome(
     onStart: () -> Unit,
+    onContinueSelection: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -283,7 +314,7 @@ private fun LockedStageHome(
         verticalArrangement = Arrangement.spacedBy(12.dp, alignment = Alignment.CenterVertically),
     ) {
         Text(text = stringResource(R.string.stage_locked_title), style = MaterialTheme.typography.headlineSmall)
-        StageLockedContent(onStart = onStart, modifier = Modifier.weight(1f))
+        StageLockedContent(onStart = onStart, onContinueSelection = onContinueSelection, modifier = Modifier.weight(1f))
     }
 }
 

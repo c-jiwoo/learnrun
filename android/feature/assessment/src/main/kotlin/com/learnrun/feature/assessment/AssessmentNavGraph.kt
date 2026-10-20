@@ -10,11 +10,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.learnrun.core.domain.assessment.AssessmentRepository
+import com.learnrun.core.domain.assessment.PendingAssessment
+import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
+import com.learnrun.feature.assessment.recommend.LadderRecommendRoute
+import com.learnrun.feature.assessment.recommend.LadderRecommendViewModel
+import com.learnrun.feature.assessment.result.AssessmentResultRoute
+import com.learnrun.feature.assessment.result.AssessmentResultViewModel
 
 // 003 화면 route(contracts/android-interfaces.md 내비게이션). app 모듈 LearnRunNavHost가 이 graph를 등록한다.
 object AssessmentRoutes {
@@ -27,25 +35,64 @@ object AssessmentRoutes {
     fun result(runId: Id) = "assessment/result/$runId"
 
     fun recommend(reservationId: Id) = "assessment/recommend/$reservationId"
+
+    /** 측정 뒤 이어서 갈 화면. 체감 강도 전이면 결과 화면, 시작 강도·교체 전이면 제안 화면이다. */
+    fun pending(pending: PendingAssessment): String =
+        when (pending) {
+            is PendingAssessment.AwaitingResult -> result(pending.runId)
+            is PendingAssessment.AwaitingSelection -> recommend(pending.reservation.id)
+        }
 }
 
 object AssessmentTestTags {
     const val PLACEHOLDER = "assessment_placeholder"
 }
 
-/** 측정 결과 → 체감 강도 → 제안, "실력 재기" 진입. 화면은 각 User Story에서 붙인다. */
-fun NavGraphBuilder.assessmentGraph() {
+/** 화면 사이 이동. 다른 spec 화면으로 가는 일은 app 모듈이 정한다. */
+class AssessmentNavigation(
+    // 측정 결과 → 체감 강도 저장 뒤 제안 화면
+    val toProposal: (Id) -> Unit,
+    // 무효 측정의 "다시 재기"·실력 재기 → 005 측정 모드 시작 화면
+    val toMeasurementStart: () -> Unit,
+    // 시작 강도·교체를 고른 뒤 → 스테이지 홈
+    val onFinished: () -> Unit,
+)
+
+/**
+ * 측정 결과 → 체감 강도 → 제안, "실력 재기" 진입. [repository]가 없으면(Hilt 없이 그리는 화면 뼈대 테스트) 자리 표시 화면을 그린다.
+ */
+fun NavGraphBuilder.assessmentGraph(
+    repository: AssessmentRepository?,
+    navigation: AssessmentNavigation,
+) {
     composable(
         route = AssessmentRoutes.RESULT,
         arguments = listOf(navArgument(AssessmentRoutes.RUN_ID) { type = NavType.StringType }),
-    ) {
-        AssessmentPlaceholder(title = stringResource(R.string.assessment_result_title))
+    ) { entry ->
+        val runId = entry.arguments?.getString(AssessmentRoutes.RUN_ID)?.let { Id.parse(it).getOrNull() }
+        if (repository == null || runId == null) {
+            AssessmentPlaceholder(title = stringResource(R.string.assessment_result_title))
+        } else {
+            AssessmentResultRoute(
+                viewModel = viewModel(key = "assessment-result-$runId") { AssessmentResultViewModel(repository, runId) },
+                onProposal = navigation.toProposal,
+                onRetry = navigation.toMeasurementStart,
+            )
+        }
     }
     composable(
         route = AssessmentRoutes.RECOMMEND,
         arguments = listOf(navArgument(AssessmentRoutes.RESERVATION_ID) { type = NavType.StringType }),
-    ) {
-        AssessmentPlaceholder(title = stringResource(R.string.assessment_recommend_title))
+    ) { entry ->
+        val reservationId = entry.arguments?.getString(AssessmentRoutes.RESERVATION_ID)?.let { Id.parse(it).getOrNull() }
+        if (repository == null || reservationId == null) {
+            AssessmentPlaceholder(title = stringResource(R.string.assessment_recommend_title))
+        } else {
+            LadderRecommendRoute(
+                viewModel = viewModel(key = "assessment-recommend-$reservationId") { LadderRecommendViewModel(repository, reservationId) },
+                onDone = navigation.onFinished,
+            )
+        }
     }
     composable(AssessmentRoutes.REASSESS) {
         AssessmentPlaceholder(title = stringResource(R.string.assessment_reassess_title))

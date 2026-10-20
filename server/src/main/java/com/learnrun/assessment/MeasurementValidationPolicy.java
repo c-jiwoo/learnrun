@@ -5,6 +5,8 @@ import com.learnrun.shared.error.ErrorCodes;
 import com.learnrun.stage.FoundationPlan;
 import com.learnrun.stage.FoundationSnapshot;
 import com.learnrun.stage.FoundationSyncHook;
+import com.learnrun.stage.MeasurementResult;
+import com.learnrun.stage.MeasurementType;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -22,7 +24,16 @@ import org.springframework.stereotype.Component;
 public class MeasurementValidationPolicy implements FoundationSyncHook {
   @Override
   public void beforeSave(UUID userId, FoundationSnapshot before, FoundationPlan plan) {
-    // User Story마다 검사를 더한다.
+    for (MeasurementResult m : plan.measurementInserts()) {
+      checkFirstBeforeStage(before, m);
+    }
+  }
+
+  // 첫 측정은 첫 사다리(StageState)가 생기기 전에만 온다. 그 뒤는 재측정이다.
+  private static void checkFirstBeforeStage(FoundationSnapshot before, MeasurementResult m) {
+    if (m.type() == MeasurementType.FIRST && before.stage() != null) {
+      throw reject(m.id(), "FIRST_AFTER_STAGE", "스테이지가 있으면 첫 측정이 아니라 재측정이에요.");
+    }
   }
 
   static BusinessRuleException reject(UUID id, String code, String message) {

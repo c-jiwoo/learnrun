@@ -17,7 +17,7 @@ class AssessmentPhrasesTest {
     fun `측정 문구는 코치 규칙 실패가 없다`() {
         val report = checkRegisteredPhrases(rules, sources = listOf(AssessmentPhrases))
 
-        assertEquals(AssessmentPhrases.VOICE.size, report.phraseCount)
+        assertEquals(AssessmentPhrases.VOICE.size + AssessmentPhrases.SCREEN.size, report.phraseCount)
         assertEquals(emptyList<Any>(), report.errors)
         // 20자를 넘는 시작 문구만 TTS 실측 경고가 난다.
         assertEquals(listOf(AssessmentPhrases.START), report.warnings.map { it.phrase.phraseKey })
@@ -28,7 +28,7 @@ class AssessmentPhrasesTest {
     fun `checkCoachPhrases가 측정 문구를 검사한다`() {
         assertTrue(AssessmentPhrases in CoachPhraseSources.ALL)
         val registry = CoachPhraseSources.registry()
-        AssessmentPhrases.VOICE.keys.forEach { assertTrue(registry.find(it) != null, it) }
+        (AssessmentPhrases.VOICE.keys + AssessmentPhrases.SCREEN.keys).forEach { assertTrue(registry.find(it) != null, it) }
     }
 
     @Test
