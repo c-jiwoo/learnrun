@@ -159,7 +159,7 @@ class AssessmentEndPolicyTest {
     fun `계속이면 남은 목표나 안전 상한까지 남은 시간을 채운다`() {
         val duration = plan(axis = Axis.DURATION, goal = Goal(Axis.DURATION, durationMs = 1_200_000))
         val distance = plan(axis = Axis.DISTANCE, goal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0))
-        val noGoal = plan(axis = Axis.WEIGHT)
+        val noGoal = plan(axis = Axis.DURATION)
 
         val d = AssessmentEndPolicy.evaluate(duration, live(500_000, movingMs = 480_000)) as EndDecision.Continue
         val m = AssessmentEndPolicy.evaluate(distance, live(500_000, distanceMeters = 1_200.0)) as EndDecision.Continue

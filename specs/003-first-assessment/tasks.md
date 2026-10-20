@@ -58,12 +58,12 @@ Epic: S15P31E104-96
 
 ### Tests for User Story 1
 
-- [x] T015 [P] [US1] `AssessmentPlanFactory` 테스트를 쓴다: NEW → `WALK_RUN`·30분, 그 외 `COMFORTABLE`·90분, 축별 종료 목표와 `goalSnapshot.goal`(research R3 표: DURATION·DISTANCE 값 없음 → null, WEIGHT → 프로필 목표 복사 또는 null, RECORD 목표 기록 없음 → `{RECORD, distanceMeters}`), 1분/1분 segment 목록, 음성 cue 일정, stage 유무로 `FIRST`/`REASSESSMENT`, `WATCH` 모드 거절 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/AssessmentPlanFactoryTest.kt)
+- [x] T015 [P] [US1] `AssessmentPlanFactory` 테스트를 쓴다: NEW → `WALK_RUN`·30분, 그 외 `COMFORTABLE`·90분, 세 달리기 축의 종료 목표와 `goalSnapshot.goal`(DURATION·DISTANCE 값 없음 → null, RECORD 목표 기록 없음 → `{RECORD, distanceMeters}`), 신규 WEIGHT 측정 시작 거절, 1분/1분 segment 목록, 음성 cue 일정, stage 유무로 `FIRST`/`REASSESSMENT`, `WATCH` 모드 거절 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/AssessmentPlanFactoryTest.kt)
 - [x] T016 [P] [US1] `AssessmentEndPolicy` 테스트를 쓴다: USER, 20초 멈춤 시 멈춤 시작 시각으로 `STOP`, 시간 목표는 버틴 시간 기준·거리 목표는 누적 거리 기준 `GOAL`, 경과 시간 기준 `SAFETY_LIMIT`, 20초 미만 멈춤은 계속, `APP_GAP` 20초 이하 계속·초과 `APP_EXIT`, 권한 회수 `PERMISSION_REVOKED`, NEW 걷기 구간은 멈춤 아님 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/AssessmentEndPolicyTest.kt)
 - [x] T017 [P] [US1] 자동 일시정지 꺼짐 테스트를 쓴다: 12분 지점 25초 정지 표본을 `autoPause=false`와 `true`로 만들어 `AssessmentEndPolicy` 종료(`STOP`, 같은 `cutoffAt`)와 `MeasurementCalculator` 결과가 같은지(FR-006) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/AssessmentStopWithoutAutoPauseTest.kt)
 - [x] T018 [P] [US1] `AssessmentFixtures`에 quickstart US1 표본(8분 USER, 5km GOAL, 90분 SAFETY_LIMIT, 12분 지점 25초 정지(자동 일시정지 켜짐·꺼짐), 5분 지점 10초 정지 후 15분 USER, `APP_GAP` 15초·40초, NEW 걷기 중 25초 정지, RECORD 5km 목표에 3km 측정)과 기대 측정값을 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/assessment/AssessmentFixtures.kt)
 - [x] T019 [P] [US1] `MeasurementCalculator` golden 테스트를 쓴다: `sustainedMs`(짧은 멈춤 제외, 20초 이하 `APP_GAP`은 연속 유지·공백 시간 미포함), 거리, 편한 페이스(`WALK_RUN`은 달리기 구간만), `estimatedTargetTimeMs`(RECORD이고 측정 거리 < 목표 거리일 때만, 그 밖에는 null), 유효성과 무효 사유 우선순위(research R6), 같은 run 두 번 계산 시 같은 결과(FR-010, SC-002) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/assessment/MeasurementCalculatorTest.kt)
-- [x] T020 [P] [US1] 목표 없는 측정의 서버 수용 테스트를 쓴다: `goalSnapshot.goal=null`(DURATION 목표 없음·WEIGHT 목표 없음)과 `{RECORD, distanceMeters}`만 있는 측정 run이 `POST /me/runs:sync`에서, `goal=null`인 측정 결과가 `foundation:sync`에서 거절되지 않는지(001 계약 1.1.0, quickstart 1-13) (server/src/test/java/com/learnrun/assessment/AssessmentGoalSnapshotSyncTest.java)
+- [x] T020 [P] [US1] 목표 없는 측정의 서버 수용 테스트를 쓴다: `goalSnapshot.goal=null`(DURATION 목표 없음·과거 WEIGHT 측정)과 `{RECORD, distanceMeters}`만 있는 측정 run이 `POST /me/runs:sync`에서, `goal=null`인 측정 결과가 `foundation:sync`에서 거절되지 않는지(001 계약 1.1.0, quickstart 1-13) (server/src/test/java/com/learnrun/assessment/AssessmentGoalSnapshotSyncTest.java)
 - [x] T021 [P] [US1] 잠금 화면·안내 카드·HUD Compose UI test를 쓴다: 잠금 문구와 측정 시작 버튼, 나의 기록·설정 접근 가능, 안내 카드의 구성·종료 조건·안전 상한·목표 없음 안내, HUD의 남은 목표 또는 안전 상한까지 남은 시간과 "더 이상 못 뛰겠어요" (android/feature/assessment/src/androidTest/kotlin/com/learnrun/feature/assessment/AssessmentEntryUiTest.kt)
 
 ### Implementation for User Story 1
@@ -86,7 +86,7 @@ Epic: S15P31E104-96
 
 **Goal**: 유효 측정 뒤 체감 강도를 받고 1단계 목표·이유·페이스 범위를 추천하며, "기본으로 시작"/"조금 쉽게" 선택으로 첫 `StageState`를 만든다
 
-**Independent Test**: 세 달리기 축의 표본 측정값과 체감 강도로 추천값이 quickstart US2 2-2~2-5와 같고, 선택하면 `LadderReservation`이 `APPLIED`, `StageState`가 1단계로 생긴다. 2-6의 WEIGHT 프로필 목표로는 사다리를 추천·저장하지 않는다. 체감 강도 전 앱을 꺼도 같은 값으로 이어 간다
+**Independent Test**: 세 달리기 축의 표본 측정값과 체감 강도로 추천값이 quickstart US2 2-2~2-5와 같고, 선택하면 `LadderReservation`이 `APPLIED`, `StageState`가 1단계로 생긴다. 2-6의 WEIGHT 목표로는 새 측정을 시작하거나 사다리를 추천·저장하지 않는다. 체감 강도 전 앱을 꺼도 같은 값으로 이어 간다
 
 ### Tests for User Story 2
 
@@ -107,7 +107,7 @@ Epic: S15P31E104-96
 - [x] T042 [US2] 첫 측정 사다리 제안 화면과 ViewModel을 만든다. 1단계 목표·이유·페이스 범위, "기본으로 시작"/"조금 쉽게" (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/recommend/LadderRecommendScreen.kt, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/recommend/LadderRecommendViewModel.kt)
 - [x] T043 [US2] `StageLockedContent`에 유효 측정 뒤 선택 전 상태("이어서 시작 강도 고르기" → 제안 화면)를 더하고 `AssessmentNavGraph`에 결과·제안 화면을 연결한다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/locked/StageLockedContent.kt, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/AssessmentNavGraph.kt)
 - [x] T044 [US2] 서버 `MeasurementValidationPolicy`에 `EXERTION_MISMATCH`, `FIRST_AFTER_STAGE`, `KEEP_NOT_ALLOWED` 검사를 더한다 (server/src/main/java/com/learnrun/assessment/MeasurementValidationPolicy.java)
-- [x] T068 [US2] WEIGHT 사다리 추천·golden 표본을 제거하고 거절 테스트를 추가한다. 세 달리기 축은 유지한다 (T008·T031·T032·T037 변경) (S15P31E104-163)
+- [x] T068 [US2] WEIGHT 사다리 추천·golden 표본을 제거하고 거절 테스트를 추가한다. 신규 WEIGHT 측정 시작과 과거 run의 추천·재제안을 거절하고 결과 재개 후보에서도 제외한다. 세 달리기 축은 유지한다 (T008·T015·T031·T032·T037 변경) (S15P31E104-163)
 
 **Checkpoint**: 첫 측정부터 첫 `StageState` 생성까지 006·004 없이 동작한다
 

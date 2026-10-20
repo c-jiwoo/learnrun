@@ -45,7 +45,7 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 | 1-10 | Edge, FR-009 | 앱 종료 공백(`APP_GAP`) 15초 후 재개 / 40초 후 재실행 | 이어서 측정, 버틴 시간 연속 유지·공백 15초는 더하지 않음 / 마지막 중간 저장 시각에 `APP_EXIT` 종료 후 유효 기준 판정 |
 | 1-11 | Edge | NEW 걷기 구간에서 25초 정지 | 정지 시점까지 버틴 시간, 걷기 자체는 멈춤 아님 |
 | 1-12 | AS8, FR-016, SC-004 | 첫 유효 측정 전 004 홈 | 잠금 화면 문구와 측정 시작 버튼, 나의 기록·설정 탭 사용 가능, 자유 달리기 진입점 없음 |
-| 1-13 | FR-002, research R3 | DURATION 목표 없음 / WEIGHT / RECORD 목표 기록 없음 측정 run을 `POST /me/runs:sync` | 모두 수용. `goalSnapshot.goal`은 null / 프로필 WEIGHT 목표 복사(없으면 null) / `{RECORD, distanceMeters}` (001 계약 1.1.0) |
+| 1-13 | FR-002, research R3 | DURATION 목표 없음 / 과거 WEIGHT / RECORD 목표 기록 없음 측정 run을 `POST /me/runs:sync` | 모두 수용. `goalSnapshot.goal`은 null / 시작 당시 WEIGHT 목표 복사(없으면 null) / `{RECORD, distanceMeters}` (001 계약 1.1.0). WEIGHT로 새 측정은 시작하지 않음 |
 
 ### US2 체감 강도와 첫 사다리
 
@@ -56,7 +56,7 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 | 2-3 | AS3 | DURATION 20분, 체감 4 | 14분, 이유에 체감 강도로 쉽게 잡았다는 내용 |
 | 2-4 | AS3, Edge | DISTANCE 300m, 체감 5 | 240m − 300m → 최저 100m |
 | 2-5 | FR-012, research R7 | RECORD 5km, 3km 측정·편한 페이스 6:00/km, 체감 2 | 예상 30:00 × 1.05 = 31:30. `MeasurementResult.estimatedTargetTimeMs`=30:00 저장. 5km 이상 달린 측정이면 null |
-| 2-6 | FR-012 | WEIGHT 프로필 목표로 사다리 추천 시도 | 사다리 추천·저장하지 않음. 측정 기록의 프로필 목표 snapshot은 유지 |
+| 2-6 | FR-002, FR-012 | WEIGHT 프로필 목표로 새 측정 시작, 과거 WEIGHT 측정 run의 추천·재제안 시도 | 새 측정 시작과 사다리 추천을 `NOT_ALLOWED(axis)`로 거절. 과거 run과 시작 당시 목표 snapshot은 유지하고 결과 재개 후보에서 제외 |
 | 2-7 | AS4, FR-015 | 2-2에서 "기본으로 시작" | `LadderReservation` `DEFAULT`·`APPLIED`, `StageState` 현재 1·목표 16분·페이스 범위·`assessmentId` 저장 |
 | 2-8 | AS5, FR-014 | 2-2에서 "조금 쉽게" | 14분, `EASIER`·`APPLIED` |
 | 2-9 | AS6 | 저장 후 004 홈 | 현재 스테이지 1과 저장한 목표 |

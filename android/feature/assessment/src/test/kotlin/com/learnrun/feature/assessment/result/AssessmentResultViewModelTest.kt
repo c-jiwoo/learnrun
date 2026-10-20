@@ -6,6 +6,7 @@ import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.assessment.model.MeasurementComputation
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
@@ -90,6 +91,19 @@ class AssessmentResultViewModelTest {
         vm.onNext()
 
         assertEquals(ResultProblem.RULES_UNAVAILABLE, (vm.state.value as AssessmentResultUiState.Valid).problem)
+        assertNull(vm.proposal.value)
+    }
+
+    @Test
+    fun `과거 체중 목표 측정에는 사다리 추천 불가를 안내한다`() {
+        repository.outcome = DomainResult.Success(AssessmentOutcome(runId, MeasurementType.FIRST, computation(), null))
+        repository.saveValidResult = DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "axis"))
+        val vm = AssessmentResultViewModel(repository, runId)
+
+        vm.onExertionSelected(3)
+        vm.onNext()
+
+        assertEquals(ResultProblem.GOAL_UNAVAILABLE, (vm.state.value as AssessmentResultUiState.Valid).problem)
         assertNull(vm.proposal.value)
     }
 

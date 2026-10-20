@@ -153,7 +153,7 @@ Epic: S15P31E104-82
 - [ ] T152 다른 spec이 mutation 종류를 001 동기화 순서에 등록하는 지점을 만든다. 첫 사용처는 profile 바로 뒤에 보낼 002 온보딩 진행 상태다(002 T092) (T053 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/SyncCoordinatorImpl.kt) (S15P31E104-133)
 - [ ] T153 축·목표·목표 거리·주간 빈도 직접 변경을 막는 기준을 `weeklyFrequency` 저장 여부에서 해당 사용자 `stage_states` 존재로 바꾼다(002 research R5). 지금 기준이면 온보딩에서 주간 빈도를 저장한 뒤 목표로 돌아가 다시 저장한 `PATCH /me/profile`이 422 RESERVATION_REQUIRED로 막힌다. 서버 `ProfileService`와 앱 `ProfileRepositoryImpl`의 잠금 판단을 함께 바꾼다 (T046·T092 변경) (server/src/main/java/com/learnrun/profile/ProfileService.java, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ProfileRepositoryImpl.kt) (S15P31E104-133)
 - [ ] T154 `LearnRunNavHost.kt`의 `onboarding` 자리 표시를 002 `onboardingGraph(navController, reminderContent, onCompleted)`로 바꾼다. `reminderContent`에는 012 구현 전까지 건너뛰기만 있는 자리 표시를 넘기고, `onCompleted`는 권한 설명 → 배터리 안내 → 측정 시작 순서(FR-006)로 보낸다. `app`이 `:feature:onboarding`에 이미 의존한다 (002 T022·T052·T055) (T068 변경) (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-133)
-- [x] T155 WEIGHT를 스테이지 축에서 제외하고 프로필 목표는 보존한다. Android·서버·OpenAPI 검증을 맞춘다 (T019·T082 변경) (S15P31E104-162)
+- [x] T155 WEIGHT를 스테이지 축에서 제외하고 프로필 목표는 보존한다. 스테이지 상태·예약·교체 이력의 Android·서버·OpenAPI 검증을 맞춘다 (T019·T082 변경) (S15P31E104-162)
 
 **Checkpoint**: 002~014는 `core/domain` 1.1.0 모델·port, `core/fixtures` 샘플, `fakeDebug` variant, `PhraseRegistry`·`checkCoachPhrases`, 서버 `foundation:sync`·`GET /consent-documents`·도메인 이벤트로 자기 기능을 개발할 수 있다(SC-005).
 

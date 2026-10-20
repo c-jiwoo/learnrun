@@ -6,6 +6,7 @@ import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.assessment.InvalidStreakAdvisor
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.stage.MeasurementType
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 enum class ResultProblem {
     // 004 사다리 규칙이 아직 없어 추천을 만들 수 없다.
     RULES_UNAVAILABLE,
+    GOAL_UNAVAILABLE,
     SAVE_FAILED,
 }
 
@@ -59,7 +61,12 @@ class AssessmentResultViewModel(
                 }
 
                 is DomainResult.Failure -> {
-                    val problem = if (saved.error is DomainError.Unavailable) ResultProblem.RULES_UNAVAILABLE else ResultProblem.SAVE_FAILED
+                    val problem =
+                        when (saved.error) {
+                            is DomainError.Unavailable -> ResultProblem.RULES_UNAVAILABLE
+                            DomainError.Validation(ValidationCodes.NOT_ALLOWED, "axis") -> ResultProblem.GOAL_UNAVAILABLE
+                            else -> ResultProblem.SAVE_FAILED
+                        }
                     mutableState.value = current.copy(saving = false, problem = problem)
                 }
             }
