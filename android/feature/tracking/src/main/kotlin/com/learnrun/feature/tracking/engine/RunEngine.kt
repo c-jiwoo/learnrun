@@ -26,6 +26,7 @@ import com.learnrun.core.domain.tracking.GuidanceSource
 import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.LocationFilter
 import com.learnrun.core.domain.tracking.LocationFix
+import com.learnrun.core.domain.tracking.MetronomeSetting
 import com.learnrun.core.domain.tracking.MetronomeView
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.MotionDetector
@@ -134,6 +135,9 @@ class RunEngine(
         private set
 
     val currentState: RunSessionState get() = state
+
+    /** 지금 메트로놈 설정. 시작·이어 가기 때 MetronomeController를 맞추는 데 쓴다. */
+    val metronomeSetting: MetronomeSetting get() = session.metronome
 
     init {
         if (restored != null) gapPoints += TrackingFinalizer.gapPointsOf(restored.routePoints, movingMs, config)
@@ -247,6 +251,14 @@ class RunEngine(
             ),
         )
         session = session.copy(warnings = session.warnings.copy(batteryLow = true))
+        checkpoint(now())
+    }
+
+    /** 메트로놈 켜기·끄기·목표가 바뀌면 저장한다(data-model 4절). */
+    suspend fun setMetronome(setting: MetronomeSetting) {
+        if (state == RunSessionState.FINISHING) return
+        session = session.copy(metronome = setting)
+        publish(sampleAt(now()))
         checkpoint(now())
     }
 

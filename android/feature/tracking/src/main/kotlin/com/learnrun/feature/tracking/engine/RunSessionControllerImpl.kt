@@ -7,10 +7,14 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.RunQuery
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.MetronomeTarget
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.NoPolicyInput
 import com.learnrun.core.domain.tracking.RecoveryDecision
@@ -21,6 +25,7 @@ import com.learnrun.core.domain.tracking.RunSessionStore
 import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.tracking.RunStartStore
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.di.TrackingScope
 import com.learnrun.feature.tracking.di.policyFor
 import com.learnrun.feature.tracking.service.RunTrackingService
@@ -29,6 +34,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -54,6 +61,7 @@ class RunSessionControllerImpl
         private val clock: Clock,
         private val monotonic: MonotonicClock,
         private val config: TrackingRuleConfig,
+        private val metronome: MetronomeController,
         @TrackingScope private val scope: CoroutineScope,
     ) : RunSessionController {
         private val mutex = Mutex()
@@ -72,6 +80,7 @@ class RunSessionControllerImpl
                     return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
                 }
                 val policy = policies.policyFor(request.policy) ?: return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "policy")
+                val target = metronomeTarget(request.start.mode)
                 stages
                     .prepareStart(request.start)
                     .flatMap { snapshot ->
@@ -84,6 +93,8 @@ class RunSessionControllerImpl
                                 monotonic,
                                 config,
                                 policy.encodeState(policy.initialState(request.policyInput, record.start)),
+                                target.spm,
+                                target.source,
                             )
                         }
                     }.flatMap { record ->
@@ -104,7 +115,11 @@ class RunSessionControllerImpl
             return current.onEngine { finish(reason) }
         }
 
-        override suspend fun setMetronome(enabled: Boolean): DomainResult<Unit> = command { }
+        override suspend fun setMetronome(enabled: Boolean): DomainResult<Unit> {
+            if (activeRunner() == null) return validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
+            metronome.setEnabled(enabled)
+            return DomainResult.Success(Unit)
+        }
 
         override suspend fun recover(decision: RecoveryDecision): DomainResult<Unit> =
             mutex.withLock {
@@ -160,9 +175,21 @@ class RunSessionControllerImpl
             return DomainResult.Success(Unit)
         }
 
-        private fun launch(next: RunEngineRunner) {
+        private suspend fun launch(next: RunEngineRunner) {
             runner = next
-            next.launch(scope).invokeOnCompletion { if (runner === next) runner = null }
+            metronome.configure(next.onEngine { metronomeSetting })
+            metronome.onChange = { setting -> scope.launch { next.onEngine { setMetronome(setting) } } }
+            next.launch(scope).invokeOnCompletion {
+                if (runner === next) runner = null
+                metronome.stop()
+            }
+        }
+
+        // 첫 측정과 최근 5회 기록으로 목표 케이던스를 정한다(FR-026).
+        private suspend fun metronomeTarget(mode: RunMode): MetronomeTarget.Result {
+            val recent = runs.observePage(RunQuery(limit = HISTORY_LIMIT)).first()
+            val assessments = runs.observePage(RunQuery(kinds = setOf(RunKind.ASSESSMENT), limit = HISTORY_LIMIT)).first()
+            return MetronomeTarget.compute(recent + assessments, mode, config)
         }
 
         private fun activeRunner(): RunEngineRunner? = runner?.takeIf { !it.engine.finished }
@@ -171,6 +198,10 @@ class RunSessionControllerImpl
             val current = activeRunner() ?: return validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
             current.onEngine(block)
             return DomainResult.Success(Unit)
+        }
+
+        private companion object {
+            const val HISTORY_LIMIT = 50
         }
 
         // 위치 타입 FGS는 앱이 보일 때만 시작할 수 있다(Android 14+). 실패하면 false.

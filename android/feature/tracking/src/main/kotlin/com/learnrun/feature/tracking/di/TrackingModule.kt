@@ -6,6 +6,7 @@ import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.port.PhraseRegistry
+import com.learnrun.core.domain.tracking.MetronomeRequests
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunPolicyKey
@@ -15,6 +16,9 @@ import com.learnrun.core.domain.tracking.StageRunPolicy
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.domain.tracking.WatchLiveData
+import com.learnrun.feature.tracking.audio.MetronomeController
+import com.learnrun.feature.tracking.audio.MetronomePlayer
+import com.learnrun.feature.tracking.audio.MetronomeSound
 import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
@@ -53,7 +57,6 @@ annotation class TrackingScope
 /**
  * 006 Hilt 바인딩(T021). RunPolicy는 `@IntoMap @StringKey(RunPolicyKey.X.name)`로 등록한다.
  * Dagger map key를 core:domain(순수 Kotlin)에 둘 수 없어 enum 대신 이름 문자열을 key로 쓴다. 003은 "ASSESSMENT", 007은 "INTERVAL".
- * MetronomeRequests 바인딩은 구현이 생기는 T070에서 더한다.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -112,6 +115,19 @@ object TrackingModule {
         ).also { it.start() }
 
     @Provides
+    @Singleton
+    fun metronomeSound(): MetronomeSound = MetronomePlayer()
+
+    @Provides
+    @Singleton
+    fun metronomeController(
+        sound: MetronomeSound,
+        queue: VoiceGuidanceQueue,
+        config: TrackingRuleConfig,
+        @TrackingScope scope: CoroutineScope,
+    ): MetronomeController = MetronomeController(sound, queue.speaking, scope, config)
+
+    @Provides
     @IntoMap
     @StringKey("STAGE")
     fun stagePolicy(): RunPolicy = StageRunPolicy
@@ -134,6 +150,9 @@ abstract class TrackingBindings {
 
     @Binds
     abstract fun runSessionController(impl: RunSessionControllerImpl): RunSessionController
+
+    @Binds
+    abstract fun metronomeRequests(controller: MetronomeController): MetronomeRequests
 
     @Multibinds
     abstract fun runPolicies(): Map<String, RunPolicy>
