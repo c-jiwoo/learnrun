@@ -29,7 +29,7 @@ Epic: S15P31E104-134
 
 - [x] T001 version catalog에 `play-services-location`, `androidx.lifecycle:lifecycle-service` 추가 (android/gradle/libs.versions.toml)
 - [x] T002 `feature/tracking` 모듈 생성과 `settings.gradle.kts` 등록, `core/domain`·`core/data`·`core/designsystem` 의존 추가 (android/feature/tracking/build.gradle.kts, android/settings.gradle.kts)
-- [ ] T003 매니페스트에 `ACCESS_FINE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, `ACTIVITY_RECOGNITION`, `WAKE_LOCK` 권한과 `RunTrackingService`(`foregroundServiceType="location"`) 선언. `ACCESS_BACKGROUND_LOCATION`은 넣지 않는다 (android/feature/tracking/src/main/AndroidManifest.xml)
+- [x] T003 매니페스트에 `ACCESS_FINE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, `ACTIVITY_RECOGNITION`, `WAKE_LOCK` 권한과 `RunTrackingService`(`foregroundServiceType="location"`) 선언. `ACCESS_BACKGROUND_LOCATION`은 넣지 않는다 (android/feature/tracking/src/main/AndroidManifest.xml)
 
 ---
 
