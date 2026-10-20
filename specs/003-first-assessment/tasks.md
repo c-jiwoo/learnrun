@@ -148,13 +148,13 @@ Epic: S15P31E104-96
 
 **Purpose**: golden 출력의 서버 수용, 다른 spec 연동 확인, 지표 확인
 
-- [ ] T061 [P] golden fixture 출력 전체를 `foundation:sync`로 보내 모두 수용되고 `GET /me/foundation` 값이 Room과 같은지 서버 테스트를 쓴다(quickstart 4-4·4-5) (server/src/test/java/com/learnrun/assessment/GoldenSyncAcceptanceTest.java)
+- [x] T061 [P] golden fixture 출력 전체를 `foundation:sync`로 보내 모두 수용되고 `GET /me/foundation` 값이 Room과 같은지 서버 테스트를 쓴다(quickstart 4-4·4-5) (server/src/test/java/com/learnrun/assessment/GoldenSyncAcceptanceTest.java)
 - [ ] T062 005가 측정 모드 시작 화면에 `AssessmentPlanFactory.create`·`AssessmentStartMapper`·`FirstAssessmentGuideCard(plan)`를 붙이고 워치 단독 모드를 막는지 확인하는 통합 테스트를 쓴다. 카드를 붙이는 구현은 005 몫이다(005 구현 뒤) (android/app/src/androidTest/kotlin/com/learnrun/app/assessment/AssessmentPreRunIntegrationTest.kt)
 - [ ] T063 006 추적 루프가 `AssessmentEndPolicy`·`AssessmentHud`·cue를 쓰고, 종료 후 `assessment/result/{runId}`로 넘어가는지 통합 테스트를 쓴다(006 구현 뒤) (android/feature/tracking/src/androidTest/kotlin/com/learnrun/feature/tracking/AssessmentTrackingIntegrationTest.kt)
 - [ ] T064 004 실제 `LadderRules`·`LadderReplacementRule`로 바꿔 golden 테스트를 다시 돌리고, `prepareStart`가 `RESERVED` 적용 전 `checkReservation`을 부르고 시작 단계 번호를 확정하는지 확인한다(quickstart 3-7, 3-10, 004 구현 뒤) (android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/ReservationApplyIntegrationTest.kt)
 - [ ] T065 004 홈에 `StageLockedContent`가 들어가 첫 유효 측정 전 사용자 100%에게 잠금이 보이는지 UI test로 확인한다(SC-004, 004 구현 뒤) (android/feature/stage/src/androidTest/kotlin/com/learnrun/feature/stage/StageLockedTest.kt)
-- [ ] T066 [P] SC-001·SC-003 집계 SQL을 서버 테스트 데이터로 실행해 확인한다 (server/src/test/java/com/learnrun/assessment/AssessmentMetricsQueryTest.java)
-- [ ] T067 quickstart.md의 자동 테스트와 시나리오 표를 `fakeDebug`·`serverDebug`에서 돌리고 결과(통과·실패·보류 사유)를 기록한다 (specs/003-first-assessment/verification.md)
+- [x] T066 [P] SC-001·SC-003 집계 SQL을 서버 테스트 데이터로 실행해 확인한다 (server/src/test/java/com/learnrun/assessment/AssessmentMetricsQueryTest.java)
+- [x] T067 quickstart.md의 자동 테스트와 시나리오 표를 `fakeDebug`·`serverDebug`에서 돌리고 결과(통과·실패·보류 사유)를 기록한다 (specs/003-first-assessment/verification.md)
 
 ---
 
@@ -256,3 +256,7 @@ Task: "T030 StageLockedContent (android/feature/assessment/.../locked/StageLocke
 | 21 | 001·004 | app `MainActivity`가 스테이지 홈 잠금을 `hasValidMeasurement=false`로 고정해 두었다 | 001 `StageRepository.observe()`에 StageState가 있으면 잠금을 푼다. `LearnRunNavHost`에 `assessment` 인자를 더해 결과·제안 화면과 "이어서 시작 강도 고르기"를 연결했고, `LearnRunApplication`에서 `PendingProposalRefresher.install()`을 부른다. 004 홈이 생기면 잠금 판단을 004로 옮긴다 | T043, T040 |
 | 22 | 공통 | `AssessmentRepository` port를 계약보다 넓혔다. 결과 화면용 `evaluate(runId)`, 제안 화면용 `observeProposal(reservationId)`를 더했고 `PendingAssessment`는 `AwaitingResult(runId)`·`AwaitingSelection(reservation)` 두 가지다 | contracts/android-interfaces.md 저장 port 표를 이 이름으로 맞출지 협의 | T006, T039 |
 | 23 | Jira | S15P31E104-96~102는 AGENTS.md에 "담당자·스토리 포인트·상위 Epic" 규칙이 생기기 전에 만들어 담당자와 스토리 포인트가 비어 있다 | 사용자 확인 뒤 채운다 | - |
+| 24 | 005·006·004 | T062(005 측정 모드 시작 화면 연동), T063(006 추적 루프 연동), T064(004 실제 `LadderRules`·`LadderReplacementRule`·`prepareStart`), T065(004 홈의 잠금 표시)는 해당 spec 구현이 있어야 쓸 수 있는 통합 테스트다 | 2026-10-20 기준 005·006·004 구현이 없어 쓰지 않고 체크하지 않았다. 각 spec 구현이 dev에 들어오면 이 task를 이어서 한다. 그 전까지 003 쪽 계약은 fake(`FakeLadderRules`·`FakeLadderReplacementRule`·T034 `EasierAwareRuleEngine`·T049 `ApplyReservedRuleEngine`)로 확인했다 | T062~T065 |
+| 25 | 공통 | golden 표본 출력을 서버와 나누려고 `shared/assessment/golden-foundation-sync.json`을 새로 두었다. Android `AssessmentGoldenExportTest`가 만들고 서버 `GoldenSyncAcceptanceTest`가 읽는다 | 표본·규칙을 바꾸면 `LEARNRUN_UPDATE_GOLDEN=true`로 Android 테스트를 한 번 돌려 파일을 새로 쓴다 | T061 |
+| 26 | 002 | SC-001 집계 SQL이 읽는 `onboarding_progress` 표가 아직 서버 migration에 없다 | 테스트에서는 같은 이름의 CTE로 온보딩 완료 시각을 넣고 SQL 본문은 quickstart 그대로 돌렸다. 002 표가 생기면 실제 표로 돌린다 | T066 |
+| 27 | 012 | T049의 "XP·연속 기록이 그대로"는 012 구현·port가 없어 확인하지 못했다 | 이전 run·측정 이력·교체 이력이 남는지만 확인했다. 012가 생기면 같은 흐름에 XP·연속 기록 확인을 더한다 | T049 |
