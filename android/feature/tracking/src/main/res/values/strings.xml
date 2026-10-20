@@ -42,4 +42,10 @@
     <string name="pace_slow">느림</string>
     <string name="pace_in_range">목표 범위</string>
     <string name="pace_fast">빠름</string>
+    <!-- 메트로놈(FR-027·FR-028). -->
+    <string name="metronome_title">메트로놈</string>
+    <string name="metronome_target">목표 %1$d SPM</string>
+    <string name="metronome_turn_on">켜기</string>
+    <string name="metronome_turn_off">끄기</string>
+    <string name="metronome_suggestion">발걸음이 느려졌어요. 메트로놈을 켜 볼까요?</string>
 </resources>

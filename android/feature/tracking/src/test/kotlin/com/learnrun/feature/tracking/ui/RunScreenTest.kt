@@ -64,6 +64,7 @@ class RunScreenTest {
         )
 
     private var finished = 0
+    private val metronome = mutableListOf<Boolean>()
     private val recovered = mutableListOf<RecoveryDecision>()
 
     private var uiState by mutableStateOf(RunUiState())
@@ -81,6 +82,7 @@ class RunScreenTest {
                 onFinish = { finished += 1 },
                 onRecover = { recovered += it },
                 onDismissNotice = {},
+                onSetMetronome = { metronome += it },
             )
         }
     }
@@ -157,5 +159,20 @@ class RunScreenTest {
 
         show(RunUiState(running.copy(targetPace = null, paceState = null)))
         compose.onNodeWithTag(PaceGaugeTags.GAUGE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `메트로놈을 켜고 끄고, 008 요청을 제안으로만 받았으면 켜기 제안을 보여 준다`() {
+        show(RunUiState(running))
+        compose.onNodeWithText("목표 170 SPM").assertIsDisplayed()
+        compose.onNodeWithText("켜기").performClick()
+
+        show(RunUiState(running, metronomeSuggested = true))
+        compose.onNodeWithTag(RunScreenTags.METRONOME_SUGGESTION).assertIsDisplayed()
+
+        show(RunUiState(running.copy(metronome = MetronomeView(true, 170))))
+        compose.onNodeWithText("끄기").performClick()
+
+        assertEquals(listOf(true, false), metronome)
     }
 }

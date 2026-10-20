@@ -41,6 +41,7 @@ import com.learnrun.core.designsystem.component.LearnRunConfirmDialog
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.tracking.MetronomeView
 import com.learnrun.core.domain.tracking.PolicyView
 import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.Remaining
@@ -63,6 +64,8 @@ object RunScreenTags {
     const val FINISH = "run_finish"
     const val STATUS = "run_status"
     const val RECOVERY = "run_recovery"
+    const val METRONOME = "run_metronome"
+    const val METRONOME_SUGGESTION = "run_metronome_suggestion"
 }
 
 /** app 모듈이 쓰는 달리기 화면 진입점. [onFinished]로 009 결과 화면에 runId를 넘긴다. */
@@ -82,6 +85,7 @@ fun RunRoute(
         onFinish = viewModel::finish,
         onRecover = viewModel::recover,
         onDismissNotice = viewModel::dismiss,
+        onSetMetronome = viewModel::setMetronome,
         modifier = modifier,
         policySlot = policySlot,
     )
@@ -100,6 +104,7 @@ fun RunScreen(
     onRecover: (RecoveryDecision) -> Unit,
     onDismissNotice: (RunNotice) -> Unit,
     modifier: Modifier = Modifier,
+    onSetMetronome: (Boolean) -> Unit = {},
     policySlot: @Composable (PolicyView) -> Unit = {},
     gaugeSlot: @Composable (RunSessionSnapshot) -> Unit = { PaceGauge(it.targetPace, it.currentPaceSecPerKm, it.paceState) },
     extraSlot: @Composable (RunSessionSnapshot) -> Unit = {},
@@ -120,6 +125,8 @@ fun RunScreen(
             gaugeSlot(snapshot)
             SecondaryMetrics(snapshot)
             snapshot.policyView?.let { policySlot(it) }
+            if (state.metronomeSuggested && !snapshot.metronome.enabled) MetronomeSuggestion(onTurnOn = { onSetMetronome(true) })
+            MetronomeRow(snapshot.metronome, onSetMetronome)
             extraSlot(snapshot)
             if (snapshot.state == RunSessionState.PAUSED) {
                 LearnRunPrimaryButton(
@@ -236,6 +243,59 @@ private fun Metric(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.testTag(tag),
         )
+    }
+}
+
+@Composable
+private fun MetronomeRow(
+    metronome: MetronomeView,
+    onSet: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().testTag(RunScreenTags.METRONOME),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TrackingTokens.itemGap),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.metronome_title),
+                color = TrackingTokens.textPrimary,
+                fontSize = TrackingTokens.labelSize,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = stringResource(R.string.metronome_target, metronome.targetSpm),
+                color = TrackingTokens.textSecondary,
+                fontSize = TrackingTokens.captionSize,
+            )
+        }
+        LearnRunTextButton(
+            text = stringResource(if (metronome.enabled) R.string.metronome_turn_off else R.string.metronome_turn_on),
+            onClick = { onSet(!metronome.enabled) },
+        )
+    }
+}
+
+/** 008 케이던스 하락 요청을 사용자가 끈 메트로놈 때문에 켜지 못했을 때 보이는 제안(FR-028). */
+@Composable
+private fun MetronomeSuggestion(onTurnOn: () -> Unit) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(TrackingTokens.glass, RoundedCornerShape(TrackingTokens.smallCardRadius))
+                .padding(TrackingTokens.cardPadding)
+                .testTag(RunScreenTags.METRONOME_SUGGESTION),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TrackingTokens.itemGap),
+    ) {
+        Text(
+            text = stringResource(R.string.metronome_suggestion),
+            color = TrackingTokens.textPrimary,
+            fontSize = TrackingTokens.captionSize,
+            modifier = Modifier.weight(1f),
+        )
+        LearnRunTextButton(text = stringResource(R.string.metronome_turn_on), onClick = onTurnOn)
     }
 }
 
