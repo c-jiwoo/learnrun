@@ -46,10 +46,8 @@ import com.learnrun.core.domain.tracking.TrackingPhrases
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.domain.tracking.gap.AltitudeSmoother
-import com.learnrun.core.domain.tracking.gap.GapCalculator
 import com.learnrun.core.domain.tracking.gap.GapPoint
 import com.learnrun.core.domain.tracking.gap.LiveGapWindow
-import java.time.Duration
 import java.time.Instant
 import kotlin.math.exp
 
@@ -129,6 +127,7 @@ class RunEngine(
     val currentState: RunSessionState get() = state
 
     init {
+        if (restored != null) gapPoints += TrackingFinalizer.gapPointsOf(restored.routePoints, movingMs, config)
         tracker.restore(session.currentContinuousMs, session.maxContinuousMovingMs, session.durationGoalAchieved)
         val splitStart = allSplits.sumOf { it.movingMs }
         splits.restore(session.nextSplitIndex, splitStart, distanceMeters, movingMs)
@@ -216,6 +215,21 @@ class RunEngine(
         )
         emit(RunEvent.LocationUnavailable)
         finish(FinishReason.LOCATION_OFF)
+    }
+
+    /** 배터리가 15% 아래로 처음 내려가면 한 번 알린다(FR-009). 기록은 계속한다. */
+    suspend fun onBatteryLevel(percent: Int) {
+        if (percent >= config.batteryLowPercent || session.warnings.batteryLow || state == RunSessionState.FINISHING) return
+        voice.request(
+            GuidanceRequest(
+                TrackingPhrases.BATTERY_LOW,
+                GuidanceSource.TRACKING,
+                priority = LOW_PRIORITY,
+                expiresAfterMs = config.defaultCueExpiresMs,
+            ),
+        )
+        session = session.copy(warnings = session.warnings.copy(batteryLow = true))
+        checkpoint(now())
     }
 
     // ---------- 1초 tick ----------
@@ -357,48 +371,34 @@ class RunEngine(
         reason: FinishReason,
         nowNanos: Long,
     ): Tracking {
-        // 방치 자동 종료는 일시정지 시작을 끝으로 보고 그 일시정지는 남기지 않는다(FR-032).
-        val endedAt =
-            if (reason == FinishReason.PAUSE_TIMEOUT && pausedAt != null) {
-                pauses.removeAll { it.endedAt == null }
-                pausedAt!!
-            } else {
-                wallAt(nowNanos)
-            }
-        closeOpenPause(endedAt)
-        segments.replaceAll { if (it.endedAt == null) it.copy(endedAt = endedAt) else it }
-        splits.finish(distanceMeters, movingMs)?.let { allSplits += it }
+        val endedAt = if (reason == FinishReason.PAUSE_TIMEOUT) pausedAt ?: wallAt(nowNanos) else wallAt(nowNanos)
         drain()
-        val draft =
+        val base =
             Tracking.empty().copy(
-                endedAt = endedAt,
-                // 방치 자동 종료면 일시정지 시작까지의 경과 시간이다.
-                elapsedMs = elapsedMs - Duration.between(endedAt, wallAt(nowNanos)).toMillis().coerceAtLeast(0),
+                elapsedMs = elapsedMs,
                 movingMs = movingMs,
                 maxContinuousMovingMs = tracker.maxContinuousMovingMs,
                 durationGoalAchieved = tracker.goalAchieved,
                 distanceMeters = distanceMeters,
-                averagePaceSecPerKm = averagePace(),
                 routePoints = routePoints.toList(),
                 splits = allSplits.toList(),
-                gapSplits = GapCalculator.splits(gapPoints, config = config),
                 pauses = pauses.toList(),
                 weather = context.weather,
                 voiceLogs = voiceLogs.toList(),
-                trackingEndReason = reason.toEndReason(),
                 segments = segments.toList(),
-                completed =
-                    CompletionEvaluator.evaluate(
-                        context.kind,
-                        context.goalSnapshot,
-                        context.start.targetDistanceMeters,
-                        tracker.goalAchieved,
-                        distanceMeters,
-                    ),
                 goalCompletedAt = goalCompletedAt,
-                trackingRuleVersion = config.version,
             )
-        return policy.finalize(policyState, draft, reason).tracking
+        val final =
+            TrackingFinalizer.finalize(
+                base = base,
+                context = context,
+                endedAt = endedAt,
+                reason = reason,
+                restSplit = splits.finish(distanceMeters, movingMs),
+                gapSplits = TrackingFinalizer.gapSplitsOf(gapPoints, config),
+                config = config,
+            )
+        return policy.finalize(policyState, final, reason).tracking
     }
 
     private suspend fun persist(reason: FinishReason): DomainResult<Unit> {
@@ -678,5 +678,8 @@ class RunEngine(
         const val NANOS_PER_MS = 1_000_000L
         const val SECOND_MS = 1_000L
         const val FRESH_FIX_NANOS = 2_000_000_000L
+
+        // 맞바람·배터리 안내 우선순위(contracts/voice-guidance.md).
+        const val LOW_PRIORITY = 4
     }
 }
