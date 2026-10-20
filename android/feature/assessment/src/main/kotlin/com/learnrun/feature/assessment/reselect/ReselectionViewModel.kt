@@ -46,6 +46,15 @@ class ReselectionViewModel(
     }
 
     companion object {
+        /**
+         * 재선택 안내를 보여야 하는지. 004 `TodayRunPlan.reselectionRequired`가 생기기 전까지 쓰는 대역이다.
+         * 가장 최근 재측정 예약(저장 순서)이 고른 뒤 취소된 것이면 true다. 다시 제안했거나 새로 고르면 그 예약이 최근이라 false가 된다.
+         */
+        fun reselectionRequired(reservations: List<LadderReservation>): Boolean {
+            val latest = reservations.lastOrNull { it.boundary == ReservationBoundary.NEXT_STAGE_RUN } ?: return false
+            return latest.status == LadderReservationStatus.CANCELLED && latest.selectedAt != null
+        }
+
         /** 고른 뒤(선택 값이 있는 채로) 취소된 재측정 예약 중 가장 최근 것. 고르기 전에 취소된 대기 제안은 대상이 아니다. */
         fun latestCancelledReplacement(reservations: List<LadderReservation>): LadderReservation? =
             reservations

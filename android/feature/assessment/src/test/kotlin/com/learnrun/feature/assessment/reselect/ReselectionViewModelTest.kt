@@ -77,6 +77,25 @@ class ReselectionViewModelTest {
         assertEquals(emptyList<Id>(), repository.reproposed)
     }
 
+    @Test
+    fun `가장 최근 재측정 예약이 고른 뒤 취소됐을 때만 재선택 안내를 보여 준다`() {
+        val cancelled = cancelled(2, selectedAt = clock.now())
+        val renewed =
+            cancelled.copy(
+                id = id(9),
+                status = LadderReservationStatus.AWAITING_SELECTION,
+                choice = null,
+                selectedFirstGoal = null,
+                selectedAt = null,
+            )
+        val outdatedProposal = cancelled(3, selectedAt = null)
+
+        assertTrue(ReselectionViewModel.reselectionRequired(listOf(cancelled)))
+        assertEquals(false, ReselectionViewModel.reselectionRequired(listOf(cancelled, renewed)))
+        assertEquals(false, ReselectionViewModel.reselectionRequired(listOf(outdatedProposal)))
+        assertEquals(false, ReselectionViewModel.reselectionRequired(emptyList()))
+    }
+
     private fun cancelled(
         n: Int,
         selectedAt: Instant?,
