@@ -84,7 +84,11 @@ class FirstLadderFlowTest {
 
         composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().assertIsNotEnabled()
         composeRule.onNodeWithText("적당해요", substring = true).performScrollTo().performClick()
-        composeRule.onNodeWithTag(AssessmentResultTestTags.NEXT).performScrollTo().assertIsEnabled().performClick()
+        composeRule
+            .onNodeWithTag(AssessmentResultTestTags.NEXT)
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
 
         assertEquals(listOf(3), chosen)
         assertEquals(1, next)

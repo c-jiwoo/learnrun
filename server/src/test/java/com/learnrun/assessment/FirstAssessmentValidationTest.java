@@ -28,8 +28,9 @@ import org.springframework.test.web.servlet.MvcResult;
 /**
  * T035: 첫 측정 결과·예약 구조 검증(research R14, quickstart 4-1~4-3).
  *
- * <p>체감 강도 조합과 KEEP 검사는 001 {@code FoundationTransitions}가 먼저 막아 001 코드({@code MEASUREMENT_VALIDITY},
- * {@code KEEP_NOT_ALLOWED})로 확인한다. stage가 있는데 첫 측정이 오는 경우는 003 hook이 {@code FIRST_AFTER_STAGE}로 막는다.
+ * <p>체감 강도 조합과 KEEP 검사는 001 {@code FoundationTransitions}가 먼저 막아 001 코드({@code
+ * MEASUREMENT_VALIDITY}, {@code KEEP_NOT_ALLOWED})로 확인한다. stage가 있는데 첫 측정이 오는 경우는 003 hook이 {@code
+ * FIRST_AFTER_STAGE}로 막는다.
  */
 class FirstAssessmentValidationTest extends EmbeddedPostgresIntegrationTest {
   private static final String SYNC = "/api/v1/me/foundation:sync";
