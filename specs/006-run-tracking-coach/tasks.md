@@ -55,7 +55,7 @@ Epic: S15P31E104-134
 - [x] T017 [P] 음성 큐 테스트: 우선순위 0~4 순서, 같은 우선순위는 도착 순, INTERVAL만 `interruptLower` 허용, 페이스 상태 안내 7초 초과 `EXPIRED`·재생 직전 `isStillValid=false`면 `STALE`로 폐기, `split.km`은 버리지 않고 `refreshArgs` 값으로 재생, 007·008 요청은 006의 7초·재확인 규칙을 적용하지 않고 요청에 담긴 `expiresAfterMs`만 따름(null이면 만료 없음), `dedupeKey` 교체, 없는 phraseKey `UNKNOWN_PHRASE`, 세션 없음 `NO_SESSION`, `Spoken`만 로그 기록 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceQueueTest.kt)
 - [x] T018 `VoiceGuidanceQueue`: 한 번에 한 문장, 우선순위·만료(null이면 없음)·재생 직전 `isStillValid`·`refreshArgs`·끊기 규칙, `GuidanceResult` 발행, `Spoken`을 001 `voiceLogs`용 버퍼에 추가 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceQueue.kt)
 - [x] T019 `TtsVoiceOutput` 기본: 서비스 시작 때 TTS 초기화, `Locale.KOREAN` 확인, 없으면 `TTS_UNAVAILABLE`과 화면 1회 안내, `UtteranceProgressListener`로 시작·끝 통지 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/TtsVoiceOutput.kt)
-- [ ] T020 `ActiveRunSessionHolder`(@Singleton `StateFlow<RunSessionSnapshot?>`, `SharedFlow<RunEvent>` replay 0, `SharedFlow<RunSample>` buffer 120·넘치면 `SamplesDropped`) 작성 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/ActiveRunSessionHolder.kt)
+- [x] T020 `ActiveRunSessionHolder`(@Singleton `StateFlow<RunSessionSnapshot?>`, `SharedFlow<RunEvent>` replay 0, `SharedFlow<RunSample>` buffer 120·넘치면 `SamplesDropped`) 작성 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/ActiveRunSessionHolder.kt)
 - [ ] T021 Hilt 모듈: `RunSessionReader`·`RunSessionController`·`VoiceGuidance`·`MetronomeRequests` 바인딩, `Map<RunPolicyKey, RunPolicy>` 선언과 `STAGE` 기본 정책 `@IntoMap` 등록, 008 `SharedFlow<FatigueSignal>` 주입 자리(008 구현 전에는 빈 Flow) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/di/TrackingModule.kt)
 - [ ] T022 [P] 문구 규칙 테스트: 006 phraseKey 전체를 숫자 인자 조합까지 `CoachPhraseRuleChecker`로 검사해 위반 0건, `PhraseRegistry`에 모두 등록됐는지 확인 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/TrackingPhraseRuleTest.kt)
 - [ ] T023 006 문구 키를 001 `PhraseRegistry`로 등록: `tracking.location_lost`, `pace.first_km`, `pace.first_km_overload`, `pace.fast`, `pace.in_range`, `pace.sway`, `split.km`, `goal.completed`, `cadence.unavailable`, `wind.headwind`, `battery.low`. `TrackingPhrases`를 `PhraseSource`로 만들고 `CoachPhraseSources.ALL`에 더해 `checkCoachPhrases` 검사 대상에 넣는다. `shared/coach/coach-rules.json`은 규칙 원본이라 문구를 넣지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/TrackingPhrases.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/coach/CoachPhraseSources.kt)
@@ -266,6 +266,9 @@ Epic: S15P31E104-134
 - **001 (2026-10-20 구현 중 발견) Room 버전**: 006이 `run_sessions`를 더하며 `LearnRunDatabase` version을 2(auto migration 1→2)로 올렸다. 다른 spec이 표를 더하면 3부터 쓴다.
 - **001·007 (2026-10-20 구현 중 발견) 시작 보충값**: 001 `TrackingPatch`에 `intervalSummary`가 없어 `RecordSupplement`는 계획 `intervals`만 담는다. 007이 시작 때 구성 정보를 같이 남기려면 001 patch 필드가 필요하다.
 - **001 (2026-10-20 구현 중 발견) 타입 재사용**: T005의 `PauseKind`·`TrackSegmentKind`·`TrackingEndReason`은 001 계약 1.1.0에 이미 있어(`core/domain/model/run`) 006이 새로 만들지 않고 그대로 쓴다.
+
+- **008 (2026-10-20 구현 중 발견) 샘플 버림**: `RunSessionReader.samples`가 넘칠 때 오래된 샘플이 아니라 그동안 들어온 새 샘플을 버리고, 다시 받을 수 있게 되면 `SamplesDropped(개수)`를 낸다(contracts/run-session.md 고침). 008 어댑터는 이 이벤트를 받으면 그 구간을 실시간 판정에서 빼면 된다.
+- **001 (2026-10-20 구현 중 발견) 테스트 의존**: 006 규칙 테스트가 `core/domain/src/test`에서 재생 스트림을 쓰도록 `core/domain/build.gradle.kts`에 `testImplementation(project(":core:fixtures"))` 한 줄을 더했다.
 
 ### Story 안 순서
 

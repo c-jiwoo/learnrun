@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `snapshot` | `StateFlow<RunSessionSnapshot?>` | 진행 중 달리기가 없으면 null. 1초마다, 그리고 상태가 바뀔 때 갱신한다. |
 | `events` | `SharedFlow<RunEvent>` | 지난 이벤트를 다시 주지 않는다(replay 0). 놓치면 안 되는 값은 snapshot에도 있다. |
-| `samples` | `SharedFlow<RunSample>` | 채택한 1Hz 샘플. 008 판정 입력(008이 이 Flow를 받아 5초 묶음으로 바꾸는 어댑터를 만든다). buffer 120, 넘치면 오래된 것부터 버리고 `RunEvent.SamplesDropped`를 낸다. |
+| `samples` | `SharedFlow<RunSample>` | 채택한 1Hz 샘플. 008 판정 입력(008이 이 Flow를 받아 5초 묶음으로 바꾸는 어댑터를 만든다). buffer 120. 느린 구독자 때문에 buffer가 차면 그동안 들어온 새 샘플을 버리고, 다시 넣을 수 있게 되면 버린 개수를 `RunEvent.SamplesDropped`로 낸다(SharedFlow는 어느 구독자가 밀렸는지 알려 주지 않아 오래된 것부터 버리면서 버린 수를 셀 수 없다). |
 
 `RunSessionSnapshot`
 
