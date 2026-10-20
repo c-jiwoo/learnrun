@@ -43,7 +43,7 @@ Epic: S15P31E104-96
 - [x] T010 [P] 같은 seed·clock이면 `AssessmentFixtures`가 같은 run을 만드는지 테스트를 쓴다 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/assessment/AssessmentFixturesDeterminismTest.kt)
 - [x] T011 `AssessmentRepositoryImpl` 뼈대와 Hilt 바인딩을 만든다. 001 `StageRepository`·`RunRepository`를 주입받고 메서드는 각 Story에서 채운다 (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentDataModule.kt)
 - [x] T012 [P] `AssessmentNavGraph`에 `assessment/result/{runId}`, `assessment/recommend/{reservationId}`, `assessment/reassess` destination 자리를 만들고 001 `LearnRunNavHost.kt`에 graph를 등록한다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/AssessmentNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
-- [ ] T013 [P] 서버 `foundation:sync`에서 측정 결과 참조 run이 같은 사용자의 `kind=ASSESSMENT`가 아니면 422 `ASSESSMENT_RUN_REQUIRED`인지 Testcontainers 테스트를 쓴다 (server/src/test/java/com/learnrun/assessment/MeasurementValidationPolicyTest.java)
+- [x] T013 [P] 서버 `foundation:sync`에서 측정 결과 참조 run이 같은 사용자의 `kind=ASSESSMENT`가 아니면 422 `ASSESSMENT_RUN_REQUIRED`인지 Testcontainers 테스트를 쓴다 (server/src/test/java/com/learnrun/assessment/MeasurementValidationPolicyTest.java)
 - [ ] T014 서버 `MeasurementValidationPolicy`를 만들어 001 `foundation:sync` 처리에서 측정 결과·사다리 예약 저장 전에 호출하고 `ASSESSMENT_RUN_REQUIRED` 검사를 구현한다. 나머지 코드는 각 Story에서 더한다 (server/src/main/java/com/learnrun/assessment/MeasurementValidationPolicy.java)
 
 **Checkpoint**: 규칙 구현과 golden 테스트를 붙일 모델·fixture·저장 진입점이 준비됐다
@@ -224,3 +224,18 @@ Task: "T030 StageLockedContent (android/feature/assessment/.../locked/StageLocke
 3. US2 → 체감 강도·첫 사다리(P1 완료)
 4. US3 → 무효 안내·재측정·교체 예약·재선택 안내
 5. Polish → 005·006·004 연동 확인, 서버 golden 수용, 지표
+
+---
+
+## 구현 중 확인한 다른 spec과의 겹침·협의 사항
+
+003 구현(2026-10-20) 중 다른 spec의 구현·계약과 겹치거나 맞춰야 할 부분이다. 다른 팀원 작업과 합칠 때 이 표를 보고 정리한다. "003 임시 처리"는 협의 전까지 003이 한 일이다.
+
+| # | 관련 spec | 내용 | 003 임시 처리 | 관련 task |
+| --- | --- | --- | --- | --- |
+| 1 | 001 서버 | 001 `FoundationTransitions`가 003 계약(contracts/README.md)의 422 검사 일부를 다른 코드로 먼저 막는다. `ASSESSMENT_RUN_REQUIRED`→`RUN_NOT_FOUND`, `EXERTION_MISMATCH`·`INVALID_REASON_MISMATCH`(유효·체감·사유 조합)→`MEASUREMENT_VALIDITY`, `RESERVATION_TRANSITION_INVALID`→`RESERVATION_TRANSITION`, `INVALID_MEASUREMENT_RESERVATION`→`INVALID_MEASUREMENT`. `KEEP_NOT_ALLOWED`는 이름이 같다. 코드는 `error.details.reason`에 담겨 계약의 `details.code`와도 다르다 | 001 검사를 중복하지 않고 테스트는 001 코드로 확인한다. 003 hook은 001이 막지 않는 규칙만 더하고 코드는 `details.reason`에 담는다. 003 계약 코드표를 001 코드로 고칠지 협의 | T013, T014, T035, T044, T050, T060 |
+| 2 | 001 | 서버는 Java(001 T151에서 Kotlin 제거)라 tasks의 `server/src/main/kotlin`·`server/src/test/kotlin` 경로 대신 `server/src/main/java`·`server/src/test/java`에 둔다 | Java로 작성 | T003, T013, T014, 서버 테스트 전체 |
+| 3 | 001 | 서버 검증 테스트는 Testcontainers 대신 001과 같은 embedded PostgreSQL 16(`EmbeddedPostgresIntegrationTest`)을 쓴다. Docker 없이도 돈다 | embedded PostgreSQL 사용 | 서버 테스트 전체 |
+| 4 | 001 | feature 모듈은 Hilt를 쓰지 않고 app 모듈이 ViewModel factory로 의존성을 넘긴다(`feature:foundation`과 같은 방식). T001의 "Hilt 플러그인 설정"은 하지 않았다 | Hilt 없이 구성 | T001 |
+| 5 | 004 | `LadderReplacementRule.checkReservation` 선언이 004에 아직 없다 | 003이 계약 그대로 `core/domain/stage/LadderReplacementRule.kt`에 선언하고 fake로 검증. 004가 이 선언을 가져가 구현 | T008, T040 |
+| 6 | 001·004 | 004 규칙 port가 001 `StageRuleEngine`(createInitialLadder 등)과 003 `LadderRules`(증가분·범위) 둘로 나뉘어 있다 | 003은 `LadderRules`만 읽는다. 004가 둘을 함께 구현하거나 합칠지 협의 | T007 |
