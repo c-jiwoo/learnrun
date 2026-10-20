@@ -5,6 +5,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.flatMap
+import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.port.PermissionStateProvider
@@ -37,7 +38,7 @@ import javax.inject.Singleton
 /**
  * 시작·일시정지·종료·복구 명령(contracts/run-session.md, T040). 시작은 005 시작 버튼과 003 측정 시작이 부른다.
  * 처리 순서: `StageRepository.prepareStart` → [RunStartStore](run 생성·정책 보충값·세션 행 한 트랜잭션) → 엔진 시작 → FGS 시작.
- * FGS를 띄우지 못하면 같은 run을 START_FAILED·거리 0으로 닫는다.
+ * FGS를 띄우지 못하면 같은 run을 START_FAILED·거리 0으로 닫고 Validation([FOREGROUND_START_FAILED]) 실패를 돌려준다.
  */
 @Singleton
 class RunSessionControllerImpl
@@ -56,6 +57,11 @@ class RunSessionControllerImpl
         private val config: TrackingRuleConfig,
         @TrackingScope private val scope: CoroutineScope,
     ) : RunSessionController {
+        companion object {
+            /** start·recover(RESUME)가 FGS를 띄우지 못해 run을 START_FAILED로 닫았을 때의 Validation 코드. */
+            const val FOREGROUND_START_FAILED = "FOREGROUND_START_FAILED"
+        }
+
         private val mutex = Mutex()
         private var runner: RunEngineRunner? = null
         private val recoveryPrompt = MutableStateFlow<RecoveryPrompt?>(null)
@@ -90,8 +96,7 @@ class RunSessionControllerImpl
                         val launched = factory.create(RunContext.of(record), store.active()!!, null, policy, request.policyInput)
                         launch(launched)
                         launched.onEngine { begin() }
-                        if (!startForeground()) launched.onEngine { finish(FinishReason.START_FAILED) }
-                        DomainResult.Success(record.id)
+                        launched.closeIfForegroundFailed(startForeground()).map { record.id }
                     }
             }
 
@@ -156,8 +161,7 @@ class RunSessionControllerImpl
             val launched = factory.create(context, plan.session, plan.record.tracking, policy, NoPolicyInput)
             launch(launched)
             launched.onEngine { resumeAfterGap(recovery.gapMs(plan.session)) }
-            if (!startForeground()) launched.onEngine { finish(FinishReason.START_FAILED) }
-            return DomainResult.Success(Unit)
+            return launched.closeIfForegroundFailed(startForeground())
         }
 
         private fun launch(next: RunEngineRunner) {
@@ -184,3 +188,13 @@ class RunSessionControllerImpl
                 false
             }
     }
+
+/**
+ * FGS를 띄우지 못했으면 run을 START_FAILED로 닫고 [RunSessionControllerImpl.FOREGROUND_START_FAILED] 실패를 돌려준다.
+ * 닫기 저장이 실패해도 실패를 돌려준다. 그 run은 FINISHING으로 남아 runner가 다시 확정한다.
+ */
+internal suspend fun RunEngineRunner.closeIfForegroundFailed(started: Boolean): DomainResult<Unit> {
+    if (started) return DomainResult.Success(Unit)
+    onEngine { finish(FinishReason.START_FAILED) }
+    return validationFailure(RunSessionControllerImpl.FOREGROUND_START_FAILED, "foregroundService")
+}

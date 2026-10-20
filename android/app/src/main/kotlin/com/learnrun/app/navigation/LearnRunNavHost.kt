@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -50,6 +51,7 @@ import com.learnrun.feature.assessment.reselect.ReselectionViewModel
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
+import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
 import kotlinx.coroutines.flow.flowOf
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
@@ -119,7 +121,7 @@ object NavigationTestTags {
 // stages: 001 스테이지 저장소. 003 재선택 안내가 사다리 예약을 읽는다.
 // runScreen: 006 달리기 화면. 끝나면 runId로 009 결과 화면에 간다. 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
-// openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 달리기 화면으로 간다.
+// openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean,
@@ -330,6 +332,11 @@ fun LearnRunNavHost(
                             )
                         }
 
+                        // 002 설정 "목표·주간 빈도". 지금은 읽기 전용이고 편집은 002 US5에서 더한다.
+                        item == SettingsItem.GOAL -> {
+                            GoalSettingsRoute(hiltViewModel())
+                        }
+
                         // 설정에서 다시 연 배터리 안내는 끝나면 이전 화면으로 돌아간다(FR-011).
                         item == SettingsItem.BATTERY -> {
                             BatteryGuideRoute(provider = permissionStateProvider, onFinished = { navController.popBackStack() })
@@ -343,10 +350,20 @@ fun LearnRunNavHost(
             }
         }
     }
+    // 알림 진입 신호는 진행 중 달리기가 있을 때만 쓴다. 끝난 달리기의 알림이나 Activity 재생성으로 빈 달리기 화면에 가지 않게 한다.
+    // 달리기가 없어졌는데 달리기 화면에 남아 있으면 빠져나온다(결과 이동은 runScreen이 먼저 한다).
     LaunchedEffect(runRequested, openRunSignal) {
         val route = navController.currentDestination?.route ?: return@LaunchedEffect
-        if ((runRequested || openRunSignal > 0) && route != LearnRunRoutes.RUN && route != LearnRunRoutes.SIGNUP) {
-            navController.navigate(LearnRunRoutes.RUN) { launchSingleTop = true }
+        when {
+            runRequested && route != LearnRunRoutes.RUN && route != LearnRunRoutes.SIGNUP -> {
+                navController.navigate(LearnRunRoutes.RUN) { launchSingleTop = true }
+            }
+
+            !runRequested && route == LearnRunRoutes.RUN -> {
+                if (!navController.popBackStack()) {
+                    navController.navigate(LearnRunRoutes.STAGE) { popUpTo(navController.graph.id) { inclusive = true } }
+                }
+            }
         }
     }
     LaunchedEffect(signedIn) {

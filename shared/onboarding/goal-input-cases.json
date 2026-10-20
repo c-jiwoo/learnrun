@@ -1,0 +1,305 @@
+{
+  "description": "002 목표 입력 표본(SC-004, research R8). 앱 OnboardingFixtures.goalInputCases와 서버 GoalInputPolicyTest가 같은 표를 쓰고, 앱 GoalInputCasesParityTest가 두 표가 같은지 본다. code는 contracts/onboarding-api.yaml GoalValidationCode, field는 프로필 필드 경로다. 값을 바꿀 때는 spec → OnboardingRules → 이 표 → OnboardingFixtures 순서로 고친다.",
+  "cases": [
+    {
+      "name": "시간 30분",
+      "axis": "DURATION",
+      "input": {
+        "durationMs": 1800000
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "시간 비움",
+      "axis": "DURATION",
+      "input": {},
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "시간 하한 10분",
+      "axis": "DURATION",
+      "input": {
+        "durationMs": 600000
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "시간 상한 120분",
+      "axis": "DURATION",
+      "input": {
+        "durationMs": 7200000
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "시간 5분",
+      "axis": "DURATION",
+      "input": {
+        "durationMs": 300000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "DURATION_OUT_OF_RANGE",
+          "field": "goal.durationMs"
+        }
+      ]
+    },
+    {
+      "name": "시간 125분",
+      "axis": "DURATION",
+      "input": {
+        "durationMs": 7500000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "DURATION_OUT_OF_RANGE",
+          "field": "goal.durationMs"
+        }
+      ]
+    },
+    {
+      "name": "시간 12분",
+      "axis": "DURATION",
+      "input": {
+        "durationMs": 720000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "DURATION_STEP_MISMATCH",
+          "field": "goal.durationMs"
+        }
+      ]
+    },
+    {
+      "name": "시간 30분 30초",
+      "axis": "DURATION",
+      "input": {
+        "durationMs": 1830000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "DURATION_STEP_MISMATCH",
+          "field": "goal.durationMs"
+        }
+      ]
+    },
+    {
+      "name": "거리 프리셋 5km",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 5000.0
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "거리 프리셋 하프",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 21097.5
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "거리 프리셋 풀",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 42195.0
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "거리 직접 7.5km",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 7500.0
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "거리 하한 1km",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 1000.0
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "거리 직접 42km",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 42000.0
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "거리 비움",
+      "axis": "DISTANCE",
+      "input": {},
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "거리 5.3km",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 5300.0
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "DISTANCE_STEP_MISMATCH",
+          "field": "goal.distanceMeters"
+        }
+      ]
+    },
+    {
+      "name": "거리 0.5km",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 500.0
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "DISTANCE_OUT_OF_RANGE",
+          "field": "goal.distanceMeters"
+        }
+      ]
+    },
+    {
+      "name": "거리 43km",
+      "axis": "DISTANCE",
+      "input": {
+        "distanceMeters": 43000.0
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "DISTANCE_OUT_OF_RANGE",
+          "field": "goal.distanceMeters"
+        }
+      ]
+    },
+    {
+      "name": "기록 5km 30분",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 1800000
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 목표 기록 비움",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 5000.0
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 5km 1km당 2분",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 600000
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 5km 1km당 15분",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 4500000
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 풀 632분",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 42195.0,
+        "targetTimeMs": 37920000
+      },
+      "currentWeightKg": null,
+      "expected": []
+    },
+    {
+      "name": "기록 목표 거리 누락",
+      "axis": "RECORD",
+      "input": {
+        "targetTimeMs": 1800000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_DISTANCE_REQUIRED",
+          "field": "targetDistanceMeters"
+        }
+      ]
+    },
+    {
+      "name": "기록 5.3km",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 5300.0
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "DISTANCE_STEP_MISMATCH",
+          "field": "targetDistanceMeters"
+        }
+      ]
+    },
+    {
+      "name": "기록 5km 9분",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 540000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "기록 5km 76분",
+      "axis": "RECORD",
+      "input": {
+        "distanceMeters": 5000.0,
+        "targetTimeMs": 4560000
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "TARGET_TIME_OUT_OF_RANGE",
+          "field": "goal.targetTimeMs"
+        }
+      ]
+    }
+  ]
+}
