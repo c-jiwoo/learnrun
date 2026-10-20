@@ -28,7 +28,7 @@ Epic: S15P31E104-122
 **Purpose**: 004 기능 모듈과 서버 패키지 자리를 만든다. 저장소 전체 초기화는 001이 끝냈다는 전제다.
 
 - [x] T001 `android/feature/stage` 모듈을 만들고 `android/settings.gradle.kts`에 등록한다. `core:domain`·`core:designsystem` 의존성과 Compose·Hilt 설정은 001의 기존 모듈과 같이 version catalog의 플러그인·라이브러리 별칭으로 붙인다. `core:data`와 다른 feature 모듈에는 의존하지 않는다 (android/feature/stage/build.gradle.kts, android/settings.gradle.kts)
-- [ ] T002 [P] 서버 `stage` 패키지 뼈대(`ladder`, `weekly`, `rule`)와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/stage/, server/src/test/java/com/learnrun/stage/)
+- [x] T002 [P] 서버 `stage` 패키지 뼈대(`ladder`, `weekly`, `rule`)와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/stage/, server/src/test/java/com/learnrun/stage/)
 - [ ] T003 [P] phone·서버 공용 golden case 파일과 JSON 스키마 주석(케이스 id, 입력 이벤트, 기대 결과, 근거 FR)을 만든다 (shared/stage/stage-rule-cases.json)
 - [x] T091 [P] 체중 전용 사다리를 제외하는 계약을 001·002·003·004·005·006·007·011·013에 반영하고, 프로필 체중 목표·체중 기록·칼로리 표시는 유지한다. 001·003의 완료된 phase 구현 변경은 각 변경 Task로 추적한다 (specs/, android/core/domain/, android/core/fixtures/, server/src/main/java/com/learnrun/stage/)
 
