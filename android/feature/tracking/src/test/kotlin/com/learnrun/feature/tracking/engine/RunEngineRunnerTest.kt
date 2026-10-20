@@ -1,0 +1,146 @@
+package com.learnrun.feature.tracking.engine
+
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.run.TrackingEndReason
+import com.learnrun.core.domain.tracking.LocationAvailability
+import com.learnrun.core.domain.tracking.LocationFix
+import com.learnrun.core.domain.tracking.LocationUpdates
+import com.learnrun.core.fixtures.tracking.TrackingStarts
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+// 입력 수집 예외와 FGS 시작 실패를 runner가 기록을 멈추지 않고 사유를 남겨 닫는지 본다(FR-004·FR-008).
+@OptIn(ExperimentalCoroutinesApi::class)
+class RunEngineRunnerTest {
+    private class ThrowingLocations(
+        private val error: Throwable,
+    ) : LocationUpdates {
+        override fun fixes(): Flow<LocationFix> = flow { throw error }
+
+        override fun availability(): Flow<LocationAvailability> = emptyFlow()
+    }
+
+    private object NoLocations : LocationUpdates {
+        override fun fixes(): Flow<LocationFix> = emptyFlow()
+
+        override fun availability(): Flow<LocationAvailability> = emptyFlow()
+    }
+
+    @Test
+    fun `위치 구독이 SecurityException을 던지면 권한 회수로 기록을 닫는다`() =
+        runTest {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            val runner =
+                RunEngineRunner(
+                    engine = h.engine,
+                    locations = ThrowingLocations(SecurityException("no location permission")),
+                    fatigueSignals = emptyFlow(),
+                    monotonic = h.clock,
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+            runner.onEngine { begin() }
+
+            val job = runner.launch(backgroundScope)
+            runCurrent()
+            advanceTimeBy(3_000)
+            runCurrent()
+
+            assertTrue(h.engine.finished)
+            assertEquals(
+                TrackingEndReason.PERMISSION_REVOKED,
+                h.store.finished
+                    .single()
+                    .trackingEndReason,
+            )
+            assertTrue(job.isCompleted)
+            assertFalse(job.isCancelled)
+        }
+
+    @Test
+    fun `위치 외 입력이 예외를 던져도 기록은 이어 간다`() =
+        runTest {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            val runner =
+                RunEngineRunner(
+                    engine = h.engine,
+                    locations = NoLocations,
+                    fatigueSignals = flow { throw IllegalStateException("watch link broke") },
+                    monotonic = h.clock,
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+            runner.onEngine { begin() }
+
+            val job = runner.launch(backgroundScope)
+            runCurrent()
+            repeat(3) {
+                h.clock.advanceMs(1_000)
+                advanceTimeBy(1_000)
+                runCurrent()
+            }
+
+            assertTrue(job.isActive)
+            assertFalse(h.engine.finished)
+            assertEquals(
+                3_000L,
+                h.holder.snapshot.value!!
+                    .elapsedMs,
+            )
+            job.cancel()
+        }
+
+    @Test
+    fun `FGS를 띄우지 못하면 START_FAILED로 닫고 실패를 돌려준다`() =
+        runTest {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            val runner =
+                RunEngineRunner(
+                    engine = h.engine,
+                    locations = NoLocations,
+                    fatigueSignals = emptyFlow(),
+                    monotonic = h.clock,
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+            runner.onEngine { begin() }
+
+            val result = runner.closeIfForegroundFailed(started = false)
+
+            val error = (result as DomainResult.Failure).error as DomainError.Validation
+            assertEquals(RunSessionControllerImpl.FOREGROUND_START_FAILED, error.code)
+            assertTrue(h.engine.finished)
+            assertEquals(
+                TrackingEndReason.START_FAILED,
+                h.store.finished
+                    .single()
+                    .trackingEndReason,
+            )
+        }
+
+    @Test
+    fun `FGS가 뜨면 성공을 돌려주고 기록을 그대로 둔다`() =
+        runTest {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            val runner =
+                RunEngineRunner(
+                    engine = h.engine,
+                    locations = NoLocations,
+                    fatigueSignals = emptyFlow(),
+                    monotonic = h.clock,
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                )
+            runner.onEngine { begin() }
+
+            assertEquals(DomainResult.Success(Unit), runner.closeIfForegroundFailed(started = true))
+            assertFalse(h.engine.finished)
+        }
+}

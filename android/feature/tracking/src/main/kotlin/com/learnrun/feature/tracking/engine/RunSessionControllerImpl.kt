@@ -1,0 +1,225 @@
+package com.learnrun.feature.tracking.engine
+
+import android.content.Context
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
+import com.learnrun.core.domain.common.flatMap
+import com.learnrun.core.domain.common.map
+import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.RunQuery
+import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.MetronomeTarget
+import com.learnrun.core.domain.tracking.MonotonicClock
+import com.learnrun.core.domain.tracking.NoPolicyInput
+import com.learnrun.core.domain.tracking.RecoveryDecision
+import com.learnrun.core.domain.tracking.RecoveryPrompt
+import com.learnrun.core.domain.tracking.RunPolicy
+import com.learnrun.core.domain.tracking.RunSessionController
+import com.learnrun.core.domain.tracking.RunSessionStore
+import com.learnrun.core.domain.tracking.RunStartRequest
+import com.learnrun.core.domain.tracking.RunStartStore
+import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.feature.tracking.audio.MetronomeController
+import com.learnrun.feature.tracking.di.TrackingScope
+import com.learnrun.feature.tracking.di.policyFor
+import com.learnrun.feature.tracking.service.RunTrackingService
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * 시작·일시정지·종료·복구 명령(contracts/run-session.md, T040). 시작은 005 시작 버튼과 003 측정 시작이 부른다.
+ * 처리 순서: `StageRepository.prepareStart` → [RunStartStore](run 생성·정책 보충값·세션 행 한 트랜잭션) → 엔진 시작 → FGS 시작.
+ * FGS를 띄우지 못하면 같은 run을 START_FAILED·거리 0으로 닫고 Validation([FOREGROUND_START_FAILED]) 실패를 돌려준다.
+ */
+@Singleton
+class RunSessionControllerImpl
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+        private val stages: StageRepository,
+        private val runs: RunRepository,
+        private val startStore: RunStartStore,
+        private val store: RunSessionStore,
+        private val policies: Map<String, @JvmSuppressWildcards RunPolicy>,
+        private val factory: RunEngineFactory,
+        private val permissions: PermissionStateProvider,
+        private val clock: Clock,
+        private val monotonic: MonotonicClock,
+        private val config: TrackingRuleConfig,
+        private val metronome: MetronomeController,
+        @TrackingScope private val scope: CoroutineScope,
+    ) : RunSessionController {
+        companion object {
+            /** start·recover(RESUME)가 FGS를 띄우지 못해 run을 START_FAILED로 닫았을 때의 Validation 코드. */
+            const val FOREGROUND_START_FAILED = "FOREGROUND_START_FAILED"
+
+            private const val ASSESSMENT_LIMIT = 50
+        }
+
+        private val mutex = Mutex()
+        private var runner: RunEngineRunner? = null
+        private val recoveryPrompt = MutableStateFlow<RecoveryPrompt?>(null)
+        private var pendingRecovery: RunRecovery.Plan.Ask? = null
+        private val metronomeLink = MetronomeSessionLink(metronome)
+
+        private val recovery: RunRecovery
+            get() = RunRecovery(store, runs, permissions, policies, clock, monotonic, config)
+
+        override suspend fun start(request: RunStartRequest): DomainResult<RunId> =
+            mutex.withLock {
+                if (activeRunner() != null ||
+                    store.active() != null
+                ) {
+                    return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
+                }
+                val policy = policies.policyFor(request.policy) ?: return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "policy")
+                val target = metronomeTarget(request.start.mode)
+                stages
+                    .prepareStart(request.start)
+                    .flatMap { snapshot ->
+                        val prepared = request.start.copy(startSnapshot = snapshot)
+                        startStore.start(prepared, policy.initialRecord(snapshot)) { record ->
+                            val context = RunContext.of(record)
+                            RunSessions.fresh(
+                                context,
+                                clock,
+                                monotonic,
+                                config,
+                                policy.encodeState(policy.initialState(request.policyInput, record.start)),
+                                target.spm,
+                                target.source,
+                            )
+                        }
+                    }.flatMap { record ->
+                        val launched = factory.create(RunContext.of(record), store.active()!!, null, policy, request.policyInput)
+                        launch(launched)
+                        launched.onEngine { begin() }
+                        launched.closeIfForegroundFailed(startForeground()).map { record.id }
+                    }
+            }
+
+        override suspend fun pause(): DomainResult<Unit> = command { pause() }
+
+        override suspend fun resume(): DomainResult<Unit> = command { resume() }
+
+        override suspend fun finish(reason: FinishReason): DomainResult<Unit> {
+            val current = activeRunner() ?: return validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
+            return current.onEngine { finish(reason) }
+        }
+
+        override suspend fun setMetronome(enabled: Boolean): DomainResult<Unit> {
+            if (activeRunner() == null) return validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
+            metronome.setEnabled(enabled)
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun recover(decision: RecoveryDecision): DomainResult<Unit> =
+            mutex.withLock {
+                val plan = pendingRecovery ?: return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "recovery")
+                pendingRecovery = null
+                recoveryPrompt.value = null
+                when (decision) {
+                    RecoveryDecision.FINISH -> recovery.close(plan.session, FinishReason.APP_EXIT)
+                    RecoveryDecision.RESUME -> resumeFrom(plan)
+                }
+            }
+
+        /** 앱 실행 때 한 번 부른다. 묻지 않고 닫을 행은 여기서 닫고, 물어야 하면 [observeRecovery]로 낸다. */
+        suspend fun checkRecovery() {
+            mutex.withLock {
+                if (activeRunner() != null) return
+                when (val plan = recovery.assess()) {
+                    RunRecovery.Plan.None -> {
+                        Unit
+                    }
+
+                    is RunRecovery.Plan.Close -> {
+                        recovery.close(plan.session, plan.reason)
+                    }
+
+                    is RunRecovery.Plan.Ask -> {
+                        pendingRecovery = plan
+                        recoveryPrompt.value = plan.prompt
+                    }
+                }
+            }
+        }
+
+        override fun observeRecovery(): Flow<RecoveryPrompt?> = recoveryPrompt.asStateFlow()
+
+        /** 서비스가 받은 배터리 잔량. */
+        suspend fun onBatteryLevel(percent: Int) {
+            activeRunner()?.onEngine { onBatteryLevel(percent) }
+        }
+
+        /** 서비스가 startForeground에 실패했을 때 부른다. */
+        suspend fun onForegroundFailed() {
+            activeRunner()?.onEngine { finish(FinishReason.START_FAILED) }
+        }
+
+        private suspend fun resumeFrom(plan: RunRecovery.Plan.Ask): DomainResult<Unit> {
+            val context = RunContext.of(plan.record)
+            val policy = policies.policyFor(context.policy) ?: return validationFailure(ValidationCodes.NOT_ALLOWED, "policy")
+            val launched = factory.create(context, plan.session, plan.record.tracking, policy, NoPolicyInput)
+            launch(launched)
+            launched.onEngine { resumeAfterGap(recovery.gapMs(plan.session)) }
+            return launched.closeIfForegroundFailed(startForeground())
+        }
+
+        private suspend fun launch(next: RunEngineRunner) {
+            runner = next
+            metronomeLink.launch(next, scope) { if (runner === next) runner = null }
+        }
+
+        // 첫 측정과 최근 5회 기록으로 목표 케이던스를 정한다(FR-026).
+        // 최근 기록은 5건만 읽는다. 첫 측정은 RunQuery에 오름차순 정렬이 없어 측정 기록을 최신순으로 읽고 그중 가장 이른 것을 쓴다.
+        private suspend fun metronomeTarget(mode: RunMode): MetronomeTarget.Result {
+            val recent = runs.observePage(RunQuery(limit = config.metronomeRecentRuns)).first()
+            val assessments = runs.observePage(RunQuery(kinds = setOf(RunKind.ASSESSMENT), limit = ASSESSMENT_LIMIT)).first()
+            return MetronomeTarget.compute(recent + assessments, mode, config)
+        }
+
+        private fun activeRunner(): RunEngineRunner? = runner?.takeIf { !it.engine.finished }
+
+        private suspend fun command(block: suspend RunEngine.() -> Unit): DomainResult<Unit> {
+            val current = activeRunner() ?: return validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
+            current.onEngine(block)
+            return DomainResult.Success(Unit)
+        }
+
+        // 위치 타입 FGS는 앱이 보일 때만 시작할 수 있다(Android 14+). 실패하면 false.
+        private fun startForeground(): Boolean =
+            try {
+                RunTrackingService.start(context)
+                true
+            } catch (_: IllegalStateException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            }
+    }
+
+/**
+ * FGS를 띄우지 못했으면 run을 START_FAILED로 닫고 [RunSessionControllerImpl.FOREGROUND_START_FAILED] 실패를 돌려준다.
+ * 닫기 저장이 실패해도 실패를 돌려준다. 그 run은 FINISHING으로 남아 runner가 다시 확정한다.
+ */
+internal suspend fun RunEngineRunner.closeIfForegroundFailed(started: Boolean): DomainResult<Unit> {
+    if (started) return DomainResult.Success(Unit)
+    onEngine { finish(FinishReason.START_FAILED) }
+    return validationFailure(RunSessionControllerImpl.FOREGROUND_START_FAILED, "foregroundService")
+}
