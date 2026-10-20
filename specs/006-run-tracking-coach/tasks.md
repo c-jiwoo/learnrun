@@ -162,15 +162,15 @@ Epic: S15P31E104-134
 
 ### Tests for User Story 4
 
-- [ ] T066 [P] [US4] `MetronomeTarget` 테스트: 첫 측정 + 최근 5회 같은 출처·`cadenceValid=true` 기록의 중앙값의 중앙값, 기록 없음 170, 출처 다른 기록만 170, 120~220 자르기 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/MetronomeTargetTest.kt)
-- [ ] T067 [P] [US4] 메트로놈 테스트: 170SPM 비트 간격 352.9ms를 프레임 단위로 계산해 1시간 누적 드리프트 0, `requestOn` 결과 `TurnedOn`/`AlreadyOn`/`SuggestedOnly`(사용자가 끈 경우), TTS 시작·끝에 gain 0.3↔1.0 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/MetronomePlayerTest.kt)
+- [x] T066 [P] [US4] `MetronomeTarget` 테스트: 첫 측정 + 최근 5회 같은 출처·`cadenceValid=true` 기록의 중앙값의 중앙값, 기록 없음 170, 출처 다른 기록만 170, 120~220 자르기 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/MetronomeTargetTest.kt)
+- [x] T067 [P] [US4] 메트로놈 테스트: 170SPM 비트 간격 352.9ms를 프레임 단위로 계산해 1시간 누적 드리프트 0, `requestOn` 결과 `TurnedOn`/`AlreadyOn`/`SuggestedOnly`(사용자가 끈 경우), TTS 시작·끝에 gain 0.3↔1.0 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/MetronomePlayerTest.kt)
 
 ### Implementation for User Story 4
 
-- [ ] T068 [P] [US4] `MetronomeTarget`: 001 `runs`의 `cadenceSamples`·`cadenceValid`·`mode`로 목표 SPM 계산 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/MetronomeTarget.kt)
-- [ ] T069 [US4] `MetronomePlayer`: `AudioTrack` `MODE_STREAM` 48kHz mono PCM16 `PERFORMANCE_MODE_LOW_LATENCY`, 전용 스레드가 클릭·무음을 프레임 단위로 기록, `USAGE_ASSISTANCE_SONIFICATION`, 오디오 포커스 없음 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/MetronomePlayer.kt)
-- [ ] T070 [US4] `MetronomeRequests` 구현과 `setMetronome`(끄면 `userTurnedOff=true`), TTS 진행 중 gain 낮추기 연결, `RunSession.metronome` 중간 저장 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/MetronomeController.kt)
-- [ ] T071 [US4] 달리기 화면 메트로놈 켜기·끄기 버튼과 목표 SPM 표시, `SuggestedOnly`일 때 켜기 제안 카드 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt)
+- [x] T068 [P] [US4] `MetronomeTarget`: 001 `runs`의 `cadenceSamples`·`cadenceValid`·`mode`로 목표 SPM 계산 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/MetronomeTarget.kt)
+- [x] T069 [US4] `MetronomePlayer`: `AudioTrack` `MODE_STREAM` 48kHz mono PCM16 `PERFORMANCE_MODE_LOW_LATENCY`, 전용 스레드가 클릭·무음을 프레임 단위로 기록, `USAGE_ASSISTANCE_SONIFICATION`, 오디오 포커스 없음 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/MetronomePlayer.kt)
+- [x] T070 [US4] `MetronomeRequests` 구현과 `setMetronome`(끄면 `userTurnedOff=true`), TTS 진행 중 gain 낮추기 연결, `RunSession.metronome` 중간 저장 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/MetronomeController.kt)
+- [x] T071 [US4] 달리기 화면 메트로놈 켜기·끄기 버튼과 목표 SPM 표시, `SuggestedOnly`일 때 켜기 제안 카드 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt)
 
 **Checkpoint**: 메트로놈이 단독으로 동작하고 008 요청을 받을 수 있다.
 

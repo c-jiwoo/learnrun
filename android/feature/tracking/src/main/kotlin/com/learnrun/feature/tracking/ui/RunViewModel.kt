@@ -6,6 +6,7 @@ import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.RecoveryPrompt
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
+import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.service.RunNotification
@@ -25,6 +26,8 @@ data class RunUiState(
     val snapshot: RunSessionSnapshot? = null,
     val recovery: RecoveryPrompt? = null,
     val notices: Set<RunNotice> = emptySet(),
+    // 008 요청을 켜지 않고 제안만 했으면 true(FR-028).
+    val metronomeSuggested: Boolean = false,
 )
 
 enum class RunNotice {
@@ -44,6 +47,7 @@ class RunViewModel
         private val reader: ActiveRunSessionHolder,
         private val controller: RunSessionControllerImpl,
         private val notification: RunNotification,
+        private val metronome: MetronomeController,
     ) : ViewModel() {
         private val dismissed = MutableStateFlow<Set<RunNotice>>(emptySet())
 
@@ -51,8 +55,13 @@ class RunViewModel
         val finished: Flow<RunId> = reader.finishedRun.filterNotNull()
 
         val state: StateFlow<RunUiState> =
-            combine(reader.snapshot, controller.observeRecovery(), dismissed) { snapshot, recovery, closed ->
-                RunUiState(snapshot, recovery, notices(snapshot) - closed)
+            combine(
+                reader.snapshot,
+                controller.observeRecovery(),
+                dismissed,
+                metronome.suggestion,
+            ) { snapshot, recovery, closed, suggested ->
+                RunUiState(snapshot, recovery, notices(snapshot) - closed, suggested)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RunUiState())
 
         init {
@@ -69,6 +78,8 @@ class RunViewModel
         fun finish() = launch { controller.finish() }
 
         fun recover(decision: RecoveryDecision) = launch { controller.recover(decision) }
+
+        fun setMetronome(enabled: Boolean) = launch { controller.setMetronome(enabled) }
 
         fun dismiss(notice: RunNotice) {
             dismissed.value = dismissed.value + notice
