@@ -25,4 +25,5 @@ include(
     ":core:fixtures",
     ":feature:foundation",
     ":feature:onboarding",
+    ":feature:assessment",
 )
