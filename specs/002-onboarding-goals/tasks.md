@@ -69,18 +69,18 @@ Epic: S15P31E104-111
 
 ### Tests for User Story 1
 
-- [ ] T023 [P] [US1] `RunAnswerChoice` → 분 변환(구간 하한, `UNKNOWN`=0)과 `UNKNOWN`은 NEW에서만 허용하는 규칙 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/RunAnswerChoiceTest.kt)
-- [ ] T024 [P] [US1] 경험·맞춤 질문 화면 Compose UI test를 쓴다: 단일 선택, NEW에서만 "잘 모르겠어요" 표시, 답 없이 다음 누르면 안내 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/experience/ExperienceFlowTest.kt)
-- [ ] T025 [P] [US1] 서버 `PUT /me/onboarding`에서 NEW가 아닌데 `runAnswerChoice=UNKNOWN`이면 422 `RUN_ANSWER_INVALID`인지 Testcontainers 테스트를 쓴다 (server/src/test/java/com/learnrun/onboarding/RunAnswerValidationTest.java)
+- [x] T023 [P] [US1] `RunAnswerChoice` → 분 변환(구간 하한, `UNKNOWN`=0)과 `UNKNOWN`은 NEW에서만 허용하는 규칙 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/RunAnswerChoiceTest.kt)
+- [x] T024 [P] [US1] 경험·맞춤 질문 화면 Compose UI test를 쓴다: 단일 선택, NEW에서만 "잘 모르겠어요" 표시, 답 없이 다음 누르면 안내 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/experience/ExperienceFlowTest.kt, 화면 테스트용 android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeOnboardingRepository.kt)
+- [x] T025 [P] [US1] 서버 `PUT /me/onboarding`에서 NEW가 아닌데 `runAnswerChoice=UNKNOWN`이면 422 `RUN_ANSWER_INVALID`인지 통합 테스트를 쓴다. Docker 없이 도는 001 embedded PostgreSQL 기반이다 (server/src/test/java/com/learnrun/onboarding/RunAnswerValidationTest.java)
 
 ### Implementation for User Story 1
 
-- [ ] T026 [US1] `RunAnswerChoice`의 분 변환과 허용 검사를 구현한다(research R2) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/RunAnswerChoice.kt)
-- [ ] T027 [US1] `ExperienceViewModel`을 만들어 `EXPERIENCE`·`RUN_ANSWER` 단계를 `saveStep`으로 저장한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceViewModel.kt)
-- [ ] T028 [P] [US1] "달려 본 적 있어요?" 경험 선택 화면을 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceScreen.kt)
-- [ ] T029 [P] [US1] "쉬지 않고 얼마나 달릴 수 있어요?" 맞춤 질문 화면과 미선택 안내를 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/RunAnswerScreen.kt)
-- [ ] T030 [US1] 두 화면을 `OnboardingNavGraph`에 연결하고 저장 후 목표 화면으로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt)
-- [ ] T031 [US1] 서버 `OnboardingProgressService`에 `RUN_ANSWER_INVALID` 검사를 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
+- [x] T026 [US1] `RunAnswerChoice`의 분 변환과 허용 검사를 구현한다(research R2) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/RunAnswerChoice.kt)
+- [x] T027 [US1] `ExperienceViewModel`을 만들어 `EXPERIENCE`·`RUN_ANSWER` 단계를 `saveStep`으로 저장한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceViewModel.kt)
+- [x] T028 [P] [US1] "달려 본 적 있어요?" 경험 선택 화면을 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceScreen.kt, 공통 OnboardingOption·OnboardingDimens·strings.xml)
+- [x] T029 [P] [US1] "쉬지 않고 얼마나 달릴 수 있어요?" 맞춤 질문 화면과 미선택 안내를 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/RunAnswerScreen.kt)
+- [x] T030 [US1] 두 화면을 `OnboardingNavGraph`에 연결하고 저장 후 목표 화면으로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt)
+- [x] T031 [US1] 서버 `OnboardingProgressService`에 `RUN_ANSWER_INVALID` 검사를 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
 
 **Checkpoint**: 경험·맞춤 질문 답이 프로필에 저장되고 다음 단계로 이어진다
 
