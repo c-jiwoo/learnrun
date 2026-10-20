@@ -114,7 +114,7 @@ Epic: S15P31E104-134
 
 ### Tests for User Story 2
 
-- [ ] T050 [P] [US2] `CadenceCalculator` 테스트: 최근 10초 걸음 증가분으로 5초마다 SPM, `CADENCE_LOW_40PCT` 무효, 일시정지·멈춤·신호 불량·워치 끊김 구간은 무효 계산에서 제외, 센서 없음이면 `cadenceValid=null` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/CadenceCalculatorTest.kt)
+- [x] T050 [P] [US2] `CadenceCalculator` 테스트: 최근 10초 걸음 증가분으로 5초마다 SPM, `CADENCE_LOW_40PCT` 무효, 일시정지·멈춤·신호 불량·워치 끊김 구간은 무효 계산에서 제외, 센서 없음이면 `cadenceValid=null` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/CadenceCalculatorTest.kt)
 - [ ] T051 [P] [US2] 엔진 케이던스 테스트: 휴대폰+워치는 `source=WATCH`만 저장하고 워치 3분 끊김 구간은 비움, 휴대폰만·권한 없음·센서 없음은 `cadence.unavailable` 1회와 `warnings.noCadence=true`·`cadenceSamples=[]`·`stepCount=null`, 복구 뒤 다시 알리지 않음 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/RunEngineCadenceTest.kt)
 
 ### Implementation for User Story 2
