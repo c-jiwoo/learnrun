@@ -1,0 +1,138 @@
+package com.learnrun.feature.tracking.di
+
+import android.content.Context
+import android.provider.Settings
+import com.learnrun.core.domain.coach.CoachPhraseSources
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.port.PhraseRegistry
+import com.learnrun.core.domain.tracking.MonotonicClock
+import com.learnrun.core.domain.tracking.RunPolicy
+import com.learnrun.core.domain.tracking.RunPolicyKey
+import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.core.domain.tracking.StageRunPolicy
+import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.core.domain.tracking.VoiceGuidance
+import com.learnrun.feature.tracking.audio.TtsVoiceOutput
+import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
+import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
+import dagger.Binds
+import dagger.BindsOptionalOf
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoMap
+import dagger.multibindings.Multibinds
+import dagger.multibindings.StringKey
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.emptyFlow
+import java.util.Optional
+import javax.inject.Qualifier
+import javax.inject.Singleton
+
+/** 008이 공개하는 피로 신호 Flow. 008이 `@FatigueSignals SharedFlow<FatigueSignal>`을 provide하면 엔진이 구독한다. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class FatigueSignals
+
+/** 엔진 실행용 coroutine scope. 앱 프로세스와 수명이 같다. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class TrackingScope
+
+/**
+ * 006 Hilt 바인딩(T021). RunPolicy는 `@IntoMap @StringKey(RunPolicyKey.X.name)`로 등록한다.
+ * Dagger map key를 core:domain(순수 Kotlin)에 둘 수 없어 enum 대신 이름 문자열을 key로 쓴다. 003은 "ASSESSMENT", 007은 "INTERVAL".
+ * RunSessionController·MetronomeRequests 바인딩은 구현이 생기는 T040·T070에서 더한다.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+object TrackingModule {
+    @Provides
+    @Singleton
+    fun phraseRegistry(): PhraseRegistry = CoachPhraseSources.registry()
+
+    @Provides
+    fun ruleConfig(): TrackingRuleConfig = TrackingRuleConfig.DEFAULT
+
+    @Provides
+    @Singleton
+    @TrackingScope
+    fun trackingScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @Provides
+    @Singleton
+    fun monotonicClock(
+        @ApplicationContext context: Context,
+    ): MonotonicClock =
+        object : MonotonicClock {
+            override fun elapsedRealtimeNanos(): Long = android.os.SystemClock.elapsedRealtimeNanos()
+
+            override fun bootCount(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+        }
+
+    @Provides
+    @Singleton
+    fun ttsVoiceOutput(
+        @ApplicationContext context: Context,
+    ): TtsVoiceOutput = TtsVoiceOutput(context)
+
+    @Provides
+    @Singleton
+    fun voiceGuidanceQueue(
+        phrases: PhraseRegistry,
+        output: TtsVoiceOutput,
+        clock: Clock,
+        monotonic: MonotonicClock,
+        holder: ActiveRunSessionHolder,
+        config: TrackingRuleConfig,
+        @TrackingScope scope: CoroutineScope,
+    ): VoiceGuidanceQueue =
+        VoiceGuidanceQueue(
+            phrases = phrases,
+            output = output,
+            clock = clock,
+            elapsedMs = { monotonic.elapsedRealtimeNanos() / 1_000_000 },
+            scope = scope,
+            sessionActive = { holder.snapshot.value != null },
+            voiceEnabled = { true },
+            ruleVersion = config.version,
+        ).also { it.start() }
+
+    @Provides
+    @IntoMap
+    @StringKey("STAGE")
+    fun stagePolicy(): RunPolicy = StageRunPolicy
+
+    /** 008 구현 전에는 빈 Flow다. */
+    @Provides
+    fun fatigueSignals(
+        @FatigueSignals signals: Optional<SharedFlow<FatigueSignal>>,
+    ): Flow<FatigueSignal> = signals.orElse(null) ?: emptyFlow()
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class TrackingBindings {
+    @Binds
+    abstract fun runSessionReader(holder: ActiveRunSessionHolder): RunSessionReader
+
+    @Binds
+    abstract fun voiceGuidance(queue: VoiceGuidanceQueue): VoiceGuidance
+
+    @Multibinds
+    abstract fun runPolicies(): Map<String, RunPolicy>
+
+    @BindsOptionalOf
+    @FatigueSignals
+    abstract fun fatigueSignalFlow(): SharedFlow<FatigueSignal>
+}
+
+/** Hilt map의 이름 key를 정책 종류로 찾는다. */
+fun Map<String, RunPolicy>.policyFor(key: RunPolicyKey): RunPolicy? = this[key.name]
