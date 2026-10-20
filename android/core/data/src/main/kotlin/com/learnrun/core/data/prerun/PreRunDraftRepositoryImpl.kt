@@ -8,10 +8,10 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
+import com.learnrun.core.domain.prerun.PreRunConfig
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunMode
-import java.time.Duration
 import javax.inject.Inject
 
 /** Room에 계정별 준비 초안 한 행을 저장하고 30분 만료·화면 이탈 정리를 적용한다. */
@@ -28,7 +28,7 @@ class PreRunDraftRepositoryImpl
                     val stored = dao.get(userId.toString()) ?: return@transact DomainResult.Success(null)
                     val draft = stored.toDomain()
                     val completedAt = draft.checkInCompletedAt
-                    if (completedAt != null && completedAt.plus(CHECK_IN_RETENTION).isBefore(clock.now())) {
+                    if (completedAt != null && completedAt.plusMillis(PreRunConfig.DRAFT_RETENTION_MS).isBefore(clock.now())) {
                         dao.delete(userId.toString())
                         DomainResult.Success(null)
                     } else {
@@ -63,8 +63,4 @@ class PreRunDraftRepositoryImpl
                 db.preRunDraftDao().delete(userId.toString())
                 DomainResult.Success(Unit)
             }
-
-        private companion object {
-            val CHECK_IN_RETENTION: Duration = Duration.ofMinutes(30)
-        }
     }
