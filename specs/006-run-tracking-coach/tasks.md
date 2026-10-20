@@ -48,7 +48,7 @@ Epic: S15P31E104-134
 - [x] T010 [P] 003·007·008 독립 검증용 `FakeRunEngine`: `RunSessionReader`·`VoiceGuidance`·`MetronomeRequests` fake, 1초 tick과 `wakeAtMovingMs` 예약 tick, 일시정지 중 이동 시간 정지, `liveGap`·`policyTag`가 채워진 1Hz `RunSample`을 fake clock으로 재현 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/tracking/FakeRunEngine.kt)
 - [x] T011 Room 엔티티 `RunSessionEntity`(`run_sessions`, 로컬 전용)와 `RunSessionDao` 작성. 구간은 001 1.1.0 `run_segments` 표에 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/tracking/RunSessionDao.kt)
 - [x] T012 001 Room database에 `run_sessions` 엔티티 등록과 migration 추가, 진행 중 세션 1개 제약 확인 (android/core/data/src/main/kotlin/com/learnrun/core/data/db/)
-- [ ] T013 [P] 중간 저장 테스트: 추가분만 쓰는지, seq 중복 없음, 한 트랜잭션 실패 시 전부 롤백, 1회 쓰기 p95 50ms 이하 (android/core/data/src/test/kotlin/com/learnrun/core/data/tracking/RunCheckpointWriterTest.kt)
+- [x] T013 [P] 중간 저장 테스트: 추가분만 쓰는지, seq 중복 없음, 한 트랜잭션 실패 시 전부 롤백, 1회 쓰기 p95 50ms 이하 (android/core/data/src/test/kotlin/com/learnrun/core/data/tracking/RunCheckpointWriterTest.kt)
 - [ ] T014 `RunCheckpointWriter`: 지난 저장 뒤 추가된 경로 점·케이던스·심박·일시정지·구간·음성 로그와 `run_sessions` 상태를 `RunRepository.appendTracking`과 한 Room 트랜잭션으로 저장 (android/core/data/src/main/kotlin/com/learnrun/core/data/tracking/RunCheckpointWriter.kt)
 - [ ] T015 [P] `MotionDetector` 테스트: 속도 3점 중앙값 1.5km/h 미만 5초 멈춤, 3km/h 3초 재개, 최근 5초 3보 이상이면 멈춤 아님, 걷기 4km/h 2분 멈춤 0회, 멈춤 지속 시간 누적 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/MotionDetectorTest.kt)
 - [ ] T016 `MotionDetector` 구현: 멈춤·재개 판정과 멈춤 지속 시간을 내놓고 자동 일시정지 켜짐/꺼짐 처리는 호출하는 쪽에 맡긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/MotionDetector.kt)
