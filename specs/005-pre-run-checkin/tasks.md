@@ -41,7 +41,7 @@ Epic: S15P31E104-139
 - [x] T003 초안 값을 `PreRunConfig`에 모은다(GPS 20m·fix 나이 5초·이탈 유예 10초, 60초, 체크인 30분, 날씨 1시간·3시간·10km, 타임아웃 5초) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PreRunConfig.kt)
 - [x] T004 [P] `PainArea` 8개 코드와 표시 순서를 만든다. 001 계약 1.1.0 `CheckIn.painAreas: List<String>`에 이 순서로 넣는다(FR-010, research §9) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PainArea.kt)
 - [x] T005 [P] 다른 spec 타입 없이 정의할 수 있는 모델 `PreRunDraft`, `GpsStatus`, `RunModeLock`, `WindForecast`를 data-model §1·§3·§4대로 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/model/)
-- [ ] T006 [P] `PreRunDraftRepository` 테스트를 먼저 쓴다: 사용자당 한 행, 체크인 완료 29분 뒤 유지·31분 뒤 읽을 때 삭제, 체크인 전 draft와 측정 draft는 화면을 떠나면 삭제, 출발·워치 전달 성공 뒤 삭제(FR-009, US1-6) (android/core/data/src/test/kotlin/com/learnrun/core/data/prerun/PreRunDraftRepositoryTest.kt)
+- [x] T006 [P] `PreRunDraftRepository` 테스트를 먼저 쓴다: 사용자당 한 행, 체크인 완료 29분 뒤 유지·31분 뒤 읽을 때 삭제, 체크인 전 draft와 측정 draft는 화면을 떠나면 삭제, 출발·워치 전달 성공 뒤 삭제(FR-009, US1-6) (android/core/data/src/test/kotlin/com/learnrun/core/data/prerun/PreRunDraftRepositoryTest.kt)
 - [ ] T007 [P] Room 엔티티·DAO `PreRunDraftEntity`, `WeatherCacheEntity`를 만든다(로컬 전용, 서버 미동기화) (android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/room/)
 - [ ] T008 005 표 Room migration을 작성하고 001 Room database에 엔티티·migration을 등록한다. 계정 잠금은 001 로그아웃 규칙을 따른다 (android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/room/PreRunMigrations.kt)
 - [ ] T009 `PreRunDraftRepositoryImpl`을 구현한다(Clock 주입, 30분 만료) (android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/PreRunDraftRepositoryImpl.kt)
