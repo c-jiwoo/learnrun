@@ -80,7 +80,7 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 ## 8. 연속 이동과 완료 (FR-038·FR-039)
 
-- **Decision**: `ContinuousMovingTracker`는 수동 일시정지, 자동 일시정지, `STOPPED_EXCLUDED`, `APP_GAP`(13절)에서 현재 연속 구간을 끝낸다. `maxContinuousMovingMs`는 시간 축(`DURATION`) 기록 유지·도전에서만 저장하고 다른 축·측정·인터벌은 null이다. 목표 시간 이상이 되는 순간 `durationGoalAchieved=true`를 고정하고 이후 휴식으로 되돌리지 않는다. `CompletionEvaluator`는 시간 축은 `durationGoalAchieved`, 거리·기록 줄이기·체중 줄이기는 `distanceMeters ≥ 목표 거리`로 완료를 정한다. 인터벌은 007 `IntervalPolicy`, 측정은 003이 정한다.
+- **Decision**: `ContinuousMovingTracker`는 수동 일시정지, 자동 일시정지, `STOPPED_EXCLUDED`, `APP_GAP`(13절)에서 현재 연속 구간을 끝낸다. `maxContinuousMovingMs`는 시간 축(`DURATION`) 기록 유지·도전에서만 저장하고 다른 축·측정·인터벌은 null이다. 목표 시간 이상이 되는 순간 `durationGoalAchieved=true`를 고정하고 이후 휴식으로 되돌리지 않는다. `CompletionEvaluator`는 시간 축은 `durationGoalAchieved`, 거리·기록 줄이기는 `distanceMeters ≥ 목표 거리`로 완료를 정한다. 인터벌은 007 `IntervalPolicy`, 측정은 003이 정한다.
 - **Rationale**: spec 예시(10분·5분 휴식·10분 = 최대 10분)를 그대로 재현한다. `SIGNAL_LOST`는 사용자가 멈춘 게 아니므로 연속 구간을 끊지 않는다. `APP_GAP`은 일반 달리기에서 연속 구간을 끊는다. 첫 측정·재측정의 20초 이하 공백은 연속을 끊지 않고 이어 세지만 공백 시간 자체는 버틴 시간에 더하지 않는다(spec Edge Case).
 - **Alternatives considered**: 누적 이동 시간으로 완료를 보는 방식은 FR-039가 명시적으로 막는다.
 

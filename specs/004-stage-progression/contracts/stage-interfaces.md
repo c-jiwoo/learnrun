@@ -44,7 +44,7 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | nextSlotIndex, defaultKind | Int?, RunSlotKind? | 다음 회차와 기본 종류(FR-002, FR-022) |
 | defaultSelection | RunSelection? | 항상 `stage = Current`(FR-029) |
 | selectableStages | IntRange? | `firstStageNumber..current`(FR-028) |
-| challenge | `Available(targetStage, goal, paceRange)` / `MaxStageReached` | FR-019, FR-020, FR-010 |
+| challenge | `Available(targetStage, goal, paceRange)` / `MaxStageReached` | 사다리의 30번째 단계 또는 목표 수치 상한에 먼저 닿으면 MaxStageReached. 화면은 003 `assessment/reassess` 진입을 제공한다(FR-019, FR-020, FR-010) |
 | intervalStyle | `STANDARD` / `WALK_RUN` | INTERVAL을 고를 때 007에 넘길 값(FR-024) |
 | pendingReplacement | `{newLadderStartStage, firstGoal, firstPaceRange}`? | RESERVED 재측정 예약 미리보기. 005 FR-001이 보여 주며 적용은 출발 때 |
 | reselectionRequired | Boolean | FR-033으로 예약이 취소돼 재선택 안내가 필요함 |
@@ -114,7 +114,7 @@ LadderCalculator.stepAt(ladder: StageLadder, n: Int): LadderStep?
 
 ### LadderRules — 003 추천 계산
 
-인터페이스는 003이 `core/domain/stage/LadderRules.kt`에 선언하고, 004 구현은 `core/domain/stage/DefaultLadderRules.kt`다. 증가분(FR-007), 축별 목표 범위 자르기(FR-010), 다음 단계 목표(최고 단계면 null), `ruleVersion`을 내는 읽기 전용 규칙이다. 004가 `StageRuleConfig`·`LadderCalculator`로 구현하고, 003 `LadderRecommender`가 이 구현을 받아 쓴다. 003은 수치를 복제하지 않고 테스트에서는 `FakeLadderRules`를 쓴다. 메서드 이름은 003 [android-interfaces](../../003-first-assessment/contracts/android-interfaces.md)의 표기를 따른다.
+인터페이스는 003이 `core/domain/stage/LadderRules.kt`에 선언하고, 004 구현은 `core/domain/stage/DefaultLadderRules.kt`다. 증가분(FR-007), 축별 목표 범위 자르기(FR-010), 다음 목표 수치(수치 상한이면 null), `ruleVersion`을 내는 읽기 전용 규칙이다. `nextStageGoal`에는 사다리 번호가 없으므로 30단계 제한은 판단하지 않는다. 사다리의 최고 단계와 도전 가능 여부는 `LadderCalculator.stepAt`이 판단한다. 004가 `StageRuleConfig`·`LadderCalculator`로 구현하고, 003 `LadderRecommender`가 이 구현을 받아 쓴다. 003은 수치를 복제하지 않고 테스트에서는 `FakeLadderRules`를 쓴다. 메서드 이름은 003 [android-interfaces](../../003-first-assessment/contracts/android-interfaces.md)의 표기를 따른다.
 
 ## 6. 재측정 예약 유지 판단(FR-033) — 003
 
@@ -134,7 +134,7 @@ feature/stage는 다른 feature 모듈을 참조하지 않는다. app 모듈 `Le
 | --- | --- | --- |
 | `StageHomeScreen` | `lockedContent: @Composable () -> Unit`, `onStartRun: () -> Unit` | READY가 아닐 때 003 `StageLockedContent(onStart = { PreRunRoute.assessment(FIRST) 이동 })`, 출발은 005 `PreRunRoute.stage()` 이동 |
 | `StageHomeScreen` 재선택 안내 | `reselectionContent: @Composable (() -> Unit)?` | `TodayRunPlan.reselectionRequired`이면 003 `ReselectionNotice` |
-| `RunSelectionPanel` | `plan: TodayRunPlan`, `selection: RunSelection`, `onSelectionChange` | 005 시작 화면의 선택 slot에 꽂는다 |
+| `RunSelectionPanel` | `plan: TodayRunPlan`, `selection: RunSelection`, `onSelectionChange`, `onReassess: () -> Unit` | 005 시작 화면의 선택 slot에 꽂고 최고 단계의 "실력 재기"는 003 `assessment/reassess`로 연결한다 |
 
 ## 8. 샘플 시나리오 (core/fixtures 추가)
 
@@ -147,8 +147,9 @@ feature/stage는 다른 feature 모듈을 참조하지 않는다. app 모듈 `Le
 | `STAGE_LOWER_SELECTION` | 현재 6, 5단계 유지 완료 → 현재 6 유지, 기록은 5단계 |
 | `STAGE_RECORD_PENDING` | 기록 줄이기 도전 종료, report 없음 → 판정 중, 선택 허용 |
 | `STAGE_LATE_OLD_LADDER_PASS` | 교체 뒤 이전 사다리 도전 통과 도착 → 새 사다리 변화 없음, promotionApplied=false |
-| `STAGE_WEIGHT_INTERVAL` | 체중 줄이기 주 3회 → 인터벌/유지/도전, 인터벌 완료 → 유지 1회 인정 |
-| `STAGE_MAX_DURATION` | 120분 도달 → 도전 불가, 최고 단계 안내 |
+| `STAGE_INTERVAL_SELECTED` | 주 3회 중 첫 기록 유지를 인터벌로 선택 → 완료 시 유지 1회 인정; 다른 회차에 자동 배치 없음 |
+| `STAGE_MAX_DURATION` | 120분 도달 → 도전 불가, 최고 단계 안내·실력 재기 진입 |
+| `STAGE_MAX_LADDER` | 사다리의 30번째 단계 도달 → 도전 불가, 최고 단계 안내·실력 재기 진입 |
 | `STAGE_GOAL_CHANGE_MONDAY` | 시간 축 6단계(최근 통과 22분·3.1km) → 거리 축 변경 → 다음 월요일 7단계 3.1km |
 
 

@@ -13,6 +13,7 @@
 | `LocalDate`, `ZoneId`, `LocalTime` | ISO 날짜, IANA zone id, HH:mm:ss. Room TEXT, PostgreSQL date/text/time. |
 | `DurationMs`, `Meters`, `Kg`, `Pace` | Long ms ≥0, Double m ≥0, Decimal kg >0, Double sec/km >0. NaN·Infinity는 거절한다. |
 | `Axis` | `DURATION`, `DISTANCE`, `RECORD`, `WEIGHT`. 순서대로 이어 달리는 시간·달리는 거리·기록 줄이기·체중 줄이기다. |
+| `StageAxis` | 스테이지·사다리·주간 안내에서는 `DURATION`, `DISTANCE`, `RECORD`만 허용한다. `WEIGHT`는 프로필 목표·체중 기록에 남기고 체중 전용 스테이지는 후속 설계로 미룬다. |
 | `Goal` | `{axis, durationMs?, distanceMeters?, targetTimeMs?, targetWeightKg?, periodWeeks?}`. 축에 맞는 값만 채운다. (1.1.0) RECORD는 distanceMeters 필수·targetTimeMs 선택, WEIGHT는 targetWeightKg·periodWeeks가 각각 선택이다. DURATION·DISTANCE는 해당 값 하나를 채운다. profile의 목표 값 자체는 선택이다. |
 | `PaceRange` | `{fastSecPerKm: Double, slowSecPerKm: Double}`, 0 < fast ≤ slow. |
 | `RunMode`, `PhonePosition` | `PHONE`, `PHONE_WATCH`, `WATCH`; `POCKET`, `ARMBAND`, `HAND`. |
@@ -71,7 +72,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| currentStageNumber, reachedAt, axis | Int, Instant, Axis | 번호 ≥1, 주차와 무관. |
+| currentStageNumber, reachedAt, axis | Int, Instant, StageAxis | 번호 ≥1, 주차와 무관. |
 | maintenanceGoal, challengeGoal, targetPace | Goal, Goal?, PaceRange | 현재 단계 유지·다음 단계 도전 목표. (1.1.0) 최고 단계면 challengeGoal=null(004 FR-010). |
 | ladderId, firstStageNumber, firstStageGoal | Id, Int, Goal | 첫 사다리는 1, 교체 사다리는 적용 당시 current +1에서 시작한다. |
 | assessmentId | Id | 유효 MeasurementResult FK. |
@@ -162,7 +163,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 저장: 양쪽 `ladder_reservations`. User 1:N, measurementId FK.
 
-필드: `id:Id`, `userId:Id`, `measurementId:Id`, `axis:Axis`, `goal:Goal?`, `recommendedFirstGoal:Goal`, `reason:String`, `recommendedPace:PaceRange`, `choice:DEFAULT/EASIER/KEEP?`, `selectedFirstGoal:Goal?`, `selectedAt:Instant?`, `boundary:INITIAL_SELECTION/NEXT_STAGE_RUN`, `status:AWAITING_SELECTION/RESERVED/APPLIED/CANCELLED/KEPT`, `appliedLadderId:Id?`, `startStageNumber:Int?`, `appliedAt:Instant?`, `appliedWeek:LocalDate?`.
+필드: `id:Id`, `userId:Id`, `measurementId:Id`, `axis:StageAxis`, `goal:Goal?`, `recommendedFirstGoal:Goal`, `reason:String`, `recommendedPace:PaceRange`, `choice:DEFAULT/EASIER/KEEP?`, `selectedFirstGoal:Goal?`, `selectedAt:Instant?`, `boundary:INITIAL_SELECTION/NEXT_STAGE_RUN`, `status:AWAITING_SELECTION/RESERVED/APPLIED/CANCELLED/KEPT`, `appliedLadderId:Id?`, `startStageNumber:Int?`, `appliedAt:Instant?`, `appliedWeek:LocalDate?`.
 
 첫 측정은 선택 확정 때 초기 stage를 만들고 APPLIED. 재측정은 `AWAITING_SELECTION → RESERVED → APPLIED`이며 다음 스테이지 달리기 출발 트랜잭션에서 적용한다. KEEP은 재측정만 가능하며 `AWAITING_SELECTION → KEPT`. 대기·예약은 CANCELLED 가능. 선택 이후 selectedAt·selectedFirstGoal 필수(KEEP은 현재 목표 복사). 적용 후 사다리·단계·시각·주 필수. RESERVED 상태에서는 기존 stage를 덮어쓰지 않는다. 축·목표 변경 예약은 이 엔티티로 표현하지 않는다.
 
@@ -170,7 +171,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 저장: 양쪽 `ladder_replacement_history`. User 1:N, 삭제 전 append-only.
 
-필드: `id:Id`, `userId:Id`, `previousLadderId:Id`, `newLadderId:Id`, `reason:REASSESSMENT/GOAL_CHANGE`, `referenceRunId:Id?`, `goalChangeReservationId:Id?`, `selectedAt:Instant`, `appliedAt:Instant`, `appliedWeek:LocalDate`, `previousLastStageNumber:Int`, `newStartStageNumber:Int`, `newAxis:Axis`, `newGoal:Goal`.
+필드: `id:Id`, `userId:Id`, `previousLadderId:Id`, `newLadderId:Id`, `reason:REASSESSMENT/GOAL_CHANGE`, `referenceRunId:Id?`, `goalChangeReservationId:Id?`, `selectedAt:Instant`, `appliedAt:Instant`, `appliedWeek:LocalDate`, `previousLastStageNumber:Int`, `newStartStageNumber:Int`, `newAxis:StageAxis`, `newGoal:Goal`.
 
 재측정이면 referenceRunId, 목표 변경이면 goalChangeReservationId가 필수다. newStartStageNumber = 적용 당시 previousLastStageNumber +1. 첫 사다리 생성은 교체 이력이 아니다. 이전 run·stage 이력·XP·연속 기록을 삭제하거나 새 사다리 값으로 재계산하지 않는다.
 

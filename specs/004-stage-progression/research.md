@@ -6,7 +6,7 @@
 
 - **Decision**: `StageLadder`에는 축, 목표 거리(기록 줄이기), 첫 단계 번호·목표·페이스 범위, 출발 근거, `ruleVersion`, 최고 단계 번호만 저장한다. n단계 목표는 `LadderCalculator.stepAt(ladder, n)`이 계산한다.
 - **Rationale**: 증가분이 일정해서 단계 목록을 행으로 펼칠 필요가 없다. 사다리마다 `ruleVersion`을 고정하면 초안 증가분이 나중에 바뀌어도 기존 사다리의 목표가 변하지 않는다(FR-026, SC-005). 출발 후 목표는 001 시작 조건에 복사되므로 과거 기록 표시에도 지장이 없다.
-- **Alternatives considered**: 단계별 행 저장(`stage_ladder_steps`)은 최고 단계가 120단계까지 갈 수 있어 행이 많고, 증가분 수정 때 마이그레이션이 필요하다. StageState에서 매번 역산하는 방식은 교체된 이전 사다리를 복원할 수 없다.
+- **Alternatives considered**: 단계별 행 저장(`stage_ladder_steps`)도 가능하지만 사다리별 최대 30개 행이 생기고, 증가분을 바꿀 때 기존 사다리 복원 규칙을 따로 관리해야 한다. StageState에서 매번 역산하는 방식은 교체된 이전 사다리를 복원할 수 없다.
 
 ## 2. 사다리 식별자
 
@@ -38,7 +38,7 @@
 
 ## 5. 완료 판단
 
-- **Decision**: 완료 여부의 원본은 006이 쓰는 001 계약 1.1.0 `Tracking.completed`(006 FR-039)다. `CompletionRule.isCompleted(start, tracking, intervals)`는 `core/domain`에서 이 값을 먼저 읽고, 값이 없는 기록(1.1.0 이전 기록)만 006 FR-039를 그대로 옮긴 규칙으로 계산한다. 이어 달리는 시간은 `durationGoalAchieved == true`, 거리·기록 줄이기·체중 줄이기는 `distanceMeters ≥ goalSnapshot.goal.distanceMeters`, 인터벌은 007이 제공하는 `IntervalCompletion.isCompleted(intervals)`를 쓴다.
+- **Decision**: 완료 여부의 원본은 006이 쓰는 001 계약 1.1.0 `Tracking.completed`(006 FR-039)다. `CompletionRule.isCompleted(start, tracking, intervals)`는 `core/domain`에서 이 값을 먼저 읽고, 값이 없는 기록(1.1.0 이전 기록)만 006 FR-039를 그대로 옮긴 규칙으로 계산한다. 이어 달리는 시간은 `durationGoalAchieved == true`, 거리·기록 줄이기는 `distanceMeters ≥ goalSnapshot.goal.distanceMeters`, 인터벌은 007이 제공하는 `IntervalCompletion.isCompleted(intervals)`를 쓴다.
 - **Rationale**: 완료 여부를 한 곳(006)에서 저장하면 004 인정, 012 XP, 011 기록 표시가 같은 값을 본다. 계산 규칙을 남겨 두면 옛 기록도 같은 결과로 재현된다(FR-026).
 - **Alternatives considered**: 004가 매번 계산만 하는 방식은 006·012와 판단이 갈릴 수 있다. 004가 `completed`를 쓰는 방식은 tracking 영역의 작성자가 둘이 된다.
 
@@ -68,20 +68,20 @@
 
 ## 9. 목표 변경 사다리의 첫 목표(FR-008)
 
-- **Decision**: 근거 기록은 `judgementStatus = PASSED`인 가장 최근 CHALLENGE run(사다리 무관), 없으면 마지막으로 적용한 유효 측정의 run이다. 새 축 값은 이어 달리는 시간 = `movingMs`, 거리·체중 줄이기 = `distanceMeters`, 기록 줄이기 = 같은 목표 거리의 `TargetDistanceMeasurement.movingMs`가 있으면 그 값, 없으면 `averagePaceSecPerKm × 새 목표 거리`다. 목표 페이스 범위는 네 축 모두 근거 기록의 평균 페이스 ±15초/km로 둔다. 평균 페이스가 없는 측정이면 `MeasurementResult.comfortablePaceSecPerKm`을 쓴다. 마지막으로 FR-010 범위로 자른다.
-- **Rationale**: spec FR-008이 "목표 페이스 범위는 네 축 모두"로 정했다. 다른 축에도 새 페이스 근거가 필요하고 003과 같은 폭을 쓴다.
+- **Decision**: 근거 기록은 `judgementStatus = PASSED`인 가장 최근 CHALLENGE run(사다리 무관), 없으면 마지막으로 적용한 유효 측정의 run이다. 새 축 값은 이어 달리는 시간 = `movingMs`, 달리는 거리 = `distanceMeters`, 기록 줄이기 = 같은 목표 거리의 `TargetDistanceMeasurement.movingMs`가 있으면 그 값, 없으면 `averagePaceSecPerKm × 새 목표 거리`다. 목표 페이스 범위는 세 스테이지 축 모두 근거 기록의 평균 페이스 ±15초/km로 둔다. 평균 페이스가 없는 측정이면 `MeasurementResult.comfortablePaceSecPerKm`을 쓴다. 마지막으로 FR-010 범위로 자른다.
+- **Rationale**: spec FR-008이 세 스테이지 축의 목표 페이스 범위를 정했다. 다른 축에도 새 페이스 근거가 필요하고 003과 같은 폭을 쓴다.
 
 ## 10. 초안 값과 기본값
 
 | 항목 | spec 근거 | 임시 기본값 |
 | --- | --- | --- |
-| 단계 증가분 | FR-007 | 이어 달리는 시간 +2분, 거리·체중 줄이기 +0.3km, 기록 줄이기 −1분 |
+| 단계 증가분 | FR-007 | 이어 달리는 시간 +2분, 달리는 거리 +0.3km, 기록 줄이기 −1분 |
 | 목표 범위 | FR-010 | 시간 1~120분, 거리 100m~42.195km, 기록 줄이기 최저 1초 |
-| 최고 단계 | FR-010, checklist 미확정 | 다음 단계 값을 범위로 자른 결과가 현재 단계보다 어렵지 않으면 다음 단계가 없다. 예: 119분 → 120분(존재) → 다음 없음. 기록 줄이기는 1초에 닿으면 최고 단계. 사다리의 `maxStageNumber`로 저장한다. |
+| 최고 단계 | FR-010 | 한 사다리는 최대 30단계. 그전에 다음 목표를 범위로 자른 결과가 현재 단계보다 어렵지 않으면 종료한다. 예: 119분 → 120분(존재) → 다음 없음. 기록 줄이기는 1초에 닿으면 종료한다. 생성 시 두 조건 중 먼저 닿는 단계를 `maxStageNumber`로 저장한다. 30단계 상한은 사용자 제품 결정이며 의학적 회차 근거가 아니다. |
 | 기록 줄이기 단계별 페이스 | FR-007 | 중심 = 목표 기록 ÷ 목표 거리, 폭 = 첫 단계 `slow − fast` 유지. fast가 0 이하가 되면 1초/km로 자른다. |
 | 그 외 축 페이스 | FR-007 | 사다리 첫 단계 범위를 모든 단계에 그대로 쓴다. |
 | 교체 페이스 폭 | FR-008 | 평균 페이스 ±15초/km(003과 같은 초안 값) |
-| 체중 줄이기 인터벌 배치 | FR-022 | N=2·3이면 1회, N=4·5면 2회. 앞쪽 기록 유지 자리부터. 예: N=3 → 인터벌/유지/도전, N=5 → 인터벌/인터벌/유지/유지/도전 |
+| 인터벌 선택 | FR-022 | 자동 배치하지 않는다. 기록 유지 선택 뒤 사용자가 해당 회차에 직접 적용한다. |
 | 주간 빈도를 넘긴 추가 회차 기본 종류 | FR-002 | 기록 유지. 선택 제한 없음(FR-015). |
 | 낮은 단계 제안 | FR-014 | `current > firstStageNumber`이고 `weekOf(reachedAt)`부터 만 3주가 지나 네 번째 주가 시작되면 그 주에 한 번. 노출 여부는 그 주 guide의 `lowerStageSuggestedAt`에 저장 |
 | 완료 수 시작 주 | FR-005, Edge Cases | 첫 사다리 적용 시각(`LadderReservation.appliedAt`)의 주부터 guide를 만든다. |
@@ -102,7 +102,7 @@
 | 항목 | 내용 | 처리 |
 | --- | --- | --- |
 | 001 StageState.challengeGoal | 최고 단계에서는 도전 목표가 없다(FR-010). | 001 계약 1.1.0에서 nullable. 최고 단계면 null로 두고 도전 가능 여부는 사다리 `maxStageNumber`로 판단한다. |
-| 001 Goal의 WEIGHT 규칙 | 체중 줄이기 스테이지 목표는 거리다(FR-007). | 001 계약 1.1.0에서 `Goal` 하위 필드가 선택이 되어 `Goal{axis=WEIGHT, distanceMeters}`로 쓴다. |
+| 001 Goal의 WEIGHT 규칙 | 프로필의 체중 목표는 스테이지 사다리 입력이 아니다. | `Goal{axis=WEIGHT}`의 체중·기간 필드는 유지한다. 001 `StageAxis`와 004 사다리는 DURATION·DISTANCE·RECORD만 허용한다. |
 | 완료 여부 저장 위치 | 006 FR-039 완료 여부. | 001 계약 1.1.0 `Tracking.completed`를 006이 쓰고 004는 읽는다(§5). |
 | 기록 유지·인터벌의 judgementStatus | 001은 "stage 비대상은 NOT_APPLICABLE"이라고만 한다. | §4 표대로 NOT_APPLICABLE. 001 data-model에 명시하는 개정 후보로 남는다. |
 | 주간 안내 동기화 | 001 FoundationMutation에 주간 안내·사다리 자리가 없다. | 004 전용 endpoint를 추가했다([contracts/stage-api.yaml](contracts/stage-api.yaml)). |

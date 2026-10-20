@@ -16,7 +16,7 @@ import kotlin.math.roundToLong
  * 유효 측정으로 사다리 1단계 목표·이유·목표 페이스 범위를 추천한다(FR-012~014, research R8). 같은 입력이면 같은 출력이다(SC-002).
  * 증가분·범위는 [LadderRules](004)에서 읽고 수치를 복제하지 않는다.
  *
- * 1. 기본값: 시간은 버틴 시간 × 0.8, 거리·체중은 거리 × 0.8, 기록 줄이기는 예상 기록 × 1.05
+ * 1. 기본값: 시간은 버틴 시간 × 0.8, 거리는 거리 × 0.8, 기록 줄이기는 예상 기록 × 1.05
  * 2. 체감 강도 4~5면 한 칸 쉽게, 3. "조금 쉽게"는 거기서 한 칸 더 쉽게
  * 4. 각 단계 뒤 범위로 맞추고, 5. 표시·저장 단위(분 내림, 10m 내림, 초 올림)로 맞춘 뒤 다시 범위를 적용한다.
  */
@@ -28,6 +28,7 @@ object LadderRecommender {
         targetDistanceMeters: Double?,
         rules: LadderRules,
     ): LadderRecommendation {
+        require(axis != Axis.WEIGHT) { "체중 목표는 달리기 스테이지 사다리 대상이 아니다" }
         require(measurement.valid) { "무효 측정으로는 추천하지 않는다" }
         val target = targetDistanceMeters ?: goal?.distanceMeters?.takeIf { axis == Axis.RECORD }
         val pace = requireNotNull(measurement.comfortablePaceSecPerKm) { "유효 측정에는 편한 페이스가 있다" }
@@ -49,7 +50,10 @@ object LadderRecommender {
         axis: Axis,
         targetDistanceMeters: Double?,
         rules: LadderRules,
-    ): Goal = fit(axis, easeOnce(goal, axis, targetDistanceMeters, rules), targetDistanceMeters, rules)
+    ): Goal {
+        require(axis != Axis.WEIGHT) { "체중 목표는 달리기 스테이지 사다리 대상이 아니다" }
+        return fit(axis, easeOnce(goal, axis, targetDistanceMeters, rules), targetDistanceMeters, rules)
+    }
 
     private fun baseGoal(
         measurement: MeasurementResult,
@@ -62,8 +66,12 @@ object LadderRecommender {
                 Goal(Axis.DURATION, durationMs = (measurement.sustainedMs * AssessmentRules.RECOMMEND_RATIO).roundToLong())
             }
 
-            Axis.DISTANCE, Axis.WEIGHT -> {
+            Axis.DISTANCE -> {
                 Goal(axis, distanceMeters = measurement.distanceMeters * AssessmentRules.RECOMMEND_RATIO)
+            }
+
+            Axis.WEIGHT -> {
+                error("WEIGHT is not a running stage axis")
             }
 
             Axis.RECORD -> {
@@ -83,9 +91,21 @@ object LadderRecommender {
         val step = rules.increment(axis).amount
         val eased =
             when (axis) {
-                Axis.DURATION -> goal.copy(durationMs = goal.durationMs?.minus(step))
-                Axis.DISTANCE, Axis.WEIGHT -> goal.copy(distanceMeters = goal.distanceMeters?.minus(step))
-                Axis.RECORD -> goal.copy(targetTimeMs = goal.targetTimeMs?.plus(step))
+                Axis.DURATION -> {
+                    goal.copy(durationMs = goal.durationMs?.minus(step))
+                }
+
+                Axis.DISTANCE -> {
+                    goal.copy(distanceMeters = goal.distanceMeters?.minus(step))
+                }
+
+                Axis.RECORD -> {
+                    goal.copy(targetTimeMs = goal.targetTimeMs?.plus(step))
+                }
+
+                Axis.WEIGHT -> {
+                    error("WEIGHT is not a running stage axis")
+                }
             }
         return rules.clamp(axis, eased, target)
     }
@@ -104,8 +124,12 @@ object LadderRecommender {
                     clamped.copy(durationMs = clamped.durationMs?.let { floorTo(it, AssessmentRules.DURATION_UNIT_MS) })
                 }
 
-                Axis.DISTANCE, Axis.WEIGHT -> {
+                Axis.DISTANCE -> {
                     clamped.copy(distanceMeters = clamped.distanceMeters?.let { floor(it / UNIT_M) * UNIT_M })
+                }
+
+                Axis.WEIGHT -> {
+                    error("WEIGHT is not a running stage axis")
                 }
 
                 Axis.RECORD -> {
@@ -129,8 +153,12 @@ object LadderRecommender {
                     sustained(AssessmentText.duration(measurement.sustainedMs), AssessmentText.duration(first.durationMs ?: 0))
                 }
 
-                Axis.DISTANCE, Axis.WEIGHT -> {
+                Axis.DISTANCE -> {
                     sustained(AssessmentText.distance(measurement.distanceMeters), AssessmentText.distance(first.distanceMeters ?: 0.0))
+                }
+
+                Axis.WEIGHT -> {
+                    error("WEIGHT is not a running stage axis")
                 }
 
                 Axis.RECORD -> {

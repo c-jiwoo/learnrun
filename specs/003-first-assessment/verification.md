@@ -50,7 +50,7 @@ quickstart 1절 명령을 이 저장소 구성에 맞춰 돌렸다. 서버는 Ja
 | --- | --- | --- |
 | 2-1 | 통과 | `FirstLadderFlowTest` 측정값 셋·5단계·고르기 전 다음 불가. 토끼 표정 그림은 자산이 없어 글자로 보여 준다(협의 사항 20) |
 | 2-2~2-5 | 통과 | `LadderRecommenderTest` golden(16분, 14분, 100m, 31:30), 예상 기록 저장은 `AssessmentRepositoryFirstTest` |
-| 2-6 | 일부 | 추천 1.92km는 통과. 001 `Goal`이 WEIGHT 축 거리를 허용하지 않아 저장은 실패한다(협의 사항 18) |
+| 2-6 | 변경 후 통과 | 당시 WEIGHT 거리 추천 1.92km는 계산됐지만 저장에 실패했다. 2026-10-20 계약 변경으로 신규 WEIGHT 측정 시작과 기존 run의 사다리 추천을 거절하고 결과 재개 후보에서 제외했다. `AssessmentPlanFactoryTest`, `LadderRecommenderTest`, `AssessmentRepositoryFirstTest`, `PendingProposalRefresherTest`를 통과했다 |
 | 2-7·2-8 | 통과 | `AssessmentRepositoryFirstTest` 기본으로 시작·조금 쉽게(004 엔진 대역) |
 | 2-9 | 보류 | 004 홈이 없다. StageState 저장은 2-7에서 확인 |
 | 2-10 | 통과 | `AssessmentRepositoryFirstTest` 체감 강도 대기 복구·재계산 같은 값 |

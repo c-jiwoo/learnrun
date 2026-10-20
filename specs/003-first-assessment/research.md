@@ -23,11 +23,11 @@
   | DURATION | `goal.durationMs`가 있으면 그 시간, 없으면 없음 | 값이 있으면 `{DURATION, durationMs}`, 없으면 null |
   | DISTANCE | `goal.distanceMeters`가 있으면 그 거리, 없으면 없음 | 값이 있으면 `{DISTANCE, distanceMeters}`, 없으면 null |
   | RECORD | `targetDistanceMeters` | `{RECORD, distanceMeters, targetTimeMs?}` |
-  | WEIGHT | 없음 | 프로필 `goal`을 그대로 복사(`{WEIGHT, targetWeightKg?, periodWeeks?}` 또는 null). 종료 목표로는 쓰지 않는다 |
+  | WEIGHT | 없음 | 과거 측정 run의 snapshot에 프로필 `goal`을 그대로 보존(`{WEIGHT, targetWeightKg?, periodWeeks?}` 또는 null). 새 측정은 시작하지 않는다 |
 
   안전 상한은 NEW 30분, 그 외 90분이고 `safetyLimitMs`에 넣는다. 시간 목표는 쉬지 않고 버틴 시간(R4)으로, 거리 목표는 누적 거리로, 안전 상한은 경과 시간으로 판단한다.
 - **Rationale**: FR-002는 시작 때 축·목표·상한을 고정한다. 재측정도 시작 시점에 적용 중인 값을 쓴다.
-- **001 계약 1.1.0**: `GoalSnapshot.goal`은 nullable이고 `Goal` 하위 필드(RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)는 선택이다. 그래서 목표가 없거나 일부만 있는 측정도 위 표 그대로 저장하고, 서버 `POST /me/runs:sync`·`foundation:sync`는 이 값을 받아야 한다(US1에서 서버 수용 테스트로 확인). 임시 표현이나 서버 예외 처리는 두지 않는다.
+- **001 계약 1.1.0**: `GoalSnapshot.goal`은 nullable이고 `Goal` 하위 필드(RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)는 선택이다. 목표가 없거나 일부만 있는 달리기 기록과 과거 WEIGHT 측정 run·결과도 서버 `POST /me/runs:sync`·`foundation:sync`에서 받아야 한다. 신규 측정 계획은 달리기 스테이지 세 축만 허용하고, WEIGHT run의 사다리 제안은 만들지 않는다.
 - **Alternatives considered**: 목표가 없을 때 안전 상한을 시간 목표로 넣는 방식은 목표 도달과 안전 상한 종료 사유를 구분하지 못한다.
 
 ## R4. 멈춤 판정과 쉬지 않고 버틴 시간
@@ -69,11 +69,11 @@
 ## R8. 첫 단계 추천 계산
 
 - **Decision**: `LadderRecommender`가 아래 순서로 계산한다. 증가분·범위는 `LadderRules`(004 FR-007·FR-010)에서 읽는다. `LadderRules`는 003이 `core/domain/stage`에 interface로 선언하고 004가 구현한다. 003 테스트는 같은 interface의 `FakeLadderRules`를 쓰고 `LadderRecommender`는 fixture에 의존하지 않는다.
-  1. 기본값: DURATION은 `sustainedMs × 0.8`, DISTANCE·WEIGHT는 `distanceMeters × 0.8`, RECORD는 `comfortablePace × 목표 거리 km × 1.05`.
-  2. 체감 강도 4~5면 한 칸 쉽게: DURATION −2분, DISTANCE·WEIGHT −0.3km, RECORD +1분.
+  1. 기본값: DURATION은 `sustainedMs × 0.8`, DISTANCE는 `distanceMeters × 0.8`, RECORD는 `comfortablePace × 목표 거리 km × 1.05`. WEIGHT는 사다리 추천 대상이 아니다.
+  2. 체감 강도 4~5면 한 칸 쉽게: DURATION −2분, DISTANCE −0.3km, RECORD +1분.
   3. "조금 쉽게"를 고르면 2의 결과에서 한 칸 더 쉽게.
   4. 각 단계 뒤 004 범위로 맞춤: 시간 1~120분, 거리 100m~42.195km, 기록 1초 이상.
-  5. 표시·저장 단위로 맞춤: DURATION은 분 단위 내림, DISTANCE·WEIGHT는 10m 단위 내림, RECORD는 초 단위 올림. 맞춘 뒤 다시 범위를 적용한다.
+  5. 표시·저장 단위로 맞춤: DURATION은 분 단위 내림, DISTANCE는 10m 단위 내림, RECORD는 초 단위 올림. 맞춘 뒤 다시 범위를 적용한다.
 
   목표 페이스 범위는 편한 페이스 ±15초/km. 이유 한 줄은 템플릿(`"{측정값}을 쉬지 않고 달렸으니 {목표}부터 시작해요"`, 체감 강도 조정 시 "힘들었다고 해서 한 칸 쉽게 잡았어요" 추가)으로 만들고 코치 규칙 검사를 통과해야 한다.
 - **Rationale**: spec 예시(20분 → 16분, 300m → 240m → 최저 100m)를 그대로 재현하고, 쉽게 잡는 방향의 반올림으로 첫 도전 통과율(SC-006)을 지킨다. 같은 입력이면 같은 출력이다(SC-002).
