@@ -141,7 +141,8 @@ class VoiceGuidanceQueueTest {
         harness { h ->
             // 맞바람 안내가 재생되는 동안 다른 요청이 쌓인다.
             h.request("wind.headwind", GuidanceSource.TRACKING, priority = 4)
-            runCurrent()
+            // 큐는 비어 있다 깨어나면 50ms 동안 같은 tick 요청을 모은 뒤 재생을 시작한다.
+            advanceTimeBy(100)
             h.request("battery.low", GuidanceSource.TRACKING, priority = 4)
             h.request("pace.fast", GuidanceSource.TRACKING)
             h.request("fatigue.overload", GuidanceSource.FATIGUE)
@@ -160,17 +161,18 @@ class VoiceGuidanceQueueTest {
         harness { h ->
             h.output.durationMs = 3_000
             h.request("pace.fast", GuidanceSource.TRACKING)
-            runCurrent()
+            advanceTimeBy(100)
             // FATIGUE가 interruptLower를 보내도 무시한다.
             h.request("fatigue.overload", GuidanceSource.FATIGUE, interruptLower = true)
             advanceTimeBy(500)
             assertEquals(listOf("pace.fast"), h.spokenKeys())
 
             h.request("interval.switch", GuidanceSource.INTERVAL, interruptLower = true)
-            advanceTimeBy(100)
+            runCurrent()
 
+            // 3초 문장이 끝나기 전(0.6초)에 전환 안내가 끊고 들어간다.
             assertEquals(listOf("pace.fast", "interval.switch"), h.spokenKeys())
-            assertEquals(500L + 100, testScheduler.currentTime)
+            assertEquals(600L, testScheduler.currentTime)
         }
 
     @Test
@@ -257,7 +259,7 @@ class VoiceGuidanceQueueTest {
     fun `재생을 시작한 발화만 로그에 남는다`() =
         harness { h ->
             h.request("pace.fast", GuidanceSource.TRACKING)
-            runCurrent()
+            advanceTimeBy(100)
             h.output.nextOutcome = SpeakOutcome.IN_CALL
             val inCall = h.request("pace.in_range", GuidanceSource.TRACKING)
             h.request("nope.key", GuidanceSource.TRACKING)

@@ -139,7 +139,7 @@ Epic: S15P31E104-134
 ### Tests for User Story 3
 
 - [x] T058 [P] [US3] `PaceCoach` 테스트: 첫 1km FAST 확정 시 `pace.first_km` 1회, FAST 10초 → `pace.fast`, 범위 밖→IN_RANGE 10초 → `pace.in_range`, `SWAY_1MIN` → `pace.sway`, FAST 90초 유지 시 60초 간격 2회, SLOW는 음성 없음, `goalCompletedAt` 뒤 `pace.*` 요청 0건, 요청에 7초 만료와 상태 재확인(`isStillValid`) 포함, `paceCues`에 없는 안내·목표 페이스 null이면 요청 0건, 판정 확정 후 같은 tick에 요청 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/PaceCoachTest.kt)
-- [ ] T059 [P] [US3] 음성 연동 테스트: 1km 경계에서 `split.km` 한 문장, FR-039 기준 충족 때 `goal.completed` 1회, 거리 1km 미만에서 008의 `fatigue.overload` 요청이 `pace.first_km_overload`로 바뀌고 `triggerSignalId` 유지, 1km 이후에는 그대로 재생, 007·008·006 요청을 같은 tick에 넣으면 전환 → 008 → 페이스 순서 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceIntegrationTest.kt)
+- [x] T059 [P] [US3] 음성 연동 테스트: 1km 경계에서 `split.km` 한 문장, FR-039 기준 충족 때 `goal.completed` 1회, 거리 1km 미만에서 008의 `fatigue.overload` 요청이 `pace.first_km_overload`로 바뀌고 `triggerSignalId` 유지, 1km 이후에는 그대로 재생, 007·008·006 요청을 같은 tick에 넣으면 전환 → 008 → 페이스 순서 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceIntegrationTest.kt)
 
 ### Implementation for User Story 3
 
