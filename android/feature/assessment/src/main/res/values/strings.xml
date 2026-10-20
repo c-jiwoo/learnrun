@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 화면을 붙이기 전 자리 표시 -->
+    <string name="assessment_placeholder_message">곧 이 자리에 측정 화면이 들어와요.</string>
+    <string name="assessment_result_title">측정 결과</string>
+    <string name="assessment_recommend_title">시작 강도 고르기</string>
+    <string name="assessment_reassess_title">실력 재기</string>
+    <!-- 005 측정 모드 시작 화면 상단 안내 카드(FR-001·002, US1 AS1) -->
+    <string name="assessment_guide_title_first">첫 측정 안내</string>
+    <string name="assessment_guide_title_reassess">실력 재기 안내</string>
+    <string name="assessment_guide_walk_run">걷고 달리기를 번갈아 해요</string>
+    <string name="assessment_guide_walk_run_detail">달리기 1분, 걷기 1분을 번갈아 해요. 걷기는 멈춤이 아니에요.</string>
+    <string name="assessment_guide_comfortable">편한 속도로 쉬지 않고 달려요</string>
+    <string name="assessment_guide_end_title">이럴 때 측정이 끝나요</string>
+    <string name="assessment_guide_end_user">\"더 이상 못 뛰겠어요\"를 누르면</string>
+    <string name="assessment_guide_end_stop">20초 넘게 멈추면</string>
+    <string name="assessment_guide_end_goal">목표 %1$s에 닿으면</string>
+    <string name="assessment_guide_end_safety">안전 상한 %1$d분이 되면</string>
+    <string name="assessment_guide_no_goal">목표에 거리·시간이 없어 목표 도달 조건 없이 안전 상한까지 재요</string>
+    <string name="assessment_guide_first">첫 측정을 해야 스테이지가 만들어져요</string>
+
+    <!-- 006 추적 화면 측정 HUD(FR-004·005) -->
+    <string name="assessment_hud_elapsed">경과 시간</string>
+    <string name="assessment_hud_distance">거리</string>
+    <string name="assessment_hud_pace">현재 페이스</string>
+    <string name="assessment_hud_remaining_goal">목표까지 %1$s 남았어요</string>
+    <string name="assessment_hud_remaining_safety">안전 상한까지 %1$s 남았어요</string>
+    <string name="assessment_hud_segment_run">달리기 구간</string>
+    <string name="assessment_hud_segment_walk">걷기 구간</string>
+    <string name="assessment_hud_stop">더 이상 못 뛰겠어요</string>
+
+    <!-- 004 스테이지 홈 잠금(FR-016) -->
+    <string name="assessment_locked_message">첫 측정 후 내 수준과 목표에 맞게 스테이지를 구성합니다</string>
+    <string name="assessment_locked_start">측정 시작</string>
+    <string name="assessment_locked_pending">측정은 끝났어요. 이어서 시작 강도를 고르면 스테이지가 열려요.</string>
+    <string name="assessment_locked_continue">이어서 시작 강도 고르기</string>
+    <string name="assessment_locked_restart">다시 재기</string>
+
+    <!-- 시간·거리 표시 -->
+    <string name="assessment_minutes">%1$d분</string>
+    <string name="assessment_seconds">%1$d초</string>
+    <string name="assessment_minutes_seconds">%1$d분 %2$d초</string>
+    <!-- 측정 결과·체감 강도(US2 AS1, FR-011) -->
+    <string name="assessment_result_sustained">쉬지 않고 버틴 시간</string>
+    <string name="assessment_result_distance">달린 거리</string>
+    <string name="assessment_result_pace">편한 페이스</string>
+    <string name="assessment_result_exertion_title">얼마나 힘들었나요?</string>
+    <string name="assessment_exertion_1">거뜬해요</string>
+    <string name="assessment_exertion_2">괜찮아요</string>
+    <string name="assessment_exertion_3">적당해요</string>
+    <string name="assessment_exertion_4">힘들어요</string>
+    <string name="assessment_exertion_5">한계예요</string>
+    <string name="assessment_result_next">다음</string>
+    <string name="assessment_result_save_failed">지금은 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
+    <string name="assessment_result_rules_unavailable">스테이지 규칙이 준비되면 시작 강도를 고를 수 있어요.</string>
+    <string name="assessment_result_goal_unavailable">이 측정은 스테이지 추천에 쓸 수 없어요. 달리기 목표를 바꾼 뒤 다시 측정해 주세요.</string>
+    <string name="assessment_result_missing">측정 기록을 찾지 못했어요.</string>
+    <!-- 무효 측정(FR-017) -->
+    <string name="assessment_invalid_title">이번 측정은 쓸 수 없어요</string>
+    <string name="assessment_invalid_retry">다시 재기</string>
+    <string name="assessment_invalid_reason_permission">위치 권한이 꺼져 측정이 멈췄어요</string>
+    <string name="assessment_invalid_reason_poor_gps">위치 신호가 약한 구간이 많았어요</string>
+    <string name="assessment_invalid_reason_short_time">달린 시간이 3분이 안 돼요</string>
+    <string name="assessment_invalid_reason_short_distance">달린 거리가 300m가 안 돼요</string>
+    <string name="assessment_invalid_reason_unknown">측정값이 모자라요</string>
+    <string name="assessment_invalid_tip_permission">위치 권한을 켜고 다시 재요</string>
+    <string name="assessment_invalid_tip_open_sky">신호가 좋은 곳에서 다시 재 봐요</string>
+    <string name="assessment_invalid_tip_open_sky_emphasis">하늘이 트인 곳으로 옮겨서 다시 재 봐요. 높은 건물이나 나무 사이는 신호가 약해요.</string>
+    <string name="assessment_invalid_tip_walking">걷기는 멈춤이 아니에요. 힘들면 서지 말고 걸어요. 달리기 1분·걷기 1분을 섞어 봐도 좋아요.</string>
+    <string name="assessment_invalid_tip_run_longer">3분 이상 달려요</string>
+    <string name="assessment_invalid_tip_run_farther">300m 이상 달려요</string>
+    <string name="assessment_invalid_streak">%1$d번 이어서 측정이 안 됐어요</string>
+    <string name="assessment_invalid_locked">첫 유효 측정 전까지 스테이지는 잠겨 있어요.</string>
+    <!-- 사다리 제안(US2 AS2~AS5, FR-012~014) -->
+    <string name="assessment_recommend_first_goal">1단계 목표</string>
+    <string name="assessment_recommend_pace">목표 페이스 %1$s ~ %2$s</string>
+    <string name="assessment_recommend_default">기본으로 시작</string>
+    <string name="assessment_recommend_easier">조금 쉽게 · %1$s</string>
+    <string name="assessment_recommend_unavailable">이 제안은 더 이상 고를 수 없어요.</string>
+    <string name="assessment_recommend_failed">지금은 고르지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
+    <!-- 재측정 제안(US3 AS4~AS7, FR-019) -->
+    <string name="assessment_recommend_reassess_title">새 사다리 제안</string>
+    <string name="assessment_recommend_apply">적용할 목표: %1$s</string>
+    <string name="assessment_recommend_apply_when">선택 후 다음 달리기부터 적용해요</string>
+    <string name="assessment_recommend_reassess_default">새로 짜기 · 기본으로 시작</string>
+    <string name="assessment_recommend_reassess_easier">새로 짜기 · 조금 쉽게 · %1$s</string>
+    <string name="assessment_recommend_keep">지금 스테이지 유지</string>
+    <string name="assessment_axis_duration">이어 달리는 시간</string>
+    <string name="assessment_axis_distance">달리는 거리</string>
+    <string name="assessment_axis_record">기록 줄이기</string>
+    <string name="assessment_axis_weight">체중 줄이기</string>
+
+    <!-- 예약 취소 뒤 재선택 안내(US3 AS8, FR-020) -->
+    <string name="assessment_reselect_message">목표가 바뀌어 예약한 새 사다리를 취소했어요. 바뀐 목표로 다시 골라요</string>
+    <string name="assessment_reselect_action">다시 고르기</string>
+    <string name="assessment_reselect_failed">지금은 새 제안을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
+</resources>

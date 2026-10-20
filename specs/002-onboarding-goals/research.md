@@ -84,7 +84,7 @@
 
 ## R12. 온보딩 미완료 차단
 
-- **Decision**: `OnboardingRepository.observeCompleted(): Flow<Boolean>`을 제공하고 004 홈·005 시작 화면·003 측정 시작이 이를 읽어 미완료면 온보딩의 이어 갈 화면으로 보낸다. 완료는 `OnboardingProgress.completedAt != null`이다. 완료 시 프로필의 경험·맞춤 질문 답·축·주간 빈도가 모두 있어야 한다(RECORD면 목표 거리, WEIGHT면 현재 체중 포함). 서버 `PUT /me/onboarding`도 이 조건을 검사한다.
+- **Decision**: `OnboardingRepository.observeCompleted(): Flow<Boolean>`을 제공하고 004 홈·005 시작 화면·003 측정 시작이 이를 읽어 미완료면 온보딩의 이어 갈 화면으로 보낸다. 완료는 `OnboardingProgress.completedAt != null`이다. 현재 완료 시 프로필의 경험·맞춤 질문 답·달리기 스테이지 축(DURATION·DISTANCE·RECORD)·주간 빈도가 모두 있어야 한다(RECORD면 목표 거리 포함). WEIGHT는 후속 연결 설계 전까지 완료를 거절한다(`GOAL_AXIS_UNAVAILABLE`). 서버 `PUT /me/onboarding`도 같은 조건을 검사한다.
 - **Rationale**: FR-024, SC-002(결측 0건).
 - **Alternatives considered**: 각 화면이 프로필 필드를 직접 검사하면 조건이 흩어진다.
 

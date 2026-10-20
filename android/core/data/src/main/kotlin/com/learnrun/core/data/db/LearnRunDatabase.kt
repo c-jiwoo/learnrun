@@ -1,5 +1,6 @@
 package com.learnrun.core.data.db
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -41,14 +42,18 @@ import com.learnrun.core.data.db.entity.run.RunSplitEntity
 import com.learnrun.core.data.db.entity.run.RunTargetDistanceMeasurementEntity
 import com.learnrun.core.data.db.entity.run.RunVoiceLogEntity
 import com.learnrun.core.data.db.entity.run.RunWeatherEntity
+import com.learnrun.core.data.onboarding.OnboardingProgressDao
+import com.learnrun.core.data.onboarding.OnboardingProgressEntity
 
 /**
  * 계정별 Room DB. 출시 전이라 계약 1.1.0을 포함한 schema 1로 시작한다(data-model 머리말).
  * 이후 표·열을 바꾸면 version을 올리고 schemas/에 export된 이전 schema로 migration 테스트를 한다.
+ * - 2: 002 onboarding_progress 표 추가(표만 늘어 AutoMigration).
  */
 @Database(
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     entities = [
         UserEntity::class,
         UserProfileEntity::class,
@@ -79,6 +84,7 @@ import com.learnrun.core.data.db.entity.run.RunWeatherEntity
         RunElevationProfileEntity::class,
         OutboxEntity::class,
         SyncCursorEntity::class,
+        OnboardingProgressEntity::class,
     ],
 )
 @TypeConverters(Converters::class)
@@ -100,4 +106,6 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun outboxDao(): OutboxDao
 
     abstract fun syncCursorDao(): SyncCursorDao
+
+    abstract fun onboardingProgressDao(): OnboardingProgressDao
 }
