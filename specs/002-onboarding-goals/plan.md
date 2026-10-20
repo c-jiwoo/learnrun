@@ -105,7 +105,7 @@ server/
 │   ├── OnboardingProgressService.java
 │   ├── GoalInputPolicy.java                 # profile·예약 저장 전 범위 검사(profile·stage 서비스가 호출)
 │   └── OnboardingProgressEntity.java / Repository.java
-├── src/main/resources/db/migration/V002_1__onboarding_progress.sql
+├── src/main/resources/db/migration/V21__onboarding_progress.sql
 └── src/test/java/com/learnrun/onboarding/
 ```
 
