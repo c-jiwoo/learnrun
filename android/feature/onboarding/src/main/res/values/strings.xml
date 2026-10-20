@@ -10,4 +10,13 @@
     <string name="onboarding_experience_new">처음 달려요</string>
     <string name="onboarding_experience_past">예전에 달렸어요</string>
     <string name="onboarding_experience_current">지금도 달려요</string>
+
+    <!-- US1 맞춤 질문 (FR-002, research R2 초안 선택지) -->
+    <string name="onboarding_run_answer_title">쉬지 않고 얼마나 달릴 수 있어요?</string>
+    <string name="onboarding_run_answer_under_5">5분 미만</string>
+    <string name="onboarding_run_answer_5_to_10">5~10분</string>
+    <string name="onboarding_run_answer_10_to_20">10~20분</string>
+    <string name="onboarding_run_answer_20_to_30">20~30분</string>
+    <string name="onboarding_run_answer_over_30">30분 이상</string>
+    <string name="onboarding_run_answer_unknown">잘 모르겠어요</string>
 </resources>
