@@ -1,0 +1,65 @@
+package com.learnrun.core.domain.tracking
+
+/**
+ * 006 판정 규칙의 초안 값 묶음(research 17절). 값을 바꾸면 [version]을 올리고, 기록에는 이 버전을 남긴다(`trackingRuleVersion`).
+ * 워치 단독 기록(013)도 같은 값을 쓴다.
+ */
+data class TrackingRuleConfig(
+    val version: String = "tracking-1",
+    // 위치 필터(research 4절)
+    val maxAccuracyMeters: Double = 20.0,
+    val maxSpeedMps: Double = 10.0,
+    val signalLostAfterMs: Long = 10_000,
+    val signalRecoveredGoodPoints: Int = 3,
+    // 자동 일시정지·멈춤(research 7절)
+    val stopSpeedKmh: Double = 1.5,
+    val stopHoldMs: Long = 5_000,
+    val resumeSpeedKmh: Double = 3.0,
+    val resumeHoldMs: Long = 3_000,
+    val walkingStepWindowMs: Long = 5_000,
+    val walkingMinSteps: Int = 3,
+    // 중간 저장(research 13절)
+    val checkpointIntervalMs: Long = 10_000,
+    // 페이스 판정·안내(research 5·6절)
+    val paceEmaWindowMs: Long = 5_000,
+    val paceConfirmMs: Long = 10_000,
+    val phraseRepeatMs: Long = 60_000,
+    val swayWindowMs: Long = 60_000,
+    val swayAverageMs: Long = 10_000,
+    val firstKilometerMeters: Double = 1_000.0,
+    // 케이던스(research 10절)
+    val cadenceWindowMs: Long = 10_000,
+    val cadenceIntervalMs: Long = 5_000,
+    val cadenceMinSpm: Double = 120.0,
+    val cadenceMaxSpm: Double = 220.0,
+    val cadenceInvalidRatio: Double = 0.3,
+    val heartRateRecentMs: Long = 5_000,
+    // 메트로놈(research 12절)
+    val metronomeDefaultSpm: Int = 170,
+    val metronomeRecentRuns: Int = 5,
+    val metronomeMinSpm: Int = 120,
+    val metronomeMaxSpm: Int = 220,
+    val metronomeDuckGain: Float = 0.3f,
+    // GAP(research 9절)
+    val gapGradeLimit: Double = 0.25,
+    val gapMinHorizontalMeters: Double = 30.0,
+    // 맞바람(research 15절)
+    val headwindSegmentMeters: Double = 100.0,
+    val headwindMinRemainderMeters: Double = 50.0,
+    val headwindMps: Double = 5.0,
+    val headwindRepeatMs: Long = 180_000,
+    // 배터리·일시정지 방치(research 14절, FR-032)
+    val batteryLowPercent: Int = 15,
+    val pauseLongNoticeMs: Long = 30 * 60_000L,
+    val pauseAutoFinishMs: Long = 60 * 60_000L,
+    // 밀린 안내(FR-020)
+    val paceCueExpiresMs: Long = 7_000,
+    val defaultCueExpiresMs: Long = 10_000,
+    // 측정 앱 공백(FR-005, 003 FR-006)
+    val assessmentGapLimitMs: Long = 20_000,
+    val recoveryPromptTimeoutMs: Long = 24 * 60 * 60_000L,
+) {
+    companion object {
+        val DEFAULT = TrackingRuleConfig()
+    }
+}

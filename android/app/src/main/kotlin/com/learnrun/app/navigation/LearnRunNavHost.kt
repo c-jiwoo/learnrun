@@ -72,6 +72,14 @@ object LearnRunRoutes {
     const val BATTERY_GUIDE = "battery-guide"
     const val RUN_START = "run-start"
 
+    // 006 달리기 화면. 진행 중 달리기·이어 달리기 질문이 있으면 여기로 온다.
+    const val RUN = "run"
+
+    // 009 결과 화면 자리. 009가 이 route에 결과 화면을 붙인다.
+    const val RUN_RESULT = "run/result/{runId}"
+
+    fun runResult(runId: String) = "run/result/$runId"
+
     fun settingsItem(item: SettingsItem) = "$SETTINGS/${item.routeSegment}"
 }
 
@@ -111,6 +119,10 @@ object NavigationTestTags {
 // consentSettings: 설정 "개인정보·동의" 화면(US5). Hilt 없이 그리는 테스트는 넘기지 않아 자리 표시 화면이 된다.
 // assessment: 003 측정 결과·제안 저장소. 없으면(화면 뼈대 테스트) 측정 화면 대신 자리 표시 화면을 그린다.
 // stages: 001 스테이지 저장소. 003 재선택 안내가 사다리 예약을 읽는다.
+// runScreen: 006 달리기 화면. 끝나면 runId로 009 결과 화면에 간다. 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
+// runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
+// openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
+// voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean,
@@ -124,6 +136,10 @@ fun LearnRunNavHost(
     consentSettings: (@Composable () -> Unit)? = null,
     assessment: AssessmentRepository? = null,
     stages: StageRepository? = null,
+    runScreen: (@Composable (onFinished: (runId: String) -> Unit) -> Unit)? = null,
+    voiceGuideSettings: (@Composable () -> Unit)? = null,
+    runRequested: Boolean = false,
+    openRunSignal: Int = 0,
 ) {
     val tabs = visibleTopLevelDestinations(featureFlags)
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
@@ -136,7 +152,12 @@ fun LearnRunNavHost(
             ?.route
     Scaffold(
         modifier = modifier,
-        bottomBar = { if (currentRoute != LearnRunRoutes.SIGNUP) LearnRunBottomBar(tabs = tabs, navController = navController) },
+        // 달리는 중에는 하단 탭으로 화면을 벗어나지 않게 탭을 숨긴다.
+        bottomBar = {
+            if (currentRoute != LearnRunRoutes.SIGNUP && currentRoute != LearnRunRoutes.RUN) {
+                LearnRunBottomBar(tabs = tabs, navController = navController)
+            }
+        },
     ) { innerPadding ->
         NavHost(
             navController = navController,
@@ -251,6 +272,21 @@ fun LearnRunNavHost(
             composable(LearnRunRoutes.RUN_START) {
                 DestinationPlaceholder(title = stringResource(R.string.run_start_title))
             }
+            composable(LearnRunRoutes.RUN) {
+                if (runScreen != null) {
+                    runScreen { runId ->
+                        navController.navigate(LearnRunRoutes.runResult(runId)) {
+                            popUpTo(LearnRunRoutes.RUN) { inclusive = true }
+                        }
+                    }
+                } else {
+                    DestinationPlaceholder(title = stringResource(R.string.run_title))
+                }
+            }
+            // 009가 결과 화면을 붙이기 전까지는 자리 표시 화면이다.
+            composable(LearnRunRoutes.RUN_RESULT) {
+                DestinationPlaceholder(title = stringResource(R.string.run_result_title))
+            }
             // 003 측정 결과·사다리 제안·실력 재기.
             assessmentGraph(
                 repository = assessment,
@@ -286,6 +322,11 @@ fun LearnRunNavHost(
                             consentSettings()
                         }
 
+                        // 006 음성 안내 켜기·끄기(FR-022).
+                        item == SettingsItem.VOICE_GUIDE && voiceGuideSettings != null -> {
+                            voiceGuideSettings()
+                        }
+
                         permissionStateProvider == null -> {
                             DestinationPlaceholder(title = stringResource(item.title))
                         }
@@ -312,6 +353,22 @@ fun LearnRunNavHost(
                             DestinationPlaceholder(title = stringResource(item.title))
                         }
                     }
+                }
+            }
+        }
+    }
+    // 알림 진입 신호는 진행 중 달리기가 있을 때만 쓴다. 끝난 달리기의 알림이나 Activity 재생성으로 빈 달리기 화면에 가지 않게 한다.
+    // 달리기가 없어졌는데 달리기 화면에 남아 있으면 빠져나온다(결과 이동은 runScreen이 먼저 한다).
+    LaunchedEffect(runRequested, openRunSignal) {
+        val route = navController.currentDestination?.route ?: return@LaunchedEffect
+        when {
+            runRequested && route != LearnRunRoutes.RUN && route != LearnRunRoutes.SIGNUP -> {
+                navController.navigate(LearnRunRoutes.RUN) { launchSingleTop = true }
+            }
+
+            !runRequested && route == LearnRunRoutes.RUN -> {
+                if (!navController.popBackStack()) {
+                    navController.navigate(LearnRunRoutes.STAGE) { popUpTo(navController.graph.id) { inclusive = true } }
                 }
             }
         }

@@ -13,8 +13,7 @@ class PreRunRoomConverters {
     fun painAreasToText(value: Set<PainArea>): String = json.encodeToString(value.map(PainArea::name))
 
     @TypeConverter
-    fun textToPainAreas(value: String): Set<PainArea> =
-        json.decodeFromString<List<String>>(value).map(PainArea::valueOf).toSet()
+    fun textToPainAreas(value: String): Set<PainArea> = json.decodeFromString<List<String>>(value).map(PainArea::valueOf).toSet()
 
     @TypeConverter
     fun weatherHoursToText(value: List<WeatherHour>): String =

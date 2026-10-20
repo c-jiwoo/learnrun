@@ -82,6 +82,8 @@ dependencies {
     // Android 13 이하에서 Credential Manager가 Play 서비스로 계정 선택을 띄운다.
     implementation(libs.androidx.credentials.play.services)
     implementation(libs.googleid)
+    // 006 달리기 1Hz 위치(FusedLocationSource). 005 날씨 위치 조회도 같이 쓴다.
+    implementation(libs.play.services.location)
 
     // debug 샘플 주입(RoomFoundationSeedWriter)만 쓴다. 운영 빌드에는 들어가지 않는다.
     debugImplementation(project(":core:fixtures"))
