@@ -41,7 +41,7 @@ Epic: S15P31E104-111
 - [ ] T008 [P] fake를 만든다: `FakeHealthWeightReader`(주입 값), `FakeWeightRecordRepository`(`addManual` 호출·`entryPoint` 기록, 실패 주입), 알림 단계 slot 대역 `FakeReminderPrompt`(`onDone`·`onSkip` 버튼만 있음) (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeOnboardingPorts.kt)
 - [x] T009 [P] 단계별 중단 상태와 축별 입력 표본을 담은 `OnboardingFixtures` 뼈대를 만든다. `goalInputCases`는 각 Story에서 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
 - [x] T010 [P] 진행 상태 전이 규칙(`lastSavedStep` 감소 금지, 재진입 = 다음 단계, `COMPLETED` 이후 불변) 단위 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgressTransitionTest.kt)
-- [ ] T011 진행 상태 전이 함수(`advance`, `resumeStep`)를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgress.kt)
+- [x] T011 진행 상태 전이 함수(`advance`, `resumeStep`)를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgress.kt)
 - [ ] T012 [P] Room `onboarding_progress` entity·DAO와 001 동기화 메타데이터 컬럼을 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingProgressEntity.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingProgressDao.kt)
 - [ ] T013 001 Room database에 `OnboardingProgressEntity`를 등록하고 Room migration을 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/db/LearnRunDatabase.kt)
 - [ ] T014 [P] `OnboardingApi` Retrofit 인터페이스(`GET/PUT /me/onboarding`)와 DTO, fake API를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/remote/OnboardingApi.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/remote/FakeOnboardingApi.kt)
