@@ -41,7 +41,7 @@ Epic: S15P31E104-82
 - [ ] T137 Jenkinsfile을 만들어 GitLab MR 생성·갱신 때 바뀐 모듈만 돌린다: `android/` 변경이면 Android `lint`·`ktlintCheck`·단위 테스트·`:app`·`:wear` assemble, `server/` 변경이면 서버 `spotlessCheck`·`test`(Docker로 Testcontainers), `shared/` 변경이면 둘 다 (T014 변경) (Jenkinsfile) (S15P31E104-93)
 - [ ] T138 Jenkins 결과를 GitLab commit status(이름 `jenkins/build` 고정)로 MR에 남기고 webhook을 받는 즉시 `pending`부터 올려 결과 전 머지를 막으며, 성공·실패를 Mattermost 채널로 알리며, GitLab 프로젝트를 "파이프라인 성공 시에만 머지"로 바꾼다(FR-029) (Jenkinsfile) (S15P31E104-93)
 - [ ] T139 `dev` 머지 때 바뀐 모듈을 빌드해 서버는 EC2 개발 서버에 배포하고 앱은 APK를 Jenkins artifact로 보관한다. 빌드·배포 결과도 Mattermost로 알리고, 배포가 실패하면 이전 버전을 그대로 둔다(FR-028·FR-029) (Jenkinsfile, server 배포 설정) (S15P31E104-93)
-- [ ] T144 서버 빌드를 Java로 바꾼다: Kotlin plugin을 빼고 `java`(release 21)·Lombok·Spotless를 넣고, 앱 진입점과 단위 테스트를 Java로 옮긴다. ktlint 대신 `spotlessCheck` (T010·T012 변경) (server/build.gradle.kts, server/src/) (S15P31E104-103)
+- [ ] T144 서버 빌드를 Java로 바꾼다: `java`(release 21)·Lombok·Spotless를 넣고(Kotlin plugin은 이식이 끝나는 T151에서 뺀다), 앱 진입점과 단위 테스트를 Java로 옮긴다. ktlint 대신 `spotlessCheck` (T010·T012 변경) (server/build.gradle.kts, server/src/) (S15P31E104-103)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
@@ -305,7 +305,7 @@ Epic: S15P31E104-82
 - [ ] T141 Docker가 있는 환경(EC2 Jenkins 또는 로컬 Docker)에서 Testcontainers 서버 테스트(`FoundationContractTest`·`FoundationSyncIntegrationTest` 17건)를 실제로 돌리고 결과를 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [ ] T142 에뮬레이터에서 `androidTest`(`SignupFlowTest`, `PermissionFlowScreenTest`, `BatteryGuideTest`, `ConsentSettingsTest`, `LearnRunDatabaseMigrationTest`, `OfflineSyncLatencyTest`)를 실행하고 SC-006 실측과 Doze·강제 중지 지연을 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [ ] T143 실제 Google OAuth client(Android·Web)와 개발 서버로 `serverDebug` 가입·로그인·재설치 복원(quickstart 1-1~1-8, 4-x)을 확인하고 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
-- [ ] T151 로그·DB 민감 정보 검사 테스트(`LogRedactionTest`)를 Java로 옮기고, Kotlin 서버 소스가 남지 않았는지(`server/src/**/*.kt` 0개) 확인한다 (T132 변경) (server/src/test/java/com/learnrun/shared/LogRedactionTest.java) (S15P31E104-109)
+- [ ] T151 로그·DB 민감 정보 검사 테스트(`LogRedactionTest`)를 Java로 옮기고, 서버 Kotlin plugin을 빼고 `server/src/**/*.kt`가 0개인지 확인한다 (T132 변경) (server/src/test/java/com/learnrun/shared/LogRedactionTest.java) (S15P31E104-109)
 
 ---
 
@@ -319,6 +319,7 @@ Epic: S15P31E104-82
 - **US3 (Phase 7, P2)**: US2의 권한 흐름(T104) 다음 단계로 연결되며 T103와 같은 파일(T128)을 고친다.
 - **US6 (Phase 8, P3)**: Foundational 후 바로 가능. 코치 규칙 원본(T013)은 Setup, 검사기·`PhraseRegistry`·`checkCoachPhrases`(T028~T030)는 Foundational에 있어 006·008·010·012가 US6 전에도 쓸 수 있다.
 - **Polish (Phase 9)**: 원하는 Story가 끝난 뒤.
+- **서버 Java 이식(T144~T151)**: P1 T144 → P2 T145·T146 → U1 T147·U4 T148·U6 T150(병렬) → U5 T149(U4 `RunStartVerifier` 다음) → P9 T151 순서로 phase별 MR을 낸다. 이식 중에는 Kotlin과 Java가 한 모듈에서 함께 컴파일되도록 Kotlin plugin을 두고, 모두 옮긴 T151에서 뺀다. 002~014의 서버 task는 T151까지 끝난 뒤 시작한다.
 
 ### Story 간 연결
 

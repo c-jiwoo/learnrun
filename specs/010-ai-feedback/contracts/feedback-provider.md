@@ -51,6 +51,8 @@ public record ProviderOutput(
 ) {}
 ```
 
+`@Nullable`은 `org.springframework.lang.Nullable`이다. `generate`는 응답을 받을 때까지 막히는 동기 메서드라 HTTP 요청 thread에서 부르지 않고, `FeedbackWorker`가 전용 executor에서 부른다. 동시에 실행하는 호출 수의 상한은 provider 설정으로 둔다.
+
 `FeedbackInput` 필드는 [openapi.yaml](openapi.yaml)의 `FeedbackInput` schema와 같다. provider는 `FeedbackInput`을 직접 받지 않고 렌더링된 prompt만 받는다. 그래서 provider 구현이 입력에 필드를 덧붙일 방법이 없다.
 
 ## 규칙
