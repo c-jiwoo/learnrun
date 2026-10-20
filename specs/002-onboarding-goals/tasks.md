@@ -104,7 +104,7 @@ Epic: S15P31E104-111
 - [ ] T039 [P] [US2] `GoalInput`·`GoalViolation` 모델과 `GoalInputValidator`의 DURATION·DISTANCE·RECORD 규칙을 구현한다. RECORD 목표 기록은 선택이다(FR-005~008, research R8·R9) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidator.kt)
 - [ ] T040 [US2] `GoalInput` → `ProfilePatch` 변환을 구현한다. research R4 표대로 축별 필드를 채우고, 축을 바꾸면 이전 축 전용 값을 지운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
 - [ ] T041 [US2] `GoalViewModel`을 만든다. 추천 축 미리 선택(아직 저장 안 한 경우만), 검사, `GOAL` 단계 저장, `recommendedAxis`·`axisKeptDefault` 기록 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalViewModel.kt)
-- [ ] T042 [US2] "어떤 목표로 달릴까요?" 화면을 만든다. 축 네 개, 분 입력(5분 단위), 거리 프리셋·직접 입력, 목표 기록 분:초 입력(비워 둘 수 있음), 오류 안내 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
+- [ ] T042 [US2] "어떤 목표로 달릴까요?" 화면을 만든다. 달리기 축 세 개, 분 입력(5분 단위), 거리 프리셋·직접 입력, 목표 기록 분:초 입력(비워 둘 수 있음), 오류 안내. 체중 목표는 후속 설계 전까지 노출하지 않는다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
 - [ ] T043 [US2] 서버 `GoalInputPolicy`를 구현하고 001 profile 서비스의 `PATCH /me/profile`와 `PUT /me/onboarding` 저장 전에 호출한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
 - [ ] T044 [US2] 설정 "목표·주간 빈도"의 읽기 전용 화면을 만들어 저장한 축·값을 보여 준다(AS6). 편집은 스토리 5에서 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
 - [ ] T045 [US2] `settings/goal` route를 `LearnRunNavHost.kt`에 등록하고 001 설정 화면 "목표·달리기" 그룹의 "목표·주간 빈도" 항목을 연결한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
@@ -122,7 +122,7 @@ Epic: S15P31E104-111
 ### Tests for User Story 3
 
 - [ ] T046 [P] [US3] `DefaultRecommender` 주간 빈도(NEW·PAST 2, CURRENT 3) 테스트를 `DefaultRecommenderTest`에 더한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommenderTest.kt)
-- [ ] T047 [P] [US3] `complete()` 완료 조건(필수 프로필 값, RECORD 목표 거리, WEIGHT 현재 체중) Room 테스트와 서버 422 `ONBOARDING_INCOMPLETE` Testcontainers 테스트를 쓴다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingCompleteTest.kt, server/src/test/java/com/learnrun/onboarding/OnboardingCompletionTest.java)
+- [ ] T047 [P] [US3] `complete()` 완료 조건(필수 프로필 값, RECORD 목표 거리, WEIGHT 축은 후속 설계 전까지 `GOAL_AXIS_UNAVAILABLE`) Room 테스트와 서버 422 테스트를 쓴다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingCompleteTest.kt, server/src/test/java/com/learnrun/onboarding/OnboardingCompletionTest.java)
 - [ ] T048 [P] [US3] 주간 빈도·알림 단계 Compose UI test를 쓴다: 기본값, 범위 끝 버튼 비활성, 알림 요일 자동 지정 없음, `FakeReminderPrompt`의 `onSkip`이면 `reminderOutcome=SKIPPED`·완료, `onDone`이면 `ENABLED`·완료, 002가 알림 설정을 직접 저장하지 않음 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/frequency/FrequencyAndReminderTest.kt)
 
 ### Implementation for User Story 3
@@ -141,6 +141,8 @@ Epic: S15P31E104-111
 ---
 
 ## Phase 6: User Story 4 - 체중 줄이기를 목표로 고르고 체중을 넣는다 (Priority: P2) (S15P31E104-117)
+
+**진입 조건**: 004에서 체중 목표의 달리기 단계 연결 방식을 후속 설계하기 전에는 선택지·설정에 WEIGHT를 노출하지 않는다. 이 phase의 체크박스는 아직 시작하지 않았다.
 
 **Goal**: 체중 줄이기 축에서 현재 체중·목표 체중·기간을 받고, Health Connect 최근 체중을 기본값으로 보여 주며, 체중은 011 `WeightRecordRepository.addManual(input, ONBOARDING)`로 저장한다(프로필 현재 체중은 011이 함께 갱신)
 

@@ -109,7 +109,7 @@
 | `WEIGHT_TOO_FAST` | 지난주 마지막 72.0kg, 이번 주 마지막 70.5kg | 안내 1회. 같은 주 재진입 시 다시 안 뜸 |
 | `WEIGHT_INSUFFICIENT` | 지난주 체중 없음 | "비교할 기록이 부족해요", 경고 없음 |
 | `WEIGHT_EMPTY` | 체중 없음 | 입력·워치 연결 안내만 |
-| `WEIGHT_COLLAPSED` | 축 DISTANCE | 주간 칼로리 표시, 체중 영역 접힘 |
+| `WEIGHT_TOGGLE` | 축 DISTANCE·DURATION·RECORD 각각, 체중 기록 있음·없음 | 주간 칼로리 표시, 체중 영역 기본 접힘. 펼치면 축과 무관하게 기록 추이 또는 입력 안내 표시 |
 | `WEIGHT_INPUT_RANGE` | 29.9kg, 200.1kg, 70.25kg 직접 입력 | 모두 저장 거부. 70.2kg은 저장 |
 | `HC_DUP` | 같은 externalRecordId 2회 | 한 점 |
 | `KCAL_FROZEN` | run 뒤 프로필 체중 65→70kg | 지난 run 칼로리·주간 합 불변 |
