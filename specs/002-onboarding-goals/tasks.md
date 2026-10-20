@@ -38,7 +38,9 @@ Epic: S15P31E104-111
 - [x] T005 [P] research R13의 초안 값을 `OnboardingRules` 상수로 모은다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingRules.kt)
 - [x] T006 [P] `OnboardingRepository` port(`observe`, `observeCompleted`, `saveStep`, `complete`)를 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingRepository.kt)
 - [x] T007 [P] 013 소유 `HealthWeightReader`의 사용 계약을 contracts/android-interfaces.md대로 정의한다. 011 `WeightRecordRepository`는 011이 선언한 port를 그대로 쓰고 002에 따로 두지 않는다. 013이 다른 signature를 정했으면 그쪽을 따른다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/port/HealthWeightReader.kt)
-- [ ] T008 [P] fake를 만든다: `FakeHealthWeightReader`(주입 값), `FakeWeightRecordRepository`(`addManual` 호출·`entryPoint` 기록, 실패 주입), 알림 단계 slot 대역 `FakeReminderPrompt`(`onDone`·`onSkip` 버튼만 있음) (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeOnboardingPorts.kt)
+- [x] T008 [P] `FakeHealthWeightReader`(주입 값, 호출 수 기록)를 만든다. `FakeWeightRecordRepository`는 T091, `FakeReminderPrompt`는 T090으로 나눴다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeHealthWeightReader.kt)
+- [ ] T090 [P] 알림 단계 slot 대역 `FakeReminderPrompt`(`onDone`·`onSkip` 버튼만 있음)를 만든다. Compose 컴포넌트라 순수 JVM인 `core/fixtures` 대신 화면 테스트 소스에 둔다 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/FakeReminderPrompt.kt)
+- [ ] T091 [P] `FakeWeightRecordRepository`(`addManual` 호출·`entryPoint` 기록, 실패 주입)를 만든다. 011 T005가 `core/domain/records/WeightRecordRepository.kt` port를 정의한 뒤 한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeWeightRecordRepository.kt)
 - [x] T009 [P] 단계별 중단 상태와 축별 입력 표본을 담은 `OnboardingFixtures` 뼈대를 만든다. `goalInputCases`는 각 Story에서 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
 - [x] T010 [P] 진행 상태 전이 규칙(`lastSavedStep` 감소 금지, 재진입 = 다음 단계, `COMPLETED` 이후 불변) 단위 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgressTransitionTest.kt)
 - [x] T011 진행 상태 전이 함수(`advance`, `resumeStep`)를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgress.kt)
@@ -227,9 +229,10 @@ Epic: S15P31E104-111
 
 - **001 계약 1.1.0**: `Goal`의 RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`가 선택 필드이고 `MeasurementResult.estimatedTargetTimeMs`가 있어야 한다. 002는 이 개정을 전제로 FR-005·FR-010을 spec대로 구현하며 임시 동작을 두지 않는다.
 - **001 `SyncCoordinator`**: T016의 온보딩 mutation 전송 순서(프로필 뒤)를 001 종류 순서 규칙에 등록한다.
-- **011**: `WeightRecordRepository.addManual(input, ONBOARDING|GOAL_CHANGE)`. 011 Foundational에서 실제 구현이 들어오기 전까지 T008 fake로 검증한다.
-- **012**: `RunReminderPrompt`·`NotificationSettingsRepository`. 012 구현 전까지 T052의 자리 표시와 T008 `FakeReminderPrompt`로 검증한다.
+- **011**: `WeightRecordRepository.addManual(input, ONBOARDING|GOAL_CHANGE)`. 011 T005 port가 들어오면 T091 fake를 만들고, 실제 구현(011 T018)이 들어오기 전까지 그 fake로 검증한다. 그 전에는 체중 저장 경로(T016의 WEIGHT 분기, US4 체중 저장)를 연결하지 않는다.
+- **012**: `RunReminderPrompt`·`NotificationSettingsRepository`. 012 구현 전까지 T052의 자리 표시와 T090 `FakeReminderPrompt`로 검증한다.
 - **013**: `HealthWeightReader`. 그 전까지 T008 fake로 검증한다.
+- **001 서버 Java 이식**: 001 tasks의 "002~014의 서버 task는 T151까지 끝난 뒤 시작한다"에 따라 002 서버 task(T003, T018~T021, T025, T031, T036, T043, T047 서버 쪽, T054 등 `server/` 경로 task)는 001 T151 완료 뒤 한다. 그 전에는 Android task만 진행한다.
 - **003**: T076·T080의 예상 기록 추천은 003이 저장한 `estimatedTargetTimeMs`가 필요하다. 없으면 추천하지 않는다. 재측정 교체 예약이 목표 변경으로 취소된 뒤의 재선택 안내(FR-022)는 003 스토리 3이 맡는다.
 - **004·005·001 권한 흐름**: T055·T056은 대상 destination이 없으면 자리 표시 route로 연결하고, 해당 spec 구현 때 실제 화면으로 바꾼다.
 
@@ -240,7 +243,7 @@ Epic: S15P31E104-111
 
 ### Parallel Opportunities
 
-- Foundational의 domain 모델(T004~T007), fixture(T008·T009), Room(T012), API(T014), 서버 migration·계약 테스트(T018·T019)는 병렬로 진행할 수 있다.
+- Foundational의 domain 모델(T004~T007), fixture(T008·T009·T090·T091), Room(T012), API(T014), 서버 migration·계약 테스트(T018·T019)는 병렬로 진행할 수 있다.
 - 각 Story의 테스트 task는 서로 다른 파일이라 병렬로 쓸 수 있다.
 - Foundational 뒤 Android 화면 작업과 서버 정책 작업은 사람을 나눠 병렬로 진행할 수 있다.
 
