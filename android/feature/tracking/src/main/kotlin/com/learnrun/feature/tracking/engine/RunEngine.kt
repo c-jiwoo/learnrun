@@ -85,6 +85,8 @@ class RunEngine(
     private val pauseTone: () -> Unit = {},
     // 일시정지 30분째 "달리기를 끝낼까요?" 알림(FR-032).
     private val onPauseLong: () -> Unit = {},
+    // 재개·종료 때 30분 알림을 지운다.
+    private val onPauseLongDismiss: () -> Unit = {},
 ) {
     private var session = session
     private var state = session.state
@@ -133,6 +135,9 @@ class RunEngine(
     private var policyState = policy.decodeState(session.policyState, policyInput, context.start)
     private var decision: PolicyDecision = policy.onEvent(policyState, RunEvent.Started(context.runId))
     private var pendingFinish: FinishReason? = null
+
+    // advance()에서 자동 일시정지에 들어가거나 풀리면 true. 그 틱에 바로 중간 저장한다(수동 pause·resume과 같다).
+    private var autoPauseChanged = false
     private var finalTracking: Tracking? = null
 
     /** 종료 확정까지 끝났으면 true. */
@@ -280,7 +285,7 @@ class RunEngine(
         val sample = sampleAt(nowNanos)
         holder.emit(sample)
         publish(sample)
-        if (nowNanos - lastCheckpointNanos >= config.checkpointIntervalMs * NANOS_PER_MS) checkpoint(nowNanos)
+        if (autoPauseChanged || nowNanos - lastCheckpointNanos >= config.checkpointIntervalMs * NANOS_PER_MS) checkpoint(nowNanos)
         pendingFinish?.let { finish(it) }
     }
 
@@ -291,6 +296,7 @@ class RunEngine(
         advance(nowNanos)
         apply(policy.onTick(policyState, engineTick(nowNanos)))
         publish(sampleAt(nowNanos))
+        if (autoPauseChanged) checkpoint(nowNanos)
         pendingFinish?.let { finish(it) }
     }
 
@@ -309,7 +315,15 @@ class RunEngine(
         elapsedMs += dt
         filter.tick(nowNanos)?.let { onSignalEvent(it) }
         // 자동 일시정지 중에도 다시 움직이는지는 계속 본다(FR-029).
-        if (state == RunSessionState.PAUSED && pauseKind == PauseKind.AUTO) watchAutoResume(nowNanos)
+        // 이 틱에 재개했으면 재개 시각부터 지금까지만 이동 시간에 넣었으니 dt를 또 더하거나 motion을 다시 부르지 않는다.
+        if (state == RunSessionState.PAUSED && pauseKind == PauseKind.AUTO) {
+            val resumedMs = watchAutoResume(nowNanos)
+            if (resumedMs != null) {
+                if (tracker.add(resumedMs)) reachGoal(nowNanos)
+                cadence.tick(nowNanos, wallAt(nowNanos), excluded = filter.signalLost)
+                return
+            }
+        }
         if (state != RunSessionState.RUNNING) {
             cadence.tick(nowNanos, wallAt(nowNanos), excluded = true)
             return
@@ -358,6 +372,7 @@ class RunEngine(
             pauseKind = PauseKind.AUTO
             pausedAt = at
             pauses += Pause(at, null, PauseKind.AUTO)
+            autoPauseChanged = true
             pauseTone()
             emitAndDecide(RunEvent.Paused(PauseKind.AUTO))
             return
@@ -366,20 +381,33 @@ class RunEngine(
         emitAndDecide(RunEvent.StoppedExcludedStarted)
     }
 
-    // 자동 일시정지 중 재개 판정. 다시 움직이기 시작한 시각에 일시정지를 닫고 그 뒤 이동 시간을 더한다.
-    private fun watchAutoResume(nowNanos: Long) {
+    /**
+     * 자동 일시정지 중 재개 판정. 다시 움직이기 시작한 시각에 일시정지를 닫고 그 뒤 이동 시간을 더한다.
+     * 재개했으면 더한 이동 시간(ms)을, 아니면 null을 돌려준다.
+     */
+    private fun watchAutoResume(nowNanos: Long): Long? {
         val result = motion.update(nowNanos / NANOS_PER_MS, freshSpeed(nowNanos), latestSteps)
         lastMotion = result
-        val resumed = result.transition as? MotionDetector.Transition.Resumed ?: return
+        val resumed = result.transition as? MotionDetector.Transition.Resumed ?: return null
         val atNanos = resumed.resumedAtMs * NANOS_PER_MS
         closeOpenPause(wallAt(atNanos))
-        movingMs += ((nowNanos - atNanos) / NANOS_PER_MS).coerceAtLeast(0)
+        val resumedMs = ((nowNanos - atNanos) / NANOS_PER_MS).coerceAtLeast(0)
+        movingMs += resumedMs
         state = RunSessionState.RUNNING
         pauseKind = null
         pausedAt = null
-        session = session.copy(warnings = session.warnings.copy(pauseLong = false))
+        dismissPauseLong()
+        autoPauseChanged = true
         pauseTone()
         emitAndDecide(RunEvent.Resumed)
+        return resumedMs
+    }
+
+    // 30분 알림을 띄웠으면 지우고 다음 일시정지에서 다시 띄울 수 있게 한다.
+    private fun dismissPauseLong() {
+        if (!session.warnings.pauseLong) return
+        session = session.copy(warnings = session.warnings.copy(pauseLong = false))
+        onPauseLongDismiss()
     }
 
     /**
@@ -448,7 +476,7 @@ class RunEngine(
         state = RunSessionState.RUNNING
         pauseKind = null
         pausedAt = null
-        session = session.copy(warnings = session.warnings.copy(pauseLong = false))
+        dismissPauseLong()
         motion.reset()
         emitAndDecide(RunEvent.Resumed)
         publish(sampleAt(nowNanos))
@@ -465,6 +493,8 @@ class RunEngine(
         val nowNanos = now()
         advance(nowNanos)
         state = RunSessionState.FINISHING
+        // 끝난 달리기를 두고 끝낼지 묻는 알림이 남지 않게 한다.
+        if (session.warnings.pauseLong) onPauseLongDismiss()
         emit(RunEvent.Finishing(reason))
         publish(sampleAt(nowNanos))
         awaitVoiceStarted()
@@ -619,6 +649,7 @@ class RunEngine(
     // ---------- 저장 ----------
 
     private suspend fun checkpoint(nowNanos: Long) {
+        autoPauseChanged = false
         drain()
         val patch =
             TrackingPatch(

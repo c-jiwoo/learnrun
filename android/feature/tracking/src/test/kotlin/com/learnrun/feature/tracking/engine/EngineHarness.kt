@@ -165,6 +165,7 @@ class EngineHarness(
 ) {
     var tones = 0
     var pauseLongNotices = 0
+    var pauseLongDismissals = 0
 
     val context =
         RunContext(
@@ -202,6 +203,7 @@ class EngineHarness(
                 phoneCadenceAvailable = phoneCadenceAvailable,
                 pauseTone = { tones += 1 },
                 onPauseLong = { pauseLongNotices += 1 },
+                onPauseLongDismiss = { pauseLongDismissals += 1 },
             )
     }
 
