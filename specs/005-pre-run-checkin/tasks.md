@@ -36,7 +36,7 @@ Epic: S15P31E104-139
 
 **Purpose**: 모든 User Story가 기다리는 초안 값, 모델, 준비 상태 저장소, 화면 뼈대와 slot, 다른 spec의 fake
 
-**⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다
+**⚠️ CRITICAL**: T010·T012·T013이 필요한 화면·외부 계약 연동 작업은 이 phase가 끝난 뒤 시작한다. 외부 계약 없이 독립 검증할 수 있는 순수 규칙과 서버 작업은 병렬로 진행할 수 있다.
 
 - [x] T003 초안 값을 `PreRunConfig`에 모은다(GPS 20m·fix 나이 5초·이탈 유예 10초, 60초, 체크인 30분, 날씨 1시간·3시간·10km, 타임아웃 5초) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PreRunConfig.kt)
 - [x] T004 [P] `PainArea` 8개 코드와 표시 순서를 만든다. 001 계약 1.1.0 `CheckIn.painAreas: List<String>`에 이 순서로 넣는다(FR-010, research §9) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PainArea.kt)
@@ -62,7 +62,7 @@ Epic: S15P31E104-139
 
 ### Tests for User Story 1
 
-- [ ] T014 [P] [US1] `PreRunValidator` 테스트: 통증·피로도 중 하나라도 없으면 진행 불가, 통증 있음·부위 없음·피로도 3이면 진행 가능, 통증 없음으로 바꾸면 부위 비움, 측정 모드는 필수 조건 미적용(FR-005, FR-006, Edge Cases) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/PreRunValidatorTest.kt)
+- [x] T014 [P] [US1] `PreRunValidator` 테스트: 통증·피로도 중 하나라도 없으면 진행 불가, 통증 있음·부위 없음·피로도 3이면 진행 가능, 통증 없음으로 바꾸면 부위 비움, 측정 모드는 필수 조건 미적용(FR-005, FR-006, Edge Cases) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/PreRunValidatorTest.kt)
 - [ ] T015 [P] [US1] `PreRunStartRequestFactory` 테스트: 스테이지 요청에 checkIn(`painAreas`를 정해진 순서의 목록으로)·selection·planVersion·`policy = STAGE`가 들어가고, 인터벌이면 `policy = INTERVAL`·`policyInput = IntervalPlan`, 측정 요청은 `selection = null`·`checkIn = null`·`policy = ASSESSMENT`·`policyInput = AssessmentPlan`, 현재 6단계에서 5단계 유지 선택 시 `Lower(5)`로 넘어가 fake `prepareStart` 결과가 selected=5·current=6, draftId를 중복 방지 키로 씀(US1-8, FR-032, prerun-handoff 불변식) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactoryTest.kt)
 - [ ] T016 [P] [US1] Compose UI test: 종류·목표·페이스·"이번 주 n번째"가 첫 화면에 보임, 통증 있음이면 부위 목록이 펼쳐지고 복수 선택, 통증 안내는 이 준비에서 한 번만, 피로도 없이 다음을 누르면 안내 후 막힘, 측정 모드는 맨 위 `assessmentGuide` slot·체크인과 종류 선택 없음(US1-1~5·7, SC-005) (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/CheckInFlowTest.kt)
 - [ ] T017 [P] [US1] `ObservePreRunState` 화면 분기 테스트: `NEEDS_ONBOARDING` → `REDIRECT_ONBOARDING`(002), 스테이지 진입인데 `NEEDS_FIRST_ASSESSMENT` → 측정 모드(FIRST), `NEEDS_LADDER_SELECTION` → `REDIRECT_LADDER_SELECTION`(003 결과 화면 선택), 스테이지 상태가 없어도 측정 진입은 측정 모드로 열림(FR-004) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunStateTest.kt)
@@ -200,7 +200,7 @@ Epic: S15P31E104-139
 
 - **001 선행**: 001 Setup·Foundational(모노레포, Room DB, 001 계약 1.1.0 엔티티·repository, 코치 문구 파일과 checker, `LearnRunNavHost`·설정 화면 뼈대, debug 메뉴, 서버 공통 패키지)이 끝나야 Phase 1을 시작한다.
 - **다른 spec 선행(부분)**: feature 모듈 의존은 없다. 004 `RunSelectionPanel`, 003 `FirstAssessmentGuideCard`, 007 `IntervalPlanSection`은 app 모듈 slot으로 들어오므로 각 구현 전에는 자리 표시 composable과 fake로 진행한다. 006 `RunSessionController`·`RunStartRequest`(006 Foundational)와 `FusedLocationSource`(006 US1, core/data)가 없으면 fake로 검증한다.
-- **Setup (Phase 1)** → **Foundational (Phase 2)** → User Story phase. Foundational이 끝나기 전에는 User Story를 시작하지 않는다.
+- **Setup (Phase 1)** → **Foundational (Phase 2)** → User Story의 화면·외부 계약 연동 작업. 다만 T014·T019, T036·T040·T041, T045~T048, T051~T054처럼 현재 `dev`의 타입만 사용하는 순수 규칙·플랫폼·서버 작업은 T010·T012·T013과 병렬로 진행할 수 있다.
 - **US1 (Phase 3)**: Foundational 뒤. `PreRunStartRequestFactory`·`StartRun`을 만들어 이후 스토리가 붙인다.
 - **US2 (Phase 4)**: US1의 `PreRunStartRequestFactory`·`StartRun` 뒤(T033이 같은 파일을 고친다).
 - **US3 (Phase 5)**: Foundational 뒤 domain·data task(T036, T037, T040, T041)는 US1과 병렬 가능. 화면 연결(T042~T044)은 US1 뒤.
