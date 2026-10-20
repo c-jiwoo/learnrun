@@ -17,8 +17,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** 실제로 소리를 내는 쪽. TTS(TtsVoiceOutput)와 테스트 fake가 구현한다. */
 interface VoiceOutput {
@@ -70,6 +72,10 @@ class VoiceGuidanceQueue(
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val resultFlow = MutableSharedFlow<GuidanceResult>(extraBufferCapacity = RESULT_BUFFER)
     private val speakingFlow = MutableStateFlow(false)
+    private val waiting = MutableStateFlow(0)
+
+    // 큐에서 꺼냈지만 아직 Spoken·Skipped를 내지 않은 요청이 있으면 true.
+    private val deciding = MutableStateFlow(false)
     private var nextTicket = 1L
     private var nextOrder = 0L
     private var playing: Entry? = null
@@ -114,6 +120,7 @@ class VoiceGuidanceQueue(
                 val old = req.dedupeKey?.let { key -> pending.filter { it.request.dedupeKey == key } }.orEmpty()
                 pending.removeAll(old)
                 pending += Entry(ticket, req, elapsedMs(), nextOrder++)
+                waiting.value = pending.size
                 old
             }
         replaced.forEach { emit(GuidanceResult.Skipped(it.ticket, SkipReason.STALE)) }
@@ -130,12 +137,26 @@ class VoiceGuidanceQueue(
             drained
         }
 
+    /**
+     * 큐에서 기다리는 요청이 모두 재생을 시작(또는 건너뜀)할 때까지 기다린다. 종료 확정 직전에 불러 마지막 안내(위치 잃음 등)도 로그에 남긴다.
+     * [timeoutMs] 안에 끝나지 않으면 그냥 돌아온다.
+     */
+    suspend fun awaitStarted(timeoutMs: Long) {
+        withTimeoutOrNull(timeoutMs) {
+            while (waiting.value > 0 || deciding.value) {
+                waiting.first { it == 0 }
+                deciding.first { !it }
+            }
+        }
+    }
+
     /** 달리기가 끝나면 남은 요청을 모두 버린다. */
     fun clear() {
         val dropped =
             synchronized(lock) {
                 val all = pending.toList()
                 pending.clear()
+                waiting.value = 0
                 all
             }
         dropped.forEach { emit(GuidanceResult.Skipped(it.ticket, SkipReason.NO_SESSION)) }
@@ -152,6 +173,8 @@ class VoiceGuidanceQueue(
         synchronized(lock) {
             val next = pending.minWithOrNull(compareBy<Entry> { it.priority }.thenBy { it.order }) ?: return null
             pending.remove(next)
+            waiting.value = pending.size
+            deciding.value = true
             next
         }
 
@@ -160,11 +183,11 @@ class VoiceGuidanceQueue(
         val waited = elapsedMs() - entry.enqueuedAtMs
         val expiresAfter = req.expiresAfterMs
         when {
-            expiresAfter != null && waited > expiresAfter -> return emit(GuidanceResult.Skipped(entry.ticket, SkipReason.EXPIRED))
-            req.isStillValid?.invoke() == false -> return emit(GuidanceResult.Skipped(entry.ticket, SkipReason.STALE))
-            !voiceEnabled() -> return emit(GuidanceResult.Skipped(entry.ticket, SkipReason.VOICE_DISABLED))
+            expiresAfter != null && waited > expiresAfter -> return settle(GuidanceResult.Skipped(entry.ticket, SkipReason.EXPIRED))
+            req.isStillValid?.invoke() == false -> return settle(GuidanceResult.Skipped(entry.ticket, SkipReason.STALE))
+            !voiceEnabled() -> return settle(GuidanceResult.Skipped(entry.ticket, SkipReason.VOICE_DISABLED))
         }
-        val template = phrases.find(req.phraseKey)?.text ?: return emit(GuidanceResult.Skipped(entry.ticket, SkipReason.UNKNOWN_PHRASE))
+        val template = phrases.find(req.phraseKey)?.text ?: return settle(GuidanceResult.Skipped(entry.ticket, SkipReason.UNKNOWN_PHRASE))
         val text = fill(template, req.refreshArgs?.invoke() ?: req.args)
         synchronized(lock) { playing = entry }
         var started = false
@@ -177,7 +200,7 @@ class VoiceGuidanceQueue(
                     synchronized(
                         lock,
                     ) { logs += VoiceLog(at, req.phraseKey, text, req.triggerSignalId, req.metronomeRequested, ruleVersion) }
-                    emit(GuidanceResult.Spoken(entry.ticket, at, text))
+                    settle(GuidanceResult.Spoken(entry.ticket, at, text))
                 }
             } finally {
                 speakingFlow.value = false
@@ -195,7 +218,12 @@ class VoiceGuidanceQueue(
 
                 SpeakOutcome.DONE, SpeakOutcome.TTS_UNAVAILABLE -> SkipReason.TTS_UNAVAILABLE
             }
-        emit(GuidanceResult.Skipped(entry.ticket, reason))
+        settle(GuidanceResult.Skipped(entry.ticket, reason))
+    }
+
+    private fun settle(result: GuidanceResult) {
+        emit(result)
+        deciding.value = false
     }
 
     private fun emit(result: GuidanceResult) {

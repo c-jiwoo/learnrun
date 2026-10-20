@@ -1,0 +1,712 @@
+package com.learnrun.feature.tracking.engine
+
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.Pause
+import com.learnrun.core.domain.model.run.PauseKind
+import com.learnrun.core.domain.model.run.RoutePoint
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.Split
+import com.learnrun.core.domain.model.run.TrackSegment
+import com.learnrun.core.domain.model.run.TrackSegmentKind
+import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.model.run.VoiceLog
+import com.learnrun.core.domain.port.TrackingPatch
+import com.learnrun.core.domain.port.TrackingResult
+import com.learnrun.core.domain.tracking.AltitudeSource
+import com.learnrun.core.domain.tracking.CompletionEvaluator
+import com.learnrun.core.domain.tracking.ContinuousMovingTracker
+import com.learnrun.core.domain.tracking.EngineTick
+import com.learnrun.core.domain.tracking.ExcludedReason
+import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.GuidanceRequest
+import com.learnrun.core.domain.tracking.GuidanceSource
+import com.learnrun.core.domain.tracking.LocationAvailability
+import com.learnrun.core.domain.tracking.LocationFilter
+import com.learnrun.core.domain.tracking.LocationFix
+import com.learnrun.core.domain.tracking.MetronomeView
+import com.learnrun.core.domain.tracking.MonotonicClock
+import com.learnrun.core.domain.tracking.MotionDetector
+import com.learnrun.core.domain.tracking.PolicyDecision
+import com.learnrun.core.domain.tracking.PolicyInput
+import com.learnrun.core.domain.tracking.PressureAltitude
+import com.learnrun.core.domain.tracking.Remaining
+import com.learnrun.core.domain.tracking.RunEvent
+import com.learnrun.core.domain.tracking.RunPolicy
+import com.learnrun.core.domain.tracking.RunSample
+import com.learnrun.core.domain.tracking.RunSessionRecord
+import com.learnrun.core.domain.tracking.RunSessionSnapshot
+import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.tracking.RunSessionStore
+import com.learnrun.core.domain.tracking.SplitCalculator
+import com.learnrun.core.domain.tracking.TrackingCue
+import com.learnrun.core.domain.tracking.TrackingPhrases
+import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.core.domain.tracking.VoiceGuidance
+import com.learnrun.core.domain.tracking.gap.AltitudeSmoother
+import com.learnrun.core.domain.tracking.gap.GapPoint
+import com.learnrun.core.domain.tracking.gap.LiveGapWindow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.Instant
+import kotlin.math.exp
+
+/**
+ * 006 달리기 엔진(plan, research 3~9·13절). 위치·센서 입력을 합쳐 시간·거리·페이스·구간을 계산하고, 정책을 부르고, 10초마다 중간 저장한다.
+ * 시간은 모두 elapsedRealtime 차이로 잰다(FR-011). 기록 시각은 기준 wall clock + elapsedRealtime 차이다.
+ *
+ * 스레드 안전하지 않다. [RunEngineRunner]가 한 스레드에서만 부른다. 테스트는 같은 메서드를 순서대로 불러 재생한다.
+ */
+class RunEngine(
+    private val context: RunContext,
+    session: RunSessionRecord,
+    restored: Tracking?,
+    private val policy: RunPolicy,
+    private val policyInput: PolicyInput,
+    private val config: TrackingRuleConfig,
+    private val clock: Clock,
+    private val monotonic: MonotonicClock,
+    private val store: RunSessionStore,
+    private val voice: VoiceGuidance,
+    private val drainVoiceLogs: () -> List<VoiceLog>,
+    private val holder: ActiveRunSessionHolder,
+    // 종료 확정 전에 큐에 남은 안내(위치 잃음 등)가 재생을 시작할 때까지 기다린다. 그래야 그 발화가 로그에 남는다.
+    private val awaitVoiceStarted: suspend () -> Unit = {},
+) {
+    private var session = session
+    private var state = session.state
+    private var pauseKind = session.pauseKind
+    private var pausedAt = session.pausedAt
+    private var elapsedMs = session.elapsedMs
+    private var movingMs = session.movingMs
+    private var distanceMeters = session.distanceMeters
+    private var goalCompletedAt = session.goalCompletedAt
+
+    // 기록 시각 = baseWall + (elapsedRealtime − baseNanos). 이어 달리기 뒤에는 다시 잡는다.
+    private var baseWall: Instant = session.startedAt
+    private var baseNanos: Long = session.startElapsedNanos
+    private var lastTickNanos: Long = session.lastCheckpointElapsedNanos
+    private var lastCheckpointNanos: Long = session.lastCheckpointElapsedNanos
+
+    private val filter = LocationFilter(config)
+    private val motion = MotionDetector(config)
+    private val splits = SplitCalculator()
+    private val tracker = ContinuousMovingTracker.forRun(context.kind, context.goalSnapshot)
+    private val gapWindow = LiveGapWindow(config)
+    private val smoother = AltitudeSmoother()
+    private val targetDistance = CompletionEvaluator.targetDistance(context.kind, context.goalSnapshot, context.start.targetDistanceMeters)
+
+    // 종료 때 tracking 전체를 만들려고 달리는 동안 모두 들고 있는다. 6시간(21,600점)도 수 MB다.
+    private val routePoints = restored?.routePoints.orEmpty().toMutableList()
+    private val allSplits = restored?.splits.orEmpty().toMutableList()
+    private val pauses = restored?.pauses.orEmpty().toMutableList()
+    private val segments = restored?.segments.orEmpty().toMutableList()
+    private val voiceLogs = restored?.voiceLogs.orEmpty().toMutableList()
+    private val gapPoints = mutableListOf<GapPoint>()
+    private var savedPoints = routePoints.size
+    private var savedSplits = allSplits.size
+    private val unsavedLogs = mutableListOf<VoiceLog>()
+
+    private var lastFix: LocationFix? = null
+    private var lastMotion: MotionDetector.Result? = null
+    private var emaSpeed: Double? = null
+    private var baroOffset: Double? = null
+    private var lastBaroAltitude: Double? = null
+    private var altitudeSource = AltitudeSource.GNSS
+    private var latestSteps: Double? = null
+
+    private var policyState = policy.decodeState(session.policyState, policyInput, context.start)
+    private var decision: PolicyDecision = policy.onEvent(policyState, RunEvent.Started(context.runId))
+    private var pendingFinish: FinishReason? = null
+    private var finalTracking: Tracking? = null
+
+    // 처음 종료를 시작한 사유. 재시도는 이 사유로 한다.
+    private var finishReason: FinishReason? = session.finishReason
+
+    // finish·retryFinish는 음성 대기·저장에서 suspend한다. 한 스레드라도 그 사이 다른 호출이 끼어들지 않게 묶는다.
+    private val finishLock = Mutex()
+
+    /** 종료 확정까지 끝났으면 true. */
+    var finished: Boolean = false
+        private set
+
+    val currentState: RunSessionState get() = state
+
+    init {
+        if (restored != null) gapPoints += TrackingFinalizer.gapPointsOf(restored.routePoints, movingMs, config)
+        tracker.restore(session.currentContinuousMs, session.maxContinuousMovingMs, session.durationGoalAchieved)
+        val splitStart = allSplits.sumOf { it.movingMs }
+        splits.restore(session.nextSplitIndex, splitStart, distanceMeters, movingMs)
+        policyState = decision.state
+    }
+
+    // ---------- 시작·이어 가기 ----------
+
+    /** FGS가 올라온 뒤 부른다. */
+    suspend fun begin() {
+        state = RunSessionState.RUNNING
+        filter.begin(now())
+        emit(RunEvent.Started(context.runId))
+        publish(sampleAt(now()))
+        checkpoint(now())
+    }
+
+    /**
+     * 앱이 꺼졌다 다시 열려 이어 간다(research 13절). 공백은 APP_GAP 구간으로 남기고 이동 시간·거리에 넣지 않는다.
+     * [gapMs]는 마지막 저장부터 지금까지다. 같은 boot면 elapsedRealtime, 아니면 wall clock으로 잰 값이다.
+     */
+    suspend fun resumeAfterGap(gapMs: Long) {
+        val nowNanos = now()
+        val nowWall = clock.now()
+        val gapStart = nowWall.minusMillis(gapMs)
+        baseWall = nowWall
+        baseNanos = nowNanos
+        lastTickNanos = nowNanos
+        lastCheckpointNanos = nowNanos
+        elapsedMs += gapMs
+        session = session.copy(appGapMs = session.appGapMs + gapMs)
+        segments += TrackSegment(nextSegmentSeq(), TrackSegmentKind.APP_GAP, gapStart, nowWall, null, null, false)
+        tracker.onAppGap(gapMs, assessment = context.kind == RunKind.ASSESSMENT, limitMs = config.assessmentGapLimitMs)
+        filter.begin(nowNanos)
+        motion.reset()
+        gapWindow.reset()
+        smoother.reset()
+        state = if (pauseKind != null) RunSessionState.PAUSED else RunSessionState.RUNNING
+        emit(RunEvent.Started(context.runId))
+        publish(sampleAt(nowNanos))
+        checkpoint(nowNanos)
+    }
+
+    // ---------- 입력 ----------
+
+    fun onLocation(fix: LocationFix) {
+        if (state == RunSessionState.FINISHING || fix.elapsedRealtimeNanos < baseNanos) return
+        val outcome = filter.accept(fix, stopped = motion.stopped)
+        outcome.event?.let { onSignalEvent(it) }
+        if (!outcome.store) return
+        lastFix = fix
+        fix.speedMps?.let { updateEma(it, fix.elapsedRealtimeNanos) }
+        val altitude = altitudeOf(fix)
+        routePoints +=
+            RoutePoint(routePoints.size, wallAt(fix.elapsedRealtimeNanos), fix.latitude, fix.longitude, altitude, fix.accuracyMeters)
+        if (!outcome.counted || state != RunSessionState.RUNNING) return
+        distanceMeters += outcome.distanceMeters
+        splits.add(distanceMeters, movingMs).forEach { onSplit(it) }
+        altitude?.let {
+            val point = GapPoint(distanceMeters, it, movingMs)
+            gapPoints += point
+            gapWindow.add(point)
+        }
+        checkDistanceGoal(fix.elapsedRealtimeNanos)
+    }
+
+    fun onPressure(reading: PressureAltitude) {
+        lastBaroAltitude = reading.altitudeMeters
+    }
+
+    /** 걸음 카운터 누적값. 멈춤 판정의 걷기 보호에 쓴다. */
+    fun onSteps(totalSteps: Double) {
+        latestSteps = totalSteps
+    }
+
+    fun onFatigueSignal(signal: FatigueSignal) {
+        if (state == RunSessionState.FINISHING) return
+        apply(policy.onExternalSignal(policyState, signal))
+    }
+
+    /** 위치 서비스가 꺼지면 기록을 멈추고 이유를 남긴다(FR-008). */
+    suspend fun onAvailability(availability: LocationAvailability) {
+        if (availability != LocationAvailability.OFF || state == RunSessionState.FINISHING) return
+        voice.request(
+            GuidanceRequest(TrackingPhrases.LOCATION_LOST, GuidanceSource.ASSESSMENT, expiresAfterMs = config.defaultCueExpiresMs),
+        )
+        emit(RunEvent.LocationUnavailable)
+        finish(FinishReason.LOCATION_OFF)
+    }
+
+    /** 배터리가 15% 아래로 처음 내려가면 한 번 알린다(FR-009). 기록은 계속한다. */
+    suspend fun onBatteryLevel(percent: Int) {
+        if (percent >= config.batteryLowPercent || session.warnings.batteryLow || state == RunSessionState.FINISHING) return
+        voice.request(
+            GuidanceRequest(
+                TrackingPhrases.BATTERY_LOW,
+                GuidanceSource.TRACKING,
+                priority = LOW_PRIORITY,
+                expiresAfterMs = config.defaultCueExpiresMs,
+            ),
+        )
+        session = session.copy(warnings = session.warnings.copy(batteryLow = true))
+        checkpoint(now())
+    }
+
+    // ---------- 1초 tick ----------
+
+    /** 1초마다 부른다. 정책을 부르고 1Hz 샘플과 snapshot을 내고 10초마다 중간 저장한다. */
+    suspend fun tick() {
+        if (state == RunSessionState.FINISHING) return
+        val nowNanos = now()
+        advance(nowNanos)
+        apply(policy.onTick(policyState, engineTick(nowNanos)))
+        val sample = sampleAt(nowNanos)
+        holder.emit(sample)
+        publish(sample)
+        if (nowNanos - lastCheckpointNanos >= config.checkpointIntervalMs * NANOS_PER_MS) checkpoint(nowNanos)
+        pendingFinish?.let { finish(it) }
+    }
+
+    /** 정책이 예약한 이동 시간에 한 번 더 부른다(007 구간 전환 ±2초). 샘플은 내지 않는다. */
+    suspend fun wake() {
+        if (state == RunSessionState.FINISHING) return
+        val nowNanos = now()
+        advance(nowNanos)
+        apply(policy.onTick(policyState, engineTick(nowNanos)))
+        publish(sampleAt(nowNanos))
+        pendingFinish?.let { finish(it) }
+    }
+
+    /** 다음 1초 tick 전에 [wake]를 불러야 하면 그때까지 ms. */
+    fun nextWakeDelayMs(): Long? {
+        if (state != RunSessionState.RUNNING) return null
+        val wakeAt = decision.wakeAtMovingMs ?: return null
+        val sinceTick = (now() - lastTickNanos) / NANOS_PER_MS
+        val delay = wakeAt - movingMs - sinceTick
+        return delay.takeIf { it in 1 until SECOND_MS }
+    }
+
+    private fun advance(nowNanos: Long) {
+        val dt = ((nowNanos - lastTickNanos) / NANOS_PER_MS).coerceAtLeast(0)
+        lastTickNanos = nowNanos
+        elapsedMs += dt
+        filter.tick(nowNanos)?.let { onSignalEvent(it) }
+        if (state != RunSessionState.RUNNING) return
+        movingMs += dt
+        val speed = lastFix?.takeIf { nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }?.speedMps
+        val result = motion.update(nowNanos / NANOS_PER_MS, speed, latestSteps)
+        lastMotion = result
+        when (val transition = result.transition) {
+            is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs * NANOS_PER_MS)
+            is MotionDetector.Transition.Resumed -> onMoving(transition.resumedAtMs * NANOS_PER_MS)
+            null -> Unit
+        }
+        if (!motion.stopped && tracker.add(dt)) reachGoal(nowNanos)
+    }
+
+    // ---------- 멈춤·신호 ----------
+
+    // 자동 일시정지 꺼짐 상태의 멈춤은 STOPPED_EXCLUDED 구간만 연다(FR-031). 연속 구간은 끝낸다(FR-038).
+    private fun onStopped(sinceNanos: Long) {
+        tracker.breakSegment()
+        openSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(sinceNanos))
+        emitAndDecide(RunEvent.StoppedExcludedStarted)
+    }
+
+    private fun onMoving(atNanos: Long) {
+        closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(atNanos))
+        emitAndDecide(RunEvent.StoppedExcludedEnded)
+    }
+
+    private fun onSignalEvent(event: LocationFilter.SignalEvent) {
+        when (event) {
+            is LocationFilter.SignalEvent.Lost -> {
+                openSegment(TrackSegmentKind.SIGNAL_LOST, wallAt(event.sinceNanos))
+                emitAndDecide(RunEvent.SignalLost)
+            }
+
+            is LocationFilter.SignalEvent.Recovered -> {
+                closeSegment(TrackSegmentKind.SIGNAL_LOST, wallAt(event.atNanos))
+                emitAndDecide(RunEvent.SignalRecovered)
+            }
+        }
+    }
+
+    // ---------- 명령 ----------
+
+    suspend fun pause(kind: PauseKind = PauseKind.MANUAL) {
+        if (state != RunSessionState.RUNNING) return
+        val nowNanos = now()
+        advance(nowNanos)
+        val at = wallAt(nowNanos)
+        state = RunSessionState.PAUSED
+        pauseKind = kind
+        pausedAt = at
+        pauses += Pause(at, null, kind)
+        tracker.breakSegment()
+        emitAndDecide(RunEvent.Paused(kind))
+        publish(sampleAt(nowNanos))
+        checkpoint(nowNanos)
+    }
+
+    suspend fun resume() {
+        if (state != RunSessionState.PAUSED) return
+        val nowNanos = now()
+        advance(nowNanos)
+        val at = wallAt(nowNanos)
+        closeOpenPause(at)
+        state = RunSessionState.RUNNING
+        pauseKind = null
+        pausedAt = null
+        motion.reset()
+        emitAndDecide(RunEvent.Resumed)
+        publish(sampleAt(nowNanos))
+        checkpoint(nowNanos)
+    }
+
+    /**
+     * 종료 확정(T039). tracking 전체를 만들어 001 `RunRepository.finish`로 쓰고 세션 행을 지운다.
+     * 저장이 실패하면 FINISHING으로 남아 [retryFinish]로 다시 시도한다(FR-004).
+     */
+    suspend fun finish(reason: FinishReason): DomainResult<Unit> = finishLock.withLock { finishLocked(reason) }
+
+    /** 종료 저장이 실패한 뒤 다시 시도한다. 사유는 처음 종료할 때의 값을 쓴다. */
+    suspend fun retryFinish(): DomainResult<Unit> = finishLock.withLock { finishLocked(finishReason ?: FinishReason.USER) }
+
+    private suspend fun finishLocked(requested: FinishReason): DomainResult<Unit> {
+        if (finished) return DomainResult.Success(Unit)
+        if (finalTracking != null) return persist()
+        val reason = finishReason ?: requested
+        finishReason = reason
+        pendingFinish = null
+        val nowNanos = now()
+        advance(nowNanos)
+        state = RunSessionState.FINISHING
+        emit(RunEvent.Finishing(reason))
+        publish(sampleAt(nowNanos))
+        awaitVoiceStarted()
+        finalTracking = buildFinal(reason, nowNanos)
+        return persist()
+    }
+
+    private fun buildFinal(
+        reason: FinishReason,
+        nowNanos: Long,
+    ): Tracking {
+        val endedAt = if (reason == FinishReason.PAUSE_TIMEOUT) pausedAt ?: wallAt(nowNanos) else wallAt(nowNanos)
+        drain()
+        val base =
+            Tracking.empty().copy(
+                elapsedMs = elapsedMs,
+                movingMs = movingMs,
+                maxContinuousMovingMs = tracker.maxContinuousMovingMs,
+                durationGoalAchieved = tracker.goalAchieved,
+                distanceMeters = distanceMeters,
+                routePoints = routePoints.toList(),
+                splits = allSplits.toList(),
+                pauses = pauses.toList(),
+                weather = context.weather,
+                voiceLogs = voiceLogs.toList(),
+                segments = segments.toList(),
+                goalCompletedAt = goalCompletedAt,
+            )
+        val final =
+            TrackingFinalizer.finalize(
+                base = base,
+                context = context,
+                endedAt = endedAt,
+                reason = reason,
+                restSplit = splits.finish(distanceMeters, movingMs),
+                gapSplits = TrackingFinalizer.gapSplitsOf(gapPoints, config),
+                config = config,
+            )
+        return policy.finalize(policyState, final, reason).tracking
+    }
+
+    private suspend fun persist(): DomainResult<Unit> {
+        val tracking = finalTracking ?: return DomainResult.Success(Unit)
+        val reason = finishReason ?: FinishReason.USER
+        session = sessionRecord(now()).copy(state = RunSessionState.FINISHING, finishReason = reason)
+        // Room 예외도 저장 실패로 보고 FINISHING으로 남겨 다시 시도한다(FR-004).
+        val result = guarded { store.finish(session, TrackingResult(tracking)) }
+        if (result is DomainResult.Success) {
+            finished = true
+            emit(RunEvent.Finished(context.runId))
+            // 시작 실패는 시작한 쪽이 실패로 받는다. 결과 화면으로 보내지 않는다.
+            if (reason != FinishReason.START_FAILED) holder.markFinished(context.runId)
+            holder.clear()
+        }
+        return result
+    }
+
+    private suspend fun guarded(block: suspend () -> DomainResult<Unit>): DomainResult<Unit> =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            DomainResult.Failure(DomainError.Unavailable())
+        }
+
+    // ---------- 정책·목표 ----------
+
+    private fun engineTick(nowNanos: Long): EngineTick {
+        val stoppedSinceMs = lastMotion?.stoppedSinceMs?.takeIf { motion.stopped }
+        return EngineTick(
+            at = wallAt(nowNanos),
+            elapsedMs = elapsedMs,
+            movingMs = movingMs,
+            distanceMeters = distanceMeters,
+            paused = state == RunSessionState.PAUSED,
+            stoppedForMs = stoppedSinceMs?.let { nowNanos / NANOS_PER_MS - it } ?: 0,
+            stoppedSince = stoppedSinceMs?.let { wallAt(it * NANOS_PER_MS) },
+            currentContinuousMs = tracker.currentMs,
+            signalLost = filter.signalLost,
+            appGapMs = session.appGapMs,
+            sample = null,
+        )
+    }
+
+    private fun apply(next: PolicyDecision) {
+        decision = next
+        policyState = next.state
+        next.voice.forEach { voice.request(it) }
+        next.finish?.let { pendingFinish = it }
+    }
+
+    private fun emitAndDecide(event: RunEvent) {
+        emit(event)
+        if (state != RunSessionState.FINISHING) apply(policy.onEvent(policyState, event))
+    }
+
+    private fun reachGoal(nowNanos: Long) {
+        if (goalCompletedAt != null) return
+        goalCompletedAt = wallAt(nowNanos)
+        emitAndDecide(RunEvent.GoalCompleted)
+        onGoalCompleted()
+    }
+
+    private fun checkDistanceGoal(nowNanos: Long) {
+        val target = targetDistance ?: return
+        if (distanceMeters >= target) reachGoal(nowNanos)
+    }
+
+    /** 목표 달성 안내 자리(US3 T061). */
+    private fun onGoalCompleted() {
+        if (TrackingCue.GOAL_COMPLETED in decision.disableCues) return
+    }
+
+    private fun onSplit(split: Split) {
+        allSplits += split
+        val gapless = segments.none { it.kind == TrackSegmentKind.SIGNAL_LOST || it.kind == TrackSegmentKind.APP_GAP }
+        emitAndDecide(RunEvent.SplitCompleted(split.index, split.paceSecPerKm, gapless))
+    }
+
+    // ---------- 저장 ----------
+
+    private suspend fun checkpoint(nowNanos: Long) {
+        drain()
+        val patch =
+            TrackingPatch(
+                elapsedMs = elapsedMs,
+                movingMs = movingMs,
+                maxContinuousMovingMs = tracker.maxContinuousMovingMs,
+                durationGoalAchieved = tracker.goalAchieved,
+                distanceMeters = distanceMeters,
+                averagePaceSecPerKm = averagePace(),
+                stepCount = null,
+                routePoints = routePoints.subList(savedPoints, routePoints.size).toList(),
+                splits = allSplits.subList(savedSplits, allSplits.size).toList(),
+                pauses = pauses.toList(),
+                voiceLogs = unsavedLogs.toList(),
+                segments = segments.toList(),
+                goalCompletedAt = goalCompletedAt,
+                trackingRuleVersion = config.version,
+            )
+        val record = sessionRecord(nowNanos)
+        // 실패하면(예외 포함) 저장 지점을 옮기지 않아 다음 tick에 같은 내용을 다시 쓴다.
+        if (guarded { store.checkpoint(record, patch) } is DomainResult.Success) {
+            session = record
+            savedPoints = routePoints.size
+            savedSplits = allSplits.size
+            unsavedLogs.clear()
+            lastCheckpointNanos = nowNanos
+        }
+    }
+
+    private fun drain() {
+        val logs = drainVoiceLogs()
+        voiceLogs += logs
+        unsavedLogs += logs
+    }
+
+    private fun sessionRecord(nowNanos: Long): RunSessionRecord =
+        session.copy(
+            state = state,
+            pauseKind = pauseKind,
+            pausedAt = pausedAt,
+            lastCheckpointAt = wallAt(nowNanos),
+            lastCheckpointElapsedNanos = nowNanos,
+            bootCount = monotonic.bootCount(),
+            elapsedMs = elapsedMs,
+            movingMs = movingMs,
+            distanceMeters = distanceMeters,
+            currentContinuousMs = tracker.currentMs,
+            maxContinuousMovingMs = tracker.maxContinuousMovingMs,
+            durationGoalAchieved = tracker.goalAchieved,
+            goalCompletedAt = goalCompletedAt,
+            nextSplitIndex = splits.nextIndex,
+            policyState = policy.encodeState(policyState),
+            ruleVersion = config.version,
+        )
+
+    // ---------- 화면·샘플 ----------
+
+    private fun sampleAt(nowNanos: Long): RunSample {
+        val reason = excludedReason()
+        val pace = currentPace()
+        return RunSample(
+            at = wallAt(nowNanos),
+            elapsedMs = elapsedMs,
+            movingMs = movingMs,
+            distanceMeters = distanceMeters,
+            speedMps = emaSpeed.takeIf { pace != null },
+            paceSecPerKm = pace,
+            liveGap = if (reason == null) gapWindow.current(pace, altitudeSource) else null,
+            cadenceSpm = null,
+            cadenceSource = null,
+            heartRateBpm = null,
+            altitudeMeters = gapPoints.lastOrNull()?.altitudeMeters,
+            excluded = reason != null,
+            excludedReason = reason,
+            policyTag = decision.policyTag,
+            paceState = null,
+        )
+    }
+
+    private fun publish(sample: RunSample) {
+        if (finished) return
+        holder.publish(
+            RunSessionSnapshot(
+                runId = context.runId,
+                kind = context.kind,
+                mode = context.mode,
+                state = state,
+                pauseKind = pauseKind,
+                stopped = motion.stopped,
+                signalLost = filter.signalLost,
+                elapsedMs = elapsedMs,
+                movingMs = movingMs,
+                distanceMeters = distanceMeters,
+                currentPaceSecPerKm = sample.paceSecPerKm,
+                averagePaceSecPerKm = averagePace(),
+                paceState = null,
+                targetPace = targetPace(),
+                cadenceSpm = null,
+                cadenceSource = null,
+                heartRateBpm = null,
+                remaining = remaining(),
+                goalCompleted = goalCompletedAt != null,
+                currentSplitIndex = splits.nextIndex,
+                firstKilometer = distanceMeters < config.firstKilometerMeters,
+                metronome = MetronomeView(session.metronome.enabled, session.metronome.targetSpm),
+                policyView = decision.view,
+                suggestFinish = decision.suggestFinish,
+            ),
+        )
+    }
+
+    private fun excludedReason(): ExcludedReason? =
+        when {
+            pauseKind == PauseKind.MANUAL -> ExcludedReason.PAUSED_MANUAL
+            pauseKind == PauseKind.AUTO -> ExcludedReason.PAUSED_AUTO
+            motion.stopped -> ExcludedReason.STOPPED_EXCLUDED
+            filter.signalLost -> ExcludedReason.SIGNAL_LOST
+            else -> null
+        }
+
+    /** 지금 페이스. 멈춤·신호 불량·일시정지·거리 0이면 null. */
+    private fun currentPace(): Double? {
+        if (excludedReason() != null || distanceMeters <= 0) return null
+        val speed = emaSpeed ?: return null
+        if (speed <= config.stopSpeedKmh / 3.6) return null
+        return 1_000 / speed
+    }
+
+    private fun averagePace(): Double? = if (distanceMeters > 0 && movingMs > 0) movingMs / distanceMeters else null
+
+    private fun targetPace(): PaceRange? = decision.targetPace
+
+    private fun remaining(): Remaining? {
+        tracker.remainingMs()?.let { return Remaining.Time(it) }
+        val target = targetDistance ?: return null
+        return Remaining.Distance((target - distanceMeters).coerceAtLeast(0.0))
+    }
+
+    // ---------- 도구 ----------
+
+    private fun updateEma(
+        speed: Double,
+        atNanos: Long,
+    ) {
+        val previous = emaSpeed
+        val previousAt = lastEmaNanos
+        lastEmaNanos = atNanos
+        if (previous == null || previousAt == null) {
+            emaSpeed = speed
+            return
+        }
+        val dt = (atNanos - previousAt) / 1e9
+        val alpha = 1 - exp(-dt / (config.paceEmaWindowMs / 1_000.0))
+        emaSpeed = previous + alpha * (speed - previous)
+    }
+
+    private var lastEmaNanos: Long? = null
+
+    // 기압계가 있으면 시작 GNSS 고도에 맞춘 기압 고도, 없으면 GNSS 5점 중앙값.
+    private fun altitudeOf(fix: LocationFix): Double? {
+        val baro = lastBaroAltitude
+        val gnss = fix.altitudeMeters
+        if (baro != null) {
+            if (baroOffset == null && gnss != null) baroOffset = gnss - baro
+            baroOffset?.let {
+                altitudeSource = AltitudeSource.BAROMETER
+                return baro + it
+            }
+        }
+        if (gnss == null) return null
+        altitudeSource = AltitudeSource.GNSS
+        return smoother.add(gnss)
+    }
+
+    private fun openSegment(
+        kind: TrackSegmentKind,
+        at: Instant,
+    ) {
+        if (segments.any { it.kind == kind && it.endedAt == null }) return
+        segments += TrackSegment(nextSegmentSeq(), kind, at, null, null, null, false)
+    }
+
+    private fun closeSegment(
+        kind: TrackSegmentKind,
+        at: Instant,
+    ) {
+        val index = segments.indexOfLast { it.kind == kind && it.endedAt == null }
+        if (index < 0) return
+        val open = segments[index]
+        segments[index] = open.copy(endedAt = maxOf(at, open.startedAt))
+    }
+
+    private fun closeOpenPause(at: Instant) {
+        val index = pauses.indexOfLast { it.endedAt == null }
+        if (index >= 0) pauses[index] = pauses[index].copy(endedAt = maxOf(at, pauses[index].startedAt))
+    }
+
+    private fun nextSegmentSeq(): Int = (segments.maxOfOrNull { it.seq } ?: -1) + 1
+
+    private fun emit(event: RunEvent) = holder.emit(event)
+
+    private fun now(): Long = monotonic.elapsedRealtimeNanos()
+
+    private fun wallAt(nanos: Long): Instant = baseWall.plusNanos(nanos - baseNanos)
+
+    private companion object {
+        const val NANOS_PER_MS = 1_000_000L
+        const val SECOND_MS = 1_000L
+        const val FRESH_FIX_NANOS = 2_000_000_000L
+
+        // 맞바람·배터리 안내 우선순위(contracts/voice-guidance.md).
+        const val LOW_PRIORITY = 4
+    }
+}
