@@ -263,7 +263,7 @@ Epic: S15P31E104-134
 
 - **001 (2026-10-20 구현 중 발견) 빌드 규칙**: 루트 `build.gradle.kts`가 feature 모듈의 `core:data` 의존을 막는다. 그래서 006은 T002의 `core:data` 의존 대신 `core:domain/tracking`의 port(`RunSessionStore` 등)로 저장·위치를 받고, `core:data`가 구현해 Hilt로 넘긴다(T014·T034·T040).
 - **001 (2026-10-20 구현 중 발견) 중간 저장 성능**: 001 `RunRepositoryImpl.appendTracking`은 저장할 때마다 경로 점·케이던스 등 하위 표를 모두 지우고 다시 넣고, tracking outbox 행을 새로 쓴다. in-memory DB에서도 30분 이후 1회 저장 p95가 50~85ms라 T013의 50ms와 T082(6시간)를 맞추지 못한다. 001에 진행 중 run의 증분 추가(새 seq만 insert)와 진행 중 tracking outbox 생략을 요청한다. 그 전까지 T013 성능 단언은 `@Ignore`로 둔다.
-- **001 (2026-10-20 구현 중 발견) Room 버전**: 006이 `run_sessions`를 더하며 `LearnRunDatabase` version을 2(auto migration 1→2)로 올렸다. 다른 spec이 표를 더하면 3부터 쓴다.
+- **001 (2026-10-20 구현 중 발견) Room 버전**: 002가 먼저 version 2(onboarding_progress)를 써서 006 `run_sessions`는 version 3(auto migration 2→3)이다. 다른 spec이 표를 더하면 4부터 쓴다.
 - **001·007 (2026-10-20 구현 중 발견) 시작 보충값**: 001 `TrackingPatch`에 `intervalSummary`가 없어 `RecordSupplement`는 계획 `intervals`만 담는다. 007이 시작 때 구성 정보를 같이 남기려면 001 patch 필드가 필요하다.
 - **001 (2026-10-20 구현 중 발견) 타입 재사용**: T005의 `PauseKind`·`TrackSegmentKind`·`TrackingEndReason`은 001 계약 1.1.0에 이미 있어(`core/domain/model/run`) 006이 새로 만들지 않고 그대로 쓴다.
 
