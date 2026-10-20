@@ -29,6 +29,7 @@ import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.MetronomeView
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.MotionDetector
+import com.learnrun.core.domain.tracking.PaceCoach
 import com.learnrun.core.domain.tracking.PolicyDecision
 import com.learnrun.core.domain.tracking.PolicyInput
 import com.learnrun.core.domain.tracking.PressureAltitude
@@ -101,6 +102,7 @@ class RunEngine(
     private val gapWindow = LiveGapWindow(config)
     private val smoother = AltitudeSmoother()
     private val cadence = CadenceTracker(context.mode, phoneCadenceAvailable, config, restored, session.stepCounterBase)
+    private val paceCoach = PaceCoach(config).also { it.restore(session.paceCoachState) }
     private val targetDistance = CompletionEvaluator.targetDistance(context.kind, context.goalSnapshot, context.start.targetDistanceMeters)
 
     // 종료 때 tracking 전체를 만들려고 달리는 동안 모두 들고 있는다. 6시간(21,600점)도 수 MB다.
@@ -164,6 +166,8 @@ class RunEngine(
         baseNanos = nowNanos
         lastTickNanos = nowNanos
         lastCheckpointNanos = nowNanos
+        // 재부팅하면 단조 시각이 0부터 다시 가므로 페이스 안내 반복 간격 기준을 옮긴다.
+        paceCoach.shiftClock(nowNanos / NANOS_PER_MS - (session.lastCheckpointElapsedNanos / NANOS_PER_MS + gapMs))
         elapsedMs += gapMs
         session = session.copy(appGapMs = session.appGapMs + gapMs)
         segments += TrackSegment(nextSegmentSeq(), TrackSegmentKind.APP_GAP, gapStart, nowWall, null, null, false)
@@ -254,6 +258,7 @@ class RunEngine(
         val nowNanos = now()
         advance(nowNanos)
         apply(policy.onTick(policyState, engineTick(nowNanos)))
+        coachPace(nowNanos)
         val sample = sampleAt(nowNanos)
         holder.emit(sample)
         publish(sample)
@@ -492,15 +497,49 @@ class RunEngine(
         if (distanceMeters >= target) reachGoal(nowNanos)
     }
 
-    /** 목표 달성 안내 자리(US3 T061). */
+    /** "목표를 채웠어요" 한 번(FR-025). 007 인터벌처럼 정책이 끈 달리기는 말하지 않는다. */
     private fun onGoalCompleted() {
         if (TrackingCue.GOAL_COMPLETED in decision.disableCues) return
+        voice.request(GuidanceRequest(TrackingPhrases.GOAL_COMPLETED, GuidanceSource.TRACKING, expiresAfterMs = config.defaultCueExpiresMs))
     }
 
     private fun onSplit(split: Split) {
         allSplits += split
         val gapless = segments.none { it.kind == TrackSegmentKind.SIGNAL_LOST || it.kind == TrackSegmentKind.APP_GAP }
         emitAndDecide(RunEvent.SplitCompleted(split.index, split.paceSecPerKm, gapless))
+        announceSplit(split)
+    }
+
+    // 1km 구간 안내(FR-016). 밀려도 버리지 않고 재생 직전 남은 값으로 문장을 다시 만든다(FR-020). 목표를 채운 뒤에는 하지 않는다(FR-025).
+    private fun announceSplit(split: Split) {
+        if (goalCompletedAt != null || TrackingCue.SPLIT_KM in decision.disableCues) return
+        val remainingNow = remaining() ?: return
+        val km = split.index + 1
+        val args = TrackingPhrases.splitArgs(km, split.paceSecPerKm, remainingNow)
+        voice.request(
+            GuidanceRequest(
+                phraseKey = TrackingPhrases.SPLIT_KM,
+                source = GuidanceSource.TRACKING,
+                args = args,
+                refreshArgs = { remaining()?.let { TrackingPhrases.splitArgs(km, split.paceSecPerKm, it) } ?: args },
+            ),
+        )
+    }
+
+    // 페이스 상태 확정과 안내는 같은 tick에서 낸다(contracts/run-session.md 보장).
+    private fun coachPace(nowNanos: Long) {
+        if (state != RunSessionState.RUNNING) return
+        val out =
+            paceCoach.update(
+                nowNanos / NANOS_PER_MS,
+                currentPace(),
+                decision.targetPace,
+                distanceMeters,
+                decision.paceCues,
+                goalCompletedAt != null,
+            )
+        out.newlyConfirmed?.let { emitAndDecide(RunEvent.PaceStateConfirmed(it)) }
+        out.requests.forEach { voice.request(it) }
     }
 
     // ---------- 저장 ----------
@@ -563,6 +602,7 @@ class RunEngine(
             stepCounterBase = cadence.stepCounterBase,
             cadenceSource = cadence.source,
             policyState = policy.encodeState(policyState),
+            paceCoachState = paceCoach.encode(),
             ruleVersion = config.version,
         )
 
@@ -586,7 +626,7 @@ class RunEngine(
             excluded = reason != null,
             excludedReason = reason,
             policyTag = decision.policyTag,
-            paceState = null,
+            paceState = paceState(),
         )
     }
 
@@ -606,7 +646,7 @@ class RunEngine(
                 distanceMeters = distanceMeters,
                 currentPaceSecPerKm = sample.paceSecPerKm,
                 averagePaceSecPerKm = averagePace(),
-                paceState = null,
+                paceState = paceState(),
                 targetPace = targetPace(),
                 cadenceSpm = cadence.currentSpm,
                 cadenceSource = cadence.source,
@@ -644,6 +684,8 @@ class RunEngine(
     private fun averagePace(): Double? = if (distanceMeters > 0 && movingMs > 0) movingMs / distanceMeters else null
 
     private fun targetPace(): PaceRange? = decision.targetPace
+
+    private fun paceState() = paceCoach.confirmed.takeIf { decision.targetPace != null }
 
     private fun remaining(): Remaining? {
         tracker.remainingMs()?.let { return Remaining.Time(it) }
