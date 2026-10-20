@@ -164,6 +164,7 @@ class EngineHarness(
     restored: Tracking? = null,
     val clock: ReplayClock = ReplayClock(),
     val store: FakeRunSessionStore = FakeRunSessionStore(),
+    phoneCadenceAvailable: Boolean = true,
     awaitVoiceStarted: suspend () -> Unit = {},
 ) {
     val context =
@@ -199,6 +200,7 @@ class EngineHarness(
                 voice = voice,
                 drainVoiceLogs = voice::drain,
                 holder = holder,
+                phoneCadenceAvailable = phoneCadenceAvailable,
                 awaitVoiceStarted = awaitVoiceStarted,
             )
     }
@@ -216,7 +218,7 @@ class EngineHarness(
         for (second in fromSecond..toSecond) {
             clock.advanceTo(second * SECOND)
             pressure[second]?.let { engine.onPressure(it) }
-            steps[second]?.let { engine.onSteps(it.totalSteps) }
+            steps[second]?.let { engine.onSteps(it) }
             fixes[second].orEmpty().forEach { engine.onLocation(it) }
             beforeTick(second)
             if (engine.finished) return

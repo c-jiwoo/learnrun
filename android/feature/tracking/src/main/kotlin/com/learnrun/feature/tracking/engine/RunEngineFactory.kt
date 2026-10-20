@@ -10,11 +10,16 @@ import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunSessionRecord
 import com.learnrun.core.domain.tracking.RunSessionStore
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.core.domain.tracking.WatchLiveData
+import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.source.BarometerSource
+import com.learnrun.feature.tracking.source.StepCounterSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import java.util.Optional
 import javax.inject.Inject
 
 /** 달리기마다 엔진과 runner를 만든다. 엔진 호출은 달리기마다 한 스레드(limitedParallelism(1))에서만 한다. */
@@ -29,6 +34,9 @@ class RunEngineFactory
         private val holder: ActiveRunSessionHolder,
         private val locations: LocationUpdates,
         private val barometer: BarometerSource,
+        private val stepCounter: StepCounterSource,
+        private val watch: Optional<WatchLiveData>,
+        private val tts: TtsVoiceOutput,
         private val fatigueSignals: Flow<@JvmSuppressWildcards FatigueSignal>,
     ) {
         @OptIn(ExperimentalCoroutinesApi::class)
@@ -54,6 +62,8 @@ class RunEngineFactory
                     drainVoiceLogs = voice::drainVoiceLogs,
                     holder = holder,
                     awaitVoiceStarted = { voice.awaitStarted(VOICE_WAIT_MS) },
+                    phoneCadenceAvailable = stepCounter.available,
+                    voiceUnavailable = { tts.unavailable.value },
                 )
             return RunEngineRunner(
                 engine = engine,
@@ -62,6 +72,9 @@ class RunEngineFactory
                 monotonic = monotonic,
                 dispatcher = Dispatchers.Default.limitedParallelism(1),
                 pressure = barometer.readings(),
+                steps = stepCounter.readings(),
+                // 013 구현 전에는 워치 값이 없다.
+                watch = watch.orElse(null)?.samples(context.runId) ?: emptyFlow(),
             )
         }
 

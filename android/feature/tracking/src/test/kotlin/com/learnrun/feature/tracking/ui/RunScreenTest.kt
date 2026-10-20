@@ -138,6 +138,21 @@ class RunScreenTest {
     }
 
     @Test
+    fun `워치를 차면 심박을, 케이던스를 못 재면 한 번 안내를 보여 준다`() {
+        show(RunUiState(running.copy(heartRateBpm = 152, cadenceSource = CadenceSource.WATCH)))
+        compose.onNodeWithTag(RunScreenTags.HEART_RATE).assertTextEquals("152")
+
+        show(
+            RunUiState(
+                running.copy(cadenceSpm = null, cadenceSource = null, cadenceUnavailable = true),
+                notices = setOf(RunNotice.CADENCE_UNAVAILABLE),
+            ),
+        )
+        compose.onNodeWithTag(RunScreenTags.CADENCE).assertTextEquals("-")
+        compose.onNodeWithText("케이던스는 기록되지 않아요.").assertIsDisplayed()
+    }
+
+    @Test
     fun `이어서 달릴까요 질문은 뒤로가기로 닫혀도 끝내지 않고 계속 묻는다`() {
         val prompt = RecoveryPrompt(TrackingStarts.RUN_ID, RunKind.MAINTENANCE, 15_000, 600_000, 1_500.0, TrackReplaySource.DEFAULT_START)
         show(RunUiState(snapshot = null, recovery = prompt))

@@ -8,6 +8,7 @@ import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.PressureAltitude
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.StepReading
+import com.learnrun.core.domain.tracking.WatchLiveSample
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +35,7 @@ class RunEngineRunner(
     private val dispatcher: CoroutineDispatcher,
     private val pressure: Flow<PressureAltitude> = emptyFlow(),
     private val steps: Flow<StepReading> = emptyFlow(),
+    private val watch: Flow<WatchLiveSample> = emptyFlow(),
 ) {
     private var job: Job? = null
 
@@ -50,7 +52,8 @@ class RunEngineRunner(
                 // 보조 입력은 끊겨도 기록을 이어 간다. 그 입력만 더 받지 않는다.
                 launch { locations.availability().catch { }.collect { engine.onAvailability(it) } }
                 launch { pressure.catch { }.collect { engine.onPressure(it) } }
-                launch { steps.catch { }.collect { engine.onSteps(it.totalSteps) } }
+                launch { steps.catch { }.collect { engine.onSteps(it) } }
+                launch { watch.catch { }.collect { engine.onWatch(it) } }
                 launch { fatigueSignals.catch { }.collect { engine.onFatigueSignal(it) } }
                 var retry = 0
                 while (isActive && !engine.finished) {

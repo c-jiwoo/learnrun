@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.tracking
 
+import com.learnrun.core.domain.model.RunId
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -54,4 +55,20 @@ interface LocationUpdates {
 
     /** 위치 서비스 켜짐·꺼짐. 구독하면 지금 상태를 먼저 낸다. */
     fun availability(): Flow<LocationAvailability>
+}
+
+/** 워치(013)가 실시간으로 보내는 값 한 묶음. 최근 5초 안 값만 쓴다. */
+data class WatchLiveSample(
+    val elapsedRealtimeNanos: Long,
+    val cadenceSpm: Double?,
+    val heartRateBpm: Int?,
+    val trusted: Boolean = true,
+)
+
+/**
+ * 휴대폰+워치 달리기의 워치 실시간 값 port. 구현은 013 `WatchLiveDataSource`가 한다(006 tasks.md 다른 spec 연동).
+ * 013 구현 전에는 주입되지 않아 006은 빈 Flow로 둔다.
+ */
+interface WatchLiveData {
+    fun samples(runId: RunId): Flow<WatchLiveSample>
 }

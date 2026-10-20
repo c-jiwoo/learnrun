@@ -114,17 +114,17 @@ Epic: S15P31E104-134
 
 ### Tests for User Story 2
 
-- [ ] T050 [P] [US2] `CadenceCalculator` 테스트: 최근 10초 걸음 증가분으로 5초마다 SPM, `CADENCE_LOW_40PCT` 무효, 일시정지·멈춤·신호 불량·워치 끊김 구간은 무효 계산에서 제외, 센서 없음이면 `cadenceValid=null` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/CadenceCalculatorTest.kt)
-- [ ] T051 [P] [US2] 엔진 케이던스 테스트: 휴대폰+워치는 `source=WATCH`만 저장하고 워치 3분 끊김 구간은 비움, 휴대폰만·권한 없음·센서 없음은 `cadence.unavailable` 1회와 `warnings.noCadence=true`·`cadenceSamples=[]`·`stepCount=null`, 복구 뒤 다시 알리지 않음 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/RunEngineCadenceTest.kt)
+- [x] T050 [P] [US2] `CadenceCalculator` 테스트: 최근 10초 걸음 증가분으로 5초마다 SPM, `CADENCE_LOW_40PCT` 무효, 일시정지·멈춤·신호 불량·워치 끊김 구간은 무효 계산에서 제외, 센서 없음이면 `cadenceValid=null` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/CadenceCalculatorTest.kt)
+- [x] T051 [P] [US2] 엔진 케이던스 테스트: 휴대폰+워치는 `source=WATCH`만 저장하고 워치 3분 끊김 구간은 비움, 휴대폰만·권한 없음·센서 없음은 `cadence.unavailable` 1회와 `warnings.noCadence=true`·`cadenceSamples=[]`·`stepCount=null`, 복구 뒤 다시 알리지 않음 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/RunEngineCadenceTest.kt)
 
 ### Implementation for User Story 2
 
-- [ ] T052 [P] [US2] `CadenceCalculator`: SPM 계산, 120 미만·220 초과 시간 30% 이상이면 무효 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/CadenceCalculator.kt)
-- [ ] T053 [P] [US2] `StepCounterSource`: `TYPE_STEP_COUNTER`를 `maxReportLatencyUs=0`으로 등록, 시작 값 기준점(`stepCounterBase`), 권한·센서 없음 상태 노출 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/source/StepCounterSource.kt)
-- [ ] T054 [US2] 엔진에 케이던스·심박 입력 연결: 모드별 출처 고정(`PHONE`/`WATCH`), 013 `WatchLiveDataSource` Flow로 워치 케이던스·심박(최근 5초) 수신, 끊김 구간 비움. 013 구현 전에는 fake Flow로 검증 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
-- [ ] T055 [US2] 케이던스 미기록 안내(FR-014, 001 스토리 2 시나리오 5): 휴대폰만인데 동작·피트니스 권한이 없거나 걸음 센서가 없으면 시작 때 `cadence.unavailable`을 한 번 요청하고 화면에 한 번 표시, `warnings.noCadence`로 중복 방지 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
-- [ ] T056 [US2] 종료 때 `cadenceValid`·`stepCount`·`cadenceSamples`·`heartRateSamples(WATCH_LIVE)` 저장. 001 계약 1.1.0의 `cadenceValid` 필드 필요 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
-- [ ] T057 [US2] 달리기 화면에 현재 케이던스와 휴대폰+워치일 때 심박 표시, 케이던스 없음 상태 표시 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt)
+- [x] T052 [P] [US2] `CadenceCalculator`: SPM 계산, 120 미만·220 초과 시간 30% 이상이면 무효 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/CadenceCalculator.kt)
+- [x] T053 [P] [US2] `StepCounterSource`: `TYPE_STEP_COUNTER`를 `maxReportLatencyUs=0`으로 등록, 시작 값 기준점(`stepCounterBase`), 권한·센서 없음 상태 노출 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/source/StepCounterSource.kt)
+- [x] T054 [US2] 엔진에 케이던스·심박 입력 연결: 모드별 출처 고정(`PHONE`/`WATCH`), 013 `WatchLiveDataSource` Flow로 워치 케이던스·심박(최근 5초) 수신, 끊김 구간 비움. 013 구현 전에는 fake Flow로 검증 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
+- [x] T055 [US2] 케이던스 미기록 안내(FR-014, 001 스토리 2 시나리오 5): 휴대폰만인데 동작·피트니스 권한이 없거나 걸음 센서가 없으면 시작 때 `cadence.unavailable`을 한 번 요청하고 화면에 한 번 표시, `warnings.noCadence`로 중복 방지 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
+- [x] T056 [US2] 종료 때 `cadenceValid`·`stepCount`·`cadenceSamples`·`heartRateSamples(WATCH_LIVE)` 저장. 001 계약 1.1.0의 `cadenceValid` 필드 필요 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
+- [x] T057 [US2] 달리기 화면에 현재 케이던스와 휴대폰+워치일 때 심박 표시, 케이던스 없음 상태 표시 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt)
 
 **Checkpoint**: 케이던스 시계열과 무효 표시가 기록돼 008·메트로놈 입력이 준비된다.
 
@@ -269,6 +269,9 @@ Epic: S15P31E104-134
 
 - **008 (2026-10-20 구현 중 발견) 샘플 버림**: `RunSessionReader.samples`가 넘칠 때 오래된 샘플이 아니라 그동안 들어온 새 샘플을 버리고, 다시 받을 수 있게 되면 `SamplesDropped(개수)`를 낸다(contracts/run-session.md 고침). 008 어댑터는 이 이벤트를 받으면 그 구간을 실시간 판정에서 빼면 된다.
 - **001 (2026-10-20 구현 중 발견) 테스트 의존**: 006 규칙 테스트가 `core/domain/src/test`에서 재생 스트림을 쓰도록 `core/domain/build.gradle.kts`에 `testImplementation(project(":core:fixtures"))` 한 줄을 더했다.
+
+- **013 (2026-10-20 구현 중 발견) 워치 실시간 값 port**: 006은 `core/domain/tracking/TrackingInputs.kt`에 `WatchLiveData.samples(runId): Flow<WatchLiveSample(elapsedRealtimeNanos, cadenceSpm, heartRateBpm, trusted)>`를 두고 Hilt `@BindsOptionalOf`로 받는다. 013 `WatchLiveDataSource`가 이 port를 구현해 provide하면 휴대폰+워치 달리기의 케이던스·심박이 기록된다. 그 전에는 빈 Flow다.
+- **003·007 (2026-10-20 구현 중 발견) 정책 등록 key**: Dagger map key를 순수 Kotlin인 core:domain에 둘 수 없어 `Map<String, RunPolicy>`에 `@IntoMap @StringKey("ASSESSMENT")`·`@StringKey("INTERVAL")`처럼 `RunPolicyKey` 이름으로 등록한다(feature/tracking `TrackingModule`). 003 정책이 등록되기 전에는 측정 시작이 Validation(NOT_ALLOWED, "policy")이다.
 
 ### Story 안 순서
 
