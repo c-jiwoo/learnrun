@@ -233,7 +233,7 @@ Epic: S15P31E104-82
 - [x] T114 [US4] `GET /me/runs` 계정 범위 cursor 페이지 조회를 만든다 (server/src/main/kotlin/com/learnrun/run/RunQueryService.kt)
 - [x] T115 [US4] Android에서 서버 변경분을 cursor로 받아 Room에 반영하고 CONFLICT를 병합하는 `ChangePuller`·`ConflictMerger`를 만들어 `SyncCoordinatorImpl`에 연결한다. 완료된 run을 처음 저장하면 `RunCompleted(origin=SYNC_RESTORE)`를 낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ChangePuller.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ConflictMerger.kt)
 - [x] T116 [US4] 동기화 대기·지연 상태를 사용자에게 보여 주는 공통 표시(대기 건수, Doze 등으로 늦어짐)를 만든다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/SyncStatusBanner.kt)
-- [ ] T148 run 동기화 서버 코드(`RunSyncService`·`RunQueryService`·payload 검증·entity)와 테스트를 Java로 옮긴다. 계정 잠금·동시성 동작 그대로 (T106~T108·T111~T114 변경) (server/src/main/java/com/learnrun/run/, server/src/test/java/com/learnrun/run/) (S15P31E104-106)
+- [x] T148 run 동기화 서버 코드(`RunSyncService`·`RunQueryService`·payload 검증·entity)와 테스트를 Java로 옮긴다. 계정 잠금·동시성 동작 그대로 (T106~T108·T111~T114 변경) (server/src/main/java/com/learnrun/run/, server/src/test/java/com/learnrun/run/) (S15P31E104-106)
 
 **Checkpoint**: quickstart 1-3(재설치 복원)과 4-1~4-7이 `serverDebug`에서 통과한다.
 
@@ -288,7 +288,7 @@ Epic: S15P31E104-82
 - [x] T129 [P] [US6] `HIGH_HEART_RATE` fixture의 voice log가 안전 문구만 쓰고 질환명·원인 단정이 없는지 검사하는 테스트를 쓴다 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/CoachSafetyPhraseTest.kt)
 - [x] T130 [P] [US6] 서버 코치 규칙 로더 테스트를 쓴다: resource의 version·hash가 `shared/coach/coach-rules.json`과 같고, 파일이 없거나 형식이 틀리면 기동 실패 (server/src/test/kotlin/com/learnrun/shared/coach/CoachRulesTest.kt)
 - [x] T131 [US6] 서버가 같은 규칙 파일을 resource로 읽고 version·hash를 노출하는 로더를 만든다(010 AI 출력 검사에서 사용) (server/build.gradle.kts, server/src/main/kotlin/com/learnrun/shared/coach/CoachRules.kt)
-- [ ] T150 서버 코치 규칙 로더 `CoachRules`와 테스트를 Java로 옮긴다 (T130·T131 변경) (server/src/main/java/com/learnrun/shared/coach/, server/src/test/java/com/learnrun/shared/coach/) (S15P31E104-108)
+- [x] T150 서버 코치 규칙 로더 `CoachRules`와 테스트를 Java로 옮긴다 (T130·T131 변경) (server/src/main/java/com/learnrun/shared/coach/, server/src/test/java/com/learnrun/shared/coach/) (S15P31E104-108)
 
 **Checkpoint**: 006·008·010·012가 `PhraseRegistry`에 문구를 등록하면 CI에서 자동 검사되고, 010은 서버 로더로 같은 규칙을 쓴다.
 

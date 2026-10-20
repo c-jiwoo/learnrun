@@ -5,6 +5,7 @@
 ## 세션을 시작할 때
 
 - 코드·문서·Jira를 건드리기 전에 이 파일과 `docs/conventions/` 아래 문서를 읽는다(`.specify/memory/constitution.md` 원칙 I).
+- 화면 작업이면 `DESIGN.md`도 읽는다.
 - `git config core.hooksPath`가 `.githooks`인지 확인하고, 아니면 `git config core.hooksPath .githooks`로 맞춘다. 커밋 메시지·브랜치 이름·push 검사가 이 훅에 있다.
 
 ## 코드 작업을 시작할 때
@@ -20,6 +21,12 @@
 - `git push --force`, `git push -f`
 - `--no-verify`로 훅 우회
 - `main`·`dev`에 직접 push
+
+## 화면(UI)을 만들거나 고칠 때
+
+- 레포 루트 `DESIGN.md`의 색·타이포그래피·간격·반경 토큰을 따른다. 화면 코드에 hex 색이나 크기 숫자를 직접 쓰지 않고 테마 토큰을 쓴다.
+- 필요한 값이 `DESIGN.md`에 없으면 임의로 만들지 말고 `DESIGN.md`에 먼저 추가한 뒤 쓴다.
+- 디자인은 아직 초안이라 화면 구성은 spec을 따르고, `DESIGN.md`는 시각 규칙만 정한다.
 
 ## 브랜치·커밋·MR을 만들 때
 
