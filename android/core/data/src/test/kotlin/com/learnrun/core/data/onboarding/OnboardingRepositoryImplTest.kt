@@ -8,6 +8,7 @@ import com.learnrun.core.data.onboarding.remote.OnboardingProgressMutationDto
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.errorOrNull
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
@@ -21,6 +22,7 @@ import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -28,6 +30,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -225,7 +228,16 @@ class OnboardingRepositoryImplTest {
         }
 
     @Test
-    fun `서버에도 없거나 받지 못하면 지금 시각으로 시작한다`() =
+    fun `서버가 시작 전이라고 답하면 지금 시각으로 시작 행을 만든다`() =
+        runTest {
+            val observed = repository.observe().first()
+
+            assertNull(observed.lastSavedStep)
+            assertEquals(RunFixtures.START, progress()!!.startedAt)
+        }
+
+    @Test
+    fun `복원 GET이 실패하면 행을 만들지 않고 시작 상태만 보여 준다`() =
         runTest {
             api.fail = true
 
@@ -233,6 +245,76 @@ class OnboardingRepositoryImplTest {
 
             assertNull(observed.lastSavedStep)
             assertEquals(RunFixtures.START, observed.startedAt)
+            assertNull(progress())
+        }
+
+    @Test
+    fun `복원에 실패했으면 다음에 관찰할 때 다시 복원한다`() =
+        runTest {
+            api.fail = true
+            repository.observe().first()
+
+            api.fail = false
+            api.stored = serverProgress(OnboardingStep.GOAL)
+            val restored = newRepository().observe().first()
+
+            assertEquals(OnboardingStep.GOAL, restored.lastSavedStep)
+            assertEquals(3L, progress()!!.revision)
+        }
+
+    @Test
+    fun `복원 응답이 늦으면 오래 기다리지 않는다`() =
+        runTest {
+            api.delayMs = 60_000
+
+            val observed = repository.observe().first()
+
+            assertNull(observed.lastSavedStep)
+            assertNull(progress())
+            assertTrue(testScheduler.currentTime < 60_000)
+        }
+
+    @Test
+    fun `복원에 실패한 뒤 첫 저장은 첫 화면 진입 시각을 시작 시각으로 남긴다`() =
+        runTest {
+            api.fail = true
+            repository.observe().first()
+            clock.advance(Duration.ofSeconds(30))
+
+            repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW))
+
+            assertEquals(RunFixtures.START, progress()!!.startedAt)
+            assertEquals(RunFixtures.START.plusSeconds(30), progress()!!.lastSavedAt)
+        }
+
+    @Test
+    fun `완료하면 COMPLETED와 완료 시각을 남기고 observeCompleted가 true가 된다`() =
+        runTest {
+            saveThroughGoal()
+            clock.advance(Duration.ofSeconds(40))
+
+            val result = repository.complete()
+
+            assertEquals(Unit, result.getOrNull())
+            assertEquals(OnboardingStep.COMPLETED, progress()!!.lastSavedStep)
+            assertEquals(RunFixtures.START.plusSeconds(40), progress()!!.completedAt)
+            assertTrue(repository.observeCompleted().first())
+        }
+
+    @Test
+    fun `완료 뒤 단계 저장은 실패하고 프로필과 outbox를 바꾸지 않는다`() =
+        runTest {
+            saveThroughGoal()
+            repository.complete()
+            val profileBefore = profile()
+            val outboxBefore = account.outbox()
+
+            val result = repository.saveStep(OnboardingStepInput.WeeklyFrequencyAnswer(count = 4, recommended = 2))
+
+            assertEquals(DomainError.Validation(ValidationCodes.INVALID_TRANSITION, "lastSavedStep"), result.errorOrNull())
+            assertEquals(profileBefore, profile())
+            assertEquals(outboxBefore, account.outbox())
+            assertEquals(OnboardingStep.COMPLETED, progress()!!.lastSavedStep)
         }
 
     private fun serverProgress(step: OnboardingStep) =
@@ -256,11 +338,22 @@ class OnboardingRepositoryImplTest {
     private inner class StubOnboardingApi : OnboardingApi {
         var stored: OnboardingProgressDto? = null
         var fail = false
+        var delayMs = 0L
 
         override suspend fun getOnboarding(): Response<OnboardingProgressDto> =
             when {
-                fail -> Response.error(503, "{}".toResponseBody())
-                else -> Response.success(stored ?: serverProgress(OnboardingStep.EXPERIENCE).copy(revision = 0, lastSavedStep = null))
+                delayMs > 0 -> {
+                    delay(delayMs)
+                    Response.success(stored)
+                }
+
+                fail -> {
+                    Response.error(503, "{}".toResponseBody())
+                }
+
+                else -> {
+                    Response.success(stored ?: serverProgress(OnboardingStep.EXPERIENCE).copy(revision = 0, lastSavedStep = null))
+                }
             }
 
         override suspend fun putOnboarding(body: OnboardingProgressMutationDto): Response<OnboardingProgressDto> =
