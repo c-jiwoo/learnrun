@@ -93,7 +93,7 @@ Epic: S15P31E104-111
 
 ### Tests for User Story 2
 
-- [ ] T032 [P] [US2] `goalInputCases`에 DURATION·DISTANCE·RECORD 표본(정상, 범위 밖, 단위 불일치, 프리셋 하프·풀, 5.3km, 목표 거리 누락, RECORD 목표 기록 비움 정상, 1km당 2~15분 밖)과 기대 `GoalValidationCode`를 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
+- [x] T032 [P] [US2] `goalInputCases`에 DURATION·DISTANCE·RECORD 표본(정상, 범위 밖, 단위 불일치, 프리셋 하프·풀, 5.3km, 목표 거리 누락, RECORD 목표 기록 비움 정상, 1km당 2~15분 밖)과 기대 `GoalValidationCode`를 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
 - [ ] T033 [P] [US2] `DefaultRecommender` 축 추천(NEW·PAST → DURATION, CURRENT → DISTANCE) 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommenderTest.kt)
 - [ ] T034 [P] [US2] `goalInputCases`를 읽는 `GoalInputValidator` 표 기반 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidatorTest.kt)
 - [ ] T035 [P] [US2] `GoalProfileMapper` 테스트를 쓴다: research R4 표의 DURATION·DISTANCE·RECORD, RECORD 목표 기록을 비우면 `goal={RECORD, distanceMeters, targetTimeMs=null}`이고 위반 없음(FR-005, 001 계약 1.1.0), DURATION·DISTANCE 값을 비우면 `goal=null`, 축을 바꾸면 이전 축 전용 값 제거 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapperTest.kt)
