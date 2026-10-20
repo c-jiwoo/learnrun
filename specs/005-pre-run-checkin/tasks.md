@@ -1,3 +1,5 @@
+Epic: S15P31E104-139
+
 # Tasks: 달리기 전 준비 — 체크인·GPS·날씨
 
 **Input**: `specs/005-pre-run-checkin/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
@@ -21,7 +23,7 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-141)
 
 **Purpose**: 005 기능 모듈과 서버 패키지 자리를 만든다. 저장소 전체 초기화는 001이 끝냈다는 전제다.
 
@@ -30,7 +32,7 @@
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-143)
 
 **Purpose**: 모든 User Story가 기다리는 초안 값, 모델, 준비 상태 저장소, 화면 뼈대와 slot, 다른 spec의 fake
 
@@ -52,7 +54,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 오늘의 달리기를 확인하고 체크인한다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 오늘의 달리기를 확인하고 체크인한다 (Priority: P1) 🎯 MVP (S15P31E104-145)
 
 **Goal**: 시작 화면에서 오늘의 달리기 종류·목표·페이스·이번 주 몇 번째인지 보여 주고, 종류·단계를 고르고(인터벌이면 007 구역을 펼치고), 통증·피로도 체크인을 받아 006 시작 요청에 넣는다. 측정 모드는 체크인 없이 003 안내 카드를 위에 둔다.
 
@@ -82,7 +84,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 워치를 찰지, 휴대폰을 어디에 둘지 고른다 (Priority: P1)
+## Phase 4: User Story 2 - 워치를 찰지, 휴대폰을 어디에 둘지 고른다 (Priority: P1) (S15P31E104-147)
 
 **Goal**: 워치 상태에 따라 달리기 방식을 고르고, 휴대폰만이면 휴대폰 위치를 받는다. 지난 값은 접힌 한 줄로 보여 주고, 인터벌·측정·워치 상태 때문에 기본값을 못 쓰거나 기본값이 없으면 펼친다. 워치만이면 GPS 대기 없이 004 교체가 반영된 목표를 워치로 넘긴다.
 
@@ -106,7 +108,7 @@
 
 ---
 
-## Phase 5: User Story 3 - GPS가 잡힌 뒤에 출발한다 (Priority: P1)
+## Phase 5: User Story 3 - GPS가 잡힌 뒤에 출발한다 (Priority: P1) (S15P31E104-149)
 
 **Goal**: 위치 정확도 20m 안의 최신 fix가 들어올 때까지 시작 버튼을 잠그고, 잡히면 자동으로 켠다. 권한이 없거나 위치 서비스가 꺼져 있으면 시작 버튼 자리에 권한 카드를 둔다. 화면을 벗어나면 GPS 요청을 멈춘다.
 
@@ -131,7 +133,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 오늘 바람을 미리 안다 (Priority: P2)
+## Phase 6: User Story 4 - 오늘 바람을 미리 안다 (Priority: P2) (S15P31E104-150)
 
 **Goal**: 서버가 기상청 초단기예보를 대신 받아 지금부터 3시간 풍속·풍향을 보여 주고, 강풍이면 한 번 안내한다. 받은 값은 달리기 기록에 넘기고, 실패해도 시작은 막지 않는다.
 
@@ -160,7 +162,7 @@
 
 ---
 
-## Phase 7: User Story 5 - 자동 일시정지를 켜고 끈다 (Priority: P3)
+## Phase 7: User Story 5 - 자동 일시정지를 켜고 끈다 (Priority: P3) (S15P31E104-151)
 
 **Goal**: 설정 화면과 시작 화면에서 같은 001 프로필 값으로 자동 일시정지를 켜고 끄며, 시작 화면에서 바꾼 값을 이번 달리기 시작 조건(`autoPause`)과 프로필에 바로 반영한다.
 
@@ -179,7 +181,7 @@
 
 ---
 
-## Phase 8: Polish & Cross-Cutting Concerns
+## Phase 8: Polish & Cross-Cutting Concerns (S15P31E104-152)
 
 **Purpose**: 다른 spec 실제 연동 확인, 저장 결과 검증, quickstart 확인
 
