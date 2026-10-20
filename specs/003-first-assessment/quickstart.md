@@ -56,7 +56,7 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 | 2-3 | AS3 | DURATION 20분, 체감 4 | 14분, 이유에 체감 강도로 쉽게 잡았다는 내용 |
 | 2-4 | AS3, Edge | DISTANCE 300m, 체감 5 | 240m − 300m → 최저 100m |
 | 2-5 | FR-012, research R7 | RECORD 5km, 3km 측정·편한 페이스 6:00/km, 체감 2 | 예상 30:00 × 1.05 = 31:30. `MeasurementResult.estimatedTargetTimeMs`=30:00 저장. 5km 이상 달린 측정이면 null |
-| 2-6 | FR-012 | WEIGHT, 2.4km, 체감 3 | 1.92km(10m 단위 내림 1,920m) |
+| 2-6 | FR-012 | WEIGHT 프로필 목표로 사다리 추천 시도 | 사다리 추천·저장하지 않음. 측정 기록의 프로필 목표 snapshot은 유지 |
 | 2-7 | AS4, FR-015 | 2-2에서 "기본으로 시작" | `LadderReservation` `DEFAULT`·`APPLIED`, `StageState` 현재 1·목표 16분·페이스 범위·`assessmentId` 저장 |
 | 2-8 | AS5, FR-014 | 2-2에서 "조금 쉽게" | 14분, `EASIER`·`APPLIED` |
 | 2-9 | AS6 | 저장 후 004 홈 | 현재 스테이지 1과 저장한 목표 |
