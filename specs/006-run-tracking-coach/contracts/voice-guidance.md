@@ -13,7 +13,7 @@
 
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
-| phraseKey | String | 각 spec이 001 `PhraseRegistry`에 등록한 키(문구 원본 `shared/coach/coach-rules.json`). 등록되지 않은 키는 `Rejected(UNKNOWN_PHRASE)`. |
+| phraseKey | String | 각 spec이 core:domain의 `PhraseSource`로 001 `PhraseRegistry`에 등록한 키. `CoachPhraseSources.ALL`에 올린 `PhraseSource`의 문구를 `checkCoachPhrases`가 검사한다. `shared/coach/coach-rules.json`은 규칙 원본이라 문구를 넣지 않는다. 등록되지 않은 키는 `Rejected(UNKNOWN_PHRASE)`. |
 | args | Map<String, String> | 문구 자리 값(숫자·구간 길이). 조립한 문장이 001 `CoachPhraseRuleChecker`를 통과해야 한다. |
 | source | `TRACKING / ASSESSMENT / INTERVAL / FATIGUE` | 우선순위를 정한다. |
 | priority | Int? | 생략하면 source 기본값(아래 표). |

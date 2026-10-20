@@ -63,7 +63,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 
 ## 3. 안내 문구 종류 — VoiceCue
 
-저장: 코드 상수 + `shared/coach/coach-rules.json`(001)의 문구. 표를 만들지 않는다. 발화 결과만 001 `voiceLogs`에 남는다.
+저장: 코드 상수 + core:domain `TrackingPhrases`(`PhraseSource`, 001 `CoachPhraseSources.ALL`에 등록)의 문구. `checkCoachPhrases`가 이 문구를 검사한다. `shared/coach/coach-rules.json`은 규칙 원본이라 문구를 넣지 않는다. 표를 만들지 않는다. 발화 결과만 001 `voiceLogs`에 남는다.
 
 | phraseKey | 문구(요지) | 우선순위 | 최소 반복 | 만료 |
 | --- | --- | --- | --- | --- |

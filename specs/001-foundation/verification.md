@@ -93,20 +93,20 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 ## 어긋난 점
 
 - **accountHint 원천 값**: T089는 "계정 생성 때 `accountHint` 원천 무작위 값 저장"인데, 구현은 원천 값을 저장하지 않고 SHA-256 앞 16자만 `users.account_hint`에 둔다(US1에서 정함, data-model 1절과 맞음). T132 검사도 이 기준이다. tasks.md T089 문구를 고쳐야 한다.
-- **오류 코드가 openapi에 없음**: `AGE_RESTRICTED`, `GOOGLE_TOKEN_INVALID`, `RATE_LIMITED`, `INVALID_TRANSITION`과 `details.reason`(`START_IMMUTABLE`, `JUDGEMENT_FINALIZED`, `PROMOTION_FINAL` 등)은 서버가 쓰지만 openapi.yaml에는 `SIGNUP_REQUIRED`, `RESERVATION_REQUIRED` 정도만 적혀 있다.
-- **삭제 대기 계정 오류 코드 두 개**: JWT 필터는 403 `ACCOUNT_BLOCKED`, 로그인은 403 `ACCOUNT_DELETION_PENDING`을 준다. 하나로 맞출지 정해야 한다.
-- **android-interfaces.md와 다른 port**: `PermissionStateProvider.requestNext(progress)`·`locationRevocations`·`onActionResult`, `ConsentRepository.observeDocuments`·`refreshDocuments`, 단발 명령을 `DomainResult`로 감싼 것, `SyncPhase.ACCOUNT_BLOCKED`가 문서에 없다.
-- **phraseKey 등록 위치**: 006·007·008 문서는 phraseKey를 coach-rules.json에 넣는다고 쓰지만, 실제로는 `PhraseSource`로 등록하는 걸로 정했다.
+- **오류 코드가 openapi에 없음** — 해소(문서 반영): openapi `Error.error.code` 설명에 서버가 내는 코드·HTTP 상태·details 표를 넣고, endpoint마다 4xx 응답 설명과 `/auth/challenges` 429 `RATE_LIMITED`·Retry-After를 더했다. `GET /me/runs`는 cursor를 만료시키지 않아 410 대신 잘못된 cursor에 400을 낸다는 점도 적었다.
+- **삭제 대기 계정 오류 코드 두 개** — 해소(문서 반영): 인증이 필요한 경로는 JWT 필터의 403 `ACCOUNT_BLOCKED`, `/auth/google`은 403 `ACCOUNT_DELETION_PENDING`으로 지금 동작 그대로 openapi에 적었다. 코드는 하나로 합치지 않았다.
+- **android-interfaces.md와 다른 port** — 해소(문서 반영): `PermissionStateProvider`·`ConsentRepository` signature, `DomainResult` 감싸기 규칙, `SyncReason`·`SyncPhase` 값, 코치 port·구현 위치를 실제 port에 맞췄다.
+- **phraseKey 등록 위치** — 해소(문서 반영): 006·007·008 문서(미완료 task 포함)를 core:domain `PhraseSource` + `CoachPhraseSources.ALL` 등록으로 고쳤다. coach-rules.json에는 문구를 넣지 않는다.
 - **009 시그니처**: `ReportResult`·`JudgementEngine` 시그니처가 009 문서와 다르다.
-- **동의 id**: `ConsentCreate`에 client id가 없어 서버가 id를 새로 준다. 앱은 ack로 받은 id로 로컬 id와 아직 안 보낸 run start의 참조를 바꾼다.
-- **quickstart `./gradlew flywayInfo`**: 서버에 Flyway Gradle plugin이 없어 동작하지 않는다. migration은 앱 기동 때 적용된다.
+- **동의 id** — 해소(문서 반영): data-model 14절에 서버 id 발급, ack 때 로컬 id·아직 안 보낸 run start 참조 교체, ack 전 로컬 id를 참조한 run은 저장하되 전송 불허를 적었다.
+- **quickstart `./gradlew flywayInfo`** — 해소(문서 반영): bootRun 기동 때 migration이 적용된다고 고치고 확인은 `flyway_schema_history` 조회로 바꿨다. feature 모듈 task 이름(`connectedDebugAndroidTest`)과 `checkCoachPhrases` 출력 설명도 맞췄다.
 - **Robolectric SDK**: Robolectric 4.17이 SDK 37을 지원하지 않아 Robolectric 테스트는 sdk 36으로 돈다(compileSdk·targetSdk는 37).
 - **CI**: GitLab 프로젝트에 runner가 0개라 CI 파이프라인은 한 번도 돌지 않았다. 위 결과는 전부 로컬 실행이다.
 - **SC-006과 backoff**: 오프라인이 길면 즉시 전송이 계속 실패해 `attempts`가 쌓인다. 두 가지로 연결 복구 뒤 5분을 지킨다. (1) `ConnectivitySyncTrigger`가 기본 네트워크가 인터넷 검증을 마칠 때 연결 하나당 한 번 `CONNECTIVITY_RESTORED`를 요청하고, 이 이유와 `MANUAL`일 때만 네트워크 오류(`RETRY:OFFLINE`) 행의 backoff를 건너뛴다. (2) 네트워크 오류 backoff는 최대 4분(jitter로 2~4분)까지만 늘려, callback을 못 받아도(프로세스가 없을 때 등) 예약 작업이 연결 뒤 4분 안에 돈다. 서버 응답(429·5xx, Retry-After)으로 생긴 대기는 연결 복구에도 지키고 최대 1시간 상한도 그대로다. 연결된 채 Timeout이 반복되면 트리거가 다시 오지 않으므로 15초~4분 backoff를 지킨다(`SyncCoordinatorTest`, `ConnectivitySyncTriggerTest`). `OfflineSyncLatencyTest`는 오프라인 중 실패를 여러 번 쌓은 뒤 잰다. Doze·강제 중지에서는 WorkManager가 늦게 돌아 5분을 넘길 수 있다(따로 측정).
 
 ## 남은 확인
 
-- 에뮬레이터(API 28·33·34)에서 `connectedFakeDebugAndroidTest`(feature·core:data·app) 실행
+- 에뮬레이터(API 28·33·34)에서 `:feature:foundation:connectedDebugAndroidTest`, `:core:data:connectedFakeDebugAndroidTest`, `:app:connectedFakeDebugAndroidTest` 실행
 - Docker로 Testcontainers 테스트(`FoundationContractTest`, `FoundationSyncIntegrationTest`) 실행
 - Google OAuth client를 받아 `serverDebug`로 1-1·1-3·1-6 실제 왕복
 - `OfflineSyncLatencyTest` 실행과 Doze·강제 중지 지연 기록

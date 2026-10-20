@@ -7,7 +7,9 @@ info:
     UTC RFC3339, UUID. me 경로는 JWT subject 계정에만 접근한다. 로컬 외에는 TLS 필수.
     400 형식 오류, 401 인증 실패, 403 계정 차단, 404 소유 리소스 없음,
     409 revision/멱등 충돌, 410 cursor 만료, 422 업무 규칙 위반, 429 요청 제한,
-    503 일시 장애. 오류에 token·건강 수치·개인정보를 넣지 않는다.
+    503 일시 장애. 코드 값은 Error.error.code 설명의 표를 따른다. 인증이 필요한 경로는
+    공통으로 401 UNAUTHENTICATED, 403 ACCOUNT_BLOCKED(삭제 대기 포함)를 낼 수 있다.
+    오류에 token·건강 수치·개인정보를 넣지 않는다.
     GMS·FCM은 후속 spec의 API다. 서버 sample endpoint는 두지 않는다.
     1.1.0(2026-10-19)은 선택 필드만 더한 minor 개정이다. 기존 schema·필드는 지우거나
     이름을 바꾸지 않고, 대체되는 필드는 deprecated로 남긴다(research 11절).
@@ -26,6 +28,7 @@ paths:
       security: []
       responses:
         '201': {description: 발급 완료, content: {application/json: {schema: {$ref: '#/components/schemas/AuthChallenge'}}}}
+        '429': {$ref: '#/components/responses/Failure', description: '요청 주소별 발급 한도 초과(RATE_LIMITED). Retry-After에 다시 보낼 때까지 기다릴 초(1 이상)를 준다.'}
         default: {$ref: '#/components/responses/Failure'}
   /auth/google:
     post:
@@ -34,12 +37,18 @@ paths:
       description: >-
         서명·issuer·audience·expiry·challenge nonce를 검증하고 sub로 계정을 찾는다.
         기존 계정은 signup 없이 로그인한다. 신규 계정은 signup 필수(409 SIGNUP_REQUIRED).
-        만 14세 미만 또는 필수 동의 누락은 422, 삭제 대기 계정은 403이다.
+        만 14세 미만 또는 필수 동의 누락은 422, 삭제 대기 계정은 403 ACCOUNT_DELETION_PENDING이다.
+        (인증이 필요한 경로에서 삭제 대기 계정은 JWT 필터의 403 ACCOUNT_BLOCKED를 받는다.)
         계정·프로필·필수 동의 생성은 한 트랜잭션이며 실패·취소 시 계정을 남기지 않는다.
       security: []
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/GoogleSignIn'}}}}
       responses:
         '200': {description: 로그인 완료, content: {application/json: {schema: {$ref: '#/components/schemas/TokenPair'}}}}
+        '400': {$ref: '#/components/responses/Failure', description: 'VALIDATION_FAILED. 닉네임 길이, 미래 생년월일, 동의 항목이 종류별 하나가 아님 등'}
+        '401': {$ref: '#/components/responses/Failure', description: 'GOOGLE_TOKEN_INVALID(ID token 검증 실패) 또는 AUTH_CHALLENGE_INVALID(challenge 만료·사용됨·nonce 불일치)'}
+        '403': {$ref: '#/components/responses/Failure', description: 'ACCOUNT_DELETION_PENDING. 삭제 대기 계정의 로그인·재가입'}
+        '409': {$ref: '#/components/responses/Failure', description: 'SIGNUP_REQUIRED(신규 계정에 signup 없음) 또는 CONSENT_VERSION_CHANGED(signup 동의 문구 버전이 현재와 다름)'}
+        '422': {$ref: '#/components/responses/Failure', description: 'AGE_RESTRICTED(만 14세 미만) 또는 CONSENT_REQUIRED(AI_FEEDBACK 동의 없음). 계정을 만들지 않는다.'}
         default: {$ref: '#/components/responses/Failure'}
   /auth/refresh:
     post:
@@ -50,6 +59,7 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RefreshRequest'}}}}
       responses:
         '200': {description: 갱신 완료, content: {application/json: {schema: {$ref: '#/components/schemas/TokenPair'}}}}
+        '401': {$ref: '#/components/responses/Failure', description: 'REFRESH_REJECTED. 무효·만료·재사용(family 폐기)·삭제 대기 계정을 구분하지 않는다.'}
         default: {$ref: '#/components/responses/Failure'}
   /auth/logout:
     post:
@@ -75,6 +85,8 @@ paths:
         - {name: X-Deletion-Confirmation, in: header, required: true, schema: {type: string}}
       responses:
         '202': {description: 삭제 대기 전환, content: {application/json: {schema: {$ref: '#/components/schemas/DeletionReceipt'}}}}
+        '400': {$ref: '#/components/responses/Failure', description: 'VALIDATION_FAILED. X-Deletion-Confirmation 헤더 없음(details.header)'}
+        '422': {$ref: '#/components/responses/Failure', description: 'DELETION_CONFIRMATION_INVALID. 확인 token이 없거나 만료·이미 사용됨. 첫 확인부터 다시 한다.'}
         default: {$ref: '#/components/responses/Failure'}
   /me/profile:
     get:
@@ -93,6 +105,8 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProfilePatch'}}}}
       responses:
         '200': {description: 갱신된 값, content: {application/json: {schema: {$ref: '#/components/schemas/ProfileView'}}}}
+        '409': {$ref: '#/components/responses/Failure', description: 'MUTATION_CONFLICT. 같은 mutationId에 다른 본문'}
+        '422': {$ref: '#/components/responses/Failure', description: 'RESERVATION_REQUIRED. details.field에 막힌 필드'}
         default: {$ref: '#/components/responses/Failure'}
   /consent-documents:
     get:
@@ -116,6 +130,7 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentCreate'}}}}
       responses:
         '201': {description: 동의 기록, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentRecord'}}}}
+        '409': {$ref: '#/components/responses/Failure', description: 'CONSENT_VERSION_CHANGED(details `kind`·`currentTextVersion`) 또는 MUTATION_CONFLICT'}
         default: {$ref: '#/components/responses/Failure'}
   /me/consents/{consentId}/withdraw:
     post:
@@ -129,6 +144,8 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentWithdraw'}}}}
       responses:
         '200': {description: 철회된 동의, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentRecord'}}}}
+        '404': {$ref: '#/components/responses/Failure', description: 'NOT_FOUND. 이 계정의 동의 기록이 아님'}
+        '409': {$ref: '#/components/responses/Failure', description: 'MUTATION_CONFLICT. 같은 mutationId에 다른 본문'}
         default: {$ref: '#/components/responses/Failure'}
   /me/runs:sync:
     post:
@@ -140,6 +157,12 @@ paths:
         허용한다. 각 영역 baseRevision으로 비교하며 확정 결과 초기화는 거절한다.
         같은 mutationId/body는 원래 ack, 같은 mutationId의 다른 body는 충돌이다.
         부분 실패는 HTTP 200 results에 표시한다. 최대 100개, 요청 본문 10MiB 초과는 413이다.
+        batch 형식 오류는 전체를 400 VALIDATION_FAILED로 거절한다. 항목 실패는 results[].error에 담고,
+        409 계열(REVISION_CONFLICT·MUTATION_CONFLICT·INVALID_TRANSITION 409)은 CONFLICT,
+        나머지(404 NOT_FOUND, 400 VALIDATION_FAILED, 422 INVALID_TRANSITION·CONSENT_REFERENCE_INVALID)는 REJECTED다.
+        INVALID_TRANSITION의 details.reason 값은 Error.error.code 설명을 본다.
+        start의 동의 참조가 다른 종류 동의면 422 CONSENT_REFERENCE_INVALID다. 이 계정 이력에 없는 id(ack 전 로컬 id 포함),
+        시작 뒤 동의, 시작 때 옛 문구·철회 상태는 거절하지 않고 저장하되 그 run의 해당 용도 전송을 허용하지 않는다.
         이 한도를 넘는 긴 기록은 추적 표본 분할 전송 계약을 006/013에서 추가하기 전까지
         로컬에 보관하며 샘플을 버려 맞추지 않는다.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RunBatch'}}}}
@@ -154,6 +177,8 @@ paths:
         cursor 없이 전체 복원을 시작한다. 서버 changeSeq 순서와 조회 상한을 cursor에 고정한다.
         마지막 nextCursor를 다음 증분 조회에 쓴다. 계정별 cursor이며 중복은 id/revision으로 합친다.
         만료 시 410 CURSOR_EXPIRED. 전체 재조회하되 미반영 로컬 기록을 지우지 않는다.
+        지금 서버는 cursor를 만료시키지 않아 410을 내지 않는다. 형식이 틀리거나 다른 계정 cursor, 범위 밖 limit은
+        400 VALIDATION_FAILED(details.parameter)다.
       parameters:
         - {name: cursor, in: query, schema: {type: string}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
@@ -179,6 +204,9 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FoundationMutation'}}}}
       responses:
         '200': {description: 반영된 기반 상태, content: {application/json: {schema: {$ref: '#/components/schemas/FoundationState'}}}}
+        '400': {$ref: '#/components/responses/Failure', description: 'VALIDATION_FAILED. details.violations'}
+        '409': {$ref: '#/components/responses/Failure', description: 'REVISION_CONFLICT(details.currentRevision) 또는 MUTATION_CONFLICT'}
+        '422': {$ref: '#/components/responses/Failure', description: 'INVALID_TRANSITION. details.id는 거절된 행, details.reason은 규칙 이름(예: STAGE_NUMBER·PROMOTION_NOT_JUDGED·RESERVATION_TRANSITION·DUPLICATE_PENDING)'}
         default: {$ref: '#/components/responses/Failure'}
 components:
   securitySchemes:
@@ -187,7 +215,7 @@ components:
     Failure:
       description: 동일 요청 재시도는 mutationId/body 유지. 409 병합 뒤에는 새 mutationId를 쓴다.
       headers:
-        Retry-After: {description: 429·503 재시도 대기 초 또는 HTTP date, schema: {type: string}}
+        Retry-After: {description: 429·503 재시도 대기 초 또는 HTTP date. 서버는 429 RATE_LIMITED에 1 이상의 초를 준다, schema: {type: string}}
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -203,7 +231,36 @@ components:
           type: object
           required: [code, message, traceId, details]
           properties:
-            code: {type: string}
+            code:
+              type: string
+              description: |-
+                서버가 내는 코드. 화면 분기는 HTTP 상태가 아니라 이 값으로 한다. 목록에 없는 코드가 와도 HTTP 상태 기준으로 처리한다.
+
+                | HTTP | code | 쓰는 곳·details |
+                | --- | --- | --- |
+                | 400 | VALIDATION_FAILED | 형식·필수 값·알 수 없는 필드·값 범위. details에 `path`·`field`·`fields`·`header`·`parameter`·`violations` 중 하나 |
+                | 401 | UNAUTHENTICATED | access token 없음·형식 오류·만료·서명 불일치, 로그아웃·폐기된 session |
+                | 401 | GOOGLE_TOKEN_INVALID | `/auth/google`. Google ID token 서명·issuer·audience·만료·nonce 검증 실패 |
+                | 401 | AUTH_CHALLENGE_INVALID | `/auth/google`. challenge가 없거나 만료·이미 사용됨, nonce 불일치 |
+                | 401 | REFRESH_REJECTED | `/auth/refresh`. refresh 무효·만료·재사용(family 폐기)·계정 삭제 대기 |
+                | 403 | ACCOUNT_BLOCKED | 인증이 필요한 모든 경로. JWT 필터가 계정 status가 ACTIVE가 아니면(삭제 대기 포함) 낸다 |
+                | 403 | ACCOUNT_DELETION_PENDING | `/auth/google`. 삭제 대기 계정의 로그인·재가입 |
+                | 404 | NOT_FOUND | 없는 경로, 이 계정 소유가 아닌 동의·run |
+                | 405 | METHOD_NOT_ALLOWED | 지원하지 않는 메서드 |
+                | 409 | SIGNUP_REQUIRED | `/auth/google`. 신규 계정인데 signup 없음 |
+                | 409 | CONSENT_VERSION_CHANGED | `/auth/google` signup, `POST /me/consents`. 현재 문구 버전이 아님. `/me/consents`는 details에 `kind`·`currentTextVersion` |
+                | 409 | MUTATION_CONFLICT | 같은 mutationId에 다른 본문. details.mutationId |
+                | 409 | REVISION_CONFLICT | runs:sync 항목(details `section`·`currentRevision`), foundation:sync(details `currentRevision`) |
+                | 409 | INVALID_TRANSITION | runs:sync 항목. 확정된 값 변경. details.reason은 `START_IMMUTABLE`·`COMPLETED_IMMUTABLE`·`TRACKING_FINALIZED`·`SUPPLEMENT_ALREADY_APPLIED`·`REPORT_FINALIZED`·`JUDGEMENT_FINALIZED`·`PROMOTION_FINAL`·`RECOGNITION_FINAL` |
+                | 415 | UNSUPPORTED_MEDIA_TYPE | JSON이 아닌 본문 |
+                | 422 | AGE_RESTRICTED | `/auth/google` signup. 만 14세 미만 |
+                | 422 | CONSENT_REQUIRED | `/auth/google` signup. AI_FEEDBACK 동의 없음 |
+                | 422 | DELETION_CONFIRMATION_INVALID | `DELETE /me`. 확인 token이 없거나 만료·이미 사용됨 |
+                | 422 | RESERVATION_REQUIRED | `PATCH /me/profile`. 온보딩 뒤 축·목표·목표 거리·주간 빈도 직접 변경. details.field |
+                | 422 | INVALID_TRANSITION | runs:sync 항목(details.reason `JUDGEMENT_NOT_APPLICABLE`·`PROMOTION_NOT_ALLOWED`), foundation:sync(details `id`·`reason`, 예: `STAGE_NUMBER`·`RESERVATION_TRANSITION`·`MEASUREMENT_IMMUTABLE`·`HISTORY_APPEND_ONLY`) |
+                | 422 | CONSENT_REFERENCE_INVALID | runs:sync start 항목. 동의 참조의 종류가 필드와 다름. details `field`(`aiConsentId`·`trainingConsentId`), `reason`=`CONSENT_KIND_MISMATCH` |
+                | 429 | RATE_LIMITED | `/auth/challenges`. 주소별 발급 한도 초과. Retry-After 헤더(초, 1 이상) |
+                | 500 | INTERNAL_ERROR | 처리하지 못한 예외 |
             message: {type: string}
             traceId: {type: string}
             details: {type: object, additionalProperties: true}
