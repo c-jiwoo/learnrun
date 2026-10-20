@@ -24,7 +24,7 @@
 
 **Purpose**: `feature/interval` 모듈 생성. 저장소 전체 초기화는 001 Setup에서 끝났다고 본다.
 
-- [ ] T001 `feature/interval` 모듈 생성과 `settings.gradle.kts` 등록, `core/domain`·`core/designsystem` 의존 추가. 다른 feature 모듈에는 의존하지 않는다 (android/feature/interval/build.gradle.kts, android/settings.gradle.kts)
+- [x] T001 `feature/interval` 모듈 생성과 `settings.gradle.kts` 등록, `core/domain`·`core/designsystem` 의존 추가. 다른 feature 모듈에는 의존하지 않는다 (android/feature/interval/build.gradle.kts, android/settings.gradle.kts)
 
 ---
 
