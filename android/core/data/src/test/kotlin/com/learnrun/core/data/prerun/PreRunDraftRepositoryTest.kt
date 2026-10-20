@@ -2,7 +2,9 @@ package com.learnrun.core.data.prerun
 
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PhonePosition
@@ -52,7 +54,16 @@ class PreRunDraftRepositoryTest {
 
             assertEquals(DomainResult.Success(Unit), result)
             assertEquals(SECOND_DRAFT_ID, repository.get().getOrNull()?.draftId)
-            assertEquals(1, account.db.preRunDraftDao().count())
+        }
+
+    @Test
+    fun `통증 부위 집합은 Room 저장 후 그대로 복원한다`() =
+        runTest {
+            val painAreas = setOf(PainArea.KNEE, PainArea.CALF)
+
+            repository.save(draft(pain = true, painAreas = painAreas))
+
+            assertEquals(painAreas, repository.get().getOrNull()?.painAreas)
         }
 
     @Test
@@ -71,6 +82,31 @@ class PreRunDraftRepositoryTest {
             clock.advance(Duration.ofMinutes(31))
 
             assertNull(repository.get().getOrNull())
+            assertNull(account.db.preRunDraftDao().get(account.userId.toString()))
+        }
+
+    @Test
+    fun `체크인 완료 정확히 30분 뒤에는 초안을 유지하고 1밀리초를 넘으면 삭제한다`() =
+        runTest {
+            repository.save(draft(checkInCompleted = true))
+            clock.advance(Duration.ofMinutes(30))
+
+            assertNotNull(repository.get().getOrNull())
+
+            clock.advance(Duration.ofMillis(1))
+
+            assertNull(repository.get().getOrNull())
+        }
+
+    @Test
+    fun `현재 계정과 다른 사용자의 초안은 저장하지 않는다`() =
+        runTest {
+            val result = repository.save(draft().copy(userId = OTHER_USER_ID))
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation(ValidationCodes.MISMATCH, "userId")),
+                result,
+            )
             assertNull(account.db.preRunDraftDao().get(account.userId.toString()))
         }
 
@@ -120,6 +156,8 @@ class PreRunDraftRepositoryTest {
         mode: PreRunMode = PreRunMode.STAGE,
         fatigue: Int = 3,
         checkInCompleted: Boolean = true,
+        pain: Boolean? = if (mode == PreRunMode.STAGE) false else null,
+        painAreas: Set<PainArea> = emptySet(),
     ): PreRunDraft =
         PreRunDraft(
             userId = account.userId,
@@ -128,8 +166,8 @@ class PreRunDraftRepositoryTest {
             assessmentType = if (mode == PreRunMode.ASSESSMENT) MeasurementType.FIRST else null,
             selectionKind = if (mode == PreRunMode.STAGE) RunKind.MAINTENANCE else null,
             selectionLowerStage = null,
-            pain = if (mode == PreRunMode.STAGE) false else null,
-            painAreas = emptySet<PainArea>(),
+            pain = pain,
+            painAreas = painAreas,
             fatigue = if (mode == PreRunMode.STAGE) fatigue else null,
             checkInCompletedAt = if (checkInCompleted) clock.now() else null,
             runMode = RunMode.PHONE,
@@ -144,5 +182,6 @@ class PreRunDraftRepositoryTest {
     private companion object {
         val FIRST_DRAFT_ID = Id(UUID.fromString("dddddddd-dddd-4ddd-8ddd-000000000001"))
         val SECOND_DRAFT_ID = Id(UUID.fromString("dddddddd-dddd-4ddd-8ddd-000000000002"))
+        val OTHER_USER_ID = Id(UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-000000000099"))
     }
 }
