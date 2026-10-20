@@ -6,6 +6,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.LocationPermission
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.StageRunPolicy
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
@@ -16,7 +17,9 @@ import com.learnrun.core.fixtures.tracking.ReplayClock
 import com.learnrun.core.fixtures.tracking.ReplayStream
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -86,5 +89,80 @@ class RunFinishRetryTest {
             assertNull(store.active())
             // 한 번 확정한 run은 다시 확정하지 않고 행만 지운다.
             assertEquals(1, runs.records().count { !it.inProgress })
+        }
+
+    @Test
+    fun `종료가 음성 대기 중일 때 retryFinish가 끼어들어도 사유를 바꾸지 않고 한 번만 확정한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val gate = CompletableDeferred<Unit>()
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope, awaitVoiceStarted = { gate.await() })
+            h.engine.begin()
+            h.replay(track, toSecond = 30)
+
+            val first = async { h.engine.finish(FinishReason.LOCATION_OFF) }
+            val retry = async { h.engine.retryFinish() }
+            gate.complete(Unit)
+
+            assertEquals(DomainResult.Success(Unit), first.await())
+            assertEquals(DomainResult.Success(Unit), retry.await())
+            assertEquals(
+                TrackingEndReason.LOCATION_OFF,
+                h.store.finished
+                    .single()
+                    .trackingEndReason,
+            )
+            assertEquals(1, h.events.count { it is RunEvent.Finished })
+        }
+
+    @Test
+    fun `확정한 뒤 늦게 온 retryFinish는 다시 저장하거나 Finished를 또 내지 않는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 30)
+            h.engine.finish(FinishReason.USER)
+
+            assertEquals(DomainResult.Success(Unit), h.engine.retryFinish())
+            assertEquals(1, h.store.finished.size)
+            assertEquals(1, h.events.count { it is RunEvent.Finished })
+        }
+
+    @Test
+    fun `중간 저장에서 예외가 나도 기록을 이어 가고 다음 tick에 다시 저장한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            h.engine.begin()
+            h.store.checkpointError = IllegalStateException("database is locked")
+            h.replay(track, toSecond = 12)
+            val saved = h.store.checkpoints.size
+
+            h.store.checkpointError = null
+            h.replay(track, fromSecond = 13, toSecond = 13)
+
+            assertEquals(saved + 1, h.store.checkpoints.size)
+            assertEquals(13_000L, h.store.row!!.elapsedMs)
+        }
+
+    @Test
+    fun `종료 저장에서 예외가 나면 실패로 돌려주고 FINISHING으로 남아 다시 시도한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 30)
+            h.store.finishError = IllegalStateException("disk full")
+
+            val first = h.engine.finish(FinishReason.USER)
+
+            assertTrue(first is DomainResult.Failure)
+            assertFalse(h.engine.finished)
+            assertEquals(RunSessionState.FINISHING, h.engine.currentState)
+            h.store.finishError = null
+            assertEquals(DomainResult.Success(Unit), h.engine.retryFinish())
+            assertEquals(
+                TrackingEndReason.USER,
+                h.store.finished
+                    .single()
+                    .trackingEndReason,
+            )
         }
 }

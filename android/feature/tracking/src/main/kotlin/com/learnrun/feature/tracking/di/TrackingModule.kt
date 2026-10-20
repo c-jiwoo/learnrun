@@ -2,6 +2,7 @@ package com.learnrun.feature.tracking.di
 
 import android.content.Context
 import android.provider.Settings
+import android.util.Log
 import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.run.FatigueSignal
@@ -28,6 +29,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
 import dagger.multibindings.Multibinds
 import dagger.multibindings.StringKey
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,7 +68,12 @@ object TrackingModule {
     @Provides
     @Singleton
     @TrackingScope
-    fun trackingScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    fun trackingScope(): CoroutineScope =
+        // 엔진 runner가 놓친 예외가 앱을 죽이지 않게 받는다. runner는 입력·저장 예외를 스스로 처리한다.
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.Default +
+                CoroutineExceptionHandler { _, error -> Log.e("LearnRunTracking", "tracking coroutine failed", error) },
+        )
 
     @Provides
     @Singleton
