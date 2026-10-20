@@ -8,9 +8,11 @@ import com.learnrun.core.domain.tracking.GuidanceResult
 import com.learnrun.core.domain.tracking.GuidanceSource
 import com.learnrun.core.domain.tracking.GuidanceTicket
 import com.learnrun.core.domain.tracking.SkipReason
+import com.learnrun.core.domain.tracking.TrackingPhrases
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -54,8 +56,12 @@ class VoiceGuidanceQueue(
     private val elapsedMs: () -> Long,
     private val scope: CoroutineScope,
     private val sessionActive: () -> Boolean,
-    private val voiceEnabled: () -> Boolean,
+    // 음성 안내 설정. 아직 읽지 못했으면 null이고, 그때 들어온 요청은 [awaitVoiceEnabled]로 값을 읽은 뒤 재생 여부를 정한다.
+    private val voiceEnabled: () -> Boolean?,
+    private val awaitVoiceEnabled: suspend () -> Boolean,
     private val ruleVersion: String,
+    // 달리기 거리가 1km 미만이면 true. 008 과강도 안내를 처음 1km 문구로 바꾸는 데 쓴다(FR-019).
+    private val firstKilometer: () -> Boolean = { false },
 ) : VoiceGuidance {
     private class Entry(
         val ticket: GuidanceTicket,
@@ -91,6 +97,8 @@ class VoiceGuidanceQueue(
                 val next = takeNext()
                 if (next == null) {
                     wake.receive()
+                    // 같은 tick에 들어온 요청(007 전환·008·006)을 다 모은 뒤 우선순위대로 고른다.
+                    delay(GATHER_MS)
                 } else {
                     play(next)
                 }
@@ -98,8 +106,9 @@ class VoiceGuidanceQueue(
         }
     }
 
-    override fun request(req: GuidanceRequest): GuidanceTicket {
+    override fun request(original: GuidanceRequest): GuidanceTicket {
         val ticket = synchronized(lock) { GuidanceTicket(nextTicket++) }
+        val req = replaceFirstKilometerOverload(original)
         val rejected =
             when {
                 !sessionActive() -> SkipReason.NO_SESSION
@@ -107,7 +116,7 @@ class VoiceGuidanceQueue(
                 phrases.find(req.phraseKey) == null -> SkipReason.UNKNOWN_PHRASE
 
                 // 꺼져 있어도 요청은 받고 결과만 돌려준다. 008·007 판정과 기록은 그대로 간다.
-                !voiceEnabled() -> SkipReason.VOICE_DISABLED
+                voiceEnabled() == false -> SkipReason.VOICE_DISABLED
 
                 else -> null
             }
@@ -162,6 +171,14 @@ class VoiceGuidanceQueue(
         dropped.forEach { emit(GuidanceResult.Skipped(it.ticket, SkipReason.NO_SESSION)) }
     }
 
+    // 처음 1km 안의 008 과강도 안내는 "처음부터 너무 빨라요, 늦춰요"로 바꿔 한 번 재생한다. triggerSignalId와 ticket은 그대로다.
+    private fun replaceFirstKilometerOverload(req: GuidanceRequest): GuidanceRequest =
+        if (req.source == GuidanceSource.FATIGUE && req.phraseKey == TrackingPhrases.FATIGUE_OVERLOAD && firstKilometer()) {
+            req.copy(phraseKey = TrackingPhrases.FIRST_KM_OVERLOAD)
+        } else {
+            req
+        }
+
     // INTERVAL 전환만 재생 중인 낮은 우선순위 발화를 끊는다. 다른 source가 보낸 interruptLower는 무시한다.
     private fun interruptIfAllowed(req: GuidanceRequest) {
         if (!req.interruptLower || req.source != GuidanceSource.INTERVAL) return
@@ -179,13 +196,15 @@ class VoiceGuidanceQueue(
         }
 
     private suspend fun play(entry: Entry) {
+        // 설정을 읽기 전에 들어온 요청은 읽을 때까지 기다린다. 꺼 둔 설정이 복구 직후 켜짐으로 재생되지 않게 한다.
+        val enabled = voiceEnabled() ?: awaitVoiceEnabled()
         val req = entry.request
         val waited = elapsedMs() - entry.enqueuedAtMs
         val expiresAfter = req.expiresAfterMs
         when {
             expiresAfter != null && waited > expiresAfter -> return settle(GuidanceResult.Skipped(entry.ticket, SkipReason.EXPIRED))
             req.isStillValid?.invoke() == false -> return settle(GuidanceResult.Skipped(entry.ticket, SkipReason.STALE))
-            !voiceEnabled() -> return settle(GuidanceResult.Skipped(entry.ticket, SkipReason.VOICE_DISABLED))
+            !enabled -> return settle(GuidanceResult.Skipped(entry.ticket, SkipReason.VOICE_DISABLED))
         }
         val template = phrases.find(req.phraseKey)?.text ?: return settle(GuidanceResult.Skipped(entry.ticket, SkipReason.UNKNOWN_PHRASE))
         val text = fill(template, req.refreshArgs?.invoke() ?: req.args)
@@ -232,6 +251,7 @@ class VoiceGuidanceQueue(
 
     private companion object {
         const val RESULT_BUFFER = 256
+        const val GATHER_MS = 50L
 
         /** 문구의 `{이름}` 자리를 값으로 바꾼다. */
         fun fill(

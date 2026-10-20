@@ -16,6 +16,7 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.tracking.MetronomeView
+import com.learnrun.core.domain.tracking.PaceState
 import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.RecoveryPrompt
 import com.learnrun.core.domain.tracking.Remaining
@@ -150,6 +151,15 @@ class RunScreenTest {
         )
         compose.onNodeWithTag(RunScreenTags.CADENCE).assertTextEquals("-")
         compose.onNodeWithText("케이던스는 기록되지 않아요.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `목표 페이스가 있으면 게이지에 상태를 라벨로 보이고 없으면 게이지를 숨긴다`() {
+        show(RunUiState(running.copy(paceState = PaceState.FAST, currentPaceSecPerKm = 400.0)))
+        compose.onNodeWithTag(PaceGaugeTags.STATE).assertTextEquals("빠름")
+
+        show(RunUiState(running.copy(targetPace = null, paceState = null)))
+        compose.onNodeWithTag(PaceGaugeTags.GAUGE).assertDoesNotExist()
     }
 
     @Test

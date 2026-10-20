@@ -106,7 +106,7 @@ fun RunScreen(
     onDismissNotice: (RunNotice) -> Unit,
     modifier: Modifier = Modifier,
     policySlot: @Composable (PolicyView) -> Unit = {},
-    gaugeSlot: @Composable (RunSessionSnapshot) -> Unit = {},
+    gaugeSlot: @Composable (RunSessionSnapshot) -> Unit = { PaceGauge(it.targetPace, it.currentPaceSecPerKm, it.paceState) },
     extraSlot: @Composable (RunSessionSnapshot) -> Unit = {},
 ) {
     Column(

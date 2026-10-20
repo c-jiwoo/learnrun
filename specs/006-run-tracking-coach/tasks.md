@@ -138,17 +138,17 @@ Epic: S15P31E104-134
 
 ### Tests for User Story 3
 
-- [ ] T058 [P] [US3] `PaceCoach` 테스트: 첫 1km FAST 확정 시 `pace.first_km` 1회, FAST 10초 → `pace.fast`, 범위 밖→IN_RANGE 10초 → `pace.in_range`, `SWAY_1MIN` → `pace.sway`, FAST 90초 유지 시 60초 간격 2회, SLOW는 음성 없음, `goalCompletedAt` 뒤 `pace.*` 요청 0건, 요청에 7초 만료와 상태 재확인(`isStillValid`) 포함, `paceCues`에 없는 안내·목표 페이스 null이면 요청 0건, 판정 확정 후 같은 tick에 요청 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/PaceCoachTest.kt)
-- [ ] T059 [P] [US3] 음성 연동 테스트: 1km 경계에서 `split.km` 한 문장, FR-039 기준 충족 때 `goal.completed` 1회, 거리 1km 미만에서 008의 `fatigue.overload` 요청이 `pace.first_km_overload`로 바뀌고 `triggerSignalId` 유지, 1km 이후에는 그대로 재생, 007·008·006 요청을 같은 tick에 넣으면 전환 → 008 → 페이스 순서 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceIntegrationTest.kt)
+- [x] T058 [P] [US3] `PaceCoach` 테스트: 첫 1km FAST 확정 시 `pace.first_km` 1회, FAST 10초 → `pace.fast`, 범위 밖→IN_RANGE 10초 → `pace.in_range`, `SWAY_1MIN` → `pace.sway`, FAST 90초 유지 시 60초 간격 2회, SLOW는 음성 없음, `goalCompletedAt` 뒤 `pace.*` 요청 0건, 요청에 7초 만료와 상태 재확인(`isStillValid`) 포함, `paceCues`에 없는 안내·목표 페이스 null이면 요청 0건, 판정 확정 후 같은 tick에 요청 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/PaceCoachTest.kt)
+- [x] T059 [P] [US3] 음성 연동 테스트: 1km 경계에서 `split.km` 한 문장, FR-039 기준 충족 때 `goal.completed` 1회, 거리 1km 미만에서 008의 `fatigue.overload` 요청이 `pace.first_km_overload`로 바뀌고 `triggerSignalId` 유지, 1km 이후에는 그대로 재생, 007·008·006 요청을 같은 tick에 넣으면 전환 → 008 → 페이스 순서 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceIntegrationTest.kt)
 
 ### Implementation for User Story 3
 
-- [ ] T060 [P] [US3] `PaceCoach`: 매초 SLOW·IN_RANGE·FAST 분류, 10초 확정, 처음 1km·흔들림(최근 60초 10초 평균 최댓값−최솟값 ≥ 범위 폭) 판정, phraseKey별 60초 반복 금지, 상태를 `paceCoachState`로 직렬화 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/PaceCoach.kt)
-- [ ] T061 [US3] 엔진에 `PaceCoach`·1km 구간 안내(`refreshArgs`로 재생 직전 남은 값)·목표 달성 안내 연결, 목표 달성(`goalCompletedAt`) 뒤 페이스 상태·1km 구간 안내 중단(008·배터리·위치 안내는 유지), 정책의 `targetPace`·`paceCues`·`disableCues` 반영, `PaceStateConfirmed` 이벤트 발행 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
-- [ ] T062 [US3] 큐에 처음 1km 과강도 대체 규칙 추가: 거리 1km 미만 + `source=FATIGUE`·`phraseKey=fatigue.overload` 요청을 `pace.first_km_overload`로 바꿔 한 번 재생하고 원래 ticket에 결과 반환 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceQueue.kt)
-- [ ] T063 [US3] `TtsVoiceOutput` 오디오 처리: 발화마다 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`·`USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`, `onDone`에서 포커스 반환, `MODE_IN_CALL`·포커스 실패면 `Skipped(IN_CALL/FOCUS_DENIED)`, 이어폰 없으면 스피커 재생, 달리는 중 이어폰이 끊기면(`ACTION_AUDIO_BECOMING_NOISY`·BT 해제) 다음 발화부터 스피커로 이어서 재생하고 다시 연결되면 이어폰으로 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/TtsVoiceOutput.kt)
-- [ ] T064 [P] [US3] 음성 안내 켜기·끄기 DataStore(`voiceGuidanceEnabled`, 기본 true)와 설정 토글, 꺼져 있으면 `Skipped(VOICE_DISABLED)` (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/settings/VoiceGuidanceSettings.kt)
-- [ ] T065 [P] [US3] `PaceGauge` 컴포저블(느림·목표 범위·빠름)과 달리기 화면 배치, 목표 페이스가 없으면 숨김 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/PaceGauge.kt)
+- [x] T060 [P] [US3] `PaceCoach`: 매초 SLOW·IN_RANGE·FAST 분류, 10초 확정, 처음 1km·흔들림(최근 60초 안 10초 평균 페이스가 범위 폭 이상 오른 뒤 다시 범위 폭 이상 내리거나 그 반대, 즉 범위 폭 이상 움직임이 방향을 바꿔 두 번 이상 나옴) 판정, phraseKey별 60초 반복 금지, 상태를 `paceCoachState`로 직렬화 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/PaceCoach.kt)
+- [x] T061 [US3] 엔진에 `PaceCoach`·1km 구간 안내(`refreshArgs`로 재생 직전 남은 값)·목표 달성 안내 연결, 목표 달성(`goalCompletedAt`) 뒤 페이스 상태·1km 구간 안내 중단(008·배터리·위치 안내는 유지), 정책의 `targetPace`·`paceCues`·`disableCues` 반영, `PaceStateConfirmed` 이벤트 발행 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
+- [x] T062 [US3] 큐에 처음 1km 과강도 대체 규칙 추가: 거리 1km 미만 + `source=FATIGUE`·`phraseKey=fatigue.overload` 요청을 `pace.first_km_overload`로 바꿔 한 번 재생하고 원래 ticket에 결과 반환 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceQueue.kt)
+- [x] T063 [US3] `TtsVoiceOutput` 오디오 처리: 발화마다 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`·`USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`, `onDone`에서 포커스 반환, `MODE_IN_CALL`·포커스 실패면 `Skipped(IN_CALL/FOCUS_DENIED)`, 이어폰 없으면 스피커 재생, 달리는 중 이어폰이 끊기면(`ACTION_AUDIO_BECOMING_NOISY`·BT 해제) 다음 발화부터 스피커로 이어서 재생하고 다시 연결되면 이어폰으로 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/TtsVoiceOutput.kt)
+- [x] T064 [P] [US3] 음성 안내 켜기·끄기 DataStore(`voiceGuidanceEnabled`, 기본 true)와 설정 토글, 꺼져 있으면 `Skipped(VOICE_DISABLED)` (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/settings/VoiceGuidanceSettings.kt)
+- [x] T065 [P] [US3] `PaceGauge` 컴포저블(느림·목표 범위·빠름)과 달리기 화면 배치, 목표 페이스가 없으면 숨김 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/PaceGauge.kt)
 
 **Checkpoint**: P1 Story 세 개가 모두 동작한다. 003·007·008이 실제 엔진과 음성 큐에 붙을 수 있다.
 

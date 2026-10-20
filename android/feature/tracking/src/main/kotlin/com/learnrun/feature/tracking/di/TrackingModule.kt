@@ -20,6 +20,7 @@ import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
+import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import dagger.Binds
 import dagger.BindsOptionalOf
 import dagger.Module
@@ -102,6 +103,7 @@ object TrackingModule {
         monotonic: MonotonicClock,
         holder: ActiveRunSessionHolder,
         config: TrackingRuleConfig,
+        settings: VoiceGuidanceSettings,
         @TrackingScope scope: CoroutineScope,
     ): VoiceGuidanceQueue =
         VoiceGuidanceQueue(
@@ -111,9 +113,10 @@ object TrackingModule {
             elapsedMs = { monotonic.elapsedRealtimeNanos() / 1_000_000 },
             scope = scope,
             sessionActive = { holder.snapshot.value != null },
-            // T064(US3)에서 voiceGuidanceEnabled 설정(DataStore, 기본 true)을 읽도록 바꾼다. 그 전까지는 항상 켠다.
-            voiceEnabled = { true },
+            voiceEnabled = { settings.current },
+            awaitVoiceEnabled = { settings.awaitEnabled() },
             ruleVersion = config.version,
+            firstKilometer = { holder.snapshot.value?.firstKilometer == true },
         ).also { it.start() }
 
     @Provides

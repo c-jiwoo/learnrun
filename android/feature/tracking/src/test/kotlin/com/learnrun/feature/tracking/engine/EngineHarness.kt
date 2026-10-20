@@ -165,6 +165,9 @@ class EngineHarness(
     val clock: ReplayClock = ReplayClock(),
     val store: FakeRunSessionStore = FakeRunSessionStore(),
     phoneCadenceAvailable: Boolean = true,
+    // 실제 음성 큐를 붙일 때 쓴다. 없으면 요청만 남기는 RecordingVoice다.
+    guidance: VoiceGuidance? = null,
+    drainLogs: (() -> List<VoiceLog>)? = null,
     awaitVoiceStarted: suspend () -> Unit = {},
 ) {
     val context =
@@ -197,8 +200,8 @@ class EngineHarness(
                 clock = clock,
                 monotonic = clock,
                 store = store,
-                voice = voice,
-                drainVoiceLogs = voice::drain,
+                voice = guidance ?: voice,
+                drainVoiceLogs = drainLogs ?: voice::drain,
                 holder = holder,
                 phoneCadenceAvailable = phoneCadenceAvailable,
                 awaitVoiceStarted = awaitVoiceStarted,
