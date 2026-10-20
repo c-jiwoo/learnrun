@@ -156,12 +156,6 @@ class SegmentJudgeTest {
                 paces(0, 60, 405.0),
                 tracking(segments = listOf(gap(TrackSegmentKind.SIGNAL_LOST, 10, 40))),
             )
-        val appGap =
-            judge(
-                interval(SegmentKind.RECOVERY, 120),
-                paces(0, 120, 480.0),
-                tracking(segments = listOf(gap(TrackSegmentKind.APP_GAP, 30, 61))),
-            )
         // 정확히 50%면 판정한다.
         val half =
             judge(
@@ -175,13 +169,38 @@ class SegmentJudgeTest {
         assertNull(stopped.inRangeTimeRatio)
         assertEquals(20_000, stopped.judgedMs)
         assertEquals(ExcludedReason.SIGNAL_LOST, signalLost.excludedReason)
-        assertEquals(ExcludedReason.APP_GAP, appGap.excludedReason)
         assertFalse(half.excluded)
         assertEquals(1.0, half.inRangeTimeRatio)
     }
 
     @Test
-    fun `여러 사유가 걸치면 PAUSED·SIGNAL_LOST·STOPPED_EXCLUDED·APP_GAP·UNFINISHED 순서의 첫 번째를 남긴다`() {
+    fun `APP_GAP은 이동 시간에서 빼고 판정 초 비율에는 넣지 않는다`() {
+        // 1분 구간 중 앱 공백 40초 → 이동 20초, 판정 20초로 그대로 판정한다.
+        val partial =
+            judge(
+                interval(SegmentKind.FAST, 60),
+                paces(0, 10, 405.0) + paces(50, 10, 480.0),
+                tracking(segments = listOf(gap(TrackSegmentKind.APP_GAP, 10, 40))),
+            )
+        // 구간 전체가 앱 공백이면 이동 초 0이라 APP_GAP으로 뺀다.
+        val whole =
+            judge(
+                interval(SegmentKind.RECOVERY, 120),
+                emptyList(),
+                tracking(segments = listOf(gap(TrackSegmentKind.APP_GAP, 0, 120))),
+            )
+
+        assertEquals(20_000, partial.movingMs)
+        assertEquals(20_000, partial.judgedMs)
+        assertFalse(partial.excluded)
+        assertEquals(0.5, partial.inRangeTimeRatio)
+        assertTrue(whole.excluded)
+        assertEquals(0, whole.movingMs)
+        assertEquals(ExcludedReason.APP_GAP, whole.excludedReason)
+    }
+
+    @Test
+    fun `제외 사유는 실제로 제외를 일으킨 사유 중 001 순서의 첫 번째다`() {
         val gaps =
             listOf(
                 gap(TrackSegmentKind.APP_GAP, 0, 15, seq = 0),
@@ -200,14 +219,16 @@ class SegmentJudgeTest {
         val stoppedAndGap = judge(interval(SegmentKind.FAST, 60), paces(0, 60, 405.0), tracking(segments = gaps.dropLast(1) + headwind))
 
         assertEquals(ExcludedReason.SIGNAL_LOST, withoutPause.excludedReason)
-        assertEquals(ExcludedReason.PAUSED, withPause.excludedReason)
-        // HEADWIND는 제외 사유가 아니라 그대로 판정 초다.
+        // 일시정지·앱 공백은 판정 초를 줄이지 않아 판정 초 부족의 사유가 아니다.
+        assertEquals(ExcludedReason.SIGNAL_LOST, withPause.excludedReason)
+        // HEADWIND는 제외 사유가 아니라 그대로 판정 초다. 이동 45초 중 판정 30초.
         assertFalse(stoppedAndGap.excluded)
+        assertEquals(45_000, stoppedAndGap.movingMs)
         assertEquals(30_000, stoppedAndGap.judgedMs)
     }
 
     @Test
-    fun `UNFINISHED 구간은 판정 시간과 관계없이 뺀다`() {
+    fun `UNFINISHED 구간은 판정 시간과 관계없이 UNFINISHED로 뺀다`() {
         val unfinished = judge(interval(SegmentKind.RECOVERY, 60), paces(0, 60, 480.0), status = SegmentStatus.UNFINISHED)
         val withSignalLost =
             judge(
@@ -220,7 +241,7 @@ class SegmentJudgeTest {
         assertTrue(unfinished.excluded)
         assertEquals(ExcludedReason.UNFINISHED, unfinished.excludedReason)
         assertNull(unfinished.inRangeTimeRatio)
-        assertEquals(ExcludedReason.SIGNAL_LOST, withSignalLost.excludedReason)
+        assertEquals(ExcludedReason.UNFINISHED, withSignalLost.excludedReason)
     }
 
     @Test
@@ -241,12 +262,24 @@ class SegmentJudgeTest {
     }
 
     @Test
-    fun `이동 시간이 없는 구간은 PAUSED로 뺀다`() {
+    fun `이동 시간이 없는 구간은 PAUSED·APP_GAP 중 첫 번째로 뺀다`() {
         val pause = Pause(start, null, PauseKind.AUTO)
         val result = judge(interval(SegmentKind.FAST, 60), emptyList(), tracking(pauses = listOf(pause)))
+        // 앞 30초 앱 공백, 뒤 30초 일시정지.
+        val both =
+            judge(
+                interval(SegmentKind.FAST, 60),
+                emptyList(),
+                tracking(
+                    segments = listOf(gap(TrackSegmentKind.APP_GAP, 0, 30)),
+                    pauses = listOf(Pause(start.plusSeconds(30), start.plusSeconds(60), PauseKind.MANUAL)),
+                ),
+            )
 
         assertTrue(result.excluded)
         assertEquals(ExcludedReason.PAUSED, result.excludedReason)
+        assertTrue(both.excluded)
+        assertEquals(ExcludedReason.PAUSED, both.excludedReason)
     }
 
     @Test

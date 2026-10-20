@@ -9,9 +9,9 @@ import java.time.Instant
 
 /** 구간 하나의 판정 결과(data-model 3절). 001 [Interval]의 실제 필드에 그대로 들어간다. */
 data class SegmentJudgement(
-    // 일시정지를 뺀 구간 시간.
+    // 일시정지·APP_GAP을 뺀 구간 이동 시간.
     val movingMs: Long,
-    // 이동 시간에서 SIGNAL_LOST·STOPPED_EXCLUDED·APP_GAP 시간을 뺀 판정 시간.
+    // 이동 시간에서 SIGNAL_LOST·STOPPED_EXCLUDED 시간을 뺀 판정 시간.
     val judgedMs: Long,
     val inRangeTimeRatio: Double?,
     val inHeartRateRangeRatio: Double?,
@@ -37,11 +37,13 @@ data class SegmentJudgement(
  * 구간 안 매초를 목표 페이스·심박 범위로 판정한다(FR-014·017·018, research 5·6절).
  *
  * - 구간은 [Interval.startedAt]부터 [Interval.endedAt] 전까지 1초 단위로 본다. 그 밖의 초(쿨다운 뒤 포함)는 어느 구간에도 들어가지 않는다(FR-029).
- * - 일시정지 초는 이동 시간이 아니라 원래 분모에 없다. SIGNAL_LOST·STOPPED_EXCLUDED·APP_GAP 초는 분모·분자에서 뺀다.
+ * - 이동 초는 벽시계 초에서 일시정지·APP_GAP 초를 뺀 값이다(001 TrackSegment: APP_GAP은 이동 시간에 넣지 않는다).
+ *   판정 초는 이동 초에서 SIGNAL_LOST·STOPPED_EXCLUDED 초를 뺀 값이다.
  * - 빠른 구간은 [Interval.targetPace] 안, 회복 구간은 스테이지 범위 빠른 쪽보다 느리거나 같은 초가 달성이다.
  *   페이스가 없는 초는 빠른 구간에선 미달, 회복 구간에선 달성(멈춤·걷기)으로 본다.
- * - 판정 초가 이동 초의 [IntervalRuleConfig.minJudgedRatio] 미만이거나 UNFINISHED면 구간 전체를 빼고,
- *   사유는 걸친 사유 중 [ExcludedReason] 선언 순서의 첫 번째를 남긴다.
+ * - UNFINISHED, 이동 초 0, 판정 초가 이동 초의 [IntervalRuleConfig.minJudgedRatio] 미만이면 구간 전체를 뺀다.
+ *   사유는 실제로 제외를 일으킨 사유다. UNFINISHED는 항상 UNFINISHED, 이동 초 0은 PAUSED·APP_GAP 중,
+ *   판정 초 부족은 SIGNAL_LOST·STOPPED_EXCLUDED 중에서 [ExcludedReason] 선언 순서의 첫 번째를 남긴다.
  *
  * 013 심박 보충 뒤 재계산은 [heartRateRatio]를 그대로 쓴다.
  */
@@ -66,13 +68,13 @@ object SegmentJudge {
             paceSeconds
                 .filter { !it.at.isBefore(start) && it.at.isBefore(end) }
                 .associate { secondOf(start, it.at) to it.paceSecPerKm }
-        val touched = timeline.touched.toMutableSet()
+        val reducing = mutableSetOf<ExcludedReason>()
         var judged = 0
         var inRange = 0
         timeline.movingSeconds.forEach { second ->
-            val reason = timeline.excludedReasonAt(second)
+            val reason = timeline.reducingReasonAt(second)
             if (reason != null) {
-                touched += reason
+                reducing += reason
             } else {
                 judged++
                 if (achieved(interval, stageTargetPace, paces[second])) inRange++
@@ -80,9 +82,15 @@ object SegmentJudge {
         }
 
         val unfinished = status == SegmentStatus.UNFINISHED
-        if (unfinished) touched += ExcludedReason.UNFINISHED
         val moving = timeline.movingSeconds.size
-        val excluded = unfinished || judged == 0 || judged < moving * config.minJudgedRatio
+        val reason =
+            when {
+                unfinished -> ExcludedReason.UNFINISHED
+                moving == 0 -> timeline.notMoving.minOrNull()
+                judged == 0 || judged < moving * config.minJudgedRatio -> reducing.minOrNull()
+                else -> null
+            }
+        val excluded = unfinished || moving == 0 || judged == 0 || judged < moving * config.minJudgedRatio
         val heartRate = if (unfinished) null else heartRateRatio(interval, tracking, config)
         return SegmentJudgement(
             movingMs = timeline.movingMs,
@@ -90,7 +98,7 @@ object SegmentJudge {
             inRangeTimeRatio = if (excluded) null else inRange.toDouble() / judged,
             inHeartRateRangeRatio = heartRate,
             excluded = excluded,
-            excludedReason = if (excluded) touched.minByOrNull { it.ordinal } else null,
+            excludedReason = reason,
         )
     }
 
@@ -167,15 +175,18 @@ object SegmentJudge {
     // 구간 안 초별 상태. 초 k는 start + k초 시각으로 판단한다.
     private class Timeline(
         private val start: Instant,
+        // 일시정지·APP_GAP이 아닌 초.
         val movingSeconds: List<Int>,
-        val touched: Set<ExcludedReason>,
-        private val exclusions: List<Pair<ExcludedReason, ClosedOpen>>,
+        // 이동 초에서 빠진 초의 사유(PAUSED·APP_GAP).
+        val notMoving: Set<ExcludedReason>,
+        private val reducing: List<Pair<ExcludedReason, ClosedOpen>>,
     ) {
         val movingMs: Long get() = movingSeconds.size * SECOND_MS
 
-        fun excludedReasonAt(second: Int): ExcludedReason? {
+        /** 판정 초에서 빼는 사유(SIGNAL_LOST·STOPPED_EXCLUDED). 겹치면 선언 순서의 첫 번째. */
+        fun reducingReasonAt(second: Int): ExcludedReason? {
             val at = start.plusMillis(second * SECOND_MS)
-            return exclusions.filter { (_, span) -> span.contains(at) }.minOfOrNull { it.first }
+            return reducing.filter { (_, span) -> span.contains(at) }.minOfOrNull { it.first }
         }
 
         companion object {
@@ -185,15 +196,25 @@ object SegmentJudge {
                 tracking: Tracking,
             ): Timeline {
                 val pauses = tracking.pauses.map { ClosedOpen(it.startedAt, it.endedAt ?: end) }
-                val exclusions =
+                val spans =
                     tracking.segments.mapNotNull { segment ->
                         val reason = EXCLUDING[segment.kind] ?: return@mapNotNull null
                         reason to ClosedOpen(segment.startedAt, segment.endedAt ?: end)
                     }
+                val appGaps = spans.filter { it.first == ExcludedReason.APP_GAP }.map { it.second }
                 val totalSeconds = ((end.toEpochMilli() - start.toEpochMilli() + SECOND_MS - 1) / SECOND_MS).toInt().coerceAtLeast(0)
-                val (paused, moving) = (0 until totalSeconds).partition { k -> pauses.any { it.contains(start.plusMillis(k * SECOND_MS)) } }
-                val touched = if (paused.isEmpty()) emptySet() else setOf(ExcludedReason.PAUSED)
-                return Timeline(start, moving, touched, exclusions)
+                val notMoving = mutableSetOf<ExcludedReason>()
+                val moving =
+                    (0 until totalSeconds).filter { k ->
+                        val at = start.plusMillis(k * SECOND_MS)
+                        when {
+                            pauses.any { it.contains(at) } -> notMoving += ExcludedReason.PAUSED
+                            appGaps.any { it.contains(at) } -> notMoving += ExcludedReason.APP_GAP
+                            else -> return@filter true
+                        }
+                        false
+                    }
+                return Timeline(start, moving, notMoving, spans.filter { it.first != ExcludedReason.APP_GAP })
             }
         }
     }
