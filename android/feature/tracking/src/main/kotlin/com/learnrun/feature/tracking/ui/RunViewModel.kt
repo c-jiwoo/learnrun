@@ -5,20 +5,18 @@ import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.RecoveryPrompt
-import com.learnrun.core.domain.tracking.RunEvent
-import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.feature.tracking.audio.MetronomeController
+import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.service.RunNotification
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -40,21 +38,21 @@ enum class RunNotice {
 
 /**
  * 달리기 화면 ViewModel(T046). snapshot을 구독하고 일시정지·재개·종료·복구 명령을 보낸다.
- * 종료 확정(Finished)이 오면 [finished]로 runId를 내 app 모듈이 009 결과 화면으로 보낸다.
+ * 종료를 확정하면 [finished]로 runId를 내 app 모듈이 009 결과 화면으로 보낸다.
  */
 @HiltViewModel
 class RunViewModel
     @Inject
     constructor(
-        reader: RunSessionReader,
+        private val reader: ActiveRunSessionHolder,
         private val controller: RunSessionControllerImpl,
         private val notification: RunNotification,
         private val metronome: MetronomeController,
     ) : ViewModel() {
         private val dismissed = MutableStateFlow<Set<RunNotice>>(emptySet())
-        private val finishedRuns = Channel<RunId>(Channel.BUFFERED)
 
-        val finished: Flow<RunId> = finishedRuns.receiveAsFlow()
+        /** 확정했지만 아직 결과 화면으로 보내지 않은 run. 구독 전에 끝났어도 다시 준다. 보낸 뒤 [onFinishedShown]을 부른다. */
+        val finished: Flow<RunId> = reader.finishedRun.filterNotNull()
 
         val state: StateFlow<RunUiState> =
             combine(
@@ -68,10 +66,9 @@ class RunViewModel
 
         init {
             viewModelScope.launch { controller.checkRecovery() }
-            viewModelScope.launch {
-                reader.events.collect { event -> if (event is RunEvent.Finished) finishedRuns.send(event.runId) }
-            }
         }
+
+        fun onFinishedShown(runId: RunId) = reader.consumeFinished(runId)
 
         fun pause() = launch { controller.pause() }
 

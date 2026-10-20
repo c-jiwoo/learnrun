@@ -77,7 +77,12 @@ fun RunRoute(
     policySlot: @Composable (PolicyView) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(viewModel) { viewModel.finished.collect { onFinished(it) } }
+    LaunchedEffect(viewModel) {
+        viewModel.finished.collect {
+            onFinished(it)
+            viewModel.onFinishedShown(it)
+        }
+    }
     RunScreen(
         state = state,
         onPause = viewModel::pause,
@@ -154,6 +159,8 @@ fun RunScreen(
             onConfirm = { onRecover(RecoveryDecision.RESUME) },
             onDismiss = { onRecover(RecoveryDecision.FINISH) },
             modifier = Modifier.testTag(RunScreenTags.RECOVERY),
+            // 뒤로가기·바깥 탭은 답이 아니다. 닫히지 않고 계속 묻는다. 답이 없으면 24시간 뒤 APP_EXIT로 닫는다(RunRecovery).
+            onDismissRequest = {},
         )
     }
 }

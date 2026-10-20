@@ -37,7 +37,7 @@
 - `WeatherRepository`(core/data): Room 캐시 우선, 1시간·10km 규칙으로 재요청, 실패 시 빈 값. GPS 전 위치는 `FusedLocationSource`의 마지막 위치.
 - `PreRunStartRequestFactory`(feature/prerun): draft·004 선택·003/007 plan을 006 `RunStartRequest`로 묶고, PHONE이면 `phonePosition`이 있는지 마지막으로 검증한다([contracts/prerun-handoff.md](contracts/prerun-handoff.md)).
 - 날씨 서버 `com.learnrun.weather`: 위경도 → 기상청 Lambert 격자 변환, 격자·발표 시각 키 캐시, 3시간 slice.
-- 코치 문구(통증·바람·첫 구간·GPS 안내)는 001 `shared/coach/coach-rules.json`에 키로 추가하고 `CoachPhraseRuleChecker`를 통과시킨다.
+- 코치 문구(통증·바람·첫 구간·GPS 안내·방식 잠금 4종)는 `core/domain`의 005 `PhraseSource`에 키로 등록하고 001 `shared/coach/coach-rules.json`을 읽는 `CoachPhraseRuleChecker`를 통과시킨다. 규칙 원본인 JSON에는 문구 키를 넣지 않는다.
 
 **Performance Goals**: SC-001 체크인·방식 선택 평균 30초 이내(GPS 대기 제외, 사용자 측정). 화면 첫 프레임은 Room만으로 그리고 날씨·GPS는 이후 채운다. 날씨 응답 p95 2초(서버 캐시 hit 기준 내부 목표), 타임아웃 5초 뒤 "날씨를 못 가져왔어요". SC-004 네트워크 연결 시 날씨 표시율 95%는 운영 지표로 본다.
 
@@ -89,6 +89,7 @@ android/
 │   ├── RunModePolicy.kt             # 워치 상태·인터벌·측정에 따른 방식 잠금, 접힘/펼침
 │   ├── GpsReadinessEvaluator.kt     # fix → SEARCHING/READY/SLOW/UNAVAILABLE
 │   ├── WeatherFreshnessPolicy.kt    # 1시간·10km·3시간 slice
+│   ├── PreRunPhrases.kt             # 시작 화면 안내·방식 잠금 문구 키
 │   └── model/                       # PreRunDraft, PreRunState, GpsStatus, RunModeLock, WindForecast …
 ├── core/domain/src/main/kotlin/com/learnrun/core/domain/weather/WindRules.kt   # 강풍 5m/s(006 공유)
 ├── core/data/src/main/kotlin/com/learnrun/core/data/prerun/

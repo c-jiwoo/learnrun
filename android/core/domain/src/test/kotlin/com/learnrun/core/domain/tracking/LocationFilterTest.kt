@@ -120,4 +120,14 @@ class LocationFilterTest {
     private companion object {
         const val SECOND = 1_000_000_000L
     }
+
+    @Test
+    fun `시작 뒤 점이 하나도 오지 않아도 시작 시각부터 10초가 넘으면 신호 불량이다`() {
+        val filter = LocationFilter()
+        filter.begin(5 * SECOND)
+
+        assertEquals(null, filter.tick(15 * SECOND))
+        assertEquals(SignalEvent.Lost(5 * SECOND), filter.tick(16 * SECOND))
+        assertTrue(filter.signalLost)
+    }
 }
