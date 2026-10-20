@@ -1,0 +1,108 @@
+package com.learnrun.onboarding;
+
+import com.learnrun.shared.model.Axis;
+import com.learnrun.shared.model.Goal;
+import java.util.List;
+import java.util.Set;
+import org.springframework.lang.Nullable;
+import org.springframework.stereotype.Component;
+
+/**
+ * 목표 범위·단위 검사(002 FR-005~008, research R8·R9). 앱 GoalInputValidator와 같은 규칙이고 같은 표
+ * (shared/onboarding/goal-input-cases.json)로 검증한다. 값은 research R13 초안이며 앱 OnboardingRules와 같다.
+ *
+ * <p>입력은 프로필 필드(axis·targetDistanceMeters·goal)다. WEIGHT 규칙은 체중 목표 후속 설계(US4) 때 더한다.
+ */
+@Component
+public class GoalInputPolicy {
+  public static final String DURATION_OUT_OF_RANGE = "DURATION_OUT_OF_RANGE";
+  public static final String DURATION_STEP_MISMATCH = "DURATION_STEP_MISMATCH";
+  public static final String DISTANCE_OUT_OF_RANGE = "DISTANCE_OUT_OF_RANGE";
+  public static final String DISTANCE_STEP_MISMATCH = "DISTANCE_STEP_MISMATCH";
+  public static final String TARGET_DISTANCE_REQUIRED = "TARGET_DISTANCE_REQUIRED";
+  public static final String TARGET_TIME_OUT_OF_RANGE = "TARGET_TIME_OUT_OF_RANGE";
+
+  private static final long MINUTE_MS = 60_000L;
+  private static final int DURATION_MIN_MINUTES = 10;
+  private static final int DURATION_MAX_MINUTES = 120;
+  private static final int DURATION_STEP_MINUTES = 5;
+  private static final Set<Double> DISTANCE_PRESETS_METERS =
+      Set.of(1_000.0, 3_000.0, 5_000.0, 10_000.0, 21_097.5, 42_195.0);
+  private static final double DISTANCE_MIN_METERS = 1_000.0;
+  private static final double DISTANCE_MAX_METERS = 42_195.0;
+  private static final double DISTANCE_STEP_METERS = 500.0;
+  private static final int TARGET_TIME_MIN_SEC_PER_KM = 120;
+  private static final int TARGET_TIME_MAX_SEC_PER_KM = 900;
+
+  public List<GoalViolation> validate(
+      @Nullable Axis axis, @Nullable Double targetDistanceMeters, @Nullable Goal goal) {
+    if (axis == null) {
+      return List.of();
+    }
+    return switch (axis) {
+      case DURATION -> optional(goal == null ? null : duration(goal.durationMs()));
+      case DISTANCE ->
+          optional(goal == null ? null : distance(goal.distanceMeters(), "goal.distanceMeters"));
+      case RECORD -> record(targetDistanceMeters, goal);
+      case WEIGHT -> List.of();
+    };
+  }
+
+  @Nullable
+  private static GoalViolation duration(@Nullable Long durationMs) {
+    if (durationMs == null) {
+      return null;
+    }
+    String field = "goal.durationMs";
+    if (durationMs < DURATION_MIN_MINUTES * MINUTE_MS
+        || durationMs > DURATION_MAX_MINUTES * MINUTE_MS) {
+      return new GoalViolation(DURATION_OUT_OF_RANGE, field);
+    }
+    if (durationMs % MINUTE_MS != 0 || (durationMs / MINUTE_MS) % DURATION_STEP_MINUTES != 0) {
+      return new GoalViolation(DURATION_STEP_MISMATCH, field);
+    }
+    return null;
+  }
+
+  /** 프리셋은 그대로 받고, 직접 입력은 범위 안의 0.5km 배수만 받는다. 반올림하지 않는다. */
+  @Nullable
+  private static GoalViolation distance(@Nullable Double meters, String field) {
+    if (meters == null || DISTANCE_PRESETS_METERS.contains(meters)) {
+      return null;
+    }
+    if (meters < DISTANCE_MIN_METERS || meters > DISTANCE_MAX_METERS) {
+      return new GoalViolation(DISTANCE_OUT_OF_RANGE, field);
+    }
+    double ratio = meters / DISTANCE_STEP_METERS;
+    if (Math.abs(ratio - Math.round(ratio)) >= 1e-9) {
+      return new GoalViolation(DISTANCE_STEP_MISMATCH, field);
+    }
+    return null;
+  }
+
+  private static List<GoalViolation> record(
+      @Nullable Double targetDistanceMeters, @Nullable Goal goal) {
+    String field = "targetDistanceMeters";
+    if (targetDistanceMeters == null) {
+      return List.of(new GoalViolation(TARGET_DISTANCE_REQUIRED, field));
+    }
+    GoalViolation distance = distance(targetDistanceMeters, field);
+    // 목표 거리가 틀리면 1km당 기록 범위를 계산할 수 없다.
+    if (distance != null) {
+      return List.of(distance);
+    }
+    Long targetTimeMs = goal == null ? null : goal.targetTimeMs();
+    if (targetTimeMs == null) {
+      return List.of();
+    }
+    double secPerKm = targetTimeMs / 1_000.0 / (targetDistanceMeters / 1_000.0);
+    if (secPerKm < TARGET_TIME_MIN_SEC_PER_KM || secPerKm > TARGET_TIME_MAX_SEC_PER_KM) {
+      return List.of(new GoalViolation(TARGET_TIME_OUT_OF_RANGE, "goal.targetTimeMs"));
+    }
+    return List.of();
+  }
+
+  private static List<GoalViolation> optional(@Nullable GoalViolation violation) {
+    return violation == null ? List.of() : List.of(violation);
+  }
+}
