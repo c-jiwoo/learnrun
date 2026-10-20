@@ -32,6 +32,9 @@
     <!-- 004 스테이지 홈 잠금(FR-016) -->
     <string name="assessment_locked_message">첫 측정 후 내 수준과 목표에 맞게 스테이지를 구성합니다</string>
     <string name="assessment_locked_start">측정 시작</string>
+    <string name="assessment_locked_pending">측정은 끝났어요. 이어서 시작 강도를 고르면 스테이지가 열려요.</string>
+    <string name="assessment_locked_continue">이어서 시작 강도 고르기</string>
+    <string name="assessment_locked_restart">다시 재기</string>
 
     <!-- 시간·거리 표시 -->
     <string name="assessment_minutes">%1$d분</string>

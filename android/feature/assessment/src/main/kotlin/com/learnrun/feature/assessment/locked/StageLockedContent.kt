@@ -12,32 +12,54 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.feature.assessment.AssessmentDimens
 import com.learnrun.feature.assessment.R
 
 object StageLockedTestTags {
     const val LOCKED = "assessment_stage_locked"
     const val START = "assessment_stage_locked_start"
+    const val CONTINUE = "assessment_stage_locked_continue"
 }
 
 /**
  * 첫 유효 측정 전 004 스테이지 홈에 넣는 잠금 내용(FR-016, US1 AS8). 이동은 app 모듈 route 콜백으로 한다.
  * [onStart]는 005 측정 모드 시작 화면으로 보낸다. 자유 달리기 진입점은 두지 않는다.
+ * 측정은 끝났는데 체감 강도·시작 강도를 아직 고르지 않았으면 [onContinueSelection]으로 이어서 고르게 한다.
  */
 @Composable
 fun StageLockedContent(
     onStart: () -> Unit,
     modifier: Modifier = Modifier,
+    onContinueSelection: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxSize().padding(AssessmentDimens.screenPadding).testTag(StageLockedTestTags.LOCKED),
         verticalArrangement = Arrangement.spacedBy(AssessmentDimens.sectionGap, alignment = Alignment.CenterVertically),
     ) {
         Text(text = stringResource(R.string.assessment_locked_message), style = MaterialTheme.typography.titleLarge)
-        LearnRunPrimaryButton(
-            text = stringResource(R.string.assessment_locked_start),
-            onClick = onStart,
-            modifier = Modifier.testTag(StageLockedTestTags.START),
-        )
+        if (onContinueSelection != null) {
+            Text(
+                text = stringResource(R.string.assessment_locked_pending),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LearnRunPrimaryButton(
+                text = stringResource(R.string.assessment_locked_continue),
+                onClick = onContinueSelection,
+                modifier = Modifier.testTag(StageLockedTestTags.CONTINUE),
+            )
+            LearnRunSecondaryButton(
+                text = stringResource(R.string.assessment_locked_restart),
+                onClick = onStart,
+                modifier = Modifier.testTag(StageLockedTestTags.START),
+            )
+        } else {
+            LearnRunPrimaryButton(
+                text = stringResource(R.string.assessment_locked_start),
+                onClick = onStart,
+                modifier = Modifier.testTag(StageLockedTestTags.START),
+            )
+        }
     }
 }
