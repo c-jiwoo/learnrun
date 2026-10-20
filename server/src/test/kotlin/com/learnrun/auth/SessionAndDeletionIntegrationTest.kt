@@ -72,7 +72,7 @@ class SessionAndDeletionIntegrationTest : EmbeddedPostgresSpringTest() {
     @Test
     fun `다른 기기의 session family는 재사용 감지에 영향을 받지 않는다`() {
         val subject = "google-two-devices"
-        val phone = signedUp(subject = subject)
+        val phone = signedUp(subject)
         val tablet = json(signIn(subject))
         refresh(phone["refreshToken"].asText())
 
@@ -101,7 +101,7 @@ class SessionAndDeletionIntegrationTest : EmbeddedPostgresSpringTest() {
     fun `로그아웃 뒤 refresh와 access는 401이다`() {
         val pair = signedUp()
 
-        assertEquals(204, call(post("$API/auth/logout"), accessToken = pair["accessToken"].asText()).response.status)
+        assertEquals(204, call(post("$API/auth/logout"), null, pair["accessToken"].asText()).response.status)
 
         assertEquals(401, refresh(pair["refreshToken"].asText()).response.status)
         assertEquals(401, profile(pair["accessToken"].asText()).response.status)
@@ -110,7 +110,7 @@ class SessionAndDeletionIntegrationTest : EmbeddedPostgresSpringTest() {
     @Test
     fun `삭제 요청은 즉시 DELETION_PENDING·모든 session 폐기·purgeAt 요청+30일이다`() {
         val subject = "google-delete"
-        val pair = signedUp(subject = subject)
+        val pair = signedUp(subject)
         val otherDevice = json(signIn(subject))
         val userId = UUID.fromString(pair["userId"].asText())
 
@@ -133,10 +133,10 @@ class SessionAndDeletionIntegrationTest : EmbeddedPostgresSpringTest() {
     @Test
     fun `삭제 대기 중에는 같은 Google 계정의 로그인과 재가입을 거절한다`() {
         val subject = "google-pending"
-        deleteAccount(signedUp(subject = subject)["accessToken"].asText())
+        deleteAccount(signedUp(subject)["accessToken"].asText())
 
         val login = signIn(subject)
-        val resignup = signIn(subject, signup(nickname = "새계정"))
+        val resignup = signIn(subject, signup("새계정", "1990-03-07", true, false, "1.0.0"))
 
         assertEquals(403, login.response.status)
         assertEquals("ACCOUNT_DELETION_PENDING", errorCode(login))
@@ -152,7 +152,7 @@ class SessionAndDeletionIntegrationTest : EmbeddedPostgresSpringTest() {
 
         deleteAccount(access)
         // 차단된 계정은 다시 요청해도 삭제·발행이 일어나지 않는다.
-        call(delete("$API/me").header("X-Deletion-Confirmation", "again"), accessToken = access)
+        call(delete("$API/me").header("X-Deletion-Confirmation", "again"), null, access)
 
         val event = deletionEvents.events.single()
         assertEquals(UUID.fromString(pair["userId"].asText()), event.userId)
@@ -165,9 +165,9 @@ class SessionAndDeletionIntegrationTest : EmbeddedPostgresSpringTest() {
         val access = pair["accessToken"].asText()
         val token = deletionToken(access)
 
-        val wrong = call(delete("$API/me").header("X-Deletion-Confirmation", token + "x"), accessToken = access)
+        val wrong = call(delete("$API/me").header("X-Deletion-Confirmation", token + "x"), null, access)
         clock.advance(Duration.ofMinutes(6))
-        val expired = call(delete("$API/me").header("X-Deletion-Confirmation", token), accessToken = access)
+        val expired = call(delete("$API/me").header("X-Deletion-Confirmation", token), null, access)
 
         assertEquals(422, wrong.response.status)
         assertEquals("DELETION_CONFIRMATION_INVALID", errorCode(wrong))
@@ -182,7 +182,7 @@ class SessionAndDeletionIntegrationTest : EmbeddedPostgresSpringTest() {
         val other = signedUp()
         val otherToken = deletionToken(other["accessToken"].asText())
 
-        val result = call(delete("$API/me").header("X-Deletion-Confirmation", otherToken), accessToken = mine["accessToken"].asText())
+        val result = call(delete("$API/me").header("X-Deletion-Confirmation", otherToken), null, mine["accessToken"].asText())
 
         assertEquals(422, result.response.status)
         assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM users WHERE status = 'ACTIVE'", Int::class.java))
@@ -191,7 +191,7 @@ class SessionAndDeletionIntegrationTest : EmbeddedPostgresSpringTest() {
     @Test
     fun `30일 뒤 삭제 job이 개인 데이터를 지우고 그 뒤에는 같은 Google 계정으로 다시 가입할 수 있다`() {
         val subject = "google-purge"
-        val pair = signedUp(subject = subject, signup = signup(trainingAgreed = true))
+        val pair = signedUp(subject, signup("러너", "1990-03-07", true, true, "1.0.0"))
         val userId = UUID.fromString(pair["userId"].asText())
         deleteAccount(pair["accessToken"].asText())
 
@@ -225,13 +225,13 @@ class SessionAndDeletionIntegrationTest : EmbeddedPostgresSpringTest() {
         )
     }
 
-    private fun profile(accessToken: String): MvcResult = call(get("$API/me/profile"), accessToken = accessToken)
+    private fun profile(accessToken: String): MvcResult = call(get("$API/me/profile"), null, accessToken)
 
     private fun deletionToken(accessToken: String): String =
-        json(call(post("$API/me/deletion-challenges"), accessToken = accessToken))["confirmationToken"].asText()
+        json(call(post("$API/me/deletion-challenges"), null, accessToken))["confirmationToken"].asText()
 
     private fun deleteAccount(accessToken: String): JsonNode {
-        val result = call(delete("$API/me").header("X-Deletion-Confirmation", deletionToken(accessToken)), accessToken = accessToken)
+        val result = call(delete("$API/me").header("X-Deletion-Confirmation", deletionToken(accessToken)), null, accessToken)
         check(result.response.status == 202) { result.response.contentAsString }
         return json(result)
     }

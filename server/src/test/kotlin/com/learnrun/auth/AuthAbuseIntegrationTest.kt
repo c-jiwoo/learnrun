@@ -85,7 +85,7 @@ class AuthAbuseIntegrationTest : EmbeddedPostgresSpringTest() {
                     statement.setObject(1, winner)
                     statement.executeUpdate()
                 }
-            val late = executor.submit<org.springframework.test.web.servlet.MvcResult> { signIn(subject, signup(), challenge = challenge) }
+            val late = executor.submit<org.springframework.test.web.servlet.MvcResult> { signIn(subject, signup(), challenge) }
             // 늦은 요청이 같은 subject insert에서 기다리게 둔다.
             Thread.sleep(Duration.ofMillis(500))
             connection.commit()

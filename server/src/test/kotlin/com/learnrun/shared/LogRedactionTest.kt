@@ -72,7 +72,11 @@ class LogRedactionTest : EmbeddedPostgresSpringTest() {
         val signUp =
             call(
                 MockMvcRequestBuilders.post("$API/auth/google"),
-                mapOf("challengeId" to challenge["challengeId"].asText(), "idToken" to idToken, "signup" to signup(birthDate = birthDate)),
+                mapOf(
+                    "challengeId" to challenge["challengeId"].asText(),
+                    "idToken" to idToken,
+                    "signup" to signup("러너", birthDate, true, false, "1.0.0"),
+                ),
             )
         assertEquals(200, signUp.response.status, signUp.response.contentAsString)
         val first = json(signUp)
@@ -88,13 +92,13 @@ class LogRedactionTest : EmbeddedPostgresSpringTest() {
                     RunSamples.item(objectMapper, runId, "start", RunSamples.start()),
                     RunSamples.item(objectMapper, runId, "tracking", RunSamples.tracking()),
                 ),
-                accessToken = refreshed["accessToken"].asText(),
+                refreshed["accessToken"].asText(),
             )
         assertEquals(200, sync.response.status, sync.response.contentAsString)
         assertTrue(json(sync)["results"].all { it["status"].asText() == "APPLIED" }, sync.response.contentAsString)
 
         // 실패 경로도 로그를 남길 수 있어 함께 돌린다: 잘못된 Bearer, 회전된 refresh 재사용(family 폐기).
-        call(MockMvcRequestBuilders.get("$API/me/profile"), accessToken = "not-a-jwt.${UUID.randomUUID()}", checkRequest = false)
+        call(MockMvcRequestBuilders.get("$API/me/profile"), null, "not-a-jwt.${UUID.randomUUID()}", false)
         assertEquals(401, refresh(login["refreshToken"].asText()).response.status)
 
         // 출력 단계 거르기가 실제 설정에 붙어 있는지: 코드가 실수로 값을 넘겨도 지워져야 한다.

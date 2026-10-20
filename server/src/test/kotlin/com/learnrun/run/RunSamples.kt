@@ -15,8 +15,8 @@ object RunSamples {
     val startedAt: Instant = Instant.parse("2026-10-11T22:00:00Z")
     val endedAt: Instant = Instant.parse("2026-10-11T22:30:00Z")
     val monday: LocalDate = LocalDate.parse("2026-10-12")
-    val goal = Goal(Axis.RECORD, distanceMeters = 5000.0, targetTimeMs = 1_800_000)
-    val pace = PaceRange(fastSecPerKm = 360.0, slowSecPerKm = 420.0)
+    val goal = Goal(Axis.RECORD, null, 5000.0, 1_800_000, null, null)
+    val pace = PaceRange(360.0, 420.0)
 
     fun start(
         kind: RunKind = RunKind.MAINTENANCE,
@@ -34,7 +34,7 @@ object RunSamples {
         currentStageNumber = 3,
         selectedStageNumber = 3,
         challengeStageNumber = if (kind == RunKind.CHALLENGE) 4 else null,
-        challengeGoal = if (kind == RunKind.CHALLENGE) goal.copy(targetTimeMs = 1_750_000) else null,
+        challengeGoal = if (kind == RunKind.CHALLENGE) goal.withTargetTimeMs(1_750_000) else null,
         targetPace = pace,
         zoneId = "Asia/Seoul",
         localDate = startedAt.atZone(java.time.ZoneId.of("Asia/Seoul")).toLocalDate(),

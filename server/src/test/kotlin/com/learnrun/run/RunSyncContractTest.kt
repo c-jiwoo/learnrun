@@ -89,13 +89,13 @@ class RunSyncContractTest : EmbeddedPostgresIntegrationTest() {
         val runId = UUID.randomUUID()
         val start = node(objectMapper, RunSamples.start()).put("shoeBrand", "x")
 
-        val inPayload = post(account, SYNC, batch(objectMapper, item(objectMapper, runId, "start", start)), checkRequest = false)
+        val inPayload = post(account, SYNC, batch(objectMapper, item(objectMapper, runId, "start", start)), false)
         assertEquals(400, inPayload.response.status)
         assertEquals("VALIDATION_FAILED", json(inPayload)["error"]["code"].asText())
         assertTrue("items[0].payload.shoeBrand" in json(inPayload)["error"]["details"].toString())
 
         val inItem = item(objectMapper, runId, "start", RunSamples.start()).put("deviceName", "pixel")
-        assertEquals(400, post(account, SYNC, batch(objectMapper, inItem), checkRequest = false).response.status)
+        assertEquals(400, post(account, SYNC, batch(objectMapper, inItem), false).response.status)
         assertEquals(0, count(account))
     }
 
@@ -135,9 +135,9 @@ class RunSyncContractTest : EmbeddedPostgresIntegrationTest() {
         val account = createAccount()
         val one = item(objectMapper, UUID.randomUUID(), "start", RunSamples.start())
 
-        assertEquals(400, post(account, SYNC, batch(objectMapper, one, contractVersion = "2.0.0"), checkRequest = false).response.status)
+        assertEquals(400, post(account, SYNC, batch(objectMapper, one, contractVersion = "2.0.0"), false).response.status)
         val many = List(101) { item(objectMapper, UUID.randomUUID(), "start", RunSamples.start()) }
-        assertEquals(400, post(account, SYNC, batch(objectMapper, *many.toTypedArray()), checkRequest = false).response.status)
+        assertEquals(400, post(account, SYNC, batch(objectMapper, *many.toTypedArray()), false).response.status)
     }
 
     @Test
