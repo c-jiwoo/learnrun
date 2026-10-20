@@ -19,9 +19,11 @@ fun LearnRunConfirmDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     destructive: Boolean = false,
+    // 뒤로가기·바깥 탭. 기본은 dismiss 버튼과 같고, 닫아도 답을 정하면 안 되는 질문은 {}를 넘겨 다이얼로그를 유지한다.
+    onDismissRequest: () -> Unit = onDismiss,
 ) {
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = onDismissRequest,
         modifier = modifier,
         title = { Text(text = title) },
         text = { Text(text = message) },

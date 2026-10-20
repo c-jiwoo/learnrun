@@ -229,8 +229,13 @@ class VoiceGuidanceQueue(
         val reason =
             when (outcome) {
                 SpeakOutcome.IN_CALL -> SkipReason.IN_CALL
+
                 SpeakOutcome.FOCUS_DENIED -> SkipReason.FOCUS_DENIED
-                SpeakOutcome.DONE, SpeakOutcome.INTERRUPTED, SpeakOutcome.TTS_UNAVAILABLE -> SkipReason.TTS_UNAVAILABLE
+
+                // 시작 전에 끊겼으면 더 급한 안내에 밀린 것이라 dedupe 교체와 같이 STALE로 돌려준다.
+                SpeakOutcome.INTERRUPTED -> SkipReason.STALE
+
+                SpeakOutcome.DONE, SpeakOutcome.TTS_UNAVAILABLE -> SkipReason.TTS_UNAVAILABLE
             }
         settle(GuidanceResult.Skipped(entry.ticket, reason))
     }

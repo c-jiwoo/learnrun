@@ -306,4 +306,19 @@ class VoiceGuidanceQueueTest {
             assertEquals("tracking-1", logs.single().ruleVersion)
             assertEquals(emptyList<Any>(), h.queue.drainVoiceLogs())
         }
+
+    @Test
+    fun `재생 시작 전에 끊긴 발화는 TTS_UNAVAILABLE이 아니라 STALE로 돌려준다`() =
+        harness { h ->
+            h.output.nextOutcome = SpeakOutcome.INTERRUPTED
+            val interrupted = h.request("pace.fast", GuidanceSource.TRACKING)
+            advanceTimeBy(100)
+            h.output.nextOutcome = SpeakOutcome.TTS_UNAVAILABLE
+            val unavailable = h.request("pace.in_range", GuidanceSource.TRACKING)
+            advanceTimeBy(100)
+
+            assertEquals(GuidanceResult.Skipped(interrupted, SkipReason.STALE), h.results[interrupted])
+            assertEquals(GuidanceResult.Skipped(unavailable, SkipReason.TTS_UNAVAILABLE), h.results[unavailable])
+            assertEquals(emptyList<Any>(), h.queue.drainVoiceLogs())
+        }
 }

@@ -35,8 +35,8 @@ object OnboardingRules {
     /** 거리 프리셋(FR-007). 하프·풀은 프리셋으로만 들어온다. */
     val DISTANCE_PRESETS_METERS: List<Double> = listOf(1_000.0, 3_000.0, 5_000.0, 10_000.0, 21_097.5, 42_195.0)
 
-    /** 거리 직접 입력. 0.5km 배수만 받고 반올림하지 않는다(research R8). */
-    val DISTANCE_INPUT_METERS = 1_000.0..42_000.0
+    /** 거리 직접 입력 범위. 이 안에서 0.5km 배수만 받고 반올림하지 않으므로 실제 최대 직접 입력은 42km다(research R8). */
+    val DISTANCE_RANGE_METERS = 1_000.0..42_195.0
     const val DISTANCE_STEP_METERS = 500.0
 
     /** 목표 기록은 목표 거리 1km당 2~15분(FR-008, research R9). */
