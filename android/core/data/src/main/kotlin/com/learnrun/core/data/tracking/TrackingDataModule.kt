@@ -3,6 +3,7 @@ package com.learnrun.core.data.tracking
 import com.learnrun.core.data.location.FusedLocationSource
 import com.learnrun.core.domain.tracking.LocationUpdates
 import com.learnrun.core.domain.tracking.RunSessionStore
+import com.learnrun.core.domain.tracking.RunStartStore
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -17,4 +18,7 @@ abstract class TrackingDataModule {
 
     @Binds
     abstract fun runSessionStore(writer: RunCheckpointWriter): RunSessionStore
+
+    @Binds
+    abstract fun runStartStore(writer: RunStartWriter): RunStartStore
 }

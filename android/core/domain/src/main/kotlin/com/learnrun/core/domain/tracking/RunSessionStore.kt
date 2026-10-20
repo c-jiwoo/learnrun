@@ -6,6 +6,8 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import kotlinx.coroutines.flow.Flow
@@ -101,4 +103,17 @@ interface RunSessionStore {
         session: RunSessionRecord,
         result: TrackingResult,
     ): DomainResult<Unit>
+}
+
+/**
+ * 시작 저장 port(research 13절, T040). 001 `RunRepository.start`(runId 발급·시작 조건 고정·outbox),
+ * `RunPolicy.initialRecord` 보충값, 첫 `run_sessions` 행을 한 Room 트랜잭션으로 쓴다. 구현은 core:data `RunStartWriter`다.
+ */
+interface RunStartStore {
+    /** 진행 중 세션이 이미 있으면 Validation(NOT_ALLOWED, "runSession")이다. [session]은 저장된 run으로 첫 세션 행을 만든다. */
+    suspend fun start(
+        request: StartRequest,
+        supplement: RecordSupplement?,
+        session: (RunRecord) -> RunSessionRecord,
+    ): DomainResult<RunRecord>
 }
