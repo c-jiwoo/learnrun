@@ -10,12 +10,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.shared.error.ConflictException;
 import com.learnrun.shared.error.ValidationException;
 import com.learnrun.shared.event.RunSection;
 import com.learnrun.stage.RunKind;
 import com.learnrun.support.TestObjectMapper;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.RecordComponent;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -396,6 +400,100 @@ class RunPayloadValidatorTest {
                         .mapToObj(i -> item.withMutationId(UUID.randomUUID()))
                         .toList())));
     assertEquals(1, validator.validate(new RunBatch("1.0.0", List.of(item))).size());
+  }
+
+  @Test
+  @DisplayName("목록 안 null 원소는 경로를 붙여 400이다")
+  void nullListElementsAreRejectedWithPath() {
+    ObjectNode pauses = node(mapper, RunSamples.tracking());
+    pauses.putArray("pauses").addNull();
+    assertViolation(rejectedNode(RunSection.TRACKING, pauses), "pauses[0] must not be null");
+
+    ObjectNode routePoints = node(mapper, RunSamples.tracking());
+    ((ArrayNode) routePoints.get("routePoints")).addNull();
+    assertViolation(
+        rejectedNode(RunSection.TRACKING, routePoints), "routePoints[2] must not be null");
+
+    ObjectNode painAreas = node(mapper, RunSamples.start());
+    ((ObjectNode) painAreas.get("checkIn")).putArray("painAreas").addNull();
+    assertViolation(
+        rejectedNode(RunSection.START, painAreas), "checkIn.painAreas[0] must not be null");
+  }
+
+  @Test
+  @DisplayName("Map 안 null 값은 경로를 붙여 400이다")
+  void nullMapValuesAreRejectedWithPath() {
+    ObjectNode evidence =
+        node(mapper, RunSamples.tracking().withFatigueSignals(List.of(RunSamples.fatigueSignal())));
+    ((ObjectNode) evidence.get("fatigueSignals").get(0)).putObject("evidence").putNull("x");
+    assertViolation(
+        rejectedNode(RunSection.TRACKING, evidence),
+        "fatigueSignals[0].evidence.x must not be null");
+
+    ObjectNode numbers = node(mapper, RunSamples.report());
+    ((ObjectNode) numbers.get("improvement")).putObject("numbers").putNull("x");
+    assertViolation(
+        rejectedNode(RunSection.REPORT, numbers), "improvement.numbers.x must not be null");
+  }
+
+  @Test
+  @DisplayName("선택 필드 목록은 record 구성 요소이고 keepStored가 1_1_0 필드를 모두 지킨다")
+  void optionalFieldsMatchRecordsAndKeepStored() throws Exception {
+    Field field = RunPayloadValidator.class.getDeclaredField("OPTIONAL_FIELDS");
+    field.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    Map<Class<?>, Set<String>> optional = (Map<Class<?>, Set<String>>) field.get(null);
+    optional.forEach(
+        (type, names) ->
+            assertTrue(
+                componentNames(type).containsAll(names),
+                type.getSimpleName() + "에 없는 선택 필드: " + names));
+    assertEquals(Set.of(RunSamples.TRACKING_1_1_0), RunPayloadValidator.TRACKING_1_1_0);
+    assertEquals(Set.of(RunSamples.REPORT_1_1_0), RunPayloadValidator.REPORT_1_1_0);
+
+    // 1.1.0 필드가 빠진 재전송은 저장된 값을 지키고 나머지는 새 값을 쓴다.
+    Tracking storedTracking =
+        RunSamples.tracking()
+            .withSegments(List.of(RunSamples.segment(0, TrackSegmentKind.HEADWIND, 0, 60L)))
+            .withFatigueEvaluation(RunSamples.fatigueEvaluation());
+    ObjectNode legacyTracking =
+        dropFields(node(mapper, RunSamples.tracking()), RunSamples.TRACKING_1_1_0)
+            .put("distanceMeters", 5100.0);
+    TrackingPayload trackingPayload =
+        (TrackingPayload) accepted(RunSection.TRACKING, legacyTracking, "1.0.0");
+    assertKeptOnlyOptional(
+        RunPayloadValidator.TRACKING_1_1_0,
+        storedTracking,
+        trackingPayload.value(),
+        RunSyncService.keepStored(trackingPayload, storedTracking));
+
+    Report storedReport = RunSamples.report(true, 0.04, GapSource.DEM);
+    ObjectNode legacyReport =
+        dropFields(node(mapper, RunSamples.report()), RunSamples.REPORT_1_1_0)
+            .put("perceivedExertion", 4);
+    ReportPayload reportPayload =
+        (ReportPayload) accepted(RunSection.REPORT, legacyReport, "1.0.0");
+    assertKeptOnlyOptional(
+        RunPayloadValidator.REPORT_1_1_0,
+        storedReport,
+        reportPayload.value(),
+        RunSyncService.keepStored(reportPayload, storedReport));
+  }
+
+  private static Set<String> componentNames(Class<?> type) {
+    Set<String> names = new HashSet<>();
+    for (RecordComponent c : type.getRecordComponents()) names.add(c.getName());
+    return names;
+  }
+
+  private static void assertKeptOnlyOptional(
+      Set<String> optional, Record stored, Record sent, Record merged) throws Exception {
+    for (RecordComponent c : stored.getClass().getRecordComponents()) {
+      Method accessor = c.getAccessor();
+      Object expected =
+          optional.contains(c.getName()) ? accessor.invoke(stored) : accessor.invoke(sent);
+      assertEquals(expected, accessor.invoke(merged), c.getName());
+    }
   }
 
   // Kotlin data class의 copy()처럼 같은 값의 새 인스턴스를 만든다.

@@ -267,7 +267,7 @@ public class RunSyncService {
   }
 
   // 1.1.0 선택 필드가 payload에 없으면 저장된 값을 그대로 둔다. 1.0.0 클라이언트의 재전송이 1.1.0 값을 지우지 않게 한다.
-  private static Tracking keepStored(TrackingPayload payload, @Nullable Tracking before) {
+  static Tracking keepStored(TrackingPayload payload, @Nullable Tracking before) {
     Tracking t = payload.value();
     if (before == null) return t;
     Set<String> present = payload.present();
@@ -289,7 +289,7 @@ public class RunSyncService {
                 : before.fatigueEvaluation());
   }
 
-  private static Report keepStored(ReportPayload payload, @Nullable Report before) {
+  static Report keepStored(ReportPayload payload, @Nullable Report before) {
     Report r = payload.value();
     if (before == null) return r;
     Set<String> present = payload.present();

@@ -155,6 +155,21 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("baseRevision이 null이면 0으로 읽지 않고 400이다")
+  void nullBaseRevisionIsRejected() throws Exception {
+    TestAccount account = createAccount();
+    ObjectNode item =
+        item(getObjectMapper(), UUID.randomUUID(), "start", RunSamples.start())
+            .putNull("baseRevision");
+
+    MvcResult result = post(account, SYNC, batch(getObjectMapper(), item), false);
+
+    assertEquals(400, result.getResponse().getStatus());
+    assertEquals("VALIDATION_FAILED", json(result).get("error").get("code").asText());
+    assertEquals(0, count(account));
+  }
+
+  @Test
   @DisplayName("contractVersion 1_0_0 payload도 받고 1_1_0 필드는 null·빈 목록으로 돌려준다")
   void acceptsLegacyPayloadAndReturnsEmptyNewFields() throws Exception {
     TestAccount account = createAccount();

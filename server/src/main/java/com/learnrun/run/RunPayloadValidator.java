@@ -222,8 +222,20 @@ public class RunPayloadValidator {
       Type element = parameterized.getActualTypeArguments()[0];
       int i = 0;
       for (JsonNode e : node) {
+        // 계약의 목록 원소는 null을 허용하지 않는다. 넘기면 뒤 검사에서 NPE(500)가 난다.
+        if (e.isNull()) issues.add(path + "[" + i + "] must not be null");
         descend(e, element, path + "[" + i + "]", issues);
         i++;
+      }
+    } else if (type instanceof ParameterizedType parameterized
+        && parameterized.getRawType() == Map.class
+        && node.isObject()) {
+      // 계약의 Map 값은 number라 null을 허용하지 않는다. 넘기면 뒤 검사에서 NPE(500)가 난다.
+      Type value = parameterized.getActualTypeArguments()[1];
+      for (Map.Entry<String, JsonNode> e : node.properties()) {
+        String at = path + "." + e.getKey();
+        if (e.getValue().isNull()) issues.add(at + " must not be null");
+        descend(e.getValue(), value, at, issues);
       }
     } else if (type instanceof Class<?> cls
         && cls.isRecord()
