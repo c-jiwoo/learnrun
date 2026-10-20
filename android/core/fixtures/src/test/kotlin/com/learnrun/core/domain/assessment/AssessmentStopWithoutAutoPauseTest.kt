@@ -61,7 +61,9 @@ class AssessmentStopWithoutAutoPauseTest {
     ): AssessmentLiveState {
         val stopStart =
             (
-                run.tracking.segments.filter { it.kind == TrackSegmentKind.STOPPED_EXCLUDED }.map { it.startedAt } +
+                run.tracking.segments
+                    .filter { it.kind == TrackSegmentKind.STOPPED_EXCLUDED }
+                    .map { it.startedAt } +
                     run.tracking.pauses.map { it.startedAt }
             ).single()
         val stoppedSinceMs = Duration.between(run.startedAt, stopStart).toMillis()
