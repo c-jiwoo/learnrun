@@ -1,5 +1,6 @@
 package com.learnrun.core.data.db
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -41,14 +42,18 @@ import com.learnrun.core.data.db.entity.run.RunSplitEntity
 import com.learnrun.core.data.db.entity.run.RunTargetDistanceMeasurementEntity
 import com.learnrun.core.data.db.entity.run.RunVoiceLogEntity
 import com.learnrun.core.data.db.entity.run.RunWeatherEntity
+import com.learnrun.core.data.tracking.RunSessionDao
+import com.learnrun.core.data.tracking.RunSessionEntity
 
 /**
  * 계정별 Room DB. 출시 전이라 계약 1.1.0을 포함한 schema 1로 시작한다(data-model 머리말).
  * 이후 표·열을 바꾸면 version을 올리고 schemas/에 export된 이전 schema로 migration 테스트를 한다.
+ * 2: 006 진행 중 달리기 재개 표 `run_sessions`를 더했다(표 추가뿐이라 auto migration).
  */
 @Database(
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     entities = [
         UserEntity::class,
         UserProfileEntity::class,
@@ -77,6 +82,7 @@ import com.learnrun.core.data.db.entity.run.RunWeatherEntity
         RunIntervalAdjustmentEntity::class,
         RunFatigueEvaluationEntity::class,
         RunElevationProfileEntity::class,
+        RunSessionEntity::class,
         OutboxEntity::class,
         SyncCursorEntity::class,
     ],
@@ -100,4 +106,6 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun outboxDao(): OutboxDao
 
     abstract fun syncCursorDao(): SyncCursorDao
+
+    abstract fun runSessionDao(): RunSessionDao
 }
