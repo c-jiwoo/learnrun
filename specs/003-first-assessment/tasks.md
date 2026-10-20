@@ -130,7 +130,7 @@ Epic: S15P31E104-96
 
 ### Implementation for User Story 3
 
-- [ ] T052 [US3] `InvalidStreakAdvisor`를 구현한다(research R12) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/InvalidStreakAdvisor.kt)
+- [x] T052 [US3] `InvalidStreakAdvisor`를 구현한다(research R12) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/InvalidStreakAdvisor.kt)
 - [ ] T053 [US3] `ReservationPolicy`에 재측정 전이(예약 생성, 유지 선택 시 앞선 `RESERVED` 취소, 무효·미선택 무시)를 구현한다(research R9·R10) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/ReservationPolicy.kt)
 - [ ] T054 [US3] `AssessmentRepositoryImpl`에 `saveInvalid`, 재측정 `choose`(`RESERVED`/`KEPT`, 이전 예약 취소), `repropose`를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryImpl.kt)
 - [ ] T055 [US3] 무효 결과 화면을 만든다. 사유별 이유·해결 방법, "다시 재기"만, `InvalidAdvice` 강조 표시, 첫 유효 측정 전 잠금 유지 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/InvalidResultScreen.kt)
