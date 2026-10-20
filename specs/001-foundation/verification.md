@@ -106,6 +106,8 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 
 ## 남은 확인
 
+남은 확인은 tasks.md T137~T143(Jira 변경 Task)과 research 9절 "확인 필요" 항목으로 추적한다. EC2·에뮬레이터·실제 OAuth client가 준비되면 진행한다.
+
 - 에뮬레이터(API 28·33·34)에서 `:feature:foundation:connectedDebugAndroidTest`, `:core:data:connectedFakeDebugAndroidTest`, `:app:connectedFakeDebugAndroidTest` 실행
 - Docker로 Testcontainers 테스트(`FoundationContractTest`, `FoundationSyncIntegrationTest`) 실행
 - Google OAuth client를 받아 `serverDebug`로 1-1·1-3·1-6 실제 왕복
