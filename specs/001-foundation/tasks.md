@@ -37,7 +37,7 @@ Epic: S15P31E104-82
 - [x] T012 [P] 서버 ktlint 설정을 넣고 `./gradlew ktlintCheck test`가 돌게 한다 (server/.editorconfig, server/build.gradle.kts)
 - [x] T013 [P] `shared/` 폴더를 만들고 코치 규칙 원본 초기본을 둔다: `version`, `displayName=코치`, `speechLevel=HAEYO`, `maxSentencesPerUtterance=1`, `maxSpeechDurationMs=3000`, `textWarningLength=20`, `forbiddenExpressions`, `safeStopPhrase=멈추고 쉬어요` (shared/coach/coach-rules.json)
 - [x] T014 GitLab CI에서 Android `lint`·`ktlintCheck`·`:core:domain:test`·`:core:data:testFakeDebugUnitTest`·`:core:fixtures:test`, 서버 `ktlintCheck`·`test`(Docker 서비스로 Testcontainers)를 돌린다 (.gitlab-ci.yml)
-- [ ] T136 GitLab CI를 쓰지 않으므로 `.gitlab-ci.yml`을 지운다(research 12절). runner가 없어 GitLab CI는 실패 표시만 남기므로 T137보다 먼저 지우고, 그동안은 MR 템플릿의 로컬 검증 항목으로 대신한다 (T014 변경) (.gitlab-ci.yml) (S15P31E104-93)
+- [x] T136 GitLab CI를 쓰지 않으므로 `.gitlab-ci.yml`을 지운다(research 12절). runner가 없어 GitLab CI는 실패 표시만 남기므로 T137보다 먼저 지우고, 그동안은 MR 템플릿의 로컬 검증 항목으로 대신한다 (T014 변경) (.gitlab-ci.yml) (S15P31E104-93)
 - [ ] T137 Jenkinsfile을 만들어 GitLab MR 생성·갱신 때 바뀐 모듈만 돌린다: `android/` 변경이면 Android `lint`·`ktlintCheck`·단위 테스트·`:app`·`:wear` assemble, `server/` 변경이면 서버 `ktlintCheck`·`test`(Docker로 Testcontainers), `shared/` 변경이면 둘 다 (T014 변경) (Jenkinsfile) (S15P31E104-93)
 - [ ] T138 Jenkins 결과를 GitLab commit status(이름 `jenkins/build` 고정)로 MR에 남기고 webhook을 받는 즉시 `pending`부터 올려 결과 전 머지를 막으며, 성공·실패를 Mattermost 채널로 알리며, GitLab 프로젝트를 "파이프라인 성공 시에만 머지"로 바꾼다(FR-029) (Jenkinsfile) (S15P31E104-93)
 - [ ] T139 `dev` 머지 때 바뀐 모듈을 빌드해 서버는 EC2 개발 서버에 배포하고 앱은 APK를 Jenkins artifact로 보관한다. 빌드·배포 결과도 Mattermost로 알리고, 배포가 실패하면 이전 버전을 그대로 둔다(FR-028·FR-029) (Jenkinsfile, server 배포 설정) (S15P31E104-93)
