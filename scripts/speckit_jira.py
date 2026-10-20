@@ -5,9 +5,11 @@
   python scripts/speckit_jira.py specs/001-xxx            # 계획만 출력(dry-run)
   python scripts/speckit_jira.py specs/001-xxx --apply    # Jira에 반영
   python scripts/speckit_jira.py specs/001-xxx --apply --sprint   # 새 이슈를 활성 스프린트에 추가
+  python scripts/speckit_jira.py specs/001-xxx --apply --points S001-U1=8,S001-P2=13   # 새 이슈의 스토리 포인트
 
 설정: 레포 루트 .env.local에 KEY=VALUE로 둔다. 셸 환경 변수보다 .env.local이 우선한다.
-  JIRA_EMAIL, JIRA_API_TOKEN (필수), JIRA_BASE_URL, JIRA_PROJECT_KEY, JIRA_BOARD_ID
+  JIRA_EMAIL, JIRA_API_TOKEN (필수), JIRA_BASE_URL, JIRA_PROJECT_KEY, JIRA_BOARD_ID,
+  JIRA_STORY_POINTS_FIELD (스토리 포인트 필드 ID. 없으면 필드 이름으로 찾는다)
 """
 import argparse
 import base64
@@ -45,6 +47,8 @@ TYPE_EPIC, TYPE_STORY, TYPE_TASK = "10000", "10001", "10002"
 PRIORITY = {"P1": "2", "P2": "3", "P3": "4"}  # High, Medium, Low
 LINK_BLOCKS = "Blocks"
 LINK_RELATES = "Relates"
+POINTS_FIELD = None  # main에서 Jira 필드 목록으로 정한다.
+STORY_POINTS_NAMES = ("Story Points", "Story point estimate", "스토리 포인트", "스토리 포인트 추정")
 
 KEY = r"[A-Z][A-Z0-9]+-\d+"
 RE_EPIC = re.compile(rf"^Epic:\s*({KEY})\s*$")
@@ -180,6 +184,19 @@ class Jira:
             hint = {401: " (이메일·토큰 확인)", 403: " (프로젝트·보드 권한 확인)"}.get(e.code, "")
             sys.exit(f"{method} {path} -> {e.code}{hint}\n{e.read().decode()}")
 
+    def account_id(self):
+        return self.call("GET", "/rest/api/3/myself")["accountId"]
+
+    def story_points_field(self):
+        if os.environ.get("JIRA_STORY_POINTS_FIELD"):
+            return os.environ["JIRA_STORY_POINTS_FIELD"]
+        fields = {f["name"]: f["id"] for f in self.call("GET", "/rest/api/3/field")}
+        found = next((fields[n] for n in STORY_POINTS_NAMES if n in fields), None)
+        if not found:
+            sys.exit(f"스토리 포인트 필드를 찾지 못했다({', '.join(STORY_POINTS_NAMES)}). "
+                     ".env.local에 JIRA_STORY_POINTS_FIELD=customfield_xxxxx를 적는다.")
+        return found
+
     def create(self, fields):
         return self.call("POST", "/rest/api/3/issue", {"fields": fields})["key"]
 
@@ -219,13 +236,31 @@ def adf(*blocks):
     return {"type": "doc", "version": 1, "content": content}
 
 
-def issue_fields(kind, summary, description, epic=None, priority=None):
-    fields = {"project": {"key": PROJECT}, "issuetype": {"id": kind}, "summary": summary, "description": description}
-    if epic:
+def issue_fields(kind, summary, description, assignee, epic=None, priority=None, points=None):
+    """담당자는 실행한 사람이다. Epic이 아닌 이슈는 항상 Epic 아래에 두고 스토리 포인트를 넣는다."""
+    fields = {"project": {"key": PROJECT}, "issuetype": {"id": kind}, "summary": summary, "description": description,
+              "assignee": {"accountId": assignee}}
+    if kind != TYPE_EPIC:
+        if not epic or points is None:
+            sys.exit(f"{summary}: Epic이 아닌 이슈는 Epic과 스토리 포인트가 있어야 한다.")
         fields["parent"] = {"key": epic}
+        fields[POINTS_FIELD] = points
     if priority:
         fields["priority"] = {"id": PRIORITY[priority]}
     return fields
+
+
+def parse_points(values):
+    """--points S001-U1=8,S001-P2=13 → {"S001-U1": 8, "S001-P2": 13}. 1시간 = 1점."""
+    points = {}
+    for item in ",".join(values).split(","):
+        if not item.strip():
+            continue
+        code, _, n = item.partition("=")
+        if not n.strip().isdigit() or int(n) < 1:
+            sys.exit(f"--points 형식은 코드=1 이상의 정수다: {item}")
+        points[code.strip()] = int(n)
+    return points
 
 
 # ---------- 이름 ----------
@@ -269,7 +304,10 @@ def main():
     ap.add_argument("spec_dir")
     ap.add_argument("--apply", action="store_true", help="Jira에 반영한다. 없으면 계획만 출력한다.")
     ap.add_argument("--sprint", action="store_true", help="새로 만든 이슈를 활성 스프린트에 넣는다.")
+    ap.add_argument("--points", action="append", default=[],
+                    help="새로 만들 이슈의 스토리 포인트. 코드=점수를 쉼표로 잇는다(1시간 = 1점).")
     args = ap.parse_args()
+    points = parse_points(args.points)
 
     spec_dir = Path(args.spec_dir)
     spec_path, tasks_path = spec_dir / "spec.md", spec_dir / "tasks.md"
@@ -297,18 +335,29 @@ def main():
 
     # 계획 출력
     print(f"spec: {spec_dir.as_posix()}  Epic: {epic or '(새로 만듦) ' + spec['title']}")
-    print("| 코드 | 상태 | 유형 | 제목 | 우선순위 | 체크 | 목표 상태 |")
-    print("| --- | --- | --- | --- | --- | --- | --- |")
+    # 새로 만들 이슈의 코드. 완료된 phase의 변경 Task는 phase 이슈가 이미 있으므로 phase 코드를 그대로 쓴다.
+    new_codes = [p["code"] for p in phases if not p["key"] or p["pending"]]
+    print("| 코드 | 상태 | 유형 | 제목 | 우선순위 | 포인트 | 체크 | 목표 상태 |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- |")
     for p in phases:
         done = sum(b["done"] for b in p["base"])
+        sp = "-" if p["key"] else points.get(p["code"], "?")
         print(f"| {p['code']} | {p['key'] or '새로 만듦'} | {'Story' if p['story'] else 'Task'} | {summary(p)} | "
-              f"{p['priority'] or '-'} | {done}/{len(p['base'])} | {status_of(p['base'])} |")
+              f"{p['priority'] or '-'} | {sp} | {done}/{len(p['base'])} | {status_of(p['base'])} |")
         for key, boxes in change_groups(p).items():
-            print(f"| {p['code']} | {key} | 변경 Task | {change_summary(p, boxes)} | - | "
+            print(f"| {p['code']} | {key} | 변경 Task | {change_summary(p, boxes)} | - | - | "
                   f"{sum(b['done'] for b in boxes)}/{len(boxes)} | {status_of(boxes)} |")
         if p["pending"]:
             print(f"| {p['code']} | 새로 만듦 (원래: {p['key']}) | 변경 Task | {change_summary(p, p['pending'])} | - | "
-                  f"0/{len(p['pending'])} | new |")
+                  f"{points.get(p['code'], '?')} | 0/{len(p['pending'])} | new |")
+    unknown = [c for c in points if c not in new_codes]
+    if unknown:
+        sys.exit(f"--points에 새로 만들 이슈가 아닌 코드가 있다: {', '.join(unknown)}")
+    missing = [c for c in new_codes if c not in points]
+    if new_codes:
+        print(f"새 이슈 포인트 합계: {sum(points.get(c, 0) for c in new_codes)}점 (1시간 = 1점)")
+    if missing:
+        print(f"포인트 없음: {', '.join(missing)}. --points로 넣어야 --apply할 수 있다.")
     if foundational and stories:
         print(f"링크: {foundational['code']} blocks " + ", ".join(p["code"] for p in stories))
     if not jira and state:
@@ -317,11 +366,18 @@ def main():
         print_naming(spec_dir, phases)
         print("\n계획만 출력했다. 반영하려면 --apply를 붙인다.")
         return
+    if missing:
+        sys.exit("스토리 포인트가 없는 새 이슈가 있어 반영하지 않았다.")
+
+    global POINTS_FIELD
+    me = jira.account_id()
+    if new_codes:
+        POINTS_FIELD = jira.story_points_field()
 
     # Epic
     if not epic:
         desc = adf(f"spec: {spec_path.as_posix()}", "Success Criteria" if spec["criteria"] else None, spec["criteria"])
-        epic = jira.create(issue_fields(TYPE_EPIC, spec["title"], desc))
+        epic = jira.create(issue_fields(TYPE_EPIC, spec["title"], desc, me))
         write_epic_key(tasks_path, epic)
         print(f"Epic {epic} 생성")
 
@@ -334,9 +390,9 @@ def main():
         tasks_ref = f"tasks: {tasks_path.as_posix()}"
         if p["story"]:
             fields = issue_fields(TYPE_STORY, p["name"], adf(tasks_ref, "인수 조건",
-                                  spec["scenarios"].get(p["story"], [])), epic, p["priority"])
+                                  spec["scenarios"].get(p["story"], [])), me, epic, p["priority"], points[p["code"]])
         else:
-            fields = issue_fields(TYPE_TASK, summary(p), adf(tasks_ref), epic)
+            fields = issue_fields(TYPE_TASK, summary(p), adf(tasks_ref), me, epic, points=points[p["code"]])
         p["key"] = jira.create(fields)
         state[p["key"]] = "new"
         write_phase_key(tasks_path, p["num"], p["key"])
@@ -349,7 +405,8 @@ def main():
             continue
         desc = adf(f"tasks: {tasks_path.as_posix()}", f"원래 이슈: {p['key']} (완료된 phase의 변경)",
                    [f"{b['id']} {b['text']}" for b in p["pending"]])
-        key = jira.create(issue_fields(TYPE_TASK, change_summary(p, p["pending"]), desc, epic))
+        key = jira.create(issue_fields(TYPE_TASK, change_summary(p, p["pending"]), desc, me, epic,
+                                       points=points[p["code"]]))
         jira.link(LINK_RELATES, p["key"], key)
         write_box_key(tasks_path, {b["id"] for b in p["pending"]}, key)
         for b in p["pending"]:
