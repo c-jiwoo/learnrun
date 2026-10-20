@@ -40,7 +40,7 @@
 
 ## 6. 구간 판정 (FR-014·FR-018)
 
-- **Decision**: 구간 안 매초를 006 `RunSample`로 판정한다. 판정 함수(`SegmentJudge`)는 006에 묶이지 않게 007 domain 타입 `PaceSecond`(시각·페이스)를 입력으로 받고, `finalize`가 `RunSample`을 `PaceSecond`로 바꿔 넘긴다. 분모는 그 구간의 이동 초, 분자는 페이스가 목표 범위 안인 초(회복은 4절 조건). 페이스는 006 실시간 페이스(Doppler 5초 평균)와 같은 값을 쓴다. 아래 사유가 걸친 초는 분모·분자에서 빼고(일시정지 동안은 이동 시간이 멈추므로 원래 분모에 없다), 남은 판정 초가 구간 이동 초의 50%(`minJudgedRatio`, 초안) 미만이면 구간 전체를 판정 제외한다. `UNFINISHED`는 시간과 관계없이 제외한다.
+- **Decision**: 구간 안 매초를 006 `RunSample`로 판정한다. 판정 함수(`SegmentJudge`)는 006에 묶이지 않게 007 domain 타입 `PaceSecond`(시각·페이스)를 입력으로 받고, `finalize`가 `RunSample`을 `PaceSecond`로 바꿔 넘긴다. 분모는 그 구간의 이동 초, 분자는 페이스가 목표 범위 안인 초(회복은 4절 조건). 페이스는 006 실시간 페이스(Doppler 5초 평균)와 같은 값을 쓴다. 아래 사유가 걸친 초는 분모·분자에서 빼고(일시정지·`APP_GAP` 동안은 이동 시간이 멈추므로 원래 분모에 없다. 판정 초 = 이동 초 − `SIGNAL_LOST` − `STOPPED_EXCLUDED`), 남은 판정 초가 구간 이동 초의 50%(`minJudgedRatio`, 초안) 미만이면 구간 전체를 판정 제외한다. `UNFINISHED`는 시간과 관계없이 제외하고, 이동 초가 0인 구간도 제외한다. 페이스 값이 없는 초는 빠른 구간에서는 미달, 회복 구간에서는 달성(멈춤·걷기)으로 센다.
 
   | 사유 코드 | 조건 |
   | --- | --- |
@@ -50,7 +50,7 @@
   | `APP_GAP` | 006 앱 종료 공백 |
   | `UNFINISHED` | 종료 시 진행 중이던 구간 |
 
-  구간 전체를 제외할 때 `excludedReason`에는 걸친 사유 중 `PAUSED`, `SIGNAL_LOST`, `STOPPED_EXCLUDED`, `APP_GAP`, `UNFINISHED` 순서의 첫 번째를 남긴다. 일부 시간만 빼고 판정한 구간은 `excluded=false`이고 사유를 남기지 않는다. 001 계약 1.1.0 코드 목록과 같다.
+  구간 전체를 제외할 때 `excludedReason`에는 실제로 제외를 일으킨 사유를 남긴다. `UNFINISHED` 구간은 항상 `UNFINISHED`, 이동 초 0은 `PAUSED`·`APP_GAP` 중, 판정 초 부족은 `SIGNAL_LOST`·`STOPPED_EXCLUDED` 중에서 고르고, 여러 개면 `PAUSED`, `SIGNAL_LOST`, `STOPPED_EXCLUDED`, `APP_GAP`, `UNFINISHED` 순서의 첫 번째를 쓴다. 일부 시간만 빼고 판정한 구간은 `excluded=false`이고 사유를 남기지 않는다. 001 계약 1.1.0 코드 목록과 같다.
 - **Rationale**: FR-018(spec Clarifications 2026-10-20)이 제외 사유 시간만 빼고 남은 시간으로 판정하게 한다. 1초만 걸쳐도 구간 전체를 빼면 신호등 몇 번에 빠른 구간 절반이 빠져 통과 판정이 사라진다. spec 예시(느리게 30초 + 범위 안 30초 = 50%)를 그대로 재현하려면 가속 초반을 따로 빼지 않는다.
 - **Alternatives considered**: GAP 1분 페이스(009 방식)는 1분 구간에 한 값밖에 안 나와 쓸 수 없다. 1초라도 걸치면 구간 전체를 빼는 방식은 실제 도로에서 판정 불가가 너무 잦아 버렸다. 판정 시간 하한 없이 남은 시간으로만 판정하는 방식은 몇 초만 남은 구간이 평균을 흔들어 50% 하한을 둔다.
 
@@ -94,15 +94,15 @@
 | `interval.pre_fast` / `interval.pre_run` | 10초 뒤 빠르게 달려요 / 10초 뒤 달려요 | 빠른 구간 10초 전 |
 | `interval.pre_recovery` / `interval.pre_walk` | 10초 뒤 천천히 가요 / 10초 뒤 걸어요 | 회복 구간 10초 전 |
 | `interval.pre_cooldown` | 10초 뒤 쿨다운이에요 | 쿨다운 10초 전 |
-| `interval.fast` / `interval.run` | 빠르게, 1분 / 달리기, 1분 | 빠른 구간 시작 |
-| `interval.recovery` / `interval.walk` | 천천히 2분, 걸어도 괜찮아요 / 걷기, 2분 | 회복 구간 시작 |
+| `interval.fast` / `interval.run` | 빠르게 1분 달려요 / 1분 달려요 | 빠른 구간 시작 |
+| `interval.recovery` / `interval.walk` | 천천히 2분, 걸어도 괜찮아요 / 2분 걸어요 | 회복 구간 시작 |
 | `interval.cooldown` | 쿨다운 3분, 편하게 가요 | 쿨다운 시작 |
 | `interval.done` | 인터벌을 마쳤어요 | 쿨다운 끝 |
 | `interval.adjust_easier` | 다음 빠른 구간은 조금 편하게 가요 | 피로 조정 |
 | `interval.switch_recovery` | 회복 구간으로 바꿀게요, 천천히 가요 | 과강도 전환 |
 | `interval.suggest_finish` | 오늘은 여기까지 해도 괜찮아요 | 조정 2회 초과 |
 
-회복 구간 시작 문구는 001 코치 규칙(한 발화 한 문장)에 맞춰 "천천히 2분, 걸어도 괜찮아요" 한 문장으로 쓴다(spec US2-3). 길이는 006과 같이 TTS 실측 3초 검사를 거친다.
+빠른 구간·걷기·달리기 시작 문구는 001 코치 규칙(해요체)에 맞춰 "빠르게 1분 달려요"처럼 동사로 끝낸다("빠르게, 1분"은 해요체 검사에 걸린다). 회복 구간 시작 문구는 001 코치 규칙(한 발화 한 문장)에 맞춰 "천천히 2분, 걸어도 괜찮아요" 한 문장으로 쓴다(spec US2-3). 길이는 006과 같이 TTS 실측 3초 검사를 거친다.
 
 페이스 안내(006)는 빠른 구간에서만 켠다(`FAST`, `IN_RANGE`). 처음 1km·흔들림 안내는 인터벌 전체에서 끈다. 006에는 느림 음성 문구가 없으므로 회복·워밍업·쿨다운에서 느리다는 안내가 나올 경로가 없다(SC-004).
 
