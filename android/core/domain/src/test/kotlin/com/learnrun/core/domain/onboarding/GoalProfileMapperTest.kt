@@ -72,4 +72,30 @@ class GoalProfileMapperTest {
 
         assertEquals(Patch.Keep, result.currentWeightKg)
     }
+
+    @Test
+    fun `WEIGHT는 목표 체중·기간 중 있는 값만 goal에 담는다`() {
+        assertEquals(
+            patch(Axis.WEIGHT, null, Goal(Axis.WEIGHT, targetWeightKg = 65.0)),
+            GoalProfileMapper.toPatch(Axis.WEIGHT, GoalInput(targetWeightKg = 65.0)),
+        )
+        assertEquals(
+            patch(Axis.WEIGHT, null, Goal(Axis.WEIGHT, periodWeeks = 8)),
+            GoalProfileMapper.toPatch(Axis.WEIGHT, GoalInput(periodWeeks = 8)),
+        )
+        assertEquals(
+            patch(Axis.WEIGHT, null, Goal(Axis.WEIGHT, targetWeightKg = 65.0, periodWeeks = 8)),
+            GoalProfileMapper.toPatch(Axis.WEIGHT, GoalInput(targetWeightKg = 65.0, periodWeeks = 8)),
+        )
+    }
+
+    @Test
+    fun `WEIGHT 목표 체중과 기간을 모두 비우면 goal은 null이다`() {
+        assertEquals(patch(Axis.WEIGHT, null, null), GoalProfileMapper.toPatch(Axis.WEIGHT, GoalInput()))
+    }
+
+    @Test
+    fun `WEIGHT에서도 현재 체중은 patch하지 않는다`() {
+        assertEquals(Patch.Keep, GoalProfileMapper.toPatch(Axis.WEIGHT, GoalInput(targetWeightKg = 65.0)).currentWeightKg)
+    }
 }
