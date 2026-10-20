@@ -105,7 +105,7 @@ Epic: S15P31E104-136
 
 ### Tests for User Story 3
 
-- [ ] T026 [P] [US3] `IntervalResultSection` Compose UI 테스트: 빠른 6·회복 6 막대 순서, 빠른 평균·회복 평균(참고)·통과, `excluded` 구간 "판정 제외"와 평균 제외, 워치 기록은 막대 옆 심박 비율·보충 중이면 "심박 채우는 중", `passed=null` 안내 문구, 조정 구간 표시, 점수·별 없음 (android/feature/interval/src/androidTest/kotlin/com/learnrun/feature/interval/result/IntervalResultSectionTest.kt)
+- [x] T026 [P] [US3] `IntervalResultSection` Compose UI 테스트: 빠른 6·회복 6 막대 순서, 빠른 평균·회복 평균(참고)·통과, `excluded` 구간 "판정 제외"와 평균 제외, 워치 기록은 막대 옆 심박 비율·보충 중이면 "심박 채우는 중", `passed=null` 안내 문구, 조정 구간 표시, 점수·별 없음 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/result/IntervalResultSectionTest.kt)
 - [ ] T027 [P] [US3] `IntervalHeartRateRecalculator` 테스트: 심박 일부 null 샘플에 보충 심박 주입 시 해당 구간 `inHeartRateRangeRatio`만 갱신, `inRangeTimeRatio`·평균·`completed`·`passed` 불변, tracking 갱신 1건 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/IntervalHeartRateRecalculatorTest.kt)
 
 ### Implementation for User Story 3
