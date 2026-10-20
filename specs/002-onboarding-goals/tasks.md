@@ -55,7 +55,7 @@ Epic: S15P31E104-111
 - [x] T019 [P] `GET/PUT /me/onboarding` 계약 테스트를 쓴다: 미시작 기본값, `baseRevision` 409, 같은 `mutationId` 재사용, 단계 감소·완료 후 변경 409 (server/src/test/java/com/learnrun/onboarding/OnboardingControllerContractTest.java)
 - [x] T020 서버 `OnboardingProgressEntity`·`Repository`를 만든다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressEntity.java, server/src/main/java/com/learnrun/onboarding/OnboardingProgressRepository.java, OnboardingStep·RunAnswerChoice·ReminderOutcome enum)
 - [x] T021 `OnboardingProgressService`와 `OnboardingController`(`GET/PUT /me/onboarding`, revision·멱등·단계 감소 금지)를 구현한다. 완료 조건 검사는 US3에서 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java, server/src/main/java/com/learnrun/onboarding/OnboardingController.java)
-- [ ] T022 `OnboardingNavGraph`에 `onboarding/{resume}` 진입, 단계별 destination 자리, `lastSavedStep` 다음 단계로 보내는 라우팅, 알림 단계 composable slot(`reminderContent`) 파라미터를 만들고 001 `LearnRunNavHost.kt`에 graph를 등록한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T022 `OnboardingNavGraph`(`onboardingGraph`)에 `onboarding` graph와 `onboarding/resume` 진입, 단계별 destination 자리, `lastSavedStep` 다음 단계로 보내는 라우팅(`OnboardingResumeViewModel`), 알림 단계 composable slot(`reminderContent`)·완료 콜백(`onCompleted`) 파라미터를 만든다. 001 `LearnRunNavHost.kt`에 graph를 등록하는 일은 001 T154로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingResumeViewModel.kt)
 
 **Checkpoint**: 진행 상태 저장·복원·동기화가 동작하고 각 단계 화면을 붙일 수 있다
 
