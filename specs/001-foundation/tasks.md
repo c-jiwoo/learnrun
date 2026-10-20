@@ -288,7 +288,7 @@ Epic: S15P31E104-82
 - [x] T129 [P] [US6] `HIGH_HEART_RATE` fixture의 voice log가 안전 문구만 쓰고 질환명·원인 단정이 없는지 검사하는 테스트를 쓴다 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/CoachSafetyPhraseTest.kt)
 - [x] T130 [P] [US6] 서버 코치 규칙 로더 테스트를 쓴다: resource의 version·hash가 `shared/coach/coach-rules.json`과 같고, 파일이 없거나 형식이 틀리면 기동 실패 (server/src/test/kotlin/com/learnrun/shared/coach/CoachRulesTest.kt)
 - [x] T131 [US6] 서버가 같은 규칙 파일을 resource로 읽고 version·hash를 노출하는 로더를 만든다(010 AI 출력 검사에서 사용) (server/build.gradle.kts, server/src/main/kotlin/com/learnrun/shared/coach/CoachRules.kt)
-- [ ] T150 서버 코치 규칙 로더 `CoachRules`와 테스트를 Java로 옮긴다 (T130·T131 변경) (server/src/main/java/com/learnrun/shared/coach/, server/src/test/java/com/learnrun/shared/coach/) (S15P31E104-108)
+- [x] T150 서버 코치 규칙 로더 `CoachRules`와 테스트를 Java로 옮긴다 (T130·T131 변경) (server/src/main/java/com/learnrun/shared/coach/, server/src/test/java/com/learnrun/shared/coach/) (S15P31E104-108)
 
 **Checkpoint**: 006·008·010·012가 `PhraseRegistry`에 문구를 등록하면 CI에서 자동 검사되고, 010은 서버 로더로 같은 규칙을 쓴다.
 
