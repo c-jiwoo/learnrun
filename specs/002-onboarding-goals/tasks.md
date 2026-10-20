@@ -98,7 +98,7 @@ Epic: S15P31E104-111
 - [x] T033 [P] [US2] `DefaultRecommender` 축 추천(NEW·PAST → DURATION, CURRENT → DISTANCE) 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommenderTest.kt)
 - [x] T034 [P] [US2] `goalInputCases`를 읽는 `GoalInputValidator` 표 기반 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidatorTest.kt)
 - [x] T035 [P] [US2] `GoalProfileMapper` 테스트를 쓴다: research R4 표의 DURATION·DISTANCE·RECORD, RECORD 목표 기록을 비우면 `goal={RECORD, distanceMeters, targetTimeMs=null}`이고 위반 없음(FR-005, 001 계약 1.1.0), DURATION·DISTANCE 값을 비우면 `goal=null`, 축을 바꾸면 이전 축 전용 값 제거 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapperTest.kt)
-- [ ] T036 [P] [US2] 같은 표를 읽는 서버 `GoalInputPolicy` 테스트와, `PATCH /me/profile`·`PUT /me/onboarding`이 위반 시 422와 `details.code`·`details.field`를 주는지 Testcontainers 테스트를 쓴다 (server/src/test/java/com/learnrun/onboarding/GoalInputPolicyTest.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyIntegrationTest.java)
+- [x] T036 [P] [US2] 공용 표(`shared/onboarding/goal-input-cases.json`)를 읽는 서버 `GoalInputPolicy` 테스트와, 앱 `goalInputCases`와 공용 표가 같은지 보는 테스트를 쓴다. `PATCH /me/profile` 422 통합 테스트는 001 연결 뒤 T093에서 한다 (server/src/test/java/com/learnrun/onboarding/GoalInputPolicyTest.java, android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalInputCasesParityTest.kt, shared/onboarding/goal-input-cases.json)
 - [ ] T037 [P] [US2] 목표 화면 Compose UI test를 쓴다: 경험별 미리 선택, 프리셋 선택, 오류 안내 후 저장 안 됨, 비운 값 저장, RECORD 목표 기록 비워 저장, 설정 "목표·주간 빈도"에서 같은 축·값 표시(AS6) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/GoalScreenTest.kt)
 
 ### Implementation for User Story 2
@@ -111,6 +111,7 @@ Epic: S15P31E104-111
 - [ ] T043 [US2] 서버 `GoalInputPolicy`를 구현하고 001 profile 서비스의 `PATCH /me/profile`와 `PUT /me/onboarding` 저장 전에 호출한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
 - [ ] T044 [US2] 설정 "목표·주간 빈도"의 읽기 전용 화면을 만들어 저장한 축·값을 보여 준다(AS6). 편집은 스토리 5에서 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
 - [ ] T045 [US2] `settings/goal` route를 `LearnRunNavHost.kt`에 등록하고 001 설정 화면 "목표·달리기" 그룹의 "목표·주간 빈도" 항목을 연결한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
+- [ ] T093 [US2] 001 `ProfileService`가 `PATCH /me/profile` 저장 전에 목표 검사를 부를 수 있게 되면(001 변경 task) `GoalInputPolicy`를 연결하고, 위반 시 422와 `details.code`·`details.field`를 주는지 통합 테스트를 쓴다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyIntegrationTest.java)
 
 **Checkpoint**: 세 가지 축의 목표가 범위 검사를 거쳐 저장되고 설정에서 같은 값이 보인다
 
