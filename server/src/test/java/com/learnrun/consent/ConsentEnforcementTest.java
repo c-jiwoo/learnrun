@@ -344,7 +344,7 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
         runId);
   }
 
-  // Kotlin single처럼 원소가 정확히 하나가 아니면 실패한다.
+  // 원소가 정확히 하나가 아니면 실패한다.
   private static <T> T single(List<T> items) {
     if (items.size() != 1) {
       throw new IllegalArgumentException("원소가 " + items.size() + "개다");

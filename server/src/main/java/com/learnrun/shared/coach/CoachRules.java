@@ -27,7 +27,7 @@ public class CoachRules {
   private static final String DEFAULT_LOCATION = "classpath:" + RESOURCE_PATH;
 
   // Android CoachRulesParser처럼 모르는 필드·빠진 필드·타입이 다른 값을 거절한다.
-  // Kotlin 모듈이 하던 non-null 검사는 creator 속성 누락·null 거절로 대신한다.
+  // 필드가 빠지거나 null이면 creator 속성 검사로 거절한다.
   private static final JsonMapper MAPPER =
       JsonMapper.builder()
           .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
