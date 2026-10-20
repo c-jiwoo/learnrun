@@ -6,7 +6,6 @@ import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.port.ProfileRepository
-import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.stage.LadderRules
 import dagger.Binds
@@ -29,11 +28,10 @@ object AssessmentDataModule {
         outbox: OutboxWriter,
         clock: Clock,
         ids: IdGenerator,
-        runs: RunRepository,
         stages: StageRepository,
         profiles: ProfileRepository,
         ladderRules: Optional<LadderRules>,
-    ): AssessmentRepositoryImpl = AssessmentRepositoryImpl(databases, outbox, clock, ids, runs, stages, profiles, ladderRules.orElse(null))
+    ): AssessmentRepositoryImpl = AssessmentRepositoryImpl(databases, outbox, clock, ids, stages, profiles, ladderRules.orElse(null))
 }
 
 @Module
