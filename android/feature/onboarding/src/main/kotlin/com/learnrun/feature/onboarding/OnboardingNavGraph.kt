@@ -15,6 +15,7 @@ import androidx.navigation.compose.navigation
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.feature.onboarding.experience.ExperienceRoute
 import com.learnrun.feature.onboarding.experience.RunAnswerRoute
+import com.learnrun.feature.onboarding.goal.GoalRoute
 
 /** 온보딩 route. 앱 NavHost는 [GRAPH]로 들어오고, 그 안에서 [RESUME]이 이어 갈 단계로 보낸다. */
 object OnboardingRoutes {
@@ -38,7 +39,7 @@ object OnboardingTestTags {
  * 온보딩 graph(contracts/android-interfaces.md 내비게이션 계약). feature 모듈끼리 참조하지 않으므로 012 알림 안내는
  * [reminderContent] slot으로 받고, 완료 뒤 다음 화면(001 권한 → 배터리 → 005)은 [onCompleted]로 앱에 맡긴다.
  * 앱 `LearnRunNavHost.kt`에 등록하는 일은 001 T154다.
- * 경험·맞춤 질문(US1)은 실제 화면이고, 목표(US2)·주간 빈도·알림(US3)은 각 Story가 자리 표시를 바꾼다.
+ * 경험·맞춤 질문(US1)·목표(US2)는 실제 화면이고, 주간 빈도·알림(US3)은 US3가 자리 표시를 바꾼다.
  */
 fun NavGraphBuilder.onboardingGraph(
     navController: NavController,
@@ -68,6 +69,13 @@ fun NavGraphBuilder.onboardingGraph(
 
                     OnboardingStep.RUN_ANSWER -> {
                         RunAnswerRoute(hiltViewModel(), onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.GOAL)) })
+                    }
+
+                    OnboardingStep.GOAL -> {
+                        GoalRoute(
+                            hiltViewModel(),
+                            onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.WEEKLY_FREQUENCY)) },
+                        )
                     }
 
                     // 결과 저장(ENABLED·SKIPPED)과 완료는 US3 T051에서 붙인다.
