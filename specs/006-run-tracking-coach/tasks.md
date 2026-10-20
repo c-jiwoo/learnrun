@@ -162,7 +162,7 @@ Epic: S15P31E104-134
 
 ### Tests for User Story 4
 
-- [ ] T066 [P] [US4] `MetronomeTarget` 테스트: 첫 측정 + 최근 5회 같은 출처·`cadenceValid=true` 기록의 중앙값의 중앙값, 기록 없음 170, 출처 다른 기록만 170, 120~220 자르기 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/MetronomeTargetTest.kt)
+- [x] T066 [P] [US4] `MetronomeTarget` 테스트: 첫 측정 + 최근 5회 같은 출처·`cadenceValid=true` 기록의 중앙값의 중앙값, 기록 없음 170, 출처 다른 기록만 170, 120~220 자르기 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/MetronomeTargetTest.kt)
 - [ ] T067 [P] [US4] 메트로놈 테스트: 170SPM 비트 간격 352.9ms를 프레임 단위로 계산해 1시간 누적 드리프트 0, `requestOn` 결과 `TurnedOn`/`AlreadyOn`/`SuggestedOnly`(사용자가 끈 경우), TTS 시작·끝에 gain 0.3↔1.0 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/MetronomePlayerTest.kt)
 
 ### Implementation for User Story 4
