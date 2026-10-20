@@ -2,6 +2,7 @@ package com.learnrun.core.domain.coach
 
 import com.learnrun.core.domain.assessment.AssessmentPhrases
 import com.learnrun.core.domain.port.PhraseRegistry
+import com.learnrun.core.domain.tracking.TrackingPhrases
 
 /*
  * 코치 문구 등록 방법 (checkCoachPhrases가 읽는 곳)
@@ -15,6 +16,7 @@ object CoachPhraseSources {
     val ALL: List<PhraseSource> =
         listOf(
             AssessmentPhrases,
+            TrackingPhrases,
         )
 
     fun registry(sources: List<PhraseSource> = ALL): PhraseRegistry =
