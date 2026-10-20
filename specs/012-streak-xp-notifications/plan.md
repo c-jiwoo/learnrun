@@ -10,7 +10,7 @@ XP, 연속 기록, 하루 한 번 알림을 각각 다른 위치에서 계산한
 
 ## Technical Context
 
-**Language/Version**: 001과 같다. 앱 Kotlin + Jetpack Compose, 서버 Kotlin + Spring Boot 3.5.x.
+**Language/Version**: 001과 같다. 앱 Kotlin + Jetpack Compose, 서버 Java 21 + Spring Boot 3.5.x.
 
 **Primary Dependencies**: 001 스택에 더해 앱은 `AlarmManager`, `NotificationManagerCompat`, BroadcastReceiver(부팅·시간대·시각 변경·정확한 알람 권한 변경), Firebase Cloud Messaging Android SDK를 쓴다. 서버는 Firebase Admin SDK(HTTP v1)로 data message를 보낸다. 알림 문구는 001 `CoachPhraseRuleChecker`로 빌드 때 검사한다.
 
@@ -90,14 +90,14 @@ android/
     ├── onboarding/RunReminderPrompt.kt + ViewModel   # 화면·save·POST_NOTIFICATIONS 요청. 002 온보딩 마지막 단계가 넣는다
     ├── XpEarnedBadge.kt                    # 009 결과 화면
     └── EngagementSummaryHeader.kt          # 011 상단
-server/src/main/kotlin/com/learnrun/engagement/
+server/src/main/java/com/learnrun/engagement/
 ├── xp/          # XpAwardService(run·측정 반영 트랜잭션 hook), XpRuleTable
 ├── streak/      # StreakWeekMergeService, 검증
 ├── notification/# NotificationSettingsController·Service(profile 알림 필드 동시 갱신)
 ├── push/        # PushDeviceController, FcmSender, 삭제 시 정리
 └── api/         # /me/engagement 조회
 server/src/main/resources/db/migration/V012_1__engagement.sql
-server/src/test/kotlin/com/learnrun/engagement/
+server/src/test/java/com/learnrun/engagement/
 ```
 
 **Structure Decision**: 규칙 세 개(`XpRules`, `StreakCalculator`, `ReminderPlanner`)는 `core/domain`의 순수 함수다. XP 표는 `shared/engagement/xp-rules.json` 하나를 앱·서버가 같이 읽고 fixture 계약 테스트로 결과 일치를 확인한다(001의 coach-rules와 같은 방식). 서버는 Android 모듈을 가져오지 않는다. 서버 없이(fakeDebug) XP·연속 기록·알림 예약·발송까지 모두 개발할 수 있고, 서버 XP 확정·기기 간 복원·FCM data message·계정 삭제 정리만 실제 서버가 필요하다.

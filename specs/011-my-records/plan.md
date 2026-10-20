@@ -12,7 +12,7 @@
 
 ## Technical Context
 
-**Language/Version**: 001 plan을 따른다. Kotlin 2.2.20, JDK 21, Spring Boot 3.5.x, PostgreSQL 16.
+**Language/Version**: 001 plan을 따른다. 앱 Kotlin 2.2.20, 서버 Java 21 + Spring Boot 3.5.x, PostgreSQL 16.
 
 **Primary Dependencies**: 001의 Compose·Hilt·Room·WorkManager·Retrofit 스택에 더해 Paging 3(`androidx.paging`, `room-paging`)를 쓴다. 정확한 버전은 구현 때 `gradle/libs.versions.toml`에 고정한다. 그래프는 외부 차트 라이브러리 없이 011이 `core/designsystem/chart`에 만드는 Compose Canvas `LineChart`·`BarChart` 기본형을 쓰고, 009가 이를 재사용·확장한다(research §14). 서버는 001 스택에 Spring `@Scheduled` job만 더한다.
 
@@ -102,7 +102,7 @@ android/
     ├── test/                               # ViewModel·use case 단위 테스트
     └── androidTest/                        # Compose UI·Room 집계 테스트
 server/src/
-├── main/kotlin/com/learnrun/
+├── main/java/com/learnrun/
 │   ├── weight/                             # /me/weights API
 │   ├── milestone/                          # /me/distance-milestones API
 │   └── training/                           # 수집 job·purge job·가명 대응표
@@ -110,7 +110,7 @@ server/src/
 │   ├── V011_1__weight_records.sql
 │   ├── V011_2__distance_milestones.sql
 │   └── V011_3__training_schemas.sql        # training, training_link schema·role
-└── test/kotlin/com/learnrun/{weight,milestone,training}/
+└── test/java/com/learnrun/{weight,milestone,training}/
 ```
 
 **Structure Decision**: 화면은 `feature/records`, 순수 규칙과 port는 `core/domain/records`, Room·동기화 구현은 `core/data/records`에 둔다. 009·012·013은 `core/domain/records`의 port만 의존하고 `feature/records`를 가져오지 않는다. 004 주간 완료 수, 009 기록 카드·체감 강도 수정, 010 피드백, 012 보상은 각 spec의 port를 읽는다([contracts/android-records.md](contracts/android-records.md)의 의존 표). 학습용 기록은 서버 `training` package만 쓰고 앱 코드에는 해당 모델이 없다.

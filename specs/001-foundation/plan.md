@@ -8,13 +8,13 @@
 
 001은 FOUNDATION plan이다. 계정·권한·동의와 공통 데이터의 저장·동기화·검증 방식을 여기서 확정하고, 002~012 plan은 이 결정을 참조한다. 013·014도 같은 엔티티 계약을 쓴다. 후속 plan은 자기 기능의 규칙만 더하며 공통 기술 선택이나 모델을 다시 정의하지 않는다. 사용자 결정에 따라 001~012의 12개 plan을 한 MR로 제출한다.
 
-휴대폰은 Kotlin + Jetpack Compose, Galaxy Watch는 Kotlin + Compose for Wear OS로 만든다. 순수 Kotlin 모델·규칙과 repository 인터페이스를 공유하고 Room을 앱 조회의 기준으로 삼는다. Kotlin Spring Boot + PostgreSQL 서버는 Google 인증, 동의 검증, 다중 기기 복원, 외부 LLM 전송을 맡는다. 기록은 시작할 때 UUID를 발급하고 outbox로 재전송한다. 시작 조건과 확정 결과는 현재 프로필이 바뀌어도 유지한다.
+휴대폰은 Kotlin + Jetpack Compose, Galaxy Watch는 Kotlin + Compose for Wear OS로 만든다. 순수 Kotlin 모델·규칙과 repository 인터페이스를 공유하고 Room을 앱 조회의 기준으로 삼는다. Java Spring Boot + PostgreSQL 서버는 Google 인증, 동의 검증, 다중 기기 복원, 외부 LLM 전송을 맡는다. 기록은 시작할 때 UUID를 발급하고 outbox로 재전송한다. 시작 조건과 확정 결과는 현재 프로필이 바뀌어도 유지한다.
 
 ## Technical Context
 
-**Language/Version**: Kotlin 2.2.20, JDK 21 toolchain, 서버 JVM target 21, Android JVM target 17과 core library desugaring. Spring Boot 3.5.x(초기 3.5.16), PostgreSQL 16 유지보수 패치. Kotlin·Compose compiler 버전을 맞추고 구현 시 version catalog와 lockfile에 고정한다.
+**Language/Version**: Android는 Kotlin 2.2.20, 서버는 Java 21(2026-10-20 Kotlin에서 변경, research 2절). JDK 21 toolchain, 서버 Java release 21, Android JVM target 17과 core library desugaring. Spring Boot 3.5.x(초기 3.5.16), PostgreSQL 16 유지보수 패치. Kotlin·Compose compiler 버전을 맞추고 구현 시 version catalog와 lockfile에 고정한다.
 
-**Primary Dependencies**: Jetpack Compose, Compose for Wear OS, Hilt, Coroutines/Flow, Room, WorkManager, Retrofit + OkHttp + kotlinx.serialization, Credential Manager, Wear Data Layer, Health Connect. 서버는 Spring MVC·Security·Data JPA, Jackson Kotlin, Flyway. GMS는 서버 `FeedbackProvider` port 뒤에서 010이 연결한다. FCM은 012의 알림 전송 수단이다.
+**Primary Dependencies**: Jetpack Compose, Compose for Wear OS, Hilt, Coroutines/Flow, Room, WorkManager, Retrofit + OkHttp + kotlinx.serialization, Credential Manager, Wear Data Layer, Health Connect. 서버는 Spring MVC·Security·Data JPA, Jackson, Lombok, Flyway. 서버 DTO·값 객체는 Java `record`, JPA 엔티티·서비스의 반복 코드는 Lombok이고 코드 스타일 검사는 Spotless(google-java-format)다. GMS는 서버 `FeedbackProvider` port 뒤에서 010이 연결한다. FCM은 012의 알림 전송 수단이다.
 
 **Storage**: 휴대폰·워치 Room, 서버 PostgreSQL 16. 사용자별 로컬 저장소와 outbox를 분리한다. 토큰은 Android Keystore로 보호하고 DB·로그에 평문으로 남기지 않는다. 서버에는 refresh JWT 해시와 session 상태를 보관한다. 표·관계·필드 소유권은 [data-model.md](data-model.md)에 둔다.
 
@@ -99,7 +99,7 @@ server/
 ├── gradlew / gradlew.bat / build.gradle.kts
 ├── compose.yaml                 # PostgreSQL 개발 환경
 └── src/
-    ├── main/kotlin/com/learnrun/
+    ├── main/java/com/learnrun/
     │   ├── auth/ profile/ consent/ run/ stage/
     │   ├── feedback/            # port와 GMS adapter
     │   └── shared/              # 오류·시각·계약 버전

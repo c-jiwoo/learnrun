@@ -16,7 +16,7 @@
 
 ## Technical Context
 
-**Language/Version**: 001과 같다(Kotlin 2.2.20, JDK 21, Spring Boot 3.5.x).
+**Language/Version**: 001과 같다(앱 Kotlin 2.2.20, 서버 Java 21, Spring Boot 3.5.x).
 
 **Primary Dependencies**: 001 공통 스택. 추가 라이브러리는 없다. 시간·요일 선택은 Material3 `TimePicker`, 숫자 입력은 Compose 기본 컴포넌트를 쓴다.
 
@@ -100,13 +100,13 @@ android/
 └── core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/
     └── OnboardingFixtures.kt              # 단계별 중단·축별 입력 표본
 server/
-├── src/main/kotlin/com/learnrun/onboarding/
-│   ├── OnboardingController.kt            # GET/PUT /me/onboarding
-│   ├── OnboardingProgressService.kt
-│   ├── GoalInputPolicy.kt                 # profile·예약 저장 전 범위 검사(profile·stage 서비스가 호출)
-│   └── OnboardingProgressEntity.kt / Repository.kt
+├── src/main/java/com/learnrun/onboarding/
+│   ├── OnboardingController.java            # GET/PUT /me/onboarding
+│   ├── OnboardingProgressService.java
+│   ├── GoalInputPolicy.java                 # profile·예약 저장 전 범위 검사(profile·stage 서비스가 호출)
+│   └── OnboardingProgressEntity.java / Repository.java
 ├── src/main/resources/db/migration/V002_1__onboarding_progress.sql
-└── src/test/kotlin/com/learnrun/onboarding/
+└── src/test/java/com/learnrun/onboarding/
 ```
 
 **Structure Decision**: 화면과 ViewModel은 `feature/onboarding`에만 두고, 범위 검사·추천·예약 분기는 `core/domain/onboarding`의 순수 함수로 둬 서버 구현과 같은 표 기반 fixture로 검증한다. 프로필·예약 저장은 001 `ProfileRepository.patch`·`reserveChange`·`cancelChange`를 쓰되, 여러 표를 함께 쓰는 트랜잭션은 `core/data`의 `OnboardingRepositoryImpl`·`GoalSettingsRepositoryImpl` 안에서만 연다. feature 모듈은 `OnboardingRepository`·`GoalSettingsRepository` port만 호출한다. 온보딩 화면에서 `feature/engagement`·`feature/records`·`feature/watch`를 직접 import하지 않는다. 체중은 011 `WeightRecordRepository`, Health Connect 체중은 013 `HealthWeightReader` port를 `core/domain`에서 쓰고, 012 알림 안내는 `app` 모듈이 `OnboardingNavGraph`의 slot에 `RunReminderPrompt`를 넘겨 넣는다. 사용 계약은 [contracts/android-interfaces.md](contracts/android-interfaces.md)에 적는다. 온보딩 완료 후 권한 설명(001) → 배터리 안내(001) → 005 측정 모드 시작 화면으로 이동하는 것은 `LearnRunNavHost.kt`가 `OnboardingCompleted` 이벤트를 받아 처리한다.

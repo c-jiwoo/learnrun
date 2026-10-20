@@ -12,9 +12,9 @@ Health Connect SDK 자체는 API 26부터지만 실제 이용은 API 28 이상�
 
 ## 2. 서버와 DB
 
-- **Decision**: 사용자 확정대로 Kotlin Spring Boot 3.x + PostgreSQL 16. 기본은 Boot 3.5.16, JDK 21, MVC·JPA·Flyway다. Kotlin plugin·stdlib·reflect는 2.2.20으로 맞추고 PostgreSQL 16.x 보안 패치를 반영한다.
-- **Rationale**: 계정·동의·기록 저장에 트랜잭션과 유일성 제약이 필요하다. 단일 앱을 도메인 package로 나누면 충분하다. [Boot 3.5 요구사항](https://docs.spring.io/spring-boot/3.5/system-requirements.html), [Kotlin 지원](https://docs.spring.io/spring-boot/3.5/reference/features/kotlin.html)에 맞춰 BOM 정렬과 JUnit5를 쓴다.
-- **Alternatives considered**: Boot 4는 사용자 지정 3.x 범위 밖이다. WebFlux·microservice·MongoDB는 초기 규모에서 복잡도가 더 크다. 서버는 Jackson Kotlin, 앱은 kotlinx.serialization을 사용하되 wire 계약을 동일하게 검사한다.
+- **Decision**: 사용자 확정대로 Java Spring Boot 3.x + PostgreSQL 16. 기본은 Boot 3.5.16, Java 21, MVC·JPA·Flyway다. 처음에는 Kotlin Spring Boot로 정하고 001을 Kotlin으로 구현했으나, 2026-10-20 사용자 결정으로 서버만 Java로 바꾸고 이미 머지한 001 서버 코드와 테스트를 Java로 다시 작성한다(tasks.md T144~T151). Android는 Kotlin 그대로다. DTO·값 객체는 Java `record`, JPA 엔티티·서비스의 반복 코드는 Lombok(`@Getter`, `@RequiredArgsConstructor` 등)을 쓰고, 서버 코드 스타일 검사는 ktlint 대신 Spotless(google-java-format)다. 빌드 스크립트는 `build.gradle.kts`(Gradle Kotlin DSL)를 유지한다. Kotlin `suspend` port는 Java 일반 메서드(동기)로 바꾼다. PostgreSQL 16.x 보안 패치를 반영한다.
+- **Rationale**: 계정·동의·기록 저장에 트랜잭션과 유일성 제약이 필요하다. 단일 앱을 도메인 package로 나누면 충분하다. [Boot 3.5 요구사항](https://docs.spring.io/spring-boot/3.5/system-requirements.html), BOM 정렬과 JUnit5를 쓴다.
+- **Alternatives considered**: Boot 4는 사용자 지정 3.x 범위 밖이다. WebFlux·microservice·MongoDB는 초기 규모에서 복잡도가 더 크다. 서버는 Jackson, 앱은 kotlinx.serialization을 사용하되 wire 계약을 동일하게 검사한다. 서버를 Kotlin으로 두는 안은 처음 선택이었지만 2026-10-20 Java로 바꿨다. 한 서버에 Kotlin과 Java를 섞는 안은 빌드·스타일 도구가 둘이 되고 002~014 서버 코드의 기준이 흐려져 제외했다.
 
 ## 3. 앱 구조와 서버 없는 개발
 
@@ -85,7 +85,7 @@ WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한�
 
 - **Decision**: 사용자 결정(2026-10-20)대로 CI/CD는 Jenkins(EC2)에서 하고 GitLab CI(`.gitlab-ci.yml`)는 쓰지 않는다.
   - 모듈별 변경 감지: 바뀐 경로로 `android/`·`server/`를 나눠 바뀐 쪽만 돈다. `shared/`(코치 규칙 원본)는 phone·watch·server가 함께 쓰므로 바뀌면 둘 다 돈다.
-  - MR 생성·갱신: 바뀐 모듈의 lint·ktlint·자동 테스트(Android `checkCoachPhrases`·앱 빌드 포함, 서버 Testcontainers 포함).
+  - MR 생성·갱신: 바뀐 모듈의 정적 검사·자동 테스트(Android lint·ktlint·`checkCoachPhrases`·앱 빌드, 서버 Spotless·Testcontainers 포함).
   - `dev` 머지: 바뀐 모듈을 빌드하고 서버는 EC2 개발 서버에 배포, 앱은 APK를 Jenkins artifact로 보관한다. 스토어·테스터 배포 채널은 쓰지 않는다.
   - 결과 표시: Jenkins가 GitLab commit status(이름 `jenkins/build` 고정)로 MR에 결과를 남기고, GitLab 프로젝트를 "파이프라인 성공 시에만 머지"로 바꿔 실패한 MR을 막는다. GitLab은 외부 status로 만든 파이프라인도 이 설정에 쓰지만 status가 아직 없으면 머지를 막지 못하므로, Jenkins는 webhook을 받는 즉시 `pending`부터 올린다. 성공·실패와 `dev` 빌드·배포 결과는 Mattermost 채널로 알린다. 배포가 실패하면 이전 버전을 그대로 둔다.
 - **Rationale**: 팀 서버(EC2)에 Jenkins·Mattermost 알림·모듈별 배포를 한곳에 모은다. 프로젝트에 GitLab runner가 없어 GitLab CI는 job이 시작되지 못하고 `stuck_or_timeout_failure`로 실패만 쌓였다.

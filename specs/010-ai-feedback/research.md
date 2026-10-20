@@ -1,6 +1,6 @@
 # 010 기술 결정
 
-기준일: 2026-10-19. 001 research의 공통 결정(서버 전용 GMS 호출, `FeedbackProvider` port, 동의 이력 모델, outbox 동기화)은 다시 정하지 않고 010에 필요한 부분만 정한다. 001 계약 1.1.0은 `FeedbackProvider` port 선언만 두고, 시그니처(`suspend generate(ProviderRequest): ProviderOutcome`)는 010 [contracts/feedback-provider.md](contracts/feedback-provider.md)를 따른다. 구현·fake·`ConsentGate`·설정 키 `feedback.provider`는 010이 만든다.
+기준일: 2026-10-19. 001 research의 공통 결정(서버 전용 GMS 호출, `FeedbackProvider` port, 동의 이력 모델, outbox 동기화)은 다시 정하지 않고 010에 필요한 부분만 정한다. 001 계약 1.1.0은 `FeedbackProvider` port 선언만 두고, 시그니처(`ProviderOutcome generate(ProviderRequest request)`, 동기 호출)는 010 [contracts/feedback-provider.md](contracts/feedback-provider.md)를 따른다. 구현·fake·`ConsentGate`·설정 키 `feedback.provider`는 010이 만든다.
 
 ## R1. 요청 시점과 트리거
 

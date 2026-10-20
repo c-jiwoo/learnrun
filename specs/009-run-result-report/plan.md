@@ -12,7 +12,7 @@
 
 ## Technical Context
 
-**Language/Version**: 001 [plan.md](../001-foundation/plan.md)를 따른다(Kotlin 2.2.20, Compose, minSdk 28, Spring Boot 3.5 + PostgreSQL 16).
+**Language/Version**: 001 [plan.md](../001-foundation/plan.md)를 따른다(앱 Kotlin 2.2.20, Compose, minSdk 28, 서버 Java 21 + Spring Boot 3.5 + PostgreSQL 16).
 
 **Primary Dependencies**: 001 공통 스택. 추가: Compose `GraphicsLayer`(카드 Bitmap), AndroidX Activity `PickVisualMedia`(사진 선택), `FileProvider`(공유). 서버는 DEM 조회에 `mil.nga:tiff`(GeoTIFF 읽기)를 쓴다. 차트·지도는 외부 라이브러리 없이 Compose Canvas로 만든다([research.md](research.md) 4·5절).
 
@@ -99,9 +99,9 @@ android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/report/
 └── ReportGoldenSamples.kt           # 손계산 표본 10개
 android/benchmark/src/main/kotlin/com/learnrun/benchmark/
 └── ReportBenchmark.kt               # 결과 표시 3초·그래프 드래그 프레임(Macrobenchmark)
-server/src/main/kotlin/com/learnrun/
+server/src/main/java/com/learnrun/
 ├── elevation/                       # DEM 타일 로더·조회 API
-└── run/report/ReportConsistencyValidator.kt
+└── run/report/ReportConsistencyValidator.java
 shared/rules/report-rules.json
 ```
 

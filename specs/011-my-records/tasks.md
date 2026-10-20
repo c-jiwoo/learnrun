@@ -19,7 +19,7 @@
 - Room·동기화 구현: `android/core/data/src/main/kotlin/com/learnrun/core/data/records/`, 테스트는 `android/core/data/src/test/kotlin/com/learnrun/core/data/records/`
 - fixture: `android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/records/`
 - 화면: `android/feature/records/src/main/kotlin/com/learnrun/feature/records/`, Compose UI 테스트는 `android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/`
-- 서버: `server/src/main/kotlin/com/learnrun/{weight,milestone,training}/`, migration은 `server/src/main/resources/db/migration/`, 테스트는 `server/src/test/kotlin/com/learnrun/{weight,milestone,training}/`
+- 서버: `server/src/main/java/com/learnrun/{weight,milestone,training}/`, migration은 `server/src/main/resources/db/migration/`, 테스트는 `server/src/test/java/com/learnrun/{weight,milestone,training}/`
 - 그래프: 011이 Foundational에서 만드는 `android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/`의 `LineChart`·`BarChart` 기본형. 009는 이것을 재사용·확장하고 `SyncedMetricCharts`는 009가 만든다
 
 ---
@@ -31,7 +31,7 @@
 - [ ] T001 `feature/records` 모듈을 만들고 Compose·Hilt·Paging 의존성과 `settings.gradle.kts` include를 추가한다 (android/feature/records/build.gradle.kts, android/settings.gradle.kts)
 - [ ] T002 [P] Paging 3(`androidx.paging`, `room-paging`) 버전을 카탈로그에 고정하고 `core/data`에 의존성을 추가한다 (android/gradle/libs.versions.toml, android/core/data/build.gradle.kts)
 - [ ] T003 [P] `RecordsDestinations`에 `records/list`, `records/detail/{runId}`, `records/growth`, `records/album/{yyyy-MM}`, `records/weight` 경로를 만들고 001 하단 탭 records에 연결한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/navigation/RecordsDestinations.kt)
-- [ ] T004 [P] 서버 `training` 패키지의 설정 클래스를 만들고 `@Scheduled`를 켠다. `weight`·`milestone` 패키지는 각 phase에서 만든다 (server/src/main/kotlin/com/learnrun/training/TrainingConfig.kt)
+- [ ] T004 [P] 서버 `training` 패키지의 설정 클래스를 만들고 `@Scheduled`를 켠다. `weight`·`milestone` 패키지는 각 phase에서 만든다 (server/src/main/java/com/learnrun/training/TrainingConfig.java)
 
 ---
 
@@ -149,7 +149,7 @@
 - [ ] T049 [P] [US4] `ComparisonPhraseFormatter`·후보 선택 단위 테스트: `PHRASE_EIFFEL`, `PHRASE_HALF`, `PHRASE_TABLE_20`, `FALLBACK_NEAREST`, `ROTATE`(주입 Random 고정, 후보 1개면 유지), `ZERO`(빈 목록) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/ComparisonPhraseFormatterTest.kt)
 - [ ] T050 [P] [US4] `MilestoneDetector` 단위 테스트: before < target ≤ after인 대상만, 한 run이 여러 대상을 넘는 경우, 이미 있는 대상 제외 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/MilestoneDetectorTest.kt)
 - [ ] T051 [P] [US4] 이정표 Room 테스트: `SUM_ALL`(측정 포함 15km, id당 1회), `MILESTONE_ONCE`(markCelebrated null→값 1회), `MILESTONE_ORIGIN`(`RunCompleted` origin `LOCAL_FINISH`·`WATCH_TRANSFER`만 생성), `MILESTONE_RESTORE`(`SYNC_RESTORE`·cursor run에서 생성 0건), `OTHER_USER`(다른 userId run이 섞여도 누적 합·이정표·비교 문구에 들어가지 않음, FR-020), 재전송 중복 0건 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/DistanceMilestoneRepositoryTest.kt)
-- [ ] T052 [P] [US4] 서버 계약 테스트(Testcontainers): `API_MILESTONE_RACE`(먼저 도착한 행 유지, DUPLICATE), `API_MILESTONE_CELEBRATE`(첫 값 유지), `API_MILESTONE_RUN_MISSING`(422 RUN_NOT_SYNCED), `API_RESTORE`(cursor 없이 전체 후 증분), 다른 사용자의 run·이정표는 조회·생성·축하 표시 불가 (server/src/test/kotlin/com/learnrun/milestone/DistanceMilestoneApiTest.kt)
+- [ ] T052 [P] [US4] 서버 계약 테스트(Testcontainers): `API_MILESTONE_RACE`(먼저 도착한 행 유지, DUPLICATE), `API_MILESTONE_CELEBRATE`(첫 값 유지), `API_MILESTONE_RUN_MISSING`(422 RUN_NOT_SYNCED), `API_RESTORE`(cursor 없이 전체 후 증분), 다른 사용자의 run·이정표는 조회·생성·축하 표시 불가 (server/src/test/java/com/learnrun/milestone/DistanceMilestoneApiTest.java)
 
 ### Implementation for User Story 4
 
@@ -160,7 +160,7 @@
 - [ ] T057 [US4] `DistanceMilestoneRepository`를 구현한다. `observeForRun`, `markCelebrated`(outbox 추가), `observeCumulative`(현재 userId의 완료 run 거리 합, id당 1회), `phrasesFor` (android/core/data/src/main/kotlin/com/learnrun/core/data/records/DistanceMilestoneRepositoryImpl.kt)
 - [ ] T058 [US4] `RunCompletedSubscriber`에 이정표 처리를 붙인다. 001 계약 1.1.0 `RunCompleted(runId, origin)`의 origin이 `LOCAL_FINISH`·`WATCH_TRANSFER`일 때만 그 run을 뺀 누적(before)과 포함한 누적(after)으로 `MilestoneDetector`를 호출해 이정표 행과 outbox를 한 트랜잭션으로 만든다. `SYNC_RESTORE`면 만들지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/MilestoneOnRunCompleted.kt, RunCompletedSubscriber.kt)
 - [ ] T059 [P] [US4] 서버 migration을 만든다(`(user_id, target_key)` unique, `run_id` FK, changeSeq) (server/src/main/resources/db/migration/V011_2__distance_milestones.sql)
-- [ ] T060 [US4] 서버 이정표 API를 구현한다. `GET /me/distance-milestones`(cursor), `POST /me/distance-milestones:sync`(mutationId 멱등, CREATE first-wins·DUPLICATE, MARK_CELEBRATED 첫 값 유지, 없는 run은 422 RUN_NOT_SYNCED) (server/src/main/kotlin/com/learnrun/milestone/DistanceMilestoneController.kt, DistanceMilestoneService.kt)
+- [ ] T060 [US4] 서버 이정표 API를 구현한다. `GET /me/distance-milestones`(cursor), `POST /me/distance-milestones:sync`(mutationId 멱등, CREATE first-wins·DUPLICATE, MARK_CELEBRATED 첫 값 유지, 없는 run은 422 RUN_NOT_SYNCED) (server/src/main/java/com/learnrun/milestone/DistanceMilestoneController.java, DistanceMilestoneService.java)
 - [ ] T061 [US4] `RecordsSyncAdapter`에 이정표 outbox push와 cursor pull을 추가한다. 001 동기화 worker에 등록한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsSyncAdapter.kt)
 - [ ] T062 [US4] 상단 누적 거리 카드를 만든다. 문구 1~2개, 카드를 누르거나 화면을 새로 열면 다른 대상, 0km면 "첫 달리기를 하면 비교가 시작돼요" (android/feature/records/src/main/kotlin/com/learnrun/feature/records/distance/CumulativeDistanceCard.kt)
 
@@ -200,7 +200,7 @@
 
 - [ ] T069 [P] [US6] `WeightPaceNoticeRule` 단위 테스트: `WEIGHT_TOO_FAST`, `WEIGHT_INSUFFICIENT`(한 주 값 없음, 0·이월 값으로 채우지 않음) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/WeightPaceNoticeRuleTest.kt)
 - [ ] T070 [P] [US6] 주간 칼로리 Room 테스트: `KCAL_WEEK`(830kcal), `KCAL_MISSING`(제외 1개), 기본 체중 사용 표시, `KCAL_FROZEN`(프로필 체중 변경 뒤 합 불변) (android/core/data/src/test/kotlin/com/learnrun/core/data/records/WeeklyCaloriesDaoTest.kt)
-- [ ] T071 [P] [US6] 서버 계약 테스트(Testcontainers): `API_WEIGHT_DUP`, `API_WEIGHT_HC_DUP`, `API_WEIGHT_RANGE`(항목별 422, 나머지 APPLIED), cursor 복원 (server/src/test/kotlin/com/learnrun/weight/WeightApiTest.kt)
+- [ ] T071 [P] [US6] 서버 계약 테스트(Testcontainers): `API_WEIGHT_DUP`, `API_WEIGHT_HC_DUP`, `API_WEIGHT_RANGE`(항목별 422, 나머지 APPLIED), cursor 복원 (server/src/test/java/com/learnrun/weight/WeightApiTest.java)
 - [ ] T072 [P] [US6] Compose UI 테스트: `WEIGHT_MIXED`(점별 출처), `WEIGHT_EMPTY`, `WEIGHT_COLLAPSED`, 감량 안내 같은 주 재진입 시 다시 안 뜸, 직접 입력 dialog 검증 메시지 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/WeightScreenTest.kt)
 
 ### Implementation for User Story 6
@@ -209,7 +209,7 @@
 - [ ] T074 [US6] `weight_pace_notices` entity·DAO·Room migration을 만든다. 주당 1행, 동기화하지 않음 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/WeightPaceNoticeEntity.kt)
 - [ ] T075 [US6] `RecordsSyncAdapter`에 체중 outbox push와 cursor pull을 추가한다. Foundational 뒤 쌓인 체중 outbox도 이때부터 올라간다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsSyncAdapter.kt)
 - [ ] T076 [P] [US6] 서버 migration을 만든다(`(user_id, source, external_record_id)` unique, 30~200 check) (server/src/main/resources/db/migration/V011_1__weight_records.sql)
-- [ ] T077 [US6] 서버 체중 API를 구현한다. `GET /me/weights`(cursor), `POST /me/weights:sync`(mutationId 멱등, HC 중복 DUPLICATE, 범위 밖 항목 REJECTED 422, 미래 시각 거절) (server/src/main/kotlin/com/learnrun/weight/WeightController.kt, WeightService.kt)
+- [ ] T077 [US6] 서버 체중 API를 구현한다. `GET /me/weights`(cursor), `POST /me/weights:sync`(mutationId 멱등, HC 중복 DUPLICATE, 범위 밖 항목 REJECTED 422, 미래 시각 거절) (server/src/main/java/com/learnrun/weight/WeightController.java, WeightService.java)
 - [ ] T078 [US6] 주간 칼로리 query와 `WeeklySummary` 칼로리 필드를 채운다. `belongingWeek = 이번 주`의 저장 `caloriesKcal` 합, null 개수, `weightSource = DEFAULT` 여부. 다시 계산하지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt)
 - [ ] T079 [US6] `observeWeightTrend`를 구현한다. 일별 대표값, 주간 비교 상태, 이번 주 안내 표시 여부, 현재 축이 WEIGHT가 아니면 접힘 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
 - [ ] T080 [US6] 칼로리·체중 화면·ViewModel을 만든다. 주간 칼로리("추정", 제외 N개, 기본 체중 사용), 체중 `LineChart`(출처별 marker), 감량 안내를 그 주 한 번 보여 주고 `weight_pace_notices`에 기록, 비교 부족·빈 안내. 의료·영양 진단 표현과 식단·섭취 입력은 두지 않는다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weight/WeightScreen.kt, WeightViewModel.kt)
@@ -227,23 +227,23 @@
 
 ### Tests for User Story 7
 
-- [ ] T082 [P] [US7] 수집 테스트: 001 `RunAreaApplied` 이벤트 발행으로 시작해 `TR_CONSENTED`, `TR_NOT_CONSENTED`(AI 피드백만 동의), `TR_BEFORE_CONSENT`, `TR_VERSION_CHANGED`, `TR_RESEND_SUPPLEMENT`(같은 run 1개, 영역별 `supplementedAt`, 없는 값 null) (server/src/test/kotlin/com/learnrun/training/TrainingCollectionTest.kt)
-- [ ] T083 [P] [US7] 개인정보 테스트: `TR_FIELDS`(userId·runId·닉네임·좌표·연락처·사진·절대 날짜 열과 JSON key 없음), 학습 파이프라인 role로 `training_link` 조회 불가·`training` 쓰기 불가 (server/src/test/kotlin/com/learnrun/training/TrainingPrivacyTest.kt)
-- [ ] T084 [P] [US7] 다음 달리기 연결 테스트: `TR_NEXT_LINK`(추천 응답과 실제 다음 선택 분리, 연결 불가면 null), `TR_NEXT_ORDER`(수신 순서가 아니라 시작 시각순) (server/src/test/kotlin/com/learnrun/training/TrainingNextRunLinkTest.kt)
-- [ ] T085 [P] [US7] 삭제 테스트: 001 `ConsentWithdrawn`·`AccountDeletionRequested` 이벤트 발행으로 시작해 `TR_WITHDRAW`(purge 뒤 기록·링크 0건), `TR_WITHDRAW_LATE`, `TR_RECONSENT`(새 pseudonymKey, 소급 없음), `TR_EXPIRE`(보충해도 만료 연장 없음, 앞 기록 nextRun 제거), `TR_ACCOUNT_DELETE`(더 이른 기한), 개별 원본 삭제는 학습용 기록 유지 (server/src/test/kotlin/com/learnrun/training/TrainingPurgeTest.kt)
-- [ ] T086 [P] [US7] `TR_FIELD_MAP` 항목별 매핑 테스트: FR-029 항목마다 출처 값이 학습용 기록 필드로 그대로 들어가는지 검사한다. 005 체크인(`start.checkIn`의 pain·painAreas·fatigue → `startConditions.checkIn`), 006 GAP(`tracking.gapSplits`·`gapSource` → `outcome.gapSplitPaces`), 006 날씨(`tracking.weather` → `environment.weather`, 시각 제외), 006 음성 기록(`voiceLogs.phraseKey` → `signals.voice`, 문장 원문 제외), 008 피로(`fatigueSignals`·`fatigueEvaluation` → `signals.fatigue`), 009 추천·응답(→ `recommendation`), 케이던스 요약. 출처 값이 없으면 null이고 0·실패·통증 없음으로 바꾸지 않는다 (server/src/test/kotlin/com/learnrun/training/TrainingRecordMapperTest.kt)
+- [ ] T082 [P] [US7] 수집 테스트: 001 `RunAreaApplied` 이벤트 발행으로 시작해 `TR_CONSENTED`, `TR_NOT_CONSENTED`(AI 피드백만 동의), `TR_BEFORE_CONSENT`, `TR_VERSION_CHANGED`, `TR_RESEND_SUPPLEMENT`(같은 run 1개, 영역별 `supplementedAt`, 없는 값 null) (server/src/test/java/com/learnrun/training/TrainingCollectionTest.java)
+- [ ] T083 [P] [US7] 개인정보 테스트: `TR_FIELDS`(userId·runId·닉네임·좌표·연락처·사진·절대 날짜 열과 JSON key 없음), 학습 파이프라인 role로 `training_link` 조회 불가·`training` 쓰기 불가 (server/src/test/java/com/learnrun/training/TrainingPrivacyTest.java)
+- [ ] T084 [P] [US7] 다음 달리기 연결 테스트: `TR_NEXT_LINK`(추천 응답과 실제 다음 선택 분리, 연결 불가면 null), `TR_NEXT_ORDER`(수신 순서가 아니라 시작 시각순) (server/src/test/java/com/learnrun/training/TrainingNextRunLinkTest.java)
+- [ ] T085 [P] [US7] 삭제 테스트: 001 `ConsentWithdrawn`·`AccountDeletionRequested` 이벤트 발행으로 시작해 `TR_WITHDRAW`(purge 뒤 기록·링크 0건), `TR_WITHDRAW_LATE`, `TR_RECONSENT`(새 pseudonymKey, 소급 없음), `TR_EXPIRE`(보충해도 만료 연장 없음, 앞 기록 nextRun 제거), `TR_ACCOUNT_DELETE`(더 이른 기한), 개별 원본 삭제는 학습용 기록 유지 (server/src/test/java/com/learnrun/training/TrainingPurgeTest.java)
+- [ ] T086 [P] [US7] `TR_FIELD_MAP` 항목별 매핑 테스트: FR-029 항목마다 출처 값이 학습용 기록 필드로 그대로 들어가는지 검사한다. 005 체크인(`start.checkIn`의 pain·painAreas·fatigue → `startConditions.checkIn`), 006 GAP(`tracking.gapSplits`·`gapSource` → `outcome.gapSplitPaces`), 006 날씨(`tracking.weather` → `environment.weather`, 시각 제외), 006 음성 기록(`voiceLogs.phraseKey` → `signals.voice`, 문장 원문 제외), 008 피로(`fatigueSignals`·`fatigueEvaluation` → `signals.fatigue`), 009 추천·응답(→ `recommendation`), 케이던스 요약. 출처 값이 없으면 null이고 0·실패·통증 없음으로 바꾸지 않는다 (server/src/test/java/com/learnrun/training/TrainingRecordMapperTest.java)
 
 ### Implementation for User Story 7
 
 - [ ] T087 [US7] `training`·`training_link` schema와 role(앱 API role은 두 schema 쓰기, 학습 파이프라인 role은 `training` 읽기만), `training.training_records`, `training_link.pseudonym_links`·`pseudonym_run_links`·`training_jobs` 표를 만든다 (server/src/main/resources/db/migration/V011_3__training_schemas.sql)
-- [ ] T088 [US7] 학습용 기록·가명 링크·작업 영속 계층을 만든다. 금지 필드는 entity·DTO에 열 자체가 없다 (server/src/main/kotlin/com/learnrun/training/TrainingRecordRepository.kt, PseudonymLinkRepository.kt, TrainingJobRepository.kt)
-- [ ] T089 [P] [US7] `TrainingEligibilityPolicy`를 구현한다. run `start.trainingConsentId`의 동의가 지금 GRANTED(현재 문구 버전, 재동의 필요 아님), `startedAt ≥ agreedAt`, 계정 ACTIVE, 링크가 없거나 `revokedAt = null` (server/src/main/kotlin/com/learnrun/training/TrainingEligibilityPolicy.kt)
-- [ ] T090 [P] [US7] `TrainingRecordMapper`를 구현한다. FR-029 항목을 `startConditions`·`outcome`·`signals`·`recommendation`·`environment` JSONB로 나누고, 출처는 001 run의 start(005 체크인 포함)·tracking(006 GAP·날씨·음성 기록, 008 피로 신호·`fatigueEvaluation`)·report(009 추천 응답)·judgement 영역을 읽기만 한다. 날짜 대신 `sequenceIndex`·`dayOfWeek`·`startHourLocal`·`daysSincePrevious`, 음성은 `phraseKey`만, 심박은 요약만 담고 없는 값은 null로 둔다 (server/src/main/kotlin/com/learnrun/training/TrainingRecordMapper.kt)
-- [ ] T091 [US7] `TrainingJobEnqueuer`를 만든다. 001 계약 1.1.0 서버가 run 영역(start·tracking·report·judgement) 반영 커밋 뒤 발행하는 `RunAreaApplied(userId, runId, section, revision)` `ApplicationEvent`를 `@TransactionalEventListener(phase = AFTER_COMMIT)`로 받아 새 트랜잭션에서 `training_jobs`에 runId를 넣는다. 같은 run의 대기 작업이 있으면 하나로 합친다 (server/src/main/kotlin/com/learnrun/training/TrainingJobEnqueuer.kt)
-- [ ] T092 [US7] 1분 간격 `TrainingCollectorWorker`를 구현한다. 수집 조건을 다시 확인하고, (사용자, 학습 동의)마다 무작위 pseudonymKey, run마다 무작위 sourceRefKey를 만들어 upsert하며 영역별 `supplementedAt`을 남기고 `expiresAt = createdAt + 2년`은 바꾸지 않는다 (server/src/main/kotlin/com/learnrun/training/TrainingCollectorWorker.kt)
-- [ ] T093 [US7] `NextRunLinker`를 구현한다. 같은 pseudonymKey 안에서 `runStartedAt` 순으로 `sequenceIndex`와 앞 기록의 `nextRun`(종류·현재·선택 단계·목표·결과)을 다시 계산하고, 다른 pseudonymKey와는 잇지 않는다 (server/src/main/kotlin/com/learnrun/training/NextRunLinker.kt)
-- [ ] T094 [US7] `TrainingConsentListener`를 만든다. 001 계약 1.1.0 서버의 `ConsentWithdrawn`(kind가 개인화 학습일 때만)·`AccountDeletionRequested` `ApplicationEvent`를 `@TransactionalEventListener(phase = AFTER_COMMIT)`로 받아, 철회는 링크 `revokedAt`·`purgeDueAt = withdrawnAt + 24h`, 계정 삭제는 `purgeDueAt = min(기존, 001 purgeAt)`로 둔다. 이벤트 처리 전에도 T089가 매번 동의·계정 상태를 다시 보므로 생성·보충은 철회 커밋 즉시 막힌다 (server/src/main/kotlin/com/learnrun/training/TrainingConsentListener.kt)
-- [ ] T095 [US7] 1시간 간격 `TrainingPurgeJob`을 구현한다. `purgeDueAt`이 지난 링크의 학습용 기록·run 링크·대응표 삭제, 2년 만료 기록 삭제와 앞 기록 `nextRun` 제거 (server/src/main/kotlin/com/learnrun/training/TrainingPurgeJob.kt)
+- [ ] T088 [US7] 학습용 기록·가명 링크·작업 영속 계층을 만든다. 금지 필드는 entity·DTO에 열 자체가 없다 (server/src/main/java/com/learnrun/training/TrainingRecordRepository.java, PseudonymLinkRepository.java, TrainingJobRepository.java)
+- [ ] T089 [P] [US7] `TrainingEligibilityPolicy`를 구현한다. run `start.trainingConsentId`의 동의가 지금 GRANTED(현재 문구 버전, 재동의 필요 아님), `startedAt ≥ agreedAt`, 계정 ACTIVE, 링크가 없거나 `revokedAt = null` (server/src/main/java/com/learnrun/training/TrainingEligibilityPolicy.java)
+- [ ] T090 [P] [US7] `TrainingRecordMapper`를 구현한다. FR-029 항목을 `startConditions`·`outcome`·`signals`·`recommendation`·`environment` JSONB로 나누고, 출처는 001 run의 start(005 체크인 포함)·tracking(006 GAP·날씨·음성 기록, 008 피로 신호·`fatigueEvaluation`)·report(009 추천 응답)·judgement 영역을 읽기만 한다. 날짜 대신 `sequenceIndex`·`dayOfWeek`·`startHourLocal`·`daysSincePrevious`, 음성은 `phraseKey`만, 심박은 요약만 담고 없는 값은 null로 둔다 (server/src/main/java/com/learnrun/training/TrainingRecordMapper.java)
+- [ ] T091 [US7] `TrainingJobEnqueuer`를 만든다. 001 계약 1.1.0 서버가 run 영역(start·tracking·report·judgement) 반영 커밋 뒤 발행하는 `RunAreaApplied(userId, runId, section, revision)` `ApplicationEvent`를 `@TransactionalEventListener(phase = AFTER_COMMIT)`로 받아 새 트랜잭션에서 `training_jobs`에 runId를 넣는다. 같은 run의 대기 작업이 있으면 하나로 합친다 (server/src/main/java/com/learnrun/training/TrainingJobEnqueuer.java)
+- [ ] T092 [US7] 1분 간격 `TrainingCollectorWorker`를 구현한다. 수집 조건을 다시 확인하고, (사용자, 학습 동의)마다 무작위 pseudonymKey, run마다 무작위 sourceRefKey를 만들어 upsert하며 영역별 `supplementedAt`을 남기고 `expiresAt = createdAt + 2년`은 바꾸지 않는다 (server/src/main/java/com/learnrun/training/TrainingCollectorWorker.java)
+- [ ] T093 [US7] `NextRunLinker`를 구현한다. 같은 pseudonymKey 안에서 `runStartedAt` 순으로 `sequenceIndex`와 앞 기록의 `nextRun`(종류·현재·선택 단계·목표·결과)을 다시 계산하고, 다른 pseudonymKey와는 잇지 않는다 (server/src/main/java/com/learnrun/training/NextRunLinker.java)
+- [ ] T094 [US7] `TrainingConsentListener`를 만든다. 001 계약 1.1.0 서버의 `ConsentWithdrawn`(kind가 개인화 학습일 때만)·`AccountDeletionRequested` `ApplicationEvent`를 `@TransactionalEventListener(phase = AFTER_COMMIT)`로 받아, 철회는 링크 `revokedAt`·`purgeDueAt = withdrawnAt + 24h`, 계정 삭제는 `purgeDueAt = min(기존, 001 purgeAt)`로 둔다. 이벤트 처리 전에도 T089가 매번 동의·계정 상태를 다시 보므로 생성·보충은 철회 커밋 즉시 막힌다 (server/src/main/java/com/learnrun/training/TrainingConsentListener.java)
+- [ ] T095 [US7] 1시간 간격 `TrainingPurgeJob`을 구현한다. `purgeDueAt`이 지난 링크의 학습용 기록·run 링크·대응표 삭제, 2년 만료 기록 삭제와 앞 기록 `nextRun` 제거 (server/src/main/java/com/learnrun/training/TrainingPurgeJob.java)
 
 **Checkpoint**: 서버 학습용 기록 수집·삭제가 독립적으로 동작한다. 앱 코드에는 학습용 모델이 없다.
 

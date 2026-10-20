@@ -17,7 +17,7 @@
   - domain test: `android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/`
   - data: `android/core/data/src/main/kotlin/com/learnrun/core/data/stage/`
   - feature: `android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/`
-  - server: `server/src/main/kotlin/com/learnrun/stage/`
+  - server: `server/src/main/java/com/learnrun/stage/`
 
 ---
 
@@ -26,7 +26,7 @@
 **Purpose**: 004 기능 모듈과 서버 패키지 자리를 만든다. 저장소 전체 초기화는 001이 끝냈다는 전제다.
 
 - [ ] T001 `android/feature/stage` 모듈을 만들고 `android/settings.gradle.kts`에 등록한다. `core:domain`·`core:data`·`core:designsystem` 의존성과 Compose·Hilt 설정을 001 convention plugin으로 붙인다. 다른 feature 모듈에는 의존하지 않는다 (android/feature/stage/build.gradle.kts, android/settings.gradle.kts)
-- [ ] T002 [P] 서버 `stage` 패키지 뼈대(`ladder`, `weekly`, `rule`)와 테스트 패키지를 만든다 (server/src/main/kotlin/com/learnrun/stage/, server/src/test/kotlin/com/learnrun/stage/)
+- [ ] T002 [P] 서버 `stage` 패키지 뼈대(`ladder`, `weekly`, `rule`)와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/stage/, server/src/test/java/com/learnrun/stage/)
 - [ ] T003 [P] phone·서버 공용 golden case 파일과 JSON 스키마 주석(케이스 id, 입력 이벤트, 기대 결과, 근거 FR)을 만든다 (shared/stage/stage-rule-cases.json)
 
 ---
@@ -207,13 +207,13 @@
 
 **Purpose**: 사다리·주간 안내 복원 endpoint 4개와 서버 측 규칙 검증(research §11, contracts/stage-api.yaml)
 
-- [ ] T076 [P] 서버 규칙이 같은 golden case 파일로 phone과 같은 결과를 내는지 검사하는 테스트를 쓴다 (server/src/test/kotlin/com/learnrun/stage/rule/StageRuleGoldenCaseTest.kt)
-- [ ] T077 [P] 계약 테스트: 응답이 `stage-api.yaml`과 일치하는지 검사한다 (server/src/test/kotlin/com/learnrun/stage/StageApiContractTest.kt)
-- [ ] T078 [P] Testcontainers 테스트: 사다리 같은 id·같은 내용 → DUPLICATE, 다른 내용 → CONFLICT, 교체 `firstStageNumber ≠ 직전 current + 1` → 422 `STAGE_RULE_VIOLATION`, guide runId 집합 두 번 → 합집합, 서버에 없는 run → `REJECTED(RUN_NOT_SYNCED)` (server/src/test/kotlin/com/learnrun/stage/StageSyncIntegrationTest.kt)
-- [ ] T079 서버 규칙(시작 번호, `ruleVersion`·`maxStageNumber` 재계산, `promotionApplied` judgement가 같은 사다리·`challengeStageNumber = 이전 current + 1`인지, guide run의 계정·소속 주·인정 여부)을 구현한다 (server/src/main/kotlin/com/learnrun/stage/rule/StageRuleValidator.kt)
-- [ ] T080 `GET /me/stage-ladders`, `POST /me/stage-ladders:sync` controller·service·repository를 구현한다 (server/src/main/kotlin/com/learnrun/stage/ladder/)
-- [ ] T081 `GET /me/weekly-run-guides`, `POST /me/weekly-run-guides:sync`를 구현한다. N·`slotKinds`·`axis`는 먼저 저장된 값을 유지한다 (server/src/main/kotlin/com/learnrun/stage/weekly/)
-- [ ] T082 001 `foundation:sync`·`runs:sync` judgement 처리에 `StageRuleValidator`를 연결해 임의 승급을 422로 거절한다 (server/src/main/kotlin/com/learnrun/stage/rule/StageSyncValidationHook.kt)
+- [ ] T076 [P] 서버 규칙이 같은 golden case 파일로 phone과 같은 결과를 내는지 검사하는 테스트를 쓴다 (server/src/test/java/com/learnrun/stage/rule/StageRuleGoldenCaseTest.java)
+- [ ] T077 [P] 계약 테스트: 응답이 `stage-api.yaml`과 일치하는지 검사한다 (server/src/test/java/com/learnrun/stage/StageApiContractTest.java)
+- [ ] T078 [P] Testcontainers 테스트: 사다리 같은 id·같은 내용 → DUPLICATE, 다른 내용 → CONFLICT, 교체 `firstStageNumber ≠ 직전 current + 1` → 422 `STAGE_RULE_VIOLATION`, guide runId 집합 두 번 → 합집합, 서버에 없는 run → `REJECTED(RUN_NOT_SYNCED)` (server/src/test/java/com/learnrun/stage/StageSyncIntegrationTest.java)
+- [ ] T079 서버 규칙(시작 번호, `ruleVersion`·`maxStageNumber` 재계산, `promotionApplied` judgement가 같은 사다리·`challengeStageNumber = 이전 current + 1`인지, guide run의 계정·소속 주·인정 여부)을 구현한다 (server/src/main/java/com/learnrun/stage/rule/StageRuleValidator.java)
+- [ ] T080 `GET /me/stage-ladders`, `POST /me/stage-ladders:sync` controller·service·repository를 구현한다 (server/src/main/java/com/learnrun/stage/ladder/)
+- [ ] T081 `GET /me/weekly-run-guides`, `POST /me/weekly-run-guides:sync`를 구현한다. N·`slotKinds`·`axis`는 먼저 저장된 값을 유지한다 (server/src/main/java/com/learnrun/stage/weekly/)
+- [ ] T082 001 `foundation:sync`·`runs:sync` judgement 처리에 `StageRuleValidator`를 연결해 임의 승급을 422로 거절한다 (server/src/main/java/com/learnrun/stage/rule/StageSyncValidationHook.java)
 - [ ] T083 Android `StageApi` Retrofit·DTO와 FakeStageApi를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/remote/StageApi.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/FakeStageApi.kt)
 - [ ] T084 001 outbox·sync worker에 사다리 → foundation → runs → weekly guides 순서로 004 항목을 올리고, 로그인 복원 때 사다리·guide를 내려받아 Room에 병합한다. CONFLICT면 서버 값을 받는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/remote/StageSyncHandler.kt)
 
