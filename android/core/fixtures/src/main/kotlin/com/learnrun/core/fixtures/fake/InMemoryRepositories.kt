@@ -22,9 +22,9 @@ class InMemoryRepositories(
     ruleEngine: StageRuleEngine? = null,
 ) : FoundationSeedWriter {
     val run = InMemoryRunRepository(owner, clock, idGenerator)
-    val stage = InMemoryStageRepository(owner, clock, run, ruleEngine)
-    val consent = InMemoryConsentRepository(owner, clock, idGenerator, consentVersions)
     val profile = InMemoryProfileRepository(owner, clock, idGenerator)
+    val stage = InMemoryStageRepository(owner, clock, run, ruleEngine, profile)
+    val consent = InMemoryConsentRepository(owner, clock, idGenerator, consentVersions)
 
     fun asSampleRepositories(): SampleRepositories = SampleRepositories(profile, stage, run, consent, foundation = this)
 

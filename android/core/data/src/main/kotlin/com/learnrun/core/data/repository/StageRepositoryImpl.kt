@@ -5,6 +5,7 @@ import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
@@ -14,8 +15,8 @@ import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.run.SyncState
@@ -25,6 +26,7 @@ import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.port.InitialLadder
 import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.port.StageRuleEngine
@@ -105,10 +107,23 @@ class StageRepositoryImpl(
                         DomainResult.Success(null)
                     }
                 }
-                firstSelection(userId, reservation, choice).flatMap { (state, applied) ->
-                    // 예약 APPLIED·첫 StageState·outbox는 같이 저장하거나 같이 남기지 않는다(T044).
+                if (choice == LadderChoice.KEEP) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "choice")
+                val frequency =
+                    db
+                        .userProfileDao()
+                        .get(userId.toString())
+                        ?.toDomain()
+                        ?.weeklyFrequency
+                        ?: return@transact validationFailure(ValidationCodes.REQUIRED, "weeklyFrequency")
+                if (frequency !in UserProfile.WEEKLY_FREQUENCY) {
+                    return@transact validationFailure(ValidationCodes.OUT_OF_RANGE, "weeklyFrequency")
+                }
+                firstSelection(userId, reservation, choice, frequency).flatMap { (state, applied, initial) ->
+                    // 사다리·첫 guide·예약 APPLIED·StageState·outbox를 한 트랜잭션에 저장한다.
                     db.stageDao().upsertReservations(listOf(applied.toEntity()))
                     db.stageDao().upsertStage(state.toEntity())
+                    db.stageLadderDao().insert(initial.ladder.toEntity())
+                    db.weeklyRunGuideDao().merge(initial.firstGuide.toEntity())
                     outbox.foundation(db, userId, state.ladderId, stage = state, ladderReservations = listOf(applied))
                     DomainResult.Success(state)
                 }
@@ -200,12 +215,13 @@ class StageRepositoryImpl(
         userId: Id,
         reservation: LadderReservation,
         choice: LadderChoice,
-    ): DomainResult<Pair<StageState, LadderReservation>> {
+        weeklyFrequency: Int,
+    ): DomainResult<Triple<StageState, LadderReservation, InitialLadder>> {
         if (choice == LadderChoice.KEEP) return validationFailure(ValidationCodes.NOT_ALLOWED, "choice")
         val engine = ruleEngine ?: return DomainResult.Failure(DomainError.Unavailable())
-        val now = clock.now()
-        val ladder = engine.createInitialLadder(reservation, choice, clock)
-        val week = RunCalendar.belongingWeekOf(RunCalendar.localDateOf(now, clock.zoneId()))
+        val ladder = engine.createInitialLadder(reservation, choice, weeklyFrequency, clock)
+        val now = ladder.ladder.appliedAt
+        val week = ladder.firstGuide.weekStart
         val state =
             StageState(
                 userId = userId,
@@ -233,7 +249,7 @@ class StageRepositoryImpl(
                 appliedAt = now,
                 appliedWeek = week,
             )
-        return state.validate().flatMap { validState -> applied.validate().map { validState to it } }
+        return state.validate().flatMap { validState -> applied.validate().map { Triple(validState, it, ladder) } }
     }
 
     companion object {

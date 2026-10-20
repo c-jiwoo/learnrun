@@ -8,9 +8,9 @@ import com.learnrun.core.domain.common.isSuccess
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.UserId
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.stage.LadderChoice
@@ -20,6 +20,7 @@ import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.port.StageRuleEngine
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * 순수 단위 테스트용 [StageRepository]. 단계·사다리 계산은 [ruleEngine](004 또는 fake)에 맡긴다.
@@ -38,6 +40,7 @@ class InMemoryStageRepository(
     private val clock: Clock,
     private val runs: InMemoryRunRepository,
     private val ruleEngine: StageRuleEngine? = null,
+    private val profiles: ProfileRepository? = null,
 ) : StageRepository {
     private val state = MutableStateFlow<StageState?>(null)
     private val reservations = MutableStateFlow<List<LadderReservation>>(emptyList())
@@ -103,8 +106,19 @@ class InMemoryStageRepository(
         }
         if (choice == LadderChoice.KEEP) return validationFailure(ValidationCodes.NOT_ALLOWED, "choice")
         val engine = ruleEngine ?: return DomainResult.Failure(DomainError.Unavailable())
-        val ladder = engine.createInitialLadder(reservation, choice, clock)
-        val week = RunCalendar.belongingWeekOf(RunCalendar.localDateOf(now, clock.zoneId()))
+        val frequency =
+            profiles?.observe()?.first()?.weeklyFrequency
+                ?: return validationFailure(ValidationCodes.REQUIRED, "weeklyFrequency")
+        if (frequency !in UserProfile.WEEKLY_FREQUENCY) return validationFailure(ValidationCodes.OUT_OF_RANGE, "weeklyFrequency")
+        val zone = clock.zoneId()
+        val applicationClock =
+            object : Clock {
+                override fun now() = now
+
+                override fun zoneId() = zone
+            }
+        val ladder = engine.createInitialLadder(reservation, choice, frequency, applicationClock)
+        val week = ladder.firstGuide.weekStart
         val newState =
             StageState(
                 userId = owner,
