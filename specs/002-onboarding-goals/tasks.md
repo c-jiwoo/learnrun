@@ -112,6 +112,7 @@ Epic: S15P31E104-111
 - [x] T044 [US2] 설정 "목표·주간 빈도"의 읽기 전용 화면을 만들어 저장한 축·값을 보여 준다(AS6). 편집은 스토리 5에서 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
 - [x] T045 [US2] 001 `LearnRunNavHost.kt`의 설정 항목 분기에 `SettingsItem.GOAL`(001이 만든 "목표·주간 빈도", route `settings/goal`) → `GoalSettingsRoute`를 연결한다. 001 `SettingsScreen.kt`에는 이미 항목이 있어 고치지 않는다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T093 [US2] 001 T156(`PATCH /me/profile` 저장 전 목표 범위 검사 연결)가 들어오면 `GoalInputPolicy` 연결을 확인하고, 위반 시 422와 `details.code`·`details.field`를 주는지 통합 테스트를 쓴다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyIntegrationTest.java)
+- [ ] T094 [US2] 001 `FoundationSyncHook`으로 `POST /me/foundation:sync`에 새로 들어오는 목표 변경 예약(`GOAL` 필드, PENDING)의 새 목표 값을 `GoalInputPolicy`로 검사하고 위반이면 422(`details.code`·`details.field`)로 거절한다. 001 코드는 고치지 않는다(research R8, 003 `MeasurementValidationPolicy`와 같은 방식) (server/src/main/java/com/learnrun/onboarding/GoalChangeRangePolicy.java, server/src/test/java/com/learnrun/onboarding/GoalChangeRangeValidationTest.java)
 
 **Checkpoint**: 세 가지 축의 목표가 범위 검사를 거쳐 저장되고 설정에서 같은 값이 보인다
 
