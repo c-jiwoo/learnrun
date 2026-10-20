@@ -1,3 +1,5 @@
+Epic: S15P31E104-96
+
 # Tasks: 첫 측정과 시작 스테이지
 
 **Input**: `specs/003-first-assessment/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
@@ -16,17 +18,17 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-97)
 
 **Purpose**: 003 기능 모듈과 서버 패키지 생성. 저장소 전체 초기화와 표 생성은 001이 끝낸 상태다(003 migration 없음).
 
-- [ ] T001 `feature/assessment` Android library 모듈을 만들고 `core:domain`·`core:designsystem` 의존성과 Hilt·Compose 플러그인을 설정한다 (android/feature/assessment/build.gradle.kts)
-- [ ] T002 `:feature:assessment`를 settings에 등록하고 `app` 모듈 의존성에 추가한다 (android/settings.gradle.kts, android/app/build.gradle.kts)
-- [ ] T003 [P] 서버 `com.learnrun.assessment` 패키지와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/assessment/, server/src/test/java/com/learnrun/assessment/)
+- [x] T001 `feature/assessment` Android library 모듈을 만들고 `core:domain`·`core:designsystem` 의존성과 Hilt·Compose 플러그인을 설정한다 (android/feature/assessment/build.gradle.kts)
+- [x] T002 `:feature:assessment`를 settings에 등록하고 `app` 모듈 의존성에 추가한다 (android/settings.gradle.kts, android/app/build.gradle.kts)
+- [x] T003 [P] 서버 `com.learnrun.assessment` 패키지와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/assessment/, server/src/test/java/com/learnrun/assessment/)
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-98)
 
 **Purpose**: 모든 Story가 쓰는 초안 값 상수, 값 객체, 저장 port, 004와 나눠 쓰는 `LadderRules` interface, golden fixture 기반, 서버 검증 진입점
 
@@ -48,7 +50,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 첫 달리기로 내 실력을 잰다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 첫 달리기로 내 실력을 잰다 (Priority: P1) 🎯 MVP (S15P31E104-99)
 
 **Goal**: 경험에 맞는 측정 계획(구성·종료 목표·안전 상한·음성 일정)을 만들고, 진행 중 종료를 판정하고, 끝나면 버틴 시간·거리·편한 페이스·예상 기록과 유효성을 결정적으로 계산한다. 목표가 없는 측정 run도 서버가 받는지 확인하고, 첫 유효 측정 전 stage 화면 잠금과 측정 안내 카드·HUD를 제공한다
 
@@ -80,7 +82,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 체감 강도를 말하고 내 스테이지 사다리를 받는다 (Priority: P1)
+## Phase 4: User Story 2 - 체감 강도를 말하고 내 스테이지 사다리를 받는다 (Priority: P1) (S15P31E104-100)
 
 **Goal**: 유효 측정 뒤 체감 강도를 받고 1단계 목표·이유·페이스 범위를 추천하며, "기본으로 시작"/"조금 쉽게" 선택으로 첫 `StageState`를 만든다
 
@@ -110,7 +112,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 측정이 무효면 다시 재고, 나중에 다시 재서 사다리를 새로 짠다 (Priority: P2)
+## Phase 5: User Story 3 - 측정이 무효면 다시 재고, 나중에 다시 재서 사다리를 새로 짠다 (Priority: P2) (S15P31E104-101)
 
 **Goal**: 무효 측정은 이유·해결 방법과 "다시 재기"만 보여 주고 3회 연속이면 사유별 안내를 강조한다. stage가 있으면 "실력 재기"로 재측정하고 "새로 짜기"(예약) 또는 "지금 스테이지 유지"를 고른다. 목표가 바뀌어 예약이 취소되면 다시 고르도록 안내한다
 
@@ -142,7 +144,7 @@
 
 ---
 
-## Phase 6: Polish & Cross-Cutting Concerns
+## Phase 6: Polish & Cross-Cutting Concerns (S15P31E104-102)
 
 **Purpose**: golden 출력의 서버 수용, 다른 spec 연동 확인, 지표 확인
 
