@@ -1,6 +1,7 @@
 package com.learnrun.core.domain.coach
 
 import com.learnrun.core.domain.assessment.AssessmentPhrases
+import com.learnrun.core.domain.interval.IntervalPhrases
 import com.learnrun.core.domain.port.PhraseRegistry
 
 /*
@@ -15,6 +16,7 @@ object CoachPhraseSources {
     val ALL: List<PhraseSource> =
         listOf(
             AssessmentPhrases,
+            IntervalPhrases,
         )
 
     fun registry(sources: List<PhraseSource> = ALL): PhraseRegistry =
