@@ -1,5 +1,6 @@
 package com.learnrun.onboarding;
 
+import com.learnrun.shared.error.BusinessRuleException;
 import com.learnrun.shared.error.ConflictException;
 import com.learnrun.shared.error.ErrorCodes;
 import com.learnrun.shared.error.ValidationException;
@@ -10,6 +11,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>baseRevision이 서버 revision과 다르면 409 REVISION_CONFLICT, 같은 mutationId는 MutationLedger가 처리한다.
  *   <li>lastSavedStep 감소는 409 ONBOARDING_STEP_DECREASED, COMPLETED 이후 변경은 409
  *       ONBOARDING_ALREADY_COMPLETED다.
+ *   <li>runAnswerChoice=UNKNOWN은 프로필 experience=NEW일 때만 받는다(422 RUN_ANSWER_INVALID, research R2).
  *   <li>COMPLETED 저장 때 프로필 필수 값 검사(422 ONBOARDING_INCOMPLETE)는 US3 T054에서 더한다.
  * </ul>
  *
@@ -33,10 +36,12 @@ public class OnboardingProgressService {
   public static final String SCOPE = "onboarding:put";
   public static final String STEP_DECREASED = "ONBOARDING_STEP_DECREASED";
   public static final String ALREADY_COMPLETED = "ONBOARDING_ALREADY_COMPLETED";
+  public static final String RUN_ANSWER_INVALID = "RUN_ANSWER_INVALID";
   private static final int WEEKLY_FREQUENCY_MIN = 2;
   private static final int WEEKLY_FREQUENCY_MAX = 5;
 
   private final OnboardingProgressRepository progresses;
+  private final JdbcTemplate jdbc;
   private final MutationLedger ledger;
   private final Clock clock;
 
@@ -81,6 +86,7 @@ public class OnboardingProgressService {
           "이미 저장한 단계보다 앞 단계로 되돌릴 수 없어요.",
           Map.of("lastSavedStep", String.valueOf(entity.getLastSavedStep())));
     }
+    checkRunAnswer(userId, fields.runAnswerChoice());
     entity.setLastSavedStep(fields.lastSavedStep());
     entity.setStartedAt(fields.startedAt());
     entity.setLastSavedAt(fields.lastSavedAt());
@@ -94,6 +100,28 @@ public class OnboardingProgressService {
     entity.setRevision(entity.getRevision() + 1);
     entity.setUpdatedAt(now());
     return OnboardingProgressView.of(progresses.saveAndFlush(entity));
+  }
+
+  // 같은 mutationId 재전송은 원래 응답을 받도록 MutationLedger 안에서 검사한다.
+  private void checkRunAnswer(UUID userId, @Nullable RunAnswerChoice choice) {
+    if (choice != RunAnswerChoice.UNKNOWN) {
+      return;
+    }
+    String experience =
+        jdbc
+            .query(
+                "SELECT experience FROM user_profiles WHERE user_id = ?",
+                (rs, rowNum) -> rs.getString("experience"),
+                userId)
+            .stream()
+            .findFirst()
+            .orElse(null);
+    if (!"NEW".equals(experience)) {
+      throw new BusinessRuleException(
+          RUN_ANSWER_INVALID,
+          "잘 모르겠어요는 처음 달리는 경우에만 고를 수 있어요.",
+          Map.of("code", RUN_ANSWER_INVALID, "field", "progress.runAnswerChoice"));
+    }
   }
 
   private void validate(OnboardingProgressMutation mutation) {
