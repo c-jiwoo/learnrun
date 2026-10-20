@@ -257,4 +257,55 @@ class RunEngineTest {
             assertNull(tracking.completed)
             assertTrue(h.events.contains(RunEvent.Finishing(FinishReason.GOAL)))
         }
+
+    @Test
+    fun `시작 뒤 위치가 한 번도 오지 않으면 10초 뒤 신호 불량을 연다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val policy = RecordingPolicy()
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope, policy = policy)
+            h.engine.begin()
+
+            h.idle(12)
+
+            assertTrue(
+                h.holder.snapshot.value!!
+                    .signalLost,
+            )
+            assertTrue(h.events.contains(RunEvent.SignalLost))
+            assertTrue(policy.events.contains(RunEvent.SignalLost))
+            h.engine.finish(FinishReason.USER)
+            val lost =
+                h.store.finished
+                    .single()
+                    .segments
+                    .single { it.kind == TrackSegmentKind.SIGNAL_LOST }
+            assertEquals(TrackReplaySource.DEFAULT_START, lost.startedAt)
+        }
+
+    @Test
+    fun `종료를 확정하면 구독자가 없어도 결과로 보낼 runId가 남는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            h.engine.begin()
+            h.replay(track400, toSecond = 30)
+
+            h.engine.onAvailability(LocationAvailability.OFF)
+
+            assertNull(h.holder.snapshot.value)
+            assertEquals(TrackingStarts.RUN_ID, h.holder.finishedRun.value)
+            h.holder.consumeFinished(TrackingStarts.RUN_ID)
+            assertNull(h.holder.finishedRun.value)
+        }
+
+    @Test
+    fun `시작 실패로 닫은 run은 결과 화면으로 보내지 않는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            h.engine.begin()
+
+            h.engine.finish(FinishReason.START_FAILED)
+
+            assertTrue(h.engine.finished)
+            assertNull(h.holder.finishedRun.value)
+        }
 }

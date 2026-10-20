@@ -1,10 +1,12 @@
 package com.learnrun.feature.tracking.ui
 
+import androidx.activity.ComponentDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 // T045: 달리기 화면. 남은 값을 가장 크게, 보조 지표, 1.5초 길게 눌러 종료, 이어 달리기 응답(FR-002·FR-003·FR-005).
 @RunWith(RobolectricTestRunner::class)
@@ -174,5 +177,19 @@ class RunScreenTest {
         compose.onNodeWithText("끄기").performClick()
 
         assertEquals(listOf(true, false), metronome)
+    }
+
+    @Test
+    fun `이어서 달릴까요 질문은 뒤로가기로 닫혀도 끝내지 않고 계속 묻는다`() {
+        val prompt = RecoveryPrompt(TrackingStarts.RUN_ID, RunKind.MAINTENANCE, 15_000, 600_000, 1_500.0, TrackReplaySource.DEFAULT_START)
+        show(RunUiState(snapshot = null, recovery = prompt))
+        compose.onNode(isDialog()).assertExists()
+
+        // Compose 다이얼로그는 ComponentDialog라 뒤로가기를 그 dispatcher로 보낸다.
+        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        assertEquals(emptyList<RecoveryDecision>(), recovered)
+        compose.onNodeWithText("이어서 달릴까요?").assertIsDisplayed()
     }
 }

@@ -99,7 +99,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `distanceMeters`, `averagePaceSecPerKm` | 거리 0이거나 채택 점이 없으면 평균 페이스 null. |
 | `routePoints` | 수신한 모든 점(정확도 나쁜 점 포함). 거리 계산에서 뺀 점도 `accuracyMeters`로 알 수 있다. 버린 점(시간 역전·속도 초과)은 저장하지 않는다. |
 | `splits`, `gapSplits` | 1km + 마지막 잔여. `gapSplits`는 기기 고도로 계산한 잠정값이고 009가 DEM 고도로 같은 `GapCalculator`를 불러 덮어쓸 수 있다. GAP 계산 불가(고도 없음)면 `gapSplits=[]`. |
-| `cadenceSamples`, `stepCount` | 5초 간격. 권한·센서 없음은 `[]`·null. 워치 끊김 구간은 비운다. |
+| `cadenceSamples`, `stepCount` | 5초 간격. 권한·센서 없음은 `[]`·null. 워치 끊김 구간과 무효 판정에서 빼는 구간(일시정지·멈춤·신호 불량)은 비운다. 이어 달리기 때 남은 표본만으로 무효 판정을 다시 세운다. |
 | `pauses` | AUTO·MANUAL. 열린 pause는 종료 때 닫는다. |
 | `weather` | 005가 시작 때 넣은 값. 006은 읽기만 한다. |
 | `heartRateSamples` | 휴대폰+워치에서 013 실시간 값(`WATCH_LIVE`). 휴대폰만은 null. |

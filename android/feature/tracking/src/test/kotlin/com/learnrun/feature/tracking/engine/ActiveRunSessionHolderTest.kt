@@ -61,4 +61,19 @@ class ActiveRunSessionHolderTest {
             assertEquals(listOf(RunEvent.SamplesDropped(5)), events)
             assertEquals(122, received.size)
         }
+
+    @Test
+    fun `버린 샘플을 알리기 전에 달리기가 끝나도 버린 수를 알린다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val holder = ActiveRunSessionHolder()
+            val events = mutableListOf<RunEvent>()
+            holder.events.onEach { events += it }.launchIn(backgroundScope)
+            val gate = CompletableDeferred<Unit>()
+            backgroundScope.launch { holder.samples.collect { gate.await() } }
+
+            repeat(126) { holder.emit(sample(it)) }
+            holder.clear()
+
+            assertEquals(listOf(RunEvent.SamplesDropped(5)), events)
+        }
 }

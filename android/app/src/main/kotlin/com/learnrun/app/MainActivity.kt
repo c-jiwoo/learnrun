@@ -21,9 +21,9 @@ import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
-import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
+import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.service.RunNotification
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
     lateinit var runController: RunSessionControllerImpl
 
     @Inject
-    lateinit var runReader: RunSessionReader
+    lateinit var runReader: ActiveRunSessionHolder
 
     @Inject
     lateinit var voiceGuidance: VoiceGuidanceSettings
@@ -65,7 +65,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        onOpenRunIntent(intent)
+        // 재생성(회전·다크모드 전환·프로세스 복원) 때는 같은 intent가 다시 오므로 처음 만들 때만 읽는다.
+        if (savedInstanceState == null) onOpenRunIntent(intent)
         setContent {
             LearnRunTheme {
                 val gate: SessionGateViewModel = hiltViewModel()
@@ -76,10 +77,12 @@ class MainActivity : ComponentActivity() {
                 val hasStage = stage != null
                 // 진행 중 달리기나 이어 달리기 질문이 있으면 달리기 화면으로 간다(006 FR-005). 계정 DB가 열린 뒤에 확인한다.
                 val runSnapshot by runReader.snapshot.collectAsStateWithLifecycle()
+                // 화면 밖에서 끝나 아직 결과로 보내지 않은 run도 달리기 화면으로 데려가 결과로 넘긴다(FR-004).
+                val finishedRun by runReader.finishedRun.collectAsStateWithLifecycle()
                 val recovery by runController.observeRecovery().collectAsStateWithLifecycle(initialValue = null)
                 val openRun by openRunSignal.collectAsStateWithLifecycle()
                 LaunchedEffect(userId) { if (userId != null) runController.checkRecovery() }
-                val runRequested = runSnapshot != null || recovery != null
+                val runRequested = runSnapshot != null || recovery != null || finishedRun != null
                 // 로그인 전후로 재동의 게이트 안팎을 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
                 val navHost =
                     remember {
@@ -126,6 +129,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onOpenRunIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra(RunNotification.EXTRA_OPEN_RUN, false) == true) openRunSignal.value += 1
+        if (intent?.getBooleanExtra(RunNotification.EXTRA_OPEN_RUN, false) != true) return
+        // 한 번 읽은 진입 신호는 지워 다시 발동하지 않게 한다.
+        intent.removeExtra(RunNotification.EXTRA_OPEN_RUN)
+        openRunSignal.value += 1
     }
 }

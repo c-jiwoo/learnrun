@@ -70,6 +70,7 @@ class RunEngineFactory
                     voiceUnavailable = { tts.unavailable.value },
                     pauseTone = tone::play,
                     onPauseLong = { notification.notify(RunNotification.PAUSE_LONG_ID, notification.pauseLong()) },
+                    onPauseLongDismiss = { notification.cancel(RunNotification.PAUSE_LONG_ID) },
                 )
             return RunEngineRunner(
                 engine = engine,

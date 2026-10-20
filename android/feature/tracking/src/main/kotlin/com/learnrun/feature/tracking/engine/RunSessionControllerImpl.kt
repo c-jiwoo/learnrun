@@ -5,6 +5,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.flatMap
+import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
@@ -35,7 +36,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -44,7 +44,7 @@ import javax.inject.Singleton
 /**
  * 시작·일시정지·종료·복구 명령(contracts/run-session.md, T040). 시작은 005 시작 버튼과 003 측정 시작이 부른다.
  * 처리 순서: `StageRepository.prepareStart` → [RunStartStore](run 생성·정책 보충값·세션 행 한 트랜잭션) → 엔진 시작 → FGS 시작.
- * FGS를 띄우지 못하면 같은 run을 START_FAILED·거리 0으로 닫는다.
+ * FGS를 띄우지 못하면 같은 run을 START_FAILED·거리 0으로 닫고 Validation([FOREGROUND_START_FAILED]) 실패를 돌려준다.
  */
 @Singleton
 class RunSessionControllerImpl
@@ -64,10 +64,18 @@ class RunSessionControllerImpl
         private val metronome: MetronomeController,
         @TrackingScope private val scope: CoroutineScope,
     ) : RunSessionController {
+        companion object {
+            /** start·recover(RESUME)가 FGS를 띄우지 못해 run을 START_FAILED로 닫았을 때의 Validation 코드. */
+            const val FOREGROUND_START_FAILED = "FOREGROUND_START_FAILED"
+
+            private const val ASSESSMENT_LIMIT = 50
+        }
+
         private val mutex = Mutex()
         private var runner: RunEngineRunner? = null
         private val recoveryPrompt = MutableStateFlow<RecoveryPrompt?>(null)
         private var pendingRecovery: RunRecovery.Plan.Ask? = null
+        private val metronomeLink = MetronomeSessionLink(metronome)
 
         private val recovery: RunRecovery
             get() = RunRecovery(store, runs, permissions, policies, clock, monotonic, config)
@@ -101,8 +109,7 @@ class RunSessionControllerImpl
                         val launched = factory.create(RunContext.of(record), store.active()!!, null, policy, request.policyInput)
                         launch(launched)
                         launched.onEngine { begin() }
-                        if (!startForeground()) launched.onEngine { finish(FinishReason.START_FAILED) }
-                        DomainResult.Success(record.id)
+                        launched.closeIfForegroundFailed(startForeground()).map { record.id }
                     }
             }
 
@@ -171,24 +178,19 @@ class RunSessionControllerImpl
             val launched = factory.create(context, plan.session, plan.record.tracking, policy, NoPolicyInput)
             launch(launched)
             launched.onEngine { resumeAfterGap(recovery.gapMs(plan.session)) }
-            if (!startForeground()) launched.onEngine { finish(FinishReason.START_FAILED) }
-            return DomainResult.Success(Unit)
+            return launched.closeIfForegroundFailed(startForeground())
         }
 
         private suspend fun launch(next: RunEngineRunner) {
             runner = next
-            metronome.configure(next.onEngine { metronomeSetting })
-            metronome.onChange = { setting -> scope.launch { next.onEngine { setMetronome(setting) } } }
-            next.launch(scope).invokeOnCompletion {
-                if (runner === next) runner = null
-                metronome.stop()
-            }
+            metronomeLink.launch(next, scope) { if (runner === next) runner = null }
         }
 
         // 첫 측정과 최근 5회 기록으로 목표 케이던스를 정한다(FR-026).
+        // 최근 기록은 5건만 읽는다. 첫 측정은 RunQuery에 오름차순 정렬이 없어 측정 기록을 최신순으로 읽고 그중 가장 이른 것을 쓴다.
         private suspend fun metronomeTarget(mode: RunMode): MetronomeTarget.Result {
-            val recent = runs.observePage(RunQuery(limit = HISTORY_LIMIT)).first()
-            val assessments = runs.observePage(RunQuery(kinds = setOf(RunKind.ASSESSMENT), limit = HISTORY_LIMIT)).first()
+            val recent = runs.observePage(RunQuery(limit = config.metronomeRecentRuns)).first()
+            val assessments = runs.observePage(RunQuery(kinds = setOf(RunKind.ASSESSMENT), limit = ASSESSMENT_LIMIT)).first()
             return MetronomeTarget.compute(recent + assessments, mode, config)
         }
 
@@ -198,10 +200,6 @@ class RunSessionControllerImpl
             val current = activeRunner() ?: return validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
             current.onEngine(block)
             return DomainResult.Success(Unit)
-        }
-
-        private companion object {
-            const val HISTORY_LIMIT = 50
         }
 
         // 위치 타입 FGS는 앱이 보일 때만 시작할 수 있다(Android 14+). 실패하면 false.
@@ -215,3 +213,13 @@ class RunSessionControllerImpl
                 false
             }
     }
+
+/**
+ * FGS를 띄우지 못했으면 run을 START_FAILED로 닫고 [RunSessionControllerImpl.FOREGROUND_START_FAILED] 실패를 돌려준다.
+ * 닫기 저장이 실패해도 실패를 돌려준다. 그 run은 FINISHING으로 남아 runner가 다시 확정한다.
+ */
+internal suspend fun RunEngineRunner.closeIfForegroundFailed(started: Boolean): DomainResult<Unit> {
+    if (started) return DomainResult.Success(Unit)
+    onEngine { finish(FinishReason.START_FAILED) }
+    return validationFailure(RunSessionControllerImpl.FOREGROUND_START_FAILED, "foregroundService")
+}

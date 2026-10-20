@@ -51,7 +51,7 @@ object Geo {
  * 3. 직전 채택 점 대비 속도 > 10m/s → 버림
  * 4. 멈춘 상태에서 이동량이 정확도 반경 안이면 거리 0(제자리 흔들림)
  *
- * 채택할 점이 10초 넘게 없거나 정확도 나쁜 점이 10초 넘게 이어지면 그 시작 시각부터 신호 불량이다.
+ * 채택할 점이 10초 넘게 없거나(첫 점 전에는 [begin] 시각부터) 정확도 나쁜 점이 10초 넘게 이어지면 그 시작 시각부터 신호 불량이다.
  * 좋은 점이 연속 3개 들어오면 닫는다. 끊긴 사이 거리는 메우지 않는다.
  */
 class LocationFilter(
@@ -93,6 +93,15 @@ class LocationFilter(
         lostSinceNanos = null
         goodStreak = 0
         firstGoodAfterLost = null
+    }
+
+    /**
+     * 기록을 시작하거나 이어 갈 때 부른다. 첫 점이 오기 전에는 [nowNanos]를 마지막 좋은 점처럼 둔다.
+     * 그래야 시작 뒤 점이 하나도 오지 않아도 10초가 지나면 그 시각부터 신호 불량을 연다(FR-007).
+     */
+    fun begin(nowNanos: Long) {
+        reset()
+        lastGoodNanos = nowNanos
     }
 
     /** 위치가 오지 않는 동안 신호 불량을 연다. */

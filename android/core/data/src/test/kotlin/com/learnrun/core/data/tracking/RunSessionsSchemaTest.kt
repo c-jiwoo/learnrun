@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.learnrun.core.data.db.LearnRunDatabase
+import com.learnrun.core.data.prerun.room.PRE_RUN_MIGRATION_2_3
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -23,7 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-// T012: run_sessions 등록, 진행 중 세션 1개 제약, schema 1 → 3 auto migration(2는 002 onboarding_progress, 3은 006 run_sessions).
+// T012: run_sessions 등록, 진행 중 세션 1개 제약, schema 1 → 4 migration(2는 002 onboarding_progress, 3은 005 prerun_drafts·weather_cache, 4는 006 run_sessions).
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class RunSessionsSchemaTest {
@@ -70,7 +71,12 @@ class RunSessionsSchemaTest {
         context.deleteDatabase(name)
         createVersion1(context.getDatabasePath(name))
 
-        val migrated = Room.databaseBuilder(context, LearnRunDatabase::class.java, name).allowMainThreadQueries().build()
+        val migrated =
+            Room
+                .databaseBuilder(context, LearnRunDatabase::class.java, name)
+                .addMigrations(PRE_RUN_MIGRATION_2_3)
+                .allowMainThreadQueries()
+                .build()
         try {
             val tables = mutableListOf<String>()
             migrated.openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { cursor ->
@@ -78,7 +84,8 @@ class RunSessionsSchemaTest {
             }
             assertEquals(true, "run_sessions" in tables)
             assertEquals(true, "runs" in tables)
-            assertEquals(3, migrated.openHelper.readableDatabase.version)
+            assertEquals(true, "prerun_drafts" in tables)
+            assertEquals(4, migrated.openHelper.readableDatabase.version)
         } finally {
             migrated.close()
             context.deleteDatabase(name)

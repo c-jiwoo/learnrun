@@ -6,9 +6,13 @@ import com.learnrun.core.domain.tracking.MetronomeSource
 import com.learnrun.core.domain.tracking.MetronomeTargetSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
@@ -18,12 +22,15 @@ import kotlin.math.abs
 class MetronomePlayerTest {
     private val sampleRate = 48_000
 
-    private class FakeSound : MetronomeSound {
+    private class FakeSound(
+        var fails: Boolean = false,
+    ) : MetronomeSound {
         val events = mutableListOf<String>()
         val gains = mutableListOf<Float>()
 
-        override fun start(spm: Int) {
-            events += "start:$spm"
+        override fun start(spm: Int): Boolean {
+            events += if (fails) "fail:$spm" else "start:$spm"
+            return !fails
         }
 
         override fun stop() {
@@ -67,7 +74,7 @@ class MetronomePlayerTest {
     fun `008 요청은 켜거나, 이미 켜졌다고 하거나, 사용자가 껐으면 제안만 한다`() =
         runTest(UnconfinedTestDispatcher()) {
             val sound = FakeSound()
-            val controller = MetronomeController(sound, MutableStateFlow(false), backgroundScope)
+            val controller = controller(sound)
             controller.configure(MetronomeSetting(false, 172, MetronomeTargetSource.RECENT, false))
             val saved = mutableListOf<MetronomeSetting>()
             controller.onChange = { saved += it }
@@ -78,7 +85,7 @@ class MetronomePlayerTest {
             assertEquals(MetronomeOutcome.SuggestedOnly, controller.requestOn(MetronomeSource.FATIGUE, null))
 
             assertEquals(true, controller.suggestion.value)
-            assertEquals(listOf("stop", "start:172", "stop"), sound.events)
+            assertEquals(listOf("start:172", "stop"), sound.events)
             assertEquals(MetronomeSetting(false, 172, MetronomeTargetSource.RECENT, userTurnedOff = true), saved.last())
         }
 
@@ -87,11 +94,118 @@ class MetronomePlayerTest {
         runTest(UnconfinedTestDispatcher()) {
             val sound = FakeSound()
             val speaking = MutableStateFlow(false)
-            MetronomeController(sound, speaking, backgroundScope)
+            controller(sound, speaking)
 
             speaking.value = true
             speaking.value = false
 
             assertEquals(listOf(1f, 0.3f, 1f), sound.gains)
         }
+
+    @Test
+    fun `켜기·끄기는 부른 쪽에서 소리를 다루지 않고 오디오 스레드가 마지막 상태만 따라간다`() =
+        runTest {
+            val sound = FakeSound()
+            val audio = StandardTestDispatcher(testScheduler)
+            val controller = MetronomeController(sound, MutableStateFlow(false), backgroundScope, audioDispatcher = audio)
+            controller.configure(MetronomeSetting(false, 170, MetronomeTargetSource.DEFAULT, false))
+            runCurrent()
+
+            controller.setEnabled(true)
+            controller.setEnabled(false)
+            controller.setEnabled(true)
+            // 화면·엔진이 부른 자리에서는 AudioTrack 생성·join을 하지 않는다.
+            assertEquals(emptyList<String>(), sound.events)
+
+            runCurrent()
+            assertEquals(listOf("start:170"), sound.events)
+            assertTrue(controller.state.value.enabled)
+        }
+
+    @Test
+    fun `소리를 시작하지 못하면 켜짐을 되돌려 저장하고 사용자가 끈 것으로 남기지 않는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val sound = FakeSound(fails = true)
+            val controller = controller(sound)
+            controller.configure(MetronomeSetting(false, 168, MetronomeTargetSource.RECENT, false))
+            val saved = mutableListOf<MetronomeSetting>()
+            controller.onChange = { saved += it }
+
+            controller.setEnabled(true)
+
+            assertEquals(listOf("fail:168"), sound.events)
+            assertFalse(controller.state.value.enabled)
+            assertEquals(MetronomeSetting(false, 168, MetronomeTargetSource.RECENT, userTurnedOff = false), saved.last())
+
+            // 008 요청도 켜짐으로 남지 않고, 직접 끈 게 아니라 다음 요청은 다시 켜기를 시도한다.
+            sound.fails = false
+            assertEquals(MetronomeOutcome.TurnedOn(168), controller.requestOn(MetronomeSource.FATIGUE, null))
+            assertEquals(listOf("fail:168", "start:168"), sound.events)
+            assertTrue(controller.state.value.enabled)
+        }
+
+    @Test
+    fun `오디오 출력을 만들지 못하거나 재생을 시작하지 못하면 MetronomePlayer는 false를 돌려준다`() {
+        assertFalse(MetronomePlayer { _, _ -> throw UnsupportedOperationException("no audio") }.start(170))
+
+        val broken = FakeOutput(failPlay = true)
+        assertFalse(MetronomePlayer { _, _ -> broken }.start(170))
+        assertTrue(broken.released)
+    }
+
+    @Test
+    fun `재생을 시작하면 PCM을 쓰고 멈추면 출력을 정리한다`() {
+        val output = FakeOutput()
+        val player = MetronomePlayer { _, _ -> output }
+
+        assertTrue(player.start(170))
+        assertTrue(output.writes.await(1, java.util.concurrent.TimeUnit.SECONDS))
+        player.setGain(0.3f)
+        player.stop()
+
+        assertEquals(listOf(1f, 0.3f), output.volumes)
+        assertTrue(output.played)
+        assertTrue(output.released)
+    }
+
+    private class FakeOutput(
+        private val failPlay: Boolean = false,
+    ) : PcmOutput {
+        val volumes = java.util.concurrent.CopyOnWriteArrayList<Float>()
+        val writes = java.util.concurrent.CountDownLatch(1)
+
+        @Volatile var played = false
+
+        @Volatile var released = false
+
+        override fun setVolume(gain: Float) {
+            volumes += gain
+        }
+
+        override fun play() {
+            if (failPlay) throw IllegalStateException("play failed")
+            played = true
+        }
+
+        override fun write(
+            buffer: ShortArray,
+            offset: Int,
+            size: Int,
+        ): Int {
+            writes.countDown()
+            Thread.sleep(1)
+            return size
+        }
+
+        override fun stop() = Unit
+
+        override fun release() {
+            released = true
+        }
+    }
+
+    private fun TestScope.controller(
+        sound: MetronomeSound,
+        speaking: MutableStateFlow<Boolean> = MutableStateFlow(false),
+    ) = MetronomeController(sound, speaking, backgroundScope, audioDispatcher = UnconfinedTestDispatcher(testScheduler))
 }

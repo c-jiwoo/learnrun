@@ -85,6 +85,10 @@ class RunNotification
             if (enabled) manager.notify(id, notification)
         }
 
+        fun cancel(id: Int) {
+            manager.cancel(id)
+        }
+
         private fun serviceAction(action: String): PendingIntent =
             PendingIntent.getService(
                 context,

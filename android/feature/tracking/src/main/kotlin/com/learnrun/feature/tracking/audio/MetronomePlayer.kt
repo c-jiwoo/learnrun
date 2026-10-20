@@ -10,12 +10,39 @@ import kotlin.math.sin
 
 /** 메트로놈 소리를 내는 쪽. [MetronomePlayer]와 테스트 fake가 구현한다. */
 interface MetronomeSound {
-    fun start(spm: Int)
+    /** 재생을 시작한다. 오디오 출력을 만들지 못하거나 재생을 시작하지 못하면 false를 돌려준다. */
+    fun start(spm: Int): Boolean
 
     fun stop()
 
     /** 0.0~1.0. 음성 안내 동안 0.3으로 낮춘다(FR-027). */
     fun setGain(gain: Float)
+}
+
+/** PCM16 mono 출력 한 개. 실제로는 [AudioTrackOutput]이고, Robolectric에서 AudioTrack을 못 쓰는 테스트는 fake를 쓴다. */
+interface PcmOutput {
+    fun setVolume(gain: Float)
+
+    fun play()
+
+    /** 쓴 프레임 수. 음수면 출력이 망가진 것이다. */
+    fun write(
+        buffer: ShortArray,
+        offset: Int,
+        size: Int,
+    ): Int
+
+    fun stop()
+
+    fun release()
+}
+
+/** [PcmOutput]을 만든다. 만들지 못하면 예외를 던진다. */
+fun interface PcmOutputFactory {
+    fun open(
+        sampleRate: Int,
+        minFrames: Int,
+    ): PcmOutput
 }
 
 /**
@@ -67,44 +94,89 @@ class BeatClock(
     }
 }
 
+/** AudioTrack 기반 [PcmOutput]. 48kHz mono PCM16, `PERFORMANCE_MODE_LOW_LATENCY`, `USAGE_ASSISTANCE_SONIFICATION`. */
+class AudioTrackOutput private constructor(
+    private val track: AudioTrack,
+) : PcmOutput {
+    override fun setVolume(gain: Float) {
+        track.setVolume(gain)
+    }
+
+    override fun play() = track.play()
+
+    override fun write(
+        buffer: ShortArray,
+        offset: Int,
+        size: Int,
+    ): Int = track.write(buffer, offset, size)
+
+    override fun stop() = track.stop()
+
+    override fun release() = track.release()
+
+    companion object : PcmOutputFactory {
+        override fun open(
+            sampleRate: Int,
+            minFrames: Int,
+        ): PcmOutput {
+            val minBuffer = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val track =
+                AudioTrack
+                    .Builder()
+                    .setAudioAttributes(
+                        AudioAttributes
+                            .Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                    ).setAudioFormat(
+                        AudioFormat
+                            .Builder()
+                            .setSampleRate(sampleRate)
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build(),
+                    ).setTransferMode(AudioTrack.MODE_STREAM)
+                    .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                    .setBufferSizeInBytes(minBuffer.coerceAtLeast(minFrames * 2))
+                    .build()
+            return AudioTrackOutput(track)
+        }
+    }
+}
+
 /**
- * AudioTrack PCM 스트리밍 메트로놈(research 12절, T069). 48kHz mono PCM16, `PERFORMANCE_MODE_LOW_LATENCY`.
+ * PCM 스트리밍 메트로놈(research 12절, T069).
  * 전용 스레드가 [BeatClock]으로 클릭과 무음을 프레임 단위로 써 넣어 누적 드리프트가 없다.
- * `USAGE_ASSISTANCE_SONIFICATION`이고 오디오 포커스는 잡지 않아 음악과 같이 들린다.
+ * 오디오 포커스는 잡지 않아 음악과 같이 들린다. 출력을 만들거나 재생을 시작하지 못하면 [start]가 false를 돌려준다.
+ * [start]·[stop]은 출력 생성과 스레드 join(최대 200ms)을 하므로 메인 스레드가 아닌 곳에서 부른다(MetronomeController가 오디오 전용 스레드에서 부른다).
  */
-class MetronomePlayer : MetronomeSound {
+class MetronomePlayer(
+    private val outputs: PcmOutputFactory = AudioTrackOutput,
+) : MetronomeSound {
     @Volatile private var running = false
 
     @Volatile private var gain = 1f
     private var thread: Thread? = null
-    private var track: AudioTrack? = null
+
+    @Volatile private var track: PcmOutput? = null
 
     @Synchronized
-    override fun start(spm: Int) {
+    override fun start(spm: Int): Boolean {
         stop()
-        val minBuffer = AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val audio =
-            AudioTrack
-                .Builder()
-                .setAudioAttributes(
-                    AudioAttributes
-                        .Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                ).setAudioFormat(
-                    AudioFormat
-                        .Builder()
-                        .setSampleRate(SAMPLE_RATE)
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build(),
-                ).setTransferMode(AudioTrack.MODE_STREAM)
-                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-                .setBufferSizeInBytes(minBuffer.coerceAtLeast(CHUNK_FRAMES * 2 * 2))
-                .build()
-        audio.setVolume(gain)
-        audio.play()
+            try {
+                outputs.open(SAMPLE_RATE, CHUNK_FRAMES * 2)
+            } catch (_: RuntimeException) {
+                return false
+            }
+        try {
+            audio.setVolume(gain)
+            audio.play()
+        } catch (_: RuntimeException) {
+            runCatching { audio.release() }
+            return false
+        }
         track = audio
         running = true
         val clock = BeatClock(SAMPLE_RATE, spm, BeatClock.click(SAMPLE_RATE))
@@ -115,13 +187,15 @@ class MetronomePlayer : MetronomeSound {
                 // write는 버퍼가 빌 때까지 막히므로 쓴 프레임 수가 곧 재생 위치다.
                 while (running) {
                     clock.fill(buffer, frame)
-                    if (audio.write(buffer, 0, buffer.size) < 0) break
+                    val written = runCatching { audio.write(buffer, 0, buffer.size) }.getOrDefault(-1)
+                    if (written < 0) break
                     frame += buffer.size
                 }
             }, "metronome").apply {
                 priority = Thread.MAX_PRIORITY
                 start()
             }
+        return true
     }
 
     @Synchronized
@@ -131,14 +205,14 @@ class MetronomePlayer : MetronomeSound {
         thread = null
         track?.run {
             runCatching { stop() }
-            release()
+            runCatching { release() }
         }
         track = null
     }
 
     override fun setGain(gain: Float) {
         this.gain = gain
-        track?.setVolume(gain)
+        track?.let { runCatching { it.setVolume(gain) } }
     }
 
     private companion object {

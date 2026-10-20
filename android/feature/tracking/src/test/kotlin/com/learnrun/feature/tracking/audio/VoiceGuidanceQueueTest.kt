@@ -77,7 +77,10 @@ class VoiceGuidanceQueueTest {
                 ).forEach { register(it, if (it == "split.km") "{km}킬로, 남은 {remaining}이에요" else "$it 이에요", CoachChannel.VOICE) }
             }
         var active = true
-        var enabled = true
+
+        // null이면 설정을 아직 읽지 못한 상태다. 그때는 [loaded]가 채워질 때까지 재생을 미룬다.
+        var enabled: Boolean? = true
+        val loaded = CompletableDeferred<Boolean>()
         val loopScope = CoroutineScope(StandardTestDispatcher(test.testScheduler))
         val queue =
             VoiceGuidanceQueue(
@@ -88,6 +91,7 @@ class VoiceGuidanceQueueTest {
                 scope = loopScope,
                 sessionActive = { active },
                 voiceEnabled = { enabled },
+                awaitVoiceEnabled = { loaded.await() },
                 ruleVersion = "tracking-1",
             )
         val results = mutableMapOf<GuidanceTicket, GuidanceResult>()
@@ -256,6 +260,37 @@ class VoiceGuidanceQueueTest {
         }
 
     @Test
+    fun `설정을 읽기 전에 들어온 요청은 읽을 때까지 미루고 꺼져 있으면 건너뛴다`() =
+        harness { h ->
+            h.enabled = null
+            val ticket = h.request("pace.fast", GuidanceSource.TRACKING)
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(null, h.results[ticket])
+
+            h.loaded.complete(false)
+            runCurrent()
+
+            assertEquals(GuidanceResult.Skipped(ticket, SkipReason.VOICE_DISABLED), h.results[ticket])
+            assertEquals(emptyList<String>(), h.spokenKeys())
+        }
+
+    @Test
+    fun `설정을 읽기 전에 들어온 요청은 켜져 있으면 읽은 뒤 재생한다`() =
+        harness { h ->
+            h.enabled = null
+            val ticket = h.request("pace.fast", GuidanceSource.TRACKING)
+            advanceTimeBy(100)
+
+            h.loaded.complete(true)
+            advanceTimeBy(100)
+            runCurrent()
+
+            assertTrue(h.results[ticket] is GuidanceResult.Spoken)
+            assertEquals(listOf("pace.fast"), h.spokenKeys())
+        }
+
+    @Test
     fun `재생을 시작한 발화만 로그에 남는다`() =
         harness { h ->
             h.request("pace.fast", GuidanceSource.TRACKING)
@@ -269,6 +304,21 @@ class VoiceGuidanceQueueTest {
             val logs = h.queue.drainVoiceLogs()
             assertEquals(listOf("pace.fast"), logs.map { it.phraseKey })
             assertEquals("tracking-1", logs.single().ruleVersion)
+            assertEquals(emptyList<Any>(), h.queue.drainVoiceLogs())
+        }
+
+    @Test
+    fun `재생 시작 전에 끊긴 발화는 TTS_UNAVAILABLE이 아니라 STALE로 돌려준다`() =
+        harness { h ->
+            h.output.nextOutcome = SpeakOutcome.INTERRUPTED
+            val interrupted = h.request("pace.fast", GuidanceSource.TRACKING)
+            advanceTimeBy(100)
+            h.output.nextOutcome = SpeakOutcome.TTS_UNAVAILABLE
+            val unavailable = h.request("pace.in_range", GuidanceSource.TRACKING)
+            advanceTimeBy(100)
+
+            assertEquals(GuidanceResult.Skipped(interrupted, SkipReason.STALE), h.results[interrupted])
+            assertEquals(GuidanceResult.Skipped(unavailable, SkipReason.TTS_UNAVAILABLE), h.results[unavailable])
             assertEquals(emptyList<Any>(), h.queue.drainVoiceLogs())
         }
 }
