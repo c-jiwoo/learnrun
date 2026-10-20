@@ -39,7 +39,7 @@
 
 | `GuidanceRequest` 필드 | 008 값 |
 | --- | --- |
-| `phraseKey` | `fatigue.cadence` / `fatigue.unstable` / `fatigue.overload` / `fatigue.walk` / `fatigue.stop`. 문구는 `shared/coach/coach-rules.json` 원본. |
+| `phraseKey` | `fatigue.cadence` / `fatigue.unstable` / `fatigue.overload` / `fatigue.walk` / `fatigue.stop`. 문구는 008 `FatiguePhrases`(`PhraseSource`)에 두고 001 `CoachPhraseSources.ALL`에 등록하면 `checkCoachPhrases`가 검사한다. `shared/coach/coach-rules.json`은 규칙 원본이라 문구를 넣지 않는다. |
 | `source` | `FATIGUE`. 006 큐에서 007 전환 안내 다음, 006 페이스 안내 앞이다. 008 안의 멈춤 → 과강도 → 피로 → 걷기 권유 순서는 008이 한 tick에 하나만 요청해서 지킨다. |
 | `expiresAfterMs` | 신호 판정 시각 + 10초 − 요청 시각. 0 이하이면 요청하지 않는다. |
 | `triggerSignalId` | 해당 `FatigueSignal.id`. |
@@ -86,4 +86,4 @@
 
 ## 변경 규칙
 
-필드 추가는 minor, 필드 삭제·의미 변경은 major다. `phraseKey` 추가는 coach-rules 버전과 함께 올린다.
+필드 추가는 minor, 필드 삭제·의미 변경은 major다. `phraseKey` 추가도 minor다. 문구는 `FatiguePhrases`에만 더하고 coach-rules 버전은 올리지 않는다.

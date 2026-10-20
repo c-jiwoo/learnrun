@@ -81,6 +81,7 @@ android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/
 ├── FatigueEngine.kt             # step(frame) → SignalUpdate, 재생·실시간 공용
 ├── coaching/CoachingPolicy.kt   # 우선순위·90초 간격·3회 상한·걷기 권유·멈춤 1회
 ├── finalize/FatigueFinalCalculator.kt # 디커플링·드리프트·과강도 누적·미판정 사유(순수 함수)
+├── FatiguePhrases.kt            # 008 phraseKey·섹션 문구 PhraseSource. 001 CoachPhraseSources.ALL에 등록
 └── report/FatigueSectionMapper.kt # 009 섹션·고칠 점 값
 android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/
 ├── FatigueSession.kt            # 006 RunSessionReader·007 IntervalSegmentsReader 구독, 5초 tick, VoiceGuidance 요청
@@ -96,7 +97,6 @@ android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fatigue/
 android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/   # 엔진·정책 단위 테스트
 android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/   # 세션·feed 테스트
 shared/rules/fatigue-rules.json  # 초안 값 원본, phone 빌드 때 FatigueRuleSet 생성
-shared/coach/coach-rules.json    # 001 원본에 008 phraseKey 추가
 ```
 
 **Structure Decision**: 규칙은 모두 `core/domain/fatigue`에 순수 함수·상태 객체로 두고, Android 생명주기·DI·저장 호출은 `feature/fatigue`가 맡는다. `feature/fatigue`는 `core/domain`에 있는 006 `RunSessionReader`·`VoiceGuidance`·`MetronomeRequests`, 007 `IntervalSegmentsReader`, 009 `MinutePaceSeries`만 알고 `feature/tracking`·`feature/interval`·`feature/report`를 직접 import하지 않는다([contracts/live-coaching.md](contracts/live-coaching.md)). 006 엔진은 `core/domain`의 `FatigueSignalSource.events`를 구독한다. 화면은 없다. 피로 구간 UI는 009 `feature/report`가 [contracts/fatigue-section.md](contracts/fatigue-section.md)의 모델을 그린다. 서버는 `tracking` 영역의 `fatigueSignals`·`voiceLogs`를 001 계약대로 저장·검증만 하고 판정하지 않는다.
