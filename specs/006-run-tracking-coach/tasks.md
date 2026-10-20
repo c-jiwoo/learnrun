@@ -39,7 +39,7 @@ Epic: S15P31E104-134
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다.
 
-- [ ] T004 [P] 초안 값 묶음 `TrackingRuleConfig`(버전 `tracking-1`): 정확도 20m, 속도 상한 10m/s, 자동 일시정지 1.5km/h·5초/3km/h·3초, 중간 저장 10초, 페이스 판정 10초, 반복 60초, 케이던스 120~220·30%, 메트로놈 170, GAP 경사 ±0.25·수평 30m, 맞바람 100m·5m/s·3분, 배터리 15%, 일시정지 방치 30분, 측정 공백 20초 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/TrackingRuleConfig.kt)
+- [ ] T004 [P] 초안 값 묶음 `TrackingRuleConfig`(버전 `tracking-1`): 정확도 20m, 속도 상한 10m/s, 자동 일시정지 1.5km/h·5초/3km/h·3초, 중간 저장 10초, 페이스 판정 10초, 반복 60초, 케이던스 120~220·30%, 메트로놈 170, GAP 경사 ±0.25·수평 30m, 맞바람 100m·5m/s·3분, 배터리 15%, 일시정지 방치 알림 30분·자동 종료 60분, 밀린 페이스 상태 안내 7초, 측정 공백 20초 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/TrackingRuleConfig.kt)
 - [ ] T005 [P] 상태 타입 `RunSessionSnapshot`, `RunEvent`, `RunSample`, `LiveGap`, `Remaining`, `PauseKind`, `PaceState`, `TrackSegmentKind`(001 계약 1.1.0의 `SIGNAL_LOST`·`STOPPED_EXCLUDED`·`HEADWIND`·`APP_GAP`), `TrackingEndReason`(USER·GOAL·SAFETY_LIMIT·STOP·APP_EXIT·PERMISSION_REVOKED·LOCATION_OFF·START_FAILED) 정의 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/RunSessionState.kt)
 - [ ] T006 [P] `RunPolicy` 확장점(`initialRecord`·`initialState`·`onTick`·`onEvent`·`onExternalSignal`·`finalize`)과 `RecordSupplement`·`PolicyInput`·`PolicyState`·`PolicyDecision`(targetPace, paceCues, voice, finish, suggestFinish, view, wakeAtMovingMs, disableCues, state)·`PolicyResult`·`EngineTick` 타입 정의. 신호 타입은 001 `FatigueSignal`을 그대로 쓴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/RunPolicy.kt)
 - [ ] T007 [P] `RunSessionReader`(snapshot·events·samples)와 `RunSessionController`(start·pause·resume·finish·setMetronome·recover·observeRecovery), `RunStartRequest`, `RecoveryPrompt` 정의 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/RunSession.kt)
@@ -52,8 +52,8 @@ Epic: S15P31E104-134
 - [ ] T014 `RunCheckpointWriter`: 지난 저장 뒤 추가된 경로 점·케이던스·심박·일시정지·구간·음성 로그와 `run_sessions` 상태를 `RunRepository.appendTracking`과 한 Room 트랜잭션으로 저장 (android/core/data/src/main/kotlin/com/learnrun/core/data/tracking/RunCheckpointWriter.kt)
 - [ ] T015 [P] `MotionDetector` 테스트: 속도 3점 중앙값 1.5km/h 미만 5초 멈춤, 3km/h 3초 재개, 최근 5초 3보 이상이면 멈춤 아님, 걷기 4km/h 2분 멈춤 0회, 멈춤 지속 시간 누적 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/MotionDetectorTest.kt)
 - [ ] T016 `MotionDetector` 구현: 멈춤·재개 판정과 멈춤 지속 시간을 내놓고 자동 일시정지 켜짐/꺼짐 처리는 호출하는 쪽에 맡긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/MotionDetector.kt)
-- [ ] T017 [P] 음성 큐 테스트: 우선순위 0~4 순서, 같은 우선순위는 도착 순, INTERVAL만 `interruptLower` 허용, 만료 요청 폐기, `dedupeKey` 교체, 없는 phraseKey `UNKNOWN_PHRASE`, 세션 없음 `NO_SESSION`, `Spoken`만 로그 기록 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceQueueTest.kt)
-- [ ] T018 `VoiceGuidanceQueue`: 한 번에 한 문장, 우선순위·만료·끊기 규칙, `GuidanceResult` 발행, `Spoken`을 001 `voiceLogs`용 버퍼에 추가 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceQueue.kt)
+- [ ] T017 [P] 음성 큐 테스트: 우선순위 0~4 순서, 같은 우선순위는 도착 순, INTERVAL만 `interruptLower` 허용, 페이스 상태 안내 7초 초과 `EXPIRED`·재생 직전 `isStillValid=false`면 `STALE`로 폐기, `split.km`은 버리지 않고 `refreshArgs` 값으로 재생, 007·008 요청은 006의 7초·재확인 규칙을 적용하지 않고 요청에 담긴 `expiresAfterMs`만 따름(null이면 만료 없음), `dedupeKey` 교체, 없는 phraseKey `UNKNOWN_PHRASE`, 세션 없음 `NO_SESSION`, `Spoken`만 로그 기록 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceQueueTest.kt)
+- [ ] T018 `VoiceGuidanceQueue`: 한 번에 한 문장, 우선순위·만료(null이면 없음)·재생 직전 `isStillValid`·`refreshArgs`·끊기 규칙, `GuidanceResult` 발행, `Spoken`을 001 `voiceLogs`용 버퍼에 추가 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceQueue.kt)
 - [ ] T019 `TtsVoiceOutput` 기본: 서비스 시작 때 TTS 초기화, `Locale.KOREAN` 확인, 없으면 `TTS_UNAVAILABLE`과 화면 1회 안내, `UtteranceProgressListener`로 시작·끝 통지 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/TtsVoiceOutput.kt)
 - [ ] T020 `ActiveRunSessionHolder`(@Singleton `StateFlow<RunSessionSnapshot?>`, `SharedFlow<RunEvent>` replay 0, `SharedFlow<RunSample>` buffer 120·넘치면 `SamplesDropped`) 작성 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/ActiveRunSessionHolder.kt)
 - [ ] T021 Hilt 모듈: `RunSessionReader`·`RunSessionController`·`VoiceGuidance`·`MetronomeRequests` 바인딩, `Map<RunPolicyKey, RunPolicy>` 선언과 `STAGE` 기본 정책 `@IntoMap` 등록, 008 `SharedFlow<FatigueSignal>` 주입 자리(008 구현 전에는 빈 Flow) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/di/TrackingModule.kt)
@@ -138,15 +138,15 @@ Epic: S15P31E104-134
 
 ### Tests for User Story 3
 
-- [ ] T058 [P] [US3] `PaceCoach` 테스트: 첫 1km FAST 확정 시 `pace.first_km` 1회, FAST 10초 → `pace.fast`, 범위 밖→IN_RANGE 10초 → `pace.in_range`, `SWAY_1MIN` → `pace.sway`, FAST 90초 유지 시 60초 간격 2회, SLOW는 음성 없음, `paceCues`에 없는 안내·목표 페이스 null이면 요청 0건, 판정 확정 후 같은 tick에 요청 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/PaceCoachTest.kt)
+- [ ] T058 [P] [US3] `PaceCoach` 테스트: 첫 1km FAST 확정 시 `pace.first_km` 1회, FAST 10초 → `pace.fast`, 범위 밖→IN_RANGE 10초 → `pace.in_range`, `SWAY_1MIN` → `pace.sway`, FAST 90초 유지 시 60초 간격 2회, SLOW는 음성 없음, `goalCompletedAt` 뒤 `pace.*` 요청 0건, 요청에 7초 만료와 상태 재확인(`isStillValid`) 포함, `paceCues`에 없는 안내·목표 페이스 null이면 요청 0건, 판정 확정 후 같은 tick에 요청 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/PaceCoachTest.kt)
 - [ ] T059 [P] [US3] 음성 연동 테스트: 1km 경계에서 `split.km` 한 문장, FR-039 기준 충족 때 `goal.completed` 1회, 거리 1km 미만에서 008의 `fatigue.overload` 요청이 `pace.first_km_overload`로 바뀌고 `triggerSignalId` 유지, 1km 이후에는 그대로 재생, 007·008·006 요청을 같은 tick에 넣으면 전환 → 008 → 페이스 순서 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceIntegrationTest.kt)
 
 ### Implementation for User Story 3
 
 - [ ] T060 [P] [US3] `PaceCoach`: 매초 SLOW·IN_RANGE·FAST 분류, 10초 확정, 처음 1km·흔들림(최근 60초 10초 평균 최댓값−최솟값 ≥ 범위 폭) 판정, phraseKey별 60초 반복 금지, 상태를 `paceCoachState`로 직렬화 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/PaceCoach.kt)
-- [ ] T061 [US3] 엔진에 `PaceCoach`·1km 구간 안내·목표 달성 안내 연결, 정책의 `targetPace`·`paceCues`·`disableCues` 반영, `PaceStateConfirmed` 이벤트 발행 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
+- [ ] T061 [US3] 엔진에 `PaceCoach`·1km 구간 안내(`refreshArgs`로 재생 직전 남은 값)·목표 달성 안내 연결, 목표 달성(`goalCompletedAt`) 뒤 페이스 상태·1km 구간 안내 중단(008·배터리·위치 안내는 유지), 정책의 `targetPace`·`paceCues`·`disableCues` 반영, `PaceStateConfirmed` 이벤트 발행 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
 - [ ] T062 [US3] 큐에 처음 1km 과강도 대체 규칙 추가: 거리 1km 미만 + `source=FATIGUE`·`phraseKey=fatigue.overload` 요청을 `pace.first_km_overload`로 바꿔 한 번 재생하고 원래 ticket에 결과 반환 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceQueue.kt)
-- [ ] T063 [US3] `TtsVoiceOutput` 오디오 처리: 발화마다 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`·`USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`, `onDone`에서 포커스 반환, `MODE_IN_CALL`·포커스 실패면 `Skipped(IN_CALL/FOCUS_DENIED)`, 이어폰 없으면 스피커 재생 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/TtsVoiceOutput.kt)
+- [ ] T063 [US3] `TtsVoiceOutput` 오디오 처리: 발화마다 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`·`USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`, `onDone`에서 포커스 반환, `MODE_IN_CALL`·포커스 실패면 `Skipped(IN_CALL/FOCUS_DENIED)`, 이어폰 없으면 스피커 재생, 달리는 중 이어폰이 끊기면(`ACTION_AUDIO_BECOMING_NOISY`·BT 해제) 다음 발화부터 스피커로 이어서 재생하고 다시 연결되면 이어폰으로 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/TtsVoiceOutput.kt)
 - [ ] T064 [P] [US3] 음성 안내 켜기·끄기 DataStore(`voiceGuidanceEnabled`, 기본 true)와 설정 토글, 꺼져 있으면 `Skipped(VOICE_DISABLED)` (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/settings/VoiceGuidanceSettings.kt)
 - [ ] T065 [P] [US3] `PaceGauge` 컴포저블(느림·목표 범위·빠름)과 달리기 화면 배치, 목표 페이스가 없으면 숨김 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/PaceGauge.kt)
 
@@ -184,13 +184,13 @@ Epic: S15P31E104-134
 
 ### Tests for User Story 5
 
-- [ ] T072 [P] [US5] 엔진 자동 일시정지 테스트: `SIGNAL_WAIT_30S` 켜짐이면 `Pause(AUTO)` 1개·`STOPPED_EXCLUDED` 없음·신호음 2회, 꺼짐이면 `STOPPED_EXCLUDED` 1개, 걷기 4km/h 2분 일시정지 0회, 연속 구간이 멈춤에서 끊김, 일시정지 30분(fake clock) 뒤 종료 묻는 알림 1회, 003 측정은 켜짐이어도 일시정지하지 않음 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/RunEngineAutoPauseTest.kt)
+- [ ] T072 [P] [US5] 엔진 자동 일시정지 테스트: `SIGNAL_WAIT_30S` 켜짐이면 `Pause(AUTO)` 1개·`STOPPED_EXCLUDED` 없음·신호음 2회, 꺼짐이면 `STOPPED_EXCLUDED` 1개, 걷기 4km/h 2분 일시정지 0회, 연속 구간이 멈춤에서 끊김, 일시정지 30분(fake clock) 뒤 종료 묻는 알림 1회, 30분 더 무반응이면 `PAUSE_TIMEOUT` 자동 종료·`endedAt`=일시정지 시작 시각·그 일시정지는 `pauses`에 없음, 003 측정은 켜짐이어도 일시정지하지 않음 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/RunEngineAutoPauseTest.kt)
 
 ### Implementation for User Story 5
 
 - [ ] T073 [P] [US5] 멈춤·재개 신호음: 80ms 클릭 정적 버퍼 `AudioTrack`, 음악 소리를 낮추지 않고 로그에 남기지 않음 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/PauseTonePlayer.kt)
 - [ ] T074 [US5] 자동 일시정지 켜짐 처리: `autoPauseEnabled`는 시작 조건 `RunStart.autoPause`(001 계약 1.1.0) 값을 복사하고, 켜짐이면 멈춤 판정을 `PAUSED(AUTO)`로 바꿔 이동 시간·정책 타이머를 멈추고 신호음, 재개 판정에 자동 재개. 꺼짐이면 기존 `STOPPED_EXCLUDED` 동작 유지 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
-- [ ] T075 [US5] 일시정지 30분 지속 시 "달리기를 끝낼까요?" 알림 1회(`warnings.pauseLong`) (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/service/RunNotification.kt)
+- [ ] T075 [US5] 일시정지 30분 지속 시 "달리기를 끝낼까요?" 알림 1회(`warnings.pauseLong`), 그 뒤 30분 더 무반응이면 엔진이 `finish(PAUSE_TIMEOUT)`으로 자동 종료하고 `endedAt`을 일시정지 시작 시각으로 둔다. 기록의 종료 사유는 001 개정 전까지 `USER` (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/service/RunNotification.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
 
 **Checkpoint**: 자동 일시정지와 판정 제외 구간이 기록돼 008·009가 같은 멈춤 기준을 쓴다.
 
@@ -227,7 +227,7 @@ Epic: S15P31E104-134
 - [ ] T084 현장 테스트 - 화면 끔 장시간 달리기: 배터리 100%·최적화 제외 상태로 이어폰 음악을 켜고 60분 동안 화면을 한 번도 켜지 않고 달리기. 위치 점 최대 간격 10초 이하(신호 불량 제외), 기록 끊김 0건, `batterystats` 기준 배터리 소모 15% 이하 확인. 넘으면 정지 중 `PRIORITY_BALANCED_POWER_ACCURACY` 5초 전환 빌드로 다시 측정 (specs/006-run-tracking-coach/field-test-results.md)
 - [ ] T085 현장 테스트 - GPS 끊김: 지하보도·터널 100m 이상 통과. `SIGNAL_LOST` 구간 생성, 거리 튐 없음, 지도 경로 끊김 확인 (specs/006-run-tracking-coach/field-test-results.md)
 - [ ] T086 [P] 현장 테스트 - 자동 일시정지·케이던스: 신호 대기 포함 도심 5km에서 대기마다 자동 일시정지, 신호 없는 5km에서 오작동 1회 이하, 동작 권한 허용 달리기 20회 중 19회 이상(95%) `cadenceValid=true` (specs/006-run-tracking-coach/field-test-results.md)
-- [ ] T087 [P] 현장 테스트 - 오디오: 음악 재생 중 안내 시 음악·메트로놈 낮아졌다 복귀, 통화 중 `Skipped(IN_CALL)`·기록 계속·통화 뒤 재개, 이어폰 없으면 스피커, 170SPM 10분 녹음으로 비트 간격 ±5ms (specs/006-run-tracking-coach/field-test-results.md)
+- [ ] T087 [P] 현장 테스트 - 오디오: 음악 재생 중 안내 시 음악·메트로놈 낮아졌다 복귀, 통화 중 `Skipped(IN_CALL)`·기록 계속·통화 뒤 재개, 이어폰 없으면 스피커, 달리는 중 BT 이어폰 끊으면 스피커로 이어서·다시 연결하면 이어폰으로, 170SPM 10분 녹음으로 비트 간격 ±5ms (specs/006-run-tracking-coach/field-test-results.md)
 - [ ] T088 사용자 테스트: 같은 사용자가 음성 켬/끔으로 각각 달려 범위 안 시간 비율 비교, 켬이 더 높은지 확인 (specs/006-run-tracking-coach/field-test-results.md)
 - [ ] T089 [P] 출시 체크: Play Console 위치 foreground service 사용 신고(용도 설명·영상) 준비 항목 정리 (specs/006-run-tracking-coach/field-test-results.md)
 
@@ -257,6 +257,9 @@ Epic: S15P31E104-134
 - 008: `SharedFlow<FatigueSignal>` 공개, `fatigue.*` 음성 요청과 메트로놈 요청, `RunSessionReader.samples`(1Hz) 어댑터는 008이 만든다. 그 전에는 테스트에서 fake 주입(T027, T059, T067). 실제 주입은 T080에서 확인.
 - 003·007: `RunPolicy` 구현은 각 spec이 한다. 006은 `FakeRunEngine`(T010), 정책 호출부(T038), 시작 저장(`initialRecord`, T040)을 제공한다.
 - 009: 종료 뒤 결과 화면 route(T048). `gapSplits` 확정값은 009가 DEM 고도로 `GapCalculator`(T032)를 불러 덮어쓴다.
+- **001 (2026-10-20 clarify 후속)**: 일시정지 방치 자동 종료(FR-032)에 맞는 `TrackingEndReason`이 없다. 001에 `PAUSE_TIMEOUT` 추가를 요청하고, 그 전까지 기록에는 `USER`로 남긴다(T075).
+- **009 (2026-10-20 clarify 후속)**: 목표 달성 뒤 계속 달린 기록은 `goalCompletedAt`까지만 통과를 판정한다(006 FR-025). 009 FR-003의 판정 구간을 이 값에 맞춘다.
+- **007·008 (2026-10-20 clarify 후속)**: 006은 007 전환·008 안내를 자기 7초·재확인 기준으로 버리지 않고 요청에 담긴 `expiresAfterMs`만 따른다. 008 계약(신호 판정 뒤 10초)은 바뀌지 않는다.
 
 ### Story 안 순서
 
