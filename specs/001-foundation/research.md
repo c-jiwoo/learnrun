@@ -76,3 +76,14 @@ WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한�
 - **Alternatives considered**: 2.0.0 major로 개명하는 안은 `/api/v2` 병행과 영향 spec 전체 수정이 필요해 제외했다. 각 spec이 자기 Room 표에만 두는 안은 다른 기기 복원(FR-003)과 서버 판정에서 값이 사라져 제외했다. `Pause.kind`에 멈춤·맞바람·앱 공백을 더하는 안은 기존 enum 의미가 바뀌어 `Tracking.segments` 하나로 모았다.
 
 영향 spec: 002(Goal), 003(Goal·`estimatedTargetTimeMs`·`selectLadder`), 004(`challengeGoal`·`completed`·`selectLadder`), 005(`painAreas`·`autoPause`·`defaultPhonePosition`), 006(`segments`·`completed` 등·`trackingEndReason`·진행 중 tracking 보류), 007(`intervalSummary`·`excludedReason`), 008(`fatigueEvaluation`), 009(`splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`), 010(`FeedbackProvider` 시그니처·서버 이벤트), 011(`RunCompleted`·`estimatedTargetTimeMs`), 012(`accountHint`·`completed`·서버 이벤트), 013(`WATCH_TRANSFER`).
+
+## 12. CI/CD
+
+- **Decision**: 사용자 결정(2026-10-20)대로 CI/CD는 Jenkins(EC2)에서 하고 GitLab CI(`.gitlab-ci.yml`)는 쓰지 않는다.
+  - 모듈별 변경 감지: 바뀐 경로로 `android/`·`server/`를 나눠 바뀐 쪽만 돈다. `shared/`(코치 규칙 원본)는 phone·watch·server가 함께 쓰므로 바뀌면 둘 다 돈다.
+  - MR 생성·갱신: 바뀐 모듈의 lint·ktlint·자동 테스트(Android `checkCoachPhrases`·앱 빌드 포함, 서버 Testcontainers 포함).
+  - `dev` 머지: 바뀐 모듈을 빌드하고 서버는 EC2 개발 서버에 배포, 앱은 APK를 Jenkins artifact로 보관한다. 스토어·테스터 배포 채널은 쓰지 않는다.
+  - 결과 표시: Jenkins가 GitLab commit status(이름 `jenkins/build` 고정)로 MR에 결과를 남기고, GitLab 프로젝트를 "파이프라인 성공 시에만 머지"로 바꿔 실패한 MR을 막는다. GitLab은 외부 status로 만든 파이프라인도 이 설정에 쓰지만 status가 아직 없으면 머지를 막지 못하므로, Jenkins는 webhook을 받는 즉시 `pending`부터 올린다. 성공·실패와 `dev` 빌드·배포 결과는 Mattermost 채널로 알린다. 배포가 실패하면 이전 버전을 그대로 둔다.
+- **Rationale**: 팀 서버(EC2)에 Jenkins·Mattermost 알림·모듈별 배포를 한곳에 모은다. 프로젝트에 GitLab runner가 없어 GitLab CI는 job이 시작되지 못하고 `stuck_or_timeout_failure`로 실패만 쌓였다.
+- **Alternatives considered**: GitLab CI + runner 등록은 배포·알림을 Jenkins와 이중으로 관리하게 돼 제외했다. 앱 테스터 배포(Firebase App Distribution, Play 내부 테스트)는 서명 키·계정이 정해진 뒤 검토한다.
+- **임시 기본값**: EC2·Jenkins가 준비되기 전에는 MR마다 같은 명령을 로컬에서 돌려 결과를 MR 설명에 적고, 머지 차단은 켜지 않는다.

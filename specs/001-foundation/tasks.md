@@ -37,8 +37,12 @@ Epic: S15P31E104-82
 - [x] T012 [P] 서버 ktlint 설정을 넣고 `./gradlew ktlintCheck test`가 돌게 한다 (server/.editorconfig, server/build.gradle.kts)
 - [x] T013 [P] `shared/` 폴더를 만들고 코치 규칙 원본 초기본을 둔다: `version`, `displayName=코치`, `speechLevel=HAEYO`, `maxSentencesPerUtterance=1`, `maxSpeechDurationMs=3000`, `textWarningLength=20`, `forbiddenExpressions`, `safeStopPhrase=멈추고 쉬어요` (shared/coach/coach-rules.json)
 - [x] T014 GitLab CI에서 Android `lint`·`ktlintCheck`·`:core:domain:test`·`:core:data:testFakeDebugUnitTest`·`:core:fixtures:test`, 서버 `ktlintCheck`·`test`(Docker 서비스로 Testcontainers)를 돌린다 (.gitlab-ci.yml)
+- [ ] T136 GitLab CI를 쓰지 않으므로 `.gitlab-ci.yml`을 지운다(research 12절). runner가 없어 GitLab CI는 실패 표시만 남기므로 T137보다 먼저 지우고, 그동안은 MR 템플릿의 로컬 검증 항목으로 대신한다 (T014 변경) (.gitlab-ci.yml) (S15P31E104-93)
+- [ ] T137 Jenkinsfile을 만들어 GitLab MR 생성·갱신 때 바뀐 모듈만 돌린다: `android/` 변경이면 Android `lint`·`ktlintCheck`·단위 테스트·`:app`·`:wear` assemble, `server/` 변경이면 서버 `ktlintCheck`·`test`(Docker로 Testcontainers), `shared/` 변경이면 둘 다 (T014 변경) (Jenkinsfile) (S15P31E104-93)
+- [ ] T138 Jenkins 결과를 GitLab commit status(이름 `jenkins/build` 고정)로 MR에 남기고 webhook을 받는 즉시 `pending`부터 올려 결과 전 머지를 막으며, 성공·실패를 Mattermost 채널로 알리며, GitLab 프로젝트를 "파이프라인 성공 시에만 머지"로 바꾼다(FR-029) (Jenkinsfile) (S15P31E104-93)
+- [ ] T139 `dev` 머지 때 바뀐 모듈을 빌드해 서버는 EC2 개발 서버에 배포하고 앱은 APK를 Jenkins artifact로 보관한다. 빌드·배포 결과도 Mattermost로 알리고, 배포가 실패하면 이전 버전을 그대로 둔다(FR-028·FR-029) (Jenkinsfile, server 배포 설정) (S15P31E104-93)
 
-**Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 CI가 초록이다. `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
+**Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
 ---
 
@@ -69,6 +73,7 @@ Epic: S15P31E104-82
 - [x] T028 코치 규칙 parser와 `CoachPhraseRuleChecker` 구현, 각 spec이 phrase key를 등록하는 `PhraseRegistry`를 만든다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/coach/)
 - [x] T029 `checkCoachPhrases` Gradle task를 만든다: `shared/coach/coach-rules.json`을 phone·watch resource로 복사하고 version·hash 일치 확인, 등록된 phrase key 전부 검사(실패는 빌드 실패, 20자 초과는 경고) (android/build.gradle.kts, android/app/build.gradle.kts, android/wear/build.gradle.kts)
 - [x] T030 CI에 `checkCoachPhrases`를 추가한다 (.gitlab-ci.yml)
+- [ ] T140 Jenkinsfile의 Android 단계에서 `checkCoachPhrases`를 돌린다 (T030 변경) (Jenkinsfile) (S15P31E104-94)
 
 ### Room·outbox (core/data)
 
