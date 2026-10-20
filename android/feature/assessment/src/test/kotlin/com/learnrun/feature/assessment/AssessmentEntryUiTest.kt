@@ -1,0 +1,120 @@
+package com.learnrun.feature.assessment
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.assessment.AssessmentPlanFactory
+import com.learnrun.core.domain.assessment.model.AssessmentHudState
+import com.learnrun.core.domain.assessment.model.AssessmentPlan
+import com.learnrun.core.domain.assessment.model.Remaining
+import com.learnrun.core.domain.assessment.model.SegmentKind
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Experience
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.feature.assessment.guide.FirstAssessmentGuideCard
+import com.learnrun.feature.assessment.hud.AssessmentHud
+import com.learnrun.feature.assessment.locked.StageLockedContent
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.UUID
+
+/**
+ * T021: 잠금 화면·첫 측정 안내 카드·측정 HUD(FR-001~005, FR-016, quickstart 1-1·1-5·1-12).
+ * 에뮬레이터 없이 돌도록 Robolectric으로 둔다. 나의 기록·설정 탭 접근은 app NavigationShellTest가 본다.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class AssessmentEntryUiTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val userId = Id(UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-000000000021"))
+
+    private fun plan(
+        experience: Experience,
+        axis: Axis,
+        goal: Goal?,
+    ): AssessmentPlan {
+        val profile = UserProfile.initial(userId).copy(experience = experience, axis = axis, goal = goal)
+        return (AssessmentPlanFactory.create(profile, null) as DomainResult.Success).value
+    }
+
+    @Test
+    fun lockedContentShowsMessageAndStartButton() {
+        var started = 0
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { StageLockedContent(onStart = { started++ }) } }
+
+        composeRule.onNodeWithText("첫 측정 후 내 수준과 목표에 맞게 스테이지를 구성합니다").assertIsDisplayed()
+        composeRule.onNodeWithText("측정 시작").performClick()
+        assertEquals(1, started)
+    }
+
+    @Test
+    fun guideCardForNewRunnerWithoutGoal() {
+        val plan = plan(Experience.NEW, Axis.DURATION, goal = null)
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        composeRule.onNodeWithText("걷고 달리기를 번갈아 해요").assertIsDisplayed()
+        composeRule.onNodeWithText("목표 도달 조건 없이 안전 상한까지 재요", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("30분", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("\"더 이상 못 뛰겠어요\"를 누르면", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("20초 넘게 멈추면", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("첫 측정을 해야 스테이지가 만들어져요").assertIsDisplayed()
+    }
+
+    @Test
+    fun guideCardForRunnerWithDistanceGoal() {
+        val plan = plan(Experience.CURRENT, Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 5_000.0))
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { FirstAssessmentGuideCard(plan = plan) } }
+
+        composeRule.onNodeWithText("편한 속도로 쉬지 않고 달려요").assertIsDisplayed()
+        composeRule.onNodeWithText("목표 5km에 닿으면", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("90분", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun hudShowsRemainingGoalAndStopButton() {
+        var stopped = 0
+        val state =
+            AssessmentHudState(
+                elapsedMs = 500_000,
+                distanceMeters = 1_200.0,
+                currentPaceSecPerKm = 415.0,
+                remaining = Remaining.GoalDistance(3_800.0),
+                segment = null,
+            )
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { AssessmentHud(state = state, onStop = { stopped++ }) } }
+
+        composeRule.onNodeWithText("8:20").assertIsDisplayed()
+        composeRule.onNodeWithText("1.20km").assertIsDisplayed()
+        composeRule.onNodeWithText("6'55\"").assertIsDisplayed()
+        composeRule.onNodeWithText("목표까지 3.80km", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("더 이상 못 뛰겠어요").performClick()
+        assertEquals(1, stopped)
+    }
+
+    @Test
+    fun hudShowsSafetyLimitAndWalkSegmentWithoutGoal() {
+        val state =
+            AssessmentHudState(
+                elapsedMs = 90_000,
+                distanceMeters = 230.0,
+                currentPaceSecPerKm = null,
+                remaining = Remaining.SafetyLimit(1_710_000),
+                segment = SegmentKind.WALK,
+            )
+        composeRule.setContent { LearnRunTheme(darkTheme = false) { AssessmentHud(state = state, onStop = {}) } }
+
+        composeRule.onNodeWithText("안전 상한까지 28분 30초", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("걷기 구간").assertIsDisplayed()
+    }
+}
