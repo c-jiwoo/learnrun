@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 공통 -->
+    <string name="onboarding_next">다음</string>
+    <string name="onboarding_choose_one">하나를 골라야 다음으로 넘어갈 수 있어요</string>
+    <string name="onboarding_save_failed">저장하지 못했어요. 다시 눌러 주세요</string>
+
+    <!-- US1 경험 (FR-001) -->
+    <string name="onboarding_experience_title">달려 본 적 있어요?</string>
+    <string name="onboarding_experience_new">처음 달려요</string>
+    <string name="onboarding_experience_past">예전에 달렸어요</string>
+    <string name="onboarding_experience_current">지금도 달려요</string>
+</resources>
