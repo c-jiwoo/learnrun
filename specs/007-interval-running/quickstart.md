@@ -26,7 +26,7 @@
 | 시나리오 | 기대 결과 | 근거 |
 | --- | --- | --- |
 | 워밍업 4:50 | `interval.pre_fast` "10초 뒤 빠르게 달려요" | US2-1, FR-008 |
-| 5:00 | `interval.fast` "빠르게, 1분", `IntervalView` 빠른 구간·남은 1:00·1/6 | US2-2, FR-009 |
+| 5:00 | `interval.fast` "빠르게 1분 달려요", `IntervalView` 빠른 구간·남은 1:00·1/6 | US2-2, FR-009 |
 | 6:00 | `interval.recovery` 한 문장, 회복 구간 | US2-3 |
 | 회복 구간에서 4km/h 걷기 | 일시정지 없음, 006 페이스 안내 요청 0건 | US2-4, SC-004, Edge Case |
 | 빠른 구간 30초 느림 + 30초 범위 안 | 그 구간 `inRangeTimeRatio=0.5` | US2-5, FR-014 |

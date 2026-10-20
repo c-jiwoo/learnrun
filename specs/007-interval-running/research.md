@@ -94,15 +94,15 @@
 | `interval.pre_fast` / `interval.pre_run` | 10초 뒤 빠르게 달려요 / 10초 뒤 달려요 | 빠른 구간 10초 전 |
 | `interval.pre_recovery` / `interval.pre_walk` | 10초 뒤 천천히 가요 / 10초 뒤 걸어요 | 회복 구간 10초 전 |
 | `interval.pre_cooldown` | 10초 뒤 쿨다운이에요 | 쿨다운 10초 전 |
-| `interval.fast` / `interval.run` | 빠르게, 1분 / 달리기, 1분 | 빠른 구간 시작 |
-| `interval.recovery` / `interval.walk` | 천천히 2분, 걸어도 괜찮아요 / 걷기, 2분 | 회복 구간 시작 |
+| `interval.fast` / `interval.run` | 빠르게 1분 달려요 / 1분 달려요 | 빠른 구간 시작 |
+| `interval.recovery` / `interval.walk` | 천천히 2분, 걸어도 괜찮아요 / 2분 걸어요 | 회복 구간 시작 |
 | `interval.cooldown` | 쿨다운 3분, 편하게 가요 | 쿨다운 시작 |
 | `interval.done` | 인터벌을 마쳤어요 | 쿨다운 끝 |
 | `interval.adjust_easier` | 다음 빠른 구간은 조금 편하게 가요 | 피로 조정 |
 | `interval.switch_recovery` | 회복 구간으로 바꿀게요, 천천히 가요 | 과강도 전환 |
 | `interval.suggest_finish` | 오늘은 여기까지 해도 괜찮아요 | 조정 2회 초과 |
 
-회복 구간 시작 문구는 001 코치 규칙(한 발화 한 문장)에 맞춰 "천천히 2분, 걸어도 괜찮아요" 한 문장으로 쓴다(spec US2-3). 길이는 006과 같이 TTS 실측 3초 검사를 거친다.
+빠른 구간·걷기·달리기 시작 문구는 001 코치 규칙(해요체)에 맞춰 "빠르게 1분 달려요"처럼 동사로 끝낸다("빠르게, 1분"은 해요체 검사에 걸린다). 회복 구간 시작 문구는 001 코치 규칙(한 발화 한 문장)에 맞춰 "천천히 2분, 걸어도 괜찮아요" 한 문장으로 쓴다(spec US2-3). 길이는 006과 같이 TTS 실측 3초 검사를 거친다.
 
 페이스 안내(006)는 빠른 구간에서만 켠다(`FAST`, `IN_RANGE`). 처음 1km·흔들림 안내는 인터벌 전체에서 끈다. 006에는 느림 음성 문구가 없으므로 회복·워밍업·쿨다운에서 느리다는 안내가 나올 경로가 없다(SC-004).
 
