@@ -38,4 +38,8 @@
     <!-- 음성 안내 설정(FR-022). -->
     <string name="voice_guidance_title">음성 안내</string>
     <string name="voice_guidance_description">끄면 구간·페이스 안내를 말하지 않아요. 기록과 판정은 그대로예요.</string>
+    <!-- 페이스 게이지(FR-017). 색과 함께 라벨로도 구분한다. -->
+    <string name="pace_slow">느림</string>
+    <string name="pace_in_range">목표 범위</string>
+    <string name="pace_fast">빠름</string>
 </resources>
