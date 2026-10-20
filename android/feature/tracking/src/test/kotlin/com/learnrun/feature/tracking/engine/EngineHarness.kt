@@ -5,6 +5,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.VoiceLog
+import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
@@ -36,8 +37,13 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import org.junit.jupiter.api.Assertions.assertEquals
 
-/** 세션 행과 중간 저장·종료 확정을 메모리에 남기는 저장소. 종료 tracking은 001 규칙(Tracking.validate)으로 검사한다. */
-class FakeRunSessionStore : RunSessionStore {
+/**
+ * 세션 행과 중간 저장·종료 확정을 메모리에 남기는 저장소. 종료 tracking은 001 규칙(Tracking.validate)으로 검사한다.
+ * [runs]를 주면 RunCheckpointWriter처럼 001 저장소에 중간 저장·종료 확정을 같이 쓴다.
+ */
+class FakeRunSessionStore(
+    private val runs: RunRepository? = null,
+) : RunSessionStore {
     val checkpoints = mutableListOf<Pair<RunSessionRecord, TrackingPatch?>>()
     val finished = mutableListOf<Tracking>()
     var row: RunSessionRecord? = null
@@ -53,6 +59,7 @@ class FakeRunSessionStore : RunSessionStore {
         patch: TrackingPatch?,
     ): DomainResult<Unit> {
         checkpoints += session to patch
+        patch?.let { runs?.appendTracking(session.runId, it) }
         row = session
         flow.value = session
         return DomainResult.Success(Unit)
@@ -68,6 +75,9 @@ class FakeRunSessionStore : RunSessionStore {
             row = session
             return DomainResult.Failure(DomainError.Unavailable())
         }
+        val saved = runs?.finish(session.runId, result)
+        val alreadyFinished = (saved as? DomainResult.Failure)?.error.let { it is DomainError.Validation && it.field == "tracking.endedAt" }
+        if (saved is DomainResult.Failure && !alreadyFinished) return saved
         finished += result.tracking
         row = null
         flow.value = null
@@ -147,6 +157,7 @@ class EngineHarness(
     session: RunSessionRecord? = null,
     restored: Tracking? = null,
     val clock: ReplayClock = ReplayClock(),
+    val store: FakeRunSessionStore = FakeRunSessionStore(),
 ) {
     val context =
         RunContext(
@@ -158,7 +169,6 @@ class EngineHarness(
             startedAt = TrackReplaySource.DEFAULT_START,
             weather = request.weather,
         )
-    val store = FakeRunSessionStore()
     val voice = RecordingVoice()
     val holder = ActiveRunSessionHolder()
     val events = mutableListOf<RunEvent>()
