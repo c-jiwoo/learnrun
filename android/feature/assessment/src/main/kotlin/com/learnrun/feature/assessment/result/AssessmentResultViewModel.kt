@@ -1,0 +1,98 @@
+package com.learnrun.feature.assessment.result
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.learnrun.core.domain.assessment.AssessmentRepository
+import com.learnrun.core.domain.assessment.InvalidStreakAdvisor
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.stage.MeasurementType
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** 결과 화면에서 저장이 안 된 이유. */
+enum class ResultProblem {
+    // 004 사다리 규칙이 아직 없어 추천을 만들 수 없다.
+    RULES_UNAVAILABLE,
+    SAVE_FAILED,
+}
+
+/**
+ * 측정 결과·체감 강도 화면(US2 AS1, FR-011, research R11). 유효 측정은 체감 강도를 고를 때 저장하고 제안 화면으로 보낸다.
+ * 앱을 다시 열어 들어오면 run으로 측정값을 다시 계산하므로 체감 강도 입력부터 이어 간다.
+ */
+class AssessmentResultViewModel(
+    private val repository: AssessmentRepository,
+    private val runId: RunId,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow<AssessmentResultUiState>(AssessmentResultUiState.Loading)
+    val state: StateFlow<AssessmentResultUiState> = mutableState.asStateFlow()
+
+    // 체감 강도까지 저장해 만든 제안. 화면이 제안 화면으로 넘어간다.
+    private val mutableProposal = MutableStateFlow<Id?>(null)
+    val proposal: StateFlow<Id?> = mutableProposal.asStateFlow()
+
+    init {
+        viewModelScope.launch { load() }
+    }
+
+    fun onExertionSelected(level: Int) {
+        mutableState.update { (it as? AssessmentResultUiState.Valid)?.copy(selectedExertion = level, problem = null) ?: it }
+    }
+
+    fun onNext() {
+        val current = mutableState.value as? AssessmentResultUiState.Valid ?: return
+        val exertion = current.selectedExertion ?: return
+        if (current.saving) return
+        mutableState.value = current.copy(saving = true, problem = null)
+        viewModelScope.launch {
+            when (val saved = repository.saveValid(runId, exertion)) {
+                is DomainResult.Success -> {
+                    mutableState.value = current.copy(saving = false)
+                    mutableProposal.value = saved.value.id
+                }
+
+                is DomainResult.Failure -> {
+                    val problem = if (saved.error is DomainError.Unavailable) ResultProblem.RULES_UNAVAILABLE else ResultProblem.SAVE_FAILED
+                    mutableState.value = current.copy(saving = false, problem = problem)
+                }
+            }
+        }
+    }
+
+    private suspend fun load() {
+        val outcome =
+            when (val evaluated = repository.evaluate(runId)) {
+                is DomainResult.Success -> evaluated.value
+                is DomainResult.Failure -> return run { mutableState.value = AssessmentResultUiState.Missing }
+            }
+        val computation = outcome.computation
+        if (!computation.valid) {
+            // 무효 측정은 체감 강도 없이 종료 즉시 저장한다(research R11). 이미 저장했으면 그 값을 쓴다.
+            if (outcome.saved == null) repository.saveInvalid(runId)
+            val advice =
+                InvalidStreakAdvisor.advise(repository.observeHistory().first()) ?: InvalidStreakAdvisor.single(computation.invalidReason)
+            mutableState.value =
+                AssessmentResultUiState.Invalid(
+                    reason = computation.invalidReason,
+                    advice = advice,
+                    firstMeasurement = outcome.type == MeasurementType.FIRST,
+                )
+            return
+        }
+        mutableState.value =
+            AssessmentResultUiState.Valid(
+                sustainedMs = computation.sustainedMs,
+                distanceMeters = computation.distanceMeters,
+                comfortablePaceSecPerKm = computation.comfortablePaceSecPerKm,
+                selectedExertion = outcome.saved?.perceivedExertion,
+                saving = false,
+            )
+    }
+}
