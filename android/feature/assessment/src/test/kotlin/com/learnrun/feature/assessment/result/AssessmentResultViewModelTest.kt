@@ -1,6 +1,7 @@
 package com.learnrun.feature.assessment.result
 
 import com.learnrun.core.domain.assessment.AssessmentOutcome
+import com.learnrun.core.domain.assessment.InvalidStreakAdvisor
 import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.assessment.model.MeasurementComputation
 import com.learnrun.core.domain.common.DomainError
@@ -101,7 +102,10 @@ class AssessmentResultViewModelTest {
 
         val vm = AssessmentResultViewModel(repository, runId)
 
-        assertEquals(AssessmentResultUiState.Invalid(InvalidReason.SHORT_DISTANCE), vm.state.value)
+        assertEquals(
+            AssessmentResultUiState.Invalid(InvalidReason.SHORT_DISTANCE, InvalidStreakAdvisor.single(InvalidReason.SHORT_DISTANCE)),
+            vm.state.value,
+        )
         assertEquals(listOf(runId), repository.savedInvalid)
     }
 

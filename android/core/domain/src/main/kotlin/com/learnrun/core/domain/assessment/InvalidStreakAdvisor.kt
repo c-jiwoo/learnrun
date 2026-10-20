@@ -38,6 +38,10 @@ object InvalidStreakAdvisor {
         )
     }
 
+    /** 이력을 읽지 못했을 때 이번 무효 하나만으로 만든 안내. */
+    fun single(reason: InvalidReason?): InvalidAdvice =
+        InvalidAdvice(streak = 1, dominantReason = reason, emphasis = false, tip = tip(reason, false))
+
     private fun tip(
         reason: InvalidReason?,
         walkingHint: Boolean,

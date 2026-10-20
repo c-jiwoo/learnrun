@@ -57,6 +57,19 @@
     <!-- 무효 측정(FR-017) -->
     <string name="assessment_invalid_title">이번 측정은 쓸 수 없어요</string>
     <string name="assessment_invalid_retry">다시 재기</string>
+    <string name="assessment_invalid_reason_permission">위치 권한이 꺼져 측정이 멈췄어요</string>
+    <string name="assessment_invalid_reason_poor_gps">위치 신호가 약한 구간이 많았어요</string>
+    <string name="assessment_invalid_reason_short_time">달린 시간이 3분이 안 돼요</string>
+    <string name="assessment_invalid_reason_short_distance">달린 거리가 300m가 안 돼요</string>
+    <string name="assessment_invalid_reason_unknown">측정값이 모자라요</string>
+    <string name="assessment_invalid_tip_permission">위치 권한을 켜고 다시 재요</string>
+    <string name="assessment_invalid_tip_open_sky">신호가 좋은 곳에서 다시 재 봐요</string>
+    <string name="assessment_invalid_tip_open_sky_emphasis">하늘이 트인 곳으로 옮겨서 다시 재 봐요. 높은 건물이나 나무 사이는 신호가 약해요.</string>
+    <string name="assessment_invalid_tip_walking">걷기는 멈춤이 아니에요. 힘들면 서지 말고 걸어요. 달리기 1분·걷기 1분을 섞어 봐도 좋아요.</string>
+    <string name="assessment_invalid_tip_run_longer">3분 이상 달려요</string>
+    <string name="assessment_invalid_tip_run_farther">300m 이상 달려요</string>
+    <string name="assessment_invalid_streak">%1$d번 이어서 측정이 안 됐어요</string>
+    <string name="assessment_invalid_locked">첫 유효 측정 전까지 스테이지는 잠겨 있어요.</string>
     <!-- 사다리 제안(US2 AS2~AS5, FR-012~014) -->
     <string name="assessment_recommend_first_goal">1단계 목표</string>
     <string name="assessment_recommend_pace">목표 페이스 %1$s ~ %2$s</string>
@@ -64,4 +77,20 @@
     <string name="assessment_recommend_easier">조금 쉽게 · %1$s</string>
     <string name="assessment_recommend_unavailable">이 제안은 더 이상 고를 수 없어요.</string>
     <string name="assessment_recommend_failed">지금은 고르지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
+    <!-- 재측정 제안(US3 AS4~AS7, FR-019) -->
+    <string name="assessment_recommend_reassess_title">새 사다리 제안</string>
+    <string name="assessment_recommend_apply">적용할 목표: %1$s</string>
+    <string name="assessment_recommend_apply_when">선택 후 다음 달리기부터 적용해요</string>
+    <string name="assessment_recommend_reassess_default">새로 짜기 · 기본으로 시작</string>
+    <string name="assessment_recommend_reassess_easier">새로 짜기 · 조금 쉽게 · %1$s</string>
+    <string name="assessment_recommend_keep">지금 스테이지 유지</string>
+    <string name="assessment_axis_duration">이어 달리는 시간</string>
+    <string name="assessment_axis_distance">달리는 거리</string>
+    <string name="assessment_axis_record">기록 줄이기</string>
+    <string name="assessment_axis_weight">체중 줄이기</string>
+
+    <!-- 예약 취소 뒤 재선택 안내(US3 AS8, FR-020) -->
+    <string name="assessment_reselect_message">목표가 바뀌어 예약한 새 사다리를 취소했어요. 바뀐 목표로 다시 골라요</string>
+    <string name="assessment_reselect_action">다시 고르기</string>
+    <string name="assessment_reselect_failed">지금은 새 제안을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.</string>
 </resources>

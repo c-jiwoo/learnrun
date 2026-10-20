@@ -3,13 +3,16 @@ package com.learnrun.feature.assessment.result
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.assessment.AssessmentRepository
+import com.learnrun.core.domain.assessment.InvalidStreakAdvisor
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.stage.MeasurementType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -73,7 +76,14 @@ class AssessmentResultViewModel(
         if (!computation.valid) {
             // 무효 측정은 체감 강도 없이 종료 즉시 저장한다(research R11). 이미 저장했으면 그 값을 쓴다.
             if (outcome.saved == null) repository.saveInvalid(runId)
-            mutableState.value = AssessmentResultUiState.Invalid(computation.invalidReason)
+            val advice =
+                InvalidStreakAdvisor.advise(repository.observeHistory().first()) ?: InvalidStreakAdvisor.single(computation.invalidReason)
+            mutableState.value =
+                AssessmentResultUiState.Invalid(
+                    reason = computation.invalidReason,
+                    advice = advice,
+                    firstMeasurement = outcome.type == MeasurementType.FIRST,
+                )
             return
         }
         mutableState.value =

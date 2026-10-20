@@ -1,5 +1,6 @@
 package com.learnrun.feature.assessment.result
 
+import com.learnrun.core.domain.assessment.model.InvalidAdvice
 import com.learnrun.core.domain.assessment.model.InvalidReason
 
 sealed interface AssessmentResultUiState {
@@ -18,8 +19,10 @@ sealed interface AssessmentResultUiState {
         val problem: ResultProblem? = null,
     ) : AssessmentResultUiState
 
-    /** 무효 측정. 체감 강도를 묻지 않고 이유와 "다시 재기"만 준다(FR-017). */
+    /** 무효 측정. 체감 강도를 묻지 않고 이유와 해결 방법, "다시 재기"만 준다(FR-017). [advice]로 연속 무효를 강조한다(FR-021). */
     data class Invalid(
         val reason: InvalidReason?,
+        val advice: InvalidAdvice,
+        val firstMeasurement: Boolean = true,
     ) : AssessmentResultUiState
 }
