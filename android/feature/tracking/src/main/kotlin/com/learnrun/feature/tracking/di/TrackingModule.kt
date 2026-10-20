@@ -101,6 +101,7 @@ object TrackingModule {
             elapsedMs = { monotonic.elapsedRealtimeNanos() / 1_000_000 },
             scope = scope,
             sessionActive = { holder.snapshot.value != null },
+            // T064(US3)에서 voiceGuidanceEnabled 설정(DataStore, 기본 true)을 읽도록 바꾼다. 그 전까지는 항상 켠다.
             voiceEnabled = { true },
             ruleVersion = config.version,
         ).also { it.start() }

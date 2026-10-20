@@ -95,7 +95,8 @@ interface RunSessionStore {
 
     /**
      * 종료 확정(001 RunRepository.finish) 뒤 세션 행을 지운다. 이미 끝난 run이면 확정은 건너뛰고 행만 지운다.
-     * 확정이 실패하면 행을 FINISHING으로 남겨 다음 실행 때 다시 시도한다(FR-004).
+     * 저장소가 잠시 안 돼 실패하면 행을 FINISHING으로 남겨 다음 실행 때 다시 시도한다(FR-004).
+     * 다시 해도 같은 값이면 매번 실패하는 오류(Validation·Conflict)는 행을 지우고 실패를 돌려준다. run은 마지막 중간 저장까지 남는다.
      */
     suspend fun finish(
         session: RunSessionRecord,

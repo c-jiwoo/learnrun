@@ -51,8 +51,9 @@ class ActiveRunSessionHolder
             }
         }
 
-        /** 달리기가 끝나면 snapshot을 비운다. */
+        /** 달리기가 끝나면 snapshot을 비운다. 아직 알리지 못한 버린 샘플 수가 있으면 먼저 알린다. */
         fun clear() {
+            if (dropped > 0) eventFlow.tryEmit(RunEvent.SamplesDropped(dropped))
             snapshotFlow.value = null
             dropped = 0
         }
