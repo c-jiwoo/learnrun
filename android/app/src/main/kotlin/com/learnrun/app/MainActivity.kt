@@ -15,8 +15,10 @@ import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import dagger.hilt.android.AndroidEntryPoint
@@ -33,6 +35,12 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var consents: ConsentRepository
 
+    @Inject
+    lateinit var assessment: AssessmentRepository
+
+    @Inject
+    lateinit var stages: StageRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -41,18 +49,22 @@ class MainActivity : ComponentActivity() {
                 val gate: SessionGateViewModel = hiltViewModel()
                 val signedIn by gate.signedIn.collectAsStateWithLifecycle()
                 val userId by gate.userId.collectAsStateWithLifecycle()
+                // 첫 사다리를 고르기 전(StageState 없음)에는 스테이지 홈을 잠근다(003 FR-016).
+                val stage by stages.observe().collectAsStateWithLifecycle(initialValue = null)
+                val hasStage = stage != null
                 // 로그인 전후로 재동의 게이트 안팎을 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
                 val navHost =
                     remember {
-                        movableContentOf { isSignedIn: Boolean ->
-                            // 측정 기록 조회(003·004)가 붙기 전이라 잠긴 스테이지 홈으로 시작한다.
+                        movableContentOf { isSignedIn: Boolean, unlocked: Boolean ->
                             LearnRunNavHost(
-                                hasValidMeasurement = false,
+                                hasValidMeasurement = unlocked,
                                 signedIn = isSignedIn,
                                 signupScreen = { onFinished -> SignupDestination(foundation, onFinished) },
                                 accountScreen = { item -> AccountDestination(foundation, item) },
                                 permissionStateProvider = permissionStateProvider,
                                 consentSettings = { ConsentSettingsRoute(consents = consents, sync = foundation.sync) },
+                                assessment = assessment,
+                                stages = stages,
                             )
                         }
                     }
@@ -61,9 +73,9 @@ class MainActivity : ComponentActivity() {
                     val account = userId
                     if (isSignedIn && account != null) {
                         // 동의 기록은 계정 DB에 있어 로그인한 뒤에만 묻는다. 문구가 바뀌었으면 재동의부터 묻고, 거절해도 넘어간다(FR-015).
-                        ReconsentGate(userId = account, consents = consents, sync = foundation.sync) { navHost(true) }
+                        ReconsentGate(userId = account, consents = consents, sync = foundation.sync) { navHost(true, hasStage) }
                     } else {
-                        navHost(isSignedIn)
+                        navHost(isSignedIn, hasStage)
                     }
                 }
             }

@@ -78,5 +78,5 @@ null → EXPERIENCE → RUN_ANSWER → GOAL → WEEKLY_FREQUENCY → REMINDER �
 | --- | --- | --- |
 | 프로필 값 | `user_profiles`(001) | `user_profiles`(001) |
 | 목표 변경 예약 | `goal_change_reservations`(001) | `goal_change_reservations`(001) |
-| 온보딩 진행 상태 | `onboarding_progress` | `onboarding_progress`(`V002_1__onboarding_progress.sql`) |
+| 온보딩 진행 상태 | `onboarding_progress` | `onboarding_progress`(`V21__onboarding_progress.sql`) |
 | 화면 입력 중 임시 값 | ViewModel `SavedStateHandle` | 없음 |

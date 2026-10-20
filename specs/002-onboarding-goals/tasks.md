@@ -24,7 +24,7 @@ Epic: S15P31E104-111
 
 - [x] T001 `feature/onboarding` Android library 모듈을 만들고 `core:domain`·`core:designsystem` 의존성과 Hilt·Compose 플러그인을 설정한다 (android/feature/onboarding/build.gradle.kts)
 - [x] T002 `:feature:onboarding`을 settings에 등록하고 `app` 모듈 의존성에 추가한다 (android/settings.gradle.kts, android/app/build.gradle.kts)
-- [ ] T003 [P] 서버 `com.learnrun.onboarding` 패키지와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/onboarding/, server/src/test/java/com/learnrun/onboarding/)
+- [x] T003 [P] 서버 `com.learnrun.onboarding` 패키지와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/onboarding/, server/src/test/java/com/learnrun/onboarding/)
 
 ---
 
@@ -39,22 +39,23 @@ Epic: S15P31E104-111
 - [x] T006 [P] `OnboardingRepository` port(`observe`, `observeCompleted`, `saveStep`, `complete`)를 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingRepository.kt)
 - [x] T007 [P] 013 소유 `HealthWeightReader`의 사용 계약을 contracts/android-interfaces.md대로 정의한다. 011 `WeightRecordRepository`는 011이 선언한 port를 그대로 쓰고 002에 따로 두지 않는다. 013이 다른 signature를 정했으면 그쪽을 따른다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/port/HealthWeightReader.kt)
 - [x] T008 [P] `FakeHealthWeightReader`(주입 값, 호출 수 기록)를 만든다. `FakeWeightRecordRepository`는 T091, `FakeReminderPrompt`는 T090으로 나눴다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeHealthWeightReader.kt)
-- [ ] T090 [P] 알림 단계 slot 대역 `FakeReminderPrompt`(`onDone`·`onSkip` 버튼만 있음)를 만든다. Compose 컴포넌트라 순수 JVM인 `core/fixtures` 대신 화면 테스트 소스에 둔다 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/FakeReminderPrompt.kt)
+- [x] T090 [P] 알림 단계 slot 대역 `FakeReminderPrompt`(`onDone`·`onSkip` 버튼만 있음)를 만든다. Compose 컴포넌트라 순수 JVM인 `core/fixtures` 대신 화면 테스트 소스에 둔다 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/FakeReminderPrompt.kt)
 - [ ] T091 [P] `FakeWeightRecordRepository`(`addManual` 호출·`entryPoint` 기록, 실패 주입)를 만든다. 011 T005가 `core/domain/records/WeightRecordRepository.kt` port를 정의한 뒤 한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeWeightRecordRepository.kt)
 - [x] T009 [P] 단계별 중단 상태와 축별 입력 표본을 담은 `OnboardingFixtures` 뼈대를 만든다. `goalInputCases`는 각 Story에서 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
 - [x] T010 [P] 진행 상태 전이 규칙(`lastSavedStep` 감소 금지, 재진입 = 다음 단계, `COMPLETED` 이후 불변) 단위 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgressTransitionTest.kt)
 - [x] T011 진행 상태 전이 함수(`advance`, `resumeStep`)를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgress.kt)
-- [ ] T012 [P] Room `onboarding_progress` entity·DAO와 001 동기화 메타데이터 컬럼을 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingProgressEntity.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingProgressDao.kt)
-- [ ] T013 001 Room database에 `OnboardingProgressEntity`를 등록하고 Room migration을 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/db/LearnRunDatabase.kt)
-- [ ] T014 [P] `OnboardingApi` Retrofit 인터페이스(`GET/PUT /me/onboarding`)와 DTO, fake API를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/remote/OnboardingApi.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/remote/FakeOnboardingApi.kt)
-- [ ] T015 [P] Room in-memory 테스트를 쓴다: 단계 저장(프로필 patch·진행 상태·outbox)이 한 트랜잭션인지, outbox가 `PATCH /me/profile` → `PUT /me/onboarding` 순서로 나가는지, 앱 재시작 후 `resumeStep`이 맞는지(SC-006) (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImplTest.kt)
-- [ ] T016 `OnboardingRepositoryImpl`을 구현한다. 단계 저장 시 프로필 patch와 진행 상태를 `core/data` 안의 한 Room 트랜잭션에 쓰고, outbox는 `PATCH /me/profile` 다음에 `PUT /me/onboarding` 순서로 쌓는다. 001 `SyncCoordinator`는 종류 순서(동의 → 프로필·기반 상태 → run)로 보내므로 온보딩 mutation을 프로필 mutation 뒤에 보내는 종류로 등록한다. 001 `SyncCoordinator`에 이런 등록 지점이 없으면 001에 요청한다. 재설치 시 `GET /me/onboarding`으로 복원한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
-- [ ] T017 `OnboardingRepository`·API·DAO Hilt 바인딩을 `fakeDebug`·`serverDebug`별로 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingDataModule.kt)
-- [ ] T018 [P] 서버 Flyway migration으로 `onboarding_progress` 표를 만든다 (server/src/main/resources/db/migration/V002_1__onboarding_progress.sql)
-- [ ] T019 [P] `GET/PUT /me/onboarding` 계약 테스트를 쓴다: 미시작 기본값, `baseRevision` 409, 같은 `mutationId` 재사용, 단계 감소·완료 후 변경 409 (server/src/test/java/com/learnrun/onboarding/OnboardingControllerContractTest.java)
-- [ ] T020 서버 `OnboardingProgressEntity`·`Repository`를 만든다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressEntity.java, server/src/main/java/com/learnrun/onboarding/OnboardingProgressRepository.java)
-- [ ] T021 `OnboardingProgressService`와 `OnboardingController`(`GET/PUT /me/onboarding`, revision·멱등·단계 감소 금지)를 구현한다. 완료 조건 검사는 US3에서 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java, server/src/main/java/com/learnrun/onboarding/OnboardingController.java)
-- [ ] T022 `OnboardingNavGraph`에 `onboarding/{resume}` 진입, 단계별 destination 자리, `lastSavedStep` 다음 단계로 보내는 라우팅, 알림 단계 composable slot(`reminderContent`) 파라미터를 만들고 001 `LearnRunNavHost.kt`에 graph를 등록한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T012 [P] Room `onboarding_progress` entity·DAO와 001 동기화 메타데이터 컬럼을 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingProgressEntity.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingProgressDao.kt)
+- [x] T013 001 Room database에 `OnboardingProgressEntity`를 등록하고 Room migration을 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/db/LearnRunDatabase.kt)
+- [x] T014 [P] `OnboardingApi` Retrofit 인터페이스(`GET/PUT /me/onboarding`)와 DTO, fake API를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/remote/OnboardingApi.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/onboarding/remote/FakeOnboardingApi.kt). fake API는 001 FakeFoundationApi처럼 fake flavor에 둔다
+- [x] T015 [P] Room in-memory 테스트를 쓴다: 단계 저장(프로필 patch·profile outbox·진행 상태)이 한 트랜잭션인지, 맞춤 질문 답이 경험과 맞지 않으면 아무것도 저장하지 않는지, 앱 재시작 후 `resumeStep`이 맞는지(SC-006), 로컬에 없으면 `GET /me/onboarding`으로 복원하는지. 온보딩 outbox 순서는 T092에서 본다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImplTest.kt)
+- [x] T016 `OnboardingRepositoryImpl`을 구현한다. 단계 저장 시 프로필 patch(001 `OutboxWriter.profile`로 `PATCH /me/profile` outbox 포함)와 진행 상태를 `core/data` 안의 한 Room 트랜잭션에 쓴다. 001 코드는 고치지 않는다. 온보딩 진행 상태 전송은 001 T152 등록 지점이 생긴 뒤 T092에서 붙인다. 재설치 시 `GET /me/onboarding`으로 복원한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
+- [x] T017 `OnboardingRepository`·API·DAO Hilt 바인딩을 `fakeDebug`·`serverDebug`별로 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingDataModule.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/onboarding/di/OnboardingApiModule.kt, android/core/data/src/server/kotlin/com/learnrun/core/data/onboarding/di/OnboardingApiModule.kt)
+- [ ] T092 001 T152(다른 spec mutation 등록 지점)가 들어오면 단계 저장 트랜잭션에서 온보딩 진행 상태 mutation(`PUT /me/onboarding`)을 outbox에 넣고 profile 바로 뒤에 보내게 등록한다. ack로 revision·updatedAt·changeSeq를 반영하고, 복원 GET에 실패한 채 로컬에서 시작한 진행 상태가 서버 값과 다르면 서버 값을 우선해 합치는 규칙을 정한다(첫 PUT의 409 REVISION_CONFLICT 처리 포함). Room 테스트로 `PATCH /me/profile` → `PUT /me/onboarding` 순서를 확인한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImplTest.kt)
+- [x] T018 [P] 서버 Flyway migration으로 `onboarding_progress` 표를 만든다 (server/src/main/resources/db/migration/V21__onboarding_progress.sql). 번호는 dev 마지막 migration(V20) 뒤로 둔다
+- [x] T019 [P] `GET/PUT /me/onboarding` 계약 테스트를 쓴다: 미시작 기본값, `baseRevision` 409, 같은 `mutationId` 재사용, 단계 감소·완료 후 변경 409 (server/src/test/java/com/learnrun/onboarding/OnboardingControllerContractTest.java)
+- [x] T020 서버 `OnboardingProgressEntity`·`Repository`를 만든다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressEntity.java, server/src/main/java/com/learnrun/onboarding/OnboardingProgressRepository.java, OnboardingStep·RunAnswerChoice·ReminderOutcome enum)
+- [x] T021 `OnboardingProgressService`와 `OnboardingController`(`GET/PUT /me/onboarding`, revision·멱등·단계 감소 금지)를 구현한다. 완료 조건 검사는 US3에서 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java, server/src/main/java/com/learnrun/onboarding/OnboardingController.java)
+- [x] T022 `OnboardingNavGraph`(`onboardingGraph`)에 `onboarding` graph와 `onboarding/resume` 진입, 단계별 destination 자리, `lastSavedStep` 다음 단계로 보내는 라우팅(`OnboardingResumeViewModel`), 알림 단계 composable slot(`reminderContent`)·완료 콜백(`onCompleted`) 파라미터를 만든다. 001 `LearnRunNavHost.kt`에 graph를 등록하는 일은 001 T154로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingResumeViewModel.kt)
 
 **Checkpoint**: 진행 상태 저장·복원·동기화가 동작하고 각 단계 화면을 붙일 수 있다
 
@@ -232,7 +233,8 @@ Epic: S15P31E104-111
 - **011**: `WeightRecordRepository.addManual(input, ONBOARDING|GOAL_CHANGE)`. 011 T005 port가 들어오면 T091 fake를 만들고, 실제 구현(011 T018)이 들어오기 전까지 그 fake로 검증한다. 그 전에는 체중 저장 경로(T016의 WEIGHT 분기, US4 체중 저장)를 연결하지 않는다.
 - **012**: `RunReminderPrompt`·`NotificationSettingsRepository`. 012 구현 전까지 T052의 자리 표시와 T090 `FakeReminderPrompt`로 검증한다.
 - **013**: `HealthWeightReader`. 그 전까지 T008 fake로 검증한다.
-- **001 서버 Java 이식**: 001 tasks의 "002~014의 서버 task는 T151까지 끝난 뒤 시작한다"에 따라 002 서버 task(T003, T018~T021, T025, T031, T036, T043, T047 서버 쪽, T054 등 `server/` 경로 task)는 001 T151 완료 뒤 한다. 그 전에는 Android task만 진행한다.
+- **001 T152**: 001 `SyncCoordinator`에 다른 spec mutation을 등록할 지점이 없어 001 tasks에 T152(T053 변경)로 요청했다. 그 전까지 002는 001 코드를 고치지 않고, 온보딩 진행 상태는 Room에만 저장한다(T092에서 전송을 붙인다).
+- **001 T153 (출시 조건)**: 001은 프로필에 `weeklyFrequency`가 있으면 축·목표·목표 거리·주간 빈도 직접 PATCH를 422 `RESERVATION_REQUIRED`로 막는다. 002 순서상 주간 빈도가 목표보다 먼저 저장되므로, 주간 빈도 저장 뒤 목표로 돌아가 다시 저장하면 로컬은 새 목표, 서버는 이전 목표로 어긋나고 거절된 outbox 행이 CONFLICT로 남는다(재현 확인). 잠금 기준을 `stage_states` 존재로 바꾸는 001 T153이 머지되기 전에는 002 온보딩을 출시하지 않는다.
 - **003**: T076·T080의 예상 기록 추천은 003이 저장한 `estimatedTargetTimeMs`가 필요하다. 없으면 추천하지 않는다. 재측정 교체 예약이 목표 변경으로 취소된 뒤의 재선택 안내(FR-022)는 003 스토리 3이 맡는다.
 - **004·005·001 권한 흐름**: T055·T056은 대상 destination이 없으면 자리 표시 route로 연결하고, 해당 spec 구현 때 실제 화면으로 바꾼다.
 

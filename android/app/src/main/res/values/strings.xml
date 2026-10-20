@@ -10,7 +10,6 @@
 
     <!-- 스테이지 홈 (004). 첫 유효 측정 전에는 잠긴 화면을 보여 준다(003 FR-016). -->
     <string name="stage_locked_title">스테이지가 아직 잠겨 있어요</string>
-    <string name="stage_locked_message">실력 재기를 한 번 마치면 내게 맞는 스테이지가 열려요.</string>
     <string name="stage_home_title">스테이지</string>
 
     <string name="records_home_title">나의 기록</string>

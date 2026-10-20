@@ -50,6 +50,9 @@ dependencies {
     // 단계별 ViewModel을 @HiltViewModel로 주입받는다.
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // OnboardingNavGraph: 앱 NavHost에 붙일 단계별 destination과 이어 가기 라우팅.
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.hilt.navigation.compose)
 
     // 중단 상태 fixture·fake port로 ViewModel과 화면을 확인한다.
     testImplementation(project(":core:fixtures"))
