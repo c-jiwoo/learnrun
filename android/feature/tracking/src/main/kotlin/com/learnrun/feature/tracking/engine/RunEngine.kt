@@ -456,6 +456,8 @@ class RunEngine(
         if (state != RunSessionState.RUNNING) return
         val nowNanos = now()
         advance(nowNanos)
+        // 같은 틱에 advance()가 자동 일시정지를 걸었으면 그 일시정지를 그대로 두고 저장만 한다. Pause를 겹쳐 쌓지 않는다.
+        if (state != RunSessionState.RUNNING) return saveNow(nowNanos)
         val at = wallAt(nowNanos)
         state = RunSessionState.PAUSED
         pauseKind = kind
@@ -471,6 +473,8 @@ class RunEngine(
         if (state != RunSessionState.PAUSED) return
         val nowNanos = now()
         advance(nowNanos)
+        // 같은 틱에 advance()가 자동 재개했으면 Resumed를 또 내지 않고 저장만 한다.
+        if (state != RunSessionState.PAUSED) return saveNow(nowNanos)
         val at = wallAt(nowNanos)
         closeOpenPause(at)
         state = RunSessionState.RUNNING
@@ -479,6 +483,11 @@ class RunEngine(
         dismissPauseLong()
         motion.reset()
         emitAndDecide(RunEvent.Resumed)
+        publish(sampleAt(nowNanos))
+        checkpoint(nowNanos)
+    }
+
+    private suspend fun saveNow(nowNanos: Long) {
         publish(sampleAt(nowNanos))
         checkpoint(nowNanos)
     }

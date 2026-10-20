@@ -107,6 +107,50 @@ class RunEngineAutoPauseTest {
         }
 
     @Test
+    fun `자동 일시정지가 걸리는 틱에 수동 일시정지를 눌러도 Pause는 1개다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val pauseSecond = firstSecondOf { it is RunEvent.Paused }
+            val h = EngineHarness(TrackingStarts.maintenance25Min(autoPause = true), backgroundScope)
+            h.engine.begin()
+            // 그 초의 tick 전에 pause()가 먼저 advance()를 돌려 같은 틱에 자동 일시정지가 걸린다.
+            h.replay(signalWait) { second -> if (second == pauseSecond) h.engine.pause() }
+
+            assertEquals(1, h.events.count { it is RunEvent.Paused })
+            h.engine.finish(FinishReason.USER)
+            assertEquals(
+                1,
+                h.store.finished
+                    .single()
+                    .pauses.size,
+            )
+        }
+
+    @Test
+    fun `자동 재개가 걸리는 틱에 수동 재개를 눌러도 Resumed는 한 번이다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val resumeSecond = firstSecondOf { it == RunEvent.Resumed }
+            val h = EngineHarness(TrackingStarts.maintenance25Min(autoPause = true), backgroundScope)
+            h.engine.begin()
+            h.replay(signalWait) { second -> if (second == resumeSecond) h.engine.resume() }
+
+            assertEquals(1, h.events.count { it == RunEvent.Resumed })
+            assertEquals(2, h.tones)
+            h.engine.finish(FinishReason.USER)
+            val tracking = h.store.finished.single()
+            val paused = Duration.between(tracking.pauses.single().startedAt, tracking.pauses.single().endedAt).toMillis()
+            assertEquals(tracking.elapsedMs - paused, tracking.movingMs)
+        }
+
+    // 같은 재생을 한 번 돌려 [match] 이벤트가 처음 나오는 tick의 초를 찾는다. 재생은 결정적이다.
+    private suspend fun kotlinx.coroutines.test.TestScope.firstSecondOf(match: (RunEvent) -> Boolean): Long {
+        val probe = EngineHarness(TrackingStarts.maintenance25Min(autoPause = true), backgroundScope)
+        probe.engine.begin()
+        var found: Long? = null
+        probe.replay(signalWait) { second -> if (found == null && probe.events.any(match)) found = second - 1 }
+        return found!!
+    }
+
+    @Test
     fun `자동 일시정지가 꺼져 있으면 경과 시간은 그대로 가고 STOPPED_EXCLUDED 1개다`() =
         runTest(UnconfinedTestDispatcher()) {
             val h = EngineHarness(TrackingStarts.maintenance25Min(autoPause = false), backgroundScope)
