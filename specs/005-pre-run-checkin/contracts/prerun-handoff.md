@@ -39,7 +39,7 @@ PreRunRoute.assessment(type: FIRST | REASSESSMENT)   // 003 StageLockedContent, 
 | preparedPlanVersion | Long? | 004 `TodayRunPlan.version` |
 | checkIn | CheckIn? | 001 계약 1.1.0 형태(`pain`, `painAreas: List<String>`, `fatigue`, `recordedAt`). ASSESSMENT면 null |
 | mode | RunMode | PHONE / PHONE_WATCH / WATCH |
-| phonePosition | PhonePosition? | PHONE일 때만 |
+| phonePosition | PhonePosition? | PHONE이면 필수, PHONE_WATCH·WATCH면 null |
 | autoPause | Boolean | 이번 달리기 값. 001 계약 1.1.0 `RunStart.autoPause`로 저장된다 |
 | weather | List<WeatherHour> | 화면에 보인 값. 실패면 `[]` |
 | lastFix | `{at: Instant, accuracyMeters: Double}`? | PHONE·PHONE_WATCH의 READY fix. 006 시작 직후 품질 로그용 |
@@ -52,11 +52,13 @@ PreRunRoute.assessment(type: FIRST | REASSESSMENT)   // 003 StageLockedContent, 
 - `mode = PHONE` ⇔ `phonePosition ≠ null`.
 - PHONE·PHONE_WATCH는 GPS READY에서만 만들 수 있다(SC-002).
 
+유효 mode가 PHONE이고 profile 기본값과 draft의 `phonePosition`이 모두 null이면 화면의 Start를 비활성화한다. `PreRunStartRequestFactory`도 같은 불변식을 다시 검사해 요청을 만들지 않는다. 선택값은 `RunSessionController.start`가 성공한 뒤에만 `ProfileRepository.patch`로 `defaultPhonePosition`에 저장한다(FR-012, FR-013, SC-003).
+
 ## 4. 소비 측 port
 
 | 소비자 | port | 처리 |
 | --- | --- | --- |
-| 006 | `RunSessionController.start(request: RunStartRequest): DomainResult<Id>` | 001 `StageRepository.prepareStart` → `RunRepository.start`(시작 조건 고정, 인터벌이면 `IntervalPolicy` 시작 저장) → foreground service(006 FR-037). 성공하면 005가 draft를 지우고 방식·위치를 profile에 patch한다 |
+| 006 | `RunSessionController.start(request: RunStartRequest): DomainResult<Id>` | 001 `StageRepository.prepareStart` → `RunRepository.start`(시작 조건 고정, 인터벌이면 `IntervalPolicy` 시작 저장) → foreground service(006 FR-037). 성공한 경우에만 005가 draft를 지우고 방식·위치를 profile에 patch한다 |
 | 004 | `StageRepository.prepareStart(request with mode = WATCH): RunStartSnapshot` | 워치만일 때 005가 직접 부른다. 휴대폰 run은 만들지 않지만 RESERVED 재측정 교체를 적용한 snapshot을 돌려준다 |
 | 013 | `WatchPrepSender.send(request: RunStartRequest, snapshot: RunStartSnapshot): DomainResult<Unit>` | 워치에 "워치 저장 선택"으로 보관(013 FR-022·FR-036). 목표는 snapshot의 교체 반영 값을 쓴다(FR-016). 성공하면 "워치에서 시작해 주세요" 표시, draft 삭제, 방식 patch |
 

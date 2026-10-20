@@ -10,7 +10,7 @@ import com.learnrun.core.domain.stage.ReservationCheck
 
 /**
  * 004 구현 전 [LadderRules] 대역. 수치는 004 FR-007·FR-010 초안 값이다.
- * - 한 칸: DURATION 2분, DISTANCE·WEIGHT 0.3km, RECORD 1분
+ * - 한 칸: DURATION 2분, DISTANCE 0.3km, RECORD 1분. WEIGHT는 사다리 대상이 아니다.
  * - 범위: 시간 1~120분, 거리 100m~42.195km, 기록 1초 이상
  */
 class FakeLadderRules : LadderRules {
@@ -18,9 +18,21 @@ class FakeLadderRules : LadderRules {
 
     override fun increment(axis: Axis): GoalStep =
         when (axis) {
-            Axis.DURATION -> GoalStep(axis, DURATION_STEP_MS)
-            Axis.DISTANCE, Axis.WEIGHT -> GoalStep(axis, DISTANCE_STEP_METERS)
-            Axis.RECORD -> GoalStep(axis, RECORD_STEP_MS)
+            Axis.DURATION -> {
+                GoalStep(axis, DURATION_STEP_MS)
+            }
+
+            Axis.DISTANCE -> {
+                GoalStep(axis, DISTANCE_STEP_METERS)
+            }
+
+            Axis.RECORD -> {
+                GoalStep(axis, RECORD_STEP_MS)
+            }
+
+            Axis.WEIGHT -> {
+                error("WEIGHT is not a running stage axis")
+            }
         }
 
     override fun clamp(
@@ -33,8 +45,12 @@ class FakeLadderRules : LadderRules {
                 goal.copy(durationMs = goal.durationMs?.coerceIn(MIN_DURATION_MS, MAX_DURATION_MS))
             }
 
-            Axis.DISTANCE, Axis.WEIGHT -> {
+            Axis.DISTANCE -> {
                 goal.copy(distanceMeters = goal.distanceMeters?.coerceIn(MIN_DISTANCE_METERS, MAX_DISTANCE_METERS))
+            }
+
+            Axis.WEIGHT -> {
+                error("WEIGHT is not a running stage axis")
             }
 
             Axis.RECORD -> {
@@ -56,10 +72,14 @@ class FakeLadderRules : LadderRules {
                 goal.durationMs?.takeIf { it < MAX_DURATION_MS }?.let { goal.copy(durationMs = minOf(it + step, MAX_DURATION_MS)) }
             }
 
-            Axis.DISTANCE, Axis.WEIGHT -> {
+            Axis.DISTANCE -> {
                 goal.distanceMeters
                     ?.takeIf { it < MAX_DISTANCE_METERS }
                     ?.let { goal.copy(distanceMeters = minOf(it + step, MAX_DISTANCE_METERS)) }
+            }
+
+            Axis.WEIGHT -> {
+                error("WEIGHT is not a running stage axis")
             }
 
             Axis.RECORD -> {

@@ -106,15 +106,11 @@ class AssessmentPlanFactoryTest {
     }
 
     @Test
-    fun `체중 줄이기는 프로필 목표를 그대로 복사하고 종료 목표로 쓰지 않는다`() {
+    fun `체중 목표로 새 측정을 시작하지 않는다`() {
         val weightGoal = Goal(Axis.WEIGHT, targetWeightKg = 63.0)
-        val withGoal = plan(profile(axis = Axis.WEIGHT, goal = weightGoal))
-        val without = plan(profile(axis = Axis.WEIGHT, goal = null))
-
-        assertEquals(weightGoal, withGoal.goal)
-        assertNull(withGoal.endTarget)
-        assertNull(without.goal)
-        assertNull(without.endTarget)
+        val rejected = DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "axis"))
+        assertEquals(rejected, AssessmentPlanFactory.create(profile(axis = Axis.WEIGHT, goal = weightGoal), null))
+        assertEquals(rejected, AssessmentPlanFactory.create(profile(axis = Axis.WEIGHT, goal = null), null))
     }
 
     @Test
@@ -160,7 +156,7 @@ class AssessmentPlanFactoryTest {
 
     @Test
     fun `run 시작 값은 측정 종류와 목표 없는 goalSnapshot과 체크인 없음이다`() {
-        val plan = plan(profile(axis = Axis.WEIGHT, goal = null))
+        val plan = plan(profile(axis = Axis.DURATION, goal = null))
 
         val request =
             (AssessmentStartMapper.toStartRequest(plan, RunMode.PHONE, PhonePosition.POCKET, autoPause = true) as DomainResult.Success)

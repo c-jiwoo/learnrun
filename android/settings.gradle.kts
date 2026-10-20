@@ -26,5 +26,8 @@ include(
     ":feature:foundation",
     ":feature:onboarding",
     ":feature:assessment",
+    ":feature:interval",
+    ":feature:prerun",
+    ":feature:stage",
     ":feature:tracking",
 )

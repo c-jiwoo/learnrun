@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 공통 -->
+    <string name="onboarding_next">다음</string>
+    <string name="onboarding_choose_one">하나를 골라야 다음으로 넘어갈 수 있어요</string>
+    <string name="onboarding_save_failed">저장하지 못했어요. 다시 눌러 주세요</string>
+
+    <!-- US1 경험 (FR-001) -->
+    <string name="onboarding_experience_title">달려 본 적 있어요?</string>
+    <string name="onboarding_experience_new">처음 달려요</string>
+    <string name="onboarding_experience_past">예전에 달렸어요</string>
+    <string name="onboarding_experience_current">지금도 달려요</string>
+
+    <!-- US1 맞춤 질문 (FR-002, research R2 초안 선택지) -->
+    <string name="onboarding_run_answer_title">쉬지 않고 얼마나 달릴 수 있어요?</string>
+    <string name="onboarding_run_answer_under_5">5분 미만</string>
+    <string name="onboarding_run_answer_5_to_10">5~10분</string>
+    <string name="onboarding_run_answer_10_to_20">10~20분</string>
+    <string name="onboarding_run_answer_20_to_30">20~30분</string>
+    <string name="onboarding_run_answer_over_30">30분 이상</string>
+    <string name="onboarding_run_answer_unknown">잘 모르겠어요</string>
+    <string name="onboarding_run_answer_invalid">고른 경험과 맞지 않는 답이에요. 다시 골라 주세요</string>
+</resources>
