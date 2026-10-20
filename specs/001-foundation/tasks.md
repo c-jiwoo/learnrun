@@ -41,7 +41,7 @@ Epic: S15P31E104-82
 - [ ] T137 Jenkinsfile을 만들어 GitLab MR 생성·갱신 때 바뀐 모듈만 돌린다: `android/` 변경이면 Android `lint`·`ktlintCheck`·단위 테스트·`:app`·`:wear` assemble, `server/` 변경이면 서버 `spotlessCheck`·`test`(Docker로 Testcontainers), `shared/` 변경이면 둘 다 (T014 변경) (Jenkinsfile) (S15P31E104-93)
 - [ ] T138 Jenkins 결과를 GitLab commit status(이름 `jenkins/build` 고정)로 MR에 남기고 webhook을 받는 즉시 `pending`부터 올려 결과 전 머지를 막으며, 성공·실패를 Mattermost 채널로 알리며, GitLab 프로젝트를 "파이프라인 성공 시에만 머지"로 바꾼다(FR-029) (Jenkinsfile) (S15P31E104-93)
 - [ ] T139 `dev` 머지 때 바뀐 모듈을 빌드해 서버는 EC2 개발 서버에 배포하고 앱은 APK를 Jenkins artifact로 보관한다. 빌드·배포 결과도 Mattermost로 알리고, 배포가 실패하면 이전 버전을 그대로 둔다(FR-028·FR-029) (Jenkinsfile, server 배포 설정) (S15P31E104-93)
-- [ ] T144 서버 빌드를 Java로 바꾼다: `java`(release 21)·Lombok·Spotless를 넣고(Kotlin plugin은 이식이 끝나는 T151에서 뺀다), 앱 진입점과 단위 테스트를 Java로 옮긴다. ktlint 대신 `spotlessCheck` (T010·T012 변경) (server/build.gradle.kts, server/src/) (S15P31E104-103)
+- [x] T144 서버 빌드를 Java로 바꾼다: `java`(release 21)·Lombok·Spotless를 넣고(Kotlin plugin은 이식이 끝나는 T151에서 뺀다), 앱 진입점과 단위 테스트를 Java로 옮긴다. ktlint 대신 `spotlessCheck` (T010·T012 변경) (server/build.gradle.kts, server/src/) (S15P31E104-103)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
@@ -148,8 +148,8 @@ Epic: S15P31E104-82
 - [x] T080 동의 문구 문서 seed migration과 `GET /consent-documents`를 만든다(종류·버전·발효 시각·고지 본문, 민감정보 처리 목적·항목·보관 기간·거부권 고지 포함). 가입 동의 단계가 이 문구 버전을 쓴다 (server/src/main/resources/db/migration/V5__consent_documents_seed.sql, server/src/main/kotlin/com/learnrun/consent/ConsentDocumentController.kt)
 - [x] T081 `sync_mutations` 멱등 처리(`(userId, mutationId)` unique, payload hash, 원래 ack 재사용)와 `change_log`·`changeSeq` 발급을 커밋과 묶는 공통 서비스를 만든다 (server/src/main/kotlin/com/learnrun/shared/sync/MutationLedger.kt, server/src/main/kotlin/com/learnrun/shared/sync/ChangeLogService.kt)
 - [x] T082 `GET /me/foundation`, `POST /me/foundation:sync`를 만든다: 목표 변경 예약, 스테이지 상태, 측정 결과, 사다리 예약·교체 이력의 전이 검증과 다른 spec이 붙일 저장 전 검증 hook 자리 (server/src/main/kotlin/com/learnrun/stage/FoundationSyncService.kt, server/src/main/kotlin/com/learnrun/stage/FoundationController.kt)
-- [ ] T145 서버 공통 계층(오류 응답·Clock·redaction·도메인 이벤트·`FeedbackProvider` port·JWT 필터·SecurityConfig)을 Java로 옮긴다. 동작·응답 형식 그대로 (T070~T072·T077 변경) (server/src/main/java/com/learnrun/) (S15P31E104-104)
-- [ ] T146 기반 상태 동기화(`MutationLedger`·`ChangeLogService`·동의 문구·`foundation:sync`)와 테스트 기반·계약 검증기·관련 테스트를 Java로 옮긴다. migration SQL 그대로 (T069·T078~T082 변경) (server/src/) (S15P31E104-104)
+- [x] T145 서버 공통 계층(오류 응답·Clock·redaction·도메인 이벤트·`FeedbackProvider` port·JWT 필터·SecurityConfig)을 Java로 옮긴다. 동작·응답 형식 그대로 (T070~T072·T077 변경) (server/src/main/java/com/learnrun/) (S15P31E104-104)
+- [x] T146 기반 상태 동기화(`MutationLedger`·`ChangeLogService`·동의 문구·`foundation:sync`)와 테스트 기반·계약 검증기·관련 테스트를 Java로 옮긴다. migration SQL 그대로 (T069·T078~T082 변경) (server/src/) (S15P31E104-104)
 
 **Checkpoint**: 002~014는 `core/domain` 1.1.0 모델·port, `core/fixtures` 샘플, `fakeDebug` variant, `PhraseRegistry`·`checkCoachPhrases`, 서버 `foundation:sync`·`GET /consent-documents`·도메인 이벤트로 자기 기능을 개발할 수 있다(SC-005).
 
@@ -182,7 +182,7 @@ Epic: S15P31E104-82
 - [x] T096 [US1] 로그인·닉네임·생년월일 입력 화면과 ViewModel을 만든다. 가입 중간 상태는 저장하지 않는다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/)
 - [x] T097 [US1] 가입 동의 단계를 만든다: `GET /consent-documents`의 현재 문구로 AI 피드백 외부 전송(필수)·학습 활용(선택)을 따로 받고 보내는 것/보내지 않는 것(위치 좌표·이름·연락처) 설명, 필수 거절 시 "다시 동의"·"가입 취소", 완료하면 002 온보딩 첫 화면 route로 이동 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/signup/SignupConsentStep.kt)
 - [x] T098 [US1] 설정 계정 그룹을 만든다: 닉네임 변경, 로그아웃(미반영 기록이 있으면 "아직 올라가지 않은 기록이 있어요"와 선택지), 계정 삭제 두 번 확인 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/account/)
-- [ ] T147 인증·가입·세션·계정 삭제·프로필 서버 코드와 테스트를 Java로 옮긴다. API·오류 코드·DB 그대로 (T083~T085·T088~T092 변경) (server/src/main/java/com/learnrun/auth/, server/src/main/java/com/learnrun/profile/, server/src/test/java/com/learnrun/auth/) (S15P31E104-105)
+- [x] T147 인증·가입·세션·계정 삭제·프로필 서버 코드와 테스트를 Java로 옮긴다. API·오류 코드·DB 그대로 (T083~T085·T088~T092 변경) (server/src/main/java/com/learnrun/auth/, server/src/main/java/com/learnrun/profile/, server/src/test/java/com/learnrun/auth/) (S15P31E104-105)
 
 **Checkpoint**: `fakeDebug`로 가입·로그아웃·삭제가 되고, `serverDebug`로 quickstart 1-1·1-2·1-4~1-8이 통과한다. 1-3(재설치 복원)은 US4 서버 동기화 endpoint까지 끝나야 최종 확인된다.
 
@@ -233,7 +233,7 @@ Epic: S15P31E104-82
 - [x] T114 [US4] `GET /me/runs` 계정 범위 cursor 페이지 조회를 만든다 (server/src/main/kotlin/com/learnrun/run/RunQueryService.kt)
 - [x] T115 [US4] Android에서 서버 변경분을 cursor로 받아 Room에 반영하고 CONFLICT를 병합하는 `ChangePuller`·`ConflictMerger`를 만들어 `SyncCoordinatorImpl`에 연결한다. 완료된 run을 처음 저장하면 `RunCompleted(origin=SYNC_RESTORE)`를 낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ChangePuller.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ConflictMerger.kt)
 - [x] T116 [US4] 동기화 대기·지연 상태를 사용자에게 보여 주는 공통 표시(대기 건수, Doze 등으로 늦어짐)를 만든다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/SyncStatusBanner.kt)
-- [ ] T148 run 동기화 서버 코드(`RunSyncService`·`RunQueryService`·payload 검증·entity)와 테스트를 Java로 옮긴다. 계정 잠금·동시성 동작 그대로 (T106~T108·T111~T114 변경) (server/src/main/java/com/learnrun/run/, server/src/test/java/com/learnrun/run/) (S15P31E104-106)
+- [x] T148 run 동기화 서버 코드(`RunSyncService`·`RunQueryService`·payload 검증·entity)와 테스트를 Java로 옮긴다. 계정 잠금·동시성 동작 그대로 (T106~T108·T111~T114 변경) (server/src/main/java/com/learnrun/run/, server/src/test/java/com/learnrun/run/) (S15P31E104-106)
 
 **Checkpoint**: quickstart 1-3(재설치 복원)과 4-1~4-7이 `serverDebug`에서 통과한다.
 
@@ -259,7 +259,7 @@ Epic: S15P31E104-82
 - [x] T123 [US5] run 시작 snapshot의 동의 참조를 서버 이력으로 다시 확인하는 검증을 `RunSyncService`의 start 처리에 넣는다 (server/src/main/kotlin/com/learnrun/consent/RunConsentVerifier.kt)
 - [x] T124 [US5] `ConsentRepositoryImpl`에 record·withdraw·버전 변경 감지·`observeEffective`를 더하고 `RunRepository.start`가 `snapshotAtStart()`의 동의 id를 복사하게 한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/ConsentRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/RunRepositoryImpl.kt)
 - [x] T125 [US5] 설정 "개인정보·동의" 그룹(항목별 철회·재동의, 동기화 대기 표시)과 앱 실행 시 재동의 화면을 만든다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/consent/)
-- [ ] T149 동의 서버 코드(`ConsentService`·`ConsentPolicyService`·`RunConsentVerifier`)와 테스트를 Java로 옮긴다 (T117~T119·T122·T123 변경) (server/src/main/java/com/learnrun/consent/, server/src/test/java/com/learnrun/consent/) (S15P31E104-107)
+- [x] T149 동의 서버 코드(`ConsentService`·`ConsentPolicyService`·`RunConsentVerifier`)와 테스트를 Java로 옮긴다 (T117~T119·T122·T123 변경) (server/src/main/java/com/learnrun/consent/, server/src/test/java/com/learnrun/consent/) (S15P31E104-107)
 
 **Checkpoint**: 010·011이 `ConsentRepository.observeEffective()`, run의 동의 참조, 서버 `ConsentPolicyService`·`ConsentWithdrawn`으로 전송·저장 여부를 정할 수 있다.
 
@@ -288,7 +288,7 @@ Epic: S15P31E104-82
 - [x] T129 [P] [US6] `HIGH_HEART_RATE` fixture의 voice log가 안전 문구만 쓰고 질환명·원인 단정이 없는지 검사하는 테스트를 쓴다 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/CoachSafetyPhraseTest.kt)
 - [x] T130 [P] [US6] 서버 코치 규칙 로더 테스트를 쓴다: resource의 version·hash가 `shared/coach/coach-rules.json`과 같고, 파일이 없거나 형식이 틀리면 기동 실패 (server/src/test/kotlin/com/learnrun/shared/coach/CoachRulesTest.kt)
 - [x] T131 [US6] 서버가 같은 규칙 파일을 resource로 읽고 version·hash를 노출하는 로더를 만든다(010 AI 출력 검사에서 사용) (server/build.gradle.kts, server/src/main/kotlin/com/learnrun/shared/coach/CoachRules.kt)
-- [ ] T150 서버 코치 규칙 로더 `CoachRules`와 테스트를 Java로 옮긴다 (T130·T131 변경) (server/src/main/java/com/learnrun/shared/coach/, server/src/test/java/com/learnrun/shared/coach/) (S15P31E104-108)
+- [x] T150 서버 코치 규칙 로더 `CoachRules`와 테스트를 Java로 옮긴다 (T130·T131 변경) (server/src/main/java/com/learnrun/shared/coach/, server/src/test/java/com/learnrun/shared/coach/) (S15P31E104-108)
 
 **Checkpoint**: 006·008·010·012가 `PhraseRegistry`에 문구를 등록하면 CI에서 자동 검사되고, 010은 서버 로더로 같은 규칙을 쓴다.
 
@@ -305,7 +305,7 @@ Epic: S15P31E104-82
 - [ ] T141 Docker가 있는 환경(EC2 Jenkins 또는 로컬 Docker)에서 Testcontainers 서버 테스트(`FoundationContractTest`·`FoundationSyncIntegrationTest` 17건)를 실제로 돌리고 결과를 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [ ] T142 에뮬레이터에서 `androidTest`(`SignupFlowTest`, `PermissionFlowScreenTest`, `BatteryGuideTest`, `ConsentSettingsTest`, `LearnRunDatabaseMigrationTest`, `OfflineSyncLatencyTest`)를 실행하고 SC-006 실측과 Doze·강제 중지 지연을 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [ ] T143 실제 Google OAuth client(Android·Web)와 개발 서버로 `serverDebug` 가입·로그인·재설치 복원(quickstart 1-1~1-8, 4-x)을 확인하고 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
-- [ ] T151 로그·DB 민감 정보 검사 테스트(`LogRedactionTest`)를 Java로 옮기고, 서버 Kotlin plugin을 빼고 `server/src/**/*.kt`가 0개인지 확인한다 (T132 변경) (server/src/test/java/com/learnrun/shared/LogRedactionTest.java) (S15P31E104-109)
+- [x] T151 로그·DB 민감 정보 검사 테스트(`LogRedactionTest`)를 Java로 옮기고, 서버 Kotlin plugin을 빼고 `server/src/**/*.kt`가 0개인지 확인한다 (T132 변경) (server/src/test/java/com/learnrun/shared/LogRedactionTest.java) (S15P31E104-109)
 
 ---
 
