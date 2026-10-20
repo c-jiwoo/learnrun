@@ -48,6 +48,10 @@ data class SegmentJudgement(
  * 013 심박 보충 뒤 재계산은 [heartRateRatio]를 그대로 쓴다.
  */
 object SegmentJudge {
+    /**
+     * [paceSeconds]는 초당 하나를 기대한다. 같은 초(구간 시작 기준 1초 단위)에 값이 여러 개면 목록에서 마지막 값을 쓴다.
+     * 006 샘플이 겹칠 수 있어 막지 않는다.
+     */
     fun judge(
         interval: Interval,
         status: SegmentStatus,
@@ -83,14 +87,17 @@ object SegmentJudge {
 
         val unfinished = status == SegmentStatus.UNFINISHED
         val moving = timeline.movingSeconds.size
+        // 50% 하한의 분모는 이동 초다. 구간은 엔진 이동 시간이 계획 길이에 닿아야 끝나므로
+        // 일시정지·앱 공백이 끼어도 DONE 구간의 이동 초는 계획 길이만큼 찬다.
+        val tooFewJudged = judged == 0 || judged < moving * config.minJudgedRatio
         val reason =
             when {
                 unfinished -> ExcludedReason.UNFINISHED
                 moving == 0 -> timeline.notMoving.minOrNull()
-                judged == 0 || judged < moving * config.minJudgedRatio -> reducing.minOrNull()
+                tooFewJudged -> reducing.minOrNull()
                 else -> null
             }
-        val excluded = unfinished || moving == 0 || judged == 0 || judged < moving * config.minJudgedRatio
+        val excluded = unfinished || moving == 0 || tooFewJudged
         val heartRate = if (unfinished) null else heartRateRatio(interval, tracking, config)
         return SegmentJudgement(
             movingMs = timeline.movingMs,
@@ -114,16 +121,20 @@ object SegmentJudge {
     ): Double? {
         val min = interval.targetHeartRateMin ?: return null
         val max = interval.targetHeartRateMax ?: return null
-        val samples = tracking.heartRateSamples?.sortedBy { it.at } ?: return null
         val start = interval.startedAt ?: return null
         val end = interval.endedAt ?: return null
         val moving = Timeline.of(start, end, tracking).movingSeconds
         if (moving.isEmpty()) return null
+        val samples = tracking.heartRateSamples?.sortedBy { it.at } ?: return null
 
+        // 구간 시작 시각 이하의 마지막 샘플부터 초 순서대로 한 칸씩 나아간다. 구간 밖 샘플은 훑지 않는다.
+        var last = lastIndexAtOrBefore(samples, start)
         var covered = 0
         var inRange = 0
         moving.forEach { second ->
-            val bpm = heldBpm(samples, start.plusMillis(second * SECOND_MS), config.heartRateHoldMs) ?: return@forEach
+            val at = start.plusMillis(second * SECOND_MS)
+            while (last + 1 < samples.size && !samples[last + 1].at.isAfter(at)) last++
+            val bpm = heldBpm(samples, last, at, config.heartRateHoldMs) ?: return@forEach
             covered++
             if (bpm in min..max) inRange++
         }
@@ -131,13 +142,28 @@ object SegmentJudge {
         return inRange.toDouble() / moving.size
     }
 
-    // [at]에 유지 중인 신뢰 심박. 직전 샘플이 신뢰가 아니거나 유지 시간이 지났으면 null.
+    // 시각이 [at] 이하인 마지막 샘플 위치. 없으면 -1.
+    private fun lastIndexAtOrBefore(
+        sorted: List<HeartRateSample>,
+        at: Instant,
+    ): Int {
+        var low = 0
+        var high = sorted.size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (sorted[mid].at.isAfter(at)) high = mid else low = mid + 1
+        }
+        return low - 1
+    }
+
+    // [at]에 유지 중인 신뢰 심박. [i]는 시각이 [at] 이하인 마지막 샘플 위치다.
+    // 그 샘플이 신뢰가 아니거나 유지 시간이 지났으면 null.
     private fun heldBpm(
         sorted: List<HeartRateSample>,
+        i: Int,
         at: Instant,
         holdMs: Long,
     ): Int? {
-        val i = sorted.indexOfLast { !it.at.isAfter(at) }
         if (i < 0) return null
         val sample = sorted[i]
         if (!sample.trusted) return null

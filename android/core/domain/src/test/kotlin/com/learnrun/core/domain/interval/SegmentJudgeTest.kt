@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
+import java.util.Random
 
 // T017: 구간 판정(FR-014·017·018·029, research 5·6절)
 class SegmentJudgeTest {
@@ -200,6 +201,45 @@ class SegmentJudgeTest {
     }
 
     @Test
+    fun `앱 공백 55초가 낀 DONE 빠른 구간은 이동 60초 기준으로 판정하고 제외하지 않는다`() {
+        // 벽시계 115초 중 30초 지점부터 55초 앱 공백. 엔진 이동 시간은 계획 길이 60초를 채워야 구간이 끝난다.
+        val result =
+            judge(
+                interval(SegmentKind.FAST, 115),
+                paces(0, 30, 405.0) + paces(85, 30, 405.0),
+                tracking(segments = listOf(gap(TrackSegmentKind.APP_GAP, 30, 55))),
+            )
+
+        assertEquals(60_000, result.movingMs)
+        assertEquals(60_000, result.judgedMs)
+        assertFalse(result.excluded)
+        assertNull(result.excludedReason)
+        assertEquals(1.0, result.inRangeTimeRatio)
+    }
+
+    @Test
+    fun `같은 초에 페이스가 여러 개면 목록의 마지막 값을 쓴다`() {
+        // 매초 정각 값과 0.5초 뒤 값이 같은 초로 겹친다.
+        fun overlapped(
+            first: Double,
+            second: Double,
+        ): List<PaceSecond> =
+            (0 until 60L).flatMap {
+                listOf(
+                    PaceSecond(start.plusSeconds(it), first),
+                    PaceSecond(start.plusMillis(it * 1_000 + 500), second),
+                )
+            }
+
+        val slowThenFast = overlapped(480.0, 405.0)
+        val fastThenSlow = overlapped(405.0, 480.0)
+
+        assertEquals(1.0, judge(interval(SegmentKind.FAST, 60), slowThenFast).inRangeTimeRatio)
+        assertEquals(0.0, judge(interval(SegmentKind.FAST, 60), fastThenSlow).inRangeTimeRatio)
+        assertEquals(60_000, judge(interval(SegmentKind.FAST, 60), slowThenFast).judgedMs)
+    }
+
+    @Test
     fun `제외 사유는 실제로 제외를 일으킨 사유 중 001 순서의 첫 번째다`() {
         val gaps =
             listOf(
@@ -364,6 +404,22 @@ class SegmentJudgeTest {
         val ratio = SegmentJudge.heartRateRatio(interval(SegmentKind.FAST, 60, heartRate = fastHeartRate), tracking(heartRates = samples))
 
         assertEquals(0.5, ratio)
+    }
+
+    @Test
+    fun `구간 밖 샘플이 많고 순서가 섞여도 같은 값이다`() {
+        val heartInterval = interval(SegmentKind.FAST, 60, heartRate = fastHeartRate)
+        val inside = heartRates(5, 12, { if (it < 6) 160 else 180 })
+        // 구간 시작 10초 전까지 매초 범위 안 심박, 구간 끝부터 매초 범위 밖 심박. 둘 다 구간에 걸치지 않는다.
+        val before = (0 until 5_000).map { HeartRateSample(100 + it, start.minusSeconds(10L + it), 160, true, HeartRateSource.WATCH_LIVE) }
+        val after = (0 until 5_000).map { HeartRateSample(10_000 + it, start.plusSeconds(60L + it), 100, true, HeartRateSource.WATCH_LIVE) }
+        val mixed = (before + inside + after).shuffled(Random(7))
+
+        assertEquals(
+            SegmentJudge.heartRateRatio(heartInterval, tracking(heartRates = inside)),
+            SegmentJudge.heartRateRatio(heartInterval, tracking(heartRates = mixed)),
+        )
+        assertEquals(0.5, SegmentJudge.heartRateRatio(heartInterval, tracking(heartRates = mixed)))
     }
 
     @Test
