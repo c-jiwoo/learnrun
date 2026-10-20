@@ -204,12 +204,12 @@ Epic: S15P31E104-134
 
 ### Tests for User Story 6
 
-- [ ] T076 [P] [US6] `HeadwindDetector` 테스트: 서풍 6m/s·서쪽 100m 진행이면 맞바람, 동쪽 전환 시 구간 닫힘, 4분 지속 시 3분 안 반복 없음·3분 뒤 1회, 날씨 빈 기록은 계산 안 함, 마지막 50m 이상 잔여 포함 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/HeadwindDetectorTest.kt)
+- [x] T076 [P] [US6] `HeadwindDetector` 테스트: 서풍 6m/s·서쪽 100m 진행이면 맞바람, 동쪽 전환 시 구간 닫힘, 4분 지속 시 3분 안 반복 없음·3분 뒤 1회, 날씨 빈 기록은 계산 안 함, 마지막 50m 이상 잔여 포함 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/tracking/HeadwindDetectorTest.kt)
 
 ### Implementation for User Story 6
 
-- [ ] T077 [P] [US6] `HeadwindDetector`: 채택 점 100m 묶음 방위각, 직전 시간대 `WeatherHour` 풍향과 `ws·cos(windFrom − heading)` 5m/s 비교, 3분 반복 금지 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/HeadwindDetector.kt)
-- [ ] T078 [US6] 엔진에 맞바람 연결: `HEADWIND` 구간(`headingDegrees`, `headwindMps`, `announced`) 저장, `wind.headwind` 요청, `HeadwindEntered/Left` 이벤트. 001 계약 1.1.0의 `segments` 필드 필요 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
+- [x] T077 [P] [US6] `HeadwindDetector`: 채택 점 100m 묶음 방위각, 직전 시간대 `WeatherHour` 풍향과 `ws·cos(windFrom − heading)` 5m/s 비교, 3분 반복 금지 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/HeadwindDetector.kt)
+- [x] T078 [US6] 엔진에 맞바람 연결: `HEADWIND` 구간(`headingDegrees`, `headwindMps`, `announced`) 저장, `wind.headwind` 요청, `HeadwindEntered/Left` 이벤트. 001 계약 1.1.0의 `segments` 필드 필요 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
 
 **Checkpoint**: 모든 User Story가 독립적으로 동작한다.
 

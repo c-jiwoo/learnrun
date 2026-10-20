@@ -24,6 +24,7 @@ import com.learnrun.core.domain.tracking.ExcludedReason
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceSource
+import com.learnrun.core.domain.tracking.HeadwindDetector
 import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.LocationFilter
 import com.learnrun.core.domain.tracking.LocationFix
@@ -115,6 +116,7 @@ class RunEngine(
     private val smoother = AltitudeSmoother()
     private val cadence = CadenceTracker(context.mode, phoneCadenceAvailable, config, restored, session.stepCounterBase)
     private val paceCoach = PaceCoach(config).also { it.restore(session.paceCoachState) }
+    private val headwind = HeadwindDetector(context.weather, config)
     private val targetDistance = CompletionEvaluator.targetDistance(context.kind, context.goalSnapshot, context.start.targetDistanceMeters)
 
     // 종료 때 tracking 전체를 만들려고 달리는 동안 모두 들고 있는다. 6시간(21,600점)도 수 MB다.
@@ -199,6 +201,7 @@ class RunEngine(
         tracker.onAppGap(gapMs, assessment = context.kind == RunKind.ASSESSMENT, limitMs = config.assessmentGapLimitMs)
         filter.begin(nowNanos)
         motion.reset()
+        breakHeadwind(gapStart)
         gapWindow.reset()
         smoother.reset()
         state = if (pauseKind != null) RunSessionState.PAUSED else RunSessionState.RUNNING
@@ -227,6 +230,9 @@ class RunEngine(
             gapPoints += point
             gapWindow.add(point)
         }
+        headwind
+            .add(HeadwindDetector.Point(wallAt(fix.elapsedRealtimeNanos), fix.latitude, fix.longitude, distanceMeters))
+            .forEach { onHeadwind(it) }
         checkDistanceGoal(fix.elapsedRealtimeNanos)
     }
 
@@ -456,6 +462,7 @@ class RunEngine(
     private fun onSignalEvent(event: LocationFilter.SignalEvent) {
         when (event) {
             is LocationFilter.SignalEvent.Lost -> {
+                breakHeadwind(wallAt(event.sinceNanos))
                 openSegment(TrackSegmentKind.SIGNAL_LOST, wallAt(event.sinceNanos))
                 emitAndDecide(RunEvent.SignalLost)
             }
@@ -541,6 +548,8 @@ class RunEngine(
         nowNanos: Long,
     ): Tracking {
         val endedAt = if (reason == FinishReason.PAUSE_TIMEOUT) pausedAt ?: wallAt(nowNanos) else wallAt(nowNanos)
+        // 마지막 50m 이상 잔여 구간도 맞바람을 판정한다. 끝난 뒤라 안내는 하지 않는다.
+        headwind.finish().forEach { onHeadwind(it, speak = false) }
         drain()
         val base =
             Tracking.empty().copy(
@@ -667,6 +676,67 @@ class RunEngine(
                 source = GuidanceSource.TRACKING,
                 args = args,
                 refreshArgs = { remaining()?.let { TrackingPhrases.splitArgs(km, split.paceSecPerKm, it) } ?: args },
+            ),
+        )
+    }
+
+    /**
+     * 맞바람 구간 기록과 안내(FR-033~036, T078). 구간은 HEADWIND segment(진행 방위·맞바람 성분·안내 여부)로 남기고,
+     * "맞바람 구간이에요"는 3분 안에 반복하지 않는다. 목표 페이스·판정 범위는 바꾸지 않는다.
+     */
+    private fun onHeadwind(
+        event: HeadwindDetector.Event,
+        speak: Boolean = true,
+    ) {
+        when (event) {
+            is HeadwindDetector.Event.Entered -> {
+                val announced = event.announce && speak
+                segments +=
+                    TrackSegment(
+                        nextSegmentSeq(),
+                        TrackSegmentKind.HEADWIND,
+                        event.startedAt,
+                        null,
+                        event.headingDegrees,
+                        event.headwindMps,
+                        announced,
+                    )
+                if (announced) requestHeadwind()
+                emitAndDecide(RunEvent.HeadwindEntered)
+            }
+
+            is HeadwindDetector.Event.Announce -> {
+                if (!speak) return
+                val index = segments.indexOfLast { it.kind == TrackSegmentKind.HEADWIND && it.endedAt == null }
+                if (index >= 0) segments[index] = segments[index].copy(announced = true)
+                requestHeadwind()
+            }
+
+            is HeadwindDetector.Event.Left -> {
+                closeSegment(TrackSegmentKind.HEADWIND, event.at)
+                emitAndDecide(RunEvent.HeadwindLeft)
+            }
+        }
+    }
+
+    /**
+     * 신호 끊김·앱 공백 사이는 진행 방향을 잇지 않는다. 열린 HEADWIND 구간은 끊긴 시각 [at]에 닫아 끊긴 시간이 맞바람 구간에 들어가지 않게 한다.
+     * 앱이 꺼졌다 이어 가면 복원한 열린 구간도 여기서 닫힌다.
+     */
+    private fun breakHeadwind(at: Instant) {
+        headwind.reset()
+        if (segments.none { it.kind == TrackSegmentKind.HEADWIND && it.endedAt == null }) return
+        closeSegment(TrackSegmentKind.HEADWIND, at)
+        emitAndDecide(RunEvent.HeadwindLeft)
+    }
+
+    private fun requestHeadwind() {
+        voice.request(
+            GuidanceRequest(
+                TrackingPhrases.HEADWIND,
+                GuidanceSource.TRACKING,
+                priority = LOW_PRIORITY,
+                expiresAfterMs = config.defaultCueExpiresMs,
             ),
         )
     }
