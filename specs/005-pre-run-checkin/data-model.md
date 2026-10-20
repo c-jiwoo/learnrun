@@ -72,7 +72,8 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 | lockReason | 대상 방식 | 조건 | 문구 |
 | --- | --- | --- | --- |
 | `WATCH_NOT_CONNECTED` | PHONE_WATCH, WATCH | 013 워치 상태가 연결됨이 아님. 미연결이면 방식 선택 자체를 숨기고 PHONE 고정 | — |
-| `WATCH_PERMISSION` / `WATCH_DISCONNECTED` | PHONE_WATCH, WATCH | 013 상태 "권한 없음"·"끊김" | 이유 + 설정 이동(US2-8) |
+| `WATCH_PERMISSION` | PHONE_WATCH, WATCH | 013 상태 "권한 없음" | "워치에서 측정 권한을 허용해 주세요" + 설정 이동(US2-8) |
+| `WATCH_DISCONNECTED` | PHONE_WATCH, WATCH | 013 상태 "끊김" | "워치 연결이 끊겼어요" + 설정 이동(US2-8) |
 | `INTERVAL_NEEDS_PHONE` | WATCH | 선택 종류 INTERVAL | "인터벌은 휴대폰을 들고 달려야 해요" |
 | `ASSESSMENT_NEEDS_PHONE` | WATCH | 측정 모드 | "실력 재기는 휴대폰을 들고 달려야 해요" |
 
