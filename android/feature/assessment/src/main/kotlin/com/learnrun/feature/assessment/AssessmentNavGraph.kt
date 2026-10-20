@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -94,7 +95,10 @@ fun NavGraphBuilder.assessmentGraph(
             )
         }
     }
+    // 설정 "실력 재기"·011 나의 기록에서 들어온다. 첫 측정과 같은 방식이라 005 측정 모드 시작 화면으로 이어 간다(FR-018).
+    // 재측정을 권하는 알림은 만들지 않는다.
     composable(AssessmentRoutes.REASSESS) {
+        LaunchedEffect(Unit) { navigation.toMeasurementStart() }
         AssessmentPlaceholder(title = stringResource(R.string.assessment_reassess_title))
     }
 }

@@ -36,6 +36,7 @@ import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
+import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.feature.assessment.AssessmentNavigation
@@ -89,6 +90,7 @@ object NavigationTestTags {
     const val STAGE_LOCKED = "stage_locked"
     const val STAGE_HOME = "stage_home"
     const val RECORDS_HOME = "records_home"
+    const val RECORDS_REASSESS = "records_reassess"
     const val FRIENDS_HOME = "friends_home"
     const val PLACEHOLDER = "destination_placeholder"
 
@@ -159,12 +161,29 @@ fun LearnRunNavHost(
                 }
             }
             composable(LearnRunRoutes.RECORDS) {
-                DestinationPlaceholder(title = stringResource(R.string.records_home_title), tag = NavigationTestTags.RECORDS_HOME)
+                // 011이 나의 기록 화면을 붙이면 "실력 재기"는 011 화면에서 AssessmentRoutes.REASSESS로 보낸다(003 FR-018).
+                Column(modifier = Modifier.fillMaxSize()) {
+                    DestinationPlaceholder(
+                        title = stringResource(R.string.records_home_title),
+                        tag = NavigationTestTags.RECORDS_HOME,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LearnRunTextButton(
+                        text = stringResource(R.string.settings_item_measurement),
+                        onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
+                        modifier = Modifier.padding(24.dp).testTag(NavigationTestTags.RECORDS_REASSESS),
+                    )
+                }
             }
             composable(LearnRunRoutes.SETTINGS) {
                 SettingsScreen(
                     featureFlags = featureFlags,
-                    onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
+                    onItemClick = { item ->
+                        // "목표·달리기"의 "실력 재기"는 003 재측정 진입으로 간다(FR-018).
+                        navController.navigate(
+                            if (item == SettingsItem.MEASUREMENT) AssessmentRoutes.REASSESS else LearnRunRoutes.settingsItem(item),
+                        )
+                    },
                 )
             }
             if (featureFlags.friendsEnabled) {
@@ -214,7 +233,12 @@ fun LearnRunNavHost(
                                 popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
                             }
                         },
-                        toMeasurementStart = { navController.navigate(LearnRunRoutes.RUN_START) },
+                        // 실력 재기 진입(assessment/reassess)은 뒤로 가기에 남기지 않는다.
+                        toMeasurementStart = {
+                            navController.navigate(LearnRunRoutes.RUN_START) {
+                                popUpTo(AssessmentRoutes.REASSESS) { inclusive = true }
+                            }
+                        },
                         onFinished = {
                             navController.navigate(LearnRunRoutes.STAGE) {
                                 popUpTo(navController.graph.findStartDestination().id)
