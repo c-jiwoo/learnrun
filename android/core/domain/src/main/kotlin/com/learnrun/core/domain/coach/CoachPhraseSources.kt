@@ -3,6 +3,7 @@ package com.learnrun.core.domain.coach
 import com.learnrun.core.domain.assessment.AssessmentPhrases
 import com.learnrun.core.domain.interval.IntervalPhrases
 import com.learnrun.core.domain.port.PhraseRegistry
+import com.learnrun.core.domain.prerun.PreRunPhrases
 
 /*
  * 코치 문구 등록 방법 (checkCoachPhrases가 읽는 곳)
@@ -17,6 +18,7 @@ object CoachPhraseSources {
         listOf(
             AssessmentPhrases,
             IntervalPhrases,
+            PreRunPhrases,
         )
 
     fun registry(sources: List<PhraseSource> = ALL): PhraseRegistry =

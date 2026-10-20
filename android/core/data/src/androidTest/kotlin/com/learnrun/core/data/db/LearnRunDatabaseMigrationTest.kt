@@ -5,6 +5,7 @@ import androidx.room.migration.Migration
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.learnrun.core.data.prerun.room.PRE_RUN_MIGRATION_2_3
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -79,10 +80,37 @@ class LearnRunDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate2To3KeepsRowsAndAddsPreRunTables() {
+        helper.createDatabase(DB_NAME, 2).use { db ->
+            db.execSQL(
+                "INSERT INTO onboarding_progress (user_id, last_saved_step, started_at) " +
+                    "VALUES ('u-1', 'EXPERIENCE', 1793588400000)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(DB_NAME, 3, true, *MIGRATIONS).use { db ->
+            db.query("SELECT last_saved_step FROM onboarding_progress WHERE user_id = 'u-1'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("EXPERIENCE", cursor.getString(0))
+            }
+            db.execSQL(
+                "INSERT INTO prerun_drafts " +
+                    "(user_id, draft_id, mode, pain_areas, created_at, updated_at) " +
+                    "VALUES ('u-1', 'd-1', 'STAGE', '[]', 1793588400000, 1793588400000)",
+            )
+            db.execSQL(
+                "INSERT INTO weather_cache " +
+                    "(user_id, fetched_at, query_latitude, query_longitude, issued_at, hours) " +
+                    "VALUES ('u-1', 1793588400000, 37.5, 127.0, 1793584800000, '[]')",
+            )
+        }
+    }
+
     private companion object {
         const val DB_NAME = "migration-test.db"
 
         // 수동 migration 목록. 앱 builder와 같은 목록을 써야 한다.
-        val MIGRATIONS: Array<Migration> = emptyArray()
+        val MIGRATIONS: Array<Migration> = arrayOf(PRE_RUN_MIGRATION_2_3)
     }
 }
