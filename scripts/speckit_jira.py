@@ -6,7 +6,8 @@
   python scripts/speckit_jira.py specs/001-xxx --apply    # Jira에 반영
   python scripts/speckit_jira.py specs/001-xxx --apply --sprint   # 새 이슈를 활성 스프린트에 추가
 
-환경 변수: JIRA_EMAIL, JIRA_API_TOKEN (필수), JIRA_BASE_URL, JIRA_PROJECT_KEY, JIRA_BOARD_ID
+설정: 레포 루트 .env.local에 KEY=VALUE로 둔다. 셸 환경 변수보다 .env.local이 우선한다.
+  JIRA_EMAIL, JIRA_API_TOKEN (필수), JIRA_BASE_URL, JIRA_PROJECT_KEY, JIRA_BOARD_ID
 """
 import argparse
 import base64
@@ -18,6 +19,22 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+
+def load_env_local():
+    """레포 루트의 .env.local 값을 셸 환경 변수보다 우선해 쓴다."""
+    path = Path(__file__).resolve().parent.parent / ".env.local"
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.removeprefix("export ").partition("=")
+        os.environ[key.strip()] = value.strip().strip("\"'")
+
+
+load_env_local()
 
 BASE_URL = os.environ.get("JIRA_BASE_URL", "https://ssafy.atlassian.net").rstrip("/")
 PROJECT = os.environ.get("JIRA_PROJECT_KEY", "S15P31E104")
