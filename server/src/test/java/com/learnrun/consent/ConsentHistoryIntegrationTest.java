@@ -85,7 +85,7 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
               4,
               () ->
                   consents.record(
-                      account.getUserId(),
+                      account.userId(),
                       new ConsentCreate(
                           UUID.randomUUID(),
                           ConsentKind.AI_FEEDBACK,
@@ -105,10 +105,10 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
     Instant at = clock.getNow().minus(Duration.ofDays(1));
     UUID withdrawn =
         ConsentSamples.insertConsent(
-            jdbc, account.getUserId(), ConsentKind.TRAINING, at, ConsentSamples.SEED_VERSION, at);
+            jdbc, account.userId(), ConsentKind.TRAINING, at, ConsentSamples.SEED_VERSION, at);
     UUID active =
         ConsentSamples.insertConsent(
-            jdbc, account.getUserId(), ConsentKind.TRAINING, at, ConsentSamples.SEED_VERSION, null);
+            jdbc, account.userId(), ConsentKind.TRAINING, at, ConsentSamples.SEED_VERSION, null);
     UUID latest = withdrawn.toString().compareTo(active.toString()) >= 0 ? withdrawn : active;
 
     JsonNode training = effective(json(get(account, CONSENTS)), ConsentKind.TRAINING);
@@ -187,7 +187,7 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
     UUID past =
         ConsentSamples.insertConsent(
             jdbc,
-            account.getUserId(),
+            account.userId(),
             ConsentKind.AI_FEEDBACK,
             agreedAt,
             ConsentSamples.SEED_VERSION,
@@ -195,7 +195,7 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
     UUID future =
         ConsentSamples.insertConsent(
             jdbc,
-            account.getUserId(),
+            account.userId(),
             ConsentKind.TRAINING,
             agreedAt,
             ConsentSamples.SEED_VERSION,
@@ -247,7 +247,7 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
     withdraw(account, UUID.randomUUID().toString(), clock.getNow(), UUID.randomUUID());
 
     ConsentWithdrawn event = single(events.all);
-    assertEquals(account.getUserId(), event.getUserId());
+    assertEquals(account.userId(), event.getUserId());
     assertEquals(UUID.fromString(id), event.getConsentId());
     assertEquals(ConsentKind.AI_FEEDBACK, event.getKind());
     assertEquals(Instant.parse(withdrawn.get("withdrawnAt").asText()), event.getWithdrawnAt());
@@ -266,7 +266,7 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
             "SELECT revision FROM change_log WHERE user_id = ? AND entity_type = 'CONSENT' AND"
                 + " entity_id = ? ORDER BY change_seq",
             Long.class,
-            account.getUserId(),
+            account.userId(),
             UUID.fromString(id));
     assertEquals(List.of(1L, 2L), revisions);
   }
@@ -299,7 +299,7 @@ class ConsentHistoryIntegrationTest extends EmbeddedPostgresIntegrationTest {
         "SELECT count(*) FROM consent_records WHERE user_id = ? AND kind = ? AND withdrawn_at IS"
             + " NULL",
         Integer.class,
-        account.getUserId(),
+        account.userId(),
         kind.name());
   }
 

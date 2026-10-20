@@ -9,12 +9,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.run.BatchItemResult;
 import com.learnrun.run.BatchItemStatus;
-import com.learnrun.run.CheckIn;
 import com.learnrun.run.RunBatch;
 import com.learnrun.run.RunSamples;
 import com.learnrun.run.RunStart;
 import com.learnrun.run.RunSyncService;
-import com.learnrun.stage.RunKind;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.MutableClock;
 import com.learnrun.support.TestAccount;
@@ -50,8 +48,6 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
   private static final String V2 = "1.1.0";
   private static final Instant V2_EFFECTIVE_AT = Instant.parse("2026-10-27T12:00:00Z");
 
-  private static final RunSamples SAMPLES = RunSamples.INSTANCE;
-
   @Autowired private MutableClock clock;
 
   @Autowired private RunSyncService runSync;
@@ -80,14 +76,13 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     sync(
         account,
         item(before, "start", start(TUESDAY, ai, training)),
-        item(before, "tracking", tracking()),
-        item(before, "report", SAMPLES.report(true, 0.04, null)));
+        item(before, "tracking", RunSamples.tracking()),
+        item(before, "report", RunSamples.report()));
     assertTrue(
-        policy.decide(account.getUserId(), before, ConsentKind.AI_FEEDBACK).allowed(), "철회 전에는 허용");
+        policy.decide(account.userId(), before, ConsentKind.AI_FEEDBACK).allowed(), "철회 전에는 허용");
     Map<String, Object> runBefore = runRow(before);
 
-    consents.withdraw(
-        account.getUserId(), ai, new ConsentWithdraw(UUID.randomUUID(), WEDNESDAY_NOON));
+    consents.withdraw(account.userId(), ai, new ConsentWithdraw(UUID.randomUUID(), WEDNESDAY_NOON));
     UUID after = UUID.randomUUID();
     sync(account, item(after, "start", start(THURSDAY, null, training)));
 
@@ -95,9 +90,8 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     assertDenied(account, after, ConsentKind.AI_FEEDBACK, ConsentDenial.NONE_AT_START);
     assertDenied(account, before, ConsentKind.AI_FEEDBACK, ConsentDenial.WITHDRAWN);
     assertTrue(
-        policy.decide(account.getUserId(), before, ConsentKind.TRAINING).allowed(),
-        "철회하지 않은 용도는 그대로");
-    assertTrue(policy.decide(account.getUserId(), after, ConsentKind.TRAINING).allowed());
+        policy.decide(account.userId(), before, ConsentKind.TRAINING).allowed(), "철회하지 않은 용도는 그대로");
+    assertTrue(policy.decide(account.userId(), after, ConsentKind.TRAINING).allowed());
     // 철회는 과거 run의 동의 참조와 이미 만든 결과(report)를 바꾸지 않는다. 생성된 피드백 보존은 010이 이 판단 위에서 지킨다.
     assertEquals(ai.toString(), storedConsentId(before, "aiConsentId"));
     assertEquals(runBefore, runRow(before));
@@ -108,14 +102,13 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
   void runWithWithdrawnConsentIsStoredButDenied() {
     TestAccount account = createAccount();
     UUID ai = insertConsent(account, ConsentKind.AI_FEEDBACK, AGREED_AT);
-    consents.withdraw(
-        account.getUserId(), ai, new ConsentWithdraw(UUID.randomUUID(), WEDNESDAY_NOON));
+    consents.withdraw(account.userId(), ai, new ConsentWithdraw(UUID.randomUUID(), WEDNESDAY_NOON));
     UUID runId = UUID.randomUUID();
 
     // 다른 기기가 철회를 모른 채 시작한 run이다. 기록은 잃지 않는다.
     BatchItemResult result = single(sync(account, item(runId, "start", start(THURSDAY, ai, null))));
 
-    assertEquals(BatchItemStatus.APPLIED, result.getStatus());
+    assertEquals(BatchItemStatus.APPLIED, result.status());
     assertDenied(account, runId, ConsentKind.AI_FEEDBACK, ConsentDenial.WITHDRAWN_BEFORE_START);
   }
 
@@ -127,7 +120,7 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     sync(account, item(unconsented, "start", start(TUESDAY, null, null)));
 
     consents.record(
-        account.getUserId(),
+        account.userId(),
         new ConsentCreate(
             UUID.randomUUID(), ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION, null));
 
@@ -156,7 +149,7 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     Instant observed = TUESDAY.minusSeconds(600);
     ConsentRecord consent =
         consents.record(
-            account.getUserId(),
+            account.userId(),
             create(ConsentKind.AI_FEEDBACK, observed, ConsentSamples.SEED_VERSION));
     UUID runId = UUID.randomUUID();
 
@@ -165,8 +158,8 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(observed, consent.agreedAt());
     assertEquals(NOW, consent.serverReceivedAt());
     assertNull(
-        policy.startDenial(account.getUserId(), ConsentKind.AI_FEEDBACK, consent.id(), TUESDAY));
-    assertTrue(policy.decide(account.getUserId(), runId, ConsentKind.AI_FEEDBACK).allowed());
+        policy.startDenial(account.userId(), ConsentKind.AI_FEEDBACK, consent.id(), TUESDAY));
+    assertTrue(policy.decide(account.userId(), runId, ConsentKind.AI_FEEDBACK).allowed());
   }
 
   @Test
@@ -175,8 +168,7 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     TestAccount account = createAccount();
     ConsentRecord consent =
         consents.record(
-            account.getUserId(),
-            create(ConsentKind.AI_FEEDBACK, null, ConsentSamples.SEED_VERSION));
+            account.userId(), create(ConsentKind.AI_FEEDBACK, null, ConsentSamples.SEED_VERSION));
     UUID runId = UUID.randomUUID();
 
     sync(account, item(runId, "start", start(TUESDAY, consent.id(), null)));
@@ -192,27 +184,27 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     // 기기 시계가 앞서 있어도 서버 시각까지만 인정한다.
     ConsentRecord ahead =
         consents.record(
-            account.getUserId(),
+            account.userId(),
             create(ConsentKind.TRAINING, NOW.plusSeconds(18_000), ConsentSamples.SEED_VERSION));
     assertEquals(NOW, ahead.agreedAt());
 
     // 문구 발효 전 시각은 발효 시각으로 맞춘다.
     ConsentSamples.insertDocument(jdbc, ConsentKind.AI_FEEDBACK, V2, V2_EFFECTIVE_AT);
     ConsentRecord early =
-        consents.record(account.getUserId(), create(ConsentKind.AI_FEEDBACK, AGREED_AT, V2));
+        consents.record(account.userId(), create(ConsentKind.AI_FEEDBACK, AGREED_AT, V2));
     assertEquals(V2_EFFECTIVE_AT, early.agreedAt());
 
     // 철회 뒤 재동의가 이전 동의보다 이른 시각으로 오면 이전 행이 최신으로 읽혀 효력이 뒤집히므로 이전 동의 시각으로 맞춘다.
-    consents.withdraw(account.getUserId(), early.id(), new ConsentWithdraw(UUID.randomUUID(), NOW));
+    consents.withdraw(account.userId(), early.id(), new ConsentWithdraw(UUID.randomUUID(), NOW));
     clock.setNow(NOW.plusSeconds(60));
     ConsentRecord renewed =
         consents.record(
-            account.getUserId(),
+            account.userId(),
             create(ConsentKind.AI_FEEDBACK, V2_EFFECTIVE_AT.minusSeconds(60), V2));
     assertEquals(V2_EFFECTIVE_AT, renewed.agreedAt());
     EffectiveConsent ai =
         single(
-            policy.effective(account.getUserId()).stream()
+            policy.effective(account.userId()).stream()
                 .filter(it -> it.kind() == ConsentKind.AI_FEEDBACK)
                 .toList());
     assertEquals(EffectiveStatus.GRANTED, ai.status());
@@ -237,16 +229,16 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
 
     UUID renewed =
         ConsentSamples.insertConsent(
-            jdbc, account.getUserId(), ConsentKind.AI_FEEDBACK, WEDNESDAY_NOON, V2, null);
+            jdbc, account.userId(), ConsentKind.AI_FEEDBACK, WEDNESDAY_NOON, V2, null);
     UUID after = UUID.randomUUID();
     sync(account, item(after, "start", start(THURSDAY, renewed, null)));
 
-    ConsentDecision allowed = policy.decide(account.getUserId(), after, ConsentKind.AI_FEEDBACK);
+    ConsentDecision allowed = policy.decide(account.userId(), after, ConsentKind.AI_FEEDBACK);
     assertTrue(allowed.allowed());
     assertEquals(renewed, allowed.consentId());
     assertDenied(account, between, ConsentKind.AI_FEEDBACK, ConsentDenial.OUTDATED_AT_START);
     // 시작 때 유효했고 철회하지 않은 동의라 효력이 다시 GRANTED가 되면 허용한다(010 research R2 1~4).
-    assertTrue(policy.decide(account.getUserId(), before, ConsentKind.AI_FEEDBACK).allowed());
+    assertTrue(policy.decide(account.userId(), before, ConsentKind.AI_FEEDBACK).allowed());
     assertEquals(v1.toString(), storedConsentId(before, "aiConsentId"), "과거 run에 새 동의를 소급하지 않는다");
   }
 
@@ -267,7 +259,7 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
 
     assertEquals(
         List.of(BatchItemStatus.APPLIED, BatchItemStatus.APPLIED),
-        results.stream().map(BatchItemResult::getStatus).toList());
+        results.stream().map(BatchItemResult::status).toList());
     ids.forEach(it -> assertDenied(account, it, ConsentKind.AI_FEEDBACK, ConsentDenial.UNKNOWN));
   }
 
@@ -281,13 +273,12 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     BatchItemResult result =
         single(sync(account, item(runId, "start", start(TUESDAY, training, training))));
 
-    assertEquals(BatchItemStatus.REJECTED, result.getStatus());
+    assertEquals(BatchItemStatus.REJECTED, result.status());
     assertEquals(
-        "CONSENT_REFERENCE_INVALID",
-        result.getError() == null ? null : result.getError().getError().getCode());
+        "CONSENT_REFERENCE_INVALID", result.error() == null ? null : result.error().error().code());
     assertEquals(
         "aiConsentId",
-        result.getError() == null ? null : result.getError().getError().getDetails().get("field"));
+        result.error() == null ? null : result.error().error().details().get("field"));
     assertEquals(
         0, jdbc.queryForObject("SELECT count(*) FROM runs WHERE id = ?", Integer.class, runId));
   }
@@ -301,13 +292,13 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     UUID runId = UUID.randomUUID();
     sync(other, item(runId, "start", start(TUESDAY, ai, null)));
 
-    assertTrue(policy.decide(other.getUserId(), runId, ConsentKind.AI_FEEDBACK).allowed());
+    assertTrue(policy.decide(other.userId(), runId, ConsentKind.AI_FEEDBACK).allowed());
     assertDenied(account, runId, ConsentKind.AI_FEEDBACK, ConsentDenial.RUN_NOT_FOUND);
   }
 
   private UUID insertConsent(TestAccount account, ConsentKind kind, Instant agreedAt) {
     return ConsentSamples.insertConsent(
-        jdbc, account.getUserId(), kind, agreedAt, ConsentSamples.SEED_VERSION, null);
+        jdbc, account.userId(), kind, agreedAt, ConsentSamples.SEED_VERSION, null);
   }
 
   private static ConsentCreate create(
@@ -315,44 +306,28 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     return new ConsentCreate(UUID.randomUUID(), kind, textVersion, agreedObservedAt);
   }
 
-  // RunSamples.start 기본값에 동의 참조만 바꾼 시작 payload.
-  private ObjectNode start(
+  private static RunStart start(
       Instant startedAt, @Nullable UUID aiConsentId, @Nullable UUID trainingConsentId) {
-    RunStart start =
-        SAMPLES.start(
-            RunKind.MAINTENANCE,
-            startedAt,
-            new CheckIn(true, null, 2, startedAt, List.of("KNEE")),
-            65.0);
-    ObjectNode node = SAMPLES.node(objectMapper, start);
-    node.put("aiConsentId", aiConsentId == null ? null : aiConsentId.toString());
-    node.put("trainingConsentId", trainingConsentId == null ? null : trainingConsentId.toString());
-    return node;
-  }
-
-  // RunSamples.tracking 기본값.
-  private static Object tracking() {
-    return SAMPLES.tracking(
-        SAMPLES.getEndedAt(), 5000.0, true, List.of(), List.of(), null, List.of());
+    return RunSamples.start(startedAt, aiConsentId, trainingConsentId);
   }
 
   private ObjectNode item(UUID runId, String section, Object payload) {
-    return SAMPLES.item(objectMapper, runId, section, payload, 0L, UUID.randomUUID());
+    return RunSamples.item(objectMapper, runId, section, payload);
   }
 
   private List<BatchItemResult> sync(TestAccount account, ObjectNode... items) {
     RunBatch body;
     try {
-      body = objectMapper.treeToValue(SAMPLES.batch(objectMapper, items, "1.1.0"), RunBatch.class);
+      body = objectMapper.treeToValue(RunSamples.batch(objectMapper, items), RunBatch.class);
     } catch (JsonProcessingException e) {
       throw new IllegalStateException(e);
     }
-    return runSync.sync(account.getUserId(), body, "test").getResults();
+    return runSync.sync(account.userId(), body, "test").results();
   }
 
   private void assertDenied(
       TestAccount account, UUID runId, ConsentKind kind, ConsentDenial denial) {
-    ConsentDecision decision = policy.decide(account.getUserId(), runId, kind);
+    ConsentDecision decision = policy.decide(account.userId(), runId, kind);
     assertFalse(decision.allowed(), kind + " 전송이 허용됐다");
     assertEquals(denial, decision.denial());
   }

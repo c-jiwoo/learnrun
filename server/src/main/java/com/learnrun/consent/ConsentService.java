@@ -61,11 +61,10 @@ public class ConsentService {
             ConsentRecord.class,
             () -> {
               ConsentDocument current = documents.currentVersion(request.kind());
-              if (current == null || !current.getTextVersion().equals(request.textVersion())) {
+              if (current == null || !current.textVersion().equals(request.textVersion())) {
                 Map<String, Object> details = new LinkedHashMap<>();
                 details.put("kind", request.kind().name());
-                details.put(
-                    "currentTextVersion", current == null ? null : current.getTextVersion());
+                details.put("currentTextVersion", current == null ? null : current.textVersion());
                 throw new ConflictException(
                     ErrorCodes.CONSENT_VERSION_CHANGED,
                     "동의 문구가 바뀌었어요. 새 문구를 확인하고 다시 동의해 주세요.",
@@ -75,7 +74,7 @@ public class ConsentService {
                   records.findActive(userId, request.kind(), request.textVersion());
               return active != null ? active : insert(userId, request, current);
             })
-        .getResponse();
+        .response();
   }
 
   /**
@@ -118,7 +117,7 @@ public class ConsentService {
                   observedAt,
                   record.serverReceivedAt());
             })
-        .getResponse();
+        .response();
   }
 
   private ConsentRecord insert(UUID userId, ConsentCreate request, ConsentDocument document) {
@@ -155,7 +154,7 @@ public class ConsentService {
             .map(ConsentRecord::agreedAt)
             .max(Instant::compareTo)
             .orElse(null);
-    return Stream.of(min(observed, now), document.getEffectiveAt(), previous)
+    return Stream.of(min(observed, now), document.effectiveAt(), previous)
         .filter(Objects::nonNull)
         .max(Instant::compareTo)
         .orElseThrow();

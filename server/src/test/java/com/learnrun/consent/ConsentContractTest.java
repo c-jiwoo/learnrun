@@ -202,6 +202,30 @@ class ConsentContractTest extends EmbeddedPostgresIntegrationTest {
     assertEquals("UNAUTHENTICATED", json(anonymous).get("error").get("code").asText());
   }
 
+  @Test
+  @DisplayName("필수 필드가 빠지거나 null이면 400이고 details에 그 필드 경로가 있다")
+  void missingRequiredFieldIsBadRequestWithPath() throws Exception {
+    TestAccount account = createAccount();
+    Map<String, String> missing =
+        Map.of("mutationId", UUID.randomUUID().toString(), "kind", "AI_FEEDBACK");
+
+    MvcResult created = post(account, CONSENTS, missing, false);
+    assertEquals(400, created.getResponse().getStatus());
+    assertEquals("VALIDATION_FAILED", json(created).get("error").get("code").asText());
+    assertEquals("textVersion", json(created).get("error").get("details").get("path").asText());
+
+    String id =
+        json(record(account, ConsentKind.TRAINING, ConsentSamples.SEED_VERSION, UUID.randomUUID()))
+            .get("id")
+            .asText();
+    String nullObservedAt = "{\"mutationId\":\"" + UUID.randomUUID() + "\",\"observedAt\":null}";
+
+    MvcResult withdrawn = post(account, CONSENTS + "/" + id + "/withdraw", nullObservedAt, false);
+    assertEquals(400, withdrawn.getResponse().getStatus());
+    assertEquals("VALIDATION_FAILED", json(withdrawn).get("error").get("code").asText());
+    assertEquals("observedAt", json(withdrawn).get("error").get("details").get("path").asText());
+  }
+
   private MvcResult record(
       TestAccount account, ConsentKind kind, String textVersion, UUID mutationId) {
     return post(

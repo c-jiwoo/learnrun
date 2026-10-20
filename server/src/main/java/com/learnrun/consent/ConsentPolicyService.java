@@ -51,8 +51,8 @@ public class ConsentPolicyService {
         documents.current().stream()
             .collect(
                 Collectors.toMap(
-                    ConsentDocument::getKind,
-                    ConsentDocument::getTextVersion,
+                    ConsentDocument::kind,
+                    ConsentDocument::textVersion,
                     (first, second) -> second));
     return Arrays.stream(ConsentKind.values())
         .map(
@@ -85,7 +85,7 @@ public class ConsentPolicyService {
       return denied(null, ConsentDenial.RUN_NOT_FOUND);
     }
     RunStart start = readStart(run.getStartSnapshot());
-    return decide(userId, kind, consentId(start, kind), start.getStartedAt());
+    return decide(userId, kind, consentId(start, kind), start.startedAt());
   }
 
   @Transactional(readOnly = true)
@@ -130,8 +130,7 @@ public class ConsentPolicyService {
       return ConsentDenial.WITHDRAWN_BEFORE_START;
     }
     ConsentDocument document = documents.versionAt(kind, startedAt);
-    if (!Objects.equals(
-        document == null ? null : document.getTextVersion(), record.textVersion())) {
+    if (!Objects.equals(document == null ? null : document.textVersion(), record.textVersion())) {
       return ConsentDenial.OUTDATED_AT_START;
     }
     return null;
@@ -141,8 +140,8 @@ public class ConsentPolicyService {
   @Nullable
   static UUID consentId(RunStart start, ConsentKind kind) {
     return switch (kind) {
-      case AI_FEEDBACK -> start.getAiConsentId();
-      case TRAINING -> start.getTrainingConsentId();
+      case AI_FEEDBACK -> start.aiConsentId();
+      case TRAINING -> start.trainingConsentId();
     };
   }
 

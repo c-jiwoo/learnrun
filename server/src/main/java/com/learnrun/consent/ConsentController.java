@@ -21,7 +21,7 @@ public class ConsentController {
 
   @GetMapping
   public ConsentView view(@AuthenticationPrincipal AuthenticatedUser user) {
-    return service.view(user.getUserId());
+    return service.view(user.userId());
   }
 
   // 같은 mutationId 재전송도 원래 응답과 같은 201이다.
@@ -29,7 +29,7 @@ public class ConsentController {
   @ResponseStatus(HttpStatus.CREATED)
   public ConsentRecord record(
       @AuthenticationPrincipal AuthenticatedUser user, @RequestBody ConsentCreate request) {
-    return service.record(user.getUserId(), request);
+    return service.record(user.userId(), request);
   }
 
   @PostMapping("/{consentId}/withdraw")
@@ -37,6 +37,6 @@ public class ConsentController {
       @AuthenticationPrincipal AuthenticatedUser user,
       @PathVariable UUID consentId,
       @RequestBody ConsentWithdraw request) {
-    return service.withdraw(user.getUserId(), consentId, request);
+    return service.withdraw(user.userId(), consentId, request);
   }
 }

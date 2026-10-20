@@ -35,7 +35,7 @@ public class RunConsentVerifier implements RunStartVerifier {
       if (consentId == null) {
         continue;
       }
-      ConsentDenial denial = policy.startDenial(userId, kind, consentId, start.getStartedAt());
+      ConsentDenial denial = policy.startDenial(userId, kind, consentId, start.startedAt());
       if (denial == null) {
         continue;
       }

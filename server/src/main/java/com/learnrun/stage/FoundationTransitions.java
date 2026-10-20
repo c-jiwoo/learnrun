@@ -1,0 +1,562 @@
+package com.learnrun.stage;
+
+import com.learnrun.shared.error.BusinessRuleException;
+import com.learnrun.shared.error.ErrorCodes;
+import com.learnrun.shared.model.Axis;
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+
+/**
+ * {@code POST /me/foundation:sync}의 상태 전이 검증(data-model 3·4·9~11절). DB 없이 도는 순수 규칙이다. 위반은 422
+ * INVALID_TRANSITION. 004 승급 규칙 같은 후속 규칙은 {@link FoundationSyncHook}으로 붙인다.
+ */
+public final class FoundationTransitions {
+  private FoundationTransitions() {}
+
+  /** 변경 당시 시간대의 다음 주 월요일. 오늘이 월요일이어도 다음 월요일이다(data-model 3절). */
+  public static LocalDate effectiveOn(Instant changedAt, ZoneId zoneId) {
+    return changedAt.atZone(zoneId).toLocalDate().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+  }
+
+  public static FoundationPlan plan(
+      FoundationSnapshot before, FoundationMutation mutation, FoundationReferences refs) {
+    checkForeignIds(mutation, refs);
+    List<MeasurementResult> measurements = planMeasurements(before, mutation, refs);
+    GoalChangePlan goalChanges = planGoalChanges(before, mutation);
+    Map<UUID, MeasurementResult> afterMeasurements =
+        merge(before.measurements(), measurements, MeasurementResult::id);
+    Map<UUID, GoalChange> afterGoalChanges =
+        merge(
+            before.goalChanges(),
+            concat(goalChanges.inserts(), goalChanges.updates()),
+            GoalChange::id);
+    ReservationPlan reservations = planReservations(before, mutation, afterMeasurements);
+    Map<UUID, LadderReservation> afterReservations =
+        merge(
+            before.ladderReservations(),
+            concat(reservations.inserts(), reservations.updates()),
+            LadderReservation::id);
+    List<LadderHistory> historyInserts = planHistory(before, mutation, afterGoalChanges, refs);
+    StageState afterStage = mutation.stage() != null ? mutation.stage() : before.stage();
+    FoundationSnapshot after =
+        new FoundationSnapshot(
+            afterStage,
+            afterGoalChanges,
+            afterMeasurements,
+            afterReservations,
+            merge(before.ladderHistory(), historyInserts, LadderHistory::id));
+    boolean stageChanged = !Objects.equals(afterStage, before.stage());
+    checkStage(before, after, stageChanged, reservations, historyInserts, refs);
+    // 적용 시각 순서. 같은 시각이면 들어온 순서를 지킨다.
+    List<GoalChange> applied = new ArrayList<>(goalChanges.newlyApplied());
+    applied.sort(
+        Comparator.comparing(
+            GoalChange::appliedAt, Comparator.nullsFirst(Comparator.naturalOrder())));
+    return new FoundationPlan(
+        after,
+        stageChanged,
+        goalChanges.inserts(),
+        goalChanges.updates(),
+        measurements,
+        reservations.inserts(),
+        reservations.updates(),
+        historyInserts,
+        applied);
+  }
+
+  private static void checkForeignIds(FoundationMutation mutation, FoundationReferences refs) {
+    record Ref(FoundationTable table, UUID id) {}
+    List<Ref> ids = new ArrayList<>();
+    mutation.goalChanges().forEach(it -> ids.add(new Ref(FoundationTable.GOAL_CHANGES, it.id())));
+    mutation.measurements().forEach(it -> ids.add(new Ref(FoundationTable.MEASUREMENTS, it.id())));
+    mutation
+        .ladderReservations()
+        .forEach(it -> ids.add(new Ref(FoundationTable.LADDER_RESERVATIONS, it.id())));
+    mutation
+        .ladderHistory()
+        .forEach(it -> ids.add(new Ref(FoundationTable.LADDER_HISTORY, it.id())));
+    for (Ref ref : ids) {
+      if (refs.isForeignId(ref.table(), ref.id())) {
+        throw reject(ref.id(), "ID_UNAVAILABLE", "이미 쓰인 id예요.");
+      }
+    }
+  }
+
+  // 측정 결과는 003이 한 번 만들고 바꾸지 않는다.
+  private static List<MeasurementResult> planMeasurements(
+      FoundationSnapshot before, FoundationMutation mutation, FoundationReferences refs) {
+    List<MeasurementResult> inserts = new ArrayList<>();
+    Map<UUID, MeasurementResult> usedRunIds = new HashMap<>();
+    before.measurements().values().forEach(it -> usedRunIds.put(it.runId(), it));
+    for (MeasurementResult m : mutation.measurements()) {
+      MeasurementResult existing = before.measurements().get(m.id());
+      if (existing != null) {
+        if (!existing.equals(m)) {
+          throw reject(m.id(), "MEASUREMENT_IMMUTABLE", "측정 결과는 바꿀 수 없어요.");
+        }
+        continue;
+      }
+      if (refs.runKind(m.runId()) != RunKind.ASSESSMENT) {
+        throw reject(m.id(), "RUN_NOT_FOUND", "측정 결과의 측정 달리기를 먼저 동기화해야 해요.");
+      }
+      if (usedRunIds.containsKey(m.runId())) {
+        throw reject(m.id(), "RUN_ALREADY_MEASURED", "한 측정 달리기에는 결과가 하나예요.");
+      }
+      if (m.valid() && (m.perceivedExertion() == null || m.invalidReason() != null)) {
+        throw reject(m.id(), "MEASUREMENT_VALIDITY", "유효한 측정은 체감이 있고 무효 사유가 없어야 해요.");
+      }
+      if (!m.valid() && (m.perceivedExertion() != null || m.invalidReason() == null)) {
+        throw reject(m.id(), "MEASUREMENT_VALIDITY", "무효 측정은 체감이 없고 무효 사유가 있어야 해요.");
+      }
+      if (m.goal() != null && m.goal().axis() != m.axis()) {
+        throw reject(m.id(), "AXIS_MISMATCH", "측정 목표의 축이 측정 축과 달라요.");
+      }
+      if (m.estimatedTargetTimeMs() != null && (m.axis() != Axis.RECORD || !m.valid())) {
+        throw reject(m.id(), "ESTIMATE_NOT_ALLOWED", "예상 기록은 기록 줄이기 축의 유효 측정에만 있어요.");
+      }
+      usedRunIds.put(m.runId(), m);
+      inserts.add(m);
+    }
+    return inserts;
+  }
+
+  private record GoalChangePlan(
+      List<GoalChange> inserts, List<GoalChange> updates, List<GoalChange> newlyApplied) {}
+
+  private static GoalChangePlan planGoalChanges(
+      FoundationSnapshot before, FoundationMutation mutation) {
+    List<GoalChange> inserts = new ArrayList<>();
+    List<GoalChange> updates = new ArrayList<>();
+    List<GoalChange> applied = new ArrayList<>();
+    for (GoalChange c : mutation.goalChanges()) {
+      checkGoalChangeShape(c);
+      GoalChange existing = before.goalChanges().get(c.id());
+      if (existing == null) {
+        inserts.add(c);
+        if (c.status() == GoalChangeStatus.APPLIED) {
+          applied.add(c);
+        }
+        continue;
+      }
+      boolean sameRequest =
+          existing
+              .withStatus(c.status())
+              .withAppliedAt(c.appliedAt())
+              .withCancelledAt(c.cancelledAt())
+              .equals(c);
+      if (!sameRequest) {
+        throw reject(c.id(), "GOAL_CHANGE_IMMUTABLE", "예약 내용은 바꿀 수 없어요. 새 예약을 만들어 주세요.");
+      }
+      if (existing.equals(c)) {
+        continue;
+      }
+      // PENDING → APPLIED/CANCELLED만 허용한다. 적용·취소된 예약은 바꾸지 않는다.
+      if (existing.status() != GoalChangeStatus.PENDING) {
+        throw reject(c.id(), "GOAL_CHANGE_FINAL", "적용되거나 취소된 예약은 바꿀 수 없어요.");
+      }
+      updates.add(c);
+      if (c.status() == GoalChangeStatus.APPLIED) {
+        applied.add(c);
+      }
+    }
+    Map<UUID, GoalChange> after =
+        merge(before.goalChanges(), concat(inserts, updates), GoalChange::id);
+    Map<GoalChangeField, List<GoalChange>> pendingByField = new LinkedHashMap<>();
+    for (GoalChange c : after.values()) {
+      if (c.status() == GoalChangeStatus.PENDING) {
+        pendingByField.computeIfAbsent(c.field(), k -> new ArrayList<>()).add(c);
+      }
+    }
+    for (List<GoalChange> group : pendingByField.values()) {
+      if (group.size() > 1) {
+        throw reject(
+            group.get(group.size() - 1).id(),
+            "DUPLICATE_PENDING",
+            "같은 항목의 대기 중 예약은 하나만 둘 수 있어요. 이전 예약을 취소해 주세요.");
+      }
+    }
+    return new GoalChangePlan(inserts, updates, applied);
+  }
+
+  private static void checkGoalChangeShape(GoalChange c) {
+    ZoneId zone = ZoneId.of(c.zoneId());
+    if (!c.effectiveOn().equals(effectiveOn(c.changedAt(), zone))) {
+      throw reject(c.id(), "EFFECTIVE_ON_MISMATCH", "적용일은 변경한 날의 다음 주 월요일이어야 해요.");
+    }
+    boolean consistent =
+        switch (c.status()) {
+          case PENDING -> c.appliedAt() == null && c.cancelledAt() == null;
+          case APPLIED -> c.appliedAt() != null && c.cancelledAt() == null;
+          case CANCELLED -> c.cancelledAt() != null && c.appliedAt() == null;
+        };
+    if (!consistent) {
+      throw reject(c.id(), "STATUS_TIMESTAMPS", "예약 상태와 적용·취소 시각이 맞지 않아요.");
+    }
+    if (c.appliedAt() != null
+        && c.appliedAt().isBefore(c.effectiveOn().atStartOfDay(zone).toInstant())) {
+      throw reject(c.id(), "APPLIED_TOO_EARLY", "적용일 전에는 예약을 적용할 수 없어요.");
+    }
+    if (c.cancelledAt() != null && c.cancelledAt().isBefore(c.changedAt())) {
+      throw reject(c.id(), "CANCELLED_BEFORE_CHANGE", "취소 시각이 변경 시각보다 빨라요.");
+    }
+  }
+
+  private record ReservationPlan(
+      List<LadderReservation> inserts,
+      List<LadderReservation> updates,
+      List<LadderReservation> newlyApplied) {}
+
+  private static final Map<
+          LadderBoundary, Map<LadderReservationStatus, Set<LadderReservationStatus>>>
+      REACHABLE = reachable();
+
+  private static Map<LadderBoundary, Map<LadderReservationStatus, Set<LadderReservationStatus>>>
+      reachable() {
+    Map<LadderBoundary, Map<LadderReservationStatus, Set<LadderReservationStatus>>> edges =
+        new EnumMap<>(LadderBoundary.class);
+    // 첫 측정: 선택 확정 때 바로 APPLIED(초기 stage 생성)
+    edges.put(
+        LadderBoundary.INITIAL_SELECTION,
+        Map.of(
+            LadderReservationStatus.AWAITING_SELECTION,
+            Set.of(LadderReservationStatus.APPLIED, LadderReservationStatus.CANCELLED)));
+    // 재측정: AWAITING → RESERVED → APPLIED, KEEP은 AWAITING → KEPT
+    edges.put(
+        LadderBoundary.NEXT_STAGE_RUN,
+        Map.of(
+            LadderReservationStatus.AWAITING_SELECTION,
+            Set.of(
+                LadderReservationStatus.RESERVED,
+                LadderReservationStatus.KEPT,
+                LadderReservationStatus.CANCELLED),
+            LadderReservationStatus.RESERVED,
+            Set.of(LadderReservationStatus.APPLIED, LadderReservationStatus.CANCELLED)));
+    return edges;
+  }
+
+  private static boolean canReach(
+      LadderBoundary boundary, LadderReservationStatus from, LadderReservationStatus to) {
+    if (from == to) {
+      return true;
+    }
+    Map<LadderReservationStatus, Set<LadderReservationStatus>> edges = REACHABLE.get(boundary);
+    Set<LadderReservationStatus> seen = new HashSet<>(Set.of(from));
+    ArrayDeque<LadderReservationStatus> queue = new ArrayDeque<>(List.of(from));
+    while (!queue.isEmpty()) {
+      Set<LadderReservationStatus> next = edges.getOrDefault(queue.removeFirst(), Set.of());
+      if (next.contains(to)) {
+        return true;
+      }
+      for (LadderReservationStatus status : next) {
+        if (seen.add(status)) {
+          queue.addLast(status);
+        }
+      }
+    }
+    return false;
+  }
+
+  private static ReservationPlan planReservations(
+      FoundationSnapshot before,
+      FoundationMutation mutation,
+      Map<UUID, MeasurementResult> measurements) {
+    List<LadderReservation> inserts = new ArrayList<>();
+    List<LadderReservation> updates = new ArrayList<>();
+    List<LadderReservation> applied = new ArrayList<>();
+    for (LadderReservation r : mutation.ladderReservations()) {
+      checkReservationShape(r, measurements);
+      LadderReservation existing = before.ladderReservations().get(r.id());
+      if (existing == null) {
+        if (!canReach(r.boundary(), LadderReservationStatus.AWAITING_SELECTION, r.status())) {
+          throw reject(r.id(), "RESERVATION_TRANSITION", "이 사다리 예약 상태로 바꿀 수 없어요.");
+        }
+        inserts.add(r);
+        if (r.status() == LadderReservationStatus.APPLIED) {
+          applied.add(r);
+        }
+        continue;
+      }
+      if (existing.equals(r)) {
+        continue;
+      }
+      boolean fixed =
+          existing
+              .withChoice(r.choice())
+              .withSelectedFirstGoal(r.selectedFirstGoal())
+              .withSelectedAt(r.selectedAt())
+              .withStatus(r.status())
+              .withAppliedLadderId(r.appliedLadderId())
+              .withStartStageNumber(r.startStageNumber())
+              .withAppliedAt(r.appliedAt())
+              .withAppliedWeek(r.appliedWeek())
+              .equals(r);
+      if (!fixed) {
+        throw reject(r.id(), "RESERVATION_IMMUTABLE", "사다리 추천 내용은 바꿀 수 없어요.");
+      }
+      if (existing.choice() != null
+          && (existing.choice() != r.choice()
+              || !Objects.equals(existing.selectedFirstGoal(), r.selectedFirstGoal())
+              || !Objects.equals(existing.selectedAt(), r.selectedAt()))) {
+        throw reject(r.id(), "SELECTION_FINAL", "이미 고른 사다리는 바꿀 수 없어요.");
+      }
+      if (existing.status() == LadderReservationStatus.APPLIED && !existing.equals(r)) {
+        throw reject(r.id(), "RESERVATION_FINAL", "적용된 사다리 예약은 바꿀 수 없어요.");
+      }
+      if (!canReach(r.boundary(), existing.status(), r.status())) {
+        throw reject(r.id(), "RESERVATION_TRANSITION", "이 사다리 예약 상태로 바꿀 수 없어요.");
+      }
+      updates.add(r);
+      if (r.status() == LadderReservationStatus.APPLIED) {
+        applied.add(r);
+      }
+    }
+    return new ReservationPlan(inserts, updates, applied);
+  }
+
+  private static void checkReservationShape(
+      LadderReservation r, Map<UUID, MeasurementResult> measurements) {
+    MeasurementResult measurement = measurements.get(r.measurementId());
+    if (measurement == null) {
+      throw reject(r.id(), "MEASUREMENT_NOT_FOUND", "예약의 측정 결과가 없어요.");
+    }
+    if (!measurement.valid()) {
+      throw reject(r.id(), "INVALID_MEASUREMENT", "무효 측정으로는 사다리를 만들 수 없어요.");
+    }
+    MeasurementType expectedType =
+        switch (r.boundary()) {
+          case INITIAL_SELECTION -> MeasurementType.FIRST;
+          case NEXT_STAGE_RUN -> MeasurementType.REASSESSMENT;
+        };
+    if (measurement.type() != expectedType) {
+      throw reject(r.id(), "BOUNDARY_MISMATCH", "측정 종류와 예약 적용 시점이 맞지 않아요.");
+    }
+    boolean selected =
+        r.choice() != null && r.selectedFirstGoal() != null && r.selectedAt() != null;
+    boolean shapeOk =
+        switch (r.status()) {
+          case AWAITING_SELECTION ->
+              r.choice() == null && r.selectedFirstGoal() == null && r.selectedAt() == null;
+          case RESERVED -> selected;
+          case KEPT -> selected && r.choice() == LadderChoice.KEEP;
+          case APPLIED ->
+              selected
+                  && r.appliedLadderId() != null
+                  && r.startStageNumber() != null
+                  && r.appliedAt() != null
+                  && r.appliedWeek() != null;
+          case CANCELLED -> true;
+        };
+    boolean appliedFieldsEmpty =
+        r.appliedLadderId() == null
+            && r.startStageNumber() == null
+            && r.appliedAt() == null
+            && r.appliedWeek() == null;
+    if (r.status() != LadderReservationStatus.APPLIED && !appliedFieldsEmpty) {
+      throw reject(r.id(), "RESERVATION_FIELDS", "적용 전 예약에는 적용 값이 없어야 해요.");
+    }
+    if (!shapeOk) {
+      throw reject(r.id(), "RESERVATION_FIELDS", "사다리 예약 상태에 필요한 값이 없거나 남아 있어요.");
+    }
+    if (r.choice() == LadderChoice.KEEP && r.boundary() != LadderBoundary.NEXT_STAGE_RUN) {
+      throw reject(r.id(), "KEEP_NOT_ALLOWED", "현재 사다리 유지는 재측정에서만 고를 수 있어요.");
+    }
+    if (r.status() == LadderReservationStatus.APPLIED && r.choice() == LadderChoice.KEEP) {
+      throw reject(r.id(), "KEEP_NOT_ALLOWED", "유지를 고른 예약은 적용하지 않아요.");
+    }
+  }
+
+  // 교체 이력은 append-only다(data-model 11절).
+  private static List<LadderHistory> planHistory(
+      FoundationSnapshot before,
+      FoundationMutation mutation,
+      Map<UUID, GoalChange> goalChanges,
+      FoundationReferences refs) {
+    List<LadderHistory> inserts = new ArrayList<>();
+    for (LadderHistory h : mutation.ladderHistory()) {
+      LadderHistory existing = before.ladderHistory().get(h.id());
+      if (existing != null) {
+        if (!existing.equals(h)) {
+          throw reject(h.id(), "HISTORY_APPEND_ONLY", "사다리 교체 이력은 바꿀 수 없어요.");
+        }
+        continue;
+      }
+      if (h.newStartStageNumber() != h.previousLastStageNumber() + 1) {
+        throw reject(h.id(), "HISTORY_START_STAGE", "새 사다리는 이전 마지막 단계 다음 번호에서 시작해요.");
+      }
+      switch (h.reason()) {
+        case REASSESSMENT -> {
+          if (h.referenceRunId() == null || refs.runKind(h.referenceRunId()) == null) {
+            throw reject(h.id(), "HISTORY_REFERENCE", "재측정 교체에는 이 계정의 기준 달리기가 있어야 해요.");
+          }
+        }
+        case GOAL_CHANGE -> {
+          GoalChange change =
+              h.goalChangeReservationId() == null
+                  ? null
+                  : goalChanges.get(h.goalChangeReservationId());
+          if (change == null || change.status() != GoalChangeStatus.APPLIED) {
+            throw reject(h.id(), "HISTORY_REFERENCE", "목표 변경 교체에는 적용된 목표 변경 예약이 있어야 해요.");
+          }
+        }
+      }
+      inserts.add(h);
+    }
+    if (inserts.size() > 1) {
+      throw reject(inserts.get(1).id(), "HISTORY_ONE_PER_SYNC", "사다리 교체는 한 번에 하나씩 보내 주세요.");
+    }
+    return inserts;
+  }
+
+  private static void checkStage(
+      FoundationSnapshot before,
+      FoundationSnapshot after,
+      boolean stageChanged,
+      ReservationPlan reservations,
+      List<LadderHistory> historyInserts,
+      FoundationReferences refs) {
+    StageState stage = after.stage();
+    List<LadderReservation> initialApplied =
+        reservations.newlyApplied().stream()
+            .filter(it -> it.boundary() == LadderBoundary.INITIAL_SELECTION)
+            .toList();
+    List<LadderReservation> nextApplied =
+        reservations.newlyApplied().stream()
+            .filter(it -> it.boundary() == LadderBoundary.NEXT_STAGE_RUN)
+            .toList();
+    UUID anyId = stage != null ? stage.ladderId() : new UUID(0, 0);
+
+    // 첫 사다리 선택: 예약 APPLIED와 첫 StageState가 같은 mutation으로 와야 한다(selectLadder).
+    for (LadderReservation r : initialApplied) {
+      if (before.stage() != null) {
+        throw reject(r.id(), "STAGE_EXISTS", "첫 사다리는 스테이지가 없을 때만 적용해요.");
+      }
+      if (stage == null
+          || !stage.ladderId().equals(r.appliedLadderId())
+          || !Objects.equals(r.startStageNumber(), 1)
+          || stage.firstStageNumber() != 1
+          || stage.currentStageNumber() != 1
+          || !stage.firstStageGoal().equals(r.selectedFirstGoal())
+          || !stage.assessmentId().equals(r.measurementId())) {
+        throw reject(r.id(), "INITIAL_STAGE_MISMATCH", "첫 사다리 적용과 첫 스테이지가 함께 와야 하고 값이 맞아야 해요.");
+      }
+    }
+    if (initialApplied.size() > 1) {
+      throw reject(initialApplied.get(1).id(), "INITIAL_STAGE_MISMATCH", "첫 사다리는 하나만 적용해요.");
+    }
+
+    // 재측정 사다리 적용: 교체 이력과 스테이지 교체가 함께 와야 한다.
+    for (LadderReservation r : nextApplied) {
+      LadderHistory history =
+          historyInserts.stream()
+              .filter(it -> it.newLadderId().equals(r.appliedLadderId()))
+              .findFirst()
+              .orElse(null);
+      if (stage == null
+          || !stage.ladderId().equals(r.appliedLadderId())
+          || history == null
+          || history.reason() != LadderReplacementReason.REASSESSMENT) {
+        throw reject(r.id(), "REPLACEMENT_MISMATCH", "재측정 사다리 적용에는 교체 이력과 새 스테이지가 함께 있어야 해요.");
+      }
+    }
+
+    if (!stageChanged) {
+      if (!historyInserts.isEmpty()) {
+        throw reject(historyInserts.get(0).id(), "REPLACEMENT_MISMATCH", "교체 이력에 맞는 스테이지 변경이 없어요.");
+      }
+      return;
+    }
+    if (stage == null) {
+      throw new IllegalStateException("Required value was null.");
+    }
+    if (!after.measurements().containsKey(stage.assessmentId())) {
+      throw reject(anyId, "MEASUREMENT_NOT_FOUND", "스테이지의 측정 결과가 없어요.");
+    }
+    StageState previous = before.stage();
+    if (previous == null) {
+      if (initialApplied.isEmpty()) {
+        throw reject(anyId, "STAGE_CREATE", "스테이지는 첫 사다리 선택으로만 만들어요.");
+      }
+      return;
+    }
+    if (!stage.ladderId().equals(previous.ladderId())) {
+      if (historyInserts.size() != 1) {
+        throw reject(anyId, "REPLACEMENT_MISMATCH", "사다리를 바꾸려면 교체 이력이 함께 있어야 해요.");
+      }
+      LadderHistory history = historyInserts.get(0);
+      boolean matches =
+          history.previousLadderId().equals(previous.ladderId())
+              && history.newLadderId().equals(stage.ladderId())
+              && history.previousLastStageNumber() == previous.currentStageNumber()
+              && history.newStartStageNumber() == stage.firstStageNumber()
+              && stage.currentStageNumber() == stage.firstStageNumber()
+              && history.newAxis() == stage.axis();
+      if (!matches) {
+        throw reject(history.id(), "REPLACEMENT_MISMATCH", "교체 이력과 새 스테이지 값이 맞지 않아요.");
+      }
+      return;
+    }
+    if (!historyInserts.isEmpty()) {
+      throw reject(historyInserts.get(0).id(), "REPLACEMENT_MISMATCH", "교체 이력에 맞는 사다리 변경이 없어요.");
+    }
+    if (stage.firstStageNumber() != previous.firstStageNumber()
+        || !stage.firstStageGoal().equals(previous.firstStageGoal())
+        || !stage.assessmentId().equals(previous.assessmentId())) {
+      throw reject(anyId, "STAGE_LADDER_FIXED", "사다리를 바꾸지 않으면 첫 단계와 측정은 그대로예요.");
+    }
+    switch (stage.currentStageNumber() - previous.currentStageNumber()) {
+      case 0 -> {
+        if (!stage.reachedAt().equals(previous.reachedAt())) {
+          throw reject(anyId, "STAGE_REACHED_AT", "단계가 그대로면 도달 시각도 그대로예요.");
+        }
+      }
+      case 1 -> {
+        // 임의 승급 거절: 판정 통과·승급 반영된 도전 run이 있어야 한다.
+        if (!refs.hasPromotedChallenge(stage.currentStageNumber())) {
+          throw reject(anyId, "PROMOTION_NOT_JUDGED", "판정으로 확정된 승급이 없어요.");
+        }
+        if (!stage.reachedAt().isAfter(previous.reachedAt())) {
+          throw reject(anyId, "STAGE_REACHED_AT", "승급 도달 시각이 이전보다 늦어야 해요.");
+        }
+      }
+      default -> throw reject(anyId, "STAGE_NUMBER", "스테이지는 한 단계씩만 오르고 내려가지 않아요.");
+    }
+  }
+
+  // Kotlin `map + list.associateBy { id }`와 같다. 기존 key 자리는 그대로 두고 값만 바꾼다.
+  private static <T> Map<UUID, T> merge(Map<UUID, T> base, List<T> items, Function<T, UUID> id) {
+    Map<UUID, T> merged = new LinkedHashMap<>(base);
+    for (T item : items) {
+      merged.put(id.apply(item), item);
+    }
+    return merged;
+  }
+
+  private static <T> List<T> concat(List<T> first, List<T> second) {
+    List<T> all = new ArrayList<>(first);
+    all.addAll(second);
+    return all;
+  }
+
+  private static BusinessRuleException reject(UUID id, String reason, String message) {
+    Map<String, Object> details = new LinkedHashMap<>();
+    details.put("id", id.toString());
+    details.put("reason", reason);
+    return new BusinessRuleException(ErrorCodes.INVALID_TRANSITION, message, details);
+  }
+}
