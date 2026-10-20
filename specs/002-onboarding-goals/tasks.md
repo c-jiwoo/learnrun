@@ -104,7 +104,7 @@ Epic: S15P31E104-111
 
 - [x] T038 [P] [US2] `DefaultRecommender`의 축 추천을 구현한다(research R3) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommender.kt)
 - [x] T039 [P] [US2] `GoalInput`·`GoalViolation` 모델과 `GoalInputValidator`의 DURATION·DISTANCE·RECORD 규칙을 구현한다. RECORD 목표 기록은 선택이다(FR-005~008, research R8·R9) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidator.kt)
-- [ ] T040 [US2] `GoalInput` → `ProfilePatch` 변환을 구현한다. research R4 표대로 축별 필드를 채우고, 축을 바꾸면 이전 축 전용 값을 지운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
+- [x] T040 [US2] `GoalInput` → `ProfilePatch` 변환을 구현한다. research R4 표대로 축별 필드를 채우고, 축을 바꾸면 이전 축 전용 값을 지운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
 - [ ] T041 [US2] `GoalViewModel`을 만든다. 추천 축 미리 선택(아직 저장 안 한 경우만), 검사, `GOAL` 단계 저장, `recommendedAxis`·`axisKeptDefault` 기록 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalViewModel.kt)
 - [ ] T042 [US2] "어떤 목표로 달릴까요?" 화면을 만든다. 축 네 개, 분 입력(5분 단위), 거리 프리셋·직접 입력, 목표 기록 분:초 입력(비워 둘 수 있음), 오류 안내 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
 - [ ] T043 [US2] 서버 `GoalInputPolicy`를 구현하고 001 profile 서비스의 `PATCH /me/profile`와 `PUT /me/onboarding` 저장 전에 호출한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
