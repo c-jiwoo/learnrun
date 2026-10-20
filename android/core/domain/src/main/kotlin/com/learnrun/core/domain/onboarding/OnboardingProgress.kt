@@ -46,11 +46,15 @@ data class OnboardingProgress(
         )
     }
 
-    /** 다시 들어왔을 때 보여 줄 단계. REMINDER까지 저장했으면 COMPLETED(완료 처리만 남음), 완료했으면 null이다. */
+    /**
+     * 다시 들어왔을 때 보여 줄 단계. REMINDER까지 저장했으면 COMPLETED(완료 처리만 남음), 완료했으면 null이다.
+     * 경험을 바꿔 맞춤 질문 답이 지워졌으면 lastSavedStep은 그대로 두고 맞춤 질문부터 다시 받는다.
+     */
     fun resumeStep(): OnboardingStep? =
         when {
             isCompleted -> null
             lastSavedStep == null -> OnboardingStep.EXPERIENCE
+            lastSavedStep >= OnboardingStep.RUN_ANSWER && runAnswerChoice == null -> OnboardingStep.RUN_ANSWER
             else -> OnboardingStep.entries[lastSavedStep.ordinal + 1]
         }
 

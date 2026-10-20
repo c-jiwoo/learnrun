@@ -22,6 +22,7 @@ import com.learnrun.core.domain.onboarding.OnboardingProgress
 import com.learnrun.core.domain.onboarding.OnboardingRepository
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
+import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import kotlinx.coroutines.CancellationException
@@ -87,7 +88,7 @@ class OnboardingRepositoryImpl
                         val storedProgress = db.onboardingProgressDao().get(userId.toString())
                         val progress = storedProgress?.toDomain() ?: OnboardingProgress.start(userId, unsavedStarts[userId] ?: now)
 
-                        profilePatchFor(input, profile)
+                        profilePatchFor(input, profile, progress.runAnswerChoice)
                             .flatMap { patch ->
                                 writeProfile(db, userId, profile, storedProfile?.revision, storedProfile?.updatedAt, patch)
                             }.flatMap {
@@ -165,10 +166,18 @@ class OnboardingRepositoryImpl
         private fun profilePatchFor(
             input: OnboardingStepInput,
             profile: UserProfile,
+            answer: RunAnswerChoice?,
         ): DomainResult<ProfilePatch?> =
             when (input) {
+                // 이미 저장한 맞춤 질문 답이 새 경험에서 허용되지 않으면(UNKNOWN은 NEW만) 프로필 분도 함께 비운다.
                 is OnboardingStepInput.ExperienceAnswer -> {
-                    DomainResult.Success(ProfilePatch(experience = Patch.Set(input.experience)))
+                    val clearAnswer = answer != null && !answer.isAllowedFor(input.experience)
+                    DomainResult.Success(
+                        ProfilePatch(
+                            experience = Patch.Set(input.experience),
+                            continuousRunAnswerMinutes = if (clearAnswer) Patch.Set(null) else Patch.Keep,
+                        ),
+                    )
                 }
 
                 // UNKNOWN("잘 모르겠어요")은 NEW만 고를 수 있다(research R2). 서버도 422 RUN_ANSWER_INVALID로 막는다.
@@ -233,7 +242,7 @@ private fun <T> Patch<T>.or(current: T): T =
 private fun OnboardingProgress.withAnswer(input: OnboardingStepInput): OnboardingProgress =
     when (input) {
         is OnboardingStepInput.ExperienceAnswer -> {
-            this
+            copy(runAnswerChoice = runAnswerChoice?.takeIf { it.isAllowedFor(input.experience) })
         }
 
         is OnboardingStepInput.RunAnswer -> {

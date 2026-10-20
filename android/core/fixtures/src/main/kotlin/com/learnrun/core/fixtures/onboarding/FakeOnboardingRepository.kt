@@ -43,9 +43,13 @@ class FakeOnboardingRepository(
             failNext = null
             return DomainResult.Failure(it)
         }
-        return patchFor(input)
+        val answer = progress.value.runAnswerChoice
+        // 경험을 바꿔 기존 답이 허용되지 않으면 답을 비운다(core:data 저장소와 같은 규칙).
+        val clearAnswer = input is OnboardingStepInput.ExperienceAnswer && answer != null && !answer.isAllowedFor(input.experience)
+        return patchFor(input, clearAnswer)
             .let { patch -> if (patch == null) DomainResult.Success(Unit) else profiles.patch(patch).map { } }
             .flatMap { progress.value.advance(input.step, now()) }
+            .map { if (clearAnswer) it.copy(runAnswerChoice = null) else it }
             .map { saved ->
                 inputs += input
                 progress.value = saved
@@ -56,12 +60,32 @@ class FakeOnboardingRepository(
     override suspend fun complete(): DomainResult<Unit> =
         progress.value.advance(OnboardingStep.COMPLETED, now()).map { progress.value = it }
 
-    private fun patchFor(input: OnboardingStepInput): ProfilePatch? =
+    private fun patchFor(
+        input: OnboardingStepInput,
+        clearAnswer: Boolean,
+    ): ProfilePatch? =
         when (input) {
-            is OnboardingStepInput.ExperienceAnswer -> ProfilePatch(experience = Patch.Set(input.experience))
-            is OnboardingStepInput.RunAnswer -> ProfilePatch(continuousRunAnswerMinutes = Patch.Set(input.choice.minutes))
-            is OnboardingStepInput.GoalAnswer -> input.goal
-            is OnboardingStepInput.WeeklyFrequencyAnswer -> ProfilePatch(weeklyFrequency = Patch.Set(input.count))
-            is OnboardingStepInput.ReminderAnswer -> null
+            is OnboardingStepInput.ExperienceAnswer -> {
+                ProfilePatch(
+                    experience = Patch.Set(input.experience),
+                    continuousRunAnswerMinutes = if (clearAnswer) Patch.Set(null) else Patch.Keep,
+                )
+            }
+
+            is OnboardingStepInput.RunAnswer -> {
+                ProfilePatch(continuousRunAnswerMinutes = Patch.Set(input.choice.minutes))
+            }
+
+            is OnboardingStepInput.GoalAnswer -> {
+                input.goal
+            }
+
+            is OnboardingStepInput.WeeklyFrequencyAnswer -> {
+                ProfilePatch(weeklyFrequency = Patch.Set(input.count))
+            }
+
+            is OnboardingStepInput.ReminderAnswer -> {
+                null
+            }
         }
 }
