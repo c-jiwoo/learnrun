@@ -1,5 +1,7 @@
 package com.learnrun.core.domain.tracking
 
+import kotlinx.coroutines.flow.Flow
+
 /**
  * 센서 입력과 시각 port. 시간은 모두 [MonotonicClock.elapsedRealtimeNanos] 기준으로 잰다(FR-011, research 3절).
  * Android adapter는 feature:tracking·core:data에 있고, 테스트는 core:fixtures 재생 스트림을 쓴다.
@@ -42,3 +44,14 @@ enum class LocationAvailability {
 internal const val NANOS_PER_MS = 1_000_000L
 
 fun nanosToMs(nanos: Long): Long = nanos / NANOS_PER_MS
+
+/**
+ * 1Hz 위치 수신 port(research 2절). 구현은 core:data `FusedLocationSource`다. 005 날씨 위치 조회도 같은 구현을 쓴다.
+ * 구독하는 동안만 위치를 받는다. 위치 권한이 없으면 아무것도 내지 않는다.
+ */
+interface LocationUpdates {
+    fun fixes(): Flow<LocationFix>
+
+    /** 위치 서비스 켜짐·꺼짐. 구독하면 지금 상태를 먼저 낸다. */
+    fun availability(): Flow<LocationAvailability>
+}
