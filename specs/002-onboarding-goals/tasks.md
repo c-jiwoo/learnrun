@@ -110,7 +110,7 @@ Epic: S15P31E104-111
 - [x] T042 [US2] "어떤 목표로 달릴까요?" 화면을 만든다. 달리기 축 세 개, 분 입력(5분 단위), 거리 프리셋·직접 입력, 목표 기록 분:초 입력(비워 둘 수 있음), 오류 안내. 체중 목표는 후속 설계 전까지 노출하지 않는다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
 - [x] T043 [US2] 서버 `GoalInputPolicy`를 앱 `GoalInputValidator`와 같은 규칙으로 구현한다. 001 `PATCH /me/profile`에 연결하는 일은 T093에서 한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
 - [x] T044 [US2] 설정 "목표·주간 빈도"의 읽기 전용 화면을 만들어 저장한 축·값을 보여 준다(AS6). 편집은 스토리 5에서 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
-- [ ] T045 [US2] `settings/goal` route를 `LearnRunNavHost.kt`에 등록하고 001 설정 화면 "목표·달리기" 그룹의 "목표·주간 빈도" 항목을 연결한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
+- [x] T045 [US2] 001 `LearnRunNavHost.kt`의 설정 항목 분기에 `SettingsItem.GOAL`(001이 만든 "목표·주간 빈도", route `settings/goal`) → `GoalSettingsRoute`를 연결한다. 001 `SettingsScreen.kt`에는 이미 항목이 있어 고치지 않는다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T093 [US2] 001 `ProfileService`가 `PATCH /me/profile` 저장 전에 목표 검사를 부를 수 있게 되면(001 변경 task) `GoalInputPolicy`를 연결하고, 위반 시 422와 `details.code`·`details.field`를 주는지 통합 테스트를 쓴다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyIntegrationTest.java)
 
 **Checkpoint**: 세 가지 축의 목표가 범위 검사를 거쳐 저장되고 설정에서 같은 값이 보인다
