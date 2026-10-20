@@ -20,7 +20,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
 
-    // 006 규칙 테스트가 core:fixtures의 위치·센서 재생 스트림을 쓴다(fixtures는 domain main만 본다).
+    // 002 goalInputCases처럼 서버와 같이 쓰는 표본을 읽는다.
+    // 006도 규칙 테스트가 core:fixtures의 위치·센서 재생 스트림을 쓴다(fixtures는 domain main만 본다).
     testImplementation(project(":core:fixtures"))
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)

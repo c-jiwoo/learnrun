@@ -61,6 +61,10 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 - **Rationale**: FR-002는 처음 사용자와 워치만 잠금만 예로 들지만, 기본값이 잠겼으면 어차피 다시 골라야 한다. 같은 규칙으로 묶었다. 화면과 요청 생성 경계에서 같은 조건을 확인해야 UI를 우회해도 SC-003을 지킬 수 있다.
 - **Alternatives considered**: 처음 사용자에게 HAND를 임의 기본값으로 넣는 방식은 실제 소지 위치와 다른 케이던스 기준을 기록할 수 있어 제외했다.
 
+- **Decision**: 워치 방식 잠금은 사용자 조치가 다른 네 상황을 별도 문구로 구분한다. `WATCH_PERMISSION`은 "워치에서 측정 권한을 허용해 주세요", `WATCH_DISCONNECTED`는 "워치 연결이 끊겼어요", `INTERVAL_NEEDS_PHONE`은 "인터벌은 휴대폰을 들고 달려야 해요", `ASSESSMENT_NEEDS_PHONE`은 "실력 재기는 휴대폰을 들고 달려야 해요"를 쓴다. `WATCH_NOT_CONNECTED`는 워치 방식을 숨기고 PHONE으로 고정하므로 잠금 문구에 포함하지 않는다.
+- **Rationale**: 권한 없음과 연결 끊김은 사용자가 취해야 할 조치가 다르므로 문구에서도 원인을 구분한다.
+- **Alternatives considered**: 두 상태를 공통 문구로 합치는 방식은 사용자가 필요한 조치를 구분할 수 없어 제외했다.
+
 ## 8. 워치만 전달과 시작 조건
 
 - **Decision**: 워치만은 시작 버튼 대신 "워치로 보내기"를 쓴다. 005가 `PreRunStartRequestFactory`로 시작 요청을 만들고, 004 `StageRepository.prepareStart(mode = WATCH)`를 불러 RESERVED 재측정 교체를 적용한 snapshot을 받은 뒤, 요청·snapshot·`localDate`를 013 `WatchPrepSender.send`로 넘긴다(013 FR-036). 휴대폰 GPS·위치 권한은 이 버튼을 막지 않는다(워치 GPS는 013 FR-022).
