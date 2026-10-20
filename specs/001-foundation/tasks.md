@@ -150,6 +150,7 @@ Epic: S15P31E104-82
 - [x] T082 `GET /me/foundation`, `POST /me/foundation:sync`를 만든다: 목표 변경 예약, 스테이지 상태, 측정 결과, 사다리 예약·교체 이력의 전이 검증과 다른 spec이 붙일 저장 전 검증 hook 자리 (server/src/main/kotlin/com/learnrun/stage/FoundationSyncService.kt, server/src/main/kotlin/com/learnrun/stage/FoundationController.kt)
 - [x] T145 서버 공통 계층(오류 응답·Clock·redaction·도메인 이벤트·`FeedbackProvider` port·JWT 필터·SecurityConfig)을 Java로 옮긴다. 동작·응답 형식 그대로 (T070~T072·T077 변경) (server/src/main/java/com/learnrun/) (S15P31E104-104)
 - [x] T146 기반 상태 동기화(`MutationLedger`·`ChangeLogService`·동의 문구·`foundation:sync`)와 테스트 기반·계약 검증기·관련 테스트를 Java로 옮긴다. migration SQL 그대로 (T069·T078~T082 변경) (server/src/) (S15P31E104-104)
+- [ ] T152 다른 spec이 자기 mutation 종류를 001 동기화 순서에 끼워 넣을 수 있는 등록 지점을 만든다. `SyncCoordinatorImpl`의 고정 순서(동의 → profile → 기반 상태 → run)와 `OutboxKind` 고정 목록 대신, 종류별 sender와 순서를 주입받아 같은 outbox·재시도·401·409·ack 트랜잭션 규칙으로 보낸다. 첫 사용처는 002 온보딩 진행 상태(`PUT /me/onboarding`)이며 profile 바로 뒤에 보낸다 (002 T016·T092) (T053 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/SyncCoordinatorImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/OutboxWriter.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/db/entity/SyncEntities.kt)
 
 **Checkpoint**: 002~014는 `core/domain` 1.1.0 모델·port, `core/fixtures` 샘플, `fakeDebug` variant, `PhraseRegistry`·`checkCoachPhrases`, 서버 `foundation:sync`·`GET /consent-documents`·도메인 이벤트로 자기 기능을 개발할 수 있다(SC-005).
 
