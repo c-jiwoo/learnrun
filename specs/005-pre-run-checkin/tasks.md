@@ -46,7 +46,7 @@ Epic: S15P31E104-139
 - [ ] T008 005 표 Room migration을 작성하고 001 Room database에 엔티티·migration을 등록한다. 계정 잠금은 001 로그아웃 규칙을 따른다 (android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/room/PreRunMigrations.kt)
 - [ ] T009 `PreRunDraftRepositoryImpl`을 구현한다(Clock 주입, 30분 만료) (android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/PreRunDraftRepositoryImpl.kt)
 - [ ] T010 [P] 다른 spec의 fake를 만든다: 004 `TodayRunPlan` 소스(004 샘플 시나리오 사용)와 `prepareStart`, 003 `AssessmentPlanFactory`, 006 `RunSessionController`, 007 `IntervalPlanner`, 013 `WatchStatusProvider`·`WatchPrepSender`, 006 `FusedLocationSource` 자리에 넣을 `FakeLocationSource`(정확도·지연·권한·위치 서비스 조작) (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/prerun/)
-- [ ] T011 [P] 005 코치 문구(통증 안내, 강풍 안내, 첫 구간 튐 안내, GPS 찾는 중·잡힘·하늘이 보이는 곳, 방식 잠금 3종, 케이던스 안내, 워치에서 시작, 날씨 실패)를 키로 추가하고 `CoachPhraseRuleChecker`를 통과시킨다 (shared/coach/coach-rules.json)
+- [x] T011 [P] 005 코치 문구(통증 안내, 강풍 안내, 첫 구간 튐 안내, GPS 찾는 중·잡힘·하늘이 보이는 곳, 방식 잠금 4종, 케이던스 안내, 워치에서 시작, 날씨 실패)를 `PreRunPhrases` 키로 등록하고 `CoachPhraseSources`에 연결한 뒤 `CoachPhraseRuleChecker`를 통과시킨다. `shared/coach/coach-rules.json`은 검사 규칙 원본으로만 사용한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PreRunPhrases.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/coach/CoachPhraseSources.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/PreRunPhrasesTest.kt)
 - [ ] T012 `PreRunRoute.stage()`·`PreRunRoute.assessment(type)`와 `PreRunScreen`·`PreRunViewModel` 뼈대(섹션 자리, `ObservePreRunState` 골격)를 만든다. 화면은 `selectionPanel`·`intervalSection`·`assessmentGuide` slot을 받는다(prerun-handoff §6) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunRoute.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunScreen.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunViewModel.kt)
 - [ ] T013 app 모듈 `LearnRunNavHost`에 `PreRunRoute` destination을 등록하고 세 slot에 자리 표시 composable을 넣는다. 실제 004·007·003 화면 조각은 각 User Story에서 연결한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 
@@ -240,7 +240,7 @@ T005 모델                      (domain/prerun/model/)
 T006 draft 저장소 테스트       (data/test/prerun/)
 T007 Room 엔티티               (data/prerun/room/)
 T010 다른 spec fake            (fixtures/prerun/)
-T011 코치 문구                 (shared/coach/coach-rules.json)
+T011 코치 문구                 (domain/prerun/PreRunPhrases.kt)
 ```
 
 ## Parallel Example: User Story 4
