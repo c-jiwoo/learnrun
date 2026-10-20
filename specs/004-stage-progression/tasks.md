@@ -40,7 +40,7 @@ Epic: S15P31E104-122
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다
 
-- [ ] T004 초안 수치를 `StageRuleConfig`에 모으고 `ruleVersion = "stage-1.0.0"`으로 묶는다(증가분, 목표 범위, 사다리별 최대 30단계, 교체 페이스 폭 ±15초/km, 낮은 단계 제안 3주). 인터벌 자동 배치 수는 두지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/StageRuleConfig.kt)
+- [x] T004 초안 수치를 `StageRuleConfig`에 모으고 `ruleVersion = "stage-1.0.0"`으로 묶는다(증가분, 목표 범위, 사다리별 최대 30단계, 교체 페이스 폭 ±15초/km, 낮은 단계 제안 3주). 인터벌 자동 배치 수는 두지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/StageRuleConfig.kt)
 - [ ] T005 [P] 사다리 모델 `StageLadder`, `LadderStep`, `LadderSource`, `LadderBasis`를 data-model §1대로 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/model/StageLadder.kt)
 - [ ] T006 [P] 주간·선택 모델 `WeeklyRunGuide`, `RunSlotKind`, `RunSelection`, `ResolvedRunTarget`, `TodayRunPlan`, `ChallengeAvailability`를 data-model §2·§4와 stage-interfaces §2대로 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/model/)
 - [ ] T007 [P] golden case 로더와 공용 assertion 헬퍼를 만든다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/GoldenCases.kt)
