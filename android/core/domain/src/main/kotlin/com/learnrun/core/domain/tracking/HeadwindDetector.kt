@@ -67,10 +67,14 @@ class HeadwindDetector(
         return judge(start, end)
     }
 
-    /** 신호가 끊기거나 앱이 꺼졌다 이어 가면 지금 묶음을 버리고 새로 묶는다. */
+    /**
+     * 신호가 끊기거나 앱이 꺼졌다 이어 가면 지금 묶음을 버리고 새로 묶는다. 맞바람 상태도 끝내 다음 맞바람은 새 구간으로 들어간다.
+     * 열린 HEADWIND 구간은 엔진이 끊긴 시각에 닫는다. 3분 반복 금지는 [lastAnnouncedAt]으로 이어진다.
+     */
     fun reset() {
         segmentStart = null
         last = null
+        inHeadwind = false
     }
 
     private fun judge(
@@ -84,8 +88,9 @@ class HeadwindDetector(
         return when {
             headwind && !inHeadwind -> {
                 inHeadwind = true
-                val announce = due(start.at)
-                if (announce) lastAnnouncedAt = start.at
+                // 판정·안내는 묶음이 끝나는 end.at에 나가므로 3분 기준도 end.at이다(FR-034). 구간 시작은 start.at.
+                val announce = due(end.at)
+                if (announce) lastAnnouncedAt = end.at
                 listOf(Event.Entered(start.at, heading, component, announce))
             }
 

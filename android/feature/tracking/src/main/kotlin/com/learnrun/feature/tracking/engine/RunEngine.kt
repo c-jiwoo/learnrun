@@ -185,7 +185,7 @@ class RunEngine(
         tracker.onAppGap(gapMs, assessment = context.kind == RunKind.ASSESSMENT, limitMs = config.assessmentGapLimitMs)
         filter.reset()
         motion.reset()
-        headwind.reset()
+        breakHeadwind(gapStart)
         gapWindow.reset()
         smoother.reset()
         state = if (pauseKind != null) RunSessionState.PAUSED else RunSessionState.RUNNING
@@ -417,8 +417,7 @@ class RunEngine(
     private fun onSignalEvent(event: LocationFilter.SignalEvent) {
         when (event) {
             is LocationFilter.SignalEvent.Lost -> {
-                // 끊긴 사이는 진행 방향을 잇지 않는다.
-                headwind.reset()
+                breakHeadwind(wallAt(event.sinceNanos))
                 openSegment(TrackSegmentKind.SIGNAL_LOST, wallAt(event.sinceNanos))
                 emitAndDecide(RunEvent.SignalLost)
             }
@@ -647,6 +646,17 @@ class RunEngine(
                 emitAndDecide(RunEvent.HeadwindLeft)
             }
         }
+    }
+
+    /**
+     * 신호 끊김·앱 공백 사이는 진행 방향을 잇지 않는다. 열린 HEADWIND 구간은 끊긴 시각 [at]에 닫아 끊긴 시간이 맞바람 구간에 들어가지 않게 한다.
+     * 앱이 꺼졌다 이어 가면 복원한 열린 구간도 여기서 닫힌다.
+     */
+    private fun breakHeadwind(at: Instant) {
+        headwind.reset()
+        if (segments.none { it.kind == TrackSegmentKind.HEADWIND && it.endedAt == null }) return
+        closeSegment(TrackSegmentKind.HEADWIND, at)
+        emitAndDecide(RunEvent.HeadwindLeft)
     }
 
     private fun requestHeadwind() {
