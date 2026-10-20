@@ -21,6 +21,7 @@ internal fun OnboardingOption(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -28,7 +29,7 @@ internal fun OnboardingOption(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = OnboardingDimens.optionMinHeight)
-                .selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
+                .selectable(selected = selected, enabled = enabled, onClick = onClick, role = Role.RadioButton),
         shape = RoundedCornerShape(OnboardingDimens.optionRadius),
         color = if (selected) colors.primaryContainer else colors.surfaceVariant,
         contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,

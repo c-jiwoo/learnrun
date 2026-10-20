@@ -44,16 +44,18 @@ fun RunAnswerScreen(
         missing = state.missing,
         missingTag = RunAnswerTestTags.MISSING,
         saveFailed = state.saveFailed,
-        saving = state.saving,
+        enabled = state.loaded && !state.saving,
         nextTag = RunAnswerTestTags.NEXT,
         onNext = onNext,
         modifier = modifier,
+        notice = if (state.invalidAnswer) stringResource(R.string.onboarding_run_answer_invalid) else null,
     ) {
         state.runAnswerChoices.forEach { choice ->
             OnboardingOption(
                 text = stringResource(choice.label()),
                 selected = state.runAnswer == choice,
                 onClick = { onSelect(choice) },
+                enabled = state.loaded,
                 modifier = Modifier.testTag(RunAnswerTestTags.option(choice)),
             )
         }

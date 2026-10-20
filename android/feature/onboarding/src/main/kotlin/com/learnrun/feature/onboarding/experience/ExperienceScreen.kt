@@ -56,7 +56,7 @@ fun ExperienceScreen(
         missing = state.missing,
         missingTag = ExperienceTestTags.MISSING,
         saveFailed = state.saveFailed,
-        saving = state.saving,
+        enabled = state.loaded && !state.saving,
         nextTag = ExperienceTestTags.NEXT,
         onNext = onNext,
         modifier = modifier,
@@ -66,23 +66,25 @@ fun ExperienceScreen(
                 text = stringResource(experience.label()),
                 selected = state.experience == experience,
                 onClick = { onSelect(experience) },
+                enabled = state.loaded,
                 modifier = Modifier.testTag(ExperienceTestTags.option(experience)),
             )
         }
     }
 }
 
-/** 질문 하나와 하나만 고르는 옵션 목록, 안내, 다음 버튼. 경험·맞춤 질문 화면이 같이 쓴다. */
+/** 질문 하나와 하나만 고르는 옵션 목록, 안내, 다음 버튼. 경험·맞춤 질문 화면이 같이 쓴다. [enabled]가 아니면 다음을 누를 수 없다. */
 @Composable
 internal fun OnboardingQuestion(
     title: String,
     missing: Boolean,
     missingTag: String,
     saveFailed: Boolean,
-    saving: Boolean,
+    enabled: Boolean,
     nextTag: String,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    notice: String? = null,
     options: @Composable () -> Unit,
 ) {
     Column(
@@ -102,6 +104,9 @@ internal fun OnboardingQuestion(
                 modifier = Modifier.testTag(missingTag),
             )
         }
+        notice?.let {
+            Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
         if (saveFailed) {
             Text(
                 text = stringResource(R.string.onboarding_save_failed),
@@ -112,7 +117,7 @@ internal fun OnboardingQuestion(
         LearnRunPrimaryButton(
             text = stringResource(R.string.onboarding_next),
             onClick = onNext,
-            enabled = !saving,
+            enabled = enabled,
             modifier = Modifier.testTag(nextTag),
         )
     }
