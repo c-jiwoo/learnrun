@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 진행 중 알림(006 research 1절, FR-001). 채널 이름은 설정 앱 알림 목록에 보인다. -->
+    <string name="tracking_channel_name">달리기 기록</string>
+    <string name="tracking_notification_title">달리는 중</string>
+    <string name="tracking_notification_paused_title">일시정지했어요</string>
+    <string name="tracking_notification_distance">%1$s km</string>
+    <string name="tracking_action_pause">일시정지</string>
+    <string name="tracking_action_resume">다시 달리기</string>
+    <string name="tracking_action_finish">종료</string>
+    <string name="tracking_pause_long_title">달리기를 끝낼까요?</string>
+    <string name="tracking_pause_long_text">30분째 멈춰 있어요. 이어서 달리거나 끝내요.</string>
+</resources>
