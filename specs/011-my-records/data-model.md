@@ -138,7 +138,7 @@
 계열 구성 규칙:
 
 - 이어 달리는 시간: `ASSESSMENT_SUSTAINED`는 configuration(`WALK_RUN`/`COMFORTABLE`)별로 따로, `CHALLENGE_MOVING`은 별도 영역.
-- 달리는 거리·체중 줄이기: 측정·도전 모두 `DISTANCE` 한 계열.
+- 달리는 거리: 측정·도전 모두 `DISTANCE` 한 계열. 체중 기록은 별도 추이로 다룬다.
 - 기록 줄이기: targetDistance별 `RECORD_ACTUAL` 계열과 `RECORD_ESTIMATE` 점.
 - 무효 측정·기록 유지·인터벌은 점을 만들지 않는다. 축·목표 거리가 바뀌면 key가 달라져 이전 계열이 따로 남는다.
 - 사다리 교체 표시는 001 `LadderReplacementHistory`(`appliedWeek`, `newStartStageNumber`)를 같은 화면의 이력 목록으로 붙인다.
@@ -160,7 +160,7 @@
 
 ### 7.7 체중 추이 — WeightTrend
 
-`points: List<DailyWeight>`, `weeklyComparison: {thisWeekKg?, lastWeekKg?, lossKg?, state: OK / TOO_FAST / INSUFFICIENT}`, `noticeAlreadyShown: Boolean`, `collapsed: Boolean`(현재 축 ≠ WEIGHT), `emptyGuide: Boolean`.
+`points: List<DailyWeight>`, `weeklyComparison: {thisWeekKg?, lastWeekKg?, lossKg?, state: OK / TOO_FAST / INSUFFICIENT}`, `noticeAlreadyShown: Boolean`, `emptyGuide: Boolean`. 영역의 접힘·펼침은 화면 상태이며 스테이지 축이나 체중 조회 모델에 저장하지 않는다.
 
 ## 8. 학습용 기록 — TrainingRecord (서버 `training` schema)
 

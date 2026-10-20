@@ -33,3 +33,9 @@ spring:
 learnrun:
   feedback:
     provider: fake
+  weather:
+    kma:
+      base-url: ${LEARNRUN_WEATHER_KMA_BASE_URL:https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0}
+      service-key: ${LEARNRUN_WEATHER_KMA_SERVICE_KEY:}
+      connect-timeout: ${LEARNRUN_WEATHER_KMA_CONNECT_TIMEOUT:3s}
+      read-timeout: ${LEARNRUN_WEATHER_KMA_READ_TIMEOUT:3s}

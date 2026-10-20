@@ -61,13 +61,18 @@ data class LadderReservation(
 ) {
     fun validate(): DomainResult<LadderReservation> =
         validated {
+            check(axis != Axis.WEIGHT, "axis", ValidationCodes.NOT_ALLOWED)
             goal?.let {
                 nested("goal", it.validate())
                 check(it.axis == axis, "goal.axis", ValidationCodes.MISMATCH)
             }
             nested("recommendedFirstGoal", recommendedFirstGoal.validate())
+            check(recommendedFirstGoal.axis == axis, "recommendedFirstGoal.axis", ValidationCodes.MISMATCH)
             nested("recommendedPace", recommendedPace.validate())
-            selectedFirstGoal?.let { nested("selectedFirstGoal", it.validate()) }
+            selectedFirstGoal?.let {
+                nested("selectedFirstGoal", it.validate())
+                check(it.axis == axis, "selectedFirstGoal.axis", ValidationCodes.MISMATCH)
+            }
             atLeast(startStageNumber, 1, "startStageNumber")
             // KEEP은 재측정만 가능하다.
             if (choice == LadderChoice.KEEP) check(boundary == ReservationBoundary.NEXT_STAGE_RUN, "choice", ValidationCodes.NOT_ALLOWED)

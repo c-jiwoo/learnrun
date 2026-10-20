@@ -19,6 +19,7 @@ cd android
 | pain 있음·부위 없음·fatigue 3 | 진행 가능 | Edge Cases |
 | 체크인 완료 29분 / 31분 뒤 읽기 | 유지 / 만료 | FR-009, US1-6 |
 | INTERVAL·측정에서 기본값 WATCH | WATCH 잠금, 펼친 상태 | FR-015, US2-7·9 |
+| PHONE·`defaultPhonePosition` null·draft 위치 미선택 | Start 비활성, 시작 요청 생성 거부 | FR-002, FR-012, SC-003 |
 | 날씨 fetchedAt 59분 / 61분 | 재사용 / 재요청, 실패 시 Unavailable | FR-027, Edge Cases |
 | 질의 위치와 fix가 9km / 11km | 재사용 / 재요청 | FR-028 |
 | 풍속 [3.2, 5.0, 4.1] | 강풍 안내 대상 | FR-024 |
@@ -65,7 +66,8 @@ debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), FakeLocationSource(정
 | 6 | 첫 측정 전 | 스테이지 잠금 화면의 측정 시작 | 측정 모드: 맨 위 003 `FirstAssessmentGuideCard`, 체크인·종류 선택·인터벌 구역 없음, 방식 → GPS로 진행 | US1-7, FR-001·002·003 |
 | 6-1 | 온보딩 미완료 / 첫 측정 전 / 측정 뒤 시작 강도 미저장 | 스테이지 시작 화면 진입 | 002로 이동 / 측정 모드 / 003 결과 화면 선택으로 이동 | FR-004 |
 | 6-2 | 기록 유지에서 인터벌 선택 | 시작 화면 | 007 인터벌 구역 펼침, 기록 도전으로 바꾸면 접힘, 출발 요청 `policy = INTERVAL` | US1-1, FR-032 |
-| 7 | 워치 미연결, `defaultPhonePosition` 없음(처음 사용자) | 시작 화면 | 방식 선택 없이 주머니·암밴드·손 펼침, 기본 선택 없음, 케이던스 안내 | US2-1 |
+| 7 | 워치 미연결, `defaultPhonePosition` 없음(처음 사용자), GPS READY | 시작 화면 | 방식 선택 없이 주머니·암밴드·손 펼침, 기본 선택 없음, 케이던스 안내, Start 비활성 | US2-1, FR-012 |
+| 7-1 | 7번 | 주머니 선택 | 다른 시작 조건을 모두 만족하면 Start 활성, PHONE 요청 `phonePosition=POCKET` | FR-002, FR-012 |
 | 8 | 지난 기록 암밴드 | 시작 화면 | "휴대폰만 · 암밴드 · 자동 일시정지 켜짐" 한 줄, 눌러 펼치면 변경 가능 | US2-2, FR-002 |
 | 9 | 8번에서 손 선택 → 출발 | 출발 직후 프로필, 종료 뒤 기록 확인 | 출발 성공 때 profile 기본 HAND, run.phonePosition=HAND. 준비만 하고 나가면 기본값 그대로 | US2-3, FR-013 |
 | 10 | 워치 CONNECTED, 지난번 휴대폰+워치 | 방식 펼침 | 세 방식, 휴대폰+워치 선택됨, 위치 묻지 않음, "케이던스와 심박은 워치로 재요" | US2-4·5 |
@@ -91,6 +93,6 @@ debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), FakeLocationSource(정
 ## 4. 성과 지표
 
 - SC-002: 3절 15~18번에서 READY 전 Start 활성 0건. 추가로 READY가 아닌 상태에서는 `PreRunStartRequestFactory`·`StartRun`이 시작 요청을 만들지 않는 단위 테스트.
-- SC-003: 출발한 모든 fixture run에 checkIn(측정 제외, `painAreas` 목록)·mode·autoPause, PHONE이면 phonePosition이 있는지 Room 조회 테스트로 확인.
+- SC-003: PHONE + phonePosition null에서는 `PreRunStartRequestFactory`가 요청을 만들지 않는지 확인하고, 출발한 모든 fixture run에 checkIn(측정 제외, `painAreas` 목록)·mode·autoPause, PHONE이면 phonePosition이 있는지 Room 조회 테스트로 확인.
 - SC-005: 안내 3종 노출 기록이 draft당 최대 1회(강풍 안내는 재진입·재요청 뒤에도 한 번).
 - SC-001·SC-004·SC-006: 사용성 테스트와 운영 지표(체크인 완료까지 시간, 날씨 표시율, 방식 변경 없이 진행 비율)로 측정한다.
