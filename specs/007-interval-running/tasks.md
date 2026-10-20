@@ -105,13 +105,13 @@ Epic: S15P31E104-136
 
 ### Tests for User Story 3
 
-- [ ] T026 [P] [US3] `IntervalResultSection` Compose UI 테스트: 빠른 6·회복 6 막대 순서, 빠른 평균·회복 평균(참고)·통과, `excluded` 구간 "판정 제외"와 평균 제외, 워치 기록은 막대 옆 심박 비율·보충 중이면 "심박 채우는 중", `passed=null` 안내 문구, 조정 구간 표시, 점수·별 없음 (android/feature/interval/src/androidTest/kotlin/com/learnrun/feature/interval/result/IntervalResultSectionTest.kt)
-- [ ] T027 [P] [US3] `IntervalHeartRateRecalculator` 테스트: 심박 일부 null 샘플에 보충 심박 주입 시 해당 구간 `inHeartRateRangeRatio`만 갱신, `inRangeTimeRatio`·평균·`completed`·`passed` 불변, tracking 갱신 1건 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/IntervalHeartRateRecalculatorTest.kt)
+- [x] T026 [P] [US3] `IntervalResultSection` Compose UI 테스트: 빠른 6·회복 6 막대 순서, 빠른 평균·회복 평균(참고)·통과, `excluded` 구간 "판정 제외"와 평균 제외, 워치 기록은 막대 옆 심박 비율·보충 중이면 "심박 채우는 중", `passed=null` 안내 문구, 조정 구간 표시, 점수·별 없음 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/result/IntervalResultSectionTest.kt)
+- [x] T027 [P] [US3] `IntervalHeartRateRecalculator` 테스트: 심박 일부 null 샘플에 보충 심박 주입 시 해당 구간 `inHeartRateRangeRatio`만 갱신, `inRangeTimeRatio`·평균·`completed`·`passed` 불변, tracking 갱신 1건 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/IntervalHeartRateRecalculatorTest.kt)
 
 ### Implementation for User Story 3
 
-- [ ] T028 [P] [US3] `IntervalResultSection(intervals, summary)` 컴포저블: 막대·평균·통과·판정 제외·심박·조정 표시 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/result/IntervalResultSection.kt)
-- [ ] T029 [P] [US3] `IntervalHeartRateRecalculator`: `RunRepository.observe(runId)`의 `heartRateSamples` 변화 또는 013 호출로 `SegmentJudge` 심박 비율만 다시 계산해 tracking 영역 갱신 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/IntervalHeartRateRecalculator.kt)
+- [x] T028 [P] [US3] `IntervalResultSection(intervals, summary)` 컴포저블: 막대·평균·통과·판정 제외·심박·조정 표시 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/result/IntervalResultSection.kt)
+- [x] T029 [P] [US3] `IntervalHeartRateRecalculator`: `RunRepository.observe(runId)`의 `heartRateSamples` 변화 또는 013 호출로 `SegmentJudge` 심박 비율만 다시 계산해 tracking 영역 갱신 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/IntervalHeartRateRecalculator.kt)
 
 **Checkpoint**: 결과 섹션이 샘플 기록만으로 동작한다. 009 slot 연결은 Polish에서 한다.
 
