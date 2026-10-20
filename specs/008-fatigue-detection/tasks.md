@@ -21,7 +21,8 @@
 - 기능 테스트: `android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/`
 - 저장: `android/core/data/src/main/kotlin/com/learnrun/core/data/fatigue/`
 - fixture: `android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fatigue/`
-- 규칙 원본: `shared/rules/fatigue-rules.json`, `shared/coach/coach-rules.json`
+- 규칙 원본: `shared/rules/fatigue-rules.json`, `shared/coach/coach-rules.json`(규칙만. 문구는 넣지 않는다)
+- 코치 문구: `android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatiguePhrases.kt`(`PhraseSource`, 001 `CoachPhraseSources.ALL`에 등록)
 
 ---
 
@@ -109,7 +110,7 @@
 
 ### Implementation for User Story 2
 
-- [ ] T040 [P] [US2] `shared/coach/coach-rules.json`에 `fatigue.cadence`·`fatigue.unstable`·`fatigue.overload`·`fatigue.walk`·`fatigue.stop` 문구 추가하고 coach-rules 버전 올리기 (`shared/coach/coach-rules.json`)
+- [ ] T040 [P] [US2] `fatigue.cadence`·`fatigue.unstable`·`fatigue.overload`·`fatigue.walk`·`fatigue.stop` 문구를 `FatiguePhrases`(`PhraseSource`)에 등록하고 `CoachPhraseSources.ALL`에 더해 `checkCoachPhrases` 검사 대상에 넣기. `shared/coach/coach-rules.json`은 규칙 원본이라 문구를 넣지 않는다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatiguePhrases.kt`, `android/core/domain/src/main/kotlin/com/learnrun/core/domain/coach/CoachPhraseSources.kt`)
 - [ ] T041 [US2] 코칭 정책 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/coaching/CoachingPolicy.kt`)
 - [ ] T042 [P] [US2] 신호 feed 구현: `FatigueSignalSource`의 `events: SharedFlow<FatigueSignal>`(열림·닫힘, replay 0, buffer 16)와 `observe(runId): StateFlow<SignalSnapshot>`(`signals`, `hasFatigueOrOverload`), 달리기 종료 때 닫기 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueSignalFeed.kt`)
 - [ ] T043 [US2] 실시간 세션 구현: `RunSessionReader.events`·`snapshot`·`samples`와 `IntervalSegmentsReader.current` 구독, `LiveFrameAssembler`로 5초 tick, 신호를 feed와 `appendTracking`으로 내보냄, `VoiceGuidance.request`·`results` 처리와 `MetronomeRequests.requestOn`, 프로세스 재시작 뒤 중간 저장 기록 재생으로 복원, `finish()`는 구독 해제·메모리 정리만, "워치만"이면 세션을 만들지 않음 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueSession.kt`)
@@ -159,7 +160,7 @@
 ### Implementation for User Story 4
 
 - [ ] T057 [P] [US4] `FatigueSectionModel`, `FirstSignalLine`, `HeartRateLine`, `ImprovementHint` 타입과 상태 `NOT_EVALUATED`·`NO_SIGNAL`·`HAS_SIGNAL`·`PENDING` 정의 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionModel.kt`)
-- [ ] T058 [P] [US4] 섹션 문구 템플릿(원인별 4종, "심박이 올라갔어요"·"심박이 안정적이었어요", 미판정·신호 없음 문구)을 코치 규칙 원본에 추가 (`shared/coach/coach-rules.json`)
+- [ ] T058 [P] [US4] 섹션 문구 템플릿(원인별 4종, "심박이 올라갔어요"·"심박이 안정적이었어요", 미판정·신호 없음 문구)을 `FatiguePhrases`에 `SCREEN` 채널로 등록해 `checkCoachPhrases` 검사 대상에 넣기. `shared/coach/coach-rules.json`에는 넣지 않는다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatiguePhrases.kt`)
 - [ ] T059 [US4] `FatigueSectionMapper.map(run, evaluation)` 구현. 저장 값(`fatigueSignals`, `tracking.fatigueEvaluation`)만 읽고 다시 판정하지 않음, 첫 `FATIGUE` 없으면 첫 `OVERLOAD`, 숫자 반올림 정수, `text`와 `numbers`를 같은 evidence에서 생성 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionMapper.kt`)
 
 **Checkpoint**: 009가 `FATIGUE` 자리에 그릴 모델과 고칠 점 입력이 샘플로 검증된다.

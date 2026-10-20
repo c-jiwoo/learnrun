@@ -196,6 +196,8 @@ API 28에서 별도 동작 권한, API 32 이하 알림 runtime 권한처럼 OS�
 
 이력 전이는 `미동의 → 동의 행 추가 → 철회 시각 기록`, 재동의는 새 id다. 같은 종류·버전의 활성 행은 최대 하나. 새 버전 발효 시 이전 행을 삭제하지 않고 effective 상태를 `RECONSENT_REQUIRED`로 해석한다. 최신 버전 동의 전까지 외부 사용을 막되 앱은 계속 쓴다. 신규 가입은 AI_FEEDBACK 동의와 계정 생성을 원자적으로 저장한다. TRAINING 거절은 가입을 막지 않는다. 시작 snapshot 참조 + 서버 이력으로 목적별 허용을 계산하며 조회 때 과거 run의 동의 참조를 바꾸지 않는다.
 
+id 교체: `ConsentCreate`(openapi)에는 client id가 없어 서버가 새 id를 준다. 앱은 ack를 받은 Room 트랜잭션에서 로컬 동의 행과 남은 철회 요청을 서버 id로 옮기고, 한 번도 보내지 않은(PENDING·attempts 0) run start의 `aiConsentId`·`trainingConsentId`도 바꾼다. 한 번이라도 보낸 start는 서버가 이미 받았을 수 있어 바꾸지 않는다(시작 조건 불변, 6절). 서버는 ack 전 로컬 id처럼 이 계정 이력에 없는 동의 id를 참조한 start를 거절하지 않고 저장하되, 그 run의 해당 용도 전송은 허용하지 않는다(`ConsentPolicyService`, 사유 `CONSENT_UNKNOWN`). 참조한 동의의 종류가 필드와 다를 때만 422 `CONSENT_REFERENCE_INVALID`다.
+
 ## 15. 코치 캐릭터 규칙 — CoachCharacterRules
 
 저장: `shared/coach/coach-rules.json` 단일 버전 관리 resource. Room/PostgreSQL 표를 만들지 않는다.

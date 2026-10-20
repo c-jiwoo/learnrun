@@ -41,7 +41,7 @@
 | --- | --- |
 | `at` | `Spoken.at`(006이 재생을 시작한 시각). 신호 판정 시각 + 10초 이내(SC-002). |
 | `phraseKey` | `fatigue.cadence`, `fatigue.unstable`, `fatigue.overload`, `fatigue.walk`, `fatigue.stop`. 처음 1km에 006이 바꿔 말한 과강도 안내는 006 키 `pace.first_km_overload`로 남고 `triggerSignalId`는 그대로다. |
-| `text` | `coach-rules.json`의 해당 키 문구. 코치 checker 통과 문구만. |
+| `text` | 008 `FatiguePhrases`(`PhraseSource`, 001 `CoachPhraseSources.ALL`에 등록)에 등록한 해당 키 문구. `checkCoachPhrases`를 통과한 문구만. |
 | `triggerSignalId` | 해당 `FatigueSignal.id`. |
 | `metronomeRequested` | `fatigue.cadence`만 true. 사용자가 직접 끈 경우에도 요청 사실은 true로 남기고 실제 켜짐은 006이 정한다. |
 | `ruleVersion` | 코치 규칙 버전(001). |

@@ -21,11 +21,16 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew.bat`을 쓴다. 저장
 docker compose -f server/compose.yaml up -d
 docker compose -f server/compose.yaml ps        # postgres healthy 확인
 
-# 서버: Flyway 마이그레이션 후 http://localhost:8080/api/v1
+# 서버: 기동할 때 Flyway가 db/migration을 적용한다. http://localhost:8080/api/v1
 cd server
-./gradlew flywayInfo
 ./gradlew bootRun --args='--spring.profiles.active=local'
+
+# 적용된 migration 확인(Flyway Gradle plugin은 쓰지 않는다)
+docker compose -f compose.yaml exec postgres \
+  psql -U learnrun -d learnrun -c 'SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank'
 ```
+
+compose 기본 DB·사용자·비밀번호는 모두 `learnrun`이다(`POSTGRES_*` 환경 변수로 바꿀 수 있다).
 
 서버 `local` profile에는 다음 값을 환경 변수로 준다. 값은 저장소에 커밋하지 않는다.
 
@@ -57,8 +62,13 @@ cd android
 # Room·outbox·sync coordinator·fixture 결정성 (Robolectric, Room in-memory)
 ./gradlew :core:data:testFakeDebugUnitTest :core:fixtures:test
 
+# ViewModel·화면 이동 (feature 모듈은 flavor가 없다)
+./gradlew :feature:foundation:testDebugUnitTest :app:testFakeDebugUnitTest
+
 # 가입·동의·권한·설정 화면 (Compose UI test, 기기·에뮬레이터 필요)
-./gradlew :feature:foundation:connectedFakeDebugAndroidTest
+./gradlew :feature:foundation:connectedDebugAndroidTest
+# DB migration·SC-006 측정 (기기·에뮬레이터 필요)
+./gradlew :core:data:connectedFakeDebugAndroidTest :app:connectedFakeDebugAndroidTest
 
 # 서버 단위·Testcontainers(PostgreSQL 16)·OpenAPI 계약 검사
 cd ../server
@@ -71,7 +81,9 @@ cd ../android
 ./gradlew checkCoachPhrases
 ```
 
-`checkCoachPhrases`는 phone·watch·server resource의 rule version·hash가 같은지 확인하고, 등록된 모든 phrase key를 checker에 통과시킨다. 실패는 빌드 실패, 20자 초과는 경고로 남는다.
+Robolectric 테스트는 `@Config(sdk = [36])`로 돈다. Robolectric 4.17이 SDK 37을 지원하지 않아서다(compileSdk·targetSdk는 37).
+
+`./gradlew checkCoachPhrases`는 두 가지를 함께 돈다. `:app`·`:wear:checkCoachPhrases`는 assets 사본의 version·sha256이 원본과 같은지 보고 `코치 규칙 사본 N개: version …, sha256 …`을 찍는다. `:core:domain:checkCoachPhrases`는 `CoachPhraseSources.ALL`에 등록한 `PhraseSource`의 문구 전부를 규칙으로 검사하고 `코치 규칙 <version>: 문구 N개, 실패 N건, 경고 N건`을 찍는다. 실패는 빌드 실패, 20자 초과는 경고(`w:`)로 남는다. 서버 사본은 `server`의 `CoachRulesTest`가 확인한다.
 
 ## 4. 시나리오와 기대 결과
 
@@ -133,7 +145,7 @@ Doze·강제 중지 상태의 지연은 SC-006과 따로 기록한다(research �
 
 | # | 대상 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
-| 6-1 | AS1, FR-023, SC-008 | `./gradlew checkCoachPhrases` | 006·008·010·012 phrase key 전부 통과, 이름·해요체 불일치 0 |
+| 6-1 | AS1, FR-023, SC-008 | `./gradlew checkCoachPhrases` | 006·007·008·010·012가 `CoachPhraseSources.ALL`에 등록한 phrase key 전부 통과, 이름·해요체 불일치 0. 등록이 0개면 `문구 0개`로 통과하므로 문구 수를 같이 본다 |
 | 6-2 | AS2, FR-024 | `HIGH_HEART_RATE` fixture의 voice log 검사 | `멈추고 쉬어요`만 사용, 질환명·원인 단정 없음 |
 | 6-3 | AS3 | 20자 초과 문구 TTS 실측(`checkSpeech`) | 한 문장, 실측 3초 이하. 초과 시 실패 |
 
