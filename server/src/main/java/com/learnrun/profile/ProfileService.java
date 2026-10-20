@@ -88,7 +88,7 @@ public class ProfileService {
             request,
             ProfileView.class,
             () -> apply(userId, changes))
-        .getResponse();
+        .response();
   }
 
   private ProfileView apply(UUID userId, Map<String, Object> changes) {
@@ -283,11 +283,11 @@ public class ProfileService {
     }
     Goal goal = fields.goal();
     if (goal != null) {
-      if (goal.getAxis() != fields.axis()) {
+      if (goal.axis() != fields.axis()) {
         issues.add("goal.axis");
       }
       if (fields.axis() == Axis.RECORD
-          && !sameNumber(goal.getDistanceMeters(), fields.targetDistanceMeters())) {
+          && !sameNumber(goal.distanceMeters(), fields.targetDistanceMeters())) {
         issues.add("goal.distanceMeters");
       }
     }

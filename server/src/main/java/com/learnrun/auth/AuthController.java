@@ -40,6 +40,6 @@ public class AuthController {
   @PostMapping("/logout")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void logout(@AuthenticationPrincipal AuthenticatedUser user) {
-    sessions.logout(user.getSessionId());
+    sessions.logout(user.sessionId());
   }
 }

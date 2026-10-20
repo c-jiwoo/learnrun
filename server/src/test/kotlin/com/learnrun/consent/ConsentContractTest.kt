@@ -138,7 +138,7 @@ class ConsentContractTest : EmbeddedPostgresIntegrationTest() {
                 "agreedAt" to Instant.now().toString(),
             )
 
-        val unknown = post(account, CONSENTS, body, checkRequest = false)
+        val unknown = post(account, CONSENTS, body, false)
         assertEquals(400, unknown.response.status)
         assertEquals("VALIDATION_FAILED", json(unknown)["error"]["code"].asText())
 

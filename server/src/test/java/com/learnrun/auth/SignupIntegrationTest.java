@@ -31,7 +31,6 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
-import org.springframework.lang.Nullable;
 import org.springframework.test.web.servlet.MvcResult;
 
 /** T084: 가입·로그인을 실제 PostgreSQL(embedded)에서 확인한다. 시각은 서울 2026-11-02 12:00으로 고정한다. */
@@ -39,13 +38,13 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("만 14세 미만이면 422이고 users·consent_records 행을 만들지 않는다")
   void underageRejected() {
-    MvcResult result = signInAs("google-young", signupBorn("2012-11-03"));
+    MvcResult result = signIn("google-young", signupBorn("2012-11-03"));
 
     assertEquals(422, result.getResponse().getStatus());
     assertEquals("AGE_RESTRICTED", errorCode(result));
-    assertEquals(0, count("users", null));
-    assertEquals(0, count("consent_records", null));
-    assertEquals(0, count("user_profiles", null));
+    assertEquals(0, count("users"));
+    assertEquals(0, count("consent_records"));
+    assertEquals(0, count("user_profiles"));
   }
 
   @Test
@@ -74,7 +73,7 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
     try {
       signedUp(newSubject(), signupBorn("1990-03-07"));
       // 일부러 실패하는 요청도 로그에 원문을 남기지 않는다.
-      signInAs("google-young", signupBorn("2012-11-03"));
+      signIn("google-young", signupBorn("2012-11-03"));
     } finally {
       root.detachAppender(appender);
     }
@@ -145,44 +144,44 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("AI 피드백 동의가 없으면 계정을 만들지 않는다")
   void aiConsentRequired() {
-    MvcResult result = signInAs("google-no-ai", signup("러너", "1990-03-07", false, false, "1.0.0"));
+    MvcResult result = signIn("google-no-ai", signup("러너", "1990-03-07", false, false, "1.0.0"));
 
     assertEquals(422, result.getResponse().getStatus());
     assertEquals("CONSENT_REQUIRED", errorCode(result));
-    assertEquals(0, count("users", null));
-    assertEquals(0, count("consent_records", null));
+    assertEquals(0, count("users"));
+    assertEquals(0, count("consent_records"));
   }
 
   @Test
   @DisplayName("현재 문구가 아닌 버전에 동의하면 409이고 계정을 만들지 않는다")
   void staleConsentVersion() {
-    MvcResult result = signInAs("google-old", signup("러너", "1990-03-07", true, false, "0.9.0"));
+    MvcResult result = signIn("google-old", signup("러너", "1990-03-07", true, false, "0.9.0"));
 
     assertEquals(409, result.getResponse().getStatus());
     assertEquals("CONSENT_VERSION_CHANGED", errorCode(result));
-    assertEquals(0, count("users", null));
+    assertEquals(0, count("users"));
   }
 
   @Test
   @DisplayName("같은 Google subject는 새로 만들지 않고 로그인한다")
   void sameSubjectLogsIn() {
-    JsonNode first = signedUp("google-same", defaultSignup());
+    JsonNode first = signedUp("google-same", signup());
 
-    MvcResult second = signInAs("google-same", signup("다른이름", "1990-03-07", true, false, "1.0.0"));
+    MvcResult second = signIn("google-same", signup("다른이름", "1990-03-07", true, false, "1.0.0"));
 
     assertEquals(200, second.getResponse().getStatus());
     assertEquals(first.get("userId").asText(), json(second).get("userId").asText());
-    assertEquals(1, count("users", null));
+    assertEquals(1, count("users"));
     assertEquals("러너", jdbc.queryForObject("SELECT nickname FROM users", String.class));
-    assertEquals(1, count("consent_records", null));
+    assertEquals(1, count("consent_records"));
   }
 
   @Test
   @DisplayName("같은 계정의 accountHint는 로그인마다 같고 DB 값과 같다")
   void accountHintStable() {
-    JsonNode first = signedUp("google-hint", defaultSignup());
-    JsonNode second = json(signInAs("google-hint", null));
-    JsonNode other = signedUp("google-other", defaultSignup());
+    JsonNode first = signedUp("google-hint", signup());
+    JsonNode second = json(signIn("google-hint", null));
+    JsonNode other = signedUp("google-other", signup());
 
     assertEquals(first.get("accountHint").asText(), second.get("accountHint").asText());
     assertEquals(
@@ -212,21 +211,22 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("정리한 닉네임이 2자 미만이면 400이다")
   void shortNicknameRejected() {
-    MvcResult result = signInAs("google-short", signup(" 가  ", "1990-03-07", true, false, "1.0.0"));
+    MvcResult result = signIn("google-short", signup(" 가  ", "1990-03-07", true, false, "1.0.0"));
 
     assertEquals(400, result.getResponse().getStatus());
-    assertEquals(0, count("users", null));
+    assertEquals(0, count("users"));
   }
 
   @Test
   @DisplayName("SIGNUP_REQUIRED 뒤 같은 challenge로 가입을 이어 갈 수 있고 성공한 challenge는 다시 쓸 수 없다")
   void challengeReusableUntilSuccess() {
     JsonNode challenge = createChallenge();
-    String idToken = googleToken("google-retry", challenge.get("nonce").asText());
+    String idToken =
+        TestGoogleTokens.idToken("google-retry", challenge.get("nonce").asText(), clock.instant());
     assertEquals(409, signIn("google-retry", null, challenge, idToken).getResponse().getStatus());
 
     assertEquals(
-        200, signIn("google-retry", defaultSignup(), challenge, idToken).getResponse().getStatus());
+        200, signIn("google-retry", signup(), challenge, idToken).getResponse().getStatus());
     MvcResult replay = signIn("google-retry", null, challenge, idToken);
 
     assertEquals(401, replay.getResponse().getStatus());
@@ -242,9 +242,10 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
     MvcResult result =
         signIn(
             "google-late",
-            defaultSignup(),
+            signup(),
             challenge,
-            googleToken("google-late", challenge.get("nonce").asText()));
+            TestGoogleTokens.idToken(
+                "google-late", challenge.get("nonce").asText(), clock.instant()));
 
     assertEquals(401, result.getResponse().getStatus());
     assertEquals("AUTH_CHALLENGE_INVALID", errorCode(result));
@@ -254,7 +255,7 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
   @DisplayName("nonce·audience·issuer·서명·만료가 맞지 않는 ID token은 401이다")
   void invalidIdTokens() {
     Instant now = clock.instant();
-    RSAKey key = TestGoogleTokens.INSTANCE.getKey();
+    RSAKey key = TestGoogleTokens.key;
     Duration ttl = Duration.ofHours(1);
     String audience = TestGoogleTokens.CLIENT_ID;
     String issuer = TestGoogleTokens.ISSUER;
@@ -262,53 +263,38 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
     cases.put(
         "nonce",
         nonce ->
-            TestGoogleTokens.INSTANCE.idToken(
-                "google-bad", nonce + "x", now, ttl, audience, issuer, key));
+            TestGoogleTokens.idToken("google-bad", nonce + "x", now, ttl, audience, issuer, key));
     cases.put(
         "audience",
         nonce ->
-            TestGoogleTokens.INSTANCE.idToken(
-                "google-bad", nonce, now, ttl, "other-client", issuer, key));
+            TestGoogleTokens.idToken("google-bad", nonce, now, ttl, "other-client", issuer, key));
     cases.put(
         "issuer",
         nonce ->
-            TestGoogleTokens.INSTANCE.idToken(
+            TestGoogleTokens.idToken(
                 "google-bad", nonce, now, ttl, audience, "https://evil.example", key));
     cases.put(
         "signature",
         nonce ->
-            TestGoogleTokens.INSTANCE.idToken(
-                "google-bad",
-                nonce,
-                now,
-                ttl,
-                audience,
-                issuer,
-                TestGoogleTokens.INSTANCE.getOtherKey()));
+            TestGoogleTokens.idToken(
+                "google-bad", nonce, now, ttl, audience, issuer, TestGoogleTokens.otherKey));
     cases.put(
         "expiry",
         nonce ->
-            TestGoogleTokens.INSTANCE.idToken(
+            TestGoogleTokens.idToken(
                 "google-bad", nonce, now.minusSeconds(7200), ttl, audience, issuer, key));
     cases.forEach(
         (name, token) -> {
           JsonNode challenge = createChallenge();
           MvcResult result =
               signIn(
-                  "google-bad",
-                  defaultSignup(),
-                  challenge,
-                  token.apply(challenge.get("nonce").asText()));
+                  "google-bad", signup(), challenge, token.apply(challenge.get("nonce").asText()));
           assertEquals(401, result.getResponse().getStatus(), name);
           assertTrue(
               Set.of("GOOGLE_TOKEN_INVALID", "AUTH_CHALLENGE_INVALID").contains(errorCode(result)),
               name);
         });
-    assertEquals(0, count("users", null));
-  }
-
-  private Map<String, Object> defaultSignup() {
-    return signup("러너", "1990-03-07", true, false, "1.0.0");
+    assertEquals(0, count("users"));
   }
 
   private Map<String, Object> signupBorn(String birthDate) {
@@ -317,22 +303,5 @@ class SignupIntegrationTest extends EmbeddedPostgresSpringTest {
 
   private static String newSubject() {
     return "google-" + UUID.randomUUID();
-  }
-
-  private String googleToken(String subject, String nonce) {
-    return TestGoogleTokens.INSTANCE.idToken(
-        subject,
-        nonce,
-        clock.instant(),
-        Duration.ofHours(1),
-        TestGoogleTokens.CLIENT_ID,
-        TestGoogleTokens.ISSUER,
-        TestGoogleTokens.INSTANCE.getKey());
-  }
-
-  private MvcResult signInAs(String subject, @Nullable Map<String, Object> signup) {
-    JsonNode challenge = createChallenge();
-    return signIn(
-        subject, signup, challenge, googleToken(subject, challenge.get("nonce").asText()));
   }
 }

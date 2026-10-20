@@ -87,8 +87,8 @@ public class SessionService {
                         rs.getObject("revoked_at", OffsetDateTime.class) != null,
                         rs.getObject("expires_at", OffsetDateTime.class).toInstant(),
                         "ACTIVE".equals(rs.getString("status"))),
-                claims.getSessionId(),
-                claims.getUserId(),
+                claims.sessionId(),
+                claims.userId(),
                 Secrets.sha256Hex(refreshToken))
             .stream()
             .findFirst()
@@ -109,8 +109,8 @@ public class SessionService {
     jdbc.update(
         "UPDATE auth_sessions SET revoked_at = ? WHERE id = ?",
         now.atOffset(ZoneOffset.UTC),
-        claims.getSessionId());
-    return new Outcome(issue(claims.getUserId(), session.familyId()));
+        claims.sessionId());
+    return new Outcome(issue(claims.userId(), session.familyId()));
   }
 
   private record StoredSession(UUID familyId, boolean revoked, Instant expiresAt, boolean active) {}

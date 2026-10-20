@@ -23,20 +23,20 @@ public class ProfileController {
 
   @GetMapping("/profile")
   public ProfileView get(@AuthenticationPrincipal AuthenticatedUser user) {
-    return profiles.get(user.getUserId());
+    return profiles.get(user.userId());
   }
 
   @PatchMapping("/profile")
   public ProfileView patch(
       @AuthenticationPrincipal AuthenticatedUser user, @RequestBody ProfilePatchRequest request) {
-    return profiles.patch(user.getUserId(), request);
+    return profiles.patch(user.userId(), request);
   }
 
   @PostMapping("/deletion-challenges")
   @ResponseStatus(HttpStatus.CREATED)
   public DeletionChallenge createDeletionChallenge(
       @AuthenticationPrincipal AuthenticatedUser user) {
-    return deletion.createChallenge(user.getUserId());
+    return deletion.createChallenge(user.userId());
   }
 
   @DeleteMapping
@@ -44,6 +44,6 @@ public class ProfileController {
   public DeletionReceipt delete(
       @AuthenticationPrincipal AuthenticatedUser user,
       @RequestHeader("X-Deletion-Confirmation") String confirmationToken) {
-    return deletion.confirm(user.getUserId(), confirmationToken);
+    return deletion.confirm(user.userId(), confirmationToken);
   }
 }

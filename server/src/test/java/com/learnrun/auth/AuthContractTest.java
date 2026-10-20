@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.learnrun.support.EmbeddedPostgresSpringTest;
-import com.learnrun.support.TestGoogleTokens;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -21,7 +20,6 @@ import java.util.regex.Pattern;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.lang.Nullable;
 import org.springframework.test.web.servlet.MvcResult;
 
 /** T083: 인증·계정·프로필 endpoint를 openapi.yaml 1.1.0과 대조한다. 요청·응답 본문은 call()이 모두 검사한다. */
@@ -40,7 +38,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("POST auth google은 가입 뒤 TokenPair와 accountHint를 돌려준다")
   void signInReturnsTokenPair() {
-    MvcResult result = signInAs("google-contract", defaultSignup());
+    MvcResult result = signIn("google-contract", signup());
 
     assertEquals(200, result.getResponse().getStatus());
     JsonNode pair = json(result);
@@ -54,7 +52,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("신규 계정이 signup 없이 로그인하면 409 SIGNUP_REQUIRED다")
   void signupRequired() {
-    MvcResult result = signInAs("google-new", null);
+    MvcResult result = signIn("google-new", null);
 
     assertEquals(409, result.getResponse().getStatus());
     assertEquals("SIGNUP_REQUIRED", errorCode(result));
@@ -76,7 +74,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("POST auth refresh는 새 TokenPair를 돌려준다")
   void refreshReturnsNewPair() {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
 
     MvcResult result = refresh(pair.get("refreshToken").asText());
 
@@ -88,7 +86,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("POST auth logout은 204이고 인증이 필요하다")
   void logoutRequiresAuth() throws Exception {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
 
     assertEquals(401, call(post(API + "/auth/logout"), null, null, true).getResponse().getStatus());
     MvcResult result =
@@ -101,7 +99,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("POST me deletion-challenges는 201과 확인 token을 돌려준다")
   void createDeletionChallenge() {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
 
     MvcResult result =
         call(post(API + "/me/deletion-challenges"), null, pair.get("accessToken").asText(), true);
@@ -115,7 +113,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("DELETE me는 확인 token 헤더를 받아 202 DeletionReceipt를 돌려준다")
   void deleteReturnsReceipt() {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
     String access = pair.get("accessToken").asText();
     String token =
         json(call(post(API + "/me/deletion-challenges"), null, access, true))
@@ -135,7 +133,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("DELETE me에 확인 헤더가 없으면 400이다")
   void deleteWithoutHeader() {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
 
     MvcResult result = call(delete(API + "/me"), null, pair.get("accessToken").asText(), true);
 
@@ -145,7 +143,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("GET me profile은 첫 사용자의 defaultPhonePosition을 null로 돌려준다")
   void firstProfile() {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
 
     MvcResult result = call(get(API + "/me/profile"), null, pair.get("accessToken").asText(), true);
 
@@ -165,7 +163,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("PATCH me profile은 defaultPhonePosition null을 받아 값을 지운다")
   void patchNullClearsValue() {
-    String access = newAccount().get("accessToken").asText();
+    String access = signedUp().get("accessToken").asText();
     patchProfile(access, Map.of("defaultPhonePosition", "ARMBAND"));
 
     MvcResult result = patchProfile(access, mapOf("defaultPhonePosition", null));
@@ -179,7 +177,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("PATCH me profile은 생략한 필드를 유지하고 명시적 null만 지운다")
   void patchKeepsOmittedFields() {
-    String access = newAccount().get("accessToken").asText();
+    String access = signedUp().get("accessToken").asText();
     patchProfile(
         access,
         mapOf(
@@ -213,7 +211,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("PATCH me profile 같은 mutationId 재전송은 다시 적용하지 않는다")
   void duplicateMutationIsNotReapplied() {
-    String access = newAccount().get("accessToken").asText();
+    String access = signedUp().get("accessToken").asText();
     UUID mutationId = UUID.randomUUID();
     JsonNode first = json(patchProfile(access, Map.of("autoPause", false), mutationId, true));
 
@@ -228,7 +226,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("온보딩 뒤 축·목표·빈도 직접 변경은 422 RESERVATION_REQUIRED다")
   void reservedFieldsAfterOnboarding() {
-    String access = newAccount().get("accessToken").asText();
+    String access = signedUp().get("accessToken").asText();
     Map<String, Object> onboarding =
         mapOf(
             "experience",
@@ -259,7 +257,7 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("PATCH me profile에 null을 허용하지 않는 필드의 null은 400이다")
   void nullForNonNullableField() {
-    String access = newAccount().get("accessToken").asText();
+    String access = signedUp().get("accessToken").asText();
 
     MvcResult result = patchProfile(access, mapOf("autoPause", null), UUID.randomUUID(), false);
 
@@ -286,29 +284,5 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
       map.put((String) pairs[i], pairs[i + 1]);
     }
     return map;
-  }
-
-  private Map<String, Object> defaultSignup() {
-    return signup("러너", "1990-03-07", true, false, "1.0.0");
-  }
-
-  private JsonNode newAccount() {
-    return signedUp("google-" + UUID.randomUUID(), defaultSignup());
-  }
-
-  private MvcResult signInAs(String subject, @Nullable Map<String, Object> signup) {
-    JsonNode challenge = createChallenge();
-    return signIn(
-        subject,
-        signup,
-        challenge,
-        TestGoogleTokens.INSTANCE.idToken(
-            subject,
-            challenge.get("nonce").asText(),
-            clock.instant(),
-            Duration.ofHours(1),
-            TestGoogleTokens.CLIENT_ID,
-            TestGoogleTokens.ISSUER,
-            TestGoogleTokens.INSTANCE.getKey()));
   }
 }

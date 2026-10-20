@@ -139,10 +139,10 @@ public class SignupService {
         consentDocuments.current().stream()
             .collect(
                 Collectors.toMap(
-                    ConsentDocument::getKind, Function.identity(), (first, second) -> second));
+                    ConsentDocument::kind, Function.identity(), (first, second) -> second));
     for (SignupConsentRequest consent : consents) {
       ConsentDocument document = current.get(consent.kind());
-      String currentVersion = document == null ? null : document.getTextVersion();
+      String currentVersion = document == null ? null : document.textVersion();
       if (consent.agreed() && !Objects.equals(currentVersion, consent.textVersion())) {
         throw new ConflictException(
             AuthErrorCodes.CONSENT_VERSION_CHANGED, "동의 문구가 바뀌었어요. 새 문구를 확인해 주세요.", Map.of());
@@ -150,8 +150,8 @@ public class SignupService {
     }
     Set<ConsentKind> required =
         current.values().stream()
-            .filter(ConsentDocument::getRequiredForSignup)
-            .map(ConsentDocument::getKind)
+            .filter(ConsentDocument::requiredForSignup)
+            .map(ConsentDocument::kind)
             .collect(Collectors.toSet());
     if (consents.stream().anyMatch(it -> required.contains(it.kind()) && !it.agreed())) {
       throw new BusinessRuleException(

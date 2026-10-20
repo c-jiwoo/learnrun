@@ -1,11 +1,8 @@
 package com.learnrun.auth;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonSetter;
-import com.fasterxml.jackson.annotation.Nulls;
+import com.learnrun.shared.json.Required;
 
-public record RefreshRequest(
-    @JsonProperty(required = true) @JsonSetter(nulls = Nulls.FAIL) String refreshToken) {
+public record RefreshRequest(@Required String refreshToken) {
   @Override
   public String toString() {
     return "RefreshRequest(refreshToken=***)";

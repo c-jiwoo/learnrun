@@ -1,11 +1,10 @@
 package com.learnrun.auth;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonSetter;
-import com.fasterxml.jackson.annotation.Nulls;
 import com.learnrun.consent.ConsentKind;
+import com.learnrun.shared.json.Required;
 
 public record SignupConsentRequest(
-    @JsonProperty(required = true) @JsonSetter(nulls = Nulls.FAIL) ConsentKind kind,
-    @JsonProperty(required = true) @JsonSetter(nulls = Nulls.FAIL) String textVersion,
+    @Required ConsentKind kind,
+    @Required String textVersion,
     @JsonProperty(required = true) boolean agreed) {}

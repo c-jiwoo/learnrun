@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.learnrun.profile.AccountPurgeJob;
 import com.learnrun.shared.event.AccountDeletionRequested;
 import com.learnrun.support.EmbeddedPostgresSpringTest;
-import com.learnrun.support.TestGoogleTokens;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,7 +21,6 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.lang.Nullable;
 import org.springframework.test.web.servlet.MvcResult;
 
 /** T085: refresh 회전·재사용 감지·로그아웃·계정 삭제·30일 삭제 job을 실제 PostgreSQL(embedded)에서 확인한다. */
@@ -34,7 +32,7 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("refresh는 매번 회전하고 이전 session을 폐기한다")
   void refreshRotates() {
-    JsonNode first = newAccount();
+    JsonNode first = signedUp();
 
     JsonNode second = json(refresh(first.get("refreshToken").asText()));
     MvcResult third = refresh(second.get("refreshToken").asText());
@@ -63,7 +61,7 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("refresh token은 해시만 저장한다")
   void storesOnlyRefreshHash() {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
 
     List<String> stored =
         jdbc.queryForList("SELECT refresh_token_hash FROM auth_sessions", String.class);
@@ -75,7 +73,7 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("이미 회전한 refresh token을 다시 쓰면 family 전체를 폐기한다")
   void reuseRevokesFamily() {
-    JsonNode first = newAccount();
+    JsonNode first = signedUp();
     JsonNode second = json(refresh(first.get("refreshToken").asText()));
 
     MvcResult reuse = refresh(first.get("refreshToken").asText());
@@ -94,8 +92,8 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @DisplayName("다른 기기의 session family는 재사용 감지에 영향을 받지 않는다")
   void otherDeviceFamilyUnaffected() {
     String subject = "google-two-devices";
-    JsonNode phone = signedUp(subject, defaultSignup());
-    JsonNode tablet = json(signInAs(subject, null));
+    JsonNode phone = signedUp(subject, signup());
+    JsonNode tablet = json(signIn(subject, null));
     refresh(phone.get("refreshToken").asText());
 
     refresh(phone.get("refreshToken").asText());
@@ -106,7 +104,7 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("만료된 refresh token은 401이다")
   void expiredRefresh() {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
     clock.advance(Duration.ofDays(30).plusSeconds(60));
 
     assertEquals(401, refresh(pair.get("refreshToken").asText()).getResponse().getStatus());
@@ -115,7 +113,7 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("access token 자리에 refresh token을 쓸 수 없다")
   void tokenUseSeparated() {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
 
     assertEquals(401, profile(pair.get("refreshToken").asText()).getResponse().getStatus());
     assertEquals(401, refresh(pair.get("accessToken").asText()).getResponse().getStatus());
@@ -124,7 +122,7 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("로그아웃 뒤 refresh와 access는 401이다")
   void logoutRevokes() {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
 
     assertEquals(
         204,
@@ -140,8 +138,8 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @DisplayName("삭제 요청은 즉시 DELETION_PENDING·모든 session 폐기·purgeAt 요청+30일이다")
   void deletionBlocksImmediately() {
     String subject = "google-delete";
-    JsonNode pair = signedUp(subject, defaultSignup());
-    JsonNode otherDevice = json(signInAs(subject, null));
+    JsonNode pair = signedUp(subject, signup());
+    JsonNode otherDevice = json(signIn(subject, null));
     UUID userId = UUID.fromString(pair.get("userId").asText());
 
     JsonNode receipt = deleteAccount(pair.get("accessToken").asText());
@@ -169,15 +167,15 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @DisplayName("삭제 대기 중에는 같은 Google 계정의 로그인과 재가입을 거절한다")
   void pendingAccountRejectsLoginAndResignup() {
     String subject = "google-pending";
-    deleteAccount(signedUp(subject, defaultSignup()).get("accessToken").asText());
+    deleteAccount(signedUp(subject, signup()).get("accessToken").asText());
 
-    MvcResult login = signInAs(subject, null);
-    MvcResult resignup = signInAs(subject, signup("새계정", "1990-03-07", true, false, "1.0.0"));
+    MvcResult login = signIn(subject, null);
+    MvcResult resignup = signIn(subject, signup("새계정", "1990-03-07", true, false, "1.0.0"));
 
     assertEquals(403, login.getResponse().getStatus());
     assertEquals("ACCOUNT_DELETION_PENDING", errorCode(login));
     assertEquals(403, resignup.getResponse().getStatus());
-    assertEquals(1, count("users", null));
+    assertEquals(1, count("users"));
     assertEquals(
         0,
         jdbc.queryForObject(
@@ -187,7 +185,7 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("삭제 커밋 뒤 AccountDeletionRequested를 한 번 발행한다")
   void publishesDeletionEventOnce() {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
     String access = pair.get("accessToken").asText();
 
     deleteAccount(access);
@@ -204,7 +202,7 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("확인 token이 틀리거나 만료되면 422이고 삭제하지 않는다")
   void invalidConfirmationToken() {
-    JsonNode pair = newAccount();
+    JsonNode pair = signedUp();
     String access = pair.get("accessToken").asText();
     String token = deletionToken(access);
 
@@ -225,8 +223,8 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("다른 계정의 확인 token으로는 삭제할 수 없다")
   void otherAccountTokenRejected() {
-    JsonNode mine = newAccount();
-    JsonNode other = newAccount();
+    JsonNode mine = signedUp();
+    JsonNode other = signedUp();
     String otherToken = deletionToken(other.get("accessToken").asText());
 
     MvcResult result =
@@ -262,7 +260,7 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
             "users", "user_profiles", "consent_records", "auth_sessions", "deletion_challenges")) {
       assertEquals(0, count(table, userId), table);
     }
-    MvcResult again = signInAs(subject, defaultSignup());
+    MvcResult again = signIn(subject, signup());
     assertEquals(200, again.getResponse().getStatus());
     assertNotEquals(userId.toString(), json(again).get("userId").asText());
   }
@@ -270,13 +268,13 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("삭제 job은 대기 중이 아닌 계정과 기한 전 계정을 지우지 않는다")
   void purgeSkipsActiveAndNotDue() {
-    JsonNode active = newAccount();
-    JsonNode pending = newAccount();
+    JsonNode active = signedUp();
+    JsonNode pending = signedUp();
     deleteAccount(pending.get("accessToken").asText());
     clock.advance(Duration.ofDays(10));
 
     assertEquals(0, purgeJob.purgeDue());
-    assertEquals(2, count("users", null));
+    assertEquals(2, count("users"));
     assertEquals(
         "ACTIVE",
         jdbc.queryForObject(
@@ -314,29 +312,5 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
     } catch (java.io.UnsupportedEncodingException e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  private Map<String, Object> defaultSignup() {
-    return signup("러너", "1990-03-07", true, false, "1.0.0");
-  }
-
-  private JsonNode newAccount() {
-    return signedUp("google-" + UUID.randomUUID(), defaultSignup());
-  }
-
-  private MvcResult signInAs(String subject, @Nullable Map<String, Object> signup) {
-    JsonNode challenge = createChallenge();
-    return signIn(
-        subject,
-        signup,
-        challenge,
-        TestGoogleTokens.INSTANCE.idToken(
-            subject,
-            challenge.get("nonce").asText(),
-            clock.instant(),
-            Duration.ofHours(1),
-            TestGoogleTokens.CLIENT_ID,
-            TestGoogleTokens.ISSUER,
-            TestGoogleTokens.INSTANCE.getKey()));
   }
 }

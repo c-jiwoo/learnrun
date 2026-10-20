@@ -70,10 +70,10 @@ class AuthAbuseIntegrationTest extends EmbeddedPostgresSpringTest {
     clock.advance(AuthChallengeService.TTL.plusMinutes(1));
 
     createChallenge();
-    assertEquals(2, count("auth_challenges", null));
+    assertEquals(2, count("auth_challenges"));
 
     purgeJob.purgeDue();
-    assertEquals(1, count("auth_challenges", null));
+    assertEquals(1, count("auth_challenges"));
   }
 
   @Test
@@ -97,7 +97,7 @@ class AuthAbuseIntegrationTest extends EmbeddedPostgresSpringTest {
         statement.setString(2, subject);
         statement.setObject(3, now);
         statement.setObject(4, now);
-        statement.setObject(5, getToday());
+        statement.setObject(5, today);
         statement.executeUpdate();
       }
       try (PreparedStatement statement =
@@ -114,14 +114,14 @@ class AuthAbuseIntegrationTest extends EmbeddedPostgresSpringTest {
                       subject,
                       signup,
                       challenge,
-                      TestGoogleTokens.INSTANCE.idToken(
+                      TestGoogleTokens.idToken(
                           subject,
                           challenge.get("nonce").asText(),
                           clock.instant(),
                           Duration.ofHours(1),
                           TestGoogleTokens.CLIENT_ID,
                           TestGoogleTokens.ISSUER,
-                          TestGoogleTokens.INSTANCE.getKey())));
+                          TestGoogleTokens.key)));
       // 늦은 요청이 같은 subject insert에서 기다리게 둔다.
       Thread.sleep(Duration.ofMillis(500));
       connection.commit();
@@ -132,8 +132,8 @@ class AuthAbuseIntegrationTest extends EmbeddedPostgresSpringTest {
       assertEquals(winner.toString(), json(result).get("userId").asText());
     }
     executor.shutdown();
-    assertEquals(1, count("users", null));
+    assertEquals(1, count("users"));
     // 늦은 요청의 동의 행은 남기지 않는다(롤백 없이 로그인 흐름으로 끝난다).
-    assertEquals(0, count("consent_records", null));
+    assertEquals(0, count("consent_records"));
   }
 }
