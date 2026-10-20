@@ -1,9 +1,11 @@
 package com.learnrun.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
@@ -19,9 +21,14 @@ import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
+import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
+import com.learnrun.feature.tracking.service.RunNotification
+import com.learnrun.feature.tracking.ui.RunRoute
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -41,9 +48,19 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var stages: StageRepository
 
+    @Inject
+    lateinit var runController: RunSessionControllerImpl
+
+    @Inject
+    lateinit var runReader: RunSessionReader
+
+    // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
+    private val openRunSignal = MutableStateFlow(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        onOpenRunIntent(intent)
         setContent {
             LearnRunTheme {
                 val gate: SessionGateViewModel = hiltViewModel()
@@ -52,10 +69,16 @@ class MainActivity : ComponentActivity() {
                 // 첫 사다리를 고르기 전(StageState 없음)에는 스테이지 홈을 잠근다(003 FR-016).
                 val stage by stages.observe().collectAsStateWithLifecycle(initialValue = null)
                 val hasStage = stage != null
+                // 진행 중 달리기나 이어 달리기 질문이 있으면 달리기 화면으로 간다(006 FR-005). 계정 DB가 열린 뒤에 확인한다.
+                val runSnapshot by runReader.snapshot.collectAsStateWithLifecycle()
+                val recovery by runController.observeRecovery().collectAsStateWithLifecycle(initialValue = null)
+                val openRun by openRunSignal.collectAsStateWithLifecycle()
+                LaunchedEffect(userId) { if (userId != null) runController.checkRecovery() }
+                val runRequested = runSnapshot != null || recovery != null
                 // 로그인 전후로 재동의 게이트 안팎을 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
                 val navHost =
                     remember {
-                        movableContentOf { isSignedIn: Boolean, unlocked: Boolean ->
+                        movableContentOf { isSignedIn: Boolean, unlocked: Boolean, running: Boolean, openSignal: Int ->
                             LearnRunNavHost(
                                 hasValidMeasurement = unlocked,
                                 signedIn = isSignedIn,
@@ -65,6 +88,11 @@ class MainActivity : ComponentActivity() {
                                 consentSettings = { ConsentSettingsRoute(consents = consents, sync = foundation.sync) },
                                 assessment = assessment,
                                 stages = stages,
+                                runScreen = { onFinished ->
+                                    RunRoute(viewModel = hiltViewModel(), onFinished = { onFinished(it.toString()) })
+                                },
+                                runRequested = running,
+                                openRunSignal = openSignal,
                             )
                         }
                     }
@@ -73,12 +101,25 @@ class MainActivity : ComponentActivity() {
                     val account = userId
                     if (isSignedIn && account != null) {
                         // 동의 기록은 계정 DB에 있어 로그인한 뒤에만 묻는다. 문구가 바뀌었으면 재동의부터 묻고, 거절해도 넘어간다(FR-015).
-                        ReconsentGate(userId = account, consents = consents, sync = foundation.sync) { navHost(true, hasStage) }
+                        ReconsentGate(
+                            userId = account,
+                            consents = consents,
+                            sync = foundation.sync,
+                        ) { navHost(true, hasStage, runRequested, openRun) }
                     } else {
-                        navHost(isSignedIn, hasStage)
+                        navHost(isSignedIn, hasStage, runRequested, openRun)
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        onOpenRunIntent(intent)
+    }
+
+    private fun onOpenRunIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(RunNotification.EXTRA_OPEN_RUN, false) == true) openRunSignal.value += 1
     }
 }

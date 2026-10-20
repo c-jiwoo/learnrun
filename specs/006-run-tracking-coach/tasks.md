@@ -99,7 +99,7 @@ Epic: S15P31E104-134
 - [x] T045 [P] [US1] Compose UI 테스트: 시간 축은 남은 시간, 거리 축은 남은 거리를 가장 크게, 현재·평균 페이스·케이던스 표시, 종료 짧게 누르면 무시·1.5초 누르면 종료, "이어서 달릴까요?" 응답 (android/feature/tracking/src/androidTest/kotlin/com/learnrun/feature/tracking/ui/RunScreenTest.kt → 에뮬레이터 없이 돌리려고 Robolectric `src/test/.../ui/RunScreenTest.kt`에 둠)
 - [x] T046 [US1] `RunViewModel`: snapshot 구독, 일시정지·재개·종료·복구 명령, 종료 뒤 009 결과 화면 이동 이벤트 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunViewModel.kt)
 - [x] T047 [US1] `RunScreen`: 큰 숫자 영역(달린 거리 + 남은 시간/거리), 보조 지표(현재·평균 페이스, 케이던스, 심박 자리), `stopped`·`signalLost` 표시, 1.5초 진행 링 종료 버튼, 정책 화면 slot(`policyView`), 복구 다이얼로그 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt)
-- [ ] T048 [US1] debug 메뉴 "샘플 목표로 시작"(`MAINTENANCE` 25분, 거리 축 5km, `FIRST_VALID` 측정)과 달리기 화면 → 009 결과 화면 route 연결 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/tracking/SampleRunStarter.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T048 [US1] debug 메뉴 "샘플 목표로 시작"(`MAINTENANCE` 25분, 거리 축 5km, `FIRST_VALID` 측정)과 달리기 화면 → 009 결과 화면 route 연결 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/tracking/SampleRunStarter.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T049 [US1] instrumentation 테스트: GPX 재생 + 화면 끔 10분 뒤 알림 유지·기록 연속, 알림 일시정지·재개 action, 알림 "종료" action이 달리기 화면을 열고 바로 끝내지 않음, `am force-stop` 뒤 복구 시 잃은 기록 10초 이내·같은 runId, 측정 모드 공백 15초/35초, 위치 권한 회수·위치 끔 종료 사유 (android/feature/tracking/src/androidTest/kotlin/com/learnrun/feature/tracking/service/RunTrackingServiceTest.kt)
 
 **Checkpoint**: 기록·멈춤 감지·종료·복구가 동작하고 001 tracking 영역이 채워진다. 이 상태로 MVP 데모 가능.
