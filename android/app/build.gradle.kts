@@ -76,6 +76,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
     implementation(project(":feature:foundation"))
+    implementation(project(":feature:assessment"))
     debugImplementation(project(":core:fixtures"))
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)

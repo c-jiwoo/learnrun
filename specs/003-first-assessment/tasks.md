@@ -23,7 +23,7 @@ Epic: S15P31E104-96
 **Purpose**: 003 기능 모듈과 서버 패키지 생성. 저장소 전체 초기화와 표 생성은 001이 끝낸 상태다(003 migration 없음).
 
 - [x] T001 `feature/assessment` Android library 모듈을 만들고 `core:domain`·`core:designsystem` 의존성과 Hilt·Compose 플러그인을 설정한다 (android/feature/assessment/build.gradle.kts)
-- [ ] T002 `:feature:assessment`를 settings에 등록하고 `app` 모듈 의존성에 추가한다 (android/settings.gradle.kts, android/app/build.gradle.kts)
+- [x] T002 `:feature:assessment`를 settings에 등록하고 `app` 모듈 의존성에 추가한다 (android/settings.gradle.kts, android/app/build.gradle.kts)
 - [ ] T003 [P] 서버 `com.learnrun.assessment` 패키지와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/assessment/, server/src/test/java/com/learnrun/assessment/)
 
 ---
