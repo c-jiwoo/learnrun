@@ -22,6 +22,8 @@
 
 **Target Platform**: phone minSdk 28, compileSdk/targetSdk 37(Android 17 안정판). Galaxy Watch는 Wear OS 3 이상(API 30 이상)을 초기 지원 범위로 두고 SDK 호환성을 별도 검증한다. Health Connect는 phone에서 provider·설치·권한을 검사한다. iOS는 MVP1 범위 밖이다. 서버는 Linux/JDK 21이다.
 
+**CI/CD**: Jenkins(EC2)에서 돌리고 GitLab CI는 쓰지 않는다. GitLab webhook으로 MR 생성·갱신 때 바뀐 모듈(`android/`, `server/`, `shared/` 변경 시 둘 다)만 빌드·테스트하고, `dev` 머지 때 바뀐 모듈을 빌드해 서버는 EC2 개발 서버에 배포, 앱은 APK를 Jenkins artifact로 보관한다. 결과는 GitLab commit status로 MR에 표시하고 Mattermost로 알린다. EC2 지급 전까지는 로컬 검증으로 대신한다([research.md](research.md) 12절).
+
 **Project Type**: Android phone·watch + REST API monorepo. MVVM + 단방향 상태 흐름. `ViewModel → use case/repository → Room`으로 읽고 동기화 결과도 Room을 거쳐 UI에 전달한다. feature에서 Retrofit·DAO를 직접 호출하지 않는다.
 
 **Performance Goals**: SC-001 가입 2분 이내 완료율 90%, SC-002 복원 일치율 100%, SC-003 권한 허용률 85%, SC-004 거절 안내율 100%, SC-006 연결 후 5분 이내 동기화·유실 0건. 비율 지표는 사용자 검증으로 측정한다. 5분은 정상 네트워크·서버와 OS 실행 허용 조건에서 검증한다. Doze·강제 중지에서는 WorkManager만으로 보장할 수 없어 대기 상태와 지연을 표시한다.
