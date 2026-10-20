@@ -332,7 +332,7 @@ class RunEngine(
         val result = motion.update(nowNanos / NANOS_PER_MS, freshSpeed(nowNanos), latestSteps)
         lastMotion = result
         when (val transition = result.transition) {
-            is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs * NANOS_PER_MS, nowNanos)
+            is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs * NANOS_PER_MS, nowNanos, dt)
             is MotionDetector.Transition.Resumed -> onMoving(transition.resumedAtMs * NANOS_PER_MS)
             null -> Unit
         }
@@ -363,11 +363,16 @@ class RunEngine(
     private fun onStopped(
         sinceNanos: Long,
         nowNanos: Long,
+        // 이 틱의 dt. movingMs에는 이미 더했지만 멈춤으로 판정됐으니 연속 구간에는 더하지 않는다.
+        tickMs: Long,
     ) {
-        tracker.breakSegment()
         if (session.autoPauseEnabled && context.kind != RunKind.ASSESSMENT) {
             val at = wallAt(sinceNanos)
-            movingMs = (movingMs - (nowNanos - sinceNanos) / NANOS_PER_MS).coerceAtLeast(0)
+            val removedMs = (nowNanos - sinceNanos) / NANOS_PER_MS
+            movingMs = (movingMs - removedMs).coerceAtLeast(0)
+            // 멈춤 판정 동안 연속 구간에 더한 시간도 같이 뺀다. 안 빼면 maxContinuousMovingMs가 movingMs를 넘는다.
+            tracker.retract(removedMs - tickMs)
+            tracker.breakSegment()
             state = RunSessionState.PAUSED
             pauseKind = PauseKind.AUTO
             pausedAt = at
@@ -377,6 +382,7 @@ class RunEngine(
             emitAndDecide(RunEvent.Paused(PauseKind.AUTO))
             return
         }
+        tracker.breakSegment()
         openSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(sinceNanos))
         emitAndDecide(RunEvent.StoppedExcludedStarted)
     }

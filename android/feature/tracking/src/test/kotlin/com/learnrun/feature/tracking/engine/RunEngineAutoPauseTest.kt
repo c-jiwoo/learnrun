@@ -151,6 +151,22 @@ class RunEngineAutoPauseTest {
     }
 
     @Test
+    fun `자동 일시정지 직후 종료해도 최대 연속 이동 시간은 이동 시간을 넘지 않는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val pauseSecond = firstSecondOf { it is RunEvent.Paused }
+            val h = EngineHarness(TrackingStarts.maintenance25Min(autoPause = true), backgroundScope)
+            h.engine.begin()
+            h.replay(signalWait, toSecond = pauseSecond + 4)
+            // FakeRunSessionStore.finish가 001 Tracking.validate()를 통과하는지 같이 본다.
+            h.engine.finish(FinishReason.USER)
+
+            val tracking = h.store.finished.single()
+            assertEquals(PauseKind.AUTO, tracking.pauses.single().kind)
+            // 멈춤 판정 동안 더했던 시간을 이동 시간에서 거슬러 뺐으니 연속 구간에서도 빠져야 한다. 구간이 하나라 둘이 같다.
+            assertEquals(tracking.movingMs, tracking.maxContinuousMovingMs)
+        }
+
+    @Test
     fun `자동 일시정지가 꺼져 있으면 경과 시간은 그대로 가고 STOPPED_EXCLUDED 1개다`() =
         runTest(UnconfinedTestDispatcher()) {
             val h = EngineHarness(TrackingStarts.maintenance25Min(autoPause = false), backgroundScope)
