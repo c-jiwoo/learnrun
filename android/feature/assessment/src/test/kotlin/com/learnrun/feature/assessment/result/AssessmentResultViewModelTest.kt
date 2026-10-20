@@ -105,6 +105,10 @@ class AssessmentResultViewModelTest {
 
         assertEquals(ResultProblem.GOAL_UNAVAILABLE, (vm.state.value as AssessmentResultUiState.Valid).problem)
         assertNull(vm.proposal.value)
+        vm.onExertionSelected(4)
+        vm.onNext()
+        assertEquals(ResultProblem.GOAL_UNAVAILABLE, (vm.state.value as AssessmentResultUiState.Valid).problem)
+        assertEquals(listOf(runId to 3), repository.savedValid)
     }
 
     @Test

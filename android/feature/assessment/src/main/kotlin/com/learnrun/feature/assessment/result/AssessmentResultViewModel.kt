@@ -45,13 +45,18 @@ class AssessmentResultViewModel(
     }
 
     fun onExertionSelected(level: Int) {
-        mutableState.update { (it as? AssessmentResultUiState.Valid)?.copy(selectedExertion = level, problem = null) ?: it }
+        mutableState.update {
+            (it as? AssessmentResultUiState.Valid)?.copy(
+                selectedExertion = level,
+                problem = it.problem.takeIf { problem -> problem == ResultProblem.GOAL_UNAVAILABLE },
+            ) ?: it
+        }
     }
 
     fun onNext() {
         val current = mutableState.value as? AssessmentResultUiState.Valid ?: return
         val exertion = current.selectedExertion ?: return
-        if (current.saving) return
+        if (current.saving || current.problem == ResultProblem.GOAL_UNAVAILABLE) return
         mutableState.value = current.copy(saving = true, problem = null)
         viewModelScope.launch {
             when (val saved = repository.saveValid(runId, exertion)) {
