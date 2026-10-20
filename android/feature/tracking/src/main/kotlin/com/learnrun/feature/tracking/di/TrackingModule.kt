@@ -106,6 +106,7 @@ object TrackingModule {
             sessionActive = { holder.snapshot.value != null },
             voiceEnabled = { true },
             ruleVersion = config.version,
+            firstKilometer = { holder.snapshot.value?.firstKilometer == true },
         ).also { it.start() }
 
     @Provides
