@@ -11,8 +11,10 @@ import com.learnrun.core.domain.tracking.RunSessionRecord
 import com.learnrun.core.domain.tracking.RunSessionStore
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.WatchLiveData
+import com.learnrun.feature.tracking.audio.PauseTonePlayer
 import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
+import com.learnrun.feature.tracking.service.RunNotification
 import com.learnrun.feature.tracking.source.BarometerSource
 import com.learnrun.feature.tracking.source.StepCounterSource
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +39,8 @@ class RunEngineFactory
         private val stepCounter: StepCounterSource,
         private val watch: Optional<WatchLiveData>,
         private val tts: TtsVoiceOutput,
+        private val tone: PauseTonePlayer,
+        private val notification: RunNotification,
         private val fatigueSignals: Flow<@JvmSuppressWildcards FatigueSignal>,
     ) {
         @OptIn(ExperimentalCoroutinesApi::class)
@@ -64,6 +68,8 @@ class RunEngineFactory
                     awaitVoiceStarted = { voice.awaitStarted(VOICE_WAIT_MS) },
                     phoneCadenceAvailable = stepCounter.available,
                     voiceUnavailable = { tts.unavailable.value },
+                    pauseTone = tone::play,
+                    onPauseLong = { notification.notify(RunNotification.PAUSE_LONG_ID, notification.pauseLong()) },
                 )
             return RunEngineRunner(
                 engine = engine,

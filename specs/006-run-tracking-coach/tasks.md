@@ -189,8 +189,8 @@ Epic: S15P31E104-134
 ### Implementation for User Story 5
 
 - [x] T073 [P] [US5] 멈춤·재개 신호음: 80ms 클릭 정적 버퍼 `AudioTrack`, 음악 소리를 낮추지 않고 로그에 남기지 않음 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/PauseTonePlayer.kt)
-- [ ] T074 [US5] 자동 일시정지 켜짐 처리: `autoPauseEnabled`는 시작 조건 `RunStart.autoPause`(001 계약 1.1.0) 값을 복사하고, 켜짐이면 멈춤 판정을 `PAUSED(AUTO)`로 바꿔 이동 시간·정책 타이머를 멈추고 신호음, 재개 판정에 자동 재개. 꺼짐이면 기존 `STOPPED_EXCLUDED` 동작 유지 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
-- [ ] T075 [US5] 일시정지 30분 지속 시 "달리기를 끝낼까요?" 알림 1회(`warnings.pauseLong`), 그 뒤 30분 더 무반응이면 엔진이 `finish(PAUSE_TIMEOUT)`으로 자동 종료하고 `endedAt`을 일시정지 시작 시각으로 둔다. 기록의 종료 사유는 001 개정 전까지 `USER` (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/service/RunNotification.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
+- [x] T074 [US5] 자동 일시정지 켜짐 처리: `autoPauseEnabled`는 시작 조건 `RunStart.autoPause`(001 계약 1.1.0) 값을 복사하고, 켜짐이면 멈춤 판정을 `PAUSED(AUTO)`로 바꿔 이동 시간·정책 타이머를 멈추고 신호음, 재개 판정에 자동 재개. 꺼짐이면 기존 `STOPPED_EXCLUDED` 동작 유지 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
+- [x] T075 [US5] 일시정지 30분 지속 시 "달리기를 끝낼까요?" 알림 1회(`warnings.pauseLong`), 그 뒤 30분 더 무반응이면 엔진이 `finish(PAUSE_TIMEOUT)`으로 자동 종료하고 `endedAt`을 일시정지 시작 시각으로 둔다. 기록의 종료 사유는 001 개정 전까지 `USER` (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/service/RunNotification.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
 
 **Checkpoint**: 자동 일시정지와 판정 제외 구간이 기록돼 008·009가 같은 멈춤 기준을 쓴다.
 
