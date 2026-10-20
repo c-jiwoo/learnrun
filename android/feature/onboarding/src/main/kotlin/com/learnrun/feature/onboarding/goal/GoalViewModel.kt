@@ -10,6 +10,7 @@ import com.learnrun.core.domain.onboarding.DefaultRecommender
 import com.learnrun.core.domain.onboarding.GoalInput
 import com.learnrun.core.domain.onboarding.GoalInputValidator
 import com.learnrun.core.domain.onboarding.GoalProfileMapper
+import com.learnrun.core.domain.onboarding.GoalValidationCode
 import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingRepository
 import com.learnrun.core.domain.onboarding.OnboardingStep
@@ -79,22 +80,23 @@ class GoalViewModel
 
         fun selectAxis(axis: Axis) = edit { it.copy(axis = axis.takeIf { a -> a in RUNNING_AXES } ?: it.axis) }
 
-        fun changeDuration(text: String) = edit { it.copy(durationMinutes = text.filter(Char::isDigit)) }
+        fun changeDuration(text: String) = edit { it.copy(durationMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS)) }
 
-        fun changeDistance(text: String) = edit { it.copy(distanceKm = decimalText(text)) }
+        fun changeDistance(text: String) = edit { it.copy(distanceKm = decimalText(text).take(DISTANCE_CHARS)) }
 
         fun choosePreset(meters: Double) = edit { it.copy(distanceKm = kmText(meters)) }
 
-        fun changeRecordMinutes(text: String) = edit { it.copy(recordMinutes = text.filter(Char::isDigit)) }
+        fun changeRecordMinutes(text: String) = edit { it.copy(recordMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS)) }
 
-        fun changeRecordSeconds(text: String) = edit { it.copy(recordSeconds = text.filter(Char::isDigit).take(2)) }
+        fun changeRecordSeconds(text: String) = edit { it.copy(recordSeconds = text.filter(Char::isDigit).take(SECONDS_DIGITS)) }
 
         fun submit() {
             val current = _state.value
             val axis = current.axis ?: return
             if (!current.loaded || current.saving) return
             val input = current.toGoalInput()
-            val violations = GoalInputValidator.validate(axis, input, null)
+            // 숫자로 바꾸지 못한 칸은 비운 값이 아니라 범위 밖 입력이다.
+            val violations = current.inputViolations().ifEmpty { GoalInputValidator.validate(axis, input, null) }
             if (violations.isNotEmpty()) {
                 _state.update { it.copy(violations = violations) }
                 return
@@ -116,10 +118,37 @@ class GoalViewModel
         companion object {
             /** 목표 화면에 보이는 축. 체중 줄이기는 후속 설계 전까지 빠진다(spec US2·US4). */
             val RUNNING_AXES = listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD)
+
+            // 분은 120분·풀코스 목표 기록(최대 632분)을 넘는 값만 막으면 되므로 세 자리, 초는 두 자리다.
+            // 거리는 하프 "21.0975"까지 받으려고 일곱 글자다. 자릿수를 막아 Long 곱셈이 넘치지 않게 한다.
+            private const val MINUTES_DIGITS = 3
+            private const val SECONDS_DIGITS = 2
+            private const val DISTANCE_CHARS = 7
         }
     }
 
-/** 화면 입력을 001 Goal 단위로 바꾼다. 빈 칸은 null(비워 둔 목표)이다. */
+/**
+ * 비어 있지 않은데 숫자로 바꾸지 못한 칸(예: 거리 "."), 59를 넘는 초를 위반으로 돌려준다.
+ * 빈 칸은 비워 둔 목표라 여기서 막지 않는다.
+ */
+internal fun GoalUiState.inputViolations(): List<GoalViolation> {
+    fun unreadable(text: String) = text.isNotBlank() && text.toBigDecimalOrNull() == null
+    val distanceField = if (axis == Axis.RECORD) "targetDistanceMeters" else "goal.distanceMeters"
+    val recordTimeInvalid = unreadable(recordMinutes) || unreadable(recordSeconds) || (recordSeconds.toIntOrNull() ?: 0) > MAX_SECONDS
+    return listOfNotNull(
+        GoalViolation(GoalValidationCode.DURATION_OUT_OF_RANGE, "goal.durationMs").takeIf {
+            axis == Axis.DURATION &&
+                unreadable(durationMinutes)
+        },
+        GoalViolation(GoalValidationCode.DISTANCE_OUT_OF_RANGE, distanceField)
+            .takeIf { (axis == Axis.DISTANCE || axis == Axis.RECORD) && unreadable(distanceKm) },
+        GoalViolation(GoalValidationCode.TARGET_TIME_OUT_OF_RANGE, "goal.targetTimeMs").takeIf { axis == Axis.RECORD && recordTimeInvalid },
+    )
+}
+
+private const val MAX_SECONDS = 59
+
+/** 화면 입력을 001 Goal 단위로 바꾼다. 빈 칸은 null(비워 둔 목표)이다. 숫자로 못 바꾸는 칸은 [inputViolations]가 먼저 막는다. */
 internal fun GoalUiState.toGoalInput(): GoalInput {
     val minutes = durationMinutes.toLongOrNull()
     val meters = distanceKm.toBigDecimalOrNull()?.movePointRight(3)?.toDouble()
