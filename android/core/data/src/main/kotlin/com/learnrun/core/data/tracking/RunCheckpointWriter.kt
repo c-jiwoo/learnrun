@@ -58,24 +58,35 @@ class RunCheckpointWriter
             result: TrackingResult,
         ): DomainResult<Unit> {
             val finished = runs.finish(session.runId, result)
+            val error = (finished as? DomainResult.Failure)?.error
             // 이미 확정된 run(지난번에 확정 뒤 행 삭제 전에 죽은 경우)은 행만 지운다.
-            val alreadyFinished =
-                (finished as? DomainResult.Failure)?.error.let {
-                    it is DomainError.Validation && it.code == ValidationCodes.NOT_ALLOWED && it.field == "tracking.endedAt"
-                }
-            if (finished is DomainResult.Success || alreadyFinished) {
-                return databases.write { db, _ ->
-                    db.runSessionDao().delete(session.runId.toString())
-                    DomainResult.Success(Unit)
-                }
+            // 다시 해도 같은 값이면 매번 실패하는 오류(값 검증 실패, run 없음)도 행을 지워 FINISHING에 갇히지 않게 한다.
+            // 이때 run은 마지막 중간 저장까지 남고, 실패는 그대로 돌려준다.
+            if (error == null || error.isAlreadyFinished() || !error.isRetryable()) {
+                val deleted =
+                    databases.write { db, _ ->
+                        db.runSessionDao().delete(session.runId.toString())
+                        DomainResult.Success(Unit)
+                    }
+                return if (error == null || error.isAlreadyFinished()) deleted else finished
             }
-            // 확정이 실패하면 FINISHING으로 남겨 다음 실행 때 다시 확정한다(FR-004).
+            // 저장소가 잠시 안 되면 FINISHING으로 남겨 다음 실행 때 다시 확정한다(FR-004).
             databases.write { db, _ ->
                 db.runSessionDao().upsert(session.copy(state = RunSessionState.FINISHING).toEntity())
                 DomainResult.Success(Unit)
             }
             return finished
         }
+
+        private fun DomainError.isAlreadyFinished(): Boolean =
+            this is DomainError.Validation && code == ValidationCodes.NOT_ALLOWED && field == "tracking.endedAt"
+
+        /** 저장소·계정 상태가 바뀌면 풀리는 오류만 다시 시도한다. 값 검증 실패와 run 없음(Conflict)은 다시 해도 같다. */
+        private fun DomainError.isRetryable(): Boolean =
+            when (this) {
+                is DomainError.Unavailable, DomainError.Offline, DomainError.Unauthenticated, is DomainError.ConsentRequired -> true
+                is DomainError.Validation, is DomainError.Conflict -> false
+            }
 
         /** 저장된 seq 뒤의 항목만 남긴다. 일시정지·구간·음성 로그·split은 001이 키로 갱신하므로 그대로 넘긴다. */
         private fun onlyAdded(

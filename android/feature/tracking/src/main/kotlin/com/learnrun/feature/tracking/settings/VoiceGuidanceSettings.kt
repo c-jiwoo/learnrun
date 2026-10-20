@@ -31,6 +31,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -52,8 +54,19 @@ class VoiceGuidanceSettings internal constructor(
         @TrackingScope scope: CoroutineScope,
     ) : this(PreferenceDataStoreFactory.create(scope = scope) { context.preferencesDataStoreFile(FILE) }, scope)
 
+    // 파일을 처음 읽기 전에는 null이다. 꺼 둔 설정을 기본값 true로 잘못 보지 않게 한다.
+    private val loaded: StateFlow<Boolean?> =
+        store.data.map<Preferences, Boolean?> { it[KEY] ?: true }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** 설정 화면 표시용. 읽기 전에는 기본값(켜짐)을 보여 준다. 재생 여부 판단에는 [current]·[awaitEnabled]를 쓴다. */
     val enabled: StateFlow<Boolean> =
-        store.data.map { it[KEY] ?: true }.stateIn(scope, SharingStarted.Eagerly, true)
+        loaded.map { it ?: true }.stateIn(scope, SharingStarted.Eagerly, true)
+
+    /** 읽은 설정값. 아직 읽지 못했으면 null이다. */
+    val current: Boolean? get() = loaded.value
+
+    /** 설정을 읽을 때까지 기다린 뒤 값을 돌려준다. */
+    suspend fun awaitEnabled(): Boolean = loaded.filterNotNull().first()
 
     suspend fun setEnabled(value: Boolean) {
         store.edit { it[KEY] = value }

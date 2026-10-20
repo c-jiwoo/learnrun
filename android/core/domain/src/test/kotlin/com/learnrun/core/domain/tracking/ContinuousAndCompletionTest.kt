@@ -44,6 +44,53 @@ class ContinuousAndCompletionTest {
     }
 
     @Test
+    fun `거슬러 빼면 지금 구간과 최대가 같이 준다`() {
+        val tracker = tracker()
+        tracker.add(2 * minute)
+        tracker.retract(4_000)
+
+        assertEquals(2 * minute - 4_000, tracker.currentMs)
+        assertEquals(2 * minute - 4_000, tracker.maxContinuousMovingMs)
+    }
+
+    @Test
+    fun `거슬러 빼도 앞 구간의 최대는 남는다`() {
+        val tracker = tracker()
+        tracker.add(5 * minute)
+        tracker.breakSegment()
+        tracker.add(3 * minute)
+        tracker.retract(minute)
+        assertEquals(5 * minute, tracker.maxContinuousMovingMs)
+
+        tracker.breakSegment()
+        tracker.add(6 * minute)
+        tracker.retract(30_000)
+        assertEquals(6 * minute - 30_000, tracker.maxContinuousMovingMs)
+    }
+
+    @Test
+    fun `지금 구간보다 많이 빼면 0에서 멈추고 꺼진 tracker는 그대로 null이다`() {
+        val tracker = tracker()
+        tracker.add(3_000)
+        tracker.retract(10_000)
+        assertEquals(0L, tracker.currentMs)
+        assertEquals(0L, tracker.maxContinuousMovingMs)
+
+        val disabled = ContinuousMovingTracker.forRun(RunKind.MAINTENANCE, TrackingStarts.distance5Km().goalSnapshot!!)
+        disabled.retract(1_000)
+        assertNull(disabled.maxContinuousMovingMs)
+    }
+
+    @Test
+    fun `이어 달리기로 되돌린 뒤 거슬러 빼도 앞 구간 최대는 남는다`() {
+        val tracker = tracker()
+        tracker.restore(current = 2 * minute, max = 5 * minute, goalAchieved = false)
+        tracker.retract(minute)
+        assertEquals(5 * minute, tracker.maxContinuousMovingMs)
+        assertEquals(minute, tracker.currentMs)
+    }
+
+    @Test
     fun `5km 거리 축은 5_01km면 완료다`() {
         val snapshot = TrackingStarts.distance5Km().goalSnapshot!!
 

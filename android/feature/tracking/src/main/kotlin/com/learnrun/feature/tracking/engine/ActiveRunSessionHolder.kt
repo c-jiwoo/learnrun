@@ -1,5 +1,6 @@
 package com.learnrun.feature.tracking.engine
 
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSample
 import com.learnrun.core.domain.tracking.RunSessionReader
@@ -51,8 +52,25 @@ class ActiveRunSessionHolder
             }
         }
 
-        /** 달리기가 끝나면 snapshot을 비운다. */
+        private val finishedFlow = MutableStateFlow<RunId?>(null)
+
+        /**
+         * 확정했지만 아직 결과 화면으로 보내지 않은 run. events의 Finished는 replay가 없어 화면 밖에서 끝나면 놓친다.
+         * 이 값은 남아 있어 달리기 화면이 나중에 열려도 결과로 보낼 수 있다(FR-004). 보낸 뒤 [consumeFinished]로 지운다.
+         */
+        val finishedRun: StateFlow<RunId?> = finishedFlow.asStateFlow()
+
+        fun markFinished(runId: RunId) {
+            finishedFlow.value = runId
+        }
+
+        fun consumeFinished(runId: RunId) {
+            finishedFlow.compareAndSet(runId, null)
+        }
+
+        /** 달리기가 끝나면 snapshot을 비운다. 아직 알리지 못한 버린 샘플 수가 있으면 먼저 알린다. */
         fun clear() {
+            if (dropped > 0) eventFlow.tryEmit(RunEvent.SamplesDropped(dropped))
             snapshotFlow.value = null
             dropped = 0
         }

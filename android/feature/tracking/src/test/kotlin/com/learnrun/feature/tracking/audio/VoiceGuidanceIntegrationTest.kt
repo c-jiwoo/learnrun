@@ -85,6 +85,7 @@ class VoiceGuidanceIntegrationTest {
                 scope = loop,
                 sessionActive = { true },
                 voiceEnabled = { true },
+                awaitVoiceEnabled = { true },
                 ruleVersion = "tracking-1",
                 firstKilometer = {
                     harness.holder.snapshot.value

@@ -45,6 +45,7 @@ internal class CadenceTracker(
         private set
     private var lastSteps: Double? = null
     private var latestWatch: WatchLiveSample? = null
+    private var lastHeartRateNanos: Long? = null
     private var nextCadenceNanos: Long? = null
 
     var currentSpm: Double? = null
@@ -53,7 +54,7 @@ internal class CadenceTracker(
         private set
 
     init {
-        // 이어 달리기: 저장된 5초 표본으로 무효 판정 누적을 다시 세운다(판정 제외 여부는 남지 않아 모두 센다).
+        // 이어 달리기: 저장된 5초 표본으로 무효 판정 누적을 다시 세운다. 판정 제외 구간 표본은 저장하지 않아서 모두 판정에 쓴 시간이다.
         val interval = config.cadenceIntervalMs
         calculator.restore(
             samples.size * interval,
@@ -80,10 +81,12 @@ internal class CadenceTracker(
     ) {
         val watch = latestWatch?.takeIf { nowNanos - it.elapsedRealtimeNanos <= config.heartRateRecentMs * NANOS_PER_MS }
         currentHeartRate = watch?.heartRateBpm
-        if (keepHeartRate) {
-            watch?.heartRateBpm?.let { bpm ->
+        // 화면 값은 매초 갱신하지만 기록은 새로 받은 워치 값일 때만 남긴다.
+        if (keepHeartRate && watch != null && watch.elapsedRealtimeNanos != lastHeartRateNanos) {
+            watch.heartRateBpm?.let { bpm ->
                 heartRates +=
                     HeartRateSample(heartRates.size, at, bpm, watch.trusted, HeartRateSource.WATCH_LIVE)
+                lastHeartRateNanos = watch.elapsedRealtimeNanos
             }
         }
         val source = source ?: return
@@ -96,9 +99,10 @@ internal class CadenceTracker(
                 CadenceSource.WATCH -> watch?.cadenceSpm
             }
         currentSpm = spm
-        // 워치 끊김 구간(값 없음)은 무효 계산에서 빠진다(FR-013).
+        // 워치 끊김 구간(값 없음)과 판정 제외 구간은 무효 계산에서 빠진다(FR-013).
         calculator.record(spm, config.cadenceIntervalMs, excluded)
-        spm?.let { samples += CadenceSample(samples.size, at, it, source) }
+        // 판정 제외 구간 표본은 남기지 않는다. 이어 달리기 때 저장된 표본만으로 판정 누적을 다시 세우기 때문이다.
+        if (!excluded) spm?.let { samples += CadenceSample(samples.size, at, it, source) }
     }
 
     /** 휴대폰 걸음 수. 휴대폰 센서가 없거나 워치 달리기면 null. */
