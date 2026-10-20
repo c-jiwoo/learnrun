@@ -1,10 +1,15 @@
 plugins {
+    java
+    // Java 이식 기간에만 쓴다. Kotlin·ktlint plugin은 T151에서 뺀다.
     kotlin("jvm") version "2.2.20"
     kotlin("plugin.spring") version "2.2.20"
     kotlin("plugin.jpa") version "2.2.20"
+    // 남은 Kotlin 코드가 Lombok이 만든 getter·생성자를 보게 한다.
+    kotlin("plugin.lombok") version "2.2.20"
     id("org.springframework.boot") version "3.5.16"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+    id("com.diffplug.spotless") version "8.10.4"
 }
 
 group = "com.learnrun"
@@ -23,6 +28,15 @@ kotlin {
     }
 }
 
+kotlinLombok {
+    lombokConfigurationFile(file("lombok.config"))
+}
+
+tasks.withType<JavaCompile> {
+    options.release = 21
+    options.encoding = "UTF-8"
+}
+
 repositories {
     mavenCentral()
 }
@@ -39,14 +53,19 @@ dependencies {
     implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
+    // 남은 Kotlin 코드용. T151에서 뺀다.
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
+    compileOnly("org.projectlombok:lombok")
+    annotationProcessor("org.projectlombok:lombok")
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    testCompileOnly("org.projectlombok:lombok")
+    testAnnotationProcessor("org.projectlombok:lombok")
     testImplementation("org.testcontainers:junit-jupiter")
     testImplementation("org.testcontainers:postgresql")
     // OpenAPI 3.1 schema(JSON Schema 2020-12)로 요청·응답을 검사한다.
@@ -63,8 +82,16 @@ allOpen {
     annotation("jakarta.persistence.Embeddable")
 }
 
+// 이식 기간에는 남은 .kt 파일만 검사한다. T151에서 뺀다.
 ktlint {
     version.set("1.8.0")
+}
+
+spotless {
+    java {
+        target("src/**/*.java")
+        googleJavaFormat()
+    }
 }
 
 val openApiContract = layout.projectDirectory.file("../specs/001-foundation/contracts/openapi.yaml")
