@@ -2,6 +2,7 @@ package com.learnrun.core.fixtures.interval
 
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.interval.ExcludedReason
+import com.learnrun.core.domain.interval.IntervalPlanner
 import com.learnrun.core.domain.interval.SegmentKind
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.FatigueSignalKind
@@ -45,6 +46,13 @@ class IntervalSamplesTest {
         assertEquals(114, c[2].targetHeartRateMin)
         assertEquals(133, c[2].targetHeartRateMax)
         assertNull(c[0].targetHeartRateMin)
+    }
+
+    @Test
+    fun `표본 기대 구성은 IntervalPlanner 결과와 같다`() {
+        IntervalSamples.USERS.forEach {
+            assertEquals(DomainResult.Success(IntervalSamples.plan(it)), IntervalPlanner.build(IntervalSamples.input(it)), it.name)
+        }
     }
 
     @Test
