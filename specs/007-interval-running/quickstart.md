@@ -33,7 +33,7 @@
 | 빠른 구간 20초 시점 수동 일시정지 40초 후 재개 | 남은 0:40부터 이어짐, 그 구간은 이동 60초로 그대로 판정(`excluded=false`) | US2-7, FR-011·018 |
 | 같은 tick에 전환·008·페이스 요청 | 재생 순서 전환 → 008 → 페이스, 재생 중 페이스 안내는 끊김 | FR-013 |
 | 워밍업·쿨다운 | 페이스 안내 요청 0건, 판정 null | FR-010·014 |
-| 쿨다운 끝 | `interval.done` 1회, 이후 시간은 구간 밖, "목표를 채웠어요" 없음 | research 8절 |
+| 쿨다운 끝 | `interval.done` 1회, 이후 시간은 구간 밖, "목표를 채웠어요" 없음, 자동 종료 없음 | FR-029, research 8절 |
 | 끝난 빠른 구간 4개 중 2개가 `SIGNAL_LOST` 40초로 판정 초 50% 미만 | `judgeable=false`, `passed=null`, `completed` 유지 | FR-018, Edge Case |
 | 자동 일시정지 꺼짐, 빠른 구간 중 20초 멈춤 | 나머지 40초로 판정, `excluded=false` | FR-018 |
 | 자동 일시정지 꺼짐, 빠른 구간 중 40초 멈춤 | 판정 초 20초(50% 미만), `excludedReason=STOPPED_EXCLUDED` | FR-018 |
