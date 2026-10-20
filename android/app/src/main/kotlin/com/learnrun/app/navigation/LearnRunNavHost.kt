@@ -36,6 +36,7 @@ import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.feature.assessment.assessmentGraph
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
@@ -188,6 +189,8 @@ fun LearnRunNavHost(
             composable(LearnRunRoutes.RUN_START) {
                 DestinationPlaceholder(title = stringResource(R.string.run_start_title))
             }
+            // 003 측정 결과·사다리 제안·실력 재기.
+            assessmentGraph()
             visibleSettingsItems(featureFlags).forEach { item ->
                 composable(LearnRunRoutes.settingsItem(item)) {
                     when {
