@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -68,6 +67,7 @@ class RunSessionControllerImpl
         private var runner: RunEngineRunner? = null
         private val recoveryPrompt = MutableStateFlow<RecoveryPrompt?>(null)
         private var pendingRecovery: RunRecovery.Plan.Ask? = null
+        private val metronomeLink = MetronomeSessionLink(metronome)
 
         private val recovery: RunRecovery
             get() = RunRecovery(store, runs, permissions, policies, clock, monotonic, config)
@@ -177,18 +177,14 @@ class RunSessionControllerImpl
 
         private suspend fun launch(next: RunEngineRunner) {
             runner = next
-            metronome.configure(next.onEngine { metronomeSetting })
-            metronome.onChange = { setting -> scope.launch { next.onEngine { setMetronome(setting) } } }
-            next.launch(scope).invokeOnCompletion {
-                if (runner === next) runner = null
-                metronome.stop()
-            }
+            metronomeLink.launch(next, scope) { if (runner === next) runner = null }
         }
 
         // 첫 측정과 최근 5회 기록으로 목표 케이던스를 정한다(FR-026).
+        // 최근 기록은 5건만 읽는다. 첫 측정은 RunQuery에 오름차순 정렬이 없어 측정 기록을 최신순으로 읽고 그중 가장 이른 것을 쓴다.
         private suspend fun metronomeTarget(mode: RunMode): MetronomeTarget.Result {
-            val recent = runs.observePage(RunQuery(limit = HISTORY_LIMIT)).first()
-            val assessments = runs.observePage(RunQuery(kinds = setOf(RunKind.ASSESSMENT), limit = HISTORY_LIMIT)).first()
+            val recent = runs.observePage(RunQuery(limit = config.metronomeRecentRuns)).first()
+            val assessments = runs.observePage(RunQuery(kinds = setOf(RunKind.ASSESSMENT), limit = ASSESSMENT_LIMIT)).first()
             return MetronomeTarget.compute(recent + assessments, mode, config)
         }
 
@@ -201,7 +197,7 @@ class RunSessionControllerImpl
         }
 
         private companion object {
-            const val HISTORY_LIMIT = 50
+            const val ASSESSMENT_LIMIT = 50
         }
 
         // 위치 타입 FGS는 앱이 보일 때만 시작할 수 있다(Android 14+). 실패하면 false.
