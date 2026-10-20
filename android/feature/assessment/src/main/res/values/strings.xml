@@ -5,4 +5,36 @@
     <string name="assessment_result_title">측정 결과</string>
     <string name="assessment_recommend_title">시작 강도 고르기</string>
     <string name="assessment_reassess_title">실력 재기</string>
+    <!-- 005 측정 모드 시작 화면 상단 안내 카드(FR-001·002, US1 AS1) -->
+    <string name="assessment_guide_title_first">첫 측정 안내</string>
+    <string name="assessment_guide_title_reassess">실력 재기 안내</string>
+    <string name="assessment_guide_walk_run">걷고 달리기를 번갈아 해요</string>
+    <string name="assessment_guide_walk_run_detail">달리기 1분, 걷기 1분을 번갈아 해요. 걷기는 멈춤이 아니에요.</string>
+    <string name="assessment_guide_comfortable">편한 속도로 쉬지 않고 달려요</string>
+    <string name="assessment_guide_end_title">이럴 때 측정이 끝나요</string>
+    <string name="assessment_guide_end_user">\"더 이상 못 뛰겠어요\"를 누르면</string>
+    <string name="assessment_guide_end_stop">20초 넘게 멈추면</string>
+    <string name="assessment_guide_end_goal">목표 %1$s에 닿으면</string>
+    <string name="assessment_guide_end_safety">안전 상한 %1$d분이 되면</string>
+    <string name="assessment_guide_no_goal">목표에 거리·시간이 없어 목표 도달 조건 없이 안전 상한까지 재요</string>
+    <string name="assessment_guide_first">첫 측정을 해야 스테이지가 만들어져요</string>
+
+    <!-- 006 추적 화면 측정 HUD(FR-004·005) -->
+    <string name="assessment_hud_elapsed">경과 시간</string>
+    <string name="assessment_hud_distance">거리</string>
+    <string name="assessment_hud_pace">현재 페이스</string>
+    <string name="assessment_hud_remaining_goal">목표까지 %1$s 남았어요</string>
+    <string name="assessment_hud_remaining_safety">안전 상한까지 %1$s 남았어요</string>
+    <string name="assessment_hud_segment_run">달리기 구간</string>
+    <string name="assessment_hud_segment_walk">걷기 구간</string>
+    <string name="assessment_hud_stop">더 이상 못 뛰겠어요</string>
+
+    <!-- 004 스테이지 홈 잠금(FR-016) -->
+    <string name="assessment_locked_message">첫 측정 후 내 수준과 목표에 맞게 스테이지를 구성합니다</string>
+    <string name="assessment_locked_start">측정 시작</string>
+
+    <!-- 시간·거리 표시 -->
+    <string name="assessment_minutes">%1$d분</string>
+    <string name="assessment_seconds">%1$d초</string>
+    <string name="assessment_minutes_seconds">%1$d분 %2$d초</string>
 </resources>

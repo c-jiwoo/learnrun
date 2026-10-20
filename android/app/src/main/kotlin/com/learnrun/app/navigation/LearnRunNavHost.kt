@@ -37,6 +37,7 @@ import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.feature.assessment.assessmentGraph
+import com.learnrun.feature.assessment.locked.StageLockedContent
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
@@ -140,7 +141,8 @@ fun LearnRunNavHost(
                 if (hasValidMeasurement) {
                     DestinationPlaceholder(title = stringResource(R.string.stage_home_title), tag = NavigationTestTags.STAGE_HOME)
                 } else {
-                    LockedStageHome()
+                    // 측정 시작 버튼은 005 측정 모드 시작 화면으로 간다. 자유 달리기 진입점은 두지 않는다.
+                    LockedStageHome(onStart = { navController.navigate(LearnRunRoutes.RUN_START) })
                 }
             }
             composable(LearnRunRoutes.RECORDS) {
@@ -270,18 +272,18 @@ private fun LearnRunBottomBar(
     }
 }
 
+// 004 스테이지 홈이 생기기 전 첫 유효 측정 전 화면. 잠금 문구와 측정 시작 버튼은 003 StageLockedContent다(FR-016).
 @Composable
-private fun LockedStageHome(modifier: Modifier = Modifier) {
+private fun LockedStageHome(
+    onStart: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp).testTag(NavigationTestTags.STAGE_LOCKED),
         verticalArrangement = Arrangement.spacedBy(12.dp, alignment = Alignment.CenterVertically),
     ) {
         Text(text = stringResource(R.string.stage_locked_title), style = MaterialTheme.typography.headlineSmall)
-        Text(
-            text = stringResource(R.string.stage_locked_message),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        StageLockedContent(onStart = onStart, modifier = Modifier.weight(1f))
     }
 }
 

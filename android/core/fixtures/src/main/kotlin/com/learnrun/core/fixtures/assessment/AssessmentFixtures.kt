@@ -1,7 +1,9 @@
 package com.learnrun.core.fixtures.assessment
 
+import com.learnrun.core.domain.assessment.model.MeasurementComputation
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunCalendar
@@ -23,6 +25,7 @@ import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import java.time.Instant
 import kotlin.math.roundToLong
@@ -36,6 +39,173 @@ import kotlin.random.Random
 object AssessmentFixtures {
     // 위치 표본 간격. 이동 구간 안에서 이 간격으로 점을 남긴다.
     const val POINT_INTERVAL_MS = 5_000L
+
+    // quickstart US1 표본(T018). 페이스 400초/km는 초당 2.5m라 거리가 딱 떨어진다.
+
+    /** 1-6: 8분 지점 "더 이상 못 뛰겠어요". */
+    val USER_8MIN =
+        GoldenSample(
+            name = "USER_8MIN",
+            spec = AssessmentRunSpec(legs = listOf(Leg.Move(8 * MIN, PACE_400))),
+            expected = valid(sustainedMs = 8 * MIN, distanceMeters = 1_200.0, pace = 400.0, endReason = MeasurementEndReason.USER),
+        )
+
+    /** 1-7: 거리 축 5km 목표 도달. */
+    val GOAL_5KM =
+        GoldenSample(
+            name = "GOAL_5KM",
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(30 * MIN, 360.0)),
+                    axis = Axis.DISTANCE,
+                    goal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0),
+                    endReason = TrackingEndReason.GOAL,
+                ),
+            expected = valid(sustainedMs = 30 * MIN, distanceMeters = 5_000.0, pace = 360.0, endReason = MeasurementEndReason.GOAL),
+        )
+
+    /** 1-7: 목표 없이 90분 안전 상한. */
+    val SAFETY_90MIN =
+        GoldenSample(
+            name = "SAFETY_90MIN",
+            spec = AssessmentRunSpec(legs = listOf(Leg.Move(90 * MIN, 480.0)), endReason = TrackingEndReason.SAFETY_LIMIT),
+            expected =
+                valid(
+                    sustainedMs = 90 * MIN,
+                    distanceMeters = 11_250.0,
+                    pace = 480.0,
+                    endReason = MeasurementEndReason.SAFETY_LIMIT,
+                ),
+        )
+
+    /** 1-8: 12분 지점부터 25초 정지. 자동 일시정지 꺼짐. 켜짐 표본은 [STOP_12MIN_AUTO_PAUSE]. */
+    val STOP_12MIN =
+        GoldenSample(
+            name = "STOP_12MIN",
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(12 * MIN, PACE_400), Leg.Stop(25 * SEC)),
+                    endReason = TrackingEndReason.STOP,
+                ),
+            expected = valid(sustainedMs = 12 * MIN, distanceMeters = 1_800.0, pace = 400.0, endReason = MeasurementEndReason.STOP),
+        )
+
+    /** 1-8: [STOP_12MIN]과 같은 달리기를 자동 일시정지 켜짐으로 기록한 표본. 결과가 같아야 한다(FR-006). */
+    val STOP_12MIN_AUTO_PAUSE =
+        STOP_12MIN.copy(name = "STOP_12MIN_AUTO_PAUSE", spec = STOP_12MIN.spec.copy(autoPause = true))
+
+    /** 1-9: 5분 지점 10초 정지 후 재개, 경과 15분에 USER 종료. 버틴 시간은 15분-10초. */
+    val SHORT_STOP_10S =
+        GoldenSample(
+            name = "SHORT_STOP_10S",
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(5 * MIN, PACE_400), Leg.Stop(10 * SEC), Leg.Move(9 * MIN + 50 * SEC, PACE_400)),
+                ),
+            expected =
+                valid(
+                    sustainedMs = 15 * MIN - 10 * SEC,
+                    distanceMeters = 2_225.0,
+                    pace = 400.0,
+                    endReason = MeasurementEndReason.USER,
+                ),
+        )
+
+    /** 1-10: 앱 종료 공백 15초 뒤 이어서 측정. 공백은 버틴 시간에 넣지 않는다. */
+    val APP_GAP_15S =
+        GoldenSample(
+            name = "APP_GAP_15S",
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(10 * MIN, PACE_400), Leg.AppGap(15 * SEC), Leg.Move(5 * MIN, PACE_400)),
+                ),
+            expected = valid(sustainedMs = 15 * MIN, distanceMeters = 2_250.0, pace = 400.0, endReason = MeasurementEndReason.USER),
+        )
+
+    /** 1-10: 앱 종료 공백 40초. 공백 시작(마지막 저장) 시점에 APP_EXIT로 끝나고 유효 기준으로 판정한다. 뒤에 붙은 이동은 넣지 않는다. */
+    val APP_GAP_40S =
+        GoldenSample(
+            name = "APP_GAP_40S",
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(10 * MIN, PACE_400), Leg.AppGap(40 * SEC), Leg.Move(2 * MIN, PACE_400)),
+                    endReason = TrackingEndReason.APP_EXIT,
+                ),
+            expected = valid(sustainedMs = 10 * MIN, distanceMeters = 1_500.0, pace = 400.0, endReason = MeasurementEndReason.APP_EXIT),
+        )
+
+    /**
+     * 1-11: 처음 달려요(달리기 1분·걷기 1분)에서 걷기 구간 5분 30초 지점에 25초 정지.
+     * 걷기는 멈춤이 아니고, 편한 페이스는 달리기 구간만 본다.
+     */
+    val WALK_RUN_STOP_IN_WALK =
+        GoldenSample(
+            name = "WALK_RUN_STOP_IN_WALK",
+            experience = Experience.NEW,
+            spec =
+                AssessmentRunSpec(
+                    legs =
+                        listOf(
+                            Leg.Move(MIN, PACE_400),
+                            Leg.Move(MIN, PACE_WALK),
+                            Leg.Move(MIN, PACE_400),
+                            Leg.Move(MIN, PACE_WALK),
+                            Leg.Move(MIN, PACE_400),
+                            Leg.Move(30 * SEC, PACE_WALK),
+                            Leg.Stop(25 * SEC),
+                        ),
+                    configuration = AssessmentConfiguration.WALK_RUN,
+                    safetyLimitMs = 30 * MIN,
+                    endReason = TrackingEndReason.STOP,
+                ),
+            expected = valid(sustainedMs = 5 * MIN + 30 * SEC, distanceMeters = 616.7, pace = 400.0, endReason = MeasurementEndReason.STOP),
+        )
+
+    /** 2-5: 기록 줄이기 5km 목표에 3km 측정. 편한 페이스 6:00/km로 5km 예상 기록 30:00을 남긴다. */
+    val RECORD_3KM =
+        GoldenSample(
+            name = "RECORD_3KM",
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(18 * MIN, 360.0)),
+                    axis = Axis.RECORD,
+                    goal = Goal(Axis.RECORD, distanceMeters = 5_000.0),
+                    targetDistanceMeters = 5_000.0,
+                ),
+            expected =
+                valid(
+                    sustainedMs = 18 * MIN,
+                    distanceMeters = 3_000.0,
+                    pace = 360.0,
+                    endReason = MeasurementEndReason.USER,
+                    estimatedTargetTimeMs = 30 * MIN,
+                ),
+        )
+
+    /** 2-5: 목표 거리 5km에 닿은 기록 줄이기 측정. 예상 기록은 남기지 않는다(009가 실측 기록을 보충). */
+    val RECORD_5KM_REACHED =
+        GoldenSample(
+            name = "RECORD_5KM_REACHED",
+            spec = RECORD_3KM.spec.copy(legs = listOf(Leg.Move(30 * MIN, 360.0)), endReason = TrackingEndReason.GOAL),
+            expected = valid(sustainedMs = 30 * MIN, distanceMeters = 5_000.0, pace = 360.0, endReason = MeasurementEndReason.GOAL),
+        )
+
+    /** quickstart US1 표본 전체. */
+    val US1: List<GoldenSample> by lazy {
+        listOf(
+            USER_8MIN,
+            GOAL_5KM,
+            SAFETY_90MIN,
+            STOP_12MIN,
+            STOP_12MIN_AUTO_PAUSE,
+            SHORT_STOP_10S,
+            APP_GAP_15S,
+            APP_GAP_40S,
+            WALK_RUN_STOP_IN_WALK,
+            RECORD_3KM,
+            RECORD_5KM_REACHED,
+        )
+    }
 
     /** [spec]대로 종료된 측정 run 하나. 시작 시각은 [clock] 기준 7일 전 07:00(현지)이다. */
     fun run(
@@ -102,6 +272,37 @@ object AssessmentFixtures {
         )
     }
 }
+
+private const val SEC = 1_000L
+private const val MIN = 60_000L
+private const val PACE_400 = 400.0
+
+// 걷기 4km/h
+private const val PACE_WALK = 900.0
+
+private fun valid(
+    sustainedMs: Long,
+    distanceMeters: Double,
+    pace: Double,
+    endReason: MeasurementEndReason,
+    estimatedTargetTimeMs: Long? = null,
+) = MeasurementComputation(
+    sustainedMs = sustainedMs,
+    distanceMeters = distanceMeters,
+    comfortablePaceSecPerKm = pace,
+    endReason = endReason,
+    valid = true,
+    invalidReason = null,
+    estimatedTargetTimeMs = estimatedTargetTimeMs,
+)
+
+/** 표본 하나와 기대 측정값. [experience]는 측정 계획을 만들 때 쓰는 경험이다. */
+data class GoldenSample(
+    val name: String,
+    val spec: AssessmentRunSpec,
+    val expected: MeasurementComputation,
+    val experience: Experience = Experience.CURRENT,
+)
 
 /** 측정 run 표본 입력. [legs]를 순서대로 이어 붙인 것이 출발부터 종료까지의 시간 축이다. */
 data class AssessmentRunSpec(
