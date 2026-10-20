@@ -116,7 +116,7 @@ components:
         basisRunId가 필수다. RECORD는 targetDistanceMeters와 firstStageGoal.distanceMeters가 같아야 한다.
       properties:
         id: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
-        axis: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Axis'}
+        axis: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/StageAxis'}
         targetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0}
         source: {$ref: '#/components/schemas/LadderSource'}
         ladderReservationId: {type: [string, 'null'], format: uuid}
@@ -126,7 +126,7 @@ components:
         firstStageNumber: {type: integer, minimum: 1}
         firstStageGoal: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Goal'}
         firstPaceRange: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/PaceRange'}
-        maxStageNumber: {type: [integer, 'null'], minimum: 1}
+        maxStageNumber: {type: integer, minimum: 1, description: '사다리별 최대 30단계. firstStageNumber 이상, firstStageNumber + 29 이하'}
         ruleVersion: {type: string, examples: [stage-1.0.0]}
         createdAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
         appliedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
@@ -148,7 +148,7 @@ components:
         weekStart: {type: string, format: date}
         zoneId: {type: string, examples: [Asia/Seoul]}
         weeklyFrequency: {type: integer, minimum: 2, maximum: 5}
-        axis: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Axis'}
+        axis: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/StageAxis'}
         slotKinds: {type: array, minItems: 2, maxItems: 5, items: {$ref: '#/components/schemas/RunSlotKind'}}
         recognizedRunIds: {type: array, uniqueItems: true, items: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
         lowerStageSuggestedAt: {type: [string, 'null'], format: date-time}

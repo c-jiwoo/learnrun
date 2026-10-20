@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
+import org.junit.jupiter.api.assertThrows
 import java.time.Instant
 import java.util.UUID
 
@@ -44,6 +45,20 @@ class LadderRecommenderTest {
     @Test
     fun `같은 입력이면 항상 같은 추천이다`() {
         AssessmentFixtures.US2.forEach { assertEquals(recommend(it), recommend(it), it.name) }
+    }
+
+    @Test
+    fun `체중 목표는 측정할 수 있어도 달리기 사다리를 추천하지 않는다`() {
+        val sample = AssessmentFixtures.RECOMMEND_DISTANCE_300M_EX5
+        assertThrows<IllegalArgumentException> {
+            LadderRecommender.recommend(
+                measurement(sample),
+                Axis.WEIGHT,
+                Goal(Axis.WEIGHT, targetWeightKg = 63.0),
+                null,
+                rules,
+            )
+        }
     }
 
     @Test

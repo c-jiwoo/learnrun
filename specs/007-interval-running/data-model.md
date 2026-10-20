@@ -22,7 +22,7 @@
 | index | 0부터 순서. 워밍업 0, 쿨다운 마지막. |
 | kind | `WARMUP` / `FAST` / `RECOVERY` / `COOLDOWN` |
 | plannedMs | 300,000 / 60,000 / 120,000 / 180,000(초안) |
-| targetPace | FAST만 PaceRange(스테이지 −30초/km). 나머지 null. |
+| targetPace | FAST만 PaceRange. DEFAULT는 스테이지 −30초/km, WALK_RUN은 스테이지 범위 그대로. 나머지 null. |
 | targetHeartRateMin/Max | 휴대폰+워치의 FAST(Z4)·RECOVERY(Z2). 그 외 null. |
 | adjusted, originalTargetPace | 시작 때 false, null. |
 
@@ -66,9 +66,9 @@ COOLDOWN DONE ──▶ 인터벌 끝, 기록은 사용자가 끝낼 때까지 �
 | startedAt, endedAt | ACTIVE 진입·종료 시각. PLANNED로 남은 구간은 null. |
 | movingMs | 구간 안 엔진 이동 시간. CUT은 실제 길이. |
 | averagePaceSecPerKm | 구간 이동 거리 / 이동 시간. 거리 0이면 null. |
-| inRangeTimeRatio | FAST: 목표 범위 안 초 / 이동 초. RECOVERY: 스테이지 범위 빠른 쪽보다 느리거나 같은 초 / 이동 초. WARMUP·COOLDOWN·제외 구간은 null. 0~1. |
-| inHeartRateRangeRatio | 휴대폰+워치의 FAST·RECOVERY. 심박이 이동 시간의 50% 미만이면 null. 013 보충 뒤 다시 계산. |
-| excluded, excludedReason | 제외 사유 `PAUSED` / `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `APP_GAP` / `UNFINISHED` 중 이 순서의 첫 번째(001 계약 1.1.0 코드). 제외면 inRangeTimeRatio는 null. WARMUP·COOLDOWN은 판정 대상이 아니므로 excluded=false, 비율 null. |
+| inRangeTimeRatio | 분모는 이동 초(일시정지·`APP_GAP` 제외)에서 `SIGNAL_LOST`·`STOPPED_EXCLUDED` 초를 뺀 판정 초. FAST: 목표 범위 안 초 / 판정 초. RECOVERY: 스테이지 범위 빠른 쪽보다 느리거나 같은 초 / 판정 초. WARMUP·COOLDOWN·제외 구간은 null. 0~1. |
+| inHeartRateRangeRatio | 휴대폰+워치의 FAST·RECOVERY. 분모는 페이스 판정 초가 아니라 구간 이동 시간이다(GPS 끊김과 심박은 무관). 심박이 이동 시간의 50% 미만을 덮으면 null. 013 보충 뒤 다시 계산. |
+| excluded, excludedReason | 판정 초가 이동 초의 50%(초안) 미만이거나, 이동 초가 0이거나, `UNFINISHED`면 excluded=true. 사유는 실제로 제외를 일으킨 사유다(`UNFINISHED`는 항상 `UNFINISHED`, 이동 초 0은 `PAUSED`·`APP_GAP` 중, 판정 초 부족은 `SIGNAL_LOST`·`STOPPED_EXCLUDED` 중). 여러 개면 `PAUSED` / `SIGNAL_LOST` / `STOPPED_EXCLUDED` / `APP_GAP` / `UNFINISHED` 순서의 첫 번째(001 계약 1.1.0 코드). 일부 시간만 뺀 구간은 excluded=false, 사유 null. 제외면 inRangeTimeRatio는 null. WARMUP·COOLDOWN은 판정 대상이 아니므로 excluded=false, 비율 null. |
 | adjusted, originalTargetPace | 피로 조정이 적용된 FAST, 과강도로 CUT된 FAST. 원래 목표를 남긴다. |
 
 ## 4. 인터벌 요약 — IntervalSummary (001 계약 1.1.0)
