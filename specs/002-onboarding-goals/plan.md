@@ -12,7 +12,7 @@
 - 경험별 기본 추천(축·주간 빈도)과 목표 값 범위·단위 검사는 `core/domain`의 순수 함수로 두고 서버에서도 같은 범위를 다시 검사한다.
 - 스테이지가 생기기 전(첫 사다리 확정 전)에는 프로필을 바로 고친다. 스테이지가 생긴 뒤에는 001의 목표 변경 예약(`GoalChangeReservation`)으로 다음 주 월요일에 적용한다.
 - 마지막 알림 단계는 012 `RunReminderPrompt`를 넣고 저장은 012 `NotificationSettingsRepository.save`가 한다. 체중은 011 `WeightRecordRepository.addManual(input, ONBOARDING|GOAL_CHANGE)`로 저장하며 011이 프로필 현재 체중도 같은 트랜잭션에서 바꾼다. Health Connect 체중은 013 `HealthWeightReader`로 읽는다. 각 구현이 없을 때는 fake로 모든 시나리오를 검증한다.
-- 목표 값은 001 계약 1.1.0의 선택 필드(`Goal` RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)를 써서 spec대로 비워 둘 수 있게 한다.
+- P1 온보딩 완료는 DURATION·DISTANCE·RECORD 목표만 허용한다. 001의 WEIGHT 목표 필드는 후속 체중 목표 기능을 위해 유지하되, 달리기 스테이지 연결이 정해지기 전에는 WEIGHT로 온보딩을 완료하지 않는다.
 
 ## Technical Context
 

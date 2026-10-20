@@ -28,7 +28,7 @@ interface LadderRules {
     val ruleVersion: String
 }
 
-/** 한 칸 크기. DURATION·RECORD는 ms, DISTANCE·WEIGHT는 m다. */
+/** 한 칸 크기. DURATION·RECORD는 ms, DISTANCE는 m다. WEIGHT는 사다리 대상이 아니다. */
 data class GoalStep(
     val axis: Axis,
     val amount: Long,

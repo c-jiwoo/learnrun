@@ -147,7 +147,7 @@ feature/stage는 다른 feature 모듈을 참조하지 않는다. app 모듈 `Le
 | `STAGE_LOWER_SELECTION` | 현재 6, 5단계 유지 완료 → 현재 6 유지, 기록은 5단계 |
 | `STAGE_RECORD_PENDING` | 기록 줄이기 도전 종료, report 없음 → 판정 중, 선택 허용 |
 | `STAGE_LATE_OLD_LADDER_PASS` | 교체 뒤 이전 사다리 도전 통과 도착 → 새 사다리 변화 없음, promotionApplied=false |
-| `STAGE_WEIGHT_INTERVAL` | 체중 줄이기 주 3회 → 인터벌/유지/도전, 인터벌 완료 → 유지 1회 인정 |
+| `STAGE_INTERVAL_SELECTED` | 주 3회 중 첫 기록 유지를 인터벌로 선택 → 완료 시 유지 1회 인정; 다른 회차에 자동 배치 없음 |
 | `STAGE_MAX_DURATION` | 120분 도달 → 도전 불가, 최고 단계 안내 |
 | `STAGE_GOAL_CHANGE_MONDAY` | 시간 축 6단계(최근 통과 22분·3.1km) → 거리 축 변경 → 다음 월요일 7단계 3.1km |
 
