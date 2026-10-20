@@ -23,8 +23,9 @@ import org.springframework.test.web.servlet.MvcResult;
 /**
  * T050: 무효 사유 코드, 예약 상태 전이, 무효 측정 예약 검증(research R6·R9·R14).
  *
- * <p>상태 전이와 무효 측정 참조는 001 {@code FoundationTransitions}가 먼저 막아 001 코드({@code RESERVATION_TRANSITION},
- * {@code INVALID_MEASUREMENT})로 확인한다. 모르는 무효 사유 코드와 사용자당 대기·예약 두 개는 003 hook이 막는다.
+ * <p>상태 전이와 무효 측정 참조는 001 {@code FoundationTransitions}가 먼저 막아 001 코드({@code
+ * RESERVATION_TRANSITION}, {@code INVALID_MEASUREMENT})로 확인한다. 모르는 무효 사유 코드와 사용자당 대기·예약 두 개는 003
+ * hook이 막는다.
  */
 class ReassessmentValidationTest extends EmbeddedPostgresIntegrationTest {
   private static final String SYNC = "/api/v1/me/foundation:sync";
@@ -83,19 +84,20 @@ class ReassessmentValidationTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("RESERVED 예약을 다시 대기로 돌리면 422다")
-  void rejectsReservedBackToAwaiting() {
+  @DisplayName("취소된 교체 예약을 다시 RESERVED로 돌리면 422다")
+  void rejectsCancelledBackToReserved() {
     TestAccount account = createAccount();
     MeasurementResult m = reassessment(account);
-    LadderReservation pending = awaiting(m.id(), LadderBoundary.NEXT_STAGE_RUN);
+    LadderReservation reserved = reserved(awaiting(m.id(), LadderBoundary.NEXT_STAGE_RUN));
+    LadderReservation cancelled = reserved.withStatus(LadderReservationStatus.CANCELLED);
     MvcResult first =
         post(
             account,
             SYNC,
-            mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(reserved(pending))));
+            mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(cancelled)));
     assertEquals(200, first.getResponse().getStatus(), body(first));
 
-    MvcResult result = post(account, SYNC, mutation(1).withLadderReservations(List.of(pending)));
+    MvcResult result = post(account, SYNC, mutation(1).withLadderReservations(List.of(reserved)));
 
     assertRejected(result, "RESERVATION_TRANSITION");
   }
@@ -134,7 +136,9 @@ class ReassessmentValidationTest extends EmbeddedPostgresIntegrationTest {
         post(
             account,
             SYNC,
-            mutation(0).withMeasurements(List.of(a, b)).withLadderReservations(List.of(first, second)));
+            mutation(0)
+                .withMeasurements(List.of(a, b))
+                .withLadderReservations(List.of(first, second)));
 
     assertRejected(result, "RESERVATION_TRANSITION_INVALID");
   }

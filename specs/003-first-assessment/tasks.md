@@ -138,7 +138,7 @@ Epic: S15P31E104-96
 - [x] T057 [US3] `ReselectionNotice(onReselect)`와 ViewModel을 만든다. "목표가 바뀌어 예약한 새 사다리를 취소했어요. 바뀐 목표로 다시 골라요"와 "다시 고르기". 누르면 최근 취소된 재측정 예약으로 `repropose`를 부르고 `assessment/recommend/{reservationId}`로 보낸다(FR-020, AS8) (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/reselect/ReselectionNotice.kt, android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/reselect/ReselectionViewModel.kt)
 - [x] T058 [US3] `assessment/reassess` 진입을 만들고 001 설정 화면 "목표·달리기"의 "실력 재기"와 011 나의 기록 진입점을 `LearnRunNavHost.kt` route로 연결한다. 재측정 권유 알림은 만들지 않는다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/AssessmentNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
 - [x] T059 [US3] `LearnRunNavHost.kt`에서 004 `TodayRunPlan.reselectionRequired`가 true일 때 스테이지 홈 slot에 `ReselectionNotice`를 넣는다. 004 slot이 없으면 004에 요청하고 그 전까지 자리 표시로 둔다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
-- [ ] T060 [US3] 서버 `MeasurementValidationPolicy`에 `INVALID_REASON_MISMATCH`, `RESERVATION_TRANSITION_INVALID`, `INVALID_MEASUREMENT_RESERVATION` 검사를 더한다 (server/src/main/java/com/learnrun/assessment/MeasurementValidationPolicy.java)
+- [x] T060 [US3] 서버 `MeasurementValidationPolicy`에 `INVALID_REASON_MISMATCH`, `RESERVATION_TRANSITION_INVALID`, `INVALID_MEASUREMENT_RESERVATION` 검사를 더한다 (server/src/main/java/com/learnrun/assessment/MeasurementValidationPolicy.java)
 
 **Checkpoint**: 무효·재측정·재선택 안내 흐름이 004 fake와 함께 동작하고 선택 전 stage가 바뀌지 않는다
 
