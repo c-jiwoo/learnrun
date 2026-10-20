@@ -14,7 +14,4 @@ interface PreRunDraftDao {
 
     @Query("DELETE FROM prerun_drafts WHERE user_id = :userId")
     suspend fun delete(userId: String)
-
-    @Query("SELECT COUNT(*) FROM prerun_drafts")
-    suspend fun count(): Int
 }
