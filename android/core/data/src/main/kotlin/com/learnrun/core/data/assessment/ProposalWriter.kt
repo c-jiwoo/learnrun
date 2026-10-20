@@ -57,16 +57,25 @@ internal class ProposalWriter(
             MeasurementType.REASSESSMENT -> ReservationBoundary.NEXT_STAGE_RUN
         }
 
-    /** 바뀐 예약 행과(있으면) 새 측정 결과를 Room에 쓰고 foundation 변경 하나로 outbox에 넣는다. 바깥 트랜잭션 안에서 부른다. */
     suspend fun save(
         db: LearnRunDatabase,
         userId: Id,
         entityId: Id,
         rows: List<LadderReservation>,
         measurement: MeasurementResult? = null,
-    ) {
-        measurement?.let { db.stageDao().upsertMeasurements(listOf(it.toEntity())) }
-        db.stageDao().upsertReservations(rows.map { it.toEntity() })
-        outbox.foundation(db, userId, entityId, measurements = listOfNotNull(measurement), ladderReservations = rows)
-    }
+    ) = saveFoundationRows(db, outbox, userId, entityId, rows, measurement)
+}
+
+/** 바뀐 예약 행과(있으면) 새 측정 결과를 Room에 쓰고 foundation 변경 하나로 outbox에 넣는다. 바깥 트랜잭션 안에서 부른다. */
+internal suspend fun saveFoundationRows(
+    db: LearnRunDatabase,
+    outbox: OutboxWriter,
+    userId: Id,
+    entityId: Id,
+    rows: List<LadderReservation>,
+    measurement: MeasurementResult? = null,
+) {
+    measurement?.let { db.stageDao().upsertMeasurements(listOf(it.toEntity())) }
+    db.stageDao().upsertReservations(rows.map { it.toEntity() })
+    outbox.foundation(db, userId, entityId, measurements = listOfNotNull(measurement), ladderReservations = rows)
 }

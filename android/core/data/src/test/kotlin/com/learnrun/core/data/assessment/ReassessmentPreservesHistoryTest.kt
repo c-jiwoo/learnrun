@@ -60,7 +60,16 @@ class ReassessmentPreservesHistoryTest {
         account = TestAccount.open()
         val outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, ApplyReservedRuleEngine(SeededIdGenerator(9), rules))
-        repository = AssessmentRepositoryImpl(account.databases, outbox, clock, ids, stages, ProfileRepositoryImpl(account.databases, outbox, clock, ids), rules)
+        repository =
+            AssessmentRepositoryImpl(
+                account.databases,
+                outbox,
+                clock,
+                ids,
+                stages,
+                ProfileRepositoryImpl(account.databases, outbox, clock, ids),
+                rules,
+            )
     }
 
     @After
@@ -74,7 +83,11 @@ class ReassessmentPreservesHistoryTest {
             val first = repository.saveValid(firstRun.id, perceivedExertion = 3).getOrNull()!!
             repository.choose(first.id, LadderChoice.DEFAULT)
             // 004가 8단계까지 올려 둔 상태와 그동안의 스테이지 달리기.
-            val stage8 = stages.observe().first()!!.copy(currentStageNumber = 8, maintenanceGoal = Goal(Axis.DURATION, durationMs = 1_200_000))
+            val stage8 =
+                stages.observe().first()!!.copy(
+                    currentStageNumber = 8,
+                    maintenanceGoal = Goal(Axis.DURATION, durationMs = 1_200_000),
+                )
             account.db.stageDao().upsertStage(stage8.toEntity())
             val stageRun = RunFixtures.fullIntervalRun(RunFixtures.runId(7))
             account.db.runDao().upsertAggregate(stageRun.toAggregate())
@@ -94,11 +107,29 @@ class ReassessmentPreservesHistoryTest {
             val applied = stages.observeReservations().first().first { it.id == proposal.id }
             assertEquals(LadderReservationStatus.APPLIED, applied.status)
             assertEquals(9, applied.startStageNumber)
-            val history = account.db.stageDao().observeHistory(account.userId.toString()).first().map { it.toDomain() }
+            val history =
+                account.db
+                    .stageDao()
+                    .observeHistory(account.userId.toString())
+                    .first()
+                    .map { it.toDomain() }
             assertEquals(listOf(8 to 9), history.map { it.previousLastStageNumber to it.newStartStageNumber })
             // 이전 달리기와 측정 이력은 그대로다.
-            assertEquals(stageRun, account.db.runDao().getAggregate(stageRun.id.toString())!!.toDomain())
-            assertEquals(setOf(firstRun.id, reRun.id), repository.observeHistory().first().map { it.runId }.toSet())
+            assertEquals(
+                stageRun,
+                account.db
+                    .runDao()
+                    .getAggregate(stageRun.id.toString())!!
+                    .toDomain(),
+            )
+            assertEquals(
+                setOf(firstRun.id, reRun.id),
+                repository
+                    .observeHistory()
+                    .first()
+                    .map { it.runId }
+                    .toSet(),
+            )
         }
 }
 

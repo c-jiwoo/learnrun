@@ -98,7 +98,13 @@ class AssessmentRepositoryReassessTest {
             assertFalse(saved.valid)
             assertNull(saved.perceivedExertion)
             assertEquals("SHORT_DISTANCE", saved.invalidReason)
-            assertEquals(saved, account.db.stageDao().getMeasurementByRun(run.id.toString())!!.toDomain())
+            assertEquals(
+                saved,
+                account.db
+                    .stageDao()
+                    .getMeasurementByRun(run.id.toString())!!
+                    .toDomain(),
+            )
             assertEquals(emptyList<LadderReservation>(), stages.observeReservations().first())
             assertEquals(1, account.outbox().size - outboxBefore)
             assertNull(stages.observe().first())
@@ -125,7 +131,10 @@ class AssessmentRepositoryReassessTest {
             assertEquals(ReservationBoundary.NEXT_STAGE_RUN, proposal.boundary)
             assertEquals(
                 MeasurementType.REASSESSMENT,
-                account.db.stageDao().getMeasurement(proposal.measurementId.toString())!!.type,
+                account.db
+                    .stageDao()
+                    .getMeasurement(proposal.measurementId.toString())!!
+                    .type,
             )
 
             assertEquals(DomainResult.Success(Unit), repository.choose(proposal.id, LadderChoice.EASIER))
