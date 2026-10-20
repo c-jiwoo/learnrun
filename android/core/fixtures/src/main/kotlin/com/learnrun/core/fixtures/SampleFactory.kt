@@ -352,6 +352,7 @@ internal class SampleFactory(
         currentStage: Int = 3,
         weightKg: Double? = 68.0,
     ): StageSetup {
+        require(axis != Axis.WEIGHT) { "체중 목표로 달리기 스테이지 표본을 만들 수 없다" }
         val signupAt = at(lastMonday.minusDays(8), 21)
         val consents = signupConsents(signupAt)
         val profile = profile(axis, weightKg)

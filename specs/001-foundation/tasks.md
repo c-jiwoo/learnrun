@@ -150,6 +150,7 @@ Epic: S15P31E104-82
 - [x] T082 `GET /me/foundation`, `POST /me/foundation:sync`를 만든다: 목표 변경 예약, 스테이지 상태, 측정 결과, 사다리 예약·교체 이력의 전이 검증과 다른 spec이 붙일 저장 전 검증 hook 자리 (server/src/main/kotlin/com/learnrun/stage/FoundationSyncService.kt, server/src/main/kotlin/com/learnrun/stage/FoundationController.kt)
 - [x] T145 서버 공통 계층(오류 응답·Clock·redaction·도메인 이벤트·`FeedbackProvider` port·JWT 필터·SecurityConfig)을 Java로 옮긴다. 동작·응답 형식 그대로 (T070~T072·T077 변경) (server/src/main/java/com/learnrun/) (S15P31E104-104)
 - [x] T146 기반 상태 동기화(`MutationLedger`·`ChangeLogService`·동의 문구·`foundation:sync`)와 테스트 기반·계약 검증기·관련 테스트를 Java로 옮긴다. migration SQL 그대로 (T069·T078~T082 변경) (server/src/) (S15P31E104-104)
+- [x] T152 WEIGHT를 스테이지 축에서 제외하고 프로필 목표는 보존한다. Android·서버·OpenAPI 검증을 맞춘다 (T019·T082 변경) (S15P31E104-162)
 
 **Checkpoint**: 002~014는 `core/domain` 1.1.0 모델·port, `core/fixtures` 샘플, `fakeDebug` variant, `PhraseRegistry`·`checkCoachPhrases`, 서버 `foundation:sync`·`GET /consent-documents`·도메인 이벤트로 자기 기능을 개발할 수 있다(SC-005).
 
