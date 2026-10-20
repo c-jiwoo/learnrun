@@ -46,7 +46,7 @@ Epic: S15P31E104-134
 - [x] T008 [P] `VoiceGuidance`·`MetronomeRequests` 인터페이스와 `GuidanceRequest`·`GuidanceTicket`·`GuidanceResult`(Spoken·Skipped 사유 8종)·`MetronomeOutcome`·`MetronomeState` 정의 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/VoiceGuidance.kt)
 - [x] T009 [P] 재생 스트림 `TRACK_400M_5LAPS`, `TUNNEL_60S`, `SIGNAL_WAIT_30S`, `WEST_WIND_6MPS`, `SPRINT_THEN_EASY`, `SWAY_1MIN`, `CADENCE_LOW_40PCT`, `HILL_5PCT_1KM`, 6시간 생성 스트림 `LONG_RUN_6H`와 fake clock을 주는 `TrackReplaySource` 작성 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/tracking/TrackReplaySource.kt)
 - [x] T010 [P] 003·007·008 독립 검증용 `FakeRunEngine`: `RunSessionReader`·`VoiceGuidance`·`MetronomeRequests` fake, 1초 tick과 `wakeAtMovingMs` 예약 tick, 일시정지 중 이동 시간 정지, `liveGap`·`policyTag`가 채워진 1Hz `RunSample`을 fake clock으로 재현 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/tracking/FakeRunEngine.kt)
-- [ ] T011 Room 엔티티 `RunSessionEntity`(`run_sessions`, 로컬 전용)와 `RunSessionDao` 작성. 구간은 001 1.1.0 `run_segments` 표에 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/tracking/RunSessionDao.kt)
+- [x] T011 Room 엔티티 `RunSessionEntity`(`run_sessions`, 로컬 전용)와 `RunSessionDao` 작성. 구간은 001 1.1.0 `run_segments` 표에 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/tracking/RunSessionDao.kt)
 - [ ] T012 001 Room database에 `run_sessions` 엔티티 등록과 migration 추가, 진행 중 세션 1개 제약 확인 (android/core/data/src/main/kotlin/com/learnrun/core/data/db/)
 - [ ] T013 [P] 중간 저장 테스트: 추가분만 쓰는지, seq 중복 없음, 한 트랜잭션 실패 시 전부 롤백, 1회 쓰기 p95 50ms 이하 (android/core/data/src/test/kotlin/com/learnrun/core/data/tracking/RunCheckpointWriterTest.kt)
 - [ ] T014 `RunCheckpointWriter`: 지난 저장 뒤 추가된 경로 점·케이던스·심박·일시정지·구간·음성 로그와 `run_sessions` 상태를 `RunRepository.appendTracking`과 한 Room 트랜잭션으로 저장 (android/core/data/src/main/kotlin/com/learnrun/core/data/tracking/RunCheckpointWriter.kt)
@@ -260,6 +260,12 @@ Epic: S15P31E104-134
 - **001 (2026-10-20 clarify 후속)**: 일시정지 방치 자동 종료(FR-032)에 맞는 `TrackingEndReason`이 없다. 001에 `PAUSE_TIMEOUT` 추가를 요청하고, 그 전까지 기록에는 `USER`로 남긴다(T075).
 - **009 (2026-10-20 clarify 후속)**: 목표 달성 뒤 계속 달린 기록은 `goalCompletedAt`까지만 통과를 판정한다(006 FR-025). 009 FR-003의 판정 구간을 이 값에 맞춘다.
 - **007·008 (2026-10-20 clarify 후속)**: 006은 007 전환·008 안내를 자기 7초·재확인 기준으로 버리지 않고 요청에 담긴 `expiresAfterMs`만 따른다. 008 계약(신호 판정 뒤 10초)은 바뀌지 않는다.
+
+- **001 (2026-10-20 구현 중 발견) 빌드 규칙**: 루트 `build.gradle.kts`가 feature 모듈의 `core:data` 의존을 막는다. 그래서 006은 T002의 `core:data` 의존 대신 `core:domain/tracking`의 port(`RunSessionStore` 등)로 저장·위치를 받고, `core:data`가 구현해 Hilt로 넘긴다(T014·T034·T040).
+- **001 (2026-10-20 구현 중 발견) 중간 저장 성능**: 001 `RunRepositoryImpl.appendTracking`은 저장할 때마다 경로 점·케이던스 등 하위 표를 모두 지우고 다시 넣고, tracking outbox 행을 새로 쓴다. in-memory DB에서도 30분 이후 1회 저장 p95가 50~85ms라 T013의 50ms와 T082(6시간)를 맞추지 못한다. 001에 진행 중 run의 증분 추가(새 seq만 insert)와 진행 중 tracking outbox 생략을 요청한다. 그 전까지 T013 성능 단언은 `@Ignore`로 둔다.
+- **001 (2026-10-20 구현 중 발견) Room 버전**: 006이 `run_sessions`를 더하며 `LearnRunDatabase` version을 2(auto migration 1→2)로 올렸다. 다른 spec이 표를 더하면 3부터 쓴다.
+- **001·007 (2026-10-20 구현 중 발견) 시작 보충값**: 001 `TrackingPatch`에 `intervalSummary`가 없어 `RecordSupplement`는 계획 `intervals`만 담는다. 007이 시작 때 구성 정보를 같이 남기려면 001 patch 필드가 필요하다.
+- **001 (2026-10-20 구현 중 발견) 타입 재사용**: T005의 `PauseKind`·`TrackSegmentKind`·`TrackingEndReason`은 001 계약 1.1.0에 이미 있어(`core/domain/model/run`) 006이 새로 만들지 않고 그대로 쓴다.
 
 ### Story 안 순서
 
