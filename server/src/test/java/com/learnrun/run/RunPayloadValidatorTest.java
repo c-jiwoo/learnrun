@@ -1,0 +1,539 @@
+package com.learnrun.run;
+
+import static com.learnrun.run.RunSamples.dropFields;
+import static com.learnrun.run.RunSamples.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.learnrun.shared.error.ConflictException;
+import com.learnrun.shared.error.ValidationException;
+import com.learnrun.shared.event.RunSection;
+import com.learnrun.stage.RunKind;
+import com.learnrun.support.TestObjectMapper;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.RecordComponent;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/** T108: 1.1.0 run payload 형식·불변 규칙. DB 없이 validator만 본다. */
+class RunPayloadValidatorTest {
+  private final ObjectMapper mapper = TestObjectMapper.INSTANCE.getInstance();
+  private final RunPayloadValidator validator = new RunPayloadValidator(mapper);
+
+  @Test
+  @DisplayName("segments 시각 역전은 400이다")
+  void reversedSegmentIsRejected() {
+    TrackSegment reversed = RunSamples.segment(0, TrackSegmentKind.SIGNAL_LOST, 300, 200L);
+
+    ValidationException e =
+        rejected(RunSection.TRACKING, RunSamples.tracking().withSegments(List.of(reversed)));
+
+    assertViolation(e, "segments[0]");
+  }
+
+  @Test
+  @DisplayName("같은 kind segment가 겹치면 400이고 다른 kind끼리는 겹쳐도 된다")
+  void overlappingSegmentsOfSameKindAreRejected() {
+    List<TrackSegment> overlap =
+        List.of(
+            RunSamples.segment(0, TrackSegmentKind.SIGNAL_LOST, 100, 200L),
+            RunSamples.segment(1, TrackSegmentKind.SIGNAL_LOST, 150, 250L));
+    assertViolation(
+        rejected(RunSection.TRACKING, RunSamples.tracking().withSegments(overlap)), "overlap");
+
+    List<TrackSegment> mixed =
+        List.of(
+            RunSamples.segment(0, TrackSegmentKind.SIGNAL_LOST, 100, 200L),
+            RunSamples.segment(1, TrackSegmentKind.HEADWIND, 150, 250L));
+    RunPayload parsed = accepted(RunSection.TRACKING, RunSamples.tracking().withSegments(mixed));
+    assertEquals(2, ((TrackingPayload) parsed).value().segments().size());
+  }
+
+  @Test
+  @DisplayName("segment seq 중복은 400이다")
+  void duplicateSegmentSeqIsRejected() {
+    List<TrackSegment> dup =
+        List.of(
+            RunSamples.segment(0, TrackSegmentKind.SIGNAL_LOST, 100, 200L),
+            RunSamples.segment(0, TrackSegmentKind.APP_GAP, 300, 400L));
+    assertViolation(rejected(RunSection.TRACKING, RunSamples.tracking().withSegments(dup)), "seq");
+  }
+
+  @Test
+  @DisplayName("종료된 run에 열린 segment가 있으면 400이고 진행 중 run에서는 받는다")
+  void openSegmentOnlyWhileRunning() {
+    List<TrackSegment> open =
+        List.of(RunSamples.segment(0, TrackSegmentKind.SIGNAL_LOST, 100, null));
+
+    assertViolation(
+        rejected(RunSection.TRACKING, RunSamples.tracking().withSegments(open)),
+        "segments[0].endedAt");
+    accepted(RunSection.TRACKING, RunSamples.tracking(null, null).withSegments(open));
+  }
+
+  @Test
+  @DisplayName("NaN과 시각 역전, 표본 seq 중복, 이동 시간 초과는 400이다")
+  void invalidNumbersAndOrderAreRejected() {
+    Tracking base = RunSamples.tracking();
+    assertViolation(
+        rejected(RunSection.TRACKING, base.withDistanceMeters(Double.NaN)), "distanceMeters");
+    assertViolation(
+        rejected(RunSection.TRACKING, base.withMovingMs(base.elapsedMs() + 1)), "movingMs");
+    List<RoutePoint> dupPoints = base.routePoints().stream().map(it -> it.withSeq(0)).toList();
+    assertViolation(rejected(RunSection.TRACKING, base.withRoutePoints(dupPoints)), "routePoints");
+    List<RoutePoint> reversedPoints =
+        List.of(
+            base.routePoints().get(0).withAt(base.routePoints().get(1).at().plusSeconds(1)),
+            base.routePoints().get(1));
+    assertViolation(
+        rejected(RunSection.TRACKING, base.withRoutePoints(reversedPoints)), "routePoints");
+    List<Pause> reversedPause =
+        List.of(
+            new Pause(
+                RunSamples.STARTED_AT.plusSeconds(20),
+                RunSamples.STARTED_AT.plusSeconds(10),
+                PauseKind.MANUAL));
+    assertViolation(rejected(RunSection.TRACKING, base.withPauses(reversedPause)), "pauses[0]");
+  }
+
+  @Test
+  @DisplayName("종료된 run의 열린 pause는 endedAt으로 닫는다")
+  void openPauseIsClosedAtEnd() {
+    List<Pause> open =
+        List.of(new Pause(RunSamples.STARTED_AT.plusSeconds(20), null, PauseKind.MANUAL));
+
+    TrackingPayload parsed =
+        (TrackingPayload) accepted(RunSection.TRACKING, RunSamples.tracking().withPauses(open));
+
+    assertEquals(RunSamples.ENDED_AT, parsed.value().pauses().get(0).endedAt());
+  }
+
+  @Test
+  @DisplayName("splitPaceCv는 0부터 1까지다")
+  void splitPaceCvIsRatio() {
+    assertViolation(
+        rejected(RunSection.REPORT, RunSamples.report().withSplitPaceCv(1.2)), "splitPaceCv");
+    assertViolation(
+        rejected(RunSection.REPORT, RunSamples.report().withSplitPaceCv(-0.1)), "splitPaceCv");
+    accepted(RunSection.REPORT, RunSamples.report().withSplitPaceCv(0.0));
+    accepted(RunSection.REPORT, RunSamples.report().withSplitPaceCv(1.0));
+    accepted(RunSection.REPORT, RunSamples.report().withSplitPaceCv(null));
+  }
+
+  @Test
+  @DisplayName("trackingEndReason과 excludedReason은 고정 코드만 받는다")
+  void reasonCodesAreFixed() {
+    ObjectNode badEnd = node(mapper, RunSamples.tracking()).put("trackingEndReason", "CRASHED");
+    assertViolation(rejectedNode(RunSection.TRACKING, badEnd), "trackingEndReason");
+
+    Interval interval =
+        new Interval(
+            0,
+            IntervalKind.FAST,
+            60_000,
+            RunSamples.PACE,
+            null,
+            null,
+            false,
+            null,
+            RunSamples.STARTED_AT,
+            RunSamples.STARTED_AT.plusSeconds(60),
+            60_000L,
+            380.0,
+            0.7,
+            null,
+            true,
+            IntervalExcludedReason.SIGNAL_LOST);
+    accepted(RunSection.TRACKING, RunSamples.tracking().withIntervals(List.of(interval)));
+
+    ObjectNode badReason = node(mapper, RunSamples.tracking().withIntervals(List.of(interval)));
+    ((ObjectNode) badReason.get("intervals").get(0)).put("excludedReason", "RAIN");
+    assertViolation(rejectedNode(RunSection.TRACKING, badReason), "intervals[0].excludedReason");
+
+    Interval notExcluded = interval.withExcluded(false);
+    assertViolation(
+        rejected(RunSection.TRACKING, RunSamples.tracking().withIntervals(List.of(notExcluded))),
+        "excludedReason");
+  }
+
+  @Test
+  @DisplayName("completed와 goalCompletedAt은 확정 뒤 바꿀 수 없다")
+  void completedIsImmutable() {
+    Tracking before = RunSamples.tracking(RunSamples.ENDED_AT, true);
+
+    ConflictException flipped =
+        assertThrows(
+            ConflictException.class,
+            () -> validator.checkTrackingChange(before, before.withCompleted(false), Set.of()));
+    assertEquals("COMPLETED_IMMUTABLE", flipped.getDetails().get("reason"));
+    assertNotNull(before.goalCompletedAt());
+    ConflictException moved =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(
+                    before,
+                    before.withGoalCompletedAt(before.goalCompletedAt().plusSeconds(1)),
+                    Set.of()));
+    assertEquals("COMPLETED_IMMUTABLE", moved.getDetails().get("reason"));
+
+    // 아직 null이면 채울 수 있다(진행 중 run).
+    Tracking running = RunSamples.tracking(null, null);
+    assertInstanceOf(
+        TrackingChange.Replaced.class,
+        validator.checkTrackingChange(running, running.withCompleted(true), Set.of()));
+  }
+
+  @Test
+  @DisplayName("종료된 run의 tracking은 보충 묶음 하나만 한 번 바꿀 수 있다")
+  void endedTrackingAcceptsOneSupplementGroupOnce() {
+    Tracking before = RunSamples.tracking();
+    Tracking gap = before.withGapSplits(List.of(RunSamples.split(0, 350_000)));
+    Tracking fatigue =
+        before
+            .withFatigueSignals(List.of(RunSamples.fatigueSignal()))
+            .withFatigueEvaluation(RunSamples.fatigueEvaluation());
+
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.GAP),
+        validator.checkTrackingChange(before, gap, Set.of()));
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.FATIGUE),
+        validator.checkTrackingChange(before, fatigue, Set.of()));
+    assertEquals(
+        TrackingChange.UNCHANGED, validator.checkTrackingChange(before, copy(before), Set.of()));
+
+    ConflictException again =
+        assertThrows(
+            ConflictException.class,
+            () -> validator.checkTrackingChange(before, gap, Set.of(SupplementGroup.GAP)));
+    assertEquals("SUPPLEMENT_ALREADY_APPLIED", again.getDetails().get("reason"));
+    ConflictException outside =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(before, before.withDistanceMeters(5100.0), Set.of()));
+    assertEquals("TRACKING_FINALIZED", outside.getDetails().get("reason"));
+    ConflictException mixed =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(
+                    before, gap.withFatigueSignals(fatigue.fatigueSignals()), Set.of()));
+    assertEquals("TRACKING_FINALIZED", mixed.getDetails().get("reason"));
+  }
+
+  @Test
+  @DisplayName("1_0_0 painArea만 있는 체크인은 한 항목짜리 painAreas로 읽는다")
+  void legacyPainAreaBecomesPainAreas() {
+    ObjectNode payload = dropFields(node(mapper, RunSamples.start()), "autoPause");
+    ((ObjectNode) payload.get("checkIn")).put("painArea", "KNEE").remove("painAreas");
+
+    StartPayload parsed = (StartPayload) accepted(RunSection.START, payload, "1.0.0");
+
+    assertNotNull(parsed.value().checkIn());
+    assertEquals(List.of("KNEE"), parsed.value().checkIn().painAreas());
+    assertNull(parsed.value().autoPause());
+    Set<String> missing = new HashSet<>(RunPayloadValidator.START_1_1_0);
+    missing.removeAll(parsed.present());
+    assertEquals(Set.of("autoPause"), missing);
+  }
+
+  @Test
+  @DisplayName("1_0_0 tracking·report는 1_1_0 필드 없이 받고 null·빈 목록으로 읽는다")
+  void legacyTrackingAndReportReadAsEmpty() {
+    ObjectNode tracking =
+        dropFields(node(mapper, RunSamples.tracking()), RunSamples.TRACKING_1_1_0);
+    ObjectNode report =
+        dropFields(node(mapper, RunSamples.report()), RunSamples.REPORT_1_1_0)
+            .put("splitPaceVariationSecPerKm", 12.5);
+
+    Tracking t = ((TrackingPayload) accepted(RunSection.TRACKING, tracking, "1.0.0")).value();
+    Report r = ((ReportPayload) accepted(RunSection.REPORT, report, "1.0.0")).value();
+
+    assertTrue(t.segments().isEmpty());
+    assertNull(t.completed());
+    assertNull(t.fatigueEvaluation());
+    assertNull(r.splitPaceCv());
+    assertEquals(12.5, r.splitPaceVariationSecPerKm());
+  }
+
+  @Test
+  @DisplayName("Key Entities에 없는 필드와 required 필드 누락은 400이고 경로를 알려 준다")
+  void unknownAndMissingFieldsAreRejectedWithPath() {
+    ObjectNode extra = node(mapper, RunSamples.tracking()).put("stars", 3);
+    assertViolation(rejectedNode(RunSection.TRACKING, extra), "stars");
+
+    ObjectNode nestedExtra = node(mapper, RunSamples.tracking());
+    ((ObjectNode) nestedExtra.get("routePoints").get(0)).put("speed", 3.0);
+    assertViolation(rejectedNode(RunSection.TRACKING, nestedExtra), "routePoints[0].speed");
+
+    // endedAt은 null을 허용하지만 키는 있어야 한다.
+    ObjectNode missing = dropFields(node(mapper, RunSamples.tracking()), "endedAt");
+    assertViolation(rejectedNode(RunSection.TRACKING, missing), "endedAt");
+    ObjectNode missingNested = node(mapper, RunSamples.tracking());
+    ((ObjectNode) missingNested.get("routePoints").get(1)).remove("altitudeMeters");
+    assertViolation(
+        rejectedNode(RunSection.TRACKING, missingNested), "routePoints[1].altitudeMeters");
+  }
+
+  @Test
+  @DisplayName("시작 조건은 시간대 날짜·소속 주·RECORD 목표 거리·도전 목표를 맞춰야 한다")
+  void startMustMatchZoneWeekAndGoals() {
+    RunStart start = RunSamples.start();
+    assertViolation(
+        rejected(RunSection.START, start.withLocalDate(start.localDate().minusDays(1))),
+        "localDate");
+    assertViolation(
+        rejected(RunSection.START, start.withBelongingWeek(start.belongingWeek().plusDays(7))),
+        "belongingWeek");
+    assertViolation(
+        rejected(RunSection.START, start.withTargetDistanceMeters(null)), "targetDistanceMeters");
+    assertViolation(
+        rejected(RunSection.START, RunSamples.start(RunKind.CHALLENGE).withChallengeGoal(null)),
+        "challengeGoal");
+    assertViolation(
+        rejected(RunSection.START, start.withWeightKg(Double.POSITIVE_INFINITY)), "weightKg");
+  }
+
+  @Test
+  @DisplayName("intervalSummary·fatigueEvaluation·improvement·elevationProfile 형식을 본다")
+  void checksSummaryEvaluationImprovementAndElevation() {
+    FatigueEvaluation badEvaluation =
+        RunSamples.fatigueEvaluation().withEvaluated(false).withNotEvaluatedReason(null);
+    assertViolation(
+        rejected(RunSection.TRACKING, RunSamples.tracking().withFatigueEvaluation(badEvaluation)),
+        "notEvaluatedReason");
+
+    IntervalSummary summary =
+        new IntervalSummary(
+            IntervalVariant.DEFAULT,
+            IntervalSource.PLACEMENT,
+            RunSamples.PACE,
+            null,
+            null,
+            6,
+            6,
+            false,
+            1.4,
+            null,
+            true,
+            false,
+            0,
+            List.of(),
+            null,
+            "007-1");
+    ValidationException e =
+        rejected(RunSection.TRACKING, RunSamples.tracking().withIntervalSummary(summary));
+    assertViolation(e, "fastAverageRatio");
+    // tracking.completed=true인데 요약은 false
+    assertViolation(e, "intervalSummary.completed");
+
+    Report badImprovement =
+        RunSamples.report()
+            .withImprovement(new Improvement(ImprovementKind.FAST, "k", Map.of("x", Double.NaN)));
+    assertViolation(rejected(RunSection.REPORT, badImprovement), "improvement.numbers");
+    ElevationProfile tooMany =
+        new ElevationProfile(
+            "copernicus-glo30",
+            IntStream.rangeClosed(0, 4000)
+                .mapToObj(it -> new ElevationPoint(it * 10.0, 30.0))
+                .toList(),
+            RunSamples.ENDED_AT);
+    assertViolation(
+        rejected(RunSection.REPORT, RunSamples.report().withElevationProfile(tooMany)),
+        "elevationProfile.points");
+  }
+
+  @Test
+  @DisplayName("판정은 PENDING만 finalizedAt이 null이고 확정 뒤 덮어쓸 수 없다")
+  void judgementFinalizedRules() {
+    Judgement pendingWithTime =
+        RunSamples.judgement(JudgementStatus.PENDING).withFinalizedAt(RunSamples.ENDED_AT);
+    assertViolation(rejected(RunSection.JUDGEMENT, pendingWithTime), "finalizedAt");
+
+    Judgement passed = RunSamples.judgement(JudgementStatus.PASSED);
+    ConflictException overwrite =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkJudgementChange(
+                    RunKind.MAINTENANCE, passed, RunSamples.judgement(JudgementStatus.FAILED)));
+    assertEquals("JUDGEMENT_FINALIZED", overwrite.getDetails().get("reason"));
+  }
+
+  @Test
+  @DisplayName("배치는 지원하는 contractVersion과 1~100개 항목만 받는다")
+  void batchVersionAndSize() {
+    RunMutation item =
+        new RunMutation(
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            RunSection.JUDGEMENT,
+            0,
+            node(mapper, RunSamples.judgement()));
+    assertThrows(
+        ValidationException.class, () -> validator.validate(new RunBatch("2.0.0", List.of(item))));
+    assertThrows(
+        ValidationException.class, () -> validator.validate(new RunBatch("1.1.0", List.of())));
+    assertThrows(
+        ValidationException.class,
+        () ->
+            validator.validate(
+                new RunBatch(
+                    "1.1.0",
+                    IntStream.range(0, 101)
+                        .mapToObj(i -> item.withMutationId(UUID.randomUUID()))
+                        .toList())));
+    assertEquals(1, validator.validate(new RunBatch("1.0.0", List.of(item))).size());
+  }
+
+  @Test
+  @DisplayName("목록 안 null 원소는 경로를 붙여 400이다")
+  void nullListElementsAreRejectedWithPath() {
+    ObjectNode pauses = node(mapper, RunSamples.tracking());
+    pauses.putArray("pauses").addNull();
+    assertViolation(rejectedNode(RunSection.TRACKING, pauses), "pauses[0] must not be null");
+
+    ObjectNode routePoints = node(mapper, RunSamples.tracking());
+    ((ArrayNode) routePoints.get("routePoints")).addNull();
+    assertViolation(
+        rejectedNode(RunSection.TRACKING, routePoints), "routePoints[2] must not be null");
+
+    ObjectNode painAreas = node(mapper, RunSamples.start());
+    ((ObjectNode) painAreas.get("checkIn")).putArray("painAreas").addNull();
+    assertViolation(
+        rejectedNode(RunSection.START, painAreas), "checkIn.painAreas[0] must not be null");
+  }
+
+  @Test
+  @DisplayName("Map 안 null 값은 경로를 붙여 400이다")
+  void nullMapValuesAreRejectedWithPath() {
+    ObjectNode evidence =
+        node(mapper, RunSamples.tracking().withFatigueSignals(List.of(RunSamples.fatigueSignal())));
+    ((ObjectNode) evidence.get("fatigueSignals").get(0)).putObject("evidence").putNull("x");
+    assertViolation(
+        rejectedNode(RunSection.TRACKING, evidence),
+        "fatigueSignals[0].evidence.x must not be null");
+
+    ObjectNode numbers = node(mapper, RunSamples.report());
+    ((ObjectNode) numbers.get("improvement")).putObject("numbers").putNull("x");
+    assertViolation(
+        rejectedNode(RunSection.REPORT, numbers), "improvement.numbers.x must not be null");
+  }
+
+  @Test
+  @DisplayName("선택 필드 목록은 record 구성 요소이고 keepStored가 1_1_0 필드를 모두 지킨다")
+  void optionalFieldsMatchRecordsAndKeepStored() throws Exception {
+    Field field = RunPayloadValidator.class.getDeclaredField("OPTIONAL_FIELDS");
+    field.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    Map<Class<?>, Set<String>> optional = (Map<Class<?>, Set<String>>) field.get(null);
+    optional.forEach(
+        (type, names) ->
+            assertTrue(
+                componentNames(type).containsAll(names),
+                type.getSimpleName() + "에 없는 선택 필드: " + names));
+    assertEquals(Set.of(RunSamples.TRACKING_1_1_0), RunPayloadValidator.TRACKING_1_1_0);
+    assertEquals(Set.of(RunSamples.REPORT_1_1_0), RunPayloadValidator.REPORT_1_1_0);
+
+    // 1.1.0 필드가 빠진 재전송은 저장된 값을 지키고 나머지는 새 값을 쓴다.
+    Tracking storedTracking =
+        RunSamples.tracking()
+            .withSegments(List.of(RunSamples.segment(0, TrackSegmentKind.HEADWIND, 0, 60L)))
+            .withFatigueEvaluation(RunSamples.fatigueEvaluation());
+    ObjectNode legacyTracking =
+        dropFields(node(mapper, RunSamples.tracking()), RunSamples.TRACKING_1_1_0)
+            .put("distanceMeters", 5100.0);
+    TrackingPayload trackingPayload =
+        (TrackingPayload) accepted(RunSection.TRACKING, legacyTracking, "1.0.0");
+    assertKeptOnlyOptional(
+        RunPayloadValidator.TRACKING_1_1_0,
+        storedTracking,
+        trackingPayload.value(),
+        RunSyncService.keepStored(trackingPayload, storedTracking));
+
+    Report storedReport = RunSamples.report(true, 0.04, GapSource.DEM);
+    ObjectNode legacyReport =
+        dropFields(node(mapper, RunSamples.report()), RunSamples.REPORT_1_1_0)
+            .put("perceivedExertion", 4);
+    ReportPayload reportPayload =
+        (ReportPayload) accepted(RunSection.REPORT, legacyReport, "1.0.0");
+    assertKeptOnlyOptional(
+        RunPayloadValidator.REPORT_1_1_0,
+        storedReport,
+        reportPayload.value(),
+        RunSyncService.keepStored(reportPayload, storedReport));
+  }
+
+  private static Set<String> componentNames(Class<?> type) {
+    Set<String> names = new HashSet<>();
+    for (RecordComponent c : type.getRecordComponents()) names.add(c.getName());
+    return names;
+  }
+
+  private static void assertKeptOnlyOptional(
+      Set<String> optional, Record stored, Record sent, Record merged) throws Exception {
+    for (RecordComponent c : stored.getClass().getRecordComponents()) {
+      Method accessor = c.getAccessor();
+      Object expected =
+          optional.contains(c.getName()) ? accessor.invoke(stored) : accessor.invoke(sent);
+      assertEquals(expected, accessor.invoke(merged), c.getName());
+    }
+  }
+
+  // Kotlin data class의 copy()처럼 같은 값의 새 인스턴스를 만든다.
+  private static Tracking copy(Tracking t) {
+    return t.withSegments(List.copyOf(t.segments()));
+  }
+
+  private RunPayload accepted(RunSection section, Object payload) {
+    return accepted(section, payload, "1.1.0");
+  }
+
+  private RunPayload accepted(RunSection section, Object payload, String version) {
+    ObjectNode node = payload instanceof ObjectNode o ? o : node(mapper, payload);
+    List<ParsedMutation> parsed =
+        validator.validate(
+            new RunBatch(
+                version,
+                List.of(new RunMutation(UUID.randomUUID(), UUID.randomUUID(), section, 0, node))));
+    assertEquals(1, parsed.size());
+    return parsed.get(0).payload();
+  }
+
+  private ValidationException rejected(RunSection section, Object payload) {
+    return rejectedNode(section, node(mapper, payload));
+  }
+
+  private ValidationException rejectedNode(RunSection section, ObjectNode payload) {
+    return assertThrows(
+        ValidationException.class,
+        () ->
+            validator.validate(
+                new RunBatch(
+                    "1.1.0",
+                    List.of(
+                        new RunMutation(
+                            UUID.randomUUID(), UUID.randomUUID(), section, 0, payload)))));
+  }
+
+  private static void assertViolation(ValidationException e, String fragment) {
+    String text = String.join(" ", e.getDetails().values().stream().map(String::valueOf).toList());
+    assertTrue(text.contains(fragment), "'" + fragment + "' 위반이 없다: " + text);
+  }
+}
