@@ -7,6 +7,7 @@ import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.PressureAltitude
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.StepReading
+import com.learnrun.core.domain.tracking.WatchLiveSample
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -30,6 +31,7 @@ class RunEngineRunner(
     private val dispatcher: CoroutineDispatcher,
     private val pressure: Flow<PressureAltitude> = emptyFlow(),
     private val steps: Flow<StepReading> = emptyFlow(),
+    private val watch: Flow<WatchLiveSample> = emptyFlow(),
 ) {
     private var job: Job? = null
 
@@ -39,7 +41,8 @@ class RunEngineRunner(
                 launch { locations.fixes().collect { engine.onLocation(it) } }
                 launch { locations.availability().collect { engine.onAvailability(it) } }
                 launch { pressure.collect { engine.onPressure(it) } }
-                launch { steps.collect { engine.onSteps(it.totalSteps) } }
+                launch { steps.collect { engine.onSteps(it) } }
+                launch { watch.collect { engine.onWatch(it) } }
                 launch { fatigueSignals.collect { engine.onFatigueSignal(it) } }
                 var retry = 0
                 while (isActive && !engine.finished) {

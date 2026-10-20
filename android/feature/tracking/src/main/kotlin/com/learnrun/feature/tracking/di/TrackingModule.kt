@@ -14,6 +14,7 @@ import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.StageRunPolicy
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
+import com.learnrun.core.domain.tracking.WatchLiveData
 import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
@@ -137,6 +138,10 @@ abstract class TrackingBindings {
     @BindsOptionalOf
     @FatigueSignals
     abstract fun fatigueSignalFlow(): SharedFlow<FatigueSignal>
+
+    // 013이 WatchLiveData를 provide하면 휴대폰+워치 달리기의 케이던스·심박을 받는다.
+    @BindsOptionalOf
+    abstract fun watchLiveData(): WatchLiveData
 }
 
 /** Hilt map의 이름 key를 정책 종류로 찾는다. */

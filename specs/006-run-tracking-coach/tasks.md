@@ -121,9 +121,9 @@ Epic: S15P31E104-134
 
 - [x] T052 [P] [US2] `CadenceCalculator`: SPM 계산, 120 미만·220 초과 시간 30% 이상이면 무효 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/CadenceCalculator.kt)
 - [x] T053 [P] [US2] `StepCounterSource`: `TYPE_STEP_COUNTER`를 `maxReportLatencyUs=0`으로 등록, 시작 값 기준점(`stepCounterBase`), 권한·센서 없음 상태 노출 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/source/StepCounterSource.kt)
-- [ ] T054 [US2] 엔진에 케이던스·심박 입력 연결: 모드별 출처 고정(`PHONE`/`WATCH`), 013 `WatchLiveDataSource` Flow로 워치 케이던스·심박(최근 5초) 수신, 끊김 구간 비움. 013 구현 전에는 fake Flow로 검증 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
-- [ ] T055 [US2] 케이던스 미기록 안내(FR-014, 001 스토리 2 시나리오 5): 휴대폰만인데 동작·피트니스 권한이 없거나 걸음 센서가 없으면 시작 때 `cadence.unavailable`을 한 번 요청하고 화면에 한 번 표시, `warnings.noCadence`로 중복 방지 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
-- [ ] T056 [US2] 종료 때 `cadenceValid`·`stepCount`·`cadenceSamples`·`heartRateSamples(WATCH_LIVE)` 저장. 001 계약 1.1.0의 `cadenceValid` 필드 필요 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
+- [x] T054 [US2] 엔진에 케이던스·심박 입력 연결: 모드별 출처 고정(`PHONE`/`WATCH`), 013 `WatchLiveDataSource` Flow로 워치 케이던스·심박(최근 5초) 수신, 끊김 구간 비움. 013 구현 전에는 fake Flow로 검증 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
+- [x] T055 [US2] 케이던스 미기록 안내(FR-014, 001 스토리 2 시나리오 5): 휴대폰만인데 동작·피트니스 권한이 없거나 걸음 센서가 없으면 시작 때 `cadence.unavailable`을 한 번 요청하고 화면에 한 번 표시, `warnings.noCadence`로 중복 방지 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
+- [x] T056 [US2] 종료 때 `cadenceValid`·`stepCount`·`cadenceSamples`·`heartRateSamples(WATCH_LIVE)` 저장. 001 계약 1.1.0의 `cadenceValid` 필드 필요 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
 - [ ] T057 [US2] 달리기 화면에 현재 케이던스와 휴대폰+워치일 때 심박 표시, 케이던스 없음 상태 표시 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt)
 
 **Checkpoint**: 케이던스 시계열과 무효 표시가 기록돼 008·메트로놈 입력이 준비된다.

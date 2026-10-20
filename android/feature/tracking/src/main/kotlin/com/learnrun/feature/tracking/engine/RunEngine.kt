@@ -41,10 +41,12 @@ import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.RunSessionStore
 import com.learnrun.core.domain.tracking.SplitCalculator
+import com.learnrun.core.domain.tracking.StepReading
 import com.learnrun.core.domain.tracking.TrackingCue
 import com.learnrun.core.domain.tracking.TrackingPhrases
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
+import com.learnrun.core.domain.tracking.WatchLiveSample
 import com.learnrun.core.domain.tracking.gap.AltitudeSmoother
 import com.learnrun.core.domain.tracking.gap.GapPoint
 import com.learnrun.core.domain.tracking.gap.LiveGapWindow
@@ -72,6 +74,10 @@ class RunEngine(
     private val holder: ActiveRunSessionHolder,
     // 종료 확정 전에 큐에 남은 안내(위치 잃음 등)가 재생을 시작할 때까지 기다린다. 그래야 그 발화가 로그에 남는다.
     private val awaitVoiceStarted: suspend () -> Unit = {},
+    // 휴대폰 걸음 센서가 있고 동작·피트니스 권한이 있으면 true(FR-014).
+    phoneCadenceAvailable: Boolean = false,
+    // 한국어 TTS를 쓸 수 없으면 true. 화면에 한 번 알린다.
+    private val voiceUnavailable: () -> Boolean = { false },
 ) {
     private var session = session
     private var state = session.state
@@ -94,6 +100,7 @@ class RunEngine(
     private val tracker = ContinuousMovingTracker.forRun(context.kind, context.goalSnapshot)
     private val gapWindow = LiveGapWindow(config)
     private val smoother = AltitudeSmoother()
+    private val cadence = CadenceTracker(context.mode, phoneCadenceAvailable, config, restored, session.stepCounterBase)
     private val targetDistance = CompletionEvaluator.targetDistance(context.kind, context.goalSnapshot, context.start.targetDistanceMeters)
 
     // 종료 때 tracking 전체를 만들려고 달리는 동안 모두 들고 있는다. 6시간(21,600점)도 수 MB다.
@@ -139,6 +146,7 @@ class RunEngine(
     /** FGS가 올라온 뒤 부른다. */
     suspend fun begin() {
         state = RunSessionState.RUNNING
+        announceCadenceUnavailable()
         emit(RunEvent.Started(context.runId))
         publish(sampleAt(now()))
         checkpoint(now())
@@ -197,9 +205,15 @@ class RunEngine(
         lastBaroAltitude = reading.altitudeMeters
     }
 
-    /** 걸음 카운터 누적값. 멈춤 판정의 걷기 보호에 쓴다. */
-    fun onSteps(totalSteps: Double) {
-        latestSteps = totalSteps
+    /** 휴대폰 걸음 카운터. 케이던스와 멈춤 판정의 걷기 보호에 쓴다. */
+    fun onSteps(reading: StepReading) {
+        latestSteps = reading.totalSteps
+        cadence.onSteps(reading)
+    }
+
+    /** 013 워치 실시간 케이던스·심박. */
+    fun onWatch(sample: WatchLiveSample) {
+        cadence.onWatch(sample)
     }
 
     fun onFatigueSignal(signal: FatigueSignal) {
@@ -271,7 +285,10 @@ class RunEngine(
         lastTickNanos = nowNanos
         elapsedMs += dt
         filter.tick(nowNanos)?.let { onSignalEvent(it) }
-        if (state != RunSessionState.RUNNING) return
+        if (state != RunSessionState.RUNNING) {
+            cadence.tick(nowNanos, wallAt(nowNanos), excluded = true)
+            return
+        }
         movingMs += dt
         val speed = lastFix?.takeIf { nowNanos - it.elapsedRealtimeNanos <= FRESH_FIX_NANOS }?.speedMps
         val result = motion.update(nowNanos / NANOS_PER_MS, speed, latestSteps)
@@ -282,6 +299,21 @@ class RunEngine(
             null -> Unit
         }
         if (!motion.stopped && tracker.add(dt)) reachGoal(nowNanos)
+        cadence.tick(nowNanos, wallAt(nowNanos), excluded = motion.stopped || filter.signalLost)
+    }
+
+    // 휴대폰만인데 케이던스를 못 재면 시작 때 한 번 알린다. 이어 달리기 뒤에는 다시 알리지 않는다(FR-014).
+    private fun announceCadenceUnavailable() {
+        if (!cadence.unavailable || session.warnings.noCadence) return
+        voice.request(
+            GuidanceRequest(
+                TrackingPhrases.CADENCE_UNAVAILABLE,
+                GuidanceSource.TRACKING,
+                priority = LOW_PRIORITY,
+                expiresAfterMs = config.defaultCueExpiresMs,
+            ),
+        )
+        session = session.copy(warnings = session.warnings.copy(noCadence = true))
     }
 
     // ---------- 멈춤·신호 ----------
@@ -382,6 +414,10 @@ class RunEngine(
                 distanceMeters = distanceMeters,
                 routePoints = routePoints.toList(),
                 splits = allSplits.toList(),
+                cadenceSamples = cadence.samples.toList(),
+                stepCount = cadence.stepCount,
+                heartRateSamples = cadence.heartRateSamples,
+                cadenceValid = cadence.valid,
                 pauses = pauses.toList(),
                 weather = context.weather,
                 voiceLogs = voiceLogs.toList(),
@@ -479,13 +515,16 @@ class RunEngine(
                 durationGoalAchieved = tracker.goalAchieved,
                 distanceMeters = distanceMeters,
                 averagePaceSecPerKm = averagePace(),
-                stepCount = null,
+                stepCount = cadence.stepCount,
                 routePoints = routePoints.subList(savedPoints, routePoints.size).toList(),
                 splits = allSplits.subList(savedSplits, allSplits.size).toList(),
+                cadenceSamples = cadence.unsavedSamples(),
+                heartRateSamples = cadence.unsavedHeartRates(),
                 pauses = pauses.toList(),
                 voiceLogs = unsavedLogs.toList(),
                 segments = segments.toList(),
                 goalCompletedAt = goalCompletedAt,
+                cadenceValid = cadence.valid,
                 trackingRuleVersion = config.version,
             )
         val record = sessionRecord(nowNanos)
@@ -493,6 +532,7 @@ class RunEngine(
             session = record
             savedPoints = routePoints.size
             savedSplits = allSplits.size
+            cadence.markSaved()
             unsavedLogs.clear()
             lastCheckpointNanos = nowNanos
         }
@@ -520,6 +560,8 @@ class RunEngine(
             durationGoalAchieved = tracker.goalAchieved,
             goalCompletedAt = goalCompletedAt,
             nextSplitIndex = splits.nextIndex,
+            stepCounterBase = cadence.stepCounterBase,
+            cadenceSource = cadence.source,
             policyState = policy.encodeState(policyState),
             ruleVersion = config.version,
         )
@@ -537,9 +579,9 @@ class RunEngine(
             speedMps = emaSpeed.takeIf { pace != null },
             paceSecPerKm = pace,
             liveGap = if (reason == null) gapWindow.current(pace, altitudeSource) else null,
-            cadenceSpm = null,
-            cadenceSource = null,
-            heartRateBpm = null,
+            cadenceSpm = cadence.currentSpm,
+            cadenceSource = cadence.source,
+            heartRateBpm = cadence.currentHeartRate,
             altitudeMeters = gapPoints.lastOrNull()?.altitudeMeters,
             excluded = reason != null,
             excludedReason = reason,
@@ -566,9 +608,9 @@ class RunEngine(
                 averagePaceSecPerKm = averagePace(),
                 paceState = null,
                 targetPace = targetPace(),
-                cadenceSpm = null,
-                cadenceSource = null,
-                heartRateBpm = null,
+                cadenceSpm = cadence.currentSpm,
+                cadenceSource = cadence.source,
+                heartRateBpm = cadence.currentHeartRate,
                 remaining = remaining(),
                 goalCompleted = goalCompletedAt != null,
                 currentSplitIndex = splits.nextIndex,
@@ -576,6 +618,8 @@ class RunEngine(
                 metronome = MetronomeView(session.metronome.enabled, session.metronome.targetSpm),
                 policyView = decision.view,
                 suggestFinish = decision.suggestFinish,
+                cadenceUnavailable = cadence.unavailable,
+                voiceUnavailable = voiceUnavailable(),
             ),
         )
     }
