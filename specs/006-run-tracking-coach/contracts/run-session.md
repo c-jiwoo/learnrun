@@ -55,7 +55,7 @@
 | --- | --- |
 | `suspend fun start(request: RunStartRequest): DomainResult<Id>` | 005 시작 버튼(005 `PreRunStartRequestFactory`가 요청을 만든다)·003 측정 시작. 001 `StageRepository.prepareStart` → `RunRepository.start`와 `RunPolicy.initialRecord` 결과를 한 Room 트랜잭션으로 저장 → FGS 시작. 진행 중 run이 있으면 `Validation`. |
 | `suspend fun pause()` / `resume()` | 수동 일시정지·재개. 알림 action도 같은 명령을 쓴다. |
-| `suspend fun finish(reason: FinishReason = USER)` | 종료. 길게 누르기 판정은 화면 책임. |
+| `suspend fun finish(reason: FinishReason = USER)` | 종료. 길게 누르기 판정은 화면 책임. 일시정지 방치 자동 종료(FR-032)는 엔진이 `PAUSE_TIMEOUT`으로 직접 부르고 `endedAt`을 일시정지 시작 시각으로 둔다. 001 `TrackingEndReason`에 맞는 값이 생기기 전까지 기록에는 `USER`로 남긴다. |
 | `suspend fun setMetronome(enabled: Boolean)` | 사용자 조작. false면 `userTurnedOff=true`. |
 | `suspend fun recover(decision: RecoveryDecision)` | 복구 화면 응답(`RESUME` / `FINISH`). |
 | `fun observeRecovery(): Flow<RecoveryPrompt?>` | 앱 실행 때 복구할 세션이 있으면 값. 013의 "워치만" 결과 화면보다 먼저 보여 준다(013 FR-026). |
