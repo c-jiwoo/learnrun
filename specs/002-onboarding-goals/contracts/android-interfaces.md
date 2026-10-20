@@ -15,6 +15,8 @@
 
 `GoalViolation.code`는 [onboarding-api.yaml](onboarding-api.yaml)의 `GoalValidationCode`와 같은 문자열이다. `GoalChangePlanner`는 저장하지 않고 계획만 만든다. 실제 저장은 `GoalSettingsRepositoryImpl`(`core/data`)이 001 `ProfileRepository.patch`·`reserveChange`·`cancelChange`를 한 Room 트랜잭션 안에서 호출해 한다. `OnboardingRepository.saveStep`도 `core/data` 구현 안에서 프로필 patch·진행 상태·outbox(WEIGHT면 011 `addManual(..., ONBOARDING)`)를 한 트랜잭션으로 쓴다. feature 모듈은 트랜잭션을 열지 않는다.
 
+WEIGHT 입력·저장 분기는 US4 후속 기능의 계약이다. 달리기 단계와 연결하는 방식이 정해지기 전에는 목표 선택·변경 UI에 내놓지 않고, WEIGHT 프로필로 온보딩 완료 요청을 받으면 `GOAL_AXIS_UNAVAILABLE`로 거절한다.
+
 ## 내비게이션 계약
 
 | 이벤트·destination | 의미 |

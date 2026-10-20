@@ -130,6 +130,7 @@ private fun ValidResult(
                     stringResource(
                         when (problem) {
                             ResultProblem.RULES_UNAVAILABLE -> R.string.assessment_result_rules_unavailable
+                            ResultProblem.GOAL_UNAVAILABLE -> R.string.assessment_result_goal_unavailable
                             ResultProblem.SAVE_FAILED -> R.string.assessment_result_save_failed
                         },
                     ),
@@ -140,7 +141,7 @@ private fun ValidResult(
         LearnRunPrimaryButton(
             text = stringResource(R.string.assessment_result_next),
             onClick = onNext,
-            enabled = state.selectedExertion != null && !state.saving,
+            enabled = state.selectedExertion != null && !state.saving && state.problem != ResultProblem.GOAL_UNAVAILABLE,
             modifier = Modifier.heightIn(min = AssessmentDimens.primaryButtonHeight).testTag(AssessmentResultTestTags.NEXT),
         )
     }

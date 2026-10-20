@@ -30,6 +30,7 @@ data class StageState(
 ) {
     fun validate(): DomainResult<StageState> =
         validated {
+            check(axis != Axis.WEIGHT, "axis", ValidationCodes.NOT_ALLOWED)
             atLeast(currentStageNumber, 1, "currentStageNumber")
             atLeast(firstStageNumber, 1, "firstStageNumber")
             check(currentStageNumber >= firstStageNumber, "currentStageNumber", ValidationCodes.OUT_OF_RANGE)
@@ -41,6 +42,7 @@ data class StageState(
             }
             nested("targetPace", targetPace.validate())
             nested("firstStageGoal", firstStageGoal.validate())
+            check(firstStageGoal.axis == axis, "firstStageGoal.axis", ValidationCodes.MISMATCH)
             atLeast(weeklyCompletedRuns, 0, "weeklyCompletedRuns")
             check(RunCalendar.belongingWeekOf(belongingWeek) == belongingWeek, "belongingWeek", ValidationCodes.MISMATCH)
         }
