@@ -93,7 +93,7 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 ## 어긋난 점
 
 - **accountHint 원천 값**: T089는 "계정 생성 때 `accountHint` 원천 무작위 값 저장"인데, 구현은 원천 값을 저장하지 않고 SHA-256 앞 16자만 `users.account_hint`에 둔다(US1에서 정함, data-model 1절과 맞음). T132 검사도 이 기준이다. tasks.md T089 문구를 고쳐야 한다.
-- **오류 코드가 openapi에 없음** — 해소(문서 반영): openapi `Error.error.code` 설명에 서버가 내는 코드·HTTP 상태·details 표를 넣고, endpoint마다 4xx 응답 설명과 `/auth/challenges` 429 `RATE_LIMITED`·Retry-After를 더했다. `GET /me/runs`는 cursor를 만료시키지 않아 410 대신 잘못된 cursor에 400을 낸다는 점도 적었다.
+- **오류 코드가 openapi에 없음** — 해소(문서 반영): openapi `Error.error.code` 설명에 서버가 내는 코드·HTTP 상태·details 표를 넣고, endpoint마다 4xx 응답 설명과 `/auth/challenges` 429 `RATE_LIMITED`·Retry-After를 더했다. `GET /me/runs`는 cursor를 만료시키지 않아 410 대신 잘못된 cursor에 400을 낸다는 점도 적었다. 오류 코드 표는 서버 코드(`ErrorCodes`, `AuthErrorCodes`, `GlobalExceptionHandler`, `RunSyncService` 등)와 수동으로 대조했다. 둘을 자동으로 비교하는 테스트는 없다. 410·413·503은 표에 "서버 미구현"으로 따로 적었다.
 - **삭제 대기 계정 오류 코드 두 개** — 해소(문서 반영): 인증이 필요한 경로는 JWT 필터의 403 `ACCOUNT_BLOCKED`, `/auth/google`은 403 `ACCOUNT_DELETION_PENDING`으로 지금 동작 그대로 openapi에 적었다. 코드는 하나로 합치지 않았다.
 - **android-interfaces.md와 다른 port** — 해소(문서 반영): `PermissionStateProvider`·`ConsentRepository` signature, `DomainResult` 감싸기 규칙, `SyncReason`·`SyncPhase` 값, 코치 port·구현 위치를 실제 port에 맞췄다.
 - **phraseKey 등록 위치** — 해소(문서 반영): 006·007·008 문서(미완료 task 포함)를 core:domain `PhraseSource` + `CoachPhraseSources.ALL` 등록으로 고쳤다. coach-rules.json에는 문구를 넣지 않는다.

@@ -261,6 +261,14 @@ components:
                 | 422 | CONSENT_REFERENCE_INVALID | runs:sync start 항목. 동의 참조의 종류가 필드와 다름. details `field`(`aiConsentId`·`trainingConsentId`), `reason`=`CONSENT_KIND_MISMATCH` |
                 | 429 | RATE_LIMITED | `/auth/challenges`. 주소별 발급 한도 초과. Retry-After 헤더(초, 1 이상) |
                 | 500 | INTERNAL_ERROR | 처리하지 못한 예외 |
+
+                아래는 계약에 적혀 있지만 서버가 아직 내지 않는 상태다(2026-10-20). code 값은 구현할 때 이 이름으로 정한다.
+
+                | HTTP | code | 쓰는 곳 | 현재 서버 |
+                | --- | --- | --- | --- |
+                | 410 | CURSOR_EXPIRED | `GET /me/runs`. 보관 기간이 지난 cursor | 미구현. change_log를 지우지 않아 cursor가 만료되지 않는다 |
+                | 413 | PAYLOAD_TOO_LARGE | 요청 본문 10MiB 초과 | 미구현. 본문 크기 제한이 없어 413을 내지 않는다 |
+                | 503 | SERVICE_UNAVAILABLE | 점검·일시 과부하. Retry-After 헤더 | 미구현. 서버가 503을 내는 경로가 없다 |
             message: {type: string}
             traceId: {type: string}
             details: {type: object, additionalProperties: true}
