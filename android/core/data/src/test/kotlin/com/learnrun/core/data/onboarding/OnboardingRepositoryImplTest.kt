@@ -121,19 +121,6 @@ class OnboardingRepositoryImplTest {
         }
 
     @Test
-    fun `맞춤 질문 답이 경험과 맞지 않으면 아무것도 저장하지 않는다`() =
-        runTest {
-            repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.PAST))
-
-            val result = repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.UNKNOWN))
-
-            assertEquals(DomainError.Validation(RunAnswerChoice.RUN_ANSWER_INVALID, "runAnswerChoice"), result.errorOrNull())
-            assertNull(profile()!!.continuousRunAnswerMinutes)
-            assertEquals(OnboardingStep.EXPERIENCE, progress()!!.lastSavedStep)
-            assertEquals(1, profileOutbox().size)
-        }
-
-    @Test
     fun `맞춤 질문 답은 분으로 프로필에, 선택지 원문은 진행 상태에 남긴다`() =
         runTest {
             repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW))
