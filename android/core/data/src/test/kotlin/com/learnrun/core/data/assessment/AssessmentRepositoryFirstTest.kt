@@ -3,6 +3,7 @@ package com.learnrun.core.data.assessment
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.mapper.toAggregate
+import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
@@ -13,6 +14,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
@@ -241,6 +243,26 @@ class AssessmentRepositoryFirstTest {
 
             assertEquals(DomainResult.Failure(DomainError.Unavailable()), withoutRules.saveValid(run.id, perceivedExertion = 3))
             assertNull(account.db.stageDao().getMeasurementByRun(run.id.toString()))
+        }
+
+    @Test
+    fun `이전 체중 목표 측정 run은 남기고 사다리 추천과 재개는 막는다`() =
+        runTest {
+            val goal = Goal(Axis.WEIGHT, targetWeightKg = 63.0)
+            val run = insertRun(AssessmentFixtures.USER_8MIN.spec.copy(axis = Axis.WEIGHT, goal = goal))
+
+            val storedRun =
+                account.db
+                    .runDao()
+                    .getAggregate(run.id.toString())!!
+                    .toDomain()
+            assertEquals(goal, storedRun.goalSnapshot.goal)
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "axis")),
+                repository.saveValid(run.id, perceivedExertion = 3),
+            )
+            assertNull(account.db.stageDao().getMeasurementByRun(run.id.toString()))
+            assertNull(repository.observePending().first())
         }
 
     @Test

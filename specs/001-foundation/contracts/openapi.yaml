@@ -223,6 +223,7 @@ components:
     Id: {type: string, format: uuid}
     Instant: {type: string, format: date-time}
     Axis: {type: string, enum: [DURATION, DISTANCE, RECORD, WEIGHT]}
+    StageAxis: {type: string, enum: [DURATION, DISTANCE, RECORD], description: 달리기 스테이지에서 쓰는 축. WEIGHT 목표는 프로필과 체중 기록에만 사용한다.}
     Error:
       type: object
       required: [error]
@@ -898,7 +899,7 @@ components:
       properties:
         currentStageNumber: {type: integer, minimum: 1}
         reachedAt: {$ref: '#/components/schemas/Instant'}
-        axis: {$ref: '#/components/schemas/Axis'}
+        axis: {$ref: '#/components/schemas/StageAxis'}
         maintenanceGoal: {$ref: '#/components/schemas/Goal'}
         challengeGoal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}], description: 1.1.0부터 nullable. 최고 단계면 도전 목표가 없다(004 FR-010).}
         targetPace: {$ref: '#/components/schemas/PaceRange'}
@@ -933,7 +934,7 @@ components:
       properties:
         id: {$ref: '#/components/schemas/Id'}
         measurementId: {$ref: '#/components/schemas/Id'}
-        axis: {$ref: '#/components/schemas/Axis'}
+        axis: {$ref: '#/components/schemas/StageAxis'}
         goal: {anyOf: [{$ref: '#/components/schemas/Goal'}, {type: 'null'}]}
         recommendedFirstGoal: {$ref: '#/components/schemas/Goal'}
         reason: {type: string}
@@ -962,7 +963,7 @@ components:
         appliedWeek: {type: string, format: date}
         previousLastStageNumber: {type: integer, minimum: 1}
         newStartStageNumber: {type: integer, minimum: 1}
-        newAxis: {$ref: '#/components/schemas/Axis'}
+        newAxis: {$ref: '#/components/schemas/StageAxis'}
         newGoal: {$ref: '#/components/schemas/Goal'}
     FoundationState:
       type: object

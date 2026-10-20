@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | selectedKind | RunKind | 005(004 선택 범위 안) | `INTERVAL`만 허용. 그 외 `Validation(NOT_INTERVAL)`. |
 | source | `PLACEMENT / USER_SELECTED` | 004 | 이번 회차 기본 배치가 인터벌이면 PLACEMENT. |
-| experience | `NEW / PAST / CURRENT` | 001 프로필 | NEW면 걷기·달리기 구성. |
+| experience | `NEW / PAST / CURRENT` | 001 프로필 | NEW면 걷기·달리기 구성. 달리기 구간 목표는 `stageTargetPace` 그대로(−30초/km 적용 안 함). |
 | selectedStageNumber, stageTargetPace | Int, PaceRange | 004(`StageRepository`) | 낮은 단계를 골랐으면 그 단계 범위(004 FR-028). |
 | mode | RunMode | 005 | `WATCH`면 `Validation(WATCH_ONLY_NOT_ALLOWED)`. |
 | heartRateBasis | `{maxHeartRate, estimated}`? | 013 | `PHONE_WATCH`일 때 필수, 아니면 null. |
