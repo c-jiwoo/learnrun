@@ -23,13 +23,15 @@ import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 /**
@@ -47,7 +49,13 @@ class OnboardingRepositoryImpl
         private val api: OnboardingApi,
         private val clock: Clock,
     ) : OnboardingRepository {
-        /** 처음 관찰할 때 진행 상태가 없으면 서버 값으로 복원하고, 서버에도 없으면 지금을 시작 시각으로 남긴다. */
+        // 복원에 실패해 아직 행을 만들지 않은 계정의 첫 화면 진입 시각(SC-001). 첫 단계 저장 때 startedAt으로 쓴다.
+        private val unsavedStarts = ConcurrentHashMap<Id, Instant>()
+
+        /**
+         * 처음 관찰할 때 진행 상태가 없으면 서버 값으로 복원한다. 서버가 시작 전이라고 답하면 시작 행을 만들고,
+         * 복원에 실패하면 행을 만들지 않고 시작 상태만 보여 준 뒤 다음 관찰 때 다시 복원한다.
+         */
         override fun observe(): Flow<OnboardingProgress> =
             databases
                 .observeAccount { db, userId ->
@@ -57,8 +65,7 @@ class OnboardingRepositoryImpl
                             db
                                 .onboardingProgressDao()
                                 .observe(userId.toString())
-                                .filterNotNull()
-                                .map { it.toDomain() },
+                                .map { it?.toDomain() ?: OnboardingProgress.start(userId, startedAt(userId)) },
                         )
                     }
                 }.distinctUntilChanged()
@@ -71,23 +78,24 @@ class OnboardingRepositoryImpl
 
         override suspend fun saveStep(input: OnboardingStepInput): DomainResult<OnboardingProgress> =
             databases.write { db, userId ->
-                db.transact {
-                    val now = clock.now()
-                    val storedProfile = db.userProfileDao().get(userId.toString())
-                    val profile = storedProfile?.toDomain() ?: UserProfile.initial(userId)
-                    val storedProgress = db.onboardingProgressDao().get(userId.toString())
-                    val progress = storedProgress?.toDomain() ?: OnboardingProgress.start(userId, now)
+                db
+                    .transact {
+                        val now = clock.now()
+                        val storedProfile = db.userProfileDao().get(userId.toString())
+                        val profile = storedProfile?.toDomain() ?: UserProfile.initial(userId)
+                        val storedProgress = db.onboardingProgressDao().get(userId.toString())
+                        val progress = storedProgress?.toDomain() ?: OnboardingProgress.start(userId, unsavedStarts[userId] ?: now)
 
-                    profilePatchFor(input)
-                        .flatMap { patch ->
-                            writeProfile(db, userId, profile, storedProfile?.revision, storedProfile?.updatedAt, patch)
-                        }.flatMap {
-                            progress.advance(input.step, now).map { it.withAnswer(input) }
-                        }.map { saved ->
-                            db.onboardingProgressDao().upsert(saved.toEntity(storedProgress))
-                            saved
-                        }
-                }
+                        profilePatchFor(input)
+                            .flatMap { patch ->
+                                writeProfile(db, userId, profile, storedProfile?.revision, storedProfile?.updatedAt, patch)
+                            }.flatMap {
+                                progress.advance(input.step, now).map { it.withAnswer(input) }
+                            }.map { saved ->
+                                db.onboardingProgressDao().upsert(saved.toEntity(storedProgress))
+                                saved
+                            }
+                    }.also { if (it is DomainResult.Success) unsavedStarts.remove(userId) }
             }
 
         // 완료 조건(프로필 필수 값) 검사는 US3 T053에서 더한다.
@@ -108,21 +116,49 @@ class OnboardingRepositoryImpl
         ) {
             val dao = db.onboardingProgressDao()
             if (dao.get(userId.toString()) != null) return
-            val restored = restore(userId)
+            val entity =
+                when (val restored = restore(userId)) {
+                    is Restore.Found -> restored.entity
+
+                    Restore.NotStarted -> OnboardingProgress.start(userId, startedAt(userId)).toEntity(null)
+
+                    // 받지 못한 것을 '서버에 없음'으로 보면 로컬 새 행이 서버 진행 상태를 계속 가린다.
+                    Restore.Failed -> return
+                }
             db.transact {
                 // 복원을 기다리는 동안 다른 화면이 먼저 만들었으면 그 값을 둔다.
-                if (dao.get(userId.toString()) == null) {
-                    dao.upsert(restored ?: OnboardingProgress.start(userId, clock.now()).toEntity(null))
-                }
+                if (dao.get(userId.toString()) == null) dao.upsert(entity)
                 DomainResult.Success(Unit)
             }
+            unsavedStarts.remove(userId)
         }
 
-        /** 재설치·다른 기기에서 `GET /me/onboarding`으로 복원한다(R1). 시작 전(revision 0)이거나 받지 못하면 null이다. */
-        private suspend fun restore(userId: Id): OnboardingProgressEntity? {
-            val body = runCatching { api.getOnboarding() }.getOrNull()?.takeIf { it.isSuccessful }?.body() ?: return null
-            if (body.revision == 0L || body.userId != userId.value) return null
-            return body.toDomain()?.toEntity(null)?.copy(revision = body.revision, updatedAt = body.updatedAt)
+        private fun startedAt(userId: Id): Instant = unsavedStarts.getOrPut(userId) { clock.now() }
+
+        /** 재설치·다른 기기에서 `GET /me/onboarding`으로 복원한다(R1). 첫 화면이 오래 비지 않게 [RESTORE_TIMEOUT_MS]만 기다린다. */
+        private suspend fun restore(userId: Id): Restore {
+            val response =
+                try {
+                    withTimeoutOrNull(RESTORE_TIMEOUT_MS) { api.getOnboarding() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                } ?: return Restore.Failed
+            val body = response.body()?.takeIf { response.isSuccessful && it.userId == userId.value } ?: return Restore.Failed
+            if (body.revision == 0L) return Restore.NotStarted
+            val entity = body.toDomain()?.toEntity(null) ?: return Restore.Failed
+            return Restore.Found(entity.copy(revision = body.revision, updatedAt = body.updatedAt))
+        }
+
+        private sealed interface Restore {
+            data class Found(
+                val entity: OnboardingProgressEntity,
+            ) : Restore
+
+            data object NotStarted : Restore
+
+            data object Failed : Restore
         }
 
         private fun profilePatchFor(input: OnboardingStepInput): DomainResult<ProfilePatch?> =
@@ -166,6 +202,10 @@ class OnboardingRepositoryImpl
                 db.userProfileDao().upsert(updated.toEntity(revision, updatedAt))
                 outbox.profile(db, userId, patch)
             }
+        }
+
+        private companion object {
+            const val RESTORE_TIMEOUT_MS = 3_000L
         }
     }
 
