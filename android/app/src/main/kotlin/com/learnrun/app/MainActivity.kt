@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
                                 permissionStateProvider = permissionStateProvider,
                                 consentSettings = { ConsentSettingsRoute(consents = consents, sync = foundation.sync) },
                                 assessment = assessment,
+                                stages = stages,
                             )
                         }
                     }

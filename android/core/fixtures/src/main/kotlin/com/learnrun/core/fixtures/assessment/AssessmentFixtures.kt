@@ -1,5 +1,6 @@
 package com.learnrun.core.fixtures.assessment
 
+import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.assessment.model.LadderRecommendation
 import com.learnrun.core.domain.assessment.model.MeasurementComputation
 import com.learnrun.core.domain.common.Clock
@@ -336,6 +337,105 @@ object AssessmentFixtures {
             estimatedTargetTimeMs = sample.estimatedTargetTimeMs,
         )
 
+    // quickstart US3 무효 표본(T045).
+
+    /** 3-1: 이동 2분 50초. */
+    val INVALID_SHORT_TIME =
+        GoldenSample(
+            name = "INVALID_SHORT_TIME",
+            spec = AssessmentRunSpec(legs = listOf(Leg.Move(2 * MIN + 50 * SEC, PACE_400))),
+            expected =
+                invalid(
+                    sustainedMs = 2 * MIN + 50 * SEC,
+                    distanceMeters = 425.0,
+                    pace = 400.0,
+                    endReason = MeasurementEndReason.USER,
+                    reason = InvalidReason.SHORT_MOVING_TIME,
+                ),
+        )
+
+    /** 3-1: 4분 동안 280m. */
+    val INVALID_SHORT_DISTANCE =
+        GoldenSample(
+            name = "INVALID_SHORT_DISTANCE",
+            spec = AssessmentRunSpec(legs = listOf(Leg.Move(4 * MIN, 240_000.0 / 280))),
+            expected =
+                invalid(
+                    sustainedMs = 4 * MIN,
+                    distanceMeters = 280.0,
+                    pace = 857.0,
+                    endReason = MeasurementEndReason.USER,
+                    reason = InvalidReason.SHORT_DISTANCE,
+                ),
+        )
+
+    /** 3-2: 정확도 30m 점이 이동 시간의 60%. */
+    val INVALID_POOR_GPS =
+        GoldenSample(
+            name = "INVALID_POOR_GPS",
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(4 * MIN, PACE_400), Leg.Move(6 * MIN, PACE_400, accuracyMeters = 30.0)),
+                ),
+            expected =
+                invalid(
+                    sustainedMs = 10 * MIN,
+                    distanceMeters = 1_500.0,
+                    pace = 400.0,
+                    endReason = MeasurementEndReason.USER,
+                    reason = InvalidReason.POOR_GPS,
+                ),
+        )
+
+    /** 3-3: 측정 중 위치 권한 회수. 기록은 남기고 무효다. */
+    val INVALID_PERMISSION_REVOKED =
+        GoldenSample(
+            name = "INVALID_PERMISSION_REVOKED",
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(5 * MIN, PACE_400)),
+                    endReason = TrackingEndReason.PERMISSION_REVOKED,
+                ),
+            expected =
+                invalid(
+                    sustainedMs = 5 * MIN,
+                    distanceMeters = 750.0,
+                    pace = 400.0,
+                    endReason = MeasurementEndReason.PERMISSION_REVOKED,
+                    reason = InvalidReason.PERMISSION_REVOKED,
+                ),
+        )
+
+    /** 3-4: 걷듯이 4분 266.7m를 가다 25초 멈춤. STOP + SHORT_DISTANCE. 세 번 이어지면 안내를 강조한다. */
+    val INVALID_STOP_SHORT_DISTANCE =
+        GoldenSample(
+            name = "INVALID_STOP_SHORT_DISTANCE",
+            spec =
+                AssessmentRunSpec(
+                    legs = listOf(Leg.Move(4 * MIN, PACE_WALK), Leg.Stop(25 * SEC)),
+                    endReason = TrackingEndReason.STOP,
+                ),
+            expected =
+                invalid(
+                    sustainedMs = 4 * MIN,
+                    distanceMeters = 266.7,
+                    pace = 900.0,
+                    endReason = MeasurementEndReason.STOP,
+                    reason = InvalidReason.SHORT_DISTANCE,
+                ),
+        )
+
+    /** quickstart US3 무효 표본 전체. */
+    val US3_INVALID: List<GoldenSample> by lazy {
+        listOf(
+            INVALID_SHORT_TIME,
+            INVALID_SHORT_DISTANCE,
+            INVALID_POOR_GPS,
+            INVALID_PERMISSION_REVOKED,
+            INVALID_STOP_SHORT_DISTANCE,
+        )
+    }
+
     /** quickstart US1 표본 전체. */
     val US1: List<GoldenSample> by lazy {
         listOf(
@@ -440,6 +540,22 @@ private fun valid(
     valid = true,
     invalidReason = null,
     estimatedTargetTimeMs = estimatedTargetTimeMs,
+)
+
+private fun invalid(
+    sustainedMs: Long,
+    distanceMeters: Double,
+    pace: Double,
+    endReason: MeasurementEndReason,
+    reason: InvalidReason,
+) = MeasurementComputation(
+    sustainedMs = sustainedMs,
+    distanceMeters = distanceMeters,
+    comfortablePaceSecPerKm = pace,
+    endReason = endReason,
+    valid = false,
+    invalidReason = reason,
+    estimatedTargetTimeMs = null,
 )
 
 /** 표본 하나와 기대 측정값. [experience]는 측정 계획을 만들 때 쓰는 경험이다. */
