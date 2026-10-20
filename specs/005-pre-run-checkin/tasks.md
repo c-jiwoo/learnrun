@@ -27,7 +27,7 @@ Epic: S15P31E104-139
 
 **Purpose**: 005 기능 모듈과 서버 패키지 자리를 만든다. 저장소 전체 초기화는 001이 끝냈다는 전제다.
 
-- [ ] T001 `android/feature/prerun` 모듈을 만들고 `android/settings.gradle.kts`에 등록한다. `core:domain`·`core:data`·`core:designsystem` 의존성을 001 convention plugin으로 붙이고 다른 feature 모듈에는 의존하지 않는다(004·003·007 화면 조각은 app 모듈이 slot으로 넣는다) (android/feature/prerun/build.gradle.kts, android/settings.gradle.kts)
+- [x] T001 `android/feature/prerun` 모듈을 만들고 `android/settings.gradle.kts`에 등록한다. `core:domain`·`core:data`·`core:designsystem` 의존성을 001 convention plugin으로 붙이고 다른 feature 모듈에는 의존하지 않는다(004·003·007 화면 조각은 app 모듈이 slot으로 넣는다) (android/feature/prerun/build.gradle.kts, android/settings.gradle.kts)
 - [ ] T002 [P] 서버 `weather` 패키지 뼈대와 `learnrun.weather.kma.*` 설정 키(서비스 키는 환경 변수)를 만든다 (server/src/main/java/com/learnrun/weather/, server/src/main/resources/application.yaml)
 
 ---
