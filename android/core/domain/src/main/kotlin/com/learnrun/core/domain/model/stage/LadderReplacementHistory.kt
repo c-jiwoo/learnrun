@@ -34,6 +34,7 @@ data class LadderReplacementHistory(
 ) {
     fun validate(): DomainResult<LadderReplacementHistory> =
         validated {
+            check(newAxis != Axis.WEIGHT, "newAxis", ValidationCodes.NOT_ALLOWED)
             when (reason) {
                 LadderReplacementReason.REASSESSMENT -> required(referenceRunId, "referenceRunId")
                 LadderReplacementReason.GOAL_CHANGE -> required(goalChangeReservationId, "goalChangeReservationId")

@@ -78,7 +78,10 @@ class AssessmentRepositoryImpl(
                     db.stageDao().observeReservations(userId.toString()),
                 ) { runs, measurements, reservations ->
                     val measured = measurements.map { it.runId }.toSet()
-                    val unsaved = runs.map { it.toDomain() }.firstOrNull { it.endedAt != null && it.id.toString() !in measured }
+                    val unsaved =
+                        runs.map { it.toDomain() }.firstOrNull {
+                            it.endedAt != null && it.start.axis != Axis.WEIGHT && it.id.toString() !in measured
+                        }
                     when {
                         unsaved != null -> {
                             PendingAssessment.AwaitingResult(unsaved.id)
@@ -139,6 +142,7 @@ class AssessmentRepositoryImpl(
         return databases.write { db, userId ->
             db.transact {
                 loadRun(db, userId, runId).flatMap { run ->
+                    if (run.start.axis == Axis.WEIGHT) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "axis")
                     val reservations = db.stageDao().listReservations(userId.toString()).map { it.toDomain() }
                     db.stageDao().getMeasurementByRun(runId.toString())?.toDomain()?.let { saved ->
                         // 두 번 누른 저장은 처음 만든 제안을 돌려준다.
@@ -228,6 +232,7 @@ class AssessmentRepositoryImpl(
                         ?: return@transact DomainResult.Failure(DomainError.Conflict(MEASUREMENT_NOT_FOUND))
                 // 지금 적용 중인 축·목표로 다시 계산한다. 프로필에 축이 없으면 취소된 제안의 값을 그대로 쓴다.
                 val axis = profile.axis ?: cancelled.axis
+                if (axis == Axis.WEIGHT) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "axis")
                 val goal = if (profile.axis != null) AssessmentPlanFactory.goalOf(profile) else cancelled.goal
                 val target = if (profile.axis != null) profile.targetDistanceMeters else cancelled.goal?.distanceMeters
                 writer.create(userId, measurement, axis, goal, target).validate().map { proposal ->

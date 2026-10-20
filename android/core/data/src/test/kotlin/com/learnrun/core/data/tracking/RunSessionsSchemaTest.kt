@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-// T012: run_sessions 등록, 진행 중 세션 1개 제약, schema 1 → 2 auto migration.
+// T012: run_sessions 등록, 진행 중 세션 1개 제약, schema 1 → 3 auto migration(2는 002 onboarding_progress, 3은 006 run_sessions).
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class RunSessionsSchemaTest {
@@ -78,7 +78,7 @@ class RunSessionsSchemaTest {
             }
             assertEquals(true, "run_sessions" in tables)
             assertEquals(true, "runs" in tables)
-            assertEquals(2, migrated.openHelper.readableDatabase.version)
+            assertEquals(3, migrated.openHelper.readableDatabase.version)
         } finally {
             migrated.close()
             context.deleteDatabase(name)

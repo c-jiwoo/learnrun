@@ -131,4 +131,15 @@ class PendingProposalRefresherTest {
             assertNull(without.refresh(profile(Axis.DISTANCE, Goal(Axis.DISTANCE, distanceMeters = 3_000.0))).getOrNull())
             assertEquals(listOf(old), stages.observeReservations().first())
         }
+
+    @Test
+    fun `프로필이 체중 목표로 바뀌면 이전 제안을 취소하고 새 사다리는 만들지 않는다`() =
+        runTest {
+            val old = savedProposal()
+
+            assertEquals(DomainResult.Success(null), refresher.refresh(profile(Axis.WEIGHT, Goal(Axis.WEIGHT, targetWeightKg = 63.0))))
+            val reservations = stages.observeReservations().first()
+            assertEquals(LadderReservationStatus.CANCELLED, reservations.single { it.id == old.id }.status)
+            assertNull(reservations.firstOrNull { it.status == LadderReservationStatus.AWAITING_SELECTION })
+        }
 }

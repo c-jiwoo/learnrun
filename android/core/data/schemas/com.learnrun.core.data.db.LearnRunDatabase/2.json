@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 2,
-    "identityHash": "a04f554986ff025805a773500788b50e",
+    "identityHash": "e33dbdac0ef4fa077aa863635d5862d1",
     "entities": [
       {
         "tableName": "users",
@@ -2834,272 +2834,6 @@
         ]
       },
       {
-        "tableName": "run_sessions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `slot` INTEGER NOT NULL, `policy` TEXT NOT NULL, `kind` TEXT NOT NULL, `mode` TEXT NOT NULL, `state` TEXT NOT NULL, `pause_kind` TEXT, `paused_at` INTEGER, `auto_pause_enabled` INTEGER NOT NULL, `started_at` INTEGER NOT NULL, `start_elapsed_nanos` INTEGER NOT NULL, `boot_count` INTEGER NOT NULL, `last_checkpoint_at` INTEGER NOT NULL, `last_checkpoint_elapsed_nanos` INTEGER NOT NULL, `elapsed_ms` INTEGER NOT NULL, `moving_ms` INTEGER NOT NULL, `distance_meters` REAL NOT NULL, `current_continuous_ms` INTEGER NOT NULL, `max_continuous_moving_ms` INTEGER, `duration_goal_achieved` INTEGER, `goal_completed_at` INTEGER, `next_split_index` INTEGER NOT NULL, `last_point_seq` INTEGER NOT NULL, `last_cadence_seq` INTEGER NOT NULL, `last_heart_rate_seq` INTEGER NOT NULL, `last_segment_seq` INTEGER NOT NULL, `step_counter_base` REAL, `cadence_source` TEXT, `pace_coach_state` TEXT, `metronome_enabled` INTEGER NOT NULL, `metronome_target_spm` INTEGER NOT NULL, `metronome_target_source` TEXT NOT NULL, `metronome_user_turned_off` INTEGER NOT NULL, `policy_state` TEXT, `warning_battery_low` INTEGER NOT NULL, `warning_pause_long` INTEGER NOT NULL, `warning_no_cadence` INTEGER NOT NULL, `rule_version` TEXT NOT NULL, `app_gap_ms` INTEGER NOT NULL, `finish_reason` TEXT, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
-        "fields": [
-          {
-            "fieldPath": "runId",
-            "columnName": "run_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "slot",
-            "columnName": "slot",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "policy",
-            "columnName": "policy",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "kind",
-            "columnName": "kind",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "mode",
-            "columnName": "mode",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "state",
-            "columnName": "state",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "pauseKind",
-            "columnName": "pause_kind",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "pausedAt",
-            "columnName": "paused_at",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "autoPauseEnabled",
-            "columnName": "auto_pause_enabled",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "startedAt",
-            "columnName": "started_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "startElapsedNanos",
-            "columnName": "start_elapsed_nanos",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "bootCount",
-            "columnName": "boot_count",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastCheckpointAt",
-            "columnName": "last_checkpoint_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastCheckpointElapsedNanos",
-            "columnName": "last_checkpoint_elapsed_nanos",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "elapsedMs",
-            "columnName": "elapsed_ms",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "movingMs",
-            "columnName": "moving_ms",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "distanceMeters",
-            "columnName": "distance_meters",
-            "affinity": "REAL",
-            "notNull": true
-          },
-          {
-            "fieldPath": "currentContinuousMs",
-            "columnName": "current_continuous_ms",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "maxContinuousMovingMs",
-            "columnName": "max_continuous_moving_ms",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "durationGoalAchieved",
-            "columnName": "duration_goal_achieved",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "goalCompletedAt",
-            "columnName": "goal_completed_at",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "nextSplitIndex",
-            "columnName": "next_split_index",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastPointSeq",
-            "columnName": "last_point_seq",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastCadenceSeq",
-            "columnName": "last_cadence_seq",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastHeartRateSeq",
-            "columnName": "last_heart_rate_seq",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastSegmentSeq",
-            "columnName": "last_segment_seq",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "stepCounterBase",
-            "columnName": "step_counter_base",
-            "affinity": "REAL"
-          },
-          {
-            "fieldPath": "cadenceSource",
-            "columnName": "cadence_source",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "paceCoachState",
-            "columnName": "pace_coach_state",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "metronomeEnabled",
-            "columnName": "metronome_enabled",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "metronomeTargetSpm",
-            "columnName": "metronome_target_spm",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "metronomeTargetSource",
-            "columnName": "metronome_target_source",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "metronomeUserTurnedOff",
-            "columnName": "metronome_user_turned_off",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "policyState",
-            "columnName": "policy_state",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "warningBatteryLow",
-            "columnName": "warning_battery_low",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "warningPauseLong",
-            "columnName": "warning_pause_long",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "warningNoCadence",
-            "columnName": "warning_no_cadence",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "ruleVersion",
-            "columnName": "rule_version",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "appGapMs",
-            "columnName": "app_gap_ms",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "finishReason",
-            "columnName": "finish_reason",
-            "affinity": "TEXT"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "run_id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_run_sessions_slot",
-            "unique": true,
-            "columnNames": [
-              "slot"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_run_sessions_slot` ON `${TABLE_NAME}` (`slot`)"
-          }
-        ],
-        "foreignKeys": [
-          {
-            "table": "runs",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "run_id"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          }
-        ]
-      },
-      {
         "tableName": "outbox",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`mutation_id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `entity_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `section` TEXT NOT NULL, `base_revision` INTEGER NOT NULL, `local_revision` INTEGER NOT NULL, `payload` TEXT NOT NULL, `state` TEXT NOT NULL, `attempts` INTEGER NOT NULL, `next_attempt_at` INTEGER, `last_error` TEXT, PRIMARY KEY(`mutation_id`))",
         "fields": [
@@ -3236,11 +2970,95 @@
             "stream"
           ]
         }
+      },
+      {
+        "tableName": "onboarding_progress",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `last_saved_step` TEXT, `started_at` INTEGER NOT NULL, `last_saved_at` INTEGER, `completed_at` INTEGER, `run_answer_choice` TEXT, `recommended_axis` TEXT, `axis_kept_default` INTEGER, `recommended_weekly_frequency` INTEGER, `weekly_frequency_kept_default` INTEGER, `reminder_outcome` TEXT, `revision` INTEGER, `updated_at` INTEGER, `change_seq` INTEGER, PRIMARY KEY(`user_id`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSavedStep",
+            "columnName": "last_saved_step",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "started_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSavedAt",
+            "columnName": "last_saved_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "completedAt",
+            "columnName": "completed_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "runAnswerChoice",
+            "columnName": "run_answer_choice",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "recommendedAxis",
+            "columnName": "recommended_axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "axisKeptDefault",
+            "columnName": "axis_kept_default",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recommendedWeeklyFrequency",
+            "columnName": "recommended_weekly_frequency",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "weeklyFrequencyKeptDefault",
+            "columnName": "weekly_frequency_kept_default",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reminderOutcome",
+            "columnName": "reminder_outcome",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "changeSeq",
+            "columnName": "change_seq",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a04f554986ff025805a773500788b50e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e33dbdac0ef4fa077aa863635d5862d1')"
     ]
   }
 }
