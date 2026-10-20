@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 009 결과 화면 인터벌 섹션(FR-020~022). 점수·별은 쓰지 않는다. -->
+    <string name="interval_result_title">인터벌 결과</string>
+    <string name="interval_result_fast_bar">빠른 %1$d</string>
+    <string name="interval_result_recovery_bar">회복 %1$d</string>
+    <string name="interval_result_run_bar">달리기 %1$d</string>
+    <string name="interval_result_walk_bar">걷기 %1$d</string>
+    <string name="interval_result_percent">%1$d%%</string>
+    <string name="interval_result_no_value">-</string>
+    <string name="interval_result_excluded">판정 제외</string>
+    <string name="interval_result_heart_rate">심박 %1$d%%</string>
+    <string name="interval_result_heart_rate_filling">심박 채우는 중</string>
+    <string name="interval_result_adjusted">조정됨</string>
+    <string name="interval_result_adjusted_target">조정 목표 %1$s ~ %2$s</string>
+    <string name="interval_result_fast_average">빠른 구간 평균</string>
+    <string name="interval_result_run_average">달리기 구간 평균</string>
+    <string name="interval_result_recovery_average">회복 구간 평균(참고)</string>
+    <string name="interval_result_walk_average">걷기 구간 평균(참고)</string>
+    <string name="interval_result_pass_label">통과 여부</string>
+    <string name="interval_result_passed">통과</string>
+    <string name="interval_result_failed">미통과</string>
+    <string name="interval_result_not_judged">판정 안 함</string>
+    <string name="interval_result_unfinished_notice">끝낸 구간이 절반이 안 돼 통과를 판정하지 않았어요</string>
+    <string name="interval_result_excluded_notice">판정 제외 구간이 많아 통과를 판정하지 않았어요</string>
+</resources>
