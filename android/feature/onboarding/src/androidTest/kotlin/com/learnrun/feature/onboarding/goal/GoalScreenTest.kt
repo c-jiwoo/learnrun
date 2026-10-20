@@ -153,7 +153,8 @@ class GoalScreenTest {
                 ),
             )
         }
-        composeRule.setContent { LearnRunTheme { GoalSettingsRoute(GoalSettingsViewModel(profiles)) } }
+        val viewModel = GoalSettingsViewModel(profiles)
+        composeRule.setContent { LearnRunTheme { GoalSettingsRoute(viewModel) } }
 
         tag(GoalSettingsTestTags.AXIS).assertTextContains(string(R.string.onboarding_goal_axis_duration))
         tag(GoalSettingsTestTags.VALUE).assertTextContains("30", substring = true)
