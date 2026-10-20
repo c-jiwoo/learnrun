@@ -159,7 +159,7 @@ Epic: S15P31E104-111
 
 ### Implementation for User Story 4
 
-- [ ] T063 [US4] `GoalInputValidator`에 WEIGHT 규칙과 `weightLossWarning`을 구현한다. 목표 체중과 기간은 각각 선택이다(FR-010, research R4) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidator.kt)
+- [x] T063 [US4] `GoalInputValidator`에 WEIGHT 규칙과 `weightLossWarning`을 구현한다. 목표 체중과 기간은 각각 선택이다(FR-010, research R4) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidator.kt)
 - [ ] T064 [US4] `GoalProfileMapper`에 WEIGHT 변환을 더한다. 목표 체중·기간 중 있는 값만 `goal`에 넣고 현재 체중은 patch에 넣지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
 - [ ] T065 [US4] 서버 `GoalInputPolicy`에 같은 WEIGHT 규칙과 `currentWeightKg` 30~200kg·0.1kg 검사를 더한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
 - [ ] T066 [US4] `OnboardingRepositoryImpl.saveStep(GOAL)`에서 WEIGHT 입력이면 같은 Room 트랜잭션 안에서 011 `WeightRecordRepository.addManual(input, ONBOARDING)`을 호출한다(research R10) (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
