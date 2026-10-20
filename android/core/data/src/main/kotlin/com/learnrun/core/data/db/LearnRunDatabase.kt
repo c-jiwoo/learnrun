@@ -44,14 +44,22 @@ import com.learnrun.core.data.db.entity.run.RunVoiceLogEntity
 import com.learnrun.core.data.db.entity.run.RunWeatherEntity
 import com.learnrun.core.data.onboarding.OnboardingProgressDao
 import com.learnrun.core.data.onboarding.OnboardingProgressEntity
+import com.learnrun.core.data.stage.room.StageLadderDao
+import com.learnrun.core.data.stage.room.StageLadderEntity
+import com.learnrun.core.data.stage.room.StageRuleCursorDao
+import com.learnrun.core.data.stage.room.StageRuleCursorEntity
+import com.learnrun.core.data.stage.room.WeeklyRunGuideDao
+import com.learnrun.core.data.stage.room.WeeklyRunGuideEntity
+import com.learnrun.core.data.stage.room.WeeklyRunGuideRunEntity
 
 /**
  * 계정별 Room DB. 출시 전이라 계약 1.1.0을 포함한 schema 1로 시작한다(data-model 머리말).
  * 이후 표·열을 바꾸면 version을 올리고 schemas/에 export된 이전 schema로 migration 테스트를 한다.
  * - 2: 002 onboarding_progress 표 추가(표만 늘어 AutoMigration).
+ * - 3: 004 사다리·주간 안내·인정 run·평가 cursor 표 추가(수동 2→3 migration).
  */
 @Database(
-    version = 2,
+    version = 3,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2)],
     entities = [
@@ -85,6 +93,10 @@ import com.learnrun.core.data.onboarding.OnboardingProgressEntity
         OutboxEntity::class,
         SyncCursorEntity::class,
         OnboardingProgressEntity::class,
+        StageLadderEntity::class,
+        WeeklyRunGuideEntity::class,
+        WeeklyRunGuideRunEntity::class,
+        StageRuleCursorEntity::class,
     ],
 )
 @TypeConverters(Converters::class)
@@ -108,4 +120,10 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun syncCursorDao(): SyncCursorDao
 
     abstract fun onboardingProgressDao(): OnboardingProgressDao
+
+    abstract fun stageLadderDao(): StageLadderDao
+
+    abstract fun weeklyRunGuideDao(): WeeklyRunGuideDao
+
+    abstract fun stageRuleCursorDao(): StageRuleCursorDao
 }
