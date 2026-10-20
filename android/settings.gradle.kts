@@ -26,4 +26,5 @@ include(
     ":feature:foundation",
     ":feature:onboarding",
     ":feature:assessment",
+    ":feature:tracking",
 )
