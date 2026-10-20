@@ -19,7 +19,7 @@
 
 | 인터페이스 | 주요 signature | 메모 |
 | --- | --- | --- |
-| `LadderRules` | `increment(axis): GoalStep`, `clamp(axis, goal: Goal, targetDistanceMeters: Meters?): Goal`, `nextStageGoal(axis, goal: Goal, targetDistanceMeters: Meters?): Goal?`(최고 단계면 null), `ruleVersion: String` | 003이 interface만 선언하고(`LadderRules.kt`) 004가 `StageRuleConfig`·`LadderCalculator`로 구현한다. `GoalStep`은 DURATION·RECORD는 ms, DISTANCE·WEIGHT는 m. 003은 수치를 복제하지 않고 테스트는 `FakeLadderRules`로 한다 |
+| `LadderRules` | `increment(axis): GoalStep`, `clamp(axis, goal: Goal, targetDistanceMeters: Meters?): Goal`, `nextStageGoal(axis, goal: Goal, targetDistanceMeters: Meters?): Goal?`(최고 단계면 null), `ruleVersion: String` | 003이 interface만 선언하고(`LadderRules.kt`) 004가 `StageRuleConfig`·`LadderCalculator`로 구현한다. `GoalStep`은 DURATION·RECORD는 ms, DISTANCE는 m이며 WEIGHT는 사다리 입력으로 받지 않는다. 003은 수치를 복제하지 않고 테스트는 `FakeLadderRules`로 한다 |
 
 ## 003이 부르는 004 규칙
 
