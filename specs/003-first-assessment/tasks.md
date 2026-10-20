@@ -68,7 +68,7 @@ Epic: S15P31E104-96
 
 ### Implementation for User Story 1
 
-- [ ] T022 [US1] `AssessmentPlanFactory`를 구현한다. 시작 시 축·종료 목표·안전 상한을 확정하고 segment·음성 cue를 미리 만든다. 목표가 없거나 일부만 있으면 001 계약 1.1.0대로 `goal=null` 또는 아는 필드만 채운 `Goal`을 쓴다(research R3) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentPlanFactory.kt)
+- [x] T022 [US1] `AssessmentPlanFactory`를 구현한다. 시작 시 축·종료 목표·안전 상한을 확정하고 segment·음성 cue를 미리 만든다. 목표가 없거나 일부만 있으면 001 계약 1.1.0대로 `goal=null` 또는 아는 필드만 채운 `Goal`을 쓴다(research R3) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentPlanFactory.kt)
 - [ ] T023 [US1] `AssessmentPlan` → 001 `StartRequest`(`kind=ASSESSMENT`, `goalSnapshot`, `safetyLimitMs`, `checkIn=null`, stage 관련 필드 null) 변환을 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentStartMapper.kt)
 - [ ] T024 [US1] `AssessmentEndPolicy.evaluate`를 O(1)로 구현하고 `Continue`에는 `AssessmentHudState`를 채운다. 멈춤은 자동 일시정지 설정과 무관하게 `stoppedSinceMs`로 판단한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/AssessmentEndPolicy.kt)
 - [ ] T025 [P] [US1] `ExpectedRecord.of(편한 페이스, 목표 거리)`를 구현한다. 초 단위 올림 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/ExpectedRecord.kt)
