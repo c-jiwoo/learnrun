@@ -79,7 +79,7 @@ Epic: S15P31E104-111
 - [x] T027 [US1] `ExperienceViewModel`을 만들어 `EXPERIENCE`·`RUN_ANSWER` 단계를 `saveStep`으로 저장한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceViewModel.kt)
 - [x] T028 [P] [US1] "달려 본 적 있어요?" 경험 선택 화면을 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceScreen.kt, 공통 OnboardingOption·OnboardingDimens·strings.xml)
 - [x] T029 [P] [US1] "쉬지 않고 얼마나 달릴 수 있어요?" 맞춤 질문 화면과 미선택 안내를 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/RunAnswerScreen.kt)
-- [ ] T030 [US1] 두 화면을 `OnboardingNavGraph`에 연결하고 저장 후 목표 화면으로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt)
+- [x] T030 [US1] 두 화면을 `OnboardingNavGraph`에 연결하고 저장 후 목표 화면으로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt)
 - [ ] T031 [US1] 서버 `OnboardingProgressService`에 `RUN_ANSWER_INVALID` 검사를 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
 
 **Checkpoint**: 경험·맞춤 질문 답이 프로필에 저장되고 다음 단계로 이어진다
