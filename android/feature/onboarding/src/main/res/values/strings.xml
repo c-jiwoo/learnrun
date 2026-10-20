@@ -20,4 +20,29 @@
     <string name="onboarding_run_answer_over_30">30분 이상</string>
     <string name="onboarding_run_answer_unknown">잘 모르겠어요</string>
     <string name="onboarding_run_answer_invalid">고른 경험과 맞지 않는 답이에요. 다시 골라 주세요</string>
+
+    <!-- US2 목표 (FR-004~008, research R8·R9 초안 범위). 체중 줄이기는 후속 설계 전까지 목표 화면에 보이지 않는다 -->
+    <string name="onboarding_goal_title">어떤 목표로 달릴까요?</string>
+    <string name="onboarding_goal_axis_duration">이어 달리는 시간</string>
+    <string name="onboarding_goal_axis_distance">달리는 거리</string>
+    <string name="onboarding_goal_axis_record">기록 줄이기</string>
+    <string name="onboarding_goal_axis_weight">체중 줄이기</string>
+    <string name="onboarding_goal_duration_label">목표 시간(분)</string>
+    <string name="onboarding_goal_duration_hint">10~120분, 5분 단위. 비워 둘 수 있어요</string>
+    <string name="onboarding_goal_distance_label">목표 거리(km)</string>
+    <string name="onboarding_goal_distance_hint">1~42km, 0.5km 단위. 비워 둘 수 있어요</string>
+    <string name="onboarding_goal_distance_hint_required">기록을 줄일 거리예요. 1~42km, 0.5km 단위로 꼭 정해 주세요</string>
+    <string name="onboarding_goal_preset_km">%1$skm</string>
+    <string name="onboarding_goal_preset_half">하프</string>
+    <string name="onboarding_goal_preset_full">풀</string>
+    <string name="onboarding_goal_record_label">목표 기록</string>
+    <string name="onboarding_goal_record_minutes">분</string>
+    <string name="onboarding_goal_record_seconds">초</string>
+    <string name="onboarding_goal_record_hint">비워 둘 수 있어요. 1km당 2~15분이 되도록 넣어 주세요</string>
+    <string name="onboarding_goal_error_duration_range">이어 달리는 시간은 10~120분 사이로 넣어 주세요</string>
+    <string name="onboarding_goal_error_duration_step">이어 달리는 시간은 5분 단위로 넣어 주세요</string>
+    <string name="onboarding_goal_error_distance_range">거리는 1~42km 사이로 넣거나 하프·풀을 골라 주세요</string>
+    <string name="onboarding_goal_error_distance_step">거리는 0.5km 단위로 넣거나 하프·풀을 골라 주세요</string>
+    <string name="onboarding_goal_error_target_distance">기록 줄이기는 목표 거리를 꼭 정해 주세요</string>
+    <string name="onboarding_goal_error_target_time">목표 기록은 1km당 2~15분이 되도록 넣어 주세요</string>
 </resources>
