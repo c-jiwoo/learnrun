@@ -179,7 +179,7 @@ Epic: S15P31E104-122
 
 - [x] T061 [US5] `WeeklyPlanner`의 기본 회차 종류가 사용자 인터벌 선택·취소로 바뀌지 않도록 한다(FR-022) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyPlanner.kt)
 - [x] T062 [US5] `SelectionPolicy`에 INTERVAL 선택 조건, INTERVAL의 `Lower(n)` 해석(FR-028), CHALLENGE 전환 시 해제, `intervalStyle` 결정을 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/SelectionPolicy.kt)
-- [ ] T063 [US5] `CompletionRule`의 인터벌 분기(`tracking.completed`가 없을 때만 쓰는 계산)를 007 `IntervalCompletion.isCompleted(intervals)` port로 연결하고, 007 구현 전까지는 core/fixtures의 fake로 검증한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/CompletionRule.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/FakeIntervalCompletion.kt)
+- [x] T063 [US5] `CompletionRule`을 현재 007 저장 계약에 연결한다. `tracking.completed`를 우선하고 없으면 저장된 `intervalSummary.completed`를 읽는다. 둘 다 없으면 판정을 `PENDING`으로 유지하며 구간 목록으로 추정하지 않는다. 실제 007 완료 결과와 Room 판정 연결을 검증한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/CompletionRule.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/JudgementRule.kt)
 - [ ] T064 [US5] `RunSelectionPanel`에 인터벌 선택지를 추가하고, 기록 도전으로 바꾸면 인터벌 선택을 지우고 일반 도전 목표를 보여 준다. 인터벌 구성 구역은 005 화면의 007 slot이 맡는다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt)
 - [ ] T065 [P] [US5] 기록 유지에서 인터벌을 선택하는 샘플 시나리오 `STAGE_INTERVAL_SELECTED`를 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
 

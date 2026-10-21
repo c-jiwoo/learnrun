@@ -48,7 +48,7 @@ Phase 5 구현 범위: `MAINTENANCE + Lower(n)`은 현재 사다리 첫 단계 �
 
 `StageDecision.weeklyGuide: WeeklyRunGuide? = null`은 인정된 runId를 추가한 주간 안내다. null이면 해당 안내를 쓰지 않는다. 빈도·기본 배치·기존 인정 기록을 유지하며, 과거 주 기록을 현재 주로 옮기지 않는다. 승급 목표와 페이스는 저장된 사다리의 `LadderCalculator.stepAt` 결과를 사용한다.
 
-`CompletionRule.isCompleted(start, tracking, intervals)`의 `start`는 기록의 불변 목표인 `GoalSnapshot`이다. `RunStartSnapshot`에는 기록 유지 목표 값이 없으므로 현재 프로필·현재 단계에서 목표를 다시 가져오지 않는다. `tracking.completed`가 있으면 그대로 사용하고, 없을 때만 축별 이전 기록 계산을 한다. 인터벌의 이전 기록 계산은 Phase 7에서 연결한다. 연결 전에는 `tracking.completed`가 없는 인터벌 기록의 판정을 `PENDING`으로 보존한다. 완료 여부가 들어오면 다시 판정하며, 명시된 `true`·`false`는 그대로 인정한다.
+`CompletionRule.isCompleted(start, tracking, intervals)`의 `start`는 기록의 불변 목표인 `GoalSnapshot`이다. `RunStartSnapshot`에는 기록 유지 목표 값이 없으므로 현재 프로필·현재 단계에서 목표를 다시 가져오지 않는다. `tracking.completed`가 있으면 그대로 사용하고, 없을 때만 축별 이전 기록 계산을 한다. 인터벌은 `tracking.completed`가 없을 때만 저장된 `intervalSummary.completed`를 읽는다(007 결과 계약). 둘 다 없으면 판정을 `PENDING`으로 보존하며 완료 근거가 들어오면 다시 판정한다. 명시된 `tracking.completed`의 `true`·`false`가 요약보다 우선한다. 구간의 종료 시각·달성률·통과 여부로 완료를 추정하거나 004가 tracking 값을 다시 쓰지 않는다. `finalizeJudgement`는 저장할 판정·StageState·guide만 검증한다. 과거 tracking·report 전체를 현재 입력 규칙으로 다시 검증하지 않으며, 새 기록 입력의 전체 검증은 그대로 유지한다. 판정 outbox에도 judgement 영역만 담는다.
 
 ## 2. 오늘의 달리기 조회 — 005·012·013
 
