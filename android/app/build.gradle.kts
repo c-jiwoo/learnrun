@@ -88,6 +88,8 @@ dependencies {
     implementation(project(":feature:stage"))
     implementation(project(":feature:tracking"))
     implementation(project(":feature:interval"))
+    // 009 결과 화면. 지금은 앱 시작 때 카카오맵 SDK 초기화(KakaoMapInitializer)만 쓴다.
+    implementation(project(":feature:report"))
     debugImplementation(project(":core:fixtures"))
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)

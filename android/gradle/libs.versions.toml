@@ -31,6 +31,7 @@ ktlintGradle = "14.2.0"
 ktlint = "1.8.0"
 benchmark = "1.5.0"
 uiautomator = "2.4.0"
+kakaomap = "2.15.2"
 
 [libraries]
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
@@ -93,6 +94,8 @@ androidx-test-runner = { module = "androidx.test:runner", version.ref = "android
 androidx-test-junit = { module = "androidx.test.ext:junit-ktx", version.ref = "androidx-junit" }
 androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
 androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }
+# 009 경로 지도. 저장소는 settings.gradle.kts의 카카오 maven에만 있다.
+kakao-maps = { module = "com.kakao.maps.open:android", version.ref = "kakaomap" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

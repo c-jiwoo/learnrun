@@ -257,6 +257,7 @@ com.google.jimfs:jimfs:1.1=androidLintTool
 com.google.protobuf:protobuf-java:3.25.5=androidLintTool,unified-test-platform-gradle-work-action
 com.google.testparameterinjector:test-parameter-injector:1.22=fakeDebugUnitTestLintChecksClasspath,fakeDebugUnitTestRuntimeClasspath,serverDebugUnitTestLintChecksClasspath,serverDebugUnitTestRuntimeClasspath
 com.ibm.icu:icu4j:78.3=fakeDebugUnitTestCompileClasspath,fakeDebugUnitTestLintChecksClasspath,fakeDebugUnitTestRuntimeClasspath,serverDebugUnitTestCompileClasspath,serverDebugUnitTestLintChecksClasspath,serverDebugUnitTestRuntimeClasspath
+com.kakao.maps.open:android:2.15.2=fakeDebugLintChecksClasspath,fakeDebugRuntimeClasspath,fakeDebugUnitTestRuntimeClasspath,serverBenchmarkLintChecksClasspath,serverBenchmarkRuntimeClasspath,serverDebugRuntimeClasspath,serverDebugUnitTestRuntimeClasspath,serverReleaseLintChecksClasspath,serverReleaseRuntimeClasspath
 com.pinterest.ktlint:ktlint-cli-reporter-baseline:1.8.0=ktlint,ktlintBaselineReporter
 com.pinterest.ktlint:ktlint-cli-reporter-checkstyle:1.8.0=ktlint
 com.pinterest.ktlint:ktlint-cli-reporter-core:1.8.0=ktlint,ktlintBaselineReporter
