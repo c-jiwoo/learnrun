@@ -150,6 +150,14 @@ private fun CurrentStageCard(plan: TodayRunPlan) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag("stage_weekly_progress").semantics { contentDescription = progressDescription },
         )
+        if (plan.judgementPendingRunIds.isNotEmpty()) {
+            Text(
+                stringResource(R.string.stage_judgement_pending),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("stage_judgement_pending"),
+            )
+        }
     }
 }
 

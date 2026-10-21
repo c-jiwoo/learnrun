@@ -94,9 +94,10 @@ class ObserveTodayRunPlan
                             }
                         }.catch { cause ->
                             currentCoroutineContext().ensureActive()
-                            // 계정 전환으로 닫힌 이전 DB의 오류만 버린다. 현재 계정의 오류는 화면 경계가 재시도한다.
+                            // provider는 DB를 닫은 뒤 current를 바꾼다. 게시 전 닫힌 DB 오류도 이전 관찰에서만 버린다.
+                            // 열린 현재 DB의 오류는 화면 경계가 재시도하고, 취소는 그대로 전파한다.
                             if (cause is CancellationException || cause !is IllegalStateException ||
-                                db.isOpen || databases.current.value?.database === db
+                                db.isOpen
                             ) {
                                 throw cause
                             }

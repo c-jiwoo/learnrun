@@ -94,6 +94,43 @@ class RunSelectionPanelTest {
     }
 
     @Test
+    fun pendingJudgementAllowsSwitchingBetweenMaintenanceAndChallenge() {
+        val plan = readyPlan(Axis.RECORD).copy(judgementPendingRunIds = listOf(Id(UUID(0, 2))))
+        val selection = mutableStateOf(RunSelection(RunSlotKind.MAINTENANCE))
+        val changes = mutableListOf<RunSelection>()
+        composeRule.setContent {
+            LearnRunTheme {
+                RunSelectionPanel(
+                    plan,
+                    selection.value,
+                    onSelectionChange = {
+                        changes.add(it)
+                        selection.value = it
+                    },
+                    onReassess = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsEnabled().assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 32분")
+
+        composeRule.onNodeWithTag("stage_selection_challenge").assertIsEnabled().performClick()
+
+        composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 6단계")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 31분 20초")
+
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsEnabled().performClick()
+
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 32분")
+        composeRule.runOnIdle {
+            assertEquals(listOf(RunSelection(RunSlotKind.CHALLENGE), RunSelection(RunSlotKind.MAINTENANCE)), changes)
+            assertEquals(listOf(Id(UUID(0, 2))), plan.judgementPendingRunIds)
+        }
+    }
+
+    @Test
     fun unsupportedLowerSelectionHasNoGoalAndChallengeCallbackNormalizesToCurrent() {
         val changes = mutableListOf<RunSelection>()
         show(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4)), onSelectionChange = changes::add)
