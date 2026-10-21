@@ -2,23 +2,23 @@
 
 **Branch**: `docs/S15P31E104-73` | **Date**: 2026-10-19 | **Spec**: [spec.md](spec.md)
 
-**Input**: `specs/009-run-result-report/spec.md`(2026-10-16 작성, 2026-10-19 점수·별 삭제와 004 정리 반영본)
+**Input**: `specs/009-run-result-report/spec.md`(2026-10-16 작성, 2026-10-19 점수·별 삭제와 004 정리 반영본, 2026-10-21 clarify 4건 반영)
 
 ## Summary
 
 달리기가 끝나면 휴대폰이 바로 결과를 계산한다. `core/domain/report`의 순수 Kotlin 판정 엔진이 GAP 반영 1분 페이스로 범위 안 시간 비율, 1km GAP 구간 페이스 변동계수, 통과, 목표 거리 실측 기록, MET 칼로리, 다음에 고칠 점 하나, 다음 달리기 추천을 만들어 001 `report` 영역에 한 번 쓴다. 004는 이 값을 읽어 판정·승급하고, 결과 화면은 004의 판정 상태와 함께 Room을 관찰해 그린다. 서버는 다시 계산하지 않고 값의 일관성만 검사한다.
 
-고도는 GPS 고도 대신 우리 서버가 들고 있는 수치표고모델(DEM)에서 조회한다. 종료 직후 한 번 1.5초 안에 조회해 006 `GapCalculator`로 1km `gapSplits`를 확정하고(이 use case가 유일한 최종 writer), 실패하면 006이 기기 고도로 쓴 값을 그대로 둔다. 경로 지도는 외부 지도 없이 기기 안 Canvas로 그리고(지도 SDK는 확인 필요), 지표 그래프는 011이 만든 `LineChart` 기본형을 확장해 같은 시간축을 공유하는 `SyncedMetricCharts`로 그린다. 기록 카드는 Compose 화면을 Bitmap으로 떠서 Android 공유 시트로 보낸다. 피로(008)·인터벌(007)·AI 피드백(010) 섹션은 고정 자리에 각 스펙이 넘긴 모델을 그린다.
+고도는 GPS 고도 대신 우리 서버가 들고 있는 수치표고모델(DEM)에서 조회한다. 종료 직후 한 번 1.5초 안에 조회해 006 `GapCalculator`로 1km `gapSplits`를 확정하고(이 use case가 유일한 최종 writer), 실패하면 006이 기기 고도로 쓴 값을 그대로 둔다. DEM 조회 API와 앱 연동은 이번에 만들고 로컬 서버·Testcontainers로 검증하며, 실제 DEM 데이터 적재와 배포는 EC2를 받은 뒤 한다. 경로 지도는 `RouteMapRenderer` 뒤의 카카오맵 SDK 위에 그리고, 카카오맵 플래그(`learnrun.kakaoMapEnabled`, 기본 off)가 꺼져 있거나 앱 키가 없거나 SDK를 못 쓰는 환경(테스트·에뮬레이터·키 미설정)에서는 지도 배경 없는 `RouteCanvas`로 그린다. 001이 카카오맵 사용을 정하기 전까지 release 빌드는 플래그를 켜지 않는다. 지표 그래프는 011이 만든 `LineChart` 기본형을 확장해 같은 시간축을 공유하는 `SyncedMetricCharts`로 그린다. 기록 카드는 Compose 화면을 Bitmap으로 떠서 Android 공유 시트로 보낸다. 피로(008)·인터벌(007)·AI 피드백(010) 섹션은 고정 자리에 각 스펙이 넘긴 모델을 그린다. 인터벌 기록의 판정 줄은 통과 여부와 007의 "빠른 구간 평균 달성률 N% · 기준 70%"만 보인다. 짧은 기록은 006 종료 처리에서 서버 전송을 보류하고, "보관"·응답 없이 이탈·다음 앱 실행 때 보내며 "버리기"면 로컬에서만 지운다. "워치만" 짧은 기록은 013이 정하기 전까지 보류 없이 저장 여부만 묻고 "버리기"를 골라도 판정 없이 보관한다([research.md](research.md) 15절).
 
 ## Technical Context
 
 **Language/Version**: 001 [plan.md](../001-foundation/plan.md)를 따른다(앱 Kotlin 2.2.20, Compose, minSdk 28, 서버 Java 21 + Spring Boot 3.5 + PostgreSQL 16).
 
-**Primary Dependencies**: 001 공통 스택. 추가: Compose `GraphicsLayer`(카드 Bitmap), AndroidX Activity `PickVisualMedia`(사진 선택), `FileProvider`(공유). 서버는 DEM 조회에 `mil.nga:tiff`(GeoTIFF 읽기)를 쓴다. 차트·지도는 외부 라이브러리 없이 Compose Canvas로 만든다([research.md](research.md) 4·5절).
+**Primary Dependencies**: 001 공통 스택. 추가: Compose `GraphicsLayer`(카드 Bitmap), AndroidX Activity `PickVisualMedia`(사진 선택), `FileProvider`(공유). 카카오맵 Android SDK `com.kakao.maps.open:android:2.15.2`(maven `https://devrepo.kakao.com/nexus/repository/kakaomap-releases/`, 앱 키는 `local.properties` → `BuildConfig.KAKAO_NATIVE_APP_KEY`, 저장소에 커밋하지 않음. 사용 여부는 별도 플래그 `learnrun.kakaoMapEnabled` → `BuildConfig.KAKAO_MAP_ENABLED`, 기본 false). 서버는 DEM 조회에 `mil.nga:tiff`(GeoTIFF 읽기)를 쓴다. 차트와 지도 fallback(`RouteCanvas`)은 외부 라이브러리 없이 Compose Canvas로 만든다([research.md](research.md) 4·5절).
 
-**Storage**: 001 `RunRecord`의 report 영역(`inRangeTimeRatio`, `passed`, `perceivedExertion`, `recommendation`과 001 계약 1.1.0의 `splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`), `CalorieEstimate`, `TargetDistanceMeasurement`, tracking의 확정 `gapSplits`. 기기에만 두는 보조값(`ReportDetail`)과 기록 카드는 Room에 둔다([data-model.md](data-model.md)).
+**Storage**: 001 `RunRecord`의 report 영역(`inRangeTimeRatio`, `passed`, `perceivedExertion`, `recommendation`과 001 계약 1.1.0의 `splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`), `CalorieEstimate`, `TargetDistanceMeasurement`, tracking의 확정 `gapSplits`. 기기에만 두는 보조값(`ReportDetail`)과 기록 카드, 짧은 기록 전송 보류(`run_upload_holds`)는 Room에 둔다([data-model.md](data-model.md)).
 
-**Testing**: JUnit5 단위 테스트(판정·변동계수·실측 기록·칼로리·고칠 점·추천·종료 GAP 확정), 손계산 표본 10개 golden 테스트(SC-002), Compose UI test(섹션 순서·구간 페이스 고르기·"측정 안 됨"·"판정 중"), Macrobenchmark(종료 직후·"워치만" 수신 직후 결과 표시 3초, 2시간 그래프 드래그 프레임), 서버 OpenAPI 계약 테스트(DEM 조회).
+**Testing**: JUnit5 단위 테스트(판정·변동계수·실측 기록·칼로리·고칠 점·추천·종료 GAP 확정), 손계산 표본 10개 golden 테스트(SC-002), Compose UI test(섹션 순서·구간 페이스 고르기·"측정 안 됨"·"판정 중"), Macrobenchmark(종료 직후·"워치만" 수신 직후 결과 표시 3초, 2시간 그래프 드래그 프레임), 서버 OpenAPI 계약 테스트(DEM 조회, Testcontainers PostgreSQL + 샘플 GeoTIFF 타일), 짧은 기록 전송 보류 테스트(001 sync·006 종료 연동). 실서버 DEM 확인은 EC2 지급 뒤(tasks Phase 9 T089).
 
 **Target Platform**: Android phone(001). "워치만" 기록은 휴대폰으로 넘어온 뒤 같은 엔진으로 계산한다. 서버 Linux/JDK 21.
 
@@ -26,7 +26,7 @@
 
 **Performance Goals**: 종료 → 통과 여부·비율·요약 표시 3초 이내("워치만"은 휴대폰 수신 완료부터, SC-001, DEM 조회 1.5초 포함). 2시간 기록 그래프에서 커서 드래그 중 프레임 드롭 없이 60fps(SC-006). 카드 공유까지 3번 탭 이하(SC-008).
 
-**Constraints**: 오프라인에서도 결과 표시(DEM만 생략), 점수·별 없음, 확정 값은 재열람 때 다시 계산하지 않음, 카드에 위치·경로·이름 없음, 좌표를 외부 지도·고도 업체에 보내지 않음(001 research 9절).
+**Constraints**: 오프라인에서도 결과 표시(DEM만 생략), 점수·별 없음, 확정 값은 재열람 때 다시 계산하지 않음, 카드에 위치·경로·이름 없음. 경로 좌표와 고도 조회 좌표는 외부 업체에 보내지 않는다(001 research 9절). 카카오맵은 경로 좌표를 SDK 안에서만 그리지만 지도 타일 요청에 화면에 보이는 영역이 실려 카카오로 간다. 이것이 001 원칙에 맞는지는 확인 필요(001 담당 결정)이고, 그 전까지는 기본값이 off인 `learnrun.kakaoMapEnabled`를 직접 켠 로컬 빌드에서만 카카오맵을 쓴다. 키가 있어도 플래그가 꺼져 있으면 `RouteCanvas`를 쓰고, release 빌드는 결정 전까지 플래그를 켜지 않는다([research.md](research.md) 5절). 카카오맵 SDK는 `armeabi-v7a`·`arm64-v8a`만 지원해 x86_64 에뮬레이터·JVM 테스트는 `RouteCanvas`로 돈다. 실제 DEM 데이터 적재와 서버 배포는 EC2 지급 뒤라 그 전에는 앱이 DEM 실패 경로(`gapSource=DEVICE`)로 동작한다.
 
 **Scale/Scope**: 5개 User Story, FR-001~037, SC-001~008. 2시간 기록(경로 점 7,200개 내외) 기준으로 설계한다.
 
@@ -80,14 +80,20 @@ android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/
 ├── coaching/ImprovementSelector.kt  # 고칠 점 하나
 ├── coaching/RecommendationPolicy.kt # 기록 유지·기록 도전·제안 없음
 ├── chart/ChartSeriesBuilder.kt      # 10초 평활화·LTTB 600점·배경 띠
+├── ShortRunPolicy.kt                # 짧은 기록 전송 보류 여부(006 종료 처리가 부름)
 └── card/CardContentBuilder.kt       # 카드에 얹을 값, 위치 정보 차단
 android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/
 ├── chart/SyncedMetricCharts.kt      # 쌓인 차트·공유 커서(011 LineChart 기본형 확장)
 ├── chart/LineChart.kt / BarChart.kt # 011 Foundational이 만드는 기본형. 009는 커서 시각·시간 띠·y 범위 띠 옵션만 더함
-└── route/RouteCanvas.kt             # 지도 없는 경로 그림
+├── route/RouteMapRenderer.kt       # 경로 지도 인터페이스(카카오맵·fallback 선택)
+└── route/RouteCanvas.kt             # 지도 배경 없는 fallback 경로 그림
 android/core/data/src/main/kotlin/com/learnrun/core/data/
-└── elevation/ElevationRepository.kt # 서버 DEM 조회, 1.5초 timeout
+├── elevation/ElevationRepository.kt # 서버 DEM 조회, 1.5초 timeout
+└── report/UploadHoldRepository.kt  # run_upload_holds, 보류·해제·버리기·시작 때 일괄 해제
+android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/
+└── RunEngine.kt / RunRecovery.kt    # 006 기존 코드. 종료 저장 때 ShortRunPolicy로 hold를 같은 트랜잭션에 넣음
 android/feature/report/src/main/kotlin/com/learnrun/feature/report/
+├── route/KakaoRouteMap.kt           # 카카오맵 SDK 구현(RouteLine·출발·도착 라벨·끊긴 구간)
 ├── FinalizeRunResultUseCase.kt      # 종료 처리 순서: DEM → gapSplits 확정(006 GapCalculator) → 008 FatigueFinalizer.finish → 판정 → 저장
 ├── ResultScreen.kt / ResultViewModel.kt
 ├── sections/                        # 섹션 자리 렌더러(Fatigue·Interval·AiFeedback·Xp)
@@ -100,9 +106,12 @@ android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/report/
 android/benchmark/src/main/kotlin/com/learnrun/benchmark/
 └── ReportBenchmark.kt               # 결과 표시 3초·그래프 드래그 프레임(Macrobenchmark)
 server/src/main/java/com/learnrun/
-├── elevation/                       # DEM 타일 로더·조회 API
+├── elevation/                       # DEM 타일 로더·조회 API(타일 경로 설정값, 테스트는 샘플 GeoTIFF)
 └── run/report/ReportConsistencyValidator.java
 shared/rules/report-rules.json
+server/src/test/resources/elevation/   # 샘플 GeoTIFF 타일(서울 일부·바다)
 ```
 
-**Structure Decision**: 계산은 모두 `core/domain/report`의 순수 함수다. GAP 계산식은 006 `GapCalculator`를 부르고 따로 두지 않는다. 004·010·011은 `feature/report`를 import하지 않고 001 `RunRecord`와 `core/domain/report`의 공개 계약만 읽는다. 선·막대 기본형은 011이 `core/designsystem/chart`에 만들고, 009는 그 위에 `SyncedMetricCharts`를 만들며 경로 그림(`RouteCanvas`)도 011이 같이 쓰므로 `core/designsystem`에 둔다. 종료 처리 순서(`FinalizeRunResultUseCase`)는 009가 소유하고, 확정 `gapSplits`를 한 번 쓴 뒤 008의 `FatigueFinalizer.finish(runId)`와 004의 `StageRepository.finalizeJudgement`를 port로 호출한다. 서버는 report 영역을 다시 계산하지 않고 `ReportConsistencyValidator`로 값 사이 관계(비율 ↔ 통과 ↔ 실측 기록 ↔ 목표 기록)만 검사해 어긋나면 422로 거절한다.
+**Structure Decision**: 계산은 모두 `core/domain/report`의 순수 함수다. GAP 계산식은 006 `GapCalculator`를 부르고 따로 두지 않는다. 004·010·011은 `feature/report`를 import하지 않고 001 `RunRecord`와 `core/domain/report`의 공개 계약만 읽는다. 선·막대 기본형은 011이 `core/designsystem/chart`에 만들고, 009는 그 위에 `SyncedMetricCharts`를 만들며 경로 그림 인터페이스(`RouteMapRenderer`)와 fallback(`RouteCanvas`)도 011이 같이 쓰므로 `core/designsystem`에 두고, SDK 의존이 있는 `KakaoRouteMap`은 `feature/report`에 둬서 `core/designsystem`이 카카오 SDK에 의존하지 않게 한다. 종료 처리 순서(`FinalizeRunResultUseCase`)는 009가 소유하고, 확정 `gapSplits`를 한 번 쓴 뒤 008의 `FatigueFinalizer.finish(runId)`와 004의 `StageRepository.finalizeJudgement`를 port로 호출한다. 서버는 report 영역을 다시 계산하지 않고 `ReportConsistencyValidator`로 값 사이 관계(비율 ↔ 통과 ↔ 실측 기록 ↔ 목표 기록)만 검사해 어긋나면 422로 거절한다.
+
+짧은 기록 전송 보류는 006이 이미 dev에 머지된 종료 처리(`RunEngine`·`RunRecovery`)와 001 `RunRepository.finish`·`SyncCoordinator`를 고친다. 판정 규칙(`ShortRunPolicy`)은 009가 소유하고, 006은 종료 저장 트랜잭션에서 이 함수를 불러 hold 행을 함께 쓴다. 해제·버리기는 009 결과 화면과 앱 시작 처리가 맡는다([research.md](research.md) 15절).
