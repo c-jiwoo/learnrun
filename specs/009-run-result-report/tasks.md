@@ -149,8 +149,8 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 3
 
-- [ ] T053 [P] [US3] 고칠 점 선택 테스트 작성: 008 `ImprovementHint` → 변동계수 ≥ 0.08 → 범위 밖 시간 10% 이상이면 빠름·느림 중 긴 쪽 → 해당 없으면 `report.fix.none` 기본 문구, 모든 표본에서 정확히 1개(SC-003) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelectorTest.kt`)
-- [ ] T054 [P] [US3] 추천 정책 테스트 작성: `CHALLENGE`·비율 ≥ 0.95·억제 없음일 때만 `CHALLENGE`, 억제 사유 `FATIGUE_SIGNAL`·`RPE_HIGH`·`CHECKIN_FATIGUE_HIGH`·`BELOW_THRESHOLD`·`NOT_CHALLENGE`, 측정 `NONE`, 억제 조건 하나라도 있으면 `CHALLENGE` 0건(SC-004) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicyTest.kt`)
+- [x] T053 [P] [US3] 고칠 점 선택 테스트 작성: 008 `ImprovementHint` → 변동계수 ≥ 0.08 → 범위 밖 시간 10% 이상이면 빠름·느림 중 긴 쪽 → 해당 없으면 `report.fix.none` 기본 문구, 모든 표본에서 정확히 1개(SC-003) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelectorTest.kt`)
+- [x] T054 [P] [US3] 추천 정책 테스트 작성: `CHALLENGE`·비율 ≥ 0.95·억제 없음일 때만 `CHALLENGE`, 억제 사유 `FATIGUE_SIGNAL`·`RPE_HIGH`·`CHECKIN_FATIGUE_HIGH`·`BELOW_THRESHOLD`·`NOT_CHALLENGE`, 측정 `NONE`, 억제 조건 하나라도 있으면 `CHALLENGE` 0건(SC-004) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicyTest.kt`)
 - [ ] T055 [P] [US3] Compose UI 테스트 작성: 고칠 점 하나, 추천 문구와 "알겠어요" 버튼 하나, 체감 4~5 선택 시 추천이 `MAINTENANCE`로 바뀜, 닫을 때 `recommendationClosedAt` 확정, 004 예약 생성 0건 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/RecommendationTest.kt`)
 
 ### Implementation for User Story 3
