@@ -177,7 +177,7 @@ Epic: S15P31E104-122
 
 ### Implementation for User Story 5
 
-- [ ] T061 [US5] `WeeklyPlanner`의 기본 회차 종류가 사용자 인터벌 선택·취소로 바뀌지 않도록 한다(FR-022) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyPlanner.kt)
+- [x] T061 [US5] `WeeklyPlanner`의 기본 회차 종류가 사용자 인터벌 선택·취소로 바뀌지 않도록 한다(FR-022) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyPlanner.kt)
 - [ ] T062 [US5] `SelectionPolicy`에 INTERVAL 선택 조건, INTERVAL의 `Lower(n)` 해석(FR-028), CHALLENGE 전환 시 해제, `intervalStyle` 결정을 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/SelectionPolicy.kt)
 - [ ] T063 [US5] `CompletionRule`의 인터벌 분기(`tracking.completed`가 없을 때만 쓰는 계산)를 007 `IntervalCompletion.isCompleted(intervals)` port로 연결하고, 007 구현 전까지는 core/fixtures의 fake로 검증한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/CompletionRule.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/FakeIntervalCompletion.kt)
 - [ ] T064 [US5] `RunSelectionPanel`에 인터벌 선택지를 추가하고, 기록 도전으로 바꾸면 인터벌 선택을 지우고 일반 도전 목표를 보여 준다. 인터벌 구성 구역은 005 화면의 007 slot이 맡는다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt)
