@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 import com.learnrun.stage.GoalChange;
 import com.learnrun.stage.GoalChangeField;
 import com.learnrun.stage.GoalChangeStatus;
@@ -62,29 +63,112 @@ class GoalChangeRangeValidationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(1, count(account));
   }
 
+  @Test
+  void rejectsDurationOutOfRange() {
+    TestAccount account = createAccount();
+    ObjectNode next = goal("DURATION").put("durationMs", 1L);
+
+    MvcResult result = post(account, SYNC, mutation(0).withGoalChanges(List.of(goalChange(next))));
+
+    assertRejected(result, GoalInputPolicy.DURATION_OUT_OF_RANGE, "newValue.durationMs");
+    assertEquals(0, count(account));
+  }
+
+  @Test
+  void rejectsDistanceOutOfRange() {
+    TestAccount account = createAccount();
+    ObjectNode next = goal("DISTANCE").put("distanceMeters", 43_000.0);
+
+    MvcResult result = post(account, SYNC, mutation(0).withGoalChanges(List.of(goalChange(next))));
+
+    assertRejected(result, GoalInputPolicy.DISTANCE_OUT_OF_RANGE, "newValue.distanceMeters");
+    assertEquals(0, count(account));
+  }
+
+  @Test
+  @SneakyThrows
+  void axisChangeIsNotChecked() {
+    TestAccount account = createAccount();
+    GoalChange axis =
+        change(
+            GoalChangeField.AXIS,
+            TextNode.valueOf("RECORD"),
+            TextNode.valueOf("DURATION"),
+            GoalChangeStatus.PENDING);
+
+    MvcResult result = post(account, SYNC, mutation(0).withGoalChanges(List.of(axis)));
+
+    assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+    assertEquals(1, count(account));
+  }
+
+  // 취소된 예약은 적용되지 않으므로 새 값을 검사하지 않는다(PENDING만 본다).
+  @Test
+  @SneakyThrows
+  void cancelledChangeIsNotChecked() {
+    TestAccount account = createAccount();
+    GoalChange cancelled =
+        change(
+            GoalChangeField.GOAL,
+            recordPrevious(),
+            goal("RECORD").put("distanceMeters", 5_300.0),
+            GoalChangeStatus.CANCELLED);
+
+    MvcResult result = post(account, SYNC, mutation(0).withGoalChanges(List.of(cancelled)));
+
+    assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+  }
+
+  // RECORD 거리 누락은 001 FoundationPayloadValidator가 hook보다 먼저 400으로 막는다. 그래서 예약 경로에서는
+  // GoalInputPolicy의 TARGET_DISTANCE_REQUIRED가 나오지 않는다.
+  @Test
+  @SneakyThrows
+  void recordWithoutDistanceIsRejectedBy001First() {
+    TestAccount account = createAccount();
+    ObjectNode next = goal("RECORD").put("targetTimeMs", 1_800_000L);
+
+    MvcResult result = post(account, SYNC, mutation(0).withGoalChanges(List.of(goalChange(next))));
+
+    assertEquals(400, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+    assertEquals(0, count(account));
+  }
+
   /** 2026-10-14(수) 서울에서 RECORD 5km → 새 목표 변경. 적용일은 10-19(월). */
   private static GoalChange recordGoal(double distanceMeters, Long targetTimeMs) {
-    ObjectNode previous =
-        JsonNodeFactory.instance.objectNode().put("axis", "RECORD").put("distanceMeters", 5_000.0);
-    ObjectNode next =
-        JsonNodeFactory.instance
-            .objectNode()
-            .put("axis", "RECORD")
-            .put("distanceMeters", distanceMeters);
+    ObjectNode next = goal("RECORD").put("distanceMeters", distanceMeters);
     if (targetTimeMs != null) {
       next.put("targetTimeMs", targetTimeMs);
     }
+    return goalChange(next);
+  }
+
+  private static GoalChange goalChange(JsonNode next) {
+    return change(GoalChangeField.GOAL, recordPrevious(), next, GoalChangeStatus.PENDING);
+  }
+
+  private static ObjectNode goal(String axis) {
+    return JsonNodeFactory.instance.objectNode().put("axis", axis);
+  }
+
+  // 테스트 계정 프로필의 현재 목표.
+  private static ObjectNode recordPrevious() {
+    return goal("RECORD").put("distanceMeters", 5_000.0);
+  }
+
+  private static GoalChange change(
+      GoalChangeField field, JsonNode previous, JsonNode next, GoalChangeStatus status) {
+    Instant changedAt = Instant.parse("2026-10-14T03:00:00Z");
     return new GoalChange(
         UUID.randomUUID(),
-        GoalChangeField.GOAL,
+        field,
         previous,
         next,
-        Instant.parse("2026-10-14T03:00:00Z"),
+        changedAt,
         LocalDate.of(2026, 10, 19),
         "Asia/Seoul",
-        GoalChangeStatus.PENDING,
+        status,
         null,
-        null);
+        status == GoalChangeStatus.CANCELLED ? changedAt.plusSeconds(3_600) : null);
   }
 
   @SneakyThrows
