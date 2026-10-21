@@ -125,14 +125,14 @@ Epic: S15P31E104-136
 
 ### Tests for User Story 4
 
-- [ ] T030 [P] [US4] `IntervalPolicy.onExternalSignal` 테스트: 빠른 구간 2 중 FATIGUE면 구간 2 유지·구간 3부터 6:50~7:20·`interval.adjust_easier`·`adjusted=true`·`originalTargetPace` 저장, 빠른 구간 중 OVERLOAD면 1초 안 `CUT`·계획 길이 회복 시작·`interval.switch_recovery`, 회복·워밍업·쿨다운 중 OVERLOAD는 조정으로 세지 않음, 조정 2회 뒤 세 번째 FATIGUE면 조정 없이 `interval.suggest_finish`·`suggestFinish=true`, 2회 뒤 OVERLOAD는 횟수와 관계없이 회복 전환 + 종료 제안, 같은 신호 id 2번은 한 번만, DRIFT 무시 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPolicyAdjustmentTest.kt)
-- [ ] T031 [P] [US4] 조정 판정 테스트: 조정된 빠른 구간은 조정된 목표로 `inRangeTimeRatio` 계산, `intervalSummary.adjustments`에 시각·사유·신호 id·구간·전후 목표 기록, OVERLOAD는 페이스 값 null, `finishSuggestedAt` 저장 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalAdjustmentJudgeTest.kt)
+- [x] T030 [P] [US4] `IntervalPolicy.onExternalSignal` 테스트: 빠른 구간 2 중 FATIGUE면 구간 2 유지·구간 3부터 6:50~7:20·`interval.adjust_easier`·`adjusted=true`·`originalTargetPace` 저장, 빠른 구간 중 OVERLOAD면 1초 안 `CUT`·계획 길이 회복 시작·`interval.switch_recovery`, 회복·워밍업·쿨다운 중 OVERLOAD는 조정으로 세지 않음, 조정 2회 뒤 세 번째 FATIGUE면 조정 없이 `interval.suggest_finish`·`suggestFinish=true`, 2회 뒤 OVERLOAD는 횟수와 관계없이 회복 전환 + 종료 제안, 같은 신호 id 2번은 한 번만, DRIFT 무시 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPolicyAdjustmentTest.kt)
+- [x] T031 [P] [US4] 조정 판정 테스트: 조정된 빠른 구간은 조정된 목표로 `inRangeTimeRatio` 계산, `intervalSummary.adjustments`에 시각·사유·신호 id·구간·전후 목표 기록, OVERLOAD는 페이스 값 null, `finishSuggestedAt` 저장 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalAdjustmentJudgeTest.kt)
 
 ### Implementation for User Story 4
 
-- [ ] T032 [US4] `IntervalPolicy.onExternalSignal`: 신호 id 중복 방지, 피로 누적 오프셋(`paceOffsetSecPerKm`), 과강도 `CUT`·회복 전환과 즉시 `wakeAtMovingMs`, 조정 횟수·세 번째 신호부터 제안만 하는 규칙 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
-- [ ] T033 [US4] `finalize`에 조정 반영: 조정 구간 판정 목표, `adjustmentCount`·`adjustments`·`finishSuggestedAt` 저장 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
-- [ ] T034 [US4] `IntervalRunPanel`에 조정 표시와 종료 제안 카드("계속"을 누르면 기록 이어짐) 추가 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalRunPanel.kt)
+- [x] T032 [US4] `IntervalPolicy.onExternalSignal`: 신호 id 중복 방지, 피로 누적 오프셋(`paceOffsetSecPerKm`), 과강도 `CUT`·회복 전환과 즉시 `wakeAtMovingMs`, 조정 횟수·세 번째 신호부터 제안만 하는 규칙 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
+- [x] T033 [US4] `finalize`에 조정 반영: 조정 구간 판정 목표, `adjustmentCount`·`adjustments`·`finishSuggestedAt` 저장 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
+- [x] T034 [US4] `IntervalRunPanel`에 조정 표시와 종료 제안 카드("계속"을 누르면 기록 이어짐) 추가 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalRunPanel.kt)
 
 **Checkpoint**: 모든 User Story가 fake 엔진·fake 신호로 독립 검증된다.
 

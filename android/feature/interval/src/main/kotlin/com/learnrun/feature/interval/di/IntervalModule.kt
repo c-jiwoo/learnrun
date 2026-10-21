@@ -4,6 +4,7 @@ import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.interval.IntervalSegmentsReader
 import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.feature.interval.run.IntervalFinishCards
 import com.learnrun.feature.interval.run.IntervalSegmentsTracker
 import dagger.Module
 import dagger.Provides
@@ -33,4 +34,9 @@ object IntervalModule {
     @Singleton
     fun intervalSegmentsReader(reader: RunSessionReader): IntervalSegmentsReader =
         IntervalSegmentsTracker(reader, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+
+    /** 종료 제안 카드 닫힘 여부. 패널 기본값과 같은 인스턴스를 내준다. */
+    @Provides
+    @Singleton
+    fun intervalFinishCards(): IntervalFinishCards = IntervalFinishCards.Shared
 }
