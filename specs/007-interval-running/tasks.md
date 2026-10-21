@@ -86,11 +86,11 @@ Epic: S15P31E104-136
 
 ### Implementation for User Story 2
 
-- [ ] T020 [US2] `IntervalPolicy.onTick`·`onEvent`: 이동 시간 기준 구간 타이머, 10초 전 예고·전환 안내 요청(`source=INTERVAL`), 구간별 `targetPace`·`paceCues`·`wakeAtMovingMs`·`view` 반환, 쿨다운 뒤 `interval.done`, `disableCues={GOAL_COMPLETED}` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
+- [x] T020 [US2] `IntervalPolicy.onTick`·`onEvent`: 이동 시간 기준 구간 타이머, 10초 전 예고·전환 안내 요청(`source=INTERVAL`), 구간별 `targetPace`·`paceCues`·`wakeAtMovingMs`·`view` 반환, 쿨다운 뒤 `interval.done`, `disableCues={GOAL_COMPLETED}` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
 - [ ] T021 [US2] 구간 경계 노출: `RunSample.policyTag`(`WARMUP:0`, `FAST:n`, `RECOVERY:n`, `COOLDOWN:0`, `AFTER`)와 008이 구독하는 `IntervalSegmentsReader.current: StateFlow<ActiveSegment?>`. 인터페이스는 domain에 두고, 구현은 006 `RunSessionReader.snapshot`의 `IntervalView`가 바뀔 때 갱신한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalSegmentsReader.kt, android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalSegmentsTracker.kt)
 - [x] T022 [P] [US2] `SegmentJudge`: 구간 안 매초 `PaceSecond`(초별 시각·페이스, 007 domain 타입)와 001 `Tracking`의 `pauses`·`segments`·`heartRateSamples`로 제외 사유 초를 뺀 판정 초 기준 범위 비율·심박 비율, 판정 초 50% 미만 구간 제외와 사유(정해진 순서의 첫 번째) 계산. 013 심박 보충 재계산이 같은 함수를 쓰게 공개 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/SegmentJudge.kt)
 - [x] T023 [P] [US2] `IntervalSummaryCalculator`: 끝난 구간 수(DONE·CUT) / 계획된 빠른·회복 구간 수로 완료, 빠른·회복 단순 평균, 끝난 빠른 구간 기준 judgeable, passed (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalSummaryCalculator.kt)
-- [ ] T024 [US2] `IntervalPolicy.finalize`: 진행 중 구간 `UNFINISHED`, 001 `Interval` 실제 필드(시각·이동 시간·평균 페이스·비율·제외)와 `intervalSummary` 결과, `tracking.completed`에 같은 완료 값 반환(006이 저장). 001 계약 1.1.0의 `intervalSummary`와 `Interval.excludedReason` 코드 목록 필요 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
+- [x] T024 [US2] `IntervalPolicy.finalize`: 진행 중 구간 `UNFINISHED`, 001 `Interval` 실제 필드(시각·이동 시간·평균 페이스·비율·제외)와 `intervalSummary` 결과, `tracking.completed`에 같은 완료 값 반환(006이 저장). 001 계약 1.1.0의 `intervalSummary`와 `Interval.excludedReason` 코드 목록 필요 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
 - [x] T025 [P] [US2] `IntervalRunPanel` 컴포저블: 006 달리기 화면이 `policyView`가 `IntervalView`일 때 큰 숫자 영역 대신 꽂는 조각 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalRunPanel.kt)
 
 **Checkpoint**: P1 Story 두 개로 인터벌 한 번을 구성·실행·판정·저장할 수 있다.

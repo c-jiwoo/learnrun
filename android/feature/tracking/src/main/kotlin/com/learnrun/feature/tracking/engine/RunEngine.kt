@@ -296,7 +296,8 @@ class RunEngine(
         if (state == RunSessionState.FINISHING) return
         val nowNanos = now()
         advance(nowNanos)
-        apply(policy.onTick(policyState, engineTick(nowNanos)))
+        // 1초 tick에는 이번 초 샘플을 넘긴다. 007은 이 페이스로 구간 판정 입력을 모은다. 예약 tick(wake)은 샘플 없이 부른다.
+        apply(policy.onTick(policyState, engineTick(nowNanos, sampleAt(nowNanos))))
         coachPace(nowNanos)
         checkPauseTimeout(nowNanos)
         val sample = sampleAt(nowNanos)
@@ -610,7 +611,10 @@ class RunEngine(
 
     // ---------- 정책·목표 ----------
 
-    private fun engineTick(nowNanos: Long): EngineTick {
+    private fun engineTick(
+        nowNanos: Long,
+        sample: RunSample? = null,
+    ): EngineTick {
         val stoppedSinceMs = lastMotion?.stoppedSinceMs?.takeIf { motion.stopped }
         return EngineTick(
             at = wallAt(nowNanos),
@@ -623,7 +627,7 @@ class RunEngine(
             currentContinuousMs = tracker.currentMs,
             signalLost = filter.signalLost,
             appGapMs = session.appGapMs,
-            sample = null,
+            sample = sample,
         )
     }
 
