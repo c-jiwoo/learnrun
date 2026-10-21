@@ -194,6 +194,55 @@ class PrepareStageStartTest {
         }
 
     @Test
+    fun `범위 안 낮은 단계는 아직 Unavailable이며 주간 평가를 모두 롤백한다`() =
+        runTest {
+            val sample = seed()
+            clock.advance(Duration.ofDays(7))
+            val input = request().copy(selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4)))
+            assertEquals(DomainResult.Failure(DomainError.Unavailable()), stages().prepareStart(input))
+            assertEquals(sample.stageState, stages().observe().first())
+            assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
+            assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test
+    fun `인터벌은 스테이지 없이 받은 목표와 낮은 단계 snapshot을 보존하고 날짜만 정규화한다`() =
+        runTest {
+            val source = request().startSnapshot!!
+            val goal = request().goalSnapshot!!.copy(stageNumber = 2)
+            val supplied = source.copy(currentStageNumber = 5, selectedStageNumber = 2, preparedGoalSnapshot = goal)
+            val input = request().copy(kind = RunKind.INTERVAL, selection = null, startSnapshot = supplied, autoPause = false)
+            clock.advance(Duration.ofDays(7))
+            val prepared = stages().prepareStart(input).getOrNull()!!
+            val date = RunCalendar.localDateOf(clock.now(), clock.zoneId())
+            assertEquals(
+                supplied.copy(
+                    localDate = date,
+                    belongingWeek = RunCalendar.belongingWeekOf(date),
+                    autoPause = false,
+                ),
+                prepared,
+            )
+            assertTrue(account.outbox().isEmpty())
+            assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+            assertNull(stages().observe().first())
+        }
+
+    @Test
+    fun `인터벌의 잘못된 snapshot과 누락 snapshot은 정상 검증 오류로 거절한다`() =
+        runTest {
+            val input = request().copy(kind = RunKind.INTERVAL, selection = null)
+            val invalid = input.startSnapshot!!.copy(selectedStageNumber = 0)
+            assertEquals(invalid.validate(), stages().prepareStart(input.copy(startSnapshot = invalid)))
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation("REQUIRED", "startSnapshot")),
+                stages().prepareStart(input.copy(startSnapshot = null)),
+            )
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test
     fun `범위 밖 단계 선택 실패는 새 주 guide cursor 상태와 outbox를 롤백한다`() =
         runTest {
             val sample = seed()

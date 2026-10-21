@@ -28,7 +28,12 @@
 | `Validation(SELECTION_STALE)` | 화면을 연 뒤 승급·사다리 교체로 고른 단계가 범위를 벗어났다 | 005가 최신 `TodayRunPlan`으로 다시 보여 주고 사용자가 다시 누른다 |
 | `Validation(CHALLENGE_UNAVAILABLE)` | 최고 단계에서 도전을 골랐다 | 같은 처리 |
 | `Validation(STAGE_NOT_READY)` | 스테이지 상태 없음(온보딩 전·첫 측정 전·시작 강도 미저장) | 005가 002·003으로 안내 |
+| `Unavailable` | Phase 5의 낮은 단계 유지 선택 연결 전, 현재 사다리 범위 안의 `Lower`를 골랐다 | 재조회로 해결되지 않는다. 해당 선택은 제공하지 않고 현재 단계 유지를 사용한다 |
 
+
+Phase 3 구현 범위: `MAINTENANCE + Lower`는 현재 사다리 첫 단계 이상·현재 단계 미만이면 `Unavailable`, 그 범위를 벗어나면 `Validation(SELECTION_STALE)`을 반환한다. `CHALLENGE`는 `Current`로 정규화한다. 낮은 단계 유지 선택은 Phase 5에서 연결한다.
+
+`ResolveRunSelection`의 `INTERVAL` 해석은 Phase 7에서 연결하므로 현재는 `Unavailable`이다. 이 제한을 기존 007 출발 경로에 적용하지 않는다. Phase 7 연결 전 `prepareStart(INTERVAL)`은 전달받은 snapshot을 검증해 반환하고, 스테이지 상태·선택 해석·주간 평가를 요구하지 않는다. 호출자가 전달한 인터벌 목표와 단계 값은 유지하며 날짜·시간대·자동 일시정지 설정은 출발 시점에 맞춘다. `MAINTENANCE`·`CHALLENGE`의 스테이지 준비 조건은 그대로 적용한다.
 
 ### 주간 평가 입력과 저장 결과
 

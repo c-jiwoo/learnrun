@@ -160,9 +160,21 @@ class StageRepositoryImpl(
 
                         override fun zoneId() = zone
                     }
-                val profile = db.userProfileDao().get(userId.toString())?.toDomain()
                 val startedAt = request.startedAt ?: now
                 val date = RunCalendar.localDateOf(startedAt, zone)
+                // Phase 7 선택 연결 전까지 007이 만든 인터벌 시작 조건을 그대로 검증한다.
+                // 스테이지 준비나 목표 재해석으로 호출 측의 인터벌 목표·선택 단계를 덮어쓰지 않는다.
+                if (request.kind == RunKind.INTERVAL) {
+                    val supplied = request.startSnapshot ?: return@transact validationFailure(ValidationCodes.REQUIRED, "startSnapshot")
+                    return@transact supplied
+                        .copy(
+                            zoneId = zone,
+                            localDate = date,
+                            belongingWeek = RunCalendar.belongingWeekOf(date),
+                            autoPause = request.autoPause,
+                        ).validate()
+                }
+                val profile = db.userProfileDao().get(userId.toString())?.toDomain()
                 val base =
                     request.startSnapshot ?: run {
                         val input = profile ?: return@transact validationFailure("STAGE_NOT_READY")
