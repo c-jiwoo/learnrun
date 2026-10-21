@@ -11,6 +11,8 @@ import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.model.StageLadder
+import com.learnrun.core.domain.stage.model.StageRuleCursor
+import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 
 /** 004 스테이지 규칙 port. 순수 함수이며 저장은 [StageRepository]가 한다. 004 구현 전에는 core/fixtures의 fake를 쓴다. */
@@ -20,6 +22,14 @@ interface StageRuleEngine {
         reservations: List<LadderReservation>,
         clock: Clock,
     ): StartDecision
+
+    /** 주간 저장값을 함께 받은 평가. 기존 구현은 세 인자 호출을 그대로 사용한다. */
+    fun prepare(
+        state: StageState?,
+        reservations: List<LadderReservation>,
+        clock: Clock,
+        weekly: WeeklyPreparationContext,
+    ): StartDecision = prepare(state, reservations, clock)
 
     fun applyJudgement(
         state: StageState,
@@ -40,6 +50,9 @@ data class StartDecision(
     val stageState: StageState?,
     val reservations: List<LadderReservation>,
     val replacement: LadderReplacementHistory?,
+    // 저장할 변경분만 반환한다. null이면 해당 표를 쓰지 않는다.
+    val weeklyGuide: WeeklyRunGuide? = null,
+    val cursor: StageRuleCursor? = null,
 )
 
 /** 판정 결과. stageState가 null이면 상태를 바꾸지 않는다. 004가 필드를 더한다. */

@@ -13,6 +13,7 @@ import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
@@ -158,6 +159,89 @@ class StageRuleEnginePrepareTest {
             assertEquals(stale.copy(belongingWeek = monday, weeklyCompletedRuns = 2), result.stageState)
             assertNull(result.weeklyGuide)
         }
+    }
+
+    @Test
+    fun `늦게 추가된 인정 기록은 빈도를 넘어도 반영하고 다음 평가에서 쓰기를 반복하지 않는다`() {
+        val now = boundary.plusSeconds(60)
+        val savedGuide =
+            firstGuide.copy(
+                recognizedRunIds = recognized + setOf(Id(UUID(0, 103)), Id(UUID(0, 104))),
+                lowerStageSuggestedAt = boundary,
+            )
+        val savedCursor = cursor(monday, boundary)
+
+        val result = prepare(state, now, frequency = 5, guide = savedGuide, cursor = savedCursor)
+
+        assertEquals(state.copy(weeklyCompletedRuns = 4), result.stageState)
+        assertNull(result.weeklyGuide)
+        assertNull(result.cursor)
+
+        val repeated =
+            prepare(
+                result.stageState,
+                now.plusSeconds(60),
+                frequency = 5,
+                guide = savedGuide,
+                cursor = savedCursor,
+            )
+
+        assertEquals(result.stageState, repeated.stageState)
+        assertNull(repeated.weeklyGuide)
+        assertNull(repeated.cursor)
+    }
+
+    @Test
+    fun `여러 주를 건너뛰면 현재 주 guide만 만들고 저장 후에는 다시 쓰지 않는다`() {
+        val now = boundary.plus(Duration.ofDays(21))
+        val week = monday.plusWeeks(3)
+        val previousState = state.copy(weeklyCompletedRuns = 2)
+        val result = prepare(previousState, now, frequency = 4, cursor = cursor(monday, boundary))
+
+        assertEquals(previousState.copy(belongingWeek = week, weeklyCompletedRuns = 0), result.stageState)
+        assertEquals(guide(week, now, frequency = 4), result.weeklyGuide)
+        assertEquals(cursor(week, now), result.cursor)
+
+        val repeated =
+            prepare(
+                result.stageState,
+                now.plusSeconds(60),
+                guide = result.weeklyGuide,
+                cursor = result.cursor,
+            )
+        assertEquals(result.stageState, repeated.stageState)
+        assertNull(repeated.weeklyGuide)
+        assertNull(repeated.cursor)
+    }
+
+    @Test
+    fun `조회한 guide가 다른 주나 사용자의 것이면 완료 수로 쓰지 않는다`() {
+        val invalidGuides =
+            listOf(
+                firstGuide.copy(weekStart = monday.minusWeeks(1)),
+                firstGuide.copy(userId = Id(UUID(0, 999))),
+            )
+
+        for (invalidGuide in invalidGuides) {
+            assertThrows(IllegalArgumentException::class.java) {
+                prepare(state, boundary, guide = invalidGuide)
+            }
+        }
+    }
+
+    @Test
+    fun `주간 context overload를 port로 호출해도 주 전환을 평가한다`() {
+        val port: StageRuleEngine = engine
+        val result =
+            port.prepare(
+                state,
+                sample.ladderReservations,
+                FixedClock(boundary, seoul),
+                WeeklyPreparationContext(weeklyFrequency = 3),
+            )
+
+        assertEquals(guide(monday, boundary), result.weeklyGuide)
+        assertEquals(cursor(monday, boundary), result.cursor)
     }
 
     @Test
