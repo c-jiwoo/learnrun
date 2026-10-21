@@ -16,6 +16,7 @@ import com.learnrun.app.foundation.FoundationDependencies
 import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
+import com.learnrun.app.navigation.RunPolicySlot
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.port.ConsentRepository
@@ -97,7 +98,11 @@ class MainActivity : ComponentActivity() {
                                 assessment = assessment,
                                 stages = stages,
                                 runScreen = { onFinished ->
-                                    RunRoute(viewModel = hiltViewModel(), onFinished = { onFinished(it.toString()) })
+                                    RunRoute(
+                                        viewModel = hiltViewModel(),
+                                        onFinished = { onFinished(it.toString()) },
+                                        policySlot = { RunPolicySlot(it) },
+                                    )
                                 },
                                 voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
                                 runRequested = running,
