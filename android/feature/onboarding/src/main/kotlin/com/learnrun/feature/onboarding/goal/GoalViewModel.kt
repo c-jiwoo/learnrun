@@ -78,25 +78,24 @@ class GoalViewModel
             }
         }
 
-        fun selectAxis(axis: Axis) = edit { it.copy(axis = axis.takeIf { a -> a in RUNNING_AXES } ?: it.axis) }
+        fun selectAxis(axis: Axis) = edit { it.withAxis(axis) }
 
-        fun changeDuration(text: String) = edit { it.copy(durationMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS)) }
+        fun changeDuration(text: String) = edit { it.withDuration(text) }
 
-        fun changeDistance(text: String) = edit { it.copy(distanceKm = decimalText(text).take(DISTANCE_CHARS)) }
+        fun changeDistance(text: String) = edit { it.withDistance(text) }
 
         fun choosePreset(meters: Double) = edit { it.copy(distanceKm = kmText(meters)) }
 
-        fun changeRecordMinutes(text: String) = edit { it.copy(recordMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS)) }
+        fun changeRecordMinutes(text: String) = edit { it.withRecordMinutes(text) }
 
-        fun changeRecordSeconds(text: String) = edit { it.copy(recordSeconds = text.filter(Char::isDigit).take(SECONDS_DIGITS)) }
+        fun changeRecordSeconds(text: String) = edit { it.withRecordSeconds(text) }
 
         fun submit() {
             val current = _state.value
             val axis = current.axis ?: return
             if (!current.loaded || current.saving) return
             val input = current.toGoalInput()
-            // 숫자로 바꾸지 못한 칸은 비운 값이 아니라 범위 밖 입력이다.
-            val violations = current.inputViolations().ifEmpty { GoalInputValidator.validate(axis, input, null) }
+            val violations = current.goalViolations()
             if (violations.isNotEmpty()) {
                 _state.update { it.copy(violations = violations) }
                 return
@@ -118,14 +117,39 @@ class GoalViewModel
         companion object {
             /** 목표 화면에 보이는 축. 체중 줄이기는 후속 설계 전까지 빠진다(spec US2·US4). */
             val RUNNING_AXES = listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD)
-
-            // 분은 120분·풀코스 목표 기록(최대 632분)을 넘는 값만 막으면 되므로 세 자리, 초는 두 자리다.
-            // 거리는 하프 "21.0975"까지 받으려고 일곱 글자다. 자릿수를 막아 Long 곱셈이 넘치지 않게 한다.
-            private const val MINUTES_DIGITS = 3
-            private const val SECONDS_DIGITS = 2
-            private const val DISTANCE_CHARS = 7
         }
     }
+
+// 온보딩 목표 단계와 설정(US5)이 같이 쓰는 입력 변경.
+// 분은 120분·풀코스 목표 기록(최대 632분)을 넘는 값만 막으면 되므로 세 자리, 초는 두 자리다.
+// 거리는 하프 "21.0975"까지 받으려고 일곱 글자다. 자릿수를 막아 Long 곱셈이 넘치지 않게 한다.
+private const val MINUTES_DIGITS = 3
+private const val SECONDS_DIGITS = 2
+private const val DISTANCE_CHARS = 7
+
+internal fun GoalUiState.withAxis(axis: Axis): GoalUiState = copy(axis = axis.takeIf { it in GoalViewModel.RUNNING_AXES } ?: this.axis)
+
+internal fun GoalUiState.withDuration(text: String): GoalUiState = copy(durationMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS))
+
+internal fun GoalUiState.withDistance(text: String): GoalUiState = copy(distanceKm = decimalText(text).take(DISTANCE_CHARS))
+
+internal fun GoalUiState.withRecordMinutes(text: String): GoalUiState =
+    copy(recordMinutes = text.filter(Char::isDigit).take(MINUTES_DIGITS))
+
+internal fun GoalUiState.withRecordSeconds(text: String): GoalUiState =
+    copy(recordSeconds = text.filter(Char::isDigit).take(SECONDS_DIGITS))
+
+/** 목표 기록 칸을 [ms]로 채운다(US5 예상 기록 추천을 고를 때). */
+internal fun GoalUiState.withRecordTime(ms: Long): GoalUiState {
+    val seconds = ms / 1_000
+    return copy(recordMinutes = (seconds / 60).toString(), recordSeconds = (seconds % 60).toString().padStart(2, '0'))
+}
+
+/** 숫자로 바꾸지 못한 칸은 비운 값이 아니라 범위 밖 입력이라 먼저 막고, 그다음 범위 규칙을 본다. */
+internal fun GoalUiState.goalViolations(): List<GoalViolation> {
+    val axis = axis ?: return emptyList()
+    return inputViolations().ifEmpty { GoalInputValidator.validate(axis, toGoalInput(), null) }
+}
 
 /**
  * 비어 있지 않은데 숫자로 바꾸지 못한 칸(예: 거리 "."), 59를 넘는 초를 위반으로 돌려준다.
@@ -166,7 +190,7 @@ internal fun GoalUiState.toGoalInput(): GoalInput {
     }
 }
 
-private fun GoalUiState.withProfile(profile: UserProfile): GoalUiState {
+internal fun GoalUiState.withProfile(profile: UserProfile): GoalUiState {
     val goal = profile.goal
     val distance = if (profile.axis == Axis.RECORD) profile.targetDistanceMeters else goal?.distanceMeters
     val recordSeconds = goal?.targetTimeMs?.div(1_000)

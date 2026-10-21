@@ -42,11 +42,12 @@
 - **Decision**: 001 `StageState`가 없으면(첫 유효 측정 전, 또는 측정은 했지만 첫 사다리를 아직 확정하지 않음) 축·목표 값·목표 거리·주간 빈도를 `ProfileRepository.patch`로 바로 바꾼다. `StageState`가 있으면 `reserveChange`로 001 목표 변경 예약을 만든다. 서버 `PATCH /me/profile`의 `422 RESERVATION_REQUIRED`도 같은 기준(해당 사용자 `stage_states` 행 존재)으로 판단한다.
 - **Rationale**: FR-019는 첫 사다리 확정 전 즉시 적용을 요구한다. 스테이지가 없으면 배치할 주간 계획도 없으므로 주간 빈도도 바로 바꿔도 FR-020의 "이번 주 배치는 그대로"를 깨지 않는다. 즉시 적용 뒤 003이 보관 중인 측정값으로 제안을 다시 보여 주는 것은 003 책임이다.
 - **Alternatives considered**: 온보딩 완료 시각을 경계로 쓰면 첫 측정 전 변경이 예약으로 가서 FR-019와 어긋난다.
-- **확인 필요(후속: 002 clarify)**: spec FR-020은 주간 빈도를 조건 없이 다음 주 월요일 적용으로 적었다. 스테이지 전에는 즉시 적용하는 임시 기본값을 쓴다.
+- **확정(2026-10-21 clarify)**: 스테이지 전 주간 빈도 즉시 적용을 spec FR-020과 US5 AS5에 반영했다.
 
 ## R6. 축 변경 예약 묶음
 
 - **Decision**: 축을 바꾸면 `AXIS` 예약과 새 축의 `GOAL` 예약(목표 값이 없으면 생략, RECORD는 목표 거리 포함)을 같은 Room 트랜잭션·같은 `effectiveOn`으로 만든다. 대기 중 같은 항목을 다시 바꾸면 이전 예약을 `CANCELLED`로 바꾸고 새 예약을 만든다(마지막 예약만 남음). 현재 적용 중인 값으로 되돌리면 새 예약 없이 대기 예약만 취소한다. 예약 취소는 설정 화면에서 `cancelChange`로 한다.
+- **제약(구현 중 확인)**: 001 GOAL 예약은 빈 목표를 담을 수 없다(`GoalValue.goal` non-null, 축별 값 필수). AXIS만 예약되면 월요일에 새 축과 옛 목표가 섞인 프로필이 001 검증(`goal.axis` MISMATCH)에 걸려 그날 예약 전체가 적용되지 않는다. 그래서 스테이지가 있으면 축을 바꾸거나 있던 목표 값을 비우는 변경은 목표 값 없이 저장하지 않는다(`GoalChangePlan.Rejected`). 축 예약과 새 축의 GOAL 예약은 하나만 취소해도 같은 문제가 생기므로 함께 취소한다.
 - **Rationale**: 001 data-model §3의 전이 규칙과 spec Edge Case("마지막 예약만 남는다")를 그대로 따른다. 예약 적용(월요일)과 새 사다리 생성은 004 책임이다.
 - **Alternatives considered**: 축과 목표를 한 예약으로 합치는 방식은 001 `GoalChange.field` 계약에 맞지 않는다.
 

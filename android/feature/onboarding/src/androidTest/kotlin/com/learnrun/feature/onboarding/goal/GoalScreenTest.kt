@@ -21,6 +21,7 @@ import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.onboarding.FakeGoalSettingsRepository
 import com.learnrun.core.fixtures.onboarding.FakeOnboardingRepository
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import com.learnrun.feature.onboarding.R
@@ -153,7 +154,7 @@ class GoalScreenTest {
                 ),
             )
         }
-        val viewModel = GoalSettingsViewModel(profiles)
+        val viewModel = GoalSettingsViewModel(FakeGoalSettingsRepository(profiles), clock)
         composeRule.setContent { LearnRunTheme { GoalSettingsRoute(viewModel) } }
 
         tag(GoalSettingsTestTags.AXIS).assertTextContains(string(R.string.onboarding_goal_axis_duration))

@@ -1,0 +1,245 @@
+package com.learnrun.feature.onboarding.settings
+
+import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.GoalChangeField
+import com.learnrun.core.domain.model.GoalChangeStatus
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.MeasurementEndReason
+import com.learnrun.core.domain.model.stage.MeasurementResult
+import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.onboarding.FakeGoalSettingsRepository
+import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
+import com.learnrun.feature.onboarding.R
+import com.learnrun.feature.onboarding.goal.GoalTestTags
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+
+// T073. quickstart US5 5-1·5-2·5-4·5-5·5-7·5-10. 고정 clock 2026-10-21(수), 다음 주 월요일은 10월 26일이다.
+// WEIGHT 변경(5-6)은 진입 조건대로 선택지에 없다.
+@RunWith(AndroidJUnit4::class)
+class GoalSettingsScreenTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val clock = FixedClock(Instant.parse("2026-10-21T01:00:00Z"), ZoneId.of("Asia/Seoul"))
+    private val profiles = InMemoryProfileRepository(OnboardingFixtures.USER_ID, clock, SeededIdGenerator(1))
+    private val settings = FakeGoalSettingsRepository(profiles)
+
+    private val stage =
+        StageState(
+            userId = OnboardingFixtures.USER_ID,
+            currentStageNumber = 3,
+            reachedAt = clock.now().minus(Duration.ofDays(3)),
+            axis = Axis.DURATION,
+            maintenanceGoal = Goal(Axis.DURATION, durationMs = Duration.ofMinutes(20).toMillis()),
+            challengeGoal = Goal(Axis.DURATION, durationMs = Duration.ofMinutes(25).toMillis()),
+            targetPace = PaceRange(360.0, 480.0),
+            ladderId = id(1),
+            firstStageNumber = 1,
+            firstStageGoal = Goal(Axis.DURATION, durationMs = Duration.ofMinutes(10).toMillis()),
+            assessmentId = id(2),
+            weeklyCompletedRuns = 1,
+            belongingWeek = LocalDate.of(2026, 10, 19),
+        )
+
+    private fun id(n: Int) = Id(UUID.fromString("00000000-0000-4000-8000-%012d".format(n)))
+
+    private fun string(
+        @StringRes id: Int,
+    ) = composeRule.activity.getString(id)
+
+    private fun tag(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo()
+
+    private fun open(
+        axis: Axis = Axis.DURATION,
+        withStage: Boolean = true,
+    ) {
+        val profile = OnboardingFixtures.withGoal(UserProfile.initial(OnboardingFixtures.USER_ID), axis)
+        runBlocking {
+            profiles.patch(
+                ProfilePatch(
+                    axis = Patch.Set(profile.axis),
+                    targetDistanceMeters = Patch.Set(profile.targetDistanceMeters),
+                    goal = Patch.Set(profile.goal),
+                    weeklyFrequency = Patch.Set(3),
+                ),
+            )
+        }
+        if (withStage) settings.stage.value = stage
+        val viewModel = GoalSettingsViewModel(settings, clock)
+        composeRule.setContent { LearnRunTheme { GoalSettingsRoute(viewModel) } }
+    }
+
+    private fun pending() = runBlocking { settings.observe().first().pending }
+
+    private fun storedProfile() = runBlocking { profiles.observe().first() }
+
+    @Test
+    fun showsCurrentValuesAndMondayNotice() {
+        open()
+
+        tag(GoalSettingsTestTags.AXIS).assertTextContains(string(R.string.onboarding_goal_axis_duration))
+        tag(GoalSettingsTestTags.WEEKLY_FREQUENCY).assertTextContains("3", substring = true)
+        tag(GoalSettingsTestTags.NOTICE).assertTextEquals(string(R.string.settings_goal_notice_reserve))
+        tag(GoalTestTags.axis(Axis.DURATION)).assertIsSelected()
+        composeRule.onNodeWithTag(GoalTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
+    }
+
+    @Test
+    fun changingAxisWithStageReservesForNextMonday() {
+        open()
+
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
+        tag(GoalSettingsTestTags.SAVE).performClick()
+        composeRule.waitUntil { pending().size == 2 }
+
+        assertEquals(setOf(GoalChangeField.AXIS, GoalChangeField.GOAL), pending().map { it.field }.toSet())
+        assertTrue(pending().all { it.effectiveOn == LocalDate.of(2026, 10, 26) })
+        assertEquals(Axis.DURATION, storedProfile().axis)
+        tag(GoalSettingsTestTags.SAVED).assertTextContains("10월 26일", substring = true)
+        pending().forEach { tag(GoalSettingsTestTags.pending(it.id)).assertTextContains("10월 26일", substring = true) }
+    }
+
+    @Test
+    fun changingOnlyFrequencyKeepsPendingAxis() {
+        open()
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
+        tag(GoalSettingsTestTags.SAVE).performClick()
+        composeRule.waitUntil { pending().size == 2 }
+
+        tag(GoalSettingsTestTags.stepper.plus).performClick()
+        tag(GoalSettingsTestTags.SAVE).performClick()
+        composeRule.waitUntil { pending().size == 3 }
+
+        assertEquals(
+            setOf(GoalChangeField.AXIS, GoalChangeField.GOAL, GoalChangeField.WEEKLY_FREQUENCY),
+            pending().map { it.field }.toSet(),
+        )
+    }
+
+    @Test
+    fun cancellingReservationKeepsOldAxis() {
+        open()
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
+        tag(GoalSettingsTestTags.SAVE).performClick()
+        composeRule.waitUntil { pending().isNotEmpty() }
+        val axis = pending().single { it.field == GoalChangeField.AXIS }
+
+        tag(GoalSettingsTestTags.cancel(axis.id)).performClick()
+        composeRule.waitUntil { pending().isEmpty() }
+
+        val cancelled = runBlocking { profiles.goalChangeReservations.first() }.single { it.id == axis.id }
+        assertEquals(GoalChangeStatus.CANCELLED, cancelled.status)
+        assertEquals(Axis.DURATION, storedProfile().axis)
+    }
+
+    @Test
+    fun blankGoalWithStageIsNotSaved() {
+        open()
+
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
+        tag(GoalSettingsTestTags.SAVE).performClick()
+
+        tag(GoalTestTags.ERROR).assertTextEquals(string(R.string.settings_goal_error_goal_required))
+        assertTrue(pending().isEmpty())
+    }
+
+    @Test
+    fun withoutStageChangesApplyRightAway() {
+        open(withStage = false)
+
+        tag(GoalSettingsTestTags.NOTICE).assertTextEquals(string(R.string.settings_goal_notice_immediate))
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
+        tag(GoalSettingsTestTags.stepper.plus).performClick()
+        tag(GoalSettingsTestTags.SAVE).performClick()
+        composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
+
+        assertEquals(4, storedProfile().weeklyFrequency)
+        assertTrue(pending().isEmpty())
+        tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_applied))
+    }
+
+    @Test
+    fun emptyRecordTimeShowsEstimatedTimeOnlyWhenChosen() {
+        settings.lastValidMeasurement.value = measurement(estimatedTargetTimeMs = Duration.ofMinutes(31).plusSeconds(30).toMillis())
+        open(axis = Axis.RECORD)
+        tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("")
+        tag(GoalTestTags.RECORD_SECONDS).performTextReplacement("")
+
+        tag(GoalTestTags.RECORD_SUGGESTION).assertTextContains("31:30", substring = true)
+        tag(GoalTestTags.RECORD_SUGGESTION).performClick()
+
+        tag(GoalTestTags.RECORD_MINUTES).assertTextContains("31")
+        tag(GoalTestTags.RECORD_SECONDS).assertTextContains("30")
+        composeRule.onNodeWithTag(GoalTestTags.RECORD_SUGGESTION).assertDoesNotExist()
+    }
+
+    @Test
+    fun noSuggestionWhenMeasuredDistanceDiffers() {
+        settings.lastValidMeasurement.value =
+            measurement(estimatedTargetTimeMs = Duration.ofMinutes(31).toMillis(), distanceMeters = 10_000.0)
+        open(axis = Axis.RECORD)
+        tag(GoalTestTags.RECORD_MINUTES).performTextReplacement("")
+        tag(GoalTestTags.RECORD_SECONDS).performTextReplacement("")
+
+        composeRule.onNodeWithTag(GoalTestTags.RECORD_SUGGESTION).assertDoesNotExist()
+    }
+
+    private fun measurement(
+        estimatedTargetTimeMs: Long,
+        distanceMeters: Double = 5_000.0,
+    ) = MeasurementResult(
+        id = id(10),
+        userId = OnboardingFixtures.USER_ID,
+        runId = id(11),
+        type = MeasurementType.FIRST,
+        configuration = AssessmentConfiguration.COMFORTABLE,
+        sustainedMs = Duration.ofMinutes(20).toMillis(),
+        distanceMeters = 3_200.0,
+        comfortablePaceSecPerKm = 375.0,
+        endReason = MeasurementEndReason.USER,
+        perceivedExertion = 3,
+        valid = true,
+        invalidReason = null,
+        measuredAt = Instant.parse("2026-10-19T00:00:00Z"),
+        axis = Axis.RECORD,
+        goal = Goal(Axis.RECORD, distanceMeters = distanceMeters),
+        estimatedTargetTimeMs = estimatedTargetTimeMs,
+    )
+}
