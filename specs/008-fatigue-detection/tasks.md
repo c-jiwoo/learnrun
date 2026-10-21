@@ -63,7 +63,7 @@ Epic: S15P31E104-190
 - [ ] T020 `FatigueEngine` 골격 구현. `step(frame) → SignalUpdate`, `replay(run: RunRecord, context)`가 `RecordFrameSource` 프레임을 같은 경로로 넣고, 신호 id는 재생 때 `runId + kind + startedAt` UUIDv5로 만든다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueEngine.kt`)
 - [X] T021 [P] `FatigueEvaluationRepository` 구현: 001 1.1.0 `Tracking.fatigueEvaluation`을 `RunRepository`로 읽고, 종료 뒤 확정값은 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Fatigue(fatigueSignals, fatigueEvaluation))`으로 쓴다. 008 전용 Room 표는 만들지 않는다. feature 모듈이 쓰도록 port는 `core/domain/fatigue/FatigueEvaluationRepository.kt`, 구현은 `FatigueEvaluationRepositoryImpl`로 두고 `DataModule`에 바인딩한다 (`android/core/data/src/main/kotlin/com/learnrun/core/data/fatigue/FatigueEvaluationRepositoryImpl.kt`)
 - [X] T022 `FatigueContextLoader.load(runId)` 구현 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueContextLoader.kt`)
-- [ ] T023 [P] 008 재생 시나리오 골격 작성. seed `8008`, clock `2026-10-20T06:00:00Z`, `Asia/Seoul` 고정, 001 `SampleRunGenerator` 시나리오를 조합하는 builder (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fatigue/FatigueScenarios.kt`)
+- [X] T023 [P] 008 재생 시나리오 골격 작성. seed `8008`, clock `2026-10-20T06:00:00Z`, `Asia/Seoul` 고정, 001 `SampleRunGenerator` 시나리오를 조합하는 builder (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fatigue/FatigueScenarios.kt`)
 
 **Checkpoint**: 엔진에 빈 detector로 기록을 재생하면 신호 0개가 결정적으로 나오고, 같은 1Hz 데이터에서 실시간 프레임과 재생 프레임이 같다.
 
