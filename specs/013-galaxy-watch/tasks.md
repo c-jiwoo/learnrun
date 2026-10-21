@@ -15,8 +15,8 @@ Epic: S15P31E104-166
 
 **Purpose**: phone·wear에서 공식 Data Layer, Health Services, Health Connect와 테스트 도구를 사용할 기반을 만든다.
 
-- [ ] T001 Wear Data Layer·Health Services·Health Connect 공식 SDK를 version catalog와 phone/wear 모듈에 추가하고 현재 compileSdk 37과 호환되는 버전을 lock한다 (android/gradle/libs.versions.toml, android/app/build.gradle.kts, android/wear/build.gradle.kts, android/app/gradle.lockfile, android/wear/gradle.lockfile)
-- [ ] T002 [P] phone·wear manifest에 운동·심박·위치·Health Connect 권한과 서비스 선언을 추가하고 fakeDebug 테스트에서 실제 권한 없이 adapter를 교체할 수 있게 빌드 구성을 정리한다 (android/app/src/main/AndroidManifest.xml, android/wear/src/main/AndroidManifest.xml, android/app/build.gradle.kts, android/wear/build.gradle.kts)
+- [x] T001 Wear Data Layer·Health Services·Health Connect 공식 SDK를 version catalog와 phone adapter가 위치한 core:data 및 wear 모듈에 추가하고 현재 compileSdk 37과 호환되는 버전을 lock한다 (android/gradle/libs.versions.toml, android/core/data/build.gradle.kts, android/wear/build.gradle.kts, android/core/data/gradle.lockfile, android/wear/gradle.lockfile)
+- [x] T002 [P] phone·wear manifest에 운동·심박·위치·Health Connect 권한과 서비스 선언을 추가하고 fakeDebug 테스트에서 실제 권한 없이 adapter를 교체할 수 있게 빌드 구성을 정리한다 (android/app/src/main/AndroidManifest.xml, android/wear/src/main/AndroidManifest.xml, android/app/build.gradle.kts, android/wear/build.gradle.kts, android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseService.kt)
 
 ---
 
@@ -51,6 +51,7 @@ Epic: S15P31E104-166
 
 - [ ] T010 [US1] Data Layer node와 워치 capability를 관찰해 현재 상태를 만드는 phone 연결 adapter를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchConnection.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchDataLayerClient.kt)
 - [ ] T011 [US1] 워치 운동 권한과 phone Health Connect 권한을 별도로 읽고 연결·해제 시 `UserProfile.watchConnected`를 갱신하는 use case를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchPermissionCoordinator.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthConnectPermissionStore.kt)
+- [ ] T050 [US1] Health Connect 권한 요청 전에 열리는 사용 목적 안내 화면을 추가하고 Android 13 이하 `ACTION_SHOW_PERMISSIONS_RATIONALE` activity와 Android 14 이상 `VIEW_PERMISSION_USAGE` activity-alias를 manifest에 선언한 뒤, 두 intent가 같은 화면을 여는지 테스트한다 (android/app/src/main/kotlin/com/learnrun/app/health/HealthPermissionRationaleActivity.kt, android/app/src/main/AndroidManifest.xml, android/app/src/androidTest/kotlin/com/learnrun/app/health/HealthPermissionRationaleTest.kt)
 - [ ] T012 [US1] 설정 화면과 DI를 연결하고 005가 같은 `WatchStatusProvider`를 구독하도록 app wiring 테스트를 추가한다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchModule.kt, android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchStatusWiringTest.kt)
 
 **Checkpoint**: 워치 연결과 현재 상태 표시를 독립적으로 사용할 수 있다.

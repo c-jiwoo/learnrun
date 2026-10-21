@@ -77,9 +77,15 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | pendingReplacement | `{newLadderStartStage, firstGoal, firstPaceRange}`? | RESERVED 재측정 예약 미리보기. 005 FR-001이 보여 주며 적용은 출발 때 |
 | reselectionRequired | Boolean | FR-033으로 예약이 취소돼 재선택 안내가 필요함 |
 | judgementPendingRunIds | List<Id> | "판정 중"인 기록(research §4). 비어 있지 않아도 선택은 허용(FR-031) |
-| lowerStageSuggestion | Boolean | FR-014 제안을 이번 주에 아직 안 보였음. 보여 주면 `MarkLowerStageSuggested()` 호출 |
+| lowerStageSuggestion | Boolean | FR-014 제안을 이번 주에 아직 안 보였음. 홈에서 실제로 보여 주면 `MarkLowerStageSuggested(plan)` 호출 |
 
 `TodayRunPlanReader.observe(): Flow<TodayRunPlan>`은 feature 모듈이 읽는 core/domain port다. core/data의 `ObserveTodayRunPlan`이 이를 구현한다. feature 모듈은 core/data를 직접 참조하지 않는다.
+
+`MarkLowerStageSuggested(plan: TodayRunPlan): DomainResult<Unit>`는 READY인 홈에서 안내를 실제로 표시한 뒤 호출한다. 계획 조회나 다른 화면 진입만으로 표시 이력을 남기지 않는다. 화면은 표시한 계획의 사다리·현재 단계·주를 넘긴다.
+
+저장은 core/domain의 `LowerStageSuggestionMarker.markShown(ladderId: Id, currentStageNumber: Int, weekStart: LocalDate): DomainResult<Unit>` port를 통해 core/data가 맡는다. 트랜잭션에서 현재 계정의 상태와 해당 주 안내를 다시 읽고, 전달한 식별자와 FR-014 제안 조건이 여전히 맞을 때 `lowerStageSuggestedAt`을 최초 한 번만 저장한다. 오래된 콜백·이미 표시한 안내·자격이 없어진 상태는 변경 없이 성공 처리한다. 인증·저장 오류는 기존 `DomainResult` 규칙을 따른다.
+
+표시 이력은 로컬에 남아 재진입·앱 재시작 후 같은 주의 재노출을 막는다. 다음 주에는 새 주간 안내로 조건을 다시 판단한다. 서버 동기화는 Phase 9 T084에서 연결한다. 제안이나 표시 이력 저장은 현재 단계와 사용자의 달리기 선택을 바꾸지 않는다.
 
 `TodayRunPlan`은 화면 상태용 값이며 `RunSelection`을 저장하지 않는다. 선택 유지(005의 30분 draft)는 005가 맡는다.
 

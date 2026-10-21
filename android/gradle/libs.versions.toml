@@ -8,6 +8,9 @@ wear-compose = "1.7.1"
 activity = "1.13.0"
 lifecycle = "2.10.0"
 play-services-location = "21.3.0"
+play-services-wearable = "20.0.1"
+health-services = "1.1.0"
+health-connect = "1.1.0"
 datastore = "1.1.7"
 navigation = "2.10.2"
 core-ktx = "1.19.1"
@@ -38,6 +41,9 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "lifecycle" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-services-location" }
+play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "play-services-wearable" }
+health-services-client = { module = "androidx.health:health-services-client", version.ref = "health-services" }
+health-connect-client = { module = "androidx.health.connect:connect-client", version.ref = "health-connect" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
 
