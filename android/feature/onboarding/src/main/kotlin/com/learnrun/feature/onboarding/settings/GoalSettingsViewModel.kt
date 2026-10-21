@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.GoalChangeField
 import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
@@ -156,12 +157,22 @@ class GoalSettingsViewModel
             }
         }
 
+        /**
+         * 예약을 취소하면 그 항목의 편집 칸을 남은 예약 기준 값으로 되돌린다. 칸에 취소한 값이 남아 있으면
+         * 다른 항목만 바꿔 저장할 때 planner가 그 값을 새 변경으로 보고 다시 예약한다.
+         */
         fun cancel(reservationId: Id) {
-            if (_state.value.saving) return
+            val current = _state.value
+            val snapshot = current.snapshot ?: return
+            val target = snapshot.pending.firstOrNull { it.id == reservationId } ?: return
+            if (current.saving) return
             _state.update { it.copy(saving = true, saveFailed = false, saved = null) }
             viewModelScope.launch {
                 val result = settings.cancel(reservationId)
-                _state.update { it.copy(saving = false, saveFailed = result is DomainResult.Failure) }
+                _state.update {
+                    val reverted = if (result is DomainResult.Success) it.revert(snapshot, target) else it
+                    reverted.copy(saving = false, saveFailed = result is DomainResult.Failure)
+                }
             }
         }
 
@@ -172,6 +183,22 @@ class GoalSettingsViewModel
             _state.update { change(it).copy(saveFailed = false, saved = null) }
         }
     }
+
+private fun GoalSettingsUiState.revert(
+    snapshot: GoalSettingsSnapshot,
+    cancelled: GoalChangeReservation,
+): GoalSettingsUiState {
+    val planned = snapshot.profile.withPending(snapshot.pending.filter { it.id != cancelled.id })
+    return when (cancelled.field) {
+        GoalChangeField.AXIS, GoalChangeField.GOAL -> {
+            copy(goal = GoalUiState(loaded = true).withProfile(planned))
+        }
+
+        GoalChangeField.WEEKLY_FREQUENCY -> {
+            copy(weeklyFrequency = planned.weeklyFrequency ?: OnboardingRules.WEEKLY_FREQUENCY.first)
+        }
+    }
+}
 
 private fun GoalChangePlan.toSaved(): GoalSettingsSaved =
     when (this) {
