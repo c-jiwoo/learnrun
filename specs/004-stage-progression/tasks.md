@@ -172,7 +172,7 @@ Epic: S15P31E104-122
 
 - [x] T057 [P] [US5] `WeeklyPlanner`가 인터벌을 자동 배치하지 않는지 golden case에 추가한다: N=3은 유지/유지/도전이며 사용자가 인터벌을 취소해도 다른 회차의 기본 종류는 바뀌지 않는다(FR-022) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/WeeklyPlannerIntervalTest.kt, shared/stage/stage-rule-cases.json)
 - [x] T058 [P] [US5] 인터벌 선택 테스트: 기록 유지 상태에서만 INTERVAL 가능(기본이 도전인 회차도 유지로 바꾸면 가능), INTERVAL → CHALLENGE 전환 시 인터벌 정보 해제, `experience = NEW`면 `WALK_RUN`(US5-3·4·6, FR-023, FR-024) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyIntervalTest.kt)
-- [ ] T059 [P] [US5] 인터벌과 낮은 단계 테스트: 현재 6에서 INTERVAL·`Lower(5)`를 고르면 선택 단계 5, `ResolvedRunTarget.paceRange`(007에 넘길 단계 범위)는 5단계 기준, current 6 유지, 이 상태에서 CHALLENGE로 바꾸면 Current로 정규화(FR-028, FR-023) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyIntervalLowerStageTest.kt)
+- [x] T059 [P] [US5] 인터벌과 낮은 단계 테스트: 현재 6에서 INTERVAL·`Lower(5)`를 고르면 선택 단계 5, `ResolvedRunTarget.paceRange`(007에 넘길 단계 범위)는 5단계 기준, current 6 유지, 이 상태에서 CHALLENGE로 바꾸면 Current로 정규화(FR-028, FR-023) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyIntervalLowerStageTest.kt)
 - [ ] T060 [P] [US5] 인터벌 판정 테스트: 007 완료 조건을 채우면 `NOT_APPLICABLE`·`stageRunRecognized=true`·완료 수 +1, 인터벌 자체 통과로 승급 없음(US5-5, FR-025) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/IntervalJudgementTest.kt)
 
 ### Implementation for User Story 5
