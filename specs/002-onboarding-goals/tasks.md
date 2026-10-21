@@ -199,7 +199,7 @@ Epic: S15P31E104-111
 - [x] T077 [US5] `GoalSettingsViewModel`을 만든다. 현재 프로필·`StageState`·대기 예약·마지막 유효 측정을 관찰하고, `GoalInputValidator` 검사 후 `GoalSettingsRepository.apply`, 예약 취소를 처리한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsViewModel.kt)
 - [x] T078 [US5] `GoalSettingsScreen`에 편집(축·목표 값·주간 빈도), 월요일 적용 안내, 대기 예약과 적용일, 취소 버튼을 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
 - [ ] T079 [US5] 설정에서 WEIGHT로 바꿀 때 현재 체중이 없으면 스토리 4의 `WeightGoalSection`으로 체중을 먼저 받고 `GoalSettingsRepository.apply`에 함께 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
-- [ ] T080 [US5] 설정에서 RECORD 목표 기록을 비우면 `RecordGoalSuggestion` 결과를 목표 기록 자리에 추천값으로 보여 주고, 사용자가 고를 때만 입력에 넣는다. 스테이지 전 즉시 적용과 예약 경로 모두 같다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
+- [x] T080 [US5] 설정에서 RECORD 목표 기록을 비우면 `RecordGoalSuggestion` 결과를 목표 기록 자리에 추천값으로 보여 주고, 사용자가 고를 때만 입력에 넣는다. 스테이지 전 즉시 적용과 예약 경로 모두 같다. `GoalSettingsUiState.recordSuggestionMs`(T077)와 `GoalEditor`의 추천 칩(T078)으로 구현했다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
 - [x] T081 [US5] 서버 `GoalInputPolicy`를 001 `foundation:sync`의 목표 변경 예약 저장 전에 호출한다. T094 `GoalChangeRangePolicy`(`FoundationSyncHook`)가 이미 하므로 새 코드는 없다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
 
 **Checkpoint**: 목표·주간 빈도 변경이 즉시 적용/예약으로 갈리고 예약을 취소할 수 있다
