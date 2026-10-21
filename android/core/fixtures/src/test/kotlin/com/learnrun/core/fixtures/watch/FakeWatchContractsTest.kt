@@ -52,6 +52,23 @@ class FakeWatchContractsTest {
             }
 
         @Test
+        fun `네 상태를 모두 거치는 전환을 순서대로 받는다`() =
+            runTest {
+                val provider = FakeWatchStatusProvider()
+                val transitions = WatchScenarios.CONNECT_FLOW + WatchScenarios.DISCONNECT_FLOW.drop(1)
+
+                provider.observe().test {
+                    assertEquals(WatchStatus.NOT_PAIRED, awaitItem())
+                    transitions.drop(1).forEach {
+                        provider.emit(it)
+                        assertEquals(it, awaitItem())
+                    }
+                    assertEquals(WatchStatus.CONNECTED, provider.current)
+                }
+                assertEquals(WatchStatus.entries.toSet(), transitions.toSet())
+            }
+
+        @Test
         fun `늦게 구독해도 최신 상태를 받는다`() =
             runTest {
                 val provider = FakeWatchStatusProvider()
