@@ -53,7 +53,7 @@
 - [x] T010 [P] `MinutePaceSeries.build(route, pauses, segments, gapDistances?)` 구현. 008과 같이 쓰는 공개 함수 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/MinutePaceSeries.kt`)
 - [x] T011 [P] `ReportResult`, `ReportDetail`, `Improvement`, `JudgementSkippedReason`, `GapSource`(`DEM`/`DEVICE`/`NONE`), `FinalGap`, `ElevationProfile`, `ElevationPoint` 타입 정의(data-model 1·2절) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ReportModels.kt`)
 - [x] T012 [P] `ElevationRepository` port 작성. 결과는 따로 캐시하지 않고 001 1.1.0 `Report.elevationProfile`로 저장한다 (`android/core/data/src/main/kotlin/com/learnrun/core/data/elevation/ElevationRepository.kt`)
-- [ ] T013 [P] 기기 보조값 `run_report_details` Room entity·DAO와 `ReportDetailRepository` 작성, 001 Room DB에 등록하고 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/`)
+- [x] T013 [P] 기기 보조값 `run_report_details` Room entity·DAO와 `ReportDetailRepository` 작성, 001 Room DB에 등록하고 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/`)
 - [ ] T014 [P] 고정 고도·`Unavailable`·지연을 고를 수 있는 `FakeElevationRepository` 작성 (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/report/FakeElevationRepository.kt`)
 - [ ] T015 [P] 손계산 표본 `G01`~`G10` 골격과 seed `9009`, clock `2026-10-20T06:00:00Z`, 목표 범위 `fast=360, slow=420` 기본값 작성 (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/report/ReportGoldenSamples.kt`)
 - [ ] T016 `feature/report` Hilt 모듈 골격과 결과 화면 route `report/{runId}?entry=FINISH|RECORDS|NOTIFICATION` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/di/ReportModule.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt`)
