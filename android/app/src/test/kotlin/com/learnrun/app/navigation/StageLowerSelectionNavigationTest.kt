@@ -1,0 +1,103 @@
+package com.learnrun.app.navigation
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = android.app.Application::class)
+class StageLowerSelectionNavigationTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private lateinit var navController: NavHostController
+
+    private fun show(reader: FakeTodayRunPlanReader) {
+        composeRule.setContent {
+            navController = rememberNavController()
+            LearnRunTheme(darkTheme = false) {
+                LearnRunNavHost(todayRunPlanReader = reader, navController = navController)
+            }
+        }
+    }
+
+    @Test
+    fun `5단계 선택 후 홈으로 돌아와 다시 열면 현재 6단계로 시작한다`() {
+        show(FakeTodayRunPlanReader(readyStagePlan(current = 6)))
+        openStageStart()
+        selectStage(5)
+        composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 6단계")
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 5단계")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
+
+        composeRule.runOnUiThread { navController.popBackStack() }
+        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("현재 6단계")
+        openStageStart()
+
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_picker").assertTextContains("6단계", substring = true)
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 6단계")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
+    }
+
+    @Test
+    fun `낮은 단계 유지에서 도전을 고르면 현재 다음인 7단계를 표시한다`() {
+        show(FakeTodayRunPlanReader(readyStagePlan(current = 6)))
+        openStageStart()
+        selectStage(5)
+        composeRule.onNodeWithTag("stage_selection_challenge").performClick()
+
+        composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 6단계")
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 7단계")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
+        composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_maintenance").performClick()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 6단계")
+    }
+
+    @Test
+    fun `선택이 유효한 plan 갱신에는 낮은 단계를 유지하고 새 사다리에서 벗어나면 현재로 복구한다`() {
+        val reader = FakeTodayRunPlanReader(readyStagePlan(current = 6))
+        show(reader)
+        openStageStart()
+        selectStage(5)
+        composeRule.runOnIdle { reader.publish(readyStagePlan(current = 7)) }
+        composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 7단계")
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 5단계")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
+
+        composeRule.runOnIdle { reader.publish(maximumStagePlan()) }
+        composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 60단계")
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 60단계")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70분")
+        composeRule.onNodeWithTag("stage_selection_invalid").assertDoesNotExist()
+        selectStage(31)
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 31단계")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("12분")
+        composeRule.onNodeWithTag("stage_selection_reassess").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun openStageStart() {
+        composeRule.onNodeWithTag("stage_start_run").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route) }
+    }
+
+    private fun selectStage(number: Int) {
+        composeRule.onNodeWithTag("stage_selection_picker").performScrollTo().performClick()
+        composeRule.onNodeWithTag("stage_selection_option_$number").performScrollTo().performClick()
+    }
+}

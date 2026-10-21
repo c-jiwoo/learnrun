@@ -2,6 +2,7 @@ package com.learnrun.feature.stage.selection
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,10 +14,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,7 +33,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunShapes
 import com.learnrun.core.designsystem.theme.LearnRunSpacing
 import com.learnrun.core.designsystem.theme.WhiteGlassStyle
@@ -35,6 +45,7 @@ import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.stage.usecase.ResolveRunSelection
 import com.learnrun.feature.stage.R
@@ -90,6 +101,13 @@ private fun ReadySelectionContent(
     val target = resolve(plan, selection).getOrNull()
     val maintenance = RunSelection(RunSlotKind.MAINTENANCE)
     val challenge = RunSelection(RunSlotKind.CHALLENGE)
+    plan.currentStageNumber?.let { current ->
+        Text(
+            stringResource(R.string.stage_current_stage, current),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag("stage_selection_current_stage"),
+        )
+    }
     Column(Modifier.selectableGroup()) {
         KindOption(
             kind = RunSlotKind.MAINTENANCE,
@@ -109,6 +127,9 @@ private fun ReadySelectionContent(
                 modifier = Modifier.testTag("stage_selection_challenge"),
             )
         }
+    }
+    if (selection.kind == RunSlotKind.MAINTENANCE) {
+        StagePicker(plan, selection, onSelectionChange)
     }
     if (target == null) {
         Text(
@@ -138,6 +159,87 @@ private fun ReadySelectionContent(
             style = MaterialTheme.typography.bodyLarge.copy(lineHeight = WhiteGlassStyle.targetNumber.lineHeight),
             modifier = Modifier.testTag("stage_selection_goal"),
         )
+        val time = LocalTimeFormatter.current
+        Text(
+            stringResource(
+                R.string.stage_selection_pace,
+                time.pace(target.paceRange.fastSecPerKm),
+                time.pace(target.paceRange.slowSecPerKm),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("stage_selection_pace"),
+        )
+    }
+}
+
+@Composable
+private fun StagePicker(
+    plan: TodayRunPlan,
+    selection: RunSelection,
+    onSelectionChange: (RunSelection) -> Unit,
+) {
+    val resolve = ResolveRunSelection()
+    val current = plan.currentStageNumber
+    val choices =
+        (plan.lowerStageTargets.keys + listOfNotNull(current)).sorted().mapNotNull { number ->
+            val stage = if (number == current) StageSelection.Current else StageSelection.Lower(number)
+            val choice = RunSelection(RunSlotKind.MAINTENANCE, stage)
+            resolve(plan, choice).getOrNull()?.let { number to choice }
+        }
+    val selectedStage = resolve(plan, selection).getOrNull()?.selectedStageNumber
+    // 달리기 선택은 호출자가 소유하고, 팝업의 열림 상태만 패널 안에서 관리한다.
+    var expanded by remember(plan.ladderId, choices, selection) { mutableStateOf(false) }
+    Box {
+        OutlinedButton(
+            onClick = { expanded = true },
+            enabled = choices.size > 1,
+            shape = LearnRunShapes.pillShape,
+            modifier =
+                Modifier.fillMaxWidth().heightIn(min = LearnRunSpacing.primaryButtonHeight).testTag("stage_selection_picker"),
+        ) {
+            Text(
+                if (selectedStage == null) {
+                    stringResource(R.string.stage_selection_choose_stage)
+                } else {
+                    stringResource(R.string.stage_selection_picker_value, selectedStage)
+                },
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            // 긴 사다리도 화면을 채우지 않고 다섯 선택지 높이 안에서 스크롤한다.
+            modifier = Modifier.heightIn(max = LearnRunSpacing.primaryButtonHeight * 5),
+            shape = LearnRunShapes.smallCardShape,
+            containerColor = WhiteGlassStyle.glassFallback,
+        ) {
+            choices.forEach { (number, choice) ->
+                val isSelected = number == selectedStage
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (number == current) R.string.stage_selection_current_option else R.string.stage_selection_stage_option,
+                                number,
+                            ),
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelectionChange(choice)
+                    },
+                    modifier =
+                        Modifier
+                            .heightIn(min = LearnRunSpacing.primaryButtonHeight)
+                            .testTag("stage_selection_option_$number")
+                            .semantics { selected = isSelected },
+                )
+            }
+        }
     }
 }
 

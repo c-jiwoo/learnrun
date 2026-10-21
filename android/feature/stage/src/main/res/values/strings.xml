@@ -27,4 +27,9 @@
     <string name="stage_selection_challenge_target">도전 대상: %1$d단계</string>
     <string name="stage_selection_maintenance_target">이번 달리기: %1$d단계</string>
     <string name="stage_selection_reassess">실력 재기</string>
+    <string name="stage_selection_choose_stage">이번 달리기 단계 선택</string>
+    <string name="stage_selection_picker_value">이번 달리기 단계: %1$d단계</string>
+    <string name="stage_selection_stage_option">%1$d단계</string>
+    <string name="stage_selection_current_option">%1$d단계 (현재)</string>
+    <string name="stage_selection_pace">목표 페이스: %1$s ~ %2$s /km</string>
 </resources>
