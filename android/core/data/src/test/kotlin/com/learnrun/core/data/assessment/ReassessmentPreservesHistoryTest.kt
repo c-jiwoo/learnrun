@@ -10,12 +10,14 @@ import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunCalendar
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
@@ -31,6 +33,7 @@ import com.learnrun.core.fixtures.fake.FakeStageRuleEngine
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -58,6 +61,11 @@ class ReassessmentPreservesHistoryTest {
     @Before
     fun setUp() {
         account = TestAccount.open()
+        runBlocking {
+            account.db.userProfileDao().upsert(
+                UserProfile.initial(account.userId).copy(weeklyFrequency = 3).toEntity(null, null),
+            )
+        }
         val outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, ApplyReservedRuleEngine(SeededIdGenerator(9), rules))
         repository =
@@ -81,7 +89,7 @@ class ReassessmentPreservesHistoryTest {
             val firstRun = AssessmentFixtures.run(AssessmentFixtures.USER_8MIN.spec, 1, clock, account.userId)
             account.db.runDao().upsertAggregate(firstRun.toAggregate())
             val first = repository.saveValid(firstRun.id, perceivedExertion = 3).getOrNull()!!
-            repository.choose(first.id, LadderChoice.DEFAULT)
+            assertEquals(DomainResult.Success(Unit), repository.choose(first.id, LadderChoice.DEFAULT))
             // 004가 8단계까지 올려 둔 상태와 그동안의 스테이지 달리기.
             val stage8 =
                 stages.observe().first()!!.copy(

@@ -1,0 +1,38 @@
+package com.learnrun.core.data.stage
+
+import com.learnrun.core.domain.port.StageRuleEngine
+import com.learnrun.core.domain.stage.DefaultLadderRules
+import com.learnrun.core.domain.stage.LadderRules
+import com.learnrun.core.domain.stage.NextRunKindReader
+import com.learnrun.core.domain.stage.StageRuleEngineImpl
+import com.learnrun.core.domain.stage.WeeklyProgressReader
+import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object StageDataModule {
+    @Provides
+    @Singleton
+    fun ladderRules(): LadderRules = DefaultLadderRules()
+
+    @Provides
+    @Singleton
+    fun stageRuleEngine(rules: LadderRules): StageRuleEngine = StageRuleEngineImpl(rules)
+
+    @Provides
+    @Singleton
+    fun weeklyProgressReader(implementation: WeeklyProgressReaderImpl): WeeklyProgressReader = implementation
+
+    @Provides
+    @Singleton
+    fun nextRunKindReader(implementation: NextRunKindReaderImpl): NextRunKindReader = implementation
+
+    @Provides
+    @Singleton
+    fun weeklyRunGuideRepository(implementation: WeeklyRunGuideRepositoryImpl): WeeklyRunGuideRepository = implementation
+}

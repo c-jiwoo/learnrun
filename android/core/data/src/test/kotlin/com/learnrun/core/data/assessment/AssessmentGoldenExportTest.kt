@@ -3,20 +3,27 @@ package com.learnrun.core.data.assessment
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.mapper.toAggregate
+import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.LadderChoice
+import com.learnrun.core.domain.model.stage.LadderReservation
+import com.learnrun.core.domain.port.InitialLadder
+import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
 import com.learnrun.core.fixtures.assessment.FakeLadderRules
 import com.learnrun.core.fixtures.fake.FakeStageRuleEngine
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -51,8 +58,13 @@ class AssessmentGoldenExportTest {
     @Before
     fun setUp() {
         account = TestAccount.open()
+        runBlocking {
+            account.db.userProfileDao().upsert(
+                UserProfile.initial(account.userId).copy(weeklyFrequency = 3).toEntity(null, null),
+            )
+        }
         val outbox = OutboxWriter(ids)
-        val stages = StageRepositoryImpl(account.databases, outbox, clock, FakeStageRuleEngine(SeededIdGenerator(7)))
+        val stages = StageRepositoryImpl(account.databases, outbox, clock, GoldenStageRuleEngine())
         repository =
             AssessmentRepositoryImpl(
                 account.databases,
@@ -142,6 +154,23 @@ class AssessmentGoldenExportTest {
                 ),
             )
         return PRETTY.encodeToString(JsonObject.serializer(), root) + "\n"
+    }
+
+    // 003 공유 golden의 과거 도전 목표를 고정한다. 최신 004 증가분은 이 직렬화 표본에 적용하지 않는다.
+    private class GoldenStageRuleEngine(
+        private val delegate: StageRuleEngine = FakeStageRuleEngine(SeededIdGenerator(7)),
+    ) : StageRuleEngine by delegate {
+        override fun createInitialLadder(
+            reservation: LadderReservation,
+            choice: LadderChoice,
+            weeklyFrequency: Int,
+            clock: Clock,
+        ): InitialLadder {
+            val initial = delegate.createInitialLadder(reservation, choice, weeklyFrequency, clock)
+            return initial.copy(
+                challengeGoal = requireNotNull(initial.challengeGoal).copy(targetTimeMs = 1_880_000),
+            )
+        }
     }
 
     private companion object {
