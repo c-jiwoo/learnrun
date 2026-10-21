@@ -5,6 +5,9 @@
 - 심박 읽기와 체중 읽기 권한을 따로 관리한다.
 - 권한 거절은 watch 연결 상태를 `NO_PERMISSION`으로 만들지 않는다. watch 운동 측정 권한만 연결 상태에 영향을 준다.
 - 권한이 없으면 설정 이동 경로를 제공하고 해당 보충 작업만 건너뛴다.
+- Health Connect는 사용 목적 안내 화면이 선언되지 않은 앱의 권한 요청을 띄우지 않는다. phone 앱은 Android 13 이하용 `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE` activity와 Android 14 이상용 `VIEW_PERMISSION_USAGE`·`HEALTH_PERMISSIONS` activity-alias를 같은 안내 화면으로 연결한다.
+- 안내 화면은 심박은 끊긴 구간 보충에만, 체중은 프로필 현재 체중과 추이에만 쓴다는 것과 연결 해제·계정 삭제 때의 처리를 보여 준다.
+- 종료 10분 뒤 재확인은 앱이 foreground가 아닐 때 worker가 하므로 `READ_HEALTH_DATA_IN_BACKGROUND`를 함께 요청한다. 이 권한이 없으면 백그라운드 재확인만 건너뛰고 다음 앱 실행 때 확인한다.
 
 ## 2. 심박 보충
 
