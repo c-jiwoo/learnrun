@@ -3,10 +3,13 @@ package com.learnrun.core.data.stage
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
+import androidx.room.Room
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
+import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.RunFixtures
+import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.onboarding.toEntity
@@ -49,19 +52,25 @@ import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -782,6 +791,163 @@ class ObserveTodayRunPlanTest {
                 assertTrue(next.judgementPendingRunIds.isEmpty())
                 account.databases.lock()
                 assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
+            }
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `새 DB 생성이 실패해 닫힌 current가 남으면 원래 오류를 제한 시간 뒤 전파한다`() =
+        runTest {
+            seed()
+            reader().first()
+            val previousDb = account.db
+            val provider =
+                UserDatabaseProvider(context) { _, name ->
+                    if (name == UserDatabaseProvider.fileName(account.userId)) previousDb else error("replacement factory failed")
+                }
+            provider.open(account.userId)
+            val fail = CompletableDeferred<Unit>()
+            val original = IllegalStateException("closed database")
+            val source =
+                ObserveTodayRunPlan(
+                    provider,
+                    clock,
+                    StageRuleEngineImpl(),
+                    OutboxWriter(SeededIdGenerator(29)),
+                    ClockTicker(context, clock) {
+                        fail.await()
+                        throw original
+                    },
+                )
+            try {
+                source().test {
+                    assertEquals(StageReadiness.READY, awaitItem().readiness)
+                    try {
+                        provider.open(RunFixtures.runId(903))
+                        error("factory must fail")
+                    } catch (expected: IllegalStateException) {
+                        assertEquals("replacement factory failed", expected.message)
+                    }
+                    assertSame(previousDb, provider.currentOrNull())
+                    assertTrue(!previousDb.isOpen)
+                    fail.complete(Unit)
+                    runCurrent()
+                    expectNoEvents()
+                    advanceTimeBy(ObserveTodayRunPlan.CLOSED_DATABASE_WAIT_MS - 1)
+                    runCurrent()
+                    expectNoEvents()
+                    advanceTimeBy(1)
+                    runCurrent()
+                    // 코루틴 스택 복구는 예외를 복사할 수 있으므로 timeout으로 바뀌지 않았는지 검사한다.
+                    val failure = awaitError()
+                    assertEquals(original.javaClass, failure.javaClass)
+                    assertEquals(original.message, failure.message)
+                }
+            } finally {
+                provider.lock()
+            }
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `닫힌 DB 교체 대기 중 수집 취소는 timeout 오류를 만들지 않는다`() =
+        runTest {
+            seed()
+            reader().first()
+            val db = account.db
+            val fail = CompletableDeferred<Unit>()
+            val tickerStopped = CompletableDeferred<Unit>()
+            val source =
+                ObserveTodayRunPlan(
+                    account.databases,
+                    clock,
+                    StageRuleEngineImpl(),
+                    OutboxWriter(SeededIdGenerator(29)),
+                    ClockTicker(context, clock) {
+                        try {
+                            fail.await()
+                            error("closed database")
+                        } finally {
+                            tickerStopped.complete(Unit)
+                        }
+                    },
+                )
+            source().test {
+                assertEquals(StageReadiness.READY, awaitItem().readiness)
+                db.close()
+                fail.complete(Unit)
+                tickerStopped.await()
+                runCurrent()
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+                advanceTimeBy(ObserveTodayRunPlan.CLOSED_DATABASE_WAIT_MS * 2)
+                runCurrent()
+            }
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `provider open의 실제 close와 계정 게시 사이 오류는 새 DB 게시까지 기다린다`() =
+        runTest {
+            seed()
+            reader().first()
+            val oldDb = account.db
+            val creating = CountDownLatch(1)
+            val publish = CountDownLatch(1)
+            val provider =
+                UserDatabaseProvider(context) { ctx, name ->
+                    if (name == UserDatabaseProvider.fileName(account.userId)) {
+                        oldDb
+                    } else {
+                        creating.countDown()
+                        check(publish.await(10, TimeUnit.SECONDS))
+                        Room.inMemoryDatabaseBuilder(ctx, LearnRunDatabase::class.java).allowMainThreadQueries().build()
+                    }
+                }
+            provider.open(account.userId)
+            val fail = CompletableDeferred<Unit>()
+            val tickerStopped = CompletableDeferred<Unit>()
+            val source =
+                ObserveTodayRunPlan(
+                    provider,
+                    clock,
+                    StageRuleEngineImpl(),
+                    OutboxWriter(SeededIdGenerator(29)),
+                    ClockTicker(context, clock) {
+                        if (provider.currentOrNull() === oldDb) {
+                            try {
+                                fail.await()
+                                error("closed database before publication")
+                            } finally {
+                                tickerStopped.complete(Unit)
+                            }
+                        } else {
+                            awaitCancellation()
+                        }
+                    },
+                )
+            try {
+                source().test {
+                    assertEquals(StageReadiness.READY, awaitItem().readiness)
+                    val switching = async(Dispatchers.IO) { provider.open(RunFixtures.runId(904)) }
+                    withContext(Dispatchers.IO) { assertTrue(creating.await(10, TimeUnit.SECONDS)) }
+                    assertSame(oldDb, provider.currentOrNull())
+                    assertTrue(!oldDb.isOpen)
+                    fail.complete(Unit)
+                    tickerStopped.await()
+                    runCurrent()
+                    expectNoEvents()
+                    val waitingAt = testScheduler.currentTime
+                    publish.countDown()
+                    // IO의 실제 게시가 끝날 때까지 테스트 스레드를 잡아 가상 timeout이 앞서지 않게 한다.
+                    runBlocking { switching.await() }
+                    assertEquals(waitingAt, testScheduler.currentTime)
+                    assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
+                    assertEquals(RunFixtures.runId(904), provider.currentUserId())
+                }
+            } finally {
+                publish.countDown()
+                provider.lock()
             }
         }
 
