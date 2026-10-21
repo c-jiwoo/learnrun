@@ -52,7 +52,7 @@ Epic: S15P31E104-190
 - [X] T009 [P] 시작 후 3분 제외, 3:00~8:00 창 5개로 평균 케이던스·GAP 페이스·변동 폭 기준을 잡고 8분 전에는 기준 없음을 돌려주는지 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/baseline/BaselineTrackerTest.kt`)
 - [X] T010 [P] 지속 시간 충족·30초 이하 거짓 끼임 허용·30초 이하 참 버림·60초 거짓이면 종료(`endedAt` = 거짓 시작 시각)·민감 기준 절반·GAP 없음 2배 규칙 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/detect/PersistenceGateTest.kt`)
 - [X] T011 [P] `FatigueContextLoader` 테스트 작성: 이번 체크인 통증·피로도, 직전 종료 기록 체감 강도(비어 있으면 민감 조건에서 뺌), 직전 스테이지 달리기(`MAINTENANCE`·`CHALLENGE`) `passed`, `experience`, `birthYear`를 출발 때 한 번 읽어 `FatigueContext`로 고정 (`android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/FatigueContextLoaderTest.kt`)
-- [ ] T012 `FatigueRuleSet` 구현과 JSON 생성 결과 연결 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueRuleSet.kt`)
+- [X] T012 `FatigueRuleSet` 구현과 JSON 생성 결과 연결 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueRuleSet.kt`)
 - [ ] T013 [P] `LiveRunFrame`, `FatigueContext`, `SignalUpdate`, `FatigueEvaluation`(data-model 3절) 타입 정의 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueInputs.kt`)
 - [ ] T014 [P] 공개 계약 정의: `FatigueSignalSource`(`events: SharedFlow<FatigueSignal>`, `observe(runId): StateFlow<SignalSnapshot>`), `FatigueFinalizer` port(`suspend fun finish(runId): DomainResult<FatigueEvaluation>`), `CoachingDecision`·`CoachingPriority` (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueContracts.kt`)
 - [ ] T015 [P] `LiveFrameAssembler` 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/input/LiveFrameAssembler.kt`)
