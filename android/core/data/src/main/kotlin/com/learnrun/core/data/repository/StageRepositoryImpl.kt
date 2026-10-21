@@ -154,6 +154,17 @@ class StageRepositoryImpl(
     override suspend fun prepareStart(request: StartRequest): DomainResult<RunStartSnapshot> {
         return databases.write { db, userId ->
             db.transact {
+                val kind =
+                    when (request.kind) {
+                        RunKind.MAINTENANCE -> RunSlotKind.MAINTENANCE
+                        RunKind.CHALLENGE -> RunSlotKind.CHALLENGE
+                        RunKind.INTERVAL -> RunSlotKind.INTERVAL
+                        RunKind.ASSESSMENT -> null
+                    }
+                val explicitSelection = request.selection
+                if (explicitSelection != null && explicitSelection.kind != kind) {
+                    return@transact validationFailure("SELECTION_STALE")
+                }
                 val now = clock.now()
                 val zone = clock.zoneId()
                 val evaluationClock =
@@ -164,9 +175,8 @@ class StageRepositoryImpl(
                     }
                 val startedAt = request.startedAt ?: now
                 val date = RunCalendar.localDateOf(startedAt, zone)
-                // Phase 7 선택 연결 전까지 007이 만든 인터벌 시작 조건을 그대로 검증한다.
-                // 스테이지 준비나 목표 재해석으로 호출 측의 인터벌 목표·선택 단계를 덮어쓰지 않는다.
-                if (request.kind == RunKind.INTERVAL) {
+                // 명시적 선택이 없는 기존 007 출발은 전달받은 시작 조건을 보존한다.
+                if (request.kind == RunKind.INTERVAL && explicitSelection == null) {
                     val supplied = request.startSnapshot ?: return@transact validationFailure(ValidationCodes.REQUIRED, "startSnapshot")
                     return@transact supplied
                         .copy(
@@ -269,15 +279,7 @@ class StageRepositoryImpl(
                 val ladder =
                     db.stageLadderDao().get(prepared.ladderId.toString())?.toDomain()
                         ?: return@transact validationFailure("STAGE_NOT_READY")
-                val kind =
-                    when (request.kind) {
-                        RunKind.MAINTENANCE -> RunSlotKind.MAINTENANCE
-                        RunKind.CHALLENGE -> RunSlotKind.CHALLENGE
-                        RunKind.INTERVAL -> RunSlotKind.INTERVAL
-                        RunKind.ASSESSMENT -> error("Assessment handled above")
-                    }
-                val selection = request.selection ?: RunSelection(kind)
-                if (selection.kind != kind) return@transact validationFailure("SELECTION_STALE")
+                val selection = explicitSelection ?: RunSelection(requireNotNull(kind))
                 val lower = selection.stage as? StageSelection.Lower
                 if (kind != RunSlotKind.CHALLENGE && lower != null &&
                     (lower.stageNumber < prepared.firstStageNumber || lower.stageNumber >= prepared.currentStageNumber)

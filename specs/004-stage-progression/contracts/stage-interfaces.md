@@ -89,7 +89,7 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 
 `TodayRunPlan`은 화면 상태용 값이며 `RunSelection`을 저장하지 않는다. 선택 유지(005의 30분 draft)는 005가 맡는다.
 
-선택 규칙: INTERVAL은 `kind = MAINTENANCE` 자리를 대체한다. CHALLENGE로 바꾸면 `stage`를 Current로 정규화하고 인터벌 정보를 버린다(FR-023). 013 watch는 넘겨받은 `ResolvedRunTarget`이 없거나 날짜가 다르면 `ResolveRunSelection`을 쓰지 않고 "현재 단계 기록 유지"만 허용한다(013 FR-036).
+선택 규칙: INTERVAL은 `kind = MAINTENANCE` 자리를 대체한다. 현재 또는 낮은 단계의 유지 목표·페이스를 쓰고, 처음 달려요 사용자는 `WALK_RUN`, 그 외는 `STANDARD`를 007에 넘긴다. 주간 기본 회차가 도전이어도 사용자가 기록 유지로 바꾸면 인터벌을 고를 수 있다. `prepareStart`에 명시적인 `RunSelection`이 있으면 현재 저장 사다리로 다시 해석한다. 선택 의도 없이 007이 완성한 snapshot만 넘기는 기존 호출은 snapshot 검증 경로를 유지하며, 004가 007 구간 구성을 다시 계산하지 않는다. CHALLENGE로 바꾸면 `stage`를 Current로 정규화하고 인터벌 정보를 버린다(FR-023). 013 watch는 넘겨받은 `ResolvedRunTarget`이 없거나 날짜가 다르면 `ResolveRunSelection`을 쓰지 않고 "현재 단계 기록 유지"만 허용한다(013 FR-036).
 
 ### 주간 진행 읽기 — 011·012
 
