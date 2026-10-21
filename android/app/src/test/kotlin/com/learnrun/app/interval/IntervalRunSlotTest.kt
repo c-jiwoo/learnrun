@@ -47,6 +47,8 @@ class IntervalRunSlotTest {
             totalRemainingMs = 21 * 60_000L,
             adjusted = false,
             finishSuggested = false,
+            segmentIndex = 1,
+            segmentStartedAt = IntervalSamples.STARTED_AT,
         )
 
     private fun snapshot(view: PolicyView?) =
