@@ -61,6 +61,81 @@ class JudgementRuleTest {
     private val zone = ZoneId.of("Asia/Seoul")
     private val owner = id(1)
 
+    @Test
+    fun `119분에서 120분으로 승급하면 도전 목표가 사라진다`() {
+        assertPromotionToMaximum(firstStage = 1, firstDurationMs = 7_140_000, expectedStage = 2, expectedDurationMs = 7_200_000)
+    }
+
+    @Test
+    fun `수치 상한 전이라도 사다리의 30번째 단계로 승급하면 도전 목표가 사라진다`() {
+        assertPromotionToMaximum(firstStage = 1, firstDurationMs = 720_000, expectedStage = 30, expectedDurationMs = 4_200_000)
+    }
+
+    @Test
+    fun `31단계에서 시작한 사다리도 60단계 승급 뒤에는 다음 도전 목표가 없다`() {
+        assertPromotionToMaximum(firstStage = 31, firstDurationMs = 720_000, expectedStage = 60, expectedDurationMs = 4_200_000)
+    }
+
+    private fun assertPromotionToMaximum(
+        firstStage: Int,
+        firstDurationMs: Long,
+        expectedStage: Int,
+        expectedDurationMs: Long,
+    ) {
+        val ladder =
+            ladder(
+                buildJsonObject {
+                    put("firstStageNumber", firstStage)
+                    put(
+                        "firstGoal",
+                        buildJsonObject {
+                            put("axis", "DURATION")
+                            put("durationMs", firstDurationMs)
+                        },
+                    )
+                },
+            )
+        assertEquals(expectedStage, ladder.maxStageNumber)
+        val before = state(ladder, expectedStage - 1)
+        val challenge = run(ladder, buildJsonObject { put("startStage", expectedStage - 1) })
+        val top = requireNotNull(calculator.stepAt(ladder, expectedStage))
+        for (throughPort in listOf(false, true)) {
+            val context = JudgementContext(ladder, guide(ladder), epoch.plusSeconds(7200))
+            val result = apply(before, challenge, context, throughPort)
+            val promoted = requireNotNull(result.stageState)
+            assertEquals(JudgementStatus.PASSED, result.judgement.status)
+            assertTrue(result.judgement.promotionApplied)
+            assertEquals(expectedStage, promoted.currentStageNumber)
+            assertEquals(firstStage, promoted.firstStageNumber)
+            assertEquals(expectedDurationMs, promoted.maintenanceGoal.durationMs)
+            assertEquals(top.paceRange, promoted.targetPace)
+            assertNull(promoted.challengeGoal)
+            assertNull(top.challengeGoal)
+            assertNull(calculator.stepAt(ladder, expectedStage + 1))
+            assertEquals(challenge.start.challengeGoal, promoted.maintenanceGoal)
+            val replay = apply(promoted, challenge.copy(judgement = result.judgement), context, throughPort)
+            assertNull(replay.stageState)
+            assertNull(replay.weeklyGuide)
+            assertEquals(result.judgement, replay.judgement)
+
+            val maintenance =
+                run(
+                    ladder,
+                    buildJsonObject {
+                        put("runId", 102)
+                        put("kind", "MAINTENANCE")
+                        put("startStage", expectedStage)
+                    },
+                )
+            val maintained = apply(promoted, maintenance, context.copy(guide = result.weeklyGuide), throughPort)
+            assertEquals(JudgementStatus.NOT_APPLICABLE, maintained.judgement.status)
+            assertEquals(true, maintained.judgement.stageRunRecognized)
+            assertFalse(maintained.judgement.promotionApplied)
+            assertEquals(expectedStage, (maintained.stageState ?: promoted).currentStageNumber)
+            assertNull((maintained.stageState ?: promoted).challengeGoal)
+        }
+    }
+
     @TestFactory
     fun `공유 판정 이벤트를 규칙과 engine port에 같은 순서로 적용한다`(): List<DynamicTest> {
         val cases = goldenFile.cases.filter { it.inputEvents.first() is GoldenInputEvent.JudgementState }

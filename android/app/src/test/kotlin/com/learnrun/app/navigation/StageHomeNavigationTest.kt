@@ -2,6 +2,7 @@ package com.learnrun.app.navigation
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -11,7 +12,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.assessment.locked.StageLockedTestTags
@@ -110,17 +110,20 @@ class StageHomeNavigationTest {
 
     @Test
     fun `선택한 도전이 더 이상 유효하지 않으면 현재 단계 유지로 돌아간다`() {
-        val reader = FakeTodayRunPlanReader(readyStagePlan())
+        val reader = FakeTodayRunPlanReader(maximumStagePlan(atMaximum = false))
         show(reader)
         openStageStart()
-        composeRule.onNodeWithTag("stage_selection_challenge").performClick()
+        composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
         composeRule.runOnIdle {
-            reader.publish(readyStagePlan(current = 6).copy(challenge = ChallengeAvailability.MaxStageReached))
+            reader.publish(maximumStagePlan())
         }
 
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
-        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("6", substring = true)
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("60", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70", substring = true)
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_invalid").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_locked").assertDoesNotExist()
     }
 
     @Test
@@ -135,14 +138,32 @@ class StageHomeNavigationTest {
 
     @Test
     fun `최고 단계 실력 재기는 기존 재측정 진입을 거쳐 재측정 준비로 간다`() {
-        show(FakeTodayRunPlanReader(readyStagePlan().copy(challenge = ChallengeAvailability.MaxStageReached)))
+        show(FakeTodayRunPlanReader(maximumStagePlan()))
+        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("60", substring = true)
+        composeRule.onNodeWithTag("stage_start_run").assertIsEnabled()
         openStageStart()
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsEnabled().assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70", substring = true)
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_reassess").performScrollTo().performClick()
 
         composeRule.onNodeWithTag("run_start_assessment_reassessment").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.REASSESSMENT_START, navController.currentDestination?.route) }
         composeRule.runOnUiThread { navController.popBackStack() }
         composeRule.onNodeWithTag("stage_selection_reassess").assertIsDisplayed()
+    }
+
+    @Test
+    fun `120분 상한에서도 홈과 현재 단계 유지 선택이 열려 있다`() {
+        show(FakeTodayRunPlanReader(maximumStagePlan(firstStage = 1, firstDurationMs = 7_140_000)))
+        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("2", substring = true)
+        composeRule.onNodeWithTag("stage_start_run").assertIsEnabled()
+        openStageStart()
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsEnabled().assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("120", substring = true)
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_reassess").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_locked").assertDoesNotExist()
     }
 
     @Test

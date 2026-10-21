@@ -9,12 +9,17 @@ import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.repository.RepositoryFixtures
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.GoalSnapshotKind
@@ -35,10 +40,12 @@ import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.JudgementContext
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
+import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
+import com.learnrun.core.domain.stage.usecase.ResolveRunSelection
 import com.learnrun.core.fixtures.SampleBundle
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
@@ -90,6 +97,144 @@ class JudgementApplierTest {
 
     @After
     fun tearDown() = account.close()
+
+    @Test
+    fun `120분 승급을 Room에 저장하면 오늘 계획은 최고 단계이며 유지 출발은 가능하다`() =
+        runTest {
+            assertMaximumPromotion(firstStage = 1, firstDurationMs = 7_140_000, expectedStage = 2, expectedDurationMs = 7_200_000)
+        }
+
+    @Test
+    fun `30번째 단계 승급을 Room에 저장하면 가상 도전 없이 유지 출발을 제공한다`() =
+        runTest {
+            assertMaximumPromotion(firstStage = 1, firstDurationMs = 720_000, expectedStage = 30, expectedDurationMs = 4_200_000)
+        }
+
+    @Test
+    fun `이어 붙인 사다리의 30번째 승급도 절대 번호 60에서 도전만 닫는다`() =
+        runTest {
+            assertMaximumPromotion(firstStage = 31, firstDurationMs = 720_000, expectedStage = 60, expectedDurationMs = 4_200_000)
+        }
+
+    private suspend fun assertMaximumPromotion(
+        firstStage: Int,
+        firstDurationMs: Long,
+        expectedStage: Int,
+        expectedDurationMs: Long,
+    ) {
+        seed()
+        val ladder =
+            calculator.create(
+                source = if (firstStage == 1) LadderSource.FIRST_ASSESSMENT else LadderSource.REASSESSMENT,
+                axis = Axis.DURATION,
+                targetDistanceMeters = null,
+                firstGoal = Goal(Axis.DURATION, durationMs = firstDurationMs),
+                firstPace = sample.stageLadders.single().firstPaceRange,
+                firstStageNumber = firstStage,
+                basis =
+                    LadderBasis(
+                        account.userId,
+                        ladderReservationId = ids.newId(),
+                        basisMeasurementId = sample.stageState!!.assessmentId,
+                    ),
+                clock = clock,
+            )
+        assertEquals(expectedStage, ladder.maxStageNumber)
+        val previousStep = calculator.stepAt(ladder, expectedStage - 1)!!
+        val current =
+            sample.stageState!!.copy(
+                ladderId = ladder.id,
+                firstStageNumber = firstStage,
+                firstStageGoal = ladder.firstStageGoal,
+                currentStageNumber = previousStep.stageNumber,
+                maintenanceGoal = previousStep.maintenanceGoal,
+                challengeGoal = previousStep.challengeGoal,
+                targetPace = previousStep.paceRange,
+                weeklyCompletedRuns = 1,
+            )
+        val previous = atDurationGoal(stageRun(300, RunKind.MAINTENANCE, current, ladder))
+        val challenge = atDurationGoal(stageRun(301, current = current, ladder = ladder))
+        val priorGuide = sample.weeklyRunGuides.single().copy(recognizedRunIds = setOf(previous.id))
+        account.db.withTransaction {
+            account.db.stageLadderDao().insert(ladder.toEntity())
+            account.db.stageDao().upsertStage(current.toEntity())
+            account.db.weeklyRunGuideDao().merge(priorGuide.toEntity())
+            store(previous.copy(judgement = Judgement(JudgementStatus.NOT_APPLICABLE, clock.now(), false, true)))
+            store(challenge)
+        }
+        val reader =
+            ObserveTodayRunPlan(
+                account.databases,
+                clock,
+                engine,
+                OutboxWriter(ids),
+                ClockTicker(ApplicationProvider.getApplicationContext<Context>(), clock) { awaitCancellation() },
+            )
+        reader.observe().test {
+            val before = awaitItem()
+            assertEquals(StageReadiness.READY, before.readiness)
+            assertEquals(expectedStage - 1, before.currentStageNumber)
+            assertEquals(expectedStage, (before.challenge as ChallengeAvailability.Available).targetStage)
+            val result = engine.applyJudgement(current, challenge, JudgementContext(ladder, priorGuide, clock.now()))
+            assertSuccess(repository.finalizeJudgement(challenge.id, result))
+
+            val after = awaitItem()
+            val promoted = state()!!
+            assertEquals(expectedStage, promoted.currentStageNumber)
+            assertEquals(firstStage, promoted.firstStageNumber)
+            assertNull(promoted.challengeGoal)
+            assertEquals(expectedDurationMs, promoted.maintenanceGoal.durationMs)
+            assertEquals(Judgement(JudgementStatus.PASSED, clock.now(), true, true), stored(challenge.id).judgement)
+            assertUnchangedRunData(challenge, stored(challenge.id))
+            assertEquals(StageReadiness.READY, after.readiness)
+            assertEquals(expectedStage, after.currentStageNumber)
+            assertEquals(firstStage..expectedStage, after.selectableStages)
+            assertEquals(2, after.completedRuns)
+            assertEquals(3, after.nextSlotIndex)
+            assertEquals(ChallengeAvailability.MaxStageReached, after.challenge)
+            assertEquals(RunSlotKind.MAINTENANCE, after.defaultKind)
+            assertEquals(RunSelection(RunSlotKind.MAINTENANCE), after.defaultSelection)
+            assertTrue(after.version > before.version)
+            assertNull(calculator.stepAt(ladder, expectedStage + 1))
+            assertEquals(RunSlotKind.CHALLENGE, guide(week)!!.slotKinds.last())
+
+            val maintenance = ResolveRunSelection()(after, RunSelection(RunSlotKind.MAINTENANCE)).getOrNull()!!
+            assertEquals(promoted.maintenanceGoal, maintenance.goal)
+            assertNull(maintenance.challengeGoal)
+            assertNull(maintenance.challengeStageNumber)
+            val unavailable = DomainResult.Failure(DomainError.Validation("CHALLENGE_UNAVAILABLE"))
+            assertEquals(unavailable, ResolveRunSelection()(after, RunSelection(RunSlotKind.CHALLENGE)))
+            val request = RepositoryFixtures.maintenanceStart(null, clock.now()).copy(selection = RunSelection(RunSlotKind.MAINTENANCE))
+            val prepared = repository.prepareStart(request).getOrNull()!!
+            assertEquals(expectedStage, prepared.selectedStageNumber)
+            assertEquals(promoted.maintenanceGoal, prepared.preparedGoalSnapshot!!.goal)
+            assertNull(prepared.challengeGoal)
+            assertNull(prepared.challengeStageNumber)
+            assertEquals(
+                unavailable,
+                repository.prepareStart(request.copy(kind = RunKind.CHALLENGE, selection = RunSelection(RunSlotKind.CHALLENGE))),
+            )
+
+            val unchanged = snapshot(challenge.id)
+            assertSuccess(repository.finalizeJudgement(challenge.id, result))
+            assertEquals(unchanged, snapshot(challenge.id))
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun atDurationGoal(run: RunRecord): RunRecord {
+        val durationMs = checkNotNull(run.goalSnapshot.goal?.durationMs)
+        return run.copy(
+            tracking =
+                run.tracking.copy(
+                    endedAt = run.startedAt.plusMillis(durationMs),
+                    elapsedMs = durationMs,
+                    movingMs = durationMs,
+                    maxContinuousMovingMs = durationMs,
+                ),
+        )
+    }
 
     @Test
     fun `report 도착은 판정 승급 guide와 기존 outbox를 함께 저장하고 진행 중 목표는 보존한다`() =

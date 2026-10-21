@@ -1,11 +1,15 @@
 package com.learnrun.app.navigation
 
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.LadderBasis
+import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -13,7 +17,9 @@ import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 internal class FakeTodayRunPlanReader(
@@ -73,5 +79,63 @@ internal fun readyStagePlan(
                 goal = goal.copy(durationMs = requireNotNull(goal.durationMs) + 120_000L),
                 paceRange = pace,
             ),
+    )
+}
+
+internal fun maximumStagePlan(
+    atMaximum: Boolean = true,
+    firstStage: Int = 31,
+    firstDurationMs: Long = 720_000,
+): TodayRunPlan {
+    val calculator = LadderCalculator()
+    val ladder =
+        calculator.create(
+            source = if (firstStage == 1) LadderSource.FIRST_ASSESSMENT else LadderSource.REASSESSMENT,
+            axis = Axis.DURATION,
+            targetDistanceMeters = null,
+            firstGoal = Goal(Axis.DURATION, durationMs = firstDurationMs),
+            firstPace = PaceRange(345.0, 375.0),
+            firstStageNumber = firstStage,
+            basis = LadderBasis(Id(UUID(0, 1)), ladderReservationId = Id(UUID(0, 2)), basisMeasurementId = Id(UUID(0, 3))),
+            clock =
+                object : Clock {
+                    override fun now(): Instant = Instant.parse("2026-10-19T00:00:00Z")
+
+                    override fun zoneId(): ZoneId = ZoneId.of("Asia/Seoul")
+                },
+        )
+    val step = calculator.stepAt(ladder, ladder.maxStageNumber - if (atMaximum) 0 else 1)!!
+    val target = calculator.stepAt(ladder, step.stageNumber + 1)
+    val kind = if (atMaximum) RunSlotKind.MAINTENANCE else RunSlotKind.CHALLENGE
+    return TodayRunPlan(
+        version = step.stageNumber.toLong(),
+        readiness = StageReadiness.READY,
+        axis = ladder.axis,
+        currentStageNumber = step.stageNumber,
+        ladderId = ladder.id,
+        weekStart = LocalDate.of(2026, 10, 19),
+        weeklyFrequency = 3,
+        completedRuns = 2,
+        nextSlotIndex = 3,
+        defaultKind = kind,
+        defaultSelection = RunSelection(kind),
+        selectableStages = firstStage..step.stageNumber,
+        maintenance =
+            ResolvedRunTarget(
+                kind = RunSlotKind.MAINTENANCE,
+                axis = ladder.axis,
+                targetDistanceMeters = ladder.targetDistanceMeters,
+                ladderId = ladder.id,
+                currentStageNumber = step.stageNumber,
+                selectedStageNumber = step.stageNumber,
+                challengeStageNumber = null,
+                challengeGoal = null,
+                goal = step.maintenanceGoal,
+                paceRange = step.paceRange,
+                intervalStyle = null,
+            ),
+        challenge =
+            target?.let { ChallengeAvailability.Available(it.stageNumber, it.maintenanceGoal, it.paceRange) }
+                ?: ChallengeAvailability.MaxStageReached,
     )
 }
