@@ -127,7 +127,7 @@ Epic: S15P31E104-111
 ### Tests for User Story 3
 
 - [x] T046 [P] [US3] `DefaultRecommender` 주간 빈도(NEW·PAST 2, CURRENT 3) 테스트를 `DefaultRecommenderTest`에 더한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommenderTest.kt)
-- [ ] T047 [P] [US3] `complete()` 완료 조건(필수 프로필 값, RECORD 목표 거리, WEIGHT 축은 후속 설계 전까지 `GOAL_AXIS_UNAVAILABLE`) Room 테스트와 서버 422 테스트를 쓴다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingCompleteTest.kt, server/src/test/java/com/learnrun/onboarding/OnboardingCompletionTest.java)
+- [x] T047 [P] [US3] `complete()` 완료 조건(필수 프로필 값, RECORD 목표 거리, WEIGHT 축은 후속 설계 전까지 `GOAL_AXIS_UNAVAILABLE`) Room 테스트와 서버 422 테스트를 쓴다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingCompleteTest.kt, server/src/test/java/com/learnrun/onboarding/OnboardingCompletionTest.java)
 - [ ] T048 [P] [US3] 주간 빈도·알림 단계 Compose UI test를 쓴다: 기본값, 범위 끝 버튼 비활성, 알림 요일 자동 지정 없음, `FakeReminderPrompt`의 `onSkip`이면 `reminderOutcome=SKIPPED`·완료, `onDone`이면 `ENABLED`·완료, 002가 알림 설정을 직접 저장하지 않음 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/frequency/FrequencyAndReminderTest.kt)
 
 ### Implementation for User Story 3
