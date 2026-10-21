@@ -5,32 +5,49 @@ import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.data.stage.room.StageRuleCursorEntity
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.run.GoalSnapshot
+import com.learnrun.core.domain.model.run.GoalSnapshotKind
 import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.run.SyncState
+import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.InitialLadder
 import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartRequest
+import com.learnrun.core.domain.stage.SelectionPolicy
+import com.learnrun.core.domain.stage.WeekCalendar
+import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageRuleCursor
+import com.learnrun.core.domain.stage.model.StageSelection
+import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -45,6 +62,8 @@ class StageRepositoryImpl(
     private val outbox: OutboxWriter,
     private val clock: Clock,
     private val ruleEngine: StageRuleEngine?,
+    private val idGenerator: IdGenerator = RandomIdGenerator,
+    private val consents: ConsentRepository? = null,
 ) : StageRepository {
     override fun observe(): Flow<StageState?> =
         databases
@@ -131,15 +150,93 @@ class StageRepositoryImpl(
         }
 
     override suspend fun prepareStart(request: StartRequest): DomainResult<RunStartSnapshot> {
-        // 시작 snapshot 조립(체중·동의 복사)은 005·004가 한다. 여기서는 받은 값을 확인한다.
-        val snapshot = request.startSnapshot ?: return validationFailure(ValidationCodes.REQUIRED, "startSnapshot")
-        val engine = ruleEngine ?: return snapshot.validate()
         return databases.write { db, userId ->
             db.transact {
+                val now = clock.now()
+                val zone = clock.zoneId()
+                val evaluationClock =
+                    object : Clock {
+                        override fun now() = now
+
+                        override fun zoneId() = zone
+                    }
+                val profile = db.userProfileDao().get(userId.toString())?.toDomain()
+                val startedAt = request.startedAt ?: now
+                val date = RunCalendar.localDateOf(startedAt, zone)
+                val base =
+                    request.startSnapshot ?: run {
+                        val input = profile ?: return@transact validationFailure("STAGE_NOT_READY")
+                        val axis = input.axis ?: return@transact validationFailure("STAGE_NOT_READY")
+                        val consent = consents?.snapshotAtStart() ?: return@transact DomainResult.Failure(DomainError.Unavailable())
+                        RunStartSnapshot(
+                            runId = request.runId ?: idGenerator.newId(),
+                            axis = axis,
+                            targetDistanceMeters = if (axis == Axis.RECORD) input.targetDistanceMeters else null,
+                            ladderId = null,
+                            currentStageNumber = null,
+                            selectedStageNumber = null,
+                            challengeStageNumber = null,
+                            challengeGoal = null,
+                            targetPace = null,
+                            zoneId = zone,
+                            localDate = date,
+                            belongingWeek = RunCalendar.belongingWeekOf(date),
+                            weightKg = input.currentWeightKg ?: RunStartSnapshot.DEFAULT_WEIGHT_KG,
+                            weightSource = if (input.currentWeightKg == null) WeightSource.DEFAULT else WeightSource.PROFILE,
+                            aiConsentId = consent.aiConsentId,
+                            trainingConsentId = consent.trainingConsentId,
+                            autoPause = request.autoPause,
+                        )
+                    }
+                val snapshot =
+                    base.copy(
+                        zoneId = zone,
+                        localDate = date,
+                        belongingWeek = RunCalendar.belongingWeekOf(date),
+                        autoPause = request.autoPause,
+                        preparedGoalSnapshot = null,
+                    )
+                // 측정은 스테이지·선택·예약에 의존하지 않으며 주간 평가로 교체를 적용하지 않는다.
+                if (request.kind == RunKind.ASSESSMENT) {
+                    return@transact snapshot
+                        .copy(
+                            ladderId = null,
+                            currentStageNumber = null,
+                            selectedStageNumber = null,
+                            challengeStageNumber = null,
+                            challengeGoal = null,
+                            targetPace = null,
+                        ).validate()
+                }
+                val engine = ruleEngine ?: return@transact validationFailure("STAGE_NOT_READY")
+                val input = profile ?: return@transact validationFailure("STAGE_NOT_READY")
+                val frequency =
+                    input.weeklyFrequency?.takeIf { it in UserProfile.WEEKLY_FREQUENCY }
+                        ?: return@transact validationFailure("STAGE_NOT_READY")
                 val dao = db.stageDao()
-                val state = dao.getStage(userId.toString())?.toDomain()
+                val state =
+                    dao.getStage(userId.toString())?.toDomain()
+                        ?: return@transact validationFailure("STAGE_NOT_READY")
                 val reservations = dao.listReservations(userId.toString()).map { it.toDomain() }
-                val decision = engine.prepare(state, reservations, clock)
+                val week = WeekCalendar.weekOf(now, zone)
+                val guide = db.weeklyRunGuideDao().get(userId.toString(), week)?.toDomain()
+                val cursor = db.stageRuleCursorDao().get(userId.toString())
+                val decision =
+                    engine.prepare(
+                        state,
+                        reservations,
+                        evaluationClock,
+                        WeeklyPreparationContext(
+                            weeklyFrequency = frequency,
+                            guide = guide,
+                            cursor = cursor?.let { StageRuleCursor(userId, it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId) },
+                        ),
+                    )
+                decision.weeklyGuide?.takeIf { it != guide }?.let { db.weeklyRunGuideDao().merge(it.toEntity()) }
+                decision.cursor?.let {
+                    val updated = StageRuleCursorEntity(userId.toString(), it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId)
+                    if (updated != cursor) db.stageRuleCursorDao().upsert(updated)
+                }
                 val changed = decision.reservations.filter { it !in reservations }
                 decision.stageState?.takeIf { it != state }?.let { dao.upsertStage(it.toEntity()) }
                 dao.upsertReservations(changed.map { it.toEntity() })
@@ -154,7 +251,47 @@ class StageRepositoryImpl(
                         ladderHistory = listOfNotNull(decision.replacement),
                     )
                 }
-                snapshot.validate()
+                val prepared = decision.stageState ?: return@transact validationFailure("STAGE_NOT_READY")
+                val ladder =
+                    db.stageLadderDao().get(prepared.ladderId.toString())?.toDomain()
+                        ?: return@transact validationFailure("STAGE_NOT_READY")
+                val kind =
+                    when (request.kind) {
+                        RunKind.MAINTENANCE -> RunSlotKind.MAINTENANCE
+                        RunKind.CHALLENGE -> RunSlotKind.CHALLENGE
+                        RunKind.INTERVAL -> RunSlotKind.INTERVAL
+                        RunKind.ASSESSMENT -> error("Assessment handled above")
+                    }
+                val selection = request.selection ?: RunSelection(kind)
+                if (selection.kind != kind) return@transact validationFailure("SELECTION_STALE")
+                val lower = selection.stage as? StageSelection.Lower
+                if (kind != RunSlotKind.CHALLENGE && lower != null &&
+                    (lower.stageNumber < prepared.firstStageNumber || lower.stageNumber >= prepared.currentStageNumber)
+                ) {
+                    return@transact validationFailure("SELECTION_STALE")
+                }
+                SelectionPolicy().resolve(prepared, ladder, selection, input).flatMap { target ->
+                    snapshot
+                        .copy(
+                            axis = target.axis,
+                            targetDistanceMeters = target.targetDistanceMeters,
+                            ladderId = target.ladderId,
+                            currentStageNumber = target.currentStageNumber,
+                            selectedStageNumber = target.selectedStageNumber,
+                            challengeStageNumber = target.challengeStageNumber,
+                            challengeGoal = target.challengeGoal,
+                            targetPace = target.paceRange,
+                            preparedGoalSnapshot =
+                                GoalSnapshot(
+                                    kind = GoalSnapshotKind.STAGE,
+                                    goal = target.goal,
+                                    ladderId = target.ladderId,
+                                    stageNumber = target.challengeStageNumber ?: target.selectedStageNumber,
+                                    assessmentConfiguration = null,
+                                    safetyLimitMs = null,
+                                ),
+                        ).validate()
+                }
             }
         }
     }

@@ -14,6 +14,11 @@
 
 `StartRequest`의 004 관련 필드: `selection: RunSelection?`(측정이면 null), `preparedPlanVersion: Long`(아래 `TodayRunPlan.version`). 나머지 필드는 005 `PreRunStartRequestFactory`([prerun-handoff.md](../../005-pre-run-checkin/contracts/prerun-handoff.md))가 006 `RunStartRequest`로 채운다.
 
+
+출발 준비 결과의 목표는 `RunStartSnapshot.preparedGoalSnapshot: GoalSnapshot? = null`로 함께 전달한다. 화면을 연 뒤 단계가 바뀌어도 snapshot의 단계·페이스와 실제 저장할 목표가 일치해야 한다. `RunRepository.start`는 이 값이 있으면 요청의 이전 `goalSnapshot`보다 우선하며, `RunRecord.goalSnapshot`으로 옮긴 뒤 snapshot에서는 비운다. 저장·동기화 DTO와 Room 스키마에는 필드를 추가하지 않는다. 워치 전달을 만드는 005도 준비 결과의 목표를 전달용 `goalSnapshot`에 반영한다.
+
+`StartRequest.selection` 기본값은 null이고 `preparedPlanVersion` 기본값은 0이다. 측정 외 출발에서 selection을 생략하면 요청 종류와 현재 단계로 해석한다. 버전 차이만으로 Current 선택을 거절하지 않고, 저장된 최신 사다리에서 선택을 다시 검증한다.
+
 워치만 경로: 005가 워치로 넘기기 직전 `prepareStart(mode = WATCH)`를 부른다. 휴대폰 run은 만들지 않지만 스테이지 달리기 출발과 같이 RESERVED 재측정 교체를 적용하고(이력 추가, 예약 APPLIED) 새 사다리 기준 snapshot을 돌려준다. 005는 이 snapshot의 단계·목표를 워치로 보내고(005 FR-016), 013은 그 값으로 시작 조건을 고정한다. 같은 draft로 다시 불러도 교체를 두 번 적용하지 않는다.
 
 `prepareStart` 오류:
