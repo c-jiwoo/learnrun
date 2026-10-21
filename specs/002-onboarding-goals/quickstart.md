@@ -81,15 +81,15 @@ cd ../server
 
 | # | 대상 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
-| 5-1 | AS1 | 설정 "목표·주간 빈도" | 현재 값과 "목표를 바꾸면 다음 주 월요일부터 적용돼요" |
-| 5-2 | AS2, FR-018 | 축 DISTANCE → DURATION 저장 | `AXIS` 예약(+값이 있으면 `GOAL`), `effectiveOn=2026-10-26`, stage 축은 DISTANCE 유지 |
-| 5-3 | AS3, SC-005 | clock을 2026-10-26 00:00으로 이동, 004 fake rule engine 실행 | 예약 `APPLIED`, stage 축 DURATION, 끝낸 달리기 수·XP 감소 0 |
+| 5-1 | AS1 | 설정 "목표·주간 빈도"(stage 있는 계정) | 현재 값과 "주간 빈도는 다음 주 월요일부터 적용돼요" |
+| 5-2 | AS2, FR-018 | stage 있는 계정에서 축 DISTANCE → DURATION 저장 | 프로필 축·목표 바로 변경, `AXIS`·`GOAL` 예약 없음, 대기 중이던 `AXIS`·`GOAL` 예약은 `CANCELLED` |
+| 5-3 | AS3, SC-005 | 5-2 뒤 004 처리(004 기준) | 끝낸 달리기 수·XP 감소 0. 사다리·이번 주 배치 처리는 004 quickstart를 따른다 |
 | 5-4 | AS4, FR-020 | 주간 빈도 3 → 4 | `WEEKLY_FREQUENCY` 예약, 이번 주 배치 그대로 |
 | 5-5 | AS5, FR-019 | stage 없는 계정(`INVALID_ASSESSMENT` fixture)에서 축 변경 | 예약 없이 프로필 즉시 수정, stage 화면 잠금 유지 |
 | 5-6 | AS6, 후속 범위 | 체중 목표 기능을 제공한 뒤 체중 없는 계정에서 WEIGHT로 변경 | 체중 입력을 먼저 받음, `addManual(..., GOAL_CHANGE)` 한 건과 계획 적용이 한 트랜잭션. 현재는 WEIGHT 변경 선택지 미노출 |
-| 5-7 | AS7, Edge | 예약 후 다시 열어 취소 / 다른 축으로 재변경 | 취소 시 `CANCELLED`, 옛 축 유지. 재변경 시 이전 예약 `CANCELLED` + 새 예약 하나 |
+| 5-7 | AS7, Edge | 주간 빈도 예약 후 다시 열어 취소 / 다른 값으로 재변경 | 취소 시 `CANCELLED`, 옛 주간 빈도 유지. 재변경 시 이전 예약 `CANCELLED` + 새 예약 하나 |
 | 5-8 | R7 | 2026-10-26(월) 09:00에 변경 | `effectiveOn=2026-11-02` |
-| 5-9 | 서버 | stage 있는 계정으로 `PATCH /me/profile {axis}` 직접 호출 | 422 `RESERVATION_REQUIRED` |
+| 5-9 | 서버 | stage 있는 계정으로 `PATCH /me/profile {axis}` / `{weeklyFrequency}` 직접 호출 | 축은 200(범위 검사 통과 시), 주간 빈도는 422 `RESERVATION_REQUIRED`(001 변경 후) |
 | 5-10 | Edge, research R9 | RECORD 5km 측정(`estimatedTargetTimeMs=31:30`)이 있는 계정에서 설정의 RECORD 5km 목표 기록 비움 | 목표 기록 자리에 31:30 추천 표시, 고르지 않으면 비운 채 저장. 측정 없는 계정이나 거리가 다르면 추천 없음 |
 
 ### 진행 상태·offline

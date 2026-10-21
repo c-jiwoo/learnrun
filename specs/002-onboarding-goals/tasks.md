@@ -201,8 +201,13 @@ Epic: S15P31E104-111
 - [ ] T079 [US5] 설정에서 WEIGHT로 바꿀 때 현재 체중이 없으면 스토리 4의 `WeightGoalSection`으로 체중을 먼저 받고 `GoalSettingsRepository.apply`에 함께 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
 - [x] T080 [US5] 설정에서 RECORD 목표 기록을 비우면 `RecordGoalSuggestion` 결과를 목표 기록 자리에 추천값으로 보여 주고, 사용자가 고를 때만 입력에 넣는다. 스테이지 전 즉시 적용과 예약 경로 모두 같다. `GoalSettingsUiState.recordSuggestionMs`(T077)와 `GoalEditor`의 추천 칩(T078)으로 구현했다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
 - [x] T081 [US5] 서버 `GoalInputPolicy`를 001 `foundation:sync`의 목표 변경 예약 저장 전에 호출한다. T094 `GoalChangeRangePolicy`(`FoundationSyncHook`)가 이미 하므로 새 코드는 없다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
+- [ ] T095 [P] [US5] `GoalChangePlannerTest`를 FR-018 개정(2026-10-21)에 맞춘다: 스테이지가 있어도 축·목표 값·목표 거리는 즉시 patch, 주간 빈도만 `WEEKLY_FREQUENCY` 예약, 대기 `AXIS`·`GOAL` 예약은 함께 취소, 한 번 저장에 patch와 주간 빈도 예약이 같이 담김, 목표 값 비우기는 patch(`goal=null`)로 허용 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalChangePlannerTest.kt)
+- [ ] T096 [US5] `GoalChangePlan`·`GoalChangePlanner`를 고친다: patch·취소·주간 빈도 예약을 한 계획에 담고, `Rejected`와 `cancelGroup`(축·목표 예약 묶음)은 개정 전 대기 예약 정리용으로만 남기거나 지운다(research R5·R6) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalChangePlanner.kt)
+- [ ] T097 [US5] `GoalSettingsRepositoryImpl.apply`가 patch·취소·예약을 한 Room 트랜잭션으로 적용하게 고치고 Room 테스트를 맞춘다. 001 T153 전에는 스테이지 있는 계정의 축·목표 patch가 로컬 422라 해당 테스트는 `@Ignore`로 둔다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImpl.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImplTest.kt)
+- [ ] T098 [US5] 설정 화면·ViewModel을 고친다: 축·목표 예약 표시와 묶음 취소를 빼고 주간 빈도 예약만 보여 주며, 스테이지가 있으면 "주간 빈도는 다음 주 월요일부터 적용돼요"(AS1)를 보여 준다. 저장 결과 안내도 바로 적용·주간 빈도 예약을 나눠 보여 준다. UI 테스트를 맞춘다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/, android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreenTest.kt)
+- [ ] T099 [US5] 서버 `GoalChangeReservationPolicyTest`를 001 T153·T156 반영 뒤 기준으로 고친다: 스테이지 있는 계정의 `PATCH /me/profile {axis, goal}`은 범위 안이면 200·범위 밖이면 422 `GoalValidationCode`, `{weeklyFrequency}`는 422 `RESERVATION_REQUIRED` (server/src/test/java/com/learnrun/onboarding/GoalChangeReservationPolicyTest.java)
 
-**Checkpoint**: 목표·주간 빈도 변경이 즉시 적용/예약으로 갈리고 예약을 취소할 수 있다
+**Checkpoint**: 축·목표 값은 바로 바뀌고, 주간 빈도는 스테이지가 있으면 다음 주 월요일 예약으로 저장되며 예약을 취소할 수 있다(T095~T099는 001 T153·T156 뒤 완료)
 
 ---
 
@@ -243,6 +248,7 @@ Epic: S15P31E104-111
 - **001 T156 (출시 조건)**: 001 `ProfileService`에 002 `GoalInputPolicy`를 연결하는 일은 001 소유 파일이라 001 tasks에 T156(T092 변경, S15P31E104-164)으로 요청했다. 그 전에는 서버가 `PATCH /me/profile`의 목표 범위를 검사하지 않아, 주간 빈도를 저장하기 전 온보딩 구간에서 앱을 거치지 않은 범위 밖 값(예: `goal.durationMs=1`)이 저장된다(앱은 `GoalInputValidator`로 검사한다). 온보딩 뒤 목표를 바꾸는 목표 변경 예약(`POST /me/foundation:sync`)은 T094가 001 `FoundationSyncHook`으로 막는다. FR-007의 서버 거절 요구를 채우려면 001 T156과 002 T093이 끝나기 전에는 002 온보딩을 출시하지 않는다.
 - **001 T153 (출시 조건)**: 001은 프로필에 `weeklyFrequency`가 있으면 축·목표·목표 거리·주간 빈도 직접 PATCH를 422 `RESERVATION_REQUIRED`로 막는다. 002 순서상 주간 빈도가 목표보다 먼저 저장되므로, 주간 빈도 저장 뒤 목표로 돌아가 다시 저장하면 로컬은 새 목표, 서버는 이전 목표로 어긋나고 거절된 outbox 행이 CONFLICT로 남는다(재현 확인). 잠금 기준을 `stage_states` 존재로 바꾸는 001 T153이 머지되기 전에는 002 온보딩을 출시하지 않는다. 같은 이유로 설정에서 첫 측정 전 목표·주간 빈도를 바로 바꾸는 경로(US5 AS5, `GoalChangePlan.ImmediatePatch`)도 지금은 로컬에서 422 `RESERVATION_REQUIRED`로 막히며, T070의 해당 테스트는 T153 전까지 `@Ignore`다.
 - **001 T154·T157 (출시 조건)**: 온보딩 graph 등록·알림 slot·완료 뒤 이동(T052·T055)은 001 T154, 미완료 사용자의 stage 홈·측정·달리기 진입 차단(T056, FR-024)은 001 T157로 넘겼다(S15P31E104-133). 002 쪽 `onboardingGraph`·`observeCompleted()`는 끝났지만, 둘이 머지되기 전에는 앱에서 온보딩에 들어갈 수 없고 FR-024도 채워지지 않으므로 002 온보딩을 출시하지 않는다.
+- **FR-018 개정(2026-10-21)**: 축·목표 값을 사다리 유무와 관계없이 바로 적용하도록 바꿨다. 001은 T153(직접 PATCH 잠금을 주간 빈도로 좁힘)·T156(PATCH 목표 범위 검사), 004는 T092(주 중간 축·목표 변경 때 사다리·이번 주 배치 처리 결정과 반영)로 요청했다. 003은 선택 전 변경을 이미 프로필 변경으로 감지하고(003 T040) 재측정 교체 예약 취소 판단은 004 `LadderReplacementRule`이 하므로 따로 요청하지 않았다. 002 T095~T099는 001 T153 뒤에 완료한다.
 - **003**: T076·T080의 예상 기록 추천은 003이 저장한 `estimatedTargetTimeMs`가 필요하다. 없으면 추천하지 않는다. 재측정 교체 예약이 목표 변경으로 취소된 뒤의 재선택 안내(FR-022)는 003 스토리 3이 맡는다.
 - **004·005·001 권한 흐름**: T052·T055의 앱 연결은 001 T154, T056의 진입 차단은 001 T157이 한다. 대상 destination이 없으면 자리 표시 route로 연결하고, 해당 spec 구현 때 실제 화면으로 바꾼다.
 
