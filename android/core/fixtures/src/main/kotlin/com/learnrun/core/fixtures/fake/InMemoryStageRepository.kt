@@ -25,6 +25,8 @@ import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartRequest
+import com.learnrun.core.domain.stage.model.StageLadder
+import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,9 +48,13 @@ class InMemoryStageRepository(
     private val reservations = MutableStateFlow<List<LadderReservation>>(emptyList())
     private val measurements = MutableStateFlow<List<MeasurementResult>>(emptyList())
     private val replacements = MutableStateFlow<List<LadderReplacementHistory>>(emptyList())
+    private val ladders = MutableStateFlow<List<StageLadder>>(emptyList())
+    private val guides = MutableStateFlow<List<WeeklyRunGuide>>(emptyList())
 
     val measurementResults: StateFlow<List<MeasurementResult>> = measurements.asStateFlow()
     val replacementHistory: StateFlow<List<LadderReplacementHistory>> = replacements.asStateFlow()
+    val stageLadders: StateFlow<List<StageLadder>> = ladders.asStateFlow()
+    val weeklyRunGuides: StateFlow<List<WeeklyRunGuide>> = guides.asStateFlow()
 
     override fun observe(): Flow<StageState?> = state.asStateFlow()
 
@@ -59,8 +65,34 @@ class InMemoryStageRepository(
         state: StageState?,
         reservations: List<LadderReservation>,
         replacements: List<LadderReplacementHistory>,
+        stageLadders: List<StageLadder> = emptyList(),
+        weeklyRunGuides: List<WeeklyRunGuide> = emptyList(),
     ) {
-        this.state.value = state
+        require(stageLadders.all { it.userId == owner && it.validate().isSuccess })
+        require(weeklyRunGuides.all { it.userId == owner && it.validate().isSuccess })
+        val mergedLadders = ladders.value.associateBy { it.id }.toMutableMap()
+        stageLadders.forEach { ladder ->
+            val existing = mergedLadders[ladder.id]
+            require(existing == null || existing == ladder) { "같은 id의 사다리는 덮어쓸 수 없다" }
+            mergedLadders[ladder.id] = ladder
+        }
+        val mergedGuides = guides.value.associateBy { it.weekStart }.toMutableMap()
+        weeklyRunGuides.forEach { guide ->
+            val existing = mergedGuides[guide.weekStart]
+            mergedGuides[guide.weekStart] = existing?.copy(
+                recognizedRunIds = existing.recognizedRunIds + guide.recognizedRunIds,
+                lowerStageSuggestedAt = existing.lowerStageSuggestedAt ?: guide.lowerStageSuggestedAt,
+                revision = maxOf(existing.revision, guide.revision),
+                updatedAt = maxOf(existing.updatedAt, guide.updatedAt),
+            ) ?: guide
+        }
+        ladders.value = mergedLadders.values.toList()
+        guides.value = mergedGuides.values.sortedBy { it.weekStart }
+        this.state.value =
+            state?.let { current ->
+                val guide = if (weeklyRunGuides.isEmpty()) null else mergedGuides[current.belongingWeek]
+                if (guide == null) current else current.copy(weeklyCompletedRuns = guide.completedRuns)
+            }
         this.reservations.value = reservations
         this.replacements.value = replacements
     }
