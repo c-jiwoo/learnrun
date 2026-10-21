@@ -73,7 +73,7 @@ Epic: S15P31E104-122
 
 ### Tests for User Story 1
 
-- [ ] T024 [P] [US1] `StageRuleEngine.prepare` 주 전환 테스트: 월요일 0시에 완료 수 0/N, 현재 단계 그대로, 주간 빈도는 그 주 첫 평가 값 고정, 같은 주 재평가는 cursor로 건너뜀(US1-5, FR-005) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/StageRuleEnginePrepareTest.kt)
+- [x] T024 [P] [US1] `StageRuleEngine.prepare` 주 전환 테스트: 월요일 0시에 완료 수 0/N, 현재 단계 그대로, 주간 빈도는 그 주 첫 평가 값 고정, 같은 주 재평가는 cursor로 건너뜀(US1-5, FR-005) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/StageRuleEnginePrepareTest.kt)
 - [ ] T025 [P] [US1] `SelectionPolicy` 기본 선택 테스트: 기본 선택 `stage = Current`, 1·2·3번째 어느 회차에서도 CHALLENGE 선택 가능, 도전 대상은 current + 1 목표(US1-3, FR-019, FR-020) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyTest.kt)
 - [ ] T026 [P] [US1] Compose UI test를 먼저 쓴다: READY면 현재 단계·축·완료 수/N·다음 종류와 목표가 한 화면에 있고 유닛 정보가 없음(SC-001), READY가 아니면 `lockedContent` slot(테스트용 fake)만 보이고 스테이지 정보가 없음(US1-6) (android/feature/stage/src/androidTest/kotlin/com/learnrun/feature/stage/home/StageHomeScreenTest.kt)
 
