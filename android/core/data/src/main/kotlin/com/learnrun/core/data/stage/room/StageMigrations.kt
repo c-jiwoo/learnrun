@@ -5,8 +5,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 object StageMigrations {
     /** 004 표만 추가한다. 기존 상태·기록·outbox는 바꾸거나 사다리로 역산하지 않는다. */
-    val MIGRATION_2_3: Migration =
-        object : Migration(2, 3) {
+    val MIGRATION_4_5: Migration =
+        object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     """

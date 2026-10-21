@@ -40,7 +40,13 @@ class StageMigrationsTest {
     fun schema2MigratesWithAppBuilderAndPreservesRows() = verifyMigration(2)
 
     @Test
-    fun schema1MigratesThroughBothVersionsWithAppBuilder() = verifyMigration(1)
+    fun schema1MigratesThroughAllVersionsWithAppBuilder() = verifyMigration(1)
+
+    @Test
+    fun schema3MigratesWithAppBuilderAndPreservesPreRunRows() = verifyMigration(3)
+
+    @Test
+    fun schema4MigratesWithAppBuilderAndPreservesRunSessionRows() = verifyMigration(4)
 
     private fun verifyMigration(oldVersion: Int) =
         runTest {
@@ -58,7 +64,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(3, migrated.version)
+                assertEquals(5, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor").forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
@@ -219,13 +225,51 @@ class StageMigrationsTest {
                 "INSERT INTO onboarding_progress (user_id, last_saved_step, started_at) VALUES ('old-user', 'EXPERIENCE', 1792368000000)",
             )
         }
+        if (version >= 3) {
+            db.execSQL(
+                """
+                INSERT INTO prerun_drafts (user_id, draft_id, mode, pain_areas, created_at, updated_at)
+                VALUES ('old-user', 'draft', 'STAGE', '["KNEE"]', 1792368000000, 1792368000001)
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO weather_cache (user_id, fetched_at, query_latitude, query_longitude, issued_at, hours)
+                VALUES ('old-user', 1792368000000, 37.5, 127.0, 1792364400000, '[]')
+                """.trimIndent(),
+            )
+        }
+        if (version >= 4) {
+            db.execSQL(
+                """
+                INSERT INTO run_sessions (run_id, slot, policy, kind, mode, state, auto_pause_enabled, started_at,
+                    start_elapsed_nanos, boot_count, last_checkpoint_at, last_checkpoint_elapsed_nanos, elapsed_ms,
+                    moving_ms, distance_meters, current_continuous_ms, next_split_index, last_point_seq,
+                    last_cadence_seq, last_heart_rate_seq, last_segment_seq, metronome_enabled, metronome_target_spm,
+                    metronome_target_source, metronome_user_turned_off, warning_battery_low, warning_pause_long,
+                    warning_no_cadence, rule_version, app_gap_ms)
+                VALUES ('old-run', 0, 'STAGE', 'MAINTENANCE', 'PHONE', 'RUNNING', 1, 1792368000000,
+                    1000000, 3, 1792369200000, 1200001000000, 1200000,
+                    1200000, 3200, 1200000, 4, 1200,
+                    100, 0, 1, 1, 170,
+                    'DEFAULT', 0, 0, 0,
+                    0, 'tracking-1.0.0', 0)
+                """.trimIndent(),
+            )
+        }
     }
 
     private fun snapshots(
         db: SupportSQLiteDatabase,
         version: Int,
     ): Map<String, List<List<String?>>> {
-        val tables = listOf("users", "stage_states", "runs", "outbox") + if (version >= 2) listOf("onboarding_progress") else emptyList()
+        val tables =
+            buildList {
+                addAll(listOf("users", "stage_states", "runs", "outbox"))
+                if (version >= 2) add("onboarding_progress")
+                if (version >= 3) addAll(listOf("prerun_drafts", "weather_cache"))
+                if (version >= 4) add("run_sessions")
+            }
         return tables.associateWith { table ->
             db.query("SELECT * FROM $table").use { cursor ->
                 buildList {

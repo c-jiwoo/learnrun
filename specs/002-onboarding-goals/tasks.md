@@ -94,23 +94,24 @@ Epic: S15P31E104-111
 
 ### Tests for User Story 2
 
-- [ ] T032 [P] [US2] `goalInputCases`에 DURATION·DISTANCE·RECORD 표본(정상, 범위 밖, 단위 불일치, 프리셋 하프·풀, 5.3km, 목표 거리 누락, RECORD 목표 기록 비움 정상, 1km당 2~15분 밖)과 기대 `GoalValidationCode`를 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
-- [ ] T033 [P] [US2] `DefaultRecommender` 축 추천(NEW·PAST → DURATION, CURRENT → DISTANCE) 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommenderTest.kt)
-- [ ] T034 [P] [US2] `goalInputCases`를 읽는 `GoalInputValidator` 표 기반 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidatorTest.kt)
-- [ ] T035 [P] [US2] `GoalProfileMapper` 테스트를 쓴다: research R4 표의 DURATION·DISTANCE·RECORD, RECORD 목표 기록을 비우면 `goal={RECORD, distanceMeters, targetTimeMs=null}`이고 위반 없음(FR-005, 001 계약 1.1.0), DURATION·DISTANCE 값을 비우면 `goal=null`, 축을 바꾸면 이전 축 전용 값 제거 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapperTest.kt)
-- [ ] T036 [P] [US2] 같은 표를 읽는 서버 `GoalInputPolicy` 테스트와, `PATCH /me/profile`·`PUT /me/onboarding`이 위반 시 422와 `details.code`·`details.field`를 주는지 Testcontainers 테스트를 쓴다 (server/src/test/java/com/learnrun/onboarding/GoalInputPolicyTest.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyIntegrationTest.java)
-- [ ] T037 [P] [US2] 목표 화면 Compose UI test를 쓴다: 경험별 미리 선택, 프리셋 선택, 오류 안내 후 저장 안 됨, 비운 값 저장, RECORD 목표 기록 비워 저장, 설정 "목표·주간 빈도"에서 같은 축·값 표시(AS6) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/GoalScreenTest.kt)
+- [x] T032 [P] [US2] `goalInputCases`에 DURATION·DISTANCE·RECORD 표본(정상, 범위 밖, 단위 불일치, 프리셋 하프·풀, 5.3km, 목표 거리 누락, RECORD 목표 기록 비움 정상, 1km당 2~15분 밖)과 기대 `GoalValidationCode`를 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
+- [x] T033 [P] [US2] `DefaultRecommender` 축 추천(NEW·PAST → DURATION, CURRENT → DISTANCE) 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommenderTest.kt)
+- [x] T034 [P] [US2] `goalInputCases`를 읽는 `GoalInputValidator` 표 기반 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidatorTest.kt)
+- [x] T035 [P] [US2] `GoalProfileMapper` 테스트를 쓴다: research R4 표의 DURATION·DISTANCE·RECORD, RECORD 목표 기록을 비우면 `goal={RECORD, distanceMeters, targetTimeMs=null}`이고 위반 없음(FR-005, 001 계약 1.1.0), DURATION·DISTANCE 값을 비우면 `goal=null`, 축을 바꾸면 이전 축 전용 값 제거 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapperTest.kt)
+- [x] T036 [P] [US2] 공용 표(`shared/onboarding/goal-input-cases.json`)를 읽는 서버 `GoalInputPolicy` 테스트와, 앱 `goalInputCases`와 공용 표가 같은지 보는 테스트를 쓴다. `PATCH /me/profile` 422 통합 테스트는 001 연결 뒤 T093에서 한다 (server/src/test/java/com/learnrun/onboarding/GoalInputPolicyTest.java, android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalInputCasesParityTest.kt, shared/onboarding/goal-input-cases.json)
+- [x] T037 [P] [US2] 목표 화면 Compose UI test를 쓴다(달리기 축 세 개, 체중 미노출): 경험별 미리 선택, 프리셋 선택, 오류 안내 후 저장 안 됨, 비운 값 저장, RECORD 목표 기록 비워 저장, 설정 "목표·주간 빈도"에서 같은 축·값 표시(AS6) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/GoalScreenTest.kt)
 
 ### Implementation for User Story 2
 
-- [ ] T038 [P] [US2] `DefaultRecommender`의 축 추천을 구현한다(research R3) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommender.kt)
-- [ ] T039 [P] [US2] `GoalInput`·`GoalViolation` 모델과 `GoalInputValidator`의 DURATION·DISTANCE·RECORD 규칙을 구현한다. RECORD 목표 기록은 선택이다(FR-005~008, research R8·R9) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidator.kt)
-- [ ] T040 [US2] `GoalInput` → `ProfilePatch` 변환을 구현한다. research R4 표대로 축별 필드를 채우고, 축을 바꾸면 이전 축 전용 값을 지운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
-- [ ] T041 [US2] `GoalViewModel`을 만든다. 추천 축 미리 선택(아직 저장 안 한 경우만), 검사, `GOAL` 단계 저장, `recommendedAxis`·`axisKeptDefault` 기록 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalViewModel.kt)
-- [ ] T042 [US2] "어떤 목표로 달릴까요?" 화면을 만든다. 달리기 축 세 개, 분 입력(5분 단위), 거리 프리셋·직접 입력, 목표 기록 분:초 입력(비워 둘 수 있음), 오류 안내. 체중 목표는 후속 설계 전까지 노출하지 않는다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
-- [ ] T043 [US2] 서버 `GoalInputPolicy`를 구현하고 001 profile 서비스의 `PATCH /me/profile`와 `PUT /me/onboarding` 저장 전에 호출한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
-- [ ] T044 [US2] 설정 "목표·주간 빈도"의 읽기 전용 화면을 만들어 저장한 축·값을 보여 준다(AS6). 편집은 스토리 5에서 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
-- [ ] T045 [US2] `settings/goal` route를 `LearnRunNavHost.kt`에 등록하고 001 설정 화면 "목표·달리기" 그룹의 "목표·주간 빈도" 항목을 연결한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
+- [x] T038 [P] [US2] `DefaultRecommender`의 축 추천을 구현한다(research R3) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommender.kt)
+- [x] T039 [P] [US2] `GoalInput`·`GoalViolation` 모델과 `GoalInputValidator`의 DURATION·DISTANCE·RECORD 규칙을 구현한다. RECORD 목표 기록은 선택이다(FR-005~008, research R8·R9) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidator.kt)
+- [x] T040 [US2] `GoalInput` → `ProfilePatch` 변환을 구현한다. research R4 표대로 축별 필드를 채우고, 축을 바꾸면 이전 축 전용 값을 지운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
+- [x] T041 [US2] `GoalViewModel`을 만든다. 추천 축 미리 선택(아직 저장 안 한 경우만), 검사, `GOAL` 단계 저장, `recommendedAxis`·`axisKeptDefault` 기록 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalViewModel.kt)
+- [x] T042 [US2] "어떤 목표로 달릴까요?" 화면을 만든다. 달리기 축 세 개, 분 입력(5분 단위), 거리 프리셋·직접 입력, 목표 기록 분:초 입력(비워 둘 수 있음), 오류 안내. 체중 목표는 후속 설계 전까지 노출하지 않는다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
+- [x] T043 [US2] 서버 `GoalInputPolicy`를 앱 `GoalInputValidator`와 같은 규칙으로 구현한다. 001 `PATCH /me/profile`에 연결하는 일은 T093에서 한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
+- [x] T044 [US2] 설정 "목표·주간 빈도"의 읽기 전용 화면을 만들어 저장한 축·값을 보여 준다(AS6). 편집은 스토리 5에서 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
+- [x] T045 [US2] 001 `LearnRunNavHost.kt`의 설정 항목 분기에 `SettingsItem.GOAL`(001이 만든 "목표·주간 빈도", route `settings/goal`) → `GoalSettingsRoute`를 연결한다. 001 `SettingsScreen.kt`에는 이미 항목이 있어 고치지 않는다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [ ] T093 [US2] 001 T156(`PATCH /me/profile` 저장 전 목표 범위 검사 연결)가 들어오면 `GoalInputPolicy` 연결을 확인하고, 위반 시 422와 `details.code`·`details.field`를 주는지 통합 테스트를 쓴다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyIntegrationTest.java)
 
 **Checkpoint**: 세 가지 축의 목표가 범위 검사를 거쳐 저장되고 설정에서 같은 값이 보인다
 
@@ -238,6 +239,7 @@ Epic: S15P31E104-111
 - **012**: `RunReminderPrompt`·`NotificationSettingsRepository`. 012 구현 전까지 T052의 자리 표시와 T090 `FakeReminderPrompt`로 검증한다.
 - **013**: `HealthWeightReader`. 그 전까지 T008 fake로 검증한다.
 - **001 T152**: 001 `SyncCoordinator`에 다른 spec mutation을 등록할 지점이 없어 001 tasks에 T152(T053 변경)로 요청했다. 그 전까지 002는 001 코드를 고치지 않고, 온보딩 진행 상태는 Room에만 저장한다(T092에서 전송을 붙인다).
+- **001 T156 (출시 조건)**: 001 `ProfileService`에 002 `GoalInputPolicy`를 연결하는 일은 001 소유 파일이라 001 tasks에 T156(T092 변경, S15P31E104-164)으로 요청했다. 그 전에는 서버가 `PATCH /me/profile`의 목표 범위를 검사하지 않아 앱을 거치지 않은 범위 밖 값(예: `goal.durationMs=1`)이 저장된다(앱은 `GoalInputValidator`로 검사한다). FR-007의 서버 거절 요구를 채우려면 001 T156과 002 T093이 끝나기 전에는 002 온보딩을 출시하지 않는다.
 - **001 T153 (출시 조건)**: 001은 프로필에 `weeklyFrequency`가 있으면 축·목표·목표 거리·주간 빈도 직접 PATCH를 422 `RESERVATION_REQUIRED`로 막는다. 002 순서상 주간 빈도가 목표보다 먼저 저장되므로, 주간 빈도 저장 뒤 목표로 돌아가 다시 저장하면 로컬은 새 목표, 서버는 이전 목표로 어긋나고 거절된 outbox 행이 CONFLICT로 남는다(재현 확인). 잠금 기준을 `stage_states` 존재로 바꾸는 001 T153이 머지되기 전에는 002 온보딩을 출시하지 않는다.
 - **003**: T076·T080의 예상 기록 추천은 003이 저장한 `estimatedTargetTimeMs`가 필요하다. 없으면 추천하지 않는다. 재측정 교체 예약이 목표 변경으로 취소된 뒤의 재선택 안내(FR-022)는 003 스토리 3이 맡는다.
 - **004·005·001 권한 흐름**: T055·T056은 대상 destination이 없으면 자리 표시 route로 연결하고, 해당 spec 구현 때 실제 화면으로 바꾼다.
