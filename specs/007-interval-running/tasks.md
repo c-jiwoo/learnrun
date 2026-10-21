@@ -125,7 +125,7 @@ Epic: S15P31E104-136
 
 ### Tests for User Story 4
 
-- [ ] T030 [P] [US4] `IntervalPolicy.onExternalSignal` 테스트: 빠른 구간 2 중 FATIGUE면 구간 2 유지·구간 3부터 6:50~7:20·`interval.adjust_easier`·`adjusted=true`·`originalTargetPace` 저장, 빠른 구간 중 OVERLOAD면 1초 안 `CUT`·계획 길이 회복 시작·`interval.switch_recovery`, 회복·워밍업·쿨다운 중 OVERLOAD는 조정으로 세지 않음, 조정 2회 뒤 세 번째 FATIGUE면 조정 없이 `interval.suggest_finish`·`suggestFinish=true`, 2회 뒤 OVERLOAD는 횟수와 관계없이 회복 전환 + 종료 제안, 같은 신호 id 2번은 한 번만, DRIFT 무시 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPolicyAdjustmentTest.kt)
+- [x] T030 [P] [US4] `IntervalPolicy.onExternalSignal` 테스트: 빠른 구간 2 중 FATIGUE면 구간 2 유지·구간 3부터 6:50~7:20·`interval.adjust_easier`·`adjusted=true`·`originalTargetPace` 저장, 빠른 구간 중 OVERLOAD면 1초 안 `CUT`·계획 길이 회복 시작·`interval.switch_recovery`, 회복·워밍업·쿨다운 중 OVERLOAD는 조정으로 세지 않음, 조정 2회 뒤 세 번째 FATIGUE면 조정 없이 `interval.suggest_finish`·`suggestFinish=true`, 2회 뒤 OVERLOAD는 횟수와 관계없이 회복 전환 + 종료 제안, 같은 신호 id 2번은 한 번만, DRIFT 무시 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPolicyAdjustmentTest.kt)
 - [ ] T031 [P] [US4] 조정 판정 테스트: 조정된 빠른 구간은 조정된 목표로 `inRangeTimeRatio` 계산, `intervalSummary.adjustments`에 시각·사유·신호 id·구간·전후 목표 기록, OVERLOAD는 페이스 값 null, `finishSuggestedAt` 저장 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalAdjustmentJudgeTest.kt)
 
 ### Implementation for User Story 4
