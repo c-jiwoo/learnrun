@@ -56,7 +56,8 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 | 범위 안 | 범위 밖 → IN_RANGE 10초 확정 | spec 초안 그대로 |
 | 흔들림 | 최근 60초 안 10초 평균 페이스의 최댓값−최솟값 ≥ 목표 범위 폭 → "페이스를 고르게 가요" | spec 초안. 008의 "호흡을 고르고 가요"와 다른 문구. 인터벌에서는 끈다(구간 전환 자체가 흔들림이라서). |
 | 같은 문구 간격 | phraseKey별 60초 | spec 초안 |
-| 느림 | 게이지만 "느림" 표시, 음성 없음 | spec FR-018에 느림 문구가 없어 만들지 않는다. |
+| 느림 | 게이지만 "느림" 표시, 음성 없음 | spec FR-018(2026-10-20 clarify). 느림 문구는 만들지 않는다. |
+| 목표 달성 뒤 | `goalCompletedAt`이 생기면 페이스 상태 안내(`pace.*`)와 1km 구간 안내(`split.km`)를 더 만들지 않는다. 008 안내·배터리·위치 상실 알림은 그대로 | spec FR-025(2026-10-20 clarify) |
 
 측정(003)과 워밍업·쿨다운(007)처럼 목표 페이스가 없으면 페이스 안내를 하지 않는다(FR-010).
 
@@ -69,6 +70,8 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
   - 꺼짐 → 타이머는 계속, `STOPPED_EXCLUDED` 구간 기록(FR-031).
   - 003 측정 → 설정과 관계없이 멈춤 20초 이어지면 측정 종료.
   - 일시정지 30분 → "달리기를 끝낼까요?" 알림 한 번(FR-032).
+  - 그 뒤 30분(일시정지 총 60분) 동안 재개·종료·알림 응답이 없으면 자동 종료한다. `endedAt`은 마지막 일시정지 시작 시각으로 두고 그 일시정지는 `pauses`에 넣지 않아 방치 시간이 경과 시간에 들어가지 않게 한다(FR-032, 2026-10-20 clarify). 화면이 꺼져 있어도 서비스 타이머로 판단한다.
+  - **확인 필요(후속: 001)**: 001 `TrackingEndReason`에 방치 자동 종료에 맞는 값이 없다. 001에 `PAUSE_TIMEOUT` 추가를 요청하고, 001 개정 전까지는 `USER`로 남긴다. 006 내부 `FinishReason`은 `PAUSE_TIMEOUT`으로 구분한다.
 - **Rationale**: 1.5km/h(0.42m/s)는 정지 상태 GPS 속도 잡음과 비슷한 크기라 속도만으로는 신호 대기를 놓칠 수 있다. 걸음 수를 보조로 쓰면 걷기는 멈춤으로 보지 않는다는 003·007 요구도 지킨다. 같은 감지기를 008·009가 읽는 "멈춘 구간"의 원본으로 써서 기준을 하나로 둔다.
 - **연결 시점**: `MotionDetector`와 엔진 연결(멈춤 플래그, `STOPPED_EXCLUDED` 구간, 멈춤 지속 시간을 `EngineTick`으로 정책에 전달)은 MVP인 US1에 둔다. FR-038 연속 구간과 003 20초 멈춤이 이 값에 기대기 때문이다. US5는 자동 일시정지 켜짐일 때 멈춤을 `Pause(AUTO)`로 바꾸는 처리와 신호음·방치 알림만 더한다.
 - **Alternatives considered**: Activity Recognition API(`STILL` 전환)는 지연이 수십 초라 5초 기준에 못 맞춘다. 가속도 직접 분석은 배터리와 주머니·팔 위치별 튜닝 비용이 크다.
@@ -77,11 +80,11 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 
 ## 8. 연속 이동과 완료 (FR-038·FR-039)
 
-- **Decision**: `ContinuousMovingTracker`는 수동 일시정지, 자동 일시정지, `STOPPED_EXCLUDED`, `APP_GAP`(13절)에서 현재 연속 구간을 끝낸다. `maxContinuousMovingMs`는 시간 축(`DURATION`) 기록 유지·도전에서만 저장하고 다른 축·측정·인터벌은 null이다. 목표 시간 이상이 되는 순간 `durationGoalAchieved=true`를 고정하고 이후 휴식으로 되돌리지 않는다. `CompletionEvaluator`는 시간 축은 `durationGoalAchieved`, 거리·기록 줄이기·체중 줄이기는 `distanceMeters ≥ 목표 거리`로 완료를 정한다. 인터벌은 007 `IntervalPolicy`, 측정은 003이 정한다.
+- **Decision**: `ContinuousMovingTracker`는 수동 일시정지, 자동 일시정지, `STOPPED_EXCLUDED`, `APP_GAP`(13절)에서 현재 연속 구간을 끝낸다. `maxContinuousMovingMs`는 시간 축(`DURATION`) 기록 유지·도전에서만 저장하고 다른 축·측정·인터벌은 null이다. 목표 시간 이상이 되는 순간 `durationGoalAchieved=true`를 고정하고 이후 휴식으로 되돌리지 않는다. `CompletionEvaluator`는 시간 축은 `durationGoalAchieved`, 거리·기록 줄이기는 `distanceMeters ≥ 목표 거리`로 완료를 정한다. 인터벌은 007 `IntervalPolicy`, 측정은 003이 정한다.
 - **Rationale**: spec 예시(10분·5분 휴식·10분 = 최대 10분)를 그대로 재현한다. `SIGNAL_LOST`는 사용자가 멈춘 게 아니므로 연속 구간을 끊지 않는다. `APP_GAP`은 일반 달리기에서 연속 구간을 끊는다. 첫 측정·재측정의 20초 이하 공백은 연속을 끊지 않고 이어 세지만 공백 시간 자체는 버틴 시간에 더하지 않는다(spec Edge Case).
 - **Alternatives considered**: 누적 이동 시간으로 완료를 보는 방식은 FR-039가 명시적으로 막는다.
 
-"목표를 채웠어요" 뒤 계속 달리면 `goalCompletedAt`을 남겨 009가 판정 구간을 목표 시점까지로 자를 수 있게 한다(spec Edge Case 초안).
+"목표를 채웠어요" 뒤 계속 달리면 `goalCompletedAt`을 남겨 009가 판정 구간을 목표 시점까지로 자르게 한다(spec FR-025, 2026-10-20 clarify). 그 뒤로는 페이스 상태 안내와 1km 구간 안내를 하지 않는다. 009 FR-003의 판정 구간도 이 값에 맞춰야 한다.
 
 ## 9. 1km 구간과 GAP (FR-006)
 
@@ -104,9 +107,13 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 - **Decision**: `TextToSpeech`를 서비스 시작 때 초기화하고 한국어(`Locale.KOREAN`) 가능 여부를 확인한다. 발화마다 `AudioFocusRequest(AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)`와 `AudioAttributes(USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, CONTENT_TYPE_SPEECH)`를 쓰고 `UtteranceProgressListener.onDone`에서 포커스를 놓는다. 큐는 우선순위 순서로 한 번에 하나만 재생한다.
   - 우선순위: 안전·종료(측정 자동 종료, 위치 잃음) > 007 구간 전환 > 008 상태 안내 > 006 페이스·구간·목표 안내 > 맞바람·배터리
   - 높은 우선순위 중 007 구간 전환만 재생 중인 낮은 우선순위 발화를 끊는다(±2초 요구). 나머지는 기다린다.
-  - 요청마다 만료 시간을 둔다(페이스 안내 5초, 그 외 10초). 만료되면 버리고 로그에 남기지 않는다.
+  - 밀린 요청은 종류별로 다르게 처리한다(FR-020, 2026-10-20 clarify). 버린 요청은 로그에 남기지 않는다.
+    - 페이스 상태 안내(`pace.*`): 7초 넘게 기다렸거나 재생 직전 다시 확인한 페이스 상태가 요청 때와 다르면 버린다(`EXPIRED`, `STALE`).
+    - 1km 구간 안내(`split.km`): 버리지 않는다. 재생 직전에 남은 시간(또는 거리)으로 문장을 다시 만든다.
+    - 007 구간 전환(`interval.*`)·008 안내(`fatigue.*`, `metronome.cadence_drop`): 006의 7초·재확인 기준으로 버리지 않는다. 요청한 쪽이 보낸 `expiresAfterMs`만 따른다(008은 신호 판정 뒤 10초, 008 FR-018).
+    - 그 밖의 안내(안전·종료, 목표 달성, 맞바람, 배터리, 케이던스): 10초.
   - `AudioManager.mode`가 `MODE_IN_CALL`·`MODE_IN_COMMUNICATION`이거나 포커스 요청이 실패하면 건너뛴다(FR-023). 통화가 끝나면 다음 요청부터 자연스럽게 재생된다. `READ_PHONE_STATE`는 요청하지 않는다.
-  - 출력 장치는 `AudioManager.getDevices(GET_DEVICES_OUTPUTS)`로 유선·BT A2DP·BLE·USB 헤드셋 여부를 본다. 없으면 스피커로 재생한다(spec 초안). `ACTION_AUDIO_BECOMING_NOISY`에도 재생을 막지 않는다.
+  - 출력 장치는 `AudioManager.getDevices(GET_DEVICES_OUTPUTS)`로 유선·BT A2DP·BLE·USB 헤드셋 여부를 본다. 없으면 스피커로 재생한다(spec 초안). 달리는 중 이어폰이 끊겨도(`ACTION_AUDIO_BECOMING_NOISY`, BT 연결 해제) 안내를 멈추지 않고 다음 발화부터 휴대폰 스피커로 이어서 재생한다. 다시 연결되면 시스템 경로를 따라 이어폰으로 돌아간다(FR-022, 2026-10-20 clarify). 재생 중인 문장은 끊지 않는다.
   - 실제로 재생을 시작한 발화만 `VoiceLog`에 남긴다(FR-024).
 - **Rationale**: 시스템 TTS면 숫자가 들어간 구간 안내를 녹음 없이 만들 수 있다. `MAY_DUCK`은 음악을 멈추지 않고 줄였다가 되돌린다(FR-021).
 - **Alternatives considered**: 미리 녹음한 음원은 음질이 일정하지만 페이스·남은 시간 숫자 조합이 많아 제외했다. 고정 문구만 녹음으로 바꾸는 건 디자인 확정 뒤 검토한다. 클라우드 TTS는 오프라인 요구(001 FR-019)와 맞지 않는다.
@@ -165,9 +172,10 @@ Play Console의 위치 FGS 사용 신고(용도 설명·영상)는 출시 체크
 | 008 요청 시 사용자가 끈 메트로놈 | 켜지 않고 문구만 | 사용자 테스트 |
 | 자동 일시정지 | 1.5km/h 5초 멈춤, 3km/h 3초 재개 | SC-004 현장 테스트 |
 | 맞바람 | 100m 구간, 5m/s, 3분 | 사용자 테스트 |
-| 배터리·일시정지 방치 | 15%, 30분 | — |
-| 이어폰 없을 때 | 스피커 재생 | 사용자 테스트 |
-| 목표 달성 뒤 계속 달리기 | 판정은 `goalCompletedAt`까지(009가 자름) | 009와 함께 확정 |
+| 배터리·일시정지 방치 | 15%, 알림 30분·자동 종료 60분 | — |
+| 밀린 페이스 상태 안내 | 7초 넘게 밀리거나 상태가 바뀌면 버림 | SC-003 실측 |
+| 이어폰 없을 때·달리는 중 끊겼을 때 | 스피커 재생(끊기면 바로 전환) | 사용자 테스트 |
+| 목표 달성 뒤 계속 달리기 | 페이스 상태·구간 안내 멈춤, 판정은 `goalCompletedAt`까지(009가 자름) | spec FR-025 확정, 009 FR-003 반영 필요 |
 | 배터리 최적화 직접 제외 요청 | 쓰지 않음, 001 안내만 | 001 확인 필요 항목 |
 | 워치만 진동 안내 | 013이 같은 `PaceCoach` 판정으로 진동 | 013 |
 | 갤럭시 고급 러닝 지표 | 쓰지 않음 | 013 확인 뒤 spec 개정 |

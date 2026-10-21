@@ -1,3 +1,5 @@
+Epic: S15P31E104-136
+
 # Tasks: 인터벌 달리기
 
 **Input**: `specs/007-interval-running/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
@@ -20,31 +22,31 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-137)
 
 **Purpose**: `feature/interval` 모듈 생성. 저장소 전체 초기화는 001 Setup에서 끝났다고 본다.
 
-- [ ] T001 `feature/interval` 모듈 생성과 `settings.gradle.kts` 등록, `core/domain`·`core/designsystem` 의존 추가. 다른 feature 모듈에는 의존하지 않는다 (android/feature/interval/build.gradle.kts, android/settings.gradle.kts)
+- [x] T001 `feature/interval` 모듈 생성과 `settings.gradle.kts` 등록, `core/domain`·`core/designsystem` 의존 추가. 다른 feature 모듈에는 의존하지 않는다 (android/feature/interval/build.gradle.kts, android/settings.gradle.kts)
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-138)
 
 **Purpose**: 모든 User Story가 같이 쓰는 인터벌 타입, 초안 값, 샘플, 문구 키
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다.
 
-- [ ] T002 [P] 초안 값 묶음 `IntervalRuleConfig`(버전 `interval-1`): 워밍업 5분, 빠르게 1분 + 회복 2분 × 6, 쿨다운 3분, 빠른 구간 −30초/km·하한 180초/km, 예고 10초, 통과 0.70, 완료 0.5, 판정 제외 상한 0.5, 피로 조정 20초/km·2회, 심박 Z4 80~90%·Z2 60~70% (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalRuleConfig.kt)
-- [ ] T003 [P] 타입 정의: `IntervalPlan`(variant·source·stageTargetPace·heartRateBasis·segments·ruleVersion), `IntervalSegmentPlan`, `IntervalPlanInput`, `SegmentKind`, `SegmentStatus`, `IntervalPolicyState`, `IntervalSummary`, `IntervalAdjustment`, `ExcludedReason`(001 계약 1.1.0의 PAUSED·SIGNAL_LOST·STOPPED_EXCLUDED·APP_GAP·UNFINISHED), `IntervalView`, `ActiveSegment` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPlan.kt)
-- [ ] T004 [P] 샘플: 사용자 A(CURRENT, 7:00~7:30, 휴대폰만)·B(NEW)·C(A + 휴대폰+워치, 최대 심박 190), 구간 결과가 채워진 완료·미완료·제외 포함·심박 일부 null 기록, 008 FATIGUE·OVERLOAD·DRIFT 신호 주입 도우미 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/interval/IntervalSamples.kt)
-- [ ] T005 [P] 007 문구 키를 001 `PhraseRegistry`로 등록: `interval.warmup`, `interval.pre_fast`, `interval.pre_run`, `interval.pre_recovery`, `interval.pre_walk`, `interval.pre_cooldown`, `interval.fast`, `interval.run`, `interval.recovery`, `interval.walk`, `interval.cooldown`, `interval.done`, `interval.adjust_easier`, `interval.switch_recovery`, `interval.suggest_finish`. `IntervalPhrases`를 `PhraseSource`로 만들고 `CoachPhraseSources.ALL`에 더해 `checkCoachPhrases` 검사 대상에 넣는다. `shared/coach/coach-rules.json`은 규칙 원본이라 문구를 넣지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPhrases.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/coach/CoachPhraseSources.kt)
-- [ ] T006 문구 규칙 테스트: 007 phraseKey 전체를 `CoachPhraseRuleChecker`로 검사해 위반 0건, 원인·질환 표현 없음, 회복 구간 문구 "천천히 2분, 걸어도 괜찮아요"가 한 문장인지 확인 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/IntervalPhraseRuleTest.kt)
+- [x] T002 [P] 초안 값 묶음 `IntervalRuleConfig`(버전 `interval-1`): 워밍업 5분, 빠르게 1분 + 회복 2분 × 6, 쿨다운 3분, 빠른 구간 −30초/km·하한 180초/km, 예고 10초, 통과 0.70, 완료 0.5, 판정 제외 상한 0.5, 구간 판정 시간 하한 0.5(`minJudgedRatio`), 피로 조정 20초/km·2회, 심박 Z4 80~90%·Z2 60~70% (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalRuleConfig.kt)
+- [x] T003 [P] 타입 정의: `IntervalPlan`(variant·source·stageTargetPace·heartRateBasis·segments·ruleVersion), `IntervalSegmentPlan`, `IntervalPlanInput`, `SegmentKind`, `SegmentStatus`, `IntervalPolicyState`, `IntervalSummary`, `IntervalAdjustment`, `ExcludedReason`(001 계약 1.1.0의 PAUSED·SIGNAL_LOST·STOPPED_EXCLUDED·APP_GAP·UNFINISHED), `IntervalView`, `ActiveSegment` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPlan.kt)
+- [x] T004 [P] 샘플: 사용자 A(CURRENT, 7:00~7:30, 휴대폰만)·B(NEW)·C(A + 휴대폰+워치, 최대 심박 190), 구간 결과가 채워진 완료·미완료·제외 포함·심박 일부 null 기록, 008 FATIGUE·OVERLOAD·DRIFT 신호 주입 도우미 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/interval/IntervalSamples.kt)
+- [x] T005 [P] 007 문구 키를 001 `PhraseRegistry`로 등록: `interval.warmup`, `interval.pre_fast`, `interval.pre_run`, `interval.pre_recovery`, `interval.pre_walk`, `interval.pre_cooldown`, `interval.fast`, `interval.run`, `interval.recovery`, `interval.walk`, `interval.cooldown`, `interval.done`, `interval.adjust_easier`, `interval.switch_recovery`, `interval.suggest_finish`. `IntervalPhrases`를 `PhraseSource`로 만들고 `CoachPhraseSources.ALL`에 더해 `checkCoachPhrases` 검사 대상에 넣는다. `shared/coach/coach-rules.json`은 규칙 원본이라 문구를 넣지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPhrases.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/coach/CoachPhraseSources.kt)
+- [x] T006 문구 규칙 테스트: 007 phraseKey 전체를 `CoachPhraseRuleChecker`로 검사해 위반 0건, 원인·질환 표현 없음, 회복 구간 문구 "천천히 2분, 걸어도 괜찮아요"가 한 문장인지 확인 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/IntervalPhraseRuleTest.kt)
 
 **Checkpoint**: 타입·샘플·문구가 준비돼 구성, 실행·판정, 결과 화면을 따로 시작할 수 있다.
 
 ---
 
-## Phase 3: User Story 1 - 오늘 인터벌 구성을 보고 시작한다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 오늘 인터벌 구성을 보고 시작한다 (Priority: P1) 🎯 MVP (S15P31E104-140)
 
 **Goal**: 005 시작 화면의 인터벌 구역 slot(`IntervalPlanSection`)에 구성(워밍업·빠른/회복 구간·쿨다운·목표 페이스·심박 구간)을 보여 주고, 시작하면 006 `RunPolicy.initialRecord`로 구성이 001 `intervals`와 `intervalSummary`에 run 생성과 함께 저장된 채 워밍업부터 시작한다. 기록 도전으로 바꾸면 인터벌 구성이 만들어지지 않는다.
 
@@ -52,23 +54,23 @@
 
 ### Tests for User Story 1
 
-- [ ] T007 [P] [US1] `IntervalPlanner` 테스트: A는 기본 구성·빠른 목표 6:30~7:00·회복 null, B는 `WALK_RUN` 라벨 "달리기"/"걷기", C는 빠른 152~171bpm·회복 114~133bpm, 빠른 쪽 180초/km 하한, `selectedKind≠INTERVAL`이면 `NOT_INTERVAL`, `mode=WATCH`면 `WATCH_ONLY_NOT_ALLOWED`, 같은 입력 같은 결과 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPlannerTest.kt)
-- [ ] T008 [P] [US1] `IntervalPlanSection` Compose UI 테스트: 첫 줄에 빠른 구간 횟수, 워밍업·쿨다운 길이, "빠르게 1분 + 천천히 2분 × 6"(B는 "달리기 1분 + 걷기 2분 × 6"), 회복 "천천히 또는 걷기", C는 구간별 bpm과 추정 표시, 버튼 없음 (android/feature/interval/src/androidTest/kotlin/com/learnrun/feature/interval/plan/IntervalPlanSectionTest.kt)
-- [ ] T009 [P] [US1] 시작 보충값 테스트: `IntervalPolicy.initialRecord`가 계획 `intervals` 14개(실제 값 null, 첫 구간 워밍업)와 `intervalSummary` 구성 정보(variant·source·stageTargetPace·심박 기준, 결과 값 null)를 돌려주고, `initialState`는 워밍업 ACTIVE·`currentIndex=0` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalInitialRecordTest.kt)
-- [ ] T010 [P] [US1] 인터벌 선택 해제 테스트(FR-007): 기록 도전 기본 회차에서 선택 종류를 기록 유지 → 인터벌로 바꾸면 `build`가 구성을 만들고(`source=USER_SELECTED`), 다시 기록 도전으로 바꾸면 `NOT_INTERVAL`로 구성이 없으며, 인터벌 예정 회차(`source=PLACEMENT`)에서도 기록 도전이면 구성이 없음. 판단은 이번에 선택한 종류로만 한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalSelectionTest.kt)
+- [x] T007 [P] [US1] `IntervalPlanner` 테스트: A는 기본 구성·빠른 목표 6:30~7:00·회복 null, B는 `WALK_RUN` 라벨 "달리기"/"걷기"·달리기 목표는 스테이지 범위 그대로, C는 빠른 152~171bpm·회복 114~133bpm, 빠른 쪽 180초/km 하한, `selectedKind≠INTERVAL`이면 `NOT_INTERVAL`, `mode=WATCH`면 `WATCH_ONLY_NOT_ALLOWED`, 같은 입력 같은 결과 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPlannerTest.kt)
+- [x] T008 [P] [US1] `IntervalPlanSection` Compose UI 테스트: 첫 줄에 빠른 구간 횟수, 워밍업·쿨다운 길이, "빠르게 1분 + 천천히 2분 × 6"(B는 "달리기 1분 + 걷기 2분 × 6"), 회복 "천천히 또는 걷기", C는 구간별 bpm과 추정 표시, 버튼 없음 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/plan/IntervalPlanSectionTest.kt)
+- [x] T009 [P] [US1] 시작 보충값 테스트: `IntervalPolicy.initialRecord`가 계획 `intervals` 14개(실제 값 null, 첫 구간 워밍업)와 `intervalSummary` 구성 정보(variant·source·stageTargetPace·심박 기준, 결과 값 null)를 돌려주고, `initialState`는 워밍업 ACTIVE·`currentIndex=0` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalInitialRecordTest.kt)
+- [x] T010 [P] [US1] 인터벌 선택 해제 테스트(FR-007): 기록 도전 기본 회차에서 선택 종류를 기록 유지 → 인터벌로 바꾸면 `build`가 구성을 만들고(`source=USER_SELECTED`), 다시 기록 도전으로 바꾸면 `NOT_INTERVAL`로 구성이 없으며, 인터벌 예정 회차(`source=PLACEMENT`)에서도 기록 도전이면 구성이 없음. 판단은 이번에 선택한 종류로만 한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalSelectionTest.kt)
 
 ### Implementation for User Story 1
 
-- [ ] T011 [P] [US1] `IntervalPlanner.build`: 기본·걷기달리기 구성, 빠른 구간 목표(스테이지 범위 양쪽 −30초/km, 폭 유지, 180초 하한), 휴대폰+워치 심박 구간(하한 올림·상한 내림), 검증 규칙, 화면용 `totalPlannedMs`·`repetitions`·라벨 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPlanner.kt)
-- [ ] T012 [P] [US1] `IntervalPlanSection(plan)` 컴포저블: 005 시작 화면 인터벌 구역 slot에 들어가는 조각. 005 ViewModel이 `IntervalPlanner.build`로 만든 plan을 받아 버튼 없이 구성만 보여 줌 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/plan/IntervalPlanSection.kt)
-- [ ] T013 [US1] `IntervalPolicy.initialRecord`·`initialState`: plan을 001 `Interval` 계획 필드와 `intervalSummary` 구성 정보로 나눠 `RecordSupplement`로 돌려주고, `IntervalPolicyState`(currentIndex 0, 워밍업 ACTIVE) 생성. 001 계약 1.1.0의 `intervalSummary` 필드 필요 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
-- [ ] T014 [US1] Hilt 모듈: `IntervalPolicy`를 `RunPolicy` `@IntoMap(INTERVAL)`로 등록 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/di/IntervalModule.kt)
+- [x] T011 [P] [US1] `IntervalPlanner.build`: 기본·걷기달리기 구성, 빠른 구간 목표(DEFAULT는 스테이지 범위 양쪽 −30초/km, 폭 유지, 180초 하한, WALK_RUN은 스테이지 범위 그대로), 휴대폰+워치 심박 구간(하한 올림·상한 내림), 검증 규칙, 화면용 `totalPlannedMs`·`repetitions`·라벨 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPlanner.kt)
+- [x] T012 [P] [US1] `IntervalPlanSection(plan)` 컴포저블: 005 시작 화면 인터벌 구역 slot에 들어가는 조각. 005 ViewModel이 `IntervalPlanner.build`로 만든 plan을 받아 버튼 없이 구성만 보여 줌 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/plan/IntervalPlanSection.kt)
+- [x] T013 [US1] `IntervalPolicy.initialRecord`·`initialState`: plan을 001 `Interval` 계획 필드와 `intervalSummary` 구성 정보로 나눠 `RecordSupplement`로 돌려주고, `IntervalPolicyState`(currentIndex 0, 워밍업 ACTIVE) 생성. 001 계약 1.1.0의 `intervalSummary` 필드 필요 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
+- [x] T014 [US1] Hilt 모듈: `IntervalPolicy`를 `RunPolicy` `@IntoMap(INTERVAL)`로 등록 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/di/IntervalModule.kt)
 
 **Checkpoint**: 구성을 보여 주고 시작 보충값을 만든다. 005 slot 데모와 006 시작 저장 연동이 가능하다.
 
 ---
 
-## Phase 4: User Story 2 - 구간이 바뀔 때 듣고, 구간별로 판정받는다 (Priority: P1)
+## Phase 4: User Story 2 - 구간이 바뀔 때 듣고, 구간별로 판정받는다 (Priority: P1) (S15P31E104-142)
 
 **Goal**: 이동 시간 기준 구간 타이머로 전환 10초 전 예고와 전환 안내를 내고, 화면에 구간·남은 시간·n/N을 보여 주며, 끝나면 구간별 목표 범위 비율과 빠른·회복 평균·완료·통과를 저장한다.
 
@@ -76,26 +78,26 @@
 
 ### Tests for User Story 2
 
-- [ ] T015 [P] [US2] `IntervalPolicy` 실행 테스트(`FakeRunEngine`): 워밍업 4:50 `interval.pre_fast`, 5:00 `interval.fast`와 `IntervalView`(빠른 구간·남은 1:00·1/6), 6:00 `interval.recovery`, `wakeAtMovingMs`로 예고·전환 시점 예약, 전환 요청은 `interruptLower=true`, 빠른 구간만 `paceCues={FAST, IN_RANGE}`·회복·워밍업·쿨다운은 빈 집합, `disableCues`에 `GOAL_COMPLETED`, 쿨다운 끝 `interval.done` 1회 뒤 `policyTag="AFTER"` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPolicyRunTest.kt)
-- [ ] T016 [P] [US2] 일시정지·복구 테스트: 빠른 구간 20초에 수동 일시정지 40초 뒤 재개하면 남은 0:40부터, 회복 구간 4km/h 걷기에서 페이스 안내 요청 0건, 직렬화한 `policyState`로 복구하면 같은 구간·남은 시간 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPolicyRecoveryTest.kt)
-- [ ] T017 [P] [US2] `SegmentJudge` 테스트: 빠른 구간 느림 30초 + 범위 안 30초 = 0.5, 회복은 스테이지 범위 빠른 쪽보다 느리거나 같은 초 비율, 걷기는 항상 달성, `PAUSED`·`SIGNAL_LOST`·`STOPPED_EXCLUDED`·`APP_GAP`·`UNFINISHED`가 1초 이상 겹치면 제외하고 사유는 이 순서의 첫 번째, 워밍업·쿨다운은 null·excluded=false, 심박은 신뢰 샘플 5초 유지 시간 가중·덮인 비율 50% 미만이면 null (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/SegmentJudgeTest.kt)
-- [ ] T018 [P] [US2] `IntervalSummaryCalculator` 테스트: 분모는 계획된 빠른·회복 구간 전체 수(12)이고 끝난 구간 5/12 미완료·6/12 완료, 빠른 평균 0.70 통과·0.69 실패, 회복 평균 0.0·빠른 0.8 통과, 끝난 빠른 4개 중 2개 `SIGNAL_LOST`면 `judgeable=false`·`passed=null`·`completed` 유지, 제외 판단은 끝난 구간만 보고 PLANNED 구간은 세지 않음, 미완료면 `passed=null`, 케이던스 무효 기록도 결과 불변, SC-003용으로 완료 샘플 전체에 구간 판정·평균·통과가 채워짐 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalSummaryCalculatorTest.kt)
-- [ ] T019 [P] [US2] `IntervalRunPanel` Compose UI 테스트: 구간 종류·라벨·남은 시간·n/N·빠른 구간 목표 범위·심박 범위(있으면)·전체 남은 시간 표시 (android/feature/interval/src/androidTest/kotlin/com/learnrun/feature/interval/run/IntervalRunPanelTest.kt)
+- [x] T015 [P] [US2] `IntervalPolicy` 실행 테스트(`FakeRunEngine`): 워밍업 4:50 `interval.pre_fast`, 5:00 `interval.fast`와 `IntervalView`(빠른 구간·남은 1:00·1/6), 6:00 `interval.recovery`, `wakeAtMovingMs`로 예고·전환 시점 예약, 전환 요청은 `interruptLower=true`, 빠른 구간만 `paceCues={FAST, IN_RANGE}`·회복·워밍업·쿨다운은 빈 집합, `disableCues`에 `GOAL_COMPLETED`, 쿨다운 끝 `interval.done` 1회 뒤 `policyTag="AFTER"`, 쿨다운 뒤에도 자동 종료 없이 기록이 이어지고 그 시간은 쿨다운 `movingMs`에 더해지지 않음(FR-029) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPolicyRunTest.kt)
+- [x] T016 [P] [US2] 일시정지·복구 테스트: 빠른 구간 20초에 수동 일시정지 40초 뒤 재개하면 남은 0:40부터, 회복 구간 4km/h 걷기에서 페이스 안내 요청 0건, 직렬화한 `policyState`로 복구하면 같은 구간·남은 시간 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPolicyRecoveryTest.kt)
+- [x] T017 [P] [US2] `SegmentJudge` 테스트: 빠른 구간 느림 30초 + 범위 안 30초 = 0.5, 회복은 스테이지 범위 빠른 쪽보다 느리거나 같은 초 비율, 걷기는 항상 달성, `SIGNAL_LOST`·`STOPPED_EXCLUDED`·`APP_GAP` 초는 분모·분자에서 빼고 남은 판정 초로 계산(1분 구간 중 멈춤 20초 → 40초로 판정), 판정 초가 이동 초의 50% 미만이거나 `UNFINISHED`면 구간 제외하고 사유는 정해진 순서의 첫 번째, 일시정지만 있던 구간은 그대로 판정, 쿨다운이 끝난 뒤의 초는 어느 구간 판정에도 들어가지 않음(FR-029), 워밍업·쿨다운은 null·excluded=false, 심박은 신뢰 샘플 5초 유지 시간 가중·덮인 비율 50% 미만이면 null (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/SegmentJudgeTest.kt)
+- [x] T018 [P] [US2] `IntervalSummaryCalculator` 테스트: 분모는 계획된 빠른·회복 구간 전체 수(12)이고 끝난 구간 5/12 미완료·6/12 완료, 빠른 평균 0.70 통과·0.69 실패, 회복 평균 0.0·빠른 0.8 통과, 끝난 빠른 4개 중 2개가 판정 초 50% 미만으로 제외(예: `SIGNAL_LOST` 40초)면 `judgeable=false`·`passed=null`·`completed` 유지, `SIGNAL_LOST`가 일부만 걸쳐 판정 초 50% 이상인 구간은 제외로 세지 않음, 제외 판단은 끝난 구간만 보고 PLANNED 구간은 세지 않음, 미완료면 `passed=null`, 케이던스 무효 기록도 결과 불변, SC-003용으로 완료 샘플 전체에 구간 판정·평균·통과가 채워짐 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalSummaryCalculatorTest.kt)
+- [x] T019 [P] [US2] `IntervalRunPanel` Compose UI 테스트: 구간 종류·라벨·남은 시간·n/N·빠른 구간 목표 범위·심박 범위(있으면)·전체 남은 시간 표시 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/run/IntervalRunPanelTest.kt)
 
 ### Implementation for User Story 2
 
-- [ ] T020 [US2] `IntervalPolicy.onTick`·`onEvent`: 이동 시간 기준 구간 타이머, 10초 전 예고·전환 안내 요청(`source=INTERVAL`), 구간별 `targetPace`·`paceCues`·`wakeAtMovingMs`·`view` 반환, 쿨다운 뒤 `interval.done`, `disableCues={GOAL_COMPLETED}` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
-- [ ] T021 [US2] 구간 경계 노출: `RunSample.policyTag`(`WARMUP:0`, `FAST:n`, `RECOVERY:n`, `COOLDOWN:0`, `AFTER`)와 008이 구독하는 `IntervalSegmentsReader.current: StateFlow<ActiveSegment?>`. 인터페이스는 domain에 두고, 구현은 006 `RunSessionReader.snapshot`의 `IntervalView`가 바뀔 때 갱신한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalSegmentsReader.kt, android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalSegmentsTracker.kt)
-- [ ] T022 [P] [US2] `SegmentJudge`: 구간 안 매초 `RunSample`로 범위 비율·심박 비율·제외 사유(정해진 순서의 첫 번째) 계산. 013 심박 보충 재계산이 같은 함수를 쓰게 공개 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/SegmentJudge.kt)
-- [ ] T023 [P] [US2] `IntervalSummaryCalculator`: 끝난 구간 수(DONE·CUT) / 계획된 빠른·회복 구간 수로 완료, 빠른·회복 단순 평균, 끝난 빠른 구간 기준 judgeable, passed (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalSummaryCalculator.kt)
-- [ ] T024 [US2] `IntervalPolicy.finalize`: 진행 중 구간 `UNFINISHED`, 001 `Interval` 실제 필드(시각·이동 시간·평균 페이스·비율·제외)와 `intervalSummary` 결과, `tracking.completed`에 같은 완료 값 반환(006이 저장). 001 계약 1.1.0의 `intervalSummary`와 `Interval.excludedReason` 코드 목록 필요 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
-- [ ] T025 [P] [US2] `IntervalRunPanel` 컴포저블: 006 달리기 화면이 `policyView`가 `IntervalView`일 때 큰 숫자 영역 대신 꽂는 조각 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalRunPanel.kt)
+- [x] T020 [US2] `IntervalPolicy.onTick`·`onEvent`: 이동 시간 기준 구간 타이머, 10초 전 예고·전환 안내 요청(`source=INTERVAL`), 구간별 `targetPace`·`paceCues`·`wakeAtMovingMs`·`view` 반환, 쿨다운 뒤 `interval.done`, `disableCues={GOAL_COMPLETED}` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
+- [x] T021 [US2] 구간 경계 노출: `RunSample.policyTag`(`WARMUP:0`, `FAST:n`, `RECOVERY:n`, `COOLDOWN:0`, `AFTER`)와 008이 구독하는 `IntervalSegmentsReader.current: StateFlow<ActiveSegment?>`. 인터페이스는 domain에 두고, 구현은 006 `RunSessionReader.snapshot`의 `IntervalView`가 바뀔 때 갱신한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalSegmentsReader.kt, android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalSegmentsTracker.kt)
+- [x] T022 [P] [US2] `SegmentJudge`: 구간 안 매초 `PaceSecond`(초별 시각·페이스, 007 domain 타입)와 001 `Tracking`의 `pauses`·`segments`·`heartRateSamples`로 제외 사유 초를 뺀 판정 초 기준 범위 비율·심박 비율, 판정 초 50% 미만 구간 제외와 사유(정해진 순서의 첫 번째) 계산. 013 심박 보충 재계산이 같은 함수를 쓰게 공개 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/SegmentJudge.kt)
+- [x] T023 [P] [US2] `IntervalSummaryCalculator`: 끝난 구간 수(DONE·CUT) / 계획된 빠른·회복 구간 수로 완료, 빠른·회복 단순 평균, 끝난 빠른 구간 기준 judgeable, passed (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalSummaryCalculator.kt)
+- [x] T024 [US2] `IntervalPolicy.finalize`: 진행 중 구간 `UNFINISHED`, 001 `Interval` 실제 필드(시각·이동 시간·평균 페이스·비율·제외)와 `intervalSummary` 결과, `tracking.completed`에 같은 완료 값 반환(006이 저장). 001 계약 1.1.0의 `intervalSummary`와 `Interval.excludedReason` 코드 목록 필요 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
+- [x] T025 [P] [US2] `IntervalRunPanel` 컴포저블: 006 달리기 화면이 `policyView`가 `IntervalView`일 때 큰 숫자 영역 대신 꽂는 조각 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalRunPanel.kt)
 
 **Checkpoint**: P1 Story 두 개로 인터벌 한 번을 구성·실행·판정·저장할 수 있다.
 
 ---
 
-## Phase 5: User Story 3 - 인터벌 결과를 본다 (Priority: P2)
+## Phase 5: User Story 3 - 인터벌 결과를 본다 (Priority: P2) (S15P31E104-144)
 
 **Goal**: 009 결과 화면 안 인터벌 섹션에 구간별 달성률 막대, 빠른·회복 평균, 통과 여부, 심박 달성률(워치)을 보여 주고, 013이 심박을 나중에 채우면 심박 비율만 갱신한다.
 
@@ -103,19 +105,19 @@
 
 ### Tests for User Story 3
 
-- [ ] T026 [P] [US3] `IntervalResultSection` Compose UI 테스트: 빠른 6·회복 6 막대 순서, 빠른 평균·회복 평균(참고)·통과, `excluded` 구간 "판정 제외"와 평균 제외, 워치 기록은 막대 옆 심박 비율·보충 중이면 "심박 채우는 중", `passed=null` 안내 문구, 조정 구간 표시, 점수·별 없음 (android/feature/interval/src/androidTest/kotlin/com/learnrun/feature/interval/result/IntervalResultSectionTest.kt)
-- [ ] T027 [P] [US3] `IntervalHeartRateRecalculator` 테스트: 심박 일부 null 샘플에 보충 심박 주입 시 해당 구간 `inHeartRateRangeRatio`만 갱신, `inRangeTimeRatio`·평균·`completed`·`passed` 불변, tracking 갱신 1건 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/IntervalHeartRateRecalculatorTest.kt)
+- [x] T026 [P] [US3] `IntervalResultSection` Compose UI 테스트: 빠른 6·회복 6 막대 순서, 빠른 평균·회복 평균(참고)·통과, `excluded` 구간 "판정 제외"와 평균 제외, 워치 기록은 막대 옆 심박 비율·보충 중이면 "심박 채우는 중", `passed=null` 안내 문구, 조정 구간 표시, 점수·별 없음 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/result/IntervalResultSectionTest.kt)
+- [x] T027 [P] [US3] `IntervalHeartRateRecalculator` 테스트: 심박 일부 null 샘플에 보충 심박 주입 시 해당 구간 `inHeartRateRangeRatio`만 갱신, `inRangeTimeRatio`·평균·`completed`·`passed` 불변, tracking 갱신 1건 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/IntervalHeartRateRecalculatorTest.kt)
 
 ### Implementation for User Story 3
 
-- [ ] T028 [P] [US3] `IntervalResultSection(intervals, summary)` 컴포저블: 막대·평균·통과·판정 제외·심박·조정 표시 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/result/IntervalResultSection.kt)
-- [ ] T029 [P] [US3] `IntervalHeartRateRecalculator`: `RunRepository.observe(runId)`의 `heartRateSamples` 변화 또는 013 호출로 `SegmentJudge` 심박 비율만 다시 계산해 tracking 영역 갱신 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/IntervalHeartRateRecalculator.kt)
+- [x] T028 [P] [US3] `IntervalResultSection(intervals, summary)` 컴포저블: 막대·평균·통과·판정 제외·심박·조정 표시 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/result/IntervalResultSection.kt)
+- [x] T029 [P] [US3] `IntervalHeartRateRecalculator`: `RunRepository.observe(runId)`의 `heartRateSamples` 변화 또는 013 호출로 `SegmentJudge` 심박 비율만 다시 계산해 tracking 영역 갱신 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/IntervalHeartRateRecalculator.kt)
 
 **Checkpoint**: 결과 섹션이 샘플 기록만으로 동작한다. 009 slot 연결은 Polish에서 한다.
 
 ---
 
-## Phase 6: User Story 4 - 힘들면 강도를 낮춘다 (Priority: P3)
+## Phase 6: User Story 4 - 힘들면 강도를 낮춘다 (Priority: P3) (S15P31E104-146)
 
 **Goal**: 008 피로 신호에 다음 빠른 구간 목표를 늦추고, 과강도 신호에 바로 회복 구간으로 바꾸며, 조정이 2회에 이른 뒤 오는 피로 신호에는 조정 없이 종료를 제안한다. 조정 내역을 `intervalSummary.adjustments`에 남긴다.
 
@@ -123,27 +125,27 @@
 
 ### Tests for User Story 4
 
-- [ ] T030 [P] [US4] `IntervalPolicy.onExternalSignal` 테스트: 빠른 구간 2 중 FATIGUE면 구간 2 유지·구간 3부터 6:50~7:20·`interval.adjust_easier`·`adjusted=true`·`originalTargetPace` 저장, 빠른 구간 중 OVERLOAD면 1초 안 `CUT`·계획 길이 회복 시작·`interval.switch_recovery`, 회복·워밍업·쿨다운 중 OVERLOAD는 조정으로 세지 않음, 조정 2회 뒤 세 번째 FATIGUE면 조정 없이 `interval.suggest_finish`·`suggestFinish=true`, 2회 뒤 OVERLOAD는 횟수와 관계없이 회복 전환 + 종료 제안, 같은 신호 id 2번은 한 번만, DRIFT 무시 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPolicyAdjustmentTest.kt)
-- [ ] T031 [P] [US4] 조정 판정 테스트: 조정된 빠른 구간은 조정된 목표로 `inRangeTimeRatio` 계산, `intervalSummary.adjustments`에 시각·사유·신호 id·구간·전후 목표 기록, OVERLOAD는 페이스 값 null, `finishSuggestedAt` 저장 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalAdjustmentJudgeTest.kt)
+- [x] T030 [P] [US4] `IntervalPolicy.onExternalSignal` 테스트: 빠른 구간 2 중 FATIGUE면 구간 2 유지·구간 3부터 6:50~7:20·`interval.adjust_easier`·`adjusted=true`·`originalTargetPace` 저장, 빠른 구간 중 OVERLOAD면 1초 안 `CUT`·계획 길이 회복 시작·`interval.switch_recovery`, 회복·워밍업·쿨다운 중 OVERLOAD는 조정으로 세지 않음, 조정 2회 뒤 세 번째 FATIGUE면 조정 없이 `interval.suggest_finish`·`suggestFinish=true`, 2회 뒤 OVERLOAD는 횟수와 관계없이 회복 전환 + 종료 제안, 같은 신호 id 2번은 한 번만, DRIFT 무시 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalPolicyAdjustmentTest.kt)
+- [x] T031 [P] [US4] 조정 판정 테스트: 조정된 빠른 구간은 조정된 목표로 `inRangeTimeRatio` 계산, `intervalSummary.adjustments`에 시각·사유·신호 id·구간·전후 목표 기록, OVERLOAD는 페이스 값 null, `finishSuggestedAt` 저장 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/interval/IntervalAdjustmentJudgeTest.kt)
 
 ### Implementation for User Story 4
 
-- [ ] T032 [US4] `IntervalPolicy.onExternalSignal`: 신호 id 중복 방지, 피로 누적 오프셋(`paceOffsetSecPerKm`), 과강도 `CUT`·회복 전환과 즉시 `wakeAtMovingMs`, 조정 횟수·세 번째 신호부터 제안만 하는 규칙 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
-- [ ] T033 [US4] `finalize`에 조정 반영: 조정 구간 판정 목표, `adjustmentCount`·`adjustments`·`finishSuggestedAt` 저장 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
-- [ ] T034 [US4] `IntervalRunPanel`에 조정 표시와 종료 제안 카드("계속"을 누르면 기록 이어짐) 추가 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalRunPanel.kt)
+- [x] T032 [US4] `IntervalPolicy.onExternalSignal`: 신호 id 중복 방지, 피로 누적 오프셋(`paceOffsetSecPerKm`), 과강도 `CUT`·회복 전환과 즉시 `wakeAtMovingMs`, 조정 횟수·세 번째 신호부터 제안만 하는 규칙 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
+- [x] T033 [US4] `finalize`에 조정 반영: 조정 구간 판정 목표, `adjustmentCount`·`adjustments`·`finishSuggestedAt` 저장 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
+- [x] T034 [US4] `IntervalRunPanel`에 조정 표시와 종료 제안 카드("계속"을 누르면 기록 이어짐) 추가 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalRunPanel.kt)
 
 **Checkpoint**: 모든 User Story가 fake 엔진·fake 신호로 독립 검증된다.
 
 ---
 
-## Phase 7: Polish & Cross-Cutting Concerns
+## Phase 7: Polish & Cross-Cutting Concerns (S15P31E104-148)
 
 **Purpose**: 005·006·008·009·013 연동 확인, 에뮬레이터·실기기 검증, 사용자 테스트
 
 - [ ] T035 시작 연동 확인 테스트: 005 시작 화면에서 인터벌을 고르면 `IntervalPlanSection`이 펼쳐지고, 기록 도전으로 바꾸면 접히며 plan이 버려지는지, 시작 버튼이 `RunSessionController.start(policy=INTERVAL, policyInput=plan)`을 불러 계획 `intervals`·`intervalSummary`가 run과 함께 저장되는지, 인터벌 예정 회차에서 기록 도전을 고르면 `kind=CHALLENGE`·인터벌 없이 시작하는지 확인. 연결 코드는 005가 만든다 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalStartWiringTest.kt)
 - [ ] T036 006 달리기 화면 `policyView` slot에 `IntervalRunPanel`, 009 결과 화면 인터벌 자리에 `IntervalResultSection` 연결, 009 그래프 띠가 `intervals` 시작·끝과 일치하는지 확인 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T037 013 심박 보충 완료 이벤트를 `IntervalHeartRateRecalculator`에 fake 대신 연결. 008 신호는 006 엔진이 `onExternalSignal`로 넘기므로 007이 따로 구독하지 않는다 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/di/IntervalModule.kt)
-- [ ] T038 001 계약 1.1.0 반영 확인: `intervalSummary`·`IntervalAdjustment`·`Interval.excludedReason` 코드가 Room ↔ OpenAPI 매핑에서 그대로 오가는지 계약 테스트 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/IntervalOutputContractTest.kt)
+- [x] T038 001 계약 1.1.0 반영 확인: `intervalSummary`·`IntervalAdjustment`·`Interval.excludedReason` 코드가 Room ↔ OpenAPI 매핑에서 그대로 오가는지 계약 테스트 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/IntervalOutputContractTest.kt)
 - [ ] T039 [P] 통합 테스트: 실제 006 엔진 + 008 fake `SharedFlow<FatigueSignal>`으로 같은 tick의 전환·008·페이스 요청이 전환 → 008 → 페이스 순서로 재생되고 재생 중 페이스 안내가 끊김, 완료한 인터벌을 004가 기록 유지 1회로 인정하고 현재 단계는 그대로. feature 모듈끼리 의존하지 않도록 `app` 모듈에 둔다 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalEngineIntegrationTest.kt)
 - [ ] T040 에뮬레이터 검증: GPX 재생으로 26분 인터벌 전체를 화면 끈 상태로 실행, 전환 안내 14회 이상이 `voiceLogs`에 남음, 앱 강제 종료 후 이어 가면 같은 구간·남은 시간에서 재개되고 공백은 `APP_GAP` 제외 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalEmulatorRunTest.kt)
 - [ ] T041 실기기 전환 시각 측정: Galaxy·이어폰·음악 재생 상태로 인터벌 5회 녹음, `intervals.startedAt`과 녹음상 발화 시작 차이 ±2초 안 비율 95% 이상 확인. 못 넘으면 고정 전환 문구 미리 합성 방식으로 다시 측정 (specs/007-interval-running/field-test-results.md)
@@ -167,6 +169,21 @@
 - `Interval.excludedReason` 코드 목록(PAUSED·SIGNAL_LOST·STOPPED_EXCLUDED·APP_GAP·UNFINISHED): T024, T038
 - `Tracking.completed`(006 FR-039, 006이 저장): T024
 - 001 1.1.0이 머지되기 전에는 Room 로컬 저장과 domain 계산까지만 하고 서버 매핑·계약 테스트(T038)는 머지 뒤 진행한다.
+
+### 006 머지 전 진행 범위 (2026-10-20)
+
+006 Foundational(`RunPolicy`·`RunSample`·`FakeRunEngine`·`VoiceGuidance`)이 아직 dev에 없어, 006이 머지되기 전에는 그것 없이 되는 task만 한다.
+
+- 지금 진행: T001~T008, T010~T012, T017~T019, T022, T023, T025~T029
+- 006 머지 뒤 진행: T009, T013~T016, T020, T021, T024, US4 전체(T030~T034), Polish 전체(T035~T043)
+- `SegmentJudge`(T022)는 006 `RunSample` 대신 007 domain 타입 `PaceSecond`(초별 시각·페이스) 목록을 받는다. `RunSample` → `PaceSecond` 변환은 T024 `finalize`에서 한다.
+- 일부 task만 끝난 phase(U1·U2)는 끝난 task까지 MR로 머지하고, Jira 이슈는 In Progress로 둔다. 남은 task는 006 머지 뒤 같은 브랜치 이름·Jira 키로 MR을 하나 더 올린다.
+
+### Polish 남은 확인 (2026-10-21)
+
+- T036: 006 달리기 화면 slot 연결은 끝났다(`app` `RunPolicySlot`). 남은 것은 두 가지다. 009 결과 화면에 `IntervalResultSection`을 연결하는 일(009 머지 뒤)과, 계약대로 패널이 006 `RunScreen`의 큰 숫자 영역을 대신하게 하는 일이다. 지금은 큰 숫자 아래에 그려지고, 이 배치는 006 화면 쪽에서 고친다.
+- T039: 테스트는 기기 없이 돌아서 `android/app/src/test/kotlin/com/learnrun/app/interval/IntervalEngineIntegrationTest.kt`(JVM)에 두었다. 같은 tick 순서, 재생 중 끊김, 완료·조정 저장, 일시정지 구간 판정은 확인했다. 004 "기록 유지 1회 인정"은 004 판정이 구현된 뒤 같은 테스트에 단언을 더하고 체크한다.
+- T038: Room ↔ OpenAPI 매핑이 `core:data`에 있어서 테스트를 `android/core/data/src/test/kotlin/com/learnrun/core/data/interval/IntervalOutputContractTest.kt`에 두었다.
 
 ### 다른 spec 연동
 

@@ -36,6 +36,8 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.stage.model.StageLadder
+import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 import java.time.Instant
 import java.time.ZoneId
 
@@ -67,13 +69,18 @@ data class SampleBundle(
     // 이 시나리오에서 서버가 현재 발효 중이라고 보는 동의 문구 버전.
     val consentVersions: Map<ConsentKind, String>,
     val mutationReplays: List<MutationReplay> = emptyList(),
+    val stageLadders: List<StageLadder> = emptyList(),
+    val weeklyRunGuides: List<WeeklyRunGuide> = emptyList(),
 ) {
     /** owner를 뺀, generator가 새로 만든 id 전부. 같은 id가 두 번 나오면 그대로 두 번 들어 있다. */
     fun generatedIds(): List<Id> =
         buildList {
             addAll(measurements.map { it.id })
             addAll(ladderReservations.map { it.id })
-            addAll(ladderReservations.mapNotNull { it.appliedLadderId })
+            // 실제 사다리가 있으면 예약의 참조 id를 생성 id로 중복 집계하지 않는다.
+            val representedLadderIds = stageLadders.map { it.id }.toSet()
+            addAll(ladderReservations.mapNotNull { it.appliedLadderId }.filter { it !in representedLadderIds })
+            addAll(stageLadders.map { it.id })
             addAll(ladderReplacements.map { it.id })
             addAll(goalChangeReservations.map { it.id })
             addAll(runs.map { it.id })
@@ -89,6 +96,8 @@ data class SampleBundle(
             sequence {
                 yield("profile" to profile.validate(currentYear))
                 stageState?.let { yield("stageState" to it.validate()) }
+                stageLadders.forEachIndexed { i, it -> yield("stageLadders[$i]" to it.validate()) }
+                weeklyRunGuides.forEachIndexed { i, it -> yield("weeklyRunGuides[$i]" to it.validate()) }
                 measurements.forEachIndexed { i, it -> yield("measurements[$i]" to it.validate()) }
                 ladderReservations.forEachIndexed { i, it -> yield("ladderReservations[$i]" to it.validate()) }
                 ladderReplacements.forEachIndexed { i, it -> yield("ladderReplacements[$i]" to it.validate()) }
@@ -119,7 +128,9 @@ data class SampleBundle(
                 ladderReplacements.map { it.userId } +
                 goalChangeReservations.map { it.userId } +
                 runs.map { it.userId } +
-                consents.map { it.userId }
+                consents.map { it.userId } +
+                stageLadders.map { it.userId } +
+                weeklyRunGuides.map { it.userId }
         if (ownedUserIds.any { it != owner }) return ValidationCodes.MISMATCH to "userId"
 
         val consentKinds = consents.associate { it.id to it.kind }
@@ -154,11 +165,58 @@ data class SampleBundle(
         ladderReservations.forEachIndexed { i, reservation ->
             if (reservation.measurementId !in measurementIds) return ValidationCodes.MISMATCH to "ladderReservations[$i].measurementId"
         }
+        stageLadders.forEachIndexed { i, ladder ->
+            ladder.ladderReservationId?.let { id ->
+                val reservation = ladderReservations.singleOrNull { it.id == id }
+                if (reservation == null || reservation.appliedLadderId != ladder.id ||
+                    reservation.measurementId != ladder.basisMeasurementId
+                ) {
+                    return ValidationCodes.MISMATCH to "stageLadders[$i].ladderReservationId"
+                }
+            }
+            ladder.goalChangeReservationId?.let { id ->
+                if (goalChangeReservations.none { it.id == id }) {
+                    return ValidationCodes.MISMATCH to
+                        "stageLadders[$i].goalChangeReservationId"
+                }
+            }
+            ladder.basisRunId?.let { id ->
+                if (runs.none { it.id == id }) return ValidationCodes.MISMATCH to "stageLadders[$i].basisRunId"
+            }
+            ladder.basisMeasurementId?.let { id ->
+                if (id !in measurementIds) return ValidationCodes.MISMATCH to "stageLadders[$i].basisMeasurementId"
+            }
+        }
+        if (weeklyRunGuides.map { it.weekStart }.distinct().size != weeklyRunGuides.size) {
+            return ValidationCodes.DUPLICATE to "weeklyRunGuides.weekStart"
+        }
+        weeklyRunGuides.forEachIndexed { i, guide ->
+            guide.recognizedRunIds.forEach { id ->
+                val run = runs.singleOrNull { it.id == id }
+                if (run == null || !run.kind.isStageRun || run.judgement.stageRunRecognized != true ||
+                    run.start.belongingWeek != guide.weekStart
+                ) {
+                    return ValidationCodes.MISMATCH to "weeklyRunGuides[$i].recognizedRunIds"
+                }
+            }
+        }
         stageState?.let { state ->
             if (measurements.none { it.id == state.assessmentId && it.valid }) return ValidationCodes.MISMATCH to "stageState.assessmentId"
             val ladderIds = ladderReservations.mapNotNull { it.appliedLadderId } + ladderReplacements.map { it.newLadderId }
             if (state.ladderId !in ladderIds) return ValidationCodes.MISMATCH to "stageState.ladderId"
             if (profile.axis != state.axis) return ValidationCodes.MISMATCH to "stageState.axis"
+            if (stageLadders.isNotEmpty()) {
+                val ladder = stageLadders.singleOrNull { it.id == state.ladderId }
+                if (ladder == null || ladder.axis != state.axis || ladder.firstStageNumber != state.firstStageNumber ||
+                    ladder.firstStageGoal != state.firstStageGoal ||
+                    state.currentStageNumber !in ladder.firstStageNumber..ladder.maxStageNumber
+                ) {
+                    return ValidationCodes.MISMATCH to "stageState.ladderId"
+                }
+            }
+            weeklyRunGuides.singleOrNull { it.weekStart == state.belongingWeek }?.let { guide ->
+                if (guide.completedRuns != state.weeklyCompletedRuns) return ValidationCodes.MISMATCH to "stageState.weeklyCompletedRuns"
+            }
         }
         mutationReplays.forEachIndexed { i, replay ->
             if (runs.none { it.id == replay.run.id }) return ValidationCodes.MISMATCH to "mutationReplays[$i].run.id"
@@ -195,13 +253,15 @@ data class SampleBundle(
             repositories.stage.saveAssessment(measurement).orReturn { return it }
         }
         if (foundation != null) {
-            foundation.putStage(stageState, ladderReservations, ladderReplacements)
+            foundation.putStage(stageState, ladderReservations, ladderReplacements, stageLadders, weeklyRunGuides)
             foundation.putGoalChangeReservations(goalChangeReservations)
         } else {
             if (stageState != null) skipped += "stageState"
             if (ladderReservations.isNotEmpty()) skipped += "ladderReservations"
             if (ladderReplacements.isNotEmpty()) skipped += "ladderReplacements"
             if (goalChangeReservations.isNotEmpty()) skipped += "goalChangeReservations"
+            if (stageLadders.isNotEmpty()) skipped += "stageLadders"
+            if (weeklyRunGuides.isNotEmpty()) skipped += "weeklyRunGuides"
         }
 
         for (original in runs.sortedBy { it.startedAt }) {
@@ -290,6 +350,8 @@ interface FoundationSeedWriter {
         state: StageState?,
         reservations: List<LadderReservation>,
         replacements: List<LadderReplacementHistory>,
+        stageLadders: List<StageLadder> = emptyList(),
+        weeklyRunGuides: List<WeeklyRunGuide> = emptyList(),
     )
 
     suspend fun putGoalChangeReservations(reservations: List<GoalChangeReservation>)

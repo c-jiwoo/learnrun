@@ -1,5 +1,6 @@
 package com.learnrun.core.data.db
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -41,14 +42,34 @@ import com.learnrun.core.data.db.entity.run.RunSplitEntity
 import com.learnrun.core.data.db.entity.run.RunTargetDistanceMeasurementEntity
 import com.learnrun.core.data.db.entity.run.RunVoiceLogEntity
 import com.learnrun.core.data.db.entity.run.RunWeatherEntity
+import com.learnrun.core.data.onboarding.OnboardingProgressDao
+import com.learnrun.core.data.onboarding.OnboardingProgressEntity
+import com.learnrun.core.data.prerun.room.PreRunDraftDao
+import com.learnrun.core.data.prerun.room.PreRunDraftEntity
+import com.learnrun.core.data.prerun.room.WeatherCacheDao
+import com.learnrun.core.data.prerun.room.WeatherCacheEntity
+import com.learnrun.core.data.stage.room.StageLadderDao
+import com.learnrun.core.data.stage.room.StageLadderEntity
+import com.learnrun.core.data.stage.room.StageRuleCursorDao
+import com.learnrun.core.data.stage.room.StageRuleCursorEntity
+import com.learnrun.core.data.stage.room.WeeklyRunGuideDao
+import com.learnrun.core.data.stage.room.WeeklyRunGuideEntity
+import com.learnrun.core.data.stage.room.WeeklyRunGuideRunEntity
+import com.learnrun.core.data.tracking.RunSessionDao
+import com.learnrun.core.data.tracking.RunSessionEntity
 
 /**
  * 계정별 Room DB. 출시 전이라 계약 1.1.0을 포함한 schema 1로 시작한다(data-model 머리말).
  * 이후 표·열을 바꾸면 version을 올리고 schemas/에 export된 이전 schema로 migration 테스트를 한다.
+ * - 2: 002 onboarding_progress 표 추가(표만 늘어 AutoMigration).
+ * - 3: 005 prerun_drafts, weather_cache 로컬 전용 표 추가(PRE_RUN_MIGRATION_2_3).
+ * - 4: 006 진행 중 달리기 재개 표 run_sessions 추가(표만 늘어 AutoMigration).
+ * - 5: 004 사다리·주간 안내·인정 run·평가 cursor 표 추가(수동 4→5 migration).
  */
 @Database(
-    version = 1,
+    version = 5,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 3, to = 4)],
     entities = [
         UserEntity::class,
         UserProfileEntity::class,
@@ -77,8 +98,16 @@ import com.learnrun.core.data.db.entity.run.RunWeatherEntity
         RunIntervalAdjustmentEntity::class,
         RunFatigueEvaluationEntity::class,
         RunElevationProfileEntity::class,
+        RunSessionEntity::class,
         OutboxEntity::class,
         SyncCursorEntity::class,
+        OnboardingProgressEntity::class,
+        StageLadderEntity::class,
+        WeeklyRunGuideEntity::class,
+        WeeklyRunGuideRunEntity::class,
+        StageRuleCursorEntity::class,
+        PreRunDraftEntity::class,
+        WeatherCacheEntity::class,
     ],
 )
 @TypeConverters(Converters::class)
@@ -100,4 +129,18 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun outboxDao(): OutboxDao
 
     abstract fun syncCursorDao(): SyncCursorDao
+
+    abstract fun onboardingProgressDao(): OnboardingProgressDao
+
+    abstract fun stageLadderDao(): StageLadderDao
+
+    abstract fun weeklyRunGuideDao(): WeeklyRunGuideDao
+
+    abstract fun stageRuleCursorDao(): StageRuleCursorDao
+
+    abstract fun runSessionDao(): RunSessionDao
+
+    abstract fun preRunDraftDao(): PreRunDraftDao
+
+    abstract fun weatherCacheDao(): WeatherCacheDao
 }

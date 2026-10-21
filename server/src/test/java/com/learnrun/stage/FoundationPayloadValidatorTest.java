@@ -56,6 +56,36 @@ class FoundationPayloadValidatorTest {
   }
 
   @Test
+  @DisplayName("체중 목표는 유효해도 달리기 스테이지 축으로 동기화할 수 없다")
+  void rejectsWeightStageAxis() {
+    StageState stage =
+        FoundationSamples.firstStage(UUID.randomUUID(), UUID.randomUUID()).withAxis(Axis.WEIGHT);
+    ValidationException stageError =
+        assertThrows(
+            ValidationException.class, () -> validator.validate(mutation(0).withStage(stage)));
+    assertEquals(400, stageError.getStatus().value());
+    @SuppressWarnings("unchecked")
+    List<String> stageViolations = (List<String>) stageError.getDetails().get("violations");
+    assertTrue(
+        stageViolations.stream()
+            .anyMatch(it -> it.contains("stage.axis must be a running stage axis")));
+
+    LadderReservation reservation =
+        FoundationSamples.awaiting(UUID.randomUUID()).withAxis(Axis.WEIGHT);
+    ValidationException reservationError =
+        assertThrows(
+            ValidationException.class,
+            () -> validator.validate(mutation(0).withLadderReservations(List.of(reservation))));
+    assertEquals(400, reservationError.getStatus().value());
+    @SuppressWarnings("unchecked")
+    List<String> reservationViolations =
+        (List<String>) reservationError.getDetails().get("violations");
+    assertTrue(
+        reservationViolations.stream()
+            .anyMatch(it -> it.contains("axis must be a running stage axis")));
+  }
+
+  @Test
   @DisplayName("목표 변경 값은 field 타입과 맞아야 하고 Goal 값은 정규화한다")
   void normalizesGoalChangeValues() {
     GoalChange wrong = weeklyFrequencyChange().withField(GoalChangeField.AXIS);

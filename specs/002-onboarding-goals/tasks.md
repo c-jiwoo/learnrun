@@ -24,7 +24,7 @@ Epic: S15P31E104-111
 
 - [x] T001 `feature/onboarding` Android library 모듈을 만들고 `core:domain`·`core:designsystem` 의존성과 Hilt·Compose 플러그인을 설정한다 (android/feature/onboarding/build.gradle.kts)
 - [x] T002 `:feature:onboarding`을 settings에 등록하고 `app` 모듈 의존성에 추가한다 (android/settings.gradle.kts, android/app/build.gradle.kts)
-- [ ] T003 [P] 서버 `com.learnrun.onboarding` 패키지와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/onboarding/, server/src/test/java/com/learnrun/onboarding/)
+- [x] T003 [P] 서버 `com.learnrun.onboarding` 패키지와 테스트 패키지를 만든다 (server/src/main/java/com/learnrun/onboarding/, server/src/test/java/com/learnrun/onboarding/)
 
 ---
 
@@ -39,22 +39,23 @@ Epic: S15P31E104-111
 - [x] T006 [P] `OnboardingRepository` port(`observe`, `observeCompleted`, `saveStep`, `complete`)를 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingRepository.kt)
 - [x] T007 [P] 013 소유 `HealthWeightReader`의 사용 계약을 contracts/android-interfaces.md대로 정의한다. 011 `WeightRecordRepository`는 011이 선언한 port를 그대로 쓰고 002에 따로 두지 않는다. 013이 다른 signature를 정했으면 그쪽을 따른다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/port/HealthWeightReader.kt)
 - [x] T008 [P] `FakeHealthWeightReader`(주입 값, 호출 수 기록)를 만든다. `FakeWeightRecordRepository`는 T091, `FakeReminderPrompt`는 T090으로 나눴다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeHealthWeightReader.kt)
-- [ ] T090 [P] 알림 단계 slot 대역 `FakeReminderPrompt`(`onDone`·`onSkip` 버튼만 있음)를 만든다. Compose 컴포넌트라 순수 JVM인 `core/fixtures` 대신 화면 테스트 소스에 둔다 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/FakeReminderPrompt.kt)
+- [x] T090 [P] 알림 단계 slot 대역 `FakeReminderPrompt`(`onDone`·`onSkip` 버튼만 있음)를 만든다. Compose 컴포넌트라 순수 JVM인 `core/fixtures` 대신 화면 테스트 소스에 둔다 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/FakeReminderPrompt.kt)
 - [ ] T091 [P] `FakeWeightRecordRepository`(`addManual` 호출·`entryPoint` 기록, 실패 주입)를 만든다. 011 T005가 `core/domain/records/WeightRecordRepository.kt` port를 정의한 뒤 한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeWeightRecordRepository.kt)
 - [x] T009 [P] 단계별 중단 상태와 축별 입력 표본을 담은 `OnboardingFixtures` 뼈대를 만든다. `goalInputCases`는 각 Story에서 채운다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
 - [x] T010 [P] 진행 상태 전이 규칙(`lastSavedStep` 감소 금지, 재진입 = 다음 단계, `COMPLETED` 이후 불변) 단위 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgressTransitionTest.kt)
 - [x] T011 진행 상태 전이 함수(`advance`, `resumeStep`)를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/OnboardingProgress.kt)
-- [ ] T012 [P] Room `onboarding_progress` entity·DAO와 001 동기화 메타데이터 컬럼을 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingProgressEntity.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingProgressDao.kt)
-- [ ] T013 001 Room database에 `OnboardingProgressEntity`를 등록하고 Room migration을 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/db/LearnRunDatabase.kt)
-- [ ] T014 [P] `OnboardingApi` Retrofit 인터페이스(`GET/PUT /me/onboarding`)와 DTO, fake API를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/remote/OnboardingApi.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/remote/FakeOnboardingApi.kt)
-- [ ] T015 [P] Room in-memory 테스트를 쓴다: 단계 저장(프로필 patch·진행 상태·outbox)이 한 트랜잭션인지, outbox가 `PATCH /me/profile` → `PUT /me/onboarding` 순서로 나가는지, 앱 재시작 후 `resumeStep`이 맞는지(SC-006) (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImplTest.kt)
-- [ ] T016 `OnboardingRepositoryImpl`을 구현한다. 단계 저장 시 프로필 patch와 진행 상태를 `core/data` 안의 한 Room 트랜잭션에 쓰고, outbox는 `PATCH /me/profile` 다음에 `PUT /me/onboarding` 순서로 쌓는다. 001 `SyncCoordinator`는 종류 순서(동의 → 프로필·기반 상태 → run)로 보내므로 온보딩 mutation을 프로필 mutation 뒤에 보내는 종류로 등록한다. 001 `SyncCoordinator`에 이런 등록 지점이 없으면 001에 요청한다. 재설치 시 `GET /me/onboarding`으로 복원한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
-- [ ] T017 `OnboardingRepository`·API·DAO Hilt 바인딩을 `fakeDebug`·`serverDebug`별로 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingDataModule.kt)
-- [ ] T018 [P] 서버 Flyway migration으로 `onboarding_progress` 표를 만든다 (server/src/main/resources/db/migration/V002_1__onboarding_progress.sql)
-- [ ] T019 [P] `GET/PUT /me/onboarding` 계약 테스트를 쓴다: 미시작 기본값, `baseRevision` 409, 같은 `mutationId` 재사용, 단계 감소·완료 후 변경 409 (server/src/test/java/com/learnrun/onboarding/OnboardingControllerContractTest.java)
-- [ ] T020 서버 `OnboardingProgressEntity`·`Repository`를 만든다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressEntity.java, server/src/main/java/com/learnrun/onboarding/OnboardingProgressRepository.java)
-- [ ] T021 `OnboardingProgressService`와 `OnboardingController`(`GET/PUT /me/onboarding`, revision·멱등·단계 감소 금지)를 구현한다. 완료 조건 검사는 US3에서 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java, server/src/main/java/com/learnrun/onboarding/OnboardingController.java)
-- [ ] T022 `OnboardingNavGraph`에 `onboarding/{resume}` 진입, 단계별 destination 자리, `lastSavedStep` 다음 단계로 보내는 라우팅, 알림 단계 composable slot(`reminderContent`) 파라미터를 만들고 001 `LearnRunNavHost.kt`에 graph를 등록한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T012 [P] Room `onboarding_progress` entity·DAO와 001 동기화 메타데이터 컬럼을 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingProgressEntity.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingProgressDao.kt)
+- [x] T013 001 Room database에 `OnboardingProgressEntity`를 등록하고 Room migration을 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/db/LearnRunDatabase.kt)
+- [x] T014 [P] `OnboardingApi` Retrofit 인터페이스(`GET/PUT /me/onboarding`)와 DTO, fake API를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/remote/OnboardingApi.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/onboarding/remote/FakeOnboardingApi.kt). fake API는 001 FakeFoundationApi처럼 fake flavor에 둔다
+- [x] T015 [P] Room in-memory 테스트를 쓴다: 단계 저장(프로필 patch·profile outbox·진행 상태)이 한 트랜잭션인지, 맞춤 질문 답이 경험과 맞지 않으면 아무것도 저장하지 않는지, 앱 재시작 후 `resumeStep`이 맞는지(SC-006), 로컬에 없으면 `GET /me/onboarding`으로 복원하는지. 온보딩 outbox 순서는 T092에서 본다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImplTest.kt)
+- [x] T016 `OnboardingRepositoryImpl`을 구현한다. 단계 저장 시 프로필 patch(001 `OutboxWriter.profile`로 `PATCH /me/profile` outbox 포함)와 진행 상태를 `core/data` 안의 한 Room 트랜잭션에 쓴다. 001 코드는 고치지 않는다. 온보딩 진행 상태 전송은 001 T152 등록 지점이 생긴 뒤 T092에서 붙인다. 재설치 시 `GET /me/onboarding`으로 복원한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
+- [x] T017 `OnboardingRepository`·API·DAO Hilt 바인딩을 `fakeDebug`·`serverDebug`별로 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingDataModule.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/onboarding/di/OnboardingApiModule.kt, android/core/data/src/server/kotlin/com/learnrun/core/data/onboarding/di/OnboardingApiModule.kt)
+- [ ] T092 001 T152(다른 spec mutation 등록 지점)가 들어오면 단계 저장 트랜잭션에서 온보딩 진행 상태 mutation(`PUT /me/onboarding`)을 outbox에 넣고 profile 바로 뒤에 보내게 등록한다. ack로 revision·updatedAt·changeSeq를 반영하고, 복원 GET에 실패한 채 로컬에서 시작한 진행 상태가 서버 값과 다르면 서버 값을 우선해 합치는 규칙을 정한다(첫 PUT의 409 REVISION_CONFLICT 처리 포함). Room 테스트로 `PATCH /me/profile` → `PUT /me/onboarding` 순서를 확인한다. 앞선 프로필 PATCH가 서버에서 거절돼 `COMPLETED` PUT이 422 `ONBOARDING_INCOMPLETE`·`GOAL_AXIS_UNAVAILABLE`을 받으면 로컬 완료를 되돌리고 `details.field`의 단계로 보낸다(T051 `ReminderStepViewModel.stepFor`와 같은 매핑). 이 경우도 테스트로 고정한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImplTest.kt)
+- [x] T018 [P] 서버 Flyway migration으로 `onboarding_progress` 표를 만든다 (server/src/main/resources/db/migration/V21__onboarding_progress.sql). 번호는 dev 마지막 migration(V20) 뒤로 둔다
+- [x] T019 [P] `GET/PUT /me/onboarding` 계약 테스트를 쓴다: 미시작 기본값, `baseRevision` 409, 같은 `mutationId` 재사용, 단계 감소·완료 후 변경 409 (server/src/test/java/com/learnrun/onboarding/OnboardingControllerContractTest.java)
+- [x] T020 서버 `OnboardingProgressEntity`·`Repository`를 만든다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressEntity.java, server/src/main/java/com/learnrun/onboarding/OnboardingProgressRepository.java, OnboardingStep·RunAnswerChoice·ReminderOutcome enum)
+- [x] T021 `OnboardingProgressService`와 `OnboardingController`(`GET/PUT /me/onboarding`, revision·멱등·단계 감소 금지)를 구현한다. 완료 조건 검사는 US3에서 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java, server/src/main/java/com/learnrun/onboarding/OnboardingController.java)
+- [x] T022 `OnboardingNavGraph`(`onboardingGraph`)에 `onboarding` graph와 `onboarding/resume` 진입, 단계별 destination 자리, `lastSavedStep` 다음 단계로 보내는 라우팅(`OnboardingResumeViewModel`), 알림 단계 composable slot(`reminderContent`)·완료 콜백(`onCompleted`) 파라미터를 만든다. 001 `LearnRunNavHost.kt`에 graph를 등록하는 일은 001 T154로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingResumeViewModel.kt)
 
 **Checkpoint**: 진행 상태 저장·복원·동기화가 동작하고 각 단계 화면을 붙일 수 있다
 
@@ -69,17 +70,17 @@ Epic: S15P31E104-111
 ### Tests for User Story 1
 
 - [x] T023 [P] [US1] `RunAnswerChoice` → 분 변환(구간 하한, `UNKNOWN`=0)과 `UNKNOWN`은 NEW에서만 허용하는 규칙 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/RunAnswerChoiceTest.kt)
-- [ ] T024 [P] [US1] 경험·맞춤 질문 화면 Compose UI test를 쓴다: 단일 선택, NEW에서만 "잘 모르겠어요" 표시, 답 없이 다음 누르면 안내 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/experience/ExperienceFlowTest.kt)
-- [ ] T025 [P] [US1] 서버 `PUT /me/onboarding`에서 NEW가 아닌데 `runAnswerChoice=UNKNOWN`이면 422 `RUN_ANSWER_INVALID`인지 Testcontainers 테스트를 쓴다 (server/src/test/java/com/learnrun/onboarding/RunAnswerValidationTest.java)
+- [x] T024 [P] [US1] 경험·맞춤 질문 화면 Compose UI test를 쓴다: 단일 선택, NEW에서만 "잘 모르겠어요" 표시, 답 없이 다음 누르면 안내 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/experience/ExperienceFlowTest.kt, 화면 테스트용 android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/FakeOnboardingRepository.kt)
+- [x] T025 [P] [US1] 서버 `PUT /me/onboarding`에서 NEW가 아닌데 `runAnswerChoice=UNKNOWN`이면 422 `RUN_ANSWER_INVALID`인지 통합 테스트를 쓴다. Docker 없이 도는 001 embedded PostgreSQL 기반이다 (server/src/test/java/com/learnrun/onboarding/RunAnswerValidationTest.java)
 
 ### Implementation for User Story 1
 
 - [x] T026 [US1] `RunAnswerChoice`의 분 변환과 허용 검사를 구현한다(research R2) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/RunAnswerChoice.kt)
-- [ ] T027 [US1] `ExperienceViewModel`을 만들어 `EXPERIENCE`·`RUN_ANSWER` 단계를 `saveStep`으로 저장한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceViewModel.kt)
-- [ ] T028 [P] [US1] "달려 본 적 있어요?" 경험 선택 화면을 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceScreen.kt)
-- [ ] T029 [P] [US1] "쉬지 않고 얼마나 달릴 수 있어요?" 맞춤 질문 화면과 미선택 안내를 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/RunAnswerScreen.kt)
-- [ ] T030 [US1] 두 화면을 `OnboardingNavGraph`에 연결하고 저장 후 목표 화면으로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt)
-- [ ] T031 [US1] 서버 `OnboardingProgressService`에 `RUN_ANSWER_INVALID` 검사를 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
+- [x] T027 [US1] `ExperienceViewModel`을 만들어 `EXPERIENCE`·`RUN_ANSWER` 단계를 `saveStep`으로 저장한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceViewModel.kt)
+- [x] T028 [P] [US1] "달려 본 적 있어요?" 경험 선택 화면을 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/ExperienceScreen.kt, 공통 OnboardingOption·OnboardingDimens·strings.xml)
+- [x] T029 [P] [US1] "쉬지 않고 얼마나 달릴 수 있어요?" 맞춤 질문 화면과 미선택 안내를 만든다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/experience/RunAnswerScreen.kt)
+- [x] T030 [US1] 두 화면을 `OnboardingNavGraph`에 연결하고 저장 후 목표 화면으로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt)
+- [x] T031 [US1] 서버 `OnboardingProgressService`에 `RUN_ANSWER_INVALID` 검사를 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
 
 **Checkpoint**: 경험·맞춤 질문 답이 프로필에 저장되고 다음 단계로 이어진다
 
@@ -97,19 +98,21 @@ Epic: S15P31E104-111
 - [x] T033 [P] [US2] `DefaultRecommender` 축 추천(NEW·PAST → DURATION, CURRENT → DISTANCE) 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommenderTest.kt)
 - [x] T034 [P] [US2] `goalInputCases`를 읽는 `GoalInputValidator` 표 기반 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidatorTest.kt)
 - [x] T035 [P] [US2] `GoalProfileMapper` 테스트를 쓴다: research R4 표의 DURATION·DISTANCE·RECORD, RECORD 목표 기록을 비우면 `goal={RECORD, distanceMeters, targetTimeMs=null}`이고 위반 없음(FR-005, 001 계약 1.1.0), DURATION·DISTANCE 값을 비우면 `goal=null`, 축을 바꾸면 이전 축 전용 값 제거 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapperTest.kt)
-- [ ] T036 [P] [US2] 같은 표를 읽는 서버 `GoalInputPolicy` 테스트와, `PATCH /me/profile`·`PUT /me/onboarding`이 위반 시 422와 `details.code`·`details.field`를 주는지 Testcontainers 테스트를 쓴다 (server/src/test/java/com/learnrun/onboarding/GoalInputPolicyTest.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyIntegrationTest.java)
-- [ ] T037 [P] [US2] 목표 화면 Compose UI test를 쓴다: 경험별 미리 선택, 프리셋 선택, 오류 안내 후 저장 안 됨, 비운 값 저장, RECORD 목표 기록 비워 저장, 설정 "목표·주간 빈도"에서 같은 축·값 표시(AS6) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/GoalScreenTest.kt)
+- [x] T036 [P] [US2] 공용 표(`shared/onboarding/goal-input-cases.json`)를 읽는 서버 `GoalInputPolicy` 테스트와, 앱 `goalInputCases`와 공용 표가 같은지 보는 테스트를 쓴다. `PATCH /me/profile` 422 통합 테스트는 001 연결 뒤 T093에서 한다 (server/src/test/java/com/learnrun/onboarding/GoalInputPolicyTest.java, android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalInputCasesParityTest.kt, shared/onboarding/goal-input-cases.json)
+- [x] T037 [P] [US2] 목표 화면 Compose UI test를 쓴다(달리기 축 세 개, 체중 미노출): 경험별 미리 선택, 프리셋 선택, 오류 안내 후 저장 안 됨, 비운 값 저장, RECORD 목표 기록 비워 저장, 설정 "목표·주간 빈도"에서 같은 축·값 표시(AS6) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/GoalScreenTest.kt)
 
 ### Implementation for User Story 2
 
 - [x] T038 [P] [US2] `DefaultRecommender`의 축 추천을 구현한다(research R3) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommender.kt)
 - [x] T039 [P] [US2] `GoalInput`·`GoalViolation` 모델과 `GoalInputValidator`의 DURATION·DISTANCE·RECORD 규칙을 구현한다. RECORD 목표 기록은 선택이다(FR-005~008, research R8·R9) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidator.kt)
 - [x] T040 [US2] `GoalInput` → `ProfilePatch` 변환을 구현한다. research R4 표대로 축별 필드를 채우고, 축을 바꾸면 이전 축 전용 값을 지운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
-- [ ] T041 [US2] `GoalViewModel`을 만든다. 추천 축 미리 선택(아직 저장 안 한 경우만), 검사, `GOAL` 단계 저장, `recommendedAxis`·`axisKeptDefault` 기록 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalViewModel.kt)
-- [ ] T042 [US2] "어떤 목표로 달릴까요?" 화면을 만든다. 축 네 개, 분 입력(5분 단위), 거리 프리셋·직접 입력, 목표 기록 분:초 입력(비워 둘 수 있음), 오류 안내 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
-- [ ] T043 [US2] 서버 `GoalInputPolicy`를 구현하고 001 profile 서비스의 `PATCH /me/profile`와 `PUT /me/onboarding` 저장 전에 호출한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
-- [ ] T044 [US2] 설정 "목표·주간 빈도"의 읽기 전용 화면을 만들어 저장한 축·값을 보여 준다(AS6). 편집은 스토리 5에서 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
-- [ ] T045 [US2] `settings/goal` route를 `LearnRunNavHost.kt`에 등록하고 001 설정 화면 "목표·달리기" 그룹의 "목표·주간 빈도" 항목을 연결한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
+- [x] T041 [US2] `GoalViewModel`을 만든다. 추천 축 미리 선택(아직 저장 안 한 경우만), 검사, `GOAL` 단계 저장, `recommendedAxis`·`axisKeptDefault` 기록 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalViewModel.kt)
+- [x] T042 [US2] "어떤 목표로 달릴까요?" 화면을 만든다. 달리기 축 세 개, 분 입력(5분 단위), 거리 프리셋·직접 입력, 목표 기록 분:초 입력(비워 둘 수 있음), 오류 안내. 체중 목표는 후속 설계 전까지 노출하지 않는다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
+- [x] T043 [US2] 서버 `GoalInputPolicy`를 앱 `GoalInputValidator`와 같은 규칙으로 구현한다. 001 `PATCH /me/profile`에 연결하는 일은 T093에서 한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
+- [x] T044 [US2] 설정 "목표·주간 빈도"의 읽기 전용 화면을 만들어 저장한 축·값을 보여 준다(AS6). 편집은 스토리 5에서 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
+- [x] T045 [US2] 001 `LearnRunNavHost.kt`의 설정 항목 분기에 `SettingsItem.GOAL`(001이 만든 "목표·주간 빈도", route `settings/goal`) → `GoalSettingsRoute`를 연결한다. 001 `SettingsScreen.kt`에는 이미 항목이 있어 고치지 않는다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [ ] T093 [US2] 001 T156(`PATCH /me/profile` 저장 전 목표 범위 검사 연결)가 들어오면 `GoalInputPolicy` 연결을 확인하고, 위반 시 422와 `details.code`·`details.field`를 주는지 통합 테스트를 쓴다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java, server/src/test/java/com/learnrun/onboarding/GoalInputPolicyIntegrationTest.java)
+- [x] T094 [US2] 001 `FoundationSyncHook`으로 `POST /me/foundation:sync`에 새로 들어오는 목표 변경 예약(`GOAL` 필드, PENDING)의 새 목표 값을 `GoalInputPolicy`로 검사하고 위반이면 422(`details.code`·`details.field`)로 거절한다. 001 코드는 고치지 않는다(research R8, 003 `MeasurementValidationPolicy`와 같은 방식) (server/src/main/java/com/learnrun/onboarding/GoalChangeRangePolicy.java, server/src/test/java/com/learnrun/onboarding/GoalChangeRangeValidationTest.java)
 
 **Checkpoint**: 세 가지 축의 목표가 범위 검사를 거쳐 저장되고 설정에서 같은 값이 보인다
 
@@ -124,25 +127,27 @@ Epic: S15P31E104-111
 ### Tests for User Story 3
 
 - [x] T046 [P] [US3] `DefaultRecommender` 주간 빈도(NEW·PAST 2, CURRENT 3) 테스트를 `DefaultRecommenderTest`에 더한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommenderTest.kt)
-- [ ] T047 [P] [US3] `complete()` 완료 조건(필수 프로필 값, RECORD 목표 거리, WEIGHT 현재 체중) Room 테스트와 서버 422 `ONBOARDING_INCOMPLETE` Testcontainers 테스트를 쓴다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingCompleteTest.kt, server/src/test/java/com/learnrun/onboarding/OnboardingCompletionTest.java)
-- [ ] T048 [P] [US3] 주간 빈도·알림 단계 Compose UI test를 쓴다: 기본값, 범위 끝 버튼 비활성, 알림 요일 자동 지정 없음, `FakeReminderPrompt`의 `onSkip`이면 `reminderOutcome=SKIPPED`·완료, `onDone`이면 `ENABLED`·완료, 002가 알림 설정을 직접 저장하지 않음 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/frequency/FrequencyAndReminderTest.kt)
+- [x] T047 [P] [US3] `complete()` 완료 조건(필수 프로필 값, RECORD 목표 거리, WEIGHT 축은 후속 설계 전까지 `GOAL_AXIS_UNAVAILABLE`) Room 테스트와 서버 422 테스트를 쓴다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingCompleteTest.kt, server/src/test/java/com/learnrun/onboarding/OnboardingCompletionTest.java)
+- [x] T048 [P] [US3] 주간 빈도·알림 단계 Compose UI test를 쓴다: 기본값, 범위 끝 버튼 비활성, 알림 요일 자동 지정 없음, `FakeReminderPrompt`의 `onSkip`이면 `reminderOutcome=SKIPPED`·완료, `onDone`이면 `ENABLED`·완료, 002가 알림 설정을 직접 저장하지 않음 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/frequency/FrequencyAndReminderTest.kt)
 
 ### Implementation for User Story 3
 
 - [x] T049 [US3] `DefaultRecommender`에 주간 빈도 추천을 더한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/DefaultRecommender.kt)
-- [ ] T050 [US3] `FrequencyViewModel`과 −/+ 주간 빈도 화면을 만든다. `WEEKLY_FREQUENCY` 단계 저장, `recommendedWeeklyFrequency`·`weeklyFrequencyKeptDefault` 기록, 알림 요일 자동 지정 없음 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/frequency/FrequencyViewModel.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/frequency/FrequencyScreen.kt)
-- [ ] T051 [US3] 알림 단계 destination과 `ReminderStepViewModel`을 만든다. `reminderContent` slot을 그리고 `onDone`이면 `ENABLED`, `onSkip`이면 `SKIPPED`로 `REMINDER` 단계를 저장한 뒤 `complete()`를 부른다. 알림 시간·요일·켜짐과 OS 알림 권한은 다루지 않는다(research R11) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/reminder/ReminderStepViewModel.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt)
-- [ ] T052 [US3] `LearnRunNavHost.kt`에서 온보딩 graph의 `reminderContent`에 012 `RunReminderPrompt(onDone, onSkip)`을 넘긴다. 012 구현 전에는 건너뛰기만 있는 자리 표시 composable을 넘긴다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
-- [ ] T053 [US3] `OnboardingRepositoryImpl.complete()`에 완료 조건 검사와 `COMPLETED`·`completedAt`·`reminderOutcome` 저장을 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
-- [ ] T054 [US3] 서버 `OnboardingProgressService`에 `COMPLETED` 저장 시 프로필 필수 값 검사(422 `ONBOARDING_INCOMPLETE`)를 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
-- [ ] T055 [US3] 완료 뒤 `OnboardingCompleted` 이벤트를 한 번 내보내고, `LearnRunNavHost.kt`가 001 권한 설명 → 001 배터리 안내 → 005 측정 모드 시작 화면 순서로 보낸다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
-- [ ] T056 [US3] `app` 모듈에서 `observeCompleted()`가 false면 stage 홈·측정 시작·달리기 시작 진입을 `onboarding/{resume}`으로 돌리고 "온보딩을 마쳐요"를 보여 준다(FR-024) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt)
+- [x] T050 [US3] `FrequencyViewModel`과 −/+ 주간 빈도 화면을 만든다. `WEEKLY_FREQUENCY` 단계 저장, `recommendedWeeklyFrequency`·`weeklyFrequencyKeptDefault` 기록, 알림 요일 자동 지정 없음 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/frequency/FrequencyViewModel.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/frequency/FrequencyScreen.kt)
+- [x] T051 [US3] 알림 단계 destination과 `ReminderStepViewModel`을 만든다. `reminderContent` slot을 그리고 `onDone`이면 `ENABLED`, `onSkip`이면 `SKIPPED`로 `REMINDER` 단계를 저장한 뒤 `complete()`를 부른다. 알림 시간·요일·켜짐과 OS 알림 권한은 다루지 않는다(research R11) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/reminder/ReminderStepViewModel.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt)
+- [x] T052 [US3] 온보딩 graph의 `reminderContent`에 012 `RunReminderPrompt(onDone, onSkip)`을 넘긴다. 012 구현 전에는 건너뛰기만 있는 자리 표시 composable을 넘긴다. 001 `LearnRunNavHost.kt`에 graph를 등록하면서 같이 할 일이라 001 T154로 넘긴다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T053 [US3] `OnboardingRepositoryImpl.complete()`에 완료 조건 검사와 `COMPLETED`·`completedAt`·`reminderOutcome` 저장을 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
+- [x] T054 [US3] 서버 `OnboardingProgressService`에 `COMPLETED` 저장 시 프로필 필수 값 검사(422 `ONBOARDING_INCOMPLETE`)를 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
+- [x] T055 [US3] 완료 뒤 `OnboardingCompleted` 이벤트를 한 번 내보내고, `LearnRunNavHost.kt`가 001 권한 설명 → 001 배터리 안내 → 005 측정 모드 시작 화면 순서로 보낸다. 002는 `ReminderStepViewModel.completed`를 한 번 내보내 graph의 `onCompleted`를 부르는 데까지 하고(T051), `onCompleted`의 이동 순서는 001 T154로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T056 [US3] `app` 모듈에서 `observeCompleted()`가 false면 stage 홈·측정 시작·달리기 시작 진입을 `onboarding/{resume}`으로 돌리고 "온보딩을 마쳐요"를 보여 준다(FR-024). 001 `app` 내비게이션 소유라 001 T157로 넘기고, 002는 `OnboardingRepository.observeCompleted()`를 제공한다(T053) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt)
 
-**Checkpoint**: 경험부터 알림 단계까지 온보딩 전체를 마칠 수 있고 미완료 사용자는 달리기를 시작하지 못한다
+**Checkpoint**: 경험부터 알림 단계까지 온보딩 전체를 마칠 수 있고 미완료 사용자는 달리기를 시작하지 못한다(앱 graph 등록·완료 뒤 이동은 001 T154, 미완료 사용자 진입 차단은 001 T157이 끝나야 앱에서 확인된다)
 
 ---
 
 ## Phase 6: User Story 4 - 체중 줄이기를 목표로 고르고 체중을 넣는다 (Priority: P2) (S15P31E104-117)
+
+**진입 조건**: 004에서 체중 목표의 달리기 단계 연결 방식을 후속 설계하기 전에는 선택지·설정에 WEIGHT를 노출하지 않는다. 이 phase의 체크박스는 아직 시작하지 않았다.
 
 **Goal**: 체중 줄이기 축에서 현재 체중·목표 체중·기간을 받고, Health Connect 최근 체중을 기본값으로 보여 주며, 체중은 011 `WeightRecordRepository.addManual(input, ONBOARDING)`로 저장한다(프로필 현재 체중은 011이 함께 갱신)
 
@@ -172,30 +177,37 @@ Epic: S15P31E104-111
 
 ## Phase 7: User Story 5 - 나중에 목표와 주간 빈도를 바꾼다 (Priority: P2) (S15P31E104-118)
 
+**진입 조건**: 이 phase의 WEIGHT 변경 경로(T070·T073·T075·T079)는 US4와 체중 목표의 달리기 단계 연결 방식이 정해진 뒤 구현한다. 그 전에는 설정에서 WEIGHT를 선택지로 노출하지 않는다.
+
 **Goal**: 설정에서 축·목표 값·주간 빈도를 바꾸면 스테이지 전에는 즉시, 스테이지가 있으면 다음 주 월요일 적용 예약으로 저장하고, 대기 중 예약을 보여 주고 취소할 수 있게 한다. 이미 예약된 재측정 교체의 취소 판단은 004, 재선택 안내 화면은 003 스토리 3이 맡는다(FR-022)
 
 **Independent Test**: 고정 clock 2026-10-21(수)에서 축을 바꾸면 `effectiveOn=2026-10-26` 예약이 생기고 stage 축은 유지되며, stage 없는 계정은 즉시 바뀐다(quickstart US5 5-1~5-10)
 
 ### Tests for User Story 5
 
-- [ ] T069 [P] [US5] `GoalChangePlanner` 테스트를 쓴다: `StageState` 없으면 `ImmediatePatch`, 있으면 축은 `AXIS`+`GOAL` 같은 `effectiveOn`, 목표 값만이면 `GOAL`, RECORD 목표 기록을 비우면 목표 거리만 담은 `GOAL` 예약, 주간 빈도는 `WEEKLY_FREQUENCY`, 대기 예약 재변경 시 이전 취소, 현재 값으로 되돌리면 취소만, 월요일 변경은 다음 월요일, 시간대 경계 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalChangePlannerTest.kt)
-- [ ] T070 [P] [US5] Room in-memory 테스트를 쓴다: `GoalSettingsRepositoryImpl.apply`가 `patch`·`reserveChange`·`cancelChange`와 체중 입력이 있을 때의 `addManual(input, GOAL_CHANGE)`를 한 트랜잭션으로 처리하는지, 끝낸 달리기·XP 데이터를 건드리지 않는지 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImplTest.kt)
-- [ ] T071 [P] [US5] `RecordGoalSuggestion` 테스트를 쓴다: 마지막 유효 측정의 `estimatedTargetTimeMs`가 있고 측정 목표 거리가 입력 목표 거리와 같을 때만 추천, 측정 없음·거리 다름·값 null이면 추천 없음(spec Edge Case, research R9) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/RecordGoalSuggestionTest.kt)
-- [ ] T072 [P] [US5] 서버 테스트를 쓴다: stage 있는 계정의 `PATCH /me/profile {axis}`는 422 `RESERVATION_REQUIRED`, `POST /me/foundation:sync`의 범위 밖 목표 변경 예약은 422 `GoalValidationCode` (server/src/test/java/com/learnrun/onboarding/GoalChangeReservationPolicyTest.java)
-- [ ] T073 [P] [US5] 설정 화면 Compose UI test를 쓴다: 현재 값과 "목표를 바꾸면 다음 주 월요일부터 적용돼요" 안내, 대기 예약·적용일 표시, 예약 취소, stage 없을 때 즉시 반영, WEIGHT로 바꿀 때 체중 입력 먼저, RECORD 목표 기록을 비우면 예상 기록 추천 표시 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreenTest.kt)
+- [x] T069 [P] [US5] `GoalChangePlanner` 테스트를 쓴다: `StageState` 없으면 `ImmediatePatch`, 있으면 축은 `AXIS`+`GOAL` 같은 `effectiveOn`, 목표 값만이면 `GOAL`, RECORD 목표 기록을 비우면 목표 거리만 담은 `GOAL` 예약, 주간 빈도는 `WEEKLY_FREQUENCY`, 대기 예약 재변경 시 이전 취소, 현재 값으로 되돌리면 취소만, 월요일 변경은 다음 월요일, 시간대 경계 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalChangePlannerTest.kt)
+- [x] T070 [P] [US5] Room in-memory 테스트를 쓴다: `GoalSettingsRepositoryImpl.apply`가 `patch`·`reserveChange`·`cancelChange`와 체중 입력이 있을 때의 `addManual(input, GOAL_CHANGE)`를 한 트랜잭션으로 처리하는지, 끝낸 달리기·XP 데이터를 건드리지 않는지. 체중 입력 경로는 진입 조건대로 T079에서 더하고, 스테이지 전 즉시 적용 테스트는 001 T153 전까지 `@Ignore`로 둔다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImplTest.kt)
+- [x] T071 [P] [US5] `RecordGoalSuggestion` 테스트를 쓴다: 마지막 유효 측정의 `estimatedTargetTimeMs`가 있고 측정 목표 거리가 입력 목표 거리와 같을 때만 추천, 측정 없음·거리 다름·값 null이면 추천 없음(spec Edge Case, research R9) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/RecordGoalSuggestionTest.kt)
+- [x] T072 [P] [US5] 서버 테스트를 쓴다: stage 있는 계정의 `PATCH /me/profile {axis}`는 422 `RESERVATION_REQUIRED`, `POST /me/foundation:sync`의 범위 밖 목표 변경 예약은 422 `GoalValidationCode`. 예약 범위 검사는 T094 `GoalChangeRangeValidationTest`가 이미 보므로 여기서는 스테이지 있는 계정의 직접 PATCH 거절만 쓴다 (server/src/test/java/com/learnrun/onboarding/GoalChangeReservationPolicyTest.java)
+- [x] T073 [P] [US5] 설정 화면 Compose UI test를 쓴다: 현재 값과 "목표를 바꾸면 다음 주 월요일부터 적용돼요" 안내, 대기 예약·적용일 표시, 예약 취소, stage 없을 때 즉시 반영, WEIGHT로 바꿀 때 체중 입력 먼저, RECORD 목표 기록을 비우면 예상 기록 추천 표시 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreenTest.kt)
 
 ### Implementation for User Story 5
 
-- [ ] T074 [US5] `GoalEdit`·`GoalChangePlan` 모델과 `GoalChangePlanner`를 구현한다. `Clock`·`ZoneId`를 주입받아 다음 주 월요일을 계산한다(research R5~R7) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalChangePlanner.kt)
-- [ ] T075 [US5] `GoalSettingsRepository` port와 `core/data` 구현·Hilt 바인딩을 만든다. 계획을 001 `ProfileRepository`에 적용하고 체중 입력이 있으면 011 `addManual(input, GOAL_CHANGE)`를 같은 Room 트랜잭션에서 호출한다. 예약 취소는 `cancelChange`로 한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalSettingsRepository.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingDataModule.kt)
-- [ ] T076 [P] [US5] `RecordGoalSuggestion`을 구현한다. 입력은 마지막 유효 `MeasurementResult`와 목표 거리이고, 001 계약 1.1.0 `estimatedTargetTimeMs`를 그대로 쓰며 예상 기록을 다시 계산하지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/RecordGoalSuggestion.kt)
-- [ ] T077 [US5] `GoalSettingsViewModel`을 만든다. 현재 프로필·`StageState`·대기 예약·마지막 유효 측정을 관찰하고, `GoalInputValidator` 검사 후 `GoalSettingsRepository.apply`, 예약 취소를 처리한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsViewModel.kt)
-- [ ] T078 [US5] `GoalSettingsScreen`에 편집(축·목표 값·주간 빈도), 월요일 적용 안내, 대기 예약과 적용일, 취소 버튼을 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
+- [x] T074 [US5] `GoalEdit`·`GoalChangePlan` 모델과 `GoalChangePlanner`를 구현한다. `Clock`·`ZoneId`를 주입받아 다음 주 월요일을 계산한다(research R5~R7). 스테이지가 있을 때 목표 값을 비운 축 변경·목표 비우기는 `Rejected`로 막고, 축 예약과 새 축 GOAL 예약은 함께 취소한다(research R6 제약) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalChangePlanner.kt)
+- [x] T075 [US5] `GoalSettingsRepository` port와 `core/data` 구현·Hilt 바인딩을 만든다. 계획을 001 `ProfileRepository`에 적용하고 체중 입력이 있으면 011 `addManual(input, GOAL_CHANGE)`를 같은 Room 트랜잭션에서 호출한다. 예약 취소는 `cancelChange`로 한다. 설정 화면이 볼 현재 프로필·`StageState`·대기 예약·마지막 유효 측정을 `observe()`로 함께 준다. 체중 입력 인자는 T079에서 더한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalSettingsRepository.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingDataModule.kt)
+- [x] T076 [P] [US5] `RecordGoalSuggestion`을 구현한다. 입력은 마지막 유효 `MeasurementResult`와 목표 거리이고, 001 계약 1.1.0 `estimatedTargetTimeMs`를 그대로 쓰며 예상 기록을 다시 계산하지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/RecordGoalSuggestion.kt)
+- [x] T077 [US5] `GoalSettingsViewModel`을 만든다. 현재 프로필·`StageState`·대기 예약·마지막 유효 측정을 관찰하고, `GoalInputValidator` 검사 후 `GoalSettingsRepository.apply`, 예약 취소를 처리한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsViewModel.kt)
+- [x] T078 [US5] `GoalSettingsScreen`에 편집(축·목표 값·주간 빈도), 월요일 적용 안내, 대기 예약과 적용일, 취소 버튼을 더한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
 - [ ] T079 [US5] 설정에서 WEIGHT로 바꿀 때 현재 체중이 없으면 스토리 4의 `WeightGoalSection`으로 체중을 먼저 받고 `GoalSettingsRepository.apply`에 함께 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
-- [ ] T080 [US5] 설정에서 RECORD 목표 기록을 비우면 `RecordGoalSuggestion` 결과를 목표 기록 자리에 추천값으로 보여 주고, 사용자가 고를 때만 입력에 넣는다. 스테이지 전 즉시 적용과 예약 경로 모두 같다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
-- [ ] T081 [US5] 서버 `GoalInputPolicy`를 001 `foundation:sync`의 목표 변경 예약 저장 전에 호출한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
+- [x] T080 [US5] 설정에서 RECORD 목표 기록을 비우면 `RecordGoalSuggestion` 결과를 목표 기록 자리에 추천값으로 보여 주고, 사용자가 고를 때만 입력에 넣는다. 스테이지 전 즉시 적용과 예약 경로 모두 같다. `GoalSettingsUiState.recordSuggestionMs`(T077)와 `GoalEditor`의 추천 칩(T078)으로 구현했다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreen.kt)
+- [x] T081 [US5] 서버 `GoalInputPolicy`를 001 `foundation:sync`의 목표 변경 예약 저장 전에 호출한다. T094 `GoalChangeRangePolicy`(`FoundationSyncHook`)가 이미 하므로 새 코드는 없다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
+- [ ] T095 [P] [US5] `GoalChangePlannerTest`를 FR-018 개정(2026-10-21)에 맞춘다: 스테이지가 있어도 축·목표 값·목표 거리는 즉시 patch, 주간 빈도만 `WEEKLY_FREQUENCY` 예약, 대기 `AXIS`·`GOAL` 예약은 함께 취소, 한 번 저장에 patch와 주간 빈도 예약이 같이 담김, 목표 값 비우기는 patch(`goal=null`)로 허용 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalChangePlannerTest.kt)
+- [ ] T096 [US5] `GoalChangePlan`·`GoalChangePlanner`를 고친다: patch·취소·주간 빈도 예약을 한 계획에 담고, `Rejected`와 `cancelGroup`(축·목표 예약 묶음)은 개정 전 대기 예약 정리용으로만 남기거나 지운다(research R5·R6) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalChangePlanner.kt)
+- [ ] T097 [US5] `GoalSettingsRepositoryImpl.apply`가 patch·취소·예약을 한 Room 트랜잭션으로 적용하게 고치고 Room 테스트를 맞춘다. 001 T153 전에는 스테이지 있는 계정의 축·목표 patch가 로컬 422라 해당 테스트는 `@Ignore`로 둔다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImpl.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/GoalSettingsRepositoryImplTest.kt)
+- [ ] T098 [US5] 설정 화면·ViewModel을 고친다: 축·목표 예약 표시와 묶음 취소를 빼고 주간 빈도 예약만 보여 주며, 스테이지가 있으면 "주간 빈도는 다음 주 월요일부터 적용돼요"(AS1)를 보여 준다. 저장 결과 안내도 바로 적용·주간 빈도 예약을 나눠 보여 준다. UI 테스트를 맞춘다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/settings/, android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/settings/GoalSettingsScreenTest.kt)
+- [ ] T099 [US5] 서버 `GoalChangeReservationPolicyTest`를 001 T153·T156 반영 뒤 기준으로 고친다: 스테이지 있는 계정의 `PATCH /me/profile {axis, goal}`은 범위 안이면 200·범위 밖이면 422 `GoalValidationCode`, `{weeklyFrequency}`는 422 `RESERVATION_REQUIRED` (server/src/test/java/com/learnrun/onboarding/GoalChangeReservationPolicyTest.java)
 
-**Checkpoint**: 목표·주간 빈도 변경이 즉시 적용/예약으로 갈리고 예약을 취소할 수 있다
+**Checkpoint**: 축·목표 값은 바로 바뀌고, 주간 빈도는 스테이지가 있으면 다음 주 월요일 예약으로 저장되며 예약을 취소할 수 있다(T095~T099는 001 T153·T156 뒤 완료)
 
 ---
 
@@ -203,12 +215,12 @@ Epic: S15P31E104-111
 
 **Purpose**: Story를 가로지르는 이어 가기·offline·복원 검증, 실제 011·012·013 연동, 지표 확인
 
-- [ ] T082 [P] 온보딩 도중 강제 종료 후 재실행 시 마지막 저장 단계의 다음 화면에서 이어 가는 Compose UI test를 쓴다(SC-006, quickstart 6-1) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/OnboardingResumeTest.kt)
+- [x] T082 [P] 온보딩 도중 강제 종료 후 재실행 시 마지막 저장 단계의 다음 화면에서 이어 가는 Compose UI test를 쓴다(SC-006, quickstart 6-1) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/OnboardingResumeTest.kt)
 - [ ] T083 [P] 비행기 모드로 전체 온보딩 후 네트워크 복구 시 `GET /me/profile`·`GET /me/onboarding` 값이 Room과 같은지, 재설치 후 온보딩이 다시 뜨지 않는지 검증한다(quickstart 6-3·6-4) (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingOfflineSyncTest.kt)
-- [ ] T084 [P] 클라이언트·서버 `goalInputCases` 결과가 같은지 한 번에 확인하는 Gradle 검증을 묶는다(SC-004) (server/src/test/java/com/learnrun/onboarding/GoalInputParityTest.java)
+- [x] T084 [P] 클라이언트·서버 `goalInputCases` 결과가 같은지 한 번에 확인하는 Gradle 검증을 묶는다(SC-004). 공용 표에 `codes`를 두고 앱·서버 상수·계약 enum과 같은지, 표본에서 모두 쓰이는지 보며, 한 번에 돌리는 명령은 quickstart 1절에 적는다 (server/src/test/java/com/learnrun/onboarding/GoalInputParityTest.java)
 - [ ] T085 011·013 구현이 들어오면 fake 대신 실제 `WeightRecordRepository`·`HealthWeightReader`를 Hilt에 연결하고, 012 구현이 들어오면 `LearnRunNavHost.kt`의 자리 표시를 실제 `RunReminderPrompt`로 바꾼다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingDataModule.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T086 실제 011·012 구현으로 통합 테스트를 쓴다: 온보딩 체중 저장 뒤 프로필 `currentWeightKg`가 011 repository로 바뀜, 알림 단계에서 "매일 19:00" 켜기는 `NotificationSettingsRepository.save` 한 번, 건너뛰기는 저장 없음(quickstart 3-4·3-5·4-1) (android/app/src/androidTest/kotlin/com/learnrun/app/onboarding/OnboardingExternalIntegrationTest.kt)
-- [ ] T087 [P] SC-001·SC-003 집계 SQL을 서버 테스트 데이터로 실행해 확인한다 (server/src/test/java/com/learnrun/onboarding/OnboardingMetricsQueryTest.java)
+- [x] T087 [P] SC-001·SC-003 집계 SQL을 서버 테스트 데이터로 실행해 확인한다. SC-001 분모를 완료한 사용자에서 온보딩에 들어온 사용자 전체로 고친다(quickstart 3절) (server/src/test/java/com/learnrun/onboarding/OnboardingMetricsQueryTest.java)
 - [ ] T088 체중·경고 화면 문구를 검토해 식단·칼로리 질문과 의료·영양 진단 표현이 없는지 확인하고 문자열 리소스를 정리한다(FR-013) (android/feature/onboarding/src/main/res/values/strings.xml)
 - [ ] T089 quickstart.md의 자동 테스트와 시나리오 표를 `fakeDebug`·`serverDebug`에서 돌리고 결과(통과·실패·보류 사유)를 기록한다 (specs/002-onboarding-goals/verification.md)
 
@@ -232,9 +244,13 @@ Epic: S15P31E104-111
 - **011**: `WeightRecordRepository.addManual(input, ONBOARDING|GOAL_CHANGE)`. 011 T005 port가 들어오면 T091 fake를 만들고, 실제 구현(011 T018)이 들어오기 전까지 그 fake로 검증한다. 그 전에는 체중 저장 경로(T016의 WEIGHT 분기, US4 체중 저장)를 연결하지 않는다.
 - **012**: `RunReminderPrompt`·`NotificationSettingsRepository`. 012 구현 전까지 T052의 자리 표시와 T090 `FakeReminderPrompt`로 검증한다.
 - **013**: `HealthWeightReader`. 그 전까지 T008 fake로 검증한다.
-- **001 서버 Java 이식**: 001 tasks의 "002~014의 서버 task는 T151까지 끝난 뒤 시작한다"에 따라 002 서버 task(T003, T018~T021, T025, T031, T036, T043, T047 서버 쪽, T054 등 `server/` 경로 task)는 001 T151 완료 뒤 한다. 그 전에는 Android task만 진행한다.
+- **001 T152**: 001 `SyncCoordinator`에 다른 spec mutation을 등록할 지점이 없어 001 tasks에 T152(T053 변경)로 요청했다. 그 전까지 002는 001 코드를 고치지 않고, 온보딩 진행 상태는 Room에만 저장한다(T092에서 전송을 붙인다).
+- **001 T156 (출시 조건)**: 001 `ProfileService`에 002 `GoalInputPolicy`를 연결하는 일은 001 소유 파일이라 001 tasks에 T156(T092 변경, S15P31E104-164)으로 요청했다. 그 전에는 서버가 `PATCH /me/profile`의 목표 범위를 검사하지 않아, 주간 빈도를 저장하기 전 온보딩 구간에서 앱을 거치지 않은 범위 밖 값(예: `goal.durationMs=1`)이 저장된다(앱은 `GoalInputValidator`로 검사한다). 온보딩 뒤 목표를 바꾸는 목표 변경 예약(`POST /me/foundation:sync`)은 T094가 001 `FoundationSyncHook`으로 막는다. FR-007의 서버 거절 요구를 채우려면 001 T156과 002 T093이 끝나기 전에는 002 온보딩을 출시하지 않는다.
+- **001 T153 (출시 조건)**: 001은 프로필에 `weeklyFrequency`가 있으면 축·목표·목표 거리·주간 빈도 직접 PATCH를 422 `RESERVATION_REQUIRED`로 막는다. 002 순서상 주간 빈도가 목표보다 먼저 저장되므로, 주간 빈도 저장 뒤 목표로 돌아가 다시 저장하면 로컬은 새 목표, 서버는 이전 목표로 어긋나고 거절된 outbox 행이 CONFLICT로 남는다(재현 확인). 잠금 기준을 `stage_states` 존재로 바꾸는 001 T153이 머지되기 전에는 002 온보딩을 출시하지 않는다. 같은 이유로 설정에서 첫 측정 전 목표·주간 빈도를 바로 바꾸는 경로(US5 AS5, `GoalChangePlan.ImmediatePatch`)도 지금은 로컬에서 422 `RESERVATION_REQUIRED`로 막히며, T070의 해당 테스트는 T153 전까지 `@Ignore`다.
+- **001 T154·T157 (출시 조건)**: 온보딩 graph 등록·알림 slot·완료 뒤 이동(T052·T055)은 001 T154, 미완료 사용자의 stage 홈·측정·달리기 진입 차단(T056, FR-024)은 001 T157로 넘겼다(S15P31E104-133). 002 쪽 `onboardingGraph`·`observeCompleted()`는 끝났지만, 둘이 머지되기 전에는 앱에서 온보딩에 들어갈 수 없고 FR-024도 채워지지 않으므로 002 온보딩을 출시하지 않는다.
+- **FR-018 개정(2026-10-21)**: 축·목표 값을 사다리 유무와 관계없이 바로 적용하도록 바꿨다. 001은 T153(직접 PATCH 잠금을 주간 빈도로 좁힘)·T156(PATCH 목표 범위 검사), 004는 T092(주 중간 축·목표 변경 때 사다리·이번 주 배치 처리 결정과 반영)로 요청했다. 003은 선택 전 변경을 이미 프로필 변경으로 감지하고(003 T040) 재측정 교체 예약 취소 판단은 004 `LadderReplacementRule`이 하므로 따로 요청하지 않았다. 002 T095~T099는 001 T153 뒤에 완료한다.
 - **003**: T076·T080의 예상 기록 추천은 003이 저장한 `estimatedTargetTimeMs`가 필요하다. 없으면 추천하지 않는다. 재측정 교체 예약이 목표 변경으로 취소된 뒤의 재선택 안내(FR-022)는 003 스토리 3이 맡는다.
-- **004·005·001 권한 흐름**: T055·T056은 대상 destination이 없으면 자리 표시 route로 연결하고, 해당 spec 구현 때 실제 화면으로 바꾼다.
+- **004·005·001 권한 흐름**: T052·T055의 앱 연결은 001 T154, T056의 진입 차단은 001 T157이 한다. 대상 destination이 없으면 자리 표시 route로 연결하고, 해당 spec 구현 때 실제 화면으로 바꾼다.
 
 ### Within Each User Story
 

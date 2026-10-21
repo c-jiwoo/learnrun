@@ -72,7 +72,8 @@ class RunRepositoryImpl
 
         override suspend fun start(request: StartRequest): DomainResult<RunId> {
             val snapshot = request.startSnapshot ?: return validationFailure(ValidationCodes.REQUIRED, "startSnapshot")
-            val goalSnapshot = request.goalSnapshot ?: return validationFailure(ValidationCodes.REQUIRED, "goalSnapshot")
+            val goalSnapshot =
+                snapshot.preparedGoalSnapshot ?: request.goalSnapshot ?: return validationFailure(ValidationCodes.REQUIRED, "goalSnapshot")
             // 이 기기에서 지금 시작하는 run은 호출한 쪽 값 대신 지금 유효한 동의를 복사한다(T124). 이후 철회·재동의로 바뀌지 않는다.
             // 이미 시작한 run(startedAt 지정: 워치 전달·표본 주입)은 시작 당시 값을 넘겨받으므로 그대로 둔다.
             val consent =
@@ -97,6 +98,7 @@ class RunRepositoryImpl
                                 runId = id,
                                 aiConsentId = consent.aiConsentId,
                                 trainingConsentId = consent.trainingConsentId,
+                                preparedGoalSnapshot = null,
                             ),
                         phonePosition = request.phonePosition,
                         checkIn = request.checkIn?.toCheckIn(id),
@@ -324,6 +326,7 @@ private fun Tracking.merge(patch: TrackingPatch): Tracking =
         goalCompletedAt = goalCompletedAt ?: patch.goalCompletedAt,
         cadenceValid = patch.cadenceValid ?: cadenceValid,
         trackingRuleVersion = patch.trackingRuleVersion ?: trackingRuleVersion,
+        intervalSummary = patch.intervalSummary ?: intervalSummary,
     )
 
 private fun <T, K> upsert(

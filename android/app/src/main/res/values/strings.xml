@@ -10,12 +10,15 @@
 
     <!-- 스테이지 홈 (004). 첫 유효 측정 전에는 잠긴 화면을 보여 준다(003 FR-016). -->
     <string name="stage_locked_title">스테이지가 아직 잠겨 있어요</string>
-    <string name="stage_locked_message">실력 재기를 한 번 마치면 내게 맞는 스테이지가 열려요.</string>
     <string name="stage_home_title">스테이지</string>
 
     <string name="records_home_title">나의 기록</string>
     <string name="friends_home_title">친구</string>
     <string name="run_start_title">달리기 시작</string>
+    <string name="first_assessment_start_title">첫 측정 준비</string>
+    <string name="reassessment_start_title">재측정 준비</string>
+    <string name="run_title">달리기</string>
+    <string name="run_result_title">달리기 결과</string>
     <!-- 002 온보딩 첫 화면 자리 -->
     <string name="onboarding_placeholder_title">온보딩</string>
     <string name="destination_placeholder_message">아직 준비 중인 화면이에요.</string>

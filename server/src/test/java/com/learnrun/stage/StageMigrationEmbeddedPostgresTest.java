@@ -1,0 +1,321 @@
+package com.learnrun.stage;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.learnrun.support.EmbeddedPostgresSupport;
+import java.util.List;
+import java.util.UUID;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+class StageMigrationEmbeddedPostgresTest {
+  @Test
+  void migratesFreshDatabaseAndUpgradesV21WithoutLosingUser() {
+    DataSource fresh = EmbeddedPostgresSupport.newDatabase();
+    var result = EmbeddedPostgresSupport.flyway(fresh).migrate();
+    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("22")));
+    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("23")));
+    assertStageTables(new JdbcTemplate(fresh));
+
+    DataSource upgrade = EmbeddedPostgresSupport.newDatabase();
+    EmbeddedPostgresSupport.flyway(upgrade, "21").migrate();
+    JdbcTemplate jdbc = new JdbcTemplate(upgrade);
+    UUID owner = insertUser(jdbc);
+
+    var upgraded = EmbeddedPostgresSupport.flyway(upgrade).migrate();
+
+    assertEquals(List.of("22", "23"), upgraded.migrations.stream().map(it -> it.version).toList());
+    assertEquals(owner, jdbc.queryForObject("SELECT id FROM users", UUID.class));
+    assertStageTables(jdbc);
+    assertEquals(0, EmbeddedPostgresSupport.flyway(upgrade).migrate().migrationsExecuted);
+  }
+
+  @Test
+  void acceptsThreeAxesAndContinuingNumbersAndCascadesAccountDeletion() {
+    JdbcTemplate jdbc = new JdbcTemplate(EmbeddedPostgresSupport.migratedDatabase());
+    Basis basis = insertBasis(jdbc);
+    UUID first = insertLadder(jdbc, basis, "FIRST_ASSESSMENT", "DURATION", 1, 30);
+    UUID replacement = insertLadder(jdbc, basis, "REASSESSMENT", "DISTANCE", 31, 60);
+    UUID goalChange = insertLadder(jdbc, basis, "GOAL_CHANGE", "RECORD", 61, 61);
+    jdbc.update("UPDATE stage_ladders SET basis_run_id = NULL WHERE id = ?", first);
+    jdbc.update("UPDATE stage_ladders SET basis_measurement_id = NULL WHERE id = ?", goalChange);
+    insertGuide(jdbc, basis.owner());
+    UUID other = insertUser(jdbc);
+    insertGuide(jdbc, other);
+    UUID[] runs = {UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()};
+    jdbc.update(
+        "UPDATE weekly_run_guides SET recognized_run_ids = ?::uuid[] WHERE user_id = ?",
+        runs,
+        basis.owner());
+
+    assertEquals(
+        4,
+        jdbc.queryForObject(
+            "SELECT completed_runs FROM weekly_run_guides WHERE user_id = ?",
+            Integer.class,
+            basis.owner()));
+    assertEquals(
+        3,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM stage_ladders WHERE id IN (?, ?, ?)",
+            Integer.class,
+            first,
+            replacement,
+            goalChange));
+
+    jdbc.update("DELETE FROM users WHERE id = ?", basis.owner());
+
+    assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM stage_ladders", Integer.class));
+    assertEquals(
+        List.of(other), jdbc.queryForList("SELECT user_id FROM weekly_run_guides", UUID.class));
+  }
+
+  @Test
+  void enforcesLadderShapeBoundsAndOwnerReferences() {
+    JdbcTemplate jdbc = new JdbcTemplate(EmbeddedPostgresSupport.migratedDatabase());
+    Basis basis = insertBasis(jdbc);
+    Basis other = insertBasis(jdbc);
+    UUID ladder = insertLadder(jdbc, basis, "FIRST_ASSESSMENT", "DURATION", 1, 30);
+    for (String assignment :
+        List.of(
+            "axis = 'WEIGHT'",
+            "first_stage_number = 0",
+            "first_stage_number = 2",
+            "max_stage_number = 0",
+            "max_stage_number = 31",
+            "source = 'UNKNOWN'",
+            "ladder_reservation_id = NULL",
+            "goal_change_reservation_id = '" + basis.goalChange() + "'",
+            "basis_measurement_id = NULL",
+            "first_stage_goal = '{}'",
+            "first_stage_goal = '{\"axis\":\"DISTANCE\",\"distanceMeters\":3000}'",
+            "first_stage_goal = '{\"axis\":\"DURATION\",\"durationMs\":59999}'",
+            "first_stage_goal = '{\"axis\":\"DURATION\",\"durationMs\":7200001}'",
+            "first_stage_goal = '{\"axis\":\"DURATION\",\"durationMs\":null}'",
+            "first_stage_goal ="
+                + " '{\"axis\":\"DURATION\",\"durationMs\":1200000,\"distanceMeters\":3000}'",
+            "target_distance_meters = 5000",
+            "first_pace_range = '{}'",
+            "first_pace_range = '{\"fastSecPerKm\":360,\"slowSecPerKm\":null}'",
+            "first_pace_range = '{\"fastSecPerKm\":0,\"slowSecPerKm\":400}'",
+            "first_pace_range = '{\"fastSecPerKm\":401,\"slowSecPerKm\":400}'",
+            "rule_version = ''",
+            "revision = -1",
+            "user_id = '" + other.owner() + "'",
+            "ladder_reservation_id = '" + other.reservation() + "'",
+            "basis_run_id = '" + other.run() + "'",
+            "basis_measurement_id = '" + other.measurement() + "'")) {
+      rejectsUpdate(jdbc, "stage_ladders", assignment, "id", ladder);
+    }
+
+    UUID distance = insertLadder(jdbc, basis, "REASSESSMENT", "DISTANCE", 31, 60);
+    rejectsUpdate(jdbc, "stage_ladders", "max_stage_number = 61", "id", distance);
+    for (int meters : List.of(99, 42196)) {
+      rejectsUpdate(
+          jdbc,
+          "stage_ladders",
+          "first_stage_goal = '{\"axis\":\"DISTANCE\",\"distanceMeters\":" + meters + "}'",
+          "id",
+          distance);
+    }
+    UUID record = insertLadder(jdbc, basis, "GOAL_CHANGE", "RECORD", 61, 61);
+    for (String assignment :
+        List.of(
+            "target_distance_meters = NULL",
+            "target_distance_meters = 3000",
+            "first_stage_goal ="
+                + " '{\"axis\":\"RECORD\",\"distanceMeters\":5000,\"targetTimeMs\":999}'",
+            "goal_change_reservation_id = NULL",
+            "basis_run_id = NULL",
+            "goal_change_reservation_id = '" + other.goalChange() + "'")) {
+      rejectsUpdate(jdbc, "stage_ladders", assignment, "id", record);
+    }
+    for (long duration : List.of(60000L, 7200000L)) {
+      jdbc.update(
+          "UPDATE stage_ladders SET first_stage_goal = ?::jsonb WHERE id = ?",
+          "{\"axis\":\"DURATION\",\"durationMs\":" + duration + "}",
+          ladder);
+    }
+    for (int meters : List.of(100, 42195)) {
+      jdbc.update(
+          "UPDATE stage_ladders SET first_stage_goal = ?::jsonb WHERE id = ?",
+          "{\"axis\":\"DISTANCE\",\"distanceMeters\":" + meters + "}",
+          distance);
+    }
+    jdbc.update(
+        """
+        UPDATE stage_ladders SET first_stage_goal =
+            '{"axis":"RECORD","distanceMeters":5000,"targetTimeMs":1000}',
+            first_pace_range = '{"fastSecPerKm":1,"slowSecPerKm":1}' WHERE id = ?
+        """,
+        record);
+  }
+
+  @Test
+  void enforcesWeeklyGuideKeyArrayAndCountInvariants() {
+    JdbcTemplate jdbc = new JdbcTemplate(EmbeddedPostgresSupport.migratedDatabase());
+    UUID owner = insertUser(jdbc);
+    insertGuide(jdbc, owner);
+    assertThrows(DataAccessException.class, () -> insertGuide(jdbc, owner));
+    UUID run = UUID.randomUUID();
+    for (String assignment :
+        List.of(
+            "week_start = DATE '2026-10-20'",
+            "weekly_frequency = 1",
+            "weekly_frequency = 6",
+            "axis = 'WEIGHT'",
+            "zone_id = ''",
+            "slot_kinds = ARRAY['MAINTENANCE']",
+            "slot_kinds = ARRAY['MAINTENANCE', 'UNKNOWN', 'CHALLENGE']",
+            "slot_kinds = ARRAY['MAINTENANCE', NULL, 'CHALLENGE']",
+            "slot_kinds = ARRAY[['MAINTENANCE', 'MAINTENANCE', 'CHALLENGE']]",
+            "recognized_run_ids = NULL",
+            "recognized_run_ids = ARRAY[NULL]::uuid[]",
+            "recognized_run_ids = ARRAY['" + run + "', '" + run + "']::uuid[]",
+            "recognized_run_ids = ARRAY[['" + run + "']]::uuid[]",
+            "completed_runs = 99",
+            "revision = -1")) {
+      rejectsUpdate(jdbc, "weekly_run_guides", assignment, "user_id", owner);
+    }
+    assertEquals(
+        0, jdbc.queryForObject("SELECT completed_runs FROM weekly_run_guides", Integer.class));
+    assertThrows(DataAccessException.class, () -> insertGuide(jdbc, UUID.randomUUID()));
+  }
+
+  private void assertStageTables(JdbcTemplate jdbc) {
+    assertEquals(
+        List.of("stage_ladders", "weekly_run_guides"),
+        jdbc.queryForList(
+            """
+            SELECT table_name FROM information_schema.tables
+            WHERE table_schema = 'public' AND table_name IN ('stage_ladders', 'weekly_run_guides')
+            ORDER BY table_name
+            """,
+            String.class));
+    assertEquals(
+        "_uuid",
+        jdbc.queryForObject(
+            """
+            SELECT udt_name FROM information_schema.columns
+            WHERE table_name = 'weekly_run_guides' AND column_name = 'recognized_run_ids'
+            """,
+            String.class));
+  }
+
+  private void rejectsUpdate(
+      JdbcTemplate jdbc, String table, String assignment, String key, UUID id) {
+    assertThrows(
+        DataAccessException.class,
+        () -> jdbc.update("UPDATE " + table + " SET " + assignment + " WHERE " + key + " = ?", id),
+        assignment);
+  }
+
+  private UUID insertUser(JdbcTemplate jdbc) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO users (id, provider, provider_subject, nickname, created_at, status,
+            age_verified_at, age_verified_on, account_hint)
+        VALUES (?, 'GOOGLE', ?, '러너', now(), 'ACTIVE', now(), CURRENT_DATE, '0123456789abcdef')
+        """,
+        id,
+        "stage-" + id);
+    return id;
+  }
+
+  private Basis insertBasis(JdbcTemplate jdbc) {
+    UUID owner = insertUser(jdbc);
+    UUID run = UUID.randomUUID();
+    UUID measurement = UUID.randomUUID();
+    UUID reservation = UUID.randomUUID();
+    UUID goalChange = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO runs (id, user_id, contract_version, kind, mode, started_at, zone_id,
+            local_date, belonging_week, start_snapshot, updated_at)
+        VALUES (?, ?, '1.1.0', 'ASSESSMENT', 'PHONE', now(), 'Asia/Seoul', DATE '2026-10-19',
+            DATE '2026-10-19', '{}', now())
+        """,
+        run,
+        owner);
+    jdbc.update(
+        """
+        INSERT INTO measurement_results (id, user_id, run_id, type, configuration, sustained_ms,
+            distance_meters, end_reason, perceived_exertion, valid, measured_at, axis, revision, updated_at)
+        VALUES (?, ?, ?, 'FIRST', 'COMFORTABLE', 1200000, 3000, 'USER', 3, true, now(), 'DURATION', 0, now())
+        """,
+        measurement,
+        owner,
+        run);
+    jdbc.update(
+        """
+        INSERT INTO ladder_reservations (id, user_id, measurement_id, axis, recommended_first_goal,
+            reason, recommended_pace, boundary, status, revision, updated_at)
+        VALUES (?, ?, ?, 'DURATION', '{"axis":"DURATION","durationMs":1200000}', '측정',
+            '{"fastSecPerKm":360,"slowSecPerKm":390}', 'INITIAL_SELECTION', 'AWAITING_SELECTION', 0, now())
+        """,
+        reservation,
+        owner,
+        measurement);
+    jdbc.update(
+        """
+        INSERT INTO goal_change_reservations (id, user_id, field, previous_value, new_value,
+            changed_at, effective_on, zone_id, status, revision, updated_at)
+        VALUES (?, ?, 'AXIS', '"DURATION"', '"RECORD"', now(), DATE '2026-10-26', 'Asia/Seoul', 'PENDING', 0, now())
+        """,
+        goalChange,
+        owner);
+    return new Basis(owner, run, measurement, reservation, goalChange);
+  }
+
+  private UUID insertLadder(
+      JdbcTemplate jdbc, Basis basis, String source, String axis, int first, int max) {
+    UUID id = UUID.randomUUID();
+    String goal =
+        switch (axis) {
+          case "DURATION" -> "{\"axis\":\"DURATION\",\"durationMs\":1200000}";
+          case "DISTANCE" -> "{\"axis\":\"DISTANCE\",\"distanceMeters\":3000}";
+          case "RECORD" -> "{\"axis\":\"RECORD\",\"distanceMeters\":5000,\"targetTimeMs\":1920000}";
+          default -> throw new IllegalArgumentException(axis);
+        };
+    jdbc.update(
+        """
+        INSERT INTO stage_ladders (id, user_id, axis, target_distance_meters, source,
+            ladder_reservation_id, goal_change_reservation_id, basis_run_id, basis_measurement_id,
+            first_stage_number, first_stage_goal, first_pace_range, max_stage_number, rule_version,
+            created_at, applied_at, revision, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb,
+            '{"fastSecPerKm":360,"slowSecPerKm":390}', ?, 'stage-1.0.0', now(), now(), 0, now())
+        """,
+        id,
+        basis.owner(),
+        axis,
+        axis.equals("RECORD") ? 5000.0 : null,
+        source,
+        source.equals("GOAL_CHANGE") ? null : basis.reservation(),
+        source.equals("GOAL_CHANGE") ? basis.goalChange() : null,
+        basis.run(),
+        basis.measurement(),
+        first,
+        goal,
+        max);
+    return id;
+  }
+
+  private void insertGuide(JdbcTemplate jdbc, UUID owner) {
+    jdbc.update(
+        """
+        INSERT INTO weekly_run_guides (user_id, week_start, zone_id, weekly_frequency, axis,
+            slot_kinds, created_at, revision, updated_at)
+        VALUES (?, DATE '2026-10-19', 'Asia/Seoul', 3, 'DURATION',
+            ARRAY['MAINTENANCE', 'MAINTENANCE', 'CHALLENGE'], now(), 0, now())
+        """,
+        owner);
+  }
+
+  private record Basis(UUID owner, UUID run, UUID measurement, UUID reservation, UUID goalChange) {}
+}

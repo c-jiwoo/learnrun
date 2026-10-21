@@ -1,0 +1,164 @@
+package com.learnrun.feature.onboarding.goal
+
+import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Experience
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.onboarding.OnboardingStepInput
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.onboarding.FakeGoalSettingsRepository
+import com.learnrun.core.fixtures.onboarding.FakeOnboardingRepository
+import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
+import com.learnrun.feature.onboarding.R
+import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
+import com.learnrun.feature.onboarding.settings.GoalSettingsTestTags
+import com.learnrun.feature.onboarding.settings.GoalSettingsViewModel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Duration
+import java.time.ZoneId
+
+// T037. quickstart US2 2-1~2-7. 체중 목표는 후속 설계 전까지 보이지 않는다.
+@RunWith(AndroidJUnit4::class)
+class GoalScreenTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val clock = FixedClock(OnboardingFixtures.STARTED_AT, ZoneId.of("Asia/Seoul"))
+    private val profiles = InMemoryProfileRepository(OnboardingFixtures.USER_ID, clock, SeededIdGenerator(1))
+    private val onboarding = FakeOnboardingRepository(profiles)
+    private var nextCount = 0
+
+    private fun string(
+        @StringRes id: Int,
+    ) = composeRule.activity.getString(id)
+
+    private fun setGoal(experience: Experience) {
+        runBlocking { profiles.patch(ProfilePatch(experience = Patch.Set(experience))) }
+        val viewModel = GoalViewModel(onboarding, profiles)
+        composeRule.setContent { LearnRunTheme { GoalRoute(viewModel, onNext = { nextCount++ }) } }
+    }
+
+    private fun tag(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo()
+
+    private fun savedGoal(): OnboardingStepInput.GoalAnswer = onboarding.saved.single() as OnboardingStepInput.GoalAnswer
+
+    @Test
+    fun recommendedAxisIsPreselectedByExperience() {
+        setGoal(Experience.CURRENT)
+
+        tag(GoalTestTags.axis(Axis.DISTANCE)).assertIsSelected()
+        composeRule.onNodeWithTag(GoalTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
+    }
+
+    @Test
+    fun newRunnerStartsWithDuration() {
+        setGoal(Experience.NEW)
+
+        tag(GoalTestTags.axis(Axis.DURATION)).assertIsSelected()
+    }
+
+    @Test
+    fun distancePresetIsSaved() {
+        setGoal(Experience.CURRENT)
+
+        tag(GoalTestTags.preset(5_000.0)).performClick()
+        tag(GoalTestTags.NEXT).performClick()
+        composeRule.waitUntil { nextCount == 1 }
+
+        val saved = savedGoal()
+        assertEquals(Axis.DISTANCE, saved.axis)
+        assertEquals(Patch.Set(Goal(Axis.DISTANCE, distanceMeters = 5_000.0)), saved.goal.goal)
+        assertEquals(Axis.DISTANCE, saved.recommendedAxis)
+    }
+
+    @Test
+    fun invalidValueShowsReasonAndIsNotSaved() {
+        setGoal(Experience.NEW)
+
+        tag(GoalTestTags.DURATION_INPUT).performTextInput("12")
+        tag(GoalTestTags.NEXT).performClick()
+
+        tag(GoalTestTags.ERROR).assertIsDisplayed().assertTextContains(string(R.string.onboarding_goal_error_duration_step))
+        assertEquals(0, nextCount)
+        assertEquals(emptyList<OnboardingStepInput>(), onboarding.saved)
+    }
+
+    @Test
+    fun emptyValueIsSaved() {
+        setGoal(Experience.NEW)
+
+        tag(GoalTestTags.NEXT).performClick()
+        composeRule.waitUntil { nextCount == 1 }
+
+        assertEquals(Patch.Set(null), savedGoal().goal.goal)
+    }
+
+    @Test
+    fun recordWithoutTargetTimeIsSaved() {
+        setGoal(Experience.PAST)
+
+        tag(GoalTestTags.axis(Axis.RECORD)).performClick()
+        tag(GoalTestTags.preset(10_000.0)).performClick()
+        tag(GoalTestTags.NEXT).performClick()
+        composeRule.waitUntil { nextCount == 1 }
+
+        val saved = savedGoal()
+        assertEquals(Axis.RECORD, saved.axis)
+        assertEquals(Patch.Set(10_000.0), saved.goal.targetDistanceMeters)
+        assertEquals(Patch.Set(Goal(Axis.RECORD, distanceMeters = 10_000.0, targetTimeMs = null)), saved.goal.goal)
+        assertEquals(Axis.DURATION, saved.recommendedAxis)
+    }
+
+    @Test
+    fun recordTimeIsSavedFromMinutesAndSeconds() {
+        setGoal(Experience.PAST)
+
+        tag(GoalTestTags.axis(Axis.RECORD)).performClick()
+        tag(GoalTestTags.preset(5_000.0)).performClick()
+        tag(GoalTestTags.RECORD_MINUTES).performTextInput("28")
+        tag(GoalTestTags.RECORD_SECONDS).performTextInput("30")
+        tag(GoalTestTags.NEXT).performClick()
+        composeRule.waitUntil { nextCount == 1 }
+
+        val expected = Duration.ofMinutes(28).plusSeconds(30).toMillis()
+        assertEquals(Patch.Set(Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = expected)), savedGoal().goal.goal)
+    }
+
+    @Test
+    fun settingsShowSavedGoal() {
+        runBlocking {
+            profiles.patch(
+                ProfilePatch(
+                    axis = Patch.Set(Axis.DURATION),
+                    goal = Patch.Set(Goal(Axis.DURATION, durationMs = Duration.ofMinutes(30).toMillis())),
+                    weeklyFrequency = Patch.Set(2),
+                ),
+            )
+        }
+        val viewModel = GoalSettingsViewModel(FakeGoalSettingsRepository(profiles), clock)
+        composeRule.setContent { LearnRunTheme { GoalSettingsRoute(viewModel) } }
+
+        tag(GoalSettingsTestTags.AXIS).assertTextContains(string(R.string.onboarding_goal_axis_duration))
+        tag(GoalSettingsTestTags.VALUE).assertTextContains("30", substring = true)
+        tag(GoalSettingsTestTags.WEEKLY_FREQUENCY).assertTextContains("2", substring = true)
+    }
+}

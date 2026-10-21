@@ -3,9 +3,13 @@ package com.learnrun.app.navigation
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -14,14 +18,22 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -35,10 +47,40 @@ import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
+import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.theme.LearnRunSpacing
+import com.learnrun.core.designsystem.theme.WhiteGlassTheme
+import com.learnrun.core.domain.assessment.AssessmentRepository
+import com.learnrun.core.domain.assessment.PendingAssessment
+import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.interval.IntervalView
+import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.core.domain.stage.model.StageSelection
+import com.learnrun.core.domain.stage.model.TodayRunPlan
+import com.learnrun.core.domain.stage.usecase.ResolveRunSelection
+import com.learnrun.core.domain.tracking.PolicyView
+import com.learnrun.feature.assessment.AssessmentNavigation
+import com.learnrun.feature.assessment.AssessmentRoutes
+import com.learnrun.feature.assessment.assessmentGraph
+import com.learnrun.feature.assessment.locked.StageLockedContent
+import com.learnrun.feature.assessment.reselect.ReselectionRoute
+import com.learnrun.feature.assessment.reselect.ReselectionViewModel
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
+import com.learnrun.feature.interval.run.IntervalRunPanel
+import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
+import com.learnrun.feature.stage.home.StageHomeScreen
+import com.learnrun.feature.stage.home.StageHomeViewModel
+import com.learnrun.feature.stage.selection.RunSelectionPanel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
 object LearnRunRoutes {
@@ -57,6 +99,25 @@ object LearnRunRoutes {
     const val PERMISSION = "permission"
     const val BATTERY_GUIDE = "battery-guide"
     const val RUN_START = "run-start"
+
+    // 005 UI가 들어오기 전 app에서 구분하는 출발 준비 자리. 실제 run을 시작하지 않는다.
+    const val STAGE_RUN_START = "run-start/stage"
+    const val FIRST_ASSESSMENT_START = "run-start/assessment/first"
+    const val REASSESSMENT_START = "run-start/assessment/reassessment"
+
+    fun assessmentStart(type: MeasurementType) =
+        when (type) {
+            MeasurementType.FIRST -> FIRST_ASSESSMENT_START
+            MeasurementType.REASSESSMENT -> REASSESSMENT_START
+        }
+
+    // 006 달리기 화면. 진행 중 달리기·이어 달리기 질문이 있으면 여기로 온다.
+    const val RUN = "run"
+
+    // 009 결과 화면 자리. 009가 이 route에 결과 화면을 붙인다.
+    const val RUN_RESULT = "run/result/{runId}"
+
+    fun runResult(runId: String) = "run/result/$runId"
 
     fun settingsItem(item: SettingsItem) = "$SETTINGS/${item.routeSegment}"
 }
@@ -81,21 +142,30 @@ object NavigationTestTags {
     const val BOTTOM_TAB = "bottom_tab_label"
     const val STAGE_LOCKED = "stage_locked"
     const val STAGE_HOME = "stage_home"
+    const val STAGE_RESELECT = "stage_reselect"
     const val RECORDS_HOME = "records_home"
+    const val RECORDS_REASSESS = "records_reassess"
     const val FRIENDS_HOME = "friends_home"
     const val PLACEHOLDER = "destination_placeholder"
 
     fun tab(destination: TopLevelDestination) = "bottom_tab_${destination.name}"
 }
 
-// hasValidMeasurement: 첫 유효 측정 여부(003 FR-016). 지금은 호출하는 쪽이 넘기고, 004 StageRepository가 생기면 거기서 받는다.
+// todayRunPlanReader: app 경계에서 주입한 core/domain port. production은 Room reader를 넘긴다.
+// hasValidMeasurement는 기존 호출 호환용이다. reader 없이 true만 주어도 READY 상태를 만들지는 않는다.
 // signedIn이 false면 가입·로그인 화면에서 시작하고, 로그인 중에 세션이 사라지면(로그아웃·삭제·refresh 거절) 그 화면으로 돌아간다.
 // 가입·계정 화면은 Hilt 그래프가 필요해 MainActivity가 signupScreen·accountScreen으로 넘긴다.
 // permissionStateProvider: Hilt 그래프의 port. 없으면(화면 뼈대 테스트) 권한 화면 대신 자리 표시 화면을 그린다.
 // consentSettings: 설정 "개인정보·동의" 화면(US5). Hilt 없이 그리는 테스트는 넘기지 않아 자리 표시 화면이 된다.
+// assessment: 003 측정 결과·제안 저장소. 없으면(화면 뼈대 테스트) 측정 화면 대신 자리 표시 화면을 그린다.
+// stages: 001 스테이지 저장소. 003 재선택 안내가 사다리 예약을 읽는다.
+// runScreen: 006 달리기 화면. 끝나면 runId로 009 결과 화면에 간다. 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
+// runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
+// openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
+// voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
 @Composable
 fun LearnRunNavHost(
-    hasValidMeasurement: Boolean,
+    hasValidMeasurement: Boolean = false,
     modifier: Modifier = Modifier,
     permissionStateProvider: PermissionStateProvider? = null,
     featureFlags: AppFeatureFlags = AppFeatureFlags(),
@@ -104,7 +174,22 @@ fun LearnRunNavHost(
     signupScreen: @Composable (onFinished: (newAccount: Boolean) -> Unit) -> Unit = {},
     accountScreen: (@Composable (SettingsItem) -> Unit)? = null,
     consentSettings: (@Composable () -> Unit)? = null,
+    assessment: AssessmentRepository? = null,
+    stages: StageRepository? = null,
+    runScreen: (@Composable (onFinished: (runId: String) -> Unit) -> Unit)? = null,
+    voiceGuideSettings: (@Composable () -> Unit)? = null,
+    runRequested: Boolean = false,
+    openRunSignal: Int = 0,
+    todayRunPlanReader: TodayRunPlanReader? = null,
 ) {
+    val stageViewModel: StageHomeViewModel? = todayRunPlanReader?.let { reader -> viewModel { StageHomeViewModel(reader) } }
+    val planFlow =
+        stageViewModel?.plan ?: remember(hasValidMeasurement) {
+            MutableStateFlow<TodayRunPlan?>(
+                if (hasValidMeasurement) null else TodayRunPlan(0L, StageReadiness.NEEDS_FIRST_ASSESSMENT),
+            )
+        }
+    val todayPlan by planFlow.collectAsStateWithLifecycle()
     val tabs = visibleTopLevelDestinations(featureFlags)
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
     val startDestination = remember { if (signedIn) LearnRunRoutes.STAGE else LearnRunRoutes.SIGNUP }
@@ -116,7 +201,12 @@ fun LearnRunNavHost(
             ?.route
     Scaffold(
         modifier = modifier,
-        bottomBar = { if (currentRoute != LearnRunRoutes.SIGNUP) LearnRunBottomBar(tabs = tabs, navController = navController) },
+        // 달리는 중에는 하단 탭으로 화면을 벗어나지 않게 탭을 숨긴다.
+        bottomBar = {
+            if (currentRoute != LearnRunRoutes.SIGNUP && currentRoute != LearnRunRoutes.RUN) {
+                LearnRunBottomBar(tabs = tabs, navController = navController)
+            }
+        },
     ) { innerPadding ->
         NavHost(
             navController = navController,
@@ -136,19 +226,64 @@ fun LearnRunNavHost(
                 DestinationPlaceholder(title = stringResource(R.string.onboarding_placeholder_title))
             }
             composable(LearnRunRoutes.STAGE) {
-                if (hasValidMeasurement) {
-                    DestinationPlaceholder(title = stringResource(R.string.stage_home_title), tag = NavigationTestTags.STAGE_HOME)
+                val plan = todayPlan
+                if (plan == null) {
+                    StagePlanLoading()
                 } else {
-                    LockedStageHome()
+                    val reservationsFlow = remember(stages) { stages?.observeReservations() ?: flowOf(emptyList()) }
+                    val reservations by reservationsFlow.collectAsState(initial = emptyList())
+                    // T074 전에는 reader가 이 플래그를 채우지 않는다. 기존 003 예약 어댑터를 화면 값에만 합친다.
+                    val displayPlan =
+                        plan.copy(
+                            reselectionRequired = plan.reselectionRequired || ReselectionViewModel.reselectionRequired(reservations),
+                        )
+                    StageHomeScreen(
+                        plan = displayPlan,
+                        lockedContent = {
+                            AssessmentLockedSlot(
+                                assessment = assessment,
+                                onStart = { navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) },
+                                onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
+                            )
+                        },
+                        onStartRun = { navController.navigate(LearnRunRoutes.STAGE_RUN_START) },
+                        modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
+                        reselectionContent = {
+                            if (assessment != null && stages != null) {
+                                ReselectionRoute(
+                                    viewModel = viewModel { ReselectionViewModel(assessment, stages) },
+                                    onProposal = { navController.navigate(AssessmentRoutes.recommend(it)) },
+                                    modifier = Modifier.testTag(NavigationTestTags.STAGE_RESELECT),
+                                )
+                            }
+                        },
+                    )
                 }
             }
             composable(LearnRunRoutes.RECORDS) {
-                DestinationPlaceholder(title = stringResource(R.string.records_home_title), tag = NavigationTestTags.RECORDS_HOME)
+                // 011이 나의 기록 화면을 붙이면 "실력 재기"는 011 화면에서 AssessmentRoutes.REASSESS로 보낸다(003 FR-018).
+                Column(modifier = Modifier.fillMaxSize()) {
+                    DestinationPlaceholder(
+                        title = stringResource(R.string.records_home_title),
+                        tag = NavigationTestTags.RECORDS_HOME,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LearnRunTextButton(
+                        text = stringResource(R.string.settings_item_measurement),
+                        onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
+                        modifier = Modifier.padding(24.dp).testTag(NavigationTestTags.RECORDS_REASSESS),
+                    )
+                }
             }
             composable(LearnRunRoutes.SETTINGS) {
                 SettingsScreen(
                     featureFlags = featureFlags,
-                    onItemClick = { item -> navController.navigate(LearnRunRoutes.settingsItem(item)) },
+                    onItemClick = { item ->
+                        // "목표·달리기"의 "실력 재기"는 003 재측정 진입으로 간다(FR-018).
+                        navController.navigate(
+                            if (item == SettingsItem.MEASUREMENT) AssessmentRoutes.REASSESS else LearnRunRoutes.settingsItem(item),
+                        )
+                    },
                 )
             }
             if (featureFlags.friendsEnabled) {
@@ -175,7 +310,7 @@ fun LearnRunNavHost(
                     BatteryGuideRoute(
                         provider = permissionStateProvider,
                         onFinished = {
-                            navController.navigate(LearnRunRoutes.RUN_START) {
+                            navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) {
                                 popUpTo(LearnRunRoutes.BATTERY_GUIDE) { inclusive = true }
                             }
                         },
@@ -184,10 +319,88 @@ fun LearnRunNavHost(
                     DestinationPlaceholder(title = stringResource(R.string.settings_item_battery))
                 }
             }
-            // 005가 측정 모드 시작 화면(첫 측정 안내 카드)을 만든다.
+            // 기존 호출의 run-start는 첫 측정 준비로 이어 준다.
             composable(LearnRunRoutes.RUN_START) {
-                DestinationPlaceholder(title = stringResource(R.string.run_start_title))
+                LaunchedEffect(Unit) {
+                    navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) {
+                        popUpTo(LearnRunRoutes.RUN_START) { inclusive = true }
+                    }
+                }
             }
+            composable(LearnRunRoutes.STAGE_RUN_START) { entry ->
+                StageStartPlaceholder(
+                    plan = todayPlan,
+                    entryId = entry.id,
+                    lockedContent = {
+                        AssessmentLockedSlot(
+                            assessment = assessment,
+                            onStart = { navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) },
+                            onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
+                        )
+                    },
+                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                )
+            }
+            composable(LearnRunRoutes.FIRST_ASSESSMENT_START) {
+                DestinationPlaceholder(
+                    title = stringResource(R.string.first_assessment_start_title),
+                    tag = "run_start_assessment_first",
+                )
+            }
+            composable(LearnRunRoutes.REASSESSMENT_START) {
+                DestinationPlaceholder(
+                    title = stringResource(R.string.reassessment_start_title),
+                    tag = "run_start_assessment_reassessment",
+                )
+            }
+            composable(LearnRunRoutes.RUN) {
+                if (runScreen != null) {
+                    runScreen { runId ->
+                        navController.navigate(LearnRunRoutes.runResult(runId)) {
+                            popUpTo(LearnRunRoutes.RUN) { inclusive = true }
+                        }
+                    }
+                } else {
+                    DestinationPlaceholder(title = stringResource(R.string.run_title))
+                }
+            }
+            // 009가 결과 화면을 붙이기 전까지는 자리 표시 화면이다.
+            composable(LearnRunRoutes.RUN_RESULT) {
+                DestinationPlaceholder(title = stringResource(R.string.run_result_title))
+            }
+            // 003 측정 결과·사다리 제안·실력 재기.
+            assessmentGraph(
+                repository = assessment,
+                navigation =
+                    AssessmentNavigation(
+                        toProposal = { reservationId ->
+                            navController.navigate(AssessmentRoutes.recommend(reservationId)) {
+                                popUpTo(AssessmentRoutes.RESULT) { inclusive = true }
+                            }
+                        },
+                        // 실력 재기 진입(assessment/reassess)은 뒤로 가기에 남기지 않는다.
+                        toMeasurementStart = {
+                            val type =
+                                if (
+                                    navController.currentDestination?.route == AssessmentRoutes.REASSESS ||
+                                    todayPlan?.readiness == StageReadiness.READY
+                                ) {
+                                    MeasurementType.REASSESSMENT
+                                } else {
+                                    MeasurementType.FIRST
+                                }
+                            navController.navigate(LearnRunRoutes.assessmentStart(type)) {
+                                popUpTo(AssessmentRoutes.REASSESS) { inclusive = true }
+                            }
+                        },
+                        onFinished = {
+                            navController.navigate(LearnRunRoutes.STAGE) {
+                                popUpTo(navController.graph.findStartDestination().id)
+                                launchSingleTop = true
+                            }
+                        },
+                    ),
+            )
             visibleSettingsItems(featureFlags).forEach { item ->
                 composable(LearnRunRoutes.settingsItem(item)) {
                     when {
@@ -197,6 +410,11 @@ fun LearnRunNavHost(
 
                         item == SettingsItem.CONSENT && consentSettings != null -> {
                             consentSettings()
+                        }
+
+                        // 006 음성 안내 켜기·끄기(FR-022).
+                        item == SettingsItem.VOICE_GUIDE && voiceGuideSettings != null -> {
+                            voiceGuideSettings()
                         }
 
                         permissionStateProvider == null -> {
@@ -211,6 +429,11 @@ fun LearnRunNavHost(
                             )
                         }
 
+                        // 002 설정 "목표·주간 빈도". 지금은 읽기 전용이고 편집은 002 US5에서 더한다.
+                        item == SettingsItem.GOAL -> {
+                            GoalSettingsRoute(hiltViewModel())
+                        }
+
                         // 설정에서 다시 연 배터리 안내는 끝나면 이전 화면으로 돌아간다(FR-011).
                         item == SettingsItem.BATTERY -> {
                             BatteryGuideRoute(provider = permissionStateProvider, onFinished = { navController.popBackStack() })
@@ -220,6 +443,22 @@ fun LearnRunNavHost(
                             DestinationPlaceholder(title = stringResource(item.title))
                         }
                     }
+                }
+            }
+        }
+    }
+    // 알림 진입 신호는 진행 중 달리기가 있을 때만 쓴다. 끝난 달리기의 알림이나 Activity 재생성으로 빈 달리기 화면에 가지 않게 한다.
+    // 달리기가 없어졌는데 달리기 화면에 남아 있으면 빠져나온다(결과 이동은 runScreen이 먼저 한다).
+    LaunchedEffect(runRequested, openRunSignal) {
+        val route = navController.currentDestination?.route ?: return@LaunchedEffect
+        when {
+            runRequested && route != LearnRunRoutes.RUN && route != LearnRunRoutes.SIGNUP -> {
+                navController.navigate(LearnRunRoutes.RUN) { launchSingleTop = true }
+            }
+
+            !runRequested && route == LearnRunRoutes.RUN -> {
+                if (!navController.popBackStack()) {
+                    navController.navigate(LearnRunRoutes.STAGE) { popUpTo(navController.graph.id) { inclusive = true } }
                 }
             }
         }
@@ -267,18 +506,103 @@ private fun LearnRunBottomBar(
     }
 }
 
+/**
+ * 006 달리기 화면 `policySlot`에 정책별 화면 조각을 꽂는다. feature 모듈끼리 의존하지 않도록 app에서 잇는다.
+ * 007 인터벌은 `IntervalView`일 때 `IntervalRunPanel`을 그리고, 모르는 값이면 아무것도 그리지 않는다.
+ */
 @Composable
-private fun LockedStageHome(modifier: Modifier = Modifier) {
+fun RunPolicySlot(
+    view: PolicyView,
+    modifier: Modifier = Modifier,
+) {
+    when (view) {
+        is IntervalView -> IntervalRunPanel(view = view, modifier = modifier)
+        else -> Unit
+    }
+}
+
+@Composable
+private fun StagePlanLoading() {
+    WhiteGlassTheme {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val description = stringResource(com.learnrun.feature.stage.R.string.stage_loading)
+            CircularProgressIndicator(Modifier.testTag("stage_loading").semantics { contentDescription = description })
+        }
+    }
+}
+
+@Composable
+private fun AssessmentLockedSlot(
+    assessment: AssessmentRepository?,
+    onStart: () -> Unit,
+    onPending: (PendingAssessment) -> Unit,
+) {
+    val pendingFlow = remember(assessment) { assessment?.observePending() ?: flowOf(null) }
+    val pending by pendingFlow.collectAsState(initial = null)
+    LockedStageHome(onStart, pending?.let { next -> { onPending(next) } })
+}
+
+// 005 UI가 들어오기 전에도 004 선택 패널은 쓸 수 있다. 출발 동작·draft 저장은 005가 맡는다.
+@Composable
+private fun StageStartPlaceholder(
+    plan: TodayRunPlan?,
+    entryId: String,
+    lockedContent: @Composable () -> Unit,
+    onReassess: () -> Unit,
+) {
+    when {
+        plan == null -> {
+            StagePlanLoading()
+        }
+
+        plan.readiness != StageReadiness.READY -> {
+            lockedContent()
+        }
+
+        else -> {
+            val resolve = remember { ResolveRunSelection() }
+            val default = plan.defaultSelection?.copy(stage = StageSelection.Current) ?: RunSelection(RunSlotKind.MAINTENANCE)
+            val fallback = if (resolve(plan, default).getOrNull() != null) default else RunSelection(RunSlotKind.MAINTENANCE)
+            var selection by remember(entryId) { mutableStateOf(fallback) }
+            val validSelection = if (resolve(plan, selection).getOrNull() != null) selection else fallback
+            LaunchedEffect(plan, validSelection) { selection = validSelection }
+            WhiteGlassTheme {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(LearnRunSpacing.screenHorizontal)
+                            .testTag("run_start_stage"),
+                    verticalArrangement = Arrangement.spacedBy(LearnRunSpacing.section),
+                ) {
+                    Text(stringResource(R.string.run_start_title), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.destination_placeholder_message), style = MaterialTheme.typography.bodyLarge)
+                    RunSelectionPanel(
+                        plan = plan,
+                        selection = validSelection,
+                        onSelectionChange = { selection = it },
+                        onReassess = onReassess,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// 잠금 문구와 측정 시작·선택 이어가기 버튼은 003 StageLockedContent가 제공한다(FR-016).
+@Composable
+private fun LockedStageHome(
+    onStart: () -> Unit,
+    onContinueSelection: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        modifier = modifier.fillMaxSize().padding(24.dp).testTag(NavigationTestTags.STAGE_LOCKED),
-        verticalArrangement = Arrangement.spacedBy(12.dp, alignment = Alignment.CenterVertically),
+        modifier = modifier.fillMaxSize().padding(LearnRunSpacing.screenHorizontal).testTag(NavigationTestTags.STAGE_LOCKED),
+        verticalArrangement = Arrangement.spacedBy(LearnRunSpacing.section, alignment = Alignment.CenterVertically),
     ) {
         Text(text = stringResource(R.string.stage_locked_title), style = MaterialTheme.typography.headlineSmall)
-        Text(
-            text = stringResource(R.string.stage_locked_message),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        StageLockedContent(onStart = onStart, onContinueSelection = onContinueSelection, modifier = Modifier.weight(1f))
     }
 }
 
@@ -290,8 +614,8 @@ private fun DestinationPlaceholder(
     tag: String = NavigationTestTags.PLACEHOLDER,
 ) {
     Column(
-        modifier = modifier.fillMaxSize().padding(24.dp).testTag(tag),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxSize().padding(LearnRunSpacing.screenHorizontal).testTag(tag),
+        verticalArrangement = Arrangement.spacedBy(LearnRunSpacing.element),
     ) {
         Text(text = title, style = MaterialTheme.typography.headlineMedium)
         Text(

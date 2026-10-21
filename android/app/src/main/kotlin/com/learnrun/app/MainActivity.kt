@@ -1,9 +1,11 @@
 package com.learnrun.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
@@ -14,12 +16,23 @@ import com.learnrun.app.foundation.FoundationDependencies
 import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
+import com.learnrun.app.navigation.RunPolicySlot
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
+import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
+import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
+import com.learnrun.feature.tracking.service.RunNotification
+import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
+import com.learnrun.feature.tracking.settings.VoiceGuidanceSettingsRoute
+import com.learnrun.feature.tracking.ui.RunRoute
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -33,26 +46,68 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var consents: ConsentRepository
 
+    @Inject
+    lateinit var assessment: AssessmentRepository
+
+    @Inject
+    lateinit var stages: StageRepository
+
+    @Inject
+    lateinit var todayRunPlanReader: TodayRunPlanReader
+
+    @Inject
+    lateinit var runController: RunSessionControllerImpl
+
+    @Inject
+    lateinit var runReader: ActiveRunSessionHolder
+
+    @Inject
+    lateinit var voiceGuidance: VoiceGuidanceSettings
+
+    // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
+    private val openRunSignal = MutableStateFlow(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // 재생성(회전·다크모드 전환·프로세스 복원) 때는 같은 intent가 다시 오므로 처음 만들 때만 읽는다.
+        if (savedInstanceState == null) onOpenRunIntent(intent)
         setContent {
             LearnRunTheme {
                 val gate: SessionGateViewModel = hiltViewModel()
                 val signedIn by gate.signedIn.collectAsStateWithLifecycle()
                 val userId by gate.userId.collectAsStateWithLifecycle()
+                // 진행 중 달리기나 이어 달리기 질문이 있으면 달리기 화면으로 간다(006 FR-005). 계정 DB가 열린 뒤에 확인한다.
+                val runSnapshot by runReader.snapshot.collectAsStateWithLifecycle()
+                // 화면 밖에서 끝나 아직 결과로 보내지 않은 run도 달리기 화면으로 데려가 결과로 넘긴다(FR-004).
+                val finishedRun by runReader.finishedRun.collectAsStateWithLifecycle()
+                val recovery by runController.observeRecovery().collectAsStateWithLifecycle(initialValue = null)
+                val openRun by openRunSignal.collectAsStateWithLifecycle()
+                LaunchedEffect(userId) { if (userId != null) runController.checkRecovery() }
+                val runRequested = runSnapshot != null || recovery != null || finishedRun != null
                 // 로그인 전후로 재동의 게이트 안팎을 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
                 val navHost =
                     remember {
-                        movableContentOf { isSignedIn: Boolean ->
-                            // 측정 기록 조회(003·004)가 붙기 전이라 잠긴 스테이지 홈으로 시작한다.
+                        movableContentOf { isSignedIn: Boolean, running: Boolean, openSignal: Int ->
                             LearnRunNavHost(
-                                hasValidMeasurement = false,
+                                todayRunPlanReader = todayRunPlanReader,
                                 signedIn = isSignedIn,
                                 signupScreen = { onFinished -> SignupDestination(foundation, onFinished) },
                                 accountScreen = { item -> AccountDestination(foundation, item) },
                                 permissionStateProvider = permissionStateProvider,
                                 consentSettings = { ConsentSettingsRoute(consents = consents, sync = foundation.sync) },
+                                assessment = assessment,
+                                stages = stages,
+                                runScreen = { onFinished ->
+                                    RunRoute(
+                                        viewModel = hiltViewModel(),
+                                        onFinished = { onFinished(it.toString()) },
+                                        policySlot = { RunPolicySlot(it) },
+                                    )
+                                },
+                                voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
+                                runRequested = running,
+                                openRunSignal = openSignal,
                             )
                         }
                     }
@@ -61,12 +116,28 @@ class MainActivity : ComponentActivity() {
                     val account = userId
                     if (isSignedIn && account != null) {
                         // 동의 기록은 계정 DB에 있어 로그인한 뒤에만 묻는다. 문구가 바뀌었으면 재동의부터 묻고, 거절해도 넘어간다(FR-015).
-                        ReconsentGate(userId = account, consents = consents, sync = foundation.sync) { navHost(true) }
+                        ReconsentGate(
+                            userId = account,
+                            consents = consents,
+                            sync = foundation.sync,
+                        ) { navHost(true, runRequested, openRun) }
                     } else {
-                        navHost(isSignedIn)
+                        navHost(isSignedIn, runRequested, openRun)
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        onOpenRunIntent(intent)
+    }
+
+    private fun onOpenRunIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(RunNotification.EXTRA_OPEN_RUN, false) != true) return
+        // 한 번 읽은 진입 신호는 지워 다시 발동하지 않게 한다.
+        intent.removeExtra(RunNotification.EXTRA_OPEN_RUN)
+        openRunSignal.value += 1
     }
 }
