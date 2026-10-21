@@ -7,6 +7,7 @@ import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.db.mapper.toId
 import com.learnrun.core.data.repository.observeAccount
+import com.learnrun.core.data.stage.ClockTicker
 import com.learnrun.core.data.stage.room.StageRuleCursorEntity
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.sync.OutboxWriter
@@ -32,6 +33,7 @@ import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -49,6 +51,7 @@ class ObserveTodayRunPlan
         private val clock: Clock,
         private val engine: StageRuleEngine,
         private val outbox: OutboxWriter,
+        private val ticker: ClockTicker,
     ) : TodayRunPlanReader {
         private val selectionPolicy = SelectionPolicy()
         private val planner = WeeklyPlanner()
@@ -62,29 +65,31 @@ class ObserveTodayRunPlan
                 .observeAccount(
                     locked = flow { emit(evaluation.withLock { versioned(locked(StageReadiness.NEEDS_ONBOARDING)) }) },
                 ) { db, userId ->
-                    // Flow별 값을 combine하지 않는다. invalidation은 다시 읽을 신호로만 쓴다.
-                    db.invalidationTracker
-                        .createFlow(
-                            "user_profiles",
-                            "stage_states",
-                            "stage_ladders",
-                            "weekly_run_guides",
-                            "weekly_run_guide_runs",
-                            "stage_rule_cursor",
-                            "ladder_reservations",
-                            "goal_change_reservations",
-                            "onboarding_progress",
-                            "measurement_results",
-                            "runs",
-                        ).map {
-                            evaluation.withLock {
-                                val plan = db.withTransaction { readAndPrepare(db, userId) }
-                                // 계정 전환 중 끝난 이전 DB 조회 결과를 노출하지 않는다.
-                                versioned(
-                                    if (databases.current.value?.database === db) plan else locked(StageReadiness.NEEDS_ONBOARDING),
-                                )
-                            }
+                    // DB 변경과 tick은 재조회 신호다. 실제 값은 아래 한 트랜잭션에서 함께 읽는다.
+                    val invalidations =
+                        db.invalidationTracker
+                            .createFlow(
+                                "user_profiles",
+                                "stage_states",
+                                "stage_ladders",
+                                "weekly_run_guides",
+                                "weekly_run_guide_runs",
+                                "stage_rule_cursor",
+                                "ladder_reservations",
+                                "goal_change_reservations",
+                                "onboarding_progress",
+                                "measurement_results",
+                                "runs",
+                            )
+                    combine(invalidations, ticker.observeNow()) { _, _ -> Unit }.map {
+                        evaluation.withLock {
+                            val plan = db.withTransaction { readAndPrepare(db, userId) }
+                            // 계정 전환 중 끝난 이전 DB 조회 결과를 노출하지 않는다.
+                            versioned(
+                                if (databases.current.value?.database === db) plan else locked(StageReadiness.NEEDS_ONBOARDING),
+                            )
                         }
+                    }
                 }.buffer(0)
                 .distinctUntilChanged()
 
@@ -92,7 +97,7 @@ class ObserveTodayRunPlan
             db: LearnRunDatabase,
             userId: Id,
         ): TodayRunPlan {
-            // 한 평가 안에서는 시각·시간대를 고정한다. 자정·broadcast tick은 T030에서 연결한다.
+            // 한 평가 안에서는 시각·시간대를 고정한다.
             val now = clock.now()
             val zone = clock.zoneId()
             val evaluationClock =

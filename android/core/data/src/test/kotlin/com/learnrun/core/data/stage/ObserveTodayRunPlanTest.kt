@@ -1,6 +1,10 @@
 package com.learnrun.core.data.stage
 
+import android.content.Context
+import android.content.Intent
+import android.os.Looper
 import androidx.room.withTransaction
+import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.mapper.toAggregate
@@ -10,16 +14,21 @@ import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.ReservationBoundary
+import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.onboarding.OnboardingProgress
 import com.learnrun.core.domain.onboarding.OnboardingStep
+import com.learnrun.core.domain.port.StageRuleEngine
+import com.learnrun.core.domain.port.StartDecision
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -30,11 +39,13 @@ import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
+import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import com.learnrun.core.fixtures.SampleBundle
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -46,10 +57,12 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
@@ -58,6 +71,9 @@ class ObserveTodayRunPlanTest {
     private lateinit var account: TestAccount
     private lateinit var clock: FixedClock
     private lateinit var reader: ObserveTodayRunPlan
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val midnight = Channel<Unit>(Channel.UNLIMITED)
+    private val evaluations = Channel<Instant>(Channel.UNLIMITED)
     private val now = Instant.parse("2026-10-19T00:00:00Z")
     private val week = LocalDate.of(2026, 10, 19)
 
@@ -65,7 +81,24 @@ class ObserveTodayRunPlanTest {
     fun setUp() {
         account = TestAccount.open()
         clock = FixedClock(now, RunFixtures.SEOUL)
-        reader = ObserveTodayRunPlan(account.databases, clock, StageRuleEngineImpl(), OutboxWriter(SeededIdGenerator(29)))
+        val rules = StageRuleEngineImpl()
+        val engine =
+            object : StageRuleEngine by rules {
+                override fun prepare(
+                    state: StageState?,
+                    reservations: List<LadderReservation>,
+                    clock: Clock,
+                    weekly: WeeklyPreparationContext,
+                ): StartDecision = rules.prepare(state, reservations, clock, weekly).also { evaluations.trySend(clock.now()) }
+            }
+        reader =
+            ObserveTodayRunPlan(
+                account.databases,
+                clock,
+                engine,
+                OutboxWriter(SeededIdGenerator(29)),
+                ClockTicker(context, clock) { midnight.receive() },
+            )
     }
 
     @After
@@ -222,7 +255,7 @@ class ObserveTodayRunPlanTest {
                 account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = 4).toEntity(null, null))
                 assertEquals(original, reader().first())
                 clock.advance(Duration.ofDays(7))
-                // T030 이전에는 Room 변경으로 재평가한다. 자정 ticker는 이 테스트의 범위가 아니다.
+                // 프로필 invalidation으로 재평가해도 새 주 첫 빈도를 고정한다.
                 account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = 5).toEntity(null, null))
                 val monday = awaitItem()
                 assertEquals(week.plusWeeks(1), monday.weekStart)
@@ -251,6 +284,112 @@ class ObserveTodayRunPlanTest {
                         .get(account.userId.toString())!!
                         .lastEvaluatedWeek,
                 )
+            }
+        }
+
+    @Test
+    fun `열린 화면은 DB 변경 없이 월요일 자정 tick으로 완료 수를 갱신한다`() =
+        runTest {
+            seed()
+            account.db.weeklyRunGuideDao().addRecognizedRuns(
+                account.userId.toString(),
+                week,
+                setOf(RunFixtures.runId(1).toString(), RunFixtures.runId(2).toString()),
+            )
+            clock.advance(Duration.ofDays(6).plusHours(14).plusMinutes(59))
+            reader().test {
+                val sunday = awaitItem()
+                assertEquals(2, sunday.completedRuns)
+                val outbox = account.outbox()
+                val previousGuide = account.db.weeklyRunGuideDao().get(account.userId.toString(), week)
+                clock.advance(Duration.ofMinutes(1))
+                midnight.send(Unit)
+                val monday = awaitItem()
+                assertEquals(week.plusWeeks(1), monday.weekStart)
+                assertEquals(0, monday.completedRuns)
+                assertEquals(3, monday.weeklyFrequency)
+                assertEquals(1, monday.nextSlotIndex)
+                assertEquals(RunSlotKind.MAINTENANCE, monday.defaultKind)
+                assertEquals(sunday.currentStageNumber, monday.currentStageNumber)
+                assertEquals(sunday.maintenance, monday.maintenance)
+                assertEquals(sunday.version + 1, monday.version)
+                assertEquals(previousGuide, account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+                assertEquals(outbox.size + 1, account.outbox().size)
+                assertEquals(monday, reader().first())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `시각 변경 broadcast만으로 열린 화면의 소속 주를 다시 평가한다`() =
+        runTest {
+            seed()
+            reader().test {
+                val initial = awaitItem()
+                clock.advance(Duration.ofDays(7))
+                broadcast(Intent.ACTION_TIME_CHANGED)
+                val monday = awaitItem()
+                assertEquals(week.plusWeeks(1), monday.weekStart)
+                assertEquals(initial.currentStageNumber, monday.currentStageNumber)
+                assertEquals(initial.version + 1, monday.version)
+            }
+        }
+
+    @Test
+    fun `시간대 변경은 열린 화면의 주만 갱신하고 이전 안내의 기록은 보존한다`() =
+        runTest {
+            seed()
+            account.db.weeklyRunGuideDao().addRecognizedRuns(
+                account.userId.toString(),
+                week,
+                setOf(RunFixtures.runId(1).toString()),
+            )
+            clock.advance(Duration.ofDays(6).plusHours(14).plusMinutes(30))
+            reader().test {
+                val sunday = awaitItem()
+                val previousGuide = account.db.weeklyRunGuideDao().get(account.userId.toString(), week)
+                clock.moveTo(ZoneId.of("Pacific/Kiritimati"))
+                broadcast(Intent.ACTION_TIMEZONE_CHANGED)
+                val monday = awaitItem()
+                assertEquals(week.plusWeeks(1), monday.weekStart)
+                assertEquals(0, monday.completedRuns)
+                assertEquals(sunday.currentStageNumber, monday.currentStageNumber)
+                assertEquals(sunday.version + 1, monday.version)
+                assertEquals(previousGuide, account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+                assertEquals(
+                    clock.zoneId(),
+                    account.db
+                        .stageRuleCursorDao()
+                        .get(account.userId.toString())!!
+                        .zoneId,
+                )
+            }
+        }
+
+    @Test
+    fun `같은 주 자정과 시각 변경도 재평가하지만 내용이 같으면 방출 버전 저장값을 유지한다`() =
+        runTest {
+            seed()
+            reader().test {
+                val initial = awaitItem()
+                val state = account.db.stageDao().getStage(account.userId.toString())
+                val cursor = account.db.stageRuleCursorDao().get(account.userId.toString())
+                val guide = account.db.weeklyRunGuideDao().get(account.userId.toString(), week)
+                val outbox = account.outbox()
+                clock.advance(Duration.ofHours(15))
+                midnight.send(Unit)
+                awaitEvaluation(clock.now())
+                assertEquals(initial, reader().first())
+                expectNoEvents()
+                clock.advance(Duration.ofHours(1))
+                broadcast(Intent.ACTION_TIME_CHANGED)
+                awaitEvaluation(clock.now())
+                assertEquals(initial, reader().first())
+                expectNoEvents()
+                assertEquals(state, account.db.stageDao().getStage(account.userId.toString()))
+                assertEquals(cursor, account.db.stageRuleCursorDao().get(account.userId.toString()))
+                assertEquals(guide, account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+                assertEquals(outbox, account.outbox())
             }
         }
 
@@ -463,6 +602,17 @@ class ObserveTodayRunPlanTest {
                 assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
             }
         }
+
+    private suspend fun awaitEvaluation(instant: Instant) {
+        while (evaluations.receive() != instant) {
+            // Room의 앞선 invalidation 평가를 건너뛰고 이번 tick이 평가될 때까지 기다린다.
+        }
+    }
+
+    private fun broadcast(action: String) {
+        context.sendBroadcast(Intent(action))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
 
     private fun sample(): SampleBundle =
         SampleRunGenerator.generate(
