@@ -1,0 +1,75 @@
+# Research: 갤럭시 워치·Health Connect 연동
+
+기준일: 2026-10-21. 기존 001~007 코드와 013 명세를 기준으로 한 설계 결정이다. SDK 세부 버전과 초안 임계값은 구현·실기기 검증 때 다시 확인한다.
+
+## 1. phone과 watch의 역할
+
+- **Decision**: `PHONE_WATCH`는 phone의 006 엔진이 기록을 소유하고 watch는 심박·케이던스만 보낸다. `WATCH`는 watch가 독립 기록한 뒤 phone으로 완성 기록을 전송한다.
+- **Rationale**: 현재 006에는 `WatchLiveData` 입력 port가 이미 있고, 001은 watch가 전달한 `runId`를 그대로 저장할 수 있다.
+- **Alternatives considered**: 두 모드 모두 watch 엔진으로 통일하면 phone의 음성·인터벌·피로 기능을 다시 구현해야 한다.
+
+## 2. 기기 간 통신
+
+- **Decision**: 공식 Wear OS Data Layer를 사용하고 용도별 경로와 버전을 둔다. 준비·명령은 단건 메시지, 연결 끊김에도 남아야 하는 준비·완료 기록은 영속 데이터, 실시간 샘플은 순서 번호가 있는 스트림으로 취급한다.
+- **Rationale**: 연결 상태와 전달 보장 요구가 서로 다르다. 모든 데이터를 한 메시지 형식으로 처리하면 재전송과 중복 제거가 불명확해진다.
+- **Alternatives considered**: 자체 Bluetooth 프로토콜은 페어링·재연결·백그라운드 전달을 직접 구현해야 한다.
+
+## 3. 기록 식별자
+
+- **Decision**: 정상 준비에서는 005가 `runId`를 한 번 발급해 `StartRequest.runId`와 `RunStartSnapshot.runId`에 같은 값을 넣는다. 누락·불일치 요청은 시작하지 않는다. 유효한 준비 요청 없이 FR-036의 현재 단계 기록 유지 달리기를 시작할 때만 013이 새 ID를 발급한다.
+- **Rationale**: `RunStartSnapshot.runId`는 필수이고 001은 전달된 ID를 그대로 저장한다. 정상 요청 누락을 자동 보완하면 잘못된 handoff를 숨길 수 있다.
+- **Alternatives considered**: nullable snapshot ID, watch 전용 준비 DTO, 정상 요청까지 watch가 자동 보완하는 방식은 계약과 변환을 늘린다.
+
+## 4. 005 선행 공용 계약
+
+- **Decision**: `WatchStatusProvider.observe(): Flow<WatchStatus>`와 `WatchPrepSender.send(RunStartRequest, RunStartSnapshot)`를 `core:domain`에 먼저 제공하고, 결정적 Fake를 `core:fixtures`에 둔다.
+- **Rationale**: 005가 실제 워치 없이 방식 잠금, 전달 성공·실패, draft 유지 정책을 구현할 수 있다.
+- **Alternatives considered**: 005가 임시 타입을 소유하면 실제 013 adapter를 붙일 때 변환과 교체가 필요하다.
+
+## 5. 연결 상태
+
+- **Decision**: 런타임 상태는 `NOT_PAIRED`, `NO_PERMISSION`, `DISCONNECTED`, `CONNECTED`로 관리한다. `UserProfile.watchConnected`는 저장된 연결 이력일 뿐 현재 상태로 사용하지 않는다.
+- **Rationale**: 앱 미설치, 권한 회수, 일시적 통신 단절을 Boolean 하나로 구분할 수 없다.
+- **Alternatives considered**: 세부 플랫폼 객체를 domain에 노출하지 않는다.
+
+## 6. 센서와 시각 보정
+
+- **Decision**: watch의 공식 Health Services 운동 측정에서 심박·케이던스를 받고, 각 샘플에 watch 단조 시각과 순서 번호를 붙인다. 연결 시 왕복 시각 교환으로 phone 단조 시각 오프셋을 계산하고 run 시작 동안 고정한다.
+- **Rationale**: 벽시계 변경과 자동 동기화 영향을 피하면서 006 위치점 시간축에 맞출 수 있다.
+- **Alternatives considered**: `Instant.now()`만 교환하면 기기 시각 변경과 전송 지연을 분리할 수 없다.
+
+## 7. 실시간 수집과 phone fallback
+
+- **Decision**: 013 `WatchLiveDataSource`가 기존 006 `WatchLiveData`를 구현한다. watch 측정 시작 확인을 10초 안에 못 받으면 phone이 `PHONE` 모드로 전환하며, 늦게 도착한 해당 세션 watch 샘플은 실시간 기록에 섞지 않는다.
+- **Rationale**: 006이 cadence 출처와 심박 저장을 이미 처리하고 있어 새 엔진 경로가 필요 없다.
+- **Alternatives considered**: phone·watch 케이던스를 섞으면 출처와 기준선이 불안정해진다.
+
+## 8. 연결 끊김과 심박 보충
+
+- **Decision**: watch는 전송 확인 전까지 샘플을 로컬 버퍼에 보관하고 `(runId, seq)`로 재전송한다. phone은 watch 앱 값을 우선 병합하고, 그래도 빈 심박 구간만 Health Connect로 채운다. 케이던스는 Health Connect나 phone 센서로 보충하지 않는다. 현재 001의 `TrackingSupplement`에는 종료 기록의 심박 샘플 보충 계약이 없으므로 US3에서 해당 계약과 저장 구현을 먼저 확장한다.
+- **Rationale**: FR-015~020의 출처 우선순위와 중복 방지를 직접 표현한다.
+- **Alternatives considered**: 도착 순서대로 덮어쓰면 늦게 온 Health Connect 값이 watch 원본을 지울 수 있다.
+
+## 9. Health Connect 체중
+
+- **Decision**: 앱 시작 시 마지막 동기화 토큰 이후 체중을 읽고 원본 식별자·측정 시각으로 중복을 제거한다. 30kg 미만·200kg 초과는 버리고, 같은 날 직접 입력이 있으면 현재 체중 대표값으로 쓰지 않는다.
+- **Rationale**: 원본 보존과 현재 프로필 우선순위가 서로 다른 요구다. 체중은 정보로만 수집하고 목표·스테이지 축으로 제공하지 않는다.
+- **Alternatives considered**: 최신 값 하나만 저장하면 011 추이와 출처를 복구할 수 없다.
+
+## 10. WATCH 기록 저장과 전송
+
+- **Decision**: watch는 준비 snapshot, 경로, 심박·케이던스, pause·split·segment, 체크포인트, 전송 상태를 로컬에 저장한다. 완료 기록은 시작 순서대로 phone에 보내고 phone의 001 저장 성공 확인 뒤에만 삭제한다.
+- **Rationale**: 연결이 없는 동안과 프로세스 종료 뒤에도 기록 유실 0건을 목표로 한다.
+- **Alternatives considered**: 메모리 저장은 종료·배터리 방전 시 복구할 수 없다.
+
+## 11. 워치 단독 규칙 재사용
+
+- **Decision**: 거리·split·자동 일시정지·신호 불량·목표 달성 계산은 006의 순수 domain 규칙을 재사용하고, watch 화면과 저장 orchestration만 `wear`에서 구현한다. 인터벌·측정·음성·메트로놈·맞바람·달리는 중 피로 안내는 WATCH에서 막는다.
+- **Rationale**: phone과 watch 결과 기준이 달라지는 것을 막고 기능 범위를 지킨다.
+- **Alternatives considered**: wear 전용 계산을 복제하면 규칙 변경 때 두 구현이 어긋난다.
+
+## 12. 개인정보와 삭제
+
+- **Decision**: 심박·체중은 001 동의 snapshot과 기존 동기화 정책을 따르고, watch 연결 해제는 과거 기록을 지우지 않는다. phone 저장 확인 전 watch 원본은 삭제하지 않으며 계정 삭제는 phone의 001 흐름과 watch 삭제 명령을 함께 수행한다.
+- **Rationale**: 연결 해제와 개인정보 삭제는 의미가 다르고, 전송 확인 전 삭제는 기록 유실로 이어진다.
+- **Alternatives considered**: 연결 해제 시 과거 데이터를 삭제하면 사용자 기록이 예기치 않게 사라진다.

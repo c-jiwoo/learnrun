@@ -1,0 +1,59 @@
+# Contract: 005 달리기 준비와 013 워치 경계
+
+## 1. 워치 상태
+
+```kotlin
+enum class WatchStatus {
+    CONNECTED,
+    NO_PERMISSION,
+    DISCONNECTED,
+    NOT_PAIRED,
+}
+
+interface WatchStatusProvider {
+    fun observe(): Flow<WatchStatus>
+}
+```
+
+- `observe()`는 구독 시점의 최신 상태와 이후 변경을 제공한다.
+- 005는 이 상태로 `PHONE_WATCH`와 `WATCH`의 선택 가능 여부와 잠금 문구를 결정한다.
+- `UserProfile.watchConnected`는 저장된 연결 이력이며 이 Flow를 대신하지 않는다.
+- 실제 기기 탐색, 앱 설치 확인, 권한 조회는 후속 013 adapter 책임이다.
+
+## 2. 워치 준비 전달
+
+```kotlin
+interface WatchPrepSender {
+    suspend fun send(
+        request: RunStartRequest,
+        snapshot: RunStartSnapshot,
+    ): DomainResult<Unit>
+}
+```
+
+- `request`는 005가 최종 조립한 006 시작 요청이다.
+- `snapshot`은 005가 `StageRepository.prepareStart(request.start)`로 얻은 준비 완료 값이다.
+- 005는 sender를 호출하기 전에 `runId`를 한 번 발급해 `request.start.runId`와 `snapshot.runId`에 같은 값으로 넣어야 한다. `request.start.runId`가 null이거나 두 값이 다르면 호출 전 계약 위반이며, 013은 이를 fallback으로 보완하지 않고 시작을 막는다.
+- 정상 전달에서 013은 전달받은 `runId`를 워치 보관 기록에 그대로 사용한다. 이후 001도 같은 식별자로 기록을 저장한다.
+- 날짜를 별도 인자로 받지 않는다. `snapshot.localDate`, `zoneId`, `belongingWeek`가 기준이다.
+- 성공은 워치 쪽이 준비 정보를 인수해 보관할 수 있게 된 상태를 뜻한다. 실제 달리기 시작 완료를 뜻하지 않는다.
+- `DomainResult.Failure`이면 005는 draft를 유지하고 기본 달리기 방식을 갱신하지 않는다.
+- 실제 Wear OS 전송과 재시도 정책은 후속 013 adapter에서 정한다.
+- 유효한 준비 요청 없이 현재 단계 기록 유지만 시작하는 FR-036 fallback은 이 sender 계약을 거치지 않는다. 이 경우의 013 자체 `runId` 발급은 후속 Wear OS adapter 범위다.
+
+## 3. 기존 계약과의 관계
+
+| 소유 spec | 계약 | 013 사용 방식 |
+| --- | --- | --- |
+| 001 | `StartRequest`, `RunStartSnapshot`, `DomainResult` | 005가 넣은 동일 `runId`를 유지한 채 그대로 재사용 |
+| 004 | `StageRepository.prepareStart` | 005가 먼저 호출하고 결과 snapshot을 전달 |
+| 005 | `PreRunStartRequestFactory`, `SendToWatch` | `runId` 사전 발급, 요청·snapshot 조립과 전달 순서 소유 |
+| 006 | `RunStartRequest` | 정책 입력까지 포함한 최종 요청 wrapper 재사용 |
+| 007 | `WATCH` 인터벌 금지 | 005가 sender 호출 전에 차단 |
+
+## 4. Fake 검증 계약
+
+- 상태 Fake는 초기 상태와 임의 상태 전환을 지원한다.
+- sender Fake는 호출 순서와 각 호출의 요청·snapshot을 조회할 수 있다.
+- sender Fake는 다음 결과를 성공 또는 임의 `DomainResult.Failure`로 설정할 수 있다.
+- Fake에는 시간 지연, 실제 연결, 직렬화, 재시도를 넣지 않는다.
