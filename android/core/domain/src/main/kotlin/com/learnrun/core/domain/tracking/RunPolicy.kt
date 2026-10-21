@@ -77,6 +77,7 @@ data class EngineTick(
     val signalLost: Boolean,
     // 측정 20초 이하 앱 공백을 포함한 앱 공백 누적(이동 시간에 넣지 않은 시간).
     val appGapMs: Long,
+    // 1초 tick이면 이번 초 샘플(시각은 그 초가 끝난 때). 예약 tick([PolicyDecision.wakeAtMovingMs])은 null이다.
     val sample: RunSample?,
 )
 

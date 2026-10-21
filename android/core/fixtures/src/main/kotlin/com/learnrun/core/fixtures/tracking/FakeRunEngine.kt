@@ -193,12 +193,14 @@ class FakeRunEngine(
         if (moving && wakeAt != null && wakeAt > movingMs && wakeAt < movingMs + 1_000) {
             val first = wakeAt - movingMs
             step(first)
-            tick()
+            // 예약 tick은 실제 엔진처럼 샘플 없이 부른다.
+            tick(sample = null)
             step(1_000 - first)
         } else {
             step(1_000)
         }
-        tick()
+        // 1초 tick에는 이번 초 샘플을 넘긴다(실제 엔진과 같다). policyTag는 직전 결정 값이다.
+        tick(sample = buildSample())
         emitSample()
         publishSnapshot()
     }
@@ -219,7 +221,7 @@ class FakeRunEngine(
         }
     }
 
-    private fun tick() {
+    private fun tick(sample: RunSample?) {
         val stoppedFor = stoppedSinceMs?.let { elapsedMs - it } ?: 0L
         apply(
             policy.onTick(
@@ -235,7 +237,7 @@ class FakeRunEngine(
                     currentContinuousMs = continuousMs,
                     signalLost = signalLost,
                     appGapMs = 0,
-                    sample = emittedSamples.lastOrNull(),
+                    sample = sample,
                 ),
             ),
         )
@@ -260,6 +262,12 @@ class FakeRunEngine(
     }
 
     private fun emitSample() {
+        val sample = buildSample()
+        emittedSamples += sample
+        sampleFlow.tryEmit(sample)
+    }
+
+    private fun buildSample(): RunSample {
         val paused = pauseKind
         val reason =
             when {
@@ -270,26 +278,23 @@ class FakeRunEngine(
                 else -> null
             }
         val moving = reason == null
-        val sample =
-            RunSample(
-                at = clock.now(),
-                elapsedMs = elapsedMs,
-                movingMs = movingMs,
-                distanceMeters = distanceMeters,
-                speedMps = speedMps.takeIf { moving },
-                paceSecPerKm = speedMps.takeIf { moving && it > 0 }?.let { 1_000 / it },
-                liveGap = liveGap.takeIf { moving },
-                cadenceSpm = cadenceSpm,
-                cadenceSource = cadenceSpm?.let { if (mode == RunMode.PHONE_WATCH) CadenceSource.WATCH else CadenceSource.PHONE },
-                heartRateBpm = heartRateBpm,
-                altitudeMeters = null,
-                excluded = !moving,
-                excludedReason = reason,
-                policyTag = lastDecision?.policyTag,
-                paceState = null,
-            )
-        emittedSamples += sample
-        sampleFlow.tryEmit(sample)
+        return RunSample(
+            at = clock.now(),
+            elapsedMs = elapsedMs,
+            movingMs = movingMs,
+            distanceMeters = distanceMeters,
+            speedMps = speedMps.takeIf { moving },
+            paceSecPerKm = speedMps.takeIf { moving && it > 0 }?.let { 1_000 / it },
+            liveGap = liveGap.takeIf { moving },
+            cadenceSpm = cadenceSpm,
+            cadenceSource = cadenceSpm?.let { if (mode == RunMode.PHONE_WATCH) CadenceSource.WATCH else CadenceSource.PHONE },
+            heartRateBpm = heartRateBpm,
+            altitudeMeters = null,
+            excluded = !moving,
+            excludedReason = reason,
+            policyTag = lastDecision?.policyTag,
+            paceState = null,
+        )
     }
 
     private fun publishSnapshot() {

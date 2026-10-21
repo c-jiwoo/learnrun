@@ -14,6 +14,7 @@ import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.tracking.PolicyInput
+import com.learnrun.core.domain.tracking.PolicyView
 import java.time.Instant
 
 /*
@@ -217,10 +218,13 @@ data class IntervalView(
     // FAST만 있다.
     val targetPace: PaceRange?,
     val targetHeartRate: IntRange?,
+    // `IntervalSegmentsReader`가 [ActiveSegment]를 만들 때 쓰는 구간 위치(plan.segments 순번)와 시작 시각. 화면에는 보이지 않는다.
+    val segmentIndex: Int,
+    val segmentStartedAt: Instant,
     val totalRemainingMs: Long,
     val adjusted: Boolean,
     val finishSuggested: Boolean,
-)
+) : PolicyView
 
 /** 008이 구독하는 지금 구간(contracts/interval-result.md `IntervalSegmentsReader.current`). */
 data class ActiveSegment(
