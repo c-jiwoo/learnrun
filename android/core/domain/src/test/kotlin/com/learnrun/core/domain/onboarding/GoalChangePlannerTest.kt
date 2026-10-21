@@ -70,6 +70,8 @@ class GoalChangePlannerTest {
         clock: FixedClock = this.clock,
     ) = GoalChangePlanner.plan(profile, stage, pending, edit, clock)
 
+    private val rejected = GoalChangePlan.Rejected(GoalViolation(GoalChangePlanner.GOAL_REQUIRED_WITH_STAGE, "goal"))
+
     private fun reserve(
         vararg changes: GoalChangeValue,
         cancelIds: List<Id> = emptyList(),
@@ -111,8 +113,29 @@ class GoalChangePlannerTest {
         }
 
         @Test
-        fun `새 축의 목표 값을 비우면 AXIS만 예약한다`() {
-            assertEquals(reserve(GoalChangeValue.AxisValue(Axis.DISTANCE)), plan(GoalEdit(Axis.DISTANCE, GoalInput(), weeklyFrequency = 2)))
+        fun `새 축의 목표 값을 비우면 AXIS만 예약하지 않고 거절한다`() {
+            assertEquals(rejected, plan(GoalEdit(Axis.DISTANCE, GoalInput(), weeklyFrequency = 2)))
+        }
+
+        @Test
+        fun `같은 축에서 있던 목표 값을 비우면 거절한다`() {
+            assertEquals(rejected, plan(unchanged.copy(goal = GoalInput())))
+        }
+
+        @Test
+        fun `적용 중인 목표도 비어 있으면 비운 채 다른 항목을 바꿀 수 있다`() {
+            val withoutGoal = profile.copy(goal = null)
+
+            val result =
+                GoalChangePlanner.plan(
+                    withoutGoal,
+                    stage,
+                    emptyList(),
+                    unchanged.copy(goal = GoalInput(), weeklyFrequency = 4),
+                    clock,
+                )
+
+            assertEquals(reserve(GoalChangeValue.WeeklyFrequency(4)), result)
         }
 
         @Test
@@ -198,6 +221,41 @@ class GoalChangePlannerTest {
 
             assertEquals(LocalDate.of(2026, 11, 2), (inSeoul as GoalChangePlan.Reserve).effectiveOn)
             assertEquals(LocalDate.of(2026, 10, 26), (inLa as GoalChangePlan.Reserve).effectiveOn)
+        }
+    }
+
+    @Nested
+    inner class CancelGroup {
+        private val axis = pending(id(20), GoalChangeValue.AxisValue(Axis.DURATION), GoalChangeValue.AxisValue(Axis.DISTANCE))
+        private val goal =
+            pending(
+                id(21),
+                GoalChangeValue.GoalValue(durationGoal),
+                GoalChangeValue.GoalValue(Goal(Axis.DISTANCE, distanceMeters = 5_000.0)),
+            )
+        private val frequency = pending(id(22), GoalChangeValue.WeeklyFrequency(2), GoalChangeValue.WeeklyFrequency(3))
+
+        @Test
+        fun `축 예약을 취소하면 새 축의 목표 예약도 함께 취소한다`() {
+            assertEquals(listOf(id(20), id(21)), GoalChangePlanner.cancelGroup(profile, listOf(axis, goal, frequency), id(20)))
+        }
+
+        @Test
+        fun `새 축의 목표 예약을 취소하면 축 예약도 함께 취소한다`() {
+            assertEquals(listOf(id(20), id(21)), GoalChangePlanner.cancelGroup(profile, listOf(axis, goal, frequency), id(21)))
+        }
+
+        @Test
+        fun `같은 축의 목표 예약이나 주간 빈도 예약은 그것만 취소한다`() {
+            val sameAxisGoal =
+                pending(
+                    id(23),
+                    GoalChangeValue.GoalValue(durationGoal),
+                    GoalChangeValue.GoalValue(Goal(Axis.DURATION, durationMs = Duration.ofMinutes(40).toMillis())),
+                )
+
+            assertEquals(listOf(id(23)), GoalChangePlanner.cancelGroup(profile, listOf(sameAxisGoal, frequency), id(23)))
+            assertEquals(listOf(id(22)), GoalChangePlanner.cancelGroup(profile, listOf(axis, goal, frequency), id(22)))
         }
     }
 }

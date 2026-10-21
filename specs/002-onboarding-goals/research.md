@@ -47,6 +47,7 @@
 ## R6. 축 변경 예약 묶음
 
 - **Decision**: 축을 바꾸면 `AXIS` 예약과 새 축의 `GOAL` 예약(목표 값이 없으면 생략, RECORD는 목표 거리 포함)을 같은 Room 트랜잭션·같은 `effectiveOn`으로 만든다. 대기 중 같은 항목을 다시 바꾸면 이전 예약을 `CANCELLED`로 바꾸고 새 예약을 만든다(마지막 예약만 남음). 현재 적용 중인 값으로 되돌리면 새 예약 없이 대기 예약만 취소한다. 예약 취소는 설정 화면에서 `cancelChange`로 한다.
+- **제약(구현 중 확인)**: 001 GOAL 예약은 빈 목표를 담을 수 없다(`GoalValue.goal` non-null, 축별 값 필수). AXIS만 예약되면 월요일에 새 축과 옛 목표가 섞인 프로필이 001 검증(`goal.axis` MISMATCH)에 걸려 그날 예약 전체가 적용되지 않는다. 그래서 스테이지가 있으면 축을 바꾸거나 있던 목표 값을 비우는 변경은 목표 값 없이 저장하지 않는다(`GoalChangePlan.Rejected`). 축 예약과 새 축의 GOAL 예약은 하나만 취소해도 같은 문제가 생기므로 함께 취소한다.
 - **Rationale**: 001 data-model §3의 전이 규칙과 spec Edge Case("마지막 예약만 남는다")를 그대로 따른다. 예약 적용(월요일)과 새 사다리 생성은 004 책임이다.
 - **Alternatives considered**: 축과 목표를 한 예약으로 합치는 방식은 001 `GoalChange.field` 계약에 맞지 않는다.
 
