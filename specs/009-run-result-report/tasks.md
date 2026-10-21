@@ -88,9 +88,9 @@
 ### Implementation for User Story 1
 
 - [ ] T031 [P] [US1] 범위 안 시간 비율 계산기 구현. `MinutePaceSeries` 창을 쓰고 `inRangeMs`·`judgedMs`·`fastOutMs`·`slowOutMs`도 함께 반환 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/InRangeRatioCalculator.kt`)
-- [ ] T032 [P] [US1] 구간 페이스 변동계수 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/SplitPaceVariation.kt`)
-- [ ] T033 [P] [US1] 목표 거리 실측 기록 구현. 006과 같은 `DistanceAccumulator` 사용 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/TargetDistanceMeasurer.kt`)
-- [ ] T034 [P] [US1] 001 `CalorieEstimator` 구현체로 MET 칼로리 추정기 구현, `metVersion = met-1.0.0` (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/calorie/MetCalorieEstimator.kt`)
+- [x] T032 [P] [US1] 구간 페이스 변동계수 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/SplitPaceVariation.kt`)
+- [x] T033 [P] [US1] 목표 거리 실측 기록 구현. 006과 같은 `DistanceAccumulator` 사용 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/TargetDistanceMeasurer.kt`)
+- [x] T034 [P] [US1] 001 `CalorieEstimator` 구현체로 MET 칼로리 추정기 구현, `metVersion = met-1.0.0` (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/calorie/MetCalorieEstimator.kt`)
 - [ ] T035 [US1] 001 `JudgementEngine` 구현체로 `ReportJudgementEngine.evaluate(start, tracking, fatigue, elevation, rules)` 구현. 고칠 점은 스토리 3 전까지 `report.fix.none` 기본값을 넣는 선택기 인터페이스로 받는다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/ReportJudgementEngine.kt`)
 - [ ] T036 [P] [US1] `ReportResult`를 001 1.1.0 report 영역으로 옮기는 매퍼 구현: `splitPaceCv`, `improvement`, `gapSource`, `elevationProfile`을 채우고 deprecated `splitPaceVariationSecPerKm`는 null, 나머지 보조값은 `ReportDetail`로 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ReportRecordMapper.kt`)
 - [ ] T037 [P] [US1] 서버 DEM 타일 로더와 쌍선형 보간 구현. 임시 데이터셋 `copernicus-glo30`, 한반도 범위 타일 경로는 설정값 (`server/src/main/java/com/learnrun/elevation/DemTileStore.java`)
