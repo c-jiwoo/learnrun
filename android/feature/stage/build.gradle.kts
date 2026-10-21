@@ -36,6 +36,12 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:designsystem"))
 
+    androidTestImplementation(project(":core:fixtures"))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
+
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)
