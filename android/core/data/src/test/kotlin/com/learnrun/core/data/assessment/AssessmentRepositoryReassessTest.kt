@@ -14,14 +14,13 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
-import com.learnrun.core.domain.port.Patch
-import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
 import com.learnrun.core.fixtures.assessment.FakeLadderRules
@@ -29,6 +28,7 @@ import com.learnrun.core.fixtures.fake.FakeStageRuleEngine
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -55,6 +55,11 @@ class AssessmentRepositoryReassessTest {
     @Before
     fun setUp() {
         account = TestAccount.open()
+        runBlocking {
+            account.db.userProfileDao().upsert(
+                UserProfile.initial(account.userId).copy(weeklyFrequency = 3).toEntity(null, null),
+            )
+        }
         val outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, FakeStageRuleEngine(SeededIdGenerator(7)))
         profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids)
@@ -77,7 +82,7 @@ class AssessmentRepositoryReassessTest {
     private suspend fun withFirstLadder() {
         val first = insertRun(AssessmentFixtures.USER_8MIN.spec, seed = 1)
         val proposal = repository.saveValid(first.id, perceivedExertion = 3).getOrNull()!!
-        repository.choose(proposal.id, LadderChoice.DEFAULT)
+        assertEquals(DomainResult.Success(Unit), repository.choose(proposal.id, LadderChoice.DEFAULT))
     }
 
     private suspend fun reassessProposal(seed: Long): LadderReservation {
@@ -188,7 +193,15 @@ class AssessmentRepositoryReassessTest {
             val cancelled = reservations().getValue(reserved.id).copy(status = LadderReservationStatus.CANCELLED)
             account.db.stageDao().upsertReservations(listOf(cancelled.toEntity()))
             val distanceGoal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0)
-            profiles.patch(ProfilePatch(axis = Patch.Set(Axis.DISTANCE), goal = Patch.Set(distanceGoal)))
+            // 이미 적용된 목표 변경을 준비한다. 활성 프로필의 patch는 예약 없이 축을 바꾸지 못한다.
+            val profile =
+                account.db
+                    .userProfileDao()
+                    .get(account.userId.toString())!!
+                    .toDomain()
+            account.db.userProfileDao().upsert(
+                profile.copy(axis = Axis.DISTANCE, goal = distanceGoal).toEntity(null, null),
+            )
 
             val renewed = repository.repropose(reserved.id).getOrNull()!!
 

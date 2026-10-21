@@ -10,6 +10,8 @@ import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.stage.model.StageLadder
+import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 
 /** 004 스테이지 규칙 port. 순수 함수이며 저장은 [StageRepository]가 한다. 004 구현 전에는 core/fixtures의 fake를 쓴다. */
 interface StageRuleEngine {
@@ -28,6 +30,7 @@ interface StageRuleEngine {
     fun createInitialLadder(
         reservation: LadderReservation,
         choice: LadderChoice,
+        weeklyFrequency: Int,
         clock: Clock,
     ): InitialLadder
 }
@@ -45,7 +48,7 @@ data class StageDecision(
     val stageState: StageState?,
 )
 
-/** 첫 사다리. 적용 주 첫 guide(004 WeeklyRunGuide)는 004가 더한다. */
+/** 첫 사다리와 적용 주 안내. 저장소가 첫 단계 상태·예약과 함께 저장한다. */
 data class InitialLadder(
     val ladderId: Id,
     val firstStageNumber: Int,
@@ -53,4 +56,6 @@ data class InitialLadder(
     // 최고 단계면 null.
     val challengeGoal: Goal?,
     val targetPace: PaceRange,
+    val ladder: StageLadder,
+    val firstGuide: WeeklyRunGuide,
 )

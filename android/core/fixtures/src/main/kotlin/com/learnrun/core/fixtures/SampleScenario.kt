@@ -27,4 +27,5 @@ enum class SampleScenario(
     CONSENT_WITHDRAWN("AI 동의 철회 전후 run"),
     CONSENT_VERSION_CHANGED("동의 문구 버전 변경, 재동의 필요"),
     RECONSENTED("새 버전에 다시 동의"),
+    STAGE_WEEK_3X_FRESH("주 3회·현재 5단계·완료 0/3, 유지/유지/도전"),
 }

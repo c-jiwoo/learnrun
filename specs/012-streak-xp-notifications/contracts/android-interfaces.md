@@ -37,8 +37,8 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 
 | port | signature | 제공 |
 | --- | --- | --- |
-| `WeeklyProgressReader` | `observeThisWeek(): Flow<WeeklyProgress>`, `completedRuns(week: LocalDate): List<RunRef>`, `frequencyAt(week: LocalDate): Int`, `firstCountingWeek(): LocalDate?` | 004. 인정 run 목록·주간 빈도 이력·첫 주. 012가 다시 계산하지 않는다. |
-| `NextRunKindReader` | `nextDefaultKind(today: LocalDate): RunKindOfDay?` | 004. MAINTENANCE/CHALLENGE/INTERVAL. 스테이지가 없으면 null. |
+| `WeeklyProgressReader` | `observeThisWeek(): Flow<WeeklyProgress?>`, `completedRuns(week: LocalDate): List<RunRef>`, `frequencyAt(week: LocalDate): Int?`, `firstCountingWeek(): LocalDate?` | 004. 인정 run 목록·주간 빈도 이력·첫 주. 안내가 없는 주나 로그아웃 상태의 진행·빈도는 null이다. 관련 기록 미수신 시 `RunRef.startedAt`은 null이며 runId는 유지한다. 012가 다시 계산하지 않는다. |
+| `NextRunKindReader` | `nextDefaultKind(today: LocalDate): RunKindOfDay?` | 004. MAINTENANCE/CHALLENGE/INTERVAL. 스테이지나 해당 주 guide가 없으면 null. 최고 단계의 기본 도전 회차는 기록 유지로 안내한다(004 FR-019). |
 | `StageRepository.observe()` | 001 | 스테이지 존재 여부. |
 | `RunRepository.observePage(RunQuery)` | 001 | 오늘 시작한 run, 한 달 전 같은 날짜 run. |
 | `PermissionStateProvider.observe()` | 001 | 알림 권한. |
