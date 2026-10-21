@@ -75,6 +75,8 @@
     <string name="settings_goal_edit">바꿀 목표</string>
     <string name="settings_goal_save">저장</string>
     <string name="settings_goal_saved_applied">바로 적용했어요</string>
+    <string name="settings_goal_unchanged">바뀐 내용이 없어요</string>
+    <string name="settings_goal_error_goal_required">스테이지를 시작한 뒤에는 목표 값을 비울 수 없어요. 목표 값을 넣어 주세요</string>
     <string name="settings_goal_saved_reserved">%1$s부터 적용돼요</string>
     <string name="settings_goal_record_suggestion">예상 기록 %1$d:%2$02d 쓰기</string>
 </resources>

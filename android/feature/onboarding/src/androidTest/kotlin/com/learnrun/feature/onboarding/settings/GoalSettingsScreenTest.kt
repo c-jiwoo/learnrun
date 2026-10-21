@@ -155,6 +155,7 @@ class GoalSettingsScreenTest {
     fun cancellingReservationKeepsOldAxis() {
         open()
         tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
         tag(GoalSettingsTestTags.SAVE).performClick()
         composeRule.waitUntil { pending().isNotEmpty() }
         val axis = pending().single { it.field == GoalChangeField.AXIS }
@@ -165,6 +166,17 @@ class GoalSettingsScreenTest {
         val cancelled = runBlocking { profiles.goalChangeReservations.first() }.single { it.id == axis.id }
         assertEquals(GoalChangeStatus.CANCELLED, cancelled.status)
         assertEquals(Axis.DURATION, storedProfile().axis)
+    }
+
+    @Test
+    fun blankGoalWithStageIsNotSaved() {
+        open()
+
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
+        tag(GoalSettingsTestTags.SAVE).performClick()
+
+        tag(GoalTestTags.ERROR).assertTextEquals(string(R.string.settings_goal_error_goal_required))
+        assertTrue(pending().isEmpty())
     }
 
     @Test

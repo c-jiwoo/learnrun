@@ -8,6 +8,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.onboarding.GoalChangePlanner
 import com.learnrun.core.domain.port.GoalChangeInput
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
@@ -25,6 +26,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -70,7 +72,7 @@ class GoalSettingsViewModelTest {
             .id
 
     @Test
-    fun `주간 빈도 예약을 취소하면 칸을 되돌리고 다른 항목을 저장해도 다시 예약하지 않는다`() =
+    fun `주간 빈도 예약을 취소하면 칸을 되돌리고 다른 항목을 저장해도 주간 빈도는 다시 예약하지 않는다`() =
         runTest {
             given(GoalChangeValue.WeeklyFrequency(3))
             val viewModel = GoalSettingsViewModel(settings, clock)
@@ -80,9 +82,10 @@ class GoalSettingsViewModelTest {
             assertEquals(2, viewModel.state.value.weeklyFrequency)
 
             viewModel.selectAxis(Axis.DISTANCE)
+            viewModel.changeDistance("5")
             viewModel.submit()
 
-            assertEquals(setOf(GoalChangeField.AXIS), pendingFields())
+            assertEquals(setOf(GoalChangeField.AXIS, GoalChangeField.GOAL), pendingFields())
         }
 
     @Test
@@ -101,6 +104,52 @@ class GoalSettingsViewModelTest {
             viewModel.submit()
 
             assertEquals(setOf(GoalChangeField.WEEKLY_FREQUENCY), pendingFields())
+        }
+
+    @Test
+    fun `축 예약을 취소하면 새 축의 목표 예약도 함께 취소한다`() =
+        runTest {
+            given(
+                GoalChangeValue.AxisValue(Axis.DISTANCE),
+                GoalChangeValue.GoalValue(Goal(Axis.DISTANCE, distanceMeters = 5_000.0)),
+            )
+            val viewModel = GoalSettingsViewModel(settings, clock)
+
+            viewModel.cancel(pendingId(GoalChangeField.AXIS))
+
+            assertTrue(pendingFields().isEmpty())
+            assertEquals(Axis.DURATION, viewModel.state.value.goal.axis)
+            assertEquals("30", viewModel.state.value.goal.durationMinutes)
+        }
+
+    @Test
+    fun `스테이지가 있을 때 축을 바꾸며 목표 값을 비우면 저장하지 않고 안내한다`() =
+        runTest {
+            given()
+            val viewModel = GoalSettingsViewModel(settings, clock)
+
+            viewModel.selectAxis(Axis.DISTANCE)
+            viewModel.submit()
+
+            assertEquals(
+                listOf(GoalChangePlanner.GOAL_REQUIRED_WITH_STAGE),
+                viewModel.state.value.goal.violations
+                    .map { it.code },
+            )
+            assertTrue(settings.applied.isEmpty())
+            assertTrue(pendingFields().isEmpty())
+        }
+
+    @Test
+    fun `바뀐 것이 없으면 저장하지 않고 바뀐 내용이 없다고 안내한다`() =
+        runTest {
+            given()
+            val viewModel = GoalSettingsViewModel(settings, clock)
+
+            viewModel.submit()
+
+            assertEquals(GoalSettingsSaved.Unchanged, viewModel.state.value.saved)
+            assertTrue(settings.applied.isEmpty())
         }
 
     private val stage =

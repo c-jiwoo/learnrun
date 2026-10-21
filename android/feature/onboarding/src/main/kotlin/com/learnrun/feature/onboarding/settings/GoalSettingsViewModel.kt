@@ -37,9 +37,11 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
-/** 저장 결과 안내. [Reserved]면 적용일을 보여 준다. */
+/** 저장 결과 안내. [Reserved]면 적용일을 보여 준다. [Unchanged]는 바뀐 것이 없어 저장하지 않았다. */
 sealed interface GoalSettingsSaved {
     data object Applied : GoalSettingsSaved
+
+    data object Unchanged : GoalSettingsSaved
 
     data class Reserved(
         val effectiveOn: LocalDate,
@@ -144,6 +146,17 @@ class GoalSettingsViewModel
             }
             val edit = GoalEdit(axis, current.goal.toGoalInput(), current.weeklyFrequency)
             val plan = GoalChangePlanner.plan(snapshot.profile, snapshot.stage, snapshot.pending, edit, clock)
+            when {
+                plan is GoalChangePlan.Rejected -> {
+                    _state.update { it.copy(goal = it.goal.copy(violations = listOf(plan.violation)), saved = null) }
+                    return
+                }
+
+                plan is GoalChangePlan.Reserve && plan.isEmpty -> {
+                    _state.update { it.copy(saveFailed = false, saved = GoalSettingsSaved.Unchanged) }
+                    return
+                }
+            }
             _state.update { it.copy(saving = true, saveFailed = false, saved = null) }
             viewModelScope.launch {
                 val result = settings.apply(plan)
@@ -158,7 +171,8 @@ class GoalSettingsViewModel
         }
 
         /**
-         * 예약을 취소하면 그 항목의 편집 칸을 남은 예약 기준 값으로 되돌린다. 칸에 취소한 값이 남아 있으면
+         * 예약을 취소한다. 축 변경과 새 축의 목표 예약은 함께 취소한다([GoalChangePlanner.cancelGroup]).
+         * 취소하면 그 항목의 편집 칸을 남은 예약 기준 값으로 되돌린다. 칸에 취소한 값이 남아 있으면
          * 다른 항목만 바꿔 저장할 때 planner가 그 값을 새 변경으로 보고 다시 예약한다.
          */
         fun cancel(reservationId: Id) {
@@ -166,11 +180,13 @@ class GoalSettingsViewModel
             val snapshot = current.snapshot ?: return
             val target = snapshot.pending.firstOrNull { it.id == reservationId } ?: return
             if (current.saving) return
+            val ids = GoalChangePlanner.cancelGroup(snapshot.profile, snapshot.pending, reservationId)
+            val cancelled = snapshot.pending.filter { it.id in ids }
             _state.update { it.copy(saving = true, saveFailed = false, saved = null) }
             viewModelScope.launch {
-                val result = settings.cancel(reservationId)
+                val result = settings.apply(GoalChangePlan.Reserve(emptyList(), ids, target.effectiveOn))
                 _state.update {
-                    val reverted = if (result is DomainResult.Success) it.revert(snapshot, target) else it
+                    val reverted = if (result is DomainResult.Success) it.revert(snapshot, cancelled) else it
                     reverted.copy(saving = false, saveFailed = result is DomainResult.Failure)
                 }
             }
@@ -186,24 +202,25 @@ class GoalSettingsViewModel
 
 private fun GoalSettingsUiState.revert(
     snapshot: GoalSettingsSnapshot,
-    cancelled: GoalChangeReservation,
+    cancelled: List<GoalChangeReservation>,
 ): GoalSettingsUiState {
-    val planned = snapshot.profile.withPending(snapshot.pending.filter { it.id != cancelled.id })
-    return when (cancelled.field) {
-        GoalChangeField.AXIS, GoalChangeField.GOAL -> {
-            copy(goal = GoalUiState(loaded = true).withProfile(planned))
-        }
-
-        GoalChangeField.WEEKLY_FREQUENCY -> {
-            copy(weeklyFrequency = planned.weeklyFrequency ?: OnboardingRules.WEEKLY_FREQUENCY.first)
-        }
+    val planned = snapshot.profile.withPending(snapshot.pending - cancelled.toSet())
+    val fields = cancelled.map { it.field }.toSet()
+    var reverted = this
+    if (GoalChangeField.AXIS in fields || GoalChangeField.GOAL in fields) {
+        reverted = reverted.copy(goal = GoalUiState(loaded = true).withProfile(planned))
     }
+    if (GoalChangeField.WEEKLY_FREQUENCY in fields) {
+        reverted = reverted.copy(weeklyFrequency = planned.weeklyFrequency ?: OnboardingRules.WEEKLY_FREQUENCY.first)
+    }
+    return reverted
 }
 
 private fun GoalChangePlan.toSaved(): GoalSettingsSaved =
     when (this) {
         is GoalChangePlan.ImmediatePatch -> GoalSettingsSaved.Applied
         is GoalChangePlan.Reserve -> GoalSettingsSaved.Reserved(effectiveOn)
+        is GoalChangePlan.Rejected -> GoalSettingsSaved.Unchanged
     }
 
 /** 적용 중인 프로필에 대기 예약 값을 덮는다. 예약 Goal의 RECORD 목표 거리는 goal.distanceMeters다. */

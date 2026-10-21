@@ -139,6 +139,7 @@ fun GoalSettingsScreen(
                 text =
                     when (saved) {
                         GoalSettingsSaved.Applied -> stringResource(R.string.settings_goal_saved_applied)
+                        GoalSettingsSaved.Unchanged -> stringResource(R.string.settings_goal_unchanged)
                         is GoalSettingsSaved.Reserved -> stringResource(R.string.settings_goal_saved_reserved, dateText(saved.effectiveOn))
                     },
                 style = MaterialTheme.typography.bodyMedium,
