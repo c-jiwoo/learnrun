@@ -1,10 +1,12 @@
 package com.learnrun.core.data.stage
 
+import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.stage.DefaultLadderRules
 import com.learnrun.core.domain.stage.LadderRules
 import com.learnrun.core.domain.stage.NextRunKindReader
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
+import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyProgressReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import dagger.Module
@@ -35,4 +37,8 @@ object StageDataModule {
     @Provides
     @Singleton
     fun weeklyRunGuideRepository(implementation: WeeklyRunGuideRepositoryImpl): WeeklyRunGuideRepository = implementation
+
+    @Provides
+    @Singleton
+    fun todayRunPlanReader(implementation: ObserveTodayRunPlan): TodayRunPlanReader = implementation
 }

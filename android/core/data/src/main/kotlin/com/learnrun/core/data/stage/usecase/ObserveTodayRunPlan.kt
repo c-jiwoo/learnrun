@@ -1,0 +1,207 @@
+package com.learnrun.core.data.stage.usecase
+
+import androidx.room.withTransaction
+import com.learnrun.core.data.db.LearnRunDatabase
+import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.db.mapper.toDomain
+import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.db.mapper.toId
+import com.learnrun.core.data.repository.observeAccount
+import com.learnrun.core.data.stage.room.StageRuleCursorEntity
+import com.learnrun.core.data.stage.room.toEntity
+import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.common.isSuccess
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Experience
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.port.StageRuleEngine
+import com.learnrun.core.domain.stage.SelectionPolicy
+import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.WeekCalendar
+import com.learnrun.core.domain.stage.WeeklyPlanner
+import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.IntervalStyle
+import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.core.domain.stage.model.StageRuleCursor
+import com.learnrun.core.domain.stage.model.TodayRunPlan
+import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** 계정 Room의 한 시점에서 계획을 읽고, 바뀐 주간 평가 결과만 같은 트랜잭션으로 저장한다. */
+@Singleton
+class ObserveTodayRunPlan
+    @Inject
+    constructor(
+        private val databases: UserDatabaseProvider,
+        private val clock: Clock,
+        private val engine: StageRuleEngine,
+        private val outbox: OutboxWriter,
+    ) : TodayRunPlanReader {
+        private val selectionPolicy = SelectionPolicy()
+        private val planner = WeeklyPlanner()
+        private val evaluation = Mutex()
+        private var lastPlan: TodayRunPlan? = null
+
+        operator fun invoke(): Flow<TodayRunPlan> = observe()
+
+        override fun observe(): Flow<TodayRunPlan> =
+            databases
+                .observeAccount(
+                    locked = flow { emit(evaluation.withLock { versioned(locked(StageReadiness.NEEDS_ONBOARDING)) }) },
+                ) { db, userId ->
+                    // Flow별 값을 combine하지 않는다. invalidation은 다시 읽을 신호로만 쓴다.
+                    db.invalidationTracker
+                        .createFlow(
+                            "user_profiles",
+                            "stage_states",
+                            "stage_ladders",
+                            "weekly_run_guides",
+                            "weekly_run_guide_runs",
+                            "stage_rule_cursor",
+                            "ladder_reservations",
+                            "goal_change_reservations",
+                            "onboarding_progress",
+                            "measurement_results",
+                            "runs",
+                        ).map {
+                            evaluation.withLock {
+                                val plan = db.withTransaction { readAndPrepare(db, userId) }
+                                // 계정 전환 중 끝난 이전 DB 조회 결과를 노출하지 않는다.
+                                versioned(
+                                    if (databases.current.value?.database === db) plan else locked(StageReadiness.NEEDS_ONBOARDING),
+                                )
+                            }
+                        }
+                }.buffer(0)
+                .distinctUntilChanged()
+
+        private suspend fun readAndPrepare(
+            db: LearnRunDatabase,
+            userId: Id,
+        ): TodayRunPlan {
+            // 한 평가 안에서는 시각·시간대를 고정한다. 자정·broadcast tick은 T030에서 연결한다.
+            val now = clock.now()
+            val zone = clock.zoneId()
+            val evaluationClock =
+                object : Clock {
+                    override fun now() = now
+
+                    override fun zoneId() = zone
+                }
+            val owner = userId.toString()
+            val profile = db.userProfileDao().get(owner)?.toDomain()
+            if (profile == null || !profile.hasStageInputs(now.atZone(zone).year)) {
+                return locked(StageReadiness.NEEDS_ONBOARDING)
+            }
+            val state = db.stageDao().getStage(owner)?.toDomain()
+            if (state == null) {
+                if (db.onboardingProgressDao().get(owner)?.completedAt == null) {
+                    return locked(StageReadiness.NEEDS_ONBOARDING)
+                }
+                return locked(
+                    if (db.hasValidMeasurement(owner)) StageReadiness.NEEDS_LADDER_SELECTION else StageReadiness.NEEDS_FIRST_ASSESSMENT,
+                )
+            }
+            // 정상 복원된 상태는 과거 onboarding_progress·측정 상세 행이 없어도 유지한다.
+            val ladder = db.stageLadderDao().get(state.ladderId.toString())?.toDomain()
+            val maintenance =
+                selectionPolicy.resolve(state, ladder, RunSelection(RunSlotKind.MAINTENANCE), profile).getOrNull()
+                    ?: return locked(StageReadiness.NEEDS_LADDER_SELECTION)
+            val challengeTarget = selectionPolicy.resolve(state, ladder, RunSelection(RunSlotKind.CHALLENGE), profile).getOrNull()
+            val week = WeekCalendar.weekOf(now, zone)
+            val savedGuide = db.weeklyRunGuideDao().get(owner, week)?.toDomain()
+            val savedCursor = db.stageRuleCursorDao().get(owner)
+            val reservations = db.stageDao().listReservations(owner).map { it.toDomain() }
+            val decision =
+                engine.prepare(
+                    state,
+                    reservations,
+                    evaluationClock,
+                    WeeklyPreparationContext(
+                        weeklyFrequency = checkNotNull(profile.weeklyFrequency),
+                        guide = savedGuide,
+                        cursor = savedCursor?.let { StageRuleCursor(userId, it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId) },
+                    ),
+                )
+            // T029에서는 T027의 주 전환만 저장한다. 예약 적용·취소·교체는 Phase 8에서 맡는다.
+            val prepared = checkNotNull(decision.stageState)
+            decision.weeklyGuide?.takeIf { it != savedGuide }?.let { db.weeklyRunGuideDao().merge(it.toEntity()) }
+            decision.cursor?.let {
+                val entity = StageRuleCursorEntity(owner, it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId)
+                if (entity != savedCursor) db.stageRuleCursorDao().upsert(entity)
+            }
+            if (prepared != state) {
+                db.stageDao().upsertStage(prepared.toEntity())
+                outbox.foundation(db, userId, prepared.ladderId, stage = prepared)
+            }
+            val guide = checkNotNull(savedGuide ?: decision.weeklyGuide)
+            val challenge =
+                challengeTarget?.let {
+                    ChallengeAvailability.Available(checkNotNull(it.challengeStageNumber), it.goal, it.paceRange)
+                } ?: ChallengeAvailability.MaxStageReached
+            val scheduledKind = planner.nextDefaultKind(guide.weeklyFrequency, guide.completedRuns)
+            val defaultKind =
+                if (scheduledKind == RunSlotKind.CHALLENGE &&
+                    challengeTarget == null
+                ) {
+                    RunSlotKind.MAINTENANCE
+                } else {
+                    scheduledKind
+                }
+            return TodayRunPlan(
+                version = 0,
+                readiness = StageReadiness.READY,
+                axis = prepared.axis,
+                currentStageNumber = prepared.currentStageNumber,
+                ladderId = prepared.ladderId,
+                weekStart = guide.weekStart,
+                weeklyFrequency = guide.weeklyFrequency,
+                completedRuns = guide.completedRuns,
+                nextSlotIndex = planner.nextSlotIndex(guide.completedRuns),
+                defaultKind = defaultKind,
+                defaultSelection = RunSelection(defaultKind),
+                selectableStages = prepared.firstStageNumber..prepared.currentStageNumber,
+                challenge = challenge,
+                intervalStyle = if (profile.experience == Experience.NEW) IntervalStyle.WALK_RUN else IntervalStyle.STANDARD,
+                maintenance = maintenance,
+                judgementPendingRunIds = db.pendingRecordChallenges(owner),
+            )
+        }
+
+        // 버전은 여러 화면의 재구독에도 유지한다. 시각·cursor·서버 메타데이터만 바뀌면 올리지 않는다.
+        private fun versioned(content: TodayRunPlan): TodayRunPlan {
+            val previous = lastPlan
+            if (previous != null && previous.copy(version = 0) == content) return previous
+            return content.copy(version = (previous?.version ?: 0) + 1).also { lastPlan = it }
+        }
+
+        private fun locked(readiness: StageReadiness) = TodayRunPlan(version = 0, readiness = readiness)
+    }
+
+private fun UserProfile.hasStageInputs(year: Int): Boolean =
+    experience != null && axis != null && axis != Axis.WEIGHT &&
+        weeklyFrequency?.let { it in UserProfile.WEEKLY_FREQUENCY } == true &&
+        validate(year).isSuccess
+
+private fun LearnRunDatabase.hasValidMeasurement(userId: String): Boolean =
+    query("SELECT 1 FROM measurement_results WHERE user_id = ? AND valid = 1 LIMIT 1", arrayOf(userId)).use { it.moveToFirst() }
+
+private fun LearnRunDatabase.pendingRecordChallenges(userId: String): List<Id> =
+    query(
+        "SELECT id FROM runs WHERE user_id = ? AND kind = 'CHALLENGE' AND start_axis = 'RECORD' " +
+            "AND ended_at IS NOT NULL AND judgement_status = 'PENDING' ORDER BY started_at, id",
+        arrayOf(userId),
+    ).use { rows -> buildList { while (rows.moveToNext()) add(rows.getString(0).toId()) } }
