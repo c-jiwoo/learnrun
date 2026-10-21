@@ -20,6 +20,8 @@ import com.learnrun.core.domain.stage.model.TodayRunPlan
 class SelectionPolicy(
     private val calculator: LadderCalculator = LadderCalculator(),
 ) {
+    private val rules = DefaultLadderRules()
+
     /** Room에서 함께 읽은 현재 유지 목표와 도전 목표를 해석하며 사다리를 역산하지 않는다. */
     fun resolve(
         plan: TodayRunPlan,
@@ -46,13 +48,16 @@ class SelectionPolicy(
             return validationFailure("SELECTION_STALE")
         }
 
-        // 낮은 단계 목표와 인터벌 정책은 T049·T062에서 연결한다. 임의로 현재 단계로 대체하지 않는다.
-        if (selection.kind == RunSlotKind.INTERVAL ||
-            (selection.kind == RunSlotKind.MAINTENANCE && selection.stage != StageSelection.Current)
-        ) {
+        // 인터벌 선택 해석은 Phase 7에서 연결한다.
+        if (selection.kind == RunSlotKind.INTERVAL) {
             return DomainResult.Failure(DomainError.Unavailable())
         }
-        if (selection.kind == RunSlotKind.MAINTENANCE) return DomainResult.Success(maintenance)
+        if (selection.kind == RunSlotKind.MAINTENANCE) {
+            return when (val stage = selection.stage) {
+                StageSelection.Current -> DomainResult.Success(maintenance)
+                is StageSelection.Lower -> resolveLower(plan, maintenance, stage.stageNumber)
+            }
+        }
         return when (challenge) {
             ChallengeAvailability.MaxStageReached -> {
                 validationFailure("CHALLENGE_UNAVAILABLE")
@@ -70,6 +75,38 @@ class SelectionPolicy(
                 )
             }
         }
+    }
+
+    private fun resolveLower(
+        plan: TodayRunPlan,
+        maintenance: ResolvedRunTarget,
+        number: Int,
+    ): DomainResult<ResolvedRunTarget> {
+        val stages = plan.selectableStages ?: return validationFailure("SELECTION_STALE")
+        val current = maintenance.currentStageNumber
+        if (
+            stages.first < 1 || stages.last != current ||
+            current.toLong() - stages.first !in 0L until StageRuleConfig.DEFAULT.maxStagesPerLadder.toLong() ||
+            number !in stages || number >= current ||
+            plan.lowerStageTargets.size >= StageRuleConfig.DEFAULT.maxStagesPerLadder
+        ) {
+            return validationFailure("SELECTION_STALE")
+        }
+        // 목표를 역산하거나 누락된 단계를 현재 목표로 대체하지 않는다.
+        if (plan.lowerStageTargets.any { (index, target) ->
+                index !in stages || index >= current || target.selectedStageNumber != index ||
+                    target.currentStageNumber != current || target.ladderId != maintenance.ladderId ||
+                    target.axis != maintenance.axis || target.targetDistanceMeters != maintenance.targetDistanceMeters ||
+                    target.kind != RunSlotKind.MAINTENANCE || target.challengeStageNumber != null ||
+                    target.challengeGoal != null || target.intervalStyle != null ||
+                    !validGoal(target.goal, maintenance) || target.paceRange.validate() is DomainResult.Failure ||
+                    rules.clamp(target.axis, target.goal, target.targetDistanceMeters) != target.goal
+            }
+        ) {
+            return validationFailure("SELECTION_STALE")
+        }
+        val target = plan.lowerStageTargets[number] ?: return validationFailure("SELECTION_STALE")
+        return DomainResult.Success(target)
     }
 
     private fun validGoal(
@@ -101,10 +138,7 @@ class SelectionPolicy(
 
         try {
             val current = calculator.stepAt(ladder, state.currentStageNumber) ?: return validationFailure("SELECTION_STALE")
-            // 낮은 단계 유지·인터벌의 정책은 T049·T062에서 추가한다. 현재 단계로 대신 출발시키지 않는다.
-            if (selection.kind == RunSlotKind.INTERVAL ||
-                (selection.kind == RunSlotKind.MAINTENANCE && selection.stage != StageSelection.Current)
-            ) {
+            if (selection.kind == RunSlotKind.INTERVAL) {
                 return DomainResult.Failure(DomainError.Unavailable())
             }
             val isChallenge = selection.kind == RunSlotKind.CHALLENGE
@@ -113,7 +147,18 @@ class SelectionPolicy(
                     if (current.isMaxStage) return validationFailure("CHALLENGE_UNAVAILABLE")
                     calculator.stepAt(ladder, current.stageNumber + 1) ?: return validationFailure("CHALLENGE_UNAVAILABLE")
                 } else {
-                    current
+                    when (val stage = selection.stage) {
+                        StageSelection.Current -> {
+                            current
+                        }
+
+                        is StageSelection.Lower -> {
+                            if (stage.stageNumber < ladder.firstStageNumber || stage.stageNumber >= current.stageNumber) {
+                                return validationFailure("SELECTION_STALE")
+                            }
+                            calculator.stepAt(ladder, stage.stageNumber) ?: return validationFailure("SELECTION_STALE")
+                        }
+                    }
                 }
             return DomainResult.Success(
                 ResolvedRunTarget(
@@ -122,7 +167,7 @@ class SelectionPolicy(
                     targetDistanceMeters = ladder.targetDistanceMeters,
                     ladderId = ladder.id,
                     currentStageNumber = current.stageNumber,
-                    selectedStageNumber = current.stageNumber,
+                    selectedStageNumber = if (isChallenge) current.stageNumber else target.stageNumber,
                     challengeStageNumber = if (isChallenge) target.stageNumber else null,
                     challengeGoal = if (isChallenge) target.maintenanceGoal else null,
                     goal = target.maintenanceGoal,

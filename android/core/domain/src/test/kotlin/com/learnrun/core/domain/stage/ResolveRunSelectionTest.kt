@@ -139,13 +139,16 @@ class ResolveRunSelectionTest {
     }
 
     @Test
-    fun `나중 phase의 낮은 단계 유지와 인터벌을 현재 단계 유지로 대체하지 않는다`() {
-        for (selection in listOf(
-            RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4)),
-            RunSelection(RunSlotKind.INTERVAL),
-        )) {
-            assertEquals(DomainResult.Failure(DomainError.Unavailable()), resolve(plan(Axis.DURATION), selection))
-        }
+    fun `누락된 낮은 단계 목표는 stale이고 인터벌은 연결 전까지 Unavailable이다`() {
+        val plan = plan(Axis.DURATION)
+        assertEquals(
+            failure("SELECTION_STALE"),
+            resolve(plan, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4))),
+        )
+        assertEquals(
+            DomainResult.Failure(DomainError.Unavailable()),
+            resolve(plan, RunSelection(RunSlotKind.INTERVAL)),
+        )
     }
 
     @Test

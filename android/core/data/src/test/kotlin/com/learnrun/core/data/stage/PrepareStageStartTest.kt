@@ -16,6 +16,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.consent.ConsentKind
@@ -194,16 +195,126 @@ class PrepareStageStartTest {
         }
 
     @Test
-    fun `범위 안 낮은 단계는 아직 Unavailable이며 주간 평가를 모두 롤백한다`() =
+    fun `범위 안 낮은 단계는 새 주 평가 뒤 낮은 목표로 준비하고 현재 단계와 도달 시각은 유지한다`() =
         runTest {
             val sample = seed()
             clock.advance(Duration.ofDays(7))
             val input = request().copy(selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4)))
-            assertEquals(DomainResult.Failure(DomainError.Unavailable()), stages().prepareStart(input))
-            assertEquals(sample.stageState, stages().observe().first())
-            assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
-            assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
-            assertTrue(account.outbox().isEmpty())
+            val prepared = stages().prepareStart(input).getOrNull()!!
+            val target = calculator.stepAt(sample.stageLadders.single(), 4)!!
+            assertEquals(5, prepared.currentStageNumber)
+            assertEquals(4, prepared.selectedStageNumber)
+            assertEquals(target.maintenanceGoal, prepared.preparedGoalSnapshot!!.goal)
+            assertEquals(target.paceRange, prepared.targetPace)
+            assertEquals(sample.stageState!!.copy(belongingWeek = week.plusWeeks(1)), stages().observe().first())
+            assertNotNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
+            assertNotNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+            assertEquals(1, account.outbox().size)
+        }
+
+    @Test
+    fun `세 축과 연속 사다리의 낮은 출발 목표는 실제 run에 고정되고 이후 승급과 프로필 변경에도 보존된다`() =
+        runTest {
+            val sample = seed()
+            for (axis in listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD)) {
+                for (first in listOf(1, 31)) {
+                    val firstGoal =
+                        when (axis) {
+                            Axis.DURATION -> Goal(axis, durationMs = 720_000L)
+                            Axis.DISTANCE -> Goal(axis, distanceMeters = 1_800.0)
+                            Axis.RECORD -> Goal(axis, distanceMeters = 5_000.0, targetTimeMs = 2_160_000L)
+                            Axis.WEIGHT -> error("체중 전용 사다리는 없다")
+                        }
+                    val ladder =
+                        calculator.create(
+                            source = if (first == 1) LadderSource.FIRST_ASSESSMENT else LadderSource.REASSESSMENT,
+                            axis = axis,
+                            targetDistanceMeters = if (axis == Axis.RECORD) firstGoal.distanceMeters else null,
+                            firstGoal = firstGoal,
+                            firstPace = PaceRange(417.0, 447.0),
+                            firstStageNumber = first,
+                            basis =
+                                LadderBasis(
+                                    account.userId,
+                                    ladderReservationId = ids.newId(),
+                                    basisMeasurementId = sample.stageState!!.assessmentId,
+                                ),
+                            clock = clock,
+                        )
+                    account.db.stageLadderDao().insert(ladder.toEntity())
+                    val current = calculator.stepAt(ladder, first + 5)!!
+                    val state =
+                        sample.stageState!!.copy(
+                            axis = axis,
+                            ladderId = ladder.id,
+                            firstStageNumber = first,
+                            firstStageGoal = firstGoal,
+                            currentStageNumber = current.stageNumber,
+                            maintenanceGoal = current.maintenanceGoal,
+                            challengeGoal = current.challengeGoal,
+                            targetPace = current.paceRange,
+                        )
+                    account.db.stageDao().upsertStage(state.toEntity())
+                    // T092 결정 전에는 바뀐 프로필 축·목표로 사다리를 다시 계산하지 않는다.
+                    account.db.userProfileDao().upsert(
+                        sample.profile
+                            .copy(
+                                axis = Axis.DISTANCE,
+                                goal = Goal(Axis.DISTANCE, distanceMeters = 13_000.0),
+                                targetDistanceMeters = null,
+                            ).toEntity(null, null),
+                    )
+                    val selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(first + 4))
+                    val input = request().copy(selection = selection, preparedPlanVersion = Long.MAX_VALUE)
+                    val prepared = stages().prepareStart(input).getOrNull()!!
+                    val lower = calculator.stepAt(ladder, first + 4)!!
+                    assertEquals(state.currentStageNumber, prepared.currentStageNumber)
+                    assertEquals(lower.stageNumber, prepared.selectedStageNumber)
+                    assertEquals(lower.maintenanceGoal, prepared.preparedGoalSnapshot!!.goal)
+                    assertEquals(lower.paceRange, prepared.targetPace)
+                    assertEquals(ladder.id, prepared.ladderId)
+                    assertEquals(axis, prepared.axis)
+                    assertEquals(ladder.targetDistanceMeters, prepared.targetDistanceMeters)
+                    assertNull(prepared.challengeGoal)
+                    assertNull(prepared.challengeStageNumber)
+                    assertEquals(state, stages().observe().first())
+
+                    val runId = runs().start(input.copy(startSnapshot = prepared)).getOrNull()!!
+                    val stored = runs().observe(runId).first()!!
+                    assertEquals(RunKind.MAINTENANCE, stored.kind)
+                    assertEquals(prepared.preparedGoalSnapshot, stored.goalSnapshot)
+                    assertEquals(lower.stageNumber, stored.goalSnapshot.stageNumber)
+                    assertEquals(ladder.id, stored.goalSnapshot.ladderId)
+                    assertEquals(lower.paceRange, stored.start.targetPace)
+                    assertEquals(state.currentStageNumber, stored.start.currentStageNumber)
+                    assertEquals(lower.stageNumber, stored.start.selectedStageNumber)
+                    assertNull(stored.start.preparedGoalSnapshot)
+
+                    val next = calculator.stepAt(ladder, first + 6)!!
+                    account.db.stageDao().upsertStage(
+                        state
+                            .copy(
+                                currentStageNumber = next.stageNumber,
+                                maintenanceGoal = next.maintenanceGoal,
+                                challengeGoal = next.challengeGoal,
+                                targetPace = next.paceRange,
+                                reachedAt = clock.now().plusSeconds(10),
+                            ).toEntity(),
+                    )
+                    account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
+                    val default = stages().prepareStart(request()).getOrNull()!!
+                    assertEquals(next.stageNumber, default.selectedStageNumber)
+                    assertEquals(next.maintenanceGoal, default.preparedGoalSnapshot!!.goal)
+                    assertEquals(stored, runs().observe(runId).first())
+                    assertEquals(
+                        ladder,
+                        account.db
+                            .stageLadderDao()
+                            .get(ladder.id.toString())!!
+                            .toDomain(),
+                    )
+                }
+            }
         }
 
     @Test

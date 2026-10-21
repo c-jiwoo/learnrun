@@ -133,7 +133,7 @@ Epic: S15P31E104-122
 
 ### Implementation for User Story 3
 
-- [ ] T049 [US3] `SelectionPolicy`에 `Lower(n)` 해석(`firstStageNumber ≤ n < current`), CHALLENGE 전환 시 Current 정규화, `selectableStages` 계산을 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/SelectionPolicy.kt)
+- [x] T049 [US3] `SelectionPolicy`에 `Lower(n)` 해석(`firstStageNumber ≤ n < current`), CHALLENGE 전환 시 Current 정규화, `selectableStages` 계산을 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/SelectionPolicy.kt)
 - [ ] T050 [US3] `RunSelectionPanel`에 단계 선택기를 넣고, 이번 선택 단계가 현재와 다르면 구분해 보여 준다. 화면을 다시 열면 항상 현재 단계가 기본 선택이다(FR-004, FR-029) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt)
 - [ ] T051 [P] [US3] 샘플 시나리오 `STAGE_LOWER_SELECTION`을 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
 
