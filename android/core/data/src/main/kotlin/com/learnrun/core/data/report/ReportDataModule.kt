@@ -1,6 +1,7 @@
 package com.learnrun.core.data.report
 
 import com.learnrun.core.domain.report.ReportDetailRepository
+import com.learnrun.core.domain.report.card.RecordCardRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -14,4 +15,8 @@ abstract class ReportDataModule {
     @Binds
     @Singleton
     abstract fun reportDetailRepository(impl: ReportDetailRepositoryImpl): ReportDetailRepository
+
+    @Binds
+    @Singleton
+    abstract fun recordCardRepository(impl: RecordCardRepositoryImpl): RecordCardRepository
 }

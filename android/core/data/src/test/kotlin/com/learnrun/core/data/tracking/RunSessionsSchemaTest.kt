@@ -86,7 +86,7 @@ class RunSessionsSchemaTest {
             assertEquals(true, "run_sessions" in tables)
             assertEquals(true, "runs" in tables)
             assertEquals(true, "prerun_drafts" in tables)
-            assertEquals(6, migrated.openHelper.readableDatabase.version)
+            assertEquals(8, migrated.openHelper.readableDatabase.version)
         } finally {
             migrated.close()
             context.deleteDatabase(name)
