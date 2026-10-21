@@ -5,6 +5,7 @@ import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.data.repository.write
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.common.map
@@ -69,6 +70,10 @@ class GoalSettingsRepositoryImpl
                                 (profiles.reserveChange(change) as? DomainResult.Failure)?.let { return@transact it }
                             }
                             DomainResult.Success(Unit)
+                        }
+
+                        is GoalChangePlan.Rejected -> {
+                            DomainResult.Failure(DomainError.Validation(plan.violation.code, plan.violation.field))
                         }
                     }
                 }

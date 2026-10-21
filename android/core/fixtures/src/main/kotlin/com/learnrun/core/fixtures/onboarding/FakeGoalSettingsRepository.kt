@@ -1,5 +1,6 @@
 package com.learnrun.core.fixtures.onboarding
 
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.model.GoalChangeStatus
@@ -43,6 +44,10 @@ class FakeGoalSettingsRepository(
                     plan.cancelIds.forEach { id -> (profiles.cancelChange(id) as? DomainResult.Failure)?.let { return it } }
                     plan.changes.forEach { change -> (profiles.reserveChange(change) as? DomainResult.Failure)?.let { return it } }
                     DomainResult.Success(Unit)
+                }
+
+                is GoalChangePlan.Rejected -> {
+                    DomainResult.Failure(DomainError.Validation(plan.violation.code, plan.violation.field))
                 }
             }
         if (result is DomainResult.Success) plans += plan

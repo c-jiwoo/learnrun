@@ -179,6 +179,63 @@ class GoalSettingsRepositoryImplTest {
         }
 
     @Test
+    fun `취소 뒤 첫 예약에서 실패해도 취소를 되돌린다`() =
+        runTest {
+            given()
+            repository.apply(plan(distanceEdit))
+            val before = repository.observe().first().pending
+            val failing =
+                GoalChangePlan.Reserve(
+                    changes = listOf(GoalChangeInput(GoalChangeValue.WeeklyFrequency(9))),
+                    cancelIds = before.map { it.id },
+                    effectiveOn = nextMonday,
+                )
+
+            assertTrue(repository.apply(failing).errorOrNull() is DomainError.Validation)
+            assertEquals(before, repository.observe().first().pending)
+        }
+
+    @Test
+    fun `DB 쓰기가 실패해도 앞서 한 취소를 되돌린다`() =
+        runTest {
+            given()
+            repository.apply(plan(distanceEdit))
+            val before = repository.observe().first().pending
+            val outboxBefore = account.outbox().size
+            // 취소의 outbox는 통과시키고 다음 예약의 outbox insert에서 SQLite 오류를 낸다.
+            account.failOn("outbox", condition = "(SELECT count(*) FROM outbox) >= ${outboxBefore + 1}")
+            val next =
+                GoalChangePlan.Reserve(
+                    changes = listOf(GoalChangeInput(GoalChangeValue.WeeklyFrequency(3))),
+                    cancelIds = listOf(before.first().id),
+                    effectiveOn = nextMonday,
+                )
+
+            assertTrue(repository.apply(next).errorOrNull() is DomainError.Unavailable)
+            account.clearFailures("outbox")
+            assertEquals(before, repository.observe().first().pending)
+            assertEquals(outboxBefore, account.outbox().size)
+        }
+
+    @Test
+    fun `예약으로 표현할 수 없는 변경은 아무것도 쓰지 않는다`() =
+        runTest {
+            given()
+
+            val result = repository.apply(plan(GoalEdit(Axis.DISTANCE, GoalInput(), weeklyFrequency = 2)))
+
+            assertEquals(DomainError.Validation(GoalChangePlanner.GOAL_REQUIRED_WITH_STAGE, "goal"), result.errorOrNull())
+            assertTrue(
+                repository
+                    .observe()
+                    .first()
+                    .pending
+                    .isEmpty(),
+            )
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test
     fun `예약을 취소하면 대기 목록에서 빠진다`() =
         runTest {
             given()
