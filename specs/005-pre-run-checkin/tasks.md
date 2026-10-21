@@ -78,7 +78,7 @@ Epic: S15P31E104-139
 - [ ] T024 [US1] 측정 모드: 화면 맨 위 `assessmentGuide` slot에 003 `FirstAssessmentGuideCard(plan)`을 붙이고(app 모듈 연결 포함, 카드 내용 확인은 003이 한다) 체크인·종류 선택을 숨기며, 스테이지 순서와 목표 페이스 범위를 보여 주지 않는다(US1-7, FR-001, FR-002, FR-003) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunScreen.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T025 [US1] 인터벌 구역: 선택 종류가 INTERVAL이면 ViewModel이 007 `IntervalPlanner.build(IntervalPlanInput)`로 `IntervalPlan`을 만들어 `intervalSection` slot(007 `IntervalPlanSection(plan)`, app 모듈 연결 포함)에 넘기고, CHALLENGE로 바꾸면 plan을 버린다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunViewModel.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T026 [US1] `PreRunStartRequestFactory`로 draft·004 선택·003 `AssessmentPlan`·007 `IntervalPlan`을 006 `RunStartRequest(start, policyInput)`로 묶는다(`start`의 kind·checkIn·selection·preparedPlanVersion·autoPause·weather, 측정은 003 `AssessmentStartMapper`). draftId는 요청에 넣지 않고 중복 시작 방지에만 쓴다(prerun-handoff 1.2.0 §3) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt)
-- [ ] T027 [US1] `StartRun` use case: 006 `RunSessionController.start(request)` 성공이면 draft 삭제, `SELECTION_STALE`·`CHALLENGE_UNAVAILABLE`·`STAGE_NOT_READY`면 최신 `TodayRunPlan`을 다시 보여 주고 draft 유지, `NOT_ALLOWED`(runSession·policy)·`FOREGROUND_START_FAILED`면 실패를 보여 주고 draft 유지(prerun-handoff 1.2.0 §4). 측정 시작은 003 ASSESSMENT `RunPolicy`가 등록돼야 실제로 동작하므로 그 전에는 fake로 검증한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/StartRun.kt)
+- [ ] T027 [US1] `StartRun` use case: 006 `RunSessionController.start(request)` 성공이면 draft 삭제, `SELECTION_STALE`·`CHALLENGE_UNAVAILABLE`·`STAGE_NOT_READY`면 최신 `TodayRunPlan`을 다시 보여 주고 draft 유지, `NOT_ALLOWED`(runSession·policy)·`FOREGROUND_START_FAILED`면 실패를 보여 주고 draft 유지(prerun-handoff 1.2.0 §4). 측정 시작은 ASSESSMENT `RunPolicy` 어댑터(003 `AssessmentEndPolicy`를 006 `RunPolicy`로 감싼 것)가 등록돼야 실제로 동작하므로 그 전에는 fake로 검증한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/StartRun.kt)
 
 **Checkpoint**: 시작 화면에서 오늘의 달리기 확인·선택·체크인을 끝내고 006 시작 요청을 만들 수 있다. MVP 시연 가능
 
@@ -200,7 +200,7 @@ Epic: S15P31E104-139
 
 - **001 선행**: 001 Setup·Foundational(모노레포, Room DB, 001 계약 1.1.0 엔티티·repository, 코치 문구 파일과 checker, `LearnRunNavHost`·설정 화면 뼈대, debug 메뉴, 서버 공통 패키지)이 끝나야 Phase 1을 시작한다.
 - **다른 spec 선행(부분)**: feature 모듈 의존은 없다. 004 `RunSelectionPanel`, 003 `FirstAssessmentGuideCard`, 007 `IntervalPlanSection`은 app 모듈 slot으로 들어온다. 2026-10-21 기준 003·004(Phase 6까지)·006·007·013 Foundational이 dev에 있어 실제 계약으로 진행하고, 테스트는 fake로 한다. 남은 선행은 두 가지다.
-  - 003 ASSESSMENT `RunPolicy` 등록: 없으면 측정 시작이 `Validation(NOT_ALLOWED, "policy")`로 실패한다(T026·T027 측정 경로, T062).
+  - ASSESSMENT `RunPolicy` 어댑터: 003 측정 규칙은 완료됐지만 `AssessmentEndPolicy`를 006 `RunPolicy`로 감싸 `@IntoMap`으로 등록하는 작업이 003·006 어느 tasks에도 없다(003 T063 통합 테스트 전에 필요, 담당 미정). 없으면 측정 시작이 `Validation(NOT_ALLOWED, "policy")`로 실패한다(T026·T027 측정 경로, T062).
   - 004 Phase 7(인터벌 선택, T064 등): 그 전에는 `RunSelectionPanel`에 인터벌 선택지가 없고 `prepareStart`가 INTERVAL에 호출자 `startSnapshot`을 요구한다(T025·T026 인터벌 경로).
 - **Setup (Phase 1)** → **Foundational (Phase 2)** → User Story phase. Foundational이 끝나기 전에는 User Story를 시작하지 않는다.
 - **US1 (Phase 3)**: Foundational 뒤. `PreRunStartRequestFactory`·`StartRun`을 만들어 이후 스토리가 붙인다.

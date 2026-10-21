@@ -126,7 +126,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 | 004 선택 패널 | `RunSelectionPanel(plan, selection, onSelectionChange)` | `onReassess` 인자 추가 | app이 003 재측정 route로 이어 준다 |
 | 003 측정 계획 | `AssessmentPlanFactory.create(profile, stage, clock): AssessmentPlan` | `create(profile, stage): DomainResult<AssessmentPlan>`, 종류는 `stage` 유무로 결정 | 실패면 측정 모드를 열지 않고 오류를 보여 준다 |
 | 003 측정 시작 | `policyInput = AssessmentPlan` | `AssessmentPlan`은 `PolicyInput`이 아니고, `AssessmentStartMapper.toStartRequest`가 `goalSnapshot`에 구성을 넣는다 | 측정 요청은 매퍼로 만들고 `policyInput = NoPolicyInput` |
-| 003 측정 정책 등록 | 006에 ASSESSMENT `RunPolicy`가 있다고 가정 | STAGE(006)·INTERVAL(007)만 등록돼 있다 | 측정 시작은 `Validation(NOT_ALLOWED, "policy")`로 실패한다. 003이 등록할 때까지 측정 시작 연결을 끝낼 수 없다 |
+| 측정 정책 등록 | 006에 ASSESSMENT `RunPolicy`가 있다고 가정 | 003 측정 규칙은 완료됐지만 `AssessmentEndPolicy`를 006 `RunPolicy`로 감싸 등록하는 어댑터가 003·006 어느 tasks에도 없다. 등록된 정책은 STAGE(006)·INTERVAL(007)뿐이다 | 측정 시작은 `Validation(NOT_ALLOWED, "policy")`로 실패한다. 어댑터가 들어올 때까지 측정 시작 연결을 끝낼 수 없다(contracts/prerun-handoff.md §7) |
 | 006 시작 요청 | `policy`·`draftId`·`preparedAt`·`localDate`·`zoneId`·`lastFix` 필드 | `RunStartRequest(start, policyInput)`. `policy`는 `start.kind`에서 정한다. 나머지 필드는 없다 | 요청에 넣지 않고 005 안에서만 쓴다 |
 | 006 위치 | `FusedLocationSource` 직접 사용, 마지막 위치 조회 | `LocationUpdates` port(`fixes()`, `availability()`). 마지막 위치 조회 없음 | port를 쓰고, 날씨 첫 질의는 첫 fix를 기다린다 |
 | 006 위치 오류 | `Validation(LOCATION_UNAVAILABLE)` | 없음. 시작 실패 코드는 `NOT_ALLOWED`(runSession·policy), `FOREGROUND_START_FAILED` | 권한·위치 서비스는 시작 전에 권한 카드로 막는다 |

@@ -137,5 +137,5 @@ feature/prerun은 다른 feature 모듈을 참조하지 않는다. `PreRunScreen
 
 | 항목 | 현재 상태 | 005 영향 |
 | --- | --- | --- |
-| 003 ASSESSMENT `RunPolicy` 등록 | 006 `TrackingModule`은 STAGE, 007 `IntervalModule`은 INTERVAL만 `@IntoMap`으로 등록한다. ASSESSMENT 정책은 등록돼 있지 않다 | 측정 모드 시작이 `Validation(NOT_ALLOWED, "policy")`로 실패한다. 003이 등록하기 전에는 측정 모드 시작 연결(US1 T026·T027)을 끝낼 수 없다 |
+| ASSESSMENT `RunPolicy` 어댑터 | 003은 측정 규칙(`AssessmentEndPolicy`, `AssessmentHud` 등)을 모두 구현했다. 006 계약(run-session.md)은 003이 ASSESSMENT `RunPolicy`를 구현해 `@IntoMap`으로 등록한다고 하지만, `AssessmentEndPolicy`를 `RunPolicy`로 감싸 등록하는 어댑터는 003·006 어느 tasks에도 체크박스가 없고 코드에도 없다. 등록된 정책은 STAGE(006)·INTERVAL(007)뿐이다. 003 Polish T063(통합 테스트, 미완료) 전에 필요하며 담당을 정해야 한다 | 측정 모드 시작이 `Validation(NOT_ALLOWED, "policy")`로 실패한다. 어댑터가 들어오기 전에는 측정 모드 시작 연결(US1 T026·T027)을 실제로 끝낼 수 없다 |
 | 004 인터벌 선택(004 Phase 7, T064 등) | `RunSelectionPanel`에 인터벌 선택지가 없다. `prepareStart`는 INTERVAL이면 호출자가 넣은 `startSnapshot`을 요구한다 | 005 인터벌 구역·인터벌 시작(US1 T025·T026)은 004 Phase 7 이후에 연결한다 |
