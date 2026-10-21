@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -42,6 +43,7 @@ object GoalTestTags {
     const val RECORD_SECONDS = "onboarding_goal_record_seconds"
     const val NEXT = "onboarding_goal_next"
     const val ERROR = "onboarding_goal_error"
+    const val RECORD_SUGGESTION = "onboarding_goal_record_suggestion"
 
     fun axis(axis: Axis) = "onboarding_goal_axis_${axis.name}"
 
@@ -97,43 +99,7 @@ fun GoalScreen(
             text = stringResource(R.string.onboarding_goal_title),
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
         )
-        Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(OnboardingDimens.itemGap)) {
-            GoalViewModel.RUNNING_AXES.forEach { axis ->
-                OnboardingOption(
-                    text = stringResource(axis.label()),
-                    selected = state.axis == axis,
-                    onClick = { actions.selectAxis(axis) },
-                    enabled = state.loaded,
-                    modifier = Modifier.testTag(GoalTestTags.axis(axis)),
-                )
-            }
-        }
-        when (state.axis) {
-            Axis.DURATION -> {
-                DurationInput(state, actions)
-            }
-
-            Axis.DISTANCE -> {
-                DistanceInput(state, actions, required = false)
-            }
-
-            Axis.RECORD -> {
-                DistanceInput(state, actions, required = true)
-                RecordTimeInput(state, actions)
-            }
-
-            Axis.WEIGHT, null -> {
-                Unit
-            }
-        }
-        state.violations.firstOrNull()?.let {
-            Text(
-                text = stringResource(errorText(it.code)),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag(GoalTestTags.ERROR),
-            )
-        }
+        GoalEditor(state, actions)
         if (state.saveFailed) {
             Text(
                 text = stringResource(R.string.onboarding_save_failed),
@@ -146,6 +112,56 @@ fun GoalScreen(
             onClick = actions.submit,
             enabled = state.loaded && !state.saving,
             modifier = Modifier.testTag(GoalTestTags.NEXT),
+        )
+    }
+}
+
+/**
+ * 축 선택과 축별 목표 입력, 첫 번째 위반 문구. 온보딩 목표 단계와 설정(US5)이 같이 쓴다.
+ * [recordSuggestionMs]가 있으면 기록 줄이기 목표 기록 칸 아래에 예상 기록 추천을 보여 주고, 고르면 [onUseSuggestion]을 부른다.
+ */
+@Composable
+internal fun GoalEditor(
+    state: GoalUiState,
+    actions: GoalActions,
+    recordSuggestionMs: Long? = null,
+    onUseSuggestion: () -> Unit = {},
+) {
+    Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(OnboardingDimens.itemGap)) {
+        GoalViewModel.RUNNING_AXES.forEach { axis ->
+            OnboardingOption(
+                text = stringResource(axis.label()),
+                selected = state.axis == axis,
+                onClick = { actions.selectAxis(axis) },
+                enabled = state.loaded,
+                modifier = Modifier.testTag(GoalTestTags.axis(axis)),
+            )
+        }
+    }
+    when (state.axis) {
+        Axis.DURATION -> {
+            DurationInput(state, actions)
+        }
+
+        Axis.DISTANCE -> {
+            DistanceInput(state, actions, required = false)
+        }
+
+        Axis.RECORD -> {
+            DistanceInput(state, actions, required = true)
+            RecordTimeInput(state, actions, recordSuggestionMs, onUseSuggestion)
+        }
+
+        Axis.WEIGHT, null -> {
+            Unit
+        }
+    }
+    state.violations.firstOrNull()?.let {
+        Text(
+            text = stringResource(errorText(it.code)),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag(GoalTestTags.ERROR),
         )
     }
 }
@@ -199,6 +215,8 @@ private fun DistanceInput(
 private fun RecordTimeInput(
     state: GoalUiState,
     actions: GoalActions,
+    suggestionMs: Long?,
+    onUseSuggestion: () -> Unit,
 ) {
     Text(text = stringResource(R.string.onboarding_goal_record_label), style = MaterialTheme.typography.titleSmall)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OnboardingDimens.itemGap)) {
@@ -223,6 +241,14 @@ private fun RecordTimeInput(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    suggestionMs?.let { ms ->
+        val seconds = ms / 1_000
+        AssistChip(
+            onClick = onUseSuggestion,
+            label = { Text(stringResource(R.string.settings_goal_record_suggestion, seconds / 60, seconds % 60)) },
+            modifier = Modifier.testTag(GoalTestTags.RECORD_SUGGESTION),
+        )
+    }
 }
 
 @Composable
