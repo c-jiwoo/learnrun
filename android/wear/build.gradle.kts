@@ -26,8 +26,14 @@ android {
         create("fake") {
             dimension = "api"
             applicationIdSuffix = ".fake"
+            buildConfigField("boolean", "USE_PLATFORM_WATCH_ADAPTERS", "false")
+            manifestPlaceholders["platformWatchServiceEnabled"] = "false"
         }
-        create("server") { dimension = "api" }
+        create("server") {
+            dimension = "api"
+            buildConfigField("boolean", "USE_PLATFORM_WATCH_ADAPTERS", "true")
+            manifestPlaceholders["platformWatchServiceEnabled"] = "true"
+        }
     }
 
     buildTypes {
@@ -44,6 +50,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
@@ -65,6 +72,7 @@ kotlin {
 dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:data"))
+    add("fakeImplementation", project(":core:fixtures"))
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
