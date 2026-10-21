@@ -176,6 +176,8 @@ class RunEngine(
         state = RunSessionState.RUNNING
         filter.begin(now())
         announceCadenceUnavailable()
+        // 생성 때 Started로 받은 정책 안내(007 워밍업 등)를 FGS가 올라온 지금 요청한다. 생성자에서는 상태만 받아 두었다.
+        decision.voice.forEach { voice.request(it) }
         emit(RunEvent.Started(context.runId))
         publish(sampleAt(now()))
         checkpoint(now())
