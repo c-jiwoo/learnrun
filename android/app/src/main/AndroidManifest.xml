@@ -11,6 +11,7 @@
     <!-- 013은 Health Connect에서 종료 기록의 심박 공백과 체중만 읽는다. -->
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <!-- 종료 10분 뒤 심박 보충을 WatchSyncWorker가 앱이 foreground가 아닐 때 다시 읽는다(T026). -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
     <!-- Android 13 이하에서 별도 Health Connect 앱의 설치 여부를 확인한다. -->
