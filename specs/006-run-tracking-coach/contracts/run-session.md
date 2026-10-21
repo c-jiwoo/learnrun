@@ -68,7 +68,7 @@
 
 | signature | 설명 |
 | --- | --- |
-| `fun initialRecord(start: RunStartSnapshot): RecordSupplement?` | 시작 때 한 번, run 생성과 같은 Room 트랜잭션에 넣을 기록 보충값. 007은 계획 `intervals`와 `intervalSummary` 구성 정보를 돌려준다. 기본 구현은 null. |
+| `fun initialRecord(input: PolicyInput, start: RunStartSnapshot): RecordSupplement?` | 시작 때 한 번, run 생성과 같은 Room 트랜잭션에 넣을 기록 보충값. 007은 계획 `intervals`와 `intervalSummary` 구성 정보를 돌려준다. 기본 구현은 null. |
 | `fun initialState(input: PolicyInput, start: RunStartSnapshot): PolicyState` | 시작 때 한 번. 직렬화해 `run_sessions.policyState`에 저장한다. |
 | `fun onTick(state, tick: EngineTick): PolicyDecision` | `EngineTick` = 이동 시간·거리·일시정지 여부·멈춤 지속 시간(`MotionDetector`, 자동 일시정지 설정과 관계없이 채움)·최근 샘플. |
 | `fun onEvent(state, event: RunEvent): PolicyDecision` | |

@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
     alias(libs.plugins.android.junit5)
 }
 
@@ -44,6 +46,10 @@ dependencies {
     implementation(project(":core:designsystem"))
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+
+    // IntervalPolicy를 006 RunPolicy map에 등록한다(IntervalModule).
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

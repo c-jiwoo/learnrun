@@ -324,6 +324,7 @@ private fun Tracking.merge(patch: TrackingPatch): Tracking =
         goalCompletedAt = goalCompletedAt ?: patch.goalCompletedAt,
         cadenceValid = patch.cadenceValid ?: cadenceValid,
         trackingRuleVersion = patch.trackingRuleVersion ?: trackingRuleVersion,
+        intervalSummary = patch.intervalSummary ?: intervalSummary,
     )
 
 private fun <T, K> upsert(
