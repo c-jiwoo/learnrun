@@ -64,7 +64,7 @@ Epic: S15P31E104-136
 - [x] T011 [P] [US1] `IntervalPlanner.build`: 기본·걷기달리기 구성, 빠른 구간 목표(DEFAULT는 스테이지 범위 양쪽 −30초/km, 폭 유지, 180초 하한, WALK_RUN은 스테이지 범위 그대로), 휴대폰+워치 심박 구간(하한 올림·상한 내림), 검증 규칙, 화면용 `totalPlannedMs`·`repetitions`·라벨 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPlanner.kt)
 - [x] T012 [P] [US1] `IntervalPlanSection(plan)` 컴포저블: 005 시작 화면 인터벌 구역 slot에 들어가는 조각. 005 ViewModel이 `IntervalPlanner.build`로 만든 plan을 받아 버튼 없이 구성만 보여 줌 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/plan/IntervalPlanSection.kt)
 - [x] T013 [US1] `IntervalPolicy.initialRecord`·`initialState`: plan을 001 `Interval` 계획 필드와 `intervalSummary` 구성 정보로 나눠 `RecordSupplement`로 돌려주고, `IntervalPolicyState`(currentIndex 0, 워밍업 ACTIVE) 생성. 001 계약 1.1.0의 `intervalSummary` 필드 필요 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
-- [ ] T014 [US1] Hilt 모듈: `IntervalPolicy`를 `RunPolicy` `@IntoMap(INTERVAL)`로 등록 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/di/IntervalModule.kt)
+- [x] T014 [US1] Hilt 모듈: `IntervalPolicy`를 `RunPolicy` `@IntoMap(INTERVAL)`로 등록 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/di/IntervalModule.kt)
 
 **Checkpoint**: 구성을 보여 주고 시작 보충값을 만든다. 005 slot 데모와 006 시작 저장 연동이 가능하다.
 
