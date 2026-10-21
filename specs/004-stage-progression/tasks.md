@@ -201,6 +201,7 @@ Epic: S15P31E104-122
 - [ ] T073 `prepareStart`에 워치만 경로를 넣는다: `mode = WATCH`이면 휴대폰 run을 만들지 않지만 T070과 같은 RESERVED 교체 적용을 한 트랜잭션으로 하고 snapshot을 돌려준다. 005는 이 snapshot의 목표를 워치로 보내고 013은 그 값으로 시작 조건을 고정한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/StageRepositoryImpl.kt)
 - [ ] T074 `TodayRunPlan.pendingReplacement`(새 사다리 시작 단계·첫 목표·페이스 미리보기)와 `reselectionRequired`를 채운다. 예약 취소 뒤 재선택 안내 화면은 003 US3이 이 값을 읽어 만든다(FR-033) (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/usecase/ObserveTodayRunPlan.kt)
 - [ ] T075 [P] 샘플 시나리오 `STAGE_GOAL_CHANGE_MONDAY`를 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
+- [ ] T092 002 FR-018 개정(2026-10-21)에 맞춰 축·목표 값 변경 처리를 정하고 반영한다. 002는 이제 축·목표 값(목표 거리 포함)을 사다리가 있어도 001 목표 변경 예약 없이 바로 프로필에 쓰고, 주간 빈도만 다음 주 월요일 예약으로 남긴다. **004 결정 필요**: 주 중간에 프로필 축·목표가 바뀌었을 때 스테이지 상태·사다리·이번 주 배치를 언제 어떻게 맞출지(예: 다음 `prepare`에서 마지막 유효 측정으로 사다리를 바로 교체 / 이번 주는 옛 축으로 끝내고 다음 월요일 교체), 그 사이 프로필 축과 스테이지 축이 다를 때 화면·판정이 어느 쪽을 따를지. 정한 내용으로 004 spec FR-003·FR-008과 T066·T070·T071·T075의 "월요일 목표 변경 예약 적용" 경로를 고친다. 개정 전에 만든 `AXIS`·`GOAL` 대기 예약은 계속 적용할 수 있어야 한다. 끝낸 달리기·XP는 줄이지 않는다(002 FR-021) (002 FR-018·research R5)
 
 **Checkpoint**: 재측정·목표 변경 교체가 번호를 이어 붙이고 이전 기록을 덮어쓰지 않으며, 워치만 출발도 같은 교체를 적용한다
 
@@ -254,6 +255,7 @@ Epic: S15P31E104-122
 
 ### 다른 spec과의 관계
 
+- 002: 설정에서 바꾼 축·목표 값은 바로 프로필에 쓰이고(002 FR-018 개정), 주간 빈도만 001 목표 변경 예약으로 온다. 축·목표 변경 처리는 T092에서 정한다.
 - 003: 첫 측정 선택 확정 때 001 `StageRepository.selectLadder`를 호출하고, 그 구현이 004 `createInitialLadder`(T020)로 사다리·도전 목표·첫 주 guide를 받아 저장한다. 추천 계산에는 `LadderRules`(T012)를 읽는다. 재측정 예약은 003이 만들고, "지금 스테이지 유지" 취소와 무효 측정·미선택 결과 무시도 003이 한다. 축·목표 불일치에 따른 예약 유지/취소 판단(FR-033)은 003이 004 `LadderReplacementRule.checkReservation`(T070)을 호출해 얻는다. 예약 적용(사다리 교체)은 004 `prepareStart`(T072·T073)가 하고, 취소 뒤 재선택 안내 UI는 003 US3이 만든다. 잠금 화면 내용은 003 `StageLockedContent`이고 004는 slot으로 넣기만 한다(T033·T035). 003 없이 `core/fixtures` 샘플로 검증한다.
 - 005: `ObserveTodayRunPlan`(core/data), `ResolveRunSelection`(core/domain), `RunSelectionPanel`(app 모듈이 005 화면 slot에 꽂음), `prepareStart` 오류 코드를 쓴다. 워치만으로 넘길 때도 `prepareStart`를 불러 교체가 적용된 목표를 보낸다(T073).
 - 006·013: `prepareStart` snapshot을 001 시작 조건으로 저장한다. 완료 여부는 006이 001 계약 1.1.0 `Tracking.completed`(006 FR-039)에 쓰고 `CompletionRule`이 읽는다.
