@@ -182,10 +182,12 @@ private fun StagePicker(
     val resolve = ResolveRunSelection()
     val current = plan.currentStageNumber
     val choices =
-        (plan.lowerStageTargets.keys + listOfNotNull(current)).sorted().mapNotNull { number ->
-            val stage = if (number == current) StageSelection.Current else StageSelection.Lower(number)
-            val choice = RunSelection(RunSlotKind.MAINTENANCE, stage)
-            resolve(plan, choice).getOrNull()?.let { number to choice }
+        remember(plan) {
+            (plan.lowerStageTargets.keys + listOfNotNull(current)).sorted().mapNotNull { number ->
+                val stage = if (number == current) StageSelection.Current else StageSelection.Lower(number)
+                val choice = RunSelection(RunSlotKind.MAINTENANCE, stage)
+                resolve(plan, choice).getOrNull()?.let { number to choice }
+            }
         }
     val selectedStage = resolve(plan, selection).getOrNull()?.selectedStageNumber
     // 달리기 선택은 호출자가 소유하고, 팝업의 열림 상태만 패널 안에서 관리한다.
