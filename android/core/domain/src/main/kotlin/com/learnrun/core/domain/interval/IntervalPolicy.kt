@@ -2,7 +2,10 @@ package com.learnrun.core.domain.interval
 
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.Interval
+import com.learnrun.core.domain.model.run.IntervalAdjustment
+import com.learnrun.core.domain.model.run.IntervalAdjustmentReason
 import com.learnrun.core.domain.model.run.IntervalSummary
 import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.RunStartSnapshot
@@ -50,9 +53,14 @@ data class IntervalRunState(
     // 빠른·회복 구간 안 초별 페이스(SegmentJudge 입력). 페이스가 없는 초는 남기지 않는다.
     val paceSeconds: List<PaceSecond> = emptyList(),
     val warmupAnnounced: Boolean = false,
-    // 마지막 tick의 이동 시간·시각. 이벤트 때 화면 값과 종료 시각 대체값으로 쓴다.
+    // 마지막 tick의 이동 시간·시각·거리. 이벤트 때 화면 값과 종료 시각 대체값, 과강도로 구간을 끊는 지점으로 쓴다.
     val lastMovingMs: Long = 0,
     val lastTickAt: Instant? = null,
+    val lastDistanceMeters: Double = 0.0,
+    // 008 신호로 바꾼 내역(FR-027). 종료 때 intervalSummary.adjustments가 된다.
+    val adjustments: List<IntervalAdjustment> = emptyList(),
+    // 처음 종료를 제안한 시각. progress.finishSuggested와 함께 바뀐다.
+    val finishSuggestedAt: Instant? = null,
 ) : PolicyState
 
 /**
@@ -129,7 +137,7 @@ object IntervalPolicy : RunPolicy {
         }
         run = run.collectPace(tick)
         run = run.advance(tick, voice)
-        run = run.copy(lastMovingMs = tick.movingMs, lastTickAt = tick.at)
+        run = run.copy(lastMovingMs = tick.movingMs, lastTickAt = tick.at, lastDistanceMeters = tick.distanceMeters)
         return decide(run, voice)
     }
 
@@ -147,13 +155,46 @@ object IntervalPolicy : RunPolicy {
         return decide(run, voice)
     }
 
-    // 피로 조정(T032)은 U4에서 채운다. 지금은 상태를 그대로 둔다.
+    /**
+     * 008 피로·과강도 신호(FR-024~026, research 9절). 같은 신호 id는 한 번만 반영하고 DRIFT는 무시한다.
+     *
+     * - FATIGUE: 다음에 시작하는 빠른 구간부터 목표를 [IntervalRuleConfig.fatiguePaceOffsetSecPerKm]만큼 늦춘다(누적). 지금 구간 목표는 그대로다.
+     *   남은 빠른 구간이 없으면 늦출 구간이 없어 조정으로 세지 않는다.
+     * - OVERLOAD: 빠른 구간 중이면 마지막 tick 지점에서 그 구간을 CUT으로 끝내고 계획 길이의 회복 구간을 바로 시작한다.
+     *   그 밖의 구간에서는 바꾸지 않고 세지 않는다.
+     * - 조정이 [IntervalRuleConfig.maxAdjustments]회에 이른 뒤 FATIGUE는 조정 없이 종료만 제안한다.
+     *   OVERLOAD는 횟수와 관계없이 회복으로 바꾸고 그때도 이미 이른 뒤면 종료를 제안한다. 제안 안내는 한 번만 한다.
+     * 조정 시각은 정책이 반영한 시점(마지막 tick 시각)이다. 신호 시작 시각이 아니다.
+     */
     override fun onExternalSignal(
         state: PolicyState,
         signal: FatigueSignal,
     ): PolicyDecision {
-        val run = state as? IntervalRunState ?: return inactive(state)
-        return decide(run, emptyList())
+        var run = state as? IntervalRunState ?: return inactive(state)
+        val voice = mutableListOf<GuidanceRequest>()
+        if (signal.kind == FatigueSignalKind.DRIFT || signal.id in run.progress.handledSignalIds || run.progress.finished) {
+            return decide(run, voice)
+        }
+        run = run.copy(progress = run.progress.copy(handledSignalIds = run.progress.handledSignalIds + signal.id))
+        val at = run.lastTickAt ?: signal.startedAt
+        val reachedLimit = run.progress.adjustmentCount >= config.maxAdjustments
+        when (signal.kind) {
+            FatigueSignalKind.FATIGUE -> {
+                run = if (reachedLimit) run.suggestFinish(at, voice) else run.easeNextFast(signal, at, voice)
+            }
+
+            FatigueSignalKind.OVERLOAD -> {
+                if (run.plan.segments[run.progress.currentIndex].kind == SegmentKind.FAST) {
+                    run = run.cutToRecovery(signal, at, voice)
+                    if (reachedLimit) run = run.suggestFinish(at, voice)
+                }
+            }
+
+            FatigueSignalKind.DRIFT -> {
+                Unit
+            }
+        }
+        return decide(run, voice)
     }
 
     /**
@@ -177,9 +218,14 @@ object IntervalPolicy : RunPolicy {
                 val end = record.endedAt ?: endedAt ?: record.startedAt
                 val moving = ((record.endMovingMs ?: endMovingMs) - record.startMovingMs).coerceAtLeast(0)
                 val distance = ((record.endDistanceMeters ?: tracking.distanceMeters) - record.startDistanceMeters).coerceAtLeast(0.0)
+                // 피로로 늦춘 빠른 구간과 과강도로 끊은 빠른 구간은 조정 구간이고 계획 목표를 원래 목표로 남긴다(data-model 3절).
+                val adjusted =
+                    segment.kind == SegmentKind.FAST && (statuses[i] == SegmentStatus.CUT || record.targetPace != segment.targetPace)
                 val actual =
                     planned.copy(
                         targetPace = record.targetPace,
+                        adjusted = adjusted,
+                        originalTargetPace = if (adjusted) segment.targetPace else null,
                         startedAt = record.startedAt,
                         endedAt = maxOf(end, record.startedAt),
                         movingMs = moving,
@@ -187,8 +233,16 @@ object IntervalPolicy : RunPolicy {
                     )
                 SegmentJudge.judge(actual, statuses[i], run.plan.stageTargetPace, run.paceSeconds, tracking, config).applyTo(actual)
             }
-        // 조정 내역·종료 제안 시각은 U4(T033)에서 넣는다.
-        val summary = IntervalSummaryCalculator.summarize(run.plan, intervals, statuses, config = config)
+        // 판정 목표는 구간마다 시작 때 정한 record.targetPace라 조정 구간은 조정된 목표로 판정된다(FR-027).
+        val summary =
+            IntervalSummaryCalculator.summarize(
+                run.plan,
+                intervals,
+                statuses,
+                adjustments = run.adjustments,
+                finishSuggestedAt = run.finishSuggestedAt,
+                config = config,
+            )
         return PolicyResult(tracking.copy(intervals = intervals, intervalSummary = summary, completed = summary.completed))
     }
 
@@ -287,7 +341,66 @@ object IntervalPolicy : RunPolicy {
      * 구간 [index]를 시작할 때 쓸 목표 페이스. 구간별 목표는 여기서만 정한다.
      * 피로 조정(U4)은 이 자리에서 다음 빠른 구간부터 [IntervalPolicyState.paceOffsetSecPerKm]를 더한다.
      */
-    private fun IntervalRunState.targetPaceOf(index: Int): PaceRange? = plan.segments[index].targetPace
+    private fun IntervalRunState.targetPaceOf(index: Int): PaceRange? = plan.segments[index].targetPace?.slower(progress.paceOffsetSecPerKm)
+
+    private fun PaceRange.slower(offsetSecPerKm: Int): PaceRange =
+        if (offsetSecPerKm == 0) this else PaceRange(fastSecPerKm + offsetSecPerKm, slowSecPerKm + offsetSecPerKm)
+
+    // ---------- 피로 조정 ----------
+
+    /** 다음에 시작할 빠른 구간 위치. 지금 빠른 구간은 이미 목표가 정해졌으니 그 뒤부터 찾는다. */
+    private fun IntervalRunState.nextFastIndex(): Int? =
+        (progress.currentIndex + 1 until plan.segments.size).firstOrNull { plan.segments[it].kind == SegmentKind.FAST }
+
+    private fun IntervalRunState.easeNextFast(
+        signal: FatigueSignal,
+        at: Instant,
+        voice: MutableList<GuidanceRequest>,
+    ): IntervalRunState {
+        val next = nextFastIndex() ?: return this
+        val from = targetPaceOf(next)
+        val eased =
+            copy(
+                progress =
+                    progress.copy(
+                        paceOffsetSecPerKm = progress.paceOffsetSecPerKm + config.fatiguePaceOffsetSecPerKm,
+                        adjustmentCount = progress.adjustmentCount + 1,
+                    ),
+            )
+        voice += GuidanceRequest(IntervalPhrases.ADJUST_EASIER, GuidanceSource.INTERVAL)
+        val adjustment = IntervalAdjustment(at, IntervalAdjustmentReason.FATIGUE, signal.id, next, from, eased.targetPaceOf(next))
+        return eased.copy(adjustments = adjustments + adjustment)
+    }
+
+    /** 지금 빠른 구간을 마지막 tick 지점에서 CUT으로 끝내고 다음 회복 구간을 계획 길이로 바로 시작한다. */
+    private fun IntervalRunState.cutToRecovery(
+        signal: FatigueSignal,
+        at: Instant,
+        voice: MutableList<GuidanceRequest>,
+    ): IntervalRunState {
+        val index = progress.currentIndex
+        val moved = finishSegment(at, lastMovingMs, lastDistanceMeters)
+        val statuses =
+            moved.progress.segmentStatus
+                .toMutableList()
+                .also { it[index] = SegmentStatus.CUT }
+        voice += GuidanceRequest(IntervalPhrases.SWITCH_RECOVERY, GuidanceSource.INTERVAL, interruptLower = true)
+        // 과강도 전환은 페이스 목표를 바꾸지 않으므로 전후 페이스는 비운다(data-model IntervalAdjustment).
+        val adjustment = IntervalAdjustment(at, IntervalAdjustmentReason.OVERLOAD, signal.id, index, null, null)
+        return moved.copy(
+            progress = moved.progress.copy(segmentStatus = statuses, adjustmentCount = progress.adjustmentCount + 1),
+            adjustments = adjustments + adjustment,
+        )
+    }
+
+    private fun IntervalRunState.suggestFinish(
+        at: Instant,
+        voice: MutableList<GuidanceRequest>,
+    ): IntervalRunState {
+        if (progress.finishSuggested) return this
+        voice += GuidanceRequest(IntervalPhrases.SUGGEST_FINISH, GuidanceSource.INTERVAL)
+        return copy(progress = progress.copy(finishSuggested = true), finishSuggestedAt = at)
+    }
 
     private fun IntervalRunState.plannedMsNow(): Long = progress.plannedMsOverride ?: plan.segments[progress.currentIndex].plannedMs
 
@@ -335,7 +448,7 @@ object IntervalPolicy : RunPolicy {
                             run.plan.segments
                                 .drop(index + 1)
                                 .sumOf { it.plannedMs },
-                    adjusted = false,
+                    adjusted = segment.kind == SegmentKind.FAST && target != segment.targetPace,
                     finishSuggested = run.progress.finishSuggested,
                     segmentIndex = index,
                     segmentStartedAt = it.startedAt,

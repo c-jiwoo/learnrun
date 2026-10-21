@@ -3,6 +3,8 @@ package com.learnrun.core.domain.interval
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.run.IntervalAdjustment
+import com.learnrun.core.domain.model.run.IntervalAdjustmentReason
 import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.IntervalVariant
 import kotlinx.serialization.Serializable
@@ -46,6 +48,10 @@ internal object IntervalStateCodec {
         val warmupAnnounced: Boolean,
         val lastMovingMs: Long,
         val lastTickAt: String?,
+        // U4에서 더한 값. 그 전에 저장한 상태도 읽히도록 기본값을 둔다.
+        val lastDistanceMeters: Double = 0.0,
+        val adjustments: List<AdjustmentJson> = emptyList(),
+        val finishSuggestedAt: String? = null,
     ) {
         fun toState(): IntervalRunState {
             require(paceAtMs.size == pace.size)
@@ -57,6 +63,9 @@ internal object IntervalStateCodec {
                 warmupAnnounced = warmupAnnounced,
                 lastMovingMs = lastMovingMs,
                 lastTickAt = lastTickAt?.let(Instant::parse),
+                lastDistanceMeters = lastDistanceMeters,
+                adjustments = adjustments.map { it.toAdjustment() },
+                finishSuggestedAt = finishSuggestedAt?.let(Instant::parse),
             )
         }
 
@@ -74,6 +83,9 @@ internal object IntervalStateCodec {
                     warmupAnnounced = state.warmupAnnounced,
                     lastMovingMs = state.lastMovingMs,
                     lastTickAt = state.lastTickAt?.toString(),
+                    lastDistanceMeters = state.lastDistanceMeters,
+                    adjustments = state.adjustments.map(AdjustmentJson::of),
+                    finishSuggestedAt = state.finishSuggestedAt?.toString(),
                 )
             }
         }
@@ -182,6 +194,38 @@ internal object IntervalStateCodec {
                     handledSignalIds = p.handledSignalIds.map { it.toString() }.sorted(),
                     finishSuggested = p.finishSuggested,
                     segmentStatus = p.segmentStatus.map { it.name },
+                )
+        }
+    }
+
+    @Serializable
+    private class AdjustmentJson(
+        val at: String,
+        val reason: String,
+        val signalId: String,
+        val segmentIndex: Int,
+        val fromPace: PaceJson?,
+        val toPace: PaceJson?,
+    ) {
+        fun toAdjustment() =
+            IntervalAdjustment(
+                at = Instant.parse(at),
+                reason = IntervalAdjustmentReason.valueOf(reason),
+                signalId = Id(UUID.fromString(signalId)),
+                segmentIndex = segmentIndex,
+                fromPace = fromPace?.toPace(),
+                toPace = toPace?.toPace(),
+            )
+
+        companion object {
+            fun of(a: IntervalAdjustment) =
+                AdjustmentJson(
+                    a.at.toString(),
+                    a.reason.name,
+                    a.signalId.toString(),
+                    a.segmentIndex,
+                    PaceJson.of(a.fromPace),
+                    PaceJson.of(a.toPace),
                 )
         }
     }
