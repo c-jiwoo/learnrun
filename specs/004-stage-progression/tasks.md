@@ -129,7 +129,7 @@ Epic: S15P31E104-122
 ### Tests for User Story 3
 
 - [x] T047 [P] [US3] 낮은 단계 선택 테스트를 golden case에 추가한다: 현재 6 → 범위 1..6·기본 6, 낮은 단계에서 기록 도전으로 바꾸면 대상 7, 현재 = 사다리 첫 단계면 낮은 단계 없음, 범위를 벗어난 `Lower(n)`은 `SELECTION_STALE`(US3-1·5·6, FR-028, FR-029) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyLowerStageTest.kt, shared/stage/stage-rule-cases.json)
-- [ ] T048 [P] [US3] 낮은 단계 run 판정 테스트: 5단계 유지 완료·미달 모두 current 6 유지, 완료면 인정(SC-007, US3-2·3, FR-013) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LowerStageJudgementTest.kt)
+- [x] T048 [P] [US3] 낮은 단계 run 판정 테스트: 5단계 유지 완료·미달 모두 current 6 유지, 완료면 인정(SC-007, US3-2·3, FR-013) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LowerStageJudgementTest.kt)
 
 ### Implementation for User Story 3
 
