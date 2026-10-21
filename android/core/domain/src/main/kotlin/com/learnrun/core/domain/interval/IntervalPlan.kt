@@ -13,6 +13,7 @@ import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.tracking.PolicyInput
 import java.time.Instant
 
 /*
@@ -112,7 +113,7 @@ data class IntervalSegmentPlan(
         )
 }
 
-/** 인터벌 구성(data-model 1절). 시작 전 `IntervalPlanner`가 만들고 달리는 중에는 바꾸지 않는다. */
+/** 인터벌 구성(data-model 1절). 시작 전 `IntervalPlanner`가 만들고 달리는 중에는 바꾸지 않는다. 006 `RunStartRequest.policyInput`으로 넘긴다. */
 data class IntervalPlan(
     val variant: IntervalVariant,
     val source: IntervalSource,
@@ -121,7 +122,7 @@ data class IntervalPlan(
     val heartRateBasis: HeartRateBasis?,
     val segments: List<IntervalSegmentPlan>,
     val ruleVersion: String,
-) {
+) : PolicyInput {
     val totalPlannedMs: Long get() = segments.sumOf { it.plannedMs }
 
     /** 빠른 구간 횟수. 화면 "1/6"의 분모다. */

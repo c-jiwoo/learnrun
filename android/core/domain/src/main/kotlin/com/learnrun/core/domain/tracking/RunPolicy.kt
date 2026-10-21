@@ -3,6 +3,7 @@ package com.learnrun.core.domain.tracking
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.Interval
+import com.learnrun.core.domain.model.run.IntervalSummary
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.run.Tracking
@@ -53,11 +54,12 @@ enum class TrackingCue {
 }
 
 /**
- * 시작 때 run 생성과 같은 Room 트랜잭션에 넣을 기록 보충값. 007은 계획 `intervals`를 돌려준다.
- * 001 `TrackingPatch`에 `intervalSummary`가 없어 구성 정보는 아직 담지 않는다(tasks.md 다른 spec 연동).
+ * 시작 때 run 생성과 같은 Room 트랜잭션에 넣을 기록 보충값.
+ * 007은 계획 `intervals`(실제 값 null)와 `intervalSummary` 구성 정보(결과 값 null)를 돌려준다.
  */
 data class RecordSupplement(
     val intervals: List<Interval>,
+    val intervalSummary: IntervalSummary? = null,
 )
 
 /** 엔진이 1초마다(그리고 [PolicyDecision.wakeAtMovingMs] 시점에) 정책에 넘기는 값. */
@@ -106,7 +108,11 @@ data class PolicyResult(
  * 정책은 RunSessionController를 직접 부르지 않는다. 일시정지 동안 엔진은 onTick의 이동 시간을 늘리지 않는다.
  */
 interface RunPolicy {
-    fun initialRecord(start: RunStartSnapshot): RecordSupplement? = null
+    /** 시작 때 한 번 부른다. 정책별 구성은 [input]에 있다(007은 `IntervalPlan`). */
+    fun initialRecord(
+        input: PolicyInput,
+        start: RunStartSnapshot,
+    ): RecordSupplement? = null
 
     fun initialState(
         input: PolicyInput,
