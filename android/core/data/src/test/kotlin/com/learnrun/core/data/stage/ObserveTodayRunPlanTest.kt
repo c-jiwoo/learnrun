@@ -15,6 +15,7 @@ import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
@@ -45,8 +46,12 @@ import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -64,6 +69,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -91,15 +98,17 @@ class ObserveTodayRunPlanTest {
                     weekly: WeeklyPreparationContext,
                 ): StartDecision = rules.prepare(state, reservations, clock, weekly).also { evaluations.trySend(clock.now()) }
             }
-        reader =
-            ObserveTodayRunPlan(
-                account.databases,
-                clock,
-                engine,
-                OutboxWriter(SeededIdGenerator(29)),
-                ClockTicker(context, clock) { midnight.receive() },
-            )
+        reader = readerWith(engine)
     }
+
+    private fun readerWith(engine: StageRuleEngine) =
+        ObserveTodayRunPlan(
+            account.databases,
+            clock,
+            engine,
+            OutboxWriter(SeededIdGenerator(29)),
+            ClockTicker(context, clock) { midnight.receive() },
+        )
 
     @After
     fun tearDown() = account.close()
@@ -484,6 +493,108 @@ class ObserveTodayRunPlanTest {
                     .list(account.userId.toString())
                     .size,
             )
+        }
+
+    @Test
+    fun `첫 평가 outbox 오류는 잠금 상태를 방출하지 않으며 다시 관찰하면 복구한다`() =
+        runTest {
+            seed()
+            val before = account.db.stageDao().getStage(account.userId.toString())
+            clock.advance(Duration.ofDays(7))
+            account.failOn("outbox")
+            reader().test {
+                // Room·outbox 예외는 화면 경계에서 처리할 수 있게 그대로 전달한다.
+                assertTrue(awaitError() is android.database.sqlite.SQLiteException)
+            }
+            assertEquals(before, account.db.stageDao().getStage(account.userId.toString()))
+            assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
+            assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+            assertTrue(account.outbox().isEmpty())
+            account.clearFailures("outbox")
+            val recovered = reader().first()
+            assertEquals(StageReadiness.READY, recovered.readiness)
+            assertEquals(week.plusWeeks(1), recovered.weekStart)
+            assertEquals(5, recovered.currentStageNumber)
+            assertEquals(1, account.outbox().size)
+        }
+
+    @Test
+    fun `현재 계정의 엔진 계약 오류는 온보딩 상태로 바꾸거나 숨기지 않는다`() =
+        runTest {
+            seed()
+            val rules = StageRuleEngineImpl()
+            val invalidEngine =
+                object : StageRuleEngine by rules {
+                    override fun prepare(
+                        state: StageState?,
+                        reservations: List<LadderReservation>,
+                        clock: Clock,
+                        weekly: WeeklyPreparationContext,
+                    ): StartDecision = rules.prepare(state, reservations, clock, weekly).copy(stageState = null)
+                }
+            readerWith(invalidEngine)().test {
+                assertTrue(awaitError() is IllegalStateException)
+            }
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(StageReadiness.READY, reader().first().readiness)
+        }
+
+    @Test
+    fun `실제 수집을 취소하면 잠금 상태 없이 관찰을 끝내고 Room 평가를 롤백한다`() =
+        runTest {
+            seed()
+            val before = account.db.stageDao().getStage(account.userId.toString())
+            val previousGuide = account.db.weeklyRunGuideDao().get(account.userId.toString(), week)
+            clock.advance(Duration.ofDays(7))
+            val writingOutbox = CompletableDeferred<Unit>()
+            val resumeWrite = CountDownLatch(1)
+            val ids = SeededIdGenerator(29)
+            val gatedIds =
+                object : IdGenerator {
+                    override fun newId(): Id {
+                        // guide·cursor·StageState를 쓴 트랜잭션 안에서 outbox 저장 직전에 멈춘다.
+                        writingOutbox.complete(Unit)
+                        check(resumeWrite.await(10, TimeUnit.SECONDS)) { "Cancellation did not release the outbox write" }
+                        return ids.newId()
+                    }
+                }
+            val source =
+                ObserveTodayRunPlan(
+                    account.databases,
+                    clock,
+                    StageRuleEngineImpl(),
+                    OutboxWriter(gatedIds),
+                    ClockTicker(context, clock) { midnight.receive() },
+                )
+            val observed = mutableListOf<TodayRunPlan>()
+            var stopped = false
+            val collection =
+                launch {
+                    try {
+                        source().collect { observed.add(it) }
+                    } finally {
+                        stopped = true
+                    }
+                }
+            try {
+                writingOutbox.await()
+                collection.cancel()
+            } finally {
+                resumeWrite.countDown()
+                collection.cancelAndJoin()
+            }
+            assertTrue(collection.isCancelled)
+            assertTrue(stopped)
+            assertTrue(observed.isEmpty())
+            assertEquals(before, account.db.stageDao().getStage(account.userId.toString()))
+            assertEquals(previousGuide, account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+            assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
+            assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+            assertTrue(account.outbox().isEmpty())
+            val recovered = reader().first()
+            assertEquals(StageReadiness.READY, recovered.readiness)
+            assertEquals(week.plusWeeks(1), recovered.weekStart)
+            assertEquals(1, account.outbox().size)
         }
 
     @Test

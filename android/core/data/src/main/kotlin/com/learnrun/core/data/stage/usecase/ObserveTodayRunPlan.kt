@@ -31,12 +31,16 @@ import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.StageRuleCursor
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -81,15 +85,22 @@ class ObserveTodayRunPlan
                                 "measurement_results",
                                 "runs",
                             )
-                    combine(invalidations, ticker.observeNow()) { _, _ -> Unit }.map {
-                        evaluation.withLock {
-                            val plan = db.withTransaction { readAndPrepare(db, userId) }
-                            // 계정 전환 중 끝난 이전 DB 조회 결과를 노출하지 않는다.
-                            versioned(
-                                if (databases.current.value?.database === db) plan else locked(StageReadiness.NEEDS_ONBOARDING),
-                            )
+                    combine(invalidations, ticker.observeNow()) { _, _ -> Unit }
+                        .mapNotNull {
+                            evaluation.withLock {
+                                val plan = db.withTransaction { readAndPrepare(db, userId) }
+                                // 계정 전환 중 끝난 이전 DB 조회 결과를 노출하지 않는다.
+                                if (databases.current.value?.database === db) versioned(plan) else null
+                            }
+                        }.catch { cause ->
+                            currentCoroutineContext().ensureActive()
+                            // 계정 전환으로 닫힌 이전 DB의 오류만 버린다. 현재 계정의 오류는 화면 경계가 재시도한다.
+                            if (cause is CancellationException || cause !is IllegalStateException ||
+                                db.isOpen || databases.current.value?.database === db
+                            ) {
+                                throw cause
+                            }
                         }
-                    }
                 }.buffer(0)
                 .distinctUntilChanged()
 
