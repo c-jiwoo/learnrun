@@ -26,6 +26,7 @@ include(
     ":feature:foundation",
     ":feature:onboarding",
     ":feature:assessment",
+    ":feature:fatigue",
     ":feature:interval",
     ":feature:prerun",
     ":feature:stage",

@@ -32,7 +32,7 @@ Epic: S15P31E104-190
 
 **Purpose**: 008 모듈과 패키지, 판정 기준 세트 원본을 만든다. 저장소 전체 초기화는 001 Setup에서 끝났다고 본다.
 
-- [ ] T001 `android/feature/fatigue` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `android/feature/fatigue/build.gradle.kts`에 `core:domain`·`core:data`·Hilt·Coroutines 의존성을 001 version catalog로 추가
+- [X] T001 `android/feature/fatigue` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `android/feature/fatigue/build.gradle.kts`에 `core:domain`·Hilt·Coroutines 의존성을 001 version catalog로 추가. feature 모듈은 `core:data`를 참조할 수 없으므로(루트 `build.gradle.kts` 검사) 저장은 `core:domain` port로 받는다
 - [ ] T002 [P] `core/domain`·`core/data`·`core/fixtures`에 `fatigue` 패키지와 테스트 패키지를 만들고 패키지 첫 파일로 빈 골격 추가 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueRuleSet.kt`)
 - [ ] T003 [P] research 12절 초안 값 전부와 `version: "fatigue-1.0.0"`을 담은 `shared/rules/fatigue-rules.json` 작성
 - [ ] T004 `fatigue-rules.json` 스키마 검사(모든 수치 > 0, 비율 범위)와 `FatigueRuleSet` Kotlin 객체 생성 Gradle task를 `android/core/domain/build.gradle.kts`에 추가하고, 검사 실패 시 빌드를 멈추게 설정
