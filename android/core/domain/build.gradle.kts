@@ -97,7 +97,10 @@ abstract class GenerateFatigueRulesTask : DefaultTask() {
         val errors = mutableListOf<String>()
 
         val version = json["version"] as? String
-        if (version.isNullOrBlank()) errors += "version이 없다"
+        // 생성 코드에 그대로 넣으므로 이스케이프할 문자가 들어오지 않게 형식을 고정한다.
+        if (version == null || !Regex("""fatigue-\d+\.\d+\.\d+""").matches(version)) {
+            errors += "version = $version: fatigue-1.0.0 형식이어야 한다"
+        }
         val unknown = json.keys.map { it.toString() } - schema.keys - "version"
         if (unknown.isNotEmpty()) errors += "모르는 키: ${unknown.joinToString()}"
 
