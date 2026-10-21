@@ -50,7 +50,7 @@ Epic: S15P31E104-111
 - [x] T015 [P] Room in-memory 테스트를 쓴다: 단계 저장(프로필 patch·profile outbox·진행 상태)이 한 트랜잭션인지, 맞춤 질문 답이 경험과 맞지 않으면 아무것도 저장하지 않는지, 앱 재시작 후 `resumeStep`이 맞는지(SC-006), 로컬에 없으면 `GET /me/onboarding`으로 복원하는지. 온보딩 outbox 순서는 T092에서 본다 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImplTest.kt)
 - [x] T016 `OnboardingRepositoryImpl`을 구현한다. 단계 저장 시 프로필 patch(001 `OutboxWriter.profile`로 `PATCH /me/profile` outbox 포함)와 진행 상태를 `core/data` 안의 한 Room 트랜잭션에 쓴다. 001 코드는 고치지 않는다. 온보딩 진행 상태 전송은 001 T152 등록 지점이 생긴 뒤 T092에서 붙인다. 재설치 시 `GET /me/onboarding`으로 복원한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
 - [x] T017 `OnboardingRepository`·API·DAO Hilt 바인딩을 `fakeDebug`·`serverDebug`별로 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingDataModule.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/onboarding/di/OnboardingApiModule.kt, android/core/data/src/server/kotlin/com/learnrun/core/data/onboarding/di/OnboardingApiModule.kt)
-- [ ] T092 001 T152(다른 spec mutation 등록 지점)가 들어오면 단계 저장 트랜잭션에서 온보딩 진행 상태 mutation(`PUT /me/onboarding`)을 outbox에 넣고 profile 바로 뒤에 보내게 등록한다. ack로 revision·updatedAt·changeSeq를 반영하고, 복원 GET에 실패한 채 로컬에서 시작한 진행 상태가 서버 값과 다르면 서버 값을 우선해 합치는 규칙을 정한다(첫 PUT의 409 REVISION_CONFLICT 처리 포함). Room 테스트로 `PATCH /me/profile` → `PUT /me/onboarding` 순서를 확인한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImplTest.kt)
+- [ ] T092 001 T152(다른 spec mutation 등록 지점)가 들어오면 단계 저장 트랜잭션에서 온보딩 진행 상태 mutation(`PUT /me/onboarding`)을 outbox에 넣고 profile 바로 뒤에 보내게 등록한다. ack로 revision·updatedAt·changeSeq를 반영하고, 복원 GET에 실패한 채 로컬에서 시작한 진행 상태가 서버 값과 다르면 서버 값을 우선해 합치는 규칙을 정한다(첫 PUT의 409 REVISION_CONFLICT 처리 포함). Room 테스트로 `PATCH /me/profile` → `PUT /me/onboarding` 순서를 확인한다. 앞선 프로필 PATCH가 서버에서 거절돼 `COMPLETED` PUT이 422 `ONBOARDING_INCOMPLETE`·`GOAL_AXIS_UNAVAILABLE`을 받으면 로컬 완료를 되돌리고 `details.field`의 단계로 보낸다(T051 `ReminderStepViewModel.stepFor`와 같은 매핑). 이 경우도 테스트로 고정한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImplTest.kt)
 - [x] T018 [P] 서버 Flyway migration으로 `onboarding_progress` 표를 만든다 (server/src/main/resources/db/migration/V21__onboarding_progress.sql). 번호는 dev 마지막 migration(V20) 뒤로 둔다
 - [x] T019 [P] `GET/PUT /me/onboarding` 계약 테스트를 쓴다: 미시작 기본값, `baseRevision` 409, 같은 `mutationId` 재사용, 단계 감소·완료 후 변경 409 (server/src/test/java/com/learnrun/onboarding/OnboardingControllerContractTest.java)
 - [x] T020 서버 `OnboardingProgressEntity`·`Repository`를 만든다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressEntity.java, server/src/main/java/com/learnrun/onboarding/OnboardingProgressRepository.java, OnboardingStep·RunAnswerChoice·ReminderOutcome enum)
@@ -141,7 +141,7 @@ Epic: S15P31E104-111
 - [x] T055 [US3] 완료 뒤 `OnboardingCompleted` 이벤트를 한 번 내보내고, `LearnRunNavHost.kt`가 001 권한 설명 → 001 배터리 안내 → 005 측정 모드 시작 화면 순서로 보낸다. 002는 `ReminderStepViewModel.completed`를 한 번 내보내 graph의 `onCompleted`를 부르는 데까지 하고(T051), `onCompleted`의 이동 순서는 001 T154로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T056 [US3] `app` 모듈에서 `observeCompleted()`가 false면 stage 홈·측정 시작·달리기 시작 진입을 `onboarding/{resume}`으로 돌리고 "온보딩을 마쳐요"를 보여 준다(FR-024). 001 `app` 내비게이션 소유라 001 T157로 넘기고, 002는 `OnboardingRepository.observeCompleted()`를 제공한다(T053) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt)
 
-**Checkpoint**: 경험부터 알림 단계까지 온보딩 전체를 마칠 수 있고 미완료 사용자는 달리기를 시작하지 못한다
+**Checkpoint**: 경험부터 알림 단계까지 온보딩 전체를 마칠 수 있고 미완료 사용자는 달리기를 시작하지 못한다(앱 graph 등록·완료 뒤 이동은 001 T154, 미완료 사용자 진입 차단은 001 T157이 끝나야 앱에서 확인된다)
 
 ---
 
@@ -242,8 +242,9 @@ Epic: S15P31E104-111
 - **001 T152**: 001 `SyncCoordinator`에 다른 spec mutation을 등록할 지점이 없어 001 tasks에 T152(T053 변경)로 요청했다. 그 전까지 002는 001 코드를 고치지 않고, 온보딩 진행 상태는 Room에만 저장한다(T092에서 전송을 붙인다).
 - **001 T156 (출시 조건)**: 001 `ProfileService`에 002 `GoalInputPolicy`를 연결하는 일은 001 소유 파일이라 001 tasks에 T156(T092 변경, S15P31E104-164)으로 요청했다. 그 전에는 서버가 `PATCH /me/profile`의 목표 범위를 검사하지 않아, 주간 빈도를 저장하기 전 온보딩 구간에서 앱을 거치지 않은 범위 밖 값(예: `goal.durationMs=1`)이 저장된다(앱은 `GoalInputValidator`로 검사한다). 온보딩 뒤 목표를 바꾸는 목표 변경 예약(`POST /me/foundation:sync`)은 T094가 001 `FoundationSyncHook`으로 막는다. FR-007의 서버 거절 요구를 채우려면 001 T156과 002 T093이 끝나기 전에는 002 온보딩을 출시하지 않는다.
 - **001 T153 (출시 조건)**: 001은 프로필에 `weeklyFrequency`가 있으면 축·목표·목표 거리·주간 빈도 직접 PATCH를 422 `RESERVATION_REQUIRED`로 막는다. 002 순서상 주간 빈도가 목표보다 먼저 저장되므로, 주간 빈도 저장 뒤 목표로 돌아가 다시 저장하면 로컬은 새 목표, 서버는 이전 목표로 어긋나고 거절된 outbox 행이 CONFLICT로 남는다(재현 확인). 잠금 기준을 `stage_states` 존재로 바꾸는 001 T153이 머지되기 전에는 002 온보딩을 출시하지 않는다.
+- **001 T154·T157 (출시 조건)**: 온보딩 graph 등록·알림 slot·완료 뒤 이동(T052·T055)은 001 T154, 미완료 사용자의 stage 홈·측정·달리기 진입 차단(T056, FR-024)은 001 T157로 넘겼다(S15P31E104-133). 002 쪽 `onboardingGraph`·`observeCompleted()`는 끝났지만, 둘이 머지되기 전에는 앱에서 온보딩에 들어갈 수 없고 FR-024도 채워지지 않으므로 002 온보딩을 출시하지 않는다.
 - **003**: T076·T080의 예상 기록 추천은 003이 저장한 `estimatedTargetTimeMs`가 필요하다. 없으면 추천하지 않는다. 재측정 교체 예약이 목표 변경으로 취소된 뒤의 재선택 안내(FR-022)는 003 스토리 3이 맡는다.
-- **004·005·001 권한 흐름**: T052·T055의 앱 연결은 001 T154, T056의 진입 차단은 001 T157이 한다. 대상 destination이 없으면 자리 표시 route로 연결하고, 해당 spec 구현 때 실제 화면으로 바꾼다. 001 T154·T157이 머지되기 전에는 앱에서 온보딩에 들어갈 수 없다.
+- **004·005·001 권한 흐름**: T052·T055의 앱 연결은 001 T154, T056의 진입 차단은 001 T157이 한다. 대상 destination이 없으면 자리 표시 route로 연결하고, 해당 spec 구현 때 실제 화면으로 바꾼다.
 
 ### Within Each User Story
 
