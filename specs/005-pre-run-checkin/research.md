@@ -1,10 +1,10 @@
 # 005 기술 결정
 
-기준일: 2026-10-19. 공통 스택·동기화·권한 흐름은 [001 research](../001-foundation/research.md)와 [001 android-interfaces](../001-foundation/contracts/android-interfaces.md)를 따른다. 초안 값은 `PreRunConfig`에 모은다.
+기준일: 2026-10-19. 2026-10-21에 003·004·006·007·013 구현에 맞춰 §1·§2·§8·§10·§11·§12를 고쳤다(§13). 공통 스택·동기화·권한 흐름은 [001 research](../001-foundation/research.md)와 [001 android-interfaces](../001-foundation/contracts/android-interfaces.md)를 따른다. 초안 값은 `PreRunConfig`에 모은다.
 
 ## 1. GPS 준비 판정
 
-- **Decision**: 006이 `core/data/location`에 둔 `FusedLocationSource`(FusedLocationProviderClient, `PRIORITY_HIGH_ACCURACY`, 간격 1초)를 그대로 쓰고, 화면이 STARTED일 때만 구독한다. 005는 별도 위치 소스를 만들지 않는다. `GpsReadinessEvaluator`는 아래 상태를 낸다.
+- **Decision**: 006 `LocationUpdates` port(core/domain `tracking`)의 `fixes()`를 그대로 쓰고, 화면이 STARTED일 때만 구독한다. 구현은 006이 `core/data/location`에 둔 `FusedLocationSource`(FusedLocationProviderClient, `PRIORITY_HIGH_ACCURACY`, 간격 1초)다. 005는 별도 위치 소스를 만들지 않는다. `GpsReadinessEvaluator`는 아래 상태를 낸다.
 
 | 상태 | 조건 |
 | --- | --- |
@@ -22,7 +22,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 
 ## 2. 위치 서비스 꺼짐 감지
 
-- **Decision**: `LocationServiceStatusProvider`가 `LocationManagerCompat.isLocationEnabled`와 `PROVIDERS_CHANGED_ACTION` broadcast로 `Flow<Boolean>`을 낸다. 권한 카드는 001 `PermissionStateProvider.requestNext()`/`openSettings()`를 쓰고, 위치 서비스가 꺼졌으면 `Settings.ACTION_LOCATION_SOURCE_SETTINGS`로 보낸다.
+- **Decision**: 006 `LocationUpdates.availability(): Flow<LocationAvailability>`(`AVAILABLE`/`OFF`)를 쓴다. 006 구현이 이미 `LocationManager.isLocationEnabled`와 `PROVIDERS_CHANGED_ACTION` broadcast로 지금 상태를 먼저 내고 바뀔 때마다 보내므로, 005는 별도 `LocationServiceStatusProvider`를 만들지 않는다. 권한 카드는 001 `PermissionStateProvider.requestNext()`/`openSettings()`를 쓰고, 위치 서비스가 꺼졌으면 `Settings.ACTION_LOCATION_SOURCE_SETTINGS`로 보낸다.
 - **Rationale**: 001 PermissionState는 권한만 다루고 위치 서비스 스위치는 없다. FR-021은 둘 다 권한 카드로 처리하라고 한다.
 - **Alternatives considered**: `SettingsClient.checkLocationSettings`의 resolution dialog는 한 번 눌러 켤 수 있어 편하지만 "OS 설정으로 가는 길"(001)과 흐름이 달라진다. 구현 때 보조 수단으로 쓸 수 있으며 기본은 설정 화면 이동이다.
 
@@ -35,7 +35,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 
 ## 4. 날씨 캐시와 위치 기준
 
-- **Decision**: 앱 Room `weather_cache`에 마지막 응답 하나를 둔다. 재사용 조건은 `fetchedAt`이 1시간 이내이고 질의 위치와 현재 위치가 10km 미만이다. GPS fix 전에는 `lastLocation`으로 묻고, 그것도 없으면 첫 fix(정확도 무관)를 기다린다. 이후 READY fix가 질의 위치와 10km 이상 다르면 다시 묻는다. 1시간이 지났는데 다시 받지 못하면 오래된 값을 쓰지 않고 비운다(FR-027).
+- **Decision**: 앱 Room `weather_cache`에 마지막 응답 하나를 둔다. 재사용 조건은 `fetchedAt`이 1시간 이내이고 질의 위치와 현재 위치가 10km 미만이다. GPS READY 전에는 첫 fix(정확도 무관)로 묻는다. 006 `LocationUpdates`에는 마지막 위치 조회가 없다(§13). 이후 READY fix가 질의 위치와 10km 이상 다르면 다시 묻는다. 1시간이 지났는데 다시 받지 못하면 오래된 값을 쓰지 않고 비운다(FR-027).
 - **Rationale**: FR-027·FR-028과 Edge Cases를 그대로 옮겼다. 좌표는 소수 둘째 자리(약 1km)로 줄여 보내므로 10km 기준과 충돌하지 않는다.
 - **Alternatives considered**: 서버 캐시만 쓰면 오프라인 재진입 때 1시간 안 값을 보여 줄 수 없다(US4-5).
 
@@ -67,8 +67,9 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 
 ## 8. 워치만 전달과 시작 조건
 
-- **Decision**: 워치만은 시작 버튼 대신 "워치로 보내기"를 쓴다. 005가 `PreRunStartRequestFactory`로 시작 요청을 만들고, 004 `StageRepository.prepareStart(mode = WATCH)`를 불러 RESERVED 재측정 교체를 적용한 snapshot을 받은 뒤, 요청·snapshot·`localDate`를 013 `WatchPrepSender.send`로 넘긴다(013 FR-036). 휴대폰 GPS·위치 권한은 이 버튼을 막지 않는다(워치 GPS는 013 FR-022).
-- **Rationale**: FR-016. 휴대폰은 워치의 출발 시점을 모르므로 전달 시점을 출발로 보고 교체를 적용해, 워치가 교체 전 목표로 달리지 않게 한다. run id와 출발 시각은 워치가 정한다. 전달 뒤 워치에서 시작하지 않은 경우의 처리는 004 research §12에 남겼다.
+- **Decision**: 워치만은 시작 버튼 대신 "워치로 보내기"를 쓴다. 005가 `IdGenerator`로 runId를 한 번 발급해 `PreRunStartRequestFactory`가 만든 요청의 `start.runId`에 넣고, 004 `StageRepository.prepareStart(request.start)`(mode = WATCH)를 불러 RESERVED 재측정 교체를 적용한 같은 runId의 snapshot을 받은 뒤, 요청·snapshot을 013 `WatchPrepSender.send(request, snapshot)`로 넘긴다(013 FR-036, 013 contracts/watch-prerun.md §2). 날짜는 따로 넘기지 않고 snapshot의 `localDate`·`zoneId`·`belongingWeek`를 쓴다. 휴대폰 GPS·위치 권한은 이 버튼을 막지 않는다(워치 GPS는 013 FR-022).
+- **Rationale**: FR-016. 휴대폰은 워치의 출발 시점을 모르므로 전달 시점을 출발로 보고 교체를 적용해, 워치가 교체 전 목표로 달리지 않게 한다. 013은 runId·snapshot을 자체 생성하지 않고 누락·불일치를 거절하므로, 같은 runId를 요청과 snapshot에 넣는 일은 005가 맡는다. 출발 시각은 워치가 정한다. 전달 뒤 워치에서 시작하지 않은 경우의 처리는 004 research §12에 남겼다.
+- **1.1.0과 다른 점**: 처음 설계는 "run id는 워치가 정한다"였지만 013 계약이 005의 사전 발급으로 정해졌다.
 
 ## 9. 통증 부위 코드
 
@@ -86,7 +87,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 | 날씨 표시 범위 | FR-023 | 지금 정시부터 3시간 |
 | 날씨 유효 시간 | FR-027 | 1시간 |
 | 날씨 재요청 거리 | FR-028 | 10km |
-| 강풍 기준 | FR-024 | 3시간 중 하나라도 5m/s 이상. `WindRules.STRONG_WIND_MPS`를 006 맞바람 안내와 공유 |
+| 강풍 기준 | FR-024 | 3시간 중 하나라도 5m/s 이상. 005가 `WindRules.STRONG_WIND_MPS`를 만들고, 지금 숫자 5.0으로 들어 있는 006 `TrackingRuleConfig.headwindMps` 기본값도 이 상수를 쓰게 바꿔 맞바람 안내와 공유한다 |
 | 통증 부위 | FR-010 | §9의 8개 |
 | 자동 일시정지 기본 | FR-030 | 켜짐(001 profile 초기값과 같음) |
 | 인터벌·측정의 워치만 잠금 | FR-015 | 잠금, 안내 문구 spec 그대로 |
@@ -102,15 +103,34 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 | 통증 부위 복수 선택 | FR-005·US1-3은 여러 부위를 고른다. | 001 계약 1.1.0 `CheckIn.painAreas: List<String>`에 §9 순서로 넣는다. 기존 `painArea`는 쓰지 않는다. |
 | 자동 일시정지의 run 기록 | FR-031은 이번 달리기에 반영하라고 하고 009는 "자동 일시정지를 꺼 둔 기록"을 구분한다. | 001 계약 1.1.0 `RunStart.autoPause`에 시작 요청 값을 저장한다. |
 | 자동 일시정지 담당 | 001 data-model은 "동작은 005가 정한다", 005 Assumptions는 "멈춤 감지 기준은 006"이라고 한다. | 005는 켜짐/꺼짐 값만, 감지 기준은 006으로 본다. |
-| 위치 서비스 꺼짐 | 001 PermissionState에 위치 서비스 상태가 없다. | §2의 별도 provider. |
+| 위치 서비스 꺼짐 | 001 PermissionState에 위치 서비스 상태가 없다. | 006 `LocationUpdates.availability()`(§2). |
 | 워치만과 위치 권한 카드 | FR-021은 "시작 화면"에서 시작 버튼 자리에 권한 카드를 두지만, 워치만은 휴대폰에서 시작하지 않는다. | 워치만은 휴대폰 위치 권한으로 막지 않는다(§8). 날씨는 위치가 없으면 실패 처리. |
-| 워치만 + 재측정 교체 예약 | 004는 예약을 "다음 스테이지 달리기 출발" 때 적용하는데, 워치만은 휴대폰이 출발 시점을 모른다. | 005가 워치로 넘길 때 004 `prepareStart(mode = WATCH)`를 불러 교체를 적용하고 교체 반영 목표를 보낸다(§8, FR-016). |
+| 워치만 + 재측정 교체 예약 | 004는 예약을 "다음 스테이지 달리기 출발" 때 적용하는데, 워치만은 휴대폰이 출발 시점을 모른다. | 005가 runId를 발급한 요청으로 004 `prepareStart`(mode = WATCH)를 불러 교체를 적용하고 교체 반영 snapshot을 보낸다(§8, FR-016). |
 | GPS 상태 "불가" | Key Entities에 GPS 상태 "불가"가 있으나 FR에 정의가 없다. | `PERMISSION_REQUIRED`·`LOCATION_OFF`를 "불가"로 본다. |
 
 ## 12. 시작 요청 조립과 화면 slot
 
-- **Decision**: 시작 버튼 연결은 005가 소유한다. `PreRunStartRequestFactory`가 draft·004 선택·003 `AssessmentPlan`·007 `IntervalPlan`을 006 `RunStartRequest`로 묶고(`policy` = STAGE / ASSESSMENT / INTERVAL, `policyInput` = 해당 plan), `StartRun`이 006 `RunSessionController.start`를 직접 부른다. 측정 안내 카드(003 `FirstAssessmentGuideCard(plan)`), 종류·단계 선택(004 `RunSelectionPanel`), 인터벌 구역(007 `IntervalPlanSection(plan)`)은 `PreRunScreen`의 slot으로 받고 app 모듈 `LearnRunNavHost`가 채운다.
+- **Decision**: 시작 버튼 연결은 005가 소유한다. `PreRunStartRequestFactory`가 draft·004 선택·003 `AssessmentPlan`·007 `IntervalPlan`을 006 `RunStartRequest(start, policyInput)`로 묶고, `StartRun`이 006 `RunSessionController.start`를 직접 부른다. `policy`는 006이 `start.kind`에서 정한다. 측정은 003 `AssessmentStartMapper.toStartRequest`로 `start`를 만들고 `policyInput`은 `NoPolicyInput`이다. 인터벌은 `policyInput = IntervalPlan`이다. 측정 안내 카드(003 `FirstAssessmentGuideCard(plan)`), 종류·단계 선택(004 `RunSelectionPanel(plan, selection, onSelectionChange, onReassess)`), 인터벌 구역(007 `IntervalPlanSection(plan)`)은 `PreRunScreen`의 slot으로 받고 app 모듈 `LearnRunNavHost`가 채운다.
 - **Rationale**: 중간 타입(`PreRunHandoff`)과 adapter(`RunLauncher`)를 없애 006 계약 하나로 시작 경로를 맞춘다. feature 모듈끼리 직접 참조하지 않아 004 ↔ 005 사이 모듈 순환이 생기지 않는다(001 화면 이동 규칙).
 - **Alternatives considered**: feature/prerun이 feature/stage·assessment·interval에 직접 의존하면 004 홈이 005 route로 이동할 때 순환이 생긴다.
 
 자동 일시정지 설정 항목은 feature/prerun의 `AutoPauseSettingItem` composable이고, app 모듈 `SettingsScreen`이 001 설정 뼈대의 "목표·달리기" 그룹에 넣는다.
+
+## 13. 다른 spec 구현과 맞춘 점 (2026-10-21)
+
+003·004·006·007·013이 dev에 들어온 뒤 실제 코드와 005 설계를 대조했다. 계약 상세는 [contracts/prerun-handoff.md](contracts/prerun-handoff.md) 1.2.0에 있다.
+
+| 항목 | 처음 설계 | 실제 구현 | 005 처리 |
+| --- | --- | --- | --- |
+| 004 계획 관찰 | `ObserveTodayRunPlan()`(core/data) 직접 호출 | core/domain port `TodayRunPlanReader.observe()`, 구현 `ObserveTodayRunPlan` | feature/prerun은 port만 쓴다. feature 모듈은 core:data에 의존할 수 없다 |
+| 004 선택 패널 | `RunSelectionPanel(plan, selection, onSelectionChange)` | `onReassess` 인자 추가 | app이 003 재측정 route로 이어 준다 |
+| 003 측정 계획 | `AssessmentPlanFactory.create(profile, stage, clock): AssessmentPlan` | `create(profile, stage): DomainResult<AssessmentPlan>`, 종류는 `stage` 유무로 결정 | 실패면 측정 모드를 열지 않고 오류를 보여 준다 |
+| 003 측정 시작 | `policyInput = AssessmentPlan` | `AssessmentPlan`은 `PolicyInput`이 아니고, `AssessmentStartMapper.toStartRequest`가 `goalSnapshot`에 구성을 넣는다 | 측정 요청은 매퍼로 만들고 `policyInput = NoPolicyInput` |
+| 003 측정 정책 등록 | 006에 ASSESSMENT `RunPolicy`가 있다고 가정 | STAGE(006)·INTERVAL(007)만 등록돼 있다 | 측정 시작은 `Validation(NOT_ALLOWED, "policy")`로 실패한다. 003이 등록할 때까지 측정 시작 연결을 끝낼 수 없다 |
+| 006 시작 요청 | `policy`·`draftId`·`preparedAt`·`localDate`·`zoneId`·`lastFix` 필드 | `RunStartRequest(start, policyInput)`. `policy`는 `start.kind`에서 정한다. 나머지 필드는 없다 | 요청에 넣지 않고 005 안에서만 쓴다 |
+| 006 위치 | `FusedLocationSource` 직접 사용, 마지막 위치 조회 | `LocationUpdates` port(`fixes()`, `availability()`). 마지막 위치 조회 없음 | port를 쓰고, 날씨 첫 질의는 첫 fix를 기다린다 |
+| 006 위치 오류 | `Validation(LOCATION_UNAVAILABLE)` | 없음. 시작 실패 코드는 `NOT_ALLOWED`(runSession·policy), `FOREGROUND_START_FAILED` | 권한·위치 서비스는 시작 전에 권한 카드로 막는다 |
+| 006 강풍 기준 | `WindRules.STRONG_WIND_MPS` 공유 | `TrackingRuleConfig.headwindMps = 5.0` 숫자만 있음 | 005 US4에서 `WindRules`를 만들고 006 기본값이 이 상수를 쓰게 바꾼다 |
+| 007 인터벌 | `IntervalPlanner.build(IntervalPlanInput)` | 같은 이름. object이고 `config` 기본값이 있다. 004 Phase 7 전에는 `prepareStart`가 INTERVAL에 호출자 `startSnapshot`을 요구한다 | 인터벌 선택·시작 연결은 004 Phase 7 뒤에 한다 |
+| 013 워치 | 이름 미확정, run id는 워치가 정함 | `WatchStatusProvider`·`WatchPrepSender`(core/domain `watch`), Fake는 core/fixtures `watch`. runId는 005가 미리 발급 | §8 |
+| app route | `PreRunRoute`를 새로 등록 | `run-start/stage`·`run-start/assessment/first`·`run-start/assessment/reassessment` route와 자리 화면이 이미 있다 | route 문자열은 그대로 두고 자리 화면을 `PreRunRoute`로 바꾼다 |
