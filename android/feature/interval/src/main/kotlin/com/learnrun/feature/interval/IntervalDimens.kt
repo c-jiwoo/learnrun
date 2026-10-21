@@ -18,4 +18,7 @@ internal object IntervalDimens {
 
     // 큰 카드 반경
     val largeCardRadius = 28.dp
+
+    // 작은 카드 반경
+    val smallCardRadius = 22.dp
 }
