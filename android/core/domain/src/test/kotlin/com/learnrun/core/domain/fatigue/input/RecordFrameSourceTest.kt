@@ -1,7 +1,13 @@
 package com.learnrun.core.domain.fatigue.input
 
 import com.learnrun.core.domain.fatigue.FrameState
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.HeartRateSource
+import com.learnrun.core.domain.model.run.Pause
+import com.learnrun.core.domain.model.run.PauseKind
+import com.learnrun.core.domain.model.run.TrackSegment
+import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.tracking.RunSample
 import com.learnrun.core.fixtures.fatigue.FatigueGapKind
 import com.learnrun.core.fixtures.fatigue.FatigueScenarios
@@ -118,5 +124,59 @@ class RecordFrameSourceTest {
         assertEquals(60, heartRates(HeartRateSource.WATCH_LIVE))
         assertEquals(0, heartRates(HeartRateSource.WATCH_RETRY))
         assertEquals(0, heartRates(HeartRateSource.HEALTH_CONNECT))
+    }
+
+    @Test
+    fun `케이던스 출처는 출발 모드로 정한다`() {
+        fun cadenceCount(
+            mode: RunMode,
+            source: CadenceSource,
+        ): Int {
+            val run =
+                FatigueScenarios
+                    .build("CADENCE_$mode") {
+                        phase(minutes = 1.0, paceSecPerKm = 360.0, cadenceSpm = 170.0)
+                        cadenceSource = source
+                    }.run
+            return RecordFrameSource.frames(run.copy(mode = mode)).sumOf { it.cadence.size }
+        }
+
+        assertEquals(60, cadenceCount(RunMode.PHONE, CadenceSource.PHONE))
+        assertEquals(0, cadenceCount(RunMode.PHONE, CadenceSource.WATCH))
+        assertEquals(60, cadenceCount(RunMode.PHONE_WATCH, CadenceSource.WATCH))
+        assertEquals(60, cadenceCount(RunMode.WATCH, CadenceSource.WATCH))
+    }
+
+    @Test
+    fun `제외 구간이 겹치면 앞 순서 이유를 따르고 끝난 구간은 놓아준다`() {
+        val base = FatigueScenarios.build("OVERLAP") { phase(minutes = 3.0, paceSecPerKm = 360.0) }.run
+        val start = base.startedAt
+        // 수동 일시정지 60~90초, 멈춤 70~120초. 겹친 70~90초는 일시정지가 앞선다.
+        val run =
+            base.copy(
+                tracking =
+                    base.tracking.copy(
+                        pauses = listOf(Pause(start.plusSeconds(60), start.plusSeconds(90), PauseKind.MANUAL)),
+                        segments =
+                            listOf(
+                                TrackSegment(
+                                    0,
+                                    TrackSegmentKind.STOPPED_EXCLUDED,
+                                    start.plusSeconds(70),
+                                    start.plusSeconds(120),
+                                    null,
+                                    null,
+                                    false,
+                                ),
+                            ),
+                    ),
+            )
+
+        val states = RecordFrameSource.frames(run).map { it.state }
+
+        assertEquals(List(12) { FrameState.RUNNING }, states.subList(0, 12))
+        assertEquals(List(6) { FrameState.PAUSED }, states.subList(12, 18))
+        assertEquals(List(6) { FrameState.STOPPED_EXCLUDED }, states.subList(18, 24))
+        assertTrue(states.drop(24).all { it == FrameState.RUNNING })
     }
 }
