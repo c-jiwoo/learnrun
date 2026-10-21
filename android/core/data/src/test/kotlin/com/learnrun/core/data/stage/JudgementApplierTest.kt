@@ -27,6 +27,7 @@ import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.StageDecision
+import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.WeeklyPlanner
@@ -551,6 +552,169 @@ class JudgementApplierTest {
             assertEquals(badLadder, snapshot(local.id))
             assertEquals(Judgement.initial(), stored(local.id).judgement)
         }
+
+    @Test
+    fun `엔진 없는 기존 fixture 호출은 검증된 판정과 guide를 저장한다`() =
+        runTest {
+            seed()
+            val run = stageRun(280)
+            store(run)
+            val legacy = StageRepositoryImpl(account.databases, OutboxWriter(ids), clock, ruleEngine = null, ids)
+            val supplied = decision(run)
+            assertSuccess(legacy.finalizeJudgement(run.id, supplied))
+            assertEquals(supplied.judgement, stored(run.id).judgement)
+            assertStage(6, completedRuns = 1)
+            assertEquals(setOf(run.id), guide(week)?.recognizedRunIds)
+            val before = snapshot(run.id)
+            assertSuccess(legacy.finalizeJudgement(run.id, supplied))
+            assertEquals(before, snapshot(run.id))
+        }
+
+    @Test
+    fun `실제 모든 샘플의 과거 판정은 엔진 없이 기반 상태를 바꾸지 않고 복원한다`() =
+        runTest {
+            for (scenario in SampleScenario.entries) {
+                val fixtureAccount = TestAccount.open()
+                try {
+                    val bundle = SampleRunGenerator.generate(scenario, 11, clock, fixtureAccount.userId)
+                    val db = fixtureAccount.db
+                    db.withTransaction {
+                        db.stageDao().upsertMeasurements(bundle.measurements.map { it.toEntity() })
+                        db.stageDao().upsertReservations(bundle.ladderReservations.map { it.toEntity() })
+                        bundle.stageLadders.forEach { db.stageLadderDao().insert(it.toEntity()) }
+                        bundle.weeklyRunGuides.forEach { db.weeklyRunGuideDao().merge(it.toEntity()) }
+                        bundle.stageState?.let { db.stageDao().upsertStage(it.toEntity()) }
+                        bundle.runs.forEach { db.runDao().upsertAggregate(it.copy(judgement = Judgement.initial()).toAggregate()) }
+                    }
+                    val legacy = StageRepositoryImpl(fixtureAccount.databases, OutboxWriter(ids), clock, ruleEngine = null, ids)
+                    val beforeState = db.stageDao().getStage(fixtureAccount.userId.toString())
+                    val beforeGuides =
+                        db.weeklyRunGuideDao().observeRange(fixtureAccount.userId.toString(), week.minusYears(1), week.plusYears(1)).first()
+                    for (run in bundle.runs.filter { it.judgement.status != JudgementStatus.PENDING }) {
+                        // SampleBundle.seedRun과 같은 입력이다. 기반 상태는 이미 저장돼 있다.
+                        val supplied = StageDecision(run.judgement, stageState = null)
+                        val result = legacy.finalizeJudgement(run.id, supplied)
+                        assertEquals("$scenario / ${run.kind}", DomainResult.Success(Unit), result)
+                        val saved = db.runDao().getAggregate(run.id.toString())!!.toDomain()
+                        assertEquals(run.judgement, saved.judgement)
+                        assertUnchangedRunData(run, saved)
+                        val mutations = fixtureAccount.outbox()
+                        assertEquals(1, mutations.count { it.entityId == run.id.toString() && it.section == "judgement" })
+                        assertTrue(mutations.all { it.kind == OutboxKind.RUN })
+                        assertSuccess(legacy.finalizeJudgement(run.id, supplied))
+                        assertEquals(mutations, fixtureAccount.outbox())
+                    }
+                    assertEquals(beforeState, db.stageDao().getStage(fixtureAccount.userId.toString()))
+                    assertEquals(
+                        beforeGuides,
+                        db
+                            .weeklyRunGuideDao()
+                            .observeRange(
+                                fixtureAccount.userId.toString(),
+                                week.minusYears(1),
+                                week.plusYears(1),
+                            ).first(),
+                    )
+                    assertNull(db.stageRuleCursorDao().get(fixtureAccount.userId.toString()))
+                } finally {
+                    fixtureAccount.close()
+                }
+            }
+        }
+
+    @Test
+    fun `과거 판정 호환은 실제 엔진의 유지 판정 검증을 완화하지 않는다`() =
+        runTest {
+            seed()
+            val run = stageRun(284, kind = RunKind.MAINTENANCE)
+            store(run)
+            repository = repositoryWithDecision { it.copy(judgement = it.judgement.copy(status = JudgementStatus.PASSED)) }
+            val before = snapshot(run.id)
+            assertTrue(repository.finalizeJudgement(run.id, decision(run)) is DomainResult.Failure)
+            assertEquals(before, snapshot(run.id))
+        }
+
+    @Test
+    fun `과거 측정의 인정 여부 null은 상태 변경이나 측정 인정에 사용할 수 없다`() =
+        runTest {
+            seed()
+            val original = sample.runs.single { it.kind == RunKind.ASSESSMENT }
+            assertNull(original.judgement.stageRunRecognized)
+            store(original.copy(judgement = Judgement.initial()))
+            val legacy = StageRepositoryImpl(account.databases, OutboxWriter(ids), clock, ruleEngine = null, ids)
+            val before = snapshot(original.id)
+            val invalid =
+                listOf(
+                    StageDecision(original.judgement, sample.stageState),
+                    StageDecision(original.judgement.copy(stageRunRecognized = true), stageState = null),
+                )
+            invalid.forEach {
+                assertTrue(legacy.finalizeJudgement(original.id, it) is DomainResult.Failure)
+                assertEquals(before, snapshot(original.id))
+            }
+        }
+
+    @Test
+    fun `잘못된 stage와 guide 결과는 기존 fixture 경로에서도 쓰기 전에 거절한다`() =
+        runTest {
+            seed()
+            val run = stageRun(281)
+            store(run)
+            val legacy = StageRepositoryImpl(account.databases, OutboxWriter(ids), clock, ruleEngine = null, ids)
+            val valid = decision(run)
+            val foreign = RunFixtures.runId(998)
+            val invalid =
+                listOf(
+                    valid.copy(stageState = valid.stageState!!.copy(userId = foreign)),
+                    valid.copy(stageState = valid.stageState!!.copy(currentStageNumber = 0)),
+                    valid.copy(weeklyGuide = valid.weeklyGuide!!.copy(userId = foreign)),
+                    valid.copy(weeklyGuide = valid.weeklyGuide!!.copy(weekStart = week.minusWeeks(1))),
+                    valid.copy(weeklyGuide = valid.weeklyGuide!!.copy(weeklyFrequency = 2, slotKinds = WeeklyPlanner().slotKinds(2))),
+                )
+            val before = snapshot(run.id)
+            invalid.forEach {
+                assertTrue(legacy.finalizeJudgement(run.id, it) is DomainResult.Failure)
+                assertEquals(before, snapshot(run.id))
+            }
+        }
+
+    @Test
+    fun `엔진이 인정 guide를 누락하면 주간 평가도 저장하지 않고 재시도한다`() =
+        runTest {
+            seed()
+            val run = stageRun(282)
+            store(run)
+            clock.advance(Duration.ofDays(7))
+            repository = repositoryWithDecision { it.copy(weeklyGuide = null) }
+            val before = snapshot(run.id)
+            assertTrue(repository.finalizeJudgement(run.id, decision(run)) is DomainResult.Failure)
+            assertEquals(before, snapshot(run.id))
+        }
+
+    @Test
+    fun `엔진이 다른 계정 stage를 돌려주면 주 전환과 판정을 모두 롤백한다`() =
+        runTest {
+            seed()
+            val run = stageRun(283)
+            store(run)
+            clock.advance(Duration.ofDays(7))
+            repository = repositoryWithDecision { it.copy(stageState = it.stageState!!.copy(userId = RunFixtures.runId(998))) }
+            val before = snapshot(run.id)
+            assertTrue(repository.finalizeJudgement(run.id, decision(run)) is DomainResult.Failure)
+            assertEquals(before, snapshot(run.id))
+        }
+
+    private fun repositoryWithDecision(transform: (StageDecision) -> StageDecision): StageRepositoryImpl {
+        val invalidEngine =
+            object : StageRuleEngine by engine {
+                override fun applyJudgement(
+                    state: StageState,
+                    run: RunRecord,
+                    context: JudgementContext,
+                ): StageDecision = transform(engine.applyJudgement(state, run, context))
+            }
+        return StageRepositoryImpl(account.databases, OutboxWriter(ids), clock, invalidEngine, ids)
+    }
 
     @Test
     fun `guide 저장 실패는 판정 상태 캐시 cursor outbox 전체를 롤백한다`() = runTest { assertRollback("weekly_run_guide_runs") }
