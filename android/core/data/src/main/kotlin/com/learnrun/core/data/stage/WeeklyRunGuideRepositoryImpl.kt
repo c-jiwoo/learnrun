@@ -34,6 +34,8 @@ class WeeklyRunGuideRepositoryImpl
                     db.weeklyRunGuideDao().observe(userId.toString(), weekStart.monday()).map { it?.toDomain() }
                 }.distinctUntilChanged()
 
+        override fun observeWeeklyGuide(week: LocalDate): Flow<WeeklyRunGuide?> = observe(week)
+
         override fun observeRange(
             from: LocalDate,
             to: LocalDate,

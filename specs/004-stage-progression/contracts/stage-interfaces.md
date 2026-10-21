@@ -58,9 +58,9 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 ### 주간 진행 읽기 — 011·012
 
 ```text
-WeeklyProgressReader.observeThisWeek(): Flow<WeeklyProgress>
+WeeklyProgressReader.observeThisWeek(): Flow<WeeklyProgress?>
 WeeklyProgressReader.completedRuns(week: LocalDate): List<RunRef>
-WeeklyProgressReader.frequencyAt(week: LocalDate): Int
+WeeklyProgressReader.frequencyAt(week: LocalDate): Int?
 WeeklyProgressReader.firstCountingWeek(): LocalDate?
 NextRunKindReader.nextDefaultKind(today: LocalDate): RunKindOfDay?
 WeeklyRunGuideRepository.observeWeeklyGuide(week: LocalDate): Flow<WeeklyRunGuide?>
@@ -68,11 +68,11 @@ WeeklyRunGuideRepository.observeWeeklyGuide(week: LocalDate): Flow<WeeklyRunGuid
 
 | 이름 | 설명 |
 | --- | --- |
-| `WeeklyProgress` | `{weekStart, completedRuns, weeklyFrequency}`. 이번 주 완료 수·주간 목표(012 상단 "이번 주 {완료}/{빈도}"). 빈도를 넘으면 실제 수(예 4/3) |
-| `completedRuns(week)` | 그 주 guide에 들어간 인정 run 목록(`RunRef` = runId·startedAt). 측정은 들어가지 않는다. 늦게 온 기록이 추가되면 `observeThisWeek`가 다시 방출한다 |
-| `frequencyAt(week)` | 그 주 첫 평가 때 고정한 N. guide가 없는 주는 012가 "기준 없음"으로 처리하므로 `firstCountingWeek()` 이후 주만 묻는다 |
+| `WeeklyProgress` | `{weekStart, completedRuns, weeklyFrequency}`. 이번 주 완료 수·주간 목표(012 상단 "이번 주 {완료}/{빈도}"). 빈도를 넘으면 실제 수(예 4/3). guide가 없거나 로그아웃 상태면 null |
+| `completedRuns(week)` | 그 주 guide에 들어간 인정 run 목록(`RunRef` = runId·startedAt. 관련 기록이 아직 없으면 startedAt만 null이고 runId는 목록에 남긴다). 측정은 들어가지 않는다. 늦게 온 기록이 추가되면 `observeThisWeek`가 다시 방출한다 |
+| `frequencyAt(week)` | 그 주 첫 평가 때 고정한 N. guide가 없는 주나 로그아웃 상태는 null이며, 012는 이를 "기준 없음"으로 처리한다 |
 | `firstCountingWeek()` | 첫 guide가 있는 주. 스테이지가 없으면 null |
-| `nextDefaultKind(today)` | 다음 회차 기본 종류 `RunKindOfDay` = MAINTENANCE / CHALLENGE / INTERVAL(`WeeklyPlanner`, FR-002·FR-022). 스테이지가 없으면 null. 012 알림 문구용 |
+| `nextDefaultKind(today)` | 다음 회차 기본 종류 `RunKindOfDay` = MAINTENANCE / CHALLENGE / INTERVAL(`WeeklyPlanner`, FR-002·FR-022). 스테이지나 해당 주 guide가 없으면 null. 최고 단계에서 기본 도전 회차가 돌아오면 기록 유지를 반환한다(FR-019). 012 알림 문구용 |
 | `observeWeeklyGuide(week)` | 주 안의 아무 날짜를 받아 그 주 guide를 낸다(`observe(weekStart)`와 같은 값). 011 이번 주 N/M용. guide 없는 주는 null |
 
 011·012는 이 값을 다시 세지 않는다. 인터페이스는 `core/domain/stage/`, 구현은 `core/data/stage/`에 둔다.

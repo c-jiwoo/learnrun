@@ -11,6 +11,9 @@ interface WeeklyRunGuideRepository {
     /** 안내가 없거나 계정이 잠겨 있으면 null이다. */
     fun observe(weekStart: LocalDate): Flow<WeeklyRunGuide?>
 
+    /** 주 안의 아무 날짜로 해당 주 안내를 관찰한다. 없는 주·잠긴 계정은 null이다. */
+    fun observeWeeklyGuide(week: LocalDate): Flow<WeeklyRunGuide?>
+
     /** 양 끝 날짜가 속한 주를 포함하며, 주 시작일 오름차순이다. 잠긴 계정은 빈 목록이다. */
     fun observeRange(
         from: LocalDate,

@@ -81,7 +81,7 @@ specs/004-stage-progression/
 android/
 ├── core/domain/src/main/kotlin/com/learnrun/core/domain/stage/
 │   ├── StageRuleConfig.kt           # 초안 수치·ruleVersion
-│   ├── StageRuleEngineImpl.kt       # 001 StageRuleEngine 구현(prepare, applyJudgement, createInitialLadder(reservation, choice, clock): InitialLadder)
+│   ├── StageRuleEngineImpl.kt       # 001 StageRuleEngine 구현(prepare, applyJudgement, createInitialLadder(reservation, choice, weeklyFrequency, clock): InitialLadder)
 │   ├── LadderCalculator.kt          # n단계 목표·페이스·최고 단계
 │   ├── DefaultLadderRules.kt        # 003 `LadderRules` 구현. 003이 읽는 증가분·범위·다음 단계 목표
 │   ├── LadderReplacementRule.kt     # 재측정·목표 변경 교체, 예약 유지 판단(FR-033), 시작 번호(FR-034)
