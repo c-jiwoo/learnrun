@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `snapshot` | `StateFlow<RunSessionSnapshot?>` | 진행 중 달리기가 없으면 null. 1초마다, 그리고 상태가 바뀔 때 갱신한다. |
 | `events` | `SharedFlow<RunEvent>` | 지난 이벤트를 다시 주지 않는다(replay 0). 놓치면 안 되는 값은 snapshot에도 있다. |
-| `samples` | `SharedFlow<RunSample>` | 채택한 1Hz 샘플. 008 판정 입력(008이 이 Flow를 받아 5초 묶음으로 바꾸는 어댑터를 만든다). buffer 120, 넘치면 오래된 것부터 버리고 `RunEvent.SamplesDropped`를 낸다. |
+| `samples` | `SharedFlow<RunSample>` | 채택한 1Hz 샘플. 008 판정 입력(008이 이 Flow를 받아 5초 묶음으로 바꾸는 어댑터를 만든다). buffer 120. 느린 구독자 때문에 buffer가 차면 그동안 들어온 새 샘플을 버리고, 다시 넣을 수 있게 되면 버린 개수를 `RunEvent.SamplesDropped`로 낸다(SharedFlow는 어느 구독자가 밀렸는지 알려 주지 않아 오래된 것부터 버리면서 버린 수를 셀 수 없다). |
 
 `RunSessionSnapshot`
 
@@ -55,7 +55,7 @@
 | --- | --- |
 | `suspend fun start(request: RunStartRequest): DomainResult<Id>` | 005 시작 버튼(005 `PreRunStartRequestFactory`가 요청을 만든다)·003 측정 시작. 001 `StageRepository.prepareStart` → `RunRepository.start`와 `RunPolicy.initialRecord` 결과를 한 Room 트랜잭션으로 저장 → FGS 시작. 진행 중 run이 있으면 `Validation`. |
 | `suspend fun pause()` / `resume()` | 수동 일시정지·재개. 알림 action도 같은 명령을 쓴다. |
-| `suspend fun finish(reason: FinishReason = USER)` | 종료. 길게 누르기 판정은 화면 책임. |
+| `suspend fun finish(reason: FinishReason = USER)` | 종료. 길게 누르기 판정은 화면 책임. 일시정지 방치 자동 종료(FR-032)는 엔진이 `PAUSE_TIMEOUT`으로 직접 부르고 `endedAt`을 일시정지 시작 시각으로 둔다. 001 `TrackingEndReason`에 맞는 값이 생기기 전까지 기록에는 `USER`로 남긴다. |
 | `suspend fun setMetronome(enabled: Boolean)` | 사용자 조작. false면 `userTurnedOff=true`. |
 | `suspend fun recover(decision: RecoveryDecision)` | 복구 화면 응답(`RESUME` / `FINISH`). |
 | `fun observeRecovery(): Flow<RecoveryPrompt?>` | 앱 실행 때 복구할 세션이 있으면 값. 013의 "워치만" 결과 화면보다 먼저 보여 준다(013 FR-026). |

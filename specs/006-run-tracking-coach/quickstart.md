@@ -28,6 +28,10 @@
 | 휴대폰+워치, 워치 3분 끊김 | 그 구간 케이던스 빈 칸, 무효 계산에서 제외, 출처 WATCH만 | US2-4·5 |
 | `SPRINT_THEN_EASY` 첫 1km | `pace.first_km` 1회, 008 `fatigue.overload` fake 요청 시 `pace.first_km_overload` | US3-1, FR-019 |
 | 빠름 10초 → 범위 안 10초 | `pace.fast` → `pace.in_range`, 각각 판정 확정 후 5초 안 | US3-3·5, SC-003 |
+| 느림 30초 유지 | 게이지 "느림", 음성 요청 0건 | US3-8, FR-018 |
+| 007 전환 재생 중 `pace.fast` 확정, 8초 뒤 전환 끝 | `pace.fast`는 `Skipped(EXPIRED)`. 같은 상황에서 4초 뒤 범위 안으로 돌아오면 `Skipped(STALE)` | FR-020 |
+| 1km 구간 안내가 008 안내 뒤로 밀림 | 재생 직전 남은 시간으로 다시 만든 문장 재생 | FR-020 |
+| 25분 목표 달성 뒤 10분 더 달림 | `goal.completed` 1회 뒤 `pace.*`·`split.km` 요청 0건, `goalCompletedAt`=25분 지점 | FR-025 |
 | 빠름 상태 90초 유지 | `pace.fast` 2회, 간격 60초 이상 | US3-6, FR-020 |
 | `SWAY_1MIN` | `pace.sway` 1회, 문구 "페이스를 고르게 가요" | US3-4 |
 | 007·008·006 요청을 같은 tick에 주입 | 재생 순서 구간 전환 → 008 → 페이스 | Edge Case, 007 FR-013 |
@@ -50,7 +54,7 @@
 6. 달리는 중 설정에서 위치 권한 회수 → 앱 재실행 시 묻지 않고 종료, `PERMISSION_REVOKED`. 빠른 설정에서 위치 끔 → "위치를 잃어 기록을 멈췄어요", `LOCATION_OFF`(FR-008).
 7. 동작·피트니스 권한 거절 후 시작 → "케이던스는 기록되지 않아요" 1회, `cadenceSamples=[]`, 기록 정상(US2-3).
 8. `adb shell dumpsys deviceidle force-idle` 상태로 10분 → 위치 점 간격 1초 유지.
-9. `adb shell dumpsys battery set level 14` → 배터리 안내 1회(FR-009). 자동 일시정지 30분 유지(fake clock) → 종료 묻는 알림(US5-4).
+9. `adb shell dumpsys battery set level 14` → 배터리 안내 1회(FR-009). 자동 일시정지 30분 유지(fake clock) → 종료 묻는 알림(US5-4). 30분 더 두면 자동 종료, `endedAt`=일시정지 시작 시각(US5-5).
 10. 측정 모드, 안전 상한을 debug 값 1분으로 → 음성 안내 뒤 확인 없이 종료(US1-7, FR-025).
 
 ## 3. 실기기 현장 테스트
@@ -65,6 +69,7 @@
 | 음악 낮추기 | 음악 앱 재생 중 안내 | 안내 동안 음악 작아졌다 돌아옴, 메트로놈도 작아짐 | US3-7, US4-3, FR-021 |
 | 전화 | 달리는 중 전화 받기 | 통화 중 안내 없음(`Skipped(IN_CALL)`), 기록 계속, 통화 뒤 안내 재개 | FR-023 |
 | 이어폰 없음 | 이어폰 빼고 달리기 | 스피커로 안내 | FR-022 |
+| 이어폰 끊김 | BT 이어폰으로 안내를 듣다 달리는 중 이어폰 전원 끄기 → 다시 켜기 | 다음 안내부터 스피커로, 다시 연결되면 이어폰으로 | FR-022 |
 | 메트로놈 | 170SPM 10분 재생 녹음 | 비트 간격 352.9ms ±5ms, 누적 드리프트 없음 | US4 |
 | 음성 효과 | 사용자 테스트: 같은 사람이 음성 켬/끔으로 각각 달리기 | 켬의 범위 안 시간 비율이 더 높음 | SC-009 |
 

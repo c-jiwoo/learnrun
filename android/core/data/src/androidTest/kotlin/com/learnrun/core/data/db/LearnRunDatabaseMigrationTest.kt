@@ -5,13 +5,14 @@ import androidx.room.migration.Migration
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.learnrun.core.data.prerun.room.PRE_RUN_MIGRATION_2_3
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * T133: Room migration 테스트 틀. 지금은 계약 1.1.0을 담은 schema 1뿐이다(data-model 머리말).
+ * T133: Room migration 테스트. schema 1은 계약 1.1.0, schema 2는 002 onboarding_progress 추가다.
  * schemas/의 export JSON으로 옛 version DB를 만들고, 앱이 쓰는 builder로 다시 열어 Room schema 검증을 통과하는지 본다.
  *
  * version을 올릴 때:
@@ -55,21 +56,83 @@ class LearnRunDatabaseMigrationTest {
         }
     }
 
-    // version 2를 만들면 주석을 풀고 채운다.
-    // @Test
-    // fun migrate1To2() {
-    //     helper.createDatabase(DB_NAME, 1).use { db ->
-    //         // schema 1 기준으로 users·runs·outbox 행을 넣는다.
-    //     }
-    //     helper.runMigrationsAndValidate(DB_NAME, 2, true, MIGRATION_1_2).use { db ->
-    //         // 넣은 행과 새 열 기본값을 확인한다.
-    //     }
-    // }
+    @Test
+    fun migrate1To2KeepsRowsAndAddsOnboardingProgress() {
+        helper.createDatabase(DB_NAME, 1).use { db ->
+            db.execSQL(
+                "INSERT INTO outbox (mutation_id, user_id, entity_id, kind, section, base_revision, local_revision, payload, " +
+                    "state, attempts) VALUES ('m-1', 'u-1', 'u-1', 'PROFILE', 'patch', 0, 0, '{}', 'PENDING', 0)",
+            )
+        }
+
+        // 002: onboarding_progress 표만 늘어난다(AutoMigration). 기존 outbox 행은 그대로다.
+        helper.runMigrationsAndValidate(DB_NAME, 2, true, *MIGRATIONS).use { db ->
+            db.query("SELECT payload FROM outbox WHERE mutation_id = 'm-1'").use { cursor ->
+                assertEquals(1, cursor.count)
+            }
+            db.execSQL(
+                "INSERT INTO onboarding_progress (user_id, last_saved_step, started_at) VALUES ('u-1', 'EXPERIENCE', 1793588400000)",
+            )
+            db.query("SELECT last_saved_step FROM onboarding_progress WHERE user_id = 'u-1'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("EXPERIENCE", cursor.getString(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrate2To3KeepsRowsAndAddsPreRunTables() {
+        helper.createDatabase(DB_NAME, 2).use { db ->
+            db.execSQL(
+                "INSERT INTO onboarding_progress (user_id, last_saved_step, started_at) " +
+                    "VALUES ('u-1', 'EXPERIENCE', 1793588400000)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(DB_NAME, 3, true, *MIGRATIONS).use { db ->
+            db.query("SELECT last_saved_step FROM onboarding_progress WHERE user_id = 'u-1'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("EXPERIENCE", cursor.getString(0))
+            }
+            db.execSQL(
+                "INSERT INTO prerun_drafts " +
+                    "(user_id, draft_id, mode, pain_areas, created_at, updated_at) " +
+                    "VALUES ('u-1', 'd-1', 'STAGE', '[]', 1793588400000, 1793588400000)",
+            )
+            db.execSQL(
+                "INSERT INTO weather_cache " +
+                    "(user_id, fetched_at, query_latitude, query_longitude, issued_at, hours) " +
+                    "VALUES ('u-1', 1793588400000, 37.5, 127.0, 1793584800000, '[]')",
+            )
+        }
+    }
+
+    @Test
+    fun migrate3To4KeepsRowsAndAddsRunSessions() {
+        helper.createDatabase(DB_NAME, 3).use { db ->
+            db.execSQL(
+                "INSERT INTO prerun_drafts " +
+                    "(user_id, draft_id, mode, pain_areas, created_at, updated_at) " +
+                    "VALUES ('u-1', 'd-1', 'STAGE', '[]', 1793588400000, 1793588400000)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(DB_NAME, 4, true, *MIGRATIONS).use { db ->
+            db.query("SELECT draft_id FROM prerun_drafts WHERE user_id = 'u-1'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("d-1", cursor.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM run_sessions").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
 
     private companion object {
         const val DB_NAME = "migration-test.db"
 
         // 수동 migration 목록. 앱 builder와 같은 목록을 써야 한다.
-        val MIGRATIONS: Array<Migration> = emptyArray()
+        val MIGRATIONS: Array<Migration> = arrayOf(PRE_RUN_MIGRATION_2_3)
     }
 }

@@ -1,0 +1,119 @@
+package com.learnrun.feature.onboarding
+
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
+import com.learnrun.core.domain.onboarding.OnboardingStep
+import com.learnrun.feature.onboarding.experience.ExperienceRoute
+import com.learnrun.feature.onboarding.experience.RunAnswerRoute
+import com.learnrun.feature.onboarding.goal.GoalRoute
+
+/** 온보딩 route. 앱 NavHost는 [GRAPH]로 들어오고, 그 안에서 [RESUME]이 이어 갈 단계로 보낸다. */
+object OnboardingRoutes {
+    /** 앱 `LearnRunRoutes.ONBOARDING`과 같은 값이다. */
+    const val GRAPH = "onboarding"
+    const val RESUME = "onboarding/resume"
+
+    fun step(step: OnboardingStep): String = "onboarding/${step.name.lowercase()}"
+
+    /** 화면이 있는 단계. COMPLETED는 화면이 아니라 완료 처리다. */
+    val STEPS: List<OnboardingStep> = OnboardingStep.entries - OnboardingStep.COMPLETED
+}
+
+object OnboardingTestTags {
+    const val LOADING = "onboarding_loading"
+
+    fun step(step: OnboardingStep) = "onboarding_step_${step.name}"
+}
+
+/**
+ * 온보딩 graph(contracts/android-interfaces.md 내비게이션 계약). feature 모듈끼리 참조하지 않으므로 012 알림 안내는
+ * [reminderContent] slot으로 받고, 완료 뒤 다음 화면(001 권한 → 배터리 → 005)은 [onCompleted]로 앱에 맡긴다.
+ * 앱 `LearnRunNavHost.kt`에 등록하는 일은 001 T154다.
+ * 경험·맞춤 질문(US1)·목표(US2)는 실제 화면이고, 주간 빈도·알림(US3)은 US3가 자리 표시를 바꾼다.
+ */
+fun NavGraphBuilder.onboardingGraph(
+    navController: NavController,
+    reminderContent: @Composable (onDone: () -> Unit, onSkip: () -> Unit) -> Unit,
+    onCompleted: () -> Unit,
+) {
+    navigation(startDestination = OnboardingRoutes.RESUME, route = OnboardingRoutes.GRAPH) {
+        composable(OnboardingRoutes.RESUME) {
+            ResumeRoute(
+                onStep = { step ->
+                    navController.navigate(OnboardingRoutes.step(step)) {
+                        popUpTo(OnboardingRoutes.RESUME) { inclusive = true }
+                    }
+                },
+                onCompleted = onCompleted,
+            )
+        }
+        OnboardingRoutes.STEPS.forEach { step ->
+            composable(OnboardingRoutes.step(step)) {
+                when (step) {
+                    OnboardingStep.EXPERIENCE -> {
+                        ExperienceRoute(
+                            hiltViewModel(),
+                            onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.RUN_ANSWER)) },
+                        )
+                    }
+
+                    OnboardingStep.RUN_ANSWER -> {
+                        RunAnswerRoute(hiltViewModel(), onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.GOAL)) })
+                    }
+
+                    OnboardingStep.GOAL -> {
+                        GoalRoute(
+                            hiltViewModel(),
+                            onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.WEEKLY_FREQUENCY)) },
+                        )
+                    }
+
+                    // 결과 저장(ENABLED·SKIPPED)과 완료는 US3 T051에서 붙인다.
+                    OnboardingStep.REMINDER -> {
+                        reminderContent({}, {})
+                    }
+
+                    else -> {
+                        StepPlaceholder(step)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResumeRoute(
+    onStep: (OnboardingStep) -> Unit,
+    onCompleted: () -> Unit,
+    viewModel: OnboardingResumeViewModel = hiltViewModel(),
+) {
+    val target by viewModel.target.collectAsStateWithLifecycle()
+    LaunchedEffect(target) {
+        when (val current = target) {
+            ResumeTarget.Loading -> Unit
+
+            ResumeTarget.Completed -> onCompleted()
+
+            // REMINDER까지 저장하고 완료 처리 전에 멈췄으면 알림 단계부터 다시 보여 준다.
+            is ResumeTarget.Step -> onStep(if (current.step == OnboardingStep.COMPLETED) OnboardingStep.REMINDER else current.step)
+        }
+    }
+    Text(text = "", modifier = Modifier.testTag(OnboardingTestTags.LOADING))
+}
+
+// 각 Story가 실제 화면으로 바꾼다.
+@Composable
+private fun StepPlaceholder(step: OnboardingStep) {
+    Text(text = step.name, modifier = Modifier.testTag(OnboardingTestTags.step(step)))
+}

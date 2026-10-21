@@ -4,7 +4,7 @@
 
 | 001 엔티티 | 005의 역할 |
 | --- | --- |
-| §2 UserProfile | `defaultRunMode`, `defaultPhonePosition`(계약 1.1.0에서 nullable, 처음 사용자는 null), `autoPause`를 읽고 쓴다(FR-013, FR-029~031) |
+| §2 UserProfile | `defaultRunMode`, `defaultPhonePosition`(계약 1.1.0에서 nullable, 처음 사용자의 미선택 상태는 null), `autoPause`를 읽고 쓴다(FR-012, FR-013, FR-029~031) |
 | §5 RunRecord | 출발 시 `mode`, `phonePosition`, `autoPause`, `weather`, `checkIn`이 들어가도록 006 `RunStartRequest`로 넘긴다. 작성은 006·013 |
 | §12 CheckIn | 체크인 값의 최종 저장 형태(계약 1.1.0 `painAreas` 목록). 측정은 null |
 | §13 PermissionState | 위치 권한 확인과 권한 카드 |
@@ -27,7 +27,7 @@
 | fatigue | Int? | 1~5. STAGE에서 필수 입력 |
 | checkInCompletedAt | Instant? | pain·fatigue가 모두 채워진 시각. 다시 고치면 갱신 |
 | runMode | RunMode? | 이번 준비에서 고른 값. null이면 profile 기본값 |
-| phonePosition | PhonePosition? | runMode = PHONE일 때만 의미. 다른 방식이면 무시 |
+| phonePosition | PhonePosition? | 미선택 또는 PHONE이 아닌 방식이면 null. 유효 runMode = PHONE으로 시작할 때는 반드시 값이 있어야 함 |
 | painNoticeShownAt, windNoticeShownAt, gpsJumpNoticeShownAt | Instant? | 안내 한 번 노출(SC-005) |
 | createdAt, updatedAt | Instant | Clock 주입 |
 
@@ -63,14 +63,17 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 `primaryAction` 규칙:
 - runMode = WATCH → `SendToWatch(enabled = 체크인 완료(STAGE) && 방식 잠금 아님)`.
 - 위치 권한 NONE → `PermissionCard(PERMISSION)`, 위치 서비스 꺼짐 → `PermissionCard(LOCATION_OFF)`(FR-021).
-- 그 외 → `Start(enabled = gps == READY && (ASSESSMENT || 체크인 완료) && 방식 잠금 아님 && screenMode ∈ {STAGE, ASSESSMENT})`.
+- 그 외 → `Start(enabled = gps == READY && (ASSESSMENT || 체크인 완료) && 방식 잠금 아님 && (runMode != PHONE || phonePosition != null) && screenMode ∈ {STAGE, ASSESSMENT})`.
+
+`runMode`와 `phonePosition`은 draft 값이 있으면 우선하고 없으면 profile 기본값을 쓴 유효값이다. `PreRunStartRequestFactory`도 같은 조건을 검사해 `runMode = PHONE && phonePosition = null`이면 요청을 만들지 않는다(FR-012, SC-003).
 
 ## 3. RunModeLock (값 타입)
 
 | lockReason | 대상 방식 | 조건 | 문구 |
 | --- | --- | --- | --- |
 | `WATCH_NOT_CONNECTED` | PHONE_WATCH, WATCH | 013 워치 상태가 연결됨이 아님. 미연결이면 방식 선택 자체를 숨기고 PHONE 고정 | — |
-| `WATCH_PERMISSION` / `WATCH_DISCONNECTED` | PHONE_WATCH, WATCH | 013 상태 "권한 없음"·"끊김" | 이유 + 설정 이동(US2-8) |
+| `WATCH_PERMISSION` | PHONE_WATCH, WATCH | 013 상태 "권한 없음" | "워치에서 측정 권한을 허용해 주세요" + 설정 이동(US2-8) |
+| `WATCH_DISCONNECTED` | PHONE_WATCH, WATCH | 013 상태 "끊김" | "워치 연결이 끊겼어요" + 설정 이동(US2-8) |
 | `INTERVAL_NEEDS_PHONE` | WATCH | 선택 종류 INTERVAL | "인터벌은 휴대폰을 들고 달려야 해요" |
 | `ASSESSMENT_NEEDS_PHONE` | WATCH | 측정 모드 | "실력 재기는 휴대폰을 들고 달려야 해요" |
 
@@ -100,7 +103,7 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 | --- | --- | --- |
 | pain, painAreas, fatigue, checkInCompletedAt | RunStart.checkIn `{pain, painAreas, fatigue, recordedAt}` | 측정은 null(FR-005) |
 | runMode | RunStart.mode | |
-| phonePosition | RunStart.phonePosition | PHONE일 때만, 그 외 null(FR-014) |
+| phonePosition | RunStart.phonePosition | PHONE이면 필수, 그 외 null(FR-012, FR-014) |
 | weather.hours | Tracking.weather | 실패면 `[]`(FR-026). 006이 첫 tracking 저장 때 넣는다 |
 | selection | RunStart 단계·목표 필드 | 004 `prepareStart`가 최종 해석(워치만은 005가 직접 불러 교체 반영 snapshot을 워치로 보냄) |
 | assessmentPlan / intervalPlan | `RunStartRequest.policy`·`policyInput` | 006이 정책 시작 상태로 저장(007은 계획 `intervals`·`intervalSummary`) |
@@ -113,7 +116,7 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 | --- | --- |
 | STAGE는 pain·fatigue 없으면 진행 불가, painAreas는 선택 | FR-005, FR-006, Edge Cases |
 | 측정은 체크인·종류 선택 없음, 인터벌 전환 불가 | FR-002, FR-003, FR-005 |
-| PHONE일 때만 휴대폰 위치 | FR-012, FR-014 |
+| PHONE이면 휴대폰 위치 필수, 미선택이면 Start 비활성·요청 생성 거부 | FR-002, FR-012, FR-014, SC-003 |
 | 워치만은 인터벌·측정에서 잠금 | FR-011, FR-015 |
 | GPS READY 전 Start 비활성 | FR-017, SC-002 |
 | 권한·위치 서비스 없으면 Start 자리에 권한 카드 | FR-021 |

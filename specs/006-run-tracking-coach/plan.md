@@ -34,7 +34,7 @@
 - 60분 화면 끔 달리기에서 기록 끊김 0건(SC-001), 배터리 소모 15% 이하(SC-006, 초안)
 - 위치 1Hz 수신, 배치 지연 없음(`maxUpdateDelay 0`). 2시간 7,200점, 6시간 21,600점까지 메모리 안에서 처리
 - 중간 저장 10초 주기, 1회 쓰기 p95 50ms 이하. 강제 종료 시 잃는 기록 10초 이내(SC-007)
-- 페이스 상태 판정 확정 뒤 5초 안 발화 비율 90% 이상(SC-003). TTS 엔진은 서비스 시작 때 미리 초기화
+- 페이스 상태 판정 확정 뒤 5초 안 발화 비율 90% 이상(SC-003). TTS 엔진은 서비스 시작 때 미리 초기화. 기다리는 사이 상태가 바뀌어 버린 안내는 계산에서 빼고, 7초 넘게 밀려 버린 안내는 실패로 센다
 - 메트로놈 비트 간격 오차 ±5ms 이내, 누적 드리프트 없음(샘플 단위 스케줄)
 - 400m 트랙 거리 오차 ±3%(SC-002)
 
@@ -117,8 +117,8 @@ android/
     │   ├── engine/RunRecovery.kt             # 이어 달리기·003 20초 규칙·종료 저장 재시도
     │   ├── source/StepCounterSource.kt
     │   ├── source/BarometerSource.kt
-    │   ├── audio/VoiceGuidanceQueue.kt       # 우선순위·반복 간격·로그
-    │   ├── audio/TtsVoiceOutput.kt           # TTS·오디오 포커스·이어폰 감지
+    │   ├── audio/VoiceGuidanceQueue.kt       # 우선순위·반복 간격·밀린 안내 처리(7초·재확인·다시 만들기)·로그
+    │   ├── audio/TtsVoiceOutput.kt           # TTS·오디오 포커스·이어폰 감지(끊기면 스피커로 이어서)
     │   ├── audio/MetronomePlayer.kt          # AudioTrack PCM 스트리밍
     │   ├── audio/MetronomeController.kt      # MetronomeRequests 구현
     │   ├── audio/PauseTonePlayer.kt          # 자동 일시정지 신호음

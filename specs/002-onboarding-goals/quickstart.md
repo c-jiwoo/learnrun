@@ -62,6 +62,8 @@ cd ../server
 
 ### US4 체중 줄이기
 
+후속 범위다. 체중 목표와 달리기 스테이지의 연결 방식을 정하기 전에는 WEIGHT 선택·변경을 노출하거나 이 시나리오로 온보딩을 완료하지 않는다.
+
 | # | 대상 | 절차 | 기대 결과 |
 | --- | --- | --- | --- |
 | 4-1 | AS1, FR-010 | WEIGHT 선택, 현재 70.0 저장(목표·기간 비움) | `goal=null`, fake `WeightRecordRepository.addManual(70.0, ONBOARDING)` 한 건. 프로필 `currentWeightKg`는 011 repository가 바꾸고 002는 patch하지 않음 |
@@ -70,7 +72,7 @@ cd ../server
 | 4-4 | AS3, FR-012 | 현재 70, 목표 72 | `TARGET_WEIGHT_NOT_LOWER`, 저장 안 됨 |
 | 4-5 | AS4 | 현재 70, 목표 60, 기간 4주 | 주당 2.5kg → 경고 한 번, 저장 허용 |
 | 4-6 | FR-010, research R4 | 목표 체중 65만 넣고 기간 비움 | 저장, `goal={WEIGHT, targetWeightKg=65, periodWeeks=null}`(001 계약 1.1.0) |
-| 4-7 | AS5 | WEIGHT 저장 후 004 fixture로 stage 생성 | 004가 읽는 축이 WEIGHT |
+| 4-7 | AS5 | WEIGHT 프로필로 온보딩 완료 또는 004 스테이지 생성 시도 | 완료는 422 `GOAL_AXIS_UNAVAILABLE`, WEIGHT 사다리는 생성하지 않음. 체중 목표의 달리기 단계 연결은 후속 설계 |
 | 4-8 | FR-013 | 체중 화면·경고 문구 검토 | 식단·섭취 칼로리 질문 없음, 의료·영양 진단 표현 없음 |
 
 ### US5 목표·주간 빈도 변경
@@ -84,7 +86,7 @@ cd ../server
 | 5-3 | AS3, SC-005 | clock을 2026-10-26 00:00으로 이동, 004 fake rule engine 실행 | 예약 `APPLIED`, stage 축 DURATION, 끝낸 달리기 수·XP 감소 0 |
 | 5-4 | AS4, FR-020 | 주간 빈도 3 → 4 | `WEEKLY_FREQUENCY` 예약, 이번 주 배치 그대로 |
 | 5-5 | AS5, FR-019 | stage 없는 계정(`INVALID_ASSESSMENT` fixture)에서 축 변경 | 예약 없이 프로필 즉시 수정, stage 화면 잠금 유지 |
-| 5-6 | AS6 | 체중 없는 계정에서 WEIGHT로 변경 | 체중 입력을 먼저 받음, `addManual(..., GOAL_CHANGE)` 한 건과 계획 적용이 한 트랜잭션 |
+| 5-6 | AS6, 후속 범위 | 체중 목표 기능을 제공한 뒤 체중 없는 계정에서 WEIGHT로 변경 | 체중 입력을 먼저 받음, `addManual(..., GOAL_CHANGE)` 한 건과 계획 적용이 한 트랜잭션. 현재는 WEIGHT 변경 선택지 미노출 |
 | 5-7 | AS7, Edge | 예약 후 다시 열어 취소 / 다른 축으로 재변경 | 취소 시 `CANCELLED`, 옛 축 유지. 재변경 시 이전 예약 `CANCELLED` + 새 예약 하나 |
 | 5-8 | R7 | 2026-10-26(월) 09:00에 변경 | `effectiveOn=2026-11-02` |
 | 5-9 | 서버 | stage 있는 계정으로 `PATCH /me/profile {axis}` 직접 호출 | 422 `RESERVATION_REQUIRED` |

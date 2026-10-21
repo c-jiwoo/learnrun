@@ -14,6 +14,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 006 "샘플 목표로 시작". 005 시작 화면 없이 달리기 엔진을 확인한다. -->
+        <activity
+            android:name=".debug.SampleRunActivity"
+            android:exported="true"
+            android:label="@string/sample_run_label"
+            android:taskAffinity="com.learnrun.debug.run">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

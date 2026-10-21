@@ -11,7 +11,7 @@
 - **스테이지 시작 화면**: 004의 `TodayRunPlan`으로 오늘의 달리기·목표·이번 주 몇 번째인지를 보여 주고, 종류·단계 선택 → 체크인 → 달리기 방식 요약 한 줄 → 날씨 → GPS 상태·시작 버튼 순으로 놓는다.
 - **측정 모드 시작 화면**: 맨 위에 003 `FirstAssessmentGuideCard(plan)`(`AssessmentPlanFactory.create`로 만든 plan)을 두고 체크인·종류 선택 없이 달리기 방식 → 날씨 → GPS → 시작으로 간다.
 
-준비 값은 `PreRunDraft`(Room 로컬 전용, 체크인 완료 후 30분 유효)에 모았다가 시작 버튼에서 `PreRunStartRequestFactory`로 006 `RunStartRequest`를 만든다. 휴대폰만·휴대폰+워치는 006 `RunSessionController.start`에 직접 넘기고(시작 버튼 연결의 소유자는 005), 워치만은 004 `prepareStart(mode = WATCH)`로 재측정 교체를 적용한 snapshot과 함께 013에 넘긴다. 인터벌이면 007 `IntervalPlanner`가 만든 `IntervalPlan`을 시작 화면의 인터벌 구역에 보여 주고 `policy = INTERVAL`·`policyInput`으로 넣는다. run id 발급·시작 조건 저장은 006·013이 한다. 005는 run을 만들지 않는다.
+준비 값은 `PreRunDraft`(Room 로컬 전용, 체크인 완료 후 30분 유효)에 모았다가 시작 버튼에서 `PreRunStartRequestFactory`로 006 `RunStartRequest`를 만든다. 유효 달리기 방식이 PHONE인데 프로필 기본값과 draft의 `phonePosition`이 모두 null이면 위치 선택지를 펼치고 시작 버튼을 비활성화한다. `PreRunStartRequestFactory`도 같은 조건을 다시 검사해 위치 없는 PHONE 요청을 만들지 않는다. 휴대폰만·휴대폰+워치는 006 `RunSessionController.start`에 직접 넘기고(시작 버튼 연결의 소유자는 005), 워치만은 004 `prepareStart(mode = WATCH)`로 재측정 교체를 적용한 snapshot과 함께 013에 넘긴다. 인터벌이면 007 `IntervalPlanner`가 만든 `IntervalPlan`을 시작 화면의 인터벌 구역에 보여 주고 `policy = INTERVAL`·`policyInput`으로 넣는다. run id 발급·시작 조건 저장은 006·013이 한다. 005는 run을 만들지 않으며, 달리기 방식과 휴대폰 위치 기본값은 시작 성공 뒤에만 갱신한다.
 
 기술 선택은 두 가지다. GPS 준비는 006 `FusedLocationSource`(core/data)의 고정밀 요청으로 정확도 20m 이내·5초 이내 fix를 "잡힘"으로 본다. 날씨는 서버가 기상청 초단기예보를 대신 호출하는 `GET /weather/wind`로 받는다. 앱은 좌표를 소수 둘째 자리로 줄여 보내고 서버는 5km 격자로만 외부에 묻는다.
 
@@ -25,7 +25,7 @@
 
 **Storage**: Room 로컬 전용 `prerun_drafts`, `weather_cache`. 서버 DB 표는 추가하지 않는다(날씨는 메모리 캐시). 출발 시 체크인(`painAreas`)·방식·휴대폰 위치·자동 일시정지·날씨는 001 계약 1.1.0 RunRecord에 들어간다. 상세는 [data-model.md](data-model.md).
 
-**Testing**: 001 도구 + `GpsReadinessEvaluator`·`WeatherFreshnessPolicy`·`PreRunValidator` 순수 단위 테스트, FakeLocationSource로 GPS 상태 전이 테스트, Compose UI test로 접힘·펼침·권한 카드·잠금 상태 확인, 서버는 WireMock으로 기상청 응답을 고정하고 격자 변환·캐시·장애 응답을 검사한다.
+**Testing**: 001 도구 + `GpsReadinessEvaluator`·`WeatherFreshnessPolicy`·`PreRunValidator` 순수 단위 테스트, FakeLocationSource로 GPS 상태 전이 테스트, Compose UI test로 접힘·펼침·권한 카드·잠금 상태와 PHONE 휴대폰 위치 미선택 시작 차단을 확인한다. `PreRunStartRequestFactory`는 위치 없는 PHONE 요청을 거부하는지 별도로 검사한다. 서버는 WireMock으로 기상청 응답을 고정하고 격자 변환·캐시·장애 응답을 검사한다.
 
 **Target Platform**: phone(minSdk 28). 워치만 방식은 준비 값 전달까지이며 워치 GPS 대기·시작은 013.
 
@@ -35,9 +35,9 @@
 - `GpsFixMonitor`(core/data): 화면이 STARTED일 때만 1초 간격 고정밀 요청. 006 `FusedLocationSource`를 그대로 써서 출발 직후 fix 기준이 달라지지 않게 한다. 005 전용 위치 소스는 만들지 않는다. 006 서비스가 자기 요청을 등록했다는 ack를 받은 뒤 해제한다.
 - `LocationServiceStatusProvider`(core/data): 001 `PermissionStateProvider`는 권한만 다루므로 위치 서비스 켜짐 여부를 따로 Flow로 낸다.
 - `WeatherRepository`(core/data): Room 캐시 우선, 1시간·10km 규칙으로 재요청, 실패 시 빈 값. GPS 전 위치는 `FusedLocationSource`의 마지막 위치.
-- `PreRunStartRequestFactory`(feature/prerun): draft·004 선택·003/007 plan을 006 `RunStartRequest`로 묶는다([contracts/prerun-handoff.md](contracts/prerun-handoff.md)).
+- `PreRunStartRequestFactory`(feature/prerun): draft·004 선택·003/007 plan을 006 `RunStartRequest`로 묶고, PHONE이면 `phonePosition`이 있는지 마지막으로 검증한다([contracts/prerun-handoff.md](contracts/prerun-handoff.md)).
 - 날씨 서버 `com.learnrun.weather`: 위경도 → 기상청 Lambert 격자 변환, 격자·발표 시각 키 캐시, 3시간 slice.
-- 코치 문구(통증·바람·첫 구간·GPS 안내)는 001 `shared/coach/coach-rules.json`에 키로 추가하고 `CoachPhraseRuleChecker`를 통과시킨다.
+- 코치 문구(통증·바람·첫 구간·GPS 안내·방식 잠금 4종)는 `core/domain`의 005 `PhraseSource`에 키로 등록하고 001 `shared/coach/coach-rules.json`을 읽는 `CoachPhraseRuleChecker`를 통과시킨다. 규칙 원본인 JSON에는 문구 키를 넣지 않는다.
 
 **Performance Goals**: SC-001 체크인·방식 선택 평균 30초 이내(GPS 대기 제외, 사용자 측정). 화면 첫 프레임은 Room만으로 그리고 날씨·GPS는 이후 채운다. 날씨 응답 p95 2초(서버 캐시 hit 기준 내부 목표), 타임아웃 5초 뒤 "날씨를 못 가져왔어요". SC-004 네트워크 연결 시 날씨 표시율 95%는 운영 지표로 본다.
 
@@ -52,12 +52,12 @@
 | 원칙·게이트 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
 | I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `CLAUDE.md`, 헌법, 001 plan 산출물, 005 spec·checklist, 003·004·006·007·009·013 해당 절을 읽었다. |
-| II. spec·Jira 우선 | PASS | PASS | 기존 005 spec의 plan이다. 2026-10-19 분석 반영으로 spec US2-3·FR-013·FR-016·FR-031 문구를 고쳤고, 남은 불일치는 [research.md](research.md) §11에 남겼다. Jira는 건드리지 않았다. |
-| III. 브랜치·통합 | PASS | PASS | `docs/S15P31E104-73`에서 작업한다. git 쓰기 명령은 실행하지 않았다. |
-| IV. 이름·커밋·MR 단위 | PASS | PASS | 001~012 plan 단일 MR 결정을 따른다. |
+| II. spec·Jira 우선 | PASS | PASS | 기존 005 spec의 plan이다. 2026-10-20 clarification의 PHONE 휴대폰 위치 필수 선택 규칙을 반영했고, 기존 분석에서 남은 불일치는 [research.md](research.md) §11에 유지했다. Jira는 건드리지 않았다. |
+| III. 브랜치·통합 | PASS | PASS | 규칙에 맞는 `005-pre-run-checkin/spec` 브랜치에서 작업한다. push·merge는 실행하지 않았다. |
+| IV. 이름·커밋·MR 단위 | PASS | PASS | 이번 산출물 변경은 005 spec 브랜치에 한정했고 커밋·MR은 만들지 않았다. |
 | V. 한국 개발자의 글 | PASS | PASS | 본문은 한국어, 식별자·경로는 영어. |
 | 산출물 위치·범위 | PASS | PASS | `specs/005-pre-run-checkin/` 안에만 썼다. 001 CheckIn·RunRecord·UserProfile·PermissionState는 재정의하지 않는다. |
-| 001 공통 계약 준수 | PASS | PASS | 서버 endpoint 1개(`/weather/wind`)만 추가하고 001 `WeatherHour`를 재사용한다. 통증 부위 목록·`autoPause`·`defaultPhonePosition` nullable은 001 계약 1.1.0을 따른다. |
+| 001 공통 계약 준수 | PASS | PASS | 서버 endpoint 1개(`/weather/wind`)만 추가하고 001 `WeatherHour`를 재사용한다. 통증 부위 목록·`autoPause`·`defaultPhonePosition` nullable은 001 계약 1.1.0을 따른다. nullable은 처음 사용자의 미선택 상태를 나타내며, PHONE 시작 전 필수 선택은 005에서 검증한다. |
 
 적용 범위 안 위반이 없어 Complexity Tracking은 두지 않는다.
 
@@ -85,10 +85,11 @@ android/
 ├── core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/
 │   ├── PreRunConfig.kt              # 초안 값(20m, 60초, 30분, 1시간, 3시간, 5m/s, 10km)
 │   ├── PainArea.kt                  # 통증 부위 코드 8개
-│   ├── PreRunValidator.kt           # 체크인 필수·방식 잠금 규칙
+│   ├── PreRunValidator.kt           # 체크인 필수·방식 잠금·PHONE 휴대폰 위치 필수 규칙
 │   ├── RunModePolicy.kt             # 워치 상태·인터벌·측정에 따른 방식 잠금, 접힘/펼침
 │   ├── GpsReadinessEvaluator.kt     # fix → SEARCHING/READY/SLOW/UNAVAILABLE
 │   ├── WeatherFreshnessPolicy.kt    # 1시간·10km·3시간 slice
+│   ├── PreRunPhrases.kt             # 시작 화면 안내·방식 잠금 문구 키
 │   └── model/                       # PreRunDraft, PreRunState, GpsStatus, RunModeLock, WindForecast …
 ├── core/domain/src/main/kotlin/com/learnrun/core/domain/weather/WindRules.kt   # 강풍 5m/s(006 공유)
 ├── core/data/src/main/kotlin/com/learnrun/core/data/prerun/

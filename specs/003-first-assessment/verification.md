@@ -1,0 +1,88 @@
+# 003 검증 결과
+
+- 확인일: 2026-10-20
+- 환경: Windows 11, JDK 21(Gradle 내려받기), Android SDK platform 37·build-tools 37, 에뮬레이터 없음, Docker 꺼짐
+- 범위: quickstart.md의 자동 테스트와 시나리오 표. 실행하지 않은 항목은 보류 사유를 적었다.
+
+## 1. 자동 테스트
+
+quickstart 1절 명령을 이 저장소 구성에 맞춰 돌렸다. 서버는 Java라 `server/src/test/java`, fixture가 필요한 golden 테스트는 `core:fixtures` 테스트에 있다(tasks.md 협의 사항 2·11).
+
+| 명령 | 결과 |
+| --- | --- |
+| `./gradlew :core:domain:test` | 통과. 127개(003: 계획 13, 종료 판정 12, 문구 3, 예약 전이 첫 측정 7·재측정 5, 연속 무효 7) |
+| `./gradlew :core:fixtures:test` | 통과. 208개(003: 측정값 golden 10, 자동 일시정지 무관 3, 추천 golden 9, 표본 결정성 4) |
+| `./gradlew :core:data:testFakeDebugUnitTest :core:data:testServerDebugUnitTest` | 통과. 177개·143개(003 Room in-memory: 첫 측정 11, 재측정 7, 선택 전 목표 변경 4, 이전 기록 보존 1, golden 출력 1) |
+| `./gradlew :feature:assessment:testDebugUnitTest` | 통과. 29개(Robolectric 화면·ViewModel·graph) |
+| `./gradlew :app:testFakeDebugUnitTest :app:testServerDebugUnitTest` | 통과. 17개씩(실력 재기 진입 3, 재선택 안내 2, 001 navigation 10 포함) |
+| `./gradlew :feature:foundation:testDebugUnitTest` | 통과. 60개(001, 003 변경 영향 확인) |
+| `./gradlew checkCoachPhrases` | 통과. 측정 문구 9개, 실패 0건, 경고 1건(시작 문구 22자, TTS 실측 필요) |
+| `./gradlew ktlintCheck`, `./gradlew :feature:assessment:lintDebug` | 통과. lint "No issues found" |
+| `./gradlew :feature:assessment:connectedFakeDebugAndroidTest` | 보류. 에뮬레이터가 없다. 같은 화면 테스트를 Robolectric으로 돌렸다(협의 사항 12) |
+| `cd server && ./gradlew spotlessCheck test` | 통과. 217개 중 실패 0, 건너뜀 17(001 Testcontainers 테스트, Docker 꺼짐). 003 테스트 24개는 embedded PostgreSQL 16으로 돈다 |
+| 001 `FoundationSyncIntegrationTest`·`FoundationContractTest`를 embedded PostgreSQL로 잠시 바꿔 실행 | 통과. 17개. 003 hook이 001 동작을 바꾸지 않는지 보려고 로컬에서만 바꿨고 커밋하지 않았다 |
+
+## 2. 시나리오
+
+수동 실행(fakeDebug 앱, debug "측정 표본 재생" 메뉴)은 005 측정 모드 시작 화면·006 추적이 없어 하지 않았다. 각 행은 같은 내용을 확인한 자동 테스트로 적는다.
+
+### US1 측정 진행
+
+| # | 결과 | 근거 |
+| --- | --- | --- |
+| 1-1 | 통과 | `AssessmentEntryUiTest` 안내 카드(처음 달려요·목표 없음 / 지금도 달려요·5km), `AssessmentPlanFactoryTest` |
+| 1-2 | 일부 | 워치 단독 거절·체크인 없음·`kind=ASSESSMENT`는 `AssessmentPlanFactoryTest`. 005 화면에서 워치만 잠기는지는 T062 보류 |
+| 1-3 | 일부 | 출발 0ms `assessment.start` cue는 `AssessmentPlanFactoryTest`. 006 재생은 T063 보류 |
+| 1-4 | 통과 | `AssessmentPlanFactoryTest` 구간·cue 일정 |
+| 1-5 | 통과 | `AssessmentEndPolicyTest` HUD 남은 값, `AssessmentEntryUiTest` HUD |
+| 1-6 | 통과 | `MeasurementCalculatorTest` USER_8MIN, `AssessmentEndPolicyTest` |
+| 1-7 | 통과 | GOAL_5KM·SAFETY_90MIN 표본, 종료 cue |
+| 1-8 | 통과 | `AssessmentStopWithoutAutoPauseTest` 켜짐·꺼짐 같은 결과 |
+| 1-9 | 통과 | SHORT_STOP_10S 버틴 시간 15분-10초 |
+| 1-10 | 통과 | APP_GAP_15S 이어 측정, APP_GAP_40S 공백 시작에서 `APP_EXIT`·유효 판정 |
+| 1-11 | 통과 | WALK_RUN_STOP_IN_WALK, 편한 페이스는 달리기 구간만 |
+| 1-12 | 일부 | 잠금 문구·측정 시작 버튼은 `AssessmentEntryUiTest`·app `NavigationShellTest`. 004 홈 안에서의 표시는 T065 보류 |
+| 1-13 | 통과 | `AssessmentGoalSnapshotSyncTest`(서버) |
+
+### US2 체감 강도와 첫 사다리
+
+| # | 결과 | 근거 |
+| --- | --- | --- |
+| 2-1 | 통과 | `FirstLadderFlowTest` 측정값 셋·5단계·고르기 전 다음 불가. 토끼 표정 그림은 자산이 없어 글자로 보여 준다(협의 사항 20) |
+| 2-2~2-5 | 통과 | `LadderRecommenderTest` golden(16분, 14분, 100m, 31:30), 예상 기록 저장은 `AssessmentRepositoryFirstTest` |
+| 2-6 | 변경 후 통과 | 당시 WEIGHT 거리 추천 1.92km는 계산됐지만 저장에 실패했다. 2026-10-20 계약 변경으로 신규 WEIGHT 측정 시작과 기존 run의 사다리 추천을 거절하고 결과 재개 후보에서 제외했다. `AssessmentPlanFactoryTest`, `LadderRecommenderTest`, `AssessmentRepositoryFirstTest`, `PendingProposalRefresherTest`를 통과했다 |
+| 2-7·2-8 | 통과 | `AssessmentRepositoryFirstTest` 기본으로 시작·조금 쉽게(004 엔진 대역) |
+| 2-9 | 보류 | 004 홈이 없다. StageState 저장은 2-7에서 확인 |
+| 2-10 | 통과 | `AssessmentRepositoryFirstTest` 체감 강도 대기 복구·재계산 같은 값 |
+| 2-11 | 통과 | `PendingProposalRefresherTest`(004 `checkReservation` 대역) |
+
+### US3 무효·재측정
+
+| # | 결과 | 근거 |
+| --- | --- | --- |
+| 3-1~3-3 | 통과 | `MeasurementCalculatorTest` US3 무효 표본, `AssessmentRepositoryReassessTest` 무효 저장, `InvalidAndReassessFlowTest` |
+| 3-4 | 통과 | `InvalidStreakAdvisorTest`, `InvalidAndReassessFlowTest` 강조 |
+| 3-5 | 통과 | app `ReassessEntryNavigationTest`(설정·나의 기록 → 측정 시작), 재측정 `type=REASSESSMENT`는 `AssessmentRepositoryReassessTest` |
+| 3-6 | 통과 | `InvalidAndReassessFlowTest` 재측정 제안, 선택 전 StageState 그대로 |
+| 3-7 | 일부 | 004 `prepareStart` 대역으로 9단계 적용·이력 보존 확인(`ReassessmentPreservesHistoryTest`). 004 실제 구현은 T064 보류, 012 XP·연속 기록은 협의 사항 27 |
+| 3-8·3-9·3-12 | 통과 | `ReservationPolicyReassessTest`, `AssessmentRepositoryReassessTest` |
+| 3-10 | 일부 | 취소 뒤 재선택 안내·"다시 고르기" → 새 제안은 `StageReselectionNavigationTest`·`AssessmentRepositoryReassessTest`. 004 `prepareStart`의 실제 취소는 T064 보류 |
+| 3-11 | 통과 | `ReservationPolicyFirstTest` Keep 유지 |
+
+### 서버 검증
+
+| # | 결과 | 근거 |
+| --- | --- | --- |
+| 4-1 | 통과 | 422. 코드는 001 `MEASUREMENT_VALIDITY`(협의 사항 1) |
+| 4-2 | 통과 | 422 `FIRST_AFTER_STAGE`(003 hook) |
+| 4-3 | 통과 | 422 `KEEP_NOT_ALLOWED`(001) |
+| 4-4·4-5 | 통과 | `GoldenSyncAcceptanceTest` golden 출력 21개 변경 모두 수용, `GET /me/foundation` 값 일치 |
+
+## 3. 지표
+
+| 지표 | 결과 |
+| --- | --- |
+| SC-001 SQL | 통과(`AssessmentMetricsQueryTest`). `onboarding_progress`(002)가 없어 CTE로 대신했다(협의 사항 26) |
+| SC-003 SQL | 통과(`AssessmentMetricsQueryTest`) |
+| SC-002 | golden 테스트로 확인(같은 run·같은 입력 → 같은 측정값·같은 추천) |
+| SC-004·SC-005·SC-006 | 보류. 004 홈·운영 데이터가 있어야 한다 |

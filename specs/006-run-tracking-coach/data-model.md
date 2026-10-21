@@ -36,6 +36,7 @@ PREPARING ──FGS 시작 실패──────────▶ FINISHING(STA
 RUNNING ──수동 일시정지──▶ PAUSED(MANUAL) ──재개──▶ RUNNING
 RUNNING ──멈춤 5초(자동 켜짐)──▶ PAUSED(AUTO) ──이동 3초──▶ RUNNING
 RUNNING|PAUSED ──종료 길게 누르기──▶ FINISHING(USER)
+PAUSED ──알림 뒤 30분 더 무반응(일시정지 총 60분)──▶ FINISHING(PAUSE_TIMEOUT, endedAt=일시정지 시작)
 RUNNING ──003 목표·안전 상한·멈춤 20초──▶ FINISHING(GOAL|SAFETY_LIMIT|STOP)
 RUNNING|PAUSED ──위치 서비스 꺼짐──▶ FINISHING(LOCATION_OFF)
 RUNNING|PAUSED ──프로세스 종료──▶ (행이 남음) ──앱 실행──▶ 복구 판단
@@ -69,18 +70,18 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | --- | --- | --- | --- | --- |
 | `tracking.location_lost` | 위치를 잃어 기록을 멈췄어요 | 0 안전 | — | 10초 |
 | `assessment.*` | 003 문구(시작·목표 도달·안전 상한) | 0 안전 | — | 10초 |
-| `interval.*` | 007 구간 예고·전환 | 1 | — | 2초 |
-| `fatigue.*` | 008 상태 안내 | 2 | 008이 관리 | 10초 |
-| `pace.first_km` / `pace.first_km_overload` | 처음 1km는 참아요 / 처음부터 너무 빨라요, 늦춰요 | 3 | 60초 | 5초 |
-| `pace.fast` / `pace.in_range` / `pace.sway` | 조금 빨라요 / 목표 페이스예요 / 페이스를 고르게 가요 | 3 | 60초 | 5초 |
-| `split.km` | N킬로 구간 페이스와 남은 시간(거리) | 3 | — | 10초 |
+| `interval.*` | 007 구간 예고·전환 | 1 | — | 007이 정함(006 기준으로 버리지 않음) |
+| `fatigue.*` | 008 상태 안내 | 2 | 008이 관리 | 008이 정함(신호 판정 뒤 10초) |
+| `pace.first_km` / `pace.first_km_overload` | 처음 1km는 참아요 / 처음부터 너무 빨라요, 늦춰요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
+| `pace.fast` / `pace.in_range` / `pace.sway` | 조금 빨라요 / 목표 페이스예요 / 페이스를 고르게 가요 | 3 | 60초 | 7초, 상태가 바뀌면 버림 |
+| `split.km` | N킬로 구간 페이스와 남은 시간(거리) | 3 | — | 없음, 재생 직전 다시 만듦 |
 | `goal.completed` | 목표를 채웠어요 | 3 | 달리기당 1회 | 10초 |
 | `cadence.unavailable` | 케이던스는 기록되지 않아요 | 4 | 달리기당 1회 | 10초 |
 | `wind.headwind` | 맞바람 구간이에요 | 4 | 3분 | 10초 |
 | `battery.low` | 배터리 안내 | 4 | 달리기당 1회 | 10초 |
-| `metronome.cadence_drop` | 발걸음이 느려졌어요, 박자에 맞춰요 | 2(008 소유) | 008이 관리 | 10초 |
+| `metronome.cadence_drop` | 발걸음이 느려졌어요, 박자에 맞춰요 | 2(008 소유) | 008이 관리 | 008이 정함(신호 판정 뒤 10초) |
 
-자동 일시정지·재개 신호음은 음성이 아니라 로그에 남기지 않는다.
+자동 일시정지·재개 신호음은 음성이 아니라 로그에 남기지 않는다. 느림(`SLOW`)은 게이지에만 보이고 문구가 없다. `goalCompletedAt`이 생긴 뒤에는 `pace.*`·`split.km`을 요청하지 않는다(spec FR-018·025, 2026-10-20 clarify).
 
 ## 4. 메트로놈 설정 — MetronomeSetting
 
@@ -98,7 +99,7 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `distanceMeters`, `averagePaceSecPerKm` | 거리 0이거나 채택 점이 없으면 평균 페이스 null. |
 | `routePoints` | 수신한 모든 점(정확도 나쁜 점 포함). 거리 계산에서 뺀 점도 `accuracyMeters`로 알 수 있다. 버린 점(시간 역전·속도 초과)은 저장하지 않는다. |
 | `splits`, `gapSplits` | 1km + 마지막 잔여. `gapSplits`는 기기 고도로 계산한 잠정값이고 009가 DEM 고도로 같은 `GapCalculator`를 불러 덮어쓸 수 있다. GAP 계산 불가(고도 없음)면 `gapSplits=[]`. |
-| `cadenceSamples`, `stepCount` | 5초 간격. 권한·센서 없음은 `[]`·null. 워치 끊김 구간은 비운다. |
+| `cadenceSamples`, `stepCount` | 5초 간격. 권한·센서 없음은 `[]`·null. 워치 끊김 구간과 무효 판정에서 빼는 구간(일시정지·멈춤·신호 불량)은 비운다. 이어 달리기 때 남은 표본만으로 무효 판정을 다시 세운다. |
 | `pauses` | AUTO·MANUAL. 열린 pause는 종료 때 닫는다. |
 | `weather` | 005가 시작 때 넣은 값. 006은 읽기만 한다. |
 | `heartRateSamples` | 휴대폰+워치에서 013 실시간 값(`WATCH_LIVE`). 휴대폰만은 null. |
@@ -118,5 +119,5 @@ FINISHING ──tracking 확정·outbox 추가──▶ (행 삭제) ──▶ 0
 | `segments` | List<TrackSegment> | 신호 불량·멈춤(판정 제외)·맞바람·앱 공백을 008·009·003이 같은 구간으로 읽어야 한다(FR-007·FR-031·FR-035, 009 FR-024). |
 | `cadenceValid` | Boolean? | FR-013 "케이던스 무효" 표시. 케이던스를 못 쟀으면 null. |
 | `completed` | Boolean? | FR-039 완료 여부. 측정은 null(003 유효 기준 사용). |
-| `goalCompletedAt` | Instant? | 목표를 채운 뒤 계속 달린 경우 판정 구간 끝(spec Edge Case 초안). |
+| `goalCompletedAt` | Instant? | 목표를 채운 뒤 계속 달린 경우 판정 구간 끝(spec FR-025). |
 | `trackingRuleVersion` | String | 필터·자동 일시정지·GAP 규칙 버전. 같은 샘플의 재계산 재현(003 FR-010)에 필요하다. |
