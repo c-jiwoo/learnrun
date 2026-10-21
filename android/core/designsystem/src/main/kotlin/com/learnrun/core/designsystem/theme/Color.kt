@@ -4,7 +4,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// 디자인 확정 전 임시 팔레트. 확정되면 값만 바꾼다.
+// 다크 모드 디자인 전 임시 팔레트. 밝은 모드는 디오라마 토큰(DioramaColors)을 쓴다.
 internal object LearnRunPalette {
     val Green10 = Color(0xFF00210F)
     val Green20 = Color(0xFF00391D)
@@ -29,28 +29,30 @@ internal object LearnRunPalette {
     val NeutralVariant90 = Color(0xFFDCE5DB)
 }
 
+// Material 컴포넌트가 디오라마 토큰과 같은 색을 쓰도록 맞춘다.
 internal val LightColors =
-    with(LearnRunPalette) {
+    with(DioramaColors) {
         lightColorScheme(
-            primary = Green40,
-            onPrimary = Color.White,
-            primaryContainer = Green90,
-            onPrimaryContainer = Green10,
-            secondary = Orange40,
-            onSecondary = Color.White,
-            secondaryContainer = Orange90,
-            onSecondaryContainer = Orange10,
-            error = Red40,
-            onError = Color.White,
-            errorContainer = Red90,
-            onErrorContainer = Red10,
-            background = Neutral99,
-            onBackground = Neutral10,
-            surface = Neutral99,
-            onSurface = Neutral10,
-            surfaceVariant = NeutralVariant90,
-            onSurfaceVariant = NeutralVariant30,
-            outline = NeutralVariant50,
+            primary = primaryText,
+            onPrimary = onAccent,
+            primaryContainer = surfaceTint,
+            onPrimaryContainer = primaryText,
+            secondary = accentText,
+            onSecondary = onAccent,
+            secondaryContainer = paceInRange.background,
+            onSecondaryContainer = textPrimary,
+            error = cautionText,
+            onError = onAccent,
+            errorContainer = warningBackground,
+            onErrorContainer = cautionText,
+            background = screen,
+            onBackground = textPrimary,
+            surface = surface,
+            onSurface = textPrimary,
+            surfaceVariant = surfaceSunken,
+            onSurfaceVariant = textSecondary,
+            outline = keyLip,
+            inverseSurface = inverseSurface,
         )
     }
 
