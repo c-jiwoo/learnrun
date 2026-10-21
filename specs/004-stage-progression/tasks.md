@@ -150,7 +150,7 @@ Epic: S15P31E104-122
 ### Tests for User Story 4
 
 - [x] T052 [P] [US4] 추가 회차·측정 제외 테스트: 네 번째 도전 통과 → 승급·완료 수 4, ASSESSMENT run → `NOT_APPLICABLE`·`stageRunRecognized=false`·guide 미포함, 실패 뒤 추가 도전 통과 → 즉시 승급, 앱 종료로 미완료 → 완료 수·승급 없음(US4-1~4, FR-015~017) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/ExtraRunJudgementTest.kt)
-- [ ] T053 [P] [US4] 낮은 단계 제안 테스트: `current > firstStageNumber`이고 `weekOf(reachedAt)`부터 세 주가 지나 네 번째 주가 시작되면 한 번만 제안, 제안해도 current 그대로(US4-5, FR-014) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LowerStageSuggestionTest.kt)
+- [x] T053 [P] [US4] 낮은 단계 제안 테스트: `current > firstStageNumber`이고 `weekOf(reachedAt)`부터 세 주가 지나 네 번째 주가 시작되면 한 번만 제안, 제안해도 current 그대로(US4-5, FR-014) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LowerStageSuggestionTest.kt)
 
 ### Implementation for User Story 4
 
