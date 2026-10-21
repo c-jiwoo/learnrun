@@ -1,12 +1,14 @@
+Epic: S15P31E104-180
+
 # Tasks: 달리기 결과 리포트
 
 **Input**: `specs/009-run-result-report/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
 
-**Prerequisites**: 001 Setup·Foundational 완료(모노레포, Room, `RunRepository.supplementReport`, `JudgementEngine`·`CalorieEstimator` port, `SampleRunGenerator`, `CoachPhraseRuleChecker`, 서버 공통 오류·인증, 001 계약 1.1.0의 `Report.splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`, `Tracking.segments`). 006 `core/domain/tracking/gap/GapCalculator`
+**Prerequisites**: 001 Setup·Foundational 완료(모노레포, Room, `RunRepository.supplementReport`, `JudgementEngine`·`CalorieEstimator` port, `SampleRunGenerator`, `CoachPhraseRuleChecker`, 서버 공통 오류·인증, 001 계약 1.1.0의 `Report.splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`, `Tracking.segments`). 006 `core/domain/tracking/gap/GapCalculator`, 006 종료 저장(`RunEngine`·`RunRecovery`, dev 머지됨)
 
 **Tests**: SC-002가 손계산 100% 일치를 요구하고 plan·quickstart가 단위 테스트, golden 표본, Compose UI test, Macrobenchmark, 서버 계약 테스트를 정했으므로 테스트 task를 구현 task보다 먼저 둔다.
 
-**Organization**: User Story별로 묶었다. 계산은 `android/core/domain/report`의 순수 함수(GAP 식은 006 `GapCalculator`), 차트·경로 그림은 011과 같이 쓰므로 `android/core/designsystem`(선·막대 기본형은 011이 만든다), 화면·종료 처리는 `android/feature/report`, DEM 조회는 서버 `elevation` 패키지가 맡는다.
+**Organization**: User Story별로 묶었다. 계산은 `android/core/domain/report`의 순수 함수(GAP 식은 006 `GapCalculator`), 차트·경로 그림은 011과 같이 쓰므로 `android/core/designsystem`(선·막대 기본형은 011이 만든다), 화면·종료 처리와 카카오맵 구현(`KakaoRouteMap`)은 `android/feature/report`, DEM 조회는 서버 `elevation` 패키지가 맡는다. 짧은 기록 전송 보류는 001 sync(`core/data`)와 006 종료 저장(`feature/tracking`)을 고친다(research 15절).
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -25,10 +27,12 @@
 - 벤치마크: `android/benchmark/src/main/kotlin/com/learnrun/benchmark/`
 - 서버: `server/src/main/java/com/learnrun/elevation/`, `server/src/main/java/com/learnrun/run/report/`, `server/src/test/java/com/learnrun/`
 - 규칙 원본: `shared/rules/report-rules.json`, `shared/coach/coach-rules.json`
+- 006 종료 연동: `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/`, 테스트 `android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/`
+- 앱 시작: `android/app/src/main/kotlin/com/learnrun/app/LearnRunApplication.kt`
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-181)
 
 **Purpose**: 009 모듈·패키지와 판정 기준 원본을 만든다. 저장소 전체 초기화는 001 Setup에서 끝났다고 본다.
 
@@ -37,10 +41,11 @@
 - [x] T003 [P] 서버 `elevation`·`run/report` 패키지를 만들고 `server/build.gradle.kts`에 `mil.nga:tiff` 의존성 추가
 - [x] T004 [P] research 13절 초안 값 전부와 `version: "report-1.0.0"`을 담은 `shared/rules/report-rules.json` 작성
 - [x] T005 `report-rules.json` 스키마 검사와 `ReportRuleSet` Kotlin 객체 생성 Gradle task를 `android/core/domain/build.gradle.kts`에 추가하고 검사 실패 시 빌드를 멈추게 설정
+- [ ] T082 [P] 카카오맵 SDK 설정: `android/settings.gradle.kts` `dependencyResolutionManagement`에 maven `https://devrepo.kakao.com/nexus/repository/kakaomap-releases/` 추가, version catalog에 `com.kakao.maps.open:android:2.15.2` 추가하고 `feature/report`에 의존성 연결, `local.properties`·Gradle property `learnrun.kakaoNativeAppKey`를 읽어 `BuildConfig.KAKAO_NATIVE_APP_KEY`로 넣기(없으면 빈 문자열, 저장소에 커밋 안 함), 같은 방식으로 `learnrun.kakaoMapEnabled`를 읽어 `BuildConfig.KAKAO_MAP_ENABLED`로 넣기(기본 false), `LearnRunApplication`에서 플래그가 켜져 있고 키가 있을 때만 `KakaoMapSdk.init`, lockfile 갱신. 완료 기준: 플래그를 넣지 않은 빌드는 키가 있어도 `KAKAO_MAP_ENABLED=false`이고, release 빌드는 001이 카카오맵 사용을 결정하기 전까지 property 값과 상관없이 false로 고정(research 5절) (`android/settings.gradle.kts`, `android/gradle/libs.versions.toml`, `android/feature/report/build.gradle.kts`)
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-182)
 
 **Purpose**: 모든 User Story와 008이 기다리는 1분 페이스 계산, 종료 GAP 확정 함수, 고도 조회 port, 009 기기 보조값 저장소, golden 표본 골격을 만든다.
 
@@ -62,7 +67,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 달리기를 끝내면 목표 페이스 유지 결과와 요약을 바로 본다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 달리기를 끝내면 목표 페이스 유지 결과와 요약을 바로 본다 (Priority: P1) 🎯 MVP (S15P31E104-183)
 
 **Goal**: 종료 직후 `gapSplits`를 확정하고 범위 안 시간 비율·구간 페이스 변동계수·통과·목표 거리 실측 기록·칼로리를 계산해 001 report 영역에 한 번 쓰고, 판정 줄·경로·요약·자리 블록을 FR-008 순서로 보여 준다.
 
@@ -76,13 +81,16 @@
 - [ ] T020 [P] [US1] 목표 거리 실측 기록 테스트 작성: 두 점 사이 시간 선형 보간, 일시정지·멈춤 제외 이동 시간, 못 채우면 null, 측정 기록도 계산 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/TargetDistanceMeasurerTest.kt`)
 - [ ] T021 [P] [US1] MET 칼로리 테스트 작성: 2011 표 선형 보간, 6.4km/h 경계, 001 `NO_WEIGHT` 5km 30분 → MET 9.991·65kg·324.7kcal(±0.1)·`weightSource=DEFAULT`, 이동 시간 0이면 null (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/calorie/MetCalorieEstimatorTest.kt`)
 - [ ] T022 [P] [US1] 판정 엔진 테스트 작성: 일반 `ratio ≥ 0.70`, RECORD 기록 도전 실측 기록·목표 기록 조건(FR-035), 측정은 비율·통과 null(`NO_TARGET_PACE`), 짧은 기록(500m·3분)과 004 목표 달성 예외, 인터벌 통과는 007 빠른 구간 평균 달성률, `durationGoalAchieved` 복사, 같은 입력 같은 결과 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/ReportJudgementEngineTest.kt`)
-- [ ] T023 [P] [US1] 서버 DEM 조회 테스트 작성: GeoTIFF 샘플 타일로 쌍선형 보간, 바다 점 null, 4,001개 400, 응답 `dataset`, 로그에 좌표 없음 (`server/src/test/java/com/learnrun/elevation/ElevationLookupTest.java`)
-- [ ] T024 [P] [US1] `contracts/openapi.yaml`의 `lookupElevation` 계약 테스트 작성 (`server/src/test/java/com/learnrun/elevation/ElevationContractTest.java`)
+- [ ] T023 [P] [US1] 서버 DEM 조회 테스트 작성: 001 `ApiIntegrationTest`(Testcontainers PostgreSQL 16, Docker 없으면 embedded) 위에서 저장소의 샘플 GeoTIFF 타일(`server/src/test/resources/elevation/`)로 쌍선형 보간, 타일 밖 점 null, 바다 점 null, 4,001개 400, 응답 `dataset`, 로그에 좌표 없음, `learnrun.elevation.tile-dir`가 설정되지 않았거나 빈 디렉터리면 503 `ELEVATION_UNAVAILABLE`(001 오류 형식) (`server/src/test/java/com/learnrun/elevation/ElevationLookupTest.java`)
+- [ ] T024 [P] [US1] `contracts/openapi.yaml`의 `lookupElevation` 계약 테스트 작성(200·400·503 응답 형식) (`server/src/test/java/com/learnrun/elevation/ElevationContractTest.java`)
 - [ ] T025 [P] [US1] 서버 report 일관성 검사 테스트 작성: 비율 0.69 + `passed=true`, RECORD 도전 실측 null + `passed=true`, 확정 비율 변경 mutation을 각각 422(`REPORT_FINALIZED` 포함)로 거절 (`server/src/test/java/com/learnrun/run/report/ReportConsistencyValidatorTest.java`)
 - [ ] T026 [P] [US1] 종료 처리 순서 테스트 작성: "워치만" 수신 미완료면 report 미작성·004 `PENDING`, DEM 조회 → `FinalGapResolver` 결과를 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Gap(gapSplits, gapSource))`으로 한 번만 씀(`gapSource=DEM`, DEM 실패면 006 값 유지 `DEVICE`) → 008 `FatigueFinalizer.finish(runId)` 정확히 한 번 → `evaluate` → `supplementReport` 한 트랜잭션(001 1.1.0 `splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`을 채우고 deprecated `splitPaceVariationSecPerKm`는 null) → `StageRepository.finalizeJudgement`, 재열람에서는 실행하지 않고 DEM도 다시 조회하지 않음 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/FinalizeRunResultUseCaseTest.kt`)
-- [ ] T027 [P] [US1] Compose UI 테스트 작성: FR-008 블록 순서(판정 줄·`XP` 자리 → 경로 → 요약 → `INTERVAL` → `FATIGUE` → 고칠 점 → 추천 → `AI_FEEDBACK` → 체감 강도 → 축하·카드·자세히 보기), 점수·별 없음, "목표 페이스로 달린 시간 88% · 기준 70%", 케이던스 없음 "측정 안 됨", 판정 중 "판정 중"·"계산 중", 무효 측정은 이유·"다시 재기"만, 짧은 기록 "저장할까요?", 자리 모델이 비어도 순서 유지 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/ResultScreenTest.kt`)
-- [ ] T028 [P] [US1] FR-002 Compose UI 테스트 작성: 판정 줄에 "구간 페이스 고르기" 지표가 "구간 페이스 차이 N%"와 고름 정도(고름 / 보통 / 들쭉날쭉)로 보이고, `G03_UNEVEN_SPLITS`(비율 0.96, 변동계수 0.0817)는 통과로 보이며 지표만 "들쭉날쭉", 완주 구간 2개 미만이면 지표 줄이 빠지고 0~100 점수로 바뀐 값이 없음 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/SplitEvennessIndicatorTest.kt`)
+- [ ] T027 [P] [US1] Compose UI 테스트 작성: FR-008 블록 순서(판정 줄·`XP` 자리 → 경로 → 요약 → `INTERVAL` → `FATIGUE` → 고칠 점 → 추천 → `AI_FEEDBACK` → 체감 강도 → 축하·카드·자세히 보기), 점수·별 없음, "목표 페이스로 달린 시간 88% · 기준 70%", 케이던스 없음 "측정 안 됨", 판정 중 "판정 중"·"계산 중", 무효 측정은 이유·"다시 재기"만, 짧은 기록 "저장할까요?"(보관 / 버리기), hold가 풀린 뒤(프로세스 종료 후 다음 실행) 복원된 결과 화면에는 "저장할까요?"가 없음, 종료 영역이 이미 ack된 기록에서 "버리기"를 누르면 기록을 지우지 않고 "판정 없이 보관" 문구를 보임, "워치만" 짧은 기록은 결과 알림 진입에서 같은 질문이 보이고 "버리기"를 눌러도 "판정 없이 보관" 문구를 보임, 인터벌 기록의 판정 줄은 통과와 "빠른 구간 평균 달성률 82% · 기준 70%"만 보이고 "목표 페이스로 달린 시간"·구간 페이스 고르기가 없음, 경로 블록은 테스트 환경에서 `RouteCanvas`로 그려짐, 자리 모델이 비어도 순서 유지 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/ResultScreenTest.kt`)
+- [ ] T028 [P] [US1] FR-002 Compose UI 테스트 작성: 판정 줄에 "구간 페이스 고르기" 지표가 "구간 페이스 차이 N%"와 고름 정도(고름 / 보통 / 들쭉날쭉)로 보이고, `G03_UNEVEN_SPLITS`(비율 0.96, 변동계수 0.0817)는 통과로 보이며 지표만 "들쭉날쭉", 완주 구간 2개 미만이면 지표 줄이 빠지고 0~100 점수로 바뀐 값이 없음, 인터벌 기록은 변동계수가 있어도 지표 줄이 없음 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/SplitEvennessIndicatorTest.kt`)
 - [ ] T029 [P] [US1] 비교 대상 축하 테스트 작성: 011 `DistanceMilestone`의 `celebratedAt`이 null인 행만 종료 직후 한 번 축하하고 `markCelebrated` 호출, 재열람·이미 축하한 대상은 축하 없음 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/CelebrationTest.kt`)
+- [ ] T083 [P] [US1] 경로 지도 선택 테스트 작성: `KAKAO_MAP_ENABLED=false`면 키가 있어도 `RouteCanvas`, 앱 키 빈 문자열·SDK 초기화/인증 실패(`onMapError`)·지원하지 않는 ABI면 `RouteCanvas`, 키가 있고 초기화 성공이면 `KakaoRouteMap`, 지도 실패가 다른 블록 표시를 막지 않음, `RouteCanvas`가 출발·도착·`SIGNAL_LOST`·시각 차 10초 초과 끊김·"경로 없음"을 그림, 경로 좌표가 서버 API·로그로 나가지 않음 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/route/RouteMapSelectorTest.kt`, `android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/route/RouteCanvasTest.kt`)
+- [ ] T085 [P] [US1] 짧은 기록 전송 보류 테스트 작성(001 sync 쪽): `ShortRunPolicy`가 500m·3분 경계, 004 목표 달성(`completed=true`)·측정·`START_FAILED` 제외를 지킴, hold 행이 있으면 `SyncCoordinator`가 그 run의 `START`만 보내고 `TRACKING`·보충 묶음·`REPORT`·`JUDGEMENT`는 남김, "보관"·화면 이탈 해제 뒤 바로 전송, 프로세스 재시작 때 `ReleaseStaleUploadHolds`가 남은 hold를 모두 풀고 전송, "버리기"는 hold·보내지 않은 outbox·run 집계·`run_report_details`를 한 트랜잭션에 지우고 서버 요청 0건, 종료 tracking이 이미 ack된 기록은 버리기여도 지우지 않음, "버리기" 때 `SYNCING`인 outbox 행(전송 중인 `START` 등)은 지우지 않고 남김, 그 뒤 ack가 왔을 때 대상 outbox 행이나 run 행이 없으면 오류 없이 무시하고 sync가 실패·재시도로 빠지지 않음 (`android/core/data/src/test/kotlin/com/learnrun/core/data/report/UploadHoldRepositoryTest.kt`, `android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/ShortRunPolicyTest.kt`)
+- [ ] T086 [P] [US1] 006 종료 연동 테스트 작성: 짧은 기록을 `RunEngine.finish`로 끝내면 종료 tracking과 hold 행이 같은 트랜잭션에 쓰이고(중간에 sync가 돌아도 tracking 행이 나가지 않음), 저장 실패 후 `retryFinish`·`RunRecovery`로 확정한 경우도 같음, 004 목표를 채운 짧은 기록·측정·일반 길이 기록은 hold 없음, 006 기존 종료 테스트 결과는 그대로 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/ShortRunHoldTest.kt`)
 - [ ] T030 [P] [US1] 화면 이동 테스트 작성: `FINISH`·`NOTIFICATION` 닫기 → 홈(뒤로 가기로 결과 재진입 없음), `RECORDS` → 011 상세, 측정 기록 → 003 결과 route (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/ReportNavigationTest.kt`)
 
 ### Implementation for User Story 1
@@ -93,23 +101,26 @@
 - [ ] T034 [P] [US1] 001 `CalorieEstimator` 구현체로 MET 칼로리 추정기 구현, `metVersion = met-1.0.0` (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/calorie/MetCalorieEstimator.kt`)
 - [ ] T035 [US1] 001 `JudgementEngine` 구현체로 `ReportJudgementEngine.evaluate(start, tracking, fatigue, elevation, rules)` 구현. 고칠 점은 스토리 3 전까지 `report.fix.none` 기본값을 넣는 선택기 인터페이스로 받는다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/ReportJudgementEngine.kt`)
 - [ ] T036 [P] [US1] `ReportResult`를 001 1.1.0 report 영역으로 옮기는 매퍼 구현: `splitPaceCv`, `improvement`, `gapSource`, `elevationProfile`을 채우고 deprecated `splitPaceVariationSecPerKm`는 null, 나머지 보조값은 `ReportDetail`로 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ReportRecordMapper.kt`)
-- [ ] T037 [P] [US1] 서버 DEM 타일 로더와 쌍선형 보간 구현. 임시 데이터셋 `copernicus-glo30`, 한반도 범위 타일 경로는 설정값 (`server/src/main/java/com/learnrun/elevation/DemTileStore.java`)
-- [ ] T038 [US1] `POST /elevation:lookup` 컨트롤러·서비스 구현. 4,000점 초과 400, 좌표 로그·저장 없음 (`server/src/main/java/com/learnrun/elevation/ElevationController.java`)
+- [ ] T037 [P] [US1] 서버 DEM 타일 로더와 쌍선형 보간 구현. 임시 데이터셋 `copernicus-glo30`, 타일 경로는 설정값(`learnrun.elevation.tile-dir`), `local`·`test` profile은 샘플 타일을 가리킴, 타일 범위 밖·바다 점은 null, 타일 디렉터리가 설정되지 않았거나 비어 있으면 조회 불가 상태로 알림(T038이 503으로 바꿈). 한반도 전체 타일 적재는 Phase 9 T089 (`server/src/main/java/com/learnrun/elevation/DemTileStore.java`)
+- [ ] T038 [US1] `POST /elevation:lookup` 컨트롤러·서비스 구현. 4,000점 초과 400, 타일 디렉터리 미설정·빈 디렉터리면 503 `ELEVATION_UNAVAILABLE`(001 오류 형식, 코드는 009 openapi에 정의), 좌표 로그·저장 없음 (`server/src/main/java/com/learnrun/elevation/ElevationController.java`)
 - [ ] T039 [P] [US1] `ReportConsistencyValidator` 구현과 001 run sync의 report 영역 저장 경로에 연결 (`server/src/main/java/com/learnrun/run/report/ReportConsistencyValidator.java`)
-- [ ] T040 [US1] `ElevationRepository` 구현: 10m 간격 최대 4,000점 표본 추출, timeout 1.5초·재시도 없음, 실패는 `Unavailable`, 결과를 따로 저장하지 않음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/elevation/ElevationRepositoryImpl.kt`)
+- [ ] T040 [US1] `ElevationRepository` 구현: 10m 간격 최대 4,000점 표본 추출, timeout 1.5초·재시도 없음, 503 `ELEVATION_UNAVAILABLE`을 포함한 실패와 값이 모두 null인 응답은 `Unavailable`, 결과를 따로 저장하지 않음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/elevation/ElevationRepositoryImpl.kt`)
 - [ ] T041 [US1] 종료 처리 use case 구현: 013 수신 확인 → DEM 조회 → `FinalGapResolver` 결과를 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Gap(gapSplits, gapSource))`으로 한 번 쓰기(유일한 최종 writer) → 008 `FatigueFinalizer.finish(runId)` → `evaluate` → `ReportRecordMapper` → `supplementReport`(report·칼로리·실측 기록·`ReportDetail`·outbox 한 트랜잭션) → 004 `finalizeJudgement` (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/FinalizeRunResultUseCase.kt`)
-- [ ] T042 [P] [US1] 지도 없는 경로 그림 구현: `RouteMapRenderer` 인터페이스와 `RouteCanvas`(경로 선, 출발·도착 점, `segments`의 `SIGNAL_LOST`와 연속 점 시각 차 10초 초과를 끊긴 구간으로 표시, 경로 없음 문구) (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/route/RouteCanvas.kt`)
+- [ ] T042 [P] [US1] 경로 지도 인터페이스와 fallback 구현: `RouteMapRenderer` 인터페이스와 지도 배경 없는 `RouteCanvas`(경로 선, 출발·도착 점, `segments`의 `SIGNAL_LOST`와 연속 점 시각 차 10초 초과를 끊긴 구간으로 표시, 경로 없음 문구). 앱 키가 없거나 SDK를 못 쓰는 환경(테스트·에뮬레이터·키 미설정)에서 쓴다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/route/RouteMapRenderer.kt`, `android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/route/RouteCanvas.kt`)
+- [ ] T084 [US1] 카카오맵 경로 지도 구현: `MapView`·`KakaoMap` 위에 RouteLine으로 경로 선, 끊긴 구간은 선을 나눠 다른 스타일, 출발·도착 라벨, 경로 경계 상자로 카메라 맞춤, `MapView` 생명주기 연결. 플래그(`KAKAO_MAP_ENABLED`)·키·초기화·ABI 조건으로 `RouteCanvas`와 고르는 `RouteMapSelector` 포함. 경로 좌표는 SDK 밖으로 보내지 않음. 완료 기준: 플래그가 꺼져 있으면 키가 있어도 `KakaoRouteMap`을 만들지 않고 `RouteCanvas`를 쓰며, release 빌드는 001 결정 전까지 플래그가 꺼진 상태로 나감 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/route/KakaoRouteMap.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/route/RouteMapSelector.kt`)
+- [ ] T087 [US1] 짧은 기록 전송 보류 구현(001 sync 쪽): `ShortRunPolicy.shouldHold`, Room `run_upload_holds` entity·DAO·migration과 `UploadHoldRepository`(`hold`·`release`·`discard`·`releaseAll`), `RunRepository.finish`에 `holdUpload` 인자(기본 false, 같은 트랜잭션에서 hold 행 작성), `SyncCoordinatorImpl`이 hold 중인 run의 `START` 외 행을 건너뜀, `LearnRunApplication` 시작 때 계정 DB를 연 뒤 `ReleaseStaleUploadHolds` 실행 후 sync 예약. 001 data-model 16절 outbox 삭제 규칙의 예외는 `discard` 하나뿐임을 주석으로 남김. `discard`는 `SYNCING`인 outbox 행을 건드리지 않고(`PENDING` 행만 지움), sync의 ack 처리는 대상 outbox 행이나 run 행이 없으면 오류 없이 무시하도록 고침. 서버에 남는 미종료 run 정리는 T090 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ShortRunPolicy.kt`, `android/core/data/src/main/kotlin/com/learnrun/core/data/report/UploadHoldRepository.kt`, `android/core/data/src/main/kotlin/com/learnrun/core/data/sync/SyncCoordinatorImpl.kt`, `android/core/data/src/main/kotlin/com/learnrun/core/data/repository/RunRepositoryImpl.kt`)
+- [ ] T088 [US1] 006 종료 연동 구현: `RunEngine.persist`와 `RunRecovery`의 종료 저장에서 `ShortRunPolicy.shouldHold`로 `holdUpload`를 정해 `RunRepository.finish`에 넘김. 006 종료 흐름·결과 화면 이동은 바꾸지 않음 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt`, `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunRecovery.kt`)
 - [ ] T043 [P] [US1] 자리 렌더러 구현: `FATIGUE`(008 `FatigueSectionModel`), `INTERVAL`(007 `IntervalSectionModel`), `AI_FEEDBACK`(010 `AiFeedbackSlot` 4상태), `XP`(012 `XpBadge`). 모델이 null이면 블록을 그리지 않음 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/sections/`)
-- [ ] T044 [US1] `ResultViewModel`과 `ResultUiState` 구현: Room 관찰, 004 `judgement.status`별 통과 자리(기록 도전은 judgement, 그 외 report `passed`), 인터벌 판정 줄은 "빠른 구간 평균 달성률 N% · 기준 70%", 구간 페이스 고르기 표시값, 짧은 기록 저장·버리기(서버 반영 전 기록만 로컬 삭제, 반영 뒤에는 판정 없이 보관), 갱신된 자리만 다시 그림 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
-- [ ] T045 [US1] `ResultScreen` 구현: FR-008 순서의 판정 줄(구간 페이스 고르기·`XP` 자리)·경로·요약(측정 안 됨 처리)·자리 블록·고칠 점 자리·추천 자리·체감 강도 자리·축하·카드·"자세히 보기" 블록, 무효 측정 화면, 측정 기록은 003 결과 흐름으로 넘김 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultScreen.kt`)
+- [ ] T044 [US1] `ResultViewModel`과 `ResultUiState` 구현: Room 관찰, 004 `judgement.status`별 통과 자리(기록 도전은 judgement, 그 외 report `passed`), 인터벌 판정 줄은 통과와 007 `IntervalSectionModel`의 "빠른 구간 평균 달성률 N% · 기준 70%"만(비율 줄·구간 페이스 고르기 없음), 구간 페이스 고르기 표시값, 짧은 기록 "저장할까요?"는 hold가 있거나 "워치만" 짧은 기록(`ShortRunPolicy` 조건을 채우고 결과 알림 `entry=NOTIFICATION`으로 들어온 경우)일 때만 묻고 hold가 풀린 뒤 복원된 화면에서는 묻지 않음(hold 여부는 캐시하지 않고 Room에서 다시 읽음), "보관"·응답 없이 화면 이탈(`onCleared`)이면 `UploadHoldRepository.release`, "버리기"면 `discard`(종료 영역이 이미 ack됐거나 "워치만" 기록이면 지우지 않고 "판정 없이 보관" 문구를 보임), 갱신된 자리만 다시 그림 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
+- [ ] T045 [US1] `ResultScreen` 구현: FR-008 순서의 판정 줄(구간 페이스 고르기·`XP` 자리, 인터벌은 통과·빠른 구간 평균 달성률만)·경로(`RouteMapSelector`)·요약(측정 안 됨 처리)·자리 블록·고칠 점 자리·추천 자리·체감 강도 자리·축하·카드·"자세히 보기" 블록, 짧은 기록의 "저장할까요?"와 "판정 없이 보관" 문구, 무효 측정 화면, 측정 기록은 003 결과 흐름으로 넘김 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultScreen.kt`)
 - [ ] T046 [US1] 비교 대상 축하 구현: 011 `DistanceMilestoneRepository.observeForRun`으로 `celebratedAt` null 행만 종료 직후 한 번 보이고 `markCelebrated`로 `MARK_CELEBRATED` sync. 009 전용 축하 API·테이블은 만들지 않음 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/CelebrationBanner.kt`)
 - [ ] T047 [US1] FR-037 닫기 동작 구현: `FINISH`·`NOTIFICATION`은 `popUpTo(stage)`, `RECORDS`는 `popBackStack()`, `ASSESSMENT`는 003 route (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt`)
 
-**Checkpoint**: 샘플 기록으로 판정 값이 손계산과 일치하고 결과 화면 블록이 순서대로 보인다. 확정 `gapSplits`가 한 번만 쓰이고 004가 `passed`를 읽을 수 있다.
+**Checkpoint**: 샘플 기록으로 판정 값이 손계산과 일치하고 결과 화면 블록이 순서대로 보인다. 확정 `gapSplits`가 한 번만 쓰이고 004가 `passed`를 읽을 수 있다. 경로 지도는 카카오맵 플래그가 꺼져 있거나 키가 없으면 `RouteCanvas`로 그려지고, 짧은 기록은 사용자가 답할 때까지 서버로 나가지 않는다. DEM은 로컬 서버·Testcontainers로 확인한다.
 
 ---
 
-## Phase 4: User Story 2 - 얼마나 힘들었는지 토끼 표정으로 남긴다 (Priority: P1)
+## Phase 4: User Story 2 - 얼마나 힘들었는지 토끼 표정으로 남긴다 (Priority: P1) (S15P31E104-184)
 
 **Goal**: 결과 화면에서 체감 강도 1~5를 받아 001 `perceivedExertion`에 저장한다.
 
@@ -130,7 +141,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 다음에 고칠 점 하나와 다음 달리기 추천을 받는다 (Priority: P1)
+## Phase 5: User Story 3 - 다음에 고칠 점 하나와 다음 달리기 추천을 받는다 (Priority: P1) (S15P31E104-185)
 
 **Goal**: 고칠 점을 정확히 하나 고르고, 기록 유지·기록 도전·제안 없음 추천과 "알겠어요" 응답을 저장한다.
 
@@ -154,7 +165,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 달린 뒤 지표 그래프로 흐름을 본다 (Priority: P2)
+## Phase 6: User Story 4 - 달린 뒤 지표 그래프로 흐름을 본다 (Priority: P2) (S15P31E104-186)
 
 **Goal**: 페이스·GAP·케이던스·고도·심박을 같은 시간축의 작은 차트로 쌓고 공유 커서와 배경 띠를 그린다. 011이 만든 `LineChart` 기본형을 확장하고, 011 상세도 같은 컴포넌트를 쓴다.
 
@@ -177,7 +188,7 @@
 
 ---
 
-## Phase 7: User Story 5 - 오늘의 한 장을 카드로 만들어 공유한다 (Priority: P3)
+## Phase 7: User Story 5 - 오늘의 한 장을 카드로 만들어 공유한다 (Priority: P3) (S15P31E104-187)
 
 **Goal**: 사진 카드나 자동 카드를 만들어 공유 시트로 보내고 011 앨범에 넣는다.
 
@@ -201,16 +212,25 @@
 
 ---
 
-## Phase 8: Polish & Cross-Cutting Concerns
+## Phase 8: Polish & Cross-Cutting Concerns (S15P31E104-188)
 
-**Purpose**: 성능 검증, 문구 검사, 다른 spec과 실제 연동, 검증 결과 기록.
+**Purpose**: 성능 검증, 문구 검사, 다른 spec과 실제 연동, 검증 결과 기록. EC2가 있어야 하는 DEM 실서버 확인은 Phase 9로 뺐다.
 
-- [ ] T076 [P] 결과 화면 문구 전체(판정 줄·구간 페이스 고르기·고칠 점·추천·카드·"측정 안 됨"·"판정 중")를 001 `CoachPhraseRuleChecker`로 검사하는 테스트 작성 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ReportPhraseRuleTest.kt`)
+- [ ] T076 [P] 결과 화면 문구 전체(판정 줄·구간 페이스 고르기·고칠 점·추천·카드·"측정 안 됨"·"판정 중"·짧은 기록 "저장할까요?"·"판정 없이 보관")를 001 `CoachPhraseRuleChecker`로 검사하는 테스트 작성 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ReportPhraseRuleTest.kt`)
 - [ ] T077 [P] Macrobenchmark `finishToResult`(종료 → 판정 줄·경로·요약·고칠 점 3초 이내, DEM 1.4초 지연 fake, 중앙값·P90)와 `dragCursor`(2시간 기록 커서 드래그 프레임 드롭 0) 작성 (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`)
 - [ ] T078 SC-001 "워치만" 경로 Macrobenchmark `watchOnlyToResult` 추가: 013 수신 완료 fake → 결과 알림(`NOTIFICATION`) 진입 → 판정 줄·경로·요약·고칠 점 3초 이내(DEM 1.4초 지연, 중앙값·P90) (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`)
 - [ ] T079 008 실제 `FatigueFinalizer`·`FatigueSectionMapper`, 007 `IntervalSectionModel`, 010 `FeedbackRepository.observe`, 012 `XpBadge`를 fake 대신 연결하는 통합 테스트 작성. 종료 처리에서 `FatigueFinalizer.finish`가 GAP 확정 뒤 한 번 불리는지 포함 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ReportSlotsIntegrationTest.kt`)
 - [ ] T080 004 `StageRepository.finalizeJudgement`·`judgement.status`와 실제 연동해 기록 도전 통과 → 승급, 추천 응답으로 예약이 생기지 않음(SC-004)을 확인하는 통합 테스트 작성 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/StageJudgementIntegrationTest.kt`)
+- [ ] T090 서버에 남는 미종료 run 정리 방식 확인: "버리기" 뒤 서버에 시작 영역만 남은 run(`endedAt` 없음)을 삭제할지·만료시킬지 001 담당과 정하고 research 15절 "확인 필요(001 담당)"를 결정으로 바꿈. 정리 API·배치가 필요하면 001 쪽 작업으로 넘기고(Jira 이슈 키를 research 15절에 적음) 009에서는 구현하지 않음. 결정 전 임시 동작(로컬만 삭제, 서버 시작 영역 유지)에서 001 `InitialRestore`와 `GET /me/runs`·011 기록 목록이 `endedAt` 없는 run을 완료 기록으로 보이지 않는지 확인해 `verification.md`에 남김 (`specs/009-run-result-report/research.md`, `specs/009-run-result-report/verification.md`)
 - [ ] T081 quickstart 명령(도메인·기능 단위 테스트, `connectedDebugAndroidTest` API 28·37, `connectedBenchmarkAndroidTest`, 서버 테스트와 `curl` 조회)을 모두 돌리고 명령·실행 일시·기기·통과/실패 수·벤치마크 값·quickstart 표와 다른 항목을 결과 기록 파일로 남기기 (`specs/009-run-result-report/verification.md`)
+
+---
+
+## Phase 9: EC2 이후 (S15P31E104-198)
+
+**Purpose**: EC2를 받은 뒤에만 할 수 있는 DEM 데이터 적재·서버 배포·실서버 확인. 외부 조건(EC2 지급)을 기다리므로 Phase 8과 이슈를 나눠 Phase 8 완료를 막지 않는다.
+
+- [ ] T089 EC2 지급 뒤 DEM 데이터 적재·배포·실서버 확인: 한반도 범위 Copernicus GLO-30 타일(N33~N39, E124~E132)을 EC2 서버 디스크에 받아 `learnrun.elevation.tile-dir`로 연결, 서버 배포, 앱 `API_BASE_URL`을 실서버로 바꾼 빌드에서 종료 처리가 `gapSource=DEM`·`elevationProfile`을 저장하는지와 응답 시간(1.5초 안)을 확인, 서버 로그에 좌표가 없는지 확인, 결과를 `verification.md`에 덧붙임. EC2를 받기 전에는 시작하지 않는다 (`specs/009-run-result-report/verification.md`)
 
 ---
 
@@ -220,24 +240,29 @@
 
 - **선행 spec**: 001 Setup·Foundational(계약 1.1.0 포함)이 끝나야 Phase 1을 시작한다. Foundational의 `FinalGapResolver`(T009)는 006 `GapCalculator`가 있어야 한다.
 - **Setup(1)** → **Foundational(2)** → User Story phase. Foundational이 끝나기 전에는 User Story를 시작하지 않는다. 008 Foundational은 이 phase의 `MinutePaceSeries`(T010)를 기다린다.
-- **US1(3)**: Foundational만 필요. MVP. 008·007·010·012 자리와 `FatigueFinalizer`는 null 모델·fake로 검증한다.
+- **US1(3)**: Foundational만 필요. MVP. 008·007·010·012 자리와 `FatigueFinalizer`는 null 모델·fake로 검증한다. T084는 T082·T042 이후. T087은 T008(`ReportRuleSet`) 이후, T088은 T087 이후. T044는 T087 이후(hold 해제·버리기 호출), T045는 T084 이후.
 - **US2(4)**: Foundational 이후 시작 가능. 화면 연결(T052)은 T045 이후.
 - **US3(5)**: 도메인 task(T053·T054·T057·T058)는 Foundational 이후 바로 가능. 화면 연결(T059)은 T052 이후(체감 강도 → 추천 재계산, US2-4).
 - **US4(6)**: Foundational 이후 시작 가능. T065는 011 Foundational의 `LineChart`·`BarChart` 기본형 이후, T067은 T045 이후.
 - **US5(7)**: Foundational 이후 시작 가능. T075는 T045 이후.
-- **Polish(8)**: 대상 User Story가 끝난 뒤. T078은 T077 이후(같은 파일). T081은 마지막.
+- **Polish(8)**: 대상 User Story가 끝난 뒤. T078은 T077 이후(같은 파일). T090은 T087 이후이고 001 담당 결정이 필요하다. T081은 Phase 8의 마지막이다. EC2와 상관없이 Phase 8만으로 Done이 된다.
+- **EC2 이후(9)**: EC2 지급(외부 조건)과 T037·T038·T040 이후. T081 뒤에 하며 결과를 `verification.md`에 덧붙인다. EC2가 늦어도 US1~US5와 Phase 8은 기다리지 않고, Phase 9 이슈만 열려 있다.
 - `ResultViewModel.kt`를 고치는 T044·T052·T059·T075는 이 순서대로 한다.
+- Setup의 T082는 다른 Setup task와 병렬로 할 수 있다.
 
 ### 다른 spec·계약 의존
 
 - 004: `StageRepository.finalizeJudgement`, `judgement.status`. 그 전에는 fake로 검증하고 T080에서 실제 연동.
-- 006: tracking 영역(경로·`pauses`·`segments`·기기 고도 `gapSplits`·`durationGoalAchieved`), `GapCalculator`(GAP 식은 이것 하나), `DistanceAccumulator`. 확정 `gapSplits`는 009 종료 처리만 다시 쓴다.
+- 006: tracking 영역(경로·`pauses`·`segments`·기기 고도 `gapSplits`·`durationGoalAchieved`), `GapCalculator`(GAP 식은 이것 하나), `DistanceAccumulator`. 확정 `gapSplits`는 009 종료 처리만 다시 쓴다. 006 종료 저장(`RunEngine`·`RunRecovery`)은 이미 dev에 머지돼 있어 T086·T088이 그 코드를 고친다(짧은 기록 hold). 006 담당과 MR 리뷰로 맞춘다.
 - 007: `IntervalSectionModel`, 빠른 구간 평균 달성률.
 - 008: `FatigueFinalizer.finish(runId)`(종료 처리 4단계에서 한 번 호출), `FatigueSectionModel`·`ImprovementHint`. 008은 009 `MinutePaceSeries`를 쓴다. 그 전에는 null·fake로 검증.
 - 010: `AiFeedbackSlot`, `FeedbackRepository.observe`. `ReportForFeedback`(T060)를 010이 읽는다.
 - 011: `DistanceMilestoneRepository`(`observeForRun`, `markCelebrated`, `phrasesFor`)와 `POST /me/distance-milestones:sync`. 009는 축하 이력 API·테이블을 따로 만들지 않고 `celebratedAt`만 채운다. `LineChart`·`BarChart` 기본형은 011 Foundational이 만들고 009는 `LineChart`만 확장한다. 011은 009의 `SyncedMetricCharts`·`RouteCanvas`·`UpdatePerceivedExertionUseCase`를 그대로 쓴다.
 - 012: `XpBadge`.
 - 013: "워치만" 수신 완료 신호, 휴대폰 기준으로 보정한 심박 시각, 심박 backfill.
+- 001 sync(짧은 기록 hold, T085·T087): `RunRepository.finish`에 `holdUpload` 인자 추가, `SyncCoordinatorImpl`의 run 행 건너뛰기 조건 추가, outbox 삭제 예외(`discard`, `SYNCING` 행 제외), 행이 없는 ack 무시. 서버에 시작 영역만 남는 run의 정리(삭제·만료)는 확인 필요(001 담당, research 15절, T090).
+- 카카오맵(T082·T084): 지도 타일 요청으로 보이는 영역이 카카오로 가는 것이 001 research 9절 원칙에 맞는지 확인 필요(001 담당, research 5절). 결정 전까지 `learnrun.kakaoMapEnabled`(기본 off)를 켠 로컬 빌드에서만 카카오맵을 쓰고, release 빌드는 플래그를 켜지 않는다.
+- 013: "워치만" 짧은 기록에 hold를 걸지는 013이 정한다. 그 전까지는 hold 없이 "저장할까요?"만 묻고 "버리기"는 판정 없이 보관으로 처리한다(spec FR-006, research 15절).
 - 001 계약 1.1.0(선행 조건): `Report.splitPaceCv`(새 필드, `splitPaceVariationSecPerKm`는 deprecated로 남고 009는 쓰지 않음), `Report.improvement`, `Report.gapSource`(`DEM`/`DEVICE`/`NONE`), `Report.elevationProfile`, `Tracking.segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`HEADWIND`·`APP_GAP`). `Pause.kind`에는 새 값을 요청하지 않는다.
 
 ### Story 안 순서
@@ -258,6 +283,9 @@ T021 MetCalorieEstimatorTest.kt
 T023 ElevationLookupTest.java (서버)
 T025 ReportConsistencyValidatorTest.java (서버)
 T028 SplitEvennessIndicatorTest.kt
+T083 RouteMapSelectorTest.kt, RouteCanvasTest.kt
+T085 UploadHoldRepositoryTest.kt, ShortRunPolicyTest.kt
+T086 ShortRunHoldTest.kt (006)
 ```
 
 ## Parallel Example: User Story 1 구현
@@ -265,7 +293,8 @@ T028 SplitEvennessIndicatorTest.kt
 ```text
 도메인: T031 InRangeRatioCalculator, T032 SplitPaceVariation, T033 TargetDistanceMeasurer, T034 MetCalorieEstimator, T036 ReportRecordMapper
 서버:   T037 DemTileStore, T039 ReportConsistencyValidator
-UI:     T042 RouteCanvas, T043 sections/
+UI:     T042 RouteMapRenderer·RouteCanvas, T043 sections/ → T084 KakaoRouteMap
+보류:   T087 UploadHoldRepository·SyncCoordinator → T088 006 종료 연동
 → T035 ReportJudgementEngine → T041 FinalizeRunResultUseCase → T044 ResultViewModel → T045 ResultScreen
 ```
 
@@ -277,7 +306,7 @@ UI:     T042 RouteCanvas, T043 sections/
 
 1. Phase 1 Setup, Phase 2 Foundational
 2. Phase 3 US1: 판정 값 계산·저장과 결과 화면
-3. **멈추고 검증**: golden 10개 100% 일치(SC-002), 블록 순서 UI 테스트, 확정 `gapSplits` 한 번 쓰기, 004가 `passed`를 읽는지 확인
+3. **멈추고 검증**: golden 10개 100% 일치(SC-002), 블록 순서 UI 테스트(인터벌 판정 줄 포함), 확정 `gapSplits` 한 번 쓰기, 004가 `passed`를 읽는지, 카카오맵 플래그가 꺼진 빌드(키가 있어도)에서 `RouteCanvas`, 짧은 기록이 답하기 전 서버로 나가지 않는지, DEM 조회를 로컬 서버로 확인
 
 ### 점진 추가
 
@@ -285,3 +314,4 @@ UI:     T042 RouteCanvas, T043 sections/
 2. US4 지표 그래프(011 Foundational의 `LineChart` 기본형이 있어야 한다)
 3. US5 기록 카드
 4. Polish → 성능 벤치마크(SC-001 종료·"워치만", SC-006), 문구 검사, 다른 spec 실제 연동, 검증 기록
+5. EC2 지급 뒤 Phase 9(T089)로 DEM 데이터 적재·배포·실서버 확인
