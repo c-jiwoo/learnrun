@@ -82,7 +82,12 @@ fun NavGraphBuilder.onboardingGraph(
                     }
 
                     OnboardingStep.REMINDER -> {
-                        ReminderRoute(hiltViewModel(), reminderContent, onCompleted)
+                        ReminderRoute(
+                            hiltViewModel(),
+                            reminderContent,
+                            onCompleted,
+                            onMissingStep = { missing -> navController.navigate(OnboardingRoutes.step(missing)) },
+                        )
                     }
 
                     OnboardingStep.COMPLETED -> {
