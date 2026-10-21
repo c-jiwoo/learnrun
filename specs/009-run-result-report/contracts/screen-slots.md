@@ -6,8 +6,8 @@
 
 | # | 블록 | 내용 원천 | 비어 있을 때 |
 | --- | --- | --- | --- |
-| 1 | 판정 줄 | 통과·미통과·"판정 중", "목표 페이스로 달린 시간 N% · 기준 70%", 구간 페이스 고르기, `XP` 자리 | 측정: 003 결과 흐름이 대신함 |
-| 2 | 경로 그림 | `RouteMapRenderer`(출발·도착·끊긴 구간) | 경로 점 없음: "경로 없음" |
+| 1 | 판정 줄 | 통과·미통과·"판정 중", "목표 페이스로 달린 시간 N% · 기준 70%", 구간 페이스 고르기, `XP` 자리. 인터벌 기록은 통과 여부와 "빠른 구간 평균 달성률 N% · 기준 70%"만 보이고 비율 줄·구간 페이스 고르기는 없다 | 측정: 003 결과 흐름이 대신함. 짧은 기록(FR-006): 통과 대신 "저장할까요?"(보관 / 버리기). hold가 있거나 "워치만" 짧은 기록을 결과 알림으로 연 경우에만 묻고, hold가 풀린 뒤 복원된 화면에서는 묻지 않는다. 이미 서버에 반영된 기록과 "워치만" 기록은 버리기를 골라도 지우지 않고 "판정 없이 보관" 문구를 보인다([../data-model.md](../data-model.md) 5절) |
+| 2 | 경로 지도 | `RouteMapRenderer`(출발·도착·끊긴 구간). 카카오맵 플래그(`KAKAO_MAP_ENABLED`, 기본 off)가 켜져 있고 앱 키가 있고 SDK를 쓸 수 있으면 카카오맵 위에, 아니면 지도 배경 없는 `RouteCanvas`. release 빌드는 001 결정 전까지 플래그를 켜지 않는다 | 경로 점 없음: "경로 없음" |
 | 3 | 요약 수치 | 거리·시간·평균 페이스·케이던스·걸음 수·칼로리(추정) | 항목별 "측정 안 됨" |
 | 4 | `INTERVAL` 자리 | 007 | 인터벌이 아니면 블록 없음 |
 | 5 | `FATIGUE` 자리 | 008 | 008 모델이 없으면 블록 없음 |
@@ -25,7 +25,7 @@
 
 ### `INTERVAL` — 007
 
-`IntervalSectionModel(segments: List<IntervalBar>, fastAverageAchievement: Double?, recoveryAverageAchievement: Double?, passed: Boolean?, adjustments: List<String>)`. `IntervalBar(index, kind, achievement: Double?, excluded: Boolean)`. 달성률은 0~1, 화면 문구는 "달성률"이며 "목표 페이스로 달린 시간"을 쓰지 않는다. 인터벌 기록의 판정 줄(1)은 "빠른 구간 평균 달성률 N% · 기준 70%"를 이 모델에서 가져온다.
+`IntervalSectionModel(segments: List<IntervalBar>, fastAverageAchievement: Double?, recoveryAverageAchievement: Double?, passed: Boolean?, adjustments: List<String>)`. `IntervalBar(index, kind, achievement: Double?, excluded: Boolean)`. 달성률은 0~1, 화면 문구는 "달성률"이며 "목표 페이스로 달린 시간"을 쓰지 않는다. 인터벌 기록의 판정 줄(1)은 통과 여부(`passed`)와 "빠른 구간 평균 달성률 N% · 기준 70%"(`fastAverageAchievement`, 내림 정수)를 이 모델에서 가져온다. 이때 판정 줄에는 "목표 페이스로 달린 시간" 비율과 구간 페이스 고르기를 그리지 않고, 구간별 달성률은 이 자리(4)에서만 보인다(spec FR-008). `fastAverageAchievement`가 null이면 통과 여부만 보인다.
 
 ### `FATIGUE` — 008
 
@@ -48,4 +48,4 @@
 
 ## 화면 상태
 
-`ResultUiState(header, route, summary, slots: Map<Slot, SlotModel?>, improvement, recommendation, perceivedExertion, celebration, entry)`. 기록이 Room에서 갱신되면(늦게 온 심박, AI 문장) 해당 자리만 다시 그린다. 3초 표시 기준(SC-001)은 1·2·3·6 블록이 그려진 시점이다.
+`ResultUiState(header, route, summary, slots: Map<Slot, SlotModel?>, improvement, recommendation, perceivedExertion, celebration, entry)`. 기록이 Room에서 갱신되면(늦게 온 심박, AI 문장) 해당 자리만 다시 그린다. 3초 표시 기준(SC-001)은 1·2·3·6 블록이 그려진 시점이다. 2번은 경로 블록 자리가 그려진 시점이고 카카오맵 타일 로딩은 기다리지 않는다. 지도가 늦거나 실패해도 다른 블록은 기다리지 않는다.
