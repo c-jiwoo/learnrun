@@ -15,7 +15,7 @@ Epic: S15P31E104-166
 
 **Purpose**: phone·wear에서 공식 Data Layer, Health Services, Health Connect와 테스트 도구를 사용할 기반을 만든다.
 
-- [ ] T001 Wear Data Layer·Health Services·Health Connect 공식 SDK를 version catalog와 phone/wear 모듈에 추가하고 현재 compileSdk 37과 호환되는 버전을 lock한다 (android/gradle/libs.versions.toml, android/app/build.gradle.kts, android/wear/build.gradle.kts, android/app/gradle.lockfile, android/wear/gradle.lockfile)
+- [x] T001 Wear Data Layer·Health Services·Health Connect 공식 SDK를 version catalog와 phone adapter가 위치한 core:data 및 wear 모듈에 추가하고 현재 compileSdk 37과 호환되는 버전을 lock한다 (android/gradle/libs.versions.toml, android/core/data/build.gradle.kts, android/wear/build.gradle.kts, android/core/data/gradle.lockfile, android/wear/gradle.lockfile)
 - [ ] T002 [P] phone·wear manifest에 운동·심박·위치·Health Connect 권한과 서비스 선언을 추가하고 fakeDebug 테스트에서 실제 권한 없이 adapter를 교체할 수 있게 빌드 구성을 정리한다 (android/app/src/main/AndroidManifest.xml, android/wear/src/main/AndroidManifest.xml, android/app/build.gradle.kts, android/wear/build.gradle.kts)
 
 ---

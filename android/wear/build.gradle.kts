@@ -73,6 +73,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.wear.compose.material3)
     implementation(libs.wear.compose.foundation)
+    implementation(libs.play.services.wearable)
+    implementation(libs.health.services.client)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 }
