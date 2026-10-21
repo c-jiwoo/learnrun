@@ -1,5 +1,13 @@
 {
-  "description": "002 목표 입력 표본(SC-004, research R8). 앱 OnboardingFixtures.goalInputCases와 서버 GoalInputPolicyTest가 같은 표를 쓰고, 앱 GoalInputCasesParityTest가 두 표가 같은지 본다. code는 contracts/onboarding-api.yaml GoalValidationCode, field는 프로필 필드 경로다. 값을 바꿀 때는 spec → OnboardingRules → 이 표 → OnboardingFixtures 순서로 고친다.",
+  "description": "002 목표 입력 표본(SC-004, research R8). 앱 OnboardingFixtures.goalInputCases와 서버 GoalInputPolicyTest가 같은 표를 쓰고, 앱 GoalInputCasesParityTest가 두 표가 같은지 본다. codes는 앱 GoalValidationCode·서버 GoalInputPolicy가 내는 목표 입력 코드 전체이고, 양쪽 테스트가 자기 상수 목록과 같은지·계약 enum 안에 있는지·표에서 한 번 이상 쓰이는지 본다(T084). code는 contracts/onboarding-api.yaml GoalValidationCode, field는 프로필 필드 경로다. 값을 바꿀 때는 spec → OnboardingRules → 이 표 → OnboardingFixtures 순서로 고친다.",
+  "codes": [
+    "DURATION_OUT_OF_RANGE",
+    "DURATION_STEP_MISMATCH",
+    "DISTANCE_OUT_OF_RANGE",
+    "DISTANCE_STEP_MISMATCH",
+    "TARGET_DISTANCE_REQUIRED",
+    "TARGET_TIME_OUT_OF_RANGE"
+  ],
   "cases": [
     {
       "name": "시간 30분",

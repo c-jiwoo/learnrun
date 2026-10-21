@@ -14,8 +14,9 @@ import kotlinx.serialization.json.long
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.io.File
+import java.lang.reflect.Modifier
 
-/** 서버 GoalInputPolicyTest가 읽는 공용 표(shared/onboarding/goal-input-cases.json)와 앱 표가 같은지 본다(SC-004). */
+/** 서버 GoalInputPolicyTest가 읽는 공용 표(shared/onboarding/goal-input-cases.json)와 앱 표·코드 목록이 같은지 본다(SC-004). */
 class GoalInputCasesParityTest {
     // 테스트는 android/core/domain에서 돈다.
     private val shared = File("../../../shared/onboarding/goal-input-cases.json")
@@ -31,6 +32,26 @@ class GoalInputCasesParityTest {
                 .map { it.jsonObject.toCase() }
 
         assertEquals(OnboardingFixtures.goalInputCases, fromJson)
+    }
+
+    // T084. 서버 GoalInputParityTest도 같은 codes와 서버 상수를 비교하므로 둘 다 통과하면 앱·서버 코드 목록이 같다.
+    @Test
+    fun `앱 GoalValidationCode 상수 목록이 공용 JSON codes와 같다`() {
+        val codes =
+            Json
+                .parseToJsonElement(shared.readText())
+                .jsonObject
+                .getValue("codes")
+                .jsonArray
+                .map { it.jsonPrimitive.content }
+                .toSortedSet()
+        val appCodes =
+            GoalValidationCode::class.java.declaredFields
+                .filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
+                .map { it.get(null) as String }
+                .toSortedSet()
+
+        assertEquals(codes, appCodes)
     }
 
     private fun JsonObject.toCase(): GoalInputCase {
