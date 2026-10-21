@@ -10,6 +10,7 @@ import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.stage.model.JudgementContext
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.StageRuleCursor
 import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
@@ -36,6 +37,13 @@ interface StageRuleEngine {
         run: RunRecord,
     ): StageDecision
 
+    /** 저장된 사다리·소속 주 안내와 판정 시각을 받은 평가. 기존 구현의 호출 계약을 유지한다. */
+    fun applyJudgement(
+        state: StageState,
+        run: RunRecord,
+        context: JudgementContext,
+    ): StageDecision = applyJudgement(state, run)
+
     /** 첫 측정 사다리 선택용. */
     fun createInitialLadder(
         reservation: LadderReservation,
@@ -59,6 +67,7 @@ data class StartDecision(
 data class StageDecision(
     val judgement: Judgement,
     val stageState: StageState?,
+    val weeklyGuide: WeeklyRunGuide? = null,
 )
 
 /** 첫 사다리와 적용 주 안내. 저장소가 첫 단계 상태·예약과 함께 저장한다. */

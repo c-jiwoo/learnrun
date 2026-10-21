@@ -41,6 +41,14 @@ Phase 3 구현 범위: `MAINTENANCE + Lower`는 현재 사다리 첫 단계 이�
 
 `StartDecision.weeklyGuide`와 `StartDecision.cursor`는 새로 저장할 값이며 변경이 없으면 null이다. 저장소는 변경된 `stageState`와 함께 한 트랜잭션에서 저장한다. 이미 있는 guide의 빈도·배치·인정 기록을 유지하며, 같은 주·시간대에 상태가 일치하면 반복 저장하지 않는다. 목표 변경·재측정 예약 적용은 Phase 8에서 연결한다.
 
+### 판정 입력과 저장 결과
+
+판정 시에는 `applyJudgement(state, run, context: JudgementContext)` 오버로드를 사용한다. `JudgementContext`에는 저장된 현재 사다리(`ladder`), 기록의 시작 당시 소속 주 안내(`guide`), 주입한 Clock의 판정 시각(`now`)을 전달한다. 기존 두 인자 호출은 호환용으로 남기며, 사다리·주간 안내·판정 시각이 없는 상태에서 판정을 임의로 확정하지 않는다.
+
+`StageDecision.weeklyGuide: WeeklyRunGuide? = null`은 인정된 runId를 추가한 주간 안내다. null이면 해당 안내를 쓰지 않는다. 빈도·기본 배치·기존 인정 기록을 유지하며, 과거 주 기록을 현재 주로 옮기지 않는다. 승급 목표와 페이스는 저장된 사다리의 `LadderCalculator.stepAt` 결과를 사용한다.
+
+`CompletionRule.isCompleted(start, tracking, intervals)`의 `start`는 기록의 불변 목표인 `GoalSnapshot`이다. `RunStartSnapshot`에는 기록 유지 목표 값이 없으므로 현재 프로필·현재 단계에서 목표를 다시 가져오지 않는다. `tracking.completed`가 있으면 그대로 사용하고, 없을 때만 축별 이전 기록 계산을 한다. 인터벌의 이전 기록 계산은 Phase 7에서 연결한다.
+
 ## 2. 오늘의 달리기 조회 — 005·012·013
 
 ```text

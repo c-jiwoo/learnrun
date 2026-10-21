@@ -12,6 +12,7 @@ import com.learnrun.core.domain.port.InitialLadder
 import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartDecision
+import com.learnrun.core.domain.stage.model.JudgementContext
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.StageRuleCursor
@@ -84,11 +85,17 @@ class StageRuleEngineImpl(
         )
     }
 
-    // 판정 반영은 T041에서 구현한다. PENDING을 임의로 확정하지 않는다.
+    // 기존 호출에는 불변 사다리·소속 주·시각이 없으므로 PENDING을 임의로 확정하지 않는다.
     override fun applyJudgement(
         state: StageState,
         run: RunRecord,
     ): StageDecision = StageDecision(judgement = run.judgement, stageState = null)
+
+    override fun applyJudgement(
+        state: StageState,
+        run: RunRecord,
+        context: JudgementContext,
+    ): StageDecision = JudgementRule(calculator = calculator).apply(state, run, context)
 
     override fun createInitialLadder(
         reservation: LadderReservation,

@@ -52,7 +52,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-/** T037 RED: T041의 명시적 판정 컨텍스트 계약을 고정한다. production stub은 만들지 않는다. */
+/** T037·T041: 명시적 판정 컨텍스트로 규칙과 engine port의 결과를 함께 검사한다. */
 class JudgementRuleTest {
     private val goldenFile = GoldenCases.load()
     private val calculator = LadderCalculator()
@@ -251,6 +251,84 @@ class JudgementRuleTest {
         val result = engine.applyJudgement(state(ladder, 5), run)
         assertEquals(run.judgement, result.judgement)
         assertNull(result.stageState)
+    }
+
+    @Test
+    fun `인터벌은 저장된 완료 여부만 인정하고 옛 기록의 일반 목표로 대신 계산하지 않는다`() {
+        val ladder = ladder()
+        val state = state(ladder, 5)
+        val context = JudgementContext(ladder, guide(ladder), epoch.plusSeconds(7200))
+        val interval = run(ladder, buildJsonObject { put("kind", "INTERVAL") }).copy(report = null)
+        for (completed in listOf(true, false, null)) {
+            val input = interval.copy(tracking = interval.tracking.copy(completed = completed, durationGoalAchieved = true))
+            val result = apply(state, input, context)
+            assertEquals(JudgementStatus.NOT_APPLICABLE, result.judgement.status)
+            assertEquals(completed == true, result.judgement.stageRunRecognized)
+            assertFalse(result.judgement.promotionApplied)
+            assertEquals(5, (result.stageState ?: state).currentStageNumber)
+            assertEquals(if (completed == true) setOf(input.id) else null, result.weeklyGuide?.recognizedRunIds)
+        }
+    }
+
+    @Test
+    fun `옛 시간 기록은 완료 규칙을 사용하고 누적 이동 시간만으로는 승급하지 않는다`() {
+        val ladder = ladder()
+        val state = state(ladder, 5)
+        val context = JudgementContext(ladder, guide(ladder), epoch.plusSeconds(7200))
+        val run = run(ladder)
+        for (continuousGoalAchieved in listOf(true, false, null)) {
+            val input =
+                run.copy(tracking = run.tracking.copy(completed = null, durationGoalAchieved = continuousGoalAchieved))
+            val result = apply(state, input, context)
+            val completed = continuousGoalAchieved == true
+            assertEquals(if (completed) JudgementStatus.PASSED else JudgementStatus.FAILED, result.judgement.status)
+            assertEquals(completed, result.judgement.stageRunRecognized)
+            assertEquals(completed, result.judgement.promotionApplied)
+        }
+    }
+
+    @Test
+    fun `이전 사다리의 더 높은 도전 대상도 새 사다리를 승급시키지 않고 완료만 반영한다`() {
+        val ladder = ladder()
+        val state = state(ladder, 6)
+        val run = run(ladder, buildJsonObject { put("startStage", 6) })
+        val old =
+            run.copy(
+                start = run.start.copy(ladderId = id(88)),
+                goalSnapshot = run.goalSnapshot.copy(ladderId = id(88)),
+            )
+        val result = apply(state, old, JudgementContext(ladder, guide(ladder), epoch.plusSeconds(7200)))
+        assertEquals(JudgementStatus.PASSED, result.judgement.status)
+        assertEquals(true, result.judgement.stageRunRecognized)
+        assertFalse(result.judgement.promotionApplied)
+        assertEquals(state.copy(weeklyCompletedRuns = 1), result.stageState)
+        assertEquals(setOf(old.id), result.weeklyGuide?.recognizedRunIds)
+        assertEquals(run.tracking, old.tracking)
+    }
+
+    @Test
+    fun `이미 인정된 유지 기록은 guide 메타데이터와 현재 도달 시각을 다시 쓰지 않는다`() {
+        val ladder = ladder()
+        val run = run(ladder, buildJsonObject { put("kind", "MAINTENANCE") }).copy(report = null)
+        val guide = guide(ladder).copy(recognizedRunIds = setOf(run.id))
+        val state = state(ladder, 5).copy(weeklyCompletedRuns = 1)
+        val result = apply(state, run, JudgementContext(ladder, guide, epoch.plusSeconds(7200)))
+        assertEquals(JudgementStatus.NOT_APPLICABLE, result.judgement.status)
+        assertEquals(true, result.judgement.stageRunRecognized)
+        assertNull(result.stageState)
+        assertNull(result.weeklyGuide)
+    }
+
+    @Test
+    fun `지원하지 않는 버전이나 잘못된 최고 단계로 승급하지 않는다`() {
+        val ladder = ladder()
+        val state = state(ladder, 5)
+        val run = run(ladder)
+        for (invalid in listOf(ladder.copy(ruleVersion = "unknown"), ladder.copy(maxStageNumber = 10))) {
+            val result = apply(state, run, JudgementContext(invalid, guide(ladder), epoch.plusSeconds(7200)))
+            assertFalse(result.judgement.promotionApplied)
+            assertEquals(state.copy(weeklyCompletedRuns = 1), result.stageState)
+        }
     }
 
     private fun apply(
