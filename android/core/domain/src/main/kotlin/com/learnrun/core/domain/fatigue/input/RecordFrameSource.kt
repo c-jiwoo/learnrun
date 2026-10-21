@@ -1,6 +1,8 @@
 package com.learnrun.core.domain.fatigue.input
 
 import com.learnrun.core.domain.fatigue.LiveRunFrame
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RoutePoint
@@ -26,6 +28,8 @@ import kotlin.math.sqrt
  *   APP_GAP은 SIGNAL_LOST로 보고 1분 창을 끊는다.
  * - 거리는 경로 점 사이를 시각으로 보간한다. GAP은 기기 고도로 006 [LiveGapWindow]를 불러 만든다. 고도가 없으면 null이다.
  * - 심박은 달리는 중 판정과 같게 trusted이고 WATCH_LIVE인 샘플만 쓴다.
+ * - 케이던스 출처는 006과 같게 출발 모드로 정한다([cadenceSourceOf]).
+ * - 초는 늘 앞으로만 가므로 경로 점과 제외 구간을 커서로 따라가며 한 번씩만 훑는다.
  */
 object RecordFrameSource {
     private const val SECOND_MS = 1_000L
@@ -35,10 +39,17 @@ object RecordFrameSource {
         run: RunRecord,
         samplesPerFrame: Int = LiveFrameAssembler.DEFAULT_SAMPLES_PER_FRAME,
     ): List<LiveRunFrame> {
-        val assembler = LiveFrameAssembler(samplesPerFrame)
+        val assembler = LiveFrameAssembler(samplesPerFrame, cadenceSourceOf(run.mode))
         val frames = samples(run).mapNotNull { assembler.add(it) }
         return frames + listOfNotNull(assembler.flush())
     }
+
+    /** 006 `CadenceTracker`와 같은 규칙. 출처는 출발 때 모드로 정하고 달리는 중 바꾸지 않는다. */
+    fun cadenceSourceOf(mode: RunMode): CadenceSource =
+        when (mode) {
+            RunMode.PHONE -> CadenceSource.PHONE
+            RunMode.PHONE_WATCH, RunMode.WATCH -> CadenceSource.WATCH
+        }
 
     /** 출발 1초 뒤부터 종료 시각까지 1초마다 샘플 하나. 각 샘플은 그 시각에 끝나는 1초를 나타낸다. */
     fun samples(run: RunRecord): List<RunSample> {
@@ -132,7 +143,7 @@ object RecordFrameSource {
     ) {
         private val end = run.tracking.endedAt ?: Instant.MAX
         private val ranges: List<Triple<Exclusion, Instant, Instant>> =
-            buildList {
+            buildList<Triple<Exclusion, Instant, Instant>> {
                 run.tracking.pauses.forEach {
                     val kind = if (it.kind == PauseKind.MANUAL) Exclusion.PAUSED_MANUAL else Exclusion.PAUSED_AUTO
                     add(Triple(kind, it.startedAt, it.endedAt ?: end))
@@ -147,14 +158,16 @@ object RecordFrameSource {
                         }
                     add(Triple(kind, it.startedAt, it.endedAt ?: end))
                 }
-            }
+            }.sortedBy { it.second }
+        private val active = mutableListOf<Triple<Exclusion, Instant, Instant>>()
+        private var next = 0
 
-        // 구간은 (startedAt, endedAt]의 초를 덮는다.
-        fun reasonAt(at: Instant): Exclusion? =
-            ranges
-                .filter { (_, from, to) -> at.isAfter(from) && !at.isAfter(to) }
-                .minByOrNull { it.first.ordinal }
-                ?.first
+        // 구간은 (startedAt, endedAt]의 초를 덮는다. at은 늘 커지는 순서로 부른다.
+        fun reasonAt(at: Instant): Exclusion? {
+            while (next < ranges.size && at.isAfter(ranges[next].second)) active += ranges[next++]
+            active.removeAll { (_, _, to) -> at.isAfter(to) }
+            return active.minByOrNull { it.first.ordinal }?.first
+        }
     }
 
     private class RouteTimeline(
@@ -169,6 +182,9 @@ object RecordFrameSource {
 
         fun altitudeAt(at: Instant): Double? = interpolate(at) { index -> points[index].altitudeMeters ?: return null }
 
+        // at 뒤에 오는 첫 경로 점. at은 늘 커지는 순서로 부르므로 앞으로만 옮긴다.
+        private var next = 0
+
         private inline fun interpolate(
             at: Instant,
             value: (Int) -> Double,
@@ -176,7 +192,7 @@ object RecordFrameSource {
             if (points.isEmpty()) return null
             if (!at.isAfter(points.first().at)) return value(0)
             if (!at.isBefore(points.last().at)) return value(points.lastIndex)
-            val next = points.indexOfFirst { it.at.isAfter(at) }
+            while (!points[next].at.isAfter(at)) next += 1
             val prev = next - 1
             val span = Duration.between(points[prev].at, points[next].at).toMillis()
             if (span <= 0) return value(next)
