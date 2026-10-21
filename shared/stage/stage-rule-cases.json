@@ -3,6 +3,9 @@
   "schemaVersion": "1.0.0",
   "ruleVersion": "stage-1.0.0",
   "schemaNotes": {
+    "judgementState": "T037 판정 초기 상태. 불변 사다리 입력(firstGoal, firstPace, firstStageNumber), currentStage와 guide의 recognizedRunIds를 준다. 사용자=UUID(0,1), 주=2026-10-19, 시간대=Asia/Seoul, 빈도=3, reachedAt=2026-10-19T00:00:00Z다. 나머지 guide 고정 필드도 테스트에서 비교한다.",
+    "applyJudgement": "순서대로 적용하는 판정 이벤트. runId=UUID(0,runId), kind, startStage, targetStage, completed, reportPresent, reportPassed, now를 준다. 선택 필드 startedAt은 출발 시각, ratio와 movingMs는 report 근거다. oldLadder는 UUID(0,88)을 쓴다. 같은 runId는 앞서 저장한 판정을 그대로 재사용하며 report.passed를 다시 계산하지 않는다.",
+    "judgementExpected": "expected.decisions는 applyJudgement 이벤트 순서와 1:1로 대응한다. 판정, 반영 후 목표·페이스·reachedAt, guide ID 합집합과 이번주 캐시를 비교한다. stateChanged와 guideChanged는 반환된 변경분이 null이 아닌지 뜻한다. 재적용해도 finalizedAt은 그대로다.",
     "id": "케이스마다 고유한 문자열. 배열 순서와 무관하게 식별한다.",
     "description": "케이스가 다루는 요구사항을 설명한다.",
     "inputEvents": "케이스별 독립된 입력 배열. 배열 순서대로 적용하며 다른 케이스의 상태를 이어 쓰지 않는다.",
@@ -913,6 +916,1422 @@
           {
             "nextSlotIndex": 21,
             "defaultKind": "MAINTENANCE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-challenge-pass",
+      "description": "완료한 도전 통과는 출발 때 고정한 다음 단계까지 승급한다.",
+      "fr": [
+        "FR-011",
+        "FR-012"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 6,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-challenge-fail",
+      "description": "도전에 실패해도 완료는 인정하고 현재 단계는 유지한다.",
+      "fr": [
+        "FR-011",
+        "FR-013",
+        "FR-021"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": false,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "FAILED",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 5,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1200000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-two-promotions-same-week",
+      "description": "같은 주에 다음 도전도 완료하고 통과하면 다시 승급한다.",
+      "fr": [
+        "FR-012",
+        "FR-019"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 102,
+          "startStage": 6,
+          "targetStage": 7,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T03:00:00Z",
+          "startedAt": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 6,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          },
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T03:00:00Z",
+            "currentStage": 7,
+            "reachedAt": "2026-10-19T03:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1560000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 2,
+            "recognizedRunIds": [
+              101,
+              102
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-maintenance-no-promotion",
+      "description": "기록 유지의 좋은 기록으로는 승급하지 않는다.",
+      "fr": [
+        "FR-013",
+        "FR-021"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "MAINTENANCE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "NOT_APPLICABLE",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 5,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1200000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-record-ratio80-report-false",
+      "description": "5km 31분 목표에서 실측 31분 20초·비율 80%라도 report.passed=false면 실패다.",
+      "fr": [
+        "FR-011",
+        "FR-021"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "RECORD",
+            "distanceMeters": 5000,
+            "targetTimeMs": 2160000
+          },
+          "firstPace": {
+            "fastSecPerKm": 417,
+            "slowSecPerKm": 447
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": false,
+          "now": "2026-10-19T02:00:00Z",
+          "movingMs": 1880000,
+          "ratio": 0.8
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "FAILED",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 5,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1920000
+            },
+            "challengeGoal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1860000
+            },
+            "paceRange": {
+              "fastSecPerKm": 369.0,
+              "slowSecPerKm": 399.0
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-repeat-same-run",
+      "description": "최종 판정한 기록을 다시 받으면 기존 판정을 반환하고 중복 인정·승급하지 않는다.",
+      "fr": [
+        "FR-026",
+        "FR-031"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T03:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 6,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          },
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 6,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": false,
+            "guideChanged": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-two-runs-same-target",
+      "description": "6단계 대상 기록 두 개가 통과해도 6단계까지만 오르고 도달 시각을 다시 쓰지 않는다.",
+      "fr": [
+        "FR-026",
+        "FR-031"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 102,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T03:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 6,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          },
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T03:00:00Z",
+            "currentStage": 6,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 2,
+            "recognizedRunIds": [
+              101,
+              102
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-late-old-ladder",
+      "description": "이전 사다리의 늦은 완료는 인정하되 현재 단계와 목표를 바꾸지 않는다.",
+      "fr": [
+        "FR-016",
+        "FR-031"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 6,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z",
+          "oldLadder": true
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 6,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-lower-target-no-downgrade",
+      "description": "현재보다 낮은 대상의 늦은 통과로 단계나 도달 시각을 바꾸지 않는다.",
+      "fr": [
+        "FR-013",
+        "FR-031"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 7,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 7,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1560000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-incomplete-passed-report",
+      "description": "미완료 도전은 report.passed=true여도 실패이고 완료로 인정하지 않는다.",
+      "fr": [
+        "FR-011",
+        "FR-021"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": false,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "FAILED",
+            "recognized": false,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 5,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1200000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 0,
+            "recognizedRunIds": [],
+            "stateChanged": false,
+            "guideChanged": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-challenge-report-absent",
+      "description": "report가 없는 도전은 PENDING을 유지하고 완료 수에 아직 넣지 않는다.",
+      "fr": [
+        "FR-011",
+        "FR-031"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": false,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PENDING",
+            "recognized": null,
+            "promotionApplied": false,
+            "finalizedAt": null,
+            "currentStage": 5,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1200000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 0,
+            "recognizedRunIds": [],
+            "stateChanged": false,
+            "guideChanged": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-report-true-low-ratio",
+      "description": "비율이 낮아도 확정 report.passed=true를 다시 계산하지 않는다.",
+      "fr": [
+        "FR-011"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z",
+          "ratio": 0.1
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 6,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-report-null-pass",
+      "description": "report가 있어도 passed가 null이면 통과나 승급으로 처리하지 않는다.",
+      "fr": [
+        "FR-011"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": null,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "FAILED",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 5,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1200000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-maintenance-no-report",
+      "description": "기록 유지 완료는 report가 없어도 인정한다.",
+      "fr": [
+        "FR-016",
+        "FR-021"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "MAINTENANCE",
+          "completed": true,
+          "reportPresent": false,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "NOT_APPLICABLE",
+            "recognized": true,
+            "promotionApplied": false,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 5,
+            "reachedAt": "2026-10-19T00:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1200000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-distance-promoted-goals",
+      "description": "거리 축 승급 목표와 페이스는 저장된 사다리에서 가져온다.",
+      "fr": [
+        "FR-007",
+        "FR-012"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 1800
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 6,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3300
+            },
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3600
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-record-promoted-pace",
+      "description": "기록 축 승급은 저장된 사다리의 해당 단계 페이스와 다음 목표를 사용한다.",
+      "fr": [
+        "FR-007",
+        "FR-012"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "RECORD",
+            "distanceMeters": 5000,
+            "targetTimeMs": 2160000
+          },
+          "firstPace": {
+            "fastSecPerKm": 417,
+            "slowSecPerKm": 447
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 6,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1860000
+            },
+            "challengeGoal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1800000
+            },
+            "paceRange": {
+              "fastSecPerKm": 357.0,
+              "slowSecPerKm": 387.0
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-ladder-thirtieth-step",
+      "description": "사다리의 30번째 단계로 승급하면 도전 목표를 비운다.",
+      "fr": [
+        "FR-010",
+        "FR-012"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 29,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 29,
+          "targetStage": 30,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 30,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 4200000
+            },
+            "challengeGoal": null,
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-duration-numeric-maximum",
+      "description": "119분에서 120분으로 승급하면 가상의 다음 도전 목표를 만들지 않는다.",
+      "fr": [
+        "FR-010",
+        "FR-012"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 1,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 7140000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 1,
+          "targetStage": 2,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 2,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 7200000
+            },
+            "challengeGoal": null,
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-guide-union-deduplication",
+      "description": "guide에 이미 있는 runId는 중복 추가하지 않고 고정 필드를 보존한다.",
+      "fr": [
+        "FR-016",
+        "FR-026"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 5,
+          "firstStageNumber": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": [
+            101
+          ]
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 5,
+          "targetStage": 6,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 6,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "judgement-continuing-stage-numbers",
+      "description": "저장된 교체 사다리는 이어 붙인 단계 번호를 쓰며 30단계 제한은 사다리별로 적용한다.",
+      "fr": [
+        "FR-010",
+        "FR-012",
+        "FR-034"
+      ],
+      "inputEvents": [
+        {
+          "type": "judgementState",
+          "currentStage": 35,
+          "firstStageNumber": 31,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          },
+          "recognizedRunIds": []
+        },
+        {
+          "type": "applyJudgement",
+          "runId": 101,
+          "startStage": 35,
+          "targetStage": 36,
+          "kind": "CHALLENGE",
+          "completed": true,
+          "reportPresent": true,
+          "reportPassed": true,
+          "now": "2026-10-19T02:00:00Z"
+        }
+      ],
+      "expected": {
+        "decisions": [
+          {
+            "status": "PASSED",
+            "recognized": true,
+            "promotionApplied": true,
+            "finalizedAt": "2026-10-19T02:00:00Z",
+            "currentStage": 36,
+            "reachedAt": "2026-10-19T02:00:00Z",
+            "maintenanceGoal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "weeklyCompletedRuns": 1,
+            "recognizedRunIds": [
+              101
+            ],
+            "stateChanged": true,
+            "guideChanged": true
           }
         ]
       }
