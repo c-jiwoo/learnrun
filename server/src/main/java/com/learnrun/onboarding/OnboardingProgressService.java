@@ -112,6 +112,7 @@ public class OnboardingProgressService {
 
   /** 완료 조건(FR-024, SC-002). 앱 OnboardingRepositoryImpl.complete()와 같은 순서로 첫 번째 빈 필드를 알린다. */
   private void checkCompletion(UUID userId) {
+    // user_profiles 행은 가입 트랜잭션에서 users와 같이 만들고 users 삭제 때만 함께 지워지므로 인증된 사용자에게는 항상 있다.
     Map<String, Object> profile =
         jdbc.queryForMap(
             """
