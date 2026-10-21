@@ -78,6 +78,7 @@ dependencies {
     implementation(project(":feature:foundation"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:assessment"))
+    implementation(project(":feature:stage"))
     implementation(project(":feature:tracking"))
     implementation(project(":feature:interval"))
     debugImplementation(project(":core:fixtures"))
