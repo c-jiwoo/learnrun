@@ -132,7 +132,7 @@ Epic: S15P31E104-136
 
 - [x] T032 [US4] `IntervalPolicy.onExternalSignal`: 신호 id 중복 방지, 피로 누적 오프셋(`paceOffsetSecPerKm`), 과강도 `CUT`·회복 전환과 즉시 `wakeAtMovingMs`, 조정 횟수·세 번째 신호부터 제안만 하는 규칙 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
 - [x] T033 [US4] `finalize`에 조정 반영: 조정 구간 판정 목표, `adjustmentCount`·`adjustments`·`finishSuggestedAt` 저장 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/interval/IntervalPolicy.kt)
-- [ ] T034 [US4] `IntervalRunPanel`에 조정 표시와 종료 제안 카드("계속"을 누르면 기록 이어짐) 추가 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalRunPanel.kt)
+- [x] T034 [US4] `IntervalRunPanel`에 조정 표시와 종료 제안 카드("계속"을 누르면 기록 이어짐) 추가 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/run/IntervalRunPanel.kt)
 
 **Checkpoint**: 모든 User Story가 fake 엔진·fake 신호로 독립 검증된다.
 
