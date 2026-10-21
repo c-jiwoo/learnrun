@@ -66,6 +66,9 @@ public class GoalChangeRangePolicy implements FoundationSyncHook {
   }
 
   // 프로필 필드 경로(goal.durationMs, targetDistanceMeters)를 예약 Goal 안의 필드 이름으로 바꾼다.
+  // RECORD 거리 누락(TARGET_DISTANCE_REQUIRED, field=targetDistanceMeters)은 001
+  // FoundationPayloadValidator가 hook보다 먼저
+  // 400으로 막아 예약 경로에서는 오지 않는다. 같은 규칙을 PATCH 경로(001 T156)도 쓰므로 변환은 남겨 둔다.
   private static String fieldInGoal(String profileField) {
     if (profileField.equals("targetDistanceMeters")) {
       return "distanceMeters";
