@@ -211,11 +211,16 @@ class SelectionPolicyTest {
             listOf(
                 "사다리 id 불일치" to (state.copy(ladderId = Id(UUID(0, 99))) to ladder),
                 "상태 소유자 불일치" to (state.copy(userId = Id(UUID(0, 99))) to ladder),
+                "사다리 소유자 불일치" to (state to ladder.copy(userId = Id(UUID(0, 99)))),
                 "현재 단계가 사다리 첫 단계 미만" to (state.copy(currentStageNumber = 0) to ladder),
                 "현재 단계가 최고 단계 초과" to (state.copy(currentStageNumber = ladder.maxStageNumber + 1) to ladder),
                 "상태와 사다리 축 불일치" to (state.copy(axis = Axis.DISTANCE) to ladder),
                 "사다리 단계 수가 30 초과" to (state to ladder.copy(maxStageNumber = 31)),
                 "사다리 첫 목표 축 불일치" to (state to ladder.copy(firstStageGoal = firstGoal(Axis.DISTANCE))),
+                "규칙 버전 미지원" to (state to ladder.copy(ruleVersion = "stage-unknown")),
+                "저장된 최고 단계가 계산 결과와 다름" to (state to ladder.copy(maxStageNumber = 29)),
+                "상태의 첫 단계 불일치" to (state.copy(firstStageNumber = 2) to ladder),
+                "상태의 첫 목표 불일치" to (state.copy(firstStageGoal = currentGoal(Axis.DURATION)) to ladder),
             )
 
         return invalidInputs.map { (name, input) ->
@@ -224,9 +229,84 @@ class SelectionPolicyTest {
                 for (kind in listOf(RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE)) {
                     val result = resolve(invalidState, invalidLadder, RunSelection(kind), profile(ladder))
                     val failure = assertInstanceOf(DomainResult.Failure::class.java, result)
-                    assertInstanceOf(DomainError.Validation::class.java, failure.error)
+                    val error = assertInstanceOf(DomainError.Validation::class.java, failure.error)
+                    assertEquals("SELECTION_STALE", error.code)
                 }
             }
+        }
+    }
+
+    @Test
+    fun `스테이지 상태나 사다리가 없으면 STAGE_NOT_READY다`() {
+        val ladder = ladder(firstGoal(Axis.DURATION))
+        val state = state(ladder)
+        for (kind in listOf(RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE)) {
+            for ((missingState, missingLadder) in listOf(null to ladder, state to null, null to null)) {
+                assertEquals(
+                    DomainResult.Failure(DomainError.Validation("STAGE_NOT_READY")),
+                    policy.resolve(missingState, missingLadder, RunSelection(kind), profile(ladder)),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `다른 프로필 소유자의 스테이지로 출발하지 않는다`() {
+        val ladder = ladder(firstGoal(Axis.DURATION))
+        val foreignProfile = profile(ladder).copy(userId = Id(UUID(0, 99)))
+        assertEquals(
+            DomainResult.Failure(DomainError.Validation("SELECTION_STALE")),
+            resolve(state(ladder), ladder, RunSelection(RunSlotKind.MAINTENANCE), foreignProfile),
+        )
+    }
+
+    @Test
+    fun `아직 구현하지 않은 낮은 단계 유지와 인터벌을 현재 단계 유지로 대체하지 않는다`() {
+        val ladder = ladder(firstGoal(Axis.DURATION))
+        val state = state(ladder)
+        for (selection in listOf(
+            RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4)),
+            RunSelection(RunSlotKind.INTERVAL),
+        )) {
+            assertEquals(
+                DomainResult.Failure(DomainError.Unavailable()),
+                resolve(state, ladder, selection),
+            )
+        }
+    }
+
+    @Test
+    fun `목표와 페이스는 상태 캐시가 아니라 사다리의 현재 단계에서 계산한다`() {
+        val ladder = ladder(firstGoal(Axis.RECORD))
+        val state = state(ladder)
+        val staleCache =
+            state.copy(
+                maintenanceGoal = firstGoal(Axis.RECORD),
+                challengeGoal = null,
+                targetPace = ladder.firstPaceRange,
+            )
+        for (kind in listOf(RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE)) {
+            val selection = RunSelection(kind)
+            assertEquals(resolve(state, ladder, selection), resolve(staleCache, ladder, selection))
+        }
+    }
+
+    @Test
+    fun `교체 사다리는 이어 붙인 단계 번호로 유지와 도전을 해석한다`() {
+        val ladder =
+            ladder(firstGoal(Axis.DURATION)).copy(
+                source = LadderSource.REASSESSMENT,
+                firstStageNumber = 31,
+                maxStageNumber = 60,
+            )
+        val state = state(ladder, current = 35)
+        for (kind in listOf(RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE)) {
+            val result = assertInstanceOf(DomainResult.Success::class.java, resolve(state, ladder, RunSelection(kind)))
+            val target = assertInstanceOf(ResolvedRunTarget::class.java, result.value)
+            assertEquals(35, target.currentStageNumber)
+            assertEquals(35, target.selectedStageNumber)
+            assertEquals(if (kind == RunSlotKind.CHALLENGE) 36 else null, target.challengeStageNumber)
+            assertEquals(if (kind == RunSlotKind.CHALLENGE) challengeGoal(Axis.DURATION) else currentGoal(Axis.DURATION), target.goal)
         }
     }
 
