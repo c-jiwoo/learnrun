@@ -33,6 +33,8 @@ class GoalInputPolicyTest {
     Double distance = doubleOrNull(input, "distanceMeters");
     Long durationMs = longOrNull(input, "durationMs");
     Long targetTimeMs = longOrNull(input, "targetTimeMs");
+    Double targetWeightKg = doubleOrNull(input, "targetWeightKg");
+    Integer periodWeeks = input.hasNonNull("periodWeeks") ? input.get("periodWeeks").asInt() : null;
     Goal goal =
         switch (axis) {
           case DURATION ->
@@ -43,7 +45,10 @@ class GoalInputPolicyTest {
               distance == null && targetTimeMs == null
                   ? null
                   : new Goal(axis, null, distance, targetTimeMs, null, null);
-          case WEIGHT -> null;
+          case WEIGHT ->
+              targetWeightKg == null && periodWeeks == null
+                  ? null
+                  : new Goal(axis, null, null, null, targetWeightKg, periodWeeks);
         };
     Double targetDistanceMeters = axis == Axis.RECORD ? distance : null;
 
@@ -54,7 +59,8 @@ class GoalInputPolicyTest {
             it ->
                 expected.add(new GoalViolation(it.get("code").asText(), it.get("field").asText())));
 
-    assertEquals(expected, policy.validate(axis, targetDistanceMeters, goal));
+    Double currentWeightKg = doubleOrNull(testCase, "currentWeightKg");
+    assertEquals(expected, policy.validate(axis, targetDistanceMeters, goal, currentWeightKg));
   }
 
   @SneakyThrows
