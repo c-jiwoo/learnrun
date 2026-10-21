@@ -84,6 +84,13 @@ class OnboardingRepositoryImplTest {
         )
     }
 
+    // 완료 조건(경험·맞춤 질문·달리기 축·주간 빈도)을 모두 채운다.
+    private suspend fun saveAllSteps() {
+        saveThroughGoal()
+        repository.saveStep(OnboardingStepInput.WeeklyFrequencyAnswer(count = 2, recommended = 2))
+        repository.saveStep(OnboardingStepInput.ReminderAnswer(ReminderOutcome.SKIPPED))
+    }
+
     @Test
     fun `첫 화면에 들어오면 시작 시각을 남긴다`() =
         runTest {
@@ -340,7 +347,7 @@ class OnboardingRepositoryImplTest {
     @Test
     fun `완료하면 COMPLETED와 완료 시각을 남기고 observeCompleted가 true가 된다`() =
         runTest {
-            saveThroughGoal()
+            saveAllSteps()
             clock.advance(Duration.ofSeconds(40))
 
             val result = repository.complete()
@@ -354,7 +361,7 @@ class OnboardingRepositoryImplTest {
     @Test
     fun `완료 뒤 단계 저장은 실패하고 프로필과 outbox를 바꾸지 않는다`() =
         runTest {
-            saveThroughGoal()
+            saveAllSteps()
             repository.complete()
             val profileBefore = profile()
             val outboxBefore = account.outbox()

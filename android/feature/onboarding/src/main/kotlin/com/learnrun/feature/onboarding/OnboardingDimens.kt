@@ -27,4 +27,7 @@ internal object OnboardingDimens {
 
     // 선택된 옵션 테두리
     val selectedBorder = 2.dp
+
+    // 주간 빈도 −/+ 버튼. DESIGN.md 주요 버튼 높이와 같다(터치 영역 48dp 이상).
+    val stepperButton = 58.dp
 }

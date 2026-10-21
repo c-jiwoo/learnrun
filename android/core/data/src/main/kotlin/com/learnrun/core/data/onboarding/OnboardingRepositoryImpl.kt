@@ -15,6 +15,7 @@ import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.UserProfile
@@ -22,6 +23,7 @@ import com.learnrun.core.domain.onboarding.OnboardingProgress
 import com.learnrun.core.domain.onboarding.OnboardingRepository
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
+import com.learnrun.core.domain.onboarding.ReminderOutcome
 import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
@@ -100,16 +102,28 @@ class OnboardingRepositoryImpl
                     }.also { if (it is DomainResult.Success) unsavedStarts.remove(userId) }
             }
 
-        // 완료 조건(프로필 필수 값) 검사는 US3 T053에서 더한다.
+        /**
+         * 프로필 필수 값을 검사하고 COMPLETED로 바꾼다(T053, data-model 2절). 서버 `PUT /me/onboarding`도 같은 조건으로 막는다.
+         * 알림 단계 결과가 없으면(저장 실패·취소 뒤 완료) SKIPPED로 남긴다.
+         */
         override suspend fun complete(): DomainResult<Unit> =
             databases.write { db, userId ->
-                db.transact {
-                    val stored = db.onboardingProgressDao().get(userId.toString())
-                    val progress = stored?.toDomain() ?: OnboardingProgress.start(userId, clock.now())
-                    progress.advance(OnboardingStep.COMPLETED, clock.now()).map { completed ->
-                        db.onboardingProgressDao().upsert(completed.toEntity(stored))
-                    }
-                }
+                db
+                    .transact {
+                        val profile = db.userProfileDao().get(userId.toString())?.toDomain() ?: UserProfile.initial(userId)
+                        completionViolation(profile)?.let { return@transact it }
+                        val stored = db.onboardingProgressDao().get(userId.toString())
+                        val progress = stored?.toDomain() ?: OnboardingProgress.start(userId, unsavedStarts[userId] ?: clock.now())
+                        progress.advance(OnboardingStep.COMPLETED, clock.now()).map { completed ->
+                            db.onboardingProgressDao().upsert(
+                                completed
+                                    .copy(
+                                        reminderOutcome =
+                                            completed.reminderOutcome ?: ReminderOutcome.SKIPPED,
+                                    ).toEntity(stored),
+                            )
+                        }
+                    }.also { if (it is DomainResult.Success) unsavedStarts.remove(userId) }
             }
 
         private suspend fun ensureStarted(
@@ -216,8 +230,30 @@ class OnboardingRepositoryImpl
             }
         }
 
-        private companion object {
-            const val RESTORE_TIMEOUT_MS = 3_000L
+        companion object {
+            /** contracts/onboarding-api.yaml. 완료에 필요한 프로필 값이 없다. */
+            const val ONBOARDING_INCOMPLETE = "ONBOARDING_INCOMPLETE"
+
+            /** WEIGHT 축은 체중 목표의 달리기 단계 연결 설계 전까지 완료할 수 없다. */
+            const val GOAL_AXIS_UNAVAILABLE = "GOAL_AXIS_UNAVAILABLE"
+
+            private const val RESTORE_TIMEOUT_MS = 3_000L
+            private val RUNNING_AXES = setOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD)
+
+            /** 완료 조건(FR-024, SC-002). 첫 번째로 비어 있는 필드를 돌려준다. */
+            private fun completionViolation(profile: UserProfile): DomainResult.Failure? {
+                val missing =
+                    when {
+                        profile.experience == null -> "experience"
+                        profile.continuousRunAnswerMinutes == null -> "continuousRunAnswerMinutes"
+                        profile.axis == null -> "axis"
+                        profile.axis !in RUNNING_AXES -> return validationFailure(GOAL_AXIS_UNAVAILABLE, "axis")
+                        profile.weeklyFrequency == null -> "weeklyFrequency"
+                        profile.axis == Axis.RECORD && profile.targetDistanceMeters == null -> "targetDistanceMeters"
+                        else -> return null
+                    }
+                return validationFailure(ONBOARDING_INCOMPLETE, missing)
+            }
         }
     }
 
