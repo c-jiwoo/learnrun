@@ -3,6 +3,10 @@
   "schemaVersion": "1.0.0",
   "ruleVersion": "stage-1.0.0",
   "schemaNotes": {
+    "selectionState": "T047 선택 초기 상태. firstStageNumber·currentStage·firstGoal·firstPace로 실제 사다리와 상태를 만든다. 첫 번호가 1이면 FIRST_ASSESSMENT, 그 외에는 저장된 REASSESSMENT 사다리다. 교체 적용 자체는 범위 밖이다.",
+    "selectionOptions": "공개 SelectionPolicy.resolve로 첫 단계 직전부터 현재 다음 단계까지 유지 선택을 해석해 성공한 selectedStageNumber 목록을 비교한다. 현재 번호는 Current, 나머지는 Lower 의도다. 새 RunSelection의 기본값과 현재 목표도 비교한다. 별도 범위 API는 가정하지 않는다.",
+    "resolveSelection": "kind와 선택 필드 lowerStage를 입력한다. lowerStage가 없으면 Current다. Lower 유지 의도에서 kind만 CHALLENGE로 바꿔 현재 다음 목표로 정규화하는지 검사한다. 각 이벤트는 같은 초기 상태를 사용하고 입력 상태·사다리·프로필·선택은 불변이다.",
+    "selectionExpected": "expected.selections는 selectionState 뒤 이벤트와 1:1 대응한다. 목표·페이스·현재/선택/도전 단계·null 필드 또는 오류 코드를 실제 반환값과 비교한다. 기본 선택으로 돌아가면 항상 현재 단계 유지 목표다.",
     "judgementState": "T037 판정 초기 상태. 불변 사다리 입력(firstGoal, firstPace, firstStageNumber), currentStage와 guide의 recognizedRunIds를 준다. 사용자=UUID(0,1), 주=2026-10-19, 시간대=Asia/Seoul, 빈도=3, reachedAt=2026-10-19T00:00:00Z다. 나머지 guide 고정 필드도 테스트에서 비교한다.",
     "applyJudgement": "순서대로 적용하는 판정 이벤트. runId=UUID(0,runId), kind, startStage, targetStage, completed, reportPresent, reportPassed, now를 준다. 선택 필드 startedAt은 출발 시각, ratio와 movingMs는 report 근거다. oldLadder는 UUID(0,88)을 쓴다. 같은 runId는 앞서 저장한 판정을 그대로 재사용하며 report.passed를 다시 계산하지 않는다.",
     "judgementExpected": "expected.decisions는 applyJudgement 이벤트 순서와 1:1로 대응한다. 판정, 반영 후 목표·페이스·reachedAt, guide ID 합집합과 이번주 캐시를 비교한다. stateChanged와 guideChanged는 반환된 변경분이 null이 아닌지 뜻한다. 재적용해도 finalizedAt은 그대로다.",
@@ -2332,6 +2336,2615 @@
             ],
             "stateChanged": true,
             "guideChanged": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-duration-1-to-6",
+      "description": "duration-1-to-6 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 1,
+          "currentStage": 6,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 5
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 5
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 0
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 6
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 7
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "DURATION",
+              "targetDistanceMeters": null,
+              "currentStageNumber": 6,
+              "selectedStageNumber": 6,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 1320000
+              },
+              "paceRange": {
+                "fastSecPerKm": 345,
+                "slowSecPerKm": 375
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 30
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 6,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 1,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 720000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 5,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1200000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "CHALLENGE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 6,
+            "challengeStageNumber": 7,
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-distance-1-to-6",
+      "description": "distance-1-to-6 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 1,
+          "currentStage": 6,
+          "firstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 1800
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 5
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 5
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 0
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 6
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 7
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "DISTANCE",
+              "targetDistanceMeters": null,
+              "currentStageNumber": 6,
+              "selectedStageNumber": 6,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "DISTANCE",
+                "distanceMeters": 3300
+              },
+              "paceRange": {
+                "fastSecPerKm": 345,
+                "slowSecPerKm": 375
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 30
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 6,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3300
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 1,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 1800
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 5,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "CHALLENGE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 6,
+            "challengeStageNumber": 7,
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3600
+            },
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3600
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-record-1-to-6",
+      "description": "record-1-to-6 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 1,
+          "currentStage": 6,
+          "firstGoal": {
+            "axis": "RECORD",
+            "distanceMeters": 5000,
+            "targetTimeMs": 2160000
+          },
+          "firstPace": {
+            "fastSecPerKm": 417,
+            "slowSecPerKm": 447
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 5
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 5
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 0
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 6
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 7
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "RECORD",
+              "targetDistanceMeters": 5000,
+              "currentStageNumber": 6,
+              "selectedStageNumber": 6,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "RECORD",
+                "distanceMeters": 5000,
+                "targetTimeMs": 1860000
+              },
+              "paceRange": {
+                "fastSecPerKm": 357,
+                "slowSecPerKm": 387
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 30
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 6,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1860000
+            },
+            "paceRange": {
+              "fastSecPerKm": 357,
+              "slowSecPerKm": 387
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 1,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 2160000
+            },
+            "paceRange": {
+              "fastSecPerKm": 417,
+              "slowSecPerKm": 447
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 5,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1920000
+            },
+            "paceRange": {
+              "fastSecPerKm": 369,
+              "slowSecPerKm": 399
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "CHALLENGE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 6,
+            "selectedStageNumber": 6,
+            "challengeStageNumber": 7,
+            "challengeGoal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1800000
+            },
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1800000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-duration-31-to-36",
+      "description": "duration-31-to-36 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 31,
+          "currentStage": 36,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 31
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 35
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 35
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 30
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 36
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 37
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              31,
+              32,
+              33,
+              34,
+              35,
+              36
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "DURATION",
+              "targetDistanceMeters": null,
+              "currentStageNumber": 36,
+              "selectedStageNumber": 36,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 1320000
+              },
+              "paceRange": {
+                "fastSecPerKm": 345,
+                "slowSecPerKm": 375
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 60
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 36,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1320000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 31,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 720000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 35,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1200000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "CHALLENGE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 36,
+            "challengeStageNumber": 37,
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1440000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-duration-first-is-current-31",
+      "description": "duration-first-is-current-31 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 31,
+          "currentStage": 31,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 31
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 30
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 31
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 32
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              31
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "DURATION",
+              "targetDistanceMeters": null,
+              "currentStageNumber": 31,
+              "selectedStageNumber": 31,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 720000
+              },
+              "paceRange": {
+                "fastSecPerKm": 345,
+                "slowSecPerKm": 375
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 60
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 31,
+            "selectedStageNumber": 31,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 720000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "CHALLENGE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 31,
+            "selectedStageNumber": 31,
+            "challengeStageNumber": 32,
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 840000
+            },
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 840000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-distance-31-to-36",
+      "description": "distance-31-to-36 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 31,
+          "currentStage": 36,
+          "firstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 1800
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 31
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 35
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 35
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 30
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 36
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 37
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              31,
+              32,
+              33,
+              34,
+              35,
+              36
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "DISTANCE",
+              "targetDistanceMeters": null,
+              "currentStageNumber": 36,
+              "selectedStageNumber": 36,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "DISTANCE",
+                "distanceMeters": 3300
+              },
+              "paceRange": {
+                "fastSecPerKm": 345,
+                "slowSecPerKm": 375
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 60
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 36,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3300
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 31,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 1800
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 35,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "CHALLENGE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 36,
+            "challengeStageNumber": 37,
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3600
+            },
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 3600
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-distance-first-is-current-31",
+      "description": "distance-first-is-current-31 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 31,
+          "currentStage": 31,
+          "firstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 1800
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 31
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 30
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 31
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 32
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              31
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "DISTANCE",
+              "targetDistanceMeters": null,
+              "currentStageNumber": 31,
+              "selectedStageNumber": 31,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "DISTANCE",
+                "distanceMeters": 1800
+              },
+              "paceRange": {
+                "fastSecPerKm": 345,
+                "slowSecPerKm": 375
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 60
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 31,
+            "selectedStageNumber": 31,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 1800
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "CHALLENGE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 31,
+            "selectedStageNumber": 31,
+            "challengeStageNumber": 32,
+            "challengeGoal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 2100
+            },
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 2100
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-record-31-to-36",
+      "description": "record-31-to-36 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 31,
+          "currentStage": 36,
+          "firstGoal": {
+            "axis": "RECORD",
+            "distanceMeters": 5000,
+            "targetTimeMs": 2160000
+          },
+          "firstPace": {
+            "fastSecPerKm": 417,
+            "slowSecPerKm": 447
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 31
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 35
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 35
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 30
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 36
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 37
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              31,
+              32,
+              33,
+              34,
+              35,
+              36
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "RECORD",
+              "targetDistanceMeters": 5000,
+              "currentStageNumber": 36,
+              "selectedStageNumber": 36,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "RECORD",
+                "distanceMeters": 5000,
+                "targetTimeMs": 1860000
+              },
+              "paceRange": {
+                "fastSecPerKm": 357,
+                "slowSecPerKm": 387
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 60
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 36,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1860000
+            },
+            "paceRange": {
+              "fastSecPerKm": 357,
+              "slowSecPerKm": 387
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 31,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 2160000
+            },
+            "paceRange": {
+              "fastSecPerKm": 417,
+              "slowSecPerKm": 447
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 35,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1920000
+            },
+            "paceRange": {
+              "fastSecPerKm": 369,
+              "slowSecPerKm": 399
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "CHALLENGE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 36,
+            "selectedStageNumber": 36,
+            "challengeStageNumber": 37,
+            "challengeGoal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1800000
+            },
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1800000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-record-first-is-current-31",
+      "description": "record-first-is-current-31 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 31,
+          "currentStage": 31,
+          "firstGoal": {
+            "axis": "RECORD",
+            "distanceMeters": 5000,
+            "targetTimeMs": 2160000
+          },
+          "firstPace": {
+            "fastSecPerKm": 417,
+            "slowSecPerKm": 447
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 31
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 30
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 31
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 32
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              31
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "RECORD",
+              "targetDistanceMeters": 5000,
+              "currentStageNumber": 31,
+              "selectedStageNumber": 31,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "RECORD",
+                "distanceMeters": 5000,
+                "targetTimeMs": 2160000
+              },
+              "paceRange": {
+                "fastSecPerKm": 417,
+                "slowSecPerKm": 447
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 60
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 31,
+            "selectedStageNumber": 31,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 2160000
+            },
+            "paceRange": {
+              "fastSecPerKm": 417,
+              "slowSecPerKm": 447
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "CHALLENGE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 31,
+            "selectedStageNumber": 31,
+            "challengeStageNumber": 32,
+            "challengeGoal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 2100000
+            },
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 2100000
+            },
+            "paceRange": {
+              "fastSecPerKm": 405,
+              "slowSecPerKm": 435
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-first-is-current-1",
+      "description": "first-is-current-1 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 1,
+          "currentStage": 1,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 0
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 2
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              1
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "DURATION",
+              "targetDistanceMeters": null,
+              "currentStageNumber": 1,
+              "selectedStageNumber": 1,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 720000
+              },
+              "paceRange": {
+                "fastSecPerKm": 345,
+                "slowSecPerKm": 375
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 30
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 1,
+            "selectedStageNumber": 1,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 720000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "CHALLENGE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 1,
+            "selectedStageNumber": 1,
+            "challengeStageNumber": 2,
+            "challengeGoal": {
+              "axis": "DURATION",
+              "durationMs": 840000
+            },
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 840000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-duration-numeric-cap",
+      "description": "duration-numeric-cap 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 1,
+          "currentStage": 2,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 7140000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 0
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 2
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 3
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              1,
+              2
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "DURATION",
+              "targetDistanceMeters": null,
+              "currentStageNumber": 2,
+              "selectedStageNumber": 2,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 7200000
+              },
+              "paceRange": {
+                "fastSecPerKm": 345,
+                "slowSecPerKm": 375
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 2
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 2,
+            "selectedStageNumber": 2,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 7200000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 2,
+            "selectedStageNumber": 1,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 7140000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "CHALLENGE_UNAVAILABLE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-distance-numeric-cap",
+      "description": "distance-numeric-cap 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 1,
+          "currentStage": 2,
+          "firstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 42000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 0
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 2
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 3
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              1,
+              2
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "DISTANCE",
+              "targetDistanceMeters": null,
+              "currentStageNumber": 2,
+              "selectedStageNumber": 2,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "DISTANCE",
+                "distanceMeters": 42195
+              },
+              "paceRange": {
+                "fastSecPerKm": 345,
+                "slowSecPerKm": 375
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 2
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 2,
+            "selectedStageNumber": 2,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 42195
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 2,
+            "selectedStageNumber": 1,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 42000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "CHALLENGE_UNAVAILABLE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-record-numeric-cap",
+      "description": "record-numeric-cap 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 1,
+          "currentStage": 2,
+          "firstGoal": {
+            "axis": "RECORD",
+            "distanceMeters": 5000,
+            "targetTimeMs": 61000
+          },
+          "firstPace": {
+            "fastSecPerKm": 1,
+            "slowSecPerKm": 31
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 0
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 2
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 3
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              1,
+              2
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "RECORD",
+              "targetDistanceMeters": 5000,
+              "currentStageNumber": 2,
+              "selectedStageNumber": 2,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "RECORD",
+                "distanceMeters": 5000,
+                "targetTimeMs": 1000
+              },
+              "paceRange": {
+                "fastSecPerKm": 1,
+                "slowSecPerKm": 15.2
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 2
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 2,
+            "selectedStageNumber": 2,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 1000
+            },
+            "paceRange": {
+              "fastSecPerKm": 1,
+              "slowSecPerKm": 15.2
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 2,
+            "selectedStageNumber": 1,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 61000
+            },
+            "paceRange": {
+              "fastSecPerKm": 1,
+              "slowSecPerKm": 31
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "CHALLENGE_UNAVAILABLE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-duration-thirtieth-continuation",
+      "description": "duration-thirtieth-continuation 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 31,
+          "currentStage": 60,
+          "firstGoal": {
+            "axis": "DURATION",
+            "durationMs": 720000
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 31
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 59
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 59
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 30
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 60
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 61
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "DURATION",
+              "targetDistanceMeters": null,
+              "currentStageNumber": 60,
+              "selectedStageNumber": 60,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "DURATION",
+                "durationMs": 4200000
+              },
+              "paceRange": {
+                "fastSecPerKm": 345,
+                "slowSecPerKm": 375
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 60
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 60,
+            "selectedStageNumber": 60,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 4200000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 60,
+            "selectedStageNumber": 31,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 720000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DURATION",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 60,
+            "selectedStageNumber": 59,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 4080000
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "CHALLENGE_UNAVAILABLE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-distance-thirtieth",
+      "description": "distance-thirtieth 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 1,
+          "currentStage": 30,
+          "firstGoal": {
+            "axis": "DISTANCE",
+            "distanceMeters": 1800
+          },
+          "firstPace": {
+            "fastSecPerKm": 345,
+            "slowSecPerKm": 375
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 29
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 29
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 0
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 30
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 31
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "DISTANCE",
+              "targetDistanceMeters": null,
+              "currentStageNumber": 30,
+              "selectedStageNumber": 30,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "DISTANCE",
+                "distanceMeters": 10500
+              },
+              "paceRange": {
+                "fastSecPerKm": 345,
+                "slowSecPerKm": 375
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 30
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 30,
+            "selectedStageNumber": 30,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10500
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 30,
+            "selectedStageNumber": 1,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 1800
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "DISTANCE",
+            "targetDistanceMeters": null,
+            "currentStageNumber": 30,
+            "selectedStageNumber": 29,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "DISTANCE",
+              "distanceMeters": 10200
+            },
+            "paceRange": {
+              "fastSecPerKm": 345,
+              "slowSecPerKm": 375
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "CHALLENGE_UNAVAILABLE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "selection-lower-record-thirtieth",
+      "description": "record-thirtieth 선택 범위·Current 기본값·불변 목표와 페이스·도전 전환·오류 경계를 고정한다.",
+      "fr": [
+        "FR-004",
+        "FR-009",
+        "FR-028",
+        "FR-029",
+        "FR-030",
+        "FR-010"
+      ],
+      "inputEvents": [
+        {
+          "type": "selectionState",
+          "firstStageNumber": 1,
+          "currentStage": 30,
+          "firstGoal": {
+            "axis": "RECORD",
+            "distanceMeters": 5000,
+            "targetTimeMs": 2160000
+          },
+          "firstPace": {
+            "fastSecPerKm": 417,
+            "slowSecPerKm": 447
+          }
+        },
+        {
+          "type": "selectionOptions"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE"
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 1
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 29
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "CHALLENGE",
+          "lowerStage": 29
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 0
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 30
+        },
+        {
+          "type": "resolveSelection",
+          "kind": "MAINTENANCE",
+          "lowerStage": 31
+        }
+      ],
+      "expected": {
+        "selections": [
+          {
+            "selectableStages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ],
+            "defaultStage": "Current",
+            "defaultTarget": {
+              "kind": "MAINTENANCE",
+              "axis": "RECORD",
+              "targetDistanceMeters": 5000,
+              "currentStageNumber": 30,
+              "selectedStageNumber": 30,
+              "challengeStageNumber": null,
+              "challengeGoal": null,
+              "goal": {
+                "axis": "RECORD",
+                "distanceMeters": 5000,
+                "targetTimeMs": 420000
+              },
+              "paceRange": {
+                "fastSecPerKm": 69,
+                "slowSecPerKm": 99
+              },
+              "intervalStyle": null
+            },
+            "maxStageNumber": 30
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 30,
+            "selectedStageNumber": 30,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 420000
+            },
+            "paceRange": {
+              "fastSecPerKm": 69,
+              "slowSecPerKm": 99
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 30,
+            "selectedStageNumber": 1,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 2160000
+            },
+            "paceRange": {
+              "fastSecPerKm": 417,
+              "slowSecPerKm": 447
+            },
+            "intervalStyle": null
+          },
+          {
+            "kind": "MAINTENANCE",
+            "axis": "RECORD",
+            "targetDistanceMeters": 5000,
+            "currentStageNumber": 30,
+            "selectedStageNumber": 29,
+            "challengeStageNumber": null,
+            "challengeGoal": null,
+            "goal": {
+              "axis": "RECORD",
+              "distanceMeters": 5000,
+              "targetTimeMs": 480000
+            },
+            "paceRange": {
+              "fastSecPerKm": 81,
+              "slowSecPerKm": 111
+            },
+            "intervalStyle": null
+          },
+          {
+            "error": "CHALLENGE_UNAVAILABLE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
+          },
+          {
+            "error": "SELECTION_STALE"
           }
         ]
       }
