@@ -146,7 +146,7 @@ Epic: S15P31E104-136
 - [ ] T036 006 달리기 화면 `policyView` slot에 `IntervalRunPanel`, 009 결과 화면 인터벌 자리에 `IntervalResultSection` 연결, 009 그래프 띠가 `intervals` 시작·끝과 일치하는지 확인 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T037 013 심박 보충 완료 이벤트를 `IntervalHeartRateRecalculator`에 fake 대신 연결. 008 신호는 006 엔진이 `onExternalSignal`로 넘기므로 007이 따로 구독하지 않는다 (android/feature/interval/src/main/kotlin/com/learnrun/feature/interval/di/IntervalModule.kt)
 - [x] T038 001 계약 1.1.0 반영 확인: `intervalSummary`·`IntervalAdjustment`·`Interval.excludedReason` 코드가 Room ↔ OpenAPI 매핑에서 그대로 오가는지 계약 테스트 (android/feature/interval/src/test/kotlin/com/learnrun/feature/interval/IntervalOutputContractTest.kt)
-- [x] T039 [P] 통합 테스트: 실제 006 엔진 + 008 fake `SharedFlow<FatigueSignal>`으로 같은 tick의 전환·008·페이스 요청이 전환 → 008 → 페이스 순서로 재생되고 재생 중 페이스 안내가 끊김, 완료한 인터벌을 004가 기록 유지 1회로 인정하고 현재 단계는 그대로. feature 모듈끼리 의존하지 않도록 `app` 모듈에 둔다 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalEngineIntegrationTest.kt)
+- [ ] T039 [P] 통합 테스트: 실제 006 엔진 + 008 fake `SharedFlow<FatigueSignal>`으로 같은 tick의 전환·008·페이스 요청이 전환 → 008 → 페이스 순서로 재생되고 재생 중 페이스 안내가 끊김, 완료한 인터벌을 004가 기록 유지 1회로 인정하고 현재 단계는 그대로. feature 모듈끼리 의존하지 않도록 `app` 모듈에 둔다 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalEngineIntegrationTest.kt)
 - [ ] T040 에뮬레이터 검증: GPX 재생으로 26분 인터벌 전체를 화면 끈 상태로 실행, 전환 안내 14회 이상이 `voiceLogs`에 남음, 앱 강제 종료 후 이어 가면 같은 구간·남은 시간에서 재개되고 공백은 `APP_GAP` 제외 (android/app/src/androidTest/kotlin/com/learnrun/app/interval/IntervalEmulatorRunTest.kt)
 - [ ] T041 실기기 전환 시각 측정: Galaxy·이어폰·음악 재생 상태로 인터벌 5회 녹음, `intervals.startedAt`과 녹음상 발화 시작 차이 ±2초 안 비율 95% 이상 확인. 못 넘으면 고정 전환 문구 미리 합성 방식으로 다시 측정 (specs/007-interval-running/field-test-results.md)
 - [ ] T042 [P] 실기기 워치 끊김: 휴대폰+워치로 달리다 워치 연결을 3분 끊었다 다시 연결, 페이스 판정 계속·끊긴 구간 심박이 013 보충 뒤 채워지는지 확인 (specs/007-interval-running/field-test-results.md)
@@ -178,6 +178,12 @@ Epic: S15P31E104-136
 - 006 머지 뒤 진행: T009, T013~T016, T020, T021, T024, US4 전체(T030~T034), Polish 전체(T035~T043)
 - `SegmentJudge`(T022)는 006 `RunSample` 대신 007 domain 타입 `PaceSecond`(초별 시각·페이스) 목록을 받는다. `RunSample` → `PaceSecond` 변환은 T024 `finalize`에서 한다.
 - 일부 task만 끝난 phase(U1·U2)는 끝난 task까지 MR로 머지하고, Jira 이슈는 In Progress로 둔다. 남은 task는 006 머지 뒤 같은 브랜치 이름·Jira 키로 MR을 하나 더 올린다.
+
+### Polish 남은 확인 (2026-10-21)
+
+- T036: 006 달리기 화면 slot 연결은 끝났다(`app` `RunPolicySlot`). 남은 것은 두 가지다. 009 결과 화면에 `IntervalResultSection`을 연결하는 일(009 머지 뒤)과, 계약대로 패널이 006 `RunScreen`의 큰 숫자 영역을 대신하게 하는 일이다. 지금은 큰 숫자 아래에 그려지고, 이 배치는 006 화면 쪽에서 고친다.
+- T039: 테스트는 기기 없이 돌아서 `android/app/src/test/kotlin/com/learnrun/app/interval/IntervalEngineIntegrationTest.kt`(JVM)에 두었다. 같은 tick 순서, 재생 중 끊김, 완료·조정 저장, 일시정지 구간 판정은 확인했다. 004 "기록 유지 1회 인정"은 004 판정이 구현된 뒤 같은 테스트에 단언을 더하고 체크한다.
+- T038: Room ↔ OpenAPI 매핑이 `core:data`에 있어서 테스트를 `android/core/data/src/test/kotlin/com/learnrun/core/data/interval/IntervalOutputContractTest.kt`에 두었다.
 
 ### 다른 spec 연동
 

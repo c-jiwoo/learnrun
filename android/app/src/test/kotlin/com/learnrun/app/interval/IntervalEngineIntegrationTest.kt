@@ -17,12 +17,10 @@ import com.learnrun.core.domain.model.run.IntervalAdjustmentReason
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
-import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
-import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceSource
@@ -207,9 +205,8 @@ class IntervalEngineIntegrationTest {
             assertEquals(requireNotNull(plain.inRangeTimeRatio), pausedRatio, 1e-9)
             assertTrue(pausedRatio >= MIN_STEADY_RATIO, "범위 안 페이스로 달렸는데 비율이 $pausedRatio 다")
 
-            // 004: 인터벌 자체 통과는 승급 조건이 아니다. 판정을 반영해도 스테이지 상태(현재 단계)는 바뀌지 않는다.
-            val decision = StageRuleEngineImpl().applyJudgement(stageState(), record)
-            assertNull(decision.stageState)
+            // 004 "기록 유지 1회 인정"은 004 판정(applyJudgement·CompletionRule)이 구현된 뒤 여기서 단언한다(T039 남은 확인).
+            // 지금은 004가 읽을 값(tracking.completed, kind INTERVAL)이 남는지까지만 본다.
         }
 
     @Test
@@ -276,23 +273,6 @@ class IntervalEngineIntegrationTest {
         seconds: Int,
         paceSecPerKm: Double,
     ) = TrackReplaySource.Leg(seconds, 1_000.0 / paceSecPerKm, 0.0)
-
-    private fun stageState(): StageState =
-        StageState(
-            userId = Id(UUID.fromString("00000000-0007-4039-8000-000000000001")),
-            currentStageNumber = IntervalSamples.STAGE_NUMBER,
-            reachedAt = TrackReplaySource.DEFAULT_START.minus(Duration.ofDays(7)),
-            axis = Axis.DURATION,
-            maintenanceGoal = GOAL,
-            challengeGoal = Goal(Axis.DURATION, durationMs = 30 * 60_000L),
-            targetPace = IntervalSamples.STAGE_PACE,
-            ladderId = TrackingStarts.LADDER_ID,
-            firstStageNumber = 1,
-            firstStageGoal = Goal(Axis.DURATION, durationMs = 15 * 60_000L),
-            assessmentId = Id(UUID.fromString("00000000-0007-4039-8000-000000000002")),
-            weeklyCompletedRuns = 0,
-            belongingWeek = LocalDate.of(2026, 10, 19),
-        )
 
     // ---------- 엔진·큐 묶음 ----------
 
