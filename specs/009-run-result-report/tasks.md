@@ -51,16 +51,16 @@ Epic: S15P31E104-180
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다.
 
-- [ ] T006 [P] 종료 GAP 확정 테스트 작성: DEM 고도가 있으면 006 `GapCalculator`로 1km `gapSplits`·점 사이 GAP 거리를 다시 만들고 `gapSource=DEM`, DEM이 없고 006 `gapSplits`가 있으면 그대로 두고 기기 고도 GAP 거리로 `DEVICE`, 둘 다 없으면 `NONE`·null. 009 안에 별도 GAP 식이 없는지 확인 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/gap/FinalGapResolverTest.kt`)
-- [ ] T007 [P] 이동 시간 1분 창 테스트 작성: 자동·수동 일시정지와 `segments`의 `STOPPED_EXCLUDED`를 빼고 시계를 멈춤, `SIGNAL_LOST`·`APP_GAP`에서 창을 끊음, `HEADWIND`는 계산에 영향 없음, 점 사이 GAP 거리가 null이면 원 거리, 마지막 창은 실제 길이, 위치를 잃은 창은 뺌 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/MinutePaceSeriesTest.kt`)
+- [x] T006 [P] 종료 GAP 확정 테스트 작성: DEM 고도가 있으면 006 `GapCalculator`로 1km `gapSplits`·점 사이 GAP 거리를 다시 만들고 `gapSource=DEM`, DEM이 없고 006 `gapSplits`가 있으면 그대로 두고 기기 고도 GAP 거리로 `DEVICE`, 둘 다 없으면 `NONE`·null. 009 안에 별도 GAP 식이 없는지 확인 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/gap/FinalGapResolverTest.kt`)
+- [x] T007 [P] 이동 시간 1분 창 테스트 작성: 자동·수동 일시정지와 `segments`의 `STOPPED_EXCLUDED`를 빼고 시계를 멈춤, `SIGNAL_LOST`·`APP_GAP`에서 창을 끊음, `HEADWIND`는 계산에 영향 없음, 점 사이 GAP 거리가 null이면 원 거리, 마지막 창은 실제 길이, 위치를 잃은 창은 뺌 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/MinutePaceSeriesTest.kt`)
 - [ ] T008 `ReportRuleSet` 구현과 JSON 생성 결과 연결 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ReportRuleSet.kt`)
-- [ ] T009 [P] `FinalGapResolver.resolve(run, elevation)` 구현. GAP 계산은 006 `GapCalculator`만 부른다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/gap/FinalGapResolver.kt`)
-- [ ] T010 [P] `MinutePaceSeries.build(route, pauses, segments, gapDistances?)` 구현. 008과 같이 쓰는 공개 함수 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/MinutePaceSeries.kt`)
-- [ ] T011 [P] `ReportResult`, `ReportDetail`, `Improvement`, `JudgementSkippedReason`, `GapSource`(`DEM`/`DEVICE`/`NONE`), `FinalGap`, `ElevationProfile`, `ElevationPoint` 타입 정의(data-model 1·2절) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ReportModels.kt`)
-- [ ] T012 [P] `ElevationRepository` port 작성. 결과는 따로 캐시하지 않고 001 1.1.0 `Report.elevationProfile`로 저장한다 (`android/core/data/src/main/kotlin/com/learnrun/core/data/elevation/ElevationRepository.kt`)
-- [ ] T013 [P] 기기 보조값 `run_report_details` Room entity·DAO와 `ReportDetailRepository` 작성, 001 Room DB에 등록하고 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/`)
-- [ ] T014 [P] 고정 고도·`Unavailable`·지연을 고를 수 있는 `FakeElevationRepository` 작성 (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/report/FakeElevationRepository.kt`)
-- [ ] T015 [P] 손계산 표본 `G01`~`G10` 골격과 seed `9009`, clock `2026-10-20T06:00:00Z`, 목표 범위 `fast=360, slow=420` 기본값 작성 (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/report/ReportGoldenSamples.kt`)
+- [x] T009 [P] `FinalGapResolver.resolve(run, elevation)` 구현. GAP 계산은 006 `GapCalculator`만 부른다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/gap/FinalGapResolver.kt`)
+- [x] T010 [P] `MinutePaceSeries.build(route, pauses, segments, gapDistances?)` 구현. 008과 같이 쓰는 공개 함수 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/MinutePaceSeries.kt`)
+- [x] T011 [P] `ReportResult`, `ReportDetail`, `Improvement`, `JudgementSkippedReason`, `GapSource`(`DEM`/`DEVICE`/`NONE`), `FinalGap`, `ElevationProfile`, `ElevationPoint` 타입 정의(data-model 1·2절) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ReportModels.kt`)
+- [x] T012 [P] `ElevationRepository` port 작성. 결과는 따로 캐시하지 않고 001 1.1.0 `Report.elevationProfile`로 저장한다 (`android/core/data/src/main/kotlin/com/learnrun/core/data/elevation/ElevationRepository.kt`)
+- [x] T013 [P] 기기 보조값 `run_report_details` Room entity·DAO와 `ReportDetailRepository` 작성, 001 Room DB에 등록하고 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/`)
+- [x] T014 [P] 고정 고도·`Unavailable`·지연을 고를 수 있는 `FakeElevationRepository` 작성 (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/report/FakeElevationRepository.kt`)
+- [x] T015 [P] 손계산 표본 `G01`~`G10` 골격과 seed `9009`, clock `2026-10-20T06:00:00Z`, 목표 범위 `fast=360, slow=420` 기본값 작성 (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/report/ReportGoldenSamples.kt`)
 - [ ] T016 `feature/report` Hilt 모듈 골격과 결과 화면 route `report/{runId}?entry=FINISH|RECORDS|NOTIFICATION` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/di/ReportModule.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt`)
 
 **Checkpoint**: 샘플 기록으로 GAP 1분 페이스를 만들 수 있고(008도 쓸 수 있음), 종료 GAP 확정 함수와 009 기기 보조값 저장소가 생긴다.
