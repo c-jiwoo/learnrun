@@ -202,7 +202,7 @@ Epic: S15P31E104-180
 ### Implementation for User Story 5
 
 - [ ] T070 [P] [US5] `record_cards` Room entity·DAO와 `RecordCardRepository` 작성, 기록당 `AUTO`·`PHOTO` 각 1개(새로 만들면 교체), 001 Room DB 등록과 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/RecordCardEntity.kt`)
-- [ ] T071 [P] [US5] 카드 내용 builder 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/card/CardContentBuilder.kt`)
+- [x] T071 [P] [US5] 카드 내용 builder 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/card/CardContentBuilder.kt`)
 - [ ] T072 [US5] 카드 렌더러 구현: 미리보기 composable을 `rememberGraphicsLayer()`로 기록해 1080×1350 PNG 저장(사진은 Bitmap으로 다시 그려 EXIF 제거), 자동 카드는 디자인 시스템 배경 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/CardRenderer.kt`)
 - [ ] T073 [US5] 카드 화면 구현: `PickVisualMedia(ImageOnly)` 사진 선택·취소 처리, 011 `DistanceMilestoneRepository.phrasesFor` 비교 문구 켜기·끄기, 미리보기 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/RecordCardScreen.kt`)
 - [ ] T074 [US5] 공유 실행 구현: `FileProvider` URI로 `ACTION_SEND` + `Intent.createChooser`, `sharedAt` 갱신, manifest에 `FileProvider` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/ShareLauncher.kt`)
