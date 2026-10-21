@@ -33,7 +33,7 @@
 **Purpose**: 009 모듈·패키지와 판정 기준 원본을 만든다. 저장소 전체 초기화는 001 Setup에서 끝났다고 본다.
 
 - [x] T001 `android/feature/report` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `android/feature/report/build.gradle.kts`에 `core:domain`·`core:data`·`core:designsystem`·Navigation Compose·Activity(`PickVisualMedia`) 의존성을 001 version catalog로 추가
-- [ ] T002 [P] Macrobenchmark용 `android/benchmark` 모듈을 만들고 `android/settings.gradle.kts`에 등록, release 대상 앱 설정 (`android/benchmark/build.gradle.kts`)
+- [x] T002 [P] Macrobenchmark용 `android/benchmark` 모듈을 만들고 `android/settings.gradle.kts`에 등록, release 대상 앱 설정 (`android/benchmark/build.gradle.kts`)
 - [ ] T003 [P] 서버 `elevation`·`run/report` 패키지를 만들고 `server/build.gradle.kts`에 `mil.nga:tiff` 의존성 추가
 - [ ] T004 [P] research 13절 초안 값 전부와 `version: "report-1.0.0"`을 담은 `shared/rules/report-rules.json` 작성
 - [ ] T005 `report-rules.json` 스키마 검사와 `ReportRuleSet` Kotlin 객체 생성 Gradle task를 `android/core/domain/build.gradle.kts`에 추가하고 검사 실패 시 빌드를 멈추게 설정
