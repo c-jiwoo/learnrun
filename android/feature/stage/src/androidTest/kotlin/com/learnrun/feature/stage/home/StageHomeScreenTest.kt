@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -220,6 +221,48 @@ class StageHomeScreenTest {
     }
 
     @Test
+    fun pendingJudgementAppearsUntilLastPendingRunIsFinalizedAndStillAllowsStarting() {
+        val plan = mutableStateOf(readyPlan())
+        val pendingIds = listOf(Id(UUID(0, 2)), Id(UUID(0, 3)))
+        var starts = 0
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                StageHomeScreen(plan.value, lockedContent = {}, onStartRun = { starts++ })
+            }
+        }
+        composeRule.onNodeWithText("판정 중").assertDoesNotExist()
+
+        composeRule.runOnIdle { plan.value = plan.value.copy(judgementPendingRunIds = pendingIds) }
+
+        composeRule.onNodeWithTag("stage_judgement_pending").assertIsDisplayed().assertTextContains("판정 중")
+        composeRule.onAllNodesWithText("판정 중").assertCountEquals(1)
+        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
+        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("0/3", substring = true)
+        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20분")
+        composeRule
+            .onNodeWithTag("stage_start_run")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, starts)
+            plan.value = plan.value.copy(judgementPendingRunIds = pendingIds.takeLast(1))
+        }
+        composeRule.onNodeWithTag("stage_judgement_pending").performScrollTo().assertIsDisplayed()
+
+        composeRule.runOnIdle { plan.value = plan.value.copy(judgementPendingRunIds = emptyList()) }
+
+        composeRule.onNodeWithText("판정 중").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_judgement_pending").assertDoesNotExist()
+        composeRule
+            .onNodeWithTag("stage_start_run")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+        composeRule.runOnIdle { assertEquals(2, starts) }
+    }
+
+    @Test
     fun needsOnboardingShowsOnlySuppliedLockedContent() {
         assertLocked(StageReadiness.NEEDS_ONBOARDING)
     }
@@ -238,7 +281,7 @@ class StageHomeScreenTest {
         var starts = 0
         val lockedText = "주입한 잠금 내용: ${readiness.name}"
         show(
-            plan = TodayRunPlan(version = 1L, readiness = readiness),
+            plan = TodayRunPlan(version = 1L, readiness = readiness, judgementPendingRunIds = listOf(Id(UUID(0, 2)))),
             lockedContent = { Text(lockedText) },
             onStartRun = { starts++ },
         )
@@ -253,6 +296,7 @@ class StageHomeScreenTest {
             "stage_next_kind",
             "stage_next_goal",
             "stage_start_run",
+            "stage_judgement_pending",
         ).forEach { composeRule.onNodeWithTag(it, useUnmergedTree = true).assertDoesNotExist() }
         listOf("이어 달리는 시간", "기록 유지", "기록 도전", "달리기 시작", "측정 시작", "0/3").forEach {
             composeRule.onAllNodesWithText(it, substring = true, useUnmergedTree = true).assertCountEquals(0)

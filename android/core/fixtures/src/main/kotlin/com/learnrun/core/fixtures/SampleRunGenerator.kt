@@ -58,6 +58,11 @@ object SampleRunGenerator {
             SampleScenario.CONSENT_VERSION_CHANGED -> SyncConsentScenarios.consentVersionChanged(factory)
             SampleScenario.RECONSENTED -> SyncConsentScenarios.reconsented(factory)
             SampleScenario.STAGE_WEEK_3X_FRESH -> StageSampleScenarios.week3xFresh(factory)
+            SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS -> StageSampleScenarios.secondRunChallengePass(factory)
+            SampleScenario.STAGE_RECORD_PENDING -> StageSampleScenarios.recordPending(factory)
+            SampleScenario.STAGE_LATE_OLD_LADDER_PASS -> StageSampleScenarios.lateOldLadderPass(factory)
+            SampleScenario.STAGE_MAX_DURATION -> StageSampleScenarios.maxDuration(factory)
+            SampleScenario.STAGE_MAX_LADDER -> StageSampleScenarios.maxLadder(factory)
         }
     }
 

@@ -39,10 +39,12 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -94,9 +96,19 @@ class ObserveTodayRunPlan
                             }
                         }.catch { cause ->
                             currentCoroutineContext().ensureActive()
-                            // 계정 전환으로 닫힌 이전 DB의 오류만 버린다. 현재 계정의 오류는 화면 경계가 재시도한다.
+                            // provider는 DB를 닫은 뒤 current를 바꾼다. 게시 전 닫힌 DB 오류도 이전 관찰에서만 버린다.
+                            // 열린 현재 DB의 오류는 화면 경계가 재시도하고, 취소는 그대로 전파한다.
                             if (cause is CancellationException || cause !is IllegalStateException ||
-                                db.isOpen || databases.current.value?.database === db
+                                db.isOpen
+                            ) {
+                                throw cause
+                            }
+                            // close와 새 계정 게시 사이만 기다린다. 새 DB 생성 실패로 current가 남으면
+                            // 원래 오류를 화면의 재시도 경계로 돌려보낸다.
+                            if (withTimeoutOrNull(CLOSED_DATABASE_WAIT_MS) {
+                                    databases.current.first { it?.database !== db }
+                                    true
+                                } != true
                             ) {
                                 throw cause
                             }
@@ -205,6 +217,10 @@ class ObserveTodayRunPlan
         }
 
         private fun locked(readiness: StageReadiness) = TodayRunPlan(version = 0, readiness = readiness)
+
+        internal companion object {
+            const val CLOSED_DATABASE_WAIT_MS = 2_000L
+        }
     }
 
 private fun UserProfile.hasStageInputs(year: Int): Boolean =

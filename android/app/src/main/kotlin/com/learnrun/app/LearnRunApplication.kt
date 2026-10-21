@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
+import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -29,11 +30,15 @@ class LearnRunApplication :
     @Inject
     lateinit var pendingProposalRefresher: PendingProposalRefresher
 
+    @Inject
+    lateinit var judgementApplier: JudgementApplier
+
     override fun onCreate() {
         super.onCreate()
         activityTracker.install(this)
         connectivitySyncTrigger.install()
         pendingProposalRefresher.install()
+        judgementApplier.install()
     }
 
     override val workManagerConfiguration: Configuration

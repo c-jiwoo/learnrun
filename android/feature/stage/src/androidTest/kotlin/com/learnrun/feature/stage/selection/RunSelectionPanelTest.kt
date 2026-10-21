@@ -13,11 +13,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.LadderBasis
+import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -28,7 +32,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
@@ -94,6 +100,43 @@ class RunSelectionPanelTest {
     }
 
     @Test
+    fun pendingJudgementAllowsSwitchingBetweenMaintenanceAndChallenge() {
+        val plan = readyPlan(Axis.RECORD).copy(judgementPendingRunIds = listOf(Id(UUID(0, 2))))
+        val selection = mutableStateOf(RunSelection(RunSlotKind.MAINTENANCE))
+        val changes = mutableListOf<RunSelection>()
+        composeRule.setContent {
+            LearnRunTheme {
+                RunSelectionPanel(
+                    plan,
+                    selection.value,
+                    onSelectionChange = {
+                        changes.add(it)
+                        selection.value = it
+                    },
+                    onReassess = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsEnabled().assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 32분")
+
+        composeRule.onNodeWithTag("stage_selection_challenge").assertIsEnabled().performClick()
+
+        composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 6단계")
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 31분 20초")
+
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsEnabled().performClick()
+
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("5km · 32분")
+        composeRule.runOnIdle {
+            assertEquals(listOf(RunSelection(RunSlotKind.CHALLENGE), RunSelection(RunSlotKind.MAINTENANCE)), changes)
+            assertEquals(listOf(Id(UUID(0, 2))), plan.judgementPendingRunIds)
+        }
+    }
+
+    @Test
     fun unsupportedLowerSelectionHasNoGoalAndChallengeCallbackNormalizesToCurrent() {
         val changes = mutableListOf<RunSelection>()
         show(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4)), onSelectionChange = changes::add)
@@ -150,7 +193,7 @@ class RunSelectionPanelTest {
         val changes = mutableListOf<RunSelection>()
         show(
             RunSelection(RunSlotKind.CHALLENGE),
-            readyPlan().copy(challenge = ChallengeAvailability.MaxStageReached),
+            maximumPlan(),
             changes::add,
             onReassess = { reassessments++ },
         )
@@ -168,10 +211,26 @@ class RunSelectionPanelTest {
 
     @Test
     fun maximumStageStillDisplaysSelectedMaintenanceGoal() {
-        show(RunSelection(RunSlotKind.MAINTENANCE), readyPlan().copy(challenge = ChallengeAvailability.MaxStageReached))
+        show(RunSelection(RunSlotKind.MAINTENANCE), maximumPlan(firstStage = 1, firstDurationMs = 7_140_000))
 
-        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
-        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsEnabled().assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("2단계", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("120분")
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_locked").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_reassess").assertIsDisplayed()
+    }
+
+    @Test
+    fun thirtiethStepOfContinuationLadderKeepsItsActualNumberAndMaintenanceGoal() {
+        show(RunSelection(RunSlotKind.MAINTENANCE), maximumPlan())
+
+        composeRule.onNodeWithTag("stage_selection_maintenance").assertIsEnabled().assertIsSelected()
+        composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("60단계", substring = true)
+        composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("70분")
+        composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_invalid").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_selection_locked").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_reassess").assertIsDisplayed()
     }
 
@@ -212,6 +271,45 @@ class RunSelectionPanelTest {
                 RunSelectionPanel(plan, selection, onSelectionChange, onReassess)
             }
         }
+    }
+
+    private fun maximumPlan(
+        firstStage: Int = 31,
+        firstDurationMs: Long = 720_000,
+    ): TodayRunPlan {
+        val calculator = LadderCalculator()
+        val ladder =
+            calculator.create(
+                source = if (firstStage == 1) LadderSource.FIRST_ASSESSMENT else LadderSource.REASSESSMENT,
+                axis = Axis.DURATION,
+                targetDistanceMeters = null,
+                firstGoal = Goal(Axis.DURATION, durationMs = firstDurationMs),
+                firstPace = PaceRange(345.0, 375.0),
+                firstStageNumber = firstStage,
+                basis = LadderBasis(Id(UUID(0, 1)), ladderReservationId = Id(UUID(0, 2)), basisMeasurementId = Id(UUID(0, 3))),
+                clock =
+                    object : Clock {
+                        override fun now(): Instant = Instant.parse("2026-10-19T00:00:00Z")
+
+                        override fun zoneId(): ZoneId = ZoneId.of("Asia/Seoul")
+                    },
+            )
+        val top = calculator.stepAt(ladder, ladder.maxStageNumber)!!
+        val plan = readyPlan()
+        return plan.copy(
+            currentStageNumber = top.stageNumber,
+            ladderId = ladder.id,
+            selectableStages = firstStage..top.stageNumber,
+            maintenance =
+                plan.maintenance!!.copy(
+                    ladderId = ladder.id,
+                    currentStageNumber = top.stageNumber,
+                    selectedStageNumber = top.stageNumber,
+                    goal = top.maintenanceGoal,
+                    paceRange = top.paceRange,
+                ),
+            challenge = ChallengeAvailability.MaxStageReached,
+        )
     }
 
     private fun readyPlan(axis: Axis = Axis.DURATION): TodayRunPlan {

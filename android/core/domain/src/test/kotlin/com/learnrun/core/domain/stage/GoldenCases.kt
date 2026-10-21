@@ -54,8 +54,14 @@ internal object GoldenCases {
                         }
                     }
 
+                    is GoldenInputEvent.JudgementState -> {
+                        require(events.size > 1 && events.drop(1).all { it is GoldenInputEvent.ApplyJudgement }) {
+                            "$id: 판정 초기 상태 뒤에는 applyJudgement가 필요하다"
+                        }
+                    }
+
                     else -> {
-                        error("$id: 첫 이벤트는 createLadder 또는 planWeek여야 한다")
+                        error("$id: 첫 이벤트는 createLadder, planWeek 또는 judgementState여야 한다")
                     }
                 }
                 val expected = entry.required("expected").jsonObject
@@ -72,6 +78,11 @@ internal object GoldenCases {
                     }
                     require(expected.required("nextRuns").jsonArray.size == events.count { it is GoldenInputEvent.NextRun }) {
                         "$id: nextRun 이벤트와 expected.nextRuns 개수가 다르다"
+                    }
+                }
+                if (events.first() is GoldenInputEvent.JudgementState) {
+                    require(expected.required("decisions").jsonArray.size == events.size - 1) {
+                        "$id: applyJudgement 이벤트와 expected.decisions 개수가 다르다"
                     }
                 }
                 GoldenCase(id, entry.string("description"), fr, events, expected)
@@ -148,12 +159,20 @@ internal object GoldenCases {
                 GoldenInputEvent.NextRun(event.required("completedRuns").jsonPrimitive.int)
             }
 
+            "judgementState" -> {
+                GoldenInputEvent.JudgementState(event)
+            }
+
+            "applyJudgement" -> {
+                GoldenInputEvent.ApplyJudgement(event)
+            }
+
             else -> {
                 error("지원하지 않는 golden 이벤트: $type")
             }
         }
 
-    private fun parseGoal(goal: JsonObject): Goal =
+    internal fun parseGoal(goal: JsonObject): Goal =
         Goal(
             axis = Axis.valueOf(goal.string("axis")),
             durationMs = goal["durationMs"]?.nullablePrimitive()?.long,
@@ -163,7 +182,7 @@ internal object GoldenCases {
             periodWeeks = goal["periodWeeks"]?.nullablePrimitive()?.int,
         )
 
-    private fun parsePace(pace: JsonObject): PaceRange =
+    internal fun parsePace(pace: JsonObject): PaceRange =
         PaceRange(
             fastSecPerKm = pace.required("fastSecPerKm").jsonPrimitive.double,
             slowSecPerKm = pace.required("slowSecPerKm").jsonPrimitive.double,
@@ -205,6 +224,15 @@ internal sealed interface GoldenInputEvent {
 
     data class NextRun(
         val completedRuns: Int,
+    ) : GoldenInputEvent
+
+    // 판정 이벤트의 RunRecord 조립은 JudgementRuleTest에 둔다. 기존 로더는 T041 API에 의존하지 않는다.
+    data class JudgementState(
+        val input: JsonObject,
+    ) : GoldenInputEvent
+
+    data class ApplyJudgement(
+        val input: JsonObject,
     ) : GoldenInputEvent
 }
 

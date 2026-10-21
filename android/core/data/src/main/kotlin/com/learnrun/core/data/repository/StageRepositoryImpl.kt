@@ -1,12 +1,14 @@
 package com.learnrun.core.data.repository
 
 import com.learnrun.core.data.db.UserDatabaseProvider
-import com.learnrun.core.data.db.mapper.toAggregate
+import com.learnrun.core.data.db.entity.run.JudgementColumns
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.data.stage.recomputeJudgement
 import com.learnrun.core.data.stage.room.StageRuleCursorEntity
 import com.learnrun.core.data.stage.room.toEntity
+import com.learnrun.core.data.stage.validateJudgementDecision
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
@@ -318,26 +320,43 @@ class StageRepositoryImpl(
                     db.runDao().getAggregate(runId.toString())
                         ?: return@transact DomainResult.Failure(DomainError.Conflict(RunRepositoryImpl.RUN_NOT_FOUND))
                 val run = stored.toDomain()
+                if (run.userId != userId) return@transact validationFailure(ValidationCodes.MISMATCH, "userId")
                 // runId 기준으로 한 번만 저장한다. 이미 최종 상태면 아무것도 하지 않는다.
                 if (run.judgement.status != JudgementStatus.PENDING) return@transact DomainResult.Success(Unit)
-                run.copy(judgement = result.judgement, syncState = SyncState.PENDING).validate().flatMap { updated ->
-                    val sync = stored.run.sync.bump(RunSection.JUDGEMENT)
-                    val aggregate = updated.toAggregate(sync)
-                    // report가 아직 없으면 GAP 보충 gapSource 열을 지킨다.
-                    db.runDao().upsertAggregate(
-                        if (updated.report == null) {
-                            aggregate.copy(run = aggregate.run.copy(report = stored.run.report))
-                        } else {
-                            aggregate
-                        },
-                    )
-                    outbox.run(db, updated, RunSection.JUDGEMENT, sync.localRevision(RunSection.JUDGEMENT))
-                    result.stageState?.let { state ->
-                        state.validate().map {
-                            db.stageDao().upsertStage(it.toEntity())
-                            outbox.foundation(db, userId, it.ladderId, stage = it)
+                if (run.endedAt == null || (run.kind == RunKind.CHALLENGE && run.report == null)) {
+                    return@transact DomainResult.Success(Unit)
+                }
+                // Room 트랜잭션이 중복 호출과 서로 다른 run의 승급·인정 반영을 직렬화한다.
+                // 엔진이 없는 기존 fixture만 전달받은 결과를 사용한다.
+                val evaluated = ruleEngine?.let { db.recomputeJudgement(userId, run, it, clock) } ?: DomainResult.Success(result)
+                evaluated.flatMap { decision ->
+                    if (decision.judgement.status == JudgementStatus.PENDING) return@flatMap DomainResult.Success(Unit)
+                    db.validateJudgementDecision(userId, run, decision, allowLegacyJudgementOnly = ruleEngine == null).flatMap {
+                        run.copy(judgement = decision.judgement, syncState = SyncState.PENDING).validate().map { updated ->
+                            val sync = stored.run.sync.bump(RunSection.JUDGEMENT)
+                            // 판정 열만 교체한다. 시작·tracking·report 원본과 모든 하위 표는 그대로 둔다.
+                            db.runDao().upsertRun(
+                                stored.run.copy(
+                                    judgement =
+                                        JudgementColumns(
+                                            decision.judgement.status,
+                                            decision.judgement.finalizedAt,
+                                            decision.judgement.promotionApplied,
+                                            decision.judgement.stageRunRecognized,
+                                        ),
+                                    syncState = SyncState.PENDING,
+                                    sync = sync,
+                                ),
+                            )
+                            outbox.run(db, updated, RunSection.JUDGEMENT, sync.localRevision(RunSection.JUDGEMENT))
+                            decision.weeklyGuide?.let { db.weeklyRunGuideDao().merge(it.toEntity()) }
+                            decision.stageState?.let { state ->
+                                db.stageDao().upsertStage(state.toEntity())
+                                outbox.foundation(db, userId, state.ladderId, stage = state)
+                            }
+                            Unit
                         }
-                    } ?: DomainResult.Success(Unit)
+                    }
                 }
             }
         }

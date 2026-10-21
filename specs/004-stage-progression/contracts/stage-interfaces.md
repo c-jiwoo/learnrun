@@ -10,7 +10,7 @@
 | `StageRuleEngine.applyJudgement(state, run): StageDecision` | research §4 규칙. 결과에 run 판정 영역·StageState 변경·guide 추가를 담는다. |
 | `StageRuleEngine.createInitialLadder(reservation: LadderReservation, choice: LadderChoice, weeklyFrequency: Int, clock: Clock): InitialLadder` | 첫 측정 선택용. `LadderCalculator.create(FIRST_ASSESSMENT, …, firstStageNumber = 1)`로 만든 새 사다리, 첫 단계 목표·목표 페이스, 도전 목표(최고 단계면 null), `WeeklyPlanner`로 계산한 적용 주 첫 guide를 돌려준다. 순수 함수. `weeklyFrequency`는 `selectLadder`가 저장된 사용자 프로필에서 읽어 전달한다. 저장은 001 `StageRepository.selectLadder`가 하고 004는 `selectLadder`를 구현하지 않는다(§5). |
 | `StageRepository.prepareStart(StartRequest): RunStartSnapshot` | 001 `StageRepositoryImpl`(`android/core/data/.../repository/`)에 004가 규칙 연결을 더한다. 한 Room 트랜잭션에서 월요일 평가 → RESERVED 재측정 예약 적용(스테이지 달리기일 때) → `RunSelection` 재해석 → snapshot 반환. 측정 출발은 stage 값을 비운 snapshot을 돌려준다. 006 `RunSessionController.start`가 부르고, 005가 "워치만"으로 넘길 때도 `mode = WATCH`로 직접 부른다(아래). |
-| `StageRepository.finalizeJudgement(runId, result)` | `JudgementApplier`가 호출. 이미 최종 상태면 아무것도 하지 않고 기존 값을 돌려준다. |
+| `StageRepository.finalizeJudgement(runId, result)` | `JudgementApplier`가 호출. 최신 Room 값으로 재계산해 저장하며, 반환형은 `DomainResult<Unit>`이다. 이미 최종 상태이거나 아직 확정할 수 없으면 저장 없이 성공할 수 있다. 실제 확정 여부는 저장된 `judgement.status`로 확인한다. |
 
 `StartRequest`의 004 관련 필드: `selection: RunSelection?`(측정이면 null), `preparedPlanVersion: Long`(아래 `TodayRunPlan.version`). 나머지 필드는 005 `PreRunStartRequestFactory`([prerun-handoff.md](../../005-pre-run-checkin/contracts/prerun-handoff.md))가 006 `RunStartRequest`로 채운다.
 
@@ -40,6 +40,16 @@ Phase 3 구현 범위: `MAINTENANCE + Lower`는 현재 사다리 첫 단계 이�
 주 전환에는 저장된 주간 안내와 사용자 빈도가 필요하므로 `prepare(state, reservations, clock, weekly: WeeklyPreparationContext)` 오버로드를 제공한다. 기존 세 인자 호출도 유지한다. `WeeklyPreparationContext`에는 현재 프로필의 `weeklyFrequency`, 이번 주 `guide`, 마지막 평가 `cursor`를 넘긴다. `StageRuleCursor`는 `userId`, `lastEvaluatedAt`, `lastEvaluatedWeek`, `zoneId`를 가진 순수 값이다.
 
 `StartDecision.weeklyGuide`와 `StartDecision.cursor`는 새로 저장할 값이며 변경이 없으면 null이다. 저장소는 변경된 `stageState`와 함께 한 트랜잭션에서 저장한다. 이미 있는 guide의 빈도·배치·인정 기록을 유지하며, 같은 주·시간대에 상태가 일치하면 반복 저장하지 않는다. 목표 변경·재측정 예약 적용은 Phase 8에서 연결한다.
+
+### 판정 입력과 저장 결과
+
+판정 시에는 `applyJudgement(state, run, context: JudgementContext)` 오버로드를 사용한다. `JudgementContext`에는 저장된 현재 사다리(`ladder`), 기록의 시작 당시 소속 주 안내(`guide`), 주입한 Clock의 판정 시각(`now`)을 전달한다. 기존 두 인자 호출은 호환용으로 남기며, 사다리·주간 안내·판정 시각이 없는 상태에서 판정을 임의로 확정하지 않는다.
+
+`finalizeJudgement`의 `Success(Unit)`은 호출이 오류 없이 끝났다는 뜻이며 최종 판정을 보장하지 않는다. 진행 중인 기록, report가 없는 도전, 규칙 엔진이 아직 `PENDING`으로 돌려준 기록은 그대로 둔다. 호출자는 반환값만 보고 화면·동기화 상태를 완료로 바꾸지 않고 저장된 판정을 관찰한다. 과거 소속 주의 안내가 없으면 현재 프로필 빈도로 대신 만들거나 완료 인정을 버리고 확정하지 않는다. 해당 안내가 복원된 뒤 다시 판정한다.
+
+`StageDecision.weeklyGuide: WeeklyRunGuide? = null`은 인정된 runId를 추가한 주간 안내다. null이면 해당 안내를 쓰지 않는다. 빈도·기본 배치·기존 인정 기록을 유지하며, 과거 주 기록을 현재 주로 옮기지 않는다. 승급 목표와 페이스는 저장된 사다리의 `LadderCalculator.stepAt` 결과를 사용한다.
+
+`CompletionRule.isCompleted(start, tracking, intervals)`의 `start`는 기록의 불변 목표인 `GoalSnapshot`이다. `RunStartSnapshot`에는 기록 유지 목표 값이 없으므로 현재 프로필·현재 단계에서 목표를 다시 가져오지 않는다. `tracking.completed`가 있으면 그대로 사용하고, 없을 때만 축별 이전 기록 계산을 한다. 인터벌의 이전 기록 계산은 Phase 7에서 연결한다. 연결 전에는 `tracking.completed`가 없는 인터벌 기록의 판정을 `PENDING`으로 보존한다. 완료 여부가 들어오면 다시 판정하며, 명시된 `true`·`false`는 그대로 인정한다.
 
 ## 2. 오늘의 달리기 조회 — 005·012·013
 
