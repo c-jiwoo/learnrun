@@ -58,4 +58,6 @@ data class TodayRunPlan(
     val lowerStageSuggestion: Boolean = false,
     // 현재 단계의 기록 유지 목표·페이스. 기본 회차가 도전이어도 현재 목표를 표시할 수 있다.
     val maintenance: ResolvedRunTarget? = null,
+    // 같은 저장 사다리에서 읽은 낮은 단계 유지 목표. 로컬 조회 값이며 선택은 저장하지 않는다.
+    val lowerStageTargets: Map<Int, ResolvedRunTarget> = emptyMap(),
 )

@@ -29,6 +29,7 @@ import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.StageRuleCursor
+import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import kotlinx.coroutines.CancellationException
@@ -166,6 +167,18 @@ class ObserveTodayRunPlan
                 )
             // T029에서는 T027의 주 전환만 저장한다. 예약 적용·취소·교체는 Phase 8에서 맡는다.
             val prepared = checkNotNull(decision.stageState)
+            val lowerStageTargets =
+                (prepared.firstStageNumber until prepared.currentStageNumber).associateWith { number ->
+                    checkNotNull(
+                        selectionPolicy
+                            .resolve(
+                                prepared,
+                                ladder,
+                                RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(number)),
+                                profile,
+                            ).getOrNull(),
+                    )
+                }
             decision.weeklyGuide?.takeIf { it != savedGuide }?.let { db.weeklyRunGuideDao().merge(it.toEntity()) }
             decision.cursor?.let {
                 val entity = StageRuleCursorEntity(owner, it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId)
@@ -205,6 +218,7 @@ class ObserveTodayRunPlan
                 challenge = challenge,
                 intervalStyle = if (profile.experience == Experience.NEW) IntervalStyle.WALK_RUN else IntervalStyle.STANDARD,
                 maintenance = maintenance,
+                lowerStageTargets = lowerStageTargets,
                 judgementPendingRunIds = db.pendingRecordChallenges(owner),
             )
         }

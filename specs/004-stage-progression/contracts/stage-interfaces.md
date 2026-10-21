@@ -28,10 +28,9 @@
 | `Validation(SELECTION_STALE)` | 화면을 연 뒤 승급·사다리 교체로 고른 단계가 범위를 벗어났다 | 005가 최신 `TodayRunPlan`으로 다시 보여 주고 사용자가 다시 누른다 |
 | `Validation(CHALLENGE_UNAVAILABLE)` | 최고 단계에서 도전을 골랐다 | 같은 처리 |
 | `Validation(STAGE_NOT_READY)` | 스테이지 상태 없음(온보딩 전·첫 측정 전·시작 강도 미저장) | 005가 002·003으로 안내 |
-| `Unavailable` | Phase 5의 낮은 단계 유지 선택 연결 전, 현재 사다리 범위 안의 `Lower`를 골랐다 | 재조회로 해결되지 않는다. 해당 선택은 제공하지 않고 현재 단계 유지를 사용한다 |
 
 
-Phase 3 구현 범위: `MAINTENANCE + Lower`는 현재 사다리 첫 단계 이상·현재 단계 미만이면 `Unavailable`, 그 범위를 벗어나면 `Validation(SELECTION_STALE)`을 반환한다. `CHALLENGE`는 `Current`로 정규화한다. 낮은 단계 유지 선택은 Phase 5에서 연결한다.
+Phase 5 구현 범위: `MAINTENANCE + Lower(n)`은 현재 사다리 첫 단계 이상·현재 단계 미만에서 선택한 단계의 목표·페이스를 사용한다. 현재 단계 번호는 바꾸지 않는다. 범위를 벗어나거나 `Lower(current)`를 전달하면 `Validation(SELECTION_STALE)`을 반환하며, 현재 단계 선택은 `Current`로 전달한다. `CHALLENGE`는 낮은 단계 선택을 `Current`로 정규화해 현재 바로 다음 단계를 대상으로 한다.
 
 `ResolveRunSelection`의 `INTERVAL` 해석은 Phase 7에서 연결하므로 현재는 `Unavailable`이다. 이 제한을 기존 007 출발 경로에 적용하지 않는다. Phase 7 연결 전 `prepareStart(INTERVAL)`은 전달받은 snapshot을 검증해 반환하고, 스테이지 상태·선택 해석·주간 평가를 요구하지 않는다. 호출자가 전달한 인터벌 목표와 단계 값은 유지하며 날짜·시간대·자동 일시정지 설정은 출발 시점에 맞춘다. `MAINTENANCE`·`CHALLENGE`의 스테이지 준비 조건은 그대로 적용한다.
 
@@ -72,6 +71,7 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | defaultSelection | RunSelection? | 항상 `stage = Current`(FR-029) |
 | maintenance | ResolvedRunTarget? | 현재 단계 기록 유지 목표와 페이스. READY일 때 채우며 화면 표시와 선택 해석에 사용한다 |
 | selectableStages | IntRange? | `firstStageNumber..current`(FR-028) |
+| lowerStageTargets | Map<Int, ResolvedRunTarget> | 같은 Room 조회에서 저장된 사다리로 계산한 낮은 단계별 기록 유지 목표·페이스. 현재 단계는 포함하지 않으며 첫 단계에서는 비어 있다. 선택 해석에 필요한 로컬 조회 값으로, 저장·동기화 DTO에는 넣지 않는다 |
 | challenge | `Available(targetStage, goal, paceRange)` / `MaxStageReached` | 사다리의 30번째 단계 또는 목표 수치 상한에 먼저 닿으면 MaxStageReached. 화면은 003 `assessment/reassess` 진입을 제공한다(FR-019, FR-020, FR-010) |
 | intervalStyle | `STANDARD` / `WALK_RUN` | INTERVAL을 고를 때 007에 넘길 값(FR-024) |
 | pendingReplacement | `{newLadderStartStage, firstGoal, firstPaceRange}`? | RESERVED 재측정 예약 미리보기. 005 FR-001이 보여 주며 적용은 출발 때 |

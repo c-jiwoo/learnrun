@@ -6,7 +6,12 @@
     "DISTANCE_OUT_OF_RANGE",
     "DISTANCE_STEP_MISMATCH",
     "TARGET_DISTANCE_REQUIRED",
-    "TARGET_TIME_OUT_OF_RANGE"
+    "TARGET_TIME_OUT_OF_RANGE",
+    "CURRENT_WEIGHT_REQUIRED",
+    "WEIGHT_OUT_OF_RANGE",
+    "WEIGHT_STEP_MISMATCH",
+    "TARGET_WEIGHT_NOT_LOWER",
+    "PERIOD_OUT_OF_RANGE"
   ],
   "cases": [
     {
@@ -306,6 +311,147 @@
         {
           "code": "TARGET_TIME_OUT_OF_RANGE",
           "field": "goal.targetTimeMs"
+        }
+      ]
+    },
+    {
+      "name": "체중 목표·기간 모두",
+      "axis": "WEIGHT",
+      "input": {
+        "targetWeightKg": 65.0,
+        "periodWeeks": 8
+      },
+      "currentWeightKg": 70.0,
+      "expected": []
+    },
+    {
+      "name": "체중 목표 체중만",
+      "axis": "WEIGHT",
+      "input": {
+        "targetWeightKg": 65.0
+      },
+      "currentWeightKg": 70.0,
+      "expected": []
+    },
+    {
+      "name": "체중 기간만",
+      "axis": "WEIGHT",
+      "input": {
+        "periodWeeks": 8
+      },
+      "currentWeightKg": 70.0,
+      "expected": []
+    },
+    {
+      "name": "체중 목표 비움",
+      "axis": "WEIGHT",
+      "input": {},
+      "currentWeightKg": 70.0,
+      "expected": []
+    },
+    {
+      "name": "체중 현재 체중 누락",
+      "axis": "WEIGHT",
+      "input": {
+        "targetWeightKg": 65.0
+      },
+      "currentWeightKg": null,
+      "expected": [
+        {
+          "code": "CURRENT_WEIGHT_REQUIRED",
+          "field": "currentWeightKg"
+        }
+      ]
+    },
+    {
+      "name": "체중 29.9kg",
+      "axis": "WEIGHT",
+      "input": {},
+      "currentWeightKg": 29.9,
+      "expected": [
+        {
+          "code": "WEIGHT_OUT_OF_RANGE",
+          "field": "currentWeightKg"
+        }
+      ]
+    },
+    {
+      "name": "체중 200.1kg",
+      "axis": "WEIGHT",
+      "input": {},
+      "currentWeightKg": 200.1,
+      "expected": [
+        {
+          "code": "WEIGHT_OUT_OF_RANGE",
+          "field": "currentWeightKg"
+        }
+      ]
+    },
+    {
+      "name": "체중 70.05kg",
+      "axis": "WEIGHT",
+      "input": {},
+      "currentWeightKg": 70.05,
+      "expected": [
+        {
+          "code": "WEIGHT_STEP_MISMATCH",
+          "field": "currentWeightKg"
+        }
+      ]
+    },
+    {
+      "name": "체중 목표 = 현재",
+      "axis": "WEIGHT",
+      "input": {
+        "targetWeightKg": 70.0
+      },
+      "currentWeightKg": 70.0,
+      "expected": [
+        {
+          "code": "TARGET_WEIGHT_NOT_LOWER",
+          "field": "goal.targetWeightKg"
+        }
+      ]
+    },
+    {
+      "name": "체중 목표 > 현재",
+      "axis": "WEIGHT",
+      "input": {
+        "targetWeightKg": 72.0
+      },
+      "currentWeightKg": 70.0,
+      "expected": [
+        {
+          "code": "TARGET_WEIGHT_NOT_LOWER",
+          "field": "goal.targetWeightKg"
+        }
+      ]
+    },
+    {
+      "name": "체중 기간 3주",
+      "axis": "WEIGHT",
+      "input": {
+        "periodWeeks": 3
+      },
+      "currentWeightKg": 70.0,
+      "expected": [
+        {
+          "code": "PERIOD_OUT_OF_RANGE",
+          "field": "goal.periodWeeks"
+        }
+      ]
+    },
+    {
+      "name": "체중 기간 25주",
+      "axis": "WEIGHT",
+      "input": {
+        "periodWeeks": 25
+      },
+      "currentWeightKg": 70.0,
+      "expected": [
+        {
+          "code": "PERIOD_OUT_OF_RANGE",
+          "field": "goal.periodWeeks"
         }
       ]
     }

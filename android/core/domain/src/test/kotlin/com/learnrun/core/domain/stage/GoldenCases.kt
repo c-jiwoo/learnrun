@@ -60,8 +60,17 @@ internal object GoldenCases {
                         }
                     }
 
+                    is GoldenInputEvent.SelectionState -> {
+                        require(
+                            events.size > 1 &&
+                                events.drop(1).all {
+                                    it is GoldenInputEvent.SelectionOptions || it is GoldenInputEvent.ResolveSelection
+                                },
+                        ) { "$id: 선택 초기 상태 뒤에는 selectionOptions 또는 resolveSelection이 필요하다" }
+                    }
+
                     else -> {
-                        error("$id: 첫 이벤트는 createLadder, planWeek 또는 judgementState여야 한다")
+                        error("$id: 첫 이벤트는 createLadder, planWeek, judgementState 또는 selectionState여야 한다")
                     }
                 }
                 val expected = entry.required("expected").jsonObject
@@ -83,6 +92,11 @@ internal object GoldenCases {
                 if (events.first() is GoldenInputEvent.JudgementState) {
                     require(expected.required("decisions").jsonArray.size == events.size - 1) {
                         "$id: applyJudgement 이벤트와 expected.decisions 개수가 다르다"
+                    }
+                }
+                if (events.first() is GoldenInputEvent.SelectionState) {
+                    require(expected.required("selections").jsonArray.size == events.size - 1) {
+                        "$id: 선택 이벤트와 expected.selections 개수가 다르다"
                     }
                 }
                 GoldenCase(id, entry.string("description"), fr, events, expected)
@@ -167,6 +181,18 @@ internal object GoldenCases {
                 GoldenInputEvent.ApplyJudgement(event)
             }
 
+            "selectionState" -> {
+                GoldenInputEvent.SelectionState(event)
+            }
+
+            "selectionOptions" -> {
+                GoldenInputEvent.SelectionOptions
+            }
+
+            "resolveSelection" -> {
+                GoldenInputEvent.ResolveSelection(event)
+            }
+
             else -> {
                 error("지원하지 않는 golden 이벤트: $type")
             }
@@ -232,6 +258,16 @@ internal sealed interface GoldenInputEvent {
     ) : GoldenInputEvent
 
     data class ApplyJudgement(
+        val input: JsonObject,
+    ) : GoldenInputEvent
+
+    data class SelectionState(
+        val input: JsonObject,
+    ) : GoldenInputEvent
+
+    data object SelectionOptions : GoldenInputEvent
+
+    data class ResolveSelection(
         val input: JsonObject,
     ) : GoldenInputEvent
 }

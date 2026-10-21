@@ -128,14 +128,14 @@ Epic: S15P31E104-122
 
 ### Tests for User Story 3
 
-- [ ] T047 [P] [US3] 낮은 단계 선택 테스트를 golden case에 추가한다: 현재 6 → 범위 1..6·기본 6, 낮은 단계에서 기록 도전으로 바꾸면 대상 7, 현재 = 사다리 첫 단계면 낮은 단계 없음, 범위를 벗어난 `Lower(n)`은 `SELECTION_STALE`(US3-1·5·6, FR-028, FR-029) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyLowerStageTest.kt, shared/stage/stage-rule-cases.json)
-- [ ] T048 [P] [US3] 낮은 단계 run 판정 테스트: 5단계 유지 완료·미달 모두 current 6 유지, 완료면 인정(SC-007, US3-2·3, FR-013) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LowerStageJudgementTest.kt)
+- [x] T047 [P] [US3] 낮은 단계 선택 테스트를 golden case에 추가한다: 현재 6 → 범위 1..6·기본 6, 낮은 단계에서 기록 도전으로 바꾸면 대상 7, 현재 = 사다리 첫 단계면 낮은 단계 없음, 범위를 벗어난 `Lower(n)`은 `SELECTION_STALE`(US3-1·5·6, FR-028, FR-029) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyLowerStageTest.kt, shared/stage/stage-rule-cases.json)
+- [x] T048 [P] [US3] 낮은 단계 run 판정 테스트: 5단계 유지 완료·미달 모두 current 6 유지, 완료면 인정(SC-007, US3-2·3, FR-013) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LowerStageJudgementTest.kt)
 
 ### Implementation for User Story 3
 
-- [ ] T049 [US3] `SelectionPolicy`에 `Lower(n)` 해석(`firstStageNumber ≤ n < current`), CHALLENGE 전환 시 Current 정규화, `selectableStages` 계산을 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/SelectionPolicy.kt)
-- [ ] T050 [US3] `RunSelectionPanel`에 단계 선택기를 넣고, 이번 선택 단계가 현재와 다르면 구분해 보여 준다. 화면을 다시 열면 항상 현재 단계가 기본 선택이다(FR-004, FR-029) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt)
-- [ ] T051 [P] [US3] 샘플 시나리오 `STAGE_LOWER_SELECTION`을 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
+- [x] T049 [US3] `SelectionPolicy`에 `Lower(n)` 해석(`firstStageNumber ≤ n < current`), CHALLENGE 전환 시 Current 정규화, `selectableStages` 계산을 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/SelectionPolicy.kt)
+- [x] T050 [US3] `RunSelectionPanel`에 단계 선택기를 넣고, 이번 선택 단계가 현재와 다르면 구분해 보여 준다. 화면을 다시 열면 항상 현재 단계가 기본 선택이다(FR-004, FR-029) (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt)
+- [x] T051 [P] [US3] 샘플 시나리오 `STAGE_LOWER_SELECTION`을 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
 
 **Checkpoint**: 낮은 단계 선택이 기록에만 남고 현재 단계는 내려가지 않는다
 

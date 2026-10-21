@@ -33,4 +33,5 @@ enum class SampleScenario(
     STAGE_LATE_OLD_LADDER_PASS("이전 사다리의 늦은 통과 → 완료 인정·새 사다리 승급 없음"),
     STAGE_MAX_DURATION("120분 수치 상한 도달, 도전 목표 없음"),
     STAGE_MAX_LADDER("사다리의 30번째 단계 도달, 도전 목표 없음"),
+    STAGE_LOWER_SELECTION("현재 6단계에서 5단계 유지 완료 → 현재 6단계 유지·다음 선택은 현재 단계"),
 }

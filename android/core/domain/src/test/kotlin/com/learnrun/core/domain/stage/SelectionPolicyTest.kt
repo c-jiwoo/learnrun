@@ -2,6 +2,7 @@ package com.learnrun.core.domain.stage
 
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
@@ -9,13 +10,18 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageLadder
+import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.StageSelection
+import com.learnrun.core.domain.stage.model.TodayRunPlan
+import com.learnrun.core.domain.stage.usecase.ResolveRunSelection
 import com.learnrun.core.fixtures.fake.FixedClock
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -261,18 +267,218 @@ class SelectionPolicyTest {
     }
 
     @Test
-    fun `아직 구현하지 않은 낮은 단계 유지와 인터벌을 현재 단계 유지로 대체하지 않는다`() {
+    fun `인터벌은 Phase 7 연결 전까지 현재 단계 유지로 대체하지 않는다`() {
         val ladder = ladder(firstGoal(Axis.DURATION))
         val state = state(ladder)
-        for (selection in listOf(
-            RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4)),
-            RunSelection(RunSlotKind.INTERVAL),
-        )) {
-            assertEquals(
-                DomainResult.Failure(DomainError.Unavailable()),
-                resolve(state, ladder, selection),
-            )
+        assertEquals(
+            DomainResult.Failure(DomainError.Unavailable()),
+            resolve(state, ladder, RunSelection(RunSlotKind.INTERVAL)),
+        )
+    }
+
+    @TestFactory
+    fun `세 축의 첫 사다리와 연속 사다리는 저장된 낮은 단계 목표와 페이스로 해석한다`(): List<DynamicTest> =
+        listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD).flatMap { axis ->
+            listOf(1, 31).map { first ->
+                DynamicTest.dynamicTest("$axis, first=$first") {
+                    val ladder = continuationLadder(axis, first)
+                    val current = first + 5
+                    val state = state(ladder, current)
+                    val plan = plan(ladder, current)
+                    // T092가 미정이어도 프로필 목표로 저장된 사다리를 다시 만들지 않는다.
+                    val changedProfile =
+                        profile(
+                            ladder,
+                        ).copy(axis = Axis.DISTANCE, goal = firstGoal(Axis.DISTANCE), targetDistanceMeters = null)
+                    for (number in first until current) {
+                        val selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(number))
+                        val step = calculator.stepAt(ladder, number)!!
+                        val expected =
+                            plan.maintenance!!.copy(
+                                selectedStageNumber = number,
+                                goal = step.maintenanceGoal,
+                                paceRange = step.paceRange,
+                            )
+                        assertEquals(DomainResult.Success(expected), resolve(state, ladder, selection, changedProfile))
+                        assertEquals(DomainResult.Success(expected), policy.resolve(plan, selection))
+                        assertEquals(DomainResult.Success(expected), ResolveRunSelection()(plan, selection))
+                    }
+                    assertEquals(state(ladder, current), state)
+                    assertEquals(current, plan.currentStageNumber)
+                    assertEquals(StageSelection.Current, plan.defaultSelection!!.stage)
+                    assertEquals(first..current, plan.selectableStages)
+                    assertEquals(DomainResult.Success(plan.maintenance), policy.resolve(plan, RunSelection(RunSlotKind.MAINTENANCE)))
+                }
+            }
         }
+
+    @TestFactory
+    fun `Lower current와 사다리 밖은 stale이며 도전은 Lower 숫자와 무관하게 Current로 정규화한다`(): List<DynamicTest> =
+        listOf(1, 31).flatMap { first ->
+            val ladder = continuationLadder(Axis.RECORD, first)
+            val current = first + 5
+            listOf(Int.MIN_VALUE, first - 1, current, current + 1, Int.MAX_VALUE).map { number ->
+                DynamicTest.dynamicTest("first=$first, Lower($number)") {
+                    val state = state(ladder, current)
+                    val plan = plan(ladder, current)
+                    val lower = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(number))
+                    assertEquals(stale(), resolve(state, ladder, lower))
+                    assertEquals(stale(), policy.resolve(plan, lower))
+                    val challenge = lower.copy(kind = RunSlotKind.CHALLENGE)
+                    val expected = resolve(state, ladder, RunSelection(RunSlotKind.CHALLENGE))
+                    assertEquals(expected, resolve(state, ladder, challenge))
+                    assertEquals(expected, policy.resolve(plan, challenge))
+                }
+            }
+        }
+
+    @Test
+    fun `첫 단계에는 낮은 목표가 없고 최고 단계에는 낮은 유지 목표만 최대 29개 있다`() {
+        val ladder = continuationLadder(Axis.DURATION, 31)
+        val first = plan(ladder, 31)
+        assertEquals(emptyMap<Int, ResolvedRunTarget>(), first.lowerStageTargets)
+        val lower = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(31))
+        assertEquals(stale(), policy.resolve(first, lower))
+        assertEquals(stale(), resolve(state(ladder, 31), ladder, lower))
+
+        val top = plan(ladder, ladder.maxStageNumber)
+        assertEquals(29, top.lowerStageTargets.size)
+        assertEquals(31..60, top.selectableStages)
+        assertEquals(DomainResult.Success(top.lowerStageTargets[31]), policy.resolve(top, lower))
+        val challenge = lower.copy(kind = RunSlotKind.CHALLENGE)
+        val unavailable = DomainResult.Failure(DomainError.Validation("CHALLENGE_UNAVAILABLE"))
+        assertEquals(unavailable, policy.resolve(top, challenge))
+        assertEquals(unavailable, resolve(state(ladder, ladder.maxStageNumber), ladder, challenge))
+    }
+
+    @Test
+    fun `현재 목표만 있는 기존 계획은 유지와 도전이 가능하고 누락된 낮은 목표는 stale이다`() {
+        val ladder = ladder(firstGoal(Axis.RECORD))
+        val full = plan(ladder, 6)
+        val currentOnly = full.copy(lowerStageTargets = emptyMap(), selectableStages = null)
+        for (kind in listOf(RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE)) {
+            assertEquals(policy.resolve(full, RunSelection(kind)), policy.resolve(currentOnly, RunSelection(kind)))
+        }
+        assertEquals(stale(), policy.resolve(currentOnly, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5))))
+        assertEquals(
+            stale(),
+            policy.resolve(
+                full.copy(lowerStageTargets = full.lowerStageTargets - 5),
+                RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5)),
+            ),
+        )
+        assertEquals(
+            DomainResult.Failure(DomainError.Unavailable()),
+            policy.resolve(full, RunSelection(RunSlotKind.INTERVAL, StageSelection.Lower(5))),
+        )
+    }
+
+    @TestFactory
+    fun `계획의 낮은 목표 식별자 종류 축 목표 페이스와 범위가 어긋나면 거절한다`(): List<DynamicTest> {
+        val plan = plan(continuationLadder(Axis.RECORD, 31), 36)
+        val target = plan.lowerStageTargets.getValue(35)
+        val invalidTargets =
+            listOf(
+                "사다리" to target.copy(ladderId = Id(UUID(0, 99))),
+                "축" to target.copy(axis = Axis.DURATION),
+                "현재 단계" to target.copy(currentStageNumber = 35),
+                "선택 인덱스" to target.copy(selectedStageNumber = 34),
+                "종류" to target.copy(kind = RunSlotKind.CHALLENGE),
+                "도전 번호" to target.copy(challengeStageNumber = 37),
+                "도전 목표" to target.copy(challengeGoal = target.goal),
+                "인터벌" to target.copy(intervalStyle = IntervalStyle.STANDARD),
+                "목표 축" to target.copy(goal = firstGoal(Axis.DISTANCE)),
+                "목표 기록 누락" to target.copy(goal = target.goal.copy(targetTimeMs = null)),
+                "목표 기록 0" to target.copy(goal = target.goal.copy(targetTimeMs = 0)),
+                "목표 거리" to target.copy(targetDistanceMeters = 3_000.0),
+                "목표 거리 누락" to target.copy(targetDistanceMeters = null),
+                "목표 거리 불일치" to target.copy(goal = target.goal.copy(distanceMeters = 3_000.0)),
+                "불필요한 목표 값" to target.copy(goal = target.goal.copy(durationMs = 60_000)),
+                "페이스 0" to target.copy(paceRange = PaceRange(0.0, 399.0)),
+                "페이스 역전" to target.copy(paceRange = PaceRange(400.0, 399.0)),
+                "페이스 비유한수" to target.copy(paceRange = PaceRange(369.0, Double.POSITIVE_INFINITY)),
+            ).map { (name, invalid) -> name to plan.copy(lowerStageTargets = plan.lowerStageTargets + (35 to invalid)) }
+        val invalidPlans =
+            listOf(
+                "범위 없음" to plan.copy(selectableStages = null),
+                "빈 범위" to plan.copy(selectableStages = 36..31),
+                "범위 시작 0" to plan.copy(selectableStages = 0..36),
+                "범위 끝 불일치" to plan.copy(selectableStages = 31..37),
+                "31개 단계" to plan.copy(selectableStages = 6..36),
+                "요청 목표 없음" to plan.copy(lowerStageTargets = plan.lowerStageTargets - 35),
+                "현재 목표 혼입" to plan.copy(lowerStageTargets = plan.lowerStageTargets + (36 to plan.maintenance!!)),
+                "옛 사다리 범위 혼입" to plan.copy(lowerStageTargets = plan.lowerStageTargets + (30 to target.copy(selectedStageNumber = 30))),
+                "다른 항목 손상" to plan.copy(lowerStageTargets = plan.lowerStageTargets + (31 to target)),
+            )
+        return (invalidTargets + invalidPlans).map { (name, invalid) ->
+            DynamicTest.dynamicTest(name) {
+                val selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(35))
+                assertEquals(stale(), policy.resolve(invalid, selection))
+                assertEquals(stale(), ResolveRunSelection()(invalid, selection))
+            }
+        }
+    }
+
+    private fun stale() = DomainResult.Failure(DomainError.Validation("SELECTION_STALE"))
+
+    @TestFactory
+    fun `낮은 목표의 수치가 저장 사다리 규칙 범위를 벗어나면 자르거나 현재 목표로 대체하지 않는다`(): List<DynamicTest> {
+        val config = StageRuleConfig.DEFAULT
+        val invalidGoals =
+            listOf(
+                Goal(Axis.DURATION, durationMs = config.minDurationMs - 1),
+                Goal(Axis.DURATION, durationMs = config.maxDurationMs + 1),
+                Goal(Axis.DISTANCE, distanceMeters = config.minDistanceMeters - 1),
+                Goal(Axis.DISTANCE, distanceMeters = config.maxDistanceMeters + 1),
+                Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = config.minRecordMs - 1),
+            )
+        return invalidGoals.map { goal ->
+            DynamicTest.dynamicTest(goal.toString()) {
+                val full = plan(continuationLadder(goal.axis, 31), 36)
+                val invalid = full.lowerStageTargets.getValue(35).copy(goal = goal)
+                val input = full.copy(lowerStageTargets = full.lowerStageTargets + (35 to invalid))
+                val selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(35))
+                assertEquals(stale(), policy.resolve(input, selection))
+                assertEquals(stale(), ResolveRunSelection()(input, selection))
+                assertEquals(invalid, input.lowerStageTargets[35])
+                assertEquals(36, input.currentStageNumber)
+            }
+        }
+    }
+
+    private fun continuationLadder(
+        axis: Axis,
+        first: Int,
+    ): StageLadder =
+        ladder(firstGoal(axis)).let {
+            if (first == 1) it else it.copy(source = LadderSource.REASSESSMENT, firstStageNumber = first, maxStageNumber = first + 29)
+        }
+
+    private fun plan(
+        ladder: StageLadder,
+        current: Int,
+    ): TodayRunPlan {
+        val state = state(ladder, current)
+        val maintenance = resolve(state, ladder, RunSelection(RunSlotKind.MAINTENANCE)).getOrNull()!!
+        val challenge = resolve(state, ladder, RunSelection(RunSlotKind.CHALLENGE)).getOrNull()
+        return TodayRunPlan(
+            version = 1,
+            readiness = StageReadiness.READY,
+            axis = ladder.axis,
+            currentStageNumber = current,
+            ladderId = ladder.id,
+            defaultSelection = RunSelection(RunSlotKind.MAINTENANCE),
+            selectableStages = ladder.firstStageNumber..current,
+            maintenance = maintenance,
+            challenge =
+                challenge?.let { ChallengeAvailability.Available(it.challengeStageNumber!!, it.goal, it.paceRange) }
+                    ?: ChallengeAvailability.MaxStageReached,
+            lowerStageTargets =
+                (ladder.firstStageNumber until current).associateWith { number ->
+                    val step = calculator.stepAt(ladder, number)!!
+                    maintenance.copy(selectedStageNumber = number, goal = step.maintenanceGoal, paceRange = step.paceRange)
+                },
+        )
     }
 
     @Test

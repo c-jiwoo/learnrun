@@ -147,7 +147,7 @@ Epic: S15P31E104-111
 
 ## Phase 6: User Story 4 - 체중 줄이기를 목표로 고르고 체중을 넣는다 (Priority: P2) (S15P31E104-117)
 
-**진입 조건**: 004에서 체중 목표의 달리기 단계 연결 방식을 후속 설계하기 전에는 선택지·설정에 WEIGHT를 노출하지 않는다. 이 phase의 체크박스는 아직 시작하지 않았다.
+**진입 조건**: 004에서 체중 목표의 달리기 단계 연결 방식을 후속 설계하기 전에는 선택지·설정에 WEIGHT를 노출하지 않는다. 그 전에는 노출과 무관한 검사 규칙(T057~T060·T063~T065)과 어디에도 붙이지 않은 체중 입력 화면(T062·T067)만 만든다. 체중 저장(T061·T066)은 011 T005, 목표 화면 연결(T068)은 004 후속 설계를 기다린다.
 
 **Goal**: 체중 줄이기 축에서 현재 체중·목표 체중·기간을 받고, Health Connect 최근 체중을 기본값으로 보여 주며, 체중은 011 `WeightRecordRepository.addManual(input, ONBOARDING)`로 저장한다(프로필 현재 체중은 011이 함께 갱신)
 
@@ -155,20 +155,20 @@ Epic: S15P31E104-111
 
 ### Tests for User Story 4
 
-- [ ] T057 [P] [US4] `goalInputCases`에 WEIGHT 표본(현재 체중 누락, 29.9kg, 70.05kg, 목표 ≥ 현재, 기간 3·25주, 목표 체중만 입력 정상, 기간만 입력 정상)과 기대 코드를 더한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
-- [ ] T058 [P] [US4] `GoalInputValidator` WEIGHT 규칙과 `weightLossWarning`(주당 1kg 초과, 목표 체중·기간이 모두 있을 때만) 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/WeightGoalValidatorTest.kt)
-- [ ] T059 [P] [US4] `GoalProfileMapperTest`에 WEIGHT 표본(목표 체중만, 기간만, 둘 다 → `goal`의 해당 필드만 채움, 둘 다 비움 → `goal=null`, `currentWeightKg`는 patch에 넣지 않음)을 더한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapperTest.kt)
-- [ ] T060 [P] [US4] 서버 `GoalInputPolicy`의 WEIGHT 규칙과 프로필 `currentWeightKg` 범위 검사 테스트를 쓴다 (server/src/test/java/com/learnrun/onboarding/WeightGoalPolicyTest.java)
+- [x] T057 [P] [US4] `goalInputCases`에 WEIGHT 표본(현재 체중 누락, 29.9kg, 70.05kg, 목표 ≥ 현재, 기간 3·25주, 목표 체중만 입력 정상, 기간만 입력 정상)과 기대 코드를 더한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/onboarding/OnboardingFixtures.kt)
+- [x] T058 [P] [US4] `GoalInputValidator` WEIGHT 규칙과 `weightLossWarning`(주당 1kg 초과, 목표 체중·기간이 모두 있을 때만) 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/WeightGoalValidatorTest.kt)
+- [x] T059 [P] [US4] `GoalProfileMapperTest`에 WEIGHT 표본(목표 체중만, 기간만, 둘 다 → `goal`의 해당 필드만 채움, 둘 다 비움 → `goal=null`, `currentWeightKg`는 patch에 넣지 않음)을 더한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapperTest.kt)
+- [x] T060 [P] [US4] 서버 `GoalInputPolicy`의 WEIGHT 규칙과 프로필 `currentWeightKg` 범위 검사 테스트를 쓴다 (server/src/test/java/com/learnrun/onboarding/WeightGoalPolicyTest.java)
 - [ ] T061 [P] [US4] Room in-memory 테스트를 쓴다: `saveStep(GOAL, WEIGHT)`가 fake `WeightRecordRepository.addManual(input, ONBOARDING)`을 한 번 부르고 `goal`·진행 상태와 같은 트랜잭션에서 쓰는지, 002가 `currentWeightKg`를 직접 patch하지 않는지, `addManual` 실패 시 목표·진행 상태도 저장되지 않는지 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/WeightGoalSaveTest.kt)
-- [ ] T062 [P] [US4] 체중 입력 화면 Compose UI test를 쓴다: fake `HealthWeightReader` 69.8kg 기본값·날짜 표시, 25kg이면 기본값 없음, 경고 한 번 후 저장, 목표 체중만 넣고 저장 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/WeightGoalScreenTest.kt)
+- [x] T062 [P] [US4] 체중 입력 화면 Compose UI test를 쓴다: fake `HealthWeightReader` 69.8kg 기본값·날짜 표시, 25kg이면 기본값 없음, 경고 한 번 후 저장, 목표 체중만 넣고 저장 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/WeightGoalScreenTest.kt)
 
 ### Implementation for User Story 4
 
-- [ ] T063 [US4] `GoalInputValidator`에 WEIGHT 규칙과 `weightLossWarning`을 구현한다. 목표 체중과 기간은 각각 선택이다(FR-010, research R4) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidator.kt)
-- [ ] T064 [US4] `GoalProfileMapper`에 WEIGHT 변환을 더한다. 목표 체중·기간 중 있는 값만 `goal`에 넣고 현재 체중은 patch에 넣지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
-- [ ] T065 [US4] 서버 `GoalInputPolicy`에 같은 WEIGHT 규칙과 `currentWeightKg` 30~200kg·0.1kg 검사를 더한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
+- [x] T063 [US4] `GoalInputValidator`에 WEIGHT 규칙과 `weightLossWarning`을 구현한다. 목표 체중과 기간은 각각 선택이다(FR-010, research R4) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalInputValidator.kt)
+- [x] T064 [US4] `GoalProfileMapper`에 WEIGHT 변환을 더한다. 목표 체중·기간 중 있는 값만 `goal`에 넣고 현재 체중은 patch에 넣지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapper.kt)
+- [x] T065 [US4] 서버 `GoalInputPolicy`에 같은 WEIGHT 규칙과 `currentWeightKg` 30~200kg·0.1kg 검사를 더한다 (server/src/main/java/com/learnrun/onboarding/GoalInputPolicy.java)
 - [ ] T066 [US4] `OnboardingRepositoryImpl.saveStep(GOAL)`에서 WEIGHT 입력이면 같은 Room 트랜잭션 안에서 011 `WeightRecordRepository.addManual(input, ONBOARDING)`을 호출한다(research R10) (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
-- [ ] T067 [US4] 체중 입력 화면을 만든다. 현재 체중(0.1kg)·목표 체중·기간(주), `HealthWeightReader.latest()` 기본값과 날짜, 30~200kg 밖이면 기본값 미사용, "무리한 목표일 수 있어요" 한 번 경고. 식단·칼로리 질문과 의료·영양 진단 문구를 넣지 않는다(FR-013) (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/WeightGoalSection.kt)
+- [x] T067 [US4] 체중 입력 화면을 만든다. 현재 체중(0.1kg)·목표 체중·기간(주), `HealthWeightReader.latest()` 기본값과 날짜, 30~200kg 밖이면 기본값 미사용, "무리한 목표일 수 있어요" 한 번 경고. 식단·칼로리 질문과 의료·영양 진단 문구를 넣지 않는다(FR-013). 목표 화면·설정에는 붙이지 않고, `HealthWeightReader`가 Hilt에 아직 없어 `WeightGoalViewModel`은 T068에서 주입을 연결한다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/WeightGoalSection.kt)
 - [ ] T068 [US4] `GoalViewModel`·`GoalScreen`에서 WEIGHT 선택 시 체중 입력을 붙이고 체중 입력을 `saveStep(GOAL, ...)`에 함께 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalViewModel.kt, android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/goal/GoalScreen.kt)
 
 **Checkpoint**: 체중 줄이기 목표를 워치 없이 저장·검증할 수 있다
