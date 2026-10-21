@@ -113,7 +113,9 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 | `runId` | Id | PK, FK → run. 행이 있으면 001 sync가 그 run의 `START`를 뺀 영역 outbox 행을 보내지 않는다. |
 | `heldAt` | Instant | 006 종료 저장 시각. 같은 트랜잭션에서 넣는다. |
 
-만드는 조건: `ShortRunPolicy.shouldHold`가 true(거리 < 500m 또는 이동 < 3분, 004 배치 목표 미달성, 측정·`START_FAILED` 아님). "워치만" 기록은 만들지 않는다(임시).
+만드는 조건: `ShortRunPolicy.shouldHold`가 true(거리 < 500m 또는 이동 < 3분, 004 배치 목표 미달성, 측정·`START_FAILED` 아님). "워치만" 기록은 만들지 않는다(013이 정하기 전까지 임시).
+
+"저장할까요?"를 묻는 조건(`ResultViewModel`): hold 행이 있거나, "워치만" 짧은 기록(같은 `ShortRunPolicy` 조건)을 결과 알림(`entry=NOTIFICATION`)으로 연 경우. hold 여부는 화면이 다시 만들어질 때마다 Room에서 읽고 캐시하지 않는다. 그래서 hold가 풀린 뒤 복원된 결과 화면에는 질문이 없다. "워치만" 짧은 기록은 hold가 없어 이미 서버에 반영되므로 "버리기"를 골라도 지우지 않고 "판정 없이 보관" 안내 문구를 보인다.
 
 상태 전이:
 
@@ -124,7 +126,9 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 ```
 
 - 해제는 hold 행만 지운다. report(비율·통과 null, `judgementSkippedReason=TOO_SHORT`)는 종료 처리(`FinalizeRunResultUseCase`)가 묻기 전에 이미 로컬에 썼고, 그 outbox 행이 해제와 함께 나간다.
-- "버리기"는 001 "outbox 삭제는 ack 반영 트랜잭션에서만" 규칙의 유일한 예외다. 종료 tracking 영역이 이미 서버에 ack된 기록은 지우지 않고 "보관"과 같이 처리한다.
+- "버리기"는 001 "outbox 삭제는 ack 반영 트랜잭션에서만" 규칙의 유일한 예외다. 종료 tracking 영역이 이미 서버에 ack된 기록과 "워치만" 기록은 지우지 않고 "보관"과 같이 처리하며 "판정 없이 보관" 문구를 보인다.
+- "버리기"는 `PENDING` outbox 행만 지우고 `SYNCING` 행(전송 중인 `START` 등)은 남긴다. 그 뒤 ack가 왔을 때 대상 outbox 행이나 run 행이 없으면 001 sync는 오류 없이 무시한다.
+- "버리기" 뒤 서버에는 시작 영역만 있는 미종료 run이 남는다. 정리(삭제·만료) 방식은 확인 필요(001 담당, [research.md](research.md) 15절, tasks T090)다.
 
 ## 6. 001과의 관계
 

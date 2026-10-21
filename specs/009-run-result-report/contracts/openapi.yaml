@@ -18,10 +18,11 @@ paths:
       summary: 경로 표본 점의 DEM 고도 조회
       description: >-
         종료 처리에서 한 번 호출한다. 서버에 둔 DEM 타일에서 쌍선형 보간한 고도를 입력 순서대로
-        돌려준다. 데이터가 없는 점(바다·범위 밖)은 null이다. 요청 좌표와 응답은 저장하거나
+        돌려준다. 타일은 있는데 데이터가 없는 점(바다·타일 범위 밖)은 null이다. 요청 좌표와 응답은 저장하거나
         로그에 남기지 않는다. 클라이언트 timeout은 1.5초이며 실패하면 006이 기기 고도로 쓴 GAP을 유지한다.
-        점이 4,000개를 넘으면 400이다. 서버에 타일이 없으면(EC2 배포 전 로컬·테스트 환경의 범위 밖 점 포함)
-        해당 점은 null이고, 값이 모두 null인 응답은 앱이 조회 실패와 같게 처리한다.
+        점이 4,000개를 넘으면 400 VALIDATION_FAILED다. 타일 디렉터리(learnrun.elevation.tile-dir)가
+        설정되지 않았거나 비어 있으면 503 ELEVATION_UNAVAILABLE(001 오류 형식, Retry-After 없음)이다.
+        앱은 503을 다른 실패와 같게 처리하고, 값이 모두 null인 200 응답도 조회 실패와 같게 처리한다.
         로컬·테스트는 저장소의 샘플 GeoTIFF 타일로 검증하고 한반도 전체 타일은 EC2 지급 뒤 적재한다.
       requestBody:
         required: true
@@ -34,6 +35,10 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ElevationLookupResponse'}
+        '503':
+          description: >-
+            DEM 타일을 쓸 수 없음. 타일 디렉터리가 설정되지 않았거나 비어 있다. error.code는 ELEVATION_UNAVAILABLE.
+          $ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'
         default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
 components:
   securitySchemes:

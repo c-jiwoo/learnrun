@@ -17,10 +17,10 @@
 | 시점 | 출처 | 사용 |
 | --- | --- | --- |
 | 달리는 중 | 006 기기 고도(기압계·GPS) → `LiveGap` | 006 실시간 표시, 008 판정. 006이 종료 때 기기 고도 `gapSplits`를 쓴다. |
-| 종료 처리 | 서버 DEM(`POST /elevation:lookup`, [openapi.yaml](openapi.yaml)) | 009 판정·그래프, 최종 `tracking.gapSplits`. 실제 DEM 데이터 적재·배포는 EC2 지급 뒤라 그 전에는 조회 실패 경로(`DEVICE`/`NONE`)로 동작한다. |
+| 종료 처리 | 서버 DEM(`POST /elevation:lookup`, [openapi.yaml](openapi.yaml)) | 009 판정·그래프, 최종 `tracking.gapSplits`. 실제 DEM 데이터 적재·배포는 EC2 지급 뒤라 그 전에는 조회 실패 경로(`DEVICE`/`NONE`)로 동작한다. 서버에 타일 디렉터리가 없거나 비어 있으면 503 `ELEVATION_UNAVAILABLE`, 타일은 있는데 데이터가 없는 점(바다·범위 밖)은 null이다. |
 
 `FinalizeRunResultUseCase`가 확정 `gapSplits`의 유일한 writer다. DEM 조회가 성공하면 `FinalGapResolver` 결과를 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Gap(gapSplits, gapSource = DEM))`으로 한 번 쓴다(001 tracking 영역 작성자는 기록 장치이므로 같은 기기에서 쓴다. `gapSource`는 001 1.1.0 `Report.gapSource`에 저장된다). 실패하면 006 `gapSplits`를 그대로 담아 `gapSource = DEVICE`(또는 `NONE`)로 같은 메서드를 한 번 부른다. 001은 이 묶음을 종료 뒤 한 번만 받는다. 그 뒤 누구도 `gapSplits`를 다시 쓰지 않는다. 008의 달리는 중 신호는 DEM으로 다시 판정하지 않는다.
 
 ## ElevationRepository
 
-`lookup(samples: List<LatLng>): DomainResult<ElevationProfile>`. 10m 간격 최대 4,000점, timeout 1.5초, 재시도 없음. 오프라인·timeout·5xx는 `Unavailable`. 요청 좌표를 로그에 남기지 않는다. 결과는 따로 캐시하지 않고 `FinalizeRunResultUseCase`가 001 1.1.0 `Report.elevationProfile`로 저장한다. report가 이미 있는 기록(재열람·다른 기기)은 저장된 `elevationProfile`을 읽고 다시 조회하지 않는다.
+`lookup(samples: List<LatLng>): DomainResult<ElevationProfile>`. 10m 간격 최대 4,000점, timeout 1.5초, 재시도 없음. 오프라인·timeout·5xx(타일 미설정 503 `ELEVATION_UNAVAILABLE` 포함)와 값이 모두 null인 응답은 `Unavailable`. 요청 좌표를 로그에 남기지 않는다. 결과는 따로 캐시하지 않고 `FinalizeRunResultUseCase`가 001 1.1.0 `Report.elevationProfile`로 저장한다. report가 이미 있는 기록(재열람·다른 기기)은 저장된 `elevationProfile`을 읽고 다시 조회하지 않는다.
