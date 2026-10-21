@@ -215,7 +215,7 @@ Epic: S15P31E104-111
 
 **Purpose**: Story를 가로지르는 이어 가기·offline·복원 검증, 실제 011·012·013 연동, 지표 확인
 
-- [ ] T082 [P] 온보딩 도중 강제 종료 후 재실행 시 마지막 저장 단계의 다음 화면에서 이어 가는 Compose UI test를 쓴다(SC-006, quickstart 6-1) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/OnboardingResumeTest.kt)
+- [x] T082 [P] 온보딩 도중 강제 종료 후 재실행 시 마지막 저장 단계의 다음 화면에서 이어 가는 Compose UI test를 쓴다(SC-006, quickstart 6-1) (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/OnboardingResumeTest.kt)
 - [ ] T083 [P] 비행기 모드로 전체 온보딩 후 네트워크 복구 시 `GET /me/profile`·`GET /me/onboarding` 값이 Room과 같은지, 재설치 후 온보딩이 다시 뜨지 않는지 검증한다(quickstart 6-3·6-4) (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/OnboardingOfflineSyncTest.kt)
 - [ ] T084 [P] 클라이언트·서버 `goalInputCases` 결과가 같은지 한 번에 확인하는 Gradle 검증을 묶는다(SC-004) (server/src/test/java/com/learnrun/onboarding/GoalInputParityTest.java)
 - [ ] T085 011·013 구현이 들어오면 fake 대신 실제 `WeightRecordRepository`·`HealthWeightReader`를 Hilt에 연결하고, 012 구현이 들어오면 `LearnRunNavHost.kt`의 자리 표시를 실제 `RunReminderPrompt`로 바꾼다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingDataModule.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)

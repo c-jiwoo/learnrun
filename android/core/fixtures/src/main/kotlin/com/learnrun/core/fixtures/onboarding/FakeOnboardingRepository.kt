@@ -49,7 +49,7 @@ class FakeOnboardingRepository(
         return patchFor(input, clearAnswer)
             .let { patch -> if (patch == null) DomainResult.Success(Unit) else profiles.patch(patch).map { } }
             .flatMap { progress.value.advance(input.step, now()) }
-            .map { if (clearAnswer) it.copy(runAnswerChoice = null) else it }
+            .map { it.withAnswer(input) }
             .map { saved ->
                 inputs += input
                 progress.value = saved
@@ -89,3 +89,27 @@ class FakeOnboardingRepository(
             }
         }
 }
+
+/** core:data `OnboardingRepositoryImpl`과 같이 단계 값 중 진행 상태에 남기는 것(이어 가기 판단·SC-003 집계용). */
+private fun OnboardingProgress.withAnswer(input: OnboardingStepInput): OnboardingProgress =
+    when (input) {
+        is OnboardingStepInput.ExperienceAnswer -> {
+            copy(runAnswerChoice = runAnswerChoice?.takeIf { it.isAllowedFor(input.experience) })
+        }
+
+        is OnboardingStepInput.RunAnswer -> {
+            copy(runAnswerChoice = input.choice)
+        }
+
+        is OnboardingStepInput.GoalAnswer -> {
+            copy(recommendedAxis = input.recommendedAxis, axisKeptDefault = input.axis == input.recommendedAxis)
+        }
+
+        is OnboardingStepInput.WeeklyFrequencyAnswer -> {
+            copy(recommendedWeeklyFrequency = input.recommended, weeklyFrequencyKeptDefault = input.count == input.recommended)
+        }
+
+        is OnboardingStepInput.ReminderAnswer -> {
+            copy(reminderOutcome = input.outcome)
+        }
+    }
