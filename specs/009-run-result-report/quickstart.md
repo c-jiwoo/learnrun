@@ -8,6 +8,8 @@
 cd android
 ./gradlew :core:domain:test --tests "com.learnrun.core.domain.report.*"
 ./gradlew :feature:report:testDebugUnitTest
+./gradlew :core:data:testDebugUnitTest --tests "*UploadHold*"            # 짧은 기록 전송 보류
+./gradlew :feature:tracking:testDebugUnitTest --tests "*ShortRunHold*"   # 006 종료 연동
 ./gradlew :feature:report:connectedDebugAndroidTest     # Compose UI, 에뮬레이터 API 28·37
 ./gradlew :benchmark:connectedBenchmarkAndroidTest      # 실기기 release 빌드
 cd ../server
@@ -15,6 +17,8 @@ cd ../server
 ```
 
 기대: 모든 테스트 통과. 같은 seed로 두 번 돌려도 결과 값이 같다.
+
+카카오맵으로 경로 지도를 보려면 `android/local.properties`에 `learnrun.kakaoNativeAppKey=<네이티브 앱 키>`를 넣고 ARM 실기기에서 실행한다. 키는 커밋하지 않는다. 카카오 개발자 콘솔에 Android 플랫폼(패키지명)과 debug·release 키 해시를 등록해야 지도가 뜬다(콘솔 세부 절차는 확인 필요, research 5절). 키가 없거나 x86_64 에뮬레이터·테스트에서는 지도 배경 없는 `RouteCanvas`로 그린다.
 
 실행 결과는 `specs/009-run-result-report/verification.md`에 명령, 실행 일시, 기기·API 레벨, 통과·실패 수, 벤치마크 중앙값·P90, 표와 다른 항목을 남긴다.
 
@@ -46,7 +50,10 @@ cd ../server
 | 첫 측정 | 001 `FIRST_VALID` | 비율·통과 비움, 003 결과 흐름으로 이동 | US1-6, FR-005 |
 | 케이던스 없음 | 001 `NO_CADENCE` | 케이던스·걸음 수 "측정 안 됨" | US1-7, FR-009 |
 | 무효 측정 | 001 `INVALID_ASSESSMENT` | 무효 이유·해결 방법·"다시 재기"만, 체감 강도 없음 | US1-9 |
-| 짧은 기록 | `SHORT_300M`(목표 미달) | 판정 없음, "저장할까요?". 버리기: 서버 반영 전이면 로컬에서 지움, 반영 뒤면 판정 없이 보관 | FR-006 |
+| 인터벌 판정 줄 | 001 `INTERVAL`, 007 빠른 구간 평균 달성률 0.82 fake | 판정 줄에 통과와 "빠른 구간 평균 달성률 82% · 기준 70%"만, "목표 페이스로 달린 시간"·구간 페이스 고르기 없음, 구간별 값은 `INTERVAL` 자리 | FR-008 |
+| 경로 지도 | 001 `MAINTENANCE`, 앱 키 없음 / 있음(ARM 실기기) | 키 없음·에뮬레이터: `RouteCanvas`로 출발·도착·끊긴 구간. 키 있음: 카카오맵 위에 같은 표시. 서버로 경로 좌표를 보내는 요청 없음 | FR-008, research 5절 |
+| 짧은 기록 | `SHORT_300M`(목표 미달) | 판정 없음, "저장할까요?". 종료 직후 그 run의 `START` 외 outbox 행이 나가지 않음. 보관·응답 없이 닫기 → 전송. 버리기 → 로컬 기록·outbox 삭제, 서버 요청 없음. 결과 화면에서 프로세스 종료 → 다음 실행 때 전송. 이미 종료 영역이 서버에 반영된 기록은 버리기여도 판정 없이 보관 | FR-006, research 15절 |
+| 짧은 기록 예외 | `G10_SHORT_400M`(004 목표 400m 달성) | 보류 없음, 정상 판정 | FR-006 |
 | 판정 중 | 001 `WATCH_ONLY` + RECORD 도전, 수신 미완료 | 통과 자리 "판정 중", 실측 자리 "계산 중" | FR-036 |
 | 3초 표시 | 2시간 기록, DEM 1.4초 지연 fake | 종료 → 판정 줄·경로·요약·고칠 점 그려짐 3초 이내 | SC-001 |
 | "워치만" 3초 표시 | 001 `WATCH_ONLY`, 013 수신 완료 fake, DEM 1.4초 지연 | 수신 완료 → 결과 알림 진입 → 판정 줄·경로·요약·고칠 점 3초 이내 | SC-001 |
@@ -113,6 +120,8 @@ cd ../server
 
 ## 서버
 
+서버 테스트는 001 `ApiIntegrationTest`(Testcontainers PostgreSQL 16, Docker가 없으면 embedded PostgreSQL)와 `server/src/test/resources/elevation/`의 샘플 GeoTIFF 타일로 돈다. 로컬 실행도 `local` profile에서 같은 샘플 타일을 쓴다. 한반도 전체 타일 적재·배포·실서버 확인은 EC2를 받은 뒤 한다(tasks T089).
+
 ```bash
 cd server
 ./gradlew bootRun --args='--spring.profiles.active=local'
@@ -121,4 +130,4 @@ curl -s -X POST http://localhost:8080/api/v1/elevation:lookup \
   -d '{"points":[{"latitude":37.5665,"longitude":126.9780},{"latitude":33.0,"longitude":125.0}]}'
 ```
 
-기대: `200`, `dataset="copernicus-glo30"`, 첫 값은 숫자, 바다 점은 null. 4,001개 점은 `400`. 서버 로그에 좌표가 없다. `ReportConsistencyValidator` 테스트는 비율 0.69 + `passed=true`, RECORD 도전 실측 null + `passed=true`, 확정 비율 변경 mutation을 각각 422로 거절한다.
+기대: `200`, `dataset="copernicus-glo30"`, 첫 값은 숫자(샘플 타일 범위 안), 바다 점은 null. 샘플 타일 밖 점도 null이다. 4,001개 점은 `400`. 서버 로그에 좌표가 없다. `ReportConsistencyValidator` 테스트는 비율 0.69 + `passed=true`, RECORD 도전 실측 null + `passed=true`, 확정 비율 변경 mutation을 각각 422로 거절한다.

@@ -1,6 +1,6 @@
 # 009 기술 결정
 
-기준일: 2026-10-19. 공통 스택·동기화·시간 규칙은 001 [research.md](../001-foundation/research.md)를 따른다. 초안 값은 `shared/rules/report-rules.json`(`version: "report-1.0.0"`)에 두고 팀 확정 전 임시 값이다. 버전 관리 방식은 008 research 10절과 같다.
+기준일: 2026-10-19(2026-10-21 clarify 반영: 5·6·12·15절). 공통 스택·동기화·시간 규칙은 001 [research.md](../001-foundation/research.md)를 따른다. 초안 값은 `shared/rules/report-rules.json`(`version: "report-1.0.0"`)에 두고 팀 확정 전 임시 값이다. 버전 관리 방식은 008 research 10절과 같다.
 
 ## 1. 판정 위치와 서버 역할
 
@@ -28,9 +28,18 @@
 
 ## 5. 경로 지도
 
-- **Decision**: **확인 필요(후속: 009, 001 법무)**. 임시 기본값은 외부 지도 없이 `core/designsystem/route/RouteCanvas`로 경로 선·출발·도착 점·끊긴 구간을 그린다. 렌더러를 `RouteMapRenderer` 인터페이스 뒤에 두어 나중에 지도 SDK로 바꾼다. 후보 1순위는 Naver Maps Android SDK(국내 지도 품질, 한국어 지명)이고 Kakao Maps SDK, Google Maps SDK for Android를 함께 비교한다. 비교 항목은 과금·무료 한도, 키 관리, 약관상 위치 처리, 지도 타일 요청으로 provider에 전달되는 위치 범위, minSdk 28 지원이다.
-- **Rationale**: 001 research 9절이 좌표를 외부 provider에 보내는 기본값을 막았다. 지도 없이도 FR-008의 출발·도착·끊긴 구간 요구는 채운다. 기기 안 렌더링이라 3초 표시에 영향이 없다.
-- **Alternatives considered**: 처음부터 Google Maps를 쓰면 국내 상세 지도 품질과 위치 전송 검토가 남는다. 정적 지도 이미지 API는 좌표를 URL로 보낸다. OSM 타일 직접 사용은 공용 타일 서버 이용 정책상 앱 트래픽에 맞지 않는다.
+- **Decision** (2026-10-21 clarify): 카카오맵 Android SDK v2 위에 경로 선·출발·도착 표시·끊긴 구간을 그린다.
+  - 구조: 화면은 `core/designsystem/route/RouteMapRenderer` 인터페이스만 안다. 구현은 두 개다.
+    - `KakaoRouteMap`(`feature/report/route/`): `MapView` + `KakaoMap`의 경로 선(RouteLine)과 출발·도착 라벨로 그린다. 끊긴 구간은 선을 나눠 점선 스타일로 그린다. 카메라는 경로 경계 상자에 맞춘다.
+    - `RouteCanvas`(`core/designsystem/route/`): 지도 배경 없이 Compose Canvas로 같은 내용을 그리는 fallback이다.
+  - 고르는 규칙: 앱 키가 비어 있거나, SDK 초기화·인증이 실패하거나(`MapLifeCycleCallback.onMapError`), 기기 ABI가 SDK 지원 대상(`armeabi-v7a`·`arm64-v8a`)이 아니면 `RouteCanvas`를 쓴다. x86_64 에뮬레이터와 JVM·Compose UI 테스트는 항상 `RouteCanvas`로 돈다. 지도가 늦게 뜨거나 실패해도 결과 화면의 다른 블록은 기다리지 않는다(SC-001은 경로 블록 자리가 그려진 시점, `RouteCanvas`는 바로 그림).
+  - 의존성(공식 문서 2026-10-21 확인): maven 저장소 `https://devrepo.kakao.com/nexus/repository/kakaomap-releases/`, `com.kakao.maps.open:android:2.15.2`, `Application`에서 `KakaoMapSdk.init(context, 네이티브 앱 키)`, Android 6.0(API 23) 이상·OpenGL ES 2.0 이상, `INTERNET` 권한, 카카오 개발자 콘솔에 Android 플랫폼(패키지명) 등록 후 키 해시 등록.
+  - 앱 키: 저장소에 커밋하지 않는다. `local.properties`의 `learnrun.kakaoNativeAppKey`(또는 같은 이름의 Gradle property)를 읽어 `BuildConfig.KAKAO_NATIVE_APP_KEY`로 넣고, 값이 없으면 빈 문자열로 빌드되어 `RouteCanvas`로 동작한다. CI도 키 없이 돈다. debug·release 키 해시는 각자 콘솔에 등록한다.
+  - 위치 전송 범위: 경로 좌표는 SDK 안에서 로컬로 그리고 서버(우리 서버·카카오)로 올리지 않는다. 지도 타일 요청에는 화면에 보이는 영역(타일 좌표·확대 수준)이 실려 카카오로 간다. 즉 "대략 어디를 달렸는지"는 카카오에 전달된다.
+  - **확인 필요(001 담당 결정)**: 001 research 9절은 "좌표를 외부 provider에 보내는 기본값을 허용하지 않는다"고 정했다. 타일 요청으로 보이는 영역이 전달되는 것이 이 원칙에 걸리는지, 위치정보 처리 방침·동의 문구에 카카오 지도 사용을 넣어야 하는지 001 담당이 정한다. 001 문서는 009에서 고치지 않는다. 임시 동작: 카카오맵을 쓰고(앱 키가 있을 때), 경로 좌표는 SDK 밖으로 보내지 않으며, 앱 키는 `local.properties`·BuildConfig로만 넣는다. 001 결정이 "불가"면 앱 키를 비워 `RouteCanvas`로 돌리면 되므로 코드 변경 없이 되돌릴 수 있다.
+  - **확인 필요(후속: 009)**: 카카오맵 SDK 이용 약관·무료 사용량과 초과 과금, SDK가 타일 외에 보내는 통계·로그 항목, 키 해시 등록 절차의 콘솔 화면 세부, 2.15.2가 targetSdk 37·Kotlin 2.2.20·R8 설정과 충돌하지 않는지(consumer ProGuard 규칙 포함). 문서에 x86 ABI 언급이 없어 에뮬레이터 지원 여부도 실제로 확인한다.
+- **Rationale**: clarify로 지도 배경을 쓰기로 했다. 국내 지도·한국어 지명 품질이 좋고 SDK가 경로 선·라벨을 기본 제공한다. 렌더러 인터페이스를 두면 001 결정·키 미설정·테스트 환경에서 같은 화면을 `RouteCanvas`로 그릴 수 있고, 011 상세도 같은 인터페이스를 쓴다.
+- **Alternatives considered**: Naver Maps SDK는 품질이 비슷하지만 clarify에서 카카오로 정했다. Google Maps SDK는 국내 상세 지도 품질이 떨어진다. 정적 지도 이미지 API는 경로 좌표를 URL로 보내 001 원칙에 더 크게 걸린다. 지도 없이 `RouteCanvas`만 쓰는 안은 fallback으로 남긴다.
 
 ## 6. 고도(DEM)와 GAP
 
@@ -39,6 +48,8 @@
   - 조회: 종료 처리에서 경로를 누적 거리 10m 간격(최대 4,000점)으로 뽑아 한 번 보낸다. timeout 1.5초. 실패·오프라인이면 006이 기기 고도로 쓴 `gapSplits`를 그대로 두고(`gapSource=DEVICE`), 기기 고도도 없으면 원 페이스로 계산한다(`gapSource=NONE`). DEM 실패 시 고도 그래프는 "없음"이다. 나중에 다시 조회해 결과를 바꾸지 않는다.
   - GAP 계산식은 006 `GapCalculator`(`core/domain/tracking/gap`, Minetti, 경사 ±0.25, 수평 30m 평활) 하나다. 009는 별도 식을 두지 않는다. `FinalizeRunResultUseCase`가 DEM 고도를 `GapCalculator`에 넣어 1km `gapSplits`를 다시 계산하고 tracking 영역에 한 번 쓴다. 이 use case가 `gapSplits` 확정값의 유일한 writer다([contracts/gap-elevation.md](contracts/gap-elevation.md)).
   - 달리는 중 GAP은 006이 기압계·GPS 고도로 계산한 `LiveGap`이고 008 판정에 쓴다. 1분 창 GAP 거리도 `gapSource`에 맞춰 DEM 고도 또는 기기 고도로 같은 `GapCalculator`를 불러 만든다.
+  - 구현 범위(2026-10-21 clarify): 서버 `POST /elevation:lookup`(타일 로더·보간·컨트롤러)과 앱 `ElevationRepository` 연동을 이번에 모두 만든다. 검증은 두 가지로 한다. 서버 테스트는 001과 같은 Testcontainers PostgreSQL 16(Docker 없으면 embedded PostgreSQL) 기반 `ApiIntegrationTest`에서 저장소에 넣은 작은 샘플 GeoTIFF 타일(서울 일부·바다 한 칸, 수백 KB 이하)로 돌린다. 앱 연동은 로컬 서버(`local` profile, 같은 샘플 타일)에 에뮬레이터를 붙여 quickstart `curl`과 종료 처리로 확인한다. 한반도 전체 DEM 타일 적재, 서버 배포, 실서버에서 앱 연동 확인은 EC2를 받은 뒤 한다(tasks T089). 그 전까지 실제 앱은 DEM 조회가 실패하는 경로(006 기기 고도 GAP `gapSource=DEVICE`, 고도 그래프 "없음")로 동작하며, 이 경로는 이미 정상 흐름이라 기능이 막히지 않는다.
+  - 타일 경로는 설정값(`learnrun.elevation.tile-dir`)이고 타일이 없으면 서버는 조회 결과를 모두 null로 돌려준다. 앱은 값이 모두 null인 응답을 실패와 같게 보고 `elevationProfile`을 저장하지 않는다.
 - **Rationale**: spec Assumptions가 GPS 고도 대신 DEM을 요구한다. 좌표는 어차피 우리 서버로 동기화되므로 자체 서버 조회는 외부 전송을 늘리지 않는다. 요청은 저장·로그하지 않는다. GLO-30은 건물·수목 높이가 섞인 DSM이라 도심에서 오차가 있어, `GapCalculator`의 평활화·경사 상한으로 줄이고 NGII DEM 확인 후 바꾼다. 계산식이 하나여야 006·008·009·011이 같은 `gapSplits`를 본다.
 - **Alternatives considered**: Google Elevation API는 좌표를 외부로 보내고 과금된다. Open-Elevation·OpenTopoData 공용 API는 SLA가 없고 외부 전송이다. 기기에 DEM을 넣으면 한반도 30m만 수백 MB라 앱 크기에 맞지 않는다. 기압계 고도는 기기마다 없고 절대값이 흔들린다.
 
@@ -81,7 +92,7 @@
 - **Decision**:
   - 이동(FR-037): Navigation Compose route `report/{runId}?entry=FINISH|RECORDS|NOTIFICATION`. `FINISH`·`NOTIFICATION`에서 닫으면 `popUpTo(stage)`로 홈, `RECORDS`면 `popBackStack()`. `ASSESSMENT` 기록은 003 결과 route로 넘기고 003 흐름이 끝난 뒤 홈으로 간다.
   - 판정 중(FR-036): 001 `judgement.status == PENDING`이면 통과 자리에 "판정 중", 실측 기록 자리에 "계산 중"을 보인다. PENDING은 RECORD 기록 도전에서 013 수신 완료 전처럼 실측 기록을 아직 계산할 수 없을 때만 생긴다.
-  - 짧은 기록(FR-006): 거리 < 500m 또는 이동 < 3분이고 004가 배치한 목표를 채우지 않았으면 판정하지 않고 "저장할까요?"를 묻는다. 저장하면 비율·통과 null로 report를 쓰고, 버리면 서버 ack 전인 기록만 로컬에서 기록·outbox를 함께 지운다. 이미 서버에 올라간 기록은 지우지 않고 판정 없이 남긴다(spec FR-006).
+  - 짧은 기록(FR-006): 거리 < 500m 또는 이동 < 3분이고 004가 배치한 목표를 채우지 않았으면 판정하지 않고(report는 비율·통과 null, `TOO_SHORT`) "저장할까요?"를 묻는다. 서버 전송 보류와 해제는 아래 15절을 따른다. "보관"이면 보류를 푼다. "버리기"면 로컬에서 기록·보류 중 outbox를 함께 지운다. 이미 종료 영역이 서버에 반영된 기록은 지우지 않고 판정 없이 남긴다(spec FR-006).
 - **Rationale**: spec FR-006·FR-036·FR-037, 004 Assumptions의 "판정 중" 정의.
 - **Alternatives considered**: 결과 화면을 back stack에 남기면 홈에서 뒤로 가기로 다시 결과가 열린다.
 
@@ -113,7 +124,7 @@
 4. 비교 대상 축하: spec Key Entities·FR-011을 011 누적 거리 이정표 참조로 고쳤다(11절).
 5. 맞바람 띠: 001 1.1.0 `Tracking.segments`의 `HEADWIND`로 그린다.
 6. 멈춘 구간: spec Edge Cases·FR-001을 "006이 기록한 멈춤(판정 제외) 구간"으로 고쳤다. `Tracking.segments`의 `STOPPED_EXCLUDED`를 읽고 `Pause.kind`에 새 값을 요청하지 않는다.
-7. FR-006 버리기: 서버 반영 전에만 지우고 반영 뒤에는 판정 없이 보관한다고 spec에 넣었다(12절).
+7. FR-006 버리기: 서버 반영 전에만 지우고 반영 뒤에는 판정 없이 보관한다고 spec에 넣었다(12절). 2026-10-21 clarify로 짧은 기록은 사용자가 답할 때까지 전송을 보류하도록 바꿨다(15절).
 8. GAP: 계산식은 006 `GapCalculator` 하나, 확정 `gapSplits`의 writer는 009 `FinalizeRunResultUseCase` 하나다(6절).
 9. FR-017 "없음": 기본 문구 하나(`report.fix.none`)를 보인다고 spec에 넣었다(9절).
 
@@ -121,4 +132,21 @@
 
 1. Edge Cases의 "GPS 이상으로 버린 구간"은 `segments`의 `SIGNAL_LOST`로 그리고, 그 밖에 연속 점 시각 차가 10초를 넘으면 끊긴 구간으로 그린다.
 2. US5-5 "사진 접근 권한 거절"은 Photo Picker를 쓰면 권한 요청이 없다(선택기 사용 불가·취소를 같은 흐름으로 처리).
-3. 인터벌 기록은 001에서 전체 `inRangeTimeRatio`가 null이고 통과는 007 FR-016이 정하는데, FR-008 맨 위 줄에 무엇을 보일지 spec에 없다(맨 위는 통과 여부와 "빠른 구간 평균 달성률 N% · 기준 70%", 비율 줄 생략).
+3. ~~인터벌 기록의 FR-008 맨 위 줄~~ → 2026-10-21 clarify로 정함: 통과 여부와 "빠른 구간 평균 달성률 N% · 기준 70%", 비율 줄·구간 페이스 고르기 생략(spec FR-008).
+4. 2026-10-21 clarify 반영: 서버 DEM 범위(6절), 카카오맵 경로 지도(5절), 짧은 기록 전송 보류(15절). 5절의 001 원칙 관계와 15절의 서버 미완료 run 정리는 확인 필요로 남겼다.
+
+## 15. 짧은 기록 전송 보류 (2026-10-21 clarify)
+
+- **Decision**:
+  - 보류 대상: 006 종료 처리에서 `ShortRunPolicy.shouldHold(start, tracking, rules)`(`core/domain/report`, 009 소유)가 true인 기록. 조건은 FR-006과 같다: 거리 < 500m 또는 이동 < 3분, 004가 배치한 목표를 채운 스테이지 달리기(`tracking.completed == true`)가 아님, 측정(`ASSESSMENT`)이 아님, 종료 사유가 `START_FAILED`가 아님. 기준값은 `report-rules.json`의 `minDistanceMeters`·`minMovingMs`를 그대로 쓴다.
+  - 보류 방법: Room `run_upload_holds(runId PK, heldAt)` 표를 둔다. 006이 `RunRepository.finish`로 종료 tracking을 쓰는 같은 트랜잭션에서 이 행을 넣는다(001 `RunRepository.finish`에 `holdUpload: Boolean` 인자 추가, 기본 false). 트랜잭션을 나누면 그 사이에 `SyncWorker`가 tracking 행을 보낼 수 있어서다. 001 `SyncCoordinator`는 hold 행이 있는 run의 `START`를 뺀 영역 outbox 행(`TRACKING`·보충 묶음·`REPORT`·004 `JUDGEMENT`)을 보내지 않고 남겨 둔다. `START` 행은 달리기 시작 때 이미 보냈으므로 그대로다(001 1.1.0 규칙). 진행 중 tracking 행을 보내지 않는 기존 규칙과 같은 자리에 조건 하나를 더하는 것이다.
+  - 풀기(전송): 아래 셋 중 먼저 오는 때에 hold 행을 지우고 sync를 깨운다. outbox 행은 그대로라 지우는 순간부터 평소처럼 나간다.
+    1. "보관"을 고름: hold 행을 지운다. report(비율·통과 null, `TOO_SHORT`)는 종료 처리가 묻기 전에 이미 로컬에 썼으므로 그 outbox 행도 같이 나간다.
+    2. 응답 없이 결과 화면을 나감: `ResultViewModel`이 화면 이탈(닫기·뒤로 가기, `onCleared`)에서 "보관"과 같은 처리를 한다.
+    3. 앱 종료: 프로세스가 죽으면 위 두 경로가 돌지 않는다. 그래서 **다음 프로세스 시작 때** 남은 hold 행을 모두 풀고 보낸다. `Application.onCreate`에서 계정 DB를 연 직후 `ReleaseStaleUploadHolds`를 한 번 부르고, 그 뒤에 `SyncWorker`를 예약한다. 시작 시점에는 결과 화면이 열려 있을 수 없으므로 남은 hold는 모두 "응답 없음"이다. 시스템이 프로세스 종료 뒤 결과 화면 back stack을 복원해도 hold가 이미 풀렸으므로 "저장할까요?"를 다시 묻지 않고 판정 없이 보관된 상태로 보인다.
+  - 버리기: 한 트랜잭션에서 hold 행, 그 run의 보내지 않은 outbox 행, run 집계(경로·구간 포함), 009 `run_report_details`를 지운다. 001 data-model 16절의 "outbox 삭제는 ack 반영과 같은 트랜잭션에서만"의 예외이며 이 경로 하나만 허용한다. 종료 tracking 영역이 이미 서버에 ack된 기록(hold 전에 다른 경로로 보낸 경우)은 지우지 않고 "보관"과 같이 처리한다(FR-006).
+  - "워치만" 기록: 013이 휴대폰으로 넘긴 뒤 저장하는 경로라 006 종료 처리를 거치지 않는다. 이번 보류 대상에서 뺀다(임시). 버리기를 고르면 위 규칙대로 이미 반영됐으면 보관한다. **확인 필요(후속: 013)**: 013 수신 저장에도 같은 hold를 걸지.
+- **Rationale**: clarify 결정을 그대로 따른다. 종료 순간 사용자는 아직 답하지 않았으므로 서버에 올리지 않아야 "버리기"가 로컬 삭제만으로 끝난다. 프로세스 종료 순간에는 코드를 확실히 돌릴 수 없으므로 "앱이 종료되면 보낸다"는 다음 실행 때 보내는 것으로 보장한다. hold를 outbox 행 상태가 아니라 별도 표로 두면 006 종료 뒤 009·004가 추가로 만드는 report·GAP 보충·judgement 행도 같은 조건 하나로 막힌다.
+- **Alternatives considered**: outbox `state`에 `HELD`를 더하면 run 하나에 행이 여러 개 생길 때마다 상태를 맞춰야 하고 001 상태 전이(`PENDING → SYNCING → SYNCED`)를 바꿔야 한다. 결과 화면에서 일정 시간(예: 5분) 뒤 자동 해제는 clarify 결정에 없는 규칙을 더한다. `ProcessLifecycleOwner` `ON_STOP`에서 푸는 방식은 앱을 잠깐 내려도 풀려 버려 "버리기"를 못 하게 된다. WorkManager 지연 작업으로 푸는 방식은 프로세스가 죽어도 돌지만 결과 화면이 열려 있는지 알 수 없다.
+- **확인 필요(001 담당)**: 온라인이면 `START` 영역은 달리기 시작 때 이미 서버에 있다. "버리기" 뒤 서버에는 종료되지 않은 run(시작 영역만)이 남는다. 서버·다른 기기가 이런 run을 기록 목록이나 복구에 쓰지 않는지, 정리(삭제·만료) API가 필요한지 001 담당이 정한다. 임시 동작: 로컬만 지우고 서버의 시작 영역은 그대로 둔다. 001 `InitialRestore`는 `endedAt`이 없는 서버 run을 완료 기록으로 보지 않는다(2026-10-21 dev 코드 기준).
+
