@@ -34,6 +34,8 @@ object FrequencyTestTags {
     const val PLUS = "onboarding_frequency_plus"
     const val COUNT = "onboarding_frequency_count"
     const val NEXT = "onboarding_frequency_next"
+
+    val stepper = StepperTags(MINUS, COUNT, PLUS)
 }
 
 /** "일주일에 몇 번 달릴까요?" 단계(T050). 저장을 마치면 [onNext]로 알림 단계로 넘어간다. */
@@ -57,8 +59,6 @@ fun FrequencyScreen(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val decreaseLabel = stringResource(R.string.onboarding_frequency_decrease)
-    val increaseLabel = stringResource(R.string.onboarding_frequency_increase)
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(OnboardingDimens.screenPadding),
         verticalArrangement = Arrangement.spacedBy(OnboardingDimens.sectionGap),
@@ -72,35 +72,14 @@ fun FrequencyScreen(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(OnboardingDimens.sectionGap, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedButton(
-                onClick = onDecrease,
-                enabled = state.canDecrease,
-                modifier =
-                    Modifier
-                        .size(OnboardingDimens.stepperButton)
-                        .semantics { contentDescription = decreaseLabel }
-                        .testTag(FrequencyTestTags.MINUS),
-            ) { Text("−") }
-            Text(
-                text = state.count.toString(),
-                style = LearnRunTextStyles.metricLarge,
-                modifier = Modifier.testTag(FrequencyTestTags.COUNT),
-            )
-            OutlinedButton(
-                onClick = onIncrease,
-                enabled = state.canIncrease,
-                modifier =
-                    Modifier
-                        .size(OnboardingDimens.stepperButton)
-                        .semantics { contentDescription = increaseLabel }
-                        .testTag(FrequencyTestTags.PLUS),
-            ) { Text("+") }
-        }
+        FrequencyStepper(
+            count = state.count,
+            canDecrease = state.canDecrease,
+            canIncrease = state.canIncrease,
+            onDecrease = onDecrease,
+            onIncrease = onIncrease,
+            tags = FrequencyTestTags.stepper,
+        )
         Text(
             text = stringResource(R.string.onboarding_frequency_unit, state.count),
             style = MaterialTheme.typography.bodyMedium,
@@ -119,5 +98,55 @@ fun FrequencyScreen(
             enabled = state.loaded && !state.saving,
             modifier = Modifier.testTag(FrequencyTestTags.NEXT),
         )
+    }
+}
+
+/** −/+ 버튼 세 개의 test tag. 온보딩과 설정이 다른 tag를 쓴다. */
+class StepperTags(
+    val minus: String,
+    val count: String,
+    val plus: String,
+)
+
+/** 주간 빈도 −/+. 온보딩 주간 빈도 단계와 설정(US5)이 같이 쓴다. */
+@Composable
+internal fun FrequencyStepper(
+    count: Int,
+    canDecrease: Boolean,
+    canIncrease: Boolean,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    tags: StepperTags,
+) {
+    val decreaseLabel = stringResource(R.string.onboarding_frequency_decrease)
+    val increaseLabel = stringResource(R.string.onboarding_frequency_increase)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(OnboardingDimens.sectionGap, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedButton(
+            onClick = onDecrease,
+            enabled = canDecrease,
+            modifier =
+                Modifier
+                    .size(OnboardingDimens.stepperButton)
+                    .semantics { contentDescription = decreaseLabel }
+                    .testTag(tags.minus),
+        ) { Text("−") }
+        Text(
+            text = count.toString(),
+            style = LearnRunTextStyles.metricLarge,
+            modifier = Modifier.testTag(tags.count),
+        )
+        OutlinedButton(
+            onClick = onIncrease,
+            enabled = canIncrease,
+            modifier =
+                Modifier
+                    .size(OnboardingDimens.stepperButton)
+                    .semantics { contentDescription = increaseLabel }
+                    .testTag(tags.plus),
+        ) { Text("+") }
     }
 }
