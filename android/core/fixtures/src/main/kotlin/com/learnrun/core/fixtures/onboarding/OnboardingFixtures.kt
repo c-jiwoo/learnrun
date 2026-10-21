@@ -43,7 +43,7 @@ object OnboardingFixtures {
 
     /**
      * 클라이언트 GoalInputValidator와 서버 GoalInputPolicy가 같이 읽는 표(SC-004, research R8).
-     * code는 contracts/onboarding-api.yaml GoalValidationCode, field는 프로필 필드 경로다. WEIGHT 표본은 US4에서 더한다.
+     * code는 contracts/onboarding-api.yaml GoalValidationCode, field는 프로필 필드 경로다.
      */
     val goalInputCases: List<GoalInputCase> =
         listOf(
@@ -87,6 +87,19 @@ object OnboardingFixtures {
                 GoalInput(distanceMeters = 5_000.0, targetTimeMs = minutes(76)),
                 "TARGET_TIME_OUT_OF_RANGE" to TARGET_TIME,
             ),
+            // WEIGHT: 현재 체중은 꼭 받고 30~200kg·0.1kg 단위. 목표 체중(< 현재)과 기간(4~24주)은 각각 비워 둘 수 있다.
+            weightCase("체중 목표·기간 모두", 70.0, GoalInput(targetWeightKg = 65.0, periodWeeks = 8)),
+            weightCase("체중 목표 체중만", 70.0, GoalInput(targetWeightKg = 65.0)),
+            weightCase("체중 기간만", 70.0, GoalInput(periodWeeks = 8)),
+            weightCase("체중 목표 비움", 70.0, GoalInput()),
+            weightCase("체중 현재 체중 누락", null, GoalInput(targetWeightKg = 65.0), "CURRENT_WEIGHT_REQUIRED" to CURRENT_WEIGHT),
+            weightCase("체중 29.9kg", 29.9, GoalInput(), "WEIGHT_OUT_OF_RANGE" to CURRENT_WEIGHT),
+            weightCase("체중 200.1kg", 200.1, GoalInput(), "WEIGHT_OUT_OF_RANGE" to CURRENT_WEIGHT),
+            weightCase("체중 70.05kg", 70.05, GoalInput(), "WEIGHT_STEP_MISMATCH" to CURRENT_WEIGHT),
+            weightCase("체중 목표 = 현재", 70.0, GoalInput(targetWeightKg = 70.0), "TARGET_WEIGHT_NOT_LOWER" to TARGET_WEIGHT),
+            weightCase("체중 목표 > 현재", 70.0, GoalInput(targetWeightKg = 72.0), "TARGET_WEIGHT_NOT_LOWER" to TARGET_WEIGHT),
+            weightCase("체중 기간 3주", 70.0, GoalInput(periodWeeks = 3), "PERIOD_OUT_OF_RANGE" to PERIOD),
+            weightCase("체중 기간 25주", 70.0, GoalInput(periodWeeks = 25), "PERIOD_OUT_OF_RANGE" to PERIOD),
         )
 
     /** 단계 하나를 저장하는 데 걸린 시간으로 둔다. */
@@ -162,6 +175,9 @@ object OnboardingFixtures {
     private const val GOAL_DISTANCE = "goal.distanceMeters"
     private const val TARGET_DISTANCE = "targetDistanceMeters"
     private const val TARGET_TIME = "goal.targetTimeMs"
+    private const val CURRENT_WEIGHT = "currentWeightKg"
+    private const val TARGET_WEIGHT = "goal.targetWeightKg"
+    private const val PERIOD = "goal.periodWeeks"
 
     private fun minutes(value: Long): Long = Duration.ofMinutes(value).toMillis()
 
@@ -171,6 +187,22 @@ object OnboardingFixtures {
         input: GoalInput,
         vararg expected: Pair<String, String>,
     ): GoalInputCase = GoalInputCase(name, axis, input, expected = expected.map { (code, field) -> GoalViolation(code, field) })
+
+    private fun weightCase(
+        name: String,
+        currentWeightKg: Double?,
+        input: GoalInput,
+        vararg expected: Pair<String, String>,
+    ): GoalInputCase =
+        GoalInputCase(
+            name,
+            Axis.WEIGHT,
+            input,
+            currentWeightKg,
+            expected.map { (code, field) ->
+                GoalViolation(code, field)
+            },
+        )
 
     // "잘 모르겠어요"는 NEW에서만 고를 수 있으므로 NEW 표본에 둔다.
     private fun runAnswerFor(experience: Experience): RunAnswerChoice =

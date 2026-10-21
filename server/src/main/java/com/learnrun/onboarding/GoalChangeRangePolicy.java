@@ -39,9 +39,13 @@ public class GoalChangeRangePolicy implements FoundationSyncHook {
         continue;
       }
       Goal goal = readGoal(change);
+      // 체중 목표 예약은 004 후속 설계 전까지 만들지 않는다(001 T155로 스테이지 축에서도 빠졌다). 현재 체중이 예약에 없어 검사하지 않는다.
+      if (goal.axis() == Axis.WEIGHT) {
+        continue;
+      }
       // 예약의 RECORD 목표 거리는 goal.distanceMeters다.
       Double targetDistance = goal.axis() == Axis.RECORD ? goal.distanceMeters() : null;
-      List<GoalViolation> violations = policy.validate(goal.axis(), targetDistance, goal);
+      List<GoalViolation> violations = policy.validate(goal.axis(), targetDistance, goal, null);
       if (!violations.isEmpty()) {
         throw reject(change.id(), violations.get(0));
       }
