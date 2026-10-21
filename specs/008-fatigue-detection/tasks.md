@@ -45,7 +45,7 @@ Epic: S15P31E104-190
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다.
 
-- [ ] T005 [P] `FatigueRuleSet` 로딩·스키마 검사 단위 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatigueRuleSetTest.kt`)
+- [X] T005 [P] `FatigueRuleSet` 로딩·스키마 검사 단위 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatigueRuleSetTest.kt`)
 - [ ] T006 [P] `LiveFrameAssembler` 테스트 작성: 006 1Hz `RunSample` 5개를 5초 `LiveRunFrame` 하나로 묶고, `excluded` 샘플은 거리에서 빼고, 샘플 `excludedReason`(일시정지·`STOPPED_EXCLUDED`·`SIGNAL_LOST`)을 프레임 `state`로 옮기고, `liveGap.gapPaceSecPerKm`을 초당 GAP 거리로 바꿔 더한 값을 `gapDistanceMeters`로(null 샘플이 있으면 null), `SamplesDropped`가 낀 프레임은 `dropped=true` (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/input/LiveFrameAssemblerTest.kt`)
 - [ ] T007 [P] `RecordFrameSource` 테스트 작성: 저장 기록을 5초 프레임으로 바꿀 때 001 `pauses`와 `Tracking.segments`의 `STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`으로 `state`를 만들고, GAP 거리는 기기 고도로 006 `GapCalculator`를 불러 만들며, 같은 1Hz 데이터를 `LiveFrameAssembler`에 넣은 결과와 같은지 확인 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/input/RecordFrameSourceTest.kt`)
 - [ ] T008 [P] `MinuteMetricWindows` 테스트 작성: 009 `MinutePaceSeries` 창 경계에 같은 출처 케이던스 평균·심박 평균을 붙이고, `STOPPED_EXCLUDED`·일시정지 창은 빠지고 `SIGNAL_LOST`에서 창이 끊기며, `dropped` 프레임이 든 창은 판정에서 빠지고, 최근 10분 창만 유지 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/window/MinuteMetricWindowsTest.kt`)
