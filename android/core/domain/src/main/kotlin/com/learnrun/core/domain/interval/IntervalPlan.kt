@@ -224,6 +224,8 @@ data class IntervalView(
     val totalRemainingMs: Long,
     val adjusted: Boolean,
     val finishSuggested: Boolean,
+    // 처음 종료를 제안한 시각(정책 상태 finishSuggestedAt). 화면은 이 값으로 같은 달리기의 같은 제안인지 가린다.
+    val finishSuggestedAt: Instant? = null,
 ) : PolicyView
 
 /** 008이 구독하는 지금 구간(contracts/interval-result.md `IntervalSegmentsReader.current`). */

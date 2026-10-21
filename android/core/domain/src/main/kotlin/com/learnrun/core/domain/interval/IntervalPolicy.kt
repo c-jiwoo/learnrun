@@ -450,6 +450,7 @@ object IntervalPolicy : RunPolicy {
                                 .sumOf { it.plannedMs },
                     adjusted = segment.kind == SegmentKind.FAST && target != segment.targetPace,
                     finishSuggested = run.progress.finishSuggested,
+                    finishSuggestedAt = run.finishSuggestedAt,
                     segmentIndex = index,
                     segmentStartedAt = it.startedAt,
                 )
