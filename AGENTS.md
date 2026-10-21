@@ -25,9 +25,11 @@
 
 ## 화면(UI)을 만들거나 고칠 때
 
-- 레포 루트 `DESIGN.md`의 색·타이포그래피·간격·반경 토큰을 따른다. 화면 코드에 hex 색이나 크기 숫자를 직접 쓰지 않고 테마 토큰을 쓴다.
+- 구현 전에 `docs/design/screens.md`에서 화면의 Figma 노드를 찾아 Figma MCP(`get_design_context`, `get_screenshot`)로 연다.
+- 공용 UI는 `core/designsystem` 컴포넌트를 먼저 쓴다. 없으면 designsystem에 추가하고 상태별 `@Preview`를 붙인 뒤 쓴다(`DESIGN.md`의 공용 UI 우선).
+- 레포 루트 `DESIGN.md`의 색·타이포그래피·간격·반경 토큰을 따른다. 색·글자·간격·반경·그림자는 `LearnRunTheme` 토큰으로만 쓰고, 화면 코드에 hex 색이나 크기 숫자를 직접 쓰지 않는다.
 - 필요한 값이 `DESIGN.md`에 없으면 임의로 만들지 말고 `DESIGN.md`에 먼저 추가한 뒤 쓴다.
-- 디자인은 아직 초안이라 화면 구성은 spec을 따르고, `DESIGN.md`는 시각 규칙만 정한다.
+- 디오라마 시안은 확정됐다. 화면 구성은 spec과 시안을 함께 따르되 다르면 spec을 우선하고, 다른 점은 `docs/design/screens.md`에 적는다.
 
 ## 브랜치·커밋·MR을 만들 때
 
