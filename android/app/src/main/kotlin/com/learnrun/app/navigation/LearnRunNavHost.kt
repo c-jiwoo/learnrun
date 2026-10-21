@@ -40,8 +40,10 @@ import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.domain.assessment.AssessmentRepository
+import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.tracking.PolicyView
 import com.learnrun.feature.assessment.AssessmentNavigation
 import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.assessment.assessmentGraph
@@ -51,6 +53,7 @@ import com.learnrun.feature.assessment.reselect.ReselectionViewModel
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
+import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
 import kotlinx.coroutines.flow.flowOf
 
@@ -413,6 +416,21 @@ private fun LearnRunBottomBar(
                 modifier = Modifier.testTag(NavigationTestTags.tab(tab)),
             )
         }
+    }
+}
+
+/**
+ * 006 달리기 화면 `policySlot`에 정책별 화면 조각을 꽂는다. feature 모듈끼리 의존하지 않도록 app에서 잇는다.
+ * 007 인터벌은 `IntervalView`일 때 `IntervalRunPanel`을 그리고, 모르는 값이면 아무것도 그리지 않는다.
+ */
+@Composable
+fun RunPolicySlot(
+    view: PolicyView,
+    modifier: Modifier = Modifier,
+) {
+    when (view) {
+        is IntervalView -> IntervalRunPanel(view = view, modifier = modifier)
+        else -> Unit
     }
 }
 
