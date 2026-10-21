@@ -75,12 +75,12 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 1
 
-- [ ] T017 [P] [US1] 표본 `G01`~`G10` 입력·손계산 기대값을 채우고, 비율·`splitPaceCv`를 소수 넷째 자리까지 비교하는 golden 테스트 작성(SC-002) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/ReportGoldenSampleTest.kt`)
-- [ ] T018 [P] [US1] 범위 안 시간 비율 테스트 작성: 판정 창 0이면 null, 화면 백분율 내림(0.6958 → 69%) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/InRangeRatioCalculatorTest.kt`)
+- [x] T017 [P] [US1] 표본 `G01`~`G10` 입력·손계산 기대값을 채우고, 비율·`splitPaceCv`를 소수 넷째 자리까지 비교하는 golden 테스트 작성(SC-002) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/ReportGoldenSampleTest.kt`)
+- [x] T018 [P] [US1] 범위 안 시간 비율 테스트 작성: 판정 창 0이면 null, 화면 백분율 내림(0.6958 → 69%) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/InRangeRatioCalculatorTest.kt`)
 - [x] T019 [P] [US1] 1km GAP 구간 변동계수 테스트 작성: 완주 구간만, 모표준편차 ÷ 평균, 2개 미만 null, 고름 정도 4%·8% 경계 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/SplitPaceVariationTest.kt`)
 - [x] T020 [P] [US1] 목표 거리 실측 기록 테스트 작성: 두 점 사이 시간 선형 보간, 일시정지·멈춤 제외 이동 시간, 못 채우면 null, 측정 기록도 계산 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/TargetDistanceMeasurerTest.kt`)
 - [x] T021 [P] [US1] MET 칼로리 테스트 작성: 2011 표 선형 보간, 6.4km/h 경계, 001 `NO_WEIGHT` 5km 30분 → MET 9.991·65kg·324.7kcal(±0.1)·`weightSource=DEFAULT`, 이동 시간 0이면 null (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/calorie/MetCalorieEstimatorTest.kt`)
-- [ ] T022 [P] [US1] 판정 엔진 테스트 작성: 일반 `ratio ≥ 0.70`, RECORD 기록 도전 실측 기록·목표 기록 조건(FR-035), 측정은 비율·통과 null(`NO_TARGET_PACE`), 짧은 기록(500m·3분)과 004 목표 달성 예외, 인터벌 통과는 007 빠른 구간 평균 달성률, `durationGoalAchieved` 복사, 같은 입력 같은 결과 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/ReportJudgementEngineTest.kt`)
+- [x] T022 [P] [US1] 판정 엔진 테스트 작성: 일반 `ratio ≥ 0.70`, RECORD 기록 도전 실측 기록·목표 기록 조건(FR-035), 측정은 비율·통과 null(`NO_TARGET_PACE`), 짧은 기록(500m·3분)과 004 목표 달성 예외, 인터벌 통과는 007 빠른 구간 평균 달성률, `durationGoalAchieved` 복사, 같은 입력 같은 결과 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/judge/ReportJudgementEngineTest.kt`)
 - [x] T023 [P] [US1] 서버 DEM 조회 테스트 작성: 001 `ApiIntegrationTest`(Testcontainers PostgreSQL 16, Docker 없으면 embedded) 위에서 저장소의 샘플 GeoTIFF 타일(`server/src/test/resources/elevation/`)로 쌍선형 보간, 타일 밖 점 null, 바다 점 null, 4,001개 400, 응답 `dataset`, 로그에 좌표 없음, `learnrun.elevation.tile-dir`가 설정되지 않았거나 빈 디렉터리면 503 `ELEVATION_UNAVAILABLE`(001 오류 형식) (`server/src/test/java/com/learnrun/elevation/ElevationLookupTest.java`)
 - [x] T024 [P] [US1] `contracts/openapi.yaml`의 `lookupElevation` 계약 테스트 작성(200·400·503 응답 형식) (`server/src/test/java/com/learnrun/elevation/ElevationContractTest.java`)
 - [x] T025 [P] [US1] 서버 report 일관성 검사 테스트 작성: 비율 0.69 + `passed=true`, RECORD 도전 실측 null + `passed=true`, 앞의 둘은 422 `INVALID_TRANSITION`(reason `REPORT_INCONSISTENT`), 확정 비율 변경 mutation은 001 계약대로 409 `INVALID_TRANSITION`(reason `REPORT_FINALIZED`)으로 거절 (`server/src/test/java/com/learnrun/run/report/ReportConsistencyValidatorTest.java`)
