@@ -2,6 +2,10 @@ package com.learnrun.feature.stage
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import com.learnrun.core.designsystem.theme.WhiteGlassStyle
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -52,6 +56,20 @@ internal fun stageGoalText(goal: Goal): String =
             error("체중 목표는 스테이지 목표가 아니다")
         }
     }
+
+@Composable
+internal fun stageGoalAnnotatedText(goal: Goal): AnnotatedString {
+    val text = stageGoalText(goal)
+    return buildAnnotatedString {
+        text.forEach { character ->
+            if (character.isDigit() || character == '.' || character == ',') {
+                withStyle(WhiteGlassStyle.targetNumber.toSpanStyle()) { append(character) }
+            } else {
+                append(character)
+            }
+        }
+    }
+}
 
 @Composable
 private fun distanceText(meters: Double): String = stringResource(R.string.stage_goal_kilometers, number(meters / 1_000))
