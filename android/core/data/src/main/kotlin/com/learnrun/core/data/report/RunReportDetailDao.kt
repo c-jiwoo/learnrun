@@ -27,6 +27,9 @@ interface RunReportDetailDao {
         closedAt: Instant,
     ): Int
 
+    @Query("DELETE FROM run_report_details WHERE run_id = :runId")
+    suspend fun delete(runId: String): Int
+
     @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId)")
     suspend fun runExists(runId: String): Boolean
 }

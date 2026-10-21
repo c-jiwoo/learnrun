@@ -1,10 +1,17 @@
 package com.learnrun.core.data.report
 
+import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.domain.report.ReleaseStaleUploadHolds
 import com.learnrun.core.domain.report.ReportDetailRepository
+import com.learnrun.core.domain.report.UploadHoldRepository
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 
 /** 009 저장소 주입. DAO는 열린 계정 DB에서 꺼내 쓰므로 따로 주입하지 않는다. */
@@ -14,4 +21,23 @@ abstract class ReportDataModule {
     @Binds
     @Singleton
     abstract fun reportDetailRepository(impl: ReportDetailRepositoryImpl): ReportDetailRepository
+
+    @Binds
+    @Singleton
+    abstract fun uploadHoldRepository(impl: UploadHoldRepositoryImpl): UploadHoldRepository
+}
+
+/** 짧은 기록 전송 보류 해제(T087). domain use case는 Inject를 모르므로 여기서 만든다. */
+@Module
+@InstallIn(SingletonComponent::class)
+object UploadHoldModule {
+    @Provides
+    fun releaseStaleUploadHolds(holds: UploadHoldRepository): ReleaseStaleUploadHolds = ReleaseStaleUploadHolds(holds)
+
+    @Provides
+    @Singleton
+    fun uploadHoldStartup(
+        databases: UserDatabaseProvider,
+        releaseStale: ReleaseStaleUploadHolds,
+    ): UploadHoldStartup = UploadHoldStartup(databases, releaseStale, CoroutineScope(SupervisorJob() + Dispatchers.IO))
 }
