@@ -111,9 +111,10 @@ cd ../server
 ## 3. 지표 확인
 
 ```sql
--- SC-001: 3분 안에 완료한 비율
-SELECT avg((completed_at - started_at <= interval '3 minutes')::int)
-FROM onboarding_progress WHERE completed_at IS NOT NULL;
+-- SC-001: 온보딩에 들어온 사용자 중 3분 안에 마친 비율(분모는 진행 상태가 있는 사용자 전체).
+-- 단계별 저장 시각이 없어 알림 단계까지 포함한 시간으로 잰다(실제보다 엄격하다).
+SELECT avg((completed_at IS NOT NULL AND completed_at - started_at <= interval '3 minutes')::int)
+FROM onboarding_progress;
 
 -- SC-003: 추천 축·주간 빈도를 모두 그대로 둔 비율
 SELECT avg((axis_kept_default AND weekly_frequency_kept_default)::int)
