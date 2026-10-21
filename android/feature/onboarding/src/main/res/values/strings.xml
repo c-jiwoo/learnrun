@@ -52,6 +52,7 @@
     <string name="onboarding_frequency_unit">주 %1$d회</string>
     <string name="onboarding_frequency_decrease">한 번 줄이기</string>
     <string name="onboarding_frequency_increase">한 번 늘리기</string>
+    <string name="onboarding_complete_failed">온보딩을 마치지 못했어요. 다시 눌러 주세요</string>
 
     <!-- US2 AS6 설정 "목표·주간 빈도"(읽기 전용, 편집은 US5) -->
     <string name="settings_goal_title">목표·주간 빈도</string>
