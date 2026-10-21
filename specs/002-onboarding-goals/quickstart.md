@@ -22,6 +22,12 @@ cd ../server
 
 `GoalInputValidator`(client)와 `GoalInputPolicy`(server)는 같은 표 fixture(`OnboardingFixtures.goalInputCases`)를 읽는다. 두 테스트가 모두 통과해야 규칙이 일치한다.
 
+앱·서버 목표 입력 규칙이 같은지만 한 번에 확인할 때(SC-004, T084)는 레포 루트에서 다음을 돌린다. 표본별 결과와, 공용 표 `codes`가 앱 `GoalValidationCode`·서버 `GoalInputPolicy` 상수·계약 enum과 같은지 본다.
+
+```bash
+./android/gradlew -p android :core:domain:test --tests '*GoalInput*' && ./server/gradlew -p server test --tests 'com.learnrun.onboarding.GoalInput*'
+```
+
 ## 2. 시나리오와 기대 결과
 
 수동 확인은 `fakeDebug`에 새 계정으로 가입한 직후 상태에서 시작한다. 서버 반영이 필요한 항목은 `serverDebug`로 다시 확인한다.
