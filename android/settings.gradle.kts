@@ -30,4 +30,6 @@ include(
     ":feature:prerun",
     ":feature:stage",
     ":feature:tracking",
+    ":feature:report",
+    ":benchmark",
 )
