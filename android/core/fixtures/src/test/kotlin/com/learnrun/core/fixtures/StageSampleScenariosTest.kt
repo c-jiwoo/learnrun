@@ -18,6 +18,7 @@ import com.learnrun.core.domain.stage.WeeklyPlanner
 import com.learnrun.core.domain.stage.model.JudgementContext
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRepositories
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
@@ -43,6 +44,128 @@ class StageSampleScenariosTest {
     ): SampleBundle = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, seed, clock, userId)
 
     private fun sample(scenario: SampleScenario): SampleBundle = SampleRunGenerator.generate(scenario, 42, clock, owner)
+
+    @Test
+    fun `낮은 단계 샘플은 현재 6단계와 기록의 5단계 목표를 구분하고 다음 선택은 현재 단계다`() {
+        val bundle = sample(SampleScenario.STAGE_LOWER_SELECTION)
+        assertTrue(bundle.validate() is DomainResult.Success, "${bundle.validate().errorOrNull()}")
+        val state = requireNotNull(bundle.stageState)
+        val ladder = bundle.stageLadders.single()
+        val run = bundle.runs.single { it.kind == RunKind.MAINTENANCE }
+        val guide = bundle.weeklyRunGuides.single { it.weekStart == run.start.belongingWeek }
+        val calculator = LadderCalculator()
+        val lower = requireNotNull(calculator.stepAt(ladder, 5))
+        val current = requireNotNull(calculator.stepAt(ladder, 6))
+
+        assertEquals(6, state.currentStageNumber)
+        assertEquals(6, run.start.currentStageNumber)
+        assertEquals(5, run.start.selectedStageNumber)
+        assertEquals(5, run.goalSnapshot.stageNumber)
+        assertEquals(ladder.id, run.start.ladderId)
+        assertEquals(ladder.id, run.goalSnapshot.ladderId)
+        assertEquals(lower.maintenanceGoal, run.goalSnapshot.goal)
+        assertEquals(20L * 60_000, run.goalSnapshot.goal?.durationMs)
+        assertEquals(lower.paceRange, run.start.targetPace)
+        assertEquals(current.maintenanceGoal, state.maintenanceGoal)
+        assertEquals(22L * 60_000, state.maintenanceGoal.durationMs)
+        assertEquals(current.challengeGoal, state.challengeGoal)
+        assertEquals(current.paceRange, state.targetPace)
+        assertNull(run.start.challengeStageNumber)
+        assertNull(run.start.challengeGoal)
+        assertTrue(run.tracking.completed == true)
+        assertTrue(run.tracking.durationGoalAchieved == true)
+        assertTrue(run.tracking.maxContinuousMovingMs!! >= lower.maintenanceGoal.durationMs!!)
+        assertEquals(JudgementStatus.NOT_APPLICABLE, run.judgement.status)
+        assertTrue(run.judgement.stageRunRecognized == true)
+        assertFalse(run.judgement.promotionApplied)
+        assertEquals(setOf(run.id), guide.recognizedRunIds)
+        assertEquals(1, guide.completedRuns)
+
+        val initialState = state.copy(weeklyCompletedRuns = 0)
+        val pending = run.copy(judgement = Judgement.initial())
+        val originalStart = pending.start.copy()
+        val originalGoal = pending.goalSnapshot.copy()
+        val decision =
+            JudgementRule().apply(
+                initialState,
+                pending,
+                JudgementContext(ladder, guide.copy(recognizedRunIds = emptySet()), run.judgement.finalizedAt!!),
+            )
+        assertEquals(state, decision.stageState)
+        assertEquals(guide, decision.weeklyGuide)
+        assertEquals(run.judgement, decision.judgement)
+        assertEquals(originalStart, pending.start)
+        assertEquals(originalGoal, pending.goalSnapshot)
+        assertEquals(6, initialState.currentStageNumber)
+
+        val nextSelection = RunSelection(WeeklyPlanner().nextDefaultKind(guide.weeklyFrequency, guide.completedRuns))
+        assertEquals(StageSelection.Current, nextSelection.stage)
+        val next = SelectionPolicy().resolve(state, ladder, nextSelection, bundle.profile).getOrNull()!!
+        assertEquals(6, next.currentStageNumber)
+        assertEquals(6, next.selectedStageNumber)
+        assertEquals(current.maintenanceGoal, next.goal)
+        assertEquals(current.paceRange, next.paceRange)
+    }
+
+    @Test
+    fun `낮은 단계 샘플은 seed와 소유자와 시계를 주입받고 시작한 주의 완료로 남는다`() {
+        val scenario = SampleScenario.STAGE_LOWER_SELECTION
+        val bundle = sample(scenario)
+        assertEquals(bundle, sample(scenario))
+        val changedSeed = SampleRunGenerator.generate(scenario, 43, clock, owner)
+        assertTrue(bundle.generatedIds().intersect(changedSeed.generatedIds().toSet()).isEmpty())
+        val otherOwner = Id(UUID.fromString("7f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b"))
+        val changedOwner = SampleRunGenerator.generate(scenario, 42, clock, otherOwner)
+        assertTrue(bundle.generatedIds().intersect(changedOwner.generatedIds().toSet()).isEmpty())
+        assertEquals(otherOwner, changedOwner.profile.userId)
+        assertEquals(otherOwner, changedOwner.stageState?.userId)
+        assertTrue(changedOwner.runs.all { it.userId == otherOwner })
+        assertTrue(changedOwner.stageLadders.all { it.userId == otherOwner })
+        assertTrue(changedOwner.weeklyRunGuides.all { it.userId == otherOwner })
+
+        val nextWeekClock = FixedClock(clock.now().plusSeconds(7 * 86_400), clock.zoneId())
+        val changedClock = SampleRunGenerator.generate(scenario, 42, nextWeekClock, owner)
+        assertEquals(changedClock, SampleRunGenerator.generate(scenario, 42, nextWeekClock, owner))
+        assertEquals(nextWeekClock.now(), changedClock.generatedAt)
+        assertEquals(
+            bundle.runs
+                .single { it.kind == RunKind.MAINTENANCE }
+                .startedAt
+                .plusSeconds(7 * 86_400),
+            changedClock.runs.single { it.kind == RunKind.MAINTENANCE }.startedAt,
+        )
+        assertEquals(
+            bundle.weeklyRunGuides
+                .single()
+                .weekStart
+                .plusWeeks(1),
+            changedClock.weeklyRunGuides.single().weekStart,
+        )
+        for (changed in listOf(changedSeed, changedOwner, changedClock)) {
+            assertTrue(changed.validate() is DomainResult.Success, "${changed.validate().errorOrNull()}")
+            assertEquals(6, changed.stageState?.currentStageNumber)
+            assertEquals(
+                5,
+                changed.runs
+                    .single { it.kind == RunKind.MAINTENANCE }
+                    .start.selectedStageNumber,
+            )
+        }
+    }
+
+    @Test
+    fun `낮은 단계 샘플 주입은 저장된 시작 조건과 현재 단계와 완료 안내를 보존한다`() =
+        runTest {
+            val bundle = sample(SampleScenario.STAGE_LOWER_SELECTION)
+            val repos = InMemoryRepositories(owner, clock, SeededIdGenerator(7), bundle.consentVersions)
+            val result = bundle.seedInto(repos.asSampleRepositories()).getOrNull()!!
+            assertTrue(result.skipped.isEmpty())
+            assertEquals(bundle.stageState, repos.stage.observe().first())
+            assertEquals(bundle.stageLadders, repos.stage.stageLadders.value)
+            assertEquals(bundle.weeklyRunGuides, repos.stage.weeklyRunGuides.value)
+            val run = bundle.runs.single { it.kind == RunKind.MAINTENANCE }
+            assertEquals(run, repos.run.observe(run.id).first())
+        }
 
     @Test
     fun `월요일 새벽과 다른 시간대에서도 완료 기록은 시작한 주에 남는다`() {
