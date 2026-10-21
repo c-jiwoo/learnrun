@@ -59,7 +59,7 @@ Epic: S15P31E104-190
 - [X] T016 [P] `RecordFrameSource` 구현. 재생 입력의 구간은 `Tracking.segments`에서만 읽고 `Pause.kind`에 기대지 않는다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/input/RecordFrameSource.kt`)
 - [ ] T017 [P] `MinuteMetricWindows` 구현. 1분 창 페이스는 009 `MinutePaceSeries`를 호출하고 008은 따로 계산하지 않는다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/window/MinuteMetricWindows.kt`)
 - [X] T018 [P] 초반 기준 추적기 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/baseline/BaselineTracker.kt`)
-- [ ] T019 [P] 조건별 지속 판정 게이트 구현. `startedAt`은 참이 시작된 시각, `endedAt`은 거짓이 시작된 시각 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/detect/PersistenceGate.kt`)
+- [X] T019 [P] 조건별 지속 판정 게이트 구현. `startedAt`은 참이 시작된 시각, `endedAt`은 거짓이 시작된 시각 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/detect/PersistenceGate.kt`)
 - [ ] T020 `FatigueEngine` 골격 구현. `step(frame) → SignalUpdate`, `replay(run: RunRecord, context)`가 `RecordFrameSource` 프레임을 같은 경로로 넣고, 신호 id는 재생 때 `runId + kind + startedAt` UUIDv5로 만든다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueEngine.kt`)
 - [ ] T021 [P] `FatigueEvaluationRepository` 구현: 001 1.1.0 `Tracking.fatigueEvaluation`을 `RunRepository`로 읽고, 종료 뒤 확정값은 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Fatigue(fatigueSignals, fatigueEvaluation))`으로 쓴다. 008 전용 Room 표는 만들지 않는다 (`android/core/data/src/main/kotlin/com/learnrun/core/data/fatigue/FatigueEvaluationRepository.kt`)
 - [ ] T022 `FatigueContextLoader.load(runId)` 구현 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueContextLoader.kt`)
