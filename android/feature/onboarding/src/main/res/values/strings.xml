@@ -27,6 +27,18 @@
     <string name="onboarding_goal_axis_distance">달리는 거리</string>
     <string name="onboarding_goal_axis_record">기록 줄이기</string>
     <string name="onboarding_goal_axis_weight">체중 줄이기</string>
+    <!-- US4 체중 입력 (FR-009~013, 초안 30~200kg·0.1kg, 4~24주). 식단·칼로리 질문과 의료·영양 진단 문구를 넣지 않는다 -->
+    <string name="onboarding_weight_current">현재 체중(kg)</string>
+    <string name="onboarding_weight_default_date">%1$d월 %2$d일 기록이에요. 고칠 수 있어요</string>
+    <string name="onboarding_weight_target">목표 체중(kg, 비워도 돼요)</string>
+    <string name="onboarding_weight_period">기간(주, 비워도 돼요)</string>
+    <string name="onboarding_weight_hint">체중은 30~200kg, 0.1kg 단위로 넣어요. 기간은 4~24주예요</string>
+    <string name="onboarding_weight_warning">무리한 목표일 수 있어요. 그대로 저장하려면 한 번 더 눌러 주세요</string>
+    <string name="onboarding_weight_error_required">현재 체중을 넣어 주세요</string>
+    <string name="onboarding_weight_error_range">체중은 30~200kg 사이로 넣어 주세요</string>
+    <string name="onboarding_weight_error_step">체중은 0.1kg 단위로 넣어 주세요</string>
+    <string name="onboarding_weight_error_not_lower">목표 체중은 현재 체중보다 작아야 해요</string>
+    <string name="onboarding_weight_error_period">기간은 4~24주로 넣어 주세요</string>
     <string name="onboarding_goal_duration_label">목표 시간(분)</string>
     <string name="onboarding_goal_duration_hint">10~120분, 5분 단위. 비워 둘 수 있어요</string>
     <string name="onboarding_goal_distance_label">목표 거리(km)</string>
