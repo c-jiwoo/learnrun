@@ -2,10 +2,6 @@ package com.learnrun.core.fixtures.fake
 
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
-import com.learnrun.core.domain.model.Axis
-import com.learnrun.core.domain.model.Goal
-import com.learnrun.core.domain.model.run.Judgement
-import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
@@ -14,12 +10,13 @@ import com.learnrun.core.domain.port.InitialLadder
 import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartDecision
+import com.learnrun.core.domain.stage.StageRuleEngineImpl
 
 /**
- * 004 규칙 구현 전에 저장 트랜잭션을 검증하려는 fake rule(T051). 실제 단계 계산은 하지 않는다.
- * - 첫 사다리는 1단계, 첫 목표는 선택한 추천 목표, 도전 목표는 첫 목표를 조금 늘린 값이다. [topStage]면 도전 목표가 없다.
+ * 저장 트랜잭션 검증용 fake rule(T051). 첫 사다리 계산은 실제 규칙을 쓰고 id만 주입한다.
+ * - [topStage]면 상태 저장 검증용으로 도전 목표를 비운다.
  * - 출발 전 평가는 상태·예약을 바꾸지 않는다.
- * - 판정은 상태를 바꾸지 않고 NOT_APPLICABLE로 확정한다.
+ * - 미구현 판정은 기존 판정과 스테이지 상태를 보존한다.
  */
 class FakeStageRuleEngine(
     private val idGenerator: IdGenerator,
@@ -36,36 +33,22 @@ class FakeStageRuleEngine(
         run: RunRecord,
     ): StageDecision =
         StageDecision(
-            judgement = Judgement(JudgementStatus.NOT_APPLICABLE, run.endedAt ?: run.startedAt, false, stageRunRecognized = null),
+            judgement = run.judgement,
             stageState = null,
         )
 
     override fun createInitialLadder(
         reservation: LadderReservation,
         choice: LadderChoice,
+        weeklyFrequency: Int,
         clock: Clock,
     ): InitialLadder {
-        val first = reservation.recommendedFirstGoal
-        return InitialLadder(
-            ladderId = idGenerator.newId(),
-            firstStageNumber = 1,
-            firstStageGoal = first,
-            challengeGoal = if (topStage) null else first.harder(),
-            targetPace = reservation.recommendedPace,
+        val initial = StageRuleEngineImpl().createInitialLadder(reservation, choice, weeklyFrequency, clock)
+        val id = idGenerator.newId()
+        return initial.copy(
+            ladderId = id,
+            ladder = initial.ladder.copy(id = id),
+            challengeGoal = if (topStage) null else initial.challengeGoal,
         )
-    }
-
-    private fun Goal.harder(): Goal =
-        when (axis) {
-            Axis.DURATION -> copy(durationMs = durationMs?.plus(STEP_MS))
-            Axis.DISTANCE -> copy(distanceMeters = distanceMeters?.plus(STEP_METERS))
-            Axis.RECORD -> copy(targetTimeMs = targetTimeMs?.minus(STEP_RECORD_MS)?.coerceAtLeast(1))
-            Axis.WEIGHT -> this
-        }
-
-    private companion object {
-        const val STEP_MS = 300_000L
-        const val STEP_METERS = 500.0
-        const val STEP_RECORD_MS = 10_000L
     }
 }

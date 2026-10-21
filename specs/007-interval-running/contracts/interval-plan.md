@@ -47,7 +47,7 @@
 | policy | `INTERVAL` |
 | policyInput | `IntervalPlan` |
 
-006은 `RunRepository.start`와 같은 Room 트랜잭션에서 `IntervalPolicy.initialRecord(start)`가 돌려준 `RecordSupplement`(계획 `intervals`와 `intervalSummary` 구성 정보)를 저장한다. 이어서 `initialState`로 정책 상태를 만들고, 첫 구간은 워밍업이다(US1-5).
+006은 `RunRepository.start`와 같은 Room 트랜잭션에서 `IntervalPolicy.initialRecord(input, start)`가 돌려준 `RecordSupplement`(계획 `intervals`와 `intervalSummary` 구성 정보)를 저장한다. 이어서 `initialState`로 정책 상태를 만들고, 첫 구간은 워밍업이다(US1-5).
 
 ## 화면 조각 — IntervalRunPanel
 

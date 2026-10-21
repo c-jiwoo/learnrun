@@ -8,7 +8,7 @@
 | --- | --- |
 | `StageRuleEngine.prepare(state, reservations, clock): StartDecision` | 월요일 평가(주 전환·목표 변경 예약·주간 빈도)와 재측정 예약 유지/취소를 계산한다. 순수 함수. |
 | `StageRuleEngine.applyJudgement(state, run): StageDecision` | research §4 규칙. 결과에 run 판정 영역·StageState 변경·guide 추가를 담는다. |
-| `StageRuleEngine.createInitialLadder(reservation: LadderReservation, choice: LadderChoice, clock: Clock): InitialLadder` | 첫 측정 선택용. `LadderCalculator.create(FIRST_ASSESSMENT, …, firstStageNumber = 1)`로 만든 새 사다리, 첫 단계 목표·목표 페이스, 도전 목표(최고 단계면 null), `WeeklyPlanner`로 계산한 적용 주 첫 guide를 돌려준다. 순수 함수. 저장은 001 `StageRepository.selectLadder`가 하고 004는 `selectLadder`를 구현하지 않는다(§5). |
+| `StageRuleEngine.createInitialLadder(reservation: LadderReservation, choice: LadderChoice, weeklyFrequency: Int, clock: Clock): InitialLadder` | 첫 측정 선택용. `LadderCalculator.create(FIRST_ASSESSMENT, …, firstStageNumber = 1)`로 만든 새 사다리, 첫 단계 목표·목표 페이스, 도전 목표(최고 단계면 null), `WeeklyPlanner`로 계산한 적용 주 첫 guide를 돌려준다. 순수 함수. `weeklyFrequency`는 `selectLadder`가 저장된 사용자 프로필에서 읽어 전달한다. 저장은 001 `StageRepository.selectLadder`가 하고 004는 `selectLadder`를 구현하지 않는다(§5). |
 | `StageRepository.prepareStart(StartRequest): RunStartSnapshot` | 001 `StageRepositoryImpl`(`android/core/data/.../repository/`)에 004가 규칙 연결을 더한다. 한 Room 트랜잭션에서 월요일 평가 → RESERVED 재측정 예약 적용(스테이지 달리기일 때) → `RunSelection` 재해석 → snapshot 반환. 측정 출발은 stage 값을 비운 snapshot을 돌려준다. 006 `RunSessionController.start`가 부르고, 005가 "워치만"으로 넘길 때도 `mode = WATCH`로 직접 부른다(아래). |
 | `StageRepository.finalizeJudgement(runId, result)` | `JudgementApplier`가 호출. 이미 최종 상태면 아무것도 하지 않고 기존 값을 돌려준다. |
 
@@ -58,9 +58,9 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 ### 주간 진행 읽기 — 011·012
 
 ```text
-WeeklyProgressReader.observeThisWeek(): Flow<WeeklyProgress>
+WeeklyProgressReader.observeThisWeek(): Flow<WeeklyProgress?>
 WeeklyProgressReader.completedRuns(week: LocalDate): List<RunRef>
-WeeklyProgressReader.frequencyAt(week: LocalDate): Int
+WeeklyProgressReader.frequencyAt(week: LocalDate): Int?
 WeeklyProgressReader.firstCountingWeek(): LocalDate?
 NextRunKindReader.nextDefaultKind(today: LocalDate): RunKindOfDay?
 WeeklyRunGuideRepository.observeWeeklyGuide(week: LocalDate): Flow<WeeklyRunGuide?>
@@ -68,11 +68,11 @@ WeeklyRunGuideRepository.observeWeeklyGuide(week: LocalDate): Flow<WeeklyRunGuid
 
 | 이름 | 설명 |
 | --- | --- |
-| `WeeklyProgress` | `{weekStart, completedRuns, weeklyFrequency}`. 이번 주 완료 수·주간 목표(012 상단 "이번 주 {완료}/{빈도}"). 빈도를 넘으면 실제 수(예 4/3) |
-| `completedRuns(week)` | 그 주 guide에 들어간 인정 run 목록(`RunRef` = runId·startedAt). 측정은 들어가지 않는다. 늦게 온 기록이 추가되면 `observeThisWeek`가 다시 방출한다 |
-| `frequencyAt(week)` | 그 주 첫 평가 때 고정한 N. guide가 없는 주는 012가 "기준 없음"으로 처리하므로 `firstCountingWeek()` 이후 주만 묻는다 |
+| `WeeklyProgress` | `{weekStart, completedRuns, weeklyFrequency}`. 이번 주 완료 수·주간 목표(012 상단 "이번 주 {완료}/{빈도}"). 빈도를 넘으면 실제 수(예 4/3). guide가 없거나 로그아웃 상태면 null |
+| `completedRuns(week)` | 그 주 guide에 들어간 인정 run 목록(`RunRef` = runId·startedAt. 관련 기록이 아직 없으면 startedAt만 null이고 runId는 목록에 남긴다). 측정은 들어가지 않는다. 늦게 온 기록이 추가되면 `observeThisWeek`가 다시 방출한다 |
+| `frequencyAt(week)` | 그 주 첫 평가 때 고정한 N. guide가 없는 주나 로그아웃 상태는 null이며, 012는 이를 "기준 없음"으로 처리한다 |
 | `firstCountingWeek()` | 첫 guide가 있는 주. 스테이지가 없으면 null |
-| `nextDefaultKind(today)` | 다음 회차 기본 종류 `RunKindOfDay` = MAINTENANCE / CHALLENGE / INTERVAL(`WeeklyPlanner`, FR-002·FR-022). 스테이지가 없으면 null. 012 알림 문구용 |
+| `nextDefaultKind(today)` | 다음 회차 기본 종류 `RunKindOfDay` = MAINTENANCE / CHALLENGE / INTERVAL(`WeeklyPlanner`, FR-002·FR-022). 스테이지나 해당 주 guide가 없으면 null. 최고 단계에서 기본 도전 회차가 돌아오면 기록 유지를 반환한다(FR-019). 012 알림 문구용 |
 | `observeWeeklyGuide(week)` | 주 안의 아무 날짜를 받아 그 주 guide를 낸다(`observe(weekStart)`와 같은 값). 011 이번 주 N/M용. guide 없는 주는 null |
 
 011·012는 이 값을 다시 세지 않는다. 인터페이스는 `core/domain/stage/`, 구현은 `core/data/stage/`에 둔다.

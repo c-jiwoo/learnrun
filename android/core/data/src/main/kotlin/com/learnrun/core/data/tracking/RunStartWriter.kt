@@ -39,7 +39,7 @@ class RunStartWriter
                     if (db.runSessionDao().active() != null) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
                     runs.start(request).flatMap { runId ->
                         val supplemented =
-                            supplement?.takeIf { it.intervals.isNotEmpty() }?.let { runs.appendTracking(runId, it.toPatch()) }
+                            supplement?.takeIf { it.hasValues }?.let { runs.appendTracking(runId, it.toPatch()) }
                                 ?: DomainResult.Success(Unit)
                         supplemented.flatMap {
                             val record =
@@ -52,6 +52,8 @@ class RunStartWriter
                 }
             }
 
+        private val RecordSupplement.hasValues: Boolean get() = intervals.isNotEmpty() || intervalSummary != null
+
         private fun RecordSupplement.toPatch(): TrackingPatch =
             TrackingPatch(
                 elapsedMs = 0,
@@ -62,6 +64,7 @@ class RunStartWriter
                 averagePaceSecPerKm = null,
                 stepCount = null,
                 intervals = intervals,
+                intervalSummary = intervalSummary,
             )
 
         private companion object {

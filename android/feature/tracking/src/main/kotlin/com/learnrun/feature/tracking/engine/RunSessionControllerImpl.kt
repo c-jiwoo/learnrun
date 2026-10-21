@@ -93,7 +93,7 @@ class RunSessionControllerImpl
                     .prepareStart(request.start)
                     .flatMap { snapshot ->
                         val prepared = request.start.copy(startSnapshot = snapshot)
-                        startStore.start(prepared, policy.initialRecord(snapshot)) { record ->
+                        startStore.start(prepared, policy.initialRecord(request.policyInput, snapshot)) { record ->
                             val context = RunContext.of(record)
                             RunSessions.fresh(
                                 context,

@@ -14,6 +14,7 @@ import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.Interval
+import com.learnrun.core.domain.model.run.IntervalSummary
 import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.RoutePoint
 import com.learnrun.core.domain.model.run.RunKind
@@ -128,6 +129,8 @@ data class TrackingPatch(
     val cadenceValid: Boolean? = null,
     // 006 추적 규칙 버전. 진행 중에도 기록해 두고 종료 때 TrackingResult로 확정한다.
     val trackingRuleVersion: String? = null,
+    // 1.1.0. 007 시작 보충값의 인터벌 구성 정보. null이면 지금 값을 그대로 둔다. 결과는 종료 때 TrackingResult로 확정한다.
+    val intervalSummary: IntervalSummary? = null,
 )
 
 /** 종료 확정 tracking 전체 snapshot. endedAt이 있어야 한다. */
