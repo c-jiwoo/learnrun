@@ -155,11 +155,11 @@ Epic: S15P31E104-180
 
 ### Implementation for User Story 3
 
-- [ ] T056 [P] [US3] `report.fix.variation`·`report.fix.fast`·`report.fix.slow`·`report.fix.none`과 추천 문구를 코치 규칙 원본에 추가 (`shared/coach/coach-rules.json`)
-- [ ] T057 [P] [US3] 고칠 점 선택기 구현하고 `ReportJudgementEngine`의 기본 선택기를 대체 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelector.kt`)
-- [ ] T058 [P] [US3] 추천 정책 구현. 008 신호는 저장된 `fatigueSignals`(또는 `FatigueSignalSource.observe`의 `hasFatigueOrOverload`)로 판단 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicy.kt`)
+- [x] T056 [P] [US3] `report.fix.variation`·`report.fix.fast`·`report.fix.slow`·`report.fix.none`과 추천 문구를 코치 규칙 원본에 추가 (`shared/coach/coach-rules.json`)
+- [x] T057 [P] [US3] 고칠 점 선택기 구현하고 `ReportJudgementEngine`의 기본 선택기를 대체 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelector.kt`)
+- [x] T058 [P] [US3] 추천 정책 구현. 008 신호는 저장된 `fatigueSignals`(또는 `FatigueSignalSource.observe`의 `hasFatigueOrOverload`)로 판단 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicy.kt`)
 - [ ] T059 [US3] `ResultViewModel`에 고칠 점·추천 블록 연결: 체감 강도를 고를 때 추천 재계산, "알겠어요" → `userChoice=ACKNOWLEDGED`·`chosenAt`, 화면 이탈 때 `recommendationClosedAt` 확정 후 재계산 중단, 004에 아무것도 넘기지 않음 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
-- [ ] T060 [US3] 010이 읽는 `ReportForFeedback` 매퍼 구현(`inRangeTimeRatio`, `passed`, `improvement.kind`·`phraseKey`·`numbers`, `recommendation.kind`·`reason`) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ReportForFeedback.kt`)
+- [x] T060 [US3] 010이 읽는 `ReportForFeedback` 매퍼 구현(`inRangeTimeRatio`, `passed`, `improvement.kind`·`phraseKey`·`numbers`, `recommendation.kind`·`reason`) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ReportForFeedback.kt`)
 
 **Checkpoint**: P1 범위(스토리 1~3) 완성. 결과 화면에서 판정·요약·고칠 점·추천·체감 강도가 모두 동작한다.
 
