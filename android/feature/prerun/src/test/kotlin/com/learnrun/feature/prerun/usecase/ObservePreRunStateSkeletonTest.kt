@@ -1,0 +1,71 @@
+package com.learnrun.feature.prerun.usecase
+
+import app.cash.turbine.test
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
+import com.learnrun.core.domain.prerun.model.PreRunScreenMode
+import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.core.domain.stage.model.StageSelection
+import com.learnrun.core.fixtures.SampleRunGenerator
+import com.learnrun.core.fixtures.SampleScenario
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.prerun.FakeTodayRunPlanReader
+import com.learnrun.core.fixtures.prerun.PreRunPlans
+import com.learnrun.feature.prerun.PreRunRoute
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.time.ZoneId
+import java.util.UUID
+
+class ObservePreRunStateSkeletonTest {
+    private val clock = FixedClock(Instant.parse("2026-10-19T00:00:00Z"), ZoneId.of("Asia/Seoul"))
+    private val owner = Id(UUID.fromString("6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b"))
+    private val plan = PreRunPlans.ready(SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 1, clock, owner))
+    private val reader = FakeTodayRunPlanReader(plan)
+    private val observe = ObservePreRunState(reader)
+    private val selection = MutableStateFlow<RunSelection?>(null)
+
+    @Test
+    fun `스테이지 진입은 004 계획과 기본 선택, 이번 주 회차를 채우고 시작은 막아 둔다`() =
+        runTest {
+            observe(PreRunRoute.stage(), selection).test {
+                val state = awaitItem()
+                assertEquals(PreRunScreenMode.STAGE, state.screenMode)
+                assertEquals(plan, state.todayPlan)
+                assertEquals(RunSelection(RunSlotKind.MAINTENANCE), state.selection)
+                assertEquals(1, state.weekOrdinal)
+                assertEquals(PreRunPrimaryAction.Start(enabled = false), state.primaryAction)
+            }
+        }
+
+    @Test
+    fun `고른 선택이 기본 선택보다 우선하고 계획이 바뀌면 다시 낸다`() =
+        runTest {
+            observe(PreRunRoute.stage(), selection).test {
+                awaitItem()
+                val lower = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4))
+                selection.value = lower
+                assertEquals(lower, awaitItem().selection)
+                reader.emit(PreRunPlans.locked(StageReadiness.NEEDS_FIRST_ASSESSMENT))
+                assertNull(awaitItem().selection)
+            }
+        }
+
+    @Test
+    fun `측정 진입은 계획 없이 측정 모드로 열린다`() =
+        runTest {
+            observe(PreRunRoute.assessment(MeasurementType.FIRST), selection).test {
+                val state = awaitItem()
+                assertEquals(PreRunScreenMode.ASSESSMENT, state.screenMode)
+                assertNull(state.todayPlan)
+                awaitComplete()
+            }
+        }
+}
