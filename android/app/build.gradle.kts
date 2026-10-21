@@ -27,8 +27,12 @@ android {
         create("fake") {
             dimension = "api"
             applicationIdSuffix = ".fake"
+            buildConfigField("boolean", "USE_PLATFORM_WATCH_ADAPTERS", "false")
         }
-        create("server") { dimension = "api" }
+        create("server") {
+            dimension = "api"
+            buildConfigField("boolean", "USE_PLATFORM_WATCH_ADAPTERS", "true")
+        }
     }
 
     buildTypes {
@@ -52,6 +56,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 

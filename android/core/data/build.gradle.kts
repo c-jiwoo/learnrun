@@ -84,6 +84,9 @@ dependencies {
     implementation(libs.googleid)
     // 006 달리기 1Hz 위치(FusedLocationSource). 005 날씨 위치 조회도 같이 쓴다.
     implementation(libs.play.services.location)
+    // 013 phone adapter: watch Data Layer 통신과 종료 기록의 Health Connect 보충을 담당한다.
+    implementation(libs.play.services.wearable)
+    implementation(libs.health.connect.client)
 
     // debug 샘플 주입(RoomFoundationSeedWriter)만 쓴다. 운영 빌드에는 들어가지 않는다.
     debugImplementation(project(":core:fixtures"))
