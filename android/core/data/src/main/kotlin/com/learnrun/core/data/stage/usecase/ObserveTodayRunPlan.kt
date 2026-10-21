@@ -220,6 +220,7 @@ class ObserveTodayRunPlan
                 maintenance = maintenance,
                 lowerStageTargets = lowerStageTargets,
                 judgementPendingRunIds = db.pendingRecordChallenges(owner),
+                lowerStageSuggestion = planner.shouldSuggestLowerStage(prepared, guide, evaluationClock),
             )
         }
 
