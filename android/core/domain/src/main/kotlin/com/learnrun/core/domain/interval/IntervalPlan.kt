@@ -13,6 +13,7 @@ import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.tracking.PolicyView
 import java.time.Instant
 
 /*
@@ -219,7 +220,7 @@ data class IntervalView(
     val totalRemainingMs: Long,
     val adjusted: Boolean,
     val finishSuggested: Boolean,
-)
+) : PolicyView
 
 /** 008이 구독하는 지금 구간(contracts/interval-result.md `IntervalSegmentsReader.current`). */
 data class ActiveSegment(
