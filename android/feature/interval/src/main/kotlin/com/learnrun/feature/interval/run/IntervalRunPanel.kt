@@ -10,10 +10,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -41,16 +37,17 @@ object IntervalRunPanelTestTags {
  * 값은 IntervalPolicy가 낸 [view]를 그대로 쓰고 여기서 계산하지 않는다.
  *
  * 종료 제안 카드의 "계속"은 카드만 닫는다. 기록은 원래 이어지고 있으며, 끝내기는 006 종료 버튼으로 한다.
- * 정책은 종료 제안을 한 번만 하므로 닫은 카드를 다시 띄우지 않는다.
+ * 정책은 종료 제안을 한 번만 하므로 닫은 카드를 다시 띄우지 않는다. 닫힘 여부는 패널 밖 [finishCards]에 두어
+ * 006 화면이 패널을 뺐다가 다시 꽂아도 유지된다. 기본값은 앱 전체에서 쓰는 [IntervalFinishCards.Shared]다.
  */
 @Composable
 fun IntervalRunPanel(
     view: IntervalView,
     modifier: Modifier = Modifier,
     onContinue: () -> Unit = {},
+    finishCards: IntervalFinishCards = IntervalFinishCards.Shared,
 ) {
     val time = LocalTimeFormatter.current
-    var finishCardClosed by rememberSaveable { mutableStateOf(false) }
     val work = view.kind == SegmentKind.FAST || view.kind == SegmentKind.RECOVERY
     Column(
         modifier = modifier.fillMaxWidth().padding(IntervalDimens.screenPadding).testTag(IntervalRunPanelTestTags.PANEL),
@@ -111,10 +108,10 @@ fun IntervalRunPanel(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (view.finishSuggested && !finishCardClosed) {
+        if (view.finishSuggested && !finishCards.isClosed(view.finishSuggestedAt)) {
             FinishSuggestionCard(
                 onContinue = {
-                    finishCardClosed = true
+                    finishCards.close(view.finishSuggestedAt)
                     onContinue()
                 },
             )

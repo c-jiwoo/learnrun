@@ -1,5 +1,8 @@
 package com.learnrun.feature.interval.run
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -17,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 /**
  * T019: 달리는 중 인터벌 패널(FR-009, quickstart 2절 "5:00 → 빠른 구간·남은 1:00·1/6").
@@ -38,6 +42,7 @@ class IntervalRunPanelTest {
         targetPace: PaceRange? = if (kind == SegmentKind.FAST) IntervalSamples.FAST_PACE else null,
         adjusted: Boolean = false,
         finishSuggested: Boolean = false,
+        finishSuggestedAt: Instant? = if (finishSuggested) IntervalSamples.STARTED_AT.plusSeconds(700) else null,
     ) = IntervalView(
         kind = kind,
         label = label,
@@ -49,6 +54,7 @@ class IntervalRunPanelTest {
         totalRemainingMs = totalRemainingMs,
         adjusted = adjusted,
         finishSuggested = finishSuggested,
+        finishSuggestedAt = finishSuggestedAt,
         segmentIndex = index * 2 - if (kind == SegmentKind.FAST) 1 else 0,
         segmentStartedAt = IntervalSamples.STARTED_AT,
     )
@@ -135,6 +141,7 @@ class IntervalRunPanelTest {
                 IntervalRunPanel(
                     view = view(SegmentKind.RECOVERY, "천천히 또는 걷기", remainingMs = 90_000, index = 3, finishSuggested = true),
                     onContinue = { continued++ },
+                    finishCards = IntervalFinishCards(),
                 )
             }
         }
@@ -146,5 +153,59 @@ class IntervalRunPanelTest {
         composeRule.onNodeWithTag(IntervalRunPanelTestTags.FINISH_CARD).assertDoesNotExist()
         composeRule.onNodeWithTag(IntervalRunPanelTestTags.REMAINING).assertTextEquals("1:30")
         assertEquals(1, continued)
+    }
+
+    // MR !78 리뷰: 닫힘 여부는 패널 밖 holder에 있어서, 006 화면이 패널을 뺐다가 다시 꽂아도 닫은 카드가 다시 뜨지 않는다.
+    @Test
+    fun closedFinishCardStaysClosedAfterPanelLeavesAndReentersComposition() {
+        val cards = IntervalFinishCards()
+        var shown by mutableStateOf(true)
+        var current by mutableStateOf(
+            view(SegmentKind.RECOVERY, "천천히 또는 걷기", remainingMs = 90_000, index = 3, finishSuggested = true),
+        )
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                if (shown) IntervalRunPanel(view = current, finishCards = cards)
+            }
+        }
+
+        composeRule.onNodeWithText("계속").performClick()
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.FINISH_CARD).assertDoesNotExist()
+
+        shown = false
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.PANEL).assertDoesNotExist()
+        // 패널이 빠진 동안 다음 구간으로 넘어가도 같은 종료 제안이다.
+        current = view(SegmentKind.FAST, "빠르게", remainingMs = 60_000, index = 4, finishSuggested = true)
+        shown = true
+
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.PANEL).assertIsDisplayed()
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.FINISH_CARD).assertDoesNotExist()
+    }
+
+    // 다른 달리기의 종료 제안(제안 시각이 다름)은 이전 달리기에서 닫은 것과 상관없이 다시 뜬다.
+    @Test
+    fun finishCardOfAnotherRunIsShownAgain() {
+        val cards = IntervalFinishCards()
+        var current by mutableStateOf(
+            view(SegmentKind.RECOVERY, "천천히 또는 걷기", remainingMs = 90_000, index = 3, finishSuggested = true),
+        )
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) { IntervalRunPanel(view = current, finishCards = cards) }
+        }
+
+        composeRule.onNodeWithText("계속").performClick()
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.FINISH_CARD).assertDoesNotExist()
+
+        current =
+            view(
+                SegmentKind.RECOVERY,
+                "천천히 또는 걷기",
+                remainingMs = 90_000,
+                index = 3,
+                finishSuggested = true,
+                finishSuggestedAt = IntervalSamples.STARTED_AT.plusSeconds(86_400),
+            )
+
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.FINISH_CARD).assertIsDisplayed()
     }
 }

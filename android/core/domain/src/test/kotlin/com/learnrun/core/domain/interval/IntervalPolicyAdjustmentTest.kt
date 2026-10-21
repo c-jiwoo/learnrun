@@ -12,6 +12,7 @@ import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import com.learnrun.core.fixtures.tracking.TrackingStarts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -155,6 +156,9 @@ class IntervalPolicyAdjustmentTest {
         assertTrue(engine.keys().count { it == IntervalPhrases.ADJUST_EASIER } == 2)
         assertTrue(engine.last().suggestFinish)
         assertTrue(engine.view().finishSuggested)
+        // 화면이 같은 제안인지 가리는 키. 정책 상태의 제안 시각과 같다.
+        assertEquals(engine.state().finishSuggestedAt, engine.view().finishSuggestedAt)
+        assertNotNull(engine.view().finishSuggestedAt)
         assertEquals(2, engine.state().progress.adjustmentCount)
         assertEquals(40, engine.state().progress.paceOffsetSecPerKm)
 
