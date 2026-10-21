@@ -6,7 +6,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 // Material 컴포넌트 글자도 디오라마 글꼴을 쓰게 한다. 화면 코드는 LearnRunTheme.typography를 쓴다.
-internal val LearnRunTypography =
+internal val MaterialTypography =
     Typography().run {
         val body = TextStyle(fontFamily = NotoSansKrFamily)
         copy(

@@ -29,7 +29,7 @@ fun LearnRunTheme(
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,
-            typography = LearnRunTypography,
+            typography = MaterialTypography,
         ) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, content = content)
         }
