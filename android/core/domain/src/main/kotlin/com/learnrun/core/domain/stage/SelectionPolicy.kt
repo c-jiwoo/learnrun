@@ -3,18 +3,86 @@ package com.learnrun.core.domain.stage
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageLadder
+import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.StageSelection
+import com.learnrun.core.domain.stage.model.TodayRunPlan
 
 /** 선택 의도를 현재 사다리로 해석한다. 상태와 시작 전 선택은 변경하지 않는다. */
 class SelectionPolicy(
     private val calculator: LadderCalculator = LadderCalculator(),
 ) {
+    /** Room에서 함께 읽은 현재 유지 목표와 도전 목표를 해석하며 사다리를 역산하지 않는다. */
+    fun resolve(
+        plan: TodayRunPlan,
+        selection: RunSelection,
+    ): DomainResult<ResolvedRunTarget> {
+        if (plan.readiness != StageReadiness.READY) return validationFailure("STAGE_NOT_READY")
+        val maintenance = plan.maintenance ?: return validationFailure("SELECTION_STALE")
+        val challenge = plan.challenge ?: return validationFailure("SELECTION_STALE")
+        if (
+            plan.axis != maintenance.axis || plan.ladderId != maintenance.ladderId ||
+            plan.currentStageNumber != maintenance.currentStageNumber || maintenance.currentStageNumber < 1 ||
+            maintenance.selectedStageNumber != maintenance.currentStageNumber || maintenance.kind != RunSlotKind.MAINTENANCE ||
+            maintenance.challengeStageNumber != null || maintenance.challengeGoal != null || maintenance.intervalStyle != null ||
+            !validGoal(maintenance.goal, maintenance) || maintenance.paceRange.validate() is DomainResult.Failure
+        ) {
+            return validationFailure("SELECTION_STALE")
+        }
+        if (challenge is ChallengeAvailability.Available &&
+            (
+                challenge.targetStage.toLong() != maintenance.currentStageNumber.toLong() + 1 ||
+                    !validGoal(challenge.goal, maintenance) || challenge.paceRange.validate() is DomainResult.Failure
+            )
+        ) {
+            return validationFailure("SELECTION_STALE")
+        }
+
+        // 낮은 단계 목표와 인터벌 정책은 T049·T062에서 연결한다. 임의로 현재 단계로 대체하지 않는다.
+        if (selection.kind == RunSlotKind.INTERVAL ||
+            (selection.kind == RunSlotKind.MAINTENANCE && selection.stage != StageSelection.Current)
+        ) {
+            return DomainResult.Failure(DomainError.Unavailable())
+        }
+        if (selection.kind == RunSlotKind.MAINTENANCE) return DomainResult.Success(maintenance)
+        return when (challenge) {
+            ChallengeAvailability.MaxStageReached -> {
+                validationFailure("CHALLENGE_UNAVAILABLE")
+            }
+
+            is ChallengeAvailability.Available -> {
+                DomainResult.Success(
+                    maintenance.copy(
+                        kind = RunSlotKind.CHALLENGE,
+                        challengeStageNumber = challenge.targetStage,
+                        challengeGoal = challenge.goal,
+                        goal = challenge.goal,
+                        paceRange = challenge.paceRange,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun validGoal(
+        goal: Goal,
+        maintenance: ResolvedRunTarget,
+    ): Boolean =
+        goal.axis == maintenance.axis && goal.validate() is DomainResult.Success &&
+            when (goal.axis) {
+                Axis.DURATION, Axis.DISTANCE -> maintenance.targetDistanceMeters == null
+                Axis.RECORD -> goal.targetTimeMs != null && goal.distanceMeters == maintenance.targetDistanceMeters
+                Axis.WEIGHT -> false
+            }
+
     fun resolve(
         state: StageState?,
         ladder: StageLadder?,
