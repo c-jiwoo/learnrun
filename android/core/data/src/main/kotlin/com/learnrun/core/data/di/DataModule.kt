@@ -13,6 +13,7 @@ import com.learnrun.core.data.repository.ConsentRepositoryImpl
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
+import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.InitialRestore
@@ -99,6 +100,15 @@ object DataModule {
         idGenerator: IdGenerator,
         consents: ConsentRepository,
     ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents)
+
+    @Provides
+    @Singleton
+    fun judgementApplier(
+        databases: UserDatabaseProvider,
+        engine: StageRuleEngine,
+        repository: StageRepository,
+        clock: Clock,
+    ): JudgementApplier = JudgementApplier(databases, engine, repository, clock, CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
     // 앱 복귀·설정 복귀 때 다시 읽도록 Activity resume에 건다(T103).
     @Provides

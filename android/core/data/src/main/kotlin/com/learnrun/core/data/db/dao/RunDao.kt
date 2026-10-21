@@ -48,6 +48,21 @@ abstract class RunDao {
     @Query("SELECT * FROM runs WHERE id = :id")
     abstract suspend fun getAggregate(id: String): RunAggregate?
 
+    /** 종료된 미확정 기록만 id 순서로 훑는다. report 대기 기록이 다음 페이지를 막지 않는다. */
+    @Query(
+        """
+        SELECT id FROM runs
+        WHERE user_id = :userId AND ended_at IS NOT NULL AND judgement_status = 'PENDING'
+          AND (:afterId IS NULL OR id > :afterId)
+        ORDER BY id LIMIT :limit
+        """,
+    )
+    abstract suspend fun pendingJudgementIds(
+        userId: String,
+        afterId: String?,
+        limit: Int,
+    ): List<String>
+
     @Transaction
     @Query("SELECT * FROM runs WHERE id = :id")
     abstract fun observeAggregate(id: String): Flow<RunAggregate?>
