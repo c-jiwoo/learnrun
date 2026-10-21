@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentOutcome
@@ -24,11 +25,14 @@ import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.ReservationBoundary
+import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.InMemoryStageRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.feature.assessment.AssessmentRoutes
+import com.learnrun.feature.assessment.locked.StageLockedTestTags
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
@@ -56,13 +60,22 @@ class StageReselectionNavigationTest {
     private var currentRoute: () -> String? = { null }
     private var reservationArgument: () -> String? = { null }
 
-    private fun setShell() {
+    private fun setShell(
+        plan: TodayRunPlan = readyStagePlan(),
+        repository: AssessmentRepository = assessment,
+    ) {
+        val reader = FakeTodayRunPlanReader(plan)
         composeRule.setContent {
             val navController = rememberNavController()
             currentRoute = { navController.currentDestination?.route }
             reservationArgument = { navController.currentBackStackEntry?.arguments?.getString(AssessmentRoutes.RESERVATION_ID) }
             LearnRunTheme(darkTheme = false) {
-                LearnRunNavHost(hasValidMeasurement = true, navController = navController, assessment = assessment, stages = stages)
+                LearnRunNavHost(
+                    todayRunPlanReader = reader,
+                    navController = navController,
+                    assessment = repository,
+                    stages = stages,
+                )
             }
         }
     }
@@ -72,7 +85,7 @@ class StageReselectionNavigationTest {
         stages.put(null, listOf(reservation(2, LadderReservationStatus.CANCELLED, selectedAt = clock.now())), emptyList())
         setShell()
 
-        composeRule.onNodeWithTag(NavigationTestTags.STAGE_RESELECT).assertIsDisplayed()
+        composeRule.onNodeWithTag(NavigationTestTags.STAGE_RESELECT).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("다시 고르기").performClick()
         composeRule.waitForIdle()
 
@@ -88,6 +101,32 @@ class StageReselectionNavigationTest {
 
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_HOME).assertIsDisplayed()
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_RESELECT).assertDoesNotExist()
+    }
+
+    @Test
+    fun `시작 강도 미선택이면 잠금 slot에서 기존 제안 화면으로 이어 간다`() {
+        setShell(
+            plan = TodayRunPlan(1L, StageReadiness.NEEDS_LADDER_SELECTION),
+            repository = ReproposeOnly(renewed, PendingAssessment.AwaitingSelection(renewed)),
+        )
+        composeRule.onNodeWithTag(StageLockedTestTags.CONTINUE).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(AssessmentRoutes.RECOMMEND, currentRoute())
+        assertEquals(renewed.id.toString(), reservationArgument())
+    }
+
+    @Test
+    fun `측정 결과 미저장이면 잠금 slot에서 기존 결과 화면으로 이어 간다`() {
+        val pending = PendingAssessment.AwaitingResult(id(77))
+        setShell(
+            plan = TodayRunPlan(1L, StageReadiness.NEEDS_LADDER_SELECTION),
+            repository = ReproposeOnly(renewed, pending),
+        )
+        composeRule.onNodeWithTag(StageLockedTestTags.CONTINUE).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(AssessmentRoutes.RESULT, currentRoute())
     }
 
     private fun reservation(
@@ -119,10 +158,11 @@ class StageReselectionNavigationTest {
     // 다시 제안만 하는 대역. 나머지는 이 화면에서 쓰지 않는다.
     private class ReproposeOnly(
         private val renewed: LadderReservation,
+        private val pending: PendingAssessment? = null,
     ) : AssessmentRepository {
         val reproposed = mutableListOf<Id>()
 
-        override fun observePending(): Flow<PendingAssessment?> = flowOf(null)
+        override fun observePending(): Flow<PendingAssessment?> = flowOf(pending)
 
         override suspend fun evaluate(runId: RunId): DomainResult<AssessmentOutcome> = DomainResult.Failure(DomainError.Unavailable())
 
