@@ -297,10 +297,12 @@ class RunEngine(
         val nowNanos = now()
         advance(nowNanos)
         // 1초 tick에는 이번 초 샘플을 넘긴다. 007은 이 페이스로 구간 판정 입력을 모은다. 예약 tick(wake)은 샘플 없이 부른다.
-        apply(policy.onTick(policyState, engineTick(nowNanos, sampleAt(nowNanos))))
+        val measured = sampleAt(nowNanos)
+        apply(policy.onTick(policyState, engineTick(nowNanos, measured)))
         coachPace(nowNanos)
         checkPauseTimeout(nowNanos)
-        val sample = sampleAt(nowNanos)
+        // 측정값은 정책 호출 전과 같다. 정책·페이스 코치가 바꾼 구간 태그와 페이스 상태만 새로 채운다.
+        val sample = measured.copy(policyTag = decision.policyTag, paceState = paceState())
         holder.emit(sample)
         publish(sample)
         if (autoPauseChanged || nowNanos - lastCheckpointNanos >= config.checkpointIntervalMs * NANOS_PER_MS) checkpoint(nowNanos)
