@@ -12,7 +12,7 @@
 2. `ElevationRepository.lookup`(1.5초).
 3. `FinalGapResolver.resolve` → 006 `GapCalculator`로 DEM `gapSplits`를 계산하고 `gapSource`(`DEM`/`DEVICE`/`NONE`)를 정해 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Gap(...))`으로 한 번 쓴다. 이 단계가 확정 `gapSplits`의 유일한 writer다([gap-elevation.md](gap-elevation.md)).
 4. 008 `FatigueFinalizer.finish(runId)`를 한 번 부른다 → `FatigueEvaluation`(008이 `fatigueSignals`·`tracking.fatigueEvaluation`을 쓴다. 008 [live-coaching.md](../../008-fatigue-detection/contracts/live-coaching.md)).
-5. `evaluate` → `RunRepository.supplementReport(runId, ReportResult)`(한 트랜잭션: report 영역(001 1.1.0 `splitPaceCv`·`improvement`·`gapSource`·`elevationProfile` 포함)·칼로리·실측 기록·`ReportDetail`·outbox).
+5. `evaluate` → `RunRepository.supplementReport(runId, ReportResult)`(한 트랜잭션: report 영역(001 1.1.0 `splitPaceCv`·`improvement`·`gapSource`·`elevationProfile` 포함)·칼로리·실측 기록·`ReportDetail`·outbox). 짧은 기록은 006 종료 저장 때 `run_upload_holds` 행이 생겨 이 outbox 행도 사용자가 답할 때까지 나가지 않는다([../data-model.md](../data-model.md) 5절).
 6. `StageRepository.finalizeJudgement(runId, result)` 호출. 004가 judgement 영역을 쓴다.
 
 재열람(011·알림)은 이 순서를 실행하지 않는다. deprecated `splitPaceVariationSecPerKm`는 쓰지 않는다.
@@ -25,7 +25,7 @@
 | `inRangeTimeRatio` | Double? | 표시·학습용. 004는 승급 조건으로 쓰지 않는다. |
 | `targetDistanceMeasurement` | TargetDistanceMeasurement? | RECORD 기록 도전에서 null이면 미통과(FR-035). |
 | `durationGoalAchieved` | Boolean? | 006 값 복사. 004는 006 FR-039 완료 조건과 함께 본다. 통과와 섞지 않는다. |
-| `judgementSkippedReason` | enum? | `TOO_SHORT`면 004는 그 기록을 판정 대상에서 뺀다. 004가 배치한 목표를 채운 짧은 기록은 이 값이 null이다(FR-006). |
+| `judgementSkippedReason` | enum? | `TOO_SHORT`면 004는 그 기록을 판정 대상에서 뺀다. 004가 배치한 목표를 채운 짧은 기록은 이 값이 null이다(FR-006). 짧은 기록은 사용자가 답할 때까지 서버 전송을 보류하고, "버리기"면 기록이 로컬에서 지워져 이 값을 읽을 기록 자체가 없다([../research.md](../research.md) 15절). |
 | `ruleVersion` | String | |
 
 004 판정 상태와 화면 표시:
