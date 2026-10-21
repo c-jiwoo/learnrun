@@ -43,6 +43,8 @@ class IntervalRunPanelTest {
         totalRemainingMs = totalRemainingMs,
         adjusted = false,
         finishSuggested = false,
+        segmentIndex = index * 2 - if (kind == SegmentKind.FAST) 1 else 0,
+        segmentStartedAt = IntervalSamples.STARTED_AT,
     )
 
     private fun show(view: IntervalView) {
