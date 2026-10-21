@@ -89,6 +89,8 @@ android/
 ├── app/src/main/kotlin/com/learnrun/app/watch/
 │   ├── WatchSyncWorker.kt
 │   └── WatchModule.kt
+├── app/src/main/kotlin/com/learnrun/app/health/
+│   └── HealthPermissionRationaleActivity.kt
 └── wear/src/main/kotlin/com/learnrun/wear/
     ├── connection/
     ├── sensor/

@@ -51,6 +51,7 @@ Epic: S15P31E104-166
 
 - [ ] T010 [US1] Data Layer node와 워치 capability를 관찰해 현재 상태를 만드는 phone 연결 adapter를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchConnection.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchDataLayerClient.kt)
 - [ ] T011 [US1] 워치 운동 권한과 phone Health Connect 권한을 별도로 읽고 연결·해제 시 `UserProfile.watchConnected`를 갱신하는 use case를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchPermissionCoordinator.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthConnectPermissionStore.kt)
+- [ ] T050 [US1] Health Connect 권한 요청 전에 열리는 사용 목적 안내 화면을 추가하고 Android 13 이하 `ACTION_SHOW_PERMISSIONS_RATIONALE` activity와 Android 14 이상 `VIEW_PERMISSION_USAGE` activity-alias를 manifest에 선언한 뒤, 두 intent가 같은 화면을 여는지 테스트한다 (android/app/src/main/kotlin/com/learnrun/app/health/HealthPermissionRationaleActivity.kt, android/app/src/main/AndroidManifest.xml, android/app/src/androidTest/kotlin/com/learnrun/app/health/HealthPermissionRationaleTest.kt)
 - [ ] T012 [US1] 설정 화면과 DI를 연결하고 005가 같은 `WatchStatusProvider`를 구독하도록 app wiring 테스트를 추가한다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchModule.kt, android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchStatusWiringTest.kt)
 
 **Checkpoint**: 워치 연결과 현재 상태 표시를 독립적으로 사용할 수 있다.
