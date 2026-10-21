@@ -5,14 +5,18 @@ import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.data.repository.write
+import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.isSuccess
 import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentRecord
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.stage.model.StageLadder
+import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 import com.learnrun.core.fixtures.FoundationSeedWriter
 
 /**
@@ -36,9 +40,31 @@ class RoomFoundationSeedWriter(
         state: StageState?,
         reservations: List<LadderReservation>,
         replacements: List<LadderReplacementHistory>,
+        stageLadders: List<StageLadder>,
+        weeklyRunGuides: List<WeeklyRunGuide>,
     ) = seed { db, userId ->
+        val owners =
+            listOfNotNull(state?.userId) + reservations.map { it.userId } + replacements.map { it.userId } +
+                stageLadders.map { it.userId } + weeklyRunGuides.map { it.userId }
+        require(owners.all { it == userId }) { "다른 계정의 스테이지 표본은 넣을 수 없다" }
+        stageLadders.forEach { ladder ->
+            require(ladder.validate().isSuccess) { "잘못된 사다리 표본" }
+            val entity = ladder.toEntity()
+            val existing = db.stageLadderDao().get(entity.id)
+            require(existing == null || existing == entity) { "같은 id의 사다리는 덮어쓸 수 없다" }
+            if (existing == null) db.stageLadderDao().insert(entity)
+        }
+        weeklyRunGuides.forEach { guide ->
+            require(guide.validate().isSuccess) { "잘못된 주간 안내 표본" }
+            db.weeklyRunGuideDao().merge(guide.toEntity())
+        }
+        val storedState =
+            state?.let { current ->
+                val guide = if (weeklyRunGuides.isEmpty()) null else db.weeklyRunGuideDao().get(userId.toString(), current.belongingWeek)
+                if (guide == null) current else current.copy(weeklyCompletedRuns = guide.completedRuns)
+            }
         val dao = db.stageDao()
-        state?.let { dao.upsertStage(it.toEntity()) }
+        storedState?.let { dao.upsertStage(it.toEntity()) }
         dao.upsertReservations(reservations.map { it.toEntity() })
         dao.insertHistory(replacements.map { it.toEntity() })
         if (state != null || reservations.isNotEmpty() || replacements.isNotEmpty()) {
@@ -46,7 +72,7 @@ class RoomFoundationSeedWriter(
                 db,
                 userId,
                 state?.ladderId ?: userId,
-                stage = state,
+                stage = storedState,
                 ladderReservations = reservations,
                 ladderHistory = replacements,
             )

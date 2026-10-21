@@ -19,6 +19,7 @@ import com.learnrun.core.fixtures.scenario.CalendarScenarios
 import com.learnrun.core.fixtures.scenario.DeviceScenarios
 import com.learnrun.core.fixtures.scenario.IntervalFatigueScenarios
 import com.learnrun.core.fixtures.scenario.StageRunScenarios
+import com.learnrun.core.fixtures.stage.StageSampleScenarios
 
 /**
  * 샘플 기록 생성기(android-interfaces.md). 같은 seed·clock·owner면 같은 id·수치·시각을 만든다.
@@ -56,6 +57,7 @@ object SampleRunGenerator {
             SampleScenario.CONSENT_WITHDRAWN -> SyncConsentScenarios.consentWithdrawn(factory)
             SampleScenario.CONSENT_VERSION_CHANGED -> SyncConsentScenarios.consentVersionChanged(factory)
             SampleScenario.RECONSENTED -> SyncConsentScenarios.reconsented(factory)
+            SampleScenario.STAGE_WEEK_3X_FRESH -> StageSampleScenarios.week3xFresh(factory)
         }
     }
 

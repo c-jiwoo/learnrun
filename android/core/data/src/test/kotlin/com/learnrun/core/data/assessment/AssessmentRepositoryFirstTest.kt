@@ -4,36 +4,32 @@ import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
+import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
-import com.learnrun.core.domain.assessment.LadderRecommender
 import com.learnrun.core.domain.assessment.PendingAssessment
-import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
-import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.LadderChoice
-import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
-import com.learnrun.core.domain.port.InitialLadder
-import com.learnrun.core.domain.port.StageRuleEngine
-import com.learnrun.core.domain.stage.LadderRules
+import com.learnrun.core.domain.stage.DefaultLadderRules
+import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
-import com.learnrun.core.fixtures.assessment.FakeLadderRules
-import com.learnrun.core.fixtures.fake.FakeStageRuleEngine
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -53,7 +49,7 @@ import java.time.Instant
 class AssessmentRepositoryFirstTest {
     private val clock = FixedClock(Instant.parse("2026-10-20T03:00:00Z"), RunFixtures.SEOUL)
     private val ids = SeededIdGenerator(34)
-    private val rules = FakeLadderRules()
+    private val rules = DefaultLadderRules()
     private lateinit var account: TestAccount
     private lateinit var stages: StageRepositoryImpl
     private lateinit var repository: AssessmentRepositoryImpl
@@ -61,8 +57,13 @@ class AssessmentRepositoryFirstTest {
     @Before
     fun setUp() {
         account = TestAccount.open()
+        runBlocking {
+            account.db.userProfileDao().upsert(
+                UserProfile.initial(account.userId).copy(weeklyFrequency = 5).toEntity(null, null),
+            )
+        }
         val outbox = OutboxWriter(ids)
-        stages = StageRepositoryImpl(account.databases, outbox, clock, EasierAwareRuleEngine(SeededIdGenerator(7), rules))
+        stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl(rules))
         val profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids)
         repository = AssessmentRepositoryImpl(account.databases, outbox, clock, ids, stages, profiles, rules)
     }
@@ -137,6 +138,20 @@ class AssessmentRepositoryFirstTest {
             assertEquals(LadderReservationStatus.APPLIED, applied.status)
             assertEquals(LadderChoice.DEFAULT, applied.choice)
             assertEquals(1, applied.startStageNumber)
+            val ladder =
+                account.db
+                    .stageLadderDao()
+                    .get(stage.ladderId.toString())!!
+                    .toDomain()
+            val guide =
+                account.db
+                    .weeklyRunGuideDao()
+                    .get(account.userId.toString(), stage.belongingWeek)!!
+                    .toDomain()
+            assertEquals(stage.maintenanceGoal, ladder.firstStageGoal)
+            assertEquals(stage.challengeGoal, rules.nextStageGoal(stage.axis, ladder.firstStageGoal, ladder.targetDistanceMeters))
+            assertEquals(5, guide.weeklyFrequency)
+            assertEquals(0, guide.completedRuns)
         }
 
     @Test
@@ -147,7 +162,16 @@ class AssessmentRepositoryFirstTest {
 
             repository.choose(reservation.id, LadderChoice.EASIER)
 
-            assertEquals(Goal(Axis.DURATION, durationMs = 240_000), stages.observe().first()!!.maintenanceGoal)
+            val stage = stages.observe().first()!!
+            assertEquals(Goal(Axis.DURATION, durationMs = 240_000), stage.maintenanceGoal)
+            assertEquals(
+                stage.maintenanceGoal,
+                account.db
+                    .stageLadderDao()
+                    .get(stage.ladderId.toString())!!
+                    .toDomain()
+                    .firstStageGoal,
+            )
         }
 
     @Test
@@ -275,26 +299,4 @@ class AssessmentRepositoryFirstTest {
 
             assertEquals(listOf(run.id), history.map { it.runId })
         }
-}
-
-/**
- * 004 첫 사다리 규칙 대역. "조금 쉽게"를 고르면 003 [LadderRecommender.easier]로 한 칸 더 쉬운 목표를 쓴다.
- * 004 `createInitialLadder` 구현이 이렇게 003 규칙을 불러야 FR-014가 지켜진다(tasks.md 협의 사항).
- */
-private class EasierAwareRuleEngine(
-    ids: IdGenerator,
-    private val rules: LadderRules,
-    private val delegate: StageRuleEngine = FakeStageRuleEngine(ids),
-) : StageRuleEngine by delegate {
-    override fun createInitialLadder(
-        reservation: LadderReservation,
-        choice: LadderChoice,
-        clock: Clock,
-    ): InitialLadder {
-        val base = delegate.createInitialLadder(reservation, choice, clock)
-        if (choice != LadderChoice.EASIER) return base
-        val target = reservation.goal?.distanceMeters
-        val easier = LadderRecommender.easier(reservation.recommendedFirstGoal, reservation.axis, target, rules)
-        return base.copy(firstStageGoal = easier, challengeGoal = rules.nextStageGoal(reservation.axis, easier, target))
-    }
 }

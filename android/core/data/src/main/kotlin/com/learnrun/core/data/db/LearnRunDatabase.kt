@@ -48,6 +48,13 @@ import com.learnrun.core.data.prerun.room.PreRunDraftDao
 import com.learnrun.core.data.prerun.room.PreRunDraftEntity
 import com.learnrun.core.data.prerun.room.WeatherCacheDao
 import com.learnrun.core.data.prerun.room.WeatherCacheEntity
+import com.learnrun.core.data.stage.room.StageLadderDao
+import com.learnrun.core.data.stage.room.StageLadderEntity
+import com.learnrun.core.data.stage.room.StageRuleCursorDao
+import com.learnrun.core.data.stage.room.StageRuleCursorEntity
+import com.learnrun.core.data.stage.room.WeeklyRunGuideDao
+import com.learnrun.core.data.stage.room.WeeklyRunGuideEntity
+import com.learnrun.core.data.stage.room.WeeklyRunGuideRunEntity
 import com.learnrun.core.data.tracking.RunSessionDao
 import com.learnrun.core.data.tracking.RunSessionEntity
 
@@ -57,9 +64,10 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 2: 002 onboarding_progress 표 추가(표만 늘어 AutoMigration).
  * - 3: 005 prerun_drafts, weather_cache 로컬 전용 표 추가(PRE_RUN_MIGRATION_2_3).
  * - 4: 006 진행 중 달리기 재개 표 run_sessions 추가(표만 늘어 AutoMigration).
+ * - 5: 004 사다리·주간 안내·인정 run·평가 cursor 표 추가(수동 4→5 migration).
  */
 @Database(
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 3, to = 4)],
     entities = [
@@ -94,6 +102,10 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         OutboxEntity::class,
         SyncCursorEntity::class,
         OnboardingProgressEntity::class,
+        StageLadderEntity::class,
+        WeeklyRunGuideEntity::class,
+        WeeklyRunGuideRunEntity::class,
+        StageRuleCursorEntity::class,
         PreRunDraftEntity::class,
         WeatherCacheEntity::class,
     ],
@@ -119,6 +131,12 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun syncCursorDao(): SyncCursorDao
 
     abstract fun onboardingProgressDao(): OnboardingProgressDao
+
+    abstract fun stageLadderDao(): StageLadderDao
+
+    abstract fun weeklyRunGuideDao(): WeeklyRunGuideDao
+
+    abstract fun stageRuleCursorDao(): StageRuleCursorDao
 
     abstract fun runSessionDao(): RunSessionDao
 
