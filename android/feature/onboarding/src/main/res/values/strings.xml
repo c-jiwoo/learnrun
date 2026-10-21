@@ -46,6 +46,14 @@
     <string name="onboarding_goal_error_target_distance">기록 줄이기는 목표 거리를 꼭 정해 주세요</string>
     <string name="onboarding_goal_error_target_time">목표 기록은 1km당 2~15분이 되도록 넣어 주세요</string>
 
+    <!-- US3 주간 빈도 (FR-014·015, 초안 2~5회) -->
+    <string name="onboarding_frequency_title">일주일에 몇 번 달릴까요?</string>
+    <string name="onboarding_frequency_description">일주일에 몇 번 달릴지 정해요. 나중에 설정에서 바꿀 수 있어요</string>
+    <string name="onboarding_frequency_unit">주 %1$d회</string>
+    <string name="onboarding_frequency_decrease">한 번 줄이기</string>
+    <string name="onboarding_frequency_increase">한 번 늘리기</string>
+    <string name="onboarding_complete_failed">온보딩을 마치지 못했어요. 다시 눌러 주세요</string>
+
     <!-- US2 AS6 설정 "목표·주간 빈도"(읽기 전용, 편집은 US5) -->
     <string name="settings_goal_title">목표·주간 빈도</string>
     <string name="settings_goal_axis">목표 종류</string>
