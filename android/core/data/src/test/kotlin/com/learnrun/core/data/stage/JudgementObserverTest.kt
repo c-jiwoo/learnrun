@@ -9,6 +9,7 @@ import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.GoalSnapshot
@@ -35,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -51,6 +53,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /** T042: 외부 콜백 없이 실제 Room invalidation이 T043 원자적 저장까지 이어지는지 검사한다. */
@@ -63,6 +66,7 @@ class JudgementObserverTest {
     private val clock = FixedClock(RunFixtures.START.plusSeconds(7_200), RunFixtures.SEOUL)
     private val engine = StageRuleEngineImpl()
     private val failures = CopyOnWriteArrayList<Throwable>()
+    private val markerGeneration = AtomicInteger()
     private val scope =
         CoroutineScope(
             SupervisorJob() + Dispatchers.Default +
@@ -291,6 +295,247 @@ class JudgementObserverTest {
         }
 
     @Test
+    fun `검증 충돌과 의존 데이터 부족은 시간 재시도 없이 뒤 페이지를 처리한다`() =
+        runBlocking {
+            seed()
+            val blocked = (100..164).map { stageRun(it) }
+            blocked.forEach { store(it) }
+            val calls = AtomicInteger()
+            val delays = Channel<Long>(Channel.UNLIMITED)
+            val wrapped =
+                object : StageRepository by repository {
+                    override suspend fun finalizeJudgement(
+                        runId: Id,
+                        result: StageDecision,
+                    ): DomainResult<Unit> {
+                        if (runId != RunFixtures.runId(999)) {
+                            val error =
+                                if (calls.incrementAndGet() % 2 ==
+                                    0
+                                ) {
+                                    DomainError.Conflict("MISMATCH")
+                                } else {
+                                    DomainError.Validation("MISMATCH")
+                                }
+                            return DomainResult.Failure(error)
+                        }
+                        return repository.finalizeJudgement(runId, result)
+                    }
+                }
+            JudgementApplier(account.databases, engine, wrapped, clock, scope) { delays.send(it) }.install()
+            marker()
+            assertEquals(65, calls.get())
+            assertTrue(delays.tryReceive().isFailure)
+            // 같은 값의 Room 쓰기도 재검증/타이머 루프를 만들지 않는다.
+            store(blocked.first())
+            marker()
+            assertEquals(65, calls.get())
+            assertTrue(delays.tryReceive().isFailure)
+            assertEquals(0, judgementWrites(blocked.first().id))
+        }
+
+    @Test
+    fun `없는 사다리와 잘못 복원된 상태는 타이머 없이 실제 수정 알림을 기다린다`() =
+        runBlocking {
+            seed(ladder = false)
+            val run = stageRun(100)
+            store(run)
+            val calls = AtomicInteger()
+            val delays = Channel<Long>(Channel.UNLIMITED)
+            val installed =
+                JudgementApplier(
+                    account.databases,
+                    engine,
+                    countingRepository(calls),
+                    clock,
+                    scope,
+                ) { delays.send(it) }.install()
+            marker()
+            assertEquals(0, calls.get())
+            assertTrue(delays.tryReceive().isFailure)
+            val valid = sample.stageState!!
+            account.db.stageDao().upsertStage(
+                valid.copy(targetPace = valid.targetPace.copy(slowSecPerKm = valid.targetPace.slowSecPerKm + 1)).toEntity(),
+            )
+            account.db.stageLadderDao().insert(sample.stageLadders.single().toEntity())
+            marker()
+            assertEquals(0, calls.get())
+            assertTrue(delays.tryReceive().isFailure)
+            account.db.stageDao().upsertStage(valid.toEntity())
+            awaitFinal(run.id)
+            assertTrue(installed.isActive)
+            assertEquals(1, judgementWrites(run.id))
+        }
+
+    @Test
+    fun `일시 실패는 2 4 8초까지만 ID 재시도하고 내부 알림 뒤에도 실제 변경으로 복구한다`() =
+        runBlocking {
+            seed()
+            val run = stageRun(100)
+            store(run)
+            val calls = AtomicInteger()
+            val attempts = Channel<Unit>(Channel.UNLIMITED)
+            val delays = Channel<Long>(Channel.UNLIMITED)
+            val permits = Channel<Unit>(Channel.UNLIMITED)
+            val recover = AtomicBoolean(false)
+            val wrapped =
+                object : StageRepository by repository {
+                    override suspend fun finalizeJudgement(
+                        runId: Id,
+                        result: StageDecision,
+                    ): DomainResult<Unit> {
+                        if (runId == run.id) {
+                            calls.incrementAndGet()
+                            if (!recover.get()) {
+                                // 일부 호출자가 같은 행을 다시 쓰고 실패해도 입력 내용은 바뀌지 않는다.
+                                store(run)
+                                attempts.send(Unit)
+                                return DomainResult.Failure(DomainError.Unavailable())
+                            }
+                        }
+                        return repository.finalizeJudgement(runId, result)
+                    }
+                }
+            val installed =
+                JudgementApplier(account.databases, engine, wrapped, clock, scope) {
+                    delays.send(it)
+                    permits.receive()
+                }.install()
+            for ((index, wait) in listOf(2_000L, 4_000L, 8_000L).withIndex()) {
+                withTimeout(10_000) { attempts.receive() }
+                assertEquals(wait, withTimeout(10_000) { delays.receive() })
+                assertEquals(index + 1, calls.get())
+                permits.send(Unit)
+            }
+            withTimeout(10_000) { attempts.receive() }
+            marker() // 한도 뒤에 밀린 내부 invalidation도 모두 처리할 수 있어야 한다.
+            assertEquals(4, calls.get())
+            assertTrue(delays.tryReceive().isFailure)
+            assertTrue(installed.isActive)
+            assertEquals(JudgementStatus.PENDING, stored(run.id).judgement.status)
+            recover.set(true)
+            store(run.copy(report = report().copy(perceivedExertion = 4)))
+            awaitFinal(run.id)
+            assertEquals(5, calls.get())
+            assertEquals(1, judgementWrites(run.id))
+        }
+
+    @Test
+    fun `재시도 대기 중 계정 전환은 대기를 취소하고 새 계정 스캔을 설치한다`() =
+        runBlocking {
+            seed()
+            val run = stageRun(100)
+            store(run)
+            val waiting = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Unit>()
+            val wrapped =
+                object : StageRepository by repository {
+                    override suspend fun finalizeJudgement(
+                        runId: Id,
+                        result: StageDecision,
+                    ): DomainResult<Unit> =
+                        if (runId == run.id && account.databases.currentUserId() == account.userId) {
+                            DomainResult.Failure(DomainError.Offline)
+                        } else {
+                            repository.finalizeJudgement(runId, result)
+                        }
+                }
+            JudgementApplier(account.databases, engine, wrapped, clock, scope) {
+                waiting.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled.complete(Unit)
+                }
+            }.install()
+            withTimeout(10_000) { waiting.await() }
+            val nextUser = RunFixtures.runId(902)
+            account.databases.open(nextUser)
+            withTimeout(10_000) { cancelled.await() }
+            val next = assessment(100).copy(userId = nextUser)
+            store(next)
+            assertEquals(JudgementStatus.NOT_APPLICABLE, awaitFinal(next.id).judgement.status)
+            assertEquals(1, judgementWrites(next.id))
+        }
+
+    @Test
+    fun `일시 Unavailable은 지연 한 번 뒤 성공하면 재시도를 끝낸다`() =
+        runBlocking {
+            seed()
+            val run = stageRun(100)
+            store(run)
+            val calls = AtomicInteger()
+            val waits = Channel<Long>(Channel.UNLIMITED)
+            val proceed = CompletableDeferred<Unit>()
+            val wrapped =
+                object : StageRepository by repository {
+                    override suspend fun finalizeJudgement(
+                        runId: Id,
+                        result: StageDecision,
+                    ): DomainResult<Unit> {
+                        if (runId == run.id && calls.incrementAndGet() == 1) return DomainResult.Failure(DomainError.Unavailable())
+                        return repository.finalizeJudgement(runId, result)
+                    }
+                }
+            JudgementApplier(account.databases, engine, wrapped, clock, scope) {
+                waits.send(it)
+                proceed.await()
+            }.install()
+            assertEquals(2_000L, withTimeout(10_000) { waits.receive() })
+            assertEquals(1, calls.get())
+            proceed.complete(Unit)
+            awaitFinal(run.id)
+            marker()
+            assertEquals(2, calls.get())
+            assertTrue(waits.tryReceive().isFailure)
+            assertEquals(1, judgementWrites(run.id))
+        }
+
+    @Test
+    fun `옛 인터벌은 PENDING으로 남고 완료값 sync 뒤에만 한번 저장한다`() =
+        runBlocking {
+            seed()
+            val unknown =
+                stageRun(100, RunKind.INTERVAL).copy(report = null).let {
+                    it.copy(tracking = it.tracking.copy(completed = null))
+                }
+            store(unknown)
+            val before = account.db.stageDao().getStage(account.userId.toString())
+            val guide = account.db.weeklyRunGuideDao().get(account.userId.toString(), unknown.start.belongingWeek)
+            val calls = AtomicInteger()
+            applier(countingRepository(calls)).install()
+            marker()
+            assertEquals(unknown, stored(unknown.id))
+            assertEquals(0, calls.get())
+            assertEquals(0, judgementWrites(unknown.id))
+            assertEquals(before, account.db.stageDao().getStage(account.userId.toString()))
+            assertEquals(guide, account.db.weeklyRunGuideDao().get(account.userId.toString(), unknown.start.belongingWeek))
+            store(unknown.copy(tracking = unknown.tracking.copy(completed = true)))
+            val saved = awaitFinal(unknown.id)
+            assertEquals(JudgementStatus.NOT_APPLICABLE, saved.judgement.status)
+            assertEquals(true, saved.judgement.stageRunRecognized)
+            assertFalse(saved.judgement.promotionApplied)
+            marker()
+            assertEquals(1, calls.get())
+            assertEquals(1, judgementWrites(unknown.id))
+            assertEquals(
+                5,
+                account.db
+                    .stageDao()
+                    .getStage(account.userId.toString())!!
+                    .currentStageNumber,
+            )
+            assertEquals(
+                1,
+                account.db
+                    .weeklyRunGuideDao()
+                    .get(account.userId.toString(), unknown.start.belongingWeek)!!
+                    .toDomain()
+                    .completedRuns,
+            )
+        }
+
+    @Test
     fun `로그아웃은 진행 중 판정 호출을 취소하고 새 계정의 같은 runId를 이전 결정으로 쓰지 않는다`() =
         runBlocking {
             seed()
@@ -379,7 +624,12 @@ class JudgementObserverTest {
 
     /** 이 id 앞의 미확정 기록을 실제 관찰자가 한번 훑었다는 표식이다. */
     private suspend fun marker(owner: Id = account.userId) {
-        val run = assessment(999).copy(userId = owner)
+        val base = assessment(999)
+        val run =
+            base.copy(
+                userId = owner,
+                tracking = base.tracking.copy(endedAt = base.endedAt!!.plusMillis(markerGeneration.incrementAndGet().toLong())),
+            )
         store(run)
         awaitFinal(run.id)
     }
