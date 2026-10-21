@@ -156,7 +156,7 @@ Epic: S15P31E104-122
 
 - [x] T054 [US4] `JudgementRule`에 ASSESSMENT 분기와 미완료 run 처리를 넣고, guide에는 `stageRunRecognized = true`이고 같은 소속 주인 run만 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/JudgementRule.kt)
 - [x] T055 [US4] 낮은 단계 제안 규칙과 `TodayRunPlan.lowerStageSuggestion`, `MarkLowerStageSuggested()`(guide `lowerStageSuggestedAt` 저장)를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyPlanner.kt, android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/usecase/MarkLowerStageSuggested.kt)
-- [ ] T056 [US4] 스테이지 홈에 N을 넘긴 완료 수(예 4/3) 표시와 "오늘은 낮은 단계로 달려 볼까요?" 한 번 안내를 추가한다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
+- [x] T056 [US4] 스테이지 홈에 N을 넘긴 완료 수(예 4/3) 표시와 "오늘은 낮은 단계로 달려 볼까요?" 한 번 안내를 추가한다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
 
 **Checkpoint**: 추가 달리기·반복·측정 제외 규칙이 완료 수와 승급에 맞게 반영된다
 

@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,6 +55,7 @@ import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.assessment.PendingAssessment
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.interval.IntervalView
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
@@ -79,6 +81,7 @@ import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
 import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.feature.stage.home.StageHomeViewModel
 import com.learnrun.feature.stage.selection.RunSelectionPanel
+import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 
@@ -181,15 +184,24 @@ fun LearnRunNavHost(
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
+    markLowerStageSuggested: MarkLowerStageSuggested? = null,
+    stageAccountId: Id? = null,
 ) {
-    val stageViewModel: StageHomeViewModel? = todayRunPlanReader?.let { reader -> viewModel { StageHomeViewModel(reader) } }
+    val stageViewModel: StageHomeViewModel? =
+        todayRunPlanReader?.let { reader ->
+            viewModel(key = "stage-home-$stageAccountId") { StageHomeViewModel(reader, markLowerStageSuggested) }
+        }
     val planFlow =
         stageViewModel?.plan ?: remember(hasValidMeasurement) {
             MutableStateFlow<TodayRunPlan?>(
                 if (hasValidMeasurement) null else TodayRunPlan(0L, StageReadiness.NEEDS_FIRST_ASSESSMENT),
             )
         }
-    val todayPlan by planFlow.collectAsStateWithLifecycle()
+    val todayPlan =
+        key(stageAccountId) {
+            val plan by planFlow.collectAsStateWithLifecycle()
+            plan
+        }
     val tabs = visibleTopLevelDestinations(featureFlags)
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
     val startDestination = remember { if (signedIn) LearnRunRoutes.STAGE else LearnRunRoutes.SIGNUP }
@@ -226,38 +238,42 @@ fun LearnRunNavHost(
                 DestinationPlaceholder(title = stringResource(R.string.onboarding_placeholder_title))
             }
             composable(LearnRunRoutes.STAGE) {
-                val plan = todayPlan
-                if (plan == null) {
-                    StagePlanLoading()
-                } else {
-                    val reservationsFlow = remember(stages) { stages?.observeReservations() ?: flowOf(emptyList()) }
-                    val reservations by reservationsFlow.collectAsState(initial = emptyList())
-                    // T074 전에는 reader가 이 플래그를 채우지 않는다. 기존 003 예약 어댑터를 화면 값에만 합친다.
-                    val displayPlan =
-                        plan.copy(
-                            reselectionRequired = plan.reselectionRequired || ReselectionViewModel.reselectionRequired(reservations),
-                        )
-                    StageHomeScreen(
-                        plan = displayPlan,
-                        lockedContent = {
-                            AssessmentLockedSlot(
-                                assessment = assessment,
-                                onStart = { navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) },
-                                onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
+                key(stageAccountId) {
+                    val plan = todayPlan
+                    if (plan == null) {
+                        StagePlanLoading()
+                    } else {
+                        val reservationsFlow = remember(stages) { stages?.observeReservations() ?: flowOf(emptyList()) }
+                        val reservations by reservationsFlow.collectAsState(initial = emptyList())
+                        // T074 전에는 reader가 이 플래그를 채우지 않는다. 기존 003 예약 어댑터를 화면 값에만 합친다.
+                        val displayPlan =
+                            plan.copy(
+                                reselectionRequired = plan.reselectionRequired || ReselectionViewModel.reselectionRequired(reservations),
                             )
-                        },
-                        onStartRun = { navController.navigate(LearnRunRoutes.STAGE_RUN_START) },
-                        modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
-                        reselectionContent = {
-                            if (assessment != null && stages != null) {
-                                ReselectionRoute(
-                                    viewModel = viewModel { ReselectionViewModel(assessment, stages) },
-                                    onProposal = { navController.navigate(AssessmentRoutes.recommend(it)) },
-                                    modifier = Modifier.testTag(NavigationTestTags.STAGE_RESELECT),
+                        StageHomeScreen(
+                            plan = displayPlan,
+                            lockedContent = {
+                                AssessmentLockedSlot(
+                                    assessment = assessment,
+                                    onStart = { navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) },
+                                    onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
                                 )
-                            }
-                        },
-                    )
+                            },
+                            onStartRun = { navController.navigate(LearnRunRoutes.STAGE_RUN_START) },
+                            isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
+                            onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
+                            modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
+                            reselectionContent = {
+                                if (assessment != null && stages != null) {
+                                    ReselectionRoute(
+                                        viewModel = viewModel { ReselectionViewModel(assessment, stages) },
+                                        onProposal = { navController.navigate(AssessmentRoutes.recommend(it)) },
+                                        modifier = Modifier.testTag(NavigationTestTags.STAGE_RESELECT),
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
             composable(LearnRunRoutes.RECORDS) {
