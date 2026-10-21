@@ -1,0 +1,36 @@
+# Contract: PHONE_WATCH 실시간 수집
+
+## 1. 기존 phone 입력 port
+
+013은 006이 정의한 계약을 구현한다.
+
+```kotlin
+interface WatchLiveData {
+    fun samples(runId: RunId): Flow<WatchLiveSample>
+}
+```
+
+- `WatchLiveSample.elapsedRealtimeNanos`는 phone 단조 시각으로 보정된 값이다.
+- `PHONE_WATCH`에서만 심박·케이던스를 방출한다.
+- 같은 `(runId, seq)`는 한 번만 변환하며 run이 끝나면 Flow를 닫는다.
+- 연결이 끊겨도 Flow 자체의 실패로 006 기록을 종료하지 않는다.
+
+## 2. 수명주기 명령
+
+phone은 `START_MEASUREMENT`, `PAUSE`, `RESUME`, `FINISH`를 `runId`와 `commandSeq`로 보낸다. watch는 같은 seq를 중복 적용하지 않고 처리 결과를 ACK한다.
+
+- 시작 ACK가 10초 안에 없으면 phone은 005·013 정책에 따라 `PHONE`으로 전환한다.
+- fallback 뒤 늦게 도착한 같은 run의 watch 샘플은 저장하지 않는다.
+- pause 구간의 심박은 시각을 유지해 전달하고, pause 판정은 006 기록을 따른다.
+
+## 3. 시각 동기화
+
+- 연결 시 phone 송신·watch 수신·watch 송신·phone 수신 단조 시각을 교환한다.
+- 왕복 지연의 절반을 이용해 offset을 계산하고 run 동안 고정한다.
+- 보정 결과가 SC-003의 2초 기준을 벗어나면 해당 샘플을 진단에 남기되 원본 시각은 보존한다.
+
+## 4. 신뢰와 출처
+
+- 심박 30 미만·230 초과 또는 센서가 신뢰 불가로 표시한 값은 삭제하지 않고 `trusted=false`로 전달한다.
+- PHONE_WATCH 케이던스 출처는 항상 WATCH이며 phone 걸음 센서와 섞지 않는다.
+- 10초보다 넓은 심박 간격 표시는 저장된 기록을 기준으로 계산한다.
