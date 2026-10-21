@@ -64,6 +64,7 @@ android/
 │   ├── WatchStatus.kt
 │   ├── WatchStatusProvider.kt
 │   ├── WatchPrepSender.kt
+│   ├── WatchCapabilities.kt
 │   ├── WatchConnection.kt
 │   ├── WatchProtocol.kt
 │   ├── WatchSampleMerge.kt
