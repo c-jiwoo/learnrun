@@ -139,7 +139,7 @@ Epic: S15P31E104-111
 - [x] T053 [US3] `OnboardingRepositoryImpl.complete()`에 완료 조건 검사와 `COMPLETED`·`completedAt`·`reminderOutcome` 저장을 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingRepositoryImpl.kt)
 - [x] T054 [US3] 서버 `OnboardingProgressService`에 `COMPLETED` 저장 시 프로필 필수 값 검사(422 `ONBOARDING_INCOMPLETE`)를 더한다 (server/src/main/java/com/learnrun/onboarding/OnboardingProgressService.java)
 - [x] T055 [US3] 완료 뒤 `OnboardingCompleted` 이벤트를 한 번 내보내고, `LearnRunNavHost.kt`가 001 권한 설명 → 001 배터리 안내 → 005 측정 모드 시작 화면 순서로 보낸다. 002는 `ReminderStepViewModel.completed`를 한 번 내보내 graph의 `onCompleted`를 부르는 데까지 하고(T051), `onCompleted`의 이동 순서는 001 T154로 넘긴다 (android/feature/onboarding/src/main/kotlin/com/learnrun/feature/onboarding/OnboardingNavGraph.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
-- [ ] T056 [US3] `app` 모듈에서 `observeCompleted()`가 false면 stage 홈·측정 시작·달리기 시작 진입을 `onboarding/{resume}`으로 돌리고 "온보딩을 마쳐요"를 보여 준다(FR-024) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt)
+- [x] T056 [US3] `app` 모듈에서 `observeCompleted()`가 false면 stage 홈·측정 시작·달리기 시작 진입을 `onboarding/{resume}`으로 돌리고 "온보딩을 마쳐요"를 보여 준다(FR-024). 001 `app` 내비게이션 소유라 001 T157로 넘기고, 002는 `OnboardingRepository.observeCompleted()`를 제공한다(T053) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt)
 
 **Checkpoint**: 경험부터 알림 단계까지 온보딩 전체를 마칠 수 있고 미완료 사용자는 달리기를 시작하지 못한다
 
@@ -243,7 +243,7 @@ Epic: S15P31E104-111
 - **001 T156 (출시 조건)**: 001 `ProfileService`에 002 `GoalInputPolicy`를 연결하는 일은 001 소유 파일이라 001 tasks에 T156(T092 변경, S15P31E104-164)으로 요청했다. 그 전에는 서버가 `PATCH /me/profile`의 목표 범위를 검사하지 않아, 주간 빈도를 저장하기 전 온보딩 구간에서 앱을 거치지 않은 범위 밖 값(예: `goal.durationMs=1`)이 저장된다(앱은 `GoalInputValidator`로 검사한다). 온보딩 뒤 목표를 바꾸는 목표 변경 예약(`POST /me/foundation:sync`)은 T094가 001 `FoundationSyncHook`으로 막는다. FR-007의 서버 거절 요구를 채우려면 001 T156과 002 T093이 끝나기 전에는 002 온보딩을 출시하지 않는다.
 - **001 T153 (출시 조건)**: 001은 프로필에 `weeklyFrequency`가 있으면 축·목표·목표 거리·주간 빈도 직접 PATCH를 422 `RESERVATION_REQUIRED`로 막는다. 002 순서상 주간 빈도가 목표보다 먼저 저장되므로, 주간 빈도 저장 뒤 목표로 돌아가 다시 저장하면 로컬은 새 목표, 서버는 이전 목표로 어긋나고 거절된 outbox 행이 CONFLICT로 남는다(재현 확인). 잠금 기준을 `stage_states` 존재로 바꾸는 001 T153이 머지되기 전에는 002 온보딩을 출시하지 않는다.
 - **003**: T076·T080의 예상 기록 추천은 003이 저장한 `estimatedTargetTimeMs`가 필요하다. 없으면 추천하지 않는다. 재측정 교체 예약이 목표 변경으로 취소된 뒤의 재선택 안내(FR-022)는 003 스토리 3이 맡는다.
-- **004·005·001 권한 흐름**: T055·T056은 대상 destination이 없으면 자리 표시 route로 연결하고, 해당 spec 구현 때 실제 화면으로 바꾼다.
+- **004·005·001 권한 흐름**: T052·T055의 앱 연결은 001 T154, T056의 진입 차단은 001 T157이 한다. 대상 destination이 없으면 자리 표시 route로 연결하고, 해당 spec 구현 때 실제 화면으로 바꾼다. 001 T154·T157이 머지되기 전에는 앱에서 온보딩에 들어갈 수 없다.
 
 ### Within Each User Story
 
