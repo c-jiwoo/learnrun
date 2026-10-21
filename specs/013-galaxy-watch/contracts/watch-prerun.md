@@ -33,13 +33,13 @@ interface WatchPrepSender {
 
 - `request`는 005가 최종 조립한 006 시작 요청이다.
 - `snapshot`은 005가 `StageRepository.prepareStart(request.start)`로 얻은 준비 완료 값이다.
-- 005는 sender를 호출하기 전에 `runId`를 한 번 발급해 `request.start.runId`와 `snapshot.runId`에 같은 값으로 넣어야 한다. `request.start.runId`가 null이거나 두 값이 다르면 호출 전 계약 위반이며, 013은 이를 fallback으로 보완하지 않고 시작을 막는다.
+- 005는 sender를 호출하기 전에 `runId`를 한 번 발급해 `request.start.runId`와 `snapshot.runId`에 같은 값으로 넣어야 한다. `request.start.runId`가 null이거나 두 값이 다르면 호출 전 계약 위반이며, 013은 이를 자체 보완하지 않고 시작을 막는다.
 - 정상 전달에서 013은 전달받은 `runId`를 워치 보관 기록에 그대로 사용한다. 이후 001도 같은 식별자로 기록을 저장한다.
 - 날짜를 별도 인자로 받지 않는다. `snapshot.localDate`, `zoneId`, `belongingWeek`가 기준이다.
 - 성공은 워치 쪽이 준비 정보를 인수해 보관할 수 있게 된 상태를 뜻한다. 실제 달리기 시작 완료를 뜻하지 않는다.
 - `DomainResult.Failure`이면 005는 draft를 유지하고 기본 달리기 방식을 갱신하지 않는다.
 - 실제 Wear OS 전송과 재시도 정책은 후속 013 adapter에서 정한다.
-- 유효한 준비 요청 없이 현재 단계 기록 유지만 시작하는 FR-036 fallback은 이 sender 계약을 거치지 않는다. 이 경우의 013 자체 `runId` 발급은 후속 Wear OS adapter 범위다.
+- 모든 WATCH 시작은 이 sender로 전달한 오늘의 유효한 request·snapshot을 사용한다. 준비값이 없거나 오래됐으면 워치 시작을 막고 휴대폰에서 다시 준비하도록 안내하며, 013은 `runId`나 snapshot을 자체 생성하지 않는다.
 
 ## 3. 기존 계약과의 관계
 

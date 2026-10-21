@@ -6,20 +6,20 @@
 
 ## Summary
 
-Wear OS 앱과 휴대폰 앱을 Data Layer로 연결해 워치 상태, 준비 정보, 제어 명령, 실시간 심박·케이던스, 종료 기록을 주고받는다. `PHONE_WATCH`에서는 휴대폰의 006 엔진이 기록을 소유하고 워치는 센서 값만 보낸다. `WATCH`에서는 005가 준비한 `RunStartRequest`·`RunStartSnapshot`을 워치가 보관한 뒤 워치 엔진이 위치·심박·케이던스를 기록하고, 완료 기록을 휴대폰의 001 저장소로 넘긴다. 정상 준비의 `runId`는 005가 발급하며, 유효한 준비 요청 없이 FR-036의 현재 단계 유지 달리기를 시작할 때만 013이 새 ID를 발급한다.
+Wear OS 앱과 휴대폰 앱을 Data Layer로 연결해 워치 상태, 준비 정보, 제어 명령, 실시간 심박·케이던스, 종료 기록을 주고받는다. `PHONE_WATCH`에서는 휴대폰의 006 엔진이 기록을 소유하고 워치는 센서 값만 보낸다. `WATCH`에서는 005가 발급한 `runId`와 004가 준비한 `RunStartSnapshot`을 워치가 보관한 뒤 워치 엔진이 위치·심박·케이던스를 기록하고, 완료 기록을 휴대폰의 001 저장소로 넘긴다. 준비값이 없거나 오늘 것이 아니면 시작을 막으며 013은 ID나 스냅샷을 자체 생성하지 않는다.
 
 Health Connect는 실시간 수집 경로로 쓰지 않는다. 종료 뒤 심박 공백 보충과 체중 가져오기에만 사용한다. 워치가 없어도 휴대폰 달리기는 독립적으로 동작해야 한다.
 
 ## Technical Context
 
-**Language/Version**: Kotlin 2.2.20, JDK 21, JVM target 17  
-**Primary Dependencies**: 기존 Hilt·Coroutines/Flow·Room·WorkManager·Compose, Wear Compose. Wear OS 통신과 센서는 공식 Data Layer·Health Services SDK, 휴대폰 보충 수집은 공식 Health Connect SDK를 사용하며 정확한 버전은 구현 시 compileSdk 37과 호환되는 버전으로 고정한다.  
-**Storage**: 휴대폰은 기존 001 `RunRecord`·프로필 저장소를 사용한다. 워치는 전송 전 기록, 준비 정보, 연결 끊김 버퍼와 전송 상태를 로컬에 보관한다.  
-**Testing**: JUnit 5, kotlinx-coroutines-test, Turbine, Robolectric/Compose UI 테스트, phone·wear instrumentation, fake Data Layer·Health Connect adapter, 실기기 현장 테스트  
-**Target Platform**: Android phone minSdk 28, Wear OS 앱 minSdk 30(갤럭시 워치4 이후)  
-**Project Type**: Android 멀티 모듈 phone + Wear OS 앱  
-**Performance Goals**: 실시간 샘플 95%가 측정 뒤 5초 안에 도착, 시각 보정 오차 2초 이내 99%, 앱 실행 뒤 체중 반영 10초 이내, 워치 단독 60분 배터리 소모 40% 이하  
-**Constraints**: 오프라인 기록 보존, 새 외부 서버 API 없음, 워치 부재 시 phone 기능 영향 없음, 정상 handoff ID 누락·불일치 차단, 체중은 정보로만 수집하고 목표·스테이지 축으로 제공하지 않음  
+- **Language/Version**: Kotlin 2.2.20, JDK 21, JVM target 17
+- **Primary Dependencies**: 기존 Hilt·Coroutines/Flow·Room·WorkManager·Compose, Wear Compose. Wear OS 통신과 센서는 공식 Data Layer·Health Services SDK, 휴대폰 보충 수집은 공식 Health Connect SDK를 사용하며 정확한 버전은 구현 시 compileSdk 37과 호환되는 버전으로 고정한다.
+- **Storage**: 휴대폰은 기존 001 `RunRecord`·프로필 저장소를 사용한다. 워치는 전송 전 기록, 준비 정보, 연결 끊김 버퍼와 전송 상태를 로컬에 보관한다. 계정 삭제 요청 ID와 ACK 상태는 사용자 데이터와 분리된 phone 기기 저장소에 둔다.
+- **Testing**: JUnit 5, kotlinx-coroutines-test, Turbine, Robolectric/Compose UI 테스트, phone·wear instrumentation, fake Data Layer·Health Connect adapter, 실기기 현장 테스트
+- **Target Platform**: Android phone minSdk 28, Wear OS 앱 minSdk 30(갤럭시 워치4 이후)
+- **Project Type**: Android 멀티 모듈 phone + Wear OS 앱
+- **Performance Goals**: 실시간 샘플 95%가 측정 뒤 5초 안에 도착, 시각 보정 오차 2초 이내 99%, 앱 실행 뒤 체중 반영 10초 이내, 워치 단독 60분 배터리 소모 40% 이하
+- **Constraints**: 오프라인 기록 보존, 새 외부 서버 API 없음, 워치 부재 시 phone 기능 영향 없음, WATCH handoff의 ID·스냅샷 누락/불일치/날짜 불일치 차단, 오프라인 계정 삭제 요청의 ACK 기반 재시도, 체중은 정보로만 수집하고 목표·스테이지 축으로 제공하지 않음
 **Scale/Scope**: User Story 6개, FR-001~FR-036, SC-001~SC-010. 여러 미전송 기록을 시작 순서대로 재전송한다.
 
 ## Constitution Check
@@ -29,7 +29,7 @@ Health Connect는 실시간 수집 경로로 쓰지 않는다. 종료 뒤 심박
 | 원칙 | 조사 전 | 설계 후 | 근거 |
 | --- | --- | --- | --- |
 | I. 컨텍스트 확인 | PASS | PASS | `AGENTS.md`, `docs/conventions/`, constitution, 001·005·006·007 관련 코드와 문서를 확인했다. |
-| II. spec·Jira 우선 | PASS | PASS | 전체 spec을 기준으로 plan·tasks를 맞춘 뒤 Jira를 생성한다. 코드와 Jira는 아직 변경하지 않는다. |
+| II. spec·Jira 우선 | PASS | PASS | 전체 spec을 기준으로 plan·tasks를 맞췄고 Epic·Phase Jira 키를 tasks.md에 기록했다. |
 | III. 브랜치·통합 | PASS | PASS | `013-galaxy-watch/spec`에서 작업하며 rebase·force push를 쓰지 않는다. |
 | IV. 이름·커밋 단위 | PASS | PASS | Setup·Foundational·US1~US6·Polish phase와 독립 커밋 가능한 task로 나눈다. |
 | V. 한국 개발자의 글 | PASS | PASS | 설명은 한국어, 코드 식별자와 플랫폼 고유명은 원문을 유지한다. |
@@ -73,6 +73,7 @@ android/
 │   ├── WatchDataLayerClient.kt
 │   ├── WatchLiveDataSource.kt
 │   ├── WatchRecordImporter.kt
+│   ├── WatchAccountDeletionCoordinator.kt
 │   └── WatchBackfillCoordinator.kt
 ├── core/data/src/main/kotlin/com/learnrun/core/data/health/
 │   ├── HealthConnectPermissionStore.kt

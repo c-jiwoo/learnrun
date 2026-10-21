@@ -27,4 +27,4 @@
 
 - 외부 동기화와 AI 전달은 001 동의 snapshot을 따른다.
 - watch 연결 해제만으로 기존 심박·체중을 삭제하지 않는다.
-- 계정 삭제 때 phone 저장값, 보충 동기화 토큰과 watch 보관값을 함께 제거한다.
+- 계정 삭제 때 phone 저장값과 보충 동기화 토큰을 제거한다. watch 보관값은 [watch-transfer.md](watch-transfer.md)의 계정 삭제 요청·ACK 재시도 계약으로 제거한다.

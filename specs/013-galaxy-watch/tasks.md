@@ -27,8 +27,8 @@ Epic: S15P31E104-166
 **Independent Test**: 실제 워치 없이 상태 네 종류를 전환하고, 정상 `RunStartRequest`·`RunStartSnapshot` 전달의 동일 runId와 성공·실패를 Fake로 검증하면 통과한다.
 
 - [ ] T003 [P] `WatchStatus` 네 값과 `WatchStatusProvider.observe(): Flow<WatchStatus>`를 정의하고 프로필 연결 이력과 런타임 상태의 차이를 KDoc에 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchStatus.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchStatusProvider.kt)
-- [ ] T004 [P] `WatchPrepSender.send(request: RunStartRequest, snapshot: RunStartSnapshot): DomainResult<Unit>`를 정의하고 정상 전달의 동일 runId, 누락·불일치 차단, FR-036 fallback 제외, 성공 의미를 KDoc에 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchPrepSender.kt)
-- [ ] T005 [P] protocol version, capabilities, command·ACK, live packet, transfer envelope의 Android 비의존 공통 모델과 validation을 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchConnection.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchProtocol.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchTransfer.kt)
+- [ ] T004 [P] `WatchPrepSender.send(request: RunStartRequest, snapshot: RunStartSnapshot): DomainResult<Unit>`를 정의하고 동일 runId, ID·snapshot 누락/불일치/시작일 불일치 차단, 013 자체 보완 금지, 성공 의미를 KDoc에 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchPrepSender.kt)
+- [ ] T005 [P] protocol version, capabilities, run command·ACK, 계정 삭제 command·ACK, live packet, transfer envelope와 삭제 tombstone의 Android 비의존 공통 모델·validation을 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchConnection.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchProtocol.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchTransfer.kt)
 - [ ] T006 T003~T005 계약의 Fake 테스트를 먼저 작성해 초기 상태, 상태 전이, 전달 인자·순서, 동일 runId, 성공·실패, protocol validation을 검증한다 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/watch/FakeWatchContractsTest.kt)
 - [ ] T007 T006을 통과하도록 상태·준비 전달·Data Layer Fake와 공통 워치 시나리오를 구현한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/FakeWatchStatusProvider.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/FakeWatchPrepSender.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/FakeWatchDataLayer.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/WatchScenarios.kt)
 
@@ -145,19 +145,19 @@ Epic: S15P31E104-166
 
 ## Phase 8: User Story 6 - 워치만 차고 달린다 (Priority: P3) (S15P31E104-174)
 
-**Goal**: phone에서 준비한 WATCH 달리기를 watch에서 기록·복구하고 같은 runId로 phone에 전달한다. 유효한 준비가 없으면 현재 단계 유지에 한해 새 ID로 시작한다.
+**Goal**: phone에서 준비한 WATCH 달리기를 watch에서 기록·복구하고 같은 runId로 phone에 전달한다. 유효한 오늘의 준비가 없으면 시작을 막고 phone 재준비를 안내한다.
 
 **Independent Test**: WATCH 400m×5바퀴를 연결 없이 기록한 뒤 재연결하면 거리 오차 ±3% 안의 한 기록이 같은 runId로 001에 저장되고 watch 원본은 ACK 뒤 삭제되면 통과한다.
 
 ### Tests for User Story 6
 
-- [ ] T035 [P] [US6] 준비 envelope의 mode·날짜·runId 검증과 FR-036 fallback 허용 범위·새 ID 발급 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchPrepValidationTest.kt)
+- [ ] T035 [P] [US6] 준비 envelope의 mode·날짜·runId·snapshot 검증과 누락·불일치·시작일 불일치 차단, 013 자체 ID·snapshot 미생성 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchPrepValidationTest.kt)
 - [ ] T036 [P] [US6] 거리·split·자동 일시정지·신호 불량·목표 달성·강제 종료 복구 규칙의 watch 재생 테스트를 작성한다 (android/wear/src/test/kotlin/com/learnrun/wear/run/WearRunEngineTest.kt)
 - [ ] T037 [P] [US6] 완료 기록 순차 전송, 중복 수신, phone 저장 ACK 전 보존과 ACK 후 삭제 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchRecordTransferTest.kt)
 
 ### Implementation for User Story 6
 
-- [ ] T038 [US6] 준비 envelope를 검증·원자 저장하고 WATCH GPS 시작 gate와 FR-036 fallback ID 발급을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/run/WearPrepReceiver.kt, android/wear/src/main/kotlin/com/learnrun/wear/storage/WearPrepStore.kt)
+- [ ] T038 [US6] 준비 envelope를 검증·원자 저장하고 유효한 오늘의 준비값과 WATCH GPS를 함께 확인하는 시작 gate를 구현하며, 준비값이 없거나 오래됐으면 휴대폰 재준비 안내와 함께 시작을 막는다 (android/wear/src/main/kotlin/com/learnrun/wear/run/WearPrepReceiver.kt, android/wear/src/main/kotlin/com/learnrun/wear/storage/WearPrepStore.kt)
 - [ ] T039 [US6] 006 순수 규칙을 재사용하는 watch 기록 엔진과 Health Services 위치·심박·케이던스 입력을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunEngine.kt, android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseSensor.kt)
 - [ ] T040 [US6] 체크포인트·강제 종료 복구·완료·전송 대기 상태를 영구 저장한다 (android/wear/src/main/kotlin/com/learnrun/wear/storage/StoredWatchRunStore.kt, android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunRecovery.kt)
 - [ ] T041 [US6] 거리·남은 목표·페이스·심박 화면, 시작·일시정지·종료, 빠름·범위 안 진동을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/ui/WearRunScreen.kt, android/wear/src/main/kotlin/com/learnrun/wear/ui/WearHaptics.kt)
@@ -172,11 +172,12 @@ Epic: S15P31E104-166
 
 **Purpose**: protocol 호환성, 개인정보, 장시간 성능, 배터리와 실기기 성공 기준을 확인한다.
 
-- [ ] T044 [P] protocol version 불일치, 재전송 멱등성, 정상 handoff·fallback runId, 001 저장 계약의 phone/wear 통합 테스트를 추가한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchProtocolContractTest.kt, android/wear/src/androidTest/kotlin/com/learnrun/wear/WatchProtocolContractTest.kt)
+- [ ] T044 [P] protocol version 불일치, 재전송 멱등성, 유효한 005 handoff와 무효 준비 차단, 001 저장 계약의 phone/wear 통합 테스트를 추가한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchProtocolContractTest.kt, android/wear/src/androidTest/kotlin/com/learnrun/wear/WatchProtocolContractTest.kt)
 - [ ] T045 [P] 6시간 live packet·여러 미전송 기록 재생에서 메모리 증가, 순서, 중복, 저장 지연을 측정한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchLongRunTest.kt)
-- [ ] T046 [P] 001 동의 snapshot 없이 심박·체중이 외부로 전달되지 않는지, 계정 삭제가 phone 동기화 토큰과 watch 보관 기록을 제거하는지, 연결 해제는 과거 값을 보존하는지 검증한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchPrivacyTest.kt)
-- [ ] T047 갤럭시 워치4 이후 실기기로 연결 3분, PHONE_WATCH 지연·시각 오차, 3분 단절 복구, WATCH 400m×5바퀴, 60분 배터리, 전송 전 유실 0건을 측정한다 (specs/013-galaxy-watch/field-test-results.md)
-- [ ] T048 quickstart 전체 명령과 US1~US6 시나리오를 실행하고 SC-001~SC-010 결과를 문서화한다 (specs/013-galaxy-watch/quickstart.md, specs/013-galaxy-watch/field-test-results.md)
+- [ ] T046 [P] 001 동의 snapshot 없이 심박·체중이 외부로 전달되지 않는지, 연결 해제는 과거 값을 보존하는지, 오프라인 계정 삭제 요청이 ACK까지 유지·재전송되고 반복 수신에도 멱등 삭제되는지 검증한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchPrivacyTest.kt, android/wear/src/androidTest/kotlin/com/learnrun/wear/WatchAccountDeletionTest.kt)
+- [ ] T047 계정 삭제 command를 run command와 분리하고 계정·건강정보를 포함하지 않는 phone tombstone 저장·재연결 재시도·ACK 제거와 watch 준비 정보·버퍼·미전송 기록 멱등 삭제를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PendingWatchDeletionStore.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchAccountDeletionCoordinator.kt, android/wear/src/main/kotlin/com/learnrun/wear/storage/WearAccountDeletionHandler.kt)
+- [ ] T048 갤럭시 워치4 이후 실기기로 연결 3분, PHONE_WATCH 지연·시각 오차, 3분 단절 복구, WATCH 400m×5바퀴, 60분 배터리, 전송 전 유실 0건을 측정한다 (specs/013-galaxy-watch/field-test-results.md)
+- [ ] T049 quickstart 전체 명령과 US1~US6 및 오프라인 계정 삭제 시나리오를 실행하고 SC-001~SC-010 결과를 문서화한다 (specs/013-galaxy-watch/quickstart.md, specs/013-galaxy-watch/field-test-results.md)
 
 ---
 
@@ -185,7 +186,7 @@ Epic: S15P31E104-166
 ### Phase 의존성
 
 - Setup → Foundational → User Story 순서다.
-- 005는 Foundational T003·T004·T006·T007 완료 뒤 실제 워치 없이 먼저 진행할 수 있다.
+- 005는 Foundational T003~T007 완료 뒤 실제 워치 없이 먼저 진행할 수 있다.
 - US1 연결 상태는 US2·US3·US5의 실제 adapter보다 먼저 필요하다.
 - US2 실시간 경로 뒤 US3 재전송·보충을 붙인다.
 - US4 체중은 Foundational과 Health Connect setup 뒤 US2·US3과 병렬 가능하다.
@@ -208,7 +209,7 @@ Epic: S15P31E104-166
 Foundational: T003 WatchStatus | T004 WatchPrepSender | T005 protocol 모델
 US2: T013 protocol 테스트 | T014 source 테스트 | T015 센서 adapter
 US3: T020 merge 테스트 | T021 coordinator 테스트
-US6: T034 준비 검증 | T035 엔진 재생 | T036 전송 테스트
+US6: T035 준비 검증 | T036 엔진 재생 | T037 전송 테스트
 ```
 
 ## Implementation Strategy
