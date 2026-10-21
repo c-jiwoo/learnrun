@@ -28,7 +28,7 @@
 | 필드 | 타입 | 규칙 |
 | --- | --- | --- |
 | `runId` | Id | |
-| `judgementSkippedReason?` | `NO_TARGET_PACE` / `TOO_SHORT` / `NO_VALID_TIME` / `INTERVAL` | 비율이 null인 이유. |
+| `judgementSkippedReason?` | `NO_TARGET_PACE` / `TOO_SHORT` / `NO_VALID_TIME` / `INTERVAL` | 비율이 null인 이유. `TOO_SHORT`는 사용자가 "보관"했거나 답하지 않은 짧은 기록이다. "버리기"한 기록은 행 자체가 없다(5절). |
 | `inRangeMs`, `judgedMs` | Long?, Long? | 비율의 분자·분모. 손계산 검증용. |
 | `fastOutMs`, `slowOutMs` | Long?, Long? | 범위보다 빠른·느린 시간. 고칠 점 선택에 쓴다. |
 | `durationGoalAchieved?` | Boolean | DURATION 축에서 006 값을 복사해 화면에 따로 보인다(FR-007). |
@@ -104,9 +104,35 @@ DEM 조회가 실패하면 행이 없고 고도 그래프는 "없음"이다.
 
 따로 저장하지 않는다. spec의 "비교 대상 축하 이력"은 011의 **누적 거리 이정표**(`DistanceMilestone`, 011 data-model 2절)와 같은 사실이라 그 엔티티 하나를 쓴다. 011이 대상·처음 넘은 달리기를 정해 행을 만들고, 009는 축하를 보인 뒤 `celebratedAt`만 채운다. 서버 반영은 011의 `POST /me/distance-milestones:sync`(`MARK_CELEBRATED`)로 하며, 서버는 `celebratedAt`이 이미 있으면 기존 값을 유지하고 `DUPLICATE`를 돌려준다.
 
-## 5. 001과의 관계
+## 5. 짧은 기록 전송 보류 — UploadHold
+
+저장: Room `run_upload_holds`만(서버 동기화 없음, [research.md](research.md) 15절). FR-006의 짧은 기록을 사용자가 답할 때까지 서버로 보내지 않기 위한 표다.
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| `runId` | Id | PK, FK → run. 행이 있으면 001 sync가 그 run의 `START`를 뺀 영역 outbox 행을 보내지 않는다. |
+| `heldAt` | Instant | 006 종료 저장 시각. 같은 트랜잭션에서 넣는다. |
+
+만드는 조건: `ShortRunPolicy.shouldHold`가 true(거리 < 500m 또는 이동 < 3분, 004 배치 목표 미달성, 측정·`START_FAILED` 아님). "워치만" 기록은 만들지 않는다(013이 정하기 전까지 임시).
+
+"저장할까요?"를 묻는 조건(`ResultViewModel`): hold 행이 있거나, "워치만" 짧은 기록(같은 `ShortRunPolicy` 조건)을 결과 알림(`entry=NOTIFICATION`)으로 연 경우. hold 여부는 화면이 다시 만들어질 때마다 Room에서 읽고 캐시하지 않는다. 그래서 hold가 풀린 뒤 복원된 결과 화면에는 질문이 없다. "워치만" 짧은 기록은 hold가 없어 이미 서버에 반영되므로 "버리기"를 골라도 지우지 않고 "판정 없이 보관" 안내 문구를 보인다.
+
+상태 전이:
+
+```text
+(006 종료 저장) ─▶ HELD ──"보관"·응답 없이 결과 화면 이탈──▶ (행 삭제, 전송)
+                     ├──다음 프로세스 시작(앱이 종료됐던 경우)──▶ (행 삭제, 전송)
+                     └──"버리기"──▶ (행·보내지 않은 outbox·run 집계·ReportDetail 함께 삭제)
+```
+
+- 해제는 hold 행만 지운다. report(비율·통과 null, `judgementSkippedReason=TOO_SHORT`)는 종료 처리(`FinalizeRunResultUseCase`)가 묻기 전에 이미 로컬에 썼고, 그 outbox 행이 해제와 함께 나간다.
+- "버리기"는 001 "outbox 삭제는 ack 반영 트랜잭션에서만" 규칙의 유일한 예외다. 종료 tracking 영역이 이미 서버에 ack된 기록과 "워치만" 기록은 지우지 않고 "보관"과 같이 처리하며 "판정 없이 보관" 문구를 보인다.
+- "버리기"는 `PENDING` outbox 행만 지우고 `SYNCING` 행(전송 중인 `START` 등)은 남긴다. 그 뒤 ack가 왔을 때 대상 outbox 행이나 run 행이 없으면 001 sync는 오류 없이 무시한다.
+- "버리기" 뒤 서버에는 시작 영역만 있는 미종료 run이 남는다. 정리(삭제·만료) 방식은 확인 필요(001 담당, [research.md](research.md) 15절, tasks T090)다.
+
+## 6. 001과의 관계
 
 - 읽기: 시작 조건(`targetPace`, `axis`, `challengeGoal`, `weightKg`), tracking 영역 전체, 체크인, 004 `judgement`.
 - 구간: tracking의 `pauses`, `segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`APP_GAP`·`HEADWIND`). 멈춤·끊김·맞바람은 006이 기록하고 009는 읽기만 한다.
-- 쓰기: report 영역, `CalorieEstimate`, `TargetDistanceMeasurement`. `RunRepository.supplementReport`로 쓰고 영역 revision은 001 규칙을 따른다. tracking의 확정 `gapSplits`는 종료 처리에서 한 번만 쓴다(유일한 writer, [contracts/gap-elevation.md](contracts/gap-elevation.md)).
+- 쓰기: report 영역, `CalorieEstimate`, `TargetDistanceMeasurement`, `run_upload_holds`(해제·버리기. 만들기는 006 종료 저장). `RunRepository.supplementReport`로 쓰고 영역 revision은 001 규칙을 따른다. tracking의 확정 `gapSplits`는 종료 처리에서 한 번만 쓴다(유일한 writer, [contracts/gap-elevation.md](contracts/gap-elevation.md)).
 - 008의 `FatigueEvaluation`(`tracking.fatigueEvaluation`)과 007의 인터벌 결과는 읽기만 하고 다시 계산하지 않는다. `FatigueEvaluation`은 종료 처리에서 008 `FatigueFinalizer.finish(runId)`를 불러 얻는다.
