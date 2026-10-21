@@ -26,6 +26,7 @@ import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.model.run.VoiceLog
 import com.learnrun.core.domain.model.run.WeatherHour
+import com.learnrun.core.domain.stage.model.RunSelection
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.LocalDate
@@ -93,6 +94,9 @@ data class StartRequest(
     val startedAt: Instant? = null,
     // prepareStart에 넘길 때는 아직 없어서 null이다. start에 넘길 때는 prepareStart 결과(측정은 006이 만든 값)가 꼭 있어야 한다.
     val startSnapshot: RunStartSnapshot? = null,
+    val selection: RunSelection? = null,
+    // 버전 차이만으로 유효한 Current 선택을 거절하지 않고 저장된 사다리로 다시 해석한다.
+    val preparedPlanVersion: Long = 0,
 )
 
 /** [RunRepository.observePage] 조건. startedAt 내림차순 keyset 페이지다. */

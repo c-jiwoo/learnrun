@@ -1,21 +1,33 @@
 package com.learnrun.core.data.stage
 
+import android.content.Context
+import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.stage.DefaultLadderRules
 import com.learnrun.core.domain.stage.LadderRules
 import com.learnrun.core.domain.stage.NextRunKindReader
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
+import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyProgressReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
 object StageDataModule {
+    @Provides
+    @Singleton
+    fun clockTicker(
+        @ApplicationContext context: Context,
+        clock: Clock,
+    ): ClockTicker = ClockTicker(context, clock)
+
     @Provides
     @Singleton
     fun ladderRules(): LadderRules = DefaultLadderRules()
@@ -35,4 +47,8 @@ object StageDataModule {
     @Provides
     @Singleton
     fun weeklyRunGuideRepository(implementation: WeeklyRunGuideRepositoryImpl): WeeklyRunGuideRepository = implementation
+
+    @Provides
+    @Singleton
+    fun todayRunPlanReader(implementation: ObserveTodayRunPlan): TodayRunPlanReader = implementation
 }

@@ -96,7 +96,9 @@ object DataModule {
         outbox: OutboxWriter,
         clock: Clock,
         ruleEngine: Optional<StageRuleEngine>,
-    ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null))
+        idGenerator: IdGenerator,
+        consents: ConsentRepository,
+    ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents)
 
     // 앱 복귀·설정 복귀 때 다시 읽도록 Activity resume에 건다(T103).
     @Provides

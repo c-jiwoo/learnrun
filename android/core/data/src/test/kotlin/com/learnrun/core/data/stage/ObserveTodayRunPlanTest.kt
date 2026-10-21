@@ -1,0 +1,767 @@
+package com.learnrun.core.data.stage
+
+import android.content.Context
+import android.content.Intent
+import android.os.Looper
+import androidx.room.withTransaction
+import androidx.test.core.app.ApplicationProvider
+import app.cash.turbine.test
+import com.learnrun.core.data.db.RunFixtures
+import com.learnrun.core.data.db.mapper.toAggregate
+import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.onboarding.toEntity
+import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.data.stage.room.toEntity
+import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
+import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Experience
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.Judgement
+import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.stage.LadderReservation
+import com.learnrun.core.domain.model.stage.LadderReservationStatus
+import com.learnrun.core.domain.model.stage.ReservationBoundary
+import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.onboarding.OnboardingProgress
+import com.learnrun.core.domain.onboarding.OnboardingStep
+import com.learnrun.core.domain.port.StageRuleEngine
+import com.learnrun.core.domain.port.StartDecision
+import com.learnrun.core.domain.stage.LadderCalculator
+import com.learnrun.core.domain.stage.StageRuleEngineImpl
+import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.IntervalStyle
+import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.core.domain.stage.model.StageSelection
+import com.learnrun.core.domain.stage.model.TodayRunPlan
+import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
+import com.learnrun.core.fixtures.SampleBundle
+import com.learnrun.core.fixtures.SampleRunGenerator
+import com.learnrun.core.fixtures.SampleScenario
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class ObserveTodayRunPlanTest {
+    private lateinit var account: TestAccount
+    private lateinit var clock: FixedClock
+    private lateinit var reader: ObserveTodayRunPlan
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val midnight = Channel<Unit>(Channel.UNLIMITED)
+    private val evaluations = Channel<Instant>(Channel.UNLIMITED)
+    private val now = Instant.parse("2026-10-19T00:00:00Z")
+    private val week = LocalDate.of(2026, 10, 19)
+
+    @Before
+    fun setUp() {
+        account = TestAccount.open()
+        clock = FixedClock(now, RunFixtures.SEOUL)
+        val rules = StageRuleEngineImpl()
+        val engine =
+            object : StageRuleEngine by rules {
+                override fun prepare(
+                    state: StageState?,
+                    reservations: List<LadderReservation>,
+                    clock: Clock,
+                    weekly: WeeklyPreparationContext,
+                ): StartDecision = rules.prepare(state, reservations, clock, weekly).also { evaluations.trySend(clock.now()) }
+            }
+        reader = readerWith(engine)
+    }
+
+    private fun readerWith(engine: StageRuleEngine) =
+        ObserveTodayRunPlan(
+            account.databases,
+            clock,
+            engine,
+            OutboxWriter(SeededIdGenerator(29)),
+            ClockTicker(context, clock) { midnight.receive() },
+        )
+
+    @After
+    fun tearDown() = account.close()
+
+    @Test
+    fun `실제 3회 표본에서 0대3 유지와 2대3 도전을 일관된 현재 목표로 관찰한다`() =
+        runTest {
+            val sample = seed()
+            val state = checkNotNull(sample.stageState)
+            val port: TodayRunPlanReader = reader
+            port.observe().test {
+                val fresh = awaitItem()
+                assertEquals(StageReadiness.READY, fresh.readiness)
+                assertEquals(5, fresh.currentStageNumber)
+                assertEquals(Axis.DURATION, fresh.axis)
+                assertEquals(0, fresh.completedRuns)
+                assertEquals(3, fresh.weeklyFrequency)
+                assertEquals(1, fresh.nextSlotIndex)
+                assertEquals(RunSlotKind.MAINTENANCE, fresh.defaultKind)
+                assertEquals(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Current), fresh.defaultSelection)
+                val maintenance = checkNotNull(fresh.maintenance)
+                assertEquals(state.maintenanceGoal, maintenance.goal)
+                assertEquals(state.targetPace, maintenance.paceRange)
+                assertEquals(1..5, fresh.selectableStages)
+                val challenge = fresh.challenge as ChallengeAvailability.Available
+                assertEquals(6, challenge.targetStage)
+                assertEquals(state.challengeGoal, challenge.goal)
+
+                account.db.weeklyRunGuideDao().addRecognizedRuns(
+                    account.userId.toString(),
+                    week,
+                    setOf(RunFixtures.runId(1).toString(), RunFixtures.runId(2).toString()),
+                )
+                val third = awaitItem()
+                assertEquals(2, third.completedRuns)
+                assertEquals(3, third.nextSlotIndex)
+                assertEquals(RunSlotKind.CHALLENGE, third.defaultKind)
+                assertEquals(StageSelection.Current, third.defaultSelection!!.stage)
+                assertEquals(fresh.version + 1, third.version)
+                assertEquals(
+                    2,
+                    account.db
+                        .stageDao()
+                        .getStage(account.userId.toString())!!
+                        .weeklyCompletedRuns,
+                )
+                assertEquals(5, third.currentStageNumber)
+            }
+        }
+
+    @Test
+    fun `스테이지가 없으면 저장된 온보딩 완료와 유효 측정을 순서대로 요구한다`() =
+        runTest {
+            val sample = sample()
+            reader().test {
+                assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
+                account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
+                account.db.onboardingProgressDao().upsert(OnboardingProgress.start(account.userId, now).toEntity(null))
+                account.db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
+                // 유효 측정이 먼저 복원돼도 명시적으로 미완료인 온보딩을 건너뛰지 않는다.
+                assertLocked(reader().first(), StageReadiness.NEEDS_ONBOARDING)
+                completeOnboarding()
+                assertLocked(awaitItem(), StageReadiness.NEEDS_LADDER_SELECTION)
+                account.db.withTransaction {
+                    account.db.openHelper.writableDatabase
+                        .execSQL("DELETE FROM measurement_results")
+                }
+                assertLocked(awaitItem(), StageReadiness.NEEDS_FIRST_ASSESSMENT)
+                val invalid = sample.measurements.single().copy(valid = false, perceivedExertion = null, invalidReason = "APP_EXIT")
+                account.db.stageDao().upsertMeasurements(listOf(invalid.toEntity()))
+                assertLocked(reader().first(), StageReadiness.NEEDS_FIRST_ASSESSMENT)
+                account.db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
+                assertLocked(awaitItem(), StageReadiness.NEEDS_LADDER_SELECTION)
+            }
+            assertNull(account.db.stageDao().getStage(account.userId.toString()))
+            assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+        }
+
+    @Test
+    fun `온보딩을 완료해도 첫 유효 측정 전에는 측정 잠금이다`() =
+        runTest {
+            account.db.userProfileDao().upsert(sample().profile.toEntity(null, null))
+            completeOnboarding()
+            assertLocked(reader().first(), StageReadiness.NEEDS_FIRST_ASSESSMENT)
+        }
+
+    @Test
+    fun `복원한 유효 스테이지는 과거 온보딩 행 없이 열리지만 빈도는 만들지 않는다`() =
+        runTest {
+            val sample = seed()
+            assertNull(account.db.onboardingProgressDao().get(account.userId.toString()))
+            reader().test {
+                assertEquals(StageReadiness.READY, awaitItem().readiness)
+                account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = null).toEntity(null, null))
+                assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
+                account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
+                assertEquals(StageReadiness.READY, awaitItem().readiness)
+                account.db.withTransaction {
+                    account.db.openHelper.writableDatabase
+                        .execSQL("DELETE FROM stage_ladders")
+                }
+                assertLocked(awaitItem(), StageReadiness.NEEDS_LADDER_SELECTION)
+            }
+        }
+
+    @Test
+    fun `안내 누락은 프로필 빈도로 복구하고 캐시의 완료 수로 기록을 만들지 않는다`() =
+        runTest {
+            val sample = seed(withGuide = false)
+            account.db.stageDao().upsertStage(sample.stageState!!.copy(weeklyCompletedRuns = 99).toEntity())
+            val plan = reader().first()
+            assertEquals(StageReadiness.READY, plan.readiness)
+            assertEquals(0, plan.completedRuns)
+            assertEquals(3, plan.weeklyFrequency)
+            assertEquals(
+                0,
+                account.db
+                    .stageDao()
+                    .getStage(account.userId.toString())!!
+                    .weeklyCompletedRuns,
+            )
+            assertTrue(
+                account.db
+                    .weeklyRunGuideDao()
+                    .get(account.userId.toString(), week)!!
+                    .recognizedRunIds
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `프로필 필수 값이 없으면 안내 누락을 임의 값으로 복구하지 않는다`() =
+        runTest {
+            val sample = seed(withGuide = false)
+            for (profile in listOf(
+                sample.profile.copy(weeklyFrequency = null),
+                sample.profile.copy(axis = null, goal = null),
+                sample.profile.copy(experience = null),
+            )) {
+                account.db.userProfileDao().upsert(profile.toEntity(null, null))
+                assertLocked(reader().first(), StageReadiness.NEEDS_ONBOARDING)
+                assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+                assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+            }
+        }
+
+    @Test
+    fun `월요일에는 새 안내를 저장하고 이번 주 빈도는 이후 프로필 변경에도 고정한다`() =
+        runTest {
+            val sample = seed()
+            reader().test {
+                val original = awaitItem()
+                account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = 4).toEntity(null, null))
+                assertEquals(original, reader().first())
+                clock.advance(Duration.ofDays(7))
+                // 프로필 invalidation으로 재평가해도 새 주 첫 빈도를 고정한다.
+                account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = 5).toEntity(null, null))
+                val monday = awaitItem()
+                assertEquals(week.plusWeeks(1), monday.weekStart)
+                assertEquals(5, monday.weeklyFrequency)
+                assertEquals(0, monday.completedRuns)
+                assertEquals(original.currentStageNumber, monday.currentStageNumber)
+                assertEquals(original.version + 1, monday.version)
+                assertEquals(
+                    3,
+                    account.db
+                        .weeklyRunGuideDao()
+                        .get(account.userId.toString(), week)!!
+                        .guide.weeklyFrequency,
+                )
+                assertEquals(
+                    week.plusWeeks(1),
+                    account.db
+                        .stageDao()
+                        .getStage(account.userId.toString())!!
+                        .belongingWeek,
+                )
+                assertEquals(
+                    week.plusWeeks(1),
+                    account.db
+                        .stageRuleCursorDao()
+                        .get(account.userId.toString())!!
+                        .lastEvaluatedWeek,
+                )
+            }
+        }
+
+    @Test
+    fun `열린 화면은 DB 변경 없이 월요일 자정 tick으로 완료 수를 갱신한다`() =
+        runTest {
+            seed()
+            account.db.weeklyRunGuideDao().addRecognizedRuns(
+                account.userId.toString(),
+                week,
+                setOf(RunFixtures.runId(1).toString(), RunFixtures.runId(2).toString()),
+            )
+            clock.advance(Duration.ofDays(6).plusHours(14).plusMinutes(59))
+            reader().test {
+                val sunday = awaitItem()
+                assertEquals(2, sunday.completedRuns)
+                val outbox = account.outbox()
+                val previousGuide = account.db.weeklyRunGuideDao().get(account.userId.toString(), week)
+                clock.advance(Duration.ofMinutes(1))
+                midnight.send(Unit)
+                val monday = awaitItem()
+                assertEquals(week.plusWeeks(1), monday.weekStart)
+                assertEquals(0, monday.completedRuns)
+                assertEquals(3, monday.weeklyFrequency)
+                assertEquals(1, monday.nextSlotIndex)
+                assertEquals(RunSlotKind.MAINTENANCE, monday.defaultKind)
+                assertEquals(sunday.currentStageNumber, monday.currentStageNumber)
+                assertEquals(sunday.maintenance, monday.maintenance)
+                assertEquals(sunday.version + 1, monday.version)
+                assertEquals(previousGuide, account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+                assertEquals(outbox.size + 1, account.outbox().size)
+                assertEquals(monday, reader().first())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `시각 변경 broadcast만으로 열린 화면의 소속 주를 다시 평가한다`() =
+        runTest {
+            seed()
+            reader().test {
+                val initial = awaitItem()
+                clock.advance(Duration.ofDays(7))
+                broadcast(Intent.ACTION_TIME_CHANGED)
+                val monday = awaitItem()
+                assertEquals(week.plusWeeks(1), monday.weekStart)
+                assertEquals(initial.currentStageNumber, monday.currentStageNumber)
+                assertEquals(initial.version + 1, monday.version)
+            }
+        }
+
+    @Test
+    fun `시간대 변경은 열린 화면의 주만 갱신하고 이전 안내의 기록은 보존한다`() =
+        runTest {
+            seed()
+            account.db.weeklyRunGuideDao().addRecognizedRuns(
+                account.userId.toString(),
+                week,
+                setOf(RunFixtures.runId(1).toString()),
+            )
+            clock.advance(Duration.ofDays(6).plusHours(14).plusMinutes(30))
+            reader().test {
+                val sunday = awaitItem()
+                val previousGuide = account.db.weeklyRunGuideDao().get(account.userId.toString(), week)
+                clock.moveTo(ZoneId.of("Pacific/Kiritimati"))
+                broadcast(Intent.ACTION_TIMEZONE_CHANGED)
+                val monday = awaitItem()
+                assertEquals(week.plusWeeks(1), monday.weekStart)
+                assertEquals(0, monday.completedRuns)
+                assertEquals(sunday.currentStageNumber, monday.currentStageNumber)
+                assertEquals(sunday.version + 1, monday.version)
+                assertEquals(previousGuide, account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+                assertEquals(
+                    clock.zoneId(),
+                    account.db
+                        .stageRuleCursorDao()
+                        .get(account.userId.toString())!!
+                        .zoneId,
+                )
+            }
+        }
+
+    @Test
+    fun `같은 주 자정과 시각 변경도 재평가하지만 내용이 같으면 방출 버전 저장값을 유지한다`() =
+        runTest {
+            seed()
+            reader().test {
+                val initial = awaitItem()
+                val state = account.db.stageDao().getStage(account.userId.toString())
+                val cursor = account.db.stageRuleCursorDao().get(account.userId.toString())
+                val guide = account.db.weeklyRunGuideDao().get(account.userId.toString(), week)
+                val outbox = account.outbox()
+                clock.advance(Duration.ofHours(15))
+                midnight.send(Unit)
+                awaitEvaluation(clock.now())
+                assertEquals(initial, reader().first())
+                expectNoEvents()
+                clock.advance(Duration.ofHours(1))
+                broadcast(Intent.ACTION_TIME_CHANGED)
+                awaitEvaluation(clock.now())
+                assertEquals(initial, reader().first())
+                expectNoEvents()
+                assertEquals(state, account.db.stageDao().getStage(account.userId.toString()))
+                assertEquals(cursor, account.db.stageRuleCursorDao().get(account.userId.toString()))
+                assertEquals(guide, account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+                assertEquals(outbox, account.outbox())
+            }
+        }
+
+    @Test
+    fun `변경 없는 재구독과 무관한 invalidation은 버전과 평가 저장값을 바꾸지 않는다`() =
+        runTest {
+            val sample = seed()
+            reader().test {
+                val first = awaitItem()
+                val cursor = account.db.stageRuleCursorDao().get(account.userId.toString())
+                val outbox = account.outbox()
+                for (table in listOf("stage_states", "stage_rule_cursor", "weekly_run_guides")) {
+                    account.failOn(table)
+                    account.failOn(table, "UPDATE")
+                }
+                repeat(4) {
+                    clock.advance(Duration.ofMinutes(1))
+                    account.db.userProfileDao().upsert(sample.profile.copy(currentWeightKg = 60.0 + it).toEntity(null, null))
+                    assertEquals(first, reader().first())
+                }
+                account.db.userProfileDao().upsert(sample.profile.copy(experience = Experience.NEW).toEntity(null, null))
+                val changed = awaitItem()
+                assertEquals(first.version + 1, changed.version)
+                assertEquals(IntervalStyle.WALK_RUN, changed.intervalStyle)
+                assertEquals(cursor, account.db.stageRuleCursorDao().get(account.userId.toString()))
+                assertEquals(outbox, account.outbox())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `한 트랜잭션으로 도착한 현재 단계와 완료 목록을 새 목표와 함께 관찰한다`() =
+        runTest {
+            val sample = seed()
+            val ladder = sample.stageLadders.single()
+            val next = LadderCalculator().stepAt(ladder, 6)!!
+            reader().test {
+                val initial = awaitItem()
+                account.db.withTransaction {
+                    account.db.stageDao().upsertStage(
+                        checkNotNull(sample.stageState)
+                            .copy(
+                                currentStageNumber = 6,
+                                maintenanceGoal = next.maintenanceGoal,
+                                challengeGoal = next.challengeGoal,
+                                targetPace = next.paceRange,
+                            ).toEntity(),
+                    )
+                    account.db.weeklyRunGuideDao().addRecognizedRuns(
+                        account.userId.toString(),
+                        week,
+                        setOf(RunFixtures.runId(1).toString(), RunFixtures.runId(2).toString()),
+                    )
+                }
+                val changed = awaitItem()
+                assertEquals(initial.version + 1, changed.version)
+                assertEquals(6, changed.currentStageNumber)
+                assertEquals(2, changed.completedRuns)
+                assertEquals(RunSlotKind.CHALLENGE, changed.defaultKind)
+                assertEquals(next.maintenanceGoal, changed.maintenance!!.goal)
+                val challenge = changed.challenge as ChallengeAvailability.Available
+                assertEquals(7, challenge.targetStage)
+                assertEquals(next.challengeGoal, challenge.goal)
+            }
+        }
+
+    @Test
+    fun `조회와 주 전환은 재측정 교체 예약을 적용하거나 취소하지 않는다`() =
+        runTest {
+            val sample = seed()
+            val reservation =
+                sample.ladderReservations.single().copy(
+                    id = RunFixtures.runId(90),
+                    boundary = ReservationBoundary.NEXT_STAGE_RUN,
+                    status = LadderReservationStatus.RESERVED,
+                    appliedLadderId = null,
+                    startStageNumber = null,
+                    appliedAt = null,
+                    appliedWeek = null,
+                )
+            account.db.stageDao().upsertReservations(listOf(reservation.toEntity()))
+            val initial = reader().first()
+            clock.advance(Duration.ofDays(7))
+            val monday = reader().first()
+            assertEquals(initial.ladderId, monday.ladderId)
+            assertEquals(initial.currentStageNumber, monday.currentStageNumber)
+            assertEquals(reservation.toEntity(), account.db.stageDao().getReservation(reservation.id.toString()))
+            assertEquals(
+                1,
+                account.db
+                    .stageLadderDao()
+                    .list(account.userId.toString())
+                    .size,
+            )
+        }
+
+    @Test
+    fun `첫 평가 outbox 오류는 잠금 상태를 방출하지 않으며 다시 관찰하면 복구한다`() =
+        runTest {
+            seed()
+            val before = account.db.stageDao().getStage(account.userId.toString())
+            clock.advance(Duration.ofDays(7))
+            account.failOn("outbox")
+            reader().test {
+                // Room·outbox 예외는 화면 경계에서 처리할 수 있게 그대로 전달한다.
+                assertTrue(awaitError() is android.database.sqlite.SQLiteException)
+            }
+            assertEquals(before, account.db.stageDao().getStage(account.userId.toString()))
+            assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
+            assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+            assertTrue(account.outbox().isEmpty())
+            account.clearFailures("outbox")
+            val recovered = reader().first()
+            assertEquals(StageReadiness.READY, recovered.readiness)
+            assertEquals(week.plusWeeks(1), recovered.weekStart)
+            assertEquals(5, recovered.currentStageNumber)
+            assertEquals(1, account.outbox().size)
+        }
+
+    @Test
+    fun `현재 계정의 엔진 계약 오류는 온보딩 상태로 바꾸거나 숨기지 않는다`() =
+        runTest {
+            seed()
+            val rules = StageRuleEngineImpl()
+            val invalidEngine =
+                object : StageRuleEngine by rules {
+                    override fun prepare(
+                        state: StageState?,
+                        reservations: List<LadderReservation>,
+                        clock: Clock,
+                        weekly: WeeklyPreparationContext,
+                    ): StartDecision = rules.prepare(state, reservations, clock, weekly).copy(stageState = null)
+                }
+            readerWith(invalidEngine)().test {
+                assertTrue(awaitError() is IllegalStateException)
+            }
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(StageReadiness.READY, reader().first().readiness)
+        }
+
+    @Test
+    fun `실제 수집을 취소하면 잠금 상태 없이 관찰을 끝내고 Room 평가를 롤백한다`() =
+        runTest {
+            seed()
+            val before = account.db.stageDao().getStage(account.userId.toString())
+            val previousGuide = account.db.weeklyRunGuideDao().get(account.userId.toString(), week)
+            clock.advance(Duration.ofDays(7))
+            val writingOutbox = CompletableDeferred<Unit>()
+            val resumeWrite = CountDownLatch(1)
+            val ids = SeededIdGenerator(29)
+            val gatedIds =
+                object : IdGenerator {
+                    override fun newId(): Id {
+                        // guide·cursor·StageState를 쓴 트랜잭션 안에서 outbox 저장 직전에 멈춘다.
+                        writingOutbox.complete(Unit)
+                        check(resumeWrite.await(10, TimeUnit.SECONDS)) { "Cancellation did not release the outbox write" }
+                        return ids.newId()
+                    }
+                }
+            val source =
+                ObserveTodayRunPlan(
+                    account.databases,
+                    clock,
+                    StageRuleEngineImpl(),
+                    OutboxWriter(gatedIds),
+                    ClockTicker(context, clock) { midnight.receive() },
+                )
+            val observed = mutableListOf<TodayRunPlan>()
+            var stopped = false
+            val collection =
+                launch {
+                    try {
+                        source().collect { observed.add(it) }
+                    } finally {
+                        stopped = true
+                    }
+                }
+            try {
+                writingOutbox.await()
+                collection.cancel()
+            } finally {
+                resumeWrite.countDown()
+                collection.cancelAndJoin()
+            }
+            assertTrue(collection.isCancelled)
+            assertTrue(stopped)
+            assertTrue(observed.isEmpty())
+            assertEquals(before, account.db.stageDao().getStage(account.userId.toString()))
+            assertEquals(previousGuide, account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+            assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
+            assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+            assertTrue(account.outbox().isEmpty())
+            val recovered = reader().first()
+            assertEquals(StageReadiness.READY, recovered.readiness)
+            assertEquals(week.plusWeeks(1), recovered.weekStart)
+            assertEquals(1, account.outbox().size)
+        }
+
+    @Test
+    fun `평가 저장 실패는 새 주 안내 스테이지와 outbox를 함께 되돌린다`() =
+        runTest {
+            seed()
+            reader().first()
+            val before = account.db.stageDao().getStage(account.userId.toString())
+            val outbox = account.outbox()
+            clock.advance(Duration.ofDays(7))
+            account.failOn("stage_rule_cursor", "UPDATE")
+            assertTrue(runCatching { reader().first() }.isFailure)
+            assertEquals(before, account.db.stageDao().getStage(account.userId.toString()))
+            assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
+            assertEquals(outbox, account.outbox())
+            account.clearFailures("stage_rule_cursor", "UPDATE")
+            assertEquals(week.plusWeeks(1), reader().first().weekStart)
+            assertEquals(outbox.size + 1, account.outbox().size)
+        }
+
+    @Test
+    fun `최고 단계의 기본 도전은 유지로 안내하며 가상의 도전 목표는 없다`() =
+        runTest {
+            val sample = seed()
+            val ladder = sample.stageLadders.single()
+            val top = LadderCalculator().stepAt(ladder, ladder.maxStageNumber)!!
+            account.db.withTransaction {
+                account.db.stageDao().upsertStage(
+                    sample.stageState!!
+                        .copy(
+                            currentStageNumber = top.stageNumber,
+                            maintenanceGoal = top.maintenanceGoal,
+                            challengeGoal = null,
+                            targetPace = top.paceRange,
+                        ).toEntity(),
+                )
+                account.db.weeklyRunGuideDao().addRecognizedRuns(
+                    account.userId.toString(),
+                    week,
+                    setOf(RunFixtures.runId(1).toString(), RunFixtures.runId(2).toString()),
+                )
+            }
+            val plan = reader().first()
+            assertEquals(ChallengeAvailability.MaxStageReached, plan.challenge)
+            assertEquals(RunSlotKind.MAINTENANCE, plan.defaultKind)
+            assertEquals(RunSelection(RunSlotKind.MAINTENANCE), plan.defaultSelection)
+            assertEquals(top.maintenanceGoal, plan.maintenance!!.goal)
+            assertEquals(
+                RunSlotKind.CHALLENGE,
+                account.db
+                    .weeklyRunGuideDao()
+                    .get(account.userId.toString(), week)!!
+                    .guide.slotKinds
+                    .last(),
+            )
+        }
+
+    @Test
+    fun `종료된 기록 줄이기 도전만 판정 중 목록에 넣고 상태를 확정하지 않는다`() =
+        runTest {
+            seed()
+            reader().test {
+                val initial = awaitItem()
+                account.db.withTransaction {
+                    for (index in 1..5) {
+                        val axis = if (index == 2) Axis.DURATION else Axis.RECORD
+                        val kind = if (index == 1) RunKind.MAINTENANCE else RunKind.CHALLENGE
+                        val base = RunFixtures.fullIntervalRun(RunFixtures.runId(index))
+                        val run =
+                            base.copy(
+                                userId = account.userId,
+                                kind = kind,
+                                start = base.start.copy(axis = axis),
+                                tracking = base.tracking.copy(endedAt = if (index == 3) null else now),
+                                judgement = if (index == 5) Judgement(JudgementStatus.FAILED, now, false, false) else Judgement.initial(),
+                            )
+                        account.db.runDao().upsertRun(run.toAggregate().run)
+                    }
+                }
+                val pending = awaitItem()
+                assertEquals(listOf(RunFixtures.runId(4)), pending.judgementPendingRunIds)
+                assertEquals(initial.currentStageNumber, pending.currentStageNumber)
+                assertEquals(initial.defaultSelection, pending.defaultSelection)
+                assertEquals(0, pending.completedRuns)
+                val run = account.db.runDao().getRun(RunFixtures.runId(4).toString())!!
+                assertEquals(JudgementStatus.PENDING, run.judgement.status)
+                account.db.runDao().upsertRun(run.copy(judgement = run.judgement.copy(status = JudgementStatus.PASSED, finalizedAt = now)))
+                assertTrue(awaitItem().judgementPendingRunIds.isEmpty())
+            }
+        }
+
+    @Test
+    fun `로그아웃과 계정 전환은 이전 계정의 단계 목표와 ID를 지운다`() =
+        runTest {
+            seed()
+            reader().test {
+                val first = awaitItem()
+                val other = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000001"))
+                account.databases.open(other)
+                assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
+                seed()
+                val next = awaitItem()
+                assertEquals(StageReadiness.READY, next.readiness)
+                assertNotEquals(first.ladderId, next.ladderId)
+                assertEquals(
+                    other,
+                    next.maintenance!!.let {
+                        account.db
+                            .stageLadderDao()
+                            .get(it.ladderId.toString())!!
+                            .toDomain()
+                            .userId
+                    },
+                )
+                account.databases.lock()
+                assertLocked(awaitItem(), StageReadiness.NEEDS_ONBOARDING)
+            }
+        }
+
+    private suspend fun awaitEvaluation(instant: Instant) {
+        while (evaluations.receive() != instant) {
+            // Room의 앞선 invalidation 평가를 건너뛰고 이번 tick이 평가될 때까지 기다린다.
+        }
+    }
+
+    private fun broadcast(action: String) {
+        context.sendBroadcast(Intent(action))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun sample(): SampleBundle =
+        SampleRunGenerator.generate(
+            SampleScenario.STAGE_WEEK_3X_FRESH,
+            29,
+            clock,
+            checkNotNull(account.databases.currentUserId()),
+        )
+
+    /** 기존 fixture가 만든 실제 사다리·측정·프로필·guide를 Room에 그대로 넣는다. */
+    private suspend fun seed(withGuide: Boolean = true): SampleBundle {
+        val bundle = sample()
+        account.db.withTransaction {
+            account.db.userProfileDao().upsert(bundle.profile.toEntity(null, null))
+            account.db.stageDao().upsertMeasurements(bundle.measurements.map { it.toEntity() })
+            account.db.stageDao().upsertReservations(bundle.ladderReservations.map { it.toEntity() })
+            bundle.runs.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
+            bundle.stageLadders.forEach { account.db.stageLadderDao().insert(it.toEntity()) }
+            if (withGuide) bundle.weeklyRunGuides.forEach { account.db.weeklyRunGuideDao().merge(it.toEntity()) }
+            account.db.stageDao().upsertStage(bundle.stageState!!.toEntity())
+        }
+        return bundle
+    }
+
+    private suspend fun completeOnboarding() {
+        account.db.onboardingProgressDao().upsert(
+            OnboardingProgress
+                .start(checkNotNull(account.databases.currentUserId()), now)
+                .copy(lastSavedStep = OnboardingStep.COMPLETED, completedAt = now)
+                .toEntity(null),
+        )
+    }
+
+    private fun assertLocked(
+        plan: TodayRunPlan,
+        readiness: StageReadiness,
+    ) {
+        assertEquals(readiness, plan.readiness)
+        assertEquals(TodayRunPlan(plan.version, readiness), plan)
+    }
+}

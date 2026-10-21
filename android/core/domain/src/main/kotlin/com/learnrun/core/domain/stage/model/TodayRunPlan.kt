@@ -56,4 +56,6 @@ data class TodayRunPlan(
     val reselectionRequired: Boolean = false,
     val judgementPendingRunIds: List<Id> = emptyList(),
     val lowerStageSuggestion: Boolean = false,
+    // 현재 단계의 기록 유지 목표·페이스. 기본 회차가 도전이어도 현재 목표를 표시할 수 있다.
+    val maintenance: ResolvedRunTarget? = null,
 )

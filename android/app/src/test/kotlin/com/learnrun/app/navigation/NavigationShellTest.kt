@@ -40,9 +40,14 @@ class NavigationShellTest {
         hasValidMeasurement: Boolean = false,
         flags: AppFeatureFlags = AppFeatureFlags(),
     ) {
+        val reader = if (hasValidMeasurement) FakeTodayRunPlanReader(readyStagePlan()) else null
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
-                LearnRunNavHost(hasValidMeasurement = hasValidMeasurement, featureFlags = flags)
+                LearnRunNavHost(
+                    hasValidMeasurement = hasValidMeasurement,
+                    featureFlags = flags,
+                    todayRunPlanReader = reader,
+                )
             }
         }
     }
@@ -101,6 +106,8 @@ class NavigationShellTest {
         setShell(hasValidMeasurement = true)
 
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_HOME).assertIsDisplayed()
+        composeRule.onNodeWithText("현재 5단계").assertIsDisplayed()
+        composeRule.onNodeWithText("이번 주 0/3").assertIsDisplayed()
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertDoesNotExist()
     }
 

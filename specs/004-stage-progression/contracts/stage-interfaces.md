@@ -14,6 +14,11 @@
 
 `StartRequest`의 004 관련 필드: `selection: RunSelection?`(측정이면 null), `preparedPlanVersion: Long`(아래 `TodayRunPlan.version`). 나머지 필드는 005 `PreRunStartRequestFactory`([prerun-handoff.md](../../005-pre-run-checkin/contracts/prerun-handoff.md))가 006 `RunStartRequest`로 채운다.
 
+
+출발 준비 결과의 목표는 `RunStartSnapshot.preparedGoalSnapshot: GoalSnapshot? = null`로 함께 전달한다. 화면을 연 뒤 단계가 바뀌어도 snapshot의 단계·페이스와 실제 저장할 목표가 일치해야 한다. `RunRepository.start`는 이 값이 있으면 요청의 이전 `goalSnapshot`보다 우선하며, `RunRecord.goalSnapshot`으로 옮긴 뒤 snapshot에서는 비운다. 저장·동기화 DTO와 Room 스키마에는 필드를 추가하지 않는다. 워치 전달을 만드는 005도 준비 결과의 목표를 전달용 `goalSnapshot`에 반영한다.
+
+`StartRequest.selection` 기본값은 null이고 `preparedPlanVersion` 기본값은 0이다. 측정 외 출발에서 selection을 생략하면 요청 종류와 현재 단계로 해석한다. 버전 차이만으로 Current 선택을 거절하지 않고, 저장된 최신 사다리에서 선택을 다시 검증한다.
+
 워치만 경로: 005가 워치로 넘기기 직전 `prepareStart(mode = WATCH)`를 부른다. 휴대폰 run은 만들지 않지만 스테이지 달리기 출발과 같이 RESERVED 재측정 교체를 적용하고(이력 추가, 예약 APPLIED) 새 사다리 기준 snapshot을 돌려준다. 005는 이 snapshot의 단계·목표를 워치로 보내고(005 FR-016), 013은 그 값으로 시작 조건을 고정한다. 같은 draft로 다시 불러도 교체를 두 번 적용하지 않는다.
 
 `prepareStart` 오류:
@@ -23,6 +28,18 @@
 | `Validation(SELECTION_STALE)` | 화면을 연 뒤 승급·사다리 교체로 고른 단계가 범위를 벗어났다 | 005가 최신 `TodayRunPlan`으로 다시 보여 주고 사용자가 다시 누른다 |
 | `Validation(CHALLENGE_UNAVAILABLE)` | 최고 단계에서 도전을 골랐다 | 같은 처리 |
 | `Validation(STAGE_NOT_READY)` | 스테이지 상태 없음(온보딩 전·첫 측정 전·시작 강도 미저장) | 005가 002·003으로 안내 |
+| `Unavailable` | Phase 5의 낮은 단계 유지 선택 연결 전, 현재 사다리 범위 안의 `Lower`를 골랐다 | 재조회로 해결되지 않는다. 해당 선택은 제공하지 않고 현재 단계 유지를 사용한다 |
+
+
+Phase 3 구현 범위: `MAINTENANCE + Lower`는 현재 사다리 첫 단계 이상·현재 단계 미만이면 `Unavailable`, 그 범위를 벗어나면 `Validation(SELECTION_STALE)`을 반환한다. `CHALLENGE`는 `Current`로 정규화한다. 낮은 단계 유지 선택은 Phase 5에서 연결한다.
+
+`ResolveRunSelection`의 `INTERVAL` 해석은 Phase 7에서 연결하므로 현재는 `Unavailable`이다. 이 제한을 기존 007 출발 경로에 적용하지 않는다. Phase 7 연결 전 `prepareStart(INTERVAL)`은 전달받은 snapshot을 검증해 반환하고, 스테이지 상태·선택 해석·주간 평가를 요구하지 않는다. 호출자가 전달한 인터벌 목표와 단계 값은 유지하며 날짜·시간대·자동 일시정지 설정은 출발 시점에 맞춘다. `MAINTENANCE`·`CHALLENGE`의 스테이지 준비 조건은 그대로 적용한다.
+
+### 주간 평가 입력과 저장 결과
+
+주 전환에는 저장된 주간 안내와 사용자 빈도가 필요하므로 `prepare(state, reservations, clock, weekly: WeeklyPreparationContext)` 오버로드를 제공한다. 기존 세 인자 호출도 유지한다. `WeeklyPreparationContext`에는 현재 프로필의 `weeklyFrequency`, 이번 주 `guide`, 마지막 평가 `cursor`를 넘긴다. `StageRuleCursor`는 `userId`, `lastEvaluatedAt`, `lastEvaluatedWeek`, `zoneId`를 가진 순수 값이다.
+
+`StartDecision.weeklyGuide`와 `StartDecision.cursor`는 새로 저장할 값이며 변경이 없으면 null이다. 저장소는 변경된 `stageState`와 함께 한 트랜잭션에서 저장한다. 이미 있는 guide의 빈도·배치·인정 기록을 유지하며, 같은 주·시간대에 상태가 일치하면 반복 저장하지 않는다. 목표 변경·재측정 예약 적용은 Phase 8에서 연결한다.
 
 ## 2. 오늘의 달리기 조회 — 005·012·013
 
@@ -43,6 +60,7 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | weekStart, weeklyFrequency, completedRuns | LocalDate?, Int?, Int? | 완료 수/N. 005 "이번 주 몇 번째" = completedRuns + 1 |
 | nextSlotIndex, defaultKind | Int?, RunSlotKind? | 다음 회차와 기본 종류(FR-002, FR-022) |
 | defaultSelection | RunSelection? | 항상 `stage = Current`(FR-029) |
+| maintenance | ResolvedRunTarget? | 현재 단계 기록 유지 목표와 페이스. READY일 때 채우며 화면 표시와 선택 해석에 사용한다 |
 | selectableStages | IntRange? | `firstStageNumber..current`(FR-028) |
 | challenge | `Available(targetStage, goal, paceRange)` / `MaxStageReached` | 사다리의 30번째 단계 또는 목표 수치 상한에 먼저 닿으면 MaxStageReached. 화면은 003 `assessment/reassess` 진입을 제공한다(FR-019, FR-020, FR-010) |
 | intervalStyle | `STANDARD` / `WALK_RUN` | INTERVAL을 고를 때 007에 넘길 값(FR-024) |
@@ -50,6 +68,8 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | reselectionRequired | Boolean | FR-033으로 예약이 취소돼 재선택 안내가 필요함 |
 | judgementPendingRunIds | List<Id> | "판정 중"인 기록(research §4). 비어 있지 않아도 선택은 허용(FR-031) |
 | lowerStageSuggestion | Boolean | FR-014 제안을 이번 주에 아직 안 보였음. 보여 주면 `MarkLowerStageSuggested()` 호출 |
+
+`TodayRunPlanReader.observe(): Flow<TodayRunPlan>`은 feature 모듈이 읽는 core/domain port다. core/data의 `ObserveTodayRunPlan`이 이를 구현한다. feature 모듈은 core/data를 직접 참조하지 않는다.
 
 `TodayRunPlan`은 화면 상태용 값이며 `RunSelection`을 저장하지 않는다. 선택 유지(005의 30분 draft)는 005가 맡는다.
 
