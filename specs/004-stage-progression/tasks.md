@@ -108,7 +108,7 @@ Epic: S15P31E104-122
 
 ### Implementation for User Story 2
 
-- [ ] T040 [US2] `CompletionRule.isCompleted(start, tracking, intervals)`를 구현한다. `tracking.completed`를 먼저 읽고 null일 때만 계산한다. 인터벌 분기는 스토리 5에서 채운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/CompletionRule.kt)
+- [x] T040 [US2] `CompletionRule.isCompleted(start, tracking, intervals)`를 구현한다. `tracking.completed`를 먼저 읽고 null일 때만 계산한다. 인터벌 분기는 스토리 5에서 채운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/CompletionRule.kt)
 - [ ] T041 [US2] `JudgementRule`과 `StageRuleEngineImpl.applyJudgement`를 research §4 표대로 구현한다: CHALLENGE는 `report != null`일 때 PASSED/FAILED, 승급은 같은 사다리·`challengeStageNumber > current`일 때만, 결과에 run 판정 영역·StageState 변경·guide 추가를 담는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/JudgementRule.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/StageRuleEngineImpl.kt)
 - [ ] T042 [US2] `JudgementApplier`가 `endedAt != null && judgementStatus = PENDING`인 run을 Flow로 관찰하고 앱 시작·sync 수신 직후 한 번 훑게 한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/JudgementApplier.kt)
 - [ ] T043 [US2] `StageRepository.finalizeJudgement`를 멱등으로 구현한다: 이미 최종 상태면 기존 값 반환, 판정·StageState·guide 갱신과 001 outbox 추가를 한 Room 트랜잭션으로 묶는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/StageRepositoryImpl.kt)
