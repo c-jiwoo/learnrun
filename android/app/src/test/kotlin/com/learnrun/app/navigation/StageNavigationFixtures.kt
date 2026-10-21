@@ -41,51 +41,20 @@ internal class FakeTodayRunPlanReader(
 internal fun readyStagePlan(
     completedRuns: Int = 0,
     current: Int = 5,
-): TodayRunPlan {
-    val ladderId = Id(UUID.fromString("34343434-3434-4434-8434-000000000001"))
-    val pace = PaceRange(345.0, 375.0)
-    val goal = Goal(Axis.DURATION, durationMs = 1_200_000L + (current - 5) * 120_000L)
-    val kind = if (completedRuns == 2) RunSlotKind.CHALLENGE else RunSlotKind.MAINTENANCE
-    return TodayRunPlan(
-        version = current.toLong() + completedRuns,
-        readiness = StageReadiness.READY,
-        axis = Axis.DURATION,
-        currentStageNumber = current,
-        ladderId = ladderId,
-        weekStart = LocalDate.of(2026, 10, 19),
-        weeklyFrequency = 3,
-        completedRuns = completedRuns,
-        nextSlotIndex = completedRuns + 1,
-        defaultKind = kind,
-        defaultSelection = RunSelection(kind),
-        selectableStages = 1..current,
-        maintenance =
-            ResolvedRunTarget(
-                kind = RunSlotKind.MAINTENANCE,
-                axis = Axis.DURATION,
-                targetDistanceMeters = null,
-                ladderId = ladderId,
-                currentStageNumber = current,
-                selectedStageNumber = current,
-                challengeStageNumber = null,
-                challengeGoal = null,
-                goal = goal,
-                paceRange = pace,
-                intervalStyle = null,
-            ),
-        challenge =
-            ChallengeAvailability.Available(
-                targetStage = current + 1,
-                goal = goal.copy(durationMs = requireNotNull(goal.durationMs) + 120_000L),
-                paceRange = pace,
-            ),
-    )
-}
+): TodayRunPlan = stageNavigationPlan(firstStage = 1, currentStage = current, completedRuns = completedRuns)
 
 internal fun maximumStagePlan(
     atMaximum: Boolean = true,
     firstStage: Int = 31,
     firstDurationMs: Long = 720_000,
+): TodayRunPlan = stageNavigationPlan(atMaximum, firstStage, firstDurationMs)
+
+private fun stageNavigationPlan(
+    atMaximum: Boolean = true,
+    firstStage: Int = 31,
+    firstDurationMs: Long = 720_000,
+    currentStage: Int? = null,
+    completedRuns: Int = 2,
 ): TodayRunPlan {
     val calculator = LadderCalculator()
     val ladder =
@@ -96,7 +65,12 @@ internal fun maximumStagePlan(
             firstGoal = Goal(Axis.DURATION, durationMs = firstDurationMs),
             firstPace = PaceRange(345.0, 375.0),
             firstStageNumber = firstStage,
-            basis = LadderBasis(Id(UUID(0, 1)), ladderReservationId = Id(UUID(0, 2)), basisMeasurementId = Id(UUID(0, 3))),
+            basis =
+                LadderBasis(
+                    Id(UUID(0, 1)),
+                    ladderReservationId = Id(UUID(firstStage.toLong(), firstDurationMs)),
+                    basisMeasurementId = Id(UUID(0, 3)),
+                ),
             clock =
                 object : Clock {
                     override fun now(): Instant = Instant.parse("2026-10-19T00:00:00Z")
@@ -104,36 +78,42 @@ internal fun maximumStagePlan(
                     override fun zoneId(): ZoneId = ZoneId.of("Asia/Seoul")
                 },
         )
-    val step = calculator.stepAt(ladder, ladder.maxStageNumber - if (atMaximum) 0 else 1)!!
+    val step = calculator.stepAt(ladder, currentStage ?: (ladder.maxStageNumber - if (atMaximum) 0 else 1))!!
     val target = calculator.stepAt(ladder, step.stageNumber + 1)
-    val kind = if (atMaximum) RunSlotKind.MAINTENANCE else RunSlotKind.CHALLENGE
+    val kind = if (completedRuns == 2 && target != null) RunSlotKind.CHALLENGE else RunSlotKind.MAINTENANCE
+    val maintenance =
+        ResolvedRunTarget(
+            kind = RunSlotKind.MAINTENANCE,
+            axis = ladder.axis,
+            targetDistanceMeters = ladder.targetDistanceMeters,
+            ladderId = ladder.id,
+            currentStageNumber = step.stageNumber,
+            selectedStageNumber = step.stageNumber,
+            challengeStageNumber = null,
+            challengeGoal = null,
+            goal = step.maintenanceGoal,
+            paceRange = step.paceRange,
+            intervalStyle = null,
+        )
     return TodayRunPlan(
-        version = step.stageNumber.toLong(),
+        version = step.stageNumber.toLong() + completedRuns,
         readiness = StageReadiness.READY,
         axis = ladder.axis,
         currentStageNumber = step.stageNumber,
         ladderId = ladder.id,
         weekStart = LocalDate.of(2026, 10, 19),
         weeklyFrequency = 3,
-        completedRuns = 2,
-        nextSlotIndex = 3,
+        completedRuns = completedRuns,
+        nextSlotIndex = completedRuns + 1,
         defaultKind = kind,
         defaultSelection = RunSelection(kind),
         selectableStages = firstStage..step.stageNumber,
-        maintenance =
-            ResolvedRunTarget(
-                kind = RunSlotKind.MAINTENANCE,
-                axis = ladder.axis,
-                targetDistanceMeters = ladder.targetDistanceMeters,
-                ladderId = ladder.id,
-                currentStageNumber = step.stageNumber,
-                selectedStageNumber = step.stageNumber,
-                challengeStageNumber = null,
-                challengeGoal = null,
-                goal = step.maintenanceGoal,
-                paceRange = step.paceRange,
-                intervalStyle = null,
-            ),
+        maintenance = maintenance,
+        lowerStageTargets =
+            (firstStage until step.stageNumber).associateWith { number ->
+                val lower = requireNotNull(calculator.stepAt(ladder, number))
+                maintenance.copy(selectedStageNumber = number, goal = lower.maintenanceGoal, paceRange = lower.paceRange)
+            },
         challenge =
             target?.let { ChallengeAvailability.Available(it.stageNumber, it.maintenanceGoal, it.paceRange) }
                 ?: ChallengeAvailability.MaxStageReached,

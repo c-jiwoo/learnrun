@@ -63,6 +63,7 @@ object SampleRunGenerator {
             SampleScenario.STAGE_LATE_OLD_LADDER_PASS -> StageSampleScenarios.lateOldLadderPass(factory)
             SampleScenario.STAGE_MAX_DURATION -> StageSampleScenarios.maxDuration(factory)
             SampleScenario.STAGE_MAX_LADDER -> StageSampleScenarios.maxLadder(factory)
+            SampleScenario.STAGE_LOWER_SELECTION -> StageSampleScenarios.lowerSelection(factory)
         }
     }
 

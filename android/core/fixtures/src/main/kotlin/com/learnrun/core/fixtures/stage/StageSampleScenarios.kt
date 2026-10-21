@@ -1,5 +1,6 @@
 package com.learnrun.core.fixtures.stage
 
+import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
@@ -13,12 +14,16 @@ import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.JudgementRule
 import com.learnrun.core.domain.stage.LadderCalculator
+import com.learnrun.core.domain.stage.SelectionPolicy
 import com.learnrun.core.domain.stage.WeekCalendar
 import com.learnrun.core.domain.stage.WeeklyPlanner
 import com.learnrun.core.domain.stage.model.JudgementContext
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
+import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageLadder
+import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 import com.learnrun.core.fixtures.SampleBundle
 import com.learnrun.core.fixtures.SampleFactory
@@ -30,6 +35,20 @@ import java.time.Instant
 
 /** 004 샘플 등록 지점. 기존 측정·동의 표본에 실제 사다리 규칙과 주간 안내를 더한다. */
 internal object StageSampleScenarios {
+    fun lowerSelection(f: SampleFactory): SampleBundle {
+        val saved = savedSetup(f, currentStage = 6)
+        val run =
+            completedRun(
+                f,
+                saved,
+                RunKind.MAINTENANCE,
+                f.now.minusSeconds(3_600),
+                stage = StageSelection.Lower(5),
+            )
+        val judged = judge(f, saved, listOf(run))
+        return bundle(f, saved, judged.runs, state = judged.state, weeklyGuides = judged.guides)
+    }
+
     fun secondRunChallengePass(f: SampleFactory): SampleBundle {
         val saved = savedSetup(f)
         val maintenance = completedRun(f, saved, RunKind.MAINTENANCE, f.now.minusSeconds(7_200))
@@ -250,22 +269,35 @@ internal object StageSampleScenarios {
         saved: SavedSetup,
         kind: RunKind,
         startedAt: Instant,
+        stage: StageSelection = StageSelection.Current,
     ): RunRecord {
-        val targetStage = saved.setup.state.currentStageNumber + if (kind == RunKind.CHALLENGE) 1 else 0
-        val step = requireNotNull(LadderCalculator().stepAt(saved.ladder, targetStage))
-        val goal = step.maintenanceGoal
+        val target =
+            requireNotNull(
+                SelectionPolicy()
+                    .resolve(saved.setup.state, saved.ladder, RunSelection(RunSlotKind.valueOf(kind.name), stage), saved.setup.profile)
+                    .getOrNull(),
+            )
+        val goal = target.goal
         val durationGoal = goal.durationMs
-        val pace = (step.paceRange.fastSecPerKm + step.paceRange.slowSecPerKm) / 2.0
+        val pace = (target.paceRange.fastSecPerKm + target.paceRange.slowSecPerKm) / 2.0
         val distance = goal.distanceMeters ?: (goal.durationMs!!.toDouble() / pace * 1.1)
         val run =
             f
                 .stageRun(
                     setup = saved.setup,
                     kind = kind,
+                    stage = target.selectedStageNumber,
                     spec = TrackSpec(startedAt = startedAt, distanceMeters = distance, paceSecPerKm = pace, withGap = false),
                 ).run
         return run.copy(
-            start = run.start.copy(targetPace = step.paceRange),
+            start =
+                run.start.copy(
+                    currentStageNumber = target.currentStageNumber,
+                    selectedStageNumber = target.selectedStageNumber,
+                    challengeStageNumber = target.challengeStageNumber,
+                    challengeGoal = target.challengeGoal,
+                    targetPace = target.paceRange,
+                ),
             tracking =
                 if (durationGoal != null) {
                     run.tracking.copy(
