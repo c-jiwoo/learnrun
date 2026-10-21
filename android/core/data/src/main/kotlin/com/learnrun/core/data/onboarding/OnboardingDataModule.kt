@@ -1,5 +1,6 @@
 package com.learnrun.core.data.onboarding
 
+import com.learnrun.core.domain.onboarding.GoalSettingsRepository
 import com.learnrun.core.domain.onboarding.OnboardingRepository
 import dagger.Binds
 import dagger.Module
@@ -17,4 +18,8 @@ abstract class OnboardingDataModule {
     @Binds
     @Singleton
     abstract fun onboardingRepository(impl: OnboardingRepositoryImpl): OnboardingRepository
+
+    @Binds
+    @Singleton
+    abstract fun goalSettingsRepository(impl: GoalSettingsRepositoryImpl): GoalSettingsRepository
 }

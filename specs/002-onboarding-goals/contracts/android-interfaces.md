@@ -24,7 +24,7 @@ WEIGHT 입력·저장 분기는 US4 후속 기능의 계약이다. 달리기 단
 | `onboarding/{resume}` | 001 가입 완료 직후 진입. `lastSavedStep`의 다음 단계부터 보여 준다. |
 | 알림 단계 slot | `OnboardingNavGraph(reminderContent: @Composable (onDone, onSkip) -> Unit)`. 001 `LearnRunNavHost.kt`가 012 `RunReminderPrompt(onDone, onSkip)`을 넘긴다. feature 모듈끼리 직접 참조하지 않는다. |
 | `OnboardingCompleted` | 완료 저장 뒤 한 번 발행. `LearnRunNavHost.kt`가 001 권한 설명 → 001 배터리 안내 → 005 측정 모드 시작 화면(003 첫 측정 안내 카드) 순으로 보낸다. 002는 다음 화면을 직접 열지 않는다. |
-| `settings/goal` | 001 설정 화면(`SettingsScreen.kt`) "목표·달리기" 그룹의 "목표·주간 빈도" 항목. route는 `LearnRunNavHost.kt`에 등록한다. 현재 값, 대기 중 예약과 적용일, "목표를 바꾸면 다음 주 월요일부터 적용돼요" 안내, 예약 취소를 보여 준다. |
+| `settings/goal` | 001 설정 화면(`SettingsScreen.kt`) "목표·달리기" 그룹의 "목표·주간 빈도" 항목. route는 `LearnRunNavHost.kt`에 등록한다. 현재 값, 대기 중인 주간 빈도 예약과 적용일, 스테이지가 있을 때 "주간 빈도는 다음 주 월요일부터 적용돼요" 안내, 예약 취소를 보여 준다. |
 
 ## 002가 쓰는 다른 spec의 계약
 
@@ -41,5 +41,5 @@ signature의 원본은 괄호 안 spec이다. 그 spec 구현 전에는 `core/fi
 ## 다른 spec이 읽는 값
 
 - 003: 프로필 `experience`(측정 구성), `axis`·`targetDistanceMeters`·`goal`(종료 목표·추천 기준). 첫 사다리 확정 전 즉시 변경이 일어나면 `ProfileRepository.observe()`의 변경으로 감지해 제안을 다시 보여 준다.
-- 004: 프로필 `axis`·`goal`·`weeklyFrequency`, 001 목표 변경 예약의 `effectiveOn`.
+- 004: 프로필 `axis`·`goal`·`weeklyFrequency`, 001 목표 변경 예약(주간 빈도)의 `effectiveOn`. 축·목표 값은 바로 바뀌므로 `ProfileRepository.observe()`로 감지한다.
 - 012: 온보딩에서 012가 직접 저장한 알림 설정을 그대로 쓴다.

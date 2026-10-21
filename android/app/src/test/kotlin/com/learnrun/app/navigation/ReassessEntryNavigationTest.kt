@@ -29,11 +29,15 @@ class ReassessEntryNavigationTest {
     private var currentRoute: () -> String? = { null }
 
     private fun setShell() {
+        val reader = FakeTodayRunPlanReader(readyStagePlan())
         composeRule.setContent {
             val navController = rememberNavController()
             currentRoute = { navController.currentDestination?.route }
             LearnRunTheme(darkTheme = false) {
-                LearnRunNavHost(hasValidMeasurement = true, navController = navController)
+                LearnRunNavHost(
+                    todayRunPlanReader = reader,
+                    navController = navController,
+                )
             }
         }
     }
@@ -46,8 +50,8 @@ class ReassessEntryNavigationTest {
         composeRule.onNodeWithTag(SettingsTestTags.item(SettingsItem.MEASUREMENT)).performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        assertEquals(LearnRunRoutes.RUN_START, currentRoute())
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.run_start_title)).assertIsDisplayed()
+        assertEquals(LearnRunRoutes.REASSESSMENT_START, currentRoute())
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.reassessment_start_title)).assertIsDisplayed()
     }
 
     @Test
@@ -58,7 +62,7 @@ class ReassessEntryNavigationTest {
         composeRule.onNodeWithTag(NavigationTestTags.RECORDS_REASSESS).performClick()
         composeRule.waitForIdle()
 
-        assertEquals(LearnRunRoutes.RUN_START, currentRoute())
+        assertEquals(LearnRunRoutes.REASSESSMENT_START, currentRoute())
     }
 
     @Test

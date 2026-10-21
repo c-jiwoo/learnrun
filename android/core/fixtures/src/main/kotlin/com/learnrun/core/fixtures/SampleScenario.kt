@@ -28,4 +28,9 @@ enum class SampleScenario(
     CONSENT_VERSION_CHANGED("동의 문구 버전 변경, 재동의 필요"),
     RECONSENTED("새 버전에 다시 동의"),
     STAGE_WEEK_3X_FRESH("주 3회·현재 5단계·완료 0/3, 유지/유지/도전"),
+    STAGE_SECOND_RUN_CHALLENGE_PASS("두 번째 도전 통과 → 현재 6단계·2/3, 다음 도전은 7단계"),
+    STAGE_RECORD_PENDING("기록 줄이기 도전 종료·판정 중, 다음 달리기 선택 가능"),
+    STAGE_LATE_OLD_LADDER_PASS("이전 사다리의 늦은 통과 → 완료 인정·새 사다리 승급 없음"),
+    STAGE_MAX_DURATION("120분 수치 상한 도달, 도전 목표 없음"),
+    STAGE_MAX_LADDER("사다리의 30번째 단계 도달, 도전 목표 없음"),
 }

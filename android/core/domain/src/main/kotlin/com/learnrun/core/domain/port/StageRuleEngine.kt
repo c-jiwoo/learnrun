@@ -10,7 +10,10 @@ import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.stage.model.JudgementContext
 import com.learnrun.core.domain.stage.model.StageLadder
+import com.learnrun.core.domain.stage.model.StageRuleCursor
+import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 
 /** 004 스테이지 규칙 port. 순수 함수이며 저장은 [StageRepository]가 한다. 004 구현 전에는 core/fixtures의 fake를 쓴다. */
@@ -21,10 +24,25 @@ interface StageRuleEngine {
         clock: Clock,
     ): StartDecision
 
+    /** 주간 저장값을 함께 받은 평가. 기존 구현은 세 인자 호출을 그대로 사용한다. */
+    fun prepare(
+        state: StageState?,
+        reservations: List<LadderReservation>,
+        clock: Clock,
+        weekly: WeeklyPreparationContext,
+    ): StartDecision = prepare(state, reservations, clock)
+
     fun applyJudgement(
         state: StageState,
         run: RunRecord,
     ): StageDecision
+
+    /** 저장된 사다리·소속 주 안내와 판정 시각을 받은 평가. 기존 구현의 호출 계약을 유지한다. */
+    fun applyJudgement(
+        state: StageState,
+        run: RunRecord,
+        context: JudgementContext,
+    ): StageDecision = applyJudgement(state, run)
 
     /** 첫 측정 사다리 선택용. */
     fun createInitialLadder(
@@ -40,12 +58,16 @@ data class StartDecision(
     val stageState: StageState?,
     val reservations: List<LadderReservation>,
     val replacement: LadderReplacementHistory?,
+    // 저장할 변경분만 반환한다. null이면 해당 표를 쓰지 않는다.
+    val weeklyGuide: WeeklyRunGuide? = null,
+    val cursor: StageRuleCursor? = null,
 )
 
 /** 판정 결과. stageState가 null이면 상태를 바꾸지 않는다. 004가 필드를 더한다. */
 data class StageDecision(
     val judgement: Judgement,
     val stageState: StageState?,
+    val weeklyGuide: WeeklyRunGuide? = null,
 )
 
 /** 첫 사다리와 적용 주 안내. 저장소가 첫 단계 상태·예약과 함께 저장한다. */

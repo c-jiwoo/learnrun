@@ -42,6 +42,8 @@ data class RunStartSnapshot(
     val trainingConsentId: Id?,
     // 1.1.0. 출발 당시 자동 일시정지 켜짐 여부(005). 1.0.0 기록은 null.
     val autoPause: Boolean?,
+    // prepareStart → RunRepository.start 사이에서만 쓰고 저장·전송 전 제거한다.
+    val preparedGoalSnapshot: GoalSnapshot? = null,
 ) {
     val startWeight: StartWeight get() = StartWeight(runId, weightKg, weightSource)
 

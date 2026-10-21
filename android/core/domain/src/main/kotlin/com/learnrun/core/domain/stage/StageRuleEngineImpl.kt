@@ -12,8 +12,11 @@ import com.learnrun.core.domain.port.InitialLadder
 import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartDecision
+import com.learnrun.core.domain.stage.model.JudgementContext
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
+import com.learnrun.core.domain.stage.model.StageRuleCursor
+import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 
 class StageRuleEngineImpl(
@@ -21,18 +24,78 @@ class StageRuleEngineImpl(
     private val calculator: LadderCalculator = LadderCalculator(),
     private val planner: WeeklyPlanner = WeeklyPlanner(),
 ) : StageRuleEngine {
-    // 주 전환·예약 적용은 T027·T071에서 구현한다.
+    // 주간 입력이 없는 기존 호출은 저장값을 추측하지 않는다. 예약 적용은 T071에서 구현한다.
     override fun prepare(
         state: StageState?,
         reservations: List<LadderReservation>,
         clock: Clock,
     ): StartDecision = StartDecision(state, reservations, replacement = null)
 
-    // 판정 반영은 T041에서 구현한다. PENDING을 임의로 확정하지 않는다.
+    override fun prepare(
+        state: StageState?,
+        reservations: List<LadderReservation>,
+        clock: Clock,
+        weekly: WeeklyPreparationContext,
+    ): StartDecision {
+        if (state == null) return StartDecision(null, reservations, replacement = null)
+
+        val now = clock.now()
+        val zone = clock.zoneId()
+        val week = WeekCalendar.weekOf(now, zone)
+        val savedGuide = weekly.guide
+        require(savedGuide == null || (savedGuide.userId == state.userId && savedGuide.weekStart == week)) {
+            "Weekly guide must belong to the evaluated user and week"
+        }
+        val savedCursor = weekly.cursor
+        require(savedCursor == null || savedCursor.userId == state.userId) {
+            "Weekly cursor must belong to the evaluated user"
+        }
+        val guide =
+            savedGuide ?: WeeklyRunGuide(
+                userId = state.userId,
+                weekStart = week,
+                zoneId = zone,
+                weeklyFrequency = weekly.weeklyFrequency,
+                axis = state.axis,
+                slotKinds = planner.slotKinds(weekly.weeklyFrequency),
+                recognizedRunIds = emptySet(),
+                lowerStageSuggestedAt = null,
+                createdAt = now,
+                revision = 0,
+                updatedAt = now,
+            )
+        val preparedState =
+            if (state.belongingWeek == week && state.weeklyCompletedRuns == guide.completedRuns) {
+                state
+            } else {
+                state.copy(belongingWeek = week, weeklyCompletedRuns = guide.completedRuns)
+            }
+        val cursor =
+            if (savedGuide == null || savedCursor == null || savedCursor.lastEvaluatedWeek != week || savedCursor.zoneId != zone) {
+                StageRuleCursor(state.userId, now, week, zone)
+            } else {
+                null
+            }
+        return StartDecision(
+            stageState = preparedState,
+            reservations = reservations,
+            replacement = null,
+            weeklyGuide = if (savedGuide == null) guide else null,
+            cursor = cursor,
+        )
+    }
+
+    // 기존 호출에는 불변 사다리·소속 주·시각이 없으므로 PENDING을 임의로 확정하지 않는다.
     override fun applyJudgement(
         state: StageState,
         run: RunRecord,
     ): StageDecision = StageDecision(judgement = run.judgement, stageState = null)
+
+    override fun applyJudgement(
+        state: StageState,
+        run: RunRecord,
+        context: JudgementContext,
+    ): StageDecision = JudgementRule(calculator = calculator).apply(state, run, context)
 
     override fun createInitialLadder(
         reservation: LadderReservation,
