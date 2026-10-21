@@ -1,8 +1,13 @@
 package com.learnrun.feature.stage.home
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -13,6 +18,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
@@ -78,6 +86,7 @@ class StageHomeScreenTest {
         composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("0/3", substring = true)
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
+        composeRule.onNodeWithTag("stage_current_goal").assertTextContains("20", substring = true)
 
         composeRule.runOnIdle { plan.value = readyPlan(completedRuns = 2).copy(version = 2L) }
 
@@ -91,7 +100,112 @@ class StageHomeScreenTest {
             .assertTextContains("22", substring = true)
             .assertTextContains("분", substring = true)
         composeRule.onNodeWithText("테스트 잠금 내용").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_current_goal").assertTextContains("20", substring = true)
         assertNoUnitText()
+    }
+
+    @Test
+    fun maxStageUsesMaintenanceGoalWithoutInventingANextStage() {
+        val plan = readyPlan(completedRuns = 2)
+        val maximumGoal = maintenanceGoal.copy(durationMs = Duration.ofMinutes(120).toMillis())
+        show(
+            plan.copy(
+                currentStageNumber = 30,
+                maintenance = requireNotNull(plan.maintenance).copy(currentStageNumber = 30, selectedStageNumber = 30, goal = maximumGoal),
+                challenge = ChallengeAvailability.MaxStageReached,
+            ),
+        )
+
+        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("30", substring = true)
+        composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
+        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("120", substring = true)
+        composeRule.onNodeWithText("최고 단계에 도달했어요").assertIsDisplayed()
+        composeRule.onAllNodesWithText("31", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun distanceGoalKeepsTheFractionalKilometers() {
+        val plan = readyPlan(completedRuns = 2)
+        val currentGoal = Goal(axis = Axis.DISTANCE, distanceMeters = 3_000.0)
+        show(
+            plan.copy(
+                axis = Axis.DISTANCE,
+                maintenance = requireNotNull(plan.maintenance).copy(axis = Axis.DISTANCE, goal = currentGoal),
+                challenge =
+                    ChallengeAvailability.Available(
+                        targetStage = 6,
+                        goal = currentGoal.copy(distanceMeters = 3_300.0),
+                        paceRange = paceRange,
+                    ),
+            ),
+        )
+
+        composeRule.onNodeWithTag("stage_axis").assertTextContains("달리는 거리", substring = true)
+        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("3.3km", substring = true)
+    }
+
+    @Test
+    fun recordGoalShowsBothDistanceAndTargetTimeIncludingSeconds() {
+        val plan = readyPlan(completedRuns = 2)
+        val currentGoal = Goal(axis = Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = Duration.ofMinutes(32).toMillis())
+        show(
+            plan.copy(
+                axis = Axis.RECORD,
+                maintenance = requireNotNull(plan.maintenance).copy(axis = Axis.RECORD, goal = currentGoal),
+                challenge =
+                    ChallengeAvailability.Available(
+                        targetStage = 6,
+                        goal = currentGoal.copy(targetTimeMs = Duration.ofMinutes(31).plusSeconds(20).toMillis()),
+                        paceRange = paceRange,
+                    ),
+            ),
+        )
+
+        composeRule.onNodeWithTag("stage_current_goal").assertTextContains("5km · 32분", substring = true)
+        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("5km · 31분 20초", substring = true)
+    }
+
+    @Test
+    fun reselectionSlotIsShownOnlyWhenRequestedByReadyPlan() {
+        val plan = mutableStateOf(readyPlan())
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                StageHomeScreen(
+                    plan = plan.value,
+                    lockedContent = { Text("잠금 slot") },
+                    onStartRun = {},
+                    reselectionContent = { Text("재선택 slot") },
+                )
+            }
+        }
+        composeRule.onNodeWithText("재선택 slot").assertDoesNotExist()
+        composeRule.runOnIdle { plan.value = plan.value.copy(reselectionRequired = true) }
+        composeRule.onNodeWithText("재선택 slot").assertIsDisplayed()
+        composeRule.runOnIdle { plan.value = TodayRunPlan(version = 2L, readiness = StageReadiness.NEEDS_LADDER_SELECTION) }
+        composeRule.onNodeWithText("잠금 slot").assertIsDisplayed()
+        composeRule.onNodeWithText("재선택 slot").assertDoesNotExist()
+    }
+
+    @Test
+    fun smallScreenWithLargeTextCanScrollToStartButton() {
+        var starts = 0
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
+                LearnRunTheme(darkTheme = false) {
+                    Box(Modifier.height(320.dp)) {
+                        StageHomeScreen(readyPlan(), lockedContent = {}, onStartRun = { starts++ })
+                    }
+                }
+            }
+        }
+
+        composeRule
+            .onNodeWithTag("stage_start_run")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.runOnIdle { assertEquals(1, starts) }
     }
 
     @Test
