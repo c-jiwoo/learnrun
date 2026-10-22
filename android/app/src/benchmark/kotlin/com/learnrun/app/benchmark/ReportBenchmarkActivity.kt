@@ -64,11 +64,18 @@ class ReportBenchmarkActivity : ComponentActivity() {
     @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val runId = intent.getStringExtra(ReportRoutes.RUN_ID)?.let { Id(UUID.fromString(it)) }
+        val rawRunId = intent.getStringExtra(ReportRoutes.RUN_ID)
+        val runId = rawRunId?.let { runCatching { Id(UUID.fromString(it)) }.getOrNull() }
+        if (runId == null) {
+            // 빈 결과 화면을 띄우면 벤치마크가 판정 줄을 기다리다 시간 초과로만 끝난다. 원인을 남기고 바로 닫는다.
+            Log.w(TAG, "runId extra가 없거나 UUID 형식이 아니에요: $rawRunId")
+            finish()
+            return
+        }
         val scenario = Scenario.from(intent.getStringExtra(EXTRA_SCENARIO))
         lifecycleScope.launch {
             databases.open(BENCHMARK_USER)
-            if (runId != null && savedInstanceState == null) seed(runId, scenario)
+            if (savedInstanceState == null) seed(runId, scenario)
             setContent {
                 LearnRunTheme {
                     val viewModel: ResultViewModel = hiltViewModel()

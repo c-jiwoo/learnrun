@@ -40,7 +40,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -122,7 +121,8 @@ class StageJudgementIntegrationTest {
             assertEquals(JudgementStatus.PASSED, saved.judgement.status)
             assertTrue(saved.judgement.promotionApplied)
             assertEquals(6, stageNumber())
-            delay(150)
+            // 확정 뒤 같은 기록에 두 번째 쓰기가 없는지는 표식 run이 확정될 때까지 기다린 뒤 본다.
+            marker()
             assertEquals(1, judgementWrites(run.id))
         }
 
@@ -138,7 +138,8 @@ class StageJudgementIntegrationTest {
             val recommendation = judged.report!!.recommendation!!
             // 범위 안 100%인 기록 도전 통과라 다음에도 기록 도전을 권한다. 그래도 004에는 넘기지 않는다.
             assertEquals(RecommendationKind.CHALLENGE, recommendation.kind)
-            delay(150)
+            // 판정 확정이 일으킨 004 재스캔(승급 쓰기 포함)이 끝난 상태를 기준으로 잡는다.
+            marker()
             val before = snapshot()
             val outboxBefore = account.outbox().map { it.mutationId }.toSet()
 
@@ -149,7 +150,6 @@ class StageJudgementIntegrationTest {
                 }
             assertEquals(DomainResult.Success(Unit), answered)
             marker()
-            delay(150)
 
             val after = stored(run.id)
             assertEquals("ACKNOWLEDGED", after.report!!.recommendation!!.userChoice)
@@ -206,7 +206,14 @@ class StageJudgementIntegrationTest {
         assertEquals(5, stageNumber())
     }
 
-    // 실제 관찰자가 이 앞의 기록을 한 번 훑었다는 표식. 측정은 바로 NOT_APPLICABLE로 확정된다.
+    /**
+     * 004 관찰자가 이 앞의 변경을 모두 처리했다는 신호. "일어나지 않았다"를 고정 delay 없이 확인하려고 쓴다.
+     *
+     * [JudgementApplier]는 scope를 주입받지만 Room 쿼리·invalidation 알림은 Room executor에서 돌아 테스트 dispatcher의 idle로는
+     * 끝을 알 수 없다. 대신 004 관찰자는 수집기 하나에서 스캔을 순서대로 하므로, 지금 저장한 표식 run(측정이라 바로 NOT_APPLICABLE로
+     * 확정)이 확정됐다면 그 앞의 변경으로 시작한 스캔은 모두 끝났다. 표식을 확정한 스캔도 시작 시점의 미확정 ID만 처리한다.
+     * 같은 ID를 다시 저장하므로 끝난 시각을 바꿔 관찰자의 입력 중복 제거에 걸리지 않게 한다.
+     */
     private suspend fun marker() {
         val base = RunFixtures.freshAssessmentRun(MARKER_ID, clock.now().minusSeconds(7_200))
         val run =

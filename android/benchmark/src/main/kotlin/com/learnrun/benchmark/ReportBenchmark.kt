@@ -33,8 +33,13 @@ import kotlin.math.ceil
  *   알림을 누르면 열리는 화면을 같은 진입 인자로 바로 연다.
  * - [dragCursor](T077): 2시간 기록 그래프 커서 드래그 프레임 드롭 0. 차트 화면(009 US4 T065·T067, 011 LineChart)이 아직 없어 꺼 둔다.
  *
- * 3초 기준은 매 반복 시간을 직접 재 중앙값·P90으로 확인한다. StartupTimingMetric의 timeToFullDisplayMs(판정 줄이 그려질 때
- * reportFullyDrawn)도 함께 남긴다.
+ * 측정 기준점(SC-001 "끝낸 뒤 3초", "워치만"은 휴대폰 수신 완료부터): 결과 화면 진입 intent를 보낸 순간 → 판정 줄이 보인 순간.
+ * 달리기를 끝내거나 워치 기록을 받는 시점에는 앱 프로세스가 이미 떠 있으므로 프로세스 생성은 넣지 않는다. 그래서 `StartupMode.WARM`으로
+ * 프로세스는 살려 두고 Activity만 새로 연다. 이 기준이면 StartupTimingMetric의 timeToFullDisplayMs(intent → 판정 줄이 그려질 때
+ * reportFullyDrawn)와 같은 구간을 잰다. 다만 Macrobenchmark는 지표 값을 테스트 안으로 돌려주지 않아, 3초 판정은 테스트가 같은 구간을
+ * 직접 잰 값으로 하고 timeToFullDisplayMs는 결과 JSON에 교차 확인용으로 남긴다.
+ * 직접 잴 때는 UiAutomator `wait`의 1초 폴링 대신 [POLL_MS] 간격으로 확인해 폴링 오차를 줄인다.
+ * 반복마다 [WAIT_TIMEOUT_MS](10초)까지 기다리고 시간을 모두 모은 뒤, 중앙값·P90을 로그로 남기고 나서 3초 기준으로 판정한다.
  */
 @RunWith(AndroidJUnit4::class)
 class ReportBenchmark {
@@ -62,7 +67,7 @@ class ReportBenchmark {
                 val screen = device.findObject(By.res(TAG_SCREEN))
                 screen.scrollUntil(Direction.DOWN, Until.findObject(By.res(TAG_DETAILS)))?.click()
                     ?: device.findObject(By.res(TAG_DETAILS)).click()
-                check(device.wait(Until.hasObject(By.res(TAG_CHART)), TIMEOUT_MS)) { "지표 그래프가 열리지 않았어요" }
+                check(device.wait(Until.hasObject(By.res(TAG_CHART)), WAIT_TIMEOUT_MS)) { "지표 그래프가 열리지 않았어요" }
             },
         ) {
             // 2시간 기록 그래프 위에서 커서를 왼쪽 끝에서 오른쪽 끝까지 끌었다가 돌아온다.
@@ -79,30 +84,50 @@ class ReportBenchmark {
         entry: String,
     ) {
         val timings = mutableListOf<Long>()
+        val problems = mutableListOf<String>()
         rule.measureRepeated(
             packageName = TARGET_PACKAGE,
             metrics = listOf(StartupTimingMetric()),
             iterations = ITERATIONS,
-            startupMode = StartupMode.COLD,
+            startupMode = StartupMode.WARM,
             setupBlock = { pressHome() },
         ) {
+            val iteration = timings.size + 1
             val started = SystemClock.uptimeMillis()
             openResult(scenario, entry)
             // 판정 줄(통과·미통과)이 보이면 report가 저장돼 경로·요약·고칠 점도 같은 상태로 그려진 것이다.
-            check(device.wait(Until.hasObject(By.res(TAG_VERDICT).text(VERDICT_TEXT)), TIMEOUT_MS)) { "판정 줄이 3초 안에 보이지 않았어요" }
-            check(device.hasObject(By.res(TAG_ROUTE))) { "경로 블록이 없어요" }
-            check(device.hasObject(By.res(TAG_SUMMARY))) { "요약 블록이 없어요" }
-            timings += SystemClock.uptimeMillis() - started
+            val shown = awaitVerdict(started)
+            if (shown == null) {
+                // 10초 안에 안 보인 반복은 10초로 넣어 분포에 남기고, 나머지 블록 확인은 건너뛴다.
+                timings += WAIT_TIMEOUT_MS
+                problems += "${iteration}회차: 판정 줄이 ${WAIT_TIMEOUT_MS}ms 안에 보이지 않았어요"
+                return@measureRepeated
+            }
+            timings += shown
+            if (!device.hasObject(By.res(TAG_ROUTE))) problems += "${iteration}회차: 경로 블록이 없어요"
+            if (!device.hasObject(By.res(TAG_SUMMARY))) problems += "${iteration}회차: 요약 블록이 없어요"
             // 고칠 점은 같은 상태에서 그려지지만 화면 아래에 있어 시간을 잰 뒤 내려서 확인한다.
-            val screen = device.findObject(By.res(TAG_SCREEN))
-            check(screen.scrollUntil(Direction.DOWN, Until.findObject(By.res(TAG_IMPROVEMENT))) != null) { "고칠 점 블록이 없어요" }
+            val improvement = device.findObject(By.res(TAG_SCREEN))?.scrollUntil(Direction.DOWN, Until.findObject(By.res(TAG_IMPROVEMENT)))
+            if (improvement == null) problems += "${iteration}회차: 고칠 점 블록이 없어요"
         }
         val sorted = timings.sorted()
         val median = percentile(sorted, 50)
         val p90 = percentile(sorted, 90)
         Log.i(LOG_TAG, "$scenario/$entry 결과 표시 ms: 중앙값 $median, P90 $p90, 전체 $sorted")
+        problems.forEach { Log.w(LOG_TAG, "$scenario/$entry $it") }
+        assertTrue("빠진 블록·시간 초과가 있어요: $problems", problems.isEmpty())
         assertTrue("중앙값 ${median}ms가 3초를 넘었어요", median <= RESULT_LIMIT_MS)
         assertTrue("P90 ${p90}ms가 3초를 넘었어요", p90 <= RESULT_LIMIT_MS)
+    }
+
+    // [started]부터 판정 줄이 보일 때까지 걸린 ms. [WAIT_TIMEOUT_MS] 안에 안 보이면 null.
+    private fun MacrobenchmarkScope.awaitVerdict(started: Long): Long? {
+        val verdict = By.res(TAG_VERDICT).text(VERDICT_TEXT)
+        while (SystemClock.uptimeMillis() - started < WAIT_TIMEOUT_MS) {
+            if (device.hasObject(verdict)) return SystemClock.uptimeMillis() - started
+            SystemClock.sleep(POLL_MS)
+        }
+        return null
     }
 
     // runId는 반복마다 새로 만든다. 같은 runId를 다시 열면 이미 판정한 기록이라 종료 처리를 재지 못한다.
@@ -129,7 +154,8 @@ class ReportBenchmark {
         const val TARGET_PACKAGE = "com.learnrun"
         const val BENCHMARK_ACTIVITY = "com.learnrun.app.benchmark.ReportBenchmarkActivity"
         const val ITERATIONS = 10
-        const val TIMEOUT_MS = 3_000L
+        const val WAIT_TIMEOUT_MS = 10_000L
+        const val POLL_MS = 50L
         const val RESULT_LIMIT_MS = 3_000L
         const val LOG_TAG = "ReportBenchmark"
         const val EDGE_PX = 8

@@ -25,11 +25,7 @@ import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
-import com.learnrun.core.domain.report.slot.AiFeedbackSlot
-import com.learnrun.core.domain.report.slot.AiFeedbackSource
-import com.learnrun.core.domain.report.slot.FatigueSectionSource
 import com.learnrun.core.domain.report.slot.IntervalSectionMapper
-import com.learnrun.core.domain.report.slot.XpSource
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
@@ -230,14 +226,6 @@ class ReportSlotsIntegrationTest {
         model.segments.forEach { bar -> compose.onNodeWithTag(IntervalResultSectionTestTags.bar(bar.index)).assertExists() }
     }
 
-    @Test
-    fun `dev에 구현이 없는 008 피로 구간·010 AI·012 XP 자리는 기본 port로 비운다`() =
-        runBlocking {
-            val record = IntervalSamples.completed()
-
-            // 008 FatigueSectionMapper, 010 FeedbackRepository 구현, 012 XP 적립이 들어오면 이 기본값을 실제 구현으로 바꾼다.
-            assertEquals(null, FatigueSectionSource.None.section(record))
-            assertEquals(AiFeedbackSlot.HIDDEN, AiFeedbackSource.Hidden.observe(record.id).first())
-            assertEquals(null, XpSource.None.observe(record.id).first())
-        }
+    // 자리 표시: 008 FatigueSectionMapper, 010 FeedbackRepository 구현, 012 XP 적립은 dev에 없다. 기본 port(None·Hidden)가
+    // 상수를 돌려주는지만 보는 테스트는 연결 검증이 아니라 두지 않는다. 구현이 들어오면 여기에 실제 연결 테스트를 더하고 T079를 끝낸다.
 }
