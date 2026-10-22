@@ -9,6 +9,8 @@ import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
+import com.learnrun.feature.report.usecase.ComparisonPhrase
+import com.learnrun.feature.report.usecase.CumulativeDistanceCard
 import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import com.learnrun.feature.report.usecase.RunResultFinalizer
@@ -60,7 +62,7 @@ object ReportModule {
     @Provides
     fun pendingReportFinalizer(finalizer: RunResultFinalizer): PendingReportFinalizer = finalizer
 
-    /** 011 전: 이정표가 없어 축하하지 않는다. */
+    /** 011 전: 이정표가 없어 축하하지 않고 카드 비교 문구도 없다. */
     @Provides
     fun distanceMilestoneRepository(): DistanceMilestoneRepository = NoDistanceMilestones
 }
@@ -72,4 +74,12 @@ private object NoDistanceMilestones : DistanceMilestoneRepository {
         runId: RunId,
         targetKey: String,
     ): DomainResult<Unit> = DomainResult.Success(Unit)
+
+    // 011 전: 누적 거리를 모르니 비교 문구가 없다. 카드 화면은 "비교 문구 넣기"를 숨긴다.
+    override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(totalMeters = 0.0))
+
+    override fun phrasesFor(
+        totalMeters: Double,
+        previousFirstKey: String?,
+    ): List<ComparisonPhrase> = emptyList()
 }
