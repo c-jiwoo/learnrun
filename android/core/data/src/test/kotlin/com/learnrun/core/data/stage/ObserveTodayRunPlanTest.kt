@@ -42,6 +42,7 @@ import com.learnrun.core.domain.port.StartDecision
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.LadderBasis
@@ -303,14 +304,6 @@ class ObserveTodayRunPlanTest {
                 for (first in listOf(1, 31)) {
                     val ladder = storeLadder(sample, axis, first, first + 5)
                     val state = account.db.stageDao().getStage(account.userId.toString())
-                    account.db.userProfileDao().upsert(
-                        sample.profile
-                            .copy(
-                                axis = Axis.DISTANCE,
-                                goal = Goal(Axis.DISTANCE, distanceMeters = 13_000.0),
-                                targetDistanceMeters = null,
-                            ).toEntity(null, null),
-                    )
                     val plan = reader().first()
                     assertEquals(StageReadiness.READY, plan.readiness)
                     assertEquals(axis, plan.axis)
@@ -728,7 +721,7 @@ class ObserveTodayRunPlanTest {
         }
 
     @Test
-    fun `조회와 주 전환은 재측정 교체 예약을 적용하거나 취소하지 않는다`() =
+    fun `조회와 주 전환은 유효한 재측정 예약을 미리 보여 주며 적용하거나 취소하지 않는다`() =
         runTest {
             val sample = seed()
             val reservation =
@@ -743,6 +736,7 @@ class ObserveTodayRunPlanTest {
                 )
             account.db.stageDao().upsertReservations(listOf(reservation.toEntity()))
             val initial = reader().first()
+            assertEquals(reservation.selectedFirstGoal, initial.pendingReplacement!!.firstGoal)
             clock.advance(Duration.ofDays(7))
             val monday = reader().first()
             assertEquals(initial.ladderId, monday.ladderId)
@@ -1260,6 +1254,18 @@ class ObserveTodayRunPlanTest {
                 Axis.RECORD -> Goal(axis, distanceMeters = 5_000.0, targetTimeMs = 2_160_000L)
                 Axis.WEIGHT -> error("체중 전용 사다리는 없다")
             }
+        val profile =
+            sample.profile.copy(
+                axis = axis,
+                goal =
+                    when (axis) {
+                        Axis.DURATION -> Goal(axis, durationMs = 3_600_000)
+                        Axis.DISTANCE -> Goal(axis, distanceMeters = 13_000.0)
+                        Axis.RECORD -> Goal(axis, distanceMeters = 5_000.0, targetTimeMs = 1_800_000)
+                        Axis.WEIGHT -> error("체중 전용 사다리는 없다")
+                    },
+                targetDistanceMeters = if (axis == Axis.RECORD) 5_000.0 else null,
+            )
         val ladder =
             calculator.create(
                 source = if (first == 1) LadderSource.FIRST_ASSESSMENT else LadderSource.REASSESSMENT,
@@ -1275,9 +1281,11 @@ class ObserveTodayRunPlanTest {
                         basisMeasurementId = sample.stageState!!.assessmentId,
                     ),
                 clock = clock,
+                appliedProfileGoal = AppliedProfileGoal.from(axis, profile.goal, profile.targetDistanceMeters),
             )
         val step = calculator.stepAt(ladder, current)!!
         account.db.withTransaction {
+            account.db.userProfileDao().upsert(profile.toEntity(null, null))
             account.db.stageLadderDao().insert(ladder.toEntity())
             account.db.stageDao().upsertStage(
                 sample.stageState!!
