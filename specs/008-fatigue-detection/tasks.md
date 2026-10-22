@@ -122,7 +122,7 @@ Epic: S15P31E104-190
 - [X] T041 [US2] 코칭 정책 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/coaching/CoachingPolicy.kt`)
 - [X] T042 [P] [US2] 신호 feed 구현: `FatigueSignalSource`의 `events: SharedFlow<FatigueSignal>`(열림·닫힘, replay 0, buffer 16)와 `observe(runId): StateFlow<SignalSnapshot>`(`signals`, `hasFatigueOrOverload`), 달리기 종료 때 닫기 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueSignalFeed.kt`)
 - [X] T043 [US2] 실시간 세션 구현: `RunSessionReader.events`·`snapshot`·`samples`와 `IntervalSegmentsReader.current` 구독, `LiveFrameAssembler`로 5초 tick, 신호를 feed와 `appendTracking`으로 내보냄, `VoiceGuidance.request`·`results` 처리와 `MetronomeRequests.requestOn`, 프로세스 재시작 뒤 중간 저장 기록 재생으로 복원, `finish()`는 구독 해제·메모리 정리만, "워치만"이면 세션을 만들지 않음 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueSession.kt`)
-- [ ] T044 [US2] Hilt 모듈로 `FatigueSession`(앱 시작 때 `RunSessionReader.events` 구독)·`FatigueSignalSource`·`FatigueFinalizer`·`FatigueContextLoader`·`FatigueRuleSet`·`FatigueEvaluationRepository` 바인딩 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/di/FatigueModule.kt`)
+- [X] T044 [US2] Hilt 모듈로 `FatigueSession`(앱 시작 때 `RunSessionReader.events` 구독)·`FatigueSignalSource`·`FatigueFinalizer`·`FatigueContextLoader`·`FatigueRuleSet`·`FatigueEvaluationRepository` 바인딩 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/di/FatigueModule.kt`)
 
 **Checkpoint**: fake 006으로 실시간 판정·안내 요청·신호 이벤트가 규칙대로 나오고, SC-002가 실제 재생 시각 기준으로 통과한다.
 
