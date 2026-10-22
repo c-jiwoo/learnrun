@@ -35,7 +35,9 @@ sudo mkdir -p /etc/systemd/system/docker.service.d
 sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/systemd/docker-after-tailscale.conf /etc/systemd/system/docker.service.d/after-tailscale.conf
 sudo systemctl daemon-reload && sudo systemctl restart docker
 sudo ufw default deny incoming
-sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow in on tailscale0
+sudo ufw allow 22/tcp && # nginx가 clone 안의 Mattermost 알림 GIF(nginx/static/ci/)를 읽게 한다. /home/ubuntu는 750이라 그룹으로만 연다.
+sudo usermod -aG ubuntu www-data && sudo systemctl restart nginx
+sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow in on tailscale0
 sudo ufw enable && sudo ufw status verbose
 
 # 개발 서버 env, Jenkins env 채우기
