@@ -666,7 +666,7 @@ private fun PendingSelectionRedirect(
 }
 
 // 005 시작 화면. slot에는 004·007·003 화면 조각을 넣고, 각 조각이 보이는 조건은 005 상태가 정한다.
-// ViewModel은 back stack 항목마다 하나라 다른 화면에 다녀와도 고른 선택이 남는다.
+// ViewModel은 back stack 항목마다 하나이며, 재진입 시에는 초안 저장소의 보존·만료 규칙을 다시 적용한다.
 @Composable
 private fun PreRunStart(
     entry: PreRunEntry,
