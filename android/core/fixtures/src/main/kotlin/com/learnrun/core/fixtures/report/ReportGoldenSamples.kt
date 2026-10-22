@@ -39,7 +39,7 @@ data class ReportGoldenExpectation(
     // 화면 "목표 페이스로 달린 시간 N%"의 N(내림).
     val displayPercent: Int?,
     val targetDistanceMovingMs: Long? = null,
-    // 스토리 3 고칠 점 선택기(T057)가 들어온 뒤 비교한다. 지금 판정 엔진의 기본 선택기는 NONE이다.
+    // 고칠 점 선택기(T057) 결과. 008 힌트가 없는 표본이라 변동계수 → 범위 밖 시간(10%) 순으로 손계산했다.
     val improvementKind: ImprovementKind? = null,
     val gapSource: GapSource? = null,
 )
@@ -189,7 +189,15 @@ object ReportGoldenSamples {
                 kind = RunKind.MAINTENANCE,
                 summary = "1분 창 25개 중 22개 범위 안",
                 // 빠른 창 2개(120초)와 느린 창 1개(60초)를 빼면 22/25 = 0.8800.
-                expected = ReportGoldenExpectation(0.88, null, true, 88, gapSource = GapSource.NONE),
+                expected =
+                    ReportGoldenExpectation(
+                        0.88,
+                        null,
+                        true,
+                        88,
+                        improvementKind = ImprovementKind.FAST,
+                        gapSource = GapSource.NONE,
+                    ),
                 splitPaceCvChecked = false,
                 tracking = track(minutes(FAST, FAST, *paces(22, IN), SLOW)),
             ),
@@ -198,7 +206,15 @@ object ReportGoldenSamples {
                 kind = RunKind.MAINTENANCE,
                 summary = "창 20개 중 13개",
                 // 빠름 4 + 느림 3 → 13/20 = 0.6500.
-                expected = ReportGoldenExpectation(0.65, null, false, 65, gapSource = GapSource.NONE),
+                expected =
+                    ReportGoldenExpectation(
+                        0.65,
+                        null,
+                        false,
+                        65,
+                        improvementKind = ImprovementKind.FAST,
+                        gapSource = GapSource.NONE,
+                    ),
                 splitPaceCvChecked = false,
                 tracking = track(minutes(*paces(4, FAST), *paces(13, IN), *paces(3, SLOW))),
             ),
@@ -223,8 +239,16 @@ object ReportGoldenSamples {
                 id = ReportGoldenSampleId.G04_BOUNDARY_70,
                 kind = RunKind.MAINTENANCE,
                 summary = "창 20개 중 14개",
-                // 14/20 = 0.7000. 경계 값은 통과다.
-                expected = ReportGoldenExpectation(0.70, null, true, 70, gapSource = GapSource.NONE),
+                // 14/20 = 0.7000. 경계 값은 통과다. 빠름·느림이 180초로 같아 고칠 점은 빠름이다.
+                expected =
+                    ReportGoldenExpectation(
+                        0.70,
+                        null,
+                        true,
+                        70,
+                        improvementKind = ImprovementKind.FAST,
+                        gapSource = GapSource.NONE,
+                    ),
                 splitPaceCvChecked = false,
                 tracking = track(minutes(*paces(14, IN), *paces(3, FAST), *paces(3, SLOW))),
             ),
@@ -234,7 +258,15 @@ object ReportGoldenSamples {
                 summary = "범위 안 835초 / 판정 1200초",
                 // 0~835초 390 → 창 13개 + 55초 창(끊김에서 닫힘), 835~836초 SIGNAL_LOST(버림), 836~1201초 450 → 창 6개 + 5초 창.
                 // 835/1200 = 0.695833 → 0.6958, 화면은 내림 69%.
-                expected = ReportGoldenExpectation(0.6958, null, false, 69, gapSource = GapSource.NONE),
+                expected =
+                    ReportGoldenExpectation(
+                        0.6958,
+                        null,
+                        false,
+                        69,
+                        improvementKind = ImprovementKind.SLOW,
+                        gapSource = GapSource.NONE,
+                    ),
                 splitPaceCvChecked = false,
                 tracking =
                     track(
@@ -247,7 +279,16 @@ object ReportGoldenSamples {
                 kind = RunKind.CHALLENGE,
                 summary = "RECORD 5km 31:00 도전, 비율 0.80, 5km 도달 이동 31:20",
                 // 376.0001초/km 창 32개 + 느린 창 8개 → 32/40 = 0.8000. 5km 도달 1,880.0005초 → 1,880,000ms > 1,860,000ms라 미통과.
-                expected = ReportGoldenExpectation(0.80, null, false, 80, targetDistanceMovingMs = 1_880_000L, gapSource = GapSource.NONE),
+                expected =
+                    ReportGoldenExpectation(
+                        0.80,
+                        null,
+                        false,
+                        80,
+                        targetDistanceMovingMs = 1_880_000L,
+                        improvementKind = ImprovementKind.SLOW,
+                        gapSource = GapSource.NONE,
+                    ),
                 splitPaceCvChecked = false,
                 tracking = recordTrack(reachSeconds = 1_880, inWindows = 32, slowWindows = 8),
                 axis = Axis.RECORD,
@@ -257,7 +298,16 @@ object ReportGoldenSamples {
                 kind = RunKind.CHALLENGE,
                 summary = "같은 도전, 비율 0.75, 도달 30:50",
                 // 370.0001초/km 창 33개 + 느린 창 11개 → 33/44 = 0.7500. 5km 도달 1,850,000ms ≤ 1,860,000ms라 통과.
-                expected = ReportGoldenExpectation(0.75, null, true, 75, targetDistanceMovingMs = 1_850_000L, gapSource = GapSource.NONE),
+                expected =
+                    ReportGoldenExpectation(
+                        0.75,
+                        null,
+                        true,
+                        75,
+                        targetDistanceMovingMs = 1_850_000L,
+                        improvementKind = ImprovementKind.SLOW,
+                        gapSource = GapSource.NONE,
+                    ),
                 splitPaceCvChecked = false,
                 tracking = recordTrack(reachSeconds = 1_850, inWindows = 33, slowWindows = 11),
                 axis = Axis.RECORD,
@@ -266,7 +316,15 @@ object ReportGoldenSamples {
                 id = ReportGoldenSampleId.G08_PAUSES,
                 kind = RunKind.MAINTENANCE,
                 summary = "12분 자동 일시정지 2분, 20분 STOPPED_EXCLUDED 1분, 25분 SIGNAL_LOST 20초",
-                expected = ReportGoldenExpectation(0.775, null, true, 77, gapSource = GapSource.NONE),
+                expected =
+                    ReportGoldenExpectation(
+                        0.775,
+                        null,
+                        true,
+                        77,
+                        improvementKind = ImprovementKind.FAST,
+                        gapSource = GapSource.NONE,
+                    ),
                 splitPaceCvChecked = true,
                 tracking = pausesTrack(),
             ),
@@ -274,7 +332,15 @@ object ReportGoldenSamples {
                 id = ReportGoldenSampleId.G09_NO_DEM,
                 kind = RunKind.MAINTENANCE,
                 summary = "DEM Unavailable, 006 기기 고도 gapSplits 있음",
-                expected = ReportGoldenExpectation(0.80, 0.0256, true, 80, gapSource = GapSource.DEVICE),
+                expected =
+                    ReportGoldenExpectation(
+                        0.80,
+                        0.0256,
+                        true,
+                        80,
+                        improvementKind = ImprovementKind.SLOW,
+                        gapSource = GapSource.DEVICE,
+                    ),
                 splitPaceCvChecked = true,
                 tracking = noDemTrack(),
             ),
@@ -282,7 +348,15 @@ object ReportGoldenSamples {
                 id = ReportGoldenSampleId.G10_SHORT_400M,
                 kind = RunKind.MAINTENANCE,
                 summary = "004 목표 400m 달성, 이동 2:40",
-                expected = ReportGoldenExpectation(0.75, null, true, 75, gapSource = GapSource.NONE),
+                expected =
+                    ReportGoldenExpectation(
+                        0.75,
+                        null,
+                        true,
+                        75,
+                        improvementKind = ImprovementKind.SLOW,
+                        gapSource = GapSource.NONE,
+                    ),
                 splitPaceCvChecked = true,
                 tracking = shortTrack(),
             ),

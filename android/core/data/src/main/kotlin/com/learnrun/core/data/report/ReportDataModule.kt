@@ -6,6 +6,7 @@ import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.report.PerceivedExertionWriter
 import com.learnrun.core.domain.report.ReleaseStaleUploadHolds
 import com.learnrun.core.domain.report.ReportDetailRepository
+import com.learnrun.core.domain.report.ReportUpdateWriter
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.UploadHoldRepository
 import dagger.Binds
@@ -35,6 +36,9 @@ abstract class ReportDataModule {
 
     @Binds
     abstract fun perceivedExertionWriter(impl: PerceivedExertionWriterImpl): PerceivedExertionWriter
+
+    @Binds
+    abstract fun reportUpdateWriter(impl: ReportUpdateWriterImpl): ReportUpdateWriter
 
     @Binds
     abstract fun storedGapSource(impl: StoredGapSourceImpl): StoredGapSource
