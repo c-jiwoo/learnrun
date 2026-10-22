@@ -151,6 +151,18 @@ class WatchOnlyPrepareStartTest {
         }
 
     @Test
+    fun `동일한 별도 Room에서 PHONE과 WATCH 기록 유지는 같은 교체 목표와 저장 결과를 만든다`() =
+        runTest {
+            assertPhoneWatchEquivalent(RunKind.MAINTENANCE, RunSelection(RunSlotKind.MAINTENANCE))
+        }
+
+    @Test
+    fun `동일한 별도 Room에서 PHONE과 WATCH 도전은 낮은 단계 선택을 새 사다리 도전으로 정규화한다`() =
+        runTest {
+            assertPhoneWatchEquivalent(RunKind.CHALLENGE, RunSelection(RunSlotKind.CHALLENGE, StageSelection.Lower(5)))
+        }
+
+    @Test
     fun `교체 결과가 저장된 사다리를 가리키면 그 목표로 출발하고 새 측정 포인터를 보존한다`() =
         runTest {
             seed()
@@ -327,9 +339,51 @@ class WatchOnlyPrepareStartTest {
         return requireNotNull(result.getOrNull())
     }
 
-    private suspend fun seed() {
-        sample = SampleRunGenerator.generate(SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS, 69, clock, account.userId)
-        val reassessment = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_LADDER_PASS, 169, clock, account.userId)
+    private suspend fun assertPhoneWatchEquivalent(
+        kind: RunKind,
+        selection: RunSelection,
+    ) {
+        val phoneAccount = TestAccount.open()
+        try {
+            seed()
+            seed(phoneAccount)
+            val before = rows()
+            assertEquals(before, rows(phoneAccount))
+            val phoneIds = SeededIdGenerator(69)
+            val phoneOutbox = OutboxWriter(phoneIds)
+            val phoneRepository =
+                StageRepositoryImpl(
+                    phoneAccount.databases,
+                    phoneOutbox,
+                    clock,
+                    engine,
+                    phoneIds,
+                    phoneAccount.consents(phoneOutbox, clock, phoneIds),
+                )
+            val watchInput = request().copy(kind = kind, selection = selection)
+            val phoneInput = watchInput.copy(mode = RunMode.PHONE, phonePosition = PhonePosition.ARMBAND)
+            val watchSnapshot = prepareSuccessfully(watchInput)
+            assertApplied(watchSnapshot, challenge = kind == RunKind.CHALLENGE)
+            assertEquals(DomainResult.Success(watchSnapshot), phoneRepository.prepareStart(phoneInput))
+            val after = rows()
+            assertEquals(after, rows(phoneAccount))
+            assertPreserved(before, "user_profiles", "runs", "weekly_run_guides", "weekly_run_guide_runs")
+            assertNull(account.db.runDao().getAggregate(watchInput.runId.toString()))
+            assertNull(phoneAccount.db.runDao().getAggregate(phoneInput.runId.toString()))
+            assertEquals(1, account.outbox().size)
+            assertTrue(account.outbox().none { it.kind == OutboxKind.RUN })
+            assertEquals(watchSnapshot, prepareSuccessfully(watchInput))
+            assertEquals(DomainResult.Success(watchSnapshot), phoneRepository.prepareStart(phoneInput))
+            assertEquals(after, rows())
+            assertEquals(after, rows(phoneAccount))
+        } finally {
+            phoneAccount.close()
+        }
+    }
+
+    private suspend fun seed(target: TestAccount = account) {
+        sample = SampleRunGenerator.generate(SampleScenario.STAGE_SECOND_RUN_CHALLENGE_PASS, 69, clock, target.userId)
+        val reassessment = SampleRunGenerator.generate(SampleScenario.STAGE_LATE_OLD_LADDER_PASS, 169, clock, target.userId)
         val measurement = reassessment.measurements.single { it.type == MeasurementType.REASSESSMENT }
         val measuredRun = reassessment.runs.single { it.id == measurement.runId }
         reserved =
@@ -362,15 +416,15 @@ class WatchOnlyPrepareStartTest {
         assertNotEquals(reserved.recommendedFirstGoal, reserved.selectedFirstGoal)
         assertNotEquals(sample.stageState!!.maintenanceGoal, reserved.selectedFirstGoal)
         assertEquals(2, sample.weeklyRunGuides.single().completedRuns)
-        account.db.withTransaction {
-            account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
-            account.db.stageDao().upsertMeasurements((sample.measurements + measurement).map { it.toEntity() })
-            account.db.stageDao().upsertReservations((sample.ladderReservations + reserved).map { it.toEntity() })
-            (sample.runs + measuredRun).forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
-            sample.stageLadders.forEach { account.db.stageLadderDao().insert(it.toEntity()) }
-            sample.weeklyRunGuides.forEach { account.db.weeklyRunGuideDao().merge(it.toEntity()) }
-            account.db.stageDao().upsertStage(sample.stageState!!.toEntity())
-            account.db.stageRuleCursorDao().upsert(StageRuleCursorEntity(owner, clock.now(), week, clock.zoneId()))
+        target.db.withTransaction {
+            target.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
+            target.db.stageDao().upsertMeasurements((sample.measurements + measurement).map { it.toEntity() })
+            target.db.stageDao().upsertReservations((sample.ladderReservations + reserved).map { it.toEntity() })
+            (sample.runs + measuredRun).forEach { target.db.runDao().upsertAggregate(it.toAggregate()) }
+            sample.stageLadders.forEach { target.db.stageLadderDao().insert(it.toEntity()) }
+            sample.weeklyRunGuides.forEach { target.db.weeklyRunGuideDao().merge(it.toEntity()) }
+            target.db.stageDao().upsertStage(sample.stageState!!.toEntity())
+            target.db.stageRuleCursorDao().upsert(StageRuleCursorEntity(target.userId.toString(), clock.now(), week, clock.zoneId()))
         }
     }
 
@@ -476,7 +530,7 @@ class WatchOnlyPrepareStartTest {
     }
 
     // 모든 열을 비교해 Failure 뒤 일부 저장값만 바뀌는 문제도 잡는다.
-    private fun rows(): Map<String, List<List<String?>>> =
+    private fun rows(target: TestAccount = account): Map<String, List<List<String?>>> =
         listOf(
             "user_profiles",
             "goal_change_reservations",
@@ -491,7 +545,7 @@ class WatchOnlyPrepareStartTest {
             "runs",
             "outbox",
         ).associateWith { table ->
-            account.db.openHelper.readableDatabase.query("SELECT * FROM $table ORDER BY rowid").use { cursor ->
+            target.db.openHelper.readableDatabase.query("SELECT * FROM $table ORDER BY rowid").use { cursor ->
                 buildList {
                     while (cursor.moveToNext()) {
                         add((0 until cursor.columnCount).map { if (cursor.isNull(it)) null else cursor.getString(it) })
