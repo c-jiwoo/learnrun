@@ -58,7 +58,13 @@ object RecordFrameSource {
         val end = tracking.endedAt ?: tracking.routePoints.maxOfOrNull { it.at } ?: return emptyList()
         val seconds = Duration.between(start, end).toMillis() / SECOND_MS
         val excluded = ExclusionTimeline(run)
-        val route = RouteTimeline(tracking.routePoints.sortedBy { it.seq })
+        val reasons = (1..seconds).map { excluded.reasonAt(start.plusMillis(it * SECOND_MS)) }
+        // k초까지의 이동 시간. 신호 끊김은 006처럼 이동으로 센다.
+        val movingAt = LongArray(seconds.toInt() + 1)
+        reasons.forEachIndexed { i, reason ->
+            movingAt[i + 1] = movingAt[i] + if (reason == null || reason == Exclusion.SIGNAL_LOST) SECOND_MS else 0
+        }
+        val route = RouteTimeline(tracking.routePoints.sortedBy { it.seq }) { at -> movingAtInstant(start, at, movingAt) }
         val cadence = tracking.cadenceSamples.groupBy { secondOf(start, it.at) }
         val heartRate =
             tracking.heartRateSamples
@@ -66,17 +72,16 @@ object RecordFrameSource {
                 .filter { it.trusted && it.source == HeartRateSource.WATCH_LIVE }
                 .groupBy { secondOf(start, it.at) }
         val gapWindow = LiveGapWindow()
-        var movingMs = 0L
         var previousDistance = 0.0
         return (1..seconds).map { k ->
             val at = start.plusMillis(k * SECOND_MS)
-            val reason = excluded.reasonAt(at)
-            if (reason == null || reason == Exclusion.SIGNAL_LOST) movingMs += SECOND_MS
-            val distance = route.distanceAt(at)
+            val reason = reasons[(k - 1).toInt()]
+            val movingMs = movingAt[k.toInt()]
+            val distance = route.distanceAt(movingMs)
             val delta = distance - previousDistance
             previousDistance = distance
             val pace = if (reason == null && delta > 0) SECOND_MS / delta else null
-            val altitude = route.altitudeAt(at)
+            val altitude = route.altitudeAt(movingMs)
             val liveGap =
                 if (reason == null && altitude != null) {
                     gapWindow.add(GapPoint(distance, altitude, movingMs))
@@ -116,6 +121,19 @@ object RecordFrameSource {
         val dLon = Math.toRadians(to.longitude - from.longitude)
         val h = sin(dLat / 2).pow(2) + cos(lat1) * cos(lat2) * sin(dLon / 2).pow(2)
         return 2 * EARTH_RADIUS_METERS * asin(sqrt(h))
+    }
+
+    // 경로 점 시각의 이동 시간. 그 초가 이동이면 초 안의 몫을 더한다.
+    private fun movingAtInstant(
+        start: Instant,
+        at: Instant,
+        movingAt: LongArray,
+    ): Long {
+        val ms = Duration.between(start, at).toMillis().coerceIn(0, (movingAt.size - 1) * SECOND_MS)
+        val k = (ms / SECOND_MS).toInt()
+        if (k >= movingAt.lastIndex) return movingAt.last()
+        val secondMoving = movingAt[k + 1] - movingAt[k]
+        return movingAt[k] + (ms - k * SECOND_MS) * secondMoving / SECOND_MS
     }
 
     // 시각 at이 속한 초 번호. (k-1초, k초]가 k번째 초다.
@@ -170,33 +188,35 @@ object RecordFrameSource {
         }
     }
 
+    /** 경로 점을 이동 시간 축에 놓고 보간한다. 멈춘 동안은 이동 시간이 늘지 않아 거리도 늘지 않는다(009 RouteTimeline과 같은 기준). */
     private class RouteTimeline(
         private val points: List<RoutePoint>,
+        movingOf: (Instant) -> Long,
     ) {
+        private val moving = LongArray(points.size) { movingOf(points[it].at) }
         private val cumulative: DoubleArray =
             DoubleArray(points.size).also { acc ->
                 for (i in 1 until points.size) acc[i] = acc[i - 1] + distanceMeters(points[i - 1], points[i])
             }
 
-        fun distanceAt(at: Instant): Double = interpolate(at, cumulative::get) ?: 0.0
-
-        fun altitudeAt(at: Instant): Double? = interpolate(at) { index -> points[index].altitudeMeters ?: return null }
-
-        // at 뒤에 오는 첫 경로 점. at은 늘 커지는 순서로 부르므로 앞으로만 옮긴다.
+        // movingMs 뒤에 오는 첫 경로 점. 이동 시간은 늘 커지는 순서로 부르므로 앞으로만 옮긴다.
         private var next = 0
 
+        fun distanceAt(movingMs: Long): Double = interpolate(movingMs, cumulative::get) ?: 0.0
+
+        fun altitudeAt(movingMs: Long): Double? = interpolate(movingMs) { index -> points[index].altitudeMeters ?: return null }
+
         private inline fun interpolate(
-            at: Instant,
+            movingMs: Long,
             value: (Int) -> Double,
         ): Double? {
             if (points.isEmpty()) return null
-            if (!at.isAfter(points.first().at)) return value(0)
-            if (!at.isBefore(points.last().at)) return value(points.lastIndex)
-            while (!points[next].at.isAfter(at)) next += 1
+            if (movingMs <= moving.first()) return value(0)
+            if (movingMs >= moving.last()) return value(points.lastIndex)
+            while (moving[next] <= movingMs) next += 1
             val prev = next - 1
-            val span = Duration.between(points[prev].at, points[next].at).toMillis()
-            if (span <= 0) return value(next)
-            val ratio = Duration.between(points[prev].at, at).toMillis().toDouble() / span
+            val span = moving[next] - moving[prev]
+            val ratio = (movingMs - moving[prev]).toDouble() / span
             return value(prev) + (value(next) - value(prev)) * ratio
         }
     }

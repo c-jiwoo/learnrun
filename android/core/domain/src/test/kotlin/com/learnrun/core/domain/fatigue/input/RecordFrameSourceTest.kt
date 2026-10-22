@@ -179,4 +179,19 @@ class RecordFrameSourceTest {
         assertEquals(List(6) { FrameState.STOPPED_EXCLUDED }, states.subList(18, 24))
         assertTrue(states.drop(24).all { it == FrameState.RUNNING })
     }
+
+    @Test
+    fun `일시정지 동안 경로 점이 없어도 다시 달린 초의 거리를 온전히 센다`() {
+        val run =
+            FatigueScenarios
+                .build("PAUSE_DISTANCE") {
+                    phase(minutes = 3.0, paceSecPerKm = 360.0)
+                    gap(atMinutes = 1.0, seconds = 30, kind = FatigueGapKind.MANUAL_PAUSE)
+                }.run
+        val frames = RecordFrameSource.frames(run)
+        val resumed = frames.first { it.state == FrameState.RUNNING && it.movingMs > 60_000L }
+
+        assertEquals(5 * 1_000.0 / 360.0, resumed.routeDeltaMeters, 0.01)
+        assertEquals(run.tracking.distanceMeters, frames.sumOf { it.routeDeltaMeters }, 0.5)
+    }
 }
