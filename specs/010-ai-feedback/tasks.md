@@ -71,7 +71,7 @@ Epic: S15P31E104-208
 ### Implementation for User Story 1
 
 - [x] T024 [US1] `FeedbackInputAssembler` 구현: research R3 산출 규칙(`stageRunOrdinal`, 케이던스 앞·뒤 1/3, 완주 1km GAP 구간, 시각 offset 변환, 워치 모드에서만 심박 값). 001 계약 1.1.0의 `Report.improvement`(종류·근거 숫자), `Tracking.fatigueEvaluation`(디커플링·과강도 누적), `Tracking.intervalSummary`(인터벌 run만), `CheckIn.painAreas`를 읽고, 선택 필드가 null이면 대응 입력도 null(근거는 빈 객체)로 둔다 (server/src/main/java/com/learnrun/feedback/input/FeedbackInputAssembler.java)
-- [ ] T025 [P] [US1] 프롬프트 템플릿 `feedback-v1`(코치 이름·해요체·1~2문장·각 60자·입력 숫자만·원인/질환 금지·고칠 점/추천 방향, JSON `{sentences, nextAction}` 응답 요구) 작성 (server/src/main/resources/feedback/prompts/feedback-v1/)
+- [x] T025 [P] [US1] 프롬프트 템플릿 `feedback-v1`(코치 이름·해요체·1~2문장·각 60자·입력 숫자만·원인/질환 금지·고칠 점/추천 방향, JSON `{sentences, nextAction}` 응답 요구) 작성 (server/src/main/resources/feedback/prompts/feedback-v1/)
 - [ ] T026 [US1] `PromptTemplateRegistry` 구현: 활성 `promptVersion`으로 `RenderedPrompt` 렌더링, 요청 행에 `promptVersion`·`inputItemsVersion`·`validatorVersion`·`coachRulesVersion` 기록 (server/src/main/java/com/learnrun/feedback/prompt/PromptTemplateRegistry.java)
 - [ ] T027 [P] [US1] 행동 충돌표 `action-lexicon-v1.json` 작성: 문장 표현 충돌표(추천 MAINTENANCE·NONE·CHALLENGE, 고칠 점 FATIGUE·FAST·SLOW·VARIATION)와 research R6의 `nextActionConflicts`(추천 MAINTENANCE·NONE→`CHALLENGE`, 추천 CHALLENGE→`REST`·`MAINTENANCE`, 추천 null→`CHALLENGE`, 고칠 점 SLOW→`SLOW_DOWN`)를 따로 둔다. enum 철자는 009 plan과 맞춤 (server/src/main/resources/feedback/action-lexicon-v1.json)
 - [ ] T028 [US1] `FeedbackOutputValidator` 파이프라인과 형식(`FORMAT`, `nextAction` enum 확인)·개수(`EMPTY`, 앞 2개만 사용)·숫자 일치(`NUMBER_MISMATCH`, 허용 숫자 집합)·행동 일치(`ACTION_MISMATCH`, 표현 표와 `nextAction` 표 둘 다) 검사 구현 (server/src/main/java/com/learnrun/feedback/validation/)
