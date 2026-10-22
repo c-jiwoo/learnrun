@@ -31,7 +31,8 @@ import kotlin.math.roundToInt
 
 /**
  * 결과 화면 상태(contracts/screen-slots.md `ResultUiState`). 기록이 Room에서 바뀌면 다시 만들고, 바뀌지 않은 블록은 Compose가 건너뛴다.
- * 비교 대상 축하(011)는 [Ready.celebration]으로, 오늘의 한 장(US5)·체감 강도(US2)는 화면의 자리 composable로 받는다(`ResultScreenSlots`).
+ * 비교 대상 축하(011)는 [Ready.celebration]으로, 오늘의 한 장(US5)은 화면의 자리 composable로 받는다(`ResultScreenSlots`).
+ * 체감 강도(US2)는 [Ready.perceivedExertion]·[Ready.asksPerceivedExertion]으로 그린다. 측정 기록은 [Assessment]라 묻지 않는다.
  */
 sealed interface ResultUiState {
     /** 첫 Room 방출 전. */
@@ -40,7 +41,7 @@ sealed interface ResultUiState {
     /** run이 없다. "버리기"로 지웠거나 다른 계정 기록이다. */
     data object Missing : ResultUiState
 
-    /** 측정 기록. 003 결과 흐름(유효·무효, 체감 강도, 사다리 선택)으로 넘긴다(FR-008·FR-037). */
+    /** 측정 기록. 003 결과 흐름(유효·무효, 체감 강도, 사다리 선택)으로 넘긴다(FR-008·FR-037). 무효 측정에는 체감 강도를 묻지 않는다. */
     data class Assessment(
         val runId: String,
     ) : ResultUiState
@@ -54,7 +55,10 @@ sealed interface ResultUiState {
         val slots: Map<ResultSlot, SlotModel?>,
         val improvement: ImprovementLine,
         val recommendation: RecommendationKind?,
+        // 저장된 체감 강도 1~5. 고르지 않았으면 null.
         val perceivedExertion: Int?,
+        // 체감 강도를 묻는지. 종료 처리가 report를 쓴 뒤에만 묻는다(체감 강도는 report 영역에 저장한다).
+        val asksPerceivedExertion: Boolean = false,
         // 종료 처리(FinalizeRunResultUseCase) 진행 상태. 재열람은 처음부터 DONE이다.
         val finalize: FinalizeStatus = FinalizeStatus.DONE,
         // 이번에 보일 비교 대상 축하(011 이정표). 없으면 축하 블록을 그리지 않는다.
@@ -203,6 +207,7 @@ object ResultUiStateFactory {
             improvement = improvement(record, fatigue),
             recommendation = record.report?.recommendation?.kind,
             perceivedExertion = record.report?.perceivedExertion,
+            asksPerceivedExertion = record.report != null,
             finalize = finalize,
         )
     }
