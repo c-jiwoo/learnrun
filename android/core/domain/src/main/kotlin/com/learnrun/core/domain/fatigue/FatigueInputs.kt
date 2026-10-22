@@ -58,6 +58,7 @@ data class MinuteMetric(
     // 이동 시간 축 창 경계.
     val startMovingMs: Long,
     val endMovingMs: Long,
+    val startedAt: Instant,
     val endedAt: Instant,
     val paceSecPerKm: Double?,
     // GAP이 없는 창이면 null.
