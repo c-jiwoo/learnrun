@@ -218,7 +218,7 @@ Epic: S15P31E104-180
 
 **Purpose**: 성능 검증, 문구 검사, 다른 spec과 실제 연동, 검증 결과 기록. EC2가 있어야 하는 DEM 실서버 확인은 Phase 9로 뺐다.
 
-- [ ] T076 [P] 결과 화면 문구 전체(판정 줄·구간 페이스 고르기·고칠 점·추천·카드·"측정 안 됨"·"판정 중"·짧은 기록 "저장할까요?"·"판정 없이 보관")를 001 `CoachPhraseRuleChecker`로 검사하는 테스트 작성 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ReportPhraseRuleTest.kt`)
+- [x] T076 [P] 결과 화면 문구 전체(판정 줄·구간 페이스 고르기·고칠 점·추천·카드·"측정 안 됨"·"판정 중"·짧은 기록 "저장할까요?"·"판정 없이 보관")를 001 `CoachPhraseRuleChecker`로 검사하는 테스트 작성 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ReportPhraseRuleTest.kt`)
 - [ ] T077 [P] Macrobenchmark `finishToResult`(종료 → 판정 줄·경로·요약·고칠 점 3초 이내, DEM 1.4초 지연 fake, 중앙값·P90)와 `dragCursor`(2시간 기록 커서 드래그 프레임 드롭 0) 작성 (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`)
 - [ ] T078 SC-001 "워치만" 경로 Macrobenchmark `watchOnlyToResult` 추가: 013 수신 완료 fake → 결과 알림(`NOTIFICATION`) 진입 → 판정 줄·경로·요약·고칠 점 3초 이내(DEM 1.4초 지연, 중앙값·P90) (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`)
 - [ ] T079 008 실제 `FatigueFinalizer`·`FatigueSectionMapper`, 007 `IntervalSectionModel`, 010 `FeedbackRepository.observe`, 012 `XpBadge`를 fake 대신 연결하는 통합 테스트 작성. 종료 처리에서 `FatigueFinalizer.finish`가 GAP 확정 뒤 한 번 불리는지 포함 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ReportSlotsIntegrationTest.kt`)
