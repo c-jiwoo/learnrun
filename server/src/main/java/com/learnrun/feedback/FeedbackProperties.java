@@ -60,8 +60,10 @@ public record FeedbackProperties(
 
   /**
    * @param script 수동 검증용 응답 script(YAML 목록) 경로. 비우면 기본 OK 응답.
+   * @param recordPrompts 받은 prompt를 메모리에 남길지. 입력 요약이 들어 있으므로 테스트에서만 켠다.
    */
-  public record Fake(@DefaultValue("") String script) {}
+  public record Fake(
+      @DefaultValue("") String script, @DefaultValue("false") boolean recordPrompts) {}
 
   /**
    * GMS 연결 값. 모델·endpoint·인증·rate limit은 확인 필요(research R10)라 비어 있는 것이 기본이다. apiKey는 환경 변수로만 받고 로그에

@@ -8,8 +8,8 @@
 | --- | --- |
 | `observe(runId: Id): Flow<FeedbackView>` | Room `feedback_results`와 로컬 동의·run 동기화 상태를 합쳐 내보낸다. 행이 없으면 `FeedbackView.Waiting`. |
 | `request(runId: Id): DomainResult<Unit>` | 001 계약의 이름을 유지한다. run report가 서버에 반영됐는데 상태를 받지 못했을 때만 `POST /me/runs/{runId}/feedback`(멱등)을 부른다. 화면 재열람에서 부르지 않는다. |
-| `startResultPolling(runId: Id, scope)` | 009 결과 화면이 보이는 동안만 1초 polling. 종료 조건은 [research.md](../research.md) R9. 결과는 Room에 쓰고 화면은 `observe`로 받는다. |
-| `markResultOpened(runId: Id, at: Instant)` | 동의 상태 run의 AI 자리가 결과 화면에 처음 들어왔을 때 한 번(SC-001 시작점). `ConsentOff`·`NOT_APPLICABLE`이면 부르지 않는다. outbox에 반응 mutation 추가. |
+| `startResultPolling(runId: Id, until: Instant, scope): Job` | 009 결과 화면이 보이는 동안만 1초 polling. `until`은 `resultOpenedAt + 8초`이고 종료 조건은 [research.md](../research.md) R9. 결과는 Room에 쓰고 화면은 `observe`로 받는다. 화면을 나가면 돌려받은 `Job`을 취소한다. |
+| `markResultOpened(runId: Id, at: Instant): Instant` | 동의 상태 run의 AI 자리가 결과 화면에 들어왔을 때 부른다. 처음 한 번만 저장하고 저장된(처음) 시각을 돌려준다. 이 시각이 SC-001과 결과 화면 8초 표시 한도의 시작점이다. `ConsentOff`·`NOT_APPLICABLE`이면 부르지 않는다. outbox에 반응 mutation 추가. |
 | `markShownOnResult(runId: Id, at: Instant)` | 결과 화면에서 문장이 처음 보였을 때 한 번. outbox에 반응 mutation 추가. |
 | `markHelpful(runId: Id, at: Instant): DomainResult<Unit>` | "도움이 됐어요". 이미 눌렀으면 아무것도 하지 않는다. |
 | `syncChanges(): DomainResult<Unit>` | `GET /me/feedback?cursor` 증분 조회. 001 `SyncCoordinator`가 run 동기화 뒤에 부른다. |
@@ -19,7 +19,7 @@
 ```text
 sealed FeedbackView
     Waiting                                   // 행 없음, PENDING, REQUESTING, run 미반영
-    Ready(sentences, displayOnResult, generatedAt, helpful: Boolean)
+    Ready(sentences, displayOnResult, generatedAt, helpful: Boolean, shownOnResultAt: Instant?)
     ConsentOff                                // NO_CONSENT, 또는 snapshot aiConsentId=null, 또는 로컬 동의가 GRANTED 아님
     Empty(reason: FAILED | TIMED_OUT | REJECTED | PAUSED | HIDDEN | NOT_APPLICABLE)
 ```

@@ -51,6 +51,8 @@ learnrun:
     fake:
       # 수동 검증용 응답 script(YAML 목록) 경로. 비우면 기본 OK 응답.
       script: ""
+      # 받은 prompt(입력 요약 포함)를 메모리에 남길지. 테스트에서만 켠다.
+      record-prompts: false
     # 모델·endpoint·인증·rate limit·보관 정책은 확인 필요(research R10). credential은 환경 변수로만 받는다.
     gms:
       base-url: ${LEARNRUN_FEEDBACK_GMS_BASE_URL:}
