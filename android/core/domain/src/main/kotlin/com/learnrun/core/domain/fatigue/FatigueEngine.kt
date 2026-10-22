@@ -181,6 +181,7 @@ class FatigueEngine(
             return
         }
         lane.windows += window
+        trim(lane)
         lane.lastJudgedEnd = window.endedAt
         judge(kind, lane, window, ready, opened, ended)
     }

@@ -65,6 +65,19 @@ cd jenkins && docker compose up -d --build
 - Webhook: `https://k15e104.p.ssafy.io/jenkins/project/learnrun`, Secret token은 `jenkins.env`의 `GITLAB_WEBHOOK_SECRET`, Push events(`dev`)·Merge request events를 켠다.
 - 프로젝트 설정의 "Pipelines must succeed"를 켠다. 상태 이름은 `jenkins/build`다.
 
+## Jenkins 설정 바꾸기
+
+- `jenkins/casc/casc.yaml`(job·trigger·credential): 서버에서 `git pull` 뒤 재시작 없이 반영한다. 돌고 있는 빌드는 끊기지 않는다.
+
+```bash
+P=$(grep ^JENKINS_ADMIN_PASSWORD= jenkins/jenkins.env | cut -d= -f2-)
+C=$(curl -s -u admin:$P -c /tmp/jc http://100.117.255.125:8081/jenkins/crumbIssuer/api/json | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["crumbRequestField"]+":"+d["crumb"])')
+curl -s -u admin:$P -b /tmp/jc -H "$C" -X POST http://100.117.255.125:8081/jenkins/configuration-as-code/reload
+```
+
+- `jenkins/plugins.txt`·`jenkins/Dockerfile`·`jenkins/compose.yaml`: 이미지를 다시 만들어야 한다. 먼저 `/jenkins/quietDown`(POST)으로 새 빌드 시작을 멈추고, 돌던 빌드가 끝나면 `cd jenkins && docker compose up -d --build`. 대기열은 재시작 뒤에도 남는다.
+- `Jenkinsfile`은 항상 dev의 것을 쓴다. 머지 전에 시험하려면 Jenkins 빌드 화면의 Replay로 고친 내용을 한 번 돌려 본다.
+
 ## 배포와 되돌리기
 
 `dev`에 머지되고 `server/`(또는 `shared/`)가 바뀌었으면 Jenkins가 `learnrun-server:<commit>` 이미지를 만들고 `dev-server/deploy.sh`로 올린다. 새 이미지는 먼저 후보 컨테이너(127.0.0.1:18080)로 띄워 health(`GET /api/v1/consent-documents`)를 보고, 2분 안에 안 뜨면 후보만 지우고 지금 서버는 그대로 둔다. 통과했을 때만 `current`로 바꾸고, 교체 뒤에 실패하면 `previous`로 되돌린다. 손으로 특정 버전으로 돌릴 때도 같은 스크립트를 쓴다.

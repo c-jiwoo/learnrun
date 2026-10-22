@@ -165,7 +165,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 필드: `id:Id`, `userId:Id`, `measurementId:Id`, `axis:StageAxis`, `goal:Goal?`, `recommendedFirstGoal:Goal`, `reason:String`, `recommendedPace:PaceRange`, `choice:DEFAULT/EASIER/KEEP?`, `selectedFirstGoal:Goal?`, `selectedAt:Instant?`, `boundary:INITIAL_SELECTION/NEXT_STAGE_RUN`, `status:AWAITING_SELECTION/RESERVED/APPLIED/CANCELLED/KEPT`, `appliedLadderId:Id?`, `startStageNumber:Int?`, `appliedAt:Instant?`, `appliedWeek:LocalDate?`.
 
-첫 측정은 선택 확정 때 초기 stage를 만들고 APPLIED. 재측정은 `AWAITING_SELECTION → RESERVED → APPLIED`이며 다음 스테이지 달리기 출발 트랜잭션에서 적용한다. KEEP은 재측정만 가능하며 `AWAITING_SELECTION → KEPT`. 대기·예약은 CANCELLED 가능. 선택 이후 selectedAt·selectedFirstGoal 필수(KEEP은 현재 목표 복사). 적용 후 사다리·단계·시각·주 필수. RESERVED 상태에서는 기존 stage를 덮어쓰지 않는다. 축·목표 변경 예약은 이 엔티티로 표현하지 않는다.
+첫 측정은 선택 확정 때 초기 stage를 만들고 APPLIED. 재측정은 `AWAITING_SELECTION → RESERVED → APPLIED`이며 다음 스테이지 달리기 출발 트랜잭션에서 적용한다. KEEP은 재측정만 가능하며 `AWAITING_SELECTION → KEPT`. 대기·예약은 CANCELLED 가능. 선택 이후 selectedAt·selectedFirstGoal 필수(KEEP은 현재 목표 복사). `recommendedFirstGoal.axis`와 `selectedFirstGoal.axis`는 `axis`와 같아야 한다. 단 KEEP은 현재 stage 목표를 그대로 복사해 축이 다를 수 있으므로 `selectedFirstGoal` 축은 비교하지 않는다(KEPT 예약은 적용되지 않는다). 적용 후 사다리·단계·시각·주 필수. RESERVED 상태에서는 기존 stage를 덮어쓰지 않는다. 축·목표 변경 예약은 이 엔티티로 표현하지 않는다.
 
 ## 11. 사다리 교체 이력 — LadderReplacementHistory
 
