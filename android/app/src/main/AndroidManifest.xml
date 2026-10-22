@@ -34,6 +34,28 @@
             </intent-filter>
         </activity>
 
+        <!-- Health Connect 사용 목적 안내(013 T050). 선언이 없으면 Health Connect가 권한 요청을 띄우지 않는다. -->
+        <!-- Android 13 이하: Health Connect 앱이 이 action으로 연다. -->
+        <activity
+            android:name=".health.HealthPermissionRationaleActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+
+        <!-- Android 14 이상: 시스템 권한 화면이 VIEW_PERMISSION_USAGE로 같은 화면을 연다. -->
+        <activity-alias
+            android:name=".health.ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".health.HealthPermissionRationaleActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- WorkManager는 LearnRunApplication의 HiltWorkerFactory 설정으로 늦게 초기화한다. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
