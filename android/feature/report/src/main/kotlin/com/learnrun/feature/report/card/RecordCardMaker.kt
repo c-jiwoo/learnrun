@@ -33,6 +33,9 @@ interface CardImageStore {
         image: CardImage,
     ): DomainResult<String>
 
+    /** [write]가 돌려준 경로의 파일이 지금 있는지. */
+    suspend fun exists(path: String): Boolean
+
     /** 없는 파일이면 아무것도 하지 않는다. */
     suspend fun delete(path: String)
 
@@ -73,8 +76,8 @@ class RecordCardMaker
         }
 
         /**
-         * 사진 카드가 없으면 자동 카드를 저장한다(FR-032). 자동 카드가 이미 같은 내용이면 다시 만들지 않고,
-         * report가 늦게 와서 값이 바뀌었으면 바꾼다. 만들지 않았으면 null이다. 기록이 지워졌으면 만들지 않는다.
+         * 사진 카드가 없으면 자동 카드를 저장한다(FR-032). 자동 카드가 이미 같은 내용이고 이미지 파일도 있으면 다시 만들지 않고,
+         * report가 늦게 와서 값이 바뀌었거나 이미지 파일이 없어졌으면 바꾼다. 만들지 않았으면 null이다. 기록이 지워졌으면 만들지 않는다.
          */
         suspend fun saveAutoIfNoPhoto(
             runId: RunId,
@@ -87,10 +90,24 @@ class RecordCardMaker
             val run = runs.observe(runId).first() ?: return DomainResult.Success(null)
             val content = CardContentBuilder.build(run, comparisonText = null)
             when (val auto = cards.get(runId, CardKind.AUTO)) {
-                is DomainResult.Failure -> return auto
-                is DomainResult.Success -> if (auto.value?.content == content) return DomainResult.Success(null)
+                is DomainResult.Failure -> {
+                    return auto
+                }
+
+                is DomainResult.Success -> {
+                    // 이미지 파일이 없어졌으면(OS 정리·오류) 내용이 같아도 새 이미지로 바꾼다.
+                    val existing = auto.value
+                    if (existing?.content == content && images.exists(existing.imagePath)) return DomainResult.Success(null)
+                }
             }
             return save(run, CardKind.AUTO, content, image)
+        }
+
+        /** 그 기록의 카드 이미지 경로. run을 지우기 전에 읽어 두었다가 지운 뒤 [deleteImages]로 지운다(행은 CASCADE로 지워진다). */
+        suspend fun imagePaths(runId: RunId): List<String> = cards.observe(runId).first().map { it.imagePath }
+
+        suspend fun deleteImages(paths: List<String>) {
+            paths.forEach { images.delete(it) }
         }
 
         /** 공유 시트를 연 시각을 남긴다. */

@@ -122,6 +122,7 @@ class RecordCardScreenTest {
                             vm.share(it)
                         },
                         onBack = vm::closeEditor,
+                        onShareFailed = vm::onShareFailed,
                     )
                 } else {
                     // 결과 화면처럼 스크롤 안에 둔다.
@@ -208,6 +209,21 @@ class RecordCardScreenTest {
                 .single()
                 .content.comparisonText,
         )
+    }
+
+    // MR !121 리뷰: 미리보기를 이미지로 바꾸지 못하면 조용히 무시하지 않고 공유 실패 안내를 보인다.
+    @Test
+    fun `카드 이미지를 만들지 못하면 공유 실패를 알리고 카드를 저장하지 않는다`() {
+        host(viewModel(), pickAnswer = "content://media/picker/0/photo/1")
+
+        composeRule.onNodeWithTag(RecordCardTestTags.PICK).performScrollTo().performClick()
+        // 그리기 전이라 GraphicsLayer가 비어 있어 이미지로 바꾸지 못한다.
+        composeRule.onNodeWithTag(RecordCardTestTags.SHARE).performScrollTo().performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("카드를 공유하지 못했어요. 다시 눌러 주세요.").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(cards.cards.value.isEmpty())
     }
 
     @Test

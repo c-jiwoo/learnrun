@@ -63,6 +63,8 @@ class FakeCardImages : CardImageStore {
         return DomainResult.Success(path)
     }
 
+    override suspend fun exists(path: String): Boolean = path in files
+
     override suspend fun delete(path: String) {
         files.remove(path)
         deleted += path

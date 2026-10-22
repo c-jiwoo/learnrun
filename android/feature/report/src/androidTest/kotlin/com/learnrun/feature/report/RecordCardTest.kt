@@ -28,6 +28,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.feature.report.card.BitmapCardImage
 import com.learnrun.feature.report.card.CardImage
+import com.learnrun.feature.report.card.CardMessage
 import com.learnrun.feature.report.card.CardPhotoDecoder
 import com.learnrun.feature.report.card.RecordCardScreen
 import com.learnrun.feature.report.card.RecordCardSection
@@ -80,6 +81,7 @@ class RecordCardTest {
                             shared += it
                         },
                         onBack = { state = RecordCardUiState() },
+                        onShareFailed = { state = state.copy(message = CardMessage.SHARE_FAILED) },
                     )
                 } else {
                     // 결과 화면처럼 스크롤 안에 둔다.

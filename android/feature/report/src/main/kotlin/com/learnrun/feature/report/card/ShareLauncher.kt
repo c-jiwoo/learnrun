@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.FileProvider
 import com.learnrun.feature.report.R
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ class RecordCardFileProvider : FileProvider()
  * 기록 카드 공유(T074, research 10절). 보관용 `files/cards/{id}.png`를 `cacheDir/cards/`로 복사해 [RecordCardFileProvider]
  * URI로 `ACTION_SEND` + `Intent.createChooser`를 연다. 보관 디렉터리는 FileProvider로 내보내지 않는다.
  * `sharedAt` 갱신은 공유 시트를 연 뒤 [RecordCardViewModel.onShareOpened]가 한다.
+ * 복사본은 다음 공유 직전과 앱 시작 정리 때 지운다.
  */
 object ShareLauncher {
     const val MIME_TYPE = "image/png"
@@ -61,12 +63,21 @@ object ShareLauncher {
         }
     }
 
-    private fun copyForShare(
+    /** 공유용 복사본을 모두 지운다. 공유 직전과 앱 시작 정리([FileCardImageStore.clearShareCopies]) 때 부른다. */
+    fun clearShareCopies(context: Context) {
+        File(context.cacheDir, SHARE_DIRECTORY).listFiles()?.forEach { it.delete() }
+    }
+
+    /** 보관 파일을 `cacheDir/cards/`로 복사한다. 보관 파일이 없거나 복사하지 못하면 null이다. */
+    @VisibleForTesting
+    internal fun copyForShare(
         context: Context,
         imagePath: String,
     ): File? {
         val source = File(context.filesDir, imagePath)
         if (!source.isFile) return null
+        // 공유할 때마다 새 카드 id라 이전 복사본이 쌓이지 않게 먼저 비운다. 사진이 들어간 파일이 캐시에 오래 남지 않는다.
+        clearShareCopies(context)
         val target = File(File(context.cacheDir, SHARE_DIRECTORY), source.name)
         return try {
             source.copyTo(target, overwrite = true)

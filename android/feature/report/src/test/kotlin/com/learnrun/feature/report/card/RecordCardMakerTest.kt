@@ -105,6 +105,19 @@ class RecordCardMakerTest {
         }
 
     @Test
+    fun `자동 카드 이미지 파일이 없어졌으면 같은 내용이어도 새 이미지로 바꾼다`() =
+        runTest {
+            val first = (maker.saveAutoIfNoPhoto(ResultFixtures.RUN_ID, fakeImage("a")) as DomainResult.Success).value!!
+            images.files.remove(first.imagePath)
+
+            val again = (maker.saveAutoIfNoPhoto(ResultFixtures.RUN_ID, fakeImage("b")) as DomainResult.Success).value
+
+            assertEquals(expectedContent, again?.content)
+            assertEquals(listOf(again), cards.cards.value)
+            assertEquals("b", images.files.getValue(again!!.imagePath).decodeToString())
+        }
+
+    @Test
     fun `report가 늦게 와서 내용이 바뀌면 자동 카드를 바꾼다`() =
         runTest {
             runs.value = record(report = null)

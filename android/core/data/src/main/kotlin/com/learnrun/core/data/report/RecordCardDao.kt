@@ -32,6 +32,10 @@ interface RecordCardDao {
         sharedAt: Instant,
     ): Int
 
+    /** 이 계정의 카드 이미지 경로 전체. 앱 시작 정리([RecordCardImageStartup])가 남길 파일을 고른다. */
+    @Query("SELECT image_path FROM record_cards")
+    suspend fun imagePaths(): List<String>
+
     @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId)")
     suspend fun runExists(runId: String): Boolean
 }

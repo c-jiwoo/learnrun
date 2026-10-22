@@ -118,6 +118,59 @@ class CardImageTest {
             assertTrue(stored.readBytes().contentEquals(copy.readBytes()))
         }
 
+    // MR !121 리뷰: 공유할 때마다 새 카드 id로 복사본이 쌓이지 않게 이전 복사본을 지운다.
+    @Test
+    fun `공유 복사본을 만들기 전에 이전 복사본을 지운다`() =
+        runBlocking {
+            val shareDir = File(context.cacheDir, "cards").apply { mkdirs() }
+            val old = File(shareDir, "old.png").apply { writeBytes(byteArrayOf(1)) }
+            File(context.filesDir, "cards/$cardId.png").apply {
+                parentFile?.mkdirs()
+                writeBytes(byteArrayOf(2))
+            }
+
+            // FileProvider는 경로 설정을 프로세스 안에서 캐시해 Robolectric 테스트마다 바뀌는 cacheDir를 못 찾으므로 복사만 본다.
+            requireNotNull(ShareLauncher.copyForShare(context, "cards/$cardId.png"))
+
+            assertFalse(old.exists())
+            assertEquals(listOf("$cardId.png"), shareDir.list()!!.toList())
+        }
+
+    // MR !121 리뷰: 앱 시작 정리. record_cards에 없는 보관 이미지와 공유용 복사본을 지운다.
+    @Test
+    fun `보관 이미지 중 카드 행에 없는 오래된 파일만 지운다`() =
+        runBlocking {
+            val store = FileCardImageStore(context)
+            val dir = File(context.filesDir, "cards").apply { mkdirs() }
+            val kept = File(dir, "kept.png").apply { writeBytes(byteArrayOf(1)) }
+            val orphan = File(dir, "orphan.png").apply { writeBytes(byteArrayOf(2)) }
+            val writing = File(dir, "writing.png").apply { writeBytes(byteArrayOf(3)) }
+            val hourAgo = System.currentTimeMillis() - 60 * 60 * 1000
+            kept.setLastModified(hourAgo)
+            orphan.setLastModified(hourAgo)
+
+            store.deleteUnreferenced(setOf("cards/kept.png"))
+
+            assertTrue(kept.isFile)
+            assertFalse(orphan.exists())
+            // 저장 중(이미지를 쓰고 행을 넣기 전)일 수 있는 최근 파일은 남긴다.
+            assertTrue(writing.isFile)
+            assertTrue(store.exists("cards/kept.png"))
+            assertFalse(store.exists("cards/orphan.png"))
+        }
+
+    @Test
+    fun `공유용 복사본을 비운다`() =
+        runBlocking {
+            val shareDir = File(context.cacheDir, "cards").apply { mkdirs() }
+            File(shareDir, "a.png").writeBytes(byteArrayOf(1))
+            File(shareDir, "b.png").writeBytes(byteArrayOf(2))
+
+            FileCardImageStore(context).clearShareCopies()
+
+            assertTrue(shareDir.list().isNullOrEmpty())
+        }
+
     @Test
     fun `보관 파일이 없으면 공유하지 않는다`() =
         runBlocking {

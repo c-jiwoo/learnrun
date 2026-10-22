@@ -41,6 +41,7 @@ import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.feature.report.R
 import com.learnrun.feature.report.sections.SectionBody
 import com.learnrun.feature.report.sections.SectionTitle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -85,6 +86,7 @@ fun RecordCardSection(
 
 /**
  * 사진 카드 화면(T073). 사진 위에 값을 얹은 미리보기, "비교 문구 넣기", 공유. 공유를 누르면 미리보기를 기록해 [onShare]로 넘긴다.
+ * 미리보기를 이미지로 바꾸지 못하면 [onShareFailed]를 부른다.
  * 뒤로 가기는 [onBack]으로 결과 화면에 돌아간다.
  */
 @Composable
@@ -94,6 +96,7 @@ fun RecordCardScreen(
     onToggleComparison: () -> Unit,
     onShare: (CardImage) -> Unit,
     onBack: () -> Unit,
+    onShareFailed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = LearnRunTheme.spacing
@@ -129,7 +132,13 @@ fun RecordCardScreen(
         state.message?.let { CardMessageText(it) }
         LearnRunPrimaryButton(
             text = stringResource(R.string.report_card_share),
-            onClick = { scope.launch { runCatching { layer.toCardImage() }.onSuccess(onShare) } },
+            onClick = {
+                scope.launch {
+                    runCatching { layer.toCardImage() }
+                        .onSuccess(onShare)
+                        .onFailure { if (it !is CancellationException) onShareFailed() }
+                }
+            },
             enabled = content != null && photo != null && !state.sharing,
             modifier = Modifier.fillMaxWidth().testTag(RecordCardTestTags.SHARE),
         )

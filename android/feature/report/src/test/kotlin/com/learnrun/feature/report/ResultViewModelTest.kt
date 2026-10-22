@@ -637,6 +637,60 @@ class ResultViewModelTest {
             assertTrue(cards.cards.value.isEmpty())
         }
 
+    // MR !121 리뷰: 떠날 때 자동 카드 저장이 실패하면 같은 기록의 결과 화면에 다시 들어와 그린 뒤 떠날 때 다시 만든다.
+    @Test
+    fun `자동 카드 저장이 실패하면 결과 화면에 다시 들어왔다 떠날 때 다시 만든다`() =
+        runTest(dispatcher) {
+            cards.saveFailure = DomainError.Unavailable()
+            viewModel(background = this).onAutoCardRendered(fakeImage("first"))
+            store.clear()
+            advanceUntilIdle()
+            assertTrue(cards.cards.value.isEmpty())
+            assertTrue(cardImages.files.isEmpty())
+
+            cards.saveFailure = null
+            val owner = ViewModelStore()
+            viewModel(background = this, owner = owner).onAutoCardRendered(fakeImage("again"))
+            owner.clear()
+            advanceUntilIdle()
+
+            val card = cards.cards.value.single()
+            assertEquals(CardKind.AUTO, card.kind)
+            assertEquals("again", cardImages.files.getValue(card.imagePath).decodeToString())
+        }
+
+    // MR !121 리뷰: "버리기"로 run이 지워지면 카드 행은 CASCADE로 지워지지만 이미지 파일은 남는다. 그 run의 카드 이미지도 지운다.
+    @Test
+    fun `버리기로 기록을 지우면 그 기록의 카드 이미지도 지운다`() =
+        runTest(dispatcher) {
+            runs.value = shortRun
+            holds.held.value = true
+            val photo = (cardMaker.savePhoto(ResultFixtures.RUN_ID, null, fakeImage("photo")) as DomainResult.Success).value
+            val vm = viewModel(background = this)
+
+            vm.discard()
+            advanceUntilIdle()
+
+            assertEquals(listOf(ResultFixtures.RUN_ID), holds.discarded)
+            assertTrue(cardImages.files.isEmpty())
+            assertTrue(photo.imagePath in cardImages.deleted)
+        }
+
+    @Test
+    fun `버리기를 해도 기록이 남으면 카드 이미지를 지우지 않는다`() =
+        runTest(dispatcher) {
+            runs.value = shortRun
+            holds.held.value = true
+            holds.discardOutcome = DiscardOutcome.KEPT
+            val photo = (cardMaker.savePhoto(ResultFixtures.RUN_ID, null, fakeImage("photo")) as DomainResult.Success).value
+            val vm = viewModel(background = this)
+
+            vm.discard()
+            advanceUntilIdle()
+
+            assertEquals(setOf(photo.imagePath), cardImages.files.keys)
+        }
+
     // T059: 고칠 점·추천 블록. 체감 강도를 고르면 추천을 다시 계산하고, "알겠어요"는 userChoice만, 화면 이탈 때 확정한다.
 
     private val strongChallenge =

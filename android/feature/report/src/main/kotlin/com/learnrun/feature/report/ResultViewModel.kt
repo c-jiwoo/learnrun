@@ -256,10 +256,15 @@ class ResultViewModel
             unansweredHold = false
             viewModelScope.launch {
                 val held = holds.isHeld(id).getOrNull() == true
+                // 지우고 나면 카드 행이 없어 이미지 경로를 알 수 없으니 먼저 읽어 둔다.
+                val cardPaths = if (held) cardMaker.imagePaths(id) else emptyList()
                 val outcome = if (held) holds.discard(id) else DomainResult.Success(DiscardOutcome.KEPT)
                 when (outcome.getOrNull()) {
                     DiscardOutcome.DISCARDED -> {
                         discarded = true
+                        autoCardImage = null
+                        // 카드 행은 run과 같이 CASCADE로 지워졌다. 사진이 들어간 이미지 파일도 앱 범위에서 바로 지운다.
+                        backgroundScope.launch { cardMaker.deleteImages(cardPaths) }
                         eventChannel.send(ResultEvent.Close)
                     }
 
@@ -315,9 +320,15 @@ class ResultViewModel
                 backgroundScope.launch { holds.release(id) }
             }
             // 사진 카드가 없으면 자동 카드를 앨범에 넣는다(FR-032). 실패해도 결과 화면 흐름에는 영향이 없다.
+            // 저장을 맡기면 이 ViewModel은 Bitmap을 바로 놓는다. 실패하면 로그만 남기고, 같은 기록의 결과 화면에 다시 들어와
+            // 미리보기를 그린 뒤 떠날 때 AUTO 카드가 없으면(또는 이미지 파일이 없으면) 다시 만든다.
             val image = autoCardImage
+            autoCardImage = null
             if (id != null && image != null && !discarded) {
-                backgroundScope.launch { cardMaker.saveAutoIfNoPhoto(id, image) }
+                backgroundScope.launch {
+                    val saved = cardMaker.saveAutoIfNoPhoto(id, image)
+                    if (saved is DomainResult.Failure) Log.w(TAG, "auto card save failed: ${saved.error}")
+                }
             }
             super.onCleared()
         }

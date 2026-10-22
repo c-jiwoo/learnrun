@@ -8,7 +8,7 @@ import java.time.Instant
 
 /**
  * 기록 카드 저장소(data-model 3절). 구현은 `core/data/report`의 Room `record_cards`이고 서버로 보내지 않는다.
- * run 행이 지워지면 같이 지워진다. 이미지 파일은 부르는 쪽이 지운다.
+ * run 행이 지워지면 같이 지워진다. 이미지 파일은 부르는 쪽이 지우고, 남은 파일은 앱 시작 정리(`CardImageSweeper`)가 지운다.
  */
 interface RecordCardRepository {
     /** 그 기록의 카드. `PHOTO`, `AUTO` 순서로 최대 2개다. */

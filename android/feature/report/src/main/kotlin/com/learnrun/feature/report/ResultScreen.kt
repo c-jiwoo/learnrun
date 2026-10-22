@@ -130,6 +130,7 @@ fun ResultRoute(
             onToggleComparison = recordCard::toggleComparison,
             onShare = recordCard::share,
             onBack = recordCard::closeEditor,
+            onShareFailed = recordCard::onShareFailed,
             modifier = modifier,
         )
         return
