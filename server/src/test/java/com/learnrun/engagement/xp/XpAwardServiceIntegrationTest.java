@@ -1,0 +1,157 @@
+package com.learnrun.engagement.xp;
+
+import static com.learnrun.run.RunSamples.batch;
+import static com.learnrun.run.RunSamples.item;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.learnrun.run.JudgementStatus;
+import com.learnrun.run.RunSamples;
+import com.learnrun.stage.FoundationSamples;
+import com.learnrun.stage.RunKind;
+import com.learnrun.support.EmbeddedPostgresIntegrationTest;
+import com.learnrun.support.OpenApiContractValidator;
+import com.learnrun.support.TestAccount;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import lombok.SneakyThrows;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
+/**
+ * T015: 서버가 run·측정 반영 뒤 xp_awards를 runId당 한 번 만들고(FR-004), 기록 삭제·사다리 교체 뒤에도 남기는지(FR-003)를 실제
+ * PostgreSQL 16(embedded)에서 본다. 조회 응답은 012 contracts/openapi.yaml과 대조한다.
+ */
+class XpAwardServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
+  private static final String RUNS = "/api/v1/me/runs:sync";
+  private static final String FOUNDATION = "/api/v1/me/foundation:sync";
+  private static final String XP_AWARDS = "/api/v1/me/xp-awards";
+  private final OpenApiContractValidator engagementContract =
+      OpenApiContractValidator.forSpec("012-streak-xp-notifications");
+
+  @Test
+  @DisplayName("완료한 기록 유지 run은 10 XP 한 행이고 같은 run을 세 번 보내도 한 행이다")
+  void maintenanceOncePerRun() {
+    TestAccount account = createAccount();
+    UUID runId = UUID.randomUUID();
+    List<ObjectNode> items = finishedRun(runId, RunKind.MAINTENANCE, JudgementStatus.PASSED, false);
+
+    for (int i = 0; i < 3; i++) syncAll(account, items);
+
+    assertEquals(List.of(Map.of("run_id", runId, "amount", 10)), awards(account));
+  }
+
+  @Test
+  @DisplayName("승급을 반영한 도전 통과는 완료 10과 보너스 10을 한 행에 담는다")
+  void challengePassWithBonus() {
+    TestAccount account = createAccount();
+    UUID runId = UUID.randomUUID();
+    syncAll(account, finishedRun(runId, RunKind.CHALLENGE, JudgementStatus.PASSED, true));
+
+    assertEquals(20, awards(account).get(0).get("amount"));
+    String lines =
+        jdbc.queryForObject("SELECT lines::text FROM xp_awards WHERE run_id = ?", String.class, runId);
+    assertEquals(
+        "[{\"reason\": \"CHALLENGE_COMPLETE\", \"amount\": 10}, {\"reason\": \"CHALLENGE_PASS_BONUS\", \"amount\": 10}]",
+        lines);
+  }
+
+  @Test
+  @DisplayName("판정 전이거나 미완료면 만들지 않는다")
+  void pendingOrIncompleteHasNoAward() {
+    TestAccount account = createAccount();
+    UUID pending = UUID.randomUUID();
+    syncAll(
+        account,
+        List.of(
+            item(objectMapper, pending, "start", RunSamples.start()),
+            item(objectMapper, pending, "tracking", RunSamples.tracking())));
+    UUID incomplete = UUID.randomUUID();
+    syncAll(
+        account,
+        List.of(
+            item(objectMapper, incomplete, "start", RunSamples.start()),
+            item(
+                objectMapper,
+                incomplete,
+                "tracking",
+                RunSamples.tracking(RunSamples.ENDED_AT, false)),
+            item(
+                objectMapper,
+                incomplete,
+                "judgement",
+                RunSamples.judgement(JudgementStatus.FAILED))));
+
+    assertEquals(List.of(), awards(account));
+  }
+
+  @Test
+  @DisplayName("측정 결과는 foundation sync에서 10 XP를 만든다")
+  void measurementAwardsOnFoundationSync() {
+    TestAccount account = createAccount();
+    UUID runId = insertRun(account.userId());
+
+    MvcResult result =
+        post(
+            account,
+            FOUNDATION,
+            FoundationSamples.mutation(0)
+                .withMeasurements(List.of(FoundationSamples.measurement(runId))));
+
+    assertEquals(200, result.getResponse().getStatus());
+    assertEquals(List.of(Map.of("run_id", runId, "amount", 10)), awards(account));
+  }
+
+  @Test
+  @DisplayName("run을 지워도 XP 행은 남고 조회는 runId당 한 행을 계약대로 돌려준다")
+  void awardSurvivesRunDeletion() {
+    TestAccount account = createAccount();
+    UUID runId = UUID.randomUUID();
+    syncAll(account, finishedRun(runId, RunKind.MAINTENANCE, JudgementStatus.PASSED, false));
+
+    jdbc.update("DELETE FROM runs WHERE id = ?", runId);
+
+    JsonNode page = listAwards(account, null);
+    assertEquals(1, page.get("items").size());
+    assertEquals(runId.toString(), page.get("items").get(0).get("runId").asText());
+    assertEquals(10, page.get("items").get(0).get("amount").asInt());
+    assertEquals(false, page.get("hasMore").asBoolean());
+    assertEquals(0, listAwards(account, page.get("nextCursor").asText()).get("items").size());
+  }
+
+  private List<ObjectNode> finishedRun(
+      UUID runId, RunKind kind, JudgementStatus status, boolean promotion) {
+    return List.of(
+        item(objectMapper, runId, "start", RunSamples.start(kind)),
+        item(objectMapper, runId, "tracking", RunSamples.tracking()),
+        item(objectMapper, runId, "judgement", RunSamples.judgement(status, promotion)));
+  }
+
+  @SneakyThrows
+  private void syncAll(TestAccount account, List<ObjectNode> items) {
+    MvcResult result =
+        post(account, RUNS, batch(objectMapper, items.toArray(ObjectNode[]::new)), true);
+    assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+  }
+
+  private List<Map<String, Object>> awards(TestAccount account) {
+    return jdbc.queryForList(
+        "SELECT run_id, amount FROM xp_awards WHERE user_id = ? ORDER BY earned_at",
+        account.userId());
+  }
+
+  @SneakyThrows
+  private JsonNode listAwards(TestAccount account, String cursor) {
+    var request = MockMvcRequestBuilders.get(XP_AWARDS);
+    if (cursor != null) request.param("cursor", cursor);
+    request.header("Authorization", "Bearer " + account.accessToken());
+    MvcResult result = mockMvc.perform(request).andReturn();
+    engagementContract.assertValid(result);
+    assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+    return objectMapper.readTree(result.getResponse().getContentAsString());
+  }
+}
