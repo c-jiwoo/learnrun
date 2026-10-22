@@ -108,7 +108,7 @@ Epic: S15P31E104-208
 
 - [ ] T042 [US2] `FeedbackWorker`에 재시도·deadline 추가: 시도별 hard timeout 20초, 재시도 대상은 spec FR-015대로 timeout·네트워크·5xx·429뿐(4xx·검사 탈락 제외), `nextAttemptAt`, lease 만료 복구, 최종 `TIMED_OUT`/`FAILED`와 `failureReason`, `latencyMs`로 보조 지표 `displayOnResult` 결정 (server/src/main/java/com/learnrun/feedback/application/FeedbackWorker.java)
 - [ ] T043 [US2] 길이(NFC·code point 60자)·언어(한글 비율 0.6)·코치 규칙(001 `CoachPhraseRuleChecker`, `shared/coach/coach-rules.json`)·통증 원인 lexicon 검사를 validator 파이프라인에 추가. 검사 탈락은 재시도하지 않는다 (server/src/main/java/com/learnrun/feedback/validation/)
-- [ ] T044 [US2] 로그 redaction 적용: worker·provider 로그는 `requestId`·attempt·outcome·latency·HTTP status만 남기고 입력·응답 본문은 `rawResponse` 컬럼에만 저장 (server/src/main/java/com/learnrun/feedback/application/FeedbackLogging.java)
+- [x] T044 [US2] 로그 redaction 적용: worker·provider 로그는 `requestId`·attempt·outcome·latency·HTTP status만 남기고 입력·응답 본문은 `rawResponse` 컬럼에만 저장 (server/src/main/java/com/learnrun/feedback/application/FeedbackLogging.java)
 - [ ] T045 [US2] 앱 자리 처리: `Empty` 상태와 진입 8초 경과는 오류 메시지 없이 자리 접힘, run 미반영 시 polling 대신 `SyncCoordinator` ack 대기 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt)
 
 **Checkpoint**: 외부 서비스가 느리거나 실패해도 결과 화면은 정상이다
