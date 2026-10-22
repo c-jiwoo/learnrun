@@ -6,6 +6,8 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.model.GpsStatus
@@ -16,6 +18,7 @@ import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.PreRunStartRequestFactory
 import com.learnrun.feature.prerun.usecase.PreRunStartSuccess
+import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +34,7 @@ import kotlinx.coroutines.launch
 /** 006은 단일 달리기 경로를 소유한다. 초안 정리 실패는 이미 성공한 시작을 취소하지 않는다. */
 data class OpenPreRunSession(
     val cleanupError: DomainError? = null,
+    val profileSaveError: DomainError? = null,
 )
 
 /**
@@ -46,6 +50,7 @@ class PreRunViewModel(
     gps: Flow<GpsStatus> = flowOf(GpsStatus.SEARCHING),
     private val requests: PreRunStartRequestFactory = PreRunStartRequestFactory(),
     private val onOpenRun: (OpenPreRunSession) -> Unit = {},
+    private val sendToWatch: SendToWatch? = null,
 ) : ViewModel() {
     private val selection = MutableStateFlow<RunSelection?>(null)
     private val initializing = MutableStateFlow(session != null)
@@ -55,6 +60,9 @@ class PreRunViewModel(
     private val mutableCheckInAdvance = MutableStateFlow(0L)
     val checkInAdvance = mutableCheckInAdvance.asStateFlow()
     private val starting = MutableStateFlow(false)
+    private val expanded = MutableStateFlow(false)
+    private val mutableWatchSent = MutableStateFlow(false)
+    val watchSent = mutableWatchSent.asStateFlow()
     private val refresh = MutableStateFlow(0L)
     private val profile = profiles.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -77,8 +85,9 @@ class PreRunViewModel(
                     selection.compareAndSet(invalid, null)
                     session?.let { viewModelScope.launch { record(it.clearInvalidSelection(invalid)) } }
                 }
-            }.combine(gps) { value, gpsStatus -> value.copy(gps = gpsStatus) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+            }.combine(gps) { value, gpsStatus ->
+                value.copy(gps = if (value.runModeSummary?.mode == RunMode.WATCH) GpsStatus.NOT_USED else gpsStatus)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     // 시작 가능 여부는 초안의 체크인 완료 시각처럼 화면 상태에 드러나지 않는 값도 본다. 초안을 입력으로 받아 바뀔 때마다 다시 계산한다.
     val state: StateFlow<PreRunState?> =
@@ -92,15 +101,43 @@ class PreRunViewModel(
             if (loading || value == null) {
                 null
             } else {
+                val watch = value.runModeSummary?.mode == RunMode.WATCH
                 val allowed =
-                    !busy && startRun != null && profile != null && draft != null &&
-                        requests.create(draft, value, profile) is DomainResult.Success
-                value.copy(error = error ?: value.error, primaryAction = PreRunPrimaryAction.Start(allowed))
+                    !busy && profile != null && draft != null &&
+                        if (watch) {
+                            sendToWatch != null && requests.createForWatch(draft, value, profile) is DomainResult.Success
+                        } else {
+                            startRun != null && requests.create(draft, value, profile) is DomainResult.Success
+                        }
+                value.copy(
+                    error = error ?: value.error,
+                    primaryAction = if (watch) PreRunPrimaryAction.SendToWatch(allowed) else PreRunPrimaryAction.Start(allowed),
+                )
             }
+        }.combine(expanded) { value, open ->
+            value?.copy(runModeSummary = value.runModeSummary?.let { it.copy(expanded = it.expanded || open) })
+        }.combine(mutableWatchSent) { value, sent ->
+            if (sent) value?.copy(primaryAction = PreRunPrimaryAction.SendToWatch(false)) else value
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    fun toggleRunMode() {
+        expanded.value = !expanded.value
+    }
+
+    fun onRunMode(mode: RunMode) {
+        if (state.value?.runModeOptions?.any { it.mode == mode && it.enabled } != true) return
+        expanded.value = true
+        command { runMode(mode) }
+    }
+
+    fun onPhonePosition(position: PhonePosition) {
+        if (state.value?.runModeSummary?.mode != RunMode.PHONE) return
+        expanded.value = true
+        command { phonePosition(position) }
+    }
+
     fun onSelectionChange(next: RunSelection) {
-        if (starting.value) return
+        if (starting.value || mutableWatchSent.value) return
         if (session == null) {
             selection.value = next
         } else {
@@ -121,7 +158,7 @@ class PreRunViewModel(
     }
 
     fun confirmCheckIn() {
-        if (starting.value || mutablePainNotice.value) return
+        if (starting.value || mutablePainNotice.value || mutableWatchSent.value) return
         session?.let {
             viewModelScope.launch {
                 when (val result = it.confirm()) {
@@ -149,6 +186,10 @@ class PreRunViewModel(
     }
 
     fun start() {
+        if (state.value?.primaryAction is PreRunPrimaryAction.SendToWatch) {
+            sendWatch()
+            return
+        }
         if (starting.value || (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled != true) return
         val drafts = session ?: return
         val consumer = startRun ?: return
@@ -170,7 +211,7 @@ class PreRunViewModel(
                     is DomainResult.Success -> {
                         leaving = true
                         commandError.value = result.value.draftCleanupError
-                        onOpenRun(OpenPreRunSession(result.value.draftCleanupError))
+                        onOpenRun(OpenPreRunSession(result.value.draftCleanupError, result.value.profileSaveError))
                     }
 
                     is DomainResult.Failure -> {
@@ -186,6 +227,41 @@ class PreRunViewModel(
                 }
             } finally {
                 if (!leaving) starting.value = false
+            }
+        }
+    }
+
+    private fun sendWatch() {
+        if (starting.value || (state.value?.primaryAction as? PreRunPrimaryAction.SendToWatch)?.enabled != true) return
+        val drafts = session ?: return
+        val sender = sendToWatch ?: return
+        starting.value = true
+        viewModelScope.launch {
+            try {
+                commandError.value = null
+                val result =
+                    drafts.useDraft { draft ->
+                        val current = preparedState.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "state")
+                        val owner = profile.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "profile")
+                        when (val request = requests.createForWatch(draft, current, owner)) {
+                            is DomainResult.Failure -> request
+                            is DomainResult.Success -> sender(draft.draftId, request.value)
+                        }
+                    }
+                when (result) {
+                    is DomainResult.Failure -> {
+                        commandError.value = result.error
+                        val code = (result.error as? DomainError.Validation)?.code
+                        if (code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY")) refresh.value += 1
+                    }
+
+                    is DomainResult.Success -> {
+                        mutableWatchSent.value = true
+                        commandError.value = result.value.profileSaveError ?: result.value.draftCleanupError
+                    }
+                }
+            } finally {
+                starting.value = false
             }
         }
     }
@@ -210,7 +286,7 @@ class PreRunViewModel(
     }
 
     private fun command(action: suspend PreRunDraftSession.() -> DomainResult<Unit>) {
-        if (starting.value) return
+        if (starting.value || mutableWatchSent.value) return
         session?.let { viewModelScope.launch { record(it.action()) } }
     }
 
