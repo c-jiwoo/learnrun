@@ -34,6 +34,7 @@ class MinuteMetricWindows(
     /** 프레임을 하나 넣는다. 이번에 끝난 창(dropped 창 제외)을 돌려준다. */
     fun add(frame: LiveRunFrame): List<MinuteMetric> {
         // 출발 직후 첫 프레임이면 이동 시간 0 지점을 시작점으로 둔다. 창 경계가 이동 시간 1분 단위에 맞는다.
+        // 첫 5초에 쉰 초가 있으면 이 시각이 실제 출발보다 늦지만, 그 프레임은 PAUSED라 시작점과의 사이를 009가 통째로 건너뛰므로 결과는 같다.
         if (pending.isEmpty() && frame.movingMs in 1..ORIGIN_MAX_MS) {
             pending +=
                 frame.copy(
