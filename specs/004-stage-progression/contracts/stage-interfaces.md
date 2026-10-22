@@ -36,9 +36,11 @@ Phase 5 구현 범위: `MAINTENANCE + Lower(n)`은 현재 사다리 첫 단계 �
 
 ### 주간 평가 입력과 저장 결과
 
-주 전환에는 저장된 주간 안내와 사용자 빈도가 필요하므로 `prepare(state, reservations, clock, weekly: WeeklyPreparationContext)` 오버로드를 제공한다. 기존 세 인자 호출도 유지한다. `WeeklyPreparationContext`에는 현재 프로필의 `weeklyFrequency`, 이번 주 `guide`, 마지막 평가 `cursor`를 넘긴다. `StageRuleCursor`는 `userId`, `lastEvaluatedAt`, `lastEvaluatedWeek`, `zoneId`를 가진 순수 값이다.
+주 전환과 사다리 교체에는 저장된 입력이 필요하므로 `prepare(state, reservations, clock, weekly: WeeklyPreparationContext)` 오버로드를 제공한다. 기존 세 인자 호출도 유지한다. `WeeklyPreparationContext`에는 현재 프로필의 `weeklyFrequency`, 이번 주 `guide`, 마지막 평가 `cursor`와 선택적인 `replacement: ReplacementPreparationContext?`를 넘긴다. 교체 입력에는 프로필·현재 사다리·목표 변경 예약·근거 달리기·측정과 `applyReassessment`가 들어간다. 조회는 false, 스테이지 출발 준비는 true다. `StageRuleCursor`는 `userId`, `lastEvaluatedAt`, `lastEvaluatedWeek`, `zoneId`를 가진 순수 값이다.
 
-`StartDecision.weeklyGuide`와 `StartDecision.cursor`는 새로 저장할 값이며 변경이 없으면 null이다. 저장소는 변경된 `stageState`와 함께 한 트랜잭션에서 저장한다. 이미 있는 guide의 빈도·배치·인정 기록을 유지하며, 같은 주·시간대에 상태가 일치하면 반복 저장하지 않는다. 목표 변경·재측정 예약 적용은 Phase 8에서 연결한다.
+`StartDecision.weeklyGuide`·`cursor`·`newLadder`·`effectiveProfile`은 저장할 변경분이며 변경이 없으면 null이다. `appliedGoalChanges`는 이번에 적용한 기존 만기 예약만 담는다. 저장소는 변경된 `stageState`·예약·교체 이력·outbox와 함께 한 트랜잭션에서 저장한다. `pendingReplacement`와 `reselectionRequired`는 조회용 값이다. `replacementFailure`가 있으면 교체·설정·주간 변경을 저장하지 않는다.
+
+같은 주에 이미 평가했어도 프로필 축·목표와 재측정 예약은 다시 확인한다. 기존 guide의 빈도·배치·축·인정 기록은 유지하며, 입력이 같으면 사다리·이력·outbox를 중복 생성하지 않는다. 새 주 guide는 적용된 프로필 빈도와 새 단계 축으로 만든다. 조회와 출발은 공용 `StagePreparation`을 사용하고, 출발은 교체 뒤 선택·snapshot 검증까지 성공해야 저장한다.
 
 ### 판정 입력과 저장 결과
 
@@ -80,6 +82,8 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | lowerStageSuggestion | Boolean | FR-014 제안을 이번 주에 아직 안 보였음. 홈에서 실제로 보여 주면 `MarkLowerStageSuggested(plan)` 호출 |
 
 `TodayRunPlanReader.observe(): Flow<TodayRunPlan>`은 feature 모듈이 읽는 core/domain port다. core/data의 `ObserveTodayRunPlan`이 이를 구현한다. feature 모듈은 core/data를 직접 참조하지 않는다.
+
+조회는 먼저 현재 프로필과 사다리를 맞춘 뒤 같은 트랜잭션에서 새 사다리의 목표·낮은 단계 선택 범위를 계산한다. 유효한 재측정 예약은 선택된 첫 목표·페이스와 `current + 1` 시작 번호로 미리 보여 주며, 조회만으로 APPLIED로 바꾸지 않는다. 재선택 안내는 003과 같이 저장 순서상 마지막 `NEXT_STAGE_RUN` 예약이 선택 후 CANCELLED인지로 판단한다. 목표를 이전 값으로 되돌려도 취소된 선택은 복구하지 않는다. 새 재제안(AWAITING_SELECTION)이나 새 선택·KEEP가 생기면 안내가 해제된다.
 
 `MarkLowerStageSuggested(plan: TodayRunPlan): DomainResult<Unit>`는 READY인 홈에서 안내를 실제로 표시한 뒤 호출한다. 계획 조회나 다른 화면 진입만으로 표시 이력을 남기지 않는다. 화면은 표시한 계획의 사다리·현재 단계·주를 넘긴다.
 

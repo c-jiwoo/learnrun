@@ -68,7 +68,7 @@
 
 ## 9. 목표 변경 사다리의 첫 목표(FR-008)
 
-- **Decision**: 근거 기록은 `judgementStatus = PASSED`인 가장 최근 CHALLENGE run(사다리 무관), 없으면 마지막으로 적용한 유효 측정의 run이다. 새 축 값은 이어 달리는 시간 = `movingMs`, 달리는 거리 = `distanceMeters`, 기록 줄이기 = 같은 목표 거리의 `TargetDistanceMeasurement.movingMs`가 있으면 그 값, 없으면 `averagePaceSecPerKm × 새 목표 거리`다. 목표 페이스 범위는 세 스테이지 축 모두 근거 기록의 평균 페이스 ±15초/km로 둔다. 평균 페이스가 없는 측정이면 `MeasurementResult.comfortablePaceSecPerKm`을 쓴다. 마지막으로 FR-010 범위로 자른다.
+- **Decision**: 근거 기록은 `judgementStatus = PASSED`인 가장 최근 CHALLENGE run(사다리 무관), 없으면 마지막으로 적용한 유효 측정의 run이다. 최근 순서는 판정 도착 시각이 아니라 `tracking.endedAt`(동률이면 id)로 정한다. 마지막 적용 측정은 `StageState.assessmentId`가 가리킨다. 해당 측정·run이 없거나 유효하지 않으면 더 오래된 적용 측정으로 대신하지 않고 근거 부족으로 처리한다. 새 축 값은 이어 달리는 시간 = `movingMs`, 달리는 거리 = `distanceMeters`, 기록 줄이기 = 같은 목표 거리의 `TargetDistanceMeasurement.movingMs`가 있으면 그 값, 없으면 `averagePaceSecPerKm × 새 목표 거리`다. 목표 페이스 범위는 세 스테이지 축 모두 근거 기록의 평균 페이스 ±15초/km로 둔다. 평균 페이스가 없는 측정이면 `MeasurementResult.comfortablePaceSecPerKm`을 쓴다. 마지막으로 FR-010 범위로 자른다.
 - **Rationale**: spec FR-008이 세 스테이지 축의 목표 페이스 범위를 정했다. 다른 축에도 새 페이스 근거가 필요하고 003과 같은 폭을 쓴다.
 
 ## 10. 초안 값과 기본값
