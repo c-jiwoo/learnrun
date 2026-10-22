@@ -44,6 +44,7 @@ android {
             // 지도 타일 요청으로 보이는 영역이 카카오로 가는 것을 001이 허용할지 정하기 전까지 release는 property 값과 상관없이 끈다(research 5절).
             // app의 benchmark 빌드도 matchingFallbacks로 이 release 변형을 쓴다.
             buildConfigField("boolean", "KAKAO_MAP_ENABLED", "false")
+            buildConfigField("String", "KAKAO_NATIVE_APP_KEY", "\"\"")
         }
     }
 
