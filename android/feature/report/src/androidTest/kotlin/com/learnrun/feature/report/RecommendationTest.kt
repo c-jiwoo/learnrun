@@ -29,7 +29,6 @@ import com.learnrun.core.domain.model.run.Recommendation
 import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
-import com.learnrun.core.domain.port.ReportResult
 import com.learnrun.core.domain.report.DiscardOutcome
 import com.learnrun.core.domain.report.FinalReportWriter
 import com.learnrun.core.domain.report.ReportDetail
@@ -46,6 +45,8 @@ import com.learnrun.core.domain.report.slot.FatigueSectionSource
 import com.learnrun.core.domain.report.slot.XpSource
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
+import com.learnrun.core.fixtures.fake.RunRepositoryPerceivedExertionWriter
+import com.learnrun.core.fixtures.fake.RunRepositoryReportUpdateWriter
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.core.fixtures.report.ReportStarts
@@ -159,6 +160,8 @@ class RecommendationTest {
                         finalizer = RunResultFinalizer(finalize, background),
                         celebration = MilestoneCelebration(NoMilestones),
                         clock = clock,
+                        updatePerceivedExertion = UpdatePerceivedExertionUseCase(RunRepositoryPerceivedExertionWriter(runs)),
+                        reportUpdates = RunRepositoryReportUpdateWriter(runs),
                     )
                 }
             }
@@ -167,13 +170,9 @@ class RecommendationTest {
 
     private fun stored(): RunRecord = requireNotNull(runs.records().single())
 
-    // US2(T050)가 체감 강도를 저장하는 것처럼 report 영역만 바꾸고, 저장 뒤 재계산을 부른다. 입력 UI는 US2 몫이다.
+    // 결과 화면처럼 체감 강도를 고른다. 저장한 바로 뒤 같은 잠금 안에서 추천을 다시 계산한다.
     private fun choosePerceivedExertion(value: Int) {
-        runBlocking {
-            val report = requireNotNull(stored().report)
-            runs.supplementReport(ResultFixtures.RUN_ID, ReportResult(report.copy(perceivedExertion = value)))
-        }
-        vm.onPerceivedExertionSaved()
+        composeRule.runOnUiThread { vm.selectPerceivedExertion(value) }
         composeRule.waitForIdle()
     }
 

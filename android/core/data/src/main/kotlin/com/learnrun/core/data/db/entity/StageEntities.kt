@@ -118,4 +118,5 @@ data class LadderReplacementHistoryEntity(
     @ColumnInfo(name = "new_start_stage_number") val newStartStageNumber: Int,
     @ColumnInfo(name = "new_axis") val newAxis: Axis,
     @Embedded(prefix = "new_goal_") val newGoal: GoalColumns,
+    @ColumnInfo(name = "profile_change_id") val profileChangeId: String? = null,
 )

@@ -36,6 +36,7 @@ import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.WeeklyPlanner
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.JudgementContext
 import com.learnrun.core.domain.stage.model.LadderBasis
@@ -138,6 +139,7 @@ class JudgementApplierTest {
                         basisMeasurementId = sample.stageState!!.assessmentId,
                     ),
                 clock = clock,
+                appliedProfileGoal = AppliedProfileGoal.from(checkNotNull(sample.profile.axis), sample.profile.goal),
             )
         assertEquals(expectedStage, ladder.maxStageNumber)
         val previousStep = calculator.stepAt(ladder, expectedStage - 1)!!

@@ -171,9 +171,9 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 
 저장: 양쪽 `ladder_replacement_history`. User 1:N, 삭제 전 append-only.
 
-필드: `id:Id`, `userId:Id`, `previousLadderId:Id`, `newLadderId:Id`, `reason:REASSESSMENT/GOAL_CHANGE`, `referenceRunId:Id?`, `goalChangeReservationId:Id?`, `selectedAt:Instant`, `appliedAt:Instant`, `appliedWeek:LocalDate`, `previousLastStageNumber:Int`, `newStartStageNumber:Int`, `newAxis:StageAxis`, `newGoal:Goal`.
+필드: `id:Id`, `userId:Id`, `previousLadderId:Id`, `newLadderId:Id`, `reason:REASSESSMENT/GOAL_CHANGE`, `referenceRunId:Id?`, `goalChangeReservationId:Id?`, `profileChangeId:Id? = null`, `selectedAt:Instant`, `appliedAt:Instant`, `appliedWeek:LocalDate`, `previousLastStageNumber:Int`, `newStartStageNumber:Int`, `newAxis:StageAxis`, `newGoal:Goal`.
 
-재측정이면 referenceRunId, 목표 변경이면 goalChangeReservationId가 필수다. newStartStageNumber = 적용 당시 previousLastStageNumber +1. 첫 사다리 생성은 교체 이력이 아니다. 이전 run·stage 이력·XP·연속 기록을 삭제하거나 새 사다리 값으로 재계산하지 않는다.
+재측정이면 referenceRunId가 필수다. 목표 변경은 기존 예약을 적용했다면 goalChangeReservationId, 즉시 저장된 프로필을 반영했다면 profileChangeId를 사용하며 둘 중 하나만 있어야 한다. 즉시 변경은 이 계정의 근거 referenceRunId도 저장한다. profileChangeId는 004가 이전 사다리와 적용한 프로필 목표로 만드는 결정적 식별자이며 새 목표 변경 예약을 뜻하지 않는다. newStartStageNumber = 적용 당시 previousLastStageNumber +1. 첫 사다리 생성은 교체 이력이 아니다. 이전 run·stage 이력·XP·연속 기록을 삭제하거나 새 사다리 값으로 재계산하지 않는다.
 
 ## 12. 체크인 — CheckIn
 

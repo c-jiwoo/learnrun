@@ -1,6 +1,7 @@
 package com.learnrun.stage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,10 +29,119 @@ class StageMigrationEmbeddedPostgresTest {
 
     var upgraded = EmbeddedPostgresSupport.flyway(upgrade).migrate();
 
-    assertEquals(List.of("22", "23"), upgraded.migrations.stream().map(it -> it.version).toList());
+    // 뒤 spec의 migration(010 V24 등)이 더해져도 V21 다음에 22·23이 순서대로 적용되는지만 본다.
+    assertEquals(
+        List.of("22", "23"), upgraded.migrations.stream().map(it -> it.version).limit(2).toList());
     assertEquals(owner, jdbc.queryForObject("SELECT id FROM users", UUID.class));
     assertStageTables(jdbc);
     assertEquals(0, EmbeddedPostgresSupport.flyway(upgrade).migrate().migrationsExecuted);
+  }
+
+  @Test
+  void upgradesV24AndPreservesLegacyBasisThenStoresDirectHistory() {
+    DataSource dataSource = EmbeddedPostgresSupport.newDatabase();
+    EmbeddedPostgresSupport.flyway(dataSource, "24").migrate();
+    JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+    Basis basis = insertBasis(jdbc);
+    UUID oldLadder = insertLadder(jdbc, basis, "GOAL_CHANGE", "DURATION", 9, 38);
+    UUID oldHistory = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO ladder_replacement_history (id, user_id, previous_ladder_id, new_ladder_id,
+            reason, reference_run_id, goal_change_reservation_id, selected_at, applied_at, applied_week,
+            previous_last_stage_number, new_start_stage_number, new_axis, new_goal, revision, updated_at)
+        SELECT ?, user_id, ?, id, 'GOAL_CHANGE', basis_run_id, goal_change_reservation_id,
+            created_at, applied_at, DATE '2026-10-19', 8, 9, axis, first_stage_goal, 0, updated_at
+        FROM stage_ladders WHERE id = ?
+        """,
+        oldHistory,
+        UUID.randomUUID(),
+        oldLadder);
+    String before =
+        jdbc.queryForObject(
+            "SELECT first_stage_goal::text FROM stage_ladders WHERE id = ?",
+            String.class,
+            oldLadder);
+
+    var result = EmbeddedPostgresSupport.flyway(dataSource).migrate();
+    assertEquals(List.of("25"), result.migrations.stream().map(it -> it.version).toList());
+    assertEquals(
+        before,
+        jdbc.queryForObject(
+            "SELECT first_stage_goal::text FROM stage_ladders WHERE id = ?",
+            String.class,
+            oldLadder));
+    assertNull(
+        jdbc.queryForObject(
+            "SELECT applied_profile_goal FROM stage_ladders WHERE id = ?",
+            String.class,
+            oldLadder));
+    assertNull(
+        jdbc.queryForObject(
+            "SELECT profile_change_id FROM stage_ladders WHERE id = ?", UUID.class, oldLadder));
+    var repository =
+        new FoundationRepository(
+            jdbc, new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules());
+    LadderHistory legacy = repository.load(basis.owner()).ladderHistory().get(oldHistory);
+    assertEquals(basis.goalChange(), legacy.goalChangeReservationId());
+    assertNull(legacy.profileChangeId());
+    LadderHistory direct =
+        legacy
+            .withId(UUID.randomUUID())
+            .withGoalChangeReservationId(null)
+            .withProfileChangeId(UUID.randomUUID());
+    repository.insertHistory(basis.owner(), direct, 1, direct.appliedAt());
+    assertEquals(direct, repository.load(basis.owner()).ladderHistory().get(direct.id()));
+    assertTrue(repository.references(basis.owner()).runKind(basis.run()) != null);
+    Basis other = insertBasis(jdbc);
+    assertNull(repository.references(other.owner()).runKind(basis.run()));
+    assertThrows(
+        DataAccessException.class,
+        () ->
+            repository.insertHistory(
+                other.owner(), direct.withId(UUID.randomUUID()), 1, direct.appliedAt()));
+    assertThrows(
+        DataAccessException.class,
+        () ->
+            repository.insertHistory(
+                basis.owner(),
+                direct.withId(UUID.randomUUID()).withGoalChangeReservationId(basis.goalChange()),
+                1,
+                direct.appliedAt()));
+    assertThrows(
+        DataAccessException.class,
+        () ->
+            repository.insertHistory(
+                basis.owner(),
+                direct.withId(UUID.randomUUID()).withReferenceRunId(null),
+                1,
+                direct.appliedAt()));
+    rejectsUpdate(
+        jdbc, "ladder_replacement_history", "profile_change_id = NULL", "id", direct.id());
+
+    jdbc.update(
+        "UPDATE stage_ladders SET goal_change_reservation_id = NULL, profile_change_id = ?,"
+            + " applied_profile_goal = ?::jsonb WHERE id = ?",
+        direct.profileChangeId(),
+        "{\"axis\":\"DURATION\",\"goal\":null,\"targetDistanceMeters\":null}",
+        oldLadder);
+    assertEquals(
+        direct.profileChangeId(),
+        jdbc.queryForObject(
+            "SELECT profile_change_id FROM stage_ladders WHERE id = ?", UUID.class, oldLadder));
+    for (String assignment :
+        List.of(
+            "goal_change_reservation_id = '" + basis.goalChange() + "'",
+            "profile_change_id = NULL",
+            "basis_run_id = NULL",
+            "applied_profile_goal = '{}'",
+            "applied_profile_goal = 'null'",
+            "applied_profile_goal ="
+                + " '{\"axis\":\"DISTANCE\",\"goal\":null,\"targetDistanceMeters\":null}'",
+            "applied_profile_goal ="
+                + " '{\"axis\":\"DURATION\",\"goal\":{\"axis\":\"DURATION\",\"durationMs\":0},\"targetDistanceMeters\":null}'")) {
+      rejectsUpdate(jdbc, "stage_ladders", assignment, "id", oldLadder);
+    }
   }
 
   @Test

@@ -24,6 +24,7 @@ data class LadderBasis(
     val goalChangeReservationId: Id? = null,
     val basisRunId: Id? = null,
     val basisMeasurementId: Id? = null,
+    val profileChangeId: Id? = null,
 ) {
     fun validate(source: LadderSource): DomainResult<LadderBasis> =
         validated {
@@ -32,10 +33,11 @@ data class LadderBasis(
                     required(ladderReservationId, "ladderReservationId")
                     required(basisMeasurementId, "basisMeasurementId")
                     absent(goalChangeReservationId, "goalChangeReservationId")
+                    absent(profileChangeId, "profileChangeId")
                 }
 
                 LadderSource.GOAL_CHANGE -> {
-                    required(goalChangeReservationId, "goalChangeReservationId")
+                    check((goalChangeReservationId == null) != (profileChangeId == null), "profileChangeId", ValidationCodes.MISMATCH)
                     required(basisRunId, "basisRunId")
                     absent(ladderReservationId, "ladderReservationId")
                 }
@@ -67,13 +69,19 @@ data class StageLadder(
     val appliedAt: Instant,
     val revision: Long,
     val updatedAt: Instant,
+    val profileChangeId: Id? = null,
+    val appliedProfileGoal: AppliedProfileGoal? = null,
 ) {
     val basis: LadderBasis
-        get() = LadderBasis(userId, ladderReservationId, goalChangeReservationId, basisRunId, basisMeasurementId)
+        get() = LadderBasis(userId, ladderReservationId, goalChangeReservationId, basisRunId, basisMeasurementId, profileChangeId)
 
     fun validate(): DomainResult<StageLadder> =
         validated {
             nested("basis", basis.validate(source))
+            appliedProfileGoal?.let {
+                nested("appliedProfileGoal", it.validate())
+                check(it.axis == axis, "appliedProfileGoal.axis", ValidationCodes.MISMATCH)
+            }
             atLeast(firstStageNumber, 1, "firstStageNumber")
             if (source == LadderSource.FIRST_ASSESSMENT) {
                 check(firstStageNumber == 1, "firstStageNumber", ValidationCodes.MISMATCH)

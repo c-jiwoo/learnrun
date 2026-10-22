@@ -128,14 +128,14 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 2
 
-- [ ] T048 [P] [US2] Compose UI 테스트 작성: "힘들어요" → 4 저장·강조, 다른 표정으로 변경, 고르지 않고 닫기 → null, 무효 측정은 블록 없음 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/PerceivedExertionTest.kt`)
-- [ ] T049 [P] [US2] 체감 강도 저장 use case 테스트 작성: `supplementReport`로 `perceivedExertion`만 바꾸고 확정 값(비율·통과·실측 기록·칼로리)은 그대로, 011 상세 진입에서도 같은 use case 사용 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCaseTest.kt`)
+- [x] T048 [P] [US2] Compose UI 테스트 작성: "힘들어요" → 4 저장·강조, 다른 표정으로 변경, 고르지 않고 닫기 → null, 무효 측정은 블록 없음 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/PerceivedExertionTest.kt`)
+- [x] T049 [P] [US2] 체감 강도 저장 use case 테스트 작성: `supplementReport`로 `perceivedExertion`만 바꾸고 확정 값(비율·통과·실측 기록·칼로리)은 그대로, 011 상세 진입에서도 같은 use case 사용 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCaseTest.kt`)
 
 ### Implementation for User Story 2
 
-- [ ] T050 [P] [US2] 체감 강도 저장 use case 구현. 011이 쓰도록 공개 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCase.kt`)
-- [ ] T051 [P] [US2] 토끼 표정 5단계(거뜬해요·괜찮아요·적당해요·힘들어요·한계예요) 선택 컴포넌트 구현 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/PerceivedExertionPicker.kt`)
-- [ ] T052 [US2] `ResultScreen`·`ResultViewModel`에 체감 강도 블록 연결, 선택할 때마다 저장 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
+- [x] T050 [P] [US2] 체감 강도 저장 use case 구현. 011이 쓰도록 공개 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCase.kt`)
+- [x] T051 [P] [US2] 토끼 표정 5단계(거뜬해요·괜찮아요·적당해요·힘들어요·한계예요) 선택 컴포넌트 구현 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/PerceivedExertionPicker.kt`)
+- [x] T052 [US2] `ResultScreen`·`ResultViewModel`에 체감 강도 블록 연결, 선택할 때마다 저장 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
 
 **Checkpoint**: 체감 강도가 기록에 남고 008(민감 기준)·011이 읽을 수 있다. 추천 재계산(US2-4)은 다음 phase에서 연결한다.
 

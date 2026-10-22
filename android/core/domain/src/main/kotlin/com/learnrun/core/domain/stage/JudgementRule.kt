@@ -24,14 +24,13 @@ class JudgementRule(
         val unchanged = StageDecision(run.judgement, stageState = null)
         if (run.endedAt == null || run.judgement.status != JudgementStatus.PENDING) return unchanged
         if (run.kind == RunKind.CHALLENGE && run.report == null) return unchanged
-        if (run.kind != RunKind.ASSESSMENT && run.tracking.completed == null &&
+        if (run.kind != RunKind.ASSESSMENT && run.tracking.completed == null && run.tracking.intervalSummary?.completed == null &&
             (run.kind == RunKind.INTERVAL || run.tracking.intervals != null || run.tracking.intervalSummary != null)
         ) {
-            // T063 전에는 옛 인터벌의 완료 여부를 알 수 없다. 확정하면 나중에 복원돼도 다시 처리하지 못한다.
+            // 두 완료값이 모두 없으면 미완료로 확정하지 않고 007 결과 복원을 기다린다.
             return unchanged
         }
 
-        // 인터벌의 옛 기록은 T063 전까지 일반 달리기 목표로 대신 완료 처리하지 않는다.
         val completed =
             run.kind != RunKind.ASSESSMENT &&
                 completion.isCompleted(
