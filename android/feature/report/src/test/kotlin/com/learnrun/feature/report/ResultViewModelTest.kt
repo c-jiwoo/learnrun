@@ -14,6 +14,7 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.port.ReportResult
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.TrackingSupplement
 import com.learnrun.core.domain.report.DiscardOutcome
@@ -101,6 +102,15 @@ class ResultViewModelTest {
                 id: RunId,
                 supplement: TrackingSupplement,
             ): DomainResult<Unit> = DomainResult.Success(Unit)
+
+            // 체감 강도 저장(T052). Room처럼 runs의 report를 바꾼다.
+            override suspend fun supplementReport(
+                id: RunId,
+                result: ReportResult,
+            ): DomainResult<Unit> {
+                runs.value = runs.value?.copy(report = result.report)
+                return DomainResult.Success(Unit)
+            }
         }
 
     // 종료 처리 fake 상태. writer는 Room처럼 runs에 report를 채운다.
@@ -185,6 +195,7 @@ class ResultViewModelTest {
                         backgroundScope = background,
                         finalizer = finalizers.getOrPut(background) { RunResultFinalizer(finalize, background) },
                         celebration = MilestoneCelebration(milestones),
+                        updatePerceivedExertion = UpdatePerceivedExertionUseCase(runRepository),
                     )
                 }
             }
@@ -515,6 +526,56 @@ class ResultViewModelTest {
             milestones.rows.value = listOf(milestone("namsan", 10_000.0, celebratedAt = Instant.EPOCH))
             store.clear()
             assertNull(viewModel().ready().celebration)
+        }
+
+    @Test
+    fun `체감 강도를 고를 때마다 기록에 저장하고 화면에 그 값을 보인다`() =
+        runTest(dispatcher) {
+            val vm = viewModel()
+            assertTrue(vm.ready().asksPerceivedExertion)
+            assertNull(vm.ready().perceivedExertion)
+
+            vm.selectPerceivedExertion(4)
+            assertEquals(4, runs.value?.report?.perceivedExertion)
+            assertEquals(4, vm.ready().perceivedExertion)
+
+            vm.selectPerceivedExertion(2)
+            assertEquals(2, runs.value?.report?.perceivedExertion)
+            assertEquals(2, vm.ready().perceivedExertion)
+            // 확정 값은 그대로다.
+            assertEquals(0.88, runs.value?.report?.inRangeTimeRatio)
+            assertEquals(true, runs.value?.report?.passed)
+        }
+
+    @Test
+    fun `체감 강도를 고르지 않고 화면을 떠나면 비어 있는 채로 남는다`() =
+        runTest(dispatcher) {
+            viewModel()
+            store.clear()
+
+            assertNotNull(runs.value?.report)
+            assertNull(runs.value?.report?.perceivedExertion)
+        }
+
+    @Test
+    fun `고른 직후 화면을 닫아도 저장은 끝까지 한다`() =
+        runTest(dispatcher) {
+            val vm = viewModel()
+            vm.selectPerceivedExertion(5)
+            store.clear()
+
+            assertEquals(5, runs.value?.report?.perceivedExertion)
+        }
+
+    @Test
+    fun `측정 기록은 체감 강도를 묻지 않고 골라도 저장하지 않는다`() =
+        runTest(dispatcher) {
+            runs.value = record(kind = RunKind.ASSESSMENT, report = report(ratio = null, passed = null))
+            val vm = viewModel()
+            assertTrue(vm.uiState.value is ResultUiState.Assessment)
+
+            vm.selectPerceivedExertion(3)
+            assertNull(runs.value?.report?.perceivedExertion)
         }
 
     private fun milestone(
