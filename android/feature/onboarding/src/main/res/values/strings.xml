@@ -4,6 +4,8 @@
     <string name="onboarding_next">다음</string>
     <string name="onboarding_choose_one">하나를 골라야 다음으로 넘어갈 수 있어요</string>
     <string name="onboarding_save_failed">저장하지 못했어요. 다시 눌러 주세요</string>
+    <!-- 온보딩 진행 막대. 지금 질문 / 전체 질문 -->
+    <string name="onboarding_progress">질문 %1$d / %2$d</string>
 
     <!-- US1 경험 (FR-001) -->
     <string name="onboarding_experience_title">달려 본 적 있어요?</string>
@@ -91,4 +93,6 @@
     <string name="settings_goal_error_goal_required">스테이지를 시작한 뒤에는 목표 값을 비울 수 없어요. 목표 값을 넣어 주세요</string>
     <string name="settings_goal_saved_reserved">%1$s부터 적용돼요</string>
     <string name="settings_goal_record_suggestion">예상 기록 %1$d:%2$02d 쓰기</string>
+    <string name="settings_goal_unit_minutes">분</string>
+    <string name="settings_goal_unit_km">km</string>
 </resources>

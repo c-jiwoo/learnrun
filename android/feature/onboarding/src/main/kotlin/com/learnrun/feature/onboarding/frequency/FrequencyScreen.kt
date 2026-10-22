@@ -3,14 +3,7 @@ package com.learnrun.feature.onboarding.frequency
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,15 +12,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
-import com.learnrun.core.designsystem.theme.LearnRunTextStyles
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunChoiceChip
+import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
+import com.learnrun.core.designsystem.component.LearnRunSquareKey
+import com.learnrun.core.designsystem.component.diorama.FirstRunHeading
+import com.learnrun.core.designsystem.component.diorama.FirstRunScene
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.OnboardingStep
-import com.learnrun.feature.onboarding.OnboardingDimens
+import com.learnrun.feature.onboarding.OnboardingFrame
+import com.learnrun.feature.onboarding.OnboardingNextButton
+import com.learnrun.feature.onboarding.OnboardingNotice
 import com.learnrun.feature.onboarding.R
+import com.learnrun.core.designsystem.R as DesignR
 
 object FrequencyTestTags {
     const val MINUS = "onboarding_frequency_minus"
@@ -59,45 +60,52 @@ fun FrequencyScreen(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(OnboardingDimens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(OnboardingDimens.sectionGap),
+    val spacing = LearnRunTheme.spacing
+    OnboardingFrame(
+        step = OnboardingStep.WEEKLY_FREQUENCY,
+        scene = FirstRunScene.FREQUENCY,
+        modifier = modifier,
+        bottomBar = { OnboardingNextButton(enabled = state.loaded && !state.saving, tag = FrequencyTestTags.NEXT, onClick = onNext) },
     ) {
-        Text(
-            text = stringResource(R.string.onboarding_frequency_title),
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        FirstRunHeading(
+            title = stringResource(R.string.onboarding_frequency_title),
+            message = stringResource(R.string.onboarding_frequency_description),
         )
-        Text(
-            text = stringResource(R.string.onboarding_frequency_description),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        FrequencyStepper(
-            count = state.count,
-            canDecrease = state.canDecrease,
-            canIncrease = state.canIncrease,
-            onDecrease = onDecrease,
-            onIncrease = onIncrease,
-            tags = FrequencyTestTags.stepper,
-        )
-        Text(
-            text = stringResource(R.string.onboarding_frequency_unit, state.count),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-        if (state.saveFailed) {
-            Text(
-                text = stringResource(R.string.onboarding_save_failed),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        LearnRunCard(Modifier.fillMaxWidth()) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
+                FrequencyStepper(
+                    count = state.count,
+                    canDecrease = state.canDecrease,
+                    canIncrease = state.canIncrease,
+                    onDecrease = onDecrease,
+                    onIncrease = onIncrease,
+                    tags = FrequencyTestTags.stepper,
+                )
+                // 고를 수 있는 범위 눈금. 숫자는 −/+로만 바꾸고 눈금은 보여 주기만 한다.
+                Row(
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
+                    OnboardingRules.WEEKLY_FREQUENCY.forEach { n ->
+                        LearnRunChoiceChip(
+                            text = n.toString(),
+                            selected = n == state.count,
+                            onClick = null,
+                            numeric = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.onboarding_frequency_unit, state.count),
+                    style = LearnRunTheme.typography.label,
+                    color = LearnRunTheme.colors.textSecondary,
+                )
+            }
         }
-        LearnRunPrimaryButton(
-            text = stringResource(R.string.onboarding_next),
-            onClick = onNext,
-            enabled = state.loaded && !state.saving,
-            modifier = Modifier.testTag(FrequencyTestTags.NEXT),
-        )
+        if (state.saveFailed) {
+            OnboardingNotice(stringResource(R.string.onboarding_save_failed))
+        }
     }
 }
 
@@ -118,35 +126,37 @@ internal fun FrequencyStepper(
     onIncrease: () -> Unit,
     tags: StepperTags,
 ) {
-    val decreaseLabel = stringResource(R.string.onboarding_frequency_decrease)
-    val increaseLabel = stringResource(R.string.onboarding_frequency_increase)
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(OnboardingDimens.sectionGap, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedButton(
+        LearnRunSquareKey(
+            icon = DesignR.drawable.ic_lucide_minus,
+            contentDescription = stringResource(R.string.onboarding_frequency_decrease),
             onClick = onDecrease,
             enabled = canDecrease,
-            modifier =
-                Modifier
-                    .size(OnboardingDimens.stepperButton)
-                    .semantics { contentDescription = decreaseLabel }
-                    .testTag(tags.minus),
-        ) { Text("−") }
+            modifier = Modifier.testTag(tags.minus),
+        )
         Text(
             text = count.toString(),
-            style = LearnRunTextStyles.metricLarge,
+            style = LearnRunTheme.typography.numberHero,
+            color = LearnRunTheme.colors.textPrimary,
             modifier = Modifier.testTag(tags.count),
         )
-        OutlinedButton(
+        LearnRunSquareKey(
+            icon = DesignR.drawable.ic_lucide_plus,
+            contentDescription = stringResource(R.string.onboarding_frequency_increase),
             onClick = onIncrease,
+            style = LearnRunKeycapStyle.PRIMARY,
             enabled = canIncrease,
-            modifier =
-                Modifier
-                    .size(OnboardingDimens.stepperButton)
-                    .semantics { contentDescription = increaseLabel }
-                    .testTag(tags.plus),
-        ) { Text("+") }
+            modifier = Modifier.testTag(tags.plus),
+        )
     }
+}
+
+@Preview(name = "주 3회", widthDp = 390, heightDp = 900)
+@Composable
+private fun FrequencyScreenPreview() {
+    LearnRunTheme { FrequencyScreen(FrequencyUiState(loaded = true, count = 3), onDecrease = {}, onIncrease = {}, onNext = {}) }
 }

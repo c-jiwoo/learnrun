@@ -21,6 +21,7 @@
     <string name="consent_message_version_changed">동의 문구가 바뀌었어요. 새 문구를 확인하고 다시 동의해 주세요.</string>
     <string name="consent_message_failed">지금은 처리하지 못했어요. 잠시 뒤 다시 해 주세요.</string>
     <string name="consent_message_dismiss">닫기</string>
+    <string name="consent_switch_label">%1$s 동의</string>
 
     <!-- 앱 실행 때 재동의(FR-015) -->
     <string name="reconsent_title">동의 문구가 바뀌었어요</string>
@@ -69,11 +70,15 @@
     <string name="signup_problem_deletion_pending">삭제를 요청한 계정이라 로그인할 수 없어요.</string>
     <string name="signup_problem_unknown">문제가 생겨 진행하지 못했어요. 다시 시도해 주세요.</string>
     <string name="signup_retry">다시 시도</string>
+    <!-- 가입 진행 막대. 지금 단계 / 전체 단계 -->
+    <string name="signup_progress">가입 %1$d / %2$d</string>
 
     <!-- 설정 계정 그룹 (FR-002·FR-004, T098) -->
     <string name="account_nickname_title">닉네임 변경</string>
     <string name="account_nickname_save">저장</string>
     <string name="account_nickname_saved">닉네임을 바꿨어요.</string>
+    <string name="account_nickname_help">2~12자로 정해요. 코치가 이 이름으로 불러요.</string>
+    <string name="account_nickname_count">%1$d/%2$d</string>
 
     <string name="account_logout_title">로그아웃</string>
     <string name="account_logout_message">로그아웃하면 이 기기 화면에서 내 기록이 보이지 않아요. 같은 계정으로 다시 로그인하면 그대로 볼 수 있어요.</string>
@@ -95,6 +100,7 @@
     <string name="account_delete_final_title">정말 삭제할까요?</string>
     <string name="account_delete_final_message">삭제를 요청하면 되돌릴 수 없어요.</string>
     <string name="account_delete_confirm">삭제</string>
+    <string name="account_delete_step">계정 삭제 · %1$d/%2$d</string>
 
     <string name="account_cancel">취소</string>
     <string name="account_problem_title">진행하지 못했어요</string>

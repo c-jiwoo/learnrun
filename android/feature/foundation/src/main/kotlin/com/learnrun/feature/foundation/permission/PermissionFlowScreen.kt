@@ -1,13 +1,14 @@
 package com.learnrun.feature.foundation.permission
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,14 +17,22 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
-import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
-import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunIconTile
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
+import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.component.diorama.FirstRunHeading
+import com.learnrun.core.designsystem.component.diorama.FirstRunScaffold
+import com.learnrun.core.designsystem.component.diorama.FirstRunScene
+import com.learnrun.core.designsystem.theme.IconTileColors
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.feature.foundation.R
+import com.learnrun.core.designsystem.R as DesignR
 
 object PermissionTestTags {
     const val CONTINUE = "permission_continue"
@@ -85,92 +94,138 @@ fun PermissionFlowScreen(
     onNextFromDenied: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        when (step) {
-            PermissionFlowStep.EXPLAIN -> {
-                Title(R.string.permission_explain_title)
-                Body(R.string.permission_explain_message)
-                Usage(R.string.permission_location_title, R.string.permission_location_body)
-                Usage(R.string.permission_activity_title, R.string.permission_activity_body)
-                Usage(R.string.permission_notification_title, R.string.permission_notification_body)
-                LearnRunPrimaryButton(
-                    text = stringResource(R.string.permission_continue),
-                    onClick = onContinue,
-                    modifier = Modifier.testTag(PermissionTestTags.CONTINUE),
-                )
+    val colors = LearnRunTheme.colors
+    when (step) {
+        PermissionFlowStep.EXPLAIN -> {
+            FirstRunScaffold(
+                scene = FirstRunScene.PERMISSION,
+                modifier = modifier,
+                bottomBar = {
+                    LearnRunKeycapButton(
+                        text = stringResource(R.string.permission_continue),
+                        onClick = onContinue,
+                        modifier = Modifier.testTag(PermissionTestTags.CONTINUE),
+                    )
+                },
+            ) {
+                Heading(R.string.permission_explain_title, R.string.permission_explain_message)
+                Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+                    Usage(
+                        DesignR.drawable.ic_lucide_map_pin,
+                        colors.tileBlue,
+                        R.string.permission_location_title,
+                        R.string.permission_location_body,
+                    )
+                    Usage(
+                        DesignR.drawable.ic_lucide_activity,
+                        colors.tileGreen,
+                        R.string.permission_activity_title,
+                        R.string.permission_activity_body,
+                    )
+                    Usage(
+                        DesignR.drawable.ic_lucide_bell,
+                        colors.tileViolet,
+                        R.string.permission_notification_title,
+                        R.string.permission_notification_body,
+                    )
+                }
             }
+        }
 
-            PermissionFlowStep.BACKGROUND_LOCATION -> {
-                Title(R.string.permission_background_title)
-                Body(R.string.permission_background_body)
-                LearnRunPrimaryButton(
-                    text = stringResource(R.string.permission_background_confirm),
-                    onClick = onBackgroundConfirm,
-                    modifier = Modifier.testTag(PermissionTestTags.BACKGROUND_CONFIRM),
-                )
-                LearnRunTextButton(
-                    text = stringResource(R.string.permission_background_skip),
-                    onClick = onSkipBackground,
-                    modifier = Modifier.testTag(PermissionTestTags.BACKGROUND_SKIP),
-                )
+        PermissionFlowStep.BACKGROUND_LOCATION -> {
+            FirstRunScaffold(
+                scene = FirstRunScene.PERMISSION,
+                modifier = modifier,
+                bottomBar = {
+                    LearnRunKeycapButton(
+                        text = stringResource(R.string.permission_background_confirm),
+                        onClick = onBackgroundConfirm,
+                        modifier = Modifier.testTag(PermissionTestTags.BACKGROUND_CONFIRM),
+                    )
+                    LearnRunTextLink(
+                        text = stringResource(R.string.permission_background_skip),
+                        onClick = onSkipBackground,
+                        color = colors.textSecondary,
+                        modifier = Modifier.testTag(PermissionTestTags.BACKGROUND_SKIP),
+                    )
+                },
+            ) {
+                Heading(R.string.permission_background_title, R.string.permission_background_body)
             }
+        }
 
-            PermissionFlowStep.LOCATION_DENIED -> {
-                Title(R.string.permission_location_denied_title)
-                Body(R.string.permission_location_denied_body)
-                LearnRunPrimaryButton(
-                    text = stringResource(R.string.permission_retry_location),
-                    onClick = onRetryLocation,
-                    modifier = Modifier.testTag(PermissionTestTags.RETRY_LOCATION),
-                )
-                LearnRunSecondaryButton(
-                    text = stringResource(R.string.permission_open_settings),
-                    onClick = onOpenSettings,
-                    modifier = Modifier.testTag(PermissionTestTags.OPEN_SETTINGS),
-                )
-                LearnRunTextButton(
-                    text = stringResource(R.string.permission_next),
-                    onClick = onNextFromDenied,
-                    modifier = Modifier.testTag(PermissionTestTags.NEXT),
-                )
+        PermissionFlowStep.LOCATION_DENIED -> {
+            FirstRunScaffold(
+                scene = FirstRunScene.PERMISSION,
+                modifier = modifier,
+                bottomBar = {
+                    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+                        LearnRunKeycapButton(
+                            text = stringResource(R.string.permission_retry_location),
+                            onClick = onRetryLocation,
+                            modifier = Modifier.testTag(PermissionTestTags.RETRY_LOCATION),
+                        )
+                        LearnRunKeycapButton(
+                            text = stringResource(R.string.permission_open_settings),
+                            onClick = onOpenSettings,
+                            style = LearnRunKeycapStyle.SECONDARY,
+                            modifier = Modifier.testTag(PermissionTestTags.OPEN_SETTINGS),
+                        )
+                    }
+                    LearnRunTextLink(
+                        text = stringResource(R.string.permission_next),
+                        onClick = onNextFromDenied,
+                        color = colors.textSecondary,
+                        modifier = Modifier.testTag(PermissionTestTags.NEXT),
+                    )
+                },
+            ) {
+                Heading(R.string.permission_location_denied_title, R.string.permission_location_denied_body)
             }
+        }
 
-            // 배터리 안내로 넘어가는 중이라 그릴 것이 없다.
-            PermissionFlowStep.BATTERY_GUIDE -> {
-                Unit
-            }
+        // 배터리 안내로 넘어가는 중이라 그릴 것이 없다.
+        PermissionFlowStep.BATTERY_GUIDE -> {
+            Box(modifier.fillMaxSize())
         }
     }
 }
 
 @Composable
-private fun Title(
-    @StringRes text: Int,
+private fun Heading(
+    @StringRes title: Int,
+    @StringRes message: Int,
 ) {
-    Text(text = stringResource(text), style = MaterialTheme.typography.headlineSmall)
+    FirstRunHeading(title = stringResource(title), message = stringResource(message))
 }
 
-@Composable
-private fun Body(
-    @StringRes text: Int,
-) {
-    Text(
-        text = stringResource(text),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
+/** 권한 하나: 아이콘 타일, 이름, 쓰는 곳. */
 @Composable
 private fun Usage(
+    @DrawableRes icon: Int,
+    tile: IconTileColors,
     @StringRes title: Int,
     @StringRes body: Int,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(text = stringResource(title), style = MaterialTheme.typography.titleMedium)
-        Body(body)
+    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(LearnRunTheme.spacing.section)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.section)) {
+            LearnRunIconTile(icon = icon, colors = tile)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
+                Text(text = stringResource(title), style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+                Text(text = stringResource(body), style = LearnRunTheme.typography.bodySmall, color = LearnRunTheme.colors.textStrong)
+            }
+        }
     }
+}
+
+@Preview(name = "권한 안내", widthDp = 390, heightDp = 900)
+@Composable
+private fun PermissionExplainPreview() {
+    LearnRunTheme { PermissionFlowScreen(PermissionFlowStep.EXPLAIN, {}, {}, {}, {}, {}, {}) }
+}
+
+@Preview(name = "위치 거부", widthDp = 390, heightDp = 844)
+@Composable
+private fun PermissionDeniedPreview() {
+    LearnRunTheme { PermissionFlowScreen(PermissionFlowStep.LOCATION_DENIED, {}, {}, {}, {}, {}, {}) }
 }

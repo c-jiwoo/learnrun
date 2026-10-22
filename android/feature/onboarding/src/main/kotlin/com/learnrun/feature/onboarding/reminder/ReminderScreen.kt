@@ -3,7 +3,6 @@ package com.learnrun.feature.onboarding.reminder
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,8 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.onboarding.OnboardingStep
-import com.learnrun.feature.onboarding.OnboardingDimens
 import com.learnrun.feature.onboarding.R
 
 /**
@@ -37,9 +36,9 @@ fun ReminderRoute(
         if (state.failed) {
             Text(
                 text = stringResource(R.string.onboarding_complete_failed),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(OnboardingDimens.screenPadding),
+                color = LearnRunTheme.colors.cautionText,
+                style = LearnRunTheme.typography.bodySmall,
+                modifier = Modifier.padding(LearnRunTheme.spacing.xl),
             )
         }
         reminderContent(viewModel::onDone, viewModel::onSkip)
