@@ -168,4 +168,4 @@ Doze·강제 중지 상태의 지연은 SC-006과 따로 기록한다(research �
 | E-4 | MR 빌드(shared) | `shared/`를 바꾼 MR | Android·Server 단계가 둘 다 돈다 |
 | E-5 | 머지 차단 | 테스트가 실패하는 MR | `jenkins/build`가 failed이고 GitLab이 머지를 막는다 |
 | E-6 | dev 배포 | `server/`가 바뀐 MR을 `dev`에 머지 | `learnrun-server:<commit>`이 `current`로 올라가고 E-2 API가 200. APK는 Jenkins artifact에 남는다 |
-| E-7 | 배포 실패 되돌림 | 서버에서 `infra/dev-server/deploy.sh <뜨지 않는 이미지 tag>` | health 실패 뒤 `previous` 이미지로 돌아가고 API가 계속 200. 스크립트는 1로 끝난다 |
+| E-7 | 배포 실패 되돌림 | 서버에서 `infra/dev-server/deploy.sh <뜨지 않는 이미지 tag>` | 후보 컨테이너 health가 실패해 교체하지 않고, 지금 서버가 그대로 남아 API가 배포 중에도 계속 200. 스크립트는 1로 끝나고 후보 컨테이너는 지워진다 |

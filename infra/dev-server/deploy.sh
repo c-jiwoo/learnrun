@@ -50,18 +50,24 @@ if docker image inspect learnrun-server:current > /dev/null 2>&1; then
 fi
 docker tag "learnrun-server:$tag" learnrun-server:current
 
-compose up -d server
-if health 8080; then
+if compose up -d server && health 8080; then
   echo "배포 성공: learnrun-server:$tag"
+  # current·previous·방금 올린 tag만 남기고 예전 이미지를 지운다(디스크가 차지 않게).
+  keep=$(docker image inspect -f '{{.Id}}' learnrun-server:current learnrun-server:previous 2> /dev/null | sort -u || true)
+  docker images learnrun-server --format '{{.Tag}} {{.ID}}' | while read -r old_tag old_id; do
+    case "$old_tag" in current | previous | "$tag") continue ;; esac
+    grep -q "${old_id}" <<< "$keep" || docker rmi "learnrun-server:$old_tag" > /dev/null 2>&1 || true
+  done
   exit 0
 fi
 
-# 후보에서 통과한 이미지가 교체 뒤에 실패한 경우만 여기로 온다.
-echo "교체 뒤 health 확인 실패. 이전 이미지로 되돌린다." >&2
+# 교체(compose up) 자체가 실패했거나, 후보에서 통과한 이미지가 교체 뒤에 실패한 경우다.
+echo "교체 실패. 이전 이미지로 되돌린다." >&2
 compose logs --tail=100 server >&2 || true
 if $had_previous; then
   docker tag learnrun-server:previous learnrun-server:current
-  compose up -d server
-  health 8080 || echo "이전 이미지도 health 확인 실패" >&2
+  if ! compose up -d server || ! health 8080; then
+    echo "이전 이미지도 기동 실패. 서버에서 직접 확인이 필요하다." >&2
+  fi
 fi
 exit 1
