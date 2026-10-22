@@ -23,7 +23,7 @@
 | `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 만들 것 |
 | `LearnRunControlButton` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료 | 만들 것 |
 | `LearnRunSegmented` | 세그먼트·키 선택 | 만들 것 |
-| `LearnRunToggle` | 켜짐·꺼짐 토글 | 만들 것 |
+| `LearnRunToggle` | 켜짐·꺼짐 토글 | 있음 |
 | `LearnRunTag` | 상태 태그 | 만들 것 |
 | `LearnRunSheet` | 하단 시트 | 만들 것 |
 | `LearnRunTopBar` | 뒤로·제목 | 만들 것 |
