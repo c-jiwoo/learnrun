@@ -104,16 +104,20 @@ class FactAndActionValidatorTest {
   }
 
   @Test
-  void 빈_문장만_있으면_EMPTY이고_세_문장이면_앞_두_개만_쓴다() {
+  void 빈_문장만_있으면_EMPTY이고_빈_문장을_뺀_세_문장이면_TOO_MANY다() {
     FeedbackInput input = maintenance(ImprovementKind.NONE);
 
     assertRejected(validator.validate(new ProviderOutput(List.of(" ", ""), null), input), "EMPTY");
+    assertRejected(
+        validator.validate(
+            new ProviderOutput(List.of("오늘 잘 달렸어요.", "  ", "후반에도 버텼어요.", "다음에도 이렇게 가요."), null),
+            input),
+        "TOO_MANY");
     ValidationOutcome.Passed passed =
         assertInstanceOf(
             ValidationOutcome.Passed.class,
             validator.validate(
-                new ProviderOutput(List.of("오늘 잘 달렸어요.", "  ", "후반에도 버텼어요.", "다음에도 이렇게 가요."), null),
-                input));
+                new ProviderOutput(List.of("오늘 잘 달렸어요.", "  ", "후반에도 버텼어요."), null), input));
     assertEquals(List.of("오늘 잘 달렸어요.", "후반에도 버텼어요."), passed.sentences());
     assertNull(passed.nextAction());
   }

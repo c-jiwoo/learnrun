@@ -18,7 +18,8 @@ public sealed interface ValidationOutcome {
   }
 
   /**
-   * @param reason {@code FORMAT}, {@code EMPTY}, {@code NUMBER_MISMATCH}, {@code ACTION_MISMATCH} 등
+   * @param reason {@code FORMAT}, {@code EMPTY}, {@code TOO_MANY}, {@code NUMBER_MISMATCH}, {@code
+   *     ACTION_MISMATCH} 등
    * @param detail 걸린 숫자·표현. 운영 검토용이며 로그에 남기지 않는다
    */
   record Rejected(String reason, String detail, List<String> passedSteps)
