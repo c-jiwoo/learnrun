@@ -1,5 +1,6 @@
 package com.learnrun.feature.report
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,15 +75,14 @@ object ResultTestTags {
 /**
  * 다른 스펙·다른 스토리가 채우는 화면 자리. 비어 있으면 그 블록은 빠지고 나머지 순서는 그대로다(FR-013).
  * - [intervalSection]: 007 `IntervalResultSection`. 앱이 넘기고, 없으면 009 기본 렌더러.
- * - [perceivedExertion]: US2 토끼 표정 5단계(T052).
  * - [recordCard]: US5 오늘의 한 장.
  * - [onOpenDetails]: US4 지표 그래프("자세히 보기", FR-012).
  * - [routeMap]: 경로 블록. 기본은 [RouteMap](카카오맵 또는 RouteCanvas).
  * 비교 대상 축하(T046)는 자리가 아니라 상태([ResultUiState.Ready.celebration])로 받아 [CelebrationBanner]로 그린다.
+ * 체감 강도(T052)도 상태([ResultUiState.Ready.asksPerceivedExertion])로 정해 [PerceivedExertionPicker]로 그린다.
  */
 class ResultScreenSlots(
     val intervalSection: @Composable (IntervalSectionModel) -> Unit = { IntervalSlotSection(it) },
-    val perceivedExertion: (@Composable () -> Unit)? = null,
     val recordCard: (@Composable () -> Unit)? = null,
     val onOpenDetails: (() -> Unit)? = null,
     val routeMap: @Composable (route: RouteMapData, modifier: Modifier) -> Unit = { route, modifier -> RouteMap(route, modifier) },
@@ -101,10 +102,17 @@ fun ResultRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnClose by rememberUpdatedState(onClose)
+    val context = LocalContext.current
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                ResultEvent.Close -> currentOnClose()
+                ResultEvent.Close -> {
+                    currentOnClose()
+                }
+
+                ResultEvent.PerceivedExertionNotSaved -> {
+                    Toast.makeText(context, R.string.report_exertion_save_failed, Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -115,6 +123,7 @@ fun ResultRoute(
         onClose = onClose,
         onOpenAssessment = onOpenAssessment,
         onCelebrationShown = viewModel::onCelebrationShown,
+        onPerceivedExertion = viewModel::selectPerceivedExertion,
         modifier = modifier,
         slots = slots,
     )
@@ -129,6 +138,7 @@ fun ResultScreen(
     onOpenAssessment: (runId: String) -> Unit,
     modifier: Modifier = Modifier,
     onCelebrationShown: () -> Unit = {},
+    onPerceivedExertion: (Int) -> Unit = {},
     slots: ResultScreenSlots = ResultScreenSlots(),
 ) {
     val screenModifier =
@@ -163,7 +173,7 @@ fun ResultScreen(
         }
 
         is ResultUiState.Ready -> {
-            ReadyContent(state, onKeep, onDiscard, onClose, onCelebrationShown, slots, screenModifier)
+            ReadyContent(state, onKeep, onDiscard, onClose, onCelebrationShown, onPerceivedExertion, slots, screenModifier)
         }
     }
 }
@@ -175,6 +185,7 @@ private fun ReadyContent(
     onDiscard: () -> Unit,
     onClose: () -> Unit,
     onCelebrationShown: () -> Unit,
+    onPerceivedExertion: (Int) -> Unit,
     slots: ResultScreenSlots,
     modifier: Modifier,
 ) {
@@ -214,7 +225,10 @@ private fun ReadyContent(
         if (state.aiFeedback?.state == AiFeedbackState.WAITING || state.aiFeedback?.state == AiFeedbackState.READY) {
             Block(ResultBlock.AI_FEEDBACK) { AiFeedbackSlotSection(state.aiFeedback) }
         }
-        slots.perceivedExertion?.let { content -> Block(ResultBlock.PERCEIVED_EXERTION) { content() } }
+        // 고를 때마다 저장한다. 고르지 않고 닫으면 비어 있고 011 상세에서 나중에 고른다(FR-015).
+        if (state.asksPerceivedExertion) {
+            Block(ResultBlock.PERCEIVED_EXERTION) { PerceivedExertionPicker(state.perceivedExertion, onPerceivedExertion) }
+        }
         val celebration = state.celebration
         if (celebration != null || slots.recordCard != null || slots.onOpenDetails != null) {
             Block(ResultBlock.FOOTER) {
