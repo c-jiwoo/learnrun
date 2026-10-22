@@ -9,6 +9,7 @@
 | Jenkins | Docker | `jenkins/` (host network, Tailscale IP:8081에서만 listen. UI는 tailnet에서 `http://k15e104:8081/jenkins/`, 공개는 nginx의 webhook 경로만) |
 | PostgreSQL 16 + API 서버 | Docker | `dev-server/` (API 127.0.0.1:8080 → 공개 `/api/`, PostgreSQL은 tailnet에서 `k15e104:5432`) |
 
+- Jenkins 플러그인은 `jenkins/plugins.txt`에서 관리한다. job 화면의 Stage View와 빌드 화면의 Pipeline Graph로 단계별 진행을 보고, Android lint·컴파일 경고는 빌드 화면의 Warnings에 모인다. 지표는 tailnet에서 `http://k15e104:8081/jenkins/prometheus/`로 본다.
 - SSH는 SSAFY가 준 주소(`ssh K15E104`, `k15e104.p.ssafy.io:22`)로 접속한다.
 - Tailscale은 관리 콘솔 전용이다. Jenkins UI, PostgreSQL, 앞으로 붙일 Redis·Grafana는 tailnet에서만 열고 공개 nginx에 올리지 않는다.
 - 공개는 nginx(80·443)의 `/api/`와 GitLab webhook 경로(`/jenkins/project/`, POST만)뿐이다.
