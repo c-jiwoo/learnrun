@@ -84,9 +84,11 @@ class PreRunStartFlowTest {
             onOpenRun = { navigation.trySend(it).getOrThrow() },
         )
 
+    // 통증·피로도를 고르고 "다음"까지 누른다. 체크인 완료는 확인에서만 기록된다.
     private fun PreRunViewModel.checkIn() {
         onPain(false)
         onFatigue(2)
+        confirmCheckIn()
     }
 
     private fun PreRunViewModel.enabled() = (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled == true
@@ -232,6 +234,63 @@ class PreRunStartFlowTest {
             assertNotNull(repository.value)
         }
 
+    @Test
+    fun `통증이 있으면 다음을 눌러 안내를 거치기 전에는 시작할 수 없다`() =
+        runTest {
+            val vm = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.onPain(true)
+            vm.onFatigue(3)
+            runCurrent()
+            assertFalse(vm.enabled())
+            vm.start()
+            runCurrent()
+            assertTrue(controller.startRequests.isEmpty())
+
+            vm.confirmCheckIn()
+            runCurrent()
+            assertTrue(vm.painNotice.value)
+            assertNotNull(repository.value?.painNoticeShownAt)
+            vm.dismissPainNotice()
+            runCurrent()
+            assertTrue(vm.enabled())
+        }
+
+    @Test
+    fun `확인한 뒤 답을 고치면 다시 확인할 때까지 시작을 막고 안내는 다시 띄우지 않는다`() =
+        runTest {
+            val vm = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.onPain(true)
+            vm.onFatigue(3)
+            vm.confirmCheckIn()
+            vm.dismissPainNotice()
+            runCurrent()
+            assertTrue(vm.enabled())
+
+            vm.onFatigue(4)
+            runCurrent()
+            assertFalse(vm.enabled())
+            assertNull(repository.value?.checkInCompletedAt)
+            vm.confirmCheckIn()
+            runCurrent()
+            assertFalse(vm.painNotice.value)
+            assertTrue(vm.enabled())
+        }
+
+    @Test
+    fun `초안 정리에 실패해도 뒤로 가기는 화면을 나간다`() =
+        runTest {
+            val vm = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            runCurrent()
+            repository.exitError = DomainError.Unavailable()
+            var left = 0
+            vm.leave { left++ }
+            runCurrent()
+            assertEquals(1, left)
+        }
+
     private class Drafts : PreRunDraftRepository {
         var value: PreRunDraft? = null
         var cleanupError: DomainError? = null
@@ -243,7 +302,9 @@ class PreRunStartFlowTest {
             return DomainResult.Success(Unit)
         }
 
-        override suspend fun discardOnExit(): DomainResult<Unit> = DomainResult.Success(Unit)
+        var exitError: DomainError? = null
+
+        override suspend fun discardOnExit(): DomainResult<Unit> = exitError?.let { DomainResult.Failure(it) } ?: DomainResult.Success(Unit)
 
         override suspend fun complete(): DomainResult<Unit> {
             cleanupError?.let { return DomainResult.Failure(it) }

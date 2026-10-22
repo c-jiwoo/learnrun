@@ -98,6 +98,7 @@ class CheckInFlowTest {
             session.pain(false)
             session.fatigue(2)
             session.select(RunSelection(RunSlotKind.CHALLENGE, StageSelection.Current))
+            session.confirm()
             session.leave()
         }
         show()

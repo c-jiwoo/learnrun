@@ -25,7 +25,7 @@
 | pain | Boolean? | STAGE에서 필수 입력(FR-006). 미응답 null |
 | painAreas | Set<PainArea> | pain = true일 때만 값 허용, 선택 항목(빈 집합 가능). pain = false로 바꾸면 비운다 |
 | fatigue | Int? | 1~5. STAGE에서 필수 입력 |
-| checkInCompletedAt | Instant? | pain·fatigue가 모두 채워진 시각. 다시 고치면 갱신 |
+| checkInCompletedAt | Instant? | pain·fatigue를 모두 답하고 "다음"을 누른 시각. 이때 통증 안내(FR-007)를 보여 준다. 답을 고치면 비우고 다시 "다음"을 눌러야 채운다. 시작 요청은 이 값이 있어야 만든다 |
 | runMode | RunMode? | 이번 준비에서 고른 값. null이면 profile 기본값 |
 | phonePosition | PhonePosition? | 미선택 또는 PHONE이 아닌 방식이면 null. 유효 runMode = PHONE으로 시작할 때는 반드시 값이 있어야 함 |
 | painNoticeShownAt, windNoticeShownAt, gpsJumpNoticeShownAt | Instant? | 안내 한 번 노출(SC-005) |

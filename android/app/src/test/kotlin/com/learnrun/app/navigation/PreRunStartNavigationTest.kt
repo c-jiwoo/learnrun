@@ -91,6 +91,7 @@ class PreRunStartNavigationTest {
             composeRule.runOnUiThread { nav.navigate(LearnRunRoutes.STAGE_RUN_START) }
             composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
             composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
+            composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
             composeRule.onNodeWithText("달리기 시작").assertIsEnabled()
         }
 

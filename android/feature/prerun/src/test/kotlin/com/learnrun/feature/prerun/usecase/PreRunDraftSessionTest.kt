@@ -84,6 +84,7 @@ class PreRunDraftSessionTest {
             assertTrue(firstId != session.draft.value?.draftId)
             session.pain(false)
             session.fatigue(2)
+            session.confirm()
             val completed = session.draft.value
             session.leave()
             session.open()
@@ -102,6 +103,23 @@ class PreRunDraftSessionTest {
             assertEquals(5, session.draft.value?.selectionLowerStage)
             session.clearInvalidSelection(next)
             assertNull(session.draft.value?.selectionKind)
+        }
+
+    @Test
+    fun `답을 고르기만 하면 체크인 완료가 아니고 확인 뒤 다시 고치면 완료를 지운다`() =
+        runTest {
+            val session = session()
+            session.open()
+            session.pain(true)
+            session.fatigue(3)
+            assertNull(session.draft.value?.checkInCompletedAt)
+            assertEquals(true, session.confirm().getOrNull())
+            assertEquals(clock.now(), session.draft.value?.checkInCompletedAt)
+            session.fatigue(4)
+            assertNull(session.draft.value?.checkInCompletedAt)
+            // 같은 초안의 통증 안내는 이미 보여 줬으니 다시 확인해도 띄우지 않는다.
+            assertEquals(false, session.confirm().getOrNull())
+            assertEquals(clock.now(), session.draft.value?.checkInCompletedAt)
         }
 
     private class Repository : PreRunDraftRepository {

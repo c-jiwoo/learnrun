@@ -9,7 +9,6 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
-import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunMode
 import com.learnrun.core.domain.stage.model.RunSelection
@@ -139,15 +138,15 @@ class PreRunDraftSession(
             action(current)
         }
 
+    // 체크인 완료는 [confirm]("다음")에서만 기록한다. 그래야 통증 안내(FR-007)를 거치지 않고 시작할 수 없다.
+    // 답을 고치면 완료를 지워 다시 확인하게 하고, 안내는 painNoticeShownAt으로 초안당 한 번만 띄운다.
     private suspend fun checkInEdit(change: (PreRunDraft) -> PreRunDraft): DomainResult<Unit> =
         edit { old ->
             if (old.mode != PreRunMode.STAGE) {
                 old
             } else {
                 val next = change(old)
-                val complete = PreRunValidator.isCheckInComplete(next.mode, next.pain, next.fatigue)
-                val completedAt = if (complete) clock.now() else null
-                if (next == old) old else next.copy(checkInCompletedAt = completedAt)
+                if (next == old) old else next.copy(checkInCompletedAt = null)
             }
         }
 

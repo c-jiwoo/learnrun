@@ -120,6 +120,7 @@ class StageHomeNavigationTest {
         composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
         composeRule.onNodeWithText("뒤로").performClick()
         openStageStart()
         composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()

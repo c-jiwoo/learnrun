@@ -80,18 +80,18 @@ class PreRunViewModel(
             }.combine(gps) { value, gpsStatus -> value.copy(gps = gpsStatus) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    // 시작 가능 여부는 초안의 체크인 완료 시각처럼 화면 상태에 드러나지 않는 값도 본다. 초안을 입력으로 받아 바뀔 때마다 다시 계산한다.
     val state: StateFlow<PreRunState?> =
         combine(
             preparedState,
             initializing,
             commandError,
             profile,
-            starting,
-        ) { value, loading, error, profile, busy ->
+            combine(starting, session?.draft ?: flowOf(null), ::Pair),
+        ) { value, loading, error, profile, (busy, draft) ->
             if (loading || value == null) {
                 null
             } else {
-                val draft = session?.draft?.value
                 val allowed =
                     !busy && startRun != null && profile != null && draft != null &&
                         requests.create(draft, value, profile) is DomainResult.Success
@@ -139,12 +139,12 @@ class PreRunViewModel(
         }
     }
 
+    // 초안 정리에 실패해도 화면에 가두지 않는다. 남은 초안은 30분 만료와 다음 진입 때의 정리 규칙이 처리한다.
     fun leave(onLeft: () -> Unit) {
         if (starting.value) return
         viewModelScope.launch {
-            val result = session?.leave() ?: DomainResult.Success(Unit)
-            record(result)
-            if (result is DomainResult.Success) onLeft()
+            record(session?.leave() ?: DomainResult.Success(Unit))
+            onLeft()
         }
     }
 
