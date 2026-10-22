@@ -63,6 +63,8 @@ jobs:
               gitlab {
                 triggerOnPush(true)
                 triggerOnMergeRequest(true)
+                // MR에 새 커밋이 올라온 update 이벤트도 빌드한다. false면 플러그인이 update를 버린다.
+                triggerOnlyIfNewCommitsPushed(true)
                 triggerOpenMergeRequestOnPush('never')
                 triggerOnNoteRequest(false)
                 noteRegex('')
