@@ -19,7 +19,9 @@ description: GitLab MR을 만들거나 MR 설명을 쓸 때 쓴다. 템플릿대
    - HTML 주석(`<!-- -->`)은 지운다.
 3. 확인: `python scripts/gitlab_mr.py --title "<제목>" --body-file <임시 파일> [--target <브랜치>]` — 필수 칸 누락, 빈 칸, 제목 형식을 검사한다.
 4. 제목과 설명 전문을 사용자에게 보여 주고 확인받는다. **확인 전에는 `--apply`를 실행하지 않는다.**
-5. 브랜치가 원격에 없으면 먼저 push한다. 그다음 같은 명령에 `--apply`를 붙여 실행한다. 이미 열린 MR이 있으면 제목과 설명만 바꾼다.
+5. 브랜치가 원격에 없으면 먼저 push한다. 새 MR은 같은 명령에 `--apply --draft`를 붙여 Draft로 만든다. 이미 열린 MR이 있으면 `--apply`로 제목과 설명만 바꾸고 Draft 여부는 그대로 둔다. Draft MR은 Jenkins 빌드와 자동 리뷰가 돌지 않는다.
+   - 해당 phase의 체크박스를 모두 끝내고 로컬 검증을 마쳤으면 `--apply --ready`로 바꾼다. Draft를 풀고 MR에 `/jenkins` 댓글을 남겨 빌드를 건다.
+   - ready MR에 push했는데 1분 안에 MR 커밋에 `jenkins/build` 상태가 생기지 않으면 MR에 `/jenkins` 댓글을 남겨 다시 빌드한다.
 6. 인증은 저장된 git 자격 증명을 쓴다. 스크립트가 실패하면 출력된 이유를 알려 주고 멈춘다. 자격 증명이나 토큰을 대화로 받거나 출력하지 않는다.
 7. 결과로 나온 MR 주소를 알려 주고 임시 파일을 지운다.
 8. 머지하기 직전에도 0번을 다시 한다. MR을 올린 사이에 `dev`가 바뀌었으면 GitLab이 머지를 막는다(semi-linear history).
