@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
                                 consentSettings = { ConsentSettingsRoute(consents = consents, sync = foundation.sync) },
                                 assessment = assessment,
                                 stages = stages,
+                                profiles = foundation.profiles,
                                 runScreen = { onFinished ->
                                     RunRoute(
                                         viewModel = hiltViewModel(),

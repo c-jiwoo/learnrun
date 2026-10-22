@@ -53,6 +53,7 @@ import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -190,6 +191,7 @@ fun LearnRunNavHost(
     todayRunPlanReader: TodayRunPlanReader? = null,
     markLowerStageSuggested: MarkLowerStageSuggested? = null,
     stageAccountId: Id? = null,
+    profiles: ProfileRepository? = null,
 ) {
     val stageViewModel: StageHomeViewModel? =
         todayRunPlanReader?.let { reader ->
@@ -374,6 +376,9 @@ fun LearnRunNavHost(
                         PreRunStart(
                             entry = PreRunRoute.stage(),
                             reader = planReader,
+                            profiles = profiles,
+                            stages = stages,
+                            accountId = stageAccountId,
                             onBack = { navController.popBackStack() },
                             onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                             modifier = Modifier.testTag("run_start_stage"),
@@ -385,6 +390,9 @@ fun LearnRunNavHost(
                 PreRunStart(
                     entry = PreRunRoute.assessment(MeasurementType.FIRST),
                     reader = planReader,
+                    profiles = profiles,
+                    stages = stages,
+                    accountId = stageAccountId,
                     onBack = { navController.popBackStack() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
@@ -394,6 +402,9 @@ fun LearnRunNavHost(
                 PreRunStart(
                     entry = PreRunRoute.assessment(MeasurementType.REASSESSMENT),
                     reader = planReader,
+                    profiles = profiles,
+                    stages = stages,
+                    accountId = stageAccountId,
                     onBack = { navController.popBackStack() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
@@ -592,11 +603,19 @@ private fun AssessmentLockedSlot(
 private fun PreRunStart(
     entry: PreRunEntry,
     reader: TodayRunPlanReader,
+    profiles: ProfileRepository?,
+    stages: StageRepository?,
+    accountId: Id?,
     onBack: () -> Unit,
     onReassess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel = viewModel { PreRunViewModel(entry, ObservePreRunState(reader)) }
+    val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
+    val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
+    val viewModel =
+        viewModel(key = "prerun-$accountId") {
+            PreRunViewModel(entry, ObservePreRunState(reader, profiles = profileFlow, stages = stageFlow))
+        }
     PreRunDestination(
         viewModel = viewModel,
         slots =
