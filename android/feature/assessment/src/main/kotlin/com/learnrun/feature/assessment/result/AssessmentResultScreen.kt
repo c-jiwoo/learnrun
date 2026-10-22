@@ -1,45 +1,58 @@
 package com.learnrun.feature.assessment.result
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunChoiceKey
+import com.learnrun.core.designsystem.component.LearnRunChoiceKeys
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.diorama.CityIslandScene
+import com.learnrun.core.designsystem.component.diorama.CityIslandSceneKind
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
-import com.learnrun.core.designsystem.theme.LearnRunTextStyles
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
-import com.learnrun.feature.assessment.AssessmentDimens
+import com.learnrun.feature.assessment.AssessmentDioramaFrame
 import com.learnrun.feature.assessment.AssessmentFormat
+import com.learnrun.feature.assessment.AssessmentNote
 import com.learnrun.feature.assessment.R
 import com.learnrun.feature.assessment.durationText
+import com.learnrun.feature.assessment.firstZoneSky
+import com.learnrun.core.designsystem.R as DesignR
 
 object AssessmentResultTestTags {
     const val NEXT = "assessment_result_next"
 
     fun exertion(level: Int) = "assessment_result_exertion_$level"
 }
+
+// 원본은 844 높이 화면에서 위 300을 섬 장면에 쓴다. 상태 표시줄을 빼고 잘라 낸 하늘을 덜어 화면 높이의 30%로 둔다.
+private const val SCENE_FRACTION = 0.3f
+
+// 버틴 시간 칸은 다른 두 칸보다 넓다(원본 grid 1.2fr 1fr 1fr).
+private const val SUSTAINED_WEIGHT = 1.2f
 
 /** 결과 화면 route. 체감 강도까지 저장하면 [onProposal]로 제안 화면에 보낸다. 무효면 [onRetry]로 다시 잰다. */
 @Composable
@@ -69,21 +82,23 @@ fun AssessmentResultScreen(
 ) {
     when (state) {
         AssessmentResultUiState.Loading -> {
-            Column(
-                modifier = modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Box(
+                modifier = modifier.fillMaxSize().background(LearnRunTheme.colors.screen),
+                contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = LearnRunTheme.colors.primaryText)
             }
         }
 
         AssessmentResultUiState.Missing -> {
-            Text(
-                text = stringResource(R.string.assessment_result_missing),
-                modifier = modifier.padding(AssessmentDimens.screenPadding),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            Box(modifier = modifier.fillMaxSize().background(LearnRunTheme.colors.screen)) {
+                Text(
+                    text = stringResource(R.string.assessment_result_missing),
+                    modifier = Modifier.padding(LearnRunTheme.spacing.xl),
+                    style = LearnRunTheme.typography.body,
+                    color = LearnRunTheme.colors.textPrimary,
+                )
+            }
         }
 
         is AssessmentResultUiState.Valid -> {
@@ -104,93 +119,139 @@ private fun ValidResult(
     modifier: Modifier,
 ) {
     val time = LocalTimeFormatter.current
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(AssessmentDimens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(AssessmentDimens.sectionGap),
-    ) {
-        Text(text = stringResource(R.string.assessment_result_title), style = MaterialTheme.typography.headlineSmall)
-        Metric(stringResource(R.string.assessment_result_sustained), durationText(state.sustainedMs))
-        Metric(stringResource(R.string.assessment_result_distance), AssessmentFormat.kilometers(state.distanceMeters))
-        Metric(stringResource(R.string.assessment_result_pace), time.pace(state.comfortablePaceSecPerKm))
-        Text(text = stringResource(R.string.assessment_result_exertion_title), style = MaterialTheme.typography.titleMedium)
-        Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(AssessmentDimens.itemGap)) {
-            EXERTION_LABELS.forEachIndexed { index, label ->
-                val level = index + 1
-                ExertionOption(
-                    level = level,
-                    label = stringResource(label),
-                    selected = state.selectedExertion == level,
-                    onSelect = { onExertionSelected(level) },
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    AssessmentDioramaFrame(
+        background = firstZoneSky(),
+        modifier = modifier,
+        bottom = {
+            LearnRunKeycapButton(
+                text = stringResource(R.string.assessment_result_next),
+                onClick = onNext,
+                enabled = state.selectedExertion != null && !state.saving && state.problem != ResultProblem.GOAL_UNAVAILABLE,
+                modifier = Modifier.testTag(AssessmentResultTestTags.NEXT),
+            )
+        },
+    ) { viewport ->
+        // 섬 장면은 장식이다. 첫 측정을 마쳤다는 내용은 아래 제목과 기록이 전한다.
+        CityIslandScene(
+            kind = CityIslandSceneKind.MEASURED,
+            modifier = Modifier.fillMaxWidth().height(viewport * SCENE_FRACTION),
+        )
+        Text(
+            text = stringResource(R.string.assessment_result_title),
+            modifier = Modifier.padding(horizontal = spacing.xxl),
+            style = LearnRunTheme.typography.headline,
+            color = colors.textPrimary,
+        )
+        Spacer(Modifier.height(spacing.lg))
+        LearnRunCard(
+            modifier = Modifier.padding(horizontal = spacing.screenHorizontal).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = spacing.xs, vertical = spacing.lg),
+        ) {
+            Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                Metric(
+                    label = stringResource(R.string.assessment_result_sustained),
+                    value = durationText(state.sustainedMs),
+                    valueColor = colors.primaryText,
+                    weight = SUSTAINED_WEIGHT,
+                )
+                VerticalDivider(modifier = Modifier.fillMaxHeight(), color = colors.line)
+                Metric(
+                    label = stringResource(R.string.assessment_result_distance),
+                    value = AssessmentFormat.kilometers(state.distanceMeters),
+                    valueColor = colors.textPrimary,
+                )
+                VerticalDivider(modifier = Modifier.fillMaxHeight(), color = colors.line)
+                Metric(
+                    label = stringResource(R.string.assessment_result_pace),
+                    value = time.pace(state.comfortablePaceSecPerKm),
+                    valueColor = colors.textPrimary,
                 )
             }
         }
-        state.problem?.let { problem ->
-            Text(
-                text =
-                    stringResource(
-                        when (problem) {
-                            ResultProblem.RULES_UNAVAILABLE -> R.string.assessment_result_rules_unavailable
-                            ResultProblem.GOAL_UNAVAILABLE -> R.string.assessment_result_goal_unavailable
-                            ResultProblem.SAVE_FAILED -> R.string.assessment_result_save_failed
-                        },
-                    ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        LearnRunPrimaryButton(
-            text = stringResource(R.string.assessment_result_next),
-            onClick = onNext,
-            enabled = state.selectedExertion != null && !state.saving && state.problem != ResultProblem.GOAL_UNAVAILABLE,
-            modifier = Modifier.heightIn(min = AssessmentDimens.primaryButtonHeight).testTag(AssessmentResultTestTags.NEXT),
+        Spacer(Modifier.height(spacing.xxl))
+        Text(
+            text = stringResource(R.string.assessment_result_exertion_title),
+            modifier = Modifier.padding(horizontal = spacing.xl),
+            style = LearnRunTheme.typography.title,
+            color = colors.textPrimary,
         )
+        Spacer(Modifier.height(spacing.md))
+        LearnRunChoiceKeys(
+            options = exertionKeys(),
+            selectedIndex = state.selectedExertion?.minus(1),
+            onSelect = { onExertionSelected(it + 1) },
+            modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
+            keyModifier = { Modifier.testTag(AssessmentResultTestTags.exertion(it + 1)) },
+        )
+        state.problem?.let { problem ->
+            AssessmentNote(modifier = Modifier.padding(horizontal = spacing.screenHorizontal).padding(top = spacing.lg)) {
+                Text(
+                    text =
+                        stringResource(
+                            when (problem) {
+                                ResultProblem.RULES_UNAVAILABLE -> R.string.assessment_result_rules_unavailable
+                                ResultProblem.GOAL_UNAVAILABLE -> R.string.assessment_result_goal_unavailable
+                                ResultProblem.SAVE_FAILED -> R.string.assessment_result_save_failed
+                            },
+                        ),
+                    style = LearnRunTheme.typography.bodySmall,
+                    color = colors.cautionText,
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun Metric(
+private fun RowScope.Metric(
     label: String,
     value: String,
+    valueColor: Color,
+    weight: Float = 1f,
 ) {
-    Column {
-        Text(text = label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text = value, style = LearnRunTextStyles.metricMedium)
+    Column(modifier = Modifier.weight(weight).padding(horizontal = LearnRunTheme.spacing.md)) {
+        Text(text = label, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textSecondary)
+        Spacer(Modifier.height(LearnRunTheme.spacing.sm))
+        Text(text = value, style = LearnRunTheme.typography.numberMedium, color = valueColor)
     }
 }
 
-// 토끼 표정 그림은 디자인 자산이 정해지면 붙인다. 그 전에는 단계 번호와 말로 고른다.
+// 체감 강도 5단계를 날씨로 고른다: 거뜬함(맑음) → 한계(번개). 아이콘 색은 따뜻한 색에서 차가운 색으로 옮겨 간다.
 @Composable
-private fun ExertionOption(
-    level: Int,
-    label: String,
-    selected: Boolean,
-    onSelect: () -> Unit,
-) {
-    OutlinedCard(
-        shape = RoundedCornerShape(AssessmentDimens.optionRadius),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = AssessmentDimens.minTouch)
-                .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
-                .testTag(AssessmentResultTestTags.exertion(level)),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = AssessmentDimens.cardPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AssessmentDimens.itemGap),
-        ) {
-            RadioButton(selected = selected, onClick = null)
-            Text(text = "$level  $label", style = MaterialTheme.typography.bodyLarge)
-        }
-    }
-}
-
-private val EXERTION_LABELS =
-    listOf(
-        R.string.assessment_exertion_1,
-        R.string.assessment_exertion_2,
-        R.string.assessment_exertion_3,
-        R.string.assessment_exertion_4,
-        R.string.assessment_exertion_5,
+private fun exertionKeys(): List<LearnRunChoiceKey> {
+    val colors = LearnRunTheme.colors
+    return listOf(
+        LearnRunChoiceKey(
+            stringResource(R.string.assessment_exertion_1),
+            DesignR.drawable.ic_lucide_sun,
+            colors.warningText,
+            colors.warningBackground,
+        ),
+        LearnRunChoiceKey(
+            stringResource(R.string.assessment_exertion_2),
+            DesignR.drawable.ic_lucide_cloud_sun,
+            colors.paceSlow.text,
+            colors.paceSlow.background,
+        ),
+        LearnRunChoiceKey(
+            stringResource(R.string.assessment_exertion_3),
+            DesignR.drawable.ic_lucide_cloud,
+            colors.primaryText,
+            colors.surfaceTint,
+        ),
+        LearnRunChoiceKey(
+            stringResource(R.string.assessment_exertion_4),
+            DesignR.drawable.ic_lucide_cloud_rain,
+            colors.textStrong,
+            colors.surfaceSunken,
+        ),
+        LearnRunChoiceKey(
+            stringResource(R.string.assessment_exertion_5),
+            DesignR.drawable.ic_lucide_cloud_lightning,
+            colors.accentText,
+            colors.surfaceTint,
+        ),
     )
+}
