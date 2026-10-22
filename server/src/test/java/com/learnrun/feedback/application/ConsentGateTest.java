@@ -23,8 +23,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.lang.Nullable;
 
 /**
- * T012: {@link ConsentGate}는 run 시작 snapshot의 AI 피드백 동의 참조와 서버 동의 이력만 보고 판정한다(research R2). 막으면 외부 호출 없이
- * {@code CONSENT_*} 사유를 돌려준다.
+ * T012: {@link ConsentGate}는 run 시작 snapshot의 AI 피드백 동의 참조와 서버 동의 이력만 보고 판정한다(research R2). 막으면 외부
+ * 호출 없이 {@code CONSENT_*} 사유를 돌려준다.
  */
 @Import(AuthTestConfig.class)
 class ConsentGateTest extends EmbeddedPostgresIntegrationTest {
