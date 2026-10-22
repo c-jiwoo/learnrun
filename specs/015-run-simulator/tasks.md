@@ -32,7 +32,7 @@ Epic: S15P31E104-234
 
 - [x] T001 순수 Kotlin/JVM `:core:simulator` 모듈 생성과 `settings.gradle.kts` 등록. 의존은 `core:domain`, coroutines, kotlinx-serialization-json만 둔다 (android/core/simulator/build.gradle.kts, android/settings.gradle.kts)
 - [x] T002 version catalog에 NanoHTTPD·nanohttpd-websocket 2.3.1 추가. app은 `debugImplementation`으로 `core:simulator`와 NanoHTTPD를, `feature:tracking`은 `testImplementation`으로 `core:simulator`를 참조한다 (android/gradle/libs.versions.toml, android/app/build.gradle.kts, android/feature/tracking/build.gradle.kts)
-- [ ] T003 새 의존성에 맞춰 `:core:simulator`·`:app`·`:feature:tracking`의 gradle.lockfile 갱신과 잠금 상태 클린 빌드 확인 (android/core/simulator/gradle.lockfile, android/app/gradle.lockfile, android/feature/tracking/gradle.lockfile)
+- [x] T003 새 의존성에 맞춰 `:core:simulator`·`:app`·`:feature:tracking`의 gradle.lockfile 갱신과 잠금 상태 클린 빌드 확인 (android/core/simulator/gradle.lockfile, android/app/gradle.lockfile, android/feature/tracking/gradle.lockfile)
 - [ ] T004 [P] Leaflet 1.9.4와 uPlot 1.6.32 파일·LICENSE를 동봉하고 버전·SHA-256·출처를 기록 (android/app/src/debug/assets/simulator/vendor/, android/app/src/debug/assets/simulator/vendor/VENDOR.md)
 
 ---
