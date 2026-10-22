@@ -7,8 +7,6 @@ import com.learnrun.core.domain.watch.WatchConnectionState
 import com.learnrun.core.domain.watch.WatchSetupIssue
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.fake.FixedClock
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -20,7 +18,7 @@ import java.time.ZoneId
 
 class PhoneWatchConnectionTest {
     private val clock = FixedClock(Instant.parse("2026-10-22T06:00:00Z"), ZoneId.of("Asia/Seoul"))
-    private val client = FakeClient()
+    private val client = FakeWatchDataLayerClient()
     private val links = WatchLinkStore()
     private val grants = MutableStateFlow(HealthConnectGrants(GrantState.GRANTED, GrantState.GRANTED))
 
@@ -135,26 +133,6 @@ class PhoneWatchConnectionTest {
                 expectNoEvents()
             }
         }
-
-    private class FakeClient : WatchDataLayerClient {
-        var nodes: List<WatchNode> = emptyList()
-        var appNodes: Set<String> = emptySet()
-        var reports: List<WatchDeviceReport> = emptyList()
-        var failure: Exception? = null
-        private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
-
-        fun changed() {
-            changes.tryEmit(Unit)
-        }
-
-        override suspend fun connectedNodes(): List<WatchNode> = failure?.let { throw it } ?: nodes
-
-        override suspend fun appNodeIds(): Set<String> = failure?.let { throw it } ?: appNodes
-
-        override suspend fun reports(): List<WatchDeviceReport> = failure?.let { throw it } ?: reports
-
-        override fun changes(): Flow<Unit> = changes
-    }
 
     private companion object {
         const val NODE = "watch-node-1"
