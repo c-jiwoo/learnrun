@@ -25,14 +25,14 @@ sealed FeedbackView
 ```
 
 - `NOT_APPLICABLE`: 무효 측정. 009가 003 결과 흐름을 보여 주므로 자리 자체를 그리지 않는다.
-- 결과 화면은 `Ready && displayOnResult`만 문장을 그린다. 011 상세는 `Ready`면 항상 그린다.
+- 결과 화면은 `resultOpenedAt + 8초` 안에 받은 `Ready`만 문장을 그리고 그때 `markShownOnResult`를 부른다. 다시 열면 `shownOnResultAt`이 있는 run만 문장을 그린다. `displayOnResult`는 서버 보조 지표라 표시 판단에 쓰지 않는다. 011 상세는 `Ready`면 항상 그린다.
 - `HIDDEN`을 받으면 Room의 문장을 지우고 `Empty(HIDDEN)`을 내보낸다. 결과 화면과 011 상세 모두 빈 자리다(US4-4).
 
 ## Compose 컴포넌트 (feature/feedback)
 
 | 컴포넌트 | 사용처 | 동작 |
 | --- | --- | --- |
-| `AiFeedbackSlot(runId, modifier)` | 009 결과 화면, 고칠 점 바로 아래 | 고정 높이 자리. `Waiting`·`Empty`면 빈 자리, `Ready`면 문장 1~2개와 "도움이 됐어요" 버튼, `ConsentOff`면 "설정에서 AI 피드백을 켤 수 있어요" 한 줄과 설정의 개인정보·동의 그룹 링크. 문장이 도착해도 자리 높이가 바뀌지 않아 아래 항목이 밀리지 않는다(US1-7). 화면에 들어오면 `markResultOpened`와 polling 시작, 나가면 polling 중단. |
+| `AiFeedbackSlot(runId, modifier)` | 009 결과 화면, 고칠 점 바로 아래 | 기다리는 동안(`Waiting`, 진입 8초 안)은 고정 높이 자리에 로딩 표시, `Ready`면 같은 자리에 문장 1~2개와 "도움이 됐어요" 버튼, 8초가 지나도 `Ready`가 아니거나 `Empty`면 오류 문구 없이 자리를 접는다(spec Clarifications 2026-10-22), `ConsentOff`면 "설정에서 AI 피드백을 켤 수 있어요" 한 줄과 설정의 개인정보·동의 그룹 링크. 문장이 도착해도 자리 높이가 바뀌지 않아 아래 항목이 밀리지 않는다(US1-7). 화면에 들어오면 `markResultOpened`와 polling 시작, 8초가 지나거나 화면을 나가면 polling 중단. |
 | `AiFeedbackDetailSection(runId)` | 011 기록 상세 | `Ready`면 문장만 보여 준다. 버튼은 없다. 재열람으로 요청하지 않는다. |
 
 자리 높이는 문장 2개·60자 기준 최대 높이로 고정한다. 정확한 값은 디자인 확정 때 정한다.
