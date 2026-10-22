@@ -4,4 +4,17 @@
     <!-- 카카오맵 SDK가 지도 타일을 받는다(research 5절). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <application>
+        <!-- 기록 카드 공유(T074). cacheDir/cards/의 공유용 복사본을 content URI로 넘긴다. -->
+        <provider
+            android:name="com.learnrun.feature.report.card.RecordCardFileProvider"
+            android:authorities="${applicationId}.cards"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/report_card_paths" />
+        </provider>
+    </application>
+
 </manifest>
