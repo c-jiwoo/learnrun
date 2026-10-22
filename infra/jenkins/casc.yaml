@@ -92,7 +92,8 @@ jobs:
                   url('https://lab.ssafy.com/s15-final/S15P31E104.git')
                   credentials('gitlab-clone')
                 }
-                branch('origin/${gitlabSourceBranch}')
+                // JCasC가 ${...}를 변수로 치환하지 않게 ^로 막는다.
+                branch('origin/^${gitlabSourceBranch}')
               }
             }
             scriptPath('Jenkinsfile')
