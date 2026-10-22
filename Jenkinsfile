@@ -33,9 +33,11 @@ def notifyMattermost(String result) {
             return
         }
         def icon = result == 'SUCCESS' ? ':white_check_mark:' : ':x:'
+        // MR은 MR 페이지, push는 커밋 페이지로 바로 갈 수 있게 링크를 단다.
+        def project = 'https://lab.ssafy.com/s15-final/S15P31E104'
         def what = env.gitlabActionType == 'MERGE'
-            ? "MR !${env.gitlabMergeRequestIid} ${env.gitlabMergeRequestTitle}"
-            : "${env.gitlabSourceBranch ?: '수동 실행'} push"
+            ? "[MR !${env.gitlabMergeRequestIid} ${env.gitlabMergeRequestTitle}](${project}/-/merge_requests/${env.gitlabMergeRequestIid})"
+            : "${env.gitlabSourceBranch ?: '수동 실행'} push" + (env.GIT_COMMIT ? " [${env.GIT_COMMIT.substring(0, 8)}](${project}/-/commit/${env.GIT_COMMIT})" : '')
         def modules = [runAndroid ? 'android' : null, runServer ? 'server' : null].findAll { it }.join(', ') ?: '빌드 대상 없음'
         def deployed = isDevPush && runServer ? (result == 'SUCCESS' ? ' / 개발 서버 배포 완료' : ' / 배포 실패 시 이전 버전 유지') : ''
         def text = "${icon} **${result}** ${what} (${modules})${deployed}\n${env.BUILD_URL}"
