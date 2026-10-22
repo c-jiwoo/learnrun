@@ -14,9 +14,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
-import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.port.RunRepository
-import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceResult
 import com.learnrun.core.domain.tracking.GuidanceSource
@@ -48,7 +46,7 @@ annotation class FatigueScope
  * 달리는 중 피로 판정·코칭(contracts/live-coaching.md "세션 수명"). 앱 시작 때 [install]로 006 `RunSessionReader.events`를 구독한다.
  *
  * - `Started`에서 [FatigueContextLoader]로 맥락을 고정하고 1Hz 샘플을 5초 프레임으로 묶어 [FatigueEngine]에 넣는다. "워치만"이면 세션을 만들지 않는다.
- * - 신호가 열리고 닫힐 때 [FatigueSignalFeed]에 한 번씩 내고 001 `appendTracking`으로 저장한다.
+ * - 신호가 열리고 닫힐 때 [FatigueSignalFeed]에 한 번씩 내고 001 `appendFatigueSignals`로 저장한다.
  * - [CoachingPolicy]가 고른 안내를 006 [VoiceGuidance]에 요청한다. `fatigue.cadence`면 먼저 메트로놈을 요청한다.
  *   `Spoken`이면 신호를 `spoken=true`로 바꾼다. 만료 시각(판정 + 10초)이 지난 안내는 요청하지 않는다.
  * - 프로세스가 다시 떠 중간 저장된 기록이 있으면 그 기록을 재생해 엔진 상태를 되살린다. 저장된 신호는 같은 id를 쓴다.
@@ -240,24 +238,11 @@ class FatigueSession
             }
         }
 
-        // 006 중간 저장과 같은 patch로 신호만 더한다. 수치는 저장된 현재 값을 그대로 실어 바꾸지 않는다.
+        // 저장소 트랜잭션에서 신호만 갱신해 006 중간 저장의 진행 수치를 덮어쓰지 않는다.
         private suspend fun persist(
             runId: RunId,
             signal: FatigueSignal,
         ) {
-            val tracking = runs.observe(runId).first()?.tracking ?: return
-            runs.appendTracking(runId, tracking.patchWith(signal))
+            runs.appendFatigueSignals(runId, listOf(signal))
         }
-
-        private fun Tracking.patchWith(signal: FatigueSignal) =
-            TrackingPatch(
-                elapsedMs = elapsedMs,
-                movingMs = movingMs,
-                maxContinuousMovingMs = maxContinuousMovingMs,
-                durationGoalAchieved = durationGoalAchieved,
-                distanceMeters = distanceMeters,
-                averagePaceSecPerKm = averagePaceSecPerKm,
-                stepCount = stepCount,
-                fatigueSignals = listOf(signal),
-            )
     }

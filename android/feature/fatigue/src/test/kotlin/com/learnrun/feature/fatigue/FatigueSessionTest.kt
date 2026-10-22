@@ -2,7 +2,11 @@ package com.learnrun.feature.fatigue
 
 import app.cash.turbine.test
 import com.learnrun.core.domain.fatigue.FatiguePhrases
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.tracking.GuidanceResult
 import com.learnrun.core.domain.tracking.GuidanceSource
 import com.learnrun.core.domain.tracking.MetronomeSource
@@ -19,6 +23,59 @@ import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FatigueSessionTest {
+    @Test
+    fun `신호 저장 직전에 006이 진행 수치를 저장해도 최신 값을 유지한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            var checkpoints = 0
+            val latest =
+                TrackingPatch(
+                    elapsedMs = 610_000,
+                    movingMs = 605_000,
+                    maxContinuousMovingMs = 605_000,
+                    durationGoalAchieved = true,
+                    distanceMeters = 1_600.0,
+                    averagePaceSecPerKm = 378.0,
+                    stepCount = 1_700,
+                )
+            val harness =
+                SessionHarness(backgroundScope, FatigueScenarios.cadenceDrop15Min()) { repository ->
+                    object : RunRepository by repository {
+                        private suspend fun checkpoint(id: RunId) {
+                            checkpoints++
+                            repository.appendTracking(id, latest)
+                        }
+
+                        override suspend fun appendTracking(
+                            id: RunId,
+                            patch: TrackingPatch,
+                        ) = checkpoint(id).let { repository.appendTracking(id, patch) }
+
+                        override suspend fun appendFatigueSignals(
+                            id: RunId,
+                            signals: List<FatigueSignal>,
+                        ) = checkpoint(id).let { repository.appendFatigueSignals(id, signals) }
+                    }
+                }
+            harness.start()
+            harness.runs.appendTracking(
+                harness.scenario.run.id,
+                latest.copy(elapsedMs = 600_000, movingMs = 600_000, distanceMeters = 1_500.0, stepCount = 1_600),
+            )
+            harness.run()
+
+            val tracking = harness.stored().tracking
+            assertTrue(checkpoints >= 3) // 신호 열림·발화·닫힘 저장 모두 006 저장과 교차한다.
+            assertEquals(latest.elapsedMs, tracking.elapsedMs)
+            assertEquals(latest.movingMs, tracking.movingMs)
+            assertEquals(latest.maxContinuousMovingMs, tracking.maxContinuousMovingMs)
+            assertEquals(latest.durationGoalAchieved, tracking.durationGoalAchieved)
+            assertEquals(latest.distanceMeters, tracking.distanceMeters)
+            assertEquals(latest.averagePaceSecPerKm, tracking.averagePaceSecPerKm)
+            assertEquals(latest.stepCount, tracking.stepCount)
+            assertTrue(tracking.fatigueSignals.single().spoken)
+            assertTrue(tracking.fatigueSignals.single().endedAt != null)
+        }
+
     @Test
     fun `신호가 열리고 닫힐 때 이벤트를 한 번씩 내고 observe와 저장 기록에 남긴다`() =
         runTest(UnconfinedTestDispatcher()) {

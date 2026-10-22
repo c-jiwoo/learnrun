@@ -68,7 +68,7 @@
 | `events` | `SharedFlow<FatigueSignal>` | 신호가 열릴 때와 닫힐 때(`endedAt` 채움) 한 번씩 낸다. replay 0, buffer 16. 006 엔진이 구독해 `RunPolicy.onExternalSignal(state, signal)`로 넘긴다. 007은 직접 구독하지 않고 엔진이 넘긴 신호에서 `kind ∈ {FATIGUE, OVERLOAD}`를 id당 한 번 반영한다(007 FR-024·FR-025). |
 | `observe(runId)` | `StateFlow<SignalSnapshot>` | 늦게 구독한 쪽이 지금 상태를 읽는다. `signals`(열린 신호 포함), `hasFatigueOrOverload`(009 RP-04: 한 번이라도 `FATIGUE`·`OVERLOAD`가 있었으면 true). |
 
-`events`는 놓친 값을 다시 주지 않는다. 지금 상태가 필요하면 `observe`를 읽는다. 둘 다 프로세스 안 값이며 저장 원본은 001 `RunRecord.fatigueSignals`다. 달리는 중 열리고 닫힌 신호는 `FatigueSession`이 `RunRepository.appendTracking`으로 바로 쓴다. 끝난 뒤 009는 저장된 `fatigueSignals`로 같은 값을 계산한다.
+`events`는 놓친 값을 다시 주지 않는다. 지금 상태가 필요하면 `observe`를 읽는다. 둘 다 프로세스 안 값이며 저장 원본은 001 `RunRecord.fatigueSignals`다. 달리는 중 열리고 닫힌 신호와 발화 여부는 `FatigueSession`이 `RunRepository.appendFatigueSignals`로 바로 쓴다. 저장소 트랜잭션 안에서 신호만 id 기준으로 추가·갱신하고, 006이 저장하는 시간·거리·걸음 수 등 진행 수치는 건드리지 않는다. 끝난 뒤 009는 저장된 `fatigueSignals`로 같은 값을 계산한다.
 
 ## 세션 수명
 

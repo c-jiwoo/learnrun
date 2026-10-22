@@ -9,6 +9,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.tracking.RunSample
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
@@ -31,9 +32,11 @@ import java.time.Instant
 class SessionHarness(
     private val scope: CoroutineScope,
     val scenario: FatigueScenario,
+    wrapRuns: (RunRepository) -> RunRepository = { it },
 ) {
     private val clock = FatigueScenarios.clock()
     val runs = InMemoryRunRepository(FatigueScenarios.OWNER, clock, SeededIdGenerator(FatigueScenarios.SEED))
+    private val sessionRuns = wrapRuns(runs)
     private val profiles = InMemoryProfileRepository(FatigueScenarios.OWNER, clock, SeededIdGenerator(FatigueScenarios.SEED))
     val reader = FakeRunSessionReader()
     val segments = FakeIntervalSegmentsReader()
@@ -48,8 +51,8 @@ class SessionHarness(
             segments = segments,
             voice = voice,
             metronome = metronome,
-            runs = runs,
-            contexts = FatigueContextLoader(runs, profiles),
+            runs = sessionRuns,
+            contexts = FatigueContextLoader(sessionRuns, profiles),
             feed = feed,
             ids = SeededIdGenerator(1),
             scope = scope,

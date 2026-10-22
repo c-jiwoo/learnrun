@@ -1,5 +1,22 @@
 # 008 검증 기록
 
+## fix: 신호 저장과 006 중간 저장의 경합 (2026-10-22)
+
+- MR !134 리뷰 수정. 신호 저장이 기록을 읽고 진행 수치를 다시 쓰는 동안 006 중간 저장이 끼면 최신 수치가 옛 값으로 덮이는 문제를 재현했다.
+- 회귀 테스트는 신호 열림·발화·닫힘 저장 직전에 006 중간 저장을 넣는다. 수정 전 `FatigueSessionTest` 8개 중 이 테스트 1개가 실패했고, 최신 `elapsedMs=610000`이 유지되지 않았다.
+- `RunRepository.appendFatigueSignals`를 추가했다. 실제 저장소의 공통 트랜잭션에서 신호만 id 기준으로 추가·갱신하고 tracking outbox를 함께 만든다. `FatigueSession`은 더 이상 진행 수치를 읽어 되쓰지 않는다.
+- 실제 Room 테스트에서 진행 수치 전체 보존, 같은 id 신호의 발화 여부 갱신, outbox 저장, 종료된 기록의 쓰기 거절을 확인했다.
+- 실행: 2026-10-22 17:14~17:17 KST, 소요 3분 38초. 결과: `BUILD SUCCESSFUL`.
+
+```powershell
+.\gradlew.bat :core:data:testFakeDebugUnitTest --tests '*RunTrackingSupplementTest*' :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :core:domain:ktlintCheck :core:data:ktlintCheck :core:fixtures:ktlintCheck :feature:fatigue:ktlintCheck :app:assembleFakeDebug --max-workers=2 --continue --console=plain
+```
+
+- domain 1,297개, fixtures 334개, fatigue 22개, Room 저장소 테스트 8개: 총 1,661개 통과, 실패·오류 0개.
+- 수정한 4개 모듈의 ktlint와 휴대폰 FakeDebug APK 빌드(Hilt 연결 포함) 통과. 이번 수정 뒤 전체 lint·워치 빌드·전체 CI 테스트를 다시 실행하지는 않았다.
+- 로컬 로그: `%TEMP%\learnrun-us2-race-red.log`, `%TEMP%\learnrun-us2-race-green.log`.
+- 아래 초기 US2 검증에서 발견한 결과 화면 이미지 테스트 2개 실패는 이번 수정 대상이 아니다.
+
 ## US2 검증 (2026-10-22)
 
 - 브랜치: `008-fatigue-detection/u2`
