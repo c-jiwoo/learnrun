@@ -65,7 +65,7 @@ Epic: S15P31E104-190
 - [X] T022 `FatigueContextLoader.load(runId)` 구현 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueContextLoader.kt`)
 - [X] T023 [P] 008 재생 시나리오 골격 작성. seed `8008`, clock `2026-10-20T06:00:00Z`, `Asia/Seoul` 고정, 001 `SampleRunGenerator` 시나리오를 조합하는 builder (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fatigue/FatigueScenarios.kt`)
 - [X] T066 [P] 초반 기준 창이 신호 끊김 등으로 `baselineMinWindows`(3개)보다 적으면 8분 뒤 창을 더해 3개가 찼을 때 기준을 잡고, 그 전에는 기준 없음을 돌려주는지 테스트 추가 (T009 변경) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/baseline/BaselineTrackerTest.kt`)
-- [ ] T067 `shared/rules/fatigue-rules.json`에 `baselineMinWindows: 3`을 더하고 version을 `fatigue-1.1.0`으로 올려 생성 task·`FatigueRuleSet`에 반영한 뒤, `BaselineTracker`가 최소 창 수를 채울 때까지 뒤 창을 더해 기준을 잡도록 수정 (T018 변경) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/baseline/BaselineTracker.kt`)
+- [X] T067 `shared/rules/fatigue-rules.json`에 `baselineMinWindows: 3`을 더하고 version을 `fatigue-1.1.0`으로 올려 생성 task·`FatigueRuleSet`에 반영한 뒤, `BaselineTracker`가 최소 창 수를 채울 때까지 뒤 창을 더해 기준을 잡도록 수정 (T018 변경) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/baseline/BaselineTracker.kt`)
 
 **Checkpoint**: 엔진에 빈 detector로 기록을 재생하면 신호 0개가 결정적으로 나오고, 같은 1Hz 데이터에서 실시간 프레임과 재생 프레임이 같다.
 

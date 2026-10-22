@@ -13,6 +13,8 @@ data class FatigueRuleSet(
     // 초반 기준·판정 가능 길이(research 3절)
     val warmupExcludeMs: Long,
     val baselineWindowMs: Long,
+    // 초반 기준에 필요한 페이스 있는 1분 창 수. 모자라면 뒤 창을 더한다.
+    val baselineMinWindows: Int,
     val minEvaluableMovingMs: Long,
     // 휴대폰 피로 조건(research 6절)
     val cadenceDropRatio: Double,
@@ -90,6 +92,7 @@ data class FatigueRuleSet(
 
     private fun ints(): List<Pair<String, Int>> =
         listOf(
+            "baselineMinWindows" to baselineMinWindows,
             "hrLimitDefaultBpm" to hrLimitDefaultBpm,
             "hrMinSamplesPerMinute" to hrMinSamplesPerMinute,
             "hrIrregularJumpBpm" to hrIrregularJumpBpm,
@@ -116,6 +119,7 @@ data class FatigueRuleSet(
                 version = FatigueRulesJson.VERSION,
                 warmupExcludeMs = FatigueRulesJson.WARMUP_EXCLUDE_MS,
                 baselineWindowMs = FatigueRulesJson.BASELINE_WINDOW_MS,
+                baselineMinWindows = FatigueRulesJson.BASELINE_MIN_WINDOWS,
                 minEvaluableMovingMs = FatigueRulesJson.MIN_EVALUABLE_MOVING_MS,
                 cadenceDropRatio = FatigueRulesJson.CADENCE_DROP_RATIO,
                 paceSlowdownRatio = FatigueRulesJson.PACE_SLOWDOWN_RATIO,
