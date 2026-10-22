@@ -1,11 +1,15 @@
 package com.learnrun.core.data.health
 
 import android.content.Context
+import android.content.Intent
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.WeightRecord
 import com.learnrun.core.data.watch.HealthConnectGrants
+import com.learnrun.core.data.watch.WatchRemoteLauncher
 import com.learnrun.core.domain.model.GrantState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,5 +94,20 @@ class HealthConnectPermissionStore(
 
         /** 설정의 "Health Connect 권한 허용"에서 한 번에 요청하는 권한. */
         val REQUESTED: Set<String> = setOf(READ_HEART_RATE, READ_WEIGHT, READ_IN_BACKGROUND)
+
+        // Android 13 이하에서 따로 설치하는 Health Connect 앱.
+        private const val PROVIDER_PACKAGE = "com.google.android.apps.healthdata"
+
+        /** 권한 요청 화면. 결과는 허용된 권한 목록이다. */
+        fun requestContract(): ActivityResultContract<Set<String>, Set<String>> =
+            PermissionController.createRequestPermissionResultContract()
+
+        /** 쓸 수 있으면 Health Connect 권한 설정, 없으면 설치 화면을 연다. */
+        fun settingsIntent(available: Boolean): Intent =
+            if (available) {
+                Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+            } else {
+                WatchRemoteLauncher.storeIntent(PROVIDER_PACKAGE)
+            }
     }
 }

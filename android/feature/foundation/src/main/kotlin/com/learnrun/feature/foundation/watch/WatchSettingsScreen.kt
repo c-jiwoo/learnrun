@@ -18,12 +18,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
@@ -94,6 +98,39 @@ sealed interface WatchSettingsAction {
 
     // Health Connect 권한 화면, 없으면 설치 화면으로 간다.
     data object OpenHealthConnectSettings : WatchSettingsAction
+}
+
+/**
+ * app NavHost의 설정 "워치" route가 그린다. 연결·해제는 ViewModel이, 나머지 이동은 [onPlatformAction]이 맡는다.
+ * 워치 앱 설치·권한이나 Health Connect 권한 화면에서 돌아오면 다시 읽는다.
+ */
+@Composable
+fun WatchSettingsRoute(
+    controller: WatchSettingsController,
+    onBack: () -> Unit,
+    onPlatformAction: (WatchSettingsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val viewModel = viewModel { WatchSettingsViewModel(controller) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
+    state?.let {
+        WatchSettingsScreen(
+            state = it,
+            onAction = { action ->
+                when (action) {
+                    WatchSettingsAction.Back -> onBack()
+                    WatchSettingsAction.Connect -> viewModel.connect()
+                    WatchSettingsAction.Disconnect -> viewModel.disconnect()
+                    else -> onPlatformAction(action)
+                }
+            },
+            modifier = modifier,
+        )
+    }
 }
 
 /** 설정 > 연결(Figma 187:2). 아래 연결·해제 버튼은 스크롤과 상관없이 화면 하단에 둔다. */
