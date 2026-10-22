@@ -60,6 +60,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
+import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.interval.HeartRateBasis
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
@@ -96,7 +97,9 @@ import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.StartRun
 import com.learnrun.feature.report.navigation.ReportEntry
+import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
+import com.learnrun.feature.report.navigation.closeReport
 import com.learnrun.feature.report.navigation.reportGraph
 import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.feature.stage.home.StageHomeViewModel
@@ -185,6 +188,7 @@ object NavigationTestTags {
 // assessment: 003 측정 결과·제안 저장소. 없으면(화면 뼈대 테스트) 측정 화면 대신 자리 표시 화면을 그린다.
 // stages: 001 스테이지 저장소. 003 재선택 안내가 사다리 예약을 읽는다.
 // runScreen: 006 달리기 화면. 끝나면 runId로 009 결과 화면에 간다. 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
+// resultScreen: 009 결과 화면. 닫기·측정 결과(003)로 넘기기 콜백을 받는다. 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
 // voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
@@ -202,6 +206,15 @@ fun LearnRunNavHost(
     assessment: AssessmentRepository? = null,
     stages: StageRepository? = null,
     runScreen: (@Composable (onFinished: (runId: String) -> Unit) -> Unit)? = null,
+    resultScreen: (
+        @Composable (
+            runId: String,
+            entry: ReportEntry,
+            onClose: () -> Unit,
+            onOpenAssessment: (runId: String) -> Unit,
+        ) -> Unit
+    )? =
+        null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
@@ -241,6 +254,14 @@ fun LearnRunNavHost(
         }
     val tabs = visibleTopLevelDestinations(featureFlags)
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
+    // 009 결과 화면을 닫을 때 갈 곳. runId가 Id 형식이 아니면 003 화면을 열 수 없어 스테이지 화면으로 간다.
+    val reportExitRoutes =
+        remember {
+            ReportExitRoutes(
+                stage = LearnRunRoutes.STAGE,
+                assessmentResult = { id -> Id.parse(id).getOrNull()?.let(AssessmentRoutes::result) ?: LearnRunRoutes.STAGE },
+            )
+        }
     val startDestination = remember { if (signedIn) LearnRunRoutes.STAGE else LearnRunRoutes.SIGNUP }
     val currentRoute =
         navController
@@ -500,8 +521,21 @@ fun LearnRunNavHost(
                     DestinationPlaceholder(title = stringResource(R.string.run_title))
                 }
             }
-            // 009 결과 화면. U1이 실제 화면을 붙이기 전까지는 009 자리 표시 화면이다.
-            reportGraph()
+            // 009 결과 화면. resultScreen이 없으면(화면 뼈대 테스트) 009 자리 표시 화면이다.
+            // 닫기는 들어온 경로와 측정 기록 여부로 정한다(FR-037, T047 closeReport). 측정 기록은 003 결과 route로 넘긴다.
+            reportGraph(
+                resultScreen =
+                    resultScreen?.let { screen ->
+                        { runId, entry ->
+                            screen(
+                                runId,
+                                entry,
+                                { navController.closeReport(runId, entry, isAssessment = false, routes = reportExitRoutes) },
+                                { id -> navController.closeReport(id, entry, isAssessment = true, routes = reportExitRoutes) },
+                            )
+                        }
+                    },
+            )
             // 003 측정 결과·사다리 제안·실력 재기.
             assessmentGraph(
                 repository = assessment,

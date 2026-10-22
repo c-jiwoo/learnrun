@@ -38,7 +38,7 @@
 
 ## 5. 완료 판단
 
-- **Decision**: 완료 여부의 원본은 006이 쓰는 001 계약 1.1.0 `Tracking.completed`(006 FR-039)다. `CompletionRule.isCompleted(start, tracking, intervals)`는 `core/domain`에서 이 값을 먼저 읽고, 값이 없는 기록(1.1.0 이전 기록)만 006 FR-039를 그대로 옮긴 규칙으로 계산한다. 이어 달리는 시간은 `durationGoalAchieved == true`, 거리·기록 줄이기는 `distanceMeters ≥ goalSnapshot.goal.distanceMeters`, 인터벌은 007이 제공하는 `IntervalCompletion.isCompleted(intervals)`를 쓴다.
+- **Decision**: 완료 여부의 원본은 006이 쓰는 001 계약 1.1.0 `Tracking.completed`(006 FR-039)다. `CompletionRule.isCompleted(start, tracking, intervals)`는 `core/domain`에서 이 값을 먼저 읽고, 값이 없는 기록(1.1.0 이전 기록)만 006 FR-039를 그대로 옮긴 규칙으로 계산한다. 이어 달리는 시간은 `durationGoalAchieved == true`, 거리·기록 줄이기는 `distanceMeters ≥ goalSnapshot.goal.distanceMeters`, 인터벌은 007이 저장한 `intervalSummary.completed`를 읽는다. 현재 007에는 `IntervalCompletion` port가 없으며 `IntervalPolicy.finalize`가 완료 여부를 요약과 `Tracking.completed`에 함께 저장한다. 둘 다 없는 과거 기록은 `PENDING`을 유지한다. 종료 중이던 구간도 `endedAt`이 기록되므로 구간 목록만으로 완료를 추정하지 않는다(2026-10-21 실제 구현·007 결과 계약 대조).
 - **Rationale**: 완료 여부를 한 곳(006)에서 저장하면 004 인정, 012 XP, 011 기록 표시가 같은 값을 본다. 계산 규칙을 남겨 두면 옛 기록도 같은 결과로 재현된다(FR-026).
 - **Alternatives considered**: 004가 매번 계산만 하는 방식은 006·012와 판단이 갈릴 수 있다. 004가 `completed`를 쓰는 방식은 tracking 영역의 작성자가 둘이 된다.
 

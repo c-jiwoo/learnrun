@@ -29,6 +29,9 @@ import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
+import com.learnrun.feature.interval.result.IntervalResultSection
+import com.learnrun.feature.report.ResultRoute
+import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
@@ -128,6 +131,18 @@ class MainActivity : ComponentActivity() {
                                         viewModel = hiltViewModel(),
                                         onFinished = { onFinished(it.toString()) },
                                         policySlot = { RunPolicySlot(it) },
+                                    )
+                                },
+                                resultScreen = { _, _, onClose, onOpenAssessment ->
+                                    // runId·entry는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
+                                    ResultRoute(
+                                        viewModel = hiltViewModel(),
+                                        onClose = onClose,
+                                        onOpenAssessment = onOpenAssessment,
+                                        slots =
+                                            ResultScreenSlots(
+                                                intervalSection = { model -> IntervalResultSection(model.intervals, model.summary) },
+                                            ),
                                     )
                                 },
                                 voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },

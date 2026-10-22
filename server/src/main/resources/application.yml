@@ -39,3 +39,11 @@ learnrun:
       service-key: ${LEARNRUN_WEATHER_KMA_SERVICE_KEY:}
       connect-timeout: ${LEARNRUN_WEATHER_KMA_CONNECT_TIMEOUT:3s}
       read-timeout: ${LEARNRUN_WEATHER_KMA_READ_TIMEOUT:3s}
+  # 009 DEM 고도 조회(research 6절). 타일 폴더가 없거나 비어 있어도 서버는 뜨고, 조회는 503 ELEVATION_UNAVAILABLE이다.
+  # 실제 타일은 EC2에 받아 둔 뒤 LEARNRUN_ELEVATION_TILE_DIR로 넘긴다.
+  elevation:
+    dataset: ${LEARNRUN_ELEVATION_DATASET:copernicus-glo30}
+    tile-dir: ${LEARNRUN_ELEVATION_TILE_DIR:}
+    max-cached-tiles: ${LEARNRUN_ELEVATION_MAX_CACHED_TILES:4}
+    # 읽지 못한 타일은 이 시간 동안 다시 읽지 않는다(negative cache).
+    failed-tile-retry: ${LEARNRUN_ELEVATION_FAILED_TILE_RETRY:5m}

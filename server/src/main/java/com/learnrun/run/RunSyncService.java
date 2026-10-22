@@ -1,6 +1,7 @@
 package com.learnrun.run;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnrun.run.report.ReportConsistencyValidator;
 import com.learnrun.shared.contract.ContractVersion;
 import com.learnrun.shared.error.ApiException;
 import com.learnrun.shared.error.ConflictException;
@@ -46,6 +47,7 @@ public class RunSyncService {
   public static final String SCOPE = "runs:sync";
 
   private final RunPayloadValidator validator;
+  private final ReportConsistencyValidator reportConsistency;
   private final RunEntityRepository runs;
   private final JdbcTemplate jdbc;
   private final MutationLedger ledger;
@@ -58,6 +60,7 @@ public class RunSyncService {
 
   public RunSyncService(
       RunPayloadValidator validator,
+      ReportConsistencyValidator reportConsistency,
       RunEntityRepository runs,
       JdbcTemplate jdbc,
       MutationLedger ledger,
@@ -68,6 +71,7 @@ public class RunSyncService {
       Clock clock,
       PlatformTransactionManager transactionManager) {
     this.validator = validator;
+    this.reportConsistency = reportConsistency;
     this.runs = runs;
     this.jdbc = jdbc;
     this.ledger = ledger;
@@ -164,7 +168,7 @@ public class RunSyncService {
     boolean changed =
         switch (payload) {
           case TrackingPayload p -> applyTracking(run, p);
-          case ReportPayload p -> applyReport(run, p);
+          case ReportPayload p -> applyReport(run, start, p);
           case JudgementPayload p -> applyJudgement(run, start, p);
           case StartPayload p -> throw new IllegalStateException("handled above");
         };
@@ -244,11 +248,13 @@ public class RunSyncService {
     return true;
   }
 
-  private boolean applyReport(RunEntity run, ReportPayload payload) {
+  private boolean applyReport(RunEntity run, RunStart start, ReportPayload payload) {
     Report before = run.getReport() != null ? read(run.getReport(), Report.class) : null;
     Report after = keepStored(payload, before);
     if (after.equals(before)) return false;
     validator.checkReportChange(before, after);
+    // 009: 비율·통과·실측 기록·목표 기록 관계. 저장된 값과 합친 뒤의 report로 본다.
+    reportConsistency.check(start, after);
     run.setReport(write(after));
     run.setReportRevision(run.getReportRevision() + 1);
     return true;

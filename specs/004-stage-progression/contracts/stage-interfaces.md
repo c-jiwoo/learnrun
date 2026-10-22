@@ -48,7 +48,7 @@ Phase 5 구현 범위: `MAINTENANCE + Lower(n)`은 현재 사다리 첫 단계 �
 
 `StageDecision.weeklyGuide: WeeklyRunGuide? = null`은 인정된 runId를 추가한 주간 안내다. null이면 해당 안내를 쓰지 않는다. 빈도·기본 배치·기존 인정 기록을 유지하며, 과거 주 기록을 현재 주로 옮기지 않는다. 승급 목표와 페이스는 저장된 사다리의 `LadderCalculator.stepAt` 결과를 사용한다.
 
-`CompletionRule.isCompleted(start, tracking, intervals)`의 `start`는 기록의 불변 목표인 `GoalSnapshot`이다. `RunStartSnapshot`에는 기록 유지 목표 값이 없으므로 현재 프로필·현재 단계에서 목표를 다시 가져오지 않는다. `tracking.completed`가 있으면 그대로 사용하고, 없을 때만 축별 이전 기록 계산을 한다. 인터벌의 이전 기록 계산은 Phase 7에서 연결한다. 연결 전에는 `tracking.completed`가 없는 인터벌 기록의 판정을 `PENDING`으로 보존한다. 완료 여부가 들어오면 다시 판정하며, 명시된 `true`·`false`는 그대로 인정한다.
+`CompletionRule.isCompleted(start, tracking, intervals)`의 `start`는 기록의 불변 목표인 `GoalSnapshot`이다. `RunStartSnapshot`에는 기록 유지 목표 값이 없으므로 현재 프로필·현재 단계에서 목표를 다시 가져오지 않는다. `tracking.completed`가 있으면 그대로 사용하고, 없을 때만 축별 이전 기록 계산을 한다. 인터벌은 `tracking.completed`가 없을 때만 저장된 `intervalSummary.completed`를 읽는다(007 결과 계약). 둘 다 없으면 판정을 `PENDING`으로 보존하며 완료 근거가 들어오면 다시 판정한다. 명시된 `tracking.completed`의 `true`·`false`가 요약보다 우선한다. 구간의 종료 시각·달성률·통과 여부로 완료를 추정하거나 004가 tracking 값을 다시 쓰지 않는다. `finalizeJudgement`는 저장할 판정·StageState·guide만 검증한다. 과거 tracking·report 전체를 현재 입력 규칙으로 다시 검증하지 않으며, 새 기록 입력의 전체 검증은 그대로 유지한다. 판정 outbox에도 judgement 영역만 담는다.
 
 ## 2. 오늘의 달리기 조회 — 005·012·013
 
@@ -89,7 +89,7 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 
 `TodayRunPlan`은 화면 상태용 값이며 `RunSelection`을 저장하지 않는다. 선택 유지(005의 30분 draft)는 005가 맡는다.
 
-선택 규칙: INTERVAL은 `kind = MAINTENANCE` 자리를 대체한다. CHALLENGE로 바꾸면 `stage`를 Current로 정규화하고 인터벌 정보를 버린다(FR-023). 013 watch는 넘겨받은 `ResolvedRunTarget`이 없거나 날짜가 다르면 `ResolveRunSelection`을 쓰지 않고 "현재 단계 기록 유지"만 허용한다(013 FR-036).
+선택 규칙: INTERVAL은 `kind = MAINTENANCE` 자리를 대체한다. 현재 또는 낮은 단계의 유지 목표·페이스를 쓰고, 처음 달려요 사용자는 `WALK_RUN`, 그 외는 `STANDARD`를 007에 넘긴다. 주간 기본 회차가 도전이어도 사용자가 기록 유지로 바꾸면 인터벌을 고를 수 있다. `prepareStart`에 명시적인 `RunSelection`이 있으면 현재 저장 사다리로 다시 해석한다. 선택 의도 없이 007이 완성한 snapshot만 넘기는 기존 호출은 snapshot 검증 경로를 유지하며, 004가 007 구간 구성을 다시 계산하지 않는다. CHALLENGE로 바꾸면 `stage`를 Current로 정규화하고 인터벌 정보를 버린다(FR-023). 013 watch는 넘겨받은 `ResolvedRunTarget`이 없거나 날짜가 다르면 `ResolveRunSelection`을 쓰지 않고 "현재 단계 기록 유지"만 허용한다(013 FR-036).
 
 ### 주간 진행 읽기 — 011·012
 
