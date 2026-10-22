@@ -85,7 +85,18 @@ class IntervalComparisonTest {
         // 전환 뒤 15초를 빼야 하므로 구간 시작 다음 1분 창부터 본다.
         assertEquals(lastRecovery.startedAt!!.plusSeconds(60), signal.startedAt)
         assertNotNull(signal.evidence["paceRatio"])
+        // 구간 하나 안에서만 이어 보므로 그 회복 구간의 마지막 판정 창 끝(구간 끝 1분 전)에 닫힌다.
+        assertEquals(lastRecovery.startedAt!!.plusSeconds(180), signal.endedAt)
         val liveSignal = live(run).signals.single()
         assertEquals(signal.copy(id = liveSignal.id), liveSignal)
+    }
+
+    @Test
+    fun `떨어진 같은 종류 구간을 이어 붙이지 않는다`() {
+        val run = FatigueScenarios.shortRepInterval().run
+
+        // 뒤 두 FAST가 각각 1분씩 지쳤지만, 구간마다 끊어서 보므로 2분이 차지 않는다.
+        assertTrue(FatigueEngine.replay(run, contextOf(run)).signals.isEmpty())
+        assertTrue(live(run).signals.isEmpty())
     }
 }

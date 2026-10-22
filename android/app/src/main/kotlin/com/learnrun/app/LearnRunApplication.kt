@@ -6,6 +6,7 @@ import androidx.work.Configuration
 import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.report.PendingReportStartup
+import com.learnrun.core.data.report.RecordCardImageStartup
 import com.learnrun.core.data.report.UploadHoldStartup
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
@@ -44,6 +45,10 @@ class LearnRunApplication :
     @Inject
     lateinit var pendingReportStartup: PendingReportStartup
 
+    // 009: 지워진 기록의 카드 이미지와 공유용 복사본을 계정 DB가 열리면 정리한다.
+    @Inject
+    lateinit var recordCardImageStartup: RecordCardImageStartup
+
     override fun onCreate() {
         super.onCreate()
         activityTracker.install(this)
@@ -52,6 +57,7 @@ class LearnRunApplication :
         judgementApplier.install()
         uploadHoldStartup.install()
         pendingReportStartup.install()
+        recordCardImageStartup.install()
         // 009: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
         KakaoMapInitializer.initialize(this)
     }

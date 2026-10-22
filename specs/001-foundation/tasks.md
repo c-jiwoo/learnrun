@@ -48,6 +48,11 @@ Epic: S15P31E104-82
 - [x] T161 서버 clone 위치를 `/srv/S15P31E104`에서 `/home/ubuntu/workspace/S15P31E104`로 옮긴다. 폴더를 그대로 옮기고(서버 env 파일 포함) nginx·Docker drop-in 심볼릭 링크와 두 compose를 새 위치에서 다시 올린 뒤 quickstart E-1·E-2·E-2b와 Jenkins 로그인을 확인한다 (T158 변경) (infra/README.md, infra/jenkins/compose.yaml, specs/001-foundation/research.md) (S15P31E104-216)
 - [x] T162 Jenkins 플러그인을 더한다: 단계별 막대 현황(`pipeline-stage-view`)·단계 그래프(`pipeline-graph-view`), 콘솔 색상(`ansicolor`), Android lint·컴파일 경고 수집(`warnings-ng`, Jenkinsfile `recordIssues`, 빌드 성패는 바꾸지 않음), 상태 배지(`embeddable-build-status`), Grafana 연동용 지표(`prometheus`, tailnet 전용), OS를 따르는 테마(`dark-theme`) (T159 변경) (infra/jenkins/plugins.txt, infra/jenkins/casc.yaml, Jenkinsfile) (S15P31E104-216)
 - [ ] T163 Mattermost 빌드 알림에 결과별 GIF를 붙인다: MR 빌드는 MR 링크, push 빌드는 커밋 링크를 메시지에 달고, 성공은 `success.gif`, 실패는 `failure.gif`를 저장소 `infra/nginx/static/ci/`에 두고 공개 nginx `/static/ci/`로 제공하며, 알림은 색 막대(성공 초록·실패 빨강)와 GIF를 attachment로 보낸다. nginx(`www-data`)는 `ubuntu` 그룹으로 clone을 읽는다 (T138 변경) (Jenkinsfile, infra/nginx/learnrun.conf, infra/nginx/static/ci/, infra/README.md) (S15P31E104-93)
+- [ ] T165 Jenkins 빌드를 동시에 돌린다. `disableConcurrentBuilds`를 빼고 배포만 lock(`flock`)으로 하나씩, 더 새 커밋이 이미 배포됐으면 건너뛴다 (T137 변경) (Jenkinsfile) (S15P31E104-93)
+- [ ] T166 Draft MR은 빌드하지 않는다(gitlab trigger `skipWorkInProgressMergeRequest`). ready로 바꾸면 그때 빌드한다. MR 댓글 `/jenkins`로 다시 빌드할 수 있게 note trigger를 켠다 (T137 변경) (infra/jenkins/casc.yaml) (S15P31E104-93)
+- [ ] T167 Jenkinsfile은 항상 dev에서 읽고, 빌드할 코드는 Jenkinsfile에서 MR 소스 브랜치(push는 dev)를 직접 받는다. 모든 빌드가 같은 파이프라인으로 돌고 MR이 파이프라인을 바꿀 수 없다 (T137 변경) (Jenkinsfile, infra/jenkins/casc.yaml) (S15P31E104-93)
+- [ ] T168 JCasC 파일을 폴더째 mount해 `git pull`과 reload만으로 반영되게 한다. 파일 하나를 mount하면 pull이 새로 쓴 파일이 컨테이너에 보이지 않는다 (T159 변경) (infra/jenkins/casc/casc.yaml, infra/jenkins/compose.yaml, infra/README.md) (S15P31E104-93)
+- [ ] T169 Jenkins의 Gradle daemon은 10분 쉬면 내리고, Android 빌드는 lock(`flock`)으로 한 번에 하나만 돈다. Android 빌드 둘이 겹치면 서버 메모리(15GB)가 바닥났다 (T165 변경) (Jenkinsfile) (S15P31E104-93)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
@@ -314,7 +319,7 @@ Epic: S15P31E104-82
 - [x] T133 [P] Room migration 테스트 틀을 만들어 schema 1(계약 1.1.0) 이후 변경이 검증되게 한다 (android/core/data/src/androidTest/kotlin/com/learnrun/core/data/db/LearnRunDatabaseMigrationTest.kt)
 - [x] T134 SC-006 측정용 instrumentation 테스트를 쓴다: 정상 실행 조건에서 연결 복구 후 5분 안에 SYNCED, 유실 0. Doze·강제 중지 지연은 별도 기록 (android/app/src/androidTest/kotlin/com/learnrun/app/sync/OfflineSyncLatencyTest.kt)
 - [x] T135 quickstart.md 전체 시나리오(US1~US6)를 `fakeDebug`·`serverDebug`로 돌리고 시나리오별 결과와 어긋난 점을 결과 기록 파일에 남긴다 (specs/001-foundation/verification.md)
-- [ ] T141 Docker가 있는 환경(EC2 Jenkins 또는 로컬 Docker)에서 Testcontainers 서버 테스트(`FoundationContractTest`·`FoundationSyncIntegrationTest` 17건)를 실제로 돌리고 결과를 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
+- [x] T141 Docker가 있는 환경(EC2 Jenkins 또는 로컬 Docker)에서 Testcontainers 서버 테스트(`FoundationContractTest`·`FoundationSyncIntegrationTest` 17건)를 실제로 돌리고 결과를 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [ ] T142 에뮬레이터에서 `androidTest`(`SignupFlowTest`, `PermissionFlowScreenTest`, `BatteryGuideTest`, `ConsentSettingsTest`, `LearnRunDatabaseMigrationTest`, `OfflineSyncLatencyTest`)를 실행하고 SC-006 실측과 Doze·강제 중지 지연을 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [ ] T143 실제 Google OAuth client(Android·Web)와 개발 서버로 `serverDebug` 가입·로그인·재설치 복원(quickstart 1-1~1-8, 4-x)을 확인하고 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [x] T151 로그·DB 민감 정보 검사 테스트(`LogRedactionTest`)를 Java로 옮기고, 서버 Kotlin plugin을 빼고 `server/src/**/*.kt`가 0개인지 확인한다 (T132 변경) (server/src/test/java/com/learnrun/shared/LogRedactionTest.java) (S15P31E104-109)

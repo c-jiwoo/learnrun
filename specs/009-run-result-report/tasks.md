@@ -196,17 +196,17 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 5
 
-- [ ] T068 [P] [US5] 카드 내용 테스트 작성: 스테이지·달린 시간·"목표 페이스로 달린 시간 N%"(내림, 비율 null이면 줄 생략)·선택한 비교 문구만, 좌표·경로·닉네임 없음(SC-008) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/card/CardContentBuilderTest.kt`)
-- [ ] T069 [P] [US5] Compose UI·계측 테스트 작성: "오늘의 한 장" → 사진 선택 → 공유 3번 탭 이내, 비교 문구 켜기, 결과 PNG에 EXIF·좌표 문자열 없음, 선택기 취소 → 자동 카드만, 사진 없이 닫기 → `AUTO` 저장 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/RecordCardTest.kt`)
+- [x] T068 [P] [US5] 카드 내용 테스트 작성: 스테이지·달린 시간·"목표 페이스로 달린 시간 N%"(내림, 비율 null이면 줄 생략)·선택한 비교 문구만, 좌표·경로·닉네임 없음(SC-008) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/card/CardContentBuilderTest.kt`)
+- [x] T069 [P] [US5] Compose UI·계측 테스트 작성: "오늘의 한 장" → 사진 선택 → 공유 3번 탭 이내, 비교 문구 켜기, 결과 PNG에 EXIF·좌표 문자열 없음, 선택기 취소 → 자동 카드만, 사진 없이 닫기 → `AUTO` 저장 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/RecordCardTest.kt`)
 
 ### Implementation for User Story 5
 
-- [ ] T070 [P] [US5] `record_cards` Room entity·DAO와 `RecordCardRepository` 작성, 기록당 `AUTO`·`PHOTO` 각 1개(새로 만들면 교체), 001 Room DB 등록과 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/RecordCardEntity.kt`)
-- [ ] T071 [P] [US5] 카드 내용 builder 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/card/CardContentBuilder.kt`)
-- [ ] T072 [US5] 카드 렌더러 구현: 미리보기 composable을 `rememberGraphicsLayer()`로 기록해 1080×1350 PNG 저장(사진은 Bitmap으로 다시 그려 EXIF 제거), 자동 카드는 디자인 시스템 배경 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/CardRenderer.kt`)
-- [ ] T073 [US5] 카드 화면 구현: `PickVisualMedia(ImageOnly)` 사진 선택·취소 처리, 011 `DistanceMilestoneRepository.phrasesFor` 비교 문구 켜기·끄기, 미리보기 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/RecordCardScreen.kt`)
-- [ ] T074 [US5] 공유 실행 구현: `FileProvider` URI로 `ACTION_SEND` + `Intent.createChooser`, `sharedAt` 갱신, manifest에 `FileProvider` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/ShareLauncher.kt`)
-- [ ] T075 [US5] 결과 화면 이탈 때 사진 카드가 없으면 `AUTO` 카드를 만들어 저장하도록 `ResultViewModel`에 연결 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
+- [x] T070 [P] [US5] `record_cards` Room entity·DAO와 `RecordCardRepository` 작성, 기록당 `AUTO`·`PHOTO` 각 1개(새로 만들면 교체), 001 Room DB 등록과 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/RecordCardEntity.kt`)
+- [x] T071 [P] [US5] 카드 내용 builder 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/card/CardContentBuilder.kt`)
+- [x] T072 [US5] 카드 렌더러 구현: 미리보기 composable을 `rememberGraphicsLayer()`로 기록해 1080×1350 PNG 저장(사진은 Bitmap으로 다시 그려 EXIF 제거), 자동 카드는 디자인 시스템 배경 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/CardRenderer.kt`)
+- [x] T073 [US5] 카드 화면 구현: `PickVisualMedia(ImageOnly)` 사진 선택·취소 처리, 011 `DistanceMilestoneRepository.phrasesFor` 비교 문구 켜기·끄기, 미리보기 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/RecordCardScreen.kt`)
+- [x] T074 [US5] 공유 실행 구현: `FileProvider` URI로 `ACTION_SEND` + `Intent.createChooser`, `sharedAt` 갱신, manifest에 `FileProvider` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/ShareLauncher.kt`)
+- [x] T075 [US5] 결과 화면 이탈 때 사진 카드가 없으면 `AUTO` 카드를 만들어 저장하도록 `ResultViewModel`에 연결 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
 
 **Checkpoint**: 모든 User Story가 각자 동작한다.
 
