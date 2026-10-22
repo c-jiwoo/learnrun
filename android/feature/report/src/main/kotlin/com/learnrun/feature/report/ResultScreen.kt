@@ -32,6 +32,10 @@ import com.learnrun.core.domain.model.run.ImprovementKind
 import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.domain.report.slot.IntervalSectionModel
+import com.learnrun.feature.report.card.RecordCardScreen
+import com.learnrun.feature.report.card.RecordCardSection
+import com.learnrun.feature.report.card.RecordCardViewModel
+import com.learnrun.feature.report.card.rememberRecordCardController
 import com.learnrun.feature.report.route.RouteMap
 import com.learnrun.feature.report.sections.AiFeedbackSlotSection
 import com.learnrun.feature.report.sections.FatigueSlotSection
@@ -74,7 +78,7 @@ object ResultTestTags {
  * 다른 스펙·다른 스토리가 채우는 화면 자리. 비어 있으면 그 블록은 빠지고 나머지 순서는 그대로다(FR-013).
  * - [intervalSection]: 007 `IntervalResultSection`. 앱이 넘기고, 없으면 009 기본 렌더러.
  * - [perceivedExertion]: US2 토끼 표정 5단계(T052).
- * - [recordCard]: US5 오늘의 한 장.
+ * - [recordCard]: US5 오늘의 한 장. [ResultRoute]가 `RecordCardViewModel`을 받으면 자동 카드와 "오늘의 한 장" 버튼으로 채운다.
  * - [onOpenDetails]: US4 지표 그래프("자세히 보기", FR-012).
  * - [routeMap]: 경로 블록. 기본은 [RouteMap](카카오맵 또는 RouteCanvas).
  * 비교 대상 축하(T046)는 자리가 아니라 상태([ResultUiState.Ready.celebration])로 받아 [CelebrationBanner]로 그린다.
@@ -98,6 +102,7 @@ fun ResultRoute(
     onOpenAssessment: (runId: String) -> Unit,
     modifier: Modifier = Modifier,
     slots: ResultScreenSlots = ResultScreenSlots(),
+    recordCard: RecordCardViewModel? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnClose by rememberUpdatedState(onClose)
@@ -108,6 +113,39 @@ fun ResultRoute(
             }
         }
     }
+    // 오늘의 한 장(US5). 사진을 고르면 카드 화면을 결과 화면 대신 그리고, 뒤로 가면 결과 화면으로 돌아온다.
+    val card = recordCard?.let { rememberRecordCardController(it) }
+    if (recordCard != null && card != null && card.state.editing) {
+        RecordCardScreen(
+            state = card.state,
+            photo = card.photo,
+            onToggleComparison = recordCard::toggleComparison,
+            onShare = recordCard::share,
+            onBack = recordCard::closeEditor,
+            modifier = modifier,
+        )
+        return
+    }
+    val cardContent = (state as? ResultUiState.Ready)?.card
+    val screenSlots =
+        if (card == null || cardContent == null) {
+            slots
+        } else {
+            ResultScreenSlots(
+                intervalSection = slots.intervalSection,
+                perceivedExertion = slots.perceivedExertion,
+                recordCard = {
+                    RecordCardSection(
+                        content = cardContent,
+                        message = card.state.message,
+                        onPick = card.pick,
+                        onAutoCardRendered = viewModel::onAutoCardRendered,
+                    )
+                },
+                onOpenDetails = slots.onOpenDetails,
+                routeMap = slots.routeMap,
+            )
+        }
     ResultScreen(
         state = state,
         onKeep = viewModel::keep,
@@ -116,7 +154,7 @@ fun ResultRoute(
         onOpenAssessment = onOpenAssessment,
         onCelebrationShown = viewModel::onCelebrationShown,
         modifier = modifier,
-        slots = slots,
+        slots = screenSlots,
     )
 }
 

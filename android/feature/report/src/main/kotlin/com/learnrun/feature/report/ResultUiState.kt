@@ -16,6 +16,8 @@ import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.report.ShortRunRules
+import com.learnrun.core.domain.report.card.CardContent
+import com.learnrun.core.domain.report.card.CardContentBuilder
 import com.learnrun.core.domain.report.coaching.ImprovementSelector
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
@@ -31,7 +33,8 @@ import kotlin.math.roundToInt
 
 /**
  * 결과 화면 상태(contracts/screen-slots.md `ResultUiState`). 기록이 Room에서 바뀌면 다시 만들고, 바뀌지 않은 블록은 Compose가 건너뛴다.
- * 비교 대상 축하(011)는 [Ready.celebration]으로, 오늘의 한 장(US5)·체감 강도(US2)는 화면의 자리 composable로 받는다(`ResultScreenSlots`).
+ * 비교 대상 축하(011)는 [Ready.celebration]으로, 체감 강도(US2)는 화면의 자리 composable로 받는다(`ResultScreenSlots`).
+ * 오늘의 한 장(US5)은 [Ready.card] 값으로 자동 카드를 그리고, 사진 카드는 `RecordCardViewModel`이 맡는다.
  */
 sealed interface ResultUiState {
     /** 첫 Room 방출 전. */
@@ -59,6 +62,8 @@ sealed interface ResultUiState {
         val finalize: FinalizeStatus = FinalizeStatus.DONE,
         // 이번에 보일 비교 대상 축하(011 이정표). 없으면 축하 블록을 그리지 않는다.
         val celebration: MilestoneForRun? = null,
+        // 오늘의 한 장 자동 카드에 얹을 값(US5). 비교 문구는 넣지 않는다.
+        val card: CardContent? = null,
     ) : ResultUiState {
         val interval: IntervalSectionModel? get() = slots[ResultSlot.INTERVAL] as? IntervalSectionModel
         val fatigue: FatigueSectionModel? get() = slots[ResultSlot.FATIGUE] as? FatigueSectionModel
@@ -204,6 +209,7 @@ object ResultUiStateFactory {
             recommendation = record.report?.recommendation?.kind,
             perceivedExertion = record.report?.perceivedExertion,
             finalize = finalize,
+            card = CardContentBuilder.build(record, comparisonText = null),
         )
     }
 

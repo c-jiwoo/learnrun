@@ -19,6 +19,8 @@ import com.learnrun.core.domain.report.slot.AiFeedbackSource
 import com.learnrun.core.domain.report.slot.FatigueSectionSource
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.core.domain.report.slot.XpSource
+import com.learnrun.feature.report.card.CardImage
+import com.learnrun.feature.report.card.RecordCardMaker
 import com.learnrun.feature.report.di.ReportBackgroundScope
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
@@ -51,6 +53,7 @@ sealed interface ResultEvent {
  * 결과 화면 ViewModel(T044). Room의 run·기기 보조값·hold 행과 다른 스펙 자리를 관찰해 [ResultUiState]를 만든다.
  * hold 여부는 캐시하지 않고 매번 Room 값을 쓴다. 그래서 hold가 풀린 뒤 복원된 화면에는 "저장할까요?"가 없다.
  * 짧은 기록 질문에 답하지 않고 화면을 떠나면([onCleared]) hold를 푼다(FR-006). 화면 닫기 동작은 화면이 받은 콜백이 한다.
+ * 화면을 떠날 때 사진 카드가 없으면 화면이 그려 둔 자동 카드로 `AUTO` 카드를 저장한다(T075, FR-032).
  *
  * 화면을 열 때 [RunResultFinalizer]로 종료 처리를 한 번 요청한다. 처리는 앱 범위에서 돌아 화면을 닫아도 끝까지 하고, 같은 run을
  * 처리 중이면 그 처리를 기다린다. report가 이미 있으면 다시 계산하지 않는다. 기록 목록 재열람(`RECORDS`)도 report가 없으면 종료 처리를 한다.
@@ -72,6 +75,7 @@ class ResultViewModel
         @param:ReportBackgroundScope private val backgroundScope: CoroutineScope,
         finalizer: RunResultFinalizer,
         private val celebration: MilestoneCelebration,
+        private val cardMaker: RecordCardMaker,
     ) : ViewModel() {
         private val runId: RunId? =
             savedStateHandle.get<String>(ReportRoutes.RUN_ID)?.let { Id.parse(it, ReportRoutes.RUN_ID).getOrNull() }
@@ -91,6 +95,14 @@ class ResultViewModel
 
         @Volatile
         private var celebrationMarked = false
+
+        // 화면이 마지막으로 그린 자동 카드(T075). 사진 카드 없이 화면을 떠나면 이 이미지로 AUTO 카드를 저장한다.
+        @Volatile
+        private var autoCardImage: CardImage? = null
+
+        // "버리기"로 기록을 지웠다. 지운 기록에는 카드를 만들지 않는다.
+        @Volatile
+        private var discarded = false
 
         private val eventChannel = Channel<ResultEvent>(Channel.BUFFERED)
         val events: Flow<ResultEvent> = eventChannel.receiveAsFlow()
@@ -161,6 +173,11 @@ class ResultViewModel
             backgroundScope.launch { celebration.markShown(id, shown) }
         }
 
+        /** 화면이 자동 카드 미리보기를 그렸다. 값이 바뀌어 다시 그리면 마지막 이미지만 둔다. */
+        fun onAutoCardRendered(image: CardImage) {
+            autoCardImage = image
+        }
+
         /**
          * "보관": hold를 풀어 판정 없이 보관하고 보낸다. "워치만" 기록은 hold가 없어 답만 남긴다.
          * 풀지 못하면 답을 저장하지 않고 질문을 남긴다. 화면을 떠나면 [onCleared]가 다시 푼다.
@@ -187,12 +204,19 @@ class ResultViewModel
                 val held = holds.isHeld(id).getOrNull() == true
                 val outcome = if (held) holds.discard(id) else DomainResult.Success(DiscardOutcome.KEPT)
                 when (outcome.getOrNull()) {
-                    DiscardOutcome.DISCARDED -> eventChannel.send(ResultEvent.Close)
+                    DiscardOutcome.DISCARDED -> {
+                        discarded = true
+                        eventChannel.send(ResultEvent.Close)
+                    }
 
-                    DiscardOutcome.KEPT -> savedStateHandle[KEY_ANSWER] = ShortRunAnswer.DISCARD_KEPT.name
+                    DiscardOutcome.KEPT -> {
+                        savedStateHandle[KEY_ANSWER] = ShortRunAnswer.DISCARD_KEPT.name
+                    }
 
                     // 지우지 못했으면 질문을 남긴다. 화면을 떠나면 hold를 푼다.
-                    null -> unansweredHold = held
+                    null -> {
+                        unansweredHold = held
+                    }
                 }
             }
         }
@@ -203,6 +227,11 @@ class ResultViewModel
             if (id != null && unansweredHold) {
                 unansweredHold = false
                 backgroundScope.launch { holds.release(id) }
+            }
+            // 사진 카드가 없으면 자동 카드를 앨범에 넣는다(FR-032). 실패해도 결과 화면 흐름에는 영향이 없다.
+            val image = autoCardImage
+            if (id != null && image != null && !discarded) {
+                backgroundScope.launch { cardMaker.saveAutoIfNoPhoto(id, image) }
             }
             super.onCleared()
         }

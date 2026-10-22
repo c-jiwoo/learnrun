@@ -70,5 +70,23 @@
     <string name="report_celebration_title">축하해요!</string>
     <string name="report_celebration_message">지금까지 모두 %1$s만큼 달렸어요.</string>
 
+    <!-- 오늘의 한 장·기록 카드(FR-029~FR-032). 카드에는 위치·경로·이름을 넣지 않는다. -->
+    <string name="report_card_title">오늘의 한 장</string>
+    <string name="report_card_auto_title">자동 기록 카드</string>
+    <!-- 누르면 사진 선택기가 열린다. 탭 수는 오늘의 한 장 → 사진 선택 → 공유 3번(SC-008) -->
+    <string name="report_card_pick">오늘의 한 장</string>
+    <string name="report_card_auto_notice">사진을 고르지 않으면 이 카드가 앨범에 들어가요.</string>
+    <string name="report_card_stage">%1$d단계</string>
+    <string name="report_card_elapsed">달린 시간</string>
+    <string name="report_card_ratio">목표 페이스로 달린 시간 %1$d%%</string>
+    <string name="report_card_comparison_on">비교 문구 넣기</string>
+    <string name="report_card_comparison_off">비교 문구 빼기</string>
+    <string name="report_card_share">공유</string>
+    <string name="report_card_share_chooser">기록 카드 공유</string>
+    <string name="report_card_back">결과로 돌아가기</string>
+    <string name="report_card_picker_unavailable">사진을 고를 수 없어서 자동 카드만 만들어요.</string>
+    <string name="report_card_photo_failed">사진을 불러오지 못해서 자동 카드만 만들어요.</string>
+    <string name="report_card_share_failed">카드를 공유하지 못했어요. 다시 눌러 주세요.</string>
+
     <string name="report_details">자세히 보기</string>
 </resources>
