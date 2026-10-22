@@ -148,6 +148,8 @@ class MainActivity : ComponentActivity() {
                                             ResultScreenSlots(
                                                 intervalSection = { model -> IntervalResultSection(model.intervals, model.summary) },
                                             ),
+                                        // 오늘의 한 장(009 US5). 결과 화면과 같은 nav 항목이라 runId를 같이 받는다.
+                                        recordCard = hiltViewModel(),
                                     )
                                 },
                                 voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },

@@ -8,6 +8,8 @@ set -euo pipefail
 tag=$1
 cd "$(dirname "$0")"
 env_file=${LEARNRUN_ENV_FILE:-server.env}
+# compose.yaml의 server와 같은 DEM 타일 폴더(009 고도 조회).
+dem_dir=${LEARNRUN_DEM_DIR:-/srv/learnrun/dem}
 candidate=learnrun-server-candidate
 candidate_port=18080
 
@@ -28,11 +30,18 @@ trap remove_candidate EXIT
 # 첫 배포면 PostgreSQL부터 띄운다.
 compose up -d --wait postgres
 
+# 타일 폴더가 없으면 Docker가 root 소유 빈 폴더를 만들어 fetch-dem.sh가 쓰지 못한다. 서버는 떠도 고도 조회가 503이다.
+if [[ ! -d $dem_dir ]]; then
+  echo "경고: DEM 타일 폴더 $dem_dir 가 없다. sudo mkdir -p $dem_dir && sudo chown \$USER $dem_dir 후 fetch-dem.sh로 받는다(infra/README.md)." >&2
+fi
+
 remove_candidate
-# DB 주소는 compose.yaml의 server와 같게 둔다.
+# DB 주소·DEM 타일 폴더는 compose.yaml의 server와 같게 둔다.
 docker run -d --name "$candidate" --network learnrun_default \
   --env-file "$env_file" \
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/learnrun \
+  -e LEARNRUN_ELEVATION_TILE_DIR=/data/dem \
+  -v "$dem_dir:/data/dem:ro" \
   -p "127.0.0.1:$candidate_port:8080" \
   "learnrun-server:$tag" > /dev/null
 

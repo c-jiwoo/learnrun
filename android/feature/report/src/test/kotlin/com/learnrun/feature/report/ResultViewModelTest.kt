@@ -31,6 +31,8 @@ import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.UploadHoldRepository
+import com.learnrun.core.domain.report.card.CardContent
+import com.learnrun.core.domain.report.card.CardKind
 import com.learnrun.core.domain.report.coaching.ReportPhrases
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
@@ -47,8 +49,14 @@ import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.feature.report.ResultFixtures.record
 import com.learnrun.feature.report.ResultFixtures.report
 import com.learnrun.feature.report.ResultFixtures.tracking
+import com.learnrun.feature.report.card.FakeCardImages
+import com.learnrun.feature.report.card.FakeRecordCards
+import com.learnrun.feature.report.card.RecordCardMaker
+import com.learnrun.feature.report.card.fakeImage
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
+import com.learnrun.feature.report.usecase.ComparisonPhrase
+import com.learnrun.feature.report.usecase.CumulativeDistanceCard
 import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.MilestoneCelebration
@@ -63,6 +71,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -83,7 +92,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 // T044: 결과 화면 ViewModel. Room 관찰, 판정 상태별 통과 자리, 짧은 기록 질문(hold·"워치만"), 보관·버리기·화면 이탈 hold 해제, 자리 갱신.
-// 종료 처리(T041) 호출과 비교 대상 축하(T046) 연결도 여기서 본다.
+// 종료 처리(T041) 호출과 비교 대상 축하(T046) 연결, 화면 이탈 때 자동 카드 저장(T075)도 여기서 본다.
 @OptIn(ExperimentalCoroutinesApi::class)
 class ResultViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
@@ -165,6 +174,18 @@ class ResultViewModelTest {
 
     private val milestones = FakeMilestones()
 
+    // 기록 카드(T075). 자동 카드 이미지는 화면이 그려 넘긴다.
+    private val cards = FakeRecordCards()
+    private val cardImages = FakeCardImages()
+    private val cardMaker =
+        RecordCardMaker(
+            runRepository,
+            cards,
+            cardImages,
+            SeededIdGenerator(3),
+            FixedClock(Instant.parse("2026-10-22T09:00:00Z"), ZoneId.of("Asia/Seoul")),
+        )
+
     // 기기 보조값. 기본은 행이 없는 기록(다른 기기)이다.
     private val detail = MutableStateFlow<ReportDetail?>(null)
     private val closedRecommendations = mutableListOf<Pair<RunId, Instant>>()
@@ -224,6 +245,7 @@ class ResultViewModelTest {
                         clock = FixedClock(now, ZoneId.of("Asia/Seoul")),
                         updatePerceivedExertion = UpdatePerceivedExertionUseCase(exertionWriter),
                         reportUpdates = RunRepositoryReportUpdateWriter(runRepository),
+                        cardMaker = cardMaker,
                     )
                 }
             }
@@ -556,6 +578,119 @@ class ResultViewModelTest {
             assertNull(viewModel().ready().celebration)
         }
 
+    @Test
+    fun `결과 상태에 자동 카드 내용을 담는다`() =
+        runTest(dispatcher) {
+            runs.value = record(report = report(ratio = 0.889, passed = true))
+
+            assertEquals(
+                CardContent(stageNumber = 3, elapsedMs = 1_800_000, inRangeRatioPercent = 88, comparisonText = null),
+                viewModel().ready().card,
+            )
+        }
+
+    @Test
+    fun `사진 카드 없이 결과 화면을 떠나면 자동 카드를 저장한다`() =
+        runTest(dispatcher) {
+            val vm = viewModel(background = this)
+            vm.onAutoCardRendered(fakeImage("auto"))
+
+            store.clear()
+            advanceUntilIdle()
+
+            val card = cards.cards.value.single()
+            assertEquals(CardKind.AUTO, card.kind)
+            assertEquals("auto", cardImages.files.getValue(card.imagePath).decodeToString())
+        }
+
+    @Test
+    fun `사진 카드가 있으면 떠날 때 자동 카드를 만들지 않는다`() =
+        runTest(dispatcher) {
+            cardMaker.savePhoto(ResultFixtures.RUN_ID, null, fakeImage("photo"))
+            val vm = viewModel(background = this)
+            vm.onAutoCardRendered(fakeImage("auto"))
+
+            store.clear()
+            advanceUntilIdle()
+
+            assertEquals(listOf(CardKind.PHOTO), cards.cards.value.map { it.kind })
+        }
+
+    @Test
+    fun `자동 카드를 그리기 전에 떠나거나 버리기로 지웠으면 자동 카드를 만들지 않는다`() =
+        runTest(dispatcher) {
+            viewModel(background = this)
+            store.clear()
+            advanceUntilIdle()
+            assertTrue(cards.cards.value.isEmpty())
+
+            runs.value = shortRun
+            holds.held.value = true
+            val owner = ViewModelStore()
+            val vm = viewModel(background = this, owner = owner)
+            vm.onAutoCardRendered(fakeImage())
+            vm.discard()
+            advanceUntilIdle()
+            owner.clear()
+            advanceUntilIdle()
+
+            assertTrue(cards.cards.value.isEmpty())
+        }
+
+    // MR !121 리뷰: 떠날 때 자동 카드 저장이 실패하면 같은 기록의 결과 화면에 다시 들어와 그린 뒤 떠날 때 다시 만든다.
+    @Test
+    fun `자동 카드 저장이 실패하면 결과 화면에 다시 들어왔다 떠날 때 다시 만든다`() =
+        runTest(dispatcher) {
+            cards.saveFailure = DomainError.Unavailable()
+            viewModel(background = this).onAutoCardRendered(fakeImage("first"))
+            store.clear()
+            advanceUntilIdle()
+            assertTrue(cards.cards.value.isEmpty())
+            assertTrue(cardImages.files.isEmpty())
+
+            cards.saveFailure = null
+            val owner = ViewModelStore()
+            viewModel(background = this, owner = owner).onAutoCardRendered(fakeImage("again"))
+            owner.clear()
+            advanceUntilIdle()
+
+            val card = cards.cards.value.single()
+            assertEquals(CardKind.AUTO, card.kind)
+            assertEquals("again", cardImages.files.getValue(card.imagePath).decodeToString())
+        }
+
+    // MR !121 리뷰: "버리기"로 run이 지워지면 카드 행은 CASCADE로 지워지지만 이미지 파일은 남는다. 그 run의 카드 이미지도 지운다.
+    @Test
+    fun `버리기로 기록을 지우면 그 기록의 카드 이미지도 지운다`() =
+        runTest(dispatcher) {
+            runs.value = shortRun
+            holds.held.value = true
+            val photo = (cardMaker.savePhoto(ResultFixtures.RUN_ID, null, fakeImage("photo")) as DomainResult.Success).value
+            val vm = viewModel(background = this)
+
+            vm.discard()
+            advanceUntilIdle()
+
+            assertEquals(listOf(ResultFixtures.RUN_ID), holds.discarded)
+            assertTrue(cardImages.files.isEmpty())
+            assertTrue(photo.imagePath in cardImages.deleted)
+        }
+
+    @Test
+    fun `버리기를 해도 기록이 남으면 카드 이미지를 지우지 않는다`() =
+        runTest(dispatcher) {
+            runs.value = shortRun
+            holds.held.value = true
+            holds.discardOutcome = DiscardOutcome.KEPT
+            val photo = (cardMaker.savePhoto(ResultFixtures.RUN_ID, null, fakeImage("photo")) as DomainResult.Success).value
+            val vm = viewModel(background = this)
+
+            vm.discard()
+            advanceUntilIdle()
+
+            assertEquals(setOf(photo.imagePath), cardImages.files.keys)
+        }
+
     // T059: 고칠 점·추천 블록. 체감 강도를 고르면 추천을 다시 계산하고, "알겠어요"는 userChoice만, 화면 이탈 때 확정한다.
 
     private val strongChallenge =
@@ -884,6 +1019,13 @@ class ResultViewModelTest {
             marked += targetKey
             return DomainResult.Success(Unit)
         }
+
+        override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(totalMeters = 0.0))
+
+        override fun phrasesFor(
+            totalMeters: Double,
+            previousFirstKey: String?,
+        ): List<ComparisonPhrase> = emptyList()
     }
 
     private class FakeHolds : UploadHoldRepository {

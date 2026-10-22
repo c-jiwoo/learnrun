@@ -86,6 +86,32 @@ class FoundationPayloadValidatorTest {
   }
 
   @Test
+  @DisplayName("재측정 KEEP 예약만 selectedFirstGoal 축이 예약 축과 달라도 받는다")
+  void allowsKeepSelectedGoalOnOtherAxis() {
+    Goal durationGoal = new Goal(Axis.DURATION, 1_200_000L, null, null, null, null);
+    LadderReservation kept =
+        FoundationSamples.awaiting(UUID.randomUUID(), LadderBoundary.NEXT_STAGE_RUN)
+            .withChoice(LadderChoice.KEEP)
+            .withSelectedFirstGoal(durationGoal)
+            .withSelectedAt(FoundationSamples.SELECTED_AT)
+            .withStatus(LadderReservationStatus.KEPT);
+    validator.validate(mutation(0).withLadderReservations(List.of(kept)));
+
+    LadderReservation reserved =
+        FoundationSamples.reserved(
+                FoundationSamples.awaiting(UUID.randomUUID(), LadderBoundary.NEXT_STAGE_RUN))
+            .withSelectedFirstGoal(durationGoal);
+    ValidationException e =
+        assertThrows(
+            ValidationException.class,
+            () -> validator.validate(mutation(0).withLadderReservations(List.of(reserved))));
+    @SuppressWarnings("unchecked")
+    List<String> violations = (List<String>) e.getDetails().get("violations");
+    assertTrue(
+        violations.stream().anyMatch(it -> it.contains("selectedFirstGoal.axis must equal axis")));
+  }
+
+  @Test
   @DisplayName("목표 변경 값은 field 타입과 맞아야 하고 Goal 값은 정규화한다")
   void normalizesGoalChangeValues() {
     GoalChange wrong = weeklyFrequencyChange().withField(GoalChangeField.AXIS);
