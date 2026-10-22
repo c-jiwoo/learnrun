@@ -1,7 +1,8 @@
 {
-  "version": "fatigue-1.0.0",
+  "version": "fatigue-1.1.0",
   "warmupExcludeMs": 180000,
   "baselineWindowMs": 300000,
+  "baselineMinWindows": 3,
   "minEvaluableMovingMs": 600000,
   "cadenceDropRatio": 0.05,
   "paceSlowdownRatio": 0.10,
