@@ -1,6 +1,8 @@
 package com.learnrun.app.navigation
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -31,17 +33,18 @@ class StageIntervalSelectionNavigationTest {
     fun `인터벌의 낮은 단계와 취소를 표시하고 도전은 현재 다음 단계를 사용한다`() {
         show(FakeTodayRunPlanReader(readyStagePlan(current = 6)))
         openStageStart()
-        composeRule.onNodeWithTag("stage_selection_interval").assertIsOff().performClick()
+        composeRule.onNodeWithTag("stage_selection_interval").assertIsOff()
+        toggleInterval(checked = true)
         selectStage(5)
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOn()
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 6단계")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
 
-        composeRule.onNodeWithTag("stage_selection_interval").performClick()
+        toggleInterval(checked = false)
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOff()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 5단계")
-        composeRule.onNodeWithTag("stage_selection_interval").performClick()
+        toggleInterval(checked = true)
         composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
         composeRule.onNodeWithTag("stage_selection_interval").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 7단계")
@@ -54,7 +57,7 @@ class StageIntervalSelectionNavigationTest {
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOff()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 6단계")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
-        composeRule.onNodeWithTag("stage_selection_interval").performClick()
+        toggleInterval(checked = true)
         selectStage(5)
         composeRule.runOnUiThread { navController.popBackStack() }
         openStageStart()
@@ -69,7 +72,8 @@ class StageIntervalSelectionNavigationTest {
         composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_interval").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_selection_maintenance").performClick()
-        composeRule.onNodeWithTag("stage_selection_interval").assertIsOff().performClick()
+        composeRule.onNodeWithTag("stage_selection_interval").assertIsOff()
+        toggleInterval(checked = true)
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOn()
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22분")
@@ -95,5 +99,15 @@ class StageIntervalSelectionNavigationTest {
     private fun selectStage(number: Int) {
         composeRule.onNodeWithTag("stage_selection_picker").performScrollTo().performClick()
         composeRule.onNodeWithTag("stage_selection_option_$number").performScrollTo().performClick()
+    }
+
+    private fun toggleInterval(checked: Boolean) {
+        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
+        // 005 ViewModel의 Flow가 선택을 반영한 뒤 다음 조작을 한다.
+        val expected = if (checked) ToggleableState.On else ToggleableState.Off
+        composeRule.waitUntil {
+            val node = composeRule.onNodeWithTag("stage_selection_interval").fetchSemanticsNode()
+            node.config[SemanticsProperties.ToggleableState] == expected
+        }
     }
 }
