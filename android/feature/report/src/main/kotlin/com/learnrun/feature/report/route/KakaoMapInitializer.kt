@@ -10,7 +10,7 @@ import com.learnrun.feature.report.BuildConfig
 // 이때 경로 지도는 RouteCanvas로 그린다(RouteMapSelector, T084).
 object KakaoMapInitializer {
     // SDK가 네이티브 라이브러리를 이 두 ABI로만 낸다. x86_64 에뮬레이터에서는 초기화하지 않는다.
-    private val SUPPORTED_ABIS = setOf("armeabi-v7a", "arm64-v8a")
+    internal val SUPPORTED_ABIS = setOf("armeabi-v7a", "arm64-v8a")
 
     // init이 성공했는지. RouteMapSelector가 카카오맵을 쓸지 고를 때 본다.
     @Volatile
