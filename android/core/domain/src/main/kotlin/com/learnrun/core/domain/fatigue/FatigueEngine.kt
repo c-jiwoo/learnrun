@@ -14,7 +14,9 @@ import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.IntervalKind
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.report.MinutePaceSeries
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.time.Instant
@@ -55,6 +57,7 @@ interface FatigueDetector {
  * - 지속 시간은 판정한 창의 이동 시간만 센다. dropped·신호 끊김 구간은 창에 들어가지 않으므로 지속 시간을 늘리지 않는다(SC-007).
  * - 같은 종류 신호가 열려 있는 동안 다른 원인이 참이 되면 새 신호를 만들지 않고 그 신호에 원인을 더한다. 한 창에서는 열기를 닫기보다
  *   먼저 처리해 막 닫히는 신호에 이어 붙인다. 닫힌 신호는 다시 열지 않는다. 원인은 [FatigueCauses.ORDER] 순서다.
+ * - 인터벌 달리기는 FAST끼리·RECOVERY끼리만 비교한다(research 8절). [onSegment]로 구간 시작을 받는다.
  */
 class FatigueEngine(
     private val context: FatigueContext,
@@ -94,19 +97,34 @@ class FatigueEngine(
     private val gates = mutableMapOf<GateKey, PersistenceGate>()
     private val open = mutableMapOf<GateKey, OpenSignal>()
     private val closed = mutableListOf<FatigueSignal>()
+    private val interval = context.runKind == RunKind.INTERVAL
 
-    /** 초반 기준. */
+    // 인터벌 구간 시작. 시각 순서다.
+    private val segments = mutableListOf<Pair<IntervalKind?, Instant>>()
+
+    /** 일반 달리기의 초반 기준. 인터벌 달리기는 [laneBaseline]으로 본다. */
     val baseline: Baseline? get() = baselineTracker.baseline
+
+    fun laneBaseline(kind: IntervalKind): Baseline? = lanes[kind]?.baseline
 
     /** 지금까지 열린 신호와 닫힌 신호. `startedAt` 순서다. */
     val signals: List<FatigueSignal>
         get() = (closed + open.values.distinct().map { it.signal }).sortedWith(compareBy({ it.startedAt }, { it.kind }))
 
+    /** 007 구간이 바뀌었을 때 부른다. [kind]가 null이면 구간이 끝났다(쿨다운 이후). */
+    fun onSegment(
+        kind: IntervalKind?,
+        startedAt: Instant,
+    ) {
+        if (segments.lastOrNull()?.second?.isAfter(startedAt) == true) return
+        segments += kind to startedAt
+    }
+
     fun step(frame: LiveRunFrame): SignalUpdate {
         val opened = mutableListOf<FatigueSignal>()
         val ended = mutableListOf<FatigueSignal>()
         windows.add(frame).forEach { window ->
-            judgeSteady(window, opened, ended)
+            if (interval) judgeInterval(window, opened, ended) else judgeSteady(window, opened, ended)
         }
         return SignalUpdate(frame.at, opened, ended, open.values.distinct().map { it.signal })
     }
@@ -130,6 +148,39 @@ class FatigueEngine(
         trim(lane)
         if (ready == null || window.startMovingMs < rules.warmupExcludeMs) return
         judge(null, lane, window, ready, opened, ended)
+    }
+
+    private fun judgeInterval(
+        window: MinuteMetric,
+        opened: MutableList<FatigueSignal>,
+        ended: MutableList<FatigueSignal>,
+    ) {
+        if (window.startMovingMs < rules.warmupExcludeMs) return
+        val kind = segmentKindOf(window) ?: return
+        val lane = lanes.getOrPut(kind) { Lane() }
+        val ready = lane.baseline
+        lane.windows += window
+        trim(lane)
+        if (ready == null) {
+            val needed = (rules.intervalBaselineMs / MinutePaceSeries.WINDOW_MS).toInt()
+            val paced = lane.windows.filter { it.judgedPaceSecPerKm != null }
+            if (paced.size >= needed) lane.baseline = baselineOf(paced.take(needed))
+            return
+        }
+        judge(kind, lane, window, ready, opened, ended)
+    }
+
+    // 창 전체가 FAST·RECOVERY 구간 하나 안에 있고 전환 앞뒤 intervalTransitionExcludeMs 밖이면 그 종류.
+    private fun segmentKindOf(window: MinuteMetric): IntervalKind? {
+        val index = segments.indexOfLast { !it.second.isAfter(window.startedAt) }
+        if (index < 0) return null
+        val (kind, startedAt) = segments[index]
+        if (kind != IntervalKind.FAST && kind != IntervalKind.RECOVERY) return null
+        val margin = rules.intervalTransitionExcludeMs
+        if (window.startedAt.isBefore(startedAt.plusMillis(margin))) return null
+        val next = segments.getOrNull(index + 1)?.second
+        if (next != null && window.endedAt.plusMillis(margin).isAfter(next)) return null
+        return kind
     }
 
     private fun judge(
@@ -220,6 +271,18 @@ class FatigueEngine(
         lane.windows.removeAll { it.endMovingMs < latest - MinuteMetricWindows.DEFAULT_RETAIN_MS }
     }
 
+    private fun baselineOf(windows: List<MinuteMetric>): Baseline {
+        val paces = windows.map { it.judgedPaceSecPerKm!! }
+        val cadences = windows.mapNotNull { it.cadenceSpm }
+        return Baseline(
+            cadenceSpm = cadences.takeIf { it.isNotEmpty() }?.average(),
+            paceSecPerKm = paces.average(),
+            paceRangeSecPerKm = paces.max() - paces.min(),
+            gapAvailable = windows.all { it.gapPaceSecPerKm != null },
+            windowCount = windows.size,
+        )
+    }
+
     companion object {
         // RFC 9562 DNS namespace에서 이름으로 만든 008 재생 신호 namespace. 시각·기기에 의존하지 않는다.
         private val REPLAY_NAMESPACE: UUID = uuidV5(UUID.fromString("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), "learnrun-fatigue-signal")
@@ -237,6 +300,7 @@ class FatigueEngine(
 
         /**
          * 저장 기록을 같은 판정 경로로 다시 돌린다. 끝까지 열린 신호는 열린 채로 돌려준다(닫기는 종료 계산이 한다).
+         * 인터벌 구간은 001 `intervals`의 시작 시각을 프레임 시각에 맞춰 [onSegment]로 넣는다.
          */
         fun replay(
             run: RunRecord,
@@ -245,8 +309,27 @@ class FatigueEngine(
             rules: FatigueRuleSet = FatigueRuleSet.DEFAULT,
         ): FatigueEngine {
             val engine = FatigueEngine(context, detectors, rules) { kind, startedAt -> replayId(run.id, kind, startedAt) }
-            RecordFrameSource.frames(run).forEach { engine.step(it) }
+            val segments = segmentsOf(run).toMutableList()
+            RecordFrameSource.frames(run).forEach { frame ->
+                while (segments.isNotEmpty() && !segments.first().second.isAfter(frame.at)) {
+                    val (kind, startedAt) = segments.removeAt(0)
+                    engine.onSegment(kind, startedAt)
+                }
+                engine.step(frame)
+            }
             return engine
+        }
+
+        /** 저장 기록의 인터벌 구간을 [onSegment] 입력으로 바꾼다. 마지막 구간이 끝나면 null 구간을 넣는다. */
+        fun segmentsOf(run: RunRecord): List<Pair<IntervalKind?, Instant>> {
+            val intervals =
+                run.tracking.intervals
+                    .orEmpty()
+                    .filter { it.startedAt != null }
+                    .sortedBy { it.startedAt }
+            val starts = intervals.map { it.kind to it.startedAt!! }
+            val lastEnd = intervals.lastOrNull()?.endedAt ?: return starts
+            return starts + (null to lastEnd)
         }
 
         private fun uuidV5(
