@@ -7,12 +7,12 @@ import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceResult
 import com.learnrun.core.domain.tracking.GuidanceSource
 import com.learnrun.core.domain.tracking.GuidanceTicket
+import com.learnrun.core.domain.tracking.RunWaiter
 import com.learnrun.core.domain.tracking.SkipReason
 import com.learnrun.core.domain.tracking.TrackingPhrases
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** 실제로 소리를 내는 쪽. TTS(TtsVoiceOutput)와 테스트 fake가 구현한다. */
 interface VoiceOutput {
@@ -62,6 +61,8 @@ class VoiceGuidanceQueue(
     private val ruleVersion: String,
     // 달리기 거리가 1km 미만이면 true. 008 과강도 안내를 처음 1km 문구로 바꾸는 데 쓴다(FR-019).
     private val firstKilometer: () -> Boolean = { false },
+    // 요청 모으기·시작 대기 시간. 운영은 실제 시간, 015 시뮬레이터는 가상 시간을 넣는다.
+    private val waiter: RunWaiter = RunWaiter.REAL,
 ) : VoiceGuidance {
     private class Entry(
         val ticket: GuidanceTicket,
@@ -98,7 +99,7 @@ class VoiceGuidanceQueue(
                 if (next == null) {
                     wake.receive()
                     // 같은 tick에 들어온 요청(007 전환·008·006)을 다 모은 뒤 우선순위대로 고른다.
-                    delay(GATHER_MS)
+                    waiter.delay(GATHER_MS)
                 } else {
                     play(next)
                 }
@@ -151,7 +152,7 @@ class VoiceGuidanceQueue(
      * [timeoutMs] 안에 끝나지 않으면 그냥 돌아온다.
      */
     suspend fun awaitStarted(timeoutMs: Long) {
-        withTimeoutOrNull(timeoutMs) {
+        waiter.withTimeoutOrNull(timeoutMs) {
             while (waiting.value > 0 || deciding.value) {
                 waiting.first { it == 0 }
                 deciding.first { !it }
