@@ -92,7 +92,7 @@ jobs:
                   url('https://lab.ssafy.com/s15-final/S15P31E104.git')
                   credentials('gitlab-clone')
                 }
-                // JCasC가 ${...}를 변수로 치환하지 않게 ^로 막는다.
+                // ^를 붙여 JCasC가 이 값을 환경 변수로 치환하지 않게 한다.
                 branch('origin/^${gitlabSourceBranch}')
               }
             }
