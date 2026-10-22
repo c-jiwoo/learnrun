@@ -16,7 +16,7 @@ import javax.inject.Inject
  * 다시 계산하지 않는다(data-model 1절). 거절 규칙은 [PerceivedExertionRule]에 있다: 1~5 밖, 측정 기록(003이 `MeasurementResult`에
  * 체감 강도를 받는다), 종료 처리가 report를 쓰기 전, run 없음.
  *
- * 체감 강도를 고른 뒤 추천을 다시 계산하는 일(US2-4)은 US3 화면 연결이 맡는다.
+ * 체감 강도를 고른 뒤 추천을 다시 계산하는 일(US2-4)은 결과 화면 `ResultViewModel`이 저장 성공 직후 `ReportUpdateWriter`로 한다.
  */
 class UpdatePerceivedExertionUseCase
     @Inject
