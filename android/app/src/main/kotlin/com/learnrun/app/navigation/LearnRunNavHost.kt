@@ -49,6 +49,7 @@ import com.learnrun.core.designsystem.theme.LearnRunSpacing
 import com.learnrun.core.designsystem.theme.WhiteGlassTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.assessment.PendingAssessment
+import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.stage.MeasurementType
