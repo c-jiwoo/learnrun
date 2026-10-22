@@ -24,6 +24,8 @@ import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.UploadHoldRepository
+import com.learnrun.core.domain.report.card.CardContent
+import com.learnrun.core.domain.report.card.CardKind
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackSource
@@ -37,8 +39,14 @@ import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.feature.report.ResultFixtures.record
 import com.learnrun.feature.report.ResultFixtures.report
 import com.learnrun.feature.report.ResultFixtures.tracking
+import com.learnrun.feature.report.card.FakeCardImages
+import com.learnrun.feature.report.card.FakeRecordCards
+import com.learnrun.feature.report.card.RecordCardMaker
+import com.learnrun.feature.report.card.fakeImage
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
+import com.learnrun.feature.report.usecase.ComparisonPhrase
+import com.learnrun.feature.report.usecase.CumulativeDistanceCard
 import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.MilestoneCelebration
@@ -74,7 +82,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 // T044: 결과 화면 ViewModel. Room 관찰, 판정 상태별 통과 자리, 짧은 기록 질문(hold·"워치만"), 보관·버리기·화면 이탈 hold 해제, 자리 갱신.
-// 종료 처리(T041) 호출과 비교 대상 축하(T046) 연결도 여기서 본다.
+// 종료 처리(T041) 호출과 비교 대상 축하(T046) 연결, 화면 이탈 때 자동 카드 저장(T075)도 여기서 본다.
 @OptIn(ExperimentalCoroutinesApi::class)
 class ResultViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
@@ -140,6 +148,18 @@ class ResultViewModelTest {
 
     private val milestones = FakeMilestones()
 
+    // 기록 카드(T075). 자동 카드 이미지는 화면이 그려 넘긴다.
+    private val cards = FakeRecordCards()
+    private val cardImages = FakeCardImages()
+    private val cardMaker =
+        RecordCardMaker(
+            runRepository,
+            cards,
+            cardImages,
+            SeededIdGenerator(3),
+            FixedClock(Instant.parse("2026-10-22T09:00:00Z"), ZoneId.of("Asia/Seoul")),
+        )
+
     private val details =
         object : ReportDetailRepository {
             override fun observe(runId: RunId): Flow<ReportDetail?> = flowOf(null)
@@ -185,6 +205,7 @@ class ResultViewModelTest {
                         backgroundScope = background,
                         finalizer = finalizers.getOrPut(background) { RunResultFinalizer(finalize, background) },
                         celebration = MilestoneCelebration(milestones),
+                        cardMaker = cardMaker,
                     )
                 }
             }
@@ -517,6 +538,65 @@ class ResultViewModelTest {
             assertNull(viewModel().ready().celebration)
         }
 
+    @Test
+    fun `결과 상태에 자동 카드 내용을 담는다`() =
+        runTest(dispatcher) {
+            runs.value = record(report = report(ratio = 0.889, passed = true))
+
+            assertEquals(
+                CardContent(stageNumber = 3, elapsedMs = 1_800_000, inRangeRatioPercent = 88, comparisonText = null),
+                viewModel().ready().card,
+            )
+        }
+
+    @Test
+    fun `사진 카드 없이 결과 화면을 떠나면 자동 카드를 저장한다`() =
+        runTest(dispatcher) {
+            val vm = viewModel(background = this)
+            vm.onAutoCardRendered(fakeImage("auto"))
+
+            store.clear()
+            advanceUntilIdle()
+
+            val card = cards.cards.value.single()
+            assertEquals(CardKind.AUTO, card.kind)
+            assertEquals("auto", cardImages.files.getValue(card.imagePath).decodeToString())
+        }
+
+    @Test
+    fun `사진 카드가 있으면 떠날 때 자동 카드를 만들지 않는다`() =
+        runTest(dispatcher) {
+            cardMaker.savePhoto(ResultFixtures.RUN_ID, null, fakeImage("photo"))
+            val vm = viewModel(background = this)
+            vm.onAutoCardRendered(fakeImage("auto"))
+
+            store.clear()
+            advanceUntilIdle()
+
+            assertEquals(listOf(CardKind.PHOTO), cards.cards.value.map { it.kind })
+        }
+
+    @Test
+    fun `자동 카드를 그리기 전에 떠나거나 버리기로 지웠으면 자동 카드를 만들지 않는다`() =
+        runTest(dispatcher) {
+            viewModel(background = this)
+            store.clear()
+            advanceUntilIdle()
+            assertTrue(cards.cards.value.isEmpty())
+
+            runs.value = shortRun
+            holds.held.value = true
+            val owner = ViewModelStore()
+            val vm = viewModel(background = this, owner = owner)
+            vm.onAutoCardRendered(fakeImage())
+            vm.discard()
+            advanceUntilIdle()
+            owner.clear()
+            advanceUntilIdle()
+
+            assertTrue(cards.cards.value.isEmpty())
+        }
+
     private fun milestone(
         key: String,
         meters: Double,
@@ -536,6 +616,13 @@ class ResultViewModelTest {
             marked += targetKey
             return DomainResult.Success(Unit)
         }
+
+        override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(totalMeters = 0.0))
+
+        override fun phrasesFor(
+            totalMeters: Double,
+            previousFirstKey: String?,
+        ): List<ComparisonPhrase> = emptyList()
     }
 
     private class FakeHolds : UploadHoldRepository {
