@@ -1,27 +1,22 @@
 package com.learnrun.feature.tracking.di
 
 import android.content.Context
-import android.provider.Settings
 import android.util.Log
 import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.port.PhraseRegistry
-import com.learnrun.core.domain.tracking.BatteryLevels
 import com.learnrun.core.domain.tracking.MetronomeRequests
 import com.learnrun.core.domain.tracking.MonotonicClock
-import com.learnrun.core.domain.tracking.PressureReadings
 import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunPolicyKey
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.RunWaiter
 import com.learnrun.core.domain.tracking.StageRunPolicy
-import com.learnrun.core.domain.tracking.StepReadings
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.domain.tracking.WatchLiveData
-import com.learnrun.core.domain.tracking.WeatherUpdates
 import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.audio.MetronomePlayer
 import com.learnrun.feature.tracking.audio.MetronomeSound
@@ -30,9 +25,6 @@ import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
-import com.learnrun.feature.tracking.source.BarometerSource
-import com.learnrun.feature.tracking.source.BatteryBroadcastSource
-import com.learnrun.feature.tracking.source.StepCounterSource
 import dagger.Binds
 import dagger.BindsOptionalOf
 import dagger.Module
@@ -90,17 +82,6 @@ object TrackingModule {
 
     @Provides
     @Singleton
-    fun monotonicClock(
-        @ApplicationContext context: Context,
-    ): MonotonicClock =
-        object : MonotonicClock {
-            override fun elapsedRealtimeNanos(): Long = android.os.SystemClock.elapsedRealtimeNanos()
-
-            override fun bootCount(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
-        }
-
-    @Provides
-    @Singleton
     fun ttsVoiceOutput(
         @ApplicationContext context: Context,
     ): TtsVoiceOutput = TtsVoiceOutput(context)
@@ -131,14 +112,6 @@ object TrackingModule {
             firstKilometer = { holder.snapshot.value?.firstKilometer == true },
             waiter = waiter,
         ).also { it.start() }
-
-    // runner·음성 큐가 기다리는 시간. 운영은 실제 시간이다.
-    @Provides
-    fun runWaiter(): RunWaiter = RunWaiter.REAL
-
-    // 운영은 시작 날씨만 쓴다. 달리는 중 바람 입력은 015 시뮬레이터만 넣는다.
-    @Provides
-    fun weatherUpdates(): WeatherUpdates = WeatherUpdates.NONE
 
     @Provides
     @Singleton
@@ -180,15 +153,6 @@ abstract class TrackingBindings {
     @Binds
     abstract fun metronomeRequests(controller: MetronomeController): MetronomeRequests
 
-    @Binds
-    abstract fun stepReadings(source: StepCounterSource): StepReadings
-
-    @Binds
-    abstract fun pressureReadings(source: BarometerSource): PressureReadings
-
-    @Binds
-    abstract fun batteryLevels(source: BatteryBroadcastSource): BatteryLevels
-
     @Multibinds
     abstract fun runPolicies(): Map<String, RunPolicy>
 
@@ -197,6 +161,7 @@ abstract class TrackingBindings {
     abstract fun fatigueSignalFlow(): SharedFlow<FatigueSignal>
 
     // 013이 WatchLiveData를 provide하면 휴대폰+워치 달리기의 케이던스·심박을 받는다.
+    // debug 빌드는 015 시뮬레이터 전환형 구현을 넣는다(src/debug TrackingInputModule). 013이 붙으면 그 구현을 real로 감싼다.
     @BindsOptionalOf
     abstract fun watchLiveData(): WatchLiveData
 }

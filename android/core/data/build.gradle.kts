@@ -90,6 +90,8 @@ dependencies {
 
     // debug 샘플 주입(RoomFoundationSeedWriter)만 쓴다. 운영 빌드에는 들어가지 않는다.
     debugImplementation(project(":core:fixtures"))
+    // 015 시뮬레이터 입력 전환. release에는 들어가지 않는다.
+    debugImplementation(project(":core:simulator"))
     testImplementation(project(":core:fixtures"))
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)

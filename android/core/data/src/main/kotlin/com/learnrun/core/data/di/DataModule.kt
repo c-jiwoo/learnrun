@@ -29,7 +29,6 @@ import com.learnrun.core.data.sync.WorkManagerSyncScheduler
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
-import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.fatigue.FatigueEvaluationRepository
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.ConsentRepository
@@ -59,10 +58,6 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DataModule {
-    @Provides
-    @Singleton
-    fun clock(): Clock = SystemClock
-
     @Provides
     @Singleton
     fun idGenerator(): IdGenerator = RandomIdGenerator
