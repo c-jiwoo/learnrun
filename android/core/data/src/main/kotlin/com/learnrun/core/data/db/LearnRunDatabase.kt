@@ -51,6 +51,8 @@ import com.learnrun.core.data.prerun.room.PreRunDraftDao
 import com.learnrun.core.data.prerun.room.PreRunDraftEntity
 import com.learnrun.core.data.prerun.room.WeatherCacheDao
 import com.learnrun.core.data.prerun.room.WeatherCacheEntity
+import com.learnrun.core.data.report.RecordCardDao
+import com.learnrun.core.data.report.RecordCardEntity
 import com.learnrun.core.data.report.RunReportDetailDao
 import com.learnrun.core.data.report.RunReportDetailEntity
 import com.learnrun.core.data.report.RunUploadHoldDao
@@ -76,9 +78,10 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 7: 009 짧은 기록 전송 보류 run_upload_holds 표 추가(표만 늘어 AutoMigration).
  * - 8: 010 AI 피드백 feedback_results·feedback_reactions 표 추가(표만 늘어 AutoMigration).
  * - 9: 004 즉시 프로필 변경 근거와 적용한 프로필 목표 추가(수동 8→9 migration).
+ * - 10: 009 기록 카드 record_cards 표 추가(표만 늘어 AutoMigration).
  */
 @Database(
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -86,6 +89,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 9, to = 10),
     ],
     entities = [
         UserEntity::class,
@@ -129,6 +133,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         RunUploadHoldEntity::class,
         FeedbackEntity::class,
         FeedbackReactionEntity::class,
+        RecordCardEntity::class,
     ],
 )
 @TypeConverters(Converters::class)
@@ -170,4 +175,6 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun runUploadHoldDao(): RunUploadHoldDao
 
     abstract fun feedbackDao(): FeedbackDao
+
+    abstract fun recordCardDao(): RecordCardDao
 }
