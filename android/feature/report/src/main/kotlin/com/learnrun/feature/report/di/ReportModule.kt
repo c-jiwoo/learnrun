@@ -3,12 +3,12 @@ package com.learnrun.feature.report.di
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.fatigue.FatigueFinalizer
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
-import com.learnrun.feature.report.usecase.FatigueFinalizer
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import com.learnrun.feature.report.usecase.StageJudgementRequest
 import com.learnrun.feature.report.usecase.WatchReceiptStatus
@@ -45,7 +45,10 @@ object ReportModule {
 
     /** 008 전: 마감하지 않는다. 종료 처리는 저장된 `tracking.fatigueEvaluation`으로 판정한다. */
     @Provides
-    fun fatigueFinalizer(): FatigueFinalizer = FatigueFinalizer { DomainResult.Failure(DomainError.Unavailable()) }
+    fun fatigueFinalizer(): FatigueFinalizer =
+        object : FatigueFinalizer {
+            override suspend fun finish(runId: RunId) = DomainResult.Failure(DomainError.Unavailable())
+        }
 
     /** 004 `JudgementApplier`가 report 저장을 Room으로 감시해 판정을 확정하므로 따로 부를 것이 없다. */
     @Provides

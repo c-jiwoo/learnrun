@@ -4,6 +4,7 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.fatigue.FatigueFinalizer
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.ElevationProfile

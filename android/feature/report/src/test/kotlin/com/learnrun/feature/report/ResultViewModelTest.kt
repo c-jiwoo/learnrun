@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.fatigue.FatigueFinalizer
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
@@ -38,7 +39,6 @@ import com.learnrun.feature.report.ResultFixtures.tracking
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
-import com.learnrun.feature.report.usecase.FatigueFinalizer
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.MilestoneCelebration
 import com.learnrun.feature.report.usecase.MilestoneForRun
@@ -110,7 +110,10 @@ class ResultViewModelTest {
             runs = runRepository,
             watchReceipt = WatchReceiptStatus { receiptComplete },
             elevation = FakeElevationRepository(),
-            fatigueFinalizer = FatigueFinalizer { DomainResult.Failure(DomainError.Unavailable()) },
+            fatigueFinalizer =
+                object : FatigueFinalizer {
+                    override suspend fun finish(runId: RunId) = DomainResult.Failure(DomainError.Unavailable())
+                },
             engine = ReportJudgementEngine(FixedClock(Instant.EPOCH, ZoneId.of("Asia/Seoul")), ReportRules.from(ReportRuleSet.Default)),
             writer =
                 FinalReportWriter { _, _, _ ->

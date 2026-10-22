@@ -1,8 +1,6 @@
 package com.learnrun.feature.report.usecase
 
-import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
-import com.learnrun.core.domain.model.run.FatigueEvaluation
 
 // 종료 처리가 부르는 다른 spec 진입점. 해당 spec 코드가 dev에 아직 없어 contracts 모양대로 여기 두고,
 // 실제 구현이 들어오면 그 port로 바꾼다. 기본 Hilt 바인딩은 di/ReportModule에 있다.
@@ -13,14 +11,6 @@ import com.learnrun.core.domain.model.run.FatigueEvaluation
  */
 fun interface WatchReceiptStatus {
     suspend fun isReceiveComplete(runId: RunId): Boolean
-}
-
-/**
- * 008 종료 마감(008 contracts/live-coaching.md `FatigueFinalizer.finish(runId)`). 008 T014가 `core/domain/fatigue`에 port를 만들면 그쪽으로 바꾼다.
- * 같은 runId로 다시 불러도 저장된 값을 돌려준다. 실패하면 종료 처리는 저장된 `tracking.fatigueEvaluation`으로 이어 간다.
- */
-fun interface FatigueFinalizer {
-    suspend fun finish(runId: RunId): DomainResult<FatigueEvaluation>
 }
 
 /**

@@ -4,6 +4,7 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.fatigue.FatigueFinalizer
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PhonePosition
@@ -41,7 +42,6 @@ import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.core.fixtures.report.ReportGoldenSamples
 import com.learnrun.core.fixtures.report.ReportStarts
 import com.learnrun.feature.report.navigation.ReportEntry
-import com.learnrun.feature.report.usecase.FatigueFinalizer
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.StageJudgementRequest
@@ -102,10 +102,12 @@ class FinalizeRunResultUseCaseTest {
 
     private fun useCase(
         fatigue: FatigueFinalizer =
-            FatigueFinalizer {
-                calls += "fatigue"
-                fatigueFinishes++
-                DomainResult.Success(fatigueEvaluation)
+            object : FatigueFinalizer {
+                override suspend fun finish(runId: RunId): DomainResult<FatigueEvaluation> {
+                    calls += "fatigue"
+                    fatigueFinishes++
+                    return DomainResult.Success(fatigueEvaluation)
+                }
             },
         engine: ReportJudgementEngine = ReportJudgementEngine(clock, ReportRules.from(rules)),
     ) = FinalizeRunResultUseCase(
@@ -384,7 +386,7 @@ class FinalizeRunResultUseCaseTest {
                 )
 
             val outcome =
-                useCase(fatigue = { DomainResult.Failure(DomainError.Unavailable()) }, engine = engine)(runId, ReportEntry.FINISH)
+                useCase(fatigue = fatigueOf(DomainResult.Failure(DomainError.Unavailable())), engine = engine)(runId, ReportEntry.FINISH)
 
             assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
             assertNotNull(stored().report)
@@ -400,7 +402,7 @@ class FinalizeRunResultUseCaseTest {
                     runs = runs,
                     watchReceipt = { true },
                     elevation = elevation,
-                    fatigueFinalizer = { DomainResult.Success(fatigueEvaluation) },
+                    fatigueFinalizer = fatigueOf(DomainResult.Success(fatigueEvaluation)),
                     engine = ReportJudgementEngine(clock, ReportRules.from(rules)),
                     writer = { _, _, _ -> DomainResult.Failure(DomainError.Unavailable()) },
                     stageJudgement = { judgementRequests += it },
@@ -451,3 +453,8 @@ private class RecordingRunRepository(
         result: ReportResult,
     ): DomainResult<Unit> = validationFailure(ValidationCodes.NOT_ALLOWED, "report는 FinalReportWriter로만 쓴다")
 }
+
+private fun fatigueOf(result: DomainResult<FatigueEvaluation>): FatigueFinalizer =
+    object : FatigueFinalizer {
+        override suspend fun finish(runId: RunId): DomainResult<FatigueEvaluation> = result
+    }
