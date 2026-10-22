@@ -212,6 +212,7 @@ Epic: S15P31E104-208
 - **012 등 다른 spec의 change_log**: 001 `change_log.entity_type` CHECK는 PROFILE·CONSENT·RUN·FOUNDATION만 허용한다. 010은 001 표를 고치지 않고 `feedback_results.change_seq`로 자체 증분 순번을 둔다. 001 cursor 체계에 합치려면 001 CHECK 확장이 필요하다(US1 `listFeedbackChanges` 구현 때 다시 본다).
 - **Room DB version**: 010은 처음 Room을 6→7로 올렸지만, dev에 009 U1이 먼저 7(`run_upload_holds`)을 넣어 병합 때 겹쳤다. 009의 7을 그대로 두고 010을 7→8(AutoMigration, `feedback_results`·`feedback_reactions`)로 다시 올렸다. 다른 spec이 같은 시기에 8을 쓰면 나중에 합치는 쪽이 다음 번호로 올린다. `LearnRunDatabaseMigrationTest`(androidTest)는 에뮬레이터가 없어 컴파일만 확인했고, JVM 테스트 `StageMigrationsTest`(004)에 7→8 케이스를 더해 앱 builder로 실제 migration을 확인했다. 이 테스트와 `RunSessionsSchemaTest`(006)는 최종 DB version을 숫자로 검사해 version을 올릴 때마다 함께 고쳐야 한다(009가 6·7로 올릴 때와 같은 방식, T015).
 - **007 인터벌 요약 값**: 010은 `tracking.intervalSummary`의 `fastAverageRatio`·`passed`·`finishedWorkSegments`·`plannedWorkSegments`·`completed`를 그대로 읽는다. 007이 종료 시 이 값을 채우지 않으면 인터벌 run 입력이 null로 나간다.
+- **009 AI 자리 모델**: 009 U1이 `core/domain/report/slot`에 `AiFeedbackSource`(`observe(runId): Flow<AiFeedbackSlot>`)와 `AiFeedbackSlot`·`AiFeedbackState`를 두고 기본값 `Hidden`을 쓴다. 010 US1(T032·T034)은 `FeedbackRepository`를 이 자리 모델로 바꾸는 구현을 009 결과 화면에 넣는 방식으로 연결한다. 로딩 표시·8초 뒤 접힘 상태가 009 `AiFeedbackState`에 있는지 009 담당과 맞춘다.
 - **009 결과 화면 AI 자리**: AI 자리는 기다리는 동안 고정 높이 로딩 표시를 두고, 8초가 지나거나 실패하면 오류 문구 없이 접힌다(spec FR-016). 접힐 때 아래 항목이 한 번 위로 올라오므로 009 화면 배치와 스크린샷 테스트 기준을 맞춘다.
 - **011 기록 상세**: 결과 화면 진입 8초 뒤 도착한 문장은 011 상세에서만 보인다(spec FR-014). 011 상세에 `AiFeedbackDetailSection`을 끼울 자리가 필요하다.
 
