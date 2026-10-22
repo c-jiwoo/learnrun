@@ -78,6 +78,9 @@ import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
+import com.learnrun.feature.report.navigation.ReportEntry
+import com.learnrun.feature.report.navigation.ReportRoutes
+import com.learnrun.feature.report.navigation.reportGraph
 import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.feature.stage.home.StageHomeViewModel
 import com.learnrun.feature.stage.selection.RunSelectionPanel
@@ -117,10 +120,10 @@ object LearnRunRoutes {
     // 006 달리기 화면. 진행 중 달리기·이어 달리기 질문이 있으면 여기로 온다.
     const val RUN = "run"
 
-    // 009 결과 화면 자리. 009가 이 route에 결과 화면을 붙인다.
-    const val RUN_RESULT = "run/result/{runId}"
+    // 009 결과 화면(report/{runId}?entry=...). 006 종료 뒤에는 종료 진입(FINISH)으로 연다.
+    const val RUN_RESULT = ReportRoutes.RESULT
 
-    fun runResult(runId: String) = "run/result/$runId"
+    fun runResult(runId: String) = ReportRoutes.result(runId, ReportEntry.FINISH)
 
     fun settingsItem(item: SettingsItem) = "$SETTINGS/${item.routeSegment}"
 }
@@ -380,10 +383,8 @@ fun LearnRunNavHost(
                     DestinationPlaceholder(title = stringResource(R.string.run_title))
                 }
             }
-            // 009가 결과 화면을 붙이기 전까지는 자리 표시 화면이다.
-            composable(LearnRunRoutes.RUN_RESULT) {
-                DestinationPlaceholder(title = stringResource(R.string.run_result_title))
-            }
+            // 009 결과 화면. U1이 실제 화면을 붙이기 전까지는 009 자리 표시 화면이다.
+            reportGraph()
             // 003 측정 결과·사다리 제안·실력 재기.
             assessmentGraph(
                 repository = assessment,

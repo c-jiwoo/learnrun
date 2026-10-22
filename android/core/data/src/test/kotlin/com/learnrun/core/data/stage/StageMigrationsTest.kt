@@ -48,6 +48,9 @@ class StageMigrationsTest {
     @Test
     fun schema4MigratesWithAppBuilderAndPreservesRunSessionRows() = verifyMigration(4)
 
+    @Test
+    fun schema5MigratesWithAppBuilderAndAddsReportDetails() = verifyMigration(5)
+
     private fun verifyMigration(oldVersion: Int) =
         runTest {
             val userId = Id(UUID.randomUUID())
@@ -64,9 +67,11 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(5, migrated.version)
+                assertEquals(6, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
-                listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor").forEach { table ->
+                val emptyTables =
+                    listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor", "run_report_details")
+                emptyTables.forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
                         cursor.moveToFirst()
                         assertEquals("기존 상태로 임의 사다리나 안내를 만들지 않는다: $table", 0, cursor.getInt(0))

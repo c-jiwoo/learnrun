@@ -48,6 +48,8 @@ import com.learnrun.core.data.prerun.room.PreRunDraftDao
 import com.learnrun.core.data.prerun.room.PreRunDraftEntity
 import com.learnrun.core.data.prerun.room.WeatherCacheDao
 import com.learnrun.core.data.prerun.room.WeatherCacheEntity
+import com.learnrun.core.data.report.RunReportDetailDao
+import com.learnrun.core.data.report.RunReportDetailEntity
 import com.learnrun.core.data.stage.room.StageLadderDao
 import com.learnrun.core.data.stage.room.StageLadderEntity
 import com.learnrun.core.data.stage.room.StageRuleCursorDao
@@ -65,11 +67,12 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 3: 005 prerun_drafts, weather_cache 로컬 전용 표 추가(PRE_RUN_MIGRATION_2_3).
  * - 4: 006 진행 중 달리기 재개 표 run_sessions 추가(표만 늘어 AutoMigration).
  * - 5: 004 사다리·주간 안내·인정 run·평가 cursor 표 추가(수동 4→5 migration).
+ * - 6: 009 기기 보조값 run_report_details 표 추가(표만 늘어 AutoMigration).
  */
 @Database(
-    version = 5,
+    version = 6,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 3, to = 4)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 3, to = 4), AutoMigration(from = 5, to = 6)],
     entities = [
         UserEntity::class,
         UserProfileEntity::class,
@@ -108,6 +111,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         StageRuleCursorEntity::class,
         PreRunDraftEntity::class,
         WeatherCacheEntity::class,
+        RunReportDetailEntity::class,
     ],
 )
 @TypeConverters(Converters::class)
@@ -143,4 +147,6 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun preRunDraftDao(): PreRunDraftDao
 
     abstract fun weatherCacheDao(): WeatherCacheDao
+
+    abstract fun runReportDetailDao(): RunReportDetailDao
 }
