@@ -51,8 +51,13 @@ import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.core.fixtures.report.ReportStarts
 import com.learnrun.feature.report.ResultFixtures.record
 import com.learnrun.feature.report.ResultFixtures.report
+import com.learnrun.feature.report.card.FakeCardImages
+import com.learnrun.feature.report.card.FakeRecordCards
+import com.learnrun.feature.report.card.RecordCardMaker
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
+import com.learnrun.feature.report.usecase.ComparisonPhrase
+import com.learnrun.feature.report.usecase.CumulativeDistanceCard
 import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.MilestoneCelebration
@@ -164,6 +169,7 @@ class RecommendationTest {
                         clock = clock,
                         updatePerceivedExertion = UpdatePerceivedExertionUseCase(RunRepositoryPerceivedExertionWriter(runs)),
                         reportUpdates = RunRepositoryReportUpdateWriter(runs),
+                        cardMaker = RecordCardMaker(runs, FakeRecordCards(), FakeCardImages(), SeededIdGenerator(2), clock),
                     )
                 }
             }
@@ -306,6 +312,13 @@ class RecommendationTest {
             runId: RunId,
             targetKey: String,
         ): DomainResult<Unit> = DomainResult.Success(Unit)
+
+        override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(totalMeters = 0.0))
+
+        override fun phrasesFor(
+            totalMeters: Double,
+            previousFirstKey: String?,
+        ): List<ComparisonPhrase> = emptyList()
     }
 
     private companion object {
