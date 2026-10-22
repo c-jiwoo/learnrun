@@ -70,6 +70,15 @@ class CheckInFlowTest {
     }
 
     @Test
+    fun `필수 응답을 마치고 다음을 누르면 달리기 방식 구역으로 이동한다`() {
+        show()
+        composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
+        composeRule.onNodeWithTag(PreRunTestTags.RUN_MODE).assertIsDisplayed()
+    }
+
+    @Test
     fun `오늘 목표와 주간 회차가 보이고 피로도 미선택은 안내한다`() {
         show()
         composeRule.onNodeWithText("이번 주 1번째").assertIsDisplayed()

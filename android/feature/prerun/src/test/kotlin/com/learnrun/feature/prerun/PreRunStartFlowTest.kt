@@ -1,0 +1,254 @@
+package com.learnrun.feature.prerun
+
+import app.cash.turbine.test
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.model.GpsStatus
+import com.learnrun.core.domain.prerun.model.PreRunDraft
+import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
+import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.fixtures.SampleRunGenerator
+import com.learnrun.core.fixtures.SampleScenario
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.prerun.FakeRunSessionController
+import com.learnrun.core.fixtures.prerun.PreRunPlans
+import com.learnrun.feature.prerun.usecase.ObservePreRunState
+import com.learnrun.feature.prerun.usecase.PreRunDraftSession
+import com.learnrun.feature.prerun.usecase.StartRun
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.time.ZoneId
+
+/** 실제 005 ViewModel·요청 팩토리·StartRun을 fake 006까지 연결한다. GPS READY는 테스트에서만 주입한다. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PreRunStartFlowTest {
+    private val ids = SeededIdGenerator(5027)
+    private val owner = ids.newId()
+    private val clock = FixedClock(Instant.parse("2026-10-22T00:00:00Z"), ZoneId.of("Asia/Seoul"))
+    private val bundle = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 1, clock, owner)
+    private val profile = bundle.profile.copy(defaultPhonePosition = PhonePosition.HAND)
+    private var plan = PreRunPlans.ready(bundle)
+    private var reads = 0
+    private val reader =
+        object : TodayRunPlanReader {
+            override fun observe() =
+                flow {
+                    reads++
+                    emit(plan)
+                }
+        }
+    private val repository = Drafts()
+    private val controller = FakeRunSessionController(ids)
+    private val gps = MutableStateFlow(GpsStatus.READY)
+    private val navigation = Channel<OpenPreRunSession>(Channel.BUFFERED)
+
+    @BeforeEach fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @AfterEach fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun viewModel(position: PhonePosition? = profile.defaultPhonePosition) =
+        PreRunViewModel(
+            PreRunRoute.stage(),
+            ObservePreRunState(reader, profiles = flowOf(profile.copy(defaultPhonePosition = position))),
+            PreRunDraftSession(owner, PreRunRoute.stage(), repository, clock, ids),
+            StartRun(controller, repository),
+            flowOf(profile.copy(defaultPhonePosition = position)),
+            gps,
+            onOpenRun = { navigation.trySend(it).getOrThrow() },
+        )
+
+    private fun PreRunViewModel.checkIn() {
+        onPain(false)
+        onFatigue(2)
+    }
+
+    private fun PreRunViewModel.enabled() = (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled == true
+
+    @Test
+    fun `GPS가 준비돼도 PHONE 위치가 없으면 시작 버튼과 명령을 막는다`() =
+        runTest {
+            val vm = viewModel(position = null)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            assertFalse(vm.enabled())
+            vm.start()
+            runCurrent()
+            assertTrue(controller.startRequests.isEmpty())
+            assertNotNull(repository.value)
+        }
+
+    @Test
+    fun `체크인과 GPS가 준비되기 전에는 요청하지 않고 성공은 한 번만 전달하고 초안을 지운다`() =
+        runTest {
+            val vm = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            runCurrent()
+            vm.start()
+            assertEquals(0, controller.startRequests.size)
+            vm.checkIn()
+            gps.value = GpsStatus.SEARCHING
+            runCurrent()
+            assertFalse(vm.enabled())
+            vm.start()
+            assertEquals(0, controller.startRequests.size)
+            gps.value = GpsStatus.READY
+            runCurrent()
+            assertTrue(vm.enabled())
+            navigation.receiveAsFlow().test {
+                vm.start()
+                vm.start()
+                runCurrent()
+                assertNull(awaitItem().cleanupError)
+                expectNoEvents()
+            }
+            assertEquals(1, controller.startRequests.size)
+            assertEquals(
+                2,
+                controller.startRequests
+                    .single()
+                    .start.checkIn
+                    ?.fatigue,
+            )
+            assertNull(repository.value)
+            assertFalse(vm.enabled())
+        }
+
+    @Test
+    fun `계획 오류마다 다시 관찰하고 초안을 유지하며 최신 버전으로 재시도한다`() =
+        runTest {
+            for (code in listOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY")) {
+                val vm = viewModel()
+                val collection = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+                vm.checkIn()
+                runCurrent()
+                val draftId = repository.value?.draftId
+                val before = reads
+                plan = plan.copy(version = plan.version + 1)
+                controller.enqueueStartResult(DomainResult.Failure(DomainError.Validation(code)))
+                vm.start()
+                runCurrent()
+                assertEquals(draftId, repository.value?.draftId)
+                assertTrue(reads > before)
+                assertEquals(
+                    plan.version,
+                    vm.state.value
+                        ?.todayPlan
+                        ?.version,
+                )
+                assertEquals(DomainError.Validation(code), vm.state.value?.error)
+                assertTrue(vm.enabled())
+                collection.cancel()
+            }
+        }
+
+    @Test
+    fun `정책 미등록과 서비스 실패는 초안을 보존하고 재시도를 허용한다`() =
+        runTest {
+            val vm = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            for (error in listOf(
+                DomainError.Validation("NOT_ALLOWED", "policy"),
+                DomainError.Validation("FOREGROUND_START_FAILED", "foregroundService"),
+            )) {
+                controller.enqueueStartResult(DomainResult.Failure(error))
+                vm.start()
+                runCurrent()
+                assertEquals(error, vm.state.value?.error)
+                assertNotNull(repository.value)
+                assertTrue(vm.enabled())
+            }
+            navigation.receiveAsFlow().test {
+                vm.start()
+                runCurrent()
+                awaitItem()
+            }
+            assertNull(repository.value)
+            assertEquals(3, controller.startRequests.size)
+        }
+
+    @Test
+    fun `진행 중 run 오류는 초안을 지우지 않고 달리기 화면으로 보낸다`() =
+        runTest {
+            val vm = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            controller.enqueueStartResult(DomainResult.Failure(DomainError.Validation("NOT_ALLOWED", "runSession")))
+            navigation.receiveAsFlow().test {
+                vm.start()
+                runCurrent()
+                awaitItem()
+            }
+            assertNotNull(repository.value)
+            assertFalse(vm.enabled())
+        }
+
+    @Test
+    fun `성공 뒤 초안 삭제 실패도 다시 시작하지 않고 성공 화면으로 보낸다`() =
+        runTest {
+            val vm = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            repository.cleanupError = DomainError.Unavailable()
+            navigation.receiveAsFlow().test {
+                vm.start()
+                runCurrent()
+                assertEquals(repository.cleanupError, awaitItem().cleanupError)
+            }
+            vm.start()
+            runCurrent()
+            assertEquals(1, controller.startRequests.size)
+            assertNotNull(repository.value)
+        }
+
+    private class Drafts : PreRunDraftRepository {
+        var value: PreRunDraft? = null
+        var cleanupError: DomainError? = null
+
+        override suspend fun get() = DomainResult.Success(value)
+
+        override suspend fun save(draft: PreRunDraft): DomainResult<Unit> {
+            value = draft
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun discardOnExit(): DomainResult<Unit> = DomainResult.Success(Unit)
+
+        override suspend fun complete(): DomainResult<Unit> {
+            cleanupError?.let { return DomainResult.Failure(it) }
+            value = null
+            return DomainResult.Success(Unit)
+        }
+    }
+}

@@ -132,6 +132,13 @@ class PreRunDraftSession(
             result
         }
 
+    /** 시작 요청 조립과 소비가 끝날 때까지 입력 변경·이탈 정리가 같은 초안을 바꾸지 못하게 한다. */
+    suspend fun <T> useDraft(action: suspend (PreRunDraft) -> DomainResult<T>): DomainResult<T> =
+        mutex.withLock {
+            val current = mutableDraft.value ?: return@withLock validationFailure(ValidationCodes.REQUIRED, "draft")
+            action(current)
+        }
+
     private suspend fun checkInEdit(change: (PreRunDraft) -> PreRunDraft): DomainResult<Unit> =
         edit { old ->
             if (old.mode != PreRunMode.STAGE) {

@@ -7,10 +7,14 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -54,8 +58,10 @@ fun PreRunScreen(
     onPainArea: (PainArea) -> Unit = {},
     onFatigue: (Int) -> Unit = {},
     onConfirmCheckIn: () -> Unit = {},
+    checkInAdvance: Long = 0,
 ) {
     val spacing = LearnRunTheme.spacing
+    val runMode = remember { BringIntoViewRequester() }
     Column(
         modifier =
             modifier
@@ -76,12 +82,40 @@ fun PreRunScreen(
             return@Column
         }
         if (state.screenMode != PreRunScreenMode.STAGE && state.screenMode != PreRunScreenMode.ASSESSMENT) return@Column
+        LaunchedEffect(checkInAdvance) {
+            if (checkInAdvance > 0) runMode.bringIntoView()
+        }
         state.error?.let { error ->
+            val validation = error as? DomainError.Validation
             val message =
-                when ((error as? DomainError.Validation)?.field) {
-                    "pain" -> "통증 여부를 골라 주세요"
-                    "fatigue" -> "피로도를 골라 주세요"
-                    else -> "준비 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요"
+                when {
+                    validation?.field == "pain" -> {
+                        "통증 여부를 골라 주세요"
+                    }
+
+                    validation?.field == "fatigue" -> {
+                        "피로도를 골라 주세요"
+                    }
+
+                    validation?.code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY") -> {
+                        "달리기 계획이 바뀌었어요. 최신 목표를 확인한 뒤 다시 시작해 주세요"
+                    }
+
+                    validation?.code == "FOREGROUND_START_FAILED" -> {
+                        "달리기를 시작하지 못했어요. 다시 시도해 주세요"
+                    }
+
+                    validation?.code == "NOT_ALLOWED" && validation.field == "policy" -> {
+                        "이 달리기의 시작 기능이 아직 준비되지 않았어요"
+                    }
+
+                    error == DomainError.Offline -> {
+                        "연결을 확인한 뒤 다시 시도해 주세요"
+                    }
+
+                    else -> {
+                        "준비 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요"
+                    }
                 }
             Text(
                 message,
@@ -108,7 +142,9 @@ fun PreRunScreen(
                 }
                 CheckInSection(state.checkIn, onPain, onPainArea, onFatigue, onConfirmCheckIn, Modifier.testTag(PreRunTestTags.CHECK_IN))
             }
-            PreRunSection(R.string.prerun_section_run_mode, PreRunTestTags.RUN_MODE)
+            Column(Modifier.bringIntoViewRequester(runMode)) {
+                PreRunSection(R.string.prerun_section_run_mode, PreRunTestTags.RUN_MODE)
+            }
         }
         PrimaryAction(action = state.primaryAction, onClick = onPrimaryAction)
     }

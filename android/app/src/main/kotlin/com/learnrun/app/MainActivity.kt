@@ -120,6 +120,7 @@ class MainActivity : ComponentActivity() {
                                 stages = stages,
                                 profiles = foundation.profiles,
                                 preRunDrafts = preRunDrafts,
+                                preRunController = runController,
                                 preRunClock = clock,
                                 preRunIds = ids,
                                 runScreen = { onFinished ->

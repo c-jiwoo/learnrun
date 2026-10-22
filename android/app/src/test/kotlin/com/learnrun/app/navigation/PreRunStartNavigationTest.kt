@@ -1,0 +1,164 @@
+package com.learnrun.app.navigation
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.model.GpsStatus
+import com.learnrun.core.domain.prerun.model.PreRunDraft
+import com.learnrun.core.domain.tracking.RunSessionController
+import com.learnrun.core.domain.tracking.RunStartRequest
+import com.learnrun.core.fixtures.SampleRunGenerator
+import com.learnrun.core.fixtures.SampleScenario
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.prerun.FakeRunSessionController
+import com.learnrun.core.fixtures.prerun.PreRunPlans
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Instant
+import java.time.ZoneId
+
+/** 앱 slot·체크인·시작 버튼·006 오류·화면 이동을 실제 005 코드로 검증한다. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = android.app.Application::class)
+class PreRunStartNavigationTest {
+    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
+    private val ids = SeededIdGenerator(50271)
+    private val owner = ids.newId()
+    private val clock = FixedClock(Instant.parse("2026-10-22T00:00:00Z"), ZoneId.of("Asia/Seoul"))
+    private val bundle = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 1, clock, owner)
+    private val profiles = InMemoryProfileRepository(owner, clock, ids)
+    private val controller = FakeRunSessionController(ids)
+    private val drafts = Drafts()
+    private val runRequested = mutableStateOf(false)
+    private lateinit var nav: NavHostController
+
+    private fun show(consumer: RunSessionController = controller) =
+        runTest {
+            profiles.patch(
+                ProfilePatch(
+                    axis = Patch.Set(bundle.profile.axis),
+                    goal = Patch.Set(bundle.profile.goal),
+                    experience = Patch.Set(bundle.profile.experience),
+                    weeklyFrequency = Patch.Set(bundle.profile.weeklyFrequency),
+                    defaultPhonePosition = Patch.Set(PhonePosition.HAND),
+                ),
+            )
+            val reader = FakeTodayRunPlanReader(PreRunPlans.ready(bundle))
+            composeRule.setContent {
+                nav = rememberNavController()
+                LearnRunTheme(darkTheme = false) {
+                    LearnRunNavHost(
+                        navController = nav,
+                        todayRunPlanReader = reader,
+                        profiles = profiles,
+                        stageAccountId = owner,
+                        preRunDrafts = drafts,
+                        preRunClock = clock,
+                        preRunIds = ids,
+                        preRunController = consumer,
+                        preRunGps = flowOf(GpsStatus.READY),
+                        runRequested = runRequested.value,
+                    )
+                }
+            }
+            composeRule.runOnUiThread { nav.navigate(LearnRunRoutes.STAGE_RUN_START) }
+            composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
+            composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
+            composeRule.onNodeWithText("달리기 시작").assertIsEnabled()
+        }
+
+    @Test
+    fun `시작 버튼이 006 요청을 보내고 성공한 뒤 달리기 화면으로 이동한다`() {
+        show()
+        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
+        assertEquals(1, controller.startRequests.size)
+        assertEquals(
+            2,
+            controller.startRequests
+                .single()
+                .start.checkIn
+                ?.fatigue,
+        )
+        assertNull(drafts.value)
+    }
+
+    @Test
+    fun `서비스 시작 실패는 오류와 초안을 남기고 같은 버튼으로 재시도한다`() {
+        controller.enqueueStartResult(DomainResult.Failure(DomainError.Validation("FOREGROUND_START_FAILED", "foregroundService")))
+        show()
+        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.onNodeWithText("달리기를 시작하지 못했어요. 다시 시도해 주세요").assertIsDisplayed()
+        assertNotNull(drafts.value)
+        composeRule.onNodeWithText("달리기 시작").assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
+        assertEquals(2, controller.startRequests.size)
+    }
+
+    @Test
+    fun `006이 먼저 화면을 전환해도 시작 후 정리와 준비 화면 제거는 끝까지 수행한다`() {
+        val finishStart = CompletableDeferred<Unit>()
+        val consumer =
+            object : RunSessionController by controller {
+                override suspend fun start(request: RunStartRequest): DomainResult<RunId> {
+                    runRequested.value = true
+                    finishStart.await()
+                    return controller.start(request)
+                }
+            }
+        show(consumer)
+        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
+        composeRule.runOnUiThread { finishStart.complete(Unit) }
+        composeRule.waitForIdle()
+        assertNull(drafts.value)
+        assertEquals(1, controller.startRequests.size)
+        composeRule.runOnUiThread { runRequested.value = false }
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE, nav.currentDestination?.route) }
+    }
+
+    private class Drafts : PreRunDraftRepository {
+        var value: PreRunDraft? = null
+
+        override suspend fun get() = DomainResult.Success(value)
+
+        override suspend fun save(draft: PreRunDraft): DomainResult<Unit> {
+            value = draft
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun discardOnExit(): DomainResult<Unit> = DomainResult.Success(Unit)
+
+        override suspend fun complete(): DomainResult<Unit> {
+            value = null
+            return DomainResult.Success(Unit)
+        }
+    }
+}

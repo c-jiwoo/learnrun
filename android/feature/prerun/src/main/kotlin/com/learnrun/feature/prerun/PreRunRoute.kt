@@ -51,6 +51,7 @@ fun PreRunDestination(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val painNotice by viewModel.painNotice.collectAsStateWithLifecycle()
+    val checkInAdvance by viewModel.checkInAdvance.collectAsStateWithLifecycle()
     PreRunScreen(
         state = state,
         slots = slots,
@@ -61,6 +62,8 @@ fun PreRunDestination(
         onPainArea = viewModel::onPainArea,
         onFatigue = viewModel::onFatigue,
         onConfirmCheckIn = viewModel::confirmCheckIn,
+        onPrimaryAction = viewModel::start,
+        checkInAdvance = checkInAdvance,
     )
     if (painNotice) LearnRunAlertDialog("오늘은 가볍게 가요", PreRunPhrases.text(PreRunPhrases.PAIN_NOTICE), "확인", viewModel::dismissPainNotice)
 }

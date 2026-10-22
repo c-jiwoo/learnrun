@@ -1,5 +1,6 @@
 package com.learnrun.app.navigation
 
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -59,6 +60,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
+import com.learnrun.core.domain.interval.HeartRateBasis
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.stage.MeasurementType
@@ -66,10 +68,12 @@ import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.tracking.PolicyView
+import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.feature.assessment.AssessmentNavigation
 import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.assessment.assessmentGraph
@@ -90,6 +94,7 @@ import com.learnrun.feature.prerun.PreRunSlots
 import com.learnrun.feature.prerun.PreRunViewModel
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
+import com.learnrun.feature.prerun.usecase.StartRun
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.navigation.reportGraph
@@ -207,6 +212,10 @@ fun LearnRunNavHost(
     preRunDrafts: PreRunDraftRepository? = null,
     preRunClock: Clock = SystemClock,
     preRunIds: IdGenerator = RandomIdGenerator,
+    preRunController: RunSessionController? = null,
+    // US3의 실제 GPS 감시가 연결되기 전에는 READY로 간주하지 않는다. 테스트에서만 준비 상태를 주입한다.
+    preRunGps: Flow<GpsStatus> = flowOf(GpsStatus.SEARCHING),
+    preRunHeartRateBasis: Flow<HeartRateBasis?> = flowOf(null),
 ) {
     val stageViewModel: StageHomeViewModel? =
         todayRunPlanReader?.let { reader ->
@@ -416,6 +425,15 @@ fun LearnRunNavHost(
                             drafts = preRunDrafts,
                             clock = preRunClock,
                             ids = preRunIds,
+                            controller = preRunController,
+                            gps = preRunGps,
+                            heartRateBasis = preRunHeartRateBasis,
+                            onOpenRun = {
+                                navController.navigate(LearnRunRoutes.RUN) {
+                                    popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
                             onBack = { navController.popBackStack() },
                             onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                             modifier = Modifier.testTag("run_start_stage"),
@@ -433,6 +451,15 @@ fun LearnRunNavHost(
                     drafts = preRunDrafts,
                     clock = preRunClock,
                     ids = preRunIds,
+                    controller = preRunController,
+                    gps = preRunGps,
+                    heartRateBasis = preRunHeartRateBasis,
+                    onOpenRun = {
+                        navController.navigate(LearnRunRoutes.RUN) {
+                            popUpTo(LearnRunRoutes.FIRST_ASSESSMENT_START) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                     onBack = { navController.popBackStack() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
@@ -448,6 +475,15 @@ fun LearnRunNavHost(
                     drafts = preRunDrafts,
                     clock = preRunClock,
                     ids = preRunIds,
+                    controller = preRunController,
+                    gps = preRunGps,
+                    heartRateBasis = preRunHeartRateBasis,
+                    onOpenRun = {
+                        navController.navigate(LearnRunRoutes.RUN) {
+                            popUpTo(LearnRunRoutes.REASSESSMENT_START) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                     onBack = { navController.popBackStack() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
@@ -677,6 +713,10 @@ private fun PreRunStart(
     drafts: PreRunDraftRepository?,
     clock: Clock,
     ids: IdGenerator,
+    controller: RunSessionController?,
+    gps: Flow<GpsStatus>,
+    heartRateBasis: Flow<HeartRateBasis?>,
+    onOpenRun: () -> Unit,
     onBack: () -> Unit,
     onReassess: () -> Unit,
     modifier: Modifier = Modifier,
@@ -687,8 +727,17 @@ private fun PreRunStart(
         viewModel(key = "prerun-$accountId") {
             PreRunViewModel(
                 entry,
-                ObservePreRunState(reader, profiles = profileFlow, stages = stageFlow),
+                ObservePreRunState(reader, profiles = profileFlow, stages = stageFlow, heartRateBasis = heartRateBasis),
                 if (accountId != null && drafts != null) PreRunDraftSession(accountId, entry, drafts, clock, ids) else null,
+                startRun = if (controller != null && drafts != null) StartRun(controller, drafts) else null,
+                profiles = profileFlow,
+                gps = gps,
+                onOpenRun = { event ->
+                    if (event.cleanupError != null) {
+                        Log.w("PreRun", "달리기는 시작됐지만 준비 초안 정리에 실패했습니다: ${event.cleanupError}")
+                    }
+                    onOpenRun()
+                },
             )
         }
     val leave = { viewModel.leave(onBack) }
