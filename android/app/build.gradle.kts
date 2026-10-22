@@ -97,6 +97,10 @@ dependencies {
     // 009 결과 화면. 지금은 앱 시작 때 카카오맵 SDK 초기화(KakaoMapInitializer)만 쓴다.
     implementation(project(":feature:report"))
     debugImplementation(project(":core:fixtures"))
+    // 015 러닝 시뮬레이터와 웹 대시보드 서버. release에는 들어가지 않는다.
+    debugImplementation(project(":core:simulator"))
+    debugImplementation(libs.nanohttpd)
+    debugImplementation(libs.nanohttpd.websocket)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
