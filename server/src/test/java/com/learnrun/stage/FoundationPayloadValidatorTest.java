@@ -2,6 +2,7 @@ package com.learnrun.stage;
 
 import static com.learnrun.stage.FoundationSamples.mutation;
 import static com.learnrun.stage.FoundationSamples.weeklyFrequencyChange;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -83,6 +84,73 @@ class FoundationPayloadValidatorTest {
     assertTrue(
         reservationViolations.stream()
             .anyMatch(it -> it.contains("axis must be a running stage axis")));
+  }
+
+  @Test
+  @DisplayName("KEEP은 추천과 같거나 다른 달리기 축의 현재 목표를 동기화한다")
+  void acceptsKeptGoalAcrossRunningAxes() {
+    for (Goal goal :
+        List.of(
+            new Goal(Axis.DURATION, 960_000L, null, null, null, null),
+            new Goal(Axis.DISTANCE, null, 5000.0, null, null, null),
+            FoundationSamples.RECORD_GOAL)) {
+      LadderReservation reservation = keptReservation(goal);
+
+      assertDoesNotThrow(
+          () -> validator.validate(mutation(0).withLadderReservations(List.of(reservation))),
+          goal.axis().name());
+    }
+  }
+
+  @Test
+  @DisplayName("기본과 조금 쉽게는 추천과 다른 축의 선택 목표를 400으로 거절한다")
+  void rejectsMismatchedSelectedGoalForReplacement() {
+    for (LadderChoice choice : List.of(LadderChoice.DEFAULT, LadderChoice.EASIER)) {
+      LadderReservation reservation =
+          keptReservation(FoundationSamples.RECORD_GOAL)
+              .withChoice(choice)
+              .withStatus(LadderReservationStatus.RESERVED);
+
+      ValidationException error =
+          assertThrows(
+              ValidationException.class,
+              () -> validator.validate(mutation(0).withLadderReservations(List.of(reservation))));
+
+      assertEquals(400, error.getStatus().value());
+      assertEquals(
+          List.of("ladderReservations[0].selectedFirstGoal.axis must equal axis"),
+          error.getDetails().get("violations"));
+    }
+  }
+
+  @Test
+  @DisplayName("KEEP도 체중 목표와 잘못된 선택 목표 값을 400으로 거절한다")
+  void rejectsInvalidKeptGoals() {
+    for (Goal goal :
+        List.of(
+            new Goal(Axis.WEIGHT, null, null, null, null, null),
+            new Goal(Axis.RECORD, null, 0.0, null, null, null))) {
+      LadderReservation reservation = keptReservation(goal);
+
+      ValidationException error =
+          assertThrows(
+              ValidationException.class,
+              () -> validator.validate(mutation(0).withLadderReservations(List.of(reservation))));
+
+      assertEquals(400, error.getStatus().value());
+      assertTrue(error.getDetails().get("violations").toString().contains("selectedFirstGoal"));
+    }
+  }
+
+  private LadderReservation keptReservation(Goal currentGoal) {
+    return FoundationSamples.awaiting(UUID.randomUUID(), LadderBoundary.NEXT_STAGE_RUN)
+        .withAxis(Axis.DURATION)
+        .withGoal(null)
+        .withRecommendedFirstGoal(new Goal(Axis.DURATION, 960_000L, null, null, null, null))
+        .withChoice(LadderChoice.KEEP)
+        .withSelectedFirstGoal(currentGoal)
+        .withSelectedAt(FoundationSamples.SELECTED_AT)
+        .withStatus(LadderReservationStatus.KEPT);
   }
 
   @Test

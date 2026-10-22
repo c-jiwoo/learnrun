@@ -200,7 +200,11 @@ public class FoundationPayloadValidator {
     }
     if (r.selectedFirstGoal() != null) {
       checkGoal(path + ".selectedFirstGoal", r.selectedFirstGoal(), issues);
-      if (r.selectedFirstGoal().axis() != r.axis()) {
+      if (r.selectedFirstGoal().axis() == Axis.WEIGHT) {
+        issues.add(path + ".selectedFirstGoal.axis must be a running stage axis");
+      }
+      // KEEP은 추천 축과 무관하게 현재 스테이지의 목표를 복사한다.
+      if (r.choice() != LadderChoice.KEEP && r.selectedFirstGoal().axis() != r.axis()) {
         issues.add(path + ".selectedFirstGoal.axis must equal axis");
       }
     }

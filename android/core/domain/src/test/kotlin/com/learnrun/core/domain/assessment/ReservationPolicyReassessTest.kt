@@ -1,6 +1,8 @@
 package com.learnrun.core.domain.assessment
 
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
@@ -23,7 +25,7 @@ class ReservationPolicyReassessTest {
     private val userId = id(1)
     private val now = Instant.parse("2026-10-20T01:00:00Z")
     private val recommended = Goal(Axis.DURATION, durationMs = 960_000)
-    private val currentGoal = Goal(Axis.DURATION, durationMs = 1_500_000)
+    private val currentGoal = Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = 1_890_000)
 
     private fun id(n: Int) = Id(UUID.fromString("abababab-abab-4bab-8bab-%012d".format(n)))
 
@@ -103,6 +105,61 @@ class ReservationPolicyReassessTest {
         assertEquals(LadderReservationStatus.KEPT, kept.status)
         assertEquals(currentGoal, kept.selectedFirstGoal)
         assertEquals(LadderReservationStatus.CANCELLED, rows.first { it.id == previous.id }.status)
+        assertEquals(DomainResult.Success(kept), kept.validate())
+    }
+
+    @Test
+    fun `KEEP은 추천과 같거나 다른 달리기 축의 현재 목표를 유지한다`() {
+        val pending = awaiting(1)
+        val goals = listOf(recommended, Goal(Axis.DISTANCE, distanceMeters = 5_000.0), currentGoal)
+
+        goals.forEach { goal ->
+            val kept = select(listOf(pending), pending, LadderChoice.KEEP, goal).single()
+
+            assertEquals(goal, kept.selectedFirstGoal)
+            assertEquals(DomainResult.Success(kept), kept.validate(), "${goal.axis}")
+        }
+    }
+
+    @Test
+    fun `기본과 조금 쉽게는 추천과 다른 축의 선택 목표를 거절한다`() {
+        val pending = awaiting(1)
+
+        listOf(LadderChoice.DEFAULT, LadderChoice.EASIER).forEach { choice ->
+            val selected = select(listOf(pending), pending, choice, currentGoal).single()
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation(ValidationCodes.MISMATCH, "selectedFirstGoal.axis")),
+                selected.validate(),
+                "$choice",
+            )
+        }
+    }
+
+    @Test
+    fun `KEEP도 체중 목표를 현재 스테이지 목표로 선택할 수 없다`() {
+        val pending = awaiting(1)
+        val kept = select(listOf(pending), pending, LadderChoice.KEEP, Goal(Axis.WEIGHT)).single()
+
+        assertEquals(
+            DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "selectedFirstGoal.axis")),
+            kept.validate(),
+        )
+    }
+
+    @Test
+    fun `KEEP도 선택 목표 값 검증과 첫 측정 금지를 유지한다`() {
+        val pending = awaiting(1)
+        val kept = select(listOf(pending), pending, LadderChoice.KEEP, currentGoal).single()
+
+        assertEquals(
+            DomainResult.Failure(DomainError.Validation(ValidationCodes.OUT_OF_RANGE, "selectedFirstGoal.distanceMeters")),
+            kept.copy(selectedFirstGoal = currentGoal.copy(distanceMeters = 0.0)).validate(),
+        )
+        assertEquals(
+            DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "choice")),
+            kept.copy(boundary = ReservationBoundary.INITIAL_SELECTION).validate(),
+        )
     }
 
     @Test
