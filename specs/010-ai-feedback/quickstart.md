@@ -54,9 +54,11 @@ cd ../android
 | 27 | US4-4, FR-024 | 25의 항목 | – | `PUT /admin/feedback/review-items/{id} {verdict:UNSUITABLE, hide:true}` | 결과 `HIDDEN`. 앱 다음 조회에서 자리 비움, 011에도 안 보임 |
 | 28 | SC-001·SC-007 | 1의 결과 | – | 결과 화면에서 "도움이 됐어요" 누름(오프라인 포함) | 연결 뒤 `feedback_reactions`에 `resultOpenedAt`·`shownOnResultAt`·`helpfulAt`. 두 번 눌러도 값 하나. 011 상세에서는 반응 행이 생기지 않음 |
 | 29 | R4 | 동의 문구 버전만 올린 서버 설정 | – | 서버 재기동 | `generationEnabled=false`, `reason=INPUT_ITEMS_VERSION_MISMATCH` |
-| 30 | US1-8, FR-006 | `INTERVAL`(계획 6, 끝낸 5, 빠른 구간 평균 0.75, 통과) | `OK(["빠른 구간을 평균 75% 지켰어요."], MAINTENANCE)` | input_summary | `intervalFastAverageRatio=0.75`, `intervalPassed=true`, `intervalFinishedSegments=5`, `intervalPlannedSegments=6`, `intervalCompleted=true`. 인터벌이 아닌 샘플은 다섯 값 모두 null |
+| 30 | US1-8, FR-006 | `INTERVAL`(계획 6, 끝낸 5, 빠른 구간 평균 0.75, 통과) | `OK(["빠른 구간을 평균 75% 지켰어요."], MAINTENANCE)` | input_summary | `intervalFastAverageRatio=0.75`, `intervalPassed=true`, `intervalFinishedSegments=5`, `intervalPlannedSegments=6`, `intervalCompleted=true`. 인터벌이 아닌 샘플은 다섯 값 모두 null. `judgeable=false` 인터벌 샘플은 `intervalFastAverageRatio`·`intervalPassed`가 null이고 문장에 달성 여부가 없다(있으면 `NUMBER_MISMATCH`·`ACTION_MISMATCH`로 탈락) |
 | 31 | US3-5, FR-023, SC-008 | 1의 결과가 있는 계정 | – | `AI_FEEDBACK` 철회 → `FeedbackRetentionJob` 수동 실행 | 그 계정 요청의 `inputSummary`·`rawResponse`·`validation`·표본 링크 null/삭제, `purgeReason=CONSENT_WITHDRAWN`. `feedback_results.sentences`·상태 유지. 다른 계정 행은 그대로 |
 | 32 | US2-3, FR-014 | `OFFLINE_PENDING`, 결과 화면 진입 20초 뒤 sync | `OK` 300ms | 결과 화면 | 진입 8초에 자리 접힘. 그 뒤 생성된 문장은 결과 화면에 뜨지 않고 011에서만 보임 |
+| 33 | US3-5, FR-023 | 31과 같은 계정이 철회 뒤 재동의하고 새 run을 끝냄 | `OK` | 정리 실행 | 철회한 동의 행에 묶인 옛 요청만 `CONSENT_WITHDRAWN`으로 정리, 재동의 뒤 새 동의 행으로 만든 요청의 `inputSummary`는 남음 |
+| 34 | FR-008, R4 | 아무 샘플, provider=`gms` 설정, `pendingConsentUpdate`가 남은 항목 파일 | – | 서버 기동 뒤 달리기 | `generationEnabled=false`, `reason=INPUT_ITEMS_PENDING_CONSENT`, 외부 호출 0, 요청 `PAUSED` |
 
 ## 수동 API 확인 예
 
