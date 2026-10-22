@@ -33,13 +33,19 @@ def notifyMattermost(String result) {
             return
         }
         def icon = result == 'SUCCESS' ? ':white_check_mark:' : ':x:'
+        // MR은 MR 페이지, push는 커밋 페이지로 바로 갈 수 있게 링크를 단다.
+        def project = 'https://lab.ssafy.com/s15-final/S15P31E104'
         def what = env.gitlabActionType == 'MERGE'
-            ? "MR !${env.gitlabMergeRequestIid} ${env.gitlabMergeRequestTitle}"
-            : "${env.gitlabSourceBranch ?: '수동 실행'} push"
+            ? "[MR !${env.gitlabMergeRequestIid} ${env.gitlabMergeRequestTitle}](${project}/-/merge_requests/${env.gitlabMergeRequestIid})"
+            : "${env.gitlabSourceBranch ?: '수동 실행'} push" + (env.GIT_COMMIT ? " [${env.GIT_COMMIT.substring(0, 8)}](${project}/-/commit/${env.GIT_COMMIT})" : '')
         def modules = [runAndroid ? 'android' : null, runServer ? 'server' : null].findAll { it }.join(', ') ?: '빌드 대상 없음'
         def deployed = isDevPush && runServer ? (result == 'SUCCESS' ? ' / 개발 서버 배포 완료' : ' / 배포 실패 시 이전 버전 유지') : ''
         def text = "${icon} **${result}** ${what} (${modules})${deployed}\n${env.BUILD_URL}"
-        writeFile file: '.mattermost.json', text: JsonOutput.toJson([username: 'Jenkins', text: text])
+        // 결과별 GIF는 infra/nginx/static/ci/에 있고 공개 nginx가 제공한다.
+        def ok = result == 'SUCCESS'
+        def attachment = [color: ok ? '#2e7d32' : '#c62828',
+                          image_url: "https://k15e104.p.ssafy.io/static/ci/${ok ? 'success' : 'failure'}.gif"]
+        writeFile file: '.mattermost.json', text: JsonOutput.toJson([username: 'Jenkins', text: text, attachments: [attachment]])
         sh 'curl -fsS -X POST -H "Content-Type: application/json" --data @.mattermost.json "$MM_URL" > /dev/null || true'
     }
 }
@@ -49,6 +55,7 @@ pipeline {
 
     options {
         timestamps()
+        ansiColor('xterm')
         disableConcurrentBuilds()
         timeout(time: 60, unit: 'MINUTES')
         gitLabConnection('lab-ssafy')
@@ -102,6 +109,9 @@ pipeline {
                     post {
                         always {
                             junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
+                            // Android lint 결과와 Kotlin 컴파일 경고를 빌드 화면에 모은다. 빌드 성패는 바꾸지 않는다.
+                            recordIssues enabledForFailure: true, skipBlames: true,
+                                tools: [androidLintParser(pattern: 'android/**/build/reports/lint-results-*.xml'), kotlin()]
                         }
                         success {
                             script {
@@ -123,6 +133,7 @@ pipeline {
                     post {
                         always {
                             junit allowEmptyResults: true, testResults: 'server/build/test-results/test/TEST-*.xml'
+                            recordIssues enabledForFailure: true, skipBlames: true, tools: [java()]
                         }
                     }
                 }
