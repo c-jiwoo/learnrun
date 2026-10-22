@@ -7,6 +7,7 @@ import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.TrackSegment
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.report.RouteTimeline
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.PI
@@ -98,14 +99,17 @@ object ReportTracks {
             announced = false,
         )
 
-    /** 종료한 tracking. 거리·이동 시간 같은 요약 값은 호출하는 쪽이 넣는다. */
+    /**
+     * 종료한 tracking. 거리·이동 시간 기본값은 [RouteTimeline]으로 다시 만든 값이다
+     * (일시정지·`STOPPED_EXCLUDED`·`APP_GAP`은 이동 시간에서 빼고, 신호 불량·앱 공백 사이 거리는 메우지 않는다).
+     */
     fun tracking(
         route: List<RoutePoint>,
         pauses: List<Pause> = emptyList(),
         segments: List<TrackSegment> = emptyList(),
         gapSplits: List<Split> = emptyList(),
-        movingMs: Long = route.lastOrNull()?.let { Duration.between(route.first().at, it.at).toMillis() } ?: 0,
-        distanceMeters: Double = 0.0,
+        movingMs: Long = RouteTimeline.of(route, pauses, segments).cumulativeMovingMs().lastOrNull() ?: 0,
+        distanceMeters: Double = RouteTimeline.of(route, pauses, segments).cumulativeDistances().lastOrNull() ?: 0.0,
     ): Tracking {
         val endedAt = route.lastOrNull()?.at ?: Instant.EPOCH
         val elapsedMs = route.lastOrNull()?.let { Duration.between(route.first().at, it.at).toMillis() } ?: 0
