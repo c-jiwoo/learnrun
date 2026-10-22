@@ -2,27 +2,79 @@ package com.learnrun.core.domain.port
 
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
-/** 010 AI 피드백 port. 앱은 runId만 서버에 넘긴다. 010이 메서드를 더한다. */
+/**
+ * 010 AI 피드백 port(010 contracts/android-interfaces.md). 앱은 runId만 서버에 넘긴다. 001이 `observe`·`request`를 선언했고
+ * 010이 나머지를 더했다. 009 결과 화면과 011 기록 상세가 쓴다.
+ *
+ * 결과 화면 표시 한도 8초는 AI 자리가 결과 화면에 처음 들어온 시각(`resultOpenedAt`)부터 센다(010 spec Clarifications 2026-10-22).
+ */
 interface FeedbackRepository {
+    /** Room 결과·반응과 로컬 동의·run 동기화 상태를 합쳐 내보낸다. 행이 없으면 [FeedbackView.Waiting]. */
     fun observe(runId: RunId): Flow<FeedbackView>
 
+    /** run report가 서버에 반영됐는데 상태를 받지 못했을 때만 부르는 멱등 보강 요청. 화면 재열람에서 부르지 않는다. */
     suspend fun request(runId: RunId): DomainResult<Unit>
+
+    /**
+     * 결과 화면이 보이는 동안 1초 간격으로 서버 상태를 받아 Room에 쓴다. 최종 상태를 받거나 [until]이 지나면 멈추고, 화면을 나가면 호출한 쪽이
+     * 돌려받은 [Job]을 취소한다. run이 아직 서버에 없으면 polling하지 않고 동기화를 기다린다(research R9).
+     */
+    fun startResultPolling(
+        runId: RunId,
+        until: Instant,
+        scope: CoroutineScope,
+    ): Job
+
+    /**
+     * 동의 상태 run의 AI 자리가 결과 화면에 들어왔음을 남긴다. 처음 한 번만 저장하고, 이미 있으면 바꾸지 않는다. 저장된(처음) 시각을 돌려주며
+     * 호출한 쪽은 이 시각 + 8초까지만 기다린다. `ConsentOff`·`NOT_APPLICABLE`이면 부르지 않는다.
+     */
+    suspend fun markResultOpened(
+        runId: RunId,
+        at: Instant,
+    ): Instant
+
+    /** 결과 화면에서 문장이 처음 보인 시각. 처음 한 번만 저장한다. */
+    suspend fun markShownOnResult(
+        runId: RunId,
+        at: Instant,
+    )
+
+    /** "도움이 됐어요". 결과 화면에서 문장을 본 뒤에만 받고, 이미 눌렀으면 아무것도 하지 않는다. */
+    suspend fun markHelpful(
+        runId: RunId,
+        at: Instant,
+    ): DomainResult<Unit>
+
+    /** `GET /me/feedback?cursor` 증분 조회로 Room을 채운다. 001 SyncCoordinator가 run 동기화 뒤에 부른다. */
+    suspend fun syncChanges(): DomainResult<Unit>
 }
 
 /** 010 android-interfaces의 FeedbackView. */
 sealed interface FeedbackView {
+    /** 행 없음, PENDING, REQUESTING, run 미반영. */
     data object Waiting : FeedbackView
 
+    /**
+     * 검사를 통과한 문장.
+     *
+     * @property displayOnResult 서버 보조 지표(생성 지연 8초 이내). 결과 화면 표시 판단에는 쓰지 않는다.
+     * @property shownOnResultAt 결과 화면에서 처음 보인 시각. 다시 열면 이 값이 있는 run만 결과 화면에 문장을 보여 준다.
+     */
     data class Ready(
         val sentences: List<String>,
         val displayOnResult: Boolean,
         val generatedAt: Instant,
         val helpful: Boolean,
+        val shownOnResultAt: Instant? = null,
     ) : FeedbackView
 
+    /** NO_CONSENT, 시작 snapshot에 AI 동의 참조가 없음, 또는 로컬 동의가 GRANTED가 아님. */
     data object ConsentOff : FeedbackView
 
     data class Empty(
@@ -36,5 +88,7 @@ enum class FeedbackEmptyReason {
     REJECTED,
     PAUSED,
     HIDDEN,
+
+    /** 무효 측정. 009가 003 결과 흐름을 보여 주므로 자리 자체를 그리지 않는다. */
     NOT_APPLICABLE,
 }

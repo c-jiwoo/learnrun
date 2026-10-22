@@ -54,6 +54,10 @@ class StageMigrationsTest {
     @Test
     fun schema6MigratesWithAppBuilderAndAddsUploadHolds() = verifyMigration(6)
 
+    // 010: 7→8은 feedback_results·feedback_reactions 표만 늘어난다(AutoMigration).
+    @Test
+    fun schema7MigratesWithAppBuilderAndAddsFeedbackTables() = verifyMigration(7)
+
     private fun verifyMigration(oldVersion: Int) =
         runTest {
             val userId = Id(UUID.randomUUID())
@@ -70,7 +74,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(7, migrated.version)
+                assertEquals(8, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
                     buildList {
@@ -78,6 +82,8 @@ class StageMigrationsTest {
                         if (oldVersion < 6) add("run_report_details")
                         // 기존 짧은 기록을 소급해 보류하지 않는다.
                         add("run_upload_holds")
+                        // 010: 기존 기록에 피드백 결과·반응을 소급해 만들지 않는다.
+                        addAll(listOf("feedback_results", "feedback_reactions"))
                     }
                 emptyTables.forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
