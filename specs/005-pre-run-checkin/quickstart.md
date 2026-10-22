@@ -54,7 +54,7 @@ cd android
 ./gradlew :app:installFakeDebug
 ```
 
-debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), FakeLocationSource(정확도·지연), FakeWeatherApi(성공·실패·지연), 워치 상태를 고른다.
+debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), `FakeLocationUpdates`(정확도·지연·위치 서비스 켜짐·꺼짐), FakeWeatherApi(성공·실패·지연), 워치 상태를 고른다.
 
 | 순서 | 준비 | 조작 | 기대 결과 | 근거 |
 | --- | --- | --- | --- | --- |
@@ -81,7 +81,7 @@ debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), FakeLocationSource(정
 | 16 | 15번 | Fake fix 정확도 15m 주입 | Start 자동 활성, "잡혔어요", 첫 구간 튐 안내 한 번 | US3-2·3 |
 | 17 | GPS 없음 60초 | 대기 | "하늘이 보이는 곳으로 나가 보세요", Start 잠금 | US3-4 |
 | 18 | 위치 권한 NONE / 위치 서비스 꺼짐 | 스테이지·측정 시작 화면 | Start 자리에 권한 카드, 재요청·설정 이동, 뒤로 가 기록·설정 사용 가능, 허용 후 돌아오면 GPS 재탐색 | US3-5, FR-021 |
-| 19 | 16번 | 뒤로 가기 | 위치 요청 해제(FakeLocationSource 구독 0) | FR-022 |
+| 19 | 16번 | 뒤로 가기 | 위치 요청 해제(`FakeLocationUpdates` 구독 0) | FR-022 |
 | 20 | Fake 날씨 성공 | 시작 화면 | 3시간 풍속·풍향 표시 | US4-1 |
 | 21 | 풍속 6m/s 포함 | 화면 재진입 2회 | 강풍 안내는 이 준비에서 한 번만 | US4-2, SC-005 |
 | 22 | 20번 | 출발 → 종료 | run.weather에 같은 시간별 값 | US4-3, FR-025 |

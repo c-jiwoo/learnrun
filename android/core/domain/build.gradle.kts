@@ -56,6 +56,7 @@ abstract class GenerateFatigueRulesTask : DefaultTask() {
         linkedMapOf(
             "warmupExcludeMs" to Field("Long"),
             "baselineWindowMs" to Field("Long"),
+            "baselineMinWindows" to Field("Int"),
             "minEvaluableMovingMs" to Field("Long"),
             "cadenceDropRatio" to Field("Double", Kind.RATIO),
             "paceSlowdownRatio" to Field("Double", Kind.RATIO),
