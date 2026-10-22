@@ -18,9 +18,11 @@ jenkins:
 
 unclassified:
   location:
-    url: "https://k15e104.p.ssafy.io/jenkins/"
+    # UI는 tailnet에서만 열린다. 알림 링크도 tailnet 주소로 나간다.
+    url: "http://k15e104.tail27f35d.ts.net:8081/jenkins/"
   gitLabConnectionConfig:
-    useAuthenticatedEndpoint: true
+    # webhook은 Jenkins 로그인 대신 job의 secret token으로 확인한다.
+    useAuthenticatedEndpoint: false
     connections:
       - name: "lab-ssafy"
         url: "https://lab.ssafy.com"

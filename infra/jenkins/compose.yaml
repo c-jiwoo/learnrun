@@ -1,7 +1,8 @@
 # EC2의 저장소 clone(/srv/S15P31E104)에서 infra/jenkins로 가서 docker compose up -d --build로 띄운다.
 # jenkins.env는 jenkins.env.example을 복사해 서버에서만 채운다.
 # host network를 쓴다. Testcontainers가 띄운 PostgreSQL과 배포한 서버(127.0.0.1:8080)에 localhost로 붙기 위해서다.
-# Jenkins는 127.0.0.1:8081에서만 듣고, 밖에서는 nginx /jenkins/로 들어온다.
+# Jenkins는 8081에서 듣는다. host network라 ufw를 따르므로 공개 인터페이스에서는 막히고 tailnet(tailscale0)에서만 열린다.
+# 공개 쪽은 nginx가 GitLab webhook 경로(/jenkins/project/)만 넘긴다.
 services:
   jenkins:
     build: .
@@ -15,7 +16,7 @@ services:
     env_file: jenkins.env
     environment:
       JAVA_OPTS: "-Djenkins.install.runSetupWizard=false -Xmx2g"
-      JENKINS_OPTS: "--httpListenAddress=127.0.0.1 --httpPort=8081 --prefix=/jenkins"
+      JENKINS_OPTS: "--httpListenAddress=0.0.0.0 --httpPort=8081 --prefix=/jenkins"
       CASC_JENKINS_CONFIG: /var/jenkins_home/casc.yaml
       # host network라 Testcontainers 컨테이너는 localhost로 붙는다.
       TESTCONTAINERS_HOST_OVERRIDE: localhost
