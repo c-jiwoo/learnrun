@@ -13,6 +13,12 @@ jenkins:
     loggedInUsersCanDoAnything:
       allowAnonymousRead: false
 
+appearance:
+  themeManager:
+    # OS 설정을 따라 밝은·어두운 테마를 고른다. 사용자별로 바꿀 수 있다.
+    disableUserThemes: false
+    theme: "darkSystem"
+
 unclassified:
   location:
     # UI는 tailnet에서만 열린다. 알림 링크도 tailnet 주소로 나간다.
