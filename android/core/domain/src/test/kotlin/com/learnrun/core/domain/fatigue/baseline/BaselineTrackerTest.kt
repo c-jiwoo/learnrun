@@ -22,6 +22,7 @@ class BaselineTrackerTest {
     ) = MinuteMetric(
         startMovingMs = minute * 60_000L,
         endMovingMs = (minute + 1) * 60_000L,
+        startedAt = start.plusSeconds(minute * 60L),
         endedAt = start.plusSeconds((minute + 1) * 60L),
         paceSecPerKm = pace,
         gapPaceSecPerKm = gapPace,
