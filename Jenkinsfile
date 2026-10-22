@@ -14,7 +14,7 @@ import groovy.json.JsonOutput
 def changedFiles() {
     if (env.gitlabActionType == 'MERGE') {
         def target = env.gitlabTargetBranch
-        sh "git fetch --no-tags origin +refs/heads/${target}:refs/remotes/origin/${target}"
+        // 체크아웃이 이미 모든 브랜치를 origin/*로 받아 둔다(인증은 체크아웃 단계에만 있다).
         def files = sh(script: "git diff --name-only origin/${target}...HEAD", returnStdout: true).trim()
         // 최신 대상 브랜치를 workspace 안에서만 합친다(push하지 않는다).
         sh "git -c user.name=jenkins -c user.email=jenkins@localhost merge --no-edit --no-ff origin/${target}"
