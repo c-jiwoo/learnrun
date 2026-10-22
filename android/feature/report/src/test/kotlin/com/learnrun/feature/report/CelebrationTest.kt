@@ -7,11 +7,14 @@ import com.learnrun.core.fixtures.report.ReportGoldenSamples
 import com.learnrun.core.fixtures.report.ReportStarts
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.usecase.Celebration
+import com.learnrun.feature.report.usecase.ComparisonPhrase
+import com.learnrun.feature.report.usecase.CumulativeDistanceCard
 import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
 import com.learnrun.feature.report.usecase.MilestoneCelebration
 import com.learnrun.feature.report.usecase.MilestoneForRun
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -137,4 +140,11 @@ private class FakeDistanceMilestoneRepository(
             )
         return DomainResult.Success(Unit)
     }
+
+    override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(totalMeters = 0.0))
+
+    override fun phrasesFor(
+        totalMeters: Double,
+        previousFirstKey: String?,
+    ): List<ComparisonPhrase> = emptyList()
 }
