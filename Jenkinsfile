@@ -1,24 +1,53 @@
 // GitLab webhook(dev 대상 MR 생성·갱신, dev push)을 받아 바뀐 모듈만 빌드한다. Jenkins 설정은 infra/jenkins.
 // dev 대상 MR은 소스 브랜치에 최신 dev를 합친 결과로 빌드한다.
+// 이 파일은 항상 dev의 것을 쓴다(infra/jenkins/casc/casc.yaml). 코드는 아래 '체크아웃'에서 MR 소스 브랜치나 dev를 받는다.
 // - android/ 변경: Android lint·ktlint·단위 테스트·:app·:wear assemble
 // - server/ 변경: 서버 spotlessCheck·test(Testcontainers)
 // - shared/·Jenkinsfile 변경, 또는 비교 기준을 못 찾으면: 둘 다
 // - dev push: 위에 더해 서버는 개발 서버에 배포하고, 앱은 APK를 artifact로 남긴다.
+// - 같은 조합(MR은 소스 커밋+dev 커밋, dev push는 dev 커밋)이 이미 성공했으면 빌드를 건너뛴다.
+//   dev push는 마지막으로 성공한 dev 커밋부터 지금까지 바뀐 것을 보므로, 중간 빌드를 건너뛰어도 변경이 빠지지 않는다.
 import groovy.json.JsonOutput
 
 // 아래 함수에서도 읽으므로 script 전역(@Field)으로 둔다.
 @groovy.transform.Field boolean runAndroid = false
 @groovy.transform.Field boolean runServer = false
 @groovy.transform.Field boolean isDevPush = false
+@groovy.transform.Field boolean skipBuild = false
+// 성공한 빌드 조합을 남기는 곳. 키는 MR이면 mr-<iid>, dev push면 dev.
+@groovy.transform.Field String builtFile = ''
+@groovy.transform.Field String builtValue = ''
+
+def readBuilt(String file) {
+    return sh(script: "cat '${file}' 2>/dev/null || true", returnStdout: true).trim()
+}
 
 def changedFiles() {
     if (env.gitlabActionType == 'MERGE') {
         def target = env.gitlabTargetBranch
         // 체크아웃이 이미 모든 브랜치를 origin/*로 받아 둔다(인증은 체크아웃 단계에만 있다).
+        def targetSha = sh(script: "git rev-parse origin/${target}", returnStdout: true).trim()
+        builtFile = "/var/jenkins_home/learnrun-built/mr-${env.gitlabMergeRequestIid}"
+        builtValue = "${env.GIT_COMMIT} ${targetSha}"
+        if (readBuilt(builtFile) == builtValue) {
+            skipBuild = true
+            return ''
+        }
         def files = sh(script: "git diff --name-only origin/${target}...HEAD", returnStdout: true).trim()
         // 최신 대상 브랜치를 workspace 안에서만 합친다(push하지 않는다).
         sh "git -c user.name=jenkins -c user.email=jenkins@localhost merge --no-edit --no-ff origin/${target}"
         return files
+    }
+    builtFile = '/var/jenkins_home/learnrun-built/dev'
+    builtValue = env.GIT_COMMIT
+    def lastBuilt = readBuilt(builtFile)
+    if (lastBuilt == builtValue) {
+        skipBuild = true
+        return ''
+    }
+    // 마지막으로 성공한 dev 커밋이 있으면 거기서부터 본다. 중간 dev 빌드를 건너뛰어도 변경이 빠지지 않는다.
+    if (lastBuilt && sh(script: "git merge-base --is-ancestor ${lastBuilt} HEAD", returnStatus: true) == 0) {
+        return sh(script: "git diff --name-only ${lastBuilt} HEAD", returnStdout: true).trim()
     }
     def before = env.gitlabBefore ?: ''
     if (before && !(before ==~ /0+/) && sh(script: "git cat-file -e ${before}^{commit}", returnStatus: true) == 0) {
@@ -33,13 +62,19 @@ def notifyMattermost(String result) {
             return
         }
         def icon = result == 'SUCCESS' ? ':white_check_mark:' : ':x:'
+        // MR은 MR 페이지, push는 커밋 페이지로 바로 갈 수 있게 링크를 단다.
+        def project = 'https://lab.ssafy.com/s15-final/S15P31E104'
         def what = env.gitlabActionType == 'MERGE'
-            ? "MR !${env.gitlabMergeRequestIid} ${env.gitlabMergeRequestTitle}"
-            : "${env.gitlabSourceBranch ?: '수동 실행'} push"
+            ? "[MR !${env.gitlabMergeRequestIid} ${env.gitlabMergeRequestTitle}](${project}/-/merge_requests/${env.gitlabMergeRequestIid})"
+            : "${env.gitlabSourceBranch ?: '수동 실행'} push" + (env.GIT_COMMIT ? " [${env.GIT_COMMIT.substring(0, 8)}](${project}/-/commit/${env.GIT_COMMIT})" : '')
         def modules = [runAndroid ? 'android' : null, runServer ? 'server' : null].findAll { it }.join(', ') ?: '빌드 대상 없음'
         def deployed = isDevPush && runServer ? (result == 'SUCCESS' ? ' / 개발 서버 배포 완료' : ' / 배포 실패 시 이전 버전 유지') : ''
         def text = "${icon} **${result}** ${what} (${modules})${deployed}\n${env.BUILD_URL}"
-        writeFile file: '.mattermost.json', text: JsonOutput.toJson([username: 'Jenkins', text: text])
+        // 결과별 GIF는 infra/nginx/static/ci/에 있고 공개 nginx가 제공한다.
+        def ok = result == 'SUCCESS'
+        def attachment = [color: ok ? '#2e7d32' : '#c62828',
+                          image_url: "https://k15e104.p.ssafy.io/static/ci/${ok ? 'success' : 'failure'}.gif"]
+        writeFile file: '.mattermost.json', text: JsonOutput.toJson([username: 'Jenkins', text: text, attachments: [attachment]])
         sh 'curl -fsS -X POST -H "Content-Type: application/json" --data @.mattermost.json "$MM_URL" > /dev/null || true'
     }
 }
@@ -49,24 +84,44 @@ pipeline {
 
     options {
         timestamps()
+        ansiColor('xterm')
+        // 빌드는 한 번에 하나씩 돈다. 서버(15GB)에서 Android 빌드가 겹치면 메모리가 바닥나고, 동시 빌드는 workspace@2 같은
+        // 새 작업 폴더를 써서 증분 빌드를 못 한다(2026-10-22 병렬 시험 뒤 되돌림).
         disableConcurrentBuilds()
         timeout(time: 60, unit: 'MINUTES')
+        // 기본 checkout은 Jenkinsfile을 읽은 dev를 받으므로 끄고, 빌드할 브랜치를 직접 받는다.
+        skipDefaultCheckout()
         gitLabConnection('lab-ssafy')
     }
 
     environment {
         // 같은 workspace와 Gradle 홈을 계속 써서 바뀐 부분만 다시 빌드한다.
-        GRADLE_OPTS = '-Dorg.gradle.caching=true'
+        // Gradle daemon(Android 4GB)이 기본 3시간씩 남아 개발 서버와 메모리를 다투지 않게 10분 쉬면 내린다.
+        GRADLE_OPTS = '-Dorg.gradle.caching=true -Dorg.gradle.daemon.idletimeout=600000'
     }
 
     stages {
+        stage('체크아웃') {
+            steps {
+                script {
+                    def scmVars = checkout([$class: 'GitSCM',
+                        branches: [[name: "origin/${env.gitlabSourceBranch ?: 'dev'}"]],
+                        userRemoteConfigs: [[name: 'origin', url: 'https://lab.ssafy.com/s15-final/S15P31E104.git',
+                                             credentialsId: 'gitlab-clone', refspec: '+refs/heads/*:refs/remotes/origin/*']]])
+                    env.GIT_COMMIT = scmVars.GIT_COMMIT
+                }
+            }
+        }
+
         stage('변경 모듈') {
             steps {
                 updateGitlabCommitStatus name: 'jenkins/build', state: 'running'
                 script {
                     isDevPush = env.gitlabActionType == 'PUSH' && env.gitlabSourceBranch == 'dev'
                     def files = changedFiles()
-                    if (files == null) {
+                    if (skipBuild) {
+                        echo "이미 성공한 조합(${builtValue})이라 빌드를 건너뛴다."
+                    } else if (files == null) {
                         echo '비교 기준을 찾지 못해 전체를 빌드한다.'
                         runAndroid = true
                         runServer = true
@@ -82,6 +137,9 @@ pipeline {
         }
 
         stage('빌드') {
+            when { expression { !skipBuild } }
+            // 한쪽이 실패하면 다른 쪽을 바로 멈춘다. 결과는 이미 실패라 더 기다릴 이유가 없다.
+            failFast true
             parallel {
                 stage('Android') {
                     when { expression { runAndroid } }
@@ -102,6 +160,9 @@ pipeline {
                     post {
                         always {
                             junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
+                            // Android lint 결과와 Kotlin 컴파일 경고를 빌드 화면에 모은다. 빌드 성패는 바꾸지 않는다.
+                            recordIssues enabledForFailure: true, skipBlames: true,
+                                tools: [androidLintParser(pattern: 'android/**/build/reports/lint-results-*.xml'), kotlin()]
                         }
                         success {
                             script {
@@ -123,6 +184,7 @@ pipeline {
                     post {
                         always {
                             junit allowEmptyResults: true, testResults: 'server/build/test-results/test/TEST-*.xml'
+                            recordIssues enabledForFailure: true, skipBlames: true, tools: [java()]
                         }
                     }
                 }
@@ -130,7 +192,7 @@ pipeline {
         }
 
         stage('개발 서버 배포') {
-            when { expression { isDevPush && runServer } }
+            when { expression { !skipBuild && isDevPush && runServer } }
             environment {
                 LEARNRUN_ENV_FILE = '/srv/learnrun-env/server.env'
             }
@@ -139,7 +201,18 @@ pipeline {
                     sh './gradlew bootJar'
                     sh 'docker build -t learnrun-server:${GIT_COMMIT} .'
                 }
-                sh 'bash infra/dev-server/deploy.sh ${GIT_COMMIT}'
+                // 동시에 끝난 dev 빌드가 배포를 겹치거나, 늦게 끝난 옛 커밋이 새 커밋을 덮어쓰지 않게 한다.
+                sh '''
+                    flock /var/jenkins_home/learnrun-deploy.lock bash -c '
+                        last=$(cat /var/jenkins_home/learnrun-deployed 2>/dev/null || true)
+                        if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null && git merge-base --is-ancestor "$GIT_COMMIT" "$last"; then
+                            echo "더 새 커밋($last)이 이미 배포돼 있어 건너뛴다."
+                            exit 0
+                        fi
+                        bash infra/dev-server/deploy.sh "$GIT_COMMIT"
+                        echo "$GIT_COMMIT" > /var/jenkins_home/learnrun-deployed
+                    '
+                '''
             }
         }
     }
@@ -147,7 +220,15 @@ pipeline {
     post {
         success {
             updateGitlabCommitStatus name: 'jenkins/build', state: 'success'
-            script { notifyMattermost('SUCCESS') }
+            script {
+                if (skipBuild) {
+                    return
+                }
+                if (builtFile) {
+                    sh "mkdir -p /var/jenkins_home/learnrun-built && echo '${builtValue}' > '${builtFile}'"
+                }
+                notifyMattermost('SUCCESS')
+            }
         }
         unsuccessful {
             updateGitlabCommitStatus name: 'jenkins/build', state: 'failed'

@@ -35,7 +35,9 @@ sudo mkdir -p /etc/systemd/system/docker.service.d
 sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/systemd/docker-after-tailscale.conf /etc/systemd/system/docker.service.d/after-tailscale.conf
 sudo systemctl daemon-reload && sudo systemctl restart docker
 sudo ufw default deny incoming
-sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow in on tailscale0
+sudo ufw allow 22/tcp && # nginx가 clone 안의 Mattermost 알림 GIF(nginx/static/ci/)를 읽게 한다. /home/ubuntu는 750이라 그룹으로만 연다.
+sudo usermod -aG ubuntu www-data && sudo systemctl restart nginx
+sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow in on tailscale0
 sudo ufw enable && sudo ufw status verbose
 
 # 개발 서버 env, Jenkins env 채우기
@@ -58,10 +60,40 @@ cd jenkins && docker compose up -d --build
 
 인증서 갱신은 certbot 패키지의 systemd timer가 같은 webroot로 한다. 갱신 뒤 nginx reload는 `/etc/letsencrypt/renewal-hooks/deploy/`에 `systemctl reload nginx` 스크립트를 둔다.
 
+## DEM 고도 타일(009)
+
+`POST /api/v1/elevation:lookup`이 읽는 Copernicus DEM GLO-30 타일은 저장소에 넣지 않고 호스트 `/srv/learnrun/dem`에 받아 둔다. API 컨테이너는 이 폴더를 `/data/dem`에 읽기 전용으로 마운트하고 `LEARNRUN_ELEVATION_TILE_DIR=/data/dem`으로 읽는다(`dev-server/compose.yaml`, `deploy.sh` 후보 컨테이너도 같다). 다른 곳에 두려면 compose·`deploy.sh`를 띄우는 셸에 `LEARNRUN_DEM_DIR`를 준다.
+
+- 범위: 위도 N33~N38, 경도 E124~E131 타일(1°×1°, 이름은 남서쪽 모서리). 바다만 있는 타일은 원본에 없어(404) 받지 않는다. 받은 타일 안의 바다 칸은 0m로 나온다.
+- 크기: 타일 하나 수 MB~약 50MB. 육지가 많은 타일만 커서 전체 1~2GB 정도다.
+- 받기: 이미 있는 파일은 건너뛰고, 끝나면 받은 개수와 폴더 크기를 찍는다. 다 받은 뒤 서버를 다시 띄워야 색인한다(색인은 기동 때 한 번).
+
+```bash
+sudo mkdir -p /srv/learnrun/dem && sudo chown ubuntu: /srv/learnrun/dem
+/home/ubuntu/workspace/S15P31E104/infra/dev-server/fetch-dem.sh /srv/learnrun/dem
+cd /home/ubuntu/workspace/S15P31E104/infra/dev-server && docker compose -p learnrun up -d --force-recreate server
+docker logs learnrun-server-1 2>&1 | grep 'DEM 타일'   # "DEM 타일 N개를 색인했어요"
+```
+
+- 라이선스: Copernicus DEM GLO-30은 무료·상업 이용이 가능하지만 출처 표기가 필요하다. 앱 정보 화면 등에 "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"를 넣는다.
+
 ## GitLab 연결
 
 - Webhook: `https://k15e104.p.ssafy.io/jenkins/project/learnrun`, Secret token은 `jenkins.env`의 `GITLAB_WEBHOOK_SECRET`, Push events(`dev`)·Merge request events를 켠다.
 - 프로젝트 설정의 "Pipelines must succeed"를 켠다. 상태 이름은 `jenkins/build`다.
+
+## Jenkins 설정 바꾸기
+
+- `jenkins/casc/casc.yaml`(job·trigger·credential): 서버에서 `git pull` 뒤 재시작 없이 반영한다. 돌고 있는 빌드는 끊기지 않는다.
+
+```bash
+P=$(grep ^JENKINS_ADMIN_PASSWORD= jenkins/jenkins.env | cut -d= -f2-)
+C=$(curl -s -u admin:$P -c /tmp/jc http://100.117.255.125:8081/jenkins/crumbIssuer/api/json | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["crumbRequestField"]+":"+d["crumb"])')
+curl -s -u admin:$P -b /tmp/jc -H "$C" -X POST http://100.117.255.125:8081/jenkins/configuration-as-code/reload
+```
+
+- `jenkins/plugins.txt`·`jenkins/Dockerfile`·`jenkins/compose.yaml`: 이미지를 다시 만들어야 한다. 먼저 `/jenkins/quietDown`(POST)으로 새 빌드 시작을 멈추고, 돌던 빌드가 끝나면 `cd jenkins && docker compose up -d --build`. 대기열은 재시작 뒤에도 남는다.
+- `Jenkinsfile`은 항상 dev의 것을 쓴다. 머지 전에 시험하려면 Jenkins 빌드 화면의 Replay로 고친 내용을 한 번 돌려 본다.
 
 ## 배포와 되돌리기
 
