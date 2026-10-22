@@ -132,6 +132,7 @@ class PreRunStartRequestFactoryTest {
                     profile,
                 ).getOrNull()!!
         assertEquals(RunKind.ASSESSMENT, request.start.kind)
+        assertEquals(RunPolicyKey.ASSESSMENT, RunPolicyKey.of(request.start.kind))
         assertEquals(assessment.configuration, request.start.goalSnapshot?.assessmentConfiguration)
         assertNull(request.start.selection)
         assertNull(request.start.checkIn)
