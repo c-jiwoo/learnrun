@@ -267,11 +267,12 @@ class SelectionPolicyTest {
     }
 
     @Test
-    fun `인터벌은 Phase 7 연결 전까지 현재 단계 유지로 대체하지 않는다`() {
+    fun `인터벌은 현재 유지 목표에 인터벌 종류와 경험별 안내를 붙인다`() {
         val ladder = ladder(firstGoal(Axis.DURATION))
         val state = state(ladder)
+        val maintenance = resolve(state, ladder, RunSelection(RunSlotKind.MAINTENANCE)).getOrNull()!!
         assertEquals(
-            DomainResult.Failure(DomainError.Unavailable()),
+            DomainResult.Success(maintenance.copy(kind = RunSlotKind.INTERVAL, intervalStyle = IntervalStyle.STANDARD)),
             resolve(state, ladder, RunSelection(RunSlotKind.INTERVAL)),
         )
     }
@@ -368,8 +369,10 @@ class SelectionPolicyTest {
             ),
         )
         assertEquals(
-            DomainResult.Failure(DomainError.Unavailable()),
-            policy.resolve(full, RunSelection(RunSlotKind.INTERVAL, StageSelection.Lower(5))),
+            DomainResult.Success(
+                full.lowerStageTargets.getValue(5).copy(kind = RunSlotKind.INTERVAL, intervalStyle = IntervalStyle.STANDARD),
+            ),
+            policy.resolve(full.copy(intervalStyle = IntervalStyle.STANDARD), RunSelection(RunSlotKind.INTERVAL, StageSelection.Lower(5))),
         )
     }
 

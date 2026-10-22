@@ -13,8 +13,10 @@ class CompletionRule {
     ): Boolean {
         tracking.completed?.let { return it }
 
-        // 인터벌의 옛 기록 계산은 T063에서 연결한다. 일반 달리기의 거리·시간으로 대신 판단하지 않는다.
-        if (intervals != null || tracking.intervals != null || tracking.intervalSummary != null) return false
+        // 007이 저장한 요약만 읽는다. 완료값이 없으면 호출 측에서 판정을 보류한다.
+        if (intervals != null || tracking.intervals != null || tracking.intervalSummary != null) {
+            return tracking.intervalSummary?.completed ?: false
+        }
 
         val goal = start.goal ?: return false
         return when (goal.axis) {
