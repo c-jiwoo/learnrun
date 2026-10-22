@@ -1,6 +1,7 @@
 package com.learnrun.core.data.report
 
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.domain.report.FinalReportWriter
 import com.learnrun.core.domain.report.ReleaseStaleUploadHolds
 import com.learnrun.core.domain.report.ReportDetailRepository
 import com.learnrun.core.domain.report.UploadHoldRepository
@@ -25,6 +26,9 @@ abstract class ReportDataModule {
     @Binds
     @Singleton
     abstract fun uploadHoldRepository(impl: UploadHoldRepositoryImpl): UploadHoldRepository
+
+    @Binds
+    abstract fun finalReportWriter(impl: FinalReportWriterImpl): FinalReportWriter
 }
 
 /** 짧은 기록 전송 보류 해제(T087). domain use case는 Inject를 모르므로 여기서 만든다. */

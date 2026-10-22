@@ -4,13 +4,16 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
 
-/** 짧은 기록 기준(research 13절 초안 값, `report-rules.json`의 `minDistanceMeters`·`minMovingMs`). P2 `ReportRuleSet`이 생기면 그 값으로 만든다. */
+/** 짧은 기록 기준. 값의 원본은 [ReportRuleSet]의 `minDistanceMeters`·`minMovingMs`이고 기본값도 [ReportRuleSet.Default]다. */
 data class ShortRunRules(
-    val minDistanceMeters: Double = 500.0,
-    val minMovingMs: Long = 180_000,
+    val minDistanceMeters: Double = ReportRuleSet.Default.minDistanceMeters.toDouble(),
+    val minMovingMs: Long = ReportRuleSet.Default.minMovingMs,
 ) {
     companion object {
-        val DEFAULT = ShortRunRules()
+        val DEFAULT = from(ReportRuleSet.Default)
+
+        fun from(set: ReportRuleSet): ShortRunRules =
+            ShortRunRules(minDistanceMeters = set.minDistanceMeters.toDouble(), minMovingMs = set.minMovingMs)
     }
 }
 
