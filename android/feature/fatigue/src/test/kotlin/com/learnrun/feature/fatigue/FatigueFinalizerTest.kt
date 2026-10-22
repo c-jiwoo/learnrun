@@ -139,4 +139,27 @@ class FatigueFinalizerTest {
 
             assertTrue(saved(run).fatigueSignals.isEmpty())
         }
+
+    @Test
+    fun `미판정이어도 달리는 중 열린 신호는 닫아서 남긴다`() =
+        runTest {
+            // 민감 기준이라 이동 9분대에 신호가 열렸지만, 이동 10분이 안 돼 TOO_SHORT다.
+            val scenario =
+                FatigueScenarios.build("SHORT_SENSITIVE") {
+                    checkInFatigue = 4
+                    phase(minutes = 8.0, paceSecPerKm = 360.0, cadenceSpm = 172.0)
+                    phase(minutes = 1.0 + 50.0 / 60, paceSecPerKm = 403.2, cadenceSpm = 160.0)
+                }
+            val open = liveSignals(scenario)
+            assertEquals(1, open.size)
+            val run = stored(scenario, open)
+
+            val evaluation = finalizer.finish(run.id).getOrNull()!!
+            val signal = saved(run).fatigueSignals.single()
+
+            assertFalse(evaluation.evaluated)
+            assertEquals(FatigueNotEvaluatedReason.TOO_SHORT, evaluation.notEvaluatedReason)
+            assertEquals(open.single().id, signal.id)
+            assertEquals(run.endedAt, signal.endedAt)
+        }
 }
