@@ -1,6 +1,7 @@
 package com.learnrun.feature.report.route
 
 import com.learnrun.feature.report.BuildConfig
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 
@@ -11,6 +12,13 @@ class KakaoMapBuildConfigTest {
     fun `release 빌드는 property 값과 상관없이 카카오맵 플래그가 꺼져 있다`() {
         if (BuildConfig.BUILD_TYPE == "release") {
             assertFalse(BuildConfig.KAKAO_MAP_ENABLED)
+        }
+    }
+
+    @Test
+    fun `release 빌드에는 카카오 앱 키가 들어가지 않는다`() {
+        if (BuildConfig.BUILD_TYPE == "release") {
+            assertEquals("", BuildConfig.KAKAO_NATIVE_APP_KEY)
         }
     }
 }
