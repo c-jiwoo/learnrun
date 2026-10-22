@@ -401,6 +401,16 @@ class JudgementRuleTest {
             assertEquals(unknown.judgement, result.judgement)
             assertNull(result.stageState)
             assertNull(result.weeklyGuide)
+
+            for (completed in listOf(true, false)) {
+                val restored = unknown.copy(tracking = unknown.tracking.copy(intervalSummary = summary.copy(completed = completed)))
+                val finalized = apply(state, restored, context)
+                assertEquals(JudgementStatus.NOT_APPLICABLE, finalized.judgement.status)
+                assertEquals(completed, finalized.judgement.stageRunRecognized)
+                assertFalse(finalized.judgement.promotionApplied)
+                assertEquals(5, (finalized.stageState ?: state).currentStageNumber)
+                assertEquals(if (completed) setOf(restored.id) else null, finalized.weeklyGuide?.recognizedRunIds)
+            }
         }
     }
 

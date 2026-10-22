@@ -143,6 +143,9 @@ internal suspend fun LearnRunDatabase.validateJudgementDecision(
     // 기존 샘플은 기반 상태를 먼저 넣고 과거 형식의 판정만 복원한다. 상태·guide 변경에는 적용하지 않는다.
     val legacyJudgementOnly = allowLegacyJudgementOnly && updated == null && decision.weeklyGuide == null
     val legacyAssessment = legacyJudgementOnly && run.kind == RunKind.ASSESSMENT && decision.judgement.stageRunRecognized == null
+    if (decision.judgement.promotionApplied && run.kind != RunKind.CHALLENGE) {
+        return validationFailure(ValidationCodes.NOT_ALLOWED, "judgement.promotionApplied")
+    }
     if (updated != null) {
         val valid = updated.validate()
         if (valid is DomainResult.Failure) return valid
