@@ -2,11 +2,13 @@ package com.learnrun.feedback;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
@@ -15,7 +17,7 @@ class FeedbackPropertiesTest {
   void 값이_없으면_research_초안_값을_쓴다() {
     FeedbackProperties properties = bind(Map.of());
 
-    assertEquals("fake", properties.provider());
+    assertEquals(FeedbackProperties.Provider.FAKE, properties.provider());
     assertEquals(Duration.ofSeconds(8), properties.displayDeadline());
     assertEquals(2, properties.maxAttempts());
     assertEquals(Duration.ofSeconds(60), properties.worker().lease());
@@ -44,6 +46,35 @@ class FeedbackPropertiesTest {
     assertFalse(partial.gms().configured());
     assertTrue(full.gms().configured());
     assertFalse(full.toString().contains("secret-key"));
+  }
+
+  @Test
+  void provider는_대소문자와_관계없이_fake_gms만_받는다() {
+    assertEquals(
+        FeedbackProperties.Provider.GMS,
+        bind(Map.of("learnrun.feedback.provider", "gms")).provider());
+    assertEquals(
+        FeedbackProperties.Provider.GMS,
+        bind(Map.of("learnrun.feedback.provider", "GMS")).provider());
+    assertThrows(BindException.class, () -> bind(Map.of("learnrun.feedback.provider", "openai")));
+  }
+
+  @Test
+  void 범위를_벗어난_시간_횟수는_바인딩에서_거절한다() {
+    for (Map<String, String> invalid :
+        new Map[] {
+          Map.of("learnrun.feedback.display-deadline", "0s"),
+          Map.of("learnrun.feedback.max-attempts", "0"),
+          Map.of("learnrun.feedback.max-attempts", "3"),
+          Map.of("learnrun.feedback.worker.lease", "-1s"),
+          Map.of("learnrun.feedback.worker.concurrency", "0"),
+          Map.of("learnrun.feedback.retention.period", "0d"),
+          Map.of("learnrun.feedback.retention.cron", " "),
+          Map.of("learnrun.feedback.gms.timeout", "0s"),
+          Map.of("learnrun.feedback.gms.requests-per-second", "0"),
+        }) {
+      assertThrows(BindException.class, () -> bind(invalid), invalid.toString());
+    }
   }
 
   private static FeedbackProperties bind(Map<String, String> values) {
