@@ -15,6 +15,7 @@ import com.learnrun.core.data.stage.room.StageRuleCursorEntity
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
@@ -34,6 +35,9 @@ import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
+import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.port.StageRuleEngine
+import com.learnrun.core.domain.port.StartDecision
 import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
 import com.learnrun.core.domain.stage.LadderCalculator
@@ -41,9 +45,11 @@ import com.learnrun.core.domain.stage.ReservationCheck
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.WeekCalendar
 import com.learnrun.core.domain.stage.model.LadderSource
+import com.learnrun.core.domain.stage.model.ReplacementPreparationContext
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageSelection
+import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import com.learnrun.core.fixtures.SampleBundle
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
@@ -141,6 +147,64 @@ class WatchOnlyPrepareStartTest {
             val prepared = prepareSuccessfully(input)
             assertApplied(prepared, challenge = true)
             assertPreserved(before, "runs", "weekly_run_guides", "weekly_run_guide_runs")
+            assertNull(account.db.runDao().getAggregate(input.runId.toString()))
+        }
+
+    @Test
+    fun `교체 결과가 저장된 사다리를 가리키면 그 목표로 출발하고 새 측정 포인터를 보존한다`() =
+        runTest {
+            seed()
+            val measurement =
+                account.db
+                    .stageDao()
+                    .getMeasurement(reserved.measurementId.toString())!!
+                    .toDomain()
+            val decision =
+                engine.prepare(
+                    sample.stageState,
+                    sample.ladderReservations + reserved,
+                    clock,
+                    WeeklyPreparationContext(
+                        weeklyFrequency = sample.profile.weeklyFrequency!!,
+                        guide = sample.weeklyRunGuides.single(),
+                        replacement =
+                            ReplacementPreparationContext(
+                                profile = sample.profile,
+                                ladder = sample.stageLadders.single(),
+                                goalChanges = emptyList(),
+                                runs = sample.runs,
+                                measurements = sample.measurements + measurement,
+                                applyReassessment = true,
+                            ),
+                    ),
+                )
+            val savedLadder = requireNotNull(decision.newLadder)
+            account.db.stageLadderDao().insert(savedLadder.toEntity())
+            // 기존 port 구현은 이미 저장된 사다리의 식별자만 교체 결과로 반환할 수 있다.
+            val storedLadderEngine =
+                object : StageRuleEngine by engine {
+                    override fun prepare(
+                        state: StageState?,
+                        reservations: List<LadderReservation>,
+                        clock: Clock,
+                        weekly: WeeklyPreparationContext,
+                    ): StartDecision =
+                        if (state?.ladderId == savedLadder.id) {
+                            engine.prepare(state, reservations, clock, weekly)
+                        } else {
+                            decision.copy(newLadder = null)
+                        }
+                }
+            repository =
+                StageRepositoryImpl(account.databases, outbox, clock, storedLadderEngine, ids, account.consents(outbox, clock, ids))
+            val before = rows()
+            val input = request().copy(mode = RunMode.PHONE, phonePosition = PhonePosition.ARMBAND)
+            val prepared = prepareSuccessfully(input)
+            assertApplied(prepared)
+            assertPreserved(before, "runs", "weekly_run_guides", "weekly_run_guide_runs")
+            val after = rows()
+            assertEquals(prepared, prepareSuccessfully(input))
+            assertEquals(after, rows())
             assertNull(account.db.runDao().getAggregate(input.runId.toString()))
         }
 

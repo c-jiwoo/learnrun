@@ -30,6 +30,7 @@ import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.RunSelection
@@ -240,6 +241,7 @@ class PrepareStageStartTest {
                                     basisMeasurementId = sample.stageState!!.assessmentId,
                                 ),
                             clock = clock,
+                            appliedProfileGoal = AppliedProfileGoal.from(axis, firstGoal, if (axis == Axis.RECORD) 5_000.0 else null),
                         )
                     account.db.stageLadderDao().insert(ladder.toEntity())
                     val current = calculator.stepAt(ladder, first + 5)!!
@@ -255,13 +257,13 @@ class PrepareStageStartTest {
                             targetPace = current.paceRange,
                         )
                     account.db.stageDao().upsertStage(state.toEntity())
-                    // T092 결정 전에는 바뀐 프로필 축·목표로 사다리를 다시 계산하지 않는다.
+                    // 낮은 단계 저장 검증이므로 사다리에 적용한 프로필을 함께 복원한다.
                     account.db.userProfileDao().upsert(
                         sample.profile
                             .copy(
-                                axis = Axis.DISTANCE,
-                                goal = Goal(Axis.DISTANCE, distanceMeters = 13_000.0),
-                                targetDistanceMeters = null,
+                                axis = axis,
+                                goal = firstGoal,
+                                targetDistanceMeters = if (axis == Axis.RECORD) 5_000.0 else null,
                             ).toEntity(null, null),
                     )
                     val selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(first + 4))
@@ -301,7 +303,6 @@ class PrepareStageStartTest {
                                 reachedAt = clock.now().plusSeconds(10),
                             ).toEntity(),
                     )
-                    account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
                     val default = stages().prepareStart(request()).getOrNull()!!
                     assertEquals(next.stageNumber, default.selectedStageNumber)
                     assertEquals(next.maintenanceGoal, default.preparedGoalSnapshot!!.goal)
@@ -546,7 +547,7 @@ class PrepareStageStartTest {
         }
 
     @Test
-    fun `재측정 예약은 보존하고 phone watch 측정 준비 모두 교체를 적용하지 않는다`() =
+    fun `측정 준비는 예약을 보존하고 다음 스테이지 준비에서 교체한다`() =
         runTest {
             val sample = seed()
             val reserved =
@@ -564,10 +565,9 @@ class PrepareStageStartTest {
                 )
             account.db.stageDao().upsertReservations(listOf(reserved.toEntity()))
             for (mode in listOf(RunMode.PHONE, RunMode.WATCH)) {
-                val prepared = stages().prepareStart(request().copy(mode = mode)).getOrNull()!!
-                assertEquals(sample.stageState!!.ladderId, prepared.ladderId)
+                val prepared = stages().prepareStart(request().copy(mode = mode, kind = RunKind.ASSESSMENT)).getOrNull()!!
+                assertNull(prepared.ladderId)
             }
-            assertTrue(stages().prepareStart(request().copy(kind = RunKind.ASSESSMENT, selection = null)) is DomainResult.Success)
             assertEquals(
                 reserved,
                 account.db
@@ -575,12 +575,26 @@ class PrepareStageStartTest {
                     .getReservation(reserved.id.toString())!!
                     .toDomain(),
             )
-            assertTrue(
+            for (mode in listOf(RunMode.PHONE, RunMode.WATCH)) {
+                val prepared = stages().prepareStart(request().copy(mode = mode)).getOrNull()!!
+                assertNotEquals(sample.stageState!!.ladderId, prepared.ladderId)
+            }
+            assertTrue(stages().prepareStart(request().copy(kind = RunKind.ASSESSMENT, selection = null)) is DomainResult.Success)
+            assertEquals(
+                LadderReservationStatus.APPLIED,
+                account.db
+                    .stageDao()
+                    .getReservation(reserved.id.toString())!!
+                    .toDomain()
+                    .status,
+            )
+            assertEquals(
+                1,
                 account.db
                     .stageDao()
                     .observeHistory(account.userId.toString())
                     .first()
-                    .isEmpty(),
+                    .size,
             )
         }
 
@@ -588,6 +602,9 @@ class PrepareStageStartTest {
     fun `기록 축 도전의 저장 목표와 페이스는 다음 단계 계산값이다`() =
         runTest {
             val sample = seed()
+            account.db.userProfileDao().upsert(
+                sample.profile.copy(axis = Axis.RECORD, goal = null, targetDistanceMeters = 5_000.0).toEntity(null, null),
+            )
             val ladder =
                 calculator.create(
                     source = LadderSource.REASSESSMENT,
@@ -603,6 +620,7 @@ class PrepareStageStartTest {
                             basisMeasurementId = sample.stageState!!.assessmentId,
                         ),
                     clock = clock,
+                    appliedProfileGoal = AppliedProfileGoal.from(Axis.RECORD, null, 5_000.0),
                 )
             account.db.stageLadderDao().insert(ladder.toEntity())
             val current = calculator.stepAt(ladder, 6)!!

@@ -64,6 +64,9 @@ interface GoalChangeReservationDao {
     suspend fun listPending(userId: String): List<GoalChangeReservationEntity>
 
     @Query("SELECT * FROM goal_change_reservations WHERE user_id = :userId ORDER BY changed_at, id")
+    suspend fun listAll(userId: String): List<GoalChangeReservationEntity>
+
+    @Query("SELECT * FROM goal_change_reservations WHERE user_id = :userId ORDER BY changed_at, id")
     fun observeAll(userId: String): Flow<List<GoalChangeReservationEntity>>
 }
 

@@ -5,8 +5,8 @@ import com.learnrun.core.data.db.entity.run.JudgementColumns
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.data.stage.StagePreparation
 import com.learnrun.core.data.stage.recomputeJudgement
-import com.learnrun.core.data.stage.room.StageRuleCursorEntity
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.stage.validateJudgementDecision
 import com.learnrun.core.data.sync.OutboxWriter
@@ -44,12 +44,9 @@ import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.stage.SelectionPolicy
-import com.learnrun.core.domain.stage.WeekCalendar
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
-import com.learnrun.core.domain.stage.model.StageRuleCursor
 import com.learnrun.core.domain.stage.model.StageSelection
-import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -223,52 +220,13 @@ class StageRepositoryImpl(
                         ).validate()
                 }
                 val engine = ruleEngine ?: return@transact validationFailure("STAGE_NOT_READY")
-                val input = profile ?: return@transact validationFailure("STAGE_NOT_READY")
-                val frequency =
-                    input.weeklyFrequency?.takeIf { it in UserProfile.WEEKLY_FREQUENCY }
-                        ?: return@transact validationFailure("STAGE_NOT_READY")
-                val dao = db.stageDao()
-                val state =
-                    dao.getStage(userId.toString())?.toDomain()
-                        ?: return@transact validationFailure("STAGE_NOT_READY")
-                val reservations = dao.listReservations(userId.toString()).map { it.toDomain() }
-                val week = WeekCalendar.weekOf(now, zone)
-                val guide = db.weeklyRunGuideDao().get(userId.toString(), week)?.toDomain()
-                val cursor = db.stageRuleCursorDao().get(userId.toString())
-                val decision =
-                    engine.prepare(
-                        state,
-                        reservations,
-                        evaluationClock,
-                        WeeklyPreparationContext(
-                            weeklyFrequency = frequency,
-                            guide = guide,
-                            cursor = cursor?.let { StageRuleCursor(userId, it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId) },
-                        ),
-                    )
-                decision.weeklyGuide?.takeIf { it != guide }?.let { db.weeklyRunGuideDao().merge(it.toEntity()) }
-                decision.cursor?.let {
-                    val updated = StageRuleCursorEntity(userId.toString(), it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId)
-                    if (updated != cursor) db.stageRuleCursorDao().upsert(updated)
-                }
-                val changed = decision.reservations.filter { it !in reservations }
-                decision.stageState?.takeIf { it != state }?.let { dao.upsertStage(it.toEntity()) }
-                dao.upsertReservations(changed.map { it.toEntity() })
-                decision.replacement?.let { dao.insertHistory(listOf(it.toEntity())) }
-                if (decision.stageState != state || changed.isNotEmpty() || decision.replacement != null) {
-                    outbox.foundation(
-                        db,
-                        userId,
-                        decision.stageState?.ladderId ?: userId,
-                        stage = decision.stageState?.takeIf { it != state },
-                        ladderReservations = changed,
-                        ladderHistory = listOfNotNull(decision.replacement),
-                    )
-                }
-                val prepared = decision.stageState ?: return@transact validationFailure("STAGE_NOT_READY")
-                val ladder =
-                    db.stageLadderDao().get(prepared.ladderId.toString())?.toDomain()
-                        ?: return@transact validationFailure("STAGE_NOT_READY")
+                val preparation =
+                    when (val result = StagePreparation(db, outbox, engine, evaluationClock).prepare(userId, applyReassessment = true)) {
+                        is DomainResult.Failure -> return@transact result
+                        is DomainResult.Success -> result.value
+                    }
+                val prepared = preparation.state
+                val ladder = preparation.ladder
                 val kind =
                     when (request.kind) {
                         RunKind.MAINTENANCE -> RunSlotKind.MAINTENANCE
@@ -284,7 +242,7 @@ class StageRepositoryImpl(
                 ) {
                     return@transact validationFailure("SELECTION_STALE")
                 }
-                SelectionPolicy().resolve(prepared, ladder, selection, input).flatMap { target ->
+                SelectionPolicy().resolve(prepared, ladder, selection, preparation.profile).flatMap { target ->
                     snapshot
                         .copy(
                             axis = target.axis,
