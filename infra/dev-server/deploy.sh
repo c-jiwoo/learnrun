@@ -11,7 +11,7 @@ compose() { docker compose -p learnrun -f compose.yaml "$@"; }
 # 인증 없이 열려 있고 DB를 읽는 API로 기동과 DB 연결을 같이 본다.
 health() {
   for _ in $(seq 1 60); do
-    curl -fsS -o /dev/null http://127.0.0.1:8080/api/v1/consent-documents && return 0
+    curl -fs -o /dev/null http://127.0.0.1:8080/api/v1/consent-documents && return 0
     sleep 2
   done
   return 1
