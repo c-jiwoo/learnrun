@@ -2,11 +2,20 @@ package com.learnrun.core.designsystem.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LearnRunTokensTest {
+    @Test
+    fun `차트 크기는 DESIGN 문서의 공용 토큰과 같다`() {
+        val sizes = LearnRunSizeScale()
+        assertEquals(200.dp, sizes.chartHeight)
+        assertEquals(2.dp, sizes.chartStroke)
+        assertEquals(8.dp, sizes.chartMarker)
+    }
+
     private fun contrast(
         a: Color,
         b: Color,
