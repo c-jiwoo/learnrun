@@ -26,6 +26,10 @@ services:
     environment:
       # DB 이름은 server.env의 POSTGRES_DB와 맞춘다.
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/learnrun
+      # 009 DEM 고도 조회. 타일은 호스트에 fetch-dem.sh로 받아 둔다(infra/README.md). 폴더가 비어 있으면 조회만 503이다.
+      LEARNRUN_ELEVATION_TILE_DIR: /data/dem
+    volumes:
+      - ${LEARNRUN_DEM_DIR:-/srv/learnrun/dem}:/data/dem:ro
     depends_on:
       postgres:
         condition: service_healthy
