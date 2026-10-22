@@ -1,6 +1,6 @@
 // GitLab webhook(dev 대상 MR 생성·갱신, dev push)을 받아 바뀐 모듈만 빌드한다. Jenkins 설정은 infra/jenkins.
 // dev 대상 MR은 소스 브랜치에 최신 dev를 합친 결과로 빌드한다.
-// 이 파일은 항상 dev의 것을 쓴다(infra/jenkins/casc.yaml). 코드는 아래 '체크아웃'에서 MR 소스 브랜치나 dev를 받는다.
+// 이 파일은 항상 dev의 것을 쓴다(infra/jenkins/casc/casc.yaml). 코드는 아래 '체크아웃'에서 MR 소스 브랜치나 dev를 받는다.
 // - android/ 변경: Android lint·ktlint·단위 테스트·:app·:wear assemble
 // - server/ 변경: 서버 spotlessCheck·test(Testcontainers)
 // - shared/·Jenkinsfile 변경, 또는 비교 기준을 못 찾으면: 둘 다
