@@ -71,7 +71,8 @@ data class LadderReservation(
             nested("recommendedPace", recommendedPace.validate())
             selectedFirstGoal?.let {
                 nested("selectedFirstGoal", it.validate())
-                check(it.axis == axis, "selectedFirstGoal.axis", ValidationCodes.MISMATCH)
+                // KEEP은 현재 stage 목표를 복사하므로 예약 축과 다를 수 있다.
+                if (choice != LadderChoice.KEEP) check(it.axis == axis, "selectedFirstGoal.axis", ValidationCodes.MISMATCH)
             }
             atLeast(startStageNumber, 1, "startStageNumber")
             // KEEP은 재측정만 가능하다.
