@@ -3,10 +3,12 @@ package com.learnrun.feedback.adapter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.adapter.fake.FakeFeedbackProvider;
+import com.learnrun.feedback.input.InputItemsFile;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.port.ProviderOutcome;
 import com.learnrun.feedback.port.ProviderRequest;
@@ -16,10 +18,14 @@ import com.learnrun.support.TestObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -59,6 +65,60 @@ class FeedbackProviderConfigTest {
   }
 
   @Test
+  void 동의_문구_반영을_기다리는_항목이_있으면_gms_값이_있어도_gms를_고르지_않는다() {
+    FeedbackProperties gms =
+        properties(
+            "learnrun.feedback.provider=gms",
+            "learnrun.feedback.gms.base-url=https://gms.example",
+            "learnrun.feedback.gms.model=model",
+            "learnrun.feedback.gms.api-key=key");
+    InputItemsFile pending =
+        new InputItemsFile(
+            "input-items-v1",
+            "1.0.0",
+            List.of("runKind", "intervalPassed"),
+            List.of("intervalPassed"));
+    InputItemsFile clean =
+        new InputItemsFile(
+            "input-items-v1", "1.1.0", List.of("runKind", "intervalPassed"), List.of());
+
+    assertEquals(
+        FeedbackProviderConfig.Choice.FAKE_PENDING_CONSENT_ITEMS,
+        FeedbackProviderConfig.choose(gms, pending));
+    assertEquals(
+        FeedbackProviderConfig.Choice.FAKE_GMS_ADAPTER_MISSING,
+        FeedbackProviderConfig.choose(gms, clean));
+    assertEquals(
+        FeedbackProviderConfig.Choice.FAKE_GMS_NOT_CONFIGURED,
+        FeedbackProviderConfig.choose(properties("learnrun.feedback.provider=gms"), clean));
+  }
+
+  @Test
+  void 지금_입력_항목_파일은_동의_문구_반영_대기_항목이_있다() {
+    assertTrue(InputItemsFile.load(TestObjectMapper.instance).hasPendingConsentItems());
+  }
+
+  @Test
+  void 설정_bean의_fake는_기본으로_prompt를_남기지_않는다() {
+    runner.run(
+        context -> {
+          FakeFeedbackProvider provider =
+              (FakeFeedbackProvider) context.getBean(FeedbackProvider.class);
+          provider.generate(request());
+          assertEquals(List.of(), provider.received());
+        });
+    runner
+        .withPropertyValues("learnrun.feedback.fake.record-prompts=true")
+        .run(
+            context -> {
+              FakeFeedbackProvider provider =
+                  (FakeFeedbackProvider) context.getBean(FeedbackProvider.class);
+              provider.generate(request());
+              assertEquals(1, provider.received().size());
+            });
+  }
+
+  @Test
   void 모르는_provider면_기동하지_않는다() {
     runner
         .withPropertyValues("learnrun.feedback.provider=openai")
@@ -88,6 +148,24 @@ class FeedbackProviderConfigTest {
                   ProviderOutcome.FailureKind.HTTP_5XX,
                   assertInstanceOf(ProviderOutcome.Failure.class, outcome).kind());
             });
+  }
+
+  private static ProviderRequest request() {
+    return new ProviderRequest(
+        UUID.randomUUID(),
+        1,
+        new RenderedPrompt("feedback-v1", "지시", "입력", ResponseFormat.JSON_SENTENCES),
+        Duration.ofSeconds(1));
+  }
+
+  private static FeedbackProperties properties(String... values) {
+    Map<String, String> map = new java.util.LinkedHashMap<>();
+    for (String value : values) {
+      String[] pair = value.split("=", 2);
+      map.put(pair[0], pair[1]);
+    }
+    return new Binder(new MapConfigurationPropertySource(map))
+        .bindOrCreate("learnrun.feedback", FeedbackProperties.class);
   }
 
   @Configuration(proxyBeanMethods = false)
