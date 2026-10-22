@@ -16,6 +16,11 @@ object LadderIds {
         basisId: Id,
     ): Id = Id(uuidV5(LADDER_NAMESPACE, "$userId:$basisId"))
 
+    fun replacementHistoryId(
+        previousLadderId: Id,
+        newLadderId: Id,
+    ): Id = Id(uuidV5(LADDER_NAMESPACE, "replacement-history-v1:$previousLadderId:$newLadderId"))
+
     fun profileChangeId(
         previousLadderId: Id,
         profileGoal: AppliedProfileGoal,

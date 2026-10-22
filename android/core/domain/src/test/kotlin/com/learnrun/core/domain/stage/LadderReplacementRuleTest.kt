@@ -40,6 +40,7 @@ import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.PendingReplacement
 import com.learnrun.core.domain.stage.model.ReplacementDecision
+import com.learnrun.core.domain.stage.model.ReplacementFailure
 import com.learnrun.core.domain.stage.model.ReplacementPreparationContext
 import com.learnrun.core.domain.stage.model.StageLadder
 import kotlinx.serialization.json.JsonNull
@@ -302,6 +303,7 @@ class LadderReplacementRuleTest {
         val saved = ladder(raw)
         val pending = reservation(raw, Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = 1_800_000))
         val port: LadderReplacementRule = rule
+        assertEquals(ReservationCheck.Keep, port.checkReservation(pending, Axis.RECORD, null, 5_000.0))
         for (effective in listOf(raw, normalized)) {
             assertNoReplacement(prepare(state(saved), saved, effective))
             val check = port.checkReservation(pending, Axis.RECORD, AssessmentPlanFactory.goalOf(effective), 5_000.0)
@@ -376,6 +378,151 @@ class LadderReplacementRuleTest {
     }
 
     @Test
+    fun `늦게 확정된 과거 통과보다 실제로 나중에 끝난 도전을 근거로 쓴다`() {
+        val saved = ladder()
+        val older =
+            run(saved, id(102), now.minusSeconds(9_000), distance = 1_900.0).let {
+                it.copy(judgement = it.judgement.copy(finalizedAt = now.minusSeconds(100)))
+            }
+        val recent = run(saved, id(101), now.minusSeconds(4_000), distance = 3_100.0)
+        assertTrue(requireNotNull(older.judgement.finalizedAt).isAfter(requireNotNull(recent.judgement.finalizedAt)))
+        for (runs in listOf(listOf(older, recent), listOf(recent, older))) {
+            val result = prepare(state(saved), saved, profile(Axis.DISTANCE, null), runs = runs)
+            assertReplacement(state(saved), result)
+            assertEquals(recent.id, result.ladder?.basisRunId)
+            assertEquals(3_100.0, result.ladder?.firstStageGoal?.distanceMeters)
+        }
+        // 종료 시각이 같으면 입력 순서 대신 안정적인 id 순서로 결정한다.
+        val tied = run(saved, older.id, recent.startedAt, distance = 1_900.0)
+        for (runs in listOf(listOf(tied, recent), listOf(recent, tied))) {
+            val result = prepare(state(saved), saved, profile(Axis.DISTANCE, null), runs = runs)
+            assertEquals(tied.id, result.ladder?.basisRunId)
+        }
+    }
+
+    @Test
+    fun `과거 적용 예약의 시각이 더 늦어도 현재 상태가 가리키는 측정을 근거로 쓴다`() {
+        val olderLadder = ladder()
+        val applied = measurement(id(4), id(202), now.minusSeconds(3_000), distance = 2_800.0)
+        val saved =
+            calculator.create(
+                LadderSource.REASSESSMENT,
+                Axis.DURATION,
+                null,
+                olderLadder.firstStageGoal,
+                pace,
+                7,
+                LadderBasis(owner, ladderReservationId = id(21), basisMeasurementId = applied.id),
+                fixedClock(now.minusSeconds(1_000)),
+                canonical(durationProfile),
+            )
+        val historical = originReservation(olderLadder, durationProfile).copy(appliedAt = now.minusSeconds(500))
+        assertTrue(historical.validate() is DomainResult.Success)
+        val before = state(saved, 7).copy(assessmentId = applied.id)
+        val olderMeasurement = measurement()
+        val olderRun =
+            run(
+                olderLadder,
+                olderMeasurement.runId,
+                olderMeasurement.measuredAt.minusSeconds(2_000),
+                kind = RunKind.ASSESSMENT,
+                distance = 1_900.0,
+            )
+        val appliedRun = run(saved, applied.runId, now.minusSeconds(5_000), kind = RunKind.ASSESSMENT, distance = 2_800.0, current = 7)
+        val changed = profile(Axis.DISTANCE, null)
+        for (measurements in listOf(listOf(olderMeasurement, applied), listOf(applied, olderMeasurement))) {
+            val result =
+                prepare(before, saved, changed, listOf(historical), runs = listOf(olderRun, appliedRun), measurements = measurements)
+            assertReplacement(before, result)
+            assertEquals(applied.id, result.ladder?.basisMeasurementId)
+            assertEquals(appliedRun.id, result.ladder?.basisRunId)
+            assertEquals(2_800.0, result.ladder?.firstStageGoal?.distanceMeters)
+            assertEquals(applied.id, result.stageState?.assessmentId)
+        }
+        for (invalid in listOf(
+            applied.copy(valid = false, invalidReason = "유효하지 않은 측정", perceivedExertion = null),
+            applied.copy(userId = id(999)),
+        )) {
+            val result =
+                prepare(
+                    before,
+                    saved,
+                    changed,
+                    listOf(historical),
+                    runs = listOf(olderRun, appliedRun),
+                    measurements = listOf(olderMeasurement, invalid),
+                )
+            assertEquals(ReplacementFailure.MISSING_APPLIED_MEASUREMENT, result.failure)
+            assertNull(result.ladder)
+            assertNull(result.stageState)
+        }
+    }
+
+    @Test
+    fun `마지막 적용 측정의 데이터가 누락되면 이전 측정을 대신 쓰지 않고 복원 뒤 재시도한다`() {
+        val olderLadder = ladder()
+        val older = originReservation(olderLadder, durationProfile)
+        val latestMeasurement = measurement(id(4), id(202), now.minusSeconds(2_000), distance = 2_800.0)
+        val saved =
+            calculator.create(
+                LadderSource.REASSESSMENT,
+                Axis.DURATION,
+                null,
+                olderLadder.firstStageGoal,
+                pace,
+                7,
+                LadderBasis(owner, ladderReservationId = id(21), basisMeasurementId = latestMeasurement.id),
+                fixedClock(now.minusSeconds(1_000)),
+                canonical(durationProfile),
+            )
+        val latest =
+            reservation(durationProfile, saved.firstStageGoal).copy(
+                id = requireNotNull(saved.ladderReservationId),
+                measurementId = latestMeasurement.id,
+                status = LadderReservationStatus.APPLIED,
+                selectedAt = now.minusSeconds(1_500),
+                appliedLadderId = saved.id,
+                startStageNumber = saved.firstStageNumber,
+                appliedAt = saved.appliedAt,
+                appliedWeek = week,
+            )
+        assertTrue(older.validate() is DomainResult.Success)
+        assertTrue(latest.validate() is DomainResult.Success)
+        val before = state(saved, 7).copy(assessmentId = latestMeasurement.id)
+        val effective = profile(Axis.DISTANCE, null)
+        val pending = reservation(durationProfile)
+        val changes = listOf(change(303, GoalChangeValue.WeeklyFrequency(3), GoalChangeValue.WeeklyFrequency(4)))
+        val olderMeasurement = measurement()
+        val olderRun =
+            run(olderLadder, olderMeasurement.runId, olderMeasurement.measuredAt.minusSeconds(2_000), kind = RunKind.ASSESSMENT)
+        val latestRun =
+            run(saved, latestMeasurement.runId, now.minusSeconds(4_000), kind = RunKind.ASSESSMENT, distance = 2_800.0, current = 7)
+        for (reservations in listOf(listOf(older, latest, pending), listOf(pending, latest, older))) {
+            for ((measurements, failure) in listOf(
+                listOf(olderMeasurement) to ReplacementFailure.MISSING_APPLIED_MEASUREMENT,
+                listOf(olderMeasurement, latestMeasurement) to ReplacementFailure.MISSING_BASIS_RUN,
+            )) {
+                val result = prepare(before, saved, effective, reservations, changes, listOf(olderRun), measurements)
+                assertEquals(ReplacementDecision(effective, changes, reservations, failure = failure), result)
+            }
+            val restored =
+                prepare(
+                    before,
+                    saved,
+                    effective,
+                    reservations,
+                    changes,
+                    listOf(olderRun, latestRun),
+                    listOf(olderMeasurement, latestMeasurement),
+                )
+            assertReplacement(before, restored)
+            assertEquals(latestMeasurement.id, restored.ladder?.basisMeasurementId)
+            assertEquals(latestRun.id, restored.ladder?.basisRunId)
+            assertEquals(2_800.0, restored.ladder?.firstStageGoal?.distanceMeters)
+        }
+    }
+
+    @Test
     fun `입력 재시도는 같은 사다리와 이력이고 저장 후 재평가는 교체를 반복하지 않는다`() {
         val saved = ladder()
         val before = state(saved)
@@ -410,6 +557,115 @@ class LadderReplacementRuleTest {
         assertTrue(result.reservations.isEmpty())
     }
 
+    @Test
+    fun `근거 측정이나 run이 없으면 예약 취소와 만기 변경을 일부만 반환하지 않는다`() {
+        val saved = ladder()
+        val pending = reservation(durationProfile)
+        val axis = change(301, GoalChangeValue.AxisValue(Axis.DURATION), GoalChangeValue.AxisValue(Axis.DISTANCE))
+        val goal =
+            change(
+                302,
+                GoalChangeValue.GoalValue(requireNotNull(durationProfile.goal)),
+                GoalChangeValue.GoalValue(Goal(Axis.DISTANCE, distanceMeters = 5_000.0)),
+            )
+        val changes = listOf(axis, goal)
+        for ((measurements, failure) in listOf(
+            emptyList<MeasurementResult>() to ReplacementFailure.MISSING_APPLIED_MEASUREMENT,
+            listOf(measurement()) to ReplacementFailure.MISSING_BASIS_RUN,
+        )) {
+            val result =
+                prepare(
+                    state(saved),
+                    saved,
+                    reservations = listOf(pending),
+                    changes = changes,
+                    runs = emptyList(),
+                    measurements = measurements,
+                )
+            assertEquals(failure, result.failure)
+            assertEquals(durationProfile, result.effectiveProfile)
+            assertEquals(changes, result.goalChanges)
+            assertEquals(listOf(pending), result.reservations)
+            assertNull(result.ladder)
+            assertNull(result.replacement)
+            assertNull(result.stageState)
+            assertFalse(result.reselectionRequired)
+        }
+    }
+
+    @Test
+    fun `통과 도전에 페이스가 없으면 무관한 측정 페이스로 대신하지 않는다`() {
+        val saved = ladder()
+        val result = prepare(state(saved), saved, profile(Axis.DISTANCE, null), runs = listOf(run(saved, averagePace = null)))
+        assertEquals(ReplacementFailure.MISSING_BASIS_PACE, result.failure)
+        assertNull(result.ladder)
+    }
+
+    @Test
+    fun `다른 사용자와 진행 중 통과 기록은 제외하고 적용 측정의 run만 쓴다`() {
+        val saved = ladder()
+        val foreign = run(saved).copy(userId = id(999))
+        val unfinished = run(saved, id(102)).let { it.copy(tracking = it.tracking.copy(endedAt = null)) }
+        val applied = measurement()
+        val assessmentRun = run(saved, applied.runId, kind = RunKind.ASSESSMENT, distance = 2_400.0, averagePace = null)
+        val result = prepare(state(saved), saved, profile(Axis.DISTANCE, null), runs = listOf(foreign, unfinished, assessmentRun))
+        assertNull(result.failure)
+        assertEquals(applied.runId, result.ladder?.basisRunId)
+        assertEquals(applied.id, result.ladder?.basisMeasurementId)
+        assertEquals(2_400.0, result.ladder?.firstStageGoal?.distanceMeters)
+        assertEquals(PaceRange(385.0, 415.0), result.ladder?.firstPaceRange)
+    }
+
+    @Test
+    fun `최신 유효 선택만 적용하고 이전 예약을 다음 출발에 다시 적용하지 않는다`() {
+        val saved = ladder()
+        val older = reservation(durationProfile).copy(id = id(19), measurementId = id(3), selectedAt = now.minusSeconds(200))
+        val latest = reservation(durationProfile, Goal(Axis.DURATION, durationMs = 1_110_000))
+        val read = prepare(state(saved), saved, reservations = listOf(latest, older))
+        assertNoReplacement(read)
+        assertEquals(latest.selectedFirstGoal, read.pendingReplacement?.firstGoal)
+        val start = prepare(state(saved), saved, reservations = listOf(latest, older), start = true)
+        assertNull(start.failure)
+        assertEquals(latest.id, start.ladder?.ladderReservationId)
+        assertEquals(LadderReservationStatus.CANCELLED, start.reservations.single { it.id == older.id }.status)
+        assertNoReplacement(
+            prepare(requireNotNull(start.stageState), requireNotNull(start.ladder), reservations = start.reservations, start = true),
+        )
+    }
+
+    @Test
+    fun `교체 페이스의 빠른 경계는 양수로 자르고 다른 계정의 만기 예약은 무시한다`() {
+        val saved = ladder()
+        val result = prepare(state(saved), saved, profile(Axis.DISTANCE, null), runs = listOf(run(saved, averagePace = 5.0)))
+        assertNull(result.failure)
+        assertEquals(PaceRange(1.0, 20.0), result.ladder?.firstPaceRange)
+        val foreign = change(301, GoalChangeValue.WeeklyFrequency(3), GoalChangeValue.WeeklyFrequency(4)).copy(userId = id(999))
+        val unchanged = prepare(state(saved), saved, changes = listOf(foreign))
+        assertNoReplacement(unchanged)
+        assertEquals(durationProfile, unchanged.effectiveProfile)
+        assertEquals(listOf(foreign), unchanged.goalChanges)
+    }
+
+    @Test
+    fun `복원할 근거가 없는 예전 스냅샷을 미설정 목표로 추정하지 않는다`() {
+        val saved = ladder().copy(appliedProfileGoal = null)
+        val result = prepare(state(saved), saved)
+        assertEquals(ReplacementFailure.MISSING_APPLIED_PROFILE_GOAL, result.failure)
+        assertNull(result.ladder)
+    }
+
+    @Test
+    fun `재측정 선택의 측정 결과가 누락되면 선택을 무시하고 자동 교체하지 않는다`() {
+        val saved = ladder()
+        val changed = profile(Axis.DISTANCE, null)
+        val pending = reservation(changed, Goal(Axis.DISTANCE, distanceMeters = 2_500.0))
+        val result = prepare(state(saved), saved, changed, listOf(pending), measurements = emptyList(), start = true)
+        assertEquals(ReplacementFailure.MISSING_APPLIED_MEASUREMENT, result.failure)
+        assertEquals(listOf(pending), result.reservations)
+        assertNull(result.ladder)
+        assertNull(result.stageState)
+    }
+
     private fun prepare(
         before: StageState,
         saved: StageLadder,
@@ -441,6 +697,7 @@ class LadderReplacementRuleTest {
     }
 
     private fun assertNoReplacement(result: ReplacementDecision) {
+        assertNull(result.failure)
         assertNull(result.ladder)
         assertNull(result.replacement)
         assertNull(result.stageState)
@@ -451,6 +708,7 @@ class LadderReplacementRuleTest {
         result: ReplacementDecision,
     ) {
         val next = requireNotNull(result.ladder)
+        assertNull(result.failure)
         val after = requireNotNull(result.stageState)
         val history = requireNotNull(result.replacement)
         val first = requireNotNull(calculator.stepAt(next, next.firstStageNumber))
