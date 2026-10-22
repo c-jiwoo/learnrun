@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentOutcome
@@ -59,14 +60,16 @@ class StageReselectionNavigationTest {
     private val assessment = ReproposeOnly(renewed)
     private var currentRoute: () -> String? = { null }
     private var reservationArgument: () -> String? = { null }
+    private lateinit var navController: NavHostController
 
     private fun setShell(
         plan: TodayRunPlan = readyStagePlan(),
         repository: AssessmentRepository = assessment,
+        startRoute: String? = null,
     ) {
         val reader = FakeTodayRunPlanReader(plan)
         composeRule.setContent {
-            val navController = rememberNavController()
+            navController = rememberNavController()
             currentRoute = { navController.currentDestination?.route }
             reservationArgument = { navController.currentBackStackEntry?.arguments?.getString(AssessmentRoutes.RESERVATION_ID) }
             LearnRunTheme(darkTheme = false) {
@@ -78,6 +81,19 @@ class StageReselectionNavigationTest {
                 )
             }
         }
+        startRoute?.let { composeRule.runOnUiThread { navController.navigate(it) } }
+    }
+
+    @Test
+    fun `스테이지 준비에서 사다리 선택이 필요하면 저장된 예약의 제안 화면으로 바로 이동한다`() {
+        setShell(
+            plan = TodayRunPlan(1L, StageReadiness.NEEDS_LADDER_SELECTION),
+            repository = ReproposeOnly(renewed, PendingAssessment.AwaitingSelection(renewed)),
+            startRoute = LearnRunRoutes.STAGE_RUN_START,
+        )
+        composeRule.waitForIdle()
+        assertEquals(AssessmentRoutes.RECOMMEND, currentRoute())
+        assertEquals(renewed.id.toString(), reservationArgument())
     }
 
     @Test
