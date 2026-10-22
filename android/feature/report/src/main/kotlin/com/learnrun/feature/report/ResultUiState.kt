@@ -16,7 +16,7 @@ import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.report.ShortRunRules
-import com.learnrun.core.domain.report.coaching.ImprovementSelector
+import com.learnrun.core.domain.report.coaching.ReportPhrases
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.FatigueSectionModel
 import com.learnrun.core.domain.report.slot.IntervalSectionMapper
@@ -31,7 +31,8 @@ import kotlin.math.roundToInt
 
 /**
  * 결과 화면 상태(contracts/screen-slots.md `ResultUiState`). 기록이 Room에서 바뀌면 다시 만들고, 바뀌지 않은 블록은 Compose가 건너뛴다.
- * 비교 대상 축하(011)는 [Ready.celebration]으로, 오늘의 한 장(US5)·체감 강도(US2)는 화면의 자리 composable로 받는다(`ResultScreenSlots`).
+ * 비교 대상 축하(011)는 [Ready.celebration]으로, 오늘의 한 장(US5)은 화면의 자리 composable로 받는다(`ResultScreenSlots`).
+ * 체감 강도(US2)는 [Ready.perceivedExertion]·[Ready.asksPerceivedExertion]으로 그린다. 측정 기록은 [Assessment]라 묻지 않는다.
  */
 sealed interface ResultUiState {
     /** 첫 Room 방출 전. */
@@ -40,7 +41,7 @@ sealed interface ResultUiState {
     /** run이 없다. "버리기"로 지웠거나 다른 계정 기록이다. */
     data object Missing : ResultUiState
 
-    /** 측정 기록. 003 결과 흐름(유효·무효, 체감 강도, 사다리 선택)으로 넘긴다(FR-008·FR-037). */
+    /** 측정 기록. 003 결과 흐름(유효·무효, 체감 강도, 사다리 선택)으로 넘긴다(FR-008·FR-037). 무효 측정에는 체감 강도를 묻지 않는다. */
     data class Assessment(
         val runId: String,
     ) : ResultUiState
@@ -53,8 +54,12 @@ sealed interface ResultUiState {
         val summary: ResultSummary,
         val slots: Map<ResultSlot, SlotModel?>,
         val improvement: ImprovementLine,
-        val recommendation: RecommendationKind?,
+        // 측정(NONE)·추천이 없는 report면 null이고 추천 블록을 그리지 않는다.
+        val recommendation: RecommendationLine?,
+        // 저장된 체감 강도 1~5. 고르지 않았으면 null.
         val perceivedExertion: Int?,
+        // 체감 강도를 묻는지. 종료 처리가 report를 쓴 뒤에만 묻는다(체감 강도는 report 영역에 저장한다).
+        val asksPerceivedExertion: Boolean = false,
         // 종료 처리(FinalizeRunResultUseCase) 진행 상태. 재열람은 처음부터 DONE이다.
         val finalize: FinalizeStatus = FinalizeStatus.DONE,
         // 이번에 보일 비교 대상 축하(011 이정표). 없으면 축하 블록을 그리지 않는다.
@@ -155,11 +160,21 @@ data class ResultSummary(
     val caloriesKcal: Int?,
 )
 
-/** 다음에 고칠 점 하나. [fatigueText]는 008 `ImprovementHint.text`(FATIGUE일 때만). */
+/**
+ * 다음에 고칠 점 하나. [text]는 화면에 보일 문구로, `FATIGUE`는 008 `ImprovementHint.text`, 나머지는 [ReportPhrases]의 [phraseKey] 문구다.
+ * 008 자리 모델이 없어 피로 문구를 못 얻으면 `report.fix.none` 문구를 보인다.
+ */
 data class ImprovementLine(
     val kind: ImprovementKind,
     val phraseKey: String,
-    val fatigueText: String?,
+    val text: String,
+)
+
+/** 다음 달리기 추천(FR-019~021). 문구는 [ReportPhrases]의 [phraseKey]. [acknowledged]면 "알겠어요"를 이미 눌렀다. */
+data class RecommendationLine(
+    val kind: RecommendationKind,
+    val phraseKey: String,
+    val acknowledged: Boolean,
 )
 
 /** 짧은 기록 질문에 답한 결과. 프로세스가 다시 만들어져도 묻지 않게 저장한다. */
@@ -201,8 +216,9 @@ object ResultUiStateFactory {
                     ResultSlot.XP to xp?.takeIf { it.amount > 0 },
                 ),
             improvement = improvement(record, fatigue),
-            recommendation = record.report?.recommendation?.kind,
+            recommendation = recommendation(record),
             perceivedExertion = record.report?.perceivedExertion,
+            asksPerceivedExertion = record.report != null,
             finalize = finalize,
         )
     }
@@ -362,11 +378,19 @@ object ResultUiStateFactory {
     ): ImprovementLine {
         val saved = record.report?.improvement
         val kind = saved?.kind ?: ImprovementKind.NONE
+        val phraseKey = saved?.phraseKey ?: ReportPhrases.FIX_NONE
+        val fatigueText = if (kind == ImprovementKind.FATIGUE) fatigue?.improvementHint?.text else null
         return ImprovementLine(
             kind = kind,
-            phraseKey = saved?.phraseKey ?: ImprovementSelector.NONE_PHRASE_KEY,
-            fatigueText = if (kind == ImprovementKind.FATIGUE) fatigue?.improvementHint?.text else null,
+            phraseKey = phraseKey,
+            text = fatigueText ?: ReportPhrases.SCREEN[phraseKey] ?: ReportPhrases.text(ReportPhrases.FIX_NONE),
         )
+    }
+
+    private fun recommendation(record: RunRecord): RecommendationLine? {
+        val saved = record.report?.recommendation ?: return null
+        val phraseKey = ReportPhrases.recommendationKey(saved.kind) ?: return null
+        return RecommendationLine(kind = saved.kind, phraseKey = phraseKey, acknowledged = saved.userChoice != null)
     }
 
     private fun floorPercent(ratio: Double): Int = floor(ratio * PERCENT + EPSILON).toInt()

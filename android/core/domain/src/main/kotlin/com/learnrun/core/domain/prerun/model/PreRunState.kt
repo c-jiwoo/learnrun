@@ -1,6 +1,7 @@
 package com.learnrun.core.domain.prerun.model
 
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.interval.IntervalPlan
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
@@ -71,6 +72,7 @@ sealed interface PreRunPrimaryAction {
  */
 data class PreRunState(
     val screenMode: PreRunScreenMode,
+    val error: DomainError? = null,
     val todayPlan: TodayRunPlan? = null,
     val selection: RunSelection? = null,
     val resolvedTarget: ResolvedRunTarget? = null,

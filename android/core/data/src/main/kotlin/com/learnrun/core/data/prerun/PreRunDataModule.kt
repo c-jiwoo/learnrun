@@ -1,0 +1,17 @@
+package com.learnrun.core.data.prerun
+
+import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+/** 앱은 domain port로 준비 초안을 받고 계정별 Room 접근은 data 구현에 맡긴다. */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class PreRunDataModule {
+    @Binds
+    @Singleton
+    abstract fun drafts(implementation: PreRunDraftRepositoryImpl): PreRunDraftRepository
+}
