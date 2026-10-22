@@ -12,7 +12,7 @@
 
 센서 선택은 실행 준비 때 고정한다. debug의 전환형 입력 묶음은 한 실행 동안 실제 소스 또는 가상 소스 중 하나만 사용한다. 배속은 MonotonicClock뿐 아니라 runner·음성 큐의 대기에도 적용한다. 앱은 공급 입력의 동일성을 보장하고, JVM 테스트는 같은 가상 스케줄러로 엔진까지 실행해 기록·판정·코칭 결정도 비교한다.
 
-대시보드는 debug assets의 정적 페이지와 NanoHTTPD/NanoWSD 서버로 제공한다. 기기 loopback과 USB `adb forward`, 앱에서 승인한 단일 브라우저 세션으로 접근을 제한한다. 결정 근거는 [research.md](research.md), 메시지와 파일 형식은 [contracts/web-protocol.md](contracts/web-protocol.md)와 [scenario-format.md](contracts/scenario-format.md)에 있다.
+대시보드는 debug assets의 정적 페이지와 NanoHTTPD/NanoWSD 서버로 제공한다. 기기 loopback과 USB `adb forward`로 접근을 제한하고, 앱 화면의 토큰으로 세션 하나를 연다. 결정 근거는 [research.md](research.md), 메시지와 파일 형식은 [contracts/web-protocol.md](contracts/web-protocol.md)와 [scenario-format.md](contracts/scenario-format.md)에 있다.
 
 ## Technical Context
 
@@ -32,7 +32,7 @@
 
 **Constraints**: debugImplementation과 소스셋 분리로 릴리스에서 코드·데이터·서버 제외. 실제/가상 입력 혼합과 운영 저장·전송 금지. 시뮬레이터 정지는 달리기 pause가 아니다. 웹 앱 시작/종료·화면 이동·샘플 주입·스테이지/인터벌 선택은 제공하지 않는다. 기존 판정 규칙을 바꾸지 않는다.
 
-**Scale/Scope**: 실행 1개·승인 브라우저 1개. US1(P1): 재생·앱 배속/정지·읽기 전용 웹·자동 테스트. US2(P2): 웹 러너/이벤트/재생 제어·조작 이력·복구. US3(P3): 기본 코스·GPX·구간 설정. 기본 시나리오 6종을 공통 리소스로 쓴다.
+**Scale/Scope**: 실행 1개·브라우저 세션 1개. US1(P1): 재생·앱 배속/정지·읽기 전용 웹·자동 테스트. US2(P2): 웹 러너/이벤트/재생 제어·조작 이력·복구. US3(P3): 기본 코스·GPX·구간 설정. 기본 시나리오 6종을 공통 리소스로 쓴다.
 
 ## Constitution Check
 

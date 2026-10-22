@@ -46,7 +46,7 @@ JVM은 한 TestCoroutineScheduler·dispatcher를 공유한다. 같은 시각에�
 
 ## 6. 로컬 서버와 접근 제한
 
-- **Decision**: NanoHTTPD + nanohttpd-websocket(NanoWSD) 2.3.1을 debug에 고정한다. `127.0.0.1:18765`에만 열고 USB ADB forward로 연결한다. 앱 활성화 때 128비트 이상 난수 토큰을 발급하고 브라우저 인증 요청을 앱에서 승인한다. 한 브라우저만 허용하고 끄면 소켓·토큰을 폐기한다.
+- **Decision**: NanoHTTPD + nanohttpd-websocket(NanoWSD) 2.3.1을 debug에 고정한다. `127.0.0.1:18765`에만 열고 USB ADB forward로 연결한다. 서버를 켤 때 128비트 이상 난수 토큰을 앱 화면에 표시하고, 브라우저가 이 토큰으로 세션 하나를 연다. 새 세션이 열리면 이전 세션을 닫고, 끄면 소켓·토큰을 폐기한다. 앱의 승인 다이얼로그·1회용 ticket·명령 requestId 중복 방지·revision 동시 수정 검사는 두지 않는다(사용자·브라우저 하나뿐인 debug 도구라 비용 대비 효과가 낮다, analyze S1·S2).
 - **Rationale**: 작은 정적 페이지와 양방향 이벤트에 맞고 공식 저장소에 Android 임베딩 사용이 명시돼 있다. 인증·Origin/Host·프레임/연결 제한은 adapter가 책임진다. loopback과 ADB 자체는 브라우저 신원 인증이 아니다.
 - **Alternatives considered**: Ktor CIO는 코루틴·라우팅에 유리하지만 이 범위에서는 의존성과 설정이 크다. 공식 Android Native 지원표를 Android/JVM 임베딩 보장으로 해석하지 않는다. 직접 HTTP/WebSocket 구현은 파서·프레임·종료 처리를 유지해야 하므로 제외한다.
 
