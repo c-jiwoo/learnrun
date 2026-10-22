@@ -15,6 +15,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    ports:
+      # 관리용 접속은 tailnet에서만 한다. Tailscale IP에만 publish한다(research 12절).
+      - "100.117.255.125:5432:5432"
 
   server:
     image: learnrun-server:current
