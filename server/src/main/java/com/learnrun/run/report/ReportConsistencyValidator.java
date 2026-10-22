@@ -32,7 +32,10 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class ReportConsistencyValidator {
-  /** research 13절 초안 값. {@code shared/rules/report-rules.json}의 통과 기준과 같아야 한다. */
+  /**
+   * research 13절 초안 값. {@code shared/rules/report-rules.json}의 {@code passRatio}와 같아야 하고
+   * ReportRulesParityTest가 확인한다.
+   */
   public static final double PASS_RATIO = 0.70;
 
   public static final String REASON = "REPORT_INCONSISTENT";

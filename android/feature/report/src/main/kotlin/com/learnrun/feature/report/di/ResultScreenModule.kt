@@ -13,7 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
-/** 화면이 사라진 뒤에도 끝내야 하는 짧은 일(답하지 않은 짧은 기록 hold 해제)을 도는 앱 범위 scope. */
+/** 화면이 사라진 뒤에도 끝내야 하는 일(종료 처리, 답하지 않은 짧은 기록 hold 해제, 축하 처리)을 도는 앱 범위 scope. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ReportBackgroundScope

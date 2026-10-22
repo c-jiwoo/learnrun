@@ -12,11 +12,13 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.report.FinalGap
 import com.learnrun.core.domain.report.FinalReportWriter
 import com.learnrun.core.domain.report.ReportRecordMapper
 import com.learnrun.core.domain.report.ReportResult
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.elevation.ElevationRepository
 import com.learnrun.core.domain.report.elevation.ElevationSampler
 import com.learnrun.core.domain.report.gap.FinalGapResolver
@@ -35,7 +37,7 @@ sealed interface FinalizeOutcome {
     /** report가 이미 있다. 종료 처리를 다시 하지 않는다. */
     data object AlreadyFinalized : FinalizeOutcome
 
-    /** 011 기록 목록에서 다시 열었다. 종료 처리를 하지 않는다. */
+    /** 011 기록 목록에서 다시 열었고 report가 이미 있다. 종료 처리를 다시 하지 않는다. */
     data object Reopened : FinalizeOutcome
 
     /** "워치만" 기록의 013 수신이 끝나지 않았다. report를 쓰지 않았고 004는 `PENDING`이다. */
@@ -47,7 +49,8 @@ sealed interface FinalizeOutcome {
 }
 
 /**
- * 종료 처리 순서(contracts/result-values.md, gap-elevation.md). 종료 직후·결과 알림 진입에서 한 번 부른다.
+ * 종료 처리 순서(contracts/result-values.md, gap-elevation.md). [RunResultFinalizer]가 앱 범위에서 부른다.
+ * 결과 화면(종료 직후·결과 알림·report가 없는 기록 목록 재열람)과 앱 시작 마무리가 부른다.
  *
  * 1. "워치만" 기록이면 013 수신 완료를 확인한다. 미완료면 report를 쓰지 않고 6으로 건너뛴다.
  * 2. 경로를 10m 간격으로 뽑아 DEM을 한 번 조회한다(1.5초, 재시도 없음).
@@ -56,8 +59,9 @@ sealed interface FinalizeOutcome {
  * 5. 판정 엔진의 확장 `evaluate`(DEM·`FinalGap` 자리가 있는 쪽)로 계산하고, report 영역과 보조값을 [FinalReportWriter]로 한 트랜잭션에 쓴다.
  * 6. 004 판정을 요청한다.
  *
- * report가 이미 있거나 011에서 다시 연 결과는 아무것도 하지 않고 DEM도 다시 조회하지 않는다.
- * 앞선 처리가 GAP 묶음만 쓰고 멈췄다면 GAP은 다시 쓰지 않고(001은 묶음당 한 번만 받는다) 다음 단계로 이어 간다.
+ * report가 이미 있으면 아무것도 하지 않고 DEM도 다시 조회하지 않는다.
+ * 앞선 처리가 GAP 묶음만 쓰고 멈췄다면 GAP은 다시 쓰지 않고(001은 묶음당 한 번만 받는다) DEM도 다시 조회하지 않는다.
+ * 저장된 `gapSplits`와 [StoredGapSource]의 출처로 [FinalGapResolver.restore]한 값으로 판정해 저장 값과 판정 값이 같은 고도 기준을 쓰게 한다.
  */
 class FinalizeRunResultUseCase
     @Inject
@@ -69,16 +73,16 @@ class FinalizeRunResultUseCase
         private val engine: ReportJudgementEngine,
         private val writer: FinalReportWriter,
         private val stageJudgement: StageJudgementRequest,
+        private val storedGap: StoredGapSource,
         private val rules: ReportRuleSet,
     ) {
         suspend operator fun invoke(
             runId: RunId,
             entry: ReportEntry,
         ): FinalizeOutcome {
-            if (entry == ReportEntry.RECORDS) return FinalizeOutcome.Reopened
             val run = runs.observe(runId).first() ?: return failed(ValidationCodes.REQUIRED, "runId")
             if (run.inProgress) return failed(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
-            if (run.report != null) return FinalizeOutcome.AlreadyFinalized
+            if (run.report != null) return if (entry == ReportEntry.RECORDS) FinalizeOutcome.Reopened else FinalizeOutcome.AlreadyFinalized
 
             // 1. 013 수신 확인
             if (run.mode == RunMode.WATCH && !watchReceipt.isReceiveComplete(runId)) {
@@ -86,10 +90,20 @@ class FinalizeRunResultUseCase
                 return FinalizeOutcome.AwaitingWatchData
             }
 
-            // 2·3. DEM 조회와 확정 gapSplits 쓰기
-            val profile = lookupElevation(run)
-            val finalGap = FinalGapResolver.resolve(run, profile)
-            if (TrackingSupplementGroup.GAP !in run.supplementedGroups) {
+            // 2·3. DEM 조회와 확정 gapSplits 쓰기. 이미 썼으면 저장된 값으로 복원하고 DEM은 조회하지 않는다.
+            val profile: ElevationProfile?
+            val finalGap: FinalGap
+            if (TrackingSupplementGroup.GAP in run.supplementedGroups) {
+                val source =
+                    when (val stored = storedGap.read(runId)) {
+                        is DomainResult.Failure -> return FinalizeOutcome.Failed(stored.error)
+                        is DomainResult.Success -> stored.value
+                    }
+                profile = null
+                finalGap = FinalGapResolver.restore(run, source)
+            } else {
+                profile = lookupElevation(run)
+                finalGap = FinalGapResolver.resolve(run, profile)
                 val written = runs.supplementTracking(runId, TrackingSupplement.Gap(finalGap.gapSplits, finalGap.gapSource))
                 if (written is DomainResult.Failure) return FinalizeOutcome.Failed(written.error)
             }

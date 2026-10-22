@@ -31,9 +31,11 @@ import com.learnrun.core.domain.report.FinalReportWriter
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.coaching.ImprovementSelector
 import com.learnrun.core.domain.report.elevation.ElevationRepository
 import com.learnrun.core.domain.report.elevation.ElevationSample
+import com.learnrun.core.domain.report.elevation.ElevationSampler
 import com.learnrun.core.domain.report.gap.FinalGapResolver
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
@@ -72,6 +74,9 @@ class FinalizeRunResultUseCaseTest {
     private var receiptComplete = true
     private var fatigueFinishes = 0
     private val judgementRequests = mutableListOf<RunId>()
+
+    // Room이 GAP 묶음과 함께 저장한 고도 출처. report가 없어도 남는다.
+    private var storedGapSource: GapSource? = null
     private val fatigueEvaluation =
         FatigueEvaluation(
             ruleVersion = "fatigue-1.0.0",
@@ -131,6 +136,7 @@ class FinalizeRunResultUseCaseTest {
                 calls += "judgement"
                 judgementRequests += id
             },
+        storedGap = StoredGapSource { DomainResult.Success(storedGapSource) },
         rules = rules,
     )
 
@@ -165,6 +171,15 @@ class FinalizeRunResultUseCaseTest {
         assertEquals(DomainResult.Success(Unit), store.restore(record))
         return record
     }
+
+    private fun sampleOf(run: RunRecord) =
+        ElevationSampler.sample(
+            route = run.tracking.routePoints,
+            pauses = run.tracking.pauses,
+            segments = run.tracking.segments,
+            spacingMeters = rules.demSampleSpacingMeters.toDouble(),
+            maxPoints = rules.demMaxPoints,
+        )
 
     private suspend fun stored(): RunRecord = store.observe(runId).first()!!
 
@@ -343,30 +358,68 @@ class FinalizeRunResultUseCaseTest {
         }
 
     @Test
-    fun `기록 목록에서 연 결과는 report가 없어도 종료 처리를 하지 않는다`() =
+    fun `기록 목록에서 연 결과도 report가 없으면 종료 처리를 한다`() =
         runTest {
             saveRun()
 
-            assertEquals(FinalizeOutcome.Reopened, useCase()(runId, ReportEntry.RECORDS))
+            val outcome = useCase()(runId, ReportEntry.RECORDS)
 
-            assertTrue(calls.isEmpty())
-            assertNull(stored().report)
+            assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
+            assertEquals(listOf("elevation", "gap", "fatigue", "report", "judgement"), calls)
+            assertNotNull(stored().report)
         }
 
     @Test
-    fun `GAP 묶음이 이미 들어간 기록은 gapSplits를 다시 쓰지 않고 이어서 처리한다`() =
+    fun `GAP 묶음이 이미 DEVICE로 들어간 기록은 DEM을 다시 조회하지 않고 저장된 값으로 판정한다`() =
         runTest {
-            saveRun()
-            // 앞선 종료 처리가 GAP을 쓴 뒤 report 저장 전에 멈췄다.
-            store.supplementTracking(runId, TrackingSupplement.Gap(stored().tracking.gapSplits, GapSource.DEVICE))
+            val run = saveRun()
+            // 앞선 종료 처리가 DEM 실패로 GAP(DEVICE)을 쓴 뒤 report 저장 전에 멈췄다.
+            store.supplementTracking(runId, TrackingSupplement.Gap(run.tracking.gapSplits, GapSource.DEVICE))
+            storedGapSource = GapSource.DEVICE
+            // 이번에는 DEM이 된다. 그래도 다시 조회하지 않는다.
+            elevation.behavior = FakeElevationRepository.Behavior.Slope(baseMeters = 30.0, grade = 0.02)
+
+            val outcome = useCase()(runId, ReportEntry.FINISH) as FinalizeOutcome.Finalized
+
+            assertTrue(elevation.requests.isEmpty())
+            assertTrue(runs.supplements.isEmpty())
+            val report = stored().report!!
+            assertEquals(GapSource.DEVICE, report.gapSource)
+            assertNull(report.elevationProfile)
+            assertEquals(run.tracking.gapSplits, stored().tracking.gapSplits)
+            // 판정은 처음 DEM 실패 때와 같은 FinalGap으로 계산한다.
+            val expected =
+                ReportJudgementEngine(clock, ReportRules.from(rules))
+                    .evaluate(stored(), fatigueEvaluation, null, FinalGapResolver.resolve(run, null), ReportRules.from(rules))
+            assertEquals(expected.inRangeTimeRatio, outcome.result.inRangeTimeRatio)
+            assertEquals(expected.gapSource, outcome.result.gapSource)
+        }
+
+    @Test
+    fun `GAP 묶음이 이미 DEM으로 들어간 기록은 DEM이 실패해도 저장된 DEM gapSplits와 출처로 판정한다`() =
+        runTest {
+            val run = saveRun()
+            val dem =
+                FinalGapResolver.resolve(
+                    run,
+                    (
+                        FakeElevationRepository(
+                            FakeElevationRepository.Behavior.Fixed(50.0),
+                        ).lookup(sampleOf(run)) as DomainResult.Success
+                    ).value,
+                )
+            assertEquals(GapSource.DEM, dem.gapSource)
+            store.supplementTracking(runId, TrackingSupplement.Gap(dem.gapSplits, GapSource.DEM))
+            storedGapSource = GapSource.DEM
             elevation.behavior = FakeElevationRepository.Behavior.Unavailable
 
-            val outcome = useCase()(runId, ReportEntry.FINISH)
+            val outcome = useCase()(runId, ReportEntry.FINISH) as FinalizeOutcome.Finalized
 
-            assertInstanceOf(FinalizeOutcome.Finalized::class.java, outcome)
+            assertTrue(elevation.requests.isEmpty())
             assertTrue(runs.supplements.isEmpty())
-            assertTrue(TrackingSupplementGroup.GAP in stored().supplementedGroups)
-            assertNotNull(stored().report)
+            assertEquals(GapSource.DEM, outcome.result.gapSource)
+            assertEquals(GapSource.DEM, stored().report!!.gapSource)
+            assertEquals(dem.gapSplits, stored().tracking.gapSplits)
         }
 
     @Test
@@ -406,6 +459,7 @@ class FinalizeRunResultUseCaseTest {
                     engine = ReportJudgementEngine(clock, ReportRules.from(rules)),
                     writer = { _, _, _ -> DomainResult.Failure(DomainError.Unavailable()) },
                     stageJudgement = { judgementRequests += it },
+                    storedGap = { DomainResult.Success(null) },
                     rules = rules,
                 )
 

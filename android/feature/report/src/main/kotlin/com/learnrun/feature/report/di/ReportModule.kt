@@ -5,11 +5,13 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.fatigue.FatigueFinalizer
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
 import com.learnrun.feature.report.usecase.MilestoneForRun
+import com.learnrun.feature.report.usecase.RunResultFinalizer
 import com.learnrun.feature.report.usecase.StageJudgementRequest
 import com.learnrun.feature.report.usecase.WatchReceiptStatus
 import dagger.Module
@@ -53,6 +55,10 @@ object ReportModule {
     /** 004 `JudgementApplier`가 report 저장을 Room으로 감시해 판정을 확정하므로 따로 부를 것이 없다. */
     @Provides
     fun stageJudgementRequest(): StageJudgementRequest = StageJudgementRequest { }
+
+    /** 앱 시작 때 core:data가 끊긴 종료 처리를 이 앱 범위 실행기로 마무리한다. */
+    @Provides
+    fun pendingReportFinalizer(finalizer: RunResultFinalizer): PendingReportFinalizer = finalizer
 
     /** 011 전: 이정표가 없어 축하하지 않는다. */
     @Provides
