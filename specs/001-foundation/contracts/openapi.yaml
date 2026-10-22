@@ -958,6 +958,7 @@ components:
         reason: {type: string, enum: [REASSESSMENT, GOAL_CHANGE]}
         referenceRunId: {type: [string, 'null'], format: uuid}
         goalChangeReservationId: {type: [string, 'null'], format: uuid}
+        profileChangeId: {type: [string, 'null'], format: uuid, description: '즉시 프로필 변경 근거 id. 실제 예약 id와 둘 중 하나만 사용'}
         selectedAt: {$ref: '#/components/schemas/Instant'}
         appliedAt: {$ref: '#/components/schemas/Instant'}
         appliedWeek: {type: string, format: date}

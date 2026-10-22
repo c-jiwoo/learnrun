@@ -112,8 +112,8 @@ components:
       additionalProperties: false
       required: [id, axis, targetDistanceMeters, source, ladderReservationId, goalChangeReservationId, basisRunId, basisMeasurementId, firstStageNumber, firstStageGoal, firstPaceRange, maxStageNumber, ruleVersion, createdAt, appliedAt]
       description: >-
-        FIRST_ASSESSMENT·REASSESSMENT는 ladderReservationId, GOAL_CHANGE는 goalChangeReservationId와
-        basisRunId가 필수다. RECORD는 targetDistanceMeters와 firstStageGoal.distanceMeters가 같아야 한다.
+        FIRST_ASSESSMENT·REASSESSMENT는 ladderReservationId, GOAL_CHANGE는 goalChangeReservationId 또는 profileChangeId 중 하나와
+        basisRunId가 필수다. profileChangeId는 대기 예약을 만들지 않는 즉시 프로필 변경의 근거다. RECORD는 targetDistanceMeters와 firstStageGoal.distanceMeters가 같아야 한다.
       properties:
         id: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
         axis: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/StageAxis'}
@@ -121,6 +121,20 @@ components:
         source: {$ref: '#/components/schemas/LadderSource'}
         ladderReservationId: {type: [string, 'null'], format: uuid}
         goalChangeReservationId: {type: [string, 'null'], format: uuid}
+        profileChangeId: {type: [string, 'null'], format: uuid}
+        appliedProfileGoal:
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [axis, goal, targetDistanceMeters]
+              properties:
+                axis: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/StageAxis'}
+                goal:
+                  oneOf:
+                    - {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Goal'}
+                    - type: 'null'
+                targetDistanceMeters: {type: [number, 'null'], exclusiveMinimum: 0}
         basisRunId: {type: [string, 'null'], format: uuid}
         basisMeasurementId: {type: [string, 'null'], format: uuid}
         firstStageNumber: {type: integer, minimum: 1}

@@ -10,13 +10,13 @@
 
 ## 2. 사다리 식별자
 
-- **Decision**: 사다리 id는 UUIDv5(`namespace = learnrun-stage-ladder`, name = `userId + 근거 id`)로 만든다. 근거 id는 첫 측정·재측정이면 `LadderReservation.id`, 목표 변경이면 `GoalChangeReservation.id`다.
+- **Decision**: 사다리 id는 UUIDv5(`namespace = learnrun-stage-ladder`, name = `userId + 근거 id`)로 만든다. 근거 id는 첫 측정·재측정이면 `LadderReservation.id`, 기존 예약의 목표 변경이면 `GoalChangeReservation.id`, 즉시 프로필 변경이면 `profileChangeId`다. 후자는 이전 사다리 id와 새 프로필의 축·목표·목표 거리로 결정적으로 만든다. 같은 사다리에서 재시도하면 같고, A→B→A처럼 다시 돌아오면 이전 사다리가 달라 구분된다. 실제 예약 id를 만들거나 다른 의미로 재사용하지 않는다.
 - **Rationale**: 같은 예약을 두 기기가 오프라인에서 각각 적용해도 같은 id가 나와 중복 사다리가 생기지 않는다. 내용이 다르면(한 기기에 최근 도전 기록이 아직 없는 경우) 서버가 409를 주고 늦은 쪽이 서버 값을 받는다.
 - **Alternatives considered**: UUIDv4는 기기별로 다른 id가 생겨 병합 규칙이 따로 필요하다. 서버만 사다리를 만들게 하면 오프라인 출발이 막힌다.
 
-## 3. 월요일 경계 처리
+## 3. 조회·출발 준비와 월요일 경계 처리
 
-- **Decision**: 예약 작업 없이 늦게 평가한다. `WeekCalendar.weekOf(instant, zoneId)`는 사용자 현재 시간대의 월요일 0시 기준 날짜를 돌려준다. 스테이지 화면 진입, 005 시작 화면, 출발과 워치만 전달(`prepareStart`), 판정 반영 때 `StageRuleEngine.prepare(state, reservations, clock)`이 (1) 주 전환, (2) `effectiveOn ≤ 오늘`인 목표 변경 예약 적용, (3) 주간 빈도 교체를 순서대로 처리하고 결과를 한 트랜잭션으로 저장한다. 화면이 열려 있으면 core/data `ClockTicker.observeNow()`가 자정·시간 변경 broadcast에 다시 방출해 다시 계산한다. `WeekCalendar`는 순수 함수로 둔다.
+- **Decision**: 예약 작업 없이 늦게 평가한다. `WeekCalendar.weekOf(instant, zoneId)`는 사용자 현재 시간대의 월요일 0시 기준 날짜를 돌려준다. 스테이지 화면 진입, 005 시작 화면, 출발과 워치만 전달(`prepareStart`), 판정 반영 때 `StageRuleEngine.prepare(state, reservations, clock)`이 (1) 현재 프로필과 기존 만기 예약, (2) 재측정 예약 유지 여부와 축·목표 변경 사다리, (3) 주 전환과 주간 빈도를 평가하고 결과를 한 트랜잭션으로 저장한다. 화면이 열려 있으면 core/data `ClockTicker.observeNow()`가 자정·시간 변경 broadcast에 다시 방출해 다시 계산한다. `WeekCalendar`는 순수 함수로 둔다.
 - **Rationale**: 같은 이벤트 목록과 시각이면 어느 기기·서버에서도 같은 결과가 나온다(FR-026). Doze·앱 종료와 무관하다. 001 research §5의 "UI와 offline rule engine이 같은 effectiveOn 사용" 원칙과 맞는다.
 - **Alternatives considered**: 월요일 0시 WorkManager/AlarmManager는 정확한 실행을 보장하지 못하고(Doze, 정확 알람 권한), 실행 전후로 화면이 다른 값을 보일 수 있다. 서버 cron 적용은 오프라인 기기와 충돌한다.
 
