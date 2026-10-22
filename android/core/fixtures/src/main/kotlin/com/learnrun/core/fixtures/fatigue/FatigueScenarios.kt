@@ -483,4 +483,27 @@ object FatigueScenarios {
             }
             segment(IntervalKind.COOLDOWN, minutes = 5.0, paceSecPerKm = 420.0, cadenceSpm = 160.0)
         }
+
+    /**
+     * FAST 3분·RECOVERY 3분을 네 번 반복하고 뒤 두 번의 FAST만 지친 인터벌. 3분 구간은 전환 앞뒤 15초를 빼면 판정 창이 1개뿐이라
+     * 구간 하나 안에서 지속 2분을 채울 수 없다. 떨어진 FAST 구간을 이어 붙이지 않으면 신호가 없다.
+     */
+    fun shortRepInterval(): FatigueScenario =
+        build("SHORT_REP_INTERVAL") {
+            baseScenario = SampleScenario.INTERVAL
+            runKind = RunKind.INTERVAL
+            cadenceSource = CadenceSource.WATCH
+            segment(IntervalKind.WARMUP, minutes = 5.0, paceSecPerKm = 400.0, cadenceSpm = 165.0)
+            repeat(4) { round ->
+                val tired = round >= 2
+                segment(
+                    IntervalKind.FAST,
+                    minutes = 3.0,
+                    paceSecPerKm = if (tired) 340.0 else 300.0,
+                    cadenceSpm = if (tired) 165.0 else 180.0,
+                )
+                segment(IntervalKind.RECOVERY, minutes = 3.0, paceSecPerKm = 420.0, cadenceSpm = 160.0)
+            }
+            segment(IntervalKind.COOLDOWN, minutes = 5.0, paceSecPerKm = 420.0, cadenceSpm = 160.0)
+        }
 }
