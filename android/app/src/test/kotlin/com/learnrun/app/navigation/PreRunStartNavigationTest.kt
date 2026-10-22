@@ -1,5 +1,6 @@
 package com.learnrun.app.navigation
 
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,6 +32,7 @@ import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.prerun.FakeRunSessionController
 import com.learnrun.core.fixtures.prerun.PreRunPlans
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -40,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.ZoneId
@@ -57,6 +60,7 @@ class PreRunStartNavigationTest {
     private val controller = FakeRunSessionController(ids)
     private val drafts = Drafts()
     private val runRequested = mutableStateOf(false)
+    private val gps = MutableStateFlow(GpsStatus.READY)
     private lateinit var nav: NavHostController
 
     private fun show(consumer: RunSessionController = controller) =
@@ -83,7 +87,7 @@ class PreRunStartNavigationTest {
                         preRunClock = clock,
                         preRunIds = ids,
                         preRunController = consumer,
-                        preRunGps = flowOf(GpsStatus.READY),
+                        preRunGps = gps,
                         runRequested = runRequested.value,
                     )
                 }
@@ -92,8 +96,22 @@ class PreRunStartNavigationTest {
             composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
             composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
             composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
-            composeRule.onNodeWithText("달리기 시작").assertIsEnabled()
+            if (gps.value == GpsStatus.READY) composeRule.onNodeWithText("달리기 시작").assertIsEnabled()
         }
+
+    @Test
+    fun `위치 서비스 카드는 시스템 위치 설정을 열고 시작 요청을 보내지 않는다`() {
+        gps.value = GpsStatus.LOCATION_OFF
+        show()
+        composeRule.onNodeWithText("위치 설정 열기").performClick()
+        composeRule.runOnIdle {
+            assertEquals(
+                Settings.ACTION_LOCATION_SOURCE_SETTINGS,
+                shadowOf(composeRule.activity).nextStartedActivityForResult.intent.action,
+            )
+        }
+        assertEquals(0, controller.startRequests.size)
+    }
 
     @Test
     fun `시작 버튼이 006 요청을 보내고 성공한 뒤 달리기 화면으로 이동한다`() {
