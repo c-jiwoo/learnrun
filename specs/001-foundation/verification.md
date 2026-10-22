@@ -89,6 +89,7 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 | T132 | 확인 | `LogRedactionTest`: embedded PostgreSQL 16에서 가입·로그인·refresh·run 동기화·실패 요청을 돌리고 root를 DEBUG로 내린 상태에서 logback 출력과 public schema 전체 행을 훑었다. token·Google ID token·nonce·생년월일 원문·좌표가 없고, 좌표는 `runs.tracking`에만 있고, `accountHint`는 `users.account_hint` 16자로만 남는다. 이 테스트에서 소수 3자리 좌표 쌍(`37.5665, 126.978`)이 로그에서 안 지워지는 걸 찾아 `LogRedactor`를 고쳤다 |
 | T133 | 컴파일만 | `LearnRunDatabaseMigrationTest`: schema 1 JSON으로 DB를 만들고 앱 builder로 열어 Room 검증을 거친다. version을 올릴 때 쓸 자리를 주석으로 둠 |
 | T134 | 컴파일만 | `OfflineSyncLatencyTest`: 오프라인에서 run 3개를 끝내며 바로 보내기를 실패시켜 RETRY·backoff를 만들고, 앱 재실행을 흉내 낸 뒤 연결 복구부터 SYNCED까지를 실제 시계로 잰다. 서버 유실 0도 확인한다. Doze·강제 중지 측정 방법은 파일 주석에 적음 |
+| T141 | 확인 | Jenkins(EC2, Docker socket 연결, MR !118 build #26, 최신 `dev`를 합친 상태)에서 `./gradlew spotlessCheck test`를 돌렸다. `FoundationContractTest` 8개·`FoundationSyncIntegrationTest` 9개 모두 통과(건너뜀 0). 서버 테스트 전체는 379개 중 실패 1개(`GoldenSyncAcceptanceTest`, KEEP 예약의 `selectedFirstGoal` 축 검사 문제로 별도 작업에서 고침). 처음에는 두 번째로 도는 Testcontainers 클래스가 전부 `CannotGetJdbcConnectionException`으로 실패했다. `@Container`가 컨테이너를 클래스마다 내렸다 띄우는데 Spring test context는 캐시돼 첫 컨테이너 포트를 계속 썼기 때문이다. `PostgresIntegrationTest`가 컨테이너를 JVM당 한 번만 띄우게 고쳤다 |
 
 ## 어긋난 점
 
@@ -109,7 +110,7 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 남은 확인은 tasks.md T137~T143(Jira 변경 Task)과 research 9절 "확인 필요" 항목으로 추적한다. EC2·에뮬레이터·실제 OAuth client가 준비되면 진행한다.
 
 - 에뮬레이터(API 28·33·34)에서 `:feature:foundation:connectedDebugAndroidTest`, `:core:data:connectedFakeDebugAndroidTest`, `:app:connectedFakeDebugAndroidTest` 실행
-- Docker로 Testcontainers 테스트(`FoundationContractTest`, `FoundationSyncIntegrationTest`) 실행
+- ~~Docker로 Testcontainers 테스트(`FoundationContractTest`, `FoundationSyncIntegrationTest`) 실행~~ — T141에서 Jenkins로 확인(위 Phase 9 추가 검사)
 - Google OAuth client를 받아 `serverDebug`로 1-1·1-3·1-6 실제 왕복
 - `OfflineSyncLatencyTest` 실행과 Doze·강제 중지 지연 기록
 - 5-4·5-6의 기기 화면 흐름(`ConsentSettingsTest`)
