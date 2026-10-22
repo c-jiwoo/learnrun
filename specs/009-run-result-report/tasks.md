@@ -173,13 +173,13 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 4
 
-- [ ] T061 [P] [US4] 차트 시리즈 테스트 작성: 페이스 10초 이동 평균, LTTB 지표당 600점 이하, 커서 값은 원본에서 이진 탐색, 신뢰 심박만, 값 없는 구간 `gaps`(`SIGNAL_LOST`·`APP_GAP` 포함), 띠 `FIRST_KM`·`AFTER_FATIGUE`·`PAUSE`(`pauses`+`STOPPED_EXCLUDED`)·`HEADWIND`(`segments`)·`FAST`·`RECOVERY`·`TARGET_RANGE` 시작·끝이 기록 값과 100% 일치(SC-007) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/chart/ChartSeriesBuilderTest.kt`)
-- [ ] T062 [P] [US4] FR-027 시각 맞춤 테스트 작성: 워치 시각이 휴대폰보다 3초 빠른 기록(013이 휴대폰 기준으로 보정해 저장)에서 심박 점이 경로 점과 같은 시간축에 ±2초 안으로 놓이고 009가 두 번 보정하지 않음, "워치만" 기록은 워치 경로 점 시각을 축으로 씀, 나중에 채운 심박도 같은 축에 들어감 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/chart/ChartTimeAlignmentTest.kt`)
+- [x] T061 [P] [US4] 차트 시리즈 테스트 작성: 페이스 10초 이동 평균, LTTB 지표당 600점 이하, 커서 값은 원본에서 이진 탐색, 신뢰 심박만, 값 없는 구간 `gaps`(`SIGNAL_LOST`·`APP_GAP` 포함), 띠 `FIRST_KM`·`AFTER_FATIGUE`·`PAUSE`(`pauses`+`STOPPED_EXCLUDED`)·`HEADWIND`(`segments`)·`FAST`·`RECOVERY`·`TARGET_RANGE` 시작·끝이 기록 값과 100% 일치(SC-007) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/chart/ChartSeriesBuilderTest.kt`)
+- [x] T062 [P] [US4] FR-027 시각 맞춤 테스트 작성: 워치 시각이 휴대폰보다 3초 빠른 기록(013이 휴대폰 기준으로 보정해 저장)에서 심박 점이 경로 점과 같은 시간축에 ±2초 안으로 놓이고 009가 두 번 보정하지 않음, "워치만" 기록은 워치 경로 점 시각을 축으로 씀, 나중에 채운 심박도 같은 축에 들어감 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/chart/ChartTimeAlignmentTest.kt`)
 - [ ] T063 [P] [US4] Compose UI 테스트 작성: 지표별 차트 세로 쌓기·한 차트에 단위 다른 선 없음, 20분 지점 탭 → 커서와 모든 지표 값, 인터벌 띠 추가, 맞바람 띠 표시, 고도 없음 "없음", 심박 backfill 뒤 빈 구간 채워짐 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/MetricDetailScreenTest.kt`)
 
 ### Implementation for User Story 4
 
-- [ ] T064 [US4] `ChartSeriesBuilder.build(run, elevationProfile, fatigue, intervals)` 구현. 띠는 `pauses`·`segments`·`intervals`·`fatigueSignals`에서, 심박 시각은 저장값 그대로 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/chart/ChartSeriesBuilder.kt`)
+- [x] T064 [US4] `ChartSeriesBuilder.build(run, elevationProfile, fatigue, intervals)` 구현. 띠는 `pauses`·`segments`·`intervals`·`fatigueSignals`에서, 심박 시각은 저장값 그대로 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/chart/ChartSeriesBuilder.kt`)
 - [ ] T065 [P] [US4] 011이 Foundational에서 만든 `LineChart` 기본형을 재사용하고 009에 필요한 옵션만 확장: 외부에서 주는 커서 시각, 시간 구간 배경 띠, y 범위 띠. `BarChart`는 바꾸지 않는다. 011 담당과 API를 맞춘다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/LineChart.kt`)
 - [ ] T066 [US4] 쌓인 차트와 공유 커서 구현: 확장한 `LineChart`를 지표별로 쌓고 지표별 y축, 누르기·끌기 위치를 `cursorAt` 하나로 공유, 선 `Path`는 데이터 변경 때만 생성, 커서는 `drawWithContent` 위 레이어만 다시 그림 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/SyncedMetricCharts.kt`)
 - [ ] T067 [US4] "자세히 보기" 지표 그래프 화면 구현과 결과 화면·011 상세 진입 연결, Room 갱신 시 늦게 온 심박 구간만 다시 그림 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/charts/MetricDetailScreen.kt`)
@@ -187,6 +187,8 @@ Epic: S15P31E104-180
 **Checkpoint**: 결과 화면과 011 상세에서 같은 그래프가 열린다.
 
 ---
+
+**011 대기 (2026-10-22)**: T063·T065~T067 차트 화면은 011 Foundational의 `LineChart` 기본형이 dev에 들어온 뒤 한다. 그 전에는 그래프 데이터(T061·T062·T064)만 머지하고 이 phase 이슈는 진행 중으로 둔다.
 
 ## Phase 7: User Story 5 - 오늘의 한 장을 카드로 만들어 공유한다 (Priority: P3) (S15P31E104-187)
 
@@ -216,11 +218,11 @@ Epic: S15P31E104-180
 
 **Purpose**: 성능 검증, 문구 검사, 다른 spec과 실제 연동, 검증 결과 기록. EC2가 있어야 하는 DEM 실서버 확인은 Phase 9로 뺐다.
 
-- [ ] T076 [P] 결과 화면 문구 전체(판정 줄·구간 페이스 고르기·고칠 점·추천·카드·"측정 안 됨"·"판정 중"·짧은 기록 "저장할까요?"·"판정 없이 보관")를 001 `CoachPhraseRuleChecker`로 검사하는 테스트 작성 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ReportPhraseRuleTest.kt`)
+- [x] T076 [P] 결과 화면 문구 전체(판정 줄·구간 페이스 고르기·고칠 점·추천·카드·"측정 안 됨"·"판정 중"·짧은 기록 "저장할까요?"·"판정 없이 보관")를 001 `CoachPhraseRuleChecker`로 검사하는 테스트 작성 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ReportPhraseRuleTest.kt`)
 - [ ] T077 [P] Macrobenchmark `finishToResult`(종료 → 판정 줄·경로·요약·고칠 점 3초 이내, DEM 1.4초 지연 fake, 중앙값·P90)와 `dragCursor`(2시간 기록 커서 드래그 프레임 드롭 0) 작성 (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`)
-- [ ] T078 SC-001 "워치만" 경로 Macrobenchmark `watchOnlyToResult` 추가: 013 수신 완료 fake → 결과 알림(`NOTIFICATION`) 진입 → 판정 줄·경로·요약·고칠 점 3초 이내(DEM 1.4초 지연, 중앙값·P90) (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`)
+- [ ] T078 SC-001 "워치만" 경로 Macrobenchmark `watchOnlyToResult` 추가: 013 수신 완료 fake → 결과 알림(`NOTIFICATION`) 진입 → 판정 줄·경로·요약·고칠 점 3초 이내(DEM 1.4초 지연, 중앙값·P90) (`android/benchmark/src/main/kotlin/com/learnrun/benchmark/ReportBenchmark.kt`) 코드는 작성, 기기 실행 전(2026-10-22)
 - [ ] T079 008 실제 `FatigueFinalizer`·`FatigueSectionMapper`, 007 `IntervalSectionModel`, 010 `FeedbackRepository.observe`, 012 `XpBadge`를 fake 대신 연결하는 통합 테스트 작성. 종료 처리에서 `FatigueFinalizer.finish`가 GAP 확정 뒤 한 번 불리는지 포함 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/ReportSlotsIntegrationTest.kt`)
-- [ ] T080 004 `StageRepository.finalizeJudgement`·`judgement.status`와 실제 연동해 기록 도전 통과 → 승급, 추천 응답으로 예약이 생기지 않음(SC-004)을 확인하는 통합 테스트 작성 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/StageJudgementIntegrationTest.kt`)
+- [x] T080 004 `StageRepository.finalizeJudgement`·`judgement.status`와 실제 연동해 기록 도전 통과 → 승급, 추천 응답으로 예약이 생기지 않음(SC-004)을 확인하는 통합 테스트 작성 (`android/core/data/src/test/kotlin/com/learnrun/core/data/report/StageJudgementIntegrationTest.kt`)
 - [ ] T090 서버에 남는 미종료 run 정리 방식 확인: "버리기" 뒤 서버에 시작 영역만 남은 run(`endedAt` 없음)을 삭제할지·만료시킬지 001 담당과 정하고 research 15절 "확인 필요(001 담당)"를 결정으로 바꿈. 정리 API·배치가 필요하면 001 쪽 작업으로 넘기고(Jira 이슈 키를 research 15절에 적음) 009에서는 구현하지 않음. 결정 전 임시 동작(로컬만 삭제, 서버 시작 영역 유지)에서 001 `InitialRestore`와 `GET /me/runs`·011 기록 목록이 `endedAt` 없는 run을 완료 기록으로 보이지 않는지 확인해 `verification.md`에 남김 (`specs/009-run-result-report/research.md`, `specs/009-run-result-report/verification.md`)
 - [ ] T081 quickstart 명령(도메인·기능 단위 테스트, `connectedDebugAndroidTest` API 28·37, `connectedBenchmarkAndroidTest`, 서버 테스트와 `curl` 조회)을 모두 돌리고 명령·실행 일시·기기·통과/실패 수·벤치마크 값·quickstart 표와 다른 항목을 결과 기록 파일로 남기기 (`specs/009-run-result-report/verification.md`)
 
