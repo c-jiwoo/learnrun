@@ -9,12 +9,14 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * R14). 값이 범위를 벗어나면 바인딩 때 실패해 서버가 뜨지 않는다.
  *
  * @param provider fake | gms. gms는 {@link Gms#configured()}일 때만 켜진다.
+ * @param promptVersion 활성 프롬프트 템플릿({@code feedback/prompts/{버전}/}). 요청마다 이 값을 남긴다(research R5).
  * @param displayDeadline 서버 생성 지연 기준. 보조 지표 displayOnResult에만 쓴다. 결과 화면 표시 한도는 앱이 센다.
  * @param maxAttempts 외부 호출 시도 수(재시도 1회면 2). V24 {@code attempts} 범위에 맞춰 1~2다.
  */
 @ConfigurationProperties("learnrun.feedback")
 public record FeedbackProperties(
     @DefaultValue("fake") Provider provider,
+    @DefaultValue("feedback-v1") String promptVersion,
     @DefaultValue("8s") Duration displayDeadline,
     @DefaultValue("2") int maxAttempts,
     @DefaultValue Worker worker,
@@ -24,6 +26,9 @@ public record FeedbackProperties(
 
   public FeedbackProperties {
     positive(displayDeadline, "display-deadline");
+    if (promptVersion.isBlank()) {
+      throw new IllegalArgumentException("learnrun.feedback.prompt-version이 비어 있다");
+    }
     between(maxAttempts, 1, 2, "max-attempts");
   }
 
