@@ -158,26 +158,120 @@ class StageReplacementStartTest {
         }
 
     @Test
-    fun `적용 목표를 모르는 호환 복원 사다리는 변경 없이 보존한다`() =
+    fun `적용 목표를 모르는 호환 복원 사다리는 명시적으로 실패하고 아무것도 저장하지 않는다`() =
         runTest {
             val sample = seed()
-            val restored = sample.stageLadders.single().copy(id = ids.newId(), ladderReservationId = ids.newId())
-            account.db.stageLadderDao().insert(restored.toEntity())
-            account.db.stageDao().upsertStage(sample.stageState!!.copy(ladderId = restored.id).toEntity())
-            assertEquals(restored.id, prepared().ladderId)
+            assertNull(sample.stageLadders.single().appliedProfileGoal)
+            account.db.openHelper.writableDatabase.execSQL(
+                "DELETE FROM ladder_reservations WHERE id = ?",
+                arrayOf(
+                    sample.stageLadders
+                        .single()
+                        .ladderReservationId
+                        .toString(),
+                ),
+            )
+            val before = rows()
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation("STAGE_PREPARATION_MISSING_APPLIED_PROFILE_GOAL")),
+                repository().prepareStart(request()),
+            )
+            assertEquals(before, rows())
+        }
+
+    @Test
+    fun `근거 없는 같은 축 직접 목표 변경은 롤백하고 원본 적용 예약 복원 후 한 번만 반영한다`() =
+        runTest {
+            val sample = seed()
+            val ladder = sample.stageLadders.single()
+            val origin = sample.ladderReservations.single()
+            assertNull(ladder.appliedProfileGoal)
+            assertEquals(ladder.ladderReservationId, origin.id)
+            assertEquals(ladder.id, origin.appliedLadderId)
+            assertEquals(LadderReservationStatus.APPLIED, origin.status)
+            assertTrue(ladder.firstStageGoal != origin.goal)
+            account.db.openHelper.writableDatabase.execSQL(
+                "DELETE FROM ladder_reservations WHERE id = ?",
+                arrayOf(origin.id.toString()),
+            )
+            val edited = sample.profile.copy(goal = Goal(Axis.DURATION, durationMs = 5_400_000))
+            assertTrue(origin.goal != edited.goal)
+            account.db.userProfileDao().upsert(edited.toEntity(7, clock.now()))
+            assertTrue(
+                account.db
+                    .goalChangeReservationDao()
+                    .listAll(owner)
+                    .isEmpty(),
+            )
+            clock.advance(Duration.ofDays(7))
+            val before = rows()
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation("STAGE_PREPARATION_MISSING_APPLIED_PROFILE_GOAL")),
+                repository().prepareStart(request()),
+            )
+            assertEquals(before, rows())
+            assertEquals(
+                edited,
+                account.db
+                    .userProfileDao()
+                    .get(owner)!!
+                    .toDomain(),
+            )
+
+            account.db.stageDao().upsertReservations(listOf(origin.toEntity()))
+            val snapshot = prepared()
+            val basis = sample.runs.single { it.kind == RunKind.CHALLENGE }
+            assertEquals(sample.stageState!!.currentStageNumber + 1, snapshot.currentStageNumber)
+            assertEquals(Goal(Axis.DURATION, durationMs = basis.tracking.movingMs), snapshot.preparedGoalSnapshot!!.goal)
+            val replacement =
+                account.db
+                    .stageLadderDao()
+                    .get(snapshot.ladderId.toString())!!
+                    .toDomain()
+            assertEquals(edited.goal, replacement.appliedProfileGoal!!.goal)
+            assertEquals(
+                ladder,
+                account.db
+                    .stageLadderDao()
+                    .get(ladder.id.toString())!!
+                    .toDomain(),
+            )
+            val history =
+                account.db
+                    .stageDao()
+                    .observeHistory(owner)
+                    .first()
+                    .single()
+                    .toDomain()
+            assertEquals(ladder.id, history.previousLadderId)
+            assertEquals(snapshot.ladderId, history.newLadderId)
+            assertEquals(basis.id, history.referenceRunId)
+            assertNull(history.goalChangeReservationId)
+            assertTrue(history.profileChangeId != null)
+            assertEquals(1, account.outbox().size)
+            val after = rows()
+            repeat(2) { assertEquals(snapshot, prepared()) }
+            assertEquals(after, rows())
+        }
+
+    @Test
+    fun `원본 적용 예약이 있는 null 스냅샷은 온보딩 이력 없이 기존 목표를 복원한다`() =
+        runTest {
+            val sample = seed()
+            val ladder = sample.stageLadders.single()
+            assertNull(ladder.appliedProfileGoal)
+            assertTrue(ladder.firstStageGoal != sample.profile.goal)
+            assertNull(account.db.onboardingProgressDao().get(owner))
+            val snapshot = prepared()
+            assertEquals(ladder.id, snapshot.ladderId)
+            assertEquals(sample.stageState!!.currentStageNumber, snapshot.currentStageNumber)
+            assertEquals(sample.stageState!!.maintenanceGoal, snapshot.preparedGoalSnapshot!!.goal)
             assertTrue(
                 account.db
                     .stageDao()
                     .observeHistory(owner)
                     .first()
                     .isEmpty(),
-            )
-            assertNull(
-                account.db
-                    .stageLadderDao()
-                    .get(restored.id.toString())!!
-                    .toDomain()
-                    .appliedProfileGoal,
             )
             assertTrue(account.outbox().isEmpty())
         }

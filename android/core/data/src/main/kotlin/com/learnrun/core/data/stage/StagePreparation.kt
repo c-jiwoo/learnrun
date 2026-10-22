@@ -9,18 +9,13 @@ import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.validationFailure
-import com.learnrun.core.domain.model.Axis
-import com.learnrun.core.domain.model.GoalChangeField
-import com.learnrun.core.domain.model.GoalChangeStatus
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.RunKind
-import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartDecision
 import com.learnrun.core.domain.stage.WeekCalendar
-import com.learnrun.core.domain.stage.model.ReplacementFailure
 import com.learnrun.core.domain.stage.model.ReplacementPreparationContext
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.StageRuleCursor
@@ -113,27 +108,7 @@ internal class StagePreparation(
                 cursor?.let { StageRuleCursor(userId, it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId) },
                 ReplacementPreparationContext(profile, ladder, changes, runs, measurements, applyReassessment),
             )
-        var decision = engine.prepare(state, reservations, evaluationClock, weekly)
-        // 복원된 이전 사다리에 근거가 없으면 장기 목표를 추측하지 않는다. 알려진 변경만 적용한다.
-        if (decision.replacementFailure == ReplacementFailure.MISSING_APPLIED_PROFILE_GOAL &&
-            profile.axis == ladder.axis &&
-            (profile.axis != Axis.RECORD || profile.targetDistanceMeters == ladder.targetDistanceMeters) &&
-            changes.none { it.status == GoalChangeStatus.PENDING && it.field != GoalChangeField.WEEKLY_FREQUENCY } &&
-            reservations.none { it.status == LadderReservationStatus.RESERVED }
-        ) {
-            val settings = engine.prepare(null, reservations, evaluationClock, weekly)
-            val weeklyOnly =
-                engine.prepare(
-                    state,
-                    reservations,
-                    evaluationClock,
-                    weekly.copy(
-                        weeklyFrequency = settings.effectiveProfile?.weeklyFrequency ?: frequency,
-                        replacement = null,
-                    ),
-                )
-            decision = weeklyOnly.copy(effectiveProfile = settings.effectiveProfile, appliedGoalChanges = settings.appliedGoalChanges)
-        }
+        val decision = engine.prepare(state, reservations, evaluationClock, weekly)
         decision.replacementFailure?.let { return validationFailure("STAGE_PREPARATION_${it.name}") }
         val prepared = decision.stageState ?: return validationFailure("STAGE_NOT_READY")
         val preparedLadder =

@@ -46,6 +46,7 @@ import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageLadder
+import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import com.learnrun.core.fixtures.SampleBundle
 import com.learnrun.core.fixtures.SampleRunGenerator
@@ -191,6 +192,116 @@ class ObserveStageReplacementTest {
             val after = rows()
             assertEquals(plan, reader().first())
             assertEquals(after, rows())
+        }
+
+    @Test
+    fun `원본 근거 없는 같은 축 목표 수정은 READY 대신 오류를 내고 원본 복원 후 한 번만 교체한다`() =
+        runTest {
+            seed(withReservation = false)
+            val ladder = sample.stageLadders.single()
+            val origin = sample.ladderReservations.single()
+            assertNull(ladder.appliedProfileGoal)
+            assertEquals(ladder.ladderReservationId, origin.id)
+            assertEquals(ladder.id, origin.appliedLadderId)
+            assertEquals(LadderReservationStatus.APPLIED, origin.status)
+            assertNotEquals(ladder.firstStageGoal, origin.goal)
+            account.db.openHelper.writableDatabase.execSQL(
+                "DELETE FROM ladder_reservations WHERE id = ?",
+                arrayOf(origin.id.toString()),
+            )
+            val edited = sample.profile.copy(goal = Goal(Axis.DURATION, durationMs = 3_600_000))
+            assertNotEquals(origin.goal, edited.goal)
+            saveProfile(edited)
+            assertTrue(
+                account.db
+                    .goalChangeReservationDao()
+                    .listAll(owner)
+                    .isEmpty(),
+            )
+            clock.advance(Duration.ofDays(7))
+            val before = rows()
+            val reader = reader()
+            reader().test {
+                val failure = awaitError()
+                assertTrue(failure is IllegalStateException)
+                assertTrue(failure.message.orEmpty().contains("STAGE_PREPARATION_MISSING_APPLIED_PROFILE_GOAL"))
+            }
+            assertEquals(before, rows())
+            assertEquals(
+                edited,
+                account.db
+                    .userProfileDao()
+                    .get(owner)!!
+                    .toDomain(),
+            )
+
+            account.db.stageDao().upsertReservations(listOf(origin.toEntity()))
+            val plan = reader().first()
+            val basis = sample.runs.single { it.kind == RunKind.CHALLENGE }
+            assertEquals(StageReadiness.READY, plan.readiness)
+            assertEquals(sample.stageState!!.currentStageNumber + 1, plan.currentStageNumber)
+            assertNotEquals(ladder.id, plan.ladderId)
+            assertEquals(basis.tracking.movingMs, plan.maintenance!!.goal.durationMs)
+            val replacement =
+                account.db
+                    .stageLadderDao()
+                    .get(plan.ladderId.toString())!!
+                    .toDomain()
+            assertEquals(edited.goal, replacement.appliedProfileGoal!!.goal)
+            assertEquals(
+                ladder,
+                account.db
+                    .stageLadderDao()
+                    .get(ladder.id.toString())!!
+                    .toDomain(),
+            )
+            val history =
+                account.db
+                    .stageDao()
+                    .observeHistory(owner)
+                    .first()
+                    .single()
+                    .toDomain()
+            assertEquals(ladder.id, history.previousLadderId)
+            assertEquals(plan.ladderId, history.newLadderId)
+            assertEquals(basis.id, history.referenceRunId)
+            assertNull(history.goalChangeReservationId)
+            assertTrue(history.profileChangeId != null)
+            assertEquals(1, account.outbox().size)
+            val after = rows()
+            val repository = StageRepositoryImpl(account.databases, outbox, clock, engine, ids)
+            repeat(2) {
+                assertEquals(plan, reader().first())
+                val prepared =
+                    checkNotNull(
+                        repository
+                            .prepareStart(
+                                RepositoryFixtures.maintenanceStart(RunFixtures.runId(274), clock.now()).copy(
+                                    selection = RunSelection(RunSlotKind.MAINTENANCE),
+                                ),
+                            ).getOrNull(),
+                    )
+                assertEquals(plan.ladderId, prepared.ladderId)
+                assertEquals(plan.maintenance!!.goal, prepared.preparedGoalSnapshot!!.goal)
+            }
+            assertEquals(after, rows())
+        }
+
+    @Test
+    fun `원본 적용 예약이 있는 null 스냅샷 조회는 온보딩 이력을 요구하지 않는다`() =
+        runTest {
+            seed(withReservation = false)
+            val ladder = sample.stageLadders.single()
+            assertNull(ladder.appliedProfileGoal)
+            assertNotEquals(ladder.firstStageGoal, sample.profile.goal)
+            assertNull(account.db.onboardingProgressDao().get(owner))
+            val before = rows()
+            val plan = reader()().first()
+            assertEquals(StageReadiness.READY, plan.readiness)
+            assertEquals(ladder.id, plan.ladderId)
+            assertEquals(sample.stageState!!.currentStageNumber, plan.currentStageNumber)
+            assertEquals(sample.stageState!!.maintenanceGoal, plan.maintenance!!.goal)
+            assertEquals(before, rows())
         }
 
     @Test
@@ -439,12 +550,20 @@ class ObserveStageReplacementTest {
         }
 
     @Test
-    fun `DURATION의 명시적인 미설정 목표는 근거가 없는 사다리와 구분해 재조회 때 보존한다`() =
+    fun `DURATION의 명시적인 미설정 목표는 측정 상세와 원본 예약 없이도 재조회 때 보존한다`() =
         runTest {
             seed(withReservation = false)
             val ladder = sample.stageLadders.single().copy(appliedProfileGoal = AppliedProfileGoal.from(Axis.DURATION, null))
             replaceFixtureLadder(ladder)
             saveProfile(sample.profile.copy(goal = null))
+            account.db.openHelper.writableDatabase
+                .execSQL("DELETE FROM measurement_results")
+            assertTrue(
+                account.db
+                    .stageDao()
+                    .listReservations(owner)
+                    .isEmpty(),
+            )
             val before = rows()
             val plan = reader()().first()
             assertEquals(ladder.id, plan.ladderId)
@@ -553,6 +672,7 @@ class ObserveStageReplacementTest {
             "user_profiles",
             "goal_change_reservations",
             "stage_states",
+            "measurement_results",
             "stage_ladders",
             "ladder_reservations",
             "ladder_replacement_history",
