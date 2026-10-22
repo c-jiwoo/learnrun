@@ -11,6 +11,7 @@ import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.tracking.RunSample
+import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
@@ -32,6 +33,7 @@ import java.time.Instant
 class SessionHarness(
     private val scope: CoroutineScope,
     val scenario: FatigueScenario,
+    wrapVoice: (VoiceGuidance) -> VoiceGuidance = { it },
     wrapRuns: (RunRepository) -> RunRepository = { it },
 ) {
     private val clock = FatigueScenarios.clock()
@@ -49,7 +51,7 @@ class SessionHarness(
         FatigueSession(
             reader = reader,
             segments = segments,
-            voice = voice,
+            voice = wrapVoice(voice),
             metronome = metronome,
             runs = sessionRuns,
             contexts = FatigueContextLoader(sessionRuns, profiles),
@@ -68,8 +70,11 @@ class SessionHarness(
 
     val samples: List<RunSample> = RecordFrameSource.samples(scenario.run)
 
-    suspend fun start(mode: RunMode = scenario.run.mode) {
-        check(runs.restore(inProgress) is DomainResult.Success) { "진행 중 run 저장 실패" }
+    suspend fun start(
+        mode: RunMode = scenario.run.mode,
+        stored: RunRecord = inProgress,
+    ) {
+        check(runs.restore(stored) is DomainResult.Success) { "진행 중 run 저장 실패" }
         profiles.patch(ProfilePatch(experience = Patch.Set(scenario.profile.experience), birthYear = Patch.Set(scenario.profile.birthYear)))
         scope.launch { feed.events.collect { events += now to it } }
         session.install()

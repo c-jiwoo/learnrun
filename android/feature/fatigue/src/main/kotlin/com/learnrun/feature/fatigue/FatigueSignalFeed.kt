@@ -39,13 +39,20 @@ class FatigueSignalFeed
         }
 
         /** 신호가 열리거나 닫혔다. 상태를 바꾸고 이벤트를 한 번 낸다. */
-        fun publish(
+        suspend fun publish(
             runId: RunId,
             signal: FatigueSignal,
         ) {
             update(runId, signal)
-            eventFlow.tryEmit(signal)
+            eventFlow.emit(signal)
         }
+
+        /** 기존 관찰자에게 종료를 알리고 보관한 신호와 runId 참조를 해제한다. SharedFlow 자체는 다른 달리기도 쓰므로 닫지 않는다. */
+        fun finish(runId: RunId) {
+            snapshots.remove(runId)?.value = SignalSnapshot(runId, emptyList(), closed = true)
+        }
+
+        internal val retainedRunCount: Int get() = snapshots.size
 
         /** 발화 여부처럼 이벤트 없이 상태만 바꾼다. */
         fun update(

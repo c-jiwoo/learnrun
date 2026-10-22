@@ -8,6 +8,7 @@ import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.FatigueSignalKind
+import com.learnrun.core.domain.model.run.VoiceLog
 import com.learnrun.core.domain.tracking.SkipReason
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -18,6 +19,65 @@ import java.time.Instant
 import java.util.UUID
 
 class CoachingPolicyTest {
+    @Test
+    fun `처음 1km 대체 문구의 발화도 복원 뒤 과강도 안내 횟수에 센다`() {
+        val overload = signal(1, FatigueSignalKind.OVERLOAD).copy(spoken = true)
+        val policy = CoachingPolicy(Experience.CURRENT)
+        policy.restore(listOf(overload), listOf(VoiceLog(at(0), "pace.first_km_overload", "늦춰요", overload.id, false, overload.ruleVersion)))
+        assertNull(policy.decide(at(5), listOf(overload)))
+        assertEquals(FatiguePhrases.OVERLOAD, policy.speak(90, overload)!!.phraseKey)
+        policy.speak(180, overload)
+        assertNull(policy.decide(at(270), listOf(overload)))
+    }
+
+    @Test
+    fun `복원한 발화 로그로 같은 문구의 간격과 횟수 제한을 유지한다`() {
+        val fatigue = signal(1).copy(spoken = true)
+        val log = VoiceLog(at(0), FatiguePhrases.CADENCE, "박자", fatigue.id, true, fatigue.ruleVersion)
+        val policy = CoachingPolicy(Experience.CURRENT)
+        policy.restore(listOf(fatigue), listOf(log))
+        assertNull(policy.decide(at(5), listOf(fatigue)))
+        val repeated = policy.speak(90, fatigue)!!
+        assertEquals(FatiguePhrases.CADENCE, repeated.phraseKey)
+        assertEquals(at(90), repeated.decidedAt)
+        policy.speak(180, fatigue)
+        assertNull(policy.decide(at(270), listOf(fatigue)))
+    }
+
+    @Test
+    fun `모든 건너뜀 사유를 처리하고 일시 실패는 90초 뒤에만 다시 요청한다`() {
+        SkipReason.entries.forEach { reason ->
+            val policy = CoachingPolicy(Experience.CURRENT)
+            val fatigue = signal(1)
+            val decision = policy.decide(at(0), listOf(fatigue))!!
+            policy.onSkipped(decision, reason, at(10))
+            when (reason) {
+                SkipReason.EXPIRED -> {
+                    assertEquals(at(15), policy.decide(at(15), listOf(fatigue))!!.decidedAt)
+                }
+
+                SkipReason.STALE, SkipReason.IN_CALL, SkipReason.FOCUS_DENIED, SkipReason.TTS_UNAVAILABLE -> {
+                    assertNull(policy.decide(at(15), listOf(fatigue)), reason.name)
+                    assertNull(policy.decide(at(99), listOf(fatigue)), reason.name)
+                    assertEquals(at(100), policy.decide(at(100), listOf(fatigue))!!.decidedAt)
+                }
+
+                SkipReason.VOICE_DISABLED, SkipReason.REPEAT_SUPPRESSED, SkipReason.NO_SESSION, SkipReason.UNKNOWN_PHRASE -> {
+                    assertNull(policy.decide(at(1000), listOf(fatigue)), reason.name)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `피로 안내의 재시도 대기는 새 과강도 멈춤 안내를 막지 않는다`() {
+        val policy = CoachingPolicy(Experience.CURRENT)
+        val fatigue = signal(1)
+        policy.onSkipped(policy.decide(at(0), listOf(fatigue))!!, SkipReason.FOCUS_DENIED)
+        val overload = signal(2, FatigueSignalKind.OVERLOAD, evidence = mapOf(CoachingPolicy.STOP_ADVICE to 1.0))
+        assertEquals(FatiguePhrases.STOP, policy.decide(at(5), listOf(fatigue, overload))!!.phraseKey)
+    }
+
     private val start = Instant.parse("2026-10-20T06:15:00Z")
 
     private fun at(seconds: Long): Instant = start.plusSeconds(seconds)

@@ -9,6 +9,7 @@ import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.FatigueSignalKind
+import com.learnrun.core.domain.model.run.VoiceLog
 import com.learnrun.core.domain.tracking.SkipReason
 import java.time.Duration
 import java.time.Instant
@@ -40,7 +41,30 @@ class CoachingPolicy(
     private val walked = mutableSetOf<Id>()
     private val blocked = mutableSetOf<Pair<Id, String>>()
     private val voiceOff = mutableSetOf<Id>()
+    private val retryAfter = mutableMapOf<Pair<Id, String>, Instant>()
     private var inFlight: CoachingDecision? = null
+
+    /** 복원 때 실제 발화 기록으로 제한을 되살린다. 발화 표시만 있고 로그가 아직 없으면 같은 신호의 안내를 보수적으로 막는다. */
+    fun restore(
+        signals: List<FatigueSignal>,
+        logs: List<VoiceLog>,
+    ) {
+        val normalized = logs.map { if (it.phraseKey == "pace.first_km_overload") it.copy(phraseKey = FatiguePhrases.OVERLOAD) else it }
+        normalized.filter { it.phraseKey in FatiguePhrases.VOICE }.sortedBy { it.at }.forEach { log ->
+            val id = log.triggerSignalId ?: return@forEach
+            onSpoken(CoachingDecision(log.phraseKey, CoachingPriority.FATIGUE, id, log.at, false), log.at)
+        }
+        signals.filter { it.spoken }.forEach { signal ->
+            if (normalized.none { it.triggerSignalId == signal.id && it.phraseKey in FatiguePhrases.VOICE }) {
+                blocked += signal.id to if (signal.kind == FatigueSignalKind.OVERLOAD) FatiguePhrases.OVERLOAD else fatigueKey(signal)
+                if (signal.kind == FatigueSignalKind.OVERLOAD &&
+                    signal.evidence[STOP_ADVICE] == 1.0
+                ) {
+                    blocked += signal.id to FatiguePhrases.STOP
+                }
+            }
+        }
+    }
 
     /** [now] tick에 [active](열린 신호) 중 하나에 대한 안내를 고른다. 없으면 null. 고른 안내는 결과가 올 때까지 다른 안내를 막는다. */
     fun decide(
@@ -66,6 +90,7 @@ class CoachingPolicy(
         at: Instant,
     ) {
         if (inFlight == decision) inFlight = null
+        attempted += decision.triggerSignalId to decision.phraseKey
         val state = spoken.getOrPut(decision.phraseKey) { Spoken() }
         state.lastAt = at
         state.count += 1
@@ -79,6 +104,7 @@ class CoachingPolicy(
     fun onSkipped(
         decision: CoachingDecision,
         reason: SkipReason,
+        at: Instant = decision.decidedAt,
     ) {
         if (inFlight == decision) inFlight = null
         when (reason) {
@@ -91,8 +117,13 @@ class CoachingPolicy(
                     decision.triggerSignalId to decision.phraseKey
             }
 
-            else -> {
+            SkipReason.EXPIRED -> {
                 Unit
+            }
+
+            // 만료는 계약대로 다음 tick에 재평가한다.
+            SkipReason.STALE, SkipReason.IN_CALL, SkipReason.FOCUS_DENIED, SkipReason.TTS_UNAVAILABLE -> {
+                retryAfter[decision.triggerSignalId to decision.phraseKey] = at.plusMillis(rules.samePhraseIntervalMs)
             }
         }
     }
@@ -122,6 +153,7 @@ class CoachingPolicy(
         signal: FatigueSignal,
     ): Boolean {
         if (signal.id in voiceOff || (signal.id to key) in blocked) return false
+        if (retryAfter[signal.id to key]?.isAfter(now) == true) return false
         val state = spoken[key] ?: return true
         val max = if (key == FatiguePhrases.STOP) 1 else rules.samePhraseMaxCount
         if (state.count >= max) return false
