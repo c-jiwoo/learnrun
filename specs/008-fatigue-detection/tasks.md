@@ -85,7 +85,7 @@ Epic: S15P31E104-190
 - [X] T027 [US1] quickstart US1 표 전체를 재생해 신호 개수·`startedAt`·causes·`sensitive`·`evaluated`를 확인하고, 같은 seed 두 번 재생 결과(id·시각·evidence)가 같은지 보는 재생 테스트 작성. SC-007(시작 후 3분·일시정지·`STOPPED_EXCLUDED` 안 신호 0건) 단언 포함 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatigueReplayUs1Test.kt`)
 - [X] T028 [P] [US1] 인터벌 비교 테스트 작성: 001 `INTERVAL` 기록 재생(`intervals`)과 007 `IntervalSegmentsReader.current` 값을 순서대로 넣은 실시간 입력이 같은 결과를 내고, `FAST`끼리·`RECOVERY`끼리만 비교하며 전환 앞뒤 15초·`WARMUP`·`COOLDOWN`을 빼 신호 0개인지 확인 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/IntervalComparisonTest.kt`)
 - [X] T029 [P] [US1] `FatigueFinalizer` 테스트 작성: 같은 runId로 두 번 불러도 한 번만 쓰고 두 번째는 저장값을 돌려줌, 열린 신호를 `run.endedAt`으로 닫음, `later*` 확정, `TOO_SHORT`·`NO_PACE_DATA` 미판정, `fatigueEvaluation`을 001 1.1.0 필드에 씀, `mode=WATCH`가 아니면 저장된 신호를 다시 판정하지 않음 (`android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/FatigueFinalizerTest.kt`)
-- [ ] T068 [P] [US1] 30초 이하 급변 걸러내기 테스트 작성: 10초 GPS 튐은 1분 창 페이스에서 지워지고, 30초 넘게 이어진 변화와 계단식 저하는 그대로 남는지 확인 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/window/PaceSpikeFilterTest.kt`)
+- [X] T068 [P] [US1] 30초 이하 급변 걸러내기 테스트 작성: 10초 GPS 튐은 1분 창 페이스에서 지워지고, 30초 넘게 이어진 변화와 계단식 저하는 그대로 남는지 확인 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/window/PaceSpikeFilterTest.kt`)
 
 ### Implementation for User Story 1
 
