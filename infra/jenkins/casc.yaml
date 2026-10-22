@@ -77,10 +77,12 @@ jobs:
                 // MR에 새 커밋이 올라온 update 이벤트도 빌드한다. false면 플러그인이 update를 버린다.
                 triggerOnlyIfNewCommitsPushed(true)
                 triggerOpenMergeRequestOnPush('never')
-                triggerOnNoteRequest(false)
-                noteRegex('')
+                // MR 댓글 /jenkins로 다시 빌드한다. Draft를 ready로 바꿀 때(mr skill)와 빌드가 안 돌았을 때 쓴다.
+                triggerOnNoteRequest(true)
+                noteRegex('^\\s*/jenkins\\s*$')
                 ciSkip(true)
-                skipWorkInProgressMergeRequest(false)
+                // Draft MR은 빌드하지 않는다. ready로 바꾸면 그때 빌드한다(mr skill).
+                skipWorkInProgressMergeRequest(true)
                 setBuildDescription(true)
                 branchFilterType('NameBasedFilter')
                 includeBranchesSpec('dev')
@@ -106,11 +108,14 @@ jobs:
                   credentials('gitlab-clone')
                 }
                 // ^를 붙여 JCasC가 이 값을 환경 변수로 치환하지 않게 한다.
-                branch('origin/^${gitlabSourceBranch}')
+                // Jenkinsfile은 항상 dev에서 읽는다. MR이 파이프라인을 바꿔 credential을 쓰지 못하게 하고,
+                // 모든 빌드가 같은 파이프라인으로 돈다. 빌드할 코드는 Jenkinsfile의 '체크아웃' 단계가 받는다.
+                branch('origin/dev')
               }
             }
             scriptPath('Jenkinsfile')
-            lightweight(false)
+            // Jenkinsfile만 읽는다. 전체 checkout을 하면 dev 커밋이 빌드 기록에 남아 commit status가 엉뚱한 커밋에 붙을 수 있다.
+            lightweight(true)
           }
         }
       }

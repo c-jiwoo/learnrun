@@ -1,5 +1,6 @@
 // GitLab webhook(dev 대상 MR 생성·갱신, dev push)을 받아 바뀐 모듈만 빌드한다. Jenkins 설정은 infra/jenkins.
 // dev 대상 MR은 소스 브랜치에 최신 dev를 합친 결과로 빌드한다.
+// 이 파일은 항상 dev의 것을 쓴다(infra/jenkins/casc.yaml). 코드는 아래 '체크아웃'에서 MR 소스 브랜치나 dev를 받는다.
 // - android/ 변경: Android lint·ktlint·단위 테스트·:app·:wear assemble
 // - server/ 변경: 서버 spotlessCheck·test(Testcontainers)
 // - shared/·Jenkinsfile 변경, 또는 비교 기준을 못 찾으면: 둘 다
@@ -56,8 +57,11 @@ pipeline {
     options {
         timestamps()
         ansiColor('xterm')
-        disableConcurrentBuilds()
+        // 빌드는 executor 수(2)만큼 동시에 돈다. 동시 빌드는 workspace@2 같은 별도 workspace를 쓰고 Gradle 캐시는 같이 쓴다.
+        // 배포만 아래 lock으로 한 번에 하나씩 한다.
         timeout(time: 60, unit: 'MINUTES')
+        // 기본 checkout은 Jenkinsfile을 읽은 dev를 받으므로 끄고, 빌드할 브랜치를 직접 받는다.
+        skipDefaultCheckout()
         gitLabConnection('lab-ssafy')
     }
 
@@ -67,6 +71,18 @@ pipeline {
     }
 
     stages {
+        stage('체크아웃') {
+            steps {
+                script {
+                    def scmVars = checkout([$class: 'GitSCM',
+                        branches: [[name: "origin/${env.gitlabSourceBranch ?: 'dev'}"]],
+                        userRemoteConfigs: [[name: 'origin', url: 'https://lab.ssafy.com/s15-final/S15P31E104.git',
+                                             credentialsId: 'gitlab-clone', refspec: '+refs/heads/*:refs/remotes/origin/*']]])
+                    env.GIT_COMMIT = scmVars.GIT_COMMIT
+                }
+            }
+        }
+
         stage('변경 모듈') {
             steps {
                 updateGitlabCommitStatus name: 'jenkins/build', state: 'running'
@@ -150,7 +166,18 @@ pipeline {
                     sh './gradlew bootJar'
                     sh 'docker build -t learnrun-server:${GIT_COMMIT} .'
                 }
-                sh 'bash infra/dev-server/deploy.sh ${GIT_COMMIT}'
+                // 동시에 끝난 dev 빌드가 배포를 겹치거나, 늦게 끝난 옛 커밋이 새 커밋을 덮어쓰지 않게 한다.
+                sh '''
+                    flock /var/jenkins_home/learnrun-deploy.lock bash -c '
+                        last=$(cat /var/jenkins_home/learnrun-deployed 2>/dev/null || true)
+                        if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null && git merge-base --is-ancestor "$GIT_COMMIT" "$last"; then
+                            echo "더 새 커밋($last)이 이미 배포돼 있어 건너뛴다."
+                            exit 0
+                        fi
+                        bash infra/dev-server/deploy.sh "$GIT_COMMIT"
+                        echo "$GIT_COMMIT" > /var/jenkins_home/learnrun-deployed
+                    '
+                '''
             }
         }
     }
