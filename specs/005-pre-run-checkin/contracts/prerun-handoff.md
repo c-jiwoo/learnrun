@@ -118,6 +118,8 @@ GPS 인계는 006 RunSession 계약 1.2.0을 따른다. `start` 성공과 `Start
 
 ## 5. 006과 공유하는 값
 
+005 내부 GPS port는 `PreRunGpsMonitor.observe(mode: RunMode): Flow<PreRunGpsReading>`다. `PreRunGpsReading(status, lastFix?, error?)`는 화면 판정·품질 로그에만 쓰고 시작 요청에는 넣지 않는다. 구현은 core/data `GpsFixMonitor`이며 006 `LocationUpdates`를 재사용한다. 화면은 STARTED에서만 수집하고, 시작 성공 또는 화면 이탈 시 수집을 취소한다. 006 추적 구독의 수명에는 영향을 주지 않는다. 이 port는 006 시작 API를 대체하지 않는다.
+
 | 값 | 위치 | 쓰는 곳 |
 | --- | --- | --- |
 | `WindRules.STRONG_WIND_MPS = 5.0` | `core/domain/weather`(005 US4에서 추가) | 005 강풍 안내. 006 `TrackingRuleConfig.headwindMps` 기본값(지금 5.0 숫자)도 이 상수를 쓰도록 같은 task에서 바꾼다 |
