@@ -1,0 +1,76 @@
+# EC2 개발 서버 (k15e104.p.ssafy.io)
+
+설정은 이 폴더에서 고치고 커밋한다. 서버에서는 `/home/ubuntu/workspace/S15P31E104`에서 `git pull`만 하고, 직접 고치는 건 env 파일뿐이다.
+
+| 구성 | 설치 | 위치 |
+| --- | --- | --- |
+| nginx | 호스트(apt) | `nginx/learnrun-http.conf`(80)·`nginx/learnrun.conf`(443) → `/etc/nginx/sites-enabled/` 심볼릭 링크 |
+| Tailscale | 호스트(apt) | 호스트 이름 `k15e104`(`k15e104.tail27f35d.ts.net`) |
+| Jenkins | Docker | `jenkins/` (host network, Tailscale IP:8081에서만 listen. UI는 tailnet에서 `http://k15e104:8081/jenkins/`, 공개는 nginx의 webhook 경로만) |
+| PostgreSQL 16 + API 서버 | Docker | `dev-server/` (API 127.0.0.1:8080 → 공개 `/api/`, PostgreSQL은 tailnet에서 `k15e104:5432`) |
+
+- Jenkins 플러그인은 `jenkins/plugins.txt`에서 관리한다. job 화면의 Stage View와 빌드 화면의 Pipeline Graph로 단계별 진행을 보고, Android lint·컴파일 경고는 빌드 화면의 Warnings에 모인다. 지표는 tailnet에서 `http://k15e104:8081/jenkins/prometheus/`로 본다.
+- SSH는 SSAFY가 준 주소(`ssh K15E104`, `k15e104.p.ssafy.io:22`)로 접속한다.
+- Tailscale은 관리 콘솔 전용이다. Jenkins UI, PostgreSQL, 앞으로 붙일 Redis·Grafana는 tailnet에서만 열고 공개 nginx에 올리지 않는다.
+- 공개는 nginx(80·443)의 `/api/`와 GitLab webhook 경로(`/jenkins/project/`, POST만)뿐이다.
+- ufw: 기본 차단(`default deny incoming`)에 공개 인터페이스는 22·80·443, `tailscale0`은 전부 허용한다. Jenkins는 ufw와 별개로 Tailscale IP에만 listen한다.
+- Docker가 publish한 포트는 ufw를 거치지 않는다. 그래서 기본 publish 주소를 `127.0.0.1`로 두고(`/etc/docker/daemon.json`의 `"ip"`), 관리 포트는 Tailscale IP(`100.117.255.125`)에만 publish한다. 부팅 때 그 IP가 먼저 있어야 하므로 Docker는 tailscaled 다음에 뜬다(`systemd/docker-after-tailscale.conf`).
+- 서버에서만 만드는 파일: `jenkins/jenkins.env`, `dev-server/server.env`. 각 `.example`을 복사해 채운다.
+
+## 보안 경계
+
+- MR 빌드는 소스 브랜치의 Jenkinsfile·Gradle 스크립트를 그대로 실행한다. Jenkins 컨테이너에는 Testcontainers와 배포에 쓰는 호스트 Docker socket, 개발 서버 env(`/srv/learnrun-env`, 읽기 전용), Jenkins credential이 있어서 MR 빌드에서도 호스트 root 권한과 이 비밀값에 닿을 수 있다.
+- 그래서 빌드는 private 저장소의 `dev` 대상 MR(프로젝트 멤버의 코드)만 돈다. 외부 기여나 fork MR을 받게 되면 빌드용 agent를 따로 두고 Docker socket과 비밀값을 controller에만 남겨야 한다.
+- 개발 서버 비밀값(DB 비밀번호, JWT 서명 키)은 운영 값이 아니다. 운영 서버를 따로 만들 때는 이 Jenkins와 공유하지 않는다.
+
+## 처음 한 번
+
+```bash
+mkdir -p ~/workspace && git clone https://lab.ssafy.com/s15-final/S15P31E104.git /home/ubuntu/workspace/S15P31E104
+cd /home/ubuntu/workspace/S15P31E104/infra
+
+# Docker 기본 publish 주소, tailscaled 다음에 Docker 기동, ufw
+echo '{"ip": "127.0.0.1", "log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "3"}}' | sudo tee /etc/docker/daemon.json
+sudo mkdir -p /etc/systemd/system/docker.service.d
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/systemd/docker-after-tailscale.conf /etc/systemd/system/docker.service.d/after-tailscale.conf
+sudo systemctl daemon-reload && sudo systemctl restart docker
+sudo ufw default deny incoming
+sudo ufw allow 22/tcp && # nginx가 clone 안의 Mattermost 알림 GIF(nginx/static/ci/)를 읽게 한다. /home/ubuntu는 750이라 그룹으로만 연다.
+sudo usermod -aG ubuntu www-data && sudo systemctl restart nginx
+sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow in on tailscale0
+sudo ufw enable && sudo ufw status verbose
+
+# 개발 서버 env, Jenkins env 채우기
+cp dev-server/server.env.example dev-server/server.env
+cp jenkins/jenkins.env.example jenkins/jenkins.env
+# jenkins.env의 GITLAB_WEBHOOK_SECRET이 비어 있으면 Jenkins가 뜨지 않는다(webhook 인증이 꺼지는 걸 막는다).
+
+# nginx 80번(인증서 없이 뜬다) → 인증서 → 443번
+sudo mkdir -p /var/www/certbot
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun-http.conf /etc/nginx/sites-enabled/learnrun-http
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot certonly --webroot -w /var/www/certbot -d k15e104.p.ssafy.io
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun.conf /etc/nginx/sites-enabled/learnrun
+sudo nginx -t && sudo systemctl reload nginx
+
+# Jenkins
+cd jenkins && docker compose up -d --build
+```
+
+인증서 갱신은 certbot 패키지의 systemd timer가 같은 webroot로 한다. 갱신 뒤 nginx reload는 `/etc/letsencrypt/renewal-hooks/deploy/`에 `systemctl reload nginx` 스크립트를 둔다.
+
+## GitLab 연결
+
+- Webhook: `https://k15e104.p.ssafy.io/jenkins/project/learnrun`, Secret token은 `jenkins.env`의 `GITLAB_WEBHOOK_SECRET`, Push events(`dev`)·Merge request events를 켠다.
+- 프로젝트 설정의 "Pipelines must succeed"를 켠다. 상태 이름은 `jenkins/build`다.
+
+## 배포와 되돌리기
+
+`dev`에 머지되고 `server/`(또는 `shared/`)가 바뀌었으면 Jenkins가 `learnrun-server:<commit>` 이미지를 만들고 `dev-server/deploy.sh`로 올린다. 새 이미지는 먼저 후보 컨테이너(127.0.0.1:18080)로 띄워 health(`GET /api/v1/consent-documents`)를 보고, 2분 안에 안 뜨면 후보만 지우고 지금 서버는 그대로 둔다. 통과했을 때만 `current`로 바꾸고, 교체 뒤에 실패하면 `previous`로 되돌린다. 손으로 특정 버전으로 돌릴 때도 같은 스크립트를 쓴다.
+
+- 후보도 같은 DB를 쓰므로 Flyway 마이그레이션은 후보가 먼저 적용한다. 실패한 이미지가 적용한 마이그레이션은 되돌리지 않는다.
+
+```bash
+cd /home/ubuntu/workspace/S15P31E104/infra/dev-server && ./deploy.sh <commit>
+```

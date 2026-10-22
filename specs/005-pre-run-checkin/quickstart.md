@@ -91,6 +91,20 @@ debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), `FakeLocationUpdates`(
 | 26 | 설정에서 끔 | 시작 화면 | 꺼짐 | US5-2 |
 | 27 | 시작 화면에서 켬 | 출발 후 설정 확인 | run 시작 조건 autoPause=true, 설정도 켜짐 | US5-3, FR-031 |
 
+### US1 자동 검증 범위
+
+Windows PowerShell에서 기기 없이 검증한다.
+
+```powershell
+cd android
+.\gradlew.bat :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :core:designsystem:testDebugUnitTest :app:assembleFakeDebug
+```
+
+- `PreRunIntervalPlanTest`·`PreRunIntervalScreenTest`: 004의 인터벌 선택 해석만 fake로 주입하고 실제 007 `IntervalPlanner`로 구성 생성·도전 전환 시 제거를 확인한다. 013 심박 기준이 없는 PHONE_WATCH는 임의 값으로 보완하지 않고 오류로 막는다.
+- `PreRunStartFlowTest`·`PreRunStartNavigationTest`: 실제 005 ViewModel·요청 팩토리·StartRun을 fake 006에 연결한다. 필수 응답·PHONE 위치·GPS 준비 조건, 중복 시작, 계획 재조회, 실패 보존·재시도, 성공 후 초안 삭제·화면 이동을 확인한다. 006이 먼저 화면을 전환해도 정리가 끝나는지 검증한다.
+- GPS READY는 테스트에서만 주입한다. 실제 GPS 감시는 US3에서 연결하므로 현재 앱의 기본값은 SEARCHING이며 시작을 허용하지 않는다. 휴대폰 위치 선택 UI는 US2 범위다.
+- 실제 인터벌 선택 노출·최종 시작 조건 해석은 004 Phase 7, 실제 측정 시작은 ASSESSMENT RunPolicy 어댑터가 필요하다. 해당 스펙의 구현을 대신하지 않으며 실제 연동 검증은 Polish T061·T062에 남긴다.
+
 ## 4. 성과 지표
 
 - SC-002: 3절 15~18번에서 READY 전 Start 활성 0건. 추가로 READY가 아닌 상태에서는 `PreRunStartRequestFactory`·`StartRun`이 시작 요청을 만들지 않는 단위 테스트.

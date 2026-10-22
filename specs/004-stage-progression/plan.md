@@ -11,7 +11,7 @@
 핵심 설계는 세 가지다.
 
 1. **사다리는 머리 정보만 저장하고 단계 목표는 계산한다.** 첫 단계 번호·목표·페이스 범위와 `ruleVersion`을 고정한 `StageLadder`에서 n단계 목표를 함수로 만든다. 초안 증가분이 바뀌어도 기존 사다리는 자기 버전으로 재현한다(FR-026).
-2. **월요일 경계는 예약 작업 없이 늦게 평가한다.** 주 전환, 목표 변경 예약 적용, 주간 빈도 교체를 주입한 `Clock`으로 화면 진입·출발·판정 시점에 계산한다. 같은 입력이면 어느 기기에서 계산해도 결과가 같다.
+2. **월요일 경계는 예약 작업 없이 늦게 평가한다.** 주 전환과 주간 빈도 예약 적용을 주입한 `Clock`으로 화면 진입·출발·판정 시점에 계산한다. 같은 입력이면 어느 기기에서 계산해도 결과가 같다. 축·목표 값은 다음 조회·출발 준비에서 사다리에 반영하며, 월요일까지 미루지 않는다.
 3. **판정 반영은 runId 기준으로 한 번만 한다.** 009의 `report`와 006·007의 완료 결과가 Room에 들어오면 `JudgementApplier`가 판정·승급·완료 수를 한 로컬 트랜잭션으로 기록하고 001 outbox로 올린다.
 
 서버에는 사다리와 주간 달리기 안내의 복원·검증용 endpoint 4개만 더한다([contracts/stage-api.yaml](contracts/stage-api.yaml)). 판정과 스테이지 상태 자체는 001의 `runs:sync`(judgement 영역)와 `foundation:sync`를 그대로 쓴다.
@@ -88,7 +88,7 @@ android/
 │   ├── WeekCalendar.kt              # 월요일 경계, 소속 주(순수 함수)
 │   ├── WeeklyPlanner.kt             # 회차별 기본 종류·인터벌 배치
 │   ├── SelectionPolicy.kt           # 종류·단계 선택 범위, 선택 해석
-│   ├── CompletionRule.kt            # Tracking.completed 읽기, 없으면 006 FR-039·007 규칙으로 계산
+│   ├── CompletionRule.kt            # Tracking.completed 우선, 없으면 일반 축 계산·007 저장 요약 읽기
 │   ├── JudgementRule.kt             # 판정 상태·승급·인정
 │   ├── WeeklyProgressReader.kt      # 012가 읽는 주간 진행 port(구현은 core/data)
 │   ├── NextRunKindReader.kt         # 012가 읽는 다음 회차 기본 종류 port

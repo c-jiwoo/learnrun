@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import com.learnrun.core.designsystem.component.LearnRunToggle
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunShapes
 import com.learnrun.core.designsystem.theme.LearnRunSpacing
@@ -42,6 +43,7 @@ import com.learnrun.core.designsystem.theme.WhiteGlassStyle
 import com.learnrun.core.designsystem.theme.WhiteGlassTheme
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -111,7 +113,7 @@ private fun ReadySelectionContent(
     Column(Modifier.selectableGroup()) {
         KindOption(
             kind = RunSlotKind.MAINTENANCE,
-            selected = target?.kind == RunSlotKind.MAINTENANCE,
+            selected = target?.kind == RunSlotKind.MAINTENANCE || target?.kind == RunSlotKind.INTERVAL,
             enabled = resolve(plan, maintenance).getOrNull() != null,
             onClick = { onSelectionChange(maintenance) },
             modifier = Modifier.testTag("stage_selection_maintenance"),
@@ -128,7 +130,18 @@ private fun ReadySelectionContent(
             )
         }
     }
-    if (selection.kind == RunSlotKind.MAINTENANCE) {
+    if (selection.kind != RunSlotKind.CHALLENGE) {
+        val intervalSelected = selection.kind == RunSlotKind.INTERVAL
+        val toggledSelection = selection.copy(kind = if (intervalSelected) RunSlotKind.MAINTENANCE else RunSlotKind.INTERVAL)
+        val intervalLabel =
+            if (plan.intervalStyle == IntervalStyle.WALK_RUN) R.string.stage_kind_walk_run_interval else R.string.stage_kind_interval
+        LearnRunToggle(
+            label = stringResource(intervalLabel),
+            checked = intervalSelected,
+            onCheckedChange = { onSelectionChange(toggledSelection) },
+            enabled = resolve(plan, toggledSelection).getOrNull() != null,
+            modifier = Modifier.testTag("stage_selection_interval"),
+        )
         StagePicker(plan, selection, onSelectionChange)
     }
     if (target == null) {
@@ -182,10 +195,10 @@ private fun StagePicker(
     val resolve = ResolveRunSelection()
     val current = plan.currentStageNumber
     val choices =
-        remember(plan) {
+        remember(plan, selection.kind) {
             (plan.lowerStageTargets.keys + listOfNotNull(current)).sorted().mapNotNull { number ->
                 val stage = if (number == current) StageSelection.Current else StageSelection.Lower(number)
-                val choice = RunSelection(RunSlotKind.MAINTENANCE, stage)
+                val choice = RunSelection(selection.kind, stage)
                 resolve(plan, choice).getOrNull()?.let { number to choice }
             }
         }

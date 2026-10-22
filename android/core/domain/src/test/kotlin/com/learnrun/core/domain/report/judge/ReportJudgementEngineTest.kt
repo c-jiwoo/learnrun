@@ -9,6 +9,8 @@ import com.learnrun.core.domain.model.run.ImprovementKind
 import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.IntervalSummary
 import com.learnrun.core.domain.model.run.IntervalVariant
+import com.learnrun.core.domain.model.run.Recommendation
+import com.learnrun.core.domain.model.run.RecommendationKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.WeightSource
@@ -304,7 +306,7 @@ class ReportJudgementEngineTest {
     }
 
     @Test
-    fun `고칠 점은 기본 선택기가 report_fix_none 하나를 넣고 다른 선택기로 바꿀 수 있다`() {
+    fun `고칠 점은 해당 없으면 report_fix_none 하나를 넣고 다른 선택기로 바꿀 수 있다`() {
         val tracking = track(minutes(*DoubleArray(10) { IN }))
         val custom =
             ReportJudgementEngine(clock, improvementSelector = { input ->
@@ -319,13 +321,13 @@ class ReportJudgementEngineTest {
     }
 
     @Test
-    fun `결과에는 규칙 버전과 판정 시각을 남기고 추천은 스토리 3 전까지 비운다`() {
+    fun `결과에는 규칙 버전과 판정 시각과 첫 추천을 남긴다`() {
         val result = evaluate(RunKind.MAINTENANCE, track(minutes(*DoubleArray(10) { IN })))
 
         assertEquals("report-1.0.0", result.ruleVersion)
         assertEquals(clock.now(), result.finalizedAt)
         assertEquals(ReportStarts.RUN_ID, result.runId)
-        assertNull(result.recommendation)
+        assertEquals(Recommendation(RecommendationKind.MAINTENANCE, "NOT_CHALLENGE", null, null), result.recommendation)
     }
 
     @Test

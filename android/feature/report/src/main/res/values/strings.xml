@@ -59,16 +59,41 @@
     <string name="report_ai_waiting">한 줄 피드백을 기다리고 있어요.</string>
     <string name="report_xp">+%1$d XP</string>
 
-    <!-- 다음에 고칠 점·다음 달리기 추천(FR-017·FR-020). 문구 키는 report.fix.* -->
+    <!-- 다음에 고칠 점·다음 달리기 추천(FR-017·FR-020·FR-021). 문구(report.fix.*·report.recommend.*)는 checkCoachPhrases가 검사하는 core:domain ReportPhrases에 있다. -->
     <string name="report_improvement_title">다음에 고칠 점</string>
-    <string name="report_fix_none">지금처럼 달려요.</string>
     <string name="report_recommendation_title">다음 달리기 추천</string>
-    <string name="report_recommendation_maintenance">다음에도 기록 유지 달리기를 해요.</string>
-    <string name="report_recommendation_challenge">다음엔 기록 도전을 해 봐요.</string>
+    <string name="report_recommendation_acknowledge">알겠어요</string>
+
+    <!-- 체감 강도 토끼 표정 5단계(FR-014). 값 1~5 순서 -->
+    <string name="report_exertion_title">얼마나 힘들었나요?</string>
+    <string name="report_exertion_1">거뜬해요</string>
+    <string name="report_exertion_2">괜찮아요</string>
+    <string name="report_exertion_3">적당해요</string>
+    <string name="report_exertion_4">힘들어요</string>
+    <string name="report_exertion_5">한계예요</string>
+    <string name="report_exertion_save_failed">체감 강도를 저장하지 못했어요. 다시 골라 주세요.</string>
 
     <!-- 비교 대상 축하(FR-011). 대상 이름은 011 이정표의 targetName -->
     <string name="report_celebration_title">축하해요!</string>
     <string name="report_celebration_message">지금까지 모두 %1$s만큼 달렸어요.</string>
+
+    <!-- 오늘의 한 장·기록 카드(FR-029~FR-032). 카드에는 위치·경로·이름을 넣지 않는다. -->
+    <string name="report_card_title">오늘의 한 장</string>
+    <string name="report_card_auto_title">자동 기록 카드</string>
+    <!-- 누르면 사진 선택기가 열린다. 탭 수는 오늘의 한 장 → 사진 선택 → 공유 3번(SC-008) -->
+    <string name="report_card_pick">오늘의 한 장</string>
+    <string name="report_card_auto_notice">사진을 고르지 않으면 이 카드가 앨범에 들어가요.</string>
+    <string name="report_card_stage">%1$d단계</string>
+    <string name="report_card_elapsed">달린 시간</string>
+    <string name="report_card_ratio">목표 페이스로 달린 시간 %1$d%%</string>
+    <string name="report_card_comparison_on">비교 문구 넣기</string>
+    <string name="report_card_comparison_off">비교 문구 빼기</string>
+    <string name="report_card_share">공유</string>
+    <string name="report_card_share_chooser">기록 카드 공유</string>
+    <string name="report_card_back">결과로 돌아가기</string>
+    <string name="report_card_picker_unavailable">사진을 고를 수 없어서 자동 카드만 만들어요.</string>
+    <string name="report_card_photo_failed">사진을 불러오지 못해서 자동 카드만 만들어요.</string>
+    <string name="report_card_share_failed">카드를 공유하지 못했어요. 다시 눌러 주세요.</string>
 
     <string name="report_details">자세히 보기</string>
 </resources>

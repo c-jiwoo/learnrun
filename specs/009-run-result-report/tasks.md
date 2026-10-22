@@ -128,14 +128,14 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 2
 
-- [ ] T048 [P] [US2] Compose UI 테스트 작성: "힘들어요" → 4 저장·강조, 다른 표정으로 변경, 고르지 않고 닫기 → null, 무효 측정은 블록 없음 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/PerceivedExertionTest.kt`)
-- [ ] T049 [P] [US2] 체감 강도 저장 use case 테스트 작성: `supplementReport`로 `perceivedExertion`만 바꾸고 확정 값(비율·통과·실측 기록·칼로리)은 그대로, 011 상세 진입에서도 같은 use case 사용 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCaseTest.kt`)
+- [x] T048 [P] [US2] Compose UI 테스트 작성: "힘들어요" → 4 저장·강조, 다른 표정으로 변경, 고르지 않고 닫기 → null, 무효 측정은 블록 없음 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/PerceivedExertionTest.kt`)
+- [x] T049 [P] [US2] 체감 강도 저장 use case 테스트 작성: `supplementReport`로 `perceivedExertion`만 바꾸고 확정 값(비율·통과·실측 기록·칼로리)은 그대로, 011 상세 진입에서도 같은 use case 사용 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCaseTest.kt`)
 
 ### Implementation for User Story 2
 
-- [ ] T050 [P] [US2] 체감 강도 저장 use case 구현. 011이 쓰도록 공개 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCase.kt`)
-- [ ] T051 [P] [US2] 토끼 표정 5단계(거뜬해요·괜찮아요·적당해요·힘들어요·한계예요) 선택 컴포넌트 구현 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/PerceivedExertionPicker.kt`)
-- [ ] T052 [US2] `ResultScreen`·`ResultViewModel`에 체감 강도 블록 연결, 선택할 때마다 저장 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
+- [x] T050 [P] [US2] 체감 강도 저장 use case 구현. 011이 쓰도록 공개 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCase.kt`)
+- [x] T051 [P] [US2] 토끼 표정 5단계(거뜬해요·괜찮아요·적당해요·힘들어요·한계예요) 선택 컴포넌트 구현 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/PerceivedExertionPicker.kt`)
+- [x] T052 [US2] `ResultScreen`·`ResultViewModel`에 체감 강도 블록 연결, 선택할 때마다 저장 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
 
 **Checkpoint**: 체감 강도가 기록에 남고 008(민감 기준)·011이 읽을 수 있다. 추천 재계산(US2-4)은 다음 phase에서 연결한다.
 
@@ -149,17 +149,17 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 3
 
-- [ ] T053 [P] [US3] 고칠 점 선택 테스트 작성: 008 `ImprovementHint` → 변동계수 ≥ 0.08 → 범위 밖 시간 10% 이상이면 빠름·느림 중 긴 쪽 → 해당 없으면 `report.fix.none` 기본 문구, 모든 표본에서 정확히 1개(SC-003) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelectorTest.kt`)
-- [ ] T054 [P] [US3] 추천 정책 테스트 작성: `CHALLENGE`·비율 ≥ 0.95·억제 없음일 때만 `CHALLENGE`, 억제 사유 `FATIGUE_SIGNAL`·`RPE_HIGH`·`CHECKIN_FATIGUE_HIGH`·`BELOW_THRESHOLD`·`NOT_CHALLENGE`, 측정 `NONE`, 억제 조건 하나라도 있으면 `CHALLENGE` 0건(SC-004) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicyTest.kt`)
-- [ ] T055 [P] [US3] Compose UI 테스트 작성: 고칠 점 하나, 추천 문구와 "알겠어요" 버튼 하나, 체감 4~5 선택 시 추천이 `MAINTENANCE`로 바뀜, 닫을 때 `recommendationClosedAt` 확정, 004 예약 생성 0건 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/RecommendationTest.kt`)
+- [x] T053 [P] [US3] 고칠 점 선택 테스트 작성: 008 `ImprovementHint` → 변동계수 ≥ 0.08 → 범위 밖 시간 10% 이상이면 빠름·느림 중 긴 쪽 → 해당 없으면 `report.fix.none` 기본 문구, 모든 표본에서 정확히 1개(SC-003) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelectorTest.kt`)
+- [x] T054 [P] [US3] 추천 정책 테스트 작성: `CHALLENGE`·비율 ≥ 0.95·억제 없음일 때만 `CHALLENGE`, 억제 사유 `FATIGUE_SIGNAL`·`RPE_HIGH`·`CHECKIN_FATIGUE_HIGH`·`BELOW_THRESHOLD`·`NOT_CHALLENGE`, 측정 `NONE`, 억제 조건 하나라도 있으면 `CHALLENGE` 0건(SC-004) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicyTest.kt`)
+- [x] T055 [P] [US3] Compose UI 테스트 작성: 고칠 점 하나, 추천 문구와 "알겠어요" 버튼 하나, 체감 4~5 선택 시 추천이 `MAINTENANCE`로 바뀜, 닫을 때 `recommendationClosedAt` 확정, 004 예약 생성 0건 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/RecommendationTest.kt`)
 
 ### Implementation for User Story 3
 
-- [ ] T056 [P] [US3] `report.fix.variation`·`report.fix.fast`·`report.fix.slow`·`report.fix.none`과 추천 문구를 코치 규칙 원본에 추가 (`shared/coach/coach-rules.json`)
-- [ ] T057 [P] [US3] 고칠 점 선택기 구현하고 `ReportJudgementEngine`의 기본 선택기를 대체 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelector.kt`)
-- [ ] T058 [P] [US3] 추천 정책 구현. 008 신호는 저장된 `fatigueSignals`(또는 `FatigueSignalSource.observe`의 `hasFatigueOrOverload`)로 판단 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicy.kt`)
-- [ ] T059 [US3] `ResultViewModel`에 고칠 점·추천 블록 연결: 체감 강도를 고를 때 추천 재계산, "알겠어요" → `userChoice=ACKNOWLEDGED`·`chosenAt`, 화면 이탈 때 `recommendationClosedAt` 확정 후 재계산 중단, 004에 아무것도 넘기지 않음 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
-- [ ] T060 [US3] 010이 읽는 `ReportForFeedback` 매퍼 구현(`inRangeTimeRatio`, `passed`, `improvement.kind`·`phraseKey`·`numbers`, `recommendation.kind`·`reason`) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ReportForFeedback.kt`)
+- [x] T056 [P] [US3] `report.fix.variation`·`report.fix.fast`·`report.fix.slow`·`report.fix.none`과 추천 문구를 코치 규칙 원본에 추가 (`shared/coach/coach-rules.json`)
+- [x] T057 [P] [US3] 고칠 점 선택기 구현하고 `ReportJudgementEngine`의 기본 선택기를 대체 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelector.kt`)
+- [x] T058 [P] [US3] 추천 정책 구현. 008 신호는 저장된 `fatigueSignals`(또는 `FatigueSignalSource.observe`의 `hasFatigueOrOverload`)로 판단 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicy.kt`)
+- [x] T059 [US3] `ResultViewModel`에 고칠 점·추천 블록 연결: 체감 강도를 고를 때 추천 재계산, "알겠어요" → `userChoice=ACKNOWLEDGED`·`chosenAt`, 화면 이탈 때 `recommendationClosedAt` 확정 후 재계산 중단, 004에 아무것도 넘기지 않음 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
+- [x] T060 [US3] 010이 읽는 `ReportForFeedback` 매퍼 구현(`inRangeTimeRatio`, `passed`, `improvement.kind`·`phraseKey`·`numbers`, `recommendation.kind`·`reason`) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ReportForFeedback.kt`)
 
 **Checkpoint**: P1 범위(스토리 1~3) 완성. 결과 화면에서 판정·요약·고칠 점·추천·체감 강도가 모두 동작한다.
 
@@ -198,17 +198,17 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 5
 
-- [ ] T068 [P] [US5] 카드 내용 테스트 작성: 스테이지·달린 시간·"목표 페이스로 달린 시간 N%"(내림, 비율 null이면 줄 생략)·선택한 비교 문구만, 좌표·경로·닉네임 없음(SC-008) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/card/CardContentBuilderTest.kt`)
-- [ ] T069 [P] [US5] Compose UI·계측 테스트 작성: "오늘의 한 장" → 사진 선택 → 공유 3번 탭 이내, 비교 문구 켜기, 결과 PNG에 EXIF·좌표 문자열 없음, 선택기 취소 → 자동 카드만, 사진 없이 닫기 → `AUTO` 저장 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/RecordCardTest.kt`)
+- [x] T068 [P] [US5] 카드 내용 테스트 작성: 스테이지·달린 시간·"목표 페이스로 달린 시간 N%"(내림, 비율 null이면 줄 생략)·선택한 비교 문구만, 좌표·경로·닉네임 없음(SC-008) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/card/CardContentBuilderTest.kt`)
+- [x] T069 [P] [US5] Compose UI·계측 테스트 작성: "오늘의 한 장" → 사진 선택 → 공유 3번 탭 이내, 비교 문구 켜기, 결과 PNG에 EXIF·좌표 문자열 없음, 선택기 취소 → 자동 카드만, 사진 없이 닫기 → `AUTO` 저장 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/RecordCardTest.kt`)
 
 ### Implementation for User Story 5
 
-- [ ] T070 [P] [US5] `record_cards` Room entity·DAO와 `RecordCardRepository` 작성, 기록당 `AUTO`·`PHOTO` 각 1개(새로 만들면 교체), 001 Room DB 등록과 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/RecordCardEntity.kt`)
-- [ ] T071 [P] [US5] 카드 내용 builder 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/card/CardContentBuilder.kt`)
-- [ ] T072 [US5] 카드 렌더러 구현: 미리보기 composable을 `rememberGraphicsLayer()`로 기록해 1080×1350 PNG 저장(사진은 Bitmap으로 다시 그려 EXIF 제거), 자동 카드는 디자인 시스템 배경 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/CardRenderer.kt`)
-- [ ] T073 [US5] 카드 화면 구현: `PickVisualMedia(ImageOnly)` 사진 선택·취소 처리, 011 `DistanceMilestoneRepository.phrasesFor` 비교 문구 켜기·끄기, 미리보기 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/RecordCardScreen.kt`)
-- [ ] T074 [US5] 공유 실행 구현: `FileProvider` URI로 `ACTION_SEND` + `Intent.createChooser`, `sharedAt` 갱신, manifest에 `FileProvider` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/ShareLauncher.kt`)
-- [ ] T075 [US5] 결과 화면 이탈 때 사진 카드가 없으면 `AUTO` 카드를 만들어 저장하도록 `ResultViewModel`에 연결 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
+- [x] T070 [P] [US5] `record_cards` Room entity·DAO와 `RecordCardRepository` 작성, 기록당 `AUTO`·`PHOTO` 각 1개(새로 만들면 교체), 001 Room DB 등록과 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/RecordCardEntity.kt`)
+- [x] T071 [P] [US5] 카드 내용 builder 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/card/CardContentBuilder.kt`)
+- [x] T072 [US5] 카드 렌더러 구현: 미리보기 composable을 `rememberGraphicsLayer()`로 기록해 1080×1350 PNG 저장(사진은 Bitmap으로 다시 그려 EXIF 제거), 자동 카드는 디자인 시스템 배경 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/CardRenderer.kt`)
+- [x] T073 [US5] 카드 화면 구현: `PickVisualMedia(ImageOnly)` 사진 선택·취소 처리, 011 `DistanceMilestoneRepository.phrasesFor` 비교 문구 켜기·끄기, 미리보기 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/RecordCardScreen.kt`)
+- [x] T074 [US5] 공유 실행 구현: `FileProvider` URI로 `ACTION_SEND` + `Intent.createChooser`, `sharedAt` 갱신, manifest에 `FileProvider` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/ShareLauncher.kt`)
+- [x] T075 [US5] 결과 화면 이탈 때 사진 카드가 없으면 `AUTO` 카드를 만들어 저장하도록 `ResultViewModel`에 연결 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
 
 **Checkpoint**: 모든 User Story가 각자 동작한다.
 

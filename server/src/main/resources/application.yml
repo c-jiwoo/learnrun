@@ -31,8 +31,36 @@ spring:
 
 # 비밀값은 환경 변수로만 받는다. 값은 프로필별 파일에서 바인딩한다.
 learnrun:
+  # 010 AI 한 줄 피드백(specs/010-ai-feedback research R7·R8·R10·R12·R14). 시간·횟수는 모두 초안 값이다.
   feedback:
+    # fake | gms. gms는 아래 gms 값이 모두 채워졌을 때만 켜지고, 아니면 기동 경고 뒤 fake를 쓴다.
     provider: fake
+    # 서버 생성 지연 8초 이내 여부(보조 지표 displayOnResult). 결과 화면 표시 한도는 앱이 결과 화면 진입부터 센다.
+    display-deadline: 8s
+    # 외부 호출 시도 수. 재시도 1회.
+    max-attempts: 2
+    worker:
+      lease: 60s
+      poll-interval: 1s
+      concurrency: 2
+    retention:
+      # 입력 요약·응답 원문 보관 기간. 동의를 철회하면 이 기간과 관계없이 다음 실행 때 지운다(철회 후 24시간 안).
+      period: 90d
+      # 매시 실행.
+      cron: "0 0 * * * *"
+    fake:
+      # 수동 검증용 응답 script(YAML 목록) 경로. 비우면 기본 OK 응답.
+      script: ""
+      # 받은 prompt(입력 요약 포함)를 메모리에 남길지. 테스트에서만 켠다.
+      record-prompts: false
+    # 모델·endpoint·인증·rate limit·보관 정책은 확인 필요(research R10). credential은 환경 변수로만 받는다.
+    gms:
+      base-url: ${LEARNRUN_FEEDBACK_GMS_BASE_URL:}
+      model: ${LEARNRUN_FEEDBACK_GMS_MODEL:}
+      api-key: ${LEARNRUN_FEEDBACK_GMS_API_KEY:}
+      timeout: 20s
+      concurrency: 2
+      requests-per-second: 1
   weather:
     kma:
       base-url: ${LEARNRUN_WEATHER_KMA_BASE_URL:https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0}

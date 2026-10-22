@@ -34,4 +34,6 @@ enum class SampleScenario(
     STAGE_MAX_DURATION("120분 수치 상한 도달, 도전 목표 없음"),
     STAGE_MAX_LADDER("사다리의 30번째 단계 도달, 도전 목표 없음"),
     STAGE_LOWER_SELECTION("현재 6단계에서 5단계 유지 완료 → 현재 6단계 유지·다음 선택은 현재 단계"),
+    STAGE_INTERVAL_SELECTED("주 3회 첫 기록 유지를 인터벌로 선택해 완료 → 1/3·현재 5단계 유지, 다음 선택은 매번 새로 설정"),
+    STAGE_GOAL_CHANGE_IMMEDIATE("시간 축 6단계에서 거리 목표 변경 → 다음 조회에 7단계 3.1km, 이번 주 완료 수와 기존 기록 유지"),
 }
