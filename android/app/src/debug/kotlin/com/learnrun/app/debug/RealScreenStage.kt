@@ -1,0 +1,254 @@
+package com.learnrun.app.debug
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.learnrun.app.R
+import com.learnrun.app.navigation.TopLevelDestination
+import com.learnrun.core.domain.assessment.model.InvalidAdvice
+import com.learnrun.core.domain.assessment.model.InvalidReason
+import com.learnrun.core.domain.assessment.model.InvalidTip
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.ResolvedRunTarget
+import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.core.domain.stage.model.TodayRunPlan
+import com.learnrun.core.fixtures.assessment.AssessmentFixtures
+import com.learnrun.core.fixtures.assessment.RecommendSample
+import com.learnrun.feature.assessment.recommend.LadderRecommendScreen
+import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
+import com.learnrun.feature.assessment.reselect.ReselectionNotice
+import com.learnrun.feature.assessment.result.AssessmentResultScreen
+import com.learnrun.feature.assessment.result.AssessmentResultUiState
+import com.learnrun.feature.stage.home.StageHomeScreen
+import com.learnrun.prototype.PrototypeGroup
+import com.learnrun.prototype.PrototypeScreen
+import java.time.LocalDate
+import java.util.UUID
+
+// 003 측정과 004 홈.
+
+internal fun assessmentGroup() =
+    PrototypeGroup(
+        title = R.string.debug_screens_group_assessment,
+        screens =
+            listOf(
+                PrototypeScreen(
+                    title = R.string.debug_screens_assessment_result,
+                    figmaNodes = listOf("214:2"),
+                    states =
+                        listOf(
+                            result("체감 고르기 전", AssessmentFixtures.RECOMMEND_DURATION_20MIN_EX3, exertion = null),
+                            result("체감 3 고름", AssessmentFixtures.RECOMMEND_DURATION_20MIN_EX3, exertion = 3),
+                            result("짧게 달림 · 300m", AssessmentFixtures.RECOMMEND_DISTANCE_300M_EX5, exertion = null),
+                        ),
+                ),
+                PrototypeScreen(
+                    title = R.string.debug_screens_ladder_recommend,
+                    figmaNodes = listOf("215:2", "216:2"),
+                    states =
+                        listOf(
+                            recommend("첫 측정 · 시간 16분", AssessmentFixtures.RECOMMEND_DURATION_20MIN_EX3, reassessment = false),
+                            recommend("재측정 · 기록 줄이기", AssessmentFixtures.RECOMMEND_RECORD_3KM_EX2, reassessment = true),
+                            recommend("거리 100m · 한 칸 쉽게", AssessmentFixtures.RECOMMEND_DISTANCE_300M_EX5, reassessment = false),
+                        ),
+                ),
+                PrototypeScreen(
+                    title = R.string.debug_screens_assessment_invalid,
+                    figmaNodes = listOf("217:2"),
+                    states =
+                        listOf(
+                            invalid("달린 시간 부족", InvalidReason.SHORT_MOVING_TIME, InvalidTip.RUN_LONGER),
+                            invalid("거리 부족", InvalidReason.SHORT_DISTANCE, InvalidTip.RUN_FARTHER),
+                            invalid("GPS 약함", InvalidReason.POOR_GPS, InvalidTip.OPEN_SKY),
+                            invalid("위치 권한 꺼짐", InvalidReason.PERMISSION_REVOKED, InvalidTip.ENABLE_PERMISSION),
+                            invalid("3회 연속 · 강조", InvalidReason.SHORT_DISTANCE, InvalidTip.WALKING_IS_NOT_STOP, streak = 3),
+                            invalid("첫 측정 아님", InvalidReason.POOR_GPS, InvalidTip.OPEN_SKY, firstMeasurement = false),
+                        ),
+                ),
+                PrototypeScreen(
+                    title = R.string.debug_screens_reselection,
+                    figmaNodes = emptyList(),
+                    states =
+                        listOf(
+                            reselection("홈 · 재선택 안내", failed = false),
+                            reselection("새 제안 실패", failed = true),
+                        ),
+                ),
+            ),
+    )
+
+private fun result(
+    name: String,
+    sample: RecommendSample,
+    exertion: Int?,
+) = screenState(name) { modifier ->
+    var state by remember {
+        mutableStateOf(
+            AssessmentResultUiState.Valid(
+                sustainedMs = sample.sustainedMs,
+                distanceMeters = sample.distanceMeters,
+                comfortablePaceSecPerKm = sample.paceSecPerKm,
+                selectedExertion = exertion,
+                saving = false,
+            ),
+        )
+    }
+    AssessmentResultScreen(
+        state = state,
+        onExertionSelected = { state = state.copy(selectedExertion = it) },
+        onNext = {},
+        onRetry = {},
+        modifier = modifier,
+    )
+}
+
+private fun recommend(
+    name: String,
+    sample: RecommendSample,
+    reassessment: Boolean,
+) = screenState(name) { modifier ->
+    LadderRecommendScreen(
+        state =
+            LadderRecommendUiState.Ready(
+                firstGoal = sample.expected.firstGoal,
+                easierGoal = sample.expected.easierGoal,
+                reason = sample.expected.reason,
+                pace = sample.expected.pace,
+                reassessment = reassessment,
+                applyAxis = sample.axis,
+                applyGoal = sample.goal,
+                choosing = false,
+            ),
+        onChoose = {},
+        modifier = modifier,
+    )
+}
+
+private fun invalid(
+    name: String,
+    reason: InvalidReason,
+    tip: InvalidTip,
+    streak: Int = 1,
+    firstMeasurement: Boolean = true,
+) = screenState(name) { modifier ->
+    AssessmentResultScreen(
+        state =
+            AssessmentResultUiState.Invalid(
+                reason = reason,
+                advice = InvalidAdvice(streak = streak, dominantReason = reason, emphasis = streak >= 3, tip = tip),
+                firstMeasurement = firstMeasurement,
+            ),
+        onExertionSelected = {},
+        onNext = {},
+        onRetry = {},
+        modifier = modifier,
+    )
+}
+
+/** 재측정 교체 예약이 취소돼 홈에 재선택 안내를 꽂은 모습. 앱처럼 004 홈의 reselectionContent에 넣는다. */
+private fun reselection(
+    name: String,
+    failed: Boolean,
+) = screenState(name, tab = TopLevelDestination.STAGE) { modifier ->
+    StageHomeScreen(
+        plan = homePlan(stage = 5, completedRuns = 1).copy(reselectionRequired = true),
+        lockedContent = {},
+        onStartRun = {},
+        modifier = modifier,
+        reselectionContent = { ReselectionNotice(onReselect = {}, failed = failed) },
+    )
+}
+
+internal fun homeGroup() =
+    PrototypeGroup(
+        title = R.string.debug_screens_group_home,
+        screens =
+            listOf(
+                PrototypeScreen(
+                    title = R.string.debug_screens_stage_home,
+                    figmaNodes = listOf("190:2", "192:2", "195:2", "197:2"),
+                    states =
+                        listOf(
+                            home("1단계 첫 화면 (192:2)", homePlan(stage = 1, completedRuns = 0)),
+                            home("5단계 · 기록 유지", homePlan(stage = 5, completedRuns = 1)),
+                            home("7단계 숲 · 기록 도전 추천 (195:2)", homePlan(stage = 7, completedRuns = 2)),
+                            home("30단계 우주 · 최고 단계 (197:2)", homePlan(stage = 30, completedRuns = 1, maxStage = true)),
+                            home(
+                                "판정 중",
+                                homePlan(stage = 5, completedRuns = 2).copy(judgementPendingRunIds = listOf(previewId(PENDING_RUN))),
+                            ),
+                            home("낮은 단계 제안", homePlan(stage = 8, completedRuns = 1).copy(lowerStageSuggestion = true)),
+                        ),
+                ),
+            ),
+    )
+
+private fun home(
+    name: String,
+    plan: TodayRunPlan,
+) = screenState(name, tab = TopLevelDestination.STAGE) { modifier ->
+    StageHomeScreen(plan = plan, lockedContent = {}, onStartRun = {}, modifier = modifier)
+}
+
+private const val LADDER = 1
+private const val PENDING_RUN = 2
+
+private fun previewId(n: Int) = Id(UUID.fromString("00400000-0000-4000-8000-%012d".format(n)))
+
+/**
+ * 시간 축 홈 계획. 단계 n의 유지 목표는 10 + 2n분이다. 이번 주 2회를 마쳤고 최고 단계가 아니면 기록 도전을 추천한다.
+ * 004 StageHomeScreen 미리보기와 같은 규칙이다.
+ */
+private fun homePlan(
+    stage: Int,
+    completedRuns: Int,
+    maxStage: Boolean = false,
+): TodayRunPlan {
+    val kind = if (completedRuns == 2 && !maxStage) RunSlotKind.CHALLENGE else RunSlotKind.MAINTENANCE
+    val pace = PaceRange(fastSecPerKm = 405.0, slowSecPerKm = 435.0)
+    val goal = { minutes: Long -> Goal(axis = Axis.DURATION, durationMs = minutes * 60_000) }
+    val target = { number: Int ->
+        ResolvedRunTarget(
+            kind = RunSlotKind.MAINTENANCE,
+            axis = Axis.DURATION,
+            targetDistanceMeters = null,
+            ladderId = previewId(LADDER),
+            currentStageNumber = stage,
+            selectedStageNumber = number,
+            challengeStageNumber = null,
+            challengeGoal = null,
+            goal = goal(10L + 2 * number),
+            paceRange = pace,
+            intervalStyle = null,
+        )
+    }
+    return TodayRunPlan(
+        version = 1L,
+        readiness = StageReadiness.READY,
+        axis = Axis.DURATION,
+        currentStageNumber = stage,
+        ladderId = previewId(LADDER),
+        weekStart = LocalDate.of(2026, 10, 19),
+        weeklyFrequency = 3,
+        completedRuns = completedRuns,
+        nextSlotIndex = completedRuns + 1,
+        defaultKind = kind,
+        defaultSelection = RunSelection(kind = kind),
+        selectableStages = 1..stage,
+        maintenance = target(stage),
+        lowerStageTargets = (1 until stage).associateWith(target),
+        challenge =
+            if (maxStage) {
+                ChallengeAvailability.MaxStageReached
+            } else {
+                ChallengeAvailability.Available(targetStage = stage + 1, goal = goal(12L + 2 * stage), paceRange = pace)
+            },
+    )
+}

@@ -2,4 +2,43 @@
 <resources>
     <string name="sample_injector_label">LearnRun 샘플 주입</string>
     <string name="sample_run_label">LearnRun 샘플 달리기</string>
+    <string name="prototype_gallery_label">LearnRun 화면 프로토타입</string>
+
+    <!-- 화면 프로토타입 갤러리의 실제 화면 묶음(RealScreenCatalog) -->
+    <string name="debug_screens_group_first_run">001·002 첫 실행</string>
+    <string name="debug_screens_group_assessment">003 측정</string>
+    <string name="debug_screens_group_home">004 홈</string>
+    <string name="debug_screens_group_run">006·007 달리기</string>
+    <string name="debug_screens_group_settings">설정</string>
+
+    <string name="debug_screens_login">로그인</string>
+    <string name="debug_screens_nickname">닉네임</string>
+    <string name="debug_screens_birth_date">생년월일</string>
+    <string name="debug_screens_signup_consent">가입 동의</string>
+    <string name="debug_screens_reconsent">재동의</string>
+    <string name="debug_screens_permission">권한 설명</string>
+    <string name="debug_screens_battery">배터리 안내</string>
+    <string name="debug_screens_experience">러닝 경험</string>
+    <string name="debug_screens_run_answer">맞춤 질문</string>
+    <string name="debug_screens_goal">목표</string>
+    <string name="debug_screens_frequency">주간 빈도</string>
+
+    <string name="debug_screens_assessment_result">측정 결과</string>
+    <string name="debug_screens_ladder_recommend">시작 단계 추천</string>
+    <string name="debug_screens_assessment_invalid">측정 무효</string>
+    <string name="debug_screens_reselection">재선택 안내</string>
+
+    <string name="debug_screens_stage_home">스테이지 홈</string>
+
+    <string name="debug_screens_run">달리는 중</string>
+    <string name="debug_screens_interval_run">인터벌</string>
+
+    <string name="debug_screens_settings_main">설정 메인</string>
+    <string name="debug_screens_nickname_change">닉네임 변경</string>
+    <string name="debug_screens_logout">로그아웃</string>
+    <string name="debug_screens_account_deletion">계정 삭제</string>
+    <string name="debug_screens_consent_settings">동의 관리</string>
+    <string name="debug_screens_permission_settings">권한 상태</string>
+    <string name="debug_screens_goal_settings">목표·주간 빈도</string>
+    <string name="debug_screens_voice_guidance">음성 안내</string>
 </resources>
