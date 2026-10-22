@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -166,15 +167,16 @@ class RunScreenTest {
 
     @Test
     fun `메트로놈을 켜고 끄고, 008 요청을 제안으로만 받았으면 켜기 제안을 보여 준다`() {
+        // 메트로놈은 아래 조작 독의 켜고 끄는 키다. 목표 박자는 키 설명으로 읽어 준다.
         show(RunUiState(running))
-        compose.onNodeWithText("목표 170 SPM").assertIsDisplayed()
-        compose.onNodeWithText("켜기").performClick()
+        compose.onNodeWithContentDescription("메트로놈 켜기, 목표 170 SPM").assertIsDisplayed()
+        compose.onNodeWithTag(RunScreenTags.METRONOME).performClick()
 
         show(RunUiState(running, metronomeSuggested = true))
         compose.onNodeWithTag(RunScreenTags.METRONOME_SUGGESTION).assertIsDisplayed()
 
         show(RunUiState(running.copy(metronome = MetronomeView(true, 170))))
-        compose.onNodeWithText("끄기").performClick()
+        compose.onNodeWithContentDescription("메트로놈 끄기, 목표 170 SPM").performClick()
 
         assertEquals(listOf(true, false), metronome)
     }

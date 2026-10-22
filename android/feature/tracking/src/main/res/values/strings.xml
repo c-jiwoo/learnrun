@@ -27,6 +27,16 @@
     <string name="run_pause">일시정지</string>
     <string name="run_resume">다시 달리기</string>
     <string name="run_finish_hold">길게 눌러 종료</string>
+    <string name="run_auto_paused">자동 일시정지</string>
+    <string name="run_distance">거리</string>
+    <string name="run_pace_target">목표</string>
+    <string name="run_pace_range">%1$s~%2$s</string>
+    <!-- 위쪽 지도. 말풍선은 지금 위치 위에 뜬다. -->
+    <string name="run_map_description">지도. 지금까지 %1$s km 달렸어요.</string>
+    <string name="run_map_now">지금 %1$s</string>
+    <string name="run_map_paused">여기서 멈췄어요</string>
+    <string name="run_map_auto_paused">자동으로 멈췄어요</string>
+    <string name="run_map_goal">목표 달성</string>
     <string name="run_recovery_title">이어서 달릴까요?</string>
     <string name="run_recovery_message">앱이 꺼진 동안은 기록하지 않았어요. %1$s km에서 이어 가요.</string>
     <string name="run_recovery_resume">이어 달리기</string>
@@ -47,5 +57,7 @@
     <string name="metronome_target">목표 %1$d SPM</string>
     <string name="metronome_turn_on">켜기</string>
     <string name="metronome_turn_off">끄기</string>
+    <string name="metronome_turn_on_description">메트로놈 켜기, 목표 %1$d SPM</string>
+    <string name="metronome_turn_off_description">메트로놈 끄기, 목표 %1$d SPM</string>
     <string name="metronome_suggestion">발걸음이 느려졌어요. 메트로놈을 켜 볼까요?</string>
 </resources>
