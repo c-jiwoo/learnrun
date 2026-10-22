@@ -108,7 +108,7 @@ components:
       type: object
       additionalProperties: false
       required: [runId, status, sentences, displayOnResult, requestedAt, generatedAt, revision, updatedAt]
-      description: GENERATED가 아니면 sentences=[]이고 displayOnResult=false다.
+      description: GENERATED가 아니면 sentences=[]이고 displayOnResult=false다. displayOnResult는 서버 생성 지연 8초 이내 여부(보조 지표)이며, 결과 화면 표시는 앱이 결과 화면 진입 시각부터 8초로 판단한다.
       properties:
         runId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
         status: {$ref: '#/components/schemas/FeedbackStatus'}
@@ -209,7 +209,7 @@ components:
       description: >-
         provider로 보내는 입력 요약. contracts/feedback-provider.md와 같다. 위치·경로·이름·닉네임·연락처·
         계정 식별자·날짜 필드는 없다. 시각은 달리기 시작 기준 offset 초다.
-      required: [runKind, stageNumber, stageRunOrdinal, axis, goalDurationMs, goalDistanceMeters, goalTargetTimeMs, targetPaceFastSecPerKm, targetPaceSlowSecPerKm, gapSplitPacesSecPerKm, cadenceAvgSpm, cadenceEarlySpm, cadenceLateSpm, distanceMeters, movingMs, inRangeTimeRatio, passed, perceivedExertion, checkIn, fatigueSignals, heartRateDriftPercent, overloadMs, improvementKind, improvementEvidence, recommendationKind, experience]
+      required: [runKind, stageNumber, stageRunOrdinal, axis, goalDurationMs, goalDistanceMeters, goalTargetTimeMs, targetPaceFastSecPerKm, targetPaceSlowSecPerKm, gapSplitPacesSecPerKm, cadenceAvgSpm, cadenceEarlySpm, cadenceLateSpm, distanceMeters, movingMs, inRangeTimeRatio, passed, perceivedExertion, checkIn, fatigueSignals, heartRateDriftPercent, overloadMs, intervalFastAverageRatio, intervalPassed, intervalFinishedSegments, intervalPlannedSegments, intervalCompleted, improvementKind, improvementEvidence, recommendationKind, experience]
       properties:
         runKind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE, INTERVAL]}
         stageNumber: {type: [integer, 'null'], minimum: 1}
@@ -249,6 +249,11 @@ components:
               causes: {type: array, items: {type: string, description: 008 원인 코드}}
         heartRateDriftPercent: {type: [number, 'null']}
         overloadMs: {type: [integer, 'null'], minimum: 0}
+        intervalFastAverageRatio: {type: [number, 'null'], minimum: 0, maximum: 1, description: 인터벌 run만. 001 계약 1.1.0 Tracking.intervalSummary.fastAverageRatio(007이 씀)}
+        intervalPassed: {type: [boolean, 'null'], description: 인터벌 run만. intervalSummary.passed}
+        intervalFinishedSegments: {type: [integer, 'null'], minimum: 0, description: 인터벌 run만. intervalSummary.finishedWorkSegments}
+        intervalPlannedSegments: {type: [integer, 'null'], minimum: 0, description: 인터벌 run만. intervalSummary.plannedWorkSegments}
+        intervalCompleted: {type: [boolean, 'null'], description: 인터벌 run만. intervalSummary.completed}
         improvementKind: {type: [string, 'null'], enum: [FATIGUE, VARIATION, FAST, SLOW, NONE, null], description: 001 계약 1.1.0 Report.improvement의 종류(009가 씀). null이면 improvementEvidence는 빈 객체다. 철자는 009 plan과 맞춘다.}
         improvementEvidence: {type: object, additionalProperties: {type: number}}
         recommendationKind: {type: [string, 'null'], enum: [MAINTENANCE, CHALLENGE, NONE, null]}

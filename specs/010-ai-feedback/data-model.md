@@ -4,19 +4,19 @@
 
 ## 상태 enum — FeedbackStatus
 
-| 값 | spec 상태 | 뜻 | 결과 화면 AI 자리 |
+| 값 | spec 상태 | 뜻 | 결과 화면 AI 자리(진입 8초 안 / 8초 뒤) |
 | --- | --- | --- | --- |
-| `PENDING` | (대기) | 요청 행이 생겼고 아직 보내지 않음. 측정 결과를 기다리는 경우 포함 | 비움 |
-| `REQUESTING` | (요청 중) | 외부 호출 중이거나 재시도 대기 | 비움 |
-| `GENERATED` | 생성됨 | 검사를 통과한 문장 1~2개 | `displayOnResult=true`면 문장 |
-| `FAILED` | 실패 | 재시도 후에도 오류 | 비움 |
-| `TIMED_OUT` | 시간 초과 | 두 시도 모두 hard timeout | 비움 |
-| `REJECTED` | 검사 탈락 | 출력 검사 실패, 문장 폐기 | 비움 |
+| `PENDING` | (대기) | 요청 행이 생겼고 아직 보내지 않음. 측정 결과를 기다리는 경우 포함 | 로딩 표시 / 접음 |
+| `REQUESTING` | (요청 중) | 외부 호출 중이거나 재시도 대기 | 로딩 표시 / 접음 |
+| `GENERATED` | 생성됨 | 검사를 통과한 문장 1~2개 | 문장 / `shownOnResultAt` 있으면 문장, 없으면 접음 |
+| `FAILED` | 실패 | 재시도 후에도 오류 | 접음 |
+| `TIMED_OUT` | 시간 초과 | 두 시도 모두 hard timeout | 접음 |
+| `REJECTED` | 검사 탈락 | 출력 검사 실패, 문장 폐기 | 접음 |
 | `NO_CONSENT` | 미동의 | 동의 판정 실패, 외부 호출 없음 | 동의 안내 한 줄(FR-018) |
-| `PAUSED` | 일시 중지 | 운영자 중지 중 생성 | 비움 |
-| `HIDDEN` | 감춤 | 운영자가 감춘 문장 | 비움 |
+| `PAUSED` | 일시 중지 | 운영자 중지 중 생성 | 접음 |
+| `HIDDEN` | 감춤 | 운영자가 감춘 문장 | 접음 |
 
-비움이어도 다른 항목의 순서와 위치는 그대로다(FR-016). 앱 Room에 행이 없거나 run이 아직 서버에 반영되지 않았으면 `PENDING`과 같게 다룬다. 단, 시작 snapshot의 `aiConsentId`가 null이거나 로컬 동의 상태가 `GRANTED`가 아니면 서버 응답 전이라도 동의 안내를 보여 준다.
+로딩 표시는 문장 2개·60자 기준 고정 높이라 문장이 와도 아래 항목이 밀리지 않는다. 접을 때는 오류 문구를 띄우지 않는다. 어느 경우에도 다른 항목의 순서는 그대로다(FR-016, spec Clarifications 2026-10-22). 8초는 앱이 결과 화면에 들어온 시각(`resultOpenedAt`)부터 센다. 앱 Room에 행이 없거나 run이 아직 서버에 반영되지 않았으면 `PENDING`과 같게 다룬다. 단, 시작 snapshot의 `aiConsentId`가 null이거나 로컬 동의 상태가 `GRANTED`가 아니면 서버 응답 전이라도 동의 안내를 보여 준다.
 
 ## 1. 피드백 요청 — FeedbackRequest
 
@@ -29,7 +29,7 @@
 | userId | Id | 소유자. 운영 표본·로그로 노출하지 않는다. |
 | status | FeedbackStatus | 아래 상태 전이. `HIDDEN`은 결과에만 있다. |
 | consentId, consentTextVersion | Id?, String? | 판정에 쓴 `AI_FEEDBACK` 동의 행과 문구 버전. `NO_CONSENT`면 null 가능. |
-| inputSummary | FeedbackInput? | [contracts/feedback-provider.md](contracts/feedback-provider.md)의 허용 필드만. JSONB. 동의 실패면 만들지 않는다. 보관 기간 후 null. |
+| inputSummary | FeedbackInput? | [contracts/feedback-provider.md](contracts/feedback-provider.md)의 허용 필드만. JSONB. 동의 실패면 만들지 않는다. 보관 기간 후 또는 동의 철회 후 null. |
 | promptVersion, inputItemsVersion, validatorVersion, coachRulesVersion | String | 생성 당시 버전. 판정 기준 버전(FR-021). |
 | attempts | Int | 0~2. 외부 호출 시도 수. |
 | createdAt | Instant | report 반영 트랜잭션 시각. |
@@ -37,10 +37,10 @@
 | latencyMs | Long? | `completedAt - firstSentAt`. 응답 시간(FR-021). |
 | leaseUntil, nextAttemptAt | Instant?, Instant? | worker lease와 재시도 예정 시각. |
 | failureReason | String? | `TIMEOUT`, `HTTP_5XX`, `HTTP_429`, `HTTP_4XX`, `NETWORK`, `FORMAT`, `EMPTY`, `TOO_LONG`, `NOT_KOREAN`, `COACH_RULE`, `PAIN_CAUSE`, `NUMBER_MISMATCH`, `ACTION_MISMATCH`, `CONSENT_*`, `PAUSED`. |
-| validation | ValidationReport? | 검사별 통과 여부와 걸린 표현. JSONB. 보관 기간 후 null. |
-| rawResponse | String? | provider 응답 원문(검토용). 보관 기간 후 null. 로그에 남기지 않는다. |
+| validation | ValidationReport? | 검사별 통과 여부와 걸린 표현. JSONB. 보관 기간 후 또는 동의 철회 후 null. |
+| rawResponse | String? | provider 응답 원문(검토용). 보관 기간 후 또는 동의 철회 후 null. 로그에 남기지 않는다. |
 | providerName, providerModel | String, String? | `fake`/`gms`와 모델명. |
-| purgedAt | Instant? | 보관 기간 정리 시각. |
+| purgedAt, purgeReason | Instant?, String? | 정리 시각과 사유(`RETENTION`: 90일 경과, `CONSENT_WITHDRAWN`: 동의 철회 후 24시간 안). |
 
 상태 전이:
 
@@ -60,6 +60,8 @@
 - 최종 상태(`GENERATED`, `FAILED`, `TIMED_OUT`, `REJECTED`, `NO_CONSENT`, `PAUSED`)에서는 `completedAt` 필수이고 다시 `PENDING`으로 돌아가지 않는다.
 - 측정 run에서 `MeasurementResult`가 아직 없으면 `PENDING`에 머물고 worker가 집지 않는다. 결과가 무효로 들어오면 행을 지운다(외부 호출 전이므로 운영 기록 손실 없음).
 - 같은 runId의 trigger·앱 보강 요청이 겹치면 unique 제약으로 기존 행을 돌려준다.
+- `REQUESTING` 중에 동의가 철회되면 worker는 응답 저장 직전 `ConsentGate`를 다시 확인해 `NO_CONSENT`로 끝내고 `rawResponse`·`validation`·문장을 저장하지 않는다.
+- `pendingConsentUpdate`가 남은 입력 항목 파일로 외부 provider를 쓰면 요청은 외부 호출 없이 `PAUSED`로 끝난다(research R4).
 
 ## 2. 피드백 결과 — FeedbackResult
 
@@ -70,12 +72,12 @@
 | runId | Id | PK. |
 | status | FeedbackStatus | 요청 상태를 복사. `GENERATED → HIDDEN`만 결과 쪽에서 추가로 일어난다. |
 | sentences | List<String> | `GENERATED`·`HIDDEN`이면 1~2개, 각 60자 이하. 그 외 `[]`. |
-| displayOnResult | Boolean | `GENERATED`이고 `latencyMs ≤ 8000`일 때만 true. 한 번 정하면 바꾸지 않는다. |
+| displayOnResult | Boolean | 보조 지표. `GENERATED`이고 `latencyMs ≤ 8000`일 때만 true. 한 번 정하면 바꾸지 않는다. 결과 화면 표시 판단에는 쓰지 않는다(아래 검증). |
 | requestedAt, generatedAt | Instant?, Instant? | `firstSentAt`, `completedAt` 복사. |
 | hiddenAt | Instant? | 감춘 시각. HIDDEN이면 필수. |
 | revision, updatedAt, changeSeq | Long, Instant, Long | 001 서버 메타데이터. 증분 조회용. |
 
-검증: 앱은 `HIDDEN`이면 문장을 표시하지 않고 Room에서도 `sentences`를 비운다. 결과 화면은 `displayOnResult=true`인 `GENERATED`만, 011 상세는 `GENERATED` 전부를 보여 준다. 재열람은 요청을 만들지 않는다.
+검증: 앱은 `HIDDEN`이면 문장을 표시하지 않고 Room에서도 `sentences`를 비운다. 결과 화면은 `resultOpenedAt + 8초` 안에 받은 `GENERATED`만 보여 주고 그때 `shownOnResultAt`을 남긴다. 다시 열면 `shownOnResultAt`이 있는 run만 문장을 보여 준다. 011 상세는 `GENERATED` 전부를 보여 준다. 재열람은 요청을 만들지 않는다.
 
 ## 3. 반응 — FeedbackReaction
 
@@ -109,7 +111,7 @@
 
 ## 001 엔티티와의 관계
 
-- RunRecord(001 5·6절, 계약 1.1.0): `start.aiConsentId`, `start.kind`, `start.selectedStageNumber`, `goalSnapshot`(측정이면 `goal` null), `tracking`의 구간·케이던스·거리·이동 시간·`fatigueEvaluation`(심박 드리프트·과강도 누적), `report`의 비율·통과·체감·`improvement`(고칠 점 종류·근거 숫자)·추천, `checkIn.painAreas`, `fatigueSignals`를 읽기만 한다. 선택 필드가 null이면 대응하는 입력 필드도 null이다.
-- ConsentRecord(001 14절): `ConsentGate`가 이력과 effective 상태를 읽는다. 010은 동의 행을 쓰지 않는다.
+- RunRecord(001 5·6절, 계약 1.1.0): `start.aiConsentId`, `start.kind`, `start.selectedStageNumber`, `goalSnapshot`(측정이면 `goal` null), `tracking`의 구간·케이던스·거리·이동 시간·`fatigueEvaluation`(심박 드리프트·과강도 누적)·`intervalSummary`(인터벌 달성률·통과·구간 수·완료, 007이 씀), `report`의 비율·통과·체감·`improvement`(고칠 점 종류·근거 숫자)·추천, `checkIn.painAreas`, `fatigueSignals`를 읽기만 한다. 선택 필드가 null이면 대응하는 입력 필드도 null이다.
+- ConsentRecord(001 14절): `ConsentGate`가 이력과 effective 상태를 읽는다. `FeedbackPurgeService`는 001 `ConsentWithdrawn` 이벤트와 매시 재확인으로, 요청의 `consentId`가 가리키는 `AI_FEEDBACK` 행이 철회된 요청의 운영 기록만 지운다(재동의 뒤 새 동의 행의 요청은 남긴다). 010은 동의 행을 쓰지 않는다.
 - CoachCharacterRules(001 15절): 검사 규칙 원본. 결과에 `coachRulesVersion`을 남긴다.
 - 계정 삭제(001 FR-004): 010의 모든 표를 001 삭제 절차에 포함한다. 표본 항목은 계정 식별자가 없지만 링크를 통해 함께 지운다.
