@@ -3,6 +3,7 @@ package com.learnrun.core.data.report
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.domain.report.FinalReportWriter
 import com.learnrun.core.domain.report.PendingReportFinalizer
+import com.learnrun.core.domain.report.PerceivedExertionWriter
 import com.learnrun.core.domain.report.ReleaseStaleUploadHolds
 import com.learnrun.core.domain.report.ReportDetailRepository
 import com.learnrun.core.domain.report.StoredGapSource
@@ -31,6 +32,9 @@ abstract class ReportDataModule {
 
     @Binds
     abstract fun finalReportWriter(impl: FinalReportWriterImpl): FinalReportWriter
+
+    @Binds
+    abstract fun perceivedExertionWriter(impl: PerceivedExertionWriterImpl): PerceivedExertionWriter
 
     @Binds
     abstract fun storedGapSource(impl: StoredGapSourceImpl): StoredGapSource

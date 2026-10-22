@@ -61,6 +61,8 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // ViewModel이 저장 실패를 android.util.Log로 남긴다. JUnit5 JVM 테스트에서 Log 호출이 예외를 던지지 않게 기본값을 돌려준다.
+        unitTests.isReturnDefaultValues = true
         // Robolectric SDK 36 sandbox가 JDK 내부 SharedSecrets로 FileDescriptor를 만든다. JDK 17+에서는 export를 열어 줘야 한다.
         unitTests.all {
             it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
