@@ -46,7 +46,7 @@ Epic: S15P31E104-208
 - [x] T013 `ConsentGate` 구현(010 소유, 001은 동의 gate를 만들지 않는다): 001 `ConsentPolicyService`(시작 snapshot 동의 참조 + 서버 이력)와 effective 상태로 research R2의 네 조건을 판정하고 실패 사유 `CONSENT_*`를 돌려준다 (server/src/main/java/com/learnrun/feedback/application/ConsentGate.java)
 - [x] T014 [P] 앱 도메인 `FeedbackView` sealed class와 `FeedbackRepository` 확장 interface(`observe`·`request`·`startResultPolling`·`markResultOpened`·`markShownOnResult`·`markHelpful`·`syncChanges`) 작성 (001이 선언한 `core/domain/port/FeedbackRepository.kt`에 메서드를 더한다. 001 주석이 010이 더하라고 정했다)
 - [x] T015 [P] Room `FeedbackEntity`·`FeedbackReactionEntity`(`resultOpenedAt`·`shownOnResultAt`·`helpfulAt`)·`FeedbackDao` 작성, 001 Room database에 엔티티 등록과 Room migration 추가 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/)
-- [ ] T016 [P] Retrofit `FeedbackApi`(getRunFeedback·ensureRunFeedback·putFeedbackReaction·listFeedbackChanges) 작성 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/FeedbackApi.kt)
+- [x] T016 [P] Retrofit `FeedbackApi`(getRunFeedback·ensureRunFeedback·putFeedbackReaction·listFeedbackChanges) 작성 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/FeedbackApi.kt)
 - [ ] T017 [P] `FakeFeedbackApi` 작성: report 반영 300ms 뒤 `GENERATED`, debug 메뉴에서 지연·실패·검사 탈락·미동의·감춤 시나리오 선택 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/feedback/FakeFeedbackApi.kt)
 
 **Checkpoint**: 저장 구조·provider 구현 기반·fake provider·동의 판정 준비 완료
