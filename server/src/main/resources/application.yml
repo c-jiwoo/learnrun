@@ -42,6 +42,7 @@ learnrun:
     # 외부 호출 시도 수. 재시도 1회.
     max-attempts: 2
     worker:
+      enabled: true
       lease: 60s
       poll-interval: 1s
       concurrency: 2

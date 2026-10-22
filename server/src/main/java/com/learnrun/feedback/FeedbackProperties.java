@@ -38,7 +38,11 @@ public record FeedbackProperties(
     GMS
   }
 
+  /**
+   * @param enabled 끄면 worker가 스스로 돌지 않는다. 테스트는 끄고 {@code runOnce}를 직접 부른다.
+   */
   public record Worker(
+      @DefaultValue("true") boolean enabled,
       @DefaultValue("60s") Duration lease,
       @DefaultValue("1s") Duration pollInterval,
       @DefaultValue("2") int concurrency) {
