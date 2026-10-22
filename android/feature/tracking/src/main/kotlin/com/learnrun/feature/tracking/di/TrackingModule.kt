@@ -21,6 +21,7 @@ import com.learnrun.core.domain.tracking.StepReadings
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.domain.tracking.WatchLiveData
+import com.learnrun.core.domain.tracking.WeatherUpdates
 import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.audio.MetronomePlayer
 import com.learnrun.feature.tracking.audio.MetronomeSound
@@ -134,6 +135,10 @@ object TrackingModule {
     // runner·음성 큐가 기다리는 시간. 운영은 실제 시간이다.
     @Provides
     fun runWaiter(): RunWaiter = RunWaiter.REAL
+
+    // 운영은 시작 날씨만 쓴다. 달리는 중 바람 입력은 015 시뮬레이터만 넣는다.
+    @Provides
+    fun weatherUpdates(): WeatherUpdates = WeatherUpdates.NONE
 
     @Provides
     @Singleton

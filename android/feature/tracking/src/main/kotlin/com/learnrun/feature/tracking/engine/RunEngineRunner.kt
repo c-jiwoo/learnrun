@@ -2,6 +2,7 @@ package com.learnrun.feature.tracking.engine
 
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.LocationUpdates
 import com.learnrun.core.domain.tracking.MonotonicClock
@@ -38,6 +39,7 @@ class RunEngineRunner(
     private val watch: Flow<WatchLiveSample> = emptyFlow(),
     // 1초 tick·wake·종료 저장 재시도 대기. 운영은 실제 시간, 015 시뮬레이터는 가상 시간을 넣는다.
     private val waiter: RunWaiter = RunWaiter.REAL,
+    private val weather: Flow<List<WeatherHour>> = emptyFlow(),
 ) {
     private var job: Job? = null
 
@@ -56,6 +58,7 @@ class RunEngineRunner(
                 launch { pressure.catch { }.collect { engine.onPressure(it) } }
                 launch { steps.catch { }.collect { engine.onSteps(it) } }
                 launch { watch.catch { }.collect { engine.onWatch(it) } }
+                launch { weather.catch { }.collect { engine.onWeather(it) } }
                 launch { fatigueSignals.catch { }.collect { engine.onFatigueSignal(it) } }
                 var retry = 0
                 while (isActive && !engine.finished) {

@@ -14,6 +14,7 @@ import com.learnrun.core.domain.model.run.TrackSegment
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.VoiceLog
+import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.report.ShortRunPolicy
@@ -241,6 +242,11 @@ class RunEngine(
 
     fun onPressure(reading: PressureAltitude) {
         lastBaroAltitude = reading.altitudeMeters
+    }
+
+    /** 달리는 중 바뀐 바람 입력(015 시뮬레이터). 맞바람 판정에만 쓰고 기록의 날씨는 시작 값 그대로 둔다. */
+    fun onWeather(weather: List<WeatherHour>) {
+        headwind.replaceWeather(weather)
     }
 
     /** 휴대폰 걸음 카운터. 케이던스와 멈춤 판정의 걷기 보호에 쓴다. */

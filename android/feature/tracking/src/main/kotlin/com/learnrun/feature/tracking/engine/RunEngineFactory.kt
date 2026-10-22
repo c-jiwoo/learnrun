@@ -14,6 +14,7 @@ import com.learnrun.core.domain.tracking.RunWaiter
 import com.learnrun.core.domain.tracking.StepReadings
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.WatchLiveData
+import com.learnrun.core.domain.tracking.WeatherUpdates
 import com.learnrun.feature.tracking.audio.PauseTonePlayer
 import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
@@ -44,6 +45,7 @@ class RunEngineFactory
         private val notification: RunNotification,
         private val fatigueSignals: Flow<@JvmSuppressWildcards FatigueSignal>,
         private val waiter: RunWaiter = RunWaiter.REAL,
+        private val weatherUpdates: WeatherUpdates = WeatherUpdates.NONE,
     ) {
         @OptIn(ExperimentalCoroutinesApi::class)
         fun create(
@@ -85,6 +87,7 @@ class RunEngineFactory
                 // 013 구현 전에는 워치 값이 없다.
                 watch = watch.orElse(null)?.samples(context.runId) ?: emptyFlow(),
                 waiter = waiter,
+                weather = weatherUpdates.updates(),
             )
         }
 

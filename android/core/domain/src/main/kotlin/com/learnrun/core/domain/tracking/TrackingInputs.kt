@@ -1,7 +1,9 @@
 package com.learnrun.core.domain.tracking
 
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.WeatherHour
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * 센서 입력과 시각 port. 시간은 모두 [MonotonicClock.elapsedRealtimeNanos] 기준으로 잰다(FR-011, research 3절).
@@ -70,6 +72,22 @@ interface PressureReadings {
     val available: Boolean
 
     fun readings(): Flow<PressureAltitude>
+}
+
+/**
+ * 달리는 중 바뀌는 바람 입력 port. 운영은 시작 때 받은 날씨(`RunContext.weather`)만 쓰므로 아무것도 내지 않는다.
+ * 015 시뮬레이터가 코스 구간 바람을 넣을 때 쓴다.
+ */
+interface WeatherUpdates {
+    fun updates(): Flow<List<WeatherHour>>
+
+    companion object {
+        /** 운영 기본값. 시작 날씨만 쓴다. */
+        val NONE: WeatherUpdates =
+            object : WeatherUpdates {
+                override fun updates(): Flow<List<WeatherHour>> = emptyFlow()
+            }
+    }
 }
 
 /** 휴대폰 배터리 잔량(0~100%) port. 구현은 `ACTION_BATTERY_CHANGED` 브로드캐스트다. */
