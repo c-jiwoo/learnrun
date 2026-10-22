@@ -83,7 +83,7 @@ Epic: S15P31E104-208
 - [x] T032 [US1] `DefaultFeedbackRepository` 구현: Room 결과를 `FeedbackView`로 변환, report 반영 후 상태 미수신일 때만 `request`, `syncChanges`는 001 `SyncCoordinator.observeStatus()`의 `lastSucceededAt`이 바뀔 때 이어서 부른다(001 `SyncCoordinatorImpl`은 고치지 않는다) (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt)
 - [x] T033 [US1] `FeedbackPoller` 구현: 결과 화면이 보이는 동안 1초 간격 조회, 최종 상태·`resultOpenedAt+8초`·화면 이탈 중 먼저 오는 조건에서 종료 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/FeedbackPoller.kt)
 - [x] T034 [US1] `FeedbackAiSource` 구현(009 `AiFeedbackSource`): 결과 화면 진입 때 `markResultOpened`로 처음 진입 시각을 받고 polling 시작, `resultOpenedAt+8초` 안에 받은 `Ready`만 `READY`로 내고 `markShownOnResult` 호출, 8초가 지나면 `EXPIRED`로 접고 polling 중단, 다시 열면 `shownOnResultAt`이 있는 run만 `READY`. 화면은 009 `AiFeedbackSlotSection`이 그린다 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/FeedbackAiSource.kt)
-- [ ] T035 [P] [US1] `AiFeedbackDetailSection` 구현: `Ready`면 문장만 표시, 재열람으로 요청하지 않음 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackDetailSection.kt)
+- [x] T035 [P] [US1] `AiFeedbackDetailSection` 구현: `Ready`면 문장만 표시, 재열람으로 요청하지 않음 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackDetailSection.kt)
 - [ ] T036 [US1] 009 결과 화면에 `FeedbackAiSource`를 끼운다: 009 `ResultScreenModule`의 `AiFeedbackSource.Hidden` 기본값을 빼고(009 주석이 010 구현으로 바꾸라고 정함) `feature/feedback` Hilt 모듈이 binding을 내며 app이 `:feature:feedback`을 의존한다. 011 기록 상세는 아직 없어 `AiFeedbackDetailSection`은 미리보기와 테스트로만 확인한다 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/di/FeedbackModule.kt)
 
 **Checkpoint**: 동의 사용자의 정상 응답 경로가 서버·앱 양쪽에서 동작한다
@@ -217,7 +217,7 @@ Epic: S15P31E104-208
 - **009 AI 자리 모델**: 009 U1이 `core/domain/report/slot`에 `AiFeedbackSource`(`observe(runId): Flow<AiFeedbackSlot>`)와 `AiFeedbackSlot`·`AiFeedbackState`를 두고 기본값 `Hidden`을 쓴다. 010 US1(T032·T034)은 `FeedbackRepository`를 이 자리 모델로 바꾸는 구현을 009 결과 화면에 넣는 방식으로 연결한다. 로딩 표시·8초 뒤 접힘 상태가 009 `AiFeedbackState`에 있는지 009 담당과 맞춘다.
 - **009 AI 자리 렌더링(US1에서 확인)**: 009 `AiFeedbackSlotSection`은 `WAITING`을 작은 대기 문구 한 줄로, `READY`를 카드로 그려 두 상태의 높이가 다르다. 010 spec FR-016(기다리는 동안 문장 2개·60자 기준 고정 높이, 도착해도 아래 항목이 밀리지 않음)을 지키려면 009가 `WAITING`·`READY`를 같은 높이 자리로 그려야 한다. 010은 009 화면 코드를 고치지 않았다. 동의 안내(`ConsentOff`, US3)를 나타낼 상태도 009 `AiFeedbackState`에 없어 US3 때 009와 맞춘다.
 - **009 결과 화면 AI 자리**: AI 자리는 기다리는 동안 고정 높이 로딩 표시를 두고, 8초가 지나거나 실패하면 오류 문구 없이 접힌다(spec FR-016). 접힐 때 아래 항목이 한 번 위로 올라오므로 009 화면 배치와 스크린샷 테스트 기준을 맞춘다.
-- **011 기록 상세**: 결과 화면 진입 8초 뒤 도착한 문장은 011 상세에서만 보인다(spec FR-014). 011 상세에 `AiFeedbackDetailSection`을 끼울 자리가 필요하다.
+- **011 기록 상세**: 결과 화면 진입 8초 뒤 도착한 문장은 011 상세에서만 보인다(spec FR-014). 011 상세에 `AiFeedbackDetailSection(view)`을 끼울 자리가 필요하고, 011 ViewModel이 `FeedbackRepository.observe(runId)`를 모아 넘긴다(상세는 요청·polling·반응 기록을 하지 않는다).
 
 ### Within Each User Story
 
