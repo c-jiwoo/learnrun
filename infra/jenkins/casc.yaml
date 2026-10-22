@@ -108,11 +108,14 @@ jobs:
                   credentials('gitlab-clone')
                 }
                 // ^를 붙여 JCasC가 이 값을 환경 변수로 치환하지 않게 한다.
-                branch('origin/^${gitlabSourceBranch}')
+                // Jenkinsfile은 항상 dev에서 읽는다. MR이 파이프라인을 바꿔 credential을 쓰지 못하게 하고,
+                // 모든 빌드가 같은 파이프라인으로 돈다. 빌드할 코드는 Jenkinsfile의 '체크아웃' 단계가 받는다.
+                branch('origin/dev')
               }
             }
             scriptPath('Jenkinsfile')
-            lightweight(false)
+            // Jenkinsfile만 읽는다. 전체 checkout을 하면 dev 커밋이 빌드 기록에 남아 commit status가 엉뚱한 커밋에 붙을 수 있다.
+            lightweight(true)
           }
         }
       }

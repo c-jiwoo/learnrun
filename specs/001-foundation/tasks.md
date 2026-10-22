@@ -50,6 +50,7 @@ Epic: S15P31E104-82
 - [ ] T163 Mattermost 빌드 알림에 결과별 GIF를 붙인다: MR 빌드는 MR 링크, push 빌드는 커밋 링크를 메시지에 달고, 성공은 `success.gif`, 실패는 `failure.gif`를 저장소 `infra/nginx/static/ci/`에 두고 공개 nginx `/static/ci/`로 제공하며, 알림은 색 막대(성공 초록·실패 빨강)와 GIF를 attachment로 보낸다. nginx(`www-data`)는 `ubuntu` 그룹으로 clone을 읽는다 (T138 변경) (Jenkinsfile, infra/nginx/learnrun.conf, infra/nginx/static/ci/, infra/README.md) (S15P31E104-93)
 - [ ] T165 Jenkins 빌드를 동시에 돌린다. `disableConcurrentBuilds`를 빼고 배포만 lock(`flock`)으로 하나씩, 더 새 커밋이 이미 배포됐으면 건너뛴다 (T137 변경) (Jenkinsfile) (S15P31E104-93)
 - [ ] T166 Draft MR은 빌드하지 않는다(gitlab trigger `skipWorkInProgressMergeRequest`). ready로 바꾸면 그때 빌드한다. MR 댓글 `/jenkins`로 다시 빌드할 수 있게 note trigger를 켠다 (T137 변경) (infra/jenkins/casc.yaml) (S15P31E104-93)
+- [ ] T167 Jenkinsfile은 항상 dev에서 읽고, 빌드할 코드는 Jenkinsfile에서 MR 소스 브랜치(push는 dev)를 직접 받는다. 모든 빌드가 같은 파이프라인으로 돌고 MR이 파이프라인을 바꿀 수 없다 (T137 변경) (Jenkinsfile, infra/jenkins/casc.yaml) (S15P31E104-93)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
