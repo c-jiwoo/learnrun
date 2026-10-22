@@ -95,6 +95,7 @@ class MinuteMetricWindowsTest {
     fun `최근 10분 창만 남긴다`() {
         val windows = MinuteMetricWindows()
         frames { phase(minutes = 15.0, paceSecPerKm = 360.0) }.forEach { windows.add(it) }
+        windows.flush()
 
         val recent = windows.recent
         assertEquals(15 * 60_000L, recent.last().endMovingMs)

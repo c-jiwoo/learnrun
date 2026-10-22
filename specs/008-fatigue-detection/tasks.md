@@ -95,7 +95,7 @@ Epic: S15P31E104-190
 - [ ] T033 [US1] `FatigueEngine`에 인터벌 구간 입력 추가. 실시간은 007 `ActiveSegment`, 재생은 001 `intervals`. 종류별 초반 기준(같은 종류 구간 첫 2분), 전환 앞뒤 15초 제외 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueEngine.kt`)
 - [ ] T034 [US1] 종료 계산 순수 함수 구현. 열린 신호 닫기, `laterCadenceSpm`·`laterGapPaceSecPerKm` 확정, 이동 10분 미만 `TOO_SHORT`·유효 페이스 창 없음 `NO_PACE_DATA`로 `evaluated=false`, `sensitiveReasons`·`cadenceAvailable`·`gapAvailable` 채우기 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/finalize/FatigueFinalCalculator.kt`)
 - [ ] T035 [US1] `FatigueFinalizer` 구현: 009 `FinalizeRunResultUseCase`가 부르는 `finish(runId)`. 저장된 신호를 읽어 `FatigueFinalCalculator`로 확정하고 `fatigueSignals`·`fatigueEvaluation`을 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Fatigue(fatigueSignals, fatigueEvaluation))` 한 번으로 쓴다(`FatigueEvaluationRepository` 경유, 001은 이 묶음을 종료 뒤 한 번만 받는다). 이미 저장됐으면 그 값을 돌려준다 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueFinalizerImpl.kt`)
-- [ ] T069 [US1] 30초 이하 급변 걸러내기 구현: 1분 창을 만들기 전 5초 프레임 페이스를 앞뒤 30초 중앙값으로 바꾼다(FR-007, research 4절) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/window/PaceSpikeFilter.kt`)
+- [X] T069 [US1] 30초 이하 급변 걸러내기 구현: 1분 창을 만들기 전 5초 프레임 페이스를 앞뒤 30초 중앙값으로 바꾼다(FR-007, research 4절) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/window/PaceSpikeFilter.kt`)
 
 **Checkpoint**: 샘플 기록만으로 US1 Acceptance 1~7과 Edge Cases(GAP 없음·멈춤·인터벌·짧은 기록)가 재생 테스트로 통과하고, 종료 처리 한 번으로 신호와 판정 요약이 저장된다.
 
