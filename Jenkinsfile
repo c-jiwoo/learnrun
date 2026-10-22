@@ -57,8 +57,9 @@ pipeline {
     options {
         timestamps()
         ansiColor('xterm')
-        // 빌드는 executor 수(2)만큼 동시에 돈다. 동시 빌드는 workspace@2 같은 별도 workspace를 쓰고 Gradle 캐시는 같이 쓴다.
-        // 배포만 아래 lock으로 한 번에 하나씩 한다.
+        // 빌드는 한 번에 하나씩 돈다. 서버(15GB)에서 Android 빌드가 겹치면 메모리가 바닥나고, 동시 빌드는 workspace@2 같은
+        // 새 작업 폴더를 써서 증분 빌드를 못 한다(2026-10-22 병렬 시험 뒤 되돌림).
+        disableConcurrentBuilds()
         timeout(time: 60, unit: 'MINUTES')
         // 기본 checkout은 Jenkinsfile을 읽은 dev를 받으므로 끄고, 빌드할 브랜치를 직접 받는다.
         skipDefaultCheckout()
@@ -67,7 +68,7 @@ pipeline {
 
     environment {
         // 같은 workspace와 Gradle 홈을 계속 써서 바뀐 부분만 다시 빌드한다.
-        // 동시 빌드는 workspace마다 Gradle daemon(Android 4GB)을 따로 띄운다. 기본 3시간씩 남으면 서버 메모리(15GB)가 바닥나서 10분 쉬면 내린다.
+        // Gradle daemon(Android 4GB)이 기본 3시간씩 남아 개발 서버와 메모리를 다투지 않게 10분 쉬면 내린다.
         GRADLE_OPTS = '-Dorg.gradle.caching=true -Dorg.gradle.daemon.idletimeout=600000'
     }
 
@@ -111,16 +112,14 @@ pipeline {
                     when { expression { runAndroid } }
                     steps {
                         dir('android') {
-                            // Android 빌드 하나가 Gradle·Kotlin daemon으로 6~7GB를 쓴다. 서버(15GB)에서 둘이 겹치면 메모리가 바닥나서
-                            // Android 빌드만 한 번에 하나씩 돈다. 서버 빌드와 다른 단계는 동시에 돈다.
                             sh '''
-                                flock /var/jenkins_home/android-build.lock ./gradlew lint ktlintCheck \
+                                ./gradlew lint ktlintCheck \
                                     :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest \
                                     :app:assembleFakeDebug :wear:assembleFakeDebug
                             '''
                             script {
                                 if (isDevPush) {
-                                    sh 'flock /var/jenkins_home/android-build.lock ./gradlew :app:assembleServerDebug :wear:assembleServerDebug'
+                                    sh './gradlew :app:assembleServerDebug :wear:assembleServerDebug'
                                 }
                             }
                         }
