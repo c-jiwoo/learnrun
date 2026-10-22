@@ -77,8 +77,9 @@ jobs:
                 // MR에 새 커밋이 올라온 update 이벤트도 빌드한다. false면 플러그인이 update를 버린다.
                 triggerOnlyIfNewCommitsPushed(true)
                 triggerOpenMergeRequestOnPush('never')
-                triggerOnNoteRequest(false)
-                noteRegex('')
+                // MR 댓글 /jenkins로 다시 빌드한다. Draft를 ready로 바꿀 때(mr skill)와 빌드가 안 돌았을 때 쓴다.
+                triggerOnNoteRequest(true)
+                noteRegex('^\\s*/jenkins\\s*$')
                 ciSkip(true)
                 // Draft MR은 빌드하지 않는다. ready로 바꾸면 그때 빌드한다(mr skill).
                 skipWorkInProgressMergeRequest(true)
