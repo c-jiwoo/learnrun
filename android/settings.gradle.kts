@@ -31,4 +31,5 @@ include(
     ":feature:prerun",
     ":feature:stage",
     ":feature:tracking",
+    ":prototype",
 )

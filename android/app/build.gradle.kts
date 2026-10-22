@@ -87,6 +87,7 @@ dependencies {
     implementation(project(":feature:tracking"))
     implementation(project(":feature:interval"))
     debugImplementation(project(":core:fixtures"))
+    debugImplementation(project(":prototype"))
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
