@@ -21,6 +21,7 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.fatigue.FatigueFinalizer
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.Improvement
 import com.learnrun.core.domain.model.run.ImprovementKind
@@ -37,6 +38,9 @@ import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.UploadHoldRepository
+import com.learnrun.core.domain.report.card.CardKind
+import com.learnrun.core.domain.report.card.RecordCard
+import com.learnrun.core.domain.report.card.RecordCardRepository
 import com.learnrun.core.domain.report.coaching.ReportPhrases
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
@@ -52,8 +56,13 @@ import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.core.fixtures.report.ReportStarts
 import com.learnrun.feature.report.ResultFixtures.record
 import com.learnrun.feature.report.ResultFixtures.report
+import com.learnrun.feature.report.card.CardImage
+import com.learnrun.feature.report.card.CardImageStore
+import com.learnrun.feature.report.card.RecordCardMaker
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
+import com.learnrun.feature.report.usecase.ComparisonPhrase
+import com.learnrun.feature.report.usecase.CumulativeDistanceCard
 import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.MilestoneCelebration
@@ -162,6 +171,7 @@ class RecommendationTest {
                         clock = clock,
                         updatePerceivedExertion = UpdatePerceivedExertionUseCase(RunRepositoryPerceivedExertionWriter(runs)),
                         reportUpdates = RunRepositoryReportUpdateWriter(runs),
+                        cardMaker = RecordCardMaker(runs, NoCards, NoCardImages, SeededIdGenerator(2), clock),
                     )
                 }
             }
@@ -304,6 +314,39 @@ class RecommendationTest {
             runId: RunId,
             targetKey: String,
         ): DomainResult<Unit> = DomainResult.Success(Unit)
+
+        override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(totalMeters = 0.0))
+
+        override fun phrasesFor(
+            totalMeters: Double,
+            previousFirstKey: String?,
+        ): List<ComparisonPhrase> = emptyList()
+    }
+
+    // 이 테스트는 자동 카드를 그리지 않아 카드를 저장하지 않는다.
+    private object NoCards : RecordCardRepository {
+        override fun observe(runId: RunId): Flow<List<RecordCard>> = flowOf(emptyList())
+
+        override suspend fun get(
+            runId: RunId,
+            kind: CardKind,
+        ): DomainResult<RecordCard?> = DomainResult.Success(null)
+
+        override suspend fun save(card: RecordCard): DomainResult<RecordCard?> = DomainResult.Success(null)
+
+        override suspend fun markShared(
+            id: Id,
+            sharedAt: Instant,
+        ): DomainResult<Unit> = DomainResult.Success(Unit)
+    }
+
+    private object NoCardImages : CardImageStore {
+        override suspend fun write(
+            cardId: Id,
+            image: CardImage,
+        ): DomainResult<String> = DomainResult.Success(CardImageStore.pathFor(cardId))
+
+        override suspend fun delete(path: String) = Unit
     }
 
     private companion object {

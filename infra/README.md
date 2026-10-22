@@ -35,7 +35,9 @@ sudo mkdir -p /etc/systemd/system/docker.service.d
 sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/systemd/docker-after-tailscale.conf /etc/systemd/system/docker.service.d/after-tailscale.conf
 sudo systemctl daemon-reload && sudo systemctl restart docker
 sudo ufw default deny incoming
-sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow in on tailscale0
+sudo ufw allow 22/tcp && # nginx가 clone 안의 Mattermost 알림 GIF(nginx/static/ci/)를 읽게 한다. /home/ubuntu는 750이라 그룹으로만 연다.
+sudo usermod -aG ubuntu www-data && sudo systemctl restart nginx
+sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow in on tailscale0
 sudo ufw enable && sudo ufw status verbose
 
 # 개발 서버 env, Jenkins env 채우기
@@ -62,6 +64,19 @@ cd jenkins && docker compose up -d --build
 
 - Webhook: `https://k15e104.p.ssafy.io/jenkins/project/learnrun`, Secret token은 `jenkins.env`의 `GITLAB_WEBHOOK_SECRET`, Push events(`dev`)·Merge request events를 켠다.
 - 프로젝트 설정의 "Pipelines must succeed"를 켠다. 상태 이름은 `jenkins/build`다.
+
+## Jenkins 설정 바꾸기
+
+- `jenkins/casc/casc.yaml`(job·trigger·credential): 서버에서 `git pull` 뒤 재시작 없이 반영한다. 돌고 있는 빌드는 끊기지 않는다.
+
+```bash
+P=$(grep ^JENKINS_ADMIN_PASSWORD= jenkins/jenkins.env | cut -d= -f2-)
+C=$(curl -s -u admin:$P -c /tmp/jc http://100.117.255.125:8081/jenkins/crumbIssuer/api/json | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["crumbRequestField"]+":"+d["crumb"])')
+curl -s -u admin:$P -b /tmp/jc -H "$C" -X POST http://100.117.255.125:8081/jenkins/configuration-as-code/reload
+```
+
+- `jenkins/plugins.txt`·`jenkins/Dockerfile`·`jenkins/compose.yaml`: 이미지를 다시 만들어야 한다. 먼저 `/jenkins/quietDown`(POST)으로 새 빌드 시작을 멈추고, 돌던 빌드가 끝나면 `cd jenkins && docker compose up -d --build`. 대기열은 재시작 뒤에도 남는다.
+- `Jenkinsfile`은 항상 dev의 것을 쓴다. 머지 전에 시험하려면 Jenkins 빌드 화면의 Replay로 고친 내용을 한 번 돌려 본다.
 
 ## 배포와 되돌리기
 
