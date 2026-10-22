@@ -51,6 +51,33 @@ object FinalGapResolver {
         return FinalGap(tracking.gapSplits, GapSource.DEVICE, pointGapDistances(timeline.pairCount, devicePoints, config))
     }
 
+    fun restore(
+        run: RunRecord,
+        storedSource: GapSource?,
+        config: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
+    ): FinalGap = restore(run.tracking, storedSource, config)
+
+    /**
+     * 앞선 종료 처리가 GAP 묶음을 쓴 뒤 멈춘 기록을 이어 갈 때 쓴다. DEM을 다시 조회하지 않고, 확정된 `tracking.gapSplits`와
+     * 저장된 출처를 그대로 둔다(contracts/gap-elevation.md: 확정 `gapSplits`는 한 번만 쓰고 바꾸지 않는다).
+     *
+     * - `DEVICE`·출처 없음: DEM이 없을 때의 [resolve]와 같다. 저장된 `gapSplits`가 비어 있으면 `NONE`이다.
+     * - `DEM`: 저장된 DEM `gapSplits`와 `DEM`을 쓴다. DEM 고도는 저장돼 있지 않아 점 사이 GAP 거리는 기기 고도로 만들고, 기기 고도도 없으면 null이다.
+     * - `NONE`: 빈 `gapSplits`와 null.
+     */
+    fun restore(
+        tracking: Tracking,
+        storedSource: GapSource?,
+        config: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
+    ): FinalGap {
+        val device = resolve(tracking, elevation = null, config = config)
+        return when (storedSource) {
+            GapSource.DEM -> FinalGap(tracking.gapSplits, GapSource.DEM, device.pointGapDistances)
+            GapSource.NONE -> FinalGap(tracking.gapSplits, GapSource.NONE, null)
+            GapSource.DEVICE, null -> device
+        }
+    }
+
     // 고도가 있는 점만 (경로 점 번호, GapPoint)로 남긴다.
     private fun gapPoints(
         distances: DoubleArray,

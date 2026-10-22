@@ -22,6 +22,7 @@ import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportDetailRepository
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.UploadHoldRepository
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
@@ -42,8 +43,10 @@ import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
 import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.MilestoneCelebration
 import com.learnrun.feature.report.usecase.MilestoneForRun
+import com.learnrun.feature.report.usecase.RunResultFinalizer
 import com.learnrun.feature.report.usecase.StageJudgementRequest
 import com.learnrun.feature.report.usecase.WatchReceiptStatus
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,6 +65,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -103,6 +107,9 @@ class ResultViewModelTest {
     private var receiptComplete = true
     private var writeFailure: DomainError? = null
     private var writes = 0
+
+    // 닫히지 않은 동안 report 저장이 멈춰 있다. 화면 닫기·동시 실행을 재현한다.
+    private var writeGate: CompletableDeferred<Unit>? = null
     private val judgementRequests = mutableListOf<RunId>()
 
     private val finalize =
@@ -117,14 +124,19 @@ class ResultViewModelTest {
             engine = ReportJudgementEngine(FixedClock(Instant.EPOCH, ZoneId.of("Asia/Seoul")), ReportRules.from(ReportRuleSet.Default)),
             writer =
                 FinalReportWriter { _, _, _ ->
+                    writeGate?.await()
                     writes++
                     writeFailure?.let { return@FinalReportWriter DomainResult.Failure(it) }
                     runs.value = runs.value?.copy(report = report(ratio = 0.8, passed = true))
                     DomainResult.Success(Unit)
                 },
             stageJudgement = StageJudgementRequest { judgementRequests += it },
+            storedGap = StoredGapSource { DomainResult.Success(null) },
             rules = ReportRuleSet.Default,
         )
+
+    // 앱 범위 종료 처리. Hilt처럼 같은 앱 scope에서는 하나만 둔다.
+    private val finalizers = mutableMapOf<CoroutineScope, RunResultFinalizer>()
 
     private val milestones = FakeMilestones()
 
@@ -156,6 +168,7 @@ class ResultViewModelTest {
     private fun TestScope.viewModel(
         savedState: SavedStateHandle = handle(),
         background: CoroutineScope = backgroundScope,
+        owner: ViewModelStore = store,
     ): ResultViewModel {
         val factory =
             viewModelFactory {
@@ -170,12 +183,12 @@ class ResultViewModelTest {
                         xpSource = XpSource.None,
                         rules = ReportRuleSet.Default,
                         backgroundScope = background,
-                        finalize = finalize,
+                        finalizer = finalizers.getOrPut(background) { RunResultFinalizer(finalize, background) },
                         celebration = MilestoneCelebration(milestones),
                     )
                 }
             }
-        val vm = ViewModelProvider.create(store, factory)[ResultViewModel::class]
+        val vm = ViewModelProvider.create(owner, factory)[ResultViewModel::class]
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         return vm
     }
@@ -234,6 +247,27 @@ class ResultViewModelTest {
 
             assertEquals(listOf(ResultFixtures.RUN_ID), holds.released)
             assertEquals(ShortRunNotice.KEPT_WITHOUT_JUDGEMENT, vm.ready().header.shortRun)
+        }
+
+    @Test
+    fun `보관에서 hold 해제가 실패하면 질문을 남기고 화면을 떠날 때 다시 푼다`() =
+        runTest(dispatcher) {
+            runs.value = shortRun
+            holds.held.value = true
+            holds.releaseFailure = DomainError.Unavailable()
+            val vm = viewModel(background = this)
+
+            vm.keep()
+            advanceUntilIdle()
+
+            assertTrue(holds.released.isEmpty())
+            assertEquals(ShortRunNotice.ASK, vm.ready().header.shortRun)
+
+            holds.releaseFailure = null
+            store.clear()
+            advanceUntilIdle()
+
+            assertEquals(listOf(ResultFixtures.RUN_ID), holds.released)
         }
 
     @Test
@@ -371,14 +405,56 @@ class ResultViewModelTest {
         }
 
     @Test
-    fun `기록 목록에서 다시 열면 종료 처리를 하지 않는다`() =
+    fun `기록 목록에서 다시 열어도 report가 없으면 종료 처리를 한다`() =
         runTest(dispatcher) {
             runs.value = record(report = null)
+            val vm = viewModel(handle(ReportEntry.RECORDS))
+
+            assertEquals(1, writes)
+            assertEquals(FinalizeStatus.DONE, vm.ready().finalize)
+        }
+
+    @Test
+    fun `기록 목록에서 다시 연 결과에 report가 있으면 다시 계산하지 않는다`() =
+        runTest(dispatcher) {
+            runs.value = record(report = report(ratio = 0.8, passed = true))
             val vm = viewModel(handle(ReportEntry.RECORDS))
 
             assertEquals(0, writes)
             assertTrue(judgementRequests.isEmpty())
             assertEquals(FinalizeStatus.DONE, vm.ready().finalize)
+        }
+
+    @Test
+    fun `종료 처리 중에 화면을 닫아도 앱 범위에서 끝까지 한다`() =
+        runTest(dispatcher) {
+            runs.value = record(axis = Axis.RECORD, report = null)
+            writeGate = CompletableDeferred()
+            viewModel(background = this)
+
+            store.clear()
+            writeGate!!.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(1, writes)
+            assertNotNull(runs.value?.report)
+            assertEquals(listOf(ResultFixtures.RUN_ID), judgementRequests)
+        }
+
+    @Test
+    fun `같은 run의 종료 처리는 동시에 두 번 돌지 않는다`() =
+        runTest(dispatcher) {
+            runs.value = record(axis = Axis.RECORD, report = null)
+            writeGate = CompletableDeferred()
+            val first = viewModel()
+            val second = viewModel(owner = ViewModelStore())
+
+            writeGate!!.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(1, writes)
+            assertEquals(FinalizeStatus.DONE, first.ready().finalize)
+            assertEquals(FinalizeStatus.DONE, second.ready().finalize)
         }
 
     @Test
@@ -467,6 +543,7 @@ class ResultViewModelTest {
         val released = mutableListOf<RunId>()
         val discarded = mutableListOf<RunId>()
         var discardOutcome = DiscardOutcome.DISCARDED
+        var releaseFailure: DomainError? = null
 
         override fun observeHeld(runId: RunId): Flow<Boolean> = held
 
@@ -478,6 +555,7 @@ class ResultViewModelTest {
         }
 
         override suspend fun release(runId: RunId): DomainResult<Unit> {
+            releaseFailure?.let { return DomainResult.Failure(it) }
             if (held.value) released += runId
             held.value = false
             return DomainResult.Success(Unit)
