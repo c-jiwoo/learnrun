@@ -5,21 +5,49 @@
 // - server/ 변경: 서버 spotlessCheck·test(Testcontainers)
 // - shared/·Jenkinsfile 변경, 또는 비교 기준을 못 찾으면: 둘 다
 // - dev push: 위에 더해 서버는 개발 서버에 배포하고, 앱은 APK를 artifact로 남긴다.
+// - 같은 조합(MR은 소스 커밋+dev 커밋, dev push는 dev 커밋)이 이미 성공했으면 빌드를 건너뛴다.
+//   dev push는 마지막으로 성공한 dev 커밋부터 지금까지 바뀐 것을 보므로, 중간 빌드를 건너뛰어도 변경이 빠지지 않는다.
 import groovy.json.JsonOutput
 
 // 아래 함수에서도 읽으므로 script 전역(@Field)으로 둔다.
 @groovy.transform.Field boolean runAndroid = false
 @groovy.transform.Field boolean runServer = false
 @groovy.transform.Field boolean isDevPush = false
+@groovy.transform.Field boolean skipBuild = false
+// 성공한 빌드 조합을 남기는 곳. 키는 MR이면 mr-<iid>, dev push면 dev.
+@groovy.transform.Field String builtFile = ''
+@groovy.transform.Field String builtValue = ''
+
+def readBuilt(String file) {
+    return sh(script: "cat '${file}' 2>/dev/null || true", returnStdout: true).trim()
+}
 
 def changedFiles() {
     if (env.gitlabActionType == 'MERGE') {
         def target = env.gitlabTargetBranch
         // 체크아웃이 이미 모든 브랜치를 origin/*로 받아 둔다(인증은 체크아웃 단계에만 있다).
+        def targetSha = sh(script: "git rev-parse origin/${target}", returnStdout: true).trim()
+        builtFile = "/var/jenkins_home/learnrun-built/mr-${env.gitlabMergeRequestIid}"
+        builtValue = "${env.GIT_COMMIT} ${targetSha}"
+        if (readBuilt(builtFile) == builtValue) {
+            skipBuild = true
+            return ''
+        }
         def files = sh(script: "git diff --name-only origin/${target}...HEAD", returnStdout: true).trim()
         // 최신 대상 브랜치를 workspace 안에서만 합친다(push하지 않는다).
         sh "git -c user.name=jenkins -c user.email=jenkins@localhost merge --no-edit --no-ff origin/${target}"
         return files
+    }
+    builtFile = '/var/jenkins_home/learnrun-built/dev'
+    builtValue = env.GIT_COMMIT
+    def lastBuilt = readBuilt(builtFile)
+    if (lastBuilt == builtValue) {
+        skipBuild = true
+        return ''
+    }
+    // 마지막으로 성공한 dev 커밋이 있으면 거기서부터 본다. 중간 dev 빌드를 건너뛰어도 변경이 빠지지 않는다.
+    if (lastBuilt && sh(script: "git merge-base --is-ancestor ${lastBuilt} HEAD", returnStatus: true) == 0) {
+        return sh(script: "git diff --name-only ${lastBuilt} HEAD", returnStdout: true).trim()
     }
     def before = env.gitlabBefore ?: ''
     if (before && !(before ==~ /0+/) && sh(script: "git cat-file -e ${before}^{commit}", returnStatus: true) == 0) {
@@ -91,7 +119,9 @@ pipeline {
                 script {
                     isDevPush = env.gitlabActionType == 'PUSH' && env.gitlabSourceBranch == 'dev'
                     def files = changedFiles()
-                    if (files == null) {
+                    if (skipBuild) {
+                        echo "이미 성공한 조합(${builtValue})이라 빌드를 건너뛴다."
+                    } else if (files == null) {
                         echo '비교 기준을 찾지 못해 전체를 빌드한다.'
                         runAndroid = true
                         runServer = true
@@ -107,6 +137,9 @@ pipeline {
         }
 
         stage('빌드') {
+            when { expression { !skipBuild } }
+            // 한쪽이 실패하면 다른 쪽을 바로 멈춘다. 결과는 이미 실패라 더 기다릴 이유가 없다.
+            failFast true
             parallel {
                 stage('Android') {
                     when { expression { runAndroid } }
@@ -159,7 +192,7 @@ pipeline {
         }
 
         stage('개발 서버 배포') {
-            when { expression { isDevPush && runServer } }
+            when { expression { !skipBuild && isDevPush && runServer } }
             environment {
                 LEARNRUN_ENV_FILE = '/srv/learnrun-env/server.env'
             }
@@ -187,7 +220,15 @@ pipeline {
     post {
         success {
             updateGitlabCommitStatus name: 'jenkins/build', state: 'success'
-            script { notifyMattermost('SUCCESS') }
+            script {
+                if (skipBuild) {
+                    return
+                }
+                if (builtFile) {
+                    sh "mkdir -p /var/jenkins_home/learnrun-built && echo '${builtValue}' > '${builtFile}'"
+                }
+                notifyMattermost('SUCCESS')
+            }
         }
         unsuccessful {
             updateGitlabCommitStatus name: 'jenkins/build', state: 'failed'
