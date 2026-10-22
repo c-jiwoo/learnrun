@@ -138,9 +138,20 @@ T067 검증 명령(2026-10-22, 통과):
 
 - `GpsFixMonitorTest`: 수집하는 동안에만 위치를 구독하고 취소하면 바로 해제한다. 워치만·권한 없음은 구독하지 않고 권한이 돌아오면 새로 탐색한다. 위치 요청 예외는 READY로 숨기지 않고 권한 상태와 오류로 알린다.
 - `PreRunGpsLifecycleTest`: STARTED에서 구독하고 STOP에서 해제하며, 재진입해도 첫 구간 안내를 반복하지 않는다. 006이 위치 요청 등록 성공을 확인할 때까지 준비 GPS를 유지하고 성공 뒤 해제한다.
+- `IntervalStartCompatibilityTest`: 실제 controller·Room·Default 엔진을 연결하므로 가상 시간을 건너뛰는 `runTest` 대신 `runBlocking`으로 등록 대기를 확인한다. 위치 등록이 100ms 늦어져도 시작하는 회귀 테스트를 포함하며 각 테스트의 실행 상한은 60초다. runner의 5초 등록 시간 초과 처리는 `RunEngineRunnerTest`에서 가상 시간으로 별도 검증한다.
 - `GpsStartBarTest`(Robolectric): 찾는 중 → 잡힘 → 느림 상태에 따라 추가 조작 없이 시작 버튼이 바뀌고, 권한·위치 서비스 카드는 스테이지·측정 두 모드에서 시작만 막는다. 같은 이름의 계측 테스트(`src/androidTest`)는 APK 빌드만 확인했다.
 - 방식이 US2의 `runModeSummary.mode`를 우선하는 동작은 이 브랜치에 US2가 없어 테스트로 확인하지 않았다. US2 반영 뒤 통합 검증한다.
 - 연결된 기기·에뮬레이터가 없어 계측 테스트 실행과 실제 GPS 확인은 하지 않았다.
+
+Jenkins #56 회귀 확인(2026-10-23): 실제 위치 등록을 100ms 늦추면 기존 `runTest`가 `LOCATION_REGISTRATION_FAILED`로 실패했고, 시간 기준을 맞춘 뒤 같은 테스트가 통과했다. `IntervalStartCompatibilityTest` 6개를 별도로 재실행해 실패·오류 0건을 확인했다.
+
+Jenkins와 같은 전체 Android 명령(`lint ktlintCheck :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug`)도 실행했으나 전체 성공은 아니다. 이번에 변경하지 않은 `feature:report`의 `CardImageTest` 2개에서 FileProvider 경로와 사진 디코딩 오류가 발생했다. U3 관련 app·tracking·prerun 테스트 결과와 구분하며, Jenkins 재실행 결과는 push 후 확인한다.
+
+관련 범위 재검증은 통과했다(app·tracking·prerun 합계 245개, 실패·오류 0건):
+
+```powershell
+.\gradlew.bat :app:testFakeDebugUnitTest :feature:tracking:testDebugUnitTest :feature:prerun:testDebugUnitTest :app:ktlintCheck :app:lintFakeDebug :app:assembleFakeDebug :wear:assembleFakeDebug --console=plain --max-workers=2 --no-daemon
+```
 
 ## 4. 성과 지표
 
