@@ -6,14 +6,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,8 +45,11 @@ import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
+import com.learnrun.core.designsystem.component.LearnRunNavIsland
+import com.learnrun.core.designsystem.component.LearnRunNavItem
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.theme.LearnRunSpacing
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.WhiteGlassTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.assessment.PendingAssessment
@@ -84,6 +84,7 @@ import com.learnrun.feature.stage.selection.RunSelectionPanel
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import com.learnrun.core.designsystem.R as DesignR
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
 object LearnRunRoutes {
@@ -497,30 +498,50 @@ private fun LearnRunBottomBar(
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    NavigationBar {
-        tabs.forEach { tab ->
-            // 설정 하위 화면(settings/xxx)에 있어도 설정 탭을 선택 상태로 둔다.
-            val selected =
-                currentDestination?.hierarchy?.any { destination ->
-                    val route = destination.route ?: return@any false
-                    route == tab.route || route.startsWith("${tab.route}/")
-                } == true
-            NavigationBarItem(
-                selected = selected,
-                onClick = {
-                    navController.navigate(tab.route) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                icon = { Icon(painter = painterResource(tab.icon), contentDescription = null) },
-                label = { Text(text = stringResource(tab.label), modifier = Modifier.testTag(NavigationTestTags.BOTTOM_TAB)) },
-                modifier = Modifier.testTag(NavigationTestTags.tab(tab)),
+    // 설정 하위 화면(settings/xxx)에 있어도 설정 탭을 선택 상태로 둔다.
+    val selectedIndex =
+        tabs.indexOfFirst { tab ->
+            currentDestination?.hierarchy?.any { destination ->
+                val route = destination.route ?: return@any false
+                route == tab.route || route.startsWith("${tab.route}/")
+            } == true
+        }
+    val items =
+        tabs.map { tab ->
+            LearnRunNavItem(
+                label = stringResource(tab.label),
+                icon = tab.navIcon(),
+                testTag = NavigationTestTags.tab(tab),
+                labelTestTag = NavigationTestTags.BOTTOM_TAB,
             )
         }
-    }
+    LearnRunNavIsland(
+        items = items,
+        selectedIndex = selectedIndex,
+        onSelect = { index ->
+            navController.navigate(tabs[index].route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        },
+        modifier =
+            Modifier
+                .navigationBarsPadding()
+                .padding(horizontal = LearnRunTheme.spacing.xl)
+                .padding(top = LearnRunTheme.spacing.sm, bottom = LearnRunTheme.spacing.xxl),
+    )
 }
+
+// 하단 메뉴 아일랜드는 lucide 아이콘만 쓴다.
+@DrawableRes
+private fun TopLevelDestination.navIcon(): Int =
+    when (this) {
+        TopLevelDestination.STAGE -> DesignR.drawable.ic_lucide_house
+        TopLevelDestination.RECORDS -> DesignR.drawable.ic_lucide_chart_column
+        TopLevelDestination.SETTINGS -> DesignR.drawable.ic_lucide_settings
+        TopLevelDestination.FRIENDS -> DesignR.drawable.ic_lucide_users
+    }
 
 /**
  * 006 달리기 화면 `policySlot`에 정책별 화면 조각을 꽂는다. feature 모듈끼리 의존하지 않도록 app에서 잇는다.
