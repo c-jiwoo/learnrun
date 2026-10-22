@@ -154,3 +154,18 @@ Doze·강제 중지 상태의 지연은 SC-006과 따로 기록한다(research �
 - 002~012는 `core/fixtures`의 `SampleScenario`를 조합해 자기 인수 테스트를 돈다. 006·013 없이도 run·stage·측정 데이터를 얻는다.
 - `fakeDebug`로 화면을 개발하고, 서버 집행(Google 검증·복원·동의 최종 집행)이 걸린 시나리오만 `serverDebug`로 다시 확인한다(android-interfaces의 경계 표).
 - 계약 변경이 필요하면 [spec.md](spec.md) 개정 → data-model·openapi·fixture 순으로 고친 뒤 이 문서의 해당 시나리오를 다시 돈다.
+
+## 6. EC2 개발 서버·Jenkins 확인
+
+구성과 처음 한 번 할 일은 [infra/README.md](../../infra/README.md)에 있다. 결정은 [research.md](research.md) 12절.
+
+| # | 확인 | 방법 | 기대 결과 |
+| --- | --- | --- | --- |
+| E-1 | 외부 포트 | `sudo ufw status numbered`, `sudo ss -tlnp` | 공개 인터페이스는 22·80·443만 허용, `tailscale0`은 허용. API(8080)는 `127.0.0.1`, PostgreSQL(5432)은 Tailscale IP에만 publish된다 |
+| E-2 | HTTPS·프록시 | `curl -I http://k15e104.p.ssafy.io/`, `curl https://k15e104.p.ssafy.io/api/v1/consent-documents`, `curl -I https://k15e104.p.ssafy.io/jenkins/` | http는 https로 301. API는 200, 공개 `/jenkins/`는 404(webhook 경로만 열림) |
+| E-2b | 관리 콘솔 | tailnet 기기에서 `http://k15e104:8081/jenkins/`, `psql -h k15e104 -U learnrun`. tailnet 밖에서 같은 주소 | tailnet에서는 Jenkins 로그인 화면과 DB 접속이 되고, 밖에서는 연결되지 않는다 |
+| E-3 | MR 빌드(android만) | `android/`만 바꾼 `dev` 대상 MR을 연다 | MR에 `jenkins/build`가 `pending`→`running`→결과로 바뀌고, 로그에 `android=true, server=false`, 최신 `dev`를 합친 merge가 보인다. Mattermost에 결과가 온다 |
+| E-4 | MR 빌드(shared) | `shared/`를 바꾼 MR | Android·Server 단계가 둘 다 돈다 |
+| E-5 | 머지 차단 | 테스트가 실패하는 MR | `jenkins/build`가 failed이고 GitLab이 머지를 막는다 |
+| E-6 | dev 배포 | `server/`가 바뀐 MR을 `dev`에 머지 | `learnrun-server:<commit>`이 `current`로 올라가고 E-2 API가 200. APK는 Jenkins artifact에 남는다 |
+| E-7 | 배포 실패 되돌림 | 서버에서 `infra/dev-server/deploy.sh <뜨지 않는 이미지 tag>` | 후보 컨테이너 health가 실패해 교체하지 않고, 지금 서버가 그대로 남아 API가 배포 중에도 계속 200. 스크립트는 1로 끝나고 후보 컨테이너는 지워진다 |

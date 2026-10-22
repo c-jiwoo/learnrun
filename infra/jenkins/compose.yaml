@@ -1,0 +1,31 @@
+# EC2의 저장소 clone(/srv/S15P31E104)에서 infra/jenkins로 가서 docker compose up -d --build로 띄운다.
+# jenkins.env는 jenkins.env.example을 복사해 서버에서만 채운다.
+# host network를 쓴다. Testcontainers가 띄운 PostgreSQL과 배포한 서버(127.0.0.1:8080)에 localhost로 붙기 위해서다.
+# Jenkins는 Tailscale IP(100.117.255.125):8081에서만 듣는다. ufw가 꺼져도 공개 인터페이스로는 열리지 않는다.
+# 공개 쪽은 nginx가 GitLab webhook 경로(/jenkins/project/)만 이 주소로 넘긴다.
+services:
+  jenkins:
+    build: .
+    image: learnrun-jenkins
+    container_name: jenkins
+    restart: unless-stopped
+    network_mode: host
+    # 호스트 docker 그룹 GID(getent group docker). 다르면 DOCKER_GID=... docker compose up으로 넘긴다.
+    group_add:
+      - "${DOCKER_GID:-988}"
+    env_file: jenkins.env
+    environment:
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false -Xmx2g"
+      JENKINS_OPTS: "--httpListenAddress=100.117.255.125 --httpPort=8081 --prefix=/jenkins"
+      CASC_JENKINS_CONFIG: /var/jenkins_home/casc.yaml
+      # host network라 Testcontainers 컨테이너는 localhost로 붙는다.
+      TESTCONTAINERS_HOST_OVERRIDE: localhost
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - ./casc.yaml:/var/jenkins_home/casc.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 개발 서버 env. Jenkinsfile 배포 단계가 LEARNRUN_ENV_FILE로 읽는다.
+      - ../dev-server:/srv/learnrun-env:ro
+
+volumes:
+  jenkins-home:
