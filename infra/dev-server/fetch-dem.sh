@@ -43,8 +43,8 @@ for lat in $(seq "$lat_min" "$lat_max"); do
         fetched=$((fetched + 1))
         echo "받음: $file"
         ;;
-      404 | 403)
-        # S3는 없는 키에 403을 주기도 한다. 둘 다 바다 타일로 본다.
+      404)
+        # 바다만 있는 타일은 원본에 없다(404). 403 등 다른 오류는 접근 실패로 보고 아래에서 실패로 센다.
         rm -f "$part"
         missing=$((missing + 1))
         ;;
@@ -58,6 +58,11 @@ for lat in $(seq "$lat_min" "$lat_max"); do
 done
 
 count=$(find "$dir" -maxdepth 1 -name '*.tif' | wc -l)
+# 서울 부근 육지 타일이 없으면 받기 자체가 막힌 것으로 본다(모든 요청이 403이어도 바다로 오인하지 않게).
+if [[ ! -s "$dir/N37_E126.tif" ]] && (( lat_min <= 37 && 37 <= lat_max && lon_min <= 126 && 126 <= lon_max )); then
+  echo "육지 타일 N37_E126을 받지 못했다. 네트워크·접근 권한을 확인한다." >&2
+  failed=$((failed + 1))
+fi
 size=$(du -sh "$dir" | cut -f1)
 echo "새로 받음 ${fetched}개, 이미 있음 ${skipped}개, 원본 없음(바다) ${missing}개, 실패 ${failed}개"
 echo "$dir: 타일 ${count}개, ${size}"

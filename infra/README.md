@@ -58,6 +58,8 @@ sudo nginx -t && sudo systemctl reload nginx
 cd jenkins && docker compose up -d --build
 ```
 
+인증서 갱신은 certbot 패키지의 systemd timer가 같은 webroot로 한다. 갱신 뒤 nginx reload는 `/etc/letsencrypt/renewal-hooks/deploy/`에 `systemctl reload nginx` 스크립트를 둔다.
+
 ## DEM 고도 타일(009)
 
 `POST /api/v1/elevation:lookup`이 읽는 Copernicus DEM GLO-30 타일은 저장소에 넣지 않고 호스트 `/srv/learnrun/dem`에 받아 둔다. API 컨테이너는 이 폴더를 `/data/dem`에 읽기 전용으로 마운트하고 `LEARNRUN_ELEVATION_TILE_DIR=/data/dem`으로 읽는다(`dev-server/compose.yaml`, `deploy.sh` 후보 컨테이너도 같다). 다른 곳에 두려면 compose·`deploy.sh`를 띄우는 셸에 `LEARNRUN_DEM_DIR`를 준다.
@@ -74,8 +76,6 @@ docker logs learnrun-server-1 2>&1 | grep 'DEM 타일'   # "DEM 타일 N개를 �
 ```
 
 - 라이선스: Copernicus DEM GLO-30은 무료·상업 이용이 가능하지만 출처 표기가 필요하다. 앱 정보 화면 등에 "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"를 넣는다.
-
-인증서 갱신은 certbot 패키지의 systemd timer가 같은 webroot로 한다. 갱신 뒤 nginx reload는 `/etc/letsencrypt/renewal-hooks/deploy/`에 `systemctl reload nginx` 스크립트를 둔다.
 
 ## GitLab 연결
 

@@ -30,6 +30,11 @@ trap remove_candidate EXIT
 # 첫 배포면 PostgreSQL부터 띄운다.
 compose up -d --wait postgres
 
+# 타일 폴더가 없으면 Docker가 root 소유 빈 폴더를 만들어 fetch-dem.sh가 쓰지 못한다. 서버는 떠도 고도 조회가 503이다.
+if [[ ! -d $dem_dir ]]; then
+  echo "경고: DEM 타일 폴더 $dem_dir 가 없다. sudo mkdir -p $dem_dir && sudo chown \$USER $dem_dir 후 fetch-dem.sh로 받는다(infra/README.md)." >&2
+fi
+
 remove_candidate
 # DB 주소·DEM 타일 폴더는 compose.yaml의 server와 같게 둔다.
 docker run -d --name "$candidate" --network learnrun_default \
