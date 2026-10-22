@@ -157,6 +157,28 @@ class WatchOnlyPrepareStartTest {
         }
 
     @Test
+    fun `명시적 인터벌 선택도 PHONE과 WATCH에서 같은 재측정 교체를 적용한다`() =
+        runTest {
+            assertPhoneWatchEquivalent(RunKind.INTERVAL, RunSelection(RunSlotKind.INTERVAL))
+        }
+
+    @Test
+    fun `교체 후 범위를 벗어난 인터벌 낮은 단계 선택은 모든 쓰기를 롤백한다`() =
+        runTest {
+            seed()
+            val before = rows()
+            val result =
+                repository.prepareStart(
+                    request().copy(
+                        kind = RunKind.INTERVAL,
+                        selection = RunSelection(RunSlotKind.INTERVAL, StageSelection.Lower(5)),
+                    ),
+                )
+            assertEquals(DomainResult.Failure(DomainError.Validation("SELECTION_STALE")), result)
+            assertEquals(before, rows())
+        }
+
+    @Test
     fun `동일한 별도 Room에서 PHONE과 WATCH 도전은 낮은 단계 선택을 새 사다리 도전으로 정규화한다`() =
         runTest {
             assertPhoneWatchEquivalent(RunKind.CHALLENGE, RunSelection(RunSlotKind.CHALLENGE, StageSelection.Lower(5)))

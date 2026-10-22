@@ -88,7 +88,7 @@ android/
 │   ├── WeekCalendar.kt              # 월요일 경계, 소속 주(순수 함수)
 │   ├── WeeklyPlanner.kt             # 회차별 기본 종류·인터벌 배치
 │   ├── SelectionPolicy.kt           # 종류·단계 선택 범위, 선택 해석
-│   ├── CompletionRule.kt            # Tracking.completed 읽기, 없으면 006 FR-039·007 규칙으로 계산
+│   ├── CompletionRule.kt            # Tracking.completed 우선, 없으면 일반 축 계산·007 저장 요약 읽기
 │   ├── JudgementRule.kt             # 판정 상태·승급·인정
 │   ├── WeeklyProgressReader.kt      # 012가 읽는 주간 진행 port(구현은 core/data)
 │   ├── NextRunKindReader.kt         # 012가 읽는 다음 회차 기본 종류 port

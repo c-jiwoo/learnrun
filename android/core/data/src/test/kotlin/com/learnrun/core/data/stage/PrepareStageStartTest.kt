@@ -15,6 +15,7 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunCalendar
@@ -319,6 +320,95 @@ class PrepareStageStartTest {
         }
 
     @Test
+    fun `명시적 인터벌은 경험과 무관하게 현재 또는 낮은 유지 목표를 실제 run에 고정한다`() =
+        runTest {
+            val sample = seed()
+            clock.advance(Duration.ofDays(7))
+            for (experience in listOf(Experience.CURRENT, Experience.NEW)) {
+                account.db.userProfileDao().upsert(sample.profile.copy(experience = experience).toEntity(null, null))
+                for (stage in listOf(StageSelection.Current, StageSelection.Lower(4))) {
+                    val input = request().copy(kind = RunKind.INTERVAL, selection = RunSelection(RunSlotKind.INTERVAL, stage))
+                    val supplied = input.startSnapshot!!
+                    val number = if (stage is StageSelection.Lower) stage.stageNumber else 5
+                    val target = calculator.stepAt(sample.stageLadders.single(), number)!!
+                    val prepared = stages().prepareStart(input).getOrNull()!!
+                    val expectedGoal =
+                        GoalSnapshot(GoalSnapshotKind.STAGE, target.maintenanceGoal, sample.stageState!!.ladderId, number, null, null)
+                    val date = RunCalendar.localDateOf(clock.now(), clock.zoneId())
+                    assertEquals(
+                        supplied.copy(
+                            axis = sample.stageState!!.axis,
+                            targetDistanceMeters = sample.stageLadders.single().targetDistanceMeters,
+                            ladderId = sample.stageState!!.ladderId,
+                            currentStageNumber = 5,
+                            selectedStageNumber = number,
+                            challengeStageNumber = null,
+                            challengeGoal = null,
+                            targetPace = target.paceRange,
+                            zoneId = clock.zoneId(),
+                            localDate = date,
+                            belongingWeek = week.plusWeeks(1),
+                            autoPause = input.autoPause,
+                            preparedGoalSnapshot = expectedGoal,
+                        ),
+                        prepared,
+                    )
+                    val runId = runs().start(input.copy(startSnapshot = prepared)).getOrNull()!!
+                    val stored = runs().observe(runId).first()!!
+                    assertEquals(RunKind.INTERVAL, stored.kind)
+                    assertEquals(expectedGoal, stored.goalSnapshot)
+                    assertEquals(number, stored.start.selectedStageNumber)
+                    assertEquals(target.paceRange, stored.start.targetPace)
+                    assertNull(stored.start.preparedGoalSnapshot)
+                    assertEquals(sample.stageState!!.copy(belongingWeek = week.plusWeeks(1)), stages().observe().first())
+                }
+            }
+            assertNotNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
+            assertNotNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+        }
+
+    @Test
+    fun `낮은 인터벌 선택에서 도전으로 바꾸면 현재 다음 단계의 일반 도전 목표를 저장한다`() =
+        runTest {
+            val sample = seed()
+            val interval = RunSelection(RunSlotKind.INTERVAL, StageSelection.Lower(4))
+            val input = request(RunKind.CHALLENGE).copy(selection = interval.copy(kind = RunSlotKind.CHALLENGE))
+            val prepared = stages().prepareStart(input).getOrNull()!!
+            val next = calculator.stepAt(sample.stageLadders.single(), 6)!!
+            assertEquals(5, prepared.selectedStageNumber)
+            assertEquals(6, prepared.challengeStageNumber)
+            assertEquals(next.maintenanceGoal, prepared.challengeGoal)
+            assertEquals(next.paceRange, prepared.targetPace)
+            val runId = runs().start(input.copy(startSnapshot = prepared)).getOrNull()!!
+            val stored = runs().observe(runId).first()!!
+            assertEquals(RunKind.CHALLENGE, stored.kind)
+            assertEquals(next.maintenanceGoal, stored.goalSnapshot.goal)
+            assertEquals(6, stored.goalSnapshot.stageNumber)
+            assertEquals(StageSelection.Lower(4), interval.stage)
+        }
+
+    @Test
+    fun `명시적 인터벌의 범위 밖 단계와 종류 불일치는 주간 평가를 남기지 않는다`() =
+        runTest {
+            val sample = seed()
+            clock.advance(Duration.ofDays(7))
+            val interval = request().copy(kind = RunKind.INTERVAL, selection = RunSelection(RunSlotKind.INTERVAL))
+            val invalid =
+                listOf(
+                    interval.copy(selection = RunSelection(RunSlotKind.INTERVAL, StageSelection.Lower(99))),
+                    interval.copy(selection = RunSelection(RunSlotKind.CHALLENGE)),
+                    request().copy(selection = RunSelection(RunSlotKind.INTERVAL)),
+                )
+            for (input in invalid) {
+                assertEquals(DomainResult.Failure(DomainError.Validation("SELECTION_STALE")), stages().prepareStart(input))
+                assertEquals(sample.stageState, stages().observe().first())
+                assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
+                assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+                assertTrue(account.outbox().isEmpty())
+            }
+        }
+
+    @Test
     fun `인터벌은 스테이지 없이 받은 목표와 낮은 단계 snapshot을 보존하고 날짜만 정규화한다`() =
         runTest {
             val source = request().startSnapshot!!
@@ -407,6 +497,10 @@ class PrepareStageStartTest {
     fun `현재 단계나 저장 사다리가 없으면 STAGE_NOT_READY이다`() =
         runTest {
             assertEquals(DomainResult.Failure(DomainError.Validation("STAGE_NOT_READY")), stages().prepareStart(request()))
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation("STAGE_NOT_READY")),
+                stages().prepareStart(request().copy(kind = RunKind.INTERVAL, selection = RunSelection(RunSlotKind.INTERVAL))),
+            )
             val sample = seed()
             account.db.stageDao().upsertStage(sample.stageState!!.copy(ladderId = RunFixtures.LADDER_ID).toEntity())
             assertEquals(DomainResult.Failure(DomainError.Validation("STAGE_NOT_READY")), stages().prepareStart(request()))
@@ -515,6 +609,75 @@ class PrepareStageStartTest {
             assertTrue(account.outbox().isEmpty())
             assertNotNull(runs().start(input.copy(startSnapshot = prepared)).getOrNull())
             assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+        }
+
+    @Test
+    fun `측정 준비는 남아 있는 스테이지 선택을 무시하고 주간 상태와 교체 예약을 보존한다`() =
+        runTest {
+            val sample = seed()
+            val reserved =
+                sample.ladderReservations.single().copy(
+                    id = ids.newId(),
+                    boundary = ReservationBoundary.NEXT_STAGE_RUN,
+                    choice = LadderChoice.DEFAULT,
+                    selectedFirstGoal = sample.stageState!!.maintenanceGoal,
+                    selectedAt = clock.now(),
+                    status = LadderReservationStatus.RESERVED,
+                    appliedLadderId = null,
+                    startStageNumber = null,
+                    appliedAt = null,
+                    appliedWeek = null,
+                )
+            account.db.stageDao().upsertReservations(listOf(reserved.toEntity()))
+            val reservations = account.db.stageDao().listReservations(account.userId.toString())
+            val guide = account.db.weeklyRunGuideDao().get(account.userId.toString(), week)
+            val source = request()
+            val supplied =
+                source.startSnapshot!!.copy(
+                    challengeStageNumber = 4,
+                    challengeGoal = Goal(Axis.DISTANCE, distanceMeters = 4_000.0),
+                    preparedGoalSnapshot = source.goalSnapshot,
+                )
+            val input =
+                source.copy(
+                    kind = RunKind.ASSESSMENT,
+                    startSnapshot = supplied,
+                    checkIn = null,
+                    goalSnapshot =
+                        GoalSnapshot(
+                            GoalSnapshotKind.ASSESSMENT,
+                            null,
+                            null,
+                            null,
+                            AssessmentConfiguration.COMFORTABLE,
+                            5_400_000,
+                        ),
+                )
+            clock.advance(Duration.ofDays(7))
+            for (kind in RunSlotKind.entries) {
+                val selection = RunSelection(kind, StageSelection.Lower(99))
+                val prepared = stages().prepareStart(input.copy(selection = selection)).getOrNull()!!
+                assertNull(prepared.ladderId)
+                assertNull(prepared.currentStageNumber)
+                assertNull(prepared.selectedStageNumber)
+                assertNull(prepared.challengeStageNumber)
+                assertNull(prepared.challengeGoal)
+                assertNull(prepared.targetPace)
+                assertNull(prepared.preparedGoalSnapshot)
+                assertEquals(sample.stageState, stages().observe().first())
+                assertEquals(reservations, account.db.stageDao().listReservations(account.userId.toString()))
+                assertTrue(
+                    account.db
+                        .stageDao()
+                        .observeHistory(account.userId.toString())
+                        .first()
+                        .isEmpty(),
+                )
+                assertEquals(guide, account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+                assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
+                assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+                assertTrue(account.outbox().isEmpty())
+            }
         }
 
     @Test

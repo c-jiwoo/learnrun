@@ -127,6 +127,8 @@ class SyncBackoff(
  * - payload를 못 읽는 행은 그 행만 REJECTED로 격리하고 다음 행을 보낸다.
  * - 전송 중에 새 행이 생기면 [MAX_ROUNDS]까지 다시 돈다. 실행 중인 unique work(KEEP)는 새 예약을 받지 않기 때문이다.
  * - 진행 중(endedAt == null) run의 tracking 행은 보내지 않고 남겨 둔다(1.1.0). start는 그대로 보낸다.
+ * - 009 짧은 기록 전송 보류(`run_upload_holds`) 행이 있는 run도 start만 보내고 나머지 영역 행은 남겨 둔다(009 research 15절).
+ * - ack 대상 outbox 행이나 run 행이 없으면(009 "버리기"가 지운 뒤 늦게 온 ack) 오류 없이 무시한다.
  * - 열린 계정 DB만 다룬다. 예약 작업의 계정과 지금 열린 계정이 다르면 아무것도 보내지 않는다.
  * - 옛 문구 동의(409 CONSENT_VERSION_CHANGED)는 로컬 동의와 outbox 행을 지우고 현재 문구를 다시 받는다.
  * - 보낸 뒤 서버 run 변경분을 받아 409 영역을 병합하고(T115 [ChangePuller]), 병합해 새로 넣은 mutation은 같은 전송에서 한 번 더 보낸다.
@@ -521,6 +523,8 @@ class SyncCoordinatorImpl(
         result: PassResult,
     ): Int {
         val rows = db.outboxDao().listAll().filter { it.kind == OutboxKind.RUN }
+        // hold 행은 006 종료 tracking과 한 트랜잭션에 생기므로 outbox를 읽은 뒤에 읽어야 종료 tracking 행만 보이는 틈이 없다.
+        val held = db.runUploadHoldDao().heldRunIds().toSet()
         // 충돌한 영역은 병합 전까지 그 뒤 변경도 보내지 않는다.
         val blocked = rows.filter { it.state == SyncState.CONFLICT }.map { it.entityId to it.section }.toSet()
         val endedAt = mutableMapOf<String, Instant?>()
@@ -528,6 +532,8 @@ class SyncCoordinatorImpl(
             rows.filter { row ->
                 row.isSendable() &&
                     (row.entityId to row.section) !in blocked &&
+                    // 사용자가 짧은 기록을 보관할지 답하기 전에는 start만 보낸다(009 FR-006).
+                    !(row.entityId in held && row.section != OutboxSections.START) &&
                     // 진행 중 run의 tracking은 종료 뒤에 보낸다(1.1.0).
                     !(
                         row.section == OutboxSections.TRACKING &&
@@ -639,6 +645,7 @@ class SyncCoordinatorImpl(
     ) {
         val dao = db.runDao()
         db.outboxDao().delete(row.mutationId)
+        // 009 "버리기"가 run을 지운 뒤 늦게 온 ack다. 서버 값을 반영할 run이 없으므로 행만 지우고 끝낸다.
         val run = dao.getRun(row.entityId) ?: return
         val section = requireNotNull(OutboxSections.runSection(row.section))
         val left = db.outboxDao().listByEntity(row.entityId)

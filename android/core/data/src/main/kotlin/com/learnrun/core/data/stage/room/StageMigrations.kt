@@ -5,8 +5,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 object StageMigrations {
     /** 기존 행은 근거 예약으로 복구하기 전까지 미확인(null)으로 둔다. */
-    val MIGRATION_6_7: Migration =
-        object : Migration(6, 7) {
+    val MIGRATION_7_8: Migration =
+        object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `stage_ladders` ADD COLUMN `profile_change_id` TEXT")
                 db.execSQL("ALTER TABLE `ladder_replacement_history` ADD COLUMN `profile_change_id` TEXT")

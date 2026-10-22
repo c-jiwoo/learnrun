@@ -151,6 +151,17 @@ class StageRepositoryImpl(
     override suspend fun prepareStart(request: StartRequest): DomainResult<RunStartSnapshot> {
         return databases.write { db, userId ->
             db.transact {
+                val kind =
+                    when (request.kind) {
+                        RunKind.MAINTENANCE -> RunSlotKind.MAINTENANCE
+                        RunKind.CHALLENGE -> RunSlotKind.CHALLENGE
+                        RunKind.INTERVAL -> RunSlotKind.INTERVAL
+                        RunKind.ASSESSMENT -> null
+                    }
+                val explicitSelection = request.selection
+                if (kind != null && explicitSelection != null && explicitSelection.kind != kind) {
+                    return@transact validationFailure("SELECTION_STALE")
+                }
                 val now = clock.now()
                 val zone = clock.zoneId()
                 val evaluationClock =
@@ -161,9 +172,8 @@ class StageRepositoryImpl(
                     }
                 val startedAt = request.startedAt ?: now
                 val date = RunCalendar.localDateOf(startedAt, zone)
-                // Phase 7 선택 연결 전까지 007이 만든 인터벌 시작 조건을 그대로 검증한다.
-                // 스테이지 준비나 목표 재해석으로 호출 측의 인터벌 목표·선택 단계를 덮어쓰지 않는다.
-                if (request.kind == RunKind.INTERVAL) {
+                // 명시적 선택이 없는 기존 007 출발은 전달받은 시작 조건을 보존한다.
+                if (request.kind == RunKind.INTERVAL && explicitSelection == null) {
                     val supplied = request.startSnapshot ?: return@transact validationFailure(ValidationCodes.REQUIRED, "startSnapshot")
                     return@transact supplied
                         .copy(
@@ -227,15 +237,7 @@ class StageRepositoryImpl(
                     }
                 val prepared = preparation.state
                 val ladder = preparation.ladder
-                val kind =
-                    when (request.kind) {
-                        RunKind.MAINTENANCE -> RunSlotKind.MAINTENANCE
-                        RunKind.CHALLENGE -> RunSlotKind.CHALLENGE
-                        RunKind.INTERVAL -> RunSlotKind.INTERVAL
-                        RunKind.ASSESSMENT -> error("Assessment handled above")
-                    }
-                val selection = request.selection ?: RunSelection(kind)
-                if (selection.kind != kind) return@transact validationFailure("SELECTION_STALE")
+                val selection = explicitSelection ?: RunSelection(requireNotNull(kind))
                 val lower = selection.stage as? StageSelection.Lower
                 if (kind != RunSlotKind.CHALLENGE && lower != null &&
                     (lower.stageNumber < prepared.firstStageNumber || lower.stageNumber >= prepared.currentStageNumber)
@@ -289,31 +291,31 @@ class StageRepositoryImpl(
                 val evaluated = ruleEngine?.let { db.recomputeJudgement(userId, run, it, clock) } ?: DomainResult.Success(result)
                 evaluated.flatMap { decision ->
                     if (decision.judgement.status == JudgementStatus.PENDING) return@flatMap DomainResult.Success(Unit)
-                    db.validateJudgementDecision(userId, run, decision, allowLegacyJudgementOnly = ruleEngine == null).flatMap {
-                        run.copy(judgement = decision.judgement, syncState = SyncState.PENDING).validate().map { updated ->
-                            val sync = stored.run.sync.bump(RunSection.JUDGEMENT)
-                            // 판정 열만 교체한다. 시작·tracking·report 원본과 모든 하위 표는 그대로 둔다.
-                            db.runDao().upsertRun(
-                                stored.run.copy(
-                                    judgement =
-                                        JudgementColumns(
-                                            decision.judgement.status,
-                                            decision.judgement.finalizedAt,
-                                            decision.judgement.promotionApplied,
-                                            decision.judgement.stageRunRecognized,
-                                        ),
-                                    syncState = SyncState.PENDING,
-                                    sync = sync,
-                                ),
-                            )
-                            outbox.run(db, updated, RunSection.JUDGEMENT, sync.localRevision(RunSection.JUDGEMENT))
-                            decision.weeklyGuide?.let { db.weeklyRunGuideDao().merge(it.toEntity()) }
-                            decision.stageState?.let { state ->
-                                db.stageDao().upsertStage(state.toEntity())
-                                outbox.foundation(db, userId, state.ladderId, stage = state)
-                            }
-                            Unit
+                    db.validateJudgementDecision(userId, run, decision, allowLegacyJudgementOnly = ruleEngine == null).map {
+                        // 004가 쓰는 판정만 검증한다. 옛 tracking·report는 수정하거나 다시 검증하지 않는다.
+                        val updated = run.copy(judgement = decision.judgement, syncState = SyncState.PENDING)
+                        val sync = stored.run.sync.bump(RunSection.JUDGEMENT)
+                        // 판정 열만 교체한다. 시작·tracking·report 원본과 모든 하위 표는 그대로 둔다.
+                        db.runDao().upsertRun(
+                            stored.run.copy(
+                                judgement =
+                                    JudgementColumns(
+                                        decision.judgement.status,
+                                        decision.judgement.finalizedAt,
+                                        decision.judgement.promotionApplied,
+                                        decision.judgement.stageRunRecognized,
+                                    ),
+                                syncState = SyncState.PENDING,
+                                sync = sync,
+                            ),
+                        )
+                        outbox.run(db, updated, RunSection.JUDGEMENT, sync.localRevision(RunSection.JUDGEMENT))
+                        decision.weeklyGuide?.let { db.weeklyRunGuideDao().merge(it.toEntity()) }
+                        decision.stageState?.let { state ->
+                            db.stageDao().upsertStage(state.toEntity())
+                            outbox.foundation(db, userId, state.ladderId, stage = state)
                         }
+                        Unit
                     }
                 }
             }

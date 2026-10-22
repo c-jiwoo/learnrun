@@ -77,6 +77,19 @@ abstract class RunDao {
         limit: Int,
     ): List<String>
 
+    /**
+     * 009 종료 처리가 끝나지 않은 기록. 종료됐는데 report가 로컬에도 서버에도 없다(report_rule_version·report_revision이 null).
+     * 앱 시작 마무리(PendingReportStartup)가 종료 시각 순서로 다시 처리한다.
+     */
+    @Query(
+        """
+        SELECT id FROM runs
+        WHERE user_id = :userId AND ended_at IS NOT NULL AND report_rule_version IS NULL AND report_revision IS NULL
+        ORDER BY ended_at, id
+        """,
+    )
+    abstract suspend fun endedWithoutReportIds(userId: String): List<String>
+
     @Transaction
     @Query("SELECT * FROM runs WHERE id = :id")
     abstract fun observeAggregate(id: String): Flow<RunAggregate?>

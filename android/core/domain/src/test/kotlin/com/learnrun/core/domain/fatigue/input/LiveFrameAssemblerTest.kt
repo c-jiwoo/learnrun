@@ -57,8 +57,8 @@ class LiveFrameAssemblerTest {
         assertEquals(5_000L, frame.movingMs)
         assertEquals(15.0, frame.distanceMeters)
         assertEquals(FrameState.RUNNING, frame.state)
-        // 첫 샘플은 앞 거리가 없어 0으로 센다.
-        assertEquals(12.0, frame.routeDeltaMeters, 1e-9)
+        // 출발 직후 첫 샘플은 거리 0에서 시작한 것으로 센다.
+        assertEquals(15.0, frame.routeDeltaMeters, 1e-9)
         assertEquals(5, frame.cadence.size)
         assertFalse(frame.dropped)
     }
@@ -147,5 +147,13 @@ class LiveFrameAssemblerTest {
 
         assertEquals(start.plusSeconds(3), assembler.flush()!!.at)
         assertNull(assembler.flush())
+    }
+
+    @Test
+    fun `중간부터 받은 첫 샘플의 거리는 앞 몫이라 세지 않는다`() {
+        val assembler = LiveFrameAssembler()
+        val frame = (101..105).mapNotNull { assembler.add(sample(it)) }.single()
+
+        assertEquals(12.0, frame.routeDeltaMeters, 1e-9)
     }
 }

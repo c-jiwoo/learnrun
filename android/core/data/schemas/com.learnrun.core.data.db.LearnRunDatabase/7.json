@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 7,
-    "identityHash": "33f83fc09517a4a0c803b3c89bbad680",
+    "identityHash": "fb0f01f0c644440fc61a130daea52fa0",
     "entities": [
       {
         "tableName": "users",
@@ -823,7 +823,7 @@
       },
       {
         "tableName": "ladder_replacement_history",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `previous_ladder_id` TEXT NOT NULL, `new_ladder_id` TEXT NOT NULL, `reason` TEXT NOT NULL, `reference_run_id` TEXT, `goal_change_reservation_id` TEXT, `selected_at` INTEGER NOT NULL, `applied_at` INTEGER NOT NULL, `applied_week` TEXT NOT NULL, `previous_last_stage_number` INTEGER NOT NULL, `new_start_stage_number` INTEGER NOT NULL, `new_axis` TEXT NOT NULL, `profile_change_id` TEXT, `new_goal_axis` TEXT NOT NULL, `new_goal_duration_ms` INTEGER, `new_goal_distance_meters` REAL, `new_goal_target_time_ms` INTEGER, `new_goal_target_weight_kg` REAL, `new_goal_period_weeks` INTEGER, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `previous_ladder_id` TEXT NOT NULL, `new_ladder_id` TEXT NOT NULL, `reason` TEXT NOT NULL, `reference_run_id` TEXT, `goal_change_reservation_id` TEXT, `selected_at` INTEGER NOT NULL, `applied_at` INTEGER NOT NULL, `applied_week` TEXT NOT NULL, `previous_last_stage_number` INTEGER NOT NULL, `new_start_stage_number` INTEGER NOT NULL, `new_axis` TEXT NOT NULL, `new_goal_axis` TEXT NOT NULL, `new_goal_duration_ms` INTEGER, `new_goal_distance_meters` REAL, `new_goal_target_time_ms` INTEGER, `new_goal_target_weight_kg` REAL, `new_goal_period_weeks` INTEGER, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -900,11 +900,6 @@
             "columnName": "new_axis",
             "affinity": "TEXT",
             "notNull": true
-          },
-          {
-            "fieldPath": "profileChangeId",
-            "columnName": "profile_change_id",
-            "affinity": "TEXT"
           },
           {
             "fieldPath": "newGoal.axis",
@@ -3328,7 +3323,7 @@
       },
       {
         "tableName": "stage_ladders",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `axis` TEXT NOT NULL, `target_distance_meters` REAL, `source` TEXT NOT NULL, `ladder_reservation_id` TEXT, `goal_change_reservation_id` TEXT, `basis_run_id` TEXT, `basis_measurement_id` TEXT, `first_stage_number` INTEGER NOT NULL, `max_stage_number` INTEGER NOT NULL, `rule_version` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `applied_at` INTEGER NOT NULL, `revision` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `profile_change_id` TEXT, `first_stage_goal_axis` TEXT NOT NULL, `first_stage_goal_duration_ms` INTEGER, `first_stage_goal_distance_meters` REAL, `first_stage_goal_target_time_ms` INTEGER, `first_stage_goal_target_weight_kg` REAL, `first_stage_goal_period_weeks` INTEGER, `first_pace_range_fast_sec_per_km` REAL NOT NULL, `first_pace_range_slow_sec_per_km` REAL NOT NULL, `applied_profile_axis` TEXT, `applied_profile_target_distance_meters` REAL, `applied_profile_goal_axis` TEXT, `applied_profile_goal_duration_ms` INTEGER, `applied_profile_goal_distance_meters` REAL, `applied_profile_goal_target_time_ms` INTEGER, `applied_profile_goal_target_weight_kg` REAL, `applied_profile_goal_period_weeks` INTEGER, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `axis` TEXT NOT NULL, `target_distance_meters` REAL, `source` TEXT NOT NULL, `ladder_reservation_id` TEXT, `goal_change_reservation_id` TEXT, `basis_run_id` TEXT, `basis_measurement_id` TEXT, `first_stage_number` INTEGER NOT NULL, `max_stage_number` INTEGER NOT NULL, `rule_version` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `applied_at` INTEGER NOT NULL, `revision` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `first_stage_goal_axis` TEXT NOT NULL, `first_stage_goal_duration_ms` INTEGER, `first_stage_goal_distance_meters` REAL, `first_stage_goal_target_time_ms` INTEGER, `first_stage_goal_target_weight_kg` REAL, `first_stage_goal_period_weeks` INTEGER, `first_pace_range_fast_sec_per_km` REAL NOT NULL, `first_pace_range_slow_sec_per_km` REAL NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -3422,11 +3417,6 @@
             "notNull": true
           },
           {
-            "fieldPath": "profileChangeId",
-            "columnName": "profile_change_id",
-            "affinity": "TEXT"
-          },
-          {
             "fieldPath": "firstStageGoal.axis",
             "columnName": "first_stage_goal_axis",
             "affinity": "TEXT",
@@ -3468,46 +3458,6 @@
             "columnName": "first_pace_range_slow_sec_per_km",
             "affinity": "REAL",
             "notNull": true
-          },
-          {
-            "fieldPath": "appliedProfileGoal.axis",
-            "columnName": "applied_profile_axis",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "appliedProfileGoal.targetDistanceMeters",
-            "columnName": "applied_profile_target_distance_meters",
-            "affinity": "REAL"
-          },
-          {
-            "fieldPath": "appliedProfileGoal.goal.axis",
-            "columnName": "applied_profile_goal_axis",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "appliedProfileGoal.goal.durationMs",
-            "columnName": "applied_profile_goal_duration_ms",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "appliedProfileGoal.goal.distanceMeters",
-            "columnName": "applied_profile_goal_distance_meters",
-            "affinity": "REAL"
-          },
-          {
-            "fieldPath": "appliedProfileGoal.goal.targetTimeMs",
-            "columnName": "applied_profile_goal_target_time_ms",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "appliedProfileGoal.goal.targetWeightKg",
-            "columnName": "applied_profile_goal_target_weight_kg",
-            "affinity": "REAL"
-          },
-          {
-            "fieldPath": "appliedProfileGoal.goal.periodWeeks",
-            "columnName": "applied_profile_goal_period_weeks",
-            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -3906,11 +3856,48 @@
             ]
           }
         ]
+      },
+      {
+        "tableName": "run_upload_holds",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `held_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "heldAt",
+            "columnName": "held_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '33f83fc09517a4a0c803b3c89bbad680')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fb0f01f0c644440fc61a130daea52fa0')"
     ]
   }
 }

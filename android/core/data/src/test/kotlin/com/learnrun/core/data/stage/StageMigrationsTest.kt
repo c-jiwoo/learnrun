@@ -50,15 +50,15 @@ class StageMigrationsTest {
     fun schema4MigratesWithAppBuilderAndPreservesRunSessionRows() = verifyMigration(4)
 
     @Test
-    fun schema6PreservesLadderAndHistoryWithUnknownProfileBasis() =
+    fun schema7PreservesLadderAndHistoryWithUnknownProfileBasis() =
         runTest {
             val userId = Id(UUID.randomUUID())
             val name = UserDatabaseProvider.fileName(userId)
             val provider = UserDatabaseProvider(context)
             try {
-                oldDatabase(name, 6).use { helper ->
+                oldDatabase(name, 7).use { helper ->
                     val db = helper.writableDatabase
-                    seedOldRows(db, 6)
+                    seedOldRows(db, 7)
                     db.execSQL(
                         """
                         INSERT INTO stage_ladders (id, user_id, axis, source, ladder_reservation_id, basis_measurement_id,
@@ -83,7 +83,7 @@ class StageMigrationsTest {
                 }
                 val database = provider.open(userId)
                 val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
-                assertEquals(7, database.openHelper.readableDatabase.version)
+                assertEquals(8, database.openHelper.readableDatabase.version)
                 assertEquals(7L, ladder.revision)
                 assertEquals(1200000L, ladder.firstStageGoal.durationMs)
                 assertNull(ladder.profileChangeId)
@@ -115,7 +115,10 @@ class StageMigrationsTest {
     fun schema5MigratesWithAppBuilderAndAddsReportDetails() = verifyMigration(5)
 
     @Test
-    fun schema6MigratesWithAppBuilderAndPreservesReportDetails() = verifyMigration(6)
+    fun schema6MigratesWithAppBuilderAndAddsUploadHolds() = verifyMigration(6)
+
+    @Test
+    fun schema7MigratesWithAppBuilderAndPreservesUploadHolds() = verifyMigration(7)
 
     private fun verifyMigration(oldVersion: Int) =
         runTest {
@@ -133,12 +136,14 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(7, migrated.version)
+                assertEquals(8, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
                     buildList {
                         addAll(listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor"))
                         if (oldVersion < 6) add("run_report_details")
+                        // 기존 짧은 기록을 소급해 보류하지 않는다.
+                        if (oldVersion < 7) add("run_upload_holds")
                     }
                 emptyTables.forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
@@ -333,11 +338,11 @@ class StageMigrationsTest {
         }
         if (version >= 6) {
             db.execSQL(
-                """
-                INSERT INTO run_report_details (run_id, in_range_ms, judged_ms, finalized_at)
-                VALUES ('old-run', 1080000, 1200000, 1792369200000)
-                """.trimIndent(),
+                "INSERT INTO run_report_details (run_id, judgement_skipped_reason, finalized_at) VALUES ('old-run', 'TOO_SHORT', 1792369300000)",
             )
+        }
+        if (version >= 7) {
+            db.execSQL("INSERT INTO run_upload_holds (run_id, held_at) VALUES ('old-run', 1792369300000)")
         }
     }
 
@@ -352,6 +357,7 @@ class StageMigrationsTest {
                 if (version >= 3) addAll(listOf("prerun_drafts", "weather_cache"))
                 if (version >= 4) add("run_sessions")
                 if (version >= 6) add("run_report_details")
+                if (version >= 7) add("run_upload_holds")
             }
         return tables.associateWith { table ->
             db.query("SELECT * FROM $table").use { cursor ->

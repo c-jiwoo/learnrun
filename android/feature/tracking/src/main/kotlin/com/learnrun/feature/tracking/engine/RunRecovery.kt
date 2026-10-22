@@ -9,6 +9,7 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.TrackingResult
+import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.NoPolicyInput
@@ -121,9 +122,12 @@ class RunRecovery(
             )
         val policy = policies[context.policy.name] ?: StageRunPolicy
         val state = policy.decodeState(session.policyState, NoPolicyInput, context.start)
+        val closed = policy.finalize(state, final, reason).tracking
         return store.finish(
             session.copy(state = RunSessionState.FINISHING, finishReason = reason),
-            TrackingResult(policy.finalize(state, final, reason).tracking),
+            TrackingResult(closed),
+            // 009 짧은 기록 전송 보류. RunEngine 종료 저장과 같은 기준이다(FR-006).
+            holdUpload = ShortRunPolicy.shouldHold(context.kind, closed),
         )
     }
 

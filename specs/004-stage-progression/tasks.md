@@ -170,18 +170,18 @@ Epic: S15P31E104-122
 
 ### Tests for User Story 5
 
-- [ ] T057 [P] [US5] `WeeklyPlanner`가 인터벌을 자동 배치하지 않는지 golden case에 추가한다: N=3은 유지/유지/도전이며 사용자가 인터벌을 취소해도 다른 회차의 기본 종류는 바뀌지 않는다(FR-022) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/WeeklyPlannerIntervalTest.kt, shared/stage/stage-rule-cases.json)
-- [ ] T058 [P] [US5] 인터벌 선택 테스트: 기록 유지 상태에서만 INTERVAL 가능(기본이 도전인 회차도 유지로 바꾸면 가능), INTERVAL → CHALLENGE 전환 시 인터벌 정보 해제, `experience = NEW`면 `WALK_RUN`(US5-3·4·6, FR-023, FR-024) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyIntervalTest.kt)
-- [ ] T059 [P] [US5] 인터벌과 낮은 단계 테스트: 현재 6에서 INTERVAL·`Lower(5)`를 고르면 선택 단계 5, `ResolvedRunTarget.paceRange`(007에 넘길 단계 범위)는 5단계 기준, current 6 유지, 이 상태에서 CHALLENGE로 바꾸면 Current로 정규화(FR-028, FR-023) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyIntervalLowerStageTest.kt)
-- [ ] T060 [P] [US5] 인터벌 판정 테스트: 007 완료 조건을 채우면 `NOT_APPLICABLE`·`stageRunRecognized=true`·완료 수 +1, 인터벌 자체 통과로 승급 없음(US5-5, FR-025) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/IntervalJudgementTest.kt)
+- [x] T057 [P] [US5] `WeeklyPlanner`가 인터벌을 자동 배치하지 않는지 golden case에 추가한다: N=3은 유지/유지/도전이며 사용자가 인터벌을 취소해도 다른 회차의 기본 종류는 바뀌지 않는다(FR-022) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/WeeklyPlannerIntervalTest.kt, shared/stage/stage-rule-cases.json)
+- [x] T058 [P] [US5] 인터벌 선택 테스트: 기록 유지 상태에서만 INTERVAL 가능(기본이 도전인 회차도 유지로 바꾸면 가능), INTERVAL → CHALLENGE 전환 시 인터벌 정보 해제, `experience = NEW`면 `WALK_RUN`(US5-3·4·6, FR-023, FR-024) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyIntervalTest.kt)
+- [x] T059 [P] [US5] 인터벌과 낮은 단계 테스트: 현재 6에서 INTERVAL·`Lower(5)`를 고르면 선택 단계 5, `ResolvedRunTarget.paceRange`(007에 넘길 단계 범위)는 5단계 기준, current 6 유지, 이 상태에서 CHALLENGE로 바꾸면 Current로 정규화(FR-028, FR-023) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/SelectionPolicyIntervalLowerStageTest.kt)
+- [x] T060 [P] [US5] 인터벌 판정 테스트: 007 완료 조건을 채우면 `NOT_APPLICABLE`·`stageRunRecognized=true`·완료 수 +1, 인터벌 자체 통과로 승급 없음(US5-5, FR-025) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/IntervalJudgementTest.kt)
 
 ### Implementation for User Story 5
 
-- [ ] T061 [US5] `WeeklyPlanner`의 기본 회차 종류가 사용자 인터벌 선택·취소로 바뀌지 않도록 한다(FR-022) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyPlanner.kt)
-- [ ] T062 [US5] `SelectionPolicy`에 INTERVAL 선택 조건, INTERVAL의 `Lower(n)` 해석(FR-028), CHALLENGE 전환 시 해제, `intervalStyle` 결정을 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/SelectionPolicy.kt)
-- [ ] T063 [US5] `CompletionRule`의 인터벌 분기(`tracking.completed`가 없을 때만 쓰는 계산)를 007 `IntervalCompletion.isCompleted(intervals)` port로 연결하고, 007 구현 전까지는 core/fixtures의 fake로 검증한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/CompletionRule.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/FakeIntervalCompletion.kt)
-- [ ] T064 [US5] `RunSelectionPanel`에 인터벌 선택지를 추가하고, 기록 도전으로 바꾸면 인터벌 선택을 지우고 일반 도전 목표를 보여 준다. 인터벌 구성 구역은 005 화면의 007 slot이 맡는다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt)
-- [ ] T065 [P] [US5] 기록 유지에서 인터벌을 선택하는 샘플 시나리오 `STAGE_INTERVAL_SELECTED`를 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
+- [x] T061 [US5] `WeeklyPlanner`의 기본 회차 종류가 사용자 인터벌 선택·취소로 바뀌지 않도록 한다(FR-022) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/WeeklyPlanner.kt)
+- [x] T062 [US5] `SelectionPolicy`에 INTERVAL 선택 조건, INTERVAL의 `Lower(n)` 해석(FR-028), CHALLENGE 전환 시 해제, `intervalStyle` 결정을 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/SelectionPolicy.kt)
+- [x] T063 [US5] `CompletionRule`을 현재 007 저장 계약에 연결한다. `tracking.completed`를 우선하고 없으면 저장된 `intervalSummary.completed`를 읽는다. 둘 다 없으면 판정을 `PENDING`으로 유지하며 구간 목록으로 추정하지 않는다. 실제 007 완료 결과와 Room 판정 연결을 검증한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/CompletionRule.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/JudgementRule.kt)
+- [x] T064 [US5] `RunSelectionPanel`에 인터벌 선택지를 추가하고, 기록 도전으로 바꾸면 인터벌 선택을 지우고 일반 도전 목표를 보여 준다. 인터벌 구성 구역은 005 화면의 007 slot이 맡는다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/selection/RunSelectionPanel.kt)
+- [x] T065 [P] [US5] 기록 유지에서 인터벌을 선택하는 샘플 시나리오 `STAGE_INTERVAL_SELECTED`를 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
 
 **Checkpoint**: 인터벌 배치·선택·인정 규칙이 004 쪽에서 모두 동작한다
 
