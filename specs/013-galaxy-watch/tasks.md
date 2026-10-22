@@ -44,7 +44,7 @@ Epic: S15P31E104-166
 
 ### Tests for User Story 1
 
-- [ ] T008 [P] [US1] 지원 모델, 앱 설치, 권한, 연결 단절을 조합한 `WatchStatus` 결정과 마지막 연결 워치 선택 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchConnectionTest.kt)
+- [x] T008 [P] [US1] 지원 모델, 앱 설치, 권한, 연결 단절을 조합한 `WatchStatus` 결정과 마지막 연결 워치 선택 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchConnectionTest.kt)
 - [ ] T009 [P] [US1] 설정 화면의 미페어링·권한 없음·연결됨·끊김 표시와 설치·권한·설정 이동 action Compose 테스트를 작성한다 (android/feature/foundation/src/test/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreenTest.kt)
 
 ### Implementation for User Story 1
