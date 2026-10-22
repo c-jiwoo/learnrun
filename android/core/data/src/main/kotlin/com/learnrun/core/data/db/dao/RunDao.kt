@@ -48,6 +48,20 @@ abstract class RunDao {
     @Query("SELECT * FROM runs WHERE id = :id")
     abstract suspend fun getAggregate(id: String): RunAggregate?
 
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM runs WHERE user_id = :userId AND kind = 'CHALLENGE'
+          AND judgement_status = 'PASSED' AND ended_at <= :now
+          AND (finalized_at IS NULL OR finalized_at <= :now)
+        ORDER BY ended_at DESC, id DESC LIMIT 1
+        """,
+    )
+    abstract suspend fun latestPassedChallenge(
+        userId: String,
+        now: Instant,
+    ): RunAggregate?
+
     /** 종료된 미확정 기록만 id 순서로 훑는다. report 대기 기록이 다음 페이지를 막지 않는다. */
     @Query(
         """

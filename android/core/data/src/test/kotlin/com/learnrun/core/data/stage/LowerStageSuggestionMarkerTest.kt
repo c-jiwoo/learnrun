@@ -292,6 +292,8 @@ class LowerStageSuggestionMarkerTest {
                 val db = provider.open(account.userId)
                 val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 55, clock, account.userId)
                 db.userProfileDao().upsert(sample.profile.toEntity(null, null))
+                db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
+                db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
                 db.stageLadderDao().insert(sample.stageLadders.single().toEntity())
                 db.stageDao().upsertStage(state.toEntity())
                 db.weeklyRunGuideDao().merge(guide.toEntity())
