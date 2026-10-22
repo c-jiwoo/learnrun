@@ -1,3 +1,7 @@
 __pycache__/
 
 .env.local
+
+# 서버에서만 채우는 env (infra/*/*.env.example 참고)
+infra/jenkins/jenkins.env
+infra/dev-server/server.env
