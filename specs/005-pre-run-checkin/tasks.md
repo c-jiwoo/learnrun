@@ -118,7 +118,7 @@ Epic: S15P31E104-139
 
 ### Tests for User Story 3
 
-- [ ] T036 [P] [US3] `GpsReadinessEvaluator` 테스트: 25m → 18m(나이 1초) SEARCHING → READY, 18m·나이 30초는 SEARCHING, READY 뒤 30m 8초 유지·12초 SEARCHING, 60초 못 잡으면 SLOW, 권한 NONE·위치 서비스 꺼짐 상태, 권한 획득·위치 서비스 켜짐 때 60초 타이머 재시작(FR-017, FR-018, FR-020, research §1) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/GpsReadinessEvaluatorTest.kt)
+- [x] T036 [P] [US3] `GpsReadinessEvaluator` 테스트: 25m → 18m(나이 1초) SEARCHING → READY, 18m·나이 30초는 SEARCHING, READY 뒤 30m 8초 유지·12초 SEARCHING, 60초 못 잡으면 SLOW, 권한 NONE·위치 서비스 꺼짐 상태, 권한 획득·위치 서비스 켜짐 때 60초 타이머 재시작(FR-017, FR-018, FR-020, research §1) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/GpsReadinessEvaluatorTest.kt)
 - [ ] T037 [P] [US3] `GpsFixMonitor` 테스트: STARTED일 때만 구독, ON_STOP이면 `FakeLocationUpdates` 구독 0, 출발 때는 006 요청 등록 ack를 받은 뒤 해제, 워치만이면 구독하지 않음(FR-022) (android/core/data/src/test/kotlin/com/learnrun/core/data/prerun/location/GpsFixMonitorTest.kt)
 - [ ] T038 [P] [US3] 시작 게이트 테스트: GPS가 READY가 아니면 PHONE·PHONE_WATCH 시작 요청을 만들 수 없고 `primaryAction.Start(enabled = false)`다. GPS가 READY여도 유효 방식이 PHONE이고 `phonePosition == null`이면 비활성화되며, 위치를 선택하고 나머지 조건을 만족해야 활성화된다(SC-002, SC-003, data-model §4) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/usecase/StartGateTest.kt)
 - [ ] T039 [P] [US3] Compose UI test: "GPS를 찾는 중이에요" → fix 주입 → "잡혔어요"·버튼 활성·첫 구간 튐 안내 한 번, 60초 뒤 "하늘이 보이는 곳으로 나가 보세요", 권한 NONE·위치 서비스 꺼짐이면 권한 카드(스테이지·측정 모드 모두)(US3-1~5, SC-005) (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/GpsStartBarTest.kt)
