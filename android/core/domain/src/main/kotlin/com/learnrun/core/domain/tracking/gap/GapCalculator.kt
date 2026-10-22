@@ -77,6 +77,22 @@ object GapCalculator {
         }
     }
 
+    /**
+     * 점 사이 GAP 등가 거리(m). [splits]와 같은 경사 규칙(그 점에서 끝나는 수평 30m 창, 처음 30m 안은 첫 창의 경사)이다.
+     * 길이는 `points.size - 1`이고, 점이 2개 미만이거나 창을 하나도 못 만들면 null이다. 009 1분 창·008 판정이 쓴다.
+     */
+    fun segmentGapDistances(
+        points: List<GapPoint>,
+        config: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
+    ): List<Double>? {
+        if (points.size < 2) return null
+        val grades = trailingGrades(points, config)
+        val firstKnown = grades.firstOrNull { it != null } ?: return null
+        return (1 until points.size).map { j ->
+            (points[j].distanceMeters - points[j - 1].distanceMeters) * factor(grades[j] ?: firstKnown, config)
+        }
+    }
+
     /** 각 점에서 끝나는 수평 [TrackingRuleConfig.gapMinHorizontalMeters] 이상 창의 경사. 창을 못 만들면 null. */
     internal fun trailingGrades(
         points: List<GapPoint>,
