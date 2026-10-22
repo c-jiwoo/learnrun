@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 009 결과 화면 자리 표시. 실제 화면은 U1 T045가 붙인다. -->
+    <string name="report_result_title">달리기 결과</string>
+    <string name="report_result_placeholder_message">결과 화면을 준비하고 있어요.</string>
+</resources>

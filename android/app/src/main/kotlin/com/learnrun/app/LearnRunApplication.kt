@@ -8,6 +8,7 @@ import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.report.UploadHoldStartup
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
+import com.learnrun.feature.report.route.KakaoMapInitializer
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -45,6 +46,8 @@ class LearnRunApplication :
         pendingProposalRefresher.install()
         judgementApplier.install()
         uploadHoldStartup.install()
+        // 009: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
+        KakaoMapInitializer.initialize(this)
     }
 
     override val workManagerConfiguration: Configuration

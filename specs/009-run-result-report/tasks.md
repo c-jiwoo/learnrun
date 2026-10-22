@@ -36,12 +36,12 @@ Epic: S15P31E104-180
 
 **Purpose**: 009 모듈·패키지와 판정 기준 원본을 만든다. 저장소 전체 초기화는 001 Setup에서 끝났다고 본다.
 
-- [ ] T001 `android/feature/report` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `android/feature/report/build.gradle.kts`에 `core:domain`·`core:data`·`core:designsystem`·Navigation Compose·Activity(`PickVisualMedia`) 의존성을 001 version catalog로 추가
-- [ ] T002 [P] Macrobenchmark용 `android/benchmark` 모듈을 만들고 `android/settings.gradle.kts`에 등록, release 대상 앱 설정 (`android/benchmark/build.gradle.kts`)
-- [ ] T003 [P] 서버 `elevation`·`run/report` 패키지를 만들고 `server/build.gradle.kts`에 `mil.nga:tiff` 의존성 추가
-- [ ] T004 [P] research 13절 초안 값 전부와 `version: "report-1.0.0"`을 담은 `shared/rules/report-rules.json` 작성
-- [ ] T005 `report-rules.json` 스키마 검사와 `ReportRuleSet` Kotlin 객체 생성 Gradle task를 `android/core/domain/build.gradle.kts`에 추가하고 검사 실패 시 빌드를 멈추게 설정
-- [ ] T082 [P] 카카오맵 SDK 설정: `android/settings.gradle.kts` `dependencyResolutionManagement`에 maven `https://devrepo.kakao.com/nexus/repository/kakaomap-releases/` 추가, version catalog에 `com.kakao.maps.open:android:2.15.2` 추가하고 `feature/report`에 의존성 연결, `local.properties`·Gradle property `learnrun.kakaoNativeAppKey`를 읽어 `BuildConfig.KAKAO_NATIVE_APP_KEY`로 넣기(없으면 빈 문자열, 저장소에 커밋 안 함), 같은 방식으로 `learnrun.kakaoMapEnabled`를 읽어 `BuildConfig.KAKAO_MAP_ENABLED`로 넣기(기본 false), `LearnRunApplication`에서 플래그가 켜져 있고 키가 있을 때만 `KakaoMapSdk.init`, lockfile 갱신. 완료 기준: 플래그를 넣지 않은 빌드는 키가 있어도 `KAKAO_MAP_ENABLED=false`이고, release 빌드는 001이 카카오맵 사용을 결정하기 전까지 property 값과 상관없이 false로 고정(research 5절) (`android/settings.gradle.kts`, `android/gradle/libs.versions.toml`, `android/feature/report/build.gradle.kts`)
+- [x] T001 `android/feature/report` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `android/feature/report/build.gradle.kts`에 `core:domain`·`core:data`·`core:designsystem`·Navigation Compose·Activity(`PickVisualMedia`) 의존성을 001 version catalog로 추가
+- [x] T002 [P] Macrobenchmark용 `android/benchmark` 모듈을 만들고 `android/settings.gradle.kts`에 등록, release 대상 앱 설정 (`android/benchmark/build.gradle.kts`)
+- [x] T003 [P] 서버 `elevation`·`run/report` 패키지를 만들고 `server/build.gradle.kts`에 `mil.nga:tiff` 의존성 추가
+- [x] T004 [P] research 13절 초안 값 전부와 `version: "report-1.0.0"`을 담은 `shared/rules/report-rules.json` 작성
+- [x] T005 `report-rules.json` 스키마 검사와 `ReportRuleSet` Kotlin 객체 생성 Gradle task를 `android/core/domain/build.gradle.kts`에 추가하고 검사 실패 시 빌드를 멈추게 설정
+- [x] T082 [P] 카카오맵 SDK 설정: `android/settings.gradle.kts` `dependencyResolutionManagement`에 maven `https://devrepo.kakao.com/nexus/repository/kakaomap-releases/` 추가, version catalog에 `com.kakao.maps.open:android:2.15.2` 추가하고 `feature/report`에 의존성 연결, `local.properties`·Gradle property `learnrun.kakaoNativeAppKey`를 읽어 `BuildConfig.KAKAO_NATIVE_APP_KEY`로 넣기(없으면 빈 문자열, 저장소에 커밋 안 함), 같은 방식으로 `learnrun.kakaoMapEnabled`를 읽어 `BuildConfig.KAKAO_MAP_ENABLED`로 넣기(기본 false), `LearnRunApplication`에서 플래그가 켜져 있고 키가 있을 때만 `KakaoMapSdk.init`, lockfile 갱신. 완료 기준: 플래그를 넣지 않은 빌드는 키가 있어도 `KAKAO_MAP_ENABLED=false`이고, release 빌드는 001이 카카오맵 사용을 결정하기 전까지 property 값과 상관없이 false로 고정(research 5절) (`android/settings.gradle.kts`, `android/gradle/libs.versions.toml`, `android/feature/report/build.gradle.kts`)
 
 ---
 
@@ -53,7 +53,7 @@ Epic: S15P31E104-180
 
 - [x] T006 [P] 종료 GAP 확정 테스트 작성: DEM 고도가 있으면 006 `GapCalculator`로 1km `gapSplits`·점 사이 GAP 거리를 다시 만들고 `gapSource=DEM`, DEM이 없고 006 `gapSplits`가 있으면 그대로 두고 기기 고도 GAP 거리로 `DEVICE`, 둘 다 없으면 `NONE`·null. 009 안에 별도 GAP 식이 없는지 확인 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/gap/FinalGapResolverTest.kt`)
 - [x] T007 [P] 이동 시간 1분 창 테스트 작성: 자동·수동 일시정지와 `segments`의 `STOPPED_EXCLUDED`를 빼고 시계를 멈춤, `SIGNAL_LOST`·`APP_GAP`에서 창을 끊음, `HEADWIND`는 계산에 영향 없음, 점 사이 GAP 거리가 null이면 원 거리, 마지막 창은 실제 길이, 위치를 잃은 창은 뺌 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/MinutePaceSeriesTest.kt`)
-- [ ] T008 `ReportRuleSet` 구현과 JSON 생성 결과 연결 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ReportRuleSet.kt`)
+- [x] T008 `ReportRuleSet` 구현과 JSON 생성 결과 연결 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ReportRuleSet.kt`)
 - [x] T009 [P] `FinalGapResolver.resolve(run, elevation)` 구현. GAP 계산은 006 `GapCalculator`만 부른다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/gap/FinalGapResolver.kt`)
 - [x] T010 [P] `MinutePaceSeries.build(route, pauses, segments, gapDistances?)` 구현. 008과 같이 쓰는 공개 함수 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/MinutePaceSeries.kt`)
 - [x] T011 [P] `ReportResult`, `ReportDetail`, `Improvement`, `JudgementSkippedReason`, `GapSource`(`DEM`/`DEVICE`/`NONE`), `FinalGap`, `ElevationProfile`, `ElevationPoint` 타입 정의(data-model 1·2절) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/ReportModels.kt`)
@@ -61,7 +61,7 @@ Epic: S15P31E104-180
 - [x] T013 [P] 기기 보조값 `run_report_details` Room entity·DAO와 `ReportDetailRepository` 작성, 001 Room DB에 등록하고 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/`)
 - [x] T014 [P] 고정 고도·`Unavailable`·지연을 고를 수 있는 `FakeElevationRepository` 작성 (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/report/FakeElevationRepository.kt`)
 - [x] T015 [P] 손계산 표본 `G01`~`G10` 골격과 seed `9009`, clock `2026-10-20T06:00:00Z`, 목표 범위 `fast=360, slow=420` 기본값 작성 (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/report/ReportGoldenSamples.kt`)
-- [ ] T016 `feature/report` Hilt 모듈 골격과 결과 화면 route `report/{runId}?entry=FINISH|RECORDS|NOTIFICATION` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/di/ReportModule.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt`)
+- [x] T016 `feature/report` Hilt 모듈 골격과 결과 화면 route `report/{runId}?entry=FINISH|RECORDS|NOTIFICATION` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/di/ReportModule.kt`, `android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt`)
 
 **Checkpoint**: 샘플 기록으로 GAP 1분 페이스를 만들 수 있고(008도 쓸 수 있음), 종료 GAP 확정 함수와 009 기기 보조값 저장소가 생긴다.
 
@@ -261,7 +261,7 @@ Epic: S15P31E104-180
 - 012: `XpBadge`.
 - 013: "워치만" 수신 완료 신호, 휴대폰 기준으로 보정한 심박 시각, 심박 backfill.
 - 001 sync(짧은 기록 hold, T085·T087): `RunRepository.finish`에 `holdUpload` 인자 추가, `SyncCoordinatorImpl`의 run 행 건너뛰기 조건 추가, outbox 삭제 예외(`discard`, `SYNCING` 행 제외), 행이 없는 ack 무시. 서버에 시작 영역만 남는 run의 정리(삭제·만료)는 확인 필요(001 담당, research 15절, T090).
-- 카카오맵(T082·T084): 지도 타일 요청으로 보이는 영역이 카카오로 가는 것이 001 research 9절 원칙에 맞는지 확인 필요(001 담당, research 5절). 결정 전까지 `learnrun.kakaoMapEnabled`(기본 off)를 켠 로컬 빌드에서만 카카오맵을 쓰고, release 빌드는 플래그를 켜지 않는다.
+- 카카오맵(T082·T084): 지도 타일 요청으로 보이는 영역이 카카오로 가는 것이 001 research 9절 원칙에 맞는지 확인 필요(001 담당, research 5절). 결정 전까지 `learnrun.kakaoMapEnabled`(기본 off)를 켠 로컬 빌드에서만 카카오맵을 쓰고, release 빌드는 플래그를 켜지 않는다. 001이 정하기 전까지는 release 배포를 하지 않는다. `implementation`이라 플래그가 꺼져 있어도 release APK에 카카오 네이티브 라이브러리(arm64 약 19MB)가 들어가기 때문이다. 배포가 먼저 필요하면 T084에서 `debugImplementation`과 release용 빈 구현으로 나눈다.
 - 013: "워치만" 짧은 기록에 hold를 걸지는 013이 정한다. 그 전까지는 hold 없이 "저장할까요?"만 묻고 "버리기"는 판정 없이 보관으로 처리한다(spec FR-006, research 15절).
 - 001 계약 1.1.0(선행 조건): `Report.splitPaceCv`(새 필드, `splitPaceVariationSecPerKm`는 deprecated로 남고 009는 쓰지 않음), `Report.improvement`, `Report.gapSource`(`DEM`/`DEVICE`/`NONE`), `Report.elevationProfile`, `Tracking.segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`HEADWIND`·`APP_GAP`). `Pause.kind`에는 새 값을 요청하지 않는다.
 
