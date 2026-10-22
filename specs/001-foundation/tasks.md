@@ -52,6 +52,7 @@ Epic: S15P31E104-82
 - [ ] T166 Draft MR은 빌드하지 않는다(gitlab trigger `skipWorkInProgressMergeRequest`). ready로 바꾸면 그때 빌드한다. MR 댓글 `/jenkins`로 다시 빌드할 수 있게 note trigger를 켠다 (T137 변경) (infra/jenkins/casc.yaml) (S15P31E104-93)
 - [ ] T167 Jenkinsfile은 항상 dev에서 읽고, 빌드할 코드는 Jenkinsfile에서 MR 소스 브랜치(push는 dev)를 직접 받는다. 모든 빌드가 같은 파이프라인으로 돌고 MR이 파이프라인을 바꿀 수 없다 (T137 변경) (Jenkinsfile, infra/jenkins/casc.yaml) (S15P31E104-93)
 - [ ] T168 JCasC 파일을 폴더째 mount해 `git pull`과 reload만으로 반영되게 한다. 파일 하나를 mount하면 pull이 새로 쓴 파일이 컨테이너에 보이지 않는다 (T159 변경) (infra/jenkins/casc/casc.yaml, infra/jenkins/compose.yaml, infra/README.md) (S15P31E104-93)
+- [ ] T169 Jenkins의 Gradle daemon은 10분 쉬면 내리고, Android 빌드는 lock(`flock`)으로 한 번에 하나만 돈다. Android 빌드 둘이 겹치면 서버 메모리(15GB)가 바닥났다 (T165 변경) (Jenkinsfile) (S15P31E104-93)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
