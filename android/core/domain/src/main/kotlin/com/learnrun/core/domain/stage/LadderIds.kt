@@ -1,6 +1,7 @@
 package com.learnrun.core.domain.stage
 
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.UUID
@@ -14,6 +15,26 @@ object LadderIds {
         userId: Id,
         basisId: Id,
     ): Id = Id(uuidV5(LADDER_NAMESPACE, "$userId:$basisId"))
+
+    fun profileChangeId(
+        previousLadderId: Id,
+        profileGoal: AppliedProfileGoal,
+    ): Id {
+        val canonical = AppliedProfileGoal.from(profileGoal.axis, profileGoal.goal, profileGoal.targetDistanceMeters)
+        val goal = canonical.goal
+        val name =
+            listOf(
+                "profile-change-v1",
+                previousLadderId,
+                canonical.axis,
+                if (goal == null) "goal:null" else "goal:present",
+                goal?.durationMs,
+                goal?.distanceMeters?.toBits(),
+                goal?.targetTimeMs,
+                canonical.targetDistanceMeters?.toBits(),
+            ).joinToString(":") { it?.toString() ?: "null" }
+        return Id(uuidV5(LADDER_NAMESPACE, name))
+    }
 
     private fun uuidV5(
         namespace: UUID,

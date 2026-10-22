@@ -23,4 +23,36 @@ public record LadderHistory(
     @Required int previousLastStageNumber,
     @Required int newStartStageNumber,
     @Required Axis newAxis,
-    @Required Goal newGoal) {}
+    @Required Goal newGoal,
+    @Nullable UUID profileChangeId) {
+  public LadderHistory(
+      UUID id,
+      UUID previousLadderId,
+      UUID newLadderId,
+      LadderReplacementReason reason,
+      @Nullable UUID referenceRunId,
+      @Nullable UUID goalChangeReservationId,
+      Instant selectedAt,
+      Instant appliedAt,
+      LocalDate appliedWeek,
+      int previousLastStageNumber,
+      int newStartStageNumber,
+      Axis newAxis,
+      Goal newGoal) {
+    this(
+        id,
+        previousLadderId,
+        newLadderId,
+        reason,
+        referenceRunId,
+        goalChangeReservationId,
+        selectedAt,
+        appliedAt,
+        appliedWeek,
+        previousLastStageNumber,
+        newStartStageNumber,
+        newAxis,
+        newGoal,
+        null);
+  }
+}

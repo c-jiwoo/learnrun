@@ -12,6 +12,7 @@ import com.learnrun.core.domain.port.InitialLadder
 import com.learnrun.core.domain.port.StageDecision
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartDecision
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.JudgementContext
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
@@ -136,6 +137,12 @@ class StageRuleEngineImpl(
                         basisMeasurementId = reservation.measurementId,
                     ),
                 clock = applicationClock,
+                appliedProfileGoal =
+                    AppliedProfileGoal.from(
+                        reservation.axis,
+                        reservation.goal,
+                        if (reservation.axis == Axis.RECORD) reservation.goal?.distanceMeters ?: target else null,
+                    ),
             )
         val first = checkNotNull(calculator.stepAt(ladder, 1))
         val guide =

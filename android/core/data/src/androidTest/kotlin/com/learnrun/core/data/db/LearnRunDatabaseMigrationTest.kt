@@ -171,10 +171,35 @@ class LearnRunDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate5To6KeepsLegacyLadderAndAddsNullableBasis() {
+        helper.createDatabase(DB_NAME, 5).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO stage_ladders (id, user_id, axis, source, ladder_reservation_id, basis_measurement_id,
+                    first_stage_number, first_stage_goal_axis, first_stage_goal_duration_ms,
+                    first_pace_range_fast_sec_per_km, first_pace_range_slow_sec_per_km, max_stage_number,
+                    rule_version, created_at, applied_at, revision, updated_at)
+                VALUES ('legacy', 'u-1', 'DURATION', 'FIRST_ASSESSMENT', 'reservation', 'measurement',
+                    1, 'DURATION', 1200000, 345, 375, 30, 'stage-1.0.0', 1, 1, 7, 1)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(DB_NAME, 6, true, *MIGRATIONS).use { db ->
+            db.query("SELECT first_stage_goal_duration_ms, revision, profile_change_id, applied_profile_axis FROM stage_ladders").use {
+                it.moveToFirst()
+                assertEquals(1200000L, it.getLong(0))
+                assertEquals(7L, it.getLong(1))
+                assertEquals(true, it.isNull(2))
+                assertEquals(true, it.isNull(3))
+            }
+        }
+    }
+
     private companion object {
         const val DB_NAME = "migration-test.db"
 
         // 수동 migration 목록. 앱 builder와 같은 목록을 써야 한다.
-        val MIGRATIONS: Array<Migration> = arrayOf(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5)
+        val MIGRATIONS: Array<Migration> = arrayOf(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5, StageMigrations.MIGRATION_5_6)
     }
 }

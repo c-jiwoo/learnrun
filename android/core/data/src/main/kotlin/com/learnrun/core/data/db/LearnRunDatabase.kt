@@ -65,9 +65,10 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 3: 005 prerun_drafts, weather_cache 로컬 전용 표 추가(PRE_RUN_MIGRATION_2_3).
  * - 4: 006 진행 중 달리기 재개 표 run_sessions 추가(표만 늘어 AutoMigration).
  * - 5: 004 사다리·주간 안내·인정 run·평가 cursor 표 추가(수동 4→5 migration).
+ * - 6: 004 즉시 프로필 변경 근거와 적용한 프로필 목표 추가(수동 5→6 migration).
  */
 @Database(
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 3, to = 4)],
     entities = [

@@ -278,6 +278,7 @@ fun LadderReplacementHistory.toEntity(): LadderReplacementHistoryEntity =
         newStartStageNumber = newStartStageNumber,
         newAxis = newAxis,
         newGoal = newGoal.toColumns(),
+        profileChangeId = profileChangeId?.toString(),
     )
 
 fun LadderReplacementHistoryEntity.toDomain(): LadderReplacementHistory =
@@ -296,4 +297,5 @@ fun LadderReplacementHistoryEntity.toDomain(): LadderReplacementHistory =
         newStartStageNumber = newStartStageNumber,
         newAxis = newAxis,
         newGoal = newGoal.toDomain(),
+        profileChangeId = profileChangeId?.toId(),
     )

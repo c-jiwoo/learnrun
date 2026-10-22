@@ -5,6 +5,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.LadderStep
@@ -28,6 +29,7 @@ class LadderCalculator(
         firstStageNumber: Int,
         basis: LadderBasis,
         clock: Clock,
+        appliedProfileGoal: AppliedProfileGoal? = null,
     ): StageLadder {
         require(axis != Axis.WEIGHT) { "WEIGHT is not a running stage axis" }
         require(firstGoal.axis == axis) { "The first goal must match the ladder axis" }
@@ -35,6 +37,9 @@ class LadderCalculator(
         require(source != LadderSource.FIRST_ASSESSMENT || firstStageNumber == 1) { "The first ladder must start at stage 1" }
         require(basis.validate(source) is DomainResult.Success) { "Invalid ladder basis" }
         require(firstPace.validate() is DomainResult.Success) { "Invalid first pace range" }
+        require(appliedProfileGoal == null || (appliedProfileGoal.axis == axis && appliedProfileGoal.validate() is DomainResult.Success)) {
+            "Invalid applied profile goal"
+        }
         if (axis == Axis.RECORD) {
             require(targetDistanceMeters != null && targetDistanceMeters.isFinite() && targetDistanceMeters > 0.0) {
                 "A record ladder requires a positive finite target distance"
@@ -50,7 +55,7 @@ class LadderCalculator(
         val basisId =
             when (source) {
                 LadderSource.FIRST_ASSESSMENT, LadderSource.REASSESSMENT -> requireNotNull(basis.ladderReservationId)
-                LadderSource.GOAL_CHANGE -> requireNotNull(basis.goalChangeReservationId)
+                LadderSource.GOAL_CHANGE -> requireNotNull(basis.goalChangeReservationId ?: basis.profileChangeId)
             }
         val now = clock.now()
         return StageLadder(
@@ -72,6 +77,8 @@ class LadderCalculator(
             appliedAt = now,
             revision = 0L,
             updatedAt = now,
+            profileChangeId = basis.profileChangeId,
+            appliedProfileGoal = appliedProfileGoal,
         )
     }
 

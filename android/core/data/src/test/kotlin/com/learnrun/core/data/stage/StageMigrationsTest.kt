@@ -20,6 +20,7 @@ import com.learnrun.core.domain.stage.model.RunSlotKind
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +49,60 @@ class StageMigrationsTest {
     @Test
     fun schema4MigratesWithAppBuilderAndPreservesRunSessionRows() = verifyMigration(4)
 
+    @Test
+    fun schema5PreservesLadderAndHistoryWithUnknownProfileBasis() =
+        runTest {
+            val userId = Id(UUID.randomUUID())
+            val name = UserDatabaseProvider.fileName(userId)
+            val provider = UserDatabaseProvider(context)
+            try {
+                oldDatabase(name, 5).use { helper ->
+                    val db = helper.writableDatabase
+                    seedOldRows(db, 5)
+                    db.execSQL(
+                        """
+                        INSERT INTO stage_ladders (id, user_id, axis, source, ladder_reservation_id, basis_measurement_id,
+                            first_stage_number, first_stage_goal_axis, first_stage_goal_duration_ms,
+                            first_pace_range_fast_sec_per_km, first_pace_range_slow_sec_per_km,
+                            max_stage_number, rule_version, created_at, applied_at, revision, updated_at)
+                        VALUES ('legacy-ladder', ?, 'DURATION', 'FIRST_ASSESSMENT', 'reservation', 'measurement',
+                            1, 'DURATION', 1200000, 345, 375, 30, 'stage-1.0.0', 1, 1, 7, 1)
+                        """.trimIndent(),
+                        arrayOf(userId.toString()),
+                    )
+                    db.execSQL(
+                        """
+                        INSERT INTO ladder_replacement_history (id, user_id, previous_ladder_id, new_ladder_id,
+                            reason, goal_change_reservation_id, selected_at, applied_at, applied_week,
+                            previous_last_stage_number, new_start_stage_number, new_axis, new_goal_axis, new_goal_duration_ms)
+                        VALUES ('legacy-history', ?, 'previous', 'next', 'GOAL_CHANGE', 'genuine-reservation',
+                            1, 1, '2026-10-19', 8, 9, 'DURATION', 'DURATION', 1200000)
+                        """.trimIndent(),
+                        arrayOf(userId.toString()),
+                    )
+                }
+                val database = provider.open(userId)
+                val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
+                assertEquals(6, database.openHelper.readableDatabase.version)
+                assertEquals(7L, ladder.revision)
+                assertEquals(1200000L, ladder.firstStageGoal.durationMs)
+                assertNull(ladder.profileChangeId)
+                assertNull(ladder.appliedProfileGoal)
+                database.openHelper.readableDatabase
+                    .query(
+                        "SELECT goal_change_reservation_id, profile_change_id FROM ladder_replacement_history",
+                    ).use {
+                        it.moveToFirst()
+                        assertEquals("genuine-reservation", it.getString(0))
+                        assertEquals(true, it.isNull(1))
+                    }
+                provider.lock()
+                assertEquals(ladder, provider.open(userId).stageLadderDao().get("legacy-ladder"))
+            } finally {
+                provider.delete(userId)
+            }
+        }
+
     private fun verifyMigration(oldVersion: Int) =
         runTest {
             val userId = Id(UUID.randomUUID())
@@ -64,7 +119,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(5, migrated.version)
+                assertEquals(6, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor").forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
