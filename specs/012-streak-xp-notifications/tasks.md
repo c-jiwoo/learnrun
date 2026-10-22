@@ -64,7 +64,7 @@ Epic: S15P31E104-241
 - [x] T016 [P] [US1] `XpAwardWriter`·확정 병합 테스트: 판정 확정 직후 `PROVISIONAL` 행, 서버 행 수신 시 `CONFIRMED`, 값이 다르면 서버 값으로 바꾸고 불일치 로그, 서버 행이 먼저 오면 바로 `CONFIRMED` (android/core/data/src/test/kotlin/com/learnrun/core/data/engagement/XpAwardWriterTest.kt)
 - [x] T017 [P] [US1] "+N XP" 1초 테스트: in-memory Room에서 판정 확정(측정은 `MeasurementResult` 저장) 시각부터 `observeRunAward`가 행을 내보낼 때까지 1초 이내(배지 표시는 feature 모듈이라 T018이 본다), offline에서도 같은 결과 (android/core/data/src/test/kotlin/com/learnrun/core/data/engagement/XpAwardLatencyTest.kt)
 - [x] T018 [P] [US1] 009 결과 화면 XP 자리 port 테스트: 009가 이미 `XpSource`→`XpBadgeLabel`로 "+N XP"를 그리므로 012는 `XpSource`만 구현한다. 적립 행이 있으면 `XpBadge(amount)`, 없으면 null(009가 자리를 그리지 않음, US1-4) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/XpRepositoryXpSourceTest.kt)
-- [ ] T019 [P] [US1] 누적 XP Compose UI test: `EngagementSummaryHeader`와 `HomeEngagementBar`가 같은 `observeTotal` 값(행 합계)을 표시, 행이 없으면 0 XP, 새 행이 들어오면 둘 다 갱신 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/TotalXpDisplayTest.kt)
+- [x] T019 [P] [US1] 누적 XP Compose UI test(Robolectric): `EngagementSummaryHeader`와 `HomeEngagementBar`가 같은 `observeTotal` 값(행 합계)을 표시, 행이 없으면 0 XP, 새 행이 들어오면 둘 다 갱신 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/TotalXpDisplayTest.kt)
 
 ### Implementation for User Story 1
 
