@@ -44,6 +44,8 @@ Epic: S15P31E104-241
 - [x] T011 [P] `FakeEngagementApi` 작성: run 동기화 직후 같은 규칙으로 XP 확정 행 주입(`confirmAward`), 주 병합·설정 저장 응답, debug 메뉴 "다른 기기에서 저장"(서버 설정의 `notificationDeviceId`를 다른 값으로 바꿈) fake flavor Hilt 모듈 포함. 010 FakeFeedbackApi처럼 core:data fake source set에 둔다 (android/core/data/src/fake/kotlin/com/learnrun/core/data/engagement/FakeEngagementApi.kt)
 - [x] T012 001 `SyncCoordinator`에 engagement 동기화 단계를 run 다음 순서로 등록(XP 증분 조회, 주 결과 sync, 알림 설정 조회, reminder log). 001 `SyncCoordinatorImpl`에는 전송 뒤 `SyncStep` 목록(Hilt multibinding) hook만 더하고, 012 하위 단계(`EngagementSyncPart`)는 각 User Story가 더한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/EngagementSyncStep.kt)
 
+- [x] T078 (T007 변경) DB 11에 맞춰 001·004·006 Room migration 테스트의 최신 버전 기대값을 11로 올리고, 10→11 경로와 012 표가 비어 있는지 확인을 더한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/stage/StageMigrationsTest.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/tracking/RunSessionsSchemaTest.kt)
+
 **Checkpoint**: 모델·저장 구조·fake port 준비 완료
 
 ---
