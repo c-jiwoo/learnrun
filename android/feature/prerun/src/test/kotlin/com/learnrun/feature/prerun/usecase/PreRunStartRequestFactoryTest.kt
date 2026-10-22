@@ -4,9 +4,13 @@ import com.learnrun.core.domain.assessment.AssessmentPlanFactory
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.errorOrNull
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunStartSnapshot
+import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunDraft
@@ -23,9 +27,13 @@ import com.learnrun.core.domain.tracking.RunPolicyKey
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.InMemoryRunRepository
+import com.learnrun.core.fixtures.fake.InMemoryStageRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.interval.IntervalSamples
 import com.learnrun.core.fixtures.prerun.PreRunPlans
+import com.learnrun.core.fixtures.tracking.TrackingStarts
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -86,21 +94,41 @@ class PreRunStartRequestFactoryTest {
     }
 
     @Test
-    fun `낮은 단계 선택은 현재 단계를 고치지 않고 선택 의도로 전달한다`() {
-        val ladder = bundle.stageLadders.single()
-        val stage =
-            requireNotNull(bundle.stageState).copy(
-                currentStageNumber = 6,
-                challengeGoal = requireNotNull(LadderCalculator().stepAt(ladder, 7)).maintenanceGoal,
-            )
-        val plan6 = PreRunPlans.ready(bundle.copy(stageState = stage))
-        val selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5))
-        val request = factory.create(draft, state.copy(todayPlan = plan6, selection = selection), profile).getOrNull()!!
-        assertEquals(selection, request.start.selection)
-        val target = ResolveRunSelection()(plan6, requireNotNull(request.start.selection)).getOrNull()!!
-        assertEquals(6, target.currentStageNumber)
-        assertEquals(5, target.selectedStageNumber)
-    }
+    fun `낮은 단계 선택은 현재 단계를 고치지 않고 선택 의도로 전달한다`() =
+        runTest {
+            val ladder = bundle.stageLadders.single()
+            val stage =
+                requireNotNull(bundle.stageState).copy(
+                    currentStageNumber = 6,
+                    challengeGoal = requireNotNull(LadderCalculator().stepAt(ladder, 7)).maintenanceGoal,
+                )
+            val plan6 = PreRunPlans.ready(bundle.copy(stageState = stage))
+            val selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(5))
+            val request = factory.create(draft, state.copy(todayPlan = plan6, selection = selection), profile).getOrNull()!!
+            assertEquals(selection, request.start.selection)
+            val target = ResolveRunSelection()(plan6, requireNotNull(request.start.selection)).getOrNull()!!
+            assertEquals(6, target.currentStageNumber)
+            assertEquals(5, target.selectedStageNumber)
+            val stored = InMemoryStageRepository(profile.userId, clock, InMemoryRunRepository(profile.userId, clock, ids))
+            // 기존 InMemory는 snapshot을 조립하지 않는다. 이 경계 fake만 실제 004 선택 해석으로 보완한다.
+            val consumer =
+                object : StageRepository by stored {
+                    override suspend fun prepareStart(request: StartRequest): DomainResult<RunStartSnapshot> =
+                        ResolveRunSelection()(plan6, requireNotNull(request.selection)).map { resolved ->
+                            requireNotNull(TrackingStarts.maintenance25Min().startSnapshot).copy(
+                                runId = request.runId ?: ids.newId(),
+                                ladderId = resolved.ladderId,
+                                currentStageNumber = resolved.currentStageNumber,
+                                selectedStageNumber = resolved.selectedStageNumber,
+                                targetPace = resolved.paceRange,
+                            )
+                        }
+                }
+            val snapshot = requireNotNull(consumer.prepareStart(request.start).getOrNull())
+            assertEquals(6, snapshot.currentStageNumber)
+            assertEquals(5, snapshot.selectedStageNumber)
+            assertNotNull(snapshot.validate().getOrNull())
+        }
 
     @Test
     fun `GPS 미준비와 PHONE 위치 미선택과 미완료 체크인은 요청을 만들지 않는다`() {
