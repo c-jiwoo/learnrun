@@ -7,6 +7,7 @@ import com.learnrun.core.data.db.entity.run.RunSyncColumns
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.data.report.RunUploadHoldEntity
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
@@ -138,11 +139,19 @@ class RunRepositoryImpl
             id: RunId,
             result: TrackingResult,
             origin: CompletionOrigin,
+            holdUpload: Boolean,
         ): DomainResult<Unit> {
             val valid = result.validate()
             if (valid is DomainResult.Failure) return valid
+            // 009 짧은 기록 hold 행은 종료 tracking·outbox와 같은 트랜잭션에 넣는다. 나누면 그 사이 sync가 tracking 행을 보낼 수 있다.
+            val hold: suspend (LearnRunDatabase) -> Unit =
+                if (holdUpload) {
+                    { db -> db.runUploadHoldDao().insert(RunUploadHoldEntity(id.toString(), clock.now())) }
+                } else {
+                    {}
+                }
             val saved =
-                update(id) { run, _ ->
+                update(id, afterSave = hold) { run, _ ->
                     if (!run.inProgress) {
                         validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
                     } else {
@@ -230,15 +239,21 @@ class RunRepositoryImpl
             }
         }
 
-        /** 저장된 run을 읽어 [change]로 바꾸고, 바뀐 영역의 local revision·outbox와 함께 한 트랜잭션에 저장한다. */
+        /**
+         * 저장된 run을 읽어 [change]로 바꾸고, 바뀐 영역의 local revision·outbox와 함께 한 트랜잭션에 저장한다.
+         * [afterSave]는 저장이 성공했을 때 같은 트랜잭션 안에서 부른다.
+         */
         private suspend fun update(
             id: RunId,
+            afterSave: suspend (LearnRunDatabase) -> Unit = {},
             change: (RunRecord, RunAggregate) -> DomainResult<Change>,
         ): DomainResult<Unit> =
             databases.write { db, _ ->
                 db.transact {
                     val stored = db.runDao().getAggregate(id.toString()) ?: return@transact runNotFound()
-                    change(stored.toDomain(), stored).flatMap { saveChange(db, stored, it) }
+                    val saved = change(stored.toDomain(), stored).flatMap { saveChange(db, stored, it) }
+                    if (saved is DomainResult.Success) afterSave(db)
+                    saved
                 }
             }
 

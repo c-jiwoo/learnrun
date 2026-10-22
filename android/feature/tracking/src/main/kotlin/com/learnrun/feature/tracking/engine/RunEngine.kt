@@ -16,6 +16,7 @@ import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.VoiceLog
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
+import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.tracking.AltitudeSource
 import com.learnrun.core.domain.tracking.CompletionEvaluator
 import com.learnrun.core.domain.tracking.ContinuousMovingTracker
@@ -592,8 +593,10 @@ class RunEngine(
         val tracking = finalTracking ?: return DomainResult.Success(Unit)
         val reason = finishReason ?: FinishReason.USER
         session = sessionRecord(now()).copy(state = RunSessionState.FINISHING, finishReason = reason)
+        // 009 짧은 기록은 사용자가 보관할지 답할 때까지 서버 전송을 보류한다. 종료 tracking과 한 트랜잭션에 쓴다(FR-006).
+        val holdUpload = ShortRunPolicy.shouldHold(context.kind, tracking)
         // Room 예외도 저장 실패로 보고 FINISHING으로 남겨 다시 시도한다(FR-004).
-        val result = guarded { store.finish(session, TrackingResult(tracking)) }
+        val result = guarded { store.finish(session, TrackingResult(tracking), holdUpload) }
         if (result is DomainResult.Success) {
             finished = true
             emit(RunEvent.Finished(context.runId))

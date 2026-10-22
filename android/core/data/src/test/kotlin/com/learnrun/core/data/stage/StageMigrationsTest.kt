@@ -51,6 +51,9 @@ class StageMigrationsTest {
     @Test
     fun schema5MigratesWithAppBuilderAndAddsReportDetails() = verifyMigration(5)
 
+    @Test
+    fun schema6MigratesWithAppBuilderAndAddsUploadHolds() = verifyMigration(6)
+
     private fun verifyMigration(oldVersion: Int) =
         runTest {
             val userId = Id(UUID.randomUUID())
@@ -67,10 +70,15 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(6, migrated.version)
+                assertEquals(7, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
-                    listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor", "run_report_details")
+                    buildList {
+                        addAll(listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor"))
+                        if (oldVersion < 6) add("run_report_details")
+                        // 기존 짧은 기록을 소급해 보류하지 않는다.
+                        add("run_upload_holds")
+                    }
                 emptyTables.forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
                         cursor.moveToFirst()
@@ -262,6 +270,11 @@ class StageMigrationsTest {
                 """.trimIndent(),
             )
         }
+        if (version >= 6) {
+            db.execSQL(
+                "INSERT INTO run_report_details (run_id, judgement_skipped_reason, finalized_at) VALUES ('old-run', 'TOO_SHORT', 1792369300000)",
+            )
+        }
     }
 
     private fun snapshots(
@@ -274,6 +287,7 @@ class StageMigrationsTest {
                 if (version >= 2) add("onboarding_progress")
                 if (version >= 3) addAll(listOf("prerun_drafts", "weather_cache"))
                 if (version >= 4) add("run_sessions")
+                if (version >= 6) add("run_report_details")
             }
         return tables.associateWith { table ->
             db.query("SELECT * FROM $table").use { cursor ->
