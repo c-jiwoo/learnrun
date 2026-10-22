@@ -48,6 +48,13 @@ Epic: S15P31E104-82
 - [x] T161 서버 clone 위치를 `/srv/S15P31E104`에서 `/home/ubuntu/workspace/S15P31E104`로 옮긴다. 폴더를 그대로 옮기고(서버 env 파일 포함) nginx·Docker drop-in 심볼릭 링크와 두 compose를 새 위치에서 다시 올린 뒤 quickstart E-1·E-2·E-2b와 Jenkins 로그인을 확인한다 (T158 변경) (infra/README.md, infra/jenkins/compose.yaml, specs/001-foundation/research.md) (S15P31E104-216)
 - [x] T162 Jenkins 플러그인을 더한다: 단계별 막대 현황(`pipeline-stage-view`)·단계 그래프(`pipeline-graph-view`), 콘솔 색상(`ansicolor`), Android lint·컴파일 경고 수집(`warnings-ng`, Jenkinsfile `recordIssues`, 빌드 성패는 바꾸지 않음), 상태 배지(`embeddable-build-status`), Grafana 연동용 지표(`prometheus`, tailnet 전용), OS를 따르는 테마(`dark-theme`) (T159 변경) (infra/jenkins/plugins.txt, infra/jenkins/casc.yaml, Jenkinsfile) (S15P31E104-216)
 - [ ] T163 Mattermost 빌드 알림에 결과별 GIF를 붙인다: MR 빌드는 MR 링크, push 빌드는 커밋 링크를 메시지에 달고, 성공은 `success.gif`, 실패는 `failure.gif`를 저장소 `infra/nginx/static/ci/`에 두고 공개 nginx `/static/ci/`로 제공하며, 알림은 색 막대(성공 초록·실패 빨강)와 GIF를 attachment로 보낸다. nginx(`www-data`)는 `ubuntu` 그룹으로 clone을 읽는다 (T138 변경) (Jenkinsfile, infra/nginx/learnrun.conf, infra/nginx/static/ci/, infra/README.md) (S15P31E104-93)
+- [ ] T165 Jenkins 빌드를 동시에 돌린다. `disableConcurrentBuilds`를 빼고 배포만 lock(`flock`)으로 하나씩, 더 새 커밋이 이미 배포됐으면 건너뛴다 (T137 변경) (Jenkinsfile) (S15P31E104-93)
+- [ ] T166 Draft MR은 빌드하지 않는다(gitlab trigger `skipWorkInProgressMergeRequest`). ready로 바꾸면 그때 빌드한다. MR 댓글 `/jenkins`로 다시 빌드할 수 있게 note trigger를 켠다 (T137 변경) (infra/jenkins/casc.yaml) (S15P31E104-93)
+- [ ] T167 Jenkinsfile은 항상 dev에서 읽고, 빌드할 코드는 Jenkinsfile에서 MR 소스 브랜치(push는 dev)를 직접 받는다. 모든 빌드가 같은 파이프라인으로 돌고 MR이 파이프라인을 바꿀 수 없다 (T137 변경) (Jenkinsfile, infra/jenkins/casc.yaml) (S15P31E104-93)
+- [ ] T168 JCasC 파일을 폴더째 mount해 `git pull`과 reload만으로 반영되게 한다. 파일 하나를 mount하면 pull이 새로 쓴 파일이 컨테이너에 보이지 않는다 (T159 변경) (infra/jenkins/casc/casc.yaml, infra/jenkins/compose.yaml, infra/README.md) (S15P31E104-93)
+- [ ] T169 Jenkins의 Gradle daemon은 10분 쉬면 내리고, Android 빌드는 lock(`flock`)으로 한 번에 하나만 돈다. Android 빌드 둘이 겹치면 서버 메모리(15GB)가 바닥났다 (T165 변경) (Jenkinsfile) (S15P31E104-93)
+- [ ] T170 동시 빌드를 되돌린다. `disableConcurrentBuilds`와 executor 1개로 작업 폴더 하나에서 증분 빌드를 유지하고, Android lock은 뺀다. 배포 lock과 옛 커밋 배포 건너뛰기, daemon 정리는 둔다 (T165 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml) (S15P31E104-93)
+- [ ] T171 한쪽 단계가 실패하면 나머지를 바로 멈추고(failFast), 이미 성공한 조합(MR은 소스+dev 커밋, dev는 dev 커밋)은 건너뛴다. dev push는 마지막으로 성공한 dev 커밋부터 바뀐 것을 본다 (T137 변경) (Jenkinsfile) (S15P31E104-93)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
@@ -161,6 +168,7 @@ Epic: S15P31E104-82
 - [ ] T154 `LearnRunNavHost.kt`의 `onboarding` 자리 표시를 002 `onboardingGraph(navController, reminderContent, onCompleted)`로 바꾼다. `reminderContent`에는 012 구현 전까지 건너뛰기만 있는 자리 표시를 넘기고, `onCompleted`는 권한 설명 → 배터리 안내 → 측정 시작 순서(FR-006)로 보낸다. `app`이 `:feature:onboarding`에 이미 의존한다 (002 T022·T052·T055) (T068 변경) (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-133)
 - [ ] T157 `app` 내비게이션에 온보딩 진입 차단을 붙인다. 002 `OnboardingRepository.observeCompleted()`가 false면 stage 홈·측정 시작·달리기 시작 진입을 `onboarding`(`onboarding/resume`)으로 돌리고 "온보딩을 마쳐요"를 보여 준다(002 FR-024, 002 T056) (T068 변경) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-133)
 - [x] T155 WEIGHT를 스테이지 축에서 제외하고 프로필 목표는 보존한다. 스테이지 상태·예약·교체 이력의 Android·서버·OpenAPI 검증을 맞춘다 (T019·T082 변경) (S15P31E104-162)
+- [x] T164 재측정 KEEP 예약은 `selectedFirstGoal` 축 비교에서 뺀다(data-model 10절). Android·서버 검증과 회귀 테스트 (T155 변경) (LadderReservation.kt, FoundationPayloadValidator.java) (S15P31E104-230)
 
 **Checkpoint**: 002~014는 `core/domain` 1.1.0 모델·port, `core/fixtures` 샘플, `fakeDebug` variant, `PhraseRegistry`·`checkCoachPhrases`, 서버 `foundation:sync`·`GET /consent-documents`·도메인 이벤트로 자기 기능을 개발할 수 있다(SC-005).
 

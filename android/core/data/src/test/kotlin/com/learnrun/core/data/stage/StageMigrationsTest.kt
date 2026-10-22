@@ -83,7 +83,7 @@ class StageMigrationsTest {
                 }
                 val database = provider.open(userId)
                 val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
-                assertEquals(9, database.openHelper.readableDatabase.version)
+                assertEquals(10, database.openHelper.readableDatabase.version)
                 assertEquals(7L, ladder.revision)
                 assertEquals(1200000L, ladder.firstStageGoal.durationMs)
                 assertNull(ladder.profileChangeId)
@@ -124,6 +124,10 @@ class StageMigrationsTest {
     @Test
     fun schema8MigratesWithAppBuilderAndPreservesFeedbackRows() = verifyMigration(8)
 
+    // 009: 9→10은 record_cards 표만 늘어난다(AutoMigration).
+    @Test
+    fun schema9MigratesWithAppBuilderAndAddsRecordCards() = verifyMigration(9)
+
     private fun verifyMigration(oldVersion: Int) =
         runTest {
             val userId = Id(UUID.randomUUID())
@@ -140,7 +144,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(9, migrated.version)
+                assertEquals(10, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
                     buildList {
@@ -150,6 +154,7 @@ class StageMigrationsTest {
                         if (oldVersion < 7) add("run_upload_holds")
                         // 010: 기존 기록에 피드백 결과·반응을 소급해 만들지 않는다.
                         if (oldVersion < 8) addAll(listOf("feedback_results", "feedback_reactions"))
+                        add("record_cards")
                     }
                 emptyTables.forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->

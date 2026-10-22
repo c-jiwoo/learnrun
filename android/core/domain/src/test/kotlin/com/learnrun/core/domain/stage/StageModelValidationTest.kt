@@ -4,8 +4,13 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
+import com.learnrun.core.domain.model.stage.LadderReservation
+import com.learnrun.core.domain.model.stage.LadderReservationStatus
+import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
@@ -86,6 +91,37 @@ class StageModelValidationTest {
             direct.copy(reason = LadderReplacementReason.REASSESSMENT),
         )) {
             assertFalse(invalid.validate() is DomainResult.Success)
+        }
+    }
+
+    @Test
+    fun `only reassessment KEEP skips selected first goal axis check`() {
+        val durationGoal = Goal(Axis.DURATION, durationMs = 1200000)
+        val kept =
+            LadderReservation(
+                id = id,
+                userId = id,
+                measurementId = id,
+                axis = Axis.RECORD,
+                goal = null,
+                recommendedFirstGoal = Goal(Axis.RECORD, distanceMeters = 3000.0),
+                reason = "COMFORTABLE_PACE",
+                recommendedPace = PaceRange(360.0, 420.0),
+                choice = LadderChoice.KEEP,
+                selectedFirstGoal = durationGoal,
+                selectedAt = Instant.parse("2026-10-19T00:00:00Z"),
+                boundary = ReservationBoundary.NEXT_STAGE_RUN,
+                status = LadderReservationStatus.KEPT,
+                appliedLadderId = null,
+                startStageNumber = null,
+                appliedAt = null,
+                appliedWeek = null,
+            )
+        assertTrue(kept.validate() is DomainResult.Success)
+        for (choice in listOf(LadderChoice.DEFAULT, LadderChoice.EASIER)) {
+            val reserved = kept.copy(choice = choice, status = LadderReservationStatus.RESERVED)
+            assertFalse(reserved.validate() is DomainResult.Success)
+            assertTrue(reserved.copy(selectedFirstGoal = reserved.recommendedFirstGoal).validate() is DomainResult.Success)
         }
     }
 }

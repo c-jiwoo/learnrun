@@ -173,13 +173,13 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 4
 
-- [ ] T061 [P] [US4] 차트 시리즈 테스트 작성: 페이스 10초 이동 평균, LTTB 지표당 600점 이하, 커서 값은 원본에서 이진 탐색, 신뢰 심박만, 값 없는 구간 `gaps`(`SIGNAL_LOST`·`APP_GAP` 포함), 띠 `FIRST_KM`·`AFTER_FATIGUE`·`PAUSE`(`pauses`+`STOPPED_EXCLUDED`)·`HEADWIND`(`segments`)·`FAST`·`RECOVERY`·`TARGET_RANGE` 시작·끝이 기록 값과 100% 일치(SC-007) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/chart/ChartSeriesBuilderTest.kt`)
-- [ ] T062 [P] [US4] FR-027 시각 맞춤 테스트 작성: 워치 시각이 휴대폰보다 3초 빠른 기록(013이 휴대폰 기준으로 보정해 저장)에서 심박 점이 경로 점과 같은 시간축에 ±2초 안으로 놓이고 009가 두 번 보정하지 않음, "워치만" 기록은 워치 경로 점 시각을 축으로 씀, 나중에 채운 심박도 같은 축에 들어감 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/chart/ChartTimeAlignmentTest.kt`)
+- [x] T061 [P] [US4] 차트 시리즈 테스트 작성: 페이스 10초 이동 평균, LTTB 지표당 600점 이하, 커서 값은 원본에서 이진 탐색, 신뢰 심박만, 값 없는 구간 `gaps`(`SIGNAL_LOST`·`APP_GAP` 포함), 띠 `FIRST_KM`·`AFTER_FATIGUE`·`PAUSE`(`pauses`+`STOPPED_EXCLUDED`)·`HEADWIND`(`segments`)·`FAST`·`RECOVERY`·`TARGET_RANGE` 시작·끝이 기록 값과 100% 일치(SC-007) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/chart/ChartSeriesBuilderTest.kt`)
+- [x] T062 [P] [US4] FR-027 시각 맞춤 테스트 작성: 워치 시각이 휴대폰보다 3초 빠른 기록(013이 휴대폰 기준으로 보정해 저장)에서 심박 점이 경로 점과 같은 시간축에 ±2초 안으로 놓이고 009가 두 번 보정하지 않음, "워치만" 기록은 워치 경로 점 시각을 축으로 씀, 나중에 채운 심박도 같은 축에 들어감 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/chart/ChartTimeAlignmentTest.kt`)
 - [ ] T063 [P] [US4] Compose UI 테스트 작성: 지표별 차트 세로 쌓기·한 차트에 단위 다른 선 없음, 20분 지점 탭 → 커서와 모든 지표 값, 인터벌 띠 추가, 맞바람 띠 표시, 고도 없음 "없음", 심박 backfill 뒤 빈 구간 채워짐 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/MetricDetailScreenTest.kt`)
 
 ### Implementation for User Story 4
 
-- [ ] T064 [US4] `ChartSeriesBuilder.build(run, elevationProfile, fatigue, intervals)` 구현. 띠는 `pauses`·`segments`·`intervals`·`fatigueSignals`에서, 심박 시각은 저장값 그대로 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/chart/ChartSeriesBuilder.kt`)
+- [x] T064 [US4] `ChartSeriesBuilder.build(run, elevationProfile, fatigue, intervals)` 구현. 띠는 `pauses`·`segments`·`intervals`·`fatigueSignals`에서, 심박 시각은 저장값 그대로 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/chart/ChartSeriesBuilder.kt`)
 - [ ] T065 [P] [US4] 011이 Foundational에서 만든 `LineChart` 기본형을 재사용하고 009에 필요한 옵션만 확장: 외부에서 주는 커서 시각, 시간 구간 배경 띠, y 범위 띠. `BarChart`는 바꾸지 않는다. 011 담당과 API를 맞춘다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/LineChart.kt`)
 - [ ] T066 [US4] 쌓인 차트와 공유 커서 구현: 확장한 `LineChart`를 지표별로 쌓고 지표별 y축, 누르기·끌기 위치를 `cursorAt` 하나로 공유, 선 `Path`는 데이터 변경 때만 생성, 커서는 `drawWithContent` 위 레이어만 다시 그림 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/SyncedMetricCharts.kt`)
 - [ ] T067 [US4] "자세히 보기" 지표 그래프 화면 구현과 결과 화면·011 상세 진입 연결, Room 갱신 시 늦게 온 심박 구간만 다시 그림 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/charts/MetricDetailScreen.kt`)
@@ -187,6 +187,8 @@ Epic: S15P31E104-180
 **Checkpoint**: 결과 화면과 011 상세에서 같은 그래프가 열린다.
 
 ---
+
+**011 대기 (2026-10-22)**: T063·T065~T067 차트 화면은 011 Foundational의 `LineChart` 기본형이 dev에 들어온 뒤 한다. 그 전에는 그래프 데이터(T061·T062·T064)만 머지하고 이 phase 이슈는 진행 중으로 둔다.
 
 ## Phase 7: User Story 5 - 오늘의 한 장을 카드로 만들어 공유한다 (Priority: P3) (S15P31E104-187)
 
@@ -196,17 +198,17 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 5
 
-- [ ] T068 [P] [US5] 카드 내용 테스트 작성: 스테이지·달린 시간·"목표 페이스로 달린 시간 N%"(내림, 비율 null이면 줄 생략)·선택한 비교 문구만, 좌표·경로·닉네임 없음(SC-008) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/card/CardContentBuilderTest.kt`)
-- [ ] T069 [P] [US5] Compose UI·계측 테스트 작성: "오늘의 한 장" → 사진 선택 → 공유 3번 탭 이내, 비교 문구 켜기, 결과 PNG에 EXIF·좌표 문자열 없음, 선택기 취소 → 자동 카드만, 사진 없이 닫기 → `AUTO` 저장 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/RecordCardTest.kt`)
+- [x] T068 [P] [US5] 카드 내용 테스트 작성: 스테이지·달린 시간·"목표 페이스로 달린 시간 N%"(내림, 비율 null이면 줄 생략)·선택한 비교 문구만, 좌표·경로·닉네임 없음(SC-008) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/card/CardContentBuilderTest.kt`)
+- [x] T069 [P] [US5] Compose UI·계측 테스트 작성: "오늘의 한 장" → 사진 선택 → 공유 3번 탭 이내, 비교 문구 켜기, 결과 PNG에 EXIF·좌표 문자열 없음, 선택기 취소 → 자동 카드만, 사진 없이 닫기 → `AUTO` 저장 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/RecordCardTest.kt`)
 
 ### Implementation for User Story 5
 
-- [ ] T070 [P] [US5] `record_cards` Room entity·DAO와 `RecordCardRepository` 작성, 기록당 `AUTO`·`PHOTO` 각 1개(새로 만들면 교체), 001 Room DB 등록과 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/RecordCardEntity.kt`)
-- [ ] T071 [P] [US5] 카드 내용 builder 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/card/CardContentBuilder.kt`)
-- [ ] T072 [US5] 카드 렌더러 구현: 미리보기 composable을 `rememberGraphicsLayer()`로 기록해 1080×1350 PNG 저장(사진은 Bitmap으로 다시 그려 EXIF 제거), 자동 카드는 디자인 시스템 배경 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/CardRenderer.kt`)
-- [ ] T073 [US5] 카드 화면 구현: `PickVisualMedia(ImageOnly)` 사진 선택·취소 처리, 011 `DistanceMilestoneRepository.phrasesFor` 비교 문구 켜기·끄기, 미리보기 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/RecordCardScreen.kt`)
-- [ ] T074 [US5] 공유 실행 구현: `FileProvider` URI로 `ACTION_SEND` + `Intent.createChooser`, `sharedAt` 갱신, manifest에 `FileProvider` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/ShareLauncher.kt`)
-- [ ] T075 [US5] 결과 화면 이탈 때 사진 카드가 없으면 `AUTO` 카드를 만들어 저장하도록 `ResultViewModel`에 연결 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
+- [x] T070 [P] [US5] `record_cards` Room entity·DAO와 `RecordCardRepository` 작성, 기록당 `AUTO`·`PHOTO` 각 1개(새로 만들면 교체), 001 Room DB 등록과 migration 추가. 서버 동기화 없음 (`android/core/data/src/main/kotlin/com/learnrun/core/data/report/RecordCardEntity.kt`)
+- [x] T071 [P] [US5] 카드 내용 builder 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/card/CardContentBuilder.kt`)
+- [x] T072 [US5] 카드 렌더러 구현: 미리보기 composable을 `rememberGraphicsLayer()`로 기록해 1080×1350 PNG 저장(사진은 Bitmap으로 다시 그려 EXIF 제거), 자동 카드는 디자인 시스템 배경 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/CardRenderer.kt`)
+- [x] T073 [US5] 카드 화면 구현: `PickVisualMedia(ImageOnly)` 사진 선택·취소 처리, 011 `DistanceMilestoneRepository.phrasesFor` 비교 문구 켜기·끄기, 미리보기 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/RecordCardScreen.kt`)
+- [x] T074 [US5] 공유 실행 구현: `FileProvider` URI로 `ACTION_SEND` + `Intent.createChooser`, `sharedAt` 갱신, manifest에 `FileProvider` 등록 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/card/ShareLauncher.kt`)
+- [x] T075 [US5] 결과 화면 이탈 때 사진 카드가 없으면 `AUTO` 카드를 만들어 저장하도록 `ResultViewModel`에 연결 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
 
 **Checkpoint**: 모든 User Story가 각자 동작한다.
 

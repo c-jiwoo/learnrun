@@ -57,7 +57,9 @@ interface FatigueDetector {
  * - 지속 시간은 판정한 창의 이동 시간만 센다. dropped·신호 끊김 구간은 창에 들어가지 않으므로 지속 시간을 늘리지 않는다(SC-007).
  * - 같은 종류 신호가 열려 있는 동안 다른 원인이 참이 되면 새 신호를 만들지 않고 그 신호에 원인을 더한다. 한 창에서는 열기를 닫기보다
  *   먼저 처리해 막 닫히는 신호에 이어 붙인다. 닫힌 신호는 다시 열지 않는다. 원인은 [FatigueCauses.ORDER] 순서다.
- * - 인터벌 달리기는 FAST끼리·RECOVERY끼리만 비교한다(research 8절). [onSegment]로 구간 시작을 받는다.
+ * - 인터벌 달리기는 FAST끼리·RECOVERY끼리만 비교한다(research 8절). [onSegment]로 구간 시작을 받는다. 초반 기준은 같은 종류
+ *   구간을 이어 잡지만, 지속 판정과 최근 창은 구간 하나 안에서만 본다. 다음 구간의 창이 오면 앞 구간의 열린 신호를 그 구간
+ *   마지막 판정 창 끝 시각으로 닫는다.
  */
 class FatigueEngine(
     private val context: FatigueContext,
@@ -78,6 +80,11 @@ class FatigueEngine(
         val windows = mutableListOf<MinuteMetric>()
         var judgedMs = 0L
         var baseline: Baseline? = null
+
+        // 인터벌 레인만. 기준을 잡는 창(구간을 이어서), 지금 보는 구간 번호와 그 구간 마지막 판정 창 끝 시각.
+        val baselineWindows = mutableListOf<MinuteMetric>()
+        var segmentIndex = -1
+        var lastJudgedEnd: Instant? = null
     }
 
     private data class GateKey(
@@ -129,10 +136,13 @@ class FatigueEngine(
         return SignalUpdate(frame.at, opened, ended, open.values.distinct().map { it.signal })
     }
 
-    /** 달리기가 끝났을 때 열린 신호를 [endedAt]으로 닫는다. */
+    /** 달리기가 끝났을 때 열린 신호를 [endedAt]으로 닫는다. 인터벌 구간 신호는 그 구간 마지막 판정 창 끝 시각으로 닫는다. */
     fun finish(endedAt: Instant): List<FatigueSignal> {
         val ended = mutableListOf<FatigueSignal>()
-        gates.forEach { (key, gate) -> gate.close(endedAt)?.let { close(key, it.endedAt, ended) } }
+        gates.forEach { (key, gate) ->
+            val at = key.lane?.let { lanes[it]?.lastJudgedEnd } ?: endedAt
+            gate.close(minOf(at, endedAt))?.let { close(key, it.endedAt, ended) }
+        }
         return ended
     }
 
@@ -155,19 +165,42 @@ class FatigueEngine(
         opened: MutableList<FatigueSignal>,
         ended: MutableList<FatigueSignal>,
     ) {
+        // 뒤 구간의 창이 오면 앞 구간 레인을 끊는다. 판정하지 않는 창(전환 앞뒤·회복·쿨다운)도 구간이 지났다는 표시다.
+        val segmentIndex = segments.indexOfLast { !it.second.isAfter(window.startedAt) }
+        lanes.forEach { (kind, lane) -> if (kind != null && lane.segmentIndex in 0 until segmentIndex) endSegment(kind, lane, ended) }
         if (window.startMovingMs < rules.warmupExcludeMs) return
         val kind = segmentKindOf(window) ?: return
         val lane = lanes.getOrPut(kind) { Lane() }
+        lane.segmentIndex = segmentIndex
         val ready = lane.baseline
-        lane.windows += window
-        trim(lane)
         if (ready == null) {
+            lane.baselineWindows += window
             val needed = (rules.intervalBaselineMs / MinutePaceSeries.WINDOW_MS).toInt()
-            val paced = lane.windows.filter { it.judgedPaceSecPerKm != null }
+            val paced = lane.baselineWindows.filter { it.judgedPaceSecPerKm != null }
             if (paced.size >= needed) lane.baseline = baselineOf(paced.take(needed))
             return
         }
+        lane.windows += window
+        trim(lane)
+        lane.lastJudgedEnd = window.endedAt
         judge(kind, lane, window, ready, opened, ended)
+    }
+
+    // 구간이 끝난 레인의 열린 신호를 닫고 지속 판정·최근 창을 비운다. 기준은 남긴다.
+    private fun endSegment(
+        kind: IntervalKind,
+        lane: Lane,
+        ended: MutableList<FatigueSignal>,
+    ) {
+        val endedAt = lane.lastJudgedEnd
+        gates.filterKeys { it.lane == kind }.forEach { (key, gate) ->
+            val event = if (endedAt != null) gate.close(endedAt) else null
+            gate.reset()
+            event?.let { close(key, it.endedAt, ended) }
+        }
+        lane.windows.clear()
+        lane.segmentIndex = -1
+        lane.lastJudgedEnd = null
     }
 
     // 창 전체가 FAST·RECOVERY 구간 하나 안에 있고 전환 앞뒤 intervalTransitionExcludeMs 밖이면 그 종류.
