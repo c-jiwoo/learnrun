@@ -125,6 +125,7 @@ Epic: S15P31E104-139
 
 ### Implementation for User Story 3
 
+- [x] T067 [US3] GPS 인계 선행 보완: 공용 `LocationUpdates`가 구독별 실제 요청 등록 완료를 알리고, 006 `start`는 등록 확인 뒤에만 엔진 시작·성공을 알린다. 등록 실패·5초 시간 초과·취소 시 시작 기록을 정리하고, 005는 실패 시 draft를 유지한다. 계약과 단위·앱 회귀 테스트를 보완한다. 실제 준비 화면 GPS 해제 연결은 T037·T042·T062에 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/TrackingInputs.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/location/FusedLocationSource.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunSessionControllerImpl.kt)
 - [x] T040 [P] [US3] 위치 서비스 켜짐 여부를 006 `LocationUpdates.availability()`로 `ObservePreRunState`에 연결한다. 006 구현이 `PROVIDERS_CHANGED_ACTION`으로 이미 내므로 별도 provider는 만들지 않는다(research §2) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunState.kt)
 - [x] T041 [US3] `GpsReadinessEvaluator`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/GpsReadinessEvaluator.kt)
 - [ ] T042 [US3] `GpsFixMonitor`를 006 `LocationUpdates.fixes()`(구현 `FusedLocationSource`, 1초 고정밀) 위에 `repeatOnLifecycle(STARTED)`로 구현하고 `ObservePreRunState.gps`와 `primaryAction` 규칙에 연결한다. `primaryAction.Start`는 GPS·체크인·방식 잠금 조건과 함께 PHONE의 `phonePosition` 필수 조건을 적용하며, 005 전용 위치 소스는 만들지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/location/GpsFixMonitor.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunState.kt)

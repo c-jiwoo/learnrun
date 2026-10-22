@@ -45,7 +45,7 @@ class MetronomeSessionLinkTest {
     }
 
     private object NoLocations : LocationUpdates {
-        override fun fixes(): Flow<LocationFix> = emptyFlow()
+        override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> = emptyFlow()
 
         override fun availability(): Flow<LocationAvailability> = emptyFlow()
     }

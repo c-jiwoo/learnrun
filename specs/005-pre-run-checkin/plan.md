@@ -32,7 +32,8 @@
 **Project Type**: 001의 Android phone·watch + REST API monorepo.
 
 **005 전용 기술 요소**:
-- `GpsFixMonitor`(core/data): 화면이 STARTED일 때만 006 `LocationUpdates.fixes()`를 구독한다. 006 추적과 같은 소스를 써서 출발 직후 fix 기준이 달라지지 않게 한다. 005 전용 위치 소스는 만들지 않는다. 006 서비스가 자기 요청을 등록했다는 ack를 받은 뒤 해제한다.
+- `GpsFixMonitor`(core/data): 화면이 STARTED일 때만 006 `LocationUpdates.fixes()`를 구독한다. 006 추적과 같은 소스를 써서 출발 직후 fix 기준이 달라지지 않게 한다. 005 전용 위치 소스는 만들지 않는다. 006 추적 runner가 자기 요청을 등록했다는 ack를 받은 뒤 해제한다.
+- GPS 인계 ack는 006 RunSession 계약 1.2.0의 `start` 성공 또는 `Started`로 확인한다. 006 추적 구독은 `fixes(onRegistered)`의 실제 OS 요청 등록 완료 뒤에만 시작을 알린다. 첫 fix는 기다리지 않으며 등록 실패·5초(초안 값) 시간 초과는 `LOCATION_REGISTRATION_FAILED`로 반환해 draft를 유지한다. 별도 공개 시작 API는 추가하지 않는다.
 - 위치 서비스 켜짐 여부: 001 `PermissionStateProvider`는 권한만 다루므로 006 `LocationUpdates.availability()`를 쓴다. 005가 별도 provider를 만들지 않는다.
 - `WeatherRepository`(core/data): Room 캐시 우선, 1시간·10km 규칙으로 재요청, 실패 시 빈 값. `LocationUpdates`에는 마지막 위치 조회가 없으므로 GPS 전에는 첫 fix(정확도 무관)를 기다린다.
 - `PreRunStartRequestFactory`(feature/prerun): draft·004 선택·003/007 plan을 006 `RunStartRequest`로 묶고, PHONE이면 `phonePosition`이 있는지 마지막으로 검증한다([contracts/prerun-handoff.md](contracts/prerun-handoff.md)).

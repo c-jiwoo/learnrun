@@ -117,7 +117,15 @@ U2 MR 병합을 기다리는 동안 T036·T038·T040·T041을 먼저 구현했�
 - `PreRunLocationAvailabilityTest`·`PreRunStartFlowTest`: 006 `LocationUpdates.availability()`의 OFF를 스테이지·측정 준비 상태에 반영하고, READY 입력이 있어도 위치 서비스 OFF에서는 시작하지 못하는지 확인한다. 서비스가 켜졌다는 이유만으로 READY를 만들지 않는다.
 - `StartGateTest`·`PreRunStartFlowTest`: PHONE·PHONE_WATCH의 READY 외 모든 GPS 상태에서 요청 생성과 버튼을 차단하며, READY여도 PHONE 위치·체크인 확인이 없으면 시작하지 못하는지 검증한다.
 - 아직 app의 실제 위치 구독·lifecycle·권한 카드·안내 UI를 연결한 상태는 아니다. 해당 작업은 T037·T039·T042~T044에서 이어간다.
-- 출발 시 GPS 요청 인계는 006의 실제 위치 요청 등록 완료 신호가 필요하다. 현재 `RunSessionController.start` 성공은 이 신호를 보장하지 않으므로 대신 쓰지 않는다. 006 담당자와 계약을 확인한 뒤 T037·T042·T062에서 연결·검증한다.
+- T067에서 006 RunSession 계약 1.2.0을 보완했다. `RunSessionController.start` 성공과 `Started`는 해당 추적 구독의 실제 OS 요청 등록 완료 뒤에만 나오므로 이를 GPS 인계 신호로 쓸 수 있다. 첫 fix는 기다리지 않는다. 등록 실패·신호 없이 구독 종료·5초 시간 초과·대기 중 취소의 종료 정리와 005 실패 시 draft 보존을 단위 테스트로 확인한다. 실제 준비 GPS 해제·lifecycle 연결은 아직 T037·T042·T062에 남아 있다.
+
+T067 검증 명령(2026-10-22, 통과):
+
+```powershell
+.\gradlew.bat :core:domain:test :feature:tracking:testDebugUnitTest :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :app:assembleFakeDebug :core:domain:ktlintCheck :core:fixtures:ktlintCheck :core:data:ktlintCheck :feature:tracking:ktlintCheck :feature:prerun:ktlintCheck :app:ktlintCheck --console=plain --max-workers=2 --no-daemon
+```
+
+실제 controller·Room은 앱 JVM 테스트에서 확인했고 위치 등록 응답은 fake로 제어했다. 실제 Fused provider 등록·해제와 화면 이탈 시 인계는 실기기 또는 에뮬레이터 검증 전이다.
 
 ## 4. 성과 지표
 
