@@ -3,8 +3,6 @@ package com.learnrun.feedback.application;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,12 +12,11 @@ import com.learnrun.feedback.adapter.fake.FakeFeedbackProvider;
 import com.learnrun.feedback.adapter.fake.FakeScript;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.run.BatchItemResult;
+import com.learnrun.run.BatchItemStatus;
 import com.learnrun.run.RunBatch;
 import com.learnrun.run.RunSamples;
 import com.learnrun.run.RunSyncService;
-import com.learnrun.support.AuthTestConfig;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
-import com.learnrun.support.MutableClock;
 import com.learnrun.support.TestAccount;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -30,21 +27,19 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Import;
 import org.springframework.lang.Nullable;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
  * T021: run report가 서버에 반영되면 요청 행이 runId당 하나 생기고, worker가 fake provider로 문장을 만들어 결과로 남긴다. 같은 run을
  * 다시 보내거나 보강 요청을 여러 번 해도 외부 호출은 한 번이다. 시작 시각이 같아도 runId가 다르면 각각 만든다.
  */
-@Import(AuthTestConfig.class)
 class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
   private static final Instant AGREED_AT = Instant.parse("2026-10-20T00:00:00Z");
-  private static final Instant STARTED_AT = Instant.parse("2026-10-26T22:00:00Z");
-  private static final Instant NOW = Instant.parse("2026-10-26T23:00:00Z");
+  // 동의 문서 seed 발효(2026-10-19) 뒤, 실제 현재 시각보다 앞. 테스트 토큰이 실제 시각으로 발급되므로 시계를 고정하지 않는다.
+  private static final Instant STARTED_AT = Instant.parse("2026-10-21T22:00:00Z");
 
-  @Autowired MutableClock clock;
   @Autowired RunSyncService runSync;
   @Autowired FeedbackProvider provider;
   @Autowired FeedbackWorker worker;
@@ -53,7 +48,6 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
 
   @BeforeEach
   void reset() {
-    clock.setNow(NOW);
     fake = (FakeFeedbackProvider) provider;
     fake.reset();
     fake.enqueue(FakeScript.ok(List.of("오늘 목표 페이스 안에서 82% 달렸어요."), "MAINTENANCE"));
@@ -68,7 +62,7 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals("PENDING", status(runId));
     assertTrue(worker.runOnce());
 
-    assertEquals("GENERATED", status(runId));
+    assertEquals("GENERATED", status(runId), failureReason(runId));
     JsonNode view = getFeedback(account, runId, 200);
     assertEquals("GENERATED", view.get("status").asText());
     assertEquals("오늘 목표 페이스 안에서 82% 달렸어요.", view.get("sentences").get(0).asText());
@@ -97,7 +91,7 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
     for (int i = 0; i < 3; i++) {
       mockMvc
           .perform(
-              post("/api/v1/me/runs/{runId}/feedback", runId)
+              MockMvcRequestBuilders.post("/api/v1/me/runs/{runId}/feedback", runId)
                   .header("Authorization", "Bearer " + account.accessToken()))
           .andReturn();
     }
@@ -134,19 +128,20 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void 보강_요청은_report가_없으면_409_다른_계정_run이면_404다() throws Exception {
     TestAccount account = createAccount();
     TestAccount other = createAccount();
+    UUID consent = consent(account);
     UUID runId = UUID.randomUUID();
-    sync(account, item(runId, "start", RunSamples.start(STARTED_AT, consent(account), null), 0));
+    sync(account, item(runId, "start", RunSamples.start(STARTED_AT, consent, null), 0));
 
     MvcResult notSynced =
         mockMvc
             .perform(
-                post("/api/v1/me/runs/{runId}/feedback", runId)
+                MockMvcRequestBuilders.post("/api/v1/me/runs/{runId}/feedback", runId)
                     .header("Authorization", "Bearer " + account.accessToken()))
             .andReturn();
     assertEquals(409, notSynced.getResponse().getStatus());
     assertTrue(notSynced.getResponse().getContentAsString().contains("REPORT_NOT_SYNCED"));
     getFeedback(account, runId, 404);
-    getFeedback(other, syncRun(account, consent(account), STARTED_AT), 404);
+    getFeedback(other, syncRun(account, consent, STARTED_AT), 404);
   }
 
   @Test
@@ -171,7 +166,7 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
     sync(
         account,
         item(runId, "start", RunSamples.start(startedAt, consent, null), 0),
-        item(runId, "tracking", RunSamples.tracking(), 0),
+        item(runId, "tracking", RunSamples.tracking(startedAt.plusSeconds(1800), true), 0),
         item(runId, "report", RunSamples.report(), 0));
     return runId;
   }
@@ -202,12 +197,24 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
     } catch (JsonProcessingException e) {
       throw new IllegalStateException(e);
     }
-    return runSync.sync(account.userId(), body, "test").results();
+    List<BatchItemResult> results = runSync.sync(account.userId(), body, "test").results();
+    // 표본이 001 검사에서 거절되면 피드백 흐름이 아니라 표본이 틀린 것이다.
+    for (BatchItemResult result : results) {
+      assertEquals(BatchItemStatus.APPLIED, result.status(), result.toString());
+    }
+    return results;
   }
 
   private int requestRows(UUID runId) {
     return jdbc.queryForObject(
         "SELECT count(*) FROM feedback_requests WHERE run_id = ?", Integer.class, runId);
+  }
+
+  private String failureReason(UUID runId) {
+    return jdbc.queryForObject(
+        "SELECT coalesce(failure_reason, '') FROM feedback_requests WHERE run_id = ?",
+        String.class,
+        runId);
   }
 
   private String status(UUID runId) {
@@ -220,7 +227,7 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
     MvcResult result =
         mockMvc
             .perform(
-                get("/api/v1/me/runs/{runId}/feedback", runId)
+                MockMvcRequestBuilders.get("/api/v1/me/runs/{runId}/feedback", runId)
                     .header("Authorization", "Bearer " + account.accessToken()))
             .andReturn();
     assertEquals(
@@ -232,7 +239,8 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
 
   private JsonNode listChanges(TestAccount account, @Nullable String cursor) throws Exception {
     var request =
-        get("/api/v1/me/feedback").header("Authorization", "Bearer " + account.accessToken());
+        MockMvcRequestBuilders.get("/api/v1/me/feedback")
+            .header("Authorization", "Bearer " + account.accessToken());
     if (cursor != null) {
       request = request.param("cursor", cursor);
     }
