@@ -5,8 +5,10 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
+import com.learnrun.core.data.report.UploadHoldStartup
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
+import com.learnrun.feature.report.route.KakaoMapInitializer
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -33,12 +35,19 @@ class LearnRunApplication :
     @Inject
     lateinit var judgementApplier: JudgementApplier
 
+    // 009: 지난 프로세스에서 답하지 못한 짧은 기록의 전송 보류를 계정 DB가 열리면 풀고 보낸다(FR-006).
+    @Inject
+    lateinit var uploadHoldStartup: UploadHoldStartup
+
     override fun onCreate() {
         super.onCreate()
         activityTracker.install(this)
         connectivitySyncTrigger.install()
         pendingProposalRefresher.install()
         judgementApplier.install()
+        uploadHoldStartup.install()
+        // 009: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
+        KakaoMapInitializer.initialize(this)
     }
 
     override val workManagerConfiguration: Configuration

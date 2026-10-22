@@ -339,8 +339,9 @@ class IntervalEngineIntegrationTest {
         override suspend fun finish(
             session: RunSessionRecord,
             result: TrackingResult,
+            holdUpload: Boolean,
         ): DomainResult<Unit> {
-            val saved = runs.finish(session.runId, result)
+            val saved = runs.finish(session.runId, result, holdUpload = holdUpload)
             if (saved is DomainResult.Success) active.value = null
             return saved
         }

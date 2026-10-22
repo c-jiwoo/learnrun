@@ -6,6 +6,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.stage.DefaultLadderRules
 import com.learnrun.core.domain.stage.LadderRules
+import com.learnrun.core.domain.stage.LowerStageSuggestionMarker
 import com.learnrun.core.domain.stage.NextRunKindReader
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -21,6 +22,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object StageDataModule {
+    @Provides
+    @Singleton
+    fun lowerStageSuggestionMarker(implementation: LowerStageSuggestionMarkerImpl): LowerStageSuggestionMarker = implementation
+
     @Provides
     @Singleton
     fun clockTicker(
