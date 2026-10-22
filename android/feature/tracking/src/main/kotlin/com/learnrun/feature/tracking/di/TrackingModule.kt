@@ -7,6 +7,7 @@ import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.port.PhraseRegistry
+import com.learnrun.core.domain.tracking.BatteryLevels
 import com.learnrun.core.domain.tracking.MetronomeRequests
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.PressureReadings
@@ -29,6 +30,7 @@ import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import com.learnrun.feature.tracking.source.BarometerSource
+import com.learnrun.feature.tracking.source.BatteryBroadcastSource
 import com.learnrun.feature.tracking.source.StepCounterSource
 import dagger.Binds
 import dagger.BindsOptionalOf
@@ -178,6 +180,9 @@ abstract class TrackingBindings {
 
     @Binds
     abstract fun pressureReadings(source: BarometerSource): PressureReadings
+
+    @Binds
+    abstract fun batteryLevels(source: BatteryBroadcastSource): BatteryLevels
 
     @Multibinds
     abstract fun runPolicies(): Map<String, RunPolicy>
