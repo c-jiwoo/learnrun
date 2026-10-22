@@ -48,6 +48,21 @@
 - 로컬 로그: `%TEMP%\learnrun-us2-validation-focused.log`.
 - AGP·Gradle 사용 중단 예정 API 경고는 있었으나 빌드 실패는 없었다.
 
+### 최신 dev 추가 반영 뒤 재검증
+
+- 검증 커밋: `406a786d`, 반영한 `origin/dev`: `1ad73b94`.
+- 앞선 검증 중 dev에 결과 차트 코드와 공통 코드 변경이 들어와 merge한 뒤, 영향받은 공통 모듈과 APK를 다시 확인했다.
+- 실행: 2026-10-22 16:42~16:48 KST, 소요 5분 41초. 결과는 `BUILD SUCCESSFUL`.
+
+```powershell
+.\gradlew.bat :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug :core:domain:lint :core:domain:ktlintCheck --max-workers=2 --continue --console=plain
+```
+
+- domain 1,297개, fixtures 334개, fatigue 21개: 총 1,652개 통과, 실패·오류·건너뜀 0개.
+- 휴대폰·워치 FakeDebug APK 재빌드와 domain lint·ktlint 모두 통과.
+- 전체 모듈 lint·ktlint 통과 기록은 위의 16:35~16:41 실행 결과이며, 추가 merge 뒤에는 변경된 domain 모듈의 정적 분석을 다시 실행했다.
+- 로컬 로그: `%TEMP%\learnrun-us2-validation-latest.log`.
+
 ### 검증 범위와 남은 항목
 
 - 코칭 정책의 원인별 문구, 우선순위, 90초 간격, 같은 문구 3회 상한, 걷기 권유·멈춤 안내, 음성 비활성·만료 처리를 자동 테스트로 확인했다.
