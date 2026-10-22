@@ -1,0 +1,393 @@
+package com.learnrun.core.fixtures.stage
+
+import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.run.Judgement
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.LadderReplacementHistory
+import com.learnrun.core.domain.model.stage.LadderReplacementReason
+import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.model.stage.ReservationBoundary
+import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.stage.JudgementRule
+import com.learnrun.core.domain.stage.LadderCalculator
+import com.learnrun.core.domain.stage.SelectionPolicy
+import com.learnrun.core.domain.stage.WeekCalendar
+import com.learnrun.core.domain.stage.WeeklyPlanner
+import com.learnrun.core.domain.stage.model.JudgementContext
+import com.learnrun.core.domain.stage.model.LadderBasis
+import com.learnrun.core.domain.stage.model.LadderSource
+import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageLadder
+import com.learnrun.core.domain.stage.model.StageSelection
+import com.learnrun.core.domain.stage.model.WeeklyRunGuide
+import com.learnrun.core.fixtures.SampleBundle
+import com.learnrun.core.fixtures.SampleFactory
+import com.learnrun.core.fixtures.StageSetup
+import com.learnrun.core.fixtures.TrackSpec
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.stageBundle
+import java.time.Instant
+
+/** 004 샘플 등록 지점. 기존 측정·동의 표본에 실제 사다리 규칙과 주간 안내를 더한다. */
+internal object StageSampleScenarios {
+    fun lowerSelection(f: SampleFactory): SampleBundle {
+        val saved = savedSetup(f, currentStage = 6)
+        val run =
+            completedRun(
+                f,
+                saved,
+                RunKind.MAINTENANCE,
+                f.now.minusSeconds(3_600),
+                stage = StageSelection.Lower(5),
+            )
+        val judged = judge(f, saved, listOf(run))
+        return bundle(f, saved, judged.runs, state = judged.state, weeklyGuides = judged.guides)
+    }
+
+    fun secondRunChallengePass(f: SampleFactory): SampleBundle {
+        val saved = savedSetup(f)
+        val maintenance = completedRun(f, saved, RunKind.MAINTENANCE, f.now.minusSeconds(7_200))
+        val challenge = completedRun(f, saved, RunKind.CHALLENGE, f.now.minusSeconds(3_600))
+        val judged = judge(f, saved, listOf(maintenance, challenge))
+        return bundle(
+            f,
+            saved,
+            judged.runs,
+            state = judged.state,
+            weeklyGuides = judged.guides,
+        )
+    }
+
+    fun recordPending(f: SampleFactory): SampleBundle {
+        val saved = savedSetup(f, axis = Axis.RECORD, firstGoal = Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = 36L * 60_000))
+        val run = completedRun(f, saved, RunKind.CHALLENGE, f.now.minusSeconds(3_600)).copy(report = null)
+        return bundle(f, saved, listOf(run))
+    }
+
+    fun lateOldLadderPass(f: SampleFactory): SampleBundle {
+        val old = savedSetup(f)
+        val late = completedRun(f, old, RunKind.CHALLENGE, f.now.minusSeconds(21_600))
+        val reassessment =
+            f.assessment(
+                type = MeasurementType.REASSESSMENT,
+                axis = old.ladder.axis,
+                startedAt = f.now.minusSeconds(14_400),
+                valid = true,
+                distanceMeters = 3_000.0,
+                consent = old.setup.consentSnapshot,
+            )
+        val selectedAt = reassessment.run.endedAt!!.plusSeconds(60)
+        val appliedAt = f.now.minusSeconds(7_200)
+        val firstStage = old.setup.state.currentStageNumber + 1
+        val firstGoal = Goal(Axis.DURATION, durationMs = 24L * 60_000)
+        val reservation =
+            old.setup.reservation.copy(
+                id = f.newId(),
+                measurementId = reassessment.measurement.id,
+                recommendedFirstGoal = firstGoal,
+                selectedFirstGoal = firstGoal,
+                reason = "SAMPLE_REASSESSMENT",
+                selectedAt = selectedAt,
+                boundary = ReservationBoundary.NEXT_STAGE_RUN,
+                startStageNumber = firstStage,
+                appliedAt = appliedAt,
+                appliedWeek = WeekCalendar.weekOf(appliedAt, f.zone),
+            )
+        // 교체 규칙을 실행하는 대신 이미 적용된 교체 표본을 저장한다. 출발 경로 구현은 T072 범위다.
+        val ladder =
+            LadderCalculator().create(
+                source = LadderSource.REASSESSMENT,
+                axis = old.ladder.axis,
+                targetDistanceMeters = null,
+                firstGoal = firstGoal,
+                firstPace = reservation.recommendedPace,
+                firstStageNumber = firstStage,
+                basis =
+                    LadderBasis(
+                        userId = f.owner,
+                        ladderReservationId = reservation.id,
+                        basisMeasurementId = reassessment.measurement.id,
+                    ),
+                clock = FixedClock(appliedAt, f.zone),
+            )
+        val step = requireNotNull(LadderCalculator().stepAt(ladder, firstStage))
+        val state =
+            old.setup.state.copy(
+                currentStageNumber = firstStage,
+                reachedAt = appliedAt,
+                ladderId = ladder.id,
+                firstStageNumber = firstStage,
+                firstStageGoal = ladder.firstStageGoal,
+                maintenanceGoal = step.maintenanceGoal,
+                challengeGoal = step.challengeGoal,
+                targetPace = step.paceRange,
+                assessmentId = reassessment.measurement.id,
+            )
+        val saved =
+            SavedSetup(
+                old.setup.copy(
+                    state = state,
+                    goalFor = { n -> requireNotNull(LadderCalculator().stepAt(ladder, n)).maintenanceGoal },
+                ),
+                ladder,
+            )
+        val after = completedRun(f, saved, RunKind.MAINTENANCE, appliedAt)
+        val judged =
+            judge(f, saved, listOf(after, late)) { run ->
+                if (run.id == late.id) f.now.minusSeconds(60) else run.endedAt!!.plusSeconds(2)
+            }
+        val history =
+            LadderReplacementHistory(
+                id = f.newId(),
+                userId = f.owner,
+                previousLadderId = old.ladder.id,
+                newLadderId = ladder.id,
+                reason = LadderReplacementReason.REASSESSMENT,
+                referenceRunId = reassessment.run.id,
+                goalChangeReservationId = null,
+                selectedAt = selectedAt,
+                appliedAt = appliedAt,
+                appliedWeek = reservation.appliedWeek!!,
+                previousLastStageNumber = old.setup.state.currentStageNumber,
+                newStartStageNumber = firstStage,
+                newAxis = ladder.axis,
+                newGoal = ladder.firstStageGoal,
+            )
+        return f
+            .stageBundle(
+                setup = old.setup,
+                stageRuns = judged.runs,
+                state = judged.state,
+                extraRuns = listOf(reassessment.run),
+                extraMeasurements = listOf(reassessment.measurement),
+                reservations = listOf(old.setup.reservation, reservation.copy(appliedLadderId = ladder.id)),
+                replacements = listOf(history),
+            ).copy(stageLadders = listOf(old.ladder, ladder), weeklyRunGuides = judged.guides)
+    }
+
+    fun maxDuration(f: SampleFactory): SampleBundle =
+        bundle(f, savedSetup(f, currentStage = 2, firstGoal = Goal(Axis.DURATION, durationMs = 119L * 60_000)))
+
+    fun maxLadder(f: SampleFactory): SampleBundle = bundle(f, savedSetup(f, currentStage = 30))
+
+    private data class SavedSetup(
+        val setup: StageSetup,
+        val ladder: StageLadder,
+    )
+
+    private data class JudgedSamples(
+        val state: StageState,
+        val runs: List<RunRecord>,
+        val guides: List<WeeklyRunGuide>,
+    )
+
+    /** 시계가 월요일 새벽이어도 이전 주에 시작한 표본은 저장된 소속 주에 남긴다. */
+    private fun judge(
+        f: SampleFactory,
+        saved: SavedSetup,
+        runs: List<RunRecord>,
+        finalizedAt: (RunRecord) -> Instant = { it.endedAt!!.plusSeconds(2) },
+    ): JudgedSamples {
+        var state = saved.setup.state
+        val currentGuide = guide(f, saved.ladder.axis)
+        val guides = linkedMapOf(currentGuide.weekStart to currentGuide)
+        val judged =
+            runs.map { run ->
+                val week = run.start.belongingWeek
+                val weeklyGuide =
+                    guides.getOrPut(week) {
+                        val createdAt = week.atStartOfDay(f.zone).toInstant()
+                        currentGuide.copy(weekStart = week, createdAt = createdAt, updatedAt = createdAt)
+                    }
+                val decision = JudgementRule().apply(state, run, JudgementContext(saved.ladder, weeklyGuide, finalizedAt(run)))
+                state = decision.stageState ?: state
+                decision.weeklyGuide?.let { guides[week] = it }
+                run.copy(judgement = decision.judgement)
+            }
+        return JudgedSamples(state, judged, guides.values.sortedBy { it.weekStart })
+    }
+
+    private fun savedSetup(
+        f: SampleFactory,
+        axis: Axis = Axis.DURATION,
+        currentStage: Int = 5,
+        firstGoal: Goal = Goal(Axis.DURATION, durationMs = 12L * 60_000),
+    ): SavedSetup {
+        val setup = f.stageSetup(axis = axis, currentStage = currentStage)
+        val pace =
+            if (axis == Axis.RECORD) {
+                val center = firstGoal.targetTimeMs!!.toDouble() / firstGoal.distanceMeters!!
+                PaceRange(center - 15.0, center + 15.0)
+            } else {
+                setup.reservation.recommendedPace
+            }
+        val reservation = setup.reservation.copy(recommendedFirstGoal = firstGoal, selectedFirstGoal = firstGoal, recommendedPace = pace)
+        val calculator = LadderCalculator()
+        val ladder =
+            calculator.create(
+                source = LadderSource.FIRST_ASSESSMENT,
+                axis = axis,
+                targetDistanceMeters = if (axis == Axis.RECORD) firstGoal.distanceMeters else null,
+                firstGoal = firstGoal,
+                firstPace = pace,
+                firstStageNumber = 1,
+                basis =
+                    LadderBasis(
+                        userId = f.owner,
+                        ladderReservationId = reservation.id,
+                        basisMeasurementId = setup.assessment.measurement.id,
+                    ),
+                clock = FixedClock(reservation.appliedAt!!, f.zone),
+            )
+        val step = requireNotNull(calculator.stepAt(ladder, currentStage))
+        return SavedSetup(
+            setup.copy(
+                reservation = reservation.copy(appliedLadderId = ladder.id),
+                state =
+                    setup.state.copy(
+                        ladderId = ladder.id,
+                        firstStageGoal = ladder.firstStageGoal,
+                        maintenanceGoal = step.maintenanceGoal,
+                        challengeGoal = step.challengeGoal,
+                        targetPace = step.paceRange,
+                        belongingWeek = WeekCalendar.weekOf(f.now, f.zone),
+                    ),
+                goalFor = { n -> requireNotNull(calculator.stepAt(ladder, n)).maintenanceGoal },
+            ),
+            ladder,
+        )
+    }
+
+    /** 001의 표본 궤적을 재사용하고 시작 목표·페이스·연속 완료 근거를 저장된 사다리에 맞춘다. */
+    private fun completedRun(
+        f: SampleFactory,
+        saved: SavedSetup,
+        kind: RunKind,
+        startedAt: Instant,
+        stage: StageSelection = StageSelection.Current,
+    ): RunRecord {
+        val target =
+            requireNotNull(
+                SelectionPolicy()
+                    .resolve(saved.setup.state, saved.ladder, RunSelection(RunSlotKind.valueOf(kind.name), stage), saved.setup.profile)
+                    .getOrNull(),
+            )
+        val goal = target.goal
+        val durationGoal = goal.durationMs
+        val pace = (target.paceRange.fastSecPerKm + target.paceRange.slowSecPerKm) / 2.0
+        val distance = goal.distanceMeters ?: (goal.durationMs!!.toDouble() / pace * 1.1)
+        val run =
+            f
+                .stageRun(
+                    setup = saved.setup,
+                    kind = kind,
+                    stage = target.selectedStageNumber,
+                    spec = TrackSpec(startedAt = startedAt, distanceMeters = distance, paceSecPerKm = pace, withGap = false),
+                ).run
+        return run.copy(
+            start =
+                run.start.copy(
+                    currentStageNumber = target.currentStageNumber,
+                    selectedStageNumber = target.selectedStageNumber,
+                    challengeStageNumber = target.challengeStageNumber,
+                    challengeGoal = target.challengeGoal,
+                    targetPace = target.paceRange,
+                ),
+            tracking =
+                if (durationGoal != null) {
+                    run.tracking.copy(
+                        maxContinuousMovingMs = run.tracking.movingMs,
+                        durationGoalAchieved = run.tracking.movingMs >= durationGoal,
+                        goalCompletedAt = startedAt.plusMillis(durationGoal),
+                    )
+                } else {
+                    run.tracking
+                },
+            judgement = Judgement.initial(),
+        )
+    }
+
+    private fun guide(
+        f: SampleFactory,
+        axis: Axis,
+    ): WeeklyRunGuide =
+        WeeklyRunGuide(
+            userId = f.owner,
+            weekStart = WeekCalendar.weekOf(f.now, f.zone),
+            zoneId = f.zone,
+            weeklyFrequency = 3,
+            axis = axis,
+            slotKinds = WeeklyPlanner().slotKinds(3),
+            recognizedRunIds = emptySet(),
+            lowerStageSuggestedAt = null,
+            createdAt = WeekCalendar.weekOf(f.now, f.zone).atStartOfDay(f.zone).toInstant(),
+            revision = 0,
+            updatedAt = f.now,
+        )
+
+    private fun bundle(
+        f: SampleFactory,
+        saved: SavedSetup,
+        runs: List<RunRecord> = emptyList(),
+        state: StageState = saved.setup.state,
+        weeklyGuides: List<WeeklyRunGuide> = listOf(guide(f, saved.ladder.axis)),
+    ): SampleBundle =
+        f.stageBundle(saved.setup, runs, state = state).copy(stageLadders = listOf(saved.ladder), weeklyRunGuides = weeklyGuides)
+
+    fun week3xFresh(f: SampleFactory): SampleBundle {
+        val setup = f.stageSetup(axis = Axis.DURATION, currentStage = 5)
+        val calculator = LadderCalculator()
+        val ladder =
+            calculator.create(
+                source = LadderSource.FIRST_ASSESSMENT,
+                axis = setup.state.axis,
+                targetDistanceMeters = null,
+                firstGoal = setup.reservation.selectedFirstGoal!!,
+                firstPace = setup.reservation.recommendedPace,
+                firstStageNumber = 1,
+                basis =
+                    LadderBasis(
+                        userId = f.owner,
+                        ladderReservationId = setup.reservation.id,
+                        basisMeasurementId = setup.assessment.measurement.id,
+                    ),
+                clock = FixedClock(setup.reservation.appliedAt!!, f.zone),
+            )
+        val current = checkNotNull(calculator.stepAt(ladder, 5))
+        val frequency = requireNotNull(setup.profile.weeklyFrequency)
+        val guide =
+            WeeklyRunGuide(
+                userId = f.owner,
+                weekStart = WeekCalendar.weekOf(f.now, f.zone),
+                zoneId = f.zone,
+                weeklyFrequency = frequency,
+                axis = ladder.axis,
+                slotKinds = WeeklyPlanner().slotKinds(frequency),
+                recognizedRunIds = emptySet(),
+                lowerStageSuggestedAt = null,
+                createdAt = f.now,
+                revision = 0,
+                updatedAt = f.now,
+            )
+        return f
+            .stageBundle(
+                setup = setup,
+                stageRuns = emptyList(),
+                state =
+                    setup.state.copy(
+                        ladderId = ladder.id,
+                        firstStageGoal = ladder.firstStageGoal,
+                        maintenanceGoal = current.maintenanceGoal,
+                        challengeGoal = current.challengeGoal,
+                        targetPace = current.paceRange,
+                        belongingWeek = guide.weekStart,
+                    ),
+                reservations = listOf(setup.reservation.copy(appliedLadderId = ladder.id)),
+            ).copy(stageLadders = listOf(ladder), weeklyRunGuides = listOf(guide))
+    }
+}

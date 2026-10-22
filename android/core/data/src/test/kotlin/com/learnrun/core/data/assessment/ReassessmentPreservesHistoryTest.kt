@@ -8,14 +8,17 @@ import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RepositoryFixtures
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunCalendar
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReplacementReason
@@ -24,16 +27,22 @@ import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartDecision
+import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.LadderRules
+import com.learnrun.core.domain.stage.model.LadderBasis
+import com.learnrun.core.domain.stage.model.LadderSource
+import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.FakeLadderRules
 import com.learnrun.core.fixtures.fake.FakeStageRuleEngine
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +67,11 @@ class ReassessmentPreservesHistoryTest {
     @Before
     fun setUp() {
         account = TestAccount.open()
+        runBlocking {
+            account.db.userProfileDao().upsert(
+                UserProfile.initial(account.userId).copy(weeklyFrequency = 3).toEntity(null, null),
+            )
+        }
         val outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, ApplyReservedRuleEngine(SeededIdGenerator(9), rules))
         repository =
@@ -81,7 +95,7 @@ class ReassessmentPreservesHistoryTest {
             val firstRun = AssessmentFixtures.run(AssessmentFixtures.USER_8MIN.spec, 1, clock, account.userId)
             account.db.runDao().upsertAggregate(firstRun.toAggregate())
             val first = repository.saveValid(firstRun.id, perceivedExertion = 3).getOrNull()!!
-            repository.choose(first.id, LadderChoice.DEFAULT)
+            assertEquals(DomainResult.Success(Unit), repository.choose(first.id, LadderChoice.DEFAULT))
             // 004가 8단계까지 올려 둔 상태와 그동안의 스테이지 달리기.
             val stage8 =
                 stages.observe().first()!!.copy(
@@ -98,7 +112,13 @@ class ReassessmentPreservesHistoryTest {
             repository.choose(proposal.id, LadderChoice.DEFAULT)
             assertEquals(stage8, stages.observe().first())
 
-            stages.prepareStart(RepositoryFixtures.maintenanceStart(RunFixtures.runId(8), startedAt = clock.now()))
+            // 이 테스트는 Phase 8 교체를 대역으로 모델링한다. 출발 선택 재해석에 필요한 불변 사다리도 준비한다.
+            val reserved = stages.observeReservations().first().single { it.id == proposal.id }
+            account.db.stageLadderDao().insert(replacementLadder(stage8, reserved, clock).toEntity())
+
+            assertNotNull(
+                stages.prepareStart(RepositoryFixtures.maintenanceStart(RunFixtures.runId(8), startedAt = clock.now())).getOrNull(),
+            )
 
             val stage = stages.observe().first()!!
             assertEquals(9, stage.currentStageNumber)
@@ -146,6 +166,13 @@ private class ApplyReservedRuleEngine(
         state: StageState?,
         reservations: List<LadderReservation>,
         clock: Clock,
+        weekly: WeeklyPreparationContext,
+    ): StartDecision = prepare(state, reservations, clock)
+
+    override fun prepare(
+        state: StageState?,
+        reservations: List<LadderReservation>,
+        clock: Clock,
     ): StartDecision {
         val reserved = reservations.lastOrNull { it.status == LadderReservationStatus.RESERVED }
         if (state == null || reserved == null) return StartDecision(state, reservations, replacement = null)
@@ -153,7 +180,7 @@ private class ApplyReservedRuleEngine(
         val week = RunCalendar.belongingWeekOf(RunCalendar.localDateOf(now, clock.zoneId()))
         val start = state.currentStageNumber + 1
         val goal = reserved.selectedFirstGoal ?: reserved.recommendedFirstGoal
-        val ladderId = ids.newId()
+        val ladderId = replacementLadder(state, reserved, clock).id
         val applied =
             reserved.copy(
                 status = LadderReservationStatus.APPLIED,
@@ -195,3 +222,18 @@ private class ApplyReservedRuleEngine(
         return StartDecision(newState, reservations.map { if (it.id == reserved.id) applied else it }, history)
     }
 }
+
+private fun replacementLadder(
+    state: StageState,
+    reserved: LadderReservation,
+    clock: Clock,
+) = LadderCalculator().create(
+    source = LadderSource.REASSESSMENT,
+    axis = reserved.axis,
+    targetDistanceMeters = if (reserved.axis == Axis.RECORD) reserved.recommendedFirstGoal.distanceMeters else null,
+    firstGoal = reserved.selectedFirstGoal ?: reserved.recommendedFirstGoal,
+    firstPace = reserved.recommendedPace,
+    firstStageNumber = state.currentStageNumber + 1,
+    basis = LadderBasis(state.userId, ladderReservationId = reserved.id, basisMeasurementId = reserved.measurementId),
+    clock = clock,
+)

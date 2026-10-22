@@ -1,0 +1,288 @@
+package com.learnrun.core.data.stage
+
+import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.test.core.app.ApplicationProvider
+import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.db.entity.GoalColumns
+import com.learnrun.core.data.db.entity.PaceRangeColumns
+import com.learnrun.core.data.stage.room.StageLadderEntity
+import com.learnrun.core.data.stage.room.StageRuleCursorEntity
+import com.learnrun.core.data.stage.room.WeeklyRunGuideAggregate
+import com.learnrun.core.data.stage.room.WeeklyRunGuideEntity
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.stage.model.LadderSource
+import com.learnrun.core.domain.stage.model.RunSlotKind
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class StageMigrationsTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun schema2MigratesWithAppBuilderAndPreservesRows() = verifyMigration(2)
+
+    @Test
+    fun schema1MigratesThroughAllVersionsWithAppBuilder() = verifyMigration(1)
+
+    @Test
+    fun schema3MigratesWithAppBuilderAndPreservesPreRunRows() = verifyMigration(3)
+
+    @Test
+    fun schema4MigratesWithAppBuilderAndPreservesRunSessionRows() = verifyMigration(4)
+
+    @Test
+    fun schema5MigratesWithAppBuilderAndAddsReportDetails() = verifyMigration(5)
+
+    private fun verifyMigration(oldVersion: Int) =
+        runTest {
+            val userId = Id(UUID.randomUUID())
+            val name = UserDatabaseProvider.fileName(userId)
+            val provider = UserDatabaseProvider(context)
+            try {
+                val before =
+                    oldDatabase(name, oldVersion).use { helper ->
+                        val old = helper.writableDatabase
+                        seedOldRows(old, oldVersion)
+                        snapshots(old, oldVersion)
+                    }
+
+                // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
+                val database = provider.open(userId)
+                val migrated = database.openHelper.writableDatabase
+                assertEquals(6, migrated.version)
+                assertEquals(before, snapshots(migrated, oldVersion))
+                val emptyTables =
+                    listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor", "run_report_details")
+                emptyTables.forEach { table ->
+                    migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
+                        cursor.moveToFirst()
+                        assertEquals("기존 상태로 임의 사다리나 안내를 만들지 않는다: $table", 0, cursor.getInt(0))
+                    }
+                }
+
+                val now = Instant.parse("2026-10-19T00:00:00Z")
+                val week = LocalDate.parse("2026-10-19")
+                val zone = ZoneId.of("Asia/Seoul")
+                val ladder =
+                    StageLadderEntity(
+                        id = "new-ladder",
+                        userId = userId.toString(),
+                        axis = Axis.DURATION,
+                        targetDistanceMeters = null,
+                        source = LadderSource.FIRST_ASSESSMENT,
+                        ladderReservationId = "reservation",
+                        goalChangeReservationId = null,
+                        basisRunId = null,
+                        basisMeasurementId = "measurement",
+                        firstStageNumber = 1,
+                        firstStageGoal = GoalColumns(Axis.DURATION, 1_200_000, null, null, null, null),
+                        firstPaceRange = PaceRangeColumns(345.0, 375.0),
+                        maxStageNumber = 30,
+                        ruleVersion = "stage-1.0.0",
+                        createdAt = now,
+                        appliedAt = now,
+                        revision = 0,
+                        updatedAt = now,
+                    )
+                database.stageLadderDao().insert(ladder)
+                assertEquals(ladder, database.stageLadderDao().get(ladder.id))
+
+                val guide =
+                    WeeklyRunGuideAggregate(
+                        WeeklyRunGuideEntity(
+                            userId.toString(),
+                            week,
+                            zone,
+                            3,
+                            Axis.DURATION,
+                            listOf(RunSlotKind.MAINTENANCE, RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE),
+                            null,
+                            now,
+                            0,
+                            now,
+                        ),
+                        setOf("old-run"),
+                    )
+                database.weeklyRunGuideDao().merge(guide)
+                database.weeklyRunGuideDao().addRecognizedRuns(userId.toString(), week, setOf("old-run"))
+                assertEquals(guide, database.weeklyRunGuideDao().get(userId.toString(), week))
+
+                val cursor = StageRuleCursorEntity(userId.toString(), now, week, zone)
+                database.stageRuleCursorDao().upsert(cursor)
+                assertEquals(cursor, database.stageRuleCursorDao().get(userId.toString()))
+                assertThrows(SQLiteConstraintException::class.java) {
+                    migrated.execSQL(
+                        "INSERT INTO weekly_run_guide_runs (user_id, week_start, run_id) VALUES ('missing', '2026-10-19', 'run')",
+                    )
+                }
+
+                provider.lock()
+                val reopened = provider.open(userId)
+                assertEquals(ladder, reopened.stageLadderDao().get(ladder.id))
+                assertEquals(guide, reopened.weeklyRunGuideDao().get(userId.toString(), week))
+                assertEquals(cursor, reopened.stageRuleCursorDao().get(userId.toString()))
+                assertEquals(before, snapshots(reopened.openHelper.readableDatabase, oldVersion))
+            } finally {
+                provider.delete(userId)
+            }
+        }
+
+    private fun oldDatabase(
+        name: String,
+        version: Int,
+    ): SupportSQLiteOpenHelper {
+        val schema =
+            JSONObject(File("schemas/com.learnrun.core.data.db.LearnRunDatabase/$version.json").readText())
+                .getJSONObject("database")
+        return FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration
+                .builder(context)
+                .name(name)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(version) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            val entities = schema.getJSONArray("entities")
+                            for (i in 0 until entities.length()) {
+                                val entity = entities.getJSONObject(i)
+                                val table = entity.getString("tableName")
+                                db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                                val indices = entity.optJSONArray("indices") ?: continue
+                                for (j in 0 until indices.length()) {
+                                    db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+                                }
+                            }
+                            val setup = schema.getJSONArray("setupQueries")
+                            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+                        }
+
+                        override fun onUpgrade(
+                            db: SupportSQLiteDatabase,
+                            oldVersion: Int,
+                            newVersion: Int,
+                        ) = error("옛 DB 생성에는 upgrade를 쓰지 않는다")
+                    },
+                ).build(),
+        )
+    }
+
+    private fun seedOldRows(
+        db: SupportSQLiteDatabase,
+        version: Int,
+    ) {
+        db.execSQL(
+            """
+            INSERT INTO users (id, provider, nickname, created_at, status, account_hint)
+            VALUES ('old-user', 'GOOGLE', '러너', 1792368000000, 'ACTIVE', '0123456789abcdef')
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            INSERT INTO stage_states (user_id, current_stage_number, reached_at, axis, ladder_id, first_stage_number,
+                assessment_id, weekly_completed_runs, belonging_week, maintenance_goal_axis, maintenance_goal_duration_ms,
+                challenge_goal_axis, challenge_goal_duration_ms, target_pace_fast_sec_per_km, target_pace_slow_sec_per_km,
+                first_stage_goal_axis, first_stage_goal_duration_ms)
+            VALUES ('old-user', 5, 1792368000000, 'DURATION', 'old-ladder', 1, 'assessment', 2, '2026-10-19',
+                'DURATION', 1200000, 'DURATION', 1320000, 345, 375, 'DURATION', 720000)
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            INSERT INTO runs (id, user_id, kind, mode, started_at, sync_state, supplemented_groups, goal_snapshot_kind,
+                goal_snapshot_ladder_id, goal_snapshot_stage_number, goal_snapshot_goal_axis, goal_snapshot_goal_duration_ms,
+                start_axis, start_ladder_id, start_current_stage_number, start_selected_stage_number, start_zone_id,
+                start_local_date, start_belonging_week, start_weight_kg, start_weight_source, ended_at, elapsed_ms, moving_ms,
+                distance_meters, heart_rate_collected, intervals_present, completed, judgement_status, promotion_applied,
+                contract_version, start_local_revision, tracking_local_revision, report_local_revision, judgement_local_revision)
+            VALUES ('old-run', 'old-user', 'MAINTENANCE', 'PHONE', 1792368000000, 'PENDING', '[]', 'STAGE',
+                'old-ladder', 5, 'DURATION', 1200000, 'DURATION', 'old-ladder', 5, 5, 'Asia/Seoul',
+                '2026-10-19', '2026-10-19', 65, 'DEFAULT', 1792369200000, 1200000, 1200000,
+                3200, 0, 0, 1, 'NOT_APPLICABLE', 0, '1.1.0', 1, 2, 0, 1)
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            INSERT INTO outbox (mutation_id, user_id, entity_id, kind, section, base_revision, local_revision,
+                payload, state, attempts, next_attempt_at, last_error)
+            VALUES ('mutation', 'old-user', 'old-run', 'RUN', 'tracking', 0, 2,
+                '{"completed":true}', 'RETRY', 3, 1792370000000, 'offline')
+            """.trimIndent(),
+        )
+        if (version >= 2) {
+            db.execSQL(
+                "INSERT INTO onboarding_progress (user_id, last_saved_step, started_at) VALUES ('old-user', 'EXPERIENCE', 1792368000000)",
+            )
+        }
+        if (version >= 3) {
+            db.execSQL(
+                """
+                INSERT INTO prerun_drafts (user_id, draft_id, mode, pain_areas, created_at, updated_at)
+                VALUES ('old-user', 'draft', 'STAGE', '["KNEE"]', 1792368000000, 1792368000001)
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO weather_cache (user_id, fetched_at, query_latitude, query_longitude, issued_at, hours)
+                VALUES ('old-user', 1792368000000, 37.5, 127.0, 1792364400000, '[]')
+                """.trimIndent(),
+            )
+        }
+        if (version >= 4) {
+            db.execSQL(
+                """
+                INSERT INTO run_sessions (run_id, slot, policy, kind, mode, state, auto_pause_enabled, started_at,
+                    start_elapsed_nanos, boot_count, last_checkpoint_at, last_checkpoint_elapsed_nanos, elapsed_ms,
+                    moving_ms, distance_meters, current_continuous_ms, next_split_index, last_point_seq,
+                    last_cadence_seq, last_heart_rate_seq, last_segment_seq, metronome_enabled, metronome_target_spm,
+                    metronome_target_source, metronome_user_turned_off, warning_battery_low, warning_pause_long,
+                    warning_no_cadence, rule_version, app_gap_ms)
+                VALUES ('old-run', 0, 'STAGE', 'MAINTENANCE', 'PHONE', 'RUNNING', 1, 1792368000000,
+                    1000000, 3, 1792369200000, 1200001000000, 1200000,
+                    1200000, 3200, 1200000, 4, 1200,
+                    100, 0, 1, 1, 170,
+                    'DEFAULT', 0, 0, 0,
+                    0, 'tracking-1.0.0', 0)
+                """.trimIndent(),
+            )
+        }
+    }
+
+    private fun snapshots(
+        db: SupportSQLiteDatabase,
+        version: Int,
+    ): Map<String, List<List<String?>>> {
+        val tables =
+            buildList {
+                addAll(listOf("users", "stage_states", "runs", "outbox"))
+                if (version >= 2) add("onboarding_progress")
+                if (version >= 3) addAll(listOf("prerun_drafts", "weather_cache"))
+                if (version >= 4) add("run_sessions")
+            }
+        return tables.associateWith { table ->
+            db.query("SELECT * FROM $table").use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        add((0 until cursor.columnCount).map { if (cursor.isNull(it)) null else cursor.getString(it) })
+                    }
+                }
+            }
+        }
+    }
+}

@@ -29,9 +29,14 @@ object GoalValidationCode {
     const val DISTANCE_STEP_MISMATCH = "DISTANCE_STEP_MISMATCH"
     const val TARGET_DISTANCE_REQUIRED = "TARGET_DISTANCE_REQUIRED"
     const val TARGET_TIME_OUT_OF_RANGE = "TARGET_TIME_OUT_OF_RANGE"
+    const val CURRENT_WEIGHT_REQUIRED = "CURRENT_WEIGHT_REQUIRED"
+    const val WEIGHT_OUT_OF_RANGE = "WEIGHT_OUT_OF_RANGE"
+    const val WEIGHT_STEP_MISMATCH = "WEIGHT_STEP_MISMATCH"
+    const val TARGET_WEIGHT_NOT_LOWER = "TARGET_WEIGHT_NOT_LOWER"
+    const val PERIOD_OUT_OF_RANGE = "PERIOD_OUT_OF_RANGE"
 }
 
-/** 목표 범위·단위 검사(FR-005~008, research R8·R9). 서버 GoalInputPolicy와 같은 규칙이다. */
+/** 목표 범위·단위 검사(FR-005~012, research R8~R10). 서버 GoalInputPolicy와 같은 규칙이다. */
 object GoalInputValidator {
     private const val MINUTE_MS = 60_000L
 
@@ -42,14 +47,24 @@ object GoalInputValidator {
     ): List<GoalViolation> =
         when (axis) {
             Axis.DURATION -> listOfNotNull(input.durationMs?.let(::durationViolation))
-
             Axis.DISTANCE -> listOfNotNull(input.distanceMeters?.let { distanceViolation(it, "goal.distanceMeters") })
-
             Axis.RECORD -> recordViolations(input)
-
-            // WEIGHT 규칙은 US4에서 더한다.
-            Axis.WEIGHT -> emptyList()
+            Axis.WEIGHT -> weightViolations(input, currentWeightKg)
         }
+
+    /**
+     * 주당 감량 폭이 1kg을 넘으면 true(FR-012). 목표 체중·기간·현재 체중이 모두 있을 때만 본다.
+     * 저장은 막지 않고 화면이 한 번 알린다.
+     */
+    fun weightLossWarning(
+        input: GoalInput,
+        currentWeightKg: Double?,
+    ): Boolean {
+        val current = currentWeightKg ?: return false
+        val target = input.targetWeightKg ?: return false
+        val weeks = input.periodWeeks ?: return false
+        return (current - target) / weeks > OnboardingRules.WEEKLY_LOSS_WARNING_KG
+    }
 
     private fun durationViolation(durationMs: Long): GoalViolation? {
         val field = "goal.durationMs"
@@ -96,6 +111,44 @@ object GoalInputValidator {
             emptyList()
         }
     }
+
+    /** 현재 체중은 꼭 받고, 목표 체중(< 현재)과 기간은 각각 선택이다(FR-010, research R4). */
+    private fun weightViolations(
+        input: GoalInput,
+        currentWeightKg: Double?,
+    ): List<GoalViolation> {
+        val currentField = "currentWeightKg"
+        val current =
+            if (currentWeightKg == null) {
+                GoalViolation(GoalValidationCode.CURRENT_WEIGHT_REQUIRED, currentField)
+            } else {
+                weightViolation(currentWeightKg, currentField)
+            }
+        // 현재 체중이 유효할 때만 목표 체중과 비교한다.
+        val validCurrent = currentWeightKg.takeIf { current == null }
+        val targetField = "goal.targetWeightKg"
+        val target =
+            input.targetWeightKg?.let { targetWeight ->
+                weightViolation(targetWeight, targetField)
+                    ?: GoalViolation(GoalValidationCode.TARGET_WEIGHT_NOT_LOWER, targetField)
+                        .takeIf { validCurrent != null && targetWeight >= validCurrent }
+            }
+        val period =
+            input.periodWeeks
+                ?.takeIf { it !in OnboardingRules.PERIOD_WEEKS }
+                ?.let { GoalViolation(GoalValidationCode.PERIOD_OUT_OF_RANGE, "goal.periodWeeks") }
+        return listOfNotNull(current, target, period)
+    }
+
+    private fun weightViolation(
+        kg: Double,
+        field: String,
+    ): GoalViolation? =
+        when {
+            kg !in OnboardingRules.WEIGHT_KG -> GoalViolation(GoalValidationCode.WEIGHT_OUT_OF_RANGE, field)
+            !isMultipleOf(kg, OnboardingRules.WEIGHT_STEP_KG) -> GoalViolation(GoalValidationCode.WEIGHT_STEP_MISMATCH, field)
+            else -> null
+        }
 
     private fun isMultipleOf(
         value: Double,

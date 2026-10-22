@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.app.foundation.AccountDestination
@@ -16,13 +17,16 @@ import com.learnrun.app.foundation.FoundationDependencies
 import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
+import com.learnrun.app.navigation.RunPolicySlot
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
+import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.service.RunNotification
@@ -51,6 +55,12 @@ class MainActivity : ComponentActivity() {
     lateinit var stages: StageRepository
 
     @Inject
+    lateinit var todayRunPlanReader: TodayRunPlanReader
+
+    @Inject
+    lateinit var markLowerStageSuggested: MarkLowerStageSuggested
+
+    @Inject
     lateinit var runController: RunSessionControllerImpl
 
     @Inject
@@ -72,9 +82,7 @@ class MainActivity : ComponentActivity() {
                 val gate: SessionGateViewModel = hiltViewModel()
                 val signedIn by gate.signedIn.collectAsStateWithLifecycle()
                 val userId by gate.userId.collectAsStateWithLifecycle()
-                // 첫 사다리를 고르기 전(StageState 없음)에는 스테이지 홈을 잠근다(003 FR-016).
-                val stage by stages.observe().collectAsStateWithLifecycle(initialValue = null)
-                val hasStage = stage != null
+                val currentAccountId by rememberUpdatedState(userId)
                 // 진행 중 달리기나 이어 달리기 질문이 있으면 달리기 화면으로 간다(006 FR-005). 계정 DB가 열린 뒤에 확인한다.
                 val runSnapshot by runReader.snapshot.collectAsStateWithLifecycle()
                 // 화면 밖에서 끝나 아직 결과로 보내지 않은 run도 달리기 화면으로 데려가 결과로 넘긴다(FR-004).
@@ -86,9 +94,11 @@ class MainActivity : ComponentActivity() {
                 // 로그인 전후로 재동의 게이트 안팎을 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
                 val navHost =
                     remember {
-                        movableContentOf { isSignedIn: Boolean, unlocked: Boolean, running: Boolean, openSignal: Int ->
+                        movableContentOf { isSignedIn: Boolean, running: Boolean, openSignal: Int ->
                             LearnRunNavHost(
-                                hasValidMeasurement = unlocked,
+                                todayRunPlanReader = todayRunPlanReader,
+                                markLowerStageSuggested = markLowerStageSuggested,
+                                stageAccountId = currentAccountId,
                                 signedIn = isSignedIn,
                                 signupScreen = { onFinished -> SignupDestination(foundation, onFinished) },
                                 accountScreen = { item -> AccountDestination(foundation, item) },
@@ -97,7 +107,11 @@ class MainActivity : ComponentActivity() {
                                 assessment = assessment,
                                 stages = stages,
                                 runScreen = { onFinished ->
-                                    RunRoute(viewModel = hiltViewModel(), onFinished = { onFinished(it.toString()) })
+                                    RunRoute(
+                                        viewModel = hiltViewModel(),
+                                        onFinished = { onFinished(it.toString()) },
+                                        policySlot = { RunPolicySlot(it) },
+                                    )
                                 },
                                 voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
                                 runRequested = running,
@@ -114,9 +128,9 @@ class MainActivity : ComponentActivity() {
                             userId = account,
                             consents = consents,
                             sync = foundation.sync,
-                        ) { navHost(true, hasStage, runRequested, openRun) }
+                        ) { navHost(true, runRequested, openRun) }
                     } else {
-                        navHost(isSignedIn, hasStage, runRequested, openRun)
+                        navHost(isSignedIn, runRequested, openRun)
                     }
                 }
             }

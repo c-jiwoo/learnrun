@@ -6,13 +6,14 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.learnrun.core.data.prerun.room.PRE_RUN_MIGRATION_2_3
+import com.learnrun.core.data.stage.room.StageMigrations
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * T133: Room migration 테스트. schema 1은 계약 1.1.0, schema 2는 002 onboarding_progress 추가다.
+ * T133: Room migration 테스트. 2는 온보딩, 3은 체크인, 4는 달리기 재개, 5는 스테이지 표, 6은 009 리포트 보조값 표 추가다.
  * schemas/의 export JSON으로 옛 version DB를 만들고, 앱이 쓰는 builder로 다시 열어 Room schema 검증을 통과하는지 본다.
  *
  * version을 올릴 때:
@@ -129,10 +130,74 @@ class LearnRunDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate4To5KeepsRowsAndAddsStageTables() {
+        helper.createDatabase(DB_NAME, 4).use { db ->
+            db.execSQL(
+                "INSERT INTO outbox (mutation_id, user_id, entity_id, kind, section, base_revision, local_revision, payload, " +
+                    "state, attempts) VALUES ('m-4', 'u-1', 'u-1', 'PROFILE', 'patch', 0, 1, '{\"saved\":true}', 'PENDING', 2)",
+            )
+            db.execSQL(
+                "INSERT INTO onboarding_progress (user_id, last_saved_step, started_at) VALUES ('u-1', 'EXPERIENCE', 1793588400000)",
+            )
+            db.execSQL(
+                "INSERT INTO prerun_drafts (user_id, draft_id, mode, pain_areas, created_at, updated_at) " +
+                    "VALUES ('u-1', 'd-1', 'STAGE', '[]', 1793588400000, 1793588400000)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(DB_NAME, 5, true, *MIGRATIONS).use { db ->
+            db.query("SELECT payload, state, attempts FROM outbox WHERE mutation_id = 'm-4'").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("{\"saved\":true}", cursor.getString(0))
+                assertEquals("PENDING", cursor.getString(1))
+                assertEquals(2, cursor.getInt(2))
+            }
+            db.query("SELECT last_saved_step FROM onboarding_progress WHERE user_id = 'u-1'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("EXPERIENCE", cursor.getString(0))
+            }
+            db.query("SELECT draft_id FROM prerun_drafts WHERE user_id = 'u-1'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("d-1", cursor.getString(0))
+            }
+            listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor").forEach { table ->
+                db.query("SELECT COUNT(*) FROM $table").use { cursor ->
+                    cursor.moveToFirst()
+                    assertEquals(0, cursor.getInt(0))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun migrate5To6KeepsRowsAndAddsReportDetails() {
+        helper.createDatabase(DB_NAME, 5).use { db ->
+            db.execSQL(
+                "INSERT INTO outbox (mutation_id, user_id, entity_id, kind, section, base_revision, local_revision, payload, " +
+                    "state, attempts) VALUES ('m-5', 'u-1', 'r-1', 'RUN', 'report', 0, 1, '{\"passed\":true}', 'PENDING', 0)",
+            )
+        }
+
+        // 009: run_report_details 표만 늘어난다(AutoMigration). 기존 outbox 행은 그대로다.
+        helper.runMigrationsAndValidate(DB_NAME, 6, true, *MIGRATIONS).use { db ->
+            db.query("SELECT payload FROM outbox WHERE mutation_id = 'm-5'").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("{\"passed\":true}", cursor.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM run_report_details").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val DB_NAME = "migration-test.db"
 
         // 수동 migration 목록. 앱 builder와 같은 목록을 써야 한다.
-        val MIGRATIONS: Array<Migration> = arrayOf(PRE_RUN_MIGRATION_2_3)
+        val MIGRATIONS: Array<Migration> = arrayOf(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5)
     }
 }

@@ -8,11 +8,16 @@
 | --- | --- |
 | `StageRuleEngine.prepare(state, reservations, clock): StartDecision` | 월요일 평가(주 전환·목표 변경 예약·주간 빈도)와 재측정 예약 유지/취소를 계산한다. 순수 함수. |
 | `StageRuleEngine.applyJudgement(state, run): StageDecision` | research §4 규칙. 결과에 run 판정 영역·StageState 변경·guide 추가를 담는다. |
-| `StageRuleEngine.createInitialLadder(reservation: LadderReservation, choice: LadderChoice, clock: Clock): InitialLadder` | 첫 측정 선택용. `LadderCalculator.create(FIRST_ASSESSMENT, …, firstStageNumber = 1)`로 만든 새 사다리, 첫 단계 목표·목표 페이스, 도전 목표(최고 단계면 null), `WeeklyPlanner`로 계산한 적용 주 첫 guide를 돌려준다. 순수 함수. 저장은 001 `StageRepository.selectLadder`가 하고 004는 `selectLadder`를 구현하지 않는다(§5). |
+| `StageRuleEngine.createInitialLadder(reservation: LadderReservation, choice: LadderChoice, weeklyFrequency: Int, clock: Clock): InitialLadder` | 첫 측정 선택용. `LadderCalculator.create(FIRST_ASSESSMENT, …, firstStageNumber = 1)`로 만든 새 사다리, 첫 단계 목표·목표 페이스, 도전 목표(최고 단계면 null), `WeeklyPlanner`로 계산한 적용 주 첫 guide를 돌려준다. 순수 함수. `weeklyFrequency`는 `selectLadder`가 저장된 사용자 프로필에서 읽어 전달한다. 저장은 001 `StageRepository.selectLadder`가 하고 004는 `selectLadder`를 구현하지 않는다(§5). |
 | `StageRepository.prepareStart(StartRequest): RunStartSnapshot` | 001 `StageRepositoryImpl`(`android/core/data/.../repository/`)에 004가 규칙 연결을 더한다. 한 Room 트랜잭션에서 월요일 평가 → RESERVED 재측정 예약 적용(스테이지 달리기일 때) → `RunSelection` 재해석 → snapshot 반환. 측정 출발은 stage 값을 비운 snapshot을 돌려준다. 006 `RunSessionController.start`가 부르고, 005가 "워치만"으로 넘길 때도 `mode = WATCH`로 직접 부른다(아래). |
-| `StageRepository.finalizeJudgement(runId, result)` | `JudgementApplier`가 호출. 이미 최종 상태면 아무것도 하지 않고 기존 값을 돌려준다. |
+| `StageRepository.finalizeJudgement(runId, result)` | `JudgementApplier`가 호출. 최신 Room 값으로 재계산해 저장하며, 반환형은 `DomainResult<Unit>`이다. 이미 최종 상태이거나 아직 확정할 수 없으면 저장 없이 성공할 수 있다. 실제 확정 여부는 저장된 `judgement.status`로 확인한다. |
 
 `StartRequest`의 004 관련 필드: `selection: RunSelection?`(측정이면 null), `preparedPlanVersion: Long`(아래 `TodayRunPlan.version`). 나머지 필드는 005 `PreRunStartRequestFactory`([prerun-handoff.md](../../005-pre-run-checkin/contracts/prerun-handoff.md))가 006 `RunStartRequest`로 채운다.
+
+
+출발 준비 결과의 목표는 `RunStartSnapshot.preparedGoalSnapshot: GoalSnapshot? = null`로 함께 전달한다. 화면을 연 뒤 단계가 바뀌어도 snapshot의 단계·페이스와 실제 저장할 목표가 일치해야 한다. `RunRepository.start`는 이 값이 있으면 요청의 이전 `goalSnapshot`보다 우선하며, `RunRecord.goalSnapshot`으로 옮긴 뒤 snapshot에서는 비운다. 저장·동기화 DTO와 Room 스키마에는 필드를 추가하지 않는다. 워치 전달을 만드는 005도 준비 결과의 목표를 전달용 `goalSnapshot`에 반영한다.
+
+`StartRequest.selection` 기본값은 null이고 `preparedPlanVersion` 기본값은 0이다. 측정 외 출발에서 selection을 생략하면 요청 종류와 현재 단계로 해석한다. 버전 차이만으로 Current 선택을 거절하지 않고, 저장된 최신 사다리에서 선택을 다시 검증한다.
 
 워치만 경로: 005가 워치로 넘기기 직전 `prepareStart(mode = WATCH)`를 부른다. 휴대폰 run은 만들지 않지만 스테이지 달리기 출발과 같이 RESERVED 재측정 교체를 적용하고(이력 추가, 예약 APPLIED) 새 사다리 기준 snapshot을 돌려준다. 005는 이 snapshot의 단계·목표를 워치로 보내고(005 FR-016), 013은 그 값으로 시작 조건을 고정한다. 같은 draft로 다시 불러도 교체를 두 번 적용하지 않는다.
 
@@ -23,6 +28,27 @@
 | `Validation(SELECTION_STALE)` | 화면을 연 뒤 승급·사다리 교체로 고른 단계가 범위를 벗어났다 | 005가 최신 `TodayRunPlan`으로 다시 보여 주고 사용자가 다시 누른다 |
 | `Validation(CHALLENGE_UNAVAILABLE)` | 최고 단계에서 도전을 골랐다 | 같은 처리 |
 | `Validation(STAGE_NOT_READY)` | 스테이지 상태 없음(온보딩 전·첫 측정 전·시작 강도 미저장) | 005가 002·003으로 안내 |
+
+
+Phase 5 구현 범위: `MAINTENANCE + Lower(n)`은 현재 사다리 첫 단계 이상·현재 단계 미만에서 선택한 단계의 목표·페이스를 사용한다. 현재 단계 번호는 바꾸지 않는다. 범위를 벗어나거나 `Lower(current)`를 전달하면 `Validation(SELECTION_STALE)`을 반환하며, 현재 단계 선택은 `Current`로 전달한다. `CHALLENGE`는 낮은 단계 선택을 `Current`로 정규화해 현재 바로 다음 단계를 대상으로 한다.
+
+`ResolveRunSelection`의 `INTERVAL` 해석은 Phase 7에서 연결하므로 현재는 `Unavailable`이다. 이 제한을 기존 007 출발 경로에 적용하지 않는다. Phase 7 연결 전 `prepareStart(INTERVAL)`은 전달받은 snapshot을 검증해 반환하고, 스테이지 상태·선택 해석·주간 평가를 요구하지 않는다. 호출자가 전달한 인터벌 목표와 단계 값은 유지하며 날짜·시간대·자동 일시정지 설정은 출발 시점에 맞춘다. `MAINTENANCE`·`CHALLENGE`의 스테이지 준비 조건은 그대로 적용한다.
+
+### 주간 평가 입력과 저장 결과
+
+주 전환에는 저장된 주간 안내와 사용자 빈도가 필요하므로 `prepare(state, reservations, clock, weekly: WeeklyPreparationContext)` 오버로드를 제공한다. 기존 세 인자 호출도 유지한다. `WeeklyPreparationContext`에는 현재 프로필의 `weeklyFrequency`, 이번 주 `guide`, 마지막 평가 `cursor`를 넘긴다. `StageRuleCursor`는 `userId`, `lastEvaluatedAt`, `lastEvaluatedWeek`, `zoneId`를 가진 순수 값이다.
+
+`StartDecision.weeklyGuide`와 `StartDecision.cursor`는 새로 저장할 값이며 변경이 없으면 null이다. 저장소는 변경된 `stageState`와 함께 한 트랜잭션에서 저장한다. 이미 있는 guide의 빈도·배치·인정 기록을 유지하며, 같은 주·시간대에 상태가 일치하면 반복 저장하지 않는다. 목표 변경·재측정 예약 적용은 Phase 8에서 연결한다.
+
+### 판정 입력과 저장 결과
+
+판정 시에는 `applyJudgement(state, run, context: JudgementContext)` 오버로드를 사용한다. `JudgementContext`에는 저장된 현재 사다리(`ladder`), 기록의 시작 당시 소속 주 안내(`guide`), 주입한 Clock의 판정 시각(`now`)을 전달한다. 기존 두 인자 호출은 호환용으로 남기며, 사다리·주간 안내·판정 시각이 없는 상태에서 판정을 임의로 확정하지 않는다.
+
+`finalizeJudgement`의 `Success(Unit)`은 호출이 오류 없이 끝났다는 뜻이며 최종 판정을 보장하지 않는다. 진행 중인 기록, report가 없는 도전, 규칙 엔진이 아직 `PENDING`으로 돌려준 기록은 그대로 둔다. 호출자는 반환값만 보고 화면·동기화 상태를 완료로 바꾸지 않고 저장된 판정을 관찰한다. 과거 소속 주의 안내가 없으면 현재 프로필 빈도로 대신 만들거나 완료 인정을 버리고 확정하지 않는다. 해당 안내가 복원된 뒤 다시 판정한다.
+
+`StageDecision.weeklyGuide: WeeklyRunGuide? = null`은 인정된 runId를 추가한 주간 안내다. null이면 해당 안내를 쓰지 않는다. 빈도·기본 배치·기존 인정 기록을 유지하며, 과거 주 기록을 현재 주로 옮기지 않는다. 승급 목표와 페이스는 저장된 사다리의 `LadderCalculator.stepAt` 결과를 사용한다.
+
+`CompletionRule.isCompleted(start, tracking, intervals)`의 `start`는 기록의 불변 목표인 `GoalSnapshot`이다. `RunStartSnapshot`에는 기록 유지 목표 값이 없으므로 현재 프로필·현재 단계에서 목표를 다시 가져오지 않는다. `tracking.completed`가 있으면 그대로 사용하고, 없을 때만 축별 이전 기록 계산을 한다. 인터벌의 이전 기록 계산은 Phase 7에서 연결한다. 연결 전에는 `tracking.completed`가 없는 인터벌 기록의 판정을 `PENDING`으로 보존한다. 완료 여부가 들어오면 다시 판정하며, 명시된 `true`·`false`는 그대로 인정한다.
 
 ## 2. 오늘의 달리기 조회 — 005·012·013
 
@@ -43,13 +69,23 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 | weekStart, weeklyFrequency, completedRuns | LocalDate?, Int?, Int? | 완료 수/N. 005 "이번 주 몇 번째" = completedRuns + 1 |
 | nextSlotIndex, defaultKind | Int?, RunSlotKind? | 다음 회차와 기본 종류(FR-002, FR-022) |
 | defaultSelection | RunSelection? | 항상 `stage = Current`(FR-029) |
+| maintenance | ResolvedRunTarget? | 현재 단계 기록 유지 목표와 페이스. READY일 때 채우며 화면 표시와 선택 해석에 사용한다 |
 | selectableStages | IntRange? | `firstStageNumber..current`(FR-028) |
+| lowerStageTargets | Map<Int, ResolvedRunTarget> | 같은 Room 조회에서 저장된 사다리로 계산한 낮은 단계별 기록 유지 목표·페이스. 현재 단계는 포함하지 않으며 첫 단계에서는 비어 있다. 선택 해석에 필요한 로컬 조회 값으로, 저장·동기화 DTO에는 넣지 않는다 |
 | challenge | `Available(targetStage, goal, paceRange)` / `MaxStageReached` | 사다리의 30번째 단계 또는 목표 수치 상한에 먼저 닿으면 MaxStageReached. 화면은 003 `assessment/reassess` 진입을 제공한다(FR-019, FR-020, FR-010) |
 | intervalStyle | `STANDARD` / `WALK_RUN` | INTERVAL을 고를 때 007에 넘길 값(FR-024) |
 | pendingReplacement | `{newLadderStartStage, firstGoal, firstPaceRange}`? | RESERVED 재측정 예약 미리보기. 005 FR-001이 보여 주며 적용은 출발 때 |
 | reselectionRequired | Boolean | FR-033으로 예약이 취소돼 재선택 안내가 필요함 |
 | judgementPendingRunIds | List<Id> | "판정 중"인 기록(research §4). 비어 있지 않아도 선택은 허용(FR-031) |
-| lowerStageSuggestion | Boolean | FR-014 제안을 이번 주에 아직 안 보였음. 보여 주면 `MarkLowerStageSuggested()` 호출 |
+| lowerStageSuggestion | Boolean | FR-014 제안을 이번 주에 아직 안 보였음. 홈에서 실제로 보여 주면 `MarkLowerStageSuggested(plan)` 호출 |
+
+`TodayRunPlanReader.observe(): Flow<TodayRunPlan>`은 feature 모듈이 읽는 core/domain port다. core/data의 `ObserveTodayRunPlan`이 이를 구현한다. feature 모듈은 core/data를 직접 참조하지 않는다.
+
+`MarkLowerStageSuggested(plan: TodayRunPlan): DomainResult<Unit>`는 READY인 홈에서 안내를 실제로 표시한 뒤 호출한다. 계획 조회나 다른 화면 진입만으로 표시 이력을 남기지 않는다. 화면은 표시한 계획의 사다리·현재 단계·주를 넘긴다.
+
+저장은 core/domain의 `LowerStageSuggestionMarker.markShown(ladderId: Id, currentStageNumber: Int, weekStart: LocalDate): DomainResult<Unit>` port를 통해 core/data가 맡는다. 트랜잭션에서 현재 계정의 상태와 해당 주 안내를 다시 읽고, 전달한 식별자와 FR-014 제안 조건이 여전히 맞을 때 `lowerStageSuggestedAt`을 최초 한 번만 저장한다. 오래된 콜백·이미 표시한 안내·자격이 없어진 상태는 변경 없이 성공 처리한다. 인증·저장 오류는 기존 `DomainResult` 규칙을 따른다.
+
+표시 이력은 로컬에 남아 재진입·앱 재시작 후 같은 주의 재노출을 막는다. 다음 주에는 새 주간 안내로 조건을 다시 판단한다. 서버 동기화는 Phase 9 T084에서 연결한다. 제안이나 표시 이력 저장은 현재 단계와 사용자의 달리기 선택을 바꾸지 않는다.
 
 `TodayRunPlan`은 화면 상태용 값이며 `RunSelection`을 저장하지 않는다. 선택 유지(005의 30분 draft)는 005가 맡는다.
 
@@ -58,9 +94,9 @@ ResolveRunSelection(plan: TodayRunPlan, selection: RunSelection): DomainResult<R
 ### 주간 진행 읽기 — 011·012
 
 ```text
-WeeklyProgressReader.observeThisWeek(): Flow<WeeklyProgress>
+WeeklyProgressReader.observeThisWeek(): Flow<WeeklyProgress?>
 WeeklyProgressReader.completedRuns(week: LocalDate): List<RunRef>
-WeeklyProgressReader.frequencyAt(week: LocalDate): Int
+WeeklyProgressReader.frequencyAt(week: LocalDate): Int?
 WeeklyProgressReader.firstCountingWeek(): LocalDate?
 NextRunKindReader.nextDefaultKind(today: LocalDate): RunKindOfDay?
 WeeklyRunGuideRepository.observeWeeklyGuide(week: LocalDate): Flow<WeeklyRunGuide?>
@@ -68,11 +104,11 @@ WeeklyRunGuideRepository.observeWeeklyGuide(week: LocalDate): Flow<WeeklyRunGuid
 
 | 이름 | 설명 |
 | --- | --- |
-| `WeeklyProgress` | `{weekStart, completedRuns, weeklyFrequency}`. 이번 주 완료 수·주간 목표(012 상단 "이번 주 {완료}/{빈도}"). 빈도를 넘으면 실제 수(예 4/3) |
-| `completedRuns(week)` | 그 주 guide에 들어간 인정 run 목록(`RunRef` = runId·startedAt). 측정은 들어가지 않는다. 늦게 온 기록이 추가되면 `observeThisWeek`가 다시 방출한다 |
-| `frequencyAt(week)` | 그 주 첫 평가 때 고정한 N. guide가 없는 주는 012가 "기준 없음"으로 처리하므로 `firstCountingWeek()` 이후 주만 묻는다 |
+| `WeeklyProgress` | `{weekStart, completedRuns, weeklyFrequency}`. 이번 주 완료 수·주간 목표(012 상단 "이번 주 {완료}/{빈도}"). 빈도를 넘으면 실제 수(예 4/3). guide가 없거나 로그아웃 상태면 null |
+| `completedRuns(week)` | 그 주 guide에 들어간 인정 run 목록(`RunRef` = runId·startedAt. 관련 기록이 아직 없으면 startedAt만 null이고 runId는 목록에 남긴다). 측정은 들어가지 않는다. 늦게 온 기록이 추가되면 `observeThisWeek`가 다시 방출한다 |
+| `frequencyAt(week)` | 그 주 첫 평가 때 고정한 N. guide가 없는 주나 로그아웃 상태는 null이며, 012는 이를 "기준 없음"으로 처리한다 |
 | `firstCountingWeek()` | 첫 guide가 있는 주. 스테이지가 없으면 null |
-| `nextDefaultKind(today)` | 다음 회차 기본 종류 `RunKindOfDay` = MAINTENANCE / CHALLENGE / INTERVAL(`WeeklyPlanner`, FR-002·FR-022). 스테이지가 없으면 null. 012 알림 문구용 |
+| `nextDefaultKind(today)` | 다음 회차 기본 종류 `RunKindOfDay` = MAINTENANCE / CHALLENGE / INTERVAL(`WeeklyPlanner`, FR-002·FR-022). 스테이지나 해당 주 guide가 없으면 null. 최고 단계에서 기본 도전 회차가 돌아오면 기록 유지를 반환한다(FR-019). 012 알림 문구용 |
 | `observeWeeklyGuide(week)` | 주 안의 아무 날짜를 받아 그 주 guide를 낸다(`observe(weekStart)`와 같은 값). 011 이번 주 N/M용. guide 없는 주는 null |
 
 011·012는 이 값을 다시 세지 않는다. 인터페이스는 `core/domain/stage/`, 구현은 `core/data/stage/`에 둔다.

@@ -4,11 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.rememberNavController
-import com.learnrun.app.R
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -29,11 +27,15 @@ class ReassessEntryNavigationTest {
     private var currentRoute: () -> String? = { null }
 
     private fun setShell() {
+        val reader = FakeTodayRunPlanReader(readyStagePlan())
         composeRule.setContent {
             val navController = rememberNavController()
             currentRoute = { navController.currentDestination?.route }
             LearnRunTheme(darkTheme = false) {
-                LearnRunNavHost(hasValidMeasurement = true, navController = navController)
+                LearnRunNavHost(
+                    todayRunPlanReader = reader,
+                    navController = navController,
+                )
             }
         }
     }
@@ -46,8 +48,8 @@ class ReassessEntryNavigationTest {
         composeRule.onNodeWithTag(SettingsTestTags.item(SettingsItem.MEASUREMENT)).performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        assertEquals(LearnRunRoutes.RUN_START, currentRoute())
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.run_start_title)).assertIsDisplayed()
+        assertEquals(LearnRunRoutes.REASSESSMENT_START, currentRoute())
+        composeRule.onNodeWithTag("run_start_assessment_reassessment").assertIsDisplayed()
     }
 
     @Test
@@ -58,7 +60,7 @@ class ReassessEntryNavigationTest {
         composeRule.onNodeWithTag(NavigationTestTags.RECORDS_REASSESS).performClick()
         composeRule.waitForIdle()
 
-        assertEquals(LearnRunRoutes.RUN_START, currentRoute())
+        assertEquals(LearnRunRoutes.REASSESSMENT_START, currentRoute())
     }
 
     @Test

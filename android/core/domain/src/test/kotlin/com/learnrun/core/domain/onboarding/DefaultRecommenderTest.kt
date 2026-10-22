@@ -19,4 +19,17 @@ class DefaultRecommenderTest {
     ) {
         assertEquals(axis, DefaultRecommender.recommend(experience).axis)
     }
+
+    @ParameterizedTest
+    @CsvSource(
+        "NEW, 2",
+        "PAST, 2",
+        "CURRENT, 3",
+    )
+    fun `경험별로 기본 주간 빈도를 추천한다`(
+        experience: Experience,
+        weeklyFrequency: Int,
+    ) {
+        assertEquals(weeklyFrequency, DefaultRecommender.recommend(experience).weeklyFrequency)
+    }
 }

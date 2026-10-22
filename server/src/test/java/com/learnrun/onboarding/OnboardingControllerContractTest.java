@@ -3,6 +3,7 @@ package com.learnrun.onboarding;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -111,6 +112,22 @@ class OnboardingControllerContractTest extends EmbeddedPostgresSpringTest {
   @Test
   @DisplayName("COMPLETED 이후 변경은 409 ONBOARDING_ALREADY_COMPLETED다")
   void completedIsFinal() {
+    // 완료하려면 프로필 필수 값이 있어야 한다(T054).
+    send(
+        patch(API + "/me/profile"),
+        Map.of(
+            "mutationId",
+            UUID.randomUUID(),
+            "fields",
+            Map.of(
+                "experience",
+                "NEW",
+                "continuousRunAnswerMinutes",
+                5,
+                "axis",
+                "DURATION",
+                "weeklyFrequency",
+                2)));
     Map<String, Object> completed = step("COMPLETED");
     completed.put("completedAt", "2026-11-02T03:05:00Z");
     send(put(ONBOARDING), mutation(UUID.randomUUID(), 0, completed));

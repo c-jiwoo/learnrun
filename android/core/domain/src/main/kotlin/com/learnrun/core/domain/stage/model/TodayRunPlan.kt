@@ -1,0 +1,63 @@
+package com.learnrun.core.domain.stage.model
+
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
+import java.time.LocalDate
+
+enum class StageReadiness {
+    NEEDS_ONBOARDING,
+    NEEDS_FIRST_ASSESSMENT,
+    NEEDS_LADDER_SELECTION,
+    READY,
+}
+
+/** 추천 여부와 무관한 도전 선택 자격. 최고 단계에서는 가상의 다음 목표를 만들지 않는다. */
+sealed interface ChallengeAvailability {
+    data class Available(
+        val targetStage: Int,
+        val goal: Goal,
+        val paceRange: PaceRange,
+    ) : ChallengeAvailability
+
+    data object MaxStageReached : ChallengeAvailability
+}
+
+/** RESERVED 재측정 예약 미리보기. 실제 적용은 다음 스테이지 달리기 출발 시점이다. */
+data class PendingReplacement(
+    val newLadderStartStage: Int,
+    val firstGoal: Goal,
+    val firstPaceRange: PaceRange,
+)
+
+/**
+ * 004 stage-interfaces §2의 화면 상태. 사용자가 고른 RunSelection과 005 draft는 저장하지 않는다.
+ * READY가 아니면 단계·주간 안내·선택·도전·인터벌 필드는 null이다.
+ * READY의 defaultSelection은 항상 Current이며 selectableStages는 현재 사다리 첫 단계..현재 단계다.
+ * [judgementPendingRunIds]가 있어도 달리기 선택은 허용한다(FR-031).
+ */
+data class TodayRunPlan(
+    val version: Long,
+    val readiness: StageReadiness,
+    val axis: Axis? = null,
+    val currentStageNumber: Int? = null,
+    val ladderId: Id? = null,
+    val weekStart: LocalDate? = null,
+    val weeklyFrequency: Int? = null,
+    val completedRuns: Int? = null,
+    val nextSlotIndex: Int? = null,
+    val defaultKind: RunSlotKind? = null,
+    val defaultSelection: RunSelection? = null,
+    val selectableStages: IntRange? = null,
+    val challenge: ChallengeAvailability? = null,
+    val intervalStyle: IntervalStyle? = null,
+    val pendingReplacement: PendingReplacement? = null,
+    val reselectionRequired: Boolean = false,
+    val judgementPendingRunIds: List<Id> = emptyList(),
+    val lowerStageSuggestion: Boolean = false,
+    // 현재 단계의 기록 유지 목표·페이스. 기본 회차가 도전이어도 현재 목표를 표시할 수 있다.
+    val maintenance: ResolvedRunTarget? = null,
+    // 같은 저장 사다리에서 읽은 낮은 단계 유지 목표. 로컬 조회 값이며 선택은 저장하지 않는다.
+    val lowerStageTargets: Map<Int, ResolvedRunTarget> = emptyMap(),
+)

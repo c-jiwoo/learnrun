@@ -14,9 +14,7 @@
 
     <string name="records_home_title">나의 기록</string>
     <string name="friends_home_title">친구</string>
-    <string name="run_start_title">달리기 시작</string>
     <string name="run_title">달리기</string>
-    <string name="run_result_title">달리기 결과</string>
     <!-- 002 온보딩 첫 화면 자리 -->
     <string name="onboarding_placeholder_title">온보딩</string>
     <string name="destination_placeholder_message">아직 준비 중인 화면이에요.</string>

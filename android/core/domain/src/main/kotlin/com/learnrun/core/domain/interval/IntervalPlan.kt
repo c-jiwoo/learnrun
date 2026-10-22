@@ -13,6 +13,8 @@ import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.tracking.PolicyInput
+import com.learnrun.core.domain.tracking.PolicyView
 import java.time.Instant
 
 /*
@@ -112,7 +114,7 @@ data class IntervalSegmentPlan(
         )
 }
 
-/** 인터벌 구성(data-model 1절). 시작 전 `IntervalPlanner`가 만들고 달리는 중에는 바꾸지 않는다. */
+/** 인터벌 구성(data-model 1절). 시작 전 `IntervalPlanner`가 만들고 달리는 중에는 바꾸지 않는다. 006 `RunStartRequest.policyInput`으로 넘긴다. */
 data class IntervalPlan(
     val variant: IntervalVariant,
     val source: IntervalSource,
@@ -121,7 +123,7 @@ data class IntervalPlan(
     val heartRateBasis: HeartRateBasis?,
     val segments: List<IntervalSegmentPlan>,
     val ruleVersion: String,
-) {
+) : PolicyInput {
     val totalPlannedMs: Long get() = segments.sumOf { it.plannedMs }
 
     /** 빠른 구간 횟수. 화면 "1/6"의 분모다. */
@@ -216,10 +218,15 @@ data class IntervalView(
     // FAST만 있다.
     val targetPace: PaceRange?,
     val targetHeartRate: IntRange?,
+    // `IntervalSegmentsReader`가 [ActiveSegment]를 만들 때 쓰는 구간 위치(plan.segments 순번)와 시작 시각. 화면에는 보이지 않는다.
+    val segmentIndex: Int,
+    val segmentStartedAt: Instant,
     val totalRemainingMs: Long,
     val adjusted: Boolean,
     val finishSuggested: Boolean,
-)
+    // 처음 종료를 제안한 시각(정책 상태 finishSuggestedAt). 화면은 이 값으로 같은 달리기의 같은 제안인지 가린다.
+    val finishSuggestedAt: Instant? = null,
+) : PolicyView
 
 /** 008이 구독하는 지금 구간(contracts/interval-result.md `IntervalSegmentsReader.current`). */
 data class ActiveSegment(

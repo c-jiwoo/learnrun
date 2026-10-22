@@ -8,6 +8,9 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.Interval
 import com.learnrun.core.domain.model.run.IntervalKind
+import com.learnrun.core.domain.model.run.IntervalSource
+import com.learnrun.core.domain.model.run.IntervalSummary
+import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.tracking.RecordSupplement
 import com.learnrun.core.domain.tracking.RunPolicyKey
@@ -74,6 +77,45 @@ class RunStartWriterTest {
             val run = store.runs.observe(record.id).first()!!
             assertEquals(listOf(0, 1, 2), run.tracking.intervals!!.map { it.index })
             assertEquals(RunKind.INTERVAL, store.writer.active()!!.kind)
+        }
+
+    @Test
+    fun `인터벌 구성 정보(intervalSummary)도 run 생성과 같이 저장된다`() =
+        runTest {
+            val summary =
+                IntervalSummary(
+                    variant = IntervalVariant.DEFAULT,
+                    source = IntervalSource.USER_SELECTED,
+                    stageTargetPace = TrackingStarts.TARGET_PACE,
+                    maxHeartRate = null,
+                    maxHeartRateEstimated = null,
+                    plannedWorkSegments = 2,
+                    finishedWorkSegments = 0,
+                    completed = null,
+                    fastAverageRatio = null,
+                    recoveryAverageRatio = null,
+                    judgeable = null,
+                    passed = null,
+                    adjustmentCount = 0,
+                    adjustments = emptyList(),
+                    finishSuggestedAt = null,
+                    ruleVersion = "interval-1",
+                )
+
+            val saved =
+                writer.start(
+                    intervalStart,
+                    plan.copy(intervalSummary = summary),
+                ) { record -> store.session(record.id).copy(policy = RunPolicyKey.INTERVAL, kind = RunKind.INTERVAL) }
+
+            val record = (saved as DomainResult.Success).value
+            assertEquals(
+                summary,
+                store.runs
+                    .observe(record.id)
+                    .first()!!
+                    .tracking.intervalSummary,
+            )
         }
 
     @Test
