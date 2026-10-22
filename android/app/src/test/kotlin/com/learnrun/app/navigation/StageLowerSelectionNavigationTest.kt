@@ -59,13 +59,13 @@ class StageLowerSelectionNavigationTest {
         show(FakeTodayRunPlanReader(readyStagePlan(current = 6)))
         openStageStart()
         selectStage(5)
-        composeRule.onNodeWithTag("stage_selection_challenge").performClick()
+        composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
 
         composeRule.onNodeWithTag("stage_selection_current_stage").assertTextContains("현재 6단계")
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("도전 대상: 7단계")
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
         composeRule.onNodeWithTag("stage_selection_picker").assertDoesNotExist()
-        composeRule.onNodeWithTag("stage_selection_maintenance").performClick()
+        composeRule.onNodeWithTag("stage_selection_maintenance").performScrollTo().performClick()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 6단계")
     }
 
