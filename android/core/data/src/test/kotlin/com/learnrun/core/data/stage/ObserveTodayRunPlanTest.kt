@@ -518,9 +518,11 @@ class ObserveTodayRunPlanTest {
                 val original = awaitItem()
                 account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = 4).toEntity(null, null))
                 assertEquals(original, reader().first())
-                clock.advance(Duration.ofDays(7))
-                // 프로필 invalidation으로 재평가해도 새 주 첫 빈도를 고정한다.
-                account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = 5).toEntity(null, null))
+                // 관찰자가 새 주를 빈도 4로 먼저 확정하지 않도록 시각과 프로필을 함께 바꾼다.
+                account.db.withTransaction {
+                    clock.advance(Duration.ofDays(7))
+                    account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = 5).toEntity(null, null))
+                }
                 val monday = awaitItem()
                 assertEquals(week.plusWeeks(1), monday.weekStart)
                 assertEquals(5, monday.weeklyFrequency)
