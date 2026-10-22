@@ -6,7 +6,7 @@
 
 ## Summary
 
-달리기 기록의 `report` 영역(009)이 서버에 반영되면 서버가 같은 트랜잭션에서 피드백 요청 행을 runId당 하나 만들고, 비동기 worker가 동의를 다시 확인한 뒤 허용 항목만 담은 `FeedbackInput`을 `FeedbackProvider` port로 보낸다. 운영 provider는 GMS adapter, 개발·테스트는 fake provider다. 돌아온 문장은 길이·한국어·코치 규칙(001 FR-023/024)·입력에 없는 숫자·009 고칠 점/추천과의 행동 일치를 서버가 검사하고, 하나라도 어긋나면 버린 뒤 상태만 남긴다. 앱은 결과 화면이 떠 있는 동안 짧은 polling으로 결과를 받아 Room에 저장하고, 009 결과 화면의 AI 자리와 011 상세가 Room을 읽는다. 8초 안에 생성된 문장만 결과 화면에 보이고, 늦은 문장은 011에서만 보인다. "도움이 됐어요" 반응은 결과 화면 진입·노출 시각과 함께 outbox로 올려 SC-001(진입부터 문장 표시까지)과 SC-007을 서버에서 계산한다.
+달리기 기록의 `report` 영역(009)이 서버에 반영되면 서버가 같은 트랜잭션에서 피드백 요청 행을 runId당 하나 만들고, 비동기 worker가 동의를 다시 확인한 뒤 허용 항목만 담은 `FeedbackInput`을 `FeedbackProvider` port로 보낸다. 운영 provider는 GMS adapter, 개발·테스트는 fake provider다. 돌아온 문장은 길이·한국어·코치 규칙(001 FR-023/024)·입력에 없는 숫자·009 고칠 점/추천과의 행동 일치를 서버가 검사하고, 하나라도 어긋나면 버린 뒤 상태만 남긴다. 앱은 결과 화면이 떠 있는 동안 짧은 polling으로 결과를 받아 Room에 저장하고, 009 결과 화면의 AI 자리와 011 상세가 Room을 읽는다. 결과 화면에 들어온 뒤 8초 안에 받은 문장만 결과 화면에 보이고(기다리는 동안 고정 높이 로딩 표시, 8초가 지나거나 실패하면 오류 문구 없이 자리를 접음), 늦은 문장은 011에서만 보인다. 인터벌 run은 007의 인터벌 요약 값도 입력에 넣는다. 동의를 철회하면 24시간 안에 그 사용자의 입력 요약·응답 원문을 지운다(spec Clarifications 2026-10-22). "도움이 됐어요" 반응은 결과 화면 진입·노출 시각과 함께 outbox로 올려 SC-001(진입부터 문장 표시까지)과 SC-007을 서버에서 계산한다.
 
 ## Technical Context
 
@@ -14,7 +14,7 @@
 
 **Primary Dependencies**: 001 스택 그대로. `FeedbackProvider` port는 001 계약 1.1.0이 선언만 하고 시그니처(`ProviderOutcome generate(ProviderRequest request)`, 동기 호출)는 [contracts/feedback-provider.md](contracts/feedback-provider.md)를 따른다. 구현(GMS adapter·`FakeFeedbackProvider`), 동의 판정 `ConsentGate`, provider 선택 설정 키 `feedback.provider`는 010이 만들고 001은 만들지 않는다. GMS adapter는 Spring `RestClient` + JDK HttpClient를 쓰고 timeout을 adapter 설정으로 둔다. 비동기 처리는 별도 broker 없이 PostgreSQL 작업 표 + `@Scheduled` poller + after-commit 즉시 실행이다. 앱은 001의 Retrofit·Room·WorkManager outbox를 쓴다. 문장 검사는 001의 `CoachPhraseRuleChecker`와 `shared/coach/coach-rules.json`을 서버에서 그대로 쓴다.
 
-**Storage**: PostgreSQL `feedback_requests`(운영 기록, 90일 뒤 입력 요약·응답 원문 삭제), `feedback_results`(사용자에게 보이는 문장·상태, 기록과 함께 보관), `feedback_reactions`, `feedback_review_samples`, `feedback_settings`(일시 중지 플래그). 앱 Room `feedback_results`, `feedback_reactions` + 001 outbox. 상세는 [data-model.md](data-model.md).
+**Storage**: PostgreSQL `feedback_requests`(운영 기록, 90일 뒤 또는 동의 철회 후 24시간 안에 입력 요약·응답 원문 삭제), `feedback_results`(사용자에게 보이는 문장·상태, 기록과 함께 보관), `feedback_reactions`, `feedback_review_samples`, `feedback_settings`(일시 중지 플래그). 앱 Room `feedback_results`, `feedback_reactions` + 001 outbox. 상세는 [data-model.md](data-model.md).
 
 **Testing**: 001 테스트 스택. `FakeFeedbackProvider`로 정상·지연·오류·검사 탈락 응답을 재현한다. `FeedbackInput` 직렬화 결과의 key 목록을 허용 목록과 비교하는 계약 테스트, 출력 검사기 표본 테스트, Testcontainers로 runId 유일성·동시 trigger·worker lease 복구를 검증한다.
 
