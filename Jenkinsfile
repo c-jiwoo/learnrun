@@ -1,4 +1,5 @@
-// GitLab webhook(MR 생성·갱신, dev push)을 받아 바뀐 모듈만 빌드한다. Jenkins 설정은 infra/jenkins.
+// GitLab webhook(dev 대상 MR 생성·갱신, dev push)을 받아 바뀐 모듈만 빌드한다. Jenkins 설정은 infra/jenkins.
+// dev 대상 MR은 소스 브랜치에 최신 dev를 합친 결과로 빌드한다.
 // - android/ 변경: Android lint·ktlint·단위 테스트·:app·:wear assemble
 // - server/ 변경: 서버 spotlessCheck·test(Testcontainers)
 // - shared/·Jenkinsfile 변경, 또는 비교 기준을 못 찾으면: 둘 다
@@ -14,7 +15,10 @@ def changedFiles() {
     if (env.gitlabActionType == 'MERGE') {
         def target = env.gitlabTargetBranch
         sh "git fetch --no-tags origin +refs/heads/${target}:refs/remotes/origin/${target}"
-        return sh(script: "git diff --name-only origin/${target}...HEAD", returnStdout: true).trim()
+        def files = sh(script: "git diff --name-only origin/${target}...HEAD", returnStdout: true).trim()
+        // 최신 대상 브랜치를 workspace 안에서만 합친다(push하지 않는다).
+        sh "git -c user.name=jenkins -c user.email=jenkins@localhost merge --no-edit --no-ff origin/${target}"
+        return files
     }
     def before = env.gitlabBefore ?: ''
     if (before && !(before ==~ /0+/) && sh(script: "git cat-file -e ${before}^{commit}", returnStatus: true) == 0) {
