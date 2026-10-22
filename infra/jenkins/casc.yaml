@@ -80,7 +80,8 @@ jobs:
                 triggerOnNoteRequest(false)
                 noteRegex('')
                 ciSkip(true)
-                skipWorkInProgressMergeRequest(false)
+                // Draft MR은 빌드하지 않는다. ready로 바꾸면 그때 빌드한다(mr skill).
+                skipWorkInProgressMergeRequest(true)
                 setBuildDescription(true)
                 branchFilterType('NameBasedFilter')
                 includeBranchesSpec('dev')
