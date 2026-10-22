@@ -1,0 +1,136 @@
+package com.learnrun.feature.report.card
+
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.common.ValidationCodes
+import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.report.card.CardContent
+import com.learnrun.core.domain.report.card.CardContentBuilder
+import com.learnrun.core.domain.report.card.CardKind
+import com.learnrun.core.domain.report.card.RecordCard
+import com.learnrun.core.domain.report.card.RecordCardRepository
+import kotlinx.coroutines.flow.first
+import java.io.OutputStream
+import javax.inject.Inject
+
+/** 카드 PNG. 화면이 기록한 미리보기 Bitmap을 감싼다([BitmapCardImage]). 저장 순서는 Android 그래픽을 몰라도 되게 이 모양만 쓴다. */
+fun interface CardImage {
+    fun writePng(out: OutputStream)
+}
+
+/**
+ * 보관용 카드 이미지 파일(data-model 3절). 앱 내부 저장소 `files/cards/{id}.png`에 쓰고 [RecordCard.imagePath]에 넣을
+ * 상대 경로 `cards/{id}.png`를 돌려준다. 공유할 때는 [ShareLauncher]가 `cacheDir`로 복사한 파일을 넘긴다.
+ */
+interface CardImageStore {
+    suspend fun write(
+        cardId: Id,
+        image: CardImage,
+    ): DomainResult<String>
+
+    /** 없는 파일이면 아무것도 하지 않는다. */
+    suspend fun delete(path: String)
+
+    companion object {
+        const val DIRECTORY = "cards"
+
+        fun pathFor(cardId: Id): String = "$DIRECTORY/$cardId.png"
+    }
+}
+
+/**
+ * 기록 카드 저장(T072·T075, data-model 3절). 이미지를 먼저 쓰고 `record_cards`에 저장한다.
+ * 기록당 종류별 1개라 바뀌어 빠진 이전 카드의 이미지는 지우고, 저장이 실패하면 새로 쓴 이미지를 지운다.
+ */
+class RecordCardMaker
+    @Inject
+    constructor(
+        private val runs: RunRepository,
+        private val cards: RecordCardRepository,
+        private val images: CardImageStore,
+        private val ids: IdGenerator,
+        private val clock: Clock,
+    ) {
+        /** 카드에 얹을 값. 기록이 없으면 null이다. */
+        suspend fun content(
+            runId: RunId,
+            comparisonText: String?,
+        ): CardContent? = runs.observe(runId).first()?.let { CardContentBuilder.build(it, comparisonText) }
+
+        /** "오늘의 한 장" 사진 카드. 같은 기록의 이전 사진 카드는 바꾼다. */
+        suspend fun savePhoto(
+            runId: RunId,
+            comparisonText: String?,
+            image: CardImage,
+        ): DomainResult<RecordCard> {
+            val run = runs.observe(runId).first() ?: return missingRun()
+            return save(run, CardKind.PHOTO, CardContentBuilder.build(run, comparisonText), image)
+        }
+
+        /**
+         * 사진 카드가 없으면 자동 카드를 저장한다(FR-032). 자동 카드가 이미 같은 내용이면 다시 만들지 않고,
+         * report가 늦게 와서 값이 바뀌었으면 바꾼다. 만들지 않았으면 null이다. 기록이 지워졌으면 만들지 않는다.
+         */
+        suspend fun saveAutoIfNoPhoto(
+            runId: RunId,
+            image: CardImage,
+        ): DomainResult<RecordCard?> {
+            when (val photo = cards.get(runId, CardKind.PHOTO)) {
+                is DomainResult.Failure -> return photo
+                is DomainResult.Success -> if (photo.value != null) return DomainResult.Success(null)
+            }
+            val run = runs.observe(runId).first() ?: return DomainResult.Success(null)
+            val content = CardContentBuilder.build(run, comparisonText = null)
+            when (val auto = cards.get(runId, CardKind.AUTO)) {
+                is DomainResult.Failure -> return auto
+                is DomainResult.Success -> if (auto.value?.content == content) return DomainResult.Success(null)
+            }
+            return save(run, CardKind.AUTO, content, image)
+        }
+
+        /** 공유 시트를 연 시각을 남긴다. */
+        suspend fun markShared(cardId: Id): DomainResult<Unit> = cards.markShared(cardId, clock.now())
+
+        private suspend fun save(
+            run: RunRecord,
+            kind: CardKind,
+            content: CardContent,
+            image: CardImage,
+        ): DomainResult<RecordCard> {
+            val id = ids.newId()
+            val path =
+                when (val written = images.write(id, image)) {
+                    is DomainResult.Failure -> return written
+                    is DomainResult.Success -> written.value
+                }
+            val card =
+                RecordCard(
+                    id = id,
+                    runId = run.id,
+                    userId = run.userId,
+                    kind = kind,
+                    content = content,
+                    imagePath = path,
+                    createdAt = clock.now(),
+                    sharedAt = null,
+                )
+            return when (val saved = cards.save(card)) {
+                is DomainResult.Failure -> {
+                    images.delete(path)
+                    saved
+                }
+
+                is DomainResult.Success -> {
+                    saved.value?.let { replaced -> images.delete(replaced.imagePath) }
+                    DomainResult.Success(card)
+                }
+            }
+        }
+
+        private fun missingRun(): DomainResult<RecordCard> = validationFailure(ValidationCodes.REQUIRED, "runId")
+    }
