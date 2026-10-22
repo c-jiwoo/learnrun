@@ -1,5 +1,7 @@
 package com.learnrun.core.fixtures.fatigue
 
+import com.learnrun.core.domain.fatigue.CheckInSummary
+import com.learnrun.core.domain.fatigue.FatigueContext
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunCalendar
@@ -9,6 +11,8 @@ import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.CheckIn
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
+import com.learnrun.core.domain.model.run.Interval
+import com.learnrun.core.domain.model.run.IntervalKind
 import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RoutePoint
@@ -30,7 +34,21 @@ data class FatigueScenario(
     val name: String,
     val run: RunRecord,
     val profile: UserProfile,
-)
+) {
+    /** 출발 때 고정하는 판정 맥락. 직전 기록 값은 없다고 본다. */
+    fun context(): FatigueContext =
+        FatigueContext(
+            runId = run.id,
+            runKind = run.kind,
+            mode = run.mode,
+            startedAt = run.startedAt,
+            experience = profile.experience,
+            birthYear = profile.birthYear,
+            checkIn = run.checkIn?.let { CheckInSummary(pain = it.pain, fatigue = it.fatigue) },
+            previousPerceivedExertion = null,
+            previousStagePassed = null,
+        )
+}
 
 /** 이동 시간 [durationMs] 동안 같은 값으로 달리는 구간. 값은 표본이며 008 판정 규칙이 아니다. */
 data class FatiguePhase(
@@ -84,6 +102,20 @@ class FatigueRunBuilder internal constructor() {
         heartRateBpm: Int? = null,
     ) {
         phases += FatiguePhase((minutes * MINUTE_MS).toLong(), paceSecPerKm, cadenceSpm, heartRateBpm)
+    }
+
+    // 인터벌 구간(종류, 이동 시간 시작, 길이). [segment]로 더한다.
+    private val plannedSegments = mutableListOf<Triple<IntervalKind, Long, Long>>()
+
+    /** 인터벌 구간 하나. 같은 길이의 [phase]도 함께 더한다. */
+    fun segment(
+        kind: IntervalKind,
+        minutes: Double,
+        paceSecPerKm: Double,
+        cadenceSpm: Double? = null,
+    ) {
+        plannedSegments += Triple(kind, phases.sumOf { it.durationMs }, (minutes * MINUTE_MS).toLong())
+        phase(minutes, paceSecPerKm, cadenceSpm)
     }
 
     fun gap(
@@ -207,7 +239,7 @@ class FatigueRunBuilder internal constructor() {
                     heartRateSamples = heartRateSamples.takeIf { it.isNotEmpty() },
                     fatigueSignals = emptyList(),
                     voiceLogs = emptyList(),
-                    intervals = null,
+                    intervals = intervalsOf(timeline),
                     segments = segments,
                     cadenceValid = cadenceSource != null,
                     intervalSummary = null,
@@ -215,6 +247,29 @@ class FatigueRunBuilder internal constructor() {
                 ),
         )
     }
+
+    private fun intervalsOf(timeline: Timeline): List<Interval>? =
+        plannedSegments
+            .mapIndexed { index, (kind, start, duration) ->
+                Interval(
+                    index = index,
+                    kind = kind,
+                    plannedMs = duration,
+                    targetPace = null,
+                    targetHeartRateMin = null,
+                    targetHeartRateMax = null,
+                    adjusted = false,
+                    originalTargetPace = null,
+                    startedAt = timeline.wall(start),
+                    endedAt = timeline.wall(start + duration),
+                    movingMs = duration,
+                    averagePaceSecPerKm = null,
+                    inRangeTimeRatio = null,
+                    inHeartRateRangeRatio = null,
+                    excluded = false,
+                    excludedReason = null,
+                )
+            }.takeIf { it.isNotEmpty() }
 
     private fun phaseAt(movingMs: Long): FatiguePhase {
         var end = 0L
@@ -309,5 +364,123 @@ object FatigueScenarios {
     fun steady(): FatigueScenario =
         build("STEADY_30MIN") {
             phase(minutes = 30.0, paceSecPerKm = 360.0, cadenceSpm = 170.0)
+        }
+
+    // US1 표본(quickstart US1 표). 기준 페이스 360초/km, 케이던스 172spm. 저하는 페이스 +12%, 케이던스 -7%다.
+    private const val BASE_PACE = 360.0
+    private const val BASE_CADENCE = 172.0
+    private const val SLOW_PACE = BASE_PACE * 1.12
+    private const val LOW_CADENCE = 160.0
+
+    /** 15분부터 3분 동안 케이던스 -7%, GAP 페이스 +12%. `FATIGUE` 1개, 이동 15:00, 원인 케이던스 하락·페이스 저하(US1-1). */
+    fun cadenceDrop15Min(): FatigueScenario =
+        build("CADENCE_DROP_15MIN") {
+            baseScenario = SampleScenario.FATIGUE
+            // 001 FATIGUE 체크인은 피로도가 높아 민감 기준이 켜진다. 이 표본은 평상시 체크인으로 본다.
+            checkInPain = false
+            checkInFatigue = 2
+            phase(minutes = 15.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+            phase(minutes = 3.0, paceSecPerKm = SLOW_PACE, cadenceSpm = LOW_CADENCE)
+            phase(minutes = 12.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+        }
+
+    /** 케이던스는 그대로, 22~25분에 1분 페이스가 오르내린다. 기준 변동 폭 10초(355~365)의 2.3배(23초). `FATIGUE` 1개, 원인 흔들림(US1-2). */
+    fun paceUnstable(): FatigueScenario =
+        build("PACE_UNSTABLE") {
+            phase(minutes = 3.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+            listOf(355.0, 365.0, 355.0, 365.0, 355.0).forEach { phase(minutes = 1.0, paceSecPerKm = it, cadenceSpm = BASE_CADENCE) }
+            phase(minutes = 13.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+            listOf(348.5, 371.5, 348.5).forEach { phase(minutes = 1.0, paceSecPerKm = it, cadenceSpm = BASE_CADENCE) }
+            phase(minutes = 9.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+        }
+
+    /** 12분에 30초 자동 일시정지. 신호 0개(US1-3). */
+    fun autoPause30s(): FatigueScenario =
+        build("AUTO_PAUSE_30S") {
+            phase(minutes = 20.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+            gap(atMinutes = 12.0, seconds = 30, kind = FatigueGapKind.AUTO_PAUSE)
+        }
+
+    /** 자동 일시정지 끔, 14분에 40초 멈춤(STOPPED_EXCLUDED). 신호 0개(FR-002). */
+    fun stopped40s(): FatigueScenario =
+        build("STOPPED_40S") {
+            phase(minutes = 20.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+            gap(atMinutes = 14.0, seconds = 40, kind = FatigueGapKind.STOPPED)
+        }
+
+    /** 시작 2분 동안 15초마다 페이스·케이던스가 크게 흔들린다. 신호 0개(US1-4). */
+    fun earlySpike(): FatigueScenario =
+        build("EARLY_SPIKE") {
+            repeat(4) {
+                phase(minutes = 0.25, paceSecPerKm = 240.0, cadenceSpm = 190.0)
+                phase(minutes = 0.25, paceSecPerKm = 480.0, cadenceSpm = 140.0)
+            }
+            phase(minutes = 28.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+        }
+
+    /** 18분에 10초 동안 페이스가 튄다(GPS 튐). 신호 0개(US1-5). */
+    fun gpsSpike10s(): FatigueScenario =
+        build("GPS_SPIKE_10S") {
+            phase(minutes = 18.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+            phase(minutes = 10.0 / 60, paceSecPerKm = 120.0, cadenceSpm = BASE_CADENCE)
+            phase(minutes = 12.0 - 10.0 / 60, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+        }
+
+    /** 체크인 피로도 4, 20분부터 1분 10초 케이던스 하락·페이스 저하. 민감 기준으로 `FATIGUE` 1개(US1-6). */
+    fun sensitiveCheckIn(): FatigueScenario =
+        build("SENSITIVE_CHECKIN") {
+            checkInFatigue = 4
+            phase(minutes = 20.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+            phase(minutes = 70.0 / 60, paceSecPerKm = SLOW_PACE, cadenceSpm = LOW_CADENCE)
+            phase(minutes = 10.0 - 70.0 / 60, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+        }
+
+    /** 001 `NO_CADENCE`(동작 권한 거절) 기록에 15분부터 2분 페이스 저하. 원인은 페이스 저하만(US1-7). */
+    fun noCadenceSlowdown(): FatigueScenario =
+        build("NO_CADENCE_SLOWDOWN") {
+            baseScenario = SampleScenario.NO_CADENCE
+            cadenceSource = null
+            phase(minutes = 15.0, paceSecPerKm = BASE_PACE)
+            phase(minutes = 2.0, paceSecPerKm = SLOW_PACE)
+            phase(minutes = 13.0, paceSecPerKm = BASE_PACE)
+        }
+
+    /** 고도 없음(GAP 없음), 15분부터 [slowMinutes]분 저하. 지속 4분이 필요해 3분이면 0개, 5분이면 1개(Edge). */
+    fun noElevation(slowMinutes: Double = 3.0): FatigueScenario =
+        build("NO_ELEVATION") {
+            altitude = false
+            phase(minutes = 15.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+            phase(minutes = slowMinutes, paceSecPerKm = SLOW_PACE, cadenceSpm = LOW_CADENCE)
+            phase(minutes = 15.0 - slowMinutes, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+        }
+
+    /** 이동 9분 기록. `evaluated=false`, `TOO_SHORT`(FR-004). */
+    fun short9Min(): FatigueScenario =
+        build("SHORT_9MIN") {
+            phase(minutes = 9.0, paceSecPerKm = BASE_PACE, cadenceSpm = BASE_CADENCE)
+        }
+
+    /**
+     * 구간이 긴 인터벌(FAST 4분 300초/km, RECOVERY 4분 420초/km 세 번). [slowLastRecovery]면 마지막 회복 구간만
+     * 페이스 +12%·케이던스 -6%로 지친다. 종류가 다른 구간끼리는 비교하지 않는다(FR-011).
+     */
+    fun longInterval(slowLastRecovery: Boolean = false): FatigueScenario =
+        build("LONG_INTERVAL") {
+            baseScenario = SampleScenario.INTERVAL
+            runKind = RunKind.INTERVAL
+            // 001 INTERVAL은 휴대폰+워치 기록이라 케이던스 출처가 WATCH다.
+            cadenceSource = CadenceSource.WATCH
+            segment(IntervalKind.WARMUP, minutes = 5.0, paceSecPerKm = 400.0, cadenceSpm = 165.0)
+            repeat(3) { round ->
+                segment(IntervalKind.FAST, minutes = 4.0, paceSecPerKm = 300.0, cadenceSpm = 180.0)
+                val tired = slowLastRecovery && round == 2
+                segment(
+                    IntervalKind.RECOVERY,
+                    minutes = 4.0,
+                    paceSecPerKm = if (tired) 470.0 else 420.0,
+                    cadenceSpm = if (tired) 150.0 else 160.0,
+                )
+            }
+            segment(IntervalKind.COOLDOWN, minutes = 5.0, paceSecPerKm = 420.0, cadenceSpm = 160.0)
         }
 }

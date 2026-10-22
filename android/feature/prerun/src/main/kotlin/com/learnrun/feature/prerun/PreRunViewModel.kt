@@ -2,32 +2,220 @@ package com.learnrun.feature.prerun
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
+import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.prerun.PainArea
+import com.learnrun.core.domain.prerun.model.GpsStatus
+import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
+import com.learnrun.feature.prerun.usecase.PreRunDraftSession
+import com.learnrun.feature.prerun.usecase.PreRunStartRequestFactory
+import com.learnrun.feature.prerun.usecase.PreRunStartSuccess
+import com.learnrun.feature.prerun.usecase.StartRun
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** 006은 단일 달리기 경로를 소유한다. 초안 정리 실패는 이미 성공한 시작을 취소하지 않는다. */
+data class OpenPreRunSession(
+    val cleanupError: DomainError? = null,
+)
 
 /**
  * 시작 화면 ViewModel. feature 모듈에 Hilt를 두지 않으므로 app 모듈이 [entry]와 port로 직접 만든다.
- * 고른 종류·단계는 지금은 화면 안에서만 들고, draft 저장은 US1(T021)에서 붙인다.
+ * 선택·체크인은 초안 세션으로 저장하고, 화면 이탈과 재진입 시 저장소의 보존·만료 규칙을 적용한다.
  */
 class PreRunViewModel(
     entry: PreRunEntry,
     observe: ObservePreRunState,
+    private val session: PreRunDraftSession? = null,
+    private val startRun: StartRun? = null,
+    profiles: Flow<UserProfile?> = flowOf(null),
+    gps: Flow<GpsStatus> = flowOf(GpsStatus.SEARCHING),
+    private val requests: PreRunStartRequestFactory = PreRunStartRequestFactory(),
+    private val onOpenRun: (OpenPreRunSession) -> Unit = {},
 ) : ViewModel() {
     private val selection = MutableStateFlow<RunSelection?>(null)
+    private val initializing = MutableStateFlow(session != null)
+    private val commandError = MutableStateFlow<DomainError?>(null)
+    private val mutablePainNotice = MutableStateFlow(false)
+    val painNotice = mutablePainNotice.asStateFlow()
+    private val mutableCheckInAdvance = MutableStateFlow(0L)
+    val checkInAdvance = mutableCheckInAdvance.asStateFlow()
+    private val starting = MutableStateFlow(false)
+    private val refresh = MutableStateFlow(0L)
+    private val profile = profiles.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    init {
+        session?.let {
+            viewModelScope.launch {
+                record(it.open())
+                initializing.value = false
+            }
+        }
+    }
 
     // 첫 계획이 오기 전에는 화면 모드를 추측하지 않는다.
     // 무효가 된 선택은 그 값이 아직 남아 있을 때만 비운다. 그 사이 사용자가 새로 고른 값은 지우지 않는다.
-    val state: StateFlow<PreRunState?> =
-        observe(entry, selection) { invalid -> selection.compareAndSet(invalid, null) }
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val preparedState =
+        refresh
+            .flatMapLatest {
+                observe(entry, selection, session?.draft ?: flowOf(null)) { invalid ->
+                    selection.compareAndSet(invalid, null)
+                    session?.let { viewModelScope.launch { record(it.clearInvalidSelection(invalid)) } }
+                }
+            }.combine(gps) { value, gpsStatus -> value.copy(gps = gpsStatus) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    // 시작 가능 여부는 초안의 체크인 완료 시각처럼 화면 상태에 드러나지 않는 값도 본다. 초안을 입력으로 받아 바뀔 때마다 다시 계산한다.
+    val state: StateFlow<PreRunState?> =
+        combine(
+            preparedState,
+            initializing,
+            commandError,
+            profile,
+            combine(starting, session?.draft ?: flowOf(null), ::Pair),
+        ) { value, loading, error, profile, (busy, draft) ->
+            if (loading || value == null) {
+                null
+            } else {
+                val allowed =
+                    !busy && startRun != null && profile != null && draft != null &&
+                        requests.create(draft, value, profile) is DomainResult.Success
+                value.copy(error = error ?: value.error, primaryAction = PreRunPrimaryAction.Start(allowed))
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
     fun onSelectionChange(next: RunSelection) {
-        selection.value = next
+        if (starting.value) return
+        if (session == null) {
+            selection.value = next
+        } else {
+            viewModelScope.launch { record(session.select(next)) }
+        }
+    }
+
+    fun onPain(value: Boolean) = command { pain(value) }
+
+    fun onFatigue(value: Int) = command { fatigue(value) }
+
+    fun onPainArea(value: PainArea) = command { toggleArea(value) }
+
+    fun dismissPainNotice() {
+        if (!mutablePainNotice.value) return
+        mutablePainNotice.value = false
+        mutableCheckInAdvance.value += 1
+    }
+
+    fun confirmCheckIn() {
+        if (starting.value || mutablePainNotice.value) return
+        session?.let {
+            viewModelScope.launch {
+                when (val result = it.confirm()) {
+                    is DomainResult.Failure -> {
+                        commandError.value = result.error
+                    }
+
+                    is DomainResult.Success -> {
+                        commandError.value = null
+                        mutablePainNotice.value = result.value
+                        if (!result.value) mutableCheckInAdvance.value += 1
+                    }
+                }
+            }
+        }
+    }
+
+    // 초안 정리에 실패해도 화면에 가두지 않는다. 남은 초안은 30분 만료와 다음 진입 때의 정리 규칙이 처리한다.
+    fun leave(onLeft: () -> Unit) {
+        if (starting.value) return
+        viewModelScope.launch {
+            record(session?.leave() ?: DomainResult.Success(Unit))
+            onLeft()
+        }
+    }
+
+    fun start() {
+        if (starting.value || (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled != true) return
+        val drafts = session ?: return
+        val consumer = startRun ?: return
+        starting.value = true
+        viewModelScope.launch {
+            var leaving = false
+            try {
+                commandError.value = null
+                val result: DomainResult<PreRunStartSuccess> =
+                    drafts.useDraft { draft ->
+                        val current = preparedState.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "state")
+                        val owner = profile.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "profile")
+                        when (val request = requests.create(draft, current, owner)) {
+                            is DomainResult.Failure -> request
+                            is DomainResult.Success -> consumer(draft.draftId, request.value)
+                        }
+                    }
+                when (result) {
+                    is DomainResult.Success -> {
+                        leaving = true
+                        commandError.value = result.value.draftCleanupError
+                        onOpenRun(OpenPreRunSession(result.value.draftCleanupError))
+                    }
+
+                    is DomainResult.Failure -> {
+                        commandError.value = result.error
+                        val error = result.error as? DomainError.Validation
+                        if (error?.code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY")) {
+                            refresh.value += 1
+                        } else if (error?.code == ValidationCodes.NOT_ALLOWED && error.field == "runSession") {
+                            leaving = true
+                            onOpenRun(OpenPreRunSession())
+                        }
+                    }
+                }
+            } finally {
+                if (!leaving) starting.value = false
+            }
+        }
+    }
+
+    fun resume() {
+        session?.let {
+            viewModelScope.launch {
+                initializing.value = true
+                record(it.open())
+                initializing.value = false
+            }
+        }
+    }
+
+    fun stop() {
+        session?.let {
+            viewModelScope.launch {
+                mutablePainNotice.value = false
+                record(it.leave())
+            }
+        }
+    }
+
+    private fun command(action: suspend PreRunDraftSession.() -> DomainResult<Unit>) {
+        if (starting.value) return
+        session?.let { viewModelScope.launch { record(it.action()) } }
+    }
+
+    private fun record(result: DomainResult<Unit>) {
+        commandError.value = (result as? DomainResult.Failure)?.error
     }
 
     private companion object {

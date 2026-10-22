@@ -88,7 +88,6 @@ class ResultScreenTest {
 
     private val fullSlots =
         ResultScreenSlots(
-            perceivedExertion = { Box(Modifier.testTag("rpe")) },
             recordCard = { Box(Modifier.testTag("card")) },
             onOpenDetails = {},
         )
@@ -240,17 +239,19 @@ class ResultScreenTest {
     fun `자리 모델이 비어도 나머지 순서는 그대로다`() {
         show(ready(record(report = report(recommendation = null))))
 
-        assertOrder(listOf(ResultBlock.HEADER, ResultBlock.ROUTE, ResultBlock.SUMMARY, ResultBlock.IMPROVEMENT))
+        // 체감 강도는 다른 스펙 자리가 아니라 report가 있으면 항상 묻는다(FR-014).
+        assertOrder(
+            listOf(ResultBlock.HEADER, ResultBlock.ROUTE, ResultBlock.SUMMARY, ResultBlock.IMPROVEMENT, ResultBlock.PERCEIVED_EXERTION),
+        )
         listOf(
             ResultBlock.INTERVAL,
             ResultBlock.FATIGUE,
             ResultBlock.RECOMMENDATION,
             ResultBlock.AI_FEEDBACK,
-            ResultBlock.PERCEIVED_EXERTION,
             ResultBlock.FOOTER,
         ).forEach { composeRule.onNodeWithTag(ResultTestTags.block(it)).assertDoesNotExist() }
         composeRule.onNodeWithTag(ResultSectionTestTags.XP).assertDoesNotExist()
-        composeRule.onNodeWithText("지금처럼 달려요.").assertExists()
+        composeRule.onNodeWithText("지금처럼 달려요").assertExists()
     }
 
     @Test
