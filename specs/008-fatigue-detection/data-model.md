@@ -54,7 +54,7 @@
 | --- | --- | --- |
 | `runId` | Id | 001 RunRecord FK. |
 | `ruleVersion` | String | 판정 기준 세트 버전. |
-| `evaluated` | Boolean | false면 `notEvaluatedReason` 필수, 신호 목록은 빈 목록. |
+| `evaluated` | Boolean | false면 `notEvaluatedReason` 필수. 달리는 중 이미 열린(안내했을 수 있는) 신호는 지우지 않고 `run.endedAt`으로 닫아 남긴다. 결과 화면은 미판정으로 보여 준다(2026-10-22, 음성 로그 `triggerSignalId`가 저장된 신호를 가리키게). |
 | `notEvaluatedReason?` | `TOO_SHORT` / `NO_PACE_DATA` | 이동 시간 10분 미만 / 유효 GPS 페이스 창 없음. |
 | `sensitive` | Boolean | 출발 때 고정한 민감 기준. |
 | `sensitiveReasons` | List<`CHECKIN_PAIN`/`CHECKIN_FATIGUE`/`PREV_RPE_HIGH`/`PREV_STAGE_FAILED`> | 근거. LLM 입력(010)에는 넘기지 않는다. |
