@@ -18,12 +18,15 @@ import com.learnrun.run.RunSamples;
 import com.learnrun.run.RunSyncService;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.TestAccount;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +36,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
  * T021: run report가 서버에 반영되면 요청 행이 runId당 하나 생기고, worker가 fake provider로 문장을 만들어 결과로 남긴다. 같은 run을
- * 다시 보내거나 보강 요청을 여러 번 해도 외부 호출은 한 번이다. 시작 시각이 같아도 runId가 다르면 각각 만든다.
+ * 다시 보내거나 보강 요청을 여러 번 해도 외부 호출은 한 번이다. 시작 시각이 같아도 runId가 다르면 각각 만든다. 같은 계정은 worker 하나만 집는다.
  */
 class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
   private static final Instant AGREED_AT = Instant.parse("2026-10-20T00:00:00Z");
@@ -43,6 +46,7 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
   @Autowired RunSyncService runSync;
   @Autowired FeedbackProvider provider;
   @Autowired FeedbackWorker worker;
+  @Autowired DataSource dataSource;
 
   private FakeFeedbackProvider fake;
 
@@ -114,6 +118,32 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
+  void 다른_worker가_집는_중인_계정은_건너뛰고_다음_계정을_집는다() throws Exception {
+    TestAccount busy = createAccount();
+    TestAccount free = createAccount();
+    UUID busyRun = syncRun(busy, consent(busy), STARTED_AT);
+    UUID freeRun = syncRun(free, consent(free), STARTED_AT);
+
+    // 다른 worker가 busy 계정의 claim 트랜잭션을 연 채로 있는 상황.
+    try (Connection other = dataSource.getConnection()) {
+      other.setAutoCommit(false);
+      try (PreparedStatement lock =
+          other.prepareStatement("SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))")) {
+        lock.setString(1, FeedbackWorker.CLAIM_LOCK);
+        lock.setString(2, busy.userId().toString());
+        lock.execute();
+      }
+      drainWorker();
+      assertEquals("GENERATED", status(freeRun), failureReason(freeRun));
+      assertEquals("PENDING", status(busyRun));
+      other.rollback();
+    }
+
+    drainWorker();
+    assertEquals("GENERATED", status(busyRun), failureReason(busyRun));
+  }
+
+  @Test
   void 시작_때_AI_동의가_없으면_외부_호출_없이_NO_CONSENT다() throws Exception {
     TestAccount account = createAccount();
     UUID runId = syncRun(account, null, STARTED_AT);
@@ -159,6 +189,13 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(first.toString(), next.get("items").get(0).get("runId").asText());
     assertEquals("GENERATED", next.get("items").get(0).get("status").asText());
     assertEquals(0, listChanges(account, next.get("nextCursor").asText()).get("items").size());
+  }
+
+  // 앞 테스트가 남긴 대기 요청도 함께 처리된다.
+  private void drainWorker() {
+    for (int i = 0; i < 50 && worker.runOnce(); i++) {
+      // 하나씩 처리한다.
+    }
   }
 
   private UUID syncRun(TestAccount account, @Nullable UUID consent, Instant startedAt) {

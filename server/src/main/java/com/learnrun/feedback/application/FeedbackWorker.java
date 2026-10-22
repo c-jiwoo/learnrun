@@ -46,6 +46,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class FeedbackWorker {
   private static final int DRAIN_LIMIT = 50;
+  private static final int CLAIM_CANDIDATES = 10;
+
+  /** 계정별 claim advisory lock의 첫 키. 다른 기능의 advisory lock과 겹치지 않게 이름을 해시한다. */
+  static final String CLAIM_LOCK = "feedback-claim";
 
   private final FeedbackProperties properties;
   private final JdbcTemplate jdbc;
@@ -139,15 +143,17 @@ public class FeedbackWorker {
   }
 
   // 같은 계정에 처리 중인 요청이 있으면 건너뛴다. 측정 run은 측정 결과가 생길 때까지 집지 않는다.
+  // 후보 조회의 NOT EXISTS는 문장 시작 시점 기준이라, 두 트랜잭션이 같은 계정의 서로 다른 행을 동시에 집을 수 있다. 그래서 후보마다 계정
+  // advisory lock을 잡고 REQUESTING을 다시 본다. lock은 커밋 때 풀리므로 뒤에 온 트랜잭션은 앞 트랜잭션이 바꾼 REQUESTING을 본다.
   @Nullable
   private UUID claim() {
     Instant now = clock.instant();
     return transaction.execute(
         status -> {
-          List<UUID> ids =
-              jdbc.queryForList(
+          List<Candidate> candidates =
+              jdbc.query(
                   """
-                  SELECT r.id FROM feedback_requests r
+                  SELECT r.id, r.user_id FROM feedback_requests r
                   JOIN runs run ON run.id = r.run_id
                   WHERE r.status = 'PENDING'
                     AND (r.next_attempt_at IS NULL OR r.next_attempt_at <= ?)
@@ -157,24 +163,51 @@ public class FeedbackWorker {
                         SELECT 1 FROM feedback_requests other
                         WHERE other.user_id = r.user_id AND other.status = 'REQUESTING')
                   ORDER BY r.created_at
-                  LIMIT 1
+                  LIMIT ?
                   FOR UPDATE OF r SKIP LOCKED""",
-                  UUID.class,
-                  now.atOffset(ZoneOffset.UTC));
-          if (ids.isEmpty()) {
-            return null;
+                  (rs, rowNum) ->
+                      new Candidate(
+                          rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class)),
+                  now.atOffset(ZoneOffset.UTC),
+                  CLAIM_CANDIDATES);
+          for (Candidate candidate : candidates) {
+            if (!lockAccount(candidate.userId()) || accountBusy(candidate.userId())) {
+              continue;
+            }
+            jdbc.update(
+                """
+                UPDATE feedback_requests
+                SET status = 'REQUESTING', lease_until = ?
+                WHERE id = ?""",
+                now.plus(properties.worker().lease()).atOffset(ZoneOffset.UTC),
+                candidate.id());
+            return candidate.id();
           }
-          UUID id = ids.get(0);
-          jdbc.update(
-              """
-              UPDATE feedback_requests
-              SET status = 'REQUESTING', lease_until = ?
-              WHERE id = ?""",
-              now.plus(properties.worker().lease()).atOffset(ZoneOffset.UTC),
-              id);
-          return id;
+          return null;
         });
   }
+
+  // 다른 worker가 이 계정을 집는 중이면 기다리지 않고 다음 후보로 넘어간다.
+  private boolean lockAccount(UUID userId) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT pg_try_advisory_xact_lock(hashtext(?), hashtext(?))",
+            Boolean.class,
+            CLAIM_LOCK,
+            userId.toString()));
+  }
+
+  private boolean accountBusy(UUID userId) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM feedback_requests WHERE user_id = ? AND status = 'REQUESTING')""",
+            Boolean.class,
+            userId));
+  }
+
+  private record Candidate(UUID id, UUID userId) {}
 
   private void process(UUID id) {
     FeedbackRequestEntity request = requests.findById(id).orElseThrow();
