@@ -1,3 +1,5 @@
+Epic: S15P31E104-234
+
 # Tasks: 러닝 시뮬레이터와 웹 조작 대시보드
 
 **Input**: `specs/015-run-simulator/`의 spec.md, plan.md, research.md, data-model.md, contracts/(web-protocol.md, scenario-format.md), quickstart.md
@@ -24,7 +26,7 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-235)
 
 **Purpose**: 새 JVM 모듈, debug 전용 의존성, 동봉할 웹 라이브러리
 
@@ -35,7 +37,7 @@
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-236)
 
 **Purpose**: 006 엔진에 시간·입력 공급 seam을 넣고, 모든 Story가 쓰는 시나리오·가상 시간·입력 생성 코어를 만든다. 006·008·013 규칙과 임계값은 바꾸지 않는다.
 
@@ -78,7 +80,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 시나리오로 가상 달리기를 재생하고 웹에서 본다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 시나리오로 가상 달리기를 재생하고 웹에서 본다 (Priority: P1) 🎯 MVP (S15P31E104-237)
 
 **Goal**: 앱에서 시나리오를 골라 1x·10x·60x로 재생·일시정지하고, PC 브라우저에서 지도·차트·상태·로그를 읽기 전용으로 본다. 같은 시나리오를 JVM 자동 테스트로 돌려 결과까지 100% 같게 비교한다.
 
@@ -115,7 +117,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 웹에서 러너 상태를 바꾸고 장애를 재현한다 (Priority: P2)
+## Phase 4: User Story 2 - 웹에서 러너 상태를 바꾸고 장애를 재현한다 (Priority: P2) (S15P31E104-238)
 
 **Goal**: 실행 중 웹에서 페이스·심박·케이던스·피로 곡선·걷기·멈춤을 바꾸고 GPS 끊김·워치 끊김·배터리 부족을 재현한다. 조작 이력을 시나리오로 내보내 JVM에서 다시 돌린다. 개발자가 강제 종료한 뒤 재실행하면 복구 선택 후 공급을 이어 간다.
 
@@ -144,7 +146,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 기본 코스와 GPX로 코스를 준비한다 (Priority: P3)
+## Phase 5: User Story 3 - 기본 코스와 GPX로 코스를 준비한다 (Priority: P3) (S15P31E104-239)
 
 **Goal**: 다음 실행에 쓸 코스를 기본 코스 3종이나 GPX로 준비하고, 구간별 고도·바람·GPS 오차·끊김을 넣어 저장·불러오기 한다.
 
@@ -167,7 +169,7 @@
 
 ---
 
-## Phase 6: Polish & Cross-Cutting Concerns
+## Phase 6: Polish & Cross-Cutting Concerns (S15P31E104-240)
 
 **Purpose**: 릴리스 제외 확인, 실기기 성능 측정, 문서 정리
 
