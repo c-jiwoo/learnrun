@@ -60,7 +60,7 @@ Epic: S15P31E104-190
 - [X] T017 [P] `MinuteMetricWindows` 구현. 1분 창 페이스는 009 `MinutePaceSeries`를 호출하고 008은 따로 계산하지 않는다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/window/MinuteMetricWindows.kt`)
 - [X] T018 [P] 초반 기준 추적기 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/baseline/BaselineTracker.kt`)
 - [X] T019 [P] 조건별 지속 판정 게이트 구현. `startedAt`은 참이 시작된 시각, `endedAt`은 거짓이 시작된 시각 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/detect/PersistenceGate.kt`)
-- [ ] T020 `FatigueEngine` 골격 구현. `step(frame) → SignalUpdate`, `replay(run: RunRecord, context)`가 `RecordFrameSource` 프레임을 같은 경로로 넣고, 신호 id는 재생 때 `runId + kind + startedAt` UUIDv5로 만든다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueEngine.kt`)
+- [X] T020 `FatigueEngine` 골격 구현. `step(frame) → SignalUpdate`, `replay(run: RunRecord, context)`가 `RecordFrameSource` 프레임을 같은 경로로 넣고, 신호 id는 재생 때 `runId + kind + startedAt` UUIDv5로 만든다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueEngine.kt`)
 - [X] T021 [P] `FatigueEvaluationRepository` 구현: 001 1.1.0 `Tracking.fatigueEvaluation`을 `RunRepository`로 읽고, 종료 뒤 확정값은 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Fatigue(fatigueSignals, fatigueEvaluation))`으로 쓴다. 008 전용 Room 표는 만들지 않는다. feature 모듈이 쓰도록 port는 `core/domain/fatigue/FatigueEvaluationRepository.kt`, 구현은 `FatigueEvaluationRepositoryImpl`로 두고 `DataModule`에 바인딩한다 (`android/core/data/src/main/kotlin/com/learnrun/core/data/fatigue/FatigueEvaluationRepositoryImpl.kt`)
 - [X] T022 `FatigueContextLoader.load(runId)` 구현 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueContextLoader.kt`)
 - [X] T023 [P] 008 재생 시나리오 골격 작성. seed `8008`, clock `2026-10-20T06:00:00Z`, `Asia/Seoul` 고정, 001 `SampleRunGenerator` 시나리오를 조합하는 builder (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fatigue/FatigueScenarios.kt`)
@@ -206,7 +206,7 @@ Epic: S15P31E104-190
 
 ### 009 작업을 기다리는 task
 
-009 작업이 끝나기 전까지 008은 아래 task를 하지 않고, 나머지 task만 먼저 한다. 009 쪽 작업은 009 `tasks.md`에 이미 있다.
+009 작업이 끝나기 전까지 008은 아래 task를 하지 않고, 나머지 task만 먼저 한다. 009 쪽 작업은 009 `tasks.md`에 이미 있다. 009 T007·T010은 2026-10-22에 `dev`에 들어와 첫 두 줄(T008·T017·T020)은 풀렸다.
 
 | 008 task | 기다리는 009 task | 이유 |
 | --- | --- | --- |
