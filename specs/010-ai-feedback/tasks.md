@@ -47,7 +47,7 @@ Epic: S15P31E104-208
 - [x] T014 [P] 앱 도메인 `FeedbackView` sealed class와 `FeedbackRepository` 확장 interface(`observe`·`request`·`startResultPolling`·`markResultOpened`·`markShownOnResult`·`markHelpful`·`syncChanges`) 작성 (001이 선언한 `core/domain/port/FeedbackRepository.kt`에 메서드를 더한다. 001 주석이 010이 더하라고 정했다)
 - [x] T015 [P] Room `FeedbackEntity`·`FeedbackReactionEntity`(`resultOpenedAt`·`shownOnResultAt`·`helpfulAt`)·`FeedbackDao` 작성, 001 Room database에 엔티티 등록과 Room migration 추가 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/)
 - [x] T016 [P] Retrofit `FeedbackApi`(getRunFeedback·ensureRunFeedback·putFeedbackReaction·listFeedbackChanges) 작성 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/FeedbackApi.kt)
-- [ ] T017 [P] `FakeFeedbackApi` 작성: report 반영 300ms 뒤 `GENERATED`, debug 메뉴에서 지연·실패·검사 탈락·미동의·감춤 시나리오 선택 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/feedback/FakeFeedbackApi.kt)
+- [x] T017 [P] `FakeFeedbackApi` 작성: report 반영 300ms 뒤 `GENERATED`, debug 메뉴에서 지연·실패·검사 탈락·미동의·감춤 시나리오 선택. `core:fixtures`는 `core:data`에 의존할 수 없어(core:data가 fixtures에 의존) 002 `FakeOnboardingApi`처럼 fake flavor 소스에 두고 flavor별 DI 모듈을 함께 둔다. 시나리오는 `FakeFeedbackApi.scenario`로 바꾸며, app debug 메뉴 화면 연결은 AI 자리를 붙이는 US1에서 한다 (android/core/data/src/fake/kotlin/com/learnrun/core/data/feedback/FakeFeedbackApi.kt)
 
 **Checkpoint**: 저장 구조·provider 구현 기반·fake provider·동의 판정 준비 완료
 
