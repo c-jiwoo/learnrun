@@ -1,6 +1,6 @@
 # Jenkins 설정(JCasC). 비밀값은 서버의 infra/jenkins/jenkins.env에서 환경 변수로 받는다.
 jenkins:
-  systemMessage: "LearnRun CI (infra/jenkins/casc.yaml로 관리)"
+  systemMessage: "LearnRun CI (infra/jenkins/casc/casc.yaml로 관리)"
   numExecutors: 2
   mode: NORMAL
   securityRealm:
