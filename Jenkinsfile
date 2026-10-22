@@ -67,7 +67,8 @@ pipeline {
 
     environment {
         // 같은 workspace와 Gradle 홈을 계속 써서 바뀐 부분만 다시 빌드한다.
-        GRADLE_OPTS = '-Dorg.gradle.caching=true'
+        // 동시 빌드는 workspace마다 Gradle daemon(Android 4GB)을 따로 띄운다. 기본 3시간씩 남으면 서버 메모리(15GB)가 바닥나서 10분 쉬면 내린다.
+        GRADLE_OPTS = '-Dorg.gradle.caching=true -Dorg.gradle.daemon.idletimeout=600000'
     }
 
     stages {
