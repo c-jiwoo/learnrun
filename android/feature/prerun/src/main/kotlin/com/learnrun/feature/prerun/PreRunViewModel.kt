@@ -77,8 +77,9 @@ class PreRunViewModel(
                     selection.compareAndSet(invalid, null)
                     session?.let { viewModelScope.launch { record(it.clearInvalidSelection(invalid)) } }
                 }
-            }.combine(gps) { value, gpsStatus -> value.copy(gps = gpsStatus) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+            }.combine(gps) { value, gpsStatus ->
+                value.copy(gps = if (value.gps == GpsStatus.LOCATION_OFF) GpsStatus.LOCATION_OFF else gpsStatus)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     // 시작 가능 여부는 초안의 체크인 완료 시각처럼 화면 상태에 드러나지 않는 값도 본다. 초안을 입력으로 받아 바뀔 때마다 다시 계산한다.
     val state: StateFlow<PreRunState?> =

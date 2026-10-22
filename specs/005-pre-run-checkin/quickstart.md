@@ -105,6 +105,20 @@ cd android
 - GPS READY는 테스트에서만 주입한다. 실제 GPS 감시는 US3에서 연결하므로 현재 앱의 기본값은 SEARCHING이며 시작을 허용하지 않는다. 휴대폰 위치 선택 UI는 US2 범위다.
 - 실제 인터벌 선택 노출·최종 시작 조건 해석은 004 Phase 7, 실제 측정 시작은 ASSESSMENT RunPolicy 어댑터가 필요하다. 해당 스펙의 구현을 대신하지 않으며 실제 연동 검증은 Polish T061·T062에 남긴다.
 
+### US3 독립 작업 검증 범위
+
+U2 MR 병합을 기다리는 동안 T036·T038·T040·T041을 먼저 구현했다. 다음 명령은 Android 폴더에서 실행한다.
+
+```powershell
+.\gradlew.bat :core:domain:test --tests "com.learnrun.core.domain.prerun.*" :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :app:assembleFakeDebug :core:domain:ktlintCheck :feature:prerun:ktlintCheck
+```
+
+- `GpsReadinessEvaluatorTest`: 정확도 20m·fix 나이 5초 경계, 오래된 캐시·미래 시각·비정상 정확도 거부, READY 이탈 10초 유예, 60초 탐색 안내, 권한·서비스 복구와 화면 재진입 시 타이머 초기화를 검증한다. 시각은 elapsedRealtime 나노초를 사용하고 테스트에서는 가상 시각을 주입한다.
+- `PreRunLocationAvailabilityTest`·`PreRunStartFlowTest`: 006 `LocationUpdates.availability()`의 OFF를 스테이지·측정 준비 상태에 반영하고, READY 입력이 있어도 위치 서비스 OFF에서는 시작하지 못하는지 확인한다. 서비스가 켜졌다는 이유만으로 READY를 만들지 않는다.
+- `StartGateTest`·`PreRunStartFlowTest`: PHONE·PHONE_WATCH의 READY 외 모든 GPS 상태에서 요청 생성과 버튼을 차단하며, READY여도 PHONE 위치·체크인 확인이 없으면 시작하지 못하는지 검증한다.
+- 아직 app의 실제 위치 구독·lifecycle·권한 카드·안내 UI를 연결한 상태는 아니다. 해당 작업은 T037·T039·T042~T044에서 이어간다.
+- 출발 시 GPS 요청 인계는 006의 실제 위치 요청 등록 완료 신호가 필요하다. 현재 `RunSessionController.start` 성공은 이 신호를 보장하지 않으므로 대신 쓰지 않는다. 006 담당자와 계약을 확인한 뒤 T037·T042·T062에서 연결·검증한다.
+
 ## 4. 성과 지표
 
 - SC-002: 3절 15~18번에서 READY 전 Start 활성 0건. 추가로 READY가 아닌 상태에서는 `PreRunStartRequestFactory`·`StartRun`이 시작 요청을 만들지 않는 단위 테스트.
