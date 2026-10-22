@@ -52,6 +52,9 @@ data class LearnRunSizeScale(
     val routeMapHeight: Dp = 200.dp,
     val routeLine: Dp = 4.dp,
     val routeMarker: Dp = 12.dp,
+    val chartHeight: Dp = 200.dp,
+    val chartStroke: Dp = 2.dp,
+    val chartMarker: Dp = 8.dp,
 )
 
 /**
