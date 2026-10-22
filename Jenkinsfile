@@ -67,7 +67,8 @@ pipeline {
 
     environment {
         // 같은 workspace와 Gradle 홈을 계속 써서 바뀐 부분만 다시 빌드한다.
-        GRADLE_OPTS = '-Dorg.gradle.caching=true'
+        // 동시 빌드는 workspace마다 Gradle daemon(Android 4GB)을 따로 띄운다. 기본 3시간씩 남으면 서버 메모리(15GB)가 바닥나서 10분 쉬면 내린다.
+        GRADLE_OPTS = '-Dorg.gradle.caching=true -Dorg.gradle.daemon.idletimeout=600000'
     }
 
     stages {
@@ -110,14 +111,16 @@ pipeline {
                     when { expression { runAndroid } }
                     steps {
                         dir('android') {
+                            // Android 빌드 하나가 Gradle·Kotlin daemon으로 6~7GB를 쓴다. 서버(15GB)에서 둘이 겹치면 메모리가 바닥나서
+                            // Android 빌드만 한 번에 하나씩 돈다. 서버 빌드와 다른 단계는 동시에 돈다.
                             sh '''
-                                ./gradlew lint ktlintCheck \
+                                flock /var/jenkins_home/android-build.lock ./gradlew lint ktlintCheck \
                                     :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest \
                                     :app:assembleFakeDebug :wear:assembleFakeDebug
                             '''
                             script {
                                 if (isDevPush) {
-                                    sh './gradlew :app:assembleServerDebug :wear:assembleServerDebug'
+                                    sh 'flock /var/jenkins_home/android-build.lock ./gradlew :app:assembleServerDebug :wear:assembleServerDebug'
                                 }
                             }
                         }
