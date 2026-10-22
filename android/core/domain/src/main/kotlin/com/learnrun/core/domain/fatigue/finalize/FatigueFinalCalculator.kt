@@ -26,7 +26,7 @@ data class FatigueFinalResult(
  * - 열린 신호를 `run.endedAt`으로 닫는다.
  * - 신호 구간(startedAt~endedAt)의 이동 시간 평균으로 `laterCadenceSpm`·`laterGapPaceSecPerKm`를 채운다.
  * - 이동 시간이 [FatigueRuleSet.minEvaluableMovingMs] 미만이면 `TOO_SHORT`, 페이스가 있는 1분 창이 없으면 `NO_PACE_DATA`로
- *   판정하지 않은 것으로 남기고 신호는 비운다.
+ *   판정하지 않은 것으로 남긴다. 그래도 달리는 중 이미 열린(안내했을 수 있는) 신호는 지우지 않고 닫아서 남긴다(data-model 3절).
  */
 object FatigueFinalCalculator {
     fun calculate(
@@ -46,13 +46,9 @@ object FatigueFinalCalculator {
                 else -> null
             }
         val finalSignals =
-            if (notEvaluated != null) {
-                emptyList()
-            } else {
-                signals.map { signal ->
-                    val closed = if (signal.endedAt == null) signal.copy(endedAt = maxOf(signal.startedAt, endedAt)) else signal
-                    closed.copy(evidence = closed.evidence + laterEvidence(closed, frames))
-                }
+            signals.map { signal ->
+                val closed = if (signal.endedAt == null) signal.copy(endedAt = maxOf(signal.startedAt, endedAt)) else signal
+                closed.copy(evidence = closed.evidence + laterEvidence(closed, frames))
             }
         val evaluation =
             FatigueEvaluation(
