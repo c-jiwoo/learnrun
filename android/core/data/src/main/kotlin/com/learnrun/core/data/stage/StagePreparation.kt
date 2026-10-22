@@ -145,6 +145,28 @@ internal class StagePreparation(
             }
         if (preparedLadder.userId != userId) return validationFailure("MISMATCH", "userId")
         val changedReservations = decision.reservations.filter { it !in reservations }
+        // withTransaction은 Failure 반환만으로 롤백하지 않는다. 모든 쓰기 후보를 먼저 검증한다.
+        val validations =
+            buildList {
+                add(prepared.validate())
+                add(preparedLadder.validate())
+                decision.effectiveProfile?.let { add(it.validate(now.atZone(zone).year)) }
+                changedReservations.forEach { add(it.validate()) }
+                decision.appliedGoalChanges.forEach { add(it.validate()) }
+                decision.replacement?.let { add(it.validate()) }
+                decision.weeklyGuide?.let { add(it.validate()) }
+            }
+        validations.filterIsInstance<DomainResult.Failure>().firstOrNull()?.let { return it }
+        if (prepared.userId != userId || prepared.ladderId != preparedLadder.id ||
+            decision.effectiveProfile?.userId?.let { it != userId } == true ||
+            changedReservations.any { it.userId != userId } ||
+            decision.appliedGoalChanges.any { it.userId != userId } ||
+            decision.replacement?.userId?.let { it != userId } == true ||
+            decision.weeklyGuide?.userId?.let { it != userId } == true ||
+            decision.cursor?.userId?.let { it != userId } == true
+        ) {
+            return validationFailure("MISMATCH", "userId")
+        }
         decision.newLadder?.let { db.stageLadderDao().insert(it.toEntity()) }
         decision.effectiveProfile?.let { db.userProfileDao().upsert(it.toEntity(profileRow.revision, profileRow.updatedAt)) }
         db.goalChangeReservationDao().upsertAll(decision.appliedGoalChanges.map { it.toEntity() })
