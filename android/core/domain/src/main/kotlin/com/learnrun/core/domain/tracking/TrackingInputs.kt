@@ -57,6 +57,26 @@ interface LocationUpdates {
     fun availability(): Flow<LocationAvailability>
 }
 
+/** 휴대폰 걸음 센서 port. 구현은 feature:tracking `StepCounterSource`다. 015 시뮬레이터가 가상 값으로 바꿀 수 있게 port로 뺐다. */
+interface StepReadings {
+    /** 센서가 있고 활동 인식 권한이 있으면 true. false면 휴대폰 케이던스를 쓰지 않는다. */
+    val available: Boolean
+
+    fun readings(): Flow<StepReading>
+}
+
+/** 기압 고도 port. 구현은 feature:tracking `BarometerSource`다. */
+interface PressureReadings {
+    val available: Boolean
+
+    fun readings(): Flow<PressureAltitude>
+}
+
+/** 휴대폰 배터리 잔량(0~100%) port. 구현은 `ACTION_BATTERY_CHANGED` 브로드캐스트다. */
+interface BatteryLevels {
+    fun levels(): Flow<Int>
+}
+
 /** 워치(013)가 실시간으로 보내는 값 한 묶음. 최근 5초 안 값만 쓴다. */
 data class WatchLiveSample(
     val elapsedRealtimeNanos: Long,

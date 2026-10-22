@@ -45,7 +45,7 @@ Epic: S15P31E104-234
 
 ### 기존 코드 seam (006·013 경계)
 
-- [ ] T005 [P] 대기·timeout 포트 `RunWaiter`(가상/실제 공용 `delay`, `withTimeoutOrNull`)와 걸음·기압·배터리 입력 포트(`StepReadings`·`PressureReadings`·`BatteryLevels`, 각각 Flow와 available) 정의 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/TrackingInputs.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/RunWaiter.kt)
+- [x] T005 [P] 대기·timeout 포트 `RunWaiter`(가상/실제 공용 `delay`, `withTimeoutOrNull`)와 걸음·기압·배터리 입력 포트(`StepReadings`·`PressureReadings`·`BatteryLevels`, 각각 Flow와 available) 정의 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/TrackingInputs.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/RunWaiter.kt)
 - [ ] T006 [P] `RunEngineRunner` 대기 테스트: 가짜 `RunWaiter`로 tick·wake·종료 저장 재시도가 모두 포트를 거치는지, 실제 구현이면 기존 동작과 같은지 확인 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/RunEngineRunnerWaiterTest.kt)
 - [ ] T007 `RunEngineRunner`의 tick·wake·종료 저장 재시도 대기를 `RunWaiter`로 바꾼다. 기본 바인딩은 기존 `delay`와 SystemClock (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngineRunner.kt)
 - [ ] T008 `VoiceGuidanceQueue`의 gather delay와 timeout을 `RunWaiter`로 바꾸고 기존 `VoiceGuidanceQueueTest` 통과 확인 (android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/audio/VoiceGuidanceQueue.kt)
