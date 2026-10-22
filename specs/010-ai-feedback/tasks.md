@@ -98,11 +98,11 @@ Epic: S15P31E104-208
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T037 [P] [US2] worker 재시도·시간 초과 테스트: 5xx 두 번→`FAILED`·`attempts=2`, 5xx 후 OK→`GENERATED`, 네트워크 오류 후 OK→`GENERATED`, 25초 지연 두 번→`TIMED_OUT`, 12초 지연→`GENERATED`·보조 지표 `displayOnResult=false`, 429 `Retry-After`, 4xx 재시도 없음, 검사 탈락 재시도 없음, 3번째 호출 없음 (server/src/test/java/com/learnrun/feedback/application/FeedbackWorkerRetryTest.java)
-- [ ] T038 [P] [US2] Testcontainers lease 복구 테스트: `REQUESTING` 행의 lease가 지나면 실패 1회로 세고 재시도 규칙 적용 (server/src/test/java/com/learnrun/feedback/application/FeedbackWorkerLeaseIntegrationTest.java)
+- [x] T037 [P] [US2] worker 재시도·시간 초과 테스트: 5xx 두 번→`FAILED`·`attempts=2`, 5xx 후 OK→`GENERATED`, 네트워크 오류 후 OK→`GENERATED`, 25초 지연 두 번→`TIMED_OUT`, 12초 지연→`GENERATED`·보조 지표 `displayOnResult=false`, 429 `Retry-After`, 4xx 재시도 없음, 검사 탈락 재시도 없음, 3번째 호출 없음 (server/src/test/java/com/learnrun/feedback/application/FeedbackWorkerRetryTest.java)
+- [ ] T038 [P] [US2] lease 복구 통합 테스트: `REQUESTING` 행의 lease가 지나면 실패 1회로 세고 재시도 규칙 적용, 두 번째 시도였으면 `FAILED`·`LEASE_EXPIRED`, lease가 남은 행은 같은 계정 다음 요청을 막음. 다른 feedback 통합 테스트처럼 embedded PostgreSQL로 돌린다(Docker 없이) (server/src/test/java/com/learnrun/feedback/application/FeedbackWorkerLeaseIntegrationTest.java)
 - [ ] T039 [P] [US2] 길이·언어·코치 규칙·통증 원인 검사 표본 테스트: 61자 `TOO_LONG`, "무릎 염증 때문에" `COACH_RULE` 또는 `PAIN_CAUSE`, 빈 응답 `EMPTY`, "Great job!" `NOT_KOREAN`, `km`·`bpm`·`GAP` 허용 (server/src/test/java/com/learnrun/feedback/validation/RuleValidatorTest.java)
 - [ ] T040 [P] [US2] `FeedbackPoller` 테스트: run 미반영이면 polling하지 않고 sync ack 뒤 시작, `resultOpenedAt+8초`에 종료, 진입 8초 뒤 도착한 `GENERATED`는 결과 화면에 그리지 않음(서버 반영이 늦은 경우 포함) (android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackPollerTest.kt)
-- [ ] T041 [P] [US2] `AiFeedbackSlot` Compose UI test: 기다리는 동안 고정 높이 로딩 표시, 문장 도착 시 아래 항목 y 좌표 유지, `FAILED`·`TIMED_OUT`·`REJECTED`·`PAUSED`와 진입 8초 경과 시 오류 문구 없이 자리 접힘, 다른 항목 순서 유지 (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotEmptyStateTest.kt)
+- [ ] T041 [P] [US2] AI 자리 접힘 상태 테스트: `FAILED`·`TIMED_OUT`·`REJECTED`·`PAUSED`·`HIDDEN`과 진입 8초 경과 시 문장 없는 `EXPIRED`로 접힘(009 `AiFeedbackSlotSection`은 이 상태에서 아무것도 그리지 않아 오류 문구가 없다), 처음부터 실패 상태면 polling하지 않음. 009가 AI 자리를 그리므로 고정 높이 로딩 표시·아래 항목 y 좌표 유지는 009 화면 테스트 몫이다(다른 spec 연동) (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotEmptyStateTest.kt)
 
 ### Implementation for User Story 2
 
@@ -217,6 +217,8 @@ Epic: S15P31E104-208
 - **009 AI 자리 모델**: 009 U1이 `core/domain/report/slot`에 `AiFeedbackSource`(`observe(runId): Flow<AiFeedbackSlot>`)와 `AiFeedbackSlot`·`AiFeedbackState`를 두고 기본값 `Hidden`을 쓴다. 010 US1(T032·T034)은 `FeedbackRepository`를 이 자리 모델로 바꾸는 구현을 009 결과 화면에 넣는 방식으로 연결한다. 로딩 표시·8초 뒤 접힘 상태가 009 `AiFeedbackState`에 있는지 009 담당과 맞춘다.
 - **009 AI 자리 렌더링(US1에서 확인)**: 009 `AiFeedbackSlotSection`은 `WAITING`을 작은 대기 문구 한 줄로, `READY`를 카드로 그려 두 상태의 높이가 다르다. 010 spec FR-016(기다리는 동안 문장 2개·60자 기준 고정 높이, 도착해도 아래 항목이 밀리지 않음)을 지키려면 009가 `WAITING`·`READY`를 같은 높이 자리로 그려야 한다. 010은 009 화면 코드를 고치지 않았다. 동의 안내(`ConsentOff`, US3)를 나타낼 상태도 009 `AiFeedbackState`에 없어 US3 때 009와 맞춘다.
 - **009 결과 화면 AI 자리**: AI 자리는 기다리는 동안 고정 높이 로딩 표시를 두고, 8초가 지나거나 실패하면 오류 문구 없이 접힌다(spec FR-016). 접힐 때 아래 항목이 한 번 위로 올라오므로 009 화면 배치와 스크린샷 테스트 기준을 맞춘다.
+- **001 코치 규칙 검사기(서버)**: research R6 5단계는 001 `CoachPhraseRuleChecker`를 쓰라고 했지만 서버에는 001 규칙 파일 로더(`CoachRules`)만 있고 검사기는 앱(`DefaultCoachPhraseRuleChecker`)에만 있다. 010은 001 코드를 고치지 않고 앱 검사기의 텍스트 규칙(표시명·해요체·금지 표현)을 `feedback/validation/CoachRuleCheck`로 옮겼다(T043). 001이 규칙을 바꾸면 두 구현을 함께 고쳐야 하므로, 서버 공용 검사기를 001이 둘지 001 담당과 정한다.
+- **005 통증 부위**: 통증 원인 검사(`pain-cause-lexicon-v1.json`, T043)의 부위 단어는 005 `PainArea`(무릎·발목·발바닥·정강이·종아리·허벅지·허리)를 포함한다. 005가 부위를 늘리면 lexicon도 같이 늘린다.
 - **011 기록 상세**: 결과 화면 진입 8초 뒤 도착한 문장은 011 상세에서만 보인다(spec FR-014). 011 상세에 `AiFeedbackDetailSection(view)`을 끼울 자리가 필요하고, 011 ViewModel이 `FeedbackRepository.observe(runId)`를 모아 넘긴다(상세는 요청·polling·반응 기록을 하지 않는다).
 
 ### Within Each User Story
