@@ -35,6 +35,7 @@ import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +54,129 @@ class StageHomeScreenTest {
     private val paceRange = PaceRange(fastSecPerKm = 345.0, slowSecPerKm = 375.0)
     private val maintenanceGoal = Goal(axis = Axis.DURATION, durationMs = Duration.ofMinutes(20).toMillis())
     private val challengeGoal = Goal(axis = Axis.DURATION, durationMs = Duration.ofMinutes(22).toMillis())
+
+    @Test
+    fun fourCompletionsShowReadableSuggestionAndMarkDisplayedPlanOnce() {
+        val displayed = readyPlan(completedRuns = 4).copy(lowerStageSuggestion = true)
+        val plan = mutableStateOf(displayed)
+        val shown = mutableListOf<TodayRunPlan>()
+        composeRule.setContent {
+            StageHomeScreen(
+                plan.value,
+                lockedContent = {},
+                onStartRun = {},
+                onLowerStageSuggestionShown = { shown += it },
+            )
+        }
+
+        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("4/3", substring = true)
+        composeRule.onNodeWithTag("stage_lower_suggestion").performScrollTo().assertIsDisplayed()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(listOf(displayed), shown)
+            plan.value = displayed.copy(version = 2L, lowerStageSuggestion = false)
+        }
+        composeRule.onNodeWithText("오늘은 낮은 단계로 달려 볼까요?").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
+        composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
+        composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
+        composeRule.runOnIdle { assertEquals(listOf(displayed), shown) }
+    }
+
+    @Test
+    fun hiddenOrLockedHomeDoesNotShowOrMarkSuggestionAndNewVisitUsesStoredFlag() {
+        val plan = mutableStateOf(readyPlan().copy(lowerStageSuggestion = true))
+        val visible = mutableStateOf(false)
+        var marks = 0
+        composeRule.setContent {
+            StageHomeScreen(
+                plan.value,
+                lockedContent = { Text("잠금 slot") },
+                onStartRun = {},
+                isHomeVisible = visible.value,
+                onLowerStageSuggestionShown = { marks++ },
+            )
+        }
+        composeRule.onNodeWithTag("stage_lower_suggestion").assertDoesNotExist()
+        composeRule.runOnIdle {
+            assertEquals(0, marks)
+            visible.value = true
+        }
+        composeRule.onNodeWithTag("stage_lower_suggestion").performScrollTo().assertIsDisplayed()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(1, marks)
+            visible.value = false
+            plan.value = plan.value.copy(lowerStageSuggestion = false)
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { visible.value = true }
+        composeRule.onNodeWithTag("stage_lower_suggestion").assertDoesNotExist()
+        composeRule.runOnIdle {
+            plan.value = plan.value.copy(readiness = StageReadiness.NEEDS_FIRST_ASSESSMENT, lowerStageSuggestion = true)
+        }
+        composeRule.onNodeWithText("잠금 slot").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_lower_suggestion").assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(1, marks) }
+    }
+
+    @Test
+    fun offscreenGuidanceIsNotMarkedUntilItsTextIsVisible() {
+        var marks = 0
+        composeRule.setContent {
+            Box(Modifier.height(200.dp)) {
+                StageHomeScreen(
+                    readyPlan().copy(lowerStageSuggestion = true),
+                    lockedContent = {},
+                    onStartRun = {},
+                    onLowerStageSuggestionShown = { marks++ },
+                )
+            }
+        }
+        composeRule.runOnIdle { assertEquals(0, marks) }
+        composeRule.onNodeWithTag("stage_lower_suggestion").performScrollTo().assertIsDisplayed()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertEquals(1, marks) }
+    }
+
+    @Test
+    fun visibleGuidanceUsesLatestCallbackAndCancelsItWhenHomeIsHidden() {
+        val visible = mutableStateOf(true)
+        var oldCalls = 0
+        var latestCalls = 0
+        var cancelled = 0
+        val callback = mutableStateOf<suspend (TodayRunPlan) -> Unit>({ oldCalls++ })
+        composeRule.setContent {
+            Box(Modifier.height(200.dp)) {
+                StageHomeScreen(
+                    readyPlan().copy(lowerStageSuggestion = true),
+                    lockedContent = {},
+                    onStartRun = {},
+                    isHomeVisible = visible.value,
+                    onLowerStageSuggestionShown = callback.value,
+                )
+            }
+        }
+        composeRule.runOnIdle {
+            callback.value = {
+                latestCalls++
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled++
+                }
+            }
+        }
+        composeRule.onNodeWithTag("stage_lower_suggestion").performScrollTo().assertIsDisplayed()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(0, oldCalls)
+            assertEquals(1, latestCalls)
+            visible.value = false
+        }
+        composeRule.onNodeWithTag("stage_lower_suggestion").assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(1, cancelled) }
+    }
 
     @Test
     fun readyShowsCurrentStageAxisProgressAndNextMaintenanceGoalOnOneScreen() {

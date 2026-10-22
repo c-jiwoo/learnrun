@@ -36,12 +36,12 @@ Epic: S15P31E104-180
 
 **Purpose**: 009 모듈·패키지와 판정 기준 원본을 만든다. 저장소 전체 초기화는 001 Setup에서 끝났다고 본다.
 
-- [ ] T001 `android/feature/report` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `android/feature/report/build.gradle.kts`에 `core:domain`·`core:data`·`core:designsystem`·Navigation Compose·Activity(`PickVisualMedia`) 의존성을 001 version catalog로 추가
-- [ ] T002 [P] Macrobenchmark용 `android/benchmark` 모듈을 만들고 `android/settings.gradle.kts`에 등록, release 대상 앱 설정 (`android/benchmark/build.gradle.kts`)
-- [ ] T003 [P] 서버 `elevation`·`run/report` 패키지를 만들고 `server/build.gradle.kts`에 `mil.nga:tiff` 의존성 추가
-- [ ] T004 [P] research 13절 초안 값 전부와 `version: "report-1.0.0"`을 담은 `shared/rules/report-rules.json` 작성
-- [ ] T005 `report-rules.json` 스키마 검사와 `ReportRuleSet` Kotlin 객체 생성 Gradle task를 `android/core/domain/build.gradle.kts`에 추가하고 검사 실패 시 빌드를 멈추게 설정
-- [ ] T082 [P] 카카오맵 SDK 설정: `android/settings.gradle.kts` `dependencyResolutionManagement`에 maven `https://devrepo.kakao.com/nexus/repository/kakaomap-releases/` 추가, version catalog에 `com.kakao.maps.open:android:2.15.2` 추가하고 `feature/report`에 의존성 연결, `local.properties`·Gradle property `learnrun.kakaoNativeAppKey`를 읽어 `BuildConfig.KAKAO_NATIVE_APP_KEY`로 넣기(없으면 빈 문자열, 저장소에 커밋 안 함), 같은 방식으로 `learnrun.kakaoMapEnabled`를 읽어 `BuildConfig.KAKAO_MAP_ENABLED`로 넣기(기본 false), `LearnRunApplication`에서 플래그가 켜져 있고 키가 있을 때만 `KakaoMapSdk.init`, lockfile 갱신. 완료 기준: 플래그를 넣지 않은 빌드는 키가 있어도 `KAKAO_MAP_ENABLED=false`이고, release 빌드는 001이 카카오맵 사용을 결정하기 전까지 property 값과 상관없이 false로 고정(research 5절) (`android/settings.gradle.kts`, `android/gradle/libs.versions.toml`, `android/feature/report/build.gradle.kts`)
+- [x] T001 `android/feature/report` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `android/feature/report/build.gradle.kts`에 `core:domain`·`core:data`·`core:designsystem`·Navigation Compose·Activity(`PickVisualMedia`) 의존성을 001 version catalog로 추가
+- [x] T002 [P] Macrobenchmark용 `android/benchmark` 모듈을 만들고 `android/settings.gradle.kts`에 등록, release 대상 앱 설정 (`android/benchmark/build.gradle.kts`)
+- [x] T003 [P] 서버 `elevation`·`run/report` 패키지를 만들고 `server/build.gradle.kts`에 `mil.nga:tiff` 의존성 추가
+- [x] T004 [P] research 13절 초안 값 전부와 `version: "report-1.0.0"`을 담은 `shared/rules/report-rules.json` 작성
+- [x] T005 `report-rules.json` 스키마 검사와 `ReportRuleSet` Kotlin 객체 생성 Gradle task를 `android/core/domain/build.gradle.kts`에 추가하고 검사 실패 시 빌드를 멈추게 설정
+- [x] T082 [P] 카카오맵 SDK 설정: `android/settings.gradle.kts` `dependencyResolutionManagement`에 maven `https://devrepo.kakao.com/nexus/repository/kakaomap-releases/` 추가, version catalog에 `com.kakao.maps.open:android:2.15.2` 추가하고 `feature/report`에 의존성 연결, `local.properties`·Gradle property `learnrun.kakaoNativeAppKey`를 읽어 `BuildConfig.KAKAO_NATIVE_APP_KEY`로 넣기(없으면 빈 문자열, 저장소에 커밋 안 함), 같은 방식으로 `learnrun.kakaoMapEnabled`를 읽어 `BuildConfig.KAKAO_MAP_ENABLED`로 넣기(기본 false), `LearnRunApplication`에서 플래그가 켜져 있고 키가 있을 때만 `KakaoMapSdk.init`, lockfile 갱신. 완료 기준: 플래그를 넣지 않은 빌드는 키가 있어도 `KAKAO_MAP_ENABLED=false`이고, release 빌드는 001이 카카오맵 사용을 결정하기 전까지 property 값과 상관없이 false로 고정(research 5절) (`android/settings.gradle.kts`, `android/gradle/libs.versions.toml`, `android/feature/report/build.gradle.kts`)
 
 ---
 

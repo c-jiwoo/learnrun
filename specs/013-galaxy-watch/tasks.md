@@ -15,8 +15,8 @@ Epic: S15P31E104-166
 
 **Purpose**: phone·wear에서 공식 Data Layer, Health Services, Health Connect와 테스트 도구를 사용할 기반을 만든다.
 
-- [ ] T001 Wear Data Layer·Health Services·Health Connect 공식 SDK를 version catalog와 phone/wear 모듈에 추가하고 현재 compileSdk 37과 호환되는 버전을 lock한다 (android/gradle/libs.versions.toml, android/app/build.gradle.kts, android/wear/build.gradle.kts, android/app/gradle.lockfile, android/wear/gradle.lockfile)
-- [ ] T002 [P] phone·wear manifest에 운동·심박·위치·Health Connect 권한과 서비스 선언을 추가하고 fakeDebug 테스트에서 실제 권한 없이 adapter를 교체할 수 있게 빌드 구성을 정리한다 (android/app/src/main/AndroidManifest.xml, android/wear/src/main/AndroidManifest.xml, android/app/build.gradle.kts, android/wear/build.gradle.kts)
+- [x] T001 Wear Data Layer·Health Services·Health Connect 공식 SDK를 version catalog와 phone adapter가 위치한 core:data 및 wear 모듈에 추가하고 현재 compileSdk 37과 호환되는 버전을 lock한다 (android/gradle/libs.versions.toml, android/core/data/build.gradle.kts, android/wear/build.gradle.kts, android/core/data/gradle.lockfile, android/wear/gradle.lockfile)
+- [x] T002 [P] phone·wear manifest에 운동·심박·위치·Health Connect 권한과 서비스 선언을 추가하고 fakeDebug 테스트에서 실제 권한 없이 adapter를 교체할 수 있게 빌드 구성을 정리한다 (android/app/src/main/AndroidManifest.xml, android/wear/src/main/AndroidManifest.xml, android/app/build.gradle.kts, android/wear/build.gradle.kts, android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseService.kt)
 
 ---
 
@@ -26,11 +26,11 @@ Epic: S15P31E104-166
 
 **Independent Test**: 실제 워치 없이 상태 네 종류를 전환하고, 정상 `RunStartRequest`·`RunStartSnapshot` 전달의 동일 runId와 성공·실패를 Fake로 검증하면 통과한다.
 
-- [ ] T003 [P] `WatchStatus` 네 값과 `WatchStatusProvider.observe(): Flow<WatchStatus>`를 정의하고 프로필 연결 이력과 런타임 상태의 차이를 KDoc에 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchStatus.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchStatusProvider.kt)
-- [ ] T004 [P] `WatchPrepSender.send(request: RunStartRequest, snapshot: RunStartSnapshot): DomainResult<Unit>`를 정의하고 동일 runId, ID·snapshot 누락/불일치/시작일 불일치 차단, 013 자체 보완 금지, 성공 의미를 KDoc에 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchPrepSender.kt)
-- [ ] T005 [P] protocol version, capabilities, run command·ACK, 계정 삭제 command·ACK, live packet, transfer envelope와 삭제 tombstone의 Android 비의존 공통 모델·validation을 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchConnection.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchProtocol.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchTransfer.kt)
-- [ ] T006 T003~T005 계약의 Fake 테스트를 먼저 작성해 초기 상태, 상태 전이, 전달 인자·순서, 동일 runId, 성공·실패, protocol validation을 검증한다 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/watch/FakeWatchContractsTest.kt)
-- [ ] T007 T006을 통과하도록 상태·준비 전달·Data Layer Fake와 공통 워치 시나리오를 구현한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/FakeWatchStatusProvider.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/FakeWatchPrepSender.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/FakeWatchDataLayer.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/WatchScenarios.kt)
+- [x] T003 [P] `WatchStatus` 네 값과 `WatchStatusProvider.observe(): Flow<WatchStatus>`를 정의하고 프로필 연결 이력과 런타임 상태의 차이를 KDoc에 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchStatus.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchStatusProvider.kt)
+- [x] T004 [P] `WatchPrepSender.send(request: RunStartRequest, snapshot: RunStartSnapshot): DomainResult<Unit>`를 정의하고 동일 runId, ID·snapshot 누락/불일치/시작일 불일치 차단, 013 자체 보완 금지, 성공 의미를 KDoc에 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchPrepSender.kt)
+- [x] T005 [P] protocol version, capabilities, run command·ACK, 계정 삭제 command·ACK, live packet, transfer envelope와 삭제 tombstone의 Android 비의존 공통 모델·validation을 정의한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchCapabilities.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchProtocol.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchTransfer.kt)
+- [x] T006 T003~T005 계약의 Fake 테스트를 먼저 작성해 초기 상태, 상태 전이, 전달 인자·순서, 동일 runId, 성공·실패, protocol validation을 검증한다 (android/core/fixtures/src/test/kotlin/com/learnrun/core/fixtures/watch/FakeWatchContractsTest.kt)
+- [x] T007 T006을 통과하도록 상태·준비 전달·Data Layer Fake와 공통 워치 시나리오를 구현한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/FakeWatchStatusProvider.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/FakeWatchPrepSender.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/FakeWatchDataLayer.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/watch/WatchScenarios.kt)
 
 **Checkpoint**: 005가 실제 워치 없이 방식 잠금과 WATCH 준비 전달을 구현할 수 있다.
 
@@ -51,6 +51,7 @@ Epic: S15P31E104-166
 
 - [ ] T010 [US1] Data Layer node와 워치 capability를 관찰해 현재 상태를 만드는 phone 연결 adapter를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchConnection.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchDataLayerClient.kt)
 - [ ] T011 [US1] 워치 운동 권한과 phone Health Connect 권한을 별도로 읽고 연결·해제 시 `UserProfile.watchConnected`를 갱신하는 use case를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchPermissionCoordinator.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthConnectPermissionStore.kt)
+- [ ] T050 [US1] Health Connect 권한 요청 전에 열리는 사용 목적 안내 화면을 추가하고 Android 13 이하 `ACTION_SHOW_PERMISSIONS_RATIONALE` activity와 Android 14 이상 `VIEW_PERMISSION_USAGE` activity-alias를 manifest에 선언한 뒤, 두 intent가 같은 화면을 여는지 테스트한다 (android/app/src/main/kotlin/com/learnrun/app/health/HealthPermissionRationaleActivity.kt, android/app/src/main/AndroidManifest.xml, android/app/src/androidTest/kotlin/com/learnrun/app/health/HealthPermissionRationaleTest.kt)
 - [ ] T012 [US1] 설정 화면과 DI를 연결하고 005가 같은 `WatchStatusProvider`를 구독하도록 app wiring 테스트를 추가한다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchModule.kt, android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchStatusWiringTest.kt)
 
 **Checkpoint**: 워치 연결과 현재 상태 표시를 독립적으로 사용할 수 있다.

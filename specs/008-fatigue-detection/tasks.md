@@ -1,3 +1,5 @@
+Epic: S15P31E104-190
+
 # Tasks: 피로·과강도 감지와 상태 맞춤 코칭
 
 **Input**: `specs/008-fatigue-detection/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
@@ -26,18 +28,18 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-191)
 
 **Purpose**: 008 모듈과 패키지, 판정 기준 세트 원본을 만든다. 저장소 전체 초기화는 001 Setup에서 끝났다고 본다.
 
-- [ ] T001 `android/feature/fatigue` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `android/feature/fatigue/build.gradle.kts`에 `core:domain`·`core:data`·Hilt·Coroutines 의존성을 001 version catalog로 추가
-- [ ] T002 [P] `core/domain`·`core/data`·`core/fixtures`에 `fatigue` 패키지와 테스트 패키지를 만들고 패키지 첫 파일로 빈 골격 추가 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueRuleSet.kt`)
-- [ ] T003 [P] research 12절 초안 값 전부와 `version: "fatigue-1.0.0"`을 담은 `shared/rules/fatigue-rules.json` 작성
-- [ ] T004 `fatigue-rules.json` 스키마 검사(모든 수치 > 0, 비율 범위)와 `FatigueRuleSet` Kotlin 객체 생성 Gradle task를 `android/core/domain/build.gradle.kts`에 추가하고, 검사 실패 시 빌드를 멈추게 설정
+- [X] T001 `android/feature/fatigue` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `android/feature/fatigue/build.gradle.kts`에 `core:domain`·Hilt·Coroutines 의존성을 001 version catalog로 추가. feature 모듈은 `core:data`를 참조할 수 없으므로(루트 `build.gradle.kts` 검사) 저장은 `core:domain` port로 받는다
+- [X] T002 [P] `core/domain`에 `fatigue` 패키지를 만들고 패키지 첫 파일로 빈 골격 추가 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueRuleSet.kt`). `core/data`·`core/fixtures`와 테스트 쪽 `fatigue` 패키지는 첫 파일을 만드는 P2 task(T005·T011·T021·T023)에서 생긴다
+- [X] T003 [P] research 12절 초안 값 전부와 `version: "fatigue-1.0.0"`을 담은 `shared/rules/fatigue-rules.json` 작성
+- [X] T004 `fatigue-rules.json` 스키마 검사(모든 수치 > 0, 비율 범위)와 `FatigueRuleSet` Kotlin 객체 생성 Gradle task를 `android/core/domain/build.gradle.kts`에 추가하고, 검사 실패 시 빌드를 멈추게 설정
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-192)
 
 **Purpose**: 모든 User Story가 기다리는 입력 타입·공개 계약, 006 1Hz 샘플 → 5초 프레임 어댑터, 저장 기록 프레임 변환, 1분 창 지표, 초반 기준, 지속 판정, 엔진 골격, `FatigueContext` 로더, 판정 요약 저장소, 재생 fixture를 만든다.
 
@@ -67,7 +69,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 휴대폰만으로 피로 신호를 잡는다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 휴대폰만으로 피로 신호를 잡는다 (Priority: P1) 🎯 MVP (S15P31E104-193)
 
 **Goal**: 휴대폰 측정값(GAP 페이스·케이던스·일시정지·멈춤·체크인)만으로 피로 신호를 판정하고, 종료 처리에서 `RunRecord.fatigueSignals`와 `fatigueEvaluation`을 확정한다.
 
@@ -95,7 +97,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 상태에 맞춰 코치가 짧게 말한다 (Priority: P1)
+## Phase 4: User Story 2 - 상태에 맞춰 코치가 짧게 말한다 (Priority: P1) (S15P31E104-194)
 
 **Goal**: 006 진행 중 달리기를 구독해 실시간으로 판정하고, 신호에 맞춰 006 `VoiceGuidance`·`MetronomeRequests`에 요청하며, 신호 이벤트를 `SharedFlow`로 공개한다.
 
@@ -120,7 +122,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 워치 심박으로 과강도와 드리프트를 본다 (Priority: P2)
+## Phase 5: User Story 3 - 워치 심박으로 과강도와 드리프트를 본다 (Priority: P2) (S15P31E104-195)
 
 **Goal**: 013이 넘긴 심박으로 과강도·심박 드리프트·디커플링·과강도 누적 시간을 판정하고 안내한다.
 
@@ -146,7 +148,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 결과에서 피로 구간을 본다 (Priority: P2)
+## Phase 6: User Story 4 - 결과에서 피로 구간을 본다 (Priority: P2) (S15P31E104-196)
 
 **Goal**: 009 피로 구간 섹션과 "다음에 고칠 점"에 넘길 `FatigueSectionModel`을 저장된 값으로 만든다.
 
@@ -167,7 +169,7 @@
 
 ---
 
-## Phase 7: Polish & Cross-Cutting Concerns
+## Phase 7: Polish & Cross-Cutting Concerns (S15P31E104-197)
 
 **Purpose**: 문구 검사, 정확도 평가, 성능, 006·007·009·013 실제 연동 확인, 검증 결과 기록.
 
@@ -199,6 +201,17 @@
 - 009: `MinutePaceSeries`(Foundational), `FinalizeRunResultUseCase`가 DEM GAP 확정 뒤 `FatigueFinalizer.finish(runId)`를 한 번 호출, `FatigueSectionMapper` 사용.
 - 013: 실시간 심박(`WATCH_LIVE`), "워치만" 기록 전달, backfill 알림.
 - 001 계약 1.1.0: `Tracking.segments`(멈춤·끊김·앱 공백), `Tracking.fatigueEvaluation`. `Pause.kind`에는 새 값을 요청하지 않는다.
+
+### 009 작업을 기다리는 task
+
+009 작업이 끝나기 전까지 008은 아래 task를 하지 않고, 나머지 task만 먼저 한다. 009 쪽 작업은 009 `tasks.md`에 이미 있다.
+
+| 008 task | 기다리는 009 task | 이유 |
+| --- | --- | --- |
+| T008, T017 `MinuteMetricWindows` | 009 T007·T010 `MinutePaceSeries` | 1분 창 페이스를 008에서 따로 계산하지 않고 009 공개 함수를 쓴다 |
+| T020 이후 엔진·재생 테스트(T027·T028 등) | 009 T010 | 엔진이 `MinuteMetricWindows`로 창을 만든다 |
+| T062 성능 테스트 | 009 T010 | 측정 범위에 `MinutePaceSeries` 호출이 들어간다 |
+| T064 007·009 연동 확인 | 009 T041 `FinalizeRunResultUseCase`, T058 `RecommendationPolicy` | 009가 `FatigueFinalizer.finish`를 부르고 `fatigueSignals`를 읽는지 확인한다 |
 
 ### Story 안 순서
 
