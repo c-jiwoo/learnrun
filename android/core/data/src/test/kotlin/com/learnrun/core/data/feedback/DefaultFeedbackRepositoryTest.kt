@@ -11,11 +11,15 @@ import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.SyncStatus
 import com.learnrun.core.fixtures.fake.FixedClock
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -135,6 +139,8 @@ class DefaultFeedbackRepositoryTest {
 
             sync.status.value = sync.status.value.copy(phase = SyncPhase.IDLE, lastSucceededAt = clock.now())
 
+            // 증분 조회는 Room 작업을 거쳐 다른 스레드에서 끝난다.
+            withContext(Dispatchers.Default) { withTimeout(2_000) { while (api.cursors.isEmpty()) delay(10) } }
             assertEquals(listOf<String?>(null), api.cursors)
         }
 
