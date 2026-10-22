@@ -35,7 +35,7 @@ class DefaultFeedbackRepository(
     private val clock: Clock,
     scope: CoroutineScope,
 ) : FeedbackRepository {
-    private val poller = FeedbackPoller(api, clock, ::store)
+    private val poller = FeedbackPoller(api, clock, store = { store(it) })
 
     init {
         scope.launch {
@@ -103,35 +103,49 @@ class DefaultFeedbackRepository(
 
     override suspend fun syncChanges(): DomainResult<Unit> {
         val userId = databases.currentUserId() ?: return DomainResult.Failure(DomainError.Unauthenticated)
+        var cursor =
+            databases
+                .currentOrNull()
+                ?.syncCursorDao()
+                ?.get(userId.toString(), STREAM)
+                ?.cursor
+        // run 행이 없어 저장하지 못한 결과가 나온 뒤로는 cursor를 저장하지 않는다. 다음 증분 조회가 그 페이지부터 다시 받고,
+        // 그사이 run이 복원됐으면 그때 저장한다(001 ChangePuller와 같은 방식). 이미 저장한 결과는 같은 값이라 다시 써도 바뀌지 않는다.
+        var held = false
         while (true) {
-            val cursor =
-                databases
-                    .currentOrNull()
-                    ?.syncCursorDao()
-                    ?.get(userId.toString(), STREAM)
-                    ?.cursor
             val page =
                 when (val result = apiCall { api.listFeedbackChanges(cursor) }) {
                     is DomainResult.Success -> result.value
                     is DomainResult.Failure -> return result
                 }
-            page.items.forEach { store(it) }
-            databases.write { db, _ ->
-                db.syncCursorDao().upsert(SyncCursorEntity(userId.toString(), STREAM, page.nextCursor, null))
-                DomainResult.Success(Unit)
+            var skipped = false
+            page.items.forEach { if (!store(it)) skipped = true }
+            if (!held) {
+                // 이 페이지에서 건너뛴 결과가 있으면 이 페이지를 요청한 cursor를 남긴다.
+                val saved = if (skipped) cursor else page.nextCursor
+                databases.write { db, _ ->
+                    db.syncCursorDao().upsert(SyncCursorEntity(userId.toString(), STREAM, saved, null))
+                    DomainResult.Success(Unit)
+                }
             }
-            if (!page.hasMore) return DomainResult.Success(Unit)
+            if (skipped) held = true
+            if (!page.hasMore || page.items.isEmpty()) return DomainResult.Success(Unit)
+            cursor = page.nextCursor
         }
     }
 
-    // 이 기기에 run 행이 있을 때만 저장한다(feedback_results는 runs FK). 없는 run은 run 복원 뒤 다음 증분 조회가 채운다.
-    private suspend fun store(dto: FeedbackViewDto) {
-        val entity = dto.toEntity() ?: return
-        databases.write { db, _ ->
-            val dao = db.feedbackDao()
-            if (dao.runExists(entity.runId)) dao.upsertResult(entity)
-            DomainResult.Success(Unit)
-        }
+    // 이 기기에 run 행이 있을 때만 저장한다(feedback_results는 runs FK). run이 없으면 false를 돌려 증분 조회가 cursor를 붙잡게 한다.
+    // 알 수 없는 상태 값은 저장하지 않고 넘긴다(NetworkJson 규칙).
+    private suspend fun store(dto: FeedbackViewDto): Boolean {
+        val entity = dto.toEntity() ?: return true
+        val stored =
+            databases.write { db, _ ->
+                val dao = db.feedbackDao()
+                val exists = dao.runExists(entity.runId)
+                if (exists) dao.upsertResult(entity)
+                DomainResult.Success(exists)
+            }
+        return (stored as? DomainResult.Success)?.value ?: false
     }
 
     private companion object {

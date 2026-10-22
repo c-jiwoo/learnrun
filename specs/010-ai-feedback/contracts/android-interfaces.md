@@ -12,7 +12,7 @@
 | `markResultOpened(runId: Id, at: Instant): Instant` | 동의 상태 run의 AI 자리가 결과 화면에 들어왔을 때 부른다. 처음 한 번만 저장하고 저장된(처음) 시각을 돌려준다. 이 시각이 SC-001과 결과 화면 8초 표시 한도의 시작점이다. `ConsentOff`·`NOT_APPLICABLE`이면 부르지 않는다. outbox에 반응 mutation 추가. |
 | `markShownOnResult(runId: Id, at: Instant)` | 결과 화면에서 문장이 처음 보였을 때 한 번. outbox에 반응 mutation 추가. |
 | `markHelpful(runId: Id, at: Instant): DomainResult<Unit>` | "도움이 됐어요". 이미 눌렀으면 아무것도 하지 않는다. |
-| `syncChanges(): DomainResult<Unit>` | `GET /me/feedback?cursor` 증분 조회. 001 `SyncCoordinator`가 run 동기화 뒤에 부른다. |
+| `syncChanges(): DomainResult<Unit>` | `GET /me/feedback?cursor` 증분 조회. 001 `SyncCoordinator`가 run 동기화 뒤에 부른다. 기기에 run 행이 없어 저장하지 못한 결과가 있으면 그 페이지 cursor를 올리지 않고, 다음 조회가 그 페이지부터 다시 받는다(001 run 변경분 pull과 같은 방식). |
 
 ## FeedbackView (core/domain)
 

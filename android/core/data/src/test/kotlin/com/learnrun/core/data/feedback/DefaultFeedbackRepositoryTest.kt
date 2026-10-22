@@ -115,14 +115,7 @@ class DefaultFeedbackRepositoryTest {
     @Test
     fun `증분 조회는 받은 결과를 저장하고 다음에는 저장한 cursor로 이어 받는다`() =
         runTest {
-            val unknownRun = UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000099")
-            api.pages.add(
-                FeedbackPageDto(
-                    items = listOf(view("GENERATED", listOf("잘 달렸어요.")), view("GENERATED", listOf("다른 기기 run")).copy(runId = unknownRun)),
-                    nextCursor = "c-1",
-                    hasMore = false,
-                ),
-            )
+            api.pages.add(FeedbackPageDto(items = listOf(view("GENERATED", listOf("잘 달렸어요."))), nextCursor = "c-1", hasMore = false))
             api.pages.add(FeedbackPageDto(items = emptyList(), nextCursor = "c-1", hasMore = false))
 
             assertTrue(repository.syncChanges() is DomainResult.Success)
@@ -130,6 +123,30 @@ class DefaultFeedbackRepositoryTest {
 
             assertEquals(listOf(null, "c-1"), api.cursors)
             assertTrue(repository.observe(runId).first() is FeedbackView.Ready)
+        }
+
+    @Test
+    fun `run 행이 없어 저장하지 못한 결과가 있으면 cursor를 올리지 않고 run이 생긴 뒤 다시 받아 저장한다`() =
+        runTest {
+            val laterRun = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000099"))
+            val orphan = view("GENERATED", listOf("다른 기기 run")).copy(runId = UUID.fromString(laterRun.toString()))
+            api.pages.add(
+                FeedbackPageDto(items = listOf(view("GENERATED", listOf("잘 달렸어요.")), orphan), nextCursor = "c-1", hasMore = true),
+            )
+            api.pages.add(FeedbackPageDto(items = emptyList(), nextCursor = "c-2", hasMore = false))
+
+            assertTrue(repository.syncChanges() is DomainResult.Success)
+            // 뒤 페이지는 계속 받지만 cursor는 건너뛴 결과가 있던 페이지에 머문다.
+            assertEquals(listOf(null, "c-1"), api.cursors)
+            assertTrue(repository.observe(runId).first() is FeedbackView.Ready)
+            assertEquals(FeedbackView.Waiting, repository.observe(laterRun).first())
+
+            insertRun(laterRun.toString())
+            api.pages.add(FeedbackPageDto(items = listOf(orphan), nextCursor = "c-2", hasMore = false))
+            assertTrue(repository.syncChanges() is DomainResult.Success)
+
+            assertEquals(listOf(null, "c-1", null), api.cursors)
+            assertEquals(listOf("다른 기기 run"), (repository.observe(laterRun).first() as FeedbackView.Ready).sentences)
         }
 
     @Test
