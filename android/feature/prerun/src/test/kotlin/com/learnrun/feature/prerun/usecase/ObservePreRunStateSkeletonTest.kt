@@ -40,6 +40,7 @@ class ObservePreRunStateSkeletonTest {
                 assertEquals(PreRunScreenMode.STAGE, state.screenMode)
                 assertEquals(plan, state.todayPlan)
                 assertEquals(RunSelection(RunSlotKind.MAINTENANCE), state.selection)
+                assertEquals(5, state.resolvedTarget?.selectedStageNumber)
                 assertEquals(1, state.weekOrdinal)
                 assertEquals(PreRunPrimaryAction.Start(enabled = false), state.primaryAction)
             }
@@ -52,9 +53,26 @@ class ObservePreRunStateSkeletonTest {
                 awaitItem()
                 val lower = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4))
                 selection.value = lower
-                assertEquals(lower, awaitItem().selection)
+                val chosen = awaitItem()
+                assertEquals(lower, chosen.selection)
+                assertEquals(4, chosen.resolvedTarget?.selectedStageNumber)
                 reader.emit(PreRunPlans.locked(StageReadiness.NEEDS_FIRST_ASSESSMENT))
                 assertNull(awaitItem().selection)
+            }
+        }
+
+    @Test
+    fun `고른 선택이 새 계획에서 해석되지 않으면 현재 단계 기본 선택으로 되돌린다`() =
+        runTest {
+            observe(PreRunRoute.stage(), selection).test {
+                awaitItem()
+                selection.value = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4))
+                awaitItem()
+                // 4단계 목표가 없는 계획으로 바뀌면 낮은 단계 선택을 버린다.
+                reader.emit(plan.copy(version = 2, lowerStageTargets = emptyMap()))
+                val state = awaitItem()
+                assertEquals(RunSelection(RunSlotKind.MAINTENANCE), state.selection)
+                assertEquals(5, state.resolvedTarget?.selectedStageNumber)
             }
         }
 

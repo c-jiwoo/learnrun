@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,9 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -53,36 +49,41 @@ import com.learnrun.core.designsystem.theme.LearnRunSpacing
 import com.learnrun.core.designsystem.theme.WhiteGlassTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.assessment.PendingAssessment
-import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
-import com.learnrun.core.domain.stage.model.RunSelection
-import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
-import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
-import com.learnrun.core.domain.stage.usecase.ResolveRunSelection
 import com.learnrun.core.domain.tracking.PolicyView
 import com.learnrun.feature.assessment.AssessmentNavigation
 import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.assessment.assessmentGraph
+import com.learnrun.feature.assessment.guide.FirstAssessmentGuideCard
 import com.learnrun.feature.assessment.locked.StageLockedContent
 import com.learnrun.feature.assessment.reselect.ReselectionRoute
 import com.learnrun.feature.assessment.reselect.ReselectionViewModel
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
+import com.learnrun.feature.interval.plan.IntervalPlanSection
 import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
+import com.learnrun.feature.prerun.PreRunDestination
+import com.learnrun.feature.prerun.PreRunEntry
+import com.learnrun.feature.prerun.PreRunRoute
+import com.learnrun.feature.prerun.PreRunSlots
+import com.learnrun.feature.prerun.PreRunViewModel
+import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.feature.stage.home.StageHomeViewModel
 import com.learnrun.feature.stage.selection.RunSelectionPanel
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
@@ -201,6 +202,13 @@ fun LearnRunNavHost(
         key(stageAccountId) {
             val plan by planFlow.collectAsStateWithLifecycle()
             plan
+        }
+    // 005 시작 화면도 홈과 같은 계획을 본다. reader가 없는 화면 뼈대 테스트에서는 홈의 대체 계획을 그대로 쓴다.
+    val planReader: TodayRunPlanReader =
+        todayRunPlanReader ?: remember(planFlow) {
+            object : TodayRunPlanReader {
+                override fun observe(): Flow<TodayRunPlan> = planFlow.filterNotNull()
+            }
         }
     val tabs = visibleTopLevelDestinations(featureFlags)
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
@@ -343,30 +351,49 @@ fun LearnRunNavHost(
                     }
                 }
             }
-            composable(LearnRunRoutes.STAGE_RUN_START) { entry ->
-                StageStartPlaceholder(
-                    plan = todayPlan,
-                    entryId = entry.id,
-                    lockedContent = {
+            composable(LearnRunRoutes.STAGE_RUN_START) {
+                val plan = todayPlan
+                when {
+                    plan == null -> {
+                        StagePlanLoading()
+                    }
+
+                    // readiness 분기(FR-004)를 005 상태로 옮기기 전(T020)에는 홈과 같은 잠금 화면을 둔다.
+                    plan.readiness != StageReadiness.READY -> {
                         AssessmentLockedSlot(
                             assessment = assessment,
                             onStart = { navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) },
                             onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
                         )
-                    },
-                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
-                )
+                    }
+
+                    else -> {
+                        PreRunStart(
+                            entry = PreRunRoute.stage(),
+                            reader = planReader,
+                            onBack = { navController.popBackStack() },
+                            onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                            modifier = Modifier.testTag("run_start_stage"),
+                        )
+                    }
+                }
             }
             composable(LearnRunRoutes.FIRST_ASSESSMENT_START) {
-                DestinationPlaceholder(
-                    title = stringResource(R.string.first_assessment_start_title),
-                    tag = "run_start_assessment_first",
+                PreRunStart(
+                    entry = PreRunRoute.assessment(MeasurementType.FIRST),
+                    reader = planReader,
+                    onBack = { navController.popBackStack() },
+                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                    modifier = Modifier.testTag("run_start_assessment_first"),
                 )
             }
             composable(LearnRunRoutes.REASSESSMENT_START) {
-                DestinationPlaceholder(
-                    title = stringResource(R.string.reassessment_start_title),
-                    tag = "run_start_assessment_reassessment",
+                PreRunStart(
+                    entry = PreRunRoute.assessment(MeasurementType.REASSESSMENT),
+                    reader = planReader,
+                    onBack = { navController.popBackStack() },
+                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                    modifier = Modifier.testTag("run_start_assessment_reassessment"),
                 )
             }
             composable(LearnRunRoutes.RUN) {
@@ -558,52 +585,30 @@ private fun AssessmentLockedSlot(
     LockedStageHome(onStart, pending?.let { next -> { onPending(next) } })
 }
 
-// 005 UI가 들어오기 전에도 004 선택 패널은 쓸 수 있다. 출발 동작·draft 저장은 005가 맡는다.
+// 005 시작 화면. slot에는 004·007·003 화면 조각을 넣고, 각 조각이 보이는 조건은 005 상태가 정한다.
+// ViewModel은 back stack 항목마다 하나라 다른 화면에 다녀와도 고른 선택이 남는다.
 @Composable
-private fun StageStartPlaceholder(
-    plan: TodayRunPlan?,
-    entryId: String,
-    lockedContent: @Composable () -> Unit,
+private fun PreRunStart(
+    entry: PreRunEntry,
+    reader: TodayRunPlanReader,
+    onBack: () -> Unit,
     onReassess: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    when {
-        plan == null -> {
-            StagePlanLoading()
-        }
-
-        plan.readiness != StageReadiness.READY -> {
-            lockedContent()
-        }
-
-        else -> {
-            val resolve = remember { ResolveRunSelection() }
-            val default = plan.defaultSelection?.copy(stage = StageSelection.Current) ?: RunSelection(RunSlotKind.MAINTENANCE)
-            val fallback = if (resolve(plan, default).getOrNull() != null) default else RunSelection(RunSlotKind.MAINTENANCE)
-            var selection by remember(entryId) { mutableStateOf(fallback) }
-            val validSelection = if (resolve(plan, selection).getOrNull() != null) selection else fallback
-            LaunchedEffect(plan, validSelection) { selection = validSelection }
-            WhiteGlassTheme {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(LearnRunSpacing.screenHorizontal)
-                            .testTag("run_start_stage"),
-                    verticalArrangement = Arrangement.spacedBy(LearnRunSpacing.section),
-                ) {
-                    Text(stringResource(R.string.run_start_title), style = MaterialTheme.typography.headlineSmall)
-                    Text(stringResource(R.string.destination_placeholder_message), style = MaterialTheme.typography.bodyLarge)
-                    RunSelectionPanel(
-                        plan = plan,
-                        selection = validSelection,
-                        onSelectionChange = { selection = it },
-                        onReassess = onReassess,
-                    )
-                }
-            }
-        }
-    }
+    val viewModel = viewModel { PreRunViewModel(entry, ObservePreRunState(reader)) }
+    PreRunDestination(
+        viewModel = viewModel,
+        slots =
+            PreRunSlots(
+                selectionPanel = { plan, selection, onSelectionChange ->
+                    RunSelectionPanel(plan = plan, selection = selection, onSelectionChange = onSelectionChange, onReassess = onReassess)
+                },
+                intervalSection = { IntervalPlanSection(plan = it) },
+                assessmentGuide = { FirstAssessmentGuideCard(plan = it) },
+            ),
+        onBack = onBack,
+        modifier = modifier,
+    )
 }
 
 // 잠금 문구와 측정 시작·선택 이어가기 버튼은 003 StageLockedContent가 제공한다(FR-016).
