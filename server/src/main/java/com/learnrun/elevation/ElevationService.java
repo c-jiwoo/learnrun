@@ -2,7 +2,6 @@ package com.learnrun.elevation;
 
 import com.learnrun.shared.error.ApiException;
 import com.learnrun.shared.error.ValidationException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -46,11 +45,7 @@ public class ElevationService {
       throw new ApiException(
           HttpStatus.SERVICE_UNAVAILABLE, UNAVAILABLE, "지금은 고도를 조회할 수 없어요.", Map.of());
     }
-    List<Double> elevations = new ArrayList<>(points.size());
-    for (LatLng point : points) {
-      elevations.add(tiles.elevation(point.latitude(), point.longitude()));
-    }
-    return new ElevationLookupResponse(tiles.dataset(), elevations);
+    return new ElevationLookupResponse(tiles.dataset(), tiles.elevations(points));
   }
 
   private static ValidationException invalid(String path) {

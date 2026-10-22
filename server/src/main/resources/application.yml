@@ -45,3 +45,5 @@ learnrun:
     dataset: ${LEARNRUN_ELEVATION_DATASET:copernicus-glo30}
     tile-dir: ${LEARNRUN_ELEVATION_TILE_DIR:}
     max-cached-tiles: ${LEARNRUN_ELEVATION_MAX_CACHED_TILES:4}
+    # 읽지 못한 타일은 이 시간 동안 다시 읽지 않는다(negative cache).
+    failed-tile-retry: ${LEARNRUN_ELEVATION_FAILED_TILE_RETRY:5m}

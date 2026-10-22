@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 8,
-    "identityHash": "89335fd7b0e9d01b54a5abb2bb9965c6",
+    "identityHash": "d75f4ad92e6806eaa0996e83333017aa",
     "entities": [
       {
         "tableName": "users",
@@ -3858,6 +3858,43 @@
         ]
       },
       {
+        "tableName": "run_upload_holds",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `held_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "heldAt",
+            "columnName": "held_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
         "tableName": "record_cards",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `run_id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `stage_number` INTEGER, `elapsed_ms` INTEGER NOT NULL, `in_range_ratio_percent` INTEGER, `comparison_text` TEXT, `image_path` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `shared_at` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
@@ -3959,7 +3996,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '89335fd7b0e9d01b54a5abb2bb9965c6')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd75f4ad92e6806eaa0996e83333017aa')"
     ]
   }
 }

@@ -31,6 +31,8 @@ import com.learnrun.shared.error.ErrorCodes;
 import com.learnrun.shared.time.ClockConfig;
 import com.learnrun.support.TestTokens;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import lombok.SneakyThrows;
@@ -94,7 +96,9 @@ class ElevationLookupTest {
   }
 
   private static DemTileStore store(Path dir) {
-    return new DemTileStore(new ElevationProperties("copernicus-glo30", dir, 2));
+    return new DemTileStore(
+        new ElevationProperties("copernicus-glo30", dir, 2, Duration.ofMinutes(5)),
+        Clock.systemUTC());
   }
 
   @Test
@@ -143,7 +147,10 @@ class ElevationLookupTest {
   void missingTilesAreUnavailable(@TempDir Path empty) {
     DemTileStore missing = store(empty.resolve("not-there"));
     DemTileStore blank = store(empty);
-    DemTileStore unset = new DemTileStore(new ElevationProperties("copernicus-glo30", null, 2));
+    DemTileStore unset =
+        new DemTileStore(
+            new ElevationProperties("copernicus-glo30", null, 2, Duration.ofMinutes(5)),
+            Clock.systemUTC());
     ElevationLookupRequest request =
         new ElevationLookupRequest(List.of(new LatLng(latitude(0), longitude(0))));
 
@@ -185,7 +192,10 @@ class ElevationLookupTest {
   @DisplayName("타일 캐시가 꽉 차도 다시 읽어 같은 값을 준다")
   void reloadsEvictedTiles(@TempDir Path dir) {
     DemSampleTiles.write(dir.resolve("a.tif"));
-    DemTileStore store = new DemTileStore(new ElevationProperties("copernicus-glo30", dir, 1));
+    DemTileStore store =
+        new DemTileStore(
+            new ElevationProperties("copernicus-glo30", dir, 1, Duration.ofMinutes(5)),
+            Clock.systemUTC());
 
     Double first = store.elevation(latitude(0), longitude(0));
     Double again = store.elevation(latitude(0), longitude(0));

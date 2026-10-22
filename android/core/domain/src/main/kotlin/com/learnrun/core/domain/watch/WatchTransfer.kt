@@ -1,0 +1,115 @@
+package com.learnrun.core.domain.watch
+
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
+import com.learnrun.core.domain.common.flatMap
+import com.learnrun.core.domain.common.validated
+import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunStartSnapshot
+import com.learnrun.core.domain.tracking.RunStartRequest
+import java.time.Instant
+
+/**
+ * WATCH 달리기 준비값 전송 단위(013 data-model 3절, contracts/watch-transfer.md 1·2절).
+ * 새 시작 모델을 만들지 않고 005가 넘긴 [request]·[snapshot]을 그대로 감싼다.
+ *
+ * phone은 보내기 전에, watch는 저장하기 전에 [validate]를 부른다. 실패하면 다른 시작 경로로 바꾸지 않고 거절한다.
+ * watch가 실제로 시작할 때는 [validateForStart]로 시작일까지 확인한다.
+ */
+data class WatchPrepEnvelope(
+    val request: RunStartRequest,
+    val snapshot: RunStartSnapshot,
+    // 전달 진단용. 검증에 쓰지 않는다.
+    val sentAt: Instant,
+    override val protocolVersion: String = WatchProtocol.VERSION,
+) : WatchMessage {
+    fun validate(): DomainResult<WatchPrepEnvelope> =
+        validated {
+            with(WatchProtocol) { protocolVersion(protocolVersion) }
+            val start = request.start
+            check(start.mode == RunMode.WATCH, "request.start.mode", ValidationCodes.NOT_ALLOWED)
+            check(start.kind !in NOT_FOR_WATCH, "request.start.kind", ValidationCodes.NOT_ALLOWED)
+            required(start.runId, "request.start.runId")
+            if (start.runId != null) check(start.runId == snapshot.runId, "snapshot.runId", ValidationCodes.MISMATCH)
+            nested("snapshot", snapshot.validate())
+        }
+
+    /** [validate]에 더해 [startedAt]을 snapshot의 zoneId로 바꾼 날짜가 snapshot 날짜와 같은지 본다. 날짜를 다시 계산하지 않는다. */
+    fun validateForStart(startedAt: Instant): DomainResult<WatchPrepEnvelope> =
+        validate().flatMap {
+            if (snapshot.validateAgainst(startedAt) is DomainResult.Success) {
+                DomainResult.Success(it)
+            } else {
+                validationFailure(ValidationCodes.MISMATCH, "snapshot.localDate")
+            }
+        }
+
+    companion object {
+        // 첫 측정·재측정과 인터벌은 WATCH로 준비하지 않는다(005·007).
+        private val NOT_FOR_WATCH = setOf(RunKind.ASSESSMENT, RunKind.INTERVAL)
+
+        fun of(
+            request: RunStartRequest,
+            snapshot: RunStartSnapshot,
+            sentAt: Instant,
+        ): DomainResult<WatchPrepEnvelope> = WatchPrepEnvelope(request, snapshot, sentAt).validate()
+    }
+}
+
+enum class WatchDeletionState {
+    PENDING,
+    ACKNOWLEDGED,
+}
+
+/**
+ * 워치 데이터 삭제 tombstone(013 data-model 6절). 사용자 데이터와 분리된 기기 저장소에 둬서 계정 데이터를 지워도 남는다.
+ * `runId`, 계정 식별자, 심박·체중은 넣지 않는다. ACK를 받으면 [acknowledge]로 바꾸고, 그 뒤에만 지운다.
+ */
+data class PendingWatchDeletion(
+    val deletionRequestId: Id,
+    val targetNodeId: String,
+    val state: WatchDeletionState,
+    val nextAttemptAt: Instant,
+    val protocolVersion: String = WatchProtocol.VERSION,
+) {
+    fun command(): DeleteAccountData = DeleteAccountData(deletionRequestId, protocolVersion)
+
+    fun validate(): DomainResult<PendingWatchDeletion> =
+        validated {
+            with(WatchProtocol) { protocolVersion(protocolVersion) }
+            check(targetNodeId.isNotBlank(), "targetNodeId", ValidationCodes.REQUIRED)
+        }
+
+    /** 같은 요청의 ACK면 ACKNOWLEDGED로 바꾼다. 이미 ACKNOWLEDGED면 그대로 성공한다. */
+    fun acknowledge(ack: AccountDeletionAck): DomainResult<PendingWatchDeletion> =
+        if (ack.deletionRequestId != deletionRequestId) {
+            validationFailure(ValidationCodes.MISMATCH, "deletionRequestId")
+        } else {
+            DomainResult.Success(copy(state = WatchDeletionState.ACKNOWLEDGED))
+        }
+
+    /** 전송 실패나 워치 오프라인이면 같은 ID로 다시 보낼 시각을 정한다. ACK 뒤에는 바꾸지 않는다. */
+    fun reschedule(at: Instant): DomainResult<PendingWatchDeletion> =
+        if (state == WatchDeletionState.PENDING) {
+            DomainResult.Success(copy(nextAttemptAt = at))
+        } else {
+            validationFailure(ValidationCodes.INVALID_TRANSITION, "state")
+        }
+
+    companion object {
+        fun create(
+            deletionRequestId: Id,
+            targetNodeId: String,
+            now: Instant,
+        ): DomainResult<PendingWatchDeletion> =
+            PendingWatchDeletion(
+                deletionRequestId = deletionRequestId,
+                targetNodeId = targetNodeId,
+                state = WatchDeletionState.PENDING,
+                nextAttemptAt = now,
+            ).validate()
+    }
+}

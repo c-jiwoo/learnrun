@@ -52,7 +52,10 @@ class StageMigrationsTest {
     fun schema5MigratesWithAppBuilderAndAddsReportDetails() = verifyMigration(5)
 
     @Test
-    fun schema6MigratesWithAppBuilderAndAddsRecordCards() = verifyMigration(6)
+    fun schema6MigratesWithAppBuilderAndAddsUploadHolds() = verifyMigration(6)
+
+    @Test
+    fun schema7MigratesWithAppBuilderAndAddsRecordCards() = verifyMigration(7)
 
     private fun verifyMigration(oldVersion: Int) =
         runTest {
@@ -76,6 +79,8 @@ class StageMigrationsTest {
                     buildList {
                         addAll(listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor"))
                         if (oldVersion < 6) add("run_report_details")
+                        // 기존 짧은 기록을 소급해 보류하지 않는다.
+                        if (oldVersion < 7) add("run_upload_holds")
                         add("record_cards")
                     }
                 emptyTables.forEach { table ->
@@ -271,12 +276,11 @@ class StageMigrationsTest {
         }
         if (version >= 6) {
             db.execSQL(
-                """
-                INSERT INTO run_report_details (run_id, judgement_skipped_reason, in_range_ms, judged_ms, fast_out_ms,
-                    slow_out_ms, duration_goal_achieved, finalized_at, recommendation_closed_at)
-                VALUES ('old-run', NULL, 1056000, 1200000, 60000, 84000, 1, 1792369205000, NULL)
-                """.trimIndent(),
+                "INSERT INTO run_report_details (run_id, judgement_skipped_reason, finalized_at) VALUES ('old-run', 'TOO_SHORT', 1792369300000)",
             )
+        }
+        if (version >= 7) {
+            db.execSQL("INSERT INTO run_upload_holds (run_id, held_at) VALUES ('old-run', 1792369200000)")
         }
     }
 
@@ -291,6 +295,7 @@ class StageMigrationsTest {
                 if (version >= 3) addAll(listOf("prerun_drafts", "weather_cache"))
                 if (version >= 4) add("run_sessions")
                 if (version >= 6) add("run_report_details")
+                if (version >= 7) add("run_upload_holds")
             }
         return tables.associateWith { table ->
             db.query("SELECT * FROM $table").use { cursor ->

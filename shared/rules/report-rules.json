@@ -1,0 +1,27 @@
+{
+  "version": "report-1.0.0",
+  "passRatio": 0.70,
+  "recordChallengeRequiresTargetTime": true,
+  "largeVariationCv": 0.08,
+  "variationBands": {
+    "evenBelowCv": 0.04,
+    "unevenFromCv": 0.08
+  },
+  "challengeRecommendRatio": 0.95,
+  "suppressRpeMin": 4,
+  "suppressCheckInFatigueMin": 4,
+  "minDistanceMeters": 500,
+  "minMovingMs": 180000,
+  "paceSmoothingMs": 10000,
+  "chartMaxPoints": 600,
+  "defaultWeightKg": 65,
+  "outOfRangeFixRatio": 0.10,
+  "demTimeoutMs": 1500,
+  "demSampleSpacingMeters": 10,
+  "demMaxPoints": 4000,
+  "metVersion": "met-1.0.0",
+  "cardSizePx": {
+    "width": 1080,
+    "height": 1350
+  }
+}

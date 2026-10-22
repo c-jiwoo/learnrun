@@ -1,126 +1,275 @@
 # 디자인 기준
 
-- 상태: 초안(2026-10-20)
-- 테마: 화이트 글래스
+- 상태: 디오라마 확정(2026-10-21)
 - 대상: Android, Kotlin + Jetpack Compose
+- 원본: [Figma · 하이파이 · 디오라마](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=175-1341)
+- [프로토타입 캔버스](https://claude.ai/artifact/REXzLSti2YLTajVoWKGDgT)는 비공개일 수 있다.
 
-## 적용 범위
+공중에 뜬 3D 섬, 두꺼운 아랫단(lip)이 있는 흰 toy 카드, 3D 키캡 버튼과 Jua 제목을 쓴다. 화면 구성은 spec과 시안을 함께 따르되 다르면 spec을 우선한다. 화면 노드와 확인할 차이는 [화면 대응표](docs/design/screens.md)에 적는다.
 
-- 디자인은 아직 확정 전이다. 이 문서는 시각 토큰만 정한다.
-- 화면 구성과 컴포넌트 구조는 정하지 않는다. 화면 구성은 spec을 따른다.
-- 여기 없는 값이 필요하면 임의로 만들지 말고 이 문서에 먼저 추가한 뒤 쓴다.
-- 색·타이포그래피·간격·반경 토큰은 코드의 테마 객체 한 곳에 모아 둔다.
-- 화면 코드에 hex 색이나 크기 숫자를 직접 쓰지 않고 테마 토큰을 쓴다.
+## 공용 UI 우선
+
+- feature 화면은 Material 컴포넌트(`Button`, `Card`, `Switch` 등)나 `Modifier`로 공용 UI 모양을 직접 만들지 않고 `core/designsystem`의 `LearnRun*` 컴포넌트를 쓴다.
+- 없으면 designsystem에 먼저 추가하고 상태별 `@Preview`를 붙인 뒤 쓴다.
+- 화면 전용 장식(섬·지도 등)만 feature에 둔다. 두 화면 이상에서 쓰면 designsystem으로 올린다.
+- 아래의 만들 것은 제안 Composable 이름이다.
+
+| 이름(제안 Composable 이름) | 시안의 요소 | 상태 |
+| --- | --- | --- |
+| `LearnRunPrimaryButton` / `LearnRunSecondaryButton` / `LearnRunTextButton` | 주요·보조·텍스트 버튼 | 있음. 디오라마 키캡 스타일로 바꿔야 함 |
+| `LearnRunConfirmDialog` / `LearnRunAlertDialog` | 확인·안내 다이얼로그 | 있음 |
+| `SyncStatusBanner` | 동기화·오프라인 배너 | 있음 |
+| `LearnRunCard` | toy 카드 | 있음. 퍼지는 그림자는 아직 없음 |
+| `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 만들 것 |
+| `LearnRunControlButton` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료 | 만들 것 |
+| `LearnRunSegmented` | 세그먼트·키 선택 | 만들 것 |
+| `LearnRunToggle` | 켜짐·꺼짐 토글 | 만들 것 |
+| `LearnRunTag` | 상태 태그 | 만들 것 |
+| `LearnRunSheet` | 하단 시트 | 만들 것 |
+| `LearnRunTopBar` | 뒤로·제목 | 만들 것 |
+| `LearnRunNavIsland` | 하단 메뉴 아일랜드: 홈·기록·설정 | 만들 것 |
+| `StageNode` | 단계 노드: 완료·깃발·현재·기록 도전·잠김 | 만들 것 |
+| `ZoneEmblem` | 지형 엠블럼 | 만들 것 |
+| `PaceGauge` | 느림·범위·빠름 게이지 | 만들 것 |
+| `RunMap` | 경로 지도·GPS 상태색을 쓰는 내 위치 마커 | 만들 것 |
+| `Island` | 단계별 섬. 단계 번호를 시드로 사용 | 만들 것 |
+
+## 커스텀 테마(LearnRunTheme)
+
+- 앱을 `LearnRunTheme { }`로 감싼다. 화면에서는 `LearnRunTheme` 토큰을 직접 읽는다.
+- 색·글자·간격·반경·크기·그림자는 테마 한 곳에 모은다. 화면 코드에 hex 색이나 크기 숫자를 직접 쓰지 않는다.
+- 없는 값은 문서 → 코드(`LearnRun*.kt`) 순서로 추가한다. `LearnRunTokensTest` 대비 테스트를 통과해야 한다.
 - 크기·간격·반경은 dp, 글자 크기는 sp로 쓴다.
+- `MaterialTheme`에도 같은 색과 글꼴을 연결해 두었다. 공용 컴포넌트 내부에서 Material을 쓸 때도 같은 테마를 따른다.
+- Android Studio에서 `LearnRunThemeCatalog.kt`의 색·지형·글자 프리뷰를 확인한다.
+- 다크 모드는 디자인 전이다. 어두운 모드에서는 Material 색만 임시 팔레트로 바뀌고 커스텀 토큰은 디오라마 값을 유지한다.
+
+```kotlin
+LearnRunTheme {
+    val textColor = LearnRunTheme.colors.textPrimary
+    val numberStyle = LearnRunTheme.typography.numberHero
+    val horizontal = LearnRunTheme.spacing.screenHorizontal
+    val cardShape = LearnRunTheme.shapes.card
+    val keycap = LearnRunTheme.elevation.key
+    val iconSize = LearnRunTheme.sizes.icon
+    val zone = LearnRunTheme.zones.forStage(stage)
+    // 공용 UI에 필요한 토큰과 화면 상태를 전달한다.
+}
+```
+
+`WhiteGlassTheme` / `LearnRunSpacing` / `LearnRunShapes`는 기존 홈 화면 호환용으로 남겨 두고 나중에 전환한다. 새 화면에서는 쓰지 않는다.
 
 ## 색
 
-| 이름 | 값 | 쓰임 |
-| --- | --- | --- |
-| bg.gradient | #FFFFFF → #F4F6FF(45%) → #FBF4FF, 170° 선형 | 화면 배경 |
-| bg.blob | #B9C6FF, #E3C8FF, #BDEBFF, 큰 블러 | 선택 장식. 생략 가능 |
-| surface.glass | 흰색 58% 불투명, 배경 블러 24dp | 카드·칩·아이콘 버튼 |
-| text.primary | #141A2E | 기본 글자 |
-| text.secondary | #56607A | 보조 글자 |
-| primary.gradient | #3D5AFE → #7C4DFF, 135° | 주요 버튼·선택 상태·진행 표시. 위 글자는 흰색 |
-| primary.text | #2E46D8 | 밝은 바탕 위 강조 글자·링크 |
-| success | #1DB97A | GPS 잡힘 등 상태 점 |
-| caution.text | #B8461A | 통증 안내·고칠 점·종료 길게 누르기 글자 |
-| caution.bg | rgba(224,86,30,0.08~0.12) | 통증 안내·고칠 점·종료 길게 누르기 배경 |
-| caution.accent | #E0561E | 통증 안내·고칠 점·종료 길게 누르기 강조 |
-| ai.text | #5B2FD6 | AI 한 줄 피드백 아이콘 |
-| fail.gradient | #4A5370 → #2E3550 | 미달 결과 카드 |
+`LearnRunTheme.colors` 아래 이름이다. 6자리 hex는 코드의 불투명 색 `0xFFRRGGBB`와 같다.
 
-### 글래스 표면
+### 바탕·표면
 
-- `surface.glass`의 테두리는 흰색 85%, 두께 1dp로 한다.
-- 그림자 색은 rgba(70,80,140,0.12)로 한다.
-- 그림자는 y축 이동 10dp, 블러 36dp로 한다.
-- 배경 블러를 쓸 수 없는 OS 버전에서는 흰색 85% 단색으로 대체한다.
+| 토큰 | 값 |
+| --- | --- |
+| `screen` | #F7F8FF |
+| `surface` | #FFFFFF |
+| `surfaceSunken` | #EEF1F8 |
+| `surfaceTint` | #F1F4FF |
+| `field` | #F4F6FB |
+| `cardLip` | #DCE2F1 |
+| `keyLip` | #D5DCEF |
+| `inverseSurface` | #141A2E |
 
-### 페이스 게이지 전용 색
+### 글자
 
-| 이름 | 값 | 쓰임 |
-| --- | --- | --- |
-| slow | #E8892B, 글자 #9A5A12 | 느림 |
-| ok | primary.gradient | 적정 |
-| fast | #E0457A, 글자 #A8274F | 빠름 |
+| 토큰 | 값 |
+| --- | --- |
+| `textPrimary` | #141A2E |
+| `textStrong` | #3E4660 |
+| `textSecondary` | #56607A |
+| `textDisabled` | #8A92A6 |
+| `onAccent` | #FFFFFF |
 
-- 느림·빠름은 색만 쓰지 않고 라벨로도 구분한다.
+### 강조
+
+| 토큰 | 값 |
+| --- | --- |
+| `primary.start` → `primary.end` | #5C76FF → #7C4DFF |
+| `primaryLip` | #2F33B8 |
+| `primaryText` | #2E46D8 |
+| `accentText` | #5B2FD6 |
+
+### 위험·주의
+
+| 토큰 | 값 |
+| --- | --- |
+| `danger.start` → `danger.end` | #FF7A68 → #E5483A |
+| `dangerLip` | #A8281D |
+| `cautionText` | #B8461A |
+
+### 상태
+
+| 토큰 | 값 |
+| --- | --- |
+| `success` | #1DB97A |
+| `successText` | #17714A |
+| `warning` | #E0A21E |
+| `warningText` | #8A4E0E |
+| `warningBackground` | #FFF4E0 |
+
+### 페이스
+
+| 토큰 | 값 |
+| --- | --- |
+| `paceSlow.line` | #E8892B |
+| `paceSlow.text` | #9A5A12 |
+| `paceSlow.background` | #FBE6D2 |
+| `paceInRange.line` | #3D5AFE |
+| `paceInRange.text` | #2E46D8 |
+| `paceInRange.background` | #D9E0FF |
+| `paceFast.line` | #E0457A |
+| `paceFast.text` | #A8274F |
+| `paceFast.background` | #FBDCE7 |
+
+### 인터벌
+
+| 토큰 | 값 |
+| --- | --- |
+| `intervalFast` | #7C4DFF |
+| `intervalEasy` | #6F8CFF |
+| `intervalWarmup` | #9AA6C4 |
+
+### GPS 마커
+
+| 토큰 | 값 |
+| --- | --- |
+| `gpsGood` | #3D5AFE |
+| `gpsWeak` | #E0A21E |
+| `gpsLost` | #8A92A6 |
+
+`primary.brush()`와 `danger.brush()`는 왼쪽 위에서 오른쪽 아래로 잇는다. 그라데이션을 못 쓰는 곳은 두 끝색의 RGB 평균인 `mid`를 쓴다. 밝은 바탕의 강조 글자는 `primaryText`·`accentText`를 쓴다.
+
+`paceSlow`는 느림, `paceInRange`는 범위 안, `paceFast`는 빠름이다. 선·글자·배경을 구분하고 색과 라벨을 함께 쓴다. GPS 마커는 잡힘(`gpsGood`) 파랑, 약함(`gpsWeak`) 주황, 끊김(`gpsLost`) 회색이다. GPS 마커의 회색은 끊김에만 쓴다.
 
 ### 글자 대비
 
-- 본문 글자는 배경과 대비 4.5:1 이상을 확보한다.
-- 흰 글자는 `primary.gradient`·`fail.gradient` 위에만 올린다.
+- 본문은 실제 배경과 대비 4.5:1 이상을 확보한다. 밝은 장식색을 본문 글자색으로 쓰지 않는다.
+- `textDisabled`는 비활성 상태에만 쓴다. 상태 설명은 읽을 수 있는 글자색으로 따로 제공한다.
+- 페이스 글자는 각 상태의 `text`와 `background`를 짝지어 쓴다.
+- `onAccent`가 그라데이션 전체에서 읽힌다고 가정하지 않는다. 현재 테스트는 `primary.end`·`primaryLip`·`dangerLip` 위 흰 글자의 대비를 확인한다. 실제 글자가 놓이는 배경도 확인한다.
+
+## 지형 10종
+
+`LearnRunTheme.zones.all` 순서다. `forStage(n)`은 지형마다 3단계씩 배정하고 범위를 벗어나면 첫 지형 또는 마지막 지형으로 제한한다. `skyBrush()`는 `skyTop` → `skyMiddle` → `skyHorizon`의 세로 그라데이션이다.
+
+| name | skyTop / skyMiddle / skyHorizon | ground | accent | islandTop / islandLip / islandSoil / islandRock | onSky |
+| --- | --- | --- | --- | --- | --- |
+| 도시 | #A9CDF2 / #D3E3F3 / #E8ECF2 | #E4E8EE | #5C76FF | #CFE6C1 / #93C27F / #DDB892 / #AE9E91 | #141A2E |
+| 강변 | #9CCFF5 / #CDE8F5 / #E1F1DA | #D3EDC6 | #2FA4D9 | #BFE3AE / #8CC377 / #D9B48F / #A8988C | #141A2E |
+| 숲 | #94CBEB / #C9E6DA / #DDEFD3 | #C6E4B8 | #2F9E5B | #A9D899 / #74B262 / #C9A07A / #97887D | #141A2E |
+| 바다 | #6FC0F0 / #A9DDF7 / #E6F2F2 | #8CCBEE | #1E9BD7 | #8CCBEE / #62B1E2 / #EED7A8 / #B3A18D | #141A2E |
+| 사막 | #8FC4F0 / #F7DDAE / #F6E3B9 | #F6E3B9 | #E09A2B | #F6E3B9 / #EACB91 / #E4BA84 / #CB9165 | #141A2E |
+| 협곡 | #B9A6E8 / #F4C2A6 / #F1D4BA | #F1D4BA | #D0643C | #F1D4BA / #E3AA86 / #D98860 / #B66141 | #141A2E |
+| 설원 | #B7D2EE / #DCE8F5 / #F1F6FC | #F1F6FC | #6FA3D8 | #F1F6FC / #DCE8F5 / #C4D6EB / #9BA9BF | #141A2E |
+| 설산 | #7FB2F5 / #B5D3FA / #DCE9FA | #E4ECF7 | #5A7FD6 | #E4ECF7 / #CCDAEE / #B5C8E2 / #8E9CB6 | #141A2E |
+| 하늘 | #4F9DF2 / #8CC2F7 / #C4E0FB | #DDEEFF | #3D8BF2 | #FFFFFF / #E8F1FC / #EDF4FD / #D2E1F5 | #141A2E |
+| 우주 | #070A22 / #121641 / #161A4A | #22266A | #7C4DFF | #3A3F8F / #8A63FF / #2D3176 / #1E2155 | #FFFFFF |
 
 ## 타이포그래피
 
-| 대상 | 글꼴 | 굵기 | 추가 규칙 |
-| --- | --- | --- | --- |
-| 본문·라벨 | Noto Sans KR | 400/500/700 | 아래 크기 표를 따른다 |
-| 시간·거리·XP 등 숫자 | Manrope | 800 | 자간 -0.04em, 줄 높이 1.0 |
-| 페이스 디지털 숫자 | Audiowide | 400 | 페이스 게이지에만 쓴다 |
+`LearnRunTheme.typography` 아래 이름이다. 줄 높이는 코드의 배수를 그대로 적었다.
 
-### 글자 크기
+| 토큰 | 글꼴 | 굵기 | 크기(sp) | 줄 높이(sp) | 자간(em) |
+| --- | --- | --- | --- | --- | --- |
+| `display` | Jua | Regular(400) | 32 | 38 | -0.01 |
+| `headline` | Jua | Regular(400) | 23 | 27 | -0.01 |
+| `title` | Noto Sans KR | Bold(700) | 16 | 16 × 1.35 | 기본값 |
+| `body` | Noto Sans KR | Normal(400) | 15 | 15 × 1.45 | 기본값 |
+| `bodySmall` | Noto Sans KR | Normal(400) | 13 | 13 × 1.45 | 기본값 |
+| `label` | Noto Sans KR | Bold(700) | 14 | 14 × 1.3 | 기본값 |
+| `caption` | Noto Sans KR | Normal(400) | 12 | 12 × 1.45 | 기본값 |
+| `micro` | Noto Sans KR | Bold(700) | 11 | 11 × 1.3 | 기본값 |
+| `numberHero` | Manrope | ExtraBold(800) | 64 | 64 | -0.05 |
+| `numberLarge` | Manrope | ExtraBold(800) | 40 | 40 | -0.05 |
+| `numberMedium` | Manrope | ExtraBold(800) | 20 | 20 | -0.04 |
+| `numberSmall` | Manrope | ExtraBold(800) | 14 | 14 | -0.04 |
 
-| 대상 | 크기(sp) | 굵기 |
-| --- | --- | --- |
-| 타이머 대형 숫자 | 64~112 | 800 |
-| 목표 숫자 | 56 | 800 |
-| 화면 제목 | 24 | Bold |
-| 카드 제목 | 18 | Bold |
-| 버튼 | 17 | Bold |
-| 본문 | 14~15 | 본문 글꼴 규칙을 따른다 |
-| 라벨 | 13 | Bold |
-| 캡션 | 12 | 본문 글꼴 규칙을 따른다 |
-| 최소 크기 | 11 | 대상 글꼴 규칙을 따른다 |
-
-- 글자 크기는 11sp 미만으로 줄이지 않는다.
+- `number*`는 모두 Manrope 800과 `fontFeatureSettings = "tnum"`을 쓴다. 시간·거리·페이스가 바뀔 때 숫자 폭을 고정한다.
+- 글자는 11sp 미만으로 줄이지 않는다.
+- 글꼴은 `android/core/designsystem/src/main/res/font/`의 `jua_regular.ttf`, `noto_sans_kr_variable.ttf`, `manrope_variable.ttf`다.
+- 라이선스는 `android/core/designsystem/src/main/assets/font_licenses/`, 출처는 같은 디렉터리의 `sources.json`에 둔다.
 
 ## 간격
 
-- 4dp 단위 기반 스케일로 4·6·8·10·12·14·16·20·24dp를 쓴다.
-- 용도별 간격은 아래 범위를 따른다.
+`LearnRunTheme.spacing`을 쓴다. 기본 스케일과 용도별 값을 구분한다. 상단 여백은 시스템 인셋을 기준으로 한다.
 
-| 대상 | 간격(dp) |
+| 토큰 | 값(dp) |
 | --- | --- |
-| 화면 좌우 여백 | 20 |
-| 섹션 사이 | 12~14 |
-| 카드 안쪽 | 16~22 |
-| 요소 사이 | 8~12 |
-
-- 상단 여백은 시스템 인셋을 기준으로 한다.
+| `xxs` | 4 |
+| `xs` | 6 |
+| `sm` | 8 |
+| `md` | 12 |
+| `lg` | 16 |
+| `xl` | 20 |
+| `xxl` | 24 |
+| `screenHorizontal` | 16 |
+| `section` | 14 |
+| `cardPadding` | 18 |
 
 ## 반경
 
-| 대상 | 반경 |
+`LearnRunTheme.shapes`를 쓴다.
+
+| 토큰 | 값 |
 | --- | --- |
-| 큰 카드 | 28dp |
-| 작은 카드 | 22dp |
-| 선택 옵션 | 16~20dp |
-| 칩·주요 버튼 | 완전 둥글게(pill) |
-| 아이콘 버튼 | 원형 |
+| `card` | RoundedCornerShape(26.dp) |
+| `sheet` | RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), 아래 모서리는 0dp |
+| `key` | RoundedCornerShape(18.dp) |
+| `segment` | RoundedCornerShape(20.dp) |
+| `segmentOption` | RoundedCornerShape(15.dp) |
+| `inset` | RoundedCornerShape(18.dp) |
+| `pill` | RoundedCornerShape(percent = 50) |
+| `circle` | CircleShape |
 
 ## 크기
 
-| 대상 | 크기(dp) |
+`LearnRunTheme.sizes`를 쓴다.
+
+| 토큰 | 값(dp) |
 | --- | --- |
-| 터치 영역 | 최소 48 |
-| 주요 버튼 높이 | 58 |
-| 선택 옵션 | 최소 48 |
+| `touchTarget` | 48 |
+| `primaryButtonHeight` | 58 |
+| `secondaryButtonHeight` | 52 |
+| `roundButton` | 44 |
+| `controlButton` | 52 |
+| `playButton` | 72 |
+| `icon` | 20 |
+| `controlIcon` | 22 |
+| `routeMapHeight` | 200 |
+| `routeLine` | 4 |
+| `routeMarker` | 12 |
+
+`roundButton`의 보이는 크기는 44dp지만 터치 영역은 `touchTarget` 이상으로 확보한다.
+
+경로 지도(`RouteCanvas`·카카오맵)는 블록 높이 `routeMapHeight`, 경로 선 두께 `routeLine`, 출발·도착 점 지름 `routeMarker`를 쓴다. 색은 새로 만들지 않고 경로 선 `gpsGood`, 끊긴 구간 `gpsLost`(점선), 출발 `success`, 도착 `primaryLip`, 바탕 `surfaceSunken`을 쓴다.
+
+## 그림자·키캡
+
+`LearnRunTheme.elevation`의 `Keycap` 값이다. 그림자 색은 알파를 포함한 코드 표기 `0xAARRGGBB`다.
+
+| 토큰 | lip(dp) | pressedLip(dp) | shadowColor | shadowBlur(dp) | shadowOffsetY(dp) |
+| --- | --- | --- | --- | --- | --- |
+| `card` | 5 | 5 | 0x21243060 | 34 | 18 |
+| `key` | 4 | 1 | 0x1A243060 | 22 | 10 |
+| `primary` | 5 | 2 | 0x523D5AFE | 26 | 16 |
+
+면 아래에 같은 모양의 lip 색을 깔고 그 아래에 퍼지는 그림자를 둔다. 카드에는 `colors.cardLip`, 보조 키에는 `colors.keyLip`, 주요·위험 키에는 `colors.primaryLip`·`colors.dangerLip`을 쓴다. 누르면 lip을 `pressedLip`으로 줄이고 면을 그 차이만큼 내린다. 카드의 lip은 누르기 전후가 같다.
 
 ## 아이콘
 
-- lucide만 쓴다.
-- 선 두께는 2, 기본 크기는 20dp로 한다.
-- 이모지는 쓰지 않는다.
+- lucide만 쓰고 이모지는 쓰지 않는다.
+- 선 두께는 2를 기준으로 한다. 기본 크기는 `sizes.icon`(20dp), 달리기 조작 아이콘은 `sizes.controlIcon`(22dp)이다.
+- 선 두께처럼 아직 코드 토큰이 없는 값은 공용 컴포넌트를 만들 때 토큰으로 추가한다. 화면에 숫자를 직접 넣지 않는다.
 
 ## 모션
 
 - 화면 진입은 0.35초 동안 아래에서 위로 올라오며 페이드한다.
-- 누름 상태에서는 0.97배로 축소한다.
-- 과한 애니메이션은 쓰지 않는다.
-
-## 참고
-
-- [프로토타입](https://claude.ai/artifact/YECmZ7kE9dKtAMwVUmVt1i)은 비공개일 수 있다.
+- 키캡은 lip 변화와 면 이동으로 눌림을 표현한다. 축소 효과를 함께 쓰면 기존 기준인 0.97배를 적용한다.
+- 모션 값은 현재 `LearnRunDimens`에 없다. 구현할 때 공용 토큰으로 추가하고 화면별로 하드코딩하지 않는다.
+- 과한 애니메이션은 쓰지 않는다. 달리는 중 숫자와 상태를 읽는 데 방해가 되지 않게 한다.

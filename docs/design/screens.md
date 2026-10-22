@@ -1,0 +1,145 @@
+# 화면과 Figma 노드 대응표
+
+디오라마 시안의 화면별 진입점이다. 구현 전에 해당 노드를 Figma MCP의 `get_design_context`와 `get_screenshot`으로 연다.
+
+- 파일: `ElCV7Hu86s9x1dpVbhCpQv`, 페이지: [하이파이 · 디오라마(175:1341)](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=175-1341).
+- 노드 URL은 `https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=ID`다. `ID`는 노드 ID의 콜론을 하이픈으로 바꾼 값이다. 예: `190:2` → `190-2`.
+- Figma 레이어는 평면 레이어다. 수치·모양을 참고하고 컴포넌트는 [DESIGN.md의 공용 UI 카탈로그](../../DESIGN.md#공용-ui-우선)를 따른다.
+- 시안이 바뀌면 이 표도 고친다. 화면 구성은 spec과 함께 확인하고 다르면 spec을 우선한다.
+- 관련 스펙의 숫자는 spec 번호다. 여러 기능이 얽힌 화면은 번호를 함께 적었다.
+
+## 홈
+
+004 · 단계 여정, 012 · 알림
+
+| 화면 | Figma 노드 | 관련 스펙 |
+| --- | --- | --- |
+| 홈 · 첫 화면 | [190:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=190-2) | 004 |
+| 홈 · 전체 여정 1~30 | [191:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=191-2) | 004 |
+| 가입 직후 · 도시 1단계 | [192:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=192-2) | 003·004 |
+| 이번 주 목표 달성 | [194:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=194-2) | 012 |
+| 새 지형 · 숲 7단계 | [195:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=195-2) | 004 |
+| 설산 23단계 | [196:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=196-2) | 004 |
+| 30단계 · 우주 | [197:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=197-2) | 004 |
+| 단계 시트 · 현재 5단계 | [198:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=198-2) | 004 |
+| 단계 시트 · 기록 도전 6단계 | [199:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=199-2) | 004 |
+| 단계 시트 · 지난 단계 | [200:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=200-2) | 004 |
+| 잠긴 지형 안내 | [201:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=201-2) | 004 |
+| 오프라인 배너 | [202:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=202-2) | 001 (동기화) |
+
+## 첫 실행
+
+001 · 가입·동의, 002 · 온보딩, 003 · 첫 측정
+
+| 화면 | Figma 노드 | 관련 스펙 |
+| --- | --- | --- |
+| 로그인 | [203:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=203-2) | 001 |
+| 닉네임 | [204:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=204-2) | 001 |
+| 동의 | [205:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=205-2) | 001 |
+| 러닝 경험 | [206:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=206-2) | 002 |
+| 맞춤 질문 | [207:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=207-2) | 002 |
+| 목표 | [208:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=208-2) | 002 |
+| 주간 빈도 | [209:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=209-2) | 002 |
+| 달리기 알림 | [210:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=210-2) | 002·012 |
+| 권한 설명 | [211:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=211-2) | 001 |
+| 배터리 안내 | [212:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=212-2) | 001 |
+| 첫 측정 준비 | [213:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=213-2) | 003 |
+| 측정 결과 | [214:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=214-2) | 003 |
+| 시작 단계 추천 | [215:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=215-2) | 003 |
+| 조금 쉽게 시작 | [216:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=216-2) | 003 |
+| 측정 무효 | [217:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=217-2) | 003 |
+
+## 달리기
+
+005 · 체크인·GPS·날씨, 006 · 기록·코칭·메트로놈, 007 · 인터벌, 008 · 피로
+
+| 화면 | Figma 노드 | 관련 스펙 |
+| --- | --- | --- |
+| 시작 · 기록 도전 · GPS 찾는 중 | [218:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=218-2) | 005 |
+| 시작 · 인터벌 · GPS 잡힘 | [219:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=219-2) | 005·007 |
+| 카운트다운 | [220:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=220-2) | 005 |
+| 범위 안 · 코칭 음소거 켬 | [221:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=221-2) | 006 |
+| 범위 밖 · 메트로놈 꺼짐 | [222:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=222-2) | 006 |
+| 인터벌 빠른 구간 | [223:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=223-2) | 007 |
+| 케이던스 떨어짐 | [224:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=224-2) | 006·008 |
+| 일시정지 | [225:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=225-2) | 006 |
+| 자동 일시정지 | [226:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=226-2) | 006 |
+| 지도 펼침 | [227:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=227-2) | 006 |
+| 목표 도달 | [228:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=228-2) | 006 |
+| 종료 확인 | [229:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=229-2) | 006 |
+| GPS 약함 | [230:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=230-2) | 006 |
+| GPS 끊김 | [231:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=231-2) | 006 |
+
+## 결과
+
+009 · 결과·리포트, 010 · AI 피드백
+
+| 화면 | Figma 노드 | 관련 스펙 |
+| --- | --- | --- |
+| 통과·승급 | [233:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=233-2) | 009·010 |
+| 기록 유지 통과 | [234:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=234-2) | 009·010 |
+| 미통과·목표 미달 | [235:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=235-2) | 009·010 |
+| 판정 중 | [236:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=236-2) | 009·010 |
+| 인터벌 | [237:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=237-2) | 007·009 |
+| 지표 그래프 | [238:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=238-2) | 009·010 |
+| 인증하기 | [239:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=239-2) | 009·010 |
+| 새 지형 첫 도착 | [240:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=240-2) | 004·009 |
+
+## 기록
+
+011 · 기록
+
+| 화면 | Figma 노드 | 관련 스펙 |
+| --- | --- | --- |
+| 기록 메인 | [241:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=241-2) | 011 |
+| 목록 | [242:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=242-2) | 011 |
+| 상세 | [243:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=243-2) | 011 |
+| 성장세 | [244:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=244-2) | 003·011 |
+| 앨범 | [245:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=245-2) | 011 |
+| 빈 상태 | [246:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=246-2) | 011 |
+| 칼로리·체중 | [247:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=247-2) | 011 |
+
+## 설정
+
+001 · 계정·동의, 002 · 목표, 012 · 알림, 013 · 워치
+
+| 화면 | Figma 노드 | 관련 스펙 |
+| --- | --- | --- |
+| 설정 메인 | [176:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=176-2) | 001·002·012·013 |
+| 프로필·체중 | [177:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=177-2) | 001·011 (체중 연계) |
+| 로그아웃 | [178:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=178-2) | 001 |
+| 계정 삭제 1/2 | [179:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=179-2) | 001 |
+| 계정 삭제 2/2 | [180:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=180-2) | 001 |
+| 목표·주간 빈도 | [181:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=181-2) | 002 |
+| 알림 · 기본(꺼짐) | [182:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=182-2) | 012 |
+| 알림 · 켬 | [183:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=183-2) | 012 |
+| 알림 · 요일 없음 | [184:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=184-2) | 012 |
+| 알림 · 권한 거부 | [185:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=185-2) | 012 |
+| 권한 상태 | [186:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=186-2) | 001 |
+| 워치·헬스 커넥트 | [187:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=187-2) | 013 |
+| 개인정보·동의 | [188:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=188-2) | 001·010 |
+
+## 부품
+
+지도와 설정 소품이다. 관련 스펙은 사용하는 화면을 기준으로 적었다.
+
+| 화면 | Figma 노드 | 관련 스펙 |
+| --- | --- | --- |
+| 달리기 지도 · 달리는 중 | [248:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=248-2) | 006 |
+| 달리기 지도 · GPS 찾는 중 | [249:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=249-2) | 005·006 |
+| 달리기 지도 · 내 위치 핀 | [250:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=250-2) | 005·006 |
+| 설정 소품 · 알림 켬 | [251:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=251-2) | 012 |
+| 설정 소품 · 알림 꺼짐 | [252:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=252-2) | 012 |
+| 설정 소품 · 목표 스톱워치 | [253:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=253-2) | 002 |
+| 설정 소품 · 워치 꺼짐 | [254:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=254-2) | 013 |
+| 설정 소품 · 동의 방패 | [255:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=255-2) | 001·010 |
+| 설정 소품 · 권한 | [256:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=256-2) | 001 |
+| 설정 소품 · 계정 삭제 | [257:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=257-2) | 001 |
+
+## 시안과 스펙이 다른 점(확인 필요)
+
+- 1단계 목표 시간이 홈에서는 12분, 시작 단계 추천에서는 16분이다. 구현 전에 spec의 목표 시간을 확인하고 두 화면을 맞춘다.
+- 시안에는 메트로놈이 기본으로 켜진 표현이 있다. 006 FR-026·028은 케이던스가 떨어질 때 자동으로 켜지도록 정한다. 기본 상태와 자동 켜짐 조건은 spec을 따른다.
+- 일부 데모 숫자가 화면마다 다르다. 데모용 수치를 실제 목표·기록의 기본값으로 옮기지 않는다.
+- 005 시작 화면(218:2·219:2)은 날씨·GPS 상태를 맨 위 지도에 칩으로 두고 시작 버튼을 맨 아래에 둔다. 005 FR-002는 체크인 → 달리기 방식 → 날씨 → GPS 대기 → 시작을 한 화면 흐름으로 묶는다고 정한다. 흐름(앞 단계를 GPS 대기 중에도 답할 수 있음)은 같고 배치만 달라서 뼈대는 시안 배치를 따른다. 날씨 섹션(US4)과 GPS 표시(US3)를 만들 때 다시 확인한다.
+- 005 측정 모드 시작 화면은 맨 위에 003 첫 측정 안내 카드(213:2)를 두고 오늘의 달리기·몸 상태 카드를 뺀다(005 FR-002·FR-005).

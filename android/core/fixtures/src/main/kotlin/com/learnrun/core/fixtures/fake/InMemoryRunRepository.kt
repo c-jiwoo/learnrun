@@ -43,9 +43,14 @@ class InMemoryRunRepository(
     private val store = MutableStateFlow<Map<RunId, RunRecord>>(emptyMap())
     private val events = MutableSharedFlow<RunCompleted>(extraBufferCapacity = 64)
 
+    // 009 짧은 기록 전송 보류(run_upload_holds) 대신. finish(holdUpload = true)로 확정한 run id다.
+    private val held = MutableStateFlow<Set<RunId>>(emptySet())
+
     override val completedEvents: SharedFlow<RunCompleted> = events.asSharedFlow()
 
     fun records(): List<RunRecord> = store.value.values.sortedByDescending { it.startedAt }
+
+    fun heldRunIds(): Set<RunId> = held.value
 
     override fun observe(id: RunId): Flow<RunRecord?> = store.map { it[id] }.distinctUntilChanged()
 
@@ -98,11 +103,13 @@ class InMemoryRunRepository(
         id: RunId,
         result: TrackingResult,
         origin: CompletionOrigin,
+        holdUpload: Boolean,
     ): DomainResult<Unit> {
         if (result.validate() is DomainResult.Failure) return validationFailure(ValidationCodes.REQUIRED, "tracking.endedAt")
         val run = find(id) ?: return notFound()
         if (!run.inProgress) return validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
         val saved = save(run.copy(tracking = result.tracking, syncState = SyncState.PENDING))
+        if (saved is DomainResult.Success && holdUpload) held.update { it + id }
         // 저장이 끝난 뒤에만 완료 이벤트를 낸다.
         if (saved is DomainResult.Success) events.emit(RunCompleted(id, origin))
         return saved

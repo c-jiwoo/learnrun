@@ -4,11 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.rememberNavController
-import com.learnrun.app.R
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -51,7 +49,7 @@ class ReassessEntryNavigationTest {
         composeRule.waitForIdle()
 
         assertEquals(LearnRunRoutes.REASSESSMENT_START, currentRoute())
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.reassessment_start_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag("run_start_assessment_reassessment").assertIsDisplayed()
     }
 
     @Test
