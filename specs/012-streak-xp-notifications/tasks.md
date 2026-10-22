@@ -68,7 +68,7 @@ Epic: S15P31E104-241
 
 ### Implementation for User Story 1
 
-- [ ] T020 [US1] `XpRules.award` 구현: research R2 표, `xp-rules.json`을 build 때 읽어 `XpRuleTable` 생성, 012가 완료 여부를 다시 계산하지 않고 `start.kind`·`tracking.completed`·`promotionApplied`·`endReason`만 본다. `stageRunRecognized`는 쓰지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/XpRules.kt)
+- [x] T020 [US1] `XpRules.award` 구현: research R2 표, `xp-rules.json`을 build 때 검사해 `GeneratedXpRules`를 만들고(009 report-rules 방식) `XpRuleTable` 생성, 앱 쪽 공용 사례 검사 `XpRulesContractCasesTest` 포함, 012가 완료 여부를 다시 계산하지 않고 `start.kind`·`tracking.completed`·`promotionApplied`·`endReason`만 본다. `stageRunRecognized`는 쓰지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/XpRules.kt)
 - [ ] T021 [US1] `XpAwardWriter` 구현: 004 판정 확정 로컬 트랜잭션 뒤, 측정은 `MeasurementResult` 저장 뒤 `PROVISIONAL` 행 생성 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/XpAwardWriter.kt)
 - [ ] T022 [US1] 서버 `XpRuleTable`·`XpAwardService` 구현: 001 `POST /me/runs:sync`의 `judgement` 최종 반영 트랜잭션과 `POST /me/foundation:sync`의 `MeasurementResult` 반영 트랜잭션에 hook, 조건은 T020과 같은 `tracking.completed`+종류, `(userId, runId)` unique로 한 번만 생성 (server/src/main/java/com/learnrun/engagement/xp/XpAwardService.java)
 - [ ] T023 [US1] `GET /me/xp-awards?cursor` 구현 (server/src/main/java/com/learnrun/engagement/api/XpAwardController.java)

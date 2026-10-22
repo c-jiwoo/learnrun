@@ -95,12 +95,15 @@ class XpRulesTest {
         val first = SampleRunGenerator.generate(SampleScenario.FIRST_VALID, SEED, clock, owner)
         val run = first.runs.single { it.kind == RunKind.ASSESSMENT }
         val valid = first.measurements.single()
-        val invalid = SampleRunGenerator.generate(SampleScenario.INVALID_ASSESSMENT, SEED, clock, owner).measurements.single()
+        // INVALID_ASSESSMENT 표본은 앱 종료로 끝난 측정이라 XP가 없다. 끝까지 마친 무효 측정은 멈춤(STOP)으로 끝난 경우로 본다.
+        val invalid = valid.copy(valid = false, perceivedExertion = null, invalidReason = "STOP", endReason = MeasurementEndReason.STOP)
 
         assertEquals(listOf(XpLine(XpReason.ASSESSMENT_COMPLETE, 10)), XpRules.award(run, valid, rules)!!.lines)
-        assertEquals(10, XpRules.award(run, invalid.copy(runId = run.id), rules)?.amount)
+        assertEquals(10, XpRules.award(run, invalid, rules)?.amount)
         assertNull(XpRules.award(run, valid.ended(MeasurementEndReason.PERMISSION_REVOKED), rules))
         assertNull(XpRules.award(run, valid.ended(MeasurementEndReason.APP_EXIT), rules))
+        val appExit = SampleRunGenerator.generate(SampleScenario.INVALID_ASSESSMENT, SEED, clock, owner)
+        assertNull(XpRules.award(appExit.runs.single(), appExit.measurements.single(), rules))
         assertNull(XpRules.award(run, null, rules))
     }
 
