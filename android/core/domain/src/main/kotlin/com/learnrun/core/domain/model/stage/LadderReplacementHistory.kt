@@ -31,13 +31,21 @@ data class LadderReplacementHistory(
     val newStartStageNumber: Int,
     val newAxis: Axis,
     val newGoal: Goal,
+    val profileChangeId: Id? = null,
 ) {
     fun validate(): DomainResult<LadderReplacementHistory> =
         validated {
             check(newAxis != Axis.WEIGHT, "newAxis", ValidationCodes.NOT_ALLOWED)
             when (reason) {
-                LadderReplacementReason.REASSESSMENT -> required(referenceRunId, "referenceRunId")
-                LadderReplacementReason.GOAL_CHANGE -> required(goalChangeReservationId, "goalChangeReservationId")
+                LadderReplacementReason.REASSESSMENT -> {
+                    required(referenceRunId, "referenceRunId")
+                    absent(profileChangeId, "profileChangeId")
+                }
+
+                LadderReplacementReason.GOAL_CHANGE -> {
+                    check((goalChangeReservationId == null) != (profileChangeId == null), "profileChangeId", ValidationCodes.MISMATCH)
+                    if (profileChangeId != null) required(referenceRunId, "referenceRunId")
+                }
             }
             atLeast(previousLastStageNumber, 1, "previousLastStageNumber")
             check(newStartStageNumber == previousLastStageNumber + 1, "newStartStageNumber", ValidationCodes.MISMATCH)

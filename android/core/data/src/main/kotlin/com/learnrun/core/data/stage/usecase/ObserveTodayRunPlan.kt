@@ -4,12 +4,10 @@ import androidx.room.withTransaction
 import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.mapper.toDomain
-import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.db.mapper.toId
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.stage.ClockTicker
-import com.learnrun.core.data.stage.room.StageRuleCursorEntity
-import com.learnrun.core.data.stage.room.toEntity
+import com.learnrun.core.data.stage.StagePreparation
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.getOrNull
@@ -18,20 +16,19 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.stage.LadderReservationStatus
+import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.stage.SelectionPolicy
 import com.learnrun.core.domain.stage.TodayRunPlanReader
-import com.learnrun.core.domain.stage.WeekCalendar
 import com.learnrun.core.domain.stage.WeeklyPlanner
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
-import com.learnrun.core.domain.stage.model.StageRuleCursor
 import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
-import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -49,7 +46,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** 계정 Room의 한 시점에서 계획을 읽고, 바뀐 주간 평가 결과만 같은 트랜잭션으로 저장한다. */
+/** 계정 Room의 한 시점에서 목표 변경·주간 평가를 저장하고, 같은 상태로 계획과 교체 미리보기를 만든다. */
 @Singleton
 class ObserveTodayRunPlan
     @Inject
@@ -145,28 +142,21 @@ class ObserveTodayRunPlan
                 )
             }
             // 정상 복원된 상태는 과거 onboarding_progress·측정 상세 행이 없어도 유지한다.
-            val ladder = db.stageLadderDao().get(state.ladderId.toString())?.toDomain()
+            if (db.stageLadderDao().get(state.ladderId.toString()) == null) {
+                return locked(StageReadiness.NEEDS_LADDER_SELECTION)
+            }
+            // Failure를 예외로 바꿔 withTransaction을 롤백한다. 읽기만으로 재측정 예약을 적용하지 않는다.
+            val result = StagePreparation(db, outbox, engine, evaluationClock).prepare(userId, applyReassessment = false)
+            val preparation = checkNotNull(result.getOrNull()) { "Stage preparation failed: $result" }
+            val prepared = preparation.state
+            val ladder = preparation.ladder
+            val effectiveProfile = preparation.profile
             val maintenance =
-                selectionPolicy.resolve(state, ladder, RunSelection(RunSlotKind.MAINTENANCE), profile).getOrNull()
-                    ?: return locked(StageReadiness.NEEDS_LADDER_SELECTION)
-            val challengeTarget = selectionPolicy.resolve(state, ladder, RunSelection(RunSlotKind.CHALLENGE), profile).getOrNull()
-            val week = WeekCalendar.weekOf(now, zone)
-            val savedGuide = db.weeklyRunGuideDao().get(owner, week)?.toDomain()
-            val savedCursor = db.stageRuleCursorDao().get(owner)
-            val reservations = db.stageDao().listReservations(owner).map { it.toDomain() }
-            val decision =
-                engine.prepare(
-                    state,
-                    reservations,
-                    evaluationClock,
-                    WeeklyPreparationContext(
-                        weeklyFrequency = checkNotNull(profile.weeklyFrequency),
-                        guide = savedGuide,
-                        cursor = savedCursor?.let { StageRuleCursor(userId, it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId) },
-                    ),
+                checkNotNull(
+                    selectionPolicy.resolve(prepared, ladder, RunSelection(RunSlotKind.MAINTENANCE), effectiveProfile).getOrNull(),
                 )
-            // T029에서는 T027의 주 전환만 저장한다. 예약 적용·취소·교체는 Phase 8에서 맡는다.
-            val prepared = checkNotNull(decision.stageState)
+            val challengeTarget =
+                selectionPolicy.resolve(prepared, ladder, RunSelection(RunSlotKind.CHALLENGE), effectiveProfile).getOrNull()
             val lowerStageTargets =
                 (prepared.firstStageNumber until prepared.currentStageNumber).associateWith { number ->
                     checkNotNull(
@@ -175,20 +165,14 @@ class ObserveTodayRunPlan
                                 prepared,
                                 ladder,
                                 RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(number)),
-                                profile,
+                                effectiveProfile,
                             ).getOrNull(),
                     )
                 }
-            decision.weeklyGuide?.takeIf { it != savedGuide }?.let { db.weeklyRunGuideDao().merge(it.toEntity()) }
-            decision.cursor?.let {
-                val entity = StageRuleCursorEntity(owner, it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId)
-                if (entity != savedCursor) db.stageRuleCursorDao().upsert(entity)
-            }
-            if (prepared != state) {
-                db.stageDao().upsertStage(prepared.toEntity())
-                outbox.foundation(db, userId, prepared.ladderId, stage = prepared)
-            }
-            val guide = checkNotNull(savedGuide ?: decision.weeklyGuide)
+            val guide = checkNotNull(db.weeklyRunGuideDao().get(owner, prepared.belongingWeek)?.toDomain())
+            // DAO의 rowid 순서는 003 ReselectionViewModel과 같은 최신 제안 기준이다.
+            val latestReplacement =
+                db.stageDao().listReservations(owner).lastOrNull { it.boundary == ReservationBoundary.NEXT_STAGE_RUN }
             val challenge =
                 challengeTarget?.let {
                     ChallengeAvailability.Available(checkNotNull(it.challengeStageNumber), it.goal, it.paceRange)
@@ -216,7 +200,12 @@ class ObserveTodayRunPlan
                 defaultSelection = RunSelection(defaultKind),
                 selectableStages = prepared.firstStageNumber..prepared.currentStageNumber,
                 challenge = challenge,
-                intervalStyle = if (profile.experience == Experience.NEW) IntervalStyle.WALK_RUN else IntervalStyle.STANDARD,
+                intervalStyle = if (effectiveProfile.experience == Experience.NEW) IntervalStyle.WALK_RUN else IntervalStyle.STANDARD,
+                pendingReplacement = preparation.decision.pendingReplacement,
+                reselectionRequired =
+                    latestReplacement?.let {
+                        it.status == LadderReservationStatus.CANCELLED && it.selectedAt != null
+                    } ?: false,
                 maintenance = maintenance,
                 lowerStageTargets = lowerStageTargets,
                 judgementPendingRunIds = db.pendingRecordChallenges(owner),

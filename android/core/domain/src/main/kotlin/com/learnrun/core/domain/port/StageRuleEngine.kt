@@ -2,8 +2,10 @@ package com.learnrun.core.domain.port
 
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.stage.LadderChoice
@@ -11,6 +13,8 @@ import com.learnrun.core.domain.model.stage.LadderReplacementHistory
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.model.JudgementContext
+import com.learnrun.core.domain.stage.model.PendingReplacement
+import com.learnrun.core.domain.stage.model.ReplacementFailure
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.StageRuleCursor
 import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
@@ -61,6 +65,15 @@ data class StartDecision(
     // 저장할 변경분만 반환한다. null이면 해당 표를 쓰지 않는다.
     val weeklyGuide: WeeklyRunGuide? = null,
     val cursor: StageRuleCursor? = null,
+    // 아래 값은 저장할 변경분이다. null·빈 목록이면 해당 표를 쓰지 않는다.
+    val newLadder: StageLadder? = null,
+    val effectiveProfile: UserProfile? = null,
+    val appliedGoalChanges: List<GoalChangeReservation> = emptyList(),
+    // 미리보기·재선택 안내는 조회 결과이며 적용 예약이나 교체 이력이 아니다.
+    val pendingReplacement: PendingReplacement? = null,
+    val reselectionRequired: Boolean = false,
+    // 실패하면 원래 상태·예약을 반환하고 설정·교체·주간 변경분은 모두 비운다.
+    val replacementFailure: ReplacementFailure? = null,
 )
 
 /** 판정 결과. stageState가 null이면 상태를 바꾸지 않는다. 004가 필드를 더한다. */

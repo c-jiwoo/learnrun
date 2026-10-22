@@ -10,6 +10,7 @@ import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.ReservationBoundary
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -51,6 +52,7 @@ class CreateInitialLadderTest {
                 assertEquals(expected, initial.firstStageGoal)
                 assertEquals(reservation.recommendedPace, initial.targetPace)
                 assertEquals(expected, initial.ladder.firstStageGoal)
+                assertEquals(AppliedProfileGoal.from(reservation.axis, reservation.goal), initial.ladder.appliedProfileGoal)
                 assertEquals(reservation.measurementId, initial.ladder.basisMeasurementId)
                 assertEquals(LadderSource.FIRST_ASSESSMENT, initial.ladder.source)
                 assertEquals(1, initial.firstStageNumber)
@@ -59,6 +61,23 @@ class CreateInitialLadderTest {
                 assertTrue(initial.ladder.validate() is DomainResult.Success)
             }
         }
+    }
+
+    @Test
+    fun `프로필 목표와 추천 단계 목표를 구분하고 목표 미설정도 보관한다`() {
+        val requested = Goal(Axis.RECORD, distanceMeters = 5000.0, targetTimeMs = 1_800_000)
+        val recommended = Goal(Axis.RECORD, distanceMeters = 3000.0, targetTimeMs = 1_200_000)
+        val first =
+            engine.createInitialLadder(
+                reservation(recommended).copy(goal = requested),
+                LadderChoice.DEFAULT,
+                3,
+                clock(),
+            )
+        assertEquals(recommended, first.ladder.firstStageGoal)
+        assertEquals(AppliedProfileGoal.from(Axis.RECORD, requested), first.ladder.appliedProfileGoal)
+        val unset = engine.createInitialLadder(reservation().copy(goal = null), LadderChoice.DEFAULT, 3, clock())
+        assertEquals(AppliedProfileGoal.from(Axis.DURATION, null), unset.ladder.appliedProfileGoal)
     }
 
     @Test

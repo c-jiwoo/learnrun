@@ -147,6 +147,8 @@ data class LadderHistoryDto(
     val newStartStageNumber: Int,
     val newAxis: String,
     val newGoal: GoalDto,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(NEVER) val profileChangeId: UUID? = null,
 )
 
 @Serializable
@@ -281,6 +283,7 @@ fun LadderReplacementHistory.toDto(): LadderHistoryDto =
         newStartStageNumber = newStartStageNumber,
         newAxis = newAxis.name,
         newGoal = newGoal.toDto(),
+        profileChangeId = profileChangeId?.value,
     )
 
 // DTO → 도메인. 알 수 없는 코드와 도메인 검증 실패는 Validation으로 돌려준다.
@@ -465,6 +468,7 @@ internal fun WireScope.ladderHistory(
             newStartStageNumber = dto.newStartStageNumber,
             newAxis = code<Axis>(dto.newAxis, "newAxis"),
             newGoal = nested("newGoal") { goal(dto.newGoal) },
+            profileChangeId = dto.profileChangeId?.toId(),
         ).validate(),
     )
 
