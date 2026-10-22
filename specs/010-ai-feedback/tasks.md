@@ -41,7 +41,7 @@ Epic: S15P31E104-208
 - [x] T008 001이 선언한 `FeedbackProvider` port(`ProviderOutcome generate(ProviderRequest request)`)를 대상으로 provider 공통 계약 테스트 작성: timeout 준수, 예외 대신 `Failure`, 4xx/5xx/429 분류, 파싱 실패 시 `parsed=null`, 로그에 본문 없음 (server/src/test/java/com/learnrun/feedback/port/FeedbackProviderContractTest.java)
 - [x] T009 `FakeFeedbackProvider` 구현(001은 fake를 만들지 않는다): `OK`·`SLOW`·`ERROR`·`RAW` script를 `enqueue`와 `feedback.fake.script` YAML로 받고, 받은 `RenderedPrompt`를 메모리에 남긴다. T008 계약 테스트 통과 (server/src/main/java/com/learnrun/feedback/adapter/fake/FakeFeedbackProvider.java)
 - [x] T010 provider 선택 설정 구현: 설정 키 `feedback.provider`(010 소유)의 기본값 `fake`, `gms`는 `feedback.gms.*`가 모두 채워졌을 때만 bean 등록, 아니면 기동 경고 후 fake 유지 (server/src/main/java/com/learnrun/feedback/adapter/FeedbackProviderConfig.java)
-- [ ] T011 [P] 수동 검증용 fake script 작성(quickstart 시나리오별 응답 순서) (server/src/test/resources/feedback/fake-script.yaml)
+- [x] T011 [P] 수동 검증용 fake script 작성(quickstart 시나리오별 응답 순서) (server/src/test/resources/feedback/fake-script.yaml)
 - [ ] T012 `ConsentGate` 단위 테스트 작성: `aiConsentId` null, 다른 계정 동의 행, `agreedAt > startedAt`, 시작 시점 철회, 판정 시점 철회, `RECONSENT_REQUIRED` 각각 실패 (server/src/test/java/com/learnrun/feedback/application/ConsentGateTest.java)
 - [ ] T013 `ConsentGate` 구현(010 소유, 001은 동의 gate를 만들지 않는다): 001 `ConsentPolicyService`(시작 snapshot 동의 참조 + 서버 이력)와 effective 상태로 research R2의 네 조건을 판정하고 실패 사유 `CONSENT_*`를 돌려준다 (server/src/main/java/com/learnrun/feedback/application/ConsentGate.java)
 - [ ] T014 [P] 앱 도메인 `FeedbackView` sealed class와 `FeedbackRepository` 확장 interface(`observe`·`request`·`startResultPolling`·`markResultOpened`·`markShownOnResult`·`markHelpful`·`syncChanges`) 작성 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/feedback/)
