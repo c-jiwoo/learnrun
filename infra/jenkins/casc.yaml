@@ -36,7 +36,7 @@ credentials:
     domainCredentials:
       - credentials:
           # commit status 기록용(api scope)
-          - gitlabApiToken:
+          - gitLabApiTokenImpl:
               id: "gitlab-api-token"
               scope: GLOBAL
               apiToken: "${GITLAB_API_TOKEN}"
