@@ -21,8 +21,10 @@ class PreRunViewModel(
     private val selection = MutableStateFlow<RunSelection?>(null)
 
     // 첫 계획이 오기 전에는 화면 모드를 추측하지 않는다.
+    // 무효가 된 선택은 그 값이 아직 남아 있을 때만 비운다. 그 사이 사용자가 새로 고른 값은 지우지 않는다.
     val state: StateFlow<PreRunState?> =
-        observe(entry, selection).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+        observe(entry, selection) { invalid -> selection.compareAndSet(invalid, null) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun onSelectionChange(next: RunSelection) {
         selection.value = next

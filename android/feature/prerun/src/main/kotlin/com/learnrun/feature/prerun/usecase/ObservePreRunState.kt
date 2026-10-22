@@ -24,15 +24,20 @@ class ObservePreRunState(
     private val plans: TodayRunPlanReader,
     private val resolve: ResolveRunSelection = ResolveRunSelection(),
 ) {
-    /** [selection]은 사용자가 고른 값이다. null이면 004 기본 선택을 쓴다. */
+    /**
+     * [selection]은 사용자가 고른 값이다. null이면 004 기본 선택을 쓴다.
+     * 고른 값이 새 계획에서 해석되지 않아 기본 선택으로 되돌리면 [onInvalidSelection]으로 그 값을 알린다.
+     * 보관하는 쪽이 이 값을 비워야 나중 계획에서 다시 유효해져도 사용자 조작 없이 되살아나지 않는다.
+     */
     operator fun invoke(
         entry: PreRunEntry,
         selection: Flow<RunSelection?>,
+        onInvalidSelection: (RunSelection) -> Unit = {},
     ): Flow<PreRunState> =
         when (entry) {
             PreRunEntry.Stage -> {
                 combine(plans.observe(), selection) { plan, chosen ->
-                    val selected = if (plan.readiness == StageReadiness.READY) select(plan, chosen) else null
+                    val selected = if (plan.readiness == StageReadiness.READY) select(plan, chosen, onInvalidSelection) else null
                     PreRunState(
                         screenMode = PreRunScreenMode.STAGE,
                         todayPlan = plan,
@@ -52,10 +57,12 @@ class ObservePreRunState(
     private fun select(
         plan: TodayRunPlan,
         chosen: RunSelection?,
+        onInvalidSelection: (RunSelection) -> Unit,
     ): RunSelection {
+        if (chosen != null && resolves(plan, chosen)) return chosen
+        chosen?.let(onInvalidSelection)
         val default = plan.defaultSelection?.copy(stage = StageSelection.Current) ?: RunSelection(RunSlotKind.MAINTENANCE)
-        val fallback = if (resolves(plan, default)) default else RunSelection(RunSlotKind.MAINTENANCE)
-        return chosen?.takeIf { resolves(plan, it) } ?: fallback
+        return if (resolves(plan, default)) default else RunSelection(RunSlotKind.MAINTENANCE)
     }
 
     private fun resolves(

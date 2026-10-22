@@ -62,17 +62,21 @@ class ObservePreRunStateSkeletonTest {
         }
 
     @Test
-    fun `고른 선택이 새 계획에서 해석되지 않으면 현재 단계 기본 선택으로 되돌린다`() =
+    fun `고른 선택이 새 계획에서 해석되지 않으면 현재 단계 기본 선택으로 되돌리고 그 선택을 알린다`() =
         runTest {
-            observe(PreRunRoute.stage(), selection).test {
+            val invalid = mutableListOf<RunSelection>()
+            val lower = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4))
+            observe(PreRunRoute.stage(), selection) { invalid += it }.test {
                 awaitItem()
-                selection.value = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4))
+                selection.value = lower
                 awaitItem()
+                assertEquals(emptyList<RunSelection>(), invalid)
                 // 4단계 목표가 없는 계획으로 바뀌면 낮은 단계 선택을 버린다.
                 reader.emit(plan.copy(version = 2, lowerStageTargets = emptyMap()))
                 val state = awaitItem()
                 assertEquals(RunSelection(RunSlotKind.MAINTENANCE), state.selection)
                 assertEquals(5, state.resolvedTarget?.selectedStageNumber)
+                assertEquals(listOf(lower), invalid)
             }
         }
 
