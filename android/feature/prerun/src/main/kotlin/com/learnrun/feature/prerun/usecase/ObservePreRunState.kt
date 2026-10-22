@@ -1,7 +1,13 @@
 package com.learnrun.feature.prerun.usecase
 
+import com.learnrun.core.domain.assessment.AssessmentPlanFactory
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -17,12 +23,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * 시작 화면 상태를 만든다(data-model §2). 지금은 골격으로 진입 경로별 화면 모드와 004 계획·선택·목표만 채운다.
- * readiness 분기(FR-004)·측정 계획은 US1(T020), 방식·GPS·날씨·시작 버튼 규칙은 US2~US4에서 붙인다.
+ * 시작 화면 상태를 만든다(data-model §2). 004 계획·선택·목표와 003 측정 계획을 조립한다.
+ * readiness 분기와 측정 계획을 포함하며, 방식·GPS·날씨·시작 버튼 규칙은 US2~US4에서 붙인다.
  */
 class ObservePreRunState(
     private val plans: TodayRunPlanReader,
     private val resolve: ResolveRunSelection = ResolveRunSelection(),
+    private val profiles: Flow<UserProfile?> = flowOf(null),
+    private val stages: Flow<StageState?> = flowOf(null),
 ) {
     /**
      * [selection]은 사용자가 고른 값이다. null이면 004 기본 선택을 쓴다.
@@ -36,8 +44,14 @@ class ObservePreRunState(
     ): Flow<PreRunState> =
         when (entry) {
             PreRunEntry.Stage -> {
-                combine(plans.observe(), selection) { plan, chosen ->
-                    val selected = if (plan.readiness == StageReadiness.READY) select(plan, chosen, onInvalidSelection) else null
+                combine(plans.observe(), selection, profiles) { plan, chosen, profile ->
+                    when (plan.readiness) {
+                        StageReadiness.NEEDS_ONBOARDING -> return@combine PreRunState(PreRunScreenMode.REDIRECT_ONBOARDING)
+                        StageReadiness.NEEDS_LADDER_SELECTION -> return@combine PreRunState(PreRunScreenMode.REDIRECT_LADDER_SELECTION)
+                        StageReadiness.NEEDS_FIRST_ASSESSMENT -> return@combine assessmentState(MeasurementType.FIRST, profile, null)
+                        StageReadiness.READY -> Unit
+                    }
+                    val selected = select(plan, chosen, onInvalidSelection)
                     PreRunState(
                         screenMode = PreRunScreenMode.STAGE,
                         todayPlan = plan,
@@ -49,9 +63,54 @@ class ObservePreRunState(
             }
 
             is PreRunEntry.Assessment -> {
-                flowOf(PreRunState(screenMode = PreRunScreenMode.ASSESSMENT))
+                combine(profiles, stages) { profile, stage -> assessmentState(entry.type, profile, stage) }
             }
         }
+
+    private fun assessmentState(
+        type: MeasurementType,
+        profile: UserProfile?,
+        stage: StageState?,
+    ): PreRunState {
+        val error =
+            when {
+                profile == null -> {
+                    DomainError.Validation(ValidationCodes.REQUIRED, "profile")
+                }
+
+                type == MeasurementType.REASSESSMENT && stage == null -> {
+                    DomainError.Validation(ValidationCodes.REQUIRED, "stage")
+                }
+
+                stage != null && type == MeasurementType.REASSESSMENT && stage.userId != profile.userId -> {
+                    DomainError.Validation(
+                        ValidationCodes.MISMATCH,
+                        "userId",
+                    )
+                }
+
+                else -> {
+                    null
+                }
+            }
+        if (error != null) return PreRunState(PreRunScreenMode.ASSESSMENT, error = error)
+        return when (
+            val result =
+                AssessmentPlanFactory.create(
+                    requireNotNull(profile),
+                    if (type ==
+                        MeasurementType.FIRST
+                    ) {
+                        null
+                    } else {
+                        stage
+                    },
+                )
+        ) {
+            is DomainResult.Success -> PreRunState(PreRunScreenMode.ASSESSMENT, assessmentPlan = result.value)
+            is DomainResult.Failure -> PreRunState(PreRunScreenMode.ASSESSMENT, error = result.error)
+        }
+    }
 
     // 기본 선택은 현재 단계다. 고른 선택이 바뀐 계획(새 사다리 등)에서 해석되지 않으면 기본 선택으로 되돌린다.
     private fun select(

@@ -48,6 +48,7 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 | 필드 | 타입 | 출처 |
 | --- | --- | --- |
 | screenMode | `STAGE` / `ASSESSMENT` / `REDIRECT_ONBOARDING` / `REDIRECT_LADDER_SELECTION` | 004 `TodayRunPlan.readiness`(`StageReadiness`)와 진입 경로(FR-004) |
+| error | DomainError? | 측정 계획 생성 실패 또는 필수 profile·stage 누락. 오류가 있으면 시작 요청을 만들지 않는다 |
 | todayPlan | TodayRunPlan? | 004 `TodayRunPlanReader.observe()`. STAGE만 |
 | selection | RunSelection? | draft의 `selectionKind`·`selectionLowerStage`, 없으면 `todayPlan.defaultSelection`. STAGE만 |
 | resolvedTarget | ResolvedRunTarget? | 004 `ResolveRunSelection()(plan, selection)`. 실패(`SELECTION_STALE` 등)면 null이고 기본 선택으로 되돌린다 |
