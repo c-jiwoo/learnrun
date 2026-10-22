@@ -58,6 +58,23 @@ sudo nginx -t && sudo systemctl reload nginx
 cd jenkins && docker compose up -d --build
 ```
 
+## DEM 고도 타일(009)
+
+`POST /api/v1/elevation:lookup`이 읽는 Copernicus DEM GLO-30 타일은 저장소에 넣지 않고 호스트 `/srv/learnrun/dem`에 받아 둔다. API 컨테이너는 이 폴더를 `/data/dem`에 읽기 전용으로 마운트하고 `LEARNRUN_ELEVATION_TILE_DIR=/data/dem`으로 읽는다(`dev-server/compose.yaml`, `deploy.sh` 후보 컨테이너도 같다). 다른 곳에 두려면 compose·`deploy.sh`를 띄우는 셸에 `LEARNRUN_DEM_DIR`를 준다.
+
+- 범위: 위도 N33~N38, 경도 E124~E131 타일(1°×1°, 이름은 남서쪽 모서리). 바다만 있는 타일은 원본에 없어(404) 받지 않는다. 받은 타일 안의 바다 칸은 0m로 나온다.
+- 크기: 타일 하나 수 MB~약 50MB. 육지가 많은 타일만 커서 전체 1~2GB 정도다.
+- 받기: 이미 있는 파일은 건너뛰고, 끝나면 받은 개수와 폴더 크기를 찍는다. 다 받은 뒤 서버를 다시 띄워야 색인한다(색인은 기동 때 한 번).
+
+```bash
+sudo mkdir -p /srv/learnrun/dem && sudo chown ubuntu: /srv/learnrun/dem
+/home/ubuntu/workspace/S15P31E104/infra/dev-server/fetch-dem.sh /srv/learnrun/dem
+cd /home/ubuntu/workspace/S15P31E104/infra/dev-server && docker compose -p learnrun up -d --force-recreate server
+docker logs learnrun-server-1 2>&1 | grep 'DEM 타일'   # "DEM 타일 N개를 색인했어요"
+```
+
+- 라이선스: Copernicus DEM GLO-30은 무료·상업 이용이 가능하지만 출처 표기가 필요하다. 앱 정보 화면 등에 "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"를 넣는다.
+
 인증서 갱신은 certbot 패키지의 systemd timer가 같은 webroot로 한다. 갱신 뒤 nginx reload는 `/etc/letsencrypt/renewal-hooks/deploy/`에 `systemctl reload nginx` 스크립트를 둔다.
 
 ## GitLab 연결
