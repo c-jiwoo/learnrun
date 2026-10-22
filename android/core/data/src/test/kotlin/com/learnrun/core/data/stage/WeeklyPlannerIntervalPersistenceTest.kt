@@ -62,6 +62,8 @@ class WeeklyPlannerIntervalPersistenceTest {
         runTest {
             account.db.withTransaction {
                 account.db.userProfileDao().upsert(sample.profile.toEntity(null, null))
+                account.db.stageDao().upsertMeasurements(sample.measurements.map { it.toEntity() })
+                account.db.stageDao().upsertReservations(sample.ladderReservations.map { it.toEntity() })
                 sample.stageLadders.forEach { account.db.stageLadderDao().insert(it.toEntity()) }
                 sample.weeklyRunGuides.forEach { account.db.weeklyRunGuideDao().merge(it.toEntity()) }
                 account.db.stageDao().upsertStage(checkNotNull(sample.stageState).toEntity())

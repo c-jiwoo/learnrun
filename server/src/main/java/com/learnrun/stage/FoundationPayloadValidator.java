@@ -214,6 +214,16 @@ public class FoundationPayloadValidator {
   }
 
   private void checkHistory(String path, LadderHistory h, List<String> issues) {
+    if (h.reason() == LadderReplacementReason.GOAL_CHANGE) {
+      if ((h.goalChangeReservationId() == null) == (h.profileChangeId() == null)) {
+        issues.add(path + " must have exactly one goal change basis");
+      }
+      if (h.profileChangeId() != null && h.referenceRunId() == null) {
+        issues.add(path + ".referenceRunId is required for a profile change");
+      }
+    } else if (h.profileChangeId() != null) {
+      issues.add(path + ".profileChangeId is only allowed for GOAL_CHANGE");
+    }
     if (h.newAxis() == Axis.WEIGHT) {
       issues.add(path + ".newAxis must be a running stage axis");
     }

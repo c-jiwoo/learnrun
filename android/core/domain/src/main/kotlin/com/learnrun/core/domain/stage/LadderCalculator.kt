@@ -4,15 +4,12 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
-import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.LadderStep
 import com.learnrun.core.domain.stage.model.StageLadder
-import java.nio.ByteBuffer
-import java.security.MessageDigest
-import java.util.UUID
 
 /** 004 FR-006·007·010의 사다리 계산. 저장된 규칙 버전의 수치를 바꾸어 재해석하지 않는다. */
 class LadderCalculator(
@@ -32,6 +29,7 @@ class LadderCalculator(
         firstStageNumber: Int,
         basis: LadderBasis,
         clock: Clock,
+        appliedProfileGoal: AppliedProfileGoal? = null,
     ): StageLadder {
         require(axis != Axis.WEIGHT) { "WEIGHT is not a running stage axis" }
         require(firstGoal.axis == axis) { "The first goal must match the ladder axis" }
@@ -39,6 +37,9 @@ class LadderCalculator(
         require(source != LadderSource.FIRST_ASSESSMENT || firstStageNumber == 1) { "The first ladder must start at stage 1" }
         require(basis.validate(source) is DomainResult.Success) { "Invalid ladder basis" }
         require(firstPace.validate() is DomainResult.Success) { "Invalid first pace range" }
+        require(appliedProfileGoal == null || (appliedProfileGoal.axis == axis && appliedProfileGoal.validate() is DomainResult.Success)) {
+            "Invalid applied profile goal"
+        }
         if (axis == Axis.RECORD) {
             require(targetDistanceMeters != null && targetDistanceMeters.isFinite() && targetDistanceMeters > 0.0) {
                 "A record ladder requires a positive finite target distance"
@@ -54,11 +55,11 @@ class LadderCalculator(
         val basisId =
             when (source) {
                 LadderSource.FIRST_ASSESSMENT, LadderSource.REASSESSMENT -> requireNotNull(basis.ladderReservationId)
-                LadderSource.GOAL_CHANGE -> requireNotNull(basis.goalChangeReservationId)
+                LadderSource.GOAL_CHANGE -> requireNotNull(basis.goalChangeReservationId ?: basis.profileChangeId)
             }
         val now = clock.now()
         return StageLadder(
-            id = Id(uuidV5(LADDER_NAMESPACE, "${basis.userId}:$basisId")),
+            id = LadderIds.create(basis.userId, basisId),
             userId = basis.userId,
             axis = axis,
             targetDistanceMeters = targetDistanceMeters,
@@ -76,6 +77,8 @@ class LadderCalculator(
             appliedAt = now,
             revision = 0L,
             updatedAt = now,
+            profileChangeId = basis.profileChangeId,
+            appliedProfileGoal = appliedProfileGoal,
         )
     }
 
@@ -170,29 +173,5 @@ class LadderCalculator(
         val halfWidth = (ladder.firstPaceRange.slowSecPerKm - ladder.firstPaceRange.fastSecPerKm) / 2.0
         val fast = maxOf(config.recordPaceFloorSecPerKm, center - halfWidth)
         return PaceRange(fastSecPerKm = fast, slowSecPerKm = maxOf(fast, center + halfWidth))
-    }
-
-    private companion object {
-        // RFC 9562 DNS namespace에서 이름으로 만든 고정 namespace다. 시각·기기·프로세스에 의존하지 않는다.
-        val LADDER_NAMESPACE: UUID = uuidV5(UUID.fromString("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), "learnrun-stage-ladder")
-
-        fun uuidV5(
-            namespace: UUID,
-            name: String,
-        ): UUID {
-            val namespaceBytes =
-                ByteBuffer
-                    .allocate(16)
-                    .putLong(namespace.mostSignificantBits)
-                    .putLong(namespace.leastSignificantBits)
-                    .array()
-            val digest = MessageDigest.getInstance("SHA-1")
-            digest.update(namespaceBytes)
-            val hash = digest.digest(name.toByteArray(Charsets.UTF_8))
-            hash[6] = ((hash[6].toInt() and 0x0f) or 0x50).toByte()
-            hash[8] = ((hash[8].toInt() and 0x3f) or 0x80).toByte()
-            val bytes = ByteBuffer.wrap(hash)
-            return UUID(bytes.long, bytes.long)
-        }
     }
 }
