@@ -40,6 +40,13 @@ android {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // 009 Macrobenchmark(:benchmark) 대상. release 설정을 그대로 쓰고 기기에 설치할 수 있게 debug 키로만 서명한다.
+        // profileable 선언은 src/benchmark/AndroidManifest.xml에만 둬서 release에는 들어가지 않는다.
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {
@@ -62,9 +69,9 @@ android {
 }
 
 androidComponents {
-    // fake API는 운영 빌드에 들어가지 않는다.
+    // fake API는 운영 빌드와 운영 빌드를 재는 benchmark 빌드에 들어가지 않는다.
     beforeVariants { variant ->
-        if (variant.buildType == "release" && variant.productFlavors.contains("api" to "fake")) {
+        if (variant.buildType in setOf("release", "benchmark") && variant.productFlavors.contains("api" to "fake")) {
             variant.enable = false
         }
     }
@@ -86,6 +93,8 @@ dependencies {
     implementation(project(":feature:stage"))
     implementation(project(":feature:tracking"))
     implementation(project(":feature:interval"))
+    // 009 결과 화면. 지금은 앱 시작 때 카카오맵 SDK 초기화(KakaoMapInitializer)만 쓴다.
+    implementation(project(":feature:report"))
     debugImplementation(project(":core:fixtures"))
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)

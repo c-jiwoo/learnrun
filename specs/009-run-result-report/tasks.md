@@ -36,12 +36,12 @@ Epic: S15P31E104-180
 
 **Purpose**: 009 모듈·패키지와 판정 기준 원본을 만든다. 저장소 전체 초기화는 001 Setup에서 끝났다고 본다.
 
-- [ ] T001 `android/feature/report` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `android/feature/report/build.gradle.kts`에 `core:domain`·`core:data`·`core:designsystem`·Navigation Compose·Activity(`PickVisualMedia`) 의존성을 001 version catalog로 추가
-- [ ] T002 [P] Macrobenchmark용 `android/benchmark` 모듈을 만들고 `android/settings.gradle.kts`에 등록, release 대상 앱 설정 (`android/benchmark/build.gradle.kts`)
-- [ ] T003 [P] 서버 `elevation`·`run/report` 패키지를 만들고 `server/build.gradle.kts`에 `mil.nga:tiff` 의존성 추가
-- [ ] T004 [P] research 13절 초안 값 전부와 `version: "report-1.0.0"`을 담은 `shared/rules/report-rules.json` 작성
-- [ ] T005 `report-rules.json` 스키마 검사와 `ReportRuleSet` Kotlin 객체 생성 Gradle task를 `android/core/domain/build.gradle.kts`에 추가하고 검사 실패 시 빌드를 멈추게 설정
-- [ ] T082 [P] 카카오맵 SDK 설정: `android/settings.gradle.kts` `dependencyResolutionManagement`에 maven `https://devrepo.kakao.com/nexus/repository/kakaomap-releases/` 추가, version catalog에 `com.kakao.maps.open:android:2.15.2` 추가하고 `feature/report`에 의존성 연결, `local.properties`·Gradle property `learnrun.kakaoNativeAppKey`를 읽어 `BuildConfig.KAKAO_NATIVE_APP_KEY`로 넣기(없으면 빈 문자열, 저장소에 커밋 안 함), 같은 방식으로 `learnrun.kakaoMapEnabled`를 읽어 `BuildConfig.KAKAO_MAP_ENABLED`로 넣기(기본 false), `LearnRunApplication`에서 플래그가 켜져 있고 키가 있을 때만 `KakaoMapSdk.init`, lockfile 갱신. 완료 기준: 플래그를 넣지 않은 빌드는 키가 있어도 `KAKAO_MAP_ENABLED=false`이고, release 빌드는 001이 카카오맵 사용을 결정하기 전까지 property 값과 상관없이 false로 고정(research 5절) (`android/settings.gradle.kts`, `android/gradle/libs.versions.toml`, `android/feature/report/build.gradle.kts`)
+- [x] T001 `android/feature/report` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `android/feature/report/build.gradle.kts`에 `core:domain`·`core:data`·`core:designsystem`·Navigation Compose·Activity(`PickVisualMedia`) 의존성을 001 version catalog로 추가
+- [x] T002 [P] Macrobenchmark용 `android/benchmark` 모듈을 만들고 `android/settings.gradle.kts`에 등록, release 대상 앱 설정 (`android/benchmark/build.gradle.kts`)
+- [x] T003 [P] 서버 `elevation`·`run/report` 패키지를 만들고 `server/build.gradle.kts`에 `mil.nga:tiff` 의존성 추가
+- [x] T004 [P] research 13절 초안 값 전부와 `version: "report-1.0.0"`을 담은 `shared/rules/report-rules.json` 작성
+- [x] T005 `report-rules.json` 스키마 검사와 `ReportRuleSet` Kotlin 객체 생성 Gradle task를 `android/core/domain/build.gradle.kts`에 추가하고 검사 실패 시 빌드를 멈추게 설정
+- [x] T082 [P] 카카오맵 SDK 설정: `android/settings.gradle.kts` `dependencyResolutionManagement`에 maven `https://devrepo.kakao.com/nexus/repository/kakaomap-releases/` 추가, version catalog에 `com.kakao.maps.open:android:2.15.2` 추가하고 `feature/report`에 의존성 연결, `local.properties`·Gradle property `learnrun.kakaoNativeAppKey`를 읽어 `BuildConfig.KAKAO_NATIVE_APP_KEY`로 넣기(없으면 빈 문자열, 저장소에 커밋 안 함), 같은 방식으로 `learnrun.kakaoMapEnabled`를 읽어 `BuildConfig.KAKAO_MAP_ENABLED`로 넣기(기본 false), `LearnRunApplication`에서 플래그가 켜져 있고 키가 있을 때만 `KakaoMapSdk.init`, lockfile 갱신. 완료 기준: 플래그를 넣지 않은 빌드는 키가 있어도 `KAKAO_MAP_ENABLED=false`이고, release 빌드는 001이 카카오맵 사용을 결정하기 전까지 property 값과 상관없이 false로 고정(research 5절) (`android/settings.gradle.kts`, `android/gradle/libs.versions.toml`, `android/feature/report/build.gradle.kts`)
 
 ---
 
@@ -261,7 +261,7 @@ Epic: S15P31E104-180
 - 012: `XpBadge`.
 - 013: "워치만" 수신 완료 신호, 휴대폰 기준으로 보정한 심박 시각, 심박 backfill.
 - 001 sync(짧은 기록 hold, T085·T087): `RunRepository.finish`에 `holdUpload` 인자 추가, `SyncCoordinatorImpl`의 run 행 건너뛰기 조건 추가, outbox 삭제 예외(`discard`, `SYNCING` 행 제외), 행이 없는 ack 무시. 서버에 시작 영역만 남는 run의 정리(삭제·만료)는 확인 필요(001 담당, research 15절, T090).
-- 카카오맵(T082·T084): 지도 타일 요청으로 보이는 영역이 카카오로 가는 것이 001 research 9절 원칙에 맞는지 확인 필요(001 담당, research 5절). 결정 전까지 `learnrun.kakaoMapEnabled`(기본 off)를 켠 로컬 빌드에서만 카카오맵을 쓰고, release 빌드는 플래그를 켜지 않는다.
+- 카카오맵(T082·T084): 지도 타일 요청으로 보이는 영역이 카카오로 가는 것이 001 research 9절 원칙에 맞는지 확인 필요(001 담당, research 5절). 결정 전까지 `learnrun.kakaoMapEnabled`(기본 off)를 켠 로컬 빌드에서만 카카오맵을 쓰고, release 빌드는 플래그를 켜지 않는다. 001이 정하기 전까지는 release 배포를 하지 않는다. `implementation`이라 플래그가 꺼져 있어도 release APK에 카카오 네이티브 라이브러리(arm64 약 19MB)가 들어가기 때문이다. 배포가 먼저 필요하면 T084에서 `debugImplementation`과 release용 빈 구현으로 나눈다.
 - 013: "워치만" 짧은 기록에 hold를 걸지는 013이 정한다. 그 전까지는 hold 없이 "저장할까요?"만 묻고 "버리기"는 판정 없이 보관으로 처리한다(spec FR-006, research 15절).
 - 001 계약 1.1.0(선행 조건): `Report.splitPaceCv`(새 필드, `splitPaceVariationSecPerKm`는 deprecated로 남고 009는 쓰지 않음), `Report.improvement`, `Report.gapSource`(`DEM`/`DEVICE`/`NONE`), `Report.elevationProfile`, `Tracking.segments`(`STOPPED_EXCLUDED`·`SIGNAL_LOST`·`HEADWIND`·`APP_GAP`). `Pause.kind`에는 새 값을 요청하지 않는다.
 
