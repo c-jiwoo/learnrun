@@ -5,11 +5,15 @@
 | 구성 | 설치 | 위치 |
 | --- | --- | --- |
 | nginx | 호스트(apt) | `nginx/learnrun-http.conf`(80)·`nginx/learnrun.conf`(443) → `/etc/nginx/sites-enabled/` 심볼릭 링크 |
-| Tailscale | 호스트(apt) | 호스트 이름 `k15e104` |
-| Jenkins | Docker | `jenkins/` (127.0.0.1:8081, 밖에서는 `/jenkins/`) |
-| PostgreSQL 16 + API 서버 | Docker | `dev-server/` (API 127.0.0.1:8080, 밖에서는 `/api/`) |
+| Tailscale | 호스트(apt) | 호스트 이름 `k15e104`(`k15e104.tail27f35d.ts.net`) |
+| Jenkins | Docker | `jenkins/` (host network 8081. UI는 tailnet에서 `http://k15e104:8081/jenkins/`, 공개는 webhook 경로만) |
+| PostgreSQL 16 + API 서버 | Docker | `dev-server/` (API 127.0.0.1:8080 → 공개 `/api/`, PostgreSQL은 tailnet에서 `k15e104:5432`) |
 
-- Docker 기본 publish 주소는 `127.0.0.1`이다(`/etc/docker/daemon.json`의 `"ip"`). Docker가 연 포트는 ufw를 거치지 않으므로 밖으로 여는 건 nginx(80·443)뿐이다.
+- SSH는 SSAFY가 준 주소(`ssh K15E104`, `k15e104.p.ssafy.io:22`)로 접속한다.
+- Tailscale은 관리 콘솔 전용이다. Jenkins UI, PostgreSQL, 앞으로 붙일 Redis·Grafana는 tailnet에서만 열고 공개 nginx에 올리지 않는다.
+- 공개는 nginx(80·443)의 `/api/`와 GitLab webhook 경로(`/jenkins/project/`, POST만)뿐이다.
+- ufw: 공개 인터페이스는 22·80·443, `tailscale0`은 전부 허용한다. host network로 뜨는 Jenkins는 ufw를 따른다.
+- Docker가 publish한 포트는 ufw를 거치지 않는다. 그래서 기본 publish 주소를 `127.0.0.1`로 두고(`/etc/docker/daemon.json`의 `"ip"`), 관리 포트는 Tailscale IP(`100.117.255.125`)에만 publish한다. 부팅 때 그 IP가 먼저 있어야 하므로 Docker는 tailscaled 다음에 뜬다(`systemd/docker-after-tailscale.conf`).
 - 서버에서만 만드는 파일: `jenkins/jenkins.env`, `dev-server/server.env`. 각 `.example`을 복사해 채운다.
 
 ## 처음 한 번
@@ -18,6 +22,13 @@
 sudo git clone https://lab.ssafy.com/s15-final/S15P31E104.git /srv/S15P31E104
 sudo chown -R ubuntu:ubuntu /srv/S15P31E104
 cd /srv/S15P31E104/infra
+
+# Docker 기본 publish 주소, tailscaled 다음에 Docker 기동, ufw
+echo '{"ip": "127.0.0.1", "log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "3"}}' | sudo tee /etc/docker/daemon.json
+sudo mkdir -p /etc/systemd/system/docker.service.d
+sudo ln -sf /srv/S15P31E104/infra/systemd/docker-after-tailscale.conf /etc/systemd/system/docker.service.d/after-tailscale.conf
+sudo systemctl daemon-reload && sudo systemctl restart docker
+sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow in on tailscale0
 
 # 개발 서버 env, Jenkins env 채우기
 cp dev-server/server.env.example dev-server/server.env
