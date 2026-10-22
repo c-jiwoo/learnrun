@@ -77,7 +77,7 @@ class UploadHoldRepositoryImpl
                             holds.delete(id)
                             return@transact DomainResult.Success(DiscardOutcome.KEPT)
                         }
-                        // data-model 16절 outbox 삭제 규칙의 예외. PENDING 행만 지우고 전송 중인 행은 ack를 받게 둔다.
+                        // data-model 16절 outbox 삭제 규칙의 예외. 남은 행은 모두 PENDING이다.
                         db.outboxDao().deletePendingRunRows(id)
                         db.runReportDetailDao().delete(id)
                         holds.delete(id)
@@ -97,8 +97,9 @@ class UploadHoldRepositoryImpl
         }
 
         /**
-         * 종료 tracking이 서버에 이미 반영됐거나 반영 중일 수 있으면 true다. tracking 서버 revision이 있거나,
-         * start를 뺀 영역 행이 한 번이라도 나갔으면(PENDING이 아니거나 시도 횟수가 있으면) 지우지 않는다.
+         * 서버에 이미 반영됐거나 반영 중일 수 있으면 true다. tracking 서버 revision이 있거나, start를 뺀 영역 행이 한 번이라도
+         * 나갔으면(PENDING이 아니거나 시도 횟수가 있으면) 지우지 않는다. START 행이 PENDING이 아니면(SYNCING·RETRY 등) 서버에
+         * START만 있는 run이 남을 수 있어 지우지 않는다. 서버 run 삭제(T090)가 정해지기 전까지는 보관하는 쪽을 택한다.
          */
         private suspend fun reachedServer(
             db: LearnRunDatabase,
@@ -114,8 +115,16 @@ class UploadHoldRepositoryImpl
             return db
                 .outboxDao()
                 .listByEntity(runId)
-                .filter { it.kind == OutboxKind.RUN && it.section != OutboxSections.START }
-                .any { it.state != SyncState.PENDING || it.attempts > 0 }
+                .filter { it.kind == OutboxKind.RUN }
+                .any { row ->
+                    if (row.section ==
+                        OutboxSections.START
+                    ) {
+                        row.state != SyncState.PENDING
+                    } else {
+                        row.state != SyncState.PENDING || row.attempts > 0
+                    }
+                }
         }
 
         private fun wake() = sync.requestSync(SyncReason.RUN_FINISHED)

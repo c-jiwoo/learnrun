@@ -64,8 +64,13 @@ public final class DemSampleTiles {
     }
   }
 
-  @SneakyThrows
   public static void write(Path file) {
+    write(file, ORIGIN_LATITUDE, ORIGIN_LONGITUDE);
+  }
+
+  /** 같은 값을 왼쪽 위 모서리가 ({@code originLatitude}, {@code originLongitude})인 타일로 쓴다. */
+  @SneakyThrows
+  public static void write(Path file, double originLatitude, double originLongitude) {
     int height = VALUES.length;
     int width = VALUES[0].length;
     Rasters rasters = new Rasters(width, height, 1, FieldType.FLOAT);
@@ -97,7 +102,7 @@ public final class DemSampleTiles {
             FieldTagType.ModelTiepoint,
             FieldType.DOUBLE,
             6,
-            List.of(0.0, 0.0, 0.0, ORIGIN_LONGITUDE, ORIGIN_LATITUDE, 0.0)));
+            List.of(0.0, 0.0, 0.0, originLongitude, originLatitude, 0.0)));
     // GTRasterTypeGeoKey(1025) = 1, RasterPixelIsArea
     directory.addEntry(
         new FileDirectoryEntry(

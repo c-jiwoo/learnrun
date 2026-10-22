@@ -24,8 +24,8 @@ import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.usecase.Celebration
 import com.learnrun.feature.report.usecase.FinalizeOutcome
-import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
 import com.learnrun.feature.report.usecase.MilestoneCelebration
+import com.learnrun.feature.report.usecase.RunResultFinalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -52,8 +52,10 @@ sealed interface ResultEvent {
  * hold 여부는 캐시하지 않고 매번 Room 값을 쓴다. 그래서 hold가 풀린 뒤 복원된 화면에는 "저장할까요?"가 없다.
  * 짧은 기록 질문에 답하지 않고 화면을 떠나면([onCleared]) hold를 푼다(FR-006). 화면 닫기 동작은 화면이 받은 콜백이 한다.
  *
- * 종료 직후(`FINISH`)·결과 알림(`NOTIFICATION`) 진입이면 화면을 열 때 [FinalizeRunResultUseCase]를 한 번 부르고, 같은 때 비교 대상 축하(T046)를 찾는다.
- * 기록 목록 재열람(`RECORDS`)은 둘 다 하지 않는다. 종료 처리가 끝나면 Room의 report가 바뀌어 화면이 다시 그려진다.
+ * 화면을 열 때 [RunResultFinalizer]로 종료 처리를 한 번 요청한다. 처리는 앱 범위에서 돌아 화면을 닫아도 끝까지 하고, 같은 run을
+ * 처리 중이면 그 처리를 기다린다. report가 이미 있으면 다시 계산하지 않는다. 기록 목록 재열람(`RECORDS`)도 report가 없으면 종료 처리를 한다.
+ * 비교 대상 축하(T046)는 종료 직후(`FINISH`)·결과 알림(`NOTIFICATION`) 진입에서만 찾는다.
+ * 종료 처리가 끝나면 Room의 report가 바뀌어 화면이 다시 그려진다.
  */
 @HiltViewModel
 class ResultViewModel
@@ -68,7 +70,7 @@ class ResultViewModel
         xpSource: XpSource,
         private val rules: ReportRuleSet,
         @param:ReportBackgroundScope private val backgroundScope: CoroutineScope,
-        finalize: FinalizeRunResultUseCase,
+        finalizer: RunResultFinalizer,
         private val celebration: MilestoneCelebration,
     ) : ViewModel() {
         private val runId: RunId? =
@@ -82,8 +84,7 @@ class ResultViewModel
         @Volatile
         private var unansweredHold = false
 
-        private val finalizeStatus =
-            MutableStateFlow(if (runId == null || entry == ReportEntry.RECORDS) FinalizeStatus.DONE else FinalizeStatus.RUNNING)
+        private val finalizeStatus = MutableStateFlow(if (runId == null) FinalizeStatus.DONE else FinalizeStatus.RUNNING)
 
         // 이번 화면에서 보일 축하. 축하 처리한 뒤에도 이 화면에서는 그대로 보인다.
         private val pendingCelebration = MutableStateFlow<Celebration?>(null)
@@ -132,15 +133,19 @@ class ResultViewModel
             }
 
         init {
-            if (runId != null && entry != ReportEntry.RECORDS) {
+            if (runId != null) {
+                // 처리는 앱 범위에서 돈다. 화면이 사라지면 결과를 기다리는 것만 멈춘다.
+                val finalizing = finalizer.start(runId, entry)
                 viewModelScope.launch {
                     finalizeStatus.value =
-                        when (finalize(runId, entry)) {
+                        when (finalizing.await()) {
                             is FinalizeOutcome.Finalized, FinalizeOutcome.AlreadyFinalized, FinalizeOutcome.Reopened -> FinalizeStatus.DONE
                             FinalizeOutcome.AwaitingWatchData -> FinalizeStatus.AWAITING_WATCH_DATA
                             is FinalizeOutcome.Failed -> FinalizeStatus.FAILED
                         }
                 }
+            }
+            if (runId != null && entry != ReportEntry.RECORDS) {
                 // 축하는 종료 처리를 기다리지 않는다. 이정표는 011이 기록 완료 이벤트로 따로 만든다.
                 viewModelScope.launch { pendingCelebration.value = celebration.find(runId, entry) }
             }
@@ -156,13 +161,18 @@ class ResultViewModel
             backgroundScope.launch { celebration.markShown(id, shown) }
         }
 
-        /** "보관": hold를 풀어 판정 없이 보관하고 보낸다. "워치만" 기록은 hold가 없어 답만 남긴다. */
+        /**
+         * "보관": hold를 풀어 판정 없이 보관하고 보낸다. "워치만" 기록은 hold가 없어 답만 남긴다.
+         * 풀지 못하면 답을 저장하지 않고 질문을 남긴다. 화면을 떠나면 [onCleared]가 다시 푼다.
+         */
         fun keep() {
             val id = runId ?: return
-            unansweredHold = false
             viewModelScope.launch {
-                holds.release(id)
-                savedStateHandle[KEY_ANSWER] = ShortRunAnswer.KEPT.name
+                // 실패하면 unansweredHold가 그대로라 질문이 남고, 화면을 떠날 때 다시 푼다.
+                if (holds.release(id) is DomainResult.Success) {
+                    unansweredHold = false
+                    savedStateHandle[KEY_ANSWER] = ShortRunAnswer.KEPT.name
+                }
             }
         }
 

@@ -309,7 +309,7 @@ class UploadHoldRepositoryTest {
         }
 
     @Test
-    fun `버리기는 전송 중인 SYNCING 행을 지우지 않고 늦게 온 ack는 오류 없이 무시한다`() =
+    fun `START가 전송 중(SYNCING)이면 버리기여도 지우지 않고 hold만 풀어 보관한다`() =
         runTest {
             runs.start(RepositoryFixtures.maintenanceStart(runId = runId))
             runs.finish(runId, shortResult(), holdUpload = true)
@@ -317,21 +317,42 @@ class UploadHoldRepositoryTest {
             var during: DomainResult<DiscardOutcome>? = null
             var syncingDuringDiscard: List<String> = emptyList()
             server.beforeReply = {
-                during = holds.discard(runId)
-                syncingDuringDiscard = account.outbox().filter { it.state == SyncState.SYNCING }.map { it.section }
+                // hold가 풀리면 같은 sync가 남은 행을 이어 보내므로 첫 전송(START)에서만 버리기를 누른다.
+                if (during == null) {
+                    syncingDuringDiscard = account.outbox().filter { it.state == SyncState.SYNCING }.map { it.section }
+                    during = holds.discard(runId)
+                }
             }
 
             coordinator.syncNow()
 
-            assertEquals(DomainResult.Success(DiscardOutcome.DISCARDED), during)
-            // 지운 것은 PENDING 행뿐이고 전송 중인 START는 남아 ack를 받았다.
+            // T090 결정 전까지는 서버에 START만 남는 run을 만들지 않도록 보관한다.
             assertEquals(listOf("start"), syncingDuringDiscard)
-            assertEquals(listOf(RunSection.START), server.sent.map { it.second })
-            assertTrue(account.outbox().isEmpty())
-            assertNull(runs.observe(runId).first())
+            assertEquals(DomainResult.Success(DiscardOutcome.KEPT), during)
+            assertNotNull(runs.observe(runId).first())
+            assertFalse(isHeld())
+            assertEquals(listOf(SyncReason.RUN_FINISHED), wakeups.reasons)
             val status = coordinator.observeStatus().first()
             assertNull(status.lastError)
-            assertEquals(SyncPhase.IDLE, status.phase)
+        }
+
+    @Test
+    fun `START가 재시도 대기(RETRY)이면 버리기여도 지우지 않고 보관한다`() =
+        runTest {
+            runs.start(RepositoryFixtures.maintenanceStart(runId = runId))
+            runs.finish(runId, shortResult(), holdUpload = true)
+            // START 전송이 실패해 재시도를 기다린다. 서버가 받았는지 알 수 없다.
+            val dao = account.db.outboxDao()
+            val start = dao.listByEntity(runId.toString()).single { it.section == "start" }
+            dao.update(start.copy(state = SyncState.RETRY, attempts = 1))
+
+            val outcome = holds.discard(runId)
+
+            assertEquals(DomainResult.Success(DiscardOutcome.KEPT), outcome)
+            assertNotNull(runs.observe(runId).first())
+            assertFalse(isHeld())
+            assertTrue("start" in sections())
+            assertEquals(listOf(SyncReason.RUN_FINISHED), wakeups.reasons)
         }
 
     @Test
@@ -340,9 +361,11 @@ class UploadHoldRepositoryTest {
             runs.start(RepositoryFixtures.maintenanceStart(runId = runId))
             runs.finish(runId, shortResult(), holdUpload = true)
             server.beforeReply = {
-                holds.discard(runId)
+                // 전송 중에 다른 경로로 행과 run이 모두 지워졌다.
                 val dao = account.db.outboxDao()
                 dao.listAll().forEach { dao.delete(it.mutationId) }
+                account.db.runUploadHoldDao().delete(runId.toString())
+                account.db.runDao().deleteRun(runId.toString())
             }
 
             coordinator.syncNow()
