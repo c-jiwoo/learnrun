@@ -76,7 +76,11 @@ class StageHomeNavigationTest {
         openStageStart()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route) }
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
-        composeRule.onNodeWithTag("stage_selection_challenge").performClick().assertIsSelected()
+        composeRule
+            .onNodeWithTag("stage_selection_challenge")
+            .performScrollTo()
+            .performClick()
+            .assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("22", substring = true)
 
         composeRule.runOnIdle { reader.publish(readyStagePlan(current = 6)) }
@@ -88,7 +92,7 @@ class StageHomeNavigationTest {
     fun `새 출발 준비 진입은 이전 선택을 이어 쓰지 않는다`() {
         show(FakeTodayRunPlanReader(readyStagePlan()))
         openStageStart()
-        composeRule.onNodeWithTag("stage_selection_challenge").performClick()
+        composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
         composeRule.runOnUiThread { navController.popBackStack() }
         openStageStart()
 
@@ -103,7 +107,11 @@ class StageHomeNavigationTest {
         composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("6", substring = true)
 
-        composeRule.onNodeWithTag("stage_selection_maintenance").performClick().assertIsSelected()
+        composeRule
+            .onNodeWithTag("stage_selection_maintenance")
+            .performScrollTo()
+            .performClick()
+            .assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("5", substring = true)
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20", substring = true)
     }
