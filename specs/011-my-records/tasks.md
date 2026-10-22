@@ -57,7 +57,7 @@ Epic: S15P31E104-217
 - [x] T016 [P] `DailyWeightSelector`와 `CurrentWeightPolicy`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/DailyWeightSelector.kt, CurrentWeightPolicy.kt)
 - [x] T017 `weight_records` entity·DAO·Room migration을 만든다. `(userId, source, externalRecordId)` unique, append-only (android/core/data/src/main/kotlin/com/learnrun/core/data/records/WeightRecordEntity.kt)
 - [x] T018 `WeightRecordRepository`를 구현한다. 체중 쓰기의 유일한 원본이다. `addManual(input, entryPoint)`는 `ONBOARDING`·`GOAL_CHANGE`·`RECORDS`만 받고 30~200kg·0.1kg를 검증하며, `upsertFromHealthConnect`는 범위·중복을 건너뛰고 수를 센다. `core/data` 안의 Room 트랜잭션 하나에서 체중 기록 insert + outbox + `CurrentWeightPolicy` 결과가 바뀔 때만 프로필 `currentWeightKg` 갱신과 그 patch outbox까지 쓴다. 002·013은 이 port만 부르고 프로필 체중을 직접 patch하지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/WeightRecordRepositoryImpl.kt)
-- [ ] T019 011 data 구현의 Hilt 모듈을 만들고 `WeightRecordRepository` 실제 구현을 바인딩한다. fakeDebug에서는 T007 fake를 바인딩한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/di/RecordsDataModule.kt)
+- [x] T019 011 data 구현의 Hilt 모듈을 만들고 `WeightRecordRepository` 실제 구현을 바인딩한다. fakeDebug도 기존 data 구조대로 공통 Room 저장소를 쓰고 API만 fake로 교체한다. T007의 외부 의존성 fake는 기록 fixture·조회 테스트에서 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/di/RecordsDataModule.kt)
 
 **Checkpoint**: port·fixture·완료 기록 view·케이던스 요약·그래프 기본형·체중 기록 저장이 준비됐다. User Story를 병렬로 시작할 수 있고, 002·013은 `WeightRecordRepository` 실제 구현을 쓸 수 있다(서버 동기화는 Phase 8).
 
