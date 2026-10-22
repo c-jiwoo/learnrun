@@ -2,9 +2,14 @@ package com.learnrun.feature.stage.home
 
 import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.stage.LowerStageSuggestionMarker
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
+import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,6 +29,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
+import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StageHomeViewModelTest {
@@ -32,6 +39,83 @@ class StageHomeViewModelTest {
     private val reader =
         object : TodayRunPlanReader {
             override fun observe(): Flow<TodayRunPlan> = plans
+        }
+
+    @Test
+    fun `계획 관찰만으로 제안을 기록하지 않고 화면에 표시한 원래 식별자를 전달한다`() =
+        runTest {
+            val calls = mutableListOf<Triple<Id, Int, LocalDate>>()
+            val marker =
+                marker { ladder, stage, week ->
+                    calls += Triple(ladder, stage, week)
+                    DomainResult.Success(Unit)
+                }
+            val viewModel = StageHomeViewModel(reader, MarkLowerStageSuggested(marker)).also { store.put("stage", it) }
+            val displayed = suggestionPlan()
+            viewModel.plan.test {
+                assertNull(awaitItem())
+                runCurrent()
+                plans.emit(displayed)
+                assertSame(displayed, awaitItem())
+                assertEquals(emptyList<Triple<Id, Int, LocalDate>>(), calls)
+                val updated = displayed.copy(version = 2, currentStageNumber = 6, weekStart = displayed.weekStart!!.plusWeeks(1))
+                plans.emit(updated)
+                assertSame(updated, awaitItem())
+                assertEquals(DomainResult.Success(Unit), viewModel.onLowerStageSuggestionShown(displayed))
+                assertEquals(listOf(Triple(displayed.ladderId!!, 5, displayed.weekStart!!)), calls)
+            }
+        }
+
+    @Test
+    fun `제안 저장 실패를 성공으로 바꾸거나 자동 재시도하지 않는다`() =
+        runTest {
+            var attempts = 0
+            val failure = DomainResult.Failure(DomainError.Offline)
+            val marker =
+                marker { _, _, _ ->
+                    attempts++
+                    if (attempts == 1) failure else error("Room unavailable")
+                }
+            val viewModel = StageHomeViewModel(reader, MarkLowerStageSuggested(marker)).also { store.put("stage", it) }
+            assertSame(failure, viewModel.onLowerStageSuggestionShown(suggestionPlan()))
+            advanceTimeBy(10_000)
+            assertEquals(1, attempts)
+            assertEquals(DomainResult.Failure(DomainError.Unavailable()), viewModel.onLowerStageSuggestionShown(suggestionPlan()))
+            assertEquals(2, attempts)
+        }
+
+    @Test
+    fun `화면 이탈로 제안 저장이 취소되면 취소를 그대로 전달한다`() =
+        runTest {
+            val cancelled = CancellationException("home left")
+            val marker = marker { _, _, _ -> throw cancelled }
+            val viewModel = StageHomeViewModel(reader, MarkLowerStageSuggested(marker)).also { store.put("stage", it) }
+            try {
+                viewModel.onLowerStageSuggestionShown(suggestionPlan())
+                org.junit.jupiter.api.Assertions
+                    .fail<Unit>("Cancellation must propagate")
+            } catch (actual: CancellationException) {
+                assertSame(cancelled, actual)
+            }
+        }
+
+    private fun suggestionPlan() =
+        TodayRunPlan(
+            version = 1,
+            readiness = StageReadiness.READY,
+            ladderId = Id(UUID(0, 4)),
+            currentStageNumber = 5,
+            weekStart = LocalDate.of(2026, 10, 19),
+            lowerStageSuggestion = true,
+        )
+
+    private fun marker(mark: suspend (Id, Int, LocalDate) -> DomainResult<Unit>) =
+        object : LowerStageSuggestionMarker {
+            override suspend fun markShown(
+                ladderId: Id,
+                currentStageNumber: Int,
+                weekStart: LocalDate,
+            ) = mark(ladderId, currentStageNumber, weekStart)
         }
 
     @BeforeEach

@@ -3,6 +3,19 @@
 
     <uses-feature android:name="android.hardware.type.watch" />
 
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Wear OS 5(API 35) 이하는 BODY_SENSORS, API 36 이상은 READ_HEART_RATE를 쓴다. -->
+    <uses-permission
+        android:name="android.permission.BODY_SENSORS"
+        android:maxSdkVersion="35" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
     <application
         android:name=".WearApplication"
         android:allowBackup="false"
@@ -22,6 +35,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- fake flavor에서는 비활성화하고 P2의 Fake 계약으로 교체한다. -->
+        <service
+            android:name=".sensor.WearExerciseService"
+            android:enabled="${platformWatchServiceEnabled}"
+            android:exported="false"
+            android:foregroundServiceType="health|location" />
     </application>
 
 </manifest>

@@ -76,6 +76,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -134,6 +135,118 @@ class ObserveTodayRunPlanTest {
 
     @After
     fun tearDown() = account.close()
+
+    @Test
+    fun `제안 조회는 노출을 저장하지 않고 표시 후에만 사라지며 다음 주에는 다시 평가한다`() =
+        runTest {
+            val sample = seed()
+            val state = sample.stageState!!.copy(reachedAt = now.minus(Duration.ofDays(21)))
+            account.db.stageDao().upsertStage(state.toEntity())
+            reader().test {
+                val displayed = awaitItem()
+                assertTrue(displayed.lowerStageSuggestion)
+                repeat(2) { assertEquals(displayed, reader().first()) }
+                val guide = account.db.weeklyRunGuideDao().get(account.userId.toString(), week)!!
+                assertNull(guide.guide.lowerStageSuggestedAt)
+                val storedState = account.db.stageDao().getStage(account.userId.toString())
+                val outbox = account.outbox()
+                assertEquals(
+                    DomainResult.Success(Unit),
+                    LowerStageSuggestionMarkerImpl(account.databases, clock).markShown(
+                        displayed.ladderId!!,
+                        displayed.currentStageNumber!!,
+                        displayed.weekStart!!,
+                    ),
+                )
+                val marked = awaitItem()
+                assertFalse(marked.lowerStageSuggestion)
+                assertEquals(displayed.copy(version = marked.version, lowerStageSuggestion = false), marked)
+                assertEquals(storedState, account.db.stageDao().getStage(account.userId.toString()))
+                assertEquals(outbox, account.outbox())
+                clock.advance(Duration.ofDays(7))
+                midnight.send(Unit)
+                val next = awaitItem()
+                assertTrue(next.lowerStageSuggestion)
+                assertEquals(week.plusWeeks(1), next.weekStart)
+                assertNull(
+                    account.db
+                        .weeklyRunGuideDao()
+                        .get(account.userId.toString(), next.weekStart!!)!!
+                        .guide.lowerStageSuggestedAt,
+                )
+                assertEquals(
+                    now,
+                    account.db
+                        .weeklyRunGuideDao()
+                        .get(account.userId.toString(), week)!!
+                        .guide.lowerStageSuggestedAt,
+                )
+                val step = LadderCalculator().stepAt(sample.stageLadders.single(), 6)!!
+                account.db.stageDao().upsertStage(
+                    state
+                        .copy(
+                            currentStageNumber = 6,
+                            reachedAt = clock.now(),
+                            maintenanceGoal = step.maintenanceGoal,
+                            challengeGoal = step.challengeGoal,
+                            targetPace = step.paceRange,
+                            belongingWeek = week.plusWeeks(1),
+                        ).toEntity(),
+                )
+                val promoted = awaitItem()
+                assertFalse(promoted.lowerStageSuggestion)
+                assertEquals(6, promoted.currentStageNumber)
+            }
+        }
+
+    @Test
+    fun `제안 판단은 같은 트랜잭션의 준비된 상태와 고정 시계로 계산한다`() =
+        runTest {
+            val sample = seed()
+            val oldState = sample.stageState!!.copy(reachedAt = now.minus(Duration.ofDays(21)))
+            account.db.stageDao().upsertStage(oldState.toEntity())
+            val rules = StageRuleEngineImpl()
+            val preparing =
+                object : StageRuleEngine by rules {
+                    override fun prepare(
+                        state: StageState?,
+                        reservations: List<LadderReservation>,
+                        clock: Clock,
+                        weekly: WeeklyPreparationContext,
+                    ): StartDecision =
+                        rules.prepare(state, reservations, clock, weekly).let {
+                            it.copy(stageState = it.stageState!!.copy(reachedAt = now))
+                        }
+                }
+            assertFalse(readerWith(preparing)().first().lowerStageSuggestion)
+
+            account.db.stageDao().upsertStage(oldState.toEntity())
+            var moved = false
+            val advancing =
+                object : StageRuleEngine by rules {
+                    override fun prepare(
+                        state: StageState?,
+                        reservations: List<LadderReservation>,
+                        clock: Clock,
+                        weekly: WeeklyPreparationContext,
+                    ): StartDecision =
+                        rules.prepare(state, reservations, clock, weekly).also {
+                            if (!moved) {
+                                this@ObserveTodayRunPlanTest.clock.advance(Duration.ofDays(7))
+                                moved = true
+                            }
+                        }
+                }
+            val plan = readerWith(advancing)().first()
+            assertEquals(week, plan.weekStart)
+            assertTrue(plan.lowerStageSuggestion)
+            assertNull(
+                account.db
+                    .weeklyRunGuideDao()
+                    .get(account.userId.toString(), week)!!
+                    .guide.lowerStageSuggestedAt,
+            )
+        }
 
     @Test
     fun `실제 3회 표본에서 0대3 유지와 2대3 도전을 일관된 현재 목표로 관찰한다`() =

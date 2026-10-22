@@ -7,6 +7,7 @@ import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.fatigue.FatigueEvaluationRepositoryImpl
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.permission.AndroidPermissionStateProvider
 import com.learnrun.core.data.repository.ConsentRepositoryImpl
@@ -29,6 +30,7 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
+import com.learnrun.core.domain.fatigue.FatigueEvaluationRepository
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
@@ -215,4 +217,7 @@ abstract class DataBindings {
 
     @Binds
     abstract fun authRepository(impl: AuthRepositoryImpl): AuthRepository
+
+    @Binds
+    abstract fun fatigueEvaluationRepository(impl: FatigueEvaluationRepositoryImpl): FatigueEvaluationRepository
 }

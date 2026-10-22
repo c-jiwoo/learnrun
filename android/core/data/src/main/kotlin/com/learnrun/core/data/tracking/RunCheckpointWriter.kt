@@ -56,8 +56,9 @@ class RunCheckpointWriter
         override suspend fun finish(
             session: RunSessionRecord,
             result: TrackingResult,
+            holdUpload: Boolean,
         ): DomainResult<Unit> {
-            val finished = runs.finish(session.runId, result)
+            val finished = runs.finish(session.runId, result, holdUpload = holdUpload)
             val error = (finished as? DomainResult.Failure)?.error
             // 이미 확정된 run(지난번에 확정 뒤 행 삭제 전에 죽은 경우)은 행만 지운다.
             // 다시 해도 같은 값이면 매번 실패하는 오류(값 검증 실패, run 없음)도 행을 지워 FINISHING에 갇히지 않게 한다.

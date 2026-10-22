@@ -20,11 +20,20 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -32,6 +41,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.theme.LearnRunShapes
 import com.learnrun.core.designsystem.theme.LearnRunSpacing
@@ -45,6 +56,7 @@ import com.learnrun.feature.stage.R
 import com.learnrun.feature.stage.runKindText
 import com.learnrun.feature.stage.stageAxisText
 import com.learnrun.feature.stage.stageGoalText
+import kotlin.math.roundToInt
 
 @Composable
 fun StageHomeRoute(
@@ -53,6 +65,7 @@ fun StageHomeRoute(
     onStartRun: () -> Unit,
     modifier: Modifier = Modifier,
     reselectionContent: @Composable (() -> Unit)? = null,
+    isHomeVisible: Boolean = true,
 ) {
     val plan by viewModel.plan.collectAsStateWithLifecycle()
     val current = plan
@@ -64,7 +77,15 @@ fun StageHomeRoute(
             }
         }
     } else {
-        StageHomeScreen(current, lockedContent, onStartRun, modifier, reselectionContent)
+        StageHomeScreen(
+            current,
+            lockedContent,
+            onStartRun,
+            modifier,
+            reselectionContent,
+            isHomeVisible = isHomeVisible,
+            onLowerStageSuggestionShown = { viewModel.onLowerStageSuggestionShown(it) },
+        )
     }
 }
 
@@ -75,6 +96,8 @@ fun StageHomeScreen(
     onStartRun: () -> Unit,
     modifier: Modifier = Modifier,
     reselectionContent: @Composable (() -> Unit)? = null,
+    isHomeVisible: Boolean = true,
+    onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit = {},
 ) {
     if (plan.readiness != StageReadiness.READY) {
         lockedContent()
@@ -100,6 +123,9 @@ fun StageHomeScreen(
                 modifier = Modifier.semantics { heading() },
             )
             CurrentStageCard(plan)
+            if (isHomeVisible) {
+                LowerStageSuggestion(plan, onLowerStageSuggestionShown)
+            }
             NextRunCard(plan)
             if (plan.reselectionRequired) reselectionContent?.invoke()
             Button(
@@ -118,6 +144,49 @@ fun StageHomeScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = WhiteGlassStyle.transparent),
             ) {
                 Text(stringResource(R.string.stage_start_run), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LowerStageSuggestion(
+    plan: TodayRunPlan,
+    onShown: suspend (TodayRunPlan) -> Unit,
+) {
+    // 저장 후 Room의 제안 플래그가 꺼져도 이번 방문에서는 읽을 수 있게 남긴다.
+    // 사다리 id는 계정별이며, 주·현재 단계가 바뀌면 이전 안내를 버린다.
+    key(plan.ladderId, plan.currentStageNumber, plan.weekStart) {
+        var displayedPlan by remember { mutableStateOf(plan.takeIf { it.lowerStageSuggestion }) }
+        LaunchedEffect(plan.lowerStageSuggestion) {
+            if (displayedPlan == null && plan.lowerStageSuggestion) displayedPlan = plan
+        }
+        val displayed = displayedPlan
+        if (displayed != null) {
+            var textVisible by remember { mutableStateOf(false) }
+            var attempted by remember { mutableStateOf(false) }
+            val latestOnShown by rememberUpdatedState(onShown)
+            val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow
+                .collectAsStateWithLifecycle()
+            GlassCard {
+                Text(
+                    stringResource(R.string.stage_lower_suggestion),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier =
+                        Modifier.testTag("stage_lower_suggestion").onGloballyPositioned { coordinates ->
+                            val bounds = coordinates.boundsInWindow()
+                            textVisible =
+                                bounds.width.roundToInt() >= coordinates.size.width && bounds.height.roundToInt() >= coordinates.size.height
+                        },
+                )
+            }
+            LaunchedEffect(textVisible, lifecycleState) {
+                if (textVisible && lifecycleState == Lifecycle.State.RESUMED && !attempted) {
+                    // 배치만 된 화면이나 화면 전환 중인 홈을 표시 완료로 기록하지 않는다.
+                    withFrameNanos { }
+                    attempted = true
+                    latestOnShown(displayed)
+                }
             }
         }
     }
