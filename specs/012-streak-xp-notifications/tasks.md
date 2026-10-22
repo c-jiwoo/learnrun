@@ -42,7 +42,7 @@ Epic: S15P31E104-241
 - [x] T009 [P] 서버 JPA 엔티티·repository 작성 (server/src/main/java/com/learnrun/engagement/)
 - [x] T010 [P] Retrofit `EngagementApi`(xp-awards·streak-weeks·streak-weeks:sync·notification-settings·reminder-logs:sync·engagement) 작성. contracts/openapi.yaml 1.1.0을 따른다. server flavor Hilt 모듈 `EngagementApiModule` 포함 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/EngagementApi.kt)
 - [x] T011 [P] `FakeEngagementApi` 작성: run 동기화 직후 같은 규칙으로 XP 확정 행 주입(`confirmAward`), 주 병합·설정 저장 응답, debug 메뉴 "다른 기기에서 저장"(서버 설정의 `notificationDeviceId`를 다른 값으로 바꿈) fake flavor Hilt 모듈 포함. 010 FakeFeedbackApi처럼 core:data fake source set에 둔다 (android/core/data/src/fake/kotlin/com/learnrun/core/data/engagement/FakeEngagementApi.kt)
-- [ ] T012 001 `SyncCoordinator`에 engagement 동기화 단계를 run 다음 순서로 등록(XP 증분 조회, 주 결과 sync, 알림 설정 조회, reminder log) (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/EngagementSyncStep.kt)
+- [x] T012 001 `SyncCoordinator`에 engagement 동기화 단계를 run 다음 순서로 등록(XP 증분 조회, 주 결과 sync, 알림 설정 조회, reminder log). 001 `SyncCoordinatorImpl`에는 전송 뒤 `SyncStep` 목록(Hilt multibinding) hook만 더하고, 012 하위 단계(`EngagementSyncPart`)는 각 User Story가 더한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/EngagementSyncStep.kt)
 
 **Checkpoint**: 모델·저장 구조·fake port 준비 완료
 
