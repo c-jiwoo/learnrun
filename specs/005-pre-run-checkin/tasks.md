@@ -126,7 +126,7 @@ Epic: S15P31E104-139
 ### Implementation for User Story 3
 
 - [ ] T040 [P] [US3] 위치 서비스 켜짐 여부를 006 `LocationUpdates.availability()`로 `ObservePreRunState`에 연결한다. 006 구현이 `PROVIDERS_CHANGED_ACTION`으로 이미 내므로 별도 provider는 만들지 않는다(research §2) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunState.kt)
-- [ ] T041 [US3] `GpsReadinessEvaluator`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/GpsReadinessEvaluator.kt)
+- [x] T041 [US3] `GpsReadinessEvaluator`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/GpsReadinessEvaluator.kt)
 - [ ] T042 [US3] `GpsFixMonitor`를 006 `LocationUpdates.fixes()`(구현 `FusedLocationSource`, 1초 고정밀) 위에 `repeatOnLifecycle(STARTED)`로 구현하고 `ObservePreRunState.gps`와 `primaryAction` 규칙에 연결한다. `primaryAction.Start`는 GPS·체크인·방식 잠금 조건과 함께 PHONE의 `phonePosition` 필수 조건을 적용하며, 005 전용 위치 소스는 만들지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/location/GpsFixMonitor.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunState.kt)
 - [ ] T043 [US3] `GpsStartBar`(상태 문구, 시작 버튼, 첫 구간 튐 안내 한 번·`gpsJumpNoticeShownAt` 저장)를 만든다. READY fix(`lastFix`)는 006 `StartRequest`에 필드가 없으므로 요청에 넣지 않고 005 품질 로그에만 남긴다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/GpsStartBar.kt)
 - [ ] T044 [US3] `LocationPermissionCard`: 001 `PermissionStateProvider.requestNext()`/`openSettings()`, 위치 서비스 꺼짐이면 `Settings.ACTION_LOCATION_SOURCE_SETTINGS`, 돌아오면 GPS 재탐색. 화면 밖 다른 기능은 막지 않는다(FR-021) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/LocationPermissionCard.kt)
