@@ -55,6 +55,8 @@ import com.learnrun.core.data.records.CompletedRecordView
 import com.learnrun.core.data.records.CompletedRecordsDao
 import com.learnrun.core.data.records.RunCadenceSummaryDao
 import com.learnrun.core.data.records.RunCadenceSummaryEntity
+import com.learnrun.core.data.records.WeightRecordDao
+import com.learnrun.core.data.records.WeightRecordEntity
 import com.learnrun.core.data.report.RecordCardDao
 import com.learnrun.core.data.report.RecordCardEntity
 import com.learnrun.core.data.report.RunReportDetailDao
@@ -84,9 +86,10 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 9: 004 즉시 프로필 변경 근거와 적용한 프로필 목표 추가(수동 8→9 migration).
  * - 10: 009 기록 카드 record_cards 표 추가(표만 늘어 AutoMigration).
  * - 11: 011 완료 기록 view·케이던스 요약 캐시 추가(수동 10→11 migration).
+ * - 12: 011 체중 기록 원본 추가(수동 11→12 migration).
  */
 @Database(
-    version = 11,
+    version = 12,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -141,6 +144,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         FeedbackReactionEntity::class,
         RecordCardEntity::class,
         RunCadenceSummaryEntity::class,
+        WeightRecordEntity::class,
     ],
 )
 @TypeConverters(Converters::class)
@@ -188,4 +192,6 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun completedRecordsDao(): CompletedRecordsDao
 
     abstract fun runCadenceSummaryDao(): RunCadenceSummaryDao
+
+    abstract fun weightRecordDao(): WeightRecordDao
 }

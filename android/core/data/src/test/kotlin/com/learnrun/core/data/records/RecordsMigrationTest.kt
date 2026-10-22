@@ -6,7 +6,13 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.records.ManualWeightInput
+import com.learnrun.core.domain.records.WeightEntryPoint
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -16,6 +22,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
@@ -45,7 +53,7 @@ class RecordsMigrationTest {
                     }
                 val db = provider.open(userId)
                 val sqlite = db.openHelper.writableDatabase
-                assertEquals(11, sqlite.version)
+                assertEquals(12, sqlite.version)
                 assertEquals(before, snapshot(sqlite, tables))
                 assertEquals(listOf("old-run"), db.completedRecordsDao().getAll(userId.toString()).map { it.run.id })
                 val projected = CadenceSummaryProjector(db).refresh(userId.toString(), "old-run")!!
@@ -65,6 +73,17 @@ class RecordsMigrationTest {
                 val reopened = provider.open(userId)
                 assertEquals(projected, reopened.runCadenceSummaryDao().getCurrent(userId.toString(), "old-run"))
                 assertEquals(before, snapshot(reopened.openHelper.readableDatabase, tables))
+                val ids = SeededIdGenerator(1117)
+                val clock = FixedClock(Instant.parse("2026-10-23T12:00:00Z"), ZoneId.of("Asia/Seoul"))
+                val weights = WeightRecordRepositoryImpl(provider, OutboxWriter(ids), clock, ids)
+                val weight =
+                    weights.addManual(ManualWeightInput(clock.now(), clock.zoneId(), 70.2), WeightEntryPoint.RECORDS).getOrNull()!!
+                provider.lock()
+                val withWeight = provider.open(userId)
+                assertEquals(
+                    listOf(weight),
+                    withWeight.weightRecordDao().listAll(userId.toString()).map { it.toDomain() },
+                )
             } finally {
                 provider.delete(userId)
             }
