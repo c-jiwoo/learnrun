@@ -17,12 +17,14 @@ services:
     environment:
       JAVA_OPTS: "-Djenkins.install.runSetupWizard=false -Xmx2g"
       JENKINS_OPTS: "--httpListenAddress=100.117.255.125 --httpPort=8081 --prefix=/jenkins"
-      CASC_JENKINS_CONFIG: /var/jenkins_home/casc.yaml
+      CASC_JENKINS_CONFIG: /var/jenkins_home/casc/casc.yaml
       # host network라 Testcontainers 컨테이너는 localhost로 붙는다.
       TESTCONTAINERS_HOST_OVERRIDE: localhost
     volumes:
       - jenkins-home:/var/jenkins_home
-      - ./casc.yaml:/var/jenkins_home/casc.yaml:ro
+      # 파일 하나가 아니라 폴더를 붙인다. git pull은 파일을 새로 써서 바꾸므로 파일 mount는 옛 내용을 계속 본다.
+      # 바꾼 뒤에는 Jenkins 재시작 없이 /jenkins/configuration-as-code/reload로 반영한다(infra/README.md).
+      - ./casc:/var/jenkins_home/casc:ro
       - /var/run/docker.sock:/var/run/docker.sock
       # 개발 서버 env. Jenkinsfile 배포 단계가 LEARNRUN_ENV_FILE로 읽는다.
       - ../dev-server:/srv/learnrun-env:ro
