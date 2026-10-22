@@ -1,0 +1,135 @@
+package com.learnrun.core.designsystem.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+
+/**
+ * 한 줄 입력 칸. 쉬고 있을 때는 오목한 `field` 면에 얇은 테두리, 초점이 가면 흰 면에 주요 테두리·`focusLip`·바깥 `focusRing`을 두른다.
+ * [label]은 칸 위, [suffix]는 칸 안 오른쪽(단위·글자 수)에 둔다. 도움말과 오류 문구는 부르는 화면이 칸 아래에 따로 둔다.
+ * [modifier]는 입력 칸 자체에 붙어 test tag와 텍스트 입력 동작을 그대로 받는다.
+ */
+@Composable
+fun LearnRunTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    suffix: String? = null,
+    isError: Boolean = false,
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+) {
+    val colors = LearnRunTheme.colors
+    val sizes = LearnRunTheme.sizes
+    val shape = LearnRunTheme.shapes.field
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val active = focused && enabled
+    val ring = sizes.focusRing
+    val ringColor = colors.focusRing
+    val textStyle = LearnRunTheme.typography.title.copy(color = if (enabled) colors.textPrimary else colors.textDisabled)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        singleLine = true,
+        textStyle = textStyle,
+        keyboardOptions = keyboardOptions,
+        interactionSource = interaction,
+        cursorBrush = SolidColor(colors.primary.mid),
+        decorationBox = { innerTextField ->
+            Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+                if (label != null) {
+                    Text(text = label, style = LearnRunTheme.typography.labelSmall, color = colors.textSecondary)
+                }
+                val frame =
+                    when {
+                        isError -> Modifier.background(colors.surface).border(sizes.selectionBorder, colors.danger.end, shape)
+                        active -> Modifier.background(colors.surface).border(sizes.selectionBorder, colors.primary.mid, shape)
+                        else -> Modifier.background(colors.field).border(sizes.fieldBorder, colors.keyLip, shape)
+                    }
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = sizes.field)
+                            .then(
+                                if (active && !isError) {
+                                    Modifier
+                                        .drawBehind {
+                                            val spread = ring.toPx()
+                                            val outline =
+                                                shape.createOutline(
+                                                    Size(size.width + spread * 2, size.height + spread * 2),
+                                                    layoutDirection,
+                                                    this,
+                                                )
+                                            translate(-spread, -spread) { drawOutline(outline, ringColor) }
+                                        }.keycap(shape, colors.focusLip, LearnRunTheme.elevation.fieldFocus)
+                                } else {
+                                    Modifier
+                                },
+                            ).clip(shape)
+                            .then(frame)
+                            .padding(horizontal = LearnRunTheme.spacing.cardPadding),
+                    horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty() && placeholder != null) {
+                            Text(text = placeholder, style = textStyle.copy(color = colors.textDisabled))
+                        }
+                        innerTextField()
+                    }
+                    if (suffix != null) {
+                        Text(text = suffix, style = LearnRunTheme.typography.label, color = colors.textSecondary)
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Preview(name = "라벨 · 글자 수 · 비어 있음 · 오류")
+@Composable
+private fun LearnRunTextFieldPreview() {
+    PreviewScreen {
+        LearnRunTextField(value = "지현", onValueChange = {}, label = "닉네임", suffix = "2 / 12")
+        LearnRunTextField(
+            value = "",
+            onValueChange = {},
+            label = "목표 시간(분)",
+            placeholder = "30",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        LearnRunTextField(value = "1", onValueChange = {}, label = "닉네임", isError = true)
+    }
+}

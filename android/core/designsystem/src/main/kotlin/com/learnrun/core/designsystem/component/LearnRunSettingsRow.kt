@@ -1,0 +1,174 @@
+package com.learnrun.core.designsystem.component
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import com.learnrun.core.designsystem.R
+import com.learnrun.core.designsystem.component.diorama.SettingsKey
+import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+
+/** 설정 행을 묶는 toy 카드. 안쪽 행은 [LearnRunSettingsRow]로 채우고 두 번째 행부터 `divider = true`를 준다. */
+@Composable
+fun LearnRunSettingsCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    LearnRunCard(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = LearnRunTheme.spacing.lg, vertical = LearnRunTheme.spacing.xxs),
+        content = content,
+    )
+}
+
+/** 설정 그룹 머리. 색 아이콘 키와 그룹 이름을 나란히 둔다. */
+@Composable
+fun LearnRunSettingsGroupHeader(
+    title: String,
+    @DrawableRes icon: Int,
+    tone: SettingsKeyTone,
+    modifier: Modifier = Modifier,
+    textModifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = LearnRunTheme.spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingsKey(icon = icon, tone = tone)
+        Text(
+            text = title,
+            style = LearnRunTheme.typography.label,
+            color = LearnRunTheme.colors.textStrong,
+            modifier = textModifier.semantics { heading() },
+        )
+    }
+}
+
+/**
+ * 설정 카드 안 한 줄. 제목 아래 [description]을, 오른쪽에 [value]와 [trailing](스위치 등)을 둔다.
+ * [onClick]이 있으면 줄 전체를 누를 수 있고 오른쪽 끝에 꺾쇠를 보인다. [leading]은 제목 앞 아이콘 키 자리다.
+ */
+@Composable
+fun LearnRunSettingsRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    value: String? = null,
+    valueColor: Color = LearnRunTheme.colors.textSecondary,
+    titleColor: Color = LearnRunTheme.colors.textPrimary,
+    titleBold: Boolean = false,
+    descriptionColor: Color = LearnRunTheme.colors.textSecondary,
+    divider: Boolean = false,
+    enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    Column(modifier.fillMaxWidth()) {
+        if (divider) HorizontalDivider(color = colors.line)
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
+                    .heightIn(min = LearnRunTheme.sizes.settingsRow)
+                    .padding(horizontal = spacing.xxs, vertical = spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leading?.invoke()
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                Text(
+                    text = title,
+                    style = LearnRunTheme.typography.body.let { if (titleBold) it.copy(fontWeight = FontWeight.Bold) else it },
+                    color = if (enabled) titleColor else colors.textDisabled,
+                )
+                if (description != null) {
+                    Text(text = description, style = LearnRunTheme.typography.caption, color = descriptionColor)
+                }
+            }
+            if (value != null) {
+                Text(text = value, style = LearnRunTheme.typography.labelSmall, color = valueColor)
+            }
+            trailing?.invoke()
+            if (onClick != null) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_lucide_chevron_right),
+                    contentDescription = null,
+                    tint = colors.textDisabled,
+                    modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "그룹 · 이동 행과 스위치 행")
+@Composable
+private fun LearnRunSettingsGroupPreview() {
+    PreviewScreen {
+        Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+            LearnRunSettingsGroupHeader("목표·달리기", R.drawable.ic_lucide_target, SettingsKeyTone.PRIMARY)
+            LearnRunSettingsCard {
+                LearnRunSettingsRow("목표·주간 빈도", value = "주 3회", onClick = {})
+                LearnRunSettingsRow("실력 재기", description = "첫 측정과 같은 방식으로 다시 재요", divider = true, onClick = {})
+                LearnRunSettingsRow(
+                    "음성 안내",
+                    description = "1km마다 구간 페이스와 상태를 알려 줘요",
+                    divider = true,
+                    trailing = { LearnRunSwitch(checked = true, onCheckedChange = {}) },
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "앞 아이콘 키 · 상태 값")
+@Composable
+private fun LearnRunSettingsRowLeadingPreview() {
+    PreviewScreen {
+        LearnRunSettingsCard {
+            LearnRunSettingsRow(
+                "위치",
+                titleBold = true,
+                description = "항상 허용",
+                value = "허용",
+                valueColor = LearnRunTheme.colors.successText,
+                leading = { SettingsKey(R.drawable.ic_lucide_map_pin, SettingsKeyTone.GREEN) },
+            )
+            LearnRunSettingsRow(
+                "알림",
+                titleBold = true,
+                description = "달리기 알림을 받을 수 없어요.",
+                value = "허용 안 함",
+                valueColor = LearnRunTheme.colors.cautionText,
+                divider = true,
+                leading = { SettingsKey(R.drawable.ic_lucide_bell, SettingsKeyTone.ORANGE) },
+            )
+        }
+    }
+}

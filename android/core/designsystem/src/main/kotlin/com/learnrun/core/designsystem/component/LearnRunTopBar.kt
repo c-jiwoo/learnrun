@@ -1,0 +1,109 @@
+package com.learnrun.core.designsystem.component
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import com.learnrun.core.designsystem.R
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+
+/** 흰 원형 키. 보이는 크기는 `roundButton`이고 터치 영역은 `touchTarget` 이상이다. */
+@Composable
+fun LearnRunRoundIconButton(
+    @DrawableRes icon: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = LearnRunTheme.shapes.circle
+    Box(
+        modifier =
+            modifier
+                .minimumInteractiveComponentSize()
+                .size(LearnRunTheme.sizes.roundButton)
+                .keycap(shape, LearnRunTheme.colors.keyLip, LearnRunTheme.elevation.key)
+                .clip(shape)
+                .background(LearnRunTheme.colors.surface)
+                .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = contentDescription,
+            tint = LearnRunTheme.colors.textPrimary,
+            modifier = Modifier.size(LearnRunTheme.sizes.icon),
+        )
+    }
+}
+
+/**
+ * 뒤로 키와 제목. [eyebrow]는 제목 위 한 줄 설명이고 [trailing]은 오른쪽 끝 요약 값(목표 페이스 등)이다.
+ * 위쪽 시스템 인셋은 부르는 화면이 처리한다.
+ */
+@Composable
+fun LearnRunTopBar(
+    title: String,
+    onBack: () -> Unit,
+    backContentDescription: String,
+    modifier: Modifier = Modifier,
+    eyebrow: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = LearnRunTheme.spacing.xl),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LearnRunRoundIconButton(R.drawable.ic_lucide_chevron_left, backContentDescription, onBack)
+        Column(Modifier.weight(1f)) {
+            if (eyebrow != null) {
+                Text(text = eyebrow, color = LearnRunTheme.colors.textStrong, style = LearnRunTheme.typography.labelSmall)
+            }
+            Text(
+                text = title,
+                color = LearnRunTheme.colors.textPrimary,
+                style = LearnRunTheme.typography.headline,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        trailing?.invoke()
+    }
+}
+
+@Preview(name = "설명·오른쪽 값")
+@Composable
+private fun LearnRunTopBarPreview() {
+    PreviewScreen {
+        LearnRunTopBar(
+            title = "6단계 · 22분 이어 달리기",
+            onBack = {},
+            backContentDescription = "홈으로",
+            eyebrow = "이번 주 3번째 · 기록 도전",
+            trailing = { Text("7'35\"~8'05\"", style = LearnRunTheme.typography.numberSmall, color = LearnRunTheme.colors.primaryText) },
+        )
+    }
+}
+
+@Preview(name = "제목만")
+@Composable
+private fun LearnRunTopBarTitleOnlyPreview() {
+    PreviewScreen { LearnRunTopBar(title = "인터벌 26분", onBack = {}, backContentDescription = "홈으로") }
+}

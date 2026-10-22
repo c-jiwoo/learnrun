@@ -19,20 +19,32 @@
 | `LearnRunPrimaryButton` / `LearnRunSecondaryButton` / `LearnRunTextButton` | 주요·보조·텍스트 버튼 | 있음. 디오라마 키캡 스타일로 바꿔야 함 |
 | `LearnRunConfirmDialog` / `LearnRunAlertDialog` | 확인·안내 다이얼로그 | 있음 |
 | `SyncStatusBanner` | 동기화·오프라인 배너 | 있음 |
-| `LearnRunCard` | toy 카드 | 만들 것 |
-| `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 만들 것 |
-| `LearnRunControlButton` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료 | 만들 것 |
-| `LearnRunSegmented` | 세그먼트·키 선택 | 만들 것 |
+| `LearnRunCard` | toy 카드 | 있음 |
+| `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 있음 |
+| `LearnRunControlButton` / `LearnRunControlToggle` / `LearnRunPlayButton` / `LearnRunHoldButton` / `LearnRunControlDock` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료, 반투명 조작 독 | 있음 |
+| `LearnRunSegmented` | 세그먼트·키 선택 | 있음 |
 | `LearnRunToggle` | 켜짐·꺼짐 토글 | 만들 것 |
-| `LearnRunTag` | 상태 태그 | 만들 것 |
-| `LearnRunSheet` | 하단 시트 | 만들 것 |
-| `LearnRunTopBar` | 뒤로·제목 | 만들 것 |
-| `LearnRunNavIsland` | 하단 메뉴 아일랜드: 홈·기록·설정 | 만들 것 |
-| `StageNode` | 단계 노드: 완료·깃발·현재·기록 도전·잠김 | 만들 것 |
-| `ZoneEmblem` | 지형 엠블럼 | 만들 것 |
-| `PaceGauge` | 느림·범위·빠름 게이지 | 만들 것 |
-| `RunMap` | 경로 지도·GPS 상태색을 쓰는 내 위치 마커 | 만들 것 |
-| `Island` | 단계별 섬. 단계 번호를 시드로 사용 | 만들 것 |
+| `LearnRunSwitch` | 켜짐·꺼짐 스위치: 주요 그라데이션 홈·회색 오목 홈, 흰 손잡이 | 있음 |
+| `LearnRunTag` | 상태 태그 | 있음 |
+| `LearnRunSheet` | 하단 시트 | 있음 |
+| `LearnRunTopBar` / `LearnRunRoundIconButton` | 뒤로·제목, 원형 아이콘 키 | 있음 |
+| `LearnRunNavIsland` | 하단 메뉴 아일랜드: 홈·기록·설정 | 있음 |
+| `SettingsKey` | 설정 그룹 머리·권한 행의 색 아이콘 키 | 있음 |
+| `LearnRunSettingsCard` / `LearnRunSettingsRow` / `LearnRunSettingsGroupHeader` | 설정 행 묶음 카드, 행, 그룹 머리 | 있음 |
+| `LearnRunTextLink` | 글자만 있는 링크 버튼 | 있음 |
+| `StageNode` | 단계 노드: 완료·깃발·현재·기록 도전·잠김 | 있음 |
+| `ZoneEmblem` | 지형 엠블럼 | 있음 |
+| `LearnRunPaceGauge` / `LearnRunPaceTag` | 느림·범위·빠름 게이지, 페이스 상태 태그 | 있음 |
+| `RunMap` | 경로 지도·GPS 상태색을 쓰는 내 위치 마커 | 있음 |
+| `Island` | 단계별 섬. 단계 번호를 시드로 사용 | 있음 |
+| `StageIslands` / `ZoneSky` | 홈 디오라마: 지난·지금·다음 단계 섬과 하늘길, 노드·이름표·추천 알약 / 지형 하늘 바탕 | 있음 |
+| `WeekFlags` | 이번 주 깃발 칸 | 있음 |
+| `LearnRunStepProgress` | 첫 실행 진행 막대와 단계 수 알약 | 있음 |
+| `LearnRunChoiceCard` / `LearnRunChoiceRow` / `LearnRunRadioMark` / `LearnRunCheckBox` / `LearnRunChoiceChip` | 하나만 고르는 선택 카드·줄, 라디오·체크 표시, 작은 선택 칩 | 있음 |
+| `LearnRunTextField` | 한 줄 입력 칸: 쉴 때 오목, 초점이면 테두리·lip·바깥 링 | 있음 |
+| `LearnRunSquareKey` | 아이콘만 있는 네모 키캡(주간 빈도 −/+) | 있음 |
+| `LearnRunIconTile` | 그라데이션 아이콘 타일(권한·배터리 안내) | 있음 |
+| `FirstRunScaffold` / `FirstRunHeading` / `FirstRunSceneArt` / `MiniIslandTile` | 첫 실행 화면 틀(하늘·디오라마·진행 막대·CTA), Jua 제목, 화면별 도시 섬 소품, 지형 미니 섬 타일 | 있음 |
 
 ## 커스텀 테마(LearnRunTheme)
 
@@ -75,6 +87,40 @@ LearnRunTheme {
 | `cardLip` | #DCE2F1 |
 | `keyLip` | #D5DCEF |
 | `inverseSurface` | #141A2E |
+| `line` | #141A2E, 알파 8% |
+| `keyDisabled` | #DDE2EE |
+| `keyDisabledLip` | #C5CCDC |
+| `scrim` | #141A2E, 알파 42% |
+| `glass` | #FFFFFF, 알파 82% |
+| `glassLip` | #CDD6EC, 알파 95% |
+| `thumbLip` | #141A2E, 알파 16% |
+
+`scrim`은 시트 뒤 어둠막, `glass`·`glassLip`은 하단 메뉴 아일랜드의 반투명 면과 lip, `thumbLip`은 스위치 손잡이 아래 lip이다.
+
+### 선택·입력
+
+| 토큰 | 값 |
+| --- | --- |
+| `selectedSurface` | #F5F3FF |
+| `selectedLip` | #4B3FD0 |
+| `controlBorder` | #C9D0EA |
+| `focusLip` | #C9C2FF |
+| `focusRing` | #6C5CFF, 알파 10% |
+| `progressDone` | #9DB0FF |
+| `progressDoneLip` | #7686E0 |
+
+고른 선택 카드는 `selectedSurface` 면에 `primary.mid` 테두리와 `selectedLip`을 쓴다. 고르지 않은 라디오·체크 칸 테두리는 `controlBorder`다. 입력 칸에 초점이 가면 `primary.mid` 테두리, `focusLip`, 바깥 `focusRing`을 두른다. 진행 막대의 지난 칸은 `progressDone`·`progressDoneLip`, 지금 칸은 `primary`·`primaryLip`, 남은 칸은 `glass`·`glassLip`이다.
+
+### 아이콘 타일
+
+| 토큰 | start → end | lip |
+| --- | --- | --- |
+| `tileBlue` | #6C8BFF → #3D5AFE | #2F33B8 |
+| `tileGreen` | #4CC38A → #2F9E5B | #1F7A44 |
+| `tileViolet` | #A07CFF → #7C4DFF | #5B2FD6 |
+| `tileAmber` | #FFC65C → #E09A2B | #A9701A |
+
+권한·배터리 안내의 아이콘 타일이다. 흰 아이콘(`onAccent`)을 올린다.
 
 ### 글자
 
@@ -109,9 +155,12 @@ LearnRunTheme {
 | --- | --- |
 | `success` | #1DB97A |
 | `successText` | #17714A |
+| `successBackground` | #EAF7EF |
+| `successLip` | #C9EAD6 |
 | `warning` | #E0A21E |
 | `warningText` | #8A4E0E |
 | `warningBackground` | #FFF4E0 |
+| `warningLip` | #F3DDB4 |
 
 ### 페이스
 
@@ -177,12 +226,14 @@ LearnRunTheme {
 
 | 토큰 | 글꼴 | 굵기 | 크기(sp) | 줄 높이(sp) | 자간(em) |
 | --- | --- | --- | --- | --- | --- |
+| `countdown` | Jua | Regular(400) | 112 | 112 | -0.01 |
 | `display` | Jua | Regular(400) | 32 | 38 | -0.01 |
 | `headline` | Jua | Regular(400) | 23 | 27 | -0.01 |
 | `title` | Noto Sans KR | Bold(700) | 16 | 16 × 1.35 | 기본값 |
 | `body` | Noto Sans KR | Normal(400) | 15 | 15 × 1.45 | 기본값 |
 | `bodySmall` | Noto Sans KR | Normal(400) | 13 | 13 × 1.45 | 기본값 |
 | `label` | Noto Sans KR | Bold(700) | 14 | 14 × 1.3 | 기본값 |
+| `labelSmall` | Noto Sans KR | Bold(700) | 12 | 12 × 1.3 | 기본값 |
 | `caption` | Noto Sans KR | Normal(400) | 12 | 12 × 1.45 | 기본값 |
 | `micro` | Noto Sans KR | Bold(700) | 11 | 11 × 1.3 | 기본값 |
 | `numberHero` | Manrope | ExtraBold(800) | 64 | 64 | -0.05 |
@@ -211,6 +262,7 @@ LearnRunTheme {
 | `screenHorizontal` | 16 |
 | `section` | 14 |
 | `cardPadding` | 18 |
+| `segmentInset` | 5 |
 
 ## 반경
 
@@ -224,8 +276,15 @@ LearnRunTheme {
 | `segment` | RoundedCornerShape(20.dp) |
 | `segmentOption` | RoundedCornerShape(15.dp) |
 | `inset` | RoundedCornerShape(18.dp) |
+| `swatch` | RoundedCornerShape(7.dp) |
 | `pill` | RoundedCornerShape(percent = 50) |
 | `circle` | CircleShape |
+| `choice` | RoundedCornerShape(22.dp) |
+| `field` | RoundedCornerShape(20.dp) |
+| `squareKey` | RoundedCornerShape(20.dp) |
+| `iconTile` | RoundedCornerShape(16.dp) |
+| `checkbox` | RoundedCornerShape(10.dp) |
+| `iconKey` | RoundedCornerShape(percent = 34), 크기에 비례 |
 
 ## 크기
 
@@ -239,10 +298,45 @@ LearnRunTheme {
 | `roundButton` | 44 |
 | `controlButton` | 52 |
 | `playButton` | 72 |
+| `playIcon` | 30 |
+| `holdRingStroke` | 4 |
+| `runMap` | 300 |
+| `gaugeHeight` | 16 |
+| `gaugeMarkerWidth` | 8 |
+| `gaugeMarkerHeight` | 30 |
+| `gaugeMarkerBorder` | 2 |
 | `icon` | 20 |
 | `controlIcon` | 22 |
+| `iconSmall` | 14 |
+| `segmentOption` | 46 |
+| `swatch` | 22 |
+| `statusDot` | 8 |
+| `stepDot` | 10 |
+| `stepDotActive` | 28 |
+| `countdownRing` | 196 |
+| `mapPreview` | 240 |
+| `switchWidth` | 54 |
+| `switchHeight` | 34 |
+| `switchThumb` | 28 |
+| `navItemHeight` | 52 |
+| `sheetHandleWidth` | 44 |
+| `sheetHandleHeight` | 5 |
+| `progressBar` | 8 |
+| `radio` | 26 |
+| `checkbox` | 30 |
+| `field` | 58 |
+| `iconTile` | 46 |
+| `choiceTile` | 60 |
+| `squareKey` | 60 |
+| `selectionBorder` | 2 |
+| `fieldBorder` | 1.5 |
+| `focusRing` | 6 |
+| `iconKey` | 32 |
+| `settingsRow` | 58 |
 
 `roundButton`의 보이는 크기는 44dp지만 터치 영역은 `touchTarget` 이상으로 확보한다.
+
+`playIcon`은 재생 키 안 아이콘, `holdRingStroke`는 길게 눌러 종료 키 둘레의 진행 링 두께다. `runMap`은 달리는 중 화면 위쪽 지도 높이다. `gaugeHeight`·`gaugeMarker*`는 페이스 게이지 막대와 지금 위치 표시(흰 테두리 두께 포함)다.
 
 ## 그림자·키캡
 
@@ -253,8 +347,22 @@ LearnRunTheme {
 | `card` | 5 | 5 | 0x21243060 | 34 | 18 |
 | `key` | 4 | 1 | 0x1A243060 | 22 | 10 |
 | `primary` | 5 | 2 | 0x523D5AFE | 26 | 16 |
+| `option` | 3 | 1 | 0x1A243060 | 12 | 6 |
+| `optionPrimary` | 3 | 1 | 0x473D5AFE | 12 | 6 |
+| `tag` | 3 | 3 | 0x1F243060 | 16 | 8 |
+| `switchTrack` | 2 | 2 | 0x00000000 | 0 | 0 |
+| `switchThumb` | 3 | 3 | 0x1F141A2E | 8 | 4 |
+| `navIsland` | 5 | 5 | 0x33141E3C | 34 | 18 |
+| `sheet` | 6 | 6 | 0x38141E3C | 40 | -18 |
+| `mark` | 2 | 2 | 0x00000000 | 0 | 0 |
+| `choice` | 5 | 2 | 0x17243060 | 22 | 12 |
+| `choiceSelected` | 2 | 2 | 0x2E3D5AFE | 14 | 6 |
+| `fieldFocus` | 4 | 4 | 0x00000000 | 0 | 0 |
+| `iconKey` | 3 | 3 | 0x00000000 | 0 | 0 |
 
-면 아래에 같은 모양의 lip 색을 깔고 그 아래에 퍼지는 그림자를 둔다. 카드에는 `colors.cardLip`, 보조 키에는 `colors.keyLip`, 주요·위험 키에는 `colors.primaryLip`·`colors.dangerLip`을 쓴다. 누르면 lip을 `pressedLip`으로 줄이고 면을 그 차이만큼 내린다. 카드의 lip은 누르기 전후가 같다.
+스위치 홈(`switchTrack`)의 lip은 홈 안쪽에 그린다. 켜짐은 아래쪽에 `primaryLip`, 꺼짐은 위쪽에 `line`을 깔아 오목하게 보이게 한다. 손잡이는 `switchThumb`와 `thumbLip`을 쓴다. 하단 메뉴 아일랜드는 `navIsland`와 `glassLip`을 쓰고, 화면 아래에 붙는 시트(`sheet`)는 lip(`keyLip`)과 그림자를 위로 올린다. 설정 그룹 머리의 색 아이콘 키(`iconKey`)는 퍼지는 그림자 없이 lip만 둔다. 주요 색 키는 `primary`·`primaryLip`을 쓰고, 회색·주황·하늘·초록·보라 키의 면과 lip은 설정 소품과 같은 그림 색이라 `SettingsKey.kt` 안에 둔다.
+
+면 아래에 같은 모양의 lip 색을 깔고 그 아래에 퍼지는 그림자를 둔다. 카드에는 `colors.cardLip`, 보조 키에는 `colors.keyLip`, 주요·위험 키에는 `colors.primaryLip`·`colors.dangerLip`을 쓴다. 비활성 키는 `colors.keyDisabled` 면에 `colors.keyDisabledLip`을 깐다. 세그먼트에서 고른 칸은 `option`(흰 키)·`optionPrimary`(주요 키)를, 상태 태그는 `tag`와 톤별 lip(`successLip`·`warningLip`·`keyLip`)을 쓴다. 누르면 lip을 `pressedLip`으로 줄이고 면을 그 차이만큼 내린다. 카드의 lip은 누르기 전후가 같다.
 
 ## 아이콘
 
