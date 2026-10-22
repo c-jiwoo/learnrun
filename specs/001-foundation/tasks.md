@@ -166,6 +166,7 @@ Epic: S15P31E104-82
 - [ ] T154 `LearnRunNavHost.kt`의 `onboarding` 자리 표시를 002 `onboardingGraph(navController, reminderContent, onCompleted)`로 바꾼다. `reminderContent`에는 012 구현 전까지 건너뛰기만 있는 자리 표시를 넘기고, `onCompleted`는 권한 설명 → 배터리 안내 → 측정 시작 순서(FR-006)로 보낸다. `app`이 `:feature:onboarding`에 이미 의존한다 (002 T022·T052·T055) (T068 변경) (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-133)
 - [ ] T157 `app` 내비게이션에 온보딩 진입 차단을 붙인다. 002 `OnboardingRepository.observeCompleted()`가 false면 stage 홈·측정 시작·달리기 시작 진입을 `onboarding`(`onboarding/resume`)으로 돌리고 "온보딩을 마쳐요"를 보여 준다(002 FR-024, 002 T056) (T068 변경) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-133)
 - [x] T155 WEIGHT를 스테이지 축에서 제외하고 프로필 목표는 보존한다. 스테이지 상태·예약·교체 이력의 Android·서버·OpenAPI 검증을 맞춘다 (T019·T082 변경) (S15P31E104-162)
+- [x] T164 재측정 KEEP 예약은 `selectedFirstGoal` 축 비교에서 뺀다(data-model 10절). Android·서버 검증과 회귀 테스트 (T155 변경) (LadderReservation.kt, FoundationPayloadValidator.java) (S15P31E104-230)
 
 **Checkpoint**: 002~014는 `core/domain` 1.1.0 모델·port, `core/fixtures` 샘플, `fakeDebug` variant, `PhraseRegistry`·`checkCoachPhrases`, 서버 `foundation:sync`·`GET /consent-documents`·도메인 이벤트로 자기 기능을 개발할 수 있다(SC-005).
 
