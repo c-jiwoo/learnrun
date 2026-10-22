@@ -22,7 +22,7 @@ Epic: S15P31E104-208
 
 **Purpose**: 010 기능 모듈과 서버 package 뼈대만 만든다. 저장소 전체 초기화는 001이 맡는다.
 
-- [ ] T001 `android/feature/feedback` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `core:domain`·`core:data`·`core:designsystem` 의존성 추가 (android/feature/feedback/build.gradle.kts)
+- [x] T001 `android/feature/feedback` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `core:domain`·`core:data`·`core:designsystem` 의존성 추가 (android/feature/feedback/build.gradle.kts)
 - [ ] T002 [P] 서버 `feedback` package 하위 구조(api·admin·application·input·prompt·validation·adapter·retention) 생성. `port`는 001이 선언한 `FeedbackProvider` port를 그대로 쓴다 (server/src/main/java/com/learnrun/feedback/)
 - [ ] T003 [P] `feedback.*` 설정 기본값 추가: `feedback.provider=fake`, `feedback.display-deadline=8s`(보조 지표 `displayOnResult` 계산용. 결과 화면 표시 한도는 앱이 결과 화면 진입부터 센다), `feedback.gms.timeout=20s`, `feedback.max-attempts=2`, worker lease 60초, retention 90일·매시 실행(동의 철회 정리 포함). `feedback.gms.*`는 비워 둔다 (server/src/main/resources/application.yml)
 
