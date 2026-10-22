@@ -2,8 +2,6 @@ package com.learnrun.core.fixtures.records
 
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
-import com.learnrun.core.domain.model.GoalChangeReservation
-import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.RunMode
@@ -84,7 +82,7 @@ internal object RecordsGrowthScenarios {
                 -> SampleScenario.FIRST_VALID
 
                 RecordsScenario.DISTANCE_LINE, RecordsScenario.DURATION_SPLIT,
-                RecordsScenario.AXIS_RESERVED,
+                RecordsScenario.AXIS_CHANGED,
                 -> SampleScenario.CHALLENGE_PASS
 
                 else -> return null
@@ -528,18 +526,14 @@ internal object RecordsGrowthScenarios {
                     RecordsGrowthInputs(generated.copy(ladderReservations = generated.ladderReservations + keep))
                 }
 
-                RecordsScenario.AXIS_RESERVED -> {
+                RecordsScenario.AXIS_CHANGED -> {
                     val generated = bundle(Axis.DISTANCE, listOf(assessment(axis = Axis.DISTANCE)))
-                    val reservation =
-                        GoalChangeReservation.create(
-                            ids.newId(),
-                            owner,
-                            GoalChangeValue.AxisValue(Axis.DISTANCE),
-                            GoalChangeValue.AxisValue(Axis.DURATION),
-                            at(22),
-                            RecordsScenarios.ZONE,
-                        )
-                    RecordsGrowthInputs(generated.copy(goalChangeReservations = listOf(reservation)))
+                    // 002 FR-018 저장 직후. 004 FR-003의 다음 조회·출발 준비는 아직 실행하지 않았다.
+                    RecordsGrowthInputs(
+                        generated.copy(
+                            profile = generated.profile.copy(axis = Axis.DURATION, goal = goal(Axis.DURATION)),
+                        ),
+                    )
                 }
 
                 else -> {

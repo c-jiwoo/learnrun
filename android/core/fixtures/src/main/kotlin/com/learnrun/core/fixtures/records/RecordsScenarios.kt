@@ -87,7 +87,7 @@ enum class RecordsScenario {
     KEEP_LADDER,
     LOWER_STAGE_KEEP,
     LATE_OLD_LADDER,
-    AXIS_RESERVED,
+    AXIS_CHANGED,
     SUM_ALL,
     MILESTONE_ONCE,
     MILESTONE_RESTORE,

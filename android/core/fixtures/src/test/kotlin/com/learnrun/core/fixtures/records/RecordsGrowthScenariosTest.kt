@@ -2,7 +2,7 @@ package com.learnrun.core.fixtures.records
 
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
-import com.learnrun.core.domain.model.GoalChangeStatus
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.model.run.JudgementStatus
@@ -40,7 +40,7 @@ class RecordsGrowthScenariosTest {
             "KEEP_LADDER",
             "LOWER_STAGE_KEEP",
             "LATE_OLD_LADDER",
-            "AXIS_RESERVED",
+            "AXIS_CHANGED",
         )
 
     private fun fixture(name: String) = RecordsScenarios.generate(RecordsScenario.valueOf(name))
@@ -50,7 +50,10 @@ class RecordsGrowthScenariosTest {
         growthNames.forEach { name ->
             val first = fixture(name)
             assertEquals(first, fixture(name), name)
-            assertTrue(first.foundation.validate() is DomainResult.Success, "$name: ${first.foundation.validate()}")
+            // 저장 직후의 AXIS_CHANGED는 bundle 검증의 profile·stage 축 일치 조건과 다르다.
+            if (name != "AXIS_CHANGED") {
+                assertTrue(first.foundation.validate() is DomainResult.Success, "$name: ${first.foundation.validate()}")
+            }
             assertEquals(RecordsScenarios.NOW, first.foundation.generatedAt)
             assertTrue(first.foundation.runs.all { it.endedAt != null }, name)
             assertTrue(first.foundation.measurements.all { m -> first.foundation.runs.any { it.id == m.runId } }, name)
@@ -74,7 +77,9 @@ class RecordsGrowthScenariosTest {
                             assertTrue(consent.agreedAt <= run.startedAt, name)
                         }
                     }
-                    assertTrue(bundle.validate() is DomainResult.Success, "$name: ${bundle.validate()}")
+                    if (name != "AXIS_CHANGED") {
+                        assertTrue(bundle.validate() is DomainResult.Success, "$name: ${bundle.validate()}")
+                    }
                 }
             }
         }
@@ -331,18 +336,27 @@ class RecordsGrowthScenariosTest {
     }
 
     @Test
-    fun `AXIS_RESERVED retains current distance axis and future duration reservation`() {
-        val bundle = fixture("AXIS_RESERVED").foundation
-        val reservation = bundle.goalChangeReservations.single()
-        assertEquals(Axis.DISTANCE, bundle.stageState!!.axis)
-        assertEquals(GoalChangeStatus.PENDING, reservation.status)
-        assertTrue(reservation.effectiveOn > RecordsScenarios.WEEK_START.plusDays(4))
-        assertNull(reservation.appliedAt)
-        assertEquals(
-            com.learnrun.core.domain.model.GoalChangeValue
-                .AxisValue(Axis.DURATION),
-            reservation.newValue,
-        )
-        assertTrue(bundle.runs.all { it.start.axis == Axis.DISTANCE })
+    fun `AXIS_CHANGED saves duration profile before reconciling the distance ladder`() {
+        val bundle = fixture("AXIS_CHANGED").foundation
+        val stage = bundle.stageState!!
+        assertEquals(Axis.DURATION, bundle.profile.axis)
+        assertEquals(Goal(Axis.DURATION, durationMs = 1_200_000), bundle.profile.goal)
+        assertTrue(bundle.profile.validate(2026) is DomainResult.Success)
+        assertNull(bundle.profile.targetDistanceMeters)
+        assertEquals(Axis.DISTANCE, stage.axis)
+        assertEquals(Goal(Axis.DISTANCE, distanceMeters = 3_000.0), stage.maintenanceGoal)
+        assertEquals(stage.maintenanceGoal, stage.firstStageGoal)
+        assertEquals(stage.maintenanceGoal, stage.challengeGoal)
+        assertTrue(stage.validate() is DomainResult.Success)
+        assertTrue(bundle.goalChangeReservations.isEmpty())
+        assertTrue(bundle.ladderReplacements.isEmpty())
+        assertTrue(bundle.runs.isNotEmpty())
+        bundle.runs.forEach { run ->
+            assertEquals(Axis.DISTANCE, run.start.axis)
+            assertEquals(stage.maintenanceGoal, run.goalSnapshot.goal)
+            assertTrue(run.validate() is DomainResult.Success)
+        }
+        assertEquals(Axis.DISTANCE, bundle.measurements.single().axis)
+        assertEquals(stage.maintenanceGoal, bundle.measurements.single().goal)
     }
 }
