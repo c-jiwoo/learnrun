@@ -1,5 +1,6 @@
 package com.learnrun.core.domain.fatigue.window
 
+import com.learnrun.core.domain.fatigue.FrameState
 import com.learnrun.core.domain.fatigue.LiveRunFrame
 import com.learnrun.core.domain.fatigue.MinuteMetric
 import com.learnrun.core.domain.fatigue.input.RecordFrameSource
@@ -112,5 +113,22 @@ class MinuteMetricWindowsTest {
             )
 
         assertTrue(result.all { it.cadenceSpm == null && it.heartRateBpm == null && it.heartRateSampleCount == 0 })
+    }
+
+    @Test
+    fun `첫 5초에 쉰 초가 있어 시작점 시각이 늦어져도 창은 같다`() {
+        val source = frames { phase(minutes = 3.0, paceSecPerKm = 360.0, cadenceSpm = 170.0) }
+        // 첫 프레임 5초 중 2초를 쉬었다. 이동 시간이 2초 줄고 프레임 상태는 PAUSED다.
+        val shifted =
+            source.mapIndexed { i, frame ->
+                if (i == 0) frame.copy(state = FrameState.PAUSED, movingMs = 3_000L) else frame.copy(movingMs = frame.movingMs - 2_000L)
+            }
+        // 실제 출발 시각에 시작점을 직접 둔 경우.
+        val origin =
+            shifted.first().let {
+                it.copy(at = it.at.minusSeconds(5), movingMs = 0, routeDeltaMeters = 0.0, cadence = emptyList(), heartRate = emptyList())
+            }
+
+        assertEquals(windows(listOf(origin) + shifted), windows(shifted))
     }
 }
