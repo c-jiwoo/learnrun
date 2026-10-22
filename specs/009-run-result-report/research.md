@@ -4,7 +4,7 @@
 
 ## 1. 판정 위치와 서버 역할
 
-- **Decision**: 휴대폰 `core/domain/report`의 `ReportJudgementEngine`(001 `JudgementEngine` 구현)이 종료 직후 계산하고 001 report 영역에 한 번 쓴다. 서버는 다시 계산하지 않고 `ReportConsistencyValidator`로 관계만 검사한다: `passed`는 `inRangeTimeRatio ≥ 0.70`과 같아야 하고, RECORD 축 기록 도전은 실측 기록이 있고 `movingMs ≤ challengeGoal.targetTimeMs`여야 하며, 목표 페이스가 없으면 비율·통과가 null이어야 한다. 이미 저장된 비율·변동계수·통과·실측 기록을 바꾸는 mutation은 422 `REPORT_FINALIZED`로 거절한다.
+- **Decision**: 휴대폰 `core/domain/report`의 `ReportJudgementEngine`(001 `JudgementEngine` 구현)이 종료 직후 계산하고 001 report 영역에 한 번 쓴다. 서버는 다시 계산하지 않고 `ReportConsistencyValidator`로 관계만 검사한다: `passed`는 `inRangeTimeRatio ≥ 0.70`과 같아야 하고, RECORD 축 기록 도전은 실측 기록이 있고 `movingMs ≤ challengeGoal.targetTimeMs`여야 하며, 목표 페이스가 없으면 비율·통과가 null이어야 한다. 이미 저장된 비율·변동계수·통과·실측 기록을 바꾸는 mutation은 001 계약대로 409 `INVALID_TRANSITION`(reason `REPORT_FINALIZED`)으로 거절한다. 비율·통과 관계가 어긋나면 422 `INVALID_TRANSITION`(reason `REPORT_INCONSISTENT`)이다. `REPORT_INCONSISTENT`를 001 reason 목록에 넣을지는 001 담당과 맞춘다.
 - **Rationale**: SC-001 3초와 오프라인 표시에는 기기 계산이 필요하다. 001은 서버가 Android 모듈을 가져오지 않으므로 시계열 계산을 서버에 다시 구현하면 두 벌을 유지해야 한다. 값의 정확도는 손계산 golden 표본(SC-002)으로 CI에서 지키고, 서버는 승급과 바로 이어지는 관계만 지킨다. 대상은 본인 기록이라 조작 이득이 본인에게만 돌아간다.
 - **Alternatives considered**: 서버 전체 재계산은 DEM·GAP·멈춤 처리까지 두 번 구현해야 하고 오프라인 결과와 달라질 수 있다. 서버 판정만 쓰면 오프라인에서 결과를 못 보여 준다.
 

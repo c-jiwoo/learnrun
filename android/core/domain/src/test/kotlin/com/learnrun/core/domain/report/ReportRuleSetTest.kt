@@ -71,6 +71,20 @@ class ReportRuleSetTest {
         assertEquals(ReportRuleSet(), ReportRuleSet.Default)
     }
 
+    @Test
+    fun `판정 엔진 규칙과 짧은 기록 기준은 ReportRuleSet 값으로 만든다`() {
+        assertEquals(ReportRules(), ReportRules.from(ReportRuleSet.Default))
+        assertEquals(ShortRunRules(), ShortRunRules.DEFAULT)
+        assertEquals(ShortRunRules.DEFAULT, ReportRules().shortRunRules())
+
+        val changed = ReportRuleSet(version = "report-9.9.9", passRatio = 0.8, minDistanceMeters = 1_000, minMovingMs = 60_000)
+        val rules = ReportRules.from(changed)
+        assertEquals("report-9.9.9", rules.version)
+        assertEquals(0.8, rules.passRatio)
+        assertEquals(ShortRunRules(1_000.0, 60_000), ShortRunRules.from(changed))
+        assertEquals(ShortRunRules.from(changed), rules.shortRunRules())
+    }
+
     private fun flatten(
         prefix: String,
         element: JsonElement,

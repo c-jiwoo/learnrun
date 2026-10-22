@@ -1,0 +1,76 @@
+package com.learnrun.core.domain.report
+
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.model.run.TrackingEndReason
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.time.Instant
+
+// T085: 짧은 기록 전송 보류 대상(FR-006, research 15절). 기준은 500m·3분(초안 값)이고 경계값은 짧은 기록이 아니다.
+class ShortRunPolicyTest {
+    private fun ended(
+        distanceMeters: Double,
+        movingMs: Long,
+        completed: Boolean? = false,
+        reason: TrackingEndReason = TrackingEndReason.USER,
+    ): Tracking =
+        Tracking.empty().copy(
+            endedAt = Instant.parse("2026-10-21T06:00:00Z"),
+            elapsedMs = movingMs,
+            movingMs = movingMs,
+            distanceMeters = distanceMeters,
+            trackingEndReason = reason,
+            completed = completed,
+        )
+
+    @Test
+    fun `거리 500m 미만이면 이동 시간이 길어도 보류한다`() {
+        assertTrue(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ended(499.9, 600_000)))
+    }
+
+    @Test
+    fun `이동 3분 미만이면 거리가 길어도 보류한다`() {
+        assertTrue(ShortRunPolicy.shouldHold(RunKind.CHALLENGE, ended(1_200.0, 179_999)))
+    }
+
+    @Test
+    fun `거리 500m·이동 3분 경계는 짧은 기록이 아니다`() {
+        assertFalse(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ended(500.0, 180_000)))
+    }
+
+    @Test
+    fun `004 배치 목표를 채운 짧은 기록은 보류하지 않는다`() {
+        assertFalse(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ended(300.0, 120_000, completed = true)))
+        // 목표 미달성(false)과 판정 전(null)은 보류한다.
+        assertTrue(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ended(300.0, 120_000, completed = null)))
+    }
+
+    @Test
+    fun `측정은 짧아도 003 유효 기준을 따르므로 보류하지 않는다`() {
+        assertFalse(ShortRunPolicy.shouldHold(RunKind.ASSESSMENT, ended(100.0, 30_000)))
+    }
+
+    @Test
+    fun `시작 실패로 끝난 기록은 보류하지 않는다`() {
+        assertFalse(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ended(0.0, 0, reason = TrackingEndReason.START_FAILED)))
+    }
+
+    @Test
+    fun `인터벌도 같은 기준을 쓴다`() {
+        assertTrue(ShortRunPolicy.shouldHold(RunKind.INTERVAL, ended(400.0, 200_000)))
+    }
+
+    @Test
+    fun `진행 중 tracking은 보류 대상이 아니다`() {
+        assertFalse(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ended(100.0, 30_000).copy(endedAt = null, trackingEndReason = null)))
+    }
+
+    @Test
+    fun `기준값은 규칙 값으로 바꿀 수 있다`() {
+        val rules = ShortRunRules(minDistanceMeters = 1_000.0, minMovingMs = 60_000)
+        assertTrue(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ended(800.0, 600_000), rules))
+        assertFalse(ShortRunPolicy.shouldHold(RunKind.MAINTENANCE, ended(1_000.0, 60_000), rules))
+    }
+}

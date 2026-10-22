@@ -1,0 +1,222 @@
+package com.learnrun.core.domain.report.judge
+
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.run.ElevationProfile
+import com.learnrun.core.domain.model.run.FatigueEvaluation
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.RunStartSnapshot
+import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
+import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.port.CalorieEstimator
+import com.learnrun.core.domain.port.JudgementEngine
+import com.learnrun.core.domain.port.TrackingResult
+import com.learnrun.core.domain.report.FinalGap
+import com.learnrun.core.domain.report.JudgementSkippedReason
+import com.learnrun.core.domain.report.MinutePaceSeries
+import com.learnrun.core.domain.report.ReportRecordMapper
+import com.learnrun.core.domain.report.ReportResult
+import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.calorie.MetCalorieEstimator
+import com.learnrun.core.domain.report.coaching.ImprovementInput
+import com.learnrun.core.domain.report.coaching.ImprovementSelector
+import com.learnrun.core.domain.report.gap.FinalGapResolver
+import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import java.time.Instant
+import com.learnrun.core.domain.port.ReportResult as PortReportResult
+
+/**
+ * 001 [JudgementEngine] 구현(research 1절, contracts/result-values.md). 종료 처리에서 한 번 부르는 순수 계산이고 같은 입력이면 같은 결과다.
+ *
+ * 판정 순서(앞에서 걸리면 비율·통과를 비우고 [JudgementSkippedReason]을 남긴다):
+ * 1. 측정이거나 목표 페이스가 없음 → `NO_TARGET_PACE`(FR-005)
+ * 2. 거리 < `minDistanceMeters` 또는 이동 < `minMovingMs`이고 004 목표(`tracking.completed`)를 채우지 않음 → `TOO_SHORT`(FR-006)
+ * 3. 인터벌 → `INTERVAL`. 통과는 007이 빠른 구간 평균 달성률로 정한 `intervalSummary.passed`를 그대로 쓴다.
+ * 4. 판정 창 시간 0 → `NO_VALID_TIME`
+ * 5. 통과 = 비율 ≥ `passRatio`. RECORD 축 기록 도전은 여기에 실측 기록이 있고 그 이동 시간이 목표 기록 이하여야 한다(FR-035).
+ *
+ * 목표 거리 실측 기록(FR-034)은 RECORD 축이면 측정·짧은 기록을 가리지 않고 계산한다.
+ * 006이 저장한 `tracking.distanceMeters`가 목표 거리에 못 미치면 경로 재생([TargetDistanceMeasurer])이 목표에 닿았다고 봐도 만들지 않는다.
+ * 저장 거리는 화면·004 완료 판정(`tracking.completed`)이 쓰는 값이라, 이것보다 실측 기록이 앞서면 "목표 거리 미완주인데 실측 기록으로 통과"가 생긴다.
+ *
+ * 고칠 점은 [ImprovementSelector]로 받고, 다음 달리기 추천은 스토리 3(T058) 전까지 비운다.
+ */
+class ReportJudgementEngine(
+    private val clock: Clock,
+    private val rules: ReportRules = ReportRules(),
+    private val improvementSelector: ImprovementSelector = ImprovementSelector.Default,
+    private val calorieEstimator: CalorieEstimator = MetCalorieEstimator(clock, rules.metCalorieRules()),
+    private val targetDistanceMeasurer: TargetDistanceMeasurer = TargetDistanceMeasurer(),
+    private val trackingConfig: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
+) : JudgementEngine {
+    /**
+     * 001 port 진입점. DEM 고도와 종료 처리의 [FinalGap]을 받을 자리가 없어 기기 고도(`DEVICE`)·원 페이스(`NONE`) 경로로만 계산하고,
+     * 피로 요약은 `tracking.fatigueEvaluation`을 쓴다. 종료 처리(`FinalizeRunResultUseCase`)는 아래 [evaluate]를 부른다.
+     * [ruleVersion]이 이 엔진의 규칙 버전과 다르면 계산하지 않는다.
+     */
+    override fun evaluate(
+        start: RunStartSnapshot,
+        tracking: TrackingResult,
+        ruleVersion: String,
+    ): PortReportResult {
+        require(ruleVersion == rules.version) { "규칙 버전이 다르다: $ruleVersion != ${rules.version}" }
+        val result = evaluate(start, tracking, tracking.tracking.fatigueEvaluation, elevation = null)
+        return ReportRecordMapper.toPortResult(result)
+    }
+
+    /** 종료 처리용. [run]의 종류·시작 시각을 그대로 쓴다. */
+    fun evaluate(
+        run: RunRecord,
+        fatigue: FatigueEvaluation?,
+        elevation: ElevationProfile?,
+        finalGap: FinalGap? = null,
+        rules: ReportRules = this.rules,
+    ): ReportResult = evaluate(run.start, TrackingResult(run.tracking), fatigue, elevation, rules, run.kind, run.startedAt, finalGap)
+
+    /**
+     * contracts/result-values.md `evaluate(start, tracking, fatigue, elevation, rules)`.
+     * 001 [RunStartSnapshot]에는 달리기 종류가 없어서 [kind]를 주지 않으면 시작 조건으로 정한다([kindOf]).
+     * [startedAt]을 주지 않으면 `endedAt - elapsedMs`다. [finalGap]을 주지 않으면 [FinalGapResolver]로 다시 만든다.
+     */
+    fun evaluate(
+        start: RunStartSnapshot,
+        tracking: TrackingResult,
+        fatigue: FatigueEvaluation?,
+        elevation: ElevationProfile?,
+        rules: ReportRules = this.rules,
+        kind: RunKind = kindOf(start, tracking.tracking),
+        startedAt: Instant = startedAtOf(tracking.tracking),
+        finalGap: FinalGap? = null,
+    ): ReportResult {
+        val t = tracking.tracking
+        val now = clock.now()
+        val gap = finalGap ?: FinalGapResolver.resolve(t, elevation, trackingConfig)
+        val variation = SplitPaceVariation(rules.splitPaceVariationRules()).evaluate(gap.gapSplits, t.splits)
+        val measurement = measureTargetDistance(start, t, startedAt, now, rules)
+
+        val skipped: JudgementSkippedReason?
+        var inRange: InRangeRatio? = null
+        when {
+            kind == RunKind.ASSESSMENT -> {
+                skipped = JudgementSkippedReason.NO_TARGET_PACE
+            }
+
+            isTooShort(t, rules) -> {
+                skipped = JudgementSkippedReason.TOO_SHORT
+            }
+
+            kind == RunKind.INTERVAL -> {
+                skipped = JudgementSkippedReason.INTERVAL
+            }
+
+            start.targetPace == null -> {
+                skipped = JudgementSkippedReason.NO_TARGET_PACE
+            }
+
+            else -> {
+                val windows = MinutePaceSeries.build(t.routePoints, t.pauses, t.segments, gap.pointGapDistances)
+                val ratio = InRangeRatioCalculator.calculate(windows, start.targetPace)
+                inRange = ratio
+                skipped = if (ratio.ratio == null) JudgementSkippedReason.NO_VALID_TIME else null
+            }
+        }
+        val ratio = inRange?.ratio
+        val passed =
+            when {
+                kind == RunKind.INTERVAL && skipped == JudgementSkippedReason.INTERVAL -> t.intervalSummary?.passed
+                ratio == null -> null
+                else -> ratio >= rules.passRatio && recordTimeMet(kind, start, measurement, rules)
+            }
+
+        return ReportResult(
+            runId = start.runId,
+            inRangeTimeRatio = ratio,
+            splitPaceCv = variation?.cv,
+            passed = passed,
+            calories = calorieEstimator.estimate(start.startWeight, t.movingMs, averagePace(t), rules.metVersion),
+            targetDistanceMeasurement = measurement,
+            improvement =
+                improvementSelector.select(
+                    ImprovementInput(kind, t.fatigueSignals, fatigue, variation, inRange, rules),
+                ),
+            gapSource = gap.gapSource,
+            elevationProfile = elevation,
+            recommendation = null,
+            ruleVersion = rules.version,
+            judgementSkippedReason = skipped,
+            inRangeMs = inRange?.inRangeMs,
+            judgedMs = inRange?.judgedMs,
+            fastOutMs = inRange?.fastOutMs,
+            slowOutMs = inRange?.slowOutMs,
+            durationGoalAchieved = t.durationGoalAchieved,
+            finalizedAt = now,
+        )
+    }
+
+    private fun measureTargetDistance(
+        start: RunStartSnapshot,
+        tracking: Tracking,
+        startedAt: Instant,
+        now: Instant,
+        rules: ReportRules,
+    ): TargetDistanceMeasurement? {
+        if (start.axis != Axis.RECORD) return null
+        val target = start.targetDistanceMeters ?: return null
+        // 006이 저장한 거리를 기준으로 목표를 채웠는지 본다(클래스 주석).
+        if (tracking.distanceMeters + DISTANCE_TOLERANCE_METERS < target) return null
+        return targetDistanceMeasurer
+            .measure(startedAt, tracking.routePoints, tracking.pauses, tracking.segments, target)
+            ?.toMeasurement(start.runId, now, rules.version)
+    }
+
+    private fun recordTimeMet(
+        kind: RunKind,
+        start: RunStartSnapshot,
+        measurement: TargetDistanceMeasurement?,
+        rules: ReportRules,
+    ): Boolean {
+        if (kind != RunKind.CHALLENGE || start.axis != Axis.RECORD || !rules.recordChallengeRequiresTargetTime) return true
+        if (measurement == null) return false
+        // 서버 ReportConsistencyValidator와 같이 목표 기록이 없으면 실측 기록만 있으면 된다.
+        val targetTime = start.challengeGoal?.targetTimeMs ?: return true
+        return measurement.movingMs <= targetTime
+    }
+
+    private fun isTooShort(
+        tracking: Tracking,
+        rules: ReportRules,
+    ): Boolean {
+        if (tracking.completed == true) return false
+        return tracking.distanceMeters < rules.minDistanceMeters || tracking.movingMs < rules.minMovingMs
+    }
+
+    private fun averagePace(tracking: Tracking): Double? =
+        tracking.averagePaceSecPerKm
+            ?: if (tracking.distanceMeters > 0 && tracking.movingMs > 0) tracking.movingMs / tracking.distanceMeters else null
+
+    companion object {
+        // 거리 합의 부동소수 오차만 받아 준다.
+        private const val DISTANCE_TOLERANCE_METERS = 1e-6
+
+        /**
+         * 시작 조건으로 정한 달리기 종류. 004는 측정에 사다리를 두지 않고, 기록 도전에만 `challengeGoal`을 넣는다.
+         * 인터벌은 007이 쓰는 `intervalSummary`·`intervals`로 본다.
+         */
+        fun kindOf(
+            start: RunStartSnapshot,
+            tracking: Tracking,
+        ): RunKind =
+            when {
+                start.ladderId == null -> RunKind.ASSESSMENT
+                start.challengeGoal != null -> RunKind.CHALLENGE
+                tracking.intervalSummary != null || !tracking.intervals.isNullOrEmpty() -> RunKind.INTERVAL
+                else -> RunKind.MAINTENANCE
+            }
+
+        private fun startedAtOf(tracking: Tracking): Instant {
+            val endedAt = tracking.endedAt ?: return tracking.routePoints.minOfOrNull { it.at } ?: Instant.EPOCH
+            return endedAt.minusMillis(tracking.elapsedMs)
+        }
+    }
+}

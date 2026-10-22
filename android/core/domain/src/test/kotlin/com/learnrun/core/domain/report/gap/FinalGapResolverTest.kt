@@ -141,6 +141,47 @@ class FinalGapResolverTest {
     }
 
     @Test
+    fun `저장된 출처가 DEVICE면 처음 DEM 실패 때 만든 FinalGap과 같다`() {
+        val tracking = ReportTracks.tracking(route, gapSplits = deviceGapSplits)
+
+        assertEquals(FinalGapResolver.resolve(tracking, null), FinalGapResolver.restore(tracking, GapSource.DEVICE))
+    }
+
+    @Test
+    fun `저장된 출처가 DEM이면 DEM을 다시 조회하지 않고 저장된 gapSplits와 DEM 출처를 그대로 쓴다`() {
+        val dem = FinalGapResolver.resolve(ReportTracks.tracking(route, gapSplits = deviceGapSplits), slopeProfile())
+        // GAP 묶음을 쓴 뒤의 tracking. gapSplits가 DEM 값으로 바뀌어 있다.
+        val stored = ReportTracks.tracking(route, gapSplits = dem.gapSplits)
+
+        val restored = FinalGapResolver.restore(stored, GapSource.DEM)
+
+        assertEquals(GapSource.DEM, restored.gapSource)
+        assertEquals(dem.gapSplits, restored.gapSplits)
+        // DEM 고도는 저장하지 않아 점 사이 GAP 거리는 기기 고도로 만든다.
+        assertEquals(FinalGapResolver.resolve(stored, null).pointGapDistances, restored.pointGapDistances)
+    }
+
+    @Test
+    fun `저장된 출처가 NONE이면 빈 gapSplits와 null이다`() {
+        val tracking = ReportTracks.tracking(route, gapSplits = emptyList())
+
+        val restored = FinalGapResolver.restore(tracking, GapSource.NONE)
+
+        assertEquals(GapSource.NONE, restored.gapSource)
+        assertTrue(restored.gapSplits.isEmpty())
+        assertNull(restored.pointGapDistances)
+    }
+
+    @Test
+    fun `저장된 출처가 없으면 저장된 gapSplits로 DEVICE나 NONE을 정한다`() {
+        val withSplits = ReportTracks.tracking(route, gapSplits = deviceGapSplits)
+        val empty = ReportTracks.tracking(route, gapSplits = emptyList())
+
+        assertEquals(FinalGapResolver.resolve(withSplits, null), FinalGapResolver.restore(withSplits, null))
+        assertEquals(GapSource.NONE, FinalGapResolver.restore(empty, null).gapSource)
+    }
+
+    @Test
     fun `009 report 코드에는 GAP 식을 따로 두지 않는다`() {
         val sources =
             File("src/main/kotlin/com/learnrun/core/domain/report")
