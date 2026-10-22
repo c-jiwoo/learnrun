@@ -189,19 +189,19 @@ Epic: S15P31E104-122
 
 ## Phase 8: 사다리 교체와 목표 변경 적용 (S15P31E104-130)
 
-**Purpose**: 재측정 교체 예약(003)과 운동 목표·목표 값 변경 예약(002)을 경계마다 같은 순서로 적용한다. FR-033 예약 유지/취소 판단은 004 `LadderReplacementRule`이 소유하고 003이 호출한다(FR-003, FR-008, FR-032~034, research §8·§9)
+**Purpose**: 재측정 교체 예약(003)과 즉시 저장된 프로필 축·목표 변경(002)을 각 경계에서 같은 순서로 적용한다. 기존 AXIS·GOAL 대기 예약과 월요일 주간 빈도 예약도 호환 처리한다. FR-033 예약 유지/취소 판단은 004 `LadderReplacementRule`이 소유하고 003이 호출한다(FR-003, FR-008, FR-032~034, research §8·§9)
 
-- [ ] T066 [P] `LadderReplacementRule` 테스트를 golden case에 추가한다: 교체 시작 번호 = 적용 직전 current + 1(8단계·9단계 도전 실패 후 교체 → 9), 시간→거리 변경(최근 통과 22분·3.1km, 현재 6) → 다음 월요일 7단계 3.1km·003 비율 미적용, 기록 줄이기는 목표 거리 실측 기록 우선·없으면 평균 페이스 × 새 거리, 페이스 범위는 모든 축에서 평균 ±15초/km, 재측정 예약 후 축 변경 → CANCELLED·재선택, 주간 빈도만 변경 → 예약 유지, 유효 재측정 예약이 있으면 목표 변경용 사다리 미생성, 003이 부르는 `checkReservation`과 `prepare` 경로가 같은 판단을 냄 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LadderReplacementRuleTest.kt, shared/stage/stage-rule-cases.json)
+- [ ] T066 [P] `LadderReplacementRule` 테스트를 golden case에 추가한다: 교체 시작 번호 = 적용 직전 current + 1(8단계·9단계 도전 실패 후 교체 → 9), 시간→거리 변경(최근 통과 22분·3.1km, 현재 6) → 다음 조회·출발 준비에서 7단계 3.1km·003 비율 미적용, 기록 줄이기는 목표 거리 실측 기록 우선·없으면 평균 페이스 × 새 거리, 페이스 범위는 모든 축에서 평균 ±15초/km, 재측정 예약 후 축 변경 → CANCELLED·재선택, 주간 빈도만 변경 → 예약 유지, 유효 재측정 예약이 있으면 목표 변경용 사다리 미생성, 003이 부르는 `checkReservation`과 `prepare` 경로가 같은 판단을 냄 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LadderReplacementRuleTest.kt, shared/stage/stage-rule-cases.json)
 - [ ] T067 [P] 사다리 id UUIDv5(`learnrun-stage-ladder`, `userId + 근거 id`) 생성기와 테스트를 만든다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/LadderIds.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LadderIdsTest.kt)
 - [ ] T068 [P] 테스트를 먼저 쓴다: 교체 뒤 도착한 이전 사다리 판정은 이전 기록에만 반영하고 새 사다리 번호·목표·current를 바꾸지 않으며, 그 기록의 `Tracking.completed`는 승급 반영 여부와 관계없이 그대로 남는지 `JudgementApplier` Room 테스트로 검사한다(FR-016, FR-031, FR-034) (android/core/data/src/test/kotlin/com/learnrun/core/data/stage/LadderReplacementApplyTest.kt)
 - [ ] T069 [P] 워치만 경로 테스트를 먼저 쓴다: RESERVED 재측정 예약이 있을 때 005가 워치만으로 넘기며 부른 `prepareStart`(`mode = WATCH`, 휴대폰 run 생성 없음)가 새 사다리 적용·이력 추가·선택 재해석을 하고 새 사다리 기준 snapshot을 돌려준다. 측정 준비와 실패한 호출은 예약을 적용하지 않고, 같은 draft 재호출은 두 번 적용하지 않는다(FR-003, FR-032) (android/core/data/src/test/kotlin/com/learnrun/core/data/stage/WatchOnlyPrepareStartTest.kt)
-- [ ] T070 `LadderReplacementRule`을 구현한다: 월요일 목표 변경 적용 → 재측정 예약 유지/취소 → 목표 변경 사다리 생성 순서, FR-008 첫 목표 계산과 FR-010 자르기. 예약 유지/취소 판단은 003이 부를 수 있게 `checkReservation`으로 공개한다(FR-033) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/LadderReplacementRule.kt)
-- [ ] T071 `StageRuleEngineImpl.prepare`에 `effectiveOn ≤ 오늘`인 목표 변경 예약 적용과 재측정 예약 검사를 연결하고, 교체 이력(사유 "축·목표 변경")을 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/StageRuleEngineImpl.kt)
+- [ ] T070 `LadderReplacementRule`을 구현한다: 현재 프로필·기존 만기 예약 적용 → 재측정 예약 유지/취소 → 목표 변경 사다리 생성 순서, FR-008 첫 목표 계산과 FR-010 자르기. 예약 유지/취소 판단은 003이 부를 수 있게 `checkReservation`으로 공개한다(FR-033) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/LadderReplacementRule.kt)
+- [ ] T071 `StageRuleEngineImpl.prepare`에 즉시 저장된 프로필 축·목표 변경, 기존 만기 AXIS·GOAL·주간 빈도 예약 적용과 재측정 예약 검사를 연결하고, 교체 이력(사유 "축·목표 변경")을 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/StageRuleEngineImpl.kt)
 - [ ] T072 `prepareStart`에서 스테이지 달리기 출발이고 RESERVED 재측정 예약이 있으면 새 사다리 적용·이력 추가·선택 재해석을 한 트랜잭션으로 처리한다. 측정 출발이나 취소한 준비로는 적용하지 않는다(FR-003, FR-032) (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/StageRepositoryImpl.kt)
 - [ ] T073 `prepareStart`에 워치만 경로를 넣는다: `mode = WATCH`이면 휴대폰 run을 만들지 않지만 T070과 같은 RESERVED 교체 적용을 한 트랜잭션으로 하고 snapshot을 돌려준다. 005는 이 snapshot의 목표를 워치로 보내고 013은 그 값으로 시작 조건을 고정한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/repository/StageRepositoryImpl.kt)
 - [ ] T074 `TodayRunPlan.pendingReplacement`(새 사다리 시작 단계·첫 목표·페이스 미리보기)와 `reselectionRequired`를 채운다. 예약 취소 뒤 재선택 안내 화면은 003 US3이 이 값을 읽어 만든다(FR-033) (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/usecase/ObserveTodayRunPlan.kt)
-- [ ] T075 [P] 샘플 시나리오 `STAGE_GOAL_CHANGE_MONDAY`를 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
-- [ ] T092 002 FR-018 개정(2026-10-21)에 맞춰 축·목표 값 변경 처리를 정하고 반영한다. 002는 이제 축·목표 값(목표 거리 포함)을 사다리가 있어도 001 목표 변경 예약 없이 바로 프로필에 쓰고, 주간 빈도만 다음 주 월요일 예약으로 남긴다. **004 결정 필요**: 주 중간에 프로필 축·목표가 바뀌었을 때 스테이지 상태·사다리·이번 주 배치를 언제 어떻게 맞출지(예: 다음 `prepare`에서 마지막 유효 측정으로 사다리를 바로 교체 / 이번 주는 옛 축으로 끝내고 다음 월요일 교체), 그 사이 프로필 축과 스테이지 축이 다를 때 화면·판정이 어느 쪽을 따를지. 정한 내용으로 004 spec FR-003·FR-008과 T066·T070·T071·T075의 "월요일 목표 변경 예약 적용" 경로를 고친다. 개정 전에 만든 `AXIS`·`GOAL` 대기 예약은 계속 적용할 수 있어야 한다. 끝낸 달리기·XP는 줄이지 않는다(002 FR-021) (002 FR-018·research R5)
+- [ ] T075 [P] 샘플 시나리오 `STAGE_GOAL_CHANGE_IMMEDIATE`를 추가한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageSampleScenarios.kt)
+- [ ] T092 002 FR-018과 2026-10-22 사용자 결정에 맞춰 축·목표 즉시 반영 계약을 정리한다. 다음 화면 조회·출발 준비에서 사다리를 맞추고, 진행 중·과거 기록과 이번 주 빈도·기본 배치·완료 수를 보존한다. 주간 빈도는 다음 월요일, 기존 AXIS·GOAL 대기 예약은 effectiveOn 적용을 유지한다. 사다리에 적용한 프로필 목표와 즉시 변경 근거 식별자를 저장해 같은 축의 목표 변경·재시도·복원도 구분한다. 실제 예약 id와 즉시 변경 id를 구분하며, 001 교체 이력·Room·wire·서버 검증과 004 사다리 계약을 하위 호환으로 확장한다. 새 목표 변경 대기 예약을 만들지 않는다 (specs/004-stage-progression/, specs/001-foundation/, android/core/domain/, android/core/data/, server/src/main/java/com/learnrun/stage/, server/src/main/resources/db/migration/)
 
 **Checkpoint**: 재측정·목표 변경 교체가 번호를 이어 붙이고 이전 기록을 덮어쓰지 않으며, 워치만 출발도 같은 교체를 적용한다
 
@@ -255,7 +255,7 @@ Epic: S15P31E104-122
 
 ### 다른 spec과의 관계
 
-- 002: 설정에서 바꾼 축·목표 값은 바로 프로필에 쓰이고(002 FR-018 개정), 주간 빈도만 001 목표 변경 예약으로 온다. 축·목표 변경 처리는 T092에서 정한다.
+- 002: 설정에서 바꾼 축·목표 값은 바로 프로필에 쓰이고(002 FR-018 개정), 주간 빈도만 001 목표 변경 예약으로 온다. 축·목표 변경은 T092의 사용자 결정대로 다음 조회·출발 준비에서 반영한다.
 - 003: 첫 측정 선택 확정 때 001 `StageRepository.selectLadder`를 호출하고, 그 구현이 004 `createInitialLadder`(T020)로 사다리·도전 목표·첫 주 guide를 받아 저장한다. 추천 계산에는 `LadderRules`(T012)를 읽는다. 재측정 예약은 003이 만들고, "지금 스테이지 유지" 취소와 무효 측정·미선택 결과 무시도 003이 한다. 축·목표 불일치에 따른 예약 유지/취소 판단(FR-033)은 003이 004 `LadderReplacementRule.checkReservation`(T070)을 호출해 얻는다. 예약 적용(사다리 교체)은 004 `prepareStart`(T072·T073)가 하고, 취소 뒤 재선택 안내 UI는 003 US3이 만든다. 잠금 화면 내용은 003 `StageLockedContent`이고 004는 slot으로 넣기만 한다(T033·T035). 003 없이 `core/fixtures` 샘플로 검증한다.
 - 005: `ObserveTodayRunPlan`(core/data), `ResolveRunSelection`(core/domain), `RunSelectionPanel`(app 모듈이 005 화면 slot에 꽂음), `prepareStart` 오류 코드를 쓴다. 워치만으로 넘길 때도 `prepareStart`를 불러 교체가 적용된 목표를 보낸다(T073).
 - 006·013: `prepareStart` snapshot을 001 시작 조건으로 저장한다. 완료 여부는 006이 001 계약 1.1.0 `Tracking.completed`(006 FR-039)에 쓰고 `CompletionRule`이 읽는다.
