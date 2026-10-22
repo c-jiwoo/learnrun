@@ -248,7 +248,7 @@ class ResultScreenTest {
             ResultBlock.FOOTER,
         ).forEach { composeRule.onNodeWithTag(ResultTestTags.block(it)).assertDoesNotExist() }
         composeRule.onNodeWithTag(ResultSectionTestTags.XP).assertDoesNotExist()
-        composeRule.onNodeWithText("지금처럼 달려요.").assertExists()
+        composeRule.onNodeWithText("지금처럼 달려요").assertExists()
     }
 
     @Test

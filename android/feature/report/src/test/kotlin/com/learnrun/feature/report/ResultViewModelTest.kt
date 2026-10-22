@@ -11,9 +11,15 @@ import com.learnrun.core.domain.fatigue.FatigueFinalizer
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.Improvement
+import com.learnrun.core.domain.model.run.ImprovementKind
 import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.Recommendation
+import com.learnrun.core.domain.model.run.RecommendationKind
+import com.learnrun.core.domain.model.run.Report
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.port.ReportResult
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.TrackingSupplement
 import com.learnrun.core.domain.report.DiscardOutcome
@@ -24,6 +30,7 @@ import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.StoredGapSource
 import com.learnrun.core.domain.report.UploadHoldRepository
+import com.learnrun.core.domain.report.coaching.ReportPhrases
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackSource
@@ -53,7 +60,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -101,7 +107,20 @@ class ResultViewModelTest {
                 id: RunId,
                 supplement: TrackingSupplement,
             ): DomainResult<Unit> = DomainResult.Success(Unit)
+
+            // Room처럼 report 영역을 바꾸고 다시 낸다. 체감 강도(US2)·추천 갱신이 쓴다.
+            override suspend fun supplementReport(
+                id: RunId,
+                result: ReportResult,
+            ): DomainResult<Unit> {
+                reportWrites += result.report
+                runs.value = runs.value?.copy(report = result.report)
+                return DomainResult.Success(Unit)
+            }
         }
+
+    // supplementReport로 쓴 report. 종료 처리 fake writer는 여기에 남기지 않는다.
+    private val reportWrites = mutableListOf<Report>()
 
     // 종료 처리 fake 상태. writer는 Room처럼 runs에 report를 채운다.
     private var receiptComplete = true
@@ -140,19 +159,30 @@ class ResultViewModelTest {
 
     private val milestones = FakeMilestones()
 
+    // 기기 보조값. 기본은 행이 없는 기록(다른 기기)이다.
+    private val detail = MutableStateFlow<ReportDetail?>(null)
+    private val closedRecommendations = mutableListOf<Pair<RunId, Instant>>()
+
     private val details =
         object : ReportDetailRepository {
-            override fun observe(runId: RunId): Flow<ReportDetail?> = flowOf(null)
+            override fun observe(runId: RunId): Flow<ReportDetail?> = detail
 
-            override suspend fun get(runId: RunId): DomainResult<ReportDetail?> = DomainResult.Success(null)
+            override suspend fun get(runId: RunId): DomainResult<ReportDetail?> = DomainResult.Success(detail.value)
 
             override suspend fun save(detail: ReportDetail): DomainResult<Unit> = DomainResult.Success(Unit)
 
             override suspend fun closeRecommendation(
                 runId: RunId,
                 closedAt: Instant,
-            ): DomainResult<Unit> = DomainResult.Success(Unit)
+            ): DomainResult<Unit> {
+                val row = detail.value ?: return DomainResult.Failure(DomainError.Unavailable())
+                closedRecommendations += runId to closedAt
+                if (row.recommendationClosedAt == null) detail.value = row.copy(recommendationClosedAt = closedAt)
+                return DomainResult.Success(Unit)
+            }
         }
+
+    private val now: Instant = Instant.parse("2026-10-20T06:40:00Z")
 
     private val shortRun =
         record(
@@ -185,6 +215,7 @@ class ResultViewModelTest {
                         backgroundScope = background,
                         finalizer = finalizers.getOrPut(background) { RunResultFinalizer(finalize, background) },
                         celebration = MilestoneCelebration(milestones),
+                        clock = FixedClock(now, ZoneId.of("Asia/Seoul")),
                     )
                 }
             }
@@ -515,6 +546,197 @@ class ResultViewModelTest {
             milestones.rows.value = listOf(milestone("namsan", 10_000.0, celebratedAt = Instant.EPOCH))
             store.clear()
             assertNull(viewModel().ready().celebration)
+        }
+
+    // T059: 고칠 점·추천 블록. 체감 강도를 고르면 추천을 다시 계산하고, "알겠어요"는 userChoice만, 화면 이탈 때 확정한다.
+
+    private val strongChallenge =
+        record(
+            kind = RunKind.CHALLENGE,
+            axis = Axis.RECORD,
+            report = report(ratio = 0.97, recommendation = RecommendationKind.CHALLENGE),
+            judgement = JudgementStatus.PASSED,
+        )
+
+    private fun savedDetail(closedAt: Instant? = null) =
+        ReportDetail(
+            runId = ResultFixtures.RUN_ID,
+            judgementSkippedReason = null,
+            inRangeMs = 1_746_000,
+            judgedMs = 1_800_000,
+            fastOutMs = 30_000,
+            slowOutMs = 24_000,
+            durationGoalAchieved = null,
+            finalizedAt = ResultFixtures.STARTED_AT,
+            recommendationClosedAt = closedAt,
+        )
+
+    // US2(T050)가 체감 강도를 저장하는 것처럼 report 영역만 바꾸고, 저장 뒤 재계산을 부른다.
+    private fun ResultViewModel.choosePerceivedExertion(value: Int) {
+        runs.value = runs.value?.let { it.copy(report = it.report?.copy(perceivedExertion = value)) }
+        onPerceivedExertionSaved()
+    }
+
+    @Test
+    fun `고칠 점과 추천은 ReportPhrases 문구 키로 하나씩 보인다`() =
+        runTest(dispatcher) {
+            runs.value =
+                record(
+                    report =
+                        report(
+                            improvement = Improvement(ImprovementKind.SLOW, ReportPhrases.FIX_SLOW, mapOf("slowOutRatio" to 0.2)),
+                            recommendation = RecommendationKind.MAINTENANCE,
+                        ),
+                )
+            val state = viewModel().ready()
+
+            assertEquals(ImprovementKind.SLOW, state.improvement.kind)
+            assertEquals(ReportPhrases.text(ReportPhrases.FIX_SLOW), state.improvement.text)
+            assertEquals(
+                RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE, false),
+                state.recommendation,
+            )
+        }
+
+    @Test
+    fun `체감 강도 4~5를 고르면 기록 도전 추천을 기록 유지로 다시 계산해 저장한다`() =
+        runTest(dispatcher) {
+            runs.value = strongChallenge
+            detail.value = savedDetail()
+            val vm = viewModel()
+            assertEquals(RecommendationKind.CHALLENGE, vm.ready().recommendation?.kind)
+            // 화면을 열기만 해서는 다시 쓰지 않는다.
+            assertTrue(reportWrites.isEmpty())
+
+            vm.choosePerceivedExertion(5)
+            advanceUntilIdle()
+
+            val saved = runs.value?.report?.recommendation
+            assertEquals(RecommendationKind.MAINTENANCE, saved?.kind)
+            assertEquals("RPE_HIGH", saved?.reason)
+            assertEquals(
+                RecommendationLine(RecommendationKind.MAINTENANCE, ReportPhrases.RECOMMEND_MAINTENANCE, false),
+                vm.ready().recommendation,
+            )
+
+            // 다시 3으로 낮추면 억제가 풀린다.
+            vm.choosePerceivedExertion(3)
+            advanceUntilIdle()
+            assertEquals(
+                RecommendationKind.CHALLENGE,
+                runs.value
+                    ?.report
+                    ?.recommendation
+                    ?.kind,
+            )
+            assertNull(
+                runs.value
+                    ?.report
+                    ?.recommendation
+                    ?.reason,
+            )
+        }
+
+    @Test
+    fun `체감 강도가 바뀌어도 추천 결과가 같으면 쓰지 않는다`() =
+        runTest(dispatcher) {
+            runs.value = strongChallenge
+            detail.value = savedDetail()
+            val vm = viewModel()
+
+            vm.choosePerceivedExertion(2)
+            advanceUntilIdle()
+
+            assertTrue(reportWrites.isEmpty())
+        }
+
+    @Test
+    fun `알겠어요를 누르면 userChoice와 chosenAt만 저장하고 버튼을 거둔다`() =
+        runTest(dispatcher) {
+            runs.value = strongChallenge
+            detail.value = savedDetail()
+            val vm = viewModel()
+
+            vm.acknowledgeRecommendation()
+            vm.acknowledgeRecommendation()
+            advanceUntilIdle()
+
+            val saved = runs.value?.report?.recommendation
+            assertEquals(Recommendation(RecommendationKind.CHALLENGE, null, "ACKNOWLEDGED", now), saved)
+            assertEquals(1, reportWrites.size)
+            assertEquals(strongChallenge.report?.copy(recommendation = saved), runs.value?.report)
+            assertEquals(true, vm.ready().recommendation?.acknowledged)
+        }
+
+    @Test
+    fun `화면을 떠나면 recommendationClosedAt을 확정하고 그 뒤로는 다시 계산하지 않는다`() =
+        runTest(dispatcher) {
+            runs.value = strongChallenge
+            detail.value = savedDetail()
+            val vm = viewModel(background = this)
+
+            store.clear()
+            advanceUntilIdle()
+            assertEquals(listOf(ResultFixtures.RUN_ID to now), closedRecommendations)
+            assertEquals(now, detail.value?.recommendationClosedAt)
+
+            vm.choosePerceivedExertion(5)
+            advanceUntilIdle()
+            assertEquals(
+                RecommendationKind.CHALLENGE,
+                runs.value
+                    ?.report
+                    ?.recommendation
+                    ?.kind,
+            )
+            assertTrue(reportWrites.isEmpty())
+        }
+
+    @Test
+    fun `이미 확정한 추천은 다시 열어 체감 강도를 바꿔도 다시 계산하지 않는다`() =
+        runTest(dispatcher) {
+            runs.value = strongChallenge
+            detail.value = savedDetail(closedAt = ResultFixtures.STARTED_AT)
+            val vm = viewModel(handle(ReportEntry.RECORDS))
+
+            vm.choosePerceivedExertion(5)
+            advanceUntilIdle()
+
+            assertTrue(reportWrites.isEmpty())
+        }
+
+    @Test
+    fun `기기 보조값이 없는 기록은 확정 여부를 몰라 다시 계산하지 않는다`() =
+        runTest(dispatcher) {
+            runs.value = strongChallenge
+            val vm = viewModel(handle(ReportEntry.RECORDS))
+
+            vm.choosePerceivedExertion(5)
+            advanceUntilIdle()
+
+            assertTrue(reportWrites.isEmpty())
+        }
+
+    @Test
+    fun `추천에 응답하거나 다시 계산해도 004 기록 판정과 시작 조건은 그대로다`() =
+        runTest(dispatcher) {
+            runs.value = strongChallenge
+            detail.value = savedDetail()
+            val vm = viewModel(background = this)
+
+            vm.choosePerceivedExertion(5)
+            vm.acknowledgeRecommendation()
+            store.clear()
+            advanceUntilIdle()
+
+            // ResultViewModel은 004 port를 받지 않는다. 바뀐 곳은 report 영역의 체감 강도·추천뿐이다.
+            val after = requireNotNull(runs.value)
+            assertEquals(strongChallenge.copy(report = after.report), after)
+            assertEquals(strongChallenge.report?.copy(perceivedExertion = 5, recommendation = after.report?.recommendation), after.report)
+            assertTrue(judgementRequests.isEmpty())
+            // 고른 직후 떠나도 재계산·응답이 확정보다 먼저 끝난다(같은 잠금 순서).
+            assertEquals(Recommendation(RecommendationKind.MAINTENANCE, "RPE_HIGH", "ACKNOWLEDGED", now), after.report?.recommendation)
+            assertEquals(listOf(ResultFixtures.RUN_ID to now), closedRecommendations)
         }
 
     private fun milestone(
