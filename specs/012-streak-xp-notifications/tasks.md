@@ -22,7 +22,7 @@ Epic: S15P31E104-241
 
 **Purpose**: 012 기능 모듈과 서버 package 뼈대만 만든다. 저장소 전체 초기화는 001이 맡는다.
 
-- [ ] T001 `android/feature/engagement` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `core:domain`·`core:data`·`core:designsystem` 의존성 추가 (android/feature/engagement/build.gradle.kts)
+- [x] T001 `android/feature/engagement` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `core:domain`·`core:designsystem` 의존성 추가(feature 모듈은 `core:data`를 직접 참조하지 않는 레포 규칙을 따름), `gradle.lockfile` 생성 (android/feature/engagement/build.gradle.kts)
 - [ ] T002 [P] 서버 `engagement` package 하위 구조(xp·streak·notification·api) 생성 (server/src/main/java/com/learnrun/engagement/)
 - [ ] T003 [P] XP 표 단일 원본 작성: version `1.0.0`, 유지·도전·인터벌·측정 완료 10, 통과 보너스 10 (shared/engagement/xp-rules.json)
 
