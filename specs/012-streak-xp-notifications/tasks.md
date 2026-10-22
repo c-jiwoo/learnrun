@@ -1,3 +1,5 @@
+Epic: S15P31E104-241
+
 # Tasks: 꾸준히 이어 가기 — 연속 기록·XP·알림
 
 **Input**: `specs/012-streak-xp-notifications/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
@@ -16,7 +18,7 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-242)
 
 **Purpose**: 012 기능 모듈과 서버 package 뼈대만 만든다. 저장소 전체 초기화는 001이 맡는다.
 
@@ -26,7 +28,7 @@
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-243)
 
 **Purpose**: 모든 User Story가 기다리는 도메인 모델, 저장 구조, 004 port fake, API 껍데기
 
@@ -46,7 +48,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 스테이지 달리기를 끝내면 XP를 받는다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 스테이지 달리기를 끝내면 XP를 받는다 (Priority: P1) 🎯 MVP (S15P31E104-244)
 
 **Goal**: 종류별 완료 조건(001 계약 1.1.0 `Tracking.completed`)을 채운 run과 완료한 측정마다 XP를 한 번 적립하고, 결과 화면 "+N XP"와 홈 상단·011 상단 누적 XP로 보여 준다. 서버가 같은 규칙으로 runId당 한 번 확정한다.
 
@@ -79,7 +81,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 매주 계획을 채우면 연속 기록이 이어진다 (Priority: P1)
+## Phase 4: User Story 2 - 매주 계획을 채우면 연속 기록이 이어진다 (Priority: P1) (S15P31E104-245)
 
 **Goal**: 주별 004 완료 수와 그 주 월요일 기준 빈도로 성공 주를 판정한다. 이번 주 완료 수가 빈도에 닿는 순간 연속 기록을 1 늘리고(FR-007), 못 채운 채 주가 끝나면 0으로 되돌린다. 012가 적용하는 것은 7일 지연 규칙 필터뿐이고 화면의 이번 주 완료 수는 004 값을 그대로 쓴다. 홈 상단에 "N주 연속", 목표를 채운 주에는 홈에 목표 달성 카드를 한 번 띄운다(FR-025).
 
@@ -111,7 +113,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 하루 한 번 달리기 알림을 받는다 (Priority: P2)
+## Phase 5: User Story 3 - 하루 한 번 달리기 알림을 받는다 (Priority: P2) (S15P31E104-246)
 
 **Goal**: 알림 기기에서 설정 시각에 알람이 울리면 발송 조건을 확인해 하루 최대 한 번 독려 알림을 보이고, 한 달 전 같은 날짜 기록이 있으면 돌아보기 문구를 붙인다. 알림 어디를 눌러도 005 시작 화면으로 간다(FR-018). 알람이 울릴 때마다 결과를 기록한다.
 
@@ -141,7 +143,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 원하는 시간과 요일에 알림을 설정한다 (Priority: P2)
+## Phase 6: User Story 4 - 원하는 시간과 요일에 알림을 설정한다 (Priority: P2) (S15P31E104-247)
 
 **Goal**: 처음에는 꺼져 있는 알림을 온보딩 마지막 안내(012 `RunReminderPrompt`, 002가 넣음)나 설정 화면에서 시간·요일을 골라 켜고, 바꾸면 다시 예약한다. 켜짐 상태에서는 "이렇게 와요" 미리보기를 보여 준다(FR-021). 마지막으로 저장한 기기가 알림 기기가 되고, 다른 기기는 다음 동기화나 앱 복귀 때 예약을 지운다(FR-026). OS 알림 권한은 "켜기"를 누를 때 012가 요청한다.
 
@@ -168,7 +170,7 @@
 
 ---
 
-## Phase 7: Polish & Cross-Cutting Concerns
+## Phase 7: Polish & Cross-Cutting Concerns (S15P31E104-248)
 
 **Purpose**: 계정 삭제·로그아웃 정리, 복원 조회, 001 주석 정리, 지표, 실기기 검증
 
