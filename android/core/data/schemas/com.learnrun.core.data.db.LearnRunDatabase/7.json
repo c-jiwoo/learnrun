@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 7,
-    "identityHash": "60af468de8433422cc9f2d7a20a16110",
+    "identityHash": "fb0f01f0c644440fc61a130daea52fa0",
     "entities": [
       {
         "tableName": "users",
@@ -3858,8 +3858,8 @@
         ]
       },
       {
-        "tableName": "feedback_results",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `status` TEXT NOT NULL, `sentences` TEXT NOT NULL, `display_on_result` INTEGER NOT NULL, `requested_at` INTEGER, `generated_at` INTEGER, `revision` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "run_upload_holds",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `held_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "runId",
@@ -3868,90 +3868,10 @@
             "notNull": true
           },
           {
-            "fieldPath": "status",
-            "columnName": "status",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "sentences",
-            "columnName": "sentences",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "displayOnResult",
-            "columnName": "display_on_result",
+            "fieldPath": "heldAt",
+            "columnName": "held_at",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "requestedAt",
-            "columnName": "requested_at",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "generatedAt",
-            "columnName": "generated_at",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "revision",
-            "columnName": "revision",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updated_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "run_id"
-          ]
-        },
-        "foreignKeys": [
-          {
-            "table": "runs",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "run_id"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          }
-        ]
-      },
-      {
-        "tableName": "feedback_reactions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `result_opened_at` INTEGER, `shown_on_result_at` INTEGER, `helpful_at` INTEGER, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
-        "fields": [
-          {
-            "fieldPath": "runId",
-            "columnName": "run_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "resultOpenedAt",
-            "columnName": "result_opened_at",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "shownOnResultAt",
-            "columnName": "shown_on_result_at",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "helpfulAt",
-            "columnName": "helpful_at",
-            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -3977,7 +3897,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '60af468de8433422cc9f2d7a20a16110')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fb0f01f0c644440fc61a130daea52fa0')"
     ]
   }
 }

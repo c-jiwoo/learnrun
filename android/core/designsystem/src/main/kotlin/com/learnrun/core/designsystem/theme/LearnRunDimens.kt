@@ -48,6 +48,10 @@ data class LearnRunSizeScale(
     val playButton: Dp = 72.dp,
     val icon: Dp = 20.dp,
     val controlIcon: Dp = 22.dp,
+    // 경로 지도 블록 높이·선 두께·출발/도착 점 지름(009 RouteCanvas·KakaoRouteMap).
+    val routeMapHeight: Dp = 200.dp,
+    val routeLine: Dp = 4.dp,
+    val routeMarker: Dp = 12.dp,
 )
 
 /**
