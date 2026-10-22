@@ -75,9 +75,10 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 6: 009 기기 보조값 run_report_details 표 추가(표만 늘어 AutoMigration).
  * - 7: 009 짧은 기록 전송 보류 run_upload_holds 표 추가(표만 늘어 AutoMigration).
  * - 8: 010 AI 피드백 feedback_results·feedback_reactions 표 추가(표만 늘어 AutoMigration).
+ * - 9: 004 즉시 프로필 변경 근거와 적용한 프로필 목표 추가(수동 8→9 migration).
  */
 @Database(
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),

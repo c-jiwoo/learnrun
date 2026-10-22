@@ -9,4 +9,6 @@ data class WeeklyPreparationContext(
     val weeklyFrequency: Int,
     val guide: WeeklyRunGuide? = null,
     val cursor: StageRuleCursor? = null,
+    // 없으면 기존 주간 평가만 수행한다. cursor와 무관하게 설정·예약 변경부터 평가한다.
+    val replacement: ReplacementPreparationContext? = null,
 )

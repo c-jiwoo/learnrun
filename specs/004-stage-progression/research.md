@@ -10,13 +10,13 @@
 
 ## 2. 사다리 식별자
 
-- **Decision**: 사다리 id는 UUIDv5(`namespace = learnrun-stage-ladder`, name = `userId + 근거 id`)로 만든다. 근거 id는 첫 측정·재측정이면 `LadderReservation.id`, 목표 변경이면 `GoalChangeReservation.id`다.
+- **Decision**: 사다리 id는 UUIDv5(`namespace = learnrun-stage-ladder`, name = `userId + 근거 id`)로 만든다. 근거 id는 첫 측정·재측정이면 `LadderReservation.id`, 기존 예약의 목표 변경이면 `GoalChangeReservation.id`, 즉시 프로필 변경이면 `profileChangeId`다. 후자는 이전 사다리 id와 새 프로필의 축·목표·목표 거리로 결정적으로 만든다. 같은 사다리에서 재시도하면 같고, A→B→A처럼 다시 돌아오면 이전 사다리가 달라 구분된다. 실제 예약 id를 만들거나 다른 의미로 재사용하지 않는다.
 - **Rationale**: 같은 예약을 두 기기가 오프라인에서 각각 적용해도 같은 id가 나와 중복 사다리가 생기지 않는다. 내용이 다르면(한 기기에 최근 도전 기록이 아직 없는 경우) 서버가 409를 주고 늦은 쪽이 서버 값을 받는다.
 - **Alternatives considered**: UUIDv4는 기기별로 다른 id가 생겨 병합 규칙이 따로 필요하다. 서버만 사다리를 만들게 하면 오프라인 출발이 막힌다.
 
-## 3. 월요일 경계 처리
+## 3. 조회·출발 준비와 월요일 경계 처리
 
-- **Decision**: 예약 작업 없이 늦게 평가한다. `WeekCalendar.weekOf(instant, zoneId)`는 사용자 현재 시간대의 월요일 0시 기준 날짜를 돌려준다. 스테이지 화면 진입, 005 시작 화면, 출발과 워치만 전달(`prepareStart`), 판정 반영 때 `StageRuleEngine.prepare(state, reservations, clock)`이 (1) 주 전환, (2) `effectiveOn ≤ 오늘`인 목표 변경 예약 적용, (3) 주간 빈도 교체를 순서대로 처리하고 결과를 한 트랜잭션으로 저장한다. 화면이 열려 있으면 core/data `ClockTicker.observeNow()`가 자정·시간 변경 broadcast에 다시 방출해 다시 계산한다. `WeekCalendar`는 순수 함수로 둔다.
+- **Decision**: 예약 작업 없이 늦게 평가한다. `WeekCalendar.weekOf(instant, zoneId)`는 사용자 현재 시간대의 월요일 0시 기준 날짜를 돌려준다. 스테이지 화면 진입, 005 시작 화면, 출발과 워치만 전달(`prepareStart`), 판정 반영 때 `StageRuleEngine.prepare(state, reservations, clock)`이 (1) 현재 프로필과 기존 만기 예약, (2) 재측정 예약 유지 여부와 축·목표 변경 사다리, (3) 주 전환과 주간 빈도를 평가하고 결과를 한 트랜잭션으로 저장한다. 화면이 열려 있으면 core/data `ClockTicker.observeNow()`가 자정·시간 변경 broadcast에 다시 방출해 다시 계산한다. `WeekCalendar`는 순수 함수로 둔다.
 - **Rationale**: 같은 이벤트 목록과 시각이면 어느 기기·서버에서도 같은 결과가 나온다(FR-026). Doze·앱 종료와 무관하다. 001 research §5의 "UI와 offline rule engine이 같은 effectiveOn 사용" 원칙과 맞는다.
 - **Alternatives considered**: 월요일 0시 WorkManager/AlarmManager는 정확한 실행을 보장하지 못하고(Doze, 정확 알람 권한), 실행 전후로 화면이 다른 값을 보일 수 있다. 서버 cron 적용은 오프라인 기기와 충돌한다.
 
@@ -59,7 +59,7 @@
 ## 8. 사다리 교체 경계의 처리 순서
 
 - **Decision**: `LadderReplacementRule`은 아래 순서를 고정한다.
-  1. 월요일 평가: `effectiveOn ≤ 오늘`인 목표 변경 예약(AXIS·GOAL)을 적용해 이번 주 축·목표 값을 확정한다.
+  1. 조회·출발 준비: 프로필의 현재 축·목표 값을 읽는다. 이전 버전의 대기 예약은 `effectiveOn`과 예약 당시 시간대로 적용 여부를 판단한다. 주간 빈도는 월요일 예약 적용을 유지한다.
   2. RESERVED 상태 재측정 예약의 추천 당시 축·목표 값이 1의 값과 같으면 유지, 다르면 CANCELLED + 재선택 안내(FR-033). 주간 빈도만 바뀐 경우는 유지한다. 이 판단은 `LadderReplacementRule.checkReservation`으로 공개해 003도 같은 함수를 호출한다(FR-033 판단 소유자는 004). 예약 생성, "지금 스테이지 유지" 취소, 무효 측정 무시는 003이 하고, 취소 뒤 재선택 안내 UI는 003 US3이 맡는다.
   3. 목표 변경이 있었고 유지된 재측정 예약이 없으면 FR-008 규칙으로 새 사다리를 만든다. 유지된 예약이 있으면 목표 변경용 사다리를 만들지 않는다(FR-003 우선순위).
   4. 출발(`prepareStart`): 스테이지 달리기 출발이고 RESERVED 예약이 있으면 그 사다리를 적용하고 이력을 남긴 뒤 선택을 다시 해석한다(001 `StageRepository.prepareStart`의 한 트랜잭션). 005가 "워치만"으로 넘길 때도 `prepareStart`(`mode = WATCH`, 휴대폰 run 없음)를 불러 같은 교체를 적용하고, 교체가 반영된 목표를 워치로 보낸다(§12).
@@ -68,7 +68,7 @@
 
 ## 9. 목표 변경 사다리의 첫 목표(FR-008)
 
-- **Decision**: 근거 기록은 `judgementStatus = PASSED`인 가장 최근 CHALLENGE run(사다리 무관), 없으면 마지막으로 적용한 유효 측정의 run이다. 새 축 값은 이어 달리는 시간 = `movingMs`, 달리는 거리 = `distanceMeters`, 기록 줄이기 = 같은 목표 거리의 `TargetDistanceMeasurement.movingMs`가 있으면 그 값, 없으면 `averagePaceSecPerKm × 새 목표 거리`다. 목표 페이스 범위는 세 스테이지 축 모두 근거 기록의 평균 페이스 ±15초/km로 둔다. 평균 페이스가 없는 측정이면 `MeasurementResult.comfortablePaceSecPerKm`을 쓴다. 마지막으로 FR-010 범위로 자른다.
+- **Decision**: 근거 기록은 `judgementStatus = PASSED`인 가장 최근 CHALLENGE run(사다리 무관), 없으면 마지막으로 적용한 유효 측정의 run이다. 최근 순서는 판정 도착 시각이 아니라 `tracking.endedAt`(동률이면 id)로 정한다. 마지막 적용 측정은 `StageState.assessmentId`가 가리킨다. 해당 측정·run이 없거나 유효하지 않으면 더 오래된 적용 측정으로 대신하지 않고 근거 부족으로 처리한다. 새 축 값은 이어 달리는 시간 = `movingMs`, 달리는 거리 = `distanceMeters`, 기록 줄이기 = 같은 목표 거리의 `TargetDistanceMeasurement.movingMs`가 있으면 그 값, 없으면 `averagePaceSecPerKm × 새 목표 거리`다. 목표 페이스 범위는 세 스테이지 축 모두 근거 기록의 평균 페이스 ±15초/km로 둔다. 평균 페이스가 없는 측정이면 `MeasurementResult.comfortablePaceSecPerKm`을 쓴다. 마지막으로 FR-010 범위로 자른다.
 - **Rationale**: spec FR-008이 세 스테이지 축의 목표 페이스 범위를 정했다. 다른 축에도 새 페이스 근거가 필요하고 003과 같은 폭을 쓴다.
 
 ## 10. 초안 값과 기본값
@@ -85,7 +85,7 @@
 | 주간 빈도를 넘긴 추가 회차 기본 종류 | FR-002 | 기록 유지. 선택 제한 없음(FR-015). |
 | 낮은 단계 제안 | FR-014 | `current > firstStageNumber`이고 `weekOf(reachedAt)`부터 만 3주가 지나 네 번째 주가 시작되면 그 주에 한 번. 노출 여부는 그 주 guide의 `lowerStageSuggestedAt`에 저장 |
 | 완료 수 시작 주 | FR-005, Edge Cases | 첫 사다리 적용 시각(`LadderReservation.appliedAt`)의 주부터 guide를 만든다. |
-| 목표 변경 적용 시점 | FR-003 | 001 GoalChangeReservation의 다음 주 월요일 그대로 |
+| 목표 변경 적용 시점 | FR-003 | 축·목표는 다음 조회·출발 준비(2026-10-22 사용자 결정), 주간 빈도는 다음 주 월요일. 기존 AXIS·GOAL 대기 예약은 effectiveOn에 적용 |
 | 일반 달리기 통과 기준 | 009 FR-003 | 70%(009 소유). 004는 `report.passed`만 읽고 다시 계산하지 않는다(FR-011). |
 | 4주 승급률 | SC-006 | 60% 이상, 40% 미만이면 증가분 검토. 측정은 서버 집계 쿼리로 하며 앱 동작에는 영향 없음. |
 

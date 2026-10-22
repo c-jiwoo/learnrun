@@ -6,7 +6,7 @@
 | --- | --- |
 | §4 StageState | 유일한 작성자. 필드 의미는 아래 "StageState 갱신 규칙" |
 | §6 RunStartSnapshot / Judgement | 시작 조건은 `prepareStart`에서 만들고(006·013이 저장), 판정 영역(`judgementStatus`, `finalizedAt`, `promotionApplied`, `stageRunRecognized`)을 채운다 |
-| §3 GoalChangeReservation | 월요일 평가 때 적용(PENDING → APPLIED) |
+| §3 GoalChangeReservation | 주간 빈도와 기존 AXIS·GOAL 예약의 effectiveOn 평가(PENDING → APPLIED) |
 | §10 LadderReservation | 재측정 RESERVED → APPLIED(출발 트랜잭션), 축·목표 불일치 시 CANCELLED |
 | §11 LadderReplacementHistory | 교체마다 한 행 추가(append-only) |
 
@@ -24,7 +24,9 @@
 | targetDistanceMeters | Meters? | RECORD면 필수(>0), 그 외 null. 모든 단계에서 유지 |
 | source | `FIRST_ASSESSMENT` / `REASSESSMENT` / `GOAL_CHANGE` | 출발 목표 근거 |
 | ladderReservationId | Id? | FIRST_ASSESSMENT·REASSESSMENT면 필수 |
-| goalChangeReservationId | Id? | GOAL_CHANGE면 필수 |
+| goalChangeReservationId | Id? | 기존 예약으로 만든 GOAL_CHANGE의 실제 예약 id. profileChangeId와 둘 중 하나만 사용 |
+| profileChangeId | Id? | 즉시 프로필 변경으로 만든 GOAL_CHANGE의 근거 id. 이전 사다리 id와 새 프로필 목표로 결정적으로 생성. 대기 예약 id가 아님 |
+| appliedProfileGoal | AppliedProfileGoal? | 적용한 프로필의 axis·goal(없을 수 있음)·targetDistanceMeters. 사다리 단계 목표와 구분한다. null은 이전 버전의 저장값으로, 참조 예약에서 근거를 복원 |
 | basisRunId | Id? | GOAL_CHANGE에서 쓴 근거 기록(최근 통과 도전 또는 측정 run). 측정 근거면 measurementId도 함께 |
 | basisMeasurementId | Id? | 근거가 측정이면 필수 |
 | firstStageNumber | Int | ≥1. FIRST_ASSESSMENT는 1, 교체는 적용 당시 current + 1 |
@@ -32,10 +34,12 @@
 | firstPaceRange | PaceRange | 0 < fast ≤ slow |
 | maxStageNumber | Int | `firstStageNumber + 29`와 더 어려운 다음 목표가 없어지는 단계 중 먼저 오는 번호. 사다리 생성 시 계산해 저장 |
 | ruleVersion | String | 생성 당시 `StageRuleConfig.ruleVersion` |
-| createdAt, appliedAt | Instant, Instant | 생성 시각, 실제 적용 시각(첫 측정은 선택 확정, 재측정은 출발, 목표 변경은 월요일 평가) |
+| createdAt, appliedAt | Instant, Instant | 생성 시각, 실제 적용 시각(첫 측정은 선택 확정, 재측정은 출발, 목표 변경은 다음 조회·출발 준비) |
 | revision, updatedAt | Long, Instant | 서버 발급 |
 
 검증:
+- `GOAL_CHANGE`는 실제 `goalChangeReservationId` 또는 `profileChangeId` 중 하나와 근거 run을 가진다. 첫 측정·재측정에는 profileChangeId를 쓰지 않는다.
+- `appliedProfileGoal`이 있으면 axis가 사다리와 같아야 한다. goal이 없는 설정도 스냅샷 자체는 보관해 미확인 상태와 구분한다.
 - `firstStageGoal.axis == axis`. RECORD면 `firstStageGoal.distanceMeters == targetDistanceMeters`.
 - source와 근거 id 조합이 맞지 않으면 422.
 - 같은 id로 다른 내용을 보내면 409(내용 비교는 id·ruleVersion 제외 전 필드).

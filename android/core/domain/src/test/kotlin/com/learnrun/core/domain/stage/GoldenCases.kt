@@ -99,7 +99,7 @@ internal object GoldenCases {
                         "$id: 선택 이벤트와 expected.selections 개수가 다르다"
                     }
                 }
-                GoldenCase(id, entry.string("description"), fr, events, expected)
+                GoldenCase(id, entry.string("description"), fr, events, expected, entry["replacementInput"]?.jsonObject)
             }
         require(cases.isNotEmpty()) { "golden case가 비어 있다" }
         require(cases.map { it.id }.distinct().size == cases.size) { "golden case id가 중복됐다" }
@@ -278,6 +278,8 @@ internal data class GoldenCase(
     val fr: List<String>,
     val inputEvents: List<GoldenInputEvent>,
     val expected: JsonObject,
+    // T066 교체 규칙 입력. 기존 createLadder·stepAt 이벤트와 서버 로더의 해석은 유지한다.
+    val replacementInput: JsonObject? = null,
 ) {
     /** steps는 inputEvents의 stepAt 순서대로 계산한 결과다. 범위 밖 조회의 null도 그대로 넘긴다. */
     fun assertResult(
