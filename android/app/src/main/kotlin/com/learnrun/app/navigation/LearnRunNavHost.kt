@@ -1,5 +1,7 @@
 package com.learnrun.app.navigation
 
+import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -15,10 +17,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +33,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -49,16 +56,25 @@ import com.learnrun.core.designsystem.theme.LearnRunSpacing
 import com.learnrun.core.designsystem.theme.WhiteGlassTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.assessment.PendingAssessment
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.common.RandomIdGenerator
+import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.interval.HeartRateBasis
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.PermissionStateProvider
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.tracking.PolicyView
+import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.feature.assessment.AssessmentNavigation
 import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.assessment.assessmentGraph
@@ -78,6 +94,8 @@ import com.learnrun.feature.prerun.PreRunRoute
 import com.learnrun.feature.prerun.PreRunSlots
 import com.learnrun.feature.prerun.PreRunViewModel
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
+import com.learnrun.feature.prerun.usecase.PreRunDraftSession
+import com.learnrun.feature.prerun.usecase.StartRun
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
@@ -203,6 +221,14 @@ fun LearnRunNavHost(
     todayRunPlanReader: TodayRunPlanReader? = null,
     markLowerStageSuggested: MarkLowerStageSuggested? = null,
     stageAccountId: Id? = null,
+    profiles: ProfileRepository? = null,
+    preRunDrafts: PreRunDraftRepository? = null,
+    preRunClock: Clock = SystemClock,
+    preRunIds: IdGenerator = RandomIdGenerator,
+    preRunController: RunSessionController? = null,
+    // US3의 실제 GPS 감시가 연결되기 전에는 READY로 간주하지 않는다. 테스트에서만 준비 상태를 주입한다.
+    preRunGps: Flow<GpsStatus> = flowOf(GpsStatus.SEARCHING),
+    preRunHeartRateBasis: Flow<HeartRateBasis?> = flowOf(null),
 ) {
     val stageViewModel: StageHomeViewModel? =
         todayRunPlanReader?.let { reader ->
@@ -382,12 +408,31 @@ fun LearnRunNavHost(
                         StagePlanLoading()
                     }
 
-                    // readiness 분기(FR-004)를 005 상태로 옮기기 전(T020)에는 홈과 같은 잠금 화면을 둔다.
-                    plan.readiness != StageReadiness.READY -> {
-                        AssessmentLockedSlot(
+                    plan.readiness == StageReadiness.NEEDS_ONBOARDING -> {
+                        LaunchedEffect(Unit) {
+                            navController.navigate(LearnRunRoutes.ONBOARDING) {
+                                popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
+                            }
+                        }
+                    }
+
+                    plan.readiness == StageReadiness.NEEDS_FIRST_ASSESSMENT -> {
+                        LaunchedEffect(Unit) {
+                            navController.navigate(LearnRunRoutes.FIRST_ASSESSMENT_START) {
+                                popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
+                            }
+                        }
+                    }
+
+                    plan.readiness == StageReadiness.NEEDS_LADDER_SELECTION -> {
+                        PendingSelectionRedirect(
                             assessment = assessment,
-                            onStart = { navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) },
-                            onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
+                            onPending = {
+                                navController.navigate(AssessmentRoutes.pending(it)) {
+                                    popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
+                                }
+                            },
+                            onBack = { navController.popBackStack() },
                         )
                     }
 
@@ -395,6 +440,21 @@ fun LearnRunNavHost(
                         PreRunStart(
                             entry = PreRunRoute.stage(),
                             reader = planReader,
+                            profiles = profiles,
+                            stages = stages,
+                            accountId = stageAccountId,
+                            drafts = preRunDrafts,
+                            clock = preRunClock,
+                            ids = preRunIds,
+                            controller = preRunController,
+                            gps = preRunGps,
+                            heartRateBasis = preRunHeartRateBasis,
+                            onOpenRun = {
+                                navController.navigate(LearnRunRoutes.RUN) {
+                                    popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
                             onBack = { navController.popBackStack() },
                             onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                             modifier = Modifier.testTag("run_start_stage"),
@@ -406,6 +466,21 @@ fun LearnRunNavHost(
                 PreRunStart(
                     entry = PreRunRoute.assessment(MeasurementType.FIRST),
                     reader = planReader,
+                    profiles = profiles,
+                    stages = stages,
+                    accountId = stageAccountId,
+                    drafts = preRunDrafts,
+                    clock = preRunClock,
+                    ids = preRunIds,
+                    controller = preRunController,
+                    gps = preRunGps,
+                    heartRateBasis = preRunHeartRateBasis,
+                    onOpenRun = {
+                        navController.navigate(LearnRunRoutes.RUN) {
+                            popUpTo(LearnRunRoutes.FIRST_ASSESSMENT_START) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                     onBack = { navController.popBackStack() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_first"),
@@ -415,6 +490,21 @@ fun LearnRunNavHost(
                 PreRunStart(
                     entry = PreRunRoute.assessment(MeasurementType.REASSESSMENT),
                     reader = planReader,
+                    profiles = profiles,
+                    stages = stages,
+                    accountId = stageAccountId,
+                    drafts = preRunDrafts,
+                    clock = preRunClock,
+                    ids = preRunIds,
+                    controller = preRunController,
+                    gps = preRunGps,
+                    heartRateBasis = preRunHeartRateBasis,
+                    onOpenRun = {
+                        navController.navigate(LearnRunRoutes.RUN) {
+                            popUpTo(LearnRunRoutes.REASSESSMENT_START) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                     onBack = { navController.popBackStack() },
                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
                     modifier = Modifier.testTag("run_start_assessment_reassessment"),
@@ -620,17 +710,85 @@ private fun AssessmentLockedSlot(
     LockedStageHome(onStart, pending?.let { next -> { onPending(next) } })
 }
 
+/** 선택할 측정 결과가 실제로 저장된 경우에만 003의 결과 경로를 연다. 누락된 ID는 추측하지 않는다. */
+@Composable
+private fun PendingSelectionRedirect(
+    assessment: AssessmentRepository?,
+    onPending: (PendingAssessment) -> Unit,
+    onBack: () -> Unit,
+) {
+    val lookup by produceState<Pair<Boolean, PendingAssessment?>>(false to null, assessment) {
+        if (assessment == null) {
+            value = true to null
+        } else {
+            assessment.observePending().collect { value = true to it }
+        }
+    }
+    LaunchedEffect(lookup) { lookup.second?.let(onPending) }
+    if (!lookup.first || lookup.second != null) {
+        StagePlanLoading()
+    } else {
+        Column(Modifier.padding(LearnRunSpacing.screenHorizontal)) {
+            Text("선택할 측정 결과를 불러오지 못했어요. 홈으로 돌아가 다시 시도해 주세요")
+            LearnRunTextButton("뒤로", onBack)
+        }
+    }
+}
+
 // 005 시작 화면. slot에는 004·007·003 화면 조각을 넣고, 각 조각이 보이는 조건은 005 상태가 정한다.
-// ViewModel은 back stack 항목마다 하나라 다른 화면에 다녀와도 고른 선택이 남는다.
+// ViewModel은 back stack 항목마다 하나이며, 재진입 시에는 초안 저장소의 보존·만료 규칙을 다시 적용한다.
 @Composable
 private fun PreRunStart(
     entry: PreRunEntry,
     reader: TodayRunPlanReader,
+    profiles: ProfileRepository?,
+    stages: StageRepository?,
+    accountId: Id?,
+    drafts: PreRunDraftRepository?,
+    clock: Clock,
+    ids: IdGenerator,
+    controller: RunSessionController?,
+    gps: Flow<GpsStatus>,
+    heartRateBasis: Flow<HeartRateBasis?>,
+    onOpenRun: () -> Unit,
     onBack: () -> Unit,
     onReassess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel = viewModel { PreRunViewModel(entry, ObservePreRunState(reader)) }
+    val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
+    val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
+    val viewModel =
+        viewModel(key = "prerun-$accountId") {
+            PreRunViewModel(
+                entry,
+                ObservePreRunState(reader, profiles = profileFlow, stages = stageFlow, heartRateBasis = heartRateBasis),
+                if (accountId != null && drafts != null) PreRunDraftSession(accountId, entry, drafts, clock, ids) else null,
+                startRun = if (controller != null && drafts != null) StartRun(controller, drafts) else null,
+                profiles = profileFlow,
+                gps = gps,
+                onOpenRun = { event ->
+                    if (event.cleanupError != null) {
+                        Log.w("PreRun", "달리기는 시작됐지만 준비 초안 정리에 실패했습니다: ${event.cleanupError}")
+                    }
+                    onOpenRun()
+                },
+            )
+        }
+    val leave = { viewModel.leave(onBack) }
+    BackHandler(onBack = leave)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(viewModel, lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> viewModel.resume()
+                    Lifecycle.Event.ON_STOP -> viewModel.stop()
+                    else -> Unit
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     PreRunDestination(
         viewModel = viewModel,
         slots =
@@ -641,7 +799,7 @@ private fun PreRunStart(
                 intervalSection = { IntervalPlanSection(plan = it) },
                 assessmentGuide = { FirstAssessmentGuideCard(plan = it) },
             ),
-        onBack = onBack,
+        onBack = leave,
         modifier = modifier,
     )
 }

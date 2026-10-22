@@ -20,6 +20,7 @@ import java.time.Instant
  * - PAUSED·STOPPED_EXCLUDED 프레임은 일시정지·멈춤 구간, SIGNAL_LOST 프레임은 끊김 구간으로 넘긴다. 앞 둘은 시계를 멈추고 뒤는 창을 끊는다.
  * - 끝난 창만 한 번씩 내보낸다. `dropped` 프레임이 든 창과 GAP이 없는 프레임이 든 창의 GAP 페이스는 판정에 쓰지 않는다.
  * - 내보낸 창은 최근 [retainMs](이동 시간)만 [recent]에 남긴다.
+ * - 프레임은 [PaceSpikeFilter]로 30초 이하 급변을 지운 뒤 창에 넣는다. 그래서 창이 30초 늦게 끝난다.
  */
 class MinuteMetricWindows(
     private val retainMs: Long = DEFAULT_RETAIN_MS,
@@ -27,12 +28,22 @@ class MinuteMetricWindows(
     // 아직 끝나지 않은 창의 프레임. 첫 프레임은 앞 창이 끝난 지점(경로 시작점)이다.
     private val pending = mutableListOf<LiveRunFrame>()
     private val windows = ArrayDeque<MinuteMetric>()
+    private val spikes = PaceSpikeFilter()
 
     /** 내보낸 창 중 최근 [retainMs] 안의 것. 이동 시간 순서다. */
     val recent: List<MinuteMetric> get() = windows.toList()
 
     /** 프레임을 하나 넣는다. 이번에 끝난 창(dropped 창 제외)을 돌려준다. */
-    fun add(frame: LiveRunFrame): List<MinuteMetric> {
+    fun add(frame: LiveRunFrame): List<MinuteMetric> = spikes.add(frame).flatMap { addFiltered(it) }
+
+    /** 달리기가 끝날 때 남은 프레임과 짧은 창까지 내보낸다. */
+    fun flush(): List<MinuteMetric> {
+        val windows = spikes.flush().flatMap { addFiltered(it) }
+        if (pending.size < 2) return windows
+        return windows + emit(build())
+    }
+
+    private fun addFiltered(frame: LiveRunFrame): List<MinuteMetric> {
         // 출발 직후 첫 프레임이면 이동 시간 0 지점을 시작점으로 둔다. 창 경계가 이동 시간 1분 단위에 맞는다.
         // 첫 5초에 쉰 초가 있으면 이 시각이 실제 출발보다 늦지만, 그 프레임은 PAUSED라 시작점과의 사이를 009가 통째로 건너뛰므로 결과는 같다.
         if (pending.isEmpty() && frame.movingMs in 1..ORIGIN_MAX_MS) {
@@ -51,12 +62,6 @@ class MinuteMetricWindows(
         // 마지막 창은 1분을 채웠을 때만 끝난 것으로 본다. 그 앞 창은 끊김으로 이미 끝났다.
         val finished = if (built.lastOrNull()?.movingMs == MinutePaceSeries.WINDOW_MS) built else built.dropLast(1)
         return emit(finished)
-    }
-
-    /** 달리기가 끝날 때 남은 짧은 창까지 내보낸다. */
-    fun flush(): List<MinuteMetric> {
-        if (pending.size < 2) return emptyList()
-        return emit(build())
     }
 
     private fun build(): List<MinutePace> {
@@ -95,6 +100,7 @@ class MinuteMetricWindows(
         return MinuteMetric(
             startMovingMs = first.movingMs,
             endMovingMs = inside.last().movingMs,
+            startedAt = window.startAt,
             endedAt = window.endAt,
             paceSecPerKm = rawPace,
             gapPaceSecPerKm = if (gapComplete) window.paceSecPerKm else null,

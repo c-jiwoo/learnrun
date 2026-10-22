@@ -19,8 +19,11 @@ import com.learnrun.core.domain.report.ReportRecordMapper
 import com.learnrun.core.domain.report.ReportResult
 import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.calorie.MetCalorieEstimator
+import com.learnrun.core.domain.report.coaching.ImprovementHintProvider
 import com.learnrun.core.domain.report.coaching.ImprovementInput
 import com.learnrun.core.domain.report.coaching.ImprovementSelector
+import com.learnrun.core.domain.report.coaching.RecommendationInput
+import com.learnrun.core.domain.report.coaching.RecommendationPolicy
 import com.learnrun.core.domain.report.gap.FinalGapResolver
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import java.time.Instant
@@ -40,19 +43,21 @@ import com.learnrun.core.domain.port.ReportResult as PortReportResult
  * 006이 저장한 `tracking.distanceMeters`가 목표 거리에 못 미치면 경로 재생([TargetDistanceMeasurer])이 목표에 닿았다고 봐도 만들지 않는다.
  * 저장 거리는 화면·004 완료 판정(`tracking.completed`)이 쓰는 값이라, 이것보다 실측 기록이 앞서면 "목표 거리 미완주인데 실측 기록으로 통과"가 생긴다.
  *
- * 고칠 점은 [ImprovementSelector]로 받고, 다음 달리기 추천은 스토리 3(T058) 전까지 비운다.
+ * 고칠 점은 [ImprovementSelector]로 고르고(008 힌트는 [ImprovementHintProvider]), 다음 달리기 첫 추천은 [RecommendationPolicy]로 넣는다.
+ * 종료 처리 때는 체감 강도를 아직 고르지 않았으므로 저장된 피로 신호·체크인 피로·비율로만 계산하고, 결과 화면이 체감 강도를 고를 때 다시 계산한다.
  */
 class ReportJudgementEngine(
     private val clock: Clock,
     private val rules: ReportRules = ReportRules(),
     private val improvementSelector: ImprovementSelector = ImprovementSelector.Default,
+    private val improvementHintProvider: ImprovementHintProvider = ImprovementHintProvider.None,
     private val calorieEstimator: CalorieEstimator = MetCalorieEstimator(clock, rules.metCalorieRules()),
     private val targetDistanceMeasurer: TargetDistanceMeasurer = TargetDistanceMeasurer(),
     private val trackingConfig: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
 ) : JudgementEngine {
     /**
      * 001 port 진입점. DEM 고도와 종료 처리의 [FinalGap]을 받을 자리가 없어 기기 고도(`DEVICE`)·원 페이스(`NONE`) 경로로만 계산하고,
-     * 피로 요약은 `tracking.fatigueEvaluation`을 쓴다. 종료 처리(`FinalizeRunResultUseCase`)는 아래 [evaluate]를 부른다.
+     * 피로 요약은 `tracking.fatigueEvaluation`을 쓴다. 체크인을 받을 자리도 없어 추천은 체크인 피로 없이 계산한다. 종료 처리(`FinalizeRunResultUseCase`)는 아래 [evaluate]를 부른다.
      * [ruleVersion]이 이 엔진의 규칙 버전과 다르면 계산하지 않는다.
      */
     override fun evaluate(
@@ -72,12 +77,24 @@ class ReportJudgementEngine(
         elevation: ElevationProfile?,
         finalGap: FinalGap? = null,
         rules: ReportRules = this.rules,
-    ): ReportResult = evaluate(run.start, TrackingResult(run.tracking), fatigue, elevation, rules, run.kind, run.startedAt, finalGap)
+    ): ReportResult =
+        evaluate(
+            run.start,
+            TrackingResult(run.tracking),
+            fatigue,
+            elevation,
+            rules,
+            run.kind,
+            run.startedAt,
+            finalGap,
+            checkInFatigue = run.checkIn?.fatigue,
+        )
 
     /**
      * contracts/result-values.md `evaluate(start, tracking, fatigue, elevation, rules)`.
      * 001 [RunStartSnapshot]에는 달리기 종류가 없어서 [kind]를 주지 않으면 시작 조건으로 정한다([kindOf]).
      * [startedAt]을 주지 않으면 `endedAt - elapsedMs`다. [finalGap]을 주지 않으면 [FinalGapResolver]로 다시 만든다.
+     * [checkInFatigue]는 출발 전 체크인 피로(1~5)로 추천 억제에만 쓴다.
      */
     fun evaluate(
         start: RunStartSnapshot,
@@ -88,6 +105,7 @@ class ReportJudgementEngine(
         kind: RunKind = kindOf(start, tracking.tracking),
         startedAt: Instant = startedAtOf(tracking.tracking),
         finalGap: FinalGap? = null,
+        checkInFatigue: Int? = null,
     ): ReportResult {
         val t = tracking.tracking
         val now = clock.now()
@@ -138,11 +156,29 @@ class ReportJudgementEngine(
             targetDistanceMeasurement = measurement,
             improvement =
                 improvementSelector.select(
-                    ImprovementInput(kind, t.fatigueSignals, fatigue, variation, inRange, rules),
+                    ImprovementInput(
+                        kind,
+                        t.fatigueSignals,
+                        fatigue,
+                        variation,
+                        inRange,
+                        rules,
+                        improvementHintProvider.hintFor(t, fatigue),
+                    ),
                 ),
             gapSource = gap.gapSource,
             elevationProfile = elevation,
-            recommendation = null,
+            recommendation =
+                RecommendationPolicy.recommend(
+                    RecommendationInput(
+                        kind = kind,
+                        inRangeTimeRatio = ratio,
+                        hasFatigueOrOverload = RecommendationPolicy.hasFatigueOrOverload(t.fatigueSignals),
+                        perceivedExertion = null,
+                        checkInFatigue = checkInFatigue,
+                    ),
+                    rules,
+                ),
             ruleVersion = rules.version,
             judgementSkippedReason = skipped,
             inRangeMs = inRange?.inRangeMs,
