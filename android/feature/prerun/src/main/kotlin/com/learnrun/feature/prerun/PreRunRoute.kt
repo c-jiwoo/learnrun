@@ -1,0 +1,58 @@
+package com.learnrun.feature.prerun
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.domain.assessment.model.AssessmentPlan
+import com.learnrun.core.domain.interval.IntervalPlan
+import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.TodayRunPlan
+
+/** 시작 화면 진입 경로(prerun-handoff §1). route 문자열은 app 모듈 `LearnRunRoutes`가 갖는다. */
+sealed interface PreRunEntry {
+    /** 스테이지 홈·알림(012)에서 진입. */
+    data object Stage : PreRunEntry
+
+    /** 003 잠금 화면(FIRST)·재측정(REASSESSMENT)에서 진입. */
+    data class Assessment(
+        val type: MeasurementType,
+    ) : PreRunEntry
+}
+
+object PreRunRoute {
+    fun stage(): PreRunEntry = PreRunEntry.Stage
+
+    fun assessment(type: MeasurementType): PreRunEntry = PreRunEntry.Assessment(type)
+}
+
+/**
+ * 다른 feature 화면 조각을 받는 자리(prerun-handoff §6). feature/prerun은 다른 feature 모듈을 참조하지 않고 app 모듈이 채운다.
+ * - [selectionPanel]: 004 `RunSelectionPanel`. 스테이지 모드
+ * - [intervalSection]: 007 `IntervalPlanSection`. 선택 종류가 INTERVAL일 때
+ * - [assessmentGuide]: 003 `FirstAssessmentGuideCard`. 측정 모드, 화면 맨 위
+ */
+data class PreRunSlots(
+    val selectionPanel: @Composable (plan: TodayRunPlan, selection: RunSelection, onSelectionChange: (RunSelection) -> Unit) -> Unit,
+    val intervalSection: @Composable (plan: IntervalPlan) -> Unit,
+    val assessmentGuide: @Composable (plan: AssessmentPlan) -> Unit,
+)
+
+/** app 모듈이 등록하는 시작 화면 destination. [viewModel]은 app이 진입 경로와 port로 만들어 넘긴다. */
+@Composable
+fun PreRunDestination(
+    viewModel: PreRunViewModel,
+    slots: PreRunSlots,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    PreRunScreen(
+        state = state,
+        slots = slots,
+        onSelectionChange = viewModel::onSelectionChange,
+        onBack = onBack,
+        modifier = modifier,
+    )
+}
