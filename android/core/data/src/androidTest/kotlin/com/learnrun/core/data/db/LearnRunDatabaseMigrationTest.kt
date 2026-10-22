@@ -13,7 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * T133: Room migration 테스트. 2는 온보딩, 3은 체크인, 4는 달리기 재개, 5는 스테이지 표 추가다.
+ * T133: Room migration 테스트. 2는 온보딩, 3은 체크인, 4는 달리기 재개, 5는 스테이지 표, 6은 리포트 보조값, 7은 프로필 변경 근거 추가다.
  * schemas/의 export JSON으로 옛 version DB를 만들고, 앱이 쓰는 builder로 다시 열어 Room schema 검증을 통과하는지 본다.
  *
  * version을 올릴 때:
@@ -172,8 +172,31 @@ class LearnRunDatabaseMigrationTest {
     }
 
     @Test
-    fun migrate5To6KeepsLegacyLadderAndAddsNullableBasis() {
+    fun migrate5To6KeepsRowsAndAddsReportDetails() {
         helper.createDatabase(DB_NAME, 5).use { db ->
+            db.execSQL(
+                "INSERT INTO outbox (mutation_id, user_id, entity_id, kind, section, base_revision, local_revision, payload, " +
+                    "state, attempts) VALUES ('m-5', 'u-1', 'r-1', 'RUN', 'report', 0, 1, '{\"passed\":true}', 'PENDING', 0)",
+            )
+        }
+
+        // 009: run_report_details 표만 늘어난다(AutoMigration). 기존 outbox 행은 그대로다.
+        helper.runMigrationsAndValidate(DB_NAME, 6, true, *MIGRATIONS).use { db ->
+            db.query("SELECT payload FROM outbox WHERE mutation_id = 'm-5'").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("{\"passed\":true}", cursor.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM run_report_details").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrate6To7KeepsLegacyLadderAndAddsNullableBasis() {
+        helper.createDatabase(DB_NAME, 6).use { db ->
             db.execSQL(
                 """
                 INSERT INTO stage_ladders (id, user_id, axis, source, ladder_reservation_id, basis_measurement_id,
@@ -185,7 +208,7 @@ class LearnRunDatabaseMigrationTest {
                 """.trimIndent(),
             )
         }
-        helper.runMigrationsAndValidate(DB_NAME, 6, true, *MIGRATIONS).use { db ->
+        helper.runMigrationsAndValidate(DB_NAME, 7, true, *MIGRATIONS).use { db ->
             db.query("SELECT first_stage_goal_duration_ms, revision, profile_change_id, applied_profile_axis FROM stage_ladders").use {
                 it.moveToFirst()
                 assertEquals(1200000L, it.getLong(0))
@@ -200,6 +223,6 @@ class LearnRunDatabaseMigrationTest {
         const val DB_NAME = "migration-test.db"
 
         // 수동 migration 목록. 앱 builder와 같은 목록을 써야 한다.
-        val MIGRATIONS: Array<Migration> = arrayOf(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5, StageMigrations.MIGRATION_5_6)
+        val MIGRATIONS: Array<Migration> = arrayOf(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5, StageMigrations.MIGRATION_6_7)
     }
 }

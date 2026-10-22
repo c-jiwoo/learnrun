@@ -76,7 +76,7 @@ class UserDatabaseProvider(
         ): LearnRunDatabase =
             Room
                 .databaseBuilder(context, LearnRunDatabase::class.java, name)
-                .addMigrations(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5, StageMigrations.MIGRATION_5_6)
+                .addMigrations(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5, StageMigrations.MIGRATION_6_7)
                 .build()
     }
 }

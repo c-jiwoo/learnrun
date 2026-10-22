@@ -50,15 +50,15 @@ class StageMigrationsTest {
     fun schema4MigratesWithAppBuilderAndPreservesRunSessionRows() = verifyMigration(4)
 
     @Test
-    fun schema5PreservesLadderAndHistoryWithUnknownProfileBasis() =
+    fun schema6PreservesLadderAndHistoryWithUnknownProfileBasis() =
         runTest {
             val userId = Id(UUID.randomUUID())
             val name = UserDatabaseProvider.fileName(userId)
             val provider = UserDatabaseProvider(context)
             try {
-                oldDatabase(name, 5).use { helper ->
+                oldDatabase(name, 6).use { helper ->
                     val db = helper.writableDatabase
-                    seedOldRows(db, 5)
+                    seedOldRows(db, 6)
                     db.execSQL(
                         """
                         INSERT INTO stage_ladders (id, user_id, axis, source, ladder_reservation_id, basis_measurement_id,
@@ -83,7 +83,7 @@ class StageMigrationsTest {
                 }
                 val database = provider.open(userId)
                 val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
-                assertEquals(6, database.openHelper.readableDatabase.version)
+                assertEquals(7, database.openHelper.readableDatabase.version)
                 assertEquals(7L, ladder.revision)
                 assertEquals(1200000L, ladder.firstStageGoal.durationMs)
                 assertNull(ladder.profileChangeId)
@@ -97,11 +97,25 @@ class StageMigrationsTest {
                         assertEquals(true, it.isNull(1))
                     }
                 provider.lock()
-                assertEquals(ladder, provider.open(userId).stageLadderDao().get("legacy-ladder"))
+                val reopened = provider.open(userId)
+                assertEquals(ladder, reopened.stageLadderDao().get("legacy-ladder"))
+                reopened.openHelper.readableDatabase
+                    .query("SELECT goal_change_reservation_id, profile_change_id FROM ladder_replacement_history")
+                    .use {
+                        it.moveToFirst()
+                        assertEquals("genuine-reservation", it.getString(0))
+                        assertEquals(true, it.isNull(1))
+                    }
             } finally {
                 provider.delete(userId)
             }
         }
+
+    @Test
+    fun schema5MigratesWithAppBuilderAndAddsReportDetails() = verifyMigration(5)
+
+    @Test
+    fun schema6MigratesWithAppBuilderAndPreservesReportDetails() = verifyMigration(6)
 
     private fun verifyMigration(oldVersion: Int) =
         runTest {
@@ -119,9 +133,14 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(6, migrated.version)
+                assertEquals(7, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
-                listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor").forEach { table ->
+                val emptyTables =
+                    buildList {
+                        addAll(listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor"))
+                        if (oldVersion < 6) add("run_report_details")
+                    }
+                emptyTables.forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
                         cursor.moveToFirst()
                         assertEquals("기존 상태로 임의 사다리나 안내를 만들지 않는다: $table", 0, cursor.getInt(0))
@@ -312,6 +331,14 @@ class StageMigrationsTest {
                 """.trimIndent(),
             )
         }
+        if (version >= 6) {
+            db.execSQL(
+                """
+                INSERT INTO run_report_details (run_id, in_range_ms, judged_ms, finalized_at)
+                VALUES ('old-run', 1080000, 1200000, 1792369200000)
+                """.trimIndent(),
+            )
+        }
     }
 
     private fun snapshots(
@@ -324,6 +351,7 @@ class StageMigrationsTest {
                 if (version >= 2) add("onboarding_progress")
                 if (version >= 3) addAll(listOf("prerun_drafts", "weather_cache"))
                 if (version >= 4) add("run_sessions")
+                if (version >= 6) add("run_report_details")
             }
         return tables.associateWith { table ->
             db.query("SELECT * FROM $table").use { cursor ->

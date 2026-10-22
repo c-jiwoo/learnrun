@@ -38,6 +38,8 @@ dependencies {
     compileOnly("org.projectlombok:lombok")
     annotationProcessor("org.projectlombok:lombok")
     runtimeOnly("org.postgresql:postgresql")
+    // 009 DEM 고도 조회에서 GeoTIFF 타일을 읽는다(specs/009-run-result-report/research.md 6절).
+    implementation("mil.nga:tiff:3.0.0")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")

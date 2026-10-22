@@ -75,7 +75,7 @@ class RunSessionsSchemaTest {
         val migrated =
             Room
                 .databaseBuilder(context, LearnRunDatabase::class.java, name)
-                .addMigrations(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5, StageMigrations.MIGRATION_5_6)
+                .addMigrations(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5, StageMigrations.MIGRATION_6_7)
                 .allowMainThreadQueries()
                 .build()
         try {
@@ -86,7 +86,7 @@ class RunSessionsSchemaTest {
             assertEquals(true, "run_sessions" in tables)
             assertEquals(true, "runs" in tables)
             assertEquals(true, "prerun_drafts" in tables)
-            assertEquals(6, migrated.openHelper.readableDatabase.version)
+            assertEquals(7, migrated.openHelper.readableDatabase.version)
         } finally {
             migrated.close()
             context.deleteDatabase(name)
