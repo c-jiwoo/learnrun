@@ -6,17 +6,18 @@ import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.tracking.LocationUpdates
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.PolicyInput
+import com.learnrun.core.domain.tracking.PressureReadings
 import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunSessionRecord
 import com.learnrun.core.domain.tracking.RunSessionStore
+import com.learnrun.core.domain.tracking.RunWaiter
+import com.learnrun.core.domain.tracking.StepReadings
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.WatchLiveData
 import com.learnrun.feature.tracking.audio.PauseTonePlayer
 import com.learnrun.feature.tracking.audio.TtsVoiceOutput
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.service.RunNotification
-import com.learnrun.feature.tracking.source.BarometerSource
-import com.learnrun.feature.tracking.source.StepCounterSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -35,13 +36,14 @@ class RunEngineFactory
         private val voice: VoiceGuidanceQueue,
         private val holder: ActiveRunSessionHolder,
         private val locations: LocationUpdates,
-        private val barometer: BarometerSource,
-        private val stepCounter: StepCounterSource,
+        private val barometer: PressureReadings,
+        private val stepCounter: StepReadings,
         private val watch: Optional<WatchLiveData>,
         private val tts: TtsVoiceOutput,
         private val tone: PauseTonePlayer,
         private val notification: RunNotification,
         private val fatigueSignals: Flow<@JvmSuppressWildcards FatigueSignal>,
+        private val waiter: RunWaiter = RunWaiter.REAL,
     ) {
         @OptIn(ExperimentalCoroutinesApi::class)
         fun create(
@@ -82,6 +84,7 @@ class RunEngineFactory
                 steps = stepCounter.readings(),
                 // 013 구현 전에는 워치 값이 없다.
                 watch = watch.orElse(null)?.samples(context.runId) ?: emptyFlow(),
+                waiter = waiter,
             )
         }
 

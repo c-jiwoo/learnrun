@@ -9,11 +9,14 @@ import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.port.PhraseRegistry
 import com.learnrun.core.domain.tracking.MetronomeRequests
 import com.learnrun.core.domain.tracking.MonotonicClock
+import com.learnrun.core.domain.tracking.PressureReadings
 import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunPolicyKey
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.core.domain.tracking.RunWaiter
 import com.learnrun.core.domain.tracking.StageRunPolicy
+import com.learnrun.core.domain.tracking.StepReadings
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.domain.tracking.WatchLiveData
@@ -25,6 +28,8 @@ import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
+import com.learnrun.feature.tracking.source.BarometerSource
+import com.learnrun.feature.tracking.source.StepCounterSource
 import dagger.Binds
 import dagger.BindsOptionalOf
 import dagger.Module
@@ -108,6 +113,7 @@ object TrackingModule {
         config: TrackingRuleConfig,
         settings: VoiceGuidanceSettings,
         @TrackingScope scope: CoroutineScope,
+        waiter: RunWaiter,
     ): VoiceGuidanceQueue =
         VoiceGuidanceQueue(
             phrases = phrases,
@@ -120,7 +126,12 @@ object TrackingModule {
             awaitVoiceEnabled = { settings.awaitEnabled() },
             ruleVersion = config.version,
             firstKilometer = { holder.snapshot.value?.firstKilometer == true },
+            waiter = waiter,
         ).also { it.start() }
+
+    // runner·음성 큐가 기다리는 시간. 운영은 실제 시간이다.
+    @Provides
+    fun runWaiter(): RunWaiter = RunWaiter.REAL
 
     @Provides
     @Singleton
@@ -161,6 +172,12 @@ abstract class TrackingBindings {
 
     @Binds
     abstract fun metronomeRequests(controller: MetronomeController): MetronomeRequests
+
+    @Binds
+    abstract fun stepReadings(source: StepCounterSource): StepReadings
+
+    @Binds
+    abstract fun pressureReadings(source: BarometerSource): PressureReadings
 
     @Multibinds
     abstract fun runPolicies(): Map<String, RunPolicy>
