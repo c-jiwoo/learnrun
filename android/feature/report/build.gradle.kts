@@ -63,8 +63,6 @@ android {
         // Robolectric SDK 36 sandbox가 JDK 내부 SharedSecrets로 FileDescriptor를 만든다. JDK 17+에서는 export를 열어 줘야 한다.
         unitTests.all {
             it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
-            // Setup 단계라 아직 테스트가 없다. Phase 2(T016)부터 테스트가 생기면 이 줄을 지운다.
-            it.failOnNoDiscoveredTests.set(false)
         }
     }
 }
