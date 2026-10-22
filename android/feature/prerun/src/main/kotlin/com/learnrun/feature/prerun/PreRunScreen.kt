@@ -17,10 +17,14 @@ import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.feature.prerun.section.CheckInSection
+import com.learnrun.feature.prerun.section.TodayRunCard
 
 object PreRunTestTags {
     const val SCREEN = "prerun_screen"
@@ -46,6 +50,10 @@ fun PreRunScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onPrimaryAction: () -> Unit = {},
+    onPain: (Boolean) -> Unit = {},
+    onPainArea: (PainArea) -> Unit = {},
+    onFatigue: (Int) -> Unit = {},
+    onConfirmCheckIn: () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     Column(
@@ -68,6 +76,20 @@ fun PreRunScreen(
             return@Column
         }
         if (state.screenMode != PreRunScreenMode.STAGE && state.screenMode != PreRunScreenMode.ASSESSMENT) return@Column
+        state.error?.let { error ->
+            val message =
+                when ((error as? DomainError.Validation)?.field) {
+                    "pain" -> "통증 여부를 골라 주세요"
+                    "fatigue" -> "피로도를 골라 주세요"
+                    else -> "준비 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요"
+                }
+            Text(
+                message,
+                Modifier.testTag("prerun_error"),
+                color = LearnRunTheme.colors.cautionText,
+                style = LearnRunTheme.typography.bodySmall,
+            )
+        }
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(spacing.section),
@@ -78,13 +100,13 @@ fun PreRunScreen(
             }
             PreRunSection(R.string.prerun_section_map, PreRunTestTags.MAP)
             if (stage) {
-                PreRunSection(R.string.prerun_section_today_run, PreRunTestTags.TODAY_RUN) {
+                TodayRunCard(state, Modifier.testTag(PreRunTestTags.TODAY_RUN)) {
                     val plan = state.todayPlan
                     val selection = state.selection
                     if (plan != null && selection != null) slots.selectionPanel(plan, selection, onSelectionChange)
                     state.intervalPlan?.let { slots.intervalSection(it) }
                 }
-                PreRunSection(R.string.prerun_section_check_in, PreRunTestTags.CHECK_IN)
+                CheckInSection(state.checkIn, onPain, onPainArea, onFatigue, onConfirmCheckIn, Modifier.testTag(PreRunTestTags.CHECK_IN))
             }
             PreRunSection(R.string.prerun_section_run_mode, PreRunTestTags.RUN_MODE)
         }

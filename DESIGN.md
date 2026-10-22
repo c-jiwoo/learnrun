@@ -19,10 +19,10 @@
 | `LearnRunPrimaryButton` / `LearnRunSecondaryButton` / `LearnRunTextButton` | 주요·보조·텍스트 버튼 | 있음. 디오라마 키캡 스타일로 바꿔야 함 |
 | `LearnRunConfirmDialog` / `LearnRunAlertDialog` | 확인·안내 다이얼로그 | 있음 |
 | `SyncStatusBanner` | 동기화·오프라인 배너 | 있음 |
-| `LearnRunCard` | toy 카드 | 만들 것 |
+| `LearnRunCard` | toy 카드 | 있음. lip·그림자·모서리·여백 토큰 적용 |
 | `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 만들 것 |
 | `LearnRunControlButton` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료 | 만들 것 |
-| `LearnRunSegmented` | 세그먼트·키 선택 | 만들 것 |
+| `LearnRunChoiceGroup` / `LearnRunChoiceButton` | 세그먼트·키 선택 | 있음. 단일 선택과 복수 선택 지원 |
 | `LearnRunToggle` | 켜짐·꺼짐 토글 | 만들 것 |
 | `LearnRunTag` | 상태 태그 | 만들 것 |
 | `LearnRunSheet` | 하단 시트 | 만들 것 |

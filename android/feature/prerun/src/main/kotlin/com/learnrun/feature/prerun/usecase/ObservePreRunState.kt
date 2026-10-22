@@ -8,6 +8,8 @@ import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.prerun.model.PreRunCheckIn
+import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -40,24 +42,32 @@ class ObservePreRunState(
     operator fun invoke(
         entry: PreRunEntry,
         selection: Flow<RunSelection?>,
+        drafts: Flow<PreRunDraft?> = flowOf(null),
         onInvalidSelection: (RunSelection) -> Unit = {},
     ): Flow<PreRunState> =
         when (entry) {
             PreRunEntry.Stage -> {
-                combine(plans.observe(), selection, profiles) { plan, chosen, profile ->
+                combine(plans.observe(), selection, profiles, drafts) { plan, chosen, profile, draft ->
                     when (plan.readiness) {
                         StageReadiness.NEEDS_ONBOARDING -> return@combine PreRunState(PreRunScreenMode.REDIRECT_ONBOARDING)
                         StageReadiness.NEEDS_LADDER_SELECTION -> return@combine PreRunState(PreRunScreenMode.REDIRECT_LADDER_SELECTION)
                         StageReadiness.NEEDS_FIRST_ASSESSMENT -> return@combine assessmentState(MeasurementType.FIRST, profile, null)
                         StageReadiness.READY -> Unit
                     }
-                    val selected = select(plan, chosen, onInvalidSelection)
+                    val stored =
+                        draft?.selectionKind?.let { kind ->
+                            RunSlotKind.entries.find { it.name == kind.name }?.let {
+                                RunSelection(it, draft.selectionLowerStage?.let(StageSelection::Lower) ?: StageSelection.Current)
+                            }
+                        }
+                    val selected = select(plan, chosen ?: stored, onInvalidSelection)
                     PreRunState(
                         screenMode = PreRunScreenMode.STAGE,
                         todayPlan = plan,
                         selection = selected,
                         resolvedTarget = selected?.let { resolve(plan, it).getOrNull() },
                         weekOrdinal = plan.completedRuns?.plus(1),
+                        checkIn = draft?.let { PreRunCheckIn(it.pain, it.painAreas, it.fatigue) } ?: PreRunCheckIn.EMPTY,
                     )
                 }
             }
