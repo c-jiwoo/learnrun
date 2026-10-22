@@ -1,0 +1,36 @@
+package com.learnrun.core.domain.stage
+
+import com.learnrun.core.domain.model.Id
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+import java.util.UUID
+
+/** 사용자와 근거 식별자로 기존 사다리의 UUIDv5를 재현한다(004 research §2). */
+object LadderIds {
+    // RFC 9562 DNS namespace에서 이름으로 만든 고정 namespace다. 시각·기기·프로세스에 의존하지 않는다.
+    private val LADDER_NAMESPACE: UUID = uuidV5(UUID.fromString("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), "learnrun-stage-ladder")
+
+    fun create(
+        userId: Id,
+        basisId: Id,
+    ): Id = Id(uuidV5(LADDER_NAMESPACE, "$userId:$basisId"))
+
+    private fun uuidV5(
+        namespace: UUID,
+        name: String,
+    ): UUID {
+        val namespaceBytes =
+            ByteBuffer
+                .allocate(16)
+                .putLong(namespace.mostSignificantBits)
+                .putLong(namespace.leastSignificantBits)
+                .array()
+        val digest = MessageDigest.getInstance("SHA-1")
+        digest.update(namespaceBytes)
+        val hash = digest.digest(name.toByteArray(Charsets.UTF_8))
+        hash[6] = ((hash[6].toInt() and 0x0f) or 0x50).toByte()
+        hash[8] = ((hash[8].toInt() and 0x3f) or 0x80).toByte()
+        val bytes = ByteBuffer.wrap(hash)
+        return UUID(bytes.long, bytes.long)
+    }
+}
