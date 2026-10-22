@@ -66,6 +66,14 @@
     <string name="report_recommendation_maintenance">다음에도 기록 유지 달리기를 해요.</string>
     <string name="report_recommendation_challenge">다음엔 기록 도전을 해 봐요.</string>
 
+    <!-- 체감 강도 토끼 표정 5단계(FR-014). 값 1~5 순서 -->
+    <string name="report_exertion_title">얼마나 힘들었나요?</string>
+    <string name="report_exertion_1">거뜬해요</string>
+    <string name="report_exertion_2">괜찮아요</string>
+    <string name="report_exertion_3">적당해요</string>
+    <string name="report_exertion_4">힘들어요</string>
+    <string name="report_exertion_5">한계예요</string>
+
     <!-- 비교 대상 축하(FR-011). 대상 이름은 011 이정표의 targetName -->
     <string name="report_celebration_title">축하해요!</string>
     <string name="report_celebration_message">지금까지 모두 %1$s만큼 달렸어요.</string>
