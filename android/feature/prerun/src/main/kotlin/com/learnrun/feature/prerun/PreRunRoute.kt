@@ -4,9 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.component.LearnRunAlertDialog
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
 import com.learnrun.core.domain.interval.IntervalPlan
 import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.prerun.PreRunPhrases
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 
@@ -48,11 +50,20 @@ fun PreRunDestination(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val painNotice by viewModel.painNotice.collectAsStateWithLifecycle()
+    val checkInAdvance by viewModel.checkInAdvance.collectAsStateWithLifecycle()
     PreRunScreen(
         state = state,
         slots = slots,
         onSelectionChange = viewModel::onSelectionChange,
         onBack = onBack,
         modifier = modifier,
+        onPain = viewModel::onPain,
+        onPainArea = viewModel::onPainArea,
+        onFatigue = viewModel::onFatigue,
+        onConfirmCheckIn = viewModel::confirmCheckIn,
+        onPrimaryAction = viewModel::start,
+        checkInAdvance = checkInAdvance,
     )
+    if (painNotice) LearnRunAlertDialog("오늘은 가볍게 가요", PreRunPhrases.text(PreRunPhrases.PAIN_NOTICE), "확인", viewModel::dismissPainNotice)
 }

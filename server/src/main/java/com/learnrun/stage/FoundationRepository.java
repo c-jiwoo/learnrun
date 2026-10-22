@@ -62,13 +62,15 @@ public class FoundationRepository {
                 SELECT r.* FROM ladder_reservations r
                 JOIN measurement_results m ON m.id = r.measurement_id
                 WHERE r.user_id = ?
-                ORDER BY m.measured_at, r.id""",
+                ORDER BY m.measured_at, r.id\
+                """,
                 (rs, rowNum) -> reservation(rs),
                 userId),
             LadderReservation::id),
         byId(
             jdbc.query(
-                "SELECT * FROM ladder_replacement_history WHERE user_id = ? ORDER BY applied_at, id",
+                "SELECT * FROM ladder_replacement_history WHERE user_id = ? ORDER BY applied_at,"
+                    + " id",
                 (rs, rowNum) -> history(rs),
                 userId),
             LadderHistory::id));
@@ -117,7 +119,8 @@ public class FoundationRepository {
                       AND judgement_status = 'PASSED'
                       AND (judgement ->> 'promotionApplied') = 'true'
                       AND (start_snapshot ->> 'challengeStageNumber') = ?
-                )""",
+                )\
+                """,
                 Boolean.class,
                 userId,
                 Integer.toString(stageNumber)));
@@ -132,7 +135,8 @@ public class FoundationRepository {
             id, user_id, run_id, type, configuration, sustained_ms, distance_meters, comfortable_pace_sec_per_km,
             end_reason, perceived_exertion, valid, invalid_reason, measured_at, axis, goal, estimated_target_time_ms,
             revision, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?)""",
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?)\
+        """,
         m.id(),
         userId,
         m.runId(),
@@ -159,7 +163,8 @@ public class FoundationRepository {
         INSERT INTO goal_change_reservations (
             id, user_id, field, previous_value, new_value, changed_at, effective_on, zone_id, status,
             applied_at, cancelled_at, revision, updated_at
-        ) VALUES (?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, ?)""",
+        ) VALUES (?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, ?)\
+        """,
         c.id(),
         userId,
         c.field().name(),
@@ -180,7 +185,8 @@ public class FoundationRepository {
         """
         UPDATE goal_change_reservations
         SET status = ?, applied_at = ?, cancelled_at = ?, revision = ?, updated_at = ?
-        WHERE id = ? AND user_id = ?""",
+        WHERE id = ? AND user_id = ?\
+        """,
         c.status().name(),
         utc(c.appliedAt()),
         utc(c.cancelledAt()),
@@ -209,7 +215,8 @@ public class FoundationRepository {
             applied_week = EXCLUDED.applied_week,
             revision = EXCLUDED.revision,
             updated_at = EXCLUDED.updated_at
-        WHERE ladder_reservations.user_id = EXCLUDED.user_id""",
+        WHERE ladder_reservations.user_id = EXCLUDED.user_id\
+        """,
         r.id(),
         userId,
         r.measurementId(),
@@ -252,7 +259,8 @@ public class FoundationRepository {
             weekly_completed_runs = EXCLUDED.weekly_completed_runs,
             belonging_week = EXCLUDED.belonging_week,
             revision = EXCLUDED.revision,
-            updated_at = EXCLUDED.updated_at""",
+            updated_at = EXCLUDED.updated_at\
+        """,
         userId,
         s.currentStageNumber(),
         utc(s.reachedAt()),
@@ -276,8 +284,9 @@ public class FoundationRepository {
         INSERT INTO ladder_replacement_history (
             id, user_id, previous_ladder_id, new_ladder_id, reason, reference_run_id, goal_change_reservation_id,
             selected_at, applied_at, applied_week, previous_last_stage_number, new_start_stage_number, new_axis, new_goal,
-            revision, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?)""",
+            revision, updated_at, profile_change_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?)\
+        """,
         h.id(),
         userId,
         h.previousLadderId(),
@@ -293,7 +302,8 @@ public class FoundationRepository {
         h.newAxis().name(),
         json(h.newGoal()),
         revision,
-        utc(at));
+        utc(at),
+        h.profileChangeId());
   }
 
   /**
@@ -427,7 +437,8 @@ public class FoundationRepository {
         rs.getInt("previous_last_stage_number"),
         rs.getInt("new_start_stage_number"),
         Axis.valueOf(rs.getString("new_axis")),
-        Objects.requireNonNull(json(rs, "new_goal", Goal.class)));
+        Objects.requireNonNull(json(rs, "new_goal", Goal.class)),
+        uuid(rs, "profile_change_id"));
   }
 
   private static <T> Map<UUID, T> byId(List<T> rows, Function<T, UUID> id) {

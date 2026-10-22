@@ -1,0 +1,4169 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 10,
+    "identityHash": "51f1255068c173b7f5f445f3b39fe1d8",
+    "entities": [
+      {
+        "tableName": "users",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `provider` TEXT NOT NULL, `nickname` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `deletion_requested_at` INTEGER, `status` TEXT NOT NULL, `purge_at` INTEGER, `account_hint` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "provider",
+            "columnName": "provider",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nickname",
+            "columnName": "nickname",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletionRequestedAt",
+            "columnName": "deletion_requested_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "purgeAt",
+            "columnName": "purge_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "accountHint",
+            "columnName": "account_hint",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "user_profiles",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `experience` TEXT, `continuous_run_answer_minutes` INTEGER, `axis` TEXT, `target_distance_meters` REAL, `weekly_frequency` INTEGER, `current_weight_kg` REAL, `birth_year` INTEGER, `default_run_mode` TEXT NOT NULL, `default_phone_position` TEXT, `auto_pause` INTEGER NOT NULL, `notification_time` TEXT, `notification_days` TEXT NOT NULL, `watch_connected` INTEGER NOT NULL, `friend_notification_public` INTEGER NOT NULL, `revision` INTEGER, `updated_at` INTEGER, `goal_axis` TEXT, `goal_duration_ms` INTEGER, `goal_distance_meters` REAL, `goal_target_time_ms` INTEGER, `goal_target_weight_kg` REAL, `goal_period_weeks` INTEGER, PRIMARY KEY(`user_id`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "experience",
+            "columnName": "experience",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "continuousRunAnswerMinutes",
+            "columnName": "continuous_run_answer_minutes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "axis",
+            "columnName": "axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "targetDistanceMeters",
+            "columnName": "target_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "weeklyFrequency",
+            "columnName": "weekly_frequency",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "currentWeightKg",
+            "columnName": "current_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "birthYear",
+            "columnName": "birth_year",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "defaultRunMode",
+            "columnName": "default_run_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "defaultPhonePosition",
+            "columnName": "default_phone_position",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "autoPause",
+            "columnName": "auto_pause",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notificationTime",
+            "columnName": "notification_time",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "notificationDays",
+            "columnName": "notification_days",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "watchConnected",
+            "columnName": "watch_connected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "friendNotificationPublic",
+            "columnName": "friend_notification_public",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goal.axis",
+            "columnName": "goal_axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "goal.durationMs",
+            "columnName": "goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goal.distanceMeters",
+            "columnName": "goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "goal.targetTimeMs",
+            "columnName": "goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goal.targetWeightKg",
+            "columnName": "goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "goal.periodWeeks",
+            "columnName": "goal_period_weeks",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id"
+          ]
+        }
+      },
+      {
+        "tableName": "goal_change_reservations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `field` TEXT NOT NULL, `previous_value` TEXT NOT NULL, `new_value` TEXT NOT NULL, `changed_at` INTEGER NOT NULL, `effective_on` TEXT NOT NULL, `zone_id` TEXT NOT NULL, `status` TEXT NOT NULL, `applied_at` INTEGER, `cancelled_at` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "field",
+            "columnName": "field",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "previousValue",
+            "columnName": "previous_value",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "newValue",
+            "columnName": "new_value",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "changedAt",
+            "columnName": "changed_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "effectiveOn",
+            "columnName": "effective_on",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zoneId",
+            "columnName": "zone_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appliedAt",
+            "columnName": "applied_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "cancelledAt",
+            "columnName": "cancelled_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_goal_change_reservations_user_id_status",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_goal_change_reservations_user_id_status` ON `${TABLE_NAME}` (`user_id`, `status`)"
+          }
+        ]
+      },
+      {
+        "tableName": "stage_states",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `current_stage_number` INTEGER NOT NULL, `reached_at` INTEGER NOT NULL, `axis` TEXT NOT NULL, `ladder_id` TEXT NOT NULL, `first_stage_number` INTEGER NOT NULL, `assessment_id` TEXT NOT NULL, `weekly_completed_runs` INTEGER NOT NULL, `belonging_week` TEXT NOT NULL, `maintenance_goal_axis` TEXT NOT NULL, `maintenance_goal_duration_ms` INTEGER, `maintenance_goal_distance_meters` REAL, `maintenance_goal_target_time_ms` INTEGER, `maintenance_goal_target_weight_kg` REAL, `maintenance_goal_period_weeks` INTEGER, `challenge_goal_axis` TEXT, `challenge_goal_duration_ms` INTEGER, `challenge_goal_distance_meters` REAL, `challenge_goal_target_time_ms` INTEGER, `challenge_goal_target_weight_kg` REAL, `challenge_goal_period_weeks` INTEGER, `target_pace_fast_sec_per_km` REAL NOT NULL, `target_pace_slow_sec_per_km` REAL NOT NULL, `first_stage_goal_axis` TEXT NOT NULL, `first_stage_goal_duration_ms` INTEGER, `first_stage_goal_distance_meters` REAL, `first_stage_goal_target_time_ms` INTEGER, `first_stage_goal_target_weight_kg` REAL, `first_stage_goal_period_weeks` INTEGER, PRIMARY KEY(`user_id`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currentStageNumber",
+            "columnName": "current_stage_number",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reachedAt",
+            "columnName": "reached_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "axis",
+            "columnName": "axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ladderId",
+            "columnName": "ladder_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstStageNumber",
+            "columnName": "first_stage_number",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assessmentId",
+            "columnName": "assessment_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weeklyCompletedRuns",
+            "columnName": "weekly_completed_runs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "belongingWeek",
+            "columnName": "belonging_week",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maintenanceGoal.axis",
+            "columnName": "maintenance_goal_axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maintenanceGoal.durationMs",
+            "columnName": "maintenance_goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "maintenanceGoal.distanceMeters",
+            "columnName": "maintenance_goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "maintenanceGoal.targetTimeMs",
+            "columnName": "maintenance_goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "maintenanceGoal.targetWeightKg",
+            "columnName": "maintenance_goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "maintenanceGoal.periodWeeks",
+            "columnName": "maintenance_goal_period_weeks",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "challengeGoal.axis",
+            "columnName": "challenge_goal_axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "challengeGoal.durationMs",
+            "columnName": "challenge_goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "challengeGoal.distanceMeters",
+            "columnName": "challenge_goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "challengeGoal.targetTimeMs",
+            "columnName": "challenge_goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "challengeGoal.targetWeightKg",
+            "columnName": "challenge_goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "challengeGoal.periodWeeks",
+            "columnName": "challenge_goal_period_weeks",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "targetPace.fastSecPerKm",
+            "columnName": "target_pace_fast_sec_per_km",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetPace.slowSecPerKm",
+            "columnName": "target_pace_slow_sec_per_km",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstStageGoal.axis",
+            "columnName": "first_stage_goal_axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstStageGoal.durationMs",
+            "columnName": "first_stage_goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "firstStageGoal.distanceMeters",
+            "columnName": "first_stage_goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "firstStageGoal.targetTimeMs",
+            "columnName": "first_stage_goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "firstStageGoal.targetWeightKg",
+            "columnName": "first_stage_goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "firstStageGoal.periodWeeks",
+            "columnName": "first_stage_goal_period_weeks",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id"
+          ]
+        }
+      },
+      {
+        "tableName": "measurement_results",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `run_id` TEXT NOT NULL, `type` TEXT NOT NULL, `configuration` TEXT NOT NULL, `sustained_ms` INTEGER NOT NULL, `distance_meters` REAL NOT NULL, `comfortable_pace_sec_per_km` REAL, `end_reason` TEXT NOT NULL, `perceived_exertion` INTEGER, `valid` INTEGER NOT NULL, `invalid_reason` TEXT, `measured_at` INTEGER NOT NULL, `axis` TEXT NOT NULL, `estimated_target_time_ms` INTEGER, `goal_axis` TEXT, `goal_duration_ms` INTEGER, `goal_distance_meters` REAL, `goal_target_time_ms` INTEGER, `goal_target_weight_kg` REAL, `goal_period_weeks` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "configuration",
+            "columnName": "configuration",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sustainedMs",
+            "columnName": "sustained_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "distanceMeters",
+            "columnName": "distance_meters",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "comfortablePaceSecPerKm",
+            "columnName": "comfortable_pace_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "endReason",
+            "columnName": "end_reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "perceivedExertion",
+            "columnName": "perceived_exertion",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "valid",
+            "columnName": "valid",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "invalidReason",
+            "columnName": "invalid_reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "measuredAt",
+            "columnName": "measured_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "axis",
+            "columnName": "axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "estimatedTargetTimeMs",
+            "columnName": "estimated_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goal.axis",
+            "columnName": "goal_axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "goal.durationMs",
+            "columnName": "goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goal.distanceMeters",
+            "columnName": "goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "goal.targetTimeMs",
+            "columnName": "goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goal.targetWeightKg",
+            "columnName": "goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "goal.periodWeeks",
+            "columnName": "goal_period_weeks",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_measurement_results_run_id",
+            "unique": true,
+            "columnNames": [
+              "run_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_measurement_results_run_id` ON `${TABLE_NAME}` (`run_id`)"
+          },
+          {
+            "name": "index_measurement_results_user_id",
+            "unique": false,
+            "columnNames": [
+              "user_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_measurement_results_user_id` ON `${TABLE_NAME}` (`user_id`)"
+          }
+        ]
+      },
+      {
+        "tableName": "ladder_reservations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `measurement_id` TEXT NOT NULL, `axis` TEXT NOT NULL, `reason` TEXT NOT NULL, `choice` TEXT, `selected_at` INTEGER, `boundary` TEXT NOT NULL, `status` TEXT NOT NULL, `applied_ladder_id` TEXT, `start_stage_number` INTEGER, `applied_at` INTEGER, `applied_week` TEXT, `goal_axis` TEXT, `goal_duration_ms` INTEGER, `goal_distance_meters` REAL, `goal_target_time_ms` INTEGER, `goal_target_weight_kg` REAL, `goal_period_weeks` INTEGER, `recommended_first_goal_axis` TEXT NOT NULL, `recommended_first_goal_duration_ms` INTEGER, `recommended_first_goal_distance_meters` REAL, `recommended_first_goal_target_time_ms` INTEGER, `recommended_first_goal_target_weight_kg` REAL, `recommended_first_goal_period_weeks` INTEGER, `recommended_pace_fast_sec_per_km` REAL NOT NULL, `recommended_pace_slow_sec_per_km` REAL NOT NULL, `selected_first_goal_axis` TEXT, `selected_first_goal_duration_ms` INTEGER, `selected_first_goal_distance_meters` REAL, `selected_first_goal_target_time_ms` INTEGER, `selected_first_goal_target_weight_kg` REAL, `selected_first_goal_period_weeks` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`measurement_id`) REFERENCES `measurement_results`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "measurementId",
+            "columnName": "measurement_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "axis",
+            "columnName": "axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "choice",
+            "columnName": "choice",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "selectedAt",
+            "columnName": "selected_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "boundary",
+            "columnName": "boundary",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appliedLadderId",
+            "columnName": "applied_ladder_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "startStageNumber",
+            "columnName": "start_stage_number",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "appliedAt",
+            "columnName": "applied_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "appliedWeek",
+            "columnName": "applied_week",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "goal.axis",
+            "columnName": "goal_axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "goal.durationMs",
+            "columnName": "goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goal.distanceMeters",
+            "columnName": "goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "goal.targetTimeMs",
+            "columnName": "goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goal.targetWeightKg",
+            "columnName": "goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "goal.periodWeeks",
+            "columnName": "goal_period_weeks",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recommendedFirstGoal.axis",
+            "columnName": "recommended_first_goal_axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recommendedFirstGoal.durationMs",
+            "columnName": "recommended_first_goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recommendedFirstGoal.distanceMeters",
+            "columnName": "recommended_first_goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "recommendedFirstGoal.targetTimeMs",
+            "columnName": "recommended_first_goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recommendedFirstGoal.targetWeightKg",
+            "columnName": "recommended_first_goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "recommendedFirstGoal.periodWeeks",
+            "columnName": "recommended_first_goal_period_weeks",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recommendedPace.fastSecPerKm",
+            "columnName": "recommended_pace_fast_sec_per_km",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recommendedPace.slowSecPerKm",
+            "columnName": "recommended_pace_slow_sec_per_km",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "selectedFirstGoal.axis",
+            "columnName": "selected_first_goal_axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "selectedFirstGoal.durationMs",
+            "columnName": "selected_first_goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "selectedFirstGoal.distanceMeters",
+            "columnName": "selected_first_goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "selectedFirstGoal.targetTimeMs",
+            "columnName": "selected_first_goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "selectedFirstGoal.targetWeightKg",
+            "columnName": "selected_first_goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "selectedFirstGoal.periodWeeks",
+            "columnName": "selected_first_goal_period_weeks",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_ladder_reservations_measurement_id",
+            "unique": false,
+            "columnNames": [
+              "measurement_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ladder_reservations_measurement_id` ON `${TABLE_NAME}` (`measurement_id`)"
+          },
+          {
+            "name": "index_ladder_reservations_user_id_status",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ladder_reservations_user_id_status` ON `${TABLE_NAME}` (`user_id`, `status`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "measurement_results",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "measurement_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "ladder_replacement_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `previous_ladder_id` TEXT NOT NULL, `new_ladder_id` TEXT NOT NULL, `reason` TEXT NOT NULL, `reference_run_id` TEXT, `goal_change_reservation_id` TEXT, `selected_at` INTEGER NOT NULL, `applied_at` INTEGER NOT NULL, `applied_week` TEXT NOT NULL, `previous_last_stage_number` INTEGER NOT NULL, `new_start_stage_number` INTEGER NOT NULL, `new_axis` TEXT NOT NULL, `profile_change_id` TEXT, `new_goal_axis` TEXT NOT NULL, `new_goal_duration_ms` INTEGER, `new_goal_distance_meters` REAL, `new_goal_target_time_ms` INTEGER, `new_goal_target_weight_kg` REAL, `new_goal_period_weeks` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "previousLadderId",
+            "columnName": "previous_ladder_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "newLadderId",
+            "columnName": "new_ladder_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "referenceRunId",
+            "columnName": "reference_run_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "goalChangeReservationId",
+            "columnName": "goal_change_reservation_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "selectedAt",
+            "columnName": "selected_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appliedAt",
+            "columnName": "applied_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appliedWeek",
+            "columnName": "applied_week",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "previousLastStageNumber",
+            "columnName": "previous_last_stage_number",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "newStartStageNumber",
+            "columnName": "new_start_stage_number",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "newAxis",
+            "columnName": "new_axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileChangeId",
+            "columnName": "profile_change_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "newGoal.axis",
+            "columnName": "new_goal_axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "newGoal.durationMs",
+            "columnName": "new_goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "newGoal.distanceMeters",
+            "columnName": "new_goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "newGoal.targetTimeMs",
+            "columnName": "new_goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "newGoal.targetWeightKg",
+            "columnName": "new_goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "newGoal.periodWeeks",
+            "columnName": "new_goal_period_weeks",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_ladder_replacement_history_user_id_applied_at",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "applied_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ladder_replacement_history_user_id_applied_at` ON `${TABLE_NAME}` (`user_id`, `applied_at`)"
+          }
+        ]
+      },
+      {
+        "tableName": "consent_records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `text_version` TEXT NOT NULL, `agreed_at` INTEGER NOT NULL, `withdrawn_at` INTEGER, `withdrawal_observed_at` INTEGER, `server_received_at` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "textVersion",
+            "columnName": "text_version",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "agreedAt",
+            "columnName": "agreed_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "withdrawnAt",
+            "columnName": "withdrawn_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "withdrawalObservedAt",
+            "columnName": "withdrawal_observed_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "serverReceivedAt",
+            "columnName": "server_received_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_consent_records_user_id_kind",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "kind"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_consent_records_user_id_kind` ON `${TABLE_NAME}` (`user_id`, `kind`)"
+          }
+        ]
+      },
+      {
+        "tableName": "permission_states",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`device_id` TEXT NOT NULL, `location` TEXT NOT NULL, `activity` TEXT NOT NULL, `notification` TEXT NOT NULL, `battery_guide_seen` INTEGER NOT NULL, `location_can_request` INTEGER NOT NULL, `activity_applicable` INTEGER NOT NULL, `notification_applicable` INTEGER NOT NULL, `observed_at` INTEGER NOT NULL, PRIMARY KEY(`device_id`))",
+        "fields": [
+          {
+            "fieldPath": "deviceId",
+            "columnName": "device_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "location",
+            "columnName": "location",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activity",
+            "columnName": "activity",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notification",
+            "columnName": "notification",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "batteryGuideSeen",
+            "columnName": "battery_guide_seen",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "locationCanRequest",
+            "columnName": "location_can_request",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activityApplicable",
+            "columnName": "activity_applicable",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notificationApplicable",
+            "columnName": "notification_applicable",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observedAt",
+            "columnName": "observed_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "device_id"
+          ]
+        }
+      },
+      {
+        "tableName": "runs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `mode` TEXT NOT NULL, `started_at` INTEGER NOT NULL, `phone_position` TEXT, `sync_state` TEXT NOT NULL, `supplemented_groups` TEXT NOT NULL, `goal_snapshot_kind` TEXT NOT NULL, `goal_snapshot_ladder_id` TEXT, `goal_snapshot_stage_number` INTEGER, `goal_snapshot_assessment_configuration` TEXT, `goal_snapshot_safety_limit_ms` INTEGER, `goal_snapshot_goal_axis` TEXT, `goal_snapshot_goal_duration_ms` INTEGER, `goal_snapshot_goal_distance_meters` REAL, `goal_snapshot_goal_target_time_ms` INTEGER, `goal_snapshot_goal_target_weight_kg` REAL, `goal_snapshot_goal_period_weeks` INTEGER, `start_axis` TEXT NOT NULL, `start_target_distance_meters` REAL, `start_ladder_id` TEXT, `start_current_stage_number` INTEGER, `start_selected_stage_number` INTEGER, `start_challenge_stage_number` INTEGER, `start_zone_id` TEXT NOT NULL, `start_local_date` TEXT NOT NULL, `start_belonging_week` TEXT NOT NULL, `start_weight_kg` REAL NOT NULL, `start_weight_source` TEXT NOT NULL, `start_ai_consent_id` TEXT, `start_training_consent_id` TEXT, `auto_pause` INTEGER, `start_challenge_goal_axis` TEXT, `start_challenge_goal_duration_ms` INTEGER, `start_challenge_goal_distance_meters` REAL, `start_challenge_goal_target_time_ms` INTEGER, `start_challenge_goal_target_weight_kg` REAL, `start_challenge_goal_period_weeks` INTEGER, `start_target_pace_fast_sec_per_km` REAL, `start_target_pace_slow_sec_per_km` REAL, `ended_at` INTEGER, `elapsed_ms` INTEGER NOT NULL, `moving_ms` INTEGER NOT NULL, `max_continuous_moving_ms` INTEGER, `duration_goal_achieved` INTEGER, `distance_meters` REAL NOT NULL, `average_pace_sec_per_km` REAL, `step_count` INTEGER, `tracking_end_reason` TEXT, `heart_rate_collected` INTEGER NOT NULL, `intervals_present` INTEGER NOT NULL, `completed` INTEGER, `goal_completed_at` INTEGER, `cadence_valid` INTEGER, `tracking_rule_version` TEXT, `report_rule_version` TEXT, `perceived_exertion` INTEGER, `in_range_time_ratio` REAL, `split_pace_variation_sec_per_km` REAL, `passed` INTEGER, `split_pace_cv` REAL, `improvement` TEXT, `gap_source` TEXT, `recommendation_kind` TEXT, `recommendation_reason` TEXT, `recommendation_user_choice` TEXT, `recommendation_chosen_at` INTEGER, `judgement_status` TEXT NOT NULL, `finalized_at` INTEGER, `promotion_applied` INTEGER NOT NULL, `stage_run_recognized` INTEGER, `contract_version` TEXT NOT NULL, `revision` INTEGER, `updated_at` INTEGER, `start_revision` INTEGER, `tracking_revision` INTEGER, `report_revision` INTEGER, `judgement_revision` INTEGER, `start_local_revision` INTEGER NOT NULL, `tracking_local_revision` INTEGER NOT NULL, `report_local_revision` INTEGER NOT NULL, `judgement_local_revision` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mode",
+            "columnName": "mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "started_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "phonePosition",
+            "columnName": "phone_position",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "supplementedGroups",
+            "columnName": "supplemented_groups",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "goalSnapshot.kind",
+            "columnName": "goal_snapshot_kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "goalSnapshot.ladderId",
+            "columnName": "goal_snapshot_ladder_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "goalSnapshot.stageNumber",
+            "columnName": "goal_snapshot_stage_number",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goalSnapshot.assessmentConfiguration",
+            "columnName": "goal_snapshot_assessment_configuration",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "goalSnapshot.safetyLimitMs",
+            "columnName": "goal_snapshot_safety_limit_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goalSnapshot.goal.axis",
+            "columnName": "goal_snapshot_goal_axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "goalSnapshot.goal.durationMs",
+            "columnName": "goal_snapshot_goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goalSnapshot.goal.distanceMeters",
+            "columnName": "goal_snapshot_goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "goalSnapshot.goal.targetTimeMs",
+            "columnName": "goal_snapshot_goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goalSnapshot.goal.targetWeightKg",
+            "columnName": "goal_snapshot_goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "goalSnapshot.goal.periodWeeks",
+            "columnName": "goal_snapshot_goal_period_weeks",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "start.axis",
+            "columnName": "start_axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "start.targetDistanceMeters",
+            "columnName": "start_target_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "start.ladderId",
+            "columnName": "start_ladder_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "start.currentStageNumber",
+            "columnName": "start_current_stage_number",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "start.selectedStageNumber",
+            "columnName": "start_selected_stage_number",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "start.challengeStageNumber",
+            "columnName": "start_challenge_stage_number",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "start.zoneId",
+            "columnName": "start_zone_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "start.localDate",
+            "columnName": "start_local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "start.belongingWeek",
+            "columnName": "start_belonging_week",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "start.weightKg",
+            "columnName": "start_weight_kg",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "start.weightSource",
+            "columnName": "start_weight_source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "start.aiConsentId",
+            "columnName": "start_ai_consent_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "start.trainingConsentId",
+            "columnName": "start_training_consent_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "start.autoPause",
+            "columnName": "auto_pause",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "start.challengeGoal.axis",
+            "columnName": "start_challenge_goal_axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "start.challengeGoal.durationMs",
+            "columnName": "start_challenge_goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "start.challengeGoal.distanceMeters",
+            "columnName": "start_challenge_goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "start.challengeGoal.targetTimeMs",
+            "columnName": "start_challenge_goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "start.challengeGoal.targetWeightKg",
+            "columnName": "start_challenge_goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "start.challengeGoal.periodWeeks",
+            "columnName": "start_challenge_goal_period_weeks",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "start.targetPace.fastSecPerKm",
+            "columnName": "start_target_pace_fast_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "start.targetPace.slowSecPerKm",
+            "columnName": "start_target_pace_slow_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "tracking.endedAt",
+            "columnName": "ended_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tracking.elapsedMs",
+            "columnName": "elapsed_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tracking.movingMs",
+            "columnName": "moving_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tracking.maxContinuousMovingMs",
+            "columnName": "max_continuous_moving_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tracking.durationGoalAchieved",
+            "columnName": "duration_goal_achieved",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tracking.distanceMeters",
+            "columnName": "distance_meters",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tracking.averagePaceSecPerKm",
+            "columnName": "average_pace_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "tracking.stepCount",
+            "columnName": "step_count",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tracking.trackingEndReason",
+            "columnName": "tracking_end_reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tracking.heartRateCollected",
+            "columnName": "heart_rate_collected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tracking.intervalsPresent",
+            "columnName": "intervals_present",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tracking.completed",
+            "columnName": "completed",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tracking.goalCompletedAt",
+            "columnName": "goal_completed_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tracking.cadenceValid",
+            "columnName": "cadence_valid",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tracking.trackingRuleVersion",
+            "columnName": "tracking_rule_version",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "report.ruleVersion",
+            "columnName": "report_rule_version",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "report.perceivedExertion",
+            "columnName": "perceived_exertion",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "report.inRangeTimeRatio",
+            "columnName": "in_range_time_ratio",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "report.splitPaceVariationSecPerKm",
+            "columnName": "split_pace_variation_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "report.passed",
+            "columnName": "passed",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "report.splitPaceCv",
+            "columnName": "split_pace_cv",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "report.improvement",
+            "columnName": "improvement",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "report.gapSource",
+            "columnName": "gap_source",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "report.recommendation.kind",
+            "columnName": "recommendation_kind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "report.recommendation.reason",
+            "columnName": "recommendation_reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "report.recommendation.userChoice",
+            "columnName": "recommendation_user_choice",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "report.recommendation.chosenAt",
+            "columnName": "recommendation_chosen_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "judgement.status",
+            "columnName": "judgement_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "judgement.finalizedAt",
+            "columnName": "finalized_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "judgement.promotionApplied",
+            "columnName": "promotion_applied",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "judgement.stageRunRecognized",
+            "columnName": "stage_run_recognized",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sync.contractVersion",
+            "columnName": "contract_version",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sync.revision",
+            "columnName": "revision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sync.updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sync.startRevision",
+            "columnName": "start_revision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sync.trackingRevision",
+            "columnName": "tracking_revision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sync.reportRevision",
+            "columnName": "report_revision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sync.judgementRevision",
+            "columnName": "judgement_revision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sync.startLocalRevision",
+            "columnName": "start_local_revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sync.trackingLocalRevision",
+            "columnName": "tracking_local_revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sync.reportLocalRevision",
+            "columnName": "report_local_revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sync.judgementLocalRevision",
+            "columnName": "judgement_local_revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_runs_user_id_started_at",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "started_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_runs_user_id_started_at` ON `${TABLE_NAME}` (`user_id`, `started_at`)"
+          },
+          {
+            "name": "index_runs_start_local_date",
+            "unique": false,
+            "columnNames": [
+              "start_local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_runs_start_local_date` ON `${TABLE_NAME}` (`start_local_date`)"
+          }
+        ]
+      },
+      {
+        "tableName": "check_ins",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `pain` INTEGER NOT NULL, `pain_area` TEXT, `pain_areas` TEXT, `fatigue` INTEGER NOT NULL, `recorded_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pain",
+            "columnName": "pain",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "painArea",
+            "columnName": "pain_area",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "painAreas",
+            "columnName": "pain_areas",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fatigue",
+            "columnName": "fatigue",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordedAt",
+            "columnName": "recorded_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_route_points",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `seq` INTEGER NOT NULL, `at` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `altitude_meters` REAL, `accuracy_meters` REAL NOT NULL, PRIMARY KEY(`run_id`, `seq`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seq",
+            "columnName": "seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "at",
+            "columnName": "at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latitude",
+            "columnName": "latitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "longitude",
+            "columnName": "longitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "altitudeMeters",
+            "columnName": "altitude_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "accuracyMeters",
+            "columnName": "accuracy_meters",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id",
+            "seq"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_splits",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `split_index` INTEGER NOT NULL, `distance_meters` REAL NOT NULL, `moving_ms` INTEGER NOT NULL, `pace_sec_per_km` REAL, PRIMARY KEY(`run_id`, `kind`, `split_index`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "index",
+            "columnName": "split_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "distanceMeters",
+            "columnName": "distance_meters",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "movingMs",
+            "columnName": "moving_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "paceSecPerKm",
+            "columnName": "pace_sec_per_km",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id",
+            "kind",
+            "split_index"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_cadence_samples",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `seq` INTEGER NOT NULL, `at` INTEGER NOT NULL, `spm` REAL NOT NULL, `source` TEXT NOT NULL, PRIMARY KEY(`run_id`, `seq`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seq",
+            "columnName": "seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "at",
+            "columnName": "at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spm",
+            "columnName": "spm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id",
+            "seq"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_heart_rate_samples",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `seq` INTEGER NOT NULL, `at` INTEGER NOT NULL, `bpm` INTEGER NOT NULL, `trusted` INTEGER NOT NULL, `source` TEXT NOT NULL, PRIMARY KEY(`run_id`, `seq`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seq",
+            "columnName": "seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "at",
+            "columnName": "at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bpm",
+            "columnName": "bpm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trusted",
+            "columnName": "trusted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id",
+            "seq"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_pauses",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `started_at` INTEGER NOT NULL, `ended_at` INTEGER, `kind` TEXT NOT NULL, PRIMARY KEY(`run_id`, `position`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "started_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endedAt",
+            "columnName": "ended_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_weather",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `at` INTEGER NOT NULL, `wind_speed_mps` REAL NOT NULL, `wind_direction_degrees` REAL NOT NULL, PRIMARY KEY(`run_id`, `position`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "at",
+            "columnName": "at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "windSpeedMps",
+            "columnName": "wind_speed_mps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "windDirectionDegrees",
+            "columnName": "wind_direction_degrees",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_segments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `seq` INTEGER NOT NULL, `kind` TEXT NOT NULL, `started_at` INTEGER NOT NULL, `ended_at` INTEGER, `heading_degrees` REAL, `headwind_mps` REAL, `announced` INTEGER NOT NULL, PRIMARY KEY(`run_id`, `seq`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seq",
+            "columnName": "seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "started_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endedAt",
+            "columnName": "ended_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "headingDegrees",
+            "columnName": "heading_degrees",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "headwindMps",
+            "columnName": "headwind_mps",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "announced",
+            "columnName": "announced",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id",
+            "seq"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_signals",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `id` TEXT NOT NULL, `position` INTEGER NOT NULL, `kind` TEXT NOT NULL, `started_at` INTEGER NOT NULL, `ended_at` INTEGER, `causes` TEXT NOT NULL, `evidence` TEXT NOT NULL, `sensitive` INTEGER NOT NULL, `spoken` INTEGER NOT NULL, `rule_version` TEXT NOT NULL, PRIMARY KEY(`run_id`, `id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "started_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endedAt",
+            "columnName": "ended_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "causes",
+            "columnName": "causes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "evidence",
+            "columnName": "evidence",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sensitive",
+            "columnName": "sensitive",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spoken",
+            "columnName": "spoken",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ruleVersion",
+            "columnName": "rule_version",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id",
+            "id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_voice_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `at` INTEGER NOT NULL, `phrase_key` TEXT NOT NULL, `text` TEXT NOT NULL, `trigger_signal_id` TEXT, `metronome_requested` INTEGER NOT NULL, `rule_version` TEXT NOT NULL, PRIMARY KEY(`run_id`, `position`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "at",
+            "columnName": "at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "phraseKey",
+            "columnName": "phrase_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "triggerSignalId",
+            "columnName": "trigger_signal_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "metronomeRequested",
+            "columnName": "metronome_requested",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ruleVersion",
+            "columnName": "rule_version",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_intervals",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `interval_index` INTEGER NOT NULL, `kind` TEXT NOT NULL, `planned_ms` INTEGER NOT NULL, `target_heart_rate_min` INTEGER, `target_heart_rate_max` INTEGER, `adjusted` INTEGER NOT NULL, `started_at` INTEGER, `ended_at` INTEGER, `moving_ms` INTEGER, `average_pace_sec_per_km` REAL, `in_range_time_ratio` REAL, `in_heart_rate_range_ratio` REAL, `excluded` INTEGER NOT NULL, `excluded_reason` TEXT, `target_pace_fast_sec_per_km` REAL, `target_pace_slow_sec_per_km` REAL, `original_target_pace_fast_sec_per_km` REAL, `original_target_pace_slow_sec_per_km` REAL, PRIMARY KEY(`run_id`, `interval_index`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "index",
+            "columnName": "interval_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plannedMs",
+            "columnName": "planned_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetHeartRateMin",
+            "columnName": "target_heart_rate_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "targetHeartRateMax",
+            "columnName": "target_heart_rate_max",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "adjusted",
+            "columnName": "adjusted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "started_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "endedAt",
+            "columnName": "ended_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "movingMs",
+            "columnName": "moving_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "averagePaceSecPerKm",
+            "columnName": "average_pace_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "inRangeTimeRatio",
+            "columnName": "in_range_time_ratio",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "inHeartRateRangeRatio",
+            "columnName": "in_heart_rate_range_ratio",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "excluded",
+            "columnName": "excluded",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "excludedReason",
+            "columnName": "excluded_reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "targetPace.fastSecPerKm",
+            "columnName": "target_pace_fast_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "targetPace.slowSecPerKm",
+            "columnName": "target_pace_slow_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "originalTargetPace.fastSecPerKm",
+            "columnName": "original_target_pace_fast_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "originalTargetPace.slowSecPerKm",
+            "columnName": "original_target_pace_slow_sec_per_km",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id",
+            "interval_index"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_calorie_estimates",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `weight_kg` REAL NOT NULL, `weight_source` TEXT NOT NULL, `moving_ms` INTEGER NOT NULL, `pace_sec_per_km` REAL, `met_version` TEXT NOT NULL, `calories_kcal` REAL NOT NULL, `calculated_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weightKg",
+            "columnName": "weight_kg",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weightSource",
+            "columnName": "weight_source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "movingMs",
+            "columnName": "moving_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "paceSecPerKm",
+            "columnName": "pace_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "metVersion",
+            "columnName": "met_version",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caloriesKcal",
+            "columnName": "calories_kcal",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calculatedAt",
+            "columnName": "calculated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_target_distance_measurements",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `target_distance_meters` REAL NOT NULL, `moving_ms` INTEGER NOT NULL, `reached_at` INTEGER NOT NULL, `calculated_at` INTEGER NOT NULL, `rule_version` TEXT NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetDistanceMeters",
+            "columnName": "target_distance_meters",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "movingMs",
+            "columnName": "moving_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reachedAt",
+            "columnName": "reached_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calculatedAt",
+            "columnName": "calculated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ruleVersion",
+            "columnName": "rule_version",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_interval_summaries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `variant` TEXT NOT NULL, `source` TEXT NOT NULL, `max_heart_rate` INTEGER, `max_heart_rate_estimated` INTEGER, `planned_work_segments` INTEGER NOT NULL, `finished_work_segments` INTEGER NOT NULL, `completed` INTEGER, `fast_average_ratio` REAL, `recovery_average_ratio` REAL, `judgeable` INTEGER, `passed` INTEGER, `adjustment_count` INTEGER NOT NULL, `finish_suggested_at` INTEGER, `rule_version` TEXT NOT NULL, `stage_target_pace_fast_sec_per_km` REAL NOT NULL, `stage_target_pace_slow_sec_per_km` REAL NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "variant",
+            "columnName": "variant",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxHeartRate",
+            "columnName": "max_heart_rate",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "maxHeartRateEstimated",
+            "columnName": "max_heart_rate_estimated",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "plannedWorkSegments",
+            "columnName": "planned_work_segments",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "finishedWorkSegments",
+            "columnName": "finished_work_segments",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completed",
+            "columnName": "completed",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fastAverageRatio",
+            "columnName": "fast_average_ratio",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "recoveryAverageRatio",
+            "columnName": "recovery_average_ratio",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "judgeable",
+            "columnName": "judgeable",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "passed",
+            "columnName": "passed",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "adjustmentCount",
+            "columnName": "adjustment_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "finishSuggestedAt",
+            "columnName": "finish_suggested_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "ruleVersion",
+            "columnName": "rule_version",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stageTargetPace.fastSecPerKm",
+            "columnName": "stage_target_pace_fast_sec_per_km",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stageTargetPace.slowSecPerKm",
+            "columnName": "stage_target_pace_slow_sec_per_km",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_interval_adjustments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `at` INTEGER NOT NULL, `reason` TEXT NOT NULL, `signal_id` TEXT NOT NULL, `segment_index` INTEGER NOT NULL, `from_pace_fast_sec_per_km` REAL, `from_pace_slow_sec_per_km` REAL, `to_pace_fast_sec_per_km` REAL, `to_pace_slow_sec_per_km` REAL, PRIMARY KEY(`run_id`, `position`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "at",
+            "columnName": "at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "signalId",
+            "columnName": "signal_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segmentIndex",
+            "columnName": "segment_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromPace.fastSecPerKm",
+            "columnName": "from_pace_fast_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "fromPace.slowSecPerKm",
+            "columnName": "from_pace_slow_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "toPace.fastSecPerKm",
+            "columnName": "to_pace_fast_sec_per_km",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "toPace.slowSecPerKm",
+            "columnName": "to_pace_slow_sec_per_km",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_fatigue_evaluations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `rule_version` TEXT NOT NULL, `evaluated` INTEGER NOT NULL, `not_evaluated_reason` TEXT, `sensitive` INTEGER NOT NULL, `sensitive_reasons` TEXT NOT NULL, `cadence_available` INTEGER NOT NULL, `gap_available` INTEGER NOT NULL, `hr_limit_bpm` INTEGER, `hr_limit_source` TEXT, `decoupling_pct` REAL, `drift_detected` INTEGER, `overload_total_ms` INTEGER, `live_evaluated` INTEGER NOT NULL, `evaluated_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ruleVersion",
+            "columnName": "rule_version",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "evaluated",
+            "columnName": "evaluated",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notEvaluatedReason",
+            "columnName": "not_evaluated_reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sensitive",
+            "columnName": "sensitive",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sensitiveReasons",
+            "columnName": "sensitive_reasons",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cadenceAvailable",
+            "columnName": "cadence_available",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gapAvailable",
+            "columnName": "gap_available",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hrLimitBpm",
+            "columnName": "hr_limit_bpm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "hrLimitSource",
+            "columnName": "hr_limit_source",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "decouplingPct",
+            "columnName": "decoupling_pct",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "driftDetected",
+            "columnName": "drift_detected",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "overloadTotalMs",
+            "columnName": "overload_total_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "liveEvaluated",
+            "columnName": "live_evaluated",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "evaluatedAt",
+            "columnName": "evaluated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_elevation_profiles",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `dataset` TEXT NOT NULL, `points` TEXT NOT NULL, `fetched_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dataset",
+            "columnName": "dataset",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "points",
+            "columnName": "points",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fetchedAt",
+            "columnName": "fetched_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `slot` INTEGER NOT NULL, `policy` TEXT NOT NULL, `kind` TEXT NOT NULL, `mode` TEXT NOT NULL, `state` TEXT NOT NULL, `pause_kind` TEXT, `paused_at` INTEGER, `auto_pause_enabled` INTEGER NOT NULL, `started_at` INTEGER NOT NULL, `start_elapsed_nanos` INTEGER NOT NULL, `boot_count` INTEGER NOT NULL, `last_checkpoint_at` INTEGER NOT NULL, `last_checkpoint_elapsed_nanos` INTEGER NOT NULL, `elapsed_ms` INTEGER NOT NULL, `moving_ms` INTEGER NOT NULL, `distance_meters` REAL NOT NULL, `current_continuous_ms` INTEGER NOT NULL, `max_continuous_moving_ms` INTEGER, `duration_goal_achieved` INTEGER, `goal_completed_at` INTEGER, `next_split_index` INTEGER NOT NULL, `last_point_seq` INTEGER NOT NULL, `last_cadence_seq` INTEGER NOT NULL, `last_heart_rate_seq` INTEGER NOT NULL, `last_segment_seq` INTEGER NOT NULL, `step_counter_base` REAL, `cadence_source` TEXT, `pace_coach_state` TEXT, `metronome_enabled` INTEGER NOT NULL, `metronome_target_spm` INTEGER NOT NULL, `metronome_target_source` TEXT NOT NULL, `metronome_user_turned_off` INTEGER NOT NULL, `policy_state` TEXT, `warning_battery_low` INTEGER NOT NULL, `warning_pause_long` INTEGER NOT NULL, `warning_no_cadence` INTEGER NOT NULL, `rule_version` TEXT NOT NULL, `app_gap_ms` INTEGER NOT NULL, `finish_reason` TEXT, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot",
+            "columnName": "slot",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "policy",
+            "columnName": "policy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mode",
+            "columnName": "mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pauseKind",
+            "columnName": "pause_kind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pausedAt",
+            "columnName": "paused_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "autoPauseEnabled",
+            "columnName": "auto_pause_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "started_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startElapsedNanos",
+            "columnName": "start_elapsed_nanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bootCount",
+            "columnName": "boot_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastCheckpointAt",
+            "columnName": "last_checkpoint_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastCheckpointElapsedNanos",
+            "columnName": "last_checkpoint_elapsed_nanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "elapsedMs",
+            "columnName": "elapsed_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "movingMs",
+            "columnName": "moving_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "distanceMeters",
+            "columnName": "distance_meters",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currentContinuousMs",
+            "columnName": "current_continuous_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxContinuousMovingMs",
+            "columnName": "max_continuous_moving_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "durationGoalAchieved",
+            "columnName": "duration_goal_achieved",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "goalCompletedAt",
+            "columnName": "goal_completed_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "nextSplitIndex",
+            "columnName": "next_split_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastPointSeq",
+            "columnName": "last_point_seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastCadenceSeq",
+            "columnName": "last_cadence_seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastHeartRateSeq",
+            "columnName": "last_heart_rate_seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSegmentSeq",
+            "columnName": "last_segment_seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stepCounterBase",
+            "columnName": "step_counter_base",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "cadenceSource",
+            "columnName": "cadence_source",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "paceCoachState",
+            "columnName": "pace_coach_state",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "metronomeEnabled",
+            "columnName": "metronome_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "metronomeTargetSpm",
+            "columnName": "metronome_target_spm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "metronomeTargetSource",
+            "columnName": "metronome_target_source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "metronomeUserTurnedOff",
+            "columnName": "metronome_user_turned_off",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "policyState",
+            "columnName": "policy_state",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "warningBatteryLow",
+            "columnName": "warning_battery_low",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "warningPauseLong",
+            "columnName": "warning_pause_long",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "warningNoCadence",
+            "columnName": "warning_no_cadence",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ruleVersion",
+            "columnName": "rule_version",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appGapMs",
+            "columnName": "app_gap_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "finishReason",
+            "columnName": "finish_reason",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_run_sessions_slot",
+            "unique": true,
+            "columnNames": [
+              "slot"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_run_sessions_slot` ON `${TABLE_NAME}` (`slot`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "outbox",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`mutation_id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `entity_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `section` TEXT NOT NULL, `base_revision` INTEGER NOT NULL, `local_revision` INTEGER NOT NULL, `payload` TEXT NOT NULL, `state` TEXT NOT NULL, `attempts` INTEGER NOT NULL, `next_attempt_at` INTEGER, `last_error` TEXT, PRIMARY KEY(`mutation_id`))",
+        "fields": [
+          {
+            "fieldPath": "mutationId",
+            "columnName": "mutation_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "entityId",
+            "columnName": "entity_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "section",
+            "columnName": "section",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baseRevision",
+            "columnName": "base_revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localRevision",
+            "columnName": "local_revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payload",
+            "columnName": "payload",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attempts",
+            "columnName": "attempts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextAttemptAt",
+            "columnName": "next_attempt_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastError",
+            "columnName": "last_error",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "mutation_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_outbox_state_next_attempt_at",
+            "unique": false,
+            "columnNames": [
+              "state",
+              "next_attempt_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_outbox_state_next_attempt_at` ON `${TABLE_NAME}` (`state`, `next_attempt_at`)"
+          },
+          {
+            "name": "index_outbox_entity_id",
+            "unique": false,
+            "columnNames": [
+              "entity_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_outbox_entity_id` ON `${TABLE_NAME}` (`entity_id`)"
+          }
+        ]
+      },
+      {
+        "tableName": "sync_cursors",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `stream` TEXT NOT NULL, `cursor` TEXT, `revision` INTEGER, PRIMARY KEY(`user_id`, `stream`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stream",
+            "columnName": "stream",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cursor",
+            "columnName": "cursor",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "stream"
+          ]
+        }
+      },
+      {
+        "tableName": "onboarding_progress",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `last_saved_step` TEXT, `started_at` INTEGER NOT NULL, `last_saved_at` INTEGER, `completed_at` INTEGER, `run_answer_choice` TEXT, `recommended_axis` TEXT, `axis_kept_default` INTEGER, `recommended_weekly_frequency` INTEGER, `weekly_frequency_kept_default` INTEGER, `reminder_outcome` TEXT, `revision` INTEGER, `updated_at` INTEGER, `change_seq` INTEGER, PRIMARY KEY(`user_id`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSavedStep",
+            "columnName": "last_saved_step",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "started_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSavedAt",
+            "columnName": "last_saved_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "completedAt",
+            "columnName": "completed_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "runAnswerChoice",
+            "columnName": "run_answer_choice",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "recommendedAxis",
+            "columnName": "recommended_axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "axisKeptDefault",
+            "columnName": "axis_kept_default",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recommendedWeeklyFrequency",
+            "columnName": "recommended_weekly_frequency",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "weeklyFrequencyKeptDefault",
+            "columnName": "weekly_frequency_kept_default",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reminderOutcome",
+            "columnName": "reminder_outcome",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "changeSeq",
+            "columnName": "change_seq",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id"
+          ]
+        }
+      },
+      {
+        "tableName": "stage_ladders",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `axis` TEXT NOT NULL, `target_distance_meters` REAL, `source` TEXT NOT NULL, `ladder_reservation_id` TEXT, `goal_change_reservation_id` TEXT, `basis_run_id` TEXT, `basis_measurement_id` TEXT, `first_stage_number` INTEGER NOT NULL, `max_stage_number` INTEGER NOT NULL, `rule_version` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `applied_at` INTEGER NOT NULL, `revision` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `profile_change_id` TEXT, `first_stage_goal_axis` TEXT NOT NULL, `first_stage_goal_duration_ms` INTEGER, `first_stage_goal_distance_meters` REAL, `first_stage_goal_target_time_ms` INTEGER, `first_stage_goal_target_weight_kg` REAL, `first_stage_goal_period_weeks` INTEGER, `first_pace_range_fast_sec_per_km` REAL NOT NULL, `first_pace_range_slow_sec_per_km` REAL NOT NULL, `applied_profile_axis` TEXT, `applied_profile_target_distance_meters` REAL, `applied_profile_goal_axis` TEXT, `applied_profile_goal_duration_ms` INTEGER, `applied_profile_goal_distance_meters` REAL, `applied_profile_goal_target_time_ms` INTEGER, `applied_profile_goal_target_weight_kg` REAL, `applied_profile_goal_period_weeks` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "axis",
+            "columnName": "axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetDistanceMeters",
+            "columnName": "target_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ladderReservationId",
+            "columnName": "ladder_reservation_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "goalChangeReservationId",
+            "columnName": "goal_change_reservation_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "basisRunId",
+            "columnName": "basis_run_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "basisMeasurementId",
+            "columnName": "basis_measurement_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "firstStageNumber",
+            "columnName": "first_stage_number",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxStageNumber",
+            "columnName": "max_stage_number",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ruleVersion",
+            "columnName": "rule_version",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appliedAt",
+            "columnName": "applied_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileChangeId",
+            "columnName": "profile_change_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "firstStageGoal.axis",
+            "columnName": "first_stage_goal_axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstStageGoal.durationMs",
+            "columnName": "first_stage_goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "firstStageGoal.distanceMeters",
+            "columnName": "first_stage_goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "firstStageGoal.targetTimeMs",
+            "columnName": "first_stage_goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "firstStageGoal.targetWeightKg",
+            "columnName": "first_stage_goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "firstStageGoal.periodWeeks",
+            "columnName": "first_stage_goal_period_weeks",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "firstPaceRange.fastSecPerKm",
+            "columnName": "first_pace_range_fast_sec_per_km",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstPaceRange.slowSecPerKm",
+            "columnName": "first_pace_range_slow_sec_per_km",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appliedProfileGoal.axis",
+            "columnName": "applied_profile_axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "appliedProfileGoal.targetDistanceMeters",
+            "columnName": "applied_profile_target_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "appliedProfileGoal.goal.axis",
+            "columnName": "applied_profile_goal_axis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "appliedProfileGoal.goal.durationMs",
+            "columnName": "applied_profile_goal_duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "appliedProfileGoal.goal.distanceMeters",
+            "columnName": "applied_profile_goal_distance_meters",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "appliedProfileGoal.goal.targetTimeMs",
+            "columnName": "applied_profile_goal_target_time_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "appliedProfileGoal.goal.targetWeightKg",
+            "columnName": "applied_profile_goal_target_weight_kg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "appliedProfileGoal.goal.periodWeeks",
+            "columnName": "applied_profile_goal_period_weeks",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_stage_ladders_user_id_applied_at",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "applied_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_stage_ladders_user_id_applied_at` ON `${TABLE_NAME}` (`user_id`, `applied_at`)"
+          }
+        ]
+      },
+      {
+        "tableName": "weekly_run_guides",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `week_start` TEXT NOT NULL, `zone_id` TEXT NOT NULL, `weekly_frequency` INTEGER NOT NULL, `axis` TEXT NOT NULL, `slot_kinds` TEXT NOT NULL, `lower_stage_suggested_at` INTEGER, `created_at` INTEGER NOT NULL, `revision` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`user_id`, `week_start`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weekStart",
+            "columnName": "week_start",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zoneId",
+            "columnName": "zone_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weeklyFrequency",
+            "columnName": "weekly_frequency",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "axis",
+            "columnName": "axis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slotKinds",
+            "columnName": "slot_kinds",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lowerStageSuggestedAt",
+            "columnName": "lower_stage_suggested_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "week_start"
+          ]
+        }
+      },
+      {
+        "tableName": "weekly_run_guide_runs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `week_start` TEXT NOT NULL, `run_id` TEXT NOT NULL, PRIMARY KEY(`user_id`, `week_start`, `run_id`), FOREIGN KEY(`user_id`, `week_start`) REFERENCES `weekly_run_guides`(`user_id`, `week_start`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weekStart",
+            "columnName": "week_start",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "week_start",
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "weekly_run_guides",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "user_id",
+              "week_start"
+            ],
+            "referencedColumns": [
+              "user_id",
+              "week_start"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "stage_rule_cursor",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `last_evaluated_at` INTEGER NOT NULL, `last_evaluated_week` TEXT NOT NULL, `zone_id` TEXT NOT NULL, PRIMARY KEY(`user_id`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastEvaluatedAt",
+            "columnName": "last_evaluated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastEvaluatedWeek",
+            "columnName": "last_evaluated_week",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zoneId",
+            "columnName": "zone_id",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id"
+          ]
+        }
+      },
+      {
+        "tableName": "prerun_drafts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `draft_id` TEXT NOT NULL, `mode` TEXT NOT NULL, `assessment_type` TEXT, `selection_kind` TEXT, `selection_lower_stage` INTEGER, `pain` INTEGER, `pain_areas` TEXT NOT NULL, `fatigue` INTEGER, `check_in_completed_at` INTEGER, `run_mode` TEXT, `phone_position` TEXT, `pain_notice_shown_at` INTEGER, `wind_notice_shown_at` INTEGER, `gps_jump_notice_shown_at` INTEGER, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`user_id`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "draftId",
+            "columnName": "draft_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mode",
+            "columnName": "mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assessmentType",
+            "columnName": "assessment_type",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "selectionKind",
+            "columnName": "selection_kind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "selectionLowerStage",
+            "columnName": "selection_lower_stage",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "pain",
+            "columnName": "pain",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "painAreas",
+            "columnName": "pain_areas",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fatigue",
+            "columnName": "fatigue",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "checkInCompletedAt",
+            "columnName": "check_in_completed_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "runMode",
+            "columnName": "run_mode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "phonePosition",
+            "columnName": "phone_position",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "painNoticeShownAt",
+            "columnName": "pain_notice_shown_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "windNoticeShownAt",
+            "columnName": "wind_notice_shown_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "gpsJumpNoticeShownAt",
+            "columnName": "gps_jump_notice_shown_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id"
+          ]
+        }
+      },
+      {
+        "tableName": "weather_cache",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `fetched_at` INTEGER NOT NULL, `query_latitude` REAL NOT NULL, `query_longitude` REAL NOT NULL, `issued_at` INTEGER NOT NULL, `hours` TEXT NOT NULL, PRIMARY KEY(`user_id`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fetchedAt",
+            "columnName": "fetched_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "queryLatitude",
+            "columnName": "query_latitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "queryLongitude",
+            "columnName": "query_longitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "issuedAt",
+            "columnName": "issued_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hours",
+            "columnName": "hours",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id"
+          ]
+        }
+      },
+      {
+        "tableName": "run_report_details",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `judgement_skipped_reason` TEXT, `in_range_ms` INTEGER, `judged_ms` INTEGER, `fast_out_ms` INTEGER, `slow_out_ms` INTEGER, `duration_goal_achieved` INTEGER, `finalized_at` INTEGER NOT NULL, `recommendation_closed_at` INTEGER, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "judgementSkippedReason",
+            "columnName": "judgement_skipped_reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "inRangeMs",
+            "columnName": "in_range_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "judgedMs",
+            "columnName": "judged_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fastOutMs",
+            "columnName": "fast_out_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "slowOutMs",
+            "columnName": "slow_out_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "durationGoalAchieved",
+            "columnName": "duration_goal_achieved",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "finalizedAt",
+            "columnName": "finalized_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recommendationClosedAt",
+            "columnName": "recommendation_closed_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "run_upload_holds",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `held_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "heldAt",
+            "columnName": "held_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "feedback_results",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `status` TEXT NOT NULL, `sentences` TEXT NOT NULL, `display_on_result` INTEGER NOT NULL, `requested_at` INTEGER, `generated_at` INTEGER, `revision` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sentences",
+            "columnName": "sentences",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayOnResult",
+            "columnName": "display_on_result",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "requestedAt",
+            "columnName": "requested_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "generatedAt",
+            "columnName": "generated_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "feedback_reactions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `result_opened_at` INTEGER, `shown_on_result_at` INTEGER, `helpful_at` INTEGER, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resultOpenedAt",
+            "columnName": "result_opened_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "shownOnResultAt",
+            "columnName": "shown_on_result_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "helpfulAt",
+            "columnName": "helpful_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "record_cards",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `run_id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `stage_number` INTEGER, `elapsed_ms` INTEGER NOT NULL, `in_range_ratio_percent` INTEGER, `comparison_text` TEXT, `image_path` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `shared_at` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stageNumber",
+            "columnName": "stage_number",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "elapsedMs",
+            "columnName": "elapsed_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inRangeRatioPercent",
+            "columnName": "in_range_ratio_percent",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "comparisonText",
+            "columnName": "comparison_text",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "imagePath",
+            "columnName": "image_path",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sharedAt",
+            "columnName": "shared_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_record_cards_run_id_kind",
+            "unique": true,
+            "columnNames": [
+              "run_id",
+              "kind"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_record_cards_run_id_kind` ON `${TABLE_NAME}` (`run_id`, `kind`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '51f1255068c173b7f5f445f3b39fe1d8')"
+    ]
+  }
+}

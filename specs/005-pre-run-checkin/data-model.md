@@ -25,7 +25,7 @@
 | pain | Boolean? | STAGE에서 필수 입력(FR-006). 미응답 null |
 | painAreas | Set<PainArea> | pain = true일 때만 값 허용, 선택 항목(빈 집합 가능). pain = false로 바꾸면 비운다 |
 | fatigue | Int? | 1~5. STAGE에서 필수 입력 |
-| checkInCompletedAt | Instant? | pain·fatigue가 모두 채워진 시각. 다시 고치면 갱신 |
+| checkInCompletedAt | Instant? | pain·fatigue를 모두 답하고 "다음"을 누른 시각. 이때 통증 안내(FR-007)를 보여 준다. 답을 고치면 비우고 다시 "다음"을 눌러야 채운다. 시작 요청은 이 값이 있어야 만든다 |
 | runMode | RunMode? | 이번 준비에서 고른 값. null이면 profile 기본값 |
 | phonePosition | PhonePosition? | 미선택 또는 PHONE이 아닌 방식이면 null. 유효 runMode = PHONE으로 시작할 때는 반드시 값이 있어야 함 |
 | painNoticeShownAt, windNoticeShownAt, gpsJumpNoticeShownAt | Instant? | 안내 한 번 노출(SC-005) |
@@ -48,6 +48,7 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 | 필드 | 타입 | 출처 |
 | --- | --- | --- |
 | screenMode | `STAGE` / `ASSESSMENT` / `REDIRECT_ONBOARDING` / `REDIRECT_LADDER_SELECTION` | 004 `TodayRunPlan.readiness`(`StageReadiness`)와 진입 경로(FR-004) |
+| error | DomainError? | 측정 계획 생성 실패 또는 필수 profile·stage 누락. 오류가 있으면 시작 요청을 만들지 않는다 |
 | todayPlan | TodayRunPlan? | 004 `TodayRunPlanReader.observe()`. STAGE만 |
 | selection | RunSelection? | draft의 `selectionKind`·`selectionLowerStage`, 없으면 `todayPlan.defaultSelection`. STAGE만 |
 | resolvedTarget | ResolvedRunTarget? | 004 `ResolveRunSelection()(plan, selection)`. 실패(`SELECTION_STALE` 등)면 null이고 기본 선택으로 되돌린다 |

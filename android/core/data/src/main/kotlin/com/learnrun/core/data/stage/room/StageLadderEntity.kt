@@ -10,6 +10,7 @@ import com.learnrun.core.data.db.entity.PaceRangeColumns
 import com.learnrun.core.data.db.entity.toColumns
 import com.learnrun.core.data.db.mapper.toId
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.StageLadder
 import java.time.Instant
@@ -38,6 +39,8 @@ data class StageLadderEntity(
     @ColumnInfo(name = "applied_at") val appliedAt: Instant,
     @ColumnInfo(name = "revision") val revision: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Instant,
+    @ColumnInfo(name = "profile_change_id") val profileChangeId: String? = null,
+    @Embedded(prefix = "applied_profile_") val appliedProfileGoal: AppliedProfileGoalColumns? = null,
 ) {
     fun toDomain(): StageLadder =
         StageLadder(
@@ -59,6 +62,8 @@ data class StageLadderEntity(
             appliedAt = appliedAt,
             revision = revision,
             updatedAt = updatedAt,
+            profileChangeId = profileChangeId?.toId(),
+            appliedProfileGoal = appliedProfileGoal?.toDomain(),
         )
 }
 
@@ -82,4 +87,15 @@ fun StageLadder.toEntity(): StageLadderEntity =
         appliedAt = appliedAt,
         revision = revision,
         updatedAt = updatedAt,
+        profileChangeId = profileChangeId?.toString(),
+        appliedProfileGoal = appliedProfileGoal?.let { AppliedProfileGoalColumns(it.axis, it.goal?.toColumns(), it.targetDistanceMeters) },
     )
+
+/** axis가 남아 있으므로 목표가 없는 프로필도 미확인 레거시 행과 구분된다. */
+data class AppliedProfileGoalColumns(
+    @ColumnInfo(name = "axis") val axis: Axis,
+    @Embedded(prefix = "goal_") val goal: GoalColumns?,
+    @ColumnInfo(name = "target_distance_meters") val targetDistanceMeters: Double?,
+) {
+    fun toDomain(): AppliedProfileGoal = AppliedProfileGoal(axis, goal?.toDomain(), targetDistanceMeters)
+}

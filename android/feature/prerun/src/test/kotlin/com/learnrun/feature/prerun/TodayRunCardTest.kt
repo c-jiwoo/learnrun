@@ -1,0 +1,78 @@
+package com.learnrun.feature.prerun
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.prerun.model.PreRunScreenMode
+import com.learnrun.core.domain.prerun.model.PreRunState
+import com.learnrun.core.domain.stage.model.PendingReplacement
+import com.learnrun.core.fixtures.SampleRunGenerator
+import com.learnrun.core.fixtures.SampleScenario
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.prerun.PreRunPlans
+import com.learnrun.feature.prerun.section.TodayRunCard
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Instant
+import java.time.ZoneId
+
+/** 004가 제공한 목표의 단위와 예약 교체 미리보기를 확인한다. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class TodayRunCardTest {
+    @get:Rule val composeRule = createComposeRule()
+    private val clock = FixedClock(Instant.parse("2026-10-22T00:00:00Z"), ZoneId.of("Asia/Seoul"))
+    private val plan =
+        PreRunPlans.ready(
+            SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 1, clock, SeededIdGenerator(5021).newId()),
+        )
+    private val target = requireNotNull(plan.maintenance)
+
+    private fun show(
+        goal: Goal,
+        replacement: PendingReplacement? = null,
+    ) {
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                TodayRunCard(
+                    PreRunState(
+                        PreRunScreenMode.STAGE,
+                        todayPlan = plan.copy(pendingReplacement = replacement),
+                        resolvedTarget = target.copy(axis = goal.axis, goal = goal),
+                        weekOrdinal = 1,
+                    ),
+                ) {}
+            }
+        }
+    }
+
+    @Test
+    fun `거리 목표는 소수 킬로미터를 잘라내지 않는다`() {
+        show(Goal(Axis.DISTANCE, distanceMeters = 1500.0))
+        composeRule.onNodeWithText("1.5km 달리기").assertIsDisplayed()
+        composeRule.onNodeWithText("이번 주 1번째").assertIsDisplayed()
+        composeRule.onNodeWithText("목표 페이스", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `기록 목표는 거리와 목표 시간을 함께 표시한다`() {
+        show(Goal(Axis.RECORD, distanceMeters = 5000.0, targetTimeMs = 1_500_000L))
+        composeRule.onNodeWithText("5km · 목표 25:00").assertIsDisplayed()
+    }
+
+    @Test
+    fun `예약 교체의 단계 목표 페이스를 현재 목표와 구분해서 미리 보여준다`() {
+        val replacement = PendingReplacement(3, Goal(Axis.DURATION, durationMs = 900_000L), target.paceRange)
+        show(target.goal, replacement)
+        composeRule.onNodeWithText("다음 달리기부터 3단계 목표로 바뀌어요").assertIsDisplayed()
+        composeRule.onNodeWithText("새 목표 15:00 이어 달리기").assertIsDisplayed()
+        composeRule.onNodeWithText("새 목표 페이스", substring = true).assertIsDisplayed()
+    }
+}

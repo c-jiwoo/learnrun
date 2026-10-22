@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 8,
-    "identityHash": "d75f4ad92e6806eaa0996e83333017aa",
+    "identityHash": "30c88e60bc3378c618cb13972906a2df",
     "entities": [
       {
         "tableName": "users",
@@ -3895,15 +3895,9 @@
         ]
       },
       {
-        "tableName": "record_cards",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `run_id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `stage_number` INTEGER, `elapsed_ms` INTEGER NOT NULL, `in_range_ratio_percent` INTEGER, `comparison_text` TEXT, `image_path` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `shared_at` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "feedback_results",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `status` TEXT NOT NULL, `sentences` TEXT NOT NULL, `display_on_result` INTEGER NOT NULL, `requested_at` INTEGER, `generated_at` INTEGER, `revision` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
           {
             "fieldPath": "runId",
             "columnName": "run_id",
@@ -3911,74 +3905,98 @@
             "notNull": true
           },
           {
-            "fieldPath": "userId",
-            "columnName": "user_id",
+            "fieldPath": "status",
+            "columnName": "status",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "kind",
-            "columnName": "kind",
+            "fieldPath": "sentences",
+            "columnName": "sentences",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "stageNumber",
-            "columnName": "stage_number",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "elapsedMs",
-            "columnName": "elapsed_ms",
+            "fieldPath": "displayOnResult",
+            "columnName": "display_on_result",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "inRangeRatioPercent",
-            "columnName": "in_range_ratio_percent",
+            "fieldPath": "requestedAt",
+            "columnName": "requested_at",
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "comparisonText",
-            "columnName": "comparison_text",
-            "affinity": "TEXT"
+            "fieldPath": "generatedAt",
+            "columnName": "generated_at",
+            "affinity": "INTEGER"
           },
           {
-            "fieldPath": "imagePath",
-            "columnName": "image_path",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "createdAt",
-            "columnName": "created_at",
+            "fieldPath": "revision",
+            "columnName": "revision",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "sharedAt",
-            "columnName": "shared_at",
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "feedback_reactions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `result_opened_at` INTEGER, `shown_on_result_at` INTEGER, `helpful_at` INTEGER, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resultOpenedAt",
+            "columnName": "result_opened_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "shownOnResultAt",
+            "columnName": "shown_on_result_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "helpfulAt",
+            "columnName": "helpful_at",
             "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "id"
+            "run_id"
           ]
         },
-        "indices": [
-          {
-            "name": "index_record_cards_run_id_kind",
-            "unique": true,
-            "columnNames": [
-              "run_id",
-              "kind"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_record_cards_run_id_kind` ON `${TABLE_NAME}` (`run_id`, `kind`)"
-          }
-        ],
         "foreignKeys": [
           {
             "table": "runs",
@@ -3996,7 +4014,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd75f4ad92e6806eaa0996e83333017aa')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '30c88e60bc3378c618cb13972906a2df')"
     ]
   }
 }
