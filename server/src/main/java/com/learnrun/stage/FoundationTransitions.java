@@ -399,6 +399,11 @@ public final class FoundationTransitions {
       if (h.newStartStageNumber() != h.previousLastStageNumber() + 1) {
         throw reject(h.id(), "HISTORY_START_STAGE", "새 사다리는 이전 마지막 단계 다음 번호에서 시작해요.");
       }
+      if ((h.reason() == LadderReplacementReason.GOAL_CHANGE
+              && (h.goalChangeReservationId() == null) == (h.profileChangeId() == null))
+          || (h.reason() != LadderReplacementReason.GOAL_CHANGE && h.profileChangeId() != null)) {
+        throw reject(h.id(), "HISTORY_REFERENCE", "교체 사유에 맞는 근거 하나가 필요해요.");
+      }
       switch (h.reason()) {
         case REASSESSMENT -> {
           if (h.referenceRunId() == null || refs.runKind(h.referenceRunId()) == null) {
@@ -406,6 +411,12 @@ public final class FoundationTransitions {
           }
         }
         case GOAL_CHANGE -> {
+          if (h.profileChangeId() != null) {
+            if (h.referenceRunId() == null || refs.runKind(h.referenceRunId()) == null) {
+              throw reject(h.id(), "HISTORY_REFERENCE", "프로필 변경 교체에는 이 계정의 기준 달리기가 있어야 해요.");
+            }
+            break;
+          }
           GoalChange change =
               h.goalChangeReservationId() == null
                   ? null
