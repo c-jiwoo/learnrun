@@ -1,5 +1,6 @@
 package com.learnrun.feature.report
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -48,6 +49,9 @@ import javax.inject.Inject
 sealed interface ResultEvent {
     /** "버리기"로 기록을 지웠다. 화면을 닫는다. */
     data object Close : ResultEvent
+
+    /** 체감 강도를 저장하지 못했다. 짧은 안내를 보인다. */
+    data object PerceivedExertionNotSaved : ResultEvent
 }
 
 /**
@@ -172,13 +176,18 @@ class ResultViewModel
         /**
          * 체감 강도를 골랐다(T052, FR-014). 고를 때마다 저장하고, 화면은 Room에 바뀐 값으로 다시 그린다.
          * 고르자마자 화면을 닫아도 끝나게 앱 범위에서 저장한다. 측정 기록과 report 전 기록은 use case가 거절한다.
+         * 저장하지 못하면 로그를 남기고 [ResultEvent.PerceivedExertionNotSaved]로 알린다. 선택 강조는 Room 값대로 되돌아간다.
          * 체감 강도로 추천을 다시 계산하는 일(US2-4)은 US3(T059)에서 붙인다.
          */
         fun selectPerceivedExertion(level: Int) {
             val id = runId ?: return
             // UNDISPATCHED라 부른 스레드에서 바로 잠금 순서를 잡는다. 앱 범위 dispatcher가 여러 스레드여도 누른 순서가 유지된다.
             backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                exertionSaves.withLock { updatePerceivedExertion(id, level) }
+                val result = exertionSaves.withLock { updatePerceivedExertion(id, level) }
+                if (result is DomainResult.Failure) {
+                    Log.w(TAG, "perceived exertion save failed: ${result.error}")
+                    eventChannel.send(ResultEvent.PerceivedExertionNotSaved)
+                }
             }
         }
 
@@ -234,5 +243,6 @@ class ResultViewModel
         private companion object {
             const val KEY_ANSWER = "report_short_run_answer"
             const val STOP_TIMEOUT_MS = 5_000L
+            const val TAG = "LearnRunReport"
         }
     }

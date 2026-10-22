@@ -1,5 +1,6 @@
 package com.learnrun.feature.report
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -100,10 +102,17 @@ fun ResultRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnClose by rememberUpdatedState(onClose)
+    val context = LocalContext.current
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                ResultEvent.Close -> currentOnClose()
+                ResultEvent.Close -> {
+                    currentOnClose()
+                }
+
+                ResultEvent.PerceivedExertionNotSaved -> {
+                    Toast.makeText(context, R.string.report_exertion_save_failed, Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }

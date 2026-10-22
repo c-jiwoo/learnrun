@@ -10,8 +10,10 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
 import com.learnrun.core.domain.port.ReportResult
 import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.report.PerceivedExertionWriter
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
+import com.learnrun.core.fixtures.fake.RunRepositoryPerceivedExertionWriter
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.feature.report.ResultFixtures.record
 import com.learnrun.feature.report.ResultFixtures.report
@@ -48,7 +50,7 @@ class UpdatePerceivedExertionUseCaseTest {
             }
         }
 
-    private val update = UpdatePerceivedExertionUseCase(repository)
+    private val update = UpdatePerceivedExertionUseCase(RunRepositoryPerceivedExertionWriter(repository))
 
     private val finalized =
         record(
@@ -109,8 +111,8 @@ class UpdatePerceivedExertionUseCaseTest {
     @Test
     fun `011 상세에서 다시 연 기록도 같은 use case로 바꾸고 확정 값은 다시 계산하지 않는다`() =
         runTest {
-            // 011 상세는 결과 화면 ViewModel 없이 RunRepository만으로 이 use case를 만든다.
-            val fromRecords = UpdatePerceivedExertionUseCase(repository)
+            // 011 상세는 결과 화면 ViewModel 없이 PerceivedExertionWriter port만으로 이 use case를 만든다.
+            val fromRecords = UpdatePerceivedExertionUseCase(RunRepositoryPerceivedExertionWriter(repository))
             runs.value = finalized.copy(report = finalized.report!!.copy(perceivedExertion = 4))
 
             fromRecords(ResultFixtures.RUN_ID, 1)
@@ -168,5 +170,33 @@ class UpdatePerceivedExertionUseCaseTest {
                 DomainResult.Failure(DomainError.Conflict(UpdatePerceivedExertionUseCase.RUN_NOT_FOUND)),
                 update(ResultFixtures.RUN_ID, 3),
             )
+        }
+
+    @Test
+    fun `저장 port가 실패하면 그 실패를 그대로 돌려준다`() =
+        runTest {
+            val failing =
+                UpdatePerceivedExertionUseCase(
+                    PerceivedExertionWriter { _, _ -> DomainResult.Failure(DomainError.Unavailable()) },
+                )
+
+            assertEquals(DomainResult.Failure(DomainError.Unavailable()), failing(ResultFixtures.RUN_ID, 3))
+        }
+
+    @Test
+    fun `범위 밖 값은 저장 port를 부르지 않는다`() =
+        runTest {
+            var calls = 0
+            val counting =
+                UpdatePerceivedExertionUseCase(
+                    PerceivedExertionWriter { _, _ ->
+                        calls++
+                        DomainResult.Success(Unit)
+                    },
+                )
+
+            counting(ResultFixtures.RUN_ID, 0)
+
+            assertEquals(0, calls)
         }
 }

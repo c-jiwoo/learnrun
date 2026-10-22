@@ -19,6 +19,7 @@ import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.TrackingSupplement
 import com.learnrun.core.domain.report.DiscardOutcome
 import com.learnrun.core.domain.report.FinalReportWriter
+import com.learnrun.core.domain.report.PerceivedExertionWriter
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportDetailRepository
 import com.learnrun.core.domain.report.ReportRuleSet
@@ -33,6 +34,7 @@ import com.learnrun.core.domain.report.slot.FatigueSectionSource
 import com.learnrun.core.domain.report.slot.XpSource
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
+import com.learnrun.core.fixtures.fake.RunRepositoryPerceivedExertionWriter
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.feature.report.ResultFixtures.record
@@ -112,6 +114,9 @@ class ResultViewModelTest {
                 return DomainResult.Success(Unit)
             }
         }
+
+    // 체감 강도 저장 port. 실패 경로 테스트가 바꾼다.
+    private var exertionWriter: PerceivedExertionWriter = RunRepositoryPerceivedExertionWriter(runRepository)
 
     // 종료 처리 fake 상태. writer는 Room처럼 runs에 report를 채운다.
     private var receiptComplete = true
@@ -195,7 +200,7 @@ class ResultViewModelTest {
                         backgroundScope = background,
                         finalizer = finalizers.getOrPut(background) { RunResultFinalizer(finalize, background) },
                         celebration = MilestoneCelebration(milestones),
-                        updatePerceivedExertion = UpdatePerceivedExertionUseCase(runRepository),
+                        updatePerceivedExertion = UpdatePerceivedExertionUseCase(exertionWriter),
                     )
                 }
             }
@@ -565,6 +570,33 @@ class ResultViewModelTest {
             store.clear()
 
             assertEquals(5, runs.value?.report?.perceivedExertion)
+        }
+
+    @Test
+    fun `체감 강도 저장이 실패하면 저장하지 못했다는 안내 이벤트를 낸다`() =
+        runTest(dispatcher) {
+            exertionWriter = PerceivedExertionWriter { _, _ -> DomainResult.Failure(DomainError.Unavailable()) }
+            val vm = viewModel()
+            val events = mutableListOf<ResultEvent>()
+            backgroundScope.launch(dispatcher) { vm.events.collect { events += it } }
+
+            vm.selectPerceivedExertion(4)
+
+            assertEquals(listOf<ResultEvent>(ResultEvent.PerceivedExertionNotSaved), events)
+            assertNull(runs.value?.report?.perceivedExertion)
+            assertNull(vm.ready().perceivedExertion)
+        }
+
+    @Test
+    fun `체감 강도 저장에 성공하면 안내 이벤트를 내지 않는다`() =
+        runTest(dispatcher) {
+            val vm = viewModel()
+            val events = mutableListOf<ResultEvent>()
+            backgroundScope.launch(dispatcher) { vm.events.collect { events += it } }
+
+            vm.selectPerceivedExertion(4)
+
+            assertTrue(events.isEmpty())
         }
 
     @Test

@@ -73,6 +73,7 @@
     <string name="report_exertion_3">적당해요</string>
     <string name="report_exertion_4">힘들어요</string>
     <string name="report_exertion_5">한계예요</string>
+    <string name="report_exertion_save_failed">체감 강도를 저장하지 못했어요. 다시 골라 주세요.</string>
 
     <!-- 비교 대상 축하(FR-011). 대상 이름은 011 이정표의 targetName -->
     <string name="report_celebration_title">축하해요!</string>
