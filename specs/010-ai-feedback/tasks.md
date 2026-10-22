@@ -84,7 +84,7 @@ Epic: S15P31E104-208
 - [x] T033 [US1] `FeedbackPoller` 구현: 결과 화면이 보이는 동안 1초 간격 조회, 최종 상태·`resultOpenedAt+8초`·화면 이탈 중 먼저 오는 조건에서 종료 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/FeedbackPoller.kt)
 - [x] T034 [US1] `FeedbackAiSource` 구현(009 `AiFeedbackSource`): 결과 화면 진입 때 `markResultOpened`로 처음 진입 시각을 받고 polling 시작, `resultOpenedAt+8초` 안에 받은 `Ready`만 `READY`로 내고 `markShownOnResult` 호출, 8초가 지나면 `EXPIRED`로 접고 polling 중단, 다시 열면 `shownOnResultAt`이 있는 run만 `READY`. 화면은 009 `AiFeedbackSlotSection`이 그린다 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/FeedbackAiSource.kt)
 - [x] T035 [P] [US1] `AiFeedbackDetailSection` 구현: `Ready`면 문장만 표시, 재열람으로 요청하지 않음 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackDetailSection.kt)
-- [ ] T036 [US1] 009 결과 화면에 `FeedbackAiSource`를 끼운다: 009 `ResultScreenModule`의 `AiFeedbackSource.Hidden` 기본값을 빼고(009 주석이 010 구현으로 바꾸라고 정함) `feature/feedback` Hilt 모듈이 binding을 내며 app이 `:feature:feedback`을 의존한다. 011 기록 상세는 아직 없어 `AiFeedbackDetailSection`은 미리보기와 테스트로만 확인한다 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/di/FeedbackModule.kt)
+- [x] T036 [US1] 009 결과 화면에 `FeedbackAiSource`를 끼운다: 009 `ResultScreenModule`의 `AiFeedbackSource.Hidden` 기본값을 빼고(009 주석이 010 구현으로 바꾸라고 정함) `feature/feedback` Hilt 모듈이 binding을 내며 app이 `:feature:feedback`을 의존한다. 011 기록 상세는 아직 없어 `AiFeedbackDetailSection`은 미리보기와 테스트로만 확인한다 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/di/FeedbackModule.kt)
 
 **Checkpoint**: 동의 사용자의 정상 응답 경로가 서버·앱 양쪽에서 동작한다
 
