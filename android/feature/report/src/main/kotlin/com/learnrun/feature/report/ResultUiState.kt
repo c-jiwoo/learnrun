@@ -25,12 +25,13 @@ import com.learnrun.core.domain.report.slot.ResultSlot
 import com.learnrun.core.domain.report.slot.SlotModel
 import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.feature.report.navigation.ReportEntry
+import com.learnrun.feature.report.usecase.MilestoneForRun
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
  * 결과 화면 상태(contracts/screen-slots.md `ResultUiState`). 기록이 Room에서 바뀌면 다시 만들고, 바뀌지 않은 블록은 Compose가 건너뛴다.
- * 비교 대상 축하(011)·오늘의 한 장(US5)·체감 강도(US2)는 화면의 자리 composable로 받는다(`ResultScreenSlots`).
+ * 비교 대상 축하(011)는 [Ready.celebration]으로, 오늘의 한 장(US5)·체감 강도(US2)는 화면의 자리 composable로 받는다(`ResultScreenSlots`).
  */
 sealed interface ResultUiState {
     /** 첫 Room 방출 전. */
@@ -54,12 +55,31 @@ sealed interface ResultUiState {
         val improvement: ImprovementLine,
         val recommendation: RecommendationKind?,
         val perceivedExertion: Int?,
+        // 종료 처리(FinalizeRunResultUseCase) 진행 상태. 재열람은 처음부터 DONE이다.
+        val finalize: FinalizeStatus = FinalizeStatus.DONE,
+        // 이번에 보일 비교 대상 축하(011 이정표). 없으면 축하 블록을 그리지 않는다.
+        val celebration: MilestoneForRun? = null,
     ) : ResultUiState {
         val interval: IntervalSectionModel? get() = slots[ResultSlot.INTERVAL] as? IntervalSectionModel
         val fatigue: FatigueSectionModel? get() = slots[ResultSlot.FATIGUE] as? FatigueSectionModel
         val aiFeedback: AiFeedbackSlot? get() = slots[ResultSlot.AI_FEEDBACK] as? AiFeedbackSlot
         val xp: XpBadge? get() = slots[ResultSlot.XP] as? XpBadge
     }
+}
+
+/** 종료 처리 진행 상태(contracts/result-values.md 계산 진입점). */
+enum class FinalizeStatus {
+    // 종료 직후·결과 알림 진입에서 아직 끝나지 않았다. report가 없으면 "판정 중"이다.
+    RUNNING,
+
+    // 끝났거나(이미 끝난 기록 포함) 부를 필요가 없다(기록 목록 재열람).
+    DONE,
+
+    // "워치만" 기록의 013 수신이 끝나지 않아 report를 쓰지 않았다. "판정 중"·"계산 중"을 보인다.
+    AWAITING_WATCH_DATA,
+
+    // 종료 처리가 실패했다. report가 없으니 "판정 중"·"계산 중"을 보인다.
+    FAILED,
 }
 
 /** 판정 줄의 통과 자리. */
@@ -160,6 +180,7 @@ object ResultUiStateFactory {
         aiFeedback: AiFeedbackSlot,
         xp: XpBadge?,
         rules: ReportRuleSet = ReportRuleSet.Default,
+        finalize: FinalizeStatus = FinalizeStatus.DONE,
     ): ResultUiState {
         if (record == null) return ResultUiState.Missing
         val runId = record.id.toString()
@@ -182,6 +203,7 @@ object ResultUiStateFactory {
             improvement = improvement(record, fatigue),
             recommendation = record.report?.recommendation?.kind,
             perceivedExertion = record.report?.perceivedExertion,
+            finalize = finalize,
         )
     }
 
@@ -223,6 +245,8 @@ object ResultUiStateFactory {
     ): ResultHeader {
         val report = record.report
         val isInterval = record.kind == RunKind.INTERVAL
+        // 종료 처리가 아직 report를 쓰지 않았으면(진행 중·"워치만" 수신 대기·실패) "판정 중"·"계산 중"이다(contracts/result-values.md).
+        // 상태 대신 Room의 report로 정해, 늦게라도 report가 쓰이면 바로 결과를 보인다.
         val pending = report == null || (record.kind == RunKind.CHALLENGE && record.judgement.status == JudgementStatus.PENDING)
         val verdict =
             when {

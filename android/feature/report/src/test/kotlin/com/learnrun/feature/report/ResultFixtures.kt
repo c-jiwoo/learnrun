@@ -35,6 +35,7 @@ import com.learnrun.core.domain.report.slot.XpBadge
 import com.learnrun.core.fixtures.interval.IntervalSamples
 import com.learnrun.core.fixtures.report.ReportStarts
 import com.learnrun.feature.report.navigation.ReportEntry
+import com.learnrun.feature.report.usecase.MilestoneForRun
 import java.time.Instant
 
 /** 결과 화면 테스트용 기록. 숫자는 화면 문구를 바로 비교할 수 있게 고른 값이다. */
@@ -202,15 +203,17 @@ object ResultFixtures {
         fatigue: FatigueSectionModel? = null,
         aiFeedback: AiFeedbackSlot = AiFeedbackSlot.HIDDEN,
         xp: XpBadge? = null,
+        celebration: MilestoneForRun? = null,
     ): ResultUiState =
-        ResultUiStateFactory.create(
-            record = record,
-            detail = null,
-            held = held,
-            entry = entry,
-            answer = answer,
-            fatigue = fatigue,
-            aiFeedback = aiFeedback,
-            xp = xp,
-        )
+        ResultUiStateFactory
+            .create(
+                record = record,
+                detail = null,
+                held = held,
+                entry = entry,
+                answer = answer,
+                fatigue = fatigue,
+                aiFeedback = aiFeedback,
+                xp = xp,
+            ).let { state -> if (state is ResultUiState.Ready) state.copy(celebration = celebration) else state }
 }

@@ -30,6 +30,7 @@ import com.learnrun.feature.report.ResultFixtures.report
 import com.learnrun.feature.report.ResultFixtures.tracking
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.sections.ResultSectionTestTags
+import com.learnrun.feature.report.usecase.MilestoneForRun
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,6 +45,7 @@ class ResultScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val openedAssessments = mutableListOf<String>()
+    private var celebrationShown = 0
 
     private fun show(
         state: ResultUiState,
@@ -57,6 +59,7 @@ class ResultScreenTest {
                     onDiscard = {},
                     onClose = {},
                     onOpenAssessment = { openedAssessments += it },
+                    onCelebrationShown = { celebrationShown++ },
                     slots = slots,
                 )
             }
@@ -84,7 +87,6 @@ class ResultScreenTest {
     private val fullSlots =
         ResultScreenSlots(
             perceivedExertion = { Box(Modifier.testTag("rpe")) },
-            celebration = { Box(Modifier.testTag("celebration")) },
             recordCard = { Box(Modifier.testTag("card")) },
             onOpenDetails = {},
         )
@@ -97,6 +99,7 @@ class ResultScreenTest {
                 fatigue = fatigue,
                 aiFeedback = AiFeedbackSlot(AiFeedbackState.READY, listOf("후반에도 페이스를 잘 지켰어요."), null),
                 xp = XpBadge(30),
+                celebration = MilestoneForRun("marathon", "마라톤", 42_195.0, null),
             ),
             fullSlots,
         )
@@ -107,7 +110,7 @@ class ResultScreenTest {
         val xp = composeRule.onNodeWithTag(ResultSectionTestTags.XP).getUnclippedBoundsInRoot()
         assertTrue(xp.top >= header.top && xp.bottom <= header.bottom)
         composeRule.onNodeWithText("+30 XP").assertExists()
-        composeRule.onNodeWithTag("celebration").assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.CELEBRATION).assertExists()
         composeRule.onNodeWithTag(ResultTestTags.DETAILS).assertExists()
     }
 
@@ -246,5 +249,24 @@ class ResultScreenTest {
         ).forEach { composeRule.onNodeWithTag(ResultTestTags.block(it)).assertDoesNotExist() }
         composeRule.onNodeWithTag(ResultSectionTestTags.XP).assertDoesNotExist()
         composeRule.onNodeWithText("지금처럼 달려요.").assertExists()
+    }
+
+    @Test
+    fun `비교 대상 축하는 맨 아래 블록에 대상 이름으로 보이고 보인 뒤 한 번 알린다`() {
+        show(ready(celebration = MilestoneForRun("marathon", "마라톤", 42_195.0, null)))
+
+        composeRule.onNodeWithTag(ResultTestTags.CELEBRATION).assertExists()
+        composeRule.onNodeWithText("지금까지 모두 마라톤만큼 달렸어요.").assertExists()
+        composeRule.waitForIdle()
+        assertEquals(1, celebrationShown)
+    }
+
+    @Test
+    fun `축하 대상이 없으면 축하 블록이 없다`() {
+        show(ready())
+
+        composeRule.onNodeWithTag(ResultTestTags.CELEBRATION).assertDoesNotExist()
+        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.FOOTER)).assertDoesNotExist()
+        assertEquals(0, celebrationShown)
     }
 }

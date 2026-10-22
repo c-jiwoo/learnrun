@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.RunId
@@ -13,11 +14,15 @@ import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.port.TrackingSupplement
 import com.learnrun.core.domain.report.DiscardOutcome
+import com.learnrun.core.domain.report.FinalReportWriter
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportDetailRepository
 import com.learnrun.core.domain.report.ReportRuleSet
+import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.UploadHoldRepository
+import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackSource
 import com.learnrun.core.domain.report.slot.AiFeedbackState
@@ -26,11 +31,19 @@ import com.learnrun.core.domain.report.slot.XpSource
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.report.FakeElevationRepository
 import com.learnrun.feature.report.ResultFixtures.record
 import com.learnrun.feature.report.ResultFixtures.report
 import com.learnrun.feature.report.ResultFixtures.tracking
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
+import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
+import com.learnrun.feature.report.usecase.FatigueFinalizer
+import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
+import com.learnrun.feature.report.usecase.MilestoneCelebration
+import com.learnrun.feature.report.usecase.MilestoneForRun
+import com.learnrun.feature.report.usecase.StageJudgementRequest
+import com.learnrun.feature.report.usecase.WatchReceiptStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,6 +62,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -56,6 +70,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 // T044: 결과 화면 ViewModel. Room 관찰, 판정 상태별 통과 자리, 짧은 기록 질문(hold·"워치만"), 보관·버리기·화면 이탈 hold 해제, 자리 갱신.
+// 종료 처리(T041) 호출과 비교 대상 축하(T046) 연결도 여기서 본다.
 @OptIn(ExperimentalCoroutinesApi::class)
 class ResultViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
@@ -77,7 +92,38 @@ class ResultViewModelTest {
             SeededIdGenerator(1),
         ) {
             override fun observe(id: RunId): Flow<RunRecord?> = runs
+
+            override suspend fun supplementTracking(
+                id: RunId,
+                supplement: TrackingSupplement,
+            ): DomainResult<Unit> = DomainResult.Success(Unit)
         }
+
+    // 종료 처리 fake 상태. writer는 Room처럼 runs에 report를 채운다.
+    private var receiptComplete = true
+    private var writeFailure: DomainError? = null
+    private var writes = 0
+    private val judgementRequests = mutableListOf<RunId>()
+
+    private val finalize =
+        FinalizeRunResultUseCase(
+            runs = runRepository,
+            watchReceipt = WatchReceiptStatus { receiptComplete },
+            elevation = FakeElevationRepository(),
+            fatigueFinalizer = FatigueFinalizer { DomainResult.Failure(DomainError.Unavailable()) },
+            engine = ReportJudgementEngine(FixedClock(Instant.EPOCH, ZoneId.of("Asia/Seoul")), ReportRules.from(ReportRuleSet.Default)),
+            writer =
+                FinalReportWriter { _, _, _ ->
+                    writes++
+                    writeFailure?.let { return@FinalReportWriter DomainResult.Failure(it) }
+                    runs.value = runs.value?.copy(report = report(ratio = 0.8, passed = true))
+                    DomainResult.Success(Unit)
+                },
+            stageJudgement = StageJudgementRequest { judgementRequests += it },
+            rules = ReportRuleSet.Default,
+        )
+
+    private val milestones = FakeMilestones()
 
     private val details =
         object : ReportDetailRepository {
@@ -121,6 +167,8 @@ class ResultViewModelTest {
                         xpSource = XpSource.None,
                         rules = ReportRuleSet.Default,
                         backgroundScope = background,
+                        finalize = finalize,
+                        celebration = MilestoneCelebration(milestones),
                     )
                 }
             }
@@ -293,6 +341,123 @@ class ResultViewModelTest {
 
             assertEquals(ResultUiState.Assessment(ResultFixtures.RUN_ID.toString()), viewModel().uiState.value)
         }
+
+    @Test
+    fun `종료 직후 진입이면 종료 처리를 한 번 부르고 끝날 때까지 판정 중이다`() =
+        runTest(dispatcher) {
+            runs.value = record(axis = Axis.RECORD, report = null)
+            val vm = viewModel()
+
+            assertEquals(1, writes)
+            assertEquals(listOf(ResultFixtures.RUN_ID), judgementRequests)
+            assertEquals(FinalizeStatus.DONE, vm.ready().finalize)
+            assertEquals(Verdict.PASSED, vm.ready().header.verdict)
+
+            // 다시 그려도(Room 갱신) 다시 부르지 않는다.
+            runs.value = runs.value?.copy(report = report(ratio = 0.9, passed = true))
+            assertEquals(1, writes)
+        }
+
+    @Test
+    fun `결과 알림 진입도 종료 처리를 부른다`() =
+        runTest(dispatcher) {
+            runs.value = record(report = null)
+            viewModel(handle(ReportEntry.NOTIFICATION))
+
+            assertEquals(1, writes)
+        }
+
+    @Test
+    fun `기록 목록에서 다시 열면 종료 처리를 하지 않는다`() =
+        runTest(dispatcher) {
+            runs.value = record(report = null)
+            val vm = viewModel(handle(ReportEntry.RECORDS))
+
+            assertEquals(0, writes)
+            assertTrue(judgementRequests.isEmpty())
+            assertEquals(FinalizeStatus.DONE, vm.ready().finalize)
+        }
+
+    @Test
+    fun `워치만 기록의 수신이 끝나지 않았으면 판정 중과 계산 중을 보인다`() =
+        runTest(dispatcher) {
+            receiptComplete = false
+            runs.value = record(mode = RunMode.WATCH, axis = Axis.RECORD, report = null)
+            val vm = viewModel(handle(ReportEntry.NOTIFICATION))
+
+            assertEquals(0, writes)
+            assertEquals(FinalizeStatus.AWAITING_WATCH_DATA, vm.ready().finalize)
+            assertEquals(Verdict.PENDING, vm.ready().header.verdict)
+            assertEquals(RecordLine.Calculating, vm.ready().header.record)
+        }
+
+    @Test
+    fun `종료 처리가 실패하면 실패 상태로 두고 판정 중과 계산 중을 보인다`() =
+        runTest(dispatcher) {
+            writeFailure = DomainError.Unavailable()
+            runs.value = record(axis = Axis.RECORD, report = null)
+            val vm = viewModel()
+
+            assertEquals(FinalizeStatus.FAILED, vm.ready().finalize)
+            assertEquals(Verdict.PENDING, vm.ready().header.verdict)
+            assertEquals(RecordLine.Calculating, vm.ready().header.record)
+        }
+
+    @Test
+    fun `축하하지 않은 이정표가 있으면 종료 직후 보이고 화면에 보인 뒤 한 번만 축하 처리한다`() =
+        runTest(dispatcher) {
+            milestones.rows.value =
+                listOf(
+                    milestone("han-river-bridge", 1_000.0),
+                    milestone("namsan", 10_000.0),
+                )
+            val vm = viewModel()
+            assertEquals("namsan", vm.ready().celebration?.targetKey)
+            assertTrue(milestones.marked.isEmpty())
+
+            vm.onCelebrationShown()
+            vm.onCelebrationShown()
+            advanceUntilIdle()
+
+            assertEquals(listOf("han-river-bridge", "namsan"), milestones.marked)
+            // 이번 화면에서는 보인 축하를 그대로 둔다.
+            assertEquals("namsan", vm.ready().celebration?.targetKey)
+        }
+
+    @Test
+    fun `기록 목록에서 다시 연 결과와 이미 축하한 대상은 축하하지 않는다`() =
+        runTest(dispatcher) {
+            milestones.rows.value = listOf(milestone("namsan", 10_000.0))
+            val reopened = viewModel(handle(ReportEntry.RECORDS))
+            assertNull(reopened.ready().celebration)
+            reopened.onCelebrationShown()
+            assertTrue(milestones.marked.isEmpty())
+
+            milestones.rows.value = listOf(milestone("namsan", 10_000.0, celebratedAt = Instant.EPOCH))
+            store.clear()
+            assertNull(viewModel().ready().celebration)
+        }
+
+    private fun milestone(
+        key: String,
+        meters: Double,
+        celebratedAt: Instant? = null,
+    ) = MilestoneForRun(targetKey = key, targetName = key, distanceMeters = meters, celebratedAt = celebratedAt)
+
+    private class FakeMilestones : DistanceMilestoneRepository {
+        val rows = MutableStateFlow<List<MilestoneForRun>>(emptyList())
+        val marked = mutableListOf<String>()
+
+        override fun observeForRun(runId: RunId): Flow<List<MilestoneForRun>> = rows
+
+        override suspend fun markCelebrated(
+            runId: RunId,
+            targetKey: String,
+        ): DomainResult<Unit> {
+            marked += targetKey
+            return DomainResult.Success(Unit)
+        }
+    }
 
     private class FakeHolds : UploadHoldRepository {
         val held = MutableStateFlow(false)

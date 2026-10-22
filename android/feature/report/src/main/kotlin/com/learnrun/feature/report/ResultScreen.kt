@@ -65,6 +65,7 @@ object ResultTestTags {
     const val SHORT_DISCARD = "report_short_discard"
     const val CLOSE = "report_close"
     const val DETAILS = "report_details"
+    const val CELEBRATION = "report_celebration"
 
     fun block(block: ResultBlock): String = "report_block_${block.name}"
 }
@@ -73,15 +74,14 @@ object ResultTestTags {
  * 다른 스펙·다른 스토리가 채우는 화면 자리. 비어 있으면 그 블록은 빠지고 나머지 순서는 그대로다(FR-013).
  * - [intervalSection]: 007 `IntervalResultSection`. 앱이 넘기고, 없으면 009 기본 렌더러.
  * - [perceivedExertion]: US2 토끼 표정 5단계(T052).
- * - [celebration]: 011 비교 대상 축하(T046 `CelebrationBanner`).
  * - [recordCard]: US5 오늘의 한 장.
  * - [onOpenDetails]: US4 지표 그래프("자세히 보기", FR-012).
  * - [routeMap]: 경로 블록. 기본은 [RouteMap](카카오맵 또는 RouteCanvas).
+ * 비교 대상 축하(T046)는 자리가 아니라 상태([ResultUiState.Ready.celebration])로 받아 [CelebrationBanner]로 그린다.
  */
 class ResultScreenSlots(
     val intervalSection: @Composable (IntervalSectionModel) -> Unit = { IntervalSlotSection(it) },
     val perceivedExertion: (@Composable () -> Unit)? = null,
-    val celebration: (@Composable () -> Unit)? = null,
     val recordCard: (@Composable () -> Unit)? = null,
     val onOpenDetails: (() -> Unit)? = null,
     val routeMap: @Composable (route: RouteMapData, modifier: Modifier) -> Unit = { route, modifier -> RouteMap(route, modifier) },
@@ -114,6 +114,7 @@ fun ResultRoute(
         onDiscard = viewModel::discard,
         onClose = onClose,
         onOpenAssessment = onOpenAssessment,
+        onCelebrationShown = viewModel::onCelebrationShown,
         modifier = modifier,
         slots = slots,
     )
@@ -127,6 +128,7 @@ fun ResultScreen(
     onClose: () -> Unit,
     onOpenAssessment: (runId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onCelebrationShown: () -> Unit = {},
     slots: ResultScreenSlots = ResultScreenSlots(),
 ) {
     val screenModifier =
@@ -161,7 +163,7 @@ fun ResultScreen(
         }
 
         is ResultUiState.Ready -> {
-            ReadyContent(state, onKeep, onDiscard, onClose, slots, screenModifier)
+            ReadyContent(state, onKeep, onDiscard, onClose, onCelebrationShown, slots, screenModifier)
         }
     }
 }
@@ -172,6 +174,7 @@ private fun ReadyContent(
     onKeep: () -> Unit,
     onDiscard: () -> Unit,
     onClose: () -> Unit,
+    onCelebrationShown: () -> Unit,
     slots: ResultScreenSlots,
     modifier: Modifier,
 ) {
@@ -212,10 +215,11 @@ private fun ReadyContent(
             Block(ResultBlock.AI_FEEDBACK) { AiFeedbackSlotSection(state.aiFeedback) }
         }
         slots.perceivedExertion?.let { content -> Block(ResultBlock.PERCEIVED_EXERTION) { content() } }
-        if (slots.celebration != null || slots.recordCard != null || slots.onOpenDetails != null) {
+        val celebration = state.celebration
+        if (celebration != null || slots.recordCard != null || slots.onOpenDetails != null) {
             Block(ResultBlock.FOOTER) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    slots.celebration?.invoke()
+                    celebration?.let { CelebrationBanner(it, onCelebrationShown) }
                     slots.recordCard?.invoke()
                     slots.onOpenDetails?.let { open ->
                         LearnRunTextButton(

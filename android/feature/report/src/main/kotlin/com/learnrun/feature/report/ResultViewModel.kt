@@ -22,6 +22,10 @@ import com.learnrun.core.domain.report.slot.XpSource
 import com.learnrun.feature.report.di.ReportBackgroundScope
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportRoutes
+import com.learnrun.feature.report.usecase.Celebration
+import com.learnrun.feature.report.usecase.FinalizeOutcome
+import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
+import com.learnrun.feature.report.usecase.MilestoneCelebration
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -47,6 +51,9 @@ sealed interface ResultEvent {
  * 결과 화면 ViewModel(T044). Room의 run·기기 보조값·hold 행과 다른 스펙 자리를 관찰해 [ResultUiState]를 만든다.
  * hold 여부는 캐시하지 않고 매번 Room 값을 쓴다. 그래서 hold가 풀린 뒤 복원된 화면에는 "저장할까요?"가 없다.
  * 짧은 기록 질문에 답하지 않고 화면을 떠나면([onCleared]) hold를 푼다(FR-006). 화면 닫기 동작은 화면이 받은 콜백이 한다.
+ *
+ * 종료 직후(`FINISH`)·결과 알림(`NOTIFICATION`) 진입이면 화면을 열 때 [FinalizeRunResultUseCase]를 한 번 부르고, 같은 때 비교 대상 축하(T046)를 찾는다.
+ * 기록 목록 재열람(`RECORDS`)은 둘 다 하지 않는다. 종료 처리가 끝나면 Room의 report가 바뀌어 화면이 다시 그려진다.
  */
 @HiltViewModel
 class ResultViewModel
@@ -61,11 +68,8 @@ class ResultViewModel
         xpSource: XpSource,
         private val rules: ReportRuleSet,
         @param:ReportBackgroundScope private val backgroundScope: CoroutineScope,
-        // 연결 지점(T041·T046 합친 뒤):
-        // - finalize: FinalizeRunResultUseCase. entry == FINISH일 때 init에서 한 번 부르고 FinalizeOutcome.Failed면 재시도 안내를 둔다.
-        //   재열람(RECORDS·NOTIFICATION)에서는 부르지 않는다.
-        // - celebration: MilestoneCelebration.find(runId, entry)로 보일 대상을 찾아 상태에 넣고, 화면이 보인 뒤 markShown을 부른다.
-        //   화면은 그 대상을 ResultScreenSlots.celebration(CelebrationBanner)으로 그린다.
+        finalize: FinalizeRunResultUseCase,
+        private val celebration: MilestoneCelebration,
     ) : ViewModel() {
         private val runId: RunId? =
             savedStateHandle.get<String>(ReportRoutes.RUN_ID)?.let { Id.parse(it, ReportRoutes.RUN_ID).getOrNull() }
@@ -77,6 +81,15 @@ class ResultViewModel
         // 마지막으로 그린 상태가 hold 질문에 답하지 않은 상태였는지. 화면을 떠날 때 hold를 풀지 정한다.
         @Volatile
         private var unansweredHold = false
+
+        private val finalizeStatus =
+            MutableStateFlow(if (runId == null || entry == ReportEntry.RECORDS) FinalizeStatus.DONE else FinalizeStatus.RUNNING)
+
+        // 이번 화면에서 보일 축하. 축하 처리한 뒤에도 이 화면에서는 그대로 보인다.
+        private val pendingCelebration = MutableStateFlow<Celebration?>(null)
+
+        @Volatile
+        private var celebrationMarked = false
 
         private val eventChannel = Channel<ResultEvent>(Channel.BUFFERED)
         val events: Flow<ResultEvent> = eventChannel.receiveAsFlow()
@@ -92,27 +105,56 @@ class ResultViewModel
                     aiFeedbackSource.observe(runId),
                     xpSource.observe(runId),
                     answer,
+                    finalizeStatus,
+                    pendingCelebration,
                 ) { values ->
                     val record = values[0] as RunRecord?
                     val held = values[2] as Boolean
                     val state =
-                        ResultUiStateFactory.create(
-                            record = record,
-                            detail = values[1] as ReportDetail?,
-                            held = held,
-                            entry = entry,
-                            answer = (values[5] as String?)?.let(ShortRunAnswer::valueOf),
-                            fatigue = record?.let(fatigueSource::section),
-                            aiFeedback = values[3] as AiFeedbackSlot,
-                            xp = values[4] as XpBadge?,
-                            rules = rules,
-                        )
+                        ResultUiStateFactory
+                            .create(
+                                record = record,
+                                detail = values[1] as ReportDetail?,
+                                held = held,
+                                entry = entry,
+                                answer = (values[5] as String?)?.let(ShortRunAnswer::valueOf),
+                                fatigue = record?.let(fatigueSource::section),
+                                aiFeedback = values[3] as AiFeedbackSlot,
+                                xp = values[4] as XpBadge?,
+                                rules = rules,
+                                finalize = values[6] as FinalizeStatus,
+                            ).withCelebration(values[7] as Celebration?)
                     held to state
                 }.onEach { (held, state) ->
                     unansweredHold = held && (state as? ResultUiState.Ready)?.header?.shortRun == ShortRunNotice.ASK
                 }.map { (_, state) -> state }
                     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ResultUiState.Loading)
             }
+
+        init {
+            if (runId != null && entry != ReportEntry.RECORDS) {
+                viewModelScope.launch {
+                    finalizeStatus.value =
+                        when (finalize(runId, entry)) {
+                            is FinalizeOutcome.Finalized, FinalizeOutcome.AlreadyFinalized, FinalizeOutcome.Reopened -> FinalizeStatus.DONE
+                            FinalizeOutcome.AwaitingWatchData -> FinalizeStatus.AWAITING_WATCH_DATA
+                            is FinalizeOutcome.Failed -> FinalizeStatus.FAILED
+                        }
+                }
+                // 축하는 종료 처리를 기다리지 않는다. 이정표는 011이 기록 완료 이벤트로 따로 만든다.
+                viewModelScope.launch { pendingCelebration.value = celebration.find(runId, entry) }
+            }
+        }
+
+        /** 축하가 화면에 보였다. 보이지 않은 대상까지 모두 축하 처리해 다시 뜨지 않게 한다. 이 화면에서 한 번만 한다. */
+        fun onCelebrationShown() {
+            val id = runId ?: return
+            val shown = pendingCelebration.value ?: return
+            if (celebrationMarked) return
+            celebrationMarked = true
+            // 화면을 바로 닫아도 끝나게 앱 범위에서 부른다. 실패하면 다음 종료 직후 화면에서 다시 축하한다.
+            backgroundScope.launch { celebration.markShown(id, shown) }
+        }
 
         /** "보관": hold를 풀어 판정 없이 보관하고 보낸다. "워치만" 기록은 hold가 없어 답만 남긴다. */
         fun keep() {
@@ -154,6 +196,9 @@ class ResultViewModel
             }
             super.onCleared()
         }
+
+        private fun ResultUiState.withCelebration(celebration: Celebration?): ResultUiState =
+            if (this is ResultUiState.Ready && celebration != null) copy(celebration = celebration.shown) else this
 
         private companion object {
             const val KEY_ANSWER = "report_short_run_answer"

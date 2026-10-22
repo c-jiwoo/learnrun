@@ -79,7 +79,9 @@ import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
 import com.learnrun.feature.report.navigation.ReportEntry
+import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
+import com.learnrun.feature.report.navigation.closeReport
 import com.learnrun.feature.report.navigation.reportGraph
 import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.feature.stage.home.StageHomeViewModel
@@ -217,6 +219,14 @@ fun LearnRunNavHost(
         }
     val tabs = visibleTopLevelDestinations(featureFlags)
     // 시작 화면은 처음 한 번만 정한다. 바꾸면 NavHost가 그래프를 새로 만들어 가입 도중 화면이 홈으로 튄다.
+    // 009 결과 화면을 닫을 때 갈 곳. runId가 Id 형식이 아니면 003 화면을 열 수 없어 스테이지 화면으로 간다.
+    val reportExitRoutes =
+        remember {
+            ReportExitRoutes(
+                stage = LearnRunRoutes.STAGE,
+                assessmentResult = { id -> Id.parse(id).getOrNull()?.let(AssessmentRoutes::result) ?: LearnRunRoutes.STAGE },
+            )
+        }
     val startDestination = remember { if (signedIn) LearnRunRoutes.STAGE else LearnRunRoutes.SIGNUP }
     val currentRoute =
         navController
@@ -394,7 +404,7 @@ fun LearnRunNavHost(
                 }
             }
             // 009 결과 화면. resultScreen이 없으면(화면 뼈대 테스트) 009 자리 표시 화면이다.
-            // 닫기는 우선 이전 화면으로 돌아간다. 들어온 경로별 닫기(FR-037)는 T047 ReportNavigation이 대신한다.
+            // 닫기는 들어온 경로와 측정 기록 여부로 정한다(FR-037, T047 closeReport). 측정 기록은 003 결과 route로 넘긴다.
             reportGraph(
                 resultScreen =
                     resultScreen?.let { screen ->
@@ -402,14 +412,8 @@ fun LearnRunNavHost(
                             screen(
                                 runId,
                                 entry,
-                                { navController.popBackStack() },
-                                { id ->
-                                    Id.parse(id).getOrNull()?.let { assessmentRunId ->
-                                        navController.navigate(AssessmentRoutes.result(assessmentRunId)) {
-                                            popUpTo(ReportRoutes.RESULT) { inclusive = true }
-                                        }
-                                    }
-                                },
+                                { navController.closeReport(runId, entry, isAssessment = false, routes = reportExitRoutes) },
+                                { id -> navController.closeReport(id, entry, isAssessment = true, routes = reportExitRoutes) },
                             )
                         }
                     },
