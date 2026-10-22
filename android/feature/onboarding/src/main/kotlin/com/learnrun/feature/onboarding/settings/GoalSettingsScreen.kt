@@ -1,34 +1,45 @@
 package com.learnrun.feature.onboarding.settings
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunSettingsCard
+import com.learnrun.core.designsystem.component.LearnRunSettingsRow
+import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.component.diorama.SettingsObject
+import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
-import com.learnrun.feature.onboarding.OnboardingDimens
 import com.learnrun.feature.onboarding.R
 import com.learnrun.feature.onboarding.frequency.FrequencyStepper
 import com.learnrun.feature.onboarding.frequency.StepperTags
@@ -37,6 +48,7 @@ import com.learnrun.feature.onboarding.goal.GoalEditor
 import com.learnrun.feature.onboarding.goal.kmText
 import com.learnrun.feature.onboarding.goal.label
 import java.time.LocalDate
+import com.learnrun.core.designsystem.R as DesignR
 
 object GoalSettingsTestTags {
     const val AXIS = "settings_goal_axis"
@@ -89,51 +101,57 @@ fun GoalSettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val profile = state.snapshot?.profile ?: return
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(OnboardingDimens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(OnboardingDimens.sectionGap),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.screenHorizontal)
+                .padding(top = spacing.xl, bottom = spacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(spacing.section),
     ) {
         Text(
             text = stringResource(R.string.settings_goal_title),
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            style = LearnRunTheme.typography.headline,
+            color = colors.textPrimary,
+            modifier = Modifier.padding(horizontal = spacing.xs).semantics { heading() },
         )
-        Item(
-            label = stringResource(R.string.settings_goal_axis),
-            value = profile.axis?.let { stringResource(it.label()) } ?: stringResource(R.string.settings_goal_none),
-            tag = GoalSettingsTestTags.AXIS,
-        )
-        Item(label = stringResource(R.string.settings_goal_value), value = goalText(profile), tag = GoalSettingsTestTags.VALUE)
-        Item(
-            label = stringResource(R.string.settings_goal_weekly_frequency),
-            value =
-                profile.weeklyFrequency?.let { stringResource(R.string.settings_goal_weekly_frequency_value, it) }
-                    ?: stringResource(R.string.settings_goal_none),
-            tag = GoalSettingsTestTags.WEEKLY_FREQUENCY,
-        )
-        Text(
-            text =
-                stringResource(
-                    if (state.hasStage) R.string.settings_goal_notice_reserve else R.string.settings_goal_notice_immediate,
-                ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(GoalSettingsTestTags.NOTICE),
-        )
+        SettingsObject(kind = stopwatchOf(profile), modifier = Modifier.align(Alignment.CenterHorizontally))
+        Notice(if (state.hasStage) R.string.settings_goal_notice_reserve else R.string.settings_goal_notice_immediate)
+        LearnRunSettingsCard {
+            CurrentValue(
+                label = stringResource(R.string.settings_goal_axis),
+                value = profile.axis?.let { stringResource(it.label()) } ?: stringResource(R.string.settings_goal_none),
+                tag = GoalSettingsTestTags.AXIS,
+                divider = false,
+            )
+            CurrentValue(label = stringResource(R.string.settings_goal_value), value = goalText(profile), tag = GoalSettingsTestTags.VALUE)
+            CurrentValue(
+                label = stringResource(R.string.settings_goal_weekly_frequency),
+                value =
+                    profile.weeklyFrequency?.let { stringResource(R.string.settings_goal_weekly_frequency_value, it) }
+                        ?: stringResource(R.string.settings_goal_none),
+                tag = GoalSettingsTestTags.WEEKLY_FREQUENCY,
+            )
+        }
         if (state.pending.isNotEmpty()) {
             PendingChanges(state.pending, enabled = !state.saving, onCancel = onCancel)
         }
-        HorizontalDivider()
-        Text(text = stringResource(R.string.settings_goal_edit), style = MaterialTheme.typography.titleMedium)
-        GoalEditor(state.goal, goalActions, state.recordSuggestionMs, onUseSuggestion)
-        Text(text = stringResource(R.string.settings_goal_weekly_frequency), style = MaterialTheme.typography.titleSmall)
-        FrequencyStepper(
-            count = state.weeklyFrequency,
-            canDecrease = state.canDecrease,
-            canIncrease = state.canIncrease,
-            onDecrease = onDecrease,
-            onIncrease = onIncrease,
-            tags = GoalSettingsTestTags.stepper,
-        )
+        SectionCard(title = stringResource(R.string.settings_goal_edit)) {
+            GoalEditor(state.goal, goalActions, state.recordSuggestionMs, onUseSuggestion)
+        }
+        SectionCard(title = stringResource(R.string.settings_goal_weekly_frequency)) {
+            FrequencyStepper(
+                count = state.weeklyFrequency,
+                canDecrease = state.canDecrease,
+                canIncrease = state.canIncrease,
+                onDecrease = onDecrease,
+                onIncrease = onIncrease,
+                tags = GoalSettingsTestTags.stepper,
+            )
+        }
         state.saved?.let { saved ->
             Text(
                 text =
@@ -142,25 +160,70 @@ fun GoalSettingsScreen(
                         GoalSettingsSaved.Unchanged -> stringResource(R.string.settings_goal_unchanged)
                         is GoalSettingsSaved.Reserved -> stringResource(R.string.settings_goal_saved_reserved, dateText(saved.effectiveOn))
                     },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.testTag(GoalSettingsTestTags.SAVED),
+                style = LearnRunTheme.typography.label,
+                color = colors.successText,
+                modifier = Modifier.padding(horizontal = spacing.xs).testTag(GoalSettingsTestTags.SAVED),
             )
         }
         if (state.saveFailed) {
             Text(
                 text = stringResource(R.string.onboarding_save_failed),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag(GoalSettingsTestTags.ERROR),
+                style = LearnRunTheme.typography.label,
+                color = colors.cautionText,
+                modifier = Modifier.padding(horizontal = spacing.xs).testTag(GoalSettingsTestTags.ERROR),
             )
         }
-        LearnRunPrimaryButton(
+        LearnRunKeycapButton(
             text = stringResource(R.string.settings_goal_save),
             onClick = goalActions.submit,
             enabled = !state.saving,
-            modifier = Modifier.testTag(GoalSettingsTestTags.SAVE),
+            modifier = Modifier.padding(top = spacing.sm).testTag(GoalSettingsTestTags.SAVE),
         )
+    }
+}
+
+/** 원본 `.note.info`. 언제 적용되는지 알리는 옅은 파랑 안내. */
+@Composable
+private fun Notice(
+    @StringRes text: Int,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(LearnRunTheme.shapes.inset)
+                .background(colors.surfaceTint)
+                .padding(horizontal = spacing.section, vertical = spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(DesignR.drawable.ic_lucide_clock),
+            contentDescription = null,
+            tint = colors.primaryText,
+            modifier = Modifier.size(LearnRunTheme.sizes.icon),
+        )
+        Text(
+            text = stringResource(text),
+            style = LearnRunTheme.typography.bodySmall,
+            color = colors.primaryText,
+            modifier = Modifier.testTag(GoalSettingsTestTags.NOTICE),
+        )
+    }
+}
+
+@Composable
+private fun SectionCard(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    LearnRunCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+            Text(text = title, style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+            content()
+        }
     }
 }
 
@@ -170,44 +233,98 @@ private fun PendingChanges(
     enabled: Boolean,
     onCancel: (Id) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(OnboardingDimens.itemGap)) {
-        Text(text = stringResource(R.string.settings_goal_pending_title), style = MaterialTheme.typography.titleSmall)
-        pending.forEach { reservation ->
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.settings_goal_pending_title),
+            style = LearnRunTheme.typography.title,
+            color = colors.textPrimary,
+        )
+        pending.forEachIndexed { index, reservation ->
+            if (index > 0) HorizontalDivider(color = colors.line)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = spacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(
                     modifier =
                         Modifier
-                            .weight(
-                                1f,
-                            ).semantics(mergeDescendants = true) {}
+                            .weight(1f)
+                            .semantics(mergeDescendants = true) {}
                             .testTag(GoalSettingsTestTags.pending(reservation.id)),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
                 ) {
-                    Text(text = changeText(reservation.newValue), style = MaterialTheme.typography.bodyLarge)
+                    Text(text = changeText(reservation.newValue), style = LearnRunTheme.typography.body, color = colors.textPrimary)
                     Text(
                         text = stringResource(R.string.settings_goal_pending_effective, dateText(reservation.effectiveOn)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = LearnRunTheme.typography.caption,
+                        color = colors.textSecondary,
                     )
                 }
-                TextButton(
+                LearnRunTextLink(
+                    text = stringResource(R.string.settings_goal_cancel),
                     onClick = { onCancel(reservation.id) },
                     enabled = enabled,
+                    color = colors.cautionText,
                     modifier = Modifier.testTag(GoalSettingsTestTags.cancel(reservation.id)),
-                ) { Text(stringResource(R.string.settings_goal_cancel)) }
+                )
             }
         }
     }
 }
 
+// 지금 값 한 줄. 테스트가 줄 전체 글자를 읽도록 이름과 값을 한 노드로 합친다.
 @Composable
-private fun Item(
+private fun CurrentValue(
     label: String,
     value: String,
     tag: String,
+    divider: Boolean = true,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(OnboardingDimens.itemGap)) {
-        Text(text = label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text = value, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag(tag))
+    LearnRunSettingsRow(
+        title = label,
+        value = value,
+        valueColor = LearnRunTheme.colors.textPrimary,
+        divider = divider,
+        modifier = Modifier.semantics(mergeDescendants = true) {}.testTag(tag),
+    )
+}
+
+/** 머리 소품 스톱워치. 시간 목표는 분을, 거리·기록 목표는 거리를 띄운다. */
+@Composable
+private fun stopwatchOf(profile: UserProfile): SettingsObjectKind.Stopwatch {
+    val minutes = stringResource(R.string.settings_goal_unit_minutes)
+    val km = stringResource(R.string.settings_goal_unit_km)
+    return when (profile.axis) {
+        Axis.DURATION -> {
+            SettingsObjectKind.Stopwatch(
+                profile.goal
+                    ?.durationMs
+                    ?.let { (it / 60_000).toString() }
+                    .orEmpty(),
+                minutes,
+            )
+        }
+
+        Axis.DISTANCE -> {
+            SettingsObjectKind.Stopwatch(
+                profile.goal
+                    ?.distanceMeters
+                    ?.let(::kmText)
+                    .orEmpty(),
+                km,
+            )
+        }
+
+        Axis.RECORD -> {
+            SettingsObjectKind.Stopwatch(profile.targetDistanceMeters?.let(::kmText).orEmpty(), km)
+        }
+
+        Axis.WEIGHT, null -> {
+            SettingsObjectKind.Stopwatch("", "")
+        }
     }
 }
 

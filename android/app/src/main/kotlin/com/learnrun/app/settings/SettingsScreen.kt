@@ -1,23 +1,28 @@
 package com.learnrun.app.settings
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
+import com.learnrun.core.designsystem.component.LearnRunSettingsCard
+import com.learnrun.core.designsystem.component.LearnRunSettingsGroupHeader
+import com.learnrun.core.designsystem.component.LearnRunSettingsRow
+import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.designsystem.R as DesignR
 
 // FR-027 그룹 순서. 화면에는 선언 순서대로 보여 준다.
 enum class SettingsGroup(
@@ -74,34 +79,67 @@ fun SettingsScreen(
     onItemClick: (SettingsItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val spacing = LearnRunTheme.spacing
     val items = visibleSettingsItems(featureFlags).groupBy { it.group }
     // 항목 수가 적어 LazyColumn 대신 모두 그린다.
-    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.screenHorizontal)
+                .padding(top = spacing.xl, bottom = spacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(spacing.xl),
+    ) {
         Text(
             text = stringResource(R.string.settings_title),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
+            style = LearnRunTheme.typography.display,
+            color = LearnRunTheme.colors.textPrimary,
+            modifier = Modifier.padding(horizontal = spacing.sm).semantics { heading() },
         )
-        visibleSettingsGroups(featureFlags).forEachIndexed { index, group ->
-            if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            Text(
-                text = stringResource(group.title),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier =
-                    Modifier
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .testTag(SettingsTestTags.GROUP_HEADER),
-            )
-            items[group].orEmpty().forEach { item ->
-                ListItem(
-                    headlineContent = { Text(text = stringResource(item.title)) },
-                    modifier =
-                        Modifier
-                            .testTag(SettingsTestTags.item(item))
-                            .clickable { onItemClick(item) },
+        visibleSettingsGroups(featureFlags).forEach { group ->
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                LearnRunSettingsGroupHeader(
+                    title = stringResource(group.title),
+                    icon = group.icon(),
+                    tone = group.tone(),
+                    textModifier = Modifier.testTag(SettingsTestTags.GROUP_HEADER),
                 )
+                LearnRunSettingsCard {
+                    items[group].orEmpty().forEachIndexed { index, item ->
+                        LearnRunSettingsRow(
+                            title = stringResource(item.title),
+                            divider = index > 0,
+                            onClick = { onItemClick(item) },
+                            modifier = Modifier.testTag(SettingsTestTags.item(item)),
+                        )
+                    }
+                }
             }
         }
     }
 }
+
+// 그룹 머리 색 키. 원본 AllDStMain.dc.html의 그룹별 아이콘과 색을 따른다.
+@DrawableRes
+private fun SettingsGroup.icon(): Int =
+    when (this) {
+        SettingsGroup.ACCOUNT -> DesignR.drawable.ic_lucide_user
+        SettingsGroup.GOAL_RUNNING -> DesignR.drawable.ic_lucide_target
+        SettingsGroup.NOTIFICATION -> DesignR.drawable.ic_lucide_bell
+        SettingsGroup.CONNECTION -> DesignR.drawable.ic_lucide_watch
+        SettingsGroup.PERMISSION_RELIABILITY -> DesignR.drawable.ic_lucide_smartphone
+        SettingsGroup.PRIVACY_CONSENT -> DesignR.drawable.ic_lucide_shield_check
+        SettingsGroup.FRIENDS -> DesignR.drawable.ic_lucide_users
+    }
+
+private fun SettingsGroup.tone(): SettingsKeyTone =
+    when (this) {
+        SettingsGroup.ACCOUNT -> SettingsKeyTone.SLATE
+        SettingsGroup.GOAL_RUNNING -> SettingsKeyTone.PRIMARY
+        SettingsGroup.NOTIFICATION -> SettingsKeyTone.ORANGE
+        SettingsGroup.CONNECTION -> SettingsKeyTone.CYAN
+        SettingsGroup.PERMISSION_RELIABILITY -> SettingsKeyTone.GREEN
+        SettingsGroup.PRIVACY_CONSENT -> SettingsKeyTone.PURPLE
+        SettingsGroup.FRIENDS -> SettingsKeyTone.CYAN
+    }

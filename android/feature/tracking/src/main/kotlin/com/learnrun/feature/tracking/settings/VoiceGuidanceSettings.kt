@@ -3,20 +3,18 @@ package com.learnrun.feature.tracking.settings
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -24,9 +22,12 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.component.LearnRunSettingsCard
+import com.learnrun.core.designsystem.component.LearnRunSettingsRow
+import com.learnrun.core.designsystem.component.LearnRunSwitch
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.feature.tracking.R
 import com.learnrun.feature.tracking.di.TrackingScope
-import com.learnrun.feature.tracking.ui.TrackingTokens
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -90,32 +91,37 @@ fun VoiceGuidanceSettingsRoute(
 ) {
     val enabled by settings.enabled.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val spacing = LearnRunTheme.spacing
+    val title = stringResource(R.string.voice_guidance_title)
     Column(
-        modifier = modifier.fillMaxWidth().padding(TrackingTokens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(TrackingTokens.itemGap),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.screenHorizontal)
+                .padding(top = spacing.xl, bottom = spacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(spacing.section),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = TrackingTokens.minTouch),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(R.string.voice_guidance_title),
-                color = TrackingTokens.textPrimary,
-                fontSize = TrackingTokens.metricSize,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = enabled,
-                onCheckedChange = { value -> scope.launch { settings.setEnabled(value) } },
-                modifier = Modifier.testTag(VoiceGuidanceSettingsTags.SWITCH),
+        Text(
+            text = title,
+            style = LearnRunTheme.typography.headline,
+            color = LearnRunTheme.colors.textPrimary,
+            modifier = Modifier.padding(horizontal = spacing.xs).semantics { heading() },
+        )
+        LearnRunSettingsCard {
+            LearnRunSettingsRow(
+                title = title,
+                description = stringResource(R.string.voice_guidance_description),
+                trailing = {
+                    LearnRunSwitch(
+                        checked = enabled,
+                        onCheckedChange = { value -> scope.launch { settings.setEnabled(value) } },
+                        modifier =
+                            Modifier
+                                .semantics { contentDescription = title }
+                                .testTag(VoiceGuidanceSettingsTags.SWITCH),
+                    )
+                },
             )
         }
-        Text(
-            text = stringResource(R.string.voice_guidance_description),
-            color = TrackingTokens.textSecondary,
-            fontSize = TrackingTokens.captionSize,
-        )
     }
 }
