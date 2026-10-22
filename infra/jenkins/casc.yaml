@@ -1,4 +1,4 @@
-# Jenkins 설정(JCasC). 비밀값은 /srv/jenkins/jenkins.env에서 환경 변수로 받는다.
+# Jenkins 설정(JCasC). 비밀값은 서버의 infra/jenkins/jenkins.env에서 환경 변수로 받는다.
 jenkins:
   systemMessage: "LearnRun CI (infra/jenkins/casc.yaml로 관리)"
   numExecutors: 2
@@ -12,6 +12,12 @@ jenkins:
   authorizationStrategy:
     loggedInUsersCanDoAnything:
       allowAnonymousRead: false
+
+appearance:
+  themeManager:
+    # OS 설정을 따라 밝은·어두운 테마를 고른다. 사용자별로 바꿀 수 있다.
+    disableUserThemes: false
+    theme: "darkSystem"
 
 unclassified:
   location:
