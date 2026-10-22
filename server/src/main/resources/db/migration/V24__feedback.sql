@@ -118,6 +118,22 @@ CREATE TABLE feedback_review_links (
     PRIMARY KEY (review_item_id, request_id)
 );
 
+-- 표본 항목은 계정 식별자가 없어 users·runs cascade로 지워지지 않는다. 요청 행이 지워질 때(계정 삭제 cascade 포함) 그 요청에 묶인
+-- 항목을 먼저 지운다. 보관 기간·동의 철회 정리는 요청 행을 지우지 않고 링크와 입력 요약만 지우므로 판정 기록(SC-004)은 남는다.
+CREATE FUNCTION feedback_delete_review_items_of_request() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    DELETE FROM feedback_review_items
+    WHERE id IN (SELECT review_item_id FROM feedback_review_links WHERE request_id = OLD.id);
+    RETURN OLD;
+END;
+$$;
+
+CREATE TRIGGER feedback_requests_delete_review_items
+    BEFORE DELETE ON feedback_requests
+    FOR EACH ROW EXECUTE FUNCTION feedback_delete_review_items_of_request();
+
 -- 생성 일시 중지 설정. 단일 행이다(FR-017).
 CREATE TABLE feedback_settings (
     singleton          boolean     PRIMARY KEY DEFAULT true CHECK (singleton),

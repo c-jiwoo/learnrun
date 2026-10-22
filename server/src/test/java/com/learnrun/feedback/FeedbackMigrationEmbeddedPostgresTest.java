@@ -131,6 +131,50 @@ class FeedbackMigrationEmbeddedPostgresTest {
     assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM feedback_reactions", Integer.class));
     assertEquals(
         0, jdbc.queryForObject("SELECT count(*) FROM feedback_review_links", Integer.class));
+    // 계정 식별자가 없는 표본 항목도 요청과 함께 지워진다(입력 요약 사본이 남지 않는다).
+    assertEquals(
+        0, jdbc.queryForObject("SELECT count(*) FROM feedback_review_items", Integer.class));
+    assertEquals(
+        1, jdbc.queryForObject("SELECT count(*) FROM feedback_review_samples", Integer.class));
+  }
+
+  @Test
+  void 링크만_지우는_보관_정리에서는_표본_항목과_판정이_남는다() {
+    JdbcTemplate jdbc = new JdbcTemplate(EmbeddedPostgresSupport.migratedDatabase());
+    UUID owner = insertUser(jdbc);
+    UUID request = insertRequest(jdbc, insertRun(jdbc, owner), owner, "GENERATED", "now()");
+    UUID sample = UUID.randomUUID();
+    UUID item = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO feedback_review_samples (id, drawn_at, reviewer_subject_hash, period_from, period_to, size)
+        VALUES (?, now(), 'hash', now() - interval '7 days', now(), 1)
+        """,
+        sample);
+    jdbc.update(
+        """
+        INSERT INTO feedback_review_items (id, sample_id, sentences, input_summary, prompt_version,
+            validator_version, verdict, reason, judged_at)
+        VALUES (?, ?, '["오늘 잘 달렸어요."]', '{}', 'feedback-v1', 'validator-v1', 'UNSUITABLE', 'TONE', now())
+        """,
+        item,
+        sample);
+    jdbc.update(
+        "INSERT INTO feedback_review_links (review_item_id, request_id) VALUES (?, ?)",
+        item,
+        request);
+
+    jdbc.update("DELETE FROM feedback_review_links WHERE request_id = ?", request);
+    jdbc.update("UPDATE feedback_review_items SET input_summary = NULL WHERE id = ?", item);
+
+    assertEquals(
+        "UNSUITABLE",
+        jdbc.queryForObject(
+            "SELECT verdict FROM feedback_review_items WHERE id = ?", String.class, item));
+    // 표본 묶음을 지우면 항목도 함께 지워지고 오류가 없다.
+    jdbc.update("DELETE FROM feedback_review_samples WHERE id = ?", sample);
+    assertEquals(
+        0, jdbc.queryForObject("SELECT count(*) FROM feedback_review_items", Integer.class));
   }
 
   private static void assertFeedbackTables(JdbcTemplate jdbc) {
