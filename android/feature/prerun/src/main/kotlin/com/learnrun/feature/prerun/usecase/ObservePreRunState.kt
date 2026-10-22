@@ -5,7 +5,15 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.interval.HeartRateBasis
+import com.learnrun.core.domain.interval.IntervalPlan
+import com.learnrun.core.domain.interval.IntervalPlanInput
+import com.learnrun.core.domain.interval.IntervalPlanner
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.run.IntervalSource
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.prerun.model.PreRunCheckIn
@@ -13,6 +21,7 @@ import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -30,9 +39,10 @@ import kotlinx.coroutines.flow.flowOf
  */
 class ObservePreRunState(
     private val plans: TodayRunPlanReader,
-    private val resolve: ResolveRunSelection = ResolveRunSelection(),
+    private val resolve: (TodayRunPlan, RunSelection) -> DomainResult<ResolvedRunTarget> = ResolveRunSelection()::invoke,
     private val profiles: Flow<UserProfile?> = flowOf(null),
     private val stages: Flow<StageState?> = flowOf(null),
+    private val heartRateBasis: Flow<HeartRateBasis?> = flowOf(null),
 ) {
     /**
      * [selection]은 사용자가 고른 값이다. null이면 004 기본 선택을 쓴다.
@@ -47,7 +57,7 @@ class ObservePreRunState(
     ): Flow<PreRunState> =
         when (entry) {
             PreRunEntry.Stage -> {
-                combine(plans.observe(), selection, profiles, drafts) { plan, chosen, profile, draft ->
+                combine(plans.observe(), selection, profiles, drafts, heartRateBasis) { plan, chosen, profile, draft, heartRate ->
                     when (plan.readiness) {
                         StageReadiness.NEEDS_ONBOARDING -> return@combine PreRunState(PreRunScreenMode.REDIRECT_ONBOARDING)
                         StageReadiness.NEEDS_LADDER_SELECTION -> return@combine PreRunState(PreRunScreenMode.REDIRECT_LADDER_SELECTION)
@@ -61,11 +71,20 @@ class ObservePreRunState(
                             }
                         }
                     val selected = select(plan, chosen ?: stored, onInvalidSelection)
+                    val target = resolve(plan, selected).getOrNull()
+                    val interval =
+                        if (selected.kind == RunSlotKind.INTERVAL && target != null) {
+                            intervalPlan(plan, target, profile, draft?.runMode, heartRate)
+                        } else {
+                            null
+                        }
                     PreRunState(
                         screenMode = PreRunScreenMode.STAGE,
+                        error = (interval as? DomainResult.Failure)?.error,
                         todayPlan = plan,
                         selection = selected,
-                        resolvedTarget = selected?.let { resolve(plan, it).getOrNull() },
+                        resolvedTarget = target,
+                        intervalPlan = interval?.getOrNull(),
                         weekOrdinal = plan.completedRuns?.plus(1),
                         checkIn = draft?.let { PreRunCheckIn(it.pain, it.painAreas, it.fatigue) } ?: PreRunCheckIn.EMPTY,
                     )
@@ -76,6 +95,36 @@ class ObservePreRunState(
                 combine(profiles, stages) { profile, stage -> assessmentState(entry.type, profile, stage) }
             }
         }
+
+    private fun intervalPlan(
+        today: TodayRunPlan,
+        target: ResolvedRunTarget,
+        profile: UserProfile?,
+        chosenMode: RunMode?,
+        heartRate: HeartRateBasis?,
+    ): DomainResult<IntervalPlan> {
+        if (profile == null) return validationFailure(ValidationCodes.REQUIRED, "profile")
+        val experience = profile.experience ?: return validationFailure(ValidationCodes.REQUIRED, "experience")
+        val mode = chosenMode ?: profile.defaultRunMode
+        return IntervalPlanner.build(
+            IntervalPlanInput(
+                selectedKind = RunKind.INTERVAL,
+                source =
+                    if (today.defaultSelection?.kind ==
+                        RunSlotKind.INTERVAL
+                    ) {
+                        IntervalSource.PLACEMENT
+                    } else {
+                        IntervalSource.USER_SELECTED
+                    },
+                experience = experience,
+                selectedStageNumber = target.selectedStageNumber,
+                stageTargetPace = target.paceRange,
+                mode = mode,
+                heartRateBasis = if (mode == RunMode.PHONE_WATCH) heartRate else null,
+            ),
+        )
+    }
 
     private fun assessmentState(
         type: MeasurementType,
