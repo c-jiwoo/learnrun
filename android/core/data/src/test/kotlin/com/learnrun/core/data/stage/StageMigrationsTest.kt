@@ -50,15 +50,15 @@ class StageMigrationsTest {
     fun schema4MigratesWithAppBuilderAndPreservesRunSessionRows() = verifyMigration(4)
 
     @Test
-    fun schema7PreservesLadderAndHistoryWithUnknownProfileBasis() =
+    fun schema8PreservesLadderAndHistoryWithUnknownProfileBasis() =
         runTest {
             val userId = Id(UUID.randomUUID())
             val name = UserDatabaseProvider.fileName(userId)
             val provider = UserDatabaseProvider(context)
             try {
-                oldDatabase(name, 7).use { helper ->
+                oldDatabase(name, 8).use { helper ->
                     val db = helper.writableDatabase
-                    seedOldRows(db, 7)
+                    seedOldRows(db, 8)
                     db.execSQL(
                         """
                         INSERT INTO stage_ladders (id, user_id, axis, source, ladder_reservation_id, basis_measurement_id,
@@ -83,7 +83,7 @@ class StageMigrationsTest {
                 }
                 val database = provider.open(userId)
                 val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
-                assertEquals(8, database.openHelper.readableDatabase.version)
+                assertEquals(9, database.openHelper.readableDatabase.version)
                 assertEquals(7L, ladder.revision)
                 assertEquals(1200000L, ladder.firstStageGoal.durationMs)
                 assertNull(ladder.profileChangeId)
@@ -117,8 +117,12 @@ class StageMigrationsTest {
     @Test
     fun schema6MigratesWithAppBuilderAndAddsUploadHolds() = verifyMigration(6)
 
+    // 010: 7→8은 feedback_results·feedback_reactions 표만 늘어난다(AutoMigration).
     @Test
-    fun schema7MigratesWithAppBuilderAndPreservesUploadHolds() = verifyMigration(7)
+    fun schema7MigratesWithAppBuilderAndAddsFeedbackTables() = verifyMigration(7)
+
+    @Test
+    fun schema8MigratesWithAppBuilderAndPreservesFeedbackRows() = verifyMigration(8)
 
     private fun verifyMigration(oldVersion: Int) =
         runTest {
@@ -136,7 +140,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(8, migrated.version)
+                assertEquals(9, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
                     buildList {
@@ -144,6 +148,8 @@ class StageMigrationsTest {
                         if (oldVersion < 6) add("run_report_details")
                         // 기존 짧은 기록을 소급해 보류하지 않는다.
                         if (oldVersion < 7) add("run_upload_holds")
+                        // 010: 기존 기록에 피드백 결과·반응을 소급해 만들지 않는다.
+                        if (oldVersion < 8) addAll(listOf("feedback_results", "feedback_reactions"))
                     }
                 emptyTables.forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
@@ -344,6 +350,20 @@ class StageMigrationsTest {
         if (version >= 7) {
             db.execSQL("INSERT INTO run_upload_holds (run_id, held_at) VALUES ('old-run', 1792369300000)")
         }
+        if (version >= 8) {
+            db.execSQL(
+                """
+                INSERT INTO feedback_results (run_id, status, sentences, display_on_result, revision, updated_at)
+                VALUES ('old-run', 'GENERATED', '["saved"]', 1, 2, 1792369300000)
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO feedback_reactions (run_id, result_opened_at, shown_on_result_at, helpful_at)
+                VALUES ('old-run', 1792369300000, 1792369301000, 1792369302000)
+                """.trimIndent(),
+            )
+        }
     }
 
     private fun snapshots(
@@ -358,6 +378,7 @@ class StageMigrationsTest {
                 if (version >= 4) add("run_sessions")
                 if (version >= 6) add("run_report_details")
                 if (version >= 7) add("run_upload_holds")
+                if (version >= 8) addAll(listOf("feedback_results", "feedback_reactions"))
             }
         return tables.associateWith { table ->
             db.query("SELECT * FROM $table").use { cursor ->

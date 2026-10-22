@@ -29,17 +29,18 @@ class StageMigrationEmbeddedPostgresTest {
 
     var upgraded = EmbeddedPostgresSupport.flyway(upgrade).migrate();
 
+    // 뒤 spec의 migration(010 V24 등)이 더해져도 V21 다음에 22·23이 순서대로 적용되는지만 본다.
     assertEquals(
-        List.of("22", "23", "24"), upgraded.migrations.stream().map(it -> it.version).toList());
+        List.of("22", "23"), upgraded.migrations.stream().map(it -> it.version).limit(2).toList());
     assertEquals(owner, jdbc.queryForObject("SELECT id FROM users", UUID.class));
     assertStageTables(jdbc);
     assertEquals(0, EmbeddedPostgresSupport.flyway(upgrade).migrate().migrationsExecuted);
   }
 
   @Test
-  void upgradesV23AndPreservesLegacyBasisThenStoresDirectHistory() {
+  void upgradesV24AndPreservesLegacyBasisThenStoresDirectHistory() {
     DataSource dataSource = EmbeddedPostgresSupport.newDatabase();
-    EmbeddedPostgresSupport.flyway(dataSource, "23").migrate();
+    EmbeddedPostgresSupport.flyway(dataSource, "24").migrate();
     JdbcTemplate jdbc = new JdbcTemplate(dataSource);
     Basis basis = insertBasis(jdbc);
     UUID oldLadder = insertLadder(jdbc, basis, "GOAL_CHANGE", "DURATION", 9, 38);
@@ -63,7 +64,7 @@ class StageMigrationEmbeddedPostgresTest {
             oldLadder);
 
     var result = EmbeddedPostgresSupport.flyway(dataSource).migrate();
-    assertEquals(List.of("24"), result.migrations.stream().map(it -> it.version).toList());
+    assertEquals(List.of("25"), result.migrations.stream().map(it -> it.version).toList());
     assertEquals(
         before,
         jdbc.queryForObject(
