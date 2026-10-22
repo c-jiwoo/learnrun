@@ -49,6 +49,7 @@ pipeline {
 
     options {
         timestamps()
+        ansiColor('xterm')
         disableConcurrentBuilds()
         timeout(time: 60, unit: 'MINUTES')
         gitLabConnection('lab-ssafy')
@@ -102,6 +103,9 @@ pipeline {
                     post {
                         always {
                             junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
+                            // Android lint 결과와 Kotlin 컴파일 경고를 빌드 화면에 모은다. 빌드 성패는 바꾸지 않는다.
+                            recordIssues enabledForFailure: true, skipBlames: true,
+                                tools: [androidLintParser(pattern: 'android/**/build/reports/lint-results-*.xml'), kotlin()]
                         }
                         success {
                             script {
@@ -123,6 +127,7 @@ pipeline {
                     post {
                         always {
                             junit allowEmptyResults: true, testResults: 'server/build/test-results/test/TEST-*.xml'
+                            recordIssues enabledForFailure: true, skipBlames: true, tools: [java()]
                         }
                     }
                 }
