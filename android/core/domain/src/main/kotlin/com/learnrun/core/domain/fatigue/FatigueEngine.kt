@@ -48,7 +48,8 @@ interface FatigueDetector {
  * 재생에서는 [replay]가 [RecordFrameSource] 프레임을 같은 경로로 넣는다.
  *
  * - 시작 후 [FatigueRuleSet.warmupExcludeMs](이동 시간)와 초반 기준이 잡히기 전에는 판정하지 않는다.
- * - RUNNING이 아닌 프레임과 `dropped` 프레임은 판정하지 않는다. 지속 시간도 늘지 않는다(SC-007).
+ * - RUNNING이 아닌 프레임과 `dropped` 프레임은 판정하지 않는다(SC-007). 지속 시간은 판정한 프레임의 시간만 센다.
+ *   006은 신호 끊김도 이동 시간으로 세므로 프레임의 `movingMs`를 그대로 쓰지 않는다.
  * - detector마다 [PersistenceGate]로 신호를 열고 닫는다. 신호 id는 [idFactory]로 만든다.
  */
 class FatigueEngine(
@@ -73,6 +74,10 @@ class FatigueEngine(
     private val open = sortedMapOf<Int, FatigueSignal>()
     private val closed = mutableListOf<FatigueSignal>()
 
+    // 판정한 프레임의 시간만 더한 시계. 지속 판정은 이 시계로 센다.
+    private var judgedMs = 0L
+    private var lastMovingMs = 0L
+
     val baseline: Baseline? get() = baselineTracker.baseline
 
     /** 지금까지 열린 신호와 닫힌 신호. `startedAt` 순서다. */
@@ -82,14 +87,17 @@ class FatigueEngine(
         val newWindows = windows.add(frame)
         newWindows.forEach { baselineTracker.add(it) }
         val baseline = baselineTracker.baseline
+        val elapsed = (frame.movingMs - lastMovingMs).coerceAtLeast(0)
+        lastMovingMs = frame.movingMs
         if (baseline == null || !judgeable(frame)) return SignalUpdate.none(frame.at, open.values.toList())
+        judgedMs += elapsed
 
         val tick = EngineTick(frame, newWindows, windows.recent, baseline, context)
         val opened = mutableListOf<FatigueSignal>()
         val ended = mutableListOf<FatigueSignal>()
         detectors.forEachIndexed { index, detector ->
             val result = detector.evaluate(tick) ?: return@forEachIndexed
-            when (val event = gates[index].update(frame.at, frame.movingMs, result.condition, result.requiredMs)) {
+            when (val event = gates[index].update(frame.at, judgedMs, result.condition, result.requiredMs)) {
                 is PersistenceGate.Event.Opened -> {
                     val signal = newSignal(detector.kind, event.startedAt, result)
                     open[index] = signal
