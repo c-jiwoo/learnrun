@@ -1,5 +1,6 @@
 package com.learnrun.feature.report.card
 
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -61,6 +62,9 @@ fun RecordCardSection(
     val rendered by rememberUpdatedState(onAutoCardRendered)
     // 미리보기를 그린 횟수. 값이 바뀐 뒤 처음 그려졌을 때 layer에서 이미지를 꺼낸다.
     val draws = remember { MutableStateFlow(0) }
+
+    // 그리기 횟수는 화면 상태가 아니라 "이 content로 처음 그려졌는가"를 가르는 표시라 일부러 구독하지 않고 현재 값만 읽는다.
+    @SuppressLint("StateFlowValueCalledInComposition")
     val drawsBefore = draws.value
     LaunchedEffect(content) {
         draws.first { it > drawsBefore }
