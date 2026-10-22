@@ -20,7 +20,7 @@ XP, 연속 기록, 하루 한 번 알림을 각각 다른 위치에서 계산한
 
 **Target Platform**: phone(minSdk 28, targetSdk 37). Android 13+ `POST_NOTIFICATIONS` runtime 권한, Android 12+ `SCHEDULE_EXACT_ALARM` 특수 권한 처리. 알림은 phone에서만 예약하고 워치에는 OS 알림 브리징으로 보인다.
 
-**Project Type**: Android phone + REST API. `feature/engagement`가 알림 설정 화면, 온보딩 마지막 알림 안내 컴포넌트 `RunReminderPrompt`(화면·저장·OS 알림 권한 요청은 012 소유, 002는 마지막 단계에 넣기만 한다), 009 결과 화면의 XP 배지, 011 상단 요약 컴포넌트, 004 홈에 넣는 상단 XP·연속 표시와 이번 주 목표 달성 카드를 제공한다. 홈 화면 자체는 004 `StageHomeScreen` 소유이고 012 컴포넌트를 slot으로 받는다.
+**Project Type**: Android phone + REST API. `feature/engagement`가 알림 설정 화면, 온보딩 마지막 알림 안내 컴포넌트 `RunReminderPrompt`(화면·저장·OS 알림 권한 요청은 012 소유, 002는 마지막 단계에 넣기만 한다), 009 결과 화면 XP 자리 port(`XpSource`) 구현, 011 상단 요약 컴포넌트, 004 홈에 넣는 상단 XP·연속 표시와 이번 주 목표 달성 카드를 제공한다. 홈 화면 자체는 004 `StageHomeScreen` 소유이고 012 컴포넌트를 slot으로 받는다.
 
 **Performance Goals**: SC-003 발송 조건을 충족한 알림은 정확한 알람이 허용된 기기에서 설정 시각 5분 안, 그 밖의 기기에서 60분 안에 도착한다. `reminder_logs.exact`로 두 집단을 나눠 잰다. 결과 화면의 "+N XP"는 판정 확정 후 1초 안에 Room에서 보인다(US1 테스트로 확인).
 
@@ -73,6 +73,7 @@ android/
 │   ├── ReminderPlanner.kt                  # 다음 예정 시각·발송 판단 (순수)
 │   ├── LookbackFinder.kt                   # 한 달 전 같은 날짜
 │   ├── ReminderPreviewBuilder.kt           # "이렇게 와요" 미리보기 (순수)
+│   ├── XpRepositoryXpSource.kt             # 009 결과 화면 XpSource 구현(009가 배지를 그린다)
 │   └── EngagementRepository.kt / NotificationSettingsRepository.kt
 ├── core/data/src/main/kotlin/com/learnrun/core/data/engagement/
 │   ├── dao/ entity/                        # Room 표
@@ -86,7 +87,6 @@ android/
 └── feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/
     ├── settings/NotificationSettingsScreen.kt + ViewModel
     ├── onboarding/RunReminderPrompt.kt + ViewModel   # 화면·save·POST_NOTIFICATIONS 요청. 002 온보딩 마지막 단계가 넣는다
-    ├── XpEarnedBadge.kt                    # 009 결과 화면
     ├── EngagementSummaryHeader.kt          # 011 상단
     └── home/HomeEngagementBar.kt, WeeklyGoalCard.kt   # 004 홈 slot
 server/src/main/java/com/learnrun/engagement/
