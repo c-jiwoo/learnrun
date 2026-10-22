@@ -1,0 +1,153 @@
+// GitLab webhook(MR 생성·갱신, dev push)을 받아 바뀐 모듈만 빌드한다. Jenkins 설정은 infra/jenkins.
+// - android/ 변경: Android lint·ktlint·단위 테스트·:app·:wear assemble
+// - server/ 변경: 서버 spotlessCheck·test(Testcontainers)
+// - shared/·Jenkinsfile 변경, 또는 비교 기준을 못 찾으면: 둘 다
+// - dev push: 위에 더해 서버는 개발 서버에 배포하고, 앱은 APK를 artifact로 남긴다.
+import groovy.json.JsonOutput
+
+// 아래 함수에서도 읽으므로 script 전역(@Field)으로 둔다.
+@groovy.transform.Field boolean runAndroid = false
+@groovy.transform.Field boolean runServer = false
+@groovy.transform.Field boolean isDevPush = false
+
+def changedFiles() {
+    if (env.gitlabActionType == 'MERGE') {
+        def target = env.gitlabTargetBranch
+        sh "git fetch --no-tags origin +refs/heads/${target}:refs/remotes/origin/${target}"
+        return sh(script: "git diff --name-only origin/${target}...HEAD", returnStdout: true).trim()
+    }
+    def before = env.gitlabBefore ?: ''
+    if (before && !(before ==~ /0+/) && sh(script: "git cat-file -e ${before}^{commit}", returnStatus: true) == 0) {
+        return sh(script: "git diff --name-only ${before} HEAD", returnStdout: true).trim()
+    }
+    return null
+}
+
+def notifyMattermost(String result) {
+    withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_URL')]) {
+        if (!env.MM_URL?.trim()) {
+            return
+        }
+        def icon = result == 'SUCCESS' ? ':white_check_mark:' : ':x:'
+        def what = env.gitlabActionType == 'MERGE'
+            ? "MR !${env.gitlabMergeRequestIid} ${env.gitlabMergeRequestTitle}"
+            : "${env.gitlabSourceBranch ?: '수동 실행'} push"
+        def modules = [runAndroid ? 'android' : null, runServer ? 'server' : null].findAll { it }.join(', ') ?: '빌드 대상 없음'
+        def deployed = isDevPush && runServer ? (result == 'SUCCESS' ? ' / 개발 서버 배포 완료' : ' / 배포 실패 시 이전 버전 유지') : ''
+        def text = "${icon} **${result}** ${what} (${modules})${deployed}\n${env.BUILD_URL}"
+        writeFile file: '.mattermost.json', text: JsonOutput.toJson([username: 'Jenkins', text: text])
+        sh 'curl -fsS -X POST -H "Content-Type: application/json" --data @.mattermost.json "$MM_URL" > /dev/null || true'
+    }
+}
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        timeout(time: 60, unit: 'MINUTES')
+        gitLabConnection('lab-ssafy')
+    }
+
+    environment {
+        // 같은 workspace와 Gradle 홈을 계속 써서 바뀐 부분만 다시 빌드한다.
+        GRADLE_OPTS = '-Dorg.gradle.caching=true'
+    }
+
+    stages {
+        stage('변경 모듈') {
+            steps {
+                updateGitlabCommitStatus name: 'jenkins/build', state: 'running'
+                script {
+                    isDevPush = env.gitlabActionType == 'PUSH' && env.gitlabSourceBranch == 'dev'
+                    def files = changedFiles()
+                    if (files == null) {
+                        echo '비교 기준을 찾지 못해 전체를 빌드한다.'
+                        runAndroid = true
+                        runServer = true
+                    } else {
+                        def paths = files ? files.split('\n') as List : []
+                        def both = paths.any { it.startsWith('shared/') || it == 'Jenkinsfile' }
+                        runAndroid = both || paths.any { it.startsWith('android/') }
+                        runServer = both || paths.any { it.startsWith('server/') }
+                    }
+                    echo "android=${runAndroid}, server=${runServer}, devPush=${isDevPush}"
+                }
+            }
+        }
+
+        stage('빌드') {
+            parallel {
+                stage('Android') {
+                    when { expression { runAndroid } }
+                    steps {
+                        dir('android') {
+                            sh '''
+                                ./gradlew lint ktlintCheck \
+                                    :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest \
+                                    :app:assembleFakeDebug :wear:assembleFakeDebug
+                            '''
+                            script {
+                                if (isDevPush) {
+                                    sh './gradlew :app:assembleServerDebug :wear:assembleServerDebug'
+                                }
+                            }
+                        }
+                    }
+                    post {
+                        always {
+                            junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
+                        }
+                        success {
+                            script {
+                                if (isDevPush) {
+                                    archiveArtifacts artifacts: 'android/app/build/outputs/apk/**/*.apk, android/wear/build/outputs/apk/**/*.apk', fingerprint: true
+                                }
+                            }
+                        }
+                    }
+                }
+
+                stage('Server') {
+                    when { expression { runServer } }
+                    steps {
+                        dir('server') {
+                            sh './gradlew spotlessCheck test'
+                        }
+                    }
+                    post {
+                        always {
+                            junit allowEmptyResults: true, testResults: 'server/build/test-results/test/TEST-*.xml'
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('개발 서버 배포') {
+            when { expression { isDevPush && runServer } }
+            environment {
+                LEARNRUN_ENV_FILE = '/srv/learnrun-env/server.env'
+            }
+            steps {
+                dir('server') {
+                    sh './gradlew bootJar'
+                    sh 'docker build -t learnrun-server:${GIT_COMMIT} .'
+                }
+                sh 'bash infra/dev-server/deploy.sh ${GIT_COMMIT}'
+            }
+        }
+    }
+
+    post {
+        success {
+            updateGitlabCommitStatus name: 'jenkins/build', state: 'success'
+            script { notifyMattermost('SUCCESS') }
+        }
+        unsuccessful {
+            updateGitlabCommitStatus name: 'jenkins/build', state: 'failed'
+            script { notifyMattermost(currentBuild.currentResult) }
+        }
+    }
+}

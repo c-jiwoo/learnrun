@@ -1,0 +1,103 @@
+# Jenkins 설정(JCasC). 비밀값은 /srv/jenkins/jenkins.env에서 환경 변수로 받는다.
+jenkins:
+  systemMessage: "LearnRun CI (infra/jenkins/casc.yaml로 관리)"
+  numExecutors: 2
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  crumbIssuer:
+    standard:
+      excludeClientIPFromCrumb: true
+
+unclassified:
+  location:
+    url: "https://k15e104.p.ssafy.io/jenkins/"
+  gitLabConnectionConfig:
+    useAuthenticatedEndpoint: true
+    connections:
+      - name: "lab-ssafy"
+        url: "https://lab.ssafy.com"
+        apiTokenId: "gitlab-api-token"
+        clientBuilderId: "autodetect"
+        connectionTimeout: 10
+        readTimeout: 10
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          # commit status 기록용(api scope)
+          - gitlabApiToken:
+              id: "gitlab-api-token"
+              scope: GLOBAL
+              apiToken: "${GITLAB_API_TOKEN}"
+          # 저장소 clone용. 같은 토큰을 비밀번호로 쓴다(read_repository).
+          - usernamePassword:
+              id: "gitlab-clone"
+              scope: GLOBAL
+              username: "${GITLAB_USERNAME}"
+              password: "${GITLAB_API_TOKEN}"
+          - string:
+              id: "mattermost-webhook"
+              scope: GLOBAL
+              secret: "${MATTERMOST_WEBHOOK_URL}"
+
+jobs:
+  - script: |
+      pipelineJob('learnrun') {
+        description('GitLab MR 생성·갱신과 dev push를 받아 바뀐 모듈만 빌드한다. 정의는 Jenkinsfile.')
+        properties {
+          gitLabConnection {
+            gitLabConnection('lab-ssafy')
+            jobCredentialId('')
+            useAlternativeCredential(false)
+          }
+          pipelineTriggers {
+            triggers {
+              gitlab {
+                triggerOnPush(true)
+                triggerOnMergeRequest(true)
+                triggerOpenMergeRequestOnPush('never')
+                triggerOnNoteRequest(false)
+                noteRegex('')
+                ciSkip(true)
+                skipWorkInProgressMergeRequest(false)
+                setBuildDescription(true)
+                branchFilterType('NameBasedFilter')
+                includeBranchesSpec('dev')
+                excludeBranchesSpec('')
+                secretToken(System.getenv('GITLAB_WEBHOOK_SECRET'))
+                pendingBuildName('jenkins/build')
+                cancelPendingBuildsOnUpdate(true)
+              }
+            }
+          }
+        }
+        logRotator {
+          numToKeep(50)
+          artifactNumToKeep(10)
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  name('origin')
+                  url('https://lab.ssafy.com/s15-final/S15P31E104.git')
+                  credentials('gitlab-clone')
+                }
+                branch('origin/${gitlabSourceBranch}')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }
