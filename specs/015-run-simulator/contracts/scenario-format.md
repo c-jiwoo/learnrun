@@ -1,0 +1,89 @@
+# 시나리오 파일 계약 1.0.0
+
+UTF-8 JSON 객체 하나다. 앱과 JVM이 같은 parser/validator를 사용한다. 이름이 `.json`이어도 지원하지 않는 schemaVersion·미지 필드·중복 키·비유한 숫자는 거절한다. 오류는 JSON 경로와 code/message 배열로 반환하며 전체 검증 성공 전 상태를 바꾸지 않는다.
+
+## 최상위 필드
+
+| 필드 | 필수 | 형식·의미 |
+| --- | --- | --- |
+| schemaVersion | Y | 문자열 `1.0.0`. 현재 정확히 이 버전만 읽음. |
+| scenarioId, name | Y | 비어 있지 않은 문자열. |
+| revision | Y | 1 이상 정수. |
+| seed | Y | 부호 있는 64bit 정수의 십진 문자열. JS 정밀도 손실 방지. |
+| generatorVersion | Y | `simulator-1`. PRNG·보간·정규화 규약 식별. |
+| baseline | Y | appVersion, ruleVersions(기능→버전), initialDataHash. 사용하지 않는 기능은 capabilities에 명시. |
+| initialData | Y | profile, history, checkIn, weather, startCondition, externalResponses. 각 데이터는 해당 001·005·009·013 계약 값. 빈 배열/null도 명시. |
+| clock | Y | startedAt(ISO-8601 offset 시각), zoneId(IANA), monotonicOriginNanos(십진 문자열), bootCount(0 이상 정수). |
+| endAtMs | Y | 시작부터 가상 종료까지 양의 정수 ms. |
+| inputIntervalMs | Y | 양의 정수 ms, 기본 1000. |
+| initialSpeed | Y | 1, 10, 60 중 하나. |
+| runner | Y | 아래 러너 객체. |
+| course | Y | 아래 코스 객체 전체. 외부 URL 참조 금지. |
+| events | Y | 아래 이벤트 배열, 없으면 빈 배열. |
+| recovery | N | resumeAtMs. 0 이상 endAtMs 미만, 해당 실행의 origin/bootCount 사용. |
+| capabilities | Y | tracking/interval/fatigue/report/watch 각각 REQUIRED/UNUSED/SAMPLE. |
+| comparison | Y | precisionVersion=`simulator-1`, recordIdentity=`logical-mapping`. |
+| expected | Y | 입력 digest 및 기존 기능 출력의 기대 fixture. SAMPLE/미사용 범위 표시. |
+
+initialDataHash는 정규화한 initialData의 SHA-256이다. JSON 키 정렬, 배열 순서 유지, UTF-8, 동일 숫자 표현으로 계산한다. 부동소수는 좌표 소수 7자리, 거리·고도·속도·페이스 소수 6자리, 심박·케이던스 소수 3자리로 half-even 정규화한다. 시각·order·걸음 정수는 그대로 비교한다. 이 정밀도에서 100% 일치해야 하며 임의 허용 오차를 추가하지 않는다. 기록 ID는 논리 대응 관계, 동일 실행 중 재전달은 실제 ID와 중복 수를 검사한다.
+
+## 러너와 코스
+
+runner 필수: fitness, basePaceSecPerKm, baseHeartRateBpm, maxHeartRateBpm, baseCadenceSpm, movement, walkPaceSecPerKm, walkCadenceSpm, overrides, fatigueCurve. overrides의 pace/heartRate/cadence는 숫자 또는 null이다. 정상 페이스·심박·케이던스는 유한 양수이며 정상 심박은 maxHeartRate 이하다. 오류 값은 별도 이벤트의 fault=true에서만 허용한다.
+
+fatigueCurve는 enabled, startAtMs, durationMs, endPaceSecPerKm, endHeartRateBpm, endCadenceSpm(null 허용)을 가진다. durationMs>0, 시작은 0 이상이다. start+duration은 endAtMs 이하여야 한다. 시작 시 자동 값에서 선형 변화하고 끝값 유지. 껐을 때 기본 자동 값으로 돌아간다. 실행 도중 미래 시작으로 설정하거나 현재 시각부터 켤 수 있으며 과거 시작은 거절한다.
+
+course는 courseId, revision, name, points, repeatCount, sections를 가진다. point는 lat[-90,90], lon[-180,180], altitudeMeters(유한수). 2~100,000점, 중복점만 있는 경로는 거절. repeatCount는 1~1000. 2회 이상은 첫 점과 끝 점 좌표가 같은 폐경로만 허용한다. totalDistanceMeters는 앱이 계산해 저장/응답한다. 클라이언트가 보내면 동일 정밀도로 맞아야 한다.
+
+section은 sectionId, fromMeters, toMeters, fromAltitudeMeters, toAltitudeMeters, windFromDegrees[0,360), windMps≥0, gpsErrorMeters≥0, gpsOutage(boolean). 0≤from<to≤한 바퀴 길이, 구간 중복 금지, 접한 고도 값 일치. 풍향은 바람이 불어오는 방위다. 고도는 구간 안에서 선형 보간하며 다른 항목은 상수다. 코스 끝은 STOP일 뿐 달리기 종료가 아니다.
+
+## 이벤트와 종료
+
+| kind | payload | 의미 |
+| --- | --- | --- |
+| RUNNER_OVERRIDE | field, value 또는 null, fault | 항목 지정/자동 복귀. |
+| FATIGUE_CURVE | curve | 곡선 전체 검증 후 교체. |
+| MOVEMENT | state, optional walkPaceSecPerKm/walkCadenceSpm | RUN/WALK/STOP. |
+| GPS_OUTAGE | outageId | durationMs 동안 fix 누락. 위치 서비스 OFF 아님. |
+| WATCH_DISCONNECT | outageId | durationMs 동안 전송 중단·측정 지속. |
+| OUTAGE_END | outageId | 지정 구간만 조기 종료. 다른 활성 구간은 유지. |
+| BATTERY | target=PHONE/WATCH, percent[0,100] | 지속 시간 생략 시 유지, 지정 시 종료 후 직전 값 복원. 겹치면 마지막 시작/순서의 활성 값 우선. |
+| RUN_COMMAND | action=PAUSE/RESUME/FINISH | 기존 controller 명령 재현. 웹 즉시 명령에는 노출 안 함. |
+
+공통 eventId(유일), atMs(0..endAtMs), order(0 이상 정수), kind, payload. 지속 종류는 durationMs>0, 끝≤endAtMs. (atMs,order)는 유일하고 배열도 이 순서여야 한다. 이벤트 만료는 해당 시각 새 이벤트보다 먼저 처리하고, 새 이벤트·실시간 적용은 저장된 order 순서다. 입력은 모든 명령 적용 뒤 생성한다.
+
+endAtMs 시각의 RUN_COMMAND/FINISH를 필수로 둔다. 조기 종료도 가능하지만 끝까지 도달했을 때 무한 실행하지 않도록 최종 종료 명령을 유지한다. 앱에서 선택한 시작 조건과 시나리오 조건이 다르면 준비를 거절한다. 웹에는 RUN_COMMAND 요청 경로가 없다.
+
+조작 내보내기는 원본 events에 APPLIED 기록을 appliedAtMs/appliedOrder로 합친 새 revision이다. 거절·미적용 대기는 재생 이벤트에서 제외하고 감사 로그에만 남긴다. 접수/적용 시각을 혼동하지 않는다. 배속·시뮬레이터 정지/재개는 실제 제어 이력으로 보관하되 입력 재현 events에는 넣지 않는다. 그 대신 정지 중 대기했던 입력 변경의 실제 적용 순서를 보존한다.
+
+## 파일·GPX·호환성
+
+시나리오/코스 업로드는 최대 16MiB, 이벤트 최대 100,000개다. 초과하면 기존 상태를 유지하고 SIZE_LIMIT을 반환한다. 이 상한은 입력 유효성 제한이며 처리 성능 보장은 기본 30분 시나리오에서 잰다.
+
+GPX는 브라우저에서 trkseg와 rte를 각각 후보로 읽는다. 여러 후보면 하나를 선택해야 하며 임의 연결 금지. 시간 필드는 무시한다. 고도 없는 점은 0m와 경고를 표시한다. 고도 편집 후 코스 전체 검증을 다시 한다. DOMParser 오류, 외부 선언/DOCTYPE, 잘못된 좌표, 점 부족은 거절한다. 앱에는 XML이 아니라 위 코스 JSON만 전달한다. 브라우저 검증을 통과해도 앱에서 다시 검사한다.
+
+저장 후 다시 읽은 코스·구간·반복·이벤트 순서는 정규화 기준으로 같아야 한다. 모르는 버전을 자동 변환하지 않는다. 향후 migration은 별도 명시적 변환으로 원본을 보존한다. baseline 버전 불일치는 실행 전 BASELINE_MISMATCH로 거절한다.
+
+## 기본 리소스와 기대 결과
+
+신규 `android/core/simulator/src/main/resources/scenarios/`에 다음 6종을 둔다. 각 파일은 위 모든 필드를 갖추고 초기 데이터·기대 fixture를 함께 버전 관리한다.
+
+| 파일명(계획) | 검증 항목 |
+| --- | --- |
+| normal-run.json | 목표 범위 입력·기록·종료·결과 리포트 |
+| pace-excursion.json | 빠름 확정·범위 복귀와 코칭 가상 시각/문구/순서 |
+| interval-run.json | 007 구간 전환·종료 결과 |
+| late-fatigue.json | 페이스 저하·심박 상승 입력과 008 피로 결과 |
+| gps-outage.json | 입력 누락·계속된 실제 코스 이동·006 공백/복구 |
+| watch-reconnect.json | PHONE_WATCH 측정 지속·재전송·013 출처/중복 처리 |
+
+기대 결과는 실제 구현을 실행한 값을 그대로 승인하는 방식으로 만들지 않는다. 각 소유 spec 규칙과 기존 테스트 fixture를 근거로 리뷰한다. 의존 기능이 미완성이면 SAMPLE로 명시한 별도 실행 결과를 내며 원래 REQUIRED 검증을 성공으로 바꾸지 않는다.
+## 생성 규약과 기존 데이터 매핑
+
+simulator-1의 오차 난수는 상태 없는 SHA-256 counter 방식으로 정한다. UTF-8 `seed|channel|sampleIndex|component`(십진 seed/index, channel=`gps`, component=`east` 또는 `north`, 공백 없음)의 digest 앞 32bit를 unsigned big-endian으로 읽고 2^32로 나눠 u∈[0,1)로 만든다. 동/북 오차는 각각 (2u−1)×gpsErrorMeters/√2이며 반경이 지정 크기를 넘지 않는다. 동일 index의 GPS 누락 여부는 다음 값에 영향을 주지 않는다. 오차 0이면 위치 오차는 0이다. 구간 거리와 이동 적분은 Double, 최종 비교/직렬화는 위 정밀도를 쓴다. 이 방식은 보안용 난수와 무관하며 인증 토큰에는 사용하지 않는다.
+
+initialData 필드의 원본은 [001 데이터 모델](../../001-foundation/data-model.md), [001 OpenAPI](../../001-foundation/contracts/openapi.yaml), [Android 인터페이스](../../001-foundation/contracts/android-interfaces.md)다. profile은 UserProfile, history는 RunRecord 배열, checkIn은 CheckIn, weather는 시작 기록의 날씨 배열, startCondition은 RunStartSnapshot과 선택한 RunPolicy 입력을 담는다. Kotlin 원본은 core/domain의 model/UserProfile.kt 및 model/run/{RunRecord,CheckIn,RunStartSnapshot}.kt다. 015에서 동일 필드를 새 의미로 정의하지 않는다. 선택 기능의 policyInput은 해당 기능 계약으로 검증하고 mode=WATCH의 인터벌 금지 등 기존 제한도 그대로 검사한다.
+
+externalResponses는 {weather,dem,watchRetry,healthConnect} 필드를 모두 갖는다. 각 값은 null(미사용) 또는 {contractVersion, responses:[{atMs,requestKey,result}]}다. result는 해당 소유 기능 adapter 응답 값이며 네트워크 응답을 대신한다. 지원 adapter/contractVersion이 없는 REQUIRED 입력은 준비를 거절한다. WATCH 완료 기록 검증은 013의 휴대폰 수신 경계에 고정 종료 기록을 공급하고 원래 importer·009 후처리를 실행한다. 실제 워치 화면·센서·통신을 검증했다고 표시하지 않는다.
+
+expected는 {inputDigest, assertions}다. inputDigest는 정규화 입력 배열의 SHA-256 문자열이다. assertions의 각 항목은 {id, feature, atMs, target, path, operator, value}이며 id는 유일하다. target은 record/transition/fatigue/report/coaching, path는 결과 JSON Pointer, operator는 equals/count/absent 중 하나다. atMs는 비교할 가상 시각이고 최종 집계는 endAtMs를 사용한다. REQUIRED 기능에는 최소 한 assertion이 있어야 하며 빈 목록으로 성공 처리하지 않는다. 전체 10회 동일성 비교는 assertions에 적힌 필드만이 아니라 비교 대상 전체 정규화 결과에 적용한다.
