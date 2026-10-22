@@ -50,6 +50,11 @@ credentials:
 
 jobs:
   - script: |
+      // secret이 비면 gitlab-plugin이 검증을 건너뛰어 누구나 빌드를 일으킬 수 있다. 비어 있으면 기동을 막는다.
+      def webhookSecret = System.getenv('GITLAB_WEBHOOK_SECRET')?.trim()
+      if (!webhookSecret) {
+        throw new IllegalStateException('GITLAB_WEBHOOK_SECRET이 비어 있다. jenkins.env를 채운다.')
+      }
       pipelineJob('learnrun') {
         description('GitLab MR 생성·갱신과 dev push를 받아 바뀐 모듈만 빌드한다. 정의는 Jenkinsfile.')
         properties {
@@ -74,7 +79,7 @@ jobs:
                 branchFilterType('NameBasedFilter')
                 includeBranchesSpec('dev')
                 excludeBranchesSpec('')
-                secretToken(System.getenv('GITLAB_WEBHOOK_SECRET'))
+                secretToken(webhookSecret)
                 pendingBuildName('jenkins/build')
                 cancelPendingBuildsOnUpdate(true)
               }
