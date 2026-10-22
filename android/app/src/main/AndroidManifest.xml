@@ -41,6 +41,8 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+                <!-- Health Connect는 화면을 찾아 직접 지정해 열지만, 암시적 startActivity로도 열리게 둔다. -->
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
