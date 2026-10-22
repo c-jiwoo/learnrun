@@ -139,15 +139,19 @@ class ResolveRunSelectionTest {
     }
 
     @Test
-    fun `누락된 낮은 단계 목표는 stale이고 인터벌은 연결 전까지 Unavailable이다`() {
+    fun `누락된 낮은 단계 목표는 stale이고 현재 인터벌은 계획의 안내 종류를 쓴다`() {
         val plan = plan(Axis.DURATION)
         assertEquals(
             failure("SELECTION_STALE"),
             resolve(plan, RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(4))),
         )
         assertEquals(
-            DomainResult.Failure(DomainError.Unavailable()),
+            DomainResult.Success(requireNotNull(plan.maintenance).copy(kind = RunSlotKind.INTERVAL, intervalStyle = plan.intervalStyle)),
             resolve(plan, RunSelection(RunSlotKind.INTERVAL)),
+        )
+        assertEquals(
+            failure("SELECTION_STALE"),
+            resolve(plan, RunSelection(RunSlotKind.INTERVAL, StageSelection.Lower(4))),
         )
     }
 

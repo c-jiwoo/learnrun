@@ -1,13 +1,15 @@
 package com.learnrun.core.domain.stage
 
-import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
@@ -48,14 +50,20 @@ class SelectionPolicy(
             return validationFailure("SELECTION_STALE")
         }
 
-        // 인터벌 선택 해석은 Phase 7에서 연결한다.
-        if (selection.kind == RunSlotKind.INTERVAL) {
-            return DomainResult.Failure(DomainError.Unavailable())
-        }
-        if (selection.kind == RunSlotKind.MAINTENANCE) {
-            return when (val stage = selection.stage) {
-                StageSelection.Current -> DomainResult.Success(maintenance)
-                is StageSelection.Lower -> resolveLower(plan, maintenance, stage.stageNumber)
+        if (selection.kind != RunSlotKind.CHALLENGE) {
+            val style =
+                if (selection.kind == RunSlotKind.INTERVAL) {
+                    plan.intervalStyle ?: return validationFailure("SELECTION_STALE")
+                } else {
+                    null
+                }
+            val resolved =
+                when (val stage = selection.stage) {
+                    StageSelection.Current -> DomainResult.Success(maintenance)
+                    is StageSelection.Lower -> resolveLower(plan, maintenance, stage.stageNumber)
+                }
+            return resolved.map { target ->
+                target.copy(kind = selection.kind, intervalStyle = style)
             }
         }
         return when (challenge) {
@@ -138,9 +146,6 @@ class SelectionPolicy(
 
         try {
             val current = calculator.stepAt(ladder, state.currentStageNumber) ?: return validationFailure("SELECTION_STALE")
-            if (selection.kind == RunSlotKind.INTERVAL) {
-                return DomainResult.Failure(DomainError.Unavailable())
-            }
             val isChallenge = selection.kind == RunSlotKind.CHALLENGE
             val target =
                 if (isChallenge) {
@@ -172,7 +177,12 @@ class SelectionPolicy(
                     challengeGoal = if (isChallenge) target.maintenanceGoal else null,
                     goal = target.maintenanceGoal,
                     paceRange = target.paceRange,
-                    intervalStyle = null,
+                    intervalStyle =
+                        if (selection.kind == RunSlotKind.INTERVAL) {
+                            if (profile.experience == Experience.NEW) IntervalStyle.WALK_RUN else IntervalStyle.STANDARD
+                        } else {
+                            null
+                        },
                 ),
             )
         } catch (_: IllegalArgumentException) {
