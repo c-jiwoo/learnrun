@@ -3,16 +3,19 @@ package com.learnrun.feature.report
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.port.ReportResult
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.report.DiscardOutcome
 import com.learnrun.core.domain.report.ReportDetail
 import com.learnrun.core.domain.report.ReportDetailRepository
 import com.learnrun.core.domain.report.ReportRuleSet
+import com.learnrun.core.domain.report.ReportRules
 import com.learnrun.core.domain.report.UploadHoldRepository
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackSource
@@ -25,20 +28,25 @@ import com.learnrun.feature.report.navigation.ReportRoutes
 import com.learnrun.feature.report.usecase.Celebration
 import com.learnrun.feature.report.usecase.FinalizeOutcome
 import com.learnrun.feature.report.usecase.MilestoneCelebration
+import com.learnrun.feature.report.usecase.RecommendationUpdates
 import com.learnrun.feature.report.usecase.RunResultFinalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /** 화면이 한 번만 처리하는 일. */
@@ -56,14 +64,20 @@ sealed interface ResultEvent {
  * 처리 중이면 그 처리를 기다린다. report가 이미 있으면 다시 계산하지 않는다. 기록 목록 재열람(`RECORDS`)도 report가 없으면 종료 처리를 한다.
  * 비교 대상 축하(T046)는 종료 직후(`FINISH`)·결과 알림(`NOTIFICATION`) 진입에서만 찾는다.
  * 종료 처리가 끝나면 Room의 report가 바뀌어 화면이 다시 그려진다.
+ *
+ * 고칠 점·추천(T059): 체감 강도를 저장한 뒤 [onPerceivedExertionSaved]로 추천을 다시 계산해 저장하고, "알겠어요"는
+ * `userChoice=ACKNOWLEDGED`·`chosenAt`만 저장한다. 화면을 떠나면 `recommendationClosedAt`을 확정하고 그 뒤로는 다시 계산하지 않는다.
+ * 확정 여부는 기기 보조값에만 있어서, 이 행이 없는 기록(다른 기기)은 다시 계산하지 않는다. 004 port는 받지 않는다(FR-021).
+ * report를 읽고 다시 쓰는 일(체감 강도 저장, 추천 재계산, "알겠어요")과 추천 확정은 모두 앱 범위에서 [reportWriteLock] 하나로
+ * 순서를 지킨다. 그래서 서로 덮어쓰지 않고, 고른 직후 화면을 떠나도 재계산이 확정보다 먼저 끝난다.
  */
 @HiltViewModel
 class ResultViewModel
     @Inject
     constructor(
         private val savedStateHandle: SavedStateHandle,
-        runs: RunRepository,
-        details: ReportDetailRepository,
+        private val runs: RunRepository,
+        private val details: ReportDetailRepository,
         private val holds: UploadHoldRepository,
         private val fatigueSource: FatigueSectionSource,
         aiFeedbackSource: AiFeedbackSource,
@@ -72,6 +86,7 @@ class ResultViewModel
         @param:ReportBackgroundScope private val backgroundScope: CoroutineScope,
         finalizer: RunResultFinalizer,
         private val celebration: MilestoneCelebration,
+        private val clock: Clock,
     ) : ViewModel() {
         private val runId: RunId? =
             savedStateHandle.get<String>(ReportRoutes.RUN_ID)?.let { Id.parse(it, ReportRoutes.RUN_ID).getOrNull() }
@@ -91,6 +106,13 @@ class ResultViewModel
 
         @Volatile
         private var celebrationMarked = false
+
+        private val reportRules = ReportRules.from(rules)
+
+        // report 영역을 읽고 다시 쓰는 일과 추천 확정의 순서를 지킨다. 체감 강도 저장(US2)도 이 잠금 안에서 해야 서로 덮어쓰지 않는다.
+        private val reportWriteLock = Mutex()
+
+        private var finalizing: Deferred<FinalizeOutcome>? = null
 
         private val eventChannel = Channel<ResultEvent>(Channel.BUFFERED)
         val events: Flow<ResultEvent> = eventChannel.receiveAsFlow()
@@ -135,7 +157,7 @@ class ResultViewModel
         init {
             if (runId != null) {
                 // 처리는 앱 범위에서 돈다. 화면이 사라지면 결과를 기다리는 것만 멈춘다.
-                val finalizing = finalizer.start(runId, entry)
+                val finalizing = finalizer.start(runId, entry).also { this.finalizing = it }
                 viewModelScope.launch {
                     finalizeStatus.value =
                         when (finalizing.await()) {
@@ -197,7 +219,42 @@ class ResultViewModel
             }
         }
 
+        /**
+         * "알겠어요". `userChoice=ACKNOWLEDGED`·`chosenAt`을 저장한다. 이미 눌렀으면 아무것도 하지 않는다.
+         * 누르고 바로 떠나도 저장되게 앱 범위에서 한다.
+         */
+        fun acknowledgeRecommendation() {
+            val id = runId ?: return
+            val at = clock.now()
+            backgroundScope.launch {
+                reportWriteLock.withLock {
+                    val record = runs.observe(id).first() ?: return@withLock
+                    val updated = RecommendationUpdates.acknowledged(record, at) ?: return@withLock
+                    runs.supplementReport(id, ReportResult(updated))
+                }
+            }
+        }
+
+        /**
+         * 체감 강도를 저장한 뒤 부른다. 추천을 다시 계산해 바뀌었을 때만 저장한다.
+         * 체감 강도 저장을 [reportWriteLock] 안에서 하는 쪽은 이 함수 대신 같은 잠금 안에서 [recalculateRecommendation]을 바로 부른다.
+         */
+        fun onPerceivedExertionSaved() {
+            val id = runId ?: return
+            backgroundScope.launch { reportWriteLock.withLock { recalculateRecommendation(id) } }
+        }
+
+        // [reportWriteLock]을 잡은 채로 부른다. 확정 전이고 기기 보조값이 있는 기록만 다시 계산하고, 결과가 같으면 쓰지 않는다.
+        private suspend fun recalculateRecommendation(id: RunId) {
+            val detail = details.get(id).getOrNull() ?: return
+            if (detail.recommendationClosedAt != null) return
+            val record = runs.observe(id).first() ?: return
+            val updated = RecommendationUpdates.recalculated(record, reportRules) ?: return
+            runs.supplementReport(id, ReportResult(updated))
+        }
+
         override fun onCleared() {
+            closeRecommendation()
             val id = runId
             // 답하지 않고 화면을 떠났다. viewModelScope는 이미 취소돼 앱 범위에서 푼다.
             if (id != null && unansweredHold) {
@@ -205,6 +262,19 @@ class ResultViewModel
                 backgroundScope.launch { holds.release(id) }
             }
             super.onCleared()
+        }
+
+        // 화면을 떠나며 추천을 확정한다. 기기 보조값 행은 종료 처리가 쓰므로, 처리 중이면 끝난 뒤 떠난 시각으로 확정한다.
+        // 앞서 맡긴 체감 강도 저장·재계산이 끝난 뒤 확정하게 같은 잠금을 잡는다.
+        // 행이 없으면(다른 기기, 종료 처리 실패) 저장소가 거절하고 그대로 둔다.
+        private fun closeRecommendation() {
+            val id = runId ?: return
+            val closedAt = clock.now()
+            val pending = finalizing
+            backgroundScope.launch {
+                pending?.await()
+                reportWriteLock.withLock { details.closeRecommendation(id, closedAt) }
+            }
         }
 
         private fun ResultUiState.withCelebration(celebration: Celebration?): ResultUiState =

@@ -28,8 +28,7 @@ import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.route.RouteMapData
 import com.learnrun.core.designsystem.theme.LearnRunTheme
-import com.learnrun.core.domain.model.run.ImprovementKind
-import com.learnrun.core.domain.model.run.RecommendationKind
+import com.learnrun.core.domain.report.coaching.ReportPhrases
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.domain.report.slot.IntervalSectionModel
 import com.learnrun.feature.report.route.RouteMap
@@ -66,6 +65,7 @@ object ResultTestTags {
     const val CLOSE = "report_close"
     const val DETAILS = "report_details"
     const val CELEBRATION = "report_celebration"
+    const val RECOMMENDATION_ACKNOWLEDGE = "report_recommendation_acknowledge"
 
     fun block(block: ResultBlock): String = "report_block_${block.name}"
 }
@@ -115,6 +115,7 @@ fun ResultRoute(
         onClose = onClose,
         onOpenAssessment = onOpenAssessment,
         onCelebrationShown = viewModel::onCelebrationShown,
+        onAcknowledgeRecommendation = viewModel::acknowledgeRecommendation,
         modifier = modifier,
         slots = slots,
     )
@@ -129,6 +130,7 @@ fun ResultScreen(
     onOpenAssessment: (runId: String) -> Unit,
     modifier: Modifier = Modifier,
     onCelebrationShown: () -> Unit = {},
+    onAcknowledgeRecommendation: () -> Unit = {},
     slots: ResultScreenSlots = ResultScreenSlots(),
 ) {
     val screenModifier =
@@ -163,7 +165,7 @@ fun ResultScreen(
         }
 
         is ResultUiState.Ready -> {
-            ReadyContent(state, onKeep, onDiscard, onClose, onCelebrationShown, slots, screenModifier)
+            ReadyContent(state, onKeep, onDiscard, onClose, onCelebrationShown, onAcknowledgeRecommendation, slots, screenModifier)
         }
     }
 }
@@ -175,6 +177,7 @@ private fun ReadyContent(
     onDiscard: () -> Unit,
     onClose: () -> Unit,
     onCelebrationShown: () -> Unit,
+    onAcknowledgeRecommendation: () -> Unit,
     slots: ResultScreenSlots,
     modifier: Modifier,
 ) {
@@ -203,13 +206,8 @@ private fun ReadyContent(
         state.interval?.let { model -> Block(ResultBlock.INTERVAL) { slots.intervalSection(model) } }
         state.fatigue?.let { model -> Block(ResultBlock.FATIGUE) { FatigueSlotSection(model) } }
         Block(ResultBlock.IMPROVEMENT) { ImprovementBlock(state.improvement) }
-        recommendationText(state.recommendation)?.let { text ->
-            Block(ResultBlock.RECOMMENDATION) {
-                LearnRunCard {
-                    SectionTitle(stringResource(R.string.report_recommendation_title))
-                    SectionBody(text)
-                }
-            }
+        state.recommendation?.let { line ->
+            Block(ResultBlock.RECOMMENDATION) { RecommendationBlock(line, onAcknowledgeRecommendation) }
         }
         if (state.aiFeedback?.state == AiFeedbackState.WAITING || state.aiFeedback?.state == AiFeedbackState.READY) {
             Block(ResultBlock.AI_FEEDBACK) { AiFeedbackSlotSection(state.aiFeedback) }
@@ -383,19 +381,29 @@ private fun SummaryBlock(summary: ResultSummary) {
 private fun ImprovementBlock(improvement: ImprovementLine) {
     LearnRunCard {
         SectionTitle(stringResource(R.string.report_improvement_title))
-        // FATIGUE는 008 문구 그대로. report.fix.* 문구는 스토리 3(T057·T058)에서 늘어나고, 그 전에는 모두 report.fix.none 문구다.
-        val fatigueText = improvement.fatigueText.takeIf { improvement.kind == ImprovementKind.FATIGUE }
-        SectionBody(fatigueText ?: stringResource(R.string.report_fix_none))
+        // FATIGUE는 008 문구 그대로, 나머지는 ReportPhrases(checkCoachPhrases 검사 대상) 문구다.
+        SectionBody(improvement.text)
     }
 }
 
+/** 추천 문구와 "알겠어요" 버튼 하나(FR-021). 누른 뒤에는 버튼을 거둔다. 004에는 아무것도 넘기지 않는다. */
 @Composable
-private fun recommendationText(kind: RecommendationKind?): String? =
-    when (kind) {
-        RecommendationKind.MAINTENANCE -> stringResource(R.string.report_recommendation_maintenance)
-        RecommendationKind.CHALLENGE -> stringResource(R.string.report_recommendation_challenge)
-        RecommendationKind.NONE, null -> null
+private fun RecommendationBlock(
+    line: RecommendationLine,
+    onAcknowledge: () -> Unit,
+) {
+    LearnRunCard {
+        SectionTitle(stringResource(R.string.report_recommendation_title))
+        SectionBody(ReportPhrases.text(line.phraseKey))
+        if (!line.acknowledged) {
+            LearnRunSecondaryButton(
+                text = stringResource(R.string.report_recommendation_acknowledge),
+                onClick = onAcknowledge,
+                modifier = Modifier.testTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE),
+            )
+        }
     }
+}
 
 private fun evennessLabel(evenness: SplitEvenness): Int =
     when (evenness) {

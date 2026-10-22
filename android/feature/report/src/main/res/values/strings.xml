@@ -59,12 +59,10 @@
     <string name="report_ai_waiting">한 줄 피드백을 기다리고 있어요.</string>
     <string name="report_xp">+%1$d XP</string>
 
-    <!-- 다음에 고칠 점·다음 달리기 추천(FR-017·FR-020). 문구 키는 report.fix.* -->
+    <!-- 다음에 고칠 점·다음 달리기 추천(FR-017·FR-020·FR-021). 문구(report.fix.*·report.recommend.*)는 checkCoachPhrases가 검사하는 core:domain ReportPhrases에 있다. -->
     <string name="report_improvement_title">다음에 고칠 점</string>
-    <string name="report_fix_none">지금처럼 달려요.</string>
     <string name="report_recommendation_title">다음 달리기 추천</string>
-    <string name="report_recommendation_maintenance">다음에도 기록 유지 달리기를 해요.</string>
-    <string name="report_recommendation_challenge">다음엔 기록 도전을 해 봐요.</string>
+    <string name="report_recommendation_acknowledge">알겠어요</string>
 
     <!-- 비교 대상 축하(FR-011). 대상 이름은 011 이정표의 targetName -->
     <string name="report_celebration_title">축하해요!</string>
