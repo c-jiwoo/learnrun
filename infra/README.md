@@ -1,6 +1,6 @@
 # EC2 개발 서버 (k15e104.p.ssafy.io)
 
-설정은 이 폴더에서 고치고 커밋한다. 서버에서는 `/srv/S15P31E104`에서 `git pull`만 하고, 직접 고치는 건 env 파일뿐이다.
+설정은 이 폴더에서 고치고 커밋한다. 서버에서는 `/home/ubuntu/workspace/S15P31E104`에서 `git pull`만 하고, 직접 고치는 건 env 파일뿐이다.
 
 | 구성 | 설치 | 위치 |
 | --- | --- | --- |
@@ -25,14 +25,13 @@
 ## 처음 한 번
 
 ```bash
-sudo git clone https://lab.ssafy.com/s15-final/S15P31E104.git /srv/S15P31E104
-sudo chown -R ubuntu:ubuntu /srv/S15P31E104
-cd /srv/S15P31E104/infra
+mkdir -p ~/workspace && git clone https://lab.ssafy.com/s15-final/S15P31E104.git /home/ubuntu/workspace/S15P31E104
+cd /home/ubuntu/workspace/S15P31E104/infra
 
 # Docker 기본 publish 주소, tailscaled 다음에 Docker 기동, ufw
 echo '{"ip": "127.0.0.1", "log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "3"}}' | sudo tee /etc/docker/daemon.json
 sudo mkdir -p /etc/systemd/system/docker.service.d
-sudo ln -sf /srv/S15P31E104/infra/systemd/docker-after-tailscale.conf /etc/systemd/system/docker.service.d/after-tailscale.conf
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/systemd/docker-after-tailscale.conf /etc/systemd/system/docker.service.d/after-tailscale.conf
 sudo systemctl daemon-reload && sudo systemctl restart docker
 sudo ufw default deny incoming
 sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow in on tailscale0
@@ -46,10 +45,10 @@ cp jenkins/jenkins.env.example jenkins/jenkins.env
 # nginx 80번(인증서 없이 뜬다) → 인증서 → 443번
 sudo mkdir -p /var/www/certbot
 sudo rm -f /etc/nginx/sites-enabled/default
-sudo ln -sf /srv/S15P31E104/infra/nginx/learnrun-http.conf /etc/nginx/sites-enabled/learnrun-http
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun-http.conf /etc/nginx/sites-enabled/learnrun-http
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot certonly --webroot -w /var/www/certbot -d k15e104.p.ssafy.io
-sudo ln -sf /srv/S15P31E104/infra/nginx/learnrun.conf /etc/nginx/sites-enabled/learnrun
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun.conf /etc/nginx/sites-enabled/learnrun
 sudo nginx -t && sudo systemctl reload nginx
 
 # Jenkins
@@ -70,5 +69,5 @@ cd jenkins && docker compose up -d --build
 - 후보도 같은 DB를 쓰므로 Flyway 마이그레이션은 후보가 먼저 적용한다. 실패한 이미지가 적용한 마이그레이션은 되돌리지 않는다.
 
 ```bash
-cd /srv/S15P31E104/infra/dev-server && ./deploy.sh <commit>
+cd /home/ubuntu/workspace/S15P31E104/infra/dev-server && ./deploy.sh <commit>
 ```
