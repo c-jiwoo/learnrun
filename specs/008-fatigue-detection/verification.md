@@ -1,5 +1,27 @@
 # 008 검증 기록
 
+## fix: 코칭·세션 안정성 리뷰 보완 (2026-10-22 실행, 2026-10-23 정리)
+
+- 수정 커밋: `c181a7a9`. 최신 dev(`7c80e3f2`)를 합친 `17948f95`에서 최종 검증했다.
+- 일시적인 Skipped(`STALE`, `IN_CALL`, `FOCUS_DENIED`, `TTS_UNAVAILABLE`)는 신호·문구별 최소 90초 재시도 간격을 적용한다. 모든 SkipReason을 명시적으로 처리하며 `EXPIRED`의 다음 tick 재평가는 유지한다.
+- 결과 미수신은 요청 만료 시간 + 1초 뒤 timeout으로 해제한다. 늦은 이전 ticket 결과는 무시하고 요청·메트로놈 예외도 일시 실패로 처리한다. 코루틴 취소는 전파한다.
+- 시작·복원은 별도 job에서 실행하고 종료·재시작 때 취소한다. 세대 번호로 뒤늦은 구독 생성을 막고, snapshot이 없으면 저장된 모드를 확인해 워치 전용 기록에서 음성 세션을 만들지 않는다.
+- 신호 feed는 buffer가 차면 발행을 suspend해 이벤트를 버리지 않는다. SamplesDropped는 같은 락을 기다리지 않는 플래그로 처리해, 신호 전달이 막혀도 뒤따르는 Finished를 처리할 수 있다.
+- 종료 시 기존 관찰자에게 `closed=true`·빈 목록을 전달하고 snapshot 참조를 제거한다. 같은 run 재시작에서는 기존 관찰자를 유지한다.
+- 중간 기록 복원 시 신호 id와 발화 상태를 유지한다. 006의 처음 1km 대체 문구를 포함한 로그로 발화 간격·횟수를 복원하며, 로그 없이 `spoken=true`만 남았으면 해당 신호의 안내를 보수적으로 막는다.
+- 일시 저장 실패는 최신 신호 상태를 id별로 유지하고 다음 프레임에 재시도한다. 세션 종료까지 계속 실패하는 저장을 보장하는 것은 아니다.
+- 회귀 테스트 16개 추가: 모든 SkipReason, 우선순위, 발화 로그 복원, 초기화 중 종료·재시작, snapshot 없는 휴대폰·워치 시작, 결과 timeout·늦은 결과, 요청 예외, SamplesDropped, 저장 실패, 열린 신호 복원·재시작, 느린 구독자, 종료 시 메모리 정리 등을 확인했다.
+
+```powershell
+.\gradlew.bat :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :core:domain:ktlintCheck :feature:fatigue:ktlintCheck :core:domain:lint :feature:fatigue:lintDebug :app:assembleFakeDebug --max-workers=2 --continue --console=plain
+```
+
+- 최종 실행: 2026-10-22 17:58~18:01 KST, 소요 3분 31초. 결과: `BUILD SUCCESSFUL`.
+- domain 1,301개, fixtures 334개, fatigue 34개: 총 1,669개 통과. 실패·오류·건너뜀 0개.
+- domain·fatigue의 lint·ktlint와 휴대폰 FakeDebug APK 빌드 통과.
+- 로컬 로그: `%TEMP%\learnrun-us2-stability-merged.log`. 선행 실행은 `learnrun-us2-stability-validation.log`, `learnrun-us2-stability-final.log`, `learnrun-us2-stability-policy.log`에 남아 있다.
+- 이번 수정 뒤 전체 CI 테스트·워치 빌드·실기기 검증은 다시 실행하지 않았다. 아래 초기 US2 검사에서 발견한 이미지 테스트 2개 실패도 이번 수정 대상이 아니다.
+
 ## fix: 신호 저장과 006 중간 저장의 경합 (2026-10-22)
 
 - MR !134 리뷰 수정. 신호 저장이 기록을 읽고 진행 수치를 다시 쓰는 동안 006 중간 저장이 끼면 최신 수치가 옛 값으로 덮이는 문제를 재현했다.
