@@ -129,7 +129,7 @@ Epic: S15P31E104-208
 
 ### Implementation for User Story 3
 
-- [ ] T049 [US3] `observe`에 로컬 동의 상태와 run 시작 snapshot `aiConsentId`를 합쳐 `ConsentOff`를 내보내도록 구현 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt)
+- [x] T049 [US3] `observe`에 로컬 동의 상태와 run 시작 snapshot `aiConsentId`를 합쳐 `ConsentOff`를 내보내도록 구현 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt)
 - [ ] T050 [US3] 동의 안내 컴포넌트 `AiFeedbackConsentNotice`(안내 한 줄과 설정 > 개인정보·동의 이동 링크) 추가. AI 자리는 009 `AiFeedbackSlotSection`이 그리므로 009가 `ConsentOff`일 때 이 컴포넌트를 쓰도록 연결한다(다른 spec 연동) (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackConsentNotice.kt)
 - [ ] T051 [US3] `FakeFeedbackApi`에 `CONSENT_WITHDRAWN`·`CONSENT_VERSION_CHANGED`·`RECONSENTED` 시나리오별 `NO_CONSENT` 응답 추가 (android/core/data/src/fake/kotlin/com/learnrun/core/data/feedback/FakeFeedbackApi.kt, T017과 같은 위치)
 - [x] T071 [P] [US3] 철회 정리 통합 테스트(embedded PostgreSQL): `AI_FEEDBACK` 철회 뒤 철회한 동의 행(`consentId`)에 묶인 요청의 `inputSummary`·`rawResponse`·`validation`·표본 링크와 표본 항목 `inputSummary`가 null/삭제되고 `purgeReason=CONSENT_WITHDRAWN`, `feedback_results` 문장·상태 유지, 다른 계정 행 그대로, 재동의해도 되살리지 않음, 재동의 뒤 새 동의 행으로 만든 요청은 지우지 않음, 이미 `RETENTION`으로 정리된 행의 사유는 그대로, 철회 순간 호출 중이던 요청은 응답이 와도 본문을 저장하지 않고 `NO_CONSENT`(T046에서 확인), 이벤트 없이도 매시 job이 같은 결과(spec US3-5, SC-008) (server/src/test/java/com/learnrun/feedback/retention/FeedbackConsentPurgeIntegrationTest.java)
