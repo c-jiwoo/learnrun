@@ -56,7 +56,8 @@ pipeline {
     options {
         timestamps()
         ansiColor('xterm')
-        disableConcurrentBuilds()
+        // 빌드는 executor 수(2)만큼 동시에 돈다. 동시 빌드는 workspace@2 같은 별도 workspace를 쓰고 Gradle 캐시는 같이 쓴다.
+        // 배포만 아래 lock으로 한 번에 하나씩 한다.
         timeout(time: 60, unit: 'MINUTES')
         gitLabConnection('lab-ssafy')
     }
@@ -150,7 +151,18 @@ pipeline {
                     sh './gradlew bootJar'
                     sh 'docker build -t learnrun-server:${GIT_COMMIT} .'
                 }
-                sh 'bash infra/dev-server/deploy.sh ${GIT_COMMIT}'
+                // 동시에 끝난 dev 빌드가 배포를 겹치거나, 늦게 끝난 옛 커밋이 새 커밋을 덮어쓰지 않게 한다.
+                sh '''
+                    flock /var/jenkins_home/learnrun-deploy.lock bash -c '
+                        last=$(cat /var/jenkins_home/learnrun-deployed 2>/dev/null || true)
+                        if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null && git merge-base --is-ancestor "$GIT_COMMIT" "$last"; then
+                            echo "더 새 커밋($last)이 이미 배포돼 있어 건너뛴다."
+                            exit 0
+                        fi
+                        bash infra/dev-server/deploy.sh "$GIT_COMMIT"
+                        echo "$GIT_COMMIT" > /var/jenkins_home/learnrun-deployed
+                    '
+                '''
             }
         }
     }

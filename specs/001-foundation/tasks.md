@@ -48,6 +48,7 @@ Epic: S15P31E104-82
 - [x] T161 서버 clone 위치를 `/srv/S15P31E104`에서 `/home/ubuntu/workspace/S15P31E104`로 옮긴다. 폴더를 그대로 옮기고(서버 env 파일 포함) nginx·Docker drop-in 심볼릭 링크와 두 compose를 새 위치에서 다시 올린 뒤 quickstart E-1·E-2·E-2b와 Jenkins 로그인을 확인한다 (T158 변경) (infra/README.md, infra/jenkins/compose.yaml, specs/001-foundation/research.md) (S15P31E104-216)
 - [x] T162 Jenkins 플러그인을 더한다: 단계별 막대 현황(`pipeline-stage-view`)·단계 그래프(`pipeline-graph-view`), 콘솔 색상(`ansicolor`), Android lint·컴파일 경고 수집(`warnings-ng`, Jenkinsfile `recordIssues`, 빌드 성패는 바꾸지 않음), 상태 배지(`embeddable-build-status`), Grafana 연동용 지표(`prometheus`, tailnet 전용), OS를 따르는 테마(`dark-theme`) (T159 변경) (infra/jenkins/plugins.txt, infra/jenkins/casc.yaml, Jenkinsfile) (S15P31E104-216)
 - [ ] T163 Mattermost 빌드 알림에 결과별 GIF를 붙인다: MR 빌드는 MR 링크, push 빌드는 커밋 링크를 메시지에 달고, 성공은 `success.gif`, 실패는 `failure.gif`를 저장소 `infra/nginx/static/ci/`에 두고 공개 nginx `/static/ci/`로 제공하며, 알림은 색 막대(성공 초록·실패 빨강)와 GIF를 attachment로 보낸다. nginx(`www-data`)는 `ubuntu` 그룹으로 clone을 읽는다 (T138 변경) (Jenkinsfile, infra/nginx/learnrun.conf, infra/nginx/static/ci/, infra/README.md) (S15P31E104-93)
+- [ ] T165 Jenkins 빌드를 동시에 돌린다. `disableConcurrentBuilds`를 빼고 배포만 lock(`flock`)으로 하나씩, 더 새 커밋이 이미 배포됐으면 건너뛴다 (T137 변경) (Jenkinsfile) (S15P31E104-93)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
