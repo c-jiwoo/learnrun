@@ -1,6 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 009 결과 화면 자리 표시. 실제 화면은 U1 T045가 붙인다. -->
     <string name="report_result_title">달리기 결과</string>
+    <!-- 결과 화면을 붙이지 않은 그래프(테스트)의 자리 표시 화면 -->
     <string name="report_result_placeholder_message">결과 화면을 준비하고 있어요.</string>
+    <string name="report_result_missing">기록을 찾을 수 없어요.</string>
+    <string name="report_close">닫기</string>
+
+    <!-- 판정 줄(FR-003·FR-008·FR-036). 점수·별은 쓰지 않는다. -->
+    <string name="report_verdict_passed">통과</string>
+    <string name="report_verdict_failed">미통과</string>
+    <string name="report_verdict_pending">판정 중</string>
+    <string name="report_ratio_line">목표 페이스로 달린 시간 %1$d%% · 기준 %2$d%%</string>
+    <string name="report_interval_ratio_line">빠른 구간 평균 달성률 %1$d%% · 기준 %2$d%%</string>
+    <string name="report_split_evenness_label">구간 페이스 고르기</string>
+    <string name="report_split_evenness_value">구간 페이스 차이 %1$d%%</string>
+    <string name="report_split_evenness_even">고름</string>
+    <string name="report_split_evenness_normal">보통</string>
+    <string name="report_split_evenness_uneven">들쭉날쭉</string>
+    <string name="report_record_label">목표 거리 기록</string>
+    <string name="report_record_calculating">계산 중</string>
+    <string name="report_record_not_reached">목표 거리 미완주</string>
+    <string name="report_duration_goal_achieved">목표 시간을 채웠어요.</string>
+    <string name="report_duration_goal_missed">목표 시간은 다 채우지 못했어요.</string>
+
+    <!-- 짧은 기록(FR-006) -->
+    <string name="report_short_question">저장할까요?</string>
+    <string name="report_short_question_detail">짧은 기록이라 판정하지 않아요.</string>
+    <string name="report_short_keep">보관</string>
+    <string name="report_short_discard">버리기</string>
+    <string name="report_short_kept">이 기록은 판정 없이 보관했어요.</string>
+    <string name="report_short_not_judged">짧은 기록이라 판정하지 않았어요.</string>
+
+    <!-- 경로 지도 -->
+    <string name="report_route_title">경로</string>
+    <string name="report_route_start">출발</string>
+    <string name="report_route_end">도착</string>
+
+    <!-- 요약 수치(FR-009) -->
+    <string name="report_summary_distance">거리</string>
+    <string name="report_summary_time">시간</string>
+    <string name="report_summary_pace">평균 페이스</string>
+    <string name="report_summary_cadence">케이던스</string>
+    <string name="report_summary_steps">걸음 수</string>
+    <string name="report_summary_calories">칼로리(추정)</string>
+    <string name="report_summary_not_measured">측정 안 됨</string>
+    <string name="report_summary_distance_value">%1$s km</string>
+    <string name="report_summary_cadence_value">%1$d spm</string>
+    <string name="report_summary_steps_value">%1$,d걸음</string>
+    <string name="report_summary_calories_value">%1$d kcal</string>
+
+    <!-- 자리 블록 -->
+    <string name="report_interval_title">인터벌 결과</string>
+    <string name="report_interval_bar">%1$d구간 달성률 %2$s</string>
+    <string name="report_interval_excluded">판정 제외</string>
+    <string name="report_interval_no_value">-</string>
+    <string name="report_fatigue_title">피로 구간</string>
+    <string name="report_fatigue_pending">피로 신호를 확인하고 있어요.</string>
+    <string name="report_ai_waiting">한 줄 피드백을 기다리고 있어요.</string>
+    <string name="report_xp">+%1$d XP</string>
+
+    <!-- 다음에 고칠 점·다음 달리기 추천(FR-017·FR-020). 문구 키는 report.fix.* -->
+    <string name="report_improvement_title">다음에 고칠 점</string>
+    <string name="report_fix_none">지금처럼 달려요.</string>
+    <string name="report_recommendation_title">다음 달리기 추천</string>
+    <string name="report_recommendation_maintenance">다음에도 기록 유지 달리기를 해요.</string>
+    <string name="report_recommendation_challenge">다음엔 기록 도전을 해 봐요.</string>
+
+    <string name="report_details">자세히 보기</string>
 </resources>

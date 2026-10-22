@@ -1,0 +1,354 @@
+package com.learnrun.feature.report
+
+import com.learnrun.core.designsystem.route.RouteMapData
+import com.learnrun.core.designsystem.route.RouteSample
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.ImprovementKind
+import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RecommendationKind
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.TrackSegmentKind
+import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.model.run.TrackingEndReason
+import com.learnrun.core.domain.report.ReportDetail
+import com.learnrun.core.domain.report.ReportRuleSet
+import com.learnrun.core.domain.report.ShortRunPolicy
+import com.learnrun.core.domain.report.ShortRunRules
+import com.learnrun.core.domain.report.coaching.ImprovementSelector
+import com.learnrun.core.domain.report.slot.AiFeedbackSlot
+import com.learnrun.core.domain.report.slot.FatigueSectionModel
+import com.learnrun.core.domain.report.slot.IntervalSectionMapper
+import com.learnrun.core.domain.report.slot.IntervalSectionModel
+import com.learnrun.core.domain.report.slot.ResultSlot
+import com.learnrun.core.domain.report.slot.SlotModel
+import com.learnrun.core.domain.report.slot.XpBadge
+import com.learnrun.feature.report.navigation.ReportEntry
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+/**
+ * 결과 화면 상태(contracts/screen-slots.md `ResultUiState`). 기록이 Room에서 바뀌면 다시 만들고, 바뀌지 않은 블록은 Compose가 건너뛴다.
+ * 비교 대상 축하(011)·오늘의 한 장(US5)·체감 강도(US2)는 화면의 자리 composable로 받는다(`ResultScreenSlots`).
+ */
+sealed interface ResultUiState {
+    /** 첫 Room 방출 전. */
+    data object Loading : ResultUiState
+
+    /** run이 없다. "버리기"로 지웠거나 다른 계정 기록이다. */
+    data object Missing : ResultUiState
+
+    /** 측정 기록. 003 결과 흐름(유효·무효, 체감 강도, 사다리 선택)으로 넘긴다(FR-008·FR-037). */
+    data class Assessment(
+        val runId: String,
+    ) : ResultUiState
+
+    data class Ready(
+        val runId: String,
+        val entry: ReportEntry,
+        val header: ResultHeader,
+        val route: RouteMapData,
+        val summary: ResultSummary,
+        val slots: Map<ResultSlot, SlotModel?>,
+        val improvement: ImprovementLine,
+        val recommendation: RecommendationKind?,
+        val perceivedExertion: Int?,
+    ) : ResultUiState {
+        val interval: IntervalSectionModel? get() = slots[ResultSlot.INTERVAL] as? IntervalSectionModel
+        val fatigue: FatigueSectionModel? get() = slots[ResultSlot.FATIGUE] as? FatigueSectionModel
+        val aiFeedback: AiFeedbackSlot? get() = slots[ResultSlot.AI_FEEDBACK] as? AiFeedbackSlot
+        val xp: XpBadge? get() = slots[ResultSlot.XP] as? XpBadge
+    }
+}
+
+/** 판정 줄의 통과 자리. */
+enum class Verdict {
+    PASSED,
+    FAILED,
+
+    // 004 판정 중(FR-036). 통과·미통과를 보이지 않는다.
+    PENDING,
+
+    // 측정·짧은 기록처럼 통과를 매기지 않는다.
+    NONE,
+}
+
+/** 구간 페이스 고르기 정도(report-rules.json `variationBands`). */
+enum class SplitEvenness {
+    EVEN,
+    NORMAL,
+    UNEVEN,
+}
+
+/** 구간 페이스 고르기 지표. [percent]는 변동계수 × 100 내림이다. 0~100 점수로 바꾸지 않는다(FR-002). */
+data class SplitEvennessLine(
+    val percent: Int,
+    val evenness: SplitEvenness,
+)
+
+/** RECORD 축 목표 거리 실측 기록 자리(FR-034~036). */
+sealed interface RecordLine {
+    data class Measured(
+        val movingMs: Long,
+    ) : RecordLine
+
+    data object Calculating : RecordLine
+
+    data object NotReached : RecordLine
+}
+
+/** 짧은 기록(FR-006) 판정 줄 대신 보이는 내용. */
+enum class ShortRunNotice {
+    // "저장할까요?"(보관 / 버리기)
+    ASK,
+
+    // 보관했거나, 이미 서버에 반영돼 버리기를 해도 지우지 않았다. "판정 없이 보관" 문구.
+    KEPT_WITHOUT_JUDGEMENT,
+
+    // 묻지 않는 짧은 기록(다시 열기·hold 해제 뒤). 판정하지 않았다는 안내만.
+    NOT_JUDGED,
+}
+
+data class ResultHeader(
+    val verdict: Verdict,
+    val isInterval: Boolean,
+    // 일반 기록: "목표 페이스로 달린 시간 N% · 기준 70%"의 N
+    val ratioPercent: Int?,
+    // 인터벌: "빠른 구간 평균 달성률 N% · 기준 70%"의 N
+    val intervalAchievementPercent: Int?,
+    val thresholdPercent: Int,
+    val splitEvenness: SplitEvennessLine?,
+    val record: RecordLine?,
+    // DURATION 축 목표 시간 달성(006 값 복사). 통과와 따로 보인다(FR-007).
+    val durationGoalAchieved: Boolean?,
+    val shortRun: ShortRunNotice?,
+)
+
+/** 요약 수치. null이면 "측정 안 됨"(FR-009). */
+data class ResultSummary(
+    val distanceMeters: Double,
+    val movingMs: Long,
+    val averagePaceSecPerKm: Double?,
+    val cadenceSpm: Int?,
+    val stepCount: Long?,
+    val caloriesKcal: Int?,
+)
+
+/** 다음에 고칠 점 하나. [fatigueText]는 008 `ImprovementHint.text`(FATIGUE일 때만). */
+data class ImprovementLine(
+    val kind: ImprovementKind,
+    val phraseKey: String,
+    val fatigueText: String?,
+)
+
+/** 짧은 기록 질문에 답한 결과. 프로세스가 다시 만들어져도 묻지 않게 저장한다. */
+enum class ShortRunAnswer {
+    KEPT,
+    DISCARD_KEPT,
+}
+
+/** 저장된 기록을 화면 상태로 바꾼다. 다시 판정하지 않고 저장된 값만 읽는다. */
+object ResultUiStateFactory {
+    fun create(
+        record: RunRecord?,
+        detail: ReportDetail?,
+        held: Boolean,
+        entry: ReportEntry,
+        answer: ShortRunAnswer?,
+        fatigue: FatigueSectionModel?,
+        aiFeedback: AiFeedbackSlot,
+        xp: XpBadge?,
+        rules: ReportRuleSet = ReportRuleSet.Default,
+    ): ResultUiState {
+        if (record == null) return ResultUiState.Missing
+        val runId = record.id.toString()
+        if (record.kind == RunKind.ASSESSMENT) return ResultUiState.Assessment(runId)
+        val interval = IntervalSectionMapper.map(record)
+        val shortRun = shortRunNotice(record, held, entry, answer, rules)
+        return ResultUiState.Ready(
+            runId = runId,
+            entry = entry,
+            header = header(record, detail, interval, shortRun, rules),
+            route = route(record.tracking),
+            summary = summary(record),
+            slots =
+                mapOf(
+                    ResultSlot.INTERVAL to interval,
+                    ResultSlot.FATIGUE to fatigue,
+                    ResultSlot.AI_FEEDBACK to aiFeedback,
+                    ResultSlot.XP to xp?.takeIf { it.amount > 0 },
+                ),
+            improvement = improvement(record, fatigue),
+            recommendation = record.report?.recommendation?.kind,
+            perceivedExertion = record.report?.perceivedExertion,
+        )
+    }
+
+    /** 짧은 기록인지. 004 목표를 채웠거나 시작 실패면 짧아도 정상 판정 대상이다(FR-006). */
+    fun isShortRun(
+        record: RunRecord,
+        rules: ReportRuleSet = ReportRuleSet.Default,
+    ): Boolean =
+        record.kind != RunKind.ASSESSMENT &&
+            !record.inProgress &&
+            record.tracking.completed != true &&
+            record.tracking.trackingEndReason != TrackingEndReason.START_FAILED &&
+            ShortRunPolicy.isShort(record.tracking, ShortRunRules(rules.minDistanceMeters.toDouble(), rules.minMovingMs))
+
+    // hold가 있거나 "워치만" 짧은 기록을 결과 알림으로 열었을 때만 묻는다(data-model 5절). hold 여부는 매번 Room에서 읽은 값이다.
+    private fun shortRunNotice(
+        record: RunRecord,
+        held: Boolean,
+        entry: ReportEntry,
+        answer: ShortRunAnswer?,
+        rules: ReportRuleSet,
+    ): ShortRunNotice? {
+        val short = isShortRun(record, rules)
+        val watchOnlyAsk = record.mode == RunMode.WATCH && short && entry == ReportEntry.NOTIFICATION
+        return when {
+            answer != null -> ShortRunNotice.KEPT_WITHOUT_JUDGEMENT
+            held || watchOnlyAsk -> ShortRunNotice.ASK
+            short && record.report?.passed == null -> ShortRunNotice.NOT_JUDGED
+            else -> null
+        }
+    }
+
+    private fun header(
+        record: RunRecord,
+        detail: ReportDetail?,
+        interval: IntervalSectionModel?,
+        shortRun: ShortRunNotice?,
+        rules: ReportRuleSet,
+    ): ResultHeader {
+        val report = record.report
+        val isInterval = record.kind == RunKind.INTERVAL
+        val pending = report == null || (record.kind == RunKind.CHALLENGE && record.judgement.status == JudgementStatus.PENDING)
+        val verdict =
+            when {
+                shortRun != null -> Verdict.NONE
+
+                pending -> Verdict.PENDING
+
+                // 기록 도전은 004 판정, 그 외는 report passed(contracts/result-values.md). 인터벌은 007 값.
+                record.kind == RunKind.CHALLENGE -> challengeVerdict(record.judgement.status)
+
+                isInterval -> passedVerdict(interval?.passed)
+
+                else -> passedVerdict(report?.passed)
+            }
+        return ResultHeader(
+            verdict = verdict,
+            isInterval = isInterval,
+            ratioPercent = if (isInterval || shortRun != null) null else report?.inRangeTimeRatio?.let(::floorPercent),
+            intervalAchievementPercent = if (isInterval) interval?.fastAverageAchievement?.let(::floorPercent) else null,
+            thresholdPercent = floorPercent(rules.passRatio),
+            splitEvenness = if (isInterval || shortRun != null) null else report?.splitPaceCv?.let { evenness(it, rules) },
+            record = recordLine(record, pending),
+            durationGoalAchieved =
+                if (record.start.axis ==
+                    Axis.DURATION
+                ) {
+                    detail?.durationGoalAchieved ?: record.tracking.durationGoalAchieved
+                } else {
+                    null
+                },
+            shortRun = shortRun,
+        )
+    }
+
+    private fun challengeVerdict(status: JudgementStatus): Verdict =
+        when (status) {
+            JudgementStatus.PASSED -> Verdict.PASSED
+            JudgementStatus.FAILED -> Verdict.FAILED
+            JudgementStatus.PENDING -> Verdict.PENDING
+            JudgementStatus.NOT_APPLICABLE -> Verdict.NONE
+        }
+
+    private fun passedVerdict(passed: Boolean?): Verdict =
+        when (passed) {
+            true -> Verdict.PASSED
+            false -> Verdict.FAILED
+            null -> Verdict.NONE
+        }
+
+    private fun recordLine(
+        record: RunRecord,
+        pending: Boolean,
+    ): RecordLine? {
+        if (record.start.axis != Axis.RECORD) return null
+        val measurement = record.report?.targetDistanceMeasurement
+        return when {
+            measurement != null -> RecordLine.Measured(measurement.movingMs)
+            pending -> RecordLine.Calculating
+            else -> RecordLine.NotReached
+        }
+    }
+
+    fun evenness(
+        cv: Double,
+        rules: ReportRuleSet = ReportRuleSet.Default,
+    ): SplitEvennessLine {
+        val band =
+            when {
+                cv < rules.variationBands.evenBelowCv -> SplitEvenness.EVEN
+                cv >= rules.variationBands.unevenFromCv -> SplitEvenness.UNEVEN
+                else -> SplitEvenness.NORMAL
+            }
+        return SplitEvennessLine(percent = floorPercent(cv), evenness = band)
+    }
+
+    private fun summary(record: RunRecord): ResultSummary {
+        val tracking = record.tracking
+        val cadence =
+            tracking.cadenceSamples
+                .takeIf { it.isNotEmpty() && tracking.cadenceValid != false }
+                ?.map { it.spm }
+                ?.average()
+                ?.roundToInt()
+        return ResultSummary(
+            distanceMeters = tracking.distanceMeters,
+            movingMs = tracking.movingMs,
+            averagePaceSecPerKm = tracking.averagePaceSecPerKm,
+            cadenceSpm = cadence,
+            // 동작 권한이 없어 케이던스가 없으면 걸음 수도 측정 안 됨이다(US1-7).
+            stepCount = if (cadence == null) null else tracking.stepCount,
+            caloriesKcal =
+                record.report
+                    ?.calories
+                    ?.caloriesKcal
+                    ?.roundToInt(),
+        )
+    }
+
+    /** 경로 점과 `SIGNAL_LOST` 구간으로 그릴 경로를 만든다. 열린 구간은 마지막 점까지로 본다. */
+    fun route(tracking: Tracking): RouteMapData {
+        val points = tracking.routePoints
+        val lastAt = points.maxOfOrNull { it.at.toEpochMilli() } ?: 0L
+        val signalLost =
+            tracking.segments
+                .filter { it.kind == TrackSegmentKind.SIGNAL_LOST }
+                .map { it.startedAt.toEpochMilli()..(it.endedAt?.toEpochMilli() ?: lastAt) }
+        return RouteMapData.from(points.map { RouteSample(it.latitude, it.longitude, it.at.toEpochMilli()) }, signalLost)
+    }
+
+    private fun improvement(
+        record: RunRecord,
+        fatigue: FatigueSectionModel?,
+    ): ImprovementLine {
+        val saved = record.report?.improvement
+        val kind = saved?.kind ?: ImprovementKind.NONE
+        return ImprovementLine(
+            kind = kind,
+            phraseKey = saved?.phraseKey ?: ImprovementSelector.NONE_PHRASE_KEY,
+            fatigueText = if (kind == ImprovementKind.FATIGUE) fatigue?.improvementHint?.text else null,
+        )
+    }
+
+    private fun floorPercent(ratio: Double): Int = floor(ratio * PERCENT + EPSILON).toInt()
+
+    private const val PERCENT = 100
+
+    // 0.70 × 100 = 69.999…처럼 부동소수 오차로 한 칸 내려가지 않게 한다.
+    private const val EPSILON = 1e-9
+}

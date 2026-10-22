@@ -166,6 +166,7 @@ object NavigationTestTags {
 // assessment: 003 측정 결과·제안 저장소. 없으면(화면 뼈대 테스트) 측정 화면 대신 자리 표시 화면을 그린다.
 // stages: 001 스테이지 저장소. 003 재선택 안내가 사다리 예약을 읽는다.
 // runScreen: 006 달리기 화면. 끝나면 runId로 009 결과 화면에 간다. 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
+// resultScreen: 009 결과 화면. 닫기·측정 결과(003)로 넘기기 콜백을 받는다. 없으면(화면 뼈대 테스트) 자리 표시 화면이다.
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
 // voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
@@ -183,6 +184,15 @@ fun LearnRunNavHost(
     assessment: AssessmentRepository? = null,
     stages: StageRepository? = null,
     runScreen: (@Composable (onFinished: (runId: String) -> Unit) -> Unit)? = null,
+    resultScreen: (
+        @Composable (
+            runId: String,
+            entry: ReportEntry,
+            onClose: () -> Unit,
+            onOpenAssessment: (runId: String) -> Unit,
+        ) -> Unit
+    )? =
+        null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
@@ -383,8 +393,27 @@ fun LearnRunNavHost(
                     DestinationPlaceholder(title = stringResource(R.string.run_title))
                 }
             }
-            // 009 결과 화면. U1이 실제 화면을 붙이기 전까지는 009 자리 표시 화면이다.
-            reportGraph()
+            // 009 결과 화면. resultScreen이 없으면(화면 뼈대 테스트) 009 자리 표시 화면이다.
+            // 닫기는 우선 이전 화면으로 돌아간다. 들어온 경로별 닫기(FR-037)는 T047 ReportNavigation이 대신한다.
+            reportGraph(
+                resultScreen =
+                    resultScreen?.let { screen ->
+                        { runId, entry ->
+                            screen(
+                                runId,
+                                entry,
+                                { navController.popBackStack() },
+                                { id ->
+                                    Id.parse(id).getOrNull()?.let { assessmentRunId ->
+                                        navController.navigate(AssessmentRoutes.result(assessmentRunId)) {
+                                            popUpTo(ReportRoutes.RESULT) { inclusive = true }
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    },
+            )
             // 003 측정 결과·사다리 제안·실력 재기.
             assessmentGraph(
                 repository = assessment,
