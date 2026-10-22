@@ -34,7 +34,7 @@ Epic: S15P31E104-208
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다
 
-- [ ] T004 `feedback_requests`(runId unique), `feedback_results`(PK runId), `feedback_reactions`, `feedback_review_samples`·`feedback_review_items`·`feedback_review_links`, `feedback_settings`·`feedback_settings_history` 테이블 migration 작성. `feedback_requests`에 `purged_at`·`purge_reason` 포함. 파일 이름은 Flyway 정수 버전 규칙에 맞춰 dev의 마지막 번호 다음(작성 시점 V24)으로 둔다(`V010_1`은 10.1로 읽혀 이미 적용된 V22·V23보다 앞서므로 쓰지 않는다. 다른 spec 연동 참고) (server/src/main/resources/db/migration/V24__feedback.sql)
+- [x] T004 `feedback_requests`(runId unique), `feedback_results`(PK runId), `feedback_reactions`, `feedback_review_samples`·`feedback_review_items`·`feedback_review_links`, `feedback_settings`·`feedback_settings_history` 테이블 migration 작성. `feedback_requests`에 `purged_at`·`purge_reason` 포함. 파일 이름은 Flyway 정수 버전 규칙에 맞춰 dev의 마지막 번호 다음(작성 시점 V24)으로 둔다(`V010_1`은 10.1로 읽혀 이미 적용된 V22·V23보다 앞서므로 쓰지 않는다. 다른 spec 연동 참고) (server/src/main/resources/db/migration/V24__feedback.sql)
 - [ ] T005 [P] `FeedbackStatus` enum과 `FeedbackRequest`·`FeedbackResult`·`FeedbackSettings` JPA 엔티티·repository 작성 (server/src/main/java/com/learnrun/feedback/application/)
 - [ ] T006 [P] `FeedbackInput` DTO를 research R3 허용 필드만으로 작성(`checkIn.painAreas` 목록, 인터벌 다섯 값 `interval*` 포함). 좌표·이름·닉네임·연락처·계정 식별자·날짜를 담을 필드를 두지 않는다 (server/src/main/java/com/learnrun/feedback/input/FeedbackInput.java)
 - [ ] T007 [P] 입력 항목 목록(인터벌 항목 포함)과 대응 `AI_FEEDBACK` 동의 문구 버전을 담은 `input-items-v1.json` 작성. 인터벌 항목이 들어간 001 동의 문구 버전이 아직 없으므로 그 버전 값은 다른 spec 연동에 적은 협의 결과를 따른다 (server/src/main/resources/feedback/input-items-v1.json)
@@ -207,7 +207,9 @@ Epic: S15P31E104-208
 - **001 동의 문구 버전(인터벌 항목)**: clarify(2026-10-22)로 인터벌 결과(빠른 구간 평균 달성률·통과·계획/끝낸 구간 수·완료)를 입력에 넣는다. 001 `AI_FEEDBACK` 동의 문구(V5 seed `1.0.0`)에는 이 항목 설명이 없으므로 001이 문구를 고치고 버전을 올려야 한다(spec FR-008, research R4). 그 전까지 `input-items-v1.json`의 `consentTextVersion`은 `1.0.0`으로 두되 항목 파일에 `pendingConsentUpdate`로 표시하고, 운영 환경에서는 001 문구 반영 전에 생성을 켜지 않는다. 001 담당 확인 필요.
 - **001 Flyway 번호**: 010 tasks 초안의 `V010_1__feedback.sql`은 Flyway가 10.1로 읽어 dev에 이미 있는 V22·V23보다 앞선다. 기존 DB에서는 out-of-order로 검증에 실패하므로 정수 다음 번호(V24)를 쓴다. 여러 spec이 동시에 migration을 추가하면 같은 번호가 겹칠 수 있으니, 번호 배정 규칙(예: spec별 대역)을 001과 정해야 한다.
 - **001 동의 이력 읽기(철회 정리)**: `FeedbackPurgeService`(T072)가 001 `consent_records`의 `AI_FEEDBACK` 행 `withdrawn_at`을 읽어 철회한 계정을 찾는다. 001 표를 쓰지는 않는다. 001이 동의 철회 이벤트를 따로 내보내게 되면 매시 조회 대신 이벤트로 바꿀 수 있다.
-- **001 계정 삭제**: 010의 모든 표(`feedback_*`)를 001 삭제 절차에 넣어야 한다(data-model "001 엔티티와의 관계"). 001 삭제 job에 010 표를 추가하는 일은 001 담당과 맞춘다.
+- **001 계정 삭제**: 001 `AccountPurgeJob`은 `users` 행을 지우고 사용자 소유 표를 FK cascade로 지운다. V24의 사용자 소유 표(`feedback_requests`·`feedback_results`·`feedback_reactions`)는 `runs (id, user_id)` 복합 FK cascade로 함께 지워지고, `feedback_review_links`도 요청 삭제로 따라 지워진다(T004 테스트). 계정 식별자가 없는 `feedback_review_items`의 입력 요약 정리는 US4 보관 정리에서 링크 기준으로 처리한다.
+- **004 migration 테스트**: `StageMigrationEmbeddedPostgresTest`가 V21 뒤 적용 목록을 정확히 `[22, 23]`으로 검사해 V24를 더하자 실패했다. 뒤 spec의 migration이 붙어도 깨지지 않게 앞 두 개만 비교하도록 그 assertion 한 줄만 고쳤다(T004). 004 담당에게 알린다.
+- **012 등 다른 spec의 change_log**: 001 `change_log.entity_type` CHECK는 PROFILE·CONSENT·RUN·FOUNDATION만 허용한다. 010은 001 표를 고치지 않고 `feedback_results.change_seq`로 자체 증분 순번을 둔다. 001 cursor 체계에 합치려면 001 CHECK 확장이 필요하다(US1 `listFeedbackChanges` 구현 때 다시 본다).
 - **007 인터벌 요약 값**: 010은 `tracking.intervalSummary`의 `fastAverageRatio`·`passed`·`finishedWorkSegments`·`plannedWorkSegments`·`completed`를 그대로 읽는다. 007이 종료 시 이 값을 채우지 않으면 인터벌 run 입력이 null로 나간다.
 - **009 결과 화면 AI 자리**: AI 자리는 기다리는 동안 고정 높이 로딩 표시를 두고, 8초가 지나거나 실패하면 오류 문구 없이 접힌다(spec FR-016). 접힐 때 아래 항목이 한 번 위로 올라오므로 009 화면 배치와 스크린샷 테스트 기준을 맞춘다.
 - **011 기록 상세**: 결과 화면 진입 8초 뒤 도착한 문장은 011 상세에서만 보인다(spec FR-014). 011 상세에 `AiFeedbackDetailSection`을 끼울 자리가 필요하다.

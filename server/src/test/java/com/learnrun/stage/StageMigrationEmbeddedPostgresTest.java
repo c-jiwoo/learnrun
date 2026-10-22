@@ -28,7 +28,9 @@ class StageMigrationEmbeddedPostgresTest {
 
     var upgraded = EmbeddedPostgresSupport.flyway(upgrade).migrate();
 
-    assertEquals(List.of("22", "23"), upgraded.migrations.stream().map(it -> it.version).toList());
+    // 뒤 spec의 migration(010 V24 등)이 더해져도 V21 다음에 22·23이 순서대로 적용되는지만 본다.
+    assertEquals(
+        List.of("22", "23"), upgraded.migrations.stream().map(it -> it.version).limit(2).toList());
     assertEquals(owner, jdbc.queryForObject("SELECT id FROM users", UUID.class));
     assertStageTables(jdbc);
     assertEquals(0, EmbeddedPostgresSupport.flyway(upgrade).migrate().migrationsExecuted);
