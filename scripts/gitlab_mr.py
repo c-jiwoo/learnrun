@@ -3,7 +3,10 @@
 규칙: docs/conventions/jira.md "이름 규칙", .gitlab/merge_request_templates/Default.md
 사용:
   python scripts/gitlab_mr.py --title "S001-U1 feat: 이메일 가입 - S15P31E104-104" --body-file mr.md            # 확인만
-  python scripts/gitlab_mr.py --title "..." --body-file mr.md --target dev --apply                                # 반영
+  python scripts/gitlab_mr.py --title "..." --body-file mr.md --target dev --apply --draft                        # Draft로 만든다
+  python scripts/gitlab_mr.py --title "..." --body-file mr.md --target dev --apply --ready                        # ready로 바꾸고 빌드를 건다
+
+Draft MR은 Jenkins가 빌드하지 않는다. --ready는 Draft를 풀고 MR에 /jenkins 댓글을 남겨 빌드를 건다.
 
 인증: 이미 저장된 git 자격 증명(git credential fill)을 쓴다.
   비밀번호 자리에 PAT가 저장돼 있으면 그대로 쓰고, 계정 비밀번호면 GitLab OAuth 토큰으로 바꿔 쓴다.
@@ -117,6 +120,9 @@ def main():
     ap.add_argument("--body-file", required=True, help="MR 설명 마크다운 파일")
     ap.add_argument("--target", help="대상 브랜치. 없으면 GitLab 프로젝트의 기본 브랜치")
     ap.add_argument("--apply", action="store_true", help="GitLab에 반영한다. 없으면 확인만 한다.")
+    state = ap.add_mutually_exclusive_group()
+    state.add_argument("--draft", action="store_true", help="Draft로 만들거나 Draft로 되돌린다.")
+    state.add_argument("--ready", action="store_true", help="Draft를 풀고 /jenkins 댓글로 빌드를 건다.")
     args = ap.parse_args()
 
     body = Path(args.body_file).read_text(encoding="utf-8")
@@ -143,14 +149,24 @@ def main():
     check_sync(branch, target)
     found = gl.request("GET", f"/api/v4/projects/{pid}/merge_requests?state=opened&source_branch="
                               f"{urllib.parse.quote(branch, safe='')}")
-    fields = {"title": args.title, "description": body, "squash": False}  # 체크박스별 커밋을 남기려고 squash를 끈다.
+    # GitLab은 제목 앞 "Draft:"로 Draft 여부를 정한다. 옵션이 없으면 지금 상태를 유지한다.
+    draft = args.draft or (not args.ready and bool(found) and found[0].get("draft"))
+    title = f"Draft: {args.title}" if draft else args.title
+    fields = {"title": title, "description": body, "squash": False}  # 체크박스별 커밋을 남기려고 squash를 끈다.
     if found:
         mr = gl.request("PUT", f"/api/v4/projects/{pid}/merge_requests/{found[0]['iid']}", fields)
         print(f"기존 MR !{mr['iid']}의 제목과 설명을 바꿨다: {mr['web_url']}")
     else:
+        if args.ready:
+            sys.exit("--ready는 열린 MR이 있어야 한다. 먼저 --draft로 만든다.")
         mr = gl.request("POST", f"/api/v4/projects/{pid}/merge_requests",
                         {**fields, "source_branch": branch, "target_branch": target})
         print(f"MR !{mr['iid']}를 만들었다: {mr['web_url']}")
+    print("상태: Draft (Jenkins 빌드·자동 리뷰 안 함)" if draft else "상태: ready")
+    if args.ready:
+        # ready로 바꾸기만 하면 새 커밋이 없어 Jenkins trigger가 걸리지 않는다.
+        gl.request("POST", f"/api/v4/projects/{pid}/merge_requests/{mr['iid']}/notes", {"body": "/jenkins"})
+        print("MR에 /jenkins 댓글을 남겨 빌드를 걸었다.")
 
 
 if __name__ == "__main__":
