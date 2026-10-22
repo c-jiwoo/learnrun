@@ -117,22 +117,26 @@ object ChartSeriesBuilder {
         return TimeRange(start, maxOf(start, end))
     }
 
-    // 위치 기반 지표(PACE·GAP·ELEVATION)의 값 없는 구간: SIGNAL_LOST·APP_GAP과 위치를 오래 못 받은 점 사이.
+    // 위치 기반 지표(PACE·GAP·ELEVATION)의 값 없는 구간: 일시정지, SIGNAL_LOST·APP_GAP·STOPPED_EXCLUDED, 위치를 오래 못 받은 점 사이.
     private fun positionGaps(
         tracking: Tracking,
         timeline: RouteTimeline,
         openEnd: Instant,
     ): List<TimeRange> {
+        val pauses = tracking.pauses.map { TimeRange(it.startedAt, it.endedAt ?: openEnd) }
         val segments =
             tracking.segments
-                .filter { it.kind == TrackSegmentKind.SIGNAL_LOST || it.kind == TrackSegmentKind.APP_GAP }
+                .filter { it.kind in POSITION_GAP_SEGMENTS }
                 .map { TimeRange(it.startedAt, it.endedAt ?: openEnd) }
         val unobserved =
             (0 until timeline.pairCount)
                 .filter { isLongUnobserved(timeline, it) }
                 .map { TimeRange(timeline.points[it].at, timeline.points[it + 1].at) }
-        return merge(segments + unobserved)
+        return merge(pauses + segments + unobserved)
     }
+
+    private val POSITION_GAP_SEGMENTS =
+        setOf(TrackSegmentKind.SIGNAL_LOST, TrackSegmentKind.APP_GAP, TrackSegmentKind.STOPPED_EXCLUDED)
 
     private fun isLongUnobserved(
         timeline: RouteTimeline,
@@ -200,7 +204,7 @@ object ChartSeriesBuilder {
         val distances = timeline.cumulativeDistances()
         return timeline.points.indices.mapNotNull { index ->
             val at = timeline.points[index].at
-            if (gaps.any { at > it.start && at < it.end }) return@mapNotNull null
+            if (gaps.covers(at)) return@mapNotNull null
             FinalGapResolver.demAltitudeAt(profile, distances[index])?.let { ChartPoint(at, it) }
         }
     }

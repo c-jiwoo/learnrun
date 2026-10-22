@@ -110,6 +110,34 @@ class ChartSeriesBuilderTest {
         raw.forEach { assertEquals(360.0, it.value, 1e-6) }
     }
 
+    @Test
+    fun `일시정지·멈춤 구간은 위치 지표의 값 없는 구간이라 커서 값이 없다`() {
+        // 0~60초 달림, 60~90초 일시정지, 90~150초 달림, 150~180초 STOPPED_EXCLUDED, 180~240초 달림.
+        val run =
+            ChartRuns.run(
+                tracking(listOf(Leg(60, 360.0), Leg(30, null), Leg(60, 360.0), Leg(30, null), Leg(60, 360.0))) {
+                    copy(
+                        pauses = listOf(ReportTracks.pause(START, 60, 90, PauseKind.MANUAL)),
+                        segments = listOf(ReportTracks.segment(0, START, TrackSegmentKind.STOPPED_EXCLUDED, 150, 180)),
+                    )
+                },
+            )
+
+        val data = ChartSeriesBuilder.build(run, elevationProfile = flatProfile(2_000.0))
+
+        val stops = listOf(TimeRange(at(60), at(90)), TimeRange(at(150), at(180)))
+        listOf(Metric.PACE, Metric.GAP, Metric.ELEVATION).forEach { metric ->
+            assertEquals(stops, data.series.getValue(metric).gaps, "$metric")
+        }
+        listOf(Metric.PACE, Metric.GAP).forEach { metric ->
+            val series = data.series.getValue(metric)
+            assertNull(series.valueAt(at(75)), "$metric")
+            assertNull(series.valueAt(at(165)), "$metric")
+            assertEquals(at(60), series.valueAt(at(60))!!.at, "$metric")
+            assertEquals(at(91), series.valueAt(at(91))!!.at, "$metric")
+        }
+    }
+
     // 점 줄이기와 커서
 
     @Test
@@ -159,7 +187,7 @@ class ChartSeriesBuilderTest {
         val data = ChartSeriesBuilder.build(ChartRuns.run(twoHours()))
 
         data.series.values.forEach { series ->
-            listOf(0L, 1_200_000L, 1_200_400L, 1_200_600L, 3_333_333L, 7_199_999L, 9_000_000L).forEach { offset ->
+            listOf(0L, 1_200_000L, 1_200_400L, 1_200_600L, 3_333_333L, 7_199_999L, 7_205_000L).forEach { offset ->
                 val cursor = START.plusMillis(offset)
                 val expected = series.raw.minBy { abs(it.at.toEpochMilli() - cursor.toEpochMilli()) }
                 val found = series.valueAt(cursor)
@@ -170,6 +198,8 @@ class ChartSeriesBuilderTest {
                 )
                 assertTrue(found in series.raw)
             }
+            // 가장 가까운 원본 점이 SAMPLE_GAP_MS보다 멀면 값이 없다.
+            assertNull(series.valueAt(START.plusMillis(9_000_000L)))
         }
         // 20분 지점 심박은 원본 1,200초 값이다.
         assertEquals(
@@ -194,6 +224,28 @@ class ChartSeriesBuilderTest {
 
         assertNull(heart.valueAt(at(330)))
         assertEquals(at(299), heart.valueAt(at(299))!!.at)
+    }
+
+    @Test
+    fun `가장 가까운 원본 점이 SAMPLE_GAP_MS보다 멀면 커서 값이 없다`() {
+        val series = Series(Metric.CADENCE, emptyList(), listOf(ChartPoint(at(0), 170.0), ChartPoint(at(60), 172.0)), emptyList())
+
+        assertEquals(at(0), series.valueAt(at(10))!!.at)
+        assertNull(series.valueAt(at(30)))
+        assertEquals(at(60), series.valueAt(at(50))!!.at)
+        assertNull(series.valueAt(at(71)))
+    }
+
+    @Test
+    fun `값 없는 구간이 여러 개여도 커서가 든 구간을 찾는다`() {
+        val raw = (0L..100L).map { ChartPoint(at(it), it.toDouble()) }
+        val gaps = (0L until 10L).map { TimeRange(at(it * 10 + 2), at(it * 10 + 5)) }
+        val series = Series(Metric.CADENCE, raw, raw, gaps)
+
+        (0L..100L).forEach { second ->
+            val inside = second % 10 in 3L..4L
+            assertEquals(inside, series.valueAt(at(second)) == null, "$second")
+        }
     }
 
     // 심박

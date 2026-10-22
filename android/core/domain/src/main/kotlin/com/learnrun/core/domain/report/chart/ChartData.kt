@@ -1,6 +1,7 @@
 package com.learnrun.core.domain.report.chart
 
 import java.time.Instant
+import kotlin.math.abs
 
 // 지표 그래프 데이터(data-model 2절). 저장하지 않고 ChartSeriesBuilder가 기록에서 매번 만든다.
 
@@ -26,7 +27,7 @@ data class TimeRange(
 
 /**
  * 지표 하나의 선. [display]는 화면에 그릴 점(지표당 `chartMaxPoints` 이하), [raw]는 커서 값을 찾는 원본이다.
- * [gaps]는 값이 없는 구간이라 선을 끊는다.
+ * [gaps]는 값이 없는 구간이라 선을 끊는다. 시작 시각 순이고 서로 겹치지 않는다.
  */
 data class Series(
     val metric: Metric,
@@ -34,12 +35,16 @@ data class Series(
     val raw: List<ChartPoint>,
     val gaps: List<TimeRange>,
 ) {
+    init {
+        assert(gaps.zipWithNext().all { (a, b) -> a.end <= b.start }) { "gaps는 시작 시각 순이고 겹치지 않아야 한다: $gaps" }
+    }
+
     /**
      * 커서 시각 [at]에 가장 가까운 원본 점. [raw]에서 이진 탐색한다(FR-026).
-     * 값이 없는 구간 안이거나 원본이 비었으면 null이다.
+     * 값이 없는 구간 안이거나, 원본이 비었거나, 가장 가까운 점이 [ChartSeriesBuilder.SAMPLE_GAP_MS]보다 멀면 null이다.
      */
     fun valueAt(at: Instant): ChartPoint? {
-        if (raw.isEmpty() || gaps.any { at > it.start && at < it.end }) return null
+        if (raw.isEmpty() || gaps.covers(at)) return null
         var low = 0
         var high = raw.size
         // at 이상인 첫 점.
@@ -49,13 +54,27 @@ data class Series(
         }
         val after = raw.getOrNull(low)
         val before = raw.getOrNull(low - 1)
-        return when {
-            after == null -> before
-            before == null -> after
-            at.toEpochMilli() - before.at.toEpochMilli() <= after.at.toEpochMilli() - at.toEpochMilli() -> before
-            else -> after
-        }
+        val nearest =
+            when {
+                after == null -> before
+                before == null -> after
+                at.toEpochMilli() - before.at.toEpochMilli() <= after.at.toEpochMilli() - at.toEpochMilli() -> before
+                else -> after
+            } ?: return null
+        return nearest.takeIf { abs(nearest.at.toEpochMilli() - at.toEpochMilli()) <= ChartSeriesBuilder.SAMPLE_GAP_MS }
     }
+}
+
+/** 시작 시각 순이고 겹치지 않는 구간 목록에서 [at]을 양 끝을 빼고 품은 구간이 있는지 이진 탐색한다. */
+internal fun List<TimeRange>.covers(at: Instant): Boolean {
+    var low = 0
+    var high = size
+    // start가 at 이상인 첫 구간.
+    while (low < high) {
+        val mid = (low + high) ushr 1
+        if (this[mid].start < at) low = mid + 1 else high = mid
+    }
+    return getOrNull(low - 1)?.let { at < it.end } ?: false
 }
 
 enum class BandKind {
