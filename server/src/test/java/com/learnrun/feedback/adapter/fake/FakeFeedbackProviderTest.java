@@ -32,7 +32,8 @@ class FakeFeedbackProviderTest {
           duration -> {
             slept.add(duration);
             return true;
-          });
+          },
+          true);
 
   @Test
   void script를_넣은_순서대로_쓰고_비면_기본_OK를_쓴다() {
@@ -100,6 +101,22 @@ class FakeFeedbackProviderTest {
     assertEquals(Duration.ofSeconds(3), limited.retryAfter());
     assertNull(raw.parsed());
     assertEquals(Duration.ofSeconds(2), slow.latency());
+  }
+
+  @Test
+  void 기본_fake는_prompt를_남기지_않고_켜도_최근_200건만_남긴다() {
+    FakeFeedbackProvider plain = new FakeFeedbackProvider(TestObjectMapper.instance);
+    FakeFeedbackProvider recording =
+        new FakeFeedbackProvider(TestObjectMapper.instance, duration -> true, true);
+
+    plain.generate(request("체크인 통증 무릎"));
+    for (int i = 0; i < FakeFeedbackProvider.MAX_RECORDED + 5; i++) {
+      recording.generate(request("요청 " + i));
+    }
+
+    assertEquals(List.of(), plain.received());
+    assertEquals(FakeFeedbackProvider.MAX_RECORDED, recording.received().size());
+    assertEquals("요청 5", recording.received().get(0).user());
   }
 
   @Test

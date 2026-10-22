@@ -29,5 +29,7 @@ class ProviderOutputParserTest {
     assertNull(parser.parse("{\"sentences\":\"잘 달렸어요\"}"));
     assertNull(parser.parse("{\"sentences\":[1, 2]}"));
     assertNull(parser.parse("{\"sentences\":[\"잘 달렸어요\"]"));
+    assertNull(parser.parse("{\"sentences\":[\"잘 달렸어요\"],\"nextAction\":3}"));
+    assertNull(parser.parse("{\"sentences\":[\"잘 달렸어요\"],\"nextAction\":[\"REST\"]}"));
   }
 }

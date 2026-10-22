@@ -47,7 +47,13 @@ public final class ProviderOutputParser {
       sentences.add(sentence.asText());
     }
     JsonNode nextAction = root.get("nextAction");
-    return new ProviderOutput(
-        sentences, nextAction == null || nextAction.isNull() ? null : nextAction.asText());
+    if (nextAction == null || nextAction.isNull()) {
+      return new ProviderOutput(sentences, null);
+    }
+    // sentences와 같이 문자열이 아니면 모양이 다른 응답으로 본다.
+    if (!nextAction.isTextual()) {
+      return null;
+    }
+    return new ProviderOutput(sentences, nextAction.asText());
   }
 }

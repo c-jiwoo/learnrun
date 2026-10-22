@@ -13,38 +13,46 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.CopyOnWriteArrayList;
 import lombok.extern.slf4j.Slf4j;
 import org.yaml.snakeyaml.Yaml;
 
 /**
  * 개발·테스트용 provider(contracts/feedback-provider.md "Fake provider"). 넣어 둔 {@link FakeScript}를 순서대로
- * 꺼내 응답하고, script가 비면 기본 OK 응답을 쓴다. 받은 prompt를 메모리에 남겨 테스트가 금지 정보를 검사할 수 있게 한다. 외부로 아무것도 보내지 않는다.
+ * 꺼내 응답하고, script가 비면 기본 OK 응답을 쓴다. 외부로 아무것도 보내지 않는다.
+ *
+ * <p>prompt에는 체크인·피로 같은 입력 요약이 들어가므로 기본은 기록하지 않는다. 테스트가 금지 정보를 검사할 때만 {@code recordPrompts}를 켠다(설정
+ * {@code learnrun.feedback.fake.record-prompts}). 켜도 최근 {@link #MAX_RECORDED}건만 남긴다.
  */
 @Slf4j
 public class FakeFeedbackProvider implements FeedbackProvider {
   static final List<String> DEFAULT_SENTENCES = List.of("오늘도 끝까지 잘 달렸어요.");
+  static final int MAX_RECORDED = 200;
 
   private final Queue<FakeScript> script = new ConcurrentLinkedQueue<>();
-  private final List<RenderedPrompt> received = new CopyOnWriteArrayList<>();
+  private final Deque<RenderedPrompt> received = new ArrayDeque<>();
   private final ObjectMapper objectMapper;
   private final ProviderOutputParser parser;
   private final Sleeper sleeper;
+  private final boolean recordPrompts;
 
+  /** prompt를 기록하지 않는 기본 fake. */
   public FakeFeedbackProvider(ObjectMapper objectMapper) {
-    this(objectMapper, Sleeper.REAL);
+    this(objectMapper, Sleeper.REAL, false);
   }
 
-  public FakeFeedbackProvider(ObjectMapper objectMapper, Sleeper sleeper) {
+  public FakeFeedbackProvider(ObjectMapper objectMapper, Sleeper sleeper, boolean recordPrompts) {
     this.objectMapper = objectMapper;
     this.parser = new ProviderOutputParser(objectMapper);
     this.sleeper = sleeper;
+    this.recordPrompts = recordPrompts;
   }
 
   @Override
@@ -54,7 +62,14 @@ public class FakeFeedbackProvider implements FeedbackProvider {
 
   @Override
   public ProviderOutcome generate(ProviderRequest request) {
-    received.add(request.prompt());
+    if (recordPrompts) {
+      synchronized (received) {
+        if (received.size() == MAX_RECORDED) {
+          received.removeFirst();
+        }
+        received.addLast(request.prompt());
+      }
+    }
     FakeScript next = script.poll();
     if (next == null) {
       next = FakeScript.ok(DEFAULT_SENTENCES, "MAINTENANCE");
@@ -77,12 +92,16 @@ public class FakeFeedbackProvider implements FeedbackProvider {
   /** 남은 script와 받은 prompt 기록을 비운다. */
   public void reset() {
     script.clear();
-    received.clear();
+    synchronized (received) {
+      received.clear();
+    }
   }
 
-  /** 지금까지 받은 prompt. 테스트가 금지 정보 유무를 본다. */
+  /** 최근 받은 prompt(최대 {@link #MAX_RECORDED}건). {@code recordPrompts}가 꺼져 있으면 빈 목록이다. */
   public List<RenderedPrompt> received() {
-    return List.copyOf(received);
+    synchronized (received) {
+      return List.copyOf(received);
+    }
   }
 
   /** {@code learnrun.feedback.fake.script} YAML 목록 파일을 읽어 뒤에 넣는다. */
