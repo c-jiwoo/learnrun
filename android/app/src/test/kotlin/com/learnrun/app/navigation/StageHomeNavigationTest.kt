@@ -7,11 +7,17 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.model.PreRunDraft
+import com.learnrun.core.domain.prerun.model.PreRunMode
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.assessment.locked.StageLockedTestTags
@@ -21,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -30,7 +37,10 @@ class StageHomeNavigationTest {
 
     private lateinit var navController: NavHostController
 
-    private fun show(reader: FakeTodayRunPlanReader) {
+    private fun show(
+        reader: FakeTodayRunPlanReader,
+        drafts: PreRunDraftRepository? = null,
+    ) {
         composeRule.setContent {
             navController = rememberNavController()
             LearnRunTheme(darkTheme = false) {
@@ -38,6 +48,8 @@ class StageHomeNavigationTest {
                     hasValidMeasurement = false,
                     todayRunPlanReader = reader,
                     navController = navController,
+                    stageAccountId = if (drafts == null) null else Id(UUID.fromString("bd42fbf5-b242-4cbb-8b31-1dff759a8765")),
+                    preRunDrafts = drafts,
                 )
             }
         }
@@ -98,6 +110,21 @@ class StageHomeNavigationTest {
 
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("5", substring = true)
+    }
+
+    @Test
+    fun `체크인을 마친 뒤 돌아오면 저장된 달리기 선택과 체크인을 복원한다`() {
+        val drafts = Drafts()
+        show(FakeTodayRunPlanReader(readyStagePlan()), drafts)
+        openStageStart()
+        composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
+        composeRule.onNodeWithText("뒤로").performClick()
+        openStageStart()
+        composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
+        composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().assertIsSelected()
+        composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().assertIsSelected()
     }
 
     @Test
@@ -175,17 +202,57 @@ class StageHomeNavigationTest {
     }
 
     @Test
-    fun `준비 중 plan이 잠기면 종류 선택 대신 측정 잠금을 표시한다`() {
+    fun `준비 중 첫 측정이 필요해지면 FIRST 측정 준비로 전환한다`() {
         val reader = FakeTodayRunPlanReader(readyStagePlan())
         show(reader)
         openStageStart()
         composeRule.runOnIdle { reader.publish(TodayRunPlan(9L, StageReadiness.NEEDS_FIRST_ASSESSMENT)) }
 
-        composeRule.onNodeWithTag(StageLockedTestTags.LOCKED).assertIsDisplayed()
+        composeRule.onNodeWithTag("run_start_assessment_first").assertIsDisplayed()
         composeRule.onNodeWithTag("stage_selection_challenge").assertDoesNotExist()
+    }
+
+    @Test
+    fun `준비 중 온보딩이 필요해지면 온보딩으로 전환한다`() {
+        val reader = FakeTodayRunPlanReader(readyStagePlan())
+        show(reader)
+        openStageStart()
+        composeRule.runOnIdle { reader.publish(TodayRunPlan(9L, StageReadiness.NEEDS_ONBOARDING)) }
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.ONBOARDING, navController.currentDestination?.route) }
+    }
+
+    @Test
+    fun `사다리 선택이 필요한데 결과가 없으면 첫 측정으로 추측하지 않고 오류를 보여준다`() {
+        val reader = FakeTodayRunPlanReader(readyStagePlan())
+        show(reader)
+        openStageStart()
+        composeRule.runOnIdle { reader.publish(TodayRunPlan(9L, StageReadiness.NEEDS_LADDER_SELECTION)) }
+        composeRule.onNodeWithText("선택할 측정 결과를 불러오지 못했어요. 홈으로 돌아가 다시 시도해 주세요").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route) }
     }
 
     private fun openStageStart() {
         composeRule.onNodeWithTag("stage_start_run").performScrollTo().performClick()
+    }
+
+    private class Drafts : PreRunDraftRepository {
+        private var value: PreRunDraft? = null
+
+        override suspend fun get(): DomainResult<PreRunDraft?> = DomainResult.Success(value)
+
+        override suspend fun save(draft: PreRunDraft): DomainResult<Unit> {
+            value = draft
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun discardOnExit(): DomainResult<Unit> {
+            if (value?.mode == PreRunMode.ASSESSMENT || value?.checkInCompletedAt == null) value = null
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun complete(): DomainResult<Unit> {
+            value = null
+            return DomainResult.Success(Unit)
+        }
     }
 }

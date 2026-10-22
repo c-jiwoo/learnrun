@@ -20,9 +20,12 @@ import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.RunPolicySlot
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
@@ -56,6 +59,15 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var todayRunPlanReader: TodayRunPlanReader
+
+    @Inject
+    lateinit var preRunDrafts: PreRunDraftRepository
+
+    @Inject
+    lateinit var clock: Clock
+
+    @Inject
+    lateinit var ids: IdGenerator
 
     @Inject
     lateinit var markLowerStageSuggested: MarkLowerStageSuggested
@@ -107,6 +119,9 @@ class MainActivity : ComponentActivity() {
                                 assessment = assessment,
                                 stages = stages,
                                 profiles = foundation.profiles,
+                                preRunDrafts = preRunDrafts,
+                                preRunClock = clock,
+                                preRunIds = ids,
                                 runScreen = { onFinished ->
                                     RunRoute(
                                         viewModel = hiltViewModel(),
