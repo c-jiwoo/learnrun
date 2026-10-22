@@ -162,7 +162,7 @@ class StageRepositoryImpl(
                         RunKind.ASSESSMENT -> null
                     }
                 val explicitSelection = request.selection
-                if (explicitSelection != null && explicitSelection.kind != kind) {
+                if (kind != null && explicitSelection != null && explicitSelection.kind != kind) {
                     return@transact validationFailure("SELECTION_STALE")
                 }
                 val now = clock.now()

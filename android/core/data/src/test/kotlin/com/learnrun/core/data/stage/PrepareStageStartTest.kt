@@ -611,6 +611,75 @@ class PrepareStageStartTest {
         }
 
     @Test
+    fun `측정 준비는 남아 있는 스테이지 선택을 무시하고 주간 상태와 교체 예약을 보존한다`() =
+        runTest {
+            val sample = seed()
+            val reserved =
+                sample.ladderReservations.single().copy(
+                    id = ids.newId(),
+                    boundary = ReservationBoundary.NEXT_STAGE_RUN,
+                    choice = LadderChoice.DEFAULT,
+                    selectedFirstGoal = sample.stageState!!.maintenanceGoal,
+                    selectedAt = clock.now(),
+                    status = LadderReservationStatus.RESERVED,
+                    appliedLadderId = null,
+                    startStageNumber = null,
+                    appliedAt = null,
+                    appliedWeek = null,
+                )
+            account.db.stageDao().upsertReservations(listOf(reserved.toEntity()))
+            val reservations = account.db.stageDao().listReservations(account.userId.toString())
+            val guide = account.db.weeklyRunGuideDao().get(account.userId.toString(), week)
+            val source = request()
+            val supplied =
+                source.startSnapshot!!.copy(
+                    challengeStageNumber = 4,
+                    challengeGoal = Goal(Axis.DISTANCE, distanceMeters = 4_000.0),
+                    preparedGoalSnapshot = source.goalSnapshot,
+                )
+            val input =
+                source.copy(
+                    kind = RunKind.ASSESSMENT,
+                    startSnapshot = supplied,
+                    checkIn = null,
+                    goalSnapshot =
+                        GoalSnapshot(
+                            GoalSnapshotKind.ASSESSMENT,
+                            null,
+                            null,
+                            null,
+                            AssessmentConfiguration.COMFORTABLE,
+                            5_400_000,
+                        ),
+                )
+            clock.advance(Duration.ofDays(7))
+            for (kind in RunSlotKind.entries) {
+                val selection = RunSelection(kind, StageSelection.Lower(99))
+                val prepared = stages().prepareStart(input.copy(selection = selection)).getOrNull()!!
+                assertNull(prepared.ladderId)
+                assertNull(prepared.currentStageNumber)
+                assertNull(prepared.selectedStageNumber)
+                assertNull(prepared.challengeStageNumber)
+                assertNull(prepared.challengeGoal)
+                assertNull(prepared.targetPace)
+                assertNull(prepared.preparedGoalSnapshot)
+                assertEquals(sample.stageState, stages().observe().first())
+                assertEquals(reservations, account.db.stageDao().listReservations(account.userId.toString()))
+                assertTrue(
+                    account.db
+                        .stageDao()
+                        .observeHistory(account.userId.toString())
+                        .first()
+                        .isEmpty(),
+                )
+                assertEquals(guide, account.db.weeklyRunGuideDao().get(account.userId.toString(), week))
+                assertNull(account.db.weeklyRunGuideDao().get(account.userId.toString(), week.plusWeeks(1)))
+                assertNull(account.db.stageRuleCursorDao().get(account.userId.toString()))
+                assertTrue(account.outbox().isEmpty())
+            }
+        }
+
+    @Test
     fun `기본 snapshot 없는 첫 측정도 프로필 입력만으로 준비한다`() =
         runTest {
             val profile = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 32, clock, account.userId).profile
