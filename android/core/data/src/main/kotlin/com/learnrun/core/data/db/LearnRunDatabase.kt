@@ -42,6 +42,18 @@ import com.learnrun.core.data.db.entity.run.RunSplitEntity
 import com.learnrun.core.data.db.entity.run.RunTargetDistanceMeasurementEntity
 import com.learnrun.core.data.db.entity.run.RunVoiceLogEntity
 import com.learnrun.core.data.db.entity.run.RunWeatherEntity
+import com.learnrun.core.data.engagement.room.NotificationSettingsDao
+import com.learnrun.core.data.engagement.room.NotificationSettingsEntity
+import com.learnrun.core.data.engagement.room.ReminderDao
+import com.learnrun.core.data.engagement.room.ReminderLogEntity
+import com.learnrun.core.data.engagement.room.ReminderScheduleEntity
+import com.learnrun.core.data.engagement.room.RunArrivalDao
+import com.learnrun.core.data.engagement.room.RunArrivalEntity
+import com.learnrun.core.data.engagement.room.StreakDao
+import com.learnrun.core.data.engagement.room.StreakStateEntity
+import com.learnrun.core.data.engagement.room.StreakWeekEntity
+import com.learnrun.core.data.engagement.room.XpAwardDao
+import com.learnrun.core.data.engagement.room.XpAwardEntity
 import com.learnrun.core.data.feedback.FeedbackDao
 import com.learnrun.core.data.feedback.FeedbackEntity
 import com.learnrun.core.data.feedback.FeedbackReactionEntity
@@ -79,9 +91,10 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 8: 010 AI 피드백 feedback_results·feedback_reactions 표 추가(표만 늘어 AutoMigration).
  * - 9: 004 즉시 프로필 변경 근거와 적용한 프로필 목표 추가(수동 8→9 migration).
  * - 10: 009 기록 카드 record_cards 표 추가(표만 늘어 AutoMigration).
+ * - 11: 012 xp_awards·streak_weeks·streak_state·notification_settings·reminder_schedule·reminder_logs·run_arrivals 표 추가(표만 늘어 AutoMigration).
  */
 @Database(
-    version = 10,
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -90,6 +103,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11),
     ],
     entities = [
         UserEntity::class,
@@ -134,6 +148,13 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         FeedbackEntity::class,
         FeedbackReactionEntity::class,
         RecordCardEntity::class,
+        XpAwardEntity::class,
+        StreakWeekEntity::class,
+        StreakStateEntity::class,
+        NotificationSettingsEntity::class,
+        ReminderScheduleEntity::class,
+        ReminderLogEntity::class,
+        RunArrivalEntity::class,
     ],
 )
 @TypeConverters(Converters::class)
@@ -177,4 +198,14 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun feedbackDao(): FeedbackDao
 
     abstract fun recordCardDao(): RecordCardDao
+
+    abstract fun xpAwardDao(): XpAwardDao
+
+    abstract fun streakDao(): StreakDao
+
+    abstract fun notificationSettingsDao(): NotificationSettingsDao
+
+    abstract fun reminderDao(): ReminderDao
+
+    abstract fun runArrivalDao(): RunArrivalDao
 }
