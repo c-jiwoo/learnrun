@@ -41,7 +41,7 @@ class FatigueEngineTest {
 
     @Test
     fun `빈 detector로 재생하면 신호가 없고 기준은 8분에 잡힌다`() {
-        val engine = FatigueEngine.replay(steady, contextOf(steady))
+        val engine = FatigueEngine.replay(steady, contextOf(steady), emptyList())
 
         assertTrue(engine.signals.isEmpty())
         assertNotNull(engine.baseline)
@@ -113,7 +113,7 @@ class FatigueEngineTest {
         assertEquals(steady.endedAt, engine.signals.single().endedAt)
     }
 
-    // movingMs가 [from, to) 안일 때만 참인 조건.
+    // 창 시작 이동 시간이 [from, to) 안일 때만 참인 조건.
     private fun between(
         kind: FatigueSignalKind,
         from: Long,
@@ -121,7 +121,8 @@ class FatigueEngineTest {
     ) = object : FatigueDetector {
         override val kind = kind
 
-        override fun evaluate(tick: EngineTick) = DetectorResult(condition = tick.frame.movingMs in from until to, requiredMs = 120_000L)
+        override fun evaluate(tick: EngineTick) =
+            DetectorResult(condition = tick.window.startMovingMs in from until to, requiredMs = 120_000L)
     }
 
     @Test
@@ -139,7 +140,7 @@ class FatigueEngineTest {
             listOf(
                 alwaysOn,
                 between(FatigueSignalKind.OVERLOAD, 9 * 60_000L, 13 * 60_000L),
-                between(FatigueSignalKind.FATIGUE, 15 * 60_000L, 20 * 60_000L),
+                between(FatigueSignalKind.DRIFT, 15 * 60_000L, 20 * 60_000L),
             )
 
         val signals = FatigueEngine.replay(steady, contextOf(steady), detectors).signals
@@ -152,7 +153,7 @@ class FatigueEngineTest {
         assertEquals(FatigueSignalKind.OVERLOAD, overload.kind)
         assertEquals(steady.startedAt.plus(Duration.ofMinutes(9)), overload.startedAt)
         assertEquals(steady.startedAt.plus(Duration.ofMinutes(13)), overload.endedAt)
-        assertEquals(FatigueSignalKind.FATIGUE, later.kind)
+        assertEquals(FatigueSignalKind.DRIFT, later.kind)
         assertEquals(steady.startedAt.plus(Duration.ofMinutes(15)), later.startedAt)
         assertEquals(steady.startedAt.plus(Duration.ofMinutes(20)), later.endedAt)
         assertEquals(3, signals.map { it.id }.toSet().size)
@@ -174,8 +175,31 @@ class FatigueEngineTest {
 
         val openedAt = broken.first { engine.step(it).opened.isNotEmpty() }
 
-        // 8:00부터 참이지만 1분 30초를 판정하지 않았으므로 이동 11:30에 연다. 시작 시각은 그대로 8:00이다.
-        assertEquals(11 * 60_000L + 30_000L, openedAt.movingMs)
-        assertEquals(steady.startedAt.plus(Duration.ofMinutes(8)), engine.signals.single().startedAt)
+        // 8~10분 창은 버림·끊김이 있어 판정하지 않는다. 10분부터 판정한 2분이 차는 12분 창 끝에 열리고(급변 걸러내기로 30초 늦게),
+        // 시작 시각은 판정을 다시 시작한 10분이다.
+        assertEquals(12 * 60_000L + 30_000L, openedAt.movingMs)
+        assertEquals(steady.startedAt.plus(Duration.ofMinutes(10)), engine.signals.single().startedAt)
+    }
+
+    @Test
+    fun `같은 종류 신호가 열려 있으면 새로 열지 않고 원인을 더한 뒤 마지막 원인이 풀릴 때 닫는다`() {
+        fun tagged(
+            cause: String,
+            from: Long,
+            to: Long,
+        ) = object : FatigueDetector {
+            override val kind = FatigueSignalKind.FATIGUE
+
+            override fun evaluate(tick: EngineTick) =
+                DetectorResult(condition = tick.window.startMovingMs in from until to, requiredMs = 120_000L, causes = listOf(cause))
+        }
+        // A는 10~14분, B는 13~18분. B는 A가 열려 있을 때 참이 되어 A 신호에 붙는다.
+        val detectors = listOf(tagged("PACE_UNSTABLE", 13 * 60_000L, 18 * 60_000L), tagged("CADENCE_DROP", 10 * 60_000L, 14 * 60_000L))
+
+        val signal = FatigueEngine.replay(steady, contextOf(steady), detectors).signals.single()
+
+        assertEquals(steady.startedAt.plus(Duration.ofMinutes(10)), signal.startedAt)
+        assertEquals(steady.startedAt.plus(Duration.ofMinutes(18)), signal.endedAt)
+        assertEquals(listOf("CADENCE_DROP", "PACE_UNSTABLE"), signal.causes)
     }
 }
