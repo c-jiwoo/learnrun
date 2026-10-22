@@ -1,0 +1,314 @@
+package com.learnrun.feature.report
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.fatigue.FatigueFinalizer
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.Improvement
+import com.learnrun.core.domain.model.run.ImprovementKind
+import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.Recommendation
+import com.learnrun.core.domain.model.run.RecommendationKind
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.report.DiscardOutcome
+import com.learnrun.core.domain.report.FinalReportWriter
+import com.learnrun.core.domain.report.ReportDetail
+import com.learnrun.core.domain.report.ReportDetailRepository
+import com.learnrun.core.domain.report.ReportRuleSet
+import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.StoredGapSource
+import com.learnrun.core.domain.report.UploadHoldRepository
+import com.learnrun.core.domain.report.coaching.ReportPhrases
+import com.learnrun.core.domain.report.judge.ReportJudgementEngine
+import com.learnrun.core.domain.report.slot.AiFeedbackSlot
+import com.learnrun.core.domain.report.slot.AiFeedbackSource
+import com.learnrun.core.domain.report.slot.FatigueSectionSource
+import com.learnrun.core.domain.report.slot.XpSource
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.InMemoryRunRepository
+import com.learnrun.core.fixtures.fake.RunRepositoryPerceivedExertionWriter
+import com.learnrun.core.fixtures.fake.RunRepositoryReportUpdateWriter
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.report.FakeElevationRepository
+import com.learnrun.core.fixtures.report.ReportStarts
+import com.learnrun.feature.report.ResultFixtures.record
+import com.learnrun.feature.report.ResultFixtures.report
+import com.learnrun.feature.report.navigation.ReportEntry
+import com.learnrun.feature.report.navigation.ReportRoutes
+import com.learnrun.feature.report.usecase.DistanceMilestoneRepository
+import com.learnrun.feature.report.usecase.FinalizeRunResultUseCase
+import com.learnrun.feature.report.usecase.MilestoneCelebration
+import com.learnrun.feature.report.usecase.MilestoneForRun
+import com.learnrun.feature.report.usecase.RunResultFinalizer
+import com.learnrun.feature.report.usecase.StageJudgementRequest
+import com.learnrun.feature.report.usecase.WatchReceiptStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Instant
+import java.time.ZoneId
+
+// T055: 고칠 점 하나, 추천 문구와 "알겠어요" 버튼 하나, 체감 4~5 선택 시 추천이 MAINTENANCE로 바뀜,
+// 닫을 때 recommendationClosedAt 확정, 004 예약 생성 0건. 실제 ResultViewModel을 fake 저장소에 붙여 결과 화면으로 확인한다.
+// 같은 내용의 기기 테스트는 androidTest/RecommendationTest.kt이고, 에뮬레이터가 없어 여기 Robolectric으로 돌린다.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = android.app.Application::class)
+class RecommendationTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val now: Instant = Instant.parse("2026-10-20T06:40:00Z")
+    private val clock = FixedClock(now, ZoneId.of("Asia/Seoul"))
+    private val runs = InMemoryRunRepository(ReportStarts.LADDER_ID, clock, SeededIdGenerator(1))
+    private val details = FakeDetails()
+    private val store = ViewModelStore()
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private val challenge =
+        record(
+            kind = RunKind.CHALLENGE,
+            axis = Axis.RECORD,
+            report =
+                report(
+                    ratio = 0.97,
+                    improvement = Improvement(ImprovementKind.SLOW, ReportPhrases.FIX_SLOW, mapOf("slowOutRatio" to 0.12)),
+                    recommendation = RecommendationKind.CHALLENGE,
+                ),
+            judgement = JudgementStatus.PASSED,
+        )
+
+    private lateinit var vm: ResultViewModel
+
+    @After
+    fun tearDown() = background.cancel()
+
+    private fun show(record: RunRecord = challenge) {
+        runBlocking { runs.restore(record) }
+        val viewModel = viewModel().also { vm = it }
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                ResultRoute(viewModel = viewModel, onClose = {}, onOpenAssessment = {})
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun viewModel(): ResultViewModel {
+        val finalize =
+            FinalizeRunResultUseCase(
+                runs = runs,
+                watchReceipt = WatchReceiptStatus { true },
+                elevation = FakeElevationRepository(),
+                fatigueFinalizer =
+                    object : FatigueFinalizer {
+                        override suspend fun finish(runId: RunId) = DomainResult.Failure(DomainError.Unavailable())
+                    },
+                engine = ReportJudgementEngine(clock, ReportRules.from(ReportRuleSet.Default)),
+                writer = FinalReportWriter { _, _, _ -> DomainResult.Success(Unit) },
+                stageJudgement = StageJudgementRequest { },
+                storedGap = StoredGapSource { DomainResult.Success(null) },
+                rules = ReportRuleSet.Default,
+            )
+        val factory =
+            viewModelFactory {
+                initializer {
+                    ResultViewModel(
+                        savedStateHandle =
+                            SavedStateHandle(
+                                mapOf(
+                                    ReportRoutes.RUN_ID to ResultFixtures.RUN_ID.toString(),
+                                    ReportRoutes.ENTRY to ReportEntry.FINISH.name,
+                                ),
+                            ),
+                        runs = runs,
+                        details = details,
+                        holds = NoHolds,
+                        fatigueSource = FatigueSectionSource.None,
+                        aiFeedbackSource = AiFeedbackSource { flowOf(AiFeedbackSlot.HIDDEN) },
+                        xpSource = XpSource.None,
+                        rules = ReportRuleSet.Default,
+                        backgroundScope = background,
+                        finalizer = RunResultFinalizer(finalize, background),
+                        celebration = MilestoneCelebration(NoMilestones),
+                        clock = clock,
+                        updatePerceivedExertion = UpdatePerceivedExertionUseCase(RunRepositoryPerceivedExertionWriter(runs)),
+                        reportUpdates = RunRepositoryReportUpdateWriter(runs),
+                    )
+                }
+            }
+        return ViewModelProvider.create(store, factory)[ResultViewModel::class]
+    }
+
+    private fun stored(): RunRecord = requireNotNull(runs.records().single())
+
+    // 결과 화면처럼 체감 강도를 고른다. 저장한 바로 뒤 같은 잠금 안에서 추천을 다시 계산한다.
+    private fun choosePerceivedExertion(value: Int) {
+        composeRule.runOnUiThread { vm.selectPerceivedExertion(value) }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `고칠 점은 하나만 보인다`() {
+        show()
+
+        val fixTexts =
+            listOf(ReportPhrases.FIX_VARIATION, ReportPhrases.FIX_FAST, ReportPhrases.FIX_SLOW, ReportPhrases.FIX_NONE)
+                .map(ReportPhrases::text)
+        val shown = fixTexts.sumOf { composeRule.onAllNodesWithText(it).fetchSemanticsNodes().size }
+        assertEquals(1, shown)
+        composeRule.onNodeWithText(ReportPhrases.text(ReportPhrases.FIX_SLOW)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `추천 문구와 알겠어요 버튼 하나가 보인다`() {
+        show()
+
+        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.RECOMMENDATION)).assertExists()
+        composeRule.onNodeWithText(ReportPhrases.text(ReportPhrases.RECOMMEND_CHALLENGE)).assertExists()
+        composeRule.onAllNodesWithText(ACKNOWLEDGE).assertCountEquals(1)
+        composeRule.onAllNodesWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).assertCountEquals(1)
+    }
+
+    @Test
+    fun `체감 강도 4~5를 고르면 추천이 기록 유지로 바뀐다`() {
+        show()
+
+        choosePerceivedExertion(4)
+
+        composeRule.onNodeWithText(ReportPhrases.text(ReportPhrases.RECOMMEND_MAINTENANCE)).assertExists()
+        composeRule.onAllNodesWithText(ReportPhrases.text(ReportPhrases.RECOMMEND_CHALLENGE)).assertCountEquals(0)
+        assertEquals(RecommendationKind.MAINTENANCE, stored().report?.recommendation?.kind)
+        assertEquals("RPE_HIGH", stored().report?.recommendation?.reason)
+
+        choosePerceivedExertion(5)
+        assertEquals(RecommendationKind.MAINTENANCE, stored().report?.recommendation?.kind)
+    }
+
+    @Test
+    fun `알겠어요를 누르면 응답을 저장하고 닫을 때 recommendationClosedAt을 확정한다`() {
+        show()
+
+        composeRule.onNodeWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(Recommendation(RecommendationKind.CHALLENGE, null, "ACKNOWLEDGED", now), stored().report?.recommendation)
+        composeRule.onAllNodesWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).assertCountEquals(0)
+        assertTrue(details.closed.isEmpty())
+
+        composeRule.runOnUiThread { store.clear() }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(ResultFixtures.RUN_ID to now), details.closed)
+        // 닫힌 뒤에는 체감 강도를 바꿔도 다시 계산하지 않는다.
+        choosePerceivedExertion(5)
+        assertEquals(RecommendationKind.CHALLENGE, stored().report?.recommendation?.kind)
+    }
+
+    @Test
+    fun `추천에 응답해도 004 예약이나 판정은 생기지 않는다`() {
+        show()
+
+        choosePerceivedExertion(5)
+        composeRule.onNodeWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { store.clear() }
+        composeRule.waitForIdle()
+
+        // ResultViewModel은 004 port를 받지 않는다. 바뀐 곳은 report 영역의 체감 강도·추천뿐이고 시작 조건·판정은 그대로다.
+        val after = stored()
+        assertEquals(challenge.start, after.start)
+        assertEquals(challenge.judgement, after.judgement)
+        assertEquals(challenge.report?.copy(perceivedExertion = 5, recommendation = after.report?.recommendation), after.report)
+    }
+
+    private class FakeDetails : ReportDetailRepository {
+        val closed = mutableListOf<Pair<RunId, Instant>>()
+        private val row =
+            MutableStateFlow<ReportDetail?>(
+                ReportDetail(
+                    runId = ResultFixtures.RUN_ID,
+                    judgementSkippedReason = null,
+                    inRangeMs = 1_746_000,
+                    judgedMs = 1_800_000,
+                    fastOutMs = 0,
+                    slowOutMs = 216_000,
+                    durationGoalAchieved = null,
+                    finalizedAt = ResultFixtures.STARTED_AT,
+                    recommendationClosedAt = null,
+                ),
+            )
+
+        override fun observe(runId: RunId): Flow<ReportDetail?> = row
+
+        override suspend fun get(runId: RunId): DomainResult<ReportDetail?> = DomainResult.Success(row.value)
+
+        override suspend fun save(detail: ReportDetail): DomainResult<Unit> = DomainResult.Success(Unit)
+
+        override suspend fun closeRecommendation(
+            runId: RunId,
+            closedAt: Instant,
+        ): DomainResult<Unit> {
+            closed += runId to closedAt
+            row.value = row.value?.let { if (it.recommendationClosedAt == null) it.copy(recommendationClosedAt = closedAt) else it }
+            return DomainResult.Success(Unit)
+        }
+    }
+
+    private object NoHolds : UploadHoldRepository {
+        override fun observeHeld(runId: RunId): Flow<Boolean> = flowOf(false)
+
+        override suspend fun isHeld(runId: RunId): DomainResult<Boolean> = DomainResult.Success(false)
+
+        override suspend fun hold(runId: RunId): DomainResult<Unit> = DomainResult.Success(Unit)
+
+        override suspend fun release(runId: RunId): DomainResult<Unit> = DomainResult.Success(Unit)
+
+        override suspend fun discard(runId: RunId): DomainResult<DiscardOutcome> = DomainResult.Success(DiscardOutcome.KEPT)
+
+        override suspend fun releaseAll(): DomainResult<Int> = DomainResult.Success(0)
+    }
+
+    private object NoMilestones : DistanceMilestoneRepository {
+        override fun observeForRun(runId: RunId): Flow<List<MilestoneForRun>> = flowOf(emptyList())
+
+        override suspend fun markCelebrated(
+            runId: RunId,
+            targetKey: String,
+        ): DomainResult<Unit> = DomainResult.Success(Unit)
+    }
+
+    private companion object {
+        const val ACKNOWLEDGE = "알겠어요"
+    }
+}

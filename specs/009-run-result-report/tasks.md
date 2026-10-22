@@ -128,14 +128,14 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 2
 
-- [ ] T048 [P] [US2] Compose UI 테스트 작성: "힘들어요" → 4 저장·강조, 다른 표정으로 변경, 고르지 않고 닫기 → null, 무효 측정은 블록 없음 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/PerceivedExertionTest.kt`)
-- [ ] T049 [P] [US2] 체감 강도 저장 use case 테스트 작성: `supplementReport`로 `perceivedExertion`만 바꾸고 확정 값(비율·통과·실측 기록·칼로리)은 그대로, 011 상세 진입에서도 같은 use case 사용 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCaseTest.kt`)
+- [x] T048 [P] [US2] Compose UI 테스트 작성: "힘들어요" → 4 저장·강조, 다른 표정으로 변경, 고르지 않고 닫기 → null, 무효 측정은 블록 없음 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/PerceivedExertionTest.kt`)
+- [x] T049 [P] [US2] 체감 강도 저장 use case 테스트 작성: `supplementReport`로 `perceivedExertion`만 바꾸고 확정 값(비율·통과·실측 기록·칼로리)은 그대로, 011 상세 진입에서도 같은 use case 사용 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCaseTest.kt`)
 
 ### Implementation for User Story 2
 
-- [ ] T050 [P] [US2] 체감 강도 저장 use case 구현. 011이 쓰도록 공개 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCase.kt`)
-- [ ] T051 [P] [US2] 토끼 표정 5단계(거뜬해요·괜찮아요·적당해요·힘들어요·한계예요) 선택 컴포넌트 구현 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/PerceivedExertionPicker.kt`)
-- [ ] T052 [US2] `ResultScreen`·`ResultViewModel`에 체감 강도 블록 연결, 선택할 때마다 저장 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
+- [x] T050 [P] [US2] 체감 강도 저장 use case 구현. 011이 쓰도록 공개 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/UpdatePerceivedExertionUseCase.kt`)
+- [x] T051 [P] [US2] 토끼 표정 5단계(거뜬해요·괜찮아요·적당해요·힘들어요·한계예요) 선택 컴포넌트 구현 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/PerceivedExertionPicker.kt`)
+- [x] T052 [US2] `ResultScreen`·`ResultViewModel`에 체감 강도 블록 연결, 선택할 때마다 저장 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
 
 **Checkpoint**: 체감 강도가 기록에 남고 008(민감 기준)·011이 읽을 수 있다. 추천 재계산(US2-4)은 다음 phase에서 연결한다.
 
@@ -149,17 +149,17 @@ Epic: S15P31E104-180
 
 ### Tests for User Story 3
 
-- [ ] T053 [P] [US3] 고칠 점 선택 테스트 작성: 008 `ImprovementHint` → 변동계수 ≥ 0.08 → 범위 밖 시간 10% 이상이면 빠름·느림 중 긴 쪽 → 해당 없으면 `report.fix.none` 기본 문구, 모든 표본에서 정확히 1개(SC-003) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelectorTest.kt`)
-- [ ] T054 [P] [US3] 추천 정책 테스트 작성: `CHALLENGE`·비율 ≥ 0.95·억제 없음일 때만 `CHALLENGE`, 억제 사유 `FATIGUE_SIGNAL`·`RPE_HIGH`·`CHECKIN_FATIGUE_HIGH`·`BELOW_THRESHOLD`·`NOT_CHALLENGE`, 측정 `NONE`, 억제 조건 하나라도 있으면 `CHALLENGE` 0건(SC-004) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicyTest.kt`)
-- [ ] T055 [P] [US3] Compose UI 테스트 작성: 고칠 점 하나, 추천 문구와 "알겠어요" 버튼 하나, 체감 4~5 선택 시 추천이 `MAINTENANCE`로 바뀜, 닫을 때 `recommendationClosedAt` 확정, 004 예약 생성 0건 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/RecommendationTest.kt`)
+- [x] T053 [P] [US3] 고칠 점 선택 테스트 작성: 008 `ImprovementHint` → 변동계수 ≥ 0.08 → 범위 밖 시간 10% 이상이면 빠름·느림 중 긴 쪽 → 해당 없으면 `report.fix.none` 기본 문구, 모든 표본에서 정확히 1개(SC-003) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelectorTest.kt`)
+- [x] T054 [P] [US3] 추천 정책 테스트 작성: `CHALLENGE`·비율 ≥ 0.95·억제 없음일 때만 `CHALLENGE`, 억제 사유 `FATIGUE_SIGNAL`·`RPE_HIGH`·`CHECKIN_FATIGUE_HIGH`·`BELOW_THRESHOLD`·`NOT_CHALLENGE`, 측정 `NONE`, 억제 조건 하나라도 있으면 `CHALLENGE` 0건(SC-004) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicyTest.kt`)
+- [x] T055 [P] [US3] Compose UI 테스트 작성: 고칠 점 하나, 추천 문구와 "알겠어요" 버튼 하나, 체감 4~5 선택 시 추천이 `MAINTENANCE`로 바뀜, 닫을 때 `recommendationClosedAt` 확정, 004 예약 생성 0건 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/RecommendationTest.kt`)
 
 ### Implementation for User Story 3
 
-- [ ] T056 [P] [US3] `report.fix.variation`·`report.fix.fast`·`report.fix.slow`·`report.fix.none`과 추천 문구를 코치 규칙 원본에 추가 (`shared/coach/coach-rules.json`)
-- [ ] T057 [P] [US3] 고칠 점 선택기 구현하고 `ReportJudgementEngine`의 기본 선택기를 대체 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelector.kt`)
-- [ ] T058 [P] [US3] 추천 정책 구현. 008 신호는 저장된 `fatigueSignals`(또는 `FatigueSignalSource.observe`의 `hasFatigueOrOverload`)로 판단 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicy.kt`)
-- [ ] T059 [US3] `ResultViewModel`에 고칠 점·추천 블록 연결: 체감 강도를 고를 때 추천 재계산, "알겠어요" → `userChoice=ACKNOWLEDGED`·`chosenAt`, 화면 이탈 때 `recommendationClosedAt` 확정 후 재계산 중단, 004에 아무것도 넘기지 않음 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
-- [ ] T060 [US3] 010이 읽는 `ReportForFeedback` 매퍼 구현(`inRangeTimeRatio`, `passed`, `improvement.kind`·`phraseKey`·`numbers`, `recommendation.kind`·`reason`) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ReportForFeedback.kt`)
+- [x] T056 [P] [US3] `report.fix.variation`·`report.fix.fast`·`report.fix.slow`·`report.fix.none`과 추천 문구를 코치 규칙 원본에 추가 (`shared/coach/coach-rules.json`)
+- [x] T057 [P] [US3] 고칠 점 선택기 구현하고 `ReportJudgementEngine`의 기본 선택기를 대체 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ImprovementSelector.kt`)
+- [x] T058 [P] [US3] 추천 정책 구현. 008 신호는 저장된 `fatigueSignals`(또는 `FatigueSignalSource.observe`의 `hasFatigueOrOverload`)로 판단 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/RecommendationPolicy.kt`)
+- [x] T059 [US3] `ResultViewModel`에 고칠 점·추천 블록 연결: 체감 강도를 고를 때 추천 재계산, "알겠어요" → `userChoice=ACKNOWLEDGED`·`chosenAt`, 화면 이탈 때 `recommendationClosedAt` 확정 후 재계산 중단, 004에 아무것도 넘기지 않음 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultViewModel.kt`)
+- [x] T060 [US3] 010이 읽는 `ReportForFeedback` 매퍼 구현(`inRangeTimeRatio`, `passed`, `improvement.kind`·`phraseKey`·`numbers`, `recommendation.kind`·`reason`) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/coaching/ReportForFeedback.kt`)
 
 **Checkpoint**: P1 범위(스토리 1~3) 완성. 결과 화면에서 판정·요약·고칠 점·추천·체감 강도가 모두 동작한다.
 
