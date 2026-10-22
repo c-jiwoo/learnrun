@@ -54,7 +54,8 @@ class LiveFrameAssembler(
         var routeDelta = 0.0
         var gapDistance: Double? = 0.0
         samples.forEach { sample ->
-            val previous = lastDistanceMeters ?: sample.distanceMeters
+            // 출발 직후 첫 샘플은 거리 0에서 시작한다. 복구 뒤처럼 중간부터 받으면 첫 샘플 거리는 앞 몫이라 세지 않는다.
+            val previous = lastDistanceMeters ?: if (sample.elapsedMs <= FIRST_SAMPLE_MS) 0.0 else sample.distanceMeters
             lastDistanceMeters = sample.distanceMeters
             if (sample.excluded) return@forEach
             routeDelta += (sample.distanceMeters - previous).coerceAtLeast(0.0)
@@ -81,6 +82,7 @@ class LiveFrameAssembler(
 
     companion object {
         const val DEFAULT_SAMPLES_PER_FRAME = 5
+        private const val FIRST_SAMPLE_MS = 1_000L
         private const val METERS_PER_KM = 1_000.0
 
         fun stateOf(sample: RunSample): FrameState =
