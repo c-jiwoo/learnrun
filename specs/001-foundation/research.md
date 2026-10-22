@@ -91,3 +91,13 @@ WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한�
 - **Rationale**: 팀 서버(EC2)에 Jenkins·Mattermost 알림·모듈별 배포를 한곳에 모은다. 프로젝트에 GitLab runner가 없어 GitLab CI는 job이 시작되지 못하고 `stuck_or_timeout_failure`로 실패만 쌓였다.
 - **Alternatives considered**: GitLab CI + runner 등록은 배포·알림을 Jenkins와 이중으로 관리하게 돼 제외했다. 앱 테스터 배포(Firebase App Distribution, Play 내부 테스트)는 서명 키·계정이 정해진 뒤 검토한다.
 - **임시 기본값**: EC2·Jenkins가 준비되기 전에는 MR마다 같은 명령을 로컬에서 돌려 결과를 MR 설명에 적고, 머지 차단은 켜지 않는다.
+- **EC2 구성(2026-10-22 사용자 결정)**: EC2(`k15e104.p.ssafy.io`, Ubuntu 24.04)를 받아 아래처럼 구성한다.
+  - nginx와 Tailscale은 호스트에 직접 설치하고, Jenkins와 개발 서버(PostgreSQL 16 + API)는 Docker로 띄운다.
+  - Docker는 ufw를 거치지 않고 포트를 열기 때문에 기본 publish 주소를 `127.0.0.1`로 둔다(`/etc/docker/daemon.json`의 `"ip"`). 공개 경로는 nginx HTTPS의 `/api/`(API 서버)와 GitLab webhook 수신 경로(`/jenkins/project/`)뿐이다. ufw는 공개 인터페이스에 22·80·443만 연다.
+  - SSH는 SSAFY가 준 주소(`k15e104.p.ssafy.io:22`)로 접속한다. Tailscale(호스트 이름 `k15e104`)은 관리 콘솔 전용이다. Jenkins UI(8081), PostgreSQL(5432)과 앞으로 붙일 Redis·Grafana 같은 관리 콘솔은 tailnet에서만 열고 공개 nginx에는 올리지 않는다. ufw는 `tailscale0`으로 들어오는 접속을 허용하고, Docker 컨테이너의 관리 포트는 Tailscale IP에만 publish한다. GitLab(lab.ssafy.com)은 tailnet 밖이라 webhook 경로만 공개한다. 인증서는 certbot webroot로 받고 갱신 뒤 nginx를 reload한다.
+  - 설정은 저장소 `infra/`(`nginx/`, `jenkins/`, `dev-server/`)와 `server/Dockerfile`, `Jenkinsfile`에서 관리한다. 서버는 `/srv/S15P31E104` clone에서 `git pull`만 하고, 서버에서 직접 채우는 건 env 파일(`infra/jenkins/jenkins.env`, `infra/dev-server/server.env`, 커밋하지 않음)뿐이다.
+  - Jenkins는 `dev` 기준으로 돈다. `dev` 대상 MR(생성·갱신)과 `dev` push에만 trigger를 걸고, MR은 소스 브랜치에 최신 `dev`를 workspace 안에서 합친 결과로 빌드한다(push하지 않음).
+  - 바뀐 모듈만 빌드한다. `android/`·`server/`를 나누고 `shared/`·`Jenkinsfile`이 바뀌면 둘 다, 비교 기준을 못 찾으면 전체를 돈다. workspace와 Gradle 홈을 유지하고 Gradle build cache를 켜서 모듈 안에서도 바뀐 부분만 다시 빌드한다.
+  - Jenkins 설정(job, GitLab connection, webhook trigger, credential)은 JCasC(`infra/jenkins/casc.yaml`)로 둔다. Jenkins 컨테이너는 host network로 띄워 Testcontainers 컨테이너와 배포한 서버에 `localhost`로 붙는다. host network라 Jenkins 포트는 Docker가 아니라 ufw 규칙을 따르므로, 공개 인터페이스에서는 막히고 `tailscale0`으로만 열린다.
+  - `dev` 배포는 `learnrun-server:<commit>` 이미지를 만들어 `current`로 올리고, health(`GET /api/v1/consent-documents`, 인증 없이 DB를 읽음)가 2분 안에 안 뜨면 이전 이미지(`previous`)로 되돌린다(`infra/dev-server/deploy.sh`).
+  - **Alternatives considered**: nginx·Jenkins를 모두 Docker로 올리는 안은 인증서 갱신과 호스트 포트 관리가 컨테이너 안으로 들어가 복잡해져 제외했다. Jenkins agent를 따로 두는 안은 서버 한 대에서 이득이 없어 controller에서 빌드한다. MR 빌드를 소스 브랜치만으로 하는 안은 `dev`와 합친 뒤에야 드러나는 실패를 놓쳐 제외했다.
