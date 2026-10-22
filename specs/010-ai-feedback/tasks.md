@@ -125,7 +125,7 @@ Epic: S15P31E104-208
 
 - [x] T046 [P] [US3] 동의 시나리오 통합 테스트(embedded PostgreSQL): 철회 뒤 run `NO_CONSENT`·호출 0·철회 전 문장 유지, 문구 버전 변경 후 재동의 전 `NO_CONSENT`, 재동의 뒤 시작한 run만 생성·소급 0. 요청 생성 후 철회하면 호출 직전 재확인에서 `NO_CONSENT`, 호출 중 철회되면 응답이 와도 본문 없이 `NO_CONSENT` (server/src/test/java/com/learnrun/feedback/application/FeedbackConsentIntegrationTest.java)
 - [x] T047 [P] [US3] `DefaultFeedbackRepository` 동의 테스트: snapshot `aiConsentId` null 또는 로컬 동의가 `GRANTED`가 아니면 서버 응답 전에도 `ConsentOff` (android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackConsentViewTest.kt)
-- [ ] T048 [P] [US3] `AiFeedbackConsentNotice` Compose UI test: 문장 대신 "설정에서 AI 피드백을 켤 수 있어요" 한 줄과 설정 링크, 링크를 누르면 동의 설정 이동 콜백. AI 자리 높이 유지는 009가 그리므로 009 몫(다른 spec 연동) (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotConsentTest.kt)
+- [x] T048 [P] [US3] `AiFeedbackConsentNotice` Compose UI test: 문장 대신 "설정에서 AI 피드백을 켤 수 있어요" 한 줄과 설정 링크, 링크를 누르면 동의 설정 이동 콜백. AI 자리 높이 유지는 009가 그리므로 009 몫(다른 spec 연동) (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotConsentTest.kt)
 
 ### Implementation for User Story 3
 
