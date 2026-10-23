@@ -167,7 +167,7 @@ Epic: S15P31E104-190
 
 ### Implementation for User Story 4
 
-- [ ] T057 [P] [US4] `FatigueSectionModel`, `FirstSignalLine`, `HeartRateLine`, `ImprovementHint` 타입과 상태 `NOT_EVALUATED`·`NO_SIGNAL`·`HAS_SIGNAL`·`PENDING` 정의 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionModel.kt`)
+- [X] T057 [P] [US4] `FatigueSectionModel`, `FirstSignalLine`, `HeartRateLine`, `ImprovementHint` 타입과 상태 `NOT_EVALUATED`·`NO_SIGNAL`·`HAS_SIGNAL`·`PENDING` 정의 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionModel.kt`)
 - [ ] T058 [P] [US4] 섹션 문구 템플릿(원인별 4종, "심박이 올라갔어요"·"심박이 안정적이었어요", 미판정·신호 없음 문구)을 `FatiguePhrases`에 `SCREEN` 채널로 등록해 `checkCoachPhrases` 검사 대상에 넣기. `shared/coach/coach-rules.json`에는 넣지 않는다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatiguePhrases.kt`)
 - [ ] T059 [US4] `FatigueSectionMapper.map(run, evaluation)` 구현. 저장 값(`fatigueSignals`, `tracking.fatigueEvaluation`)만 읽고 다시 판정하지 않음, 첫 `FATIGUE` 없으면 첫 `OVERLOAD`, 숫자 반올림 정수, `text`와 `numbers`를 같은 evidence에서 생성 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionMapper.kt`)
 
