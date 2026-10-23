@@ -49,7 +49,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | defaultRunMode, defaultPhonePosition | RunMode, PhonePosition? | 달리기 방식 기본 PHONE. (1.1.0) 휴대폰 위치는 첫 사용자 null이고 출발에 성공하면 005가 채운다. |
 | autoPause | Boolean | 초기 true. 동작은 005가 정한다. |
 | notificationTime, notificationDays | LocalTime?, Set<Int> | ISO 요일 1~7, 중복 금지. 알림 선택 시 시간·요일을 함께 저장한다. 켜짐 여부는 012 소유다. |
-| watchConnected, friendNotificationPublic | Boolean, Boolean | 초기 false. watchConnected는 현재 장치 관측 캐시이며 OS 연결을 대신하지 않는다. 친구 공개는 MVP2다. |
+| watchConnected, friendNotificationPublic | Boolean, Boolean | 초기 false. watchConnected는 사용자가 워치를 연결했는지 남긴 이력이며 현재 연결 상태(013 `WatchStatus`)를 대신하지 않는다. 013이 연결·해제 때 PATCH로 바꾼다. 친구 공개는 MVP2다. |
 
 축·목표 값·주간 빈도는 기존 profile이 활성화된 뒤 직접 덮어쓰지 않고 목표 변경 예약으로 보낸다. 닉네임·체중 등 즉시 적용 필드는 서버 수신 순서의 필드별 last-write다. PATCH의 필드 생략은 유지, nullable 필드의 명시적 null은 삭제다. profile 복원 응답에는 User.nickname과 stage·예약·이력을 함께 포함한다.
 

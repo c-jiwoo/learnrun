@@ -18,6 +18,8 @@ import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.RunPolicySlot
+import com.learnrun.app.watch.WatchSettingsDependencies
+import com.learnrun.app.watch.WatchSettingsDestination
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
@@ -88,6 +90,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var voiceGuidance: VoiceGuidanceSettings
 
+    @Inject
+    lateinit var watchSettings: WatchSettingsDependencies
+
     // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
     private val openRunSignal = MutableStateFlow(0)
 
@@ -153,6 +158,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 },
                                 voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
+                                watchSettings = { onBack -> WatchSettingsDestination(watchSettings, onBack) },
                                 runRequested = running,
                                 openRunSignal = openSignal,
                             )
