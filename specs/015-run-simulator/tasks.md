@@ -71,7 +71,7 @@ Epic: S15P31E104-234
 - [x] T025 러너 모델 `RunnerModel` 구현 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/runner/RunnerModel.kt)
 - [x] T026 [P] 이벤트 일정 테스트: 예약 이벤트 순서, 겹친 GPS·워치 끊김은 마지막 구간 끝에서 복구, 워치 연결 끊김은 측정 지속·방전은 측정 중단 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/event/EventScheduleTest.kt)
 - [x] T027 이벤트 일정 `EventSchedule`과 입력 소스 상태(GPS 끊김 집합, 워치 연결·측정·배터리, 휴대폰 배터리) 구현 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/event/EventSchedule.kt)
-- [ ] T028 [P] 입력 생성기 테스트: 입력 간격마다 위치·걸음·기압·워치 `InputEnvelope` 생성, null 누락과 0 구분, 측정·도착 시각 분리, 같은 시나리오·seed면 입력 digest 동일 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/input/InputGeneratorTest.kt)
+- [x] T028 [P] 입력 생성기 테스트: 입력 간격마다 위치·걸음·기압·워치 `InputEnvelope` 생성, null 누락과 0 구분, 측정·도착 시각 분리, 같은 시나리오·seed면 입력 digest 동일 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/input/InputGeneratorTest.kt)
 - [ ] T029 입력 생성기 `InputGenerator` 구현 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/input/InputGenerator.kt)
 - [ ] T030 [P] 결과 비교기 테스트: 실행 ID·실제 시각 제외, 논리 runId 대응, 지정 정밀도, 첫 불일치의 가상 시각·JSON 경로·기대/실제 값 보고 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/result/ResultComparatorTest.kt)
 - [ ] T031 실행 로그 모델(append-only 이벤트, sequence, 입력 digest)과 결과 비교기 구현 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/result/ExecutionLog.kt, android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/result/ResultComparator.kt)
