@@ -60,7 +60,7 @@ Epic: S15P31E104-234
 ### 시뮬레이터 코어 (core:simulator)
 
 - [x] T016 [P] 시나리오 파서 테스트: scenario-format 1.0.0 필수 필드, 종료 시각·종료 명령 누락, 같은 시각 order 중복, 겹치는 구간, 크기 상한, baseline 불일치가 항목별 오류로 거절된다 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/scenario/ScenarioParserTest.kt)
-- [ ] T017 `Scenario`·`VirtualRunner`·`VirtualCourse`·`ScheduledEvent`·`Expected` 직렬화 모델 정의 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/scenario/Scenario.kt)
+- [x] T017 `Scenario`·`VirtualRunner`·`VirtualCourse`·`ScheduledEvent`·`Expected` 직렬화 모델 정의 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/scenario/Scenario.kt)
 - [ ] T018 시나리오 파서·검증기 구현. 오류는 `{path, code, message}` 목록으로 반환하고 일부만 받아들이지 않는다 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/scenario/ScenarioParser.kt)
 - [ ] T019 [P] 가상 시간 진행기 테스트: 배속 1/10/60과 도중 전환에서 deadline 생략 0건, 일시정지 중 진행 0, 같은 시각 처리 순서(이벤트·명령 → 입력 채널 → tick/wake → 파생 처리) 고정 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/time/VirtualTimelineTest.kt)
 - [ ] T020 가상 시간 진행기 `VirtualTimeline`과 이를 따르는 `MonotonicClock`·`Clock`·`RunWaiter` 구현. 시나리오의 startedAt·zoneId·monotonicOrigin·bootCount를 고정한다 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/time/VirtualTimeline.kt)
