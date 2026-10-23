@@ -110,6 +110,25 @@ class InMemoryRunRepository(
         return save(run.copy(tracking = tracking, syncState = SyncState.PENDING))
     }
 
+    override suspend fun updateFatigueHeartRate(
+        id: RunId,
+        expectedSamples: List<com.learnrun.core.domain.model.run.HeartRateSample>,
+        evaluation: com.learnrun.core.domain.model.run.FatigueEvaluation,
+    ): DomainResult<Unit> {
+        val run = find(id) ?: return notFound()
+        val current = run.tracking.fatigueEvaluation
+        if (run.inProgress || current == null) return validationFailure(ValidationCodes.NOT_ALLOWED, "fatigueEvaluation")
+        if (run.tracking.heartRateSamples.orEmpty() != expectedSamples) {
+            return DomainResult.Failure(DomainError.Conflict("HR_SAMPLES_CHANGED"))
+        }
+        return save(
+            run.copy(
+                tracking = run.tracking.copy(fatigueEvaluation = current.withHeartRateFrom(evaluation)),
+                syncState = SyncState.PENDING,
+            ),
+        )
+    }
+
     override suspend fun finish(
         id: RunId,
         result: TrackingResult,

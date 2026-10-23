@@ -1,4 +1,4 @@
-# 008 달리는 중 계약 2.0.0
+# 008 달리는 중 계약 2.1.0
 
 006(진행 중 달리기·음성·메트로놈), 007(인터벌 구간·조정), 009(종료 처리·기록 도전 추천 억제)와 008이 주고받는 값이다. 008이 006·007 인터페이스에 맞춘다. 008 쪽 타입은 `core/domain/fatigue`에 둔 순수 Kotlin 공개 계약이며 아래 signature는 구현 코드가 아니다. 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 의존 방향과 오류 표현을 따른다.
 
@@ -14,6 +14,8 @@
 
 `FatigueSession`은 위 값을 `LiveFrameAssembler`(008 Foundational)로 5초 `LiveRunFrame`으로 묶어 `FatigueEngine.step`에 넣는다. 006은 008을 위해 따로 프레임을 만들지 않는다.
 
+2.1.0: `RunSample`의 심박에 `heartRateAt`(실제 측정 시각), `heartRateTrusted`, `heartRateSource`를 함께 전달한다. 006 화면의 마지막 심박값이 유지돼도 008은 같은 측정을 중복 집계하지 않는다. 평균 심박에는 trusted인 WATCH_LIVE만 쓰고, 미신뢰 표본은 안전 안내 조건의 비율 계산에만 쓴다.
+
 `LiveRunFrame`
 
 | 필드 | 타입 | 규칙 |
@@ -24,7 +26,7 @@
 | `routeDeltaMeters` | Meters | 이 프레임 동안 늘어난 거리. `excluded=true` 샘플은 넣지 않는다. |
 | `gapDistanceMeters?` | Meters | 샘플마다 `liveGap.gapPaceSecPerKm`을 1초 동안의 GAP 거리(1000 ÷ gapPace)로 바꿔 더한 값. 기기 고도가 없어 `liveGap`이 null인 샘플이 있으면 null. |
 | `cadence` | List<(at, spm)> | `cadenceSource`가 출발 때와 같은 값만. 권한 거절이면 빈 목록. |
-| `heartRate` | List<(at, bpm)> | 휴대폰+워치 실시간 값(`WATCH_LIVE`). 워치 없음이면 빈 목록. |
+| `heartRate` | List<(at, bpm, trusted)> | 새로 받은 실시간 측정(`WATCH_LIVE`). 미신뢰 값은 평균에서 제외한다. 워치 없음이면 빈 목록. |
 | `dropped` | Boolean | `SamplesDropped`로 빠진 샘플이 있으면 true. 그 프레임은 1분 창에서 빼고 지속 시간을 늘리지 않는다. |
 
 1분 창 페이스는 009 `MinutePaceSeries`(`core/domain/report`)를 그대로 쓴다. 008은 따로 1분 창 페이스를 계산하지 않고, 그 창 경계에 케이던스·심박 평균만 붙인다.
@@ -88,6 +90,14 @@
 - `mode=WATCH`이면 저장 기록을 재생해 신호를 만든다. 그 밖에는 달리는 중 저장된 신호를 그대로 두고 열린 신호를 `run.endedAt`으로 닫는다.
 - `later*` 근거 값, 미판정 사유, 디커플링·드리프트·과강도 누적을 계산해 `fatigueSignals`와 001 1.1.0 `Tracking.fatigueEvaluation`을 001 `RunRepository.supplementTracking(runId, TrackingSupplement.Fatigue(fatigueSignals, fatigueEvaluation))` 한 번으로 쓴다. 001은 이 묶음을 종료 뒤 한 번만 받으므로 이미 저장됐으면 저장값을 돌려준다.
 - 같은 runId로 다시 부르면 저장된 값을 돌려주고 다시 쓰지 않는다.
+
+## 013 심박 보충 알림
+
+013은 심박 보충 저장을 커밋한 뒤 `HeartRateBackfillNotifications.notifyStored(runId)`를 부른다. 앱 시작 때 설치한 `HeartRateBackfillListener`가 최신 기록으로 `recomputeHeartRate`를 실행한다. 알림은 버퍼가 차면 suspend하며 구독 전 값도 프로세스 안 큐에 보관한다.
+
+`RunRepository.updateFatigueHeartRate`는 종료 요약의 `hrLimitBpm`·`hrLimitSource`·`decouplingPct`·`driftDetected`·`overloadTotalMs`만 같은 트랜잭션에서 갱신하고 outbox를 만든다. 기존 신호·음성·진행 수치·판정 시각은 유지한다. 계산에 쓴 심박 표본이 바뀌면 `HR_SAMPLES_CHANGED`로 거절하고 listener가 최신 표본으로 최대 3회 시도한다. 최종 요약이 아직 없으면 종료 계산이 담당한다.
+
+013의 실제 알림 발행 연결과 실기기 검증은 013 구현 때 확인한다. 현재는 알림 계약·큐·listener와 fake/Room 테스트를 제공한다.
 
 ## 변경 규칙
 

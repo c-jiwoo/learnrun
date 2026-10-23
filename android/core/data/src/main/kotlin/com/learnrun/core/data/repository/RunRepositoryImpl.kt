@@ -149,6 +149,33 @@ class RunRepositoryImpl
                 }
             }
 
+        override suspend fun updateFatigueHeartRate(
+            id: RunId,
+            expectedSamples: List<com.learnrun.core.domain.model.run.HeartRateSample>,
+            evaluation: com.learnrun.core.domain.model.run.FatigueEvaluation,
+        ): DomainResult<Unit> =
+            update(id) { run, _ ->
+                val current = run.tracking.fatigueEvaluation
+                when {
+                    run.inProgress || current == null -> {
+                        validationFailure(ValidationCodes.NOT_ALLOWED, "fatigueEvaluation")
+                    }
+
+                    run.tracking.heartRateSamples.orEmpty() != expectedSamples -> {
+                        DomainResult.Failure(DomainError.Conflict("HR_SAMPLES_CHANGED"))
+                    }
+
+                    else -> {
+                        DomainResult.Success(
+                            Change(
+                                run.copy(tracking = run.tracking.copy(fatigueEvaluation = current.withHeartRateFrom(evaluation))),
+                                setOf(RunSection.TRACKING),
+                            ),
+                        )
+                    }
+                }
+            }
+
         override suspend fun finish(
             id: RunId,
             result: TrackingResult,

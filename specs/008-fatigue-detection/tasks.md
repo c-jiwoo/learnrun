@@ -148,7 +148,7 @@ Epic: S15P31E104-190
 - [X] T051 [US3] `FatigueSession`에 과강도·멈춤 안내 요청 연결 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueSession.kt`)
 - [X] T052 [US3] 종료 계산에 디커플링·드리프트(`DRIFT` 신호, evidence `firstHalfHrPerSpeed`·`secondHalfHrPerSpeed`·`decouplingPct`·`paceDiffPct`·`hrRisePct`)·과강도 누적·`hrLimitBpm`·`hrLimitSource` 추가, 심박 backfill 때 심박 항목만 다시 계산하는 `recomputeHeartRate` 추가 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/finalize/FatigueFinalCalculator.kt`)
 - [X] T053 [US3] `FatigueFinalizer`에 "워치만" 분기 추가: `mode=WATCH`이면 `FatigueEngine.replay`로 신호를 만든 뒤 같은 확정·저장 경로를 탄다 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueFinalizerImpl.kt`)
-- [ ] T054 [US3] 013 심박 backfill 알림을 받아 `recomputeHeartRate`로 `fatigueEvaluation`의 심박 항목만 덮어쓰는 listener 구현 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/HeartRateBackfillListener.kt`)
+- [X] T054 [US3] 013 심박 backfill 알림을 받아 `recomputeHeartRate`로 `fatigueEvaluation`의 심박 항목만 덮어쓰는 listener 구현 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/HeartRateBackfillListener.kt`)
 
 **Checkpoint**: 심박이 있는 기록과 없는 기록 모두 재생 테스트가 통과하고 US1·US2 테스트도 그대로 통과한다.
 
