@@ -27,8 +27,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
- * T032: 주 결과는 success OR·completedCount max·state max·best max로 합치고(research R3), 성공 주는 서버에 동기화된 인정 run이 빈도
- * 이상일 때만 받는다. 실제 PostgreSQL 16(embedded)에서 012 계약과 대조한다.
+ * T032: 주 결과는 success OR·completedCount max·state max·best max로 합치고(research R3), 성공 주는 서버에 동기화된 인정
+ * run이 빈도 이상일 때만 받는다. 실제 PostgreSQL 16(embedded)에서 012 계약과 대조한다.
  */
 class StreakWeekMergeServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
   private static final String SYNC = "/api/v1/me/engagement/streak-weeks:sync";
