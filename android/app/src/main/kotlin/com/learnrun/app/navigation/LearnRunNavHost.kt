@@ -111,6 +111,8 @@ import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
+import com.learnrun.feature.records.navigation.RecordsDestinations
+import com.learnrun.feature.records.navigation.recordsGraph
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
@@ -129,7 +131,7 @@ import kotlinx.coroutines.launch
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
 object LearnRunRoutes {
     const val STAGE = "stage"
-    const val RECORDS = "records"
+    const val RECORDS = RecordsDestinations.ROOT
     const val SETTINGS = "settings"
     const val FRIENDS = "friends"
 
@@ -354,21 +356,27 @@ fun LearnRunNavHost(
                     }
                 }
             }
-            composable(LearnRunRoutes.RECORDS) {
-                // 011이 나의 기록 화면을 붙이면 "실력 재기"는 011 화면에서 AssessmentRoutes.REASSESS로 보낸다(003 FR-018).
-                Column(modifier = Modifier.fillMaxSize()) {
-                    DestinationPlaceholder(
-                        title = stringResource(R.string.records_home_title),
-                        tag = NavigationTestTags.RECORDS_HOME,
-                        modifier = Modifier.weight(1f),
-                    )
-                    LearnRunTextButton(
-                        text = stringResource(R.string.settings_item_measurement),
-                        onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
-                        modifier = Modifier.padding(24.dp).testTag(NavigationTestTags.RECORDS_REASSESS),
-                    )
-                }
-            }
+            recordsGraph(
+                listScreen = {
+                    // 011이 나의 기록 화면을 붙이면 "실력 재기"는 011 화면에서 AssessmentRoutes.REASSESS로 보낸다(003 FR-018).
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        DestinationPlaceholder(
+                            title = stringResource(R.string.records_home_title),
+                            tag = NavigationTestTags.RECORDS_HOME,
+                            modifier = Modifier.weight(1f),
+                        )
+                        LearnRunTextButton(
+                            text = stringResource(R.string.settings_item_measurement),
+                            onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
+                            modifier = Modifier.padding(24.dp).testTag(NavigationTestTags.RECORDS_REASSESS),
+                        )
+                    }
+                },
+                detailScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                growthScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                albumScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                weightScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+            )
             composable(LearnRunRoutes.SETTINGS) {
                 SettingsScreen(
                     featureFlags = featureFlags,
