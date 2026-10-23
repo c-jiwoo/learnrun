@@ -76,6 +76,7 @@ class InMemoryProfileRepository(
                 notificationTime = patch.notificationTime.or(current.notificationTime),
                 notificationDays = patch.notificationDays.or(current.notificationDays),
                 friendNotificationPublic = patch.friendNotificationPublic.or(current.friendNotificationPublic),
+                watchConnected = patch.watchConnected.or(current.watchConnected),
             )
         val result = updated.validate(RunCalendar.localDateOf(clock.now(), clock.zoneId()).year)
         if (result is DomainResult.Success) {
