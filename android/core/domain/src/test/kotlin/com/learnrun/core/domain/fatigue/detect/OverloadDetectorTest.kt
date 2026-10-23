@@ -19,7 +19,7 @@ class OverloadDetectorTest {
                 phase(10.0, 360.0, 172.0, 140)
                 phase(20.0, 360.0, 172.0, 165)
             }
-        assertTrue(overloads(scenario).single().evidence.getValue("overloadMs") > 10 * 60_000)
+        assertTrue(overloads(scenario).single().evidence.getValue("overloadMs") >= 19 * 60_000)
     }
 
     @Test
