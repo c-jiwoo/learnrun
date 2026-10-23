@@ -17,6 +17,8 @@ import groovy.json.JsonOutput
 // 성공한 빌드 조합을 남기는 곳. 키는 MR이면 mr-<iid>, dev push면 dev.
 @groovy.transform.Field String builtFile = ''
 @groovy.transform.Field String builtValue = ''
+// 실패한 단계 이름. MR 실패 댓글에 쓴다.
+@groovy.transform.Field List failedStages = []
 
 def readBuilt(String file) {
     return sh(script: "cat '${file}' 2>/dev/null || true", returnStdout: true).trim()
@@ -63,9 +65,35 @@ def postStatus(String state) {
         return
     }
     withCredentials([usernamePassword(credentialsId: 'gitlab-clone', usernameVariable: 'GL_USER', passwordVariable: 'GL_TOKEN')]) {
-        sh """curl -fsS -o /dev/null -X POST -H "PRIVATE-TOKEN: \$GL_TOKEN" \\
+        // GitLab이 잠깐 502를 내도 결과가 빠지지 않게 다시 시도한다(2026-10-23 장애 때 #62 성공이 전송되지 않았다).
+        sh """curl -fsS -o /dev/null --retry 5 --retry-delay 10 --retry-all-errors -X POST -H "PRIVATE-TOKEN: \$GL_TOKEN" \\
             --data-urlencode name=jenkins/build --data-urlencode state=${state} --data-urlencode "target_url=\$BUILD_URL" \\
             "https://lab.ssafy.com/api/v4/projects/1457745/statuses/\$GIT_COMMIT" || true"""
+    }
+}
+
+// MR 빌드가 실패하면 실패한 단계·테스트·오류 요약을 MR 댓글로 남긴다. Gradle 출력은 각 단계가 build-*.log로 남긴다.
+def commentFailure(String result) {
+    if (env.gitlabActionType != 'MERGE' || !env.gitlabMergeRequestIid) {
+        return
+    }
+    def summary = sh(returnStdout: true, script: '''
+        for f in build-android.log build-server.log; do
+            [ -f "$f" ] || continue
+            echo "### $(basename "$f" .log | sed 's/build-//')"
+            grep -E " > .* FAILED$" "$f" | sed 's/^/- /' | head -10
+            grep -A2 "What went wrong" "$f" | grep -vE "What went wrong|^--$|^$" | head -6
+            grep -E "^e: file|Lint found [0-9]+ error|ktlint.*(error|violation)|spotless.*violations" "$f" | head -15
+        done
+    ''').trim()
+    def stages = failedStages ? failedStages.join(', ') : '알 수 없음'
+    def body = ":x: Jenkins #${env.BUILD_NUMBER} ${result} (실패 단계: ${stages})\n\n" +
+        (summary ? "```\n${summary.length() > 3500 ? summary.substring(0, 3500) : summary}\n```\n\n" : '') +
+        "빌드 로그: ${env.BUILD_URL}console (tailnet)"
+    writeFile file: '.mr-note.json', text: JsonOutput.toJson([body: body])
+    withCredentials([usernamePassword(credentialsId: 'gitlab-clone', usernameVariable: 'GL_USER', passwordVariable: 'GL_TOKEN')]) {
+        sh """curl -fsS -o /dev/null --retry 5 --retry-delay 10 --retry-all-errors -X POST -H "PRIVATE-TOKEN: \$GL_TOKEN" -H "Content-Type: application/json" \\
+            --data @.mr-note.json "https://lab.ssafy.com/api/v4/projects/1457745/merge_requests/${env.gitlabMergeRequestIid}/notes" || true"""
     }
 }
 
@@ -122,6 +150,8 @@ pipeline {
                         userRemoteConfigs: [[name: 'origin', url: 'https://lab.ssafy.com/s15-final/S15P31E104.git',
                                              credentialsId: 'gitlab-clone', refspec: '+refs/heads/*:refs/remotes/origin/*']]])
                     env.GIT_COMMIT = scmVars.GIT_COMMIT
+                    // 이전 빌드의 Gradle 출력이 실패 댓글에 섞이지 않게 지운다.
+                    sh 'rm -f build-android.log build-server.log'
                 }
             }
         }
@@ -158,10 +188,12 @@ pipeline {
                     when { expression { runAndroid } }
                     steps {
                         dir('android') {
-                            sh '''
+                            // 출력은 실패 댓글(commentFailure)에 쓰려고 build-android.log에도 남긴다.
+                            sh '''#!/bin/bash
+                                set -eo pipefail
                                 ./gradlew lint ktlintCheck \
                                     :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest \
-                                    :app:assembleFakeDebug :wear:assembleFakeDebug
+                                    :app:assembleFakeDebug :wear:assembleFakeDebug 2>&1 | tee ../build-android.log
                             '''
                             script {
                                 if (isDevPush) {
@@ -171,6 +203,9 @@ pipeline {
                         }
                     }
                     post {
+                        failure {
+                            script { failedStages << 'Android' }
+                        }
                         always {
                             junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
                             // Android lint 결과와 Kotlin 컴파일 경고를 빌드 화면에 모은다. 빌드 성패는 바꾸지 않는다.
@@ -191,10 +226,16 @@ pipeline {
                     when { expression { runServer } }
                     steps {
                         dir('server') {
-                            sh './gradlew spotlessCheck test'
+                            sh '''#!/bin/bash
+                                set -eo pipefail
+                                ./gradlew spotlessCheck test 2>&1 | tee ../build-server.log
+                            '''
                         }
                     }
                     post {
+                        failure {
+                            script { failedStages << 'Server' }
+                        }
                         always {
                             junit allowEmptyResults: true, testResults: 'server/build/test-results/test/TEST-*.xml'
                             recordIssues enabledForFailure: true, skipBlames: true, tools: [java()]
@@ -246,6 +287,9 @@ pipeline {
         unsuccessful {
             script {
                 postStatus(currentBuild.currentResult == 'ABORTED' ? 'canceled' : 'failed')
+                if (currentBuild.currentResult == 'FAILURE') {
+                    commentFailure(currentBuild.currentResult)
+                }
                 notifyMattermost(currentBuild.currentResult)
             }
         }
