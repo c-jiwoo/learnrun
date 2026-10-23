@@ -138,7 +138,7 @@ T067 검증 명령(2026-10-22, 통과):
 
 - `GpsFixMonitorTest`: 수집하는 동안에만 위치를 구독하고 취소하면 바로 해제한다. 워치만·권한 없음은 구독하지 않고 권한이 돌아오면 새로 탐색한다. 위치 요청 예외는 READY로 숨기지 않고 권한 상태와 오류로 알린다.
 - `PreRunGpsLifecycleTest`: STARTED에서 구독하고 STOP에서 해제하며, 재진입해도 첫 구간 안내를 반복하지 않는다. 006이 위치 요청 등록 성공을 확인할 때까지 준비 GPS를 유지하고 성공 뒤 해제한다.
-- `IntervalStartCompatibilityTest`: 실제 controller·Room·Default 엔진을 연결하므로 가상 시간을 건너뛰는 `runTest` 대신 `runBlocking`으로 등록 대기를 확인한다. 위치 등록이 100ms 늦어져도 시작하는 회귀 테스트를 포함하며 각 테스트의 실행 상한은 60초다. runner의 5초 등록 시간 초과 처리는 `RunEngineRunnerTest`에서 가상 시간으로 별도 검증한다.
+- `IntervalStartCompatibilityTest`: 실제 controller·Room·Default 엔진을 연결하므로 가상 시간을 건너뛰는 `runTest` 대신 `runBlocking`으로 등록 대기를 확인한다. 위치 등록이 100ms 늦어져도 시작하는 회귀 테스트를 포함하며 각 테스트의 실행 상한은 60초다. runner의 등록 시간 초과 처리(5초 대기를 한 번 더 기다린 뒤 실패, 두 번째 대기 안 등록은 시작)는 `RunEngineRunnerTest`에서 가상 시간으로 별도 검증한다.
 - `GpsStartBarTest`(Robolectric): 찾는 중 → 잡힘 → 느림 상태에 따라 추가 조작 없이 시작 버튼이 바뀌고, 권한·위치 서비스 카드는 스테이지·측정 두 모드에서 시작만 막는다. 같은 이름의 계측 테스트(`src/androidTest`)는 APK 빌드만 확인했다.
 - US2 병합 뒤 `PreRunGpsLifecycleTest`에서 `runModeSummary.mode`를 따라 GPS를 감시하는지 확인했다. 미페어링이면 저장 기본값 WATCH 대신 유효 방식 PHONE을 사용하고, WATCH에서는 휴대폰 GPS를 해제하며, PHONE_WATCH로 돌아오면 SEARCHING부터 다시 시작한다.
 - `PreRunStartNavigationTest`: 실제 휴대폰 위치 선택 UI와 GPS 시작 바를 함께 연결했다. 위치를 선택해도 SEARCHING에서는 시작할 수 없고, READY가 되면 선택값으로 006 요청을 보낸다. WATCH는 휴대폰 위치 권한 없이 전송 안내를 남기며, 위치 서비스 OFF 카드의 시스템 설정 이동도 유지한다.

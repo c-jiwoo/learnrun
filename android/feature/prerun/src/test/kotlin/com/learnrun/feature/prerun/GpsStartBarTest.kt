@@ -1,15 +1,12 @@
 package com.learnrun.feature.prerun
 
-import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -26,13 +23,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /** 스테이지·측정 공통 GPS 상태와 시작 버튼·권한 복구 조작을 검증한다. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GpsStartBarTest {
     @get:Rule val composeRule = createComposeRule()
     private var state by mutableStateOf(PreRunState(PreRunScreenMode.STAGE))
@@ -68,13 +62,6 @@ class GpsStartBarTest {
             notice = true
         }
         composeRule.onNodeWithText("잡혔어요").assertIsDisplayed()
-        File(System.getProperty("java.io.tmpdir"), "learnrun-u3-gps-ready.png").outputStream().use {
-            composeRule
-                .onNodeWithTag(PreRunTestTags.SCREEN)
-                .captureToImage()
-                .asAndroidBitmap()
-                .compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
         composeRule.onNodeWithText("바로 출발하면 첫 100~200m 기록이 튈 수 있어요").assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsEnabled().performClick()
         assertEquals(1, starts)
