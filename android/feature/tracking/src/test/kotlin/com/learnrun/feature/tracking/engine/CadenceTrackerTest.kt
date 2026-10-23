@@ -55,4 +55,15 @@ class CadenceTrackerTest {
 
         assertEquals(listOf(150, 152), tracker.heartRateSamples!!.map { it.bpm })
     }
+
+    @Test
+    fun delayedWatchHeartRateKeepsMeasurementTimeAndIsNotStoredTwice() {
+        val tracker = watchTracker()
+        tracker.onWatch(WatchLiveSample(second, 176.0, 180))
+        tracker.tick(10 * second, start.plusSeconds(10), excluded = false)
+        tracker.tick(11 * second, start.plusSeconds(11), excluded = false)
+        assertEquals(1, tracker.heartRateSamples!!.size)
+        assertEquals(start.plusSeconds(1), tracker.heartRateSamples!!.single().at)
+        assertEquals(null, tracker.currentHeartRate)
+    }
 }

@@ -82,11 +82,21 @@ internal class CadenceTracker(
         val watch = latestWatch?.takeIf { nowNanos - it.elapsedRealtimeNanos <= config.heartRateRecentMs * NANOS_PER_MS }
         currentHeartRate = watch?.heartRateBpm
         // 화면 값은 매초 갱신하지만 기록은 새로 받은 워치 값일 때만 남긴다.
-        if (keepHeartRate && watch != null && watch.elapsedRealtimeNanos != lastHeartRateNanos) {
-            watch.heartRateBpm?.let { bpm ->
+        val received =
+            latestWatch?.takeIf {
+                nowNanos - it.elapsedRealtimeNanos in 0..30_000L * NANOS_PER_MS
+            }
+        if (keepHeartRate && received != null && received.elapsedRealtimeNanos != lastHeartRateNanos) {
+            received.heartRateBpm?.let { bpm ->
                 heartRates +=
-                    HeartRateSample(heartRates.size, at, bpm, watch.trusted, HeartRateSource.WATCH_LIVE)
-                lastHeartRateNanos = watch.elapsedRealtimeNanos
+                    HeartRateSample(
+                        heartRates.size,
+                        at.minusNanos(nowNanos - received.elapsedRealtimeNanos),
+                        bpm,
+                        received.trusted,
+                        HeartRateSource.WATCH_LIVE,
+                    )
+                lastHeartRateNanos = received.elapsedRealtimeNanos
             }
         }
         val source = source ?: return

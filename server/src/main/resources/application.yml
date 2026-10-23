@@ -64,7 +64,12 @@ learnrun:
       timeout: 20s
       concurrency: 2
       requests-per-second: 1
+  # 005 바람 예보(specs/005-pre-run-checkin research §3). kma | fake. kma인데 서비스 키가 비어 있으면 가짜 값을 내보내지 않고 모든 요청을 503으로 응답한다. fake는 로컬에서 명시할 때만 쓴다.
   weather:
+    provider: ${LEARNRUN_WEATHER_PROVIDER:kma}
+    attribution: 기상청
+    # 초단기예보는 매시 발표되므로 65분을 넘기지 않는다.
+    cache-ttl: 65m
     kma:
       base-url: ${LEARNRUN_WEATHER_KMA_BASE_URL:https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0}
       service-key: ${LEARNRUN_WEATHER_KMA_SERVICE_KEY:}
