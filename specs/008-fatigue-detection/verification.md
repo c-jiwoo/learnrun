@@ -1,5 +1,43 @@
 # 008 검증 기록
 
+## feat: US3 심박 과강도·드리프트 (2026-10-23)
+
+- 범위: Phase 5, T045~T054, Jira `S15P31E104-195`. 브랜치 `008-fatigue-detection/u3`.
+- `origin/dev` `5fb8d808`을 merge한 뒤 검증했다. 환경은 Windows, JDK 21(`ms-21.0.11`), Gradle Wrapper이며 실행 위치는 `android/`다.
+- 과강도는 생년 상한을 반올림하고, 생년이 없으면 171bpm을 쓴다. 처음 3분을 제외하고 유효한 1분 창의 평균 심박을 보며, 페이스 기준 준비와 처음 1km 여부는 기다리지 않는다.
+- 1분 3개 미만·30초 공백인 심박 창은 지속 판정에서 뺀다. 상한 초과 5분 또는 안전 안내 조건에서 멈춤 문구를 요청한다. 미신뢰 심박은 평균에서 제외하고 안전 안내 조건의 비율 계산에만 쓴다.
+- 006은 실제 심박 측정 시각·신뢰 여부·출처를 전달한다. 화면의 마지막 값이 매초 유지돼도 같은 측정을 중복 집계하지 않는다. 최근 창이 정리돼도 열린 신호의 장시간 지속 근거는 계속 누적한다.
+- 종료 때 이동 시간 앞·뒤 절반의 평균 심박/GAP 속도로 디커플링을 계산하고, 조건을 만족하면 결정적인 id의 `DRIFT`를 만든다. 워치 단독 기록은 재생해 신호를 저장하며 음성 기록을 만들지 않고 `liveEvaluated=false`로 남긴다.
+- 심박 보충 알림은 요약의 심박 5개 필드만 원자적으로 갱신한다. 기존 신호·음성·진행 수치·판정 시각·report·judgement는 유지한다. 계산 중 표본이 바뀌면 최신 기록으로 다시 계산한다.
+
+### 자동 검증
+
+```powershell
+.\gradlew.bat :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :feature:tracking:testDebugUnitTest :core:data:testFakeDebugUnitTest --tests '*RunTrackingSupplementTest' :core:domain:ktlintCheck :core:fixtures:ktlintCheck :feature:fatigue:ktlintCheck :core:data:ktlintCheck :feature:tracking:ktlintCheck :core:domain:lint :feature:fatigue:lintDebug :feature:tracking:lintDebug :app:assembleFakeDebug --continue --console=plain --max-workers=2
+```
+
+| 대상 | 테스트 수 | 실패·오류·건너뜀 |
+| --- | ---: | ---: |
+| domain 전체 | 1,323 | 0 |
+| fixtures 전체 | 334 | 0 |
+| fatigue 전체 | 38 | 0 |
+| tracking 전체 | 105 | 0 |
+| Room `RunTrackingSupplementTest` | 9 | 0 |
+| 합계 | 1,809 | 0 |
+
+- 과강도 8개, 심박 종료 계산 7개와 측정 중복 방지·멈춤 안내 기한·워치 종료·보충 동시 저장·Room 보존 검사 등 회귀 테스트를 추가했다.
+- SC-002 fake 지연 검사에 `HIGH_HEART_RATE`·`HR_GAP_40S`를 추가했다. 지연 0~8초에서 판정부터 첫 발화까지 10초 이내, 같은 문구 발화 간격 90초 이상을 확인했다.
+- domain·fixtures·fatigue·data·tracking ktlint와 domain·fatigue·tracking lint를 확인했다.
+- 위 명령은 `BUILD SUCCESSFUL`(4분 32초)로 끝났다. 휴대폰 FakeDebug APK와 Hilt 주입 연결을 확인했다. APK: `android/app/build/outputs/apk/fake/debug/app-fake-debug.apk`.
+- 장시간 과강도 테스트를 19분 이상 누적 확인으로 강화한 뒤 `:core:domain:test :core:domain:ktlintCheck`를 다시 실행했다. 1,323개 통과, `BUILD SUCCESSFUL`(24초). 로그: `%TEMP%\learnrun-us3-long-duration.log`.
+- 로그: `%TEMP%\learnrun-us3-latest.log`. 도중 dev merge가 반영된 이전 빌드는 검증 근거에서 제외하고 최신 코드로 다시 실행했다.
+
+### 검증 범위
+
+- 013이 심박 보충 커밋 뒤 호출할 `HeartRateBackfillNotifications.notifyStored` 계약과 큐·listener·앱 시작 연결을 구현했다. 실제 013 발행 코드와 워치 실기기 연결은 013 구현 때 검증한다.
+- 실제 TTS·오디오 포커스·워치 센서 간격 실측은 포함하지 않았다. 불규칙 조건은 research 7절의 임시 기본값이다.
+- 이번 검증은 US3와 영향받은 기존 모듈 범위다. 전체 CI·워치 APK·결과 화면 이미지 테스트는 다시 실행하지 않았다. US4와 Phase 7 최종 통합 검증은 남아 있다.
+
 ## fix: 코칭·세션 안정성 리뷰 보완 (2026-10-22 실행, 2026-10-23 정리)
 
 - 수정 커밋: `c181a7a9`. 최신 dev(`7c80e3f2`)를 합친 `17948f95`에서 최종 검증했다.
