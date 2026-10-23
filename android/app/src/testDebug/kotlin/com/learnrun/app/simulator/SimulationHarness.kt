@@ -194,13 +194,18 @@ class SimulationHarness(
     /** 종료 명령까지 재생한다. 끝나지 않으면 [limitMs]에서 멈춘다. */
     fun run(limitMs: Long = scenario.endAtMs + FINISH_GRACE_MS): SimulationHarness {
         start()
-        while (!engine.finished) {
+        advanceUntil(limitMs)
+        return this
+    }
+
+    /** [limitMs]까지의 deadline을 차례로 처리한다. 끝났거나 일시정지했으면 멈춘다. */
+    fun advanceUntil(limitMs: Long) {
+        while (!engine.finished && !timeline.paused) {
             val next = timeline.nextDeadlineMs() ?: break
             if (next > limitMs) break
             timeline.advanceTo(next)
         }
         scope.runCurrent()
-        return this
     }
 
     /** 엔진을 시작하고 입력·명령 일정을 잡는다. [run] 대신 직접 진행할 때 쓴다. */
