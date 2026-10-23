@@ -18,7 +18,9 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 - **Rationale**: Fused provider는 GNSS·Wi-Fi·셀을 합쳐 첫 fix가 빠르고, 006 추적과 같은 소스(같은 객체)를 써야 시작 직후 위치 품질이 이어진다. 오래된 fix(캐시)는 정확도 값이 좋아도 현재 위치가 아니라서 나이 제한을 둔다. 10초 유예는 정확도가 20m 언저리에서 흔들릴 때 버튼이 깜박이는 것을 막는다.
 - **Alternatives considered**: `LocationManager.GPS_PROVIDER` 직접 사용은 순수 GNSS라 기준이 명확하지만 첫 fix가 느리고 006과 소스가 달라진다. 위성 수(`GnssStatus`) 기준은 기기별 편차가 커서 정확도 값보다 설명하기 어렵다.
 
-화면을 벗어나면(ON_STOP) 요청을 해제한다(FR-022). 시작 버튼을 누른 경우에는 006 foreground service가 자기 위치 요청을 등록했다는 신호를 받은 뒤 해제해 fix가 끊기지 않게 한다. 워치만 방식이면 휴대폰은 GPS를 요청하지 않는다(spec Edge Cases).
+화면을 벗어나면(ON_STOP) 요청을 해제한다(FR-022). 시작 버튼을 누른 경우에는 006 추적 runner가 자기 위치 요청을 등록했다는 신호를 받은 뒤 해제해 fix가 끊기지 않게 한다. 워치만 방식이면 휴대폰은 GPS를 요청하지 않는다(spec Edge Cases).
+
+2026-10-22 보완: 006의 위치 수집은 서비스 자체가 아니라 앱 범위 runner가 맡는다. 해당 runner 구독의 `fixes(onRegistered)`가 OS 등록 성공을 알린 뒤에만 `Started`·`start` 성공을 내도록 RunSession 계약 1.2.0에 명시했다. 별도 ack API나 첫 fix 대기는 추가하지 않는다. 등록 실패·5초 시간 초과는 `LOCATION_REGISTRATION_FAILED`이며 005는 draft를 유지한다. 5초는 실기기 검증이 필요한 임시 상한이다.
 
 ## 2. 위치 서비스 꺼짐 감지
 
@@ -129,7 +131,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 | 측정 정책 등록 | 006에 ASSESSMENT `RunPolicy`가 있다고 가정 | 003 측정 규칙은 완료됐지만 `AssessmentEndPolicy`를 006 `RunPolicy`로 감싸 등록하는 어댑터가 003·006 어느 tasks에도 없다. 등록된 정책은 STAGE(006)·INTERVAL(007)뿐이다 | 측정 시작은 `Validation(NOT_ALLOWED, "policy")`로 실패한다. 어댑터가 들어올 때까지 측정 시작 연결을 끝낼 수 없다(contracts/prerun-handoff.md §7) |
 | 006 시작 요청 | `policy`·`draftId`·`preparedAt`·`localDate`·`zoneId`·`lastFix` 필드 | `RunStartRequest(start, policyInput)`. `policy`는 `start.kind`에서 정한다. 나머지 필드는 없다 | 요청에 넣지 않고 005 안에서만 쓴다 |
 | 006 위치 | `FusedLocationSource` 직접 사용, 마지막 위치 조회 | `LocationUpdates` port(`fixes()`, `availability()`). 마지막 위치 조회 없음 | port를 쓰고, 날씨 첫 질의는 첫 fix를 기다린다 |
-| 006 위치 오류 | `Validation(LOCATION_UNAVAILABLE)` | 없음. 시작 실패 코드는 `NOT_ALLOWED`(runSession·policy), `FOREGROUND_START_FAILED` | 권한·위치 서비스는 시작 전에 권한 카드로 막는다 |
+| 006 위치 오류 | `Validation(LOCATION_UNAVAILABLE)` | RunSession 계약 1.2.0에서 등록 실패·시간 초과는 `LOCATION_REGISTRATION_FAILED`로 반환한다. 기존 `NOT_ALLOWED`(runSession·policy)·`FOREGROUND_START_FAILED`도 유지한다 | 권한·위치 서비스는 시작 전에 권한 카드로 막고, 등록 실패는 draft를 유지해 재시도를 허용한다 |
 | 006 강풍 기준 | `WindRules.STRONG_WIND_MPS` 공유 | `TrackingRuleConfig.headwindMps = 5.0` 숫자만 있음 | 005 US4에서 `WindRules`를 만들고 006 기본값이 이 상수를 쓰게 바꾼다 |
 | 007 인터벌 | `IntervalPlanner.build(IntervalPlanInput)` | 같은 이름. object이고 `config` 기본값이 있다. 004 Phase 7 전에는 `prepareStart`가 INTERVAL에 호출자 `startSnapshot`을 요구한다 | 인터벌 선택·시작 연결은 004 Phase 7 뒤에 한다 |
 | 013 워치 | 이름 미확정, run id는 워치가 정함 | `WatchStatusProvider`·`WatchPrepSender`(core/domain `watch`), Fake는 core/fixtures `watch`. runId는 005가 미리 발급 | §8 |

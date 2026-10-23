@@ -1,0 +1,69 @@
+package com.learnrun.feedback.prompt;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.learnrun.feedback.FeedbackProperties;
+import com.learnrun.feedback.input.FeedbackInputAssembler;
+import com.learnrun.feedback.port.RenderedPrompt;
+import com.learnrun.feedback.port.ResponseFormat;
+import com.learnrun.run.RunSamples;
+import com.learnrun.shared.coach.CoachRules;
+import com.learnrun.support.TestObjectMapper;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.core.io.DefaultResourceLoader;
+
+class PromptTemplateRegistryTest {
+  private final CoachRules coachRules =
+      new CoachRules(new DefaultResourceLoader(), "classpath:" + CoachRules.RESOURCE_PATH);
+
+  @Test
+  void 입력_요약을_user_템플릿에_넣고_코치_이름을_system에_넣는다() {
+    PromptTemplateRegistry registry = registry(Map.of());
+
+    RenderedPrompt prompt =
+        registry.render(
+            new FeedbackInputAssembler()
+                .assemble(
+                    RunSamples.start(),
+                    RunSamples.tracking(),
+                    RunSamples.report(),
+                    new FeedbackInputAssembler.Extras(12, "CURRENT")));
+
+    assertEquals("feedback-v1", prompt.promptVersion());
+    assertEquals(ResponseFormat.JSON_SENTENCES, prompt.responseFormat());
+    assertTrue(prompt.system().contains(coachRules.getCharacter().displayName()));
+    assertFalse(prompt.system().contains("{{"));
+    assertFalse(prompt.user().contains("{{"));
+    assertTrue(prompt.user().contains("\"stageRunOrdinal\" : 12"));
+  }
+
+  @Test
+  void 요청에_남길_판정_기준_버전을_묶는다() {
+    var versions = registry(Map.of()).versions();
+
+    assertEquals("feedback-v1", versions.prompt());
+    assertEquals("input-items-v1", versions.inputItems());
+    assertEquals("validator-v1", versions.validator());
+    assertEquals(coachRules.getVersion(), versions.coachRules());
+  }
+
+  @Test
+  void 없는_프롬프트_버전이면_만들지_않는다() {
+    assertThrows(
+        IllegalStateException.class,
+        () -> registry(Map.of("learnrun.feedback.prompt-version", "feedback-v999")));
+  }
+
+  private PromptTemplateRegistry registry(Map<String, String> values) {
+    FeedbackProperties properties =
+        new Binder(new MapConfigurationPropertySource(values))
+            .bindOrCreate("learnrun.feedback", FeedbackProperties.class);
+    return new PromptTemplateRegistry(properties, coachRules, TestObjectMapper.instance);
+  }
+}
