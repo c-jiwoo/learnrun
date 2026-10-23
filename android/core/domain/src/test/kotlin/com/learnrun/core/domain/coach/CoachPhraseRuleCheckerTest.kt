@@ -29,6 +29,16 @@ class CoachPhraseRuleCheckerTest {
     ) = checker.check(text, channel, rules).map { it.type }
 
     @Test
+    fun `화면 수치 비교는 말투 검사를 통과하고 괄호 속 금지 표현은 막는다`() {
+        assertEquals(emptyList<RuleViolationType>(), types("15분부터 케이던스가 떨어졌어요(초반 172 → 후반 160 SPM)", CoachChannel.SCREEN))
+        assertEquals(emptyList<RuleViolationType>(), types("{m}분부터 페이스가 느려졌어요(초반 {b} → 후반 {l} /km)", CoachChannel.SCREEN))
+        assertTrue(RuleViolationType.SPEECH_LEVEL_MISMATCH in types("떨어졌다(초반 172 → 후반 160 SPM)", CoachChannel.SCREEN))
+        assertTrue(RuleViolationType.FORBIDDEN_EXPRESSION in types("진단했어요(초반 172 → 후반 160 SPM)", CoachChannel.SCREEN))
+        assertTrue(RuleViolationType.SPEECH_LEVEL_MISMATCH in types("좋아요(아무 말)", CoachChannel.SCREEN))
+        assertTrue(RuleViolationType.SPEECH_LEVEL_MISMATCH in types("좋아요(초반 172 → 후반 160 SPM)", CoachChannel.VOICE))
+    }
+
+    @Test
     fun `규칙을 지킨 문구는 위반이 없다`() {
         assertEquals(emptyList<RuleViolationType>(), types("멈추고 쉬어요"))
         assertEquals(emptyList<RuleViolationType>(), types("천천히 2분, 걸어도 괜찮아요"))

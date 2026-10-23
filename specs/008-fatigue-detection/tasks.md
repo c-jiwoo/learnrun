@@ -162,14 +162,14 @@ Epic: S15P31E104-190
 
 ### Tests for User Story 4
 
-- [ ] T055 [P] [US4] 섹션 매퍼 테스트 작성: `CADENCE_DROP_15MIN` → "15분부터 케이던스가 떨어졌어요(초반 172 → 후반 160 SPM)"와 `improvementHint.text`, 과강도 3분 → `overloadTotalMs=180000`, 신호 없음 → `NO_SIGNAL`, `SHORT_9MIN` → `NOT_EVALUATED`, 심박 없는 모든 fixture → `heartRate=null` (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionMapperTest.kt`)
-- [ ] T056 [P] [US4] SC-004 재계산 테스트 작성: 저장된 케이던스·GAP 시계열로 `baseline*`·`later*`를 다시 계산해 `numbers`와 표시 단위 ±1 안에서 일치하는지 확인 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionNumbersTest.kt`)
+- [X] T055 [P] [US4] 섹션 매퍼 테스트 작성: `CADENCE_DROP_15MIN` → "15분부터 케이던스가 떨어졌어요(초반 172 → 후반 160 SPM)"와 `improvementHint.text`, 과강도 3분 → `overloadTotalMs=180000`, 신호 없음 → `NO_SIGNAL`, `SHORT_9MIN` → `NOT_EVALUATED`, 심박 없는 모든 fixture → `heartRate=null` (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionMapperTest.kt`)
+- [X] T056 [P] [US4] SC-004 재계산 테스트 작성: 저장된 케이던스·GAP 시계열로 `baseline*`·`later*`를 다시 계산해 `numbers`와 표시 단위 ±1 안에서 일치하는지 확인 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionNumbersTest.kt`)
 
 ### Implementation for User Story 4
 
-- [ ] T057 [P] [US4] `FatigueSectionModel`, `FirstSignalLine`, `HeartRateLine`, `ImprovementHint` 타입과 상태 `NOT_EVALUATED`·`NO_SIGNAL`·`HAS_SIGNAL`·`PENDING` 정의 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionModel.kt`)
-- [ ] T058 [P] [US4] 섹션 문구 템플릿(원인별 4종, "심박이 올라갔어요"·"심박이 안정적이었어요", 미판정·신호 없음 문구)을 `FatiguePhrases`에 `SCREEN` 채널로 등록해 `checkCoachPhrases` 검사 대상에 넣기. `shared/coach/coach-rules.json`에는 넣지 않는다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatiguePhrases.kt`)
-- [ ] T059 [US4] `FatigueSectionMapper.map(run, evaluation)` 구현. 저장 값(`fatigueSignals`, `tracking.fatigueEvaluation`)만 읽고 다시 판정하지 않음, 첫 `FATIGUE` 없으면 첫 `OVERLOAD`, 숫자 반올림 정수, `text`와 `numbers`를 같은 evidence에서 생성 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionMapper.kt`)
+- [X] T057 [P] [US4] `FatigueSectionModel`, `FirstSignalLine`, `HeartRateLine`, `ImprovementHint` 타입과 상태 `NOT_EVALUATED`·`NO_SIGNAL`·`HAS_SIGNAL`·`PENDING` 정의 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionModel.kt`)
+- [X] T058 [P] [US4] 섹션 문구 템플릿(원인별 4종, "심박이 올라갔어요"·"심박이 안정적이었어요", 미판정·신호 없음 문구)을 `FatiguePhrases`에 `SCREEN` 채널로 등록해 `checkCoachPhrases` 검사 대상에 넣기. `shared/coach/coach-rules.json`에는 넣지 않는다 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatiguePhrases.kt`)
+- [X] T059 [US4] `FatigueSectionMapper.map(run, evaluation)` 구현. 저장 값(`fatigueSignals`, `tracking.fatigueEvaluation`)만 읽고 다시 판정하지 않음, 첫 `FATIGUE` 없으면 첫 `OVERLOAD`, 숫자 반올림 정수, `text`와 `numbers`를 같은 evidence에서 생성 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionMapper.kt`)
 
 **Checkpoint**: 009가 `FATIGUE` 자리에 그릴 모델과 고칠 점 입력이 샘플로 검증된다.
 
