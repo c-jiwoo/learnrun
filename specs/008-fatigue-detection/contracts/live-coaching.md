@@ -46,12 +46,13 @@
 | `metronomeRequested` | `fatigue.cadence`만 true. 이때 008은 먼저 `MetronomeRequests.requestOn(FATIGUE, signalId)`를 부른다. 결과가 `SuggestedOnly`(사용자가 끔)여도 같은 문구를 요청한다. |
 | `dedupeKey` | `fatigue:{phraseKey}`. |
 
-결과는 `VoiceGuidance.results`에서 ticket으로 맞춘다.
+결과는 `VoiceGuidance.results`에서 ticket으로 맞춘다. 요청 만료 시간에 1초 여유를 더해도 결과가 없으면 `EXPIRED`로 처리해 다음 판정을 허용하며, 해당 ticket의 늦은 결과는 무시한다. 요청·메트로놈 예외는 취소를 제외하고 `TTS_UNAVAILABLE`과 같은 재시도 대기를 적용한다.
 
 | 결과 | 008 동작 |
 | --- | --- |
 | `Spoken(ticket, at, text)` | 신호 `spoken=true`. 90초 간격과 3회 상한은 `at` 기준으로 센다. `VoiceLog`는 006이 남긴다(`Spoken`만 로그). |
-| `Skipped(EXPIRED / IN_CALL / FOCUS_DENIED / TTS_UNAVAILABLE)` | 발화로 세지 않는다. 신호가 열려 있으면 다음 tick에 다시 평가한다. |
+| `Skipped(EXPIRED)` | 발화로 세지 않는다. 신호가 열려 있으면 다음 tick에 다시 평가한다. |
+| `Skipped(STALE / IN_CALL / FOCUS_DENIED / TTS_UNAVAILABLE)` | 발화로 세지 않는다. 같은 신호·문구는 결과 처리 시각부터 최소 90초 뒤에 재시도한다. 다른 신호·문구의 멈춤·과강도 안내는 이 대기로 막지 않는다. |
 | `Skipped(VOICE_DISABLED)` | 발화로 세지 않고 이번 달리기에서 같은 신호로 다시 요청하지 않는다. 판정·기록은 그대로 한다. |
 | `Skipped(REPEAT_SUPPRESSED / NO_SESSION / UNKNOWN_PHRASE)` | 다시 요청하지 않는다. `UNKNOWN_PHRASE`는 테스트 실패로 본다. |
 
@@ -68,13 +69,17 @@
 | `events` | `SharedFlow<FatigueSignal>` | 신호가 열릴 때와 닫힐 때(`endedAt` 채움) 한 번씩 낸다. replay 0, buffer 16. 006 엔진이 구독해 `RunPolicy.onExternalSignal(state, signal)`로 넘긴다. 007은 직접 구독하지 않고 엔진이 넘긴 신호에서 `kind ∈ {FATIGUE, OVERLOAD}`를 id당 한 번 반영한다(007 FR-024·FR-025). |
 | `observe(runId)` | `StateFlow<SignalSnapshot>` | 늦게 구독한 쪽이 지금 상태를 읽는다. `signals`(열린 신호 포함), `hasFatigueOrOverload`(009 RP-04: 한 번이라도 `FATIGUE`·`OVERLOAD`가 있었으면 true). |
 
-`events`는 놓친 값을 다시 주지 않는다. 지금 상태가 필요하면 `observe`를 읽는다. 둘 다 프로세스 안 값이며 저장 원본은 001 `RunRecord.fatigueSignals`다. 달리는 중 열리고 닫힌 신호는 `FatigueSession`이 `RunRepository.appendTracking`으로 바로 쓴다. 끝난 뒤 009는 저장된 `fatigueSignals`로 같은 값을 계산한다.
+`events`는 놓친 값을 다시 주지 않는다. 지금 상태가 필요하면 `observe`를 읽는다. 둘 다 프로세스 안 값이며 저장 원본은 001 `RunRecord.fatigueSignals`다. 달리는 중 열리고 닫힌 신호와 발화 여부는 `FatigueSession`이 `RunRepository.appendFatigueSignals`로 바로 쓴다. 저장소 트랜잭션 안에서 신호만 id 기준으로 추가·갱신하고, 006이 저장하는 시간·거리·걸음 수 등 진행 수치는 건드리지 않는다. 끝난 뒤 009는 저장된 `fatigueSignals`로 같은 값을 계산한다.
+
+느린 구독자로 buffer가 차면 발행을 suspend해 이벤트를 버리지 않는다. `Finished`에서는 기존 `observe` 구독자에게 `closed=true`와 빈 신호 목록을 전달하고 내부 snapshot 참조를 제거한다. 같은 run의 세션 재시작은 기존 관찰자를 유지한다. 종료 결과는 repository의 저장된 신호로 읽는다.
 
 ## 세션 수명
 
 - `FatigueSession`은 `RunSessionReader.events`의 `Started`에서 `FatigueContextLoader.load(runId)`로 `FatigueContext`(체크인, 직전 기록 체감 강도·직전 스테이지 통과, 경험, 생년)를 한 번 고정하고 시작한다.
 - `Finished(runId)`에서 `FatigueSession.finish()`는 구독을 끊고 메모리 상태만 정리한다. 열린 신호 닫기, `later*` 확정, `fatigueEvaluation` 저장은 하지 않는다.
-- 프로세스가 죽었다가 006이 복구하면 `FatigueSession`은 중간 저장된 기록을 재생해 엔진 상태를 되살린 뒤 이어서 구독한다.
+- 초기화·복원은 이벤트 수집과 별도 job으로 실행한다. `Finished`나 다음 `Started`에서 취소하고, 세대 번호를 확인해 취소된 초기화가 뒤늦게 구독을 만들지 못하게 한다. snapshot이 아직 없으면 저장된 run의 모드로 확인하며 워치 전용 기록은 시작하지 않는다.
+- 프로세스가 죽었다가 006이 복구하면 `FatigueSession`은 중간 저장된 기록을 재생해 엔진 상태를 되살린 뒤 이어서 구독한다. 같은 신호 id를 유지하고 이미 재생한 시각까지의 샘플은 중복 처리하지 않는다. 발화 로그로 안내 횟수·간격을 복원하며 `spoken=true`만 있고 로그가 아직 없으면 같은 신호의 안내는 보수적으로 막는다.
+- 일시 저장 실패는 최신 신호 상태를 id별로 남겨 다음 프레임에 재시도한다. 세션 종료 전까지 저장에 계속 실패하는 경우 디스크 저장은 보장할 수 없다.
 
 ## 009 → 008: 마감
 

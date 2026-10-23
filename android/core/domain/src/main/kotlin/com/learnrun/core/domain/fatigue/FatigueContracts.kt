@@ -27,6 +27,8 @@ data class SignalSnapshot(
     val runId: RunId,
     // 열린 신호 포함.
     val signals: List<FatigueSignal>,
+    // 종료된 세션의 관찰자에게 정리를 알린다. 저장된 최종 결과는 repository에서 읽는다.
+    val closed: Boolean = false,
 ) {
     /** 한 번이라도 FATIGUE·OVERLOAD가 있었으면 true(009 RP-04). */
     val hasFatigueOrOverload: Boolean

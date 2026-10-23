@@ -105,6 +105,21 @@ cd android
 - GPS READY는 테스트에서만 주입한다. 실제 GPS 감시는 US3에서 연결하므로 현재 앱의 기본값은 SEARCHING이며 시작을 허용하지 않는다. 휴대폰 위치 선택 UI는 US2 범위다.
 - 실제 인터벌 선택 노출·최종 시작 조건 해석은 004 Phase 7, 실제 측정 시작은 ASSESSMENT RunPolicy 어댑터가 필요하다. 해당 스펙의 구현을 대신하지 않으며 실제 연동 검증은 Polish T061·T062에 남긴다.
 
+### US2 자동 검증 범위
+
+```powershell
+cd android
+.\gradlew.bat :core:domain:test --tests "com.learnrun.core.domain.prerun.*"
+.\gradlew.bat :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :core:designsystem:testDebugUnitTest :app:assembleFakeDebug
+```
+
+- `RunModePolicyTest`: 미페어링 PHONE 고정, 권한 없음·끊김의 워치 방식 잠금, 인터벌·측정의 WATCH 잠금, 위치 미선택 시 펼침을 검증한다. 잠긴 WATCH 기본값은 자동으로 다른 방식으로 바꾸지 않는다.
+- `RunModeSectionTest`·`PreRunRunModeFlowTest`: 실제 ViewModel·초안 세션과 013 `FakeWatchStatusProvider`를 연결해 위치 선택 전 시작 차단, 선택값 저장, 요약 펼침, PHONE_WATCH의 위치 숨김, 잠금 이유·설정 이동, WATCH에서 인터벌로 변경할 때 다시 선택하는 흐름을 검증한다. UI 테스트는 기기 없이 Robolectric에서 실행한다.
+- `StartRunPhonePositionDefaultTest`: 출발 성공 후에만 방식·위치를 patch하며, 실패·취소 시 기본값을 보존한다. PHONE_WATCH는 기존 휴대폰 위치 기본값을 지우지 않는다. 기본값 저장 실패는 이미 성공한 달리기의 재시작을 허용하지 않는다.
+- `SendToWatchTest`·`PreRunStartNavigationTest`: 휴대폰 GPS·위치 권한 없이 WATCH 요청을 만들고, 004 `prepareStart`의 같은 runId·교체 반영 snapshot을 013에 전달한다. 전송 재시도는 준비값이 같으면 같은 runId·snapshot을 사용한다. 성공 후 안내를 표시하며 006 시작이나 달리기 화면 이동은 하지 않는다.
+- 실제 워치 연결·전송 어댑터는 013 후속 구현 범위다. app의 `preRunWatchStatus`·`preRunWatchSender` 주입 자리를 제공하고, 어댑터가 없으면 미페어링으로 처리한다. production에 Fake를 넣지 않는다. 실제 워치 전달은 013 구현 후 T061·T062에서 확인한다.
+- 휴대폰의 실제 GPS 연결은 여전히 US3 범위다. UI 테스트의 READY 주입을 production 기본값으로 바꾸지 않는다. 자동 일시정지는 US2에서 현재 값을 요약하며, 설정 편집 연결은 US5에서 진행한다.
+
 ## 4. 성과 지표
 
 - SC-002: 3절 15~18번에서 READY 전 Start 활성 0건. 추가로 READY가 아닌 상태에서는 `PreRunStartRequestFactory`·`StartRun`이 시작 요청을 만들지 않는 단위 테스트.

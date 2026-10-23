@@ -9,6 +9,7 @@ import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.UserId
+import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.SyncState
@@ -97,6 +98,16 @@ class InMemoryRunRepository(
         val run = find(id) ?: return notFound()
         if (!run.inProgress) return validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
         return save(run.copy(tracking = run.tracking.merge(patch), syncState = SyncState.PENDING))
+    }
+
+    override suspend fun appendFatigueSignals(
+        id: RunId,
+        signals: List<FatigueSignal>,
+    ): DomainResult<Unit> {
+        val run = find(id) ?: return notFound()
+        if (!run.inProgress) return validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
+        val tracking = run.tracking.copy(fatigueSignals = upsert(run.tracking.fatigueSignals, signals) { it.id })
+        return save(run.copy(tracking = tracking, syncState = SyncState.PENDING))
     }
 
     override suspend fun finish(
