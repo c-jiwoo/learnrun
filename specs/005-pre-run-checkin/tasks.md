@@ -152,7 +152,7 @@ Epic: S15P31E104-139
 
 ### Implementation for User Story 4
 
-- [ ] T051 [US4] `KmaGridConverter`(위경도 → Lambert 격자)를 구현한다 (server/src/main/java/com/learnrun/weather/KmaGridConverter.java)
+- [x] T051 [US4] `KmaGridConverter`(위경도 → Lambert 격자)를 구현한다 (server/src/main/java/com/learnrun/weather/KmaGridConverter.java)
 - [ ] T052 [US4] `WeatherProvider` port와 `KmaUltraShortForecastClient`(`getUltraSrtFcst`, RestClient, 타임아웃 3초), FAKE provider를 구현한다 (server/src/main/java/com/learnrun/weather/WeatherProvider.java, server/src/main/java/com/learnrun/weather/kma/KmaUltraShortForecastClient.java)
 - [ ] T053 [US4] `WeatherService`(격자·발표 시각 키 Caffeine 캐시 최대 65분, 3시간 slice)와 `WeatherController`(`GET /weather/wind`, Cache-Control, 좌표 미저장·미로그)를 구현한다 (server/src/main/java/com/learnrun/weather/WeatherService.java, server/src/main/java/com/learnrun/weather/WeatherController.java)
 - [ ] T054 [P] [US4] `WindRules.STRONG_WIND_MPS = 5.0`과 `WeatherFreshnessPolicy`를 구현하고, 006 `TrackingRuleConfig.headwindMps` 기본값이 숫자 5.0 대신 이 상수를 쓰게 바꾼다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/weather/WindRules.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/WeatherFreshnessPolicy.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/TrackingRuleConfig.kt)
