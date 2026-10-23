@@ -58,6 +58,7 @@ Epic: S15P31E104-82
 - [ ] T172 Android lint에서 테스트 소스(UnitTest·AndroidTest)를 뺀다(`ignoreTestSources`). lint 분석 task 46개 중 30개가 테스트 소스였다 (T137 변경) (android/build.gradle.kts) (S15P31E104-93)
 - [ ] T173 Jenkins 결과(`jenkins/build`)를 webhook 이벤트 커밋이 아니라 실제로 빌드한 커밋(`GIT_COMMIT`)에 붙인다. 이벤트와 체크아웃 사이에 push가 있으면 MR 최신 커밋에 결과가 안 붙었다 (T138 변경) (Jenkinsfile) (S15P31E104-93)
 - [ ] T174 MR 빌드가 실패하면 실패한 단계·테스트·오류 요약과 빌드 로그 링크를 MR 댓글로 남긴다 (T138 변경) (Jenkinsfile) (S15P31E104-93)
+- [ ] T175 빌드 시작도 Mattermost로 알리고, 알림·실패 댓글·GitLab 상태 링크를 Pipeline Overview(`<빌드>/stages/`)로 보낸다. 빌드·job 화면에 그래프를 기본으로 띄운다 (T138 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml) (S15P31E104-93)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
