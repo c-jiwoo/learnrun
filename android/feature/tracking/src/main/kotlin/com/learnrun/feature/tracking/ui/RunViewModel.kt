@@ -34,6 +34,7 @@ enum class RunNotice {
     NOTIFICATION_OFF,
     CADENCE_UNAVAILABLE,
     VOICE_UNAVAILABLE,
+    WATCH_START_FAILED,
 }
 
 /**
@@ -91,6 +92,7 @@ class RunViewModel
                 if (!notification.enabled) add(RunNotice.NOTIFICATION_OFF)
                 if (snapshot.cadenceUnavailable) add(RunNotice.CADENCE_UNAVAILABLE)
                 if (snapshot.voiceUnavailable) add(RunNotice.VOICE_UNAVAILABLE)
+                if (snapshot.watchStartFailed) add(RunNotice.WATCH_START_FAILED)
             }
         }
 

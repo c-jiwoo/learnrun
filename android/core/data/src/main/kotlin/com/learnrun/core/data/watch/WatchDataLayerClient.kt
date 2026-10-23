@@ -26,6 +26,9 @@ object WatchDataLayerPaths {
     const val KEY_SDK_INT = "sdkInt"
     const val KEY_EXERCISE_PERMISSION = "exercisePermission"
     const val KEY_UPDATED_AT = "updatedAt"
+
+    // PHONE_WATCH 명령·ACK·시각 보정·실시간 packet. 본문은 WatchMessageCodec 형식이다.
+    const val MESSAGE_PATH = "/learnrun/watch/message"
 }
 
 /** phone과 지금 연결된 Wear OS node. */

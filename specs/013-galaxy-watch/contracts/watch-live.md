@@ -19,8 +19,13 @@ interface WatchLiveData {
 
 phone은 `START_MEASUREMENT`, `PAUSE`, `RESUME`, `FINISH`를 `runId`와 `commandSeq`로 보낸다. watch는 같은 seq를 중복 적용하지 않고 처리 결과를 ACK한다.
 
-- 시작 ACK가 10초 안에 없으면 phone은 005·013 정책에 따라 `PHONE`으로 전환한다.
-- fallback 뒤 늦게 도착한 같은 run의 watch 샘플은 저장하지 않는다.
+- 006은 PHONE_WATCH 기록을 만들기 전에 013 `WatchMeasurementStarter.confirm`을 부른다. 013은 runId를 미리 발급하고 시각 보정·시작 명령을 보낸 뒤 ACK를 기다린다.
+- 시작 ACK가 10초 안에 없으면 같은 runId로 방식만 `PHONE`(위치는 프로필 기본값, 없으면 `POCKET`)으로 바꾼 요청을 돌려주고, 006은 그 요청으로 기록을 만들고 한 번 안내한다. 001 start 영역은 처음 저장한 뒤 바꾸지 않는다.
+- 전환한 run은 실시간 수신을 열지 않아 늦게 도착한 watch 샘플을 저장하지 않는다. 늦게 측정을 시작한 watch에는 `FINISH`를 보낸다.
+- 일시정지·재개는 사용자가 직접 누른 것(`PauseKind.MANUAL`)만 전달한다. 자동 일시정지는 워치 측정을 멈추지 않는다.
+- 워치 확인 뒤 006이 기록을 만들지 못하거나 확인이 취소되면 `WatchMeasurementStarter.abort`로 워치에 `FINISH`를 보내고 수신을 닫는다.
+- 앱을 다시 띄워 이어 가는 run은 `reattach`로 시각 보정을 새로 하고 수신을 연다. 이어 가지 않고 닫는 run은 `abort`한다. 이전 실행의 run에 보내는 명령 번호는 phone 단조 시각(ms)보다 크게 해 워치가 지난 번호로 거절하지 않게 한다.
+- 워치는 받은 메시지를 도착 순서대로 하나씩 처리한다.
 - pause 구간의 심박은 시각을 유지해 전달하고, pause 판정은 006 기록을 따른다.
 
 ## 3. 시각 동기화
