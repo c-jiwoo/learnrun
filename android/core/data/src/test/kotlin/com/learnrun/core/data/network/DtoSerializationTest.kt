@@ -260,6 +260,15 @@ class DtoSerializationTest {
     }
 
     @Test
+    fun `워치 연결 여부는 fields의 watchConnected로 보낸다`() {
+        val dto = ProfilePatch(watchConnected = Patch.Set(true)).toPatchDto(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000013"))
+        val fields = json.encodeToJsonElement(dto).jsonObject["fields"]!!.jsonObject
+
+        assertEquals(setOf("watchConnected"), fields.keys)
+        assertEquals(JsonPrimitive(true), fields["watchConnected"])
+    }
+
+    @Test
     fun `기반 상태 1_1_0 challengeGoal null과 estimatedTargetTimeMs를 읽는다`() {
         val state = json.decodeFromString<FoundationStateDto>(foundation).toDomain(userId).getOrNull()!!
 
