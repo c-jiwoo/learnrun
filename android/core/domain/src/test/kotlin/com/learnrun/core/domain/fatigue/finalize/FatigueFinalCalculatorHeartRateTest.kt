@@ -1,6 +1,8 @@
 package com.learnrun.core.domain.fatigue.finalize
 
 import com.learnrun.core.domain.fatigue.FatigueEngine
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.FatigueNotEvaluatedReason
 import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.fixtures.fatigue.FatigueScenario
 import com.learnrun.core.fixtures.fatigue.FatigueScenarios
@@ -10,6 +12,57 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class FatigueFinalCalculatorHeartRateTest {
+    private fun shortWatch(): FatigueScenario {
+        val scenario =
+            FatigueScenarios.build("SHORT_WATCH_DRIFT") {
+                birthYear = 1986
+                phase(4.0, 360.0, 172.0, 165)
+                phase(4.0, 360.0, 172.0, 181)
+            }
+        return scenario.copy(run = scenario.run.copy(mode = RunMode.WATCH))
+    }
+
+    @Test
+    fun `짧은 워치 기록은 드리프트를 비우고 측정한 과강도 시간과 기존 신호를 남긴다`() {
+        val scenario = shortWatch()
+        val live = FatigueEngine.replay(scenario.run, scenario.context()).signals
+        assertTrue(live.any { it.kind == FatigueSignalKind.OVERLOAD })
+        val result = calculate(scenario)
+        assertEquals(false, result.evaluation.evaluated)
+        assertEquals(FatigueNotEvaluatedReason.TOO_SHORT, result.evaluation.notEvaluatedReason)
+        assertNull(result.evaluation.decouplingPct)
+        assertNull(result.evaluation.driftDetected)
+        assertEquals(480_000L, result.evaluation.overloadTotalMs)
+        assertEquals(162, result.evaluation.hrLimitBpm)
+        assertEquals(live.map { it.id }, result.signals.map { it.id })
+        assertTrue(result.signals.all { it.endedAt != null })
+    }
+
+    @Test
+    fun `페이스 없는 미판정 기록도 드리프트는 없고 심박 과강도 시간은 남긴다`() {
+        val base = FatigueScenarios.highHeartRate()
+        val scenario = base.copy(run = base.run.copy(tracking = base.run.tracking.copy(routePoints = emptyList())))
+        val result = calculate(scenario)
+        assertEquals(false, result.evaluation.evaluated)
+        assertEquals(FatigueNotEvaluatedReason.NO_PACE_DATA, result.evaluation.notEvaluatedReason)
+        assertNull(result.evaluation.decouplingPct)
+        assertNull(result.evaluation.driftDetected)
+        assertEquals(360_000L, result.evaluation.overloadTotalMs)
+        assertTrue(result.signals.none { it.kind == FatigueSignalKind.DRIFT })
+    }
+
+    @Test
+    fun `심박 보충은 두 미판정 사유 모두에서 드리프트를 비우고 미판정 상태를 유지한다`() {
+        for (reason in FatigueNotEvaluatedReason.entries) {
+            val scenario = FatigueScenarios.hrBackfill()
+            val evaluated = calculate(scenario).evaluation
+            assertEquals(true, evaluated.driftDetected)
+            val stored = evaluated.copy(evaluated = false, notEvaluatedReason = reason)
+            val updated = FatigueFinalCalculator.recomputeHeartRate(scenario.run, stored, scenario.context())
+            assertEquals(stored.copy(decouplingPct = null, driftDetected = null), updated)
+        }
+    }
+
     @Test
     fun `페이스 차가 5퍼센트를 넘으면 심박이 올라도 DRIFT가 아니다`() {
         val scenario =

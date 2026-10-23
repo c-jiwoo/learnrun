@@ -6,7 +6,9 @@ import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueEvaluation
+import com.learnrun.core.domain.model.run.FatigueNotEvaluatedReason
 import com.learnrun.core.domain.model.run.HeartRateSample
+import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
@@ -25,6 +27,53 @@ import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HeartRateBackfillListenerTest {
+    @Test
+    fun `짧은 워치 기록에 심박을 보충해도 미판정과 빈 드리프트를 저장한다`() =
+        runTest {
+            val clock = FatigueScenarios.clock()
+            val ids = SeededIdGenerator(8008)
+            val runs = InMemoryRunRepository(FatigueScenarios.OWNER, clock, ids)
+            val profiles = InMemoryProfileRepository(FatigueScenarios.OWNER, clock, ids)
+            val base =
+                FatigueScenarios.build("SHORT_WATCH_BACKFILL") {
+                    phase(4.0, 360.0, 172.0, 180)
+                    phase(4.0, 360.0, 172.0, 198)
+                }
+            val run = base.run.copy(mode = RunMode.WATCH, tracking = base.run.tracking.copy(heartRateSamples = null))
+            runs.restore(run)
+            val contexts = FatigueContextLoader(runs, profiles)
+            FatigueFinalizerImpl(runs, RunBackedFatigueEvaluationRepository(runs), contexts, clock).finish(run.id)
+            val before = runs.observe(run.id).first()!!
+            runs.restore(
+                before.copy(
+                    tracking =
+                        before.tracking.copy(
+                            heartRateSamples =
+                                base.run.tracking.heartRateSamples!!
+                                    .map { it.copy(source = HeartRateSource.HEALTH_CONNECT) },
+                        ),
+                ),
+            )
+            val notifications =
+                object : HeartRateBackfillNotifications {
+                    override val events = kotlinx.coroutines.flow.emptyFlow<RunId>()
+
+                    override suspend fun notifyStored(runId: RunId) = Unit
+                }
+            val listener = HeartRateBackfillListener(notifications, runs, contexts, backgroundScope)
+            assertEquals(Unit, listener.recompute(run.id).getOrNull())
+            val after = runs.observe(run.id).first()!!.tracking
+            val evaluation = after.fatigueEvaluation!!
+            assertEquals(false, evaluation.evaluated)
+            assertEquals(FatigueNotEvaluatedReason.TOO_SHORT, evaluation.notEvaluatedReason)
+            assertNull(evaluation.decouplingPct)
+            assertNull(evaluation.driftDetected)
+            assertEquals(480_000L, evaluation.overloadTotalMs)
+            assertEquals(before.tracking.fatigueSignals, after.fatigueSignals)
+            assertEquals(before.tracking.voiceLogs, after.voiceLogs)
+            assertEquals(before.tracking.fatigueEvaluation!!.evaluatedAt, evaluation.evaluatedAt)
+        }
+
     @Test
     fun `보충 알림 두 번에도 신호 음성 진행 수치와 비심박 요약은 그대로다`() =
         runTest(UnconfinedTestDispatcher()) {

@@ -1,5 +1,21 @@
 # 008 검증 기록
 
+## fix: 미판정 기록의 드리프트 요약 차단 (2026-10-23)
+
+- MR !144 리뷰에서 `evaluated=false`인데 `driftDetected=true`·디커플링 값이 저장되는 문제를 재현했다. 수정 전 심박 종료 계산 테스트 10개 중 짧은 워치 기록·심박 보충 검사 2개가 실패했다(각각 디커플링 약 9.64%·9.99%가 null 대신 남음).
+- `HeartRateSummary.applyTo`에서 `evaluated=false`이면 `decouplingPct`·`driftDetected`를 null로 만든다. 최초 종료 계산과 `recomputeHeartRate`가 같은 경로를 쓰며, 이미 잘못 채워진 값도 보충 계산 때 비운다. 미판정 사유·판정 시각·기존 신호·음성 기록은 유지한다.
+- FR-004·FR-029에 따라 미판정 기록에 드리프트 판정 결과를 남기지 않는다. FR-017·FR-028의 과강도 누적 시간은 유효 심박 창에서 측정한 상한 초과 이동 시간으로 유지한다. 심박 상한·출처도 유지하며, 이 측정값이 미판정 상태를 판정 완료로 바꾸지는 않는다. data-model 3절에 조건을 명시했다.
+- 회귀 테스트 4개 추가: 짧은 워치 최초 계산과 기존 과강도 신호 보존, 페이스 없는 기록의 심박 통계, 두 미판정 사유의 보충 계산·오래된 드리프트 값 제거, 짧은 워치 기록의 보충 후 저장 상태.
+
+```powershell
+.\gradlew.bat :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :core:domain:ktlintCheck :feature:fatigue:ktlintCheck :core:domain:lint :feature:fatigue:lintDebug --continue --console=plain --max-workers=2
+```
+
+- domain 1,326개·fixtures 334개·fatigue 39개: 총 1,699개 통과, 실패·오류·건너뜀 0개.
+- domain·fatigue lint·ktlint도 통과했고 명령 전체는 `BUILD SUCCESSFUL`(3분 7초)로 끝났다.
+- 로그: `%TEMP%\learnrun-us3-unevaluated-red.log`, `%TEMP%\learnrun-us3-unevaluated-green.log`.
+- 이번 수정 뒤에는 영향받은 모듈의 검증을 실행했다. 아래 전체 Android 검사에서 나온 결과 화면 이미지 테스트 2건 실패가 해결됐다고 보지는 않으며, 로컬 전체 CI·APK 빌드는 반복하지 않았다.
+
 ## test: US3 MR 전 전체 Android 검증 (2026-10-23)
 
 - 이후 `dev` `632a95ff`의 Jenkins 상태·댓글 재시도 및 실패 사유 댓글 기능도 merge했다. Jenkinsfile과 001 tasks만 바뀌었고 Android 코드·검사 명령은 같아 Android 검사를 반복하지 않았다. 실제 Jenkins 동작은 MR 생성 후 확인한다.

@@ -116,8 +116,10 @@ object FatigueFinalCalculator {
             e.copy(
                 hrLimitBpm = limit,
                 hrLimitSource = source,
-                decouplingPct = decoupling,
-                driftDetected = drift,
+                // 미판정 기록은 드리프트 결론을 남기지 않는다. 보충 재계산도 같은 규칙을 따른다.
+                decouplingPct = decoupling.takeIf { e.evaluated },
+                driftDetected = drift.takeIf { e.evaluated },
+                // FR-017·FR-028: 측정된 상한 초과 이동 시간은 페이스·최소 길이 판정과 독립적으로 유지한다.
                 overloadTotalMs = overloadMs,
             )
     }
