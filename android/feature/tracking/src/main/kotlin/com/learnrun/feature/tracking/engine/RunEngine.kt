@@ -850,6 +850,8 @@ class RunEngine(
             cadenceSpm = cadence.currentSpm,
             cadenceSource = cadence.source,
             heartRateBpm = cadence.currentHeartRate,
+            heartRateAt = cadence.heartRates.lastOrNull()?.at,
+            heartRateTrusted = cadence.heartRates.lastOrNull()?.trusted ?: true,
             altitudeMeters = gapPoints.lastOrNull()?.altitudeMeters,
             excluded = reason != null,
             excludedReason = reason,

@@ -334,29 +334,54 @@ object FatigueScenarios {
         val from = base.run.startedAt.plusSeconds(11 * 60)
         return base.copy(
             name = "HR_GAP_40S",
-            run = base.run.copy(tracking = base.run.tracking.copy(
-                heartRateSamples = base.run.tracking.heartRateSamples.orEmpty().filter {
-                    !it.at.isAfter(from) || it.at.isAfter(from.plusSeconds(40))
-                },
-            )),
+            run =
+                base.run.copy(
+                    tracking =
+                        base.run.tracking.copy(
+                            heartRateSamples =
+                                base.run.tracking.heartRateSamples.orEmpty().filter {
+                                    !it.at.isAfter(from) || it.at.isAfter(from.plusSeconds(40))
+                                },
+                        ),
+                ),
         )
     }
 
-    fun noBirthYear(): FatigueScenario = highHeartRate().let {
-        it.copy(name = "NO_BIRTH_YEAR", profile = it.profile.copy(birthYear = null))
-    }
+    fun noBirthYear(): FatigueScenario =
+        highHeartRate().let {
+            it.copy(name = "NO_BIRTH_YEAR", profile = it.profile.copy(birthYear = null))
+        }
 
-    fun hrBackfill(): FatigueScenario = hrDrift().let {
-        it.copy(name = "HR_BACKFILL", run = it.run.copy(tracking = it.run.tracking.copy(
-            heartRateSamples = it.run.tracking.heartRateSamples.orEmpty().mapIndexed { index, sample ->
-                sample.copy(source = if (index % 2 == 0) HeartRateSource.WATCH_RETRY else HeartRateSource.HEALTH_CONNECT)
-            },
-        )))
-    }
+    fun hrBackfill(): FatigueScenario =
+        hrDrift().let {
+            it.copy(
+                name = "HR_BACKFILL",
+                run =
+                    it.run.copy(
+                        tracking =
+                            it.run.tracking.copy(
+                                heartRateSamples =
+                                    it.run.tracking.heartRateSamples.orEmpty().mapIndexed { index, sample ->
+                                        sample.copy(
+                                            source =
+                                                if (index % 2 ==
+                                                    0
+                                                ) {
+                                                    HeartRateSource.WATCH_RETRY
+                                                } else {
+                                                    HeartRateSource.HEALTH_CONNECT
+                                                },
+                                        )
+                                    },
+                            ),
+                    ),
+            )
+        }
 
-    fun watchOnly(): FatigueScenario = highHeartRate().let {
-        it.copy(name = "WATCH_ONLY", run = it.run.copy(mode = com.learnrun.core.domain.model.RunMode.WATCH))
-    }
+    fun watchOnly(): FatigueScenario =
+        highHeartRate().let {
+            it.copy(name = "WATCH_ONLY", run = it.run.copy(mode = com.learnrun.core.domain.model.RunMode.WATCH))
+        }
 
     fun build(
         name: String,

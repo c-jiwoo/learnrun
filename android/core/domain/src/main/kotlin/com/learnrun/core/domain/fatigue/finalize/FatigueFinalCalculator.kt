@@ -2,10 +2,10 @@ package com.learnrun.core.domain.fatigue.finalize
 
 import com.learnrun.core.domain.fatigue.FatigueContext
 import com.learnrun.core.domain.fatigue.FatigueEngine
-import com.learnrun.core.domain.fatigue.MinuteMetric
 import com.learnrun.core.domain.fatigue.FatigueRuleSet
 import com.learnrun.core.domain.fatigue.FrameState
 import com.learnrun.core.domain.fatigue.LiveRunFrame
+import com.learnrun.core.domain.fatigue.MinuteMetric
 import com.learnrun.core.domain.fatigue.detect.FatigueCauses
 import com.learnrun.core.domain.fatigue.detect.OverloadDetector
 import com.learnrun.core.domain.fatigue.input.RecordFrameSource
@@ -14,10 +14,10 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueNotEvaluatedReason
 import com.learnrun.core.domain.model.run.FatigueSignal
-import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.HrLimitSource
+import com.learnrun.core.domain.model.run.RunRecord
 import java.time.Instant
 
 /** 종료 계산 결과. [signals]와 [evaluation]을 001 `TrackingSupplement.Fatigue` 한 묶음으로 쓴다. */
@@ -44,7 +44,7 @@ object FatigueFinalCalculator {
     ): FatigueFinalResult {
         val endedAt = requireNotNull(run.endedAt) { "종료된 run만 계산한다" }
         val frames = RecordFrameSource.frames(run)
-        val windows = MinuteMetricWindows().let { metrics -> frames.flatMap { metrics.add(it) } + metrics.flush() }
+        val windows = MinuteMetricWindows(rules = rules).let { metrics -> frames.flatMap { metrics.add(it) } + metrics.flush() }
         val notEvaluated =
             when {
                 run.tracking.movingMs < rules.minEvaluableMovingMs -> FatigueNotEvaluatedReason.TOO_SHORT
@@ -75,16 +75,24 @@ object FatigueFinalCalculator {
             )
         val heartRate = heartRateSummary(run, context, rules)
         val finalEvaluation = heartRate.applyTo(evaluation)
-        val drift = if (notEvaluated == null && heartRate.drift == true) {
-            val half = run.tracking.movingMs / 2
-            val at = frames.firstOrNull { it.movingMs >= half }?.at ?: endedAt
-            FatigueSignal(
-                id = FatigueEngine.replayId(run.id, FatigueSignalKind.DRIFT, at),
-                kind = FatigueSignalKind.DRIFT, startedAt = at, endedAt = endedAt,
-                causes = listOf(FatigueCauses.HR_DRIFT), evidence = heartRate.evidence,
-                sensitive = context.sensitive, spoken = false, ruleVersion = rules.version,
-            )
-        } else null
+        val drift =
+            if (notEvaluated == null && heartRate.drift == true) {
+                val half = run.tracking.movingMs / 2
+                val at = frames.firstOrNull { it.movingMs >= half }?.at ?: endedAt
+                FatigueSignal(
+                    id = FatigueEngine.replayId(run.id, FatigueSignalKind.DRIFT, at),
+                    kind = FatigueSignalKind.DRIFT,
+                    startedAt = at,
+                    endedAt = endedAt,
+                    causes = listOf(FatigueCauses.HR_DRIFT),
+                    evidence = heartRate.evidence,
+                    sensitive = context.sensitive,
+                    spoken = false,
+                    ruleVersion = rules.version,
+                )
+            } else {
+                null
+            }
         return FatigueFinalResult(finalSignals + listOfNotNull(drift), finalEvaluation)
     }
 
@@ -104,32 +112,52 @@ object FatigueFinalCalculator {
         val overloadMs: Long? = null,
         val evidence: Map<String, Double> = emptyMap(),
     ) {
-        fun applyTo(e: FatigueEvaluation) = e.copy(
-            hrLimitBpm = limit, hrLimitSource = source, decouplingPct = decoupling,
-            driftDetected = drift, overloadTotalMs = overloadMs,
-        )
+        fun applyTo(e: FatigueEvaluation) =
+            e.copy(
+                hrLimitBpm = limit,
+                hrLimitSource = source,
+                decouplingPct = decoupling,
+                driftDetected = drift,
+                overloadTotalMs = overloadMs,
+            )
     }
 
-    private fun heartRateSummary(run: RunRecord, context: FatigueContext, rules: FatigueRuleSet): HeartRateSummary {
+    private fun heartRateSummary(
+        run: RunRecord,
+        context: FatigueContext,
+        rules: FatigueRuleSet,
+    ): HeartRateSummary {
         // 같은 시각이 여러 출처에 있으면 실시간 표본을 우선해 한 번만 센다.
-        val samples = run.tracking.heartRateSamples.orEmpty().filter { it.trusted }
-            .groupBy { it.at }.values.map { group -> group.minBy { it.source.ordinal }.copy(source = HeartRateSource.WATCH_LIVE) }
+        val samples =
+            run.tracking.heartRateSamples
+                .orEmpty()
+                .filter { it.trusted }
+                .groupBy { it.at }
+                .values
+                .map { group -> group.minBy { it.source.ordinal }.copy(source = HeartRateSource.WATCH_LIVE) }
         if (samples.isEmpty()) return HeartRateSummary()
         val finalRun = run.copy(tracking = run.tracking.copy(heartRateSamples = samples))
         val frames = RecordFrameSource.frames(finalRun)
-        val metrics = MinuteMetricWindows()
-        val windows = (frames.flatMap { metrics.add(it) } + metrics.flush()).filter {
-            it.heartRateBpm != null && it.heartRateSampleCount >= rules.hrMinSamplesPerMinute && it.heartRateGapMs < rules.hrGapMs
-        }
+        val metrics = MinuteMetricWindows(rules = rules)
+        val windows =
+            (frames.flatMap { metrics.add(it) } + metrics.flush()).filter {
+                it.heartRateBpm != null && it.heartRateSampleCount >= rules.hrMinSamplesPerMinute && it.heartRateGapMs < rules.hrGapMs
+            }
         val limit = OverloadDetector.limitBpm(context, rules)
         val overload = windows.filter { it.heartRateBpm!! > limit }.sumOf { it.endMovingMs - it.startMovingMs }
         val half = run.tracking.movingMs / 2
-        fun average(from: Long, to: Long): Pair<Double, Double>? {
-            val usable = windows.filter { it.gapPaceSecPerKm != null && it.gapPaceSecPerKm > 0 }
-                .mapNotNull { window ->
-                    val weight = (minOf(to, window.endMovingMs) - maxOf(from, window.startMovingMs)).coerceAtLeast(0)
-                    if (weight > 0) window to weight.toDouble() else null
-                }
+
+        fun average(
+            from: Long,
+            to: Long,
+        ): Pair<Double, Double>? {
+            val usable =
+                windows
+                    .filter { it.gapPaceSecPerKm != null && it.gapPaceSecPerKm > 0 }
+                    .mapNotNull { window ->
+                        val weight = (minOf(to, window.endMovingMs) - maxOf(from, window.startMovingMs)).coerceAtLeast(0)
+                        if (weight > 0) window to weight.toDouble() else null
+                    }
             val duration = usable.sumOf { it.second }
             if (duration == 0.0) return null
             return usable.sumOf { (w, ms) -> w.heartRateBpm!! * ms } / duration to
@@ -147,11 +175,18 @@ object FatigueFinalCalculator {
         val paceDiff = kotlin.math.abs(first.second / second.second - 1) * 100
         val hrRise = (second.first / first.first - 1) * 100
         return HeartRateSummary(
-            limit, source, decoupling,
+            limit,
+            source,
+            decoupling,
             paceDiff <= rules.driftSimilarPaceRatio * 100 + 1e-9 && hrRise >= rules.driftHrRiseRatio * 100 - 1e-9,
             overload,
-            mapOf("firstHalfHrPerSpeed" to firstRatio, "secondHalfHrPerSpeed" to secondRatio,
-                "decouplingPct" to decoupling, "paceDiffPct" to paceDiff, "hrRisePct" to hrRise),
+            mapOf(
+                "firstHalfHrPerSpeed" to firstRatio,
+                "secondHalfHrPerSpeed" to secondRatio,
+                "decouplingPct" to decoupling,
+                "paceDiffPct" to paceDiff,
+                "hrRisePct" to hrRise,
+            ),
         )
     }
 

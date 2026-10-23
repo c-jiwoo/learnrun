@@ -292,15 +292,16 @@ class FatigueSession
                 feed.publish(session.runId, merged)
             }
             // 과강도 지속 시간이 늘어 멈춤 안내로 바뀌는 경우도 반영한다.
-            update.active.filter {
-                val previous = session.signals[it.id]
-                previous != null && (previous.causes != it.causes || previous.evidence != it.evidence)
-            }.forEach { signal ->
-                val merged = signal.copy(spoken = session.signals[signal.id]!!.spoken)
-                session.signals[merged.id] = merged
-                feed.update(session.runId, merged)
-                persist(session, merged)
-            }
+            update.active
+                .filter {
+                    val previous = session.signals[it.id]
+                    previous != null && (previous.causes != it.causes || previous.evidence != it.evidence)
+                }.forEach { signal ->
+                    val merged = signal.copy(spoken = session.signals[signal.id]!!.spoken)
+                    session.signals[merged.id] = merged
+                    feed.update(session.runId, merged)
+                    persist(session, merged)
+                }
         }
 
         private suspend fun coach(

@@ -48,7 +48,7 @@ data class LiveRunFrame(
     val gapDistanceMeters: Double?,
     // 출발 때와 같은 출처의 케이던스만.
     val cadence: List<CadenceReading>,
-    // 달리는 중 판정에 쓰는 심박만(WATCH_LIVE, trusted).
+    // WATCH_LIVE 표본. trusted만 평균에 쓰고, 미신뢰 표본은 안전 안내 조건의 비율 계산에만 쓴다.
     val heartRate: List<HeartRateReading>,
     // 006이 샘플을 버렸으면 true. 1분 창에서 빼고 지속 시간을 늘리지 않는다.
     val dropped: Boolean,

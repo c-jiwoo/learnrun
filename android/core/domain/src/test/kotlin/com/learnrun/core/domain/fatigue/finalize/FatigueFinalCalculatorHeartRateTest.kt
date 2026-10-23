@@ -4,13 +4,41 @@ import com.learnrun.core.domain.fatigue.FatigueEngine
 import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.fixtures.fatigue.FatigueScenario
 import com.learnrun.core.fixtures.fatigue.FatigueScenarios
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class FatigueFinalCalculatorHeartRateTest {
-    private fun calculate(s: FatigueScenario) = FatigueFinalCalculator.calculate(
-        s.run, FatigueEngine.replay(s.run, s.context()).signals, s.context(), FatigueScenarios.CLOCK_AT,
-    )
+    @Test
+    fun `페이스 차가 5퍼센트를 넘으면 심박이 올라도 DRIFT가 아니다`() {
+        val scenario =
+            FatigueScenarios.build("HR_PACE_CHANGE") {
+                phase(15.0, 360.0, 172.0, 140)
+                phase(15.0, 400.0, 172.0, 154)
+            }
+        assertEquals(false, calculate(scenario).evaluation.driftDetected)
+    }
+
+    @Test
+    fun `기기 GAP이 없으면 디커플링을 원 페이스로 대신 계산하지 않는다`() {
+        val scenario =
+            FatigueScenarios.build("HR_NO_GAP") {
+                altitude = false
+                phase(15.0, 360.0, 172.0, 140)
+                phase(15.0, 360.0, 172.0, 154)
+            }
+        assertNull(calculate(scenario).evaluation.decouplingPct)
+        assertNull(calculate(scenario).evaluation.driftDetected)
+    }
+
+    private fun calculate(s: FatigueScenario) =
+        FatigueFinalCalculator.calculate(
+            s.run,
+            FatigueEngine.replay(s.run, s.context()).signals,
+            s.context(),
+            FatigueScenarios.CLOCK_AT,
+        )
 
     @Test
     fun `같은 GAP 속도에 심박 10퍼센트 상승이면 디커플링 10과 DRIFT다`() {

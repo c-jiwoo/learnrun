@@ -10,6 +10,8 @@ import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.GapSource
+import com.learnrun.core.domain.model.run.HeartRateSample
+import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
@@ -128,6 +130,15 @@ class RunTrackingSupplementTest {
             )
             assertEquals(before.report, after.report)
             assertEquals(before.judgement, after.judgement)
+            assertTrue(account.outbox().any { it.section == "tracking" && it.payload.contains("\"decouplingPct\":12.0") })
+            val wrongSamples = listOf(HeartRateSample(0, RunFixtures.START, 140, true, HeartRateSource.WATCH_RETRY))
+            val outboxSize = account.outbox().size
+            assertEquals(
+                DomainResult.Failure(DomainError.Conflict("HR_SAMPLES_CHANGED")),
+                repository.updateFatigueHeartRate(runId, wrongSamples, patch),
+            )
+            assertEquals(after.tracking, stored().tracking)
+            assertEquals(outboxSize, account.outbox().size)
         }
 
     @Test

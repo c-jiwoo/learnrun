@@ -11,12 +11,14 @@ import java.time.ZoneOffset
 import kotlin.math.roundToInt
 
 /** 심박은 페이스·케이던스 기준과 독립적으로 본다. 공백 창을 사이에 두고 지속 시간을 잇지 않는다. */
-class OverloadDetector(private val rules: FatigueRuleSet = FatigueRuleSet.DEFAULT) : FatigueDetector {
+class OverloadDetector(
+    private val rules: FatigueRuleSet = FatigueRuleSet.DEFAULT,
+) : FatigueDetector {
     override val kind = FatigueSignalKind.OVERLOAD
 
     override fun evaluate(tick: EngineTick): DetectorResult? {
         val window = tick.window
-        if (!valid(window)) return null
+        if (!valid(window) && !window.heartRateIrregular) return null
         val limit = limitBpm(tick.context, rules)
         val recent = tick.recentWindows.takeLastWhile { valid(it) && it.heartRateBpm!! > limit }
         var cursor = window.endMovingMs
@@ -28,21 +30,35 @@ class OverloadDetector(private val rules: FatigueRuleSet = FatigueRuleSet.DEFAUL
         }
         val stop = window.heartRateIrregular || overloadMs >= rules.stopAdviceOverloadMs
         return DetectorResult(
-            condition = window.heartRateBpm!! > limit || window.heartRateIrregular,
-            requiredMs = if (window.heartRateIrregular) 0 else if (tick.context.sensitive) rules.sensitivePersistMs else rules.overloadPersistMs,
+            condition = (window.heartRateBpm?.let { it > limit } == true) || window.heartRateIrregular,
+            requiredMs =
+                if (window.heartRateIrregular) {
+                    0
+                } else if (tick.context.sensitive) {
+                    rules.sensitivePersistMs
+                } else {
+                    rules.overloadPersistMs
+                },
             causes = listOf(FatigueCauses.HR_OVER_LIMIT),
-            evidence = mapOf(
-                "hrLimitBpm" to limit.toDouble(), "hrAtDetectBpm" to window.heartRateBpm,
-                "overloadMs" to overloadMs.toDouble(), "stopAdvice" to if (stop) 1.0 else 0.0,
-            ),
+            evidence =
+                buildMap {
+                    put("hrLimitBpm", limit.toDouble())
+                    window.heartRateBpm?.let { put("hrAtDetectBpm", it) }
+                    put("overloadMs", overloadMs.toDouble())
+                    put("stopAdvice", if (stop) 1.0 else 0.0)
+                },
         )
     }
 
-    private fun valid(window: MinuteMetric) = window.heartRateBpm != null &&
-        window.heartRateSampleCount >= rules.hrMinSamplesPerMinute && window.heartRateGapMs < rules.hrGapMs
+    private fun valid(window: MinuteMetric) =
+        window.heartRateBpm != null &&
+            window.heartRateSampleCount >= rules.hrMinSamplesPerMinute && window.heartRateGapMs < rules.hrGapMs
 
     companion object {
-        fun limitBpm(context: FatigueContext, rules: FatigueRuleSet = FatigueRuleSet.DEFAULT): Int {
+        fun limitBpm(
+            context: FatigueContext,
+            rules: FatigueRuleSet = FatigueRuleSet.DEFAULT,
+        ): Int {
             val birthYear = context.birthYear ?: return rules.hrLimitDefaultBpm
             val age = context.startedAt.atZone(ZoneOffset.UTC).year - birthYear
             return ((220 - age) * rules.hrLimitFactor).roundToInt()

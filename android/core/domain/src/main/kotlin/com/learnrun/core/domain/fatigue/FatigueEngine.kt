@@ -5,9 +5,9 @@ import com.learnrun.core.domain.fatigue.baseline.Baseline
 import com.learnrun.core.domain.fatigue.baseline.BaselineTracker
 import com.learnrun.core.domain.fatigue.detect.CadenceDropDetector
 import com.learnrun.core.domain.fatigue.detect.FatigueCauses
+import com.learnrun.core.domain.fatigue.detect.OverloadDetector
 import com.learnrun.core.domain.fatigue.detect.PaceInstabilityDetector
 import com.learnrun.core.domain.fatigue.detect.PersistenceGate
-import com.learnrun.core.domain.fatigue.detect.OverloadDetector
 import com.learnrun.core.domain.fatigue.input.RecordFrameSource
 import com.learnrun.core.domain.fatigue.window.MinuteMetricWindows
 import com.learnrun.core.domain.model.Id
@@ -99,7 +99,7 @@ class FatigueEngine(
         var endedAt: Instant? = null,
     )
 
-    private val windows = MinuteMetricWindows()
+    private val windows = MinuteMetricWindows(rules = rules)
     private val baselineTracker = BaselineTracker(rules)
     private val lanes = mutableMapOf<IntervalKind?, Lane>()
     private val gates = mutableMapOf<GateKey, PersistenceGate>()
@@ -133,14 +133,22 @@ class FatigueEngine(
     fun step(frame: LiveRunFrame): SignalUpdate {
         val opened = mutableListOf<FatigueSignal>()
         val ended = mutableListOf<FatigueSignal>()
-        frame.heartRate.lastOrNull { it.trusted }?.let { lastHeartRateAt = it.at }
+        frame.heartRate.lastOrNull()?.let { lastHeartRateAt = it.at }
         if (lastHeartRateAt?.plusMillis(rules.hrGapMs)?.let { !frame.at.isBefore(it) } == true) {
             detectors.forEachIndexed { index, detector ->
                 if (detector is OverloadDetector) resetHeartRateGate(GateKey(index, null), lastHeartRateAt!!, ended)
             }
         }
         windows.add(frame).forEach { window ->
-            if (window.startMovingMs >= rules.warmupExcludeMs && (!interval || segmentKindOf(window) != null)) {
+            val heartRateEligible = window.startMovingMs >= rules.warmupExcludeMs && (!interval || segmentKindOf(window) != null)
+            val previous = heartRateLane.windows.lastOrNull()
+            if (!heartRateEligible || previous?.endMovingMs?.let { it != window.startMovingMs } == true) {
+                detectors.forEachIndexed { index, detector ->
+                    if (detector is OverloadDetector) resetHeartRateGate(GateKey(index, null), previous?.endedAt ?: window.startedAt, ended)
+                }
+                heartRateLane.windows.clear()
+            }
+            if (heartRateEligible) {
                 heartRateLane.windows += window
                 trim(heartRateLane)
                 judge(null, heartRateLane, window, Baseline(null, 1.0, 0.0, false, 0), opened, ended, heartRateOnly = true)
@@ -253,8 +261,10 @@ class FatigueEngine(
                 if (heartRateOnly) resetHeartRateGate(key, window.startedAt, ended)
                 return@forEachIndexed
             }
-            if (heartRateOnly && result.condition) open[key]?.let { entry ->
-                entry.signal = entry.signal.copy(evidence = entry.signal.evidence + result.evidence)
+            if (heartRateOnly && result.condition) {
+                open[key]?.let { entry ->
+                    entry.signal = entry.signal.copy(evidence = entry.signal.evidence + result.evidence)
+                }
             }
             val gate = gates.getOrPut(key) { PersistenceGate(rules) }
             // 창 시작과 끝에 같은 값을 넣어 창 동안 조건이 그대로였다고 본다.
@@ -272,7 +282,11 @@ class FatigueEngine(
         closes.forEach { it() }
     }
 
-    private fun resetHeartRateGate(key: GateKey, at: Instant, ended: MutableList<FatigueSignal>) {
+    private fun resetHeartRateGate(
+        key: GateKey,
+        at: Instant,
+        ended: MutableList<FatigueSignal>,
+    ) {
         gates[key]?.close(at)?.let { close(key, it.endedAt, ended) }
         gates[key]?.reset()
     }

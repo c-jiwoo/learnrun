@@ -75,8 +75,16 @@ class LiveFrameAssembler(
                 samples
                     .filter { it.cadenceSpm != null && it.cadenceSource == cadenceSource }
                     .map { CadenceReading(it.at, it.cadenceSpm!!) },
-            heartRate = samples.filter { it.heartRateSource == com.learnrun.core.domain.model.run.HeartRateSource.WATCH_LIVE }
-                .mapNotNull { sample -> sample.heartRateBpm?.let { HeartRateReading(sample.at, it, sample.heartRateTrusted) } },
+            heartRate =
+                samples
+                    .filter {
+                        it.heartRateSource == com.learnrun.core.domain.model.run.HeartRateSource.WATCH_LIVE &&
+                            it.heartRateAt?.isAfter(samples.first().at.minusMillis(FIRST_SAMPLE_MS)) == true &&
+                            !it.heartRateAt.isAfter(last.at)
+                    }.distinctBy { it.heartRateAt }
+                    .mapNotNull { sample ->
+                        sample.heartRateBpm?.let { HeartRateReading(sample.heartRateAt!!, it, sample.heartRateTrusted) }
+                    },
             dropped = dropped,
         )
     }

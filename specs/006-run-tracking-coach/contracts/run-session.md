@@ -1,4 +1,4 @@
-# RunSession 계약 1.1.0
+# RunSession 계약 1.2.0
 
 진행 중 달리기의 상태를 읽고 조작하는 `core/domain/tracking` 공개 인터페이스다. 007·008·013·003과 006 화면이 쓴다. 001 [android-interfaces.md](../../001-foundation/contracts/android-interfaces.md)의 표현 규칙(`Flow`, `suspend` + `DomainResult`, 주입한 `Clock`)을 따른다. 아래 signature는 계약이며 구현 코드가 아니다.
 
@@ -42,6 +42,7 @@
 | distanceMeters | Double | 채택 거리 누적. |
 | speedMps, paceSecPerKm | Double?, Double? | Doppler 5초 EMA. 멈춤·신호 불량이면 null. |
 | liveGap | `LiveGap?` | `{gapPaceSecPerKm: Double, grade: Double, altitudeSource: BAROMETER / GNSS}`. `GapCalculator`로 최근 수평 30m 이상 창에서 계산, 경사 ±0.25 자름. 고도가 없거나 창이 30m 미만이면 null. 실시간 안내에는 쓰지 않고 008 판정 입력이다. |
+| heartRateAt, heartRateTrusted, heartRateSource | Instant?, Boolean, HeartRateSource | 008용 실제 심박 측정 시각·신뢰 여부·출처. 화면에 마지막 값이 유지돼도 같은 측정 시각은 한 번만 센다. |
 | cadenceSpm, cadenceSource | Double?, `PHONE / WATCH`? | 마지막 5초 계산값. |
 | heartRateBpm | Int? | 휴대폰+워치에서 최근 5초 안 값. |
 | altitudeMeters | Double? | 평활한 기기 고도. |

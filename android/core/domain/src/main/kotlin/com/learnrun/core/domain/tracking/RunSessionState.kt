@@ -198,4 +198,5 @@ data class RunSample(
     val paceState: PaceState?,
     val heartRateTrusted: Boolean = true,
     val heartRateSource: com.learnrun.core.domain.model.run.HeartRateSource = com.learnrun.core.domain.model.run.HeartRateSource.WATCH_LIVE,
+    val heartRateAt: Instant? = if (heartRateBpm != null) at else null,
 )
