@@ -177,7 +177,7 @@ Epic: S15P31E104-139
 
 ### Implementation for User Story 5
 
-- [ ] T059 [US5] `RunModeSummary`에 자동 일시정지 토글을 넣고 바꾸는 즉시 `ProfileRepository.patch`로 저장한다. 시작 요청에는 이번 값을 넣어 001 계약 1.1.0 `RunStart.autoPause`로 남긴다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/RunModeSummary.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt)
+- [x] T059 [US5] `RunModeSummary`에 자동 일시정지 토글을 넣고 바꾸는 즉시 `ProfileRepository.patch`로 저장한다. 시작 요청에는 이번 값을 넣어 001 계약 1.1.0 `RunStart.autoPause`로 남긴다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/RunModeSummary.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt)
 - [ ] T060 [US5] 자동 일시정지 설정 항목 `AutoPauseSettingItem` composable을 feature/prerun에 만들고, app 모듈 `SettingsScreen`의 "목표·달리기" 그룹 자리에 넣는다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/settings/AutoPauseSettingItem.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
 
 **Checkpoint**: 두 화면의 자동 일시정지 값이 항상 같다

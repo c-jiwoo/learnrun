@@ -82,6 +82,7 @@ fun PreRunDestination(
         onToggleRunMode = viewModel::toggleRunMode,
         onRunMode = viewModel::onRunMode,
         onPhonePosition = viewModel::onPhonePosition,
+        onAutoPause = viewModel::onAutoPause,
         onWatchSettings = onWatchSettings,
         watchSent = watchSent,
     )

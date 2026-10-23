@@ -5,10 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
+import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.prerun.PreRunGpsReading
@@ -63,6 +67,7 @@ class PreRunViewModel(
     private val gpsMonitor: PreRunGpsMonitor? = null,
     private val onGpsQuality: (LocationFix) -> Unit = {},
     private val sendToWatch: SendToWatch? = null,
+    private val profileRepository: ProfileRepository? = null,
 ) : ViewModel() {
     private val gpsReading = MutableStateFlow(PreRunGpsReading(GpsStatus.SEARCHING))
     private val gpsError = MutableStateFlow<DomainError?>(null)
@@ -159,6 +164,13 @@ class PreRunViewModel(
         if (state.value?.runModeOptions?.any { it.mode == mode && it.enabled } != true) return
         expanded.value = true
         command { runMode(mode) }
+    }
+
+    // 설정 화면과 같은 프로필 값이라 바로 저장한다. 바뀐 값은 프로필 관찰로 요약과 시작 요청 autoPause에 들어간다(FR-029·FR-031).
+    fun onAutoPause(enabled: Boolean) {
+        if (starting.value || mutableWatchSent.value) return
+        val repository = profileRepository ?: return
+        viewModelScope.launch { record(repository.patch(ProfilePatch(autoPause = Patch.Set(enabled))).map { }) }
     }
 
     fun onPhonePosition(position: PhonePosition) {

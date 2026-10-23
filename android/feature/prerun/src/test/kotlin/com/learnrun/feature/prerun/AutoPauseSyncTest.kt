@@ -117,7 +117,11 @@ class AutoPauseSyncTest {
         profiles.current = profiles.current.copy(autoPause = false)
         show()
         composeRule.onNodeWithTag("prerun_mode_summary").performScrollTo().performClick()
-        composeRule.onNodeWithTag(PreRunTestTags.AUTO_PAUSE).performScrollTo().assertIsOff().performClick()
+        composeRule
+            .onNodeWithTag(PreRunTestTags.AUTO_PAUSE)
+            .performScrollTo()
+            .assertIsOff()
+            .performClick()
 
         composeRule.onNodeWithTag(PreRunTestTags.AUTO_PAUSE).assertIsOn()
         composeRule.onNodeWithTag(AutoPauseSettingTags.TOGGLE).assertIsOn()
@@ -128,7 +132,12 @@ class AutoPauseSyncTest {
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).performClick()
         composeRule.waitForIdle()
 
-        assertEquals(true, controller.startRequests.single().start.autoPause)
+        assertEquals(
+            true,
+            controller.startRequests
+                .single()
+                .start.autoPause,
+        )
     }
 
     private class Profiles(

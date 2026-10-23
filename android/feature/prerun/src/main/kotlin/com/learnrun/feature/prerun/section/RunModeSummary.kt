@@ -13,6 +13,7 @@ import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceButton
 import com.learnrun.core.designsystem.component.LearnRunChoiceGroup
 import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LearnRunToggle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
@@ -21,7 +22,10 @@ import com.learnrun.core.domain.prerun.model.RunModeLock
 import com.learnrun.core.domain.prerun.model.RunModeOption
 import com.learnrun.core.domain.prerun.model.RunModeSummary as Summary
 
-/** 방식은 현재 연결 상태로 잠그고, 위치는 PHONE에서만 묻는다. 기본값 저장은 여기서 하지 않는다. */
+/**
+ * 방식은 현재 연결 상태로 잠그고, 위치는 PHONE에서만 묻는다. 방식·위치 기본값 저장은 여기서 하지 않는다.
+ * 자동 일시정지는 설정 화면과 같은 001 프로필 값이라 [onAutoPause]가 바로 저장한다(FR-029).
+ */
 @Composable
 fun RunModeSummary(
     summary: Summary,
@@ -31,6 +35,7 @@ fun RunModeSummary(
     onPosition: (PhonePosition) -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onAutoPause: (Boolean) -> Unit = {},
 ) {
     LearnRunCard(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -102,11 +107,18 @@ fun RunModeSummary(
             } else if (summary.mode == RunMode.PHONE_WATCH) {
                 Notice("케이던스와 심박은 워치로 재요")
             }
-            // 자동 일시정지 편집은 US5에서 같은 프로필 설정에 연결한다.
-            Notice("자동 일시정지 ${if (summary.autoPause) "켜짐" else "꺼짐"}")
+            LearnRunToggle(
+                "자동 일시정지",
+                summary.autoPause,
+                onAutoPause,
+                Modifier.testTag(AUTO_PAUSE_TAG),
+            )
+            Notice("멈추면 기록도 잠깐 멈춰요 · 설정과 같은 값")
         }
     }
 }
+
+internal const val AUTO_PAUSE_TAG = "prerun_auto_pause"
 
 @Composable
 private fun Notice(text: String) {
