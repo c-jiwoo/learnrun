@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.onSubscription
 
 /**
  * 005 GPS 대기 테스트용 006 [LocationUpdates]. fix의 정확도·시각을 [emit]으로 넣고 위치 서비스를 [setAvailability]로 켜고 끈다.
@@ -29,7 +29,7 @@ class FakeLocationUpdates(
         availabilityState.value = availability
     }
 
-    override fun fixes(): Flow<LocationFix> = fixFlow.asSharedFlow()
+    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> = fixFlow.onSubscription { onRegistered() }
 
     override fun availability(): Flow<LocationAvailability> = availabilityState.asStateFlow()
 
