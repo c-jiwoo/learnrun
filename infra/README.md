@@ -93,6 +93,7 @@ curl -s -u admin:$P -b /tmp/jc -H "$C" -X POST http://100.117.255.125:8081/jenki
 ```
 
 - `jenkins/plugins.txt`·`jenkins/Dockerfile`·`jenkins/compose.yaml`: 이미지를 다시 만들어야 한다. 먼저 `/jenkins/quietDown`(POST)으로 새 빌드 시작을 멈추고, 돌던 빌드가 끝나면 `cd jenkins && docker compose up -d --build`. 대기열은 재시작 뒤에도 남는다.
+- 플러그인을 **뺄 때**는 `plugins.txt`에서 지우는 것만으로는 안 된다. 이미 Jenkins 홈 볼륨(`/var/jenkins_home/plugins/`)에 설치돼 있어서, quietDown 뒤 `docker exec jenkins rm -rf /var/jenkins_home/plugins/<이름>.jpi /var/jenkins_home/plugins/<이름>`로 지우고 `docker compose up -d --build`로 다시 띄운다.
 - `Jenkinsfile`은 항상 dev의 것을 쓴다. 머지 전에 시험하려면 Jenkins 빌드 화면의 Replay로 고친 내용을 한 번 돌려 본다.
 
 ## 배포와 되돌리기
