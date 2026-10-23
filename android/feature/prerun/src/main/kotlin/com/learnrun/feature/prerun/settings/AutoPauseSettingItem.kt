@@ -6,13 +6,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.component.LearnRunToggle
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
@@ -21,6 +24,7 @@ import kotlinx.coroutines.launch
 
 object AutoPauseSettingTags {
     const val TOGGLE = "settings_auto_pause"
+    const val ERROR = "settings_auto_pause_error"
 }
 
 /**
@@ -33,6 +37,7 @@ fun AutoPauseSettingItem(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    saveFailed: Boolean = false,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
         LearnRunToggle("자동 일시정지", checked, onCheckedChange, Modifier.testTag(AutoPauseSettingTags.TOGGLE), enabled)
@@ -41,6 +46,14 @@ fun AutoPauseSettingItem(
             style = LearnRunTheme.typography.bodySmall,
             color = LearnRunTheme.colors.textSecondary,
         )
+        if (saveFailed) {
+            Text(
+                "자동 일시정지를 저장하지 못했어요. 기존 설정을 유지했어요. 다시 시도해 주세요",
+                Modifier.testTag(AutoPauseSettingTags.ERROR),
+                style = LearnRunTheme.typography.bodySmall,
+                color = LearnRunTheme.colors.cautionText,
+            )
+        }
     }
 }
 
@@ -52,11 +65,27 @@ fun AutoPauseSetting(
 ) {
     val profile: UserProfile? by remember(profiles) { profiles.observe() }.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+    var saving by remember(profiles) { mutableStateOf(false) }
+    var saveFailed by remember(profiles) { mutableStateOf(false) }
     AutoPauseSettingItem(
         checked = profile?.autoPause ?: true,
-        onCheckedChange = { enabled -> scope.launch { profiles.patch(ProfilePatch(autoPause = Patch.Set(enabled))) } },
+        onCheckedChange = { enabled ->
+            // 재구성 전에 콜백이 다시 와도 중복 저장을 막는다.
+            if (profile != null && !saving) {
+                saving = true
+                saveFailed = false
+                scope.launch {
+                    try {
+                        saveFailed = profiles.patch(ProfilePatch(autoPause = Patch.Set(enabled))) is DomainResult.Failure
+                    } finally {
+                        saving = false
+                    }
+                }
+            }
+        },
         modifier = modifier,
-        enabled = profile != null,
+        enabled = profile != null && !saving,
+        saveFailed = saveFailed,
     )
 }
 

@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 
 // FR-027 그룹 순서. 화면에는 선언 순서대로 보여 준다.
 enum class SettingsGroup(
@@ -98,7 +99,11 @@ fun SettingsScreen(
             )
             items[group].orEmpty().forEach { item ->
                 if (item == SettingsItem.AUTO_PAUSE && autoPauseItem != null) {
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag(SettingsTestTags.item(item))) { autoPauseItem() }
+                    Box(
+                        Modifier
+                            .padding(horizontal = LearnRunTheme.spacing.screenHorizontal, vertical = LearnRunTheme.spacing.sm)
+                            .testTag(SettingsTestTags.item(item)),
+                    ) { autoPauseItem() }
                     return@forEach
                 }
                 ListItem(
