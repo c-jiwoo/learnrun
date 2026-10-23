@@ -88,7 +88,7 @@ Epic: S15P31E104-234
 ### Tests for User Story 1
 
 - [x] T032 [US1] 엔진 결합 JVM harness: 한 `TestCoroutineScheduler`에 `VirtualTimeline`·`InputGenerator`·실제 `RunEngine`·`VoiceGuidanceQueue`(고정 완료 지연 가짜 출력)를 붙이고 같은 시각 처리 순서대로 drain한다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/SimulationHarness.kt)
-- [ ] T033 [P] [US1] 기본 시나리오 `normal-run.json`과 기대 결과 작성. 기대값은 006 규칙과 기존 fixture를 근거로 리뷰해 정한다 (android/core/simulator/src/main/resources/scenarios/normal-run.json)
+- [x] T033 [P] [US1] 기본 시나리오 `normal-run.json`과 기대 결과 작성. 기대값은 006 규칙과 기존 fixture를 근거로 리뷰해 정한다 (android/core/simulator/src/main/resources/scenarios/normal-run.json)
 - [ ] T034 [P] [US1] 기본 시나리오 `pace-excursion.json`(빠름 확정·범위 복귀 코칭)과 기대 결과 (android/core/simulator/src/main/resources/scenarios/pace-excursion.json)
 - [ ] T035 [P] [US1] 기본 시나리오 `interval-run.json`(007 구간 전환)과 기대 결과. 007이 없으면 capabilities를 SAMPLE로 둔다 (android/core/simulator/src/main/resources/scenarios/interval-run.json)
 - [ ] T036 [P] [US1] 기본 시나리오 `late-fatigue.json`(후반 페이스 저하·심박 상승, 008 피로 결과)과 기대 결과. 008이 없으면 SAMPLE (android/core/simulator/src/main/resources/scenarios/late-fatigue.json)

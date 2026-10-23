@@ -110,6 +110,8 @@ class SimulationHarness(
     private val runner: RunEngineRunner
 
     // 관찰 결과. 모두 가상 시각과 함께 남긴다.
+    // 생성기가 만든 입력 전부(시나리오 inputDigest 기준)와 엔진에 실제로 넣은 입력. 종료 뒤 입력은 만들기만 하고 넣지 않는다.
+    val generatedInputs = mutableListOf<InputEnvelope>()
     val suppliedInputs = mutableListOf<InputEnvelope>()
     val samples = mutableListOf<RunSample>()
     val events = mutableListOf<Pair<Long, RunEvent>>()
@@ -178,6 +180,7 @@ class SimulationHarness(
     private fun scheduleInputTick(atMs: Long) {
         timeline.schedule(atMs, Phase.EVENT) {
             val tick = generator.step() ?: return@schedule
+            generatedInputs += tick.envelopes
             timeline.schedule(atMs, Phase.INPUT) { supply(tick.envelopes) }
             generator.nextTickMs()?.let(::scheduleInputTick)
         }
@@ -212,7 +215,7 @@ class SimulationHarness(
     /** 비교용 결과. 실제 실행 시각은 없고 가상 경과 ms만 쓴다. */
     fun result(): SimulationResult =
         SimulationResult(
-            inputDigest = InputGenerator.digest(suppliedInputs),
+            inputDigest = InputGenerator.digest(generatedInputs),
             samples = samples.toList(),
             events = events.toList(),
             coaching =
