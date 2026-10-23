@@ -3,6 +3,7 @@ package com.learnrun.app
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.learnrun.app.watch.WatchBackfillStartup
 import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.report.PendingReportStartup
@@ -57,6 +58,10 @@ class LearnRunApplication :
     @Inject
     lateinit var heartRateBackfillListener: com.learnrun.feature.fatigue.HeartRateBackfillListener
 
+    // 013: 워치 기록이 끝나면 심박 공백을 Health Connect로 채우고, 10분 뒤와 다음 앱 실행에 다시 본다.
+    @Inject
+    lateinit var watchBackfillStartup: WatchBackfillStartup
+
     override fun onCreate() {
         super.onCreate()
         activityTracker.install(this)
@@ -68,6 +73,7 @@ class LearnRunApplication :
         recordCardImageStartup.install()
         fatigueSession.install()
         heartRateBackfillListener.install()
+        watchBackfillStartup.install()
         // 009: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
         KakaoMapInitializer.initialize(this)
     }

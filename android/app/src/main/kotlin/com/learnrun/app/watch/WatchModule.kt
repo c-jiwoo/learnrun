@@ -1,18 +1,23 @@
 package com.learnrun.app.watch
 
 import android.content.Context
+import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.health.AndroidHealthConnectPermissionSource
 import com.learnrun.core.data.health.HealthConnectAccess
+import com.learnrun.core.data.health.HealthConnectHeartRateReader
 import com.learnrun.core.data.health.HealthConnectPermissionStore
 import com.learnrun.core.data.watch.GmsWatchDataLayerClient
 import com.learnrun.core.data.watch.PhoneWatchConnection
+import com.learnrun.core.data.watch.WatchBackfillCoordinator
 import com.learnrun.core.data.watch.WatchLinkStore
 import com.learnrun.core.data.watch.WatchPermissionCoordinator
 import com.learnrun.core.data.watch.WatchRemoteLauncher
 import com.learnrun.core.data.watch.WatchSetup
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.port.ProfileRepository
+import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.foundation.watch.HealthPermissionUi
 import com.learnrun.feature.foundation.watch.WatchSettingsController
@@ -89,6 +94,35 @@ abstract class WatchModule {
         fun watchRemoteLauncher(
             @ApplicationContext context: Context,
         ): WatchRemoteLauncher = WatchRemoteLauncher(context)
+
+        @Provides
+        @Singleton
+        fun watchBackfillCoordinator(
+            @ApplicationContext context: Context,
+            runs: RunRepository,
+            healthConnect: HealthConnectPermissionStore,
+            notifications: HeartRateBackfillNotifications,
+            clock: Clock,
+        ): WatchBackfillCoordinator =
+            WatchBackfillCoordinator(runs, HealthConnectHeartRateReader(context), healthConnect, notifications, clock)
+
+        // 계정 DB가 열릴 때와 기록이 끝날 때 심박 공백 보충을 건다(T026). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchBackfillStartup(
+            @ApplicationContext context: Context,
+            databases: UserDatabaseProvider,
+            runs: RunRepository,
+            coordinator: WatchBackfillCoordinator,
+        ): WatchBackfillStartup =
+            WatchBackfillStartup(
+                accounts = databases.current.map { it?.userId },
+                completions = runs.completedEvents,
+                backfill = { coordinator.backfill(it) },
+                backfillRecent = { coordinator.backfillRecent() },
+                scheduleRetry = { WatchSyncWorker.enqueue(context, it) },
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
 
         @Provides
         fun coordinatorWatchSettingsController(coordinator: WatchPermissionCoordinator): CoordinatorWatchSettingsController =
