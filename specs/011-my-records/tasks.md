@@ -110,7 +110,7 @@ Epic: S15P31E104-217
 
 ### Implementation for User Story 2
 
-- [ ] T038 [US2] `SevenDaySummaryCalculator`를 구현한다. 거리·이동 시간은 값이 있는 기록의 산술 평균, 페이스는 `Σmoving ÷ Σdistance`(둘 다 유효), 케이던스는 `RunCadenceSummary.validMs` 가중 평균, 1km 구간은 같은 index의 완성 구간끼리 `Σmoving ÷ Σdistance` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/SevenDaySummaryCalculator.kt)
+- [x] T038 [US2] `SevenDaySummaryCalculator`를 구현한다. 거리·이동 시간은 값이 있는 기록의 산술 평균, 페이스는 `Σmoving ÷ Σdistance`(둘 다 유효), 케이던스는 `RunCadenceSummary.validMs` 가중 평균, 1km 구간은 같은 index의 완성 구간끼리 `Σmoving ÷ Σdistance` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/SevenDaySummaryCalculator.kt)
 - [ ] T039 [US2] 주간 query를 추가한다. 현재 시간대 오늘 기준 7일 window(기록은 저장된 `localDate`로 판정), 기록별 split·케이던스 요약, `belongingWeek = 이번 주 월요일`인 완료 기록의 `localDate`별 거리 합 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt)
 - [ ] T040 [US2] `observeWeeklySummary`를 구현한다. T039 결과와 004 `observeWeeklyGuide(이번 주)`를 합치고 stage가 없으면 `weeklyCompleted`·`weeklyTarget`을 null로 둔다. 011이 인정 횟수를 따로 세지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
 - [ ] T041 [US2] 요약 섹션 UI·ViewModel을 만든다. 최근 7일 카드, 1km 구간 평균 페이스 막대·요일별 거리 막대(`BarChart`), "이번 주 N/M회 완료"와 현재 단계 표시, 미완료 절차 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/summary/WeeklySummarySection.kt, SummaryViewModel.kt)
