@@ -68,8 +68,13 @@ val openApiContract = layout.projectDirectory.file("../specs/001-foundation/cont
 // 코치 규칙 원본을 phone·watch와 같은 경로(coach/coach-rules.json)로 resource에 넣는다. 사본을 레포에 두지 않는다.
 val coachRulesSource = layout.projectDirectory.file("../shared/coach/coach-rules.json")
 
+// 012 XP 표 원본과 앱·서버 공용 계약 사례. 표는 resource(engagement/xp-rules.json)로 넣고 사례는 테스트에서만 읽는다.
+val xpRulesSource = layout.projectDirectory.file("../shared/engagement/xp-rules.json")
+val xpRuleCases = layout.projectDirectory.file("../shared/engagement/xp-rule-cases.json")
+
 tasks.processResources {
     from(coachRulesSource) { into("coach") }
+    from(xpRulesSource) { into("engagement") }
 }
 
 tasks.withType<Test> {
@@ -78,4 +83,6 @@ tasks.withType<Test> {
     systemProperty("learnrun.openapi.path", openApiContract.asFile.absolutePath)
     inputs.file(coachRulesSource)
     systemProperty("learnrun.coach.source.path", coachRulesSource.asFile.absolutePath)
+    inputs.file(xpRuleCases)
+    systemProperty("learnrun.engagement.xp-cases.path", xpRuleCases.asFile.absolutePath)
 }

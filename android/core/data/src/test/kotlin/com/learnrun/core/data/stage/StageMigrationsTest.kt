@@ -83,7 +83,7 @@ class StageMigrationsTest {
                 }
                 val database = provider.open(userId)
                 val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
-                assertEquals(10, database.openHelper.readableDatabase.version)
+                assertEquals(11, database.openHelper.readableDatabase.version)
                 assertEquals(7L, ladder.revision)
                 assertEquals(1200000L, ladder.firstStageGoal.durationMs)
                 assertNull(ladder.profileChangeId)
@@ -128,6 +128,10 @@ class StageMigrationsTest {
     @Test
     fun schema9MigratesWithAppBuilderAndAddsRecordCards() = verifyMigration(9)
 
+    // 012: 10→11은 xp_awards·streak_weeks 등 012 표만 늘어난다(AutoMigration).
+    @Test
+    fun schema10MigratesWithAppBuilderAndAddsEngagementTables() = verifyMigration(10)
+
     private fun verifyMigration(oldVersion: Int) =
         runTest {
             val userId = Id(UUID.randomUUID())
@@ -144,7 +148,7 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(10, migrated.version)
+                assertEquals(11, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
                 val emptyTables =
                     buildList {
@@ -154,7 +158,9 @@ class StageMigrationsTest {
                         if (oldVersion < 7) add("run_upload_holds")
                         // 010: 기존 기록에 피드백 결과·반응을 소급해 만들지 않는다.
                         if (oldVersion < 8) addAll(listOf("feedback_results", "feedback_reactions"))
-                        add("record_cards")
+                        if (oldVersion < 10) add("record_cards")
+                        // 012: 기존 기록에 XP·연속 기록·알림 상태를 소급해 만들지 않는다.
+                        addAll(ENGAGEMENT_TABLES)
                     }
                 emptyTables.forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
@@ -394,5 +400,18 @@ class StageMigrationsTest {
                 }
             }
         }
+    }
+
+    private companion object {
+        val ENGAGEMENT_TABLES =
+            listOf(
+                "xp_awards",
+                "streak_weeks",
+                "streak_state",
+                "notification_settings",
+                "reminder_schedule",
+                "reminder_logs",
+                "run_arrivals",
+            )
     }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 011 나의 기록 상단·홈 상단(012 FR-005·FR-011). 시안 241:2·190:2. -->
+    <string name="engagement_total_xp_label">누적 XP</string>
+    <string name="engagement_xp_unit">XP</string>
+</resources>

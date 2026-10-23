@@ -66,6 +66,7 @@ fun StageHomeRoute(
     modifier: Modifier = Modifier,
     reselectionContent: @Composable (() -> Unit)? = null,
     isHomeVisible: Boolean = true,
+    topBarContent: @Composable (() -> Unit)? = null,
 ) {
     val plan by viewModel.plan.collectAsStateWithLifecycle()
     val current = plan
@@ -85,6 +86,7 @@ fun StageHomeRoute(
             reselectionContent,
             isHomeVisible = isHomeVisible,
             onLowerStageSuggestionShown = { viewModel.onLowerStageSuggestionShown(it) },
+            topBarContent = topBarContent,
         )
     }
 }
@@ -98,6 +100,8 @@ fun StageHomeScreen(
     reselectionContent: @Composable (() -> Unit)? = null,
     isHomeVisible: Boolean = true,
     onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit = {},
+    // 012 홈 상단 누적 XP·연속 표시(contracts/stage-interfaces.md 7절). null이면 그리지 않는다.
+    topBarContent: @Composable (() -> Unit)? = null,
 ) {
     if (plan.readiness != StageReadiness.READY) {
         lockedContent()
@@ -117,6 +121,7 @@ fun StageHomeScreen(
                     .padding(horizontal = LearnRunSpacing.screenHorizontal, vertical = LearnRunSpacing.section),
             verticalArrangement = Arrangement.spacedBy(LearnRunSpacing.section),
         ) {
+            topBarContent?.invoke()
             Text(
                 stringResource(R.string.stage_home_title),
                 style = MaterialTheme.typography.headlineSmall,

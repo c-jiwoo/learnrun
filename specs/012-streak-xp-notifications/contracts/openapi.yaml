@@ -1,13 +1,14 @@
 openapi: 3.1.0
 info:
   title: Learn Run 012 연속 기록·XP·알림 API
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     001 공통 API(../../001-foundation/contracts/openapi.yaml)에 더하는 endpoint다. 인증·오류 형식·cursor·
     mutationId 멱등 규칙은 001을 따른다. XP는 서버가 run·측정 반영 트랜잭션에서 확정하므로 앱이 XP를
     올리는 endpoint는 없다. 연속 기록은 앱이 계산한 주별 결과를 단조 병합한다. 알림 시간·요일은 001
     profile에 저장하며 이 API의 설정 저장이 profile과 같은 트랜잭션에서 함께 쓴다. 001 PATCH /me/profile로
     알림 시간·요일을 바꿀 때도 enabled=true이면 요일 1개 이상을 검사한다(422 DAYS_REQUIRED).
+    1.1.0(2026-10-22): FCM push device endpoint를 지웠다. 012는 서버 푸시를 쓰지 않는다(spec FR-026).
 servers:
   - url: http://localhost:8080/api/v1
     description: 로컬 개발
@@ -60,7 +61,9 @@ paths:
     get:
       operationId: getNotificationSettings
       summary: 알림 켜짐·시간·요일·알림 기기 조회
-      description: 저장한 적이 없으면(온보딩 알림 단계를 건너뜀) 기본값 enabled=false, 시간 null, 요일 빈 목록, revision 0을 돌려준다.
+      description: >-
+        저장한 적이 없으면(온보딩 알림 단계를 건너뜀) 기본값 enabled=false, 시간 null, 요일 빈 목록, revision 0을 돌려준다.
+        앱은 시작·foreground 복귀 때 이 값을 받아 notificationDeviceId가 자기 기기가 아니면 예약을 지운다(FR-026).
       responses:
         '200': {description: 현재 설정, content: {application/json: {schema: {$ref: '#/components/schemas/NotificationSettings'}}}}
         default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
@@ -70,8 +73,7 @@ paths:
       description: >-
         enabled·notificationDeviceId는 012 표, notificationTime·notificationDays는 001 profile에 한 트랜잭션으로 쓴다.
         enabled=true면 시간과 요일 1개 이상, notificationDeviceId 필수(422 DAYS_REQUIRED, TIME_REQUIRED, DEVICE_REQUIRED).
-        충돌은 서버 수신 순서 last-write. 알림 기기가 바뀌거나 설정이 바뀌면 그 계정의 다른 push device에
-        ENGAGEMENT_SETTINGS_CHANGED를 보낸다.
+        충돌은 서버 수신 순서 last-write. 저장한 기기가 알림 기기가 된다(FR-026). 다른 기기에 따로 신호를 보내지 않는다.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NotificationSettingsPut'}}}}
       responses:
         '200': {description: 저장된 설정, content: {application/json: {schema: {$ref: '#/components/schemas/NotificationSettings'}}}}
@@ -85,27 +87,13 @@ paths:
       responses:
         '200': {description: 반영 완료, content: {application/json: {schema: {$ref: '#/components/schemas/ReminderLogBatchResult'}}}}
         default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
-  /me/push-devices/{deviceId}:
-    parameters:
-      - {name: deviceId, in: path, required: true, schema: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
-    put:
-      operationId: putPushDevice
-      summary: FCM token 등록·갱신
-      description: 같은 token이 다른 계정에 등록돼 있으면 그 행을 지운다. 응답에 token을 돌려주지 않는다.
-      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PushDevicePut'}}}}
-      responses:
-        '204': {description: 등록 완료}
-        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
-    delete:
-      operationId: deletePushDevice
-      summary: 로그아웃 때 token 삭제
-      responses:
-        '204': {description: 삭제 완료(없어도 204)}
-        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
   schemas:
+    # 001 Id·Instant와 같은 정의. schema 안쪽 참조는 같은 파일에서 푼다(서버 계약 검증기가 다른 파일 참조를 최상위에서만 푼다).
+    Id: {type: string, format: uuid}
+    Instant: {type: string, format: date-time}
     LocalDate: {type: string, format: date}
     XpLine:
       type: object
@@ -119,16 +107,16 @@ components:
       required: [id, runId, runKind, lines, amount, belongingWeek, ruleVersion, earnedAt, revision, updatedAt]
       description: runId당 하나. amount는 lines 합. 확정 뒤 바뀌지 않는다.
       properties:
-        id: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
-        runId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        id: {$ref: '#/components/schemas/Id'}
+        runId: {$ref: '#/components/schemas/Id'}
         runKind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE, INTERVAL]}
         lines: {type: array, minItems: 1, maxItems: 2, items: {$ref: '#/components/schemas/XpLine'}}
         amount: {type: integer, minimum: 1}
         belongingWeek: {$ref: '#/components/schemas/LocalDate'}
         ruleVersion: {type: string}
-        earnedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        earnedAt: {$ref: '#/components/schemas/Instant'}
         revision: {type: integer, minimum: 0}
-        updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        updatedAt: {$ref: '#/components/schemas/Instant'}
     XpAwardPage:
       type: object
       required: [items, nextCursor, hasMore]
@@ -147,7 +135,7 @@ components:
         success: {type: [boolean, 'null'], description: OPEN이면 null}
         state: {type: string, enum: [OPEN, EVALUATED, FINAL]}
         zoneId: {type: string, description: IANA zone id}
-        closesAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        closesAt: {$ref: '#/components/schemas/Instant'}
         evaluatedAt: {type: [string, 'null'], format: date-time}
     StreakWeekStored:
       allOf:
@@ -156,7 +144,7 @@ components:
           required: [revision, updatedAt]
           properties:
             revision: {type: integer, minimum: 0}
-            updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+            updatedAt: {$ref: '#/components/schemas/Instant'}
     StreakWeekPage:
       type: object
       required: [items, bestStreak, nextCursor, hasMore]
@@ -170,7 +158,7 @@ components:
       additionalProperties: false
       required: [mutationId, weeks, bestStreak]
       properties:
-        mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        mutationId: {$ref: '#/components/schemas/Id'}
         weeks: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/StreakWeek'}}
         bestStreak: {type: integer, minimum: 0}
     StreakWeekBatchResult:
@@ -197,13 +185,13 @@ components:
         notificationDeviceId: {type: [string, 'null'], format: uuid}
         lastSentOn: {type: [string, 'null'], format: date}
         revision: {type: integer, minimum: 0}
-        updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        updatedAt: {$ref: '#/components/schemas/Instant'}
     NotificationSettingsPut:
       type: object
       additionalProperties: false
       required: [mutationId, enabled, notificationTime, notificationDays, notificationDeviceId]
       properties:
-        mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        mutationId: {$ref: '#/components/schemas/Id'}
         enabled: {type: boolean}
         notificationTime: {type: [string, 'null'], pattern: '^\d{2}:\d{2}:\d{2}$'}
         notificationDays: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 7}}
@@ -213,10 +201,10 @@ components:
       additionalProperties: false
       required: [deviceId, localDate, scheduledFor, firedAt, postedAt, outcome, runKindShown, lookbackIncluded, exact]
       properties:
-        deviceId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        deviceId: {$ref: '#/components/schemas/Id'}
         localDate: {$ref: '#/components/schemas/LocalDate'}
-        scheduledFor: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
-        firedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        scheduledFor: {$ref: '#/components/schemas/Instant'}
+        firedAt: {$ref: '#/components/schemas/Instant'}
         postedAt: {type: [string, 'null'], format: date-time}
         outcome: {type: string, enum: [SENT, SKIPPED_NOT_ACTIVE, SKIPPED_NOT_SELECTED_DAY, MISSED_LATE, SKIPPED_NO_PERMISSION, SKIPPED_NO_STAGE, SKIPPED_ALREADY_SENT, SKIPPED_RAN_TODAY, SKIPPED_WEEK_DONE]}
         runKindShown: {type: [string, 'null'], enum: [MAINTENANCE, CHALLENGE, INTERVAL, null]}
@@ -227,7 +215,7 @@ components:
       additionalProperties: false
       required: [mutationId, logs]
       properties:
-        mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        mutationId: {$ref: '#/components/schemas/Id'}
         logs: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ReminderLog'}}
     ReminderLogBatchResult:
       type: object
@@ -235,14 +223,6 @@ components:
       properties:
         accepted: {type: integer, minimum: 0}
         lastSentOn: {type: [string, 'null'], format: date}
-    PushDevicePut:
-      type: object
-      additionalProperties: false
-      required: [platform, fcmToken, appVersion]
-      properties:
-        platform: {type: string, enum: [ANDROID]}
-        fcmToken: {type: string, minLength: 1, maxLength: 4096}
-        appVersion: {type: string, maxLength: 32}
     EngagementSummary:
       type: object
       required: [xpTotal, bestStreak, settings]
