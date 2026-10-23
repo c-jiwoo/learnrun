@@ -163,7 +163,7 @@ Epic: S15P31E104-190
 ### Tests for User Story 4
 
 - [X] T055 [P] [US4] 섹션 매퍼 테스트 작성: `CADENCE_DROP_15MIN` → "15분부터 케이던스가 떨어졌어요(초반 172 → 후반 160 SPM)"와 `improvementHint.text`, 과강도 3분 → `overloadTotalMs=180000`, 신호 없음 → `NO_SIGNAL`, `SHORT_9MIN` → `NOT_EVALUATED`, 심박 없는 모든 fixture → `heartRate=null` (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionMapperTest.kt`)
-- [ ] T056 [P] [US4] SC-004 재계산 테스트 작성: 저장된 케이던스·GAP 시계열로 `baseline*`·`later*`를 다시 계산해 `numbers`와 표시 단위 ±1 안에서 일치하는지 확인 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionNumbersTest.kt`)
+- [X] T056 [P] [US4] SC-004 재계산 테스트 작성: 저장된 케이던스·GAP 시계열로 `baseline*`·`later*`를 다시 계산해 `numbers`와 표시 단위 ±1 안에서 일치하는지 확인 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/report/FatigueSectionNumbersTest.kt`)
 
 ### Implementation for User Story 4
 
