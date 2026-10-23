@@ -50,7 +50,11 @@ data class RecoveryPrompt(
 
 /** 진행 중 달리기 명령. 화면과 알림 action이 같은 명령을 쓴다. */
 interface RunSessionController {
-    /** 진행 중 run이 있으면 Validation(NOT_ALLOWED, "runSession")이다. */
+    /**
+     * 성공은 해당 추적 구독의 위치 요청 등록과 FGS 시작 요청까지 확인한 결과다. 첫 fix는 기다리지 않는다.
+     * 등록 실패·시간 초과는 Validation(LOCATION_REGISTRATION_FAILED, "location")이며 시작 기록은 START_FAILED로 닫는다.
+     * 진행 중 run이 있으면 Validation(NOT_ALLOWED, "runSession")이다.
+     */
     suspend fun start(request: RunStartRequest): DomainResult<RunId>
 
     suspend fun pause(): DomainResult<Unit>
