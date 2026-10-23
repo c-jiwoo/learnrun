@@ -1,0 +1,360 @@
+package com.learnrun.feature.records
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.paging.PagingData
+import androidx.paging.compose.collectAsLazyPagingItems
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.assessment.PendingAssessment
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.port.FeedbackEmptyReason
+import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.domain.port.TrackingResult
+import com.learnrun.core.domain.records.RecordAssessment
+import com.learnrun.core.domain.records.RecordDetail
+import com.learnrun.core.domain.records.TargetDistanceState
+import com.learnrun.core.domain.report.PerceivedExertionRule
+import com.learnrun.core.domain.report.ReportRecordMapper
+import com.learnrun.core.domain.report.judge.ReportJudgementEngine
+import com.learnrun.core.domain.stage.model.StageReadiness
+import com.learnrun.core.fixtures.records.RecordsScenario
+import com.learnrun.core.fixtures.records.RecordsScenarios
+import com.learnrun.core.fixtures.report.ReportGoldenSampleId
+import com.learnrun.core.fixtures.report.ReportGoldenSamples
+import com.learnrun.feature.records.detail.RecordDetailRoute
+import com.learnrun.feature.records.detail.RecordDetailScreen
+import com.learnrun.feature.records.detail.RecordDetailState
+import com.learnrun.feature.records.detail.RecordDetailViewModel
+import com.learnrun.feature.records.list.RecordsEntry
+import com.learnrun.feature.records.list.RecordsHeader
+import com.learnrun.feature.records.list.RecordsHeaderState
+import com.learnrun.feature.records.list.RecordsListRoute
+import com.learnrun.feature.records.list.RecordsListScreen
+import com.learnrun.feature.records.list.RecordsListState
+import com.learnrun.feature.records.list.RecordsListViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = android.app.Application::class)
+class RecordsListDetailTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun showDetail(
+        detail: RecordDetail,
+        graph: (Id) -> Unit = {},
+        assessment: (Id) -> Unit = {},
+        save: (Int) -> Unit = {},
+    ) {
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordDetailScreen(RecordDetailState(detail, loading = false), {}, graph, assessment, save, {})
+            }
+        }
+    }
+
+    private fun visible(text: String) {
+        compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `LIST_ORDER badges and row click preserve exact saved record id`() {
+        val fixture = fixture(RecordsScenario.LIST_ORDER)
+        val source =
+            fixture.foundation.runs
+                .filter {
+                    it.endedAt != null
+                }.sortedWith(
+                    compareByDescending<RunRecord> {
+                        it.startedAt
+                    }.thenByDescending { it.id.toString() },
+                )
+        val rows = source.map { listItem(detailOf(fixture, it)) }
+        val pages = MutableStateFlow(PagingData.from(rows))
+        var opened: Id? = null
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordsListScreen(
+                    RecordsListState(RecordsEntry(StageReadiness.READY)),
+                    pages.collectAsLazyPagingItems(),
+                    { opened = it },
+                    {},
+                    {},
+                )
+            }
+        }
+        compose
+            .onNodeWithTag("record_${rows.first().runId}")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(rows.first().runId, opened)
+        compose.onAllNodesWithText("새 결과", useUnmergedTree = true)[0].assertExists()
+        compose.onAllNodesWithText("아직 올라가지 않음", useUnmergedTree = true)[0].assertExists()
+    }
+
+    @Test
+    fun `NEW_RESULT detail entry clears badge and LATE_RPE keeps saved judgement on return`() {
+        val fixture = fixture(RecordsScenario.LATE_RPE)
+        val run = fixture.foundation.runs.last { it.kind == RunKind.CHALLENGE }
+        val repository = UiRecordsRepository(detailOf(fixture, run))
+        val seen = UiResultSeen(repository)
+        var written: Pair<Id, Int>? = null
+        compose.setContent {
+            val list =
+                viewModel {
+                    RecordsListViewModel(
+                        repository,
+                        flowOf(RecordsEntry(StageReadiness.READY)),
+                        flowOf(null),
+                        accountId = RecordsScenarios.OWNER,
+                    )
+                }
+            val detail =
+                viewModel {
+                    RecordDetailViewModel(run.id, repository, seen) { id, level ->
+                        written = id to level
+                        val report = (PerceivedExertionRule.apply(run, level) as DomainResult.Success).value
+                        repository.detail.value = repository.detail.value!!.copy(report = report)
+                        DomainResult.Success(Unit)
+                    }
+                }
+            var opened by remember { mutableStateOf(false) }
+            LearnRunTheme(darkTheme = false) {
+                if (opened) {
+                    RecordDetailRoute(detail, onBack = { opened = false }, onOpenGraph = {}, onContinueAssessment = {})
+                } else {
+                    RecordsListRoute(list, onOpenDetail = { opened = true }, onContinue = {}, onReassess = {})
+                }
+            }
+        }
+        compose.onNodeWithTag("record_${run.id}").performScrollTo().performClick()
+        visible("3 적당해요")
+        compose.onNodeWithText("3 적당해요").performClick()
+        compose.runOnIdle {
+            assertEquals(run.id to 3, written)
+            assertEquals(run.judgement, repository.detail.value!!.judgement)
+            assertEquals(run.start, repository.detail.value!!.startConditions)
+        }
+        compose.onNodeWithText("뒤로").performScrollTo().performClick()
+        compose.onNodeWithTag("record_${run.id}").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("새 결과").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(setOf(run.id), seen.ids.value) }
+    }
+
+    @Test
+    fun `EMPTY_BEFORE_ASSESSMENT onboarding and first assessment have distinct actions`() {
+        var entry by mutableStateOf(RecordsEntry(StageReadiness.NEEDS_ONBOARDING))
+        var opened: RecordsEntry? = null
+        val pages = MutableStateFlow(PagingData.empty<com.learnrun.core.domain.records.RecordListItem>())
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordsListScreen(RecordsListState(entry), pages.collectAsLazyPagingItems(), {}, { opened = it }, {})
+            }
+        }
+        visible("온보딩 이어 하기")
+        compose.onNodeWithText("온보딩 이어 하기").performClick()
+        assertEquals(StageReadiness.NEEDS_ONBOARDING, opened?.readiness)
+        compose.runOnIdle { entry = RecordsEntry(StageReadiness.NEEDS_FIRST_ASSESSMENT) }
+        visible("첫 측정 시작")
+        compose.onNodeWithText("첫 측정 시작").performClick()
+        assertEquals(StageReadiness.NEEDS_FIRST_ASSESSMENT, opened?.readiness)
+    }
+
+    @Test
+    fun `REWARD_HEADER displays actual four of three and optional reward absence`() {
+        var header by mutableStateOf(RecordsHeaderState(4, 3, RecordsRewards(RecordsScenarios.OWNER, 1_240, 3, 5)))
+        compose.setContent { LearnRunTheme(darkTheme = false) { RecordsHeader(header) } }
+        compose.onNodeWithText("이번 주 4/3회 완료").assertIsDisplayed()
+        compose.onNodeWithText("누적 XP 1240XP").assertIsDisplayed()
+        compose.onNodeWithText("현재 연속 3주 · 최고 연속 5주").assertIsDisplayed()
+        compose.runOnIdle { header = header.copy(rewards = null) }
+        compose.onNodeWithText("누적 XP 정보 없음").assertIsDisplayed()
+        compose.onNodeWithText("이번 주 4/3회 완료").assertIsDisplayed()
+    }
+
+    @Test
+    fun `EMPTY_BEFORE_ASSESSMENT pending result continues the stored run`() {
+        val pending = PendingAssessment.AwaitingResult(detailOf(fixture()).runId)
+        val entry = RecordsEntry(StageReadiness.NEEDS_LADDER_SELECTION, pending)
+        val pages = MutableStateFlow(PagingData.empty<com.learnrun.core.domain.records.RecordListItem>())
+        var opened: PendingAssessment? = null
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordsListScreen(RecordsListState(entry), pages.collectAsLazyPagingItems(), {}, { opened = it.pending }, {})
+            }
+        }
+        visible("측정 결과에서 이어 하기")
+        compose.onNodeWithText("측정 결과에서 이어 하기").performClick()
+        assertEquals(pending, opened)
+    }
+
+    @Test
+    fun `unsaved assessment outcome opens owner result without ordinary exertion input`() {
+        val detail = detailOf(fixture()).copy(kind = RunKind.ASSESSMENT, assessment = null)
+        var opened: Id? = null
+        showDetail(detail, assessment = { opened = it })
+        visible("측정 결과 확인")
+        compose.onNodeWithText("측정 결과 확인").performClick()
+        assertEquals(detail.runId, opened)
+        compose.onNodeWithText("3 적당해요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `saved assessment exertion reads measurement result and has no ordinary report editor`() {
+        val fixture = fixture(RecordsScenario.PAST_LOWER_STAGE)
+        val measurement = fixture.foundation.measurements.first { it.valid }
+        val run = fixture.foundation.runs.first { it.id == measurement.runId }
+        val detail = detailOf(fixture, run).copy(assessment = RecordAssessment(measurement.type, true, null, null))
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) {
+                RecordDetailScreen(
+                    RecordDetailState(detail, false),
+                    {},
+                    {},
+                    {},
+                    {},
+                    {},
+                    assessmentExertion = measurement.perceivedExertion,
+                )
+            }
+        }
+        visible("측정 체감 강도 ${measurement.perceivedExertion}")
+        compose.onNodeWithText("3 적당해요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `DETAIL_EQUALS keeps elapsed and moving distinct and graph callback exact`() {
+        val detail = detailOf(fixture()).copy(elapsedMs = 2_100_000, movingMs = 1_800_000)
+        var opened: Id? = null
+        showDetail(detail, graph = { opened = it })
+        visible("35:00")
+        visible("30:00")
+        visible("칼로리 추정 ${String.format(java.util.Locale.KOREA, "%.1f kcal", detail.calories.kcal)}")
+        compose.onNodeWithTag("record_open_graph").performScrollTo().performClick()
+        assertEquals(detail.runId, opened)
+    }
+
+    @Test
+    fun `NO_CADENCE preserves stored pass and missing cadence label`() {
+        val detail = detailOf(fixture(RecordsScenario.NO_CADENCE))
+        showDetail(detail)
+        visible("케이던스")
+        visible("측정 안 됨")
+        visible("목표 페이스로 달린 시간 82%")
+        visible("저장된 통과 통과")
+    }
+
+    @Test
+    fun `G05_BOUNDARY_696 displays saved ratio as 69 percent and preserves failure`() {
+        val sample = ReportGoldenSamples.of(ReportGoldenSampleId.G05_BOUNDARY_696)
+        val result =
+            ReportJudgementEngine(ReportGoldenSamples.clock())
+                .evaluate(sample.start(), TrackingResult(sample.tracking), fatigue = null, elevation = null)
+        assertEquals(sample.expected.passed, result.passed)
+        val fixture = fixture()
+        val base = fixture.foundation.runs.last { it.kind.isStageRun }
+        val savedRun =
+            base.copy(
+                kind = sample.kind,
+                start = sample.start(),
+                tracking = sample.tracking,
+                report = ReportRecordMapper.toReport(result),
+                judgement = base.judgement.copy(status = JudgementStatus.FAILED, promotionApplied = false),
+            )
+        showDetail(detailOf(fixture, savedRun))
+
+        visible("목표 페이스로 달린 시간 ${sample.expected.displayPercent}%")
+        compose.onNodeWithText("목표 페이스로 달린 시간 70%").assertDoesNotExist()
+        visible("저장된 통과 미통과")
+        visible("승급 반영 안 됨")
+    }
+
+    @Test
+    fun `PAST_LOWER_STAGE uses historical six and five instead of current stage`() {
+        val detail = detailOf(fixture(RecordsScenario.PAST_LOWER_STAGE))
+        showDetail(detail)
+        visible("당시 현재 6단계 · 선택 5단계")
+        visible("시작 목표 ${goalText(detail.goalSnapshot.goal)}")
+    }
+
+    @Test
+    fun `DURATION_CONTINUOUS shows twenty moving ten continuous and unmet`() {
+        val detail = detailOf(fixture(RecordsScenario.DURATION_CONTINUOUS))
+        showDetail(detail)
+        visible("전체 이동 20:00")
+        visible("최대 연속 10:00")
+        visible("연속 시간 목표 미달")
+    }
+
+    @Test
+    fun `target distance calculation and judgement are independent saved states`() {
+        var detail by mutableStateOf(detailOf(fixture()).copy(targetDistance = TargetDistanceState.Calculating))
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) { RecordDetailScreen(RecordDetailState(detail, false), {}, {}, {}, {}, {}) }
+        }
+        visible("목표 거리 실측 기록 계산 중")
+        compose.runOnIdle { detail = detail.copy(targetDistance = TargetDistanceState.Measured(1_880_000)) }
+        visible("목표 거리 실측 기록 31:20")
+        compose.runOnIdle { detail = detail.copy(targetDistance = TargetDistanceState.Incomplete) }
+        visible("목표 거리 실측 기록 미완주")
+    }
+
+    @Test
+    fun `LATE_FEEDBACK displays late ready text then removes hidden sentence`() {
+        val sentence = "끝까지 일정한 페이스로 달렸어요"
+        var detail by mutableStateOf(
+            detailOf(fixture()).copy(feedback = FeedbackView.Ready(listOf(sentence), false, RecordsScenarios.NOW, false)),
+        )
+        compose.setContent {
+            LearnRunTheme(darkTheme = false) { RecordDetailScreen(RecordDetailState(detail, false), {}, {}, {}, {}, {}) }
+        }
+        visible(sentence)
+        compose.runOnIdle { detail = detail.copy(feedback = FeedbackView.Empty(FeedbackEmptyReason.HIDDEN)) }
+        compose.onNodeWithText(sentence).assertDoesNotExist()
+        compose.onNodeWithText("AI 피드백").assertDoesNotExist()
+    }
+
+    @Test
+    fun `valid assessment continues in three and invalid assessment never prompts RPE`() {
+        val base = detailOf(fixture()).copy(kind = RunKind.ASSESSMENT)
+        var detail by mutableStateOf(base.copy(assessment = RecordAssessment(MeasurementType.FIRST, true, null, null)))
+        var opened: Id? = null
+        var writes = 0
+        compose.setContent {
+            LearnRunTheme(
+                darkTheme = false,
+            ) { RecordDetailScreen(RecordDetailState(detail, false), {}, {}, { opened = it }, { writes++ }, {}) }
+        }
+        visible("측정 결과에서 이어 하기")
+        compose.onNodeWithText("측정 결과에서 이어 하기").performClick()
+        assertEquals(base.runId, opened)
+        compose.onNodeWithText("3 적당해요").assertDoesNotExist()
+        compose.runOnIdle { detail = base.copy(assessment = RecordAssessment(MeasurementType.FIRST, false, "GPS 신호 부족", null)) }
+        compose.onNodeWithText("측정 결과에서 이어 하기").assertDoesNotExist()
+        compose.onNodeWithText("3 적당해요").assertDoesNotExist()
+        assertEquals(0, writes)
+    }
+}
