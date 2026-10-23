@@ -140,7 +140,7 @@ Epic: S15P31E104-241
 - [x] T055 [US3] `ReminderScheduler` 구현: 계정당 고정 requestCode, `canScheduleExactAlarms()`로 정확/부정확 선택, 꺼짐·권한 없음·알림 기기 아님이면 예약 안 함, `reminder_schedule`에 `blockedReason`·`nextDisplayAt` 기록 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderScheduler.kt)
 - [x] T056 [US3] `ReminderAlarmReceiver` 구현: `decide` 결과로 알림 표시 또는 skip, 004 `NextRunKindReader`로 종류 문구, 돌아보기가 있으면 본문에만 넣고 action button 없음, contentIntent는 `learnrun://prerun`, 울릴 때마다 `firedAt`을 담은 `reminder_logs` 한 행과 `lastSentOn` 갱신, 다음 예약 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderAlarmReceiver.kt)
 - [x] T057 [US3] `RescheduleReceiver` 구현: `BOOT_COMPLETED`·`TIMEZONE_CHANGED`·`TIME_SET`·`MY_PACKAGE_REPLACED`·정확한 알람 권한 변경 broadcast와 앱 복귀 때 다시 예약, manifest 등록 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/RescheduleReceiver.kt)
-- [ ] T058 [US3] 딥링크 `learnrun://prerun`→005 시작 화면 연결, 로그인 계정이 없으면 홈 (android/app/src/main/kotlin/com/learnrun/app/navigation/EngagementDeepLinks.kt)
+- [x] T058 [US3] 알림 진입 → 005 시작 화면 연결. 006 진행 중 알림처럼 URI 딥링크 대신 런처 intent extra(`ReminderNotifications.EXTRA_OPEN_PRERUN`)를 MainActivity가 받아 `openPreRunSignal`로 NavHost에 넘긴다. 로그인 전·진행 중 달리기가 있으면 움직이지 않는다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T059 [US3] 서버 `POST /me/reminder-logs:sync`(append, PK userId·deviceId·localDate·firedAt)와 `notification_settings.lastSentOn` max 갱신 구현 (server/src/main/java/com/learnrun/engagement/notification/ReminderLogController.java)
 
 **Checkpoint**: 로컬 알람·발송 조건·돌아보기 문구·시작 화면 딥링크가 동작한다
