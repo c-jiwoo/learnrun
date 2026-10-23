@@ -125,6 +125,8 @@ data class RunSessionSnapshot(
     val voiceUnavailable: Boolean = false,
     // 정책이 화면에 종료 제안 카드를 띄우라고 했으면 true(007 FR-026).
     val suggestFinish: Boolean = false,
+    // 휴대폰+워치로 눌렀지만 워치 시작 확인이 없어 휴대폰만으로 시작했으면 true. 화면에 한 번 알린다(013 FR-012).
+    val watchStartFailed: Boolean = false,
 )
 
 /** 지난 이벤트를 다시 주지 않는다. 놓치면 안 되는 값은 snapshot에도 있다. */

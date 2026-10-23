@@ -26,6 +26,8 @@ import com.learnrun.core.domain.tracking.RunSessionStore
 import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.tracking.RunStartStore
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.core.domain.watch.WatchMeasurementStarter
+import com.learnrun.core.domain.watch.WatchStartDecision
 import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.di.TrackingScope
 import com.learnrun.feature.tracking.di.policyFor
@@ -38,6 +40,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -45,6 +48,8 @@ import javax.inject.Singleton
  * 시작·일시정지·종료·복구 명령(contracts/run-session.md, T040). 시작은 005 시작 버튼과 003 측정 시작이 부른다.
  * 처리 순서: `StageRepository.prepareStart` → [RunStartStore](run 생성·정책 보충값·세션 행 한 트랜잭션) → 엔진 시작 → FGS 시작.
  * FGS를 띄우지 못하면 같은 run을 START_FAILED·거리 0으로 닫고 Validation([FOREGROUND_START_FAILED]) 실패를 돌려준다.
+ * 휴대폰+워치는 저장 전에 013 [WatchMeasurementStarter]로 워치 시작을 확인한다. 확인이 없으면 013이 돌려준 휴대폰만 요청으로
+ * 시작하고 화면에 한 번 알린다. 001 시작 조건은 저장 뒤 바꿀 수 없어서 저장 전에 정한다(013 FR-012).
  */
 @Singleton
 class RunSessionControllerImpl
@@ -63,6 +68,7 @@ class RunSessionControllerImpl
         private val config: TrackingRuleConfig,
         private val metronome: MetronomeController,
         @TrackingScope private val scope: CoroutineScope,
+        private val watchStarter: Optional<WatchMeasurementStarter> = Optional.empty(),
     ) : RunSessionController {
         companion object {
             /** start·recover(RESUME)가 FGS를 띄우지 못해 run을 START_FAILED로 닫았을 때의 Validation 코드. */
@@ -87,31 +93,44 @@ class RunSessionControllerImpl
                 ) {
                     return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
                 }
-                val policy = policies.policyFor(request.policy) ?: return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "policy")
-                val target = metronomeTarget(request.start.mode)
+                val decision = confirmWatch(request)
+                val effective = decision.request
+                val policy =
+                    policies.policyFor(effective.policy) ?: return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "policy")
+                val target = metronomeTarget(effective.start.mode)
                 stages
-                    .prepareStart(request.start)
+                    .prepareStart(effective.start)
                     .flatMap { snapshot ->
-                        val prepared = request.start.copy(startSnapshot = snapshot)
-                        startStore.start(prepared, policy.initialRecord(request.policyInput, snapshot)) { record ->
+                        val prepared = effective.start.copy(startSnapshot = snapshot)
+                        startStore.start(prepared, policy.initialRecord(effective.policyInput, snapshot)) { record ->
                             val context = RunContext.of(record)
                             RunSessions.fresh(
                                 context,
                                 clock,
                                 monotonic,
                                 config,
-                                policy.encodeState(policy.initialState(request.policyInput, record.start)),
+                                policy.encodeState(policy.initialState(effective.policyInput, record.start)),
                                 target.spm,
                                 target.source,
                             )
                         }
                     }.flatMap { record ->
-                        val launched = factory.create(RunContext.of(record), store.active()!!, null, policy, request.policyInput)
+                        val launched = factory.create(RunContext.of(record), store.active()!!, null, policy, effective.policyInput)
                         launch(launched)
-                        launched.onEngine { begin() }
+                        launched.onEngine {
+                            if (decision.fellBack) markWatchStartFailed()
+                            begin()
+                        }
                         launched.closeIfForegroundFailed(startForeground()).map { record.id }
                     }
             }
+
+        // 휴대폰+워치이고 013이 있으면 워치 확인을 기다린다. 013이 없거나 다른 방식이면 요청 그대로다.
+        private suspend fun confirmWatch(request: RunStartRequest): WatchStartDecision {
+            val starter = watchStarter.orElse(null)
+            if (request.start.mode != RunMode.PHONE_WATCH || starter == null) return WatchStartDecision(request, fellBack = false)
+            return starter.confirm(request)
+        }
 
         override suspend fun pause(): DomainResult<Unit> = command { pause() }
 

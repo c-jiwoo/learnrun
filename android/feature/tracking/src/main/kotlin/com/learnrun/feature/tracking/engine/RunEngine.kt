@@ -172,6 +172,13 @@ class RunEngine(
 
     // ---------- 시작·이어 가기 ----------
 
+    // 휴대폰+워치로 눌렀지만 워치 확인이 없어 휴대폰만으로 시작했다(013 FR-012). 화면 안내에만 쓴다.
+    private var watchStartFailed = false
+
+    fun markWatchStartFailed() {
+        watchStartFailed = true
+    }
+
     /** FGS가 올라온 뒤 부른다. */
     suspend fun begin() {
         state = RunSessionState.RUNNING
@@ -888,6 +895,7 @@ class RunEngine(
                 suggestFinish = decision.suggestFinish,
                 cadenceUnavailable = cadence.unavailable,
                 voiceUnavailable = voiceUnavailable(),
+                watchStartFailed = watchStartFailed,
             ),
         )
     }
