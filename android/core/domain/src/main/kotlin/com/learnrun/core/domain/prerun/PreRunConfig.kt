@@ -16,4 +16,8 @@ object PreRunConfig {
     const val WEATHER_FORECAST_HOURS = 3
     const val WEATHER_REFRESH_DISTANCE_M = 10_000.0
     const val WEATHER_REQUEST_TIMEOUT_MS = 5_000L
+
+    // 요청이 실패하면 이 시간이 지난 뒤 다음 fix로 다시 묻는다. 위치 요청 오류는 이 시간 뒤 다시 구독한다.
+    const val WEATHER_RETRY_AFTER_FAILURE_MS = 60_000L
+    const val WEATHER_LOCATION_RETRY_MS = 5_000L
 }
