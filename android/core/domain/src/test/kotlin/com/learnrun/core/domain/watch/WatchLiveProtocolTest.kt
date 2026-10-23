@@ -129,6 +129,36 @@ class WatchLiveProtocolTest {
     }
 
     @Nested
+    inner class PacketAck {
+        private val tracker = WatchAckTracker()
+
+        @Test
+        fun `빠짐없이 받은 마지막 seq까지만 ACK한다`() {
+            assertEquals(0L, tracker.record(runId, 0))
+            assertNull(tracker.record(runId, 2))
+            assertNull(tracker.record(runId, 3))
+            assertEquals(3L, tracker.record(runId, 1))
+        }
+
+        @Test
+        fun `이미 ACK한 seq를 다시 받으면 ACK를 다시 보내지 않는다`() {
+            tracker.record(runId, 0)
+            tracker.record(runId, 1)
+
+            assertNull(tracker.record(runId, 1))
+            assertEquals(1L, tracker.throughSeq(runId))
+        }
+
+        @Test
+        fun `run마다 따로 센다`() {
+            tracker.record(runId, 0)
+
+            assertNull(tracker.throughSeq(otherRun))
+            assertEquals(0L, tracker.record(otherRun, 0))
+        }
+    }
+
+    @Nested
     inner class ClockOffset {
         @Test
         fun `왕복 지연을 반으로 나눠 워치가 phone보다 앞선 시간을 구한다`() {

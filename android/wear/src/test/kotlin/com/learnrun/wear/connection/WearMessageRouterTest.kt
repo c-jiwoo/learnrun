@@ -8,6 +8,7 @@ import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchMeasurementState
 import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchPacketAck
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
 import kotlinx.coroutines.test.runTest
@@ -102,6 +103,18 @@ class WearMessageRouterTest {
             calls += "end"
         }
     }
+
+    @Test
+    fun `packet ACK는 답하지 않고 재전송 버퍼에 넘긴다`() =
+        runTest {
+            val acks = mutableListOf<WatchPacketAck>()
+            val router = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, onPacketAck = { acks += it })
+
+            router.onMessage(WatchPacketAck(runId, 7))
+
+            assertEquals(listOf(WatchPacketAck(runId, 7)), acks)
+            assertEquals(emptyList<WatchMessage>(), outbox.sent)
+        }
 
     private class FakeOutbox : WearPhoneOutbox {
         val sent = mutableListOf<WatchMessage>()
