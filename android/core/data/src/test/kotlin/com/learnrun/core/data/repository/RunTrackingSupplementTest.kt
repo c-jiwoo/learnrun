@@ -13,6 +13,7 @@ import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
+import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingSupplement
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
@@ -100,6 +101,38 @@ class RunTrackingSupplementTest {
     }
 
     private suspend fun stored(): RunRecord = repository.observe(runId).first()!!
+
+    @Test
+    fun `진행 중 신호 저장은 최신 진행 수치를 유지하고 같은 id를 갱신하며 outbox를 만든다`() =
+        runTest {
+            startRun()
+            repository.appendTracking(
+                runId,
+                TrackingPatch(610_000, 605_000, 605_000, true, 1_600.0, 378.0, 1_700),
+            )
+            val before = stored().tracking
+            val signal = fatigue.fatigueSignals.single().copy(endedAt = null)
+            assertEquals(DomainResult.Success(Unit), repository.appendFatigueSignals(runId, listOf(signal)))
+            val spoken = signal.copy(spoken = true)
+            assertEquals(DomainResult.Success(Unit), repository.appendFatigueSignals(runId, listOf(spoken)))
+
+            val after = stored().tracking
+            assertEquals(listOf(spoken), after.fatigueSignals)
+            assertEquals(before, after.copy(fatigueSignals = before.fatigueSignals))
+            assertTrue(account.outbox().any { it.section == "tracking" && it.payload.contains("\"spoken\":true") })
+        }
+
+    @Test
+    fun `종료된 기록은 진행 중 신호 저장을 거절한다`() =
+        runTest {
+            finishedRun()
+            val before = stored().tracking
+            val result = repository.appendFatigueSignals(runId, fatigue.fatigueSignals)
+
+            assertTrue(result is DomainResult.Failure)
+            assertEquals(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "tracking.endedAt"), (result as DomainResult.Failure).error)
+            assertEquals(before, stored().tracking)
+        }
 
     @Test
     fun `종료 뒤 Gap 보충은 gapSplits와 report gapSource를 한 번 저장하고 outbox를 같이 만든다`() =
