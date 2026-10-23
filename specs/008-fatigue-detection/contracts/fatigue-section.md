@@ -46,8 +46,10 @@
 
 ## 구현 연결
 
-모델 원본은 `core/domain/fatigue/report/FatigueSectionModel.kt`다. 기존 009의 `report.slot`·`report.coaching` 타입 이름은 typealias로 같은 모델을 가리킨다. 009 `ResultScreenModule`은 실제 섹션 매퍼를 제공하고 `ReportModule`은 같은 매퍼의 고칠 점 힌트를 판정 엔진에 연결한다. 화면 배치는 바꾸지 않는다.
+모델 원본은 `core/domain/fatigue/report/FatigueSectionModel.kt`다. 기존 009의 `report.slot`·`report.coaching` 타입 이름은 typealias로 같은 모델을 가리킨다. 009 `ResultScreenModule`은 실제 섹션 매퍼를 제공하고 `ReportModule`은 같은 매퍼의 고칠 점 힌트를 판정 엔진에 연결한다. `ImprovementHintProvider.hintFor(tracking, evaluation, startedAt)`의 시작 시각은 필수이며, `RunRecord`로 판정할 때 그 기록의 실제 `startedAt`을 전달한다. 고칠 점 매퍼에서 `endedAt - elapsedMs`로 역산하지 않는다. 화면 배치는 바꾸지 않는다.
 
 `startedMinute`는 신호 시작까지의 경과 시간에서 일시정지·`STOPPED_EXCLUDED` 구간의 합집합을 빼고 분 단위로 내린다. `numbers`는 evidence 정밀도를 유지하며 표시할 때만 반올림한다. 후반 근거가 없는 과거 신호는 괄호 숫자를 생략한다. 미판정·대기 상태에는 신호와 고칠 점을 만들지 않는다.
 
 수치 비교 괄호가 붙은 SCREEN 문구는 본문 말투와 숫자 표기를 구분해 검사한다. 금지 표현 검사는 괄호를 포함한 원문 전체에 적용하며, VOICE 문구의 말투 검사 규칙은 유지한다.
+
+SC-004 재계산 테스트는 표본별 기대 원인을 고정한다. 케이던스 하락 표본은 `baselineCadenceSpm`·`laterCadenceSpm` 존재를 먼저 확인하고 각각 비교한다. 케이던스가 없는 페이스 저하 표본은 두 키가 없는지 확인한 뒤 페이스 쌍을 비교한다. 키 존재 여부를 이유로 비교를 건너뛰지 않는다.

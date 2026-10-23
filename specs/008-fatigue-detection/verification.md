@@ -1,5 +1,22 @@
 # 008 검증 기록
 
+## fix: 고칠 점 시작 시각 전달·SC-004 누락 검출 (2026-10-23)
+
+- MR !166 리뷰 2건을 반영했다. `ImprovementHintProvider`와 고칠 점 매퍼에 시작 시각을 필수 인자로 추가하고, 009 판정 엔진이 받은 `startedAt`을 그대로 넘긴다. `RunRecord` 경로는 실제 `run.startedAt`을 쓰며 매퍼 안의 `endedAt - elapsedMs` 역산을 제거했다.
+- 일시정지 60초가 있는 표본에서 `elapsedMs`가 실제 경과 시간보다 60초 적거나 같은 경우·60초 많은 경우를 확인한다. 세 입력 모두 `RunRecord.validate()`를 통과하며 섹션과 고칠 점은 15분으로 일치한다. 009 실제 바인딩을 거친 `Report.improvement.numbers.startedMinute`도 15인지 검사한다.
+- 수정 전 새 회귀 테스트가 `expected: 15, actual: 14`로 실패했다. 수정 뒤 매퍼 17개·숫자 2개·009 바인딩 2개, 총 21개가 통과했다.
+- SC-004 표본별 기대 원인을 고정했다. 케이던스 하락 표본은 두 케이던스 키 존재와 비어 있지 않은 비교 표본을 먼저 검사한다. 케이던스 없는 페이스 저하 표본은 두 키가 없는지 검사하고 페이스를 비교한다. 키가 없다고 비교를 건너뛰지 않는다.
+- 누락 주입 검사: SC-004 검사 복사본에서 `baselineCadenceSpm`·`laterCadenceSpm`을 각각 제거하자 두 검사가 각각 해당 키의 `누락` assertion으로 예상대로 실패했다. 임시 검사는 삭제했고 원본 21개를 다시 실행해 `BUILD SUCCESSFUL`(12초)을 확인했다.
+
+```powershell
+.\gradlew.bat :core:domain:ktlintFormat :feature:report:ktlintFormat :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :feature:report:testDebugUnitTest :core:domain:ktlintCheck :feature:report:ktlintCheck :core:domain:lint :feature:report:lintDebug :app:assembleFakeDebug --continue --console=plain --max-workers=2
+```
+
+- domain 1,389개·fixtures 334개·fatigue 44개 통과. report 177개 중 175개 통과·기존 카드 이미지 2개 실패. 합계 1,944개 중 1,942개 통과·2개 실패, 오류·건너뜀 0개다.
+- domain·report lint·ktlint와 FakeDebug APK 빌드는 통과했다. 전체 명령은 기존 FileProvider root 탐색·사진 decoder null 실패 때문에 `BUILD FAILED`(4분 28초)다. 실패 2건을 통과로 처리하지 않는다.
+- 최종 확인: `:core:domain:test --tests '*FatigueSection*Test' :feature:report:testDebugUnitTest --tests '*FatigueSectionBindingTest' --console=plain --max-workers=2`.
+- 로그: `%TEMP%\learnrun-us4-review-clock-red.log`, `%TEMP%\learnrun-us4-review-fix-validation.log`, `%TEMP%\learnrun-us4-review-missing-keys.log`, `%TEMP%\learnrun-us4-review-fix-green.log`. 전체 검사 XML과 누락 주입 검사는 `%TEMP%\learnrun-us4-review-fix-results`에 보관했다.
+
 ## test: US4 결과 섹션·고칠 점 구현 검증 (2026-10-23)
 
 - Phase 6, S008-U4, Jira `S15P31E104-196`, T055~T059를 구현했다. 기반 브랜치는 US3가 merge된 `dev` `3c6cf2d9`다.

@@ -1,11 +1,13 @@
 package com.learnrun.core.domain.fatigue.report
 
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.fatigue.FatigueEngine
 import com.learnrun.core.domain.fatigue.finalize.FatigueFinalCalculator
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueNotEvaluatedReason
 import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.fixtures.fatigue.FatigueGapKind
 import com.learnrun.core.fixtures.fatigue.FatigueScenario
 import com.learnrun.core.fixtures.fatigue.FatigueScenarios
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -214,7 +216,7 @@ class FatigueSectionMapperTest {
             )
         val model = FatigueSectionMapper.map(run.copy(tracking = tracking), tracking.fatigueEvaluation)
         assertEquals(14, model.firstSignal!!.startedMinute)
-        assertEquals(model.improvementHint, FatigueSectionMapper.improvementHint(tracking, tracking.fatigueEvaluation))
+        assertEquals(model.improvementHint, FatigueSectionMapper.improvementHint(tracking, tracking.fatigueEvaluation, run.startedAt))
     }
 
     @Test
@@ -261,5 +263,27 @@ class FatigueSectionMapperTest {
                 run.tracking.fatigueEvaluation,
             )
         assertEquals(15, model.firstSignal!!.startedMinute)
+    }
+
+    @Test
+    fun `일시정지 기록의 경과 시간이 달라도 섹션과 고칠 점은 실제 시작 시각을 쓴다`() {
+        val scenario =
+            FatigueScenarios.build("CLOCK_OFFSET_WITH_PAUSE") {
+                phase(15.0, 360.0, 172.0)
+                phase(3.0, 403.2, 160.0)
+                phase(12.0, 360.0, 172.0)
+                gap(5.0, 60, FatigueGapKind.MANUAL_PAUSE)
+            }
+        val original = finalized(scenario)
+        for (delta in listOf(-60_000L, 0L, 60_000L)) {
+            val run = original.copy(tracking = original.tracking.copy(elapsedMs = original.tracking.elapsedMs + delta))
+            assertTrue(run.validate() is DomainResult.Success)
+            assertEquals(1, run.tracking.pauses.size)
+            val model = FatigueSectionMapper.map(run, run.tracking.fatigueEvaluation)
+            val hint = FatigueSectionMapper.improvementHint(run.tracking, run.tracking.fatigueEvaluation, run.startedAt)!!
+            assertEquals(15, model.firstSignal!!.startedMinute)
+            assertEquals(15, hint.startedMinute, "elapsedMs 차이=$delta")
+            assertEquals(model.improvementHint, hint)
+        }
     }
 }

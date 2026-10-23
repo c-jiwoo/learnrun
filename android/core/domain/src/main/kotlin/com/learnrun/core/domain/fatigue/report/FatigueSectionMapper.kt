@@ -21,14 +21,12 @@ object FatigueSectionMapper {
         evaluation: FatigueEvaluation?,
     ): FatigueSectionModel = mapTracking(run.tracking, evaluation, run.startedAt)
 
-    /** 009 종료 판정 port는 Tracking만 받으므로 같은 시작 시각을 종료·경과 시간으로 되살린다. */
+    /** 결과 섹션과 같은 실제 시작 시각을 받아 이동 분을 계산한다. */
     fun improvementHint(
         tracking: Tracking,
         evaluation: FatigueEvaluation?,
-    ): ImprovementHint? {
-        val ended = tracking.endedAt ?: return null
-        return mapTracking(tracking, evaluation, ended.minusMillis(tracking.elapsedMs)).improvementHint
-    }
+        startedAt: Instant,
+    ): ImprovementHint? = mapTracking(tracking, evaluation, startedAt).improvementHint
 
     private fun mapTracking(
         tracking: Tracking,
