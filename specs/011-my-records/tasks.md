@@ -87,7 +87,7 @@ Epic: S15P31E104-217
 - [x] T030 [US1] 목록 화면·ViewModel을 만든다. "새 결과"·"아직 올라가지 않음" 배지, 측정 유효·무효 이유·선택, "실력 재기"로 003 재측정 진입, 기록이 없을 때 온보딩(002)·첫 측정(005 측정 모드 시작)·시작 강도 선택(003) 중 미완료 절차로 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, RecordsListViewModel.kt)
 - [ ] T031 [US1] 나의 기록 상단 보상 헤더를 만든다. 012 누적 XP·현재·최고 연속 기록과 004 이번 주 완료 수/N을 읽기만 한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsHeader.kt)
 - [ ] T032 [US1] 상세 화면·ViewModel을 만든다. 거리·총 시간·이동 시간·평균 페이스·1km 구간 페이스·걸음 수·케이던스("측정 안 됨")·칼로리("추정"), 당시 현재·선택 단계와 목표, "목표 페이스로 달린 시간"·통과·"판정 중", 시간 축 전체 이동/최대 연속/달성, 피드백 상태, XP 적립 내역. 진입 때 `markSeen(runId, RECORD_DETAIL)`, "그래프 보기"는 009 `ReportGraphDestination(runId)` (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, RecordDetailViewModel.kt)
-- [ ] T033 [US1] 체감 강도 후속 입력을 만든다. 009 `updatePerceivedExertion`만 호출하고 판정·승급·사다리 선택은 다시 계산하지 않는다. 무효 측정은 입력을 요구하지 않고, 유효 측정의 미완료 사다리 선택은 003으로 이어 준다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/PerceivedExertionInput.kt)
+- [x] T033 [US1] 체감 강도 후속 입력을 만든다. 009 `updatePerceivedExertion`만 호출하고 판정·승급·사다리 선택은 다시 계산하지 않는다. 무효 측정은 입력을 요구하지 않고, 유효 측정의 미완료 사다리 선택은 003으로 이어 준다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/PerceivedExertionInput.kt)
 
 **Checkpoint**: fakeDebug에서 목록·상세가 독립적으로 동작한다. 이 상태가 MVP다.
 
