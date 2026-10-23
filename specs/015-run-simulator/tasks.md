@@ -113,7 +113,7 @@ Epic: S15P31E104-234
 - [x] T049 [US1] 대시보드 shell: 토큰 입력과 세션 열기, WS 연결·재접속, snapshot 기준 상태와 누적 로그 복원, 미사용·SAMPLE 표시 (android/app/src/debug/assets/simulator/index.html, android/app/src/debug/assets/simulator/app.js)
 - [x] T050 [P] [US1] 대시보드 지도: 코스·실제 위치·오차 위치·앱 기록 경로를 구분하고 GPS 공백은 잇지 않는다. OSM 타일 실패에도 경로는 보인다 (android/app/src/debug/assets/simulator/map.js)
 - [x] T051 [P] [US1] 대시보드 차트: 가상 시간축의 페이스·심박, 공급 값과 앱 계산 값 범례 분리, null은 0이 아닌 공백 (android/app/src/debug/assets/simulator/charts.js)
-- [ ] T052 [P] [US1] 대시보드 상태·로그 패널: 시나리오·seed·재생 상태·배속·가상 경과 시간, 달리기·구간·인터벌·피로·워치 상태, 가상 시각순 누적 이벤트 로그 (android/app/src/debug/assets/simulator/status.js)
+- [x] T052 [P] [US1] 대시보드 상태·로그 패널: 시나리오·seed·재생 상태·배속·가상 경과 시간, 달리기·구간·인터벌·피로·워치 상태, 가상 시각순 누적 이벤트 로그 (android/app/src/debug/assets/simulator/status.js)
 
 **Checkpoint**: US1만으로 앱 재생·배속·일시정지·웹 관찰·JVM 재현성 검증이 된다.
 
