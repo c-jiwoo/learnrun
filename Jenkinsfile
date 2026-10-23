@@ -65,7 +65,8 @@ def postStatus(String state) {
         return
     }
     withCredentials([usernamePassword(credentialsId: 'gitlab-clone', usernameVariable: 'GL_USER', passwordVariable: 'GL_TOKEN')]) {
-        sh """curl -fsS -o /dev/null -X POST -H "PRIVATE-TOKEN: \$GL_TOKEN" \\
+        // GitLab이 잠깐 502를 내도 결과가 빠지지 않게 다시 시도한다(2026-10-23 장애 때 #62 성공이 전송되지 않았다).
+        sh """curl -fsS -o /dev/null --retry 5 --retry-delay 10 --retry-all-errors -X POST -H "PRIVATE-TOKEN: \$GL_TOKEN" \\
             --data-urlencode name=jenkins/build --data-urlencode state=${state} --data-urlencode "target_url=\$BUILD_URL" \\
             "https://lab.ssafy.com/api/v4/projects/1457745/statuses/\$GIT_COMMIT" || true"""
     }
@@ -91,7 +92,7 @@ def commentFailure(String result) {
         "빌드 로그: ${env.BUILD_URL}console (tailnet)"
     writeFile file: '.mr-note.json', text: JsonOutput.toJson([body: body])
     withCredentials([usernamePassword(credentialsId: 'gitlab-clone', usernameVariable: 'GL_USER', passwordVariable: 'GL_TOKEN')]) {
-        sh """curl -fsS -o /dev/null -X POST -H "PRIVATE-TOKEN: \$GL_TOKEN" -H "Content-Type: application/json" \\
+        sh """curl -fsS -o /dev/null --retry 5 --retry-delay 10 --retry-all-errors -X POST -H "PRIVATE-TOKEN: \$GL_TOKEN" -H "Content-Type: application/json" \\
             --data @.mr-note.json "https://lab.ssafy.com/api/v4/projects/1457745/merge_requests/${env.gitlabMergeRequestIid}/notes" || true"""
     }
 }
