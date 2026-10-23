@@ -32,7 +32,7 @@ class RecordsMigrationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `RECORDS_MIGRATION_12_13 preserves prior rows and persists first seen across reopen`() =
+    fun `RECORDS_MIGRATION_12_13 preserves rows and first seen`() =
         runTest {
             val userId = Id(UUID.randomUUID())
             val provider = UserDatabaseProvider(context)
