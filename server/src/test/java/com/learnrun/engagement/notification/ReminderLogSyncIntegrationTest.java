@@ -43,7 +43,9 @@ class ReminderLogSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(
         2,
         jdbc.queryForObject(
-            "SELECT count(*) FROM reminder_logs WHERE user_id = ?", Integer.class, account.userId()));
+            "SELECT count(*) FROM reminder_logs WHERE user_id = ?",
+            Integer.class,
+            account.userId()));
   }
 
   @Test
@@ -62,7 +64,12 @@ class ReminderLogSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     Map<String, Object> log = new LinkedHashMap<>();
     log.put("deviceId", device.toString());
     // 서울 시간 기준 날짜다(firedAt + 9시간).
-    log.put("localDate", java.time.Instant.parse(firedAt).atZone(java.time.ZoneId.of("Asia/Seoul")).toLocalDate().toString());
+    log.put(
+        "localDate",
+        java.time.Instant.parse(firedAt)
+            .atZone(java.time.ZoneId.of("Asia/Seoul"))
+            .toLocalDate()
+            .toString());
     log.put("scheduledFor", "2026-10-21T22:00:00Z");
     log.put("firedAt", firedAt);
     log.put("postedAt", sent ? firedAt : null);
