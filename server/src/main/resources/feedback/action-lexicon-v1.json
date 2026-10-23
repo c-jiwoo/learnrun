@@ -1,0 +1,29 @@
+{
+  "version": "action-lexicon-v1",
+  "description": "AI 문장이 009 고칠 점·추천과 어긋나는 행동을 권하는지 보는 표(specs/010-ai-feedback research R6). phrases는 문장 표현, nextActionConflicts는 모델이 돌려준 nextAction을 비교한다. 비교할 때 공백을 지운다. 추천 키 NULL은 추천이 없는 측정 run이다. enum 철자는 001 계약 1.1.0 Report.improvement·Recommendation(009가 씀)과 같다.",
+  "phrases": {
+    "recommendation": {
+      "MAINTENANCE": ["도전해", "도전하", "도전을", "다음 단계", "단계를 올", "단계 올려", "올려 봐요", "기록 도전"],
+      "NONE": ["도전해", "도전하", "도전을", "다음 단계", "단계를 올", "단계 올려", "올려 봐요", "기록 도전"],
+      "NULL": ["도전해", "도전하", "도전을", "다음 단계", "단계를 올", "단계 올려", "올려 봐요", "기록 도전"],
+      "CHALLENGE": ["낮은 단계", "단계를 낮", "쉬어 가요", "쉬어 가", "쉬는 게"]
+    },
+    "improvement": {
+      "FATIGUE": ["더 빠르게", "속도를 올려", "속도 올려", "페이스를 올려", "페이스 올려"],
+      "FAST": ["더 빠르게", "속도를 올려", "속도 올려", "페이스를 올려", "페이스 올려"],
+      "SLOW": ["더 천천히", "속도를 낮", "속도 낮춰", "페이스를 낮"],
+      "VARIATION": ["후반에 올려", "후반에 속도", "막판 스퍼트", "스퍼트"]
+    }
+  },
+  "nextActionConflicts": {
+    "recommendation": {
+      "MAINTENANCE": ["CHALLENGE"],
+      "NONE": ["CHALLENGE"],
+      "NULL": ["CHALLENGE"],
+      "CHALLENGE": ["REST", "MAINTENANCE"]
+    },
+    "improvement": {
+      "SLOW": ["SLOW_DOWN"]
+    }
+  }
+}

@@ -55,6 +55,8 @@ Epic: S15P31E104-82
 - [ ] T169 Jenkins의 Gradle daemon은 10분 쉬면 내리고, Android 빌드는 lock(`flock`)으로 한 번에 하나만 돈다. Android 빌드 둘이 겹치면 서버 메모리(15GB)가 바닥났다 (T165 변경) (Jenkinsfile) (S15P31E104-93)
 - [ ] T170 동시 빌드를 되돌린다. `disableConcurrentBuilds`와 executor 1개로 작업 폴더 하나에서 증분 빌드를 유지하고, Android lock은 뺀다. 배포 lock과 옛 커밋 배포 건너뛰기, daemon 정리는 둔다 (T165 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml) (S15P31E104-93)
 - [ ] T171 한쪽 단계가 실패하면 나머지를 바로 멈추고(failFast), 이미 성공한 조합(MR은 소스+dev 커밋, dev는 dev 커밋)은 건너뛴다. dev push는 마지막으로 성공한 dev 커밋부터 바뀐 것을 본다 (T137 변경) (Jenkinsfile) (S15P31E104-93)
+- [ ] T172 Android lint에서 테스트 소스(UnitTest·AndroidTest)를 뺀다(`ignoreTestSources`). lint 분석 task 46개 중 30개가 테스트 소스였다 (T137 변경) (android/build.gradle.kts) (S15P31E104-93)
+- [ ] T173 Jenkins 결과(`jenkins/build`)를 webhook 이벤트 커밋이 아니라 실제로 빌드한 커밋(`GIT_COMMIT`)에 붙인다. 이벤트와 체크아웃 사이에 push가 있으면 MR 최신 커밋에 결과가 안 붙었다 (T138 변경) (Jenkinsfile) (S15P31E104-93)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
