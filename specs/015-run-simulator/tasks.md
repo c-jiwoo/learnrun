@@ -92,7 +92,7 @@ Epic: S15P31E104-234
 - [x] T034 [P] [US1] 기본 시나리오 `pace-excursion.json`(빠름 확정·범위 복귀 코칭)과 기대 결과 (android/core/simulator/src/main/resources/scenarios/pace-excursion.json)
 - [x] T035 [P] [US1] 기본 시나리오 `interval-run.json`(007 구간 전환)과 기대 결과. 007이 없으면 capabilities를 SAMPLE로 둔다 (android/core/simulator/src/main/resources/scenarios/interval-run.json)
 - [x] T036 [P] [US1] 기본 시나리오 `late-fatigue.json`(후반 페이스 저하·심박 상승, 008 피로 결과)과 기대 결과. 008이 없으면 SAMPLE (android/core/simulator/src/main/resources/scenarios/late-fatigue.json)
-- [ ] T037 [US1] 재현성 테스트: T033~T036 시나리오를 각각 10회 실행해 공급 입력·기록·구간 전환·판정·코칭 결정 정규화 결과 100% 일치, 일부러 바꾼 fixture에서 첫 불일치 보고 확인 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ScenarioDeterminismTest.kt)
+- [x] T037 [US1] 재현성 테스트: T033~T036 시나리오를 각각 10회 실행해 공급 입력·기록·구간 전환·판정·코칭 결정 정규화 결과 100% 일치, 일부러 바꾼 fixture에서 첫 불일치 보고 확인 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ScenarioDeterminismTest.kt)
 - [ ] T038 [US1] 일시정지 테스트: 가상 10분에서 진행기를 멈췄다 재개해도 입력·예약·판정 대기 잔량이 그대로이고 결과가 멈추지 않은 실행과 같으며 Pause(MANUAL)가 생기지 않는다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/SimulatorPauseTest.kt)
 - [ ] T039 [P] [US1] 로컬 서버 접근 테스트: loopback 바인딩, 토큰 없는 조회·조작 거절, Host·Origin 검사, 새 세션이 이전 세션을 닫음, 끄면 토큰·소켓 폐기 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/SimulatorServerAuthTest.kt)
 - [ ] T040 [P] [US1] 관찰 스트림 테스트: snapshot 경계 S 이후 증분만 보내고, 재접속하면 1..S 누적 로그를 페이지로 재전송한 뒤 replay.complete, sequence 중복 제거 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/ObservationStreamTest.kt)
