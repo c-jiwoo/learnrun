@@ -1,3 +1,5 @@
+Epic: S15P31E104-217
+
 # Tasks: 나의 기록
 
 **Input**: `specs/011-my-records/`의 spec.md, plan.md, research.md, data-model.md, contracts/(android-records.md, openapi.yaml), quickstart.md
@@ -24,44 +26,44 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-218)
 
 **Purpose**: 011 기능 모듈과 서버 패키지만 만든다. 저장소 전체 초기화는 001 Setup이 끝낸 상태를 전제로 한다.
 
-- [ ] T001 `feature/records` 모듈을 만들고 Compose·Hilt·Paging 의존성과 `settings.gradle.kts` include를 추가한다 (android/feature/records/build.gradle.kts, android/settings.gradle.kts)
-- [ ] T002 [P] Paging 3(`androidx.paging`, `room-paging`) 버전을 카탈로그에 고정하고 `core/data`에 의존성을 추가한다 (android/gradle/libs.versions.toml, android/core/data/build.gradle.kts)
-- [ ] T003 [P] `RecordsDestinations`에 `records/list`, `records/detail/{runId}`, `records/growth`, `records/album/{yyyy-MM}`, `records/weight` 경로를 만들고 001 하단 탭 records에 연결한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/navigation/RecordsDestinations.kt)
-- [ ] T004 [P] 서버 `training` 패키지의 설정 클래스를 만들고 `@Scheduled`를 켠다. `weight`·`milestone` 패키지는 각 phase에서 만든다 (server/src/main/java/com/learnrun/training/TrainingConfig.java)
+- [x] T001 `feature/records` 모듈을 만들고 Compose·Hilt·Paging 의존성과 `settings.gradle.kts` include를 추가한다 (android/feature/records/build.gradle.kts, android/settings.gradle.kts)
+- [x] T002 [P] Paging 3(`androidx.paging`, `room-paging`) 버전을 카탈로그에 고정하고 `core/data`에 의존성을 추가한다 (android/gradle/libs.versions.toml, android/core/data/build.gradle.kts)
+- [x] T003 [P] `RecordsDestinations`에 `records/list`, `records/detail/{runId}`, `records/growth`, `records/album/{yyyy-MM}`, `records/weight` 경로를 만들고 001 하단 탭 records에 연결한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/navigation/RecordsDestinations.kt)
+- [x] T004 [P] 서버 `training` 패키지의 설정 클래스를 만들고 `@Scheduled`를 켠다. `weight`·`milestone` 패키지는 각 phase에서 만든다 (server/src/main/java/com/learnrun/training/TrainingConfig.java)
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-219)
 
 **Purpose**: 모든 User Story가 같이 쓰는 port·read model·fixture·완료 기록 view·케이던스 요약·그래프 기본형과, 002(P2)·013이 먼저 써야 하는 체중 기록 저장(`WeightRecordRepository`)을 만든다. 002·009·013이 컴파일할 port 정의도 여기서 먼저 연다.
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다
 
-- [ ] T005 contracts/android-records.md의 011 제공 port 네 개(`RecordsReadRepository`, `WeightRecordRepository`, `DistanceMilestoneRepository`, `ResultSeenRepository`)를 signature만 정의한다. `WeightRecordRepository` 구현은 이 phase에서, 나머지 구현은 각 User Story phase에서 한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsReadRepository.kt, WeightRecordRepository.kt, DistanceMilestoneRepository.kt, ResultSeenRepository.kt)
-- [ ] T006 [P] data-model.md §1·§2·§6·§7의 저장·조회 타입(`WeightRecord`, `WeightEntryPoint`, `DailyWeight`, `DistanceMilestone`, `MilestoneForRun`, `ComparisonTarget`, `ComparisonPhrase`, `RecordListItem`, `RecordDetail`, `WeeklySummary`, `GrowthPoint`·`GrowthSeries`·`GrowthView`, `CumulativeDistanceCard`, `AlbumDayCell`·`AlbumPage`, `WeightTrend`)을 정의한다. null은 미측정이며 0으로 바꾸지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsModels.kt)
-- [ ] T007 [P] 011이 의존하는 다른 spec 동작(004 `observeWeeklyGuide`, 009 `observeCards`·`updatePerceivedExertion`·`ReportGraphDestination`, 010 `FeedbackRepository.observe`, 012 누적 XP·연속 기록·run별 적립, 003 사다리 선택 이어 가기)의 fake를 만든다. 담당 spec의 실제 interface가 아직 없으면 contracts/android-records.md의 이름으로 임시 interface를 두고 Polish에서 교체한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/records/FakeRecordsDependencies.kt)
-- [ ] T008 `RecordsScenarios`를 만든다. 001 `SampleRunGenerator` bundle에 체중·이정표·카드·004 주간 안내·012 보상 fake 데이터와 다른 userId의 run을 더하고, 고정 시계 `2026-10-23T21:00+09:00`(Asia/Seoul)·고정 seed로 quickstart 시나리오를 seed한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/records/RecordsScenarios.kt)
-- [ ] T009 완료 기록 view(`endedAt != null`, id당 1행, 측정 포함)와 `runs(userId, startedAt DESC)` index를 만든다. index는 001 Room migration에 없을 때만 011 migration으로 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsViews.kt)
-- [ ] T010 [P] `CadenceSummaryProjector` 단위 테스트를 쓴다. sample 간격 10초 초과·일시정지 구간 제외, sample 없음이면 행 없음, `trackingRevision`이 바뀌면 다시 계산 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/CadenceSummaryProjectorTest.kt)
-- [ ] T011 `run_cadence_summaries` entity·DAO·Room migration과 `CadenceSummaryProjector`를 구현한다. `avgSpm = Σ(spm × 간격) / validMs`, 유효 간격 10초는 임시값(research §4, 006 확인 필요) (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RunCadenceSummaryEntity.kt, CadenceSummaryProjector.kt)
-- [ ] T012 [P] 그래프 기본형 Compose 테스트를 쓴다. 계열 key가 다르면 선이 끊김, 선 없는 점 계열, null 값 점 생략, 막대 0 값 표시, 점별 marker 종류, 접근성 설명(contentDescription) (android/core/designsystem/src/androidTest/kotlin/com/learnrun/core/designsystem/chart/ChartsTest.kt)
-- [ ] T013 Compose Canvas로 `LineChart`·`BarChart` 기본형을 만든다. 011이 소유하고 009가 재사용·확장한다(`SyncedMetricCharts`는 009 소유). 계열 key별 선 끊기, 선 없이 점만 찍는 계열("예상"), 점별 marker 종류(체중 출처), null 값 점 생략, 막대 0 값 표시, 축 서식·색 token, 접근성 설명을 넣고, 공유 커서처럼 009만 쓰는 기능은 확장 지점만 열어 둔다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/LineChart.kt, BarChart.kt)
-- [ ] T014 [P] 체중 규칙 단위 테스트를 쓴다. `DailyWeightSelector`(같은 날 MANUAL 최신, 없으면 HC 최신, 측정 시각 기준), `CurrentWeightPolicy`(최신 localDate의 대표값, 과거 입력이 새 HC를 덮지 않음) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/WeightRulesTest.kt)
-- [ ] T015 [P] 체중 저장 Room 테스트를 쓴다. `WEIGHT_INPUT_RANGE`(29.9·200.1·70.25 거부, 70.2 저장), `HC_DUP`(skippedDuplicate), HC 범위 밖 skippedOutOfRange, `WEIGHT_SAME_DAY`(원본 2개 보존, 프로필 70.5kg), entryPoint `ONBOARDING`·`GOAL_CHANGE`·`RECORDS`별 저장과 그 밖의 값 거부, 체중 기록과 프로필 `currentWeightKg`가 한 트랜잭션(중간 실패 시 둘 다 롤백), 프로필 값이 같으면 patch 없음 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/WeightRecordRepositoryTest.kt)
-- [ ] T016 [P] `DailyWeightSelector`와 `CurrentWeightPolicy`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/DailyWeightSelector.kt, CurrentWeightPolicy.kt)
-- [ ] T017 `weight_records` entity·DAO·Room migration을 만든다. `(userId, source, externalRecordId)` unique, append-only (android/core/data/src/main/kotlin/com/learnrun/core/data/records/WeightRecordEntity.kt)
-- [ ] T018 `WeightRecordRepository`를 구현한다. 체중 쓰기의 유일한 원본이다. `addManual(input, entryPoint)`는 `ONBOARDING`·`GOAL_CHANGE`·`RECORDS`만 받고 30~200kg·0.1kg를 검증하며, `upsertFromHealthConnect`는 범위·중복을 건너뛰고 수를 센다. `core/data` 안의 Room 트랜잭션 하나에서 체중 기록 insert + outbox + `CurrentWeightPolicy` 결과가 바뀔 때만 프로필 `currentWeightKg` 갱신과 그 patch outbox까지 쓴다. 002·013은 이 port만 부르고 프로필 체중을 직접 patch하지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/WeightRecordRepositoryImpl.kt)
-- [ ] T019 011 data 구현의 Hilt 모듈을 만들고 `WeightRecordRepository` 실제 구현을 바인딩한다. fakeDebug에서는 T007 fake를 바인딩한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/di/RecordsDataModule.kt)
+- [x] T005 contracts/android-records.md의 011 제공 port 네 개(`RecordsReadRepository`, `WeightRecordRepository`, `DistanceMilestoneRepository`, `ResultSeenRepository`)를 signature만 정의한다. `WeightRecordRepository` 구현은 이 phase에서, 나머지 구현은 각 User Story phase에서 한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsReadRepository.kt, WeightRecordRepository.kt, DistanceMilestoneRepository.kt, ResultSeenRepository.kt)
+- [x] T006 [P] data-model.md §1·§2·§6·§7의 저장·조회 타입(`WeightRecord`, `WeightEntryPoint`, `DailyWeight`, `DistanceMilestone`, `MilestoneForRun`, `ComparisonTarget`, `ComparisonPhrase`, `RecordListItem`, `RecordDetail`, `WeeklySummary`, `GrowthPoint`·`GrowthSeries`·`GrowthView`, `CumulativeDistanceCard`, `AlbumDayCell`·`AlbumPage`, `WeightTrend`)을 정의한다. null은 미측정이며 0으로 바꾸지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/RecordsModels.kt)
+- [x] T007 [P] 011이 의존하는 다른 spec 동작(004 `observeWeeklyGuide`, 009 `observeCards`·`updatePerceivedExertion`·`ReportGraphDestination`, 010 `FeedbackRepository.observe`, 012 누적 XP·연속 기록·run별 적립, 003 사다리 선택 이어 가기)의 fake를 만든다. 담당 spec의 실제 interface가 아직 없으면 contracts/android-records.md의 이름으로 임시 interface를 두고 Polish에서 교체한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/records/FakeRecordsDependencies.kt)
+- [x] T008 `RecordsScenarios`를 만든다. 001 `SampleRunGenerator` bundle에 체중·이정표·카드·004 주간 안내·012 보상 fake 데이터와 다른 userId의 run을 더하고, 고정 시계 `2026-10-23T21:00+09:00`(Asia/Seoul)·고정 seed로 quickstart 시나리오를 seed한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/records/RecordsScenarios.kt)
+- [x] T009 완료 기록 view(`endedAt != null`, id당 1행, 측정 포함)와 `runs(userId, startedAt DESC)` index를 만든다. index는 001 Room migration에 없을 때만 011 migration으로 추가한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsViews.kt)
+- [x] T010 [P] `CadenceSummaryProjector` 단위 테스트를 쓴다. sample 간격 10초 초과·일시정지 구간 제외, sample 없음이면 행 없음, `trackingRevision`이 바뀌면 다시 계산 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/CadenceSummaryProjectorTest.kt)
+- [x] T011 `run_cadence_summaries` entity·DAO·Room migration과 `CadenceSummaryProjector`를 구현한다. `avgSpm = Σ(spm × 간격) / validMs`, 유효 간격 10초는 임시값(research §4, 006 확인 필요) (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RunCadenceSummaryEntity.kt, CadenceSummaryProjector.kt)
+- [x] T012 [P] 그래프 기본형 Compose 테스트를 쓴다. 계열 key가 다르면 선이 끊김, 선 없는 점 계열, null 값 점 생략, 막대 0 값 표시, 점별 marker 종류, 접근성 설명(contentDescription) (android/core/designsystem/src/androidTest/kotlin/com/learnrun/core/designsystem/chart/ChartsTest.kt)
+- [x] T013 Compose Canvas로 `LineChart`·`BarChart` 기본형을 만든다. 011이 소유하고 009가 재사용·확장한다(`SyncedMetricCharts`는 009 소유). 계열 key별 선 끊기, 선 없이 점만 찍는 계열("예상"), 점별 marker 종류(체중 출처), null 값 점 생략, 막대 0 값 표시, 축 서식·색 token, 접근성 설명을 넣고, 공유 커서처럼 009만 쓰는 기능은 확장 지점만 열어 둔다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/LineChart.kt, BarChart.kt)
+- [x] T014 [P] 체중 규칙 단위 테스트를 쓴다. `DailyWeightSelector`(같은 날 MANUAL 최신, 없으면 HC 최신, 측정 시각 기준), `CurrentWeightPolicy`(최신 localDate의 대표값, 과거 입력이 새 HC를 덮지 않음) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/WeightRulesTest.kt)
+- [x] T015 [P] 체중 저장 Room 테스트를 쓴다. `WEIGHT_INPUT_RANGE`(29.9·200.1·70.25 거부, 70.2 저장), `HC_DUP`(skippedDuplicate), HC 범위 밖 skippedOutOfRange, `WEIGHT_SAME_DAY`(원본 2개 보존, 프로필 70.5kg), entryPoint `ONBOARDING`·`GOAL_CHANGE`·`RECORDS`별 저장과 그 밖의 값 거부, 체중 기록과 프로필 `currentWeightKg`가 한 트랜잭션(중간 실패 시 둘 다 롤백), 프로필 값이 같으면 patch 없음 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/WeightRecordRepositoryTest.kt)
+- [x] T016 [P] `DailyWeightSelector`와 `CurrentWeightPolicy`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/DailyWeightSelector.kt, CurrentWeightPolicy.kt)
+- [x] T017 `weight_records` entity·DAO·Room migration을 만든다. `(userId, source, externalRecordId)` unique, append-only (android/core/data/src/main/kotlin/com/learnrun/core/data/records/WeightRecordEntity.kt)
+- [x] T018 `WeightRecordRepository`를 구현한다. 체중 쓰기의 유일한 원본이다. `addManual(input, entryPoint)`는 `ONBOARDING`·`GOAL_CHANGE`·`RECORDS`만 받고 30~200kg·0.1kg를 검증하며, `upsertFromHealthConnect`는 범위·중복을 건너뛰고 수를 센다. `core/data` 안의 Room 트랜잭션 하나에서 체중 기록 insert + outbox + `CurrentWeightPolicy` 결과가 바뀔 때만 프로필 `currentWeightKg` 갱신과 그 patch outbox까지 쓴다. 002·013은 이 port만 부르고 프로필 체중을 직접 patch하지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/WeightRecordRepositoryImpl.kt)
+- [x] T019 011 data 구현의 Hilt 모듈을 만들고 `WeightRecordRepository` 실제 구현을 바인딩한다. fakeDebug도 기존 data 구조대로 공통 Room 저장소를 쓰고 API만 fake로 교체한다. T007의 외부 의존성 fake는 기록 fixture·조회 테스트에서 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/di/RecordsDataModule.kt)
 
 **Checkpoint**: port·fixture·완료 기록 view·케이던스 요약·그래프 기본형·체중 기록 저장이 준비됐다. User Story를 병렬로 시작할 수 있고, 002·013은 `WeightRecordRepository` 실제 구현을 쓸 수 있다(서버 동기화는 Phase 8).
 
 ---
 
-## Phase 3: User Story 1 - 지난 달리기를 목록에서 찾아 자세히 본다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 지난 달리기를 목록에서 찾아 자세히 본다 (Priority: P1) 🎯 MVP (S15P31E104-220)
 
 **Goal**: 저장된 달리기를 최신순으로 보고, 하나를 열어 001 기록 값 그대로의 상세·그래프·체감 강도 후속 입력·늦은 피드백·보상 내역을 본다.
 
@@ -91,7 +93,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 요즘 얼마나 달리는지와 이번 주 진행을 한눈에 본다 (Priority: P1)
+## Phase 4: User Story 2 - 요즘 얼마나 달리는지와 이번 주 진행을 한눈에 본다 (Priority: P1) (S15P31E104-221)
 
 **Goal**: 최근 7일 평균(거리·이동 시간·합산 페이스·가중 케이던스)과 1km 구간 평균 페이스, 이번 주 요일별 거리와 004 인정 횟수 N/M을 현재 단계와 구분해 보여 준다.
 
@@ -115,7 +117,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 처음보다 얼마나 늘었는지 본다 (Priority: P2)
+## Phase 5: User Story 3 - 처음보다 얼마나 늘었는지 본다 (Priority: P2) (S15P31E104-222)
 
 **Goal**: 최초 유효 측정부터 재측정·기록 도전 결과를 같은 지표·목표 거리·측정 구성끼리만 이어서 보여 주고, 측정 지속 시간과 도전 이동 시간, 실측 완주와 예상값을 분리한다.
 
@@ -123,14 +125,14 @@
 
 ### Tests for User Story 3
 
-- [ ] T042 [P] [US3] `GrowthSeriesBuilder` 단위 테스트: `DISTANCE_LINE`, `RECORD_SPLIT`(예상 점은 저장된 `estimatedTargetTimeMs` 그대로, null이면 예상 점 없음), `RECORD_CALCULATING`("계산 중"과 "판정 중" 분리), `DURATION_SPLIT`, `CONFIG_SPLIT`, `SINGLE_POINT`, `MISSING_INFO`, `INVALID_REASSESS`, `KEEP_LADDER`, `LOWER_STAGE_KEEP`, `LATE_OLD_LADDER`, `AXIS_RESERVED`. VALUE가 아닌 점과 RECORD_ESTIMATE는 선에 연결되지 않는지 검사한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilderTest.kt)
+- [ ] T042 [P] [US3] `GrowthSeriesBuilder` 단위 테스트: `DISTANCE_LINE`, `RECORD_SPLIT`(예상 점은 저장된 `estimatedTargetTimeMs` 그대로, null이면 예상 점 없음), `RECORD_CALCULATING`("계산 중"과 "판정 중" 분리), `DURATION_SPLIT`, `CONFIG_SPLIT`, `SINGLE_POINT`, `MISSING_INFO`, `INVALID_REASSESS`, `KEEP_LADDER`, `LOWER_STAGE_KEEP`, `LATE_OLD_LADDER`, `AXIS_CHANGED`. VALUE가 아닌 점과 RECORD_ESTIMATE는 선에 연결되지 않는지 검사한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilderTest.kt)
 - [ ] T043 [P] [US3] Compose UI 테스트: 시간 축 두 영역 분리, "예상"·측정 거리 표시, "계산 중"·"판정 중", 이전 축 선택, 사다리 교체 이력(적용 주·시작 번호), "두 배"·"쉬지 않고 달린 시간" 문구 없음, 재측정 요구·알림 생성 0건 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/GrowthScreenTest.kt)
 
 ### Implementation for User Story 3
 
 - [ ] T044 [US3] `GrowthSeriesBuilder`를 구현한다. `SeriesKey(axis, metric, targetDistanceMeters?, configuration?)`로 묶고 같은 key 안에서만 선을 잇는다. 유효 측정만, 도전은 `kind = CHALLENGE`만 점으로 만들고 `valueState`·`judgementState`·`isFirstValid`·`isLatestValid`를 채운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt)
 - [ ] T045 [US3] 기록 줄이기 `RECORD_ESTIMATE` 점을 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`(003이 측정 때 계산해 저장)로 만든다. 011은 다시 계산하지 않고, 값이 null이면(목표 거리 이상 측정, 필드 추가 전 기록) 점을 만들지 않는다. 측정 거리는 `estimateSourceDistanceMeters`에 담는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt)
-- [ ] T046 [US3] 성장 query와 `observeGrowth`를 구현한다. 유효 `measurement_results`(`estimatedTargetTimeMs` 포함), 도전 run snapshot·judgement, 009 `TargetDistanceMeasurement`, `ladder_replacement_history`를 읽고, 기본 축은 현재 `StageState.axis`, stage가 없으면 최근 유효 측정의 축을 쓴다. 예약만 있는 축 변경은 반영하지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, RecordsReadRepositoryImpl.kt)
+- [ ] T046 [US3] 성장 query와 `observeGrowth`를 구현한다. 유효 `measurement_results`(`estimatedTargetTimeMs` 포함), 도전 run snapshot·judgement, 009 `TargetDistanceMeasurement`, `ladder_replacement_history`를 읽고, 기본 축은 현재 `StageState.axis`, stage가 없으면 최근 유효 측정의 축을 쓴다. 프로필에 새 축·목표가 저장됐어도 사다리 갱신 전에는 기존 사다리 축을 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, RecordsReadRepositoryImpl.kt)
 - [ ] T047 [US3] 성장세 화면·ViewModel을 만든다. 축·목표 거리 선택과 이전 축 보기, 계열별 `LineChart`, 시간 축은 측정 구성별 "측정 지속 시간"과 별도 영역 "도전 이동 시간", 점 상세(당시 현재·선택·도전 단계, 목표, 판정·승급 반영), 기록 부족·정보 부족·실측 완주 없음 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/GrowthScreen.kt, GrowthViewModel.kt)
 - [ ] T048 [US3] 사다리 교체 이력 목록을 성장세 화면 아래에 붙인다(적용 주·시작 단계 번호, 교체 전 기록 보존) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/LadderHistoryList.kt)
 
@@ -138,7 +140,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 누적 거리를 재미있는 비교로 본다 (Priority: P2)
+## Phase 6: User Story 4 - 누적 거리를 재미있는 비교로 본다 (Priority: P2) (S15P31E104-223)
 
 **Goal**: 모든 저장 기록의 누적 거리를 비교 대상 문구로 보여 주고, 처음 넘은 대상을 이정표로 남겨 009가 한 번만 축하하게 한다. `DistanceMilestone`은 011이 소유하고 009는 `celebratedAt`만 쓴다.
 
@@ -168,7 +170,7 @@
 
 ---
 
-## Phase 7: User Story 5 - 달린 날을 앨범으로 본다 (Priority: P2)
+## Phase 7: User Story 5 - 달린 날을 앨범으로 본다 (Priority: P2) (S15P31E104-224)
 
 **Goal**: 달린 날을 월별 4×4 격자로 보여 주고, 각 달 안에서 16일 단위로 페이지를 넘기며 사진 카드·자동 카드·오늘·하루 여러 번을 구분한다.
 
@@ -190,7 +192,7 @@
 
 ---
 
-## Phase 8: User Story 6 - 주간 칼로리와 체중 흐름을 본다 (Priority: P3)
+## Phase 8: User Story 6 - 주간 칼로리와 체중 흐름을 본다 (Priority: P3) (S15P31E104-225)
 
 **Goal**: 이번 주 저장 칼로리 합과 일별 대표 체중 추이를 출처와 함께 보여 주고, 감량이 빠르면 그 주에 한 번 안내한다. 체중 기록 저장(`WeightRecordRepository`)은 Foundational에 있고, 이 phase는 화면·감량 안내·체중 서버 동기화를 붙인다.
 
@@ -219,7 +221,7 @@
 
 ---
 
-## Phase 9: User Story 7 - 내 기록이 가명 처리돼 학습에 쓰인다 (Priority: P3)
+## Phase 9: User Story 7 - 내 기록이 가명 처리돼 학습에 쓰인다 (Priority: P3) (S15P31E104-226)
 
 **Goal**: 서버에서 개인화 학습 동의 기간에 시작한 달리기만 가명 학습용 기록으로 만들고, 대응표는 분리하며, 철회 24시간·보관 2년·계정 삭제 규칙대로 지운다. 앱에는 API를 열지 않는다.
 
@@ -249,7 +251,7 @@
 
 ---
 
-## Phase 10: Polish & Cross-Cutting Concerns
+## Phase 10: Polish & Cross-Cutting Concerns (S15P31E104-227)
 
 **Purpose**: fake를 실제 port로 바꾸고 다른 spec과의 통합, 회귀 묶음, 문구 점검, 검증 기록을 마친다.
 

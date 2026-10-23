@@ -45,7 +45,7 @@
   - 도전 점은 `kind = CHALLENGE` 기록만 쓴다. 기록 유지·인터벌·낮은 단계 유지는 넣지 않는다.
   - 기록 줄이기 실측은 `TargetDistanceMeasurement.movingMs`만 쓴다. report가 아직 없으면 `CALCULATING`("계산 중"), report는 있는데 실측 행이 없으면 `INCOMPLETE`(미완주)로 두고 선에 잇지 않는다.
   - `judgement.status = PENDING`이면 판정 표시를 "판정 중"으로 둔다. "계산 중"과 별개 필드다.
-  - 축 선택 기본값은 현재 `StageState.axis`, stage가 없으면 최근 유효 측정의 축이다. 예약만 있는 축 변경은 반영하지 않는다.
+  - 축 선택 기본값은 현재 `StageState.axis`, stage가 없으면 최근 유효 측정의 축이다. 002가 프로필에 새 축·목표를 즉시 저장해도 사다리 갱신 전에는 기존 사다리 축을 쓴다. 004가 다음 조회·출발 준비에서 사다리를 갱신하면 새 축을 기본으로 쓴다.
 - **Rationale**: DEC-011-02·DEC-011-04와 SC-010·SC-012를 계열 key 하나로 강제할 수 있다. 화면은 key별 선만 그리므로 다른 의미의 값을 잇는 코드가 생기지 않는다.
 - **Alternatives considered**: 축별 선 하나에 점 종류만 표시하는 방식은 실수로 선이 이어질 여지가 크다. 연속 지속 시간을 일시정지 구간으로 추정하는 방식은 spec이 금지한다.
 
