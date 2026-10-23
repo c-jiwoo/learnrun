@@ -46,6 +46,8 @@ Epic: S15P31E104-241
 
 - [x] T078 (T007 변경) DB 11에 맞춰 001·004·006 Room migration 테스트의 최신 버전 기대값을 11로 올리고, 10→11 경로와 012 표가 비어 있는지 확인을 더한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/stage/StageMigrationsTest.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/tracking/RunSessionsSchemaTest.kt)
 
+- [x] T079 (T008 변경) V26이 붙어도 004 서버 migration 테스트가 V25 적용을 확인하도록 기대값을 첫 migration만 보게 고친다 (server/src/test/java/com/learnrun/stage/StageMigrationEmbeddedPostgresTest.java)
+
 **Checkpoint**: 모델·저장 구조·fake port 준비 완료
 
 ---
