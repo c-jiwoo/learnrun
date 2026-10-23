@@ -22,6 +22,7 @@ import com.learnrun.core.domain.engagement.RescheduleReason
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.SyncReason
+import com.learnrun.core.domain.port.SyncStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -32,6 +33,7 @@ import java.io.IOException
 import java.time.LocalTime
 import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
@@ -54,8 +56,9 @@ class DefaultNotificationSettingsRepository(
         api: EngagementApi,
         scheduler: AlarmReminderScheduler,
         environment: ReminderEnvironment,
-        sync: SyncCoordinator,
-    ) : this(databases, api, scheduler, environment, sync, scheduler::canScheduleExact)
+        // SyncCoordinator가 012 동기화 단계를 거쳐 이 저장소를 다시 받으므로 늦게 꺼낸다.
+        sync: Provider<SyncCoordinator>,
+    ) : this(databases, api, scheduler, environment, DeferredSync(sync), scheduler::canScheduleExact)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observe(): Flow<NotificationSettingsView> =
@@ -232,6 +235,14 @@ class DefaultNotificationSettingsRepository(
         const val UNPROCESSABLE = 422
         val OFF = NotificationSettingsView(false, null, emptySet(), false, null, null, false, null)
     }
+}
+
+private class DeferredSync(
+    private val sync: Provider<SyncCoordinator>,
+) : SyncCoordinator {
+    override fun requestSync(reason: SyncReason) = sync.get().requestSync(reason)
+
+    override fun observeStatus(): Flow<SyncStatus> = sync.get().observeStatus()
 }
 
 /**
