@@ -43,6 +43,7 @@ object PreRunTestTags {
     const val TODAY_RUN = "prerun_section_today_run"
     const val CHECK_IN = "prerun_section_check_in"
     const val RUN_MODE = "prerun_section_run_mode"
+    const val AUTO_PAUSE = com.learnrun.feature.prerun.section.AUTO_PAUSE_TAG
     const val PRIMARY_ACTION = "prerun_primary_action"
 }
 
@@ -70,7 +71,9 @@ fun PreRunScreen(
     onRunMode: (RunMode) -> Unit = {},
     onPhonePosition: (PhonePosition) -> Unit = {},
     onWatchSettings: () -> Unit = {},
+    onAutoPause: (Boolean) -> Unit = {},
     watchSent: Boolean = false,
+    autoPauseEnabled: Boolean = true,
 ) {
     val spacing = LearnRunTheme.spacing
     val runMode = remember { BringIntoViewRequester() }
@@ -167,6 +170,8 @@ fun PreRunScreen(
                         onPhonePosition,
                         onWatchSettings,
                         Modifier.testTag(PreRunTestTags.RUN_MODE),
+                        onAutoPause,
+                        autoPauseEnabled,
                     )
                 }
             }

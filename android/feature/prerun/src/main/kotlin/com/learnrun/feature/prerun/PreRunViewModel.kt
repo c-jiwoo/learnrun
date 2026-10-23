@@ -5,10 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
+import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.prerun.PreRunGpsReading
@@ -36,6 +40,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -66,6 +71,7 @@ class PreRunViewModel(
     private val gpsMonitor: PreRunGpsMonitor? = null,
     private val onGpsQuality: (LocationFix) -> Unit = {},
     private val sendToWatch: SendToWatch? = null,
+    private val profileRepository: ProfileRepository? = null,
 ) : ViewModel() {
     private val gpsReading = MutableStateFlow(PreRunGpsReading(GpsStatus.SEARCHING))
     private val gpsError = MutableStateFlow<DomainError?>(null)
@@ -83,11 +89,16 @@ class PreRunViewModel(
     private val mutableCheckInAdvance = MutableStateFlow(0L)
     val checkInAdvance = mutableCheckInAdvance.asStateFlow()
     private val starting = MutableStateFlow(false)
+    private val autoPauseSaving = MutableStateFlow(false)
     private val expanded = MutableStateFlow(false)
     private val mutableWatchSent = MutableStateFlow(false)
     val watchSent = mutableWatchSent.asStateFlow()
     private val refresh = MutableStateFlow(0L)
     private val profile = profiles.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val autoPauseEnabled =
+        combine(starting, autoPauseSaving, mutableWatchSent, profile) { busy, saving, sent, owner ->
+            !busy && !saving && !sent && owner != null && profileRepository != null
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
         session?.let {
@@ -128,7 +139,7 @@ class PreRunViewModel(
             initializing,
             combine(commandError, gpsError) { command, location -> command ?: location },
             profile,
-            combine(starting, session?.draft ?: flowOf(null), ::Pair),
+            combine(combine(starting, autoPauseSaving) { busy, saving -> busy || saving }, session?.draft ?: flowOf(null), ::Pair),
         ) { value, loading, error, profile, (busy, draft) ->
             if (loading || value == null) {
                 null
@@ -200,6 +211,25 @@ class PreRunViewModel(
         command { runMode(mode) }
     }
 
+    // 설정 화면과 같은 프로필 값이라 바로 저장한다. 바뀐 값은 프로필 관찰로 요약과 시작 요청 autoPause에 들어간다(FR-029·FR-031).
+    fun onAutoPause(enabled: Boolean) {
+        if (starting.value || mutableWatchSent.value) return
+        val repository = profileRepository ?: return
+        if (state.value == null || !autoPauseSaving.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                val result = repository.patch(ProfilePatch(autoPause = Patch.Set(enabled)))
+                record(result.map { })
+                if (result is DomainResult.Success) {
+                    // 시작 요청도 같은 값을 읽을 때까지 출발을 잠근다.
+                    preparedState.first { it?.runModeSummary?.autoPause == result.value.autoPause }
+                }
+            } finally {
+                autoPauseSaving.value = false
+            }
+        }
+    }
+
     fun onPhonePosition(position: PhonePosition) {
         if (state.value?.runModeSummary?.mode != RunMode.PHONE) return
         expanded.value = true
@@ -260,7 +290,7 @@ class PreRunViewModel(
             sendWatch()
             return
         }
-        if (starting.value || (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled != true) return
+        if (starting.value || autoPauseSaving.value || (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled != true) return
         val drafts = session ?: return
         val consumer = startRun ?: return
         starting.value = true
@@ -309,7 +339,11 @@ class PreRunViewModel(
     }
 
     private fun sendWatch() {
-        if (starting.value || (state.value?.primaryAction as? PreRunPrimaryAction.SendToWatch)?.enabled != true) return
+        if (starting.value || autoPauseSaving.value ||
+            (state.value?.primaryAction as? PreRunPrimaryAction.SendToWatch)?.enabled != true
+        ) {
+            return
+        }
         val drafts = session ?: return
         val sender = sendToWatch ?: return
         starting.value = true
