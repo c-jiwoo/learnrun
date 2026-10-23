@@ -71,16 +71,16 @@ Epic: S15P31E104-217
 
 ### Tests for User Story 1
 
-- [ ] T020 [P] [US1] 목록 Room 테스트: `LIST_ORDER`(startedAt DESC, id DESC), `NOT_UPLOADED`(syncState ≠ SYNCED 표시·1회 포함), `NEW_RESULT`(열람 행 없음 → 새 결과, 복원 run 제외), 같은 runId 재수신 1행, 측정 유효·무효 이유·사다리 선택 표시 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordsListDaoTest.kt)
+- [x] T020 [P] [US1] 목록 Room 테스트: `LIST_ORDER`(startedAt DESC, id DESC), `NOT_UPLOADED`(syncState ≠ SYNCED 표시·1회 포함), `NEW_RESULT`(열람 행 없음 → 새 결과, 복원 run 제외), 같은 runId 재수신 1행, 측정 유효·무효 이유·사다리 선택 표시 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordsListDaoTest.kt)
 - [ ] T021 [P] [US1] 상세 조합 테스트: `DETAIL_EQUALS`(SC-002), `NO_CADENCE`, `PAST_LOWER_STAGE`, `DURATION_CONTINUOUS`(SC-013, 과거 null은 정보 없음), `LATE_FEEDBACK`(HIDDEN 문장 없음, request 호출 0회), targetDistance `CALCULATING`/`MEASURED`/`INCOMPLETE`, 칼로리 `weightSource` (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordDetailAssemblerTest.kt)
-- [ ] T022 [P] [US1] Compose UI 테스트: 목록·상세 표시, `EMPTY_BEFORE_ASSESSMENT`(002·005·003 미완료 절차 분기), `LATE_RPE`(판정·promotionApplied·사다리 불변), `REWARD_HEADER`(4/3회와 012 값), 상세 진입 시 "새 결과" 해제 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/RecordsListDetailTest.kt)
-- [ ] T023 [P] [US1] `LIST_500` 성능 테스트: run 500개에서 첫 page(30개) 표시까지 1초 이내 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/RecordsListPerformanceTest.kt)
+- [ ] T022 [P] [US1] Compose UI 테스트: 목록·상세 표시, `EMPTY_BEFORE_ASSESSMENT`(002·005·003 미완료 절차 분기), `LATE_RPE`(판정·promotionApplied·사다리 불변), `REWARD_HEADER`(4/3회와 012 값), 상세 진입 시 "새 결과" 해제 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/RecordsListDetailTest.kt)
+- [ ] T023 [P] [US1] `LIST_500` 성능 테스트: run 500개에서 첫 page(30개) 표시까지 1초 이내 (android/benchmark/src/main/kotlin/com/learnrun/benchmark/RecordsBenchmark.kt)
 - [ ] T024 [P] [US1] `RunCompleted` 구독 테스트: `origin = SYNC_RESTORE`면 `markSeen(runId, RESTORE)`, `LOCAL_FINISH`·`WATCH_TRANSFER`면 열람 행을 만들지 않아 "새 결과"로 남음, 같은 이벤트 두 번이면 1행 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RunCompletedSubscriberTest.kt)
 
 ### Implementation for User Story 1
 
 - [ ] T025 [US1] `run_result_views` entity·DAO·Room migration과 `ResultSeenRepository` 구현(insert-or-ignore `markSeen`, `observeNewResultIds`)을 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RunResultViewEntity.kt, ResultSeenRepositoryImpl.kt)
-- [ ] T026 [US1] `RunCompletedSubscriber`를 만든다. 앱 프로세스 범위(@Singleton, 앱 시작 때 구독)에서 001 계약 1.1.0 `RunRepository`의 `RunCompleted(runId, origin)` Flow를 받아 `SYNC_RESTORE`면 `markSeen(runId, RESTORE)`를 부른다. 이정표 처리는 스토리 4에서 같은 구독자에 붙인다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RunCompletedSubscriber.kt)
+- [ ] T026 [US1] `RunCompletedSubscriber`를 만든다. 앱 프로세스 범위(@Singleton, 앱 시작 때 구독)에서 001 계약 1.1.0 `RunRepository`의 `RunCompleted(runId, origin)` Flow를 받아 `SYNC_RESTORE`면 `markSeen(runId, RESTORE)`를 부른다. 완료·복원 저장 트랜잭션에 출처를 함께 남기고, 재시작 뒤 복원 열람 표시 누락을 복구한다. 출처가 없는 과거 기록은 복원으로 추정하지 않는다. 이정표 처리는 스토리 4에서 같은 구독자에 붙인다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RunCompletedSubscriber.kt)
 - [ ] T027 [US1] 목록 `PagingSource` query를 만든다. page 30, `startedAt DESC, id DESC`, `isNewResult`·`notUploaded`·측정 정보(`MeasurementResult`·사다리 선택)·`judgementBadge` 조합 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt)
 - [ ] T028 [US1] `RecordDetailAssembler`를 구현한다. 001 snapshot·report·judgement를 그대로 담고 `RunCadenceSummary`, 칼로리 `weightSource`, 시간 축 `maxContinuousMovingMs`·`durationGoalAchieved`, targetDistance 상태, 010 피드백 상태, 012 run별 적립을 조합한다. 현재 stage로 바꾸지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordDetailAssembler.kt)
 - [ ] T029 [US1] `RecordsReadRepository`의 `pagedList`·`observeDetail`을 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
@@ -90,6 +90,8 @@ Epic: S15P31E104-217
 - [ ] T033 [US1] 체감 강도 후속 입력을 만든다. 009 `updatePerceivedExertion`만 호출하고 판정·승급·사다리 선택은 다시 계산하지 않는다. 무효 측정은 입력을 요구하지 않고, 유효 측정의 미완료 사다리 선택은 003으로 이어 준다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/PerceivedExertionInput.kt)
 
 **Checkpoint**: fakeDebug에서 목록·상세가 독립적으로 동작한다. 이 상태가 MVP다.
+
+**연결 대기**: T031은 012의 실제 보상 조회 구현, T032는 009의 그래프 화면·목적지(T067) 연결을 남겨 둔다. 헤더·상세 화면과 연결 지점은 구현하되, 임시 값이나 준비 안내만으로 해당 태스크를 완료 처리하지 않는다.
 
 ---
 
@@ -285,7 +287,7 @@ Epic: S15P31E104-217
 - 010: `FeedbackRepository.observe`(T028). `request`는 부르지 않는다.
 - 012: 누적 XP·연속 기록·run별 적립(T028, T031).
 - 학습용 기록 출처(FR-029, 서버에서 읽기만, T086·T090): 005 체크인(`RunStart.checkIn`의 pain·painAreas·fatigue, 001 계약 1.1.0 `painAreas`), 006 GAP(`Tracking.gapSplits`, 최종값은 009 `FinalizeRunResultUseCase`가 쓰고 `gapSource` 표시)·날씨(`Tracking.weather`, 005가 시작 때 넣고 006이 저장)·음성 기록(`voiceLogs`), 008 피로(`fatigueSignals`, 001 계약 1.1.0 `Tracking.fatigueEvaluation`), 009 추천 응답(report 영역).
-- 001 계약 1.1.0 연결 지점(011에서 001 코드를 직접 고치지 않는다):
+- 001 계약 1.1.0 연결 지점(승인된 T026의 완료·복원 출처 영속화 외에는 001 코드를 직접 고치지 않는다):
   - T026·T058: `RunRepository`가 완료 저장 뒤 내는 `RunCompleted(runId, origin)` Flow. `LOCAL_FINISH`·`WATCH_TRANSFER`만 이정표를 만들고, 전체 복원의 `SYNC_RESTORE`는 이정표 없이 `RESTORE` 열람 표시만 한다.
   - T091: 서버 run 영역 반영 이벤트 `RunAreaApplied`(Spring `ApplicationEvent`, 커밋 뒤 처리). T094: `ConsentWithdrawn`·`AccountDeletionRequested`.
   - `RunCompleted`의 `SYNC_RESTORE`는 전체 복원과 다른 기기 변경분(cursor) 수신을 모두 뜻한다. 001은 같은 run에 한 번만 내지만 011 구독자는 runId로 중복을 거른다.
