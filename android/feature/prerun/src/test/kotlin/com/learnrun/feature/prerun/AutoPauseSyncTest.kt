@@ -209,6 +209,22 @@ class AutoPauseSyncTest {
     }
 
     @Test
+    fun `설정 저장이 끝나도 프로필 관찰이 갱신되기 전에는 토글을 잠근다`() {
+        profiles.deferObservation = true
+        show()
+        composeRule
+            .onNodeWithTag(AutoPauseSettingTags.TOGGLE)
+            .performClick()
+            .assertIsOn()
+            .assertIsNotEnabled()
+        composeRule.runOnIdle {
+            assertEquals(listOf(false), profiles.requests)
+            profiles.publishSaved()
+        }
+        composeRule.onNodeWithTag(AutoPauseSettingTags.TOGGLE).assertIsOff().assertIsEnabled()
+    }
+
+    @Test
     fun `시작 화면 저장 중 토글과 출발을 막고 저장된 값으로 출발한다`() {
         show()
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
@@ -251,6 +267,14 @@ class AutoPauseSyncTest {
         var failure: DomainError? = null
         var pending: CompletableDeferred<Unit>? = null
         val requests = mutableListOf<Boolean>()
+        var deferObservation = false
+        private var saved: UserProfile? = null
+
+        fun publishSaved() {
+            state.value = checkNotNull(saved)
+            saved = null
+        }
+
         var current: UserProfile
             get() = state.value
             set(value) {
@@ -264,7 +288,12 @@ class AutoPauseSyncTest {
                 requests += it.value
                 pending?.await()
                 failure?.let { error -> return DomainResult.Failure(error) }
-                state.value = state.value.copy(autoPause = it.value)
+                val updated = state.value.copy(autoPause = it.value)
+                if (deferObservation) {
+                    saved = updated
+                    return DomainResult.Success(updated)
+                }
+                state.value = updated
             }
             return DomainResult.Success(state.value)
         }
