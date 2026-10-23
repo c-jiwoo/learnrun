@@ -65,7 +65,7 @@ Epic: S15P31E104-234
 - [x] T019 [P] 가상 시간 진행기 테스트: 배속 1/10/60과 도중 전환에서 deadline 생략 0건, 일시정지 중 진행 0, 같은 시각 처리 순서(이벤트·명령 → 입력 채널 → tick/wake → 파생 처리) 고정 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/time/VirtualTimelineTest.kt)
 - [x] T020 가상 시간 진행기 `VirtualTimeline`과 이를 따르는 `MonotonicClock`·`Clock`·`RunWaiter` 구현. 시나리오의 startedAt·zoneId·monotonicOrigin·bootCount를 고정한다 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/time/VirtualTimeline.kt)
 - [x] T021 [P] simulator-1 GPS 오차 난수 구현과 테스트: `seed|channel|sampleIndex|component` SHA-256 counter, 누락 여부와 무관하게 같은 index는 같은 값, 반경이 지정 오차 이하 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/random/DeterministicNoise.kt, android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/random/DeterministicNoiseTest.kt)
-- [ ] T022 [P] 코스 보간 테스트: 거리→위치·고도 보간, 반열림 구간, 반복 코스 끝/시작 연결, 반복 끝에서 STOP (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/course/CourseTrackTest.kt)
+- [x] T022 [P] 코스 보간 테스트: 거리→위치·고도 보간, 반열림 구간, 반복 코스 끝/시작 연결, 반복 끝에서 STOP (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/course/CourseTrackTest.kt)
 - [ ] T023 코스 보간 `CourseTrack` 구현 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/course/CourseTrack.kt)
 - [ ] T024 [P] 러너 모델 테스트: 체력 preset, 피로 곡선 선형 보간 뒤 유지, 항목별 override 우선과 해제 시 현재 곡선 복귀, RUN/WALK/STOP별 이동·걸음·심박, 소수 걸음 누적 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/runner/RunnerModelTest.kt)
 - [ ] T025 러너 모델 `RunnerModel` 구현 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/runner/RunnerModel.kt)
