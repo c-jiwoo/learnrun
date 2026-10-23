@@ -71,6 +71,8 @@
 - **Rationale**: FR-018~FR-025. 우선순위는 FR-022 순서 앞에 FR-023 안전 문구를 둔다. 006·007과 겹칠 때 재생 순서(전환 → 008 → 페이스)는 006 큐가 정한다. 처음 1km 판단을 006에 두면 008이 거리 상태를 따로 들고 있지 않아도 된다.
 - **Alternatives considered**: 008이 TTS를 직접 호출하면 006의 음악 낮추기·메트로놈 낮추기와 겹친다. 008 전용 출력 port(`CoachOutputPort`)는 006 `VoiceGuidance`와 같은 일을 두 번 정의한다.
 
+2026-10-22 US2 리뷰 보완: `EXPIRED`는 다음 tick 재평가를 유지한다. 통화·오디오 포커스 거절·TTS 사용 불가·STALE은 신호·문구별 최소 90초 재시도 간격을 둔다. 요청 결과가 만료 시간 + 1초에도 오지 않으면 in-flight 상태를 풀고, 늦은 결과는 무시한다. 초기화·복원은 취소 가능한 별도 job과 세대 번호로 보호한다. 신호 feed는 버퍼가 차면 발행을 기다리며, 종료 시 snapshot을 정리한다. 상세 계약은 `contracts/live-coaching.md`를 따른다.
+
 ## 10. 판정 기준 세트와 버전
 
 - **Decision**: `shared/rules/fatigue-rules.json`(`version: "fatigue-1.0.0"`)을 원본으로 빌드 때 `FatigueRuleSet` Kotlin 객체를 만든다. 신호·발화·판정 요약에 버전을 쓴다. 원격 설정은 쓰지 않는다. 값이 바뀌면 minor 버전을 올리고 지난 기록은 다시 판정하지 않는다.
