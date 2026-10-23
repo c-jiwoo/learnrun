@@ -33,6 +33,7 @@ import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.feature.prerun.section.CheckInSection
 import com.learnrun.feature.prerun.section.RunModeSummary
 import com.learnrun.feature.prerun.section.TodayRunCard
+import com.learnrun.feature.prerun.section.WeatherSection
 
 object PreRunTestTags {
     const val SCREEN = "prerun_screen"
@@ -141,7 +142,7 @@ fun PreRunScreen(
             state.assessmentPlan?.takeIf { !stage }?.let {
                 Column(Modifier.testTag(PreRunTestTags.ASSESSMENT_GUIDE)) { slots.assessmentGuide(it) }
             }
-            PreRunSection(R.string.prerun_section_map, PreRunTestTags.MAP)
+            PreRunSection(R.string.prerun_section_map, PreRunTestTags.MAP) { WeatherSection(state.weather) }
             if (stage) {
                 TodayRunCard(state, Modifier.testTag(PreRunTestTags.TODAY_RUN)) {
                     val plan = state.todayPlan

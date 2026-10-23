@@ -39,7 +39,8 @@ class WindNoticeOnceTest {
     private val ids = SeededIdGenerator(5050)
     private val owner = ids.newId()
     private val clock = FixedClock(Instant.parse("2026-10-23T05:10:00Z"), ZoneId.of("Asia/Seoul"))
-    private val reader = FakeTodayRunPlanReader(PreRunPlans.ready(SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 1, clock, owner)))
+    private val reader =
+        FakeTodayRunPlanReader(PreRunPlans.ready(SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 1, clock, owner)))
     private val drafts = Drafts()
     private val weather = MutableStateFlow<WindForecast>(WindForecast.Loading)
 
@@ -64,7 +65,8 @@ class WindNoticeOnceTest {
                 PreRunDraftSession(owner, PreRunRoute.stage(), drafts, clock, ids),
                 weather = weather,
             )
-        backgroundScope.launch { viewModel.state.collect {} }
+        // 화면이 상태를 구독하는 동안에만 날씨를 받으므로 바로 구독을 시작한다.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
         return viewModel
     }
 

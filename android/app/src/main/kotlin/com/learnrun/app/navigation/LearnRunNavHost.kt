@@ -69,7 +69,9 @@ import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
+import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
@@ -227,6 +229,7 @@ fun LearnRunNavHost(
     stageAccountId: Id? = null,
     profiles: ProfileRepository? = null,
     preRunDrafts: PreRunDraftRepository? = null,
+    preRunWeather: WeatherRepository? = null,
     preRunClock: Clock = SystemClock,
     preRunIds: IdGenerator = RandomIdGenerator,
     preRunController: RunSessionController? = null,
@@ -450,6 +453,7 @@ fun LearnRunNavHost(
                             stages = stages,
                             accountId = stageAccountId,
                             drafts = preRunDrafts,
+                            weather = preRunWeather,
                             clock = preRunClock,
                             ids = preRunIds,
                             controller = preRunController,
@@ -479,6 +483,7 @@ fun LearnRunNavHost(
                     stages = stages,
                     accountId = stageAccountId,
                     drafts = preRunDrafts,
+                    weather = preRunWeather,
                     clock = preRunClock,
                     ids = preRunIds,
                     controller = preRunController,
@@ -506,6 +511,7 @@ fun LearnRunNavHost(
                     stages = stages,
                     accountId = stageAccountId,
                     drafts = preRunDrafts,
+                    weather = preRunWeather,
                     clock = preRunClock,
                     ids = preRunIds,
                     controller = preRunController,
@@ -760,6 +766,7 @@ private fun PreRunStart(
     stages: StageRepository?,
     accountId: Id?,
     drafts: PreRunDraftRepository?,
+    weather: WeatherRepository?,
     clock: Clock,
     ids: IdGenerator,
     controller: RunSessionController?,
@@ -798,6 +805,8 @@ private fun PreRunStart(
                     },
                 profiles = profileFlow,
                 gps = gps,
+                // 저장소가 없으면(테스트·미로그인) 날씨 없이 시작할 수 있게 실패로 둔다.
+                weather = weather?.forecasts() ?: flowOf(WindForecast.Unavailable),
                 onOpenRun = { event ->
                     if (event.cleanupError != null) {
                         Log.w("PreRun", "달리기는 시작됐지만 준비 초안 정리에 실패했습니다: ${event.cleanupError}")

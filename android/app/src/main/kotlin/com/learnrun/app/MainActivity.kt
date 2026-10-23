@@ -26,6 +26,7 @@ import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
@@ -65,6 +66,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var preRunDrafts: PreRunDraftRepository
+
+    @Inject
+    lateinit var preRunWeather: WeatherRepository
 
     @Inject
     lateinit var clock: Clock
@@ -123,6 +127,7 @@ class MainActivity : ComponentActivity() {
                                 stages = stages,
                                 profiles = foundation.profiles,
                                 preRunDrafts = preRunDrafts,
+                                preRunWeather = preRunWeather,
                                 preRunController = runController,
                                 preRunClock = clock,
                                 preRunIds = ids,

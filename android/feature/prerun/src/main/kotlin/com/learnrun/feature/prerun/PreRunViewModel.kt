@@ -13,6 +13,7 @@ import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.core.domain.prerun.model.PreRunState
+import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -48,6 +50,7 @@ class PreRunViewModel(
     private val startRun: StartRun? = null,
     profiles: Flow<UserProfile?> = flowOf(null),
     gps: Flow<GpsStatus> = flowOf(GpsStatus.SEARCHING),
+    weather: Flow<WindForecast> = flowOf(WindForecast.Loading),
     private val requests: PreRunStartRequestFactory = PreRunStartRequestFactory(),
     private val onOpenRun: (OpenPreRunSession) -> Unit = {},
     private val sendToWatch: SendToWatch? = null,
@@ -57,6 +60,8 @@ class PreRunViewModel(
     private val commandError = MutableStateFlow<DomainError?>(null)
     private val mutablePainNotice = MutableStateFlow(false)
     val painNotice = mutablePainNotice.asStateFlow()
+    private val mutableWindNotice = MutableStateFlow(false)
+    val windNotice = mutableWindNotice.asStateFlow()
     private val mutableCheckInAdvance = MutableStateFlow(0L)
     val checkInAdvance = mutableCheckInAdvance.asStateFlow()
     private val starting = MutableStateFlow(false)
@@ -87,6 +92,8 @@ class PreRunViewModel(
                 }
             }.combine(gps) { value, gpsStatus ->
                 value.copy(gps = if (value.runModeSummary?.mode == RunMode.WATCH) GpsStatus.NOT_USED else gpsStatus)
+            }.combine(forecasts(weather)) { value, forecast ->
+                value.copy(weather = forecast)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     // 시작 가능 여부는 초안의 체크인 완료 시각처럼 화면 상태에 드러나지 않는 값도 본다. 초안을 입력으로 받아 바뀔 때마다 다시 계산한다.
@@ -119,6 +126,29 @@ class PreRunViewModel(
         }.combine(mutableWatchSent) { value, sent ->
             if (sent) value?.copy(primaryAction = PreRunPrimaryAction.SendToWatch(false)) else value
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    // 날씨는 화면이 상태를 구독하는 동안만 받는다. 강풍이면 초안에 아직 기록이 없을 때만 안내를 띄운다.
+    private fun forecasts(weather: Flow<WindForecast>): Flow<WindForecast> =
+        combine(weather, session?.draft ?: flowOf(null)) { forecast, draft ->
+            if (forecast is WindForecast.Loaded && forecast.strongWind && draft != null && draft.windNoticeShownAt == null) {
+                showWindNotice()
+            }
+            forecast
+        }.distinctUntilChanged()
+
+    private fun showWindNotice() {
+        val drafts = session ?: return
+        viewModelScope.launch {
+            when (val result = drafts.markWindNotice()) {
+                is DomainResult.Failure -> commandError.value = result.error
+                is DomainResult.Success -> if (result.value) mutableWindNotice.value = true
+            }
+        }
+    }
+
+    fun dismissWindNotice() {
+        mutableWindNotice.value = false
+    }
 
     fun toggleRunMode() {
         expanded.value = !expanded.value
@@ -280,6 +310,7 @@ class PreRunViewModel(
         session?.let {
             viewModelScope.launch {
                 mutablePainNotice.value = false
+                mutableWindNotice.value = false
                 record(it.leave())
             }
         }
