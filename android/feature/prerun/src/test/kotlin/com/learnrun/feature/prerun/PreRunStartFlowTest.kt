@@ -4,12 +4,16 @@ import app.cash.turbine.test
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.tracking.RunSessionController
+import com.learnrun.core.domain.tracking.RunStartRequest
+import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -19,6 +23,8 @@ import com.learnrun.core.fixtures.prerun.PreRunPlans
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.StartRun
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -78,15 +84,18 @@ class PreRunStartFlowTest {
         position: PhonePosition? = profile.defaultPhonePosition,
         locations: com.learnrun.core.domain.tracking.LocationUpdates? = null,
         mode: RunMode = RunMode.PHONE,
+        watchStatus: WatchStatus = WatchStatus.NOT_PAIRED,
+        startController: RunSessionController = controller,
     ) = PreRunViewModel(
         PreRunRoute.stage(),
         ObservePreRunState(
             reader,
             profiles = flowOf(profile.copy(defaultPhonePosition = position, defaultRunMode = mode)),
             locations = locations,
+            watchStatuses = flowOf(watchStatus),
         ),
         PreRunDraftSession(owner, PreRunRoute.stage(), repository, clock, ids),
-        StartRun(controller, repository),
+        StartRun(startController, repository),
         flowOf(profile.copy(defaultPhonePosition = position, defaultRunMode = mode)),
         gps,
         onOpenRun = { navigation.trySend(it).getOrThrow() },
@@ -100,6 +109,97 @@ class PreRunStartFlowTest {
     }
 
     private fun PreRunViewModel.enabled() = (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled == true
+
+    private fun delayedController(
+        gate: CompletableDeferred<Unit>,
+        failure: DomainError? = null,
+        cancelStart: Boolean = false,
+    ): RunSessionController =
+        object : RunSessionController by controller {
+            override suspend fun start(request: RunStartRequest): DomainResult<RunId> {
+                gate.await()
+                if (cancelStart) throw CancellationException("테스트 시작 취소")
+                return failure?.let { DomainResult.Failure(it) } ?: controller.start(request)
+            }
+        }
+
+    @Test
+    fun `휴대폰과 워치 시작 응답 대기는 성공 뒤 해제되고 중복 출발은 계속 막는다`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val vm = viewModel(mode = RunMode.PHONE_WATCH, watchStatus = WatchStatus.CONNECTED, startController = delayedController(gate))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            assertFalse(vm.state.value!!.waitingForWatchStart)
+            vm.start()
+            runCurrent()
+            assertEquals(
+                RunMode.PHONE_WATCH,
+                vm.state.value
+                    ?.runModeSummary
+                    ?.mode,
+            )
+            assertTrue(vm.state.value!!.waitingForWatchStart)
+            assertFalse(vm.enabled())
+            gate.complete(Unit)
+            runCurrent()
+            assertFalse(vm.state.value!!.waitingForWatchStart)
+            assertFalse(vm.enabled())
+            assertEquals(1, controller.startRequests.size)
+        }
+
+    @Test
+    fun `휴대폰과 워치 시작 실패나 취소 뒤에는 대기를 해제하고 재시도를 허용한다`() =
+        runTest {
+            for (cancelStart in listOf(false, true)) {
+                val gate = CompletableDeferred<Unit>()
+                val vm =
+                    viewModel(
+                        mode = RunMode.PHONE_WATCH,
+                        watchStatus = WatchStatus.CONNECTED,
+                        startController = delayedController(gate, DomainError.Offline, cancelStart),
+                    )
+                val collection = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+                vm.checkIn()
+                runCurrent()
+                vm.start()
+                runCurrent()
+                assertTrue(vm.state.value!!.waitingForWatchStart)
+                gate.complete(Unit)
+                runCurrent()
+                assertFalse(vm.state.value!!.waitingForWatchStart)
+                assertTrue(vm.enabled())
+                if (!cancelStart) assertEquals(DomainError.Offline, vm.state.value?.error)
+                collection.cancel()
+            }
+        }
+
+    @Test
+    fun `휴대폰 시작과 연결되지 않아 PHONE으로 바뀐 시작에는 워치 대기가 없다`() =
+        runTest {
+            for (mode in listOf(RunMode.PHONE, RunMode.PHONE_WATCH)) {
+                val gate = CompletableDeferred<Unit>()
+                val vm = viewModel(mode = mode, startController = delayedController(gate, DomainError.Offline))
+                val collection = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+                vm.checkIn()
+                runCurrent()
+                vm.start()
+                runCurrent()
+                assertEquals(
+                    RunMode.PHONE,
+                    vm.state.value
+                        ?.runModeSummary
+                        ?.mode,
+                )
+                assertFalse(vm.state.value!!.waitingForWatchStart)
+                assertFalse(vm.enabled())
+                gate.complete(Unit)
+                runCurrent()
+                assertFalse(vm.state.value!!.waitingForWatchStart)
+                collection.cancel()
+            }
+        }
 
     @Test
     fun `두 휴대폰 방식의 버튼은 READY 외 모든 GPS 상태에서 비활성이다`() =

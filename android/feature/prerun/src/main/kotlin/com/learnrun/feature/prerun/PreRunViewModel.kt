@@ -90,6 +90,7 @@ class PreRunViewModel(
     val checkInAdvance = mutableCheckInAdvance.asStateFlow()
     private val starting = MutableStateFlow(false)
     private val autoPauseSaving = MutableStateFlow(false)
+    private val watchStartPending = MutableStateFlow(false)
     private val expanded = MutableStateFlow(false)
     private val mutableWatchSent = MutableStateFlow(false)
     val watchSent = mutableWatchSent.asStateFlow()
@@ -167,6 +168,8 @@ class PreRunViewModel(
             value?.copy(runModeSummary = value.runModeSummary?.let { it.copy(expanded = it.expanded || open) })
         }.combine(mutableWatchSent) { value, sent ->
             if (sent) value?.copy(primaryAction = PreRunPrimaryAction.SendToWatch(false)) else value
+        }.combine(watchStartPending) { value, pending ->
+            value?.copy(waitingForWatchStart = pending && value.runModeSummary?.mode == RunMode.PHONE_WATCH)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     // 날씨는 화면이 상태를 구독하는 동안만 받는다. 강풍이면 초안에 아직 기록이 없을 때만 안내를 띄운다.
@@ -308,6 +311,7 @@ class PreRunViewModel(
                             }
 
                             is DomainResult.Success -> {
+                                watchStartPending.value = request.value.start.mode == RunMode.PHONE_WATCH
                                 gpsReading.value.lastFix?.let(onGpsQuality)
                                 consumer(draft.draftId, request.value)
                             }
@@ -333,6 +337,8 @@ class PreRunViewModel(
                     }
                 }
             } finally {
+                // starting은 성공 뒤 중복 출발 방지를 위해 유지하지만 대기 문구는 요청 종료와 함께 내린다.
+                watchStartPending.value = false
                 if (!leaving) starting.value = false
             }
         }

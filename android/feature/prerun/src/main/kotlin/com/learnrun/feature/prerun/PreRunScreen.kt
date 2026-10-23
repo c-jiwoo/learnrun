@@ -184,7 +184,14 @@ fun PreRunScreen(
                 color = LearnRunTheme.colors.textPrimary,
             )
         }
-        GpsStartBar(state.gps, state.primaryAction, gpsJumpNotice, onPrimaryAction, onPermission)
+        GpsStartBar(
+            state.gps,
+            state.primaryAction,
+            gpsJumpNotice,
+            onPrimaryAction,
+            onPermission,
+            waitingForWatchStart = state.waitingForWatchStart,
+        )
     }
 }
 

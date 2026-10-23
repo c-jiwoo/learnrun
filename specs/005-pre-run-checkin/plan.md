@@ -35,6 +35,7 @@
 - `GpsFixMonitor`(core/data): 화면이 STARTED일 때만 006 `LocationUpdates.fixes()`를 구독한다. 006 추적과 같은 소스를 써서 출발 직후 fix 기준이 달라지지 않게 한다. 005 전용 위치 소스는 만들지 않는다. 006 추적 runner가 자기 요청을 등록했다는 ack를 받은 뒤 해제한다.
 - 실제 구현은 core/domain `PreRunGpsMonitor.observe(mode): Flow<PreRunGpsReading>` port로 주입한다. `PreRunDestination`의 `repeatOnLifecycle(STARTED)`가 ViewModel의 수집을 소유하며, 취소하면 data 모니터의 위치 구독도 해제한다. 권한·서비스 복구와 재진입 시 fix·탐색 타이머를 초기화하고, WATCH는 휴대폰 위치를 구독하지 않는다. 시작 성공 시 준비 수집만 취소하며 006의 앱 범위 추적은 유지한다.
 - GPS 인계 ack는 006 RunSession 계약 1.2.0의 `start` 성공 또는 `Started`로 확인한다. 006 추적 구독은 `fixes(onRegistered)`의 실제 OS 요청 등록 완료 뒤에만 시작을 알린다. 첫 fix는 기다리지 않으며 등록 실패·시간 초과(5초 초안 값, 구독이 살아 있으면 한 번 더 기다려 최대 10초)는 `LOCATION_REGISTRATION_FAILED`로 반환해 draft를 유지한다. 별도 공개 시작 API는 추가하지 않는다.
+- PHONE_WATCH 시작 요청 중에는 `PreRunState.waitingForWatchStart`로 시작 바의 "워치 연결을 확인하고 있어요"와 비활성 버튼을 표시한다(FR-033). 요청 종료 시 대기 상태를 해제하며, 005에는 타이머·워치 측정 확인·fallback 로직을 추가하지 않는다. 기록 생성 전 최대 10초 확인은 013 `PhoneWatchSessionBridge`와 006의 책임이며, 실제 연결 검증은 013 U2 병합 후 수행한다.
 - 위치 서비스 켜짐 여부: 001 `PermissionStateProvider`는 권한만 다루므로 006 `LocationUpdates.availability()`를 쓴다. 005가 별도 provider를 만들지 않는다.
 - `WeatherRepository`(core/data): Room 캐시 우선, 1시간·10km 규칙으로 재요청, 실패 시 빈 값. `LocationUpdates`에는 마지막 위치 조회가 없으므로 GPS 전에는 첫 fix(정확도 무관)를 기다린다.
 - `PreRunStartRequestFactory`(feature/prerun): draft·004 선택·003/007 plan을 006 `RunStartRequest`로 묶고, PHONE이면 `phonePosition`이 있는지 마지막으로 검증한다([contracts/prerun-handoff.md](contracts/prerun-handoff.md)).
@@ -45,7 +46,7 @@
 
 **Constraints**: GPS 잡힘 전 출발 0건(SC-002). 날씨 실패가 시작을 막지 않음(SC-007). 화면을 벗어나면 GPS 해제(FR-022). 좌표는 외부 제공자에 원본으로 보내지 않는다(001 FR-017 정신). 문구는 코치 규칙(해요체, 원인·질환 언급 금지).
 
-**Scale/Scope**: User Story 5개, FR-001~032, SC-001~007. 화면 1개(두 모드), 서버 endpoint 1개.
+**Scale/Scope**: User Story 5개, FR-001~033, SC-001~007. 화면 1개(두 모드), 서버 endpoint 1개.
 
 ## Constitution Check
 
