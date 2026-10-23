@@ -1,5 +1,37 @@
 # 008 검증 기록
 
+## test: US3 MR 전 전체 Android 검증 (2026-10-23)
+
+- 검증 커밋: `6ab93ef3`, 포함된 `origin/dev`: `5fb8d808`. Windows·JDK 21에서 Jenkinsfile의 Android 검사와 같은 명령을 실행했다. 모든 결과를 모으기 위해 `--continue`, 메모리 사용을 제한하기 위해 `--max-workers=2`를 더했다.
+
+```powershell
+.\gradlew.bat lint ktlintCheck :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug --continue --console=plain --max-workers=2
+```
+
+- 결과: `BUILD FAILED`, 7분 29초. 실패한 Gradle task는 `:feature:report:testDebugUnitTest` 하나다.
+- JUnit XML 합계: 총 2,880개, 통과 2,876개, 실패 2개, 오류 0개, 건너뜀 2개. `feature:report`는 175개 중 173개 통과·2개 실패다.
+- domain 1,323개, fixtures 334개, fatigue 38개, tracking 105개는 모두 통과했다. core:data 전체 575개 중 573개 통과·2개 건너뜀이며, US3 Room 저장소 테스트 9개도 포함된다.
+- 전체 `lint`·`ktlintCheck`, 휴대폰·워치 `assembleFakeDebug`는 통과했다. 워치 단위 테스트 task는 테스트 소스가 없다(`NO-SOURCE`).
+- 로그: `%TEMP%\learnrun-us3-ci-equivalent.log`. 결과 화면 보고서: `android/feature/report/build/reports/tests/testDebugUnitTest/index.html`.
+
+### 실패한 검사
+
+1. `CardImageTest`의 `공유는 cacheDir 복사본을 FileProvider URI로 ACTION_SEND chooser에 넘긴다`: `ShareLauncher.chooser`에서 FileProvider가 Windows 임시 cache 파일을 포함하는 configured root를 찾지 못해 `IllegalArgumentException`이 발생했다.
+2. `CardImageTest`의 `사진을 다시 그린 결과 PNG에는 EXIF와 좌표 문자열이 없다`: `CardPhotoDecoder.decode` 결과가 null이라 `CardImageTest.kt:71`의 `requireNotNull`에서 실패했다.
+
+두 구현·테스트는 이 US3 브랜치와 `origin/dev` 사이에 변경이 없다. US2 검증 기록에도 같은 두 실패가 남아 있다. 이번에는 기준 브랜치를 따로 실행하지 않았으므로 Windows가 근본 원인이라고 확정하지 않는다. 두 검사는 통과로 처리하지 않으며, 이 MR에서 수정하지 않았다.
+
+### 건너뛴 검사
+
+- `GoalSettingsRepositoryImplTest`의 `스테이지가 없으면 축·목표·주간 빈도를 바로 바꾼다`: 기존 `@Ignore`. 현재 주간 빈도가 있으면 스테이지 전에도 직접 PATCH를 `RESERVATION_REQUIRED`로 막는 정책 때문이다(001 T153).
+- `RunCheckpointWriterTest`의 `1회 쓰기 p95는 50ms 이하다`: 기존 `@Ignore`. 증분 저장 전에는 누적 점 수에 따라 비용이 늘어 실기기 T082에서 확인하도록 되어 있다.
+
+### 아직 검증하지 않은 항목
+
+- 실제 013 발행 코드가 심박 보충 커밋 뒤 `HeartRateBackfillNotifications.notifyStored`를 호출하는 연결.
+- 실기기 워치 센서 간격·안전 안내 임시 기준, 실제 TTS·오디오 포커스 동작.
+- Jenkins 서버에서의 이번 MR 실행 결과. 위 결과는 로컬 Windows 검사 결과다.
+
 ## feat: US3 심박 과강도·드리프트 (2026-10-23)
 
 - 범위: Phase 5, T045~T054, Jira `S15P31E104-195`. 브랜치 `008-fatigue-detection/u3`.
