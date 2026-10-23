@@ -314,6 +314,50 @@ object FatigueScenarios {
 
     fun clock(): FixedClock = FixedClock(CLOCK_AT, ZONE)
 
+    fun highHeartRate(): FatigueScenario =
+        build("HIGH_HEART_RATE") {
+            baseScenario = SampleScenario.HIGH_HEART_RATE
+            birthYear = 1986
+            phase(10.0, 360.0, 172.0, 140)
+            phase(6.0, 360.0, 172.0, 165)
+            phase(4.0, 360.0, 172.0, 140)
+        }
+
+    fun hrDrift(): FatigueScenario =
+        build("HR_DRIFT") {
+            phase(15.0, 360.0, 172.0, 140)
+            phase(15.0, 360.0, 172.0, 154)
+        }
+
+    fun hrGap40s(): FatigueScenario {
+        val base = highHeartRate()
+        val from = base.run.startedAt.plusSeconds(11 * 60)
+        return base.copy(
+            name = "HR_GAP_40S",
+            run = base.run.copy(tracking = base.run.tracking.copy(
+                heartRateSamples = base.run.tracking.heartRateSamples.orEmpty().filter {
+                    !it.at.isAfter(from) || it.at.isAfter(from.plusSeconds(40))
+                },
+            )),
+        )
+    }
+
+    fun noBirthYear(): FatigueScenario = highHeartRate().let {
+        it.copy(name = "NO_BIRTH_YEAR", profile = it.profile.copy(birthYear = null))
+    }
+
+    fun hrBackfill(): FatigueScenario = hrDrift().let {
+        it.copy(name = "HR_BACKFILL", run = it.run.copy(tracking = it.run.tracking.copy(
+            heartRateSamples = it.run.tracking.heartRateSamples.orEmpty().mapIndexed { index, sample ->
+                sample.copy(source = if (index % 2 == 0) HeartRateSource.WATCH_RETRY else HeartRateSource.HEALTH_CONNECT)
+            },
+        )))
+    }
+
+    fun watchOnly(): FatigueScenario = highHeartRate().let {
+        it.copy(name = "WATCH_ONLY", run = it.run.copy(mode = com.learnrun.core.domain.model.RunMode.WATCH))
+    }
+
     fun build(
         name: String,
         block: FatigueRunBuilder.() -> Unit,

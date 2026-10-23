@@ -136,7 +136,7 @@ Epic: S15P31E104-190
 
 ### Tests for User Story 3
 
-- [ ] T045 [P] [US3] US3 fixture 추가: 001 `HIGH_HEART_RATE`(birthYear 1986) 변형, `HR_DRIFT`, `HR_GAP_40S`, `NO_BIRTH_YEAR`, `HR_BACKFILL`, 001 `WATCH_ONLY` (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fatigue/FatigueScenarios.kt`)
+- [X] T045 [P] [US3] US3 fixture 추가: 001 `HIGH_HEART_RATE`(birthYear 1986) 변형, `HR_DRIFT`, `HR_GAP_40S`, `NO_BIRTH_YEAR`, `HR_BACKFILL`, 001 `WATCH_ONLY` (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fatigue/FatigueScenarios.kt`)
 - [ ] T046 [P] [US3] 과강도 detector 테스트 작성: 상한 `round((220 − 나이) × 0.9)`·생년 없으면 171, 재생은 `trusted`·`WATCH_LIVE` 샘플만, 1분 3개 미만 창 제외, 30초 끊김 시 휴대폰 규칙만, 상한 초과 5분·불규칙 조건에서 멈춤 트리거 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/detect/OverloadDetectorTest.kt`)
 - [ ] T047 [P] [US3] 종료 계산 테스트 작성: 앞·뒤 절반 심박 ÷ GAP 속도 비율로 디커플링, 페이스 차 ≤ 5%·심박 +5% 이상이면 `DRIFT`, 과강도 누적 시간, 나중에 채운 `WATCH_RETRY`·`HEALTH_CONNECT` 샘플은 이 계산에만 쓰고 달리는 중 신호는 그대로 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/finalize/FatigueFinalCalculatorHeartRateTest.kt`)
 - [ ] T048 [P] [US3] "워치만" 마감 테스트 작성: `mode=WATCH` 기록에 `FatigueFinalizer.finish`를 부르면 재생으로 신호를 만들고 `voiceLogs` 빈 목록, `liveEvaluated=false`. 013 심박 채움 뒤에는 심박 항목만 다시 계산 (`android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/FatigueFinalizerWatchOnlyTest.kt`)
