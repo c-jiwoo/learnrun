@@ -120,16 +120,40 @@ def lookupAuthor() {
     return mrAuthor
 }
 
-// 이 빌드 뒤로 대기열에 남은 learnrun 빌드 수. Jenkins는 Tailscale IP에서만 듣는다(infra/jenkins/compose.yaml).
-def queuedBehind() {
+// 이 빌드 뒤로 대기열에 남은 learnrun 빌드 목록. 팀원이 자기 MR이 몇 번째인지 알 수 있게 MR 번호·제목·작성자를 붙인다.
+// 첫 줄은 건수, 나머지는 목록이다. Jenkins는 Tailscale IP에서만 듣는다(infra/jenkins/compose.yaml).
+def queueSummary() {
     try {
-        withCredentials([usernamePassword(credentialsId: 'jenkins-api', usernameVariable: 'JK_USER', passwordVariable: 'JK_PASS')]) {
-            return sh(returnStdout: true, script: '''curl -gfsS -m 10 -u "$JK_USER:$JK_PASS" \
-                "http://100.117.255.125:8081/jenkins/queue/api/json?tree=items[task[name]]" \
-                | jq '[.items[] | select(.task.name == "learnrun")] | length' || echo "?"''').trim()
+        withCredentials([usernamePassword(credentialsId: 'jenkins-api', usernameVariable: 'JK_USER', passwordVariable: 'JK_PASS'),
+                         usernamePassword(credentialsId: 'gitlab-clone', usernameVariable: 'GL_USER', passwordVariable: 'GL_TOKEN')]) {
+            def out = sh(returnStdout: true, script: '''#!/bin/bash
+                Q=$(curl -gfsS -m 10 -u "$JK_USER:$JK_PASS" \
+                    "http://100.117.255.125:8081/jenkins/queue/api/json?tree=items[inQueueSince,task[name],actions[causes[shortDescription]]]") || { echo "?"; exit 0; }
+                mapfile -t D < <(echo "$Q" | jq -r '[.items[] | select(.task.name == "learnrun")] | sort_by(.inQueueSince) | .[]
+                    | ([.actions[]?.causes[]?.shortDescription | select(. != null)] | first) // "?"')
+                echo "${#D[@]}"
+                re='Merge Request #([0-9]+)'
+                i=0
+                for d in "${D[@]}"; do
+                    i=$((i + 1))
+                    if [ $i -gt 8 ]; then echo "- 외 $(( ${#D[@]} - 8 ))건"; break; fi
+                    if [[ $d =~ $re ]]; then
+                        n=${BASH_REMATCH[1]}
+                        info=$(curl -fsS -m 10 -H "PRIVATE-TOKEN: $GL_TOKEN" "https://lab.ssafy.com/api/v4/projects/1457745/merge_requests/$n" \
+                            | jq -r '.title + " · " + .author.name' 2>/dev/null)
+                        echo "$i. [MR !$n](https://lab.ssafy.com/s15-final/S15P31E104/-/merge_requests/$n) $info"
+                    elif [[ $d == *push* ]]; then
+                        echo "$i. dev push"
+                    else
+                        echo "$i. $d"
+                    fi
+                done
+            ''').trim()
+            def nl = out.indexOf('\n')
+            return [count: nl >= 0 ? out.substring(0, nl) : (out ?: '?'), list: nl >= 0 ? out.substring(nl + 1) : '']
         }
     } catch (e) {
-        return '?'
+        return [count: '?', list: '']
     }
 }
 
@@ -153,7 +177,9 @@ def notifyMattermost(String result) {
         def detail = "작성 ${author} · ${branches} · 빌드: ${modules}"
         def payload
         if (result == 'STARTED') {
-            payload = [username: 'Jenkins', text: ":hourglass_flowing_sand: **빌드 시작 #${env.BUILD_NUMBER}** (대기열 뒤로 ${queuedBehind()}건)\n${what}\n${detail}\n${overview}"]
+            def queue = queueSummary()
+            def queueText = queue.count == '0' ? '대기열 없음' : "대기열 ${queue.count}건" + (queue.list ? "\n${queue.list}" : '')
+            payload = [username: 'Jenkins', text: ":hourglass_flowing_sand: **빌드 시작 #${env.BUILD_NUMBER}**\n${what}\n${detail}\n${overview}\n${queueText}"]
         } else {
             def text = "${icon} **${result} #${env.BUILD_NUMBER}** ${what}${deployed}\n${detail}\n${overview}"
             // 결과별 GIF는 infra/nginx/static/ci/에 있고 공개 nginx가 제공한다.
