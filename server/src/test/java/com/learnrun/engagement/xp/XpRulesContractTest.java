@@ -39,7 +39,10 @@ class XpRulesContractTest {
     List<XpLine> expected = new ArrayList<>();
     entry
         .path("expectedLines")
-        .forEach(line -> expected.add(new XpLine(line.path("reason").asText(), line.path("amount").asInt())));
+        .forEach(
+            line ->
+                expected.add(
+                    new XpLine(line.path("reason").asText(), line.path("amount").asInt())));
 
     List<XpLine> actual =
         RULES
@@ -72,6 +75,7 @@ class XpRulesContractTest {
   }
 
   private static JsonNode cases() throws IOException {
-    return MAPPER.readTree(Files.readString(Path.of(System.getProperty("learnrun.engagement.xp-cases.path"))));
+    return MAPPER.readTree(
+        Files.readString(Path.of(System.getProperty("learnrun.engagement.xp-cases.path"))));
   }
 }

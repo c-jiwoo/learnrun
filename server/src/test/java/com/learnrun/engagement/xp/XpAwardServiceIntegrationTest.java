@@ -47,16 +47,21 @@ class XpAwardServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
 
   @Test
   @DisplayName("승급을 반영한 도전 통과는 완료 10과 보너스 10을 한 행에 담는다")
+  @SneakyThrows
   void challengePassWithBonus() {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
     syncAll(account, finishedRun(runId, RunKind.CHALLENGE, JudgementStatus.PASSED, true));
 
     assertEquals(20, awards(account).get(0).get("amount"));
-    String lines =
-        jdbc.queryForObject("SELECT lines::text FROM xp_awards WHERE run_id = ?", String.class, runId);
+    JsonNode lines =
+        objectMapper.readTree(
+            jdbc.queryForObject(
+                "SELECT lines::text FROM xp_awards WHERE run_id = ?", String.class, runId));
     assertEquals(
-        "[{\"reason\": \"CHALLENGE_COMPLETE\", \"amount\": 10}, {\"reason\": \"CHALLENGE_PASS_BONUS\", \"amount\": 10}]",
+        objectMapper.readTree(
+            "[{\"reason\":\"CHALLENGE_COMPLETE\",\"amount\":10},"
+                + "{\"reason\":\"CHALLENGE_PASS_BONUS\",\"amount\":10}]"),
         lines);
   }
 
