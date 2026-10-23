@@ -6,6 +6,8 @@ import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
@@ -88,6 +90,11 @@ class PreRunDraftSession(
             it.copy(pain = value, painAreas = if (value) it.painAreas else emptySet())
         }
 
+    suspend fun runMode(value: RunMode): DomainResult<Unit> =
+        edit { it.copy(runMode = value, phonePosition = if (value == RunMode.PHONE) it.phonePosition else null) }
+
+    suspend fun phonePosition(value: PhonePosition): DomainResult<Unit> = edit { it.copy(runMode = RunMode.PHONE, phonePosition = value) }
+
     suspend fun fatigue(value: Int): DomainResult<Unit> {
         if (value !in 1..5) return validationFailure(ValidationCodes.OUT_OF_RANGE, "fatigue")
         return checkInEdit { it.copy(fatigue = value) }
@@ -129,6 +136,17 @@ class PreRunDraftSession(
             val result = repository.discardOnExit()
             if (result is DomainResult.Success) mutableDraft.value = null
             result
+        }
+
+    /** 저장 성공 후에만 안내를 노출한다. 같은 draft의 재진입·GPS 재탐색에서는 다시 노출하지 않는다. */
+    suspend fun markGpsJumpNotice(): DomainResult<Boolean> =
+        mutex.withLock {
+            val current = mutableDraft.value ?: return@withLock validationFailure(ValidationCodes.REQUIRED, "draft")
+            if (current.gpsJumpNoticeShownAt != null) return@withLock DomainResult.Success(false)
+            when (val saved = store(current.copy(gpsJumpNoticeShownAt = clock.now(), updatedAt = clock.now()))) {
+                is DomainResult.Failure -> saved
+                is DomainResult.Success -> DomainResult.Success(true)
+            }
         }
 
     /** 시작 요청 조립과 소비가 끝날 때까지 입력 변경·이탈 정리가 같은 초안을 바꾸지 못하게 한다. */

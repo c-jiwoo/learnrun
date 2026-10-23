@@ -38,11 +38,6 @@ android {
     }
 }
 
-// AI 자리 컴포넌트와 그 테스트는 US1(T034)부터 들어온다. 그 전에도 전체 testDebugUnitTest가 깨지지 않게 한다.
-tasks.withType<Test>().configureEach {
-    failOnNoDiscoveredTests = false
-}
-
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)

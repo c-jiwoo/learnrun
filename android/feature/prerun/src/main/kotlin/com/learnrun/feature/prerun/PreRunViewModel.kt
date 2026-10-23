@@ -6,31 +6,45 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validationFailure
+import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.prerun.PainArea
+import com.learnrun.core.domain.prerun.PreRunGpsMonitor
+import com.learnrun.core.domain.prerun.PreRunGpsReading
 import com.learnrun.core.domain.prerun.model.GpsStatus
+import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.PreRunStartRequestFactory
 import com.learnrun.feature.prerun.usecase.PreRunStartSuccess
+import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** 006은 단일 달리기 경로를 소유한다. 초안 정리 실패는 이미 성공한 시작을 취소하지 않는다. */
 data class OpenPreRunSession(
     val cleanupError: DomainError? = null,
+    val profileSaveError: DomainError? = null,
 )
 
 /**
@@ -46,7 +60,16 @@ class PreRunViewModel(
     gps: Flow<GpsStatus> = flowOf(GpsStatus.SEARCHING),
     private val requests: PreRunStartRequestFactory = PreRunStartRequestFactory(),
     private val onOpenRun: (OpenPreRunSession) -> Unit = {},
+    private val gpsMonitor: PreRunGpsMonitor? = null,
+    private val onGpsQuality: (LocationFix) -> Unit = {},
+    private val sendToWatch: SendToWatch? = null,
 ) : ViewModel() {
+    private val gpsReading = MutableStateFlow(PreRunGpsReading(GpsStatus.SEARCHING))
+    private val gpsError = MutableStateFlow<DomainError?>(null)
+    private val gpsRestart = MutableStateFlow(0L)
+    private var gpsCollection: Job? = null
+    private val mutableGpsJumpNotice = MutableStateFlow(false)
+    val gpsJumpNotice = mutableGpsJumpNotice.asStateFlow()
     private val selection = MutableStateFlow<RunSelection?>(null)
     private val initializing = MutableStateFlow(session != null)
     private val commandError = MutableStateFlow<DomainError?>(null)
@@ -55,6 +78,9 @@ class PreRunViewModel(
     private val mutableCheckInAdvance = MutableStateFlow(0L)
     val checkInAdvance = mutableCheckInAdvance.asStateFlow()
     private val starting = MutableStateFlow(false)
+    private val expanded = MutableStateFlow(false)
+    private val mutableWatchSent = MutableStateFlow(false)
+    val watchSent = mutableWatchSent.asStateFlow()
     private val refresh = MutableStateFlow(0L)
     private val profile = profiles.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -77,30 +103,72 @@ class PreRunViewModel(
                     selection.compareAndSet(invalid, null)
                     session?.let { viewModelScope.launch { record(it.clearInvalidSelection(invalid)) } }
                 }
-            }.combine(gps) { value, gpsStatus -> value.copy(gps = gpsStatus) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+            }.combine(if (gpsMonitor != null) gpsReading.map { it.status } else gps) { value, gpsStatus ->
+                value.copy(
+                    gps =
+                        when {
+                            value.runModeSummary?.mode == RunMode.WATCH -> GpsStatus.NOT_USED
+                            gpsMonitor == null && value.gps == GpsStatus.LOCATION_OFF -> GpsStatus.LOCATION_OFF
+                            else -> gpsStatus
+                        },
+                )
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     // 시작 가능 여부는 초안의 체크인 완료 시각처럼 화면 상태에 드러나지 않는 값도 본다. 초안을 입력으로 받아 바뀔 때마다 다시 계산한다.
     val state: StateFlow<PreRunState?> =
         combine(
             preparedState,
             initializing,
-            commandError,
+            combine(commandError, gpsError) { command, location -> command ?: location },
             profile,
             combine(starting, session?.draft ?: flowOf(null), ::Pair),
         ) { value, loading, error, profile, (busy, draft) ->
             if (loading || value == null) {
                 null
             } else {
+                val watch = value.runModeSummary?.mode == RunMode.WATCH
                 val allowed =
-                    !busy && startRun != null && profile != null && draft != null &&
-                        requests.create(draft, value, profile) is DomainResult.Success
-                value.copy(error = error ?: value.error, primaryAction = PreRunPrimaryAction.Start(allowed))
+                    !busy && profile != null && draft != null &&
+                        if (watch) {
+                            sendToWatch != null && requests.createForWatch(draft, value, profile) is DomainResult.Success
+                        } else {
+                            startRun != null && requests.create(draft, value, profile) is DomainResult.Success
+                        }
+                value.copy(
+                    error = error ?: value.error,
+                    primaryAction =
+                        when {
+                            watch -> PreRunPrimaryAction.SendToWatch(allowed)
+                            value.gps == GpsStatus.PERMISSION_REQUIRED -> PreRunPrimaryAction.PermissionCard(PermissionCardKind.PERMISSION)
+                            value.gps == GpsStatus.LOCATION_OFF -> PreRunPrimaryAction.PermissionCard(PermissionCardKind.LOCATION_OFF)
+                            else -> PreRunPrimaryAction.Start(allowed)
+                        },
+                )
             }
+        }.combine(expanded) { value, open ->
+            value?.copy(runModeSummary = value.runModeSummary?.let { it.copy(expanded = it.expanded || open) })
+        }.combine(mutableWatchSent) { value, sent ->
+            if (sent) value?.copy(primaryAction = PreRunPrimaryAction.SendToWatch(false)) else value
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    fun toggleRunMode() {
+        expanded.value = !expanded.value
+    }
+
+    fun onRunMode(mode: RunMode) {
+        if (state.value?.runModeOptions?.any { it.mode == mode && it.enabled } != true) return
+        expanded.value = true
+        command { runMode(mode) }
+    }
+
+    fun onPhonePosition(position: PhonePosition) {
+        if (state.value?.runModeSummary?.mode != RunMode.PHONE) return
+        expanded.value = true
+        command { phonePosition(position) }
+    }
+
     fun onSelectionChange(next: RunSelection) {
-        if (starting.value) return
+        if (starting.value || mutableWatchSent.value) return
         if (session == null) {
             selection.value = next
         } else {
@@ -121,7 +189,7 @@ class PreRunViewModel(
     }
 
     fun confirmCheckIn() {
-        if (starting.value || mutablePainNotice.value) return
+        if (starting.value || mutablePainNotice.value || mutableWatchSent.value) return
         session?.let {
             viewModelScope.launch {
                 when (val result = it.confirm()) {
@@ -149,6 +217,10 @@ class PreRunViewModel(
     }
 
     fun start() {
+        if (state.value?.primaryAction is PreRunPrimaryAction.SendToWatch) {
+            sendWatch()
+            return
+        }
         if (starting.value || (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled != true) return
         val drafts = session ?: return
         val consumer = startRun ?: return
@@ -162,15 +234,22 @@ class PreRunViewModel(
                         val current = preparedState.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "state")
                         val owner = profile.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "profile")
                         when (val request = requests.create(draft, current, owner)) {
-                            is DomainResult.Failure -> request
-                            is DomainResult.Success -> consumer(draft.draftId, request.value)
+                            is DomainResult.Failure -> {
+                                request
+                            }
+
+                            is DomainResult.Success -> {
+                                gpsReading.value.lastFix?.let(onGpsQuality)
+                                consumer(draft.draftId, request.value)
+                            }
                         }
                     }
                 when (result) {
                     is DomainResult.Success -> {
+                        gpsCollection?.cancel()
                         leaving = true
                         commandError.value = result.value.draftCleanupError
-                        onOpenRun(OpenPreRunSession(result.value.draftCleanupError))
+                        onOpenRun(OpenPreRunSession(result.value.draftCleanupError, result.value.profileSaveError))
                     }
 
                     is DomainResult.Failure -> {
@@ -186,6 +265,41 @@ class PreRunViewModel(
                 }
             } finally {
                 if (!leaving) starting.value = false
+            }
+        }
+    }
+
+    private fun sendWatch() {
+        if (starting.value || (state.value?.primaryAction as? PreRunPrimaryAction.SendToWatch)?.enabled != true) return
+        val drafts = session ?: return
+        val sender = sendToWatch ?: return
+        starting.value = true
+        viewModelScope.launch {
+            try {
+                commandError.value = null
+                val result =
+                    drafts.useDraft { draft ->
+                        val current = preparedState.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "state")
+                        val owner = profile.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "profile")
+                        when (val request = requests.createForWatch(draft, current, owner)) {
+                            is DomainResult.Failure -> request
+                            is DomainResult.Success -> sender(draft.draftId, request.value)
+                        }
+                    }
+                when (result) {
+                    is DomainResult.Failure -> {
+                        commandError.value = result.error
+                        val code = (result.error as? DomainError.Validation)?.code
+                        if (code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY")) refresh.value += 1
+                    }
+
+                    is DomainResult.Success -> {
+                        mutableWatchSent.value = true
+                        commandError.value = result.value.profileSaveError ?: result.value.draftCleanupError
+                    }
+                }
+            } finally {
+                starting.value = false
             }
         }
     }
@@ -209,8 +323,58 @@ class PreRunViewModel(
         }
     }
 
+    /** app/화면의 repeatOnLifecycle(STARTED)에서 호출한다. 취소는 준비 위치 요청만 해제한다. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    suspend fun collectGps() {
+        val monitor = gpsMonitor ?: awaitCancellation()
+        val collection = currentCoroutineContext()[Job]
+        gpsCollection = collection
+        gpsReading.value = PreRunGpsReading(GpsStatus.SEARCHING)
+        try {
+            combine(
+                preparedState,
+                profile,
+                combine(session?.draft ?: flowOf(null), initializing, ::Pair),
+            ) { prepared, owner, (draft, loading) ->
+                // US2가 계산한 유효 방식이 있으면 잠긴 기본값 대신 그 값을 따른다.
+                if (prepared == null || owner == null || loading) {
+                    null
+                } else {
+                    prepared.runModeSummary?.mode ?: draft?.runMode ?: owner.defaultRunMode
+                }
+            }.filterNotNull()
+                .distinctUntilChanged()
+                .combine(gpsRestart, ::Pair)
+                .flatMapLatest { (mode, _) -> monitor.observe(mode) }
+                .collect { reading ->
+                    gpsReading.value = reading
+                    gpsError.value = reading.error
+                    if (reading.status == GpsStatus.READY) {
+                        session?.let {
+                            when (val marked = it.markGpsJumpNotice()) {
+                                is DomainResult.Failure -> commandError.value = marked.error
+                                is DomainResult.Success -> if (marked.value) mutableGpsJumpNotice.value = true
+                            }
+                        }
+                    }
+                }
+        } finally {
+            if (gpsCollection === collection) {
+                gpsCollection = null
+                gpsReading.value = PreRunGpsReading(GpsStatus.SEARCHING)
+                gpsError.value = null
+                mutableGpsJumpNotice.value = false
+            }
+        }
+    }
+
+    fun restartGps() {
+        commandError.value = null
+        gpsRestart.value += 1
+    }
+
     private fun command(action: suspend PreRunDraftSession.() -> DomainResult<Unit>) {
-        if (starting.value) return
+        if (starting.value || mutableWatchSent.value) return
         session?.let { viewModelScope.launch { record(it.action()) } }
     }
 

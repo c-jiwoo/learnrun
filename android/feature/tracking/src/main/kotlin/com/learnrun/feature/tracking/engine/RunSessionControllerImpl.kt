@@ -43,7 +43,8 @@ import javax.inject.Singleton
 
 /**
  * 시작·일시정지·종료·복구 명령(contracts/run-session.md, T040). 시작은 005 시작 버튼과 003 측정 시작이 부른다.
- * 처리 순서: `StageRepository.prepareStart` → [RunStartStore](run 생성·정책 보충값·세션 행 한 트랜잭션) → 엔진 시작 → FGS 시작.
+ * 처리 순서: `StageRepository.prepareStart` → [RunStartStore](run 생성·정책 보충값·세션 행 한 트랜잭션)
+ * → 추적 구독의 위치 요청 등록 확인 → 엔진 시작 → FGS 시작 요청.
  * FGS를 띄우지 못하면 같은 run을 START_FAILED·거리 0으로 닫고 Validation([FOREGROUND_START_FAILED]) 실패를 돌려준다.
  */
 @Singleton
@@ -67,6 +68,7 @@ class RunSessionControllerImpl
         companion object {
             /** start·recover(RESUME)가 FGS를 띄우지 못해 run을 START_FAILED로 닫았을 때의 Validation 코드. */
             const val FOREGROUND_START_FAILED = "FOREGROUND_START_FAILED"
+            const val LOCATION_REGISTRATION_FAILED = "LOCATION_REGISTRATION_FAILED"
 
             private const val ASSESSMENT_LIMIT = 50
         }
@@ -108,8 +110,9 @@ class RunSessionControllerImpl
                     }.flatMap { record ->
                         val launched = factory.create(RunContext.of(record), store.active()!!, null, policy, request.policyInput)
                         launch(launched)
-                        launched.onEngine { begin() }
-                        launched.closeIfForegroundFailed(startForeground()).map { record.id }
+                        launched.beginAfterLocationRegistered().flatMap {
+                            launched.closeIfForegroundFailed(startForeground()).map { record.id }
+                        }
                     }
             }
 

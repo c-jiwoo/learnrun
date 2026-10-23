@@ -44,6 +44,7 @@ fun LearnRunChoiceButton(
     modifier: Modifier = Modifier,
     accent: Boolean = true,
     multiple: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val shape = LearnRunTheme.shapes.segmentOption
     val face =
@@ -60,9 +61,9 @@ fun LearnRunChoiceButton(
             .clip(shape)
             .then(
                 if (multiple) {
-                    Modifier.toggleable(selected, role = Role.Checkbox, onValueChange = { onClick() })
+                    Modifier.toggleable(selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
                 } else {
-                    Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
+                    Modifier.selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
                 },
             ).padding(horizontal = LearnRunTheme.spacing.sm, vertical = LearnRunTheme.spacing.md),
         contentAlignment = Alignment.Center,
@@ -71,7 +72,9 @@ fun LearnRunChoiceButton(
             text,
             style = LearnRunTheme.typography.label,
             color =
-                if (selected &&
+                if (!enabled) {
+                    LearnRunTheme.colors.textDisabled
+                } else if (selected &&
                     accent
                 ) {
                     LearnRunTheme.colors.onAccent
