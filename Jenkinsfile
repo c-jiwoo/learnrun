@@ -26,8 +26,13 @@ def readBuilt(String file) {
     return sh(script: "cat '${file}' 2>/dev/null || true", returnStdout: true).trim()
 }
 
+// MR 빌드인지는 이벤트 종류가 아니라 MR 번호로 본다. MR 댓글(/jenkins)로 건 빌드는 gitlabActionType이 NOTE로 온다.
+def isMr() {
+    return env.gitlabMergeRequestIid && env.gitlabTargetBranch
+}
+
 def changedFiles() {
-    if (env.gitlabActionType == 'MERGE') {
+    if (isMr()) {
         def target = env.gitlabTargetBranch
         // 체크아웃이 이미 모든 브랜치를 origin/*로 받아 둔다(인증은 체크아웃 단계에만 있다).
         def targetSha = sh(script: "git rev-parse origin/${target}", returnStdout: true).trim()
@@ -76,7 +81,7 @@ def postStatus(String state) {
 
 // MR 빌드가 실패하면 실패한 단계·테스트·오류 요약을 MR 댓글로 남긴다. Gradle 출력은 각 단계가 build-*.log로 남긴다.
 def commentFailure(String result) {
-    if (env.gitlabActionType != 'MERGE' || !env.gitlabMergeRequestIid) {
+    if (!isMr()) {
         return
     }
     def summary = sh(returnStdout: true, script: '''
@@ -104,7 +109,7 @@ def lookupAuthor() {
     if (mrAuthor) {
         return mrAuthor
     }
-    if (env.gitlabActionType != 'MERGE' || !env.gitlabMergeRequestIid) {
+    if (!isMr()) {
         mrAuthor = env.gitlabUserName ?: ''
         return mrAuthor
     }
@@ -136,7 +141,7 @@ def notifyMattermost(String result) {
         def icon = result == 'SUCCESS' ? ':white_check_mark:' : ':x:'
         // MR은 MR 페이지, push는 커밋 페이지로 바로 갈 수 있게 링크를 단다.
         def project = 'https://lab.ssafy.com/s15-final/S15P31E104'
-        def what = env.gitlabActionType == 'MERGE'
+        def what = isMr()
             ? "[MR !${env.gitlabMergeRequestIid} ${env.gitlabMergeRequestTitle}](${project}/-/merge_requests/${env.gitlabMergeRequestIid})"
             : "${env.gitlabSourceBranch ?: '수동 실행'} push" + (env.GIT_COMMIT ? " [${env.GIT_COMMIT.substring(0, 8)}](${project}/-/commit/${env.GIT_COMMIT})" : '')
         def modules = [runAndroid ? 'android' : null, runServer ? 'server' : null].findAll { it }.join(', ') ?: '빌드 대상 없음'
@@ -144,7 +149,7 @@ def notifyMattermost(String result) {
         // 링크는 단계별 진행을 바로 보이는 Pipeline Overview(pipeline-graph-view의 stages)로 보낸다.
         def overview = "[Pipeline Overview #${env.BUILD_NUMBER}](${env.BUILD_URL}stages/)"
         def author = lookupAuthor() ?: '알 수 없음'
-        def branches = env.gitlabActionType == 'MERGE' ? "`${env.gitlabSourceBranch}` → `${env.gitlabTargetBranch}`" : "`${env.gitlabSourceBranch ?: 'dev'}`"
+        def branches = isMr() ? "`${env.gitlabSourceBranch}` → `${env.gitlabTargetBranch}`" : "`${env.gitlabSourceBranch ?: 'dev'}`"
         def detail = "작성 ${author} · ${branches} · 빌드: ${modules}"
         def payload
         if (result == 'STARTED') {
