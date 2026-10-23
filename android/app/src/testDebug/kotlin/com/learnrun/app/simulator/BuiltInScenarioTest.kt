@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * T033: 기본 시나리오를 실제 엔진으로 재생해 기대 결과(expected.assertions)와 입력 digest를 확인한다.
+ * T033·T034: 기본 시나리오를 실제 엔진으로 재생해 기대 결과(expected.assertions)와 입력 digest를 확인한다.
  * 기대값은 엔진을 돌린 값을 옮긴 것이 아니라 006 규칙에서 정했다. 근거:
  *
  * normal-run(목표 7:00~7:30/km, 25분 유지, 7:15/km로 26분, 오차·바람 없음)
@@ -24,6 +24,13 @@ import org.robolectric.annotation.Config
  * - end-by-user: 26:00 저장된 종료 명령 → FinishReason.USER → trackingEndReason USER.
  * - goal-cue-once: 목표 달성 안내는 한 번.
  * - no-fast-cue·no-first-km-cue: 늘 범위 안이라 빠름이 확정되지 않는다.
+ *
+ * pace-excursion(normal-run에 10:00~12:30 페이스 6:20/km 지정)
+ * - no-fast-before-excursion: 10:00 전에는 범위 안.
+ * - fast-cues: 6:20/km는 7:00보다 빨라 10초 이어지면 빠름 확정(약 10:1x)에 "조금 빨라요", 빠름이 이어지는 동안 60초마다 다시(11:1x, 12:1x). 12:30 해제로 13:1x 반복 전에 범위로 돌아와 3번.
+ * - back-in-range: 빠름에서 범위 안으로 확정될 때 "목표 페이스예요" 한 번.
+ * - no-first-km-cue: 빠름 확정은 1km(7:15) 뒤라 처음 1km 문구가 아니다.
+ * - no-sway-cue: 페이스 방향 전환이 150초 떨어져 있어 60초 창 안에 두 번 바뀌지 않는다.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -56,4 +63,6 @@ class BuiltInScenarioTest {
     @Test
     fun `normal-run 기대 결과`() = verify("normal-run")
 
+    @Test
+    fun `pace-excursion 기대 결과`() = verify("pace-excursion")
 }
