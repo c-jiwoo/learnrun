@@ -1,6 +1,5 @@
 package com.learnrun.feature.report.di
 
-import com.learnrun.core.domain.report.slot.AiFeedbackSource
 import com.learnrun.core.domain.report.slot.FatigueSectionSource
 import com.learnrun.core.domain.report.slot.XpSource
 import dagger.Module
@@ -20,7 +19,7 @@ annotation class ReportBackgroundScope
 
 /**
  * 결과 화면(T044·T045) 의존성. 다른 스펙 자리 port의 기본값과 화면 밖 작업 scope를 내준다.
- * 008·010·012가 들어오면 자리 port를 그 구현으로 바꾼다. 종료 처리·축하 port는 ReportModule에 있다.
+ * 008·012가 들어오면 자리 port를 그 구현으로 바꾼다. AI 자리는 010 feature:feedback의 FeedbackModule이 내준다. 종료 처리·축하 port는 ReportModule에 있다.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -28,10 +27,6 @@ object ResultScreenModule {
     // 008 FatigueSectionMapper 전까지 피로 자리를 비운다.
     @Provides
     fun fatigueSectionSource(): FatigueSectionSource = FatigueSectionSource.None
-
-    // 010 FeedbackRepository 구현 전까지 AI 자리를 접는다.
-    @Provides
-    fun aiFeedbackSource(): AiFeedbackSource = AiFeedbackSource.Hidden
 
     // 012 XP 적립 전까지 XP 자리를 비운다.
     @Provides
