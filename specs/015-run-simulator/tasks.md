@@ -111,7 +111,7 @@ Epic: S15P31E104-234
 - [x] T047 [US1] 로컬 서버: `127.0.0.1:18765` NanoHTTPD+WebSocket, 정적 assets 제공(경로 traversal 거절), `POST /session`(토큰 확인 후 세션 키), WS 첫 auth, 포트 충돌 오류 표시 (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/SimulatorServer.kt)
 - [x] T048 [US1] 관찰 스트림: snapshot·input.batch·engine.changed·run.event·coaching.decision·source.changed·execution.finished 발행, sequence·virtualAtMs·order 부여, 재접속 replay, `GET /executions/{id}/snapshot`·`/events` (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/ObservationStream.kt)
 - [x] T049 [US1] 대시보드 shell: 토큰 입력과 세션 열기, WS 연결·재접속, snapshot 기준 상태와 누적 로그 복원, 미사용·SAMPLE 표시 (android/app/src/debug/assets/simulator/index.html, android/app/src/debug/assets/simulator/app.js)
-- [ ] T050 [P] [US1] 대시보드 지도: 코스·실제 위치·오차 위치·앱 기록 경로를 구분하고 GPS 공백은 잇지 않는다. OSM 타일 실패에도 경로는 보인다 (android/app/src/debug/assets/simulator/map.js)
+- [x] T050 [P] [US1] 대시보드 지도: 코스·실제 위치·오차 위치·앱 기록 경로를 구분하고 GPS 공백은 잇지 않는다. OSM 타일 실패에도 경로는 보인다 (android/app/src/debug/assets/simulator/map.js)
 - [ ] T051 [P] [US1] 대시보드 차트: 가상 시간축의 페이스·심박, 공급 값과 앱 계산 값 범례 분리, null은 0이 아닌 공백 (android/app/src/debug/assets/simulator/charts.js)
 - [ ] T052 [P] [US1] 대시보드 상태·로그 패널: 시나리오·seed·재생 상태·배속·가상 경과 시간, 달리기·구간·인터벌·피로·워치 상태, 가상 시각순 누적 이벤트 로그 (android/app/src/debug/assets/simulator/status.js)
 
