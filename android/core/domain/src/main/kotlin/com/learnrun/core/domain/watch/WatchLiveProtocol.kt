@@ -43,6 +43,16 @@ class WatchCommandApplier {
     private var lastSeq = 0L
     private val answered = mutableMapOf<Long, WatchCommandResult>()
 
+    /** 센서 시작이 실패해 방금 적용한 시작을 되돌린다. phone은 확인을 못 받아 PHONE으로 바꾼다. */
+    @Synchronized
+    fun abortStart(command: WatchRunCommand) {
+        if (command.runId != runId || command.type != WatchRunCommandType.START_MEASUREMENT) return
+        answered.remove(command.commandSeq)
+        state = WatchMeasurementState.IDLE
+        runId = null
+        lastSeq = 0
+    }
+
     @Synchronized
     fun apply(command: WatchRunCommand): WatchCommandAck {
         val result = resultOf(command)
@@ -141,6 +151,20 @@ data class WatchClockSync(
 ) {
     fun toPhoneNanos(watchNanos: Long): Long = watchNanos - offsetNanos
 }
+
+/** phone이 시각 보정을 위해 보내는 요청. [phoneSentNanos]는 phone 단조 시각이다. */
+data class WatchClockPing(
+    val phoneSentNanos: Long,
+    override val protocolVersion: String = WatchProtocol.VERSION,
+) : WatchMessage
+
+/** 워치의 시각 보정 응답. phone은 받은 시각을 더해 [WatchClock.sync]로 offset을 구한다. */
+data class WatchClockPong(
+    val phoneSentNanos: Long,
+    val watchReceivedNanos: Long,
+    val watchSentNanos: Long,
+    override val protocolVersion: String = WatchProtocol.VERSION,
+) : WatchMessage
 
 object WatchClock {
     /** phone 송신·워치 수신·워치 송신·phone 수신 단조 시각으로 offset을 구한다. 편도 지연은 왕복의 절반으로 본다. */

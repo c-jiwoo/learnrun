@@ -16,6 +16,7 @@ import androidx.health.services.client.pauseExercise
 import androidx.health.services.client.resumeExercise
 import androidx.health.services.client.startExercise
 import com.learnrun.core.domain.watch.HeartRatePolicy
+import com.learnrun.wear.connection.WearMeasurement
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -39,7 +40,7 @@ data class WearSensorSample(
  */
 class WearExerciseSensor(
     context: Context,
-) {
+) : WearMeasurement {
     private val client = HealthServices.getClient(context.applicationContext).exerciseClient
 
     /** 구독하는 동안만 운동 업데이트를 받는다. 세션 시작 전에 구독해야 첫 값을 놓치지 않는다. */
@@ -68,19 +69,19 @@ class WearExerciseSensor(
             awaitClose { client.clearUpdateCallbackAsync(callback) }
         }
 
-    suspend fun start() {
+    override suspend fun start() {
         client.startExercise(CONFIG)
     }
 
-    suspend fun pause() {
+    override suspend fun pause() {
         client.pauseExercise()
     }
 
-    suspend fun resume() {
+    override suspend fun resume() {
         client.resumeExercise()
     }
 
-    suspend fun end() {
+    override suspend fun end() {
         client.endExercise()
     }
 

@@ -1,0 +1,74 @@
+package com.learnrun.wear.connection
+
+import com.learnrun.core.domain.watch.WatchClockPing
+import com.learnrun.core.domain.watch.WatchCommandApplier
+import com.learnrun.core.domain.watch.WatchCommandResult
+import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchRunCommand
+import com.learnrun.core.domain.watch.WatchRunCommandType
+import kotlinx.coroutines.CancellationException
+
+/** 워치가 phone에 메시지를 보내는 통로. 실제 구현은 Data Layer 송신이다. */
+fun interface WearPhoneOutbox {
+    suspend fun send(message: WatchMessage)
+}
+
+/** 운동 측정 세션 조작. 실제 구현은 [com.learnrun.wear.sensor.WearExerciseSensor]다. */
+interface WearMeasurement {
+    suspend fun start()
+
+    suspend fun pause()
+
+    suspend fun resume()
+
+    suspend fun end()
+}
+
+/**
+ * phone에서 온 명령과 시각 보정 요청을 처리한다(013 T016, contracts/watch-live.md 2·3절).
+ *
+ * - 명령은 [WatchCommandApplier]로 적용하고 APPLIED일 때만 센서를 조작한다. DUPLICATE·REJECTED는 센서를 건드리지 않는다.
+ * - 처리 결과는 commandSeq별 ACK로 바로 답한다. 같은 명령이 다시 와도 같은 seq로 DUPLICATE를 답한다.
+ * - 센서 시작이 실패하면 시작을 되돌리고 REJECTED로 답한다. phone은 확인을 못 받아 10초 뒤 PHONE으로 바꾼다.
+ * - 시각 보정 요청에는 받은 시각을 남겨 바로 답한다.
+ */
+class WearMessageRouter(
+    private val applier: WatchCommandApplier,
+    private val measurement: WearMeasurement,
+    private val outbox: WearPhoneOutbox,
+    private val clockSync: WearClockSync,
+    private val elapsedRealtimeNanos: () -> Long,
+) {
+    suspend fun onMessage(message: WatchMessage) {
+        val receivedAt = elapsedRealtimeNanos()
+        when (message) {
+            is WatchRunCommand -> outbox.send(handle(message))
+            is WatchClockPing -> outbox.send(clockSync.respond(message, receivedAt))
+            else -> Unit
+        }
+    }
+
+    private suspend fun handle(command: WatchRunCommand) =
+        applier.apply(command).let { ack ->
+            if (ack.result != WatchCommandResult.APPLIED) return@let ack
+            try {
+                measurement.run(command.type)
+                ack
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 시작 실패는 되돌린다. 일시정지·재개·종료 실패는 phone 기록을 바꾸지 않으므로 적용한 것으로 답한다.
+                if (command.type != WatchRunCommandType.START_MEASUREMENT) return@let ack
+                applier.abortStart(command)
+                ack.copy(result = WatchCommandResult.REJECTED)
+            }
+        }
+
+    private suspend fun WearMeasurement.run(type: WatchRunCommandType) =
+        when (type) {
+            WatchRunCommandType.START_MEASUREMENT -> start()
+            WatchRunCommandType.PAUSE -> pause()
+            WatchRunCommandType.RESUME -> resume()
+            WatchRunCommandType.FINISH -> end()
+        }
+}

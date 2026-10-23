@@ -99,6 +99,17 @@ class WatchLiveProtocolTest {
         }
 
         @Test
+        fun `센서 시작이 실패해 되돌리면 같은 시작을 다시 받을 수 있다`() {
+            val start = command(1, WatchRunCommandType.START_MEASUREMENT)
+            applier.apply(start)
+
+            applier.abortStart(start)
+
+            assertEquals(WatchMeasurementState.IDLE, applier.state)
+            assertEquals(WatchCommandResult.APPLIED, applier.apply(start).result)
+        }
+
+        @Test
         fun `protocol major가 다르면 거절한다`() {
             val result = applier.apply(command(1, WatchRunCommandType.START_MEASUREMENT).copy(protocolVersion = "2.0"))
 
