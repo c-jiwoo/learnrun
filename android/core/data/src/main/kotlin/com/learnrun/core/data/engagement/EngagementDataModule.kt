@@ -62,6 +62,16 @@ abstract class EngagementDataModule {
         impl: com.learnrun.core.data.engagement.reminder.AlarmReminderScheduler,
     ): com.learnrun.core.domain.engagement.ReminderScheduler
 
+    @Binds
+    abstract fun notificationSettingsRepository(
+        impl: DefaultNotificationSettingsRepository,
+    ): com.learnrun.core.domain.engagement.NotificationSettingsRepository
+
+    // 알림 설정 올리기·받기(T067).
+    @Binds
+    @IntoSet
+    abstract fun notificationSettingsSyncPart(part: NotificationSettingsSyncPart): EngagementSyncPart
+
     // 알람 결과 기록 올리기(T059).
     @Binds
     @IntoSet
