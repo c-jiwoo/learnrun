@@ -10,19 +10,25 @@ import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import java.time.Duration
 
 /** phone Health Connect 읽기 권한. Health Connect가 없으면 둘 다 DENIED로 넘긴다. */
@@ -42,7 +48,8 @@ data class HealthConnectGrants(
  * - 워치 목록은 지금 연결된 node와 워치 앱이 남긴 상태 DataItem을 합친다. 꺼진 워치도 DataItem이 남아 있어 끊김으로 보인다.
  * - 앱 설치는 capability로, 측정 권한·모델·SDK는 워치 앱이 올린 DataItem으로 판단한다.
  * - 통신되고 앱이 있는 node는 [WatchLinkStore]에 연결 시각을 남겨 여러 워치 중 마지막 것을 고른다.
- * - Data Layer 변경 알림이 오지 않는 node 연결·해제를 놓치지 않도록 구독 중에는 [pollInterval]마다 다시 읽는다.
+ * - Data Layer 변경 알림이 오지 않는 node 연결·해제를 놓치지 않도록, 화면이 [observeState]·[observe]로 구독하는 동안만
+ *   [pollInterval]마다 다시 읽는다. 화면 밖에서 쓰는 [observeQuietly]는 변경 알림과 [refresh]로만 읽는다.
  * - Wearable API를 쓸 수 없으면(phone에 Wear OS 앱 없음) 워치 없음으로 본다.
  */
 class PhoneWatchConnection(
@@ -54,6 +61,9 @@ class PhoneWatchConnection(
     private val pollInterval: Duration = Duration.ofSeconds(30),
 ) : WatchStatusProvider {
     private val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    // 폴링을 켜는 구독 수. 0이면 ticks를 멈춘다.
+    private val pollers = MutableStateFlow(0)
 
     private val watches: Flow<Snapshot> =
         merge(refreshes, client.changes().catch { }, ticks())
@@ -67,23 +77,42 @@ class PhoneWatchConnection(
         }.distinctUntilChanged()
             .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), INITIAL)
 
-    /** 설정 화면용. 상태와 이유, 고른 워치를 함께 준다. */
-    fun observeState(): StateFlow<WatchConnectionState> = state
+    /** 설정 화면용. 상태와 이유, 고른 워치를 함께 준다. 구독하는 동안 폴링한다. */
+    fun observeState(): Flow<WatchConnectionState> = state.polling()
 
-    override fun observe(): Flow<WatchStatus> = state.map { it.status }.distinctUntilChanged()
+    /** 지금 상태. 설치·권한 화면을 열 대상 워치를 고를 때 쓴다. */
+    val currentState: WatchConnectionState get() = state.value
+
+    /** 005 시작 화면용. 구독하는 동안 폴링한다. */
+    override fun observe(): Flow<WatchStatus> = state.polling().map { it.status }.distinctUntilChanged()
+
+    /** 화면 밖에서 지켜볼 때 쓴다. 폴링하지 않고 Data Layer 변경 알림과 [refresh]로만 바뀐다. */
+    fun observeQuietly(): Flow<WatchStatus> = state.map { it.status }.distinctUntilChanged()
 
     /** 앱 복귀·설정 복귀처럼 워치 앱 상태가 바뀌었을 만한 때 다시 읽는다. */
     fun refresh() {
         refreshes.tryEmit(Unit)
     }
 
+    private fun <T> Flow<T>.polling(): Flow<T> = onStart { pollers.update { it + 1 } }.onCompletion { pollers.update { it - 1 } }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun ticks(): Flow<Unit> =
-        flow {
-            while (true) {
-                delay(pollInterval.toMillis())
-                emit(Unit)
+        pollers
+            .map { it > 0 }
+            .distinctUntilChanged()
+            .flatMapLatest { active ->
+                if (!active) {
+                    emptyFlow()
+                } else {
+                    flow {
+                        while (true) {
+                            delay(pollInterval.toMillis())
+                            emit(Unit)
+                        }
+                    }
+                }
             }
-        }
 
     private suspend fun read(): Snapshot {
         val snapshot =

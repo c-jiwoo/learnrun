@@ -9,15 +9,17 @@ import java.time.Instant
 
 /**
  * 이 기기에서 사용자가 워치 연결을 시작했는지와 node별 마지막 연결 시각.
- * 계정 DB가 아니라 기기 값이라 SharedPreferences에 둔다. 앱을 다시 설치하면 사라지고,
- * 그때는 [WatchPermissionCoordinator]가 프로필의 연결 이력으로 [linked]를 되살린다(US5-5).
- * [prefs]가 null이면 메모리에만 둔다.
+ * 계정 DB가 아니라 기기 값이라 SharedPreferences에 두고, 연결 의도를 만든 계정을 [Links.owner]로 함께 남긴다.
+ * 로그인한 계정이 [Links.owner]와 다르거나 앱을 다시 설치해 값이 없으면 [WatchPermissionCoordinator]가
+ * 그 계정 프로필의 연결 이력으로 다시 맞춘다(US5-5). [prefs]가 null이면 메모리에만 둔다.
  */
 class WatchLinkStore(
     private val prefs: SharedPreferences? = null,
 ) {
     data class Links(
         val linked: Boolean = false,
+        // 연결 의도를 정한 계정 id. 다른 계정의 의도가 이 계정 프로필에 쓰이지 않게 한다.
+        val owner: String? = null,
         val lastConnectedAt: Map<String, Instant> = emptyMap(),
     )
 
@@ -27,7 +29,10 @@ class WatchLinkStore(
 
     fun observe(): Flow<Links> = state.asStateFlow()
 
-    fun setLinked(linked: Boolean) = save { it.copy(linked = linked) }
+    fun setLinked(
+        linked: Boolean,
+        owner: String? = current.owner,
+    ) = save { it.copy(linked = linked, owner = owner) }
 
     /** 연결을 확인한 node의 시각을 남긴다. 이미 더 늦은 시각이 있으면 그대로 둔다. */
     fun markConnected(
@@ -46,6 +51,7 @@ class WatchLinkStore(
             prefs?.edit()?.apply {
                 clear()
                 putBoolean(KEY_LINKED, state.value.linked)
+                state.value.owner?.let { putString(KEY_OWNER, it) }
                 state.value.lastConnectedAt.forEach { (nodeId, at) -> putLong(CONNECTED_PREFIX + nodeId, at.toEpochMilli()) }
                 apply()
             }
@@ -56,6 +62,7 @@ class WatchLinkStore(
         val all = prefs?.all.orEmpty()
         return Links(
             linked = all[KEY_LINKED] as? Boolean ?: false,
+            owner = all[KEY_OWNER] as? String,
             lastConnectedAt =
                 all
                     .filterKeys { it.startsWith(CONNECTED_PREFIX) }
@@ -67,6 +74,7 @@ class WatchLinkStore(
     companion object {
         const val PREFS_NAME = "learnrun-watch-link"
         private const val KEY_LINKED = "linked"
+        private const val KEY_OWNER = "owner"
         private const val CONNECTED_PREFIX = "connectedAt/"
     }
 }

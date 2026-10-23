@@ -3,19 +3,29 @@ package com.learnrun.core.data.watch
 import app.cash.turbine.test
 import com.learnrun.core.data.health.HealthConnectPermissionSource
 import com.learnrun.core.data.health.HealthConnectPermissionStore
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.port.GoalChangeInput
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.watch.WatchSetupIssue
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -35,7 +45,9 @@ class WatchPermissionCoordinatorTest {
     private val profiles =
         InMemoryProfileRepository(Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000101")), clock, SeededIdGenerator(13))
 
-    private fun TestScope.coordinator(): WatchPermissionCoordinator {
+    private fun TestScope.coordinator(
+        profiles: ProfileRepository = this@WatchPermissionCoordinatorTest.profiles,
+    ): WatchPermissionCoordinator {
         val connection =
             PhoneWatchConnection(
                 client = client,
@@ -143,6 +155,59 @@ class WatchPermissionCoordinatorTest {
             }
         }
 
+    @Test
+    fun `다른 계정으로 바뀌면 이전 계정의 연결 의도를 쓰지 않는다`() =
+        runTest {
+            pairedWatch()
+            val accounts = SwitchableProfiles(ACCOUNT_A)
+            val coordinator = coordinator(accounts)
+            coordinator.start()
+            coordinator.connect()
+            assertTrue(accounts.observe().first { it.watchConnected }.watchConnected)
+
+            accounts.switchTo(ACCOUNT_B)
+            runCurrent()
+            advanceTimeBy(1_000)
+            runCurrent()
+
+            assertFalse(links.current.linked)
+            assertEquals(ACCOUNT_B.toString(), links.current.owner)
+            assertFalse(accounts.observe().first().watchConnected)
+        }
+
+    @Test
+    fun `원래 계정으로 돌아오면 그 계정의 연결 이력으로 되살린다`() =
+        runTest {
+            pairedWatch()
+            val accounts = SwitchableProfiles(ACCOUNT_A)
+            val coordinator = coordinator(accounts)
+            coordinator.start()
+            coordinator.connect()
+            accounts.observe().first { it.watchConnected }
+
+            accounts.switchTo(ACCOUNT_B)
+            runCurrent()
+            accounts.switchTo(ACCOUNT_A, watchConnected = true)
+            runCurrent()
+
+            assertTrue(links.current.linked)
+            assertEquals(ACCOUNT_A.toString(), links.current.owner)
+        }
+
+    @Test
+    fun `연결 의도가 없으면 Data Layer를 읽지 않는다`() =
+        runTest {
+            pairedWatch()
+            coordinator().start()
+
+            runCurrent()
+            advanceTimeBy(60_000)
+            runCurrent()
+
+            assertFalse(links.current.linked)
+            assertEquals(0, client.reads)
+        }
+
     // 원하는 이유가 올 때까지 넘기고 그 이유를 돌려준다. null은 연결됨이다.
     private suspend fun app.cash.turbine.ReceiveTurbine<WatchSetup>.awaitUntilIssue(
         predicate: (WatchSetupIssue?) -> Boolean,
@@ -151,6 +216,36 @@ class WatchPermissionCoordinatorTest {
             val issue = awaitItem().connection.issue
             if (predicate(issue)) return issue
         }
+    }
+
+    /** 로그인 계정을 바꿀 수 있는 프로필 대역. 계정마다 연결 이력을 따로 둔다. */
+    private class SwitchableProfiles(
+        first: Id,
+    ) : ProfileRepository {
+        private val saved = mutableMapOf<Id, Boolean>()
+        private val current = MutableStateFlow(UserProfile.initial(first))
+
+        fun switchTo(
+            account: Id,
+            watchConnected: Boolean = saved[account] ?: false,
+        ) {
+            saved[account] = watchConnected
+            current.value = UserProfile.initial(account).copy(watchConnected = watchConnected)
+        }
+
+        override fun observe(): Flow<UserProfile> = current
+
+        override suspend fun patch(patch: ProfilePatch): DomainResult<UserProfile> {
+            val updated = current.value.copy(watchConnected = (patch.watchConnected as? Patch.Set)?.value ?: current.value.watchConnected)
+            saved[updated.userId] = updated.watchConnected
+            current.value = updated
+            return DomainResult.Success(updated)
+        }
+
+        override suspend fun reserveChange(input: GoalChangeInput): DomainResult<GoalChangeReservation> =
+            DomainResult.Failure(DomainError.Offline)
+
+        override suspend fun cancelChange(id: Id): DomainResult<Unit> = DomainResult.Failure(DomainError.Offline)
     }
 
     private class FakeHealthSource : HealthConnectPermissionSource {
@@ -163,5 +258,7 @@ class WatchPermissionCoordinatorTest {
 
     private companion object {
         const val NODE = "watch-node-1"
+        val ACCOUNT_A: Id = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d0000a013"))
+        val ACCOUNT_B: Id = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d0000b013"))
     }
 }

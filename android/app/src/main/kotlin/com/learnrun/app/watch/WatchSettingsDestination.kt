@@ -43,9 +43,7 @@ fun WatchSettingsDestination(
         }
 
     fun activeNodeId(): String? =
-        dependencies.connection
-            .observeState()
-            .value.watch
+        dependencies.connection.currentState.watch
             ?.nodeId
     WatchSettingsRoute(
         controller = dependencies.controller,

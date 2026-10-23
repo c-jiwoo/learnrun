@@ -9,6 +9,8 @@ import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.fake.FixedClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -22,8 +24,8 @@ class PhoneWatchConnectionTest {
     private val links = WatchLinkStore()
     private val grants = MutableStateFlow(HealthConnectGrants(GrantState.GRANTED, GrantState.GRANTED))
 
-    private fun TestScope.connection() =
-        PhoneWatchConnection(client, links, grants, clock, backgroundScope, pollInterval = Duration.ofHours(1))
+    private fun TestScope.connection(pollInterval: Duration = Duration.ofHours(1)) =
+        PhoneWatchConnection(client, links, grants, clock, backgroundScope, pollInterval)
 
     private fun report(
         nodeId: String = NODE,
@@ -120,6 +122,46 @@ class PhoneWatchConnectionTest {
                 links.setLinked(false)
                 assertEquals(WatchStatus.NOT_PAIRED, awaitItem())
             }
+        }
+
+    @Test
+    fun `화면 밖 조용한 구독은 시간이 지나도 Data Layer를 다시 읽지 않는다`() =
+        runTest {
+            val connection = connection(pollInterval = Duration.ofSeconds(1))
+
+            connection.observeQuietly().test {
+                awaitItem()
+                // 구독 시작 때의 첫 읽기가 끝난 뒤를 기준으로 본다.
+                runCurrent()
+                val reads = client.reads
+                advanceTimeBy(10_000)
+                runCurrent()
+
+                assertEquals(reads, client.reads)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `화면이 구독하는 동안만 주기적으로 다시 읽는다`() =
+        runTest {
+            val connection = connection(pollInterval = Duration.ofSeconds(1))
+
+            connection.observeState().test {
+                awaitItem()
+                runCurrent()
+                val before = client.reads
+                advanceTimeBy(3_500)
+                runCurrent()
+
+                assertEquals(before + 3, client.reads)
+                cancelAndIgnoreRemainingEvents()
+            }
+            val afterScreen = client.reads
+            advanceTimeBy(10_000)
+            runCurrent()
+
+            assertEquals(afterScreen, client.reads)
         }
 
     @Test

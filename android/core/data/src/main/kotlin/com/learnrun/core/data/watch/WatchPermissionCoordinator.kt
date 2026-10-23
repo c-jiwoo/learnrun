@@ -10,11 +10,14 @@ import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.watch.WatchConnectionState
 import com.learnrun.core.domain.watch.WatchStatus
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -32,7 +35,9 @@ data class WatchSetup(
  * - 연결을 누르면 기기 연결 의도를 켜고, 상태가 처음 CONNECTED가 되면 001 프로필 `watchConnected`를 true로 남긴다.
  * - 해제하면 연결 의도를 끄고 프로필을 false로 바꾼다. 이미 저장된 심박은 지우지 않는다(US1-3).
  * - 워치 측정 권한은 워치 앱이 Data Layer로 알린 값을, Health Connect 권한은 phone에서 따로 읽는다.
- * - 앱을 다시 설치하면 기기 연결 의도는 사라지지만 프로필 이력이 true면 되살리고 권한은 다시 묻는다(US5-5).
+ * - 연결 의도는 그것을 만든 계정과 함께 저장한다. 로그인한 계정이 다르거나 앱을 다시 설치해 의도가 없으면
+ *   그 계정 프로필의 연결 이력으로 맞춘다. 다른 계정의 의도가 이 계정 프로필에 쓰이지 않고, 재설치 뒤에는 권한만 다시 묻는다(US5-5).
+ * - 연결 확인은 연결 의도가 있을 때만 폴링 없이 지켜본다. 워치를 쓰지 않는 사용자는 Data Layer를 읽지 않는다.
  */
 class WatchPermissionCoordinator(
     private val connection: PhoneWatchConnection,
@@ -43,25 +48,54 @@ class WatchPermissionCoordinator(
 ) {
     fun observe(): Flow<WatchSetup> = combine(connection.observeState(), healthConnect.observe(), ::WatchSetup)
 
-    /** app 시작 때 한 번 부른다. 프로필 이력 복원과 연결 확인 시 프로필 갱신을 계속 지켜본다. */
+    /** app 시작 때 한 번 부른다. 계정별 연결 의도 맞추기와 연결 확인 시 프로필 갱신을 계속 지켜본다. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun start() {
-        scope.launch {
-            if (profiles.observe().first().watchConnected && !links.current.linked) links.setLinked(true)
-            refresh()
-        }
-        // 연결됐는데 이력이 아직 false일 때만 한 번 남긴다. 해제 직후에는 연결 의도가 꺼져 있어 다시 쓰지 않는다.
-        combine(connection.observe(), profiles.observe().map { it.watchConnected }) { status: WatchStatus, saved: Boolean ->
-            status == WatchStatus.CONNECTED && !saved
-        }.distinctUntilChanged()
+        // 같은 계정이면 그대로 둔다. 연결을 눌렀지만 아직 연결되기 전이라 이력이 false일 수 있다.
+        profiles
+            .observe()
+            .distinctUntilChanged { old, new -> old.userId == new.userId }
+            .onEach { profile ->
+                val owner = profile.userId.toString()
+                if (links.current.owner != owner) links.setLinked(profile.watchConnected, owner)
+            }.launchIn(scope)
+        scope.launch { healthConnect.refresh() }
+        // 연결됐는데 이력이 아직 false일 때만 한 번 남긴다. 연결 의도가 없으면 상태를 구독하지 않는다.
+        links
+            .observe()
+            .map { it.linked }
+            .distinctUntilChanged()
+            .flatMapLatest { linked ->
+                if (!linked) {
+                    flowOf(false)
+                } else {
+                    combine(
+                        connection.observeQuietly(),
+                        profiles.observe().map { it.watchConnected },
+                    ) { status: WatchStatus, saved: Boolean ->
+                        status == WatchStatus.CONNECTED && !saved
+                    }
+                }
+            }.distinctUntilChanged()
+            // 해제 직후 프로필이 false로 바뀐 값이 의도 변경보다 먼저 도착할 수 있어, 저장 직전에 의도를 다시 본다.
             .filter { needsSave -> needsSave && links.current.linked }
             .onEach { profiles.patch(ProfilePatch(watchConnected = Patch.Set(true))) }
             .launchIn(scope)
     }
 
-    /** 설정의 "갤럭시 워치 연결". 이후 설치·권한 단계는 상태의 이유로 안내한다. */
+    /** 설정의 "갤럭시 워치 연결". 지금 로그인한 계정의 의도로 남기고, 설치·권한 단계는 상태의 이유로 안내한다. */
     fun connect() {
-        links.setLinked(true)
-        scope.launch { refresh() }
+        scope.launch {
+            links.setLinked(
+                true,
+                profiles
+                    .observe()
+                    .first()
+                    .userId
+                    .toString(),
+            )
+            refresh()
+        }
     }
 
     suspend fun disconnect(): DomainResult<UserProfile> {
