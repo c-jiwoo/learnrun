@@ -1,14 +1,19 @@
 package com.learnrun.feature.prerun
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.learnrun.core.designsystem.component.LearnRunAlertDialog
 import com.learnrun.core.domain.assessment.model.AssessmentPlan
 import com.learnrun.core.domain.interval.IntervalPlan
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.prerun.PreRunPhrases
+import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 
@@ -48,10 +53,18 @@ fun PreRunDestination(
     slots: PreRunSlots,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onPermission: (PermissionCardKind) -> Unit = {},
+    onWatchSettings: () -> Unit = {},
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.collectGps() }
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val painNotice by viewModel.painNotice.collectAsStateWithLifecycle()
     val checkInAdvance by viewModel.checkInAdvance.collectAsStateWithLifecycle()
+    val gpsJumpNotice by viewModel.gpsJumpNotice.collectAsStateWithLifecycle()
+    val watchSent by viewModel.watchSent.collectAsStateWithLifecycle()
     PreRunScreen(
         state = state,
         slots = slots,
@@ -64,6 +77,13 @@ fun PreRunDestination(
         onConfirmCheckIn = viewModel::confirmCheckIn,
         onPrimaryAction = viewModel::start,
         checkInAdvance = checkInAdvance,
+        gpsJumpNotice = gpsJumpNotice,
+        onPermission = onPermission,
+        onToggleRunMode = viewModel::toggleRunMode,
+        onRunMode = viewModel::onRunMode,
+        onPhonePosition = viewModel::onPhonePosition,
+        onWatchSettings = onWatchSettings,
+        watchSent = watchSent,
     )
     if (painNotice) LearnRunAlertDialog("오늘은 가볍게 가요", PreRunPhrases.text(PreRunPhrases.PAIN_NOTICE), "확인", viewModel::dismissPainNotice)
 }

@@ -521,7 +521,11 @@ class ObserveTodayRunPlanTest {
                 clock.advance(Duration.ofDays(7))
                 // 프로필 invalidation으로 재평가해도 새 주 첫 빈도를 고정한다.
                 account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = 5).toEntity(null, null))
-                val monday = awaitItem()
+                // Room 변경 알림은 백그라운드 스레드에서 늦게 올 수 있다. 앞선 변경(빈도 4)이 만든 같은 주 값은 넘기고 새 주 값을 기다린다.
+                var monday = awaitItem()
+                while (monday.weekStart != week.plusWeeks(1)) {
+                    monday = awaitItem()
+                }
                 assertEquals(week.plusWeeks(1), monday.weekStart)
                 assertEquals(5, monday.weeklyFrequency)
                 assertEquals(0, monday.completedRuns)

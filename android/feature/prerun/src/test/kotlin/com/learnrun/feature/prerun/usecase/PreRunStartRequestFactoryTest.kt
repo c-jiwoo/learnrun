@@ -80,6 +80,18 @@ class PreRunStartRequestFactoryTest {
         )
 
     @Test
+    fun `선택한 휴대폰 위치 세 값과 초안 우선 순위를 요청에 그대로 반영한다`() {
+        for (position in PhonePosition.entries) {
+            val request = factory.create(draft.copy(phonePosition = position), state, profile).getOrNull()!!
+            assertEquals(position, request.start.phonePosition)
+        }
+        val selected =
+            com.learnrun.core.domain.prerun.model
+                .RunModeSummary(RunMode.PHONE, null, true, true)
+        assertTrue(factory.create(draft, state.copy(runModeSummary = selected), profile) is DomainResult.Failure)
+    }
+
+    @Test
     fun `스테이지 요청은 체크인 부위 순서와 선택과 계획 버전을 보존한다`() {
         val request = factory.create(draft, state, profile).getOrNull()!!
         assertEquals(RunPolicyKey.STAGE, RunPolicyKey.of(request.start.kind))
