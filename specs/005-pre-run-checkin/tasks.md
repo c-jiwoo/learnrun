@@ -173,7 +173,7 @@ Epic: S15P31E104-139
 
 ### Tests for User Story 5
 
-- [ ] T058 [P] [US5] Compose UI test: 신규 설치는 켜짐, 설정에서 끄면 시작 화면 꺼짐, 시작 화면에서 켜면 설정 켜짐과 시작 요청 `autoPause = true`(US5-1~3, FR-029~031) (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/AutoPauseSyncTest.kt)
+- [x] T058 [P] [US5] Compose UI test: 신규 설치는 켜짐, 설정에서 끄면 시작 화면 꺼짐, 시작 화면에서 켜면 설정 켜짐과 시작 요청 `autoPause = true`(US5-1~3, FR-029~031) (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/AutoPauseSyncTest.kt)
 
 ### Implementation for User Story 5
 
