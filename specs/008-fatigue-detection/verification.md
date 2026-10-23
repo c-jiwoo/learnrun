@@ -1,5 +1,32 @@
 # 008 검증 기록
 
+## test: US4 결과 섹션·고칠 점 구현 검증 (2026-10-23)
+
+- Phase 6, S008-U4, Jira `S15P31E104-196`, T055~T059를 구현했다. 기반 브랜치는 US3가 merge된 `dev` `3c6cf2d9`다.
+- 008 결과 모델을 원본으로 만들고 009 임시 모델은 typealias로 연결했다. 매퍼는 저장된 신호·판정·제외 구간만 읽는다. 첫 FATIGUE, 없으면 첫 OVERLOAD를 고르고 문구와 고칠 점 숫자는 같은 evidence를 쓴다. 숫자는 원래 정밀도를 유지하며 표시만 반올림한다.
+- 미판정·대기는 신호와 고칠 점을 숨긴다. 심박 시계열이 없으면 심박 항목을 만들지 않으며, 비교 불가 심박을 안정적이었다고 표시하지 않는다. 009 결과 섹션 바인딩과 판정 엔진의 고칠 점 입력을 실제 매퍼로 연결했다. 화면 배치는 변경하지 않았다.
+- 추가 테스트 20개가 통과했다: 섹션 매퍼 16개, SC-004 시계열 재계산·표시 반올림 2개, SCREEN 수치 괄호 문구 검사 1개, 009 섹션·고칠 점 바인딩 1개. 원시 표본을 지워도 저장된 근거 표시가 바뀌지 않는지, 겹친 일시정지·멈춤을 한 번만 빼는지도 확인했다.
+- GAP 없는 3분 저하 표본은 기존 4분 지속 기준상 신호가 없는 것이 정상이다. 숫자 재계산 검증에는 신호가 발생하는 5분 저하 표본을 사용했다.
+
+```powershell
+.\gradlew.bat :core:domain:ktlintFormat :feature:report:ktlintFormat :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :feature:report:testDebugUnitTest :core:domain:checkCoachPhrases :core:domain:ktlintCheck :feature:report:ktlintCheck :core:domain:lint :feature:report:lintDebug :app:assembleFakeDebug --continue --console=plain --max-workers=2
+```
+
+| 검사 | 결과 |
+| --- | --- |
+| core:domain | 1,381개 통과 |
+| core:fixtures | 334개 통과 |
+| feature:fatigue | 44개 통과 |
+| feature:report | 176개 중 174개 통과·기존 2개 실패 |
+| 합계 | 1,935개 중 1,933개 통과·2개 실패, 오류·건너뜀 0개 |
+| 코치 문구 | 전체 70개, 위반 0건, 기존 VOICE 길이 경고 2건(`assessment.start`, `split.km`) |
+| domain·report ktlint / lint | 통과 |
+| 휴대폰 FakeDebug APK | 빌드 통과 |
+
+- 명령 전체는 기존 `CardImageTest` 2건 때문에 `BUILD FAILED`(4분 57초)다. FileProvider가 Windows 임시 파일을 포함하는 root를 찾지 못한 오류와 사진 decoder의 null 반환 오류이며 US3 검증 기록과 같다. 해당 구현·테스트는 이번 US4에서 변경하지 않았다. 원인이 Windows에만 있는지는 확정하지 않았으며 통과로 처리하지 않는다.
+- 로그: `%TEMP%\learnrun-us4-validation.log`. 테스트 XML은 각 모듈의 `build/test-results/`에 있다. APK: `android/app/build/outputs/apk/fake/debug/app-fake-debug.apk`.
+- 009 연결은 바인딩 테스트와 앱 Hilt 빌드로 확인했다. 실기기 결과 화면 조작·실제 워치 입력·TTS 실측·원격 CI는 이 검증에 포함하지 않았다. Phase 7의 별도 연동·성능·라벨 평가는 완료로 표시하지 않는다.
+
 ## fix: 시작 확인이 페이지 읽기 실패로 끊기면 커서부터 이어 확인 (2026-10-23)
 
 - 리뷰: 시작 확인이 페이지를 읽다 예외가 나면 확인 전체가 멈추고, 읽지 못한 페이지의 기록은 다음 실행까지 복구되지 않았다. 알림을 놓친 기록에게는 시작 확인이 유일한 복구 경로라 수정했다.
