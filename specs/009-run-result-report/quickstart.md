@@ -8,7 +8,7 @@
 cd android
 ./gradlew :core:domain:test --tests "com.learnrun.core.domain.report.*"
 ./gradlew :feature:report:testDebugUnitTest
-./gradlew :core:data:testDebugUnitTest --tests "*UploadHold*"            # 짧은 기록 전송 보류
+./gradlew :core:data:testServerDebugUnitTest --tests "*UploadHold*"            # 짧은 기록 전송 보류
 ./gradlew :feature:tracking:testDebugUnitTest --tests "*ShortRunHold*"   # 006 종료 연동
 ./gradlew :feature:report:connectedDebugAndroidTest     # Compose UI, 에뮬레이터 API 28·37
 ./gradlew :benchmark:connectedBenchmarkAndroidTest      # 실기기 release 빌드
