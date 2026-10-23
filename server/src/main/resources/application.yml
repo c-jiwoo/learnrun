@@ -31,6 +31,17 @@ spring:
 
 # 비밀값은 환경 변수로만 받는다. 값은 프로필별 파일에서 바인딩한다.
 learnrun:
+  # 005 바람 예보(specs/005-pre-run-checkin research §3). fake | kma. kma는 서비스 키가 있을 때만 켜지고, 없으면 기동 경고 뒤 fake를 쓴다.
+  weather:
+    provider: fake
+    attribution: 기상청
+    # 초단기예보는 매시 발표되므로 65분을 넘기지 않는다.
+    cache-ttl: 65m
+    kma:
+      base-url: https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0
+      # 공공데이터포털 일반 인증키(Decoding). 저장소에 넣지 않고 환경 변수로만 받는다.
+      service-key: ${LEARNRUN_WEATHER_KMA_SERVICE_KEY:}
+      timeout: 3s
   # 010 AI 한 줄 피드백(specs/010-ai-feedback research R7·R8·R10·R12·R14). 시간·횟수는 모두 초안 값이다.
   feedback:
     # fake | gms. gms는 아래 gms 값이 모두 채워졌을 때만 켜지고, 아니면 기동 경고 뒤 fake를 쓴다.
