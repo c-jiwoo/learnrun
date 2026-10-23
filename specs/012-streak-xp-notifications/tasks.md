@@ -73,7 +73,7 @@ Epic: S15P31E104-241
 - [x] T022 [US1] 서버 `XpRuleTable`·`XpAwardService` 구현: 001 규칙대로 커밋 뒤에 받는다. `POST /me/runs:sync`는 `RunAreaApplied`(AFTER_COMMIT), `POST /me/foundation:sync`의 측정 저장은 `FoundationSyncHook`에서 커밋 뒤 콜백, 빠진 경우는 조회 앞 `reconcile`로 메운다, 조건은 T020과 같은 `tracking.completed`+종류, `(userId, runId)` unique로 한 번만 생성 (server/src/main/java/com/learnrun/engagement/xp/XpAwardService.java)
 - [x] T023 [US1] `GET /me/xp-awards?cursor` 구현 (server/src/main/java/com/learnrun/engagement/api/XpAwardController.java)
 - [x] T024 [US1] `XpRepository` 구현(`observeRunAward`·`observeTotal`·`observeAwards`)과 증분 조회 결과로 `PROVISIONAL`→`CONFIRMED` 병합 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultXpRepository.kt)
-- [ ] T025 [P] [US1] `XpRepositoryXpSource` 구현과 009 `ResultScreenModule`의 `XpSource.None` 기본값을 012 구현으로 교체 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/XpRepositoryXpSource.kt)
+- [x] T025 [P] [US1] `XpRepositoryXpSource` 구현과 009 `ResultScreenModule`의 `XpSource.None` 기본값을 012 구현으로 교체 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/XpRepositoryXpSource.kt)
 - [ ] T026 [US1] `EngagementSummaryHeader`에 누적 XP 표시 구현 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/EngagementSummaryHeader.kt)
 - [ ] T027 [P] [US1] `HomeEngagementBar`에 누적 XP 표시 구현(시안 190:2·194:2 상단 왼쪽, `LearnRunTheme` 토큰만 사용, 상태별 `@Preview`) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/HomeEngagementBar.kt)
 - [ ] T028 [US1] 004 `StageHomeScreen`에 `topBarContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절, null이면 그리지 않음)와 기존 화면 테스트 갱신 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
