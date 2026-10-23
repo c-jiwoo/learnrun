@@ -5,6 +5,7 @@ import com.learnrun.core.data.network.dto.TrackingDto
 import com.learnrun.core.data.network.dto.toDto
 import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.PauseKind
@@ -19,7 +20,6 @@ import com.learnrun.core.domain.tracking.GuidanceTicket
 import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.LocationUpdates
-import com.learnrun.core.domain.tracking.NoPolicyInput
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunPolicyKey
 import com.learnrun.core.domain.tracking.RunSample
@@ -120,14 +120,19 @@ class SimulationHarness(
 
     init {
         val policy = policyFor(context)
-        val policyState = policy.encodeState(policy.initialState(NoPolicyInput, context.start))
+        val policyInput =
+            when (val input = SimulatorStart.policyInput(scenario, context.kind)) {
+                is DomainResult.Success -> input.value
+                is DomainResult.Failure -> error("시나리오 정책 입력을 읽지 못했다: ${input.error}")
+            }
+        val policyState = policy.encodeState(policy.initialState(policyInput, context.start))
         engine =
             RunEngine(
                 context = context,
                 session = RunSessions.fresh(context, timeline.clock, timeline.monotonic, config, policyState),
                 restored = null,
                 policy = policy,
-                policyInput = NoPolicyInput,
+                policyInput = policyInput,
                 config = config,
                 clock = timeline.clock,
                 monotonic = timeline.monotonic,
@@ -232,7 +237,8 @@ class SimulationHarness(
     private fun policyFor(context: RunContext) =
         when (context.policy) {
             RunPolicyKey.STAGE -> StageRunPolicy
-            else -> error("${context.policy} 정책은 아직 harness에 붙이지 않았다(T035 인터벌 시나리오에서 정한다)")
+            RunPolicyKey.INTERVAL -> IntervalPolicy
+            RunPolicyKey.ASSESSMENT -> error("측정 정책(003)은 기본 시나리오에 없다")
         }
 
     /** 세션 행과 중간 저장·종료 확정을 메모리에 남긴다. */

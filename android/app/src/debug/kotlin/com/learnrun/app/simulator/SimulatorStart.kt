@@ -8,12 +8,26 @@ import com.learnrun.core.data.network.dto.WeatherHourDto
 import com.learnrun.core.data.network.dto.toDomain
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.interval.HeartRateBasis
+import com.learnrun.core.domain.interval.IntervalPlanInput
+import com.learnrun.core.domain.interval.IntervalPlanner
+import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.IntervalSource
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.WeatherHour
+import com.learnrun.core.domain.tracking.NoPolicyInput
+import com.learnrun.core.domain.tracking.PolicyInput
 import com.learnrun.core.simulator.scenario.Scenario
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonPrimitive
 import java.util.UUID
 
 /**
@@ -55,6 +69,50 @@ object SimulatorStart {
             )
         return dto.toDomain()
     }
+
+    /**
+     * 정책 입력. 인터벌이면 `startCondition.policyInput`의 007 IntervalPlanInput(contracts/interval-plan.md)으로 실제 IntervalPlanner가 구성을 만든다.
+     * 다른 종류는 입력이 없다(null이어야 한다).
+     */
+    fun policyInput(
+        scenario: Scenario,
+        kind: RunKind,
+    ): DomainResult<PolicyInput> {
+        val element = (scenario.initialData["startCondition"] as? JsonObject)?.get("policyInput")
+        if (kind != RunKind.INTERVAL) {
+            return if (element == null || element is JsonNull) DomainResult.Success(NoPolicyInput) else invalid("policyInput")
+        }
+        val input = element as? JsonObject ?: return invalid("policyInput")
+        val plan =
+            runCatching {
+                IntervalPlanInput(
+                    selectedKind = RunKind.valueOf(input.text("selectedKind")),
+                    source = IntervalSource.valueOf(input.text("source")),
+                    experience = Experience.valueOf(input.text("experience")),
+                    selectedStageNumber = input.number("selectedStageNumber").toInt(),
+                    stageTargetPace =
+                        (input.getValue("stageTargetPace") as JsonObject).let {
+                            PaceRange(fastSecPerKm = it.number("fastSecPerKm"), slowSecPerKm = it.number("slowSecPerKm"))
+                        },
+                    mode = RunMode.valueOf(input.text("mode")),
+                    heartRateBasis =
+                        (input["heartRateBasis"] as? JsonObject)?.let {
+                            HeartRateBasis(
+                                maxHeartRate = it.number("maxHeartRate").toInt(),
+                                estimated = it.getValue("estimated").jsonPrimitive.boolean,
+                            )
+                        },
+                )
+            }.getOrElse { return invalid("policyInput") }
+        return IntervalPlanner.build(plan)
+    }
+
+    private fun JsonObject.text(key: String): String = getValue(key).jsonPrimitive.content
+
+    private fun JsonObject.number(key: String): Double = getValue(key).jsonPrimitive.double
+
+    private fun invalid(field: String): DomainResult<Nothing> =
+        DomainResult.Failure(DomainError.Validation("initialData.startCondition.$field"))
 
     fun weather(scenario: Scenario): List<WeatherHour> {
         val element = scenario.initialData["weather"] ?: return emptyList()

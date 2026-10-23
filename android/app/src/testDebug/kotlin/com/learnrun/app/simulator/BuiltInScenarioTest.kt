@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * T033·T034: 기본 시나리오를 실제 엔진으로 재생해 기대 결과(expected.assertions)와 입력 digest를 확인한다.
+ * T033~T035: 기본 시나리오를 실제 엔진으로 재생해 기대 결과(expected.assertions)와 입력 digest를 확인한다.
  * 기대값은 엔진을 돌린 값을 옮긴 것이 아니라 006 규칙에서 정했다. 근거:
  *
  * normal-run(목표 7:00~7:30/km, 25분 유지, 7:15/km로 26분, 오차·바람 없음)
@@ -31,6 +31,13 @@ import org.robolectric.annotation.Config
  * - back-in-range: 빠름에서 범위 안으로 확정될 때 "목표 페이스예요" 한 번.
  * - no-first-km-cue: 빠름 확정은 1km(7:15) 뒤라 처음 1km 문구가 아니다.
  * - no-sway-cue: 페이스 방향 전환이 150초 떨어져 있어 60초 창 안에 두 번 바뀌지 않는다.
+ *
+ * interval-run(007 기본 구성: 워밍업 5분, 빠른 1분·회복 2분 6회, 쿨다운 3분 = 이동 26분. 빠른 구간 6:45/km, 회복 8:00/km, 그 밖 7:15/km, 27분에 종료)
+ * - fourteen-intervals: 구간 1 + 12 + 1 = 14개(IntervalPlanner).
+ * - planned-work·finished-work·completed: 일하는 구간 12개를 모두 이동 시간으로 채운다(이동 26분 < 27분).
+ * - pre-*·fast·recovery·cooldown: 전환마다 10초 전 예고와 전환 안내를 한 번씩 한다(빠른 6, 회복 6, 쿨다운 1).
+ * - done: 쿨다운이 끝나면 "인터벌을 마쳤어요" 한 번(FR-029).
+ * - no-goal-cue: 007은 006 목표 달성 안내를 끈다.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -65,4 +72,7 @@ class BuiltInScenarioTest {
 
     @Test
     fun `pace-excursion 기대 결과`() = verify("pace-excursion")
+
+    @Test
+    fun `interval-run 기대 결과`() = verify("interval-run")
 }
