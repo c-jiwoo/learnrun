@@ -34,6 +34,8 @@ interface WearMeasurement {
  * - 센서 시작이 실패하면 시작을 되돌리고 REJECTED로 답한다. phone은 확인을 못 받아 10초 뒤 PHONE으로 바꾼다.
  * - 시각 보정 요청에는 받은 시각을 남겨 바로 답한다.
  * - 메시지는 한 번에 하나씩 처리한다. 앞 명령의 센서 조작이 끝난 뒤 다음 명령을 적용한다.
+ * - 답을 보내지 못해도(phone 연결 끊김) 명령은 적용한 채 다음 메시지로 넘어간다. 시작 확인을 못 받은 phone은
+ *   10초 뒤 휴대폰만으로 바꾸고 종료 명령을 보낸다. 다른 명령의 재전송은 연결 끊김 처리(US5)에서 붙인다.
  */
 class WearMessageRouter(
     private val applier: WatchCommandApplier,
@@ -49,8 +51,8 @@ class WearMessageRouter(
         val receivedAt = elapsedRealtimeNanos()
         mutex.withLock {
             when (message) {
-                is WatchRunCommand -> outbox.send(handle(message))
-                is WatchClockPing -> outbox.send(clockSync.respond(message, receivedAt))
+                is WatchRunCommand -> reply(handle(message))
+                is WatchClockPing -> reply(clockSync.respond(message, receivedAt))
                 else -> Unit
             }
         }
@@ -71,6 +73,16 @@ class WearMessageRouter(
                 ack.copy(result = WatchCommandResult.REJECTED)
             }
         }
+
+    private suspend fun reply(message: WatchMessage) {
+        try {
+            outbox.send(message)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Unit
+        }
+    }
 
     private suspend fun WearMeasurement.run(type: WatchRunCommandType) =
         when (type) {

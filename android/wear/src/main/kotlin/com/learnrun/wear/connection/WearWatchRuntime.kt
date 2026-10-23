@@ -44,8 +44,17 @@ class WearWatchRuntime private constructor(
         )
 
     init {
+        // 메시지 하나가 실패해도 큐 소비는 멈추지 않는다. 멈추면 이후 FINISH까지 처리하지 못한다.
         scope.launch {
-            for (message in queue) router.onMessage(message)
+            for (message in queue) {
+                try {
+                    router.onMessage(message)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    Unit
+                }
+            }
         }
     }
 

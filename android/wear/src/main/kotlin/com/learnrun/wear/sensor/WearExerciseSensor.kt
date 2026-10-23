@@ -71,7 +71,13 @@ class WearExerciseSensor(
 
     override suspend fun start() {
         client.setUpdateCallback(callback)
-        client.startExercise(CONFIG)
+        try {
+            client.startExercise(CONFIG)
+        } catch (e: Exception) {
+            // 시작하지 못하면 콜백을 남겨 두지 않는다. 실패는 router가 REJECTED로 phone에 알린다.
+            client.clearUpdateCallbackAsync(callback)
+            throw e
+        }
     }
 
     override suspend fun pause() {
