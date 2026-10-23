@@ -4,6 +4,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.port.RunRepository
@@ -31,7 +32,8 @@ class HeartRateBackfillListenerTest {
             val ids = SeededIdGenerator(8008)
             val runs = InMemoryRunRepository(FatigueScenarios.OWNER, clock, ids)
             val profiles = InMemoryProfileRepository(FatigueScenarios.OWNER, clock, ids)
-            val scenario = FatigueScenarios.hrDrift()
+            val drift = FatigueScenarios.hrDrift()
+            val scenario = drift.copy(run = drift.run.copy(mode = RunMode.WATCH))
             val noHr = scenario.run.copy(tracking = scenario.run.tracking.copy(heartRateSamples = null))
             runs.restore(noHr)
             val contexts = FatigueContextLoader(runs, profiles)
