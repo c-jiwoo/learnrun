@@ -58,6 +58,14 @@ interface RunRepository {
         signals: List<FatigueSignal>,
     ): DomainResult<Unit>
 
+    /** 종료 요약의 심박 값과 DRIFT 신호를 원자적으로 갱신한다. driftSignals가 null이면 기존 신호를 유지한다. 계산에 쓴 표본이 바뀌었으면 HR_SAMPLES_CHANGED로 거절한다. */
+    suspend fun updateFatigueHeartRate(
+        id: RunId,
+        expectedSamples: List<HeartRateSample>,
+        evaluation: FatigueEvaluation,
+        driftSignals: List<FatigueSignal>? = null,
+    ): DomainResult<Unit>
+
     /**
      * 완료 저장 커밋 뒤 [completedEvents]로 RunCompleted(id, origin)를 한 번 낸다.
      * [holdUpload]가 true면 009 짧은 기록 전송 보류 행(`run_upload_holds`)을 종료 tracking과 같은 트랜잭션에 넣는다.
@@ -117,6 +125,7 @@ data class RunQuery(
     val toLocalDate: LocalDate? = null,
     val beforeStartedAt: Instant? = null,
     val limit: Int = 50,
+    val beforeId: RunId? = null,
 )
 
 /**

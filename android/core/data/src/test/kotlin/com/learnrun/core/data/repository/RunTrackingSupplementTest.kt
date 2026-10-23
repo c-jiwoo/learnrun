@@ -10,6 +10,8 @@ import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.GapSource
+import com.learnrun.core.domain.model.run.HeartRateSample
+import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
@@ -101,6 +103,80 @@ class RunTrackingSupplementTest {
     }
 
     private suspend fun stored(): RunRecord = repository.observe(runId).first()!!
+
+    @Test
+    fun `심박 요약 갱신은 다른 tracking과 판정 값은 유지하고 outbox에 반영한다`() =
+        runTest {
+            finishedRun()
+            repository.supplementTracking(runId, fatigue)
+            val before = stored()
+            val current = before.tracking.fatigueEvaluation!!
+            // 비심박 값을 바꿔 넘겨도 저장소는 심박 항목만 고른다.
+            val patch =
+                current.copy(
+                    decouplingPct = 12.0,
+                    overloadTotalMs = 120_000,
+                    liveEvaluated = !current.liveEvaluated,
+                    evaluatedAt = current.evaluatedAt.plusSeconds(10),
+                )
+            assertEquals(
+                DomainResult.Success(Unit),
+                repository.updateFatigueHeartRate(runId, before.tracking.heartRateSamples.orEmpty(), patch),
+            )
+            val after = stored()
+            assertEquals(
+                before.tracking.copy(fatigueEvaluation = current.copy(decouplingPct = 12.0, overloadTotalMs = 120_000)),
+                after.tracking,
+            )
+            assertEquals(before.report, after.report)
+            assertEquals(before.judgement, after.judgement)
+            assertTrue(account.outbox().any { it.section == "tracking" && it.payload.contains("\"decouplingPct\":12.0") })
+            val wrongSamples = listOf(HeartRateSample(0, RunFixtures.START, 140, true, HeartRateSource.WATCH_RETRY))
+            val outboxSize = account.outbox().size
+            assertEquals(
+                DomainResult.Failure(DomainError.Conflict("HR_SAMPLES_CHANGED")),
+                repository.updateFatigueHeartRate(runId, wrongSamples, patch),
+            )
+            assertEquals(after.tracking, stored().tracking)
+            assertEquals(outboxSize, account.outbox().size)
+        }
+
+    @Test
+    fun driftReplacementAndRemovalAreAtomicWithSummaryAndPreserveLiveSignals() =
+        runTest {
+            finishedRun()
+            val drift = fatigue.fatigueSignals.single()
+            val live =
+                drift.copy(
+                    id = Id(UUID.fromString("eeeeeeee-eeee-4eee-8eee-000000000002")),
+                    kind = FatigueSignalKind.OVERLOAD,
+                    spoken = true,
+                )
+            repository.supplementTracking(runId, fatigue.copy(fatigueSignals = listOf(live, drift)))
+            val before = stored()
+            val replacement = drift.copy(evidence = mapOf("decouplingPct" to 12.0))
+            assertEquals(
+                DomainResult.Success(Unit),
+                repository.updateFatigueHeartRate(
+                    runId,
+                    before.tracking.heartRateSamples.orEmpty(),
+                    fatigue.fatigueEvaluation,
+                    listOf(replacement),
+                ),
+            )
+            assertEquals(listOf(live, replacement), stored().tracking.fatigueSignals)
+            assertEquals(
+                DomainResult.Success(Unit),
+                repository.updateFatigueHeartRate(
+                    runId,
+                    before.tracking.heartRateSamples.orEmpty(),
+                    fatigue.fatigueEvaluation.copy(driftDetected = false),
+                    emptyList(),
+                ),
+            )
+            assertEquals(listOf(live), stored().tracking.fatigueSignals)
+            assertEquals(false, stored().tracking.fatigueEvaluation!!.driftDetected)
+        }
 
     @Test
     fun `진행 중 신호 저장은 최신 진행 수치를 유지하고 같은 id를 갱신하며 outbox를 만든다`() =
