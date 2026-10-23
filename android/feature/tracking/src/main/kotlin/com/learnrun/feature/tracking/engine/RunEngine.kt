@@ -849,7 +849,7 @@ class RunEngine(
             liveGap = if (reason == null) gapWindow.current(pace, altitudeSource) else null,
             cadenceSpm = cadence.currentSpm,
             cadenceSource = cadence.source,
-            heartRateBpm = cadence.currentHeartRate,
+            heartRateBpm = cadence.heartRates.lastOrNull()?.bpm,
             heartRateAt = cadence.heartRates.lastOrNull()?.at,
             heartRateTrusted = cadence.heartRates.lastOrNull()?.trusted ?: true,
             altitudeMeters = gapPoints.lastOrNull()?.altitudeMeters,
