@@ -22,6 +22,13 @@ import java.util.logging.Logger
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * 013 심박 보충 뒤 종료 요약의 심박 항목과 DRIFT 신호를 다시 계산한다(contracts/live-coaching.md "013 심박 보충 알림").
+ *
+ * - 앱 시작 때 한 번 저장된 종료 기록을 모두 확인한다. 보충 저장 직후 프로세스가 죽었거나 알림이 사라진 기록을 여기서 복구한다.
+ * - 그 뒤에는 알림이 온 기록만 바로 다시 계산한다. 평소에 기록 전체를 주기적으로 다시 계산하지 않는다.
+ * - 계산·저장에 실패한 기록(표본 충돌 3회 소진, 로딩·저장 실패)만 기억해 [RETRY_DELAY_MS] 뒤 다시 시도한다. 성공하면 목록에서 뺀다.
+ */
 @Singleton
 class HeartRateBackfillListener
     @Inject
@@ -34,30 +41,39 @@ class HeartRateBackfillListener
         private var job: Job? = null
         private val logger = Logger.getLogger("HeartRateBackfill")
 
+        // 다시 시도할 기록. 알림 처리와 같은 coroutine에서만 바꾼다.
+        private val retries = linkedSetOf<RunId>()
+
         @Synchronized
         fun install() {
             if (job?.isActive == true) return
             job =
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     coroutineScope {
-                        val wakeups = Channel<Unit>(Channel.CONFLATED)
-                        launch { notifications.events.collect { wakeups.trySend(Unit) } }
+                        val notified = Channel<RunId>(Channel.UNLIMITED)
+                        launch { notifications.events.collect { notified.send(it) } }
+                        safely { reconcileStoredRuns() }
                         while (true) {
-                            try {
-                                reconcileStoredRuns()
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (failure: Exception) {
-                                logger.log(Level.WARNING, "저장된 심박 확인 실패: 다음 주기에 재시도", failure)
+                            // 다시 시도할 기록이 없으면 알림만 기다린다.
+                            val runId =
+                                if (retries.isEmpty()) {
+                                    notified.receive()
+                                } else {
+                                    withTimeoutOrNull(
+                                        RETRY_DELAY_MS,
+                                    ) { notified.receive() }
+                                }
+                            if (runId != null) {
+                                process(runId)
+                            } else {
+                                retries.toList().also { retries.clear() }.forEach { process(it) }
                             }
-                            withTimeoutOrNull(RECONCILE_INTERVAL_MS) { wakeups.receive() }
                         }
                     }
                 }
         }
 
-        // DB 기록을 재처리 대상으로 삼는다. 보충 커밋 직후 종료되거나 알림이 유실돼도
-        // 다음 실행·주기에 모든 페이지를 확인한다.
+        // 앱 시작 때 한 번. 시작 시각이 같은 기록도 id 커서로 이어 모든 페이지를 확인한다.
         private suspend fun reconcileStoredRuns() {
             var before: java.time.Instant? = null
             var beforeId: RunId? = null
@@ -65,25 +81,47 @@ class HeartRateBackfillListener
                 val page = runs.observePage(RunQuery(beforeStartedAt = before, limit = PAGE_SIZE, beforeId = beforeId)).first()
                 for (run in page) {
                     if (run.inProgress || run.tracking.fatigueEvaluation == null) continue
-                    try {
-                        val result = recompute(run.id)
-                        if (result is DomainResult.Failure) logger.warning("심박 재계산 대기: ${result.error}")
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (failure: Exception) {
-                        logger.log(Level.WARNING, "심박 재계산 대기", failure)
-                    }
+                    process(run.id)
                 }
                 before = page.lastOrNull()?.startedAt
                 beforeId = page.lastOrNull()?.id
             } while (page.size == PAGE_SIZE)
         }
 
+        private suspend fun process(runId: RunId) {
+            val succeeded =
+                safely {
+                    when (val result = recompute(runId)) {
+                        is DomainResult.Success -> {
+                            true
+                        }
+
+                        // 지워진 기록은 다시 시도하지 않는다.
+                        is DomainResult.Failure -> {
+                            (result.error == DomainError.Conflict(RUN_NOT_FOUND)).also { notFound ->
+                                if (!notFound) logger.warning("심박 재계산 실패: ${RETRY_DELAY_MS / 1_000}초 뒤 다시 시도 (${result.error})")
+                            }
+                        }
+                    }
+                } ?: false
+            if (succeeded) retries -= runId else retries += runId
+        }
+
+        private suspend fun <T> safely(block: suspend () -> T): T? =
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                logger.log(Level.WARNING, "심박 재계산 실패", failure)
+                null
+            }
+
         internal suspend fun recompute(runId: RunId): DomainResult<Unit> {
             repeat(3) {
                 val run =
                     runs.observe(runId).first()
-                        ?: return DomainResult.Failure(DomainError.Conflict("RUN_NOT_FOUND"))
+                        ?: return DomainResult.Failure(DomainError.Conflict(RUN_NOT_FOUND))
                 // 최종 판정 전 보충은 finish가 최신 심박으로 계산한다.
                 val evaluation = run.tracking.fatigueEvaluation ?: return DomainResult.Success(Unit)
                 val context =
@@ -102,6 +140,7 @@ class HeartRateBackfillListener
 
         private companion object {
             const val PAGE_SIZE = 50
-            const val RECONCILE_INTERVAL_MS = 30_000L
+            const val RETRY_DELAY_MS = 30_000L
+            const val RUN_NOT_FOUND = "RUN_NOT_FOUND"
         }
     }
