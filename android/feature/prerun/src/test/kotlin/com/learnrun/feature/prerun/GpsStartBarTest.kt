@@ -1,0 +1,118 @@
+package com.learnrun.feature.prerun
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.prerun.model.GpsStatus
+import com.learnrun.core.domain.prerun.model.PermissionCardKind
+import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
+import com.learnrun.core.domain.prerun.model.PreRunScreenMode
+import com.learnrun.core.domain.prerun.model.PreRunState
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** 스테이지·측정 공통 GPS 상태와 시작 버튼·권한 복구 조작을 검증한다. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class GpsStartBarTest {
+    @get:Rule val composeRule = createComposeRule()
+    private var state by mutableStateOf(PreRunState(PreRunScreenMode.STAGE))
+    private var notice by mutableStateOf(false)
+    private var starts = 0
+    private var backs = 0
+    private var resolved: PermissionCardKind? = null
+
+    private fun show() {
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                PreRunScreen(
+                    state,
+                    PreRunSlots({ _, _, _ -> }, { }, { }),
+                    { },
+                    { backs++ },
+                    Modifier,
+                    onPrimaryAction = { starts++ },
+                    gpsJumpNotice = notice,
+                    onPermission = { resolved = it },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun searchingReadyAndSlowUpdateStartWithoutAnotherAction() {
+        show()
+        composeRule.onNodeWithText("GPS를 찾는 중이에요").assertIsDisplayed()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
+        composeRule.runOnIdle {
+            state = state.copy(gps = GpsStatus.READY, primaryAction = PreRunPrimaryAction.Start(true))
+            notice = true
+        }
+        composeRule.onNodeWithText("잡혔어요").assertIsDisplayed()
+        File(System.getProperty("java.io.tmpdir"), "learnrun-u3-gps-ready.png").outputStream().use {
+            composeRule
+                .onNodeWithTag(PreRunTestTags.SCREEN)
+                .captureToImage()
+                .asAndroidBitmap()
+                .compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        composeRule.onNodeWithText("바로 출발하면 첫 100~200m 기록이 튈 수 있어요").assertIsDisplayed()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsEnabled().performClick()
+        assertEquals(1, starts)
+        composeRule.runOnIdle {
+            state = state.copy(gps = GpsStatus.SLOW, primaryAction = PreRunPrimaryAction.Start(false))
+        }
+        composeRule.onNodeWithText("하늘이 보이는 곳으로 나가 보세요").assertIsDisplayed()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
+    }
+
+    @Test
+    fun permissionAndLocationCardsOnlyBlockStartInBothScreenModes() {
+        show()
+        for (mode in listOf(PreRunScreenMode.STAGE, PreRunScreenMode.ASSESSMENT)) {
+            composeRule.runOnIdle {
+                state =
+                    PreRunState(
+                        mode,
+                        gps = GpsStatus.PERMISSION_REQUIRED,
+                        primaryAction = PreRunPrimaryAction.PermissionCard(PermissionCardKind.PERMISSION),
+                    )
+            }
+            composeRule.onNodeWithText("위치 권한이 있어야 시작할 수 있어요").assertIsDisplayed()
+            composeRule.onNodeWithText("위치 권한 확인").performClick()
+            assertEquals(PermissionCardKind.PERMISSION, resolved)
+            composeRule.onNodeWithText("뒤로").performClick()
+            composeRule.runOnIdle {
+                state =
+                    PreRunState(
+                        mode,
+                        gps = GpsStatus.LOCATION_OFF,
+                        primaryAction = PreRunPrimaryAction.PermissionCard(PermissionCardKind.LOCATION_OFF),
+                    )
+            }
+            composeRule.onNodeWithText("위치 서비스를 켜야 시작할 수 있어요").assertIsDisplayed()
+            composeRule.onNodeWithText("위치 설정 열기").performClick()
+            assertEquals(PermissionCardKind.LOCATION_OFF, resolved)
+        }
+        assertEquals(2, backs)
+    }
+}
