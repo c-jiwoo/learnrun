@@ -331,3 +331,92 @@ val generateReportRuleSet =
 kotlin.sourceSets.named("main") {
     kotlin.srcDir(generateReportRuleSet.flatMap { it.outputDir })
 }
+
+// 012 XP 표 원본(shared/engagement/xp-rules.json)을 검사하고 engagement 패키지에 GeneratedXpRules 객체를 만든다.
+// 사유 다섯 개가 모두 양의 정수인지, 측정 제외 종료 사유가 MeasurementEndReason 값인지 본다. 표를 바꾸면 version도 올린다(012 research R1).
+// XpRuleTable(engagement/XpRuleTable.kt)이 이 값을 기본값으로 쓰고, 서버는 같은 파일을 resource로 읽는다.
+abstract class GenerateXpRulesTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val rulesFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    private val reasons =
+        listOf("MAINTENANCE_COMPLETE", "CHALLENGE_COMPLETE", "CHALLENGE_PASS_BONUS", "INTERVAL_COMPLETE", "ASSESSMENT_COMPLETE")
+    private val endReasons = setOf("USER", "STOP", "GOAL", "SAFETY_LIMIT", "APP_EXIT", "PERMISSION_REVOKED")
+
+    @TaskAction
+    fun generate() {
+        val source = rulesFile.get().asFile
+        val root =
+            groovy.json.JsonSlurper().parse(source) as? Map<*, *>
+                ?: throw GradleException("$source 최상위가 JSON 객체가 아니다")
+        val errors = mutableListOf<String>()
+        (root.keys.map { "$it" } - setOf("version", "amounts", "assessmentExcludedEndReasons")).forEach { errors += "$it 는 모르는 키다" }
+
+        val version = (root["version"] as? String)?.takeIf { Regex("""\d+\.\d+\.\d+""").matches(it) }
+        if (version == null) errors += "version이 x.y.z 형식이 아니다"
+
+        val amounts = root["amounts"] as? Map<*, *>
+        if (amounts == null) {
+            errors += "amounts가 객체가 아니다"
+        } else {
+            (reasons - amounts.keys.map { "$it" }.toSet()).forEach { errors += "amounts.$it 키가 없다" }
+            (amounts.keys.map { "$it" } - reasons.toSet()).forEach { errors += "amounts.$it 는 모르는 사유다" }
+            amounts.forEach { (k, v) ->
+                val n = (v as? Number)?.takeIf { it is Int || it is Long }?.toLong()
+                if (n == null || n !in 1L..1_000L) errors += "amounts.$k 값 $v 이(가) 1~1000 정수가 아니다"
+            }
+        }
+
+        val excluded = root["assessmentExcludedEndReasons"] as? List<*>
+        if (excluded == null) {
+            errors += "assessmentExcludedEndReasons가 배열이 아니다"
+        } else {
+            excluded.filter { "$it" !in endReasons }.forEach { errors += "assessmentExcludedEndReasons의 $it 는 측정 종료 사유가 아니다" }
+        }
+        if (errors.isNotEmpty()) {
+            throw GradleException("$source 검사 실패:\n" + errors.joinToString("\n") { "- $it" })
+        }
+
+        val target = outputDir.get().asFile
+        target.deleteRecursively()
+        val dir = target.resolve("com/learnrun/core/domain/engagement").apply { mkdirs() }
+        val amountLines = reasons.joinToString(",\n") { "            \"$it\" to ${(amounts!![it] as Number).toLong()}" }
+        val excludedLines = excluded!!.joinToString(", ") { "\"$it\"" }
+        dir.resolve("GeneratedXpRules.kt").writeText(
+            """
+            |// :core:domain:generateXpRules가 shared/engagement/xp-rules.json에서 만든 파일이다. 직접 고치지 않는다.
+            |package com.learnrun.core.domain.engagement
+            |
+            |/** 012 XP 표 초안 값(spec FR-002). 원본은 shared/engagement/xp-rules.json이다. */
+            |internal object GeneratedXpRules {
+            |    const val VERSION: String = "$version"
+            |
+            |    val AMOUNTS: Map<String, Int> =
+            |        mapOf(
+            |$amountLines,
+            |        )
+            |
+            |    val ASSESSMENT_EXCLUDED_END_REASONS: Set<String> = setOf($excludedLines)
+            |}
+            |
+            """.trimMargin(),
+        )
+        logger.lifecycle("xp-rules.json $version: 사유 ${reasons.size}개 검사 통과")
+    }
+}
+
+val generateXpRules =
+    tasks.register<GenerateXpRulesTask>("generateXpRules") {
+        group = "build"
+        description = "shared/engagement/xp-rules.json을 검사하고 GeneratedXpRules.kt를 만든다."
+        rulesFile.set(rootProject.layout.projectDirectory.file("../shared/engagement/xp-rules.json"))
+        outputDir.set(layout.buildDirectory.dir("generated/source/xpRules/main/kotlin"))
+    }
+
+kotlin.sourceSets.named("main") {
+    kotlin.srcDir(generateXpRules.flatMap { it.outputDir })
+}

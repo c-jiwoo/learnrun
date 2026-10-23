@@ -5,11 +5,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.app.foundation.AccountDestination
@@ -18,6 +20,7 @@ import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.RunPolicySlot
+import com.learnrun.core.data.engagement.reminder.ReminderNotifications
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
@@ -27,6 +30,11 @@ import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.feature.engagement.EngagementSummaryHeaderRoute
+import com.learnrun.feature.engagement.EngagementSummaryViewModel
+import com.learnrun.feature.engagement.HomeEngagementBarRoute
+import com.learnrun.feature.engagement.WeeklyGoalCardRoute
+import com.learnrun.feature.engagement.settings.NotificationSettingsRoute
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import com.learnrun.feature.interval.result.IntervalResultSection
@@ -87,6 +95,9 @@ class MainActivity : ComponentActivity() {
     // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
     private val openRunSignal = MutableStateFlow(0)
 
+    // 012 하루 한 번 알림을 눌러 열 때마다 1씩 오른다(ReminderNotifications). 005 달리기 시작 화면으로 간다(FR-018).
+    private val openPreRunSignal = MutableStateFlow(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -104,12 +115,13 @@ class MainActivity : ComponentActivity() {
                 val finishedRun by runReader.finishedRun.collectAsStateWithLifecycle()
                 val recovery by runController.observeRecovery().collectAsStateWithLifecycle(initialValue = null)
                 val openRun by openRunSignal.collectAsStateWithLifecycle()
+                val openPreRun by openPreRunSignal.collectAsStateWithLifecycle()
                 LaunchedEffect(userId) { if (userId != null) runController.checkRecovery() }
                 val runRequested = runSnapshot != null || recovery != null || finishedRun != null
                 // 로그인 전후로 재동의 게이트 안팎을 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
                 val navHost =
                     remember {
-                        movableContentOf { isSignedIn: Boolean, running: Boolean, openSignal: Int ->
+                        movableContentOf { isSignedIn: Boolean, running: Boolean, openSignal: Int, preRunSignal: Int ->
                             LearnRunNavHost(
                                 todayRunPlanReader = todayRunPlanReader,
                                 markLowerStageSuggested = markLowerStageSuggested,
@@ -148,8 +160,24 @@ class MainActivity : ComponentActivity() {
                                     )
                                 },
                                 voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
+                                homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
+                                homeBottomCard = {
+                                    val summary: EngagementSummaryViewModel = hiltViewModel()
+                                    val reminderEnabled by summary.reminderEnabled.collectAsStateWithLifecycle()
+                                    WeeklyGoalCardRoute(viewModel = summary, reminderEnabled = reminderEnabled)
+                                },
+                                notificationSettings = { onBack ->
+                                    NotificationSettingsRoute(viewModel = hiltViewModel(), onBack = onBack)
+                                },
+                                recordsHeader = {
+                                    EngagementSummaryHeaderRoute(
+                                        viewModel = hiltViewModel(),
+                                        modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.screenHorizontal),
+                                    )
+                                },
                                 runRequested = running,
                                 openRunSignal = openSignal,
+                                openPreRunSignal = preRunSignal,
                             )
                         }
                     }
@@ -162,9 +190,9 @@ class MainActivity : ComponentActivity() {
                             userId = account,
                             consents = consents,
                             sync = foundation.sync,
-                        ) { navHost(true, runRequested, openRun) }
+                        ) { navHost(true, runRequested, openRun, openPreRun) }
                     } else {
-                        navHost(isSignedIn, runRequested, openRun)
+                        navHost(isSignedIn, runRequested, openRun, openPreRun)
                     }
                 }
             }
@@ -177,6 +205,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onOpenRunIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(ReminderNotifications.EXTRA_OPEN_PRERUN, false) == true) {
+            intent.removeExtra(ReminderNotifications.EXTRA_OPEN_PRERUN)
+            openPreRunSignal.value += 1
+            return
+        }
         if (intent?.getBooleanExtra(RunNotification.EXTRA_OPEN_RUN, false) != true) return
         // 한 번 읽은 진입 신호는 지워 다시 발동하지 않게 한다.
         intent.removeExtra(RunNotification.EXTRA_OPEN_RUN)
