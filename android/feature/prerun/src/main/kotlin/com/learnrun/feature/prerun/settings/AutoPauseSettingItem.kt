@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
@@ -20,6 +21,7 @@ import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 object AutoPauseSettingTags {
@@ -76,7 +78,16 @@ fun AutoPauseSetting(
                 saveFailed = false
                 scope.launch {
                     try {
-                        saveFailed = profiles.patch(ProfilePatch(autoPause = Patch.Set(enabled))) is DomainResult.Failure
+                        when (val result = profiles.patch(ProfilePatch(autoPause = Patch.Set(enabled)))) {
+                            is DomainResult.Failure -> {
+                                saveFailed = true
+                            }
+
+                            is DomainResult.Success -> {
+                                // 저장 반환보다 Room 관찰이 늦어도 이전 값으로 다시 토글하지 않는다.
+                                snapshotFlow { profile?.autoPause }.first { it == result.value.autoPause }
+                            }
+                        }
                     } finally {
                         saving = false
                     }
