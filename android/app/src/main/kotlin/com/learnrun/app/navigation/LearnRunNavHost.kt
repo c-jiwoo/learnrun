@@ -208,6 +208,7 @@ object NavigationTestTags {
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
 // voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
+// watchSettings: 설정 "워치" 화면(013). 뒤로 가기 콜백을 받는다. 없으면 자리 표시 화면이다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean = false,
@@ -232,6 +233,7 @@ fun LearnRunNavHost(
     )? =
         null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
+    watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
@@ -623,6 +625,11 @@ fun LearnRunNavHost(
                         // 006 음성 안내 켜기·끄기(FR-022).
                         item == SettingsItem.VOICE_GUIDE && voiceGuideSettings != null -> {
                             voiceGuideSettings()
+                        }
+
+                        // 013 워치·Health Connect 연결(US1).
+                        item == SettingsItem.WATCH && watchSettings != null -> {
+                            watchSettings { navController.popBackStack() }
                         }
 
                         permissionStateProvider == null -> {

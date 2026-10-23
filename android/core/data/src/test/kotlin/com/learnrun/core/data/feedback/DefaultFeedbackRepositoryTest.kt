@@ -150,6 +150,18 @@ class DefaultFeedbackRepositoryTest {
         }
 
     @Test
+    fun `run의 보낼 영역이 모두 서버에 반영돼야 polling 조건이 참이 된다`() =
+        runTest {
+            val dao = account.db.feedbackDao()
+            assertEquals(false, dao.observeRunSynced(runId.toString()).first())
+
+            account.db.openHelper.writableDatabase
+                .execSQL("UPDATE runs SET sync_state = 'SYNCED' WHERE id = '$runId'")
+
+            assertEquals(true, dao.observeRunSynced(runId.toString()).first())
+        }
+
+    @Test
     fun `동기화가 새로 성공하면 증분 조회를 이어서 부른다`() =
         runTest {
             api.pages.add(FeedbackPageDto(items = emptyList(), nextCursor = "c-1", hasMore = false))
