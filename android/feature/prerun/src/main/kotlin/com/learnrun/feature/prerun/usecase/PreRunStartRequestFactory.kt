@@ -33,6 +33,20 @@ class PreRunStartRequestFactory(
         draft: PreRunDraft,
         state: PreRunState,
         profile: UserProfile,
+    ): DomainResult<RunStartRequest> = build(draft, state, profile, watchOnly = false)
+
+    /** 워치 전달 경로만 GPS 검사를 생략한다. 휴대폰 시작 경로에서는 WATCH를 계속 거부한다. */
+    fun createForWatch(
+        draft: PreRunDraft,
+        state: PreRunState,
+        profile: UserProfile,
+    ): DomainResult<RunStartRequest> = build(draft, state, profile, watchOnly = true)
+
+    private fun build(
+        draft: PreRunDraft,
+        state: PreRunState,
+        profile: UserProfile,
+        watchOnly: Boolean,
     ): DomainResult<RunStartRequest> {
         if (draft.userId != profile.userId) return validationFailure(ValidationCodes.MISMATCH, "userId")
         state.error?.let { return DomainResult.Failure(it) }
@@ -53,10 +67,14 @@ class PreRunStartRequestFactory(
             } else {
                 draft.phonePosition ?: profile.defaultPhonePosition
             }
-        // WATCH는 US2의 SendToWatch가 별도 runId·snapshot과 함께 전달한다.
-        if (mode == RunMode.WATCH) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
+        if ((mode == RunMode.WATCH) != watchOnly) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
+        if (watchOnly &&
+            (assessment || state.selection?.kind?.name == RunKind.INTERVAL.name)
+        ) {
+            return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
+        }
         if (state.runModeOptions.any { it.mode == mode && !it.enabled }) return validationFailure(ValidationCodes.NOT_ALLOWED, "mode")
-        if (state.gps != GpsStatus.READY) return validationFailure(ValidationCodes.NOT_ALLOWED, "gps")
+        if (!watchOnly && state.gps != GpsStatus.READY) return validationFailure(ValidationCodes.NOT_ALLOWED, "gps")
         if (mode == RunMode.PHONE && position == null) return validationFailure(ValidationCodes.REQUIRED, "phonePosition")
         val autoPause = summary?.autoPause ?: profile.autoPause
         val weather = (state.weather as? WindForecast.Loaded)?.hours.orEmpty()

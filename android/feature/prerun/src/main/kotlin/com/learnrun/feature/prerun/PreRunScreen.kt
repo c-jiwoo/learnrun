@@ -18,16 +18,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PainArea
-import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
+import com.learnrun.core.domain.prerun.PreRunPhrases
+import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.feature.prerun.section.CheckInSection
+import com.learnrun.feature.prerun.section.GpsStartBar
+import com.learnrun.feature.prerun.section.RunModeSummary
 import com.learnrun.feature.prerun.section.TodayRunCard
 
 object PreRunTestTags {
@@ -59,6 +63,13 @@ fun PreRunScreen(
     onFatigue: (Int) -> Unit = {},
     onConfirmCheckIn: () -> Unit = {},
     checkInAdvance: Long = 0,
+    gpsJumpNotice: Boolean = false,
+    onPermission: (PermissionCardKind) -> Unit = {},
+    onToggleRunMode: () -> Unit = {},
+    onRunMode: (RunMode) -> Unit = {},
+    onPhonePosition: (PhonePosition) -> Unit = {},
+    onWatchSettings: () -> Unit = {},
+    watchSent: Boolean = false,
 ) {
     val spacing = LearnRunTheme.spacing
     val runMode = remember { BringIntoViewRequester() }
@@ -101,7 +112,7 @@ fun PreRunScreen(
                         "달리기 계획이 바뀌었어요. 최신 목표를 확인한 뒤 다시 시작해 주세요"
                     }
 
-                    validation?.code == "FOREGROUND_START_FAILED" -> {
+                    validation?.code in setOf("FOREGROUND_START_FAILED", "LOCATION_REGISTRATION_FAILED") -> {
                         "달리기를 시작하지 못했어요. 다시 시도해 주세요"
                     }
 
@@ -143,10 +154,31 @@ fun PreRunScreen(
                 CheckInSection(state.checkIn, onPain, onPainArea, onFatigue, onConfirmCheckIn, Modifier.testTag(PreRunTestTags.CHECK_IN))
             }
             Column(Modifier.bringIntoViewRequester(runMode)) {
-                PreRunSection(R.string.prerun_section_run_mode, PreRunTestTags.RUN_MODE)
+                val summary = state.runModeSummary
+                if (summary == null) {
+                    PreRunSection(R.string.prerun_section_run_mode, PreRunTestTags.RUN_MODE)
+                } else {
+                    RunModeSummary(
+                        summary,
+                        state.runModeOptions,
+                        onToggleRunMode,
+                        onRunMode,
+                        onPhonePosition,
+                        onWatchSettings,
+                        Modifier.testTag(PreRunTestTags.RUN_MODE),
+                    )
+                }
             }
         }
-        PrimaryAction(action = state.primaryAction, onClick = onPrimaryAction)
+        if (watchSent) {
+            Text(
+                PreRunPhrases.text(PreRunPhrases.WATCH_START),
+                Modifier.testTag("prerun_watch_sent"),
+                style = LearnRunTheme.typography.body,
+                color = LearnRunTheme.colors.textPrimary,
+            )
+        }
+        GpsStartBar(state.gps, state.primaryAction, gpsJumpNotice, onPrimaryAction, onPermission)
     }
 }
 
@@ -162,32 +194,5 @@ private fun PreRunSection(
     ) {
         Text(text = stringResource(title), style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
         content()
-    }
-}
-
-@Composable
-private fun PrimaryAction(
-    action: PreRunPrimaryAction,
-    onClick: () -> Unit,
-) {
-    val modifier = Modifier.padding(bottom = LearnRunTheme.spacing.lg).testTag(PreRunTestTags.PRIMARY_ACTION)
-    when (action) {
-        is PreRunPrimaryAction.Start -> {
-            LearnRunPrimaryButton(stringResource(R.string.prerun_start), onClick, modifier, enabled = action.enabled)
-        }
-
-        is PreRunPrimaryAction.SendToWatch -> {
-            LearnRunPrimaryButton(stringResource(R.string.prerun_send_to_watch), onClick, modifier, enabled = action.enabled)
-        }
-
-        // 권한 카드는 US3(T044)에서 만든다. 그 전에는 시작을 막는다는 것만 보여 준다.
-        is PreRunPrimaryAction.PermissionCard -> {
-            Text(
-                text = stringResource(R.string.prerun_permission_required),
-                style = LearnRunTheme.typography.body,
-                color = LearnRunTheme.colors.textPrimary,
-                modifier = modifier,
-            )
-        }
     }
 }

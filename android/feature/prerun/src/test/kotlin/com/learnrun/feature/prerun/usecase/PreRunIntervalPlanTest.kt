@@ -53,6 +53,7 @@ class PreRunIntervalPlanTest {
         },
         profiles = flowOf(bundle.profile.copy(defaultRunMode = mode)),
         heartRateBasis = flowOf(heartRate),
+        watchStatuses = flowOf(com.learnrun.core.domain.watch.WatchStatus.CONNECTED),
     )
 
     @Test
@@ -101,6 +102,7 @@ class PreRunIntervalPlanTest {
         runTest {
             val state = observe(RunMode.WATCH)(PreRunRoute.stage(), flowOf(RunSelection(RunSlotKind.INTERVAL))).first()
             assertNull(state.intervalPlan)
-            assertNotNull(state.error)
+            assertEquals(true, state.runModeSummary?.expanded)
+            assertEquals(false, state.runModeOptions.single { it.mode == RunMode.WATCH }.enabled)
         }
 }
