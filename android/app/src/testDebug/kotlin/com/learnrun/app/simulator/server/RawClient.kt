@@ -10,6 +10,8 @@ import java.util.Base64
 
 /** 테스트용 HTTP/1.1 클라이언트. Host·Origin 헤더를 마음대로 넣으려고 소켓으로 직접 보낸다. */
 object RawHttp {
+    private const val CRLF = "\r\n"
+
     data class Reply(
         val status: Int,
         val body: String,
@@ -26,37 +28,52 @@ object RawHttp {
     ): Reply =
         Socket("127.0.0.1", port).use { socket ->
             socket.soTimeout = 5_000
-            val bytes = body?.toByteArray(Charsets.UTF_8)
+            val request = body?.toByteArray(Charsets.UTF_8)
             val head =
                 buildString {
-                    append("$method $path HTTP/1.1\r\n")
-                    append("Host: $host\r\n")
-                    origin?.let { append("Origin: $it\r\n") }
-                    authorization?.let { append("Authorization: $it\r\n") }
-                    bytes?.let { append("Content-Type: application/json\r\nContent-Length: ${it.size}\r\n") }
-                    append("Connection: close\r\n\r\n")
+                    append("$method $path HTTP/1.1$CRLF")
+                    append("Host: $host$CRLF")
+                    origin?.let { append("Origin: $it$CRLF") }
+                    authorization?.let { append("Authorization: $it$CRLF") }
+                    request?.let { append("Content-Type: application/json${CRLF}Content-Length: ${it.size}$CRLF") }
+                    append("Connection: close$CRLF$CRLF")
                 }
             socket.getOutputStream().apply {
                 write(head.toByteArray(Charsets.US_ASCII))
-                bytes?.let(::write)
+                request?.let(::write)
                 flush()
             }
-            val text = socket.getInputStream().readBytes().toString(Charsets.UTF_8)
-            val status = text.substringAfter(' ').substringBefore(' ').toInt()
-            val payload = text.substringAfter("\r\n\r\n")
-            Reply(status, if (text.contains("Transfer-Encoding: chunked", ignoreCase = true)) dechunk(payload) else payload)
+            val bytes = socket.getInputStream().readBytes()
+            val headerEnd = indexOf(bytes, "$CRLF$CRLF".toByteArray()) + 4
+            val reply = String(bytes, 0, headerEnd, Charsets.US_ASCII)
+            val status = reply.substringAfter(' ').substringBefore(' ').toInt()
+            val payload = bytes.copyOfRange(headerEnd, bytes.size)
+            val content = if (reply.contains("Transfer-Encoding: chunked", ignoreCase = true)) dechunk(payload) else payload
+            Reply(status, content.toString(Charsets.UTF_8))
         }
 
-    private fun dechunk(text: String): String {
-        val out = StringBuilder()
-        var rest = text
+    // chunk 크기는 바이트 수다. 한글 본문을 문자로 세면 어긋난다.
+    private fun dechunk(bytes: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        var at = 0
         while (true) {
-            val size = rest.substringBefore("\r\n").trim().toInt(16)
-            if (size == 0) return out.toString()
-            rest = rest.substringAfter("\r\n")
-            out.append(rest, 0, size)
-            rest = rest.substring(size + 2)
+            val lineEnd = indexOf(bytes, CRLF.toByteArray(), at)
+            val size = String(bytes, at, lineEnd - at, Charsets.US_ASCII).trim().toInt(16)
+            if (size == 0) return out.toByteArray()
+            out.write(bytes, lineEnd + 2, size)
+            at = lineEnd + 2 + size + 2
         }
+    }
+
+    private fun indexOf(
+        bytes: ByteArray,
+        target: ByteArray,
+        from: Int = 0,
+    ): Int {
+        for (i in from..bytes.size - target.size) {
+            if (target.indices.all { bytes[i + it] == target[it] }) return i
+        }
+        error("응답에 구분자가 없다")
     }
 }
 
@@ -115,22 +132,7 @@ class RawWebSocket(
         if (closed) return null
         socket.soTimeout = timeoutMs
         return try {
-            while (true) {
-                val first = input.read()
-                if (first < 0) return null.also { closed = true }
-                val opcode = first and 0x0F
-                var length = (input.readUnsignedByte() and 0x7F).toLong()
-                if (length == 126L) length = input.readUnsignedShort().toLong()
-                if (length == 127L) length = input.readLong()
-                val payload = ByteArray(length.toInt()).also(input::readFully)
-                when (opcode) {
-                    0x1 -> return payload.toString(Charsets.UTF_8)
-                    0x8 -> return null.also { closed = true }
-                    else -> Unit
-                }
-            }
-            @Suppress("UNREACHABLE_CODE")
-            null
+            readText()
         } catch (_: SocketTimeoutException) {
             null
         } catch (_: java.io.EOFException) {
@@ -139,6 +141,35 @@ class RawWebSocket(
         } catch (_: java.net.SocketException) {
             closed = true
             null
+        }
+    }
+
+    private fun readText(): String? {
+        while (true) {
+            val first = input.read()
+            if (first < 0) {
+                closed = true
+                return null
+            }
+            val opcode = first and 0x0F
+            var length = (input.readUnsignedByte() and 0x7F).toLong()
+            if (length == 126L) length = input.readUnsignedShort().toLong()
+            if (length == 127L) length = input.readLong()
+            val payload = ByteArray(length.toInt()).also(input::readFully)
+            when (opcode) {
+                0x1 -> {
+                    return payload.toString(Charsets.UTF_8)
+                }
+
+                0x8 -> {
+                    closed = true
+                    return null
+                }
+
+                else -> {
+                    Unit
+                }
+            }
         }
     }
 
