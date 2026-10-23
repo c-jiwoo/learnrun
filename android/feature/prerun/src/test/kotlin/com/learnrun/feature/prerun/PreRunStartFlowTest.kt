@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunDraft
@@ -73,16 +74,23 @@ class PreRunStartFlowTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(position: PhonePosition? = profile.defaultPhonePosition) =
-        PreRunViewModel(
-            PreRunRoute.stage(),
-            ObservePreRunState(reader, profiles = flowOf(profile.copy(defaultPhonePosition = position))),
-            PreRunDraftSession(owner, PreRunRoute.stage(), repository, clock, ids),
-            StartRun(controller, repository),
-            flowOf(profile.copy(defaultPhonePosition = position)),
-            gps,
-            onOpenRun = { navigation.trySend(it).getOrThrow() },
-        )
+    private fun viewModel(
+        position: PhonePosition? = profile.defaultPhonePosition,
+        locations: com.learnrun.core.domain.tracking.LocationUpdates? = null,
+        mode: RunMode = RunMode.PHONE,
+    ) = PreRunViewModel(
+        PreRunRoute.stage(),
+        ObservePreRunState(
+            reader,
+            profiles = flowOf(profile.copy(defaultPhonePosition = position, defaultRunMode = mode)),
+            locations = locations,
+        ),
+        PreRunDraftSession(owner, PreRunRoute.stage(), repository, clock, ids),
+        StartRun(controller, repository),
+        flowOf(profile.copy(defaultPhonePosition = position, defaultRunMode = mode)),
+        gps,
+        onOpenRun = { navigation.trySend(it).getOrThrow() },
+    )
 
     // 통증·피로도를 고르고 "다음"까지 누른다. 체크인 완료는 확인에서만 기록된다.
     private fun PreRunViewModel.checkIn() {
@@ -92,6 +100,44 @@ class PreRunStartFlowTest {
     }
 
     private fun PreRunViewModel.enabled() = (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled == true
+
+    @Test
+    fun `두 휴대폰 방식의 버튼은 READY 외 모든 GPS 상태에서 비활성이다`() =
+        runTest {
+            for (mode in listOf(RunMode.PHONE, RunMode.PHONE_WATCH)) {
+                val vm = viewModel(mode = mode)
+                val collection = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+                vm.checkIn()
+                for (status in GpsStatus.entries.filter { it != GpsStatus.READY }) {
+                    gps.value = status
+                    runCurrent()
+                    assertFalse(vm.enabled(), "$mode / $status")
+                    vm.start()
+                }
+                gps.value = GpsStatus.READY
+                runCurrent()
+                assertTrue(vm.enabled(), "$mode / READY")
+                assertTrue(controller.startRequests.isEmpty())
+                collection.cancel()
+            }
+        }
+
+    @Test
+    fun `위치 서비스 OFF는 주입된 READY보다 우선하여 시작을 막는다`() =
+        runTest {
+            val locations =
+                com.learnrun.core.fixtures.prerun
+                    .FakeLocationUpdates(com.learnrun.core.domain.tracking.LocationAvailability.OFF)
+            val vm = viewModel(locations = locations)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            assertEquals(GpsStatus.LOCATION_OFF, vm.state.value?.gps)
+            assertFalse(vm.enabled())
+            vm.start()
+            runCurrent()
+            assertTrue(controller.startRequests.isEmpty())
+        }
 
     @Test
     fun `GPS가 준비돼도 PHONE 위치가 없으면 시작 버튼과 명령을 막는다`() =

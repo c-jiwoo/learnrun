@@ -5,15 +5,19 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.errorOrNull
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunMode
+import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.prerun.FakeRunSessionController
 import com.learnrun.core.fixtures.tracking.TrackingStarts
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -50,6 +54,30 @@ class StartRunTest {
     private val start = StartRun(controller, repository)
     private val request = RunStartRequest(TrackingStarts.maintenance25Min().copy(runId = null))
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `006이 등록을 확인하는 동안 draft를 유지하고 성공 후에만 삭제한다`() =
+        runTest {
+            val registration = CompletableDeferred<Unit>()
+            val waiting =
+                object : RunSessionController by controller {
+                    override suspend fun start(request: RunStartRequest): DomainResult<RunId> {
+                        registration.await()
+                        return controller.start(request)
+                    }
+                }
+            val startWaiting = StartRun(waiting, repository)
+            val result = async { startWaiting(draft.draftId, request) }
+            runCurrent()
+            assertTrue(!result.isCompleted)
+            assertEquals(draft, repository.value)
+
+            registration.complete(Unit)
+
+            assertTrue(result.await() is DomainResult.Success)
+            assertNull(repository.value)
+        }
+
     @Test
     fun `성공 후에만 draft를 삭제하고 같은 준비는 두 번 시작하지 않는다`() =
         runTest {
@@ -80,6 +108,7 @@ class StartRunTest {
                 DomainError.Validation("NOT_ALLOWED", "policy"),
                 DomainError.Validation("NOT_ALLOWED", "runSession"),
                 DomainError.Validation("FOREGROUND_START_FAILED", "foregroundService"),
+                DomainError.Validation("LOCATION_REGISTRATION_FAILED", "location"),
             )) {
                 controller.enqueueStartResult(DomainResult.Failure(error))
                 assertEquals(error, start(draft.draftId, request).errorOrNull())
