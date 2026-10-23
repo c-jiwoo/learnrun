@@ -21,6 +21,10 @@ appearance:
     theme: "darkSystem"
 
 unclassified:
+  # 빌드·job 화면을 열면 Pipeline Overview 그래프가 바로 보이게 한다.
+  pipelineGraphView:
+    showGraphOnBuildPage: true
+    showGraphOnJobPage: true
   location:
     # UI는 tailnet에서만 열린다. 알림 링크도 tailnet 주소로 나간다.
     url: "http://k15e104.tail27f35d.ts.net:8081/jenkins/"
