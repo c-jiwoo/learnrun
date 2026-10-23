@@ -3,6 +3,7 @@ package com.learnrun.core.domain.fatigue.window
 import com.learnrun.core.domain.fatigue.FrameState
 import com.learnrun.core.domain.fatigue.LiveRunFrame
 import com.learnrun.core.domain.fatigue.MinuteMetric
+import com.learnrun.core.domain.fatigue.FatigueRuleSet
 import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RoutePoint
@@ -95,6 +96,17 @@ class MinuteMetricWindows(
         val first = pending.lastOrNull { !it.at.isAfter(window.startAt) } ?: inside.first()
         val cadence = inside.flatMap { it.cadence }
         val heartRate = inside.flatMap { it.heartRate }
+        val trusted = heartRate.filter { it.trusted }
+        val hrRules = FatigueRuleSet.DEFAULT
+        val boundaries = listOf(window.startAt) + trusted.map { it.at } + window.endAt
+        val gapMs = boundaries.zipWithNext { a, b -> b.toEpochMilli() - a.toEpochMilli() }.maxOrNull() ?: 0L
+        // 1Hz 입력도 5초 간격으로 비교한다. 중간 샘플을 중복해서 급변으로 세지 않는다.
+        val fiveSecond = heartRate.groupBy { it.at.epochSecond / 5 }.values.map { it.last() }
+        val jumps = fiveSecond.zipWithNext().count { (a, b) ->
+            b.at.epochSecond - a.at.epochSecond == 5L && kotlin.math.abs(b.bpm - a.bpm) >= hrRules.hrIrregularJumpBpm
+        }
+        val irregular = jumps >= hrRules.hrIrregularJumpCount ||
+            (heartRate.isNotEmpty() && heartRate.count { !it.trusted }.toDouble() / heartRate.size >= hrRules.hrUntrustedShare)
         val rawPace = if (window.distanceMeters > 0) window.movingMs / window.distanceMeters else null
         val gapComplete = inside.filter { it.state == FrameState.RUNNING }.all { it.gapDistanceMeters != null }
         return MinuteMetric(
@@ -105,8 +117,10 @@ class MinuteMetricWindows(
             paceSecPerKm = rawPace,
             gapPaceSecPerKm = if (gapComplete) window.paceSecPerKm else null,
             cadenceSpm = cadence.takeIf { it.isNotEmpty() }?.map { it.spm }?.average(),
-            heartRateBpm = heartRate.takeIf { it.isNotEmpty() }?.map { it.bpm }?.average(),
-            heartRateSampleCount = heartRate.size,
+            heartRateBpm = trusted.takeIf { it.isNotEmpty() }?.map { it.bpm }?.average(),
+            heartRateSampleCount = trusted.size,
+            heartRateGapMs = gapMs,
+            heartRateIrregular = irregular,
         )
     }
 

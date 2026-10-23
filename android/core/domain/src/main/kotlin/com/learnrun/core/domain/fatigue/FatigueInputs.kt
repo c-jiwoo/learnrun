@@ -28,6 +28,7 @@ data class CadenceReading(
 data class HeartRateReading(
     val at: Instant,
     val bpm: Int,
+    val trusted: Boolean = true,
 )
 
 /**
@@ -66,6 +67,8 @@ data class MinuteMetric(
     val cadenceSpm: Double?,
     val heartRateBpm: Double?,
     val heartRateSampleCount: Int,
+    val heartRateGapMs: Long = 0,
+    val heartRateIrregular: Boolean = false,
 ) {
     /** 판정에 쓰는 페이스. GAP이 없으면 원 페이스로 판정한다(research 5절). */
     val judgedPaceSecPerKm: Double? get() = gapPaceSecPerKm ?: paceSecPerKm

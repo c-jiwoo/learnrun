@@ -69,7 +69,7 @@ object RecordFrameSource {
         val heartRate =
             tracking.heartRateSamples
                 .orEmpty()
-                .filter { it.trusted && it.source == HeartRateSource.WATCH_LIVE }
+                .filter { it.source == HeartRateSource.WATCH_LIVE }
                 .groupBy { secondOf(start, it.at) }
         val gapWindow = LiveGapWindow()
         var previousDistance = 0.0
@@ -101,6 +101,7 @@ object RecordFrameSource {
                 cadenceSpm = cadenceSample?.spm,
                 cadenceSource = cadenceSample?.source,
                 heartRateBpm = heartRate[k]?.last()?.bpm,
+                heartRateTrusted = heartRate[k]?.last()?.trusted ?: true,
                 altitudeMeters = altitude,
                 excluded = reason != null,
                 excludedReason = reason?.sampleReason,

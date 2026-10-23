@@ -143,7 +143,7 @@ Epic: S15P31E104-190
 
 ### Implementation for User Story 3
 
-- [ ] T049 [US3] 과강도 detector 구현. 원인 `HR_OVER_LIMIT`, evidence `hrLimitBpm`·`hrAtDetectBpm`·`overloadMs` (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/detect/OverloadDetector.kt`)
+- [X] T049 [US3] 과강도 detector 구현. 원인 `HR_OVER_LIMIT`, evidence `hrLimitBpm`·`hrAtDetectBpm`·`overloadMs` (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/detect/OverloadDetector.kt`)
 - [ ] T050 [US3] `FatigueEngine`에 과강도 detector 연결. 처음 1km 여부는 따로 보지 않는다(006이 바꿔 말함) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueEngine.kt`)
 - [ ] T051 [US3] `FatigueSession`에 과강도·멈춤 안내 요청 연결 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueSession.kt`)
 - [ ] T052 [US3] 종료 계산에 디커플링·드리프트(`DRIFT` 신호, evidence `firstHalfHrPerSpeed`·`secondHalfHrPerSpeed`·`decouplingPct`·`paceDiffPct`·`hrRisePct`)·과강도 누적·`hrLimitBpm`·`hrLimitSource` 추가, 심박 backfill 때 심박 항목만 다시 계산하는 `recomputeHeartRate` 추가 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/finalize/FatigueFinalCalculator.kt`)

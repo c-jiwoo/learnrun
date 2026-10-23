@@ -196,4 +196,6 @@ data class RunSample(
     // 정책이 붙이는 표시. 007은 WARMUP:0, FAST:n, RECOVERY:n, COOLDOWN:0, AFTER. STAGE·ASSESSMENT는 null.
     val policyTag: String?,
     val paceState: PaceState?,
+    val heartRateTrusted: Boolean = true,
+    val heartRateSource: com.learnrun.core.domain.model.run.HeartRateSource = com.learnrun.core.domain.model.run.HeartRateSource.WATCH_LIVE,
 )
