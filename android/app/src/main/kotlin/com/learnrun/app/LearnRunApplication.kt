@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
+import com.learnrun.core.data.records.RunCompletedSubscriber
 import com.learnrun.core.data.report.PendingReportStartup
 import com.learnrun.core.data.report.RecordCardImageStartup
 import com.learnrun.core.data.report.UploadHoldStartup
@@ -54,8 +55,12 @@ class LearnRunApplication :
     @Inject
     lateinit var fatigueSession: FatigueSession
 
+    @Inject
+    lateinit var runCompletedSubscriber: RunCompletedSubscriber
+
     override fun onCreate() {
         super.onCreate()
+        runCompletedSubscriber.install()
         activityTracker.install(this)
         connectivitySyncTrigger.install()
         pendingProposalRefresher.install()

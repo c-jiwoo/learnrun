@@ -13,6 +13,7 @@ enum class OutboxKind {
     PROFILE,
     FOUNDATION,
     RUN,
+    WEIGHT,
 }
 
 /**

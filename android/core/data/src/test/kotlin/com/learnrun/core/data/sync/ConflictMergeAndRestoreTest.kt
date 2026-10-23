@@ -27,6 +27,7 @@ import com.learnrun.core.data.repository.RepositoryFixtures
 import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.Judgement
@@ -336,6 +337,7 @@ class ConflictMergeAndRestoreTest {
 
             coordinator.syncNow()
             assertTrue(events.isEmpty())
+            assertEquals(null, account.db.runCompletionOriginDao().get(finished.id.toString()))
 
             server.update(finished.id.value) {
                 finished
@@ -346,6 +348,13 @@ class ConflictMergeAndRestoreTest {
             }
             coordinator.syncNow()
             assertEquals(listOf(RunCompleted(finished.id, CompletionOrigin.SYNC_RESTORE)), events)
+            assertEquals(
+                CompletionOrigin.SYNC_RESTORE,
+                account.db
+                    .runCompletionOriginDao()
+                    .get(finished.id.toString())
+                    ?.origin,
+            )
 
             // 같은 run이 다시 바뀌어 내려와도, 이 기기에서 끝낸 run이 되돌아와도 다시 내지 않는다.
             server.update(finished.id.value) { it.bump(RunSection.JUDGEMENT) }
@@ -357,6 +366,67 @@ class ConflictMergeAndRestoreTest {
                 listOf(RunCompleted(finished.id, CompletionOrigin.SYNC_RESTORE), RunCompleted(runId, CompletionOrigin.LOCAL_FINISH)),
                 events,
             )
+            assertEquals(
+                CompletionOrigin.LOCAL_FINISH,
+                account.db
+                    .runCompletionOriginDao()
+                    .get(runId.toString())
+                    ?.origin,
+            )
+        }
+
+    @Test
+    fun `full pull stores restore origin without event subscriber and echo preserves watch origin`() =
+        runTest {
+            val restored = maintenance()
+            server.put(restored.toServerDto())
+            coordinator.syncNow()
+            assertEquals(
+                CompletionOrigin.SYNC_RESTORE,
+                account.db
+                    .runCompletionOriginDao()
+                    .get(restored.id.toString())
+                    ?.origin,
+            )
+            val original = account.db.runCompletionOriginDao().get(restored.id.toString())
+            server.update(restored.id.value) { it.bump(RunSection.JUDGEMENT) }
+            coordinator.syncNow()
+            assertEquals(original, account.db.runCompletionOriginDao().get(restored.id.toString()))
+
+            runs.start(RepositoryFixtures.maintenanceStart(runId = runId))
+            assertEquals(DomainResult.Success(Unit), runs.finish(runId, RepositoryFixtures.finished(), CompletionOrigin.WATCH_TRANSFER))
+            coordinator.syncNow()
+            coordinator.syncNow()
+            assertEquals(
+                CompletionOrigin.WATCH_TRANSFER,
+                account.db
+                    .runCompletionOriginDao()
+                    .get(runId.toString())
+                    ?.origin,
+            )
+        }
+
+    @Test
+    fun `restore origin insert failure rolls back run and cursor and retry preserves server fields`() =
+        runTest {
+            val restored = maintenance()
+            server.put(restored.toServerDto())
+            account.failOn("run_completion_origins")
+            coordinator.syncNow()
+            assertEquals(null, runs.observe(restored.id).first())
+            assertEquals(null, runsCursor())
+            assertEquals(null, account.db.runCompletionOriginDao().get(restored.id.toString()))
+            account.clearFailures("run_completion_origins")
+            coordinator.syncNow()
+            assertEquals(server.run(restored.id.value).toDomain().getOrNull(), stored(restored.id))
+            assertEquals(
+                CompletionOrigin.SYNC_RESTORE,
+                account.db
+                    .runCompletionOriginDao()
+                    .get(restored.id.toString())
+                    ?.origin,
+            )
+            assertNotNull(runsCursor())
         }
 
     @Test

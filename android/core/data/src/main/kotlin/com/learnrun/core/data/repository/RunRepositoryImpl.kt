@@ -3,6 +3,7 @@ package com.learnrun.core.data.repository
 import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.entity.run.RunAggregate
+import com.learnrun.core.data.db.entity.run.RunCompletionOriginEntity
 import com.learnrun.core.data.db.entity.run.RunSyncColumns
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
@@ -158,14 +159,14 @@ class RunRepositoryImpl
             val valid = result.validate()
             if (valid is DomainResult.Failure) return valid
             // 009 짧은 기록 hold 행은 종료 tracking·outbox와 같은 트랜잭션에 넣는다. 나누면 그 사이 sync가 tracking 행을 보낼 수 있다.
-            val hold: suspend (LearnRunDatabase) -> Unit =
+            val completion: suspend (LearnRunDatabase) -> Unit = { db ->
                 if (holdUpload) {
-                    { db -> db.runUploadHoldDao().insert(RunUploadHoldEntity(id.toString(), clock.now())) }
-                } else {
-                    {}
+                    db.runUploadHoldDao().insert(RunUploadHoldEntity(id.toString(), clock.now()))
                 }
+                db.runCompletionOriginDao().insertIfAbsent(RunCompletionOriginEntity(id.toString(), origin))
+            }
             val saved =
-                update(id, afterSave = hold) { run, _ ->
+                update(id, afterSave = completion) { run, _ ->
                     if (!run.inProgress) {
                         validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
                     } else {
