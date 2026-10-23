@@ -173,12 +173,12 @@ Epic: S15P31E104-139
 
 ### Tests for User Story 5
 
-- [ ] T058 [P] [US5] Compose UI test: 신규 설치는 켜짐, 설정에서 끄면 시작 화면 꺼짐, 시작 화면에서 켜면 설정 켜짐과 시작 요청 `autoPause = true`(US5-1~3, FR-029~031) (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/AutoPauseSyncTest.kt)
+- [x] T058 [P] [US5] Compose UI test(Robolectric): 신규 설치는 켜짐, 설정에서 끄면 시작 화면 꺼짐, 시작 화면에서 켜면 설정 켜짐과 시작 요청 `autoPause = true`, 저장 실패 시 오류·기존 값 유지, 저장 중 토글·시작 차단과 재시도(US5-1~3, FR-029~031). 실기기·에뮬레이터 계측 실행은 별도 검증한다 (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/AutoPauseSyncTest.kt)
 
 ### Implementation for User Story 5
 
-- [ ] T059 [US5] `RunModeSummary`에 자동 일시정지 토글을 넣고 바꾸는 즉시 `ProfileRepository.patch`로 저장한다. 시작 요청에는 이번 값을 넣어 001 계약 1.1.0 `RunStart.autoPause`로 남긴다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/RunModeSummary.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt)
-- [ ] T060 [US5] 자동 일시정지 설정 항목 `AutoPauseSettingItem` composable을 feature/prerun에 만들고, app 모듈 `SettingsScreen`의 "목표·달리기" 그룹 자리에 넣는다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/settings/AutoPauseSettingItem.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
+- [x] T059 [US5] `RunModeSummary`에 자동 일시정지 토글을 넣고 바꾸는 즉시 `ProfileRepository.patch`로 저장한다. 시작 요청에는 이번 값을 넣어 001 계약 1.1.0 `RunStart.autoPause`로 남긴다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/RunModeSummary.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt)
+- [x] T060 [US5] 자동 일시정지 설정 항목 `AutoPauseSettingItem` composable을 feature/prerun에 만들고, app 모듈 `SettingsScreen`의 "목표·달리기" 그룹 자리에 넣는다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/settings/AutoPauseSettingItem.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
 
 **Checkpoint**: 두 화면의 자동 일시정지 값이 항상 같다
 
