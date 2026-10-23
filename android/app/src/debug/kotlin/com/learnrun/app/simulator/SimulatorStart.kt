@@ -18,7 +18,9 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.run.WeatherHour
+import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.tracking.NoPolicyInput
 import com.learnrun.core.domain.tracking.PolicyInput
 import com.learnrun.core.simulator.scenario.Scenario
@@ -113,6 +115,47 @@ object SimulatorStart {
 
     private fun invalid(field: String): DomainResult<Nothing> =
         DomainResult.Failure(DomainError.Validation("initialData.startCondition.$field"))
+
+    /** 시나리오 시작 조건으로 만든 006·004 시작 요청. 실제 시작 때 runId는 새로 만든다. */
+    fun startRequest(
+        scenario: Scenario,
+        record: RunRecord,
+        runId: Id,
+    ): StartRequest =
+        StartRequest(
+            runId = runId,
+            kind = record.kind,
+            goalSnapshot = record.goalSnapshot,
+            mode = record.mode,
+            phonePosition = record.phonePosition,
+            checkIn = null,
+            autoPause = record.start.autoPause ?: true,
+            weather = weather(scenario),
+            startSnapshot = record.start.copy(runId = runId),
+        )
+
+    /**
+     * 앱이 준비한 시작 조건에서 시나리오 시작 조건과 다른 항목 이름. 비어 있으면 같다(scenario-format 초기 데이터).
+     * 스테이지 달리기는 004가 저장된 사다리로 목표·페이스를 다시 정하므로 그 결과가 시나리오와 같아야 한다.
+     */
+    fun startMismatches(
+        expected: RunRecord,
+        prepared: RunStartSnapshot,
+    ): List<String> {
+        val start = expected.start
+        return buildList {
+            if (prepared.axis != start.axis) add("axis")
+            if (prepared.targetDistanceMeters != start.targetDistanceMeters) add("targetDistanceMeters")
+            if (prepared.ladderId != start.ladderId) add("ladderId")
+            if (prepared.currentStageNumber != start.currentStageNumber) add("currentStageNumber")
+            if (prepared.selectedStageNumber != start.selectedStageNumber) add("selectedStageNumber")
+            if (prepared.challengeStageNumber != start.challengeStageNumber) add("challengeStageNumber")
+            if (prepared.challengeGoal != start.challengeGoal) add("challengeGoal")
+            if (prepared.targetPace != start.targetPace) add("targetPace")
+            if (prepared.autoPause != start.autoPause) add("autoPause")
+            prepared.preparedGoalSnapshot?.let { if (it.goal != expected.goalSnapshot.goal) add("goal") }
+        }
+    }
 
     fun weather(scenario: Scenario): List<WeatherHour> {
         val element = scenario.initialData["weather"] ?: return emptyList()
