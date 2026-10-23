@@ -138,6 +138,17 @@ class PreRunDraftSession(
             result
         }
 
+    /** 저장 성공 후에만 안내를 노출한다. 같은 draft의 재진입·GPS 재탐색에서는 다시 노출하지 않는다. */
+    suspend fun markGpsJumpNotice(): DomainResult<Boolean> =
+        mutex.withLock {
+            val current = mutableDraft.value ?: return@withLock validationFailure(ValidationCodes.REQUIRED, "draft")
+            if (current.gpsJumpNoticeShownAt != null) return@withLock DomainResult.Success(false)
+            when (val saved = store(current.copy(gpsJumpNoticeShownAt = clock.now(), updatedAt = clock.now()))) {
+                is DomainResult.Failure -> saved
+                is DomainResult.Success -> DomainResult.Success(true)
+            }
+        }
+
     /** 시작 요청 조립과 소비가 끝날 때까지 입력 변경·이탈 정리가 같은 초안을 바꾸지 못하게 한다. */
     suspend fun <T> useDraft(action: suspend (PreRunDraft) -> DomainResult<T>): DomainResult<T> =
         mutex.withLock {
