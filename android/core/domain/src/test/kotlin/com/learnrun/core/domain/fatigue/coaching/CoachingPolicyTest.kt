@@ -20,6 +20,18 @@ import java.util.UUID
 
 class CoachingPolicyTest {
     @Test
+    fun `과강도에서 멈춤 조건이 새로 켜지면 그 시각부터 발화 기한을 센다`() {
+        val policy = CoachingPolicy(Experience.CURRENT)
+        val overload = signal(1, FatigueSignalKind.OVERLOAD)
+        val first = policy.decide(at(0), listOf(overload))!!
+        policy.onSpoken(first, at(0))
+        val stop = overload.copy(evidence = mapOf(CoachingPolicy.STOP_ADVICE to 1.0))
+        val next = policy.decide(at(180), listOf(stop))!!
+        assertEquals(FatiguePhrases.STOP, next.phraseKey)
+        assertEquals(at(180), next.decidedAt)
+    }
+
+    @Test
     fun `처음 1km 대체 문구의 발화도 복원 뒤 과강도 안내 횟수에 센다`() {
         val overload = signal(1, FatigueSignalKind.OVERLOAD).copy(spoken = true)
         val policy = CoachingPolicy(Experience.CURRENT)
