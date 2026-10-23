@@ -2,6 +2,7 @@
 
 ## test: US3 MR 전 전체 Android 검증 (2026-10-23)
 
+- 이후 `dev` `632a95ff`의 Jenkins 상태·댓글 재시도 및 실패 사유 댓글 기능도 merge했다. Jenkinsfile과 001 tasks만 바뀌었고 Android 코드·검사 명령은 같아 Android 검사를 반복하지 않았다. 실제 Jenkins 동작은 MR 생성 후 확인한다.
 - MR 생성 직전 최신 `dev` `f703ff23`을 추가 반영했다. 차이는 `ObserveTodayRunPlanTest`의 월요일 Room 알림 대기 테스트 수정뿐이며 US3 구현 코드는 바뀌지 않았다. `:core:data:testFakeDebugUnitTest --tests '*ObserveTodayRunPlanTest'` 재검증은 30개 통과·실패/오류/건너뜀 0개, `BUILD SUCCESSFUL`(53초). 로그: `%TEMP%\learnrun-us3-mr-latest-dev.log`. 아래 전체 검사 수치는 이 추가 merge 전 실행 결과다.
 - 검증 커밋: `6ab93ef3`, 포함된 `origin/dev`: `5fb8d808`. Windows·JDK 21에서 Jenkinsfile의 Android 검사와 같은 명령을 실행했다. 모든 결과를 모으기 위해 `--continue`, 메모리 사용을 제한하기 위해 `--max-workers=2`를 더했다.
 
