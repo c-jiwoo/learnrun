@@ -41,7 +41,7 @@ class FusedLocationSource
 
         // 위치 권한은 006 시작 전(001 권한 흐름)과 복구 때 확인한다. 권한이 없으면 FLP가 SecurityException을 던져 Flow가 끝난다.
         @SuppressLint("MissingPermission")
-        override fun fixes(): Flow<LocationFix> =
+        override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
             callbackFlow {
                 val thread = HandlerThread("run-location").apply { start() }
                 val callback =
@@ -57,7 +57,17 @@ class FusedLocationSource
                         .setMaxUpdateDelayMillis(0)
                         .setWaitForAccurateLocation(false)
                         .build()
-                client.requestLocationUpdates(request, callback, thread.looper)
+                // Task 성공이 실제 등록 ack다. Flow 구독 시작이나 첫 좌표 수신으로 대체하지 않는다.
+                try {
+                    client
+                        .requestLocationUpdates(request, callback, thread.looper)
+                        .addOnSuccessListener {
+                            if (isClosedForSend) client.removeLocationUpdates(callback) else onRegistered()
+                        }.addOnFailureListener { close(it) }
+                        .addOnCanceledListener { close(IllegalStateException("Location registration cancelled")) }
+                } catch (error: Exception) {
+                    close(error)
+                }
                 awaitClose {
                     client.removeLocationUpdates(callback)
                     thread.quitSafely()

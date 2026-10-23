@@ -29,6 +29,22 @@ class PreRunDraftSessionTest {
     private fun session() = PreRunDraftSession(owner, PreRunRoute.stage(), repository, clock, ids)
 
     @Test
+    fun `GPS 안내는 저장 성공 뒤 초안당 한 번만 표시하고 저장 실패는 재시도한다`() =
+        runTest {
+            val first = session()
+            first.open()
+            repository.fail = true
+            assertTrue(first.markGpsJumpNotice() is DomainResult.Failure)
+            assertNull(first.draft.value?.gpsJumpNoticeShownAt)
+            repository.fail = false
+            assertEquals(true, first.markGpsJumpNotice().getOrNull())
+            assertEquals(false, first.markGpsJumpNotice().getOrNull())
+            val next = session()
+            next.open()
+            assertEquals(false, next.markGpsJumpNotice().getOrNull())
+        }
+
+    @Test
     fun `피로도 미응답은 확인을 막고 부위는 복수 선택하며 통증 없음으로 바꾸면 비운다`() =
         runTest {
             val session = session()
