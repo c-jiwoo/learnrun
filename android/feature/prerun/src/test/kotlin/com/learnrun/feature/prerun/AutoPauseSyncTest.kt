@@ -3,6 +3,9 @@ package com.learnrun.feature.prerun
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -11,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.Id
@@ -36,6 +40,7 @@ import com.learnrun.feature.prerun.settings.AutoPauseSettingTags
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.StartRun
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -140,10 +145,112 @@ class AutoPauseSyncTest {
         )
     }
 
+    @Test
+    fun `설정 저장 실패를 안내하고 기존 값 유지 후 재시도할 수 있다`() {
+        profiles.failure = DomainError.Offline
+        show()
+        composeRule
+            .onNodeWithTag(AutoPauseSettingTags.TOGGLE)
+            .performClick()
+            .assertIsOn()
+            .assertIsEnabled()
+        composeRule.onNodeWithTag(AutoPauseSettingTags.ERROR).assertIsDisplayed()
+        assertTrue(profiles.current.autoPause)
+
+        profiles.failure = null
+        composeRule.onNodeWithTag(AutoPauseSettingTags.TOGGLE).performClick().assertIsOff()
+        composeRule.onNodeWithTag(AutoPauseSettingTags.ERROR).assertDoesNotExist()
+    }
+
+    @Test
+    fun `시작 화면 저장 실패는 오류로 노출되고 기존 값을 유지한다`() {
+        profiles.failure = DomainError.Offline
+        show()
+        composeRule.onNodeWithTag("prerun_mode_summary").performScrollTo().performClick()
+        composeRule
+            .onNodeWithTag(PreRunTestTags.AUTO_PAUSE)
+            .performScrollTo()
+            .performClick()
+            .assertIsOn()
+            .assertIsEnabled()
+        composeRule.runOnIdle { assertEquals(DomainError.Offline, viewModel.state.value?.error) }
+        assertTrue(profiles.current.autoPause)
+
+        profiles.failure = null
+        composeRule
+            .onNodeWithTag(PreRunTestTags.AUTO_PAUSE)
+            .performScrollTo()
+            .performClick()
+            .assertIsOff()
+        composeRule.runOnIdle { assertEquals(null, viewModel.state.value?.error) }
+    }
+
+    @Test
+    fun `설정 저장 중 반복 탭은 무시하고 저장 후 다시 켤 수 있다`() {
+        val pending = CompletableDeferred<Unit>()
+        profiles.pending = pending
+        show()
+        composeRule
+            .onNodeWithTag(AutoPauseSettingTags.TOGGLE)
+            .performClick()
+            .assertIsNotEnabled()
+            .performClick()
+        composeRule.runOnIdle {
+            assertEquals(listOf(false), profiles.requests)
+            pending.complete(Unit)
+        }
+        composeRule
+            .onNodeWithTag(AutoPauseSettingTags.TOGGLE)
+            .assertIsOff()
+            .assertIsEnabled()
+            .performClick()
+            .assertIsOn()
+        composeRule.runOnIdle { assertEquals(listOf(false, true), profiles.requests) }
+    }
+
+    @Test
+    fun `시작 화면 저장 중 토글과 출발을 막고 저장된 값으로 출발한다`() {
+        show()
+        composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
+        composeRule.onNodeWithTag("prerun_mode_summary").performScrollTo().performClick()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsEnabled()
+        val pending = CompletableDeferred<Unit>()
+        profiles.pending = pending
+        composeRule
+            .onNodeWithTag(PreRunTestTags.AUTO_PAUSE)
+            .performScrollTo()
+            .performClick()
+            .assertIsNotEnabled()
+            .performClick()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
+        composeRule.runOnIdle {
+            viewModel.onAutoPause(true)
+            viewModel.start()
+            assertEquals(listOf(false), profiles.requests)
+            assertTrue(controller.startRequests.isEmpty())
+            pending.complete(Unit)
+        }
+        composeRule.onNodeWithTag(PreRunTestTags.AUTO_PAUSE).assertIsOff().assertIsEnabled()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsEnabled().performClick()
+        composeRule.runOnIdle {
+            assertEquals(
+                false,
+                controller.startRequests
+                    .single()
+                    .start.autoPause,
+            )
+        }
+    }
+
     private class Profiles(
         initial: UserProfile,
     ) : ProfileRepository {
         private val state = MutableStateFlow(initial)
+        var failure: DomainError? = null
+        var pending: CompletableDeferred<Unit>? = null
+        val requests = mutableListOf<Boolean>()
         var current: UserProfile
             get() = state.value
             set(value) {
@@ -153,7 +260,12 @@ class AutoPauseSyncTest {
         override fun observe(): Flow<UserProfile> = state
 
         override suspend fun patch(patch: ProfilePatch): DomainResult<UserProfile> {
-            (patch.autoPause as? Patch.Set)?.let { state.value = state.value.copy(autoPause = it.value) }
+            (patch.autoPause as? Patch.Set)?.let {
+                requests += it.value
+                pending?.await()
+                failure?.let { error -> return DomainResult.Failure(error) }
+                state.value = state.value.copy(autoPause = it.value)
+            }
             return DomainResult.Success(state.value)
         }
 
