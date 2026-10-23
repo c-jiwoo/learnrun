@@ -1,0 +1,161 @@
+{
+  "$comment": "012 T014: 앱 XpRules와 서버 XpRuleTable이 함께 읽는 XP 계약 사례. 입력은 run 종류·완료 값·판정·승급 반영 여부·인정 여부·측정 종료 사유만 둔다(research R2). expectedLines가 빈 배열이면 행을 만들지 않는다.",
+  "schemaVersion": "1.0.0",
+  "ruleVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "maintenance-complete",
+      "fr": ["FR-001", "FR-002"],
+      "runKind": "MAINTENANCE",
+      "completed": true,
+      "judgementStatus": "NOT_APPLICABLE",
+      "promotionApplied": false,
+      "stageRunRecognized": true,
+      "measurementEndReason": null,
+      "expectedLines": [{"reason": "MAINTENANCE_COMPLETE", "amount": 10}]
+    },
+    {
+      "id": "challenge-pass-promoted",
+      "fr": ["FR-002"],
+      "runKind": "CHALLENGE",
+      "completed": true,
+      "judgementStatus": "PASSED",
+      "promotionApplied": true,
+      "stageRunRecognized": true,
+      "measurementEndReason": null,
+      "expectedLines": [{"reason": "CHALLENGE_COMPLETE", "amount": 10}, {"reason": "CHALLENGE_PASS_BONUS", "amount": 10}]
+    },
+    {
+      "id": "challenge-pass-without-promotion",
+      "fr": ["FR-002"],
+      "runKind": "CHALLENGE",
+      "completed": true,
+      "judgementStatus": "PASSED",
+      "promotionApplied": false,
+      "stageRunRecognized": false,
+      "measurementEndReason": null,
+      "expectedLines": [{"reason": "CHALLENGE_COMPLETE", "amount": 10}]
+    },
+    {
+      "id": "challenge-failed-complete",
+      "fr": ["FR-003"],
+      "runKind": "CHALLENGE",
+      "completed": true,
+      "judgementStatus": "FAILED",
+      "promotionApplied": false,
+      "stageRunRecognized": true,
+      "measurementEndReason": null,
+      "expectedLines": [{"reason": "CHALLENGE_COMPLETE", "amount": 10}]
+    },
+    {
+      "id": "maintenance-incomplete",
+      "fr": ["FR-001"],
+      "runKind": "MAINTENANCE",
+      "completed": false,
+      "judgementStatus": "NOT_APPLICABLE",
+      "promotionApplied": false,
+      "stageRunRecognized": false,
+      "measurementEndReason": null,
+      "expectedLines": []
+    },
+    {
+      "id": "extra-run-complete-not-recognized",
+      "fr": ["FR-001"],
+      "runKind": "MAINTENANCE",
+      "completed": true,
+      "judgementStatus": "NOT_APPLICABLE",
+      "promotionApplied": false,
+      "stageRunRecognized": false,
+      "measurementEndReason": null,
+      "expectedLines": [{"reason": "MAINTENANCE_COMPLETE", "amount": 10}]
+    },
+    {
+      "id": "completed-missing",
+      "fr": ["FR-001"],
+      "runKind": "MAINTENANCE",
+      "completed": null,
+      "judgementStatus": "NOT_APPLICABLE",
+      "promotionApplied": false,
+      "stageRunRecognized": null,
+      "measurementEndReason": null,
+      "expectedLines": []
+    },
+    {
+      "id": "judgement-pending",
+      "fr": ["FR-002"],
+      "runKind": "CHALLENGE",
+      "completed": true,
+      "judgementStatus": "PENDING",
+      "promotionApplied": false,
+      "stageRunRecognized": null,
+      "measurementEndReason": null,
+      "expectedLines": []
+    },
+    {
+      "id": "interval-complete",
+      "fr": ["FR-001", "FR-002"],
+      "runKind": "INTERVAL",
+      "completed": true,
+      "judgementStatus": "NOT_APPLICABLE",
+      "promotionApplied": false,
+      "stageRunRecognized": true,
+      "measurementEndReason": null,
+      "expectedLines": [{"reason": "INTERVAL_COMPLETE", "amount": 10}]
+    },
+    {
+      "id": "assessment-finished",
+      "fr": ["FR-001", "FR-002"],
+      "runKind": "ASSESSMENT",
+      "completed": null,
+      "judgementStatus": "NOT_APPLICABLE",
+      "promotionApplied": false,
+      "stageRunRecognized": null,
+      "measurementEndReason": "USER",
+      "expectedLines": [{"reason": "ASSESSMENT_COMPLETE", "amount": 10}]
+    },
+    {
+      "id": "assessment-safety-limit",
+      "fr": ["FR-001"],
+      "runKind": "ASSESSMENT",
+      "completed": null,
+      "judgementStatus": "NOT_APPLICABLE",
+      "promotionApplied": false,
+      "stageRunRecognized": null,
+      "measurementEndReason": "SAFETY_LIMIT",
+      "expectedLines": [{"reason": "ASSESSMENT_COMPLETE", "amount": 10}]
+    },
+    {
+      "id": "assessment-app-exit",
+      "fr": ["FR-001"],
+      "runKind": "ASSESSMENT",
+      "completed": null,
+      "judgementStatus": "NOT_APPLICABLE",
+      "promotionApplied": false,
+      "stageRunRecognized": null,
+      "measurementEndReason": "APP_EXIT",
+      "expectedLines": []
+    },
+    {
+      "id": "assessment-permission-revoked",
+      "fr": ["FR-001"],
+      "runKind": "ASSESSMENT",
+      "completed": null,
+      "judgementStatus": "NOT_APPLICABLE",
+      "promotionApplied": false,
+      "stageRunRecognized": null,
+      "measurementEndReason": "PERMISSION_REVOKED",
+      "expectedLines": []
+    },
+    {
+      "id": "assessment-without-result",
+      "fr": ["FR-001"],
+      "runKind": "ASSESSMENT",
+      "completed": null,
+      "judgementStatus": "NOT_APPLICABLE",
+      "promotionApplied": false,
+      "stageRunRecognized": null,
+      "measurementEndReason": null,
+      "expectedLines": []
+    }
+  ]
+}

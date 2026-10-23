@@ -132,6 +132,7 @@ class SyncBackoff(
  * - 열린 계정 DB만 다룬다. 예약 작업의 계정과 지금 열린 계정이 다르면 아무것도 보내지 않는다.
  * - 옛 문구 동의(409 CONSENT_VERSION_CHANGED)는 로컬 동의와 outbox 행을 지우고 현재 문구를 다시 받는다.
  * - 보낸 뒤 서버 run 변경분을 받아 409 영역을 병합하고(T115 [ChangePuller]), 병합해 새로 넣은 mutation은 같은 전송에서 한 번 더 보낸다.
+ * - 그 뒤 기능별 [SyncStep](012 등)을 넣은 순서와 상관없이 하나씩 돌린다. 단계의 예외는 그 단계만 건너뛰고 전송 결과를 바꾸지 않는다.
  */
 class SyncCoordinatorImpl(
     private val databases: UserDatabaseProvider,
@@ -144,6 +145,7 @@ class SyncCoordinatorImpl(
     outbox: OutboxWriter = OutboxWriter(RandomIdGenerator),
     restoredRuns: RestoredRunListener = RestoredRunListener {},
     private val consentDocuments: ConsentDocumentStore? = null,
+    private val afterPassSteps: Set<SyncStep> = emptySet(),
 ) : SyncCoordinator {
     private val puller = ChangePuller(outbox, restoredRuns)
     private val mutex = Mutex()
@@ -216,6 +218,7 @@ class SyncCoordinatorImpl(
                 }
             }
             if (!result.stopped) pullChanges(db, userId, result)
+            if (!result.stopped) runAfterPassSteps(db, userId)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -336,6 +339,21 @@ class SyncCoordinatorImpl(
         if (pulled.resent && !result.stopped) sendRuns(db, result)
         // 이번 전송에서 받은 409를 모두 병합해 보냈으면 더 확인할 것이 없다.
         if (db.outboxDao().listAll().none { it.state == SyncState.CONFLICT }) result.clearConflict()
+    }
+
+    private suspend fun runAfterPassSteps(
+        db: LearnRunDatabase,
+        userId: Id,
+    ) {
+        for (step in afterPassSteps) {
+            try {
+                step.run(db, userId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "sync step failed: ${e.javaClass.simpleName}")
+            }
+        }
     }
 
     // 동의·profile·기반 상태: 한 행씩 보낸다.

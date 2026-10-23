@@ -220,6 +220,10 @@ fun LearnRunNavHost(
     )? =
         null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
+    // 012 홈 상단 누적 XP·연속 표시, 홈 이번 주 목표 달성 카드, 기록 탭 상단 요약. null이면 그리지 않는다.
+    homeTopBar: (@Composable () -> Unit)? = null,
+    homeBottomCard: (@Composable () -> Unit)? = null,
+    recordsHeader: (@Composable () -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
@@ -327,6 +331,8 @@ fun LearnRunNavHost(
                             isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
                             onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
                             modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
+                            topBarContent = homeTopBar,
+                            bottomCardContent = homeBottomCard,
                             reselectionContent = {
                                 if (assessment != null && stages != null) {
                                     ReselectionRoute(
@@ -343,6 +349,8 @@ fun LearnRunNavHost(
             composable(LearnRunRoutes.RECORDS) {
                 // 011이 나의 기록 화면을 붙이면 "실력 재기"는 011 화면에서 AssessmentRoutes.REASSESS로 보낸다(003 FR-018).
                 Column(modifier = Modifier.fillMaxSize()) {
+                    // 011 화면 전까지 012 상단 요약만 먼저 붙인다(012 T029).
+                    recordsHeader?.invoke()
                     DestinationPlaceholder(
                         title = stringResource(R.string.records_home_title),
                         tag = NavigationTestTags.RECORDS_HOME,

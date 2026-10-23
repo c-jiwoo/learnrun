@@ -64,7 +64,8 @@ class StageMigrationEmbeddedPostgresTest {
             oldLadder);
 
     var result = EmbeddedPostgresSupport.flyway(dataSource).migrate();
-    assertEquals(List.of("25"), result.migrations.stream().map(it -> it.version).toList());
+    // V25 뒤 migration(012 V26 등)도 함께 적용되므로 첫 번째만 본다.
+    assertEquals(List.of("25"), result.migrations.stream().map(it -> it.version).limit(1).toList());
     assertEquals(
         before,
         jdbc.queryForObject(
