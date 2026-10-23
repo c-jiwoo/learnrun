@@ -6,6 +6,8 @@ import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
@@ -87,6 +89,11 @@ class PreRunDraftSession(
         checkInEdit {
             it.copy(pain = value, painAreas = if (value) it.painAreas else emptySet())
         }
+
+    suspend fun runMode(value: RunMode): DomainResult<Unit> =
+        edit { it.copy(runMode = value, phonePosition = if (value == RunMode.PHONE) it.phonePosition else null) }
+
+    suspend fun phonePosition(value: PhonePosition): DomainResult<Unit> = edit { it.copy(runMode = RunMode.PHONE, phonePosition = value) }
 
     suspend fun fatigue(value: Int): DomainResult<Unit> {
         if (value !in 1..5) return validationFailure(ValidationCodes.OUT_OF_RANGE, "fatigue")
