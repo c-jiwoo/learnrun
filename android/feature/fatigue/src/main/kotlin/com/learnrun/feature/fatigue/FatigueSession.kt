@@ -291,8 +291,11 @@ class FatigueSession
                 persist(session, merged)
                 feed.publish(session.runId, merged)
             }
-            // 열린 신호에 원인이 더해졌으면 상태만 바꾼다.
-            update.active.filter { session.signals[it.id] != null && session.signals[it.id]!!.causes != it.causes }.forEach { signal ->
+            // 과강도 지속 시간이 늘어 멈춤 안내로 바뀌는 경우도 반영한다.
+            update.active.filter {
+                val previous = session.signals[it.id]
+                previous != null && (previous.causes != it.causes || previous.evidence != it.evidence)
+            }.forEach { signal ->
                 val merged = signal.copy(spoken = session.signals[signal.id]!!.spoken)
                 session.signals[merged.id] = merged
                 feed.update(session.runId, merged)
