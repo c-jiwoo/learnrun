@@ -60,6 +60,7 @@ Epic: S15P31E104-82
 - [ ] T174 MR 빌드가 실패하면 실패한 단계·테스트·오류 요약과 빌드 로그 링크를 MR 댓글로 남긴다 (T138 변경) (Jenkinsfile) (S15P31E104-93)
 - [ ] T175 빌드 시작도 Mattermost로 알리고, 알림·실패 댓글·GitLab 상태 링크를 Pipeline Overview(`<빌드>/stages/`)로 보낸다. 빌드·job 화면에 그래프를 기본으로 띄운다 (T138 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml) (S15P31E104-93)
 - [ ] T176 Jenkins job 화면을 정리한다. Pipeline Overview와 겹치는 Stage View 플러그인을 빼고, 경고 수집은 파이프라인 끝에서 한 번에 합쳐 차트를 하나만 그린다 (T162 변경) (Jenkinsfile, infra/jenkins/plugins.txt) (S15P31E104-93)
+- [ ] T177 Mattermost 빌드 알림에 빌드 번호, 대기열 뒤 건수, MR 작성자(GitLab에서 조회), 소스→대상 브랜치를 넣는다 (T175 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml) (S15P31E104-93)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
