@@ -36,6 +36,7 @@ class RecordsReadRepositoryImpl
         private val databases: UserDatabaseProvider,
         private val feedback: FeedbackRepository,
         private val xp: Optional<RecordXpReader>,
+        private val summaries: WeeklySummaryReader? = null,
     ) : RecordsReadRepository {
         override fun pagedList(): Flow<PagingData<RecordListItem>> =
             databases.observeAccount(flowOf(PagingData.empty())) { db, userId ->
@@ -71,7 +72,7 @@ class RecordsReadRepositoryImpl
             }
 
         // 이후 Story의 조회를 성공한 빈 결과처럼 노출하지 않는다.
-        override fun observeWeeklySummary(): Flow<WeeklySummary> = unavailable()
+        override fun observeWeeklySummary(): Flow<WeeklySummary> = checkNotNull(summaries).observe()
 
         override fun observeGrowth(
             axis: Axis?,
