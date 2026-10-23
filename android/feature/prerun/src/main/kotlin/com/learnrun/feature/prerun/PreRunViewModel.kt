@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -159,19 +160,28 @@ class PreRunViewModel(
 
     // 날씨는 화면이 상태를 구독하는 동안만 받는다. 강풍이면 초안에 아직 기록이 없을 때만 안내를 띄운다.
     private fun forecasts(weather: Flow<WindForecast>): Flow<WindForecast> =
-        combine(weather, session?.draft ?: flowOf(null)) { forecast, draft ->
-            if (forecast is WindForecast.Loaded && forecast.strongWind && draft != null && draft.windNoticeShownAt == null) {
-                showWindNotice()
-            }
-            forecast
-        }.distinctUntilChanged()
+        combine(weather, session?.draft ?: flowOf(null), ::Pair)
+            .onEach { (forecast, draft) ->
+                if (forecast is WindForecast.Loaded && forecast.strongWind && draft != null && draft.windNoticeShownAt == null) {
+                    showWindNotice()
+                }
+            }.map { it.first }
+            .distinctUntilChanged()
+
+    // 저장이 끝나기 전에 예보·초안이 다시 와도 저장을 겹쳐 시작하지 않는다.
+    // 안내 저장 실패는 날씨가 시작을 막지 않도록(FR-026) 오류로 올리지 않는다. 예보나 초안이 바뀌면 다시 시도한다.
+    private var windNoticeSaving = false
 
     private fun showWindNotice() {
         val drafts = session ?: return
+        if (windNoticeSaving) return
+        windNoticeSaving = true
         viewModelScope.launch {
-            when (val result = drafts.markWindNotice()) {
-                is DomainResult.Failure -> commandError.value = result.error
-                is DomainResult.Success -> if (result.value) mutableWindNotice.value = true
+            try {
+                val marked = drafts.markWindNotice()
+                if (marked is DomainResult.Success && marked.value) mutableWindNotice.value = true
+            } finally {
+                windNoticeSaving = false
             }
         }
     }

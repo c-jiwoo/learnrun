@@ -1,5 +1,6 @@
 package com.learnrun.feature.prerun
 
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
@@ -134,13 +135,38 @@ class WindNoticeOnceTest {
             assertEquals(null, drafts.value?.windNoticeShownAt)
         }
 
+    @Test
+    fun `안내 저장이 실패해도 시작 화면 오류로 올리지 않고 저장 요청을 겹치지 않는다`() =
+        runTest {
+            val viewModel = open()
+            drafts.failNoticeSave = true
+
+            weather.value = strong()
+            weather.value = strong(speed = 6.0)
+
+            assertFalse(viewModel.windNotice.value)
+            assertEquals(null, viewModel.state.value?.error)
+            assertEquals(2, drafts.noticeSaves)
+
+            // 다음 예보 때 다시 시도해 성공하면 띄운다.
+            drafts.failNoticeSave = false
+            weather.value = strong(speed = 7.0)
+            assertTrue(viewModel.windNotice.value)
+        }
+
     // 체크인을 마친 초안처럼 화면을 떠나도 남는다. 출발(complete)하면 지운다.
     private class Drafts : PreRunDraftRepository {
         var value: PreRunDraft? = null
+        var failNoticeSave = false
+        var noticeSaves = 0
 
         override suspend fun get(): DomainResult<PreRunDraft?> = DomainResult.Success(value)
 
         override suspend fun save(draft: PreRunDraft): DomainResult<Unit> {
+            if (draft.windNoticeShownAt != null && value?.windNoticeShownAt == null) {
+                noticeSaves += 1
+                if (failNoticeSave) return DomainResult.Failure(DomainError.Unavailable())
+            }
             value = draft
             return DomainResult.Success(Unit)
         }
