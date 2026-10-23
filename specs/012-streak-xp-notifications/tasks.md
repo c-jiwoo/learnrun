@@ -103,7 +103,7 @@ Epic: S15P31E104-241
 
 ### Implementation for User Story 2
 
-- [ ] T037 [US2] `StreakCalculator.evaluate` 구현: research R4 주 상태 전이(OPEN 주도 완료 수 ≥ 빈도면 즉시 success=true, 주 종료 시 EVALUATED, closesAt 경과 시 FINAL), `closesAt`=다음 주 월요일 0시+7일, `firstSeenAt < closesAt`만 집계(012가 적용하는 유일한 필터), null/false→true만 허용, 현재 연속 수는 이번 주 성공이면 이번 주부터 센다, best는 max만 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/StreakCalculator.kt)
+- [x] T037 [US2] `StreakCalculator.evaluate` 구현: research R4 주 상태 전이(OPEN 주도 완료 수 ≥ 빈도면 즉시 success=true, 주 종료 시 EVALUATED, closesAt 경과 시 FINAL), `closesAt`=다음 주 월요일 0시+7일, `firstSeenAt < closesAt`만 집계(012가 적용하는 유일한 필터), null/false→true만 허용, 현재 연속 수는 이번 주 성공이면 이번 주부터 센다, best는 max만 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/StreakCalculator.kt)
 - [ ] T038 [US2] `run_arrivals` 기록 구현: run이 이 기기 Room에 처음 저장될 때(휴대폰 시작·워치 수신·서버 복원) `firstSeenAt` 저장 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/RunArrivalRecorder.kt)
 - [ ] T039 [US2] `StreakEvaluator` 구현: 앱 시작·run 판정 확정·워치 기록 도착·날짜 변경·복원 때 `WeeklyProgressReader` 값으로 계산해 `streak_weeks`·`streak_state` 갱신. run 판정 확정 처리 직후 홈·011이 늘어난 값을 읽을 수 있게 한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/StreakEvaluator.kt)
 - [ ] T040 [US2] 서버 `StreakWeekMergeService`와 `POST /me/engagement/streak-weeks:sync`, `GET /me/streak-weeks?cursor` 구현. OPEN 주의 success=true도 run 검증 뒤 병합 (server/src/main/java/com/learnrun/engagement/streak/StreakWeekMergeService.java)
