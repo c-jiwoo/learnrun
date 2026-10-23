@@ -46,12 +46,23 @@ class WeatherFreshnessPolicyTest {
     }
 
     @Test
-    fun `다시 받지 못했을 때 1시간 안 값은 보여 주고 넘은 값은 Unavailable이다`() {
-        val kept = WeatherFreshnessPolicy.onRefreshFailed(cache(Duration.ofMinutes(30)), now)
+    fun `다시 받지 못했을 때 1시간·10km 안 값만 보여 주고 아니면 Unavailable이다`() {
+        val kept = WeatherFreshnessPolicy.onRefreshFailed(cache(Duration.ofMinutes(30)), now, queryLat, queryLon)
         assertEquals(hours, (kept as WindForecast.Loaded).hours)
 
-        assertEquals(WindForecast.Unavailable, WeatherFreshnessPolicy.onRefreshFailed(cache(Duration.ofMinutes(61)), now))
-        assertEquals(WindForecast.Unavailable, WeatherFreshnessPolicy.onRefreshFailed(null, now))
+        val stale = WeatherFreshnessPolicy.onRefreshFailed(cache(Duration.ofMinutes(61)), now, queryLat, queryLon)
+        assertEquals(WindForecast.Unavailable, stale)
+        // 1시간 안이어도 11km 떨어진 곳의 예보는 쓰지 않는다.
+        val far = WeatherFreshnessPolicy.onRefreshFailed(cache(Duration.ofMinutes(30)), now, queryLat + 11.0 / 111.2, queryLon)
+        assertEquals(WindForecast.Unavailable, far)
+        assertEquals(WindForecast.Unavailable, WeatherFreshnessPolicy.onRefreshFailed(null, now, queryLat, queryLon))
+    }
+
+    @Test
+    fun `위치를 알기 전에는 1시간 안에 받은 값만 먼저 보여 준다`() {
+        assertEquals(hours, WeatherFreshnessPolicy.cached(cache(Duration.ofMinutes(59)), now)?.hours)
+        assertEquals(null, WeatherFreshnessPolicy.cached(cache(Duration.ofMinutes(61)), now))
+        assertEquals(null, WeatherFreshnessPolicy.cached(null, now))
     }
 
     @Test

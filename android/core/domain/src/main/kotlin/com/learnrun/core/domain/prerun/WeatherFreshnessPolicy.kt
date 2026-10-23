@@ -13,7 +13,7 @@ import java.time.temporal.ChronoUnit
 
 /**
  * 바람 예보 재사용 규칙(FR-027, FR-028, research 4절). 받은 지 1시간 안이고 질의 위치에서 10km 안이면 다시 묻지 않는다.
- * 다시 받지 못하면 1시간 안 값만 보여 주고, 넘었으면 비운다.
+ * 다시 받지 못하면 지금 위치에서도 다시 쓸 수 있는 값(1시간 안·10km 안)만 보여 주고, 아니면 비운다.
  */
 object WeatherFreshnessPolicy {
     private val VALID = Duration.ofMillis(PreRunConfig.WEATHER_CACHE_VALID_MS)
@@ -28,10 +28,20 @@ object WeatherFreshnessPolicy {
             Geo.distanceMeters(cache.queryLatitude, cache.queryLongitude, latitude, longitude) <
             PreRunConfig.WEATHER_REFRESH_DISTANCE_M
 
+    /** 위치를 알기 전에 먼저 보여 줄 값. 1시간 안에 받은 값만 쓴다(오프라인 재진입, US4-5). */
+    fun cached(
+        cache: CachedWind?,
+        now: Instant,
+    ): WindForecast.Loaded? = cache?.takeIf { isFresh(it, now) }?.let { forecast(it.hours, now) }
+
+    /** 다시 받지 못했을 때. 10km 넘게 떨어진 곳의 예보를 지금 위치 날씨처럼 보여 주지 않는다. */
     fun onRefreshFailed(
         cache: CachedWind?,
         now: Instant,
-    ): WindForecast = if (cache != null && isFresh(cache, now)) forecast(cache.hours, now) else WindForecast.Unavailable
+        latitude: Double,
+        longitude: Double,
+    ): WindForecast =
+        if (cache != null && canReuse(cache, now, latitude, longitude)) forecast(cache.hours, now) else WindForecast.Unavailable
 
     /** 지금 시각이 속한 정시부터 [PreRunConfig.WEATHER_FORECAST_HOURS]개를 보여 준다. 캐시를 다시 쓰면 지난 정시가 섞일 수 있다. */
     fun forecast(
