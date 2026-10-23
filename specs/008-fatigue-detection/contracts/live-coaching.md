@@ -14,7 +14,7 @@
 
 `FatigueSession`은 위 값을 `LiveFrameAssembler`(008 Foundational)로 5초 `LiveRunFrame`으로 묶어 `FatigueEngine.step`에 넣는다. 006은 008을 위해 따로 프레임을 만들지 않는다.
 
-2.2.0: 심박 보충 저장에 선택 인자 `driftSignals`를 추가한다. null이면 기존 신호를 유지하고, 빈 목록이면 DRIFT를 제거하며, 값이 있으면 DRIFT만 교체한다. 심박 요약과 같은 트랜잭션에서 반영한다. 앱 시작·주기적 DB 확인으로 알림 유실과 재시도 소진을 복구하며, 실시간 심박은 측정 시각 기준으로 최대 30초 지연을 허용한다.
+2.2.0: 심박 보충 저장에 선택 인자 `driftSignals`를 추가한다. null이면 기존 신호를 유지하고, 빈 목록이면 DRIFT를 제거하며, 값이 있으면 DRIFT만 교체한다. 심박 요약과 같은 트랜잭션에서 반영한다. 앱 시작 때 DB 확인으로 알림 유실을 복구하고, 실패한 기록만 다시 시도하며, 실시간 심박은 측정 시각 기준으로 최대 30초 지연을 허용한다.
 
 2.1.0: `RunSample`의 심박에 `heartRateAt`(실제 측정 시각), `heartRateTrusted`, `heartRateSource`를 함께 전달한다. 006 화면의 마지막 심박값이 유지돼도 008은 같은 측정을 중복 집계하지 않는다. 평균 심박에는 trusted인 WATCH_LIVE만 쓰고, 미신뢰 표본은 안전 안내 조건의 비율 계산에만 쓴다.
 
@@ -97,9 +97,9 @@
 
 013은 심박 보충 저장을 커밋한 뒤 `HeartRateBackfillNotifications.notifyStored(runId)`를 부른다. 알림은 즉시 재계산을 깨우는 힌트다. 큐는 64개이며 차면 가장 오래된 힌트를 버린다. 소비자가 없어도 저장 호출자를 기다리게 하지 않는다.
 
-앱 시작 때 설치한 `HeartRateBackfillListener`는 알림과 별개로 DB에 저장된 종료 기록을 확인한다. 시작 직후와 30초마다 50개씩 페이지를 읽어 심박 요약을 재계산한다. 시작 시각이 같은 기록은 id 커서로 이어 읽는다. 따라서 보충 커밋 직후 프로세스가 죽거나 알림이 사라져도 다음 실행·주기에 복구한다. 요약과 DRIFT가 같으면 쓰기와 outbox 생성을 생략한다.
+앱 시작 때 설치한 `HeartRateBackfillListener`는 시작 직후 한 번 DB에 저장된 종료 기록을 50개씩 모든 페이지 읽어 심박 요약을 재계산한다. 시작 시각이 같은 기록은 id 커서로 이어 읽는다. 따라서 보충 커밋 직후 프로세스가 죽었거나 알림이 사라진 기록은 다음 실행 때 복구한다. 그 뒤에는 알림이 온 기록만 다시 계산하고, 기록 전체를 주기적으로 다시 계산하지 않는다. 요약과 DRIFT가 같으면 쓰기와 outbox 생성을 생략한다.
 
-`RunRepository.updateFatigueHeartRate`는 종료 요약의 `hrLimitBpm`·`hrLimitSource`·`decouplingPct`·`driftDetected`·`overloadTotalMs`와 파생 DRIFT 신호를 같은 트랜잭션에서 갱신하고 outbox를 만든다. DRIFT는 계산 결과에 따라 추가·갱신·제거하며 FATIGUE·OVERLOAD, 음성·진행 수치·판정 시각은 유지한다. 미판정 기록에는 DRIFT를 만들지 않는다. 계산에 쓴 심박 표본이 바뀌면 `HR_SAMPLES_CHANGED`로 거절한다. 최신 표본으로 최대 3회 즉시 시도한 뒤에도 실패하면 다음 DB 확인 주기에 다시 시도한다. 로딩·저장 실패도 다음 주기에 재시도하며, 삭제된 기록은 다음 스캔 대상에서 빠진다. 최종 요약이 아직 없으면 종료 계산이 담당하고, 이후 주기에 DB를 다시 확인한다.
+`RunRepository.updateFatigueHeartRate`는 종료 요약의 `hrLimitBpm`·`hrLimitSource`·`decouplingPct`·`driftDetected`·`overloadTotalMs`와 파생 DRIFT 신호를 같은 트랜잭션에서 갱신하고 outbox를 만든다. DRIFT는 계산 결과에 따라 추가·갱신·제거하며 FATIGUE·OVERLOAD, 음성·진행 수치·판정 시각은 유지한다. 미판정 기록에는 DRIFT를 만들지 않는다. 계산에 쓴 심박 표본이 바뀌면 `HR_SAMPLES_CHANGED`로 거절한다. 최신 표본으로 최대 3회 즉시 시도한 뒤에도 실패하거나 로딩·저장에 실패하면, 그 기록만 기억해 30초 뒤 다시 시도하고 성공하면 목록에서 뺀다. 삭제된 기록은 다시 시도하지 않는다. 최종 요약이 아직 없으면 종료 계산이 담당한다.
 
 실시간 심박은 측정 시각 기준으로 중복을 제거하며 최대 30초 지연까지 받는다. 006은 워치의 단조 시각을 기록 시각으로 변환해 전달한다. 008은 페이스 필터의 30초 대기 동안 도착한 표본을 원래 측정된 1분 창에 배정한다. 확정된 창을 바꾸는 30초 초과 지연은 실시간 판정에 넣지 않는다. 종료 후 저장 표본 보충은 위 재계산 경로로 반영한다.
 
