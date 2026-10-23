@@ -73,6 +73,7 @@ fun PreRunScreen(
     onWatchSettings: () -> Unit = {},
     onAutoPause: (Boolean) -> Unit = {},
     watchSent: Boolean = false,
+    autoPauseEnabled: Boolean = true,
 ) {
     val spacing = LearnRunTheme.spacing
     val runMode = remember { BringIntoViewRequester() }
@@ -170,6 +171,7 @@ fun PreRunScreen(
                         onWatchSettings,
                         Modifier.testTag(PreRunTestTags.RUN_MODE),
                         onAutoPause,
+                        autoPauseEnabled,
                     )
                 }
             }

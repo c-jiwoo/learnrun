@@ -36,6 +36,7 @@ fun RunModeSummary(
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onAutoPause: (Boolean) -> Unit = {},
+    autoPauseEnabled: Boolean = true,
 ) {
     LearnRunCard(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -112,6 +113,7 @@ fun RunModeSummary(
                 summary.autoPause,
                 onAutoPause,
                 Modifier.testTag(AUTO_PAUSE_TAG),
+                enabled = autoPauseEnabled,
             )
             Notice("멈추면 기록도 잠깐 멈춰요 · 설정과 같은 값")
         }
