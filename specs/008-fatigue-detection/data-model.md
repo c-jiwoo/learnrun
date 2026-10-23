@@ -67,7 +67,7 @@
 | `liveEvaluated` | Boolean | 달리는 중 판정했으면 true, "워치만"은 false. |
 | `evaluatedAt` | Instant | 확정 시각. |
 
-상태 전이: 없음(달리는 중) → `FINAL`(009 `FinalizeRunResultUseCase`가 부른 `FatigueFinalizer.finish`에서 한 번 저장). `FatigueSession.finish()`는 이 값을 쓰지 않는다. 013이 심박을 나중에 채우면 심박 항목(`decouplingPct`, `driftDetected`, `overloadTotalMs`)만 다시 계산해 덮어쓴다. 휴대폰 규칙 신호는 다시 판정하지 않는다(013 US3-1).
+상태 전이: 없음(달리는 중) → `FINAL`(009 `FinalizeRunResultUseCase`가 부른 `FatigueFinalizer.finish`에서 한 번 저장). `FatigueSession.finish()`는 이 값을 쓰지 않는다. 013이 심박을 나중에 채우면 심박 요약과 파생 DRIFT 신호를 원자적으로 다시 계산한다. DRIFT는 결과에 따라 추가·갱신·제거하고 FATIGUE·OVERLOAD 신호와 음성·비심박 판정 값은 유지한다. 휴대폰 규칙 신호는 다시 판정하지 않는다(013 US3-1).
 
 심박 보충 때도 저장된 `evaluated=false`·미판정 사유는 유지하고 `decouplingPct`·`driftDetected`를 null로 둔다. 이미 잘못 채워진 드리프트 값도 재계산 때 비운다. 심박 상한·출처와 과강도 누적은 측정 근거로 유지하며, 이것이 미판정을 판정 완료로 바꾸지는 않는다.
 
