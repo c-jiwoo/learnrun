@@ -86,6 +86,45 @@ class WeatherServiceTest {
   }
 
   @Test
+  @DisplayName("공공데이터포털 Decoding 키의 +, /, = 를 인코딩해서 보낸다")
+  void encodesServiceKey() {
+    RestClient.Builder builder = RestClient.builder();
+    MockRestServiceServer keyServer = MockRestServiceServer.bindTo(builder).build();
+    WeatherProperties properties =
+        new WeatherProperties(
+            WeatherProperties.Provider.KMA,
+            "기상청",
+            Duration.ofMinutes(65),
+            new WeatherProperties.Kma(
+                BASE_URL, "ab+c/d==", Duration.ofSeconds(3), Duration.ofSeconds(3)));
+    keyServer
+        .expect(requestTo(org.hamcrest.Matchers.containsString("serviceKey=ab%2Bc%2Fd%3D%3D&")))
+        .andRespond(withSuccess(kmaBody(), MediaType.APPLICATION_JSON));
+
+    new WeatherService(new KmaUltraShortForecastClient(builder, properties), properties, clock)
+        .forecast(37.57, 126.98, 3);
+
+    keyServer.verify();
+  }
+
+  @Test
+  @DisplayName("45분 이후에는 지금 정시 값이 없으므로 다음 정시부터 hours개를 준다")
+  void startsFromNextHourAfterNewIssue() {
+    // 14:50 KST. 14:30 발표를 쓰고 예보는 15:00부터 온다.
+    clock.setNow(Instant.parse("2026-10-23T05:50:00Z"));
+    server
+        .expect(requestTo(org.hamcrest.Matchers.startsWith(BASE_URL)))
+        .andExpect(queryParam("base_time", "1430"))
+        .andRespond(withSuccess(issuedAt1430Body(), MediaType.APPLICATION_JSON));
+
+    WindForecastResponse forecast = service.forecast(37.57, 126.98, 3).body();
+
+    assertEquals(
+        List.of("2026-10-23T06:00:00Z", "2026-10-23T07:00:00Z", "2026-10-23T08:00:00Z"),
+        forecast.hours().stream().map(it -> it.at().toString()).toList());
+  }
+
+  @Test
   @DisplayName("같은 격자·발표 시각의 두 번째 요청은 외부를 다시 부르지 않는다")
   void cachesByGridAndIssueTime() {
     server
@@ -167,6 +206,14 @@ class WeatherServiceTest {
           {"category":"VEC","fcstDate":"20261023","fcstTime":"1700","fcstValue":"300"}
          ]},"pageNo":1,"numOfRows":60,"totalCount":9}}}
         """;
+  }
+
+  // 14:30 발표는 15:00부터다. 표본에서 14:00 항목을 뺀다.
+  private static String issuedAt1430Body() {
+    return kmaBody()
+        .lines()
+        .filter(line -> !line.contains("\"fcstTime\":\"1400\""))
+        .collect(java.util.stream.Collectors.joining(System.lineSeparator()));
   }
 
   private static String failureBody() {

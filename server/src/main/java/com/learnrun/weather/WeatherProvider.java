@@ -17,6 +17,11 @@ public interface WeatherProvider {
    */
   ProviderForecast fetch(KmaGrid grid, LocalDateTime baseTime);
 
+  /** 응답 {@code attribution}. 실제 제공자는 설정 값({@code learnrun.weather.attribution})을 그대로 쓴다. */
+  default String attribution(String configured) {
+    return configured;
+  }
+
   /** 제공자가 준 시간별 값. {@code hours}는 {@code at} 오름차순이다. */
   record ProviderForecast(Instant issuedAt, List<WeatherHourResponse> hours) {}
 

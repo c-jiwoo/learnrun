@@ -30,7 +30,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 
 ## 3. 날씨 제공자
 
-- **Decision**: 서버가 기상청 단기예보 조회서비스의 초단기예보(`getUltraSrtFcst`)를 호출한다. 앱은 `GET /weather/wind?lat&lon`만 부른다([contracts/weather-api.yaml](contracts/weather-api.yaml)). 서버는 좌표를 기상청 5km 격자(nx, ny)로 바꿔 외부에 격자만 보내고, `(nx, ny, baseDateTime)` 키로 Caffeine 캐시(최대 65분)를 둔다. 응답은 지금 시각이 속한 정시부터 3시간의 `WSD`·`VEC`다. 제공자는 `WeatherProvider` port 뒤에 둔다.
+- **Decision**: 서버가 기상청 단기예보 조회서비스의 초단기예보(`getUltraSrtFcst`)를 호출한다. 앱은 `GET /weather/wind?lat&lon`만 부른다([contracts/weather-api.yaml](contracts/weather-api.yaml)). 서버는 좌표를 기상청 5km 격자(nx, ny)로 바꿔 외부에 격자만 보내고, `(nx, ny, baseDateTime)` 키로 Caffeine 캐시(최대 65분)를 둔다. 응답은 지금 시각이 속한 정시부터 3시간의 `WSD`·`VEC`다. 새 발표를 쓰는 매시 45~59분에는 지금 정시 값이 없어 다음 정시부터 3시간을 준다. 제공자는 `WeatherProvider` port 뒤에 둔다. 서비스 키가 없으면 가짜 값을 기상청 예보처럼 내보내지 않도록 503으로 응답하고, FAKE 제공자는 로컬·테스트에서 명시할 때만 쓰며 출처를 "테스트 데이터"로 둔다.
 - **Rationale**: 국내 사용자에게 시간별 풍속·풍향을 1시간 간격으로 무료 제공하고, 격자 단위라 정밀 좌표가 외부로 나가지 않는다. 같은 격자 사용자끼리 캐시를 나눠 호출 수가 사용자 수가 아니라 "격자 × 시간"에 비례한다. 서비스 키를 앱에 넣지 않는다.
 - **Alternatives considered**: Open-Meteo는 키 없이 쓰기 쉽지만 무료 API는 비상업 조건이라 상업 이용 시 유료 계약이 필요하다. OpenWeatherMap One Call 3.0은 일정 호출 이후 과금이다. 앱에서 직접 호출하면 키 노출과 좌표 외부 전송이 생긴다.
 - **확인 필요(후속: 005)**: 공공데이터포털 개발·운영 계정의 일일 호출 한도, 초단기예보 발표 시각과 실제 제공 지연, 공공누리 이용 조건(출처 표시 위치), 국외 위치 처리. 임시 기본값: 개발 계정 한도 안에서 격자 캐시로 운영, 출처 표기는 날씨 칸 하단 작은 글씨, 격자 범위 밖 좌표는 422 `OUT_OF_COVERAGE`로 응답하고 앱은 "날씨를 못 가져왔어요"로 처리한다. 확인 결과에 따라 FR-023 3시간과 FR-027 1시간을 조정한다(spec Assumptions).

@@ -20,8 +20,8 @@ import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
- * 바람 예보 조회(research §3·§4). 좌표를 기상청 격자로 바꿔 격자·발표 시각 키로 캐시하고, 요청 시각이 속한 정시부터 {@code hours}개를 돌려준다.
- * 제공자가 주지 않은 시간은 빠진다.
+ * 바람 예보 조회(research §3·§4). 좌표를 기상청 격자로 바꿔 격자·발표 시각 키로 캐시하고, 요청 시각이 속한 정시부터 {@code hours}개를
+ * 돌려준다(45~59분에는 다음 정시부터). 제공자가 주지 않은 시간은 빠진다.
  *
  * <p>위도·경도는 저장하지 않고 로그·오류 메시지에도 넣지 않는다. 제공자 장애는 503 {@link #UNAVAILABLE}이고 캐시하지 않는다. 격자 범위 밖은 422
  * {@code OUT_OF_COVERAGE}다.
@@ -69,17 +69,15 @@ public class WeatherService {
     LocalDateTime baseTime = baseTime(nowKst);
     ProviderForecast forecast = cache.get(new CacheKey(grid, baseTime), key -> fetch(key));
 
+    // 45~59분에는 새 발표를 쓰므로 지금 정시 값이 없고 다음 정시부터 온다. 그래도 count개를 채운다.
     Instant start = nowKst.truncatedTo(ChronoUnit.HOURS).toInstant();
-    Instant end = start.plus(Duration.ofHours(count));
     WindForecastResponse body =
         new WindForecastResponse(
             provider.id(),
             forecast.issuedAt(),
             now,
-            forecast.hours().stream()
-                .filter(it -> !it.at().isBefore(start) && it.at().isBefore(end))
-                .toList(),
-            properties.attribution());
+            forecast.hours().stream().filter(it -> !it.at().isBefore(start)).limit(count).toList(),
+            provider.attribution(properties.attribution()));
     return new WindForecastResult(body, maxAgeSeconds(now, baseTime));
   }
 

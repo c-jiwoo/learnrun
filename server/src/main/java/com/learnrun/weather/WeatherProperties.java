@@ -7,8 +7,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * 바람 예보 설정(research §3).
  *
- * @param provider {@code kma}면 기상청 초단기예보를, {@code fake}면 고정 표본을 쓴다. kma인데 서비스 키가 비어 있으면 기동 경고 뒤
- *     fake를 쓴다. 개발 서버는 서비스 키만 넣으면 기상청을 쓴다.
+ * @param provider {@code kma}면 기상청 초단기예보를, {@code fake}면 고정 표본을 쓴다. kma인데 서비스 키가 비어 있으면 가짜 값을 내보내지
+ *     않고 모든 요청을 503으로 응답한다. 개발 서버는 서비스 키만 넣으면 기상청을 쓴다.
  * @param attribution 응답 {@code attribution}. 날씨 칸에 작게 표시하는 출처 문구다.
  * @param cacheTtl 격자·발표 시각별 서버 캐시 유지 시간. 초단기예보는 매시 발표되므로 최대 65분이다.
  * @param kma 기상청 연결 값. 서비스 키는 환경 변수로만 받는다.

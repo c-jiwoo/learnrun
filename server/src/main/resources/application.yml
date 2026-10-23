@@ -64,7 +64,7 @@ learnrun:
       timeout: 20s
       concurrency: 2
       requests-per-second: 1
-  # 005 바람 예보(specs/005-pre-run-checkin research §3). kma | fake. kma인데 서비스 키가 비어 있으면 기동 경고 뒤 fake를 쓴다.
+  # 005 바람 예보(specs/005-pre-run-checkin research §3). kma | fake. kma인데 서비스 키가 비어 있으면 가짜 값을 내보내지 않고 모든 요청을 503으로 응답한다. fake는 로컬에서 명시할 때만 쓴다.
   weather:
     provider: ${LEARNRUN_WEATHER_PROVIDER:kma}
     attribution: 기상청

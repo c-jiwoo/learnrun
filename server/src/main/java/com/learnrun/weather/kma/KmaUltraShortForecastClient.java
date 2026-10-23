@@ -53,8 +53,9 @@ public class KmaUltraShortForecastClient implements WeatherProvider {
               .get()
               .uri(
                   uri ->
+                      // Decoding 키의 '+', '/', '='가 그대로 나가면 '+'를 공백으로 읽는다. URI 변수로 넘겨 인코딩한다.
                       uri.path("/getUltraSrtFcst")
-                          .queryParam("serviceKey", serviceKey)
+                          .queryParam("serviceKey", "{serviceKey}")
                           .queryParam("pageNo", 1)
                           .queryParam("numOfRows", 60)
                           .queryParam("dataType", "JSON")
@@ -62,7 +63,7 @@ public class KmaUltraShortForecastClient implements WeatherProvider {
                           .queryParam("base_time", baseTime.format(TIME))
                           .queryParam("nx", grid.nx())
                           .queryParam("ny", grid.ny())
-                          .build())
+                          .build(Map.of("serviceKey", serviceKey)))
               .retrieve()
               .body(JsonNode.class);
     } catch (RestClientException e) {
