@@ -52,6 +52,12 @@ interface RunRepository {
         patch: TrackingPatch,
     ): DomainResult<Unit>
 
+    /** 진행 중 run의 신호만 id 기준으로 추가·갱신한다. 진행 수치는 저장 시점 값을 유지하고 같은 트랜잭션에서 outbox를 만든다. */
+    suspend fun appendFatigueSignals(
+        id: RunId,
+        signals: List<FatigueSignal>,
+    ): DomainResult<Unit>
+
     /**
      * 완료 저장 커밋 뒤 [completedEvents]로 RunCompleted(id, origin)를 한 번 낸다.
      * [holdUpload]가 true면 009 짧은 기록 전송 보류 행(`run_upload_holds`)을 종료 tracking과 같은 트랜잭션에 넣는다.

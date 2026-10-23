@@ -1,0 +1,81 @@
+package com.learnrun.feedback.prompt;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.learnrun.feedback.FeedbackProperties;
+import com.learnrun.feedback.application.FeedbackRequestEntity;
+import com.learnrun.feedback.input.FeedbackInput;
+import com.learnrun.feedback.input.InputItemsFile;
+import com.learnrun.feedback.port.RenderedPrompt;
+import com.learnrun.feedback.port.ResponseFormat;
+import com.learnrun.feedback.validation.ValidatorVersion;
+import com.learnrun.shared.coach.CoachRules;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import org.springframework.stereotype.Component;
+
+/**
+ * 활성 프롬프트 템플릿({@code feedback/prompts/{promptVersion}/system.txt·user.txt})으로 provider에 넘길 prompt를
+ * 만든다(research R5). 템플릿이 없으면 기동 때 실패한다. 요청마다 남길 판정 기준 버전(FR-021)도 여기서 묶는다.
+ */
+@Component
+public class PromptTemplateRegistry {
+  private static final String COACH_NAME = "{{coachName}}";
+  private static final String INPUT = "{{input}}";
+
+  private final ObjectMapper objectMapper;
+  private final String promptVersion;
+  private final String system;
+  private final String user;
+  private final FeedbackRequestEntity.Versions versions;
+
+  public PromptTemplateRegistry(
+      FeedbackProperties properties, CoachRules coachRules, ObjectMapper objectMapper) {
+    this.objectMapper = objectMapper;
+    this.promptVersion = properties.promptVersion();
+    this.system =
+        read(promptVersion, "system.txt")
+            .replace(COACH_NAME, coachRules.getCharacter().displayName());
+    this.user = read(promptVersion, "user.txt");
+    if (!user.contains(INPUT)) {
+      throw new IllegalStateException(promptVersion + "/user.txt에 " + INPUT + " 자리가 없다");
+    }
+    this.versions =
+        new FeedbackRequestEntity.Versions(
+            promptVersion,
+            InputItemsFile.load(objectMapper).version(),
+            ValidatorVersion.CURRENT,
+            coachRules.getVersion());
+  }
+
+  /** 입력 요약을 user 템플릿에 넣는다. provider는 이 결과만 받는다. */
+  public RenderedPrompt render(FeedbackInput input) {
+    String json;
+    try {
+      json = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(input);
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException("입력 요약을 직렬화하지 못했다", e);
+    }
+    return new RenderedPrompt(
+        promptVersion, system, user.replace(INPUT, json), ResponseFormat.JSON_SENTENCES);
+  }
+
+  /** 지금 활성인 판정 기준 버전. 요청 행을 만들 때 그대로 남긴다. */
+  public FeedbackRequestEntity.Versions versions() {
+    return versions;
+  }
+
+  private static String read(String version, String file) {
+    String path = "/feedback/prompts/" + version + "/" + file;
+    try (InputStream in = PromptTemplateRegistry.class.getResourceAsStream(path)) {
+      if (in == null) {
+        throw new IllegalStateException("프롬프트 템플릿이 없다: " + path);
+      }
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new UncheckedIOException(path + "를 읽지 못했다", e);
+    }
+  }
+}

@@ -27,8 +27,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class FeedbackProviderConfig {
   @Bean
-  FeedbackProvider feedbackProvider(FeedbackProperties properties, ObjectMapper objectMapper) {
-    Choice choice = choose(properties, InputItemsFile.load(objectMapper));
+  FeedbackProvider feedbackProvider(
+      FeedbackProperties properties, InputItemsFile items, ObjectMapper objectMapper) {
+    Choice choice = choose(properties, items);
     if (choice != Choice.FAKE) {
       log.warn("learnrun.feedback.provider=gms이지만 fake provider를 쓴다: {}", choice.reason);
     }
