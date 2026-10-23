@@ -1,0 +1,298 @@
+package com.learnrun.app.simulator.server
+
+import fi.iki.elonen.NanoHTTPD.IHTTPSession
+import fi.iki.elonen.NanoHTTPD.Method
+import fi.iki.elonen.NanoHTTPD.Response
+import fi.iki.elonen.NanoWSD
+import fi.iki.elonen.NanoWSD.WebSocket
+import fi.iki.elonen.NanoWSD.WebSocketFrame
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
+import java.io.InputStream
+import java.net.BindException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+
+/**
+ * 015 웹 대시보드용 로컬 서버(web-protocol 1절, research 6절). debug 앱에서 켠 동안만 `127.0.0.1:18765`에 연다.
+ *
+ * - 정적 shell·vendor는 debug assets `simulator/` 아래에서 준다. 경로 traversal은 거절한다.
+ * - `POST /session`에 앱 화면의 토큰을 내면 세션 키를 준다. 조회 API는 `Authorization: Bearer <세션 키>`가 있어야 한다.
+ * - `GET /ws`는 Origin을 보고 upgrade한 뒤 첫 메시지 auth를 5초 안에 받아야 한다. 인증 뒤 관찰 스트림을 구독한다.
+ * - 모든 요청은 Host·Origin을 검사한다. CORS 헤더는 내지 않는다.
+ * - 포트가 이미 쓰이면 [PortInUseException]이다. 다른 인터페이스·포트로 옮기지 않는다.
+ */
+class SimulatorServer(
+    private val assets: (String) -> InputStream?,
+    private val observations: () -> ObservationStream?,
+    host: String = LOOPBACK,
+    port: Int = PORT,
+    private val authTimeoutMs: Long = AUTH_TIMEOUT_MS,
+) : NanoWSD(host, port) {
+    class PortInUseException(
+        cause: IOException,
+    ) : IOException("포트 ${PORT}을 이미 쓰고 있다", cause)
+
+    private val sockets = ConcurrentHashMap.newKeySet<Socket>()
+    private val timers = Executors.newSingleThreadScheduledExecutor { Thread(it, "simulator-ws-auth").apply { isDaemon = true } }
+
+    val access = SimulatorAccess(port = { listeningPort }, onSessionReplaced = ::closeSockets)
+
+    /** 서버를 열고 앱 화면에 보일 토큰을 돌려준다. */
+    fun open(): String {
+        try {
+            start(SOCKET_READ_TIMEOUT, true)
+        } catch (e: BindException) {
+            throw PortInUseException(e)
+        }
+        return access.issueToken()
+    }
+
+    /** 소켓을 닫고 토큰·세션을 버린다. */
+    fun close() {
+        access.revoke()
+        closeSockets()
+        stop()
+        timers.shutdownNow()
+    }
+
+    private fun closeSockets() {
+        sockets.toList().forEach { it.closeQuietly("다른 세션이 열렸거나 서버를 껐다") }
+    }
+
+    override fun serve(session: IHTTPSession): Response {
+        val headers = session.headers
+        if (!access.isAllowedHost(headers["host"]) || !access.isAllowedOrigin(headers["origin"])) {
+            return error(Response.Status.FORBIDDEN, "UNAUTHORIZED", "허용하지 않은 Host·Origin이다")
+        }
+        if (isWebsocketRequested(session) && session.uri != "/ws") return error(Response.Status.NOT_FOUND, "NOT_FOUND", "없는 경로")
+        return super.serve(session)
+    }
+
+    override fun serveHttp(session: IHTTPSession): Response {
+        val uri = session.uri
+        return when {
+            session.method == Method.GET && uri == "/" -> asset("index.html")
+            session.method == Method.GET && uri.startsWith("/assets/") -> asset(uri.removePrefix("/assets/"))
+            session.method == Method.POST && uri == "/session" -> openSession(session)
+            session.method == Method.GET && uri.startsWith("/executions/") -> execution(session)
+            else -> error(Response.Status.NOT_FOUND, "NOT_FOUND", "없는 경로")
+        }
+    }
+
+    override fun openWebSocket(handshake: IHTTPSession): WebSocket = Socket(handshake)
+
+    private fun asset(path: String): Response {
+        if (!SAFE_PATH.matches(path) || path.split('/').any { it == ".." || it == "." || it.isEmpty() }) {
+            return error(Response.Status.FORBIDDEN, "INVALID_VALUE", "허용하지 않은 경로")
+        }
+        val stream = assets(path) ?: return error(Response.Status.NOT_FOUND, "NOT_FOUND", "없는 파일")
+        return newChunkedResponse(Response.Status.OK, mimeOf(path), stream).also { it.addHeader("X-Content-Type-Options", "nosniff") }
+    }
+
+    private fun openSession(session: IHTTPSession): Response {
+        val body = readBody(session) ?: return error(Response.Status.BAD_REQUEST, "INVALID_VALUE", "본문이 JSON이 아니다")
+        val token = (body["token"] as? JsonPrimitive)?.contentOrNull
+        val key = access.openSession(token) ?: return error(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "토큰이 맞지 않는다")
+        return json(Response.Status.OK, JsonObject(mapOf("sessionKey" to JsonPrimitive(key))))
+    }
+
+    private fun execution(session: IHTTPSession): Response {
+        if (!access.isAuthorized(session.headers["authorization"])) return error(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "세션 키가 없다")
+        val parts = session.uri.removePrefix("/executions/").split('/')
+        if (parts.size != 2) return error(Response.Status.NOT_FOUND, "NOT_FOUND", "없는 경로")
+        val (id, action) = parts
+        val stream = observations()
+        if (stream == null || stream.simulationId != id) return error(Response.Status.NOT_FOUND, "RUN_NOT_FOUND", "실행 $id 를 찾지 못했다")
+        return when (action) {
+            "snapshot" -> {
+                val (state, boundary) = stream.snapshot()
+                json(Response.Status.OK, JsonObject(state + ("snapshotSequence" to JsonPrimitive(boundary))))
+            }
+
+            "events" -> {
+                val after = session.parameters["afterSequence"]?.firstOrNull()?.toLongOrNull() ?: 0L
+                val limit = session.parameters["limit"]?.firstOrNull()?.toIntOrNull() ?: ObservationStream.MAX_PAGE
+                val page = stream.events(after, limit)
+                json(
+                    Response.Status.OK,
+                    JsonObject(mapOf("events" to JsonArray(page.map { Json.parseToJsonElement(stream.envelope(it)) }))),
+                )
+            }
+
+            "export" -> {
+                error(Response.Status.NOT_IMPLEMENTED, "FEATURE_UNAVAILABLE", "내보내기는 US2(T063)에서 연다")
+            }
+
+            else -> {
+                error(Response.Status.NOT_FOUND, "NOT_FOUND", "없는 경로")
+            }
+        }
+    }
+
+    private fun readBody(session: IHTTPSession): JsonObject? {
+        val length = session.headers["content-length"]?.toIntOrNull() ?: return null
+        if (length !in 1..MAX_BODY_BYTES) return null
+        val bytes = ByteArray(length)
+        var read = 0
+        while (read < length) {
+            val n = session.inputStream.read(bytes, read, length - read)
+            if (n < 0) return null
+            read += n
+        }
+        return runCatching { Json.parseToJsonElement(bytes.toString(Charsets.UTF_8)).jsonObject }.getOrNull()
+    }
+
+    /** 웹 소켓 하나. 첫 메시지 auth를 받기 전에는 다른 메시지를 거절하고, [authTimeoutMs] 안에 오지 않으면 닫는다. */
+    private inner class Socket(
+        handshake: IHTTPSession,
+    ) : WebSocket(handshake),
+        ObservationClient {
+        @Volatile private var authenticated = false
+        private var timeout: ScheduledFuture<*>? = null
+        private var subscription: ObservationStream.Subscription? = null
+
+        override fun onOpen() {
+            sockets += this
+            timeout = timers.schedule({ if (!authenticated) closeQuietly("인증 시간이 지났다") }, authTimeoutMs, TimeUnit.MILLISECONDS)
+        }
+
+        override fun onMessage(message: WebSocketFrame) {
+            val body = runCatching { Json.parseToJsonElement(message.textPayload).jsonObject }.getOrNull()
+            if (body == null || body["protocolVersion"]?.jsonPrimitive?.contentOrNull != ObservationStream.PROTOCOL_VERSION) {
+                reject("VERSION_UNSUPPORTED", "protocolVersion이 1.0.0이 아니다")
+                return
+            }
+            val type = body["type"]?.jsonPrimitive?.contentOrNull
+            if (!authenticated) {
+                val key = (body["payload"] as? JsonObject)?.get("sessionKey")?.jsonPrimitive?.contentOrNull
+                if (type != "auth" || !access.isValidSession(key)) {
+                    closeQuietly("인증하지 않았다")
+                    return
+                }
+                authenticated = true
+                timeout?.cancel(false)
+                observations()?.let { subscription = it.subscribe(this) }
+                return
+            }
+            // US1은 조회만 연다. 조작 명령은 US2·US3에서 capabilities로 켠다(web-protocol 3절).
+            reject("FEATURE_UNAVAILABLE", "$type 명령은 아직 쓸 수 없다", body["requestId"])
+        }
+
+        private fun reject(
+            code: String,
+            message: String,
+            requestId: JsonElement? = null,
+        ) {
+            val result =
+                JsonObject(
+                    mapOf(
+                        "protocolVersion" to JsonPrimitive(ObservationStream.PROTOCOL_VERSION),
+                        "type" to JsonPrimitive("command.result"),
+                        "simulationId" to (observations()?.simulationId?.let(::JsonPrimitive) ?: JsonNull),
+                        "payload" to
+                            JsonObject(
+                                mapOf(
+                                    "requestId" to (requestId ?: JsonNull),
+                                    "status" to JsonPrimitive("REJECTED"),
+                                    "errors" to
+                                        JsonArray(
+                                            listOf(
+                                                JsonObject(
+                                                    mapOf(
+                                                        "path" to JsonPrimitive("$"),
+                                                        "code" to JsonPrimitive(code),
+                                                        "message" to JsonPrimitive(message),
+                                                    ),
+                                                ),
+                                            ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                )
+            deliver(result.toString())
+        }
+
+        override fun deliver(message: String): Boolean =
+            try {
+                send(message)
+                true
+            } catch (_: IOException) {
+                false
+            }
+
+        override fun close() = closeQuietly("관찰 스트림이 구독을 끊었다")
+
+        fun closeQuietly(reason: String) {
+            runCatching { close(WebSocketFrame.CloseCode.PolicyViolation, reason, false) }
+            cleanUp()
+        }
+
+        override fun onClose(
+            code: WebSocketFrame.CloseCode?,
+            reason: String?,
+            initiatedByRemote: Boolean,
+        ) = cleanUp()
+
+        override fun onPong(pong: WebSocketFrame) = Unit
+
+        override fun onException(exception: IOException) = cleanUp()
+
+        private fun cleanUp() {
+            sockets -= this
+            timeout?.cancel(false)
+            subscription?.let { if (!it.closed) it.close() }
+            subscription = null
+        }
+    }
+
+    private fun json(
+        status: Response.Status,
+        body: JsonObject,
+    ): Response =
+        newFixedLengthResponse(status, "application/json; charset=utf-8", body.toString()).also {
+            it.addHeader("Cache-Control", "no-store")
+        }
+
+    private fun error(
+        status: Response.Status,
+        code: String,
+        message: String,
+    ): Response =
+        json(
+            status,
+            JsonObject(
+                mapOf("error" to JsonObject(mapOf("code" to JsonPrimitive(code), "message" to JsonPrimitive(message)))),
+            ),
+        )
+
+    private fun mimeOf(path: String): String =
+        when (path.substringAfterLast('.', "")) {
+            "html" -> "text/html; charset=utf-8"
+            "js" -> "text/javascript; charset=utf-8"
+            "css" -> "text/css; charset=utf-8"
+            "json" -> "application/json; charset=utf-8"
+            "svg" -> "image/svg+xml"
+            "png" -> "image/png"
+            else -> "application/octet-stream"
+        }
+
+    companion object {
+        const val LOOPBACK = "127.0.0.1"
+        const val PORT = 18765
+        const val AUTH_TIMEOUT_MS = 5_000L
+        private const val MAX_BODY_BYTES = 4 * 1024
+        private val SAFE_PATH = Regex("[A-Za-z0-9._/-]{1,200}")
+    }
+}
