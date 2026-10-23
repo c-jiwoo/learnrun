@@ -74,8 +74,8 @@ Epic: S15P31E104-241
 - [x] T023 [US1] `GET /me/xp-awards?cursor` 구현 (server/src/main/java/com/learnrun/engagement/api/XpAwardController.java)
 - [x] T024 [US1] `XpRepository` 구현(`observeRunAward`·`observeTotal`·`observeAwards`)과 증분 조회 결과로 `PROVISIONAL`→`CONFIRMED` 병합 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultXpRepository.kt)
 - [x] T025 [P] [US1] `XpRepositoryXpSource` 구현과 009 `ResultScreenModule`의 `XpSource.None` 기본값을 012 구현으로 교체 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/XpRepositoryXpSource.kt)
-- [ ] T026 [US1] `EngagementSummaryHeader`에 누적 XP 표시 구현 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/EngagementSummaryHeader.kt)
-- [ ] T027 [P] [US1] `HomeEngagementBar`에 누적 XP 표시 구현(시안 190:2·194:2 상단 왼쪽, `LearnRunTheme` 토큰만 사용, 상태별 `@Preview`) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/HomeEngagementBar.kt)
+- [x] T026 [US1] `EngagementSummaryHeader`에 누적 XP 표시 구현 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/EngagementSummaryHeader.kt)
+- [ ] T027 [P] [US1] `HomeEngagementBar`에 누적 XP 표시 구현(시안 190:2·194:2 상단 왼쪽, `LearnRunTheme` 토큰만 사용. feature 화면에는 다른 feature처럼 프리뷰를 두지 않는다) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/HomeEngagementBar.kt)
 - [ ] T028 [US1] 004 `StageHomeScreen`에 `topBarContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절, null이면 그리지 않음)와 기존 화면 테스트 갱신 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
 - [ ] T029 [US1] 연결: 011 상단에 `EngagementSummaryHeader`(009 결과 화면 XP는 T025의 `XpSource` 교체로 끝), `LearnRunNavHost`에서 홈 `topBarContent`에 `HomeEngagementBar`를 넘긴다. 화면이 아직 없으면 debug 미리보기에서 fake로 확인 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 
@@ -108,7 +108,7 @@ Epic: S15P31E104-241
 - [ ] T041 [US2] `StreakRepository` 구현: `observe`로 `StreakSummary`(`thisWeekSuccess`·`goalCardPending` 포함), `markGoalCardShown`, 주 결과 sync와 `PENDING_SERVER` 재전송, 복원 시 서버 결과 반영 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultStreakRepository.kt)
 - [ ] T042 [US2] `EngagementSummaryHeader`에 "이번 주 {완료}/{빈도}, 연속 {N}주"와 최고 연속 기록 추가. 숫자는 004 값을 그대로 쓴다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/EngagementSummaryHeader.kt)
 - [ ] T043 [P] [US2] `HomeEngagementBar`에 "{N}주 연속" 추가(시안 190:2 상단 오른쪽) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/HomeEngagementBar.kt)
-- [ ] T044 [P] [US2] `WeeklyGoalCard(onDismiss)` 구현: 시안 194:2, research R17 문구, 알림 켜짐 여부는 `NotificationSettingsRepository.observe()`, 처음 그릴 때 `markGoalCardShown`, `LearnRunTheme` 토큰만 사용, 상태별 `@Preview`. 공용으로 쓸 카드·칩이 `core/designsystem`에 없으면 먼저 추가 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/WeeklyGoalCard.kt)
+- [ ] T044 [P] [US2] `WeeklyGoalCard(onDismiss)` 구현: 시안 194:2, research R17 문구, 알림 켜짐 여부는 `NotificationSettingsRepository.observe()`, 처음 그릴 때 `markGoalCardShown`, `LearnRunTheme` 토큰만 사용. 공용으로 쓸 카드·칩이 `core/designsystem`에 없으면 먼저 추가하고 그 컴포넌트에 상태별 `@Preview`를 붙인다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/WeeklyGoalCard.kt)
 - [ ] T045 [US2] 004 `StageHomeScreen`에 `bottomCardContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절)와 `LearnRunNavHost`에서 `WeeklyGoalCard`를 넘기는 연결 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
 
 **Checkpoint**: 연속 기록 즉시 증가·주 마감 초기화·복구·기기 간 병합과 홈 표시·목표 달성 카드가 동작한다
