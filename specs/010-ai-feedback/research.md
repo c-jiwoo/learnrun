@@ -79,7 +79,7 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 | 순서 | 검사 | 규칙(초안) | 사유 코드 |
 | --- | --- | --- | --- |
 | 1 | 형식 | JSON 파싱, `sentences` 배열 | `FORMAT` |
-| 2 | 개수 | 공백 제거 후 빈 문장 제외. 0개면 탈락, 3개 이상이면 앞 2개만 사용 | `EMPTY` |
+| 2 | 개수 | 공백 제거 후 빈 문장 제외. 0개면 `EMPTY`, 3개 이상이면 `TOO_MANY`로 탈락(spec FR-009, 앞 2개만 골라 쓰지 않는다) | `EMPTY`, `TOO_MANY` |
 | 3 | 길이 | NFC 정규화 후 문장별 60자(code point) 이하 | `TOO_LONG` |
 | 4 | 언어 | 문자 중 한글 비율 0.6 이상, 허용 라틴 토큰은 `km`, `bpm`, `GAP`뿐 | `NOT_KOREAN` |
 | 5 | 코치 규칙 | 001 `CoachPhraseRuleChecker.check(text, AI_FEEDBACK, rules)` 실패 0건(이름·해요체·금지 표현·원인 단정·질환명) | `COACH_RULE` |
@@ -125,7 +125,7 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 ## R8. 멱등과 worker 복구
 
-- **Decision**: `feedback_requests.runId` unique, `feedback_results.runId` PK. worker는 `SELECT ... FOR UPDATE SKIP LOCKED`로 한 행을 집고 `leaseUntil`(60초)을 건다. lease가 지난 `REQUESTING` 행은 진행 중 시도를 실패 1회로 세고 재시도 규칙을 적용한다. 시도 수는 최대 2이며 3번째 외부 호출은 없다. 같은 계정의 대기 행은 `createdAt` 순으로 처리한다(서버 반영 순서, spec Edge Cases).
+- **Decision**: `feedback_requests.runId` unique, `feedback_results.runId` PK. worker는 `SELECT ... FOR UPDATE SKIP LOCKED`로 한 행을 집고 `leaseUntil`(60초)을 건다. lease가 지난 `REQUESTING` 행은 진행 중 시도를 실패 1회로 세고 재시도 규칙을 적용한다. 시도 수는 최대 2이며 3번째 외부 호출은 없다. 같은 계정의 대기 행은 `createdAt` 순으로 처리한다(서버 반영 순서, spec Edge Cases). 같은 계정은 한 번에 한 행만 `REQUESTING`이 되도록 claim 트랜잭션에서 계정 advisory lock(`pg_try_advisory_xact_lock`)을 잡은 뒤 `REQUESTING` 여부를 다시 본다. 후보 조회의 `NOT EXISTS`만으로는 동시 claim을 막지 못한다.
 - **Rationale**: FR-003·SC-006. 재전송·다른 기기 업로드로 같은 runId가 여러 번 와도 unique 제약에서 멈춘다. 다른 runId는 시작 시각이 같아도 각각 만든다.
 - **Alternatives considered**: 애플리케이션 메모리 lock은 서버 재시작에서 깨진다.
 

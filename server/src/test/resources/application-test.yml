@@ -6,3 +6,9 @@ learnrun:
   # 테스트는 삭제 job을 직접 호출한다.
   account-purge:
     cron: "-"
+  # 010: 테스트는 피드백 worker를 직접 한 번씩 돌리고, fake provider가 받은 prompt로 호출 수를 센다.
+  feedback:
+    worker:
+      enabled: false
+    fake:
+      record-prompts: true
