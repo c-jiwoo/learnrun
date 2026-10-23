@@ -66,14 +66,14 @@ Epic: S15P31E104-166
 
 ### Tests for User Story 2
 
-- [ ] T013 [P] [US2] command 중복 방지, 시작 ACK 10초 timeout, 단조 시각 offset, live packet 순서·중복·신뢰 표시와 심박 간격·최대 심박·zone 경계 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchLiveProtocolTest.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/HeartRatePolicyTest.kt)
+- [x] T013 [P] [US2] command 중복 방지, 시작 ACK 10초 timeout, 단조 시각 offset, live packet 순서·중복·신뢰 표시와 심박 간격·최대 심박·zone 경계 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchLiveProtocolTest.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/HeartRatePolicyTest.kt)
 - [ ] T014 [P] [US2] 기존 006 `WatchLiveData`에 보정된 샘플만 방출하고 fallback 뒤 늦은 샘플을 버리는 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchLiveDataSourceTest.kt)
 
 ### Implementation for User Story 2
 
 - [ ] T015 [P] [US2] watch에서 Health Services 운동 세션으로 심박·케이던스를 수집하고 비정상 심박을 `trusted=false`로 보존한다 (android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseSensor.kt)
 - [ ] T016 [P] [US2] phone 명령과 시각 동기화 요청을 처리하고 commandSeq별 ACK를 보내는 watch message router를 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearMessageRouter.kt, android/wear/src/main/kotlin/com/learnrun/wear/connection/WearClockSync.kt)
-- [ ] T017 [US2] 실시간 packet을 Data Layer로 보내고 phone 단조 시각으로 보정해 기존 `WatchLiveData`를 구현하며, 비정상·드문 심박 표시와 프로필 나이 기반 최대 심박·zone 계산 정책을 적용한다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearLiveSender.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchLiveDataSource.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/HeartRatePolicy.kt)
+- [ ] T017 [US2] 실시간 packet을 Data Layer로 보내고 phone 단조 시각으로 보정해 기존 `WatchLiveData`를 구현하며, 비정상·드문 심박 표시와 프로필 나이 기반 최대 심박·zone 계산 정책을 적용한다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearLiveSender.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchLiveDataSource.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/HeartRatePolicy.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchLiveProtocol.kt)
 - [ ] T018 [US2] 006 세션 수명주기와 watch command를 연결하고 시작 ACK가 10초 안에 없으면 PHONE으로 한 번만 전환·안내한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchSessionBridge.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchModule.kt)
 - [ ] T019 [US2] PHONE_WATCH 시작부터 001 심박·케이던스 저장까지 fake Data Layer 통합 테스트를 추가한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/PhoneWatchLiveRunTest.kt)
 
