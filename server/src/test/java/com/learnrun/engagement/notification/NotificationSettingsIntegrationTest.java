@@ -20,8 +20,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
- * T062: 알림 설정은 시간·요일을 001 user_profiles에, 켜짐·알림 기기를 notification_settings에 한 번에 쓴다(research R12). 켜려면 시간·요일·기기가
- * 필요하고, 마지막으로 저장한 기기가 알림 기기다(FR-026). 실제 PostgreSQL 16(embedded)에서 012 계약과 대조한다.
+ * T062: 알림 설정은 시간·요일을 001 user_profiles에, 켜짐·알림 기기를 notification_settings에 한 번에 쓴다(research R12).
+ * 켜려면 시간·요일·기기가 필요하고, 마지막으로 저장한 기기가 알림 기기다(FR-026). 실제 PostgreSQL 16(embedded)에서 012 계약과 대조한다.
  */
 class NotificationSettingsIntegrationTest extends EmbeddedPostgresIntegrationTest {
   private static final String PATH = "/api/v1/me/notification-settings";
@@ -49,7 +49,12 @@ class NotificationSettingsIntegrationTest extends EmbeddedPostgresIntegrationTes
     Long profileRevision = profileRevision(account);
 
     JsonNode saved =
-        json(call(account, MockMvcRequestBuilders.put(PATH), body(true, "19:00:00", List.of(6, 2, 4), device), 200));
+        json(
+            call(
+                account,
+                MockMvcRequestBuilders.put(PATH),
+                body(true, "19:00:00", List.of(6, 2, 4), device),
+                200));
 
     assertEquals(true, saved.get("enabled").asBoolean());
     assertEquals("19:00:00", saved.get("notificationTime").asText());
@@ -74,9 +79,19 @@ class NotificationSettingsIntegrationTest extends EmbeddedPostgresIntegrationTes
     UUID device = UUID.randomUUID();
 
     JsonNode noDays =
-        json(call(account, MockMvcRequestBuilders.put(PATH), body(true, "19:00:00", List.of(), device), 422));
+        json(
+            call(
+                account,
+                MockMvcRequestBuilders.put(PATH),
+                body(true, "19:00:00", List.of(), device),
+                422));
     JsonNode noTime =
-        json(call(account, MockMvcRequestBuilders.put(PATH), body(true, null, List.of(2), device), 422));
+        json(
+            call(
+                account,
+                MockMvcRequestBuilders.put(PATH),
+                body(true, null, List.of(2), device),
+                422));
 
     assertEquals("DAYS_REQUIRED", noDays.get("error").get("code").asText());
     assertEquals("TIME_REQUIRED", noTime.get("error").get("code").asText());
@@ -88,8 +103,16 @@ class NotificationSettingsIntegrationTest extends EmbeddedPostgresIntegrationTes
     TestAccount account = createAccount();
     UUID first = UUID.randomUUID();
     UUID second = UUID.randomUUID();
-    call(account, MockMvcRequestBuilders.put(PATH), body(true, "07:00:00", List.of(1, 3, 5), first), 200);
-    call(account, MockMvcRequestBuilders.put(PATH), body(true, "08:00:00", List.of(1, 3, 5), second), 200);
+    call(
+        account,
+        MockMvcRequestBuilders.put(PATH),
+        body(true, "07:00:00", List.of(1, 3, 5), first),
+        200);
+    call(
+        account,
+        MockMvcRequestBuilders.put(PATH),
+        body(true, "08:00:00", List.of(1, 3, 5), second),
+        200);
 
     JsonNode settings = json(call(account, MockMvcRequestBuilders.get(PATH), null, 200));
 
@@ -118,11 +141,14 @@ class NotificationSettingsIntegrationTest extends EmbeddedPostgresIntegrationTes
       TestAccount account, MockHttpServletRequestBuilder request, Object body, int status) {
     request.header("Authorization", "Bearer " + account.accessToken());
     if (body != null) {
-      request.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body));
+      request
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(objectMapper.writeValueAsString(body));
     }
     MvcResult result = mockMvc.perform(request).andReturn();
     if (status == 200) contract.assertValid(result);
-    assertEquals(status, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+    assertEquals(
+        status, result.getResponse().getStatus(), result.getResponse().getContentAsString());
     return result;
   }
 

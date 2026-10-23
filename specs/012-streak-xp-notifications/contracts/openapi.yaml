@@ -71,7 +71,8 @@ paths:
       operationId: putNotificationSettings
       summary: 알림 설정 저장
       description: >-
-        enabled·notificationDeviceId는 012 표, notificationTime·notificationDays는 001 profile에 한 트랜잭션으로 쓴다.
+        enabled·notificationDeviceId는 012 표, notificationTime·notificationDays는 001 profile에 한 트랜잭션으로 쓴다. profile revision은 올리지 않는다.
+        요일이 비면 profile 시간도 비운다(001 profile 규칙).
         enabled=true면 시간과 요일 1개 이상, notificationDeviceId 필수(422 DAYS_REQUIRED, TIME_REQUIRED, DEVICE_REQUIRED).
         충돌은 서버 수신 순서 last-write. 저장한 기기가 알림 기기가 된다(FR-026). 다른 기기에 따로 신호를 보내지 않는다.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NotificationSettingsPut'}}}}
