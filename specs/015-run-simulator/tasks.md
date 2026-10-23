@@ -67,7 +67,7 @@ Epic: S15P31E104-234
 - [x] T021 [P] simulator-1 GPS 오차 난수 구현과 테스트: `seed|channel|sampleIndex|component` SHA-256 counter, 누락 여부와 무관하게 같은 index는 같은 값, 반경이 지정 오차 이하 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/random/DeterministicNoise.kt, android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/random/DeterministicNoiseTest.kt)
 - [x] T022 [P] 코스 보간 테스트: 거리→위치·고도 보간, 반열림 구간, 반복 코스 끝/시작 연결, 반복 끝에서 STOP (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/course/CourseTrackTest.kt)
 - [x] T023 코스 보간 `CourseTrack` 구현 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/course/CourseTrack.kt)
-- [ ] T024 [P] 러너 모델 테스트: 체력 preset, 피로 곡선 선형 보간 뒤 유지, 항목별 override 우선과 해제 시 현재 곡선 복귀, RUN/WALK/STOP별 이동·걸음·심박, 소수 걸음 누적 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/runner/RunnerModelTest.kt)
+- [x] T024 [P] 러너 모델 테스트: 체력 preset, 피로 곡선 선형 보간 뒤 유지, 항목별 override 우선과 해제 시 현재 곡선 복귀, RUN/WALK/STOP별 이동·걸음·심박, 소수 걸음 누적 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/runner/RunnerModelTest.kt)
 - [ ] T025 러너 모델 `RunnerModel` 구현 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/runner/RunnerModel.kt)
 - [ ] T026 [P] 이벤트 일정 테스트: 예약 이벤트 순서, 겹친 GPS·워치 끊김은 마지막 구간 끝에서 복구, 워치 연결 끊김은 측정 지속·방전은 측정 중단 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/event/EventScheduleTest.kt)
 - [ ] T027 이벤트 일정 `EventSchedule`과 입력 소스 상태(GPS 끊김 집합, 워치 연결·측정·배터리, 휴대폰 배터리) 구현 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/event/EventSchedule.kt)
