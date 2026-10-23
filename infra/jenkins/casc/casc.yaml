@@ -15,16 +15,16 @@ jenkins:
       allowAnonymousRead: false
 
 appearance:
+  # 빌드·job 화면을 열면 Pipeline Overview 그래프가 바로 보이게 한다(pipeline-graph-view 설정은 appearance 분류다).
+  pipelineGraphView:
+    showGraphOnBuildPage: true
+    showGraphOnJobPage: true
   themeManager:
     # OS 설정을 따라 밝은·어두운 테마를 고른다. 사용자별로 바꿀 수 있다.
     disableUserThemes: false
     theme: "darkSystem"
 
 unclassified:
-  # 빌드·job 화면을 열면 Pipeline Overview 그래프가 바로 보이게 한다.
-  pipelineGraphView:
-    showGraphOnBuildPage: true
-    showGraphOnJobPage: true
   location:
     # UI는 tailnet에서만 열린다. 알림 링크도 tailnet 주소로 나간다.
     url: "http://k15e104.tail27f35d.ts.net:8081/jenkins/"
