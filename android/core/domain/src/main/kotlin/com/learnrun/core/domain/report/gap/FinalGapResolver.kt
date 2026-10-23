@@ -104,7 +104,8 @@ object FinalGapResolver {
     }
 
     // 누적 거리 [meters]의 DEM 고도. 이웃 두 점 사이를 선형 보간하고 범위 밖은 끝 값을 쓴다. 이웃 고도가 없으면(바다) null.
-    private fun demAltitudeAt(
+    // 009 고도 그래프(ChartSeriesBuilder)도 같은 보간을 쓴다.
+    internal fun demAltitudeAt(
         profile: ElevationProfile,
         meters: Double,
     ): Double? {
