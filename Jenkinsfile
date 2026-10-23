@@ -56,6 +56,19 @@ def changedFiles() {
     return null
 }
 
+// gitlab-plugin은 webhook 이벤트에 담긴 커밋에 상태를 붙인다. 이벤트와 체크아웃 사이에 push가 있으면 실제로 빌드한
+// 커밋과 달라져 MR 최신 커밋에 결과가 안 붙으므로, 빌드한 커밋(GIT_COMMIT)에 직접 붙인다.
+def postStatus(String state) {
+    if (!env.GIT_COMMIT) {
+        return
+    }
+    withCredentials([usernamePassword(credentialsId: 'gitlab-clone', usernameVariable: 'GL_USER', passwordVariable: 'GL_TOKEN')]) {
+        sh """curl -fsS -o /dev/null -X POST -H "PRIVATE-TOKEN: \$GL_TOKEN" \\
+            --data-urlencode name=jenkins/build --data-urlencode state=${state} --data-urlencode "target_url=\$BUILD_URL" \\
+            "https://lab.ssafy.com/api/v4/projects/1457745/statuses/\$GIT_COMMIT" || true"""
+    }
+}
+
 def notifyMattermost(String result) {
     withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_URL')]) {
         if (!env.MM_URL?.trim()) {
@@ -115,7 +128,7 @@ pipeline {
 
         stage('변경 모듈') {
             steps {
-                updateGitlabCommitStatus name: 'jenkins/build', state: 'running'
+                script { postStatus('running') }
                 script {
                     isDevPush = env.gitlabActionType == 'PUSH' && env.gitlabSourceBranch == 'dev'
                     def files = changedFiles()
@@ -219,8 +232,8 @@ pipeline {
 
     post {
         success {
-            updateGitlabCommitStatus name: 'jenkins/build', state: 'success'
             script {
+                postStatus('success')
                 if (skipBuild) {
                     return
                 }
@@ -231,8 +244,10 @@ pipeline {
             }
         }
         unsuccessful {
-            updateGitlabCommitStatus name: 'jenkins/build', state: 'failed'
-            script { notifyMattermost(currentBuild.currentResult) }
+            script {
+                postStatus(currentBuild.currentResult == 'ABORTED' ? 'canceled' : 'failed')
+                notifyMattermost(currentBuild.currentResult)
+            }
         }
     }
 }
