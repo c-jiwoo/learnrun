@@ -8,6 +8,8 @@ import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.fatigue.FatigueEvaluationRepository
 import com.learnrun.core.domain.fatigue.FatigueFinalizer
 import com.learnrun.core.domain.fatigue.FatigueRuleSet
+import com.learnrun.core.domain.fatigue.FatigueEngine
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.fatigue.finalize.FatigueFinalCalculator
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.FatigueEvaluation
@@ -47,7 +49,8 @@ class FatigueFinalizerImpl
                     is DomainResult.Failure -> return loaded
                     is DomainResult.Success -> loaded.value
                 }
-            val result = FatigueFinalCalculator.calculate(run, stored.signals, context, clock.now(), rules)
+            val signals = if (run.mode == RunMode.WATCH) FatigueEngine.replay(run, context, rules = rules).signals else stored.signals
+            val result = FatigueFinalCalculator.calculate(run, signals, context, clock.now(), rules)
             return when (val saved = evaluations.saveFinal(runId, result.signals, result.evaluation)) {
                 is DomainResult.Success -> {
                     DomainResult.Success(result.evaluation)
