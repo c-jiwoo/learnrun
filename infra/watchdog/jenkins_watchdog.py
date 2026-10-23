@@ -79,6 +79,8 @@ def alert(key, on, msg_on, msg_off):
 
 
 long_warned = set()
+# executor를 처음 잡은 시각. 빌드 시작 시각은 대기열에 들어온 때라 오래 걸림 판단에 쓰지 않는다.
+held_since = {}
 seen_done = set()
 last_len = {}
 first = True
@@ -103,7 +105,9 @@ while True:
                     if not first:
                         say(f"끝남 #{n} {label}: {b['result']} ({b['duration'] // 1000}s)")
                 continue
-            if n in holding and n not in long_warned and time.time() - b["timestamp"] / 1000 > 30 * 60:
+            if n in holding:
+                held_since.setdefault(n, time.time())
+            if n in holding and n not in long_warned and time.time() - held_since[n] > 30 * 60:
                 long_warned.add(n)
                 say(f"경고: #{n} {label} 30분 넘게 빌드 중")
             log = jget(f"/job/learnrun/{n}/consoleText", raw=True)
