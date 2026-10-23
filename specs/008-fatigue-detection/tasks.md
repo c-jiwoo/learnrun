@@ -179,7 +179,7 @@ Epic: S15P31E104-190
 
 **Purpose**: 문구 검사, 정확도 평가, 성능, 006·007·009·013 실제 연동 확인, 검증 결과 기록.
 
-- [ ] T060 [P] `fatigue.*` phraseKey와 섹션 템플릿 전체를 001 `CoachPhraseRuleChecker`로 검사해 금지 표현·질환명·원인 단정 0건을 확인하는 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatiguePhraseRuleTest.kt`)
+- [X] T060 [P] `fatigue.*` phraseKey와 섹션 템플릿 전체를 001 `CoachPhraseRuleChecker`로 검사해 금지 표현·질환명·원인 단정 0건을 확인하는 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatiguePhraseRuleTest.kt`)
 - [ ] T061 [P] 팀 라벨 기록 40개(피로 있음 20·없음 20) 평가 테스트 작성. 재현율 ≥ 80%, 거짓 신호율 ≤ 10%, 기록별 결과 표 출력 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatigueLabeledEvaluationTest.kt`, 데이터 `android/core/fixtures/src/test/resources/fatigue/labeled/`)
 - [ ] T062 [P] 2시간 기록 재생에서 5초 tick 평균 처리 시간(`MinutePaceSeries` 호출 포함)이 1ms 수준이고 최근 10분 창만 유지하는지 보는 성능 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatigueEnginePerformanceTest.kt`)
 - [ ] T063 006 연동 확인 테스트 작성: 실제 006 `RunSessionReader`·`VoiceGuidance`·`MetronomeRequests`와 `FatigueSession`을 연결해 1Hz 샘플 → 5초 프레임 판정, 006 엔진이 `FatigueSignalSource.events`를 구독해 `RunPolicy.onExternalSignal`로 넘기는지, 처음 1km 과강도가 `pace.first_km_overload`로 재생되고 `triggerSignalId`가 로그에 남는지, 큐 순서(007 전환 다음, 006 페이스 안내 앞) 확인 (`android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/TrackingIntegrationTest.kt`)
