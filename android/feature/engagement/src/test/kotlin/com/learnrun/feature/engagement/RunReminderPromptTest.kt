@@ -27,7 +27,8 @@ import java.time.LocalTime
 
 // T064: 002 온보딩 마지막 단계에 들어가는 012 알림 안내(contracts/android-interfaces.md "002 연결 계약", 시안 210:2).
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = android.app.Application::class)
+// 시안(390x844)처럼 세로가 긴 화면에서 본다. 기본 크기는 아래 카드가 스크롤 밖으로 밀린다.
+@Config(sdk = [36], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
 class RunReminderPromptTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
