@@ -103,17 +103,22 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 
 오류 처리:
 
+GPS 인계는 006 RunSession 계약 1.2.0을 따른다. `start` 성공과 `Started`는 해당 추적 구독의 실제 위치 요청 등록 완료 뒤에만 나온다(첫 fix는 기다리지 않음). 005는 이를 확인한 뒤 준비 GPS 요청을 해제하며, 시작 실패면 draft를 유지한다. 실제 모니터·lifecycle 연결은 T037·T042·T062에서 검증한다.
+
 | 출처 | 오류 | 005 처리 |
 | --- | --- | --- |
 | 004 | `Validation(SELECTION_STALE)`·`Validation(STAGE_NOT_READY)`·`Validation(CHALLENGE_UNAVAILABLE)` | 최신 `TodayRunPlan`을 다시 보여 주고 draft는 유지한다 |
 | 006 | `Validation(NOT_ALLOWED, "runSession")` | 진행 중 run이 있다. 006 달리기 화면으로 보낸다 |
 | 006 | `Validation(NOT_ALLOWED, "policy")` | 해당 종류의 `RunPolicy`가 등록되지 않았다. 시작 실패로 보여 주고 draft는 유지한다 |
 | 006 | `Validation(FOREGROUND_START_FAILED, "foregroundService")` | 006이 run을 START_FAILED로 닫았다. 다시 시작할 수 있게 draft를 유지한다 |
+| 006 | `Validation(LOCATION_REGISTRATION_FAILED, "location")` | 위치 요청 등록 실패·등록 전 구독 종료·5초 시간 초과. 006이 START_FAILED 종료를 처리하며, 005는 draft를 유지하고 재시도를 허용한다 |
 | 013 | `Validation`·`Offline`·`Unavailable` | 워치 전달 실패. draft 유지 |
 
 위치 권한·위치 서비스는 시작 전에 화면에서 권한 카드로 막는다. 006에는 별도 `LOCATION_UNAVAILABLE` 코드가 없다.
 
 ## 5. 006과 공유하는 값
+
+005 내부 GPS port는 `PreRunGpsMonitor.observe(mode: RunMode): Flow<PreRunGpsReading>`다. `PreRunGpsReading(status, lastFix?, error?)`는 화면 판정·품질 로그에만 쓰고 시작 요청에는 넣지 않는다. 구현은 core/data `GpsFixMonitor`이며 006 `LocationUpdates`를 재사용한다. 화면은 STARTED에서만 수집하고, 시작 성공 또는 화면 이탈 시 수집을 취소한다. 006 추적 구독의 수명에는 영향을 주지 않는다. 이 port는 006 시작 API를 대체하지 않는다.
 
 | 값 | 위치 | 쓰는 곳 |
 | --- | --- | --- |

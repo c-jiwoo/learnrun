@@ -68,6 +68,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
+    implementation(libs.room.paging)
+    implementation(libs.paging.runtime)
     ksp(libs.room.compiler)
     implementation(libs.work.runtime.ktx)
     implementation(libs.hilt.android)
