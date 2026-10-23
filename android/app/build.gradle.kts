@@ -97,6 +97,7 @@ dependencies {
     implementation(project(":feature:prerun"))
     // 009 결과 화면. 지금은 앱 시작 때 카카오맵 SDK 초기화(KakaoMapInitializer)만 쓴다.
     implementation(project(":feature:report"))
+    implementation(project(":feature:records"))
     // 010 AI 피드백. 009 결과 화면 AI 자리(AiFeedbackSource) 구현을 Hilt로 넘긴다.
     implementation(project(":feature:feedback"))
     implementation(project(":feature:engagement"))
