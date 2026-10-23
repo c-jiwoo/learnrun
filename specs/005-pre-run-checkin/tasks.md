@@ -143,7 +143,7 @@ Epic: S15P31E104-139
 
 ### Tests for User Story 4
 
-- [ ] T045 [P] [US4] 서버 격자 변환 테스트: 서울시청(37.57, 126.98) → (60, 127), 격자 범위 밖 좌표 → `OUT_OF_COVERAGE` (server/src/test/java/com/learnrun/weather/KmaGridConverterTest.java)
+- [x] T045 [P] [US4] 서버 격자 변환 테스트: 서울시청(37.57, 126.98) → (60, 127), 격자 범위 밖 좌표 → `OUT_OF_COVERAGE` (server/src/test/java/com/learnrun/weather/KmaGridConverterTest.java)
 - [ ] T046 [P] [US4] 서버 WireMock 테스트: `WSD`·`VEC`가 정시 오름차순 3개 `hours`로 바뀜, 같은 격자 두 번째 요청은 외부 호출 없음, 외부 503·타임아웃 → 503, 범위 밖 → 422, 요청 로그에 lat·lon 원문 없음 (server/src/test/java/com/learnrun/weather/WeatherServiceTest.java)
 - [ ] T047 [P] [US4] 계약 테스트: `GET /weather/wind` 응답이 weather-api.yaml과 일치(`provider`, `issuedAt`, `servedAt`, `hours`, `attribution`, Cache-Control) (server/src/test/java/com/learnrun/weather/WeatherApiContractTest.java)
 - [ ] T048 [P] [US4] `WeatherFreshnessPolicy`·`WindRules` 테스트: fetchedAt 59분 재사용·61분 재요청, 질의 위치와 fix 9km 재사용·11km 재요청, 1시간 넘은 값은 재요청 실패 시 Unavailable, 풍속 [3.2, 5.0, 4.1] 강풍(FR-024, FR-027, FR-028) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/WeatherFreshnessPolicyTest.kt)
