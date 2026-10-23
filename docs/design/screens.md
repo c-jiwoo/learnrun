@@ -121,6 +121,21 @@
 | 워치·헬스 커넥트 | [187:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=187-2) | 013 |
 | 개인정보·동의 | [188:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=188-2) | 001·010 |
 
+## 디버그
+
+015 · 러닝 시뮬레이터
+
+| 화면 | Figma 노드 | 관련 스펙 |
+| --- | --- | --- |
+| 015 러닝 시뮬레이터(debug 전용) | 없음 | 015 |
+
+- 진입: debug `AndroidManifest`의 런처 항목으로 연다. 메인 내비게이션에는 없고 release에는 포함하지 않는다.
+- 구현 위치: `android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/`의 `com.learnrun.app.simulator.ui.SimulatorActivity`와 Composable `SimulatorScreen`.
+- Figma 노드 없이 `core/designsystem` 컴포넌트와 `LearnRunTheme` 토큰만 쓴다. 새 디자인 토큰은 없다.
+- 구성(015 FR-001·FR-002·FR-014, T046): 기본 시나리오 목록에서 선택, 시작 전 가상 러너 체력 preset(`BEGINNER`·`NORMAL`·`TRAINED`) 선택과 기본값(평소 페이스·최대 심박·케이던스) 편집, 실행 시작·중단, 배속 1x·10x·60x, 일시정지·재개.
+- 재생 상태와 앱 달리기 상태는 따로 표시한다. 웹 서버 켜기·끄기, 접속 토큰, 실패 사유를 표시한다. 토큰은 화면에만 표시하고 로그에 남기거나 클립보드에 자동 복사하지 않는다.
+- 스펙과 다른 점: 현재 확인된 차이 없음.
+
 ## 부품
 
 지도와 설정 소품이다. 관련 스펙은 사용하는 화면을 기준으로 적었다.
