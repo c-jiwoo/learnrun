@@ -360,6 +360,7 @@ class PreRunViewModel(
         val collection = currentCoroutineContext()[Job]
         gpsCollection = collection
         gpsReading.value = PreRunGpsReading(GpsStatus.SEARCHING)
+        var wasReady = false
         try {
             combine(
                 preparedState,
@@ -379,14 +380,10 @@ class PreRunViewModel(
                 .collect { reading ->
                     gpsReading.value = reading
                     gpsError.value = reading.error
-                    if (reading.status == GpsStatus.READY) {
-                        session?.let {
-                            when (val marked = it.markGpsJumpNotice()) {
-                                is DomainResult.Failure -> commandError.value = marked.error
-                                is DomainResult.Success -> if (marked.value) mutableGpsJumpNotice.value = true
-                            }
-                        }
-                    }
+                    // reading은 fix마다 바뀌므로 READY로 바뀐 순간에만 안내 저장을 시도한다.
+                    val ready = reading.status == GpsStatus.READY
+                    if (ready && !wasReady) showGpsJumpNotice()
+                    wasReady = ready
                 }
         } finally {
             if (gpsCollection === collection) {
@@ -395,6 +392,16 @@ class PreRunViewModel(
                 gpsError.value = null
                 mutableGpsJumpNotice.value = false
             }
+        }
+    }
+
+    // 시작 중에는 초안 잠금이 길어질 수 있어 위치 수집과 분리해 실행한다.
+    // 안내 저장 실패는 시작을 막을 일이 아니라 오류로 올리지 않는다. 다음에 READY가 되면 다시 시도한다.
+    private fun showGpsJumpNotice() {
+        val drafts = session ?: return
+        viewModelScope.launch {
+            val marked = drafts.markGpsJumpNotice()
+            if (marked is DomainResult.Success && marked.value) mutableGpsJumpNotice.value = true
         }
     }
 

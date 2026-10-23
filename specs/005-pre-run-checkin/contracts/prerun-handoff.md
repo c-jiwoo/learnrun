@@ -111,7 +111,7 @@ GPS 인계는 006 RunSession 계약 1.2.0을 따른다. `start` 성공과 `Start
 | 006 | `Validation(NOT_ALLOWED, "runSession")` | 진행 중 run이 있다. 006 달리기 화면으로 보낸다 |
 | 006 | `Validation(NOT_ALLOWED, "policy")` | 해당 종류의 `RunPolicy`가 등록되지 않았다. 시작 실패로 보여 주고 draft는 유지한다 |
 | 006 | `Validation(FOREGROUND_START_FAILED, "foregroundService")` | 006이 run을 START_FAILED로 닫았다. 다시 시작할 수 있게 draft를 유지한다 |
-| 006 | `Validation(LOCATION_REGISTRATION_FAILED, "location")` | 위치 요청 등록 실패·등록 전 구독 종료·5초 시간 초과. 006이 START_FAILED 종료를 처리하며, 005는 draft를 유지하고 재시도를 허용한다 |
+| 006 | `Validation(LOCATION_REGISTRATION_FAILED, "location")` | 위치 요청 등록 실패·등록 전 구독 종료·시간 초과(5초씩 최대 두 번 대기). 006이 START_FAILED 종료를 처리하며, 005는 draft를 유지하고 재시도를 허용한다 |
 | 013 | `Validation`·`Offline`·`Unavailable` | 워치 전달 실패. draft 유지 |
 
 위치 권한·위치 서비스는 시작 전에 화면에서 권한 카드로 막는다. 006에는 별도 `LOCATION_UNAVAILABLE` 코드가 없다.

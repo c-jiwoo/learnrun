@@ -20,7 +20,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 
 화면을 벗어나면(ON_STOP) 요청을 해제한다(FR-022). 시작 버튼을 누른 경우에는 006 추적 runner가 자기 위치 요청을 등록했다는 신호를 받은 뒤 해제해 fix가 끊기지 않게 한다. 워치만 방식이면 휴대폰은 GPS를 요청하지 않는다(spec Edge Cases).
 
-2026-10-22 보완: 006의 위치 수집은 서비스 자체가 아니라 앱 범위 runner가 맡는다. 해당 runner 구독의 `fixes(onRegistered)`가 OS 등록 성공을 알린 뒤에만 `Started`·`start` 성공을 내도록 RunSession 계약 1.2.0에 명시했다. 별도 ack API나 첫 fix 대기는 추가하지 않는다. 등록 실패·5초 시간 초과는 `LOCATION_REGISTRATION_FAILED`이며 005는 draft를 유지한다. 5초는 실기기 검증이 필요한 임시 상한이다.
+2026-10-22 보완: 006의 위치 수집은 서비스 자체가 아니라 앱 범위 runner가 맡는다. 해당 runner 구독의 `fixes(onRegistered)`가 OS 등록 성공을 알린 뒤에만 `Started`·`start` 성공을 내도록 RunSession 계약 1.2.0에 명시했다. 별도 ack API나 첫 fix 대기는 추가하지 않는다. 등록 실패·시간 초과는 `LOCATION_REGISTRATION_FAILED`이며 005는 draft를 유지한다. 대기는 5초이고, 시간이 넘어도 구독이 살아 있으면 느린 기기·Play 서비스 콜드 스타트를 고려해 한 번 더 기다린다(최대 10초). 5초는 실기기 검증이 필요한 임시 상한이다.
 
 ## 2. 위치 서비스 꺼짐 감지
 
