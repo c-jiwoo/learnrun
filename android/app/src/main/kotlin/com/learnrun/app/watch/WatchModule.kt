@@ -7,17 +7,25 @@ import com.learnrun.core.data.health.HealthConnectAccess
 import com.learnrun.core.data.health.HealthConnectHeartRateReader
 import com.learnrun.core.data.health.HealthConnectPermissionStore
 import com.learnrun.core.data.watch.GmsWatchDataLayerClient
+import com.learnrun.core.data.watch.GmsWatchMessageChannel
 import com.learnrun.core.data.watch.PhoneWatchConnection
+import com.learnrun.core.data.watch.PhoneWatchSessionBridge
 import com.learnrun.core.data.watch.WatchBackfillCoordinator
 import com.learnrun.core.data.watch.WatchLinkStore
+import com.learnrun.core.data.watch.WatchLiveDataSource
 import com.learnrun.core.data.watch.WatchPermissionCoordinator
 import com.learnrun.core.data.watch.WatchRemoteLauncher
 import com.learnrun.core.data.watch.WatchSetup
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.tracking.MonotonicClock
+import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.core.domain.tracking.WatchLiveData
+import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.foundation.watch.HealthPermissionUi
 import com.learnrun.feature.foundation.watch.WatchSettingsController
@@ -48,6 +56,14 @@ abstract class WatchModule {
 
     @Binds
     abstract fun watchSettingsController(impl: CoordinatorWatchSettingsController): WatchSettingsController
+
+    // 006이 휴대폰+워치 달리기의 심박·케이던스를 받는다(T017).
+    @Binds
+    abstract fun watchLiveData(impl: WatchLiveDataSource): WatchLiveData
+
+    // 006이 휴대폰+워치 기록을 만들기 전에 워치 시작을 확인한다(T018).
+    @Binds
+    abstract fun watchMeasurementStarter(impl: PhoneWatchSessionBridge): WatchMeasurementStarter
 
     companion object {
         @Provides
@@ -95,6 +111,32 @@ abstract class WatchModule {
             @ApplicationContext context: Context,
         ): WatchRemoteLauncher = WatchRemoteLauncher(context)
 
+        // 보낼 대상은 지금 활성 워치다. 상태를 구독하지 않는 동안에도 마지막으로 본 워치를 쓴다.
+        @Provides
+        @Singleton
+        fun watchMessageChannel(
+            @ApplicationContext context: Context,
+            connection: PhoneWatchConnection,
+        ): GmsWatchMessageChannel = GmsWatchMessageChannel(context) { connection.currentState.watch?.nodeId }
+
+        @Provides
+        @Singleton
+        fun watchLiveDataSource(channel: GmsWatchMessageChannel): WatchLiveDataSource = WatchLiveDataSource(channel)
+
+        // 만들 때 006 이벤트 구독을 시작해 일시정지·재개·종료를 워치에 보낸다.
+        @Provides
+        @Singleton
+        fun phoneWatchSessionBridge(
+            channel: GmsWatchMessageChannel,
+            live: WatchLiveDataSource,
+            profiles: ProfileRepository,
+            ids: IdGenerator,
+            monotonic: MonotonicClock,
+            reader: RunSessionReader,
+        ): PhoneWatchSessionBridge =
+            PhoneWatchSessionBridge(channel, channel, live, profiles, ids, monotonic::elapsedRealtimeNanos)
+                .also { it.start(reader, CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+
         @Provides
         @Singleton
         fun watchBackfillCoordinator(
@@ -139,6 +181,14 @@ interface WatchEntryPoint {
     fun phoneWatchConnection(): PhoneWatchConnection
 
     fun watchPermissionCoordinator(): WatchPermissionCoordinator
+
+    fun watchLiveData(): WatchLiveData
+
+    fun watchMeasurementStarter(): WatchMeasurementStarter
+
+    fun phoneWatchSessionBridge(): PhoneWatchSessionBridge
+
+    fun watchLiveDataSource(): WatchLiveDataSource
 }
 
 /** 설정 화면 port를 coordinator로 구현한다. Health Connect가 없으면 두 줄 모두 "쓸 수 없음"이다. */

@@ -46,6 +46,19 @@
             </intent-filter>
         </activity>
 
+        <!-- phone의 PHONE_WATCH 명령·시각 보정을 받는다(core:data WatchDataLayerPaths.MESSAGE_PATH). -->
+        <service
+            android:name=".connection.WearMessageListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/learnrun/watch/message"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
         <!-- fake flavor에서는 비활성화하고 P2의 Fake 계약으로 교체한다. -->
         <service
             android:name=".sensor.WearExerciseService"
