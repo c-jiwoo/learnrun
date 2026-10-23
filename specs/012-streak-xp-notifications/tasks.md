@@ -76,7 +76,7 @@ Epic: S15P31E104-241
 - [x] T025 [P] [US1] `XpRepositoryXpSource` 구현과 009 `ResultScreenModule`의 `XpSource.None` 기본값을 012 구현으로 교체 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/XpRepositoryXpSource.kt)
 - [x] T026 [US1] `EngagementSummaryHeader`에 누적 XP 표시 구현 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/EngagementSummaryHeader.kt)
 - [x] T027 [P] [US1] `HomeEngagementBar`에 누적 XP 표시 구현(시안 190:2·194:2 상단 왼쪽, `LearnRunTheme` 토큰만 사용. feature 화면에는 다른 feature처럼 프리뷰를 두지 않는다) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/HomeEngagementBar.kt)
-- [ ] T028 [US1] 004 `StageHomeScreen`에 `topBarContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절, null이면 그리지 않음)와 기존 화면 테스트 갱신 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
+- [x] T028 [US1] 004 `StageHomeScreen`에 `topBarContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절, null이면 그리지 않음)와 기존 기기 테스트(androidTest)에 slot 사례 추가. 에뮬레이터가 없어 컴파일까지만 확인 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
 - [ ] T029 [US1] 연결: 011 상단에 `EngagementSummaryHeader`(009 결과 화면 XP는 T025의 `XpSource` 교체로 끝), `LearnRunNavHost`에서 홈 `topBarContent`에 `HomeEngagementBar`를 넘긴다. 화면이 아직 없으면 debug 미리보기에서 fake로 확인 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 
 **Checkpoint**: XP 적립·표시·서버 확정이 동작하고 홈·011·결과 화면 숫자가 같다

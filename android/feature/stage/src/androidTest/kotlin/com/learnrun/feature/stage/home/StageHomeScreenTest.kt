@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -81,6 +82,24 @@ class StageHomeScreenTest {
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
         composeRule.runOnIdle { assertEquals(listOf(displayed), shown) }
+    }
+
+    // 012 T028: 상단 보상 slot은 READY 홈에만 그리고 잠금 화면에는 그리지 않는다.
+    @Test
+    fun topBarSlotShowsOnReadyHomeOnly() {
+        val plan = mutableStateOf(readyPlan())
+        composeRule.setContent {
+            StageHomeScreen(
+                plan.value,
+                lockedContent = { Text("잠금 slot") },
+                onStartRun = {},
+                topBarContent = { Text("상단 보상", modifier = Modifier.testTag("engagement_top_bar")) },
+            )
+        }
+        composeRule.onNodeWithTag("engagement_top_bar").assertIsDisplayed()
+        composeRule.runOnIdle { plan.value = plan.value.copy(readiness = StageReadiness.NEEDS_FIRST_ASSESSMENT) }
+        composeRule.onNodeWithTag("engagement_top_bar").assertDoesNotExist()
+        composeRule.onNodeWithText("잠금 slot").assertIsDisplayed()
     }
 
     @Test
