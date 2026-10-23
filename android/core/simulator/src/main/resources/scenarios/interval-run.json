@@ -11,10 +11,45 @@
       "interval": "interval-1",
       "tracking": "tracking-1"
     },
-    "initialDataHash": "a4862b15b5a1dc6f724eb5b4e03eecf644b8b305bfbf66b3097aa126f7a8d8e3"
+    "initialDataHash": "c5ad3ccb2beaef4e877b639a1db9177b6d66ef0390c2a54ee9bd015d4a5ec90b"
   },
   "initialData": {
-    "profile": null,
+    "profile": {
+      "user": {
+        "id": "00000000-0015-4000-8000-000000000001",
+        "provider": "GOOGLE",
+        "nickname": "러너",
+        "createdAt": "2026-10-01T00:00:00Z",
+        "deletionRequestedAt": null,
+        "status": "ACTIVE"
+      },
+      "profile": {
+        "userId": "00000000-0015-4000-8000-000000000001",
+        "fields": {
+          "nickname": "러너",
+          "experience": "CURRENT",
+          "continuousRunAnswerMinutes": null,
+          "axis": "DURATION",
+          "targetDistanceMeters": null,
+          "goal": {
+            "axis": "DURATION",
+            "durationMs": 1800000
+          },
+          "weeklyFrequency": 3,
+          "currentWeightKg": 65.0,
+          "birthYear": 1995,
+          "defaultRunMode": "PHONE",
+          "defaultPhonePosition": "POCKET",
+          "autoPause": true,
+          "notificationTime": null,
+          "notificationDays": [],
+          "friendNotificationPublic": false
+        },
+        "watchConnected": false,
+        "revision": 1,
+        "updatedAt": "2026-10-13T07:00:00Z"
+      }
+    },
     "history": [],
     "checkIn": null,
     "weather": [],
@@ -68,6 +103,97 @@
         "mode": "PHONE",
         "heartRateBasis": null
       }
+    },
+    "stage": {
+      "foundation": {
+        "revision": 1,
+        "updatedAt": "2026-10-13T07:00:00Z",
+        "stage": {
+          "currentStageNumber": 3,
+          "reachedAt": "2026-10-16T06:00:00Z",
+          "axis": "DURATION",
+          "maintenanceGoal": {
+            "axis": "DURATION",
+            "durationMs": 1500000
+          },
+          "challengeGoal": {
+            "axis": "DURATION",
+            "durationMs": 1620000
+          },
+          "targetPace": {
+            "fastSecPerKm": 420.0,
+            "slowSecPerKm": 450.0
+          },
+          "ladderId": "6f0c2c1e-5a43-4b5e-9b3f-0d6a1c0e0006",
+          "firstStageNumber": 1,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1260000
+          },
+          "assessmentId": "00000000-0015-4000-8000-0000000000a1",
+          "weeklyCompletedRuns": 0,
+          "belongingWeek": "2026-10-19"
+        },
+        "goalChanges": [],
+        "measurements": [
+          {
+            "id": "00000000-0015-4000-8000-0000000000a1",
+            "runId": "00000000-0015-4000-8000-0000000000b1",
+            "type": "FIRST",
+            "configuration": "COMFORTABLE",
+            "sustainedMs": 1260000,
+            "distanceMeters": 2897.0,
+            "comfortablePaceSecPerKm": 435.0,
+            "endReason": "GOAL",
+            "perceivedExertion": 3,
+            "valid": true,
+            "invalidReason": null,
+            "measuredAt": "2026-10-13T06:00:00Z",
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1260000
+            },
+            "estimatedTargetTimeMs": null
+          }
+        ],
+        "ladderReservations": [],
+        "ladderHistory": []
+      },
+      "ladders": [
+        {
+          "id": "6f0c2c1e-5a43-4b5e-9b3f-0d6a1c0e0006",
+          "axis": "DURATION",
+          "targetDistanceMeters": null,
+          "source": "FIRST_ASSESSMENT",
+          "ladderReservationId": "00000000-0015-4000-8000-0000000000c1",
+          "goalChangeReservationId": null,
+          "basisRunId": null,
+          "basisMeasurementId": "00000000-0015-4000-8000-0000000000a1",
+          "profileChangeId": null,
+          "firstStageNumber": 1,
+          "firstStageGoal": {
+            "axis": "DURATION",
+            "durationMs": 1260000
+          },
+          "firstPaceRange": {
+            "fastSecPerKm": 420.0,
+            "slowSecPerKm": 450.0
+          },
+          "maxStageNumber": 30,
+          "ruleVersion": "stage-1.0.0",
+          "createdAt": "2026-10-13T07:00:00Z",
+          "appliedAt": "2026-10-13T07:00:00Z",
+          "appliedProfileGoal": {
+            "axis": "DURATION",
+            "goal": {
+              "axis": "DURATION",
+              "durationMs": 1800000
+            },
+            "targetDistanceMeters": null
+          }
+        }
+      ]
     },
     "externalResponses": {
       "weather": null,

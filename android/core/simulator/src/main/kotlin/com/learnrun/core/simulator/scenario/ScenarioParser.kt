@@ -170,8 +170,16 @@ object ScenarioParser {
         }
 
         private fun initialData(node: Node): JsonObject? {
-            for (key in listOf("profile", "checkIn", "startCondition")) any(node, key)
+            for (key in listOf("checkIn", "startCondition")) any(node, key)
             for (key in listOf("history", "weather")) array(node, key)
+            // profile은 001 ProfileView, stage는 {foundation: 001 FoundationState, ladders: 004 StageLadder[]}다.
+            // 내용은 실행 준비 때 소유 decoder가 검증하고, 여기서는 모양만 본다.
+            optionalObj(node, "profile", presenceRequired = true)?.let { it.read.addAll(it.obj.keys) }
+            optionalObj(node, "stage", presenceRequired = true)?.let { stage ->
+                obj(stage, "foundation")?.let { it.read.addAll(it.obj.keys) }
+                array(stage, "ladders")?.forEachIndexed { i, ladder -> asNode(ladder, "${stage.at("ladders")}[$i]") }
+                finish(stage)
+            }
             obj(node, "externalResponses")?.let { external ->
                 for (key in listOf("weather", "dem", "watchRetry", "healthConnect")) {
                     optionalObj(external, key, presenceRequired = true)?.let { adapter ->

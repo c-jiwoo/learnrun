@@ -7,6 +7,7 @@ import com.learnrun.core.simulator.scenario.ScenarioFixtures.obj
 import com.learnrun.core.simulator.scenario.ScenarioFixtures.section
 import com.learnrun.core.simulator.scenario.ScenarioFixtures.with
 import com.learnrun.core.simulator.scenario.ScenarioFixtures.withEvents
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -257,6 +258,33 @@ class ScenarioParserTest {
 
         errorsOf(json).assertHas("$.expected.assertions", ScenarioErrorCode.MISSING_ASSERTION)
     }
+
+    @Test
+    fun `initialData의 profile·stage는 모양을 검사하고 내용은 소유 decoder에 맡긴다`() {
+        errorsOf(ScenarioFixtures.valid().with("initialData.stage", null).withHash())
+            .assertHas("$.initialData.stage", ScenarioErrorCode.MISSING_FIELD)
+        errorsOf(ScenarioFixtures.valid().with("initialData.profile", JsonArray(emptyList())).withHash())
+            .assertHas("$.initialData.profile", ScenarioErrorCode.INVALID_VALUE)
+
+        val extraKey = obj("foundation" to obj(), "ladders" to JsonArray(emptyList()), "reservations" to JsonArray(emptyList()))
+        errorsOf(ScenarioFixtures.valid().with("initialData.stage", extraKey).withHash())
+            .assertHas("$.initialData.stage.reservations", ScenarioErrorCode.UNKNOWN_FIELD)
+
+        val ladderNotObject = obj("foundation" to obj("stage" to JsonPrimitive("any")), "ladders" to JsonArray(listOf(JsonPrimitive(1))))
+        errorsOf(ScenarioFixtures.valid().with("initialData.stage", ladderNotObject).withHash())
+            .assertHas("$.initialData.stage.ladders[0]", ScenarioErrorCode.INVALID_VALUE)
+
+        val stage =
+            obj(
+                "foundation" to obj("stage" to JsonPrimitive("checked-later")),
+                "ladders" to JsonArray(listOf(obj("id" to JsonPrimitive("x")))),
+            )
+        assertTrue(parse(ScenarioFixtures.valid().with("initialData.stage", stage).withHash()) is ScenarioParseResult.Valid)
+    }
+
+    // initialData를 바꾸면 baseline 해시도 다시 맞춘다.
+    private fun JsonObject.withHash(): JsonObject =
+        with("baseline.initialDataHash", JsonPrimitive(CanonicalJson.sha256(getValue("initialData"))))
 
     @Test
     fun `JSON 문법이 틀리면 INVALID_JSON으로 거절한다`() {

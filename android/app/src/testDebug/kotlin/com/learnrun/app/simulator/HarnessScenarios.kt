@@ -87,6 +87,7 @@ object HarnessScenarios {
                 put("checkIn", JsonNull)
                 put("weather", buildJsonArray { })
                 put("startCondition", startCondition(request))
+                put("stage", JsonNull)
                 put(
                     "externalResponses",
                     buildJsonObject {

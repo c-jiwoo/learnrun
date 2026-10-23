@@ -1,12 +1,13 @@
 package com.learnrun.app.simulator
 
 import com.learnrun.core.data.network.NetworkJson
+import com.learnrun.core.data.network.dto.ProfileViewDto
 import com.learnrun.core.data.network.dto.TrackingDto
+import com.learnrun.core.data.network.dto.toDomain
 import com.learnrun.core.data.network.dto.toDto
 import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.interval.IntervalPolicy
-import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
@@ -70,8 +71,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import java.time.Duration
 
 /**
@@ -225,17 +224,14 @@ class SimulationHarness(
         scheduleInputTick(0)
     }
 
-    // 008이 읽는 진행 중 run과 프로필(경력·출생 연도). 프로필은 initialData.profile의 001 필드 이름 그대로 읽는다.
+    // 008이 읽는 진행 중 run과 프로필(경력·출생 연도). 프로필은 initialData.profile(001 ProfileView)을 001 decoder로 읽는다.
     private suspend fun seedRepositories() {
         val record = (SimulatorStart.record(scenario, runId, USER_ID) as DomainResult.Success).value
         check(runs.restore(record) is DomainResult.Success) { "진행 중 run을 저장하지 못했다" }
-        val profile = scenario.initialData["profile"] as? JsonObject ?: return
-        profiles.patch(
-            ProfilePatch(
-                experience = (profile["experience"] as? JsonPrimitive)?.let { Patch.Set(Experience.valueOf(it.content)) } ?: Patch.Keep,
-                birthYear = (profile["birthYear"] as? JsonPrimitive)?.intOrNull?.let { Patch.Set(it) } ?: Patch.Keep,
-            ),
-        )
+        val json = scenario.initialData["profile"] as? JsonObject ?: return
+        val view = NetworkJson.json.decodeFromJsonElement(ProfileViewDto.serializer(), json)
+        val profile = (view.toDomain(accountHint = null, currentYear = scenario.clock.startedAt.year) as DomainResult.Success).value.profile
+        profiles.patch(ProfilePatch(experience = Patch.Set(profile.experience), birthYear = Patch.Set(profile.birthYear)))
     }
 
     private fun scheduleInputTick(atMs: Long) {
