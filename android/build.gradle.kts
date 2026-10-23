@@ -33,6 +33,17 @@ subprojects {
     pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
         apply(plugin = "com.android.lint")
     }
+    // 테스트 소스(UnitTest·AndroidTest)는 lint에서 뺀다. lint 분석의 3분의 2가 테스트 소스라 Jenkins 시간을 크게 줄이고,
+    // 테스트 코드 스타일은 ktlint가 그대로 본다.
+    pluginManager.withPlugin("com.android.application") {
+        extensions.configure<com.android.build.api.dsl.ApplicationExtension> { lint { ignoreTestSources = true } }
+    }
+    pluginManager.withPlugin("com.android.library") {
+        extensions.configure<com.android.build.api.dsl.LibraryExtension> { lint { ignoreTestSources = true } }
+    }
+    pluginManager.withPlugin("com.android.lint") {
+        extensions.configure<com.android.build.api.dsl.Lint> { ignoreTestSources = true }
+    }
 }
 
 // feature 모듈은 core:domain port와 core:designsystem만 쓴다.
