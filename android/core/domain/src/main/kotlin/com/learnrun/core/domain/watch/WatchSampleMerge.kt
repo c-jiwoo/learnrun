@@ -31,9 +31,7 @@ object WatchSampleMerge {
     /** 보충으로 넣을 수 있는 출처. 실시간 값(WATCH_LIVE)은 006이 달리는 중에 넣는다. */
     val BACKFILL_SOURCES: Set<HeartRateSource> = setOf(HeartRateSource.WATCH_RETRY, HeartRateSource.HEALTH_CONNECT)
 
-    // FR-014 끊김 간격과 FR-013 신뢰 범위(초안 값). U2의 HeartRatePolicy가 dev에 들어오면 그 값을 쓴다.
-    private val GAP: Duration = Duration.ofSeconds(10)
-    private val TRUSTED_BPM = 30..230
+    private val GAP: Duration = Duration.ofNanos(HeartRatePolicy.SPARSE_GAP_NANOS)
     private val SAME_TIME: Duration = Duration.ofSeconds(1)
 
     /** 재연결 뒤 받은 packet 중 아직 받지 않은 것만 seq 순으로 남긴다. [runId]가 있으면 다른 run의 packet도 버린다. */
@@ -125,7 +123,7 @@ object WatchSampleMerge {
                         seq = 0,
                         at = reading.at,
                         bpm = reading.bpm,
-                        trusted = reading.sensorTrusted && reading.bpm in TRUSTED_BPM,
+                        trusted = HeartRatePolicy.isTrusted(reading.bpm, reading.sensorTrusted),
                         source = source,
                     )
             }
