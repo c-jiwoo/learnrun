@@ -1,0 +1,125 @@
+package com.learnrun.core.domain.watch
+
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.HeartRateSample
+import com.learnrun.core.domain.model.run.HeartRateSource
+import java.time.Duration
+import java.time.Instant
+
+/** 보충에 쓰는 심박 한 값. 워치 재전송은 phone 시각으로 보정한 뒤, Health Connect는 기록 시각 그대로 넣는다. */
+data class HeartRateReading(
+    val at: Instant,
+    val bpm: Int,
+    val sensorTrusted: Boolean = true,
+)
+
+/** 심박이 10초 넘게 비어 있는 구간(013 data-model 9절). */
+data class HeartRateGap(
+    val from: Instant,
+    val to: Instant,
+)
+
+/**
+ * 종료 기록의 심박 보충 규칙(013 US3, FR-015~020).
+ *
+ * - 우선순위는 워치(실시간·재전송) > Health Connect다. Health Connect 값은 10초 넘게 빈 구간에만 넣는다.
+ * - 이미 있는 값과 1초 안에 겹치는 값은 넣지 않는다. 기존 표본은 값·출처·신뢰 여부를 바꾸지 않고 seq만 시각 순으로 다시 매긴다.
+ *   001 심박 보충 묶음은 기존 표본을 두고 더하기만 하는 변경을 받는다([keepsAll]).
+ * - 범위 밖 심박은 지우지 않고 신뢰 못 함으로 넣는다. 케이던스는 보충하지 않는다.
+ */
+object WatchSampleMerge {
+    /** 보충으로 넣을 수 있는 출처. 실시간 값(WATCH_LIVE)은 006이 달리는 중에 넣는다. */
+    val BACKFILL_SOURCES: Set<HeartRateSource> = setOf(HeartRateSource.WATCH_RETRY, HeartRateSource.HEALTH_CONNECT)
+
+    // FR-014 끊김 간격과 FR-013 신뢰 범위(초안 값). U2의 HeartRatePolicy가 dev에 들어오면 그 값을 쓴다.
+    private val GAP: Duration = Duration.ofSeconds(10)
+    private val TRUSTED_BPM = 30..230
+    private val SAME_TIME: Duration = Duration.ofSeconds(1)
+
+    /** 재연결 뒤 받은 packet 중 아직 받지 않은 것만 seq 순으로 남긴다. [runId]가 있으면 다른 run의 packet도 버린다. */
+    fun unseenPackets(
+        packets: List<WatchLivePacket>,
+        received: Set<Long>,
+        runId: RunId? = null,
+    ): List<WatchLivePacket> {
+        val seen = received.toMutableSet()
+        return packets
+            .filter { runId == null || it.runId == runId }
+            .sortedBy { it.seq }
+            .filter { seen.add(it.seq) }
+    }
+
+    /** 기록 시작부터 끝까지 심박이 10초 넘게 빈 구간. 처음과 끝도 본다. */
+    fun gaps(
+        samples: List<HeartRateSample>,
+        startedAt: Instant,
+        endedAt: Instant,
+    ): List<HeartRateGap> {
+        val points = listOf(startedAt) + samples.map { it.at }.filter { it in startedAt..endedAt }.sorted() + listOf(endedAt)
+        return points
+            .zipWithNext()
+            .filter { (from, to) -> Duration.between(from, to) > GAP }
+            .map { (from, to) -> HeartRateGap(from, to) }
+    }
+
+    /** 끊긴 동안 워치가 보관했다 보낸 값. 이미 있는 값과 겹치지 않으면 어디든 넣는다. */
+    fun addWatchRetry(
+        existing: List<HeartRateSample>,
+        readings: List<HeartRateReading>,
+    ): List<HeartRateSample> = add(existing, readings, HeartRateSource.WATCH_RETRY) { true }
+
+    /** Health Connect 값은 기록 시간 안의 공백에만 넣는다. 워치 값이 있는 구간은 건드리지 않는다. */
+    fun addHealthConnect(
+        existing: List<HeartRateSample>,
+        readings: List<HeartRateReading>,
+        startedAt: Instant,
+        endedAt: Instant,
+    ): List<HeartRateSample> {
+        val gaps = gaps(existing, startedAt, endedAt)
+        return add(existing, readings, HeartRateSource.HEALTH_CONNECT) { at -> gaps.any { at > it.from && at < it.to } }
+    }
+
+    /** [merged]가 [existing]의 표본을 모두 같은 값으로 갖고 있는지. seq는 다시 매길 수 있어 보지 않는다. */
+    fun keepsAll(
+        existing: List<HeartRateSample>,
+        merged: List<HeartRateSample>,
+    ): Boolean {
+        val remaining =
+            merged
+                .map { it.identity() }
+                .groupingBy { it }
+                .eachCount()
+                .toMutableMap()
+        return existing.all { sample ->
+            val count = remaining[sample.identity()] ?: 0
+            if (count == 0) return@all false
+            remaining[sample.identity()] = count - 1
+            true
+        }
+    }
+
+    private fun add(
+        existing: List<HeartRateSample>,
+        readings: List<HeartRateReading>,
+        source: HeartRateSource,
+        accept: (Instant) -> Boolean,
+    ): List<HeartRateSample> {
+        val kept = existing.toMutableList()
+        readings.sortedBy { it.at }.forEach { reading ->
+            val overlaps = kept.any { Duration.between(it.at, reading.at).abs() < SAME_TIME }
+            if (!overlaps && accept(reading.at)) {
+                kept +=
+                    HeartRateSample(
+                        seq = 0,
+                        at = reading.at,
+                        bpm = reading.bpm,
+                        trusted = reading.sensorTrusted && reading.bpm in TRUSTED_BPM,
+                        source = source,
+                    )
+            }
+        }
+        return kept.sortedWith(compareBy({ it.at }, { it.seq })).mapIndexed { index, sample -> sample.copy(seq = index) }
+    }
+
+    private fun HeartRateSample.identity() = listOf(at, bpm, trusted, source)
+}
