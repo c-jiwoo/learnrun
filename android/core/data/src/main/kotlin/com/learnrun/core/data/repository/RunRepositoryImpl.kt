@@ -19,6 +19,7 @@ import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.consent.ConsentSnapshot
+import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.GapSource
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunRecord
@@ -132,6 +133,19 @@ class RunRepositoryImpl
                     validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
                 } else {
                     DomainResult.Success(Change(run.copy(tracking = run.tracking.merge(patch)), setOf(RunSection.TRACKING)))
+                }
+            }
+
+        override suspend fun appendFatigueSignals(
+            id: RunId,
+            signals: List<FatigueSignal>,
+        ): DomainResult<Unit> =
+            update(id) { run, _ ->
+                if (!run.inProgress) {
+                    validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
+                } else {
+                    val tracking = run.tracking.copy(fatigueSignals = upsert(run.tracking.fatigueSignals, signals) { it.id })
+                    DomainResult.Success(Change(run.copy(tracking = tracking), setOf(RunSection.TRACKING)))
                 }
             }
 
