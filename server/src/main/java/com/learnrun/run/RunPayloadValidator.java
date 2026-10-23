@@ -24,6 +24,7 @@ import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -645,7 +646,7 @@ public class RunPayloadValidator {
 
   /**
    * tracking 전이. completed·goalCompletedAt은 한 번 정해지면 바뀌지 않는다. 종료된 run은 바뀐 필드가 보충 묶음 하나 안에 있고 그 묶음을
-   * 아직 보충하지 않았을 때만 받는다(data-model 16절).
+   * 아직 보충하지 않았을 때만 받는다(data-model 16절). 심박 묶음은 기존 표본을 지키고 더하는 변경을 여러 번 받는다.
    */
   public TrackingChange checkTrackingChange(
       @Nullable Tracking before, Tracking after, Set<SupplementGroup> supplemented) {
@@ -676,10 +677,36 @@ public class RunPayloadValidator {
           "종료된 기록은 보충 묶음 하나만 바꿀 수 있어요.",
           Map.of("fields", changed.stream().sorted().toList()));
     }
-    if (supplemented.contains(group)) {
+    if (group.appendOnly()) {
+      if (!keepsAll(before.heartRateSamples(), after.heartRateSamples())) {
+        throw conflict(
+            "SUPPLEMENT_NOT_APPEND_ONLY",
+            "이미 저장된 심박은 바꾸거나 지울 수 없어요.",
+            Map.of("group", group.name()));
+      }
+    } else if (supplemented.contains(group)) {
       throw conflict("SUPPLEMENT_ALREADY_APPLIED", "이미 보충한 묶음이에요.", Map.of("group", group.name()));
     }
     return new TrackingChange.Supplemented(group);
+  }
+
+  /** after가 before의 심박 표본을 모두 같은 값으로 갖고 있는지. seq는 시각 순으로 다시 매길 수 있어 보지 않는다. */
+  private static boolean keepsAll(
+      @Nullable List<HeartRateSample> before, @Nullable List<HeartRateSample> after) {
+    Map<List<Object>, Integer> remaining = new HashMap<>();
+    for (HeartRateSample sample : after == null ? List.<HeartRateSample>of() : after) {
+      remaining.merge(identity(sample), 1, Integer::sum);
+    }
+    for (HeartRateSample sample : before == null ? List.<HeartRateSample>of() : before) {
+      Integer count = remaining.get(identity(sample));
+      if (count == null || count == 0) return false;
+      remaining.put(identity(sample), count - 1);
+    }
+    return true;
+  }
+
+  private static List<Object> identity(HeartRateSample sample) {
+    return List.of(sample.at(), sample.bpm(), sample.trusted(), sample.source());
   }
 
   /** report는 비어 있던 값만 채운다. 확정된 값을 바꾸거나 null로 되돌리면 409다. */

@@ -26,6 +26,7 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -181,8 +182,13 @@ class InMemoryRunRepository(
     ): DomainResult<Unit> {
         val run = find(id) ?: return notFound()
         if (run.inProgress) return validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
-        if (supplement.group in run.supplementedGroups) {
+        if (!supplement.group.appendOnly && supplement.group in run.supplementedGroups) {
             return validationFailure(ValidationCodes.SUPPLEMENT_ALREADY_APPLIED, "supplementedGroups")
+        }
+        if (supplement is TrackingSupplement.HeartRate &&
+            !WatchSampleMerge.keepsAll(run.tracking.heartRateSamples.orEmpty(), supplement.heartRateSamples)
+        ) {
+            return validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
         }
         val updated =
             when (supplement) {
@@ -201,6 +207,10 @@ class InMemoryRunRepository(
                                 fatigueEvaluation = supplement.fatigueEvaluation,
                             ),
                     )
+                }
+
+                is TrackingSupplement.HeartRate -> {
+                    run.copy(tracking = run.tracking.copy(heartRateSamples = supplement.heartRateSamples))
                 }
             }
         return save(updated.copy(supplementedGroups = run.supplementedGroups + supplement.group, syncState = SyncState.PENDING))
