@@ -55,7 +55,7 @@ Epic: S15P31E104-234
 - [x] T012 `HeadwindDetector`·`RunEngine`이 생성 때 고정한 weather 대신 현재 날씨 입력을 받을 수 있게 seam 추가. 판정식·100m 집계·안내 규칙 유지 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/HeadwindDetector.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt)
 - [x] T013 위치·시계·대기·걸음·기압·배터리·워치 바인딩을 소유 모듈의 debug/release 소스셋으로 나눈다. release는 실제 구현만, debug는 실행 준비 때 실제/가상 중 하나로 잠그는 전환형 입력 묶음(`SwitchableTrackingInputs`)을 바인딩한다 (android/core/data/src/release/, android/core/data/src/debug/, android/feature/tracking/src/release/, android/feature/tracking/src/debug/)
 - [x] T014 [P] 전환형 입력 테스트: 가상 모드 동안 실제 소스 값이 0건 들어오고, 실행 종료 뒤 실제 모드가 정상 동작하며, 이전 실행의 늦은 콜백은 세대 식별자로 버린다 (android/feature/tracking/src/testDebug/kotlin/com/learnrun/feature/tracking/simulator/SwitchableTrackingInputsTest.kt)
-- [ ] T015 시뮬레이터 실행용 저장 공간 분리: 실행별 테스트 Room DB·설정·outbox namespace 선택과 동기화·네트워크 전송 차단 seam (android/core/data/src/main/kotlin/com/learnrun/core/data/di/DataModule.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/SimulatorStorage.kt)
+- [x] T015 시뮬레이터 실행용 저장 공간 분리: 실행별 테스트 Room DB·설정·outbox namespace 선택과 동기화·네트워크 전송 차단 seam (android/core/data/src/main/kotlin/com/learnrun/core/data/di/DataModule.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/SimulatorStorage.kt)
 
 ### 시뮬레이터 코어 (core:simulator)
 

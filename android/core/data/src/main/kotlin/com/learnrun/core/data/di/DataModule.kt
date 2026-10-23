@@ -6,6 +6,7 @@ import com.learnrun.core.data.auth.AuthRepositoryImpl
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
+import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.fatigue.FatigueEvaluationRepositoryImpl
 import com.learnrun.core.data.network.FoundationApi
@@ -66,7 +67,8 @@ object DataModule {
     @Singleton
     fun userDatabaseProvider(
         @ApplicationContext context: Context,
-    ): UserDatabaseProvider = UserDatabaseProvider(context)
+        space: Optional<StorageSpace>,
+    ): UserDatabaseProvider = UserDatabaseProvider(context, space.orElse(StorageSpace.DEFAULT))
 
     @Provides
     @Singleton
@@ -133,6 +135,7 @@ object DataModule {
         outbox: OutboxWriter,
         runs: RunRepositoryImpl,
         consentDocuments: ConsentDocumentStore,
+        space: Optional<StorageSpace>,
     ): SyncCoordinatorImpl =
         SyncCoordinatorImpl(
             databases = databases,
@@ -145,6 +148,7 @@ object DataModule {
             outbox = outbox,
             restoredRuns = RestoredRunListener(runs::notifyRestoredCompleted),
             consentDocuments = consentDocuments,
+            space = space.orElse(StorageSpace.DEFAULT),
         )
 
     // app의 Application이 install해야 연결 복구 때 바로 보낸다(SC-006).
@@ -188,6 +192,10 @@ object DataModule {
 abstract class DataBindings {
     @BindsOptionalOf
     abstract fun stageRuleEngine(): StageRuleEngine
+
+    // debug 앱의 015 시뮬레이터가 실행별 테스트 저장 공간을 준다. 없으면 운영 공간만 쓴다.
+    @BindsOptionalOf
+    abstract fun storageSpace(): StorageSpace
 
     @Binds
     @Singleton
