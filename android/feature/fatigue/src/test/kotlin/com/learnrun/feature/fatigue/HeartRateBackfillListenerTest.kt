@@ -20,9 +20,12 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -129,6 +132,7 @@ class HeartRateBackfillListenerTest {
                 before.tracking.copy(
                     heartRateSamples = after.tracking.heartRateSamples,
                     fatigueEvaluation = after.tracking.fatigueEvaluation,
+                    fatigueSignals = after.tracking.fatigueSignals,
                 ),
                 after.tracking,
             )
@@ -147,6 +151,15 @@ class HeartRateBackfillListenerTest {
             runs.restore(scenario.run)
             val contexts = FatigueContextLoader(runs, profiles)
             FatigueFinalizerImpl(runs, RunBackedFatigueEvaluationRepository(runs), contexts, clock).finish(scenario.run.id)
+            val initial = runs.observe(scenario.run.id).first()!!
+            runs.restore(
+                initial.copy(
+                    tracking =
+                        initial.tracking.copy(
+                            fatigueEvaluation = initial.tracking.fatigueEvaluation!!.copy(decouplingPct = null),
+                        ),
+                ),
+            )
             var writes = 0
             val racing =
                 object : RunRepository by runs {
@@ -154,6 +167,7 @@ class HeartRateBackfillListenerTest {
                         id: RunId,
                         expectedSamples: List<HeartRateSample>,
                         evaluation: FatigueEvaluation,
+                        driftSignals: List<com.learnrun.core.domain.model.run.FatigueSignal>?,
                     ): DomainResult<Unit> {
                         if (writes++ == 0) {
                             val old = runs.observe(id).first()!!
@@ -161,7 +175,7 @@ class HeartRateBackfillListenerTest {
                                 old.copy(tracking = old.tracking.copy(heartRateSamples = expectedSamples.map { it.copy(bpm = 140) })),
                             )
                         }
-                        return runs.updateFatigueHeartRate(id, expectedSamples, evaluation)
+                        return runs.updateFatigueHeartRate(id, expectedSamples, evaluation, driftSignals)
                     }
                 }
             val notifications =
@@ -181,5 +195,155 @@ class HeartRateBackfillListenerTest {
                     .tracking.fatigueEvaluation!!
                     .driftDetected,
             )
+        }
+
+    @Test
+    fun startupAndPeriodicScanRecoverWithoutNotificationsAndRemoveStaleDrift() =
+        runTest {
+            val clock = FatigueScenarios.clock()
+            val ids = SeededIdGenerator(8090)
+            val runs = InMemoryRunRepository(FatigueScenarios.OWNER, clock, ids)
+            val profiles = InMemoryProfileRepository(FatigueScenarios.OWNER, clock, ids)
+            val scenario = FatigueScenarios.hrDrift()
+            val contexts = FatigueContextLoader(runs, profiles)
+            runs.restore(scenario.run.copy(tracking = scenario.run.tracking.copy(heartRateSamples = null)))
+            FatigueFinalizerImpl(runs, RunBackedFatigueEvaluationRepository(runs), contexts, clock).finish(scenario.run.id)
+            val before = runs.observe(scenario.run.id).first()!!
+            runs.restore(before.copy(tracking = before.tracking.copy(heartRateSamples = scenario.run.tracking.heartRateSamples)))
+            val notifications =
+                object : HeartRateBackfillNotifications {
+                    override val events = kotlinx.coroutines.flow.emptyFlow<RunId>()
+
+                    override suspend fun notifyStored(runId: RunId) = Unit
+                }
+            HeartRateBackfillListener(notifications, runs, contexts, backgroundScope).install()
+            runCurrent()
+            val restored = runs.observe(scenario.run.id).first()!!
+            assertEquals(true, restored.tracking.fatigueEvaluation!!.driftDetected)
+            assertEquals(
+                1,
+                restored.tracking.fatigueSignals.count { it.kind == com.learnrun.core.domain.model.run.FatigueSignalKind.DRIFT },
+            )
+            runs.restore(
+                restored.copy(
+                    tracking =
+                        restored.tracking.copy(
+                            heartRateSamples = restored.tracking.heartRateSamples!!.map { it.copy(bpm = 140) },
+                        ),
+                ),
+            )
+            advanceTimeBy(30_001)
+            runCurrent()
+            val updated = runs.observe(scenario.run.id).first()!!
+            assertEquals(false, updated.tracking.fatigueEvaluation!!.driftDetected)
+            assertEquals(before.tracking.fatigueSignals, updated.tracking.fatigueSignals)
+            assertEquals(before.tracking.voiceLogs, updated.tracking.voiceLogs)
+        }
+
+    @Test
+    fun exhaustedConflictsAreRetriedWithoutAnotherNotification() =
+        runTest {
+            val clock = FatigueScenarios.clock()
+            val ids = SeededIdGenerator(8091)
+            val runs = InMemoryRunRepository(FatigueScenarios.OWNER, clock, ids)
+            val profiles = InMemoryProfileRepository(FatigueScenarios.OWNER, clock, ids)
+            val scenario = FatigueScenarios.hrDrift()
+            val contexts = FatigueContextLoader(runs, profiles)
+            runs.restore(scenario.run.copy(tracking = scenario.run.tracking.copy(heartRateSamples = null)))
+            FatigueFinalizerImpl(runs, RunBackedFatigueEvaluationRepository(runs), contexts, clock).finish(scenario.run.id)
+            val before = runs.observe(scenario.run.id).first()!!
+            runs.restore(before.copy(tracking = before.tracking.copy(heartRateSamples = scenario.run.tracking.heartRateSamples)))
+            var writes = 0
+            val racing =
+                object : RunRepository by runs {
+                    override suspend fun updateFatigueHeartRate(
+                        id: RunId,
+                        expectedSamples: List<HeartRateSample>,
+                        evaluation: FatigueEvaluation,
+                        driftSignals: List<com.learnrun.core.domain.model.run.FatigueSignal>?,
+                    ): DomainResult<Unit> {
+                        if (++writes <= 3) {
+                            return DomainResult.Failure(
+                                com.learnrun.core.domain.common.DomainError
+                                    .Conflict("HR_SAMPLES_CHANGED"),
+                            )
+                        }
+                        return runs.updateFatigueHeartRate(id, expectedSamples, evaluation, driftSignals)
+                    }
+                }
+            val notifications =
+                object : HeartRateBackfillNotifications {
+                    override val events = kotlinx.coroutines.flow.emptyFlow<RunId>()
+
+                    override suspend fun notifyStored(runId: RunId) = Unit
+                }
+            HeartRateBackfillListener(notifications, racing, contexts, backgroundScope).install()
+            runCurrent()
+            assertEquals(3, writes)
+            assertNull(
+                runs
+                    .observe(scenario.run.id)
+                    .first()!!
+                    .tracking.fatigueEvaluation!!
+                    .driftDetected,
+            )
+            advanceTimeBy(30_001)
+            runCurrent()
+            assertEquals(4, writes)
+            assertEquals(
+                true,
+                runs
+                    .observe(scenario.run.id)
+                    .first()!!
+                    .tracking.fatigueEvaluation!!
+                    .driftDetected,
+            )
+            advanceTimeBy(30_001)
+            runCurrent()
+            assertEquals(4, writes)
+        }
+
+    @Test
+    fun startupVisitsAllPagesEvenWhenStartTimesAreIdentical() =
+        runTest {
+            val clock = FatigueScenarios.clock()
+            val ids = SeededIdGenerator(8092)
+            val runs = InMemoryRunRepository(FatigueScenarios.OWNER, clock, ids)
+            val profiles = InMemoryProfileRepository(FatigueScenarios.OWNER, clock, ids)
+            val scenario = FatigueScenarios.build("RECOVERY_PAGING") { phase(1.0, 360.0, 172.0) }
+            val evaluation =
+                com.learnrun.core.domain.fatigue.finalize.FatigueFinalCalculator
+                    .calculate(
+                        scenario.run,
+                        emptyList(),
+                        scenario.context(),
+                        clock.now(),
+                    ).evaluation
+            val base = scenario.run.copy(tracking = scenario.run.tracking.copy(fatigueEvaluation = evaluation))
+            // 시작 시각이 모두 같은 기록 51개. id만 다르고 start·체크인의 runId도 그 id로 맞춘다.
+            repeat(51) { index ->
+                val id =
+                    com.learnrun.core.domain.model
+                        .Id(java.util.UUID(0, index.toLong()))
+                val restored = runs.restore(FatigueScenarios.earlierRun(base, id, hoursBefore = 0, perceivedExertion = null, passed = null))
+                assertTrue(restored is com.learnrun.core.domain.common.DomainResult.Success)
+            }
+            val visited = mutableSetOf<RunId>()
+            val observing =
+                object : RunRepository by runs {
+                    override fun observe(id: RunId): kotlinx.coroutines.flow.Flow<com.learnrun.core.domain.model.run.RunRecord?> {
+                        visited += id
+                        return runs.observe(id)
+                    }
+                }
+            val notifications =
+                object : HeartRateBackfillNotifications {
+                    override val events = kotlinx.coroutines.flow.emptyFlow<RunId>()
+
+                    override suspend fun notifyStored(runId: RunId) = Unit
+                }
+            HeartRateBackfillListener(notifications, observing, FatigueContextLoader(runs, profiles), backgroundScope).install()
+            runCurrent()
+            assertEquals(51, visited.size)
         }
 }
