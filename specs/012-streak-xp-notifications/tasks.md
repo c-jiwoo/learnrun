@@ -125,7 +125,7 @@ Epic: S15P31E104-241
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T046 [P] [US3] `ReminderPlanner.decide` 단위 테스트: research R10 순서대로 `SKIPPED_NOT_ACTIVE`(알림 기기 아님 포함)·`SKIPPED_NOT_SELECTED_DAY`·`MISSED_LATE`(61분)·`SKIPPED_NO_PERMISSION`·`SKIPPED_NO_STAGE`·`SKIPPED_ALREADY_SENT`·`SKIPPED_RAN_TODAY`(06:30 시작)·`SKIPPED_WEEK_DONE`·`SENT` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/ReminderPlannerDecideTest.kt)
+- [x] T046 [P] [US3] `ReminderPlanner.decide` 단위 테스트: research R10 순서대로 `SKIPPED_NOT_ACTIVE`(알림 기기 아님 포함)·`SKIPPED_NOT_SELECTED_DAY`·`MISSED_LATE`(61분)·`SKIPPED_NO_PERMISSION`·`SKIPPED_NO_STAGE`·`SKIPPED_ALREADY_SENT`·`SKIPPED_RAN_TODAY`(06:30 시작)·`SKIPPED_WEEK_DONE`·`SENT` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/ReminderPlannerDecideTest.kt)
 - [ ] T047 [P] [US3] `ReminderPlanner.next` 단위 테스트: 다음 선택 요일 계산, 이번 주 목표 달성 시 다음 주 첫 선택 요일, 목표 달성 다음 주 자동 재개, 시간대 변경 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/ReminderPlannerNextTest.kt)
 - [ ] T048 [P] [US3] `LookbackFinder` 단위 테스트: 3.2km 하루, 3/31 같은 없는 날짜 제외, 두 번 달린 날 거리·시간 합계, 기준 날짜를 인자로 받음(오늘·다음 예정일) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/LookbackFinderTest.kt)
 - [ ] T049 [P] [US3] 알림 문구 템플릿 코치 규칙 테스트: 종류별 제목·돌아보기 문장이 `CoachPhraseRuleChecker` 실패 0건 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/ReminderCopyRuleTest.kt)
