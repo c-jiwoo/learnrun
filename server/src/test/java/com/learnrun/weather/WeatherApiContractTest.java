@@ -36,7 +36,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * T047: {@code specs/005-pre-run-checkin/contracts/weather-api.yaml}의 {@code getWindForecast} 계약
  * 테스트. 오류 응답은 계약이 참조하는 001 {@code Failure}로 검사한다. 외부 호출이 없도록 FAKE provider(기본값)로 띄운다.
  */
-@WebMvcTest(controllers = WeatherController.class)
+// 개발 PC에 기상청 서비스 키가 있어도 실제 API를 부르지 않도록 고정 표본 제공자를 쓴다.
+@WebMvcTest(controllers = WeatherController.class, properties = "learnrun.weather.provider=fake")
 @Import({
   SecurityConfig.class,
   JwtService.class,

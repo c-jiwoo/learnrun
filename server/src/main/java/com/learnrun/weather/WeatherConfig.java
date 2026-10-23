@@ -23,8 +23,8 @@ public class WeatherConfig {
         return new FakeWeatherProvider();
       }
       SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-      factory.setConnectTimeout(properties.kma().timeout());
-      factory.setReadTimeout(properties.kma().timeout());
+      factory.setConnectTimeout(properties.kma().connectTimeout());
+      factory.setReadTimeout(properties.kma().readTimeout());
       RestClient.Builder builder =
           builders.getIfAvailable(RestClient::builder).requestFactory(factory);
       return new KmaUltraShortForecastClient(builder, properties);

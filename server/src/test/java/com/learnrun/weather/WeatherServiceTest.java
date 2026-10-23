@@ -53,7 +53,8 @@ class WeatherServiceTest {
             WeatherProperties.Provider.KMA,
             "기상청",
             Duration.ofMinutes(65),
-            new WeatherProperties.Kma(BASE_URL, "test-key", Duration.ofSeconds(3)));
+            new WeatherProperties.Kma(
+                BASE_URL, "test-key", Duration.ofSeconds(3), Duration.ofSeconds(3)));
     service =
         new WeatherService(new KmaUltraShortForecastClient(builder, properties), properties, clock);
   }
