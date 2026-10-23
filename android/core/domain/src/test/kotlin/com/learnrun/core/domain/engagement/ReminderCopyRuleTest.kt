@@ -26,7 +26,11 @@ class ReminderCopyRuleTest {
 
     @Test
     fun `공통 검사 대상에 등록돼 있다`() {
-        assertEquals(true, com.learnrun.core.domain.coach.CoachPhraseSources.ALL.contains(ReminderPhrases))
+        assertEquals(
+            true,
+            com.learnrun.core.domain.coach.CoachPhraseSources.ALL
+                .contains(ReminderPhrases),
+        )
     }
 
     @Test

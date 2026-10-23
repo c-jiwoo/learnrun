@@ -59,7 +59,10 @@ class ReminderPlannerDecideTest {
     @Test
     fun `60분 안에 늦게 울리면 보내고 60분을 넘으면 보내지 않는다`() {
         assertEquals(ReminderOutcome.SENT, ReminderPlanner.decide(base.copy(firedAt = scheduled.plus(Duration.ofMinutes(60)))).outcome)
-        assertEquals(ReminderOutcome.MISSED_LATE, ReminderPlanner.decide(base.copy(firedAt = scheduled.plus(Duration.ofMinutes(61)))).outcome)
+        assertEquals(
+            ReminderOutcome.MISSED_LATE,
+            ReminderPlanner.decide(base.copy(firedAt = scheduled.plus(Duration.ofMinutes(61)))).outcome,
+        )
     }
 
     @Test
