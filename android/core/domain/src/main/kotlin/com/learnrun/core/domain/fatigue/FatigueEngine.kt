@@ -7,6 +7,7 @@ import com.learnrun.core.domain.fatigue.detect.CadenceDropDetector
 import com.learnrun.core.domain.fatigue.detect.FatigueCauses
 import com.learnrun.core.domain.fatigue.detect.PaceInstabilityDetector
 import com.learnrun.core.domain.fatigue.detect.PersistenceGate
+import com.learnrun.core.domain.fatigue.detect.OverloadDetector
 import com.learnrun.core.domain.fatigue.input.RecordFrameSource
 import com.learnrun.core.domain.fatigue.window.MinuteMetricWindows
 import com.learnrun.core.domain.model.Id
@@ -105,6 +106,8 @@ class FatigueEngine(
     private val open = mutableMapOf<GateKey, OpenSignal>()
     private val closed = mutableListOf<FatigueSignal>()
     private val interval = context.runKind == RunKind.INTERVAL
+    private val heartRateLane = Lane()
+    private var lastHeartRateAt: Instant? = null
 
     // 인터벌 구간 시작. 시각 순서다.
     private val segments = mutableListOf<Pair<IntervalKind?, Instant>>()
@@ -130,7 +133,18 @@ class FatigueEngine(
     fun step(frame: LiveRunFrame): SignalUpdate {
         val opened = mutableListOf<FatigueSignal>()
         val ended = mutableListOf<FatigueSignal>()
+        frame.heartRate.lastOrNull { it.trusted }?.let { lastHeartRateAt = it.at }
+        if (lastHeartRateAt?.plusMillis(rules.hrGapMs)?.let { !frame.at.isBefore(it) } == true) {
+            detectors.forEachIndexed { index, detector ->
+                if (detector is OverloadDetector) resetHeartRateGate(GateKey(index, null), lastHeartRateAt!!, ended)
+            }
+        }
         windows.add(frame).forEach { window ->
+            if (window.startMovingMs >= rules.warmupExcludeMs && (!interval || segmentKindOf(window) != null)) {
+                heartRateLane.windows += window
+                trim(heartRateLane)
+                judge(null, heartRateLane, window, Baseline(null, 1.0, 0.0, false, 0), opened, ended, heartRateOnly = true)
+            }
             if (interval) judgeInterval(window, opened, ended) else judgeSteady(window, opened, ended)
         }
         return SignalUpdate(frame.at, opened, ended, open.values.distinct().map { it.signal })
@@ -223,6 +237,7 @@ class FatigueEngine(
         baseline: Baseline,
         opened: MutableList<FatigueSignal>,
         ended: MutableList<FatigueSignal>,
+        heartRateOnly: Boolean = false,
     ) {
         val start = lane.judgedMs
         val end = start + (window.endMovingMs - window.startMovingMs).coerceAtLeast(0)
@@ -231,8 +246,16 @@ class FatigueEngine(
         val opens = mutableListOf<() -> Unit>()
         val closes = mutableListOf<() -> Unit>()
         detectors.forEachIndexed { index, detector ->
-            val result = detector.evaluate(tick) ?: return@forEachIndexed
+            if ((detector is OverloadDetector) != heartRateOnly) return@forEachIndexed
             val key = GateKey(index, laneKey)
+            val result = detector.evaluate(tick)
+            if (result == null) {
+                if (heartRateOnly) resetHeartRateGate(key, window.startedAt, ended)
+                return@forEachIndexed
+            }
+            if (heartRateOnly && result.condition) open[key]?.let { entry ->
+                entry.signal = entry.signal.copy(evidence = entry.signal.evidence + result.evidence)
+            }
             val gate = gates.getOrPut(key) { PersistenceGate(rules) }
             // 창 시작과 끝에 같은 값을 넣어 창 동안 조건이 그대로였다고 본다.
             listOfNotNull(
@@ -247,6 +270,11 @@ class FatigueEngine(
         }
         opens.forEach { it() }
         closes.forEach { it() }
+    }
+
+    private fun resetHeartRateGate(key: GateKey, at: Instant, ended: MutableList<FatigueSignal>) {
+        gates[key]?.close(at)?.let { close(key, it.endedAt, ended) }
+        gates[key]?.reset()
     }
 
     private fun open(
@@ -322,7 +350,7 @@ class FatigueEngine(
 
         /** 휴대폰 피로 판정 detector(US1). */
         fun defaultDetectors(rules: FatigueRuleSet = FatigueRuleSet.DEFAULT): List<FatigueDetector> =
-            listOf(CadenceDropDetector(rules), PaceInstabilityDetector(rules))
+            listOf(CadenceDropDetector(rules), PaceInstabilityDetector(rules), OverloadDetector(rules))
 
         /** 재생 신호 id. 같은 기록을 다시 재생해도 같은 값이다. */
         fun replayId(
