@@ -155,6 +155,7 @@ data class RecordAssessment(
     val valid: Boolean,
     val invalidReason: String?,
     val ladderChoice: LadderChoice?,
+    val perceivedExertion: Int? = null,
 )
 
 /** 거리·시간의 null은 결측이다. 표시나 집계 단계에서 0으로 채우지 않는다. */
@@ -237,6 +238,7 @@ data class RecordDetail(
     val xpEntries: List<RecordXpEntry>,
     val assessment: RecordAssessment?,
     val notUploaded: Boolean,
+    val xpAvailable: Boolean = false,
 )
 
 data class SplitPaceAverage(
