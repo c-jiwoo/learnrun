@@ -1,6 +1,8 @@
 package com.learnrun.core.domain.watch
 
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.RunStartRequest
+import java.time.Duration
 
 /**
  * [WatchMeasurementStarter.confirm] 결과. [request]로 기록을 만들고, [fellBack]이면 한 번 안내한다.
@@ -18,4 +20,18 @@ data class WatchStartDecision(
  */
 interface WatchMeasurementStarter {
     suspend fun confirm(request: RunStartRequest): WatchStartDecision
+
+    /**
+     * 워치 측정을 멈추고 실시간 수신을 닫는다. [confirm]으로 확인한 뒤 006이 기록을 만들지 못했거나,
+     * 앱을 다시 띄운 뒤 이어 가지 않고 닫는 PHONE_WATCH run에 부른다. 워치가 측정 중이 아니면 워치가 거절한다.
+     */
+    suspend fun abort(runId: RunId)
+
+    /** 앱을 다시 띄워 이어 달리는 PHONE_WATCH run에 다시 붙는다. 시각 보정을 새로 하고 실시간 수신을 연다. */
+    suspend fun reattach(runId: RunId)
+
+    companion object {
+        /** 워치 시작 확인을 기다리는 최대 시간(FR-012 초안 값). */
+        val START_TIMEOUT: Duration = Duration.ofSeconds(10)
+    }
 }

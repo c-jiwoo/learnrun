@@ -25,12 +25,15 @@ import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.tracking.TrackingStarts
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -199,6 +202,76 @@ class PhoneWatchSessionBridgeTest {
             runCurrent()
 
             assertTrue(watch.sent.isEmpty())
+        }
+
+    @Test
+    fun `확인 뒤 기록을 만들지 못해 abort하면 워치에 종료를 보내고 수신을 닫는다`() =
+        runTest {
+            val bridge = bridge()
+            val runId =
+                requireNotNull(
+                    bridge
+                        .confirm(request())
+                        .request.start.runId,
+                )
+
+            bridge.abort(runId)
+
+            assertEquals(listOf(WatchRunCommandType.START_MEASUREMENT, WatchRunCommandType.FINISH), sentCommands)
+            live.samples(runId).test { awaitComplete() }
+        }
+
+    @Test
+    fun `확인이 취소되면 워치에 종료를 보낸다`() =
+        runTest {
+            watch.silent = true
+            val bridge = bridge()
+            val confirming = launch { bridge.confirm(request()) }
+            advanceTimeBy(3_000)
+
+            confirming.cancelAndJoin()
+
+            assertEquals(listOf(WatchRunCommandType.FINISH), sentCommands)
+        }
+
+    @Test
+    fun `앱을 다시 띄워 이어 달리면 시각 보정 뒤 수신을 열고 종료를 보낸다`() =
+        runTest {
+            val reader = FakeReader()
+            val bridge = bridge()
+            bridge.start(reader, backgroundScope)
+            val runId = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000418"))
+            advanceTimeBy(60_000)
+
+            bridge.reattach(runId)
+            live.samples(runId).test {
+                watch.deliver(WatchLivePacket(runId, 0, 70_000_000_000L, 170.0, 150, trusted = true))
+                assertEquals(150, awaitItem().heartRateBpm)
+            }
+            reader.emit(RunEvent.Finished(runId))
+            runCurrent()
+
+            assertTrue(watch.sent.any { it is WatchClockPing })
+            val finish = watch.sent.filterIsInstance<WatchRunCommand>().single()
+            assertEquals(WatchRunCommandType.FINISH, finish.type)
+            // 이 실행의 번호는 1부터지만 워치가 이전 실행에서 받은 번호보다 커야 한다.
+            assertTrue(finish.commandSeq > 60_000)
+        }
+
+    @Test
+    fun `다시 붙을 때 워치가 답하지 않아도 종료는 보낸다`() =
+        runTest {
+            watch.silent = true
+            val reader = FakeReader()
+            val bridge = bridge()
+            bridge.start(reader, backgroundScope)
+            val runId = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000518"))
+
+            bridge.reattach(runId)
+            reader.emit(RunEvent.Finished(runId))
+            runCurrent()
+
+            assertEquals(listOf(WatchRunCommandType.FINISH), sentCommands)
         }
 
     /** phone 송신과 수신을 함께 흉내 내는 워치. 시각 보정에 답하고 명령은 실제 적용 규칙으로 ACK한다. */

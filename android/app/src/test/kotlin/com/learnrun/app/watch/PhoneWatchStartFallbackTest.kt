@@ -44,11 +44,18 @@ class PhoneWatchStartFallbackTest {
         private val decide: (RunStartRequest) -> WatchStartDecision,
     ) : WatchMeasurementStarter {
         val calls = mutableListOf<RunStartRequest>()
+        val aborted = mutableListOf<Id>()
 
         override suspend fun confirm(request: RunStartRequest): WatchStartDecision {
             calls += request
             return decide(request)
         }
+
+        override suspend fun abort(runId: Id) {
+            aborted += runId
+        }
+
+        override suspend fun reattach(runId: Id) = Unit
     }
 
     // 013 bridge처럼 runId를 미리 발급해 넣는다.
@@ -102,6 +109,25 @@ class PhoneWatchStartFallbackTest {
                     .watchStartFailed,
             )
             assertEquals(DomainResult.Success(Unit), controller.finish())
+            assertTrue(starter.aborted.isEmpty())
+        }
+
+    @Test
+    fun `워치 확인 뒤 기록을 만들지 못하면 워치 측정을 멈춘다`() =
+        runBlocking {
+            // 확인은 됐지만 시작 조건이 잘못돼 001 저장 전에 거절되는 경우.
+            val starter =
+                RecordingStarter { request ->
+                    val confirmed = request.withRunId()
+                    val invalid = confirmed.start.startSnapshot!!.copy(weightKg = -1.0)
+                    WatchStartDecision(confirmed.copy(start = confirmed.start.copy(startSnapshot = invalid)), fellBack = false)
+                }
+            val controller = harness.controller(starter)
+
+            val result = controller.start(harness.intervalRequest())
+
+            assertTrue("$result", result is DomainResult.Failure)
+            assertEquals(listOf(watchRunId), starter.aborted)
         }
 
     @Test

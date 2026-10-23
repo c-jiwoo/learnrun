@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import java.time.Duration
 import java.util.UUID
 
 class WatchLiveProtocolTest {
@@ -28,6 +27,18 @@ class WatchLiveProtocolTest {
 
             assertEquals(listOf(1L, 2L, 1L), listOf(start.commandSeq, pause.commandSeq, other.commandSeq))
             assertEquals(WatchRunCommandType.PAUSE, pause.type)
+        }
+
+        @Test
+        fun `앱을 다시 띄운 뒤에는 올린 번호 다음부터 붙여 워치가 거절하지 않게 한다`() {
+            val sequencer = WatchCommandSequencer()
+
+            sequencer.raiseTo(runId, atLeast = 5_000)
+            val finish = sequencer.next(runId, WatchRunCommandType.FINISH)
+            sequencer.raiseTo(runId, atLeast = 10)
+
+            assertEquals(5_001L, finish.commandSeq)
+            assertEquals(5_002L, sequencer.next(runId, WatchRunCommandType.FINISH).commandSeq)
         }
     }
 
@@ -114,50 +125,6 @@ class WatchLiveProtocolTest {
             val result = applier.apply(command(1, WatchRunCommandType.START_MEASUREMENT).copy(protocolVersion = "2.0"))
 
             assertEquals(WatchCommandResult.REJECTED, result.result)
-        }
-    }
-
-    @Nested
-    inner class StartAck {
-        private val sentAt = 100 * second
-        private val timer = WatchStartAckTimer(runId, commandSeq = 1, sentAtNanos = sentAt)
-
-        @Test
-        fun `기본 대기 시간은 10초다`() {
-            assertEquals(Duration.ofSeconds(10), WatchStartAckTimer.DEFAULT_TIMEOUT)
-        }
-
-        @Test
-        fun `10초 안에 시작 ACK가 오면 전환하지 않는다`() {
-            assertTrue(timer.onAck(WatchCommandAck(runId, 1, WatchCommandResult.APPLIED), atNanos = sentAt + 9 * second))
-
-            assertFalse(timer.shouldFallBack(nowNanos = sentAt + 20 * second))
-        }
-
-        @Test
-        fun `중복 응답도 시작 확인으로 본다`() {
-            assertTrue(timer.onAck(WatchCommandAck(runId, 1, WatchCommandResult.DUPLICATE), atNanos = sentAt + second))
-        }
-
-        @Test
-        fun `10초가 지나도록 ACK가 없으면 한 번만 전환한다`() {
-            assertFalse(timer.shouldFallBack(nowNanos = sentAt + 9 * second))
-            assertTrue(timer.shouldFallBack(nowNanos = sentAt + 10 * second))
-            assertFalse(timer.shouldFallBack(nowNanos = sentAt + 11 * second))
-        }
-
-        @Test
-        fun `전환한 뒤 늦게 온 ACK는 받지 않는다`() {
-            timer.shouldFallBack(nowNanos = sentAt + 10 * second)
-
-            assertFalse(timer.onAck(WatchCommandAck(runId, 1, WatchCommandResult.APPLIED), atNanos = sentAt + 12 * second))
-        }
-
-        @Test
-        fun `다른 명령이나 거절 응답은 시작 확인이 아니다`() {
-            assertFalse(timer.onAck(WatchCommandAck(runId, 2, WatchCommandResult.APPLIED), atNanos = sentAt + second))
-            assertFalse(timer.onAck(WatchCommandAck(otherRun, 1, WatchCommandResult.APPLIED), atNanos = sentAt + second))
-            assertFalse(timer.onAck(WatchCommandAck(runId, 1, WatchCommandResult.REJECTED), atNanos = sentAt + second))
         }
     }
 

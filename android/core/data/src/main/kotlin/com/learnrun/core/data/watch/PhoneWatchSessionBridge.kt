@@ -20,17 +20,18 @@ import com.learnrun.core.domain.watch.WatchCommandSequencer
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchRunCommandType
-import com.learnrun.core.domain.watch.WatchStartAckTimer
 import com.learnrun.core.domain.watch.WatchStartDecision
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 
@@ -47,6 +48,9 @@ fun interface WatchMessageOutbox {
  *   방식만 PHONE(위치는 프로필 기본값, 없으면 주머니)으로 바꾼 요청을 돌려준다(FR-012).
  * - [start]: 확인한 run의 사용자 일시정지·재개·종료를 워치에 보낸다. 자동 일시정지는 워치 측정을 멈추지 않는다.
  *   종료하면 실시간 수신을 닫는다. 보내기 실패의 재시도와 ACK 확인은 연결 끊김 처리(US5)에서 붙인다.
+ * - [abort]: 확인 뒤 기록을 만들지 못했거나 [confirm]이 취소됐을 때, 또는 이전 실행에서 남은 run을 닫을 때 워치를 멈춘다.
+ * - [reattach]: 앱을 다시 띄워 이어 달리는 run에 시각 보정을 새로 하고 수신을 연다. 보정에 실패해도 종료 명령은 보낸다.
+ * - 이전 실행의 run에 보내는 명령은 단조 시각(ms)보다 큰 번호를 쓴다. 이 실행의 번호가 다시 1부터 시작하면 워치가 거절해서다.
  */
 class PhoneWatchSessionBridge(
     private val outbox: WatchMessageOutbox,
@@ -55,7 +59,7 @@ class PhoneWatchSessionBridge(
     private val profiles: ProfileRepository,
     private val ids: IdGenerator,
     private val elapsedRealtimeNanos: () -> Long,
-    private val timeout: Duration = WatchStartAckTimer.DEFAULT_TIMEOUT,
+    private val timeout: Duration = WatchMeasurementStarter.START_TIMEOUT,
 ) : WatchMeasurementStarter {
     private val sequencer = WatchCommandSequencer()
 
@@ -69,7 +73,14 @@ class PhoneWatchSessionBridge(
     override suspend fun confirm(request: RunStartRequest): WatchStartDecision {
         val runId = request.start.runId ?: ids.newId()
         val withId = request.copy(start = request.start.copy(runId = runId))
-        val clock = withTimeoutOrNull(timeout.toMillis()) { handshake(runId) }
+        val clock =
+            try {
+                withTimeoutOrNull(timeout.toMillis()) { handshake(runId) }
+            } catch (e: CancellationException) {
+                // 시작 화면을 떠나 확인이 취소돼도 워치가 측정을 시작했을 수 있다.
+                withContext(NonCancellable) { abort(runId) }
+                throw e
+            }
         if (clock != null) {
             live.open(runId, clock)
             watchRun = runId
@@ -81,6 +92,25 @@ class PhoneWatchSessionBridge(
         val position = profiles.observe().first().defaultPhonePosition ?: PhonePosition.POCKET
         val phone = withId.start.copy(mode = RunMode.PHONE, phonePosition = position)
         return WatchStartDecision(withId.copy(start = phone), fellBack = true)
+    }
+
+    override suspend fun abort(runId: RunId) {
+        if (watchRun != runId) sequencer.raiseTo(runId, elapsedMillis())
+        outbox.sendQuietly(sequencer.next(runId, WatchRunCommandType.FINISH))
+        live.close(runId)
+        if (watchRun == runId) {
+            watchRun = null
+            watchPaused = false
+        }
+    }
+
+    override suspend fun reattach(runId: RunId) {
+        sequencer.raiseTo(runId, elapsedMillis())
+        watchRun = runId
+        watchPaused = false
+        // 워치가 아직 측정 중이면 시작 명령 없이 수신만 다시 연다. 보정하지 못하면 샘플은 받지 않고 종료 명령만 보낸다.
+        val clock = withTimeoutOrNull(timeout.toMillis()) { syncClock() }
+        if (clock != null && watchRun == runId) live.open(runId, clock)
     }
 
     /** app 시작 때 한 번 부른다. 006 이벤트를 보고 확인한 run의 명령을 워치에 보낸다. */
@@ -125,14 +155,7 @@ class PhoneWatchSessionBridge(
     private suspend fun handshake(runId: RunId): WatchClockSync? =
         try {
             coroutineScope {
-                val pingAt = elapsedRealtimeNanos()
-                val pong =
-                    async(start = CoroutineStart.UNDISPATCHED) {
-                        inbox.messages().filterIsInstance<WatchClockPong>().first { it.phoneSentNanos == pingAt }
-                    }
-                if (outbox.send(WatchClockPing(pingAt)) is DomainResult.Failure) return@coroutineScope null.also { pong.cancel() }
-                val answer = pong.await()
-                val clock = WatchClock.sync(pingAt, answer.watchReceivedNanos, answer.watchSentNanos, elapsedRealtimeNanos())
+                val clock = syncClock() ?: return@coroutineScope null
                 val start = sequencer.next(runId, WatchRunCommandType.START_MEASUREMENT)
                 val ack =
                     async(start = CoroutineStart.UNDISPATCHED) {
@@ -151,6 +174,26 @@ class PhoneWatchSessionBridge(
             null
         }
 
+    private suspend fun syncClock(): WatchClockSync? =
+        try {
+            coroutineScope {
+                val pingAt = elapsedRealtimeNanos()
+                val pong =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        inbox.messages().filterIsInstance<WatchClockPong>().first { it.phoneSentNanos == pingAt }
+                    }
+                if (outbox.send(WatchClockPing(pingAt)) is DomainResult.Failure) return@coroutineScope null.also { pong.cancel() }
+                val answer = pong.await()
+                WatchClock.sync(pingAt, answer.watchReceivedNanos, answer.watchSentNanos, elapsedRealtimeNanos())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun elapsedMillis(): Long = elapsedRealtimeNanos() / NANOS_PER_MILLI
+
     private suspend fun WatchMessageOutbox.sendQuietly(message: WatchMessage) {
         try {
             send(message)
@@ -159,5 +202,9 @@ class PhoneWatchSessionBridge(
         } catch (_: Exception) {
             Unit
         }
+    }
+
+    private companion object {
+        const val NANOS_PER_MILLI = 1_000_000L
     }
 }

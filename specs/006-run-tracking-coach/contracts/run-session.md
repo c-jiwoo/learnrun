@@ -56,7 +56,7 @@
 
 | signature | 설명 |
 | --- | --- |
-| `suspend fun start(request: RunStartRequest): DomainResult<Id>` | 005 시작 버튼(005 `PreRunStartRequestFactory`가 요청을 만든다)·003 측정 시작. 001 `StageRepository.prepareStart` → `RunRepository.start`와 `RunPolicy.initialRecord` 결과를 한 Room 트랜잭션으로 저장 → FGS 시작. 진행 중 run이 있으면 `Validation`. `PHONE_WATCH`이고 013 `WatchMeasurementStarter`가 주입돼 있으면 저장 전에 `confirm`을 불러 돌려받은 요청으로 시작한다. 013이 `PHONE`으로 바꿨으면 스냅샷 `watchStartFailed`를 켜 화면이 한 번 알린다(013 FR-012). 최대 10초 기다린다. |
+| `suspend fun start(request: RunStartRequest): DomainResult<Id>` | 005 시작 버튼(005 `PreRunStartRequestFactory`가 요청을 만든다)·003 측정 시작. 001 `StageRepository.prepareStart` → `RunRepository.start`와 `RunPolicy.initialRecord` 결과를 한 Room 트랜잭션으로 저장 → FGS 시작. 진행 중 run이 있으면 `Validation`. `PHONE_WATCH`이고 013 `WatchMeasurementStarter`가 주입돼 있으면 저장 전에 `confirm`을 불러 돌려받은 요청으로 시작한다. 013이 `PHONE`으로 바꿨으면 스냅샷 `watchStartFailed`를 켜 화면이 한 번 알린다(013 FR-012). 최대 10초 기다린다. 확인 뒤 시작이 실패하거나 취소되면 `abort`로 워치 측정을 멈춘다. 앱을 다시 띄운 뒤 PHONE_WATCH run을 이어 가면 `reattach`, 이어 가지 않고 닫으면 `abort`를 부른다. |
 | `suspend fun pause()` / `resume()` | 수동 일시정지·재개. 알림 action도 같은 명령을 쓴다. |
 | `suspend fun finish(reason: FinishReason = USER)` | 종료. 길게 누르기 판정은 화면 책임. 일시정지 방치 자동 종료(FR-032)는 엔진이 `PAUSE_TIMEOUT`으로 직접 부르고 `endedAt`을 일시정지 시작 시각으로 둔다. 001 `TrackingEndReason`에 맞는 값이 생기기 전까지 기록에는 `USER`로 남긴다. |
 | `suspend fun setMetronome(enabled: Boolean)` | 사용자 조작. false면 `userTurnedOff=true`. |

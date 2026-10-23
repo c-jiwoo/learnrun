@@ -3,14 +3,23 @@ package com.learnrun.core.domain.watch
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.WatchLiveSample
-import java.time.Duration
 
 /**
  * phone이 PHONE_WATCH 수명주기 명령에 붙이는 순서 번호(contracts/watch-live.md 2절). run마다 1부터 늘어난다.
  * 재전송은 같은 명령 객체를 다시 보내고 새 번호를 받지 않는다.
+ * 앱을 다시 띄워 이전 실행의 run에 명령을 보낼 때는 [raiseTo]로 번호를 올린다. 워치는 지난 번호를 거절하기 때문이다.
  */
 class WatchCommandSequencer {
     private val last = mutableMapOf<RunId, Long>()
+
+    /** 다음 번호가 [atLeast]보다 크도록 올린다. 이미 더 크면 그대로 둔다. */
+    @Synchronized
+    fun raiseTo(
+        runId: RunId,
+        atLeast: Long,
+    ) {
+        if ((last[runId] ?: 0L) < atLeast) last[runId] = atLeast
+    }
 
     @Synchronized
     fun next(
@@ -103,44 +112,6 @@ class WatchCommandApplier {
                 null
             }
         }
-    }
-}
-
-/**
- * phone이 시작 명령을 보낸 뒤 워치 확인을 기다리는 타이머(FR-012). 시각은 phone 단조 시각(ns)이다.
- * [timeout] 안에 APPLIED·DUPLICATE 확인이 오지 않으면 [shouldFallBack]이 한 번만 true를 돌려준다.
- * 그 뒤 늦게 온 확인은 받지 않아 PHONE 전환을 되돌리지 않는다.
- */
-class WatchStartAckTimer(
-    private val runId: RunId,
-    private val commandSeq: Long,
-    private val sentAtNanos: Long,
-    private val timeout: Duration = DEFAULT_TIMEOUT,
-) {
-    private var acknowledged = false
-    private var fellBack = false
-
-    @Synchronized
-    fun onAck(
-        ack: WatchCommandAck,
-        atNanos: Long,
-    ): Boolean {
-        if (fellBack) return false
-        if (acknowledged) return true
-        val matches = ack.runId == runId && ack.commandSeq == commandSeq && ack.result != WatchCommandResult.REJECTED
-        acknowledged = matches && atNanos - sentAtNanos < timeout.toNanos()
-        return acknowledged
-    }
-
-    @Synchronized
-    fun shouldFallBack(nowNanos: Long): Boolean {
-        if (acknowledged || fellBack || nowNanos - sentAtNanos < timeout.toNanos()) return false
-        fellBack = true
-        return true
-    }
-
-    companion object {
-        val DEFAULT_TIMEOUT: Duration = Duration.ofSeconds(10)
     }
 }
 

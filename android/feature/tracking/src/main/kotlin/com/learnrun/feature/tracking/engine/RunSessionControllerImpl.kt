@@ -22,6 +22,7 @@ import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.RecoveryPrompt
 import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunSessionController
+import com.learnrun.core.domain.tracking.RunSessionRecord
 import com.learnrun.core.domain.tracking.RunSessionStore
 import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.tracking.RunStartStore
@@ -33,13 +34,17 @@ import com.learnrun.feature.tracking.di.TrackingScope
 import com.learnrun.feature.tracking.di.policyFor
 import com.learnrun.feature.tracking.service.RunTrackingService
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -96,42 +101,62 @@ class RunSessionControllerImpl
                     return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "runSession")
                 }
                 val decision = confirmWatch(request)
-                val effective = decision.request
-                val policy =
-                    policies.policyFor(effective.policy) ?: return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "policy")
-                val target = metronomeTarget(effective.start.mode)
-                stages
-                    .prepareStart(effective.start)
-                    .flatMap { snapshot ->
-                        val prepared = effective.start.copy(startSnapshot = snapshot)
-                        startStore.start(prepared, policy.initialRecord(effective.policyInput, snapshot)) { record ->
-                            val context = RunContext.of(record)
-                            RunSessions.fresh(
-                                context,
-                                clock,
-                                monotonic,
-                                config,
-                                policy.encodeState(policy.initialState(effective.policyInput, record.start)),
-                                target.spm,
-                                target.source,
-                            )
-                        }
-                    }.flatMap { record ->
-                        val launched = factory.create(RunContext.of(record), store.active()!!, null, policy, effective.policyInput)
-                        launch(launched)
-                        // 엔진이 시작하기 전에 표시해 첫 스냅샷부터 안내가 실린다(013 FR-012).
-                        if (decision.fellBack) launched.onEngine { markWatchStartFailed() }
-                        launched.beginAfterLocationRegistered().flatMap {
-                            launched.closeIfForegroundFailed(startForeground()).map { record.id }
-                        }
+                // 워치가 측정을 시작한 run. 기록을 만들지 못하면 워치를 멈춘다(013 FR-012).
+                val watchRun =
+                    decision.request.start.runId
+                        .takeIf { decision.request.start.mode == RunMode.PHONE_WATCH }
+                val result =
+                    try {
+                        startConfirmed(decision)
+                    } catch (e: CancellationException) {
+                        watchRun?.let { withContext(NonCancellable) { abortWatch(it) } }
+                        throw e
                     }
+                if (result is DomainResult.Failure) watchRun?.let { abortWatch(it) }
+                result
             }
+
+        private suspend fun startConfirmed(decision: WatchStartDecision): DomainResult<RunId> {
+            val effective = decision.request
+            val policy = policies.policyFor(effective.policy) ?: return validationFailure(ValidationCodes.NOT_ALLOWED, "policy")
+            val target = metronomeTarget(effective.start.mode)
+            return stages
+                .prepareStart(effective.start)
+                .flatMap { snapshot ->
+                    val prepared = effective.start.copy(startSnapshot = snapshot)
+                    startStore.start(prepared, policy.initialRecord(effective.policyInput, snapshot)) { record ->
+                        val context = RunContext.of(record)
+                        RunSessions.fresh(
+                            context,
+                            clock,
+                            monotonic,
+                            config,
+                            policy.encodeState(policy.initialState(effective.policyInput, record.start)),
+                            target.spm,
+                            target.source,
+                        )
+                    }
+                }.flatMap { record ->
+                    val launched = factory.create(RunContext.of(record), store.active()!!, null, policy, effective.policyInput)
+                    launch(launched)
+                    // 엔진이 시작하기 전에 표시해 첫 스냅샷부터 안내가 실린다(013 FR-012).
+                    if (decision.fellBack) launched.onEngine { markWatchStartFailed() }
+                    launched.beginAfterLocationRegistered().flatMap {
+                        launched.closeIfForegroundFailed(startForeground()).map { record.id }
+                    }
+                }
+        }
 
         // 휴대폰+워치이고 013이 있으면 워치 확인을 기다린다. 013이 없거나 다른 방식이면 요청 그대로다.
         private suspend fun confirmWatch(request: RunStartRequest): WatchStartDecision {
             val starter = watchStarter.orElse(null)
             if (request.start.mode != RunMode.PHONE_WATCH || starter == null) return WatchStartDecision(request, fellBack = false)
             return starter.confirm(request)
+        }
+
+        // 013이 없으면 할 일이 없다. 워치가 측정 중이 아니면 워치가 종료 명령을 거절한다.
+        private suspend fun abortWatch(runId: RunId) {
+            watchStarter.orElse(null)?.abort(runId)
         }
 
         override suspend fun pause(): DomainResult<Unit> = command { pause() }
@@ -155,8 +180,13 @@ class RunSessionControllerImpl
                 pendingRecovery = null
                 recoveryPrompt.value = null
                 when (decision) {
-                    RecoveryDecision.FINISH -> recovery.close(plan.session, FinishReason.APP_EXIT)
-                    RecoveryDecision.RESUME -> resumeFrom(plan)
+                    RecoveryDecision.FINISH -> {
+                        recovery.close(plan.session, FinishReason.APP_EXIT).also { stopWatchOf(plan.session) }
+                    }
+
+                    RecoveryDecision.RESUME -> {
+                        resumeFrom(plan)
+                    }
                 }
             }
 
@@ -171,6 +201,7 @@ class RunSessionControllerImpl
 
                     is RunRecovery.Plan.Close -> {
                         recovery.close(plan.session, plan.reason)
+                        stopWatchOf(plan.session)
                     }
 
                     is RunRecovery.Plan.Ask -> {
@@ -198,8 +229,19 @@ class RunSessionControllerImpl
             val policy = policies.policyFor(context.policy) ?: return validationFailure(ValidationCodes.NOT_ALLOWED, "policy")
             val launched = factory.create(context, plan.session, plan.record.tracking, policy, NoPolicyInput)
             launch(launched)
+            // 앱을 다시 띄워 이어 가는 휴대폰+워치 run에 워치를 다시 붙인다. 시각 보정을 기다리느라 복구를 막지 않는다.
+            if (context.mode ==
+                RunMode.PHONE_WATCH
+            ) {
+                watchStarter.orElse(null)?.let { starter -> scope.launch { starter.reattach(context.runId) } }
+            }
             launched.onEngine { resumeAfterGap(recovery.gapMs(plan.session)) }
             return launched.closeIfForegroundFailed(startForeground())
+        }
+
+        // 이전 실행에서 남은 휴대폰+워치 run을 이어 가지 않고 닫으면 워치 측정도 멈춘다.
+        private suspend fun stopWatchOf(session: RunSessionRecord) {
+            if (session.mode == RunMode.PHONE_WATCH) abortWatch(session.runId)
         }
 
         private suspend fun launch(next: RunEngineRunner) {
