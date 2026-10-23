@@ -1,0 +1,188 @@
+package com.learnrun.core.simulator.time
+
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.tracking.MonotonicClock
+import com.learnrun.core.domain.tracking.RunWaiter
+import com.learnrun.core.simulator.scenario.ScenarioClock
+import com.learnrun.core.simulator.scenario.ScenarioParser
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.time.Instant
+import java.time.ZoneId
+import java.util.PriorityQueue
+import kotlin.coroutines.resume
+
+/**
+ * 가상 시간 진행기(research 3절). 시나리오의 시작 시각·시간대·monotonic 원점·부팅 횟수를 고정하고,
+ * 가상 경과 ms를 기준으로 [clock]·[monotonic]·[waiter]가 모두 같은 시간을 본다.
+ *
+ * 진행은 [advanceReal](실제 경과 × 배속) 또는 [advanceTo]로만 한다. 목표 시각까지의 deadline은 하나도 건너뛰지 않고
+ * (시각, [Phase], 등록 순서) 순서로 처리하며, 각 deadline을 처리할 때 현재 시각은 그 deadline 시각이다.
+ * 일시정지 중에는 진행하지 않고 대기 잔량을 그대로 둔다.
+ *
+ * [settle]은 deadline 하나를 처리한 뒤 부른다. JVM 테스트는 여기서 TestDispatcher를 비워 깨운 코루틴이 다음 deadline 전에 끝나게 한다.
+ */
+class VirtualTimeline(
+    private val origin: ScenarioClock,
+    startAtMs: Long = 0,
+    initialSpeed: Int = 1,
+    private val settle: () -> Unit = {},
+) {
+    /** 같은 시각 안의 처리 순서. 이벤트·명령 → 입력 채널 → 엔진 tick/wake → 파생 처리·저장. */
+    enum class Phase { EVENT, INPUT, TICK, DERIVED }
+
+    fun interface Handle {
+        fun cancel()
+    }
+
+    private class Deadline(
+        val atMs: Long,
+        val phase: Phase,
+        val sequence: Long,
+        val action: () -> Unit,
+    ) {
+        @Volatile
+        var cancelled = false
+    }
+
+    private val lock = Any()
+    private val queue =
+        PriorityQueue<Deadline>(compareBy<Deadline> { it.atMs }.thenBy { it.phase.ordinal }.thenBy { it.sequence })
+    private var nextSequence = 0L
+
+    @Volatile
+    var nowMs: Long = startAtMs
+        private set
+
+    @Volatile
+    var speed: Int = initialSpeed
+        set(value) {
+            require(value in ScenarioParser.SPEEDS) { "배속은 1, 10, 60 중 하나다: $value" }
+            field = value
+        }
+
+    @Volatile
+    var paused: Boolean = false
+
+    init {
+        speed = initialSpeed
+    }
+
+    /** [atMs]에 [action]을 실행한다. 이미 지난 시각은 등록할 수 없다. */
+    fun schedule(
+        atMs: Long,
+        phase: Phase,
+        action: () -> Unit,
+    ): Handle {
+        val deadline =
+            synchronized(lock) {
+                require(atMs >= nowMs) { "지난 시각($atMs < $nowMs)에는 등록할 수 없다" }
+                Deadline(atMs, phase, nextSequence++, action).also { queue.add(it) }
+            }
+        return Handle { deadline.cancelled = true }
+    }
+
+    /** 실제 경과 시간에 배속을 곱한 만큼 진행한다. 처리한 deadline 수를 돌려준다. */
+    fun advanceReal(realElapsedMs: Long): Int {
+        require(realElapsedMs >= 0) { "실제 경과 시간은 음수일 수 없다" }
+        if (paused) return 0
+        return advanceTo(nowMs + realElapsedMs * speed)
+    }
+
+    /** [targetMs]까지 진행한다. 일시정지 중이면 진행하지 않는다. */
+    fun advanceTo(targetMs: Long): Int {
+        require(targetMs >= nowMs) { "가상 시간은 되돌릴 수 없다($targetMs < $nowMs)" }
+        if (paused) return 0
+        var processed = 0
+        while (true) {
+            val next =
+                synchronized(lock) {
+                    val head = queue.peek()
+                    if (head == null || head.atMs > targetMs) {
+                        null
+                    } else {
+                        queue.poll()
+                        nowMs = head.atMs
+                        head
+                    }
+                } ?: break
+            if (next.cancelled) continue
+            next.action()
+            processed++
+            settle()
+            // deadline 처리 중 일시정지했으면 남은 deadline은 재개 뒤 처리한다.
+            if (paused) return processed
+        }
+        nowMs = targetMs
+        return processed
+    }
+
+    /** 다음 deadline 시각. 없으면 null이다. */
+    fun nextDeadlineMs(): Long? =
+        synchronized(lock) {
+            queue.removeIf { it.cancelled }
+            queue.peek()?.atMs
+        }
+
+    fun instantAt(atMs: Long): Instant = origin.startedAt.toInstant().plusMillis(atMs)
+
+    val clock: Clock =
+        object : Clock {
+            override fun now(): Instant = instantAt(nowMs)
+
+            override fun zoneId(): ZoneId = origin.zoneId
+        }
+
+    val monotonic: MonotonicClock =
+        object : MonotonicClock {
+            override fun elapsedRealtimeNanos(): Long = origin.monotonicOriginNanos + nowMs * NANOS_PER_MS
+
+            override fun bootCount(): Int = origin.bootCount
+        }
+
+    /** runner·음성 큐의 대기와 timeout을 가상 시간에 건다. 깨우는 시점은 엔진 tick/wake 단계다. */
+    val waiter: RunWaiter =
+        object : RunWaiter {
+            override suspend fun delay(ms: Long) {
+                if (ms <= 0) return
+                suspendCancellableCoroutine { continuation ->
+                    val handle = schedule(nowMs + ms, Phase.TICK) { continuation.resume(Unit) }
+                    continuation.invokeOnCancellation { handle.cancel() }
+                }
+            }
+
+            override suspend fun <T> withTimeoutOrNull(
+                ms: Long,
+                block: suspend CoroutineScope.() -> T,
+            ): T? {
+                if (ms <= 0) return null
+                return coroutineScope {
+                    var timedOut = false
+                    val result = async { block() }
+                    val handle =
+                        schedule(nowMs + ms, Phase.TICK) {
+                            timedOut = true
+                            result.cancel(VirtualTimeout(ms))
+                        }
+                    try {
+                        result.await()
+                    } catch (e: CancellationException) {
+                        if (timedOut) null else throw e
+                    } finally {
+                        handle.cancel()
+                    }
+                }
+            }
+        }
+
+    private class VirtualTimeout(
+        ms: Long,
+    ) : CancellationException("가상 시간 ${ms}ms timeout")
+
+    private companion object {
+        const val NANOS_PER_MS = 1_000_000L
+    }
+}
