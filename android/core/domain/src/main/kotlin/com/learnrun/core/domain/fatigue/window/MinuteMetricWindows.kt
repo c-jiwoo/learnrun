@@ -2,6 +2,7 @@ package com.learnrun.core.domain.fatigue.window
 
 import com.learnrun.core.domain.fatigue.FatigueRuleSet
 import com.learnrun.core.domain.fatigue.FrameState
+import com.learnrun.core.domain.fatigue.HeartRateReading
 import com.learnrun.core.domain.fatigue.LiveRunFrame
 import com.learnrun.core.domain.fatigue.MinuteMetric
 import com.learnrun.core.domain.model.run.Pause
@@ -31,12 +32,21 @@ class MinuteMetricWindows(
     private val pending = mutableListOf<LiveRunFrame>()
     private val windows = ArrayDeque<MinuteMetric>()
     private val spikes = PaceSpikeFilter()
+    private val heartRates = sortedMapOf<Instant, HeartRateReading>()
 
     /** 내보낸 창 중 최근 [retainMs] 안의 것. 이동 시간 순서다. */
     val recent: List<MinuteMetric> get() = windows.toList()
 
     /** 프레임을 하나 넣는다. 이번에 끝난 창(dropped 창 제외)을 돌려준다. */
-    fun add(frame: LiveRunFrame): List<MinuteMetric> = spikes.add(frame).flatMap { addFiltered(it) }
+    fun add(frame: LiveRunFrame): List<MinuteMetric> {
+        // 페이스 필터가 30초 대기하는 동안 들어온 표본을 측정 시각으로 배정한다.
+        // 다음 분에 도착해도 원래 측정한 분에 넣으며, 최근 2분만 보관한다.
+        frame.heartRate
+            .filter { !it.at.isAfter(frame.at) && !it.at.isBefore(frame.at.minusSeconds(30)) }
+            .forEach { heartRates.putIfAbsent(it.at, it) }
+        heartRates.keys.removeAll { it.isBefore(frame.at.minusSeconds(120)) }
+        return spikes.add(frame).flatMap { addFiltered(it) }
+    }
 
     /** 달리기가 끝날 때 남은 프레임과 짧은 창까지 내보낸다. */
     fun flush(): List<MinuteMetric> {
@@ -96,7 +106,13 @@ class MinuteMetricWindows(
         if (inside.isEmpty() || inside.any { it.dropped }) return null
         val first = pending.lastOrNull { !it.at.isAfter(window.startAt) } ?: inside.first()
         val cadence = inside.flatMap { it.cadence }
-        val heartRate = inside.filter { it.state == FrameState.RUNNING }.flatMap { it.heartRate }
+        val heartRate =
+            heartRates.values.filter { reading ->
+                reading.at.isAfter(window.startAt) && !reading.at.isAfter(window.endAt) &&
+                    pending.zipWithNext().any { (previous, frame) ->
+                        frame.state == FrameState.RUNNING && reading.at.isAfter(previous.at) && !reading.at.isAfter(frame.at)
+                    }
+            }
         val trusted = heartRate.filter { it.trusted }
         val boundaries = listOf(window.startAt) + trusted.map { it.at } + window.endAt
         val gapMs = boundaries.zipWithNext { a, b -> b.toEpochMilli() - a.toEpochMilli() }.maxOrNull() ?: 0L

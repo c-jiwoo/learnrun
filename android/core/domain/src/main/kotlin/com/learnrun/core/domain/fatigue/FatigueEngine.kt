@@ -108,6 +108,11 @@ class FatigueEngine(
     private val interval = context.runKind == RunKind.INTERVAL
     private val heartRateLane = Lane()
     private var lastHeartRateAt: Instant? = null
+    private var resetHeartRateAt: Instant? = null
+
+    // 신뢰 여부와 관계없이 마지막으로 심박을 받은 시각. 모든 입력이 끊기면 미신뢰 표본으로 연 안전 안내도 닫는다.
+    private var lastAnyHeartRateAt: Instant? = null
+    private var resetAnyHeartRateAt: Instant? = null
 
     // 인터벌 구간 시작. 시각 순서다.
     private val segments = mutableListOf<Pair<IntervalKind?, Instant>>()
@@ -133,8 +138,22 @@ class FatigueEngine(
     fun step(frame: LiveRunFrame): SignalUpdate {
         val opened = mutableListOf<FatigueSignal>()
         val ended = mutableListOf<FatigueSignal>()
-        frame.heartRate.lastOrNull()?.let { lastHeartRateAt = it.at }
-        if (lastHeartRateAt?.plusMillis(rules.hrGapMs)?.let { !frame.at.isBefore(it) } == true) {
+        frame.heartRate.filter { it.trusted }.maxOfOrNull { it.at }?.let {
+            lastHeartRateAt = maxOf(lastHeartRateAt ?: it, it)
+        }
+        frame.heartRate.maxOfOrNull { it.at }?.let { lastAnyHeartRateAt = maxOf(lastAnyHeartRateAt ?: it, it) }
+        val anyGap = lastAnyHeartRateAt?.plusMillis(rules.hrGapMs)?.let { !frame.at.isBefore(it) } == true
+        if (anyGap && resetAnyHeartRateAt != lastAnyHeartRateAt) {
+            resetAnyHeartRateAt = lastAnyHeartRateAt
+            heartRateLane.windows.clear()
+            detectors.forEachIndexed { index, detector ->
+                if (detector is OverloadDetector) resetHeartRateGate(GateKey(index, null), lastAnyHeartRateAt!!, ended)
+            }
+        }
+        val trustedGap = lastHeartRateAt?.plusMillis(rules.hrGapMs)?.let { !frame.at.isBefore(it) } == true
+        if (trustedGap && resetHeartRateAt != lastHeartRateAt) {
+            resetHeartRateAt = lastHeartRateAt
+            heartRateLane.windows.clear()
             detectors.forEachIndexed { index, detector ->
                 if (detector is OverloadDetector) resetHeartRateGate(GateKey(index, null), lastHeartRateAt!!, ended)
             }
@@ -148,7 +167,9 @@ class FatigueEngine(
                 }
                 heartRateLane.windows.clear()
             }
-            if (heartRateEligible) {
+            // 입력이 모두 끊겨 닫은 뒤에는 끊기기 전 시각의 창(페이스 필터로 늦게 도착)으로 다시 열지 않는다.
+            val beforeInputGap = resetAnyHeartRateAt?.let { !window.endedAt.isAfter(it) } == true
+            if (heartRateEligible && !beforeInputGap && (!trustedGap || window.heartRateIrregular)) {
                 heartRateLane.windows += window
                 trim(heartRateLane)
                 judge(null, heartRateLane, window, Baseline(null, 1.0, 0.0, false, 0), opened, ended, heartRateOnly = true)
