@@ -17,9 +17,9 @@ import androidx.health.services.client.resumeExercise
 import androidx.health.services.client.startExercise
 import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.wear.connection.WearMeasurement
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlin.math.roundToInt
 
 /** 워치가 잰 값 하나. 시각은 워치 부팅 기준 단조 시각(ns)이고 phone 보정 전 값이다. */
@@ -43,33 +43,34 @@ class WearExerciseSensor(
 ) : WearMeasurement {
     private val client = HealthServices.getClient(context.applicationContext).exerciseClient
 
-    /** 구독하는 동안만 운동 업데이트를 받는다. 세션 시작 전에 구독해야 첫 값을 놓치지 않는다. */
-    fun samples(): Flow<WearSensorSample> =
-        callbackFlow {
-            val callback =
-                object : ExerciseUpdateCallback {
-                    override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
-                        toSamples(update).forEach { trySend(it) }
-                    }
+    private val updates = MutableSharedFlow<WearSensorSample>(extraBufferCapacity = SAMPLE_BUFFER)
 
-                    override fun onLapSummaryReceived(lapSummary: ExerciseLapSummary) = Unit
+    private val callback =
+        object : ExerciseUpdateCallback {
+            override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
+                toSamples(update).forEach { updates.tryEmit(it) }
+            }
 
-                    override fun onRegistered() = Unit
+            override fun onLapSummaryReceived(lapSummary: ExerciseLapSummary) = Unit
 
-                    override fun onRegistrationFailed(throwable: Throwable) {
-                        close(throwable)
-                    }
+            override fun onRegistered() = Unit
 
-                    override fun onAvailabilityChanged(
-                        dataType: DataType<*, *>,
-                        availability: Availability,
-                    ) = Unit
-                }
-            client.setUpdateCallback(callback)
-            awaitClose { client.clearUpdateCallbackAsync(callback) }
+            override fun onRegistrationFailed(throwable: Throwable) = Unit
+
+            override fun onAvailabilityChanged(
+                dataType: DataType<*, *>,
+                availability: Availability,
+            ) = Unit
         }
 
+    /**
+     * 측정 중 샘플. 콜백은 [start]가 세션보다 먼저 등록하므로 첫 업데이트를 놓치지 않는다.
+     * 구독자가 잠깐 늦어도 [SAMPLE_BUFFER]개까지는 버퍼에 남는다. 구독은 [start]보다 먼저 해야 한다.
+     */
+    fun samples(): Flow<WearSensorSample> = updates.asSharedFlow()
+
     override suspend fun start() {
+        client.setUpdateCallback(callback)
         client.startExercise(CONFIG)
     }
 
@@ -82,10 +83,16 @@ class WearExerciseSensor(
     }
 
     override suspend fun end() {
-        client.endExercise()
+        try {
+            client.endExercise()
+        } finally {
+            client.clearUpdateCallbackAsync(callback)
+        }
     }
 
     private companion object {
+        const val SAMPLE_BUFFER = 256
+
         val CONFIG: ExerciseConfig =
             ExerciseConfig
                 .builder(ExerciseType.RUNNING)

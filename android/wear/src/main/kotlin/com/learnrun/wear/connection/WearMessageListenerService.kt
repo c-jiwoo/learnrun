@@ -4,7 +4,6 @@ import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import com.learnrun.core.data.watch.WatchDataLayerPaths
 import com.learnrun.core.data.watch.WatchMessageCodec
-import kotlinx.coroutines.launch
 
 /**
  * phone이 보낸 PHONE_WATCH 메시지를 받아 [WearMessageRouter]에 넘긴다(013 T017).
@@ -14,7 +13,7 @@ class WearMessageListenerService : WearableListenerService() {
     override fun onMessageReceived(event: MessageEvent) {
         if (event.path != WatchDataLayerPaths.MESSAGE_PATH) return
         val message = WatchMessageCodec.decode(event.data) ?: return
-        val runtime = WearWatchRuntime.get(this)
-        runtime.scope.launch { runtime.router.onMessage(message) }
+        // 도착 순서대로 처리하도록 큐에 넣기만 한다.
+        WearWatchRuntime.get(this).receive(message)
     }
 }

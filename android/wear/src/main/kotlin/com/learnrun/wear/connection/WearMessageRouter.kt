@@ -7,6 +7,8 @@ import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** 워치가 phone에 메시지를 보내는 통로. 실제 구현은 Data Layer 송신이다. */
 fun interface WearPhoneOutbox {
@@ -31,6 +33,7 @@ interface WearMeasurement {
  * - 처리 결과는 commandSeq별 ACK로 바로 답한다. 같은 명령이 다시 와도 같은 seq로 DUPLICATE를 답한다.
  * - 센서 시작이 실패하면 시작을 되돌리고 REJECTED로 답한다. phone은 확인을 못 받아 10초 뒤 PHONE으로 바꾼다.
  * - 시각 보정 요청에는 받은 시각을 남겨 바로 답한다.
+ * - 메시지는 한 번에 하나씩 처리한다. 앞 명령의 센서 조작이 끝난 뒤 다음 명령을 적용한다.
  */
 class WearMessageRouter(
     private val applier: WatchCommandApplier,
@@ -39,12 +42,17 @@ class WearMessageRouter(
     private val clockSync: WearClockSync,
     private val elapsedRealtimeNanos: () -> Long,
 ) {
+    // 시작이 끝나기 전에 일시정지가 오는 식으로 명령이 겹치지 않게 적용과 센서 조작을 한 번에 하나씩 한다.
+    private val mutex = Mutex()
+
     suspend fun onMessage(message: WatchMessage) {
         val receivedAt = elapsedRealtimeNanos()
-        when (message) {
-            is WatchRunCommand -> outbox.send(handle(message))
-            is WatchClockPing -> outbox.send(clockSync.respond(message, receivedAt))
-            else -> Unit
+        mutex.withLock {
+            when (message) {
+                is WatchRunCommand -> outbox.send(handle(message))
+                is WatchClockPing -> outbox.send(clockSync.respond(message, receivedAt))
+                else -> Unit
+            }
         }
     }
 
