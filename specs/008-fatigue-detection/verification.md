@@ -1,5 +1,49 @@
 # 008 검증 기록
 
+## fix: 고칠 점 시작 시각 전달·SC-004 누락 검출 (2026-10-23)
+
+- MR !166 리뷰 2건을 반영했다. `ImprovementHintProvider`와 고칠 점 매퍼에 시작 시각을 필수 인자로 추가하고, 009 판정 엔진이 받은 `startedAt`을 그대로 넘긴다. `RunRecord` 경로는 실제 `run.startedAt`을 쓰며 매퍼 안의 `endedAt - elapsedMs` 역산을 제거했다.
+- 일시정지 60초가 있는 표본에서 `elapsedMs`가 실제 경과 시간보다 60초 적거나 같은 경우·60초 많은 경우를 확인한다. 세 입력 모두 `RunRecord.validate()`를 통과하며 섹션과 고칠 점은 15분으로 일치한다. 009 실제 바인딩을 거친 `Report.improvement.numbers.startedMinute`도 15인지 검사한다.
+- 수정 전 새 회귀 테스트가 `expected: 15, actual: 14`로 실패했다. 수정 뒤 매퍼 17개·숫자 2개·009 바인딩 2개, 총 21개가 통과했다.
+- SC-004 표본별 기대 원인을 고정했다. 케이던스 하락 표본은 두 케이던스 키 존재와 비어 있지 않은 비교 표본을 먼저 검사한다. 케이던스 없는 페이스 저하 표본은 두 키가 없는지 검사하고 페이스를 비교한다. 키가 없다고 비교를 건너뛰지 않는다.
+- 누락 주입 검사: SC-004 검사 복사본에서 `baselineCadenceSpm`·`laterCadenceSpm`을 각각 제거하자 두 검사가 각각 해당 키의 `누락` assertion으로 예상대로 실패했다. 임시 검사는 삭제했고 원본 21개를 다시 실행해 `BUILD SUCCESSFUL`(12초)을 확인했다.
+
+```powershell
+.\gradlew.bat :core:domain:ktlintFormat :feature:report:ktlintFormat :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :feature:report:testDebugUnitTest :core:domain:ktlintCheck :feature:report:ktlintCheck :core:domain:lint :feature:report:lintDebug :app:assembleFakeDebug --continue --console=plain --max-workers=2
+```
+
+- domain 1,389개·fixtures 334개·fatigue 44개 통과. report 177개 중 175개 통과·기존 카드 이미지 2개 실패. 합계 1,944개 중 1,942개 통과·2개 실패, 오류·건너뜀 0개다.
+- domain·report lint·ktlint와 FakeDebug APK 빌드는 통과했다. 전체 명령은 기존 FileProvider root 탐색·사진 decoder null 실패 때문에 `BUILD FAILED`(4분 28초)다. 실패 2건을 통과로 처리하지 않는다.
+- 최종 확인: `:core:domain:test --tests '*FatigueSection*Test' :feature:report:testDebugUnitTest --tests '*FatigueSectionBindingTest' --console=plain --max-workers=2`.
+- 로그: `%TEMP%\learnrun-us4-review-clock-red.log`, `%TEMP%\learnrun-us4-review-fix-validation.log`, `%TEMP%\learnrun-us4-review-missing-keys.log`, `%TEMP%\learnrun-us4-review-fix-green.log`. 전체 검사 XML과 누락 주입 검사는 `%TEMP%\learnrun-us4-review-fix-results`에 보관했다.
+
+## test: US4 결과 섹션·고칠 점 구현 검증 (2026-10-23)
+
+- Phase 6, S008-U4, Jira `S15P31E104-196`, T055~T059를 구현했다. 기반 브랜치는 US3가 merge된 `dev` `3c6cf2d9`다.
+- 008 결과 모델을 원본으로 만들고 009 임시 모델은 typealias로 연결했다. 매퍼는 저장된 신호·판정·제외 구간만 읽는다. 첫 FATIGUE, 없으면 첫 OVERLOAD를 고르고 문구와 고칠 점 숫자는 같은 evidence를 쓴다. 숫자는 원래 정밀도를 유지하며 표시만 반올림한다.
+- 미판정·대기는 신호와 고칠 점을 숨긴다. 심박 시계열이 없으면 심박 항목을 만들지 않으며, 비교 불가 심박을 안정적이었다고 표시하지 않는다. 009 결과 섹션 바인딩과 판정 엔진의 고칠 점 입력을 실제 매퍼로 연결했다. 화면 배치는 변경하지 않았다.
+- 추가 테스트 20개가 통과했다: 섹션 매퍼 16개, SC-004 시계열 재계산·표시 반올림 2개, SCREEN 수치 괄호 문구 검사 1개, 009 섹션·고칠 점 바인딩 1개. 원시 표본을 지워도 저장된 근거 표시가 바뀌지 않는지, 겹친 일시정지·멈춤을 한 번만 빼는지도 확인했다.
+- GAP 없는 3분 저하 표본은 기존 4분 지속 기준상 신호가 없는 것이 정상이다. 숫자 재계산 검증에는 신호가 발생하는 5분 저하 표본을 사용했다.
+
+```powershell
+.\gradlew.bat :core:domain:ktlintFormat :feature:report:ktlintFormat :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :feature:report:testDebugUnitTest :core:domain:checkCoachPhrases :core:domain:ktlintCheck :feature:report:ktlintCheck :core:domain:lint :feature:report:lintDebug :app:assembleFakeDebug --continue --console=plain --max-workers=2
+```
+
+| 검사 | 결과 |
+| --- | --- |
+| core:domain | 1,381개 통과 |
+| core:fixtures | 334개 통과 |
+| feature:fatigue | 44개 통과 |
+| feature:report | 176개 중 174개 통과·기존 2개 실패 |
+| 합계 | 1,935개 중 1,933개 통과·2개 실패, 오류·건너뜀 0개 |
+| 코치 문구 | 전체 70개, 위반 0건, 기존 VOICE 길이 경고 2건(`assessment.start`, `split.km`) |
+| domain·report ktlint / lint | 통과 |
+| 휴대폰 FakeDebug APK | 빌드 통과 |
+
+- 명령 전체는 기존 `CardImageTest` 2건 때문에 `BUILD FAILED`(4분 57초)다. FileProvider가 Windows 임시 파일을 포함하는 root를 찾지 못한 오류와 사진 decoder의 null 반환 오류이며 US3 검증 기록과 같다. 해당 구현·테스트는 이번 US4에서 변경하지 않았다. 원인이 Windows에만 있는지는 확정하지 않았으며 통과로 처리하지 않는다.
+- 로그: `%TEMP%\learnrun-us4-validation.log`. 테스트 XML은 각 모듈의 `build/test-results/`에 있다. APK: `android/app/build/outputs/apk/fake/debug/app-fake-debug.apk`.
+- 009 연결은 바인딩 테스트와 앱 Hilt 빌드로 확인했다. 실기기 결과 화면 조작·실제 워치 입력·TTS 실측·원격 CI는 이 검증에 포함하지 않았다. Phase 7의 별도 연동·성능·라벨 평가는 완료로 표시하지 않는다.
+
 ## fix: 시작 확인이 페이지 읽기 실패로 끊기면 커서부터 이어 확인 (2026-10-23)
 
 - 리뷰: 시작 확인이 페이지를 읽다 예외가 나면 확인 전체가 멈추고, 읽지 못한 페이지의 기록은 다음 실행까지 복구되지 않았다. 알림을 놓친 기록에게는 시작 확인이 유일한 복구 경로라 수정했다.
