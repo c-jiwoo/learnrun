@@ -11,10 +11,13 @@ import com.learnrun.core.data.watch.GmsWatchMessageChannel
 import com.learnrun.core.data.watch.PhoneWatchConnection
 import com.learnrun.core.data.watch.PhoneWatchSessionBridge
 import com.learnrun.core.data.watch.WatchBackfillCoordinator
+import com.learnrun.core.data.watch.WatchClockAnchor
+import com.learnrun.core.data.watch.WatchClockStore
 import com.learnrun.core.data.watch.WatchLinkStore
 import com.learnrun.core.data.watch.WatchLiveDataSource
 import com.learnrun.core.data.watch.WatchPermissionCoordinator
 import com.learnrun.core.data.watch.WatchRemoteLauncher
+import com.learnrun.core.data.watch.WatchRetryCollector
 import com.learnrun.core.data.watch.WatchSetup
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
@@ -123,6 +126,12 @@ abstract class WatchModule {
         @Singleton
         fun watchLiveDataSource(channel: GmsWatchMessageChannel): WatchLiveDataSource = WatchLiveDataSource(channel)
 
+        @Provides
+        @Singleton
+        fun watchClockStore(
+            @ApplicationContext context: Context,
+        ): WatchClockStore = WatchClockStore(context.getSharedPreferences(WatchClockStore.PREFS_NAME, Context.MODE_PRIVATE))
+
         // 만들 때 006 이벤트 구독을 시작해 일시정지·재개·종료를 워치에 보낸다.
         @Provides
         @Singleton
@@ -133,9 +142,20 @@ abstract class WatchModule {
             ids: IdGenerator,
             monotonic: MonotonicClock,
             reader: RunSessionReader,
+            clocks: WatchClockStore,
+            clock: Clock,
         ): PhoneWatchSessionBridge =
-            PhoneWatchSessionBridge(channel, channel, live, profiles, ids, monotonic::elapsedRealtimeNanos)
-                .also { it.start(reader, CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+            PhoneWatchSessionBridge(
+                outbox = channel,
+                inbox = channel,
+                live = live,
+                profiles = profiles,
+                ids = ids,
+                elapsedRealtimeNanos = monotonic::elapsedRealtimeNanos,
+                onClockSynced = { runId, sync ->
+                    clocks.saveClock(runId, WatchClockAnchor(sync.offsetNanos, monotonic.elapsedRealtimeNanos(), clock.now()))
+                },
+            ).also { it.start(reader, CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
 
         @Provides
         @Singleton
@@ -163,6 +183,25 @@ abstract class WatchModule {
                 backfill = { coordinator.backfill(it) },
                 backfillRecent = { coordinator.backfillRecent() },
                 scheduleRetry = { WatchSyncWorker.enqueue(context, it) },
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
+
+        // 워치 packet에 누적 ACK를 보내고 재전송 심박을 종료 기록에 넣는다(T051). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchRetryCollector(
+            channel: GmsWatchMessageChannel,
+            runs: RunRepository,
+            clocks: WatchClockStore,
+            notifications: HeartRateBackfillNotifications,
+        ): WatchRetryCollector =
+            WatchRetryCollector(
+                inbox = channel,
+                outbox = channel,
+                runs = runs,
+                completions = runs.completedEvents,
+                clocks = clocks,
+                notifications = notifications,
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             )
 

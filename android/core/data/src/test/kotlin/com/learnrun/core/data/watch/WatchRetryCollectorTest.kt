@@ -1,0 +1,259 @@
+package com.learnrun.core.data.watch
+
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunCalendar
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.HeartRateSample
+import com.learnrun.core.domain.model.run.HeartRateSource
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.port.CompletionOrigin
+import com.learnrun.core.domain.port.RunCompleted
+import com.learnrun.core.domain.watch.WatchLivePacket
+import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchPacketAck
+import com.learnrun.core.fixtures.SampleRunGenerator
+import com.learnrun.core.fixtures.SampleScenario
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.InMemoryRunRepository
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.time.ZoneId
+import java.util.UUID
+
+class WatchRetryCollectorTest {
+    private val owner = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000351"))
+    private val runId = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000451"))
+    private val second = 1_000_000_000L
+    private val clock = FixedClock(Instant.parse("2026-10-23T06:00:00Z"), ZoneId.of("Asia/Seoul"))
+    private val runs = InMemoryRunRepository(owner, clock, SeededIdGenerator(351))
+    private val inbox = MutableSharedFlow<WatchMessage>(extraBufferCapacity = 64)
+    private val completions = MutableSharedFlow<RunCompleted>(extraBufferCapacity = 8)
+    private val outbox = RecordingOutbox()
+    private val clocks = WatchClockStore()
+    private val notifications = RecordingNotifications()
+    private val startedAt = clock.now().minusSeconds(660)
+
+    private val template: RunRecord =
+        SampleRunGenerator
+            .generate(SampleScenario.MAINTENANCE, 351, clock, owner)
+            .runs
+            .first { !it.inProgress }
+
+    // 워치 시각 (103 + s)초가 기록 시작 s초 뒤다.
+    private val anchor = WatchClockAnchor(offsetNanos = 3 * second, phoneElapsedNanos = 100 * second, phoneAt = startedAt)
+
+    private fun TestScope.collector() =
+        WatchRetryCollector(
+            inbox =
+                object : WatchMessageInbox {
+                    override fun messages(): Flow<WatchMessage> = inbox
+                },
+            outbox = outbox,
+            runs = runs,
+            completions = completions,
+            clocks = clocks,
+            notifications = notifications,
+            scope = backgroundScope,
+        ).also { it.install() }
+
+    private fun packet(
+        seq: Long,
+        atSecond: Long = seq,
+        bpm: Int? = 150,
+    ) = WatchLivePacket(runId, seq, (103 + atSecond) * second, 170.0, bpm, trusted = true)
+
+    /** 처음 1분과 마지막 1분에만 실시간 심박이 있는 종료 기록. */
+    private suspend fun finishedRun(mode: RunMode = RunMode.PHONE_WATCH): RunRecord {
+        val live =
+            ((0L..60L step 5) + (540L..600L step 5)).mapIndexed { index, s ->
+                HeartRateSample(index, startedAt.plusSeconds(s), 140, trusted = true, HeartRateSource.WATCH_LIVE)
+            }
+        val date = RunCalendar.localDateOf(startedAt, template.start.zoneId)
+        val run =
+            template.copy(
+                id = runId,
+                start = template.start.copy(runId = runId, localDate = date, belongingWeek = RunCalendar.belongingWeekOf(date)),
+                mode = mode,
+                startedAt = startedAt,
+                report = null,
+                tracking = template.tracking.copy(endedAt = startedAt.plusSeconds(600), heartRateSamples = live),
+            )
+        check(runs.restore(run) is DomainResult.Success)
+        return run
+    }
+
+    private suspend fun samples(): List<HeartRateSample> =
+        runs
+            .observe(runId)
+            .first()!!
+            .tracking.heartRateSamples
+            .orEmpty()
+
+    private fun TestScope.send(vararg packets: WatchLivePacket) {
+        packets.forEach { inbox.tryEmit(it) }
+        runCurrent()
+    }
+
+    private fun TestScope.waitAck() {
+        advanceTimeBy(WatchRetryCollector.ACK_DELAY.toMillis() + 1)
+        runCurrent()
+    }
+
+    private fun TestScope.waitSettle() {
+        advanceTimeBy(WatchRetryCollector.SETTLE_DELAY.toMillis() + 1)
+        runCurrent()
+    }
+
+    @Test
+    fun `빠짐없이 받은 seq를 10개마다 누적 ACK하고 남은 것은 잠시 뒤 보낸다`() =
+        runTest {
+            collector()
+            runCurrent()
+
+            send(*(0L..9L).map { packet(it) }.toTypedArray())
+            assertEquals(listOf(9L), outbox.acks())
+
+            send(packet(10), packet(11))
+            assertEquals(listOf(9L), outbox.acks())
+            waitAck()
+
+            assertEquals(listOf(9L, 11L), outbox.acks())
+            assertEquals(11L, clocks.ackedThrough(runId))
+        }
+
+    @Test
+    fun `빠진 seq가 있으면 그 앞까지만 ACK하고 다시 오면 이어서 ACK한다`() =
+        runTest {
+            collector()
+            runCurrent()
+
+            send(packet(0), packet(2))
+            waitAck()
+            send(packet(1))
+            waitAck()
+
+            assertEquals(listOf(0L, 2L), outbox.acks())
+        }
+
+    @Test
+    fun `이미 ACK한 packet이 다시 오면 워치가 ACK를 놓친 것으로 보고 다시 보낸다`() =
+        runTest {
+            collector()
+            runCurrent()
+
+            send(packet(0))
+            waitAck()
+            send(packet(0))
+            waitAck()
+
+            assertEquals(listOf(0L, 0L), outbox.acks())
+        }
+
+    @Test
+    fun `앱을 다시 띄워도 전에 보낸 ACK 다음 seq부터 이어 센다`() =
+        runTest {
+            clocks.saveAck(runId, 49)
+            collector()
+            runCurrent()
+
+            send(packet(50))
+            waitAck()
+
+            assertEquals(listOf(50L), outbox.acks())
+        }
+
+    @Test
+    fun `이미 끝난 기록에 늦게 온 심박은 실시간 값과 겹치지 않는 것만 워치 재전송으로 넣고 008에 알린다`() =
+        runTest {
+            finishedRun()
+            clocks.saveClock(runId, anchor)
+            collector()
+            runCurrent()
+
+            send(packet(0, atSecond = 300), packet(1, atSecond = 305), packet(2, atSecond = 30))
+            waitSettle()
+
+            val retried = samples().filter { it.source == HeartRateSource.WATCH_RETRY }
+            assertEquals(listOf(startedAt.plusSeconds(300), startedAt.plusSeconds(305)), retried.map { it.at })
+            assertEquals(listOf(runId), notifications.stored)
+        }
+
+    @Test
+    fun `기록이 끝나기 전에 받은 심박은 모았다가 이 기기에서 끝나면 넣는다`() =
+        runTest {
+            clocks.saveClock(runId, anchor)
+            collector()
+            runCurrent()
+
+            send(packet(0, atSecond = 300))
+            waitSettle()
+            finishedRun()
+            completions.emit(RunCompleted(runId, CompletionOrigin.LOCAL_FINISH))
+            runCurrent()
+
+            assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
+        }
+
+    @Test
+    fun `시각 변환값이 없거나 워치 기록이 아니거나 심박이 없으면 ACK만 하고 넣지 않는다`() =
+        runTest {
+            finishedRun(mode = RunMode.PHONE)
+            clocks.saveClock(runId, anchor)
+            collector()
+            runCurrent()
+
+            send(packet(0, atSecond = 300), packet(1, atSecond = 310, bpm = 0), packet(2, atSecond = 320, bpm = null))
+            waitSettle()
+
+            assertTrue(samples().none { it.source == HeartRateSource.WATCH_RETRY })
+            assertTrue(notifications.stored.isEmpty())
+            assertEquals(listOf(2L), outbox.acks())
+        }
+
+    @Test
+    fun `시각 변환값이 없으면 넣지 않는다`() =
+        runTest {
+            finishedRun()
+            collector()
+            runCurrent()
+
+            send(packet(0, atSecond = 300))
+            waitSettle()
+
+            assertTrue(samples().none { it.source == HeartRateSource.WATCH_RETRY })
+        }
+
+    private class RecordingOutbox : WatchMessageOutbox {
+        val sent = mutableListOf<WatchMessage>()
+
+        fun acks() = sent.filterIsInstance<WatchPacketAck>().map { it.throughSeq }
+
+        override suspend fun send(message: WatchMessage): DomainResult<Unit> {
+            sent += message
+            return DomainResult.Success(Unit)
+        }
+    }
+
+    private class RecordingNotifications : HeartRateBackfillNotifications {
+        val stored = mutableListOf<RunId>()
+        override val events: Flow<RunId> = emptyFlow()
+
+        override suspend fun notifyStored(runId: RunId) {
+            stored += runId
+        }
+    }
+}

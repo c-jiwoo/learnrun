@@ -150,6 +150,14 @@ class WatchLiveProtocolTest {
         }
 
         @Test
+        fun `앱을 다시 띄우면 전에 보낸 ACK 다음 seq부터 이어 센다`() {
+            tracker.restore(runId, 49)
+
+            assertNull(tracker.record(runId, 3))
+            assertEquals(50L, tracker.record(runId, 50))
+        }
+
+        @Test
         fun `run마다 따로 센다`() {
             tracker.record(runId, 0)
 

@@ -160,6 +160,17 @@ class WatchAckTracker {
 
     @Synchronized
     fun throughSeq(runId: RunId): Long? = through[runId]
+
+    /** 앱을 다시 띄웠을 때 전에 보낸 ACK 값부터 이어 센다. 이미 더 큰 값이 있으면 그대로 둔다. */
+    @Synchronized
+    fun restore(
+        runId: RunId,
+        throughSeq: Long,
+    ) {
+        if ((through[runId] ?: -1L) >= throughSeq) return
+        through[runId] = throughSeq
+        received[runId]?.removeAll { it <= throughSeq }
+    }
 }
 
 /** phone이 시각 보정을 위해 보내는 요청. [phoneSentNanos]는 phone 단조 시각이다. */
