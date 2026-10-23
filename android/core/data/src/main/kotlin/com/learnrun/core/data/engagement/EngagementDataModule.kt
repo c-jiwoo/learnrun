@@ -1,5 +1,6 @@
 package com.learnrun.core.data.engagement
 
+import com.learnrun.core.data.stage.RunFinalizedHook
 import com.learnrun.core.data.sync.SyncStep
 import dagger.Binds
 import dagger.Module
@@ -18,4 +19,9 @@ abstract class EngagementDataModule {
 
     @Multibinds
     abstract fun engagementSyncParts(): Set<EngagementSyncPart>
+
+    // 판정 확정 직후 XP 임시 행(T021).
+    @Binds
+    @IntoSet
+    abstract fun xpAwardWriter(writer: XpAwardWriter): RunFinalizedHook
 }

@@ -15,6 +15,7 @@ import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.stage.JudgementApplier
+import com.learnrun.core.data.stage.RunFinalizedHook
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.InitialRestore
@@ -103,7 +104,8 @@ object DataModule {
         ruleEngine: Optional<StageRuleEngine>,
         idGenerator: IdGenerator,
         consents: ConsentRepository,
-    ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents)
+        finalizedHooks: Set<@JvmSuppressWildcards RunFinalizedHook>,
+    ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents, finalizedHooks)
 
     @Provides
     @Singleton
@@ -201,6 +203,10 @@ abstract class DataBindings {
     // 기능별 전송 뒤 단계(012 등). 넣는 기능이 없어도 빈 목록으로 주입된다.
     @Multibinds
     abstract fun syncSteps(): Set<SyncStep>
+
+    // 판정 확정·측정 저장 트랜잭션에서 이어 쓰는 단계(012 등).
+    @Multibinds
+    abstract fun runFinalizedHooks(): Set<RunFinalizedHook>
 
     @Binds
     @Singleton
