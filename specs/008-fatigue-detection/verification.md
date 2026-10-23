@@ -1,5 +1,28 @@
 # 008 검증 기록
 
+## chore: Phase 7 MR 준비 — 최신 dev 병합 후 재검증 (2026-10-23)
+
+- `origin/dev`가 `29bfc2fd`(013 워치 실시간 연동)로 바뀌어 Bug·Phase 7 두 브랜치에 각각 merge했다. 충돌은 없었다.
+- 2026-10-23 17:13~17:17 KST, JDK 21.0.11. 아래 명령 `BUILD SUCCESSFUL`(3분 55초).
+- 실제 피로 연동 5개·워치 관련 7개·Room 종료 저장 12개가 모두 통과했다. domain·app ktlint, fatigue lint, FakeDebug APK 빌드도 통과했다.
+
+```powershell
+.\gradlew.bat :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :app:testFakeDebugUnitTest --tests '*com.learnrun.app.fatigue.*' --tests '*com.learnrun.app.watch.*' :core:data:testFakeDebugUnitTest --tests '*RunRepositoryImplTest' :core:domain:checkCoachPhrases :core:domain:ktlintCheck :app:ktlintCheck :feature:fatigue:lintDebug :app:assembleFakeDebug --continue --console=plain --max-workers=2
+```
+
+| 검사 | 전체 | 통과 | 실패 | 건너뜀 |
+| --- | ---: | ---: | ---: | ---: |
+| domain | 1423 | 1422 | 0 | 1 |
+| fixtures | 335 | 335 | 0 | 0 |
+| fatigue | 44 | 44 | 0 | 0 |
+| app | 12 | 12 | 0 | 0 |
+| room | 12 | 12 | 0 | 0 |
+| 합계 | 1826 | 1825 | 0 | 1 |
+
+- 건너뜀은 자료 없는 T061 정확도 평가 1개다. Phase 7 MR은 Draft로 유지하고 Bug MR은 Ready로 올린다. Jenkins 결과는 MR 생성 뒤 별도로 확인한다.
+- 이전 검증 기록과 같은 범위 제한을 적용한다. 팀 라벨 정확도, 기존 report 카드 이미지 실패 2건 해결, 실제 기기 TTS·워치·배터리 실측을 통과했다고 처리하지 않는다.
+- 로그 `%TEMP%\learnrun-p7-pre-mr.log`, 전체 XML·집계·성능 CSV `%TEMP%\learnrun-p7-pre-mr-results`.
+
 ## test: Phase 7 마무리 검증 — S15P31E104-197 (2026-10-23)
 
 **상태: T060·T062·T063·T064·T065 완료, T061 정확도 평가는 자료 미확보로 미완료. Phase 7 전체 완료를 뜻하지 않는다.**
