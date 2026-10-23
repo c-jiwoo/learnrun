@@ -111,7 +111,7 @@ Epic: S15P31E104-241
 - [x] T042 [US2] `EngagementSummaryHeader`에 "이번 주 {완료}/{빈도}, 연속 {N}주"와 최고 연속 기록 추가. 숫자는 004 값을 그대로 쓴다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/EngagementSummaryHeader.kt)
 - [x] T043 [P] [US2] `HomeEngagementBar`에 "{N}주 연속" 추가(시안 190:2 상단 오른쪽) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/HomeEngagementBar.kt)
 - [x] T044 [P] [US2] `WeeklyGoalCard(onDismiss)` 구현: 시안 194:2, research R17 문구, 알림 켜짐 여부는 `NotificationSettingsRepository.observe()`, 처음 그릴 때 `markGoalCardShown`, `LearnRunTheme` 토큰만 사용. 공용으로 쓸 카드·칩이 `core/designsystem`에 없으면 먼저 추가하고 그 컴포넌트에 상태별 `@Preview`를 붙인다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/WeeklyGoalCard.kt)
-- [ ] T045 [US2] 004 `StageHomeScreen`에 `bottomCardContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절)와 `LearnRunNavHost`에서 `WeeklyGoalCard`를 넘기는 연결 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
+- [x] T045 [US2] 004 `StageHomeScreen`에 `bottomCardContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절)와 `LearnRunNavHost`에서 `WeeklyGoalCard`를 넘기는 연결. 알림 켜짐 여부는 US4 전까지 false로 넘기고 T070에서 알림 설정 값으로 바꾼다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
 
 **Checkpoint**: 연속 기록 즉시 증가·주 마감 초기화·복구·기기 간 병합과 홈 표시·목표 달성 카드가 동작한다
 
@@ -168,7 +168,7 @@ Epic: S15P31E104-241
 - [ ] T067 [US4] `NotificationSettingsRepository` 구현: `observe`(다음 예정·차단 사유·정확한 알람 허용 여부·이 기기가 알림 기기인지·미리보기), `save(enabled, time, days)`(이 기기를 알림 기기로 저장), `refreshFromServer()`를 앱 시작·foreground 복귀·`EngagementSyncStep`에서 호출. 001 `ProfileRepository.patch`로 알림 필드를 바꾸지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultNotificationSettingsRepository.kt)
 - [ ] T068 [US4] `NotificationSettingsScreen`과 ViewModel 구현: 시안 182~185:2, 켜짐·시간(초깃값 07:00, 저장 전 profile에 쓰지 않음)·요일·"매일" 칩, 다음 알림 또는 차단 사유 안내, 켜짐일 때 "이렇게 와요" 미리보기(시안 183:2), "정시에 받기" 링크(`ACTION_REQUEST_SCHEDULE_EXACT_ALARM`), 켤 때 API 33+면 `POST_NOTIFICATIONS` 요청. 기기 선택 UI는 두지 않는다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/settings/NotificationSettingsScreen.kt)
 - [ ] T069 [US4] 002가 온보딩 마지막 단계에 넣는 단독 composable `RunReminderPrompt(onDone, onSkip)`와 ViewModel 구현: 시안 210:2 배치, 제목은 spec 문구 "달리기 알림을 받을까요?", contracts/android-interfaces.md "002 연결 계약"대로 "켜기"에서 `POST_NOTIFICATIONS` 요청 후 `save(true, time, days)`와 `onDone`, 건너뛰기는 저장 없이 `onSkip`. 002 화면 파일은 건드리지 않는다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/onboarding/RunReminderPrompt.kt)
-- [ ] T070 [US4] app 모듈 route 연결: 001 설정 화면의 알림 항목에서 `NotificationSettingsScreen`으로 가는 route를 `LearnRunNavHost`에 추가한다. 온보딩 graph의 알림 slot에 `RunReminderPrompt`를 넘기는 일은 002가 같은 파일에서 한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [ ] T070 [US4] app 모듈 route 연결: 001 설정 화면의 알림 항목에서 `NotificationSettingsScreen`으로 가는 route를 `LearnRunNavHost`에 추가한다. 온보딩 graph의 알림 slot에 `RunReminderPrompt`를 넘기는 일은 002가 같은 파일에서 한다. 홈 목표 달성 카드(T045)의 알림 켜짐 여부를 `NotificationSettingsRepository.observe()` 값으로 넘긴다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 
 **Checkpoint**: 알림 설정·미리보기·온보딩 알림 단계·재예약·알림 기기 전환이 동작한다
 
