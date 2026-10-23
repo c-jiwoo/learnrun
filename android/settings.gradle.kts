@@ -38,5 +38,6 @@ include(
     ":feature:report",
     ":feature:feedback",
     ":feature:engagement",
+    ":feature:records",
     ":benchmark",
 )
