@@ -49,7 +49,12 @@ class ReminderPreviewBuilderTest {
     fun `이번 주 목표를 채웠으면 다음 주 예정일로 보인다`() {
         val nextWeek = fireAt.plusWeeks(1)
 
-        val preview = ReminderPreviewBuilder.build(ReminderPlan(nextWeek, ReminderBlockedReason.WEEK_DONE), { RunKindOfDay.INTERVAL }, { null })!!
+        val preview =
+            ReminderPreviewBuilder.build(
+                ReminderPlan(nextWeek, ReminderBlockedReason.WEEK_DONE),
+                { RunKindOfDay.INTERVAL },
+                { null },
+            )!!
 
         assertEquals(nextWeek.toLocalDate(), preview.fireDate)
     }
@@ -61,6 +66,8 @@ class ReminderPreviewBuilderTest {
             ReminderPlan(null, ReminderBlockedReason.NO_PERMISSION),
             ReminderPlan(null, ReminderBlockedReason.NO_DAYS),
             ReminderPlan(null, null),
-        ).forEach { plan -> assertNull(ReminderPreviewBuilder.build(plan, { RunKindOfDay.MAINTENANCE }, { null }), plan.toString()) }
+        ).forEach { plan ->
+            assertNull(ReminderPreviewBuilder.build(plan, { RunKindOfDay.MAINTENANCE }, { null }), plan.toString())
+        }
     }
 }
