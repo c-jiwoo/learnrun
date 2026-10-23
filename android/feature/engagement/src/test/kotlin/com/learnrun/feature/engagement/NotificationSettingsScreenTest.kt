@@ -25,7 +25,8 @@ import java.time.ZonedDateTime
 
 // T063: 알림 설정 화면(시안 182~185:2). 첫 진입 꺼짐·요일 미선택·07:00, "매일", 다음 알림, 미리보기, 권한·목표 달성 안내, 기기 선택 UI 없음(FR-020·FR-021·FR-026).
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = android.app.Application::class)
+// 시안(390x844)처럼 세로가 긴 화면에서 본다. 기본 크기는 아래 카드가 스크롤 밖으로 밀린다.
+@Config(sdk = [36], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
 class NotificationSettingsScreenTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
@@ -76,7 +77,13 @@ class NotificationSettingsScreenTest {
 
     @Test
     fun `권한이 없으면 안내와 허용 버튼을 보이고 누르면 OS 설정을 연다`() {
-        show(NotificationSettingsUiState.initial().copy(enabled = true, days = setOf(2), blockedReason = ReminderBlockedReason.NO_PERMISSION))
+        show(
+            NotificationSettingsUiState.initial().copy(
+                enabled = true,
+                days = setOf(2),
+                blockedReason = ReminderBlockedReason.NO_PERMISSION,
+            ),
+        )
 
         composeRule.onNodeWithTag(NotificationSettingsTestTags.PERMISSION_BANNER).assertIsDisplayed()
         composeRule.onNodeWithText("알림 권한이 없어 지금은 보내지 못해요").assertIsDisplayed()
@@ -111,7 +118,13 @@ class NotificationSettingsScreenTest {
 
     @Test
     fun `다른 기기에서 받는 중이어도 기기 선택 UI는 없다`() {
-        show(NotificationSettingsUiState.initial().copy(enabled = true, days = setOf(2), blockedReason = ReminderBlockedReason.NOT_NOTIFICATION_DEVICE))
+        show(
+            NotificationSettingsUiState.initial().copy(
+                enabled = true,
+                days = setOf(2),
+                blockedReason = ReminderBlockedReason.NOT_NOTIFICATION_DEVICE,
+            ),
+        )
 
         composeRule.onNodeWithText("이 기기로 받기").assertDoesNotExist()
     }
