@@ -19,7 +19,8 @@ java {
 dependencies {
     api(project(":core:domain"))
     implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.kotlinx.serialization.json)
+    // Scenario·InputGenerator 공개 타입이 JsonObject·JsonElement를 쓴다.
+    api(libs.kotlinx.serialization.json)
 
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)

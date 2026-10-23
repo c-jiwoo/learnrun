@@ -19,7 +19,6 @@ Epic: S15P31E104-234
   - sim test: `android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/`
   - sim res: `android/core/simulator/src/main/resources/`
   - tracking: `android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/`
-  - tracking test: `android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/simulator/`
   - app sim: `android/app/src/debug/kotlin/com/learnrun/app/simulator/`
   - app sim test: `android/app/src/testDebug/kotlin/com/learnrun/app/simulator/`
   - web: `android/app/src/debug/assets/simulator/`
@@ -88,13 +87,13 @@ Epic: S15P31E104-234
 
 ### Tests for User Story 1
 
-- [ ] T032 [US1] 엔진 결합 JVM harness: 한 `TestCoroutineScheduler`에 `VirtualTimeline`·`InputGenerator`·실제 `RunEngine`·`VoiceGuidanceQueue`(고정 완료 지연 가짜 출력)를 붙이고 같은 시각 처리 순서대로 drain한다 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/simulator/SimulationHarness.kt)
+- [x] T032 [US1] 엔진 결합 JVM harness: 한 `TestCoroutineScheduler`에 `VirtualTimeline`·`InputGenerator`·실제 `RunEngine`·`VoiceGuidanceQueue`(고정 완료 지연 가짜 출력)를 붙이고 같은 시각 처리 순서대로 drain한다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/SimulationHarness.kt)
 - [ ] T033 [P] [US1] 기본 시나리오 `normal-run.json`과 기대 결과 작성. 기대값은 006 규칙과 기존 fixture를 근거로 리뷰해 정한다 (android/core/simulator/src/main/resources/scenarios/normal-run.json)
 - [ ] T034 [P] [US1] 기본 시나리오 `pace-excursion.json`(빠름 확정·범위 복귀 코칭)과 기대 결과 (android/core/simulator/src/main/resources/scenarios/pace-excursion.json)
 - [ ] T035 [P] [US1] 기본 시나리오 `interval-run.json`(007 구간 전환)과 기대 결과. 007이 없으면 capabilities를 SAMPLE로 둔다 (android/core/simulator/src/main/resources/scenarios/interval-run.json)
 - [ ] T036 [P] [US1] 기본 시나리오 `late-fatigue.json`(후반 페이스 저하·심박 상승, 008 피로 결과)과 기대 결과. 008이 없으면 SAMPLE (android/core/simulator/src/main/resources/scenarios/late-fatigue.json)
-- [ ] T037 [US1] 재현성 테스트: T033~T036 시나리오를 각각 10회 실행해 공급 입력·기록·구간 전환·판정·코칭 결정 정규화 결과 100% 일치, 일부러 바꾼 fixture에서 첫 불일치 보고 확인 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/simulator/ScenarioDeterminismTest.kt)
-- [ ] T038 [US1] 일시정지 테스트: 가상 10분에서 진행기를 멈췄다 재개해도 입력·예약·판정 대기 잔량이 그대로이고 결과가 멈추지 않은 실행과 같으며 Pause(MANUAL)가 생기지 않는다 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/simulator/SimulatorPauseTest.kt)
+- [ ] T037 [US1] 재현성 테스트: T033~T036 시나리오를 각각 10회 실행해 공급 입력·기록·구간 전환·판정·코칭 결정 정규화 결과 100% 일치, 일부러 바꾼 fixture에서 첫 불일치 보고 확인 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ScenarioDeterminismTest.kt)
+- [ ] T038 [US1] 일시정지 테스트: 가상 10분에서 진행기를 멈췄다 재개해도 입력·예약·판정 대기 잔량이 그대로이고 결과가 멈추지 않은 실행과 같으며 Pause(MANUAL)가 생기지 않는다 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/SimulatorPauseTest.kt)
 - [ ] T039 [P] [US1] 로컬 서버 접근 테스트: loopback 바인딩, 토큰 없는 조회·조작 거절, Host·Origin 검사, 새 세션이 이전 세션을 닫음, 끄면 토큰·소켓 폐기 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/SimulatorServerAuthTest.kt)
 - [ ] T040 [P] [US1] 관찰 스트림 테스트: snapshot 경계 S 이후 증분만 보내고, 재접속하면 1..S 누적 로그를 페이지로 재전송한 뒤 replay.complete, sequence 중복 제거 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/ObservationStreamTest.kt)
 
@@ -127,7 +126,7 @@ Epic: S15P31E104-234
 
 - [ ] T053 [P] [US2] 기본 시나리오 `gps-outage.json`(fix 누락 중 실제 코스 이동 지속, 006 공백·복구)과 기대 결과 (android/core/simulator/src/main/resources/scenarios/gps-outage.json)
 - [ ] T054 [P] [US2] 기본 시나리오 `watch-reconnect.json`(휴대폰+워치, 연결 끊김 중 측정 지속·재전송, 013 출처·중복 처리)과 기대 결과. 013이 없으면 SAMPLE (android/core/simulator/src/main/resources/scenarios/watch-reconnect.json)
-- [ ] T055 [US2] T037 재현성 테스트에 T053·T054를 추가하고, 워치 공백을 휴대폰 케이던스로 메우는 사례 0건 확인 (android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/simulator/ScenarioDeterminismTest.kt)
+- [ ] T055 [US2] T037 재현성 테스트에 T053·T054를 추가하고, 워치 공백을 휴대폰 케이던스로 메우는 사례 0건 확인 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ScenarioDeterminismTest.kt)
 - [ ] T056 [P] [US2] 실시간 조작 테스트: override·피로 곡선·movement 명령이 다음 입력 경계에 반영되고, 정지 중 명령은 QUEUED로 접수 순서대로 재개 직후 적용 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/control/RunnerControlTest.kt)
 - [ ] T057 [P] [US2] 명령 처리 테스트: 전체 검증 뒤 원자 적용, 상태·과거 시각·범위 오류 거절과 항목별 이유, 정지 중 QUEUED 후 재개 때 APPLIED, 실행 종료 때 미적용 요청 REJECTED, 비활성 기능은 FEATURE_UNAVAILABLE (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/CommandProcessorTest.kt)
 - [ ] T058 [P] [US2] 조작 이력 내보내기 테스트: 정지 중 여러 변경→재개→내보내기→JVM 재생에서 적용 가상 시각·값·순서 일치, 거절·미적용 명령 재생 0건 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/scenario/ScenarioExporterTest.kt)
