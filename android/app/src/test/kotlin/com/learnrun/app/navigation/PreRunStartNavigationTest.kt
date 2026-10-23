@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -63,41 +64,117 @@ class PreRunStartNavigationTest {
     private val gps = MutableStateFlow(GpsStatus.READY)
     private lateinit var nav: NavHostController
 
-    private fun show(consumer: RunSessionController = controller) =
-        runTest {
-            profiles.patch(
-                ProfilePatch(
-                    axis = Patch.Set(bundle.profile.axis),
-                    goal = Patch.Set(bundle.profile.goal),
-                    experience = Patch.Set(bundle.profile.experience),
-                    weeklyFrequency = Patch.Set(bundle.profile.weeklyFrequency),
-                    defaultPhonePosition = Patch.Set(PhonePosition.HAND),
-                ),
-            )
-            val reader = FakeTodayRunPlanReader(PreRunPlans.ready(bundle))
-            composeRule.setContent {
-                nav = rememberNavController()
-                LearnRunTheme(darkTheme = false) {
-                    LearnRunNavHost(
-                        navController = nav,
-                        todayRunPlanReader = reader,
-                        profiles = profiles,
-                        stageAccountId = owner,
-                        preRunDrafts = drafts,
-                        preRunClock = clock,
-                        preRunIds = ids,
-                        preRunController = consumer,
-                        preRunGps = gps,
-                        runRequested = runRequested.value,
-                    )
-                }
-            }
-            composeRule.runOnUiThread { nav.navigate(LearnRunRoutes.STAGE_RUN_START) }
-            composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
-            composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
-            composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
-            if (gps.value == GpsStatus.READY) composeRule.onNodeWithText("달리기 시작").assertIsEnabled()
+    private val watchSender =
+        com.learnrun.core.fixtures.watch
+            .FakeWatchPrepSender(clock)
+    private val stageStore =
+        com.learnrun.core.fixtures.fake.InMemoryStageRepository(
+            owner,
+            clock,
+            com.learnrun.core.fixtures.fake
+                .InMemoryRunRepository(owner, clock, ids),
+        )
+    private val watchStages =
+        object : com.learnrun.core.domain.port.StageRepository by stageStore {
+            override suspend fun prepareStart(
+                request: com.learnrun.core.domain.port.StartRequest,
+            ): DomainResult<com.learnrun.core.domain.model.run.RunStartSnapshot> =
+                DomainResult.Success(
+                    requireNotNull(
+                        com.learnrun.core.fixtures.tracking.TrackingStarts
+                            .maintenance25Min(startedAt = clock.now())
+                            .startSnapshot,
+                    ).copy(runId = requireNotNull(request.runId)),
+                )
         }
+
+    private fun show(
+        consumer: RunSessionController = controller,
+        watchOnly: Boolean = false,
+        phonePosition: PhonePosition? = PhonePosition.HAND,
+    ) = runTest {
+        profiles.patch(
+            ProfilePatch(
+                axis = Patch.Set(bundle.profile.axis),
+                goal = Patch.Set(bundle.profile.goal),
+                experience = Patch.Set(bundle.profile.experience),
+                weeklyFrequency = Patch.Set(bundle.profile.weeklyFrequency),
+                defaultPhonePosition = Patch.Set(phonePosition),
+                defaultRunMode =
+                    Patch.Set(
+                        if (watchOnly) com.learnrun.core.domain.model.RunMode.WATCH else com.learnrun.core.domain.model.RunMode.PHONE,
+                    ),
+            ),
+        )
+        val reader = FakeTodayRunPlanReader(PreRunPlans.ready(bundle))
+        composeRule.setContent {
+            nav = rememberNavController()
+            LearnRunTheme(darkTheme = false) {
+                LearnRunNavHost(
+                    navController = nav,
+                    todayRunPlanReader = reader,
+                    profiles = profiles,
+                    stages = if (watchOnly) watchStages else null,
+                    stageAccountId = owner,
+                    preRunDrafts = drafts,
+                    preRunClock = clock,
+                    preRunIds = ids,
+                    preRunController = consumer,
+                    preRunGps = if (watchOnly) flowOf(GpsStatus.PERMISSION_REQUIRED) else gps,
+                    preRunWatchStatus =
+                        if (watchOnly) {
+                            com.learnrun.core.fixtures.watch.FakeWatchStatusProvider(
+                                com.learnrun.core.domain.watch.WatchStatus.CONNECTED,
+                            )
+                        } else {
+                            null
+                        },
+                    preRunWatchSender = if (watchOnly) watchSender else null,
+                    runRequested = runRequested.value,
+                )
+            }
+        }
+        composeRule.runOnUiThread { nav.navigate(LearnRunRoutes.STAGE_RUN_START) }
+        composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
+        composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
+        if (watchOnly || (gps.value == GpsStatus.READY && phonePosition != null)) {
+            composeRule.onNodeWithText(if (watchOnly) "워치로 보내기" else "달리기 시작").assertIsEnabled()
+        }
+    }
+
+    @Test
+    fun `휴대폰 위치를 선택해도 GPS 준비 전에는 잠기고 준비 완료 후 선택값으로 시작한다`() {
+        gps.value = GpsStatus.SEARCHING
+        show(phonePosition = null)
+        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+        composeRule.onNodeWithTag("prerun_position_HAND").performScrollTo().performClick()
+        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+        composeRule.runOnIdle { gps.value = GpsStatus.READY }
+        composeRule.onNodeWithText("달리기 시작").assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
+        val request = controller.startRequests.single()
+        assertEquals(PhonePosition.HAND, request.start.phonePosition)
+    }
+
+    @Test
+    fun `워치 전달 성공은 달리기를 시작하지 않고 준비 화면에 안내를 남긴다`() {
+        show(watchOnly = true)
+        composeRule.onNodeWithText("워치로 보내기").performClick()
+        composeRule.onNodeWithTag("prerun_watch_sent").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, nav.currentDestination?.route) }
+        assertEquals(0, controller.startRequests.size)
+        assertEquals(1, watchSender.calls.size)
+        assertEquals(
+            watchSender.calls
+                .single()
+                .snapshot.runId,
+            watchSender.calls
+                .single()
+                .request.start.runId,
+        )
+        assertNull(drafts.value)
+    }
 
     @Test
     fun `위치 서비스 카드는 시스템 위치 설정을 열고 시작 요청을 보내지 않는다`() {

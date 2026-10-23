@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.adapter.fake.FakeFeedbackProvider;
+import com.learnrun.feedback.input.InputItemsConfig;
 import com.learnrun.feedback.input.InputItemsFile;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.port.ProviderOutcome;
@@ -33,7 +34,8 @@ import org.springframework.context.annotation.Configuration;
 class FeedbackProviderConfigTest {
   private final ApplicationContextRunner runner =
       new ApplicationContextRunner()
-          .withUserConfiguration(TestConfig.class, FeedbackProviderConfig.class);
+          .withUserConfiguration(
+              TestConfig.class, InputItemsConfig.class, FeedbackProviderConfig.class);
 
   @Test
   void 기본은_fake다() {

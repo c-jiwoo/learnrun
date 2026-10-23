@@ -8,14 +8,17 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.prerun.PreRunGpsReading
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunDraft
+import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunStartRequest
+import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -57,10 +60,17 @@ class PreRunGpsLifecycleTest {
     private val bundle = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 1, clock, userId)
     private val profile = bundle.profile.copy(defaultPhonePosition = PhonePosition.HAND)
     private val readings = MutableSharedFlow<PreRunGpsReading>(extraBufferCapacity = 8)
+    private val observedModes = mutableListOf<RunMode>()
     private val monitor =
         object : PreRunGpsMonitor {
-            override fun observe(mode: RunMode): Flow<PreRunGpsReading> =
-                readings.onSubscription { emit(PreRunGpsReading(GpsStatus.SEARCHING)) }
+            override fun observe(mode: RunMode): Flow<PreRunGpsReading> {
+                observedModes += mode
+                return if (mode == RunMode.WATCH) {
+                    flowOf(PreRunGpsReading(GpsStatus.NOT_USED))
+                } else {
+                    readings.onSubscription { emit(PreRunGpsReading(GpsStatus.SEARCHING)) }
+                }
+            }
         }
     private val drafts = Drafts()
     private val controller = FakeRunSessionController(ids)
@@ -73,20 +83,73 @@ class PreRunGpsLifecycleTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(consumer: RunSessionController = controller): PreRunViewModel {
+    private fun viewModel(
+        consumer: RunSessionController = controller,
+        owner: UserProfile = profile,
+        watch: WatchStatus = WatchStatus.NOT_PAIRED,
+    ): PreRunViewModel {
         val plans =
             object : TodayRunPlanReader {
                 override fun observe() = flowOf(PreRunPlans.ready(bundle))
             }
         return PreRunViewModel(
             PreRunRoute.stage(),
-            ObservePreRunState(plans, profiles = flowOf(profile)),
+            ObservePreRunState(plans, profiles = flowOf(owner), watchStatuses = flowOf(watch)),
             PreRunDraftSession(userId, PreRunRoute.stage(), drafts, clock, ids),
             StartRun(consumer, drafts),
-            flowOf(profile),
+            flowOf(owner),
             gpsMonitor = monitor,
         )
     }
+
+    @Test
+    fun `위치 선택과 GPS가 모두 준비돼야 시작하고 워치에서 휴대폰으로 돌아오면 다시 탐색한다`() =
+        runTest {
+            val vm = viewModel(owner = profile.copy(defaultPhonePosition = null), watch = WatchStatus.CONNECTED)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.collectGps() }
+            vm.onPain(false)
+            vm.onFatigue(2)
+            vm.confirmCheckIn()
+            runCurrent()
+            readings.emit(PreRunGpsReading(GpsStatus.READY))
+            runCurrent()
+            assertEquals(PreRunPrimaryAction.Start(false), vm.state.value!!.primaryAction)
+
+            vm.onPhonePosition(PhonePosition.HAND)
+            runCurrent()
+            assertEquals(PreRunPrimaryAction.Start(true), vm.state.value!!.primaryAction)
+
+            vm.onRunMode(RunMode.WATCH)
+            runCurrent()
+            assertEquals(GpsStatus.NOT_USED, vm.state.value!!.gps)
+            assertEquals(0, readings.subscriptionCount.value)
+            assertTrue(vm.state.value!!.primaryAction is PreRunPrimaryAction.SendToWatch)
+
+            vm.onRunMode(RunMode.PHONE_WATCH)
+            runCurrent()
+            assertEquals(GpsStatus.SEARCHING, vm.state.value!!.gps)
+            assertEquals(PreRunPrimaryAction.Start(false), vm.state.value!!.primaryAction)
+            assertEquals(1, readings.subscriptionCount.value)
+            readings.emit(PreRunGpsReading(GpsStatus.READY))
+            runCurrent()
+            assertEquals(PreRunPrimaryAction.Start(true), vm.state.value!!.primaryAction)
+            assertEquals(listOf(RunMode.PHONE, RunMode.WATCH, RunMode.PHONE_WATCH), observedModes)
+        }
+
+    @Test
+    fun `워치 미페어링이면 저장 기본값이 WATCH여도 실제 PHONE 방식으로 GPS를 감시한다`() =
+        runTest {
+            val vm = viewModel(owner = profile.copy(defaultRunMode = RunMode.WATCH))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.collectGps() }
+            runCurrent()
+            val summary = requireNotNull(vm.state.value?.runModeSummary)
+            assertEquals(RunMode.PHONE, summary.mode)
+            assertEquals(listOf(RunMode.PHONE), observedModes)
+            assertEquals(GpsStatus.SEARCHING, vm.state.value!!.gps)
+            assertEquals(1, readings.subscriptionCount.value)
+        }
 
     @Test
     fun `STARTED에서 구독하고 STOP에서 해제하며 재진입 때 GPS 안내를 반복하지 않는다`() =

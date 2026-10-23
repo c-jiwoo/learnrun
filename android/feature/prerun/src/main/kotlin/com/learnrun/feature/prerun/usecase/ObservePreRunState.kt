@@ -16,6 +16,7 @@ import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.prerun.RunModePolicy
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunCheckIn
 import com.learnrun.core.domain.prerun.model.PreRunDraft
@@ -31,6 +32,7 @@ import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.stage.usecase.ResolveRunSelection
 import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.LocationUpdates
+import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.feature.prerun.PreRunEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -38,7 +40,7 @@ import kotlinx.coroutines.flow.flowOf
 
 /**
  * 시작 화면 상태를 만든다(data-model §2). 004 계획·선택·목표와 003 측정 계획을 조립한다.
- * readiness 분기와 측정 계획을 포함하며, 방식·GPS·날씨·시작 버튼 규칙은 US2~US4에서 붙인다.
+ * readiness·방식 잠금과 측정·인터벌 계획을 같은 입력으로 조립한다. GPS·날씨 관찰은 별도 책임이다.
  */
 class ObservePreRunState(
     private val plans: TodayRunPlanReader,
@@ -47,6 +49,7 @@ class ObservePreRunState(
     private val stages: Flow<StageState?> = flowOf(null),
     private val heartRateBasis: Flow<HeartRateBasis?> = flowOf(null),
     private val locations: LocationUpdates? = null,
+    private val watchStatuses: Flow<WatchStatus> = flowOf(WatchStatus.NOT_PAIRED),
 ) {
     /**
      * [selection]은 사용자가 고른 값이다. null이면 004 기본 선택을 쓴다.
@@ -61,11 +64,25 @@ class ObservePreRunState(
     ): Flow<PreRunState> =
         when (entry) {
             PreRunEntry.Stage -> {
-                combine(plans.observe(), selection, profiles, drafts, heartRateBasis) { plan, chosen, profile, draft, heartRate ->
+                combine(
+                    plans.observe(),
+                    selection,
+                    profiles,
+                    drafts,
+                    combine(heartRateBasis, watchStatuses, ::Pair),
+                ) { plan, chosen, profile, draft, (heartRate, watch) ->
                     when (plan.readiness) {
                         StageReadiness.NEEDS_ONBOARDING -> return@combine PreRunState(PreRunScreenMode.REDIRECT_ONBOARDING)
+
                         StageReadiness.NEEDS_LADDER_SELECTION -> return@combine PreRunState(PreRunScreenMode.REDIRECT_LADDER_SELECTION)
-                        StageReadiness.NEEDS_FIRST_ASSESSMENT -> return@combine assessmentState(MeasurementType.FIRST, profile, null)
+
+                        StageReadiness.NEEDS_FIRST_ASSESSMENT -> return@combine withRunMode(
+                            assessmentState(MeasurementType.FIRST, profile, null),
+                            profile,
+                            draft,
+                            watch,
+                        )
+
                         StageReadiness.READY -> Unit
                     }
                     val stored =
@@ -78,31 +95,65 @@ class ObservePreRunState(
                     val target = resolve(plan, selected).getOrNull()
                     val interval =
                         if (selected.kind == RunSlotKind.INTERVAL && target != null) {
-                            intervalPlan(plan, target, profile, draft?.runMode, heartRate)
+                            val mode =
+                                profile?.let {
+                                    RunModePolicy
+                                        .evaluate(
+                                            it,
+                                            draft,
+                                            watch,
+                                            assessment = false,
+                                            interval = true,
+                                        ).summary.mode
+                                }
+                            // 잠긴 WATCH는 선택 변경 안내로 처리하고, 유효한 방식을 고르기 전에는 구성을 만들지 않는다.
+                            if (mode == RunMode.WATCH) null else intervalPlan(plan, target, profile, mode, heartRate)
                         } else {
                             null
                         }
-                    PreRunState(
-                        screenMode = PreRunScreenMode.STAGE,
-                        error = (interval as? DomainResult.Failure)?.error,
-                        todayPlan = plan,
-                        selection = selected,
-                        resolvedTarget = target,
-                        intervalPlan = interval?.getOrNull(),
-                        weekOrdinal = plan.completedRuns?.plus(1),
-                        checkIn = draft?.let { PreRunCheckIn(it.pain, it.painAreas, it.fatigue) } ?: PreRunCheckIn.EMPTY,
-                    )
+                    val state =
+                        PreRunState(
+                            screenMode = PreRunScreenMode.STAGE,
+                            error = (interval as? DomainResult.Failure)?.error,
+                            todayPlan = plan,
+                            selection = selected,
+                            resolvedTarget = target,
+                            intervalPlan = interval?.getOrNull(),
+                            weekOrdinal = plan.completedRuns?.plus(1),
+                            checkIn = draft?.let { PreRunCheckIn(it.pain, it.painAreas, it.fatigue) } ?: PreRunCheckIn.EMPTY,
+                        )
+                    withRunMode(state, profile, draft, watch)
                 }
             }
 
             is PreRunEntry.Assessment -> {
-                combine(profiles, stages) { profile, stage -> assessmentState(entry.type, profile, stage) }
+                combine(profiles, stages, drafts, watchStatuses) { profile, stage, draft, watch ->
+                    withRunMode(assessmentState(entry.type, profile, stage), profile, draft, watch)
+                }
             }
         }.let { states ->
             combine(states, locations?.availability() ?: flowOf(LocationAvailability.AVAILABLE)) { state, availability ->
                 state.copy(gps = if (availability == LocationAvailability.OFF) GpsStatus.LOCATION_OFF else GpsStatus.SEARCHING)
             }
         }
+
+    private fun withRunMode(
+        state: PreRunState,
+        profile: UserProfile?,
+        draft: PreRunDraft?,
+        watch: WatchStatus,
+    ): PreRunState {
+        if (profile == null) return state
+        val policy =
+            RunModePolicy.evaluate(
+                profile,
+                draft,
+                watch,
+                assessment = state.screenMode == PreRunScreenMode.ASSESSMENT,
+                interval = state.selection?.kind == RunSlotKind.INTERVAL,
+            )
+        return state.copy(runModeOptions = policy.options, runModeSummary = policy.summary)
+    }
 
     private fun intervalPlan(
         today: TodayRunPlan,

@@ -83,6 +83,9 @@ import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.tracking.PolicyView
 import com.learnrun.core.domain.tracking.RunSessionController
+import com.learnrun.core.domain.watch.WatchPrepSender
+import com.learnrun.core.domain.watch.WatchStatus
+import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.assessment.AssessmentNavigation
 import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.assessment.assessmentGraph
@@ -104,6 +107,7 @@ import com.learnrun.feature.prerun.PreRunSlots
 import com.learnrun.feature.prerun.PreRunViewModel
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
+import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
@@ -240,6 +244,8 @@ fun LearnRunNavHost(
     preRunGps: Flow<GpsStatus> = flowOf(GpsStatus.SEARCHING),
     preRunGpsMonitor: PreRunGpsMonitor? = null,
     preRunHeartRateBasis: Flow<HeartRateBasis?> = flowOf(null),
+    preRunWatchStatus: WatchStatusProvider? = null,
+    preRunWatchSender: WatchPrepSender? = null,
 ) {
     val stageViewModel: StageHomeViewModel? =
         todayRunPlanReader?.let { reader ->
@@ -462,6 +468,9 @@ fun LearnRunNavHost(
                             gpsMonitor = preRunGpsMonitor,
                             permissions = permissionStateProvider,
                             heartRateBasis = preRunHeartRateBasis,
+                            watchStatus = preRunWatchStatus,
+                            watchSender = preRunWatchSender,
+                            onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
                             onOpenRun = {
                                 navController.navigate(LearnRunRoutes.RUN) {
                                     popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
@@ -490,6 +499,9 @@ fun LearnRunNavHost(
                     gpsMonitor = preRunGpsMonitor,
                     permissions = permissionStateProvider,
                     heartRateBasis = preRunHeartRateBasis,
+                    watchStatus = preRunWatchStatus,
+                    watchSender = preRunWatchSender,
+                    onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
                     onOpenRun = {
                         navController.navigate(LearnRunRoutes.RUN) {
                             popUpTo(LearnRunRoutes.FIRST_ASSESSMENT_START) { inclusive = true }
@@ -516,6 +528,9 @@ fun LearnRunNavHost(
                     gpsMonitor = preRunGpsMonitor,
                     permissions = permissionStateProvider,
                     heartRateBasis = preRunHeartRateBasis,
+                    watchStatus = preRunWatchStatus,
+                    watchSender = preRunWatchSender,
+                    onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
                     onOpenRun = {
                         navController.navigate(LearnRunRoutes.RUN) {
                             popUpTo(LearnRunRoutes.REASSESSMENT_START) { inclusive = true }
@@ -769,6 +784,9 @@ private fun PreRunStart(
     gpsMonitor: PreRunGpsMonitor?,
     permissions: PermissionStateProvider?,
     heartRateBasis: Flow<HeartRateBasis?>,
+    watchStatus: WatchStatusProvider?,
+    watchSender: WatchPrepSender?,
+    onWatchSettings: () -> Unit,
     onOpenRun: () -> Unit,
     onBack: () -> Unit,
     onReassess: () -> Unit,
@@ -776,13 +794,27 @@ private fun PreRunStart(
 ) {
     val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
     val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
+    // 013 실제 어댑터가 들어오기 전에는 미페어링으로 본다. production에 Fake를 주입하지 않는다.
+    val watchFlow = remember(watchStatus) { watchStatus?.observe() ?: flowOf(WatchStatus.NOT_PAIRED) }
     val viewModel =
         viewModel(key = "prerun-$accountId") {
             PreRunViewModel(
                 entry,
-                ObservePreRunState(reader, profiles = profileFlow, stages = stageFlow, heartRateBasis = heartRateBasis),
+                ObservePreRunState(
+                    reader,
+                    profiles = profileFlow,
+                    stages = stageFlow,
+                    heartRateBasis = heartRateBasis,
+                    watchStatuses = watchFlow,
+                ),
                 if (accountId != null && drafts != null) PreRunDraftSession(accountId, entry, drafts, clock, ids) else null,
-                startRun = if (controller != null && drafts != null) StartRun(controller, drafts) else null,
+                startRun = if (controller != null && drafts != null) StartRun(controller, drafts, profiles) else null,
+                sendToWatch =
+                    if (stages != null && watchSender != null && drafts != null && profiles != null) {
+                        SendToWatch(stages, watchSender, drafts, profiles, ids)
+                    } else {
+                        null
+                    },
                 profiles = profileFlow,
                 gps = gps,
                 gpsMonitor = gpsMonitor,
@@ -791,6 +823,7 @@ private fun PreRunStart(
                     if (event.cleanupError != null) {
                         Log.w("PreRun", "달리기는 시작됐지만 준비 초안 정리에 실패했습니다: ${event.cleanupError}")
                     }
+                    if (event.profileSaveError != null) Log.w("PreRun", "달리기는 시작됐지만 방식 기본값 저장에 실패했습니다: ${event.profileSaveError}")
                     onOpenRun()
                 },
             )
@@ -852,6 +885,7 @@ private fun PreRunStart(
                 }
             }
         },
+        onWatchSettings = onWatchSettings,
         modifier = modifier,
     )
 }

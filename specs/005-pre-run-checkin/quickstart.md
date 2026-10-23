@@ -140,7 +140,8 @@ T067 검증 명령(2026-10-22, 통과):
 - `PreRunGpsLifecycleTest`: STARTED에서 구독하고 STOP에서 해제하며, 재진입해도 첫 구간 안내를 반복하지 않는다. 006이 위치 요청 등록 성공을 확인할 때까지 준비 GPS를 유지하고 성공 뒤 해제한다.
 - `IntervalStartCompatibilityTest`: 실제 controller·Room·Default 엔진을 연결하므로 가상 시간을 건너뛰는 `runTest` 대신 `runBlocking`으로 등록 대기를 확인한다. 위치 등록이 100ms 늦어져도 시작하는 회귀 테스트를 포함하며 각 테스트의 실행 상한은 60초다. runner의 5초 등록 시간 초과 처리는 `RunEngineRunnerTest`에서 가상 시간으로 별도 검증한다.
 - `GpsStartBarTest`(Robolectric): 찾는 중 → 잡힘 → 느림 상태에 따라 추가 조작 없이 시작 버튼이 바뀌고, 권한·위치 서비스 카드는 스테이지·측정 두 모드에서 시작만 막는다. 같은 이름의 계측 테스트(`src/androidTest`)는 APK 빌드만 확인했다.
-- 방식이 US2의 `runModeSummary.mode`를 우선하는 동작은 이 브랜치에 US2가 없어 테스트로 확인하지 않았다. US2 반영 뒤 통합 검증한다.
+- US2 병합 뒤 `PreRunGpsLifecycleTest`에서 `runModeSummary.mode`를 따라 GPS를 감시하는지 확인했다. 미페어링이면 저장 기본값 WATCH 대신 유효 방식 PHONE을 사용하고, WATCH에서는 휴대폰 GPS를 해제하며, PHONE_WATCH로 돌아오면 SEARCHING부터 다시 시작한다.
+- `PreRunStartNavigationTest`: 실제 휴대폰 위치 선택 UI와 GPS 시작 바를 함께 연결했다. 위치를 선택해도 SEARCHING에서는 시작할 수 없고, READY가 되면 선택값으로 006 요청을 보낸다. WATCH는 휴대폰 위치 권한 없이 전송 안내를 남기며, 위치 서비스 OFF 카드의 시스템 설정 이동도 유지한다.
 - 연결된 기기·에뮬레이터가 없어 계측 테스트 실행과 실제 GPS 확인은 하지 않았다.
 
 Jenkins #56 회귀 확인(2026-10-23): 실제 위치 등록을 100ms 늦추면 기존 `runTest`가 `LOCATION_REGISTRATION_FAILED`로 실패했고, 시간 기준을 맞춘 뒤 같은 테스트가 통과했다. `IntervalStartCompatibilityTest` 6개를 별도로 재실행해 실패·오류 0건을 확인했다.
@@ -152,6 +153,24 @@ Jenkins와 같은 전체 Android 명령(`lint ktlintCheck :core:domain:test :cor
 ```powershell
 .\gradlew.bat :app:testFakeDebugUnitTest :feature:tracking:testDebugUnitTest :feature:prerun:testDebugUnitTest :app:ktlintCheck :app:lintFakeDebug :app:assembleFakeDebug :wear:assembleFakeDebug --console=plain --max-workers=2 --no-daemon
 ```
+### US2 자동 검증 범위
+
+```powershell
+cd android
+.\gradlew.bat :core:domain:test --tests "com.learnrun.core.domain.prerun.*"
+.\gradlew.bat :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :core:designsystem:testDebugUnitTest :app:assembleFakeDebug
+```
+
+- `RunModePolicyTest`: 미페어링 PHONE 고정, 권한 없음·끊김의 워치 방식 잠금, 인터벌·측정의 WATCH 잠금, 위치 미선택 시 펼침을 검증한다. 잠긴 WATCH 기본값은 자동으로 다른 방식으로 바꾸지 않는다.
+- `RunModeSectionTest`·`PreRunRunModeFlowTest`: 실제 ViewModel·초안 세션과 013 `FakeWatchStatusProvider`를 연결해 위치 선택 전 시작 차단, 선택값 저장, 요약 펼침, PHONE_WATCH의 위치 숨김, 잠금 이유·설정 이동, WATCH에서 인터벌로 변경할 때 다시 선택하는 흐름을 검증한다. UI 테스트는 기기 없이 Robolectric에서 실행한다.
+- `StartRunPhonePositionDefaultTest`: 출발 성공 후에만 방식·위치를 patch하며, 실패·취소 시 기본값을 보존한다. PHONE_WATCH는 기존 휴대폰 위치 기본값을 지우지 않는다. 기본값 저장 실패는 이미 성공한 달리기의 재시작을 허용하지 않는다.
+- `SendToWatchTest`·`PreRunStartNavigationTest`: 휴대폰 GPS·위치 권한 없이 WATCH 요청을 만들고, 004 `prepareStart`의 같은 runId·교체 반영 snapshot을 013에 전달한다. 전송 재시도는 준비값이 같으면 같은 runId·snapshot을 사용한다. 성공 후 안내를 표시하며 006 시작이나 달리기 화면 이동은 하지 않는다.
+- 실제 워치 연결·전송 어댑터는 013 후속 구현 범위다. app의 `preRunWatchStatus`·`preRunWatchSender` 주입 자리를 제공하고, 어댑터가 없으면 미페어링으로 처리한다. production에 Fake를 넣지 않는다. 실제 워치 전달은 013 구현 후 T061·T062에서 확인한다.
+- 휴대폰 GPS 감시는 US3의 `GpsFixMonitor`로 연결한다. UI 테스트의 READY 주입을 production 기본값으로 바꾸지 않는다. 자동 일시정지는 US2에서 현재 값을 요약하며, 설정 편집 연결은 US5에서 진행한다.
+
+### US2·US3 통합 검증
+
+2026-10-23에 U2 MR !120이 병합된 dev를 반영했다. domain 1,316개·tracking 109개·prerun 89개·app 69개 테스트에서 실패·오류 0건을 확인했다. 위치 등록 대기 회귀 테스트를 포함하며, 실제 GPS·워치 및 계측 테스트 실행은 이 결과에 포함하지 않는다.
 
 ## 4. 성과 지표
 

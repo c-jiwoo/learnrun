@@ -39,7 +39,7 @@ cd ../android
 | 12 | US2-3, FR-002 | `OFFLINE_PENDING` | – | 비행기 모드로 종료 → 복구 | 오프라인 동안 `feedback_requests` 행 없음, polling 없음. sync ack 뒤 요청 생성 |
 | 13 | US2-4, FR-009·010 | `MAINTENANCE` | 61자 문장 / `["무릎 염증 때문에 느려졌어요."]` / `RAW("")` / `RAW("Great job!")` | 상태 | 각각 `TOO_LONG`, `COACH_RULE` 또는 `PAIN_CAUSE`, `EMPTY`, `NOT_KOREAN`로 `REJECTED` |
 | 14 | FR-011 | `MAINTENANCE`(거리 5.0km) | `OK(["오늘 7km를 잘 달렸어요."])` | 상태 | `NUMBER_MISMATCH` |
-| 15 | Edge(3문장) | `MAINTENANCE` | 통과 가능한 문장 3개 | 결과 | 앞 2개만 저장 |
+| 15 | Edge(3문장), FR-009 | `MAINTENANCE` | 통과 가능한 문장 3개 | 상태 | `REJECTED`, `TOO_MANY` |
 | 16 | US2-5, FR-003, SC-006 | 1과 같은 runId | – | 같은 run을 두 기기에서 sync, `POST .../feedback` 3회 | 요청 행 1개, fake 호출 1회 |
 | 17 | Edge(같은 시각) | `SAME_TIME_DIFFERENT_IDS` | `OK` ×2 | 행 수 | runId별로 1개씩, 총 2개 |
 | 18 | US3-1, FR-019, SC-003 | `CONSENT_WITHDRAWN` | – | 상태·fake 호출 수 | 철회 뒤 run은 `NO_CONSENT`, fake 호출 0. 결과 화면에 "설정에서 AI 피드백을 켤 수 있어요". 철회 전 run 문장은 유지 |

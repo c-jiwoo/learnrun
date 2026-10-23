@@ -21,13 +21,17 @@ import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PainArea
+import com.learnrun.core.domain.prerun.PreRunPhrases
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.feature.prerun.section.CheckInSection
 import com.learnrun.feature.prerun.section.GpsStartBar
+import com.learnrun.feature.prerun.section.RunModeSummary
 import com.learnrun.feature.prerun.section.TodayRunCard
 
 object PreRunTestTags {
@@ -61,6 +65,11 @@ fun PreRunScreen(
     checkInAdvance: Long = 0,
     gpsJumpNotice: Boolean = false,
     onPermission: (PermissionCardKind) -> Unit = {},
+    onToggleRunMode: () -> Unit = {},
+    onRunMode: (RunMode) -> Unit = {},
+    onPhonePosition: (PhonePosition) -> Unit = {},
+    onWatchSettings: () -> Unit = {},
+    watchSent: Boolean = false,
 ) {
     val spacing = LearnRunTheme.spacing
     val runMode = remember { BringIntoViewRequester() }
@@ -145,8 +154,29 @@ fun PreRunScreen(
                 CheckInSection(state.checkIn, onPain, onPainArea, onFatigue, onConfirmCheckIn, Modifier.testTag(PreRunTestTags.CHECK_IN))
             }
             Column(Modifier.bringIntoViewRequester(runMode)) {
-                PreRunSection(R.string.prerun_section_run_mode, PreRunTestTags.RUN_MODE)
+                val summary = state.runModeSummary
+                if (summary == null) {
+                    PreRunSection(R.string.prerun_section_run_mode, PreRunTestTags.RUN_MODE)
+                } else {
+                    RunModeSummary(
+                        summary,
+                        state.runModeOptions,
+                        onToggleRunMode,
+                        onRunMode,
+                        onPhonePosition,
+                        onWatchSettings,
+                        Modifier.testTag(PreRunTestTags.RUN_MODE),
+                    )
+                }
             }
+        }
+        if (watchSent) {
+            Text(
+                PreRunPhrases.text(PreRunPhrases.WATCH_START),
+                Modifier.testTag("prerun_watch_sent"),
+                style = LearnRunTheme.typography.body,
+                color = LearnRunTheme.colors.textPrimary,
+            )
         }
         GpsStartBar(state.gps, state.primaryAction, gpsJumpNotice, onPrimaryAction, onPermission)
     }

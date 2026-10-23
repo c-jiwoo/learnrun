@@ -54,6 +54,7 @@ fun PreRunDestination(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onPermission: (PermissionCardKind) -> Unit = {},
+    onWatchSettings: () -> Unit = {},
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(viewModel, lifecycleOwner) {
@@ -63,6 +64,7 @@ fun PreRunDestination(
     val painNotice by viewModel.painNotice.collectAsStateWithLifecycle()
     val checkInAdvance by viewModel.checkInAdvance.collectAsStateWithLifecycle()
     val gpsJumpNotice by viewModel.gpsJumpNotice.collectAsStateWithLifecycle()
+    val watchSent by viewModel.watchSent.collectAsStateWithLifecycle()
     PreRunScreen(
         state = state,
         slots = slots,
@@ -77,6 +79,11 @@ fun PreRunDestination(
         checkInAdvance = checkInAdvance,
         gpsJumpNotice = gpsJumpNotice,
         onPermission = onPermission,
+        onToggleRunMode = viewModel::toggleRunMode,
+        onRunMode = viewModel::onRunMode,
+        onPhonePosition = viewModel::onPhonePosition,
+        onWatchSettings = onWatchSettings,
+        watchSent = watchSent,
     )
     if (painNotice) LearnRunAlertDialog("오늘은 가볍게 가요", PreRunPhrases.text(PreRunPhrases.PAIN_NOTICE), "확인", viewModel::dismissPainNotice)
 }
