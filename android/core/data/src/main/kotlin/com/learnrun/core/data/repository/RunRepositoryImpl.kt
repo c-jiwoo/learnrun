@@ -218,7 +218,13 @@ class RunRepositoryImpl
                     if (!run.inProgress) {
                         validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
                     } else {
-                        DomainResult.Success(Change(run.copy(tracking = result.tracking), setOf(RunSection.TRACKING)))
+                        // 008이 별도로 저장한 최신 신호는 006 종료 snapshot에 없을 수 있다.
+                        // 같은 트랜잭션에서 읽은 신호를 우선해 발화·종료 상태까지 보존한다.
+                        val tracking =
+                            result.tracking.copy(
+                                fatigueSignals = upsert(result.tracking.fatigueSignals, run.tracking.fatigueSignals) { it.id },
+                            )
+                        DomainResult.Success(Change(run.copy(tracking = tracking), setOf(RunSection.TRACKING)))
                     }
                 }
             // 커밋이 끝난 뒤에만 낸다. 실패하면 내지 않는다(data-model 16절).

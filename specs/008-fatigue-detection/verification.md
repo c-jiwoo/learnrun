@@ -1,5 +1,20 @@
 # 008 검증 기록
 
+## fix: 종료 저장에서 피로 신호 보존 — S15P31E104-259 (2026-10-23)
+
+- Phase 7 T063 실제 연동에서 발견했다. 008이 신호를 저장하고 음성을 재생한 뒤 006을 종료하면 `TrackingResult`의 빈 `fatigueSignals`가 저장된 신호를 덮어썼다. 피로·과강도 실제 연동 2개와 Room 저장소 회귀 2개에서 수정 전 실패를 확인했다.
+- [Bug S15P31E104-259](https://ssafy.atlassian.net/browse/S15P31E104-259)를 피로 감지 Epic S15P31E104-190 아래에 등록했다(생성자 담당, 1포인트). 별도 브랜치 `fix/S15P31E104-259`에서 수정했다.
+- Room의 기존 종료 저장 트랜잭션에서 종료 snapshot과 최신 저장 신호를 id로 합친다. 같은 id는 저장된 008 신호를 우선해 발화·종료 상태를 보존하고, snapshot에만 있는 다른 id도 유지한다. 종료 시간·거리 등 수치는 006 종료 snapshot 값을 쓴다. fixture 저장소도 같은 규칙을 따른다.
+- 2026-10-23 17:00 KST 재검증: Room `RunRepositoryImplTest` 12개와 fixtures 전체 335개 통과. 신호 없는 종료 snapshot, 동일 id의 오래된 값, 다른 id 추가, 기존 완료 이벤트·롤백 경로를 확인했다.
+
+```powershell
+.\gradlew.bat :core:domain:ktlintFormat :core:fixtures:ktlintFormat :core:data:ktlintFormat :core:fixtures:test :core:data:testFakeDebugUnitTest --tests '*RunRepositoryImplTest' :core:data:lintFakeDebug :core:data:ktlintCheck :core:domain:ktlintCheck :core:fixtures:ktlintCheck --continue --console=plain --max-workers=2
+```
+
+- data lint와 domain·fixtures·data ktlint도 통과했다. 전체 명령 `BUILD SUCCESSFUL`(3분 31초).
+
+- 로그: `%TEMP%\learnrun-259-red.log`, `%TEMP%\learnrun-259-green.log`. 수정 전 Room 실패 XML은 `%TEMP%\learnrun-259-red-results`에 보관했다. Phase 7 전체 재검증 결과는 아래 별도 항목에 기록한다.
+
 ## fix: 고칠 점 시작 시각 전달·SC-004 누락 검출 (2026-10-23)
 
 - MR !166 리뷰 2건을 반영했다. `ImprovementHintProvider`와 고칠 점 매퍼에 시작 시각을 필수 인자로 추가하고, 009 판정 엔진이 받은 `startedAt`을 그대로 넘긴다. `RunRecord` 경로는 실제 `run.startedAt`을 쓰며 매퍼 안의 `endedAt - elapsedMs` 역산을 제거했다.
