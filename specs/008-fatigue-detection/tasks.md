@@ -179,12 +179,12 @@ Epic: S15P31E104-190
 
 **Purpose**: 문구 검사, 정확도 평가, 성능, 006·007·009·013 실제 연동 확인, 검증 결과 기록.
 
-- [ ] T060 [P] `fatigue.*` phraseKey와 섹션 템플릿 전체를 001 `CoachPhraseRuleChecker`로 검사해 금지 표현·질환명·원인 단정 0건을 확인하는 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatiguePhraseRuleTest.kt`)
+- [X] T060 [P] `fatigue.*` phraseKey와 섹션 템플릿 전체를 001 `CoachPhraseRuleChecker`로 검사해 금지 표현·질환명·원인 단정 0건을 확인하는 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatiguePhraseRuleTest.kt`)
 - [ ] T061 [P] 팀 라벨 기록 40개(피로 있음 20·없음 20) 평가 테스트 작성. 재현율 ≥ 80%, 거짓 신호율 ≤ 10%, 기록별 결과 표 출력 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatigueLabeledEvaluationTest.kt`, 데이터 `android/core/fixtures/src/test/resources/fatigue/labeled/`)
-- [ ] T062 [P] 2시간 기록 재생에서 5초 tick 평균 처리 시간(`MinutePaceSeries` 호출 포함)이 1ms 수준이고 최근 10분 창만 유지하는지 보는 성능 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatigueEnginePerformanceTest.kt`)
-- [ ] T063 006 연동 확인 테스트 작성: 실제 006 `RunSessionReader`·`VoiceGuidance`·`MetronomeRequests`와 `FatigueSession`을 연결해 1Hz 샘플 → 5초 프레임 판정, 006 엔진이 `FatigueSignalSource.events`를 구독해 `RunPolicy.onExternalSignal`로 넘기는지, 처음 1km 과강도가 `pace.first_km_overload`로 재생되고 `triggerSignalId`가 로그에 남는지, 큐 순서(007 전환 다음, 006 페이스 안내 앞) 확인 (`android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/TrackingIntegrationTest.kt`)
-- [ ] T064 007·009 연동 확인 테스트 작성: 007이 `IntervalSegmentsReader.current`로 구간을 주고, 006 엔진을 거쳐 받은 `FATIGUE`·`OVERLOAD`를 007 정책이 id당 한 번 반영하는지, 009 `FinalizeRunResultUseCase`가 DEM GAP 확정 뒤 `FatigueFinalizer.finish(runId)`를 한 번 부르는지, 009 `RecommendationPolicy`가 저장된 `fatigueSignals`를 읽는지 (`android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/FatigueSignalFeedIntegrationTest.kt`)
-- [ ] T065 quickstart 명령(`:core:domain:test`, `:feature:fatigue:testDebugUnitTest`, `:core:fixtures:test`, 라벨 평가)을 모두 돌리고 명령·실행 일시·통과/실패 수·quickstart 표와 다른 항목을 결과 기록 파일로 남기기 (`specs/008-fatigue-detection/verification.md`)
+- [X] T062 [P] 2시간 기록 재생에서 5초 tick 평균 처리 시간(`MinutePaceSeries` 호출 포함)이 1ms 수준이고 최근 10분 창만 유지하는지 보는 성능 테스트 작성 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/FatigueEnginePerformanceTest.kt`)
+- [X] T063 006 연동 확인 테스트 작성: 실제 006 `RunSessionReader`·`VoiceGuidance`·`MetronomeRequests`와 `FatigueSession`을 연결해 1Hz 샘플 → 5초 프레임 판정, 006 엔진이 `FatigueSignalSource.events`를 구독해 `RunPolicy.onExternalSignal`로 넘기는지, 처음 1km 과강도가 `pace.first_km_overload`로 재생되고 `triggerSignalId`가 로그에 남는지, 큐 순서(007 전환 다음, 006 페이스 안내 앞) 확인 (`android/app/src/test/kotlin/com/learnrun/app/fatigue/TrackingIntegrationTest.kt`). feature 모듈끼리 참조할 수 없어(plan 의존 규칙) 006·008을 함께 쓰는 연동 테스트는 app 모듈에 둔다. 실행은 `:app:testFakeDebugUnitTest`
+- [X] T064 007·009 연동 확인 테스트 작성: 007이 `IntervalSegmentsReader.current`로 구간을 주고, 006 엔진을 거쳐 받은 `FATIGUE`·`OVERLOAD`를 007 정책이 id당 한 번 반영하는지, 009 `FinalizeRunResultUseCase`가 DEM GAP 확정 뒤 `FatigueFinalizer.finish(runId)`를 한 번 부르는지, 009 `RecommendationPolicy`가 저장된 `fatigueSignals`를 읽는지 (`android/app/src/test/kotlin/com/learnrun/app/fatigue/FatigueSignalFeedIntegrationTest.kt`). T063과 같은 이유로 app 모듈에 둔다
+- [X] T065 quickstart 명령(`:core:domain:test`, `:feature:fatigue:testDebugUnitTest`, `:core:fixtures:test`, 라벨 평가)을 모두 돌리고 명령·실행 일시·통과/실패 수·quickstart 표와 다른 항목을 결과 기록 파일로 남기기 (`specs/008-fatigue-detection/verification.md`). 라벨 평가는 자료가 없어 SKIPPED로 기록했으며 SC-001 통과가 아니다. T061을 끝내면 라벨 평가를 다시 돌려 이 기록을 갱신한다
 
 ---
 
