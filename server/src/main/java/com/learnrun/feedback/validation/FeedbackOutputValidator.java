@@ -3,6 +3,8 @@ package com.learnrun.feedback.validation;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.input.FeedbackInput;
 import com.learnrun.feedback.port.ProviderOutput;
+import com.learnrun.shared.coach.CoachRules;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -29,20 +31,35 @@ public class FeedbackOutputValidator {
   private final List<SentenceCheck> checks;
 
   @Autowired
-  public FeedbackOutputValidator(ObjectMapper objectMapper) {
-    this(standardChecks(objectMapper));
+  public FeedbackOutputValidator(ObjectMapper objectMapper, CoachRules coachRules) {
+    this(standardChecks(objectMapper, coachRules));
   }
 
   FeedbackOutputValidator(List<SentenceCheck> checks) {
     this.checks = List.copyOf(checks);
   }
 
-  public static FeedbackOutputValidator standard(ObjectMapper objectMapper) {
-    return new FeedbackOutputValidator(objectMapper);
+  public static FeedbackOutputValidator standard(ObjectMapper objectMapper, CoachRules coachRules) {
+    return new FeedbackOutputValidator(objectMapper, coachRules);
   }
 
-  static List<SentenceCheck> standardChecks(ObjectMapper objectMapper) {
-    return List.of(new NumberCheck(), new ActionCheck(ActionLexicon.load(objectMapper)));
+  static List<SentenceCheck> standardChecks(ObjectMapper objectMapper, CoachRules coachRules) {
+    return List.of(
+        new LengthCheck(),
+        new LanguageCheck(),
+        new CoachRuleCheck(coachRules.getCharacter()),
+        PainCauseCheck.load(objectMapper),
+        new NumberCheck(),
+        new ActionCheck(ActionLexicon.load(objectMapper)));
+  }
+
+  /** provider 원문까지 보고 검사한다. 원문이 비었으면 형식 오류가 아니라 빈 응답이다(quickstart 13). */
+  public ValidationOutcome validate(
+      @Nullable String rawText, @Nullable ProviderOutput output, FeedbackInput input) {
+    if (output == null && (rawText == null || rawText.isBlank())) {
+      return new ValidationOutcome.Rejected(EMPTY, "빈 응답", List.of());
+    }
+    return validate(output, input);
   }
 
   public ValidationOutcome validate(@Nullable ProviderOutput output, FeedbackInput input) {
@@ -56,7 +73,7 @@ public class FeedbackOutputValidator {
     passed.add("format");
     List<String> sentences =
         output.sentences().stream()
-            .map(String::strip)
+            .map(sentence -> Normalizer.normalize(sentence, Normalizer.Form.NFC).strip())
             .filter(sentence -> !sentence.isEmpty())
             .toList();
     if (sentences.isEmpty()) {

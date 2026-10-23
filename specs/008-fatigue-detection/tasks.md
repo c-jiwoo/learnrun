@@ -136,19 +136,19 @@ Epic: S15P31E104-190
 
 ### Tests for User Story 3
 
-- [ ] T045 [P] [US3] US3 fixture 추가: 001 `HIGH_HEART_RATE`(birthYear 1986) 변형, `HR_DRIFT`, `HR_GAP_40S`, `NO_BIRTH_YEAR`, `HR_BACKFILL`, 001 `WATCH_ONLY` (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fatigue/FatigueScenarios.kt`)
-- [ ] T046 [P] [US3] 과강도 detector 테스트 작성: 상한 `round((220 − 나이) × 0.9)`·생년 없으면 171, 재생은 `trusted`·`WATCH_LIVE` 샘플만, 1분 3개 미만 창 제외, 30초 끊김 시 휴대폰 규칙만, 상한 초과 5분·불규칙 조건에서 멈춤 트리거 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/detect/OverloadDetectorTest.kt`)
-- [ ] T047 [P] [US3] 종료 계산 테스트 작성: 앞·뒤 절반 심박 ÷ GAP 속도 비율로 디커플링, 페이스 차 ≤ 5%·심박 +5% 이상이면 `DRIFT`, 과강도 누적 시간, 나중에 채운 `WATCH_RETRY`·`HEALTH_CONNECT` 샘플은 이 계산에만 쓰고 달리는 중 신호는 그대로 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/finalize/FatigueFinalCalculatorHeartRateTest.kt`)
-- [ ] T048 [P] [US3] "워치만" 마감 테스트 작성: `mode=WATCH` 기록에 `FatigueFinalizer.finish`를 부르면 재생으로 신호를 만들고 `voiceLogs` 빈 목록, `liveEvaluated=false`. 013 심박 채움 뒤에는 심박 항목만 다시 계산 (`android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/FatigueFinalizerWatchOnlyTest.kt`)
+- [X] T045 [P] [US3] US3 fixture 추가: 001 `HIGH_HEART_RATE`(birthYear 1986) 변형, `HR_DRIFT`, `HR_GAP_40S`, `NO_BIRTH_YEAR`, `HR_BACKFILL`, 001 `WATCH_ONLY` (`android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fatigue/FatigueScenarios.kt`)
+- [X] T046 [P] [US3] 과강도 detector 테스트 작성: 상한 `round((220 − 나이) × 0.9)`·생년 없으면 171, 재생은 `trusted`·`WATCH_LIVE` 샘플만, 1분 3개 미만 창 제외, 30초 끊김 시 휴대폰 규칙만, 상한 초과 5분·불규칙 조건에서 멈춤 트리거 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/detect/OverloadDetectorTest.kt`)
+- [X] T047 [P] [US3] 종료 계산 테스트 작성: 앞·뒤 절반 심박 ÷ GAP 속도 비율로 디커플링, 페이스 차 ≤ 5%·심박 +5% 이상이면 `DRIFT`, 과강도 누적 시간, 나중에 채운 `WATCH_RETRY`·`HEALTH_CONNECT` 샘플은 이 계산에만 쓰고 달리는 중 신호는 그대로 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/fatigue/finalize/FatigueFinalCalculatorHeartRateTest.kt`)
+- [X] T048 [P] [US3] "워치만" 마감 테스트 작성: `mode=WATCH` 기록에 `FatigueFinalizer.finish`를 부르면 재생으로 신호를 만들고 `voiceLogs` 빈 목록, `liveEvaluated=false`. 013 심박 채움 뒤에는 심박 항목만 다시 계산 (`android/feature/fatigue/src/test/kotlin/com/learnrun/feature/fatigue/FatigueFinalizerWatchOnlyTest.kt`)
 
 ### Implementation for User Story 3
 
-- [ ] T049 [US3] 과강도 detector 구현. 원인 `HR_OVER_LIMIT`, evidence `hrLimitBpm`·`hrAtDetectBpm`·`overloadMs` (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/detect/OverloadDetector.kt`)
-- [ ] T050 [US3] `FatigueEngine`에 과강도 detector 연결. 처음 1km 여부는 따로 보지 않는다(006이 바꿔 말함) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueEngine.kt`)
-- [ ] T051 [US3] `FatigueSession`에 과강도·멈춤 안내 요청 연결 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueSession.kt`)
-- [ ] T052 [US3] 종료 계산에 디커플링·드리프트(`DRIFT` 신호, evidence `firstHalfHrPerSpeed`·`secondHalfHrPerSpeed`·`decouplingPct`·`paceDiffPct`·`hrRisePct`)·과강도 누적·`hrLimitBpm`·`hrLimitSource` 추가, 심박 backfill 때 심박 항목만 다시 계산하는 `recomputeHeartRate` 추가 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/finalize/FatigueFinalCalculator.kt`)
-- [ ] T053 [US3] `FatigueFinalizer`에 "워치만" 분기 추가: `mode=WATCH`이면 `FatigueEngine.replay`로 신호를 만든 뒤 같은 확정·저장 경로를 탄다 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueFinalizerImpl.kt`)
-- [ ] T054 [US3] 013 심박 backfill 알림을 받아 `recomputeHeartRate`로 `fatigueEvaluation`의 심박 항목만 덮어쓰는 listener 구현 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/HeartRateBackfillListener.kt`)
+- [X] T049 [US3] 과강도 detector 구현. 원인 `HR_OVER_LIMIT`, evidence `hrLimitBpm`·`hrAtDetectBpm`·`overloadMs` (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/detect/OverloadDetector.kt`)
+- [X] T050 [US3] `FatigueEngine`에 과강도 detector 연결. 처음 1km 여부는 따로 보지 않는다(006이 바꿔 말함) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/FatigueEngine.kt`)
+- [X] T051 [US3] `FatigueSession`에 과강도·멈춤 안내 요청 연결 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueSession.kt`)
+- [X] T052 [US3] 종료 계산에 디커플링·드리프트(`DRIFT` 신호, evidence `firstHalfHrPerSpeed`·`secondHalfHrPerSpeed`·`decouplingPct`·`paceDiffPct`·`hrRisePct`)·과강도 누적·`hrLimitBpm`·`hrLimitSource` 추가, 심박 backfill 때 심박 항목만 다시 계산하는 `recomputeHeartRate` 추가 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/fatigue/finalize/FatigueFinalCalculator.kt`)
+- [X] T053 [US3] `FatigueFinalizer`에 "워치만" 분기 추가: `mode=WATCH`이면 `FatigueEngine.replay`로 신호를 만든 뒤 같은 확정·저장 경로를 탄다 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/FatigueFinalizerImpl.kt`)
+- [X] T054 [US3] 013 심박 backfill 알림을 받아 `recomputeHeartRate`로 `fatigueEvaluation`의 심박 항목만 덮어쓰는 listener 구현 (`android/feature/fatigue/src/main/kotlin/com/learnrun/feature/fatigue/HeartRateBackfillListener.kt`)
 
 **Checkpoint**: 심박이 있는 기록과 없는 기록 모두 재생 테스트가 통과하고 US1·US2 테스트도 그대로 통과한다.
 

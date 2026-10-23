@@ -76,8 +76,10 @@ import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
+import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
+import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
@@ -209,6 +211,7 @@ object NavigationTestTags {
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
 // voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
+// watchSettings: 설정 "워치" 화면(013). 뒤로 가기 콜백을 받는다. 없으면 자리 표시 화면이다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean = false,
@@ -233,6 +236,7 @@ fun LearnRunNavHost(
     )? =
         null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
+    watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
@@ -240,6 +244,7 @@ fun LearnRunNavHost(
     stageAccountId: Id? = null,
     profiles: ProfileRepository? = null,
     preRunDrafts: PreRunDraftRepository? = null,
+    preRunWeather: WeatherRepository? = null,
     preRunClock: Clock = SystemClock,
     preRunIds: IdGenerator = RandomIdGenerator,
     preRunController: RunSessionController? = null,
@@ -471,6 +476,7 @@ fun LearnRunNavHost(
                             stages = stages,
                             accountId = stageAccountId,
                             drafts = preRunDrafts,
+                            weather = preRunWeather,
                             clock = preRunClock,
                             ids = preRunIds,
                             controller = preRunController,
@@ -502,6 +508,7 @@ fun LearnRunNavHost(
                     stages = stages,
                     accountId = stageAccountId,
                     drafts = preRunDrafts,
+                    weather = preRunWeather,
                     clock = preRunClock,
                     ids = preRunIds,
                     controller = preRunController,
@@ -531,6 +538,7 @@ fun LearnRunNavHost(
                     stages = stages,
                     accountId = stageAccountId,
                     drafts = preRunDrafts,
+                    weather = preRunWeather,
                     clock = preRunClock,
                     ids = preRunIds,
                     controller = preRunController,
@@ -625,6 +633,11 @@ fun LearnRunNavHost(
                         // 006 음성 안내 켜기·끄기(FR-022).
                         item == SettingsItem.VOICE_GUIDE && voiceGuideSettings != null -> {
                             voiceGuideSettings()
+                        }
+
+                        // 013 워치·Health Connect 연결(US1).
+                        item == SettingsItem.WATCH && watchSettings != null -> {
+                            watchSettings { navController.popBackStack() }
                         }
 
                         permissionStateProvider == null -> {
@@ -787,6 +800,7 @@ private fun PreRunStart(
     stages: StageRepository?,
     accountId: Id?,
     drafts: PreRunDraftRepository?,
+    weather: WeatherRepository?,
     clock: Clock,
     ids: IdGenerator,
     controller: RunSessionController?,
@@ -828,6 +842,8 @@ private fun PreRunStart(
                 profiles = profileFlow,
                 profileRepository = profiles,
                 gps = gps,
+                // 저장소가 없으면(테스트·미로그인) 날씨 없이 시작할 수 있게 실패로 둔다.
+                weather = weather?.forecasts() ?: flowOf(WindForecast.Unavailable),
                 gpsMonitor = gpsMonitor,
                 onGpsQuality = { Log.d("PreRun", "출발 준비 GPS 정확도=${it.accuracyMeters}m") },
                 onOpenRun = { event ->

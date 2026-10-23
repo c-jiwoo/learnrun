@@ -2,6 +2,7 @@ package com.learnrun.support;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.networknt.schema.JsonMetaSchema;
@@ -226,29 +227,55 @@ public class OpenApiContractValidator {
     return schemas.computeIfAbsent(
         System.identityHashCode(source) + ":" + node,
         key -> {
-          ObjectNode document = (ObjectNode) node.deepCopy();
-          document.set("components", source.path("components"));
+          ObjectNode document = (ObjectNode) inlineForeignRefs(node, source, source);
+          document.set("components", inlineForeignRefs(source.path("components"), source, source));
           return factory.getSchema(document, config);
         });
   }
 
+  // schema 안에서 다른 계약 파일을 가리키는 $ref(예: 005 issuedAt → 001 Instant)는 schema 검사기가 풀지 못하므로 가리키는 schema로
+  // 바꿔 넣는다. 그렇게 가져온 schema 안의 #/... 참조는 source의 components에 없으므로 원래 문서에서 찾아 같이 넣는다.
+  private JsonNode inlineForeignRefs(JsonNode node, JsonNode document, JsonNode source) {
+    if (node.isArray()) {
+      ArrayNode copy = mapper.createArrayNode();
+      node.forEach(it -> copy.add(inlineForeignRefs(it, document, source)));
+      return copy;
+    }
+    if (!node.isObject()) {
+      return node;
+    }
+    JsonNode ref = node.path("$ref");
+    if (ref.isTextual() && (!ref.asText().startsWith("#") || document != source)) {
+      Resolved resolved = resolve(node, document);
+      return inlineForeignRefs(resolved.node(), resolved.document(), source);
+    }
+    ObjectNode copy = mapper.createObjectNode();
+    node.properties()
+        .forEach(e -> copy.set(e.getKey(), inlineForeignRefs(e.getValue(), document, source)));
+    return copy;
+  }
+
   private record Resolved(JsonNode node, JsonNode document) {}
 
-  // #/... 는 이 계약 안에서, file.yaml#/... 는 이 계약 파일 기준 상대 경로의 다른 계약에서 찾는다.
   private Resolved resolve(JsonNode node) {
+    return resolve(node, root);
+  }
+
+  // #/... 는 document 안에서, file.yaml#/... 는 이 계약 파일 기준 상대 경로의 다른 계약에서 찾는다.
+  private Resolved resolve(JsonNode node, JsonNode document) {
     JsonNode ref = node.path("$ref");
     if (!ref.isTextual()) {
-      return new Resolved(node, root);
+      return new Resolved(node, document);
     }
     String value = ref.asText();
     int hash = value.indexOf('#');
     String file = hash < 0 ? value : value.substring(0, hash);
     String pointer = hash < 0 ? "" : value.substring(hash + 1);
-    JsonNode document =
+    JsonNode target =
         file.isEmpty()
-            ? root
+            ? document
             : documents.computeIfAbsent(specDir.resolve(file).normalize(), this::readYaml);
-    return new Resolved(document.at(pointer), document);
+    return new Resolved(target.at(pointer), target);
   }
 
   @SneakyThrows

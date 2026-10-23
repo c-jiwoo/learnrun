@@ -44,6 +44,7 @@
 | distanceMeters | Double | 채택 거리 누적. |
 | speedMps, paceSecPerKm | Double?, Double? | Doppler 5초 EMA. 멈춤·신호 불량이면 null. |
 | liveGap | `LiveGap?` | `{gapPaceSecPerKm: Double, grade: Double, altitudeSource: BAROMETER / GNSS}`. `GapCalculator`로 최근 수평 30m 이상 창에서 계산, 경사 ±0.25 자름. 고도가 없거나 창이 30m 미만이면 null. 실시간 안내에는 쓰지 않고 008 판정 입력이다. |
+| heartRateAt, heartRateTrusted, heartRateSource | Instant?, Boolean, HeartRateSource | 008용 실제 심박 측정 시각·신뢰 여부·출처. 화면에 마지막 값이 유지돼도 같은 측정 시각은 한 번만 센다. |
 | cadenceSpm, cadenceSource | Double?, `PHONE / WATCH`? | 마지막 5초 계산값. |
 | heartRateBpm | Int? | 휴대폰+워치에서 최근 5초 안 값. |
 | altitudeMeters | Double? | 평활한 기기 고도. |
@@ -96,7 +97,7 @@
 ## 보장
 
 - `start`는 해당 추적 구독의 `LocationUpdates.fixes(onRegistered)` 등록 완료를 확인한 뒤 엔진의 `Started`를 발행하고 FGS 시작 요청이 성공하면 runId를 반환한다. `onRegistered`는 실제 `requestLocationUpdates` Task 성공 후 구독별 한 번 호출하며, 다른 구독의 등록이나 첫 fix 수신으로 대신하지 않는다. `fixes()` 호출은 계속 지원한다.
-- 위치 요청 등록 실패·신호 없이 구독 종료·5초(실기기 검증 후 조정할 초안 값) 시간 초과면 `Validation(LOCATION_REGISTRATION_FAILED, "location")`를 반환한다. 시작 run은 `START_FAILED`로 닫고, 저장 실패 시 기존 FINISHING 재시도 규칙을 따른다. 대기 중 호출 취소도 같은 정리 뒤 취소를 전파한다. FGS 시작 요청 실패는 기존 `FOREGROUND_START_FAILED`를 유지한다. FGS의 실제 승격 실패는 기존 서비스 오류 경로에서 처리한다.
+- 위치 요청 등록 실패·신호 없이 구독 종료·시간 초과면 `Validation(LOCATION_REGISTRATION_FAILED, "location")`를 반환한다. 시간 초과는 5초(실기기 검증 후 조정할 초안 값)를 기다린 뒤에도 구독이 살아 있으면 5초를 한 번 더 기다려(최대 10초) 판단한다. 시작 run은 `START_FAILED`로 닫고, 저장 실패 시 기존 FINISHING 재시도 규칙을 따른다. 대기 중 호출 취소도 같은 정리 뒤 취소를 전파한다. FGS 시작 요청 실패는 기존 `FOREGROUND_START_FAILED`를 유지한다. FGS의 실제 승격 실패는 기존 서비스 오류 경로에서 처리한다.
 - 005는 `start` 성공 또는 그보다 먼저 받는 `Started` 이후 준비 GPS를 해제할 수 있다. 사용자 일반 이탈은 기존 ON_STOP 해제를 유지한다. 실제 005 lifecycle 연결·구독 인계 검증은 005 T037·T042·T062에서 한다. 이 보완 작업은 005 US3 T067로 추적하며 완료된 006 태스크는 되돌리지 않는다.
 - `snapshot`의 시간·거리는 중간 저장 값과 같은 계산에서 나온다. 복구 뒤에도 같은 runId로 이어진다.
 - 상태 확정 뒤 `PaceStateConfirmed` 이벤트와 해당 음성 요청은 같은 tick에서 나온다.
