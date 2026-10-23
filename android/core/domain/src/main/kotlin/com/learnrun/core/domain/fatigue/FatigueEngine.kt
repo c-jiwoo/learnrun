@@ -263,7 +263,14 @@ class FatigueEngine(
             }
             if (heartRateOnly && result.condition) {
                 open[key]?.let { entry ->
-                    entry.signal = entry.signal.copy(evidence = entry.signal.evidence + result.evidence)
+                    val duration = window.endMovingMs - window.startMovingMs
+                    val continuousMs =
+                        if (result.evidence.getValue("overloadMs") > 0) {
+                            maxOf(result.evidence.getValue("overloadMs"), entry.signal.evidence.getValue("overloadMs") + duration)
+                        } else {
+                            0.0
+                        }
+                    entry.signal = entry.signal.copy(evidence = entry.signal.evidence + result.evidence + ("overloadMs" to continuousMs))
                 }
             }
             val gate = gates.getOrPut(key) { PersistenceGate(rules) }

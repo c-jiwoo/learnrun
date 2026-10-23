@@ -12,11 +12,23 @@ import org.junit.jupiter.api.Test
 
 class OverloadDetectorTest {
     @Test
+    fun `최근 창 보관 길이를 넘겨도 과강도 지속 시간은 계속 센다`() {
+        val scenario =
+            FatigueScenarios.build("LONG_HR_OVERLOAD") {
+                birthYear = 1986
+                phase(10.0, 360.0, 172.0, 140)
+                phase(20.0, 360.0, 172.0, 165)
+            }
+        assertTrue(overloads(scenario).single().evidence.getValue("overloadMs") > 10 * 60_000)
+    }
+
+    @Test
     fun `상한은 반올림하고 처음 1km 전이어도 심박 판정을 한다`() {
-        val scenario = FatigueScenarios.build("HR_BEFORE_FIRST_KM") {
-            birthYear = 1987
-            phase(6.0, 1000.0, 172.0, 180)
-        }
+        val scenario =
+            FatigueScenarios.build("HR_BEFORE_FIRST_KM") {
+                birthYear = 1987
+                phase(6.0, 1000.0, 172.0, 180)
+            }
         assertEquals(163, OverloadDetector.limitBpm(scenario.context()))
         assertTrue(scenario.run.tracking.distanceMeters < 1000)
         assertEquals(scenario.run.startedAt.plusSeconds(180), overloads(scenario).single().startedAt)
