@@ -1,13 +1,19 @@
 package com.learnrun.core.data.engagement
 
+import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.stage.RunFinalizedHook
 import com.learnrun.core.data.sync.SyncStep
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import javax.inject.Singleton
 
 /** 012 core:data 구현 연결. 하위 동기화 단계는 각 User Story가 `@IntoSet`으로 더한다. */
 @Module
@@ -32,4 +38,19 @@ abstract class EngagementDataModule {
     @Binds
     @IntoSet
     abstract fun xpAwardWriter(writer: XpAwardWriter): RunFinalizedHook
+
+    // 판정 확정 트랜잭션에서 연속 기록을 바로 갱신한다(T039, FR-007).
+    @Binds
+    @IntoSet
+    abstract fun streakEvaluator(evaluator: StreakEvaluator): RunFinalizedHook
+
+    companion object {
+        // app의 Application이 install해야 앱이 꺼져 있던 동안 끝난 주를 연다(FR-012).
+        @Provides
+        @Singleton
+        fun engagementStartup(
+            databases: UserDatabaseProvider,
+            evaluator: StreakEvaluator,
+        ): EngagementStartup = EngagementStartup(databases, evaluator, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    }
 }
