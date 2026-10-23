@@ -219,9 +219,6 @@ pipeline {
                         }
                         always {
                             junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
-                            // Android lint 결과와 Kotlin 컴파일 경고를 빌드 화면에 모은다. 빌드 성패는 바꾸지 않는다.
-                            recordIssues enabledForFailure: true, skipBlames: true,
-                                tools: [androidLintParser(pattern: 'android/**/build/reports/lint-results-*.xml'), kotlin()]
                         }
                         success {
                             script {
@@ -249,7 +246,6 @@ pipeline {
                         }
                         always {
                             junit allowEmptyResults: true, testResults: 'server/build/test-results/test/TEST-*.xml'
-                            recordIssues enabledForFailure: true, skipBlames: true, tools: [java()]
                         }
                     }
                 }
@@ -283,6 +279,15 @@ pipeline {
     }
 
     post {
+        always {
+            script {
+                if (!skipBuild) {
+                    // Android lint·Kotlin·Java 경고를 하나로 합쳐 모은다. job 화면 차트도 합계 하나만 그린다(도구별은 빌드 화면 Warnings).
+                    recordIssues enabledForFailure: true, skipBlames: true, aggregatingResults: true, trendChartType: 'AGGREGATION_ONLY',
+                        tools: [androidLintParser(pattern: 'android/**/build/reports/lint-results-*.xml'), kotlin(), java()]
+                }
+            }
+        }
         success {
             script {
                 postStatus('success')

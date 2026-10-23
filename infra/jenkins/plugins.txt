@@ -7,7 +7,6 @@ credentials-binding
 timestamper
 ws-cleanup
 junit
-pipeline-stage-view
 pipeline-graph-view
 ansicolor
 warnings-ng
