@@ -67,7 +67,7 @@ Epic: S15P31E104-166
 ### Tests for User Story 2
 
 - [x] T013 [P] [US2] command 중복 방지, 시작 ACK 10초 timeout, 단조 시각 offset, live packet 순서·중복·신뢰 표시와 심박 간격·최대 심박·zone 경계 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchLiveProtocolTest.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/HeartRatePolicyTest.kt)
-- [ ] T014 [P] [US2] 기존 006 `WatchLiveData`에 보정된 샘플만 방출하고 fallback 뒤 늦은 샘플을 버리는 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchLiveDataSourceTest.kt)
+- [x] T014 [P] [US2] 기존 006 `WatchLiveData`에 보정된 샘플만 방출하고 fallback 뒤 늦은 샘플을 버리는 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchLiveDataSourceTest.kt)
 
 ### Implementation for User Story 2
 
