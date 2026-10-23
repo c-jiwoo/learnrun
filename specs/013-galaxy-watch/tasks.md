@@ -90,7 +90,7 @@ Epic: S15P31E104-166
 ### Tests for User Story 3
 
 - [x] T020 [P] [US3] `(runId, seq)` 재전송 중복 제거, watch 우선 병합, Health Connect 심박 보충, 케이던스 미보충 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchSampleMergeTest.kt)
-- [ ] T021 [P] [US3] 종료 직후·10분 뒤·다음 앱 실행의 심박 공백 보충 coordinator 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinatorTest.kt)
+- [x] T021 [P] [US3] 종료 직후·10분 뒤·다음 앱 실행의 심박 공백 보충 coordinator 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinatorTest.kt)
 
 ### Implementation for User Story 3
 
