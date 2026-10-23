@@ -157,7 +157,12 @@ class InMemoryRunRepository(
         if (result.validate() is DomainResult.Failure) return validationFailure(ValidationCodes.REQUIRED, "tracking.endedAt")
         val run = find(id) ?: return notFound()
         if (!run.inProgress) return validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
-        val saved = save(run.copy(tracking = result.tracking, syncState = SyncState.PENDING))
+        // Room 구현처럼 008이 별도로 저장한 최신 신호를 종료 snapshot과 합친다.
+        val tracking =
+            result.tracking.copy(
+                fatigueSignals = upsert(result.tracking.fatigueSignals, run.tracking.fatigueSignals) { it.id },
+            )
+        val saved = save(run.copy(tracking = tracking, syncState = SyncState.PENDING))
         if (saved is DomainResult.Success && holdUpload) held.update { it + id }
         // 저장이 끝난 뒤에만 완료 이벤트를 낸다.
         if (saved is DomainResult.Success) events.emit(RunCompleted(id, origin))
