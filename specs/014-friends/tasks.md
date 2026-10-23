@@ -1,3 +1,5 @@
+Epic: S15P31E104-250
+
 # Tasks: 친구 (MVP2)
 
 **Input**: `specs/014-friends/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
@@ -16,7 +18,7 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-251)
 
 **Purpose**: 014 모듈·package 뼈대와 설정 기본값, 화면 디자인 확인
 
@@ -27,7 +29,7 @@
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-252)
 
 **Purpose**: 모든 User Story가 쓰는 저장 구조, 001 계약 1.2.0 profile 필드, 도메인 port, API·fake, push port, 공용 UI
 
@@ -51,7 +53,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 친구 코드로 친구를 맺고 정리한다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 친구 코드로 친구를 맺고 정리한다 (Priority: P1) 🎯 MVP (S15P31E104-253)
 
 **Goal**: 친구 코드·링크로 요청을 보내고, 수락·거절·삭제·차단·차단 해제를 하며, 거절·차단이 상대에게 드러나지 않는다. 요청·수락 push는 `FriendPushPublisher`로 보낸다(Phase 6 전에는 로그).
 
@@ -82,7 +84,7 @@
 - [ ] T035 [P] [US1] `DataStorePendingFriendCodeStore` 구현과 Hilt 바인딩 (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/DataStorePendingFriendCodeStore.kt)
 - [ ] T036 [US1] `FriendsHomeScreen` + ViewModel: 내 코드, "코드 복사"(클립보드), "링크 공유"(`Intent.ACTION_SEND` 공유 시트), "친구 추가", 받은 요청(수락·거절·차단), 보낸 요청("요청 보냄"), 친구 목록(삭제·차단 확인 dialog), 친구 수/상한, 빈 상태, 당겨서 새로고침. 친구의 기록·스테이지는 보여 주지 않는다 (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/home/)
 - [ ] T037 [US1] `AddFriendScreen` + ViewModel: 8자 입력(자동 대문자), 결과 code별 문구(research R8), 링크로 들어오면 코드 채움 (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/add/)
-- [ ] T038 [P] [US1] `BlockedPeersScreen` + ViewModel(해제 확인 dialog)과 `FriendSettingsScreen` 뼈대(차단 목록 진입, "친구 코드 다시 만들기" 확인 dialog. 토글은 US3) (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/blocks/, android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/settings/)
+- [ ] T038 [P] [US1] `BlockedPeersScreen` + ViewModel(해제 확인 dialog)과 `FriendSettingsScreen` 뼈대(차단 목록 진입, "친구 코드 다시 만들기" 확인 dialog. 두 토글은 Phase 5에서 더한다) (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/blocks/, android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/settings/)
 - [ ] T039 [US1] `FriendsNavigation`과 앱 연결: 친구 탭 placeholder를 `FriendsHomeScreen`으로, `settings/friends`·`settings/friends/blocks`·`friends/add?code=` route 추가, `MainActivity`에서 화면 lambda 주입 (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/navigation/FriendsNavigation.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt, android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt)
 - [ ] T040 [US1] 링크 수신: `AndroidManifest`에 `https://{공유 도메인}/f/*` App Link(`autoVerify`)와 `learnrun://friend` intent filter, `MainActivity.onCreate`·`onNewIntent`에서 `PendingFriendCodeStore.put`, NavHost가 로그인·온보딩 완료 뒤 값을 꺼내 `friends/add?code=`를 연다. `friendsEnabled=false`면 무시 (android/app/src/main/AndroidManifest.xml, android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt)
 - [ ] T041 [P] [US1] 공유 안내 페이지와 App Links 파일: nginx `location /f/`(정적 HTML. 코드 표시·"코드 복사"·"앱에서 열기" intent URL·설치 안내·"설치한 뒤 이 링크를 다시 눌러 주세요"), `location = /.well-known/assetlinks.json`(서명 SHA-256은 확인 필요라 자리만 둔다, research R5) (infra/nginx/learnrun.conf, infra/nginx/static/friend/index.html, infra/nginx/static/.well-known/assetlinks.json)
@@ -92,7 +94,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 친구가 달리기를 끝내면 알림을 받는다 (Priority: P1)
+## Phase 4: User Story 2 - 친구가 달리기를 끝내면 알림을 받는다 (Priority: P1) (S15P31E104-254)
 
 **Goal**: 공개를 켠 친구의 대상 달리기(5분 이상, 6시간 안 반영, 그날 첫 대상)를 수신을 켠 친구에게 닉네임·분만 담아 알린다.
 
@@ -119,7 +121,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 내 달리기를 알릴지, 친구 알림을 받을지 정한다 (Priority: P2)
+## Phase 5: User Story 3 - 내 달리기를 알릴지, 친구 알림을 받을지 정한다 (Priority: P2) (S15P31E104-255)
 
 **Goal**: 설정 > 친구에서 두 설정을 바꾸고, 첫 친구가 생기면 공개를 켤지 한 번 묻고, 알림 권한이 없으면 안내한다.
 
@@ -142,7 +144,7 @@
 
 ---
 
-## Phase 6: 012 push 연결
+## Phase 6: 012 push 연결 (S15P31E104-256)
 
 **Purpose**: 012 push 기반 위에서 실제 FCM으로 보내고 받는다. 012 tasks T004·T063~T066이 dev에 머지된 뒤 시작한다(research R3)
 
@@ -156,7 +158,7 @@
 
 ---
 
-## Phase 7: Polish & Cross-Cutting Concerns
+## Phase 7: Polish & Cross-Cutting Concerns (S15P31E104-257)
 
 **Purpose**: 다른 spec 문서 반영, 측정, 확인 필요 항목 정리, 전체 검증
 
