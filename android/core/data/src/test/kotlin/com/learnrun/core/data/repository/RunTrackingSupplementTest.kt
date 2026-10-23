@@ -142,6 +142,43 @@ class RunTrackingSupplementTest {
         }
 
     @Test
+    fun driftReplacementAndRemovalAreAtomicWithSummaryAndPreserveLiveSignals() =
+        runTest {
+            finishedRun()
+            val drift = fatigue.fatigueSignals.single()
+            val live =
+                drift.copy(
+                    id = Id(UUID.fromString("eeeeeeee-eeee-4eee-8eee-000000000002")),
+                    kind = FatigueSignalKind.OVERLOAD,
+                    spoken = true,
+                )
+            repository.supplementTracking(runId, fatigue.copy(fatigueSignals = listOf(live, drift)))
+            val before = stored()
+            val replacement = drift.copy(evidence = mapOf("decouplingPct" to 12.0))
+            assertEquals(
+                DomainResult.Success(Unit),
+                repository.updateFatigueHeartRate(
+                    runId,
+                    before.tracking.heartRateSamples.orEmpty(),
+                    fatigue.fatigueEvaluation,
+                    listOf(replacement),
+                ),
+            )
+            assertEquals(listOf(live, replacement), stored().tracking.fatigueSignals)
+            assertEquals(
+                DomainResult.Success(Unit),
+                repository.updateFatigueHeartRate(
+                    runId,
+                    before.tracking.heartRateSamples.orEmpty(),
+                    fatigue.fatigueEvaluation.copy(driftDetected = false),
+                    emptyList(),
+                ),
+            )
+            assertEquals(listOf(live), stored().tracking.fatigueSignals)
+            assertEquals(false, stored().tracking.fatigueEvaluation!!.driftDetected)
+        }
+
+    @Test
     fun `진행 중 신호 저장은 최신 진행 수치를 유지하고 같은 id를 갱신하며 outbox를 만든다`() =
         runTest {
             startRun()

@@ -75,24 +75,7 @@ object FatigueFinalCalculator {
             )
         val heartRate = heartRateSummary(run, context, rules)
         val finalEvaluation = heartRate.applyTo(evaluation)
-        val drift =
-            if (notEvaluated == null && heartRate.drift == true) {
-                val half = run.tracking.movingMs / 2
-                val at = frames.firstOrNull { it.movingMs >= half }?.at ?: endedAt
-                FatigueSignal(
-                    id = FatigueEngine.replayId(run.id, FatigueSignalKind.DRIFT, at),
-                    kind = FatigueSignalKind.DRIFT,
-                    startedAt = at,
-                    endedAt = endedAt,
-                    causes = listOf(FatigueCauses.HR_DRIFT),
-                    evidence = heartRate.evidence,
-                    sensitive = context.sensitive,
-                    spoken = false,
-                    ruleVersion = rules.version,
-                )
-            } else {
-                null
-            }
+        val drift = driftSignal(run, finalEvaluation, heartRate, context, rules, frames)
         return FatigueFinalResult(finalSignals + listOfNotNull(drift), finalEvaluation)
     }
 
@@ -103,6 +86,45 @@ object FatigueFinalCalculator {
         context: FatigueContext,
         rules: FatigueRuleSet = FatigueRuleSet.DEFAULT,
     ): FatigueEvaluation = heartRateSummary(run, context, rules).applyTo(evaluation)
+
+    /** 심박 요약과 파생 DRIFT만 다시 계산한다. 실시간 신호와 비심박 판정 값은 보존한다. */
+    fun recomputeHeartRateResult(
+        run: RunRecord,
+        evaluation: FatigueEvaluation,
+        context: FatigueContext,
+        rules: FatigueRuleSet = FatigueRuleSet.DEFAULT,
+    ): FatigueFinalResult {
+        val heartRate = heartRateSummary(run, context, rules)
+        val updated = heartRate.applyTo(evaluation)
+        val frames = if (updated.driftDetected == true) RecordFrameSource.frames(run) else emptyList()
+        return FatigueFinalResult(listOfNotNull(driftSignal(run, updated, heartRate, context, rules, frames)), updated)
+    }
+
+    private fun driftSignal(
+        run: RunRecord,
+        evaluation: FatigueEvaluation,
+        heartRate: HeartRateSummary,
+        context: FatigueContext,
+        rules: FatigueRuleSet,
+        frames: List<LiveRunFrame>,
+    ): FatigueSignal? =
+        if (evaluation.evaluated && heartRate.drift == true) {
+            val half = run.tracking.movingMs / 2
+            val at = frames.firstOrNull { it.movingMs >= half }?.at ?: requireNotNull(run.endedAt)
+            FatigueSignal(
+                id = FatigueEngine.replayId(run.id, FatigueSignalKind.DRIFT, at),
+                kind = FatigueSignalKind.DRIFT,
+                startedAt = at,
+                endedAt = requireNotNull(run.endedAt),
+                causes = listOf(FatigueCauses.HR_DRIFT),
+                evidence = heartRate.evidence,
+                sensitive = context.sensitive,
+                spoken = false,
+                ruleVersion = rules.version,
+            )
+        } else {
+            null
+        }
 
     private data class HeartRateSummary(
         val limit: Int? = null,

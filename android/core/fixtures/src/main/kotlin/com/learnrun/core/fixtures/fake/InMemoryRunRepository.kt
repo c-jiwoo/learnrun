@@ -9,7 +9,10 @@ import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.UserId
+import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.FatigueSignalKind
+import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.SyncState
@@ -62,8 +65,13 @@ class InMemoryRunRepository(
                     .filter { it.kind in query.kinds }
                     .filter { query.fromLocalDate == null || !it.start.localDate.isBefore(query.fromLocalDate) }
                     .filter { query.toLocalDate == null || !it.start.localDate.isAfter(query.toLocalDate) }
-                    .filter { query.beforeStartedAt == null || it.startedAt.isBefore(query.beforeStartedAt) }
-                    .sortedWith(compareByDescending<RunRecord> { it.startedAt }.thenBy { it.id.toString() })
+                    .filter {
+                        query.beforeStartedAt == null || it.startedAt.isBefore(query.beforeStartedAt) ||
+                            (
+                                it.startedAt == query.beforeStartedAt && query.beforeId != null &&
+                                    it.id.toString() < query.beforeId.toString()
+                            )
+                    }.sortedWith(compareByDescending<RunRecord> { it.startedAt }.thenByDescending { it.id.toString() })
                     .take(query.limit)
             }.distinctUntilChanged()
 
@@ -112,8 +120,9 @@ class InMemoryRunRepository(
 
     override suspend fun updateFatigueHeartRate(
         id: RunId,
-        expectedSamples: List<com.learnrun.core.domain.model.run.HeartRateSample>,
-        evaluation: com.learnrun.core.domain.model.run.FatigueEvaluation,
+        expectedSamples: List<HeartRateSample>,
+        evaluation: FatigueEvaluation,
+        driftSignals: List<FatigueSignal>?,
     ): DomainResult<Unit> {
         val run = find(id) ?: return notFound()
         val current = run.tracking.fatigueEvaluation
@@ -123,7 +132,17 @@ class InMemoryRunRepository(
         }
         return save(
             run.copy(
-                tracking = run.tracking.copy(fatigueEvaluation = current.withHeartRateFrom(evaluation)),
+                tracking =
+                    run.tracking.copy(
+                        fatigueEvaluation = current.withHeartRateFrom(evaluation),
+                        fatigueSignals =
+                            driftSignals?.let { replacement ->
+                                run.tracking.fatigueSignals.filterNot {
+                                    it.kind == FatigueSignalKind.DRIFT
+                                } +
+                                    replacement
+                            } ?: run.tracking.fatigueSignals,
+                    ),
                 syncState = SyncState.PENDING,
             ),
         )

@@ -58,11 +58,12 @@ interface RunRepository {
         signals: List<FatigueSignal>,
     ): DomainResult<Unit>
 
-    /** 종료 요약의 심박 값만 원자적으로 갱신한다. 계산에 쓴 표본이 바뀌었으면 HR_SAMPLES_CHANGED로 거절한다. */
+    /** 종료 요약의 심박 값과 DRIFT 신호를 원자적으로 갱신한다. driftSignals가 null이면 기존 신호를 유지한다. 계산에 쓴 표본이 바뀌었으면 HR_SAMPLES_CHANGED로 거절한다. */
     suspend fun updateFatigueHeartRate(
         id: RunId,
         expectedSamples: List<HeartRateSample>,
         evaluation: FatigueEvaluation,
+        driftSignals: List<FatigueSignal>? = null,
     ): DomainResult<Unit>
 
     /**
@@ -124,6 +125,7 @@ data class RunQuery(
     val toLocalDate: LocalDate? = null,
     val beforeStartedAt: Instant? = null,
     val limit: Int = 50,
+    val beforeId: RunId? = null,
 )
 
 /**

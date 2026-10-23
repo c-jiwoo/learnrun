@@ -19,8 +19,11 @@ import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.consent.ConsentSnapshot
+import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.GapSource
+import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.SyncState
@@ -68,8 +71,14 @@ class RunRepositoryImpl
                 .observeAccount(flowOf(emptyList())) { db, _ ->
                     db
                         .runDao()
-                        .observePage(query.kinds.toList(), query.fromLocalDate, query.toLocalDate, query.beforeStartedAt, query.limit)
-                        .map { page -> page.map { it.toDomain() } }
+                        .observePage(
+                            query.kinds.toList(),
+                            query.fromLocalDate,
+                            query.toLocalDate,
+                            query.beforeStartedAt,
+                            query.limit,
+                            query.beforeId?.toString(),
+                        ).map { page -> page.map { it.toDomain() } }
                 }.distinctUntilChanged()
 
         override suspend fun start(request: StartRequest): DomainResult<RunId> {
@@ -151,8 +160,9 @@ class RunRepositoryImpl
 
         override suspend fun updateFatigueHeartRate(
             id: RunId,
-            expectedSamples: List<com.learnrun.core.domain.model.run.HeartRateSample>,
-            evaluation: com.learnrun.core.domain.model.run.FatigueEvaluation,
+            expectedSamples: List<HeartRateSample>,
+            evaluation: FatigueEvaluation,
+            driftSignals: List<FatigueSignal>?,
         ): DomainResult<Unit> =
             update(id) { run, _ ->
                 val current = run.tracking.fatigueEvaluation
@@ -168,7 +178,19 @@ class RunRepositoryImpl
                     else -> {
                         DomainResult.Success(
                             Change(
-                                run.copy(tracking = run.tracking.copy(fatigueEvaluation = current.withHeartRateFrom(evaluation))),
+                                run.copy(
+                                    tracking =
+                                        run.tracking.copy(
+                                            fatigueEvaluation = current.withHeartRateFrom(evaluation),
+                                            fatigueSignals =
+                                                driftSignals?.let { replacement ->
+                                                    run.tracking.fatigueSignals.filterNot {
+                                                        it.kind == FatigueSignalKind.DRIFT
+                                                    } +
+                                                        replacement
+                                                } ?: run.tracking.fatigueSignals,
+                                        ),
+                                ),
                                 setOf(RunSection.TRACKING),
                             ),
                         )
