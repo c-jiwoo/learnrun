@@ -75,7 +75,7 @@ Epic: S15P31E104-217
 - [x] T021 [P] [US1] 상세 조합 테스트: `DETAIL_EQUALS`(SC-002), `NO_CADENCE`, `PAST_LOWER_STAGE`, `DURATION_CONTINUOUS`(SC-013, 과거 null은 정보 없음), `LATE_FEEDBACK`(HIDDEN 문장 없음, request 호출 0회), targetDistance `CALCULATING`/`MEASURED`/`INCOMPLETE`, 칼로리 `weightSource` (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordDetailAssemblerTest.kt)
 - [x] T022 [P] [US1] Compose UI 테스트: 목록·상세 표시, `EMPTY_BEFORE_ASSESSMENT`(002·005·003 미완료 절차 분기), `LATE_RPE`(판정·promotionApplied·사다리 불변), `REWARD_HEADER`(4/3회와 012 값), 상세 진입 시 "새 결과" 해제 (android/feature/records/src/test/kotlin/com/learnrun/feature/records/RecordsListDetailTest.kt)
 - [x] T023 [P] [US1] `LIST_500` 성능 테스트: run 500개에서 첫 page(30개) 표시까지 1초 이내 (android/benchmark/src/main/kotlin/com/learnrun/benchmark/RecordsBenchmark.kt)
-- [ ] T024 [P] [US1] `RunCompleted` 구독 테스트: `origin = SYNC_RESTORE`면 `markSeen(runId, RESTORE)`, `LOCAL_FINISH`·`WATCH_TRANSFER`면 열람 행을 만들지 않아 "새 결과"로 남음, 같은 이벤트 두 번이면 1행 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RunCompletedSubscriberTest.kt)
+- [x] T024 [P] [US1] `RunCompleted` 구독 테스트: `origin = SYNC_RESTORE`면 `markSeen(runId, RESTORE)`, `LOCAL_FINISH`·`WATCH_TRANSFER`면 열람 행을 만들지 않아 "새 결과"로 남음, 같은 이벤트 두 번이면 1행 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RunCompletedSubscriberTest.kt)
 
 ### Implementation for User Story 1
 
