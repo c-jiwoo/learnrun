@@ -1,0 +1,207 @@
+{
+  "schemaVersion": "1.0.0",
+  "scenarioId": "late-fatigue",
+  "revision": 1,
+  "name": "후반 페이스 저하·케이던스 하락 30분",
+  "seed": "1",
+  "generatorVersion": "simulator-1",
+  "baseline": {
+    "appVersion": "0.1.0",
+    "ruleVersions": {
+      "fatigue": "fatigue-1.1.0",
+      "tracking": "tracking-1"
+    },
+    "initialDataHash": "aefc688aa1a26511414d35fd19d02bad4458ea495fbd0d2822e2a6abfb3f3c6e"
+  },
+  "initialData": {
+    "profile": {
+      "experience": "CURRENT",
+      "birthYear": 1995
+    },
+    "history": [],
+    "checkIn": null,
+    "weather": [],
+    "startCondition": {
+      "start": {
+        "kind": "MAINTENANCE",
+        "goalSnapshot": {
+          "kind": "STAGE",
+          "goal": {
+            "axis": "DURATION",
+            "durationMs": 1500000
+          },
+          "ladderId": "6f0c2c1e-5a43-4b5e-9b3f-0d6a1c0e0006",
+          "stageNumber": 3,
+          "assessmentConfiguration": null,
+          "safetyLimitMs": null
+        },
+        "mode": "PHONE",
+        "startedAt": "2026-10-20T06:00:00Z",
+        "axis": "DURATION",
+        "targetDistanceMeters": null,
+        "ladderId": "6f0c2c1e-5a43-4b5e-9b3f-0d6a1c0e0006",
+        "currentStageNumber": 3,
+        "selectedStageNumber": 3,
+        "challengeStageNumber": null,
+        "challengeGoal": null,
+        "targetPace": {
+          "fastSecPerKm": 420.0,
+          "slowSecPerKm": 450.0
+        },
+        "zoneId": "Asia/Seoul",
+        "localDate": "2026-10-20",
+        "belongingWeek": "2026-10-19",
+        "weightKg": 65.0,
+        "weightSource": "DEFAULT",
+        "phonePosition": "POCKET",
+        "checkIn": null,
+        "aiConsentId": null,
+        "trainingConsentId": null,
+        "autoPause": true
+      },
+      "policyInput": null
+    },
+    "externalResponses": {
+      "weather": null,
+      "dem": null,
+      "watchRetry": null,
+      "healthConnect": null
+    }
+  },
+  "clock": {
+    "startedAt": "2026-10-20T15:00:00+09:00",
+    "zoneId": "Asia/Seoul",
+    "monotonicOriginNanos": "1000000000000",
+    "bootCount": 3
+  },
+  "endAtMs": 1800000,
+  "inputIntervalMs": 1000,
+  "initialSpeed": 60,
+  "runner": {
+    "fitness": "NORMAL",
+    "basePaceSecPerKm": 435.0,
+    "baseHeartRateBpm": 150.0,
+    "maxHeartRateBpm": 190.0,
+    "baseCadenceSpm": 170.0,
+    "movement": "RUN",
+    "walkPaceSecPerKm": 720.0,
+    "walkCadenceSpm": 100.0,
+    "overrides": {
+      "pace": null,
+      "heartRate": null,
+      "cadence": null
+    },
+    "fatigueCurve": {
+      "enabled": true,
+      "startAtMs": 900000,
+      "durationMs": 300000,
+      "endPaceSecPerKm": 500.0,
+      "endHeartRateBpm": 170.0,
+      "endCadenceSpm": 155.0
+    }
+  },
+  "course": {
+    "courseId": "han-river-east",
+    "revision": 1,
+    "name": "한강 동쪽 직선 4.4km",
+    "points": [
+      {
+        "lat": 37.5,
+        "lon": 127.0,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5,
+        "lon": 127.025,
+        "altitudeMeters": 10.0
+      },
+      {
+        "lat": 37.5,
+        "lon": 127.05,
+        "altitudeMeters": 10.0
+      }
+    ],
+    "repeatCount": 1,
+    "sections": []
+  },
+  "events": [
+    {
+      "eventId": "finish",
+      "atMs": 1800000,
+      "order": 0,
+      "kind": "RUN_COMMAND",
+      "payload": {
+        "action": "FINISH"
+      }
+    }
+  ],
+  "capabilities": {
+    "tracking": "REQUIRED",
+    "interval": "UNUSED",
+    "fatigue": "REQUIRED",
+    "report": "UNUSED",
+    "watch": "UNUSED"
+  },
+  "comparison": {
+    "precisionVersion": "simulator-1",
+    "recordIdentity": "logical-mapping"
+  },
+  "expected": {
+    "inputDigest": "14013cd660c25b56c109d586b55ef3898e06503284bcbfb2466c1fcf75e9c5d8",
+    "assertions": [
+      {
+        "id": "no-signal-before-20min",
+        "feature": "fatigue",
+        "atMs": 1200000,
+        "target": "fatigue",
+        "path": "",
+        "operator": "count",
+        "value": 0
+      },
+      {
+        "id": "one-signal",
+        "feature": "fatigue",
+        "atMs": 1800000,
+        "target": "fatigue",
+        "path": "",
+        "operator": "count",
+        "value": 1
+      },
+      {
+        "id": "signal-kind",
+        "feature": "fatigue",
+        "atMs": 1800000,
+        "target": "fatigue",
+        "path": "/0/kind",
+        "operator": "equals",
+        "value": "FATIGUE"
+      },
+      {
+        "id": "two-causes",
+        "feature": "fatigue",
+        "atMs": 1800000,
+        "target": "fatigue",
+        "path": "/0/causes",
+        "operator": "count",
+        "value": 2
+      },
+      {
+        "id": "no-pause",
+        "feature": "tracking",
+        "atMs": 1800000,
+        "target": "record",
+        "path": "/pauses",
+        "operator": "absent"
+      },
+      {
+        "id": "end-by-user",
+        "feature": "tracking",
+        "atMs": 1800000,
+        "target": "record",
+        "path": "/trackingEndReason",
+        "operator": "equals",
+        "value": "USER"
+      }
+    ]
+  }
+}

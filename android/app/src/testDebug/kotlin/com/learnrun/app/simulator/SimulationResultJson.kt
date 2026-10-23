@@ -41,7 +41,19 @@ fun SimulationResult.toJson(startedAt: Instant): JsonObject =
                         )
                     },
                 ),
-            "fatigue" to JsonArray(emptyList()),
+            "fatigue" to
+                JsonArray(
+                    fatigue.map {
+                        JsonObject(
+                            mapOf(
+                                "atMs" to JsonPrimitive(it.atMs),
+                                "kind" to JsonPrimitive(it.kind),
+                                "causes" to JsonArray(it.causes.map(::JsonPrimitive)),
+                                "closed" to JsonPrimitive(it.closed),
+                            ),
+                        )
+                    },
+                ),
             "report" to JsonNull,
             "samples" to JsonArray(samples.map { it.toJson(startedAt) }),
             "voiceLogs" to

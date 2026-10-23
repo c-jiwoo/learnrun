@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * T033~T035: 기본 시나리오를 실제 엔진으로 재생해 기대 결과(expected.assertions)와 입력 digest를 확인한다.
+ * T033~T036: 기본 시나리오를 실제 엔진으로 재생해 기대 결과(expected.assertions)와 입력 digest를 확인한다.
  * 기대값은 엔진을 돌린 값을 옮긴 것이 아니라 006 규칙에서 정했다. 근거:
  *
  * normal-run(목표 7:00~7:30/km, 25분 유지, 7:15/km로 26분, 오차·바람 없음)
@@ -38,6 +38,13 @@ import org.robolectric.annotation.Config
  * - pre-*·fast·recovery·cooldown: 전환마다 10초 전 예고와 전환 안내를 한 번씩 한다(빠른 6, 회복 6, 쿨다운 1).
  * - done: 쿨다운이 끝나면 "인터벌을 마쳤어요" 한 번(FR-029).
  * - no-goal-cue: 007은 006 목표 달성 안내를 끈다.
+ *
+ * late-fatigue(normal-run에 15:00부터 5분 동안 페이스 7:15→8:20/km, 케이던스 170→155spm 피로 곡선, 30분에 종료)
+ * 008 휴대폰 조건(research 6절): 최근 1분 케이던스 ≤ 기준×0.95 그리고 최근 1분 GAP 페이스 ≥ 기준×1.10이 2분 이어지면 FATIGUE. 기준은 3~8분.
+ * - no-signal-before-20min: 케이던스 161.5spm 이하는 17:51, 페이스 478.5초/km 이상은 18:20부터라 1분 평균과 2분 지속을 더하면 21:20 전에는 열리지 않는다.
+ * - one-signal·signal-kind: 곡선이 끝값을 유지해 신호는 하나 열린 채 이어진다.
+ * - two-causes: 케이던스 하락과 페이스 저하 두 원인(CADENCE_DROP, PACE_SLOWDOWN).
+ * 기록의 fatigueSignals는 종료 뒤 008 FatigueFinalizer가 보충하는데 harness는 finalizer를 돌리지 않아 달리는 중 신호만 본다.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -75,4 +82,7 @@ class BuiltInScenarioTest {
 
     @Test
     fun `interval-run 기대 결과`() = verify("interval-run")
+
+    @Test
+    fun `late-fatigue 기대 결과`() = verify("late-fatigue")
 }

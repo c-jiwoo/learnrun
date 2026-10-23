@@ -6,11 +6,15 @@ import com.learnrun.core.data.network.dto.toDto
 import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.interval.IntervalPolicy
+import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.VoiceLog
+import com.learnrun.core.domain.port.Patch
+import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.tracking.FinishReason
@@ -29,6 +33,11 @@ import com.learnrun.core.domain.tracking.RunWaiter
 import com.learnrun.core.domain.tracking.StageRunPolicy
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
+import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
+import com.learnrun.core.fixtures.fake.InMemoryRunRepository
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.fatigue.FakeIntervalSegmentsReader
+import com.learnrun.core.fixtures.fatigue.FakeMetronomeRequests
 import com.learnrun.core.simulator.input.DomainInputs
 import com.learnrun.core.simulator.input.InputChannel
 import com.learnrun.core.simulator.input.InputEnvelope
@@ -38,6 +47,9 @@ import com.learnrun.core.simulator.scenario.RunAction
 import com.learnrun.core.simulator.scenario.Scenario
 import com.learnrun.core.simulator.time.VirtualTimeline
 import com.learnrun.core.simulator.time.VirtualTimeline.Phase
+import com.learnrun.feature.fatigue.FatigueContextLoader
+import com.learnrun.feature.fatigue.FatigueSession
+import com.learnrun.feature.fatigue.FatigueSignalFeed
 import com.learnrun.feature.tracking.audio.SpeakOutcome
 import com.learnrun.feature.tracking.audio.VoiceGuidanceQueue
 import com.learnrun.feature.tracking.audio.VoiceOutput
@@ -57,6 +69,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import java.time.Duration
 
 /**
@@ -106,6 +121,25 @@ class SimulationHarness(
         )
     private val voice = RecordingGuidance(queue) { timeline.nowMs }
 
+    // 008 피로 판정. 앱처럼 엔진 세션 이벤트·샘플을 구독하고, 신호는 feed로 엔진에 돌려준다. 001 저장은 메모리 저장소다.
+    private val ids = SeededIdGenerator(scenario.seed)
+    private val runs = InMemoryRunRepository(USER_ID, timeline.clock, ids)
+    private val profiles = InMemoryProfileRepository(USER_ID, timeline.clock, ids)
+    private val fatigueFeed = FatigueSignalFeed()
+    private val fatigue =
+        FatigueSession(
+            reader = holder,
+            segments = FakeIntervalSegmentsReader(),
+            voice = voice,
+            metronome = FakeMetronomeRequests(),
+            runs = runs,
+            contexts = FatigueContextLoader(runs, profiles),
+            feed = fatigueFeed,
+            ids = SeededIdGenerator(scenario.seed),
+            scope = scope.backgroundScope,
+        )
+    val fatigueSignals = mutableListOf<Pair<Long, FatigueSignal>>()
+
     val engine: RunEngine
     private val runner: RunEngineRunner
 
@@ -147,13 +181,14 @@ class SimulationHarness(
             RunEngineRunner(
                 engine = engine,
                 locations = NoLocations,
-                fatigueSignals = emptyFlow(),
+                fatigueSignals = fatigueFeed.events,
                 monotonic = timeline.monotonic,
                 dispatcher = dispatcher,
                 waiter = timeline.waiter,
             )
         holder.samples.onEach { samples += it }.launchIn(scope.backgroundScope)
         holder.events.onEach { events += timeline.nowMs to it }.launchIn(scope.backgroundScope)
+        fatigueFeed.events.onEach { fatigueSignals += timeline.nowMs to it }.launchIn(scope.backgroundScope)
     }
 
     /** 종료 명령까지 재생한다. 끝나지 않으면 [limitMs]에서 멈춘다. */
@@ -170,6 +205,9 @@ class SimulationHarness(
 
     /** 엔진을 시작하고 입력·명령 일정을 잡는다. [run] 대신 직접 진행할 때 쓴다. */
     fun start() {
+        scope.launch { seedRepositories() }
+        scope.runCurrent()
+        fatigue.install()
         queue.start()
         runner.launch(scope.backgroundScope)
         scope.launch { engine.begin() }
@@ -180,6 +218,19 @@ class SimulationHarness(
             timeline.schedule(event.atMs, Phase.EVENT) { scope.launch { command(command.action) } }
         }
         scheduleInputTick(0)
+    }
+
+    // 008이 읽는 진행 중 run과 프로필(경력·출생 연도). 프로필은 initialData.profile의 001 필드 이름 그대로 읽는다.
+    private suspend fun seedRepositories() {
+        val record = (SimulatorStart.record(scenario, runId, USER_ID) as DomainResult.Success).value
+        check(runs.restore(record) is DomainResult.Success) { "진행 중 run을 저장하지 못했다" }
+        val profile = scenario.initialData["profile"] as? JsonObject ?: return
+        profiles.patch(
+            ProfilePatch(
+                experience = (profile["experience"] as? JsonPrimitive)?.let { Patch.Set(Experience.valueOf(it.content)) } ?: Patch.Keep,
+                birthYear = (profile["birthYear"] as? JsonPrimitive)?.intOrNull?.let { Patch.Set(it) } ?: Patch.Keep,
+            ),
+        )
     }
 
     private fun scheduleInputTick(atMs: Long) {
@@ -223,6 +274,7 @@ class SimulationHarness(
             inputDigest = InputGenerator.digest(generatedInputs),
             samples = samples.toList(),
             events = events.toList(),
+            fatigue = fatigueSignals.map { (at, signal) -> FatigueEvent(at, signal.kind.name, signal.causes, signal.endedAt != null) },
             coaching =
                 coaching.map { (at, request) ->
                     CoachingDecision(at, request.phraseKey, request.source.name, request.args.toSortedMap())
@@ -333,8 +385,17 @@ data class SpokenLog(
     val text: String,
 )
 
+/** 008이 연 신호와 닫은 신호. 열고 닫을 때마다 한 줄이다. */
+data class FatigueEvent(
+    val atMs: Long,
+    val kind: String,
+    val causes: List<String>,
+    val closed: Boolean,
+)
+
 data class SimulationResult(
     val inputDigest: String,
+    val fatigue: List<FatigueEvent>,
     val samples: List<RunSample>,
     val events: List<Pair<Long, RunEvent>>,
     val coaching: List<CoachingDecision>,
