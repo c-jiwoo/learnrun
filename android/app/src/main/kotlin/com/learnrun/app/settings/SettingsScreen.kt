@@ -2,6 +2,7 @@ package com.learnrun.app.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -73,6 +74,8 @@ fun SettingsScreen(
     featureFlags: AppFeatureFlags,
     onItemClick: (SettingsItem) -> Unit,
     modifier: Modifier = Modifier,
+    // "목표·달리기"의 자동 일시정지는 다른 화면으로 가지 않고 이 자리에서 바로 켜고 끈다(005 FR-029). 없으면 일반 항목이다.
+    autoPauseItem: (@Composable () -> Unit)? = null,
 ) {
     val items = visibleSettingsItems(featureFlags).groupBy { it.group }
     // 항목 수가 적어 LazyColumn 대신 모두 그린다.
@@ -94,6 +97,10 @@ fun SettingsScreen(
                         .testTag(SettingsTestTags.GROUP_HEADER),
             )
             items[group].orEmpty().forEach { item ->
+                if (item == SettingsItem.AUTO_PAUSE && autoPauseItem != null) {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag(SettingsTestTags.item(item))) { autoPauseItem() }
+                    return@forEach
+                }
                 ListItem(
                     headlineContent = { Text(text = stringResource(item.title)) },
                     modifier =

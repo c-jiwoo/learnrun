@@ -105,6 +105,7 @@ import com.learnrun.feature.prerun.PreRunEntry
 import com.learnrun.feature.prerun.PreRunRoute
 import com.learnrun.feature.prerun.PreRunSlots
 import com.learnrun.feature.prerun.PreRunViewModel
+import com.learnrun.feature.prerun.settings.AutoPauseSetting
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.SendToWatch
@@ -377,6 +378,7 @@ fun LearnRunNavHost(
             composable(LearnRunRoutes.SETTINGS) {
                 SettingsScreen(
                     featureFlags = featureFlags,
+                    autoPauseItem = profiles?.let { repository -> { AutoPauseSetting(repository) } },
                     onItemClick = { item ->
                         // "목표·달리기"의 "실력 재기"는 003 재측정 진입으로 간다(FR-018).
                         navController.navigate(
@@ -824,6 +826,7 @@ private fun PreRunStart(
                         null
                     },
                 profiles = profileFlow,
+                profileRepository = profiles,
                 gps = gps,
                 gpsMonitor = gpsMonitor,
                 onGpsQuality = { Log.d("PreRun", "출발 준비 GPS 정확도=${it.accuracyMeters}m") },
