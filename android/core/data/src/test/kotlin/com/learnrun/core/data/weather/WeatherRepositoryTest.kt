@@ -10,10 +10,15 @@ import com.learnrun.core.data.weather.remote.WindForecastDto
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.prerun.model.WindForecast
+import com.learnrun.core.domain.tracking.LocationFix
+import com.learnrun.core.domain.tracking.LocationUpdates
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.prerun.FakeLocationUpdates
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
@@ -151,6 +156,83 @@ class WeatherRepositoryTest {
             }
         }
 
+    @Test
+    fun `위치 요청 오류가 나면 잠시 뒤 다시 구독해 날씨를 받는다`() =
+        runTest {
+            var failures = 1
+            val flaky =
+                object : LocationUpdates by locations {
+                    // 위임은 인자 없는 fixes()도 원본으로 보내므로 함께 재정의한다.
+                    override fun fixes(): Flow<LocationFix> = fixes {}
+
+                    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
+                        flow {
+                            if (failures-- > 0) throw IllegalStateException("registration failed")
+                            emitAll(locations.fixes(onRegistered))
+                        }
+                }
+
+            WeatherRepositoryImpl(account.databases, flaky, api, clock).forecasts().test {
+                assertEquals(WindForecast.Loading, awaitItem())
+                assertEquals(WindForecast.Unavailable, awaitItem())
+
+                sendFix(accuracy = 150.0)
+
+                assertEquals(WindForecast.Loaded(hours, strongWind = true), awaitItem())
+            }
+        }
+
+    @Test
+    fun `요청이 실패하면 1분 뒤 다음 fix에서 정확도와 상관없이 다시 묻는다`() =
+        runTest {
+            api.status = 503
+
+            repository.forecasts().test {
+                skipItems(1)
+                sendFix(accuracy = 5.0)
+                assertEquals(WindForecast.Unavailable, awaitItem())
+
+                clock.advance(Duration.ofSeconds(30))
+                sendFix(accuracy = 5.0)
+                api.status = 200
+                clock.advance(Duration.ofSeconds(31))
+                sendFix(accuracy = 150.0)
+
+                assertEquals(WindForecast.Loaded(hours, strongWind = true), awaitItem())
+                assertEquals(2, api.queries.size)
+            }
+        }
+
+    @Test
+    fun `빈 hours 응답은 캐시하지 않고 Unavailable이다`() =
+        runTest {
+            api.emptyHours = true
+
+            repository.forecasts().test {
+                skipItems(1)
+                sendFix(accuracy = 5.0)
+
+                assertEquals(WindForecast.Unavailable, awaitItem())
+                assertNull(cached())
+            }
+        }
+
+    @Test
+    fun `1시간 안 캐시라도 10km 넘게 떨어진 곳에서 다시 받지 못하면 그 예보를 쓰지 않는다`() =
+        runTest {
+            api.status = 503
+            storeCache(fetchedAgo = Duration.ofMinutes(30))
+
+            repository.forecasts().test {
+                assertEquals(WindForecast.Loading, awaitItem())
+                assertEquals(WindForecast.Loaded(hours, strongWind = true), awaitItem())
+
+                sendFix(accuracy = 5.0, latitude = QUERY_LAT + 0.2)
+
+                assertEquals(WindForecast.Unavailable, awaitItem())
+            }
+        }
+
     private suspend fun ReceiveTurbine<WindForecast>.sendFix(
         accuracy: Double,
         latitude: Double = QUERY_LAT,
@@ -187,6 +269,7 @@ class WeatherRepositoryTest {
         val queries = mutableListOf<Pair<Double, Double>>()
         var delayMs = 0L
         var status = 200
+        var emptyHours = false
 
         override suspend fun wind(
             latitude: Double,
@@ -203,7 +286,12 @@ class WeatherRepositoryTest {
                     provider = "FAKE",
                     issuedAt = Instant.parse("2026-10-23T04:30:00Z"),
                     servedAt = clock.now(),
-                    hours = this@WeatherRepositoryTest.hours.map { WeatherHourDto(it.at, it.windSpeedMps, it.windDirectionDegrees) },
+                    hours =
+                        if (emptyHours) {
+                            emptyList()
+                        } else {
+                            this@WeatherRepositoryTest.hours.map { WeatherHourDto(it.at, it.windSpeedMps, it.windDirectionDegrees) }
+                        },
                     attribution = "기상청",
                 ),
             )
