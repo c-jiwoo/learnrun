@@ -54,6 +54,12 @@ credentials:
               scope: GLOBAL
               username: "${GITLAB_USERNAME}"
               password: "${GITLAB_API_TOKEN}"
+          # Jenkinsfile이 대기열 수를 읽을 때 쓴다(Mattermost 빌드 시작 알림).
+          - usernamePassword:
+              id: "jenkins-api"
+              scope: GLOBAL
+              username: "admin"
+              password: "${JENKINS_ADMIN_PASSWORD}"
           - string:
               id: "mattermost-webhook"
               scope: GLOBAL
