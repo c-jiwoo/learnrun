@@ -179,7 +179,7 @@ Epic: S15P31E104-241
 
 **Purpose**: 계정 삭제·로그아웃 정리, 복원 조회, 001 주석 정리, 지표, 실기기 검증
 
-- [ ] T071 [P] `GET /me/engagement`(누적 XP·최고 연속 기록·알림 설정) 구현과 새 기기 복원 때 호출 연결 (server/src/main/java/com/learnrun/engagement/api/EngagementController.java)
+- [x] T071 [P] `GET /me/engagement`(누적 XP·최고 연속 기록·알림 설정) 구현. 앱 복원은 `XpAwardSyncPart`·`StreakSyncPart`·`NotificationSettingsSyncPart`가 같은 값을 받으므로 앱에서 따로 부르지 않는다(누적 XP는 로컬 적립 행의 합이라 요약 값으로 채울 수 없다, 2026-10-23 구현 결정) (server/src/main/java/com/learnrun/engagement/api/EngagementController.java)
 - [ ] T072 계정 삭제 정리(서버): 012 테이블(`xp_awards`·`streak_weeks`·`streak_best`·`notification_settings`·`reminder_logs`) 삭제를 001 `DELETE /me` 절차에 포함 (server/src/main/java/com/learnrun/engagement/EngagementAccountDeletionHandler.java)
 - [ ] T073 앱 정리 흐름: 이 기기 계정 삭제 확정 때와 다른 기기의 API 401/403(001 로컬 정리)에서 `ReminderScheduler.cancelAll()`·표시 중 `run_reminder` 알림 제거, 로그아웃은 이 기기 예약만 취소 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/EngagementSessionCleanup.kt)
 - [ ] T074 [P] 001 코드 주석 정리: `accountHint`의 "012 계정 삭제 FCM 대조용" 주석을 001 data-model 1절 문구("지금은 읽는 곳이 없다, 하위 호환을 위해 둔다")로 바꾼다. 필드·동작은 바꾸지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/db/entity/AccountEntities.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/model/User.kt)
