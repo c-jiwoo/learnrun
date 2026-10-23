@@ -1,6 +1,8 @@
 package com.learnrun.core.data.prerun
 
+import com.learnrun.core.data.prerun.location.GpsFixMonitor
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -11,6 +13,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class PreRunDataModule {
+    @Binds
+    abstract fun gps(implementation: GpsFixMonitor): PreRunGpsMonitor
+
     @Binds
     @Singleton
     abstract fun drafts(implementation: PreRunDraftRepositoryImpl): PreRunDraftRepository

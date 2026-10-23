@@ -47,15 +47,15 @@ import com.learnrun.feature.tracking.source.BarometerSource
 import com.learnrun.feature.tracking.source.StepCounterSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,8 +73,8 @@ import java.util.UUID
 /**
  * T018: 휴대폰+워치 시작 전 워치 확인을 실제 006 controller·Room 시작 트랜잭션과 연결해 본다(013 FR-012).
  * 001 시작 조건은 저장 뒤 바꿀 수 없으므로, 확인 결과에 따라 처음부터 맞는 방식으로 저장되는지 확인한다.
+ * 엔진은 Dispatchers.Default에서 실행되므로 가상 시간 대신 runBlocking으로 위치 등록 대기와 시간 기준을 맞춘다.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
 class PhoneWatchStartFallbackTest {
@@ -151,7 +151,12 @@ class PhoneWatchStartFallbackTest {
                     voice,
                     holder,
                     object : LocationUpdates {
-                        override fun fixes(): Flow<LocationFix> = emptyFlow()
+                        // 위치 요청 등록만 알리고 fix는 내지 않는다. 006은 등록을 확인해야 시작한다(005 T067).
+                        override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
+                            flow {
+                                onRegistered()
+                                awaitCancellation()
+                            }
 
                         override fun availability(): Flow<LocationAvailability> = emptyFlow()
                     },
@@ -218,7 +223,7 @@ class PhoneWatchStartFallbackTest {
 
     @Test
     fun `워치 확인이 없으면 휴대폰만과 기본 위치로 저장하고 한 번 알린다`() =
-        runTest {
+        runBlocking {
             val starter =
                 RecordingStarter { request ->
                     val fallback =
@@ -245,7 +250,7 @@ class PhoneWatchStartFallbackTest {
 
     @Test
     fun `워치 확인이 되면 휴대폰+워치로 저장하고 알리지 않는다`() =
-        runTest {
+        runBlocking {
             val starter = RecordingStarter { WatchStartDecision(it.withRunId(), fellBack = false) }
             val controller = controllerFor(starter)
 
@@ -260,7 +265,7 @@ class PhoneWatchStartFallbackTest {
 
     @Test
     fun `휴대폰만 요청은 워치 확인을 부르지 않는다`() =
-        runTest {
+        runBlocking {
             val starter = RecordingStarter { WatchStartDecision(it, fellBack = false) }
             val controller = controllerFor(starter)
             val phone = phoneWatchRequest(RunMode.PHONE).let { it.copy(start = it.start.copy(phonePosition = PhonePosition.ARMBAND)) }

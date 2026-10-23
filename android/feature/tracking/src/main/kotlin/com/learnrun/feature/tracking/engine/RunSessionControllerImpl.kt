@@ -46,7 +46,8 @@ import javax.inject.Singleton
 
 /**
  * 시작·일시정지·종료·복구 명령(contracts/run-session.md, T040). 시작은 005 시작 버튼과 003 측정 시작이 부른다.
- * 처리 순서: `StageRepository.prepareStart` → [RunStartStore](run 생성·정책 보충값·세션 행 한 트랜잭션) → 엔진 시작 → FGS 시작.
+ * 처리 순서: `StageRepository.prepareStart` → [RunStartStore](run 생성·정책 보충값·세션 행 한 트랜잭션)
+ * → 추적 구독의 위치 요청 등록 확인 → 엔진 시작 → FGS 시작 요청.
  * FGS를 띄우지 못하면 같은 run을 START_FAILED·거리 0으로 닫고 Validation([FOREGROUND_START_FAILED]) 실패를 돌려준다.
  * 휴대폰+워치는 저장 전에 013 [WatchMeasurementStarter]로 워치 시작을 확인한다. 확인이 없으면 013이 돌려준 휴대폰만 요청으로
  * 시작하고 화면에 한 번 알린다. 001 시작 조건은 저장 뒤 바꿀 수 없어서 저장 전에 정한다(013 FR-012).
@@ -73,6 +74,7 @@ class RunSessionControllerImpl
         companion object {
             /** start·recover(RESUME)가 FGS를 띄우지 못해 run을 START_FAILED로 닫았을 때의 Validation 코드. */
             const val FOREGROUND_START_FAILED = "FOREGROUND_START_FAILED"
+            const val LOCATION_REGISTRATION_FAILED = "LOCATION_REGISTRATION_FAILED"
 
             private const val ASSESSMENT_LIMIT = 50
         }
@@ -117,11 +119,11 @@ class RunSessionControllerImpl
                     }.flatMap { record ->
                         val launched = factory.create(RunContext.of(record), store.active()!!, null, policy, effective.policyInput)
                         launch(launched)
-                        launched.onEngine {
-                            if (decision.fellBack) markWatchStartFailed()
-                            begin()
+                        // 엔진이 시작하기 전에 표시해 첫 스냅샷부터 안내가 실린다(013 FR-012).
+                        if (decision.fellBack) launched.onEngine { markWatchStartFailed() }
+                        launched.beginAfterLocationRegistered().flatMap {
+                            launched.closeIfForegroundFailed(startForeground()).map { record.id }
                         }
-                        launched.closeIfForegroundFailed(startForeground()).map { record.id }
                     }
             }
 

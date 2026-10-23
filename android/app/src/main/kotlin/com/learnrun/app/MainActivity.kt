@@ -18,6 +18,8 @@ import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.RunPolicySlot
+import com.learnrun.app.watch.WatchSettingsDependencies
+import com.learnrun.app.watch.WatchSettingsDestination
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
@@ -26,6 +28,7 @@ import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
@@ -67,6 +70,9 @@ class MainActivity : ComponentActivity() {
     lateinit var preRunDrafts: PreRunDraftRepository
 
     @Inject
+    lateinit var preRunGpsMonitor: PreRunGpsMonitor
+
+    @Inject
     lateinit var clock: Clock
 
     @Inject
@@ -83,6 +89,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var voiceGuidance: VoiceGuidanceSettings
+
+    @Inject
+    lateinit var watchSettings: WatchSettingsDependencies
 
     // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
     private val openRunSignal = MutableStateFlow(0)
@@ -123,6 +132,7 @@ class MainActivity : ComponentActivity() {
                                 stages = stages,
                                 profiles = foundation.profiles,
                                 preRunDrafts = preRunDrafts,
+                                preRunGpsMonitor = preRunGpsMonitor,
                                 preRunController = runController,
                                 preRunClock = clock,
                                 preRunIds = ids,
@@ -148,6 +158,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 },
                                 voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
+                                watchSettings = { onBack -> WatchSettingsDestination(watchSettings, onBack) },
                                 runRequested = running,
                                 openRunSignal = openSignal,
                             )

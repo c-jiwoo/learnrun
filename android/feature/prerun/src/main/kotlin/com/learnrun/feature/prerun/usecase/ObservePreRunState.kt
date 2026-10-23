@@ -17,6 +17,7 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.prerun.RunModePolicy
+import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunCheckIn
 import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
@@ -29,6 +30,8 @@ import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.StageSelection
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.stage.usecase.ResolveRunSelection
+import com.learnrun.core.domain.tracking.LocationAvailability
+import com.learnrun.core.domain.tracking.LocationUpdates
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.feature.prerun.PreRunEntry
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +48,7 @@ class ObservePreRunState(
     private val profiles: Flow<UserProfile?> = flowOf(null),
     private val stages: Flow<StageState?> = flowOf(null),
     private val heartRateBasis: Flow<HeartRateBasis?> = flowOf(null),
+    private val locations: LocationUpdates? = null,
     private val watchStatuses: Flow<WatchStatus> = flowOf(WatchStatus.NOT_PAIRED),
 ) {
     /**
@@ -126,6 +130,10 @@ class ObservePreRunState(
                 combine(profiles, stages, drafts, watchStatuses) { profile, stage, draft, watch ->
                     withRunMode(assessmentState(entry.type, profile, stage), profile, draft, watch)
                 }
+            }
+        }.let { states ->
+            combine(states, locations?.availability() ?: flowOf(LocationAvailability.AVAILABLE)) { state, availability ->
+                state.copy(gps = if (availability == LocationAvailability.OFF) GpsStatus.LOCATION_OFF else GpsStatus.SEARCHING)
             }
         }
 

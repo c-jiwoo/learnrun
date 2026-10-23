@@ -34,6 +34,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- phone 설정의 "워치에서 권한 허용"이 RemoteActivityHelper로 연다(core:data WatchRemoteLauncher.WATCH_APP_URI). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="watch"
+                    android:pathPrefix="/permission"
+                    android:scheme="learnrun" />
+            </intent-filter>
         </activity>
 
         <!-- fake flavor에서는 비활성화하고 P2의 Fake 계약으로 교체한다. -->
