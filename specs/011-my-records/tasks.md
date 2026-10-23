@@ -1,3 +1,5 @@
+Epic: S15P31E104-217
+
 # Tasks: 나의 기록
 
 **Input**: `specs/011-my-records/`의 spec.md, plan.md, research.md, data-model.md, contracts/(android-records.md, openapi.yaml), quickstart.md
@@ -24,18 +26,18 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-218)
 
 **Purpose**: 011 기능 모듈과 서버 패키지만 만든다. 저장소 전체 초기화는 001 Setup이 끝낸 상태를 전제로 한다.
 
-- [ ] T001 `feature/records` 모듈을 만들고 Compose·Hilt·Paging 의존성과 `settings.gradle.kts` include를 추가한다 (android/feature/records/build.gradle.kts, android/settings.gradle.kts)
-- [ ] T002 [P] Paging 3(`androidx.paging`, `room-paging`) 버전을 카탈로그에 고정하고 `core/data`에 의존성을 추가한다 (android/gradle/libs.versions.toml, android/core/data/build.gradle.kts)
-- [ ] T003 [P] `RecordsDestinations`에 `records/list`, `records/detail/{runId}`, `records/growth`, `records/album/{yyyy-MM}`, `records/weight` 경로를 만들고 001 하단 탭 records에 연결한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/navigation/RecordsDestinations.kt)
-- [ ] T004 [P] 서버 `training` 패키지의 설정 클래스를 만들고 `@Scheduled`를 켠다. `weight`·`milestone` 패키지는 각 phase에서 만든다 (server/src/main/java/com/learnrun/training/TrainingConfig.java)
+- [x] T001 `feature/records` 모듈을 만들고 Compose·Hilt·Paging 의존성과 `settings.gradle.kts` include를 추가한다 (android/feature/records/build.gradle.kts, android/settings.gradle.kts)
+- [x] T002 [P] Paging 3(`androidx.paging`, `room-paging`) 버전을 카탈로그에 고정하고 `core/data`에 의존성을 추가한다 (android/gradle/libs.versions.toml, android/core/data/build.gradle.kts)
+- [x] T003 [P] `RecordsDestinations`에 `records/list`, `records/detail/{runId}`, `records/growth`, `records/album/{yyyy-MM}`, `records/weight` 경로를 만들고 001 하단 탭 records에 연결한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/navigation/RecordsDestinations.kt)
+- [x] T004 [P] 서버 `training` 패키지의 설정 클래스를 만들고 `@Scheduled`를 켠다. `weight`·`milestone` 패키지는 각 phase에서 만든다 (server/src/main/java/com/learnrun/training/TrainingConfig.java)
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-219)
 
 **Purpose**: 모든 User Story가 같이 쓰는 port·read model·fixture·완료 기록 view·케이던스 요약·그래프 기본형과, 002(P2)·013이 먼저 써야 하는 체중 기록 저장(`WeightRecordRepository`)을 만든다. 002·009·013이 컴파일할 port 정의도 여기서 먼저 연다.
 
@@ -61,7 +63,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 지난 달리기를 목록에서 찾아 자세히 본다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 지난 달리기를 목록에서 찾아 자세히 본다 (Priority: P1) 🎯 MVP (S15P31E104-220)
 
 **Goal**: 저장된 달리기를 최신순으로 보고, 하나를 열어 001 기록 값 그대로의 상세·그래프·체감 강도 후속 입력·늦은 피드백·보상 내역을 본다.
 
@@ -91,7 +93,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 요즘 얼마나 달리는지와 이번 주 진행을 한눈에 본다 (Priority: P1)
+## Phase 4: User Story 2 - 요즘 얼마나 달리는지와 이번 주 진행을 한눈에 본다 (Priority: P1) (S15P31E104-221)
 
 **Goal**: 최근 7일 평균(거리·이동 시간·합산 페이스·가중 케이던스)과 1km 구간 평균 페이스, 이번 주 요일별 거리와 004 인정 횟수 N/M을 현재 단계와 구분해 보여 준다.
 
@@ -115,7 +117,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 처음보다 얼마나 늘었는지 본다 (Priority: P2)
+## Phase 5: User Story 3 - 처음보다 얼마나 늘었는지 본다 (Priority: P2) (S15P31E104-222)
 
 **Goal**: 최초 유효 측정부터 재측정·기록 도전 결과를 같은 지표·목표 거리·측정 구성끼리만 이어서 보여 주고, 측정 지속 시간과 도전 이동 시간, 실측 완주와 예상값을 분리한다.
 
@@ -138,7 +140,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 누적 거리를 재미있는 비교로 본다 (Priority: P2)
+## Phase 6: User Story 4 - 누적 거리를 재미있는 비교로 본다 (Priority: P2) (S15P31E104-223)
 
 **Goal**: 모든 저장 기록의 누적 거리를 비교 대상 문구로 보여 주고, 처음 넘은 대상을 이정표로 남겨 009가 한 번만 축하하게 한다. `DistanceMilestone`은 011이 소유하고 009는 `celebratedAt`만 쓴다.
 
@@ -168,7 +170,7 @@
 
 ---
 
-## Phase 7: User Story 5 - 달린 날을 앨범으로 본다 (Priority: P2)
+## Phase 7: User Story 5 - 달린 날을 앨범으로 본다 (Priority: P2) (S15P31E104-224)
 
 **Goal**: 달린 날을 월별 4×4 격자로 보여 주고, 각 달 안에서 16일 단위로 페이지를 넘기며 사진 카드·자동 카드·오늘·하루 여러 번을 구분한다.
 
@@ -190,7 +192,7 @@
 
 ---
 
-## Phase 8: User Story 6 - 주간 칼로리와 체중 흐름을 본다 (Priority: P3)
+## Phase 8: User Story 6 - 주간 칼로리와 체중 흐름을 본다 (Priority: P3) (S15P31E104-225)
 
 **Goal**: 이번 주 저장 칼로리 합과 일별 대표 체중 추이를 출처와 함께 보여 주고, 감량이 빠르면 그 주에 한 번 안내한다. 체중 기록 저장(`WeightRecordRepository`)은 Foundational에 있고, 이 phase는 화면·감량 안내·체중 서버 동기화를 붙인다.
 
@@ -219,7 +221,7 @@
 
 ---
 
-## Phase 9: User Story 7 - 내 기록이 가명 처리돼 학습에 쓰인다 (Priority: P3)
+## Phase 9: User Story 7 - 내 기록이 가명 처리돼 학습에 쓰인다 (Priority: P3) (S15P31E104-226)
 
 **Goal**: 서버에서 개인화 학습 동의 기간에 시작한 달리기만 가명 학습용 기록으로 만들고, 대응표는 분리하며, 철회 24시간·보관 2년·계정 삭제 규칙대로 지운다. 앱에는 API를 열지 않는다.
 
@@ -249,7 +251,7 @@
 
 ---
 
-## Phase 10: Polish & Cross-Cutting Concerns
+## Phase 10: Polish & Cross-Cutting Concerns (S15P31E104-227)
 
 **Purpose**: fake를 실제 port로 바꾸고 다른 spec과의 통합, 회귀 묶음, 문구 점검, 검증 기록을 마친다.
 
