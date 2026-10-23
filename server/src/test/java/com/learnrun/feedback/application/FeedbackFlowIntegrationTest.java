@@ -4,16 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.learnrun.consent.ConsentKind;
 import com.learnrun.feedback.adapter.fake.FakeFeedbackProvider;
 import com.learnrun.feedback.adapter.fake.FakeScript;
 import com.learnrun.feedback.port.FeedbackProvider;
-import com.learnrun.run.BatchItemResult;
-import com.learnrun.run.BatchItemStatus;
-import com.learnrun.run.RunBatch;
 import com.learnrun.run.RunSamples;
 import com.learnrun.run.RunSyncService;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
@@ -21,7 +16,6 @@ import com.learnrun.support.TestAccount;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -39,9 +33,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  * 다시 보내거나 보강 요청을 여러 번 해도 외부 호출은 한 번이다. 시작 시각이 같아도 runId가 다르면 각각 만든다. 같은 계정은 worker 하나만 집는다.
  */
 class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
-  private static final Instant AGREED_AT = Instant.parse("2026-10-20T00:00:00Z");
-  // 동의 문서 seed 발효(2026-10-19) 뒤, 실제 현재 시각보다 앞. 테스트 토큰이 실제 시각으로 발급되므로 시계를 고정하지 않는다.
-  private static final Instant STARTED_AT = Instant.parse("2026-10-21T22:00:00Z");
+  private static final Instant STARTED_AT = FeedbackRunFixture.STARTED_AT;
 
   @Autowired RunSyncService runSync;
   @Autowired FeedbackProvider provider;
@@ -49,9 +41,11 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
   @Autowired DataSource dataSource;
 
   private FakeFeedbackProvider fake;
+  private FeedbackRunFixture fixture;
 
   @BeforeEach
   void reset() {
+    fixture = new FeedbackRunFixture(runSync, objectMapper, jdbc);
     fake = (FakeFeedbackProvider) provider;
     fake.reset();
     fake.enqueue(FakeScript.ok(List.of("오늘 목표 페이스 안에서 82% 달렸어요."), "MAINTENANCE"));
@@ -191,7 +185,6 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(0, listChanges(account, next.get("nextCursor").asText()).get("items").size());
   }
 
-  // 앞 테스트가 남긴 대기 요청도 함께 처리된다.
   private void drainWorker() {
     for (int i = 0; i < 50 && worker.runOnce(); i++) {
       // 하나씩 처리한다.
@@ -199,47 +192,19 @@ class FeedbackFlowIntegrationTest extends EmbeddedPostgresIntegrationTest {
   }
 
   private UUID syncRun(TestAccount account, @Nullable UUID consent, Instant startedAt) {
-    UUID runId = UUID.randomUUID();
-    sync(
-        account,
-        item(runId, "start", RunSamples.start(startedAt, consent, null), 0),
-        item(runId, "tracking", RunSamples.tracking(startedAt.plusSeconds(1800), true), 0),
-        item(runId, "report", RunSamples.report(), 0));
-    return runId;
+    return fixture.syncRun(account, consent, startedAt);
   }
 
   private UUID consent(TestAccount account) {
-    UUID id = UUID.randomUUID();
-    jdbc.update(
-        """
-        INSERT INTO consent_records
-            (id, user_id, kind, text_version, agreed_at, withdrawn_at, withdrawal_observed_at, server_received_at)
-        VALUES (?, ?, ?, '1.0.0', ?, NULL, NULL, ?)""",
-        id,
-        account.userId(),
-        ConsentKind.AI_FEEDBACK.name(),
-        AGREED_AT.atOffset(ZoneOffset.UTC),
-        AGREED_AT.atOffset(ZoneOffset.UTC));
-    return id;
+    return fixture.consent(account);
   }
 
   private ObjectNode item(UUID runId, String section, Object payload, long baseRevision) {
-    return RunSamples.item(objectMapper, runId, section, payload, baseRevision);
+    return fixture.item(runId, section, payload, baseRevision);
   }
 
-  private List<BatchItemResult> sync(TestAccount account, ObjectNode... items) {
-    RunBatch body;
-    try {
-      body = objectMapper.treeToValue(RunSamples.batch(objectMapper, items), RunBatch.class);
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException(e);
-    }
-    List<BatchItemResult> results = runSync.sync(account.userId(), body, "test").results();
-    // 표본이 001 검사에서 거절되면 피드백 흐름이 아니라 표본이 틀린 것이다.
-    for (BatchItemResult result : results) {
-      assertEquals(BatchItemStatus.APPLIED, result.status(), result.toString());
-    }
-    return results;
+  private void sync(TestAccount account, ObjectNode... items) {
+    fixture.sync(account, items);
   }
 
   private int requestRows(UUID runId) {
