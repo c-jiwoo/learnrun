@@ -28,6 +28,7 @@ import javax.inject.Singleton
  * - 앱 시작 때 한 번 저장된 종료 기록을 모두 확인한다. 보충 저장 직후 프로세스가 죽었거나 알림이 사라진 기록을 여기서 복구한다.
  * - 그 뒤에는 알림이 온 기록만 바로 다시 계산한다. 평소에 기록 전체를 주기적으로 다시 계산하지 않는다.
  * - 계산·저장에 실패한 기록(표본 충돌 3회 소진, 로딩·저장 실패)만 기억해 [RETRY_DELAY_MS] 뒤 다시 시도한다. 성공하면 목록에서 뺀다.
+ * - 시작 확인이 페이지를 읽다 실패하면 읽은 데까지의 커서를 기억해 [RETRY_DELAY_MS] 뒤 그 지점부터 이어 확인한다.
  */
 @Singleton
 class HeartRateBackfillListener
@@ -44,6 +45,14 @@ class HeartRateBackfillListener
         // 다시 시도할 기록. 알림 처리와 같은 coroutine에서만 바꾼다.
         private val retries = linkedSetOf<RunId>()
 
+        // 시작 확인 커서(마지막으로 끝낸 페이지의 시작 시각·id). 확인을 다 끝냈으면 null이다.
+        private class ScanCursor(
+            val before: java.time.Instant? = null,
+            val beforeId: RunId? = null,
+        )
+
+        private var scan: ScanCursor? = ScanCursor()
+
         @Synchronized
         fun install() {
             if (job?.isActive == true) return
@@ -54,9 +63,9 @@ class HeartRateBackfillListener
                         launch { notifications.events.collect { notified.send(it) } }
                         safely { reconcileStoredRuns() }
                         while (true) {
-                            // 다시 시도할 기록이 없으면 알림만 기다린다.
+                            // 다시 시도할 기록도, 끝내지 못한 시작 확인도 없으면 알림만 기다린다.
                             val runId =
-                                if (retries.isEmpty()) {
+                                if (retries.isEmpty() && scan == null) {
                                     notified.receive()
                                 } else {
                                     withTimeoutOrNull(
@@ -66,6 +75,7 @@ class HeartRateBackfillListener
                             if (runId != null) {
                                 process(runId)
                             } else {
+                                if (scan != null) safely { reconcileStoredRuns() }
                                 retries.toList().also { retries.clear() }.forEach { process(it) }
                             }
                         }
@@ -74,18 +84,22 @@ class HeartRateBackfillListener
         }
 
         // 앱 시작 때 한 번. 시작 시각이 같은 기록도 id 커서로 이어 모든 페이지를 확인한다.
+        // 페이지를 읽다 예외가 나면 커서가 남아 다음 시도에서 그 지점부터 이어 읽는다.
         private suspend fun reconcileStoredRuns() {
-            var before: java.time.Instant? = null
-            var beforeId: RunId? = null
-            do {
-                val page = runs.observePage(RunQuery(beforeStartedAt = before, limit = PAGE_SIZE, beforeId = beforeId)).first()
+            while (true) {
+                val cursor = scan ?: return
+                val page =
+                    runs
+                        .observePage(
+                            RunQuery(beforeStartedAt = cursor.before, limit = PAGE_SIZE, beforeId = cursor.beforeId),
+                        ).first()
                 for (run in page) {
                     if (run.inProgress || run.tracking.fatigueEvaluation == null) continue
                     process(run.id)
                 }
-                before = page.lastOrNull()?.startedAt
-                beforeId = page.lastOrNull()?.id
-            } while (page.size == PAGE_SIZE)
+                val last = page.lastOrNull()
+                scan = if (page.size == PAGE_SIZE && last != null) ScanCursor(last.startedAt, last.id) else null
+            }
         }
 
         private suspend fun process(runId: RunId) {

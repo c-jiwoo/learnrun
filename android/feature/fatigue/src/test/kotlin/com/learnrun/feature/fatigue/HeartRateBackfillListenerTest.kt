@@ -396,4 +396,58 @@ class HeartRateBackfillListenerTest {
             runCurrent()
             assertEquals(51, visited.size)
         }
+
+    @Test
+    fun startupScanResumesFromCursorAfterPageReadFailure() =
+        runTest {
+            val clock = FatigueScenarios.clock()
+            val ids = SeededIdGenerator(8094)
+            val runs = InMemoryRunRepository(FatigueScenarios.OWNER, clock, ids)
+            val profiles = InMemoryProfileRepository(FatigueScenarios.OWNER, clock, ids)
+            val scenario = FatigueScenarios.build("RECOVERY_PAGE_FAILURE") { phase(1.0, 360.0, 172.0) }
+            val evaluation =
+                com.learnrun.core.domain.fatigue.finalize.FatigueFinalCalculator
+                    .calculate(scenario.run, emptyList(), scenario.context(), clock.now())
+                    .evaluation
+            val base = scenario.run.copy(tracking = scenario.run.tracking.copy(fatigueEvaluation = evaluation))
+            repeat(51) { index ->
+                val id =
+                    com.learnrun.core.domain.model
+                        .Id(java.util.UUID(0, index.toLong()))
+                runs.restore(FatigueScenarios.earlierRun(base, id, hoursBefore = 0, perceivedExertion = null, passed = null))
+            }
+            val visited = mutableSetOf<RunId>()
+            var pageReads = 0
+            val flaky =
+                object : RunRepository by runs {
+                    override fun observe(id: RunId): kotlinx.coroutines.flow.Flow<com.learnrun.core.domain.model.run.RunRecord?> {
+                        visited += id
+                        return runs.observe(id)
+                    }
+
+                    // 두 번째 페이지 읽기만 한 번 실패한다(앱 시작 직후 DB 일시 오류).
+                    override fun observePage(
+                        query: com.learnrun.core.domain.port.RunQuery,
+                    ): kotlinx.coroutines.flow.Flow<List<com.learnrun.core.domain.model.run.RunRecord>> {
+                        if (++pageReads == 2) throw IllegalStateException("db busy")
+                        return runs.observePage(query)
+                    }
+                }
+            val notifications =
+                object : HeartRateBackfillNotifications {
+                    override val events = kotlinx.coroutines.flow.emptyFlow<RunId>()
+
+                    override suspend fun notifyStored(runId: RunId) = Unit
+                }
+            HeartRateBackfillListener(notifications, flaky, FatigueContextLoader(runs, profiles), backgroundScope).install()
+            runCurrent()
+            assertEquals(50, visited.size)
+
+            // 30초 뒤 실패한 두 번째 페이지부터 이어 읽는다. 첫 페이지는 다시 읽지 않는다.
+            advanceTimeBy(30_001)
+            runCurrent()
+
+            assertEquals(51, visited.size)
+            assertEquals(3, pageReads)
+        }
 }
