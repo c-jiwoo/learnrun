@@ -1,5 +1,12 @@
 # 008 검증 기록
 
+## docs: T063·T064 경로와 T065 라벨 평가 상태 정정 (2026-10-23)
+
+- 리뷰: tasks.md의 T063·T064가 실제 위치(app)와 다른 `feature/fatigue` 경로를 적고 있었고, T065는 라벨 평가가 SKIPPED인데 남은 일이 표시되지 않았다.
+- T063·T064 경로를 `android/app/src/test/kotlin/com/learnrun/app/fatigue/`로 고치고, feature 모듈끼리 참조할 수 없어 app에 둔다는 이유와 실행 명령 `:app:testFakeDebugUnitTest`를 적었다.
+- T065에 "라벨 평가 SKIPPED, SC-001 통과 아님, T061 완료 뒤 다시 돌려 기록 갱신"을 적었다. 완료 표시는 규칙대로 되돌리지 않았다.
+- 확인: `:app:testFakeDebugUnitTest --tests "com.learnrun.app.fatigue.*"` → `TrackingIntegrationTest` 3개, `FatigueSignalFeedIntegrationTest` 2개 통과.
+
 ## chore: Phase 7 MR 준비 — 최신 dev 병합 후 재검증 (2026-10-23)
 
 - `origin/dev`가 `29bfc2fd`(013 워치 실시간 연동)로 바뀌어 Bug·Phase 7 두 브랜치에 각각 merge했다. 충돌은 없었다.
