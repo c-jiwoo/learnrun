@@ -135,7 +135,7 @@ Epic: S15P31E104-241
 ### Implementation for User Story 3
 
 - [x] T052 [US3] `ReminderPlanner`(`next`·`decide`) 구현. "오늘 달렸다"는 `start.localDate`가 오늘인 run이 하나라도 있는 경우, 선택하지 않은 요일에 울리면 `SKIPPED_NOT_SELECTED_DAY` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/ReminderPlanner.kt)
-- [ ] T053 [P] [US3] `LookbackFinder.find(date, runsOn)` 구현: `minusMonths` 후 일(day) 비교, 여러 run이면 합계 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/LookbackFinder.kt)
+- [x] T053 [P] [US3] `LookbackFinder.find(date, runsOn)` 구현: `minusMonths` 후 일(day) 비교, 여러 run이면 합계 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/LookbackFinder.kt)
 - [ ] T054 [P] [US3] 알림 문구 고정 템플릿과 `run_reminder` 채널(이름 "달리기 알림", importance DEFAULT)을 앱 시작 때 생성 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderNotifications.kt)
 - [ ] T055 [US3] `ReminderScheduler` 구현: 계정당 고정 requestCode, `canScheduleExactAlarms()`로 정확/부정확 선택, 꺼짐·권한 없음·알림 기기 아님이면 예약 안 함, `reminder_schedule`에 `blockedReason`·`nextDisplayAt` 기록 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderScheduler.kt)
 - [ ] T056 [US3] `ReminderAlarmReceiver` 구현: `decide` 결과로 알림 표시 또는 skip, 004 `NextRunKindReader`로 종류 문구, 돌아보기가 있으면 본문에만 넣고 action button 없음, contentIntent는 `learnrun://prerun`, 울릴 때마다 `firedAt`을 담은 `reminder_logs` 한 행과 `lastSentOn` 갱신, 다음 예약 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderAlarmReceiver.kt)
