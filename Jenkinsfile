@@ -67,7 +67,7 @@ def postStatus(String state) {
     withCredentials([usernamePassword(credentialsId: 'gitlab-clone', usernameVariable: 'GL_USER', passwordVariable: 'GL_TOKEN')]) {
         // GitLab이 잠깐 502를 내도 결과가 빠지지 않게 다시 시도한다(2026-10-23 장애 때 #62 성공이 전송되지 않았다).
         sh """curl -fsS -o /dev/null --retry 5 --retry-delay 10 --retry-all-errors -X POST -H "PRIVATE-TOKEN: \$GL_TOKEN" \\
-            --data-urlencode name=jenkins/build --data-urlencode state=${state} --data-urlencode "target_url=\$BUILD_URL" \\
+            --data-urlencode name=jenkins/build --data-urlencode state=${state} --data-urlencode "target_url=\${BUILD_URL}stages/" \\
             "https://lab.ssafy.com/api/v4/projects/1457745/statuses/\$GIT_COMMIT" || true"""
     }
 }
@@ -89,7 +89,7 @@ def commentFailure(String result) {
     def stages = failedStages ? failedStages.join(', ') : '알 수 없음'
     def body = ":x: Jenkins #${env.BUILD_NUMBER} ${result} (실패 단계: ${stages})\n\n" +
         (summary ? "```\n${summary.length() > 3500 ? summary.substring(0, 3500) : summary}\n```\n\n" : '') +
-        "빌드 로그: ${env.BUILD_URL}console (tailnet)"
+        "단계별 진행: ${env.BUILD_URL}stages/ · 콘솔 로그: ${env.BUILD_URL}console (tailnet)"
     writeFile file: '.mr-note.json', text: JsonOutput.toJson([body: body])
     withCredentials([usernamePassword(credentialsId: 'gitlab-clone', usernameVariable: 'GL_USER', passwordVariable: 'GL_TOKEN')]) {
         sh """curl -fsS -o /dev/null --retry 5 --retry-delay 10 --retry-all-errors -X POST -H "PRIVATE-TOKEN: \$GL_TOKEN" -H "Content-Type: application/json" \\
@@ -110,12 +110,20 @@ def notifyMattermost(String result) {
             : "${env.gitlabSourceBranch ?: '수동 실행'} push" + (env.GIT_COMMIT ? " [${env.GIT_COMMIT.substring(0, 8)}](${project}/-/commit/${env.GIT_COMMIT})" : '')
         def modules = [runAndroid ? 'android' : null, runServer ? 'server' : null].findAll { it }.join(', ') ?: '빌드 대상 없음'
         def deployed = isDevPush && runServer ? (result == 'SUCCESS' ? ' / 개발 서버 배포 완료' : ' / 배포 실패 시 이전 버전 유지') : ''
-        def text = "${icon} **${result}** ${what} (${modules})${deployed}\n${env.BUILD_URL}"
-        // 결과별 GIF는 infra/nginx/static/ci/에 있고 공개 nginx가 제공한다.
-        def ok = result == 'SUCCESS'
-        def attachment = [color: ok ? '#2e7d32' : '#c62828',
-                          image_url: "https://k15e104.p.ssafy.io/static/ci/${ok ? 'success' : 'failure'}.gif"]
-        writeFile file: '.mattermost.json', text: JsonOutput.toJson([username: 'Jenkins', text: text, attachments: [attachment]])
+        // 링크는 단계별 진행을 바로 보이는 Pipeline Overview(pipeline-graph-view의 stages)로 보낸다.
+        def overview = "[Pipeline Overview #${env.BUILD_NUMBER}](${env.BUILD_URL}stages/)"
+        def payload
+        if (result == 'STARTED') {
+            payload = [username: 'Jenkins', text: ":hourglass_flowing_sand: **빌드 시작** ${what} (${modules})\n${overview}"]
+        } else {
+            def text = "${icon} **${result}** ${what} (${modules})${deployed}\n${overview}"
+            // 결과별 GIF는 infra/nginx/static/ci/에 있고 공개 nginx가 제공한다.
+            def ok = result == 'SUCCESS'
+            def attachment = [color: ok ? '#2e7d32' : '#c62828',
+                              image_url: "https://k15e104.p.ssafy.io/static/ci/${ok ? 'success' : 'failure'}.gif"]
+            payload = [username: 'Jenkins', text: text, attachments: [attachment]]
+        }
+        writeFile file: '.mattermost.json', text: JsonOutput.toJson(payload)
         sh 'curl -fsS -X POST -H "Content-Type: application/json" --data @.mattermost.json "$MM_URL" > /dev/null || true'
     }
 }
@@ -175,6 +183,9 @@ pipeline {
                         runServer = both || paths.any { it.startsWith('server/') }
                     }
                     echo "android=${runAndroid}, server=${runServer}, devPush=${isDevPush}"
+                    if (!skipBuild) {
+                        notifyMattermost('STARTED')
+                    }
                 }
             }
         }
@@ -208,9 +219,6 @@ pipeline {
                         }
                         always {
                             junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
-                            // Android lint 결과와 Kotlin 컴파일 경고를 빌드 화면에 모은다. 빌드 성패는 바꾸지 않는다.
-                            recordIssues enabledForFailure: true, skipBlames: true,
-                                tools: [androidLintParser(pattern: 'android/**/build/reports/lint-results-*.xml'), kotlin()]
                         }
                         success {
                             script {
@@ -238,7 +246,6 @@ pipeline {
                         }
                         always {
                             junit allowEmptyResults: true, testResults: 'server/build/test-results/test/TEST-*.xml'
-                            recordIssues enabledForFailure: true, skipBlames: true, tools: [java()]
                         }
                     }
                 }
@@ -272,6 +279,15 @@ pipeline {
     }
 
     post {
+        always {
+            script {
+                if (!skipBuild) {
+                    // Android lint·Kotlin·Java 경고를 하나로 합쳐 모은다. job 화면 차트도 합계 하나만 그린다(도구별은 빌드 화면 Warnings).
+                    recordIssues enabledForFailure: true, skipBlames: true, aggregatingResults: true, trendChartType: 'AGGREGATION_ONLY',
+                        tools: [androidLintParser(pattern: 'android/**/build/reports/lint-results-*.xml'), kotlin(), java()]
+                }
+            }
+        }
         success {
             script {
                 postStatus('success')
