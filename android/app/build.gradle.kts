@@ -96,7 +96,11 @@ dependencies {
     implementation(project(":feature:prerun"))
     // 009 결과 화면. 지금은 앱 시작 때 카카오맵 SDK 초기화(KakaoMapInitializer)만 쓴다.
     implementation(project(":feature:report"))
+    // 009 T079 통합 테스트가 008 FatigueFinalizerImpl을 직접 만든다. 앱 바인딩은 008 실시간 세션(008 T043·T044)이 들어온 뒤 008이 한다.
+    testImplementation(project(":feature:fatigue"))
     debugImplementation(project(":core:fixtures"))
+    // 009 Macrobenchmark 진입점(src/benchmark)이 결과 화면에 넣을 기록과 DEM 지연 fake를 만든다. release에는 들어가지 않는다.
+    "benchmarkImplementation"(project(":core:fixtures"))
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
