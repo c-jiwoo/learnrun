@@ -39,6 +39,14 @@ abstract class EngagementDataModule {
     @IntoSet
     abstract fun xpAwardWriter(writer: XpAwardWriter): RunFinalizedHook
 
+    @Binds
+    abstract fun streakRepository(impl: DefaultStreakRepository): com.learnrun.core.domain.engagement.StreakRepository
+
+    // 주 결과 올리기·받기(T041).
+    @Binds
+    @IntoSet
+    abstract fun streakSyncPart(part: StreakSyncPart): EngagementSyncPart
+
     // 판정 확정 트랜잭션에서 연속 기록을 바로 갱신한다(T039, FR-007).
     @Binds
     @IntoSet

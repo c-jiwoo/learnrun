@@ -77,12 +77,23 @@ class StreakEvaluatorTest {
             part.sync(db, owner)
             assertEquals(
                 StreakWeekSyncState.PENDING_SERVER,
-                db.streakDao().weeks(owner.toString()).single { it.weekStart == week1 }.syncState,
+                db
+                    .streakDao()
+                    .weeks(owner.toString())
+                    .single { it.weekStart == week1 }
+                    .syncState,
             )
 
             api.reject = false
             part.sync(db, owner)
-            assertEquals(StreakWeekSyncState.SYNCED, db.streakDao().weeks(owner.toString()).single { it.weekStart == week1 }.syncState)
+            assertEquals(
+                StreakWeekSyncState.SYNCED,
+                db
+                    .streakDao()
+                    .weeks(owner.toString())
+                    .single { it.weekStart == week1 }
+                    .syncState,
+            )
             assertEquals(2, api.batches)
         }
 
@@ -103,7 +114,14 @@ class StreakEvaluatorTest {
             val state = db.streakDao().state(owner.toString())!!
             assertEquals(1, state.currentStreak)
             assertEquals(1, state.bestStreak)
-            assertEquals(true, db.streakDao().weeks(owner.toString()).single { it.weekStart == week1 }.success)
+            assertEquals(
+                true,
+                db
+                    .streakDao()
+                    .weeks(owner.toString())
+                    .single { it.weekStart == week1 }
+                    .success,
+            )
         }
 
     private fun noon(date: LocalDate): Instant = LocalDateTime.of(date, LocalTime.NOON).atZone(zone).toInstant()
@@ -118,7 +136,20 @@ class StreakEvaluatorTest {
         override suspend fun syncStreakWeeks(body: StreakWeekBatchDto): retrofit2.Response<StreakWeekBatchResultDto> {
             batches++
             if (!reject) return delegate.syncStreakWeeks(body)
-            val results = body.weeks.map { StreakWeekResultDto(it.weekStart, if (it.success == true) "RUNS_NOT_SYNCED" else "MERGED", null) }
+            val results =
+                body.weeks.map {
+                    StreakWeekResultDto(
+                        it.weekStart,
+                        if (it.success ==
+                            true
+                        ) {
+                            "RUNS_NOT_SYNCED"
+                        } else {
+                            "MERGED"
+                        },
+                        null,
+                    )
+                }
             return retrofit2.Response.success(StreakWeekBatchResultDto(results, body.bestStreak))
         }
     }
