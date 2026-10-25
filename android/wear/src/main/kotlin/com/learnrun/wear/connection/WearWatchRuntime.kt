@@ -2,6 +2,7 @@ package com.learnrun.wear.connection
 
 import android.content.Context
 import android.os.SystemClock
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.wear.sensor.WearExerciseSensor
@@ -27,8 +28,8 @@ import java.util.logging.Logger
  * - 측정을 시작하면 송신을 먼저 구독하고 센서를 시작한다. 센서가 시작된 뒤에만 foreground service를 띄운다.
  *   서비스를 띄울 수 없으면(백그라운드 시작 제한) 측정은 계속하고 서비스 없이 보낸다.
  * - 종료하면 센서를 멈추고 송신과 서비스를 내린다.
- * - 보낸 packet은 phone ACK까지 버퍼에 남긴다. phone 메시지를 받을 때, 달리는 중 [RETRY_INTERVAL_MS]마다,
- *   측정을 끝낼 때 남은 packet을 다시 보낸다(US3).
+ * - 보낸 packet은 phone ACK까지 버퍼에 남긴다. phone 메시지를 받을 때, [RETRY_INTERVAL_MS]마다, 측정을 끝낼 때 남은 packet을
+ *   다시 보낸다(US3). 측정 중인 run은 보내기에 실패한 packet만 다시 보내 이미 phone에 간 packet을 반복 전송하지 않는다.
  */
 class WearWatchRuntime private constructor(
     context: Context,
@@ -41,11 +42,12 @@ class WearWatchRuntime private constructor(
     private val retry = WearRetrySender(outbox, BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME)))
     private val sender = WearLiveSender(retry)
     private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
+    private val measurement = StreamingMeasurement()
 
     private val router =
         WearMessageRouter(
             applier = applier,
-            measurement = StreamingMeasurement(),
+            measurement = measurement,
             outbox = outbox,
             clockSync = WearClockSync(SystemClock::elapsedRealtimeNanos),
             elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos,
@@ -82,7 +84,8 @@ class WearWatchRuntime private constructor(
 
     private suspend fun WearRetrySender.flushQuietly(message: WatchMessage? = null) {
         try {
-            if (message == null) flush() else onPhoneMessage(message)
+            val streaming = measurement.streamingRun
+            if (message == null) flush(streaming) else onPhoneMessage(message, streaming)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -93,11 +96,17 @@ class WearWatchRuntime private constructor(
     // 센서 세션 조작에 송신과 foreground service를 붙인다.
     private inner class StreamingMeasurement : WearMeasurement {
         private var streaming: Job? = null
+        private var streamingRunId: RunId? = null
         private var foreground = false
+
+        /** 지금 측정을 보내는 run. 없으면 null이다. */
+        val streamingRun: RunId?
+            get() = streamingRunId.takeIf { streaming?.isActive == true }
 
         override suspend fun start() {
             val runId = checkNotNull(applier.runId)
             streaming?.cancel()
+            streamingRunId = runId
             // 센서가 첫 값을 내기 전에 구독을 마친다.
             streaming = scope.launch(start = CoroutineStart.UNDISPATCHED) { sender.stream(runId, sensor.samples()) }
             try {
@@ -134,6 +143,7 @@ class WearWatchRuntime private constructor(
         private fun stopStreaming() {
             streaming?.cancel()
             streaming = null
+            streamingRunId = null
             scope.launch { if (retry.hasPending()) retry.flushQuietly() }
             if (foreground) WearExerciseService.stop(appContext)
             foreground = false

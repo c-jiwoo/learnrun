@@ -1,6 +1,7 @@
 package com.learnrun.wear.connection
 
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.watch.WatchClockPing
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchPacketAck
@@ -108,7 +109,35 @@ class WearRetrySenderTest {
 
             sender.send(packet(3))
 
-            assertEquals(listOf(0L, 3L, 0L, 1L, 2L, 3L), sentSeqs())
+            // 0과 3은 이미 phone에 갔다. 달리는 중에는 보내지 못한 1·2만 다시 보낸다.
+            assertEquals(listOf(0L, 3L, 1L, 2L), sentSeqs())
+        }
+
+    @Test
+    fun `측정 중인 run은 이미 phone에 간 packet을 다시 보내지 않고 끝난 뒤에 보낸다`() =
+        runTest {
+            (0L..3L).forEach { sender.send(packet(it)) }
+            outbox.sent.clear()
+
+            sender.flush(streaming = runId)
+            sender.onPhoneMessage(WatchClockPing(phoneSentNanos = 1L), streaming = runId)
+            assertEquals(emptyList<Long>(), sentSeqs())
+
+            sender.flush()
+            assertEquals(listOf(0L, 1L, 2L, 3L), sentSeqs())
+        }
+
+    @Test
+    fun `측정 중에도 다른 run의 미확인 packet은 다시 보낸다`() =
+        runTest {
+            val previous = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000a24"))
+            store.add(packet(7).copy(runId = previous))
+            sender.send(packet(0))
+            outbox.sent.clear()
+
+            sender.flush(streaming = runId)
+
+            assertEquals(listOf(previous to 7L), outbox.sent.filterIsInstance<WatchLivePacket>().map { it.runId to it.seq })
         }
 
     @Test
