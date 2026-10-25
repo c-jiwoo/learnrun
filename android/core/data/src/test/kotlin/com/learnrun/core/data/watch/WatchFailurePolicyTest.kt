@@ -97,17 +97,23 @@ class WatchFailurePolicyTest {
             // 재설치로 기기 값과 Health Connect 허용이 모두 사라졌다.
             healthSource.granted = emptySet()
             pairedWatch()
-            val coordinator = WatchPermissionCoordinator(connection(), links, healthConnect, profiles, backgroundScope)
+            val connection = connection()
+            val coordinator = WatchPermissionCoordinator(connection, links, healthConnect, profiles, backgroundScope)
+            WatchAvailabilityObserver(links.observe().map { it.linked }, MutableStateFlow(false), connection, backgroundScope).install()
+            runCurrent()
+            // 연결 의도가 없는 동안은 워치 보고를 읽지 않는다.
+            assertEquals(0, client.reads)
 
             coordinator.start()
             runCurrent()
 
             assertTrue(links.current.linked)
             assertEquals(owner.toString(), links.current.owner)
+            // 의도가 복원되자 워치 보고를 새로 읽었고 Health Connect 권한은 저장값 없이 거절로 읽혔다.
+            assertEquals(1, client.reads)
+            assertEquals(WatchStatus.CONNECTED, connection.currentState.status)
             assertTrue(healthSource.calls >= 1)
             assertEquals(GrantState.DENIED, healthConnect.observe().value.heartRate)
-            val setup = coordinator.observe().first()
-            assertEquals(WatchStatus.CONNECTED, setup.connection.status)
         }
 
     @Test
