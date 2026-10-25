@@ -138,7 +138,7 @@ Epic: S15P31E104-166
 ### Implementation for User Story 5
 
 - [x] T032 [P] [US5] node·앱·운동 권한 변경을 관찰해 현재 상태를 즉시 갱신하고 재설치 뒤 권한을 다시 요구한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchAvailabilityObserver.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchPermissionCoordinator.kt)
-- [ ] T033 [US5] 006 세션을 종료하지 않고 연결 끊김을 한 번 알리며 채우지 못한 심박 구간과 빈 케이던스를 확정한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchSessionBridge.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinator.kt)
+- [x] T033 [US5] 006 세션을 종료하지 않고 연결 끊김을 한 번 알리며 채우지 못한 심박 구간과 빈 케이던스를 확정한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchSessionBridge.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinator.kt)
 - [ ] T034 [US5] 설정과 005 방식 선택에 권한·재설치·재연결 안내 action을 연결한다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt, android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchFailureUiTest.kt)
 
 **Checkpoint**: watch 장애가 phone 달리기와 기존 기록을 손상시키지 않는다.

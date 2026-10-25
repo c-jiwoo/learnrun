@@ -905,6 +905,7 @@ class RunEngine(
                 cadenceUnavailable = cadence.unavailable,
                 voiceUnavailable = voiceUnavailable(),
                 watchStartFailed = watchStartFailed,
+                watchDisconnected = cadence.watchDisconnected,
             ),
         )
     }

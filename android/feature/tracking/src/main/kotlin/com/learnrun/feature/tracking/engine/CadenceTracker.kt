@@ -53,6 +53,13 @@ internal class CadenceTracker(
     var currentHeartRate: Int? = null
         private set
 
+    /** 달리는 중 워치 값이 [TrackingRuleConfig.watchLinkLostMs] 넘게 끊겼으면 true. 다시 이어져도 유지해 안내를 한 번만 한다(013 FR-019). */
+    var watchDisconnected = false
+        private set
+
+    // 끊김을 재기 시작한 시각. 일시정지·멈춤처럼 판정 제외인 동안은 재지 않고 다시 달릴 때 새로 잡는다.
+    private var watchLinkSinceNanos: Long? = null
+
     init {
         // 이어 달리기: 저장된 5초 표본으로 무효 판정 누적을 다시 세운다. 판정 제외 구간 표본은 저장하지 않아서 모두 판정에 쓴 시간이다.
         val interval = config.cadenceIntervalMs
@@ -73,6 +80,20 @@ internal class CadenceTracker(
         if (source == CadenceSource.WATCH) latestWatch = sample
     }
 
+    // 사용자가 멈춘 동안은 워치도 측정을 멈추므로 값이 없어도 끊김이 아니다. 끊긴 구간의 케이던스·심박은 비워 둔다(FR-019).
+    private fun trackWatchLink(
+        nowNanos: Long,
+        excluded: Boolean,
+    ) {
+        if (excluded) {
+            watchLinkSinceNanos = null
+            return
+        }
+        val since = watchLinkSinceNanos ?: nowNanos.also { watchLinkSinceNanos = it }
+        val lastSeen = maxOf(since, latestWatch?.elapsedRealtimeNanos ?: since)
+        if (nowNanos - lastSeen > config.watchLinkLostMs * NANOS_PER_MS) watchDisconnected = true
+    }
+
     /** 1초마다 부른다. [excluded]는 일시정지·멈춤·신호 불량처럼 무효 판정에서 뺄 초다. */
     fun tick(
         nowNanos: Long,
@@ -81,6 +102,7 @@ internal class CadenceTracker(
     ) {
         val watch = latestWatch?.takeIf { nowNanos - it.elapsedRealtimeNanos <= config.heartRateRecentMs * NANOS_PER_MS }
         currentHeartRate = watch?.heartRateBpm
+        if (source == CadenceSource.WATCH) trackWatchLink(nowNanos, excluded)
         // 화면 값은 매초 갱신하지만 기록은 새로 받은 워치 값일 때만 남긴다.
         val received =
             latestWatch?.takeIf {
