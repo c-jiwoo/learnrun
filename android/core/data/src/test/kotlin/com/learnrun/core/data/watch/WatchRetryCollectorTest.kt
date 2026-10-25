@@ -230,6 +230,23 @@ class WatchRetryCollectorTest {
         }
 
     @Test
+    fun `settle은 보관한 packet을 저장한 뒤 돌아와 Health Connect 보충보다 워치 값을 먼저 넣는다`() =
+        runTest {
+            finishedRun()
+            clocks.saveClock(runId, anchor)
+            val collector = collector()
+            runCurrent()
+            send(packet(0, atSecond = 300))
+            assertTrue(samples().none { it.source == HeartRateSource.WATCH_RETRY })
+
+            collector.settle(runId)
+
+            assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
+            collector.settle(runId)
+            assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
+        }
+
+    @Test
     fun `휴대폰 기록에 보충하지 않는 packet도 종료를 확인한 뒤 ACK한다`() =
         runTest {
             finishedRun(mode = RunMode.PHONE)

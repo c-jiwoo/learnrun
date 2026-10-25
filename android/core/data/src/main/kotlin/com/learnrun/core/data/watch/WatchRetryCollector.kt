@@ -39,6 +39,7 @@ import java.util.logging.Logger
  *   001 심박 보충 묶음으로 저장한다. 006이 실시간으로 남긴 값과 1초 안에 겹치는 값은 [WatchSampleMerge]가 거른다.
  *   시각은 측정을 시작할 때 남긴 [WatchClockAnchor]로 phone 시각에 맞춘다. 변환값이 없으면 ACK하지 않는다.
  * - 저장 실패 시 packet을 유지한다. 다음 워치 재전송이나 종료 이벤트에서 최신 기록과 다시 병합한다.
+ * - 기록 시간 밖 값은 Health Connect와 같이 넣지 않는다. 처리한 packet이므로 ACK한다.
  */
 class WatchRetryCollector(
     private val inbox: WatchMessageInbox,
@@ -70,6 +71,20 @@ class WatchRetryCollector(
             .filter { it.origin == CompletionOrigin.LOCAL_FINISH }
             .onEach { completed -> mutex.withLock { scheduleStore(completed.runId, Duration.ZERO) } }
             .launchIn(scope)
+    }
+
+    /**
+     * 보관 중인 packet을 저장하고 끝날 때까지 기다린다. 예약된 저장이 있으면 그것을 기다린다.
+     * 종료 직후 Health Connect 보충이 워치 재전송 값보다 먼저 같은 구간을 채우지 않게 그 앞에서 부른다(FR-020).
+     * 아직 워치에 남아 있는 packet은 기다리지 않는다.
+     */
+    suspend fun settle(runId: RunId) {
+        val job =
+            mutex.withLock {
+                storeJobs[runId]?.takeIf { it.isActive }
+                    ?: scope.launch { store(runId) }.also { storeJobs[runId] = it }
+            }
+        job.join()
     }
 
     private fun receive(packet: WatchLivePacket) {
