@@ -20,7 +20,7 @@ cd android
 
 | Story | 시나리오 | 기대 결과 |
 | --- | --- | --- |
-| US1 | 미페어링 → 앱 설치 → 권한 거절 → 권한 허용 → 연결 해제 | 상태가 `NOT_PAIRED` → `NO_PERMISSION` → `CONNECTED` → `DISCONNECTED`로 바뀌고 프로필 연결 이력이 갱신됨 |
+| US1 | 미페어링 → 앱 설치 → 권한 거절 → 권한 허용 → 통신 단절 → 연결 해제 | 상태가 `NOT_PAIRED` → `NO_PERMISSION` → `CONNECTED` → `DISCONNECTED` → `NOT_PAIRED`로 바뀌고 프로필 연결 이력이 갱신됨 |
 | US2 | PHONE_WATCH 10분 실시간 표본 | 심박·케이던스가 5초 안에 006으로 들어오고 시각 오차 2초 이내, 케이던스 출처 WATCH, 비정상·드문 심박과 zone 경계가 정책대로 계산됨 |
 | US3 | 3분 연결 단절 뒤 재연결, 남은 공백에 Health Connect 심박 제공 | watch 재전송 우선 병합, 남은 심박만 Health Connect로 보충, 케이던스 공백 유지 |
 | US4 | 어제·오늘 체중과 같은 날 직접 입력 제공 | 원본 중복 없이 추이에 반영하고 현재 체중은 직접 입력 우선 |

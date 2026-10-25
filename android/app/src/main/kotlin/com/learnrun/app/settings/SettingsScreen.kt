@@ -2,6 +2,7 @@ package com.learnrun.app.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 
 // FR-027 그룹 순서. 화면에는 선언 순서대로 보여 준다.
 enum class SettingsGroup(
@@ -73,6 +75,8 @@ fun SettingsScreen(
     featureFlags: AppFeatureFlags,
     onItemClick: (SettingsItem) -> Unit,
     modifier: Modifier = Modifier,
+    // "목표·달리기"의 자동 일시정지는 다른 화면으로 가지 않고 이 자리에서 바로 켜고 끈다(005 FR-029). 없으면 일반 항목이다.
+    autoPauseItem: (@Composable () -> Unit)? = null,
 ) {
     val items = visibleSettingsItems(featureFlags).groupBy { it.group }
     // 항목 수가 적어 LazyColumn 대신 모두 그린다.
@@ -94,6 +98,14 @@ fun SettingsScreen(
                         .testTag(SettingsTestTags.GROUP_HEADER),
             )
             items[group].orEmpty().forEach { item ->
+                if (item == SettingsItem.AUTO_PAUSE && autoPauseItem != null) {
+                    Box(
+                        Modifier
+                            .padding(horizontal = LearnRunTheme.spacing.screenHorizontal, vertical = LearnRunTheme.spacing.sm)
+                            .testTag(SettingsTestTags.item(item)),
+                    ) { autoPauseItem() }
+                    return@forEach
+                }
                 ListItem(
                     headlineContent = { Text(text = stringResource(item.title)) },
                     modifier =

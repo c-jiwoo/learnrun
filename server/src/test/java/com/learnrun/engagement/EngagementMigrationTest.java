@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** V26 012 표가 PostgreSQL 16에 적용되고 data-model 제약을 지키는지 본다. */
+/** V27 012 표가 PostgreSQL 16에 적용되고 data-model 제약을 지키는지 본다. */
 class EngagementMigrationTest {
   private JdbcTemplate jdbc;
   private UUID userId;

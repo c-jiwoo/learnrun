@@ -78,6 +78,10 @@ class RunEngineRunnerTest {
                 val result = async { runner.beginAfterLocationRegistered() }
                 runCurrent()
                 if (!fails) {
+                    // 첫 5초가 지나도 구독이 살아 있으면 한 번 더 기다린다.
+                    advanceTimeBy(5_001)
+                    runCurrent()
+                    assertFalse(result.isCompleted)
                     advanceTimeBy(5_000)
                     runCurrent()
                 }
@@ -92,6 +96,36 @@ class RunEngineRunnerTest {
                 )
                 assertFalse(h.events.any { it is com.learnrun.core.domain.tracking.RunEvent.Started })
             }
+        }
+
+    @Test
+    fun `등록이 첫 대기 시간을 넘겨도 두 번째 대기 안에 끝나면 시작한다`() =
+        runTest {
+            val registered = CompletableDeferred<Unit>()
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            val locations =
+                object : LocationUpdates {
+                    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
+                        flow {
+                            registered.await()
+                            onRegistered()
+                            awaitCancellation()
+                        }
+
+                    override fun availability(): Flow<LocationAvailability> = emptyFlow()
+                }
+            val runner = RunEngineRunner(h.engine, locations, emptyFlow(), h.clock, StandardTestDispatcher(testScheduler))
+            runner.launch(backgroundScope)
+            val result = async { runner.beginAfterLocationRegistered() }
+            advanceTimeBy(7_000)
+            runCurrent()
+            assertFalse(result.isCompleted)
+
+            registered.complete(Unit)
+            runCurrent()
+
+            assertEquals(DomainResult.Success(Unit), result.await())
+            assertEquals(com.learnrun.core.domain.tracking.RunSessionState.RUNNING, h.engine.currentState)
         }
 
     @Test

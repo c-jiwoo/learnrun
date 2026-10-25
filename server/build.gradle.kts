@@ -40,6 +40,8 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
     // 009 DEM 고도 조회에서 GeoTIFF 타일을 읽는다(specs/009-run-result-report/research.md 6절).
     implementation("mil.nga:tiff:3.0.0")
+    // 005 바람 예보의 격자·발표 시각별 캐시(specs/005-pre-run-checkin research §3). 버전은 Spring Boot BOM을 따른다.
+    implementation("com.github.ben-manes.caffeine:caffeine")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")

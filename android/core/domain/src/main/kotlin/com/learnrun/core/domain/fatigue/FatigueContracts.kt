@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
 
-// 008 공개 계약(contracts/live-coaching.md 2.0.0). 구현은 feature/fatigue에 둔다.
+// 008 공개 계약(contracts/live-coaching.md 2.1.0). 구현은 feature/fatigue에 둔다.
 
 /**
  * 달리는 중 신호. 006 엔진이 [events]를 구독해 `RunPolicy.onExternalSignal`로 넘기고, 009는 [observe]로 지금 상태를 읽는다.

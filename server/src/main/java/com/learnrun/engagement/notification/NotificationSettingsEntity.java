@@ -14,7 +14,7 @@ import lombok.Setter;
 import org.springframework.lang.Nullable;
 
 /**
- * {@code notification_settings} 행(V26, 012 data-model 4절). 시간·요일은 001 user_profiles에 있다. 알림 기기는
+ * {@code notification_settings} 행(V27, 012 data-model 4절). 시간·요일은 001 user_profiles에 있다. 알림 기기는
  * 마지막으로 저장한 기기다(FR-026).
  */
 @Entity

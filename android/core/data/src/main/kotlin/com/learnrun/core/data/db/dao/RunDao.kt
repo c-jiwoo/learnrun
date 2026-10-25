@@ -122,7 +122,8 @@ abstract class RunDao {
         WHERE kind IN (:kinds)
           AND (:fromLocalDate IS NULL OR start_local_date >= :fromLocalDate)
           AND (:toLocalDate IS NULL OR start_local_date <= :toLocalDate)
-          AND (:beforeStartedAt IS NULL OR started_at < :beforeStartedAt)
+          AND (:beforeStartedAt IS NULL OR started_at < :beforeStartedAt
+            OR (started_at = :beforeStartedAt AND :beforeId IS NOT NULL AND id < :beforeId))
         ORDER BY started_at DESC, id DESC
         LIMIT :limit
         """,
@@ -133,6 +134,7 @@ abstract class RunDao {
         toLocalDate: LocalDate?,
         beforeStartedAt: Instant?,
         limit: Int,
+        beforeId: String? = null,
     ): Flow<List<RunAggregate>>
 
     @Query("DELETE FROM runs WHERE id = :id")
