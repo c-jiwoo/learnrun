@@ -127,3 +127,36 @@ cd android
 - 완료: T061·T062·T063·T064·T065·T068·T069. 구현·자동 검증 결과를 커밋했다. T063·T069는 "추가 구현 범위"대로 자동 검증까지이며 실제 전송·센서 성능은 기기 검증으로 남긴다.
 - 미완료: T066의 기기·실제 워치·GPS 수동 시나리오. 문서가 생겼다는 이유로 체크박스를 채우지 않는다.
 - Jira 상태 변경은 이번 작업에서 하지 않았다.
+
+## 병합 후 버그 보완 — S15P31E104-260
+
+2026-10-26, `origin/dev`의 `f69cd60d`에서 만든 `fix/S15P31E104-260`에서 보완했다. 기존 P8 완료 이슈나 T066 체크박스는 바꾸지 않는다.
+
+### 수정과 회귀 검증 범위
+
+- 체크인 완료 후 화면을 30분 넘게 열어 둔 경우, 시작·워치 전달·재확인에서 오래된 답변을 새 초안으로 초기화하고 재체크인을 요구한다. 종류·단계·방식·휴대폰 위치는 유지한다. 정확히 30분인 경계, 요청 중 만료, 초기화 저장 실패와 재시도, PHONE·WATCH 재체크인 후 성공, 만료 안내와 버튼 비활성화를 검증한다.
+- 워치 수신 등록 완료를 기다린 뒤 준비 메시지·시각 보정·측정 시작을 보낸다. 등록 지연 중 전송 차단, 등록 직후 즉시 ACK, 등록 실패·취소·시간 초과 시 정리, 시각 보정 송신 시각에서 등록 대기 시간 제외를 검증한다. 실제 OS 리스너 등록 지연은 테스트 대역으로 제어한다.
+- handoff 계약에서 이미 구현된 측정 정책·워치 준비 전달을 미구현으로 적은 내용을 현재 코드와 맞췄다. 시작 요청 필드·메시지 형식·DB 스키마는 바꾸지 않는다.
+
+### 실행 명령과 결과
+
+아래 명령은 `android`에서 실행한다. 로컬 실행에서는 다른 작업의 Gradle 프로세스와 분리한 기존 임시 Gradle 사용자 디렉터리를 추가로 지정했다.
+
+```powershell
+.\gradlew.bat :core:domain:ktlintFormat :core:data:ktlintFormat :feature:prerun:ktlintFormat :core:domain:test :core:data:testFakeDebugUnitTest :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :wear:testFakeDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug :core:domain:ktlintCheck :core:data:ktlintCheck :feature:prerun:ktlintCheck :feature:prerun:lintDebug :app:lintFakeDebug --console=plain --max-workers=2 --no-daemon
+```
+
+| 대상 | tests | 실패 | 오류 | SKIP |
+| --- | ---: | ---: | ---: | ---: |
+| core:domain 전체 | 1,438 | 0 | 0 | 1 |
+| core:data 전체 | 669 | 0 | 0 | 2 |
+| feature:prerun 전체 | 120 | 0 | 0 | 0 |
+| app 전체 | 99 | 0 | 0 | 0 |
+| wear 전체 | 6 | 0 | 0 | 0 |
+| 합계 | 2,332 | 0 | 0 | 3 |
+
+최종 코드로 같은 명령을 다시 실행해 `BUILD SUCCESSFUL`을 확인했다(4분 34초, 700개 태스크 중 38개 실행·662개 UP-TO-DATE). 변경 없는 태스크는 앞선 성공 결과를 재사용했다. 데이터 모듈·앱 테스트와 수정한 시각 보정 회귀 테스트는 재실행했다.
+
+기존 SKIP 3개는 피로 라벨 평가와 core:data의 기존 테스트다. 이번 버그의 새 회귀 테스트 12개는 모두 통과했다. phone·watch fakeDebug APK, 변경 모듈 ktlint, feature:prerun·app 린트도 통과했다. feature:prerun 린트는 issue가 없고 app 린트는 오류 0·기존 경고 5개다. feature:tracking·core:fixtures·서버 테스트는 이번 수정에서 다시 실행하지 않았다.
+
+실제 기기 설치·GPS·Data Layer 통신·워치 재부팅 뒤 보관 검증은 실행하지 않았다. Figma 읽기 도구는 파일 접근 권한 오류로 실패해 기존 오류 표시 영역·레이아웃·디자인 토큰을 유지했다. Figma 원본은 수정하지 않았다. 기존 Codex integration 파일 변경도 이번 수정에 포함하지 않는다.

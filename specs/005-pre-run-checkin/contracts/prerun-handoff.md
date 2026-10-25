@@ -139,10 +139,15 @@ feature/prerun은 다른 feature 모듈을 참조하지 않는다. `PreRunScreen
 
 자동 일시정지 설정 항목 `AutoPauseSettingItem`은 feature/prerun이 composable로 제공하고, app 모듈 `SettingsScreen`이 001 설정 뼈대의 "목표·달리기" 그룹에 넣는다.
 
-## 7. 아직 다른 spec에 남은 일
+## 7. 구현된 연동과 후속 확인 범위
 
 | 항목 | 현재 상태 | 005 영향 |
 | --- | --- | --- |
-| ASSESSMENT `RunPolicy` 어댑터 | 003은 측정 규칙(`AssessmentEndPolicy`, `AssessmentHud` 등)을 모두 구현했다. 006 계약(run-session.md)은 003이 ASSESSMENT `RunPolicy`를 구현해 `@IntoMap`으로 등록한다고 하지만, `AssessmentEndPolicy`를 `RunPolicy`로 감싸 등록하는 어댑터는 003·006 어느 tasks에도 체크박스가 없고 코드에도 없다. 등록된 정책은 STAGE(006)·INTERVAL(007)뿐이다. 003 Polish T063(통합 테스트, 미완료) 전에 필요하며 담당을 정해야 한다 | 측정 모드 시작이 `Validation(NOT_ALLOWED, "policy")`로 실패한다. 어댑터가 들어오기 전에는 측정 모드 시작 연결(US1 T026·T027)을 실제로 끝낼 수 없다 |
-| 004 인터벌 선택·시작 확정 | 004 Phase 7이 반영됐다. 실제 `RunSelectionPanel`에서 인터벌을 선택하고 `prepareStart`가 선택과 현재 사다리로 snapshot을 확정한다 | 기존 선행 조건은 해결됐다. P8에서 화면 전환과 실제 controller·Room 시작을 검증한다 |
-| 013 워치만 준비 전달 | `WatchStatusProvider` 실제 구현은 앱에 주입한다. `WatchPrepSender`는 공용 계약과 Fake만 있고 실제 전송·워치 보관 ACK 구현은 없다 | T063은 013 US6의 실제 준비 전달 경로 뒤에 완료한다. 005에서 임의 sender를 만들지 않는다 |
+| ASSESSMENT `RunPolicy` 어댑터 | P8 T069에서 `AssessmentRunPolicy`가 기존 003 계획·종료 규칙을 재사용하도록 연결했고, app의 `AssessmentPolicyModule`이 등록한다. 006의 `RunContext.policyInput`은 저장된 목표·시작 snapshot으로 시작·재개·복구 종료 입력을 구성한다 | 005 요청은 `NoPolicyInput`을 유지한다. 실제 controller·Room 시작/종료와 복구를 자동 검증했다. 실제 GPS 멈춤·재개와 음성 재생 타이밍은 기기 확인 대상이다 |
+| 004 인터벌 선택·시작 확정 | 004 Phase 7이 반영됐다. 실제 `RunSelectionPanel`에서 인터벌을 선택하고 `prepareStart`가 선택과 현재 사다리로 snapshot을 확정한다 | 기존 선행 조건은 해결됐다. P8에서 화면 전환과 실제 controller·Room 시작을 자동 검증했다 |
+| 013 워치만 준비 전달 | P8 T063에서 `PhoneWatchPrepSender` → 기존 Data Layer 메시지 통로 → `WearMessageRouter` → `WatchPrepReceiver`·`StoredWatchPrepStore` → 보관 ACK를 연결했다. 실제 상태 provider와 sender는 `MainActivity`에서 주입한다 | 재측정 교체 목표 전달, ACK 누락 시 초안 보존, 같은 runId 재시도를 자동 검증했다. 실제 무선 통신·워치 재부팅 뒤 보관은 기기 확인 대상이며, 워치 단독 시작 gate·GPS·기록 엔진 전체는 013 US6 후속 범위다 |
+
+### 병합 후 버그 보완 — S15P31E104-260
+
+- 화면을 계속 연 채 체크인 유효 시간이 지나도 `PreRunDraftSession`이 시작 요청 조립·전달과 재확인 전에 만료를 검사한다. 만료된 답변·완료 시각·안내 이력은 새 draft에서 초기화하고 종류·단계·방식·휴대폰 위치 선택은 유지한다. 저장 성공 후 화면에 반영하며 `CHECK_IN_EXPIRED(checkIn)`으로 재체크인을 안내한다. 초기화 저장에 실패하면 기존 상태를 유지하고 출발하지 않는다.
+- 워치 준비 전송은 ACK 수신 리스너 등록 완료를 확인한 뒤 수행한다. 등록 대기·실패·취소도 기존 준비 ACK 시간 제한에 포함하며, 전송 완료만으로 성공 처리하지 않는다. 휴대폰+워치 시작의 시각 보정·측정 시작도 같은 등록 순서를 따르며, 시각 보정 송신 시각은 등록 완료 직후에 기록한다. 이 보완은 기존 시작 요청 필드나 워치 메시지 형식을 바꾸지 않는다.
