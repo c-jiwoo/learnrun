@@ -818,7 +818,7 @@ private fun PreRunStart(
 ) {
     val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
     val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
-    // 013 실제 어댑터가 들어오기 전에는 미페어링으로 본다. production에 Fake를 주입하지 않는다.
+    // production은 013의 실제 연결 상태를 주입한다. 테스트 등 port가 없는 진입만 미페어링으로 본다.
     val watchFlow = remember(watchStatus) { watchStatus?.observe() ?: flowOf(WatchStatus.NOT_PAIRED) }
     val viewModel =
         viewModel(key = "prerun-$accountId") {

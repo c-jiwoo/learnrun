@@ -31,6 +31,7 @@ import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import com.learnrun.feature.interval.result.IntervalResultSection
@@ -75,6 +76,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var preRunGpsMonitor: PreRunGpsMonitor
+
+    @Inject
+    lateinit var watchStatus: WatchStatusProvider
 
     @Inject
     lateinit var clock: Clock
@@ -138,6 +142,7 @@ class MainActivity : ComponentActivity() {
                                 preRunDrafts = preRunDrafts,
                                 preRunWeather = preRunWeather,
                                 preRunGpsMonitor = preRunGpsMonitor,
+                                preRunWatchStatus = watchStatus,
                                 preRunController = runController,
                                 preRunClock = clock,
                                 preRunIds = ids,

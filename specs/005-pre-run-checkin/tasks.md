@@ -188,6 +188,8 @@ Epic: S15P31E104-139
 
 **Purpose**: 다른 spec 실제 연동 확인, 저장 결과 검증, quickstart 확인
 
+**연동 현황**: 실제 `WatchStatusProvider`는 앱 진입점에서 주입한다. `WatchPrepSender` 실제 구현과 013 US6의 준비값 보관·ACK 경로는 아직 없어 워치만 전달 검증은 남아 있다. ASSESSMENT `RunPolicy` 등록도 외부 담당 범위로 남아 있다. 자동 테스트 성공과 실제 GPS·워치 검증을 구분하고, 실행 결과는 `verification.md`에 기록한다.
+
 - [x] T061 004 `TodayRunPlanReader`(구현 `ObserveTodayRunPlan`)·`ResolveRunSelection`(core/domain)·`prepareStart`와 `RunSelectionPanel`, 003 `AssessmentPlanFactory`·`FirstAssessmentGuideCard`, 007 `IntervalPlanner`·`IntervalPlanSection` 실제 구현을 fake·자리 표시 대신 연결하고 화면 시나리오를 확인한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T062 006 `RunSessionController` 실제 구현으로 `StartRun`을 돌려 시작 조건 저장(인터벌이면 `IntervalPolicy` 시작 저장 포함)과 006 위치 요청 등록 ack 뒤 005 GPS 요청 해제를 확인하는 연동 테스트를 쓴다 (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/StartRunIntegrationTest.kt)
 - [ ] T063 013 `WatchStatusProvider`·`WatchPrepSender` 실제 구현을 연결하고 워치만 전달과 교체 반영 목표를 확인한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/SendToWatch.kt)
