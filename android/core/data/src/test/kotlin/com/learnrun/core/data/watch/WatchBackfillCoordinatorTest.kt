@@ -124,9 +124,9 @@ class WatchBackfillCoordinatorTest {
             history.readings += HeartRateReading(recent.startedAt.plusSeconds(400), 152)
             history.readings += HeartRateReading(old.startedAt.plusSeconds(200), 148)
 
-            val filled = coordinator.backfillRecent()
+            val outcomes = coordinator.backfillRecent()
 
-            assertEquals(listOf(recent.id), filled)
+            assertEquals(mapOf(recent.id to BackfillOutcome.FILLED, phone.id to BackfillOutcome.NOT_APPLICABLE), outcomes)
             assertEquals(
                 2,
                 stored(recent.id)
@@ -136,6 +136,19 @@ class WatchBackfillCoordinatorTest {
             )
             assertTrue(stored(old.id).supplementedGroups.isEmpty())
             assertEquals(null, stored(phone.id).tracking.heartRateSamples?.find { it.source == HeartRateSource.HEALTH_CONNECT })
+        }
+
+    @Test
+    fun `Health Connect 조회가 실패하면 다음 시도에서 다시 볼 결과로 돌려준다`() =
+        runTest {
+            val run = watchRun()
+            history.failing = true
+
+            assertEquals(BackfillOutcome.FAILED, coordinator.backfill(run.id))
+            assertEquals(mapOf(run.id to BackfillOutcome.FAILED), coordinator.backfillRecent())
+            assertTrue(BackfillOutcome.FAILED.retryLater)
+            assertTrue(BackfillOutcome.NO_PERMISSION.retryLater)
+            assertTrue(notifications.stored.isEmpty())
         }
 
     @Test
@@ -176,11 +189,13 @@ class WatchBackfillCoordinatorTest {
     private class FakeHistory : HeartRateHistory {
         val readings = mutableListOf<HeartRateReading>()
         val asked = mutableListOf<Pair<Instant, Instant?>>()
+        var failing = false
 
         override suspend fun read(
             from: Instant,
             to: Instant,
         ): List<HeartRateReading> {
+            if (failing) error("health connect unavailable")
             asked += from to to
             return readings.filter { it.at in from..to }
         }

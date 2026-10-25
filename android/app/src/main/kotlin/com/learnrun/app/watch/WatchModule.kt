@@ -178,12 +178,17 @@ abstract class WatchModule {
             databases: UserDatabaseProvider,
             runs: RunRepository,
             coordinator: WatchBackfillCoordinator,
+            retry: WatchRetryCollector,
         ): WatchBackfillStartup =
             WatchBackfillStartup(
                 accounts = databases.current.map { it?.userId },
                 completions = runs.completedEvents,
-                backfill = { coordinator.backfill(it) },
-                backfillRecent = { coordinator.backfillRecent() },
+                // 워치 재전송 값을 먼저 넣은 뒤 남은 공백만 Health Connect로 채운다(FR-020).
+                backfill = {
+                    retry.settle(it)
+                    coordinator.backfill(it)
+                },
+                backfillRecent = { coordinator.backfillRecent().values.none { outcome -> outcome.retryLater } },
                 scheduleRetry = { WatchSyncWorker.enqueue(context, it) },
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             )

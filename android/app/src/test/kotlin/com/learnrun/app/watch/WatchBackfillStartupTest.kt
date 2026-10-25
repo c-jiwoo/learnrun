@@ -28,7 +28,10 @@ class WatchBackfillStartupTest {
             accounts = accounts,
             completions = completions,
             backfill = { backfilled += it },
-            backfillRecent = { recentCalls++ },
+            backfillRecent = {
+                recentCalls++
+                true
+            },
             scheduleRetry = { scheduled += it },
             scope = backgroundScope,
         ).also { it.install() }
@@ -40,10 +43,38 @@ class WatchBackfillStartupTest {
                 accounts = accounts,
                 completions = completions,
                 backfill = {},
-                backfillRecent = { if (++recentCalls == 1) error("temporary failure") },
+                backfillRecent = {
+                    if (++recentCalls == 1) error("temporary failure")
+                    true
+                },
                 scheduleRetry = {},
                 scope = backgroundScope,
             ).install()
+            accounts.value = accountA
+            runCurrent()
+            accounts.value = null
+            runCurrent()
+            accounts.value = accountA
+            runCurrent()
+
+            assertEquals(2, recentCalls)
+        }
+
+    @Test
+    fun `최근 기록 보충이 다시 볼 일을 남기면 계정이 다시 열릴 때 재시도한다`() =
+        runTest {
+            WatchBackfillStartup(
+                accounts = accounts,
+                completions = completions,
+                backfill = {},
+                backfillRecent = { ++recentCalls > 1 },
+                scheduleRetry = {},
+                scope = backgroundScope,
+            ).install()
+            accounts.value = accountA
+            runCurrent()
+            accounts.value = null
+            runCurrent()
             accounts.value = accountA
             runCurrent()
             accounts.value = null
@@ -105,7 +136,7 @@ class WatchBackfillStartupTest {
                 accounts = accounts,
                 completions = completions,
                 backfill = { error("health connect unavailable") },
-                backfillRecent = {},
+                backfillRecent = { true },
                 scheduleRetry = { scheduled += it },
                 scope = backgroundScope,
             ).install()

@@ -41,6 +41,14 @@ enum class BackfillOutcome {
 
     // 워치 기록이 아니거나 종료되지 않았거나 없다.
     NOT_APPLICABLE,
+
+    // Health Connect 조회나 저장에 실패했다. 다음 시도에서 다시 본다.
+    FAILED,
+    ;
+
+    /** 다음 앱 실행 보충을 이번 실행에서 끝난 것으로 두면 안 되는 결과. 권한은 나중에 받을 수 있다. */
+    val retryLater: Boolean
+        get() = this == FAILED || this == NO_PERMISSION
 }
 
 /**
@@ -64,16 +72,15 @@ class WatchBackfillCoordinator(
         return backfill(run)
     }
 
-    /** 다음 앱 실행 때 부른다. 최근 [recentWindow] 안에 끝난 워치 기록을 다시 보고, 채운 기록 id를 돌려준다. */
-    suspend fun backfillRecent(): List<RunId> {
+    /** 다음 앱 실행 때 부른다. 최근 [recentWindow] 안에 끝난 워치 기록을 다시 보고, 기록별 결과를 돌려준다. */
+    suspend fun backfillRecent(): Map<RunId, BackfillOutcome> {
         val since = clock.now().minus(recentWindow)
         val from = RunCalendar.localDateOf(since, clock.zoneId()).minusDays(1)
         return runs
             .observePage(RunQuery(fromLocalDate = from, limit = RECENT_LIMIT))
             .first()
             .filter { run -> run.tracking.endedAt?.let { !it.isBefore(since) } == true }
-            .filter { backfill(it) == BackfillOutcome.FILLED }
-            .map { it.id }
+            .associate { it.id to backfill(it) }
     }
 
     private suspend fun backfill(run: RunRecord): BackfillOutcome {
@@ -89,7 +96,7 @@ class WatchBackfillCoordinator(
                 throw e
             } catch (e: Exception) {
                 logger.warning("Health Connect 심박 조회 실패: ${e.javaClass.simpleName}")
-                return BackfillOutcome.NOTHING_NEW
+                return BackfillOutcome.FAILED
             }
         return when (
             val result =
@@ -113,7 +120,7 @@ class WatchBackfillCoordinator(
 
             is DomainResult.Failure -> {
                 logger.warning("심박 보충 저장 실패: ${result.error}")
-                BackfillOutcome.NOTHING_NEW
+                BackfillOutcome.FAILED
             }
         }
     }
