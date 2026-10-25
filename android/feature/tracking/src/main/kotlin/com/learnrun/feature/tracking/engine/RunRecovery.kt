@@ -121,7 +121,7 @@ class RunRecovery(
                 config = config,
             )
         val policy = policies[context.policy.name] ?: StageRunPolicy
-        val state = policy.decodeState(session.policyState, NoPolicyInput, context.start)
+        val state = policy.decodeState(session.policyState, context.policyInput(NoPolicyInput), context.start)
         val closed = policy.finalize(state, final, reason).tracking
         return store.finish(
             session.copy(state = RunSessionState.FINISHING, finishReason = reason),

@@ -1,6 +1,7 @@
 package com.learnrun.app.watch
 
 import android.content.Context
+import com.learnrun.app.assessment.AssessmentPolicyModule
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
@@ -71,7 +72,8 @@ class RunControllerHarness(
     private val config = TrackingRuleConfig.DEFAULT
     lateinit var databases: UserDatabaseProvider
         private set
-    private lateinit var stages: StageRepositoryImpl
+    lateinit var stages: StageRepositoryImpl
+        private set
     lateinit var runs: RunRepositoryImpl
         private set
     private lateinit var store: RunCheckpointWriter
@@ -165,7 +167,7 @@ class RunControllerHarness(
             runs,
             RunStartWriter(databases, runs),
             store,
-            mapOf("INTERVAL" to IntervalPolicy, "STAGE" to StageRunPolicy),
+            mapOf("INTERVAL" to IntervalPolicy, "STAGE" to StageRunPolicy, "ASSESSMENT" to AssessmentPolicyModule.assessmentPolicy()),
             factory,
             FakePermissionStateProvider(clock),
             clock,

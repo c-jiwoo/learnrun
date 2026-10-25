@@ -12,7 +12,9 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.model.run.GoalSnapshot
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.StageState
@@ -62,17 +64,22 @@ object AssessmentPlanFactory {
     fun fromRun(
         run: RunRecord,
         type: MeasurementType = MeasurementType.FIRST,
-    ): AssessmentPlan {
-        val snapshot = run.goalSnapshot
-        return plan(
+    ): AssessmentPlan = fromStart(run.goalSnapshot, run.start, type)
+
+    /** 006 정책 초기화·복구가 저장된 시작 값으로 같은 계획을 재구성한다. 현재 프로필은 다시 읽지 않는다. */
+    fun fromStart(
+        snapshot: GoalSnapshot,
+        start: RunStartSnapshot,
+        type: MeasurementType = MeasurementType.FIRST,
+    ): AssessmentPlan =
+        plan(
             type = type,
             configuration = snapshot.assessmentConfiguration ?: AssessmentConfiguration.COMFORTABLE,
-            axis = run.start.axis,
-            targetDistanceMeters = run.start.targetDistanceMeters,
+            axis = start.axis,
+            targetDistanceMeters = start.targetDistanceMeters,
             goal = snapshot.goal,
             safetyLimitMs = snapshot.safetyLimitMs ?: AssessmentRules.SAFETY_LIMIT_OTHER_MS,
         )
-    }
 
     /** 프로필의 지금 축·목표를 측정·추천에 쓰는 목표로 바꾼다(research R3 표). 축이 없으면 null. */
     fun goalOf(profile: UserProfile): Goal? = profile.axis?.let { snapshotGoal(it, profile.goal, profile.targetDistanceMeters) }
