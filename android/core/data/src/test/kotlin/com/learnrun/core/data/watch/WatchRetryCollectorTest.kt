@@ -29,8 +29,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -51,6 +53,7 @@ class WatchRetryCollectorTest {
     private val runs = InMemoryRunRepository(owner, clock, SeededIdGenerator(351))
     private val inbox = MutableSharedFlow<WatchMessage>(extraBufferCapacity = 64)
     private val completions = MutableSharedFlow<RunCompleted>(extraBufferCapacity = 8)
+    private val accounts = MutableStateFlow<Id?>(owner)
     private val outbox = RecordingOutbox()
     private val clocks = WatchClockStore()
     private val notifications = RecordingNotifications()
@@ -76,6 +79,7 @@ class WatchRetryCollectorTest {
         outbox = outbox,
         runs = repository,
         completions = completions,
+        accounts = accounts,
         clocks = clocks,
         notifications = notifications,
         clock = clock,
@@ -305,6 +309,97 @@ class WatchRetryCollectorTest {
             waitAck()
 
             assertEquals(listOf(0L), outbox.acks())
+        }
+
+    @Test
+    fun `계정 DB가 닫혀 있으면 기록이 없어도 ACK하지 않고 열린 뒤 저장한다`() =
+        runTest {
+            accounts.value = null
+            collector()
+            runCurrent()
+
+            send(packet(0, atSecond = 300))
+            waitAck()
+            assertTrue(outbox.acks().isEmpty())
+
+            finishedRun()
+            clocks.saveClock(runId, anchor)
+            accounts.value = owner
+            waitAck()
+
+            assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
+            assertEquals(listOf(0L), outbox.acks())
+        }
+
+    @Test
+    fun `워치에서 넘겨받은 기록이 끝나도 보관한 packet을 바로 처리한다`() =
+        runTest {
+            clocks.saveClock(runId, anchor)
+            collector()
+            runCurrent()
+            send(packet(0, atSecond = 300))
+            waitSettle()
+            assertTrue(outbox.acks().isEmpty())
+
+            finishedRun()
+            completions.emit(RunCompleted(runId, CompletionOrigin.WATCH_TRANSFER))
+            runCurrent()
+            advanceTimeBy(WatchRetryCollector.ACK_DELAY.toMillis() + 1)
+            runCurrent()
+
+            assertEquals(listOf(0L), outbox.acks())
+        }
+
+    @Test
+    fun `저장에 실패하면 워치가 다시 보내지 않아도 잠시 뒤 다시 저장한다`() =
+        runTest {
+            finishedRun()
+            clocks.saveClock(runId, anchor)
+            var failing = true
+            val repository =
+                object : RunRepository by runs {
+                    override suspend fun supplementTracking(
+                        id: RunId,
+                        supplement: TrackingSupplement,
+                    ): DomainResult<Unit> =
+                        if (failing) DomainResult.Failure(DomainError.Offline) else runs.supplementTracking(id, supplement)
+                }
+            collector(repository)
+            runCurrent()
+            send(packet(0, atSecond = 300))
+            waitAck()
+            assertTrue(outbox.acks().isEmpty())
+
+            failing = false
+            advanceTimeBy(WatchRetryCollector.LIVE_SETTLE_DELAY.toMillis() + WatchRetryCollector.ACK_DELAY.toMillis() + 1)
+            runCurrent()
+
+            assertEquals(listOf(0L), outbox.acks())
+            assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
+        }
+
+    @Test
+    fun `기록 조회가 예외를 던져도 수집은 멈추지 않고 잠시 뒤 다시 저장한다`() =
+        runTest {
+            finishedRun()
+            clocks.saveClock(runId, anchor)
+            var throwing = true
+            val repository =
+                object : RunRepository by runs {
+                    override fun observe(id: RunId): Flow<RunRecord?> = if (throwing) flow { error("db closed") } else runs.observe(id)
+                }
+            collector(repository)
+            runCurrent()
+            send(packet(0, atSecond = 300))
+            waitAck()
+            assertTrue(outbox.acks().isEmpty())
+
+            throwing = false
+            advanceTimeBy(WatchRetryCollector.LIVE_SETTLE_DELAY.toMillis() + WatchRetryCollector.ACK_DELAY.toMillis() + 1)
+            runCurrent()
+
+            assertEquals(listOf(0L), outbox.acks())
+            assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
         }
 
     @Test

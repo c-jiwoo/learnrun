@@ -3,6 +3,7 @@ package com.learnrun.core.data.watch
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunRecord
@@ -18,11 +19,13 @@ import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -43,7 +46,8 @@ import java.util.logging.Logger
  * - 보충: 받은 심박 packet을 run별로 모았다가, 그 run이 이 기기에서 끝나거나 이미 끝난 run이면 [settleDelay] 뒤
  *   001 심박 보충 묶음으로 저장한다. 006이 실시간으로 남긴 값과 1초 안에 겹치는 값은 [WatchSampleMerge]가 거른다.
  *   시각은 측정을 시작할 때 남긴 [WatchClockAnchor]로 phone 시각에 맞춘다.
- * - 저장 실패 시 packet을 유지한다. 다음 워치 재전송이나 종료 이벤트에서 최신 기록과 다시 병합한다.
+ * - 저장 실패 시 packet을 유지하고 [liveSettleDelay] 뒤 다시 저장한다. 워치가 다시 보내거나 기록이 끝나도 최신 기록과 다시 병합한다.
+ * - 계정 DB가 닫혀 있으면([accounts]가 null) 기록이 없는지 알 수 없으므로 ACK하지 않고 두었다가 열릴 때 다시 본다.
  * - 기록 시간 밖 값은 Health Connect와 같이 넣지 않는다. 처리한 packet이므로 ACK한다.
  * - 종료된 기록에 시각 변환값이 없으면 값을 넣을 수 없고 다시 생기지도 않으므로 그대로 ACK한다.
  * - 이 계정에 기록이 없는 run(시작 확인 뒤 기록을 만들지 못함, 삭제, 다른 계정)은 이 기기가 시작한 지 [orphanGrace]가
@@ -54,6 +58,7 @@ class WatchRetryCollector(
     private val outbox: WatchMessageOutbox,
     private val runs: RunRepository,
     private val completions: Flow<RunCompleted>,
+    private val accounts: Flow<Id?>,
     private val clocks: WatchClockStore,
     private val notifications: HeartRateBackfillNotifications?,
     private val clock: Clock,
@@ -73,6 +78,7 @@ class WatchRetryCollector(
     private val held = mutableMapOf<RunId, MutableMap<Long, WatchLivePacket>>()
     private val storeJobs = mutableMapOf<RunId, Job>()
     private val delaying = mutableMapOf<RunId, Job>()
+    private val retrying = mutableSetOf<RunId>()
     private val inProgress = mutableSetOf<RunId>()
 
     fun install() {
@@ -80,12 +86,21 @@ class WatchRetryCollector(
             .messages()
             .catch { logger.warning("워치 packet 수신 실패: ${it.javaClass.simpleName}") }
             .filterIsInstance<WatchLivePacket>()
-            .onEach { packet -> mutex.withLock { receive(packet) } }
+            .onEach { packet -> guarded("수신") { mutex.withLock { receive(packet) } } }
             .launchIn(scope)
         completions
-            .filter { it.origin == CompletionOrigin.LOCAL_FINISH }
-            .onEach { completed -> mutex.withLock { scheduleStore(completed.runId, Duration.ZERO, preempt = true) } }
-            .launchIn(scope)
+            .filter { it.origin in OWN_ORIGINS }
+            .onEach { completed ->
+                guarded("종료 처리") { mutex.withLock { scheduleStore(completed.runId, Duration.ZERO, preempt = true) } }
+            }.launchIn(scope)
+        // 계정 DB가 열리면 닫혀 있는 동안 보류한 packet을 다시 본다.
+        accounts
+            .filterNotNull()
+            .onEach {
+                guarded("계정 열림") {
+                    mutex.withLock { held.keys.toList().forEach { runId -> scheduleStore(runId, storeDelay(runId), preempt = true) } }
+                }
+            }.launchIn(scope)
     }
 
     /**
@@ -116,8 +131,11 @@ class WatchRetryCollector(
         }
         // 심박이 없는 packet도 저장 처리 뒤 seq를 확정해야 누적 ACK에 빈 번호가 생기지 않는다.
         held.getOrPut(runId) { mutableMapOf() }.putIfAbsent(packet.seq, packet)
-        scheduleStore(runId, if (runId in inProgress) liveSettleDelay else settleDelay)
+        // 저장 실패 뒤 재시도를 기다리는 중이면 새 packet이 온 김에 앞당긴다. 보통의 묶음 대기는 수신마다 뒤로 미루지 않는다.
+        scheduleStore(runId, storeDelay(runId), preempt = runId in retrying)
     }
+
+    private fun storeDelay(runId: RunId): Duration = if (runId in inProgress) liveSettleDelay else settleDelay
 
     private fun scheduleAck(
         runId: RunId,
@@ -172,7 +190,10 @@ class WatchRetryCollector(
         val job =
             scope.launch {
                 delay(after.toMillis())
-                mutex.withLock { delaying.remove(runId) }
+                mutex.withLock {
+                    delaying.remove(runId)
+                    retrying.remove(runId)
+                }
                 store(runId)
             }
         storeJobs[runId] = job
@@ -180,12 +201,35 @@ class WatchRetryCollector(
     }
 
     private suspend fun store(runId: RunId) {
+        val done =
+            try {
+                storeHeld(runId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warning("워치 재전송 심박 저장 실패: ${e.javaClass.simpleName}")
+                false
+            }
+        if (done) return
+        // 워치가 다시 보내지 않아도(연결 끊김) phone이 다시 저장한다. 이 job이 끝난 것으로 보고 새로 예약한다.
+        val self = currentCoroutineContext()[Job]
+        mutex.withLock {
+            if (storeJobs[runId] === self) storeJobs.remove(runId)
+            scheduleStore(runId, liveSettleDelay)
+            if (storeJobs[runId]?.isActive == true) retrying += runId
+        }
+    }
+
+    /** 보관한 packet을 처리한다. 저장에 실패해 다시 해야 하면 false. */
+    private suspend fun storeHeld(runId: RunId): Boolean {
         val packets = mutex.withLock { held[runId]?.values?.toList() }.orEmpty()
-        if (packets.isEmpty()) return
+        if (packets.isEmpty()) return true
+        // 계정 DB가 닫혀 있으면 기록이 없는지 알 수 없다. 열릴 때 다시 본다.
+        if (accounts.first() == null) return true
         val run = runs.observe(runId).first()
         if (run == null) {
             if (orphaned(runId)) complete(runId, packets)
-            return
+            return true
         }
         val anchor = clocks.clock(runId)
         val end = run.tracking.endedAt
@@ -194,12 +238,12 @@ class WatchRetryCollector(
             mutex.withLock { inProgress += runId }
             val reflected = packets.filter { reflected(it, run, anchor) }
             if (reflected.isNotEmpty()) complete(runId, reflected)
-            return
+            return true
         }
         mutex.withLock { inProgress -= runId }
         if (run.mode == RunMode.PHONE_WATCH && anchor == null) {
             complete(runId, packets)
-            return
+            return true
         }
         val readings =
             packets
@@ -233,10 +277,11 @@ class WatchRetryCollector(
             }
         if (result is DomainResult.Failure) {
             logger.warning("워치 재전송 심박 저장 실패: ${result.error}")
-            return
+            return false
         }
         complete(runId, packets)
         if ((result as DomainResult.Success).value) notifications?.notifyStored(runId)
+        return true
     }
 
     /** 달리는 중인 기록에 이미 들어갔거나 넣을 것이 없는 packet. 시각 변환값이 없으면 끝날 때까지 둔다. */
@@ -256,6 +301,20 @@ class WatchRetryCollector(
         return Duration.between(startedAt, clock.now()) > orphanGrace
     }
 
+    /** 수집 코루틴이 예외로 죽지 않게 한다. 실패한 packet은 보관에 남아 다음 수신·종료·재시도에서 다시 본다. */
+    private suspend fun guarded(
+        what: String,
+        block: suspend () -> Unit,
+    ) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warning("워치 packet $what 실패: ${e.javaClass.simpleName}")
+        }
+    }
+
     /** 처리를 마친 packet을 보관에서 빼고 누적 ACK 대상으로 확정한다. */
     private suspend fun complete(
         runId: RunId,
@@ -272,6 +331,9 @@ class WatchRetryCollector(
 
     companion object {
         private val logger = Logger.getLogger(WatchRetryCollector::class.java.name)
+
+        /** 이 기기가 종료 기록을 만든 완료. 다른 기기 기록을 내려받은 SYNC_RESTORE는 그 기기가 넣는다. */
+        private val OWN_ORIGINS = setOf(CompletionOrigin.LOCAL_FINISH, CompletionOrigin.WATCH_TRANSFER)
         val ACK_DELAY: Duration = Duration.ofSeconds(2)
 
         /** ACK 전송 실패 뒤 이어서 다시 보내는 횟수(초안 값). 넘으면 다음 수신 때 다시 보낸다. */
@@ -280,7 +342,7 @@ class WatchRetryCollector(
         /** 재전송을 묶어 저장하려고 첫 packet 뒤 기다리는 시간(초안 값). 수신마다 뒤로 미루지 않는다. */
         val SETTLE_DELAY: Duration = Duration.ofSeconds(3)
 
-        /** 달리는 중 checkpoint에 들어간 packet을 ACK하려고 기록을 다시 읽는 간격(초안 값). */
+        /** 달리는 중 checkpoint에 들어간 packet을 ACK하려고 기록을 다시 읽는 간격(초안 값). 저장 실패 뒤 재시도 간격으로도 쓴다. */
         val LIVE_SETTLE_DELAY: Duration = Duration.ofSeconds(30)
 
         /** 기록이 없는 run의 packet을 버리기 전에 기다리는 시간(초안 값). 계정 전환 뒤 돌아올 여지를 둔다. */

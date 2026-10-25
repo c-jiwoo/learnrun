@@ -198,6 +198,7 @@ abstract class WatchModule {
         @Singleton
         fun watchRetryCollector(
             channel: GmsWatchMessageChannel,
+            databases: UserDatabaseProvider,
             runs: RunRepository,
             clocks: WatchClockStore,
             notifications: HeartRateBackfillNotifications,
@@ -209,6 +210,7 @@ abstract class WatchModule {
                 outbox = channel,
                 runs = runs,
                 completions = runs.completedEvents,
+                accounts = databases.current.map { it?.userId },
                 clocks = clocks,
                 notifications = notifications,
                 clock = clock,
