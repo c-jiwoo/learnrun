@@ -124,7 +124,7 @@ data class WatchClockSync(
 }
 
 /**
- * phone이 한 run에서 빠짐없이 받은 마지막 packet seq(013 US3, T022). 워치는 [throughSeq]까지 버퍼에서 지운다.
+ * phone이 한 run의 종료 기록에 빠짐없이 반영한 마지막 packet seq(013 US3, T022). 워치는 [throughSeq]까지 버퍼에서 지운다.
  * 누적 ACK라 중간 ACK를 잃어도 다음 ACK가 앞의 것을 대신한다.
  */
 data class WatchPacketAck(

@@ -13,6 +13,7 @@ import com.learnrun.core.data.watch.PhoneWatchSessionBridge
 import com.learnrun.core.data.watch.WatchBackfillCoordinator
 import com.learnrun.core.data.watch.WatchClockAnchor
 import com.learnrun.core.data.watch.WatchClockStore
+import com.learnrun.core.data.watch.WatchHeartRateWriter
 import com.learnrun.core.data.watch.WatchLinkStore
 import com.learnrun.core.data.watch.WatchLiveDataSource
 import com.learnrun.core.data.watch.WatchPermissionCoordinator
@@ -165,8 +166,9 @@ abstract class WatchModule {
             healthConnect: HealthConnectPermissionStore,
             notifications: HeartRateBackfillNotifications,
             clock: Clock,
+            writer: WatchHeartRateWriter,
         ): WatchBackfillCoordinator =
-            WatchBackfillCoordinator(runs, HealthConnectHeartRateReader(context), healthConnect, notifications, clock)
+            WatchBackfillCoordinator(runs, HealthConnectHeartRateReader(context), healthConnect, notifications, clock, writer = writer)
 
         // 계정 DB가 열릴 때와 기록이 끝날 때 심박 공백 보충을 건다(T026). LearnRunApplication이 install한다.
         @Provides
@@ -194,6 +196,7 @@ abstract class WatchModule {
             runs: RunRepository,
             clocks: WatchClockStore,
             notifications: HeartRateBackfillNotifications,
+            writer: WatchHeartRateWriter,
         ): WatchRetryCollector =
             WatchRetryCollector(
                 inbox = channel,
@@ -203,6 +206,7 @@ abstract class WatchModule {
                 clocks = clocks,
                 notifications = notifications,
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                writer = writer,
             )
 
         @Provides

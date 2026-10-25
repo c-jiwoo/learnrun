@@ -11,13 +11,13 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.RunQuery
 import com.learnrun.core.domain.port.RunRepository
-import com.learnrun.core.domain.port.TrackingSupplement
 import com.learnrun.core.domain.watch.HeartRateReading
 import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.time.Duration
 import java.time.Instant
+import java.util.logging.Logger
 
 /** 기록 구간의 심박을 읽는 통로. 실제 구현은 [com.learnrun.core.data.health.HealthConnectHeartRateReader]다. */
 fun interface HeartRateHistory {
@@ -57,6 +57,7 @@ class WatchBackfillCoordinator(
     private val notifications: HeartRateBackfillNotifications?,
     private val clock: Clock,
     private val recentWindow: Duration = RECENT_WINDOW,
+    private val writer: WatchHeartRateWriter = WatchHeartRateWriter(runs),
 ) {
     suspend fun backfill(runId: RunId): BackfillOutcome {
         val run = runs.observe(runId).first() ?: return BackfillOutcome.NOT_APPLICABLE
@@ -86,24 +87,40 @@ class WatchBackfillCoordinator(
                 history.read(run.startedAt, endedAt)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                logger.warning("Health Connect 심박 조회 실패: ${e.javaClass.simpleName}")
                 return BackfillOutcome.NOTHING_NEW
             }
-        val merged = WatchSampleMerge.addHealthConnect(existing, readings, run.startedAt, endedAt)
-        if (merged.size == existing.size) return BackfillOutcome.NOTHING_NEW
-        return when (runs.supplementTracking(run.id, TrackingSupplement.HeartRate(merged))) {
+        return when (
+            val result =
+                writer.write(run.id) { latest ->
+                    val end = latest.tracking.endedAt
+                    if (end == null || latest.mode !in WATCH_MODES) {
+                        null
+                    } else {
+                        WatchSampleMerge.addHealthConnect(latest.tracking.heartRateSamples.orEmpty(), readings, latest.startedAt, end)
+                    }
+                }
+        ) {
             is DomainResult.Success -> {
-                notifications?.notifyStored(run.id)
-                BackfillOutcome.FILLED
+                if (result.value) {
+                    notifications?.notifyStored(run.id)
+                    BackfillOutcome.FILLED
+                } else {
+                    BackfillOutcome.NOTHING_NEW
+                }
             }
 
             is DomainResult.Failure -> {
+                logger.warning("심박 보충 저장 실패: ${result.error}")
                 BackfillOutcome.NOTHING_NEW
             }
         }
     }
 
     companion object {
+        private val logger = Logger.getLogger(WatchBackfillCoordinator::class.java.name)
+
         /** 다음 앱 실행 때 다시 볼 기간(초안 값). Health Connect는 30일 기록을 남긴다. */
         val RECENT_WINDOW: Duration = Duration.ofDays(7)
 

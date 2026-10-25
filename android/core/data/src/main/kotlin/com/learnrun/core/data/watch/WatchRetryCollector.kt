@@ -7,7 +7,6 @@ import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.RunCompleted
 import com.learnrun.core.domain.port.RunRepository
-import com.learnrun.core.domain.port.TrackingSupplement
 import com.learnrun.core.domain.watch.HeartRateReading
 import com.learnrun.core.domain.watch.WatchAckTracker
 import com.learnrun.core.domain.watch.WatchLivePacket
@@ -29,17 +28,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Duration
+import java.util.logging.Logger
 
 /**
  * 워치 packet에 누적 ACK를 보내고, 실시간 기록에 빠진 심박을 종료 기록에 워치 재전송 값으로 넣는다(013 US3, T051).
  *
- * - ACK: run별로 빠짐없이 받은 마지막 seq를 [ACK_EVERY]개마다 보내고, 그보다 적게 쌓이면 [ackDelay] 뒤 보낸다.
- *   이미 ACK한 packet이 다시 오면 워치가 ACK를 놓친 것이라 다시 보낸다. 보낸 값은 [WatchClockStore]에 남겨
- *   앱을 다시 띄워도 그 seq부터 이어 센다.
+ * - ACK는 종료 기록에 저장한 뒤에만 보낸다. 저장 전 phone이 종료돼도 워치 원본이 남아 다시 받을 수 있다.
+ *   이미 저장한 packet이 다시 오면 ACK를 다시 보낸다. 마지막 ACK는 [WatchClockStore]에 남긴다.
  * - 보충: 받은 심박 packet을 run별로 모았다가, 그 run이 이 기기에서 끝나거나 이미 끝난 run이면 [settleDelay] 뒤
  *   001 심박 보충 묶음으로 저장한다. 006이 실시간으로 남긴 값과 1초 안에 겹치는 값은 [WatchSampleMerge]가 거른다.
- *   시각은 측정을 시작할 때 남긴 [WatchClockAnchor]로 phone 시각에 맞춘다. 변환값이 없거나 PHONE_WATCH 기록이 아니면 버린다.
- * - 모은 packet은 메모리에만 둔다. 저장 전에 앱이 죽으면 그 구간은 Health Connect 보충([WatchBackfillCoordinator])이 맡는다.
+ *   시각은 측정을 시작할 때 남긴 [WatchClockAnchor]로 phone 시각에 맞춘다. 변환값이 없으면 ACK하지 않는다.
+ * - 저장 실패 시 packet을 유지한다. 다음 워치 재전송이나 종료 이벤트에서 최신 기록과 다시 병합한다.
  */
 class WatchRetryCollector(
     private val inbox: WatchMessageInbox,
@@ -51,11 +50,11 @@ class WatchRetryCollector(
     private val scope: CoroutineScope,
     private val ackDelay: Duration = ACK_DELAY,
     private val settleDelay: Duration = SETTLE_DELAY,
+    private val writer: WatchHeartRateWriter = WatchHeartRateWriter(runs),
 ) {
     private val mutex = Mutex()
     private val tracker = WatchAckTracker()
     private val restored = mutableSetOf<RunId>()
-    private val sentAck = mutableMapOf<RunId, Long>()
     private val ackJobs = mutableMapOf<RunId, Job>()
     private val held = mutableMapOf<RunId, MutableMap<Long, WatchLivePacket>>()
     private val storeJobs = mutableMapOf<RunId, Job>()
@@ -63,7 +62,7 @@ class WatchRetryCollector(
     fun install() {
         inbox
             .messages()
-            .catch { }
+            .catch { logger.warning("워치 packet 수신 실패: ${it.javaClass.simpleName}") }
             .filterIsInstance<WatchLivePacket>()
             .onEach { packet -> mutex.withLock { receive(packet) } }
             .launchIn(scope)
@@ -79,28 +78,20 @@ class WatchRetryCollector(
         if (restored.add(runId)) clocks.ackedThrough(runId)?.let { tracker.restore(runId, it) }
         val before = tracker.throughSeq(runId)
         val duplicate = before != null && packet.seq <= before
-        tracker.record(runId, packet.seq)
-        scheduleAck(runId, duplicate)
-        // 001 심박 표본은 1 이상만 받는다. 값이 없거나 0이면 보충하지 않는다.
-        val bpm = packet.heartRateBpm ?: return
-        if (bpm < MIN_BPM || duplicate) return
+        if (duplicate) {
+            scheduleAck(runId)
+            return
+        }
+        // 심박이 없는 packet도 저장 처리 뒤 seq를 확정해야 누적 ACK에 빈 번호가 생기지 않는다.
         held.getOrPut(runId) { mutableMapOf() }.putIfAbsent(packet.seq, packet)
         scheduleStore(runId, settleDelay)
     }
 
-    private fun scheduleAck(
-        runId: RunId,
-        duplicate: Boolean,
-    ) {
-        val through = tracker.throughSeq(runId) ?: return
-        val last = sentAck[runId] ?: -1L
-        val due = through - last >= ACK_EVERY
-        if (!due && through <= last && !duplicate) return
-        if (!due && ackJobs[runId]?.isActive == true) return
-        ackJobs[runId]?.cancel()
+    private fun scheduleAck(runId: RunId) {
+        if (tracker.throughSeq(runId) == null || ackJobs[runId]?.isActive == true) return
         ackJobs[runId] =
             scope.launch {
-                if (!due) delay(ackDelay.toMillis())
+                delay(ackDelay.toMillis())
                 sendAck(runId)
             }
     }
@@ -112,11 +103,11 @@ class WatchRetryCollector(
                 outbox.send(WatchPacketAck(runId, through)) is DomainResult.Success
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                logger.warning("워치 packet ACK 전송 실패: ${e.javaClass.simpleName}")
                 false
             }
         if (!sent) return
-        mutex.withLock { sentAck[runId] = maxOf(sentAck[runId] ?: -1L, through) }
         clocks.saveAck(runId, through)
     }
 
@@ -125,7 +116,8 @@ class WatchRetryCollector(
         after: Duration,
     ) {
         if (held[runId].isNullOrEmpty()) return
-        storeJobs[runId]?.cancel()
+        // 수신이 계속되더라도 예약을 뒤로 미루거나 진행 중인 저장을 취소하지 않는다.
+        if (storeJobs[runId]?.isActive == true) return
         storeJobs[runId] =
             scope.launch {
                 delay(after.toMillis())
@@ -138,32 +130,57 @@ class WatchRetryCollector(
         if (packets.isEmpty()) return
         val run = runs.observe(runId).first()
         // 아직 달리는 중이거나 기록이 아직 없으면 모은 채로 두고 이 기기에서 끝날 때 다시 본다.
-        val endedAt = run?.tracking?.endedAt ?: return
+        run?.tracking?.endedAt ?: return
         val anchor = clocks.clock(runId)
-        if (run.mode != RunMode.PHONE_WATCH || anchor == null) {
-            mutex.withLock { held.remove(runId) }
-            return
-        }
+        if (run.mode == RunMode.PHONE_WATCH && anchor == null) return
         val readings =
             packets
-                .map { HeartRateReading(anchor.toInstant(it.watchElapsedRealtimeNanos), checkNotNull(it.heartRateBpm), it.trusted) }
-                .filter { it.at in run.startedAt..endedAt }
-        val existing = run.tracking.heartRateSamples.orEmpty()
-        val merged = WatchSampleMerge.addWatchRetry(existing, readings)
-        val stored =
-            merged.size != existing.size &&
-                runs.supplementTracking(runId, TrackingSupplement.HeartRate(merged)) is DomainResult.Success
-        // 저장에 실패해도 다시 모으지 않는다. 남은 공백은 Health Connect 보충이 다시 본다.
+                .filter { (it.heartRateBpm ?: 0) >= MIN_BPM && anchor != null }
+                .map {
+                    HeartRateReading(
+                        checkNotNull(anchor).toInstant(it.watchElapsedRealtimeNanos),
+                        checkNotNull(it.heartRateBpm),
+                        it.trusted,
+                    )
+                }
+        val result =
+            writer.write(runId) { latest ->
+                val end = latest.tracking.endedAt
+                when {
+                    end == null -> {
+                        null
+                    }
+
+                    latest.mode != RunMode.PHONE_WATCH -> {
+                        latest.tracking.heartRateSamples.orEmpty()
+                    }
+
+                    else -> {
+                        WatchSampleMerge.addWatchRetry(
+                            latest.tracking.heartRateSamples.orEmpty(),
+                            readings.filter { it.at in latest.startedAt..end },
+                        )
+                    }
+                }
+            }
+        if (result is DomainResult.Failure) {
+            logger.warning("워치 재전송 심박 저장 실패: ${result.error}")
+            return
+        }
         val done = packets.map { it.seq }.toSet()
-        mutex.withLock { held[runId]?.keys?.removeAll(done) }
-        if (stored) notifications?.notifyStored(runId)
+        mutex.withLock {
+            held[runId]?.keys?.removeAll(done)
+            packets.forEach { tracker.record(runId, it.seq) }
+            scheduleAck(runId)
+        }
+        if ((result as DomainResult.Success).value) notifications?.notifyStored(runId)
     }
 
     companion object {
-        const val ACK_EVERY = 10L
+        private val logger = Logger.getLogger(WatchRetryCollector::class.java.name)
         val ACK_DELAY: Duration = Duration.ofSeconds(2)
 
-        /** 재전송이 몰려 올 때 한 번에 저장하려고 마지막 packet 뒤 기다리는 시간(초안 값). */
+        /** 재전송을 묶어 저장하려고 첫 packet 뒤 기다리는 시간(초안 값). 수신마다 뒤로 미루지 않는다. */
         val SETTLE_DELAY: Duration = Duration.ofSeconds(3)
 
         private const val MIN_BPM = 1

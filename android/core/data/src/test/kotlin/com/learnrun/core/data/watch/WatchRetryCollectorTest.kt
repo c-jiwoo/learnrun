@@ -1,5 +1,6 @@
 package com.learnrun.core.data.watch
 
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.Id
@@ -11,6 +12,8 @@ import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.RunCompleted
+import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.port.TrackingSupplement
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchPacketAck
@@ -19,6 +22,9 @@ import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -56,19 +62,21 @@ class WatchRetryCollectorTest {
     // 워치 시각 (103 + s)초가 기록 시작 s초 뒤다.
     private val anchor = WatchClockAnchor(offsetNanos = 3 * second, phoneElapsedNanos = 100 * second, phoneAt = startedAt)
 
-    private fun TestScope.collector() =
-        WatchRetryCollector(
-            inbox =
-                object : WatchMessageInbox {
-                    override fun messages(): Flow<WatchMessage> = inbox
-                },
-            outbox = outbox,
-            runs = runs,
-            completions = completions,
-            clocks = clocks,
-            notifications = notifications,
-            scope = backgroundScope,
-        ).also { it.install() }
+    private fun TestScope.collector(
+        repository: RunRepository = runs,
+        collectorScope: CoroutineScope = backgroundScope,
+    ) = WatchRetryCollector(
+        inbox =
+            object : WatchMessageInbox {
+                override fun messages(): Flow<WatchMessage> = inbox
+            },
+        outbox = outbox,
+        runs = repository,
+        completions = completions,
+        clocks = clocks,
+        notifications = notifications,
+        scope = collectorScope,
+    ).also { it.install() }
 
     private fun packet(
         seq: Long,
@@ -109,7 +117,7 @@ class WatchRetryCollectorTest {
     }
 
     private fun TestScope.waitAck() {
-        advanceTimeBy(WatchRetryCollector.ACK_DELAY.toMillis() + 1)
+        advanceTimeBy(WatchRetryCollector.SETTLE_DELAY.toMillis() + WatchRetryCollector.ACK_DELAY.toMillis() + 1)
         runCurrent()
     }
 
@@ -119,12 +127,16 @@ class WatchRetryCollectorTest {
     }
 
     @Test
-    fun `빠짐없이 받은 seq를 10개마다 누적 ACK하고 남은 것은 잠시 뒤 보낸다`() =
+    fun `종료 기록에 저장하기 전에는 ACK하지 않고 저장 뒤 누적 ACK한다`() =
         runTest {
+            finishedRun()
+            clocks.saveClock(runId, anchor)
             collector()
             runCurrent()
 
             send(*(0L..9L).map { packet(it) }.toTypedArray())
+            assertTrue(outbox.acks().isEmpty())
+            waitAck()
             assertEquals(listOf(9L), outbox.acks())
 
             send(packet(10), packet(11))
@@ -138,6 +150,8 @@ class WatchRetryCollectorTest {
     @Test
     fun `빠진 seq가 있으면 그 앞까지만 ACK하고 다시 오면 이어서 ACK한다`() =
         runTest {
+            finishedRun()
+            clocks.saveClock(runId, anchor)
             collector()
             runCurrent()
 
@@ -152,6 +166,8 @@ class WatchRetryCollectorTest {
     @Test
     fun `이미 ACK한 packet이 다시 오면 워치가 ACK를 놓친 것으로 보고 다시 보낸다`() =
         runTest {
+            finishedRun()
+            clocks.saveClock(runId, anchor)
             collector()
             runCurrent()
 
@@ -166,6 +182,8 @@ class WatchRetryCollectorTest {
     @Test
     fun `앱을 다시 띄워도 전에 보낸 ACK 다음 seq부터 이어 센다`() =
         runTest {
+            finishedRun()
+            clocks.saveClock(runId, anchor)
             clocks.saveAck(runId, 49)
             collector()
             runCurrent()
@@ -201,15 +219,18 @@ class WatchRetryCollectorTest {
 
             send(packet(0, atSecond = 300))
             waitSettle()
+            assertTrue(outbox.acks().isEmpty())
             finishedRun()
             completions.emit(RunCompleted(runId, CompletionOrigin.LOCAL_FINISH))
             runCurrent()
+            waitAck()
 
             assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
+            assertEquals(listOf(0L), outbox.acks())
         }
 
     @Test
-    fun `시각 변환값이 없거나 워치 기록이 아니거나 심박이 없으면 ACK만 하고 넣지 않는다`() =
+    fun `휴대폰 기록에 보충하지 않는 packet도 종료를 확인한 뒤 ACK한다`() =
         runTest {
             finishedRun(mode = RunMode.PHONE)
             clocks.saveClock(runId, anchor)
@@ -218,6 +239,7 @@ class WatchRetryCollectorTest {
 
             send(packet(0, atSecond = 300), packet(1, atSecond = 310, bpm = 0), packet(2, atSecond = 320, bpm = null))
             waitSettle()
+            waitAck()
 
             assertTrue(samples().none { it.source == HeartRateSource.WATCH_RETRY })
             assertTrue(notifications.stored.isEmpty())
@@ -235,6 +257,57 @@ class WatchRetryCollectorTest {
             waitSettle()
 
             assertTrue(samples().none { it.source == HeartRateSource.WATCH_RETRY })
+        }
+
+    @Test
+    fun `저장 실패 시 ACK하지 않고 같은 packet 재수신 뒤 다시 저장한다`() =
+        runTest {
+            finishedRun()
+            clocks.saveClock(runId, anchor)
+            var failing = true
+            val repository =
+                object : RunRepository by runs {
+                    override suspend fun supplementTracking(
+                        id: RunId,
+                        supplement: TrackingSupplement,
+                    ): DomainResult<Unit> =
+                        if (failing) DomainResult.Failure(DomainError.Offline) else runs.supplementTracking(id, supplement)
+                }
+            collector(repository)
+            runCurrent()
+            send(packet(0, atSecond = 300))
+            waitAck()
+            assertTrue(outbox.acks().isEmpty())
+            assertTrue(samples().none { it.source == HeartRateSource.WATCH_RETRY })
+
+            failing = false
+            send(packet(0, atSecond = 300))
+            waitAck()
+
+            assertEquals(listOf(0L), outbox.acks())
+            assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
+        }
+
+    @Test
+    fun `저장 전 phone 프로세스가 종료돼도 재시작 후 워치 재전송으로 복구한다`() =
+        runTest {
+            clocks.saveClock(runId, anchor)
+            val firstScope = CoroutineScope(backgroundScope.coroutineContext + Job())
+            collector(collectorScope = firstScope)
+            runCurrent()
+            send(packet(0, atSecond = 300))
+            waitAck()
+            assertTrue(outbox.acks().isEmpty())
+            firstScope.cancel()
+
+            finishedRun()
+            collector()
+            runCurrent()
+            send(packet(0, atSecond = 300))
+            waitAck()
+
+            assertEquals(listOf(0L), outbox.acks())
+            assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
         }
 
     private class RecordingOutbox : WatchMessageOutbox {
