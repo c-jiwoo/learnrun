@@ -108,7 +108,7 @@ internal object WatchPrepPayload {
                         start.objectOrNull("selection")?.let {
                             RunSelection(
                                 RunSlotKind.valueOf(it.requiredText("kind")),
-                                it.number("lowerStage")?.int?.let(StageSelection::Lower) ?: StageSelection.Current,
+                                it.optional("lowerStage")?.int?.let(StageSelection::Lower) ?: StageSelection.Current,
                             )
                         },
                     checkIn =
@@ -168,11 +168,11 @@ internal object WatchPrepPayload {
         RunStartSnapshot(
             runId = id(s.requiredText("runId")),
             axis = Axis.valueOf(s.requiredText("axis")),
-            targetDistanceMeters = s.number("targetDistanceMeters")?.double,
+            targetDistanceMeters = s.optional("targetDistanceMeters")?.double,
             ladderId = s.text("ladderId")?.let(::id),
-            currentStageNumber = s.number("currentStageNumber")?.int,
-            selectedStageNumber = s.number("selectedStageNumber")?.int,
-            challengeStageNumber = s.number("challengeStageNumber")?.int,
+            currentStageNumber = s.optional("currentStageNumber")?.int,
+            selectedStageNumber = s.optional("selectedStageNumber")?.int,
+            challengeStageNumber = s.optional("challengeStageNumber")?.int,
             challengeGoal = s.objectOrNull("challengeGoal")?.let(::readGoal),
             targetPace =
                 s.objectOrNull("targetPace")?.let {
@@ -185,7 +185,7 @@ internal object WatchPrepPayload {
             weightSource = WeightSource.valueOf(s.requiredText("weightSource")),
             aiConsentId = s.text("aiConsentId")?.let(::id),
             trainingConsentId = s.text("trainingConsentId")?.let(::id),
-            autoPause = s.number("autoPause")?.boolean,
+            autoPause = s.optional("autoPause")?.boolean,
             preparedGoalSnapshot = s.objectOrNull("preparedGoalSnapshot")?.let(::readGoalSnapshot),
         )
 
@@ -202,11 +202,11 @@ internal object WatchPrepPayload {
     private fun readGoal(g: JsonObject) =
         Goal(
             Axis.valueOf(g.requiredText("axis")),
-            g.number("durationMs")?.long,
-            g.number("distanceMeters")?.double,
-            g.number("targetTimeMs")?.long,
-            g.number("targetWeightKg")?.double,
-            g.number("periodWeeks")?.int,
+            g.optional("durationMs")?.long,
+            g.optional("distanceMeters")?.double,
+            g.optional("targetTimeMs")?.long,
+            g.optional("targetWeightKg")?.double,
+            g.optional("periodWeeks")?.int,
         )
 
     private fun goalSnapshot(g: GoalSnapshot) =
@@ -224,18 +224,19 @@ internal object WatchPrepPayload {
             GoalSnapshotKind.valueOf(g.requiredText("kind")),
             g.objectOrNull("goal")?.let(::readGoal),
             g.text("ladderId")?.let(::id),
-            g.number("stageNumber")?.int,
+            g.optional("stageNumber")?.int,
             g.text("assessmentConfiguration")?.let(AssessmentConfiguration::valueOf),
-            g.number("safetyLimitMs")?.long,
+            g.optional("safetyLimitMs")?.long,
         )
 
     private fun obj(vararg fields: Pair<String, JsonElement?>) = JsonObject(fields.associate { it.first to (it.second ?: JsonNull) })
 
     private fun value(value: Any?): JsonElement = value?.let { JsonPrimitive(if (it is Enum<*>) it.name else it.toString()) } ?: JsonNull
 
-    private fun JsonObject.number(key: String) = get(key)?.takeUnless { it == JsonNull }?.jsonPrimitive
+    /** null이거나 없는 필드는 null, 있으면 타입 변환 전의 primitive다. 숫자·불리언·문자열 공용이다. */
+    private fun JsonObject.optional(key: String) = get(key)?.takeUnless { it == JsonNull }?.jsonPrimitive
 
-    private fun JsonObject.text(key: String) = number(key)?.also { require(it.isString) }?.content
+    private fun JsonObject.text(key: String) = optional(key)?.also { require(it.isString) }?.content
 
     private fun JsonObject.requiredText(key: String) = requireNotNull(text(key)) { "누락된 준비 필드: $key" }
 

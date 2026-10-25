@@ -17,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
 
 /**
  * 워치 프로세스 하나에 하나만 두는 PHONE_WATCH 실행 묶음(013 T017). 메시지 수신 서비스와 화면이 같은 router를 쓴다.
@@ -36,7 +37,7 @@ class WearWatchRuntime private constructor(
     private val outbox = GmsWearPhoneOutbox(appContext)
     private val sender = WearLiveSender(outbox)
     private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
-    val prepReceiver = WatchPrepReceiver(StoredWatchPrepStore(appContext.filesDir), com.learnrun.core.domain.common.SystemClock)
+    val prepReceiver = WatchPrepReceiver(StoredWatchPrepStore(appContext.filesDir), DomainSystemClock)
 
     private val router =
         WearMessageRouter(

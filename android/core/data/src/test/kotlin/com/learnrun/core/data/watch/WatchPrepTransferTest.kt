@@ -53,6 +53,13 @@ class WatchPrepTransferTest {
         )
     }
 
+    @Test fun `snapshot autoPause는 true·false·null 모두 왕복한다`() {
+        listOf(true, false, null).forEach { value ->
+            val withValue = envelope.copy(snapshot = prep.snapshot.copy(autoPause = value))
+            assertEquals(withValue, roundTrip(withValue))
+        }
+    }
+
     @Test fun `깨진 날짜나 누락된 준비 필드는 예외 대신 거절한다`() {
         val bytes = requireNotNull(WatchMessageCodec.encode(envelope)).decodeToString()
         assertNull(WatchMessageCodec.decode(bytes.replace(clock.now().toString(), "not-a-date").toByteArray()))
