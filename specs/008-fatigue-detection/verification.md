@@ -1,5 +1,96 @@
 # 008 검증 기록
 
+## docs: T063·T064 경로와 T065 라벨 평가 상태 정정 (2026-10-23)
+
+- 리뷰: tasks.md의 T063·T064가 실제 위치(app)와 다른 `feature/fatigue` 경로를 적고 있었고, T065는 라벨 평가가 SKIPPED인데 남은 일이 표시되지 않았다.
+- T063·T064 경로를 `android/app/src/test/kotlin/com/learnrun/app/fatigue/`로 고치고, feature 모듈끼리 참조할 수 없어 app에 둔다는 이유와 실행 명령 `:app:testFakeDebugUnitTest`를 적었다.
+- T065에 "라벨 평가 SKIPPED, SC-001 통과 아님, T061 완료 뒤 다시 돌려 기록 갱신"을 적었다. 완료 표시는 규칙대로 되돌리지 않았다.
+- 확인: `:app:testFakeDebugUnitTest --tests "com.learnrun.app.fatigue.*"` → `TrackingIntegrationTest` 3개, `FatigueSignalFeedIntegrationTest` 2개 통과.
+
+## chore: Phase 7 MR 준비 — 최신 dev 병합 후 재검증 (2026-10-23)
+
+- `origin/dev`가 `29bfc2fd`(013 워치 실시간 연동)로 바뀌어 Bug·Phase 7 두 브랜치에 각각 merge했다. 충돌은 없었다.
+- 2026-10-23 17:13~17:17 KST, JDK 21.0.11. 아래 명령 `BUILD SUCCESSFUL`(3분 55초).
+- 실제 피로 연동 5개·워치 관련 7개·Room 종료 저장 12개가 모두 통과했다. domain·app ktlint, fatigue lint, FakeDebug APK 빌드도 통과했다.
+
+```powershell
+.\gradlew.bat :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :app:testFakeDebugUnitTest --tests '*com.learnrun.app.fatigue.*' --tests '*com.learnrun.app.watch.*' :core:data:testFakeDebugUnitTest --tests '*RunRepositoryImplTest' :core:domain:checkCoachPhrases :core:domain:ktlintCheck :app:ktlintCheck :feature:fatigue:lintDebug :app:assembleFakeDebug --continue --console=plain --max-workers=2
+```
+
+| 검사 | 전체 | 통과 | 실패 | 건너뜀 |
+| --- | ---: | ---: | ---: | ---: |
+| domain | 1423 | 1422 | 0 | 1 |
+| fixtures | 335 | 335 | 0 | 0 |
+| fatigue | 44 | 44 | 0 | 0 |
+| app | 12 | 12 | 0 | 0 |
+| room | 12 | 12 | 0 | 0 |
+| 합계 | 1826 | 1825 | 0 | 1 |
+
+- 건너뜀은 자료 없는 T061 정확도 평가 1개다. Phase 7 MR은 Draft로 유지하고 Bug MR은 Ready로 올린다. Jenkins 결과는 MR 생성 뒤 별도로 확인한다.
+- 이전 검증 기록과 같은 범위 제한을 적용한다. 팀 라벨 정확도, 기존 report 카드 이미지 실패 2건 해결, 실제 기기 TTS·워치·배터리 실측을 통과했다고 처리하지 않는다.
+- 로그 `%TEMP%\learnrun-p7-pre-mr.log`, 전체 XML·집계·성능 CSV `%TEMP%\learnrun-p7-pre-mr-results`.
+
+## test: Phase 7 마무리 검증 — S15P31E104-197 (2026-10-23)
+
+**상태: T060·T062·T063·T064·T065 완료, T061 정확도 평가는 자료 미확보로 미완료. Phase 7 전체 완료를 뜻하지 않는다.**
+
+- 브랜치 `008-fatigue-detection/p7`, 시작 기준 `origin/dev` `301a98c6`(US4 MR !166 merge 포함).
+- requirements 체크리스트 16/16 통과. `.specify/extensions.yml`이 없어 전후 실행 hook은 없다.
+- T060: 피로 음성 5개·화면 템플릿 11개가 실제 코치 규칙을 통과하고 전체 registry에 등록돼 있는지 확인했다.
+- T061: 팀 라벨 40개를 읽어 실제 엔진을 재생하고 기록별 FATIGUE 유무·재현율·거짓 신호율 CSV를 쓰는 평가 테스트와 입력 설명을 준비했다.
+  자료가 없으면 SKIPPED, 자료 수·양성/음성 구성 오류나 기준 미달은 실패한다. 합성 fixture를 독립 라벨로 대신하지 않았다.
+  팀 라벨 기록이 없어 재현율 ≥80%·거짓 신호율 ≤10%는 아직 검증하지 못했다.
+- T062: 일반 달리기·120분 FAST 구간 각각 1,440 tick. 평균 **0.032583ms / 0.011527ms**, 레인별 최근 창 최대 **11개**(10분 경계 창 포함).
+  프레임 변환과 준비 실행은 시간 측정에서 제외했고, `step`의 `MinutePaceSeries` 호출은 포함했다. JVM 측정이며 기기 배터리·TTS 실측은 하지 않았다.
+- T063·T064: feature 간 의존을 추가하지 않도록 실제 연동 테스트를 `android/app/src/test/kotlin/com/learnrun/app/fatigue/`에 뒀다.
+  실제 006 RunEngine·RunEngineRunner·ActiveRunSessionHolder·VoiceGuidanceQueue·MetronomeController,
+  실제 007 IntervalPolicy·IntervalSegmentsTracker, 실제 008 FatigueSession·FatigueSignalFeed·FatigueFinalizerImpl,
+  실제 009 FinalizeRunResultUseCase·ReportJudgementEngine·RecommendationPolicy를 연결했다.
+  센서·오디오 출력·저장소만 fixture다. 실제 Room 종료 저장은 별도 12개 테스트로 확인했다.
+- 처음 실행에서는 종료 직전 저장된 피로·과강도 신호가 종료 후 사라지는 **실제 연동 2개 실패**를 발견했다.
+  승인받아 Bug S15P31E104-259를 생성했고, 별도 브랜치의 수정 커밋 `2d951116`을 Phase 7에 merge해 재검증했다.
+  수정 후 실제 연동 **5개 모두 통과**: 1Hz 입력 → 신호·메트로놈·음성 로그, 첫 1km 과강도 문구와 신호 id 보존,
+  전환 → 피로 → 페이스 큐 순서, 007 열림·닫힘 이벤트 id당 1회 조정, 009 GAP → 008 마감 → 결과 → 단계 판정 및 저장 신호의 추천 억제.
+
+### 실행 결과
+
+2026-10-23 17:03~17:05 KST, Windows/JDK 21.0.11, max-workers=2. 아래 명령은 quickstart의 domain·fixtures·fatigue 검증 전체를 포함하며 app 실제 연동을 추가한다.
+
+```powershell
+.\gradlew.bat :core:domain:test :core:fixtures:test :feature:fatigue:testDebugUnitTest :app:testFakeDebugUnitTest --tests '*com.learnrun.app.fatigue.*' :core:domain:checkCoachPhrases :core:domain:ktlintCheck :app:ktlintCheck :feature:fatigue:lintDebug :app:assembleFakeDebug --continue --console=plain --max-workers=2
+```
+
+| 검사 | 전체 | 통과 | 실패 | 건너뜀 |
+| --- | ---: | ---: | ---: | ---: |
+| core:domain | 1,392 | 1,391 | 0 | 1(팀 라벨 없음) |
+| core:fixtures | 335 | 335 | 0 | 0 |
+| feature:fatigue | 44 | 44 | 0 | 0 |
+| app 실제 연동 | 5 | 5 | 0 | 0 |
+| Room RunRepositoryImplTest(별도 Bug 검증) | 12 | 12 | 0 | 0 |
+| 합계 | 1,788 | 1,787 | 0 | 1 |
+
+- 전체 명령 `BUILD SUCCESSFUL`(2분 6초). domain·app ktlint, fatigue lint, FakeDebug APK 빌드 통과.
+- 전체 문구 70개 검사: 오류 0개, 기존 `assessment.start`·`split.km`의 길이 경고 2개. 008 문구 16개는 경고도 0개이며 다른 문구의 TTS 실측은 이번 범위에 포함하지 않았다.
+- Bug 별도 명령의 data lint와 domain·fixtures·data ktlint도 통과했다.
+- quickstart 라벨 명령도 2026-10-23 17:06 KST 별도 실행했다.
+
+```powershell
+.\gradlew.bat :core:domain:test --tests '*FatigueLabeledEvaluationTest*' --console=plain --max-workers=2
+```
+
+결과: 테스트 1개 **SKIPPED**, 실패 0개. `BUILD SUCCESSFUL`(15초)이지만 SC-001 통과가 아니다.
+`core/domain/build/reports/fatigue/labeled.csv`에는 `NOT_EVALUATED: 팀 라벨 기록 40개 없음`이 기록된다.
+자료가 준비되면 `core/fixtures/src/test/resources/fatigue/labeled/README.md` 형식에 맞춰 실행하고 T061을 마무리해야 한다.
+
+### quickstart와 다른 점·확인 범위
+
+- quickstart US1~US4의 기존 회귀 검사는 domain·fixtures·fatigue 전체 테스트에 포함했다. 기존 표의 미판정·심박 보충·복원·코칭 검사도 통과했다.
+- T063·T064의 실제 테스트 위치는 task에 적힌 feature/fatigue 대신 app이다. feature 모듈끼리 참조할 수 없다는 plan의 의존 규칙을 지킨다.
+- SC-001 실제 정확도 수치는 자료 미확보로 없다. 실제 기기 TTS·워치·배터리 실측 수치도 만들지 않았다.
+- 과거 US4 전체 검사에서 확인한 report 카드 이미지 실패 2개는 이번 실행 대상에 포함하지 않았다. 이 기록의 성공은 해당 실패 해결을 뜻하지 않는다.
+- 로그: `%TEMP%\learnrun-p7-validation.log`(수정 전), `%TEMP%\learnrun-p7-validation-green.log`(수정 후), `%TEMP%\learnrun-p7-labels.log`.
+  전체 실행 XML·집계·성능 CSV는 `%TEMP%\learnrun-p7-green-results`에 보관했다. 별도 라벨 실행은 domain XML을 덮어쓰므로 전체 수치는 이 스냅샷으로 확인한다.
+
 ## fix: 종료 저장에서 피로 신호 보존 — S15P31E104-259 (2026-10-23)
 
 - Phase 7 T063 실제 연동에서 발견했다. 008이 신호를 저장하고 음성을 재생한 뒤 006을 종료하면 `TrackingResult`의 빈 `fatigueSignals`가 저장된 신호를 덮어썼다. 피로·과강도 실제 연동 2개와 Room 저장소 회귀 2개에서 수정 전 실패를 확인했다.
@@ -13,7 +104,7 @@
 
 - data lint와 domain·fixtures·data ktlint도 통과했다. 전체 명령 `BUILD SUCCESSFUL`(3분 31초).
 
-- 로그: `%TEMP%\learnrun-259-red.log`, `%TEMP%\learnrun-259-green.log`. 수정 전 Room 실패 XML은 `%TEMP%\learnrun-259-red-results`에 보관했다. Phase 7 전체 재검증 결과는 아래 별도 항목에 기록한다.
+- 로그: `%TEMP%\learnrun-259-red.log`, `%TEMP%\learnrun-259-green.log`. 수정 전 Room 실패 XML은 `%TEMP%\learnrun-259-red-results`에 보관했다. Phase 7 전체 재검증 결과는 이 파일의 Phase 7 마무리 검증 항목에 기록했다.
 
 ## fix: 고칠 점 시작 시각 전달·SC-004 누락 검출 (2026-10-23)
 
