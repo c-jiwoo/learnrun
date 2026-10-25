@@ -9,6 +9,7 @@ import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -40,7 +41,11 @@ class WatchHeartRateWriter
                     val merged =
                         merge(run)
                             ?: return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
-                    if (merged == run.tracking.heartRateSamples.orEmpty()) return@withLock DomainResult.Success(false)
+                    val existing = run.tracking.heartRateSamples.orEmpty()
+                    // seq만 다시 매긴 결과는 새 표본이 아니다. 저장하면 보충 묶음과 008 알림이 헛돈다.
+                    if (merged.size == existing.size && WatchSampleMerge.keepsAll(existing, merged)) {
+                        return@withLock DomainResult.Success(false)
+                    }
                     when (val result = runs.supplementTracking(runId, TrackingSupplement.HeartRate(merged))) {
                         is DomainResult.Success -> {
                             return@withLock DomainResult.Success(true)

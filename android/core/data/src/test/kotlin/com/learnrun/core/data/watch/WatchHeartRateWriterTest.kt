@@ -47,6 +47,34 @@ class WatchHeartRateWriterTest {
     )
 
     @Test
+    fun `seq만 다시 매긴 병합 결과는 저장하지 않는다`() =
+        runTest {
+            check(runs.restore(run) is DomainResult.Success)
+            check(runs.supplementTracking(run.id, TrackingSupplement.HeartRate(retry(run, 100))) is DomainResult.Success)
+            var calls = 0
+            val counting =
+                object : RunRepository by runs {
+                    override suspend fun supplementTracking(
+                        id: RunId,
+                        supplement: TrackingSupplement,
+                    ): DomainResult<Unit> {
+                        calls++
+                        return runs.supplementTracking(id, supplement)
+                    }
+                }
+
+            val result =
+                WatchHeartRateWriter(counting).write(run.id) { latest ->
+                    latest.tracking.heartRateSamples
+                        .orEmpty()
+                        .map { it.copy(seq = it.seq + 10) }
+                }
+
+            assertEquals(DomainResult.Success(false), result)
+            assertEquals(0, calls)
+        }
+
+    @Test
     fun `읽은 뒤 다른 쓰기가 끼어 NOT_ALLOWED이면 최신 표본과 다시 병합한다`() =
         runTest {
             check(runs.restore(run) is DomainResult.Success)
