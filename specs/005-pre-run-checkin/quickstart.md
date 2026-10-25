@@ -181,3 +181,5 @@ cd android
 - SC-003: PHONE + phonePosition null에서는 `PreRunStartRequestFactory`가 요청을 만들지 않는지 확인하고, 출발한 모든 fixture run에 checkIn(측정 제외, `painAreas` 목록)·mode·autoPause, PHONE이면 phonePosition이 있는지 Room 조회 테스트로 확인.
 - SC-005: 안내 3종 노출 기록이 draft당 최대 1회(강풍 안내는 재진입·재요청 뒤에도 한 번).
 - SC-001·SC-004·SC-006: 사용성 테스트와 운영 지표(체크인 완료까지 시간, 날씨 표시율, 방식 변경 없이 진행 비율)로 측정한다.
+
+P8의 `PreRunMetric` 로컬 로그에는 선택 완료 시간(`SelectionReady.elapsedMs`)과 시작 성공 때 기본값 유지 여부(`Started`)가 남는다. 선택 시간은 GPS 준비 여부를 무시하고 계산하며 화면 밖 시간을 뺀다. 실패·중복 출발에는 성공 이벤트를 남기지 않는다. `adb logcat -s PreRunMetric`으로 확인한다. 사용자 식별자·좌표·체크인 답변은 기록하지 않으며, 운영 수치 달성 여부와 두 번째 달리기 이후 표본 집계는 별도 검증한다. 전체 결과와 미실행 항목은 [verification.md](verification.md)에 둔다.

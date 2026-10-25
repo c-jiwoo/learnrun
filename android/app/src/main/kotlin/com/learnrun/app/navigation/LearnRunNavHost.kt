@@ -846,6 +846,7 @@ private fun PreRunStart(
                 weather = weather?.forecasts() ?: flowOf(WindForecast.Unavailable),
                 gpsMonitor = gpsMonitor,
                 onGpsQuality = { Log.d("PreRun", "출발 준비 GPS 정확도=${it.accuracyMeters}m") },
+                onMetric = { Log.i("PreRunMetric", it.toString()) },
                 onOpenRun = { event ->
                     if (event.cleanupError != null) {
                         Log.w("PreRun", "달리기는 시작됐지만 준비 초안 정리에 실패했습니다: ${event.cleanupError}")

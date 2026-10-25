@@ -10,6 +10,7 @@ import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
+import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunStartRequest
@@ -27,7 +28,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -86,6 +89,10 @@ class PreRunStartFlowTest {
         mode: RunMode = RunMode.PHONE,
         watchStatus: WatchStatus = WatchStatus.NOT_PAIRED,
         startController: RunSessionController = controller,
+        gpsFlow: Flow<GpsStatus> = gps,
+        weatherFlow: Flow<WindForecast> = flowOf(WindForecast.Loading),
+        onMetric: (PreRunMetric) -> Unit = {},
+        nowMs: () -> Long = { 0L },
     ) = PreRunViewModel(
         PreRunRoute.stage(),
         ObservePreRunState(
@@ -97,8 +104,11 @@ class PreRunStartFlowTest {
         PreRunDraftSession(owner, PreRunRoute.stage(), repository, clock, ids),
         StartRun(startController, repository),
         flowOf(profile.copy(defaultPhonePosition = position, defaultRunMode = mode)),
-        gps,
+        gpsFlow,
+        weatherFlow,
         onOpenRun = { navigation.trySend(it).getOrThrow() },
+        onMetric = onMetric,
+        elapsedRealtimeMs = nowMs,
     )
 
     // 통증·피로도를 고르고 "다음"까지 누른다. 체크인 완료는 확인에서만 기록된다.
@@ -121,6 +131,46 @@ class PreRunStartFlowTest {
                 if (cancelStart) throw CancellationException("테스트 시작 취소")
                 return failure?.let { DomainResult.Failure(it) } ?: controller.start(request)
             }
+        }
+
+    @Test
+    fun `날씨와 GPS가 응답하지 않아도 저장된 계획과 체크인 화면을 먼저 제공한다`() =
+        runTest {
+            val vm = viewModel(gpsFlow = flow { awaitCancellation() }, weatherFlow = flow { awaitCancellation() })
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            runCurrent()
+            val first = requireNotNull(vm.state.value)
+            assertEquals(plan, first.todayPlan)
+            assertEquals(GpsStatus.SEARCHING, first.gps)
+            assertEquals(WindForecast.Loading, first.weather)
+            assertFalse(vm.enabled())
+            vm.checkIn()
+            runCurrent()
+            assertTrue(requireNotNull(vm.state.value).checkIn.complete)
+            assertFalse(vm.enabled())
+        }
+
+    @Test
+    fun `선택 시간은 GPS 전에 기록하고 성공 이벤트는 재출발해도 한번만 남긴다`() =
+        runTest {
+            var now = 0L
+            val events = mutableListOf<PreRunMetric>()
+            gps.value = GpsStatus.SEARCHING
+            val vm = viewModel(onMetric = events::add, nowMs = { now })
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            runCurrent()
+            now = 3_000
+            vm.checkIn()
+            runCurrent()
+            assertEquals(listOf(PreRunMetric.SelectionReady(3_000)), events)
+            now = 63_000
+            gps.value = GpsStatus.READY
+            runCurrent()
+            vm.start()
+            runCurrent()
+            vm.start()
+            runCurrent()
+            assertEquals(listOf(PreRunMetric.SelectionReady(3_000), PreRunMetric.Started(true, true)), events)
         }
 
     @Test

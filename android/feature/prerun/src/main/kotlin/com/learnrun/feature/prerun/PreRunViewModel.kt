@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -72,7 +73,10 @@ class PreRunViewModel(
     private val onGpsQuality: (LocationFix) -> Unit = {},
     private val sendToWatch: SendToWatch? = null,
     private val profileRepository: ProfileRepository? = null,
+    onMetric: (PreRunMetric) -> Unit = {},
+    elapsedRealtimeMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) : ViewModel() {
+    private val metrics = PreRunMetrics(elapsedRealtimeMs, onMetric)
     private val gpsReading = MutableStateFlow(PreRunGpsReading(GpsStatus.SEARCHING))
     private val gpsError = MutableStateFlow<DomainError?>(null)
     private val gpsRestart = MutableStateFlow(0L)
@@ -120,7 +124,17 @@ class PreRunViewModel(
                     selection.compareAndSet(invalid, null)
                     session?.let { viewModelScope.launch { record(it.clearInvalidSelection(invalid)) } }
                 }
-            }.combine(if (gpsMonitor != null) gpsReading.map { it.status } else gps) { value, gpsStatus ->
+            }.combine(
+                (
+                    if (gpsMonitor !=
+                        null
+                    ) {
+                        gpsReading.map { it.status }
+                    } else {
+                        gps
+                    }
+                ).onStart { emit(GpsStatus.SEARCHING) },
+            ) { value, gpsStatus ->
                 value.copy(
                     gps =
                         when {
@@ -146,6 +160,20 @@ class PreRunViewModel(
                 null
             } else {
                 val watch = value.runModeSummary?.mode == RunMode.WATCH
+                if (profile != null && draft != null) {
+                    val withoutGps = value.copy(gps = GpsStatus.READY)
+                    val selected =
+                        if (watch) {
+                            requests.createForWatch(
+                                draft,
+                                withoutGps,
+                                profile,
+                            )
+                        } else {
+                            requests.create(draft, withoutGps, profile)
+                        }
+                    metrics.observe(profile.defaultRunMode, profile.defaultPhonePosition, selected is DomainResult.Success)
+                }
                 val allowed =
                     !busy && profile != null && draft != null &&
                         if (watch) {
@@ -174,7 +202,7 @@ class PreRunViewModel(
 
     // 날씨는 화면이 상태를 구독하는 동안만 받는다. 강풍이면 초안에 아직 기록이 없을 때만 안내를 띄운다.
     private fun forecasts(weather: Flow<WindForecast>): Flow<WindForecast> =
-        combine(weather, session?.draft ?: flowOf(null), ::Pair)
+        combine(weather.onStart { emit(WindForecast.Loading) }, session?.draft ?: flowOf(null), ::Pair)
             .onEach { (forecast, draft) ->
                 if (forecast is WindForecast.Loaded && forecast.strongWind && draft != null && draft.windNoticeShownAt == null) {
                     showWindNotice()
@@ -314,6 +342,14 @@ class PreRunViewModel(
                                 watchStartPending.value = request.value.start.mode == RunMode.PHONE_WATCH
                                 gpsReading.value.lastFix?.let(onGpsQuality)
                                 consumer(draft.draftId, request.value)
+                                    .also { result ->
+                                        if (result is DomainResult.Success) {
+                                            metrics.started(
+                                                request.value.start.mode,
+                                                request.value.start.phonePosition,
+                                            )
+                                        }
+                                    }
                             }
                         }
                     }
@@ -361,8 +397,20 @@ class PreRunViewModel(
                         val current = preparedState.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "state")
                         val owner = profile.value ?: return@useDraft validationFailure(ValidationCodes.REQUIRED, "profile")
                         when (val request = requests.createForWatch(draft, current, owner)) {
-                            is DomainResult.Failure -> request
-                            is DomainResult.Success -> sender(draft.draftId, request.value)
+                            is DomainResult.Failure -> {
+                                request
+                            }
+
+                            is DomainResult.Success -> {
+                                sender(draft.draftId, request.value).also { result ->
+                                    if (result is DomainResult.Success) {
+                                        metrics.started(
+                                            request.value.start.mode,
+                                            request.value.start.phonePosition,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 when (result) {
@@ -384,6 +432,7 @@ class PreRunViewModel(
     }
 
     fun resume() {
+        metrics.resume()
         session?.let {
             viewModelScope.launch {
                 initializing.value = true
@@ -394,6 +443,7 @@ class PreRunViewModel(
     }
 
     fun stop() {
+        metrics.pause()
         session?.let {
             viewModelScope.launch {
                 mutablePainNotice.value = false
