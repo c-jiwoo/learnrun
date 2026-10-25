@@ -1,5 +1,6 @@
 package com.learnrun.feature.tracking.engine
 
+import com.learnrun.core.domain.assessment.MeasurementCalculator
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -642,6 +643,12 @@ class RunEngine(
             signalLost = filter.signalLost,
             appGapMs = session.appGapMs,
             sample = sample,
+            assessmentMovingMs =
+                if (context.kind == RunKind.ASSESSMENT) {
+                    MeasurementCalculator.movingMs(context.startedAt, wallAt(nowNanos), segments, pauses)
+                } else {
+                    null
+                },
         )
     }
 

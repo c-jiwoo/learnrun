@@ -2,6 +2,9 @@ package com.learnrun.wear.connection
 
 import android.content.Context
 import android.os.SystemClock
+import android.util.Log
+import com.learnrun.core.data.watch.StoredWatchPrepStore
+import com.learnrun.core.data.watch.WatchPrepReceiver
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchMessage
@@ -20,6 +23,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.logging.Logger
+import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
 
 /**
  * 워치 프로세스 하나에 하나만 두는 PHONE_WATCH 실행 묶음(013 T017). 메시지 수신 서비스와 화면이 같은 router를 쓴다.
@@ -44,6 +48,7 @@ class WearWatchRuntime private constructor(
     private val sender = WearLiveSender(retry)
     private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
     private val measurement = StreamingMeasurement()
+    val prepReceiver = WatchPrepReceiver(StoredWatchPrepStore(appContext.filesDir), DomainSystemClock)
 
     private val router =
         WearMessageRouter(
@@ -53,6 +58,7 @@ class WearWatchRuntime private constructor(
             clockSync = WearClockSync(SystemClock::elapsedRealtimeNanos),
             elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos,
             onPacketAck = retry::onAck,
+            prepReceiver = prepReceiver,
         )
 
     init {
@@ -73,8 +79,8 @@ class WearWatchRuntime private constructor(
                     router.onMessage(message)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
-                    Unit
+                } catch (e: Exception) {
+                    Log.w("WearWatchRuntime", "워치 메시지 처리 실패", e)
                 }
             }
         }

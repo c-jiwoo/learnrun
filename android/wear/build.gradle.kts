@@ -88,6 +88,7 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     // 명령 처리 규칙(WearMessageRouter)을 기기 없이 본다.
+    testImplementation(project(":core:fixtures"))
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)
     testRuntimeOnly(libs.junit5.platform.launcher)
