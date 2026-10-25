@@ -18,6 +18,7 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -48,6 +49,9 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class RunPayloadValidator {
+  /** 워치 값이 Health Connect 표본을 대체하는 시각 간격(013 WatchSampleMerge와 같다). */
+  private static final Duration SAME_TIME = Duration.ofSeconds(1);
+
   public static final int MAX_ITEMS = 100;
   public static final int MAX_ELEVATION_POINTS = 4000;
 
@@ -690,19 +694,36 @@ public class RunPayloadValidator {
     return new TrackingChange.Supplemented(group);
   }
 
-  /** after가 before의 심박 표본을 모두 같은 값으로 갖고 있는지. seq는 시각 순으로 다시 매길 수 있어 보지 않는다. */
+  /**
+   * after가 before의 심박 표본을 모두 같은 값으로 갖고 있는지. seq는 시각 순으로 다시 매길 수 있어 보지 않는다. HEALTH_CONNECT 표본은
+   * after에 1초 안의 워치 값이 있으면 빠져도 된다(013 FR-020, 워치 값 우선).
+   */
   private static boolean keepsAll(
       @Nullable List<HeartRateSample> before, @Nullable List<HeartRateSample> after) {
+    List<HeartRateSample> merged = after == null ? List.of() : after;
     Map<List<Object>, Integer> remaining = new HashMap<>();
-    for (HeartRateSample sample : after == null ? List.<HeartRateSample>of() : after) {
+    List<Instant> watchTimes = new ArrayList<>();
+    for (HeartRateSample sample : merged) {
       remaining.merge(identity(sample), 1, Integer::sum);
+      if (sample.source() != HeartRateSource.HEALTH_CONNECT && sample.at() != null) {
+        watchTimes.add(sample.at());
+      }
     }
     for (HeartRateSample sample : before == null ? List.<HeartRateSample>of() : before) {
       Integer count = remaining.get(identity(sample));
-      if (count == null || count == 0) return false;
-      remaining.put(identity(sample), count - 1);
+      if (count != null && count > 0) {
+        remaining.put(identity(sample), count - 1);
+        continue;
+      }
+      if (!replacedByWatch(sample, watchTimes)) return false;
     }
     return true;
+  }
+
+  private static boolean replacedByWatch(HeartRateSample sample, List<Instant> watchTimes) {
+    if (sample.source() != HeartRateSource.HEALTH_CONNECT || sample.at() == null) return false;
+    return watchTimes.stream()
+        .anyMatch(at -> Duration.between(at, sample.at()).abs().compareTo(SAME_TIME) < 0);
   }
 
   private static List<Object> identity(HeartRateSample sample) {

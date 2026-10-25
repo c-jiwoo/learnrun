@@ -262,6 +262,7 @@ class RunRepositoryImpl
                     }
 
                     // 심박 묶음은 여러 번 받지만 저장된 표본을 바꾸거나 지울 수 없다(서버 SUPPLEMENT_NOT_APPEND_ONLY).
+                    // 워치 값이 대체하는 Health Connect 표본만 예외다(FR-020).
                     supplement is TrackingSupplement.HeartRate &&
                         !WatchSampleMerge.keepsAll(run.tracking.heartRateSamples.orEmpty(), supplement.heartRateSamples) -> {
                         validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")

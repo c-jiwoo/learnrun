@@ -26,6 +26,12 @@ class WatchSampleMergeTest {
         bpm: Int = 150,
     ) = HeartRateReading(at(seconds), bpm)
 
+    private fun sample(
+        seconds: Long,
+        source: HeartRateSource,
+        bpm: Int = 130,
+    ) = HeartRateSample(0, at(seconds), bpm, trusted = true, source)
+
     @Nested
     inner class RetryDedupe {
         private fun packet(seq: Long) = WatchLivePacket(runId, seq, seq * 1_000_000_000L, 170.0, 150, trusted = true)
@@ -86,6 +92,49 @@ class WatchSampleMergeTest {
             assertTrue(WatchSampleMerge.keepsAll(local, merged))
             assertEquals(merged, WatchSampleMerge.union(merged, local))
             assertEquals(merged, WatchSampleMerge.union(local, server))
+        }
+
+        @Test
+        fun `워치 재전송은 1초 안의 Health Connect 값을 대체하고 워치 값과 겹치면 넣지 않는다`() {
+            val existing = listOf(sample(0, HeartRateSource.WATCH_LIVE), sample(50, HeartRateSource.HEALTH_CONNECT))
+
+            val merged = WatchSampleMerge.addWatchRetry(existing, listOf(reading(0), reading(50)))
+
+            assertEquals(listOf(HeartRateSource.WATCH_LIVE, HeartRateSource.WATCH_RETRY), merged.map { it.source })
+            assertEquals(150, merged.single { it.at == at(50) }.bpm)
+            assertTrue(WatchSampleMerge.keepsAll(existing, merged))
+            assertFalse(WatchSampleMerge.sameSamples(existing, merged))
+        }
+
+        @Test
+        fun `keepsAll은 워치 값으로 바뀐 Health Connect 표본만 빠지는 것을 허용한다`() {
+            val health = listOf(sample(50, HeartRateSource.HEALTH_CONNECT))
+
+            assertTrue(WatchSampleMerge.keepsAll(health, listOf(sample(50, HeartRateSource.WATCH_RETRY))))
+            assertFalse(WatchSampleMerge.keepsAll(health, listOf(sample(52, HeartRateSource.WATCH_RETRY))))
+            assertFalse(WatchSampleMerge.keepsAll(health, listOf(sample(50, HeartRateSource.HEALTH_CONNECT, bpm = 99))))
+            val live = listOf(sample(50, HeartRateSource.WATCH_LIVE))
+            assertFalse(WatchSampleMerge.keepsAll(live, listOf(sample(50, HeartRateSource.WATCH_RETRY))))
+        }
+
+        @Test
+        fun `동기화 병합은 워치 값과 1초 안에 겹치는 Health Connect 표본을 뺀다`() {
+            val server = listOf(sample(50, HeartRateSource.HEALTH_CONNECT), sample(200, HeartRateSource.HEALTH_CONNECT))
+            val local = listOf(sample(50, HeartRateSource.WATCH_RETRY))
+
+            val merged = WatchSampleMerge.union(server, local)
+
+            assertEquals(listOf(HeartRateSource.WATCH_RETRY, HeartRateSource.HEALTH_CONNECT), merged.map { it.source })
+            assertTrue(WatchSampleMerge.keepsAll(server, merged))
+            assertEquals(merged, WatchSampleMerge.union(local, server))
+        }
+
+        @Test
+        fun `sameSamples는 seq만 다른 목록을 같게 본다`() {
+            val samples = live(0, 100)
+
+            assertTrue(WatchSampleMerge.sameSamples(samples, samples.map { it.copy(seq = it.seq + 5) }))
+            assertFalse(WatchSampleMerge.sameSamples(samples, samples.drop(1)))
         }
 
         @Test

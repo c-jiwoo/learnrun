@@ -43,7 +43,7 @@ class WatchHeartRateWriter
                             ?: return@withLock validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
                     val existing = run.tracking.heartRateSamples.orEmpty()
                     // seq만 다시 매긴 결과는 새 표본이 아니다. 저장하면 보충 묶음과 008 알림이 헛돈다.
-                    if (merged.size == existing.size && WatchSampleMerge.keepsAll(existing, merged)) {
+                    if (WatchSampleMerge.sameSamples(existing, merged)) {
                         return@withLock DomainResult.Success(false)
                     }
                     when (val result = runs.supplementTracking(runId, TrackingSupplement.HeartRate(merged))) {

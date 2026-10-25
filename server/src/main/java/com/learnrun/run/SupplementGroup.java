@@ -11,6 +11,7 @@ public enum SupplementGroup {
   FATIGUE(Set.of("fatigueSignals", "fatigueEvaluation"), false),
 
   // 013 심박 공백 보충. Health Connect 값이 늦게 들어와 기존 표본을 두고 더하기만 하는 변경을 여러 번 받는다.
+  // 워치 값이 1초 안에 들어온 Health Connect 표본만 빠질 수 있다(FR-020).
   HEART_RATE(Set.of("heartRateSamples"), true);
 
   private final Set<String> fields;

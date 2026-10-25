@@ -267,6 +267,34 @@ class RunPayloadValidatorTest {
     assertEquals("SUPPLEMENT_NOT_APPEND_ONLY", replaced.getDetails().get("reason"));
   }
 
+  @Test
+  @DisplayName("1초 안에 워치 값이 들어온 Health Connect 표본은 빠질 수 있다")
+  void watchValueReplacesHealthConnectSample() {
+    HeartRateSample filled =
+        new HeartRateSample(
+            0, Instant.parse("2026-11-02T03:00:30Z"), 135, true, HeartRateSource.HEALTH_CONNECT);
+    HeartRateSample retry =
+        new HeartRateSample(
+            0, Instant.parse("2026-11-02T03:00:30.500Z"), 138, true, HeartRateSource.WATCH_RETRY);
+    HeartRateSample far =
+        new HeartRateSample(
+            0, Instant.parse("2026-11-02T03:00:32Z"), 138, true, HeartRateSource.WATCH_RETRY);
+    Tracking before = RunSamples.tracking().withHeartRateSamples(List.of(filled));
+
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.HEART_RATE),
+        validator.checkTrackingChange(
+            before, before.withHeartRateSamples(List.of(retry)), Set.of()));
+
+    ConflictException dropped =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(
+                    before, before.withHeartRateSamples(List.of(far)), Set.of()));
+    assertEquals("SUPPLEMENT_NOT_APPEND_ONLY", dropped.getDetails().get("reason"));
+  }
+
   private static HeartRateSample withSeq(HeartRateSample sample, int seq) {
     return new HeartRateSample(seq, sample.at(), sample.bpm(), sample.trusted(), sample.source());
   }
