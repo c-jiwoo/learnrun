@@ -133,7 +133,7 @@ Epic: S15P31E104-166
 
 ### Tests for User Story 5
 
-- [ ] T031 [P] [US5] 연결 끊김 1회 안내, 심박 끊김 구간, 케이던스 공백, 권한 회수·앱 삭제·재설치 상태 전이 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchFailurePolicyTest.kt)
+- [x] T031 [P] [US5] 연결 끊김 1회 안내, 심박 끊김 구간, 케이던스 공백, 권한 회수·앱 삭제·재설치 상태 전이 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchFailurePolicyTest.kt)
 
 ### Implementation for User Story 5
 
