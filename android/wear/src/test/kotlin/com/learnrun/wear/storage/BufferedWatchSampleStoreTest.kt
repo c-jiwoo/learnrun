@@ -60,6 +60,26 @@ class BufferedWatchSampleStoreTest {
     }
 
     @Test
+    fun `쓰다 끊긴 마지막 줄 뒤에 더한 packet은 그 줄에 붙지 않는다`() {
+        BufferedWatchSampleStore(file()).add(packet(0))
+        file().appendText("{\"truncated")
+
+        BufferedWatchSampleStore(file()).add(packet(1))
+
+        assertEquals(listOf(0L, 1L), BufferedWatchSampleStore(file()).pending().map { it.seq })
+    }
+
+    @Test
+    fun `파일에 쓰지 못해도 예외 없이 메모리에 보관한다`() {
+        check(file().mkdirs())
+        val store = BufferedWatchSampleStore(file())
+
+        store.add(packet(0))
+
+        assertEquals(listOf(0L), store.pending().map { it.seq })
+    }
+
+    @Test
     fun `깨진 줄은 버리고 나머지를 읽는다`() {
         BufferedWatchSampleStore(file()).add(packet(0))
         file().appendText("{broken\n")
