@@ -7,6 +7,7 @@ import com.learnrun.core.domain.watch.WatchCommandAck
 import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchPacketAck
 import com.learnrun.core.domain.watch.WatchPrepAck
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRunCommand
@@ -105,6 +106,14 @@ object WatchMessageCodec {
         ) : WireMessage
 
         @Serializable
+        @SerialName("packetAck")
+        data class PacketAck(
+            val runId: String,
+            val throughSeq: Long,
+            override val protocolVersion: String,
+        ) : WireMessage
+
+        @Serializable
         @SerialName("livePacket")
         data class LivePacket(
             val runId: String,
@@ -137,6 +146,10 @@ object WatchMessageCodec {
 
             is WatchClockPing -> {
                 WireMessage.ClockPing(phoneSentNanos, protocolVersion)
+            }
+
+            is WatchPacketAck -> {
+                WireMessage.PacketAck(runId.toString(), throughSeq, protocolVersion)
             }
 
             is WatchClockPong -> {
@@ -184,6 +197,10 @@ object WatchMessageCodec {
 
             is WireMessage.ClockPong -> {
                 WatchClockPong(phoneSentNanos, watchReceivedNanos, watchSentNanos, protocolVersion)
+            }
+
+            is WireMessage.PacketAck -> {
+                WatchPacketAck(id(runId), throughSeq, protocolVersion)
             }
 
             is WireMessage.LivePacket -> {

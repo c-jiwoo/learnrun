@@ -4,6 +4,7 @@ import android.content.Context
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.health.AndroidHealthConnectPermissionSource
 import com.learnrun.core.data.health.HealthConnectAccess
+import com.learnrun.core.data.health.HealthConnectHeartRateReader
 import com.learnrun.core.data.health.HealthConnectPermissionStore
 import com.learnrun.core.data.health.HealthConnectSyncStore
 import com.learnrun.core.data.health.HealthConnectWeightReader
@@ -14,15 +15,22 @@ import com.learnrun.core.data.watch.GmsWatchMessageChannel
 import com.learnrun.core.data.watch.PhoneWatchConnection
 import com.learnrun.core.data.watch.PhoneWatchPrepSender
 import com.learnrun.core.data.watch.PhoneWatchSessionBridge
+import com.learnrun.core.data.watch.WatchBackfillCoordinator
+import com.learnrun.core.data.watch.WatchClockAnchor
+import com.learnrun.core.data.watch.WatchClockStore
+import com.learnrun.core.data.watch.WatchHeartRateWriter
 import com.learnrun.core.data.watch.WatchLinkStore
 import com.learnrun.core.data.watch.WatchLiveDataSource
 import com.learnrun.core.data.watch.WatchPermissionCoordinator
 import com.learnrun.core.data.watch.WatchRemoteLauncher
+import com.learnrun.core.data.watch.WatchRetryCollector
 import com.learnrun.core.data.watch.WatchSetup
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.port.ProfileRepository
+import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.RunSessionReader
@@ -142,6 +150,12 @@ abstract class WatchModule {
         @Singleton
         fun watchLiveDataSource(channel: GmsWatchMessageChannel): WatchLiveDataSource = WatchLiveDataSource(channel)
 
+        @Provides
+        @Singleton
+        fun watchClockStore(
+            @ApplicationContext context: Context,
+        ): WatchClockStore = WatchClockStore(context.getSharedPreferences(WatchClockStore.PREFS_NAME, Context.MODE_PRIVATE))
+
         // 만들 때 006 이벤트 구독을 시작해 일시정지·재개·종료를 워치에 보낸다.
         @Provides
         @Singleton
@@ -152,9 +166,80 @@ abstract class WatchModule {
             ids: IdGenerator,
             monotonic: MonotonicClock,
             reader: RunSessionReader,
+            clocks: WatchClockStore,
+            clock: Clock,
         ): PhoneWatchSessionBridge =
-            PhoneWatchSessionBridge(channel, channel, live, profiles, ids, monotonic::elapsedRealtimeNanos)
-                .also { it.start(reader, CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+            PhoneWatchSessionBridge(
+                outbox = channel,
+                inbox = channel,
+                live = live,
+                profiles = profiles,
+                ids = ids,
+                elapsedRealtimeNanos = monotonic::elapsedRealtimeNanos,
+                onClockSynced = { runId, sync ->
+                    clocks.saveClock(runId, WatchClockAnchor(sync.offsetNanos, monotonic.elapsedRealtimeNanos(), clock.now()))
+                },
+            ).also { it.start(reader, CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+
+        @Provides
+        @Singleton
+        fun watchBackfillCoordinator(
+            @ApplicationContext context: Context,
+            runs: RunRepository,
+            healthConnect: HealthConnectPermissionStore,
+            notifications: HeartRateBackfillNotifications,
+            clock: Clock,
+            writer: WatchHeartRateWriter,
+        ): WatchBackfillCoordinator =
+            WatchBackfillCoordinator(runs, HealthConnectHeartRateReader(context), healthConnect, notifications, clock, writer = writer)
+
+        // 계정 DB가 열릴 때와 기록이 끝날 때 심박 공백 보충을 건다(T026). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchBackfillStartup(
+            @ApplicationContext context: Context,
+            databases: UserDatabaseProvider,
+            runs: RunRepository,
+            coordinator: WatchBackfillCoordinator,
+            retry: WatchRetryCollector,
+        ): WatchBackfillStartup =
+            WatchBackfillStartup(
+                accounts = databases.current.map { it?.userId },
+                completions = runs.completedEvents,
+                // 워치 재전송 값을 먼저 넣은 뒤 남은 공백만 Health Connect로 채운다(FR-020).
+                backfill = {
+                    retry.settle(it)
+                    coordinator.backfill(it)
+                },
+                backfillRecent = { coordinator.backfillRecent().values.none { outcome -> outcome.retryLater } },
+                scheduleRetry = { WatchSyncWorker.enqueue(context, it) },
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
+
+        // 워치 packet에 누적 ACK를 보내고 재전송 심박을 종료 기록에 넣는다(T051). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchRetryCollector(
+            channel: GmsWatchMessageChannel,
+            databases: UserDatabaseProvider,
+            runs: RunRepository,
+            clocks: WatchClockStore,
+            notifications: HeartRateBackfillNotifications,
+            clock: Clock,
+            writer: WatchHeartRateWriter,
+        ): WatchRetryCollector =
+            WatchRetryCollector(
+                inbox = channel,
+                outbox = channel,
+                runs = runs,
+                completions = runs.completedEvents,
+                accounts = databases.current.map { it?.userId },
+                clocks = clocks,
+                notifications = notifications,
+                clock = clock,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                writer = writer,
+            )
 
         @Provides
         fun coordinatorWatchSettingsController(coordinator: WatchPermissionCoordinator): CoordinatorWatchSettingsController =

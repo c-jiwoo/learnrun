@@ -12,6 +12,7 @@ import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchMeasurementState
 import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchPacketAck
 import com.learnrun.core.domain.watch.WatchPrepAck
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRunCommand
@@ -45,7 +46,7 @@ class WearMessageRouterTest {
             val prep = WatchScenarios.watchPrep()
             val envelope = WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT)
             val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
-            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, receiver)
+            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, prepReceiver = receiver)
             withPrep.onMessage(envelope)
             assertEquals(envelope, store.saved)
             assertEquals(listOf(WatchPrepAck(prep.snapshot.runId)), outbox.sent)
@@ -57,7 +58,7 @@ class WearMessageRouterTest {
             val store = PrepStore().apply { fail = true }
             val prep = WatchScenarios.watchPrep()
             val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
-            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, receiver)
+            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, prepReceiver = receiver)
             var failed = false
             try {
                 withPrep.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
@@ -157,6 +158,18 @@ class WearMessageRouterTest {
             calls += "end"
         }
     }
+
+    @Test
+    fun `packet ACK는 답하지 않고 재전송 버퍼에 넘긴다`() =
+        runTest {
+            val acks = mutableListOf<WatchPacketAck>()
+            val router = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, onPacketAck = { acks += it })
+
+            router.onMessage(WatchPacketAck(runId, 7))
+
+            assertEquals(listOf(WatchPacketAck(runId, 7)), acks)
+            assertEquals(emptyList<WatchMessage>(), outbox.sent)
+        }
 
     private class FakeOutbox : WearPhoneOutbox {
         val sent = mutableListOf<WatchMessage>()

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.learnrun.app.watch.HealthConnectStartupSync
+import com.learnrun.app.watch.WatchBackfillStartup
 import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.report.PendingReportStartup
@@ -11,6 +12,7 @@ import com.learnrun.core.data.report.RecordCardImageStartup
 import com.learnrun.core.data.report.UploadHoldStartup
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
+import com.learnrun.core.data.watch.WatchRetryCollector
 import com.learnrun.feature.fatigue.FatigueSession
 import com.learnrun.feature.report.route.KakaoMapInitializer
 import dagger.hilt.android.HiltAndroidApp
@@ -62,6 +64,14 @@ class LearnRunApplication :
     @Inject
     lateinit var healthConnectStartupSync: HealthConnectStartupSync
 
+    // 013: 워치 기록이 끝나면 심박 공백을 Health Connect로 채우고, 10분 뒤와 다음 앱 실행에 다시 본다.
+    @Inject
+    lateinit var watchBackfillStartup: WatchBackfillStartup
+
+    // 013: 워치가 끊긴 동안 보관했다 다시 보낸 심박을 받아 ACK하고 종료 기록에 넣는다.
+    @Inject
+    lateinit var watchRetryCollector: WatchRetryCollector
+
     override fun onCreate() {
         super.onCreate()
         activityTracker.install(this)
@@ -74,6 +84,8 @@ class LearnRunApplication :
         fatigueSession.install()
         heartRateBackfillListener.install()
         healthConnectStartupSync.install()
+        watchBackfillStartup.install()
+        watchRetryCollector.install()
         // 009: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
         KakaoMapInitializer.initialize(this)
     }

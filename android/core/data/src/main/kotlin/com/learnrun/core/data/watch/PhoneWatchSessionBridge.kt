@@ -50,6 +50,7 @@ fun interface WatchMessageOutbox {
  *   종료하면 실시간 수신을 닫는다. 보내기 실패의 재시도와 ACK 확인은 연결 끊김 처리(US5)에서 붙인다.
  * - [abort]: 확인 뒤 기록을 만들지 못했거나 [confirm]이 취소됐을 때, 또는 이전 실행에서 남은 run을 닫을 때 워치를 멈춘다.
  * - [reattach]: 앱을 다시 띄워 이어 달리는 run에 시각 보정을 새로 하고 수신을 연다. 보정에 실패해도 종료 명령은 보낸다.
+ * - 시각 보정값을 정해 수신을 열 때마다 [onClockSynced]로 알린다. 늦게 온 재전송 샘플의 시각 변환에 쓴다(US3).
  * - 이전 실행의 run에 보내는 명령은 단조 시각(ms)보다 큰 번호를 쓴다. 이 실행의 번호가 다시 1부터 시작하면 워치가 거절해서다.
  */
 class PhoneWatchSessionBridge(
@@ -60,6 +61,7 @@ class PhoneWatchSessionBridge(
     private val ids: IdGenerator,
     private val elapsedRealtimeNanos: () -> Long,
     private val timeout: Duration = WatchMeasurementStarter.START_TIMEOUT,
+    private val onClockSynced: (RunId, WatchClockSync) -> Unit = { _, _ -> },
 ) : WatchMeasurementStarter {
     private val sequencer = WatchCommandSequencer()
 
@@ -83,6 +85,7 @@ class PhoneWatchSessionBridge(
             }
         if (clock != null) {
             live.open(runId, clock)
+            onClockSynced(runId, clock)
             watchRun = runId
             watchPaused = false
             return WatchStartDecision(withId, fellBack = false)
@@ -110,7 +113,10 @@ class PhoneWatchSessionBridge(
         watchPaused = false
         // 워치가 아직 측정 중이면 시작 명령 없이 수신만 다시 연다. 보정하지 못하면 샘플은 받지 않고 종료 명령만 보낸다.
         val clock = withTimeoutOrNull(timeout.toMillis()) { syncClock() }
-        if (clock != null && watchRun == runId) live.open(runId, clock)
+        if (clock != null && watchRun == runId) {
+            live.open(runId, clock)
+            onClockSynced(runId, clock)
+        }
     }
 
     /** app 시작 때 한 번 부른다. 006 이벤트를 보고 확인한 run의 명령을 워치에 보낸다. */
