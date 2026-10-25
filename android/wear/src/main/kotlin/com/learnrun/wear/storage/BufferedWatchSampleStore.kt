@@ -9,25 +9,19 @@ import java.io.File
  * phone ACK를 받기 전까지 보낸 packet을 워치에 보관한다(013 US3, T022).
  *
  * - packet마다 한 줄씩 파일 끝에 붙여 프로세스가 죽어도 남긴다. ACK를 받으면 그 seq까지 지우고 파일을 다시 쓴다.
- * - 보관 개수가 [maxPackets]를 넘으면 오래된 것부터 버린다. phone과 오래 끊겨도 워치 저장소를 다 쓰지 않게 한다.
+ * - 미확인 packet은 시간·개수로 지우지 않는다. seq가 빠지면 phone 누적 ACK가 그 앞에서 멈추기 때문이다.
  * - 깨진 줄은 읽을 때 버린다.
  */
 class BufferedWatchSampleStore(
     private val file: File,
-    private val maxPackets: Int = MAX_PACKETS,
 ) {
     private var packets: MutableList<WatchLivePacket>? = null
 
     @Synchronized
     fun add(packet: WatchLivePacket) {
         val current = loaded()
+        append(packet)
         current += packet
-        if (current.size > maxPackets) {
-            current.subList(0, current.size - maxPackets).clear()
-            rewrite(current)
-        } else {
-            append(packet)
-        }
     }
 
     /** [runId]의 [throughSeq]까지 phone이 받았다. 그 packet을 지운다. */
@@ -57,7 +51,6 @@ class BufferedWatchSampleStore(
         return file
             .readLines()
             .mapNotNull { line -> WatchMessageCodec.decode(line.toByteArray()) as? WatchLivePacket }
-            .takeLast(maxPackets)
             .toMutableList()
     }
 
@@ -80,8 +73,6 @@ class BufferedWatchSampleStore(
     }
 
     companion object {
-        /** 초당 한 번 보내면 약 3시간 분량이다(초안 값). */
-        const val MAX_PACKETS = 10_800
         const val FILE_NAME = "watch_live_buffer.jsonl"
 
         private val NEW_LINE = "\n".toByteArray()

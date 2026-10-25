@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.logging.Logger
 
 /**
  * 워치 프로세스 하나에 하나만 두는 PHONE_WATCH 실행 묶음(013 T017). 메시지 수신 서비스와 화면이 같은 router를 쓴다.
@@ -52,6 +53,13 @@ class WearWatchRuntime private constructor(
         )
 
     init {
+        // 종료 후에도 미확인 packet은 다음 주기에 보낸다. 마지막 ACK나 연결이 끊겨도 다음 묶음을 전송할 수 있다.
+        scope.launch {
+            while (isActive) {
+                delay(RETRY_INTERVAL_MS)
+                if (retry.hasPending()) retry.flushQuietly()
+            }
+        }
         // 메시지 하나가 실패해도 큐 소비는 멈추지 않는다. 멈추면 이후 FINISH까지 처리하지 못한다.
         scope.launch {
             for (message in queue) {
@@ -69,23 +77,22 @@ class WearWatchRuntime private constructor(
     fun receive(message: WatchMessage) {
         queue.trySend(message)
         // phone에서 메시지가 왔으면 연결된 것이다. 끊긴 동안 남은 packet을 보낸다.
-        scope.launch { if (retry.hasPending()) retry.flushQuietly() }
+        scope.launch { retry.flushQuietly(message) }
     }
 
-    private suspend fun WearRetrySender.flushQuietly() {
+    private suspend fun WearRetrySender.flushQuietly(message: WatchMessage? = null) {
         try {
-            flush()
+            if (message == null) flush() else onPhoneMessage(message)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            Unit
+        } catch (e: Exception) {
+            logger.warning("워치 packet 재전송 실패: ${e.javaClass.simpleName}")
         }
     }
 
     // 센서 세션 조작에 송신과 foreground service를 붙인다.
     private inner class StreamingMeasurement : WearMeasurement {
         private var streaming: Job? = null
-        private var retrying: Job? = null
         private var foreground = false
 
         override suspend fun start() {
@@ -93,14 +100,6 @@ class WearWatchRuntime private constructor(
             streaming?.cancel()
             // 센서가 첫 값을 내기 전에 구독을 마친다.
             streaming = scope.launch(start = CoroutineStart.UNDISPATCHED) { sender.stream(runId, sensor.samples()) }
-            retrying?.cancel()
-            retrying =
-                scope.launch {
-                    while (isActive) {
-                        delay(RETRY_INTERVAL_MS)
-                        if (retry.hasPending()) retry.flushQuietly()
-                    }
-                }
             try {
                 sensor.start()
             } catch (e: Exception) {
@@ -135,8 +134,6 @@ class WearWatchRuntime private constructor(
         private fun stopStreaming() {
             streaming?.cancel()
             streaming = null
-            retrying?.cancel()
-            retrying = null
             scope.launch { if (retry.hasPending()) retry.flushQuietly() }
             if (foreground) WearExerciseService.stop(appContext)
             foreground = false
@@ -144,6 +141,7 @@ class WearWatchRuntime private constructor(
     }
 
     companion object {
+        private val logger = Logger.getLogger(WearWatchRuntime::class.java.name)
         private const val RETRY_INTERVAL_MS = 30_000L
 
         @Volatile

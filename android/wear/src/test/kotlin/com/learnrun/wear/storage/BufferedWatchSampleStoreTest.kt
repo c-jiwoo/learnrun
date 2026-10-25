@@ -49,12 +49,14 @@ class BufferedWatchSampleStoreTest {
     }
 
     @Test
-    fun `보관 한도를 넘으면 오래된 packet부터 버린다`() {
-        val store = BufferedWatchSampleStore(file(), maxPackets = 3)
-        (0L..4L).forEach { store.add(packet(it)) }
+    fun `3시간을 넘어도 미확인 seq를 버리지 않아 재시작 뒤 누적 ACK를 완료할 수 있다`() {
+        val store = BufferedWatchSampleStore(file())
+        (0L..10_800L).forEach { store.add(packet(it)) }
 
-        assertEquals(listOf(2L, 3L, 4L), store.pending().map { it.seq })
-        assertEquals(listOf(2L, 3L, 4L), BufferedWatchSampleStore(file(), maxPackets = 3).pending().map { it.seq })
+        val restored = BufferedWatchSampleStore(file())
+        assertEquals((0L..10_800L).toList(), restored.pending().map { it.seq })
+        restored.ack(runId, 10_800)
+        assertEquals(emptyList<WatchLivePacket>(), restored.pending())
     }
 
     @Test

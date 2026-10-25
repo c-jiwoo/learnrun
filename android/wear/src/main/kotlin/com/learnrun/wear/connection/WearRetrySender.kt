@@ -1,6 +1,7 @@
 package com.learnrun.wear.connection
 
 import com.learnrun.core.domain.watch.WatchLivePacket
+import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchPacketAck
 import com.learnrun.wear.storage.BufferedWatchSampleStore
 import kotlinx.coroutines.CancellationException
@@ -37,7 +38,7 @@ class WearRetrySender(
     suspend fun flush() {
         mutex.withLock {
             disconnected = false
-            for (packet in store.pending()) {
+            for (packet in store.pending().take(RETRY_BATCH_SIZE)) {
                 if (!trySend(packet)) {
                     disconnected = true
                     return
@@ -52,6 +53,11 @@ class WearRetrySender(
         store.ack(ack.runId, ack.throughSeq)
     }
 
+    /** ACK는 삭제만 하고 재전송을 유발하지 않는다. 나머지 phone 메시지는 재연결 신호로 쓴다. */
+    suspend fun onPhoneMessage(message: WatchMessage) {
+        if (message !is WatchPacketAck && hasPending()) flush()
+    }
+
     private suspend fun trySend(packet: WatchLivePacket): Boolean =
         try {
             outbox.send(packet)
@@ -61,4 +67,9 @@ class WearRetrySender(
         } catch (_: Exception) {
             false
         }
+
+    companion object {
+        /** 한 번의 재전송이 Data Layer를 오래 점유하지 않게 나눈 초안 값이다. 실기기에서 조정한다. */
+        const val RETRY_BATCH_SIZE = 100
+    }
 }

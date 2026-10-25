@@ -27,6 +27,35 @@ class WearRetrySenderTest {
     private fun sentSeqs() = outbox.sent.filterIsInstance<WatchLivePacket>().map { it.seq }
 
     @Test
+    fun `packet ACK 수신은 남은 packet 재전송을 유발하지 않는다`() =
+        runTest {
+            (0L..3L).forEach { sender.send(packet(it)) }
+            outbox.sent.clear()
+
+            val ack = WatchPacketAck(runId, 1)
+            sender.onAck(ack)
+            sender.onPhoneMessage(ack)
+
+            assertEquals(emptyList<Long>(), sentSeqs())
+            assertEquals(listOf(2L, 3L), store.pending().map { it.seq })
+        }
+
+    @Test
+    fun `큰 미전송 묶음은 한 번에 제한된 개수만 보내고 ACK 뒤 다음 묶음을 보낸다`() =
+        runTest {
+            val batch = WearRetrySender.RETRY_BATCH_SIZE
+            (0L..batch.toLong()).forEach { store.add(packet(it)) }
+
+            sender.flush()
+            assertEquals(batch, sentSeqs().size)
+            sender.onAck(WatchPacketAck(runId, batch - 1L))
+            outbox.sent.clear()
+            sender.flush()
+
+            assertEquals(listOf(batch.toLong()), sentSeqs())
+        }
+
+    @Test
     fun `끊긴 동안 보관한 packet을 연결이 돌아오면 새 packet 다음에 seq 순으로 보낸다`() =
         runTest {
             sender.send(packet(0))
