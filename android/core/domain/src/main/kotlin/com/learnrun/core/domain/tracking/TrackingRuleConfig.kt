@@ -36,6 +36,8 @@ data class TrackingRuleConfig(
     val cadenceMaxSpm: Double = 220.0,
     val cadenceInvalidRatio: Double = 0.3,
     val heartRateRecentMs: Long = 5_000,
+    // 휴대폰+워치에서 워치 값이 이만큼 끊기면 연결 끊김으로 한 번 안내한다(013 FR-019, 초안 값).
+    val watchLinkLostMs: Long = 30_000,
     // 메트로놈(research 12절)
     val metronomeDefaultSpm: Int = 170,
     val metronomeRecentRuns: Int = 5,

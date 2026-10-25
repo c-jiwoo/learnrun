@@ -12,6 +12,7 @@ import com.learnrun.core.data.report.RecordCardImageStartup
 import com.learnrun.core.data.report.UploadHoldStartup
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
+import com.learnrun.core.data.watch.WatchAvailabilityObserver
 import com.learnrun.core.data.watch.WatchRetryCollector
 import com.learnrun.feature.fatigue.FatigueSession
 import com.learnrun.feature.report.route.KakaoMapInitializer
@@ -72,6 +73,10 @@ class LearnRunApplication :
     @Inject
     lateinit var watchRetryCollector: WatchRetryCollector
 
+    // 013: 연결 의도가 있는 동안 화면 없이도 워치 상태 변화를 받고, 측정 중에는 폴링한다(US5).
+    @Inject
+    lateinit var watchAvailabilityObserver: WatchAvailabilityObserver
+
     override fun onCreate() {
         super.onCreate()
         activityTracker.install(this)
@@ -86,6 +91,7 @@ class LearnRunApplication :
         healthConnectStartupSync.install()
         watchBackfillStartup.install()
         watchRetryCollector.install()
+        watchAvailabilityObserver.install()
         // 009: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
         KakaoMapInitializer.initialize(this)
     }

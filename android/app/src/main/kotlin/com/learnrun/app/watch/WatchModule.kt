@@ -15,6 +15,7 @@ import com.learnrun.core.data.watch.GmsWatchMessageChannel
 import com.learnrun.core.data.watch.PhoneWatchConnection
 import com.learnrun.core.data.watch.PhoneWatchPrepSender
 import com.learnrun.core.data.watch.PhoneWatchSessionBridge
+import com.learnrun.core.data.watch.WatchAvailabilityObserver
 import com.learnrun.core.data.watch.WatchBackfillCoordinator
 import com.learnrun.core.data.watch.WatchClockAnchor
 import com.learnrun.core.data.watch.WatchClockStore
@@ -244,6 +245,21 @@ abstract class WatchModule {
         @Provides
         fun coordinatorWatchSettingsController(coordinator: WatchPermissionCoordinator): CoordinatorWatchSettingsController =
             CoordinatorWatchSettingsController(coordinator)
+
+        // 연결 의도가 있는 동안 화면 없이도 워치 상태 변화를 받고, 측정 중에는 폴링한다(US5 T032). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchAvailabilityObserver(
+            links: WatchLinkStore,
+            bridge: PhoneWatchSessionBridge,
+            connection: PhoneWatchConnection,
+        ): WatchAvailabilityObserver =
+            WatchAvailabilityObserver(
+                linked = links.observe().map { it.linked },
+                measuring = bridge.activeRun.map { it != null },
+                connection = connection,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
 
         @Provides
         @Singleton
