@@ -16,6 +16,7 @@ import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.prerun.PreRunGpsReading
+import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
@@ -364,6 +365,7 @@ class PreRunViewModel(
                     is DomainResult.Failure -> {
                         commandError.value = result.error
                         val error = result.error as? DomainError.Validation
+                        if (error?.code == PreRunValidator.CHECK_IN_EXPIRED) mutablePainNotice.value = false
                         if (error?.code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY")) {
                             refresh.value += 1
                         } else if (error?.code == ValidationCodes.NOT_ALLOWED && error.field == "runSession") {
@@ -417,6 +419,7 @@ class PreRunViewModel(
                     is DomainResult.Failure -> {
                         commandError.value = result.error
                         val code = (result.error as? DomainError.Validation)?.code
+                        if (code == PreRunValidator.CHECK_IN_EXPIRED) mutablePainNotice.value = false
                         if (code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY")) refresh.value += 1
                     }
 

@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -21,12 +22,13 @@ import kotlin.coroutines.resume
  *   아직 정해지지 않았으면 거르지 않는다. 활성 워치는 메시지마다 다시 읽으므로 긴 구독 중에 워치가 바뀌어도 따라간다.
  * - 수신은 앱 프로세스가 살아 있는 동안만 받는다. PHONE_WATCH 달리기 중에는 006 foreground service가 프로세스를 지킨다.
  */
-class GmsWatchMessageChannel(
-    context: Context,
+class GmsWatchMessageChannel internal constructor(
+    private val client: MessageClient,
     private val targetNodeId: () -> String?,
 ) : WatchMessageOutbox,
     WatchMessageInbox {
-    private val client = Wearable.getMessageClient(context.applicationContext)
+    constructor(context: Context, targetNodeId: () -> String?) :
+        this(Wearable.getMessageClient(context.applicationContext), targetNodeId)
 
     override suspend fun send(message: WatchMessage): DomainResult<Unit> {
         val nodeId = targetNodeId() ?: return DomainResult.Failure(DomainError.Offline)
@@ -45,7 +47,9 @@ class GmsWatchMessageChannel(
         }
     }
 
-    override fun messages(): Flow<WatchMessage> =
+    override fun messages(): Flow<WatchMessage> = messages {}
+
+    override fun messages(onRegistered: () -> Unit): Flow<WatchMessage> =
         callbackFlow {
             val listener =
                 MessageClient.OnMessageReceivedListener { event ->
@@ -53,7 +57,11 @@ class GmsWatchMessageChannel(
                         WatchMessageCodec.decode(event.data)?.let { trySend(it) }
                     }
                 }
-            client.addListener(listener)
+            client
+                .addListener(listener)
+                .addOnSuccessListener {
+                    if (isActive) onRegistered() else client.removeListener(listener)
+                }.addOnFailureListener { close(it) }
             awaitClose { client.removeListener(listener) }
         }
 
