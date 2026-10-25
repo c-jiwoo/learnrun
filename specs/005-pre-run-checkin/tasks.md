@@ -188,7 +188,7 @@ Epic: S15P31E104-139
 
 **Purpose**: 다른 spec 실제 연동 확인, 저장 결과 검증, quickstart 확인
 
-- [ ] T061 004 `TodayRunPlanReader`(구현 `ObserveTodayRunPlan`)·`ResolveRunSelection`(core/domain)·`prepareStart`와 `RunSelectionPanel`, 003 `AssessmentPlanFactory`·`FirstAssessmentGuideCard`, 007 `IntervalPlanner`·`IntervalPlanSection` 실제 구현을 fake·자리 표시 대신 연결하고 화면 시나리오를 확인한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T061 004 `TodayRunPlanReader`(구현 `ObserveTodayRunPlan`)·`ResolveRunSelection`(core/domain)·`prepareStart`와 `RunSelectionPanel`, 003 `AssessmentPlanFactory`·`FirstAssessmentGuideCard`, 007 `IntervalPlanner`·`IntervalPlanSection` 실제 구현을 fake·자리 표시 대신 연결하고 화면 시나리오를 확인한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [ ] T062 006 `RunSessionController` 실제 구현으로 `StartRun`을 돌려 시작 조건 저장(인터벌이면 `IntervalPolicy` 시작 저장 포함)과 006 위치 요청 등록 ack 뒤 005 GPS 요청 해제를 확인하는 연동 테스트를 쓴다 (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/StartRunIntegrationTest.kt)
 - [ ] T063 013 `WatchStatusProvider`·`WatchPrepSender` 실제 구현을 연결하고 워치만 전달과 교체 반영 목표를 확인한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/SendToWatch.kt)
 - [ ] T064 [P] Room 조회 테스트: 출발한 모든 fixture run에 checkIn(측정 제외, `painAreas` 목록)·mode·`autoPause`가 있고 PHONE이면 phonePosition이 있음(SC-003) (android/core/data/src/test/kotlin/com/learnrun/core/data/prerun/RunStartFieldsTest.kt)
