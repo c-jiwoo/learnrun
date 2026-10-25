@@ -12,10 +12,15 @@ import com.learnrun.core.data.report.RecordCardImageStartup
 import com.learnrun.core.data.report.UploadHoldStartup
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
+import com.learnrun.core.data.watch.GmsWatchMessageChannel
+import com.learnrun.core.data.watch.WatchRecordImporter
 import com.learnrun.core.data.watch.WatchRetryCollector
 import com.learnrun.feature.fatigue.FatigueSession
 import com.learnrun.feature.report.route.KakaoMapInitializer
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import javax.inject.Inject
 
 // SyncWorker(core:data)를 Hilt로 만들려고 WorkManager 기본 초기화를 끄고(매니페스트) 이 설정을 쓴다.
@@ -72,6 +77,13 @@ class LearnRunApplication :
     @Inject
     lateinit var watchRetryCollector: WatchRetryCollector
 
+    // 013: 워치에서 넘어온 "워치만" 기록을 같은 runId로 저장하고 ACK한다(US6).
+    @Inject
+    lateinit var watchRecordImporter: WatchRecordImporter
+
+    @Inject
+    lateinit var watchMessageChannel: GmsWatchMessageChannel
+
     override fun onCreate() {
         super.onCreate()
         activityTracker.install(this)
@@ -86,6 +98,7 @@ class LearnRunApplication :
         healthConnectStartupSync.install()
         watchBackfillStartup.install()
         watchRetryCollector.install()
+        watchRecordImporter.install(watchMessageChannel, watchMessageChannel, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         // 009: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
         KakaoMapInitializer.initialize(this)
     }

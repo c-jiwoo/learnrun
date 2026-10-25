@@ -12,12 +12,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.learnrun.app.foundation.AccountDestination
 import com.learnrun.app.foundation.FoundationDependencies
 import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.RunPolicySlot
+import com.learnrun.app.watch.WatchResultCoordinator
 import com.learnrun.app.watch.WatchSettingsDependencies
 import com.learnrun.app.watch.WatchSettingsDestination
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -47,6 +49,7 @@ import com.learnrun.feature.tracking.settings.VoiceGuidanceSettingsRoute
 import com.learnrun.feature.tracking.ui.RunRoute
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -104,6 +107,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var watchSettings: WatchSettingsDependencies
+
+    @Inject
+    lateinit var watchResults: WatchResultCoordinator
 
     // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
     private val openRunSignal = MutableStateFlow(0)
@@ -195,6 +201,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // 아직 보지 않은 "워치만" 결과가 있으면 앱이 앞에 올 때 결과 화면으로 보낸다(013 FR-026).
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch { watchResults.showIfIdle() }
     }
 
     override fun onNewIntent(intent: Intent) {
