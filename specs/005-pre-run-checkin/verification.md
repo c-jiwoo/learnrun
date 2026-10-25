@@ -160,3 +160,20 @@ cd android
 기존 SKIP 3개는 피로 라벨 평가와 core:data의 기존 테스트다. 이번 버그의 새 회귀 테스트 12개는 모두 통과했다. phone·watch fakeDebug APK, 변경 모듈 ktlint, feature:prerun·app 린트도 통과했다. feature:prerun 린트는 issue가 없고 app 린트는 오류 0·기존 경고 5개다. feature:tracking·core:fixtures·서버 테스트는 이번 수정에서 다시 실행하지 않았다.
 
 실제 기기 설치·GPS·Data Layer 통신·워치 재부팅 뒤 보관 검증은 실행하지 않았다. Figma 읽기 도구는 파일 접근 권한 오류로 실패해 기존 오류 표시 영역·레이아웃·디자인 토큰을 유지했다. Figma 원본은 수정하지 않았다. 기존 Codex integration 파일 변경도 이번 수정에 포함하지 않는다.
+
+### 최신 dev 병합 후 통합 검증
+
+013 U3이 들어간 `origin/dev`의 `a394af8b`를 `257157f0`으로 병합했다. `PhoneWatchSessionBridge`와 테스트는 충돌 없이 자동 병합됐으며, 013의 시각 보정 저장 콜백과 이번 등록 완료 대기를 함께 유지한다.
+
+앞선 실행 명령에서 포맷 작업만 제외하고 같은 테스트·APK·ktlint·린트 태스크를 다시 실행했다. 테스트 결과는 아래와 같다.
+
+| 대상 | tests | 실패 | 오류 | SKIP |
+| --- | ---: | ---: | ---: | ---: |
+| core:domain 전체 | 1,459 | 0 | 0 | 1 |
+| core:data 전체 | 707 | 0 | 0 | 2 |
+| feature:prerun 전체 | 120 | 0 | 0 | 0 |
+| app 전체 | 110 | 0 | 0 | 0 |
+| wear 전체 | 25 | 0 | 0 | 0 |
+| 합계 | 2,421 | 0 | 0 | 3 |
+
+테스트·phone/watch fakeDebug APK·변경 모듈 ktlint·feature:prerun/app 린트를 포함한 명령은 `BUILD SUCCESSFUL`로 끝났다(11분 32초, 668개 태스크 중 139개 실행·2개 캐시·527개 UP-TO-DATE). feature:prerun 린트는 issue가 없고 app 린트는 오류 0·기존 경고 5개다. Jenkins MR 파이프라인과 실기기 수동 검증을 실행한 결과는 아니다.
