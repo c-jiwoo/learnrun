@@ -118,6 +118,12 @@ object WatchSampleMerge {
         }
     }
 
+    /** [at]와 1초 안에 겹치는 표본이 있는지. 그 시각의 값은 이미 기록에 있어 보충으로 더하지 않는다. */
+    fun hasSampleNear(
+        samples: List<HeartRateSample>,
+        at: Instant,
+    ): Boolean = samples.any { near(it.at, at) }
+
     /** 두 목록이 seq만 빼고 같은 표본을 같은 개수로 갖는지. 저장할 새 표본이 있는지 볼 때 쓴다. */
     fun sameSamples(
         first: List<HeartRateSample>,

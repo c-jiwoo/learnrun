@@ -88,8 +88,11 @@ class WatchRetryCollectorTest {
         bpm: Int? = 150,
     ) = WatchLivePacket(runId, seq, (103 + atSecond) * second, 170.0, bpm, trusted = true)
 
-    /** 처음 1분과 마지막 1분에만 실시간 심박이 있는 종료 기록. */
-    private suspend fun finishedRun(mode: RunMode = RunMode.PHONE_WATCH): RunRecord {
+    /** 처음 1분과 마지막 1분에만 실시간 심박이 있는 종료 기록. [endedAt]이 null이면 달리는 중인 기록이다. */
+    private suspend fun finishedRun(
+        mode: RunMode = RunMode.PHONE_WATCH,
+        endedAt: Instant? = startedAt.plusSeconds(600),
+    ): RunRecord {
         val live =
             ((0L..60L step 5) + (540L..600L step 5)).mapIndexed { index, s ->
                 HeartRateSample(index, startedAt.plusSeconds(s), 140, trusted = true, HeartRateSource.WATCH_LIVE)
@@ -102,7 +105,12 @@ class WatchRetryCollectorTest {
                 mode = mode,
                 startedAt = startedAt,
                 report = null,
-                tracking = template.tracking.copy(endedAt = startedAt.plusSeconds(600), heartRateSamples = live),
+                tracking =
+                    template.tracking.copy(
+                        endedAt = endedAt,
+                        trackingEndReason = template.tracking.trackingEndReason.takeIf { endedAt != null },
+                        heartRateSamples = live,
+                    ),
             )
         check(runs.restore(run) is DomainResult.Success)
         return run
@@ -317,16 +325,59 @@ class WatchRetryCollectorTest {
         }
 
     @Test
-    fun `시각 변환값이 없으면 넣지 않는다`() =
+    fun `종료된 기록에 시각 변환값이 없으면 넣지 못하므로 그대로 ACK한다`() =
         runTest {
             finishedRun()
             collector()
             runCurrent()
 
             send(packet(0, atSecond = 300))
-            waitSettle()
+            waitAck()
 
             assertTrue(samples().none { it.source == HeartRateSource.WATCH_RETRY })
+            assertEquals(listOf(0L), outbox.acks())
+        }
+
+    @Test
+    fun `달리는 중 checkpoint에 들어간 packet은 미리 ACK하고 나머지는 종료 뒤 넣는다`() =
+        runTest {
+            finishedRun(endedAt = null)
+            clocks.saveClock(runId, anchor)
+            collector()
+            runCurrent()
+
+            // 5초 값은 006이 이미 저장했고 300초 값은 끊긴 구간이다.
+            send(packet(0, atSecond = 5), packet(1, atSecond = 300))
+            waitAck()
+            assertEquals(listOf(0L), outbox.acks())
+            assertTrue(samples().none { it.source == HeartRateSource.WATCH_RETRY })
+
+            finishedRun()
+            completions.emit(RunCompleted(runId, CompletionOrigin.LOCAL_FINISH))
+            runCurrent()
+            waitAck()
+
+            assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
+            assertEquals(listOf(0L, 1L), outbox.acks())
+        }
+
+    @Test
+    fun `ACK 전송에 실패하면 잠시 뒤 다시 보낸다`() =
+        runTest {
+            finishedRun()
+            clocks.saveClock(runId, anchor)
+            collector()
+            runCurrent()
+            outbox.failing = true
+
+            send(packet(0, atSecond = 300))
+            waitAck()
+            assertTrue(outbox.acks().isEmpty())
+            outbox.failing = false
+            advanceTimeBy(WatchRetryCollector.ACK_DELAY.toMillis() + 1)
+            runCurrent()
+
+            assertEquals(listOf(0L), outbox.acks())
         }
 
     @Test
@@ -382,10 +433,12 @@ class WatchRetryCollectorTest {
 
     private class RecordingOutbox : WatchMessageOutbox {
         val sent = mutableListOf<WatchMessage>()
+        var failing = false
 
         fun acks() = sent.filterIsInstance<WatchPacketAck>().map { it.throughSeq }
 
         override suspend fun send(message: WatchMessage): DomainResult<Unit> {
+            if (failing) return DomainResult.Failure(DomainError.Offline)
             sent += message
             return DomainResult.Success(Unit)
         }

@@ -5,6 +5,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.RunCompleted
 import com.learnrun.core.domain.port.RunRepository
@@ -34,13 +35,17 @@ import java.util.logging.Logger
 /**
  * 워치 packet에 누적 ACK를 보내고, 실시간 기록에 빠진 심박을 종료 기록에 워치 재전송 값으로 넣는다(013 US3, T051).
  *
- * - ACK는 종료 기록에 저장한 뒤에만 보낸다. 저장 전 phone이 종료돼도 워치 원본이 남아 다시 받을 수 있다.
- *   이미 저장한 packet이 다시 오면 ACK를 다시 보낸다. 마지막 ACK는 [WatchClockStore]에 남긴다.
+ * - ACK는 기록에 저장된 packet에만 보낸다. 달리는 중에는 006이 checkpoint로 저장한 실시간 값에 이미 들어간 packet을
+ *   [liveSettleDelay]마다 ACK해 워치 버퍼와 phone 보관을 줄인다. 아직 반영되지 않은 packet(끊긴 구간)은 종료 기록에
+ *   저장한 뒤 ACK한다. 저장 전 phone이 종료돼도 워치 원본이 남아 다시 받을 수 있다.
+ *   이미 저장한 packet이 다시 오면 ACK를 다시 보낸다. ACK 전송에 실패하면 [ackDelay] 뒤 [ackRetries]번까지 다시 보낸다.
+ *   마지막 ACK는 [WatchClockStore]에 남긴다.
  * - 보충: 받은 심박 packet을 run별로 모았다가, 그 run이 이 기기에서 끝나거나 이미 끝난 run이면 [settleDelay] 뒤
  *   001 심박 보충 묶음으로 저장한다. 006이 실시간으로 남긴 값과 1초 안에 겹치는 값은 [WatchSampleMerge]가 거른다.
- *   시각은 측정을 시작할 때 남긴 [WatchClockAnchor]로 phone 시각에 맞춘다. 변환값이 없으면 ACK하지 않는다.
+ *   시각은 측정을 시작할 때 남긴 [WatchClockAnchor]로 phone 시각에 맞춘다.
  * - 저장 실패 시 packet을 유지한다. 다음 워치 재전송이나 종료 이벤트에서 최신 기록과 다시 병합한다.
  * - 기록 시간 밖 값은 Health Connect와 같이 넣지 않는다. 처리한 packet이므로 ACK한다.
+ * - 종료된 기록에 시각 변환값이 없으면 값을 넣을 수 없고 다시 생기지도 않으므로 그대로 ACK한다.
  * - 이 계정에 기록이 없는 run(시작 확인 뒤 기록을 만들지 못함, 삭제, 다른 계정)은 이 기기가 시작한 지 [orphanGrace]가
  *   지났거나 시작한 적이 없으면 다시 생기지 않는 것으로 보고 ACK해 워치가 버리게 한다. 그 전에는 기다린다.
  */
@@ -54,7 +59,9 @@ class WatchRetryCollector(
     private val clock: Clock,
     private val scope: CoroutineScope,
     private val ackDelay: Duration = ACK_DELAY,
+    private val ackRetries: Int = ACK_RETRIES,
     private val settleDelay: Duration = SETTLE_DELAY,
+    private val liveSettleDelay: Duration = LIVE_SETTLE_DELAY,
     private val orphanGrace: Duration = ORPHAN_GRACE,
     private val writer: WatchHeartRateWriter = WatchHeartRateWriter(runs),
 ) {
@@ -62,8 +69,11 @@ class WatchRetryCollector(
     private val tracker = WatchAckTracker()
     private val restored = mutableSetOf<RunId>()
     private val ackJobs = mutableMapOf<RunId, Job>()
+    private val ackFailures = mutableMapOf<RunId, Int>()
     private val held = mutableMapOf<RunId, MutableMap<Long, WatchLivePacket>>()
     private val storeJobs = mutableMapOf<RunId, Job>()
+    private val delaying = mutableMapOf<RunId, Job>()
+    private val inProgress = mutableSetOf<RunId>()
 
     fun install() {
         inbox
@@ -74,18 +84,19 @@ class WatchRetryCollector(
             .launchIn(scope)
         completions
             .filter { it.origin == CompletionOrigin.LOCAL_FINISH }
-            .onEach { completed -> mutex.withLock { scheduleStore(completed.runId, Duration.ZERO) } }
+            .onEach { completed -> mutex.withLock { scheduleStore(completed.runId, Duration.ZERO, preempt = true) } }
             .launchIn(scope)
     }
 
     /**
-     * 보관 중인 packet을 저장하고 끝날 때까지 기다린다. 예약된 저장이 있으면 그것을 기다린다.
+     * 보관 중인 packet을 지금 저장하고 끝날 때까지 기다린다. 기다리는 중인 예약은 앞당기고 진행 중인 저장은 그대로 기다린다.
      * 종료 직후 Health Connect 보충이 워치 재전송 값보다 먼저 같은 구간을 채우지 않게 그 앞에서 부른다(FR-020).
      * 아직 워치에 남아 있는 packet은 기다리지 않는다.
      */
     suspend fun settle(runId: RunId) {
         val job =
             mutex.withLock {
+                scheduleStore(runId, Duration.ZERO, preempt = true)
                 storeJobs[runId]?.takeIf { it.isActive }
                     ?: scope.launch { store(runId) }.also { storeJobs[runId] = it }
             }
@@ -99,16 +110,20 @@ class WatchRetryCollector(
         val before = tracker.throughSeq(runId)
         val duplicate = before != null && packet.seq <= before
         if (duplicate) {
+            ackFailures.remove(runId)
             scheduleAck(runId)
             return
         }
         // 심박이 없는 packet도 저장 처리 뒤 seq를 확정해야 누적 ACK에 빈 번호가 생기지 않는다.
         held.getOrPut(runId) { mutableMapOf() }.putIfAbsent(packet.seq, packet)
-        scheduleStore(runId, settleDelay)
+        scheduleStore(runId, if (runId in inProgress) liveSettleDelay else settleDelay)
     }
 
-    private fun scheduleAck(runId: RunId) {
-        if (tracker.throughSeq(runId) == null || ackJobs[runId]?.isActive == true) return
+    private fun scheduleAck(
+        runId: RunId,
+        force: Boolean = false,
+    ) {
+        if (tracker.throughSeq(runId) == null || (!force && ackJobs[runId]?.isActive == true)) return
         ackJobs[runId] =
             scope.launch {
                 delay(ackDelay.toMillis())
@@ -127,22 +142,41 @@ class WatchRetryCollector(
                 logger.warning("워치 packet ACK 전송 실패: ${e.javaClass.simpleName}")
                 false
             }
-        if (!sent) return
-        clocks.saveAck(runId, through)
+        mutex.withLock {
+            val failures =
+                if (sent) {
+                    clocks.saveAck(runId, through)
+                    ackFailures.remove(runId)
+                    0
+                } else {
+                    (ackFailures[runId] ?: 0) + 1
+                }
+            if (!sent) ackFailures[runId] = failures
+            // 보내는 사이 ACK 값이 올랐거나 보내지 못했으면 다시 보낸다. 연속 실패는 횟수를 제한하고 다음 수신 때 다시 한다.
+            if (tracker.throughSeq(runId) != through || (!sent && failures <= ackRetries)) scheduleAck(runId, force = true)
+        }
     }
 
+    /** [preempt]면 아직 기다리는 중인 예약을 앞당긴다. 진행 중인 저장은 취소하지 않는다. */
     private fun scheduleStore(
         runId: RunId,
         after: Duration,
+        preempt: Boolean = false,
     ) {
         if (held[runId].isNullOrEmpty()) return
-        // 수신이 계속되더라도 예약을 뒤로 미루거나 진행 중인 저장을 취소하지 않는다.
-        if (storeJobs[runId]?.isActive == true) return
-        storeJobs[runId] =
+        val current = storeJobs[runId]
+        if (current?.isActive == true) {
+            if (!preempt || delaying[runId] !== current) return
+            current.cancel()
+        }
+        val job =
             scope.launch {
                 delay(after.toMillis())
+                mutex.withLock { delaying.remove(runId) }
                 store(runId)
             }
+        storeJobs[runId] = job
+        delaying[runId] = job
     }
 
     private suspend fun store(runId: RunId) {
@@ -153,10 +187,20 @@ class WatchRetryCollector(
             if (orphaned(runId)) complete(runId, packets)
             return
         }
-        // 아직 달리는 중이면 모은 채로 두고 이 기기에서 끝날 때 다시 본다.
-        run.tracking.endedAt ?: return
         val anchor = clocks.clock(runId)
-        if (run.mode == RunMode.PHONE_WATCH && anchor == null) return
+        val end = run.tracking.endedAt
+        if (end == null) {
+            // 달리는 중: 006이 checkpoint로 저장한 실시간 값에 이미 들어간 packet만 ACK한다. 나머지는 끝날 때 다시 본다.
+            mutex.withLock { inProgress += runId }
+            val reflected = packets.filter { reflected(it, run, anchor) }
+            if (reflected.isNotEmpty()) complete(runId, reflected)
+            return
+        }
+        mutex.withLock { inProgress -= runId }
+        if (run.mode == RunMode.PHONE_WATCH && anchor == null) {
+            complete(runId, packets)
+            return
+        }
         val readings =
             packets
                 .filter { (it.heartRateBpm ?: 0) >= MIN_BPM && anchor != null }
@@ -169,9 +213,9 @@ class WatchRetryCollector(
                 }
         val result =
             writer.write(runId) { latest ->
-                val end = latest.tracking.endedAt
+                val latestEnd = latest.tracking.endedAt
                 when {
-                    end == null -> {
+                    latestEnd == null -> {
                         null
                     }
 
@@ -182,7 +226,7 @@ class WatchRetryCollector(
                     else -> {
                         WatchSampleMerge.addWatchRetry(
                             latest.tracking.heartRateSamples.orEmpty(),
-                            readings.filter { it.at in latest.startedAt..end },
+                            readings.filter { it.at in latest.startedAt..latestEnd },
                         )
                     }
                 }
@@ -193,6 +237,17 @@ class WatchRetryCollector(
         }
         complete(runId, packets)
         if ((result as DomainResult.Success).value) notifications?.notifyStored(runId)
+    }
+
+    /** 달리는 중인 기록에 이미 들어갔거나 넣을 것이 없는 packet. 시각 변환값이 없으면 끝날 때까지 둔다. */
+    private fun reflected(
+        packet: WatchLivePacket,
+        run: RunRecord,
+        anchor: WatchClockAnchor?,
+    ): Boolean {
+        if ((packet.heartRateBpm ?: 0) < MIN_BPM || run.mode != RunMode.PHONE_WATCH) return true
+        anchor ?: return false
+        return WatchSampleMerge.hasSampleNear(run.tracking.heartRateSamples.orEmpty(), anchor.toInstant(packet.watchElapsedRealtimeNanos))
     }
 
     /** 이 기기가 시작한 적 없거나 시작한 지 [orphanGrace]가 지났는데도 기록이 없는 run. */
@@ -210,6 +265,7 @@ class WatchRetryCollector(
         mutex.withLock {
             held[runId]?.keys?.removeAll(done)
             packets.forEach { tracker.record(runId, it.seq) }
+            ackFailures.remove(runId)
             scheduleAck(runId)
         }
     }
@@ -218,8 +274,14 @@ class WatchRetryCollector(
         private val logger = Logger.getLogger(WatchRetryCollector::class.java.name)
         val ACK_DELAY: Duration = Duration.ofSeconds(2)
 
+        /** ACK 전송 실패 뒤 이어서 다시 보내는 횟수(초안 값). 넘으면 다음 수신 때 다시 보낸다. */
+        const val ACK_RETRIES = 3
+
         /** 재전송을 묶어 저장하려고 첫 packet 뒤 기다리는 시간(초안 값). 수신마다 뒤로 미루지 않는다. */
         val SETTLE_DELAY: Duration = Duration.ofSeconds(3)
+
+        /** 달리는 중 checkpoint에 들어간 packet을 ACK하려고 기록을 다시 읽는 간격(초안 값). */
+        val LIVE_SETTLE_DELAY: Duration = Duration.ofSeconds(30)
 
         /** 기록이 없는 run의 packet을 버리기 전에 기다리는 시간(초안 값). 계정 전환 뒤 돌아올 여지를 둔다. */
         val ORPHAN_GRACE: Duration = Duration.ofDays(1)
