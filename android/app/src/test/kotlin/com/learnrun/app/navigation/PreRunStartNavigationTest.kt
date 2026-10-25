@@ -16,6 +16,7 @@ import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.interval.HeartRateBasis
 import com.learnrun.core.domain.interval.IntervalPlan
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunId
@@ -101,6 +102,7 @@ class PreRunStartNavigationTest {
         phonePosition: PhonePosition? = PhonePosition.HAND,
         mode: RunMode = if (watchOnly) RunMode.WATCH else RunMode.PHONE,
         watch: WatchStatusProvider? = if (watchOnly) FakeWatchStatusProvider(WatchStatus.CONNECTED) else null,
+        birthYear: Int? = null,
     ) = runTest {
         profiles.patch(
             ProfilePatch(
@@ -110,6 +112,7 @@ class PreRunStartNavigationTest {
                 weeklyFrequency = Patch.Set(bundle.profile.weeklyFrequency),
                 defaultPhonePosition = Patch.Set(phonePosition),
                 defaultRunMode = Patch.Set(mode),
+                birthYear = Patch.Set(birthYear),
             ),
         )
         val reader = FakeTodayRunPlanReader(PreRunPlans.ready(bundle))
@@ -154,6 +157,26 @@ class PreRunStartNavigationTest {
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
         val request = controller.startRequests.single()
         assertEquals(PhonePosition.HAND, request.start.phonePosition)
+    }
+
+    @Test
+    fun `PHONE_WATCH 인터벌은 생년이 없으면 013 기본 심박 기준으로 시작한다`() {
+        show(mode = RunMode.PHONE_WATCH, watch = FakeWatchStatusProvider(WatchStatus.CONNECTED))
+        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
+        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("달리기 시작").performClick()
+        val plan = controller.startRequests.single().policyInput as IntervalPlan
+        assertEquals(HeartRateBasis(190, true), plan.heartRateBasis)
+    }
+
+    @Test
+    fun `PHONE_WATCH 인터벌은 저장한 생년과 주입한 올해로 심박 기준을 만든다`() {
+        show(mode = RunMode.PHONE_WATCH, watch = FakeWatchStatusProvider(WatchStatus.CONNECTED), birthYear = 1998)
+        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
+        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("달리기 시작").performClick()
+        val plan = controller.startRequests.single().policyInput as IntervalPlan
+        assertEquals(HeartRateBasis(192, false), plan.heartRateBasis)
     }
 
     @Test
