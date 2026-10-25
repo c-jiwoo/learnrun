@@ -58,8 +58,17 @@ interface RunRepository {
         signals: List<FatigueSignal>,
     ): DomainResult<Unit>
 
+    /** 종료 요약의 심박 값과 DRIFT 신호를 원자적으로 갱신한다. driftSignals가 null이면 기존 신호를 유지한다. 계산에 쓴 표본이 바뀌었으면 HR_SAMPLES_CHANGED로 거절한다. */
+    suspend fun updateFatigueHeartRate(
+        id: RunId,
+        expectedSamples: List<HeartRateSample>,
+        evaluation: FatigueEvaluation,
+        driftSignals: List<FatigueSignal>? = null,
+    ): DomainResult<Unit>
+
     /**
      * 완료 저장 커밋 뒤 [completedEvents]로 RunCompleted(id, origin)를 한 번 낸다.
+     * 008이 별도로 저장한 fatigueSignals는 같은 트랜잭션에서 보존한다. 같은 id는 저장된 최신 값을 우선한다.
      * [holdUpload]가 true면 009 짧은 기록 전송 보류 행(`run_upload_holds`)을 종료 tracking과 같은 트랜잭션에 넣는다.
      * 트랜잭션을 나누면 그 사이에 sync가 tracking 행을 보낼 수 있다(009 research 15절). 006 종료 저장만 true를 넘긴다.
      */
@@ -117,6 +126,7 @@ data class RunQuery(
     val toLocalDate: LocalDate? = null,
     val beforeStartedAt: Instant? = null,
     val limit: Int = 50,
+    val beforeId: RunId? = null,
 )
 
 /**
@@ -167,7 +177,7 @@ data class RunCompleted(
     val origin: CompletionOrigin,
 )
 
-/** 1.1.0 종료 뒤 tracking 보충 묶음. 이 두 가지뿐이다. */
+/** 1.1.0 종료 뒤 tracking 보충 묶음. 이 세 가지뿐이다. */
 sealed interface TrackingSupplement {
     val group: TrackingSupplementGroup
 
@@ -185,5 +195,15 @@ sealed interface TrackingSupplement {
         val fatigueEvaluation: FatigueEvaluation,
     ) : TrackingSupplement {
         override val group get() = TrackingSupplementGroup.FATIGUE
+    }
+
+    /**
+     * 013 심박 공백 보충. [heartRateSamples]는 보충 뒤 전체 목록이며 기존 표본을 모두 같은 값으로 가져야 한다(seq는 다시 매겨도 된다).
+     * 늦게 들어오는 Health Connect 값 때문에 여러 번 보충할 수 있다.
+     */
+    data class HeartRate(
+        val heartRateSamples: List<HeartRateSample>,
+    ) : TrackingSupplement {
+        override val group get() = TrackingSupplementGroup.HEART_RATE
     }
 }

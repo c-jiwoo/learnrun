@@ -78,6 +78,13 @@ enum class TrackingSupplementGroup {
 
     // 008: fatigueSignals + fatigueEvaluation
     FATIGUE,
+
+    // 013: heartRateSamples. 기존 표본을 두고 더하기만 하므로 여러 번 보충할 수 있다.
+    HEART_RATE,
+    ;
+
+    /** true면 한 번만이 아니라 기존 값을 지키고 더하는 보충을 계속 받는다. */
+    val appendOnly: Boolean get() = this == HEART_RATE
 }
 
 /**
