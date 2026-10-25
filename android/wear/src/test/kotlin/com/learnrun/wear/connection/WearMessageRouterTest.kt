@@ -46,7 +46,7 @@ class WearMessageRouterTest {
             val prep = WatchScenarios.watchPrep()
             val envelope = WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT)
             val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
-            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, receiver)
+            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, prepReceiver = receiver)
             withPrep.onMessage(envelope)
             assertEquals(envelope, store.saved)
             assertEquals(listOf(WatchPrepAck(prep.snapshot.runId)), outbox.sent)
@@ -58,7 +58,7 @@ class WearMessageRouterTest {
             val store = PrepStore().apply { fail = true }
             val prep = WatchScenarios.watchPrep()
             val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
-            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, receiver)
+            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, prepReceiver = receiver)
             var failed = false
             try {
                 withPrep.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
