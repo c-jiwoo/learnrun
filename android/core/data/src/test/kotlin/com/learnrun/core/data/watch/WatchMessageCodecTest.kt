@@ -7,6 +7,7 @@ import com.learnrun.core.domain.watch.WatchClockPong
 import com.learnrun.core.domain.watch.WatchCommandAck
 import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchLivePacket
+import com.learnrun.core.domain.watch.WatchPacketAck
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -24,6 +25,7 @@ class WatchMessageCodecTest {
                 WatchRunCommand(runId, 3, WatchRunCommandType.PAUSE),
                 WatchCommandAck(runId, 3, WatchCommandResult.DUPLICATE),
                 WatchClockPing(10_000_000_000L),
+                WatchPacketAck(runId, 41),
                 WatchClockPong(10_000_000_000L, 13_100_000_000L, 13_200_000_000L),
                 WatchLivePacket(runId, 7, 123_456_789L, cadenceSpm = 172.5, heartRateBpm = 0, trusted = false),
                 WatchLivePacket(runId, 8, 223_456_789L, cadenceSpm = null, heartRateBpm = null, trusted = true),

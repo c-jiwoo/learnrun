@@ -278,6 +278,47 @@ class RunTrackingSupplementTest {
             assertEquals(DomainResult.Success(Unit), repository.supplementTracking(runId, fatigue))
         }
 
+    private fun heartRate(
+        seq: Int,
+        seconds: Long,
+        source: HeartRateSource,
+    ) = HeartRateSample(seq, RunFixtures.START.plusSeconds(seconds), 140 + seq, trusted = true, source)
+
+    @Test
+    fun `심박 보충은 기존 표본을 두고 더하는 변경을 여러 번 받고 마지막 값을 outbox로 보낸다`() =
+        runTest {
+            finishedRun()
+            val before = stored()
+            val first = listOf(heartRate(0, 60, HeartRateSource.HEALTH_CONNECT))
+            val second = first + heartRate(1, 120, HeartRateSource.HEALTH_CONNECT)
+            assertEquals(DomainResult.Success(Unit), repository.supplementTracking(runId, TrackingSupplement.HeartRate(first)))
+            assertEquals(DomainResult.Success(Unit), repository.supplementTracking(runId, TrackingSupplement.HeartRate(second)))
+
+            val after = stored()
+            assertEquals(second, after.tracking.heartRateSamples)
+            assertEquals(setOf(TrackingSupplementGroup.HEART_RATE), after.supplementedGroups)
+            assertEquals(before.tracking, after.tracking.copy(heartRateSamples = before.tracking.heartRateSamples))
+            // 아직 보내지 않은 tracking 변경은 한 행으로 합쳐 마지막 값을 보낸다.
+            assertTrue(account.outbox().any { it.section == "tracking" && it.payload.contains("\"bpm\":141") })
+        }
+
+    @Test
+    fun `저장된 심박을 바꾸거나 지우는 보충은 거절한다`() =
+        runTest {
+            finishedRun()
+            val kept = listOf(heartRate(0, 60, HeartRateSource.WATCH_RETRY))
+            repository.supplementTracking(runId, TrackingSupplement.HeartRate(kept))
+
+            val replaced =
+                repository.supplementTracking(
+                    runId,
+                    TrackingSupplement.HeartRate(listOf(heartRate(0, 90, HeartRateSource.HEALTH_CONNECT))),
+                )
+
+            assertEquals(DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "heartRateSamples")), replaced)
+            assertEquals(kept, stored().tracking.heartRateSamples)
+        }
+
     @Test
     fun `진행 중 run의 보충은 거절한다`() =
         runTest {

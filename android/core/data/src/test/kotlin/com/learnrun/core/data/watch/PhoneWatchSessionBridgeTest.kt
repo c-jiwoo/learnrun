@@ -5,6 +5,7 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.port.Patch
@@ -57,11 +58,18 @@ class PhoneWatchSessionBridgeTest {
     private val watch = FakeWatch()
     private val live = WatchLiveDataSource(watch)
 
+    private val synced = mutableListOf<RunId>()
+
     private fun TestScope.bridge() =
-        PhoneWatchSessionBridge(watch, watch, live, profiles, ids, elapsedRealtimeNanos = {
-            currentTime *
-                1_000_000
-        })
+        PhoneWatchSessionBridge(
+            watch,
+            watch,
+            live,
+            profiles,
+            ids,
+            elapsedRealtimeNanos = { currentTime * 1_000_000 },
+            onClockSynced = { runId, _ -> synced += runId },
+        )
 
     private fun request(): RunStartRequest =
         RunStartRequest(
@@ -115,6 +123,7 @@ class PhoneWatchSessionBridgeTest {
             val runId = requireNotNull(decision.request.start.runId)
             assertTrue(watch.sent.first() is WatchClockPing)
             assertEquals(listOf(WatchRunCommandType.START_MEASUREMENT), sentCommands)
+            assertEquals(listOf(runId), synced)
             live.samples(runId).test {
                 watch.deliver(WatchLivePacket(runId, 0, 5_000_000_000L, 170.0, 140, trusted = true))
                 assertEquals(140, awaitItem().heartRateBpm)
@@ -148,6 +157,7 @@ class PhoneWatchSessionBridgeTest {
             assertEquals(RunMode.PHONE, decision.request.start.mode)
             assertEquals(PhonePosition.ARMBAND, decision.request.start.phonePosition)
             assertEquals(WatchRunCommandType.FINISH, sentCommands.last())
+            assertTrue(synced.isEmpty())
         }
 
     @Test
@@ -292,6 +302,7 @@ class PhoneWatchSessionBridgeTest {
             runCurrent()
 
             assertTrue(watch.sent.any { it is WatchClockPing })
+            assertEquals(listOf(runId), synced)
             val finish = watch.sent.filterIsInstance<WatchRunCommand>().single()
             assertEquals(WatchRunCommandType.FINISH, finish.type)
             // 이 실행의 번호는 1부터지만 워치가 이전 실행에서 받은 번호보다 커야 한다.

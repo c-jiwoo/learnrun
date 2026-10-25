@@ -38,6 +38,7 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -256,8 +257,15 @@ class RunRepositoryImpl
                         validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
                     }
 
-                    supplement.group in run.supplementedGroups -> {
+                    !supplement.group.appendOnly && supplement.group in run.supplementedGroups -> {
                         validationFailure(ValidationCodes.SUPPLEMENT_ALREADY_APPLIED, "supplementedGroups")
+                    }
+
+                    // 심박 묶음은 여러 번 받지만 저장된 표본을 바꾸거나 지울 수 없다(서버 SUPPLEMENT_NOT_APPEND_ONLY).
+                    // 워치 값이 대체하는 Health Connect 표본만 예외다(FR-020).
+                    supplement is TrackingSupplement.HeartRate &&
+                        !WatchSampleMerge.keepsAll(run.tracking.heartRateSamples.orEmpty(), supplement.heartRateSamples) -> {
+                        validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
                     }
 
                     else -> {
@@ -300,6 +308,17 @@ class RunRepositoryImpl
                                         fatigueSignals = supplement.fatigueSignals,
                                         fatigueEvaluation = supplement.fatigueEvaluation,
                                     ),
+                                supplementedGroups = groups,
+                            ),
+                        sections = setOf(RunSection.TRACKING),
+                    )
+                }
+
+                is TrackingSupplement.HeartRate -> {
+                    Change(
+                        record =
+                            run.copy(
+                                tracking = run.tracking.copy(heartRateSamples = supplement.heartRateSamples),
                                 supplementedGroups = groups,
                             ),
                         sections = setOf(RunSection.TRACKING),
