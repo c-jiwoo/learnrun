@@ -46,9 +46,12 @@ class GmsWatchMessageChannel(
 
     override fun messages(): Flow<WatchMessage> =
         callbackFlow {
+            val nodeId = targetNodeId()
             val listener =
                 MessageClient.OnMessageReceivedListener { event ->
-                    if (event.path == WatchDataLayerPaths.MESSAGE_PATH) WatchMessageCodec.decode(event.data)?.let { trySend(it) }
+                    if (event.path == WatchDataLayerPaths.MESSAGE_PATH && event.sourceNodeId == nodeId) {
+                        WatchMessageCodec.decode(event.data)?.let { trySend(it) }
+                    }
                 }
             client.addListener(listener)
             awaitClose { client.removeListener(listener) }

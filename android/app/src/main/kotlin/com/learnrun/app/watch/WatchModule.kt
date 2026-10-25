@@ -7,6 +7,7 @@ import com.learnrun.core.data.health.HealthConnectPermissionStore
 import com.learnrun.core.data.watch.GmsWatchDataLayerClient
 import com.learnrun.core.data.watch.GmsWatchMessageChannel
 import com.learnrun.core.data.watch.PhoneWatchConnection
+import com.learnrun.core.data.watch.PhoneWatchPrepSender
 import com.learnrun.core.data.watch.PhoneWatchSessionBridge
 import com.learnrun.core.data.watch.WatchLinkStore
 import com.learnrun.core.data.watch.WatchLiveDataSource
@@ -21,6 +22,7 @@ import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.WatchLiveData
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
+import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.foundation.watch.HealthPermissionUi
 import com.learnrun.feature.foundation.watch.WatchSettingsController
@@ -61,6 +63,13 @@ abstract class WatchModule {
     abstract fun watchMeasurementStarter(impl: PhoneWatchSessionBridge): WatchMeasurementStarter
 
     companion object {
+        @Provides
+        @Singleton
+        fun watchPrepSender(
+            channel: GmsWatchMessageChannel,
+            clock: Clock,
+        ): WatchPrepSender = PhoneWatchPrepSender(channel, channel, clock)
+
         @Provides
         @Singleton
         fun healthConnectPermissionStore(
