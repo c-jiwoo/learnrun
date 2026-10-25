@@ -78,11 +78,21 @@ class CadenceTrackerTest {
     }
 
     @Test
+    fun `GPS 신호 불량 중에도 워치 값이 끊기면 끊김으로 센다`() {
+        val tracker = watchTracker()
+        tracker.run(1, 10, spm = 176.0, excluded = false)
+
+        for (s in 11L..41L) tracker.tick(s * second, start.plusSeconds(s), excluded = true, watchPaused = false)
+
+        assertTrue(tracker.watchDisconnected)
+    }
+
+    @Test
     fun `사용자가 멈춘 동안 워치 값이 없어도 끊김으로 보지 않고 다시 달리면 새로 센다`() {
         val tracker = watchTracker()
         tracker.run(1, 10, spm = 176.0, excluded = false)
 
-        for (s in 11L..100L) tracker.tick(s * second, start.plusSeconds(s), excluded = true)
+        for (s in 11L..100L) tracker.tick(s * second, start.plusSeconds(s), excluded = true, watchPaused = true)
         assertFalse(tracker.watchDisconnected)
         // 다시 달린 101초부터 새로 재므로 30초가 지난 131초까지는 끊김이 아니다.
         for (s in 101L..131L) tracker.tick(s * second, start.plusSeconds(s), excluded = false)

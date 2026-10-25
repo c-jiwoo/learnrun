@@ -356,7 +356,9 @@ class RunEngine(
             }
         }
         if (state != RunSessionState.RUNNING) {
-            cadence.tick(nowNanos, wallAt(nowNanos), excluded = true)
+            // 사용자가 직접 멈추면 워치에도 PAUSE를 보내 측정이 멈춘다. 자동 일시정지는 워치를 멈추지 않는다.
+            val watchPaused = state == RunSessionState.PAUSED && pauseKind == PauseKind.MANUAL
+            cadence.tick(nowNanos, wallAt(nowNanos), excluded = true, watchPaused = watchPaused)
             return
         }
         movingMs += dt
