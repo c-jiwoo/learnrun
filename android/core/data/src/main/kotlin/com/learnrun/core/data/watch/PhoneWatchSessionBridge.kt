@@ -22,6 +22,7 @@ import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchRunCommandType
 import com.learnrun.core.domain.watch.WatchStartDecision
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
@@ -163,13 +164,15 @@ class PhoneWatchSessionBridge(
             coroutineScope {
                 val clock = syncClock() ?: return@coroutineScope null
                 val start = sequencer.next(runId, WatchRunCommandType.START_MEASUREMENT)
+                val registered = CompletableDeferred<Unit>()
                 val ack =
                     async(start = CoroutineStart.UNDISPATCHED) {
                         inbox
-                            .messages()
+                            .messages { registered.complete(Unit) }
                             .filterIsInstance<WatchCommandAck>()
                             .first { it.runId == runId && it.commandSeq == start.commandSeq }
                     }
+                registered.await()
                 if (outbox.send(start) is DomainResult.Failure) return@coroutineScope null.also { ack.cancel() }
                 clock.takeIf { ack.await().result != WatchCommandResult.REJECTED }
             }
@@ -183,11 +186,22 @@ class PhoneWatchSessionBridge(
     private suspend fun syncClock(): WatchClockSync? =
         try {
             coroutineScope {
-                val pingAt = elapsedRealtimeNanos()
+                val registered = CompletableDeferred<Unit>()
+                val sentAt = CompletableDeferred<Long>()
                 val pong =
                     async(start = CoroutineStart.UNDISPATCHED) {
-                        inbox.messages().filterIsInstance<WatchClockPong>().first { it.phoneSentNanos == pingAt }
+                        inbox
+                            .messages {
+                                registered.complete(
+                                    Unit,
+                                )
+                            }.filterIsInstance<WatchClockPong>()
+                            .first { it.phoneSentNanos == sentAt.await() }
                     }
+                registered.await()
+                // OS 리스너 등록 지연은 통신 왕복 시간에 포함하지 않는다.
+                val pingAt = elapsedRealtimeNanos()
+                sentAt.complete(pingAt)
                 if (outbox.send(WatchClockPing(pingAt)) is DomainResult.Failure) return@coroutineScope null.also { pong.cancel() }
                 val answer = pong.await()
                 WatchClock.sync(pingAt, answer.watchReceivedNanos, answer.watchSentNanos, elapsedRealtimeNanos())

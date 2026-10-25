@@ -127,3 +127,73 @@ cd android
 - 완료: T061·T062·T063·T064·T065·T068·T069. 구현·자동 검증 결과를 커밋했다. T063·T069는 "추가 구현 범위"대로 자동 검증까지이며 실제 전송·센서 성능은 기기 검증으로 남긴다.
 - 미완료: T066의 기기·실제 워치·GPS 수동 시나리오. 문서가 생겼다는 이유로 체크박스를 채우지 않는다.
 - Jira 상태 변경은 이번 작업에서 하지 않았다.
+
+## 병합 후 버그 보완 — S15P31E104-260
+
+2026-10-26, `origin/dev`의 `f69cd60d`에서 만든 `fix/S15P31E104-260`에서 보완했다. 기존 P8 완료 이슈나 T066 체크박스는 바꾸지 않는다.
+
+### 수정과 회귀 검증 범위
+
+- 체크인 완료 후 화면을 30분 넘게 열어 둔 경우, 시작·워치 전달·재확인에서 오래된 답변을 새 초안으로 초기화하고 재체크인을 요구한다. 종류·단계·방식·휴대폰 위치는 유지한다. 정확히 30분인 경계, 요청 중 만료, 초기화 저장 실패와 재시도, PHONE·WATCH 재체크인 후 성공, 만료 안내와 버튼 비활성화를 검증한다.
+- 워치 수신 등록 완료를 기다린 뒤 준비 메시지·시각 보정·측정 시작을 보낸다. 등록 지연 중 전송 차단, 등록 직후 즉시 ACK, 등록 실패·취소·시간 초과 시 정리, 시각 보정 송신 시각에서 등록 대기 시간 제외를 검증한다. 실제 OS 리스너 등록 지연은 테스트 대역으로 제어한다.
+- handoff 계약에서 이미 구현된 측정 정책·워치 준비 전달을 미구현으로 적은 내용을 현재 코드와 맞췄다. 시작 요청 필드·메시지 형식·DB 스키마는 바꾸지 않는다.
+
+### 실행 명령과 결과
+
+아래 명령은 `android`에서 실행한다. 로컬 실행에서는 다른 작업의 Gradle 프로세스와 분리한 기존 임시 Gradle 사용자 디렉터리를 추가로 지정했다.
+
+```powershell
+.\gradlew.bat :core:domain:ktlintFormat :core:data:ktlintFormat :feature:prerun:ktlintFormat :core:domain:test :core:data:testFakeDebugUnitTest :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :wear:testFakeDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug :core:domain:ktlintCheck :core:data:ktlintCheck :feature:prerun:ktlintCheck :feature:prerun:lintDebug :app:lintFakeDebug --console=plain --max-workers=2 --no-daemon
+```
+
+| 대상 | tests | 실패 | 오류 | SKIP |
+| --- | ---: | ---: | ---: | ---: |
+| core:domain 전체 | 1,438 | 0 | 0 | 1 |
+| core:data 전체 | 669 | 0 | 0 | 2 |
+| feature:prerun 전체 | 120 | 0 | 0 | 0 |
+| app 전체 | 99 | 0 | 0 | 0 |
+| wear 전체 | 6 | 0 | 0 | 0 |
+| 합계 | 2,332 | 0 | 0 | 3 |
+
+최종 코드로 같은 명령을 다시 실행해 `BUILD SUCCESSFUL`을 확인했다(4분 34초, 700개 태스크 중 38개 실행·662개 UP-TO-DATE). 변경 없는 태스크는 앞선 성공 결과를 재사용했다. 데이터 모듈·앱 테스트와 수정한 시각 보정 회귀 테스트는 재실행했다.
+
+기존 SKIP 3개는 피로 라벨 평가와 core:data의 기존 테스트다. 이번 버그의 새 회귀 테스트 12개는 모두 통과했다. phone·watch fakeDebug APK, 변경 모듈 ktlint, feature:prerun·app 린트도 통과했다. feature:prerun 린트는 issue가 없고 app 린트는 오류 0·기존 경고 5개다. feature:tracking·core:fixtures·서버 테스트는 이번 수정에서 다시 실행하지 않았다.
+
+실제 기기 설치·GPS·Data Layer 통신·워치 재부팅 뒤 보관 검증은 실행하지 않았다. Figma 읽기 도구는 파일 접근 권한 오류로 실패해 기존 오류 표시 영역·레이아웃·디자인 토큰을 유지했다. Figma 원본은 수정하지 않았다. 기존 Codex integration 파일 변경도 이번 수정에 포함하지 않는다.
+
+### 최신 dev 병합 후 통합 검증
+
+013 U3이 들어간 `origin/dev`의 `a394af8b`를 `257157f0`으로 병합했다. `PhoneWatchSessionBridge`와 테스트는 충돌 없이 자동 병합됐으며, 013의 시각 보정 저장 콜백과 이번 등록 완료 대기를 함께 유지한다.
+
+앞선 실행 명령에서 포맷 작업만 제외하고 같은 테스트·APK·ktlint·린트 태스크를 다시 실행했다. 테스트 결과는 아래와 같다.
+
+| 대상 | tests | 실패 | 오류 | SKIP |
+| --- | ---: | ---: | ---: | ---: |
+| core:domain 전체 | 1,459 | 0 | 0 | 1 |
+| core:data 전체 | 707 | 0 | 0 | 2 |
+| feature:prerun 전체 | 120 | 0 | 0 | 0 |
+| app 전체 | 110 | 0 | 0 | 0 |
+| wear 전체 | 25 | 0 | 0 | 0 |
+| 합계 | 2,421 | 0 | 0 | 3 |
+
+테스트·phone/watch fakeDebug APK·변경 모듈 ktlint·feature:prerun/app 린트를 포함한 명령은 `BUILD SUCCESSFUL`로 끝났다(11분 32초, 668개 태스크 중 139개 실행·2개 캐시·527개 UP-TO-DATE). feature:prerun 린트는 issue가 없고 app 린트는 오류 0·기존 경고 5개다. Jenkins MR 파이프라인과 실기기 수동 검증을 실행한 결과는 아니다.
+
+### MR !175 리뷰 보완: 실제 등록 어댑터 테스트
+
+`GmsWatchMessageChannel`에 `MessageClient`를 주입하는 internal 생성자를 추가했다. 기존 `Context` 생성자는 그대로 유지하며 실제 앱의 `Wearable.getMessageClient` 생성·송수신 동작은 바꾸지 않는다. 새 의존성은 없다.
+
+`GmsWatchMessageChannelTest`는 Robolectric의 main looper와 실제 Google `TaskCompletionSource`를 제어해 다음 5개 경로를 직접 검증한다. 기존 `WatchMessageInbox` 대역 테스트를 대체하지 않고 어댑터 경계의 검증을 추가한다.
+
+- 등록 Task 완료 전에는 준비를 알리지 않고 성공 후 한 번 알린다.
+- 정상 등록 후 구독 취소 시 등록했던 리스너를 해제한다.
+- 등록 실패 시 준비를 알리지 않고 오류 종류·메시지를 Flow로 전달하며 리스너를 해제한다.
+- 구독 취소 후 Task가 성공하면 준비를 알리지 않고 늦게 등록된 리스너를 다시 해제한다.
+- Task 성공 콜백이 main looper에서 대기 중일 때 구독을 취소해도 같은 정리 규칙을 적용한다.
+
+새 테스트 5개는 모두 통과했다. 전체 테스트 결과는 core:domain 1,459개·core:data 712개·feature:prerun 120개·app 110개·wear 25개로 총 2,426개이며 실패·오류 0, 기존 SKIP 3개다. 중간 실패한 테스트 실행을 최종 건수에 합산하지 않는다.
+
+다음 명령은 `BUILD SUCCESSFUL`로 끝났다(5분 19초, 670개 태스크 중 38개 실행·632개 UP-TO-DATE). 변경 없는 테스트는 앞선 성공 결과를 재사용했다. phone/watch APK, core:data ktlint, feature:prerun/app 린트도 통과했다. feature:prerun 린트는 issue가 없고 app 린트는 오류 0·기존 경고 5개다. 무선 통신이나 실기기 검증을 추가로 수행한 것은 아니다.
+
+```powershell
+.\gradlew.bat :core:data:ktlintFormat :core:domain:test :core:data:testFakeDebugUnitTest :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :wear:testFakeDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug :core:data:ktlintCheck :feature:prerun:lintDebug :app:lintFakeDebug --console=plain --max-workers=2 --no-daemon
+```

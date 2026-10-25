@@ -10,7 +10,9 @@ import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.prerun.PainArea
+import com.learnrun.core.domain.prerun.PreRunConfig
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.prerun.model.PreRunMode
 import com.learnrun.core.domain.stage.model.RunSelection
@@ -117,6 +119,7 @@ class PreRunDraftSession(
     suspend fun confirm(): DomainResult<Boolean> =
         mutex.withLock {
             val current = mutableDraft.value ?: return@withLock validationFailure(ValidationCodes.REQUIRED, "draft")
+            resetExpiredCheckIn(current)?.let { return@withLock it }
             when (val result = SaveCheckIn(clock)(current)) {
                 is DomainResult.Failure -> {
                     result
@@ -164,8 +167,36 @@ class PreRunDraftSession(
     suspend fun <T> useDraft(action: suspend (PreRunDraft) -> DomainResult<T>): DomainResult<T> =
         mutex.withLock {
             val current = mutableDraft.value ?: return@withLock validationFailure(ValidationCodes.REQUIRED, "draft")
-            action(current)
+            resetExpiredCheckIn(current)?.let { return@withLock it }
+            val result = action(current)
+            // 저장소 조회 시점에 만료될 수 있다. 성공한 출발은 다시 초기화하지 않는다.
+            if (result is DomainResult.Failure) resetExpiredCheckIn(current)?.let { return@withLock it }
+            result
         }
+
+    /** 화면을 계속 열어 둬도 오래된 답은 버린다. 선택은 유지하고 새 준비를 저장한 뒤에만 화면에 반영한다. */
+    private suspend fun resetExpiredCheckIn(current: PreRunDraft): DomainResult.Failure? {
+        val completedAt = current.checkInCompletedAt ?: return null
+        if (!completedAt.plusMillis(PreRunConfig.DRAFT_RETENTION_MS).isBefore(clock.now())) return null
+        val now = clock.now()
+        val fresh =
+            current.copy(
+                draftId = ids.newId(),
+                pain = null,
+                painAreas = emptySet(),
+                fatigue = null,
+                checkInCompletedAt = null,
+                painNoticeShownAt = null,
+                windNoticeShownAt = null,
+                gpsJumpNoticeShownAt = null,
+                createdAt = now,
+                updatedAt = now,
+            )
+        return when (val result = store(fresh)) {
+            is DomainResult.Failure -> result
+            is DomainResult.Success -> validationFailure(PreRunValidator.CHECK_IN_EXPIRED, "checkIn")
+        }
+    }
 
     // 체크인 완료는 [confirm]("다음")에서만 기록한다. 그래야 통증 안내(FR-007)를 거치지 않고 시작할 수 없다.
     // 답을 고치면 완료를 지워 다시 확인하게 하고, 안내는 painNoticeShownAt으로 초안당 한 번만 띄운다.

@@ -6,6 +6,9 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.RunStartSnapshot
+import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunDraft
@@ -18,11 +21,17 @@ import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
+import com.learnrun.core.fixtures.fake.InMemoryRunRepository
+import com.learnrun.core.fixtures.fake.InMemoryStageRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.prerun.FakeRunSessionController
 import com.learnrun.core.fixtures.prerun.PreRunPlans
+import com.learnrun.core.fixtures.tracking.TrackingStarts
+import com.learnrun.core.fixtures.watch.FakeWatchPrepSender
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
+import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -49,6 +58,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
@@ -93,6 +103,7 @@ class PreRunStartFlowTest {
         weatherFlow: Flow<WindForecast> = flowOf(WindForecast.Loading),
         onMetric: (PreRunMetric) -> Unit = {},
         nowMs: () -> Long = { 0L },
+        watchSender: SendToWatch? = null,
     ) = PreRunViewModel(
         PreRunRoute.stage(),
         ObservePreRunState(
@@ -109,6 +120,7 @@ class PreRunStartFlowTest {
         onOpenRun = { navigation.trySend(it).getOrThrow() },
         onMetric = onMetric,
         elapsedRealtimeMs = nowMs,
+        sendToWatch = watchSender,
     )
 
     // 통증·피로도를 고르고 "다음"까지 누른다. 체크인 완료는 확인에서만 기록된다.
@@ -119,6 +131,76 @@ class PreRunStartFlowTest {
     }
 
     private fun PreRunViewModel.enabled() = (state.value?.primaryAction as? PreRunPrimaryAction.Start)?.enabled == true
+
+    @Test fun `화면에서 30분 지난 체크인은 초기화하고 다시 답한 뒤 시작할 수 있다`() =
+        runTest {
+            val vm = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            val oldId = repository.value!!.draftId
+            clock.advance(Duration.ofMinutes(31))
+            vm.start()
+            runCurrent()
+            assertTrue(controller.startRequests.isEmpty())
+            assertFalse(vm.enabled())
+            assertNull(
+                vm.state.value!!
+                    .checkIn.pain,
+            )
+            assertNull(
+                vm.state.value!!
+                    .checkIn.fatigue,
+            )
+            assertEquals("CHECK_IN_EXPIRED", (vm.state.value!!.error as? DomainError.Validation)?.code)
+            assertTrue(oldId != repository.value!!.draftId)
+            vm.confirmCheckIn()
+            runCurrent()
+            assertFalse(vm.enabled())
+            vm.checkIn()
+            runCurrent()
+            assertTrue(vm.enabled())
+            vm.start()
+            runCurrent()
+            assertEquals(1, controller.startRequests.size)
+            assertEquals(
+                clock.now(),
+                controller.startRequests
+                    .single()
+                    .start.checkIn
+                    ?.recordedAt,
+            )
+        }
+
+    @Test fun `워치 전달도 만료된 답으로 보내지 않고 재체크인 후에만 전송한다`() =
+        runTest {
+            val sender = FakeWatchPrepSender(clock)
+            val stageStore = InMemoryStageRepository(owner, clock, InMemoryRunRepository(owner, clock, ids))
+            val stages =
+                object : StageRepository by stageStore {
+                    override suspend fun prepareStart(request: StartRequest): DomainResult<RunStartSnapshot> =
+                        DomainResult.Success(
+                            TrackingStarts.maintenance25Min(startedAt = clock.now()).startSnapshot!!.copy(runId = request.runId!!),
+                        )
+                }
+            val send = SendToWatch(stages, sender, repository, InMemoryProfileRepository(owner, clock, ids), ids)
+            val vm = viewModel(mode = RunMode.WATCH, watchStatus = WatchStatus.CONNECTED, watchSender = send)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            vm.checkIn()
+            runCurrent()
+            clock.advance(Duration.ofMinutes(31))
+            vm.start()
+            runCurrent()
+            assertTrue(sender.calls.isEmpty())
+            assertFalse((vm.state.value!!.primaryAction as PreRunPrimaryAction.SendToWatch).enabled)
+            assertEquals("CHECK_IN_EXPIRED", (vm.state.value!!.error as? DomainError.Validation)?.code)
+            vm.checkIn()
+            runCurrent()
+            vm.start()
+            runCurrent()
+            assertEquals(1, sender.calls.size)
+            assertTrue(vm.watchSent.value)
+        }
 
     private fun delayedController(
         gate: CompletableDeferred<Unit>,
