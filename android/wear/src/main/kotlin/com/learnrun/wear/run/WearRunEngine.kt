@@ -1,0 +1,510 @@
+package com.learnrun.wear.run
+
+import com.learnrun.core.data.watch.WearCheckpoint
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.run.CadenceSample
+import com.learnrun.core.domain.model.run.CadenceSource
+import com.learnrun.core.domain.model.run.GoalSnapshot
+import com.learnrun.core.domain.model.run.HeartRateSample
+import com.learnrun.core.domain.model.run.HeartRateSource
+import com.learnrun.core.domain.model.run.Pause
+import com.learnrun.core.domain.model.run.PauseKind
+import com.learnrun.core.domain.model.run.RoutePoint
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.Split
+import com.learnrun.core.domain.model.run.TrackSegment
+import com.learnrun.core.domain.model.run.TrackSegmentKind
+import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.tracking.CompletionEvaluator
+import com.learnrun.core.domain.tracking.ContinuousMovingTracker
+import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.LocationFilter
+import com.learnrun.core.domain.tracking.LocationFix
+import com.learnrun.core.domain.tracking.MotionDetector
+import com.learnrun.core.domain.tracking.PaceCoach
+import com.learnrun.core.domain.tracking.PaceCue
+import com.learnrun.core.domain.tracking.PaceState
+import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.tracking.SplitCalculator
+import com.learnrun.core.domain.tracking.TrackingPhrases
+import com.learnrun.core.domain.tracking.TrackingRuleConfig
+import com.learnrun.core.domain.watch.HeartRatePolicy
+import com.learnrun.core.domain.watch.WatchPrepEnvelope
+import com.learnrun.wear.sensor.WearSensorSample
+import java.time.Duration
+import java.time.Instant
+
+/** 페이스 상태가 바뀌어 울릴 진동(013 FR-024). */
+enum class WearHaptic {
+    FAST,
+    IN_RANGE,
+}
+
+/** 워치 화면이 매초 받는 값(013 FR-024). */
+data class WearRunSnapshot(
+    val state: RunSessionState,
+    val pauseKind: PauseKind?,
+    val elapsedMs: Long,
+    val movingMs: Long,
+    val distanceMeters: Double,
+    val currentPaceSecPerKm: Double?,
+    val averagePaceSecPerKm: Double?,
+    val heartRateBpm: Int?,
+    val cadenceSpm: Double?,
+    val paceState: PaceState?,
+    val targetPace: PaceRange?,
+    // 시간 축이면 남은 시간(ms), 거리 축이면 남은 거리(m). 달성 뒤 0, 목표가 없으면 null.
+    val remainingMs: Long?,
+    val remainingMeters: Double?,
+    val goalCompleted: Boolean,
+    val signalLost: Boolean,
+)
+
+/**
+ * 워치 단독 기록 엔진(013 US6, T039, research 11절). 006의 순수 규칙(위치 필터·구간·멈춤·연속 이동·완료·페이스 판정)을 그대로 쓰고,
+ * 워치 화면과 저장에 필요한 orchestration만 둔다. 인터벌·측정·음성·메트로놈·맞바람·달리는 중 피로 안내는 하지 않는다.
+ *
+ * - 시각은 워치 단조 시각(ns)으로 받고 벽시계는 시작 시각에 경과를 더해 만든다.
+ * - 1초마다 [tick]을 부른다. 위치는 [onLocation], 심박·케이던스는 [onSample]로 넣는다.
+ * - 자동 일시정지가 켜져 있으면 멈춤 판정에 따라 AUTO 일시정지·재개를 스스로 한다. 꺼져 있으면 멈춤 구간을 판정 제외로 남긴다.
+ * - 페이스 판정은 [PaceCoach]가 하고, 빠름·범위 안 확정 요청을 진동으로 바꾼다. 같은 진동은 60초 안에 반복하지 않는다(FR-024).
+ * - [checkpoint]로 10초마다 저장할 상태를 내고, [restore]된 엔진은 마지막 중간 저장 지점부터 이어 간다(US6-6).
+ */
+class WearRunEngine(
+    private val prep: WatchPrepEnvelope,
+    val startedAt: Instant,
+    startNanos: Long,
+    private val config: TrackingRuleConfig = TrackingRuleConfig.DEFAULT,
+    restored: Restored? = null,
+) {
+    /** 이어 달리기 입력. [checkpoint] 시각부터 [resumeNanos]까지는 앱 공백이라 이동 시간에 넣지 않는다. */
+    data class Restored(
+        val tracking: Tracking,
+        val checkpoint: WearCheckpoint,
+        val resumeNanos: Long,
+    )
+
+    data class TickResult(
+        val haptic: WearHaptic?,
+        val goalReached: Boolean,
+    )
+
+    private val kind: RunKind = prep.request.start.kind
+    private val goalSnapshot: GoalSnapshot = prep.snapshot.preparedGoalSnapshot ?: requireNotNull(prep.request.start.goalSnapshot)
+    private val targetPace: PaceRange? = prep.snapshot.targetPace
+    private val autoPause: Boolean = prep.snapshot.autoPause ?: prep.request.start.autoPause
+    private val targetDistanceInput: Double? =
+        prep.request.start.startSnapshot
+            ?.targetDistanceMeters
+    private val targetDistance: Double? = CompletionEvaluator.targetDistance(kind, goalSnapshot, targetDistanceInput)
+
+    private val filter = LocationFilter(config)
+    private val motion = MotionDetector(config)
+    private val splits = SplitCalculator()
+    private val tracker = ContinuousMovingTracker.forRun(kind, goalSnapshot)
+    private val coach = PaceCoach(config)
+
+    // 벽시계 = baseWall + (nanos - baseNanos). 이어 달리면 재개 시각으로 다시 잡는다.
+    private var baseWall: Instant = startedAt
+    private var baseNanos: Long = startNanos
+    private var lastTickNanos: Long = startNanos
+
+    var state: RunSessionState = RunSessionState.RUNNING
+        private set
+    var pauseKind: PauseKind? = null
+        private set
+    private var elapsedMs = 0L
+    private var movingMs = 0L
+    private var distanceMeters = 0.0
+    private var goalCompletedAt: Instant? = null
+
+    private val routePoints = mutableListOf<RoutePoint>()
+    private val doneSplits = mutableListOf<Split>()
+    private val pauses = mutableListOf<Pause>()
+    private val segments = mutableListOf<TrackSegment>()
+    private val heartRates = mutableListOf<HeartRateSample>()
+    private val cadences = mutableListOf<CadenceSample>()
+
+    private var latestSpeed: Pair<Long, Double>? = null
+    private var latestSample: WearSensorSample? = null
+    private var lastHeartRateNanos: Long? = null
+    private var nextCadenceNanos: Long? = null
+    private var lastMotionStopped = false
+    private val recentDistances = ArrayDeque<Pair<Long, Double>>()
+
+    init {
+        if (restored != null) restore(restored) else filter.begin(startNanos)
+    }
+
+    val snapshot: WearRunSnapshot
+        get() {
+            val now = lastTickNanos
+            val sample = latestSample?.takeIf { now - it.elapsedRealtimeNanos <= config.heartRateRecentMs * NANOS_PER_MS }
+            return WearRunSnapshot(
+                state = state,
+                pauseKind = pauseKind,
+                elapsedMs = elapsedMs,
+                movingMs = movingMs,
+                distanceMeters = distanceMeters,
+                currentPaceSecPerKm = currentPace(now),
+                averagePaceSecPerKm = if (distanceMeters > 0 && movingMs > 0) movingMs / distanceMeters else null,
+                heartRateBpm = sample?.heartRateBpm,
+                cadenceSpm = sample?.cadenceSpm,
+                paceState = coach.confirmed,
+                targetPace = targetPace,
+                remainingMs = tracker.remainingMs(),
+                remainingMeters = targetDistance?.let { (it - distanceMeters).coerceAtLeast(0.0) },
+                goalCompleted = goalCompletedAt != null,
+                signalLost = filter.signalLost,
+            )
+        }
+
+    fun onLocation(fix: LocationFix) {
+        // 자동 일시정지 중에도 속도는 받아 다시 움직이는지 본다. 사용자가 멈춘 동안은 위치를 쓰지 않는다.
+        if (state == RunSessionState.PAUSED && pauseKind == PauseKind.MANUAL) return
+        fix.speedMps?.let { latestSpeed = fix.elapsedRealtimeNanos to it }
+        if (state != RunSessionState.RUNNING) return
+        val outcome = filter.accept(fix, stopped = motion.stopped)
+        outcome.event?.let { onSignalEvent(it) }
+        if (outcome.store) {
+            routePoints +=
+                RoutePoint(
+                    routePoints.size,
+                    wallAt(fix.elapsedRealtimeNanos),
+                    fix.latitude,
+                    fix.longitude,
+                    fix.altitudeMeters,
+                    fix.accuracyMeters,
+                )
+        }
+        if (outcome.counted && outcome.distanceMeters > 0 && !motion.stopped) {
+            distanceMeters += outcome.distanceMeters
+            recentDistances.addLast(fix.elapsedRealtimeNanos to distanceMeters)
+            doneSplits += splits.add(distanceMeters, movingMs)
+            checkDistanceGoal(fix.elapsedRealtimeNanos)
+        }
+    }
+
+    /** Health Services SPEED 값. 위치에 속도가 실려 오면 따로 부르지 않아도 된다. */
+    fun onSpeed(
+        nanos: Long,
+        metersPerSecond: Double,
+    ) {
+        latestSpeed = nanos to metersPerSecond
+    }
+
+    fun onSample(sample: WearSensorSample) {
+        latestSample = sample
+    }
+
+    /** 1초마다 부른다. */
+    fun tick(nowNanos: Long): TickResult {
+        val dt = ((nowNanos - lastTickNanos) / NANOS_PER_MS).coerceAtLeast(0)
+        lastTickNanos = nowNanos
+        var goalReached = false
+        if (state == RunSessionState.RUNNING) {
+            elapsedMs += dt
+            movingMs += dt
+            filter.tick(nowNanos)?.let { onSignalEvent(it) }
+            val speed = latestSpeed?.takeIf { nowNanos - it.first <= SPEED_FRESH_NANOS }?.second
+            val result = motion.update(nowNanos / NANOS_PER_MS, speed, null)
+            when (val transition = result.transition) {
+                is MotionDetector.Transition.Stopped -> onStopped(transition.startedAtMs, nowNanos)
+                is MotionDetector.Transition.Resumed -> onMoving(nowNanos)
+                null -> Unit
+            }
+            if (!motion.stopped && tracker.add(dt) && goalCompletedAt == null) {
+                goalCompletedAt = wallAt(nowNanos)
+                goalReached = true
+            }
+        } else if (state == RunSessionState.PAUSED) {
+            elapsedMs += dt
+            if (pauseKind == PauseKind.AUTO) {
+                // 자동 일시정지 중에도 다시 움직이는지 계속 본다(006 FR-029).
+                val speed = latestSpeed?.takeIf { nowNanos - it.first <= SPEED_FRESH_NANOS }?.second
+                val result = motion.update(nowNanos / NANOS_PER_MS, speed, null)
+                if (result.transition is MotionDetector.Transition.Resumed) resumeInternal(nowNanos, PauseKind.AUTO)
+            }
+        }
+        recordSensors(nowNanos)
+        val haptic = coachTick(nowNanos)
+        return TickResult(haptic, goalReached)
+    }
+
+    /** 사용자가 직접 멈춘다. */
+    fun pause(nowNanos: Long) {
+        if (state != RunSessionState.RUNNING && pauseKind != PauseKind.AUTO) return
+        if (state == RunSessionState.PAUSED) closeOpenPause(nowNanos)
+        openPause(nowNanos, PauseKind.MANUAL)
+    }
+
+    fun resume(nowNanos: Long) {
+        if (state != RunSessionState.PAUSED) return
+        resumeInternal(nowNanos, pauseKind ?: PauseKind.MANUAL)
+    }
+
+    /** 끝낸다. 열린 일시정지·구간을 닫고 잔여 구간·평균 페이스·완료 여부를 채운다. */
+    fun finish(
+        nowNanos: Long,
+        reason: FinishReason,
+    ): Tracking {
+        if (state == RunSessionState.RUNNING) {
+            val dt = ((nowNanos - lastTickNanos) / NANOS_PER_MS).coerceAtLeast(0)
+            elapsedMs += dt
+            movingMs += dt
+        } else if (state == RunSessionState.PAUSED) {
+            elapsedMs += ((nowNanos - lastTickNanos) / NANOS_PER_MS).coerceAtLeast(0)
+        }
+        lastTickNanos = nowNanos
+        state = RunSessionState.FINISHING
+        val endedAt = wallAt(nowNanos)
+        return finalize(current(), endedAt, reason)
+    }
+
+    /** 지금까지의 tracking. 중간 저장과 요약에 쓴다. */
+    fun current(): Tracking =
+        Tracking.empty().copy(
+            elapsedMs = elapsedMs,
+            movingMs = movingMs,
+            maxContinuousMovingMs = tracker.maxContinuousMovingMs,
+            durationGoalAchieved = tracker.goalAchieved,
+            distanceMeters = distanceMeters,
+            averagePaceSecPerKm = if (distanceMeters > 0 && movingMs > 0) movingMs / distanceMeters else null,
+            routePoints = routePoints.toList(),
+            splits = doneSplits.toList(),
+            cadenceSamples = cadences.toList(),
+            heartRateSamples = heartRates.toList(),
+            pauses = pauses.toList(),
+            weather = prep.request.start.weather,
+            segments = segments.toList(),
+            goalCompletedAt = goalCompletedAt,
+            trackingRuleVersion = config.version,
+        )
+
+    fun checkpoint(nowNanos: Long): WearCheckpoint =
+        WearCheckpoint(
+            at = wallAt(nowNanos),
+            elapsedMs = elapsedMs,
+            movingMs = movingMs,
+            distanceMeters = distanceMeters,
+            nextSplitIndex = splits.nextIndex,
+            splitStartMovingMs = splits.splitStartMovingMs,
+            currentContinuousMs = tracker.currentMs,
+            maxContinuousMovingMs = tracker.maxContinuousMovingMs,
+            durationGoalAchieved = tracker.goalAchieved,
+            goalCompletedAt = goalCompletedAt,
+            pauseKind = pauseKind.takeIf { state == RunSessionState.PAUSED },
+            paceCoachState = coach.encode(),
+        )
+
+    private fun restore(restored: Restored) {
+        val tracking = restored.tracking
+        val checkpoint = restored.checkpoint
+        elapsedMs = checkpoint.elapsedMs
+        movingMs = checkpoint.movingMs
+        distanceMeters = checkpoint.distanceMeters
+        goalCompletedAt = checkpoint.goalCompletedAt
+        routePoints += tracking.routePoints
+        doneSplits += tracking.splits
+        pauses += tracking.pauses.filter { it.endedAt != null }
+        heartRates += tracking.heartRateSamples.orEmpty()
+        cadences += tracking.cadenceSamples
+        segments += tracking.segments.filter { it.endedAt != null }
+        splits.restore(checkpoint.nextSplitIndex, checkpoint.splitStartMovingMs, checkpoint.distanceMeters, checkpoint.movingMs)
+        tracker.restore(checkpoint.currentContinuousMs, checkpoint.maxContinuousMovingMs, checkpoint.durationGoalAchieved)
+        coach.restore(checkpoint.paceCoachState)
+        // 중간 저장 뒤 앱이 꺼져 있던 시간은 공백 구간으로 남기고 이동 시간에 넣지 않는다. 연속 이동 구간도 끝낸다.
+        baseWall = checkpoint.at
+        baseNanos = restored.resumeNanos
+        lastTickNanos = restored.resumeNanos
+        val gapMs = Duration.between(checkpoint.at, baseWall).toMillis()
+        tracker.onAppGap(gapMs, assessment = false, limitMs = config.assessmentGapLimitMs)
+        filter.begin(restored.resumeNanos)
+        motion.reset()
+        state = RunSessionState.RUNNING
+        pauseKind = null
+    }
+
+    /** 이어 달리기에서 재개 시각의 벽시계를 넘긴다. 공백 구간을 기록한다. */
+    fun markResumedAt(wallNow: Instant) {
+        val checkpointAt = baseWall
+        baseWall = wallNow
+        if (wallNow.isAfter(checkpointAt)) {
+            segments += TrackSegment(segments.size, TrackSegmentKind.APP_GAP, checkpointAt, wallNow, null, null, announced = false)
+        }
+    }
+
+    private fun onSignalEvent(event: LocationFilter.SignalEvent) {
+        when (event) {
+            is LocationFilter.SignalEvent.Lost -> openSegment(TrackSegmentKind.SIGNAL_LOST, wallAt(event.sinceNanos))
+            is LocationFilter.SignalEvent.Recovered -> closeSegment(TrackSegmentKind.SIGNAL_LOST, wallAt(event.atNanos))
+        }
+    }
+
+    private fun onStopped(
+        startedAtMs: Long,
+        nowNanos: Long,
+    ) {
+        // 느려지기 시작한 때부터 더한 이동 시간은 되돌린다(006 FR-029).
+        val overcount = (nowNanos / NANOS_PER_MS - startedAtMs).coerceAtLeast(0)
+        movingMs = (movingMs - overcount).coerceAtLeast(0)
+        tracker.retract(overcount)
+        tracker.breakSegment()
+        lastMotionStopped = true
+        if (autoPause) {
+            openPause(startedAtMs * NANOS_PER_MS, PauseKind.AUTO)
+        } else {
+            openSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(startedAtMs * NANOS_PER_MS))
+        }
+    }
+
+    private fun onMoving(nowNanos: Long) {
+        lastMotionStopped = false
+        if (!autoPause) closeSegment(TrackSegmentKind.STOPPED_EXCLUDED, wallAt(nowNanos))
+    }
+
+    private fun openPause(
+        atNanos: Long,
+        kind: PauseKind,
+    ) {
+        state = RunSessionState.PAUSED
+        pauseKind = kind
+        pauses += Pause(wallAt(atNanos), null, kind)
+        tracker.breakSegment()
+        recentDistances.clear()
+    }
+
+    private fun closeOpenPause(nowNanos: Long) {
+        val index = pauses.indexOfLast { it.endedAt == null }
+        if (index >= 0) pauses[index] = pauses[index].copy(endedAt = maxOf(wallAt(nowNanos), pauses[index].startedAt))
+    }
+
+    private fun resumeInternal(
+        nowNanos: Long,
+        kind: PauseKind,
+    ) {
+        closeOpenPause(nowNanos)
+        state = RunSessionState.RUNNING
+        pauseKind = null
+        if (kind == PauseKind.MANUAL) motion.reset()
+        lastMotionStopped = false
+        filter.begin(nowNanos)
+    }
+
+    private fun checkDistanceGoal(nowNanos: Long) {
+        if (goalCompletedAt != null) return
+        val done =
+            CompletionEvaluator.evaluate(
+                kind,
+                goalSnapshot,
+                prep.request.start.startSnapshot
+                    ?.targetDistanceMeters,
+                tracker.goalAchieved,
+                distanceMeters,
+            )
+        if (done == true && targetDistance != null) goalCompletedAt = wallAt(nowNanos)
+    }
+
+    private fun recordSensors(nowNanos: Long) {
+        val sample = latestSample ?: return
+        val fresh = nowNanos - sample.elapsedRealtimeNanos in 0..SAMPLE_ACCEPT_NANOS
+        if (fresh && sample.elapsedRealtimeNanos != lastHeartRateNanos) {
+            sample.heartRateBpm?.let { bpm ->
+                heartRates +=
+                    HeartRateSample(heartRates.size, wallAt(sample.elapsedRealtimeNanos), bpm, sample.trusted, HeartRateSource.WATCH_LIVE)
+                lastHeartRateNanos = sample.elapsedRealtimeNanos
+            }
+        }
+        val next = nextCadenceNanos ?: (nowNanos + config.cadenceIntervalMs * NANOS_PER_MS).also { nextCadenceNanos = it }
+        if (nowNanos < next) return
+        nextCadenceNanos = next + config.cadenceIntervalMs * NANOS_PER_MS
+        val excluded = state != RunSessionState.RUNNING || motion.stopped || filter.signalLost
+        val spm = sample.takeIf { nowNanos - it.elapsedRealtimeNanos <= config.heartRateRecentMs * NANOS_PER_MS }?.cadenceSpm
+        if (!excluded && spm != null) cadences += CadenceSample(cadences.size, wallAt(nowNanos), spm, CadenceSource.WATCH)
+    }
+
+    private fun coachTick(nowNanos: Long): WearHaptic? {
+        val pace = if (state == RunSessionState.RUNNING && !motion.stopped && !filter.signalLost) currentPace(nowNanos) else null
+        val output = coach.update(nowNanos / NANOS_PER_MS, pace, targetPace, distanceMeters, CUES, goalCompletedAt != null)
+        return output.requests.firstNotNullOfOrNull { request ->
+            when (request.phraseKey) {
+                TrackingPhrases.FAST, TrackingPhrases.FIRST_KM -> WearHaptic.FAST
+                TrackingPhrases.IN_RANGE -> WearHaptic.IN_RANGE
+                else -> null
+            }
+        }
+    }
+
+    // 최근 10초 동안 늘어난 거리로 지금 페이스를 낸다. 거리가 5m도 안 늘었으면 모른다.
+    private fun currentPace(nowNanos: Long): Double? {
+        while (recentDistances.isNotEmpty() && nowNanos - recentDistances.first().first > PACE_WINDOW_NANOS) recentDistances.removeFirst()
+        val first = recentDistances.firstOrNull() ?: return null
+        val last = recentDistances.last()
+        val meters = last.second - first.second
+        val seconds = (last.first - first.first) / NANOS_PER_SECOND
+        if (meters < MIN_PACE_METERS || seconds <= 0) return null
+        return seconds / meters * 1_000
+    }
+
+    private fun openSegment(
+        kind: TrackSegmentKind,
+        at: Instant,
+    ) {
+        if (segments.any { it.kind == kind && it.endedAt == null }) return
+        segments += TrackSegment(segments.size, kind, at, null, null, null, announced = false)
+    }
+
+    private fun closeSegment(
+        kind: TrackSegmentKind,
+        at: Instant,
+    ) {
+        val index = segments.indexOfLast { it.kind == kind && it.endedAt == null }
+        if (index >= 0) segments[index] = segments[index].copy(endedAt = maxOf(at, segments[index].startedAt))
+    }
+
+    private fun finalize(
+        base: Tracking,
+        endedAt: Instant,
+        reason: FinishReason,
+    ): Tracking {
+        val closedPauses = base.pauses.map { if (it.endedAt == null) it.copy(endedAt = maxOf(endedAt, it.startedAt)) else it }
+        val closedSegments = base.segments.map { if (it.endedAt == null) it.copy(endedAt = maxOf(endedAt, it.startedAt)) else it }
+        val rest = splits.finish(base.distanceMeters, base.movingMs)
+        return base.copy(
+            endedAt = endedAt,
+            elapsedMs = Duration.between(startedAt, endedAt).toMillis().coerceAtLeast(base.movingMs),
+            splits = base.splits + listOfNotNull(rest),
+            pauses = closedPauses,
+            segments = closedSegments,
+            trackingEndReason = reason.toEndReason(),
+            completed =
+                CompletionEvaluator.evaluate(
+                    kind,
+                    goalSnapshot,
+                    prep.request.start.startSnapshot
+                        ?.targetDistanceMeters,
+                    base.durationGoalAchieved,
+                    base.distanceMeters,
+                ),
+        )
+    }
+
+    private fun wallAt(nanos: Long): Instant = baseWall.plusNanos(nanos - baseNanos)
+
+    /** 시간 축인지. 화면이 남은 시간·남은 거리 중 무엇을 보일지 정한다. */
+    val durationAxis: Boolean get() = tracker.enabled
+
+    /** 워치가 심박을 믿을 수 없다고 표시한 값도 그대로 둔다(FR-013). */
+    private companion object {
+        const val NANOS_PER_MS = 1_000_000L
+        const val NANOS_PER_SECOND = 1_000_000_000.0
+        const val SPEED_FRESH_NANOS = 2_000_000_000L
+        const val SAMPLE_ACCEPT_NANOS = 30_000_000_000L
+        const val PACE_WINDOW_NANOS = 10_000_000_000L
+        const val MIN_PACE_METERS = 5.0
+        val CUES: Set<PaceCue> = setOf(PaceCue.FIRST_KM, PaceCue.FAST, PaceCue.IN_RANGE)
+
+        @Suppress("unused")
+        val UNUSED = HeartRatePolicy
+    }
+}
