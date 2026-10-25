@@ -6,6 +6,10 @@ import com.learnrun.core.data.health.AndroidHealthConnectPermissionSource
 import com.learnrun.core.data.health.HealthConnectAccess
 import com.learnrun.core.data.health.HealthConnectHeartRateReader
 import com.learnrun.core.data.health.HealthConnectPermissionStore
+import com.learnrun.core.data.health.HealthConnectSyncStore
+import com.learnrun.core.data.health.HealthConnectWeightReader
+import com.learnrun.core.data.health.HealthWeightImportCoordinator
+import com.learnrun.core.data.health.WeightImportOutcome
 import com.learnrun.core.data.watch.GmsWatchDataLayerClient
 import com.learnrun.core.data.watch.GmsWatchMessageChannel
 import com.learnrun.core.data.watch.PhoneWatchConnection
@@ -27,6 +31,7 @@ import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.WatchLiveData
@@ -37,6 +42,7 @@ import com.learnrun.feature.foundation.watch.HealthPermissionUi
 import com.learnrun.feature.foundation.watch.WatchSettingsController
 import com.learnrun.feature.foundation.watch.WatchSettingsUiState
 import dagger.Binds
+import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.EntryPoint
@@ -48,6 +54,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.Optional
+import java.util.logging.Logger
 import javax.inject.Singleton
 
 /**
@@ -71,7 +79,13 @@ abstract class WatchModule {
     @Binds
     abstract fun watchMeasurementStarter(impl: PhoneWatchSessionBridge): WatchMeasurementStarter
 
+    // 011 체중 기록 저장소. 011 Foundational이 바인딩하기 전까지는 비어 있고, 그동안 Health Connect 체중은 가져오지 않는다(US4).
+    @BindsOptionalOf
+    abstract fun weightRecordRepository(): WeightRecordRepository
+
     companion object {
+        private val logger = Logger.getLogger(WatchModule::class.java.name)
+
         @Provides
         @Singleton
         fun watchPrepSender(
@@ -230,6 +244,45 @@ abstract class WatchModule {
         @Provides
         fun coordinatorWatchSettingsController(coordinator: WatchPermissionCoordinator): CoordinatorWatchSettingsController =
             CoordinatorWatchSettingsController(coordinator)
+
+        @Provides
+        @Singleton
+        fun healthConnectSyncStore(
+            @ApplicationContext context: Context,
+        ): HealthConnectSyncStore {
+            val prefs = context.getSharedPreferences(HealthConnectSyncStore.PREFS_NAME, Context.MODE_PRIVATE)
+            return HealthConnectSyncStore(prefs)
+        }
+
+        // 앱을 열 때 Health Connect 체중을 011 추이로 넘긴다(T030). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun healthConnectStartupSync(
+            @ApplicationContext context: Context,
+            databases: UserDatabaseProvider,
+            syncStore: HealthConnectSyncStore,
+            records: Optional<WeightRecordRepository>,
+            permissions: HealthConnectPermissionStore,
+            clock: Clock,
+        ): HealthConnectStartupSync {
+            val reader = HealthConnectWeightReader(context, clock)
+            val coordinator =
+                records
+                    .map { HealthWeightImportCoordinator(reader, syncStore, it, permissions) }
+                    .orElse(null)
+            return HealthConnectStartupSync(
+                accounts = databases.current.map { it?.userId },
+                importWeights = { userId ->
+                    if (coordinator == null) {
+                        logger.info("011 체중 기록 저장소가 아직 없어 Health Connect 체중을 가져오지 않는다")
+                        WeightImportOutcome.UNAVAILABLE
+                    } else {
+                        coordinator.import(userId)
+                    }
+                },
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
+        }
     }
 }
 
