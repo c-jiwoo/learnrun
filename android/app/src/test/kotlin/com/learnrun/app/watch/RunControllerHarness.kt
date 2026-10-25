@@ -1,6 +1,7 @@
 package com.learnrun.app.watch
 
 import android.content.Context
+import com.learnrun.app.assessment.AssessmentPolicyModule
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
@@ -69,8 +70,10 @@ class RunControllerHarness(
     val holder = ActiveRunSessionHolder()
     private val scope = CoroutineScope(Dispatchers.Default)
     private val config = TrackingRuleConfig.DEFAULT
-    private lateinit var databases: UserDatabaseProvider
-    private lateinit var stages: StageRepositoryImpl
+    lateinit var databases: UserDatabaseProvider
+        private set
+    lateinit var stages: StageRepositoryImpl
+        private set
     lateinit var runs: RunRepositoryImpl
         private set
     private lateinit var store: RunCheckpointWriter
@@ -131,6 +134,7 @@ class RunControllerHarness(
     fun controller(
         starter: WatchMeasurementStarter? = null,
         watchLive: WatchLiveData? = null,
+        locations: LocationUpdates? = null,
     ): RunSessionControllerImpl {
         val factory =
             RunEngineFactory(
@@ -140,7 +144,7 @@ class RunControllerHarness(
                 store,
                 voice,
                 holder,
-                object : LocationUpdates {
+                locations ?: object : LocationUpdates {
                     override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
                         flow {
                             onRegistered()
@@ -163,7 +167,7 @@ class RunControllerHarness(
             runs,
             RunStartWriter(databases, runs),
             store,
-            mapOf("INTERVAL" to IntervalPolicy, "STAGE" to StageRunPolicy),
+            mapOf("INTERVAL" to IntervalPolicy, "STAGE" to StageRunPolicy, "ASSESSMENT" to AssessmentPolicyModule.assessmentPolicy()),
             factory,
             FakePermissionStateProvider(clock),
             clock,

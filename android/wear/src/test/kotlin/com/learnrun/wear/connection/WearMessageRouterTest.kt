@@ -1,5 +1,9 @@
 package com.learnrun.wear.connection
 
+import com.learnrun.core.data.watch.WatchPrepReceiver
+import com.learnrun.core.data.watch.WatchPrepStore
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.watch.WatchClockPing
 import com.learnrun.core.domain.watch.WatchClockPong
@@ -8,11 +12,18 @@ import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchCommandResult
 import com.learnrun.core.domain.watch.WatchMeasurementState
 import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchPrepAck
+import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.watch.WatchScenarios
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.ZoneId
 import java.util.UUID
 
 class WearMessageRouterTest {
@@ -27,6 +38,50 @@ class WearMessageRouterTest {
         seq: Long,
         type: WatchRunCommandType,
     ) = WatchRunCommand(runId, seq, type)
+
+    @Test fun `준비 보관 후에만 ACK하고 측정 센서는 시작하지 않는다`() =
+        runTest {
+            val store = PrepStore()
+            val prep = WatchScenarios.watchPrep()
+            val envelope = WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT)
+            val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
+            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, receiver)
+            withPrep.onMessage(envelope)
+            assertEquals(envelope, store.saved)
+            assertEquals(listOf(WatchPrepAck(prep.snapshot.runId)), outbox.sent)
+            assertTrue(measurement.calls.isEmpty())
+        }
+
+    @Test fun `보관 실패는 ACK하지 않고 다음 메시지를 처리할 수 있다`() =
+        runTest {
+            val store = PrepStore().apply { fail = true }
+            val prep = WatchScenarios.watchPrep()
+            val receiver = WatchPrepReceiver(store, FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul")))
+            val withPrep = WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, receiver)
+            var failed = false
+            try {
+                withPrep.onMessage(WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT))
+            } catch (_: IllegalStateException) {
+                failed = true
+            }
+            assertTrue(failed)
+            assertTrue(outbox.sent.isEmpty())
+            withPrep.onMessage(WatchClockPing(7))
+            assertEquals(1, outbox.sent.size)
+        }
+
+    private class PrepStore : WatchPrepStore {
+        var saved: WatchPrepEnvelope? = null
+        var fail = false
+
+        override suspend fun read() = DomainResult.Success(saved)
+
+        override suspend fun write(envelope: WatchPrepEnvelope): DomainResult<Unit> {
+            if (fail) return DomainResult.Failure(DomainError.Unavailable())
+            saved = envelope
+            return DomainResult.Success(Unit)
+        }
+    }
 
     @Test
     fun `적용한 명령만 센서를 조작하고 seq별로 답한다`() =

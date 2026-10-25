@@ -131,7 +131,7 @@ class RunSessionControllerImpl
                             clock,
                             monotonic,
                             config,
-                            policy.encodeState(policy.initialState(effective.policyInput, record.start)),
+                            policy.encodeState(policy.initialState(context.policyInput(effective.policyInput), record.start)),
                             target.spm,
                             target.source,
                         )

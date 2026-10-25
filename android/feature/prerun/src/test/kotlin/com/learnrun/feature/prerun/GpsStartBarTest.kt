@@ -73,6 +73,23 @@ class GpsStartBarTest {
     }
 
     @Test
+    fun watchStartWaitReplacesGpsStatusAndKeepsStartDisabled() {
+        state =
+            state.copy(
+                gps = GpsStatus.READY,
+                waitingForWatchStart = true,
+                primaryAction = PreRunPrimaryAction.Start(false),
+            )
+        show()
+        composeRule.onNodeWithText("워치 연결을 확인하고 있어요").assertIsDisplayed()
+        composeRule.onNodeWithText("잡혔어요").assertDoesNotExist()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
+        composeRule.runOnIdle { state = state.copy(waitingForWatchStart = false) }
+        composeRule.onNodeWithText("워치 연결을 확인하고 있어요").assertDoesNotExist()
+        composeRule.onNodeWithText("잡혔어요").assertIsDisplayed()
+    }
+
+    @Test
     fun permissionAndLocationCardsOnlyBlockStartInBothScreenModes() {
         show()
         for (mode in listOf(PreRunScreenMode.STAGE, PreRunScreenMode.ASSESSMENT)) {

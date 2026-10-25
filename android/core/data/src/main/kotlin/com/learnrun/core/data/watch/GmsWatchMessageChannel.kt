@@ -17,7 +17,8 @@ import kotlin.coroutines.resume
  * phone의 PHONE_WATCH 메시지 송수신(013 T017). Data Layer MessageClient로 [WatchDataLayerPaths.MESSAGE_PATH]를 쓴다.
  *
  * - 보낼 대상은 [targetNodeId]가 고른 활성 워치다. 없거나 보내지 못하면 Offline이다.
- * - 받은 메시지는 [WatchMessageCodec]으로 풀고, 모르는 종류·깨진 본문은 버린다.
+ * - 받은 메시지는 [WatchMessageCodec]으로 풀고, 모르는 종류·깨진 본문은 버린다. 활성 워치가 정해져 있으면 그 노드가 보낸 것만 받고,
+ *   아직 정해지지 않았으면 거르지 않는다. 활성 워치는 메시지마다 다시 읽으므로 긴 구독 중에 워치가 바뀌어도 따라간다.
  * - 수신은 앱 프로세스가 살아 있는 동안만 받는다. PHONE_WATCH 달리기 중에는 006 foreground service가 프로세스를 지킨다.
  */
 class GmsWatchMessageChannel(
@@ -48,9 +49,16 @@ class GmsWatchMessageChannel(
         callbackFlow {
             val listener =
                 MessageClient.OnMessageReceivedListener { event ->
-                    if (event.path == WatchDataLayerPaths.MESSAGE_PATH) WatchMessageCodec.decode(event.data)?.let { trySend(it) }
+                    if (event.path == WatchDataLayerPaths.MESSAGE_PATH && isFromActiveWatch(event.sourceNodeId)) {
+                        WatchMessageCodec.decode(event.data)?.let { trySend(it) }
+                    }
                 }
             client.addListener(listener)
             awaitClose { client.removeListener(listener) }
         }
+
+    private fun isFromActiveWatch(sourceNodeId: String): Boolean {
+        val active = targetNodeId() ?: return true
+        return sourceNodeId == active
+    }
 }
