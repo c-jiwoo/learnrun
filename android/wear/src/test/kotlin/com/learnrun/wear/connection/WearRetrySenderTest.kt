@@ -8,6 +8,7 @@ import com.learnrun.wear.storage.BufferedWatchSampleStore
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -25,6 +26,47 @@ class WearRetrySenderTest {
     private fun packet(seq: Long) = WatchLivePacket(runId, seq, 1_000_000_000L * seq, 170.0, 140, trusted = true)
 
     private fun sentSeqs() = outbox.sent.filterIsInstance<WatchLivePacket>().map { it.seq }
+
+    @Test
+    fun `오래된 run이 ACK되지 않아도 뒤 run의 재전송과 ACK가 끝까지 진행된다`() =
+        runTest {
+            val orphan = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000a23"))
+            val count = WearRetrySender.RETRY_BATCH_SIZE * 2
+            repeat(count) { store.add(packet(it.toLong()).copy(runId = orphan)) }
+            repeat(count) { store.add(packet(it.toLong())) }
+            val recovered = mutableListOf<Long>()
+
+            var attempts = 0
+            while (attempts++ < count && store.pending().any { it.runId == runId }) {
+                outbox.sent.clear()
+                sender.flush()
+                assertTrue(outbox.sent.size <= WearRetrySender.RETRY_BATCH_SIZE)
+                val current = outbox.sent.filterIsInstance<WatchLivePacket>().filter { it.runId == runId }
+                recovered += current.map { it.seq }
+                current.lastOrNull()?.let { sender.onAck(WatchPacketAck(runId, it.seq)) }
+            }
+
+            assertEquals((0L until count.toLong()).toList(), recovered)
+            assertEquals(count, store.pending().size)
+            assertTrue(store.pending().all { it.runId == orphan })
+        }
+
+    @Test
+    fun `run이 묶음 크기보다 많으면 다음 flush에서 남은 run에 차례를 준다`() =
+        runTest {
+            val ids = (0..WearRetrySender.RETRY_BATCH_SIZE).map { Id(UUID(0, it + 1L)) }
+            ids.forEach { store.add(packet(0).copy(runId = it)) }
+
+            sender.flush()
+            val first = outbox.sent.filterIsInstance<WatchLivePacket>().map { it.runId }
+            assertEquals(WearRetrySender.RETRY_BATCH_SIZE, first.size)
+            outbox.sent.clear()
+            sender.flush()
+            val second = outbox.sent.filterIsInstance<WatchLivePacket>().map { it.runId }
+
+            assertEquals(ids.last(), second.first())
+            assertEquals(ids.toSet(), (first + second).toSet())
+        }
 
     @Test
     fun `packet ACK 수신은 남은 packet 재전송을 유발하지 않는다`() =
