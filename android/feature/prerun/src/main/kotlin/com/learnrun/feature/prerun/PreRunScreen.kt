@@ -25,6 +25,7 @@ import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunPhrases
+import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
@@ -104,6 +105,10 @@ fun PreRunScreen(
             val validation = error as? DomainError.Validation
             val message =
                 when {
+                    validation?.code == PreRunValidator.CHECK_IN_EXPIRED -> {
+                        "체크인 시간이 지났어요. 다시 확인해 주세요"
+                    }
+
                     validation?.field == "pain" -> {
                         "통증 여부를 골라 주세요"
                     }

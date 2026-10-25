@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
@@ -34,6 +36,18 @@ class GpsStartBarTest {
     private var starts = 0
     private var backs = 0
     private var resolved: PermissionCardKind? = null
+
+    @Test fun `만료된 체크인의 재확인 안내와 비활성 시작 버튼을 표시한다`() {
+        state =
+            state.copy(
+                gps = GpsStatus.READY,
+                primaryAction = PreRunPrimaryAction.Start(false),
+                error = DomainError.Validation(PreRunValidator.CHECK_IN_EXPIRED, "checkIn"),
+            )
+        show()
+        composeRule.onNodeWithText("체크인 시간이 지났어요. 다시 확인해 주세요").assertIsDisplayed()
+        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+    }
 
     private fun show() {
         composeRule.setContent {
