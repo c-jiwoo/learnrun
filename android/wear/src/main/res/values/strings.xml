@@ -4,4 +4,29 @@
     <!-- 휴대폰+워치 측정 중 알림(013 T017) -->
     <string name="measuring_channel">달리기 측정</string>
     <string name="measuring_title">휴대폰과 함께 심박을 재고 있어요</string>
+    <!-- 워치만 달리기(013 US6) -->
+    <string name="standalone_title">워치로 기록하고 있어요</string>
+    <string name="run_no_prep">휴대폰 시작 화면에서 \"워치만\"을 골라 준비해 주세요</string>
+    <string name="run_gps_searching">GPS를 찾고 있어요</string>
+    <string name="run_gps_ready">GPS가 잡혔어요</string>
+    <string name="run_gps_unavailable">GPS를 쓸 수 없어요. 하늘이 보이는 곳으로 가 주세요</string>
+    <string name="run_start">시작</string>
+    <string name="run_pause">일시정지</string>
+    <string name="run_resume">재개</string>
+    <string name="run_finish">종료</string>
+    <string name="run_recovery_ask">이어서 달릴까요?</string>
+    <string name="run_recovery_continue">이어서</string>
+    <string name="run_recovery_discard">여기서 끝</string>
+    <string name="run_remaining_time">남은 시간 %1$s</string>
+    <string name="run_remaining_distance">남은 거리 %1$s</string>
+    <string name="run_goal_done">목표를 채웠어요</string>
+    <string name="run_pace">페이스 %1$s %2$s</string>
+    <string name="run_pace_fast">빠름</string>
+    <string name="run_pace_in_range">범위 안</string>
+    <string name="run_pace_slow">느림</string>
+    <string name="run_heart_rate">심박 %1$s</string>
+    <string name="run_signal_lost">신호 불량</string>
+    <string name="run_summary_pace">평균 %1$s</string>
+    <string name="run_summary_pending">휴대폰에 연결되면 결과를 보여 드려요</string>
+    <string name="run_summary_rejected">휴대폰이 이 기록을 받지 못했어요. 휴대폰 앱을 업데이트해 주세요</string>
 </resources>
