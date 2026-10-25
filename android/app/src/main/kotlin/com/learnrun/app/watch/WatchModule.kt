@@ -201,6 +201,7 @@ abstract class WatchModule {
             runs: RunRepository,
             clocks: WatchClockStore,
             notifications: HeartRateBackfillNotifications,
+            clock: Clock,
             writer: WatchHeartRateWriter,
         ): WatchRetryCollector =
             WatchRetryCollector(
@@ -210,6 +211,7 @@ abstract class WatchModule {
                 completions = runs.completedEvents,
                 clocks = clocks,
                 notifications = notifications,
+                clock = clock,
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
                 writer = writer,
             )

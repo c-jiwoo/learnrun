@@ -14,9 +14,11 @@ import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.RunCompleted
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.HeartRateReading
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchPacketAck
+import com.learnrun.core.domain.watch.WatchSampleMerge
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -36,6 +38,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -75,6 +78,7 @@ class WatchRetryCollectorTest {
         completions = completions,
         clocks = clocks,
         notifications = notifications,
+        clock = clock,
         scope = collectorScope,
     ).also { it.install() }
 
@@ -244,6 +248,55 @@ class WatchRetryCollectorTest {
             assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
             collector.settle(runId)
             assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
+        }
+
+    @Test
+    fun `먼저 들어간 Health Connect 값과 1초 안에 겹치는 워치 재전송은 그 값을 대체한다`() =
+        runTest {
+            val run = finishedRun()
+            val filled =
+                WatchSampleMerge.addHealthConnect(
+                    run.tracking.heartRateSamples.orEmpty(),
+                    listOf(HeartRateReading(startedAt.plusSeconds(300), 120)),
+                    startedAt,
+                    startedAt.plusSeconds(600),
+                )
+            check(runs.supplementTracking(runId, TrackingSupplement.HeartRate(filled)) is DomainResult.Success)
+            clocks.saveClock(runId, anchor)
+            collector()
+            runCurrent()
+
+            send(packet(0, atSecond = 300))
+            waitSettle()
+
+            val at300 = samples().single { it.at == startedAt.plusSeconds(300) }
+            assertEquals(HeartRateSource.WATCH_RETRY, at300.source)
+            assertEquals(150, at300.bpm)
+        }
+
+    @Test
+    fun `이 기기가 시작한 적 없는 run의 packet은 기록이 없으면 바로 ACK한다`() =
+        runTest {
+            collector()
+            runCurrent()
+
+            send(packet(0, atSecond = 300), packet(1, atSecond = 301))
+            waitAck()
+
+            assertEquals(listOf(1L), outbox.acks())
+        }
+
+    @Test
+    fun `기록이 없는 run은 이 기기가 시작한 지 하루가 지나면 ACK해 워치가 버리게 한다`() =
+        runTest {
+            clocks.saveClock(runId, anchor.copy(phoneAt = clock.now().minus(Duration.ofDays(2))))
+            collector()
+            runCurrent()
+
+            send(packet(0, atSecond = 300))
+            waitAck()
+
+            assertEquals(listOf(0L), outbox.acks())
         }
 
     @Test

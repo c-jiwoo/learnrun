@@ -1,5 +1,6 @@
 package com.learnrun.core.data.watch
 
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.RunId
@@ -40,6 +41,8 @@ import java.util.logging.Logger
  *   시각은 측정을 시작할 때 남긴 [WatchClockAnchor]로 phone 시각에 맞춘다. 변환값이 없으면 ACK하지 않는다.
  * - 저장 실패 시 packet을 유지한다. 다음 워치 재전송이나 종료 이벤트에서 최신 기록과 다시 병합한다.
  * - 기록 시간 밖 값은 Health Connect와 같이 넣지 않는다. 처리한 packet이므로 ACK한다.
+ * - 이 계정에 기록이 없는 run(시작 확인 뒤 기록을 만들지 못함, 삭제, 다른 계정)은 이 기기가 시작한 지 [orphanGrace]가
+ *   지났거나 시작한 적이 없으면 다시 생기지 않는 것으로 보고 ACK해 워치가 버리게 한다. 그 전에는 기다린다.
  */
 class WatchRetryCollector(
     private val inbox: WatchMessageInbox,
@@ -48,9 +51,11 @@ class WatchRetryCollector(
     private val completions: Flow<RunCompleted>,
     private val clocks: WatchClockStore,
     private val notifications: HeartRateBackfillNotifications?,
+    private val clock: Clock,
     private val scope: CoroutineScope,
     private val ackDelay: Duration = ACK_DELAY,
     private val settleDelay: Duration = SETTLE_DELAY,
+    private val orphanGrace: Duration = ORPHAN_GRACE,
     private val writer: WatchHeartRateWriter = WatchHeartRateWriter(runs),
 ) {
     private val mutex = Mutex()
@@ -144,8 +149,12 @@ class WatchRetryCollector(
         val packets = mutex.withLock { held[runId]?.values?.toList() }.orEmpty()
         if (packets.isEmpty()) return
         val run = runs.observe(runId).first()
-        // 아직 달리는 중이거나 기록이 아직 없으면 모은 채로 두고 이 기기에서 끝날 때 다시 본다.
-        run?.tracking?.endedAt ?: return
+        if (run == null) {
+            if (orphaned(runId)) complete(runId, packets)
+            return
+        }
+        // 아직 달리는 중이면 모은 채로 두고 이 기기에서 끝날 때 다시 본다.
+        run.tracking.endedAt ?: return
         val anchor = clocks.clock(runId)
         if (run.mode == RunMode.PHONE_WATCH && anchor == null) return
         val readings =
@@ -182,13 +191,27 @@ class WatchRetryCollector(
             logger.warning("워치 재전송 심박 저장 실패: ${result.error}")
             return
         }
+        complete(runId, packets)
+        if ((result as DomainResult.Success).value) notifications?.notifyStored(runId)
+    }
+
+    /** 이 기기가 시작한 적 없거나 시작한 지 [orphanGrace]가 지났는데도 기록이 없는 run. */
+    private fun orphaned(runId: RunId): Boolean {
+        val startedAt = clocks.clock(runId)?.phoneAt ?: return true
+        return Duration.between(startedAt, clock.now()) > orphanGrace
+    }
+
+    /** 처리를 마친 packet을 보관에서 빼고 누적 ACK 대상으로 확정한다. */
+    private suspend fun complete(
+        runId: RunId,
+        packets: List<WatchLivePacket>,
+    ) {
         val done = packets.map { it.seq }.toSet()
         mutex.withLock {
             held[runId]?.keys?.removeAll(done)
             packets.forEach { tracker.record(runId, it.seq) }
             scheduleAck(runId)
         }
-        if ((result as DomainResult.Success).value) notifications?.notifyStored(runId)
     }
 
     companion object {
@@ -197,6 +220,9 @@ class WatchRetryCollector(
 
         /** 재전송을 묶어 저장하려고 첫 packet 뒤 기다리는 시간(초안 값). 수신마다 뒤로 미루지 않는다. */
         val SETTLE_DELAY: Duration = Duration.ofSeconds(3)
+
+        /** 기록이 없는 run의 packet을 버리기 전에 기다리는 시간(초안 값). 계정 전환 뒤 돌아올 여지를 둔다. */
+        val ORPHAN_GRACE: Duration = Duration.ofDays(1)
 
         private const val MIN_BPM = 1
     }
