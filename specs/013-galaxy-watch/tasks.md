@@ -159,7 +159,7 @@ Epic: S15P31E104-166
 
 ### Implementation for User Story 6
 
-- [ ] T038 [US6] 준비 envelope 검증·원자 저장은 005 P8의 `WatchPrepReceiver`·`StoredWatchPrepStore`(core/data)를 그대로 쓰고, 유효한 오늘의 준비값과 WATCH GPS를 함께 확인하는 시작 gate를 구현하며, 준비값이 없거나 오래됐으면 휴대폰 재준비 안내와 함께 시작을 막는다 (android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunController.kt)
+- [x] T038 [US6] 준비 envelope 검증·원자 저장은 005 P8의 `WatchPrepReceiver`·`StoredWatchPrepStore`(core/data)를 그대로 쓰고, 유효한 오늘의 준비값과 WATCH GPS를 함께 확인하는 시작 gate를 구현하며, 준비값이 없거나 오래됐으면 휴대폰 재준비 안내와 함께 시작을 막는다 (android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunController.kt)
 - [x] T039 [US6] 006 순수 규칙을 재사용하는 watch 기록 엔진과 Health Services 위치·심박·케이던스 입력을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunEngine.kt, android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseSensor.kt)
 - [x] T040 [US6] 체크포인트·강제 종료 복구·완료·전송 대기 상태를 영구 저장한다 (android/wear/src/main/kotlin/com/learnrun/wear/storage/StoredWatchRunStore.kt, android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunRecovery.kt)
 - [ ] T041 [US6] 거리·남은 목표·페이스·심박 화면, 시작·일시정지·종료, 빠름·범위 안 진동을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/ui/WearRunScreen.kt, android/wear/src/main/kotlin/com/learnrun/wear/ui/WearHaptics.kt)
