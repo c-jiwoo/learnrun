@@ -43,8 +43,8 @@ class WearRetrySender(
         if (disconnected) flush(streaming = packet.runId)
     }
 
-    /** 남은 packet을 다시 보낸다. [streaming] run은 보내기에 실패했던 packet만 보낸다. */
-    suspend fun flush(streaming: RunId? = null) {
+    /** 남은 packet을 다시 보낸다. [streaming] run은 보내기에 실패했던 packet만 보낸다. 보낸 개수를 돌려준다. */
+    suspend fun flush(streaming: RunId? = null): Int =
         mutex.withLock {
             disconnected = false
             val runs =
@@ -54,7 +54,7 @@ class WearRetrySender(
                     .groupBy { it.runId }
                     .values
                     .toList()
-            if (runs.isEmpty()) return
+            if (runs.isEmpty()) return@withLock 0
             val queue = ArrayDeque<Pair<Int, Iterator<WatchLivePacket>>>()
             val start = nextRunIndex % runs.size
             runs.indices.forEach { offset ->
@@ -67,7 +67,7 @@ class WearRetrySender(
                 val packet = packets.next()
                 if (!trySend(packet)) {
                     disconnected = true
-                    return
+                    return@withLock sent
                 }
                 unsent -= packet.key()
                 // run 개수가 묶음 크기보다 많아도 다음 flush는 아직 차례가 오지 않은 run부터 시작한다.
@@ -75,8 +75,8 @@ class WearRetrySender(
                 sent++
                 if (packets.hasNext()) queue.addLast(index to packets)
             }
+            sent
         }
-    }
 
     fun hasPending(): Boolean = store.pending().isNotEmpty()
 

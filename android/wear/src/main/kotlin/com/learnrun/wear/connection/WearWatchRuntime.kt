@@ -30,6 +30,7 @@ import java.util.logging.Logger
  * - 종료하면 센서를 멈추고 송신과 서비스를 내린다.
  * - 보낸 packet은 phone ACK까지 버퍼에 남긴다. phone 메시지를 받을 때, [RETRY_INTERVAL_MS]마다, 측정을 끝낼 때 남은 packet을
  *   다시 보낸다(US3). 측정 중인 run은 보내기에 실패한 packet만 다시 보내 이미 phone에 간 packet을 반복 전송하지 않는다.
+ *   측정이 끝난 뒤 한 묶음을 다 보냈으면 다음 묶음은 [RETRY_BURST_INTERVAL_MS] 뒤에 이어 보낸다.
  */
 class WearWatchRuntime private constructor(
     context: Context,
@@ -57,9 +58,12 @@ class WearWatchRuntime private constructor(
     init {
         // 종료 후에도 미확인 packet은 다음 주기에 보낸다. 마지막 ACK나 연결이 끊겨도 다음 묶음을 전송할 수 있다.
         scope.launch {
+            var interval = RETRY_INTERVAL_MS
             while (isActive) {
-                delay(RETRY_INTERVAL_MS)
-                if (retry.hasPending()) retry.flushQuietly()
+                delay(interval)
+                val sent = if (retry.hasPending()) retry.flushQuietly() else 0
+                val burst = sent == WearRetrySender.RETRY_BATCH_SIZE && measurement.streamingRun == null
+                interval = if (burst) RETRY_BURST_INTERVAL_MS else RETRY_INTERVAL_MS
             }
         }
         // 메시지 하나가 실패해도 큐 소비는 멈추지 않는다. 멈추면 이후 FINISH까지 처리하지 못한다.
@@ -82,16 +86,22 @@ class WearWatchRuntime private constructor(
         scope.launch { retry.flushQuietly(message) }
     }
 
-    private suspend fun WearRetrySender.flushQuietly(message: WatchMessage? = null) {
+    /** 보낸 packet 개수를 돌려준다. phone 메시지로 부른 재전송과 실패는 0이다. */
+    private suspend fun WearRetrySender.flushQuietly(message: WatchMessage? = null): Int =
         try {
             val streaming = measurement.streamingRun
-            if (message == null) flush(streaming) else onPhoneMessage(message, streaming)
+            if (message == null) {
+                flush(streaming)
+            } else {
+                onPhoneMessage(message, streaming)
+                0
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logger.warning("워치 packet 재전송 실패: ${e.javaClass.simpleName}")
+            0
         }
-    }
 
     // 센서 세션 조작에 송신과 foreground service를 붙인다.
     private inner class StreamingMeasurement : WearMeasurement {
@@ -153,6 +163,9 @@ class WearWatchRuntime private constructor(
     companion object {
         private val logger = Logger.getLogger(WearWatchRuntime::class.java.name)
         private const val RETRY_INTERVAL_MS = 30_000L
+
+        /** 종료 뒤 가득 찬 묶음을 이어 보낼 때의 간격(초안 값). phone이 저장·ACK할 시간을 둔다. */
+        private const val RETRY_BURST_INTERVAL_MS = 5_000L
 
         @Volatile
         private var instance: WearWatchRuntime? = null
