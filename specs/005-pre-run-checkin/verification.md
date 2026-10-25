@@ -9,6 +9,7 @@ P8 전체 완료를 뜻하는 문서가 아니다. 자동 검증, 외부 구현 
 - 실제 위치 요청 등록은 테스트 대역으로 제어한다. Fused provider·GPS 정확도·워치 하드웨어 성능을 검증한 것은 아니다.
 - `adb devices`에 연결된 기기가 없어 APK 설치·계측 테스트·실제 워치 전달은 실행하지 못했다.
 - 기존 Codex integration 변경은 이번 작업에 포함하지 않는다.
+- 이후 사용자 요청으로 기기 없이 가능한 013 준비 전송·보관·ACK(T063)와 003·006 측정 정책 어댑터(T069)를 P8에 추가했다(`tasks.md`의 "추가 구현 범위"). 아래 "T063·T069 추가 뒤 재검증"에 그 결과를 기록한다.
 
 ## quickstart 1~3절
 
@@ -56,6 +57,28 @@ cd android
 
 app 린트는 오류 없이 통과했다. 공용 UI의 modifier 매개변수, 백업 규칙·미사용 리소스·리소스 축소·앱 아이콘 경고 5개는 기존 범위로 남겼다. feature:prerun 린트에는 issue가 없다.
 
+### T063·T069 추가 뒤 재검증
+
+2026-10-25, T063·T069 구현이 들어간 작업 트리에서 아래 두 명령을 실행해 모두 성공했다(각각 2분 21초, 2분 58초).
+
+```powershell
+cd android
+.\gradlew.bat :core:domain:test :core:data:testFakeDebugUnitTest :feature:tracking:testDebugUnitTest :feature:prerun:test :wear:testFakeDebugUnitTest :app:testFakeDebugUnitTest :core:domain:ktlintCheck :core:data:ktlintCheck :feature:tracking:ktlintCheck :wear:ktlintCheck :app:ktlintCheck --console=plain --continue
+.\gradlew.bat :app:assembleFakeDebug :wear:assembleFakeDebug :app:lintFakeDebug :feature:tracking:lintDebug --console=plain --continue
+```
+
+| 대상 | tests | 실패 | 오류 | SKIP |
+| --- | ---: | ---: | ---: | ---: |
+| core:domain 전체 | 1,438 | 0 | 0 | 1 |
+| core:data 전체 | 661 | 0 | 0 | 2 |
+| feature:tracking 전체 | 113 | 0 | 0 | 0 |
+| feature:prerun 전체 | 113 | 0 | 0 | 0 |
+| wear 전체 | 6 | 0 | 0 | 0 |
+| app 전체 | 99 | 0 | 0 | 0 |
+| 합계 | 2,430 | 0 | 0 | 3 |
+
+새로 들어간 테스트는 `AssessmentRunPolicyTest` 11개, `AssessmentMovingTimeTest` 3개, `RunRecoveryTest`의 실제 측정 정책 2개, `WatchPrepTransferTest` 12개, `StoredWatchPrepStoreTest` 2개, `WearMessageRouterTest`의 준비 보관 2개, `AssessmentStartIntegrationTest`·`WatchPrepIntegrationTest` 각 1개다. core:data SKIP 2개는 이전부터 있던 것이다. phone·watch fakeDebug APK가 만들어졌고(`AssessmentPolicyModule`·`WatchPrepSender` 주입을 포함한 Hilt 그래프 확인), app 린트는 오류 0·기존 경고 5, feature:tracking 린트는 오류 0·기존 경고 1이다. core:fixtures 테스트와 서버 테스트는 이번 변경이 건드리지 않아 다시 돌리지 않았다.
+
 ## 태스크별 검증 범위
 
 | 태스크 | 확인할 내용 |
@@ -65,6 +88,8 @@ app 린트는 오류 없이 통과했다. 공용 UI의 modifier 매개변수, �
 | T064 | 유효한 종류·방식·위치·autoPause 조합의 시작값을 실제 Room에 저장·조회한다. 측정 checkIn은 null, 다른 종류는 painAreas·fatigue를 복원한다. |
 | T065 | 날씨·GPS Flow가 값을 내지 않아도 로컬 준비 상태가 나온다. 선택 완료까지 시간을 GPS와 별도로 재고, 기본값 유지 여부는 성공 때 한 번 기록한다. |
 | T068 | PHONE_WATCH 요청 대기 문구·버튼 비활성·성공/실패/취소 후 해제·PHONE 미표시를 검증한다. 실제 10초 대기는 013·006의 책임이다. |
+| T063 | `PhoneWatchPrepSender`가 전송 완료가 아니라 워치의 보관 ACK(같은 runId, 호환 protocol)까지 기다린다. 워치 `WatchPrepReceiver`는 `StoredWatchPrepStore`에 원자 저장한 뒤에만 ACK하고, 저장 실패는 ACK 없이 다음 메시지를 처리한다. `WatchPrepIntegrationTest`로 실제 `SendToWatch`·004 `prepareStart`(WATCH) 재측정 교체 목표 전달, ACK 누락 시 초안 유지, 같은 runId 재시도 성공 뒤 정리를 확인한다. ACK 대기 10초는 주입값이다. |
+| T069 | `AssessmentRunPolicy`가 003 `AssessmentEndPolicy`·`AssessmentPlanFactory.fromStart`를 006 `RunPolicy`로 감싼다. `RunContext.policyInput`이 ASSESSMENT일 때만 저장된 목표 snapshot으로 입력을 만들어 시작·복구·엔진 tick에 같은 경로를 쓴다. 목표 도달·안전 상한·20초 멈춤 종료, 음성 안내 중복 방지, 복구 후 저장된 제외 구간 반영, 측정 `completed=null`을 검증한다. `AssessmentStartIntegrationTest`로 `NoPolicyInput` 측정 요청이 실제 controller에서 시작·종료되는 것을 확인한다. |
 
 ### T062 테스트 위치
 
@@ -79,15 +104,11 @@ app 린트는 오류 없이 통과했다. 공용 UI의 modifier 매개변수, �
 
 ## 완료 처리하지 않는 항목
 
-### T063: 실제 워치만 준비 전달
+### T063·T069의 기기 확인
 
-`MainActivity`가 실제 `WatchStatusProvider`를 주입받아 `LearnRunNavHost`에 넘긴다. 013의 `PhoneWatchConnection` 싱글턴을 설정 화면과 함께 사용한다. 화면 테스트로 CONNECTED에서 PHONE_WATCH 요청·대기 문구, DISCONNECTED 전이 뒤 시작 잠금을 확인했다. 실제 DI 연결은 phone APK 빌드로 확인한다.
+`MainActivity`가 실제 `WatchStatusProvider`·`WatchPrepSender`를 주입받아 `LearnRunNavHost`에 넘긴다. 013의 `PhoneWatchConnection` 싱글턴을 설정 화면과 함께 사용한다. 화면 테스트로 CONNECTED에서 PHONE_WATCH 요청·대기 문구, DISCONNECTED 전이 뒤 시작 잠금을 확인했다. DI 그래프는 phone·watch APK 빌드로 확인했다.
 
-`WatchPrepSender` 실제 구현은 없고 `FakeWatchPrepSender`만 있다. 013 US6 준비값 수신·원자 저장·ACK 경로가 필요하다. 005에서 임의 sender를 만들거나 Fake를 production에 넣지 않는다. 실제 준비 전달·교체 반영 목표 수신 검증 전까지 T063은 미완료다.
-
-### 측정 시작 정책
-
-003 안내 카드·측정 계획·요청 생성과 실제 측정 시작은 별개다. 현재 운영 바인딩에는 STAGE·INTERVAL만 있고 ASSESSMENT `RunPolicy` 어댑터가 없다. 실제 측정 시작은 `NOT_ALLOWED(policy)`로 실패할 수 있다. 005가 임의 측정 정책을 대신 구현하지 않으며 외부 담당 범위로 남긴다.
+실제 폰·워치 사이의 Data Layer 전송, 워치 재부팅 뒤 보관값 유지, ACK 대기 10초의 적정성은 기기에서 확인하지 않았다. 측정 정책도 실제 GPS 멈춤·재개와 음성 재생 타이밍은 기기 확인 대상이다. 013 US6 T038의 워치 시작 gate(오늘의 준비값과 WATCH GPS 확인)는 013에 남아 있어, 워치에서 보관값으로 측정을 시작하는 흐름 전체는 013 뒤에 본다.
 
 ### T066: quickstart 전체 실행
 
@@ -103,8 +124,6 @@ app 린트는 오류 없이 통과했다. 공용 UI의 modifier 매개변수, �
 
 ## 최종 태스크 상태
 
-- 완료: T061·T062·T064·T065·T068. 구현·자동 검증 결과를 커밋했다.
-- 부분 완료: T063의 실제 워치 상태 관찰은 연결했다. 워치만 준비 전달·교체 반영 목표의 실제 수신은 013 US6 뒤에 확인한다.
+- 완료: T061·T062·T063·T064·T065·T068·T069. 구현·자동 검증 결과를 커밋했다. T063·T069는 "추가 구현 범위"대로 자동 검증까지이며 실제 전송·센서 성능은 기기 검증으로 남긴다.
 - 미완료: T066의 기기·실제 워치·GPS 수동 시나리오. 문서가 생겼다는 이유로 체크박스를 채우지 않는다.
-- ASSESSMENT 실제 시작은 외부 측정 정책 등록이 필요하다. 안내 카드와 요청 생성 테스트 성공을 측정 전체 완료로 해석하지 않는다.
-- Jira 상태 변경·push·MR 생성은 이번 작업에서 하지 않았다.
+- Jira 상태 변경은 이번 작업에서 하지 않았다.
