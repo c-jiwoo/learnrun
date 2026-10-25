@@ -47,6 +47,7 @@ object WatchSettingsTestTags {
     const val DISCONNECT = "watch_settings_disconnect"
     const val INSTALL_APP = "watch_settings_install_app"
     const val WATCH_PERMISSION = "watch_settings_watch_permission"
+    const val RECONNECT = "watch_settings_reconnect"
     const val HEART_RATE_VALUE = "watch_settings_heart_rate_value"
     const val WEIGHT_VALUE = "watch_settings_weight_value"
     const val HEALTH_CONNECT_GUIDE = "watch_settings_health_connect_guide"
@@ -94,6 +95,9 @@ sealed interface WatchSettingsAction {
     // 워치에서 런런 앱을 열어 측정 권한을 묻는다.
     data object RequestWatchPermission : WatchSettingsAction
 
+    // 끊긴 워치를 다시 확인한다(US5-1·US5-4). 워치를 켜거나 가까이 둔 뒤 누른다.
+    data object Reconnect : WatchSettingsAction
+
     data object RequestHealthConnect : WatchSettingsAction
 
     // Health Connect 권한 화면, 없으면 설치 화면으로 간다.
@@ -125,6 +129,7 @@ fun WatchSettingsRoute(
                     WatchSettingsAction.Back -> onBack()
                     WatchSettingsAction.Connect -> viewModel.connect()
                     WatchSettingsAction.Disconnect -> viewModel.disconnect()
+                    WatchSettingsAction.Reconnect -> viewModel.refresh()
                     else -> onPlatformAction(action)
                 }
             },
@@ -223,6 +228,14 @@ private fun WatchStatusCard(
                     text = stringResource(R.string.watch_action_permission),
                     onClick = { onAction(WatchSettingsAction.RequestWatchPermission) },
                     modifier = Modifier.testTag(WatchSettingsTestTags.WATCH_PERMISSION),
+                )
+            }
+
+            WatchSetupIssue.UNREACHABLE -> {
+                LearnRunSecondaryButton(
+                    text = stringResource(R.string.watch_action_reconnect),
+                    onClick = { onAction(WatchSettingsAction.Reconnect) },
+                    modifier = Modifier.testTag(WatchSettingsTestTags.RECONNECT),
                 )
             }
 

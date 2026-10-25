@@ -127,6 +127,8 @@ data class RunSessionSnapshot(
     val suggestFinish: Boolean = false,
     // 휴대폰+워치로 눌렀지만 워치 시작 확인이 없어 휴대폰만으로 시작했으면 true. 화면에 한 번 알린다(013 FR-012).
     val watchStartFailed: Boolean = false,
+    // 휴대폰+워치로 달리는 중 워치 값이 끊겼으면 true. 다시 이어져도 유지해 화면에 한 번만 알린다(013 FR-019).
+    val watchDisconnected: Boolean = false,
 )
 
 /** 지난 이벤트를 다시 주지 않는다. 놓치면 안 되는 값은 snapshot에도 있다. */

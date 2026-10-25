@@ -28,6 +28,9 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
@@ -48,7 +51,8 @@ fun interface WatchMessageOutbox {
  *   확인되면 같은 runId로 실시간 수신을 연다. 확인이 없으면 늦게 시작한 워치를 멈추도록 종료 명령을 보내고,
  *   방식만 PHONE(위치는 프로필 기본값, 없으면 주머니)으로 바꾼 요청을 돌려준다(FR-012).
  * - [start]: 확인한 run의 사용자 일시정지·재개·종료를 워치에 보낸다. 자동 일시정지는 워치 측정을 멈추지 않는다.
- *   종료하면 실시간 수신을 닫는다. 보내기 실패의 재시도와 ACK 확인은 연결 끊김 처리(US5)에서 붙인다.
+ *   종료하면 실시간 수신을 닫는다. 연결이 끊겨도 006 세션은 이어지고, 워치는 측정을 계속해 다시 연결되면 재전송한다(US3·US5).
+ *   끊김 안내는 006이 워치 값이 끊긴 시간으로 한 번 띄운다(`RunSessionSnapshot.watchDisconnected`).
  * - [abort]: 확인 뒤 기록을 만들지 못했거나 [confirm]이 취소됐을 때, 또는 이전 실행에서 남은 run을 닫을 때 워치를 멈춘다.
  * - [reattach]: 앱을 다시 띄워 이어 달리는 run에 시각 보정을 새로 하고 수신을 연다. 보정에 실패해도 종료 명령은 보낸다.
  * - 시각 보정값을 정해 수신을 열 때마다 [onClockSynced]로 알린다. 늦게 온 재전송 샘플의 시각 변환에 쓴다(US3).
@@ -66,8 +70,16 @@ class PhoneWatchSessionBridge(
 ) : WatchMeasurementStarter {
     private val sequencer = WatchCommandSequencer()
 
-    @Volatile
-    private var watchRun: RunId? = null
+    private val measuring = MutableStateFlow<RunId?>(null)
+
+    /** 지금 워치와 함께 측정 중인 run. 없으면 null이다. US5 [WatchAvailabilityObserver]가 측정 중에만 연결 상태를 폴링한다. */
+    val activeRun: StateFlow<RunId?> = measuring.asStateFlow()
+
+    private var watchRun: RunId?
+        get() = measuring.value
+        set(value) {
+            measuring.value = value
+        }
 
     // 사용자 일시정지를 워치에 보냈을 때만 재개를 보낸다. 자동 일시정지 뒤의 재개는 워치와 무관하다.
     @Volatile

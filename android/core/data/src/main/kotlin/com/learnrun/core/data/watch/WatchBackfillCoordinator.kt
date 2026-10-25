@@ -57,6 +57,8 @@ enum class BackfillOutcome {
  * - 종료 직후, 종료 10분 뒤 worker, 다음 앱 실행([backfillRecent])에서 부른다. 매번 공백을 다시 계산하므로 여러 번 불러도 된다.
  * - 새로 채운 값이 있을 때만 001 심박 보충 묶음으로 저장하고, 저장 뒤 008에 알린다.
  * - 기록 완료와 결과 표시는 이 보충을 기다리지 않는다. Health Connect 오류는 다음 시도로 넘긴다.
+ * - 모든 시도 뒤에도 남은 공백은 그대로 "끊김"이다(US5, FR-019). 표본을 만들어 넣거나 다른 출처로 메우지 않고,
+ *   케이던스도 보충하지 않는다. 008·009는 저장된 표본의 공백으로 끊긴 구간을 본다.
  */
 class WatchBackfillCoordinator(
     private val runs: RunRepository,

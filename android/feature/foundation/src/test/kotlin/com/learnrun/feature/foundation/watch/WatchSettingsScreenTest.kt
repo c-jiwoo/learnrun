@@ -120,6 +120,16 @@ class WatchSettingsScreenTest {
     }
 
     @Test
+    fun unreachableWatchOffersReconnectCheck() {
+        show(state(WatchSetupIssue.UNREACHABLE))
+
+        assertText("워치와 연결이 끊겼어요. 워치가 켜져 있고 휴대폰과 가까이 있는지 확인해 주세요")
+        clickTag(WatchSettingsTestTags.RECONNECT)
+
+        assertEquals(listOf<WatchSettingsAction>(WatchSettingsAction.Reconnect), actions)
+    }
+
+    @Test
     fun connectedHidesStepsAndDisconnects() {
         show(state(issue = null))
 
