@@ -155,7 +155,7 @@ Epic: S15P31E104-166
 
 - [x] T035 [P] [US6] 준비 envelope의 mode·날짜·runId·snapshot 검증과 누락·불일치·시작일 불일치 차단, 013 자체 ID·snapshot 미생성 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchPrepValidationTest.kt)
 - [x] T036 [P] [US6] 거리·split·자동 일시정지·신호 불량·목표 달성·강제 종료 복구 규칙의 watch 재생 테스트를 작성한다 (android/wear/src/test/kotlin/com/learnrun/wear/run/WearRunEngineTest.kt)
-- [ ] T037 [P] [US6] 완료 기록 순차 전송, 중복 수신, phone 저장 ACK 전 보존과 ACK 후 삭제 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchRecordTransferTest.kt)
+- [x] T037 [P] [US6] 완료 기록 순차 전송, 중복 수신, phone 저장 ACK 전 보존과 ACK 후 삭제 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchRecordTransferTest.kt)
 
 ### Implementation for User Story 6
 
