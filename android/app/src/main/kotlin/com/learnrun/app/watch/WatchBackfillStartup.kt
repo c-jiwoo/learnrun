@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
+import java.util.logging.Logger
 
 /**
  * 심박 공백 보충을 거는 시점(013 US3, T026).
@@ -32,7 +33,7 @@ class WatchBackfillStartup(
     fun install() {
         scope.launch {
             accounts.filterNotNull().collect { account ->
-                if (done.add(account)) quietly { backfillRecent() }
+                if (account !in done && quietly { backfillRecent() }) done.add(account)
             }
         }
         scope.launch {
@@ -45,17 +46,19 @@ class WatchBackfillStartup(
         }
     }
 
-    private suspend fun quietly(block: suspend () -> Unit) {
+    private suspend fun quietly(block: suspend () -> Unit): Boolean =
         try {
             block()
+            true
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            Unit
+        } catch (e: Exception) {
+            logger.warning("워치 심박 보충 시작 실패: ${e.javaClass.simpleName}")
+            false
         }
-    }
 
     private companion object {
+        val logger: Logger = Logger.getLogger(WatchBackfillStartup::class.java.name)
         val OWN_ORIGINS = setOf(CompletionOrigin.LOCAL_FINISH, CompletionOrigin.WATCH_TRANSFER)
     }
 }

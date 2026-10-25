@@ -34,6 +34,27 @@ class WatchBackfillStartupTest {
         ).also { it.install() }
 
     @Test
+    fun `최근 기록 보충이 실패한 계정은 다시 열리면 재시도한다`() =
+        runTest {
+            WatchBackfillStartup(
+                accounts = accounts,
+                completions = completions,
+                backfill = {},
+                backfillRecent = { if (++recentCalls == 1) error("temporary failure") },
+                scheduleRetry = {},
+                scope = backgroundScope,
+            ).install()
+            accounts.value = accountA
+            runCurrent()
+            accounts.value = null
+            runCurrent()
+            accounts.value = accountA
+            runCurrent()
+
+            assertEquals(2, recentCalls)
+        }
+
+    @Test
     fun `계정 DB가 열리면 계정마다 한 번 최근 기록을 다시 채운다`() =
         runTest {
             startup()
