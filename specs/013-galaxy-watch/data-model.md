@@ -124,7 +124,7 @@ DeleteAccountData(deletionRequestId, protocolVersion)
 | `sourceTried` | watch retry, Health Connect 시도 상태 |
 | `resolved` | 보충 완료 여부 |
 
-병합 우선순위는 `WATCH_LIVE`/watch 재전송 > `HEALTH_CONNECT`다. 케이던스 공백은 다른 출처로 채우지 않는다.
+병합 우선순위는 `WATCH_LIVE`/watch 재전송 > `HEALTH_CONNECT`다. 같은 시각(1초 안)에 겹치면 워치 값이 `HEALTH_CONNECT` 표본을 대체하고, 001 심박 보충 묶음의 append-only 검증도 이 대체만 허용한다. 케이던스 공백은 다른 출처로 채우지 않는다.
 
 ## 10. HealthWeightImport
 

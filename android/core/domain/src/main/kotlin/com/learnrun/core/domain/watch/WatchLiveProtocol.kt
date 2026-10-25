@@ -123,6 +123,56 @@ data class WatchClockSync(
     fun toPhoneNanos(watchNanos: Long): Long = watchNanos - offsetNanos
 }
 
+/**
+ * phone이 한 run의 종료 기록에 빠짐없이 반영한 마지막 packet seq(013 US3, T022). 워치는 [throughSeq]까지 버퍼에서 지운다.
+ * 누적 ACK라 중간 ACK를 잃어도 다음 ACK가 앞의 것을 대신한다.
+ */
+data class WatchPacketAck(
+    val runId: RunId,
+    val throughSeq: Long,
+    override val protocolVersion: String = WatchProtocol.VERSION,
+) : WatchMessage
+
+/**
+ * phone이 run별로 받은 packet seq를 모아 누적 ACK 값을 정한다. seq는 0부터 시작한다.
+ * 비어 있는 seq가 있으면 그 앞까지만 ACK해 워치가 빠진 packet을 다시 보내게 한다.
+ */
+class WatchAckTracker {
+    private val received = mutableMapOf<RunId, MutableSet<Long>>()
+    private val through = mutableMapOf<RunId, Long>()
+
+    /** 받은 seq를 더하고, 누적 ACK 값이 올라갔으면 새 값을 돌려준다. */
+    @Synchronized
+    fun record(
+        runId: RunId,
+        seq: Long,
+    ): Long? {
+        val seen = received.getOrPut(runId) { mutableSetOf() }
+        val before = through[runId] ?: -1L
+        if (seq <= before) return null
+        seen += seq
+        var next = before
+        while (seen.remove(next + 1)) next++
+        if (next == before) return null
+        through[runId] = next
+        return next
+    }
+
+    @Synchronized
+    fun throughSeq(runId: RunId): Long? = through[runId]
+
+    /** 앱을 다시 띄웠을 때 전에 보낸 ACK 값부터 이어 센다. 이미 더 큰 값이 있으면 그대로 둔다. */
+    @Synchronized
+    fun restore(
+        runId: RunId,
+        throughSeq: Long,
+    ) {
+        if ((through[runId] ?: -1L) >= throughSeq) return
+        through[runId] = throughSeq
+        received[runId]?.removeAll { it <= throughSeq }
+    }
+}
+
 /** phone이 시각 보정을 위해 보내는 요청. [phoneSentNanos]는 phone 단조 시각이다. */
 data class WatchClockPing(
     val phoneSentNanos: Long,

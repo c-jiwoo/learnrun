@@ -39,3 +39,11 @@ phone은 `START_MEASUREMENT`, `PAUSE`, `RESUME`, `FINISH`를 `runId`와 `command
 - 심박 30 미만·230 초과 또는 센서가 신뢰 불가로 표시한 값은 삭제하지 않고 `trusted=false`로 전달한다.
 - PHONE_WATCH 케이던스 출처는 항상 WATCH이며 phone 걸음 센서와 섞지 않는다.
 - 10초보다 넓은 심박 간격 표시는 저장된 기록을 기준으로 계산한다.
+
+## 5. packet 보관과 누적 ACK
+
+- watch는 미확인 packet을 파일에 보관하고 `WatchPacketAck(runId, throughSeq)`를 받은 뒤에만 그 seq까지 삭제한다. 개수·시간 제한으로 미확인 seq를 버리지 않는다.
+- phone은 종료 기록에 심박을 저장하거나 기존 표본과 겹쳐 추가가 필요 없음을 확인한 뒤 누적 ACK한다. 진행 중 기록·시각 보정값 누락·저장 실패 때는 ACK하지 않아 watch 원본으로 복구할 수 있다.
+- 재전송과 Health Connect 보충은 같은 writer에서 최신 기록을 읽고 병합·저장한다. 다른 쓰기와 경합하면 최신 기록으로 다시 시도한다.
+- watch는 재전송을 제한된 묶음으로 나눠 종료 후에도 주기적으로 시도한다. packet ACK 수신 자체는 재전송을 유발하지 않는다.
+- 묶음 안에서는 run별 packet을 번갈아 보내고, run 개수가 묶음 크기보다 많으면 다음 묶음에서 차례를 이어 간다. 아직 ACK할 수 없는 run이 다른 run의 복구를 막지 않으며, 해당 run의 원본은 ACK 전까지 보존한다.
