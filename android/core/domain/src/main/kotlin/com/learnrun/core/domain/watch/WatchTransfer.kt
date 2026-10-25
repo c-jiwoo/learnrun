@@ -6,9 +6,11 @@ import com.learnrun.core.domain.common.flatMap
 import com.learnrun.core.domain.common.validated
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunStartSnapshot
+import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.tracking.RunStartRequest
 import java.time.Instant
 
@@ -58,6 +60,43 @@ data class WatchPrepEnvelope(
         ): DomainResult<WatchPrepEnvelope> = WatchPrepEnvelope(request, snapshot, sentAt).validate()
     }
 }
+
+enum class WatchRecordAckResult {
+    // 001에 저장했거나 이미 저장돼 있다. 워치는 원본을 지운다.
+    SAVED,
+
+    // 검증에 실패해 저장할 수 없다. 다시 보내도 같다.
+    REJECTED,
+}
+
+/**
+ * 워치가 끝낸 WATCH 기록 하나(013 data-model 11절, contracts/watch-transfer.md 3절).
+ * 005가 준 `runId`와 004 snapshot을 [prep]에 그대로 싣고, 워치가 기록한 tracking을 함께 보낸다. 013은 ID·snapshot을 만들지 않는다.
+ */
+data class WatchRunRecord(
+    val prep: WatchPrepEnvelope,
+    val startedAt: Instant,
+    val tracking: Tracking,
+    override val protocolVersion: String = WatchProtocol.VERSION,
+) : WatchMessage {
+    val runId: RunId get() = prep.snapshot.runId
+
+    /** 준비값 검증에 더해 시작일이 snapshot 날짜와 같고 tracking이 끝났는지 본다. */
+    fun validate(): DomainResult<WatchRunRecord> =
+        validated {
+            with(WatchProtocol) { protocolVersion(protocolVersion) }
+            nested("prep", prep.validateForStart(startedAt))
+            required(tracking.endedAt, "tracking.endedAt")
+            nested("tracking", tracking.validate())
+        }
+}
+
+/** phone이 001에 저장한 뒤 보내는 응답. [WatchRecordAckResult.SAVED]를 받은 뒤에만 워치가 원본을 지운다. 같은 runId를 다시 받아도 SAVED다. */
+data class WatchRunRecordAck(
+    val runId: RunId,
+    val result: WatchRecordAckResult,
+    override val protocolVersion: String = WatchProtocol.VERSION,
+) : WatchMessage
 
 enum class WatchDeletionState {
     PENDING,

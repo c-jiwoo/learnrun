@@ -734,6 +734,10 @@ private fun WireScope.startSnapshot(
     autoPause = dto.autoPause,
 )
 
+/** 013 워치 전송 기록의 tracking. 업로드 DTO와 같은 검증을 거친다. */
+fun TrackingDto.toDomainTracking(): DomainResult<Tracking> =
+    decodeWire { nested("tracking") { valid(tracking(this@toDomainTracking).validate()) } }
+
 private fun WireScope.tracking(dto: TrackingDto) =
     Tracking(
         endedAt = dto.endedAt,

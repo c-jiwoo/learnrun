@@ -163,7 +163,7 @@ Epic: S15P31E104-166
 - [x] T039 [US6] 006 순수 규칙을 재사용하는 watch 기록 엔진과 Health Services 위치·심박·케이던스 입력을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunEngine.kt, android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseSensor.kt)
 - [x] T040 [US6] 체크포인트·강제 종료 복구·완료·전송 대기 상태를 영구 저장한다 (android/wear/src/main/kotlin/com/learnrun/wear/storage/StoredWatchRunStore.kt, android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunRecovery.kt)
 - [ ] T041 [US6] 거리·남은 목표·페이스·심박 화면, 시작·일시정지·종료, 빠름·범위 안 진동을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/ui/WearRunScreen.kt, android/wear/src/main/kotlin/com/learnrun/wear/ui/WearHaptics.kt)
-- [ ] T042 [US6] 완료 기록을 시작 순서대로 보내고 phone ACK 뒤 삭제하는 sender와 phone 수신기를 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearRunTransferSender.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchRecordImporter.kt)
+- [x] T042 [US6] 완료 기록을 시작 순서대로 보내고 phone ACK 뒤 삭제하는 sender와 phone 수신기를 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearRunTransferSender.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchRecordImporter.kt)
 - [ ] T043 [US6] phone에서 같은 runId로 001 시작·tracking·완료를 저장하고 004·008·009·012 후처리와 결과 화면 우선순위를 연결한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchRecordImporter.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchResultCoordinator.kt)
 
 **Checkpoint**: 모든 User Story가 명세 단위로 구현·검증 가능하다.
