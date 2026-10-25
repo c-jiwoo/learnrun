@@ -21,7 +21,7 @@
 ## 3. 체중 가져오기
 
 - 마지막 동기화 이후의 원본 식별자와 측정 시각을 읽는다.
-- 같은 원본은 한 번만 반영하고 30kg 미만·200kg 초과는 제외한다.
+- 같은 원본은 한 번만 반영하고 30kg 미만·200kg 초과는 제외한다. 원본의 수정·삭제 변경은 반영하지 않는다(011 체중 기록은 append-only, 011 data-model 1절).
 - 모든 유효 원본은 011 추이 입력으로 전달한다.
 - 001 프로필 현재 체중 반영은 011 `WeightRecordRepository`가 같은 트랜잭션에서 `CurrentWeightPolicy`(같은 날 직접 입력 우선)로 한다. 013은 port만 부르고 프로필을 따로 patch하지 않는다(011 contracts/android-records.md).
 - 체중 데이터는 체중 줄이기 목표·스테이지 축을 만들지 않는다.
@@ -30,4 +30,4 @@
 
 - 외부 동기화와 AI 전달은 001 동의 snapshot을 따른다.
 - watch 연결 해제만으로 기존 심박·체중을 삭제하지 않는다.
-- 계정 삭제 때 phone 저장값과 보충 동기화 토큰을 제거한다. watch 보관값은 [watch-transfer.md](watch-transfer.md)의 계정 삭제 요청·ACK 재시도 계약으로 제거한다.
+- 계정 삭제 때 phone 저장값과 보충 동기화 토큰(`HealthConnectSyncStore.clear`)을 제거한다. 호출 연결은 T047 계정 삭제 정리에서 한다. watch 보관값은 [watch-transfer.md](watch-transfer.md)의 계정 삭제 요청·ACK 재시도 계약으로 제거한다.

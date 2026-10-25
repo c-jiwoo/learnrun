@@ -275,7 +275,7 @@ abstract class WatchModule {
                 importWeights = { userId ->
                     if (coordinator == null) {
                         logger.info("011 체중 기록 저장소가 아직 없어 Health Connect 체중을 가져오지 않는다")
-                        WeightImportOutcome.NOTHING_NEW
+                        WeightImportOutcome.UNAVAILABLE
                     } else {
                         coordinator.import(userId)
                     }

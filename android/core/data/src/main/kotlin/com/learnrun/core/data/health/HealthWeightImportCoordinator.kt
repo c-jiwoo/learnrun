@@ -19,6 +19,9 @@ enum class WeightImportOutcome {
 
     // Health Connect 조회나 저장이 실패했다. 토큰을 남기지 않아 다음 앱 실행 때 같은 구간을 다시 읽는다.
     FAILED,
+
+    // 011 체중 기록 저장소가 아직 연결되지 않아 가져오지 않았다. 새 체중이 없는 것(NOTHING_NEW)과 구분한다.
+    UNAVAILABLE,
 }
 
 /**
