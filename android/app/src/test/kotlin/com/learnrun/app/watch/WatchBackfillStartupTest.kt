@@ -117,6 +117,31 @@ class WatchBackfillStartupTest {
         }
 
     @Test
+    fun `10분 뒤 예약이 실패해도 다음 완료 이벤트를 계속 받는다`() =
+        runTest {
+            var attempts = 0
+            WatchBackfillStartup(
+                accounts = accounts,
+                completions = completions,
+                backfill = { backfilled += it },
+                backfillRecent = { true },
+                scheduleRetry = {
+                    if (++attempts == 1) error("WorkManager is not initialized")
+                    scheduled += it
+                },
+                scope = backgroundScope,
+            ).install()
+            runCurrent()
+
+            completions.emit(RunCompleted(run, CompletionOrigin.LOCAL_FINISH))
+            completions.emit(RunCompleted(run, CompletionOrigin.LOCAL_FINISH))
+            runCurrent()
+
+            assertEquals(listOf(run, run), backfilled)
+            assertEquals(listOf(run), scheduled)
+        }
+
+    @Test
     fun `다른 기기에서 내려받은 기록은 이 기기에서 채우지 않는다`() =
         runTest {
             startup()

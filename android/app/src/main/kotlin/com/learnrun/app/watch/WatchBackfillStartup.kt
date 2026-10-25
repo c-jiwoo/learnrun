@@ -20,6 +20,7 @@ import java.util.logging.Logger
  * - 이 기기에서 끝냈거나 워치에서 넘겨받은 기록은 바로 한 번 채우고 10분 뒤 worker를 예약한다(US3-2·3).
  *   다른 기기 기록을 내려받은 경우(SYNC_RESTORE)는 그 기기가 채운다.
  * - 보충이 실패해도 기록·결과 표시는 기다리지 않는다. 실패는 다음 시점으로 넘긴다.
+ *   10분 뒤 예약(WorkManager)이 실패해도 완료 이벤트 수집은 계속한다.
  */
 class WatchBackfillStartup(
     private val accounts: Flow<Id?>,
@@ -42,7 +43,7 @@ class WatchBackfillStartup(
                 if (event.origin in OWN_ORIGINS) {
                     // Health Connect 읽기가 느려도 다음 완료 이벤트를 막지 않는다.
                     scope.launch { quietly { backfill(event.runId) } }
-                    scheduleRetry(event.runId)
+                    quietly { scheduleRetry(event.runId) }
                 }
             }
         }
