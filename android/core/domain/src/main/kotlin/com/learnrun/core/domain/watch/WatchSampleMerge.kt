@@ -77,14 +77,19 @@ object WatchSampleMerge {
         return add(existing, readings, HeartRateSource.HEALTH_CONNECT) { at -> gaps.any { at > it.from && at < it.to } }
     }
 
-    /** 두 기기가 따로 보충한 목록을 합친다. 같은 값은 한 번만 두고 seq를 시각 순으로 다시 매긴다. */
+    /** 두 기기의 표본별 최대 개수를 보존한다. 서버에 같은 표본이 여러 개 있어도 삭제하지 않는다. */
     fun union(
         first: List<HeartRateSample>,
         second: List<HeartRateSample>,
     ): List<HeartRateSample> {
-        val seen = mutableSetOf<List<Any>>()
-        return (first + second)
-            .filter { seen.add(it.identity()) }
+        val remaining = first.groupingBy { it.identity() }.eachCount().toMutableMap()
+        val added =
+            second.filter { sample ->
+                val count = remaining[sample.identity()] ?: 0
+                if (count > 0) remaining[sample.identity()] = count - 1
+                count == 0
+            }
+        return (first + added)
             .sortedWith(compareBy({ it.at }, { it.seq }))
             .mapIndexed { index, sample -> sample.copy(seq = index) }
     }

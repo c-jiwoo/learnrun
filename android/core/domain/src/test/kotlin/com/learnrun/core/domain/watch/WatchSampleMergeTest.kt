@@ -75,6 +75,20 @@ class WatchSampleMergeTest {
     @Nested
     inner class Merge {
         @Test
+        fun `동기화 병합은 양쪽 표본의 중복 개수를 보존하고 반복해도 늘지 않는다`() {
+            val sample = live(0).single()
+            val server = listOf(sample, sample.copy(seq = 1))
+            val local = live(0, 100)
+            val merged = WatchSampleMerge.union(server, local)
+
+            assertEquals(3, merged.size)
+            assertTrue(WatchSampleMerge.keepsAll(server, merged))
+            assertTrue(WatchSampleMerge.keepsAll(local, merged))
+            assertEquals(merged, WatchSampleMerge.union(merged, local))
+            assertEquals(merged, WatchSampleMerge.union(local, server))
+        }
+
+        @Test
         fun `워치 재전송은 공백을 채우고 이미 있는 시각 근처 값은 넣지 않는다`() {
             val merged = WatchSampleMerge.addWatchRetry(live(0, 5, 100), listOf(reading(5), reading(30), reading(60)))
 
