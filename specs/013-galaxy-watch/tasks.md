@@ -112,7 +112,7 @@ Epic: S15P31E104-166
 
 ### Tests for User Story 4
 
-- [ ] T027 [P] [US4] 원본 중복, 30~200kg 범위, 최신값, 같은 날 직접 입력 우선순위와 앱 실행 후 10초 이내 반영 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/health/HealthConnectWeightReaderTest.kt)
+- [x] T027 [P] [US4] 원본 중복, 30~200kg 범위, 최신값, 같은 날 직접 입력 우선순위와 앱 실행 후 10초 이내 반영 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/health/HealthConnectWeightReaderTest.kt)
 
 ### Implementation for User Story 4
 
