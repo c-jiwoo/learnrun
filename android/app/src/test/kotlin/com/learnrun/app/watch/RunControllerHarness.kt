@@ -69,7 +69,8 @@ class RunControllerHarness(
     val holder = ActiveRunSessionHolder()
     private val scope = CoroutineScope(Dispatchers.Default)
     private val config = TrackingRuleConfig.DEFAULT
-    private lateinit var databases: UserDatabaseProvider
+    lateinit var databases: UserDatabaseProvider
+        private set
     private lateinit var stages: StageRepositoryImpl
     lateinit var runs: RunRepositoryImpl
         private set
@@ -131,6 +132,7 @@ class RunControllerHarness(
     fun controller(
         starter: WatchMeasurementStarter? = null,
         watchLive: WatchLiveData? = null,
+        locations: LocationUpdates? = null,
     ): RunSessionControllerImpl {
         val factory =
             RunEngineFactory(
@@ -140,7 +142,7 @@ class RunControllerHarness(
                 store,
                 voice,
                 holder,
-                object : LocationUpdates {
+                locations ?: object : LocationUpdates {
                     override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
                         flow {
                             onRegistered()

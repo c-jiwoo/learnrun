@@ -191,7 +191,7 @@ Epic: S15P31E104-139
 **연동 현황**: 실제 `WatchStatusProvider`는 앱 진입점에서 주입한다. `WatchPrepSender` 실제 구현과 013 US6의 준비값 보관·ACK 경로는 아직 없어 워치만 전달 검증은 남아 있다. ASSESSMENT `RunPolicy` 등록도 외부 담당 범위로 남아 있다. 자동 테스트 성공과 실제 GPS·워치 검증을 구분하고, 실행 결과는 `verification.md`에 기록한다.
 
 - [x] T061 004 `TodayRunPlanReader`(구현 `ObserveTodayRunPlan`)·`ResolveRunSelection`(core/domain)·`prepareStart`와 `RunSelectionPanel`, 003 `AssessmentPlanFactory`·`FirstAssessmentGuideCard`, 007 `IntervalPlanner`·`IntervalPlanSection` 실제 구현을 fake·자리 표시 대신 연결하고 화면 시나리오를 확인한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
-- [ ] T062 006 `RunSessionController` 실제 구현으로 `StartRun`을 돌려 시작 조건 저장(인터벌이면 `IntervalPolicy` 시작 저장 포함)과 006 위치 요청 등록 ack 뒤 005 GPS 요청 해제를 확인하는 연동 테스트를 쓴다 (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/StartRunIntegrationTest.kt)
+- [x] T062 006 `RunSessionController` 실제 구현으로 `StartRun`을 돌려 시작 조건 저장(인터벌이면 `IntervalPolicy` 시작 저장 포함)과 006 위치 요청 등록 ack 뒤 005 GPS 요청 해제를 확인하는 연동 테스트를 쓴다 (android/app/src/test/kotlin/com/learnrun/app/navigation/StartRunIntegrationTest.kt)
 - [ ] T063 013 `WatchStatusProvider`·`WatchPrepSender` 실제 구현을 연결하고 워치만 전달과 교체 반영 목표를 확인한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/SendToWatch.kt)
 - [x] T064 [P] Room 조회 테스트: 출발한 모든 fixture run에 checkIn(측정 제외, `painAreas` 목록)·mode·`autoPause`가 있고 PHONE이면 phonePosition이 있음(SC-003) (android/core/data/src/test/kotlin/com/learnrun/core/data/prerun/RunStartFieldsTest.kt)
 - [x] T065 [P] 첫 프레임을 Room 값만으로 그리고 날씨·GPS는 뒤에 채우는지 확인하고, 체크인·방식 선택 시간(SC-001)과 방식 변경 없이 진행한 비율(SC-006)을 남길 로그 이벤트를 추가한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunViewModel.kt)
@@ -205,9 +205,9 @@ Epic: S15P31E104-139
 ### Phase Dependencies
 
 - **001 선행**: 001 Setup·Foundational(모노레포, Room DB, 001 계약 1.1.0 엔티티·repository, 코치 문구 파일과 checker, `LearnRunNavHost`·설정 화면 뼈대, debug 메뉴, 서버 공통 패키지)이 끝나야 Phase 1을 시작한다.
-- **다른 spec 선행(부분)**: feature 모듈 의존은 없다. 004 `RunSelectionPanel`, 003 `FirstAssessmentGuideCard`, 007 `IntervalPlanSection`은 app 모듈 slot으로 들어온다. 2026-10-21 기준 003·004(Phase 6까지)·006·007·013 Foundational이 dev에 있어 실제 계약으로 진행하고, 테스트는 fake로 한다. 남은 선행은 두 가지다.
+- **다른 spec 선행(부분)**: feature 모듈 의존은 없다. 004 `RunSelectionPanel`, 003 `FirstAssessmentGuideCard`, 007 `IntervalPlanSection`은 실제 구현을 app 모듈 slot으로 연결했다. 004 인터벌 선택·시작 확정과 013 PHONE_WATCH 시작 확인도 dev에 들어왔다. 현재 남은 외부 연결은 다음과 같다.
   - ASSESSMENT `RunPolicy` 어댑터: 003 측정 규칙은 완료됐지만 `AssessmentEndPolicy`를 006 `RunPolicy`로 감싸 `@IntoMap`으로 등록하는 작업이 003·006 어느 tasks에도 없다(003 T063 통합 테스트 전에 필요, 담당 미정). 없으면 측정 시작이 `Validation(NOT_ALLOWED, "policy")`로 실패한다(T026·T027 측정 경로, T062).
-  - 004 Phase 7(인터벌 선택, T064 등): 그 전에는 `RunSelectionPanel`에 인터벌 선택지가 없고 `prepareStart`가 INTERVAL에 호출자 `startSnapshot`을 요구한다(T025·T026 인터벌 경로).
+  - 013 워치만 준비 전달: 실제 상태 provider는 연결했지만 `WatchPrepSender` 실제 구현·워치 준비값 보관 ACK는 아직 없다. 013 US6 구현 뒤 T063의 실제 전달·교체 반영 목표를 확인한다. PHONE_WATCH의 013 U2 측정 시작 확인과는 별개다.
 - **Setup (Phase 1)** → **Foundational (Phase 2)** → User Story phase. Foundational이 끝나기 전에는 User Story를 시작하지 않는다.
 - **US1 (Phase 3)**: Foundational 뒤. `PreRunStartRequestFactory`·`StartRun`을 만들어 이후 스토리가 붙인다.
 - **US2 (Phase 4)**: US1의 `PreRunStartRequestFactory`·`StartRun` 뒤(T033이 같은 파일을 고친다).
