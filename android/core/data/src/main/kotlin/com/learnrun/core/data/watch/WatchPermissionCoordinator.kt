@@ -48,7 +48,11 @@ class WatchPermissionCoordinator(
 ) {
     fun observe(): Flow<WatchSetup> = combine(connection.observeState(), healthConnect.observe(), ::WatchSetup)
 
-    /** app 시작 때 한 번 부른다. 계정별 연결 의도 맞추기와 연결 확인 시 프로필 갱신을 계속 지켜본다. */
+    /**
+     * app 시작 때 한 번 부른다. 계정별 연결 의도 맞추기와 연결 확인 시 프로필 갱신을 계속 지켜본다.
+     * 앱을 다시 설치해 기기 값이 없거나 다른 계정이면 프로필의 연결 이력으로 의도만 복원하고, 워치 측정 권한과
+     * Health Connect 권한은 저장된 값 없이 다시 읽는다(US5-5). 거절돼 있으면 설정 화면이 다시 요청한다.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun start() {
         // 같은 계정이면 그대로 둔다. 연결을 눌렀지만 아직 연결되기 전이라 이력이 false일 수 있다.
@@ -57,7 +61,10 @@ class WatchPermissionCoordinator(
             .distinctUntilChanged { old, new -> old.userId == new.userId }
             .onEach { profile ->
                 val owner = profile.userId.toString()
-                if (links.current.owner != owner) links.setLinked(profile.watchConnected, owner)
+                if (links.current.owner != owner) {
+                    links.setLinked(profile.watchConnected, owner)
+                    refresh()
+                }
             }.launchIn(scope)
         scope.launch { healthConnect.refresh() }
         // 연결됐는데 이력이 아직 false일 때만 한 번 남긴다. 연결 의도가 없으면 상태를 구독하지 않는다.
