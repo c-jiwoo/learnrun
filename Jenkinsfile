@@ -19,13 +19,20 @@ import groovy.json.JsonOutput
 @groovy.transform.Field String builtValue = ''
 // 실패한 단계 이름. MR 실패 댓글에 쓴다.
 @groovy.transform.Field List failedStages = []
+// Mattermost 알림에 쓰는 MR 작성자. 트리거한 사람(`/jenkins`를 단 사람)과 다를 수 있어 GitLab에서 직접 읽는다.
+@groovy.transform.Field String mrAuthor = ''
 
 def readBuilt(String file) {
     return sh(script: "cat '${file}' 2>/dev/null || true", returnStdout: true).trim()
 }
 
+// MR 빌드인지는 이벤트 종류가 아니라 MR 번호로 본다. MR 댓글(/jenkins)로 건 빌드는 gitlabActionType이 NOTE로 온다.
+def isMr() {
+    return env.gitlabMergeRequestIid && env.gitlabTargetBranch
+}
+
 def changedFiles() {
-    if (env.gitlabActionType == 'MERGE') {
+    if (isMr()) {
         def target = env.gitlabTargetBranch
         // 체크아웃이 이미 모든 브랜치를 origin/*로 받아 둔다(인증은 체크아웃 단계에만 있다).
         def targetSha = sh(script: "git rev-parse origin/${target}", returnStdout: true).trim()
@@ -74,7 +81,7 @@ def postStatus(String state) {
 
 // MR 빌드가 실패하면 실패한 단계·테스트·오류 요약을 MR 댓글로 남긴다. Gradle 출력은 각 단계가 build-*.log로 남긴다.
 def commentFailure(String result) {
-    if (env.gitlabActionType != 'MERGE' || !env.gitlabMergeRequestIid) {
+    if (!isMr()) {
         return
     }
     def summary = sh(returnStdout: true, script: '''
@@ -97,6 +104,59 @@ def commentFailure(String result) {
     }
 }
 
+// MR 작성자 이름. MR이 아니면 push한 사람이다. 조회에 실패해도 알림은 보낸다.
+def lookupAuthor() {
+    if (mrAuthor) {
+        return mrAuthor
+    }
+    if (!isMr()) {
+        mrAuthor = env.gitlabUserName ?: ''
+        return mrAuthor
+    }
+    withCredentials([usernamePassword(credentialsId: 'gitlab-clone', usernameVariable: 'GL_USER', passwordVariable: 'GL_TOKEN')]) {
+        mrAuthor = sh(returnStdout: true, script: """curl -fsS -m 10 -H "PRIVATE-TOKEN: \$GL_TOKEN" \\
+            "https://lab.ssafy.com/api/v4/projects/1457745/merge_requests/${env.gitlabMergeRequestIid}" | jq -r '.author.name // empty' || true""").trim()
+    }
+    return mrAuthor
+}
+
+// 이 빌드 뒤로 대기열에 남은 learnrun 빌드 목록. 팀원이 자기 MR이 몇 번째인지 알 수 있게 MR 번호·제목·작성자를 붙인다.
+// 첫 줄은 건수, 나머지는 목록이다. Jenkins는 Tailscale IP에서만 듣는다(infra/jenkins/compose.yaml).
+def queueSummary() {
+    try {
+        withCredentials([usernamePassword(credentialsId: 'jenkins-api', usernameVariable: 'JK_USER', passwordVariable: 'JK_PASS'),
+                         usernamePassword(credentialsId: 'gitlab-clone', usernameVariable: 'GL_USER', passwordVariable: 'GL_TOKEN')]) {
+            def out = sh(returnStdout: true, script: '''#!/bin/bash
+                Q=$(curl -gfsS -m 10 -u "$JK_USER:$JK_PASS" \
+                    "http://100.117.255.125:8081/jenkins/queue/api/json?tree=items[inQueueSince,task[name],actions[causes[shortDescription]]]") || { echo "?"; exit 0; }
+                mapfile -t D < <(echo "$Q" | jq -r '[.items[] | select(.task.name == "learnrun")] | sort_by(.inQueueSince) | .[]
+                    | ([.actions[]?.causes[]?.shortDescription | select(. != null)] | first) // "?"')
+                echo "${#D[@]}"
+                re='Merge Request #([0-9]+)'
+                i=0
+                for d in "${D[@]}"; do
+                    i=$((i + 1))
+                    if [ $i -gt 8 ]; then echo "- 외 $(( ${#D[@]} - 8 ))건"; break; fi
+                    if [[ $d =~ $re ]]; then
+                        n=${BASH_REMATCH[1]}
+                        info=$(curl -fsS -m 10 -H "PRIVATE-TOKEN: $GL_TOKEN" "https://lab.ssafy.com/api/v4/projects/1457745/merge_requests/$n" \
+                            | jq -r '.title + " · " + .author.name' 2>/dev/null)
+                        echo "$i. [MR !$n](https://lab.ssafy.com/s15-final/S15P31E104/-/merge_requests/$n) $info"
+                    elif [[ $d == *push* ]]; then
+                        echo "$i. dev push"
+                    else
+                        echo "$i. $d"
+                    fi
+                done
+            ''').trim()
+            def nl = out.indexOf('\n')
+            return [count: nl >= 0 ? out.substring(0, nl) : (out ?: '?'), list: nl >= 0 ? out.substring(nl + 1) : '']
+        }
+    } catch (e) {
+        return [count: '?', list: '']
+    }
+}
+
 def notifyMattermost(String result) {
     withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_URL')]) {
         if (!env.MM_URL?.trim()) {
@@ -105,18 +165,23 @@ def notifyMattermost(String result) {
         def icon = result == 'SUCCESS' ? ':white_check_mark:' : ':x:'
         // MR은 MR 페이지, push는 커밋 페이지로 바로 갈 수 있게 링크를 단다.
         def project = 'https://lab.ssafy.com/s15-final/S15P31E104'
-        def what = env.gitlabActionType == 'MERGE'
+        def what = isMr()
             ? "[MR !${env.gitlabMergeRequestIid} ${env.gitlabMergeRequestTitle}](${project}/-/merge_requests/${env.gitlabMergeRequestIid})"
             : "${env.gitlabSourceBranch ?: '수동 실행'} push" + (env.GIT_COMMIT ? " [${env.GIT_COMMIT.substring(0, 8)}](${project}/-/commit/${env.GIT_COMMIT})" : '')
         def modules = [runAndroid ? 'android' : null, runServer ? 'server' : null].findAll { it }.join(', ') ?: '빌드 대상 없음'
         def deployed = isDevPush && runServer ? (result == 'SUCCESS' ? ' / 개발 서버 배포 완료' : ' / 배포 실패 시 이전 버전 유지') : ''
         // 링크는 단계별 진행을 바로 보이는 Pipeline Overview(pipeline-graph-view의 stages)로 보낸다.
         def overview = "[Pipeline Overview #${env.BUILD_NUMBER}](${env.BUILD_URL}stages/)"
+        def author = lookupAuthor() ?: '알 수 없음'
+        def branches = isMr() ? "`${env.gitlabSourceBranch}` → `${env.gitlabTargetBranch}`" : "`${env.gitlabSourceBranch ?: 'dev'}`"
+        def detail = "작성 ${author} · ${branches} · 빌드: ${modules}"
         def payload
         if (result == 'STARTED') {
-            payload = [username: 'Jenkins', text: ":hourglass_flowing_sand: **빌드 시작** ${what} (${modules})\n${overview}"]
+            def queue = queueSummary()
+            def queueText = queue.count == '0' ? '대기열 없음' : "대기열 ${queue.count}건" + (queue.list ? "\n${queue.list}" : '')
+            payload = [username: 'Jenkins', text: ":hourglass_flowing_sand: **빌드 시작 #${env.BUILD_NUMBER}**\n${what}\n${detail}\n${overview}\n${queueText}"]
         } else {
-            def text = "${icon} **${result}** ${what} (${modules})${deployed}\n${overview}"
+            def text = "${icon} **${result} #${env.BUILD_NUMBER}** ${what}${deployed}\n${detail}\n${overview}"
             // 결과별 GIF는 infra/nginx/static/ci/에 있고 공개 nginx가 제공한다.
             def ok = result == 'SUCCESS'
             def attachment = [color: ok ? '#2e7d32' : '#c62828',

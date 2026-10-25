@@ -228,4 +228,9 @@ abstract class DataBindings {
 
     @Binds
     abstract fun fatigueEvaluationRepository(impl: FatigueEvaluationRepositoryImpl): FatigueEvaluationRepository
+
+    @Binds
+    abstract fun heartRateBackfillNotifications(
+        impl: com.learnrun.core.data.fatigue.HeartRateBackfillNotificationsImpl,
+    ): com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 }

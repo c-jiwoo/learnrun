@@ -33,6 +33,13 @@ class PreRunPhrasesTest {
     }
 
     @Test
+    fun `워치 시작 대기는 화면 문구로 등록된다`() {
+        val registry = CoachPhraseSources.registry(listOf(PreRunPhrases))
+        assertEquals("워치 연결을 확인하고 있어요", registry.find(PreRunPhrases.WATCH_START_WAIT)?.text)
+        assertEquals(CoachChannel.SCREEN, registry.find(PreRunPhrases.WATCH_START_WAIT)?.channel)
+    }
+
+    @Test
     fun `방식 잠금 네 상황은 서로 다른 문구를 쓴다`() {
         val lockKeys =
             listOf(

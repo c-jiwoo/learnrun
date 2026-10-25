@@ -19,6 +19,17 @@ import java.time.Instant
 class LiveFrameAssemblerTest {
     private val start = Instant.parse("2026-10-20T06:00:00Z")
 
+    @Test
+    fun `화면에 유지한 심박은 측정 시각으로 한 번만 세고 다음 프레임에는 넣지 않는다`() {
+        val assembler = LiveFrameAssembler()
+        val frames =
+            (1..10).mapNotNull { k ->
+                assembler.add(sample(k, heartRate = 165).copy(heartRateAt = start.plusSeconds(1), heartRateTrusted = false))
+            }
+        assertEquals(listOf(HeartRateReading(start.plusSeconds(1), 165, false)), frames.first().heartRate)
+        assertTrue(frames.last().heartRate.isEmpty())
+    }
+
     // 1초에 3m(페이스 333초/km). k번째 샘플은 출발 k초 뒤다.
     private fun sample(
         k: Int,

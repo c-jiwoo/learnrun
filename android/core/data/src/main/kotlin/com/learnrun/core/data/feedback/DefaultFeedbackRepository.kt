@@ -70,7 +70,12 @@ class DefaultFeedbackRepository(
         runId: RunId,
         until: Instant,
         scope: CoroutineScope,
-    ): Job = scope.launch { poller.poll(runId, until) }
+    ): Job =
+        scope.launch {
+            val synced =
+                databases.observeAccount(flowOf(false)) { db, _ -> db.feedbackDao().observeRunSynced(runId.toString()) }
+            poller.poll(runId, until, synced)
+        }
 
     override suspend fun markResultOpened(
         runId: RunId,
