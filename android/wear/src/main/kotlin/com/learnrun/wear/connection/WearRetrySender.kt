@@ -80,6 +80,9 @@ class WearRetrySender(
 
     fun hasPending(): Boolean = store.hasPending()
 
+    /** [runId]가 다음에 쓸 seq. 프로세스가 다시 떠서 같은 run을 이어 보내도 보낸 seq를 다시 쓰지 않는다. */
+    fun nextSeq(runId: RunId): Long = store.nextSeq(runId)
+
     fun onAck(ack: WatchPacketAck) {
         store.ack(ack.runId, ack.throughSeq)
         unsent.removeAll { (runId, seq) -> runId == ack.runId && seq <= ack.throughSeq }

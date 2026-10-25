@@ -49,6 +49,20 @@ class BufferedWatchSampleStoreTest {
     }
 
     @Test
+    fun `ACK로 비운 뒤 프로세스가 다시 떠도 같은 run의 seq를 이어 발급한다`() {
+        val store = BufferedWatchSampleStore(file())
+        (0L..2L).forEach { store.add(packet(it)) }
+        store.ack(runId, 2)
+        assertEquals(emptyList<WatchLivePacket>(), store.pending())
+
+        val restored = BufferedWatchSampleStore(file())
+        assertEquals(3L, restored.nextSeq(runId))
+        assertEquals(0L, restored.nextSeq(otherRun))
+        restored.add(packet(3))
+        assertEquals(4L, BufferedWatchSampleStore(file()).nextSeq(runId))
+    }
+
+    @Test
     fun `3시간을 넘어도 미확인 seq를 버리지 않아 재시작 뒤 누적 ACK를 완료할 수 있다`() {
         val store = BufferedWatchSampleStore(file())
         (0L..10_800L).forEach { store.add(packet(it)) }
