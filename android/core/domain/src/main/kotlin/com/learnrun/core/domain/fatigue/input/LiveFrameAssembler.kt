@@ -21,6 +21,7 @@ class LiveFrameAssembler(
     private val pending = mutableListOf<RunSample>()
     private var lastDistanceMeters: Double? = null
     private var dropped = false
+    private val emittedHeartRateTimes = mutableSetOf<java.time.Instant>()
 
     init {
         require(samplesPerFrame > 0) { "samplesPerFrame > 0" }
@@ -64,6 +65,8 @@ class LiveFrameAssembler(
         }
         if (cadenceSource == null) cadenceSource = samples.firstNotNullOfOrNull { it.cadenceSource }
         val last = samples.last()
+        val oldest = last.at.minusMillis(HEART_RATE_LATENESS_MS)
+        emittedHeartRateTimes.removeAll { it.isBefore(oldest) }
         return LiveRunFrame(
             at = last.at,
             movingMs = last.movingMs,
@@ -75,13 +78,23 @@ class LiveFrameAssembler(
                 samples
                     .filter { it.cadenceSpm != null && it.cadenceSource == cadenceSource }
                     .map { CadenceReading(it.at, it.cadenceSpm!!) },
-            heartRate = samples.mapNotNull { sample -> sample.heartRateBpm?.let { HeartRateReading(sample.at, it) } },
+            heartRate =
+                samples
+                    .filter {
+                        it.heartRateSource == com.learnrun.core.domain.model.run.HeartRateSource.WATCH_LIVE &&
+                            it.heartRateBpm != null &&
+                            it.heartRateAt?.let { at -> !at.isBefore(oldest) && !at.isAfter(last.at) } == true
+                    }.filter { emittedHeartRateTimes.add(it.heartRateAt!!) }
+                    .mapNotNull { sample ->
+                        sample.heartRateBpm?.let { HeartRateReading(sample.heartRateAt!!, it, sample.heartRateTrusted) }
+                    },
             dropped = dropped,
         )
     }
 
     companion object {
         const val DEFAULT_SAMPLES_PER_FRAME = 5
+        const val HEART_RATE_LATENESS_MS = 30_000L
         private const val FIRST_SAMPLE_MS = 1_000L
         private const val METERS_PER_KM = 1_000.0
 

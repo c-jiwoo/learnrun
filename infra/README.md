@@ -96,6 +96,19 @@ curl -s -u admin:$P -b /tmp/jc -H "$C" -X POST http://100.117.255.125:8081/jenki
 - 플러그인을 **뺄 때**는 `plugins.txt`에서 지우는 것만으로는 안 된다. 이미 Jenkins 홈 볼륨(`/var/jenkins_home/plugins/`)에 설치돼 있어서, quietDown 뒤 `docker exec jenkins rm -rf /var/jenkins_home/plugins/<이름>.jpi /var/jenkins_home/plugins/<이름>`로 지우고 `docker compose up -d --build`로 다시 띄운다.
 - `Jenkinsfile`은 항상 dev의 것을 쓴다. 머지 전에 시험하려면 Jenkins 빌드 화면의 Replay로 고친 내용을 한 번 돌려 본다.
 
+## Jenkins 감시(infra/watchdog)
+
+빌드를 30초마다 보고, 쓸모없거나 멈춘 빌드를 정리한다. Docker로 띄워 재부팅 뒤에도 다시 뜬다.
+
+- 머지·닫힌 MR의 빌드, 빌드 중 새 커밋이 올라온 MR의 옛 빌드(최신 커밋으로 `/jenkins` 다시 요청), 15분 넘게 로그가 없는 빌드를 중단한다.
+- 대기열에서 머지·닫힌 MR과 같은 MR의 중복 항목을 취소한다.
+- 메모리 여유 1GB 미만, 디스크 85% 이상, Jenkins·GitLab 응답 오류는 상태가 바뀔 때만 남긴다.
+- 기록은 `docker logs jenkins-watchdog`와 `infra/watchdog/log/watchdog.log`(커밋하지 않음)에 남는다.
+
+```bash
+cd /home/ubuntu/workspace/S15P31E104/infra/watchdog && docker compose up -d --build
+```
+
 ## 배포와 되돌리기
 
 `dev`에 머지되고 `server/`(또는 `shared/`)가 바뀌었으면 Jenkins가 `learnrun-server:<commit>` 이미지를 만들고 `dev-server/deploy.sh`로 올린다. 새 이미지는 먼저 후보 컨테이너(127.0.0.1:18080)로 띄워 health(`GET /api/v1/consent-documents`)를 보고, 2분 안에 안 뜨면 후보만 지우고 지금 서버는 그대로 둔다. 통과했을 때만 `current`로 바꾸고, 교체 뒤에 실패하면 `previous`로 되돌린다. 손으로 특정 버전으로 돌릴 때도 같은 스크립트를 쓴다.

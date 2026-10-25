@@ -125,7 +125,7 @@ Epic: S15P31E104-139
 
 ### Implementation for User Story 3
 
-- [x] T067 [US3] GPS 인계 선행 보완: 공용 `LocationUpdates`가 구독별 실제 요청 등록 완료를 알리고, 006 `start`는 등록 확인 뒤에만 엔진 시작·성공을 알린다. 등록 실패·5초 시간 초과·취소 시 시작 기록을 정리하고, 005는 실패 시 draft를 유지한다. 계약과 단위·앱 회귀 테스트를 보완한다. 실제 준비 화면 GPS 해제 연결은 T037·T042·T062에 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/TrackingInputs.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/location/FusedLocationSource.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunSessionControllerImpl.kt)
+- [x] T067 [US3] GPS 인계 선행 보완: 공용 `LocationUpdates`가 구독별 실제 요청 등록 완료를 알리고, 006 `start`는 등록 확인 뒤에만 엔진 시작·성공을 알린다. 등록 실패·시간 초과(5초 대기, 구독이 살아 있으면 한 번 더)·취소 시 시작 기록을 정리하고, 005는 실패 시 draft를 유지한다. 계약과 단위·앱 회귀 테스트를 보완한다. 실제 준비 화면 GPS 해제 연결은 T037·T042·T062에 남긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/TrackingInputs.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/location/FusedLocationSource.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunSessionControllerImpl.kt)
 - [x] T040 [P] [US3] 위치 서비스 켜짐 여부를 006 `LocationUpdates.availability()`로 `ObservePreRunState`에 연결한다. 006 구현이 `PROVIDERS_CHANGED_ACTION`으로 이미 내므로 별도 provider는 만들지 않는다(research §2) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunState.kt)
 - [x] T041 [US3] `GpsReadinessEvaluator`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/GpsReadinessEvaluator.kt)
 - [x] T042 [US3] `GpsFixMonitor`를 006 `LocationUpdates.fixes()`(구현 `FusedLocationSource`, 1초 고정밀) 위에 `repeatOnLifecycle(STARTED)`로 구현하고 `ObservePreRunState.gps`와 `primaryAction` 규칙에 연결한다. `primaryAction.Start`는 GPS·체크인·방식 잠금 조건과 함께 PHONE의 `phonePosition` 필수 조건을 적용하며, 005 전용 위치 소스는 만들지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/prerun/location/GpsFixMonitor.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/ObservePreRunState.kt)
@@ -144,22 +144,22 @@ Epic: S15P31E104-139
 
 ### Tests for User Story 4
 
-- [ ] T045 [P] [US4] 서버 격자 변환 테스트: 서울시청(37.57, 126.98) → (60, 127), 격자 범위 밖 좌표 → `OUT_OF_COVERAGE` (server/src/test/java/com/learnrun/weather/KmaGridConverterTest.java)
-- [ ] T046 [P] [US4] 서버 WireMock 테스트: `WSD`·`VEC`가 정시 오름차순 3개 `hours`로 바뀜, 같은 격자 두 번째 요청은 외부 호출 없음, 외부 503·타임아웃 → 503, 범위 밖 → 422, 요청 로그에 lat·lon 원문 없음 (server/src/test/java/com/learnrun/weather/WeatherServiceTest.java)
-- [ ] T047 [P] [US4] 계약 테스트: `GET /weather/wind` 응답이 weather-api.yaml과 일치(`provider`, `issuedAt`, `servedAt`, `hours`, `attribution`, Cache-Control) (server/src/test/java/com/learnrun/weather/WeatherApiContractTest.java)
-- [ ] T048 [P] [US4] `WeatherFreshnessPolicy`·`WindRules` 테스트: fetchedAt 59분 재사용·61분 재요청, 질의 위치와 fix 9km 재사용·11km 재요청, 1시간 넘은 값은 재요청 실패 시 Unavailable, 풍속 [3.2, 5.0, 4.1] 강풍(FR-024, FR-027, FR-028) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/WeatherFreshnessPolicyTest.kt)
-- [ ] T049 [P] [US4] `WeatherRepository` 테스트: GPS READY 전에는 첫 fix(정확도 무관)로 요청, 좌표를 소수 둘째 자리로 줄여 보냄, 5초 타임아웃·실패 → Unavailable·캐시 미저장, 오프라인에서 1시간 안 캐시 표시(US4-4·5, SC-007) (android/core/data/src/test/kotlin/com/learnrun/core/data/weather/WeatherRepositoryTest.kt)
-- [ ] T050 [P] [US4] 강풍 안내 한 번 테스트: 같은 draft에서 화면 재진입·날씨 재요청·10km 이동 재요청 뒤에도 `windNoticeShownAt`이 있으면 다시 보이지 않고, 새 draft에서는 다시 보인다(SC-005, FR-024) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/WindNoticeOnceTest.kt)
+- [x] T045 [P] [US4] 서버 격자 변환 테스트: 서울시청(37.57, 126.98) → (60, 127), 격자 범위 밖 좌표 → `OUT_OF_COVERAGE` (server/src/test/java/com/learnrun/weather/KmaGridConverterTest.java)
+- [x] T046 [P] [US4] 서버 외부 호출 테스트(WireMock 대신 Spring `MockRestServiceServer`를 써서 테스트 의존성을 늘리지 않음): `WSD`·`VEC`가 정시 오름차순 3개 `hours`로 바뀜, 같은 격자 두 번째 요청은 외부 호출 없음, 외부 503·타임아웃 → 503, 범위 밖 → 422, 요청 로그에 lat·lon 원문 없음 (server/src/test/java/com/learnrun/weather/WeatherServiceTest.java)
+- [x] T047 [P] [US4] 계약 테스트: `GET /weather/wind` 응답이 weather-api.yaml과 일치(`provider`, `issuedAt`, `servedAt`, `hours`, `attribution`, Cache-Control) (server/src/test/java/com/learnrun/weather/WeatherApiContractTest.java)
+- [x] T048 [P] [US4] `WeatherFreshnessPolicy`·`WindRules` 테스트: fetchedAt 59분 재사용·61분 재요청, 질의 위치와 fix 9km 재사용·11km 재요청, 1시간 넘은 값은 재요청 실패 시 Unavailable, 풍속 [3.2, 5.0, 4.1] 강풍(FR-024, FR-027, FR-028) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/prerun/WeatherFreshnessPolicyTest.kt)
+- [x] T049 [P] [US4] `WeatherRepository` 테스트: GPS READY 전에는 첫 fix(정확도 무관)로 요청, 좌표를 소수 둘째 자리로 줄여 보냄, 5초 타임아웃·실패 → Unavailable·캐시 미저장, 오프라인에서 1시간 안 캐시 표시(US4-4·5, SC-007) (android/core/data/src/test/kotlin/com/learnrun/core/data/weather/WeatherRepositoryTest.kt)
+- [x] T050 [P] [US4] 강풍 안내 한 번 테스트: 같은 draft에서 화면 재진입·날씨 재요청·10km 이동 재요청 뒤에도 `windNoticeShownAt`이 있으면 다시 보이지 않고, 새 draft에서는 다시 보인다(SC-005, FR-024) (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/WindNoticeOnceTest.kt)
 
 ### Implementation for User Story 4
 
-- [ ] T051 [US4] `KmaGridConverter`(위경도 → Lambert 격자)를 구현한다 (server/src/main/java/com/learnrun/weather/KmaGridConverter.java)
-- [ ] T052 [US4] `WeatherProvider` port와 `KmaUltraShortForecastClient`(`getUltraSrtFcst`, RestClient, 타임아웃 3초), FAKE provider를 구현한다 (server/src/main/java/com/learnrun/weather/WeatherProvider.java, server/src/main/java/com/learnrun/weather/kma/KmaUltraShortForecastClient.java)
-- [ ] T053 [US4] `WeatherService`(격자·발표 시각 키 Caffeine 캐시 최대 65분, 3시간 slice)와 `WeatherController`(`GET /weather/wind`, Cache-Control, 좌표 미저장·미로그)를 구현한다 (server/src/main/java/com/learnrun/weather/WeatherService.java, server/src/main/java/com/learnrun/weather/WeatherController.java)
-- [ ] T054 [P] [US4] `WindRules.STRONG_WIND_MPS = 5.0`과 `WeatherFreshnessPolicy`를 구현하고, 006 `TrackingRuleConfig.headwindMps` 기본값이 숫자 5.0 대신 이 상수를 쓰게 바꾼다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/weather/WindRules.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/WeatherFreshnessPolicy.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/TrackingRuleConfig.kt)
-- [ ] T055 [US4] `WeatherApi` Retrofit과 `FakeWeatherApi`(성공·실패·지연)를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/weather/remote/WeatherApi.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/prerun/FakeWeatherApi.kt)
-- [ ] T056 [US4] `WeatherRepositoryImpl`을 Room 캐시 우선, 1시간·10km 재요청, 실패 시 빈 값으로 구현한다. 006 `LocationUpdates`에는 마지막 위치 조회가 없으므로 GPS READY 전에는 첫 fix를 기다려 묻는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/weather/WeatherRepositoryImpl.kt)
-- [ ] T057 [US4] `WeatherSection`(시간별 풍속·풍향, 출처 표시, "날씨를 못 가져왔어요", 강풍 안내 한 번·`windNoticeShownAt` 저장)을 만들고 시작 요청 `weather`에 화면에 보인 값을 복사한다. 실패면 `[]`이고 시작 버튼 조건에 날씨를 넣지 않는다(FR-025, FR-026) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/WeatherSection.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt)
+- [x] T051 [US4] `KmaGridConverter`(위경도 → Lambert 격자)를 구현한다 (server/src/main/java/com/learnrun/weather/KmaGridConverter.java)
+- [x] T052 [US4] `WeatherProvider` port와 `KmaUltraShortForecastClient`(`getUltraSrtFcst`, RestClient, 타임아웃 3초), FAKE provider를 구현한다 (server/src/main/java/com/learnrun/weather/WeatherProvider.java, server/src/main/java/com/learnrun/weather/kma/KmaUltraShortForecastClient.java)
+- [x] T053 [US4] `WeatherService`(격자·발표 시각 키 Caffeine 캐시 최대 65분, 3시간 slice)와 `WeatherController`(`GET /weather/wind`, Cache-Control, 좌표 미저장·미로그)를 구현한다 (server/src/main/java/com/learnrun/weather/WeatherService.java, server/src/main/java/com/learnrun/weather/WeatherController.java)
+- [x] T054 [P] [US4] `WindRules.STRONG_WIND_MPS = 5.0`과 `WeatherFreshnessPolicy`를 구현하고, 006 `TrackingRuleConfig.headwindMps` 기본값이 숫자 5.0 대신 이 상수를 쓰게 바꾼다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/weather/WindRules.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/WeatherFreshnessPolicy.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/TrackingRuleConfig.kt)
+- [x] T055 [US4] `WeatherApi` Retrofit과 `FakeWeatherApi`(성공·실패·지연)를 만든다. core/fixtures는 core/data에 의존할 수 없어 `FakeWeatherApi`는 다른 `Fake*Api`처럼 fake flavor에 둔다 (android/core/data/src/main/kotlin/com/learnrun/core/data/weather/remote/WeatherApi.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/weather/remote/FakeWeatherApi.kt)
+- [x] T056 [US4] `WeatherRepositoryImpl`을 Room 캐시 우선, 1시간·10km 재요청, 실패 시 빈 값으로 구현한다. 006 `LocationUpdates`에는 마지막 위치 조회가 없으므로 GPS READY 전에는 첫 fix를 기다려 묻는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/weather/WeatherRepositoryImpl.kt)
+- [x] T057 [US4] `WeatherSection`(시간별 풍속·풍향, 출처 표시, "날씨를 못 가져왔어요", 강풍 안내 한 번·`windNoticeShownAt` 저장)을 만들고 시작 요청 `weather`에 화면에 보인 값을 복사한다. 실패면 `[]`이고 시작 버튼 조건에 날씨를 넣지 않는다(FR-025, FR-026) (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/WeatherSection.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt)
 
 **Checkpoint**: 바람 예보가 보이고 기록에 넘어가며, 날씨 실패가 출발을 막지 않는다
 
@@ -173,12 +173,12 @@ Epic: S15P31E104-139
 
 ### Tests for User Story 5
 
-- [ ] T058 [P] [US5] Compose UI test: 신규 설치는 켜짐, 설정에서 끄면 시작 화면 꺼짐, 시작 화면에서 켜면 설정 켜짐과 시작 요청 `autoPause = true`(US5-1~3, FR-029~031) (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/AutoPauseSyncTest.kt)
+- [x] T058 [P] [US5] Compose UI test(Robolectric): 신규 설치는 켜짐, 설정에서 끄면 시작 화면 꺼짐, 시작 화면에서 켜면 설정 켜짐과 시작 요청 `autoPause = true`, 저장 실패 시 오류·기존 값 유지, 저장 중 토글·시작 차단과 재시도(US5-1~3, FR-029~031). 실기기·에뮬레이터 계측 실행은 별도 검증한다 (android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/AutoPauseSyncTest.kt)
 
 ### Implementation for User Story 5
 
-- [ ] T059 [US5] `RunModeSummary`에 자동 일시정지 토글을 넣고 바꾸는 즉시 `ProfileRepository.patch`로 저장한다. 시작 요청에는 이번 값을 넣어 001 계약 1.1.0 `RunStart.autoPause`로 남긴다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/RunModeSummary.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt)
-- [ ] T060 [US5] 자동 일시정지 설정 항목 `AutoPauseSettingItem` composable을 feature/prerun에 만들고, app 모듈 `SettingsScreen`의 "목표·달리기" 그룹 자리에 넣는다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/settings/AutoPauseSettingItem.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
+- [x] T059 [US5] `RunModeSummary`에 자동 일시정지 토글을 넣고 바꾸는 즉시 `ProfileRepository.patch`로 저장한다. 시작 요청에는 이번 값을 넣어 001 계약 1.1.0 `RunStart.autoPause`로 남긴다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/RunModeSummary.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/PreRunStartRequestFactory.kt)
+- [x] T060 [US5] 자동 일시정지 설정 항목 `AutoPauseSettingItem` composable을 feature/prerun에 만들고, app 모듈 `SettingsScreen`의 "목표·달리기" 그룹 자리에 넣는다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/settings/AutoPauseSettingItem.kt, android/app/src/main/kotlin/com/learnrun/app/settings/SettingsScreen.kt)
 
 **Checkpoint**: 두 화면의 자동 일시정지 값이 항상 같다
 
@@ -188,23 +188,30 @@ Epic: S15P31E104-139
 
 **Purpose**: 다른 spec 실제 연동 확인, 저장 결과 검증, quickstart 확인
 
-- [ ] T061 004 `TodayRunPlanReader`(구현 `ObserveTodayRunPlan`)·`ResolveRunSelection`(core/domain)·`prepareStart`와 `RunSelectionPanel`, 003 `AssessmentPlanFactory`·`FirstAssessmentGuideCard`, 007 `IntervalPlanner`·`IntervalPlanSection` 실제 구현을 fake·자리 표시 대신 연결하고 화면 시나리오를 확인한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
-- [ ] T062 006 `RunSessionController` 실제 구현으로 `StartRun`을 돌려 시작 조건 저장(인터벌이면 `IntervalPolicy` 시작 저장 포함)과 006 위치 요청 등록 ack 뒤 005 GPS 요청 해제를 확인하는 연동 테스트를 쓴다 (android/feature/prerun/src/androidTest/kotlin/com/learnrun/feature/prerun/StartRunIntegrationTest.kt)
-- [ ] T063 013 `WatchStatusProvider`·`WatchPrepSender` 실제 구현을 연결하고 워치만 전달과 교체 반영 목표를 확인한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/SendToWatch.kt)
-- [ ] T064 [P] Room 조회 테스트: 출발한 모든 fixture run에 checkIn(측정 제외, `painAreas` 목록)·mode·`autoPause`가 있고 PHONE이면 phonePosition이 있음(SC-003) (android/core/data/src/test/kotlin/com/learnrun/core/data/prerun/RunStartFieldsTest.kt)
-- [ ] T065 [P] 첫 프레임을 Room 값만으로 그리고 날씨·GPS는 뒤에 채우는지 확인하고, 체크인·방식 선택 시간(SC-001)과 방식 변경 없이 진행한 비율(SC-006)을 남길 로그 이벤트를 추가한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunViewModel.kt)
+**연동 현황**: 실제 `WatchStatusProvider`·`WatchPrepSender`(`PhoneWatchPrepSender`)는 앱 진입점에서 주입한다. 워치는 `WatchPrepReceiver`가 준비값을 파일에 보관한 뒤에만 ACK를 보낸다. ASSESSMENT `RunPolicy`는 `AssessmentPolicyModule`이 `AssessmentRunPolicy`로 등록한다. 자동 테스트 성공과 실제 GPS·워치 검증을 구분하고, 실행 결과는 `verification.md`에 기록한다.
+
+**추가 구현 범위**: 사용자 요청으로 기기 없이 가능한 013 준비 전송·영구 보관·ACK와 003·006 측정 정책 어댑터도 이번 P8에서 연결한다. 013 워치 기록 엔진 전체는 포함하지 않는다. 준비 ACK 대기는 주입 가능한 10초 초안 값으로 두고 실패하면 같은 runId로 사용자가 재시도한다. 실제 전송·센서 성능은 기기 검증으로 남긴다.
+
+- [x] T061 004 `TodayRunPlanReader`(구현 `ObserveTodayRunPlan`)·`ResolveRunSelection`(core/domain)·`prepareStart`와 `RunSelectionPanel`, 003 `AssessmentPlanFactory`·`FirstAssessmentGuideCard`, 007 `IntervalPlanner`·`IntervalPlanSection` 실제 구현을 fake·자리 표시 대신 연결하고 화면 시나리오를 확인한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T062 006 `RunSessionController` 실제 구현으로 `StartRun`을 돌려 시작 조건 저장(인터벌이면 `IntervalPolicy` 시작 저장 포함)과 006 위치 요청 등록 ack 뒤 005 GPS 요청 해제를 확인하는 연동 테스트를 쓴다 (android/app/src/test/kotlin/com/learnrun/app/navigation/StartRunIntegrationTest.kt)
+- [x] T063 013 `WatchStatusProvider`·`WatchPrepSender` 실제 구현을 연결하고 워치만 전달과 교체 반영 목표를 확인한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/usecase/SendToWatch.kt)
+- [x] T064 [P] Room 조회 테스트: 출발한 모든 fixture run에 checkIn(측정 제외, `painAreas` 목록)·mode·`autoPause`가 있고 PHONE이면 phonePosition이 있음(SC-003) (android/core/data/src/test/kotlin/com/learnrun/core/data/prerun/RunStartFieldsTest.kt)
+- [x] T065 [P] 첫 프레임을 Room 값만으로 그리고 날씨·GPS는 뒤에 채우는지 확인하고, 체크인·방식 선택 시간(SC-001)과 방식 변경 없이 진행한 비율(SC-006)을 남길 로그 이벤트를 추가한다 (android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunViewModel.kt)
 - [ ] T066 quickstart.md 1~3절을 처음부터 끝까지 실행하고 절별 결과(통과·실패·메모)를 `verification.md`에 기록한다 (specs/005-pre-run-checkin/verification.md)
+- [x] T068 휴대폰+워치 시작 요청 중 시작 바에 "워치 연결을 확인하고 있어요"를 표시하고 시작 버튼을 비활성화한다(FR-033, 013 FR-012). 시작 성공·실패·취소 시 대기 상태를 해제하고 PHONE·WATCH에는 표시하지 않는다. 문구 코치 규칙, 지연된 006 controller 응답을 이용한 ViewModel 테스트, Compose 표시 테스트를 검증한다. 실제 최대 10초 대기·fallback과 전환 뒤 안내는 013·006에 맡긴다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/PreRunPhrases.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/prerun/model/PreRunState.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunViewModel.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/PreRunScreen.kt, android/feature/prerun/src/main/kotlin/com/learnrun/feature/prerun/section/GpsStartBar.kt, android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/PreRunStartFlowTest.kt, android/feature/prerun/src/test/kotlin/com/learnrun/feature/prerun/GpsStartBarTest.kt)
+- [x] T069 기존 003 측정 계획·종료 정책을 006 RunPolicy로 연결하고 ASSESSMENT 바인딩과 실제 시작·종료·복구를 기기 없이 검증한다. 005의 NoPolicyInput 요청 계약은 유지하고 006 내부에서 저장된 목표 snapshot으로 정책 입력을 구성한다. 목표·안전 상한·20초 멈춤·음성 중복 방지·측정 completed=null을 검증한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/assessment/, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/, android/app/src/main/kotlin/com/learnrun/app/, 관련 테스트)
 
 ---
 
 ## Dependencies & Execution Order
 
+
 ### Phase Dependencies
 
 - **001 선행**: 001 Setup·Foundational(모노레포, Room DB, 001 계약 1.1.0 엔티티·repository, 코치 문구 파일과 checker, `LearnRunNavHost`·설정 화면 뼈대, debug 메뉴, 서버 공통 패키지)이 끝나야 Phase 1을 시작한다.
-- **다른 spec 선행(부분)**: feature 모듈 의존은 없다. 004 `RunSelectionPanel`, 003 `FirstAssessmentGuideCard`, 007 `IntervalPlanSection`은 app 모듈 slot으로 들어온다. 2026-10-21 기준 003·004(Phase 6까지)·006·007·013 Foundational이 dev에 있어 실제 계약으로 진행하고, 테스트는 fake로 한다. 남은 선행은 두 가지다.
-  - ASSESSMENT `RunPolicy` 어댑터: 003 측정 규칙은 완료됐지만 `AssessmentEndPolicy`를 006 `RunPolicy`로 감싸 `@IntoMap`으로 등록하는 작업이 003·006 어느 tasks에도 없다(003 T063 통합 테스트 전에 필요, 담당 미정). 없으면 측정 시작이 `Validation(NOT_ALLOWED, "policy")`로 실패한다(T026·T027 측정 경로, T062).
-  - 004 Phase 7(인터벌 선택, T064 등): 그 전에는 `RunSelectionPanel`에 인터벌 선택지가 없고 `prepareStart`가 INTERVAL에 호출자 `startSnapshot`을 요구한다(T025·T026 인터벌 경로).
+- **다른 spec 선행(부분)**: feature 모듈 의존은 없다. 004 `RunSelectionPanel`, 003 `FirstAssessmentGuideCard`, 007 `IntervalPlanSection`은 실제 구현을 app 모듈 slot으로 연결했다. 004 인터벌 선택·시작 확정과 013 PHONE_WATCH 시작 확인도 dev에 들어왔다. 외부 연결은 P8에서 다음과 같이 채웠다(위 "추가 구현 범위").
+  - ASSESSMENT `RunPolicy` 어댑터: 003·006 어느 tasks에도 없어 P8 T069에서 `AssessmentRunPolicy`로 만들고 app `AssessmentPolicyModule`이 `@IntoMap`으로 등록했다. 006 `RunContext.policyInput`이 저장된 목표 snapshot으로 정책 입력을 구성하므로 005의 `NoPolicyInput` 계약은 그대로다.
+  - 013 워치만 준비 전달: P8 T063에서 `PhoneWatchPrepSender`(전송 뒤 보관 ACK 대기)와 워치 `WatchPrepReceiver`·`StoredWatchPrepStore`를 연결했다. 013 US6 T038의 워치 시작 gate(오늘의 준비값과 WATCH GPS 확인)는 013에 남아 있다. PHONE_WATCH의 013 U2 측정 시작 확인과는 별개다.
 - **Setup (Phase 1)** → **Foundational (Phase 2)** → User Story phase. Foundational이 끝나기 전에는 User Story를 시작하지 않는다.
 - **US1 (Phase 3)**: Foundational 뒤. `PreRunStartRequestFactory`·`StartRun`을 만들어 이후 스토리가 붙인다.
 - **US2 (Phase 4)**: US1의 `PreRunStartRequestFactory`·`StartRun` 뒤(T033이 같은 파일을 고친다).

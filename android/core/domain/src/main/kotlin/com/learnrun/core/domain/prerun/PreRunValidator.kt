@@ -4,6 +4,8 @@ import com.learnrun.core.domain.prerun.model.PreRunMode
 
 /** 달리기 전 체크인의 필수 입력과 통증 부위 불변식을 검사한다. */
 object PreRunValidator {
+    const val CHECK_IN_EXPIRED = "CHECK_IN_EXPIRED"
+
     /**
      * 다음 준비 단계로 진행할 수 있는지 반환한다.
      *

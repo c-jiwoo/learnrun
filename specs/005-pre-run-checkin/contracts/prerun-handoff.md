@@ -41,6 +41,7 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 | 006 | `LocationUpdates.fixes(): Flow<LocationFix>`, `LocationUpdates.availability(): Flow<LocationAvailability>`(core/domain `tracking/TrackingInputs.kt`, 구현 core/data `location/FusedLocationSource`) | GPS 대기, 위치 서비스 꺼짐(`OFF`), 날씨 질의 위치 |
 | 006 | `RunSessionController.start(request: RunStartRequest): DomainResult<RunId>` | 시작 명령 |
 | 013 | `WatchStatusProvider.observe(): Flow<WatchStatus>`(core/domain `watch/`) | 방식 선택지·잠금 이유(FR-011). `WatchStatus.canUseWatchModes`는 `CONNECTED`일 때만 true |
+| 013 | `HeartRatePolicy.maxHeartRate(birthYear, currentYear): HeartRateBasis` | app 조립 지점이 프로필 생년·주입한 Clock의 연도로 PHONE_WATCH 인터벌 기준을 만든다. 생년이 없으면 013의 190·estimated=true 규칙을 그대로 쓴다. 별도 주입 기준이 있으면 우선한다 |
 | 013 | `WatchPrepSender.send(request: RunStartRequest, snapshot: RunStartSnapshot): DomainResult<Unit>` | 워치만 전달 |
 | 001 | `ProfileRepository`, `PermissionStateProvider`, `IdGenerator`, `Clock` | 기본값(`defaultPhonePosition` nullable), 위치 권한, 워치만 runId 발급 |
 
@@ -95,7 +96,7 @@ app 모듈에는 005 화면이 들어오기 전부터 쓰던 route 문자열과 
 
 | 소비자 | port | 처리 |
 | --- | --- | --- |
-| 006 | `RunSessionController.start(request): DomainResult<RunId>` | 006 안에서 `StageRepository.prepareStart(request.start)` → run 생성·정책 시작값 저장 → 엔진 → foreground service 순서로 처리한다. 성공한 경우에만 005가 draft를 지우고 방식·위치를 profile에 patch한다 |
+| 006 | `RunSessionController.start(request): DomainResult<RunId>` | PHONE_WATCH면 먼저 013의 워치 측정 시작 확인(최대 10초)으로 유효 방식을 확정한다. 이어 `StageRepository.prepareStart` → run 생성·정책 시작값 저장 → 엔진 → foreground service 순서로 처리한다. 005는 응답 대기 문구만 표시하고 타이머·fallback을 중복 구현하지 않는다(FR-033). 성공한 경우에만 draft를 지우고 선택한 방식·위치를 profile에 patch한다 |
 | 004 | `StageRepository.prepareStart(start with mode = WATCH, runId = 발급값): DomainResult<RunStartSnapshot>` | 워치만일 때 005가 직접 부른다. 휴대폰 run은 만들지 않지만 RESERVED 재측정 교체를 적용하고 snapshot을 저장한다. snapshot의 `runId`는 요청의 `runId`와 같다 |
 | 013 | `WatchPrepSender.send(request, snapshot): DomainResult<Unit>` | 워치에 준비값을 보관한다(013 FR-022·FR-036). 성공은 "워치가 보관했다"는 뜻이고 달리기 시작이 아니다. 성공하면 "워치에서 시작해 주세요" 표시, draft 삭제, 방식 patch |
 
@@ -111,7 +112,7 @@ GPS 인계는 006 RunSession 계약 1.2.0을 따른다. `start` 성공과 `Start
 | 006 | `Validation(NOT_ALLOWED, "runSession")` | 진행 중 run이 있다. 006 달리기 화면으로 보낸다 |
 | 006 | `Validation(NOT_ALLOWED, "policy")` | 해당 종류의 `RunPolicy`가 등록되지 않았다. 시작 실패로 보여 주고 draft는 유지한다 |
 | 006 | `Validation(FOREGROUND_START_FAILED, "foregroundService")` | 006이 run을 START_FAILED로 닫았다. 다시 시작할 수 있게 draft를 유지한다 |
-| 006 | `Validation(LOCATION_REGISTRATION_FAILED, "location")` | 위치 요청 등록 실패·등록 전 구독 종료·5초 시간 초과. 006이 START_FAILED 종료를 처리하며, 005는 draft를 유지하고 재시도를 허용한다 |
+| 006 | `Validation(LOCATION_REGISTRATION_FAILED, "location")` | 위치 요청 등록 실패·등록 전 구독 종료·시간 초과(5초씩 최대 두 번 대기). 006이 START_FAILED 종료를 처리하며, 005는 draft를 유지하고 재시도를 허용한다 |
 | 013 | `Validation`·`Offline`·`Unavailable` | 워치 전달 실패. draft 유지 |
 
 위치 권한·위치 서비스는 시작 전에 화면에서 권한 카드로 막는다. 006에는 별도 `LOCATION_UNAVAILABLE` 코드가 없다.
@@ -138,9 +139,15 @@ feature/prerun은 다른 feature 모듈을 참조하지 않는다. `PreRunScreen
 
 자동 일시정지 설정 항목 `AutoPauseSettingItem`은 feature/prerun이 composable로 제공하고, app 모듈 `SettingsScreen`이 001 설정 뼈대의 "목표·달리기" 그룹에 넣는다.
 
-## 7. 아직 다른 spec에 남은 일
+## 7. 구현된 연동과 후속 확인 범위
 
 | 항목 | 현재 상태 | 005 영향 |
 | --- | --- | --- |
-| ASSESSMENT `RunPolicy` 어댑터 | 003은 측정 규칙(`AssessmentEndPolicy`, `AssessmentHud` 등)을 모두 구현했다. 006 계약(run-session.md)은 003이 ASSESSMENT `RunPolicy`를 구현해 `@IntoMap`으로 등록한다고 하지만, `AssessmentEndPolicy`를 `RunPolicy`로 감싸 등록하는 어댑터는 003·006 어느 tasks에도 체크박스가 없고 코드에도 없다. 등록된 정책은 STAGE(006)·INTERVAL(007)뿐이다. 003 Polish T063(통합 테스트, 미완료) 전에 필요하며 담당을 정해야 한다 | 측정 모드 시작이 `Validation(NOT_ALLOWED, "policy")`로 실패한다. 어댑터가 들어오기 전에는 측정 모드 시작 연결(US1 T026·T027)을 실제로 끝낼 수 없다 |
-| 004 인터벌 선택(004 Phase 7, T064 등) | `RunSelectionPanel`에 인터벌 선택지가 없다. `prepareStart`는 INTERVAL이면 호출자가 넣은 `startSnapshot`을 요구한다 | 005 인터벌 구역·인터벌 시작(US1 T025·T026)은 004 Phase 7 이후에 연결한다 |
+| ASSESSMENT `RunPolicy` 어댑터 | P8 T069에서 `AssessmentRunPolicy`가 기존 003 계획·종료 규칙을 재사용하도록 연결했고, app의 `AssessmentPolicyModule`이 등록한다. 006의 `RunContext.policyInput`은 저장된 목표·시작 snapshot으로 시작·재개·복구 종료 입력을 구성한다 | 005 요청은 `NoPolicyInput`을 유지한다. 실제 controller·Room 시작/종료와 복구를 자동 검증했다. 실제 GPS 멈춤·재개와 음성 재생 타이밍은 기기 확인 대상이다 |
+| 004 인터벌 선택·시작 확정 | 004 Phase 7이 반영됐다. 실제 `RunSelectionPanel`에서 인터벌을 선택하고 `prepareStart`가 선택과 현재 사다리로 snapshot을 확정한다 | 기존 선행 조건은 해결됐다. P8에서 화면 전환과 실제 controller·Room 시작을 자동 검증했다 |
+| 013 워치만 준비 전달 | P8 T063에서 `PhoneWatchPrepSender` → 기존 Data Layer 메시지 통로 → `WearMessageRouter` → `WatchPrepReceiver`·`StoredWatchPrepStore` → 보관 ACK를 연결했다. 실제 상태 provider와 sender는 `MainActivity`에서 주입한다 | 재측정 교체 목표 전달, ACK 누락 시 초안 보존, 같은 runId 재시도를 자동 검증했다. 실제 무선 통신·워치 재부팅 뒤 보관은 기기 확인 대상이며, 워치 단독 시작 gate·GPS·기록 엔진 전체는 013 US6 후속 범위다 |
+
+### 병합 후 버그 보완 — S15P31E104-260
+
+- 화면을 계속 연 채 체크인 유효 시간이 지나도 `PreRunDraftSession`이 시작 요청 조립·전달과 재확인 전에 만료를 검사한다. 만료된 답변·완료 시각·안내 이력은 새 draft에서 초기화하고 종류·단계·방식·휴대폰 위치 선택은 유지한다. 저장 성공 후 화면에 반영하며 `CHECK_IN_EXPIRED(checkIn)`으로 재체크인을 안내한다. 초기화 저장에 실패하면 기존 상태를 유지하고 출발하지 않는다.
+- 워치 준비 전송은 ACK 수신 리스너 등록 완료를 확인한 뒤 수행한다. 등록 대기·실패·취소도 기존 준비 ACK 시간 제한에 포함하며, 전송 완료만으로 성공 처리하지 않는다. 휴대폰+워치 시작의 시각 보정·측정 시작도 같은 등록 순서를 따르며, 시각 보정 송신 시각은 등록 완료 직후에 기록한다. 이 보완은 기존 시작 요청 필드나 워치 메시지 형식을 바꾸지 않는다.
