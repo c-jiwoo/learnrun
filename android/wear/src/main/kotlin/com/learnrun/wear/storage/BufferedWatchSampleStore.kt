@@ -41,6 +41,10 @@ class BufferedWatchSampleStore(
     @Synchronized
     fun pending(): List<WatchLivePacket> = loaded().toList()
 
+    /** 복사 없이 미확인 packet이 있는지만 본다. phone 메시지마다 부른다. */
+    @Synchronized
+    fun hasPending(): Boolean = loaded().isNotEmpty()
+
     @Synchronized
     fun clear() {
         loaded().clear()

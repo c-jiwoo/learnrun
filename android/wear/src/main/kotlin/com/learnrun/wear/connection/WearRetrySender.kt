@@ -78,7 +78,7 @@ class WearRetrySender(
             sent
         }
 
-    fun hasPending(): Boolean = store.pending().isNotEmpty()
+    fun hasPending(): Boolean = store.hasPending()
 
     fun onAck(ack: WatchPacketAck) {
         store.ack(ack.runId, ack.throughSeq)
