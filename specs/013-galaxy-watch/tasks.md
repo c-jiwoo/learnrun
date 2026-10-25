@@ -139,7 +139,7 @@ Epic: S15P31E104-166
 
 - [x] T032 [P] [US5] node·앱·운동 권한 변경을 관찰해 현재 상태를 즉시 갱신하고 재설치 뒤 권한을 다시 요구한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchAvailabilityObserver.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchPermissionCoordinator.kt)
 - [x] T033 [US5] 006 세션을 종료하지 않고 연결 끊김을 한 번 알리며 채우지 못한 심박 구간과 빈 케이던스를 확정한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchSessionBridge.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinator.kt)
-- [x] T034 [US5] 설정과 005 방식 선택에 권한·재설치·재연결 안내 action을 연결한다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt, android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchFailureUiTest.kt)
+- [x] T034 [US5] 설정에 끊긴 워치 "연결 다시 확인" action을 더한다. 설치·권한 action과 005 방식 선택의 권한·끊김 잠금과 "설정으로 가기"는 US1·US2에서 이미 있어 그대로 둔다. app androidTest에는 Compose 테스트 의존성이 없어 UI 검증은 feature/foundation의 Robolectric Compose 테스트로 한다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt, android/feature/foundation/src/test/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreenTest.kt)
 
 **Checkpoint**: watch 장애가 phone 달리기와 기존 기록을 손상시키지 않는다.
 
