@@ -47,6 +47,9 @@ object WatchMessageCodec {
             null
         } catch (_: NoSuchElementException) {
             null
+        } catch (_: IllegalStateException) {
+            // JsonPrimitive.boolean·jsonObject·jsonArray는 타입이 다르면 IllegalStateException을 던진다.
+            null
         }
 
     @Serializable

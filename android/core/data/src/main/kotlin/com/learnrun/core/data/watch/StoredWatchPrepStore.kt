@@ -11,7 +11,11 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/** 앱 전용 파일에 마지막 준비값을 원자적으로 교체한다. 쓰기에 실패하면 이전 준비값을 보존한다. */
+/**
+ * 앱 전용 파일에 마지막 준비값을 원자적으로 교체한다. 쓰기에 실패하면 이전 준비값을 보존한다.
+ * 파일은 있는데 디코딩할 수 없으면(손상·프로토콜 변경) 그 파일을 지우고 이전 값이 없는 것으로 본다. 그래야 다음 준비값으로 복구할 수 있다.
+ * 읽기 자체가 실패한 IO 오류만 실패로 알린다.
+ */
 class StoredWatchPrepStore(
     directory: File,
 ) : WatchPrepStore {
@@ -26,7 +30,9 @@ class StoredWatchPrepStore(
                         DomainResult.Success(null)
                     } else {
                         val prep = WatchMessageCodec.decode(file.readFully()) as? WatchPrepEnvelope
-                        if (prep == null) DomainResult.Failure(DomainError.Unavailable()) else DomainResult.Success(prep)
+                        // 읽을 수 없는 파일을 남겨 두면 플랫폼에 따라 다음 쓰기의 교체가 막힐 수 있어 바로 지운다.
+                        if (prep == null) file.delete()
+                        DomainResult.Success(prep)
                     }
                 } catch (_: IOException) {
                     DomainResult.Failure(DomainError.Unavailable())

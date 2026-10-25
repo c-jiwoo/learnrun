@@ -66,6 +66,12 @@ class WatchPrepTransferTest {
         assertNull(WatchMessageCodec.decode("""{"type":"prep","payload":{},"protocolVersion":"1.0"}""".toByteArray()))
     }
 
+    @Test fun `타입이 다른 autoPause나 weather도 예외 대신 거절한다`() {
+        val bytes = requireNotNull(WatchMessageCodec.encode(envelope)).decodeToString()
+        assertNull(WatchMessageCodec.decode(bytes.replace(Regex("\"autoPause\":(true|false)"), "\"autoPause\":\"yes\"").toByteArray()))
+        assertNull(WatchMessageCodec.decode(bytes.replace(Regex("""\"weather\":\[[^\]]*]"""), "\"weather\":{}").toByteArray()))
+    }
+
     @Test fun `전송 중 즉시 받은 보관 ACK도 성공한다`() =
         runTest {
             val inbox = MutableSharedFlow<WatchMessage>()
