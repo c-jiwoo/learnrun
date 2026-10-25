@@ -13,6 +13,7 @@ import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchProtocol
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -49,14 +50,16 @@ class PhoneWatchPrepSender(
             try {
                 withTimeoutOrNull(timeout.toMillis()) {
                     coroutineScope {
+                        val registered = CompletableDeferred<Unit>()
                         // 즉시 ACK가 와도 놓치지 않도록 전송보다 먼저 수신을 연다.
                         val ack =
                             async(start = CoroutineStart.UNDISPATCHED) {
-                                inbox.messages().filterIsInstance<WatchPrepAck>().first {
+                                inbox.messages { registered.complete(Unit) }.filterIsInstance<WatchPrepAck>().first {
                                     it.runId == snapshot.runId && WatchProtocol.isCompatible(it.protocolVersion)
                                 }
                             }
                         try {
+                            registered.await()
                             when (val sent = outbox.send(envelope)) {
                                 is DomainResult.Failure -> {
                                     sent

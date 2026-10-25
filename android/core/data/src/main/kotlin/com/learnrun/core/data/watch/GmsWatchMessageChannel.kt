@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -45,7 +46,9 @@ class GmsWatchMessageChannel(
         }
     }
 
-    override fun messages(): Flow<WatchMessage> =
+    override fun messages(): Flow<WatchMessage> = messages {}
+
+    override fun messages(onRegistered: () -> Unit): Flow<WatchMessage> =
         callbackFlow {
             val listener =
                 MessageClient.OnMessageReceivedListener { event ->
@@ -53,7 +56,11 @@ class GmsWatchMessageChannel(
                         WatchMessageCodec.decode(event.data)?.let { trySend(it) }
                     }
                 }
-            client.addListener(listener)
+            client
+                .addListener(listener)
+                .addOnSuccessListener {
+                    if (isActive) onRegistered() else client.removeListener(listener)
+                }.addOnFailureListener { close(it) }
             awaitClose { client.removeListener(listener) }
         }
 

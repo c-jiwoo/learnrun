@@ -25,12 +25,17 @@ import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.tracking.TrackingStarts
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -64,6 +69,41 @@ class PhoneWatchSessionBridgeTest {
         )
 
     private val sentCommands get() = watch.sent.filterIsInstance<WatchRunCommand>().map { it.type }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `시각 보정과 측정 시작은 각각 수신 등록이 끝난 뒤 전송한다`() =
+        runTest {
+            val clockRegistered = CompletableDeferred<Unit>()
+            val startRegistered = CompletableDeferred<Unit>()
+            val registrations = ArrayDeque(listOf(clockRegistered, startRegistered))
+            val delayedInbox =
+                object : WatchMessageInbox {
+                    override fun messages(): Flow<WatchMessage> = watch.messages()
+
+                    override fun messages(onRegistered: () -> Unit): Flow<WatchMessage> =
+                        flow {
+                            registrations.removeFirst().await()
+                            onRegistered()
+                            emitAll(watch.messages())
+                        }
+                }
+            val bridge = PhoneWatchSessionBridge(watch, delayedInbox, live, profiles, ids, { currentTime * 1_000_000 })
+            val decision = async { bridge.confirm(request()) }
+
+            runCurrent()
+            assertTrue(watch.sent.isEmpty())
+            advanceTimeBy(2_000)
+            clockRegistered.complete(Unit)
+            runCurrent()
+            assertEquals(1, watch.sent.size)
+            assertTrue(watch.sent.single() is WatchClockPing)
+            assertEquals(2_000_000_000L, (watch.sent.single() as WatchClockPing).phoneSentNanos)
+            startRegistered.complete(Unit)
+
+            assertFalse(decision.await().fellBack)
+            assertEquals(listOf(WatchRunCommandType.START_MEASUREMENT), sentCommands)
+        }
 
     @Test
     fun `워치가 확인하면 runId를 발급해 그대로 시작하고 실시간 수신을 연다`() =

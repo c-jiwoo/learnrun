@@ -17,12 +17,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 
 /** phone이 워치에서 받은 메시지. 실제 구현은 Data Layer 수신이고, 테스트는 대역을 쓴다. */
 interface WatchMessageInbox {
     fun messages(): Flow<WatchMessage>
+
+    /** 등록 없는 메모리 통로의 기본값이다. OS 통로는 재정의해 실제 등록 성공 후 알리고, 실패는 Flow 오류로 전달한다. */
+    fun messages(onRegistered: () -> Unit): Flow<WatchMessage> = messages().onStart { onRegistered() }
 }
 
 /**
