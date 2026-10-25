@@ -177,3 +177,23 @@ cd android
 | 합계 | 2,421 | 0 | 0 | 3 |
 
 테스트·phone/watch fakeDebug APK·변경 모듈 ktlint·feature:prerun/app 린트를 포함한 명령은 `BUILD SUCCESSFUL`로 끝났다(11분 32초, 668개 태스크 중 139개 실행·2개 캐시·527개 UP-TO-DATE). feature:prerun 린트는 issue가 없고 app 린트는 오류 0·기존 경고 5개다. Jenkins MR 파이프라인과 실기기 수동 검증을 실행한 결과는 아니다.
+
+### MR !175 리뷰 보완: 실제 등록 어댑터 테스트
+
+`GmsWatchMessageChannel`에 `MessageClient`를 주입하는 internal 생성자를 추가했다. 기존 `Context` 생성자는 그대로 유지하며 실제 앱의 `Wearable.getMessageClient` 생성·송수신 동작은 바꾸지 않는다. 새 의존성은 없다.
+
+`GmsWatchMessageChannelTest`는 Robolectric의 main looper와 실제 Google `TaskCompletionSource`를 제어해 다음 5개 경로를 직접 검증한다. 기존 `WatchMessageInbox` 대역 테스트를 대체하지 않고 어댑터 경계의 검증을 추가한다.
+
+- 등록 Task 완료 전에는 준비를 알리지 않고 성공 후 한 번 알린다.
+- 정상 등록 후 구독 취소 시 등록했던 리스너를 해제한다.
+- 등록 실패 시 준비를 알리지 않고 오류 종류·메시지를 Flow로 전달하며 리스너를 해제한다.
+- 구독 취소 후 Task가 성공하면 준비를 알리지 않고 늦게 등록된 리스너를 다시 해제한다.
+- Task 성공 콜백이 main looper에서 대기 중일 때 구독을 취소해도 같은 정리 규칙을 적용한다.
+
+새 테스트 5개는 모두 통과했다. 전체 테스트 결과는 core:domain 1,459개·core:data 712개·feature:prerun 120개·app 110개·wear 25개로 총 2,426개이며 실패·오류 0, 기존 SKIP 3개다. 중간 실패한 테스트 실행을 최종 건수에 합산하지 않는다.
+
+다음 명령은 `BUILD SUCCESSFUL`로 끝났다(5분 19초, 670개 태스크 중 38개 실행·632개 UP-TO-DATE). 변경 없는 테스트는 앞선 성공 결과를 재사용했다. phone/watch APK, core:data ktlint, feature:prerun/app 린트도 통과했다. feature:prerun 린트는 issue가 없고 app 린트는 오류 0·기존 경고 5개다. 무선 통신이나 실기기 검증을 추가로 수행한 것은 아니다.
+
+```powershell
+.\gradlew.bat :core:data:ktlintFormat :core:domain:test :core:data:testFakeDebugUnitTest :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :wear:testFakeDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug :core:data:ktlintCheck :feature:prerun:lintDebug :app:lintFakeDebug --console=plain --max-workers=2 --no-daemon
+```
