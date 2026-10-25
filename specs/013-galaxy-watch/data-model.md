@@ -136,7 +136,7 @@ DeleteAccountData(deletionRequestId, protocolVersion)
 | `source` | `HEALTH_CONNECT` |
 | `importedAt` | 앱 반영 시각 |
 
-원본은 011 추이에 넘기고, 가장 최근 값은 같은 날 직접 입력이 없을 때만 프로필 현재 체중에 반영한다. 체중 줄이기 목표 축은 만들지 않는다.
+유효 원본은 모두 011 `WeightRecordRepository.upsertFromHealthConnect`로 넘긴다. 가장 최근 값을 프로필 현재 체중에 반영할지는 011 `CurrentWeightPolicy`가 같은 날 직접 입력을 우선해 정하며, 013은 `currentWeightKg`를 직접 patch하지 않는다(011 data-model 1절). 체중 줄이기 목표 축은 만들지 않는다.
 
 ## 11. StoredWatchRun
 

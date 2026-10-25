@@ -118,7 +118,7 @@ Epic: S15P31E104-166
 ### Implementation for User Story 4
 
 - [x] T028 [US4] 마지막 동기화 이후 Health Connect 체중을 읽고 originId로 중복을 제거하는 reader와 동기화 토큰 저장을 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthConnectWeightReader.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthConnectSyncStore.kt)
-- [x] T029 [US4] 유효 체중을 011 추이 입력 경계와 001 프로필에 전달하되 같은 날 직접 입력을 우선하는 coordinator를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthWeightImportCoordinator.kt)
+- [x] T029 [US4] 유효 체중을 011 `WeightRecordRepository.upsertFromHealthConnect`로 넘기는 coordinator를 구현한다. 같은 날 직접 입력 우선과 001 프로필 현재 체중 반영은 011 `CurrentWeightPolicy`가 하고 013은 프로필을 직접 patch하지 않는다(011 data-model 1절) (android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthWeightImportCoordinator.kt)
 - [x] T030 [US4] 앱 시작 시 체중 동기화를 실행하고 권한 거절 상태를 설정 화면에 연결한다 (android/app/src/main/kotlin/com/learnrun/app/watch/HealthConnectStartupSync.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt)
 
 **Checkpoint**: 체중 정보가 목표 축과 무관하게 프로필·추이로 들어간다.
