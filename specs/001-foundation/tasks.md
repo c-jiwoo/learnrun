@@ -262,6 +262,8 @@ Epic: S15P31E104-82
 - [x] T115 [US4] Android에서 서버 변경분을 cursor로 받아 Room에 반영하고 CONFLICT를 병합하는 `ChangePuller`·`ConflictMerger`를 만들어 `SyncCoordinatorImpl`에 연결한다. 완료된 run을 처음 저장하면 `RunCompleted(origin=SYNC_RESTORE)`를 낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ChangePuller.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ConflictMerger.kt)
 - [x] T116 [US4] 동기화 대기·지연 상태를 사용자에게 보여 주는 공통 표시(대기 건수, Doze 등으로 늦어짐)를 만든다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/SyncStatusBanner.kt)
 - [x] T148 run 동기화 서버 코드(`RunSyncService`·`RunQueryService`·payload 검증·entity)와 테스트를 Java로 옮긴다. 계정 잠금·동시성 동작 그대로 (T106~T108·T111~T114 변경) (server/src/main/java/com/learnrun/run/, server/src/test/java/com/learnrun/run/) (S15P31E104-106)
+- [x] T179 [US4] 서버가 24시간 넘게 종료되지 않은 run을 만료로 표시한다(009 T090 결정). 매시간 배치가 `expired_at`·revision·change_log를 쓰고 `RunView`에 `expiredAt`을 더한다. 행은 지우지 않고, 만료 뒤 종료 tracking이 오면 받아서 만료를 푼다 (T113·T114 변경) (server/src/main/java/com/learnrun/run/) (S15P31E104-264)
+- [x] T180 [US4] Android 복원·변경분 수신에서 만료된 미종료 run은 이 기기에 보낼 outbox 행이 없을 때 로컬에서 지운다. 보낼 행이 있으면 두고 전송 뒤 서버가 만료를 푼다 (T095·T115 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/) (S15P31E104-264)
 
 **Checkpoint**: quickstart 1-3(재설치 복원)과 4-1~4-7이 `serverDebug`에서 통과한다.
 
