@@ -106,6 +106,8 @@ dependencies {
     debugImplementation(project(":core:fixtures"))
     // 009 Macrobenchmark 진입점(src/benchmark)이 결과 화면에 넣을 기록과 DEM 지연 fake를 만든다. release에는 들어가지 않는다.
     "benchmarkImplementation"(project(":core:fixtures"))
+    "benchmarkImplementation"(libs.room.runtime)
+    "benchmarkImplementation"(libs.paging.compose)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 

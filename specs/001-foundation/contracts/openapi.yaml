@@ -104,11 +104,13 @@ paths:
         서버 수신 순서의 필드별 last-write. 생략은 유지, nullable 필드의 null은 삭제다.
         동일 mutationId 재전송은 재적용하지 않는다. 스테이지 상태가 생긴 뒤 주간 빈도 직접 변경은
         422 RESERVATION_REQUIRED이며 foundation의 GoalChange로 예약한다. 축·목표·목표 거리는 바로 바뀐다.
+        축·목표·목표 거리를 보내면 저장 전에 002 목표 범위를 검사하고, 위반은 422이며 error.code·details.code가
+        002 GoalValidationCode, details.field가 위반 필드다(T156).
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProfilePatch'}}}}
       responses:
         '200': {description: 갱신된 값, content: {application/json: {schema: {$ref: '#/components/schemas/ProfileView'}}}}
         '409': {$ref: '#/components/responses/Failure', description: 'MUTATION_CONFLICT. 같은 mutationId에 다른 본문'}
-        '422': {$ref: '#/components/responses/Failure', description: 'RESERVATION_REQUIRED. details.field에 막힌 필드(weeklyFrequency)'}
+        '422': {$ref: '#/components/responses/Failure', description: 'RESERVATION_REQUIRED(details.field=weeklyFrequency) 또는 002 GoalValidationCode(details.code·details.field)'}
         default: {$ref: '#/components/responses/Failure'}
   /consent-documents:
     get:

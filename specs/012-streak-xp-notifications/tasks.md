@@ -26,6 +26,7 @@ Epic: S15P31E104-241
 - [x] T002 [P] 서버 `engagement` package 하위 구조(xp·streak·notification·api) 생성 (server/src/main/java/com/learnrun/engagement/)
 - [x] T003 [P] XP 표 단일 원본 작성: version `1.0.0`, 유지·도전·인터벌·측정 완료 10, 통과 보너스 10 (shared/engagement/xp-rules.json)
 - [x] T083 (T001 변경) 테스트가 아직 없는 `feature:engagement`에서 Gradle이 `failOnNoDiscoveredTests`로 CI 단위 테스트를 실패시켜 끈다(011 `feature:records`와 같다) (android/feature/engagement/build.gradle.kts)
+- [x] T085 (T001 변경) dev의 011이 공용 모듈에 paging을 더해 `feature:engagement` lockfile이 맞지 않아 Jenkins가 의존성 해석에 실패한다. `--write-locks`로 lockfile을 다시 만든다 (android/feature/engagement/gradle.lockfile)
 
 ---
 
@@ -49,6 +50,7 @@ Epic: S15P31E104-241
 
 - [x] T079 (T008 변경) V26이 붙어도 004 서버 migration 테스트가 V25 적용을 확인하도록 기대값을 첫 migration만 보게 고친다 (server/src/test/java/com/learnrun/stage/StageMigrationEmbeddedPostgresTest.java)
 - [x] T082 (T008 변경) dev에 013 `V26__run_supplemented_heart_rate.sql`이 먼저 들어와 012 migration을 `V27__engagement.sql`로 옮기고 엔티티·테스트 주석의 버전을 맞춘다 (server/src/main/resources/db/migration/V27__engagement.sql)
+- [x] T084 (T007 변경) dev에 011이 Room DB 11~13을 먼저 써서 012 표를 DB 14(AutoMigration 13→14)로 옮긴다. 012가 만든 `11.json`은 011 schema로 바꾸고 `14.json`을 export한다. 001·004·006·011 migration 테스트의 최신 버전 기대값을 14로 올리고 13→14 경로를 더하며, 옛 DB를 schema로 만들 때 view(011 `completed_records`)도 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/db/LearnRunDatabase.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/stage/StageMigrationsTest.kt)
 
 **Checkpoint**: 모델·저장 구조·fake port 준비 완료
 
