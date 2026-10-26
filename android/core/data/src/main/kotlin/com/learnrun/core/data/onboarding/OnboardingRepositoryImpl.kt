@@ -4,7 +4,10 @@ import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.onboarding.remote.OnboardingApi
+import com.learnrun.core.data.onboarding.remote.OnboardingProgressMutationDto
+import com.learnrun.core.data.onboarding.remote.toFieldsDto
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.data.repository.write
@@ -41,9 +44,8 @@ import javax.inject.Inject
 /**
  * 온보딩 진행 상태 저장소(002 data-model 2절, research R1).
  * 단계 저장은 프로필 값·`PATCH /me/profile` outbox·진행 상태를 한 Room 트랜잭션에 쓴다. 001 코드는 고치지 않고
- * 001 ProfileRepository.patch 대신 같은 트랜잭션에서 프로필을 직접 쓴다. 001 클라이언트 잠금(주간 빈도가 있으면 예약만)이
- * 온보딩 중 목표 재저장을 막기 때문이다. 서버는 스테이지가 있을 때만 막는다(research R5).
- * 진행 상태 전송(`PUT /me/onboarding`)은 001 T152 등록 지점이 생기면 T092에서 붙인다. 그 전에는 Room에만 있다.
+ * 진행 상태는 001 RegisteredMutation으로 등록해 프로필 바로 뒤에 전송한다(T092).
+ * 서버 revision은 첫 전송 때 확정하고, 복원 충돌과 완료 거절은 OnboardingMutation이 처리한다.
  */
 class OnboardingRepositoryImpl
     @Inject
@@ -97,6 +99,7 @@ class OnboardingRepositoryImpl
                                 progress.advance(input.step, now).map { it.withAnswer(input) }
                             }.map { saved ->
                                 db.onboardingProgressDao().upsert(saved.toEntity(storedProgress))
+                                enqueue(db, saved)
                                 saved
                             }
                     }.also { if (it is DomainResult.Success) unsavedStarts.remove(userId) }
@@ -115,16 +118,26 @@ class OnboardingRepositoryImpl
                         val stored = db.onboardingProgressDao().get(userId.toString())
                         val progress = stored?.toDomain() ?: OnboardingProgress.start(userId, unsavedStarts[userId] ?: clock.now())
                         progress.advance(OnboardingStep.COMPLETED, clock.now()).map { completed ->
+                            val saved = completed.copy(reminderOutcome = completed.reminderOutcome ?: ReminderOutcome.SKIPPED)
                             db.onboardingProgressDao().upsert(
-                                completed
-                                    .copy(
-                                        reminderOutcome =
-                                            completed.reminderOutcome ?: ReminderOutcome.SKIPPED,
-                                    ).toEntity(stored),
+                                saved.toEntity(stored),
                             )
+                            enqueue(db, saved)
                         }
                     }.also { if (it is DomainResult.Success) unsavedStarts.remove(userId) }
             }
+
+        private suspend fun enqueue(
+            db: LearnRunDatabase,
+            progress: OnboardingProgress,
+        ) {
+            outbox.registered(db, progress.userId, progress.userId, OnboardingMutation.TYPE) { mutationId ->
+                NetworkJson.json.encodeToString(
+                    OnboardingProgressMutationDto.serializer(),
+                    OnboardingProgressMutationDto(mutationId.value, -1, progress.toFieldsDto()),
+                )
+            }
+        }
 
         private suspend fun ensureStarted(
             db: LearnRunDatabase,
@@ -164,7 +177,7 @@ class OnboardingRepositoryImpl
             val body = response.body()?.takeIf { response.isSuccessful && it.userId == userId.value } ?: return Restore.Failed
             if (body.revision == 0L) return Restore.NotStarted
             val entity = body.toDomain()?.toEntity(null) ?: return Restore.Failed
-            return Restore.Found(entity.copy(revision = body.revision, updatedAt = body.updatedAt))
+            return Restore.Found(entity.copy(revision = body.revision, updatedAt = body.updatedAt, changeSeq = body.changeSeq))
         }
 
         private sealed interface Restore {
