@@ -15,4 +15,5 @@ public record RunView(
     @Nullable Judgement judgement,
     SectionRevisions sectionRevisions,
     long revision,
-    Instant updatedAt) {}
+    Instant updatedAt,
+    @Nullable Instant expiredAt) {}

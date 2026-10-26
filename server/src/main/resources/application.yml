@@ -31,6 +31,10 @@ spring:
 
 # 비밀값은 환경 변수로만 받는다. 값은 프로필별 파일에서 바인딩한다.
 learnrun:
+  # 001 T179: 시작 뒤 이 시간이 지나도 종료되지 않은 run을 만료로 표시한다(행은 두고 expired_at만 쓴다). 매시 실행.
+  run-expiry:
+    after: 24h
+    cron: "0 0 * * * *"
   # 010 AI 한 줄 피드백(specs/010-ai-feedback research R7·R8·R10·R12·R14). 시간·횟수는 모두 초안 값이다.
   feedback:
     # fake | gms. gms는 아래 gms 값이 모두 채워졌을 때만 켜지고, 아니면 기동 경고 뒤 fake를 쓴다.

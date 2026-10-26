@@ -244,6 +244,8 @@ public class RunSyncService {
     run.setTracking(write(after));
     run.setCompleted(after.completed());
     run.setEndedAt(after.endedAt());
+    // 만료(RunExpiryJob) 뒤 늦게 온 종료 기록은 그대로 받고 만료 표시를 푼다.
+    if (after.endedAt() != null) run.setExpiredAt(null);
     run.setTrackingRevision(run.getTrackingRevision() + 1);
     return true;
   }
