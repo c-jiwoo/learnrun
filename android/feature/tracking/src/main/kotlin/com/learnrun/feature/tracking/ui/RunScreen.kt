@@ -316,6 +316,8 @@ private fun NoticeCard(
             RunNotice.NOTIFICATION_OFF -> stringResource(R.string.run_notice_notification)
             RunNotice.CADENCE_UNAVAILABLE -> stringResource(R.string.run_notice_cadence)
             RunNotice.VOICE_UNAVAILABLE -> stringResource(R.string.run_notice_voice)
+            RunNotice.WATCH_START_FAILED -> stringResource(R.string.run_notice_watch_start_failed)
+            RunNotice.WATCH_DISCONNECTED -> stringResource(R.string.run_notice_watch_disconnected)
         }
     Row(
         modifier =

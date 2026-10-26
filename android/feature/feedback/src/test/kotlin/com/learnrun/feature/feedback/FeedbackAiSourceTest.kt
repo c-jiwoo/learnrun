@@ -1,18 +1,12 @@
 package com.learnrun.feature.feedback
 
 import app.cash.turbine.test
-import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.port.FeedbackEmptyReason
-import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.report.slot.AiFeedbackState
 import com.learnrun.core.fixtures.fake.FixedClock
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -35,7 +29,7 @@ class FeedbackAiSourceTest {
     @Test
     fun `진입 8초 안에 문장이 오면 READY로 바꾸고 노출을 한 번 남긴다`() =
         runTest {
-            val repository = FakeRepository(FeedbackView.Waiting)
+            val repository = FakeFeedbackRepository(FeedbackView.Waiting)
             val source = FeedbackAiSource(repository, clock)
 
             source.observe(runId).map { it.state }.test {
@@ -55,7 +49,7 @@ class FeedbackAiSourceTest {
     @Test
     fun `8초 동안 문장이 없으면 접고 그 뒤 도착한 문장은 띄우지 않는다`() =
         runTest {
-            val repository = FakeRepository(FeedbackView.Waiting)
+            val repository = FakeFeedbackRepository(FeedbackView.Waiting)
             val source = FeedbackAiSource(repository, clock)
 
             source.observe(runId).map { it.state }.test {
@@ -73,8 +67,8 @@ class FeedbackAiSourceTest {
     fun `다시 열면 이미 띄운 run만 READY이고 새로 polling하지 않는다`() =
         runTest {
             val earlier = now.minusSeconds(120)
-            val shown = FakeRepository(ready.copy(shownOnResultAt = earlier.plusSeconds(3)), openedAt = earlier)
-            val notShown = FakeRepository(ready, openedAt = earlier)
+            val shown = FakeFeedbackRepository(ready.copy(shownOnResultAt = earlier.plusSeconds(3)), openedAt = earlier)
+            val notShown = FakeFeedbackRepository(ready, openedAt = earlier)
 
             FeedbackAiSource(shown, clock).observe(runId).map { it.state }.test {
                 assertEquals(AiFeedbackState.READY, awaitItem())
@@ -91,8 +85,8 @@ class FeedbackAiSourceTest {
     @Test
     fun `실패는 접고 무효 측정은 자리를 그리지 않으며 진입도 남기지 않는다`() =
         runTest {
-            val failed = FakeRepository(FeedbackView.Empty(FeedbackEmptyReason.FAILED))
-            val invalid = FakeRepository(FeedbackView.Empty(FeedbackEmptyReason.NOT_APPLICABLE))
+            val failed = FakeFeedbackRepository(FeedbackView.Empty(FeedbackEmptyReason.FAILED))
+            val invalid = FakeFeedbackRepository(FeedbackView.Empty(FeedbackEmptyReason.NOT_APPLICABLE))
 
             FeedbackAiSource(failed, clock).observe(runId).map { it.state }.test {
                 assertEquals(AiFeedbackState.EXPIRED, awaitItem())
@@ -108,7 +102,7 @@ class FeedbackAiSourceTest {
     @Test
     fun `READY 자리에는 문장과 run id가 담긴다`() =
         runTest {
-            val repository = FakeRepository(ready)
+            val repository = FakeFeedbackRepository(ready)
 
             FeedbackAiSource(repository, clock).observe(runId).test {
                 val slot = awaitItem()
@@ -117,49 +111,4 @@ class FeedbackAiSourceTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
-
-    private class FakeRepository(
-        initial: FeedbackView,
-        private val openedAt: Instant? = null,
-    ) : FeedbackRepository {
-        val views = MutableStateFlow(initial)
-        val opened = mutableListOf<Instant>()
-        val shown = mutableListOf<Instant>()
-        val pollingUntil = mutableListOf<Instant>()
-
-        override fun observe(runId: RunId): Flow<FeedbackView> = views
-
-        override suspend fun request(runId: RunId): DomainResult<Unit> = DomainResult.Success(Unit)
-
-        override fun startResultPolling(
-            runId: RunId,
-            until: Instant,
-            scope: CoroutineScope,
-        ): Job {
-            pollingUntil += until
-            return Job()
-        }
-
-        override suspend fun markResultOpened(
-            runId: RunId,
-            at: Instant,
-        ): Instant {
-            opened += at
-            return openedAt ?: opened.first()
-        }
-
-        override suspend fun markShownOnResult(
-            runId: RunId,
-            at: Instant,
-        ) {
-            shown += at
-        }
-
-        override suspend fun markHelpful(
-            runId: RunId,
-            at: Instant,
-        ): DomainResult<Unit> = DomainResult.Success(Unit)
-
-        override suspend fun syncChanges(): DomainResult<Unit> = DomainResult.Success(Unit)
-    }
 }

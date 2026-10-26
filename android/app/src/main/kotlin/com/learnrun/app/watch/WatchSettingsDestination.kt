@@ -78,8 +78,8 @@ fun WatchSettingsDestination(
                     context.startActivitySafely(HealthConnectPermissionStore.settingsIntent(available))
                 }
 
-                // 뒤로·연결·해제는 Route가 처리한다.
-                WatchSettingsAction.Back, WatchSettingsAction.Connect, WatchSettingsAction.Disconnect -> {
+                // 뒤로·연결·해제·다시 확인은 Route가 처리한다.
+                WatchSettingsAction.Back, WatchSettingsAction.Connect, WatchSettingsAction.Disconnect, WatchSettingsAction.Reconnect -> {
                     Unit
                 }
             }

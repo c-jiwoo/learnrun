@@ -66,16 +66,16 @@ Epic: S15P31E104-166
 
 ### Tests for User Story 2
 
-- [ ] T013 [P] [US2] command 중복 방지, 시작 ACK 10초 timeout, 단조 시각 offset, live packet 순서·중복·신뢰 표시와 심박 간격·최대 심박·zone 경계 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchLiveProtocolTest.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/HeartRatePolicyTest.kt)
-- [ ] T014 [P] [US2] 기존 006 `WatchLiveData`에 보정된 샘플만 방출하고 fallback 뒤 늦은 샘플을 버리는 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchLiveDataSourceTest.kt)
+- [x] T013 [P] [US2] command 중복 방지, 시작 ACK 10초 timeout, 단조 시각 offset, live packet 순서·중복·신뢰 표시와 심박 간격·최대 심박·zone 경계 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchLiveProtocolTest.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/HeartRatePolicyTest.kt)
+- [x] T014 [P] [US2] 기존 006 `WatchLiveData`에 보정된 샘플만 방출하고 fallback 뒤 늦은 샘플을 버리는 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchLiveDataSourceTest.kt)
 
 ### Implementation for User Story 2
 
-- [ ] T015 [P] [US2] watch에서 Health Services 운동 세션으로 심박·케이던스를 수집하고 비정상 심박을 `trusted=false`로 보존한다 (android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseSensor.kt)
-- [ ] T016 [P] [US2] phone 명령과 시각 동기화 요청을 처리하고 commandSeq별 ACK를 보내는 watch message router를 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearMessageRouter.kt, android/wear/src/main/kotlin/com/learnrun/wear/connection/WearClockSync.kt)
-- [ ] T017 [US2] 실시간 packet을 Data Layer로 보내고 phone 단조 시각으로 보정해 기존 `WatchLiveData`를 구현하며, 비정상·드문 심박 표시와 프로필 나이 기반 최대 심박·zone 계산 정책을 적용한다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearLiveSender.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchLiveDataSource.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/HeartRatePolicy.kt)
-- [ ] T018 [US2] 006 세션 수명주기와 watch command를 연결하고 시작 ACK가 10초 안에 없으면 PHONE으로 한 번만 전환·안내한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchSessionBridge.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchModule.kt)
-- [ ] T019 [US2] PHONE_WATCH 시작부터 001 심박·케이던스 저장까지 fake Data Layer 통합 테스트를 추가한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/PhoneWatchLiveRunTest.kt)
+- [x] T015 [P] [US2] watch에서 Health Services 운동 세션으로 심박·케이던스를 수집하고 비정상 심박을 `trusted=false`로 보존한다 (android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseSensor.kt)
+- [x] T016 [P] [US2] phone 명령과 시각 동기화 요청을 처리하고 commandSeq별 ACK를 보내는 watch message router를 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearMessageRouter.kt, android/wear/src/main/kotlin/com/learnrun/wear/connection/WearClockSync.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchLiveProtocol.kt, android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseSensor.kt)
+- [x] T017 [US2] 실시간 packet을 Data Layer로 보내고 phone 단조 시각으로 보정해 기존 `WatchLiveData`를 구현하며, 비정상·드문 심박 표시와 프로필 나이 기반 최대 심박·zone 계산 정책을 적용한다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearLiveSender.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchLiveDataSource.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/HeartRatePolicy.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchLiveProtocol.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchMessageCodec.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchMessageCodecTest.kt, android/wear/src/main/kotlin/com/learnrun/wear/connection/WearMessageListenerService.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/GmsWatchMessageChannel.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchDataLayerClient.kt, android/wear/src/main/kotlin/com/learnrun/wear/connection/GmsWearPhoneOutbox.kt, android/wear/src/main/kotlin/com/learnrun/wear/connection/WearWatchRuntime.kt, android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseService.kt, android/wear/src/main/AndroidManifest.xml, android/wear/src/test/kotlin/com/learnrun/wear/connection/WearMessageRouterTest.kt, android/wear/build.gradle.kts)
+- [x] T018 [US2] 006 세션 수명주기와 watch command를 연결하고, PHONE_WATCH 기록을 만들기 전에 워치 시작을 확인해 10초 안에 ACK가 없으면 PHONE으로 바꿔 시작하고 한 번 안내한다. 001 start 영역은 저장 뒤 바꿀 수 없으므로 006 `RunSessionControllerImpl.start`에 013 `WatchMeasurementStarter` 선택 주입과 스냅샷 `watchStartFailed` 안내를 추가한다. 일시정지·재개는 MANUAL만 전달한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchMeasurementStarter.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchSessionBridge.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/watch/PhoneWatchSessionBridgeTest.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/tracking/RunSessionState.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunSessionControllerImpl.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/di/TrackingModule.kt, specs/006-run-tracking-coach/contracts/run-session.md, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunViewModel.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, android/app/src/test/kotlin/com/learnrun/app/watch/PhoneWatchStartFallbackTest.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchModule.kt)
+- [x] T019 [US2] PHONE_WATCH 시작부터 001 심박·케이던스 저장까지 fake Data Layer 통합 테스트를 추가한다. CI에서 돌도록 instrumentation 대신 Robolectric으로 실제 006 controller·엔진·Room과 013 bridge를 잇고, T018 시작 확인 테스트와 준비 코드를 공유한다 (android/app/src/test/kotlin/com/learnrun/app/watch/PhoneWatchLiveRunTest.kt, android/app/src/test/kotlin/com/learnrun/app/watch/RunControllerHarness.kt)
 
 **Checkpoint**: PHONE_WATCH 실시간 수집이 006과 독립적으로 연결된다.
 
@@ -89,16 +89,17 @@ Epic: S15P31E104-166
 
 ### Tests for User Story 3
 
-- [ ] T020 [P] [US3] `(runId, seq)` 재전송 중복 제거, watch 우선 병합, Health Connect 심박 보충, 케이던스 미보충 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchSampleMergeTest.kt)
-- [ ] T021 [P] [US3] 종료 직후·10분 뒤·다음 앱 실행의 심박 공백 보충 coordinator 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinatorTest.kt)
+- [x] T020 [P] [US3] `(runId, seq)` 재전송 중복 제거, watch 우선 병합, Health Connect 심박 보충, 케이던스 미보충 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchSampleMergeTest.kt)
+- [x] T021 [P] [US3] 종료 직후·10분 뒤·다음 앱 실행의 심박 공백 보충 coordinator 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinatorTest.kt)
 
 ### Implementation for User Story 3
 
-- [ ] T022 [P] [US3] watch 샘플 버퍼와 ACK 이후 삭제·재연결 재전송을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/storage/BufferedWatchSampleStore.kt, android/wear/src/main/kotlin/com/learnrun/wear/connection/WearRetrySender.kt)
-- [ ] T023 [P] [US3] 출처 우선순위와 심박 공백 계산을 순수 규칙으로 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchSampleMerge.kt)
-- [ ] T024 [US3] 종료된 기록에 심박 샘플을 보충할 수 있도록 001 `TrackingSupplement`·보충 그룹 계약과 Room·Fake·동기화 병합 구현을 확장하고 회귀 테스트를 추가한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/port/RunRepository.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/model/run/RunRecord.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/RunRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ConflictMerger.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fake/InMemoryRunRepository.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/repository/RunTrackingSupplementTest.kt)
-- [ ] T025 [US3] Health Connect 심박 reader와 종료 기록 심박 보충 adapter를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthConnectHeartRateReader.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinator.kt)
-- [ ] T026 [US3] 종료 뒤 10분과 다음 앱 실행에 보충을 재시도하는 worker를 연결한다 (android/app/src/main/kotlin/com/learnrun/app/watch/WatchSyncWorker.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchModule.kt)
+- [x] T022 [P] [US3] watch 샘플 버퍼와 ACK 이후 삭제·재연결 재전송을 구현한다. phone이 받은 seq를 알리는 누적 packet ACK 메시지를 프로토콜과 직렬화에 더한다 (android/wear/src/main/kotlin/com/learnrun/wear/storage/BufferedWatchSampleStore.kt, android/wear/src/main/kotlin/com/learnrun/wear/connection/WearRetrySender.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchLiveProtocol.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchMessageCodec.kt)
+- [x] T023 [P] [US3] 출처 우선순위와 심박 공백 계산을 순수 규칙으로 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchSampleMerge.kt)
+- [x] T024 [US3] 종료된 기록에 심박 샘플을 보충할 수 있도록 001 `TrackingSupplement`·보충 그룹 계약과 Room·Fake·동기화 병합 구현을 확장하고 회귀 테스트를 추가한다. 심박 묶음은 늦게 들어오는 Health Connect 값을 위해 기존 표본을 두고 더하기만 하는 변경을 여러 번 받으며, 001 data-model과 서버 보충 검증도 함께 고친다 (specs/001-foundation/data-model.md, server/src/main/java/com/learnrun/run/SupplementGroup.java, server/src/main/java/com/learnrun/run/RunPayloadValidator.java, android/core/domain/src/main/kotlin/com/learnrun/core/domain/port/RunRepository.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/model/run/RunRecord.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/RunRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ConflictMerger.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/fake/InMemoryRunRepository.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/repository/RunTrackingSupplementTest.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/sync/ConflictMergeAndRestoreTest.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/watch/WatchSampleMerge.kt, server/src/test/java/com/learnrun/run/RunPayloadValidatorTest.java)
+- [x] T025 [US3] Health Connect 심박 reader와 종료 기록 심박 보충 adapter를 구현하고, 보충을 저장한 뒤 008 `HeartRateBackfillNotifications.notifyStored`로 알린다 (android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthConnectHeartRateReader.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinator.kt)
+- [x] T026 [US3] 종료 뒤 10분과 다음 앱 실행에 보충을 재시도하는 worker를 연결한다 (android/app/src/main/kotlin/com/learnrun/app/watch/WatchSyncWorker.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchModule.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchBackfillStartup.kt, android/app/src/main/kotlin/com/learnrun/app/LearnRunApplication.kt, android/app/src/test/kotlin/com/learnrun/app/watch/WatchBackfillStartupTest.kt)
+- [x] T051 [US3] phone이 받은 워치 packet에 누적 ACK를 보내고, 실시간 기록에 들어가지 못한 재전송 샘플은 run별 시각 보정값으로 phone 시각에 맞춰 종료 기록 심박 보충(WATCH_RETRY)으로 넣는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchRetryCollector.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchClockStore.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchRetryCollectorTest.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchModule.kt)
 
 **Checkpoint**: 연결이 끊겨도 가능한 심박 구간을 나중에 복구할 수 있다.
 
@@ -112,13 +113,13 @@ Epic: S15P31E104-166
 
 ### Tests for User Story 4
 
-- [ ] T027 [P] [US4] 원본 중복, 30~200kg 범위, 최신값, 같은 날 직접 입력 우선순위와 앱 실행 후 10초 이내 반영 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/health/HealthConnectWeightReaderTest.kt)
+- [x] T027 [P] [US4] 원본 중복, 30~200kg 범위, 최신값, 같은 날 직접 입력 우선순위와 앱 실행 후 10초 이내 반영 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/health/HealthConnectWeightReaderTest.kt)
 
 ### Implementation for User Story 4
 
-- [ ] T028 [US4] 마지막 동기화 이후 Health Connect 체중을 읽고 originId로 중복을 제거하는 reader와 동기화 토큰 저장을 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthConnectWeightReader.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthConnectSyncStore.kt)
-- [ ] T029 [US4] 유효 체중을 011 추이 입력 경계와 001 프로필에 전달하되 같은 날 직접 입력을 우선하는 coordinator를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthWeightImportCoordinator.kt)
-- [ ] T030 [US4] 앱 시작 시 체중 동기화를 실행하고 권한 거절 상태를 설정 화면에 연결한다 (android/app/src/main/kotlin/com/learnrun/app/watch/HealthConnectStartupSync.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt)
+- [x] T028 [US4] 마지막 동기화 이후 Health Connect 체중을 읽고 originId로 중복을 제거하는 reader와 동기화 토큰 저장을 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthConnectWeightReader.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthConnectSyncStore.kt)
+- [x] T029 [US4] 유효 체중을 011 `WeightRecordRepository.upsertFromHealthConnect`로 넘기는 coordinator를 구현한다. 같은 날 직접 입력 우선과 001 프로필 현재 체중 반영은 011 `CurrentWeightPolicy`가 하고 013은 프로필을 직접 patch하지 않는다(011 data-model 1절) (android/core/data/src/main/kotlin/com/learnrun/core/data/health/HealthWeightImportCoordinator.kt)
+- [x] T030 [US4] 앱 시작 시 체중 동기화를 실행하고 권한 거절 상태를 설정 화면에 연결한다 (android/app/src/main/kotlin/com/learnrun/app/watch/HealthConnectStartupSync.kt, android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt)
 
 **Checkpoint**: 체중 정보가 목표 축과 무관하게 프로필·추이로 들어간다.
 
@@ -132,13 +133,13 @@ Epic: S15P31E104-166
 
 ### Tests for User Story 5
 
-- [ ] T031 [P] [US5] 연결 끊김 1회 안내, 심박 끊김 구간, 케이던스 공백, 권한 회수·앱 삭제·재설치 상태 전이 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchFailurePolicyTest.kt)
+- [x] T031 [P] [US5] 연결 끊김 1회 안내, 심박 끊김 구간, 케이던스 공백, 권한 회수·앱 삭제·재설치 상태 전이 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchFailurePolicyTest.kt)
 
 ### Implementation for User Story 5
 
-- [ ] T032 [P] [US5] node·앱·운동 권한 변경을 관찰해 현재 상태를 즉시 갱신하고 재설치 뒤 권한을 다시 요구한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchAvailabilityObserver.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchPermissionCoordinator.kt)
-- [ ] T033 [US5] 006 세션을 종료하지 않고 연결 끊김을 한 번 알리며 채우지 못한 심박 구간과 빈 케이던스를 확정한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchSessionBridge.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinator.kt)
-- [ ] T034 [US5] 설정과 005 방식 선택에 권한·재설치·재연결 안내 action을 연결한다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt, android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchFailureUiTest.kt)
+- [x] T032 [P] [US5] node·앱·운동 권한 변경을 관찰해 현재 상태를 즉시 갱신하고 재설치 뒤 권한을 다시 요구한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchAvailabilityObserver.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchPermissionCoordinator.kt)
+- [x] T033 [US5] 006 세션을 종료하지 않고 연결 끊김을 한 번 알리며 채우지 못한 심박 구간과 빈 케이던스를 확정한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PhoneWatchSessionBridge.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchBackfillCoordinator.kt)
+- [x] T034 [US5] 설정에 끊긴 워치 "연결 다시 확인" action을 더한다. 설치·권한 action과 005 방식 선택의 권한·끊김 잠금과 "설정으로 가기"는 US1·US2에서 이미 있어 그대로 둔다. app androidTest에는 Compose 테스트 의존성이 없어 UI 검증은 feature/foundation의 Robolectric Compose 테스트로 한다 (android/feature/foundation/src/main/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreen.kt, android/feature/foundation/src/test/kotlin/com/learnrun/feature/foundation/watch/WatchSettingsScreenTest.kt)
 
 **Checkpoint**: watch 장애가 phone 달리기와 기존 기록을 손상시키지 않는다.
 

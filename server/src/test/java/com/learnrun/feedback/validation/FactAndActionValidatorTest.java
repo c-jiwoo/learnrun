@@ -13,12 +13,14 @@ import com.learnrun.run.Recommendation;
 import com.learnrun.run.RecommendationKind;
 import com.learnrun.run.Report;
 import com.learnrun.run.RunSamples;
+import com.learnrun.shared.coach.CoachRules;
 import com.learnrun.stage.RunKind;
 import com.learnrun.support.TestObjectMapper;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.DefaultResourceLoader;
 
 /** T020: 형식·개수·숫자 일치·행동 일치 검사(research R6). 처음 실패한 검사의 사유만 남긴다. */
 class FactAndActionValidatorTest {
@@ -26,7 +28,9 @@ class FactAndActionValidatorTest {
       new FeedbackInputAssembler.Extras(12, "CURRENT");
 
   private final FeedbackOutputValidator validator =
-      FeedbackOutputValidator.standard(TestObjectMapper.instance);
+      FeedbackOutputValidator.standard(
+          TestObjectMapper.instance,
+          new CoachRules(new DefaultResourceLoader(), "classpath:" + CoachRules.RESOURCE_PATH));
   private final FeedbackInputAssembler assembler = new FeedbackInputAssembler();
 
   @Test
