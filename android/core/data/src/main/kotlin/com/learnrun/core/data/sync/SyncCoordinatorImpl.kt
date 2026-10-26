@@ -242,7 +242,8 @@ class SyncCoordinatorImpl(
         reason: SyncReason,
         result: PassResult,
     ): Int {
-        val queued = db.outboxDao().listAll()
+        // Phase 8 adapter 전까지 체중 mutation은 전송·격리·backoff 판단에서 제외한다.
+        val queued = db.outboxDao().listAll().filter { it.kind != OutboxKind.WEIGHT }
         if (queued.any { it.lastError?.startsWith(BLOCKED_PREFIX) == true }) {
             result.hold(blocked = true)
             return 0
@@ -297,6 +298,7 @@ class SyncCoordinatorImpl(
             } else {
                 runCatching { db.outboxDao().listAll() }
                     .getOrDefault(emptyList())
+                    .filter { it.kind != OutboxKind.WEIGHT }
                     .filter { it.state == SyncState.RETRY }
                     .mapNotNull { it.nextAttemptAt }
                     .filter { it.isAfter(now) }
@@ -409,7 +411,7 @@ class SyncCoordinatorImpl(
                 handle(db, listOf(prepared), call { api.syncFoundation(body) }, result) { ackFoundation(db, userId, prepared, it) }
             }
 
-            OutboxKind.RUN, OutboxKind.REGISTERED -> {
+            OutboxKind.RUN, OutboxKind.WEIGHT, OutboxKind.REGISTERED -> {
                 Unit
             }
         }
