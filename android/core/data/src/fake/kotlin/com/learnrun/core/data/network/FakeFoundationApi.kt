@@ -266,6 +266,9 @@ class FakeFoundationApi(
     override suspend fun patchProfile(body: ProfilePatchDto): Response<ProfileViewDto> =
         call(Endpoint.PATCH_PROFILE) {
             if (body.mutationId in profileMutations) return@call Response.success(ProfileViewDto(user, profile))
+            if ("weeklyFrequency" in body.fields && foundation.stage != null) {
+                return@call error(422, "RESERVATION_REQUIRED", field = "weeklyFrequency")
+            }
             val current = json.encodeToJsonElement(ProfileFieldsDto.serializer(), profile.fields).jsonObject
             // 서버처럼 watchConnected는 fields가 아니라 Profile에 반영한다.
             val watchConnected = body.fields[WATCH_CONNECTED]?.jsonPrimitive?.boolean ?: profile.watchConnected
@@ -533,8 +536,13 @@ class FakeFoundationApi(
         code: Int,
         errorCode: String,
         retryAfter: Duration? = null,
+        field: String? = null,
     ): Response<T> {
-        val body = json.encodeToString(ErrorDto.serializer(), errorDto(errorCode)).toResponseBody(JSON)
+        val dto =
+            errorDto(errorCode).let { dto ->
+                if (field == null) dto else dto.copy(error = dto.error.copy(details = JsonObject(mapOf("field" to JsonPrimitive(field)))))
+            }
+        val body = json.encodeToString(ErrorDto.serializer(), dto).toResponseBody(JSON)
         val raw =
             okhttp3.Response
                 .Builder()
