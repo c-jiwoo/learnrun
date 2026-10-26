@@ -10,6 +10,7 @@ import com.learnrun.core.domain.watch.WatchPacketAck
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
+import com.learnrun.core.domain.watch.WatchRunRecordAck
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -37,7 +38,7 @@ interface WearMeasurement {
  * - 처리 결과는 commandSeq별 ACK로 바로 답한다. 같은 명령이 다시 와도 같은 seq로 DUPLICATE를 답한다.
  * - 센서 시작이 실패하면 시작을 되돌리고 REJECTED로 답한다. phone은 확인을 못 받아 10초 뒤 PHONE으로 바꾼다.
  * - 시각 보정 요청에는 받은 시각을 남겨 바로 답한다.
- * - phone의 packet 누적 ACK는 [onPacketAck]으로 넘겨 재전송 버퍼를 비운다(US3).
+ * - phone의 packet 누적 ACK는 [onPacketAck]으로 넘겨 재전송 버퍼를 비운다(US3). 기록 저장 ACK는 [onRecordAck]으로 넘긴다(US6).
  * - 메시지는 한 번에 하나씩 처리한다. 앞 명령의 센서 조작이 끝난 뒤 다음 명령을 적용한다.
  * - 답을 보내지 못해도(phone 연결 끊김) 명령은 적용한 채 다음 메시지로 넘어간다. 시작 확인을 못 받은 phone은
  *   10초 뒤 휴대폰만으로 바꾸고 종료 명령을 보낸다. 다른 명령의 재전송은 연결 끊김 처리(US5)에서 붙인다.
@@ -50,6 +51,7 @@ class WearMessageRouter(
     private val elapsedRealtimeNanos: () -> Long,
     private val onPacketAck: (WatchPacketAck) -> Unit = {},
     private val prepReceiver: WatchPrepReceiver? = null,
+    private val onRecordAck: suspend (WatchRunRecordAck) -> Unit = {},
 ) {
     // 시작이 끝나기 전에 일시정지가 오는 식으로 명령이 겹치지 않게 적용과 센서 조작을 한 번에 하나씩 한다.
     private val mutex = Mutex()
@@ -76,6 +78,10 @@ class WearMessageRouter(
 
                 is WatchPacketAck -> {
                     onPacketAck(message)
+                }
+
+                is WatchRunRecordAck -> {
+                    onRecordAck(message)
                 }
 
                 else -> {
