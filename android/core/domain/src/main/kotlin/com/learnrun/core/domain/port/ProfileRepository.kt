@@ -34,7 +34,7 @@ sealed interface Patch<out T> {
     ) : Patch<T>
 }
 
-/** openapi ProfileFields. 활성화 뒤 축·목표·목표 거리·주간 빈도는 예약으로만 바꾼다(422 RESERVATION_REQUIRED). */
+/** openapi ProfileFields. 스테이지 상태가 생긴 뒤 주간 빈도는 예약으로만 바꾼다(422 RESERVATION_REQUIRED). 축·목표는 바로 바꾼다. */
 data class ProfilePatch(
     val nickname: Patch<String> = Patch.Keep,
     val experience: Patch<Experience?> = Patch.Keep,

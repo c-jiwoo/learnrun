@@ -17,6 +17,7 @@ import com.learnrun.app.foundation.FoundationDependencies
 import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
+import com.learnrun.app.navigation.LearnRunOnboardingGraph
 import com.learnrun.app.navigation.RunPolicySlot
 import com.learnrun.app.watch.WatchSettingsDependencies
 import com.learnrun.app.watch.WatchSettingsDestination
@@ -24,6 +25,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.onboarding.OnboardingRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
@@ -126,6 +128,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var watchSettings: WatchSettingsDependencies
 
+    @Inject
+    lateinit var onboarding: OnboardingRepository
+
     // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
     private val openRunSignal = MutableStateFlow(0)
 
@@ -148,6 +153,8 @@ class MainActivity : ComponentActivity() {
                 val openRun by openRunSignal.collectAsStateWithLifecycle()
                 LaunchedEffect(userId) { if (userId != null) runController.checkRecovery() }
                 val runRequested = runSnapshot != null || recovery != null || finishedRun != null
+                // 열린 계정의 온보딩 완료 여부. 계정이 바뀌면 같은 Flow가 새 계정 값을 낸다(002 FR-024).
+                val onboardingCompleted = remember { onboarding.observeCompleted() }
                 // 로그인 전후로 재동의 게이트 안팎을 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
                 val navHost =
                     remember {
@@ -202,6 +209,8 @@ class MainActivity : ComponentActivity() {
                                 watchSettings = { onBack -> WatchSettingsDestination(watchSettings, onBack) },
                                 runRequested = running,
                                 openRunSignal = openSignal,
+                                onboardingGraph = LearnRunOnboardingGraph,
+                                onboardingCompleted = onboardingCompleted,
                             )
                         }
                     }

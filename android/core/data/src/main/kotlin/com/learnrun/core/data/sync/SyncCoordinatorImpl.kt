@@ -114,7 +114,7 @@ class SyncBackoff(
 
 /**
  * outbox 전송(T053, data-model 16절·research 5절).
- * - 동의 → profile → 기반 상태 → run 순서로 보낸다. 일시 장애·인증 실패가 나면 그 뒤 순서는 이번에 보내지 않는다.
+ * - 동의 → profile → 기반 상태 → run 순서로 보낸다. 다른 spec이 등록한 종류([RegisteredMutation])는 지정한 종류 바로 뒤에 보낸다. 일시 장애·인증 실패가 나면 그 뒤 순서는 이번에 보내지 않는다.
  * - 전송 직전 SYNCING으로 바꾸고, 시작할 때 남은 SYNCING은 죽은 프로세스의 흔적이라 PENDING으로 되돌린다.
  * - ack 반영·outbox 삭제·cursor 갱신은 한 Room 트랜잭션이다. ack 뒤에도 같은 run에 남은 행이 있으면 SYNCED가 아니다.
  * - 401은 [SessionRefresher]로 한 번만 갱신해 다시 보낸다. 409는 CONFLICT로 병합을 기다리고, 그 밖의 4xx(422 등)도
@@ -144,8 +144,10 @@ class SyncCoordinatorImpl(
     outbox: OutboxWriter = OutboxWriter(RandomIdGenerator),
     restoredRuns: RestoredRunListener = RestoredRunListener {},
     private val consentDocuments: ConsentDocumentStore? = null,
+    registered: Set<RegisteredMutation<*>> = emptySet(),
 ) : SyncCoordinator {
     private val puller = ChangePuller(outbox, restoredRuns)
+    private val singleOrder = singleOrder(registered)
     private val mutex = Mutex()
     private val state = MutableStateFlow(AccountState())
 
@@ -248,11 +250,14 @@ class SyncCoordinatorImpl(
             return 0
         }
         var sent = 0
-        for (kind in SINGLE_ORDER) {
-            for (row in queued.filter { it.kind == kind }) {
+        for (slot in singleOrder) {
+            for (row in queued.filter { slot.matches(it) }) {
                 // 앞선 ack가 행을 바꿨을 수 있어(동의 id 교체) 다시 읽는다.
                 val current = db.outboxDao().get(row.mutationId)?.takeIf { it.isSendable() } ?: continue
-                sendSingle(db, userId, current, result)
+                when (slot) {
+                    is SingleSlot.Builtin -> sendSingle(db, userId, current, result)
+                    is SingleSlot.Registered -> sendRegistered(db, userId, current, slot.mutation, result)
+                }
                 sent++
                 if (result.stopped) return sent
             }
@@ -388,9 +393,33 @@ class SyncCoordinatorImpl(
                 handle(db, listOf(prepared), call { api.syncFoundation(body) }, result) { ackFoundation(db, userId, prepared, it) }
             }
 
-            OutboxKind.RUN, OutboxKind.WEIGHT -> {
+            OutboxKind.RUN, OutboxKind.WEIGHT, OutboxKind.REGISTERED -> {
                 Unit
             }
+        }
+    }
+
+    private suspend fun <T : Any> sendRegistered(
+        db: LearnRunDatabase,
+        userId: Id,
+        row: OutboxEntity,
+        mutation: RegisteredMutation<T>,
+        result: PassResult,
+    ) {
+        val request =
+            try {
+                mutation.prepare(db, userId, row)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 다른 spec이 만든 prepare가 무엇을 던지든 이 행만 격리해 뒤 순서가 멈추지 않게 한다.
+                fail(db, listOf(row), Failure(DomainError.Validation(LOCAL_INVALID_ROW), FailureKind.REJECTED, LOCAL_INVALID_ROW), result)
+                return
+            }
+        val prepared = markSyncing(db, row)
+        handle(db, listOf(prepared), call(request), result) { body ->
+            db.outboxDao().delete(prepared.mutationId)
+            mutation.ack(db, userId, prepared, body)
         }
     }
 
@@ -933,6 +962,31 @@ class SyncCoordinatorImpl(
         // 전송 중 새 행이 계속 생길 때 한 번에 도는 최대 횟수.
         const val MAX_ROUNDS = 5
         private val SINGLE_ORDER = listOf(OutboxKind.CONSENT, OutboxKind.PROFILE, OutboxKind.FOUNDATION)
+
+        /**
+         * 001 종류 순서에 등록한 종류를 기준 종류 바로 뒤로 끼운다. 같은 기준 뒤는 type 이름 순서다.
+         * type이 겹치거나 기준에 닿지 못하는 종류(없는 기준·순환)가 있으면 만들 때 거절한다.
+         */
+        private fun singleOrder(registered: Set<RegisteredMutation<*>>): List<SingleSlot> {
+            val duplicated = registered.groupBy { it.type }.filterValues { it.size > 1 }.keys
+            require(duplicated.isEmpty()) { "같은 종류 이름을 두 번 등록했다: $duplicated" }
+            val byAnchor = registered.groupBy { it.after }
+
+            fun expand(
+                slot: SingleSlot,
+                anchor: SyncOrderAnchor,
+            ): List<SingleSlot> =
+                listOf(slot) +
+                    byAnchor[anchor].orEmpty().sortedBy { it.type }.flatMap {
+                        expand(SingleSlot.Registered(it), SyncOrderAnchor.Registered(it.type))
+                    }
+
+            val order = SINGLE_ORDER.flatMap { expand(SingleSlot.Builtin(it), SyncOrderAnchor.Kind(it)) }
+            val unreachable = registered.map { it.type } - order.filterIsInstance<SingleSlot.Registered>().map { it.mutation.type }.toSet()
+            require(unreachable.isEmpty()) { "보낼 순서를 정할 수 없는 종류: $unreachable" }
+            return order
+        }
+
         private const val TAG = "SyncCoordinator"
         private const val OFFLINE_CODE = "OFFLINE"
         private val OFFLINE = Outcome.Failed(Failure(DomainError.Offline, FailureKind.RETRY, OFFLINE_CODE))
@@ -951,6 +1005,23 @@ class SyncCoordinatorImpl(
         private const val HTTP_UNPROCESSABLE = 422
         private const val HTTP_TOO_MANY = 429
         private const val HTTP_SERVER_ERROR = 500
+    }
+}
+
+/** 한 행씩 보내는 순서의 한 칸. 001 종류이거나 다른 spec이 등록한 종류다. */
+private sealed interface SingleSlot {
+    fun matches(row: OutboxEntity): Boolean
+
+    data class Builtin(
+        val kind: OutboxKind,
+    ) : SingleSlot {
+        override fun matches(row: OutboxEntity) = row.kind == kind
+    }
+
+    data class Registered(
+        val mutation: RegisteredMutation<*>,
+    ) : SingleSlot {
+        override fun matches(row: OutboxEntity) = row.kind == OutboxKind.REGISTERED && row.section == mutation.type
     }
 }
 
