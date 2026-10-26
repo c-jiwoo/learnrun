@@ -130,7 +130,7 @@ Epic: S15P31E104-234
 - [x] T053 [P] [US2] 기본 시나리오 `gps-outage.json`(fix 누락 중 실제 코스 이동 지속, 006 공백·복구)과 기대 결과 (android/core/simulator/src/main/resources/scenarios/gps-outage.json) (S15P31E104-261)
 - [x] T054 [P] [US2] 기본 시나리오 `watch-reconnect.json`(휴대폰+워치, 연결 끊김 중 측정 지속·재전송, 013 출처·중복 처리)과 기대 결과. 013이 없으면 SAMPLE (android/core/simulator/src/main/resources/scenarios/watch-reconnect.json) (S15P31E104-261)
 - [x] T055 [US2] T037 재현성 테스트에 T053·T054를 추가하고, 워치 공백을 휴대폰 케이던스로 메우는 사례 0건 확인 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ScenarioDeterminismTest.kt) (S15P31E104-261)
-- [ ] T056 [P] [US2] 실시간 조작 테스트: override·피로 곡선·movement 명령이 다음 입력 경계에 반영되고, 정지 중 명령은 QUEUED로 접수 순서대로 재개 직후 적용 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/control/RunnerControlTest.kt) (S15P31E104-261)
+- [x] T056 [P] [US2] 실시간 조작 테스트: override·피로 곡선·movement 명령이 다음 입력 경계에 반영되고, 정지 중 명령은 QUEUED로 접수 순서대로 재개 직후 적용 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/control/RunnerControlTest.kt) (S15P31E104-261)
 - [ ] T057 [P] [US2] 명령 처리 테스트: 전체 검증 뒤 원자 적용, 상태·과거 시각·범위 오류 거절과 항목별 이유, 정지 중 QUEUED 후 재개 때 APPLIED, 실행 종료 때 미적용 요청 REJECTED, 비활성 기능은 FEATURE_UNAVAILABLE (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/CommandProcessorTest.kt) (S15P31E104-261)
 - [ ] T058 [P] [US2] 조작 이력 내보내기 테스트: 정지 중 여러 변경→재개→내보내기→JVM 재생에서 적용 가상 시각·값·순서 일치, 거절·미적용 명령 재생 0건 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/scenario/ScenarioExporterTest.kt) (S15P31E104-261)
 
