@@ -73,7 +73,7 @@ public class FeedbackRequestService {
       // 같은 runId를 동시에 만든 쪽이 먼저 커밋했다.
       return new Ensured(Outcome.EXISTING, results.findById(runId).orElse(null));
     }
-    resultWriter.write(runId, userId, status, List.of(), false, null, null, now);
+    resultWriter.write(runId, userId, status, List.of(), false, now, null, now);
     if (status == FeedbackStatus.PENDING) {
       wakeWorkerAfterCommit();
     }

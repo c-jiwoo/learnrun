@@ -31,6 +31,15 @@ enum class FakeFeedbackScenario {
 
     /** 무효 측정. 요청 행을 만들지 않는다. */
     NOT_APPLICABLE,
+
+    /** 동의를 철회한 뒤 시작한 run(quickstart 18). 바로 NO_CONSENT. */
+    CONSENT_WITHDRAWN,
+
+    /** 동의 문구가 바뀌고 재동의하기 전에 시작한 run(quickstart 19). 바로 NO_CONSENT. */
+    CONSENT_VERSION_CHANGED,
+
+    /** 재동의 뒤 시작한 run(quickstart 20). 300ms 뒤 문장 생성. 앞서 본 run은 고른 시나리오를 그대로 둬 소급하지 않는다. */
+    RECONSENTED,
 }
 
 /**
@@ -119,10 +128,10 @@ class FakeFeedbackApi(
         if (clock.now().isBefore(completedAt)) {
             return FeedbackViewDto(runId, "PENDING", emptyList(), false, createdAt, null, 0, createdAt)
         }
-        val generated = chosen == FakeFeedbackScenario.GENERATED || chosen == FakeFeedbackScenario.SLOW
+        val generated = chosen in GENERATING
         return FeedbackViewDto(
             runId = runId,
-            status = if (generated) FakeFeedbackScenario.GENERATED.name else chosen.name,
+            status = if (generated) FakeFeedbackScenario.GENERATED.name else serverStatus(chosen),
             sentences = if (generated) SENTENCES else emptyList(),
             displayOnResult = generated && delay <= DISPLAY_DEADLINE,
             requestedAt = createdAt,
@@ -135,9 +144,14 @@ class FakeFeedbackApi(
     private fun delayOf(chosen: FakeFeedbackScenario): Duration =
         when (chosen) {
             FakeFeedbackScenario.SLOW -> Duration.ofSeconds(12)
-            FakeFeedbackScenario.NO_CONSENT, FakeFeedbackScenario.PAUSED, FakeFeedbackScenario.NOT_APPLICABLE -> Duration.ZERO
+            FakeFeedbackScenario.PAUSED, FakeFeedbackScenario.NOT_APPLICABLE -> Duration.ZERO
+            in NO_CONSENT_SCENARIOS -> Duration.ZERO
             else -> Duration.ofMillis(300)
         }
+
+    // 동의 시나리오는 서버 상태 NO_CONSENT로 답한다(서버 실패 사유는 앱 응답에 없다).
+    private fun serverStatus(chosen: FakeFeedbackScenario): String =
+        if (chosen in NO_CONSENT_SCENARIOS) FakeFeedbackScenario.NO_CONSENT.name else chosen.name
 
     private fun <T> error(
         code: Int,
@@ -159,5 +173,8 @@ class FakeFeedbackApi(
         val JSON = "application/json".toMediaType()
         val DISPLAY_DEADLINE: Duration = Duration.ofSeconds(8)
         val SENTENCES = listOf("오늘 목표 페이스 안에서 92% 달렸어요.")
+        val GENERATING = setOf(FakeFeedbackScenario.GENERATED, FakeFeedbackScenario.SLOW, FakeFeedbackScenario.RECONSENTED)
+        val NO_CONSENT_SCENARIOS =
+            setOf(FakeFeedbackScenario.NO_CONSENT, FakeFeedbackScenario.CONSENT_WITHDRAWN, FakeFeedbackScenario.CONSENT_VERSION_CHANGED)
     }
 }

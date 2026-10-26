@@ -14,6 +14,7 @@ import com.learnrun.core.fixtures.prerun.FakeLocationUpdates
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -21,6 +22,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.ZoneId
@@ -55,6 +57,52 @@ class GpsFixMonitorTest {
             assertEquals(GpsStatus.PERMISSION_REQUIRED, readings.last().status)
             assertNotNull(readings.last().error)
             assertEquals(null, readings.last().lastFix)
+        }
+
+    @Test
+    fun `권한 외 위치 요청 오류는 탐색을 이어 가 SLOW로 바꾸고 잠시 뒤 다시 구독한다`() =
+        runTest {
+            val source = FakeLocationUpdates()
+            var attempts = 0
+            val locations =
+                object : LocationUpdates by source {
+                    override fun fixes(): Flow<LocationFix> = fixes {}
+
+                    // 재시도는 같은 Flow를 다시 수집하므로 수집할 때마다 센다.
+                    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
+                        flow {
+                            attempts += 1
+                            if (attempts < 20) throw IllegalStateException("registration failed")
+                            emitAll(source.fixes(onRegistered))
+                        }
+                }
+            val permissions = FakePermissionStateProvider(clock)
+            permissions.updateOs { it.copy(location = LocationPermission.WHILE_IN_USE) }
+            val monotonic =
+                object : MonotonicClock {
+                    override fun elapsedRealtimeNanos() = testScheduler.currentTime * 1_000_000L
+
+                    override fun bootCount() = 1
+                }
+            val readings = mutableListOf<PreRunGpsReading>()
+            backgroundScope.launch { GpsFixMonitor(locations, permissions, monotonic).observe(RunMode.PHONE).collect { readings += it } }
+            runCurrent()
+            assertEquals(GpsStatus.SEARCHING, readings.last().status)
+            assertNotNull(readings.last().error)
+
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(GpsStatus.SLOW, readings.last().status)
+            assertTrue(attempts > 1)
+
+            // 등록이 다시 되면 오류를 지우고 fix로 판정한다.
+            advanceTimeBy(40_000)
+            runCurrent()
+            assertEquals(1, source.fixSubscribers.value)
+            source.emit(FakeLocationUpdates.fix(15.0, testScheduler.currentTime * 1_000_000L))
+            runCurrent()
+            assertEquals(GpsStatus.READY, readings.last().status)
+            assertEquals(null, readings.last().error)
         }
 
     @Test

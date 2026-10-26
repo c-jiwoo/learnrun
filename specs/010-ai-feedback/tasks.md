@@ -98,18 +98,18 @@ Epic: S15P31E104-208
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T037 [P] [US2] worker 재시도·시간 초과 테스트: 5xx 두 번→`FAILED`·`attempts=2`, 5xx 후 OK→`GENERATED`, 네트워크 오류 후 OK→`GENERATED`, 25초 지연 두 번→`TIMED_OUT`, 12초 지연→`GENERATED`·보조 지표 `displayOnResult=false`, 429 `Retry-After`, 4xx 재시도 없음, 검사 탈락 재시도 없음, 3번째 호출 없음 (server/src/test/java/com/learnrun/feedback/application/FeedbackWorkerRetryTest.java)
-- [ ] T038 [P] [US2] Testcontainers lease 복구 테스트: `REQUESTING` 행의 lease가 지나면 실패 1회로 세고 재시도 규칙 적용 (server/src/test/java/com/learnrun/feedback/application/FeedbackWorkerLeaseIntegrationTest.java)
-- [ ] T039 [P] [US2] 길이·언어·코치 규칙·통증 원인 검사 표본 테스트: 61자 `TOO_LONG`, "무릎 염증 때문에" `COACH_RULE` 또는 `PAIN_CAUSE`, 빈 응답 `EMPTY`, "Great job!" `NOT_KOREAN`, `km`·`bpm`·`GAP` 허용 (server/src/test/java/com/learnrun/feedback/validation/RuleValidatorTest.java)
-- [ ] T040 [P] [US2] `FeedbackPoller` 테스트: run 미반영이면 polling하지 않고 sync ack 뒤 시작, `resultOpenedAt+8초`에 종료, 진입 8초 뒤 도착한 `GENERATED`는 결과 화면에 그리지 않음(서버 반영이 늦은 경우 포함) (android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackPollerTest.kt)
-- [ ] T041 [P] [US2] `AiFeedbackSlot` Compose UI test: 기다리는 동안 고정 높이 로딩 표시, 문장 도착 시 아래 항목 y 좌표 유지, `FAILED`·`TIMED_OUT`·`REJECTED`·`PAUSED`와 진입 8초 경과 시 오류 문구 없이 자리 접힘, 다른 항목 순서 유지 (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotEmptyStateTest.kt)
+- [x] T037 [P] [US2] worker 재시도·시간 초과 테스트: 5xx 두 번→`FAILED`·`attempts=2`, 5xx 후 OK→`GENERATED`, 네트워크 오류 후 OK→`GENERATED`, 25초 지연 두 번→`TIMED_OUT`, 12초 지연→`GENERATED`·보조 지표 `displayOnResult=false`, 429 `Retry-After`, 4xx 재시도 없음, 검사 탈락 재시도 없음, 3번째 호출 없음 (server/src/test/java/com/learnrun/feedback/application/FeedbackWorkerRetryTest.java)
+- [x] T038 [P] [US2] lease 복구 통합 테스트: `REQUESTING` 행의 lease가 지나면 실패 1회로 세고 재시도 규칙 적용, 두 번째 시도였으면 `FAILED`·`LEASE_EXPIRED`, lease가 남은 행은 같은 계정 다음 요청을 막음. 다른 feedback 통합 테스트처럼 embedded PostgreSQL로 돌린다(Docker 없이) (server/src/test/java/com/learnrun/feedback/application/FeedbackWorkerLeaseIntegrationTest.java)
+- [x] T039 [P] [US2] 길이·언어·코치 규칙·통증 원인 검사 표본 테스트: 61자 `TOO_LONG`, "무릎 염증 때문에" `COACH_RULE` 또는 `PAIN_CAUSE`, 빈 응답 `EMPTY`, "Great job!" `NOT_KOREAN`, `km`·`bpm`·`GAP` 허용 (server/src/test/java/com/learnrun/feedback/validation/RuleValidatorTest.java)
+- [x] T040 [P] [US2] `FeedbackPoller` 테스트: run 미반영이면 polling하지 않고 sync ack 뒤 시작, `resultOpenedAt+8초`에 종료, 진입 8초 뒤 도착한 `GENERATED`는 결과 화면에 그리지 않음(서버 반영이 늦은 경우 포함) (android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackPollerTest.kt)
+- [x] T041 [P] [US2] AI 자리 접힘 상태 테스트: `FAILED`·`TIMED_OUT`·`REJECTED`·`PAUSED`·`HIDDEN`과 진입 8초 경과 시 문장 없는 `EXPIRED`로 접힘(009 `AiFeedbackSlotSection`은 이 상태에서 아무것도 그리지 않아 오류 문구가 없다), 처음부터 실패 상태면 polling하지 않음. 009가 AI 자리를 그리므로 고정 높이 로딩 표시·아래 항목 y 좌표 유지는 009 화면 테스트 몫이다(다른 spec 연동) (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotEmptyStateTest.kt)
 
 ### Implementation for User Story 2
 
-- [ ] T042 [US2] `FeedbackWorker`에 재시도·deadline 추가: 시도별 hard timeout 20초, 재시도 대상은 spec FR-015대로 timeout·네트워크·5xx·429뿐(4xx·검사 탈락 제외), `nextAttemptAt`, lease 만료 복구, 최종 `TIMED_OUT`/`FAILED`와 `failureReason`, `latencyMs`로 보조 지표 `displayOnResult` 결정 (server/src/main/java/com/learnrun/feedback/application/FeedbackWorker.java)
-- [ ] T043 [US2] 길이(NFC·code point 60자)·언어(한글 비율 0.6)·코치 규칙(001 `CoachPhraseRuleChecker`, `shared/coach/coach-rules.json`)·통증 원인 lexicon 검사를 validator 파이프라인에 추가. 검사 탈락은 재시도하지 않는다 (server/src/main/java/com/learnrun/feedback/validation/)
-- [ ] T044 [US2] 로그 redaction 적용: worker·provider 로그는 `requestId`·attempt·outcome·latency·HTTP status만 남기고 입력·응답 본문은 `rawResponse` 컬럼에만 저장 (server/src/main/java/com/learnrun/feedback/application/FeedbackLogging.java)
-- [ ] T045 [US2] 앱 자리 처리: `Empty` 상태와 진입 8초 경과는 오류 메시지 없이 자리 접힘, run 미반영 시 polling 대신 `SyncCoordinator` ack 대기 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt)
+- [x] T042 [US2] `FeedbackWorker`에 재시도·deadline 추가: 시도별 hard timeout 20초, 재시도 대상은 spec FR-015대로 timeout·네트워크·5xx·429뿐(4xx·검사 탈락 제외), `nextAttemptAt`, lease 만료 복구, 최종 `TIMED_OUT`/`FAILED`와 `failureReason`, `latencyMs`로 보조 지표 `displayOnResult` 결정 (server/src/main/java/com/learnrun/feedback/application/FeedbackWorker.java)
+- [x] T043 [US2] 길이(NFC·code point 60자)·언어(한글 비율 0.6)·코치 규칙(001 `CoachPhraseRuleChecker`, `shared/coach/coach-rules.json`)·통증 원인 lexicon 검사를 validator 파이프라인에 추가. 검사 탈락은 재시도하지 않는다 (server/src/main/java/com/learnrun/feedback/validation/)
+- [x] T044 [US2] 로그 redaction 적용: worker·provider 로그는 `requestId`·attempt·outcome·latency·HTTP status만 남기고 입력·응답 본문은 `rawResponse` 컬럼에만 저장 (server/src/main/java/com/learnrun/feedback/application/FeedbackLogging.java)
+- [x] T045 [US2] 앱 자리 처리: `Empty` 상태와 진입 8초 경과는 오류 메시지 없이 자리 접힘, run 미반영 시 polling 대신 `SyncCoordinator` ack 대기 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt)
 
 **Checkpoint**: 외부 서비스가 느리거나 실패해도 결과 화면은 정상이다
 
@@ -123,17 +123,17 @@ Epic: S15P31E104-208
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T046 [P] [US3] Testcontainers 동의 시나리오 테스트: 철회 뒤 run `NO_CONSENT`·호출 0·철회 전 문장 유지, 문구 버전 변경 후 재동의 전 `NO_CONSENT`, 재동의 뒤 시작한 run만 생성·소급 0, 요청 생성 후 철회하면 호출 직전 재확인에서 `NO_CONSENT` (server/src/test/java/com/learnrun/feedback/application/FeedbackConsentIntegrationTest.java)
-- [ ] T047 [P] [US3] `DefaultFeedbackRepository` 동의 테스트: snapshot `aiConsentId` null 또는 로컬 동의가 `GRANTED`가 아니면 서버 응답 전에도 `ConsentOff` (android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackConsentViewTest.kt)
-- [ ] T048 [P] [US3] `AiFeedbackSlot` Compose UI test: `ConsentOff`면 문장 대신 "설정에서 AI 피드백을 켤 수 있어요" 한 줄과 설정 링크, 높이 유지 (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotConsentTest.kt)
+- [x] T046 [P] [US3] 동의 시나리오 통합 테스트(embedded PostgreSQL): 철회 뒤 run `NO_CONSENT`·호출 0·철회 전 문장 유지, 문구 버전 변경 후 재동의 전 `NO_CONSENT`, 재동의 뒤 시작한 run만 생성·소급 0. 요청 생성 후 철회하면 호출 직전 재확인에서 `NO_CONSENT`, 호출 중 철회되면 응답이 와도 본문 없이 `NO_CONSENT` (server/src/test/java/com/learnrun/feedback/application/FeedbackConsentIntegrationTest.java)
+- [x] T047 [P] [US3] `DefaultFeedbackRepository` 동의 테스트: snapshot `aiConsentId` null 또는 로컬 동의가 `GRANTED`가 아니면 서버 응답 전에도 `ConsentOff` (android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackConsentViewTest.kt)
+- [x] T048 [P] [US3] `AiFeedbackConsentNotice` Compose UI test: 문장 대신 "설정에서 AI 피드백을 켤 수 있어요" 한 줄과 설정 링크, 링크를 누르면 동의 설정 이동 콜백. AI 자리 높이 유지는 009가 그리므로 009 몫(다른 spec 연동) (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotConsentTest.kt)
 
 ### Implementation for User Story 3
 
-- [ ] T049 [US3] `observe`에 로컬 동의 상태와 run 시작 snapshot `aiConsentId`를 합쳐 `ConsentOff`를 내보내도록 구현 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt)
-- [ ] T050 [US3] `AiFeedbackSlot`에 동의 안내 한 줄과 설정 > 개인정보·동의 그룹 이동 링크 추가 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackSlot.kt)
-- [ ] T051 [US3] `FakeFeedbackApi`에 `CONSENT_WITHDRAWN`·`CONSENT_VERSION_CHANGED`·`RECONSENTED` 시나리오별 `NO_CONSENT` 응답 추가 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/feedback/FakeFeedbackApi.kt)
-- [ ] T071 [P] [US3] Testcontainers 철회 정리 테스트: `AI_FEEDBACK` 철회 뒤 철회한 동의 행(`consentId`)에 묶인 요청의 `inputSummary`·`rawResponse`·`validation`·표본 링크와 표본 항목 `inputSummary`가 null/삭제되고 `purgeReason=CONSENT_WITHDRAWN`, `feedback_results` 문장·상태 유지, 다른 계정 행 그대로, 재동의해도 되살리지 않음, 재동의 뒤 새 동의 행으로 만든 요청은 지우지 않음, 이미 `RETENTION`으로 정리된 행의 사유는 그대로, 철회 순간 호출 중이던 요청은 응답이 와도 본문을 저장하지 않고 `NO_CONSENT`, 이벤트 없이도 매시 job이 같은 결과(spec US3-5, SC-008) (server/src/test/java/com/learnrun/feedback/retention/FeedbackConsentPurgeIntegrationTest.java)
-- [ ] T072 [US3] `FeedbackPurgeService` 철회 정리 구현: 001 `ConsentWithdrawn` 이벤트(커밋 뒤)를 받아 그 `consentId`에 묶인 요청 중 민감 컬럼이 남은 행을 정리하고, 이벤트를 놓친 경우를 위해 매시 `FeedbackRetentionJob`이 같은 조건으로 다시 훑는다. `purgedAt`·`purgeReason`은 처음 값 유지. worker는 응답 저장 직전 `ConsentGate`를 다시 확인한다. 미정리 철회 요청 수·가장 오래된 철회 시각 지표를 남긴다. T071 통과 (server/src/main/java/com/learnrun/feedback/retention/)
+- [x] T049 [US3] `observe`에 로컬 동의 상태와 run 시작 snapshot `aiConsentId`를 합쳐 `ConsentOff`를 내보내도록 구현 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt)
+- [x] T050 [US3] 동의 안내 컴포넌트 `AiFeedbackConsentNotice`(안내 한 줄과 설정 > 개인정보·동의 이동 링크) 추가. AI 자리는 009 `AiFeedbackSlotSection`이 그리므로 009가 `ConsentOff`일 때 이 컴포넌트를 쓰도록 연결한다(다른 spec 연동) (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackConsentNotice.kt)
+- [x] T051 [US3] `FakeFeedbackApi`에 `CONSENT_WITHDRAWN`·`CONSENT_VERSION_CHANGED`·`RECONSENTED` 시나리오별 `NO_CONSENT` 응답 추가 (android/core/data/src/fake/kotlin/com/learnrun/core/data/feedback/FakeFeedbackApi.kt, T017과 같은 위치)
+- [x] T071 [P] [US3] 철회 정리 통합 테스트(embedded PostgreSQL): `AI_FEEDBACK` 철회 뒤 철회한 동의 행(`consentId`)에 묶인 요청의 `inputSummary`·`rawResponse`·`validation`·표본 링크와 표본 항목 `inputSummary`가 null/삭제되고 `purgeReason=CONSENT_WITHDRAWN`, `feedback_results` 문장·상태 유지, 다른 계정 행 그대로, 재동의해도 되살리지 않음, 재동의 뒤 새 동의 행으로 만든 요청은 지우지 않음, 이미 `RETENTION`으로 정리된 행의 사유는 그대로, 철회 순간 호출 중이던 요청은 응답이 와도 본문을 저장하지 않고 `NO_CONSENT`(T046에서 확인), 이벤트 없이도 매시 job이 같은 결과(spec US3-5, SC-008) (server/src/test/java/com/learnrun/feedback/retention/FeedbackConsentPurgeIntegrationTest.java)
+- [x] T072 [US3] `FeedbackPurgeService` 철회 정리 구현: 001 `ConsentWithdrawn` 이벤트(커밋 뒤)를 받아 그 `consentId`에 묶인 요청 중 민감 컬럼이 남은 행을 정리하고, 이벤트를 놓친 경우를 위해 매시 `FeedbackRetentionJob`이 같은 조건으로 다시 훑는다. `purgedAt`·`purgeReason`은 처음 값 유지. worker는 응답 저장 직전 `ConsentGate`를 다시 확인한다. 미정리 철회 요청 수·가장 오래된 철회 시각 지표를 남긴다(서버에 Micrometer가 없어 `FeedbackPurgeService.withdrawnBacklog()`와 매시 job 로그 한 줄로 둔다). T071 통과 (server/src/main/java/com/learnrun/feedback/retention/)
 
 **Checkpoint**: 동의 상태별 요청 차단과 화면 안내가 동작한다
 
@@ -217,6 +217,9 @@ Epic: S15P31E104-208
 - **009 AI 자리 모델**: 009 U1이 `core/domain/report/slot`에 `AiFeedbackSource`(`observe(runId): Flow<AiFeedbackSlot>`)와 `AiFeedbackSlot`·`AiFeedbackState`를 두고 기본값 `Hidden`을 쓴다. 010 US1(T032·T034)은 `FeedbackRepository`를 이 자리 모델로 바꾸는 구현을 009 결과 화면에 넣는 방식으로 연결한다. 로딩 표시·8초 뒤 접힘 상태가 009 `AiFeedbackState`에 있는지 009 담당과 맞춘다.
 - **009 AI 자리 렌더링(US1에서 확인)**: 009 `AiFeedbackSlotSection`은 `WAITING`을 작은 대기 문구 한 줄로, `READY`를 카드로 그려 두 상태의 높이가 다르다. 010 spec FR-016(기다리는 동안 문장 2개·60자 기준 고정 높이, 도착해도 아래 항목이 밀리지 않음)을 지키려면 009가 `WAITING`·`READY`를 같은 높이 자리로 그려야 한다. 010은 009 화면 코드를 고치지 않았다. 동의 안내(`ConsentOff`, US3)를 나타낼 상태도 009 `AiFeedbackState`에 없어 US3 때 009와 맞춘다.
 - **009 결과 화면 AI 자리**: AI 자리는 기다리는 동안 고정 높이 로딩 표시를 두고, 8초가 지나거나 실패하면 오류 문구 없이 접힌다(spec FR-016). 접힐 때 아래 항목이 한 번 위로 올라오므로 009 화면 배치와 스크린샷 테스트 기준을 맞춘다.
+- **001 코치 규칙 검사기(서버)**: research R6 5단계는 001 `CoachPhraseRuleChecker`를 쓰라고 했지만 서버에는 001 규칙 파일 로더(`CoachRules`)만 있고 검사기는 앱(`DefaultCoachPhraseRuleChecker`)에만 있다. 010은 001 코드를 고치지 않고 앱 검사기의 텍스트 규칙(표시명·해요체·금지 표현)을 `feedback/validation/CoachRuleCheck`로 옮겼다(T043). 001이 규칙을 바꾸면 두 구현을 함께 고쳐야 하므로, 서버 공용 검사기를 001이 둘지 001 담당과 정한다.
+- **009 동의 안내 자리(US3)**: `FeedbackView.ConsentOff`면 결과 화면 AI 자리에 010 `AiFeedbackConsentNotice`(안내 한 줄 + 설정 링크)를 그려야 한다(spec FR-016·FR-018). 009 `AiFeedbackState`에 이 상태가 없어 010 `FeedbackAiSource`는 지금 `HIDDEN`을 낸다. 009가 상태(예: `CONSENT_OFF`)를 더하고 그 상태에서 이 컴포넌트를 그리며, 링크는 001 설정 > 개인정보·동의 화면 경로로 보내야 한다. 안내 줄도 AI 자리와 같은 높이로 둘지 009 화면 기준과 맞춘다.
+- **005 통증 부위**: 통증 원인 검사(`pain-cause-lexicon-v1.json`, T043)의 부위 단어는 005 `PainArea`(무릎·발목·발바닥·정강이·종아리·허벅지·허리)를 포함한다. 005가 부위를 늘리면 lexicon도 같이 늘린다.
 - **011 기록 상세**: 결과 화면 진입 8초 뒤 도착한 문장은 011 상세에서만 보인다(spec FR-014). 011 상세에 `AiFeedbackDetailSection(view)`을 끼울 자리가 필요하고, 011 ViewModel이 `FeedbackRepository.observe(runId)`를 모아 넘긴다(상세는 요청·polling·반응 기록을 하지 않는다).
 
 ### Within Each User Story

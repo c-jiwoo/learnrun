@@ -1,5 +1,6 @@
 package com.learnrun.feature.tracking.engine
 
+import com.learnrun.core.domain.assessment.AssessmentRunPolicy
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.LocationPermission
@@ -39,6 +40,7 @@ class RunRecoveryTest {
     /** run 하나를 [seconds]초 달리다 프로세스가 죽은 상황. */
     private class Crashed(
         val request: StartRequest,
+        assessmentPolicy: RunPolicy = RecordingPolicy(),
     ) {
         val clock = ReplayClock()
         val runs = InMemoryRunRepository(Id(UUID.fromString("11111111-1111-4111-8111-000000000006")), clock, SeededIdGenerator(6))
@@ -48,7 +50,7 @@ class RunRecoveryTest {
                 clock,
                 FakePermissionStateProvider.deniedState(clock).copy(location = LocationPermission.WHILE_IN_USE),
             )
-        val policies: Map<String, RunPolicy> = mapOf("STAGE" to StageRunPolicy, "ASSESSMENT" to RecordingPolicy())
+        val policies: Map<String, RunPolicy> = mapOf("STAGE" to StageRunPolicy, "ASSESSMENT" to assessmentPolicy)
         lateinit var harness: EngineHarness
 
         suspend fun crash(
@@ -82,6 +84,43 @@ class RunRecoveryTest {
         scope: CoroutineScope,
         seconds: Long = 25,
     ): Crashed = Crashed(request).also { it.crash(scope, seconds, track) }
+
+    @Test fun `실제 측정 정책도 20초 초과 공백을 마지막 저장 지점에서 닫는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val c = Crashed(TrackingStarts.firstAssessment(), AssessmentRunPolicy)
+            c.crash(backgroundScope, 25, track)
+            c.clock.advanceMs(30_000)
+            val plan = c.recovery().assess() as RunRecovery.Plan.Close
+            assertEquals(FinishReason.APP_EXIT, plan.reason)
+            assertEquals(DomainResult.Success(Unit), c.recovery().close(plan.session, plan.reason))
+            val record = c.runs.observe(TrackingStarts.RUN_ID).first()!!
+            assertNull(record.tracking.completed)
+            assertEquals(plan.session.lastCheckpointAt, record.endedAt)
+        }
+
+    @Test fun `실제 측정 정책은 저장된 계획으로 재개하며 시작 안내를 반복하지 않는다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val c = Crashed(TrackingStarts.firstAssessment(), AssessmentRunPolicy)
+            c.crash(backgroundScope, 25, track)
+            c.clock.advanceMs(10_000)
+            val plan = c.recovery().assess() as RunRecovery.Plan.Ask
+            val resumed =
+                EngineHarness(
+                    c.request,
+                    backgroundScope,
+                    policy = AssessmentRunPolicy,
+                    session = plan.session,
+                    restored = plan.record.tracking,
+                    clock = c.clock,
+                    store = c.store,
+                )
+            resumed.engine.resumeAfterGap(plan.gapMs)
+            assertTrue(resumed.voice.requests.isEmpty())
+            resumed.engine.finish(FinishReason.USER)
+            val record = c.runs.observe(TrackingStarts.RUN_ID).first()!!
+            assertNull(record.tracking.completed)
+            assertEquals(plan.session.movingMs, record.tracking.movingMs)
+        }
 
     @Test
     fun `일반 달리기는 공백 길이와 관계없이 묻는다`() =

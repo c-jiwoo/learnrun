@@ -34,7 +34,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
-// T022: Room 결과를 FeedbackView로 바꾸고, 재열람은 요청을 만들지 않으며, 증분 조회 cursor를 저장한다.
+// T022: Room 결과를 FeedbackView로 바꾸고, 재열람은 요청을 만들지 않으며, 증분 조회 cursor를 저장한다. 동의 상태별 표시는 FeedbackConsentViewTest가 본다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class DefaultFeedbackRepositoryTest {
@@ -48,12 +48,13 @@ class DefaultFeedbackRepositoryTest {
     @Before
     fun setUp() {
         account = TestAccount.open()
-        insertRun(runId.toString())
+        FeedbackTestRuns.insert(account, runId.toString())
         repository =
             DefaultFeedbackRepository(
                 databases = account.databases,
                 api = api,
                 syncCoordinator = sync,
+                consents = StubConsentRepository(),
                 clock = clock,
                 scope = CoroutineScope(UnconfinedTestDispatcher()),
             )
@@ -141,12 +142,24 @@ class DefaultFeedbackRepositoryTest {
             assertTrue(repository.observe(runId).first() is FeedbackView.Ready)
             assertEquals(FeedbackView.Waiting, repository.observe(laterRun).first())
 
-            insertRun(laterRun.toString())
+            FeedbackTestRuns.insert(account, laterRun.toString())
             api.pages.add(FeedbackPageDto(items = listOf(orphan), nextCursor = "c-2", hasMore = false))
             assertTrue(repository.syncChanges() is DomainResult.Success)
 
             assertEquals(listOf(null, "c-1", null), api.cursors)
             assertEquals(listOf("다른 기기 run"), (repository.observe(laterRun).first() as FeedbackView.Ready).sentences)
+        }
+
+    @Test
+    fun `run의 보낼 영역이 모두 서버에 반영돼야 polling 조건이 참이 된다`() =
+        runTest {
+            val dao = account.db.feedbackDao()
+            assertEquals(false, dao.observeRunSynced(runId.toString()).first())
+
+            account.db.openHelper.writableDatabase
+                .execSQL("UPDATE runs SET sync_state = 'SYNCED' WHERE id = '$runId'")
+
+            assertEquals(true, dao.observeRunSynced(runId.toString()).first())
         }
 
     @Test
@@ -188,24 +201,6 @@ class DefaultFeedbackRepositoryTest {
         revision = 1,
         updatedAt = clock.now(),
     )
-
-    // feedback 표는 runs FK라 run 행이 먼저 있어야 한다(FeedbackDaoTest와 같은 최소 열).
-    private fun insertRun(id: String) {
-        account.db.openHelper.writableDatabase.execSQL(
-            """
-            INSERT INTO runs (id, user_id, kind, mode, started_at, sync_state, supplemented_groups, goal_snapshot_kind,
-                goal_snapshot_ladder_id, goal_snapshot_stage_number, goal_snapshot_goal_axis, goal_snapshot_goal_duration_ms,
-                start_axis, start_ladder_id, start_current_stage_number, start_selected_stage_number, start_zone_id,
-                start_local_date, start_belonging_week, start_weight_kg, start_weight_source, ended_at, elapsed_ms, moving_ms,
-                distance_meters, heart_rate_collected, intervals_present, completed, judgement_status, promotion_applied,
-                contract_version, start_local_revision, tracking_local_revision, report_local_revision, judgement_local_revision)
-            VALUES ('$id', '${account.userId}', 'MAINTENANCE', 'PHONE', 1792368000000, 'PENDING', '[]', 'STAGE',
-                'ladder', 5, 'DURATION', 1200000, 'DURATION', 'ladder', 5, 5, 'Asia/Seoul',
-                '2026-10-20', '2026-10-19', 65, 'DEFAULT', 1792369200000, 1200000, 1200000,
-                3000, 0, 0, 1, 'PENDING', 0, '1.1.0', 1, 1, 0, 0)
-            """.trimIndent(),
-        )
-    }
 
     private class StubFeedbackApi : FeedbackApi {
         var ensureCalls = 0

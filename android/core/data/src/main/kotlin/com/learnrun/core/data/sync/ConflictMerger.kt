@@ -6,6 +6,7 @@ import com.learnrun.core.domain.model.run.Report
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
+import com.learnrun.core.domain.watch.WatchSampleMerge
 
 /** 병합 결과와 서버에 다시 보내야 하는 영역. */
 internal data class MergedRun(
@@ -86,6 +87,11 @@ internal object ConflictMerger {
             mine.fatigueEvaluation != null
         ) {
             merged = merged.copy(fatigueSignals = mine.fatigueSignals, fatigueEvaluation = mine.fatigueEvaluation)
+        }
+        // 심박 보충은 기기마다 따로 더할 수 있어 양쪽 표본을 합친다. 서버에 없는 표본이 있으면 다시 보낸다.
+        val mineHeartRates = mine.heartRateSamples
+        if (TrackingSupplementGroup.HEART_RATE in local.supplementedGroups && mineHeartRates != null) {
+            merged = merged.copy(heartRateSamples = WatchSampleMerge.union(theirs.heartRateSamples.orEmpty(), mineHeartRates))
         }
         return merged to (merged != theirs)
     }

@@ -62,9 +62,11 @@ fun PreRunDestination(
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val painNotice by viewModel.painNotice.collectAsStateWithLifecycle()
+    val windNotice by viewModel.windNotice.collectAsStateWithLifecycle()
     val checkInAdvance by viewModel.checkInAdvance.collectAsStateWithLifecycle()
     val gpsJumpNotice by viewModel.gpsJumpNotice.collectAsStateWithLifecycle()
     val watchSent by viewModel.watchSent.collectAsStateWithLifecycle()
+    val autoPauseEnabled by viewModel.autoPauseEnabled.collectAsStateWithLifecycle()
     PreRunScreen(
         state = state,
         slots = slots,
@@ -82,8 +84,14 @@ fun PreRunDestination(
         onToggleRunMode = viewModel::toggleRunMode,
         onRunMode = viewModel::onRunMode,
         onPhonePosition = viewModel::onPhonePosition,
+        onAutoPause = viewModel::onAutoPause,
         onWatchSettings = onWatchSettings,
         watchSent = watchSent,
+        autoPauseEnabled = autoPauseEnabled,
     )
     if (painNotice) LearnRunAlertDialog("오늘은 가볍게 가요", PreRunPhrases.text(PreRunPhrases.PAIN_NOTICE), "확인", viewModel::dismissPainNotice)
+    // 두 안내가 겹치면 통증 안내를 먼저 보여 준다.
+    if (windNotice && !painNotice) {
+        LearnRunAlertDialog("바람이 강해요", PreRunPhrases.text(PreRunPhrases.STRONG_WIND_NOTICE), "확인", viewModel::dismissWindNotice)
+    }
 }
