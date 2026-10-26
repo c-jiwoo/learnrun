@@ -6,11 +6,13 @@ import android.util.Log
 import com.learnrun.core.data.watch.StoredWatchPrepStore
 import com.learnrun.core.data.watch.WatchPrepReceiver
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.wear.sensor.WearExerciseSensor
 import com.learnrun.wear.sensor.WearExerciseService
 import com.learnrun.wear.storage.BufferedWatchSampleStore
+import com.learnrun.wear.storage.WearAccountDeletionHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -44,11 +46,16 @@ class WearWatchRuntime private constructor(
     private val applier = WatchCommandApplier()
     private val sensor = WearExerciseSensor(appContext)
     private val outbox = GmsWearPhoneOutbox(appContext)
-    private val retry = WearRetrySender(outbox, BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME)))
+    private val buffer = BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME))
+    private val retry = WearRetrySender(outbox, buffer)
     private val sender = WearLiveSender(retry)
     private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
     private val measurement = StreamingMeasurement()
-    val prepReceiver = WatchPrepReceiver(StoredWatchPrepStore(appContext.filesDir), DomainSystemClock)
+    private val prepStore = StoredWatchPrepStore(appContext.filesDir)
+    val prepReceiver = WatchPrepReceiver(prepStore, DomainSystemClock)
+
+    // 계정 삭제 요청으로 준비값·버퍼를 지운다(T047). 미전송 WATCH 기록은 US6 저장소가 들어온 뒤 clearRecords로 잇는다.
+    private val deletion = WearAccountDeletionHandler(prepStore, buffer)
 
     private val router =
         WearMessageRouter(
@@ -59,6 +66,7 @@ class WearWatchRuntime private constructor(
             elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos,
             onPacketAck = retry::onAck,
             prepReceiver = prepReceiver,
+            onDeleteAccount = deletion::handle,
         )
 
     init {
@@ -88,7 +96,8 @@ class WearWatchRuntime private constructor(
 
     fun receive(message: WatchMessage) {
         queue.trySend(message)
-        // phone에서 메시지가 왔으면 연결된 것이다. 끊긴 동안 남은 packet을 보낸다.
+        // phone에서 메시지가 왔으면 연결된 것이다. 끊긴 동안 남은 packet을 보낸다. 계정 삭제 요청은 지울 버퍼라 보내지 않는다.
+        if (message is DeleteAccountData) return
         scope.launch { retry.flushQuietly(message) }
     }
 

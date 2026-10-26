@@ -5,6 +5,8 @@ import com.learnrun.core.data.watch.WatchPrepStore
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.watch.AccountDeletionAck
+import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchClockPing
 import com.learnrun.core.domain.watch.WatchClockPong
 import com.learnrun.core.domain.watch.WatchCommandAck
@@ -80,6 +82,11 @@ class WearMessageRouterTest {
         override suspend fun write(envelope: WatchPrepEnvelope): DomainResult<Unit> {
             if (fail) return DomainResult.Failure(DomainError.Unavailable())
             saved = envelope
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun clear(): DomainResult<Unit> {
+            saved = null
             return DomainResult.Success(Unit)
         }
     }
@@ -169,6 +176,26 @@ class WearMessageRouterTest {
 
             assertEquals(listOf(WatchPacketAck(runId, 7)), acks)
             assertEquals(emptyList<WatchMessage>(), outbox.sent)
+        }
+
+    @Test
+    fun `계정 삭제 요청은 handler가 돌려준 ACK만 답하고 센서는 건드리지 않는다`() =
+        runTest {
+            val handled = mutableListOf<DeleteAccountData>()
+            val command = DeleteAccountData(WatchScenarios.DELETION_ID)
+            val acking =
+                WearMessageRouter(applier, measurement, outbox, WearClockSync { now }, { now }, onDeleteAccount = { request ->
+                    handled += request
+                    AccountDeletionAck(request.deletionRequestId)
+                })
+
+            acking.onMessage(command)
+            acking.onMessage(command)
+            router.onMessage(command)
+
+            assertEquals(listOf(command, command), handled)
+            assertEquals(List(2) { AccountDeletionAck(WatchScenarios.DELETION_ID) }, outbox.sent)
+            assertTrue(measurement.calls.isEmpty())
         }
 
     private class FakeOutbox : WearPhoneOutbox {
