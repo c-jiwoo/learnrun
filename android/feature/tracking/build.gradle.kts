@@ -60,6 +60,8 @@ dependencies {
 
     // 엔진·음성 큐는 fake clock·재생 스트림·fake 엔진으로 확인한다.
     testImplementation(project(":core:fixtures"))
+    // 015 시나리오로 실제 엔진을 돌리는 재현성 테스트
+    testImplementation(project(":core:simulator"))
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)
     // 서비스·Compose 화면은 Robolectric(JUnit4)으로도 본다.
