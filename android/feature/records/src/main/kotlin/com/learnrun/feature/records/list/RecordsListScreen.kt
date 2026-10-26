@@ -30,6 +30,9 @@ import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.judgementText
 import com.learnrun.feature.records.kindText
+import com.learnrun.feature.records.summary.SummaryState
+import com.learnrun.feature.records.summary.SummaryViewModel
+import com.learnrun.feature.records.summary.WeeklySummarySection
 
 @Composable
 fun RecordsListRoute(
@@ -37,10 +40,12 @@ fun RecordsListRoute(
     onOpenDetail: (Id) -> Unit,
     onContinue: (RecordsEntry) -> Unit,
     onReassess: () -> Unit,
+    summaryViewModel: SummaryViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val items = viewModel.pages.collectAsLazyPagingItems()
-    RecordsListScreen(state, items, onOpenDetail, onContinue, onReassess)
+    val summary = summaryViewModel?.state?.collectAsStateWithLifecycle()?.value
+    RecordsListScreen(state, items, onOpenDetail, onContinue, onReassess, summary)
 }
 
 @Composable
@@ -50,6 +55,7 @@ fun RecordsListScreen(
     onOpenDetail: (Id) -> Unit,
     onContinue: (RecordsEntry) -> Unit,
     onReassess: () -> Unit,
+    summary: SummaryState? = null,
 ) {
     val spacing = LearnRunTheme.spacing
     LazyColumn(
@@ -61,11 +67,12 @@ fun RecordsListScreen(
             Text("나의 기록", style = LearnRunTheme.typography.headline, color = LearnRunTheme.colors.textPrimary)
         }
         item { RecordsHeader(state.header) }
+        if (summary != null) item { WeeklySummarySection(summary, state.entry, onContinue) }
         val entry = state.entry
         if (entry?.canReassess == true) {
             item { LearnRunTextButton("실력 재기", onReassess, Modifier.testTag("records_reassess")) }
         }
-        if (entry != null && (entry.pending != null || entry.readiness != StageReadiness.READY)) {
+        if (summary?.summary == null && entry != null && (entry.pending != null || entry.readiness != StageReadiness.READY)) {
             item { RecordsEmptyGuide(entry, { onContinue(entry) }) }
         }
         when {
