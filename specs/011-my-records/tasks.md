@@ -105,7 +105,7 @@ Epic: S15P31E104-217
 
 - [x] T034 [P] [US2] `SevenDaySummaryCalculator` 단위 테스트: `AGG_PACE`(7:40/km), `CADENCE_WEIGHTED`(약 173.3SPM, 모두 결측이면 null), `SPLIT_AVG`(완성 구간 ≥ 999.5m만, 잔여 제외), 분모 0이면 null, `NO_RECENT` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/SevenDaySummaryCalculatorTest.kt)
 - [x] T035 [P] [US2] 주간 Room 테스트: `WINDOW_7D`(저장된 localDate 기준), `WEEK_BARS`, `WEEK_4_OF_3`(측정 거리는 요일별에 포함, 완료 수는 004 값), `SUNDAY_WATCH_LATE`(belongingWeek 유지), `DUP_RESEND`, `RECOGNIZED_INVARIANT`(004 완료 수 = `stageRunRecognized=true` 수) (android/core/data/src/test/kotlin/com/learnrun/core/data/records/WeeklySummaryDaoTest.kt)
-- [ ] T036 [P] [US2] Compose UI 테스트: 요약 카드 값, "최근 7일 기록이 없어요", "측정 안 됨", "이번 주 4/3회 완료"와 현재 단계 분리 표시, stage 없을 때 첫 측정·시작 강도 선택 안내 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/WeeklySummaryTest.kt)
+- [x] T036 [P] [US2] Compose UI 테스트: 요약 카드 값, "최근 7일 기록이 없어요", "측정 안 됨", "이번 주 4/3회 완료"와 현재 단계 분리 표시, stage 없을 때 첫 측정·시작 강도 선택 안내 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/WeeklySummaryTest.kt)
 - [ ] T037 [P] [US2] `SUMMARY_500` 성능 테스트: run 500개(최근 7일 포함)에서 화면 진입 뒤 최근 7일 카드·이번 주 카드 값이 모두 보일 때까지 1초 이내(plan Performance Goals) (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/WeeklySummaryPerformanceTest.kt)
 
 ### Implementation for User Story 2
