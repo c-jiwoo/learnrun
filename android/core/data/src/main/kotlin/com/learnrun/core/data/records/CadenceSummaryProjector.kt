@@ -36,6 +36,39 @@ class CadenceSummaryProjector(
             summary
         }
 
+    /** SQLite 바인딩 한도 안에서 캐시와 누락 원본을 묶어 읽고 한 트랜잭션에서 교체한다. */
+    suspend fun refreshBatch(
+        userId: String,
+        runIds: List<String>,
+    ): Map<String, RunCadenceSummaryEntity> =
+        database.withTransaction {
+            val dao = database.runCadenceSummaryDao()
+            val result = mutableMapOf<String, RunCadenceSummaryEntity>()
+            for (batch in runIds.distinct().chunked(900)) {
+                val cached = dao.getCurrentBatch(userId, batch).associateBy { it.runId }
+                result.putAll(cached)
+                val missing = batch.filterNot { it in cached }
+                if (missing.isEmpty()) continue
+                val summaries = mutableListOf<RunCadenceSummaryEntity>()
+                val empty = mutableListOf<String>()
+                for (input in dao.getInputs(userId, missing)) {
+                    val summary =
+                        calculate(
+                            input.run.id,
+                            input.run.sync.trackingRevision ?: 0,
+                            input.run.sync.trackingLocalRevision,
+                            input.samples,
+                            input.pauses,
+                        )
+                    if (summary == null) empty.add(input.run.id) else summaries.add(summary)
+                }
+                if (empty.isNotEmpty()) dao.deleteAll(userId, empty)
+                if (summaries.isNotEmpty()) dao.upsertAll(summaries)
+                summaries.associateByTo(result) { it.runId }
+            }
+            result
+        }
+
     fun observe(
         userId: String,
         runId: String,

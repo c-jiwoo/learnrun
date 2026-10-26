@@ -133,6 +133,7 @@ import com.learnrun.feature.records.list.RecordsListRoute
 import com.learnrun.feature.records.list.RecordsListViewModel
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
+import com.learnrun.feature.records.summary.SummaryViewModel
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
@@ -471,6 +472,7 @@ fun LearnRunNavHost(
                                             RecordsEntry(
                                                 readiness = plan.readiness,
                                                 pending = pending,
+                                                currentStageNumber = plan.currentStageNumber,
                                                 canReassess =
                                                     plan.readiness == StageReadiness.READY ||
                                                         plan.readiness == StageReadiness.NEEDS_LADDER_SELECTION,
@@ -499,6 +501,13 @@ fun LearnRunNavHost(
                                     navController.navigate(route)
                                 },
                                 onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                summaryViewModel =
+                                    viewModel<SummaryViewModel>(
+                                        recordsOwner,
+                                        key = "records-summary",
+                                    ) {
+                                        SummaryViewModel(records)
+                                    },
                             )
                         }
                     } else {
