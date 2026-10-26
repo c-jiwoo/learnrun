@@ -60,9 +60,8 @@ class OnboardingMutation
                 }
                 val response = api.putOnboarding(body)
                 if (response.isSuccessful) {
-                    val progress = requireNotNull(response.body())
-                    require(progress.userId == userId.value && progress.toDomain() != null)
-                    Response.success(OnboardingSyncAck(progress))
+                    val progress = response.body()?.takeIf { it.userId == userId.value && it.toDomain() != null }
+                    if (progress != null) Response.success(OnboardingSyncAck(progress)) else invalidResponse()
                 } else {
                     val errorText = response.errorBody()?.string().orEmpty()
                     val error = runCatching { json.decodeFromString(ErrorDto.serializer(), errorText).error }.getOrNull()
@@ -79,7 +78,7 @@ class OnboardingMutation
                         } else if (!restored.isSuccessful) {
                             Response.error(restored.errorBody() ?: "{}".toResponseBody(), restored.raw())
                         } else {
-                            throw IllegalStateException("Invalid onboarding restore")
+                            invalidResponse()
                         }
                     } else {
                         if (response.code() == 422 && error?.code in setOf("ONBOARDING_INCOMPLETE", "GOAL_AXIS_UNAVAILABLE")) {
@@ -108,6 +107,14 @@ class OnboardingMutation
                 }
             }
         }
+
+        /** 잘못된 성공 응답은 이 행만 REJECTED로 남긴다. 예외가 전송 pass를 중단하지 않게 한다. */
+        private fun invalidResponse(): Response<OnboardingSyncAck> =
+            Response.error(
+                422,
+                """{"error":{"code":"INVALID_ONBOARDING_RESPONSE","message":"Invalid onboarding response","traceId":"local"}}"""
+                    .toResponseBody(),
+            )
 
         override suspend fun ack(
             db: LearnRunDatabase,

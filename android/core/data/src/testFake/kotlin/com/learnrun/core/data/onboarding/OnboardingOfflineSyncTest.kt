@@ -11,6 +11,9 @@ import com.learnrun.core.data.onboarding.remote.OnboardingApi
 import com.learnrun.core.data.onboarding.remote.OnboardingProgressDto
 import com.learnrun.core.data.onboarding.remote.OnboardingProgressMutationDto
 import com.learnrun.core.data.onboarding.remote.toFieldsDto
+import com.learnrun.core.data.repository.RepositoryFixtures
+import com.learnrun.core.data.repository.RunCompletionNotifier
+import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.SessionRefresher
@@ -21,6 +24,7 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.onboarding.OnboardingProgress
 import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.OnboardingStepInput
@@ -235,4 +239,73 @@ class OnboardingOfflineSyncTest {
                     .revision,
             )
         }
+
+    @Test fun `PUT 성공 응답의 body가 비면 행을 격리하고 run을 보낸다`() = invalidResponseDoesNotStopRun(restore = false) { null }
+
+    @Test fun `PUT 성공 응답의 userId가 다르면 행을 격리하고 run을 보낸다`() =
+        invalidResponseDoesNotStopRun(restore = false) { it.copy(userId = java.util.UUID.randomUUID()) }
+
+    @Test fun `PUT 성공 응답의 단계가 잘못되면 행을 격리하고 run을 보낸다`() =
+        invalidResponseDoesNotStopRun(
+            restore = false,
+        ) { it.copy(lastSavedStep = "UNKNOWN") }
+
+    @Test fun `충돌 복원 성공 응답의 body가 비면 행을 격리하고 run을 보낸다`() = invalidResponseDoesNotStopRun(restore = true) { null }
+
+    @Test fun `충돌 복원 성공 응답의 userId가 다르면 행을 격리하고 run을 보낸다`() =
+        invalidResponseDoesNotStopRun(restore = true) { it.copy(userId = java.util.UUID.randomUUID()) }
+
+    @Test fun `충돌 복원 성공 응답의 단계가 잘못되면 행을 격리하고 run을 보낸다`() =
+        invalidResponseDoesNotStopRun(
+            restore = true,
+        ) { it.copy(lastSavedStep = "UNKNOWN") }
+
+    private fun invalidResponseDoesNotStopRun(
+        restore: Boolean,
+        invalid: (OnboardingProgressDto) -> OnboardingProgressDto?,
+    ) = runTest {
+        repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW))
+        val local = account.db.onboardingProgressDao().get(account.userId.toString())!!
+        val original = api
+        api =
+            object : OnboardingApi by original {
+                override suspend fun putOnboarding(body: OnboardingProgressMutationDto): Response<OnboardingProgressDto> {
+                    calls += "invalid-onboarding"
+                    val progress = original.putOnboarding(body).body()!!
+                    return if (restore) {
+                        Response.error(
+                            409,
+                            """{"error":{"code":"REVISION_CONFLICT","message":"conflict","traceId":"test"}}""".toResponseBody(),
+                        )
+                    } else {
+                        Response.success(invalid(progress))
+                    }
+                }
+
+                override suspend fun getOnboarding(): Response<OnboardingProgressDto> =
+                    Response.success(invalid(original.getOnboarding().body()!!))
+            }
+        val ids = SeededIdGenerator(94)
+        val outbox = OutboxWriter(ids)
+        val runs = RunRepositoryImpl(account.databases, outbox, clock, ids, RunCompletionNotifier(), account.consents(outbox, clock, ids))
+        val runId = RepositoryFixtures.WATCH_RUN_ID
+        assertNotNull(runs.start(RepositoryFixtures.maintenanceStart(runId = runId)).getOrNull())
+        assertNotNull(runs.finish(runId, RepositoryFixtures.finished()).getOrNull())
+
+        val sync = coordinator(backgroundScope)
+        sync.syncNow()
+
+        val remaining = account.outbox()
+        assertEquals("Remaining outbox: $remaining; calls: $calls", 1, remaining.size)
+        val rejected = remaining.single()
+        assertEquals(OutboxKind.REGISTERED, rejected.kind)
+        assertEquals(SyncState.CONFLICT, rejected.state)
+        assertEquals("REJECTED:INVALID_ONBOARDING_RESPONSE", rejected.lastError)
+        assertEquals(local, account.db.onboardingProgressDao().get(account.userId.toString()))
+        assertEquals(SyncState.SYNCED, runs.observe(runId).first()!!.syncState)
+        assertNotNull(foundation.storedRun(runId.value))
+        sync.syncNow()
+        assertEquals(1, calls.count { it == "invalid-onboarding" })
+        assertEquals(rejected, account.outbox().single())
+    }
 }
