@@ -220,7 +220,13 @@ class OnboardingOfflineSyncTest {
             account.db.outboxDao().delete(row.mutationId)
             mutation.ack(account.db, account.userId, row, ack.copy(progress = ack.progress.copy(changeSeq = 42)))
             assertEquals(RunAnswerChoice.OVER_30, repository.observe().first().runAnswerChoice)
-            assertEquals(42L, account.db.onboardingProgressDao().get(account.userId.toString())!!.changeSeq)
+            assertEquals(
+                42L,
+                account.db
+                    .onboardingProgressDao()
+                    .get(account.userId.toString())!!
+                    .changeSeq,
+            )
             assertEquals(
                 1L,
                 account.db
