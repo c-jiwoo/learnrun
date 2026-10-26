@@ -116,6 +116,7 @@ Epic: S15P31E104-241
 - [x] T043 [P] [US2] `HomeEngagementBar`에 "{N}주 연속" 추가(시안 190:2 상단 오른쪽) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/HomeEngagementBar.kt)
 - [x] T044 [P] [US2] `WeeklyGoalCard(onDismiss)` 구현: 시안 194:2, research R17 문구, 알림 켜짐 여부는 `NotificationSettingsRepository.observe()`, 처음 그릴 때 `markGoalCardShown`, `LearnRunTheme` 토큰만 사용. 공용으로 쓸 카드·칩이 `core/designsystem`에 없으면 먼저 추가하고 그 컴포넌트에 상태별 `@Preview`를 붙인다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/WeeklyGoalCard.kt)
 - [x] T045 [US2] 004 `StageHomeScreen`에 `bottomCardContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절)와 `LearnRunNavHost`에서 `WeeklyGoalCard`를 넘기는 연결. 알림 켜짐 여부는 US4 전까지 false로 넘기고 T070에서 알림 설정 값으로 바꾼다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
+- [x] T086 [US2] dev에 들어온 011 나의 기록 화면이 상단 누적 XP·연속 기록을 011 `RecordsRewardSource` port로 받는다. app 모듈에서 012 `XpRepository`·`StreakRepository`와 로그인 계정으로 이 port를 채운다. 012 `recordsHeader`는 011 저장소가 없을 때의 자리 표시 화면에만 남긴다 (android/app/src/main/kotlin/com/learnrun/app/di/EngagementRecordsModule.kt)
 
 **Checkpoint**: 연속 기록 즉시 증가·주 마감 초기화·복구·기기 간 병합과 홈 표시·목표 달성 카드가 동작한다
 
