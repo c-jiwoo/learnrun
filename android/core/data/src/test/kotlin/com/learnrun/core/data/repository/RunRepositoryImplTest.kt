@@ -114,6 +114,58 @@ class RunRepositoryImplTest {
         }
 
     @Test
+    fun `종료 snapshot에 피로 신호가 없어도 008이 저장한 신호를 보존한다`() =
+        runTest {
+            val runId = repository.start(RepositoryFixtures.maintenanceStart(runId = RepositoryFixtures.WATCH_RUN_ID)).getOrNull()!!
+            val signal = fatigueSignal()
+            assertEquals(DomainResult.Success(Unit), repository.appendFatigueSignals(runId, listOf(signal)))
+            val result = RepositoryFixtures.finished()
+            assertTrue(result.tracking.fatigueSignals.isEmpty())
+            assertEquals(DomainResult.Success(Unit), repository.finish(runId, result))
+            val saved = repository.observe(runId).first()!!.tracking
+            assertEquals(listOf(signal), saved.fatigueSignals)
+            assertEquals(result.tracking.distanceMeters, saved.distanceMeters, 0.0)
+            assertEquals(result.tracking.movingMs, saved.movingMs)
+            assertEquals(result.tracking.endedAt, saved.endedAt)
+        }
+
+    @Test
+    fun `종료 snapshot의 오래된 동일 id보다 저장된 발화 종료 상태를 보존하고 다른 id도 유지한다`() =
+        runTest {
+            val runId = repository.start(RepositoryFixtures.maintenanceStart(runId = RepositoryFixtures.WATCH_RUN_ID)).getOrNull()!!
+            val latest = fatigueSignal().copy(spoken = true, endedAt = RunFixtures.START.plusSeconds(800))
+            assertEquals(DomainResult.Success(Unit), repository.appendFatigueSignals(runId, listOf(latest)))
+            val additional = latest.copy(id = ids.newId(), startedAt = RunFixtures.START.plusSeconds(900), endedAt = null)
+            val result =
+                RepositoryFixtures.finished().let {
+                    it.copy(tracking = it.tracking.copy(fatigueSignals = listOf(latest.copy(spoken = false, endedAt = null), additional)))
+                }
+            assertEquals(DomainResult.Success(Unit), repository.finish(runId, result))
+            val saved =
+                repository
+                    .observe(runId)
+                    .first()!!
+                    .tracking.fatigueSignals
+                    .associateBy { it.id }
+            assertEquals(2, saved.size)
+            assertEquals(latest, saved[latest.id])
+            assertEquals(additional, saved[additional.id])
+        }
+
+    private fun fatigueSignal() =
+        com.learnrun.core.domain.model.run.FatigueSignal(
+            id = ids.newId(),
+            kind = com.learnrun.core.domain.model.run.FatigueSignalKind.FATIGUE,
+            startedAt = RunFixtures.START.plusSeconds(300),
+            endedAt = null,
+            causes = listOf("CADENCE_DROP"),
+            evidence = mapOf("baselineCadenceSpm" to 172.0),
+            sensitive = false,
+            spoken = false,
+            ruleVersion = "fatigue-1.1.0",
+        )
+
+    @Test
     fun `finish는 커밋 뒤 LOCAL_FINISH 완료 이벤트를 한 번 낸다`() =
         runTest {
             val runId = repository.start(RepositoryFixtures.maintenanceStart(runId = RepositoryFixtures.WATCH_RUN_ID)).getOrNull()!!

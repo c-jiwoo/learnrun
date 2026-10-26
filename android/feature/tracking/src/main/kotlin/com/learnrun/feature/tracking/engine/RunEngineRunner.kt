@@ -111,7 +111,7 @@ class RunEngineRunner(
     /** 005의 준비 GPS를 해제할 수 있도록 실제 등록을 확인한 뒤에만 Started를 발행한다. */
     internal suspend fun beginAfterLocationRegistered(): DomainResult<Unit> {
         try {
-            val registered = withTimeoutOrNull(LOCATION_REGISTRATION_TIMEOUT_MS) { locationRegistered.await() } == true
+            val registered = awaitLocationRegistered()
             return onEngine {
                 if (registered && !locationSubscriptionEnded && locationAvailability != LocationAvailability.OFF &&
                     job?.isActive == true && !finished && currentState == RunSessionState.PREPARING
@@ -127,6 +127,15 @@ class RunEngineRunner(
             withContext(NonCancellable) { onEngine { finish(FinishReason.START_FAILED) } }
             throw error
         }
+    }
+
+    // 느린 기기·Play 서비스 콜드 스타트에서 등록 Task가 늦을 수 있다. 첫 대기에서 시간이 넘어도 구독이 살아 있으면 한 번 더 기다린다.
+    private suspend fun awaitLocationRegistered(): Boolean {
+        repeat(LOCATION_REGISTRATION_WAITS) {
+            withTimeoutOrNull(LOCATION_REGISTRATION_TIMEOUT_MS) { locationRegistered.await() }?.let { return it }
+            if (locationSubscriptionEnded || job?.isActive != true) return false
+        }
+        return false
     }
 
     /** 엔진 스레드에서 [block]을 실행한다. */
@@ -158,8 +167,9 @@ class RunEngineRunner(
     private companion object {
         const val SECOND_MS = 1_000L
 
-        // GPS fix 대기가 아닌 OS 요청 등록 대기 상한의 초안 값. 실기기에서 확인 후 조정한다.
+        // GPS fix 대기가 아닌 OS 요청 등록 대기 상한의 초안 값(최대 5초 × 2번). 실기기에서 확인 후 조정한다.
         const val LOCATION_REGISTRATION_TIMEOUT_MS = 5_000L
+        const val LOCATION_REGISTRATION_WAITS = 2
         val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000, 15_000, 60_000)
     }
 }

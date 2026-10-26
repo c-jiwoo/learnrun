@@ -11,4 +11,6 @@
     <string name="chart_marker_circle">원</string>
     <string name="chart_marker_square">사각형</string>
     <string name="chart_marker_diamond">마름모</string>
+    <!-- 상단 바(LearnRunTopBar) 뒤로 버튼 -->
+    <string name="top_bar_back">뒤로</string>
 </resources>

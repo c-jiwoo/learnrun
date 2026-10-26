@@ -2,10 +2,12 @@ package com.learnrun.feature.report.di
 
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.fatigue.report.FatigueSectionMapper
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.coaching.ImprovementHintProvider
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.feature.report.usecase.ComparisonPhrase
 import com.learnrun.feature.report.usecase.CumulativeDistanceCard
@@ -37,7 +39,12 @@ object ReportModule {
     fun reportJudgementEngine(
         clock: Clock,
         rules: ReportRuleSet,
-    ): ReportJudgementEngine = ReportJudgementEngine(clock, ReportRules.from(rules))
+    ): ReportJudgementEngine =
+        ReportJudgementEngine(
+            clock,
+            ReportRules.from(rules),
+            improvementHintProvider = ImprovementHintProvider(FatigueSectionMapper::improvementHint),
+        )
 
     // 아래는 다른 spec 코드가 dev에 들어오기 전까지의 기본 바인딩이다. 들어오면 그 구현으로 바꾼다.
 
