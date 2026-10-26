@@ -53,6 +53,26 @@ class GrowthReaderTest {
                     .toAggregate()
                     .run
             account.db.runDao().upsertRun(active.copy(id = "active", tracking = active.tracking.copy(endedAt = null)))
+            val excluded =
+                RecordsScenarios
+                    .generate(RecordsScenario.WEEK_4_OF_3, seed = RecordsScenarios.SEED + 1)
+                    .foundation.runs
+                    .filter { it.kind == RunKind.MAINTENANCE || it.kind == RunKind.INTERVAL }
+                    .map { it.toAggregate() }
+            excluded.forEach { account.db.runDao().upsertAggregate(it) }
+            val expectedIds =
+                fixture.foundation.runs
+                    .map { it.id.toString() }
+                    .toSet()
+            assertEquals(
+                expectedIds,
+                account.db
+                    .recordsDao()
+                    .observeGrowthRuns(RecordsScenarios.OWNER.toString())
+                    .first()
+                    .map { it.run.id }
+                    .toSet(),
+            )
             val result = repository().observeGrowth(null, null).first()
             assertEquals(
                 listOf(2000.0, 2400.0, 2800.0, 3000.0),
@@ -70,6 +90,14 @@ class GrowthReaderTest {
                     .points
                     .map { it.sourceRunId }
                     .toSet(),
+            )
+            excluded.forEach { assertEquals(it, account.db.runDao().getAggregate(it.run.id)) }
+            assertEquals(
+                null,
+                account.db
+                    .runDao()
+                    .getAggregate("active")!!
+                    .run.tracking.endedAt,
             )
         }
 

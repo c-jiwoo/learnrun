@@ -67,7 +67,9 @@ data class RecordListRow(
 @Dao
 interface RecordsDao {
     @Transaction
-    @Query("SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL ORDER BY started_at, id")
+    @Query(
+        "SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND kind IN ('ASSESSMENT', 'CHALLENGE') ORDER BY started_at, id",
+    )
     fun observeGrowthRuns(userId: String): Flow<List<GrowthRunRow>>
 
     @Transaction
