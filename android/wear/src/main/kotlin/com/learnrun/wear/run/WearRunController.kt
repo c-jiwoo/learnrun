@@ -111,7 +111,11 @@ class WearRunController(
     private val stateFlow = MutableStateFlow<WearRunUiState>(WearRunUiState.NoPrep())
     val state: StateFlow<WearRunUiState> = stateFlow.asStateFlow()
 
+    @Volatile
     private var engine: WearRunEngine? = null
+
+    /** WATCH 단독 기록 중이면 true다. 계정 삭제를 미룰 때 본다. */
+    val isRunning: Boolean get() = engine != null
     private var active: StoredWatchRun? = null
     private var loop: Job? = null
     private var prepareJob: Job? = null

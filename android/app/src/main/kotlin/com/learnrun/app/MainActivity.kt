@@ -25,6 +25,7 @@ import com.learnrun.app.navigation.RunPolicySlot
 import com.learnrun.app.watch.WatchResultCoordinator
 import com.learnrun.app.watch.WatchSettingsDependencies
 import com.learnrun.app.watch.WatchSettingsDestination
+import com.learnrun.core.data.engagement.reminder.ReminderNotifications
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
@@ -149,6 +150,9 @@ class MainActivity : ComponentActivity() {
     // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
     private val openRunSignal = MutableStateFlow(0)
 
+    // 012 하루 한 번 알림을 눌러 열 때마다 1씩 오른다(ReminderNotifications). 005 달리기 시작 화면으로 간다(FR-018).
+    private val openPreRunSignal = MutableStateFlow(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -166,6 +170,7 @@ class MainActivity : ComponentActivity() {
                 val finishedRun by runReader.finishedRun.collectAsStateWithLifecycle()
                 val recovery by runController.observeRecovery().collectAsStateWithLifecycle(initialValue = null)
                 val openRun by openRunSignal.collectAsStateWithLifecycle()
+                val openPreRun by openPreRunSignal.collectAsStateWithLifecycle()
                 LaunchedEffect(userId) { if (userId != null) runController.checkRecovery() }
                 val runRequested = runSnapshot != null || recovery != null || finishedRun != null
                 // 열린 계정의 온보딩 완료 여부. 계정이 바뀌면 같은 Flow가 새 계정 값을 낸다(002 FR-024).
@@ -173,7 +178,7 @@ class MainActivity : ComponentActivity() {
                 // 로그인 전후로 재동의 게이트 안팎을 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
                 val navHost =
                     remember {
-                        movableContentOf { isSignedIn: Boolean, running: Boolean, openSignal: Int ->
+                        movableContentOf { isSignedIn: Boolean, running: Boolean, openSignal: Int, preRunSignal: Int ->
                             LearnRunNavHost(
                                 todayRunPlanReader = todayRunPlanReader,
                                 markLowerStageSuggested = markLowerStageSuggested,
@@ -234,6 +239,7 @@ class MainActivity : ComponentActivity() {
                                 watchSettings = { onBack -> WatchSettingsDestination(watchSettings, onBack) },
                                 runRequested = running,
                                 openRunSignal = openSignal,
+                                openPreRunSignal = preRunSignal,
                                 onboardingGraph = LearnRunOnboardingGraph,
                                 onboardingCompleted = onboardingCompleted,
                             )
@@ -248,9 +254,9 @@ class MainActivity : ComponentActivity() {
                             userId = account,
                             consents = consents,
                             sync = foundation.sync,
-                        ) { navHost(true, runRequested, openRun) }
+                        ) { navHost(true, runRequested, openRun, openPreRun) }
                     } else {
-                        navHost(isSignedIn, runRequested, openRun)
+                        navHost(isSignedIn, runRequested, openRun, openPreRun)
                     }
                 }
             }
@@ -269,6 +275,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onOpenRunIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(ReminderNotifications.EXTRA_OPEN_PRERUN, false) == true) {
+            intent.removeExtra(ReminderNotifications.EXTRA_OPEN_PRERUN)
+            openPreRunSignal.value += 1
+            return
+        }
         if (intent?.getBooleanExtra(RunNotification.EXTRA_OPEN_RUN, false) != true) return
         // 한 번 읽은 진입 신호는 지워 다시 발동하지 않게 한다.
         intent.removeExtra(RunNotification.EXTRA_OPEN_RUN)
