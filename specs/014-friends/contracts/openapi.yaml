@@ -1,0 +1,199 @@
+openapi: 3.1.0
+info:
+  title: Learn Run 014 친구 API
+  version: 1.0.0
+  description: >-
+    001 공통 API(../../001-foundation/contracts/openapi.yaml)에 더하는 endpoint다. 인증·오류 형식은 001을 따른다.
+    친구 기능의 쓰기는 모두 온라인 전용이며 outbox·mutationId를 쓰지 않는다(research R10). 대신 같은 요청을 다시
+    보내도 결과가 같도록 만든다(수락한 요청 재수락 200, 없는 친구 삭제 204). 응답의 peerId는 상대 사용자 id다.
+    "친구 달리기 알림 받기"와 첫 친구 질문 시각은 001 PATCH /me/profile의 UserProfile 1.2.0 필드로 저장한다
+    (data-model 7절). 아래 오류 code 외에는 001 Error 표를 따른다.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: 로컬 개발
+security:
+  - bearerAuth: []
+paths:
+  /me/friends:
+    get:
+      operationId: getFriendsHome
+      summary: 친구 화면 전체(내 코드·친구·받은 요청·보낸 요청) 조회
+      description: >-
+        앱은 이 응답으로 Room 캐시를 통째로 바꾼다. 내 코드가 없으면 이 호출에서 발급한다. 만료된 요청은 내려 주지 않는다.
+        보낸 요청은 상대가 거절했어도 만료 전까지 outgoing에 그대로 있다(research R8). 계정이 ACTIVE가 아닌 상대는 빠진다.
+      responses:
+        '200': {description: 친구 화면, content: {application/json: {schema: {$ref: '#/components/schemas/FriendsHome'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/friend-code:reissue:
+    post:
+      operationId: reissueFriendCode
+      summary: 친구 코드 재발급
+      description: 이전 코드는 즉시 무효가 되고 다시 발급되지 않는다. 이미 맺은 친구와 보낸·받은 요청은 그대로다.
+      responses:
+        '200': {description: 새 코드, content: {application/json: {schema: {$ref: '#/components/schemas/FriendCode'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/friend-requests:
+    post:
+      operationId: sendFriendRequest
+      summary: 친구 코드로 요청 보내기
+      description: >-
+        검사 순서와 응답은 data-model 3절·research R8. 상대가 이미 나에게 PENDING 요청을 보냈으면 수락으로 처리하고
+        result=BECAME_FRIENDS를 돌려준다(상대에게 FRIEND_REQUEST_ACCEPTED). 새 요청이면 상대에게 FRIEND_REQUEST_RECEIVED를 보낸다.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FriendRequestCreate'}}}}
+      responses:
+        '201': {description: 요청 생성 또는 맞요청 수락, content: {application/json: {schema: {$ref: '#/components/schemas/FriendRequestResult'}}}}
+        '400': {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure', description: 'VALIDATION_FAILED. 코드 형식 오류(조회 실패 횟수에 넣지 않음)'}
+        '403': {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure', description: 'FRIEND_REQUEST_NOT_ALLOWED. 상대가 나를 차단함. 차단이라는 사실은 알리지 않는다'}
+        '404': {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure', description: 'FRIEND_CODE_NOT_FOUND. 없거나 무효가 된 코드, 삭제 대기 계정의 코드'}
+        '409': {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure', description: 'ALREADY_FRIENDS, FRIEND_REQUEST_ALREADY_SENT(만료 전 PENDING 또는 거절된 요청), FRIEND_LIMIT_REACHED(details.limit)'}
+        '422': {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure', description: 'OWN_FRIEND_CODE, PEER_BLOCKED_BY_ME'}
+        '429': {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure', description: 'RATE_LIMITED. 24시간 요청 20건 또는 1시간 코드 조회 실패 10건 초과(research R12). Retry-After'}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/friend-requests/{requestId}:accept:
+    parameters:
+      - {name: requestId, in: path, required: true, schema: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
+    post:
+      operationId: acceptFriendRequest
+      summary: 받은 요청 수락
+      description: 이미 수락한 요청이면 같은 Friend를 200으로 돌려준다. 성공하면 요청한 사람에게 FRIEND_REQUEST_ACCEPTED를 보낸다.
+      responses:
+        '200': {description: 새 친구, content: {application/json: {schema: {$ref: '#/components/schemas/Friend'}}}}
+        '404': {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure', description: 'FRIEND_REQUEST_NOT_FOUND. 내가 받은 요청이 아니거나 만료·취소됨, 요청한 사람의 계정이 ACTIVE가 아님'}
+        '409': {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure', description: 'FRIEND_LIMIT_REACHED(내 상한), PEER_FRIEND_LIMIT_REACHED(상대 상한). 요청은 PENDING으로 남는다'}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/friend-requests/{requestId}:reject:
+    parameters:
+      - {name: requestId, in: path, required: true, schema: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
+    post:
+      operationId: rejectFriendRequest
+      summary: 받은 요청 거절
+      description: 상대에게 알리지 않는다. 이미 거절했거나 만료된 요청도 204.
+      responses:
+        '204': {description: 거절 완료}
+        '404': {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure', description: 'FRIEND_REQUEST_NOT_FOUND. 내가 받은 요청이 아님'}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/friends/{peerId}:
+    parameters:
+      - {name: peerId, in: path, required: true, schema: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
+    delete:
+      operationId: removeFriend
+      summary: 친구 삭제
+      description: 양쪽 목록에서 지운다. 상대에게 알리지 않는다. 친구가 아니어도 204. 상대는 다시 요청할 수 있다.
+      responses:
+        '204': {description: 삭제 완료}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/blocks:
+    get:
+      operationId: listBlocks
+      summary: 내 차단 목록
+      responses:
+        '200': {description: 차단 목록, content: {application/json: {schema: {$ref: '#/components/schemas/BlockList'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+    post:
+      operationId: blockPeer
+      summary: 친구 또는 받은 요청을 보낸 사람 차단
+      description: >-
+        같은 트랜잭션에서 친구 관계를 지우고 두 사람 사이의 PENDING 요청을 정리한다(내가 보낸 것은 CANCELLED, 상대가 보낸 것은
+        REJECTED). 상대에게 알리지 않는다. 이미 차단했으면 204. 나와 친구도 아니고 나에게 요청을 보낸 적도 없는 사람은
+        404(peerId를 추측해 차단 목록을 만들지 못하게 한다).
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BlockCreate'}}}}
+      responses:
+        '204': {description: 차단 완료}
+        '404': {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure', description: 'NOT_FOUND. 친구도, 받은 요청을 보낸 사람도 아님'}
+        '400': {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure', description: 'VALIDATION_FAILED. 자기 자신'}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /me/blocks/{peerId}:
+    parameters:
+      - {name: peerId, in: path, required: true, schema: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}}
+    delete:
+      operationId: unblockPeer
+      summary: 차단 해제
+      description: 친구 관계와 요청은 되살리지 않는다. 차단 목록에 없어도 204.
+      responses:
+        '204': {description: 해제 완료}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    FriendCode:
+      type: object
+      additionalProperties: false
+      required: [code, shareUrl, issuedAt]
+      properties:
+        code: {type: string, pattern: '^[2-9A-HJKMNP-Z]{8}$', description: '대문자 8자. 0 O 1 I L 제외'}
+        shareUrl: {type: string, format: uri, description: 'https://{공유 도메인}/f/{code} (research R5)'}
+        issuedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+    Friend:
+      type: object
+      additionalProperties: false
+      required: [peerId, nickname, since]
+      properties:
+        peerId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        nickname: {type: string, description: 상대의 현재 닉네임}
+        since: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+    FriendRequestItem:
+      type: object
+      additionalProperties: false
+      required: [requestId, peerId, nickname, requestedAt, expiresAt]
+      properties:
+        requestId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        peerId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        nickname: {type: string}
+        requestedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        expiresAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+    FriendsHome:
+      type: object
+      additionalProperties: false
+      required: [code, friends, incoming, outgoing, friendLimit, serverTime]
+      properties:
+        code: {$ref: '#/components/schemas/FriendCode'}
+        friends: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/Friend'}}
+        incoming: {type: array, items: {$ref: '#/components/schemas/FriendRequestItem'}, description: 받은 PENDING 요청. 오래된 순}
+        outgoing: {type: array, items: {$ref: '#/components/schemas/FriendRequestItem'}, description: 보낸 요청. 거절된 것도 만료 전까지 포함. 최신 순}
+        friendLimit: {type: integer, minimum: 1, description: 현재 상한(초안 50)}
+        serverTime: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+    FriendRequestCreate:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: {type: string, minLength: 8, maxLength: 16, description: 공백·하이픈·소문자를 서버가 정규화한다}
+        source: {type: string, enum: [MANUAL, LINK], description: 'SC-001 측정용. 기본 MANUAL'}
+    FriendRequestResult:
+      type: object
+      additionalProperties: false
+      required: [result]
+      properties:
+        result: {type: string, enum: [REQUESTED, BECAME_FRIENDS]}
+        request: {$ref: '#/components/schemas/FriendRequestItem', description: result=REQUESTED일 때}
+        friend: {$ref: '#/components/schemas/Friend', description: result=BECAME_FRIENDS일 때}
+    BlockCreate:
+      type: object
+      additionalProperties: false
+      required: [peerId]
+      properties:
+        peerId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+    BlockList:
+      type: object
+      additionalProperties: false
+      required: [blocks]
+      properties:
+        blocks:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [peerId, nickname, blockedAt]
+            properties:
+              peerId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+              nickname: {type: string, description: 차단한 상대의 현재 닉네임. 상대 계정이 삭제되면 목록에서 빠진다}
+              blockedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+    UserProfileFriendFields:
+      description: >-
+        001 UserProfile 1.2.0에 더하는 선택 필드(data-model 7절). 001 openapi의 UserProfile에 직접 더하고
+        이 schema는 설명용으로만 둔다.
+      type: object
+      properties:
+        friendNotificationReceive: {type: boolean, default: true}
+        friendSharePromptedAt: {oneOf: [{$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}, {type: 'null'}], description: 한 번 채우면 null로 되돌리지 않는다}
