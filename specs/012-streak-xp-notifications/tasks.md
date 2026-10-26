@@ -130,23 +130,24 @@ Epic: S15P31E104-241
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T046 [P] [US3] `ReminderPlanner.decide` 단위 테스트: research R10 순서대로 `SKIPPED_NOT_ACTIVE`(알림 기기 아님 포함)·`SKIPPED_NOT_SELECTED_DAY`·`MISSED_LATE`(61분)·`SKIPPED_NO_PERMISSION`·`SKIPPED_NO_STAGE`·`SKIPPED_ALREADY_SENT`·`SKIPPED_RAN_TODAY`(06:30 시작)·`SKIPPED_WEEK_DONE`·`SENT` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/ReminderPlannerDecideTest.kt)
-- [ ] T047 [P] [US3] `ReminderPlanner.next` 단위 테스트: 다음 선택 요일 계산, 이번 주 목표 달성 시 다음 주 첫 선택 요일, 목표 달성 다음 주 자동 재개, 시간대 변경 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/ReminderPlannerNextTest.kt)
-- [ ] T048 [P] [US3] `LookbackFinder` 단위 테스트: 3.2km 하루, 3/31 같은 없는 날짜 제외, 두 번 달린 날 거리·시간 합계, 기준 날짜를 인자로 받음(오늘·다음 예정일) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/LookbackFinderTest.kt)
-- [ ] T049 [P] [US3] 알림 문구 템플릿 코치 규칙 테스트: 종류별 제목·돌아보기 문장이 `CoachPhraseRuleChecker` 실패 0건 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/ReminderCopyRuleTest.kt)
-- [ ] T050 [P] [US3] Robolectric 테스트: 정확한 알람 허용 시 `setExactAndAllowWhileIdle`, 거부 시 `setAndAllowWhileIdle`, PendingIntent 1개, 같은 날 두 번 실행 시 `firedAt`이 다른 log 두 행과 두 번째 `SKIPPED_ALREADY_SENT`, 부팅 후 그날 알림 없이 다음 선택 요일 재예약, 알림 contentIntent는 `learnrun://prerun`이고 돌아보기가 있어도 action이 0개 (android/core/data/src/test/kotlin/com/learnrun/core/data/engagement/reminder/ReminderAlarmRobolectricTest.kt)
-- [ ] T051 [P] [US3] Testcontainers reminder log 테스트: 같은 날 `firedAt`이 다른 두 행이 모두 저장, 같은 PK 재전송은 무시, SENT면 `lastSentOn` max 갱신 (server/src/test/java/com/learnrun/engagement/notification/ReminderLogSyncIntegrationTest.java)
+- [x] T046 [P] [US3] `ReminderPlanner.decide` 단위 테스트: research R10 순서대로 `SKIPPED_NOT_ACTIVE`(알림 기기 아님 포함)·`SKIPPED_NOT_SELECTED_DAY`·`MISSED_LATE`(61분)·`SKIPPED_NO_PERMISSION`·`SKIPPED_NO_STAGE`·`SKIPPED_ALREADY_SENT`·`SKIPPED_RAN_TODAY`(06:30 시작)·`SKIPPED_WEEK_DONE`·`SENT` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/ReminderPlannerDecideTest.kt)
+- [x] T047 [P] [US3] `ReminderPlanner.next` 단위 테스트: 다음 선택 요일 계산, 이번 주 목표 달성 시 다음 주 첫 선택 요일, 목표 달성 다음 주 자동 재개, 시간대 변경 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/ReminderPlannerNextTest.kt)
+- [x] T048 [P] [US3] `LookbackFinder` 단위 테스트: 3.2km 하루, 3/31 같은 없는 날짜 제외, 두 번 달린 날 거리·시간 합계, 기준 날짜를 인자로 받음(오늘·다음 예정일) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/LookbackFinderTest.kt)
+- [x] T049 [P] [US3] 알림 문구 템플릿 코치 규칙 테스트: 종류별 제목·돌아보기 문장이 `CoachPhraseRuleChecker` 실패 0건 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/ReminderCopyRuleTest.kt)
+- [x] T050 [P] [US3] Robolectric 테스트: 정확한 알람 허용 시 `setExactAndAllowWhileIdle`, 거부 시 `setAndAllowWhileIdle`, PendingIntent 1개, 같은 날 두 번 실행 시 `firedAt`이 다른 log 두 행과 두 번째 `SKIPPED_ALREADY_SENT`, 부팅 후 그날 알림 없이 다음 선택 요일 재예약, 알림 contentIntent는 `learnrun://prerun`이고 돌아보기가 있어도 action이 0개 (android/core/data/src/test/kotlin/com/learnrun/core/data/engagement/reminder/ReminderAlarmRobolectricTest.kt)
+- [x] T051 [P] [US3] reminder log 통합 테스트(embedded PostgreSQL 16): 같은 날 `firedAt`이 다른 두 행이 모두 저장, 같은 PK 재전송은 무시, SENT면 `lastSentOn` max 갱신 (server/src/test/java/com/learnrun/engagement/notification/ReminderLogSyncIntegrationTest.java)
 
 ### Implementation for User Story 3
 
-- [ ] T052 [US3] `ReminderPlanner`(`next`·`decide`) 구현. "오늘 달렸다"는 `start.localDate`가 오늘인 run이 하나라도 있는 경우, 선택하지 않은 요일에 울리면 `SKIPPED_NOT_SELECTED_DAY` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/ReminderPlanner.kt)
-- [ ] T053 [P] [US3] `LookbackFinder.find(date, runsOn)` 구현: `minusMonths` 후 일(day) 비교, 여러 run이면 합계 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/LookbackFinder.kt)
-- [ ] T054 [P] [US3] 알림 문구 고정 템플릿과 `run_reminder` 채널(이름 "달리기 알림", importance DEFAULT)을 앱 시작 때 생성 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderNotifications.kt)
-- [ ] T055 [US3] `ReminderScheduler` 구현: 계정당 고정 requestCode, `canScheduleExactAlarms()`로 정확/부정확 선택, 꺼짐·권한 없음·알림 기기 아님이면 예약 안 함, `reminder_schedule`에 `blockedReason`·`nextDisplayAt` 기록 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderScheduler.kt)
-- [ ] T056 [US3] `ReminderAlarmReceiver` 구현: `decide` 결과로 알림 표시 또는 skip, 004 `NextRunKindReader`로 종류 문구, 돌아보기가 있으면 본문에만 넣고 action button 없음, contentIntent는 `learnrun://prerun`, 울릴 때마다 `firedAt`을 담은 `reminder_logs` 한 행과 `lastSentOn` 갱신, 다음 예약 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderAlarmReceiver.kt)
-- [ ] T057 [US3] `RescheduleReceiver` 구현: `BOOT_COMPLETED`·`TIMEZONE_CHANGED`·`TIME_SET`·`MY_PACKAGE_REPLACED`·정확한 알람 권한 변경 broadcast와 앱 복귀 때 다시 예약, manifest 등록 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/RescheduleReceiver.kt)
-- [ ] T058 [US3] 딥링크 `learnrun://prerun`→005 시작 화면 연결, 로그인 계정이 없으면 홈 (android/app/src/main/kotlin/com/learnrun/app/navigation/EngagementDeepLinks.kt)
-- [ ] T059 [US3] 서버 `POST /me/reminder-logs:sync`(append, PK userId·deviceId·localDate·firedAt)와 `notification_settings.lastSentOn` max 갱신 구현 (server/src/main/java/com/learnrun/engagement/notification/ReminderLogController.java)
+- [x] T052 [US3] `ReminderPlanner`(`next`·`decide`) 구현. "오늘 달렸다"는 `start.localDate`가 오늘인 run이 하나라도 있는 경우, 선택하지 않은 요일에 울리면 `SKIPPED_NOT_SELECTED_DAY` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/ReminderPlanner.kt)
+- [x] T053 [P] [US3] `LookbackFinder.find(date, runsOn)` 구현: `minusMonths` 후 일(day) 비교, 여러 run이면 합계 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/LookbackFinder.kt)
+- [x] T054 [P] [US3] 알림 문구 고정 템플릿과 `run_reminder` 채널(이름 "달리기 알림", importance DEFAULT)을 앱 시작 때 생성 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderNotifications.kt)
+- [x] T055 [US3] `ReminderScheduler` 구현: 계정당 고정 requestCode, `canScheduleExactAlarms()`로 정확/부정확 선택, 꺼짐·권한 없음·알림 기기 아님이면 예약 안 함, `reminder_schedule`에 `blockedReason`·`nextDisplayAt` 기록 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderScheduler.kt)
+- [x] T056 [US3] `ReminderAlarmReceiver` 구현: `decide` 결과로 알림 표시 또는 skip, 004 `NextRunKindReader`로 종류 문구, 돌아보기가 있으면 본문에만 넣고 action button 없음, contentIntent는 `learnrun://prerun`, 울릴 때마다 `firedAt`을 담은 `reminder_logs` 한 행과 `lastSentOn` 갱신, 다음 예약 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/ReminderAlarmReceiver.kt)
+- [x] T057 [US3] `RescheduleReceiver` 구현: `BOOT_COMPLETED`·`TIMEZONE_CHANGED`·`TIME_SET`·`MY_PACKAGE_REPLACED`·정확한 알람 권한 변경 broadcast와 앱 복귀 때 다시 예약, manifest 등록 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/RescheduleReceiver.kt)
+- [x] T081 (T057 변경) `RescheduleReceiver`의 `@AndroidEntryPoint`를 빼고 Hilt Application일 때만 EntryPoint로 예약기를 꺼낸다. 시각·시간대 변경 broadcast가 Hilt가 아닌 Robolectric 테스트 Application에도 들어와 004 `ClockTickerTest`·`ObserveTodayRunPlanTest`가 깨졌다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/reminder/RescheduleReceiver.kt)
+- [x] T058 [US3] 알림 진입 → 005 시작 화면 연결. 006 진행 중 알림처럼 URI 딥링크 대신 런처 intent extra(`ReminderNotifications.EXTRA_OPEN_PRERUN`)를 MainActivity가 받아 `openPreRunSignal`로 NavHost에 넘긴다. 로그인 전·진행 중 달리기가 있으면 움직이지 않는다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T059 [US3] 서버 `POST /me/reminder-logs:sync`(append, PK userId·deviceId·localDate·firedAt)와 `notification_settings.lastSentOn` max 갱신 구현. 앱이 기록을 올리는 `ReminderLogSyncPart`(012 동기화 마지막 단계) 포함 (server/src/main/java/com/learnrun/engagement/notification/ReminderLogController.java)
 
 **Checkpoint**: 로컬 알람·발송 조건·돌아보기 문구·시작 화면 딥링크가 동작한다
 

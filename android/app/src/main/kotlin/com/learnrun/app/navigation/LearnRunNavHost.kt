@@ -271,6 +271,8 @@ fun LearnRunNavHost(
     watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
+    // 012 하루 한 번 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 005 달리기 시작 화면으로 간다(012 FR-018).
+    openPreRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
     markLowerStageSuggested: MarkLowerStageSuggested? = null,
     stageAccountId: Id? = null,
@@ -874,6 +876,13 @@ fun LearnRunNavHost(
                     navController.navigate(LearnRunRoutes.STAGE) { popUpTo(navController.graph.id) { inclusive = true } }
                 }
             }
+        }
+    }
+    // 진행 중 달리기가 있으면 달리기 화면이 먼저다. 로그인 전이나 첫 신호(0)에는 움직이지 않는다.
+    LaunchedEffect(openPreRunSignal) {
+        val route = navController.currentDestination?.route ?: return@LaunchedEffect
+        if (openPreRunSignal > 0 && signedIn && !runRequested && route != LearnRunRoutes.SIGNUP) {
+            navController.navigate(LearnRunRoutes.STAGE_RUN_START) { launchSingleTop = true }
         }
     }
     LaunchedEffect(signedIn) {
