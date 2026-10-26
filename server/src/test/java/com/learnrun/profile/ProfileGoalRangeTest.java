@@ -1,6 +1,8 @@
 package com.learnrun.profile;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -36,6 +38,10 @@ class ProfileGoalRangeTest extends EmbeddedPostgresSpringTest {
             Map.of("axis", "DURATION", "goal", Map.of("axis", "DURATION", "durationMs", 1L)));
 
     assertViolation(result, "DURATION_OUT_OF_RANGE", "goal.durationMs");
+    // 422면 아무 필드도 저장하지 않는다.
+    JsonNode fields = profileFields();
+    assertTrue(
+        fields.path("axis").isNull() || fields.path("axis").isMissingNode(), fields.toString());
   }
 
   @Test
@@ -48,9 +54,43 @@ class ProfileGoalRangeTest extends EmbeddedPostgresSpringTest {
 
     MvcResult result = patchProfile(fields);
 
-    assertEquals(422, result.getResponse().getStatus(), body(result));
-    JsonNode error = json(result).get("error");
-    assertEquals(error.get("code").asText(), error.at("/details/code").asText());
+    assertViolation(result, "DISTANCE_OUT_OF_RANGE", "targetDistanceMeters");
+  }
+
+  @Test
+  @DisplayName("체중 축은 현재 체중이 아직 없어도 목표를 저장한다(현재 체중은 011 체중 기록이 채운다)")
+  void acceptsWeightGoalWithoutCurrentWeight() {
+    MvcResult result = patchProfile(weightGoal(60.0));
+
+    assertEquals(200, result.getResponse().getStatus(), body(result));
+  }
+
+  @Test
+  @DisplayName("저장된 현재 체중보다 낮지 않은 목표 체중은 422 TARGET_WEIGHT_NOT_LOWER다")
+  void rejectsTargetWeightNotLower() {
+    assertEquals(200, patchProfile(Map.of("currentWeightKg", 70.0)).getResponse().getStatus());
+
+    assertViolation(
+        patchProfile(weightGoal(75.0)), "TARGET_WEIGHT_NOT_LOWER", "goal.targetWeightKg");
+  }
+
+  @Test
+  @DisplayName("현재 체중만 바꾸면 목표 체중보다 낮아져도 막지 않는다")
+  void acceptsCurrentWeightOnlyBelowTarget() {
+    assertEquals(200, patchProfile(Map.of("currentWeightKg", 70.0)).getResponse().getStatus());
+    assertEquals(200, patchProfile(weightGoal(65.0)).getResponse().getStatus());
+
+    MvcResult result = patchProfile(Map.of("currentWeightKg", 60.0));
+
+    assertEquals(200, result.getResponse().getStatus(), body(result));
+  }
+
+  private static Map<String, Object> weightGoal(double targetWeightKg) {
+    return Map.of(
+        "axis",
+        "WEIGHT",
+        "goal",
+        Map.of("axis", "WEIGHT", "targetWeightKg", targetWeightKg, "periodWeeks", 8));
   }
 
   @Test
@@ -95,6 +135,15 @@ class ProfileGoalRangeTest extends EmbeddedPostgresSpringTest {
                     objectMapper.writeValueAsString(
                         Map.of("mutationId", UUID.randomUUID(), "fields", fields))))
         .andReturn();
+  }
+
+  @SneakyThrows
+  private JsonNode profileFields() {
+    MvcResult result =
+        mockMvc
+            .perform(get(API + "/me/profile").header("Authorization", "Bearer " + accessToken))
+            .andReturn();
+    return json(result).at("/profile/fields");
   }
 
   @SneakyThrows

@@ -61,6 +61,7 @@ public class ProfileService {
   public static final String RESERVATION_REQUIRED = "RESERVATION_REQUIRED";
   private static final String WEEKLY_FREQUENCY = "weeklyFrequency";
   private static final Set<String> GOAL_FIELDS = Set.of("axis", "goal", "targetDistanceMeters");
+  private static final String CURRENT_WEIGHT = "currentWeightKg";
   private static final Set<String> EXPERIENCES = Set.of("NEW", "PAST", "CURRENT");
   private static final Set<String> RUN_MODES = Set.of("PHONE", "PHONE_WATCH", "WATCH");
   private static final Set<String> PHONE_POSITIONS = Set.of("POCKET", "ARMBAND", "HAND");
@@ -319,11 +320,20 @@ public class ProfileService {
     }
   }
 
-  // 합친 결과로 검사한다. 체중 축이면 현재 체중도 함께 본다.
+  // 합친 결과로 검사한다. 체중 축이면 저장된 현재 체중과 목표 체중을 비교하지만, 현재 체중 자체(없음·범위)는 보지 않는다.
+  // 현재 체중은 011 체중 기록이 채우는 값이라 목표 PATCH가 그 순서·값에 막히면 안 된다. 같은 이유로 currentWeightKg만 바꾸는
+  // PATCH도 목표를 다시 검사하지 않는다(목표 체중에 닿은 사용자의 체중 입력을 막지 않는다).
   private void checkGoalRange(ProfileFields fields) {
     List<GoalViolation> violations =
-        goalInputPolicy.validate(
-            fields.axis(), fields.targetDistanceMeters(), fields.goal(), fields.currentWeightKg());
+        goalInputPolicy
+            .validate(
+                fields.axis(),
+                fields.targetDistanceMeters(),
+                fields.goal(),
+                fields.currentWeightKg())
+            .stream()
+            .filter(violation -> !violation.field().equals(CURRENT_WEIGHT))
+            .toList();
     if (!violations.isEmpty()) {
       GoalViolation violation = violations.get(0);
       Map<String, Object> details = new LinkedHashMap<>();
