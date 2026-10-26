@@ -3,6 +3,7 @@ package com.learnrun.core.domain.model
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validated
+import java.time.Instant
 import java.time.LocalTime
 
 enum class Experience {
@@ -30,6 +31,9 @@ data class UserProfile(
     val notificationDays: Set<Int>,
     val watchConnected: Boolean,
     val friendNotificationPublic: Boolean,
+    // 1.2.0(014). "친구 달리기 알림 받기"와 첫 친구 질문에 답한 시각. 한 번 채운 시각은 null로 되돌리지 않는다.
+    val friendNotificationReceive: Boolean = true,
+    val friendSharePromptedAt: Instant? = null,
 ) {
     fun validate(currentYear: Int): DomainResult<UserProfile> =
         validated {
@@ -73,6 +77,8 @@ data class UserProfile(
                 notificationDays = emptySet(),
                 watchConnected = false,
                 friendNotificationPublic = false,
+                friendNotificationReceive = true,
+                friendSharePromptedAt = null,
             )
     }
 }
