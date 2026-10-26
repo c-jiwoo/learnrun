@@ -87,6 +87,13 @@ object ScenarioParser {
         return if (errors.isEmpty() && scenario != null) ScenarioParseResult.Valid(scenario) else ScenarioParseResult.Invalid(errors)
     }
 
+    /** 코스 객체 하나만 읽는다. 시나리오 안의 코스와 같은 규칙이다(CourseValidator). 오류가 있으면 코스는 null이다. */
+    fun parseCourse(obj: JsonObject): Pair<VirtualCourse?, List<ScenarioError>> {
+        val errors = mutableListOf<ScenarioError>()
+        val course = Reader(errors, null).course(Node(obj, "$"))
+        return course.takeIf { errors.isEmpty() } to errors
+    }
+
     /** 한 바퀴 거리(m). parser와 코스 보간이 같은 계산을 쓴다. */
     fun lapDistanceMeters(points: List<CoursePoint>): Double =
         points.zipWithNext().sumOf { (a, b) -> Geo.distanceMeters(a.lat, a.lon, b.lat, b.lon) }
@@ -335,7 +342,7 @@ object ScenarioParser {
             }
         }
 
-        private fun course(node: Node): VirtualCourse? {
+        fun course(node: Node): VirtualCourse? {
             val courseId = nonBlank(node, "courseId")
             val revision = int(node, "revision")?.also { atLeast(node.at("revision"), it.toLong(), 1) }
             val name = nonBlank(node, "name")
