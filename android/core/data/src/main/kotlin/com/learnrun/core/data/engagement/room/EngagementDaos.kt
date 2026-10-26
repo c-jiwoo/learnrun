@@ -40,6 +40,9 @@ interface XpAwardDao {
 
     @Upsert
     suspend fun upsert(award: XpAwardEntity)
+
+    @Query("DELETE FROM xp_awards WHERE id = :id")
+    suspend fun deleteById(id: String)
 }
 
 @Dao
