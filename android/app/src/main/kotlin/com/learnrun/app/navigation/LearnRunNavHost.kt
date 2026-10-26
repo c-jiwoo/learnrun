@@ -86,9 +86,9 @@ import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
+import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
-import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.stage.model.StageReadiness

@@ -5,9 +5,15 @@ import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
+import com.learnrun.core.domain.records.DailyWeight
 import com.learnrun.core.domain.records.HcImportResult
 import com.learnrun.core.domain.records.HealthConnectWeight
+import com.learnrun.core.domain.records.LocalDateRange
+import com.learnrun.core.domain.records.ManualWeightInput
+import com.learnrun.core.domain.records.WeightEntryPoint
+import com.learnrun.core.domain.records.WeightRecord
 import com.learnrun.core.domain.records.WeightRecordRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.LocalDate
@@ -36,6 +42,18 @@ class InMemoryWeightRecordRepository(
     var failure: DomainResult.Failure? = null
 
     val records: List<Entry> get() = entries.toList()
+
+    // 013 import 전용 fixture다. 조회·직접 입력은 실제 011 저장소 테스트에서 검증한다.
+    override fun observeAll(): Flow<List<WeightRecord>> = error("Health Connect import fixture only")
+
+    override fun observeDaily(range: LocalDateRange): Flow<List<DailyWeight>> = error("Health Connect import fixture only")
+
+    override fun observeLatest(): Flow<WeightRecord?> = error("Health Connect import fixture only")
+
+    override suspend fun addManual(
+        input: ManualWeightInput,
+        entryPoint: WeightEntryPoint,
+    ): DomainResult<WeightRecord> = error("Use seedManual in the Health Connect import fixture")
 
     suspend fun seedManual(
         measuredAt: Instant,
