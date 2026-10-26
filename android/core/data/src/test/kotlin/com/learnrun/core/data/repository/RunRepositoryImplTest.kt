@@ -176,6 +176,13 @@ class RunRepositoryImplTest {
                 assertEquals(RunCompleted(runId, CompletionOrigin.LOCAL_FINISH), awaitItem())
                 // 이벤트를 받은 시점에는 이미 커밋돼 있다.
                 assertNotNull(repository.observe(runId).first()!!.endedAt)
+                assertEquals(
+                    CompletionOrigin.LOCAL_FINISH,
+                    account.db
+                        .runCompletionOriginDao()
+                        .get(runId.toString())
+                        ?.origin,
+                )
                 // 이미 끝난 run은 다시 끝내지 않고 이벤트도 다시 내지 않는다.
                 assertTrue(repository.finish(runId, RepositoryFixtures.finished()) is DomainResult.Failure)
                 expectNoEvents()
@@ -191,6 +198,13 @@ class RunRepositoryImplTest {
                 repository.finish(runId, RepositoryFixtures.finished(), CompletionOrigin.WATCH_TRANSFER)
 
                 assertEquals(RunCompleted(runId, CompletionOrigin.WATCH_TRANSFER), awaitItem())
+                assertEquals(
+                    CompletionOrigin.WATCH_TRANSFER,
+                    account.db
+                        .runCompletionOriginDao()
+                        .get(runId.toString())
+                        ?.origin,
+                )
                 expectNoEvents()
             }
         }
@@ -208,7 +222,26 @@ class RunRepositoryImplTest {
                 expectNoEvents()
             }
             assertNull(repository.observe(runId).first()!!.endedAt)
+            assertNull(account.db.runCompletionOriginDao().get(runId.toString()))
             assertEquals(listOf("start"), account.outbox().map { it.section })
+        }
+
+    @Test
+    fun `completion origin failure rolls back finish tracking outbox and upload hold`() =
+        runTest {
+            val runId = repository.start(RepositoryFixtures.maintenanceStart(runId = RepositoryFixtures.WATCH_RUN_ID)).getOrNull()!!
+            account.failOn("run_completion_origins")
+            repository.completedEvents.test {
+                assertTrue(repository.finish(runId, RepositoryFixtures.finished(), holdUpload = true) is DomainResult.Failure)
+                expectNoEvents()
+            }
+            assertNull(repository.observe(runId).first()!!.endedAt)
+            assertNull(account.db.runCompletionOriginDao().get(runId.toString()))
+            assertEquals(listOf("start"), account.outbox().map { it.section })
+            account.db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM run_upload_holds").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getInt(0))
+            }
         }
 
     @Test
