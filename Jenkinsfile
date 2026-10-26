@@ -265,9 +265,10 @@ pipeline {
                     steps {
                         dir('android') {
                             // 출력은 실패 댓글(commentFailure)에 쓰려고 build-android.log에도 남긴다.
+                            // checkCoachPhrases는 경로 없이 이름으로 불러 :core:domain(문구 검사)과 :app·:wear(규칙 사본 검사)가 모두 돈다.
                             sh '''#!/bin/bash
                                 set -eo pipefail
-                                ./gradlew lint ktlintCheck \
+                                ./gradlew lint ktlintCheck checkCoachPhrases \
                                     :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest \
                                     :app:assembleFakeDebug :wear:assembleFakeDebug 2>&1 | tee ../build-android.log
                             '''

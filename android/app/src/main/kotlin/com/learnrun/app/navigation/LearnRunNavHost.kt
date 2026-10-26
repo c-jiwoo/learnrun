@@ -19,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -141,7 +143,7 @@ object LearnRunRoutes {
     // 세션이 없을 때의 가입·로그인 화면(001 US1).
     const val SIGNUP = "signup"
 
-    // 002 온보딩 첫 화면 자리. 002가 이 route에 첫 화면을 붙인다. 그 전에는 자리 표시 화면이다.
+    // 002 온보딩 graph route(OnboardingRoutes.GRAPH). 들어오면 002가 onboarding/resume에서 이어 할 단계를 고른다.
     const val ONBOARDING = "onboarding"
 
     // 온보딩(002) 다음 권한 설명 → 배터리 안내(US3) → 005 측정 모드 시작 화면 순서다(FR-006).
@@ -214,6 +216,8 @@ object NavigationTestTags {
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
 // voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
 // watchSettings: 설정 "워치" 화면(013). 뒤로 가기 콜백을 받는다. 없으면 자리 표시 화면이다.
+// onboardingGraph: 002 온보딩 graph(앱은 LearnRunOnboardingGraph). 없으면(Hilt 없는 화면 뼈대 테스트) 자리 표시 화면이다.
+// onboardingCompleted: 002 OnboardingRepository.observeCompleted(). false면 홈·달리기·측정 시작을 온보딩으로 돌린다(T157).
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean = false,
@@ -259,6 +263,8 @@ fun LearnRunNavHost(
     preRunHeartRateBasis: Flow<HeartRateBasis?> = flowOf(null),
     preRunWatchStatus: WatchStatusProvider? = null,
     preRunWatchSender: WatchPrepSender? = null,
+    onboardingGraph: OnboardingGraph? = null,
+    onboardingCompleted: Flow<Boolean>? = null,
 ) {
     val stageViewModel: StageHomeViewModel? =
         todayRunPlanReader?.let { reader ->
@@ -299,8 +305,19 @@ fun LearnRunNavHost(
             .value
             ?.destination
             ?.route
+    val snackbarHostState = remember { SnackbarHostState() }
+    // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
+    val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
+    val completed by completedFlow.collectAsStateWithLifecycle(initialValue = null)
+    OnboardingGate(
+        completed = if (signedIn) completed else null,
+        currentRoute = currentRoute,
+        navController = navController,
+        snackbarHostState = snackbarHostState,
+    )
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         // 달리는 중에는 하단 탭으로 화면을 벗어나지 않게 탭을 숨긴다.
         bottomBar = {
             if (currentRoute != LearnRunRoutes.SIGNUP && currentRoute != LearnRunRoutes.RUN) {
@@ -321,9 +338,23 @@ fun LearnRunNavHost(
                     }
                 }
             }
-            // 002가 온보딩 첫 화면을 붙이기 전까지는 자리 표시 화면이다. 하단 탭은 그대로 두어 설정으로 갈 수 있게 한다.
-            composable(LearnRunRoutes.ONBOARDING) {
-                DestinationPlaceholder(title = stringResource(R.string.onboarding_placeholder_title))
+            // 002 온보딩(T154). 마치면 권한 설명 → 배터리 안내 → 005 첫 측정 시작 순서로 간다(FR-006). 온보딩으로는 돌아오지 않는다.
+            // 알림 단계는 012 RunReminderPrompt가 들어오기 전까지 건너뛰기만 있는 자리 표시다. 하단 탭은 그대로 두어 설정으로 갈 수 있게 한다.
+            if (onboardingGraph != null) {
+                onboardingGraph(
+                    this,
+                    navController,
+                    { _, onSkip -> ReminderPlaceholder(onSkip = onSkip) },
+                    {
+                        navController.navigate(LearnRunRoutes.PERMISSION) {
+                            popUpTo(LearnRunRoutes.ONBOARDING) { inclusive = true }
+                        }
+                    },
+                )
+            } else {
+                composable(LearnRunRoutes.ONBOARDING) {
+                    DestinationPlaceholder(title = stringResource(R.string.onboarding_placeholder_title))
+                }
             }
             composable(LearnRunRoutes.STAGE) {
                 key(stageAccountId) {
