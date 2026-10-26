@@ -35,8 +35,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -235,6 +240,20 @@ class SimulatorSession(
     ) {
         val position = generator.track.positionAt(generator.runner.trueDistanceMeters)
         run.publisher.truePosition(position.lat, position.lon)
+        val state = generator.schedule.state
+        run.publisher.sourceState(
+            JsonObject(
+                mapOf(
+                    "gpsAvailable" to JsonPrimitive(state.gpsAvailable),
+                    "gpsOutages" to JsonArray(state.gpsOutages.map(::JsonPrimitive)),
+                    "watchConnected" to JsonPrimitive(state.watchConnected),
+                    "watchMeasuring" to JsonPrimitive(state.watchMeasuring),
+                    "watchDisconnects" to JsonArray(state.watchDisconnects.map(::JsonPrimitive)),
+                    "phoneBatteryPercent" to JsonPrimitive(state.phoneBatteryPercent),
+                    "watchBatteryPercent" to JsonPrimitive(state.watchBatteryPercent),
+                ),
+            ),
+        )
         run.publisher.inputs(tick)
     }
 

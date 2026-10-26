@@ -137,7 +137,7 @@ Epic: S15P31E104-234
 ### Implementation for User Story 2
 
 - [x] T059 [US2] 러너 실시간 조작 `RunnerControl`: runner.override·runner.fatigue·runner.movement를 입력 경계에 적용하고 적용 시각·순서를 기록 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/control/RunnerControl.kt) (S15P31E104-261)
-- [ ] T060 [US2] 장애 입력 연결: source.outage·restore·battery를 `EventSchedule`에 즉시·예약으로 넣고, 입력 다리에서 GPS fix 중단, 워치 미전달 버퍼와 재연결 전달, 워치 방전 측정 중단, 휴대폰·워치 배터리 값을 `BatteryLevels`·워치 상태로 공급 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorInputBridge.kt) (S15P31E104-261)
+- [x] T060 [US2] 장애 입력 연결: source.outage·restore·battery를 `EventSchedule`에 즉시·예약으로 넣고, 입력 다리에서 GPS fix 중단, 워치 미전달 버퍼와 재연결 전달, 워치 방전 측정 중단, 휴대폰·워치 배터리 값을 `BatteryLevels`·워치 상태로 공급 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorInputBridge.kt) (S15P31E104-261)
 - [ ] T061 [US2] 명령 처리기: command.result 상태(QUEUED/APPLIED/REJECTED)와 오류 목록, requestId로 응답 짝짓기, 실행 종료 때 미적용 요청 REJECTED 마감 (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/CommandProcessor.kt) (S15P31E104-261)
 - [ ] T062 [US2] 웹 재생 제어 명령(playback.speed·pause·resume)을 세션에 연결. 정지 중에도 즉시 처리 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt) (S15P31E104-261)
 - [ ] T063 [US2] 조작 이력을 새 scenario revision으로 내보내기와 `GET /executions/{id}/export` (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/scenario/ScenarioExporter.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/server/ObservationStream.kt) (S15P31E104-261)
