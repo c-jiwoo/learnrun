@@ -41,7 +41,9 @@ internal fun <T> switching(
 class SwitchingLocationUpdates(
     private val real: LocationUpdates,
 ) : LocationUpdates {
-    override fun fixes(): Flow<LocationFix> = switching({ real.fixes() }, { it.location.fixes() })
+    // 등록 알림은 실제로 구독한 쪽(실제 위치 요청 또는 가상 소스)이 보낸다.
+    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
+        switching({ real.fixes(onRegistered) }, { it.location.fixes(onRegistered) })
 
     override fun availability(): Flow<LocationAvailability> = switching({ real.availability() }, { it.location.availability() })
 }

@@ -208,6 +208,7 @@ abstract class DataBindings {
     // debug 앱의 015 시뮬레이터가 실행별 테스트 저장 공간을 준다. 없으면 운영 공간만 쓴다.
     @BindsOptionalOf
     abstract fun storageSpace(): StorageSpace
+
     // 기능별 전송 뒤 단계(012 등). 넣는 기능이 없어도 빈 목록으로 주입된다.
     @Multibinds
     abstract fun syncSteps(): Set<SyncStep>
