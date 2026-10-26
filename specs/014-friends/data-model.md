@@ -57,7 +57,7 @@ spec "친구 관계" 상태와 서버 표의 대응:
   - `PENDING → CANCELLED`: 보낸 사람이 받은 사람을 차단.
   - `PENDING/REJECTED → EXPIRED`: `expires_at` 경과 뒤 같은 쌍의 새 요청 직전, 또는 일 1회 정리 job(`FriendRequestExpiryJob`, 만료 30일 지난 `EXPIRED`·`CANCELLED`·`REJECTED` 행 삭제).
   - 최종 상태(`ACCEPTED/EXPIRED/CANCELLED`)에서 되돌리지 않는다.
-- 생성 순서(한 트랜잭션, 쌍 advisory lock): 코드 조회 → 자기 코드 → 차단(내가/상대가) → 이미 친구 → 같은 방향 살아 있는 요청 → 반대 방향 `PENDING`(맞요청이면 수락으로 처리) → 내 친구 수 상한 → 24시간 요청 건수(research R12) → insert. 각 단계의 응답 code는 research R8.
+- 생성 순서(한 트랜잭션, 쌍 advisory lock): 코드 조회 → 자기 코드 → 내가 상대를 차단 → 이미 친구 → 같은 방향 살아 있는 요청(만료 전 `PENDING`·`REJECTED`) → 상대가 나를 차단 → 반대 방향 `PENDING`(맞요청이면 수락으로 처리) → 내 친구 수 상한 → 24시간 요청 건수(research R12) → insert. 상대가 나를 차단한 검사를 살아 있는 요청 뒤에 두어, 받은 요청에서 차단당한 사람도 만료 전까지는 거절과 똑같이 "이미 요청을 보냈어요"를 본다(research R8). 각 단계의 응답 code는 research R8.
 
 ## 4. 친구 관계 — Friendship
 
