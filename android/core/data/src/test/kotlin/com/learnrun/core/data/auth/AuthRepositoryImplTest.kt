@@ -391,6 +391,59 @@ class AuthRepositoryImplTest {
         }
 
     @Test
+    fun `초기 복원은 서버가 만료로 표시한 미종료 run을 저장하지 않고 남은 로컬 run도 지운다`() =
+        runTest {
+            api.runsByUser[USER_A.value] = listOf(completedRun(1), inProgressRun(2))
+            signIn()
+            assertNotNull(runs.observe(RunFixtures.runId(2)).first())
+
+            // 다른 기기에서 버린 짧은 기록이라 서버가 24시간 뒤 만료로 표시했다(T179).
+            val expiredAt = RunFixtures.START.plus(Duration.ofHours(25))
+            api.runsByUser[USER_A.value] =
+                listOf(
+                    completedRun(1).copy(expiredAt = expiredAt),
+                    inProgressRun(2).copy(expiredAt = expiredAt),
+                    inProgressRun(3).copy(expiredAt = expiredAt),
+                )
+            databases.require().syncCursorDao().delete(USER_A.toString(), SyncCursorEntity.STREAM_RUNS)
+            assertTrue(restore.restore(USER_A, HINT_A) is DomainResult.Success)
+
+            assertNull(runs.observe(RunFixtures.runId(2)).first())
+            assertNull(runs.observe(RunFixtures.runId(3)).first())
+            // 종료된 run은 expiredAt이 와도 둔다.
+            assertNotNull(runs.observe(RunFixtures.runId(1)).first())
+        }
+
+    @Test
+    fun `초기 복원은 보낼 outbox 행이 남은 run을 서버가 만료로 표시해도 지우지 않는다`() =
+        runTest {
+            signIn()
+            api.syncOffline = true
+            finishedRun()
+            val pending = outboxCount()
+            val local = runs.observe(RepositoryFixtures.WATCH_RUN_ID).first()!!
+            api.runsByUser[USER_A.value] =
+                listOf(
+                    local
+                        .toServerDto()
+                        .copy(tracking = null, report = null, expiredAt = RunFixtures.START.plus(Duration.ofHours(25))),
+                )
+            databases.require().syncCursorDao().delete(USER_A.toString(), SyncCursorEntity.STREAM_RUNS)
+
+            assertTrue(restore.restore(USER_A, HINT_A) is DomainResult.Success)
+
+            assertEquals(
+                local.tracking.endedAt,
+                runs
+                    .observe(RepositoryFixtures.WATCH_RUN_ID)
+                    .first()
+                    ?.tracking
+                    ?.endedAt,
+            )
+            assertEquals(pending, outboxCount())
+        }
+
+    @Test
     fun `run 복원이 2쪽에서 끊기면 완료로 보지 않고 다음 복원이 저장한 cursor부터 이어 받는다`() =
         runTest {
             api.runsByUser[USER_A.value] = listOf(completedRun(1), completedRun(2), completedRun(3))
