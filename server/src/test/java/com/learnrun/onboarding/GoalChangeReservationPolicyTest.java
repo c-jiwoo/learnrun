@@ -19,9 +19,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * T072: 스테이지가 생긴 계정은 축·목표·목표 거리·주간 빈도를 {@code PATCH /me/profile}로 바로 바꾸지 못하고 목표 변경 예약으로만 바꾼다(422
- * RESERVATION_REQUIRED, research R5). 예약({@code POST /me/foundation:sync})의 범위 밖 목표는 T094 {@link
- * GoalChangeRangeValidationTest}가 본다.
+ * T072: 스테이지가 생긴 계정은 주간 빈도를 {@code PATCH /me/profile}로 바로 바꾸지 못하고 목표 변경 예약으로만 바꾼다(422
+ * RESERVATION_REQUIRED, research R5). 축·목표 값은 FR-018 개정(2026-10-21)으로 바로 바뀐다(001 T153). 예약({@code
+ * POST /me/foundation:sync})의 범위 밖 목표는 T094 {@link GoalChangeRangeValidationTest}가 본다.
  */
 class GoalChangeReservationPolicyTest extends EmbeddedPostgresSpringTest {
   private String accessToken;
@@ -42,20 +42,21 @@ class GoalChangeReservationPolicyTest extends EmbeddedPostgresSpringTest {
   }
 
   @Test
-  @DisplayName("스테이지가 있으면 축 직접 변경은 422 RESERVATION_REQUIRED이고 프로필은 그대로다")
-  void rejectsAxisPatchWithStage() {
-    MvcResult result = patchProfile(Map.of("axis", "DISTANCE"));
+  @DisplayName("스테이지가 있어도 축·목표 값 직접 변경은 바로 바뀐다(FR-018 개정)")
+  void acceptsAxisAndGoalPatchWithStage() {
+    MvcResult result =
+        patchProfile(
+            Map.of(
+                "axis", "DISTANCE", "goal", Map.of("axis", "DISTANCE", "distanceMeters", 3000.0)));
 
-    assertReservationRequired(result, "axis");
+    assertEquals(200, result.getResponse().getStatus(), body(result));
     assertEquals(
-        "DURATION", json(send(get(API + "/me/profile"), null)).at("/profile/fields/axis").asText());
+        "DISTANCE", json(send(get(API + "/me/profile"), null)).at("/profile/fields/axis").asText());
   }
 
   @Test
-  @DisplayName("스테이지가 있으면 목표 값·주간 빈도 직접 변경도 422 RESERVATION_REQUIRED다")
-  void rejectsGoalAndFrequencyPatchWithStage() {
-    assertReservationRequired(
-        patchProfile(Map.of("goal", Map.of("axis", "DURATION", "durationMs", 2_400_000L))), "goal");
+  @DisplayName("스테이지가 있으면 주간 빈도 직접 변경은 422 RESERVATION_REQUIRED다")
+  void rejectsFrequencyPatchWithStage() {
     assertReservationRequired(patchProfile(Map.of("weeklyFrequency", 3)), "weeklyFrequency");
   }
 
