@@ -188,7 +188,7 @@ Epic: S15P31E104-217
 - [x] T065 [US5] 앨범 query를 추가한다. 기록이 있는 달 목록, 달 안 `GROUP BY localDate` `localDate DESC` `LIMIT 16 OFFSET page×16`, 칸별 runIds(시작 시각순) (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt)
 - [x] T066 [US5] `observeAlbumMonths`·`observeAlbumPage`를 구현한다. 009 `observeCards`로 칸 종류(사진 카드가 하나라도 있으면 PHOTO, 없으면 AUTO, 카드 없음 NONE)를 정하고 현재 시간대 오늘과 같은 칸에 `isToday`를 붙인다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
 - [x] T067 [US5] 앨범 화면·ViewModel을 만든다. 이번 달 기본, 이전·다음 달 이동, 4×4 페이지 넘기기, "오늘"·여러 번 표시, 빈 달 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumScreen.kt, AlbumViewModel.kt)
-- [ ] T068 [US5] 칸을 누르면 여는 하루 시트를 만든다. 그날 기록 전부, 009 카드 원본 보기, 스토리 1 상세 이동 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumDaySheet.kt)
+- [x] T068 [US5] 칸을 누르면 여는 하루 시트를 만든다. 그날 기록 전부, 009 카드 원본 보기, 스토리 1 상세 이동 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/album/AlbumDaySheet.kt)
 
 **Checkpoint**: 앨범이 독립적으로 동작한다.
 
