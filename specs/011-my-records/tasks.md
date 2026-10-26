@@ -212,7 +212,7 @@ Epic: S15P31E104-217
 - [ ] T073 [P] [US6] `WeightPaceNoticeRule`을 구현한다. 이번 주·지난주(belongingWeek) 마지막 일별 대표값 비교, 감소 > 1.0kg(초안)이면 TOO_FAST, 한쪽 없으면 INSUFFICIENT (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/WeightPaceNoticeRule.kt)
 - [ ] T074 [US6] `weight_pace_notices` entity·DAO·Room migration을 만든다. 주당 1행, 동기화하지 않음 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/WeightPaceNoticeEntity.kt)
 - [ ] T075 [US6] `RecordsSyncAdapter`에 체중 outbox push와 cursor pull을 추가한다. Foundational 뒤 쌓인 체중 outbox도 이때부터 올라간다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsSyncAdapter.kt)
-- [ ] T076 [P] [US6] 서버 migration을 만든다(`(user_id, source, external_record_id)` unique, 30~200 check) (server/src/main/resources/db/migration/V31__weight_records.sql)
+- [x] T076 [P] [US6] 서버 migration을 만든다(`(user_id, source, external_record_id)` unique, 30~200 check) (server/src/main/resources/db/migration/V31__weight_records.sql)
 - [ ] T077 [US6] 서버 체중 API를 구현한다. `GET /me/weights`(cursor), `POST /me/weights:sync`(mutationId 멱등, HC 중복 DUPLICATE, 범위 밖 항목 REJECTED 422, 미래 시각 거절) (server/src/main/java/com/learnrun/weight/WeightController.java, WeightService.java)
 - [ ] T078 [US6] 주간 칼로리 query와 `WeeklySummary` 칼로리 필드를 채운다. `belongingWeek = 이번 주`의 저장 `caloriesKcal` 합, null 개수, `weightSource = DEFAULT` 여부. 다시 계산하지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt)
 - [ ] T079 [US6] `observeWeightTrend`를 구현한다. 일별 대표값, 주간 비교 상태, 이번 주 안내 표시 여부를 제공하고 스테이지 축으로 접힘 상태를 결정하지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
