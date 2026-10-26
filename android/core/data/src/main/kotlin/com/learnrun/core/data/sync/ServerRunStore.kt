@@ -61,3 +61,33 @@ internal suspend fun LearnRunDatabase.saveServerRun(
     val wasCompleted = previous?.run?.tracking?.endedAt != null
     return !wasCompleted && !record.inProgress
 }
+
+/** [dropExpiredRun] 결과. */
+internal enum class ExpiredRun {
+    /** 만료된 미종료 run이 아니다. 평소처럼 저장한다. */
+    NOT_EXPIRED,
+
+    /** 로컬에서 지웠거나 로컬에 없었다. 저장하지 않는다. */
+    DROPPED,
+
+    /** 보낼 outbox 행이 있거나 이 기기에서 진행 중이라 로컬 값을 그대로 둔다. */
+    KEPT,
+}
+
+/**
+ * 서버가 만료로 표시한 미종료 run(`expiredAt != null`, `tracking.endedAt == null`, 001 T179·T180)을 정리한다.
+ * 009 짧은 기록 "버리기"처럼 다른 기기에서 지운 run이 서버에 시작 영역만 남은 경우다.
+ * - 이 run의 outbox 행이 남아 있으면 지우지 않는다. outbox 행은 ack를 받을 때만 지우므로 남은 행은 모두 아직 ack 전이다.
+ *   보내면 서버가 종료 tracking을 받아 만료를 푼다.
+ * - 이 기기에서 진행 중인 달리기(006 `run_sessions` 행이 있음)는 지우지 않는다.
+ * - 그 밖에는 run 행을 지운다. 경로·구간 등 하위 표와 009 `run_upload_holds`·`run_report_details`는 runs FK CASCADE로 같이 지워진다.
+ * 바깥 Room 트랜잭션 안에서 부른다.
+ */
+internal suspend fun LearnRunDatabase.dropExpiredRun(dto: RunDto): ExpiredRun {
+    if (dto.expiredAt == null || dto.tracking?.endedAt != null) return ExpiredRun.NOT_EXPIRED
+    val id = dto.id.toString()
+    if (outboxDao().listByEntity(id).isNotEmpty()) return ExpiredRun.KEPT
+    if (runSessionDao().get(id) != null) return ExpiredRun.KEPT
+    runDao().deleteRun(id)
+    return ExpiredRun.DROPPED
+}
