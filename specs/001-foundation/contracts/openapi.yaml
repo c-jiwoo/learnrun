@@ -323,7 +323,8 @@ components:
           pattern: '^[0-9a-f]{16}$'
           description: >-
             1.1.0. 계정마다 서버가 만든 무작위 값의 SHA-256 앞 16자(hex). 계정 식별자를 대신하지 않는다.
-            012 ACCOUNT_DELETED FCM 메시지의 accountHint와 대조하는 데만 쓴다.
+            012 ACCOUNT_DELETED FCM 메시지 대조용으로 더했으나 2026-10-22 012가 FCM을 빼서 지금은 읽는 곳이 없다.
+            하위 호환을 위해 응답에 계속 넣는다.
     RefreshRequest:
       type: object
       additionalProperties: false
