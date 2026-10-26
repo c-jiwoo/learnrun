@@ -17,7 +17,7 @@ import org.hibernate.type.SqlTypes;
 import org.springframework.lang.Nullable;
 
 /**
- * {@code runs} 행(V2·V4·V20). 조회 키·상태는 열, 영역 값은 {@link RunPayloadValidator}를 통과한 JSONB 문자열이다.
+ * {@code runs} 행(V2·V4·V20·V27). 조회 키·상태는 열, 영역 값은 {@link RunPayloadValidator}를 통과한 JSONB 문자열이다.
  * completed·ended_at·judgement_status는 JSONB에서 뽑은 조회용 사본이라 영역을 쓸 때 함께 맞춘다.
  */
 @Entity
@@ -105,6 +105,12 @@ public class RunEntity {
   @Nullable
   @Column(name = "ended_at")
   private Instant endedAt;
+
+  // 시작 뒤 24시간 넘게 종료되지 않아 RunExpiryJob이 만료로 표시한 시각(V27). 종료 tracking을 받으면 비운다.
+  @Setter
+  @Nullable
+  @Column(name = "expired_at")
+  private Instant expiredAt;
 
   // 종료 뒤 적용한 tracking 보충 묶음(SupplementGroup 이름).
   @Setter

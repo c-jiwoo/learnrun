@@ -112,6 +112,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | cadenceValid, trackingRuleVersion | Boolean?, String? | (1.1.0) 케이던스를 판정에 쓸 수 있는지, 006 추적 규칙 버전. |
 | intervalSummary | IntervalSummary? | (1.1.0) 007 인터벌 요약과 조정 내역(`adjustments`). 인터벌이 아니면 null. 17절. |
 | fatigueEvaluation | FatigueEvaluation? | (1.1.0) 008 피로 판정 요약(판정 제외 사유·규칙 버전·디커플링·과강도 누적 시간). 17절. |
+| expiredAt | Instant? | PostgreSQL `runs.expired_at`(V27)만 있고 Room에는 저장하지 않는다. 시작 뒤 24시간 넘게 종료 tracking이 없으면 서버 배치가 쓴다. 행은 지우지 않고 종료 tracking을 받으면 null로 되돌린다. `GET /me/runs` `Run.expiredAt`으로 내보낸다. 16절. |
 | syncState | `PENDING/SYNCING/SYNCED/RETRY/CONFLICT` | Room 전용. 서버 반영 여부는 현재 localRevision의 ack 유무로 판단한다. 서버 응답 자체는 반영된 상태다. |
 
 ## 6. 달리기 기록 식별·시작 조건 — RunStartSnapshot / Judgement
@@ -224,6 +225,8 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 (1.1.0) 완료 이벤트: `RunRepository`는 run 완료를 Room에 커밋한 뒤 `RunCompleted(runId, origin)`을 Flow로 한 번 낸다. origin은 `LOCAL_FINISH`(이 기기에서 종료), `WATCH_TRANSFER`(워치만 달리기를 넘겨받아 저장), `SYNC_RESTORE`(로그인 뒤 전체 복원·다른 기기 변경분 수신으로 완료된 run을 처음 저장)다. 커밋이 실패하면 내지 않는다. 011 등 소비자는 runId로 중복을 걸러야 한다. 서버는 run 영역 반영 커밋 뒤 `RunAreaApplied(userId, runId, section, revision)`, 동의 철회 커밋 뒤 `ConsentWithdrawn(userId, consentId, kind, withdrawnAt)`, 계정 삭제 요청 커밋 뒤 `AccountDeletionRequested(userId, requestedAt)`를 Spring `ApplicationEvent`로 발행한다. 같은 mutationId 재전송(DUPLICATE)은 다시 발행하지 않는다.
 
 서버 batch는 항목별 트랜잭션이다. `start`는 최초 생성만, `tracking`은 기록 장치, `report`는 009, `judgement`는 004가 작성한다. 서버는 revision과 상태 전이·권한을 검증한다. 확정 snapshot·판정을 덮어쓰는 재전송은 거절하고 미확정 보충만 허용한다. (1.1.0) `endedAt`이 있는 run의 tracking은 종료 뒤 보충 묶음만 바꿀 수 있다: 009 `gapSplits`+`gapSource`(`Report.gapSource`), 008 `fatigueSignals`+`fatigueEvaluation`, 013 `heartRateSamples`(심박 공백 보충). Android는 `RunRepository.supplementTracking(id, TrackingSupplement)`으로만 쓰고, 서버는 바뀐 필드가 한 묶음 안에 있고 그 묶음을 아직 보충하지 않았을 때만 받아 묶음별 적용 여부를 run에 남긴다. 같은 묶음 두 번째 변경과 묶음 밖 필드 변경은 409다. 예외로 013 심박 묶음은 Health Connect 값이 늦게 들어오므로(종료 직후·10분 뒤·다음 앱 실행) 기존 표본을 그대로 두고 새 표본만 더하는 변경을 여러 번 받는다. 기존 표본을 바꾸거나 지우면 409다. 단, 워치 값(`WATCH_LIVE`·`WATCH_RETRY`)이 1초 안에 들어온 `HEALTH_CONNECT` 표본은 그 값으로 대체할 수 있다(013 FR-020). 재시도에서 확정 결과를 지우지 않는다. 다른 기기의 같은 run 수정 충돌은 원문을 로컬에 보존하고 최신 서버 값과 병합한다.
+
+(T179) 미종료 run 만료: 009 짧은 기록 "버리기"처럼 기기에서 지운 run은 서버에 시작 영역만 남는다. 서버 `RunExpiryJob`이 매시(UTC, `learnrun.run-expiry.cron`) `ended_at IS NULL AND expired_at IS NULL AND started_at < now - 24h`(`learnrun.run-expiry.after`)인 run에 `expired_at`을 쓰고 revision을 올려 change_log(RUN)를 남긴다. 행은 지우지 않는다. 만료된 run에 `endedAt`이 있는 tracking이 오면 평소처럼 받고 `expired_at`을 비운다(오프라인으로 늦게 온 기록 보호). 다른 영역 규칙은 그대로다. Android `InitialRestore`·`ChangePuller`는 `expiredAt != null && endedAt == null`인 run을 받으면, 그 run의 보내지 않은 outbox 행이 없고 이 기기에서 진행 중인 세션이 아닐 때 로컬 run과 딸린 행을 지운다. 보낼 행이 있으면 두고, 전송 뒤 서버가 만료를 푼다(T180).
 
 로그아웃 전 미반영 기록이 있으면 올린 뒤 로그아웃하거나 로컬에 보관하는 선택을 준다. 보관한 DB·outbox는 계정별로 잠그고 그 계정으로 다시 로그인해야 보인다. 다른 계정으로 전송하지 않는다. 삭제 요청을 확정하면 로컬 기록·outbox도 제거하고 해당 계정 작업을 취소한다.
 
