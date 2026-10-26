@@ -35,7 +35,7 @@ Epic: S15P31E104-250
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다
 
-- [ ] T005 migration 작성: `friend_codes`(PK code, partial unique `(user_id) WHERE revoked_at IS NULL`), `friend_requests`(status CHECK, partial unique `(requester_id, addressee_id) WHERE status IN ('PENDING','REJECTED')`), `friendships`(PK `(user_a,user_b)`, CHECK `user_a < user_b`, `user_b` index), `friend_blocks`, `friend_run_daily`(PK `(user_id, local_date)`), `friend_run_checks`(PK run_id), `user_profiles.friend_notification_receive boolean NOT NULL DEFAULT true`·`friend_share_prompted_at timestamptz`. 사용자 소유 표는 `users` FK `ON DELETE CASCADE`, run 참조는 `runs` FK cascade. 번호는 dev 마지막 정수 다음(작성 시점 V26, data-model 머리말) (server/src/main/resources/db/migration/V26__friends.sql)
+- [x] T005 migration 작성: `friend_codes`(PK code, partial unique `(user_id) WHERE revoked_at IS NULL`), `friend_requests`(status CHECK, partial unique `(requester_id, addressee_id) WHERE status IN ('PENDING','REJECTED')`), `friendships`(PK `(user_a,user_b)`, CHECK `user_a < user_b`, `user_b` index), `friend_blocks`, `friend_run_daily`(PK `(user_id, local_date)`), `friend_run_checks`(PK run_id), `user_profiles.friend_notification_receive boolean NOT NULL DEFAULT true`·`friend_share_prompted_at timestamptz`. 사용자 소유 표는 `users` FK `ON DELETE CASCADE`, run 참조는 `runs` FK cascade. 번호는 dev 마지막 정수 다음(작성 시점 V26, data-model 머리말) (server/src/main/resources/db/migration/V26__friends.sql)
 - [ ] T006 [P] migration 테스트: 표·제약·partial index 존재, `user_a < user_b` 위반 거절, 같은 쌍 `PENDING` 두 행 거절, `users` 삭제 시 cascade (server/src/test/java/com/learnrun/friends/FriendsMigrationEmbeddedPostgresTest.java)
 - [ ] T007 서버 profile 1.2.0: `ProfileFields`에 `friendNotificationReceive`(boolean)·`friendSharePromptedAt`(Instant nullable) 추가, `ProfileService.patch`의 파싱·병합·SQL·응답에 반영. `friendSharePromptedAt`의 명시적 null은 무시해 되돌리지 않는다(data-model 7절). 1.1.0 payload(필드 없음)는 기존 값 유지 (server/src/main/java/com/learnrun/profile/ProfileFields.java, server/src/main/java/com/learnrun/profile/ProfileService.java)
 - [ ] T008 [P] T007 Testcontainers 테스트: 기본값(받기 true, 시각 null), PATCH 반영·revision 증가·change log, 시각 null 무시, 1.1.0 payload 호환 (server/src/test/java/com/learnrun/profile/ProfileFriendFieldsIntegrationTest.java)
@@ -196,7 +196,7 @@ Epic: S15P31E104-250
 
 - **001 profile 필드 추가**: 001 `ProfileService`·`ProfileFields`·앱 `UserProfile`·Room은 001 소유다. T007·T009는 1.2.0 minor(선택 필드만 추가) 규칙으로 고치며, 001 담당에게 알린다.
 - **012 push 순서**: 2026-10-23 기준 012 push task가 시작 전이다. 014 Phase 6이 012보다 먼저 와야 하면 012 담당과 합의해 012 task를 012 계약대로 먼저 구현한다. 014가 같은 코드를 따로 만들지 않는다.
-- **Flyway 번호**: 작성 시점 dev 마지막은 V25다. 다른 spec(010 U2~U4, 011, 013)이 같은 시기에 V26을 쓰면 나중에 합치는 쪽이 다음 번호로 올린다. 004 `StageMigrationEmbeddedPostgresTest`처럼 적용 목록을 정확히 검사하는 테스트가 있으면 함께 확인한다.
+- **Flyway 번호**: 작성 시점 dev 마지막은 V25다. 다른 spec(010 U2~U4, 011, 013)이 같은 시기에 V26을 쓰면 나중에 합치는 쪽이 다음 번호로 올린다. 2026-10-26 013이 `V26__run_supplemented_heart_rate.sql`을 먼저 넣어 T005는 `V27__friends.sql`로 만들었다. 010 U4도 V27을 쓸 예정이라 늦게 머지되는 쪽이 V28로 올린다. 004 `StageMigrationEmbeddedPostgresTest`처럼 적용 목록을 정확히 검사하는 테스트가 있으면 함께 확인한다.
 - **Room DB version**: 작성 시점 dev는 10이다. 다른 spec이 11을 먼저 쓰면 다음 번호로 올리고 `StageMigrationsTest`·`RunSessionsSchemaTest`의 숫자를 고친다(T011).
 - **nginx 공개 경로**: 001 research 12절은 공개 경로를 `/api/`와 webhook으로 정했다. T041이 `/f/`와 `/.well-known/assetlinks.json` 정적 경로를 더하므로 001(인프라) 담당 확인이 필요하다.
 - **디자인**: `docs/design/screens.md`에 친구 화면 노드가 없다(T004).
