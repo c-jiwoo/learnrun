@@ -59,6 +59,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.Optional
 import java.util.logging.Logger
@@ -264,15 +265,17 @@ abstract class WatchModule {
             holder: ActiveRunSessionHolder,
             controller: RunSessionController,
             assessment: Optional<AssessmentRepository>,
-        ): WatchResultCoordinator =
-            WatchResultCoordinator(
-                context = context,
-                prefs = context.getSharedPreferences(WatchResultCoordinator.PREFS_NAME, Context.MODE_PRIVATE),
+        ): WatchResultCoordinator {
+            val notifier = WatchResultNotifier(context)
+            return WatchResultCoordinator(
+                pending = PrefsWatchResultPending(context.getSharedPreferences(PrefsWatchResultPending.PREFS_NAME, Context.MODE_PRIVATE)),
                 finalizer = finalizer,
                 holder = holder,
-                controller = controller,
-                assessment = assessment.orElse(null),
+                recoveryPending = { controller.observeRecovery().first() != null },
+                assessmentPending = { assessment.orElse(null)?.observePending()?.first() != null },
+                notify = notifier::notify,
             )
+        }
 
         // 워치 기록을 같은 runId로 001에 저장하고 ACK한다(US6 T042). LearnRunApplication이 install한다.
         @Provides
