@@ -1,6 +1,7 @@
 package com.learnrun.core.domain.coach
 
 import com.learnrun.core.domain.assessment.AssessmentPhrases
+import com.learnrun.core.domain.engagement.ReminderPhrases
 import com.learnrun.core.domain.fatigue.FatiguePhrases
 import com.learnrun.core.domain.friends.FriendPhrases
 import com.learnrun.core.domain.interval.IntervalPhrases
@@ -27,6 +28,7 @@ object CoachPhraseSources {
             PreRunPhrases,
             ReportPhrases,
             TrackingPhrases,
+            ReminderPhrases,
         )
 
     fun registry(sources: List<PhraseSource> = ALL): PhraseRegistry =

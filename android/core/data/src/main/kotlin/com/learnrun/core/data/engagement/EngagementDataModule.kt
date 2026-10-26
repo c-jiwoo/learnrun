@@ -52,6 +52,31 @@ abstract class EngagementDataModule {
     @IntoSet
     abstract fun streakEvaluator(evaluator: StreakEvaluator): RunFinalizedHook
 
+    @Binds
+    abstract fun reminderEnvironment(
+        impl: com.learnrun.core.data.engagement.reminder.DefaultReminderEnvironment,
+    ): com.learnrun.core.data.engagement.reminder.ReminderEnvironment
+
+    @Binds
+    abstract fun reminderScheduler(
+        impl: com.learnrun.core.data.engagement.reminder.AlarmReminderScheduler,
+    ): com.learnrun.core.domain.engagement.ReminderScheduler
+
+    @Binds
+    abstract fun notificationSettingsRepository(
+        impl: DefaultNotificationSettingsRepository,
+    ): com.learnrun.core.domain.engagement.NotificationSettingsRepository
+
+    // 알림 설정 올리기·받기(T067).
+    @Binds
+    @IntoSet
+    abstract fun notificationSettingsSyncPart(part: NotificationSettingsSyncPart): EngagementSyncPart
+
+    // 알람 결과 기록 올리기(T059).
+    @Binds
+    @IntoSet
+    abstract fun reminderLogSyncPart(part: com.learnrun.core.data.engagement.reminder.ReminderLogSyncPart): EngagementSyncPart
+
     companion object {
         // app의 Application이 install해야 앱이 꺼져 있던 동안 끝난 주를 연다(FR-012).
         @Provides
