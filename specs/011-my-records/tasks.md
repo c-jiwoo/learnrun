@@ -181,7 +181,7 @@ Epic: S15P31E104-217
 ### Tests for User Story 5
 
 - [x] T063 [P] [US5] 앨범 Room 테스트: `ALBUM_8`, `ALBUM_17`(page0 16칸·page1 1칸, 9월 분리), `ALBUM_TWO_RUNS`, `ALBUM_EMPTY_MONTH`, 월 소속은 저장된 `localDate` 기준 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/AlbumDaoTest.kt)
-- [ ] T064 [P] [US5] Compose UI 테스트: `ALBUM_KIND`(PHOTO·AUTO 구분), `ALBUM_TODAY`, 칸을 누르면 카드 원본과 기록 상세로 이동, 하루 2회 칸에서 둘 다 보임 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/AlbumScreenTest.kt)
+- [x] T064 [P] [US5] Compose UI 테스트: `ALBUM_KIND`(PHOTO·AUTO 구분), `ALBUM_TODAY`, 칸을 누르면 카드 원본과 기록 상세로 이동, 하루 2회 칸에서 둘 다 보임 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/AlbumScreenTest.kt)
 
 ### Implementation for User Story 5
 
