@@ -5,11 +5,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.app.foundation.AccountDestination
@@ -38,6 +40,8 @@ import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatusProvider
+import com.learnrun.feature.engagement.EngagementSummaryHeaderRoute
+import com.learnrun.feature.engagement.HomeEngagementBarRoute
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import com.learnrun.feature.interval.result.IntervalResultSection
@@ -206,6 +210,13 @@ class MainActivity : ComponentActivity() {
                                     )
                                 },
                                 voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
+                                homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
+                                recordsHeader = {
+                                    EngagementSummaryHeaderRoute(
+                                        viewModel = hiltViewModel(),
+                                        modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.screenHorizontal),
+                                    )
+                                },
                                 watchSettings = { onBack -> WatchSettingsDestination(watchSettings, onBack) },
                                 runRequested = running,
                                 openRunSignal = openSignal,
