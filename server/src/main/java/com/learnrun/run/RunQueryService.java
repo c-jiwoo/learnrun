@@ -90,7 +90,8 @@ public class RunQueryService {
             run.getReportRevision(),
             run.getJudgementRevision()),
         run.getRevision(),
-        run.getUpdatedAt());
+        run.getUpdatedAt(),
+        run.getExpiredAt());
   }
 
   @SneakyThrows
