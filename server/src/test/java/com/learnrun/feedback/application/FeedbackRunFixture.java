@@ -20,22 +20,22 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 
 /** 피드백 테스트가 쓰는 동의 행과 001 동기화로 반영한 run. report까지 반영되면 요청 행이 생긴다. */
-final class FeedbackRunFixture {
-  static final Instant AGREED_AT = Instant.parse("2026-10-20T00:00:00Z");
+public final class FeedbackRunFixture {
+  public static final Instant AGREED_AT = Instant.parse("2026-10-20T00:00:00Z");
   // 동의 문서 seed 발효(2026-10-19) 뒤, 실제 현재 시각보다 앞. 테스트 토큰이 실제 시각으로 발급되므로 시계를 고정하지 않는다.
-  static final Instant STARTED_AT = Instant.parse("2026-10-21T22:00:00Z");
+  public static final Instant STARTED_AT = Instant.parse("2026-10-21T22:00:00Z");
 
   private final RunSyncService runSync;
   private final ObjectMapper objectMapper;
   private final JdbcTemplate jdbc;
 
-  FeedbackRunFixture(RunSyncService runSync, ObjectMapper objectMapper, JdbcTemplate jdbc) {
+  public FeedbackRunFixture(RunSyncService runSync, ObjectMapper objectMapper, JdbcTemplate jdbc) {
     this.runSync = runSync;
     this.objectMapper = objectMapper;
     this.jdbc = jdbc;
   }
 
-  UUID syncRun(TestAccount account, @Nullable UUID consent, Instant startedAt) {
+  public UUID syncRun(TestAccount account, @Nullable UUID consent, Instant startedAt) {
     UUID runId = UUID.randomUUID();
     sync(
         account,
@@ -45,7 +45,7 @@ final class FeedbackRunFixture {
     return runId;
   }
 
-  UUID consent(TestAccount account) {
+  public UUID consent(TestAccount account) {
     UUID id = UUID.randomUUID();
     jdbc.update(
         """
@@ -60,11 +60,11 @@ final class FeedbackRunFixture {
     return id;
   }
 
-  ObjectNode item(UUID runId, String section, Object payload, long baseRevision) {
+  public ObjectNode item(UUID runId, String section, Object payload, long baseRevision) {
     return RunSamples.item(objectMapper, runId, section, payload, baseRevision);
   }
 
-  List<BatchItemResult> sync(TestAccount account, ObjectNode... items) {
+  public List<BatchItemResult> sync(TestAccount account, ObjectNode... items) {
     RunBatch body;
     try {
       body = objectMapper.treeToValue(RunSamples.batch(objectMapper, items), RunBatch.class);

@@ -87,7 +87,7 @@ WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한�
   - 모듈별 변경 감지: 바뀐 경로로 `android/`·`server/`를 나눠 바뀐 쪽만 돈다. `shared/`(코치 규칙 원본)는 phone·watch·server가 함께 쓰므로 바뀌면 둘 다 돈다.
   - MR 생성·갱신: 바뀐 모듈의 정적 검사·자동 테스트(Android lint·ktlint·`checkCoachPhrases`·앱 빌드, 서버 Spotless·Testcontainers 포함).
   - `dev` 머지: 바뀐 모듈을 빌드하고 서버는 EC2 개발 서버에 배포, 앱은 APK를 Jenkins artifact로 보관한다. 스토어·테스터 배포 채널은 쓰지 않는다.
-  - 결과 표시: Jenkins가 GitLab commit status(이름 `jenkins/build` 고정)로 MR에 결과를 남기고, GitLab 프로젝트를 "파이프라인 성공 시에만 머지"로 바꿔 실패한 MR을 막는다. GitLab은 외부 status로 만든 파이프라인도 이 설정에 쓰지만 status가 아직 없으면 머지를 막지 못하므로, Jenkins는 webhook을 받는 즉시 `pending`부터 올린다. 성공·실패와 `dev` 빌드·배포 결과는 Mattermost 채널로 알린다. 배포가 실패하면 이전 버전을 그대로 둔다.
+  - 결과 표시: Jenkins가 GitLab commit status(이름 `jenkins/build` 고정)로 MR에 결과를 남기고, Jenkins는 webhook을 받는 즉시 `pending`부터 올려 결과가 나오기 전임을 MR에 보인다. GitLab 프로젝트 설정 "파이프라인 성공 시에만 머지"는 켜지 않고, 머지하는 사람이 `jenkins/build` 성공을 확인한다(2026-10-26 결정. 빌드 서버 장애·대기열 때문에 머지 전체가 막히지 않게 한다). 성공·실패와 `dev` 빌드·배포 결과는 Mattermost 채널로 알린다. 배포가 실패하면 이전 버전을 그대로 둔다.
 - **Rationale**: 팀 서버(EC2)에 Jenkins·Mattermost 알림·모듈별 배포를 한곳에 모은다. 프로젝트에 GitLab runner가 없어 GitLab CI는 job이 시작되지 못하고 `stuck_or_timeout_failure`로 실패만 쌓였다.
 - **Alternatives considered**: GitLab CI + runner 등록은 배포·알림을 Jenkins와 이중으로 관리하게 돼 제외했다. 앱 테스터 배포(Firebase App Distribution, Play 내부 테스트)는 서명 키·계정이 정해진 뒤 검토한다.
 - **임시 기본값**: EC2·Jenkins가 준비되기 전에는 MR마다 같은 명령을 로컬에서 돌려 결과를 MR 설명에 적고, 머지 차단은 켜지 않는다.
