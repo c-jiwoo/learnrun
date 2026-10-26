@@ -1,6 +1,8 @@
 package com.learnrun.core.data.sync
 
+import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.RunFixtures
+import com.learnrun.core.data.db.entity.OutboxEntity
 import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.entity.SyncCursorEntity
 import com.learnrun.core.data.network.FakeFoundationApi
@@ -45,6 +47,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -92,6 +95,7 @@ class SyncCoordinatorTest {
         refresher: SessionRefresher = SessionRefresher { false },
         scope: CoroutineScope = CoroutineScope(SupervisorJob()),
         syncScheduler: SyncScheduler = scheduler,
+        registered: Set<RegisteredMutation<*>> = emptySet(),
     ) = SyncCoordinatorImpl(
         databases = account.databases,
         api = api,
@@ -100,6 +104,7 @@ class SyncCoordinatorTest {
         clock = clock,
         scope = scope,
         backoff = SyncBackoff(random = Random(1)),
+        registered = registered,
     )
 
     private suspend fun finishedRun() {
@@ -504,6 +509,69 @@ class SyncCoordinatorTest {
             assertEquals(Duration.ZERO, scheduler.delays.last())
         }
 
+    // T152: 다른 spec이 등록한 mutation 종류
+
+    @Test
+    fun `등록한 종류는 지정한 종류 바로 뒤에 보낸다`() =
+        runTest {
+            val afterConsent = FakeRegistered("fake-after-consent", SyncOrderAnchor.Kind(OutboxKind.CONSENT), api.calls)
+            val afterProfile = FakeRegistered("fake-after-profile", SyncOrderAnchor.Kind(OutboxKind.PROFILE), api.calls)
+            val chained = FakeRegistered("fake-chained", SyncOrderAnchor.Registered("fake-after-profile"), api.calls)
+            // 등록한 종류 행부터 넣어 넣은 순서가 아니라 등록 순서로 보내는지 본다.
+            val outbox = OutboxWriter(ids)
+            listOf(chained, afterProfile, afterConsent).forEach {
+                outbox.registered(account.db, account.userId, account.userId, it.type) { id -> "$id" }
+            }
+            finishedRun()
+            profiles.patch(ProfilePatch(weeklyFrequency = Patch.Set(3)))
+            profiles.reserveChange(GoalChangeInput(GoalChangeValue.WeeklyFrequency(4)))
+            consents.record(ConsentKind.TRAINING, "v1")
+
+            coordinator(registered = setOf(chained, afterProfile, afterConsent)).syncNow()
+
+            assertEquals(
+                listOf(
+                    "recordConsent",
+                    "fake-after-consent",
+                    "patchProfile",
+                    "fake-after-profile",
+                    "fake-chained",
+                    "syncFoundation",
+                    "syncRuns",
+                ),
+                api.calls,
+            )
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(1, afterProfile.acked.size)
+        }
+
+    @Test
+    fun `등록한 종류도 실패하면 공통 규칙으로 남기고 뒤 순서를 막는다`() =
+        runTest {
+            val failing = FakeRegistered("fake-after-profile", SyncOrderAnchor.Kind(OutboxKind.PROFILE), api.calls, status = 503)
+            OutboxWriter(ids).registered(account.db, account.userId, account.userId, failing.type) { id -> "$id" }
+            profiles.patch(ProfilePatch(weeklyFrequency = Patch.Set(3)))
+            profiles.reserveChange(GoalChangeInput(GoalChangeValue.WeeklyFrequency(4)))
+
+            coordinator(registered = setOf(failing)).syncNow()
+
+            assertEquals(listOf("patchProfile", "fake-after-profile"), api.calls)
+            val row = account.outbox().single { it.kind == OutboxKind.REGISTERED }
+            assertEquals(SyncState.RETRY, row.state)
+            assertTrue(failing.acked.isEmpty())
+        }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `없는 종류 뒤에 등록하면 만들 때 거절한다`() {
+        coordinator(registered = setOf(FakeRegistered("fake", SyncOrderAnchor.Registered("missing"), mutableListOf())))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `같은 종류 이름을 두 번 등록하면 거절한다`() {
+        val anchor = SyncOrderAnchor.Kind(OutboxKind.PROFILE)
+        coordinator(registered = setOf(FakeRegistered("fake", anchor, mutableListOf()), FakeRegistered("fake", anchor, mutableListOf())))
+    }
+
     // 리뷰 4: 예외 격리
 
     @Test
@@ -699,6 +767,35 @@ private class RecordingApi(
         calls += "syncRuns"
         beforeSyncRuns?.invoke()
         return delegate.syncRuns(body)
+    }
+}
+
+/** 받은 payload를 그대로 응답으로 돌려주는 가짜 등록 종류. [status]가 있으면 그 상태 코드로 실패한다. */
+private class FakeRegistered(
+    override val type: String,
+    override val after: SyncOrderAnchor,
+    private val calls: MutableList<String>,
+    private val status: Int? = null,
+) : RegisteredMutation<String>() {
+    val acked = mutableListOf<String>()
+
+    override suspend fun prepare(
+        db: LearnRunDatabase,
+        userId: Id,
+        row: OutboxEntity,
+    ): suspend () -> Response<String> =
+        {
+            calls += type
+            status?.let { Response.error(it, "{}".toResponseBody()) } ?: Response.success(row.payload)
+        }
+
+    override suspend fun ack(
+        db: LearnRunDatabase,
+        userId: Id,
+        row: OutboxEntity,
+        body: String,
+    ) {
+        acked += body
     }
 }
 
