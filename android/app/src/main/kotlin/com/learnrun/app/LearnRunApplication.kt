@@ -7,16 +7,24 @@ import com.learnrun.app.watch.HealthConnectStartupSync
 import com.learnrun.app.watch.WatchBackfillStartup
 import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
+import com.learnrun.core.data.engagement.EngagementStartup
+import com.learnrun.core.data.records.RunCompletedSubscriber
 import com.learnrun.core.data.report.PendingReportStartup
 import com.learnrun.core.data.report.RecordCardImageStartup
 import com.learnrun.core.data.report.UploadHoldStartup
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
+import com.learnrun.core.data.watch.GmsWatchMessageChannel
+import com.learnrun.core.data.watch.WatchAccountDeletionCoordinator
 import com.learnrun.core.data.watch.WatchAvailabilityObserver
+import com.learnrun.core.data.watch.WatchRecordImporter
 import com.learnrun.core.data.watch.WatchRetryCollector
 import com.learnrun.feature.fatigue.FatigueSession
 import com.learnrun.feature.report.route.KakaoMapInitializer
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import javax.inject.Inject
 
 // SyncWorker(core:data)를 Hilt로 만들려고 WorkManager 기본 초기화를 끄고(매니페스트) 이 설정을 쓴다.
@@ -58,6 +66,13 @@ class LearnRunApplication :
     @Inject
     lateinit var fatigueSession: FatigueSession
 
+    // 012: 앱이 꺼져 있던 동안 끝난 주를 계정 DB가 열리면 판정한다(FR-012).
+    @Inject
+    lateinit var engagementStartup: EngagementStartup
+
+    @Inject
+    lateinit var runCompletedSubscriber: RunCompletedSubscriber
+
     @Inject
     lateinit var heartRateBackfillListener: com.learnrun.feature.fatigue.HeartRateBackfillListener
 
@@ -73,12 +88,24 @@ class LearnRunApplication :
     @Inject
     lateinit var watchRetryCollector: WatchRetryCollector
 
+    // 013: 워치에서 넘어온 "워치만" 기록을 같은 runId로 저장하고 ACK한다(US6).
+    @Inject
+    lateinit var watchRecordImporter: WatchRecordImporter
+
+    @Inject
+    lateinit var watchMessageChannel: GmsWatchMessageChannel
+
     // 013: 연결 의도가 있는 동안 화면 없이도 워치 상태 변화를 받고, 측정 중에는 폴링한다(US5).
     @Inject
     lateinit var watchAvailabilityObserver: WatchAvailabilityObserver
 
+    // 013: 계정 삭제 뒤 워치 보관값 삭제 요청을 ACK까지 재전송한다(Polish T047).
+    @Inject
+    lateinit var watchAccountDeletionCoordinator: WatchAccountDeletionCoordinator
+
     override fun onCreate() {
         super.onCreate()
+        runCompletedSubscriber.install()
         activityTracker.install(this)
         connectivitySyncTrigger.install()
         pendingProposalRefresher.install()
@@ -87,11 +114,14 @@ class LearnRunApplication :
         pendingReportStartup.install()
         recordCardImageStartup.install()
         fatigueSession.install()
+        engagementStartup.install()
         heartRateBackfillListener.install()
         healthConnectStartupSync.install()
         watchBackfillStartup.install()
         watchRetryCollector.install()
+        watchRecordImporter.install(watchMessageChannel, watchMessageChannel, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         watchAvailabilityObserver.install()
+        watchAccountDeletionCoordinator.install()
         // 009: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
         KakaoMapInitializer.initialize(this)
     }

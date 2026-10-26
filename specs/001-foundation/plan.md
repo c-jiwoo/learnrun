@@ -118,4 +118,4 @@ infra/                            # EC2 설정(서버는 pull만 한다)
 
 **Structure Decision**: `core/domain`은 Android·Room·Spring에 의존하지 않는다. `scoring`은 범위 안 시간 비율과 변동 폭 계산이며 삭제된 점수·별을 복원하지 않는다. 서버는 Android 모듈을 가져오지 않고 OpenAPI와 공통 fixture로 의미 일치를 검증한다. `core/data`의 플랫폼 adapter를 주입하며 watch에서 phone 전용 Health Connect를 호출하지 않는다.
 
-서버 없이 Room + fake API로 온보딩·목표 예약·stage 규칙·준비·추적·인터벌·피로 감지·리포트·기록 조회·XP·권한 안내·코치 검사·watch 전달을 개발할 수 있다. 실제 Google 검증, 다중 기기 복원, refresh 회전·삭제 차단, 동의 최종 집행, GMS·FCM 발송은 서버가 필요하다. fake는 같은 repository 계약을 구현하며 운영 보장을 대신하지 않는다. 홈·탭·설정 그룹은 FR-026/027 그대로 구성하고 첫 유효 측정 전에는 stage를 생성하지 않은 잠금 화면을 보여 준다.
+서버 없이 Room + fake API로 온보딩·목표 예약·stage 규칙·준비·추적·인터벌·피로 감지·리포트·기록 조회·XP·권한 안내·코치 검사·watch 전달을 개발할 수 있다. 실제 Google 검증, 다중 기기 복원, refresh 회전·삭제 차단, 동의 최종 집행, GMS 연동은 서버가 필요하다. MVP1(001~013)은 FCM을 쓰지 않는다. 012 달리기 알림은 로컬 알람이고(012 research R6·R13), FCM은 014(MVP2) 친구 알림이 쓸 때 014가 정한다. fake는 같은 repository 계약을 구현하며 운영 보장을 대신하지 않는다. 홈·탭·설정 그룹은 FR-026/027 그대로 구성하고 첫 유효 측정 전에는 stage를 생성하지 않은 잠금 화면을 보여 준다.

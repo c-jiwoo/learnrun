@@ -61,6 +61,26 @@ class FakeFeedbackApiTest {
         }
 
     @Test
+    fun `철회·문구 변경 시나리오는 바로 NO_CONSENT이고 재동의 뒤 run만 생성되며 앞 run에 소급하지 않는다`() =
+        runTest {
+            api.scenario = FakeFeedbackScenario.CONSENT_WITHDRAWN
+            val withdrawn = api.getRunFeedback(runId).body()!!
+            api.scenario = FakeFeedbackScenario.CONSENT_VERSION_CHANGED
+            val other = UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000002")
+            val outdated = api.getRunFeedback(other).body()!!
+            api.scenario = FakeFeedbackScenario.RECONSENTED
+            val after = UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000003")
+            api.getRunFeedback(after)
+            clock.advance(Duration.ofSeconds(1))
+
+            assertEquals("NO_CONSENT", withdrawn.status)
+            assertEquals("NO_CONSENT", outdated.status)
+            assertEquals(emptyList<String>(), outdated.sentences)
+            assertEquals("NO_CONSENT", api.getRunFeedback(runId).body()?.status)
+            assertEquals("GENERATED", api.getRunFeedback(after).body()?.status)
+        }
+
+    @Test
     fun `보강 요청은 처음 202 다음부터 200이고 무효 측정은 422다`() =
         runTest {
             assertEquals(202, api.ensureRunFeedback(runId).code())
