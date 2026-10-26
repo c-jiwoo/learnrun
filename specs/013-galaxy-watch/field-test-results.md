@@ -29,7 +29,7 @@
 | US4 체중 | 일부 | 원본 중복 제거·범위 제외·직접 입력 우선(`HealthWeightImportCoordinatorTest`, `HealthConnectStartupSyncTest`) | Health Connect 실제 데이터, 10초 반영 실측(SC-006) |
 | US5 워치 꺼짐·권한 회수 | 일부 | 안내 1회·phone 기록 유지·끊김 구간 유지(`WatchAvailabilityObserverTest`, `WatchFailurePolicyTest`, `PhoneWatchStartFallbackTest`) | 실기기에서 워치 전원 끄기·권한 회수 |
 | US6 WATCH 400m×5바퀴·전송 | 미확인 | — (US6 구현은 MR !177에 있고 `dev`에 아직 없다. 그 브랜치의 `WearRunEngineTest`가 400m×5바퀴 ±3%를 재생 표본으로 본다) | 실기기 400m 트랙(SC-008), 전송 전 유실 0건(SC-009), 60분 배터리(SC-010) |
-| 오프라인 계정 삭제 | 일부 | 삭제 확정 뒤 훅이 Health Connect 토큰과 tombstone을 남김(`AuthRepositoryImplTest`), 워치가 꺼져 있으면 tombstone이 프로세스 재시작 뒤에도 남고 재연결 때 같은 ID로 보내 ACK 뒤 지움, backoff 재전송, 다른 ID ACK 무시(`WatchAccountDeletionCoordinatorTest`, `WatchPrivacyTest` 에뮬레이터), 삭제 요청·tombstone에 계정 식별자·심박·체중 없음(`WatchPrivacyTest`), 삭제 ACK는 활성 워치가 아닌 node에서 와도 받음(`GmsWatchMessageChannelTest`) | 워치 쪽 멱등 삭제(준비 정보·버퍼·미전송 기록)와 ACK. US6 보관 기록 저장소가 `dev`에 들어온 뒤 wear `WearAccountDeletionHandler`로 구현한다 |
+| 오프라인 계정 삭제 | 일부 | 삭제 확정 뒤 훅이 Health Connect 토큰과 tombstone을 남김(`AuthRepositoryImplTest`), 워치가 꺼져 있으면 tombstone이 프로세스 재시작 뒤에도 남고 재연결 때 같은 ID로 보내 ACK 뒤 지움, backoff 재전송, 다른 ID ACK 무시(`WatchAccountDeletionCoordinatorTest`, `WatchPrivacyTest` 에뮬레이터), 삭제 요청·tombstone에 계정 식별자·심박·체중 없음(`WatchPrivacyTest`), 삭제 ACK는 활성 워치가 아닌 node에서 와도 받음(`GmsWatchMessageChannelTest`), 워치가 같은 요청을 반복 수신해도 준비 정보·실시간 버퍼를 지운 상태로 같은 ID를 ACK하고 version 불일치는 무시(`WearAccountDeletionHandlerTest`, `WearMessageRouterTest`) | 워치 쪽 미전송 기록 삭제. US6 보관 기록 저장소가 `dev`에 들어온 뒤 `WearAccountDeletionHandler.clearRecords`로 잇는다. wear `WatchAccountDeletionTest`(androidTest)는 컴파일만 했고 Wear OS 기기가 없어 실행하지 못했다 |
 
 ## 4. SC-001~SC-010
 
@@ -101,6 +101,7 @@
 ## 6. 어긋난 점과 남은 일
 
 - quickstart 1절의 `:core:fixtures:test`는 `FakeWatchContractsTest`가 계정 삭제 tombstone 전이까지 본다. 2절 명령은 그대로 맞다.
-- T044~T047의 워치(wear) 쪽은 US6 보관 기록 저장소·전송기(MR !177)에 기대므로 그 MR이 `dev`에 들어온 뒤 같은 phase 브랜치에서 더한다: wear `WatchProtocolContractTest`(version 불일치 준비 거절, 명령 DUPLICATE, 기록 재전송), wear `WatchAccountDeletionTest`와 `WearAccountDeletionHandler`(준비 정보·버퍼·미전송 기록 멱등 삭제), phone `WatchRecordImporter` 기반 001 저장 계약과 여러 미전송 기록 재생 지연.
+- 워치(wear) 쪽 중 US6 보관 기록 저장소·전송기(MR !177)에 기대는 부분은 그 MR이 `dev`에 들어온 뒤 같은 phase 브랜치에서 더한다: `WearAccountDeletionHandler.clearRecords`에 미전송 기록 삭제 연결, wear `WatchProtocolContractTest`에 기록 재전송 케이스, phone `WatchRecordImporter` 기반 001 저장 계약과 여러 미전송 기록 재생 지연. 지금 들어간 wear 테스트는 준비값 version 불일치 거절·명령 DUPLICATE·정상/무효 handoff(`WatchProtocolContractTest`)와 준비 정보·버퍼 멱등 삭제(`WatchAccountDeletionTest`)다.
+- wear androidTest는 `:wear:assembleFakeDebugAndroidTest`로 컴파일만 확인했다. 이 환경에는 Wear OS 에뮬레이터·실기기가 없어 실행하지 못했다.
 - 휴대폰 에뮬레이터는 Wear OS 노드가 없어 `WatchProtocolContractTest`·`WatchPrivacyTest`는 Data Layer 대역(`FakeWatchDataLayer`)에 코덱 바이트를 거쳐 보낸다. 실제 `MessageClient` 송수신 콜백은 `GmsWatchMessageChannelTest`(Robolectric)로 본다.
 - `WatchLongRunTest`의 메모리 증가 기준(48MB)과 처리 시간 기준(60초)은 초안 값이다. 측정값은 1절 표와 logcat `WatchLongRunTest` 태그에 남는다.
