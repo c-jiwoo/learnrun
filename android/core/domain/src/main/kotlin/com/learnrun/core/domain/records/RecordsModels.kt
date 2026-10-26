@@ -1,0 +1,387 @@
+package com.learnrun.core.domain.records
+
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.GoalSnapshot
+import com.learnrun.core.domain.model.run.Judgement
+import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.Report
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunStartSnapshot
+import com.learnrun.core.domain.model.run.Split
+import com.learnrun.core.domain.model.run.SyncState
+import com.learnrun.core.domain.model.run.WeightSource
+import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.model.stage.LadderChoice
+import com.learnrun.core.domain.model.stage.LadderReplacementHistory
+import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.port.FeedbackView
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/** 양 끝 날짜를 포함한다. 기록의 저장된 localDate로 조회한다. */
+data class LocalDateRange(
+    val from: LocalDate,
+    val to: LocalDate,
+)
+
+/** 달리기 시작 체중의 PROFILE/DEFAULT 출처와 구분한다. */
+enum class WeightRecordSource {
+    MANUAL,
+    HEALTH_CONNECT,
+}
+
+enum class WeightEntryPoint {
+    RECORDS,
+    ONBOARDING,
+    GOAL_CHANGE,
+    HEALTH_CONNECT,
+}
+
+/** Append-only 원본. 서버 메타데이터는 아직 반영되지 않았으면 null이다. */
+data class WeightRecord(
+    val id: Id,
+    val userId: Id,
+    val measuredAt: Instant,
+    val zoneId: ZoneId,
+    val localDate: LocalDate,
+    val weightKg: Double,
+    val source: WeightRecordSource,
+    val entryPoint: WeightEntryPoint?,
+    val externalRecordId: String?,
+    val createdAt: Instant,
+    val revision: Long?,
+    val updatedAt: Instant?,
+    val changeSeq: Long?,
+    val syncState: SyncState,
+)
+
+data class ManualWeightInput(
+    val measuredAt: Instant,
+    val zoneId: ZoneId,
+    val weightKg: Double,
+)
+
+data class HealthConnectWeight(
+    val externalRecordId: String,
+    val measuredAt: Instant,
+    val zoneOffset: ZoneOffset?,
+    val weightKg: Double,
+)
+
+data class HcImportResult(
+    val imported: Int,
+    val skippedDuplicate: Int,
+    val skippedOutOfRange: Int,
+)
+
+data class DailyWeight(
+    val localDate: LocalDate,
+    val weightKg: Double,
+    val source: WeightRecordSource,
+    val recordId: Id,
+)
+
+data class DistanceMilestone(
+    val id: Id,
+    val userId: Id,
+    val targetKey: String,
+    val catalogVersion: String,
+    val runId: Id,
+    val cumulativeBeforeMeters: Double,
+    val cumulativeAfterMeters: Double,
+    val reachedAt: Instant,
+    val celebratedAt: Instant?,
+    val revision: Long?,
+    val updatedAt: Instant?,
+    val changeSeq: Long?,
+    val syncState: SyncState,
+)
+
+data class MilestoneForRun(
+    val targetKey: String,
+    val targetName: String,
+    val distanceMeters: Double,
+    val celebratedAt: Instant?,
+)
+
+enum class ComparisonUnit {
+    COUNT,
+    TIMES,
+    LAPS,
+}
+
+enum class ComparisonCategory {
+    HEIGHT,
+    ROUTE,
+    COURSE,
+}
+
+data class ComparisonTarget(
+    val key: String,
+    val name: String,
+    val distanceMeters: Double,
+    val unit: ComparisonUnit,
+    val category: ComparisonCategory,
+)
+
+enum class ComparisonForm {
+    MULTIPLE_INT,
+    MULTIPLE_ONE_DECIMAL,
+    HALF,
+    ONE_THIRD,
+    PERCENT,
+}
+
+data class ComparisonPhrase(
+    val targetKey: String,
+    val ratio: Double,
+    val form: ComparisonForm,
+    val displayValue: String,
+)
+
+enum class ViewOrigin {
+    RESULT_SCREEN,
+    RECORD_DETAIL,
+    RESTORE,
+}
+
+data class RecordAssessment(
+    val type: MeasurementType,
+    val valid: Boolean,
+    val invalidReason: String?,
+    val ladderChoice: LadderChoice?,
+    val perceivedExertion: Int? = null,
+)
+
+/** 거리·시간의 null은 결측이다. 표시나 집계 단계에서 0으로 채우지 않는다. */
+data class RecordListItem(
+    val runId: Id,
+    val startedAt: Instant,
+    val localDate: LocalDate,
+    val kind: RunKind,
+    val distanceMeters: Double?,
+    val movingMs: Long?,
+    val isNewResult: Boolean,
+    val notUploaded: Boolean,
+    val assessment: RecordAssessment?,
+    val judgementBadge: JudgementStatus?,
+)
+
+data class RunCadenceSummary(
+    val runId: Id,
+    val avgSpm: Double,
+    val validMs: Long,
+    val trackingRevision: Long,
+)
+
+data class RecordCalories(
+    val kcal: Double?,
+    val weightSource: WeightSource,
+)
+
+data class DurationAxisDetail(
+    val movingMs: Long?,
+    val maxContinuousMovingMs: Long?,
+    val durationGoalAchieved: Boolean?,
+)
+
+/** 실측값 계산 대기와 004의 판정 대기는 서로 다른 상태다. */
+sealed interface TargetDistanceState {
+    data object Calculating : TargetDistanceState
+
+    data class Measured(
+        val movingMs: Long,
+    ) : TargetDistanceState
+
+    data object Incomplete : TargetDistanceState
+}
+
+/** 012 XpLine의 조회용 타입. 적립 계산이나 지급은 011이 하지 않는다. */
+enum class RecordXpReason {
+    MAINTENANCE_COMPLETE,
+    CHALLENGE_COMPLETE,
+    CHALLENGE_PASS_BONUS,
+    INTERVAL_COMPLETE,
+    ASSESSMENT_COMPLETE,
+}
+
+data class RecordXpEntry(
+    val reason: RecordXpReason,
+    val amount: Int,
+)
+
+/** snapshot·report·judgement는 저장 당시 값이다. 현재 프로필이나 단계로 대체하지 않는다. */
+data class RecordDetail(
+    val runId: Id,
+    val startedAt: Instant,
+    val kind: RunKind,
+    val startConditions: RunStartSnapshot,
+    val goalSnapshot: GoalSnapshot,
+    val distanceMeters: Double?,
+    val elapsedMs: Long?,
+    val movingMs: Long?,
+    val averagePaceSecPerKm: Double?,
+    val splits: List<Split>,
+    val stepCount: Long?,
+    val cadence: RunCadenceSummary?,
+    val calories: RecordCalories,
+    val durationAxis: DurationAxisDetail?,
+    val report: Report?,
+    val judgement: Judgement,
+    val targetDistance: TargetDistanceState?,
+    val feedback: FeedbackView,
+    val xpEntries: List<RecordXpEntry>,
+    val assessment: RecordAssessment?,
+    val notUploaded: Boolean,
+    val xpAvailable: Boolean = false,
+)
+
+data class SplitPaceAverage(
+    val index: Int,
+    val paceSecPerKm: Double,
+    val sampleCount: Int,
+)
+
+data class DailyDistance(
+    val date: LocalDate,
+    val meters: Double,
+)
+
+data class WeeklySummary(
+    val window: LocalDateRange,
+    val runCount: Int,
+    val avgDistanceMeters: Double?,
+    val avgMovingMs: Double?,
+    val aggregatePaceSecPerKm: Double?,
+    val weightedCadenceSpm: Double?,
+    val cadenceValidMs: Long,
+    val splitPaces: List<SplitPaceAverage>,
+    val weekStart: LocalDate,
+    val dailyDistances: List<DailyDistance>,
+    val weeklyCompleted: Int?,
+    val weeklyTarget: Int?,
+    val weeklyCaloriesKcal: Double,
+    val caloriesMissingCount: Int,
+    val defaultWeightUsed: Boolean,
+)
+
+enum class GrowthMetric {
+    ASSESSMENT_SUSTAINED,
+    CHALLENGE_MOVING,
+    DISTANCE,
+    RECORD_ACTUAL,
+    RECORD_ESTIMATE,
+}
+
+data class SeriesKey(
+    val axis: Axis,
+    val metric: GrowthMetric,
+    val targetDistanceMeters: Double?,
+    val configuration: AssessmentConfiguration?,
+)
+
+enum class GrowthValueState {
+    VALUE,
+    CALCULATING,
+    INCOMPLETE,
+    MISSING_MEASUREMENT_INFO,
+}
+
+data class StageNumbers(
+    val current: Int?,
+    val selected: Int?,
+    val challenge: Int?,
+)
+
+data class GrowthPoint(
+    val seriesKey: SeriesKey,
+    val sourceRunId: Id,
+    val measurementId: Id?,
+    val at: Instant,
+    val value: Double?,
+    val valueState: GrowthValueState,
+    val judgementState: JudgementStatus,
+    val isFirstValid: Boolean,
+    val isLatestValid: Boolean,
+    val ladderId: Id?,
+    val stageNumbers: StageNumbers?,
+    val goal: Goal?,
+    val challengeGoal: Goal?,
+    val promotionApplied: Boolean,
+    val estimateSourceDistanceMeters: Double?,
+) {
+    val metric: GrowthMetric get() = seriesKey.metric
+}
+
+/** connectPoints=false면 예상값처럼 점만 표시한다. VALUE 이외의 점은 선에 연결하지 않는다. */
+data class GrowthSeries(
+    val key: SeriesKey,
+    val points: List<GrowthPoint>,
+    val connectPoints: Boolean,
+)
+
+data class GrowthView(
+    val axis: Axis?,
+    val targetDistanceMeters: Double?,
+    val availableAxes: List<Axis>,
+    val availableTargetDistancesMeters: List<Double>,
+    val series: List<GrowthSeries>,
+    val ladderHistory: List<LadderReplacementHistory>,
+)
+
+data class CumulativeDistanceCard(
+    val totalMeters: Double,
+    val phrases: List<ComparisonPhrase>,
+    val emptyGuide: Boolean,
+)
+
+/** 009 CardKind와 달리 카드가 아직 없는 날(NONE)도 표현한다. */
+enum class AlbumCardKind {
+    PHOTO,
+    AUTO,
+    NONE,
+}
+
+data class AlbumDayCell(
+    val month: YearMonth,
+    val page: Int,
+    val localDate: LocalDate,
+    val runIds: List<Id>,
+    val cardKind: AlbumCardKind,
+    val isToday: Boolean,
+)
+
+/** page는 0부터 시작한다. cells는 해당 페이지의 날짜만 담고 빈 격자는 화면이 채운다. */
+data class AlbumPage(
+    val month: YearMonth,
+    val page: Int,
+    val cells: List<AlbumDayCell>,
+    val totalDays: Int,
+    val totalPages: Int,
+)
+
+enum class WeightComparisonState {
+    OK,
+    TOO_FAST,
+    INSUFFICIENT,
+}
+
+data class WeeklyWeightComparison(
+    val thisWeekKg: Double?,
+    val lastWeekKg: Double?,
+    val lossKg: Double?,
+    val state: WeightComparisonState,
+)
+
+/** 접힘·펼침은 화면 상태이며 조회 모델에 넣지 않는다. */
+data class WeightTrend(
+    val points: List<DailyWeight>,
+    val weeklyComparison: WeeklyWeightComparison,
+    val noticeAlreadyShown: Boolean,
+    val emptyGuide: Boolean,
+)
