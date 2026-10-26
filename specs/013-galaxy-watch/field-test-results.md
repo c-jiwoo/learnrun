@@ -1,6 +1,6 @@
 # 013 검증 결과와 실기기 측정 기록 (T048·T049)
 
-[quickstart.md](quickstart.md)의 자동 검증(1·2절)과 실기기 검증(3절)을 어디까지 확인했는지 적는다. 기준 시점은 2026-10-26 `origin/dev`(US1~US5 머지)에 Phase 9 휴대폰 쪽 작업을 더한 상태다. US6(MR !177)는 아직 `dev`에 없다.
+[quickstart.md](quickstart.md)의 자동 검증(1·2절)과 실기기 검증(3절)을 어디까지 확인했는지 적는다. 기준 시점은 2026-10-26 `origin/dev`(US1~US6 머지)에 Phase 9 작업을 더한 상태다.
 
 이 환경에는 휴대폰 에뮬레이터(`sdk_gphone64_x86_64`, API 35) 하나만 있고 갤럭시 워치 실기기·Wear OS 에뮬레이터·Health Connect 테스트 데이터 환경이 없다. 그래서 3절 실기기 검증은 하나도 하지 못했고, 아래 "확인"은 JVM 단위 테스트·Robolectric·휴대폰 에뮬레이터 instrumentation으로 본 것이다.
 
@@ -11,7 +11,7 @@
 | `cd android && ./gradlew :core:domain:test :core:fixtures:test --offline` | 통과. core/domain 1,459건(건너뜀 1), core/fixtures 335건, 실패 0 |
 | `cd android && ./gradlew testFakeDebugUnitTest --offline` (phone 모듈 전체) | 통과. app 112건, core/data 737건(건너뜀 2), 실패 0. 이 명령은 fake flavor가 있는 app·core/data(·wear)만 돌린다. feature 모듈은 `testDebugUnitTest`라 quickstart 명령 범위 밖이다 |
 | `cd android && ./gradlew :wear:testFakeDebugUnitTest --offline` | 통과. 25건, 실패 0 |
-| `cd android && ./gradlew :app:connectedFakeDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=<클래스>` (휴대폰 에뮬레이터, `WatchProtocolContractTest`·`WatchLongRunTest`·`WatchPrivacyTest`) | 통과. `WatchProtocolContractTest` 4건, `WatchLongRunTest` 1건(packet 28,800개 보내 21,600개 반영, 5.5초, heap +0.2MB), `WatchPrivacyTest` 3건. 세 클래스는 따로 실행했다(runner 인자에 쉼표로 여러 클래스를 주면 첫 클래스만 돌았다) |
+| `cd android && ./gradlew :app:connectedFakeDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=<클래스>` (휴대폰 에뮬레이터, `WatchProtocolContractTest`·`WatchLongRunTest`·`WatchPrivacyTest`) | 통과. `WatchProtocolContractTest` 5건(워치 기록 001 저장 계약 포함), `WatchLongRunTest` 2건(packet 28,800개 보내 21,600개 반영, 7.2초, heap +2.5MB / 미전송 기록 30개를 두 번씩 재생해 30건 저장, 저장 지연 p95 1ms·최대 11ms), `WatchPrivacyTest` 3건. 세 클래스는 따로 실행했다(runner 인자에 쉼표로 여러 클래스를 주면 첫 클래스만 돌았다) |
 
 ## 2. 표 읽는 법
 
@@ -28,22 +28,22 @@
 | US3 끊김 뒤 보충 | 일부 | 워치 재전송 우선 병합·Health Connect 보충·케이던스 공백(`WatchBackfillCoordinatorTest`, `WatchRetryCollectorTest`, `WatchSampleMerge` 테스트) | 3분 단절 실측(SC-005) |
 | US4 체중 | 일부 | 원본 중복 제거·범위 제외·직접 입력 우선(`HealthWeightImportCoordinatorTest`, `HealthConnectStartupSyncTest`) | Health Connect 실제 데이터, 10초 반영 실측(SC-006) |
 | US5 워치 꺼짐·권한 회수 | 일부 | 안내 1회·phone 기록 유지·끊김 구간 유지(`WatchAvailabilityObserverTest`, `WatchFailurePolicyTest`, `PhoneWatchStartFallbackTest`) | 실기기에서 워치 전원 끄기·권한 회수 |
-| US6 WATCH 400m×5바퀴·전송 | 미확인 | — (US6 구현은 MR !177에 있고 `dev`에 아직 없다. 그 브랜치의 `WearRunEngineTest`가 400m×5바퀴 ±3%를 재생 표본으로 본다) | 실기기 400m 트랙(SC-008), 전송 전 유실 0건(SC-009), 60분 배터리(SC-010) |
-| 오프라인 계정 삭제 | 일부 | 삭제 확정 뒤 훅이 Health Connect 토큰과 tombstone을 남김(`AuthRepositoryImplTest`), 워치가 꺼져 있으면 tombstone이 프로세스 재시작 뒤에도 남고 재연결 때 같은 ID로 보내 ACK 뒤 지움, backoff 재전송, 다른 ID ACK 무시(`WatchAccountDeletionCoordinatorTest`, `WatchPrivacyTest` 에뮬레이터), 삭제 요청·tombstone에 계정 식별자·심박·체중 없음(`WatchPrivacyTest`), 삭제 ACK는 활성 워치가 아닌 node에서 와도 받음(`GmsWatchMessageChannelTest`), 워치가 같은 요청을 반복 수신해도 준비 정보·실시간 버퍼를 지운 상태로 같은 ID를 ACK하고 version 불일치는 무시(`WearAccountDeletionHandlerTest`, `WearMessageRouterTest`) | 워치 쪽 미전송 기록 삭제. US6 보관 기록 저장소가 `dev`에 들어온 뒤 `WearAccountDeletionHandler.clearRecords`로 잇는다. wear `WatchAccountDeletionTest`(androidTest)는 컴파일만 했고 Wear OS 기기가 없어 실행하지 못했다 |
+| US6 WATCH 400m×5바퀴·전송 | 일부 | 재생 표본 400m×5바퀴 ±3%·복구(`WearRunEngineTest`), 전송 순서·ACK 전 보존·backoff·조각 전송(`WearRunTransferSenderTest`), 같은 runId로 001에 한 건 저장·재수신 시 새로 만들지 않음·version 불일치 REJECTED(`WatchRecordTransferTest`, app `WatchProtocolContractTest` 에뮬레이터), 미전송 기록 30개 재생 순서·중복·지연(`WatchLongRunTest` 에뮬레이터), 워치가 ACK 전까지 같은 기록을 재전송하고 ACK 뒤 원본 삭제(wear `WatchProtocolContractTest`, 컴파일만) | 실기기 400m 트랙(SC-008), 전송 전 유실 0건(SC-009), 60분 배터리(SC-010) |
+| 오프라인 계정 삭제 | 일부 | 삭제 확정 뒤 훅이 Health Connect 토큰과 tombstone을 남김(`AuthRepositoryImplTest`), 워치가 꺼져 있으면 tombstone이 프로세스 재시작 뒤에도 남고 재연결 때 같은 ID로 보내 ACK 뒤 지움, backoff 재전송, 다른 ID ACK 무시(`WatchAccountDeletionCoordinatorTest`, `WatchPrivacyTest` 에뮬레이터), 삭제 요청·tombstone에 계정 식별자·심박·체중 없음(`WatchPrivacyTest`), 삭제 ACK는 활성 워치가 아닌 node에서 와도 받음(`GmsWatchMessageChannelTest`), 워치가 같은 요청을 반복 수신해도 준비 정보·실시간 버퍼를 지운 상태로 같은 ID를 ACK하고 version 불일치는 무시(`WearAccountDeletionHandlerTest`, `WearMessageRouterTest`) | 워치 실기기 확인. wear `WatchAccountDeletionTest`(준비 정보·버퍼·미전송 기록 반복 삭제)는 컴파일만 했고 Wear OS 기기가 없어 실행하지 못했다. 단위 테스트(`WearAccountDeletionHandlerTest`)로 보관 기록 삭제까지 확인했다 |
 
 ## 4. SC-001~SC-010
 
 | 기준 | 결과 | 근거·메모 |
 | --- | --- | --- |
 | SC-001 연결 3분 | 미확인 | 실기기 필요. 5절 표에 기록한다 |
-| SC-002 심박 5초 도착 95% | 미확인 | 실기기 필요. 수신 경로의 처리 지연은 6시간 packet 21,600개를 5.5초(heap +0.2MB, 중복 7,200개 제외)에 처리(`WatchLongRunTest`) |
+| SC-002 심박 5초 도착 95% | 미확인 | 실기기 필요. 수신 경로의 처리 지연은 6시간 packet 21,600개를 5.5~7.2초(heap +0.2~2.5MB, 중복 7,200개 제외)에 처리(`WatchLongRunTest`) |
 | SC-003 시각 오차 2초 99% | 미확인 | 보정 규칙은 `WatchClockStoreTest`·`WearClockSync` 테스트로 확인. 실측은 실기기 필요 |
 | SC-004 워치 끊김으로 기록 유실 0건 | 일부 | phone 기록은 워치와 무관하게 계속됨(`PhoneWatchStartFallbackTest`, `WatchFailurePolicyTest`) |
 | SC-005 재전송으로 심박 채움 99% | 일부 | 재전송 병합 규칙(`WatchRetryCollectorTest`, wear `WearRetrySenderTest`). 비율 실측은 실기기 필요 |
 | SC-006 체중 10초 반영 | 일부 | 앱 실행 때 가져오는 경로(`HealthConnectStartupSyncTest`). 10초 실측은 실기기 필요 |
 | SC-007 워치 없는 사용자에게 오류·빈 화면 0건 | 일부 | 워치 없는 에뮬레이터에서 상태 구독이 바로 값을 냄(`WatchStatusWiringTest`), 설정 화면 상태 매핑(`WatchSettingsUiStateMappingTest`) |
-| SC-008 WATCH 거리 ±3% | 미확인 | US6 미머지. 실기기 필요 |
-| SC-009 전송 전 유실 0건 | 미확인 | US6 미머지. 실기기 필요 |
+| SC-008 WATCH 거리 ±3% | 일부 | 재생 표본으로 ±3% 확인(`WearRunEngineTest`). 실기기 필요 |
+| SC-009 전송 전 유실 0건 | 일부 | ACK 전 원본 보존·재전송·조각 전송(`WearRunTransferSenderTest`, wear `WatchProtocolContractTest`). 실기기 필요 |
 | SC-010 60분 배터리 40% 이하 | 미확인 | 실기기 필요 |
 
 ## 5. 실기기 측정 기록 (T048)
@@ -76,7 +76,7 @@
 
 ### 5.4 WATCH 400m×5바퀴 (SC-008·SC-009)
 
-휴대폰을 두고 워치만 차고 400m 트랙 5바퀴를 달린 뒤 휴대폰에 가져와 전송한다. US6 머지 뒤에 잰다.
+휴대폰을 두고 워치만 차고 400m 트랙 5바퀴를 달린 뒤 휴대폰에 가져와 전송한다.
 
 | 날짜 | 기록 거리(m) | 오차(%) | 1km 구간 수 | 전송 시도 수 | 같은 runId로 1건 저장 | 워치 원본 삭제 | 통과 | 메모 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -101,7 +101,7 @@
 ## 6. 어긋난 점과 남은 일
 
 - quickstart 1절의 `:core:fixtures:test`는 `FakeWatchContractsTest`가 계정 삭제 tombstone 전이까지 본다. 2절 명령은 그대로 맞다.
-- 워치(wear) 쪽 중 US6 보관 기록 저장소·전송기(MR !177)에 기대는 부분은 그 MR이 `dev`에 들어온 뒤 같은 phase 브랜치에서 더한다: `WearAccountDeletionHandler.clearRecords`에 미전송 기록 삭제 연결, wear `WatchProtocolContractTest`에 기록 재전송 케이스, phone `WatchRecordImporter` 기반 001 저장 계약과 여러 미전송 기록 재생 지연. 지금 들어간 wear 테스트는 준비값 version 불일치 거절·명령 DUPLICATE·정상/무효 handoff(`WatchProtocolContractTest`)와 준비 정보·버퍼 멱등 삭제(`WatchAccountDeletionTest`)다.
+- US6 머지 뒤 더한 것: 워치 계정 삭제가 미전송 WATCH 기록까지 지움(`StoredWatchRunStore.clear`), wear 계약 테스트의 기록 재전송, phone `WatchRecordImporter` 기반 001 저장 계약과 미전송 기록 30개 재생.
 - wear androidTest는 `:wear:assembleFakeDebugAndroidTest`로 컴파일만 확인했다. 이 환경에는 Wear OS 에뮬레이터·실기기가 없어 실행하지 못했다.
 - CI와 같은 명령(`./gradlew lint ktlintCheck checkCoachPhrases :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug`)을 Windows에서 돌리면 feature/report `CardImageTest` 2건만 실패한다(Robolectric FileProvider 루트가 Windows 경로를 못 찾음, EXIF 처리). 013과 무관한 환경 문제로 이 브랜치 전에도 같은 2건이 실패했다.
 - 011 P2가 feature/prerun·tracking의 lock 범위를 CI가 해석하는 설정으로 맞춰 두어, 로컬에서 `:app:compileFakeDebugAndroidTestKotlin`·`:wear:assembleFakeDebugAndroidTest`를 돌리려면 그 두 lock을 `--write-locks`로 임시 확장해야 한다. CI 명령은 androidTest를 컴파일하지 않으므로 lock은 dev 그대로 두었다.
