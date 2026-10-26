@@ -22,6 +22,7 @@ data class RecordsEntry(
     val readiness: StageReadiness,
     val pending: PendingAssessment? = null,
     val canReassess: Boolean = false,
+    val currentStageNumber: Int? = null,
 )
 
 data class RecordsListState(
