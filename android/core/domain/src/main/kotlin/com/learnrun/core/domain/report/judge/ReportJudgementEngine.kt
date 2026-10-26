@@ -163,7 +163,7 @@ class ReportJudgementEngine(
                         variation,
                         inRange,
                         rules,
-                        improvementHintProvider.hintFor(t, fatigue),
+                        improvementHintProvider.hintFor(t, fatigue, startedAt),
                     ),
                 ),
             gapSource = gap.gapSource,

@@ -137,7 +137,7 @@ class ImprovementSelectorTest {
     @Test
     fun `판정 엔진은 008 힌트 제공자를 거쳐 고칠 점을 고른다`() {
         val sample = ReportGoldenSamples.of(ReportGoldenSampleId.G01_IN_RANGE_88)
-        val engine = ReportJudgementEngine(ReportGoldenSamples.clock(), improvementHintProvider = { _, _ -> hint })
+        val engine = ReportJudgementEngine(ReportGoldenSamples.clock(), improvementHintProvider = { _, _, _ -> hint })
 
         val result = engine.evaluate(sample.start(), TrackingResult(sample.tracking), fatigue = null, elevation = null)
 

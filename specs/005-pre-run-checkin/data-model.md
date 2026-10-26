@@ -60,6 +60,7 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 | runModeSummary | `{mode, phonePosition?, autoPause, expanded}` | §1·profile, research §7 |
 | weather | `Loading` / `Loaded(hours: List<WeatherHour>, strongWind: Boolean)` / `Unavailable` | `WeatherRepository` |
 | gps | `GpsStatus` | research §1. 워치만이면 `NOT_USED` |
+| waitingForWatchStart | Boolean | 유효 방식이 PHONE_WATCH이고 006 시작 응답을 기다리는 동안만 true. 요청 성공·실패·취소 시 false이며 Room에는 저장하지 않는다. 최대 10초 확인·fallback은 013·006이 수행하고 005는 시작 바의 대기 문구와 비활성 버튼만 표시한다(FR-033) |
 | primaryAction | `Start(enabled)` / `SendToWatch(enabled)` / `PermissionCard(kind: PERMISSION/LOCATION_OFF)` | 아래 규칙 |
 
 `primaryAction` 규칙:

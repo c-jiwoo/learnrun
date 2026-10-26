@@ -16,7 +16,7 @@ import lombok.Setter;
 import org.springframework.lang.Nullable;
 
 /**
- * {@code streak_weeks} 행(V26, 012 data-model 2절). success는 null·false에서 true로만, state는 OPEN →
+ * {@code streak_weeks} 행(V27, 012 data-model 2절). success는 null·false에서 true로만, state는 OPEN →
  * EVALUATED → FINAL로만 바뀐다(research R3).
  */
 @Entity

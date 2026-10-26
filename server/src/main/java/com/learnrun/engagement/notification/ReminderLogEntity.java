@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.lang.Nullable;
 
-/** {@code reminder_logs} 행(V26, 012 data-model 6절). append-only이고 같은 PK 재전송은 무시한다. */
+/** {@code reminder_logs} 행(V27, 012 data-model 6절). append-only이고 같은 PK 재전송은 무시한다. */
 @Entity
 @Table(name = "reminder_logs")
 @IdClass(ReminderLogEntity.Key.class)

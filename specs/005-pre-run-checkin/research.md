@@ -20,7 +20,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 
 화면을 벗어나면(ON_STOP) 요청을 해제한다(FR-022). 시작 버튼을 누른 경우에는 006 추적 runner가 자기 위치 요청을 등록했다는 신호를 받은 뒤 해제해 fix가 끊기지 않게 한다. 워치만 방식이면 휴대폰은 GPS를 요청하지 않는다(spec Edge Cases).
 
-2026-10-22 보완: 006의 위치 수집은 서비스 자체가 아니라 앱 범위 runner가 맡는다. 해당 runner 구독의 `fixes(onRegistered)`가 OS 등록 성공을 알린 뒤에만 `Started`·`start` 성공을 내도록 RunSession 계약 1.2.0에 명시했다. 별도 ack API나 첫 fix 대기는 추가하지 않는다. 등록 실패·5초 시간 초과는 `LOCATION_REGISTRATION_FAILED`이며 005는 draft를 유지한다. 5초는 실기기 검증이 필요한 임시 상한이다.
+2026-10-22 보완: 006의 위치 수집은 서비스 자체가 아니라 앱 범위 runner가 맡는다. 해당 runner 구독의 `fixes(onRegistered)`가 OS 등록 성공을 알린 뒤에만 `Started`·`start` 성공을 내도록 RunSession 계약 1.2.0에 명시했다. 별도 ack API나 첫 fix 대기는 추가하지 않는다. 등록 실패·시간 초과는 `LOCATION_REGISTRATION_FAILED`이며 005는 draft를 유지한다. 대기는 5초이고, 시간이 넘어도 구독이 살아 있으면 느린 기기·Play 서비스 콜드 스타트를 고려해 한 번 더 기다린다(최대 10초). 5초는 실기기 검증이 필요한 임시 상한이다.
 
 ## 2. 위치 서비스 꺼짐 감지
 
@@ -30,14 +30,14 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 
 ## 3. 날씨 제공자
 
-- **Decision**: 서버가 기상청 단기예보 조회서비스의 초단기예보(`getUltraSrtFcst`)를 호출한다. 앱은 `GET /weather/wind?lat&lon`만 부른다([contracts/weather-api.yaml](contracts/weather-api.yaml)). 서버는 좌표를 기상청 5km 격자(nx, ny)로 바꿔 외부에 격자만 보내고, `(nx, ny, baseDateTime)` 키로 Caffeine 캐시(최대 65분)를 둔다. 응답은 지금 시각이 속한 정시부터 3시간의 `WSD`·`VEC`다. 제공자는 `WeatherProvider` port 뒤에 둔다.
+- **Decision**: 서버가 기상청 단기예보 조회서비스의 초단기예보(`getUltraSrtFcst`)를 호출한다. 앱은 `GET /weather/wind?lat&lon`만 부른다([contracts/weather-api.yaml](contracts/weather-api.yaml)). 서버는 좌표를 기상청 5km 격자(nx, ny)로 바꿔 외부에 격자만 보내고, `(nx, ny, baseDateTime)` 키로 Caffeine 캐시(최대 65분)를 둔다. 응답은 지금 시각이 속한 정시부터 3시간의 `WSD`·`VEC`다. 새 발표를 쓰는 매시 45~59분에는 지금 정시 값이 없어 다음 정시부터 3시간을 준다. 제공자는 `WeatherProvider` port 뒤에 둔다. 서비스 키가 없으면 가짜 값을 기상청 예보처럼 내보내지 않도록 503으로 응답하고, FAKE 제공자는 로컬·테스트에서 명시할 때만 쓰며 출처를 "테스트 데이터"로 둔다.
 - **Rationale**: 국내 사용자에게 시간별 풍속·풍향을 1시간 간격으로 무료 제공하고, 격자 단위라 정밀 좌표가 외부로 나가지 않는다. 같은 격자 사용자끼리 캐시를 나눠 호출 수가 사용자 수가 아니라 "격자 × 시간"에 비례한다. 서비스 키를 앱에 넣지 않는다.
 - **Alternatives considered**: Open-Meteo는 키 없이 쓰기 쉽지만 무료 API는 비상업 조건이라 상업 이용 시 유료 계약이 필요하다. OpenWeatherMap One Call 3.0은 일정 호출 이후 과금이다. 앱에서 직접 호출하면 키 노출과 좌표 외부 전송이 생긴다.
 - **확인 필요(후속: 005)**: 공공데이터포털 개발·운영 계정의 일일 호출 한도, 초단기예보 발표 시각과 실제 제공 지연, 공공누리 이용 조건(출처 표시 위치), 국외 위치 처리. 임시 기본값: 개발 계정 한도 안에서 격자 캐시로 운영, 출처 표기는 날씨 칸 하단 작은 글씨, 격자 범위 밖 좌표는 422 `OUT_OF_COVERAGE`로 응답하고 앱은 "날씨를 못 가져왔어요"로 처리한다. 확인 결과에 따라 FR-023 3시간과 FR-027 1시간을 조정한다(spec Assumptions).
 
 ## 4. 날씨 캐시와 위치 기준
 
-- **Decision**: 앱 Room `weather_cache`에 마지막 응답 하나를 둔다. 재사용 조건은 `fetchedAt`이 1시간 이내이고 질의 위치와 현재 위치가 10km 미만이다. GPS READY 전에는 첫 fix(정확도 무관)로 묻는다. 006 `LocationUpdates`에는 마지막 위치 조회가 없다(§13). 이후 READY fix가 질의 위치와 10km 이상 다르면 다시 묻는다. 1시간이 지났는데 다시 받지 못하면 오래된 값을 쓰지 않고 비운다(FR-027).
+- **Decision**: 앱 Room `weather_cache`에 마지막 응답 하나를 둔다. 재사용 조건은 `fetchedAt`이 1시간 이내이고 질의 위치와 현재 위치가 10km 미만이다. GPS READY 전에는 첫 fix(정확도 무관)로 묻는다. 006 `LocationUpdates`에는 마지막 위치 조회가 없다(§13). 이후 READY fix가 질의 위치와 10km 이상 다르면 다시 묻는다. 1시간이 지났는데 다시 받지 못하면 오래된 값을 쓰지 않고 비운다(FR-027). 다시 받지 못했을 때는 지금 위치에서 10km 안인 값만 보여 준다. 먼 곳의 예보를 지금 위치 날씨처럼 보이지 않게 하려는 것이다. 요청 실패와 빈 응답은 캐시하지 않고, 1분 뒤 다음 fix(정확도 무관)로 다시 묻는다. 위치 요청 오류(권한 외)는 5초 뒤 다시 구독한다.
 - **Rationale**: FR-027·FR-028과 Edge Cases를 그대로 옮겼다. 좌표는 소수 둘째 자리(약 1km)로 줄여 보내므로 10km 기준과 충돌하지 않는다.
 - **Alternatives considered**: 서버 캐시만 쓰면 오프라인 재진입 때 1시간 안 값을 보여 줄 수 없다(US4-5).
 

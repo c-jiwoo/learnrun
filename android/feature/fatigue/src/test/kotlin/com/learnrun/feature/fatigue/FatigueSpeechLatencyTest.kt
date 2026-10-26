@@ -14,7 +14,7 @@ import kotlin.random.Random
 
 /**
  * SC-002: 신호 판정 시각부터 006이 재생을 시작한 `Spoken.at`까지 10초 이내, 같은 문구의 `Spoken.at` 간격은 90초 이상.
- * fake 음성의 재생 지연은 요청마다 0~8초(seed 고정)다. 심박 표본(US3)은 그 phase에서 더한다.
+ * fake 음성의 재생 지연은 요청마다 0~8초(seed 고정)다. 휴대폰 피로·워치 심박 과강도 표본을 함께 확인한다.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class FatigueSpeechLatencyTest {
@@ -26,6 +26,8 @@ class FatigueSpeechLatencyTest {
             FatigueScenarios.noCadenceSlowdown(),
             FatigueScenarios.noElevation(slowMinutes = 5.0),
             FatigueScenarios.longInterval(slowLastRecovery = true),
+            FatigueScenarios.highHeartRate(),
+            FatigueScenarios.hrGap40s(),
         )
 
     private suspend fun SessionHarness.drive(delay: (Int) -> Long) {

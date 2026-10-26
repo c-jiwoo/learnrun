@@ -1,5 +1,7 @@
 package com.learnrun.core.domain.tracking
 
+import com.learnrun.core.domain.weather.WindRules
+
 /**
  * 006 판정 규칙의 초안 값 묶음(research 17절). 값을 바꾸면 [version]을 올리고, 기록에는 이 버전을 남긴다(`trackingRuleVersion`).
  * 워치 단독 기록(013)도 같은 값을 쓴다.
@@ -34,6 +36,8 @@ data class TrackingRuleConfig(
     val cadenceMaxSpm: Double = 220.0,
     val cadenceInvalidRatio: Double = 0.3,
     val heartRateRecentMs: Long = 5_000,
+    // 휴대폰+워치에서 워치 값이 이만큼 끊기면 연결 끊김으로 한 번 안내한다(013 FR-019, 초안 값).
+    val watchLinkLostMs: Long = 30_000,
     // 메트로놈(research 12절)
     val metronomeDefaultSpm: Int = 170,
     val metronomeRecentRuns: Int = 5,
@@ -46,7 +50,7 @@ data class TrackingRuleConfig(
     // 맞바람(research 15절)
     val headwindSegmentMeters: Double = 100.0,
     val headwindMinRemainderMeters: Double = 50.0,
-    val headwindMps: Double = 5.0,
+    val headwindMps: Double = WindRules.STRONG_WIND_MPS,
     val headwindRepeatMs: Long = 180_000,
     // 배터리·일시정지 방치(research 14절, FR-032)
     val batteryLowPercent: Int = 15,

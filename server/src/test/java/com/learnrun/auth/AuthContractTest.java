@@ -1,6 +1,7 @@
 package com.learnrun.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -206,6 +207,35 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
     assertEquals("새이름", fields.get("nickname").asText());
     JsonNode user = json(call(get(API + "/me/profile"), null, access, true)).get("user");
     assertEquals("새이름", user.get("nickname").asText());
+  }
+
+  @Test
+  @DisplayName("PATCH me profile watchConnected는 다른 필드를 유지한 채 Profile.watchConnected를 바꾼다")
+  void patchWatchConnected() {
+    String access = signedUp().get("accessToken").asText();
+    patchProfile(access, Map.of("autoPause", false));
+
+    JsonNode connected = json(patchProfile(access, Map.of("watchConnected", true))).get("profile");
+    JsonNode other = json(patchProfile(access, Map.of("autoPause", true))).get("profile");
+    JsonNode disconnected =
+        json(patchProfile(access, Map.of("watchConnected", false))).get("profile");
+
+    assertTrue(connected.get("watchConnected").asBoolean());
+    assertFalse(connected.get("fields").get("autoPause").asBoolean());
+    assertFalse(connected.get("fields").has("watchConnected"));
+    assertTrue(other.get("watchConnected").asBoolean());
+    assertFalse(disconnected.get("watchConnected").asBoolean());
+  }
+
+  @Test
+  @DisplayName("PATCH me profile watchConnected null은 400이다")
+  void patchWatchConnectedNull() {
+    String access = signedUp().get("accessToken").asText();
+
+    MvcResult result =
+        patchProfile(access, mapOf("watchConnected", null), UUID.randomUUID(), false);
+
+    assertEquals(400, result.getResponse().getStatus());
   }
 
   @Test
