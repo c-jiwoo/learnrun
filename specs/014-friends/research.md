@@ -1,6 +1,6 @@
 # 014 친구 기술 결정
 
-기준일: 2026-10-23. 공통 기술 선택(언어, DB, 동기화, 오류 형식, 테스트 스택)은 [001 research](../001-foundation/research.md)를 그대로 따르고, 여기서는 014가 새로 정하는 것만 적는다. push token 등록과 FCM 전송 규칙은 [012 research](../012-streak-xp-notifications/research.md) R13과 [012 FCM 계약](../012-streak-xp-notifications/contracts/fcm-messages.md)을 재사용한다.
+기준일: 2026-10-23(R3·R11은 2026-10-26 개정). 공통 기술 선택(언어, DB, 동기화, 오류 형식, 테스트 스택)은 [001 research](../001-foundation/research.md)를 그대로 따르고, 여기서는 014가 새로 정하는 것만 적는다. push token 등록과 FCM 전송도 014가 정한다(R3, 2026-10-26 개정).
 
 ## R1. 친구 러닝 알림을 판단하고 보내는 곳
 
@@ -25,13 +25,21 @@
 - **Rationale**: spec FR-013~FR-015와 clarify 2·3번 결정을 그대로 옮겼다. 같은 run의 TRACKING이 보충(001 `supplementTracking`)으로 여러 번 반영되므로 run 단위 판정 기록이 있어야 "처음엔 비공개였다가 나중에 공개로 바꾼 뒤 보충 반영"에서 뒤늦게 알림이 가는 일이 없다. 판정 결과 코드는 SC-002~SC-005 확인에도 쓴다.
 - **Alternatives considered**: 묶음을 받는 사람 단위 `(runner, recipient, date)`로 두는 안은 수신 설정을 껐다 켠 사람이 같은 날 두 번째 달리기 알림을 받게 돼 "그날 첫 달리기만" 규칙과 어긋난다. 비공개 판정도 묶음을 쓰게 하는 안은 아침에 공개를 켜기 전 달린 기록 때문에 그날 전체가 막혀 사용자 기대와 다르다.
 
-## R3. push 전송 수단과 012 의존
+## R3. push 전송 수단(014 소유)
 
-- **Decision**: 012가 정한 `push_devices`(계정·기기별 FCM token), `PUT/DELETE /me/push-devices/{deviceId}`, 서버 `FcmSender`, 앱 `LearnRunMessagingService`·`PushTokenRegistrar`를 그대로 쓴다. 014는 메시지 type 세 개(`FRIEND_RUN_FINISHED`, `FRIEND_REQUEST_RECEIVED`, `FRIEND_REQUEST_ACCEPTED`)와 앱 쪽 분기 `FriendPushHandler`만 더한다. 메시지는 012와 같은 data-only이고 high priority이며, 앱이 001 코치 규칙을 통과한 `FriendPhrases` 원형에 닉네임·분을 채워 `friends` 알림 채널로 표시한다([contracts/fcm-messages.md](contracts/fcm-messages.md)).
-- **Rationale**: 012 계약이 "014는 같은 token을 쓰고 payload는 014가 정한다"고 남겨 뒀다. data-only로 두면 앱이 표시 직전에 로그인 계정(`accountHint`), 로컬 수신 설정, OS 알림 권한을 다시 확인하고, 누르면 친구 탭으로 가는 PendingIntent를 직접 만든다. 문구 원본이 앱의 `PhraseSource` 하나라 `checkCoachPhrases`가 검사한다.
-- **012와 다른 점**: 012 data message는 닉네임을 넣지 않는다. 014 메시지는 알림 본문 자체가 닉네임과 달린 시간이므로 이 두 값만 예외로 넣는다(spec FR-012가 허용하는 범위). 거리·페이스·위치·userId·runId는 넣지 않는다.
-- **확인 필요(구현 시작 전)**: 2026-10-23 기준 서버·앱 어디에도 FCM 코드가 없고 012 tasks T004·T063~T066(의존성, push device API, `FcmSender`, `PushTokenRegistrar`, `LearnRunMessagingService`)이 시작 전이다. 014 Foundational phase는 이 task들이 `dev`에 머지된 뒤에 시작한다. 012보다 014를 먼저 해야 하면, 012 담당자와 합의해 그 task를 012 계약 그대로 먼저 구현하고 012 `tasks.md`의 체크박스로 처리한다(014가 같은 코드를 따로 만들지 않는다). Firebase 프로젝트·service account가 없으면 012 R13대로 `push.provider=log`로 payload만 로그에 남긴다.
-- **Alternatives considered**: FCM notification message(`notification` 블록)는 앱이 백그라운드일 때 시스템이 바로 표시해 계정 대조·수신 설정 확인을 할 수 없고 탭 동작도 제한된다. 서버가 문구를 완성해 보내는 안은 문구 원본이 서버와 앱에 둘로 나뉘어 코치 규칙 검사를 두 번 해야 한다.
+2026-10-26 개정: 012가 2026-10-22 clarify(012 FR-026, research R13)로 FCM token 등록·FCM 전송을 빼고 "014가 친구 알림을 만들 때 직접 정한다"고 넘겼다(014 spec Assumptions). 처음 설계는 012의 `push_devices`·`FcmSender`·`LearnRunMessagingService`를 재사용하는 것이었으나, 이제 이 기반 전체를 014가 만든다.
+
+- **Decision**: 014가 아래를 직접 둔다.
+  - 서버 `push_devices` 표: 계정·앱 설치 단위 FCM token(data-model 10절).
+  - `PUT/DELETE /me/push-devices/{deviceId}` API([openapi.yaml](contracts/openapi.yaml)). 앱이 로그인 직후, `onNewToken` 때, 앱 시작 때(이전 등록이 실패했으면) PUT하고, 로그아웃 때 DELETE한다. `deviceId`는 001 `PermissionState.deviceId`(앱 설치 단위 UUID)를 그대로 쓴다.
+  - 서버 `FcmSender`(Firebase Admin SDK, HTTP v1, `message.token` 단건)와 이를 쓰는 `FcmFriendPushPublisher`. Phase 2의 `FriendPushPublisher` port 뒤에 두므로 요청·알림 코드는 바뀌지 않는다.
+  - 앱 Firebase Cloud Messaging SDK, `PushTokenRegistrar`, `LearnRunMessagingService`(FCM 수신 진입점). 014 메시지만 처리하고 모르는 type은 무시한다.
+  - 메시지는 data-only·high priority다. 앱이 001 코치 규칙을 통과한 `FriendPhrases` 원형에 닉네임·분을 채워 `friends` 채널로 표시한다([contracts/fcm-messages.md](contracts/fcm-messages.md)).
+- **전송 설정**: `learnrun.friends.push.provider`는 `log`(기본, 보내지 않고 로그·메모리에만 남김) 또는 `fcm`이다. `fcm`은 service account(JSON 경로 또는 base64, 환경 변수로만 받음)가 있을 때만 켜지고, 없으면 기동 경고 뒤 `log`를 쓴다. 010 `feedback.provider`와 같은 방식이다.
+- **Rationale**: 친구 알림은 서버가 판단해 다른 사람에게 보내야 하므로 서버 push가 필요하고, 이 기능을 쓰는 곳이 014뿐이라 014가 소유하는 것이 맞다. data-only로 두면 앱이 표시 직전에 로그인 계정(`accountHint`), 로컬 수신 설정, OS 알림 권한을 다시 확인하고, 누르면 친구 탭으로 가는 PendingIntent를 직접 만든다. 문구 원본이 앱의 `PhraseSource` 하나라 `checkCoachPhrases`가 검사한다.
+- **payload 규칙**: 닉네임과 달린 시간만 넣는다. 알림 본문 자체가 이 두 값이기 때문이다(spec FR-012). 거리·페이스·위치·userId·runId는 넣지 않는다. 001 계약 1.1.0의 `accountHint`는 012가 FCM을 빼면서 "읽는 곳이 없다"고 남겨 뒀는데, 014가 다시 읽는다(받는 기기의 계정 대조).
+- **확인 필요(Phase 6 시작 전)**: Firebase 프로젝트·Android 앱 등록(`google-services.json`)·service account 발급 주체. 그 전까지 서버는 `push.provider=log`로, 앱은 `google-services.json`이 없으면 Firebase 초기화와 token 등록을 건너뛰도록 만든다(빌드가 깨지지 않게).
+- **Alternatives considered**: FCM notification message(`notification` 블록)는 앱이 백그라운드일 때 시스템이 바로 표시해 계정 대조·수신 설정 확인을 할 수 없고 탭 동작도 제한된다. 서버가 문구를 완성해 보내는 안은 문구 원본이 서버와 앱에 둘로 나뉘어 코치 규칙 검사를 두 번 해야 한다. token 등록을 001 프로필 필드로 두는 안은 다중 기기를 표현하지 못한다. 012에 token 등록을 다시 넣어 달라고 하는 안은 012가 쓰지 않는 API를 012에 두는 것이라 012 clarify 결정과 맞지 않는다.
 
 ## R4. 친구 코드
 
@@ -101,7 +109,7 @@
 
 ## R11. 계정 삭제
 
-- **Decision**: `AccountDeletionRequested`를 `FriendAccountDeletionHandler`(AFTER_COMMIT)가 받아 그 사용자의 `friendships`, `friend_requests`(양방향), `friend_blocks`(양방향), `friend_codes`를 바로 지운다. 30일 뒤 `AccountPurgeJob`의 `users` 삭제는 FK `ON DELETE CASCADE`로 남은 행(`friend_run_checks`, `friend_run_daily`)을 지운다. 모든 친구 조회와 알림 수신자 조회는 `users.status = 'ACTIVE'`만 본다.
+- **Decision**: `AccountDeletionRequested`를 `FriendAccountDeletionHandler`(AFTER_COMMIT)가 받아 그 사용자의 `friendships`, `friend_requests`(양방향), `friend_blocks`(양방향), `friend_codes`와 `push_devices`를 바로 지운다(삭제 대기 계정의 기기로 친구 알림이 가지 않게). 30일 뒤 `AccountPurgeJob`의 `users` 삭제는 FK `ON DELETE CASCADE`로 남은 행(`friend_run_checks`, `friend_run_daily`)을 지운다. 012가 계획했던 계정 삭제 FCM 메시지(`ACCOUNT_DELETED`)는 두지 않는다. 앱은 다음 API 호출의 401/403에서 001 절차대로 정리한다. 모든 친구 조회와 알림 수신자 조회는 `users.status = 'ACTIVE'`만 본다.
 - **Rationale**: spec FR-024는 삭제된 사용자가 상대 목록에서 사라져야 한다고 한다. 001은 삭제 요청 즉시 로그인을 막고 복구가 없으므로 30일을 기다릴 이유가 없다. 이벤트 처리가 실패해도 `ACTIVE` 조건 때문에 목록과 알림에서는 빠진다.
 - **Alternatives considered**: purge 때 cascade로만 지우는 안은 30일 동안 상대 목록에 남는다.
 
@@ -117,8 +125,8 @@
 
 | phraseKey | channel | 원형 |
 | --- | --- | --- |
-| `friend.run_finished.today` | NOTIFICATION | `{nickname}님이 오늘 달리기를 끝냈어요 · {minutes}분` |
-| `friend.run_finished` | NOTIFICATION | `{nickname}님이 달리기를 끝냈어요 · {minutes}분` |
+| `friend.run_finished.today` | NOTIFICATION | `{nickname}님이 오늘 {minutes}분 달리기를 끝냈어요` |
+| `friend.run_finished` | NOTIFICATION | `{nickname}님이 {minutes}분 달리기를 끝냈어요` |
 | `friend.request_received` | NOTIFICATION | `{nickname}님이 친구 요청을 보냈어요` |
 | `friend.request_accepted` | NOTIFICATION | `{nickname}님과 친구가 됐어요` |
 | `friend.share_prompt` | SCREEN | `달리기를 끝내면 친구에게 알릴까요?` |
@@ -132,4 +140,5 @@
   - 서버 Testcontainers: 요청 응답 표(R8) 전부, 맞요청 동시 실행(두 스레드), 상한 경계 49/50, 차단 뒤 요청·알림 차단, 만료 시점 전후, 계정 삭제 이벤트 뒤 상대 목록, `RunAreaApplied` → `push.provider=log` payload 확인.
   - Android: Room in-memory로 `FriendRepositoryImpl` 캐시 교체, fake flavor `FakeFriendsApi`로 두 계정 흐름, `FriendPushHandler`의 계정 대조·수신 설정·권한 분기를 Robolectric으로, 친구 화면 Compose UI test.
   - 계약: `FakeFriendsApi`와 서버 응답을 같은 JSON fixture로 검사한다(001 OpenAPI 계약 검사).
+  - push(R3): `FcmSender`는 Firebase Admin SDK 호출을 감싼 transport를 fake로 바꿔 data·priority·ttl·collapse, `UNREGISTERED`·`INVALID_ARGUMENT` 행 삭제, `UNAVAILABLE`·`INTERNAL` 재시도를 검사한다. push device API는 서버 계약 테스트로, `PushTokenRegistrar`·`LearnRunMessagingService`는 Robolectric으로 확인한다. 실제 전송은 Firebase 프로젝트가 생긴 뒤 실기기 두 대로 확인한다.
 - **Rationale**: SC-003·SC-004·SC-005는 0건 지표라 규칙 경계 테스트가 곧 인수 기준이다. SC-001·SC-006은 사용자 지표라 출시 뒤 측정한다.

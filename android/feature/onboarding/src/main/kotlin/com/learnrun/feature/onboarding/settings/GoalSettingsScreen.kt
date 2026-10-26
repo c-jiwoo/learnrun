@@ -138,9 +138,24 @@ fun GoalSettingsScreen(
             Text(
                 text =
                     when (saved) {
-                        GoalSettingsSaved.Applied -> stringResource(R.string.settings_goal_saved_applied)
-                        GoalSettingsSaved.Unchanged -> stringResource(R.string.settings_goal_unchanged)
-                        is GoalSettingsSaved.Reserved -> stringResource(R.string.settings_goal_saved_reserved, dateText(saved.effectiveOn))
+                        GoalSettingsSaved.Applied -> {
+                            stringResource(R.string.settings_goal_saved_applied)
+                        }
+
+                        GoalSettingsSaved.Unchanged -> {
+                            stringResource(R.string.settings_goal_unchanged)
+                        }
+
+                        GoalSettingsSaved.Cancelled -> {
+                            stringResource(R.string.settings_goal_saved_cancelled)
+                        }
+
+                        is GoalSettingsSaved.Reserved -> {
+                            stringResource(
+                                if (saved.appliedImmediately) R.string.settings_goal_saved_mixed else R.string.settings_goal_saved_reserved,
+                                dateText(saved.effectiveOn),
+                            )
+                        }
                     },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
@@ -173,6 +188,7 @@ private fun PendingChanges(
     Column(verticalArrangement = Arrangement.spacedBy(OnboardingDimens.itemGap)) {
         Text(text = stringResource(R.string.settings_goal_pending_title), style = MaterialTheme.typography.titleSmall)
         pending.forEach { reservation ->
+            val count = (reservation.newValue as? GoalChangeValue.WeeklyFrequency)?.count ?: return@forEach
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(
                     modifier =
@@ -182,7 +198,15 @@ private fun PendingChanges(
                             ).semantics(mergeDescendants = true) {}
                             .testTag(GoalSettingsTestTags.pending(reservation.id)),
                 ) {
-                    Text(text = changeText(reservation.newValue), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text =
+                            stringResource(
+                                R.string.settings_goal_pending_item,
+                                stringResource(R.string.settings_goal_weekly_frequency),
+                                stringResource(R.string.settings_goal_weekly_frequency_value, count),
+                            ),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                     Text(
                         text = stringResource(R.string.settings_goal_pending_effective, dateText(reservation.effectiveOn)),
                         style = MaterialTheme.typography.bodySmall,
@@ -210,35 +234,6 @@ private fun Item(
         Text(text = value, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag(tag))
     }
 }
-
-@Composable
-private fun changeText(value: GoalChangeValue): String =
-    when (value) {
-        is GoalChangeValue.AxisValue -> {
-            stringResource(
-                R.string.settings_goal_pending_item,
-                stringResource(R.string.settings_goal_axis),
-                stringResource(value.axis.label()),
-            )
-        }
-
-        is GoalChangeValue.GoalValue -> {
-            val distance = if (value.goal.axis == Axis.RECORD) value.goal.distanceMeters else null
-            stringResource(
-                R.string.settings_goal_pending_item,
-                stringResource(R.string.settings_goal_value),
-                goalText(value.goal.axis, value.goal, distance),
-            )
-        }
-
-        is GoalChangeValue.WeeklyFrequency -> {
-            stringResource(
-                R.string.settings_goal_pending_item,
-                stringResource(R.string.settings_goal_weekly_frequency),
-                stringResource(R.string.settings_goal_weekly_frequency_value, value.count),
-            )
-        }
-    }
 
 @Composable
 private fun dateText(date: LocalDate): String = stringResource(R.string.settings_goal_date, date.monthValue, date.dayOfMonth)
