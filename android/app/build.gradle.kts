@@ -178,7 +178,13 @@ abstract class VerifySimulatorExcludedTask : DefaultTask() {
                 .forEach { queue += it.selected }
         }
 
-        val apks = apkDirectory.get().asFile.walkTopDown().filter { it.isFile && it.extension == "apk" }.toList()
+        val apks =
+            apkDirectory
+                .get()
+                .asFile
+                .walkTopDown()
+                .filter { it.isFile && it.extension == "apk" }
+                .toList()
         if (apks.isEmpty()) problems += "검사할 release APK가 없다"
         apks.forEach { apk ->
             ZipFile(apk).use { zip ->
