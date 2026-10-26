@@ -1,6 +1,7 @@
 package com.learnrun.app.watch
 
 import android.content.Context
+import com.learnrun.core.data.auth.AccountDeletionHook
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.health.AndroidHealthConnectPermissionSource
 import com.learnrun.core.data.health.HealthConnectAccess
@@ -12,9 +13,11 @@ import com.learnrun.core.data.health.HealthWeightImportCoordinator
 import com.learnrun.core.data.health.WeightImportOutcome
 import com.learnrun.core.data.watch.GmsWatchDataLayerClient
 import com.learnrun.core.data.watch.GmsWatchMessageChannel
+import com.learnrun.core.data.watch.PendingWatchDeletionStore
 import com.learnrun.core.data.watch.PhoneWatchConnection
 import com.learnrun.core.data.watch.PhoneWatchPrepSender
 import com.learnrun.core.data.watch.PhoneWatchSessionBridge
+import com.learnrun.core.data.watch.WatchAccountDeletionCoordinator
 import com.learnrun.core.data.watch.WatchAvailabilityObserver
 import com.learnrun.core.data.watch.WatchBackfillCoordinator
 import com.learnrun.core.data.watch.WatchClockAnchor
@@ -23,9 +26,11 @@ import com.learnrun.core.data.watch.WatchHeartRateWriter
 import com.learnrun.core.data.watch.WatchLinkStore
 import com.learnrun.core.data.watch.WatchLiveDataSource
 import com.learnrun.core.data.watch.WatchPermissionCoordinator
+import com.learnrun.core.data.watch.WatchRecordImporter
 import com.learnrun.core.data.watch.WatchRemoteLauncher
 import com.learnrun.core.data.watch.WatchRetryCollector
 import com.learnrun.core.data.watch.WatchSetup
+import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
@@ -33,15 +38,19 @@ import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.records.WeightRecordRepository
+import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.tracking.MonotonicClock
+import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.WatchLiveData
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.domain.watch.WatchPrepSender
+import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.foundation.watch.HealthPermissionUi
 import com.learnrun.feature.foundation.watch.WatchSettingsController
 import com.learnrun.feature.foundation.watch.WatchSettingsUiState
+import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import dagger.Binds
 import dagger.BindsOptionalOf
 import dagger.Module
@@ -50,10 +59,14 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.Optional
 import java.util.logging.Logger
@@ -72,9 +85,6 @@ abstract class WatchModule {
     @Binds
     abstract fun watchSettingsController(impl: CoordinatorWatchSettingsController): WatchSettingsController
 
-    // 006이 휴대폰+워치 달리기의 심박·케이던스를 받는 WatchLiveData 바인딩(T017)은 빌드 타입별 WatchLiveDataModule에 있다.
-    // debug는 015 시뮬레이터가 가상 워치 값으로 바꿀 수 있게 감싼다.
-
     // 006이 휴대폰+워치 기록을 만들기 전에 워치 시작을 확인한다(T018).
     @Binds
     abstract fun watchMeasurementStarter(impl: PhoneWatchSessionBridge): WatchMeasurementStarter
@@ -82,6 +92,10 @@ abstract class WatchModule {
     // 011 체중 기록 저장소. 011 Foundational이 바인딩하기 전까지는 비어 있고, 그동안 Health Connect 체중은 가져오지 않는다(US4).
     @BindsOptionalOf
     abstract fun weightRecordRepository(): WeightRecordRepository
+
+    // 003 측정 후 선택 대기. 없으면 워치 결과를 바로 보여 준다(US6).
+    @BindsOptionalOf
+    abstract fun assessmentRepository(): AssessmentRepository
 
     companion object {
         private val logger = Logger.getLogger(WatchModule::class.java.name)
@@ -245,6 +259,35 @@ abstract class WatchModule {
         fun coordinatorWatchSettingsController(coordinator: WatchPermissionCoordinator): CoordinatorWatchSettingsController =
             CoordinatorWatchSettingsController(coordinator)
 
+        // 워치에서 넘어온 기록의 009 종료 처리·결과 알림·결과 화면(US6 T043).
+        @Provides
+        @Singleton
+        fun watchResultCoordinator(
+            @ApplicationContext context: Context,
+            finalizer: PendingReportFinalizer,
+            holder: ActiveRunSessionHolder,
+            controller: RunSessionController,
+            assessment: Optional<AssessmentRepository>,
+        ): WatchResultCoordinator {
+            val notifier = WatchResultNotifier(context)
+            return WatchResultCoordinator(
+                pending = PrefsWatchResultPending(context.getSharedPreferences(PrefsWatchResultPending.PREFS_NAME, Context.MODE_PRIVATE)),
+                finalizer = finalizer,
+                holder = holder,
+                recoveryPending = { controller.observeRecovery().first() != null },
+                assessmentPending = { assessment.orElse(null)?.observePending()?.first() != null },
+                notify = notifier::notify,
+            )
+        }
+
+        // 워치 기록을 같은 runId로 001에 저장하고 ACK한다(US6 T042). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchRecordImporter(
+            runs: RunRepository,
+            results: WatchResultCoordinator,
+        ): WatchRecordImporter = WatchRecordImporter(runs) { results.onImported(it) }
+
         // 연결 의도가 있는 동안 화면 없이도 워치 상태 변화를 받고, 측정 중에는 폴링한다(US5 T032). LearnRunApplication이 install한다.
         @Provides
         @Singleton
@@ -259,6 +302,58 @@ abstract class WatchModule {
                 connection = connection,
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             )
+
+        @Provides
+        @Singleton
+        fun pendingWatchDeletionStore(
+            @ApplicationContext context: Context,
+        ): PendingWatchDeletionStore =
+            PendingWatchDeletionStore(context.getSharedPreferences(PendingWatchDeletionStore.PREFS_NAME, Context.MODE_PRIVATE))
+
+        // 계정 삭제 뒤 워치 보관값 삭제 요청을 ACK까지 재전송한다(Polish T047). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchAccountDeletionCoordinator(
+            store: PendingWatchDeletionStore,
+            channel: GmsWatchMessageChannel,
+            links: WatchLinkStore,
+            connection: PhoneWatchConnection,
+            clock: Clock,
+            ids: IdGenerator,
+        ): WatchAccountDeletionCoordinator =
+            WatchAccountDeletionCoordinator(
+                store = store,
+                outbox = channel,
+                inbox = channel,
+                // 지금 활성인 워치, 없으면 마지막으로 연결을 확인한 워치. 삭제 시점에 워치가 꺼져 있어도 대상은 남는다.
+                targetNode = {
+                    connection.currentState.watch?.nodeId ?: links.current.lastConnectedAt
+                        .maxByOrNull { it.value }
+                        ?.key
+                },
+                reconnects =
+                    connection
+                        .observeState()
+                        .map { it.status }
+                        .distinctUntilChanged()
+                        .filter { it == WatchStatus.CONNECTED }
+                        .map { },
+                clock = clock,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                ids = ids,
+            )
+
+        // 001 계정 삭제 확정 뒤 013 기기 저장값을 정리한다(contracts/health-connect.md 4절, watch-transfer.md 6절).
+        // 훅을 둘로 나눠 토큰 삭제가 실패해도 워치 삭제 요청은 남게 한다. AuthRepositoryImpl이 훅마다 예외를 따로 잡는다.
+        @Provides
+        @IntoSet
+        fun watchDeletionRequestHook(deletion: WatchAccountDeletionCoordinator): AccountDeletionHook =
+            AccountDeletionHook { deletion.onAccountDeleted() }
+
+        @Provides
+        @IntoSet
+        fun healthConnectTokenDeletionHook(syncStore: HealthConnectSyncStore): AccountDeletionHook =
+            AccountDeletionHook { userId -> userId?.let(syncStore::clear) }
 
         @Provides
         @Singleton
@@ -318,6 +413,10 @@ interface WatchEntryPoint {
     fun phoneWatchSessionBridge(): PhoneWatchSessionBridge
 
     fun watchLiveDataSource(): WatchLiveDataSource
+
+    fun watchAccountDeletionCoordinator(): WatchAccountDeletionCoordinator
+
+    fun pendingWatchDeletionStore(): PendingWatchDeletionStore
 }
 
 /** 설정 화면 port를 coordinator로 구현한다. Health Connect가 없으면 두 줄 모두 "쓸 수 없음"이다. */

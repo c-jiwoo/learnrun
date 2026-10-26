@@ -66,6 +66,8 @@ fun StageHomeRoute(
     modifier: Modifier = Modifier,
     reselectionContent: @Composable (() -> Unit)? = null,
     isHomeVisible: Boolean = true,
+    topBarContent: @Composable (() -> Unit)? = null,
+    bottomCardContent: @Composable (() -> Unit)? = null,
 ) {
     val plan by viewModel.plan.collectAsStateWithLifecycle()
     val current = plan
@@ -85,6 +87,8 @@ fun StageHomeRoute(
             reselectionContent,
             isHomeVisible = isHomeVisible,
             onLowerStageSuggestionShown = { viewModel.onLowerStageSuggestionShown(it) },
+            topBarContent = topBarContent,
+            bottomCardContent = bottomCardContent,
         )
     }
 }
@@ -98,6 +102,10 @@ fun StageHomeScreen(
     reselectionContent: @Composable (() -> Unit)? = null,
     isHomeVisible: Boolean = true,
     onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit = {},
+    // 012 홈 상단 누적 XP·연속 표시(contracts/stage-interfaces.md 7절). null이면 그리지 않는다.
+    topBarContent: @Composable (() -> Unit)? = null,
+    // 012 이번 주 목표 달성 카드(contracts/stage-interfaces.md 7절). 카드가 없을 때는 012가 아무것도 그리지 않는다.
+    bottomCardContent: @Composable (() -> Unit)? = null,
 ) {
     if (plan.readiness != StageReadiness.READY) {
         lockedContent()
@@ -117,6 +125,7 @@ fun StageHomeScreen(
                     .padding(horizontal = LearnRunSpacing.screenHorizontal, vertical = LearnRunSpacing.section),
             verticalArrangement = Arrangement.spacedBy(LearnRunSpacing.section),
         ) {
+            topBarContent?.invoke()
             Text(
                 stringResource(R.string.stage_home_title),
                 style = MaterialTheme.typography.headlineSmall,
@@ -128,6 +137,7 @@ fun StageHomeScreen(
             }
             NextRunCard(plan)
             if (plan.reselectionRequired) reselectionContent?.invoke()
+            bottomCardContent?.invoke()
             Button(
                 onClick = onStartRun,
                 modifier =

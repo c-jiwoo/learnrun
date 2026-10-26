@@ -107,7 +107,7 @@ android/
 │   └── remote/StageApi.kt           # stage-api.yaml Retrofit
 ├── core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/   # 004 추가 시나리오
 └── feature/stage/src/main/kotlin/com/learnrun/feature/stage/
-    ├── home/                        # StageHomeScreen·ViewModel(주간/다음 달리기, 잠금은 lockedContent slot)
+    ├── home/                        # StageHomeScreen·ViewModel(주간/다음 달리기, 잠금은 lockedContent slot, 012 보상은 topBarContent·bottomCardContent slot)
     ├── selection/                   # RunSelectionPanel(app 모듈이 005 시작 화면 slot에 꽂음)
     └── usecase/                     # MarkLowerStageSuggested(004 화면 전용)
 server/src/main/java/com/learnrun/stage/

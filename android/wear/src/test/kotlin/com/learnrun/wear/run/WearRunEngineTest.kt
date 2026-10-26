@@ -1,0 +1,182 @@
+package com.learnrun.wear.run
+
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.PauseKind
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.TrackSegmentKind
+import com.learnrun.core.domain.model.run.TrackingEndReason
+import com.learnrun.core.domain.port.StartRequest
+import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.LocationFix
+import com.learnrun.core.domain.tracking.RunStartRequest
+import com.learnrun.core.domain.watch.WatchPrepEnvelope
+import com.learnrun.core.fixtures.tracking.ReplayStream
+import com.learnrun.core.fixtures.tracking.ReplayTrack
+import com.learnrun.core.fixtures.tracking.TrackReplaySource
+import com.learnrun.core.fixtures.tracking.TrackingStarts
+import com.learnrun.core.fixtures.watch.WatchScenarios
+import com.learnrun.wear.sensor.WearSensorSample
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.time.Duration
+import kotlin.math.abs
+
+/** 013 US6 T036: 006 재생 표본으로 거리·구간·자동 일시정지·신호 불량·목표 달성·강제 종료 복구를 본다. */
+class WearRunEngineTest {
+    private val second = 1_000_000_000L
+    private val startedAt = TrackReplaySource.DEFAULT_START
+
+    private fun prep(start: StartRequest = TrackingStarts.maintenance25Min(mode = RunMode.WATCH)): WatchPrepEnvelope =
+        WatchPrepEnvelope(
+            RunStartRequest(start.copy(startSnapshot = null)),
+            requireNotNull(start.startSnapshot),
+            startedAt.minusSeconds(30),
+        )
+
+    private fun engine(
+        prep: WatchPrepEnvelope = prep(),
+        startNanos: Long = 0,
+    ) = WearRunEngine(prep, startedAt, startNanos)
+
+    /** [track]을 1초씩 재생한다. 위치는 그 초까지 온 점을 넣고 심박·케이던스는 매초 하나씩 넣는다. */
+    private fun WearRunEngine.replay(
+        track: ReplayTrack,
+        fromSecond: Int = 1,
+        toSecond: Int = (track.durationMs / 1_000).toInt(),
+        nanosOffset: Long = 0,
+        onTick: (Int, WearRunEngine.TickResult) -> Unit = { _, _ -> },
+    ) {
+        val fixes = track.fixes.filter { it.elapsedRealtimeNanos / second in fromSecond - 1 until toSecond }.iterator()
+        var next: LocationFix? = if (fixes.hasNext()) fixes.next() else null
+        for (s in fromSecond..toSecond) {
+            val nowNanos = s * second + nanosOffset
+            while (next != null && next.elapsedRealtimeNanos + nanosOffset <= nowNanos) {
+                onLocation(next.copy(elapsedRealtimeNanos = next.elapsedRealtimeNanos + nanosOffset))
+                next = if (fixes.hasNext()) fixes.next() else null
+            }
+            onSample(WearSensorSample(nowNanos, 150, 170.0, trusted = true))
+            onTick(s, tick(nowNanos))
+        }
+    }
+
+    private fun load(stream: ReplayStream) = TrackReplaySource.load(stream)
+
+    @Test
+    fun `400m 트랙 5바퀴 거리를 3퍼센트 안에서 재고 1km 구간을 낸다`() {
+        val track = load(ReplayStream.TRACK_400M_5LAPS)
+        val engine = engine()
+
+        engine.replay(track)
+        val tracking = engine.finish((track.durationMs / 1_000) * second, FinishReason.USER)
+
+        val error = abs(tracking.distanceMeters - track.expectedDistanceMeters) / track.expectedDistanceMeters
+        assertTrue(error <= 0.03, "거리 오차 ${error * 100}%: ${tracking.distanceMeters} vs ${track.expectedDistanceMeters}")
+        assertEquals(listOf(0, 1), tracking.splits.take(2).map { it.index })
+        assertTrue(tracking.splits.last().distanceMeters < 1_000.0)
+        assertEquals(TrackingEndReason.USER, tracking.trackingEndReason)
+        assertEquals("tracking-1", tracking.trackingRuleVersion)
+        assertEquals(false, tracking.completed)
+        assertNotNull(tracking.endedAt)
+        assertTrue(tracking.heartRateSamples.orEmpty().isNotEmpty())
+        assertTrue(tracking.cadenceSamples.isNotEmpty())
+    }
+
+    @Test
+    fun `신호 대기로 멈추면 자동 일시정지를 넣고 이동 시간에서 뺀다`() {
+        val track = load(ReplayStream.SIGNAL_WAIT_30S)
+        val engine = engine()
+
+        engine.replay(track)
+        val tracking = engine.finish((track.durationMs / 1_000) * second, FinishReason.USER)
+
+        val auto = tracking.pauses.filter { it.kind == PauseKind.AUTO }
+        assertEquals(1, auto.size)
+        val pausedMs = Duration.between(auto.single().startedAt, auto.single().endedAt).toMillis()
+        assertTrue(pausedMs in 20_000..40_000, "자동 일시정지 ${pausedMs}ms")
+        assertTrue(tracking.movingMs < tracking.elapsedMs)
+    }
+
+    @Test
+    fun `터널처럼 위치가 끊기면 신호 불량 구간을 남기고 거리를 메우지 않는다`() {
+        val track = load(ReplayStream.TUNNEL_60S)
+        val engine = engine()
+
+        engine.replay(track)
+        val tracking = engine.finish((track.durationMs / 1_000) * second, FinishReason.USER)
+
+        val lost = tracking.segments.filter { it.kind == TrackSegmentKind.SIGNAL_LOST }
+        assertEquals(1, lost.size)
+        val error = abs(tracking.distanceMeters - track.expectedDistanceMeters) / track.expectedDistanceMeters
+        assertTrue(error <= 0.03, "거리 오차 ${error * 100}%")
+    }
+
+    @Test
+    fun `빠름이 10초 이어지면 빠름 진동, 범위로 돌아와 10초 머물면 범위 안 진동을 낸다`() {
+        val track = load(ReplayStream.SPRINT_THEN_EASY)
+        val engine = engine()
+        val haptics = mutableListOf<Pair<Int, WearHaptic>>()
+
+        engine.replay(track) { s, result -> result.haptic?.let { haptics += s to it } }
+
+        assertEquals(WearHaptic.FAST, haptics.first().second)
+        assertTrue(haptics.any { it.second == WearHaptic.IN_RANGE && it.first > 120 })
+    }
+
+    @Test
+    fun `시간 축 목표를 채우면 그 시각을 남기고 완료로 끝낸다`() {
+        val start =
+            TrackingStarts.stage(
+                Goal(Axis.DURATION, durationMs = 60_000L),
+                RunKind.MAINTENANCE,
+                startedAt,
+                WatchScenarios.RUN_ID,
+                true,
+                TrackingStarts.TARGET_PACE,
+                RunMode.WATCH,
+                emptyList(),
+            )
+        val track = load(ReplayStream.TRACK_400M_5LAPS)
+        val engine = engine(prep(start))
+        var reachedAt: Int? = null
+
+        engine.replay(track, toSecond = 120) { s, result -> if (result.goalReached) reachedAt = s }
+        val tracking = engine.finish(120 * second, FinishReason.USER)
+
+        assertEquals(60, reachedAt)
+        assertEquals(true, tracking.completed)
+        assertEquals(true, tracking.durationGoalAchieved)
+        assertNotNull(tracking.goalCompletedAt)
+    }
+
+    @Test
+    fun `강제 종료 뒤 마지막 중간 저장 지점부터 이어 가고 공백은 이동 시간에 넣지 않는다`() {
+        val track = load(ReplayStream.TRACK_400M_5LAPS)
+        val first = engine()
+        first.replay(track, toSecond = 120)
+        val checkpoint = first.checkpoint(120 * second)
+        val saved = first.current()
+
+        // 5분 뒤 다시 켰다. 단조 시각은 0에서 다시 시작한다.
+        val resumeNanos = 7 * second
+        val restored = WearRunEngine(prep(), startedAt, resumeNanos, restored = WearRunEngine.Restored(saved, checkpoint, resumeNanos))
+        // 시간 축 연속 이동은 중간 저장까지 쌓인 값으로 돌아오고, 재개 시각을 받으면 공백만큼 끊긴다.
+        val goalMs = 25 * 60_000L
+        assertEquals(goalMs - checkpoint.currentContinuousMs, restored.snapshot.remainingMs)
+        restored.markResumedAt(checkpoint.at.plus(Duration.ofMinutes(5)))
+        assertEquals(goalMs, restored.snapshot.remainingMs)
+        restored.replay(track, fromSecond = 121, toSecond = 180, nanosOffset = resumeNanos - 120 * second)
+        val tracking = restored.finish(180 * second + resumeNanos - 120 * second, FinishReason.USER)
+
+        assertTrue(tracking.distanceMeters > checkpoint.distanceMeters + 100)
+        assertEquals(checkpoint.elapsedMs + 60_000, tracking.elapsedMs - Duration.ofMinutes(5).toMillis())
+        assertTrue(tracking.movingMs <= checkpoint.movingMs + 60_000)
+        assertEquals(1, tracking.segments.count { it.kind == TrackSegmentKind.APP_GAP })
+        assertEquals(tracking.splits.map { it.index }, tracking.splits.map { it.index }.distinct())
+        assertFalse(tracking.pauses.any { it.endedAt == null })
+    }
+}

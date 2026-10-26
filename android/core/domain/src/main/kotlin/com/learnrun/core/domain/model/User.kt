@@ -27,7 +27,7 @@ data class User(
     val deletionRequestedAt: Instant?,
     val status: UserStatus,
     val purgeAt: Instant?,
-    // 1.1.0. 012 계정 삭제 FCM 대조용. 1.0.0 로그인 응답에는 없다.
+    // 1.1.0. 지금은 읽는 곳이 없고 하위 호환을 위해 둔다(001 data-model 1절). 1.0.0 로그인 응답에는 없다.
     val accountHint: String?,
 ) {
     fun validate(): DomainResult<User> =

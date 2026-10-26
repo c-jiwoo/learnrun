@@ -153,18 +153,18 @@ Epic: S15P31E104-166
 
 ### Tests for User Story 6
 
-- [ ] T035 [P] [US6] 준비 envelope의 mode·날짜·runId·snapshot 검증과 누락·불일치·시작일 불일치 차단, 013 자체 ID·snapshot 미생성 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchPrepValidationTest.kt)
-- [ ] T036 [P] [US6] 거리·split·자동 일시정지·신호 불량·목표 달성·강제 종료 복구 규칙의 watch 재생 테스트를 작성한다 (android/wear/src/test/kotlin/com/learnrun/wear/run/WearRunEngineTest.kt)
-- [ ] T037 [P] [US6] 완료 기록 순차 전송, 중복 수신, phone 저장 ACK 전 보존과 ACK 후 삭제 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchRecordTransferTest.kt)
+- [x] T035 [P] [US6] 준비 envelope의 mode·날짜·runId·snapshot 검증과 누락·불일치·시작일 불일치 차단, 013 자체 ID·snapshot 미생성 테스트를 작성한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/watch/WatchPrepValidationTest.kt)
+- [x] T036 [P] [US6] 거리·split·자동 일시정지·신호 불량·목표 달성·강제 종료 복구 규칙의 watch 재생 테스트를 작성한다 (android/wear/src/test/kotlin/com/learnrun/wear/run/WearRunEngineTest.kt)
+- [x] T037 [P] [US6] 완료 기록 순차 전송, 중복 수신, phone 저장 ACK 전 보존과 ACK 후 삭제 테스트를 작성한다 (android/core/data/src/test/kotlin/com/learnrun/core/data/watch/WatchRecordTransferTest.kt)
 
 ### Implementation for User Story 6
 
-- [ ] T038 [US6] 준비 envelope를 검증·원자 저장하고 유효한 오늘의 준비값과 WATCH GPS를 함께 확인하는 시작 gate를 구현하며, 준비값이 없거나 오래됐으면 휴대폰 재준비 안내와 함께 시작을 막는다 (android/wear/src/main/kotlin/com/learnrun/wear/run/WearPrepReceiver.kt, android/wear/src/main/kotlin/com/learnrun/wear/storage/WearPrepStore.kt)
-- [ ] T039 [US6] 006 순수 규칙을 재사용하는 watch 기록 엔진과 Health Services 위치·심박·케이던스 입력을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunEngine.kt, android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseSensor.kt)
-- [ ] T040 [US6] 체크포인트·강제 종료 복구·완료·전송 대기 상태를 영구 저장한다 (android/wear/src/main/kotlin/com/learnrun/wear/storage/StoredWatchRunStore.kt, android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunRecovery.kt)
-- [ ] T041 [US6] 거리·남은 목표·페이스·심박 화면, 시작·일시정지·종료, 빠름·범위 안 진동을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/ui/WearRunScreen.kt, android/wear/src/main/kotlin/com/learnrun/wear/ui/WearHaptics.kt)
-- [ ] T042 [US6] 완료 기록을 시작 순서대로 보내고 phone ACK 뒤 삭제하는 sender와 phone 수신기를 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearRunTransferSender.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchRecordImporter.kt)
-- [ ] T043 [US6] phone에서 같은 runId로 001 시작·tracking·완료를 저장하고 004·008·009·012 후처리와 결과 화면 우선순위를 연결한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchRecordImporter.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchResultCoordinator.kt)
+- [x] T038 [US6] 준비 envelope 검증·원자 저장은 005 P8의 `WatchPrepReceiver`·`StoredWatchPrepStore`(core/data)를 그대로 쓰고, 유효한 오늘의 준비값과 WATCH GPS를 함께 확인하는 시작 gate를 구현하며, 준비값이 없거나 오래됐으면 휴대폰 재준비 안내와 함께 시작을 막는다 (android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunController.kt)
+- [x] T039 [US6] 006 순수 규칙을 재사용하는 watch 기록 엔진과 Health Services 위치·심박·케이던스 입력을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunEngine.kt, android/wear/src/main/kotlin/com/learnrun/wear/sensor/WearExerciseSensor.kt)
+- [x] T040 [US6] 체크포인트·강제 종료 복구·완료·전송 대기 상태를 영구 저장한다 (android/wear/src/main/kotlin/com/learnrun/wear/storage/StoredWatchRunStore.kt, android/wear/src/main/kotlin/com/learnrun/wear/run/WearRunRecovery.kt)
+- [x] T041 [US6] 거리·남은 목표·페이스·심박 화면, 시작·일시정지·종료, 빠름·범위 안 진동을 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/ui/WearRunScreen.kt, android/wear/src/main/kotlin/com/learnrun/wear/ui/WearHaptics.kt)
+- [x] T042 [US6] 완료 기록을 시작 순서대로 보내고 phone ACK 뒤 삭제하는 sender와 phone 수신기를 구현한다 (android/wear/src/main/kotlin/com/learnrun/wear/connection/WearRunTransferSender.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchRecordImporter.kt)
+- [x] T043 [US6] phone에서 같은 runId로 001 시작·tracking·완료를 저장하고 004·008·009·012 후처리와 결과 화면 우선순위를 연결한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchRecordImporter.kt, android/app/src/main/kotlin/com/learnrun/app/watch/WatchResultCoordinator.kt)
 
 **Checkpoint**: 모든 User Story가 명세 단위로 구현·검증 가능하다.
 
@@ -174,12 +174,12 @@ Epic: S15P31E104-166
 
 **Purpose**: protocol 호환성, 개인정보, 장시간 성능, 배터리와 실기기 성공 기준을 확인한다.
 
-- [ ] T044 [P] protocol version 불일치, 재전송 멱등성, 유효한 005 handoff와 무효 준비 차단, 001 저장 계약의 phone/wear 통합 테스트를 추가한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchProtocolContractTest.kt, android/wear/src/androidTest/kotlin/com/learnrun/wear/WatchProtocolContractTest.kt)
-- [ ] T045 [P] 6시간 live packet·여러 미전송 기록 재생에서 메모리 증가, 순서, 중복, 저장 지연을 측정한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchLongRunTest.kt)
-- [ ] T046 [P] 001 동의 snapshot 없이 심박·체중이 외부로 전달되지 않는지, 연결 해제는 과거 값을 보존하는지, 오프라인 계정 삭제 요청이 ACK까지 유지·재전송되고 반복 수신에도 멱등 삭제되는지 검증한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchPrivacyTest.kt, android/wear/src/androidTest/kotlin/com/learnrun/wear/WatchAccountDeletionTest.kt)
-- [ ] T047 계정 삭제 command를 run command와 분리하고 계정·건강정보를 포함하지 않는 phone tombstone 저장·재연결 재시도·ACK 제거와 watch 준비 정보·버퍼·미전송 기록 멱등 삭제를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PendingWatchDeletionStore.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchAccountDeletionCoordinator.kt, android/wear/src/main/kotlin/com/learnrun/wear/storage/WearAccountDeletionHandler.kt)
+- [x] T044 [P] protocol version 불일치, 재전송 멱등성, 유효한 005 handoff와 무효 준비 차단, 001 저장 계약의 phone/wear 통합 테스트를 추가한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchProtocolContractTest.kt, android/wear/src/androidTest/kotlin/com/learnrun/wear/WatchProtocolContractTest.kt)
+- [x] T045 [P] 6시간 live packet·여러 미전송 기록 재생에서 메모리 증가, 순서, 중복, 저장 지연을 측정한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchLongRunTest.kt)
+- [x] T046 [P] 001 동의 snapshot 없이 심박·체중이 외부로 전달되지 않는지, 연결 해제는 과거 값을 보존하는지, 오프라인 계정 삭제 요청이 ACK까지 유지·재전송되고 반복 수신에도 멱등 삭제되는지 검증한다 (android/app/src/androidTest/kotlin/com/learnrun/app/watch/WatchPrivacyTest.kt, android/wear/src/androidTest/kotlin/com/learnrun/wear/WatchAccountDeletionTest.kt)
+- [x] T047 계정 삭제 command를 run command와 분리하고 계정·건강정보를 포함하지 않는 phone tombstone 저장·재연결 재시도·ACK 제거와 watch 준비 정보·버퍼·미전송 기록 멱등 삭제를 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/watch/PendingWatchDeletionStore.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/watch/WatchAccountDeletionCoordinator.kt, android/wear/src/main/kotlin/com/learnrun/wear/storage/WearAccountDeletionHandler.kt)
 - [ ] T048 갤럭시 워치4 이후 실기기로 연결 3분, PHONE_WATCH 지연·시각 오차, 3분 단절 복구, WATCH 400m×5바퀴, 60분 배터리, 전송 전 유실 0건을 측정한다 (specs/013-galaxy-watch/field-test-results.md)
-- [ ] T049 quickstart 전체 명령과 US1~US6 및 오프라인 계정 삭제 시나리오를 실행하고 SC-001~SC-010 결과를 문서화한다 (specs/013-galaxy-watch/quickstart.md, specs/013-galaxy-watch/field-test-results.md)
+- [x] T049 quickstart 전체 명령과 US1~US6 및 오프라인 계정 삭제 시나리오를 실행하고 SC-001~SC-010 결과를 문서화한다 (specs/013-galaxy-watch/quickstart.md, specs/013-galaxy-watch/field-test-results.md)
 
 ---
 

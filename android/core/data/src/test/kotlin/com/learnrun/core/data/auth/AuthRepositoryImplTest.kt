@@ -114,6 +114,7 @@ class AuthRepositoryImplTest {
     private lateinit var auth: AuthRepositoryImpl
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var credentialClears = 0
+    private val deletionHookCalls = mutableListOf<Id?>()
 
     // Keystore는 Robolectric에서 돌지 않아 그대로 두는 cipher로 바꾼다.
     private val cipher =
@@ -163,6 +164,7 @@ class AuthRepositoryImplTest {
                         }
                     },
                 scope = backgroundScope,
+                deletionHooks = listOf(AccountDeletionHook { deletionHookCalls += it }),
             )
     }
 
@@ -320,6 +322,8 @@ class AuthRepositoryImplTest {
             assertFalse(dbFileExists(USER_A))
             assertNull(auth.observeSession().first())
             assertEquals(1, credentialClears)
+            // 기기 기록을 지운 뒤 다른 spec의 정리 훅을 지운 계정 id로 부른다(013 T047).
+            assertEquals(listOf<Id?>(USER_A), deletionHookCalls)
 
             databases.open(USER_A)
             assertEquals(0, outboxCount())
@@ -339,6 +343,7 @@ class AuthRepositoryImplTest {
             assertTrue(outboxCount() > 0)
             assertTrue(scheduler.cancelled.isEmpty())
             assertEquals(0, credentialClears)
+            assertTrue(deletionHookCalls.isEmpty())
         }
 
     @Test
@@ -388,6 +393,59 @@ class AuthRepositoryImplTest {
             restore.restore(USER_A, HINT_A)
             assertEquals(RunCompleted(RunFixtures.runId(2), CompletionOrigin.SYNC_RESTORE), events.last())
             assertEquals(3, events.size)
+        }
+
+    @Test
+    fun `초기 복원은 서버가 만료로 표시한 미종료 run을 저장하지 않고 남은 로컬 run도 지운다`() =
+        runTest {
+            api.runsByUser[USER_A.value] = listOf(completedRun(1), inProgressRun(2))
+            signIn()
+            assertNotNull(runs.observe(RunFixtures.runId(2)).first())
+
+            // 다른 기기에서 버린 짧은 기록이라 서버가 24시간 뒤 만료로 표시했다(T179).
+            val expiredAt = RunFixtures.START.plus(Duration.ofHours(25))
+            api.runsByUser[USER_A.value] =
+                listOf(
+                    completedRun(1).copy(expiredAt = expiredAt),
+                    inProgressRun(2).copy(expiredAt = expiredAt),
+                    inProgressRun(3).copy(expiredAt = expiredAt),
+                )
+            databases.require().syncCursorDao().delete(USER_A.toString(), SyncCursorEntity.STREAM_RUNS)
+            assertTrue(restore.restore(USER_A, HINT_A) is DomainResult.Success)
+
+            assertNull(runs.observe(RunFixtures.runId(2)).first())
+            assertNull(runs.observe(RunFixtures.runId(3)).first())
+            // 종료된 run은 expiredAt이 와도 둔다.
+            assertNotNull(runs.observe(RunFixtures.runId(1)).first())
+        }
+
+    @Test
+    fun `초기 복원은 보낼 outbox 행이 남은 run을 서버가 만료로 표시해도 지우지 않는다`() =
+        runTest {
+            signIn()
+            api.syncOffline = true
+            finishedRun()
+            val pending = outboxCount()
+            val local = runs.observe(RepositoryFixtures.WATCH_RUN_ID).first()!!
+            api.runsByUser[USER_A.value] =
+                listOf(
+                    local
+                        .toServerDto()
+                        .copy(tracking = null, report = null, expiredAt = RunFixtures.START.plus(Duration.ofHours(25))),
+                )
+            databases.require().syncCursorDao().delete(USER_A.toString(), SyncCursorEntity.STREAM_RUNS)
+
+            assertTrue(restore.restore(USER_A, HINT_A) is DomainResult.Success)
+
+            assertEquals(
+                local.tracking.endedAt,
+                runs
+                    .observe(RepositoryFixtures.WATCH_RUN_ID)
+                    .first()
+                    ?.tracking
+                    ?.endedAt,
+            )
+            assertEquals(pending, outboxCount())
         }
 
     @Test
