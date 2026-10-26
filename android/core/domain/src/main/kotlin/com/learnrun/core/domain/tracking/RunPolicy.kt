@@ -79,6 +79,8 @@ data class EngineTick(
     val appGapMs: Long,
     // 1초 tick이면 이번 초 샘플(시각은 그 초가 끝난 때). 예약 tick([PolicyDecision.wakeAtMovingMs])은 null이다.
     val sample: RunSample?,
+    // 003 측정용. 멈춤·일시정지·앱 공백 구간의 합집합을 뺀 시간이며 일반 달리기는 null이다.
+    val assessmentMovingMs: Long? = null,
 )
 
 /** 정책 결정. 매 호출 전체 값을 돌려준다. */

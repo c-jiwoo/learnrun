@@ -1,7 +1,11 @@
 package com.learnrun.app.navigation
 
+import android.content.Intent
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -22,8 +28,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -31,12 +40,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -53,10 +64,12 @@ import com.learnrun.app.settings.SettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.theme.LearnRunSpacing
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.WhiteGlassTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.assessment.PendingAssessment
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
@@ -64,17 +77,30 @@ import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.interval.HeartRateBasis
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PermissionAction
+import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.PreRunGpsMonitor
+import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
+import com.learnrun.core.domain.prerun.model.PermissionCardKind
+import com.learnrun.core.domain.prerun.model.WindForecast
+import com.learnrun.core.domain.records.RecordsReadRepository
+import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.tracking.PolicyView
 import com.learnrun.core.domain.tracking.RunSessionController
+import com.learnrun.core.domain.watch.HeartRatePolicy
+import com.learnrun.core.domain.watch.WatchPrepSender
+import com.learnrun.core.domain.watch.WatchStatus
+import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.assessment.AssessmentNavigation
 import com.learnrun.feature.assessment.AssessmentRoutes
 import com.learnrun.feature.assessment.assessmentGraph
@@ -85,6 +111,7 @@ import com.learnrun.feature.assessment.reselect.ReselectionViewModel
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
+import com.learnrun.feature.foundation.permission.rememberPermissionActionLauncher
 import com.learnrun.feature.interval.plan.IntervalPlanSection
 import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
@@ -93,9 +120,20 @@ import com.learnrun.feature.prerun.PreRunEntry
 import com.learnrun.feature.prerun.PreRunRoute
 import com.learnrun.feature.prerun.PreRunSlots
 import com.learnrun.feature.prerun.PreRunViewModel
+import com.learnrun.feature.prerun.settings.AutoPauseSetting
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
+import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
+import com.learnrun.feature.records.RecordsRewardSource
+import com.learnrun.feature.records.detail.RecordDetailRoute
+import com.learnrun.feature.records.detail.RecordDetailViewModel
+import com.learnrun.feature.records.list.RecordsEntry
+import com.learnrun.feature.records.list.RecordsListRoute
+import com.learnrun.feature.records.list.RecordsListViewModel
+import com.learnrun.feature.records.navigation.RecordsDestinations
+import com.learnrun.feature.records.navigation.recordsGraph
+import com.learnrun.feature.records.summary.SummaryViewModel
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
@@ -105,22 +143,29 @@ import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.feature.stage.home.StageHomeViewModel
 import com.learnrun.feature.stage.selection.RunSelectionPanel
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
 object LearnRunRoutes {
     const val STAGE = "stage"
-    const val RECORDS = "records"
+    const val RECORDS = RecordsDestinations.ROOT
     const val SETTINGS = "settings"
     const val FRIENDS = "friends"
 
     // 세션이 없을 때의 가입·로그인 화면(001 US1).
     const val SIGNUP = "signup"
 
-    // 002 온보딩 첫 화면 자리. 002가 이 route에 첫 화면을 붙인다. 그 전에는 자리 표시 화면이다.
+    // 002 온보딩 graph route(OnboardingRoutes.GRAPH). 들어오면 002가 onboarding/resume에서 이어 할 단계를 고른다.
     const val ONBOARDING = "onboarding"
 
     // 온보딩(002) 다음 권한 설명 → 배터리 안내(US3) → 005 측정 모드 시작 화면 순서다(FR-006).
@@ -192,6 +237,9 @@ object NavigationTestTags {
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
 // voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
+// watchSettings: 설정 "워치" 화면(013). 뒤로 가기 콜백을 받는다. 없으면 자리 표시 화면이다.
+// onboardingGraph: 002 온보딩 graph(앱은 LearnRunOnboardingGraph). 없으면(Hilt 없는 화면 뼈대 테스트) 자리 표시 화면이다.
+// onboardingCompleted: 002 OnboardingRepository.observeCompleted(). false면 홈·달리기·측정 시작을 온보딩으로 돌린다(T157).
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean = false,
@@ -216,20 +264,78 @@ fun LearnRunNavHost(
     )? =
         null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
+    // 012 설정 > 달리기 알림(FR-021). null이면 자리 표시를 보인다.
+    notificationSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
+    // 012 홈 상단 누적 XP·연속 표시, 홈 이번 주 목표 달성 카드, 기록 탭 상단 요약. null이면 그리지 않는다.
+    homeTopBar: (@Composable () -> Unit)? = null,
+    homeBottomCard: (@Composable () -> Unit)? = null,
+    recordsHeader: (@Composable () -> Unit)? = null,
+    watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
+    // 012 하루 한 번 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 005 달리기 시작 화면으로 간다(012 FR-018).
+    openPreRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
     markLowerStageSuggested: MarkLowerStageSuggested? = null,
     stageAccountId: Id? = null,
     profiles: ProfileRepository? = null,
     preRunDrafts: PreRunDraftRepository? = null,
+    preRunWeather: WeatherRepository? = null,
     preRunClock: Clock = SystemClock,
     preRunIds: IdGenerator = RandomIdGenerator,
     preRunController: RunSessionController? = null,
     // US3의 실제 GPS 감시가 연결되기 전에는 READY로 간주하지 않는다. 테스트에서만 준비 상태를 주입한다.
     preRunGps: Flow<GpsStatus> = flowOf(GpsStatus.SEARCHING),
+    preRunGpsMonitor: PreRunGpsMonitor? = null,
     preRunHeartRateBasis: Flow<HeartRateBasis?> = flowOf(null),
+    preRunWatchStatus: WatchStatusProvider? = null,
+    preRunWatchSender: WatchPrepSender? = null,
+    records: RecordsReadRepository? = null,
+    albumCards: com.learnrun.core.domain.report.card.RecordCardRepository? = null,
+    resultSeen: ResultSeenRepository? = null,
+    recordsWeekly: WeeklyRunGuideRepository? = null,
+    recordsRewards: RecordsRewardSource? = null,
+    updateRecordRpe: suspend (RunId, Int) -> DomainResult<Unit> = { _, _ ->
+        DomainResult.Failure(
+            com.learnrun.core.domain.common.DomainError
+                .Unavailable(),
+        )
+    },
+    onOpenRecordGraph: ((Id) -> Unit)? = null,
+    onboardingGraph: OnboardingGraph? = null,
+    onboardingCompleted: Flow<Boolean>? = null,
 ) {
+    // 계정 전환·로그아웃 때 캐시와 진행 중 명령을 함께 버린다. 다른 탭으로 이동할 때는 유지한다.
+    val recordsOwner =
+        remember(stageAccountId, signedIn) {
+            object : ViewModelStoreOwner {
+                override val viewModelStore = ViewModelStore()
+            }
+        }
+    DisposableEffect(recordsOwner) {
+        onDispose { recordsOwner.viewModelStore.clear() }
+    }
+    val recordsDate =
+        remember(recordsOwner, preRunClock) {
+            MutableStateFlow(preRunClock.now().atZone(preRunClock.zoneId()).toLocalDate())
+        }
+    val recordsLifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(recordsOwner, recordsLifecycle, preRunClock) {
+        recordsLifecycle.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                val now = preRunClock.now().atZone(preRunClock.zoneId())
+                recordsDate.value = now.toLocalDate()
+                val midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+                delay(
+                    java.time.Duration
+                        .between(now, midnight)
+                        .toMillis()
+                        .coerceAtLeast(1),
+                )
+            }
+        }
+    }
+    var graphUnavailable by remember(stageAccountId, signedIn) { mutableStateOf(false) }
     val stageViewModel: StageHomeViewModel? =
         todayRunPlanReader?.let { reader ->
             viewModel(key = "stage-home-$stageAccountId") { StageHomeViewModel(reader, markLowerStageSuggested) }
@@ -269,8 +375,19 @@ fun LearnRunNavHost(
             .value
             ?.destination
             ?.route
+    val snackbarHostState = remember { SnackbarHostState() }
+    // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
+    val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
+    val completed by completedFlow.collectAsStateWithLifecycle(initialValue = null)
+    OnboardingGate(
+        completed = if (signedIn) completed else null,
+        currentRoute = currentRoute,
+        navController = navController,
+        snackbarHostState = snackbarHostState,
+    )
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         // 달리는 중에는 하단 탭으로 화면을 벗어나지 않게 탭을 숨긴다.
         bottomBar = {
             if (currentRoute != LearnRunRoutes.SIGNUP && currentRoute != LearnRunRoutes.RUN) {
@@ -291,9 +408,23 @@ fun LearnRunNavHost(
                     }
                 }
             }
-            // 002가 온보딩 첫 화면을 붙이기 전까지는 자리 표시 화면이다. 하단 탭은 그대로 두어 설정으로 갈 수 있게 한다.
-            composable(LearnRunRoutes.ONBOARDING) {
-                DestinationPlaceholder(title = stringResource(R.string.onboarding_placeholder_title))
+            // 002 온보딩(T154). 마치면 권한 설명 → 배터리 안내 → 005 첫 측정 시작 순서로 간다(FR-006). 온보딩으로는 돌아오지 않는다.
+            // 알림 단계는 012 RunReminderPrompt가 들어오기 전까지 건너뛰기만 있는 자리 표시다. 하단 탭은 그대로 두어 설정으로 갈 수 있게 한다.
+            if (onboardingGraph != null) {
+                onboardingGraph(
+                    this,
+                    navController,
+                    { _, onSkip -> ReminderPlaceholder(onSkip = onSkip) },
+                    {
+                        navController.navigate(LearnRunRoutes.PERMISSION) {
+                            popUpTo(LearnRunRoutes.ONBOARDING) { inclusive = true }
+                        }
+                    },
+                )
+            } else {
+                composable(LearnRunRoutes.ONBOARDING) {
+                    DestinationPlaceholder(title = stringResource(R.string.onboarding_placeholder_title))
+                }
             }
             composable(LearnRunRoutes.STAGE) {
                 key(stageAccountId) {
@@ -321,6 +452,8 @@ fun LearnRunNavHost(
                             isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
                             onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
                             modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
+                            topBarContent = homeTopBar,
+                            bottomCardContent = homeBottomCard,
                             reselectionContent = {
                                 if (assessment != null && stages != null) {
                                     ReselectionRoute(
@@ -334,24 +467,152 @@ fun LearnRunNavHost(
                     }
                 }
             }
-            composable(LearnRunRoutes.RECORDS) {
-                // 011이 나의 기록 화면을 붙이면 "실력 재기"는 011 화면에서 AssessmentRoutes.REASSESS로 보낸다(003 FR-018).
-                Column(modifier = Modifier.fillMaxSize()) {
-                    DestinationPlaceholder(
-                        title = stringResource(R.string.records_home_title),
-                        tag = NavigationTestTags.RECORDS_HOME,
-                        modifier = Modifier.weight(1f),
-                    )
-                    LearnRunTextButton(
-                        text = stringResource(R.string.settings_item_measurement),
-                        onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
-                        modifier = Modifier.padding(24.dp).testTag(NavigationTestTags.RECORDS_REASSESS),
-                    )
-                }
-            }
+            recordsGraph(
+                listScreen = {
+                    val account = stageAccountId
+                    if (signedIn && account != null && records != null && recordsWeekly != null) {
+                        key(account) {
+                            val entryFlow =
+                                remember(account, profiles, assessment, planReader) {
+                                    combine(
+                                        planReader.observe(),
+                                        profiles?.observe()?.map { it.userId } ?: flowOf(account),
+                                        assessment?.observePending() ?: flowOf(null),
+                                    ) { plan, profileId, pending ->
+                                        profileId to
+                                            RecordsEntry(
+                                                readiness = plan.readiness,
+                                                pending = pending,
+                                                currentStageNumber = plan.currentStageNumber,
+                                                canReassess =
+                                                    plan.readiness == StageReadiness.READY ||
+                                                        plan.readiness == StageReadiness.NEEDS_LADDER_SELECTION,
+                                            )
+                                    }.filter { it.first == account }.map { it.second }
+                                }
+                            val weeklyFlow =
+                                remember(account, recordsWeekly, recordsDate) {
+                                    recordsDate.flatMapLatest { recordsWeekly.observeWeeklyGuide(it) }
+                                }
+                            val model =
+                                viewModel<RecordsListViewModel>(recordsOwner, key = "records-list") {
+                                    RecordsListViewModel(records, entryFlow, weeklyFlow, recordsRewards?.observe() ?: flowOf(null), account)
+                                }
+                            Column {
+                                LearnRunTextButton(
+                                    text = stringResource(com.learnrun.feature.records.R.string.album_title),
+                                    onClick = {
+                                        navController.navigate(
+                                            RecordsDestinations.album(
+                                                java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
+                                            ),
+                                        )
+                                    },
+                                )
+                                RecordsListRoute(
+                                    model,
+                                    onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                    onContinue = { entry ->
+                                        val pending = entry.pending
+                                        val route =
+                                            when {
+                                                entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
+                                                pending != null -> AssessmentRoutes.pending(pending)
+                                                else -> LearnRunRoutes.FIRST_ASSESSMENT_START
+                                            }
+                                        navController.navigate(route)
+                                    },
+                                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                    summaryViewModel =
+                                        viewModel<SummaryViewModel>(
+                                            recordsOwner,
+                                            key = "records-summary",
+                                        ) {
+                                            SummaryViewModel(records)
+                                        },
+                                )
+                            }
+                        }
+                    } else {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // 011 기록 저장소가 없을 때만 012 상단 요약을 따로 붙인다. 있으면 011 상단이 RecordsRewardSource로 같은 값을 보인다.
+                            recordsHeader?.invoke()
+                            DestinationPlaceholder(
+                                title = stringResource(R.string.records_home_title),
+                                tag = NavigationTestTags.RECORDS_HOME,
+                                modifier = Modifier.weight(1f),
+                            )
+                            LearnRunTextButton(
+                                text = stringResource(R.string.settings_item_measurement),
+                                onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                modifier = Modifier.padding(LearnRunTheme.spacing.xxl).testTag(NavigationTestTags.RECORDS_REASSESS),
+                            )
+                        }
+                    }
+                },
+                detailScreen = { rawId ->
+                    val id = Id.parse(rawId).getOrNull()
+                    if (signedIn && stageAccountId != null && id != null && records != null && resultSeen != null) {
+                        // 003 측정 체감 강도는 report가 아니라 MeasurementResult에 저장된다.
+                        val assessmentExertion =
+                            key(stageAccountId, id) {
+                                val historyFlow = remember(assessment) { assessment?.observeHistory() ?: flowOf(emptyList()) }
+                                val history by historyFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+                                history.firstOrNull { it.runId == id }?.perceivedExertion
+                            }
+                        val model =
+                            viewModel<RecordDetailViewModel>(recordsOwner, key = "record-detail-$id") {
+                                RecordDetailViewModel(id, records, resultSeen) { runId, level -> updateRecordRpe(runId, level) }
+                            }
+                        RecordDetailRoute(
+                            model,
+                            onBack = { navController.popBackStack() },
+                            onOpenGraph = { runId -> onOpenRecordGraph?.invoke(runId) ?: run { graphUnavailable = true } },
+                            onContinueAssessment = { runId -> navController.navigate(AssessmentRoutes.result(runId)) },
+                            assessmentExertion = assessmentExertion,
+                        )
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                    }
+                },
+                growthScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                albumScreen = { rawMonth ->
+                    val account = stageAccountId
+                    if (signedIn && account != null && records != null && albumCards != null) {
+                        key(recordsOwner) {
+                            val model =
+                                viewModel<com.learnrun.feature.records.album.AlbumViewModel>(
+                                    recordsOwner,
+                                    key = "records-album-$rawMonth",
+                                ) {
+                                    com.learnrun.feature.records.album.AlbumViewModel(
+                                        records,
+                                        albumCards,
+                                        preRunClock,
+                                        account,
+                                        runCatching {
+                                            java.time.YearMonth.parse(
+                                                rawMonth,
+                                            )
+                                        }.getOrElse { java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())) },
+                                    )
+                                }
+                            com.learnrun.feature.records.album.AlbumRoute(
+                                model,
+                                onBack = { navController.popBackStack() },
+                                onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                            )
+                        }
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                    }
+                },
+                weightScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+            )
             composable(LearnRunRoutes.SETTINGS) {
                 SettingsScreen(
                     featureFlags = featureFlags,
+                    autoPauseItem = profiles?.let { repository -> { AutoPauseSetting(repository) } },
                     onItemClick = { item ->
                         // "목표·달리기"의 "실력 재기"는 003 재측정 진입으로 간다(FR-018).
                         navController.navigate(
@@ -444,11 +705,17 @@ fun LearnRunNavHost(
                             stages = stages,
                             accountId = stageAccountId,
                             drafts = preRunDrafts,
+                            weather = preRunWeather,
                             clock = preRunClock,
                             ids = preRunIds,
                             controller = preRunController,
                             gps = preRunGps,
+                            gpsMonitor = preRunGpsMonitor,
+                            permissions = permissionStateProvider,
                             heartRateBasis = preRunHeartRateBasis,
+                            watchStatus = preRunWatchStatus,
+                            watchSender = preRunWatchSender,
+                            onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
                             onOpenRun = {
                                 navController.navigate(LearnRunRoutes.RUN) {
                                     popUpTo(LearnRunRoutes.STAGE_RUN_START) { inclusive = true }
@@ -470,11 +737,17 @@ fun LearnRunNavHost(
                     stages = stages,
                     accountId = stageAccountId,
                     drafts = preRunDrafts,
+                    weather = preRunWeather,
                     clock = preRunClock,
                     ids = preRunIds,
                     controller = preRunController,
                     gps = preRunGps,
+                    gpsMonitor = preRunGpsMonitor,
+                    permissions = permissionStateProvider,
                     heartRateBasis = preRunHeartRateBasis,
+                    watchStatus = preRunWatchStatus,
+                    watchSender = preRunWatchSender,
+                    onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
                     onOpenRun = {
                         navController.navigate(LearnRunRoutes.RUN) {
                             popUpTo(LearnRunRoutes.FIRST_ASSESSMENT_START) { inclusive = true }
@@ -494,11 +767,17 @@ fun LearnRunNavHost(
                     stages = stages,
                     accountId = stageAccountId,
                     drafts = preRunDrafts,
+                    weather = preRunWeather,
                     clock = preRunClock,
                     ids = preRunIds,
                     controller = preRunController,
                     gps = preRunGps,
+                    gpsMonitor = preRunGpsMonitor,
+                    permissions = permissionStateProvider,
                     heartRateBasis = preRunHeartRateBasis,
+                    watchStatus = preRunWatchStatus,
+                    watchSender = preRunWatchSender,
+                    onWatchSettings = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.WATCH)) },
                     onOpenRun = {
                         navController.navigate(LearnRunRoutes.RUN) {
                             popUpTo(LearnRunRoutes.REASSESSMENT_START) { inclusive = true }
@@ -585,6 +864,15 @@ fun LearnRunNavHost(
                             voiceGuideSettings()
                         }
 
+                        item == SettingsItem.NOTIFICATION && notificationSettings != null -> {
+                            notificationSettings { navController.popBackStack() }
+                        }
+
+                        // 013 워치·Health Connect 연결(US1).
+                        item == SettingsItem.WATCH && watchSettings != null -> {
+                            watchSettings { navController.popBackStack() }
+                        }
+
                         permissionStateProvider == null -> {
                             DestinationPlaceholder(title = stringResource(item.title))
                         }
@@ -615,6 +903,14 @@ fun LearnRunNavHost(
             }
         }
     }
+    if (graphUnavailable) {
+        com.learnrun.core.designsystem.component.LearnRunAlertDialog(
+            title = "지표 그래프",
+            message = "지표 그래프 화면은 아직 준비 중이에요",
+            confirmText = "확인",
+            onConfirm = { graphUnavailable = false },
+        )
+    }
     // 알림 진입 신호는 진행 중 달리기가 있을 때만 쓴다. 끝난 달리기의 알림이나 Activity 재생성으로 빈 달리기 화면에 가지 않게 한다.
     // 달리기가 없어졌는데 달리기 화면에 남아 있으면 빠져나온다(결과 이동은 runScreen이 먼저 한다).
     LaunchedEffect(runRequested, openRunSignal) {
@@ -629,6 +925,13 @@ fun LearnRunNavHost(
                     navController.navigate(LearnRunRoutes.STAGE) { popUpTo(navController.graph.id) { inclusive = true } }
                 }
             }
+        }
+    }
+    // 진행 중 달리기가 있으면 달리기 화면이 먼저다. 로그인 전이나 첫 신호(0)에는 움직이지 않는다.
+    LaunchedEffect(openPreRunSignal) {
+        val route = navController.currentDestination?.route ?: return@LaunchedEffect
+        if (openPreRunSignal > 0 && signedIn && !runRequested && route != LearnRunRoutes.SIGNUP) {
+            navController.navigate(LearnRunRoutes.STAGE_RUN_START) { launchSingleTop = true }
         }
     }
     LaunchedEffect(signedIn) {
@@ -745,11 +1048,17 @@ private fun PreRunStart(
     stages: StageRepository?,
     accountId: Id?,
     drafts: PreRunDraftRepository?,
+    weather: WeatherRepository?,
     clock: Clock,
     ids: IdGenerator,
     controller: RunSessionController?,
     gps: Flow<GpsStatus>,
+    gpsMonitor: PreRunGpsMonitor?,
+    permissions: PermissionStateProvider?,
     heartRateBasis: Flow<HeartRateBasis?>,
+    watchStatus: WatchStatusProvider?,
+    watchSender: WatchPrepSender?,
+    onWatchSettings: () -> Unit,
     onOpenRun: () -> Unit,
     onBack: () -> Unit,
     onReassess: () -> Unit,
@@ -757,24 +1066,67 @@ private fun PreRunStart(
 ) {
     val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
     val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
+    // 별도 심박 기준을 받지 않은 production 진입은 013의 같은 정책으로 007 입력을 채운다.
+    val intervalHeartRateBasis =
+        remember(profileFlow, heartRateBasis, clock) {
+            combine(profileFlow, heartRateBasis) { profile, supplied ->
+                supplied ?: profile?.let { HeartRatePolicy.maxHeartRate(it.birthYear, clock.now().atZone(clock.zoneId()).year) }
+            }
+        }
+    // production은 013의 실제 연결 상태를 주입한다. 테스트 등 port가 없는 진입만 미페어링으로 본다.
+    val watchFlow = remember(watchStatus) { watchStatus?.observe() ?: flowOf(WatchStatus.NOT_PAIRED) }
     val viewModel =
         viewModel(key = "prerun-$accountId") {
             PreRunViewModel(
                 entry,
-                ObservePreRunState(reader, profiles = profileFlow, stages = stageFlow, heartRateBasis = heartRateBasis),
+                ObservePreRunState(
+                    reader,
+                    profiles = profileFlow,
+                    stages = stageFlow,
+                    heartRateBasis = intervalHeartRateBasis,
+                    watchStatuses = watchFlow,
+                ),
                 if (accountId != null && drafts != null) PreRunDraftSession(accountId, entry, drafts, clock, ids) else null,
-                startRun = if (controller != null && drafts != null) StartRun(controller, drafts) else null,
+                startRun = if (controller != null && drafts != null) StartRun(controller, drafts, profiles) else null,
+                sendToWatch =
+                    if (stages != null && watchSender != null && drafts != null && profiles != null) {
+                        SendToWatch(stages, watchSender, drafts, profiles, ids)
+                    } else {
+                        null
+                    },
                 profiles = profileFlow,
+                profileRepository = profiles,
                 gps = gps,
+                // 저장소가 없으면(테스트·미로그인) 날씨 없이 시작할 수 있게 실패로 둔다.
+                weather = weather?.forecasts() ?: flowOf(WindForecast.Unavailable),
+                gpsMonitor = gpsMonitor,
+                onGpsQuality = { Log.d("PreRun", "출발 준비 GPS 정확도=${it.accuracyMeters}m") },
+                onMetric = { Log.i("PreRunMetric", it.toString()) },
                 onOpenRun = { event ->
                     if (event.cleanupError != null) {
                         Log.w("PreRun", "달리기는 시작됐지만 준비 초안 정리에 실패했습니다: ${event.cleanupError}")
                     }
+                    if (event.profileSaveError != null) Log.w("PreRun", "달리기는 시작됐지만 방식 기본값 저장에 실패했습니다: ${event.profileSaveError}")
                     onOpenRun()
                 },
             )
         }
     val leave = { viewModel.leave(onBack) }
+    val permissionScope = rememberCoroutineScope()
+    val permissionLauncher =
+        rememberPermissionActionLauncher { action, canAskAgain ->
+            permissionScope.launch {
+                permissions?.onActionResult(action, canAskAgain)
+                viewModel.restartGps()
+            }
+        }
+    val locationSettingsLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            permissionScope.launch {
+                permissions?.refresh()
+                viewModel.restartGps()
+            }
+        }
     BackHandler(onBack = leave)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(viewModel, lifecycleOwner) {
@@ -800,6 +1152,23 @@ private fun PreRunStart(
                 assessmentGuide = { FirstAssessmentGuideCard(plan = it) },
             ),
         onBack = leave,
+        onPermission = { kind ->
+            if (kind == PermissionCardKind.LOCATION_OFF) {
+                locationSettingsLauncher.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            } else {
+                permissionScope.launch {
+                    // 준비 화면은 위치 권한만 복구한다. 백그라운드·동작·알림 권한 흐름을 새로 시작하지 않는다.
+                    val next = permissions?.requestNext()
+                    if (next == PermissionAction.RequestForegroundLocation || next == PermissionAction.OpenAppSettings) {
+                        val action = if (next == PermissionAction.OpenAppSettings) permissions?.openSettings() ?: next else next
+                        permissionLauncher.launch(action)
+                    } else {
+                        viewModel.restartGps()
+                    }
+                }
+            }
+        },
+        onWatchSettings = onWatchSettings,
         modifier = modifier,
     )
 }

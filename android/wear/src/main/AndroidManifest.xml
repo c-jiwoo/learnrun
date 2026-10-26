@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 페이스 상태 진동(013 FR-024). 설치 때 자동으로 주어지는 일반 권한이다. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Wear OS 5(API 35) 이하는 BODY_SENSORS, API 36 이상은 READ_HEART_RATE를 쓴다. -->
     <uses-permission
         android:name="android.permission.BODY_SENSORS"
@@ -34,7 +36,30 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- phone 설정의 "워치에서 권한 허용"이 RemoteActivityHelper로 연다(core:data WatchRemoteLauncher.WATCH_APP_URI). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="watch"
+                    android:pathPrefix="/permission"
+                    android:scheme="learnrun" />
+            </intent-filter>
         </activity>
+
+        <!-- phone의 PHONE_WATCH 명령·시각 보정을 받는다(core:data WatchDataLayerPaths.MESSAGE_PATH). -->
+        <service
+            android:name=".connection.WearMessageListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/learnrun/watch/message"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
 
         <!-- fake flavor에서는 비활성화하고 P2의 Fake 계약으로 교체한다. -->
         <service

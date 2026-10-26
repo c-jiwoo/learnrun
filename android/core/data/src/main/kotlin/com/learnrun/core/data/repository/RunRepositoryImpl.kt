@@ -3,6 +3,7 @@ package com.learnrun.core.data.repository
 import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.entity.run.RunAggregate
+import com.learnrun.core.data.db.entity.run.RunCompletionOriginEntity
 import com.learnrun.core.data.db.entity.run.RunSyncColumns
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
@@ -19,7 +20,11 @@ import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.consent.ConsentSnapshot
+import com.learnrun.core.domain.model.run.FatigueEvaluation
+import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.FatigueSignalKind
 import com.learnrun.core.domain.model.run.GapSource
+import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.SyncState
@@ -34,6 +39,7 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -67,8 +73,14 @@ class RunRepositoryImpl
                 .observeAccount(flowOf(emptyList())) { db, _ ->
                     db
                         .runDao()
-                        .observePage(query.kinds.toList(), query.fromLocalDate, query.toLocalDate, query.beforeStartedAt, query.limit)
-                        .map { page -> page.map { it.toDomain() } }
+                        .observePage(
+                            query.kinds.toList(),
+                            query.fromLocalDate,
+                            query.toLocalDate,
+                            query.beforeStartedAt,
+                            query.limit,
+                            query.beforeId?.toString(),
+                        ).map { page -> page.map { it.toDomain() } }
                 }.distinctUntilChanged()
 
         override suspend fun start(request: StartRequest): DomainResult<RunId> {
@@ -135,6 +147,59 @@ class RunRepositoryImpl
                 }
             }
 
+        override suspend fun appendFatigueSignals(
+            id: RunId,
+            signals: List<FatigueSignal>,
+        ): DomainResult<Unit> =
+            update(id) { run, _ ->
+                if (!run.inProgress) {
+                    validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
+                } else {
+                    val tracking = run.tracking.copy(fatigueSignals = upsert(run.tracking.fatigueSignals, signals) { it.id })
+                    DomainResult.Success(Change(run.copy(tracking = tracking), setOf(RunSection.TRACKING)))
+                }
+            }
+
+        override suspend fun updateFatigueHeartRate(
+            id: RunId,
+            expectedSamples: List<HeartRateSample>,
+            evaluation: FatigueEvaluation,
+            driftSignals: List<FatigueSignal>?,
+        ): DomainResult<Unit> =
+            update(id) { run, _ ->
+                val current = run.tracking.fatigueEvaluation
+                when {
+                    run.inProgress || current == null -> {
+                        validationFailure(ValidationCodes.NOT_ALLOWED, "fatigueEvaluation")
+                    }
+
+                    run.tracking.heartRateSamples.orEmpty() != expectedSamples -> {
+                        DomainResult.Failure(DomainError.Conflict("HR_SAMPLES_CHANGED"))
+                    }
+
+                    else -> {
+                        DomainResult.Success(
+                            Change(
+                                run.copy(
+                                    tracking =
+                                        run.tracking.copy(
+                                            fatigueEvaluation = current.withHeartRateFrom(evaluation),
+                                            fatigueSignals =
+                                                driftSignals?.let { replacement ->
+                                                    run.tracking.fatigueSignals.filterNot {
+                                                        it.kind == FatigueSignalKind.DRIFT
+                                                    } +
+                                                        replacement
+                                                } ?: run.tracking.fatigueSignals,
+                                        ),
+                                ),
+                                setOf(RunSection.TRACKING),
+                            ),
+                        )
+                    }
+                }
+            }
+
         override suspend fun finish(
             id: RunId,
             result: TrackingResult,
@@ -144,18 +209,24 @@ class RunRepositoryImpl
             val valid = result.validate()
             if (valid is DomainResult.Failure) return valid
             // 009 짧은 기록 hold 행은 종료 tracking·outbox와 같은 트랜잭션에 넣는다. 나누면 그 사이 sync가 tracking 행을 보낼 수 있다.
-            val hold: suspend (LearnRunDatabase) -> Unit =
+            val completion: suspend (LearnRunDatabase) -> Unit = { db ->
                 if (holdUpload) {
-                    { db -> db.runUploadHoldDao().insert(RunUploadHoldEntity(id.toString(), clock.now())) }
-                } else {
-                    {}
+                    db.runUploadHoldDao().insert(RunUploadHoldEntity(id.toString(), clock.now()))
                 }
+                db.runCompletionOriginDao().insertIfAbsent(RunCompletionOriginEntity(id.toString(), origin))
+            }
             val saved =
-                update(id, afterSave = hold) { run, _ ->
+                update(id, afterSave = completion) { run, _ ->
                     if (!run.inProgress) {
                         validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
                     } else {
-                        DomainResult.Success(Change(run.copy(tracking = result.tracking), setOf(RunSection.TRACKING)))
+                        // 008이 별도로 저장한 최신 신호는 006 종료 snapshot에 없을 수 있다.
+                        // 같은 트랜잭션에서 읽은 신호를 우선해 발화·종료 상태까지 보존한다.
+                        val tracking =
+                            result.tracking.copy(
+                                fatigueSignals = upsert(result.tracking.fatigueSignals, run.tracking.fatigueSignals) { it.id },
+                            )
+                        DomainResult.Success(Change(run.copy(tracking = tracking), setOf(RunSection.TRACKING)))
                     }
                 }
             // 커밋이 끝난 뒤에만 낸다. 실패하면 내지 않는다(data-model 16절).
@@ -187,8 +258,15 @@ class RunRepositoryImpl
                         validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
                     }
 
-                    supplement.group in run.supplementedGroups -> {
+                    !supplement.group.appendOnly && supplement.group in run.supplementedGroups -> {
                         validationFailure(ValidationCodes.SUPPLEMENT_ALREADY_APPLIED, "supplementedGroups")
+                    }
+
+                    // 심박 묶음은 여러 번 받지만 저장된 표본을 바꾸거나 지울 수 없다(서버 SUPPLEMENT_NOT_APPEND_ONLY).
+                    // 워치 값이 대체하는 Health Connect 표본만 예외다(FR-020).
+                    supplement is TrackingSupplement.HeartRate &&
+                        !WatchSampleMerge.keepsAll(run.tracking.heartRateSamples.orEmpty(), supplement.heartRateSamples) -> {
+                        validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
                     }
 
                     else -> {
@@ -231,6 +309,17 @@ class RunRepositoryImpl
                                         fatigueSignals = supplement.fatigueSignals,
                                         fatigueEvaluation = supplement.fatigueEvaluation,
                                     ),
+                                supplementedGroups = groups,
+                            ),
+                        sections = setOf(RunSection.TRACKING),
+                    )
+                }
+
+                is TrackingSupplement.HeartRate -> {
+                    Change(
+                        record =
+                            run.copy(
+                                tracking = run.tracking.copy(heartRateSamples = supplement.heartRateSamples),
                                 supplementedGroups = groups,
                             ),
                         sections = setOf(RunSection.TRACKING),

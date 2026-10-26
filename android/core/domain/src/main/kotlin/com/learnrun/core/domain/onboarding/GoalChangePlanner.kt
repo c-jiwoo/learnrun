@@ -25,18 +25,20 @@ sealed interface GoalChangePlan {
     /** 스테이지 전이라 프로필을 바로 바꾼다(research R5). */
     data class ImmediatePatch(
         val patch: ProfilePatch,
+        val cancelIds: List<Id> = emptyList(),
     ) : GoalChangePlan
 
-    /** [cancelIds]를 먼저 취소하고 [changes]를 예약한다. 모두 [effectiveOn](다음 주 월요일)에 적용된다. */
+    /** [cancelIds] 취소·[patch] 즉시 적용·주간 빈도 [changes] 예약을 한 트랜잭션으로 저장한다. */
     data class Reserve(
         val changes: List<GoalChangeInput>,
         val cancelIds: List<Id>,
         val effectiveOn: LocalDate,
+        val patch: ProfilePatch = ProfilePatch(),
     ) : GoalChangePlan {
-        val isEmpty: Boolean get() = changes.isEmpty() && cancelIds.isEmpty()
+        val isEmpty: Boolean get() = changes.isEmpty() && cancelIds.isEmpty() && patch == ProfilePatch()
     }
 
-    /** 예약으로 표현할 수 없는 변경이라 저장하지 않는다. */
+    /** 이전 호출부와의 호환용. 개정된 planner는 목표를 PATCH로 표현하므로 이 계획을 새로 만들지 않는다. */
     data class Rejected(
         val violation: GoalViolation,
     ) : GoalChangePlan
@@ -46,9 +48,8 @@ sealed interface GoalChangePlan {
  * 목표·주간 빈도 변경을 즉시 적용과 예약으로 나눈다(research R5~R7). 저장하지 않고 계획만 만든다.
  * 같은 항목의 대기 예약은 마지막 것만 남기고, 현재 적용 중인 값으로 되돌리면 대기 예약만 취소한다.
  *
- * 001 GOAL 예약은 빈 목표를 담을 수 없다. 스테이지가 있을 때 목표 값을 비우면 AXIS만 예약되고, 월요일에 새 축과 옛 목표가 섞인
- * 프로필은 001 검증(goal.axis MISMATCH)에 걸려 그날 예약 전체가 적용되지 않는다. 그래서 축을 바꾸거나 있던 목표 값을 비우는
- * 변경은 [GoalChangePlan.Rejected]로 막는다.
+ * FR-018 개정 뒤 축·목표 값은 항상 PATCH로 바꾼다. 목표를 비우는 것도 허용하며,
+ * 이전 규칙으로 만들어진 AXIS·GOAL 대기 예약은 함께 취소한다. 스테이지 뒤 주간 빈도만 예약한다.
  */
 object GoalChangePlanner {
     fun plan(
@@ -58,27 +59,32 @@ object GoalChangePlanner {
         edit: GoalEdit,
         clock: Clock,
     ): GoalChangePlan {
-        val patch = GoalProfileMapper.toPatch(edit.axis, edit.goal)
+        val wanted = GoalProfileMapper.toPatch(edit.axis, edit.goal)
+        val patch =
+            wanted.copy(
+                axis = wanted.axis.changedFrom(current.axis),
+                goal = wanted.goal.changedFrom(current.goal),
+                targetDistanceMeters = wanted.targetDistanceMeters.changedFrom(current.targetDistanceMeters),
+            )
+        val waiting = pending.filter { it.status == GoalChangeStatus.PENDING }
+        val obsolete = waiting.filter { it.field == GoalChangeField.AXIS || it.field == GoalChangeField.GOAL }.map { it.id }
         if (stage == null) {
-            return GoalChangePlan.ImmediatePatch(patch.copy(weeklyFrequency = Patch.Set(edit.weeklyFrequency)))
+            return GoalChangePlan.ImmediatePatch(
+                patch.copy(weeklyFrequency = Patch.Set(edit.weeklyFrequency).changedFrom(current.weeklyFrequency)),
+                obsolete + waiting.filter { it.field == GoalChangeField.WEEKLY_FREQUENCY }.map { it.id },
+            )
         }
-
-        val newGoal = (patch.goal as Patch.Set).value
-        if (newGoal == null && (edit.axis != current.axis || current.goal != null)) {
-            return GoalChangePlan.Rejected(GoalViolation(GOAL_REQUIRED_WITH_STAGE, "goal"))
-        }
-        val waiting = pending.filter { it.status == GoalChangeStatus.PENDING }.associateBy { it.field }
         val changes = mutableListOf<GoalChangeInput>()
-        val cancelIds = mutableListOf<Id>()
+        val cancelIds = obsolete.toMutableList()
 
         fun decide(
             field: GoalChangeField,
             applied: GoalChangeValue?,
             wanted: GoalChangeValue?,
         ) {
-            val reservation = waiting[field]
+            val reservation = waiting.firstOrNull { it.field == field }
             when {
-                // 적용 중인 목표도 비어 있는 경우만 온다(위에서 막았다). 대기 예약만 정리한다.
+                // 적용 중인 주간 빈도로 되돌리면 예약만 취소한다.
                 wanted == null || wanted == applied -> {
                     reservation?.let { cancelIds += it.id }
                 }
@@ -94,18 +100,16 @@ object GoalChangePlanner {
             }
         }
 
-        decide(GoalChangeField.AXIS, current.axis?.let(GoalChangeValue::AxisValue), GoalChangeValue.AxisValue(edit.axis))
-        decide(GoalChangeField.GOAL, current.goal?.let(GoalChangeValue::GoalValue), newGoal?.let(GoalChangeValue::GoalValue))
         decide(
             GoalChangeField.WEEKLY_FREQUENCY,
             current.weeklyFrequency?.let(GoalChangeValue::WeeklyFrequency),
             GoalChangeValue.WeeklyFrequency(edit.weeklyFrequency),
         )
-        return GoalChangePlan.Reserve(changes, cancelIds, GoalChangeReservation.effectiveOnFor(clock.now(), clock.zoneId()))
+        return GoalChangePlan.Reserve(changes, cancelIds, GoalChangeReservation.effectiveOnFor(clock.now(), clock.zoneId()), patch)
     }
 
     /**
-     * [id] 예약을 취소할 때 함께 취소할 예약 id. 축 변경과 새 축의 목표 예약은 하나만 남으면 월요일에 새 축과 옛 목표(또는 그 반대)가
+     * 개정 전 대기 예약 정리용. [id] 예약을 취소할 때 함께 취소할 예약 id. 축 변경과 새 축의 목표 예약은 하나만 남으면 월요일에 새 축과 옛 목표(또는 그 반대)가
      * 섞여 001 검증에 걸리므로 묶어서 취소한다.
      */
     fun cancelGroup(
@@ -125,3 +129,5 @@ object GoalChangePlanner {
     /** 스테이지가 있을 때 축을 바꾸거나 있던 목표 값을 비우면서 목표 값을 넣지 않았다. 화면 전용 코드라 서버 GoalValidationCode에는 없다. */
     const val GOAL_REQUIRED_WITH_STAGE = "GOAL_REQUIRED_WITH_STAGE"
 }
+
+private fun <T> Patch<T>.changedFrom(current: T): Patch<T> = if (this is Patch.Set && value == current) Patch.Keep else this

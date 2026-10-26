@@ -1,0 +1,100 @@
+package com.learnrun.core.data.watch
+
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.Split
+import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.model.run.TrackingEndReason
+import com.learnrun.core.domain.watch.AccountDeletionAck
+import com.learnrun.core.domain.watch.DeleteAccountData
+import com.learnrun.core.domain.watch.WatchClockPing
+import com.learnrun.core.domain.watch.WatchClockPong
+import com.learnrun.core.domain.watch.WatchCommandAck
+import com.learnrun.core.domain.watch.WatchCommandResult
+import com.learnrun.core.domain.watch.WatchLivePacket
+import com.learnrun.core.domain.watch.WatchPacketAck
+import com.learnrun.core.domain.watch.WatchPrepEnvelope
+import com.learnrun.core.domain.watch.WatchRecordAckResult
+import com.learnrun.core.domain.watch.WatchRunCommand
+import com.learnrun.core.domain.watch.WatchRunCommandType
+import com.learnrun.core.domain.watch.WatchRunRecord
+import com.learnrun.core.domain.watch.WatchRunRecordAck
+import com.learnrun.core.fixtures.watch.WatchScenarios
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import java.util.UUID
+
+class WatchMessageCodecTest {
+    @Test
+    fun `종료 기록과 저장 ACK가 왕복한다`() {
+        val prep = WatchScenarios.watchPrep()
+        val startedAt = WatchScenarios.STARTED_AT
+        val tracking =
+            Tracking.empty().copy(
+                endedAt = startedAt.plusSeconds(600),
+                elapsedMs = 600_000,
+                movingMs = 590_000,
+                distanceMeters = 2_000.0,
+                splits = listOf(Split(0, 1_000.0, 295_000, 295.0)),
+                trackingEndReason = TrackingEndReason.USER,
+                trackingRuleVersion = "tracking-1",
+            )
+        val record = WatchRunRecord(WatchPrepEnvelope(prep.request, prep.snapshot, startedAt.minusSeconds(30)), startedAt, tracking)
+        val ack = WatchRunRecordAck(record.runId, WatchRecordAckResult.SAVED)
+
+        assertEquals(record, WatchMessageCodec.decode(WatchMessageCodec.encode(record)!!))
+        assertEquals(ack, WatchMessageCodec.decode(WatchMessageCodec.encode(ack)!!))
+    }
+
+    private val runId = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000217"))
+
+    @Test
+    fun `실시간 메시지는 보낸 그대로 읽힌다`() {
+        val messages =
+            listOf(
+                WatchRunCommand(runId, 3, WatchRunCommandType.PAUSE),
+                WatchCommandAck(runId, 3, WatchCommandResult.DUPLICATE),
+                WatchClockPing(10_000_000_000L),
+                WatchPacketAck(runId, 41),
+                WatchClockPong(10_000_000_000L, 13_100_000_000L, 13_200_000_000L),
+                WatchLivePacket(runId, 7, 123_456_789L, cadenceSpm = 172.5, heartRateBpm = 0, trusted = false),
+                WatchLivePacket(runId, 8, 223_456_789L, cadenceSpm = null, heartRateBpm = null, trusted = true),
+            )
+
+        messages.forEach { message ->
+            assertEquals(message, WatchMessageCodec.decode(WatchMessageCodec.encode(message)!!))
+        }
+    }
+
+    @Test
+    fun `모르는 필드는 무시한다`() {
+        val bytes = """{"type":"clockPing","phoneSentNanos":5,"protocolVersion":"1.1","extra":true}""".toByteArray()
+
+        assertEquals(WatchClockPing(5, "1.1"), WatchMessageCodec.decode(bytes))
+    }
+
+    @Test
+    fun `모르는 종류나 깨진 바이트는 null이다`() {
+        assertNull(WatchMessageCodec.decode("""{"type":"unknown","protocolVersion":"1.0"}""".toByteArray()))
+        assertNull(WatchMessageCodec.decode("not json".toByteArray()))
+        assertNull(
+            WatchMessageCodec.decode(
+                """{"type":"runCommand","runId":"bad","commandSeq":1,"command":"PAUSE","protocolVersion":"1.0"}""".toByteArray(),
+            ),
+        )
+    }
+
+    @Test
+    fun `계정 삭제 요청과 ACK는 runId 없이 왕복하고 version은 받은 그대로 남는다`() {
+        val id = WatchScenarios.DELETION_ID
+        val command = DeleteAccountData(id)
+        val ack = AccountDeletionAck(id)
+
+        assertEquals(command, WatchMessageCodec.decode(WatchMessageCodec.encode(command)!!))
+        assertEquals(ack, WatchMessageCodec.decode(WatchMessageCodec.encode(ack)!!))
+        assertFalse(WatchMessageCodec.encode(command)!!.decodeToString().contains("runId"))
+        val old = """{"type":"deleteAccount","deletionRequestId":"$id","protocolVersion":"2.0"}""".toByteArray()
+        assertEquals(DeleteAccountData(id, "2.0"), WatchMessageCodec.decode(old))
+    }
+}

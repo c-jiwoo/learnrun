@@ -27,7 +27,7 @@ data class AssessmentHudState(
     val remaining: Remaining,
     // 처음 달려요(WALK_RUN)만 채운다.
     val segment: SegmentKind?,
-)
+) : com.learnrun.core.domain.tracking.PolicyView
 
 /** 목표까지 남은 값. 목표가 없으면 안전 상한까지 남은 시간이다. 값은 0 아래로 내려가지 않는다. */
 sealed interface Remaining {

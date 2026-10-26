@@ -68,6 +68,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
+    implementation(libs.room.paging)
+    implementation(libs.paging.runtime)
     ksp(libs.room.compiler)
     implementation(libs.work.runtime.ktx)
     implementation(libs.hilt.android)
@@ -86,6 +88,8 @@ dependencies {
     implementation(libs.play.services.location)
     // 013 phone adapter: watch Data Layer 통신과 종료 기록의 Health Connect 보충을 담당한다.
     implementation(libs.play.services.wearable)
+    // 설정에서 워치의 Play 스토어·런런 앱 화면을 연다.
+    implementation(libs.wear.remote.interactions)
     implementation(libs.health.connect.client)
 
     // debug 샘플 주입(RoomFoundationSeedWriter)만 쓴다. 운영 빌드에는 들어가지 않는다.
