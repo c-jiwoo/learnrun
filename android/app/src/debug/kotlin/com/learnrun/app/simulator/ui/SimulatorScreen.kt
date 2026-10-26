@@ -1,0 +1,278 @@
+package com.learnrun.app.simulator.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.learnrun.app.simulator.SimulatorSession.State
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunChoiceButton
+import com.learnrun.core.designsystem.component.LearnRunChoiceGroup
+import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
+import com.learnrun.core.designsystem.component.LearnRunToggle
+import com.learnrun.core.designsystem.format.LocalTimeFormatter
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.simulator.scenario.Fitness
+
+/** 가상 러너 시작 값. 체력 preset으로 채우고 항목별로 고칠 수 있다(FR-014). */
+data class RunnerDraft(
+    val fitness: Fitness,
+    val basePaceSecPerKm: Double,
+    val maxHeartRateBpm: Double,
+    val baseCadenceSpm: Double,
+)
+
+data class SimulatorUiState(
+    val scenarios: List<String>,
+    val selectedScenario: String?,
+    val scenarioError: String?,
+    val runner: RunnerDraft?,
+    val speed: Int,
+    val playback: State,
+    val virtualAtMs: Long,
+    val endAtMs: Long?,
+    val message: String?,
+    // 앱 달리기 상태. 재생 상태와 따로 보인다.
+    val runState: String?,
+    val runDistanceMeters: Double?,
+    val serverOn: Boolean,
+    val serverToken: String?,
+    val serverError: String?,
+) {
+    val running: Boolean get() = playback == State.PLAYING || playback == State.PAUSED
+    val canStart: Boolean get() = !running && playback != State.PREPARING && selectedScenario != null && scenarioError == null
+}
+
+interface SimulatorActions {
+    fun selectScenario(name: String)
+
+    fun selectFitness(fitness: Fitness)
+
+    fun adjustPace(deltaSecPerKm: Double)
+
+    fun adjustMaxHeartRate(deltaBpm: Double)
+
+    fun adjustCadence(deltaSpm: Double)
+
+    fun selectSpeed(speed: Int)
+
+    fun start()
+
+    fun stop()
+
+    fun pause()
+
+    fun resume()
+
+    fun setServer(on: Boolean)
+}
+
+object SimulatorTestTags {
+    const val START = "simulator_start"
+    const val STOP = "simulator_stop"
+    const val PAUSE = "simulator_pause"
+    const val PLAYBACK = "simulator_playback"
+    const val RUN_STATE = "simulator_run_state"
+    const val TOKEN = "simulator_token"
+
+    fun scenario(name: String) = "simulator_scenario_$name"
+}
+
+/**
+ * 015 러닝 시뮬레이터 조작 화면(debug 전용, T046). Figma 노드가 없어 기존 debug 화면처럼 designsystem 컴포넌트와 LearnRunTheme 토큰만 쓴다.
+ * 시나리오·러너 시작 값·배속을 고르고 실행을 시작·중단·일시정지한다. 재생 상태와 앱 달리기 상태를 따로 보이고, 웹 서버를 켜면 접속 토큰을 보인다.
+ */
+@Composable
+fun SimulatorScreen(
+    state: SimulatorUiState,
+    actions: SimulatorActions,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val typography = LearnRunTheme.typography
+    val time = LocalTimeFormatter.current
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(colors.screen)
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.screenHorizontal, vertical = spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(spacing.section),
+    ) {
+        Text(text = "러닝 시뮬레이터 (debug)", style = typography.headline, color = colors.textPrimary)
+
+        LearnRunCard {
+            Text(text = "시나리오", style = typography.title, color = colors.textPrimary)
+            state.scenarios.forEach { name ->
+                LearnRunChoiceButton(
+                    text = name,
+                    selected = name == state.selectedScenario,
+                    onClick = { actions.selectScenario(name) },
+                    modifier = Modifier.fillMaxWidth().testTag(SimulatorTestTags.scenario(name)),
+                    accent = false,
+                )
+            }
+            state.scenarioError?.let { Text(text = it, style = typography.bodySmall, color = colors.cautionText) }
+        }
+
+        state.runner?.let { runner ->
+            LearnRunCard {
+                Text(text = "가상 러너", style = typography.title, color = colors.textPrimary)
+                LearnRunChoiceGroup {
+                    Fitness.entries.forEach { fitness ->
+                        LearnRunChoiceButton(
+                            text = fitness.label(),
+                            selected = fitness == runner.fitness,
+                            onClick = { actions.selectFitness(fitness) },
+                            modifier = Modifier.weight(1f),
+                            accent = false,
+                        )
+                    }
+                }
+                Adjuster("평소 페이스", time.pace(runner.basePaceSecPerKm), enabled = !state.running, minus = {
+                    actions.adjustPace(-PACE_STEP)
+                }, plus = { actions.adjustPace(PACE_STEP) })
+                Adjuster("최대 심박", "${runner.maxHeartRateBpm.toInt()} bpm", enabled = !state.running, minus = {
+                    actions.adjustMaxHeartRate(-1.0)
+                }, plus = { actions.adjustMaxHeartRate(1.0) })
+                Adjuster("케이던스", "${runner.baseCadenceSpm.toInt()} spm", enabled = !state.running, minus = {
+                    actions.adjustCadence(-CADENCE_STEP)
+                }, plus = { actions.adjustCadence(CADENCE_STEP) })
+                Text(text = "시작 값을 바꾸면 시나리오 기대 결과와 비교하지 않는다.", style = typography.caption, color = colors.textSecondary)
+            }
+        }
+
+        LearnRunCard {
+            Text(text = "재생", style = typography.title, color = colors.textPrimary)
+            LearnRunChoiceGroup {
+                SPEEDS.forEach { speed ->
+                    LearnRunChoiceButton(
+                        text = "${speed}x",
+                        selected = speed == state.speed,
+                        onClick = { actions.selectSpeed(speed) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Text(
+                text =
+                    "재생 ${state.playback.label()} · ${time.elapsed(state.virtualAtMs)}" +
+                        (state.endAtMs?.let { " / ${time.elapsed(it)}" } ?: ""),
+                style = typography.body,
+                color = colors.textPrimary,
+                modifier = Modifier.testTag(SimulatorTestTags.PLAYBACK),
+            )
+            Text(
+                text = "앱 달리기 ${state.runState ?: "없음"}" + (state.runDistanceMeters?.let { " · ${"%.2f".format(it / 1_000)}km" } ?: ""),
+                style = typography.body,
+                color = colors.textSecondary,
+                modifier = Modifier.testTag(SimulatorTestTags.RUN_STATE),
+            )
+            state.message?.let { Text(text = it, style = typography.bodySmall, color = colors.cautionText) }
+            if (state.running) {
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    if (state.playback == State.PAUSED) {
+                        LearnRunSecondaryButton(
+                            text = "재개",
+                            onClick = actions::resume,
+                            modifier = Modifier.weight(1f).testTag(SimulatorTestTags.PAUSE),
+                        )
+                    } else {
+                        LearnRunSecondaryButton(
+                            text = "일시정지",
+                            onClick = actions::pause,
+                            modifier = Modifier.weight(1f).testTag(SimulatorTestTags.PAUSE),
+                        )
+                    }
+                    LearnRunSecondaryButton(
+                        text = "중단",
+                        onClick = actions::stop,
+                        modifier = Modifier.weight(1f).testTag(SimulatorTestTags.STOP),
+                    )
+                }
+            } else {
+                LearnRunPrimaryButton(
+                    text = if (state.playback == State.PREPARING) "준비 중" else "실행 시작",
+                    onClick = actions::start,
+                    enabled = state.canStart,
+                    modifier = Modifier.fillMaxWidth().testTag(SimulatorTestTags.START),
+                )
+            }
+        }
+
+        LearnRunCard {
+            LearnRunToggle(label = "웹 대시보드 서버", checked = state.serverOn, onCheckedChange = actions::setServer)
+            if (state.serverOn && state.serverToken != null) {
+                Text(
+                    text = "PC에서 adb forward tcp:18765 tcp:18765 후 http://127.0.0.1:18765 에 접속해 아래 토큰을 입력한다.",
+                    style = typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+                Text(
+                    text = state.serverToken,
+                    style = typography.label,
+                    color = colors.textStrong,
+                    modifier = Modifier.testTag(SimulatorTestTags.TOKEN),
+                )
+            }
+            state.serverError?.let { Text(text = it, style = typography.bodySmall, color = colors.cautionText) }
+        }
+    }
+}
+
+@Composable
+private fun Adjuster(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    minus: () -> Unit,
+    plus: () -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
+            Text(text = value, style = LearnRunTheme.typography.body, color = LearnRunTheme.colors.textPrimary)
+        }
+        LearnRunSecondaryButton(text = "−", onClick = minus, enabled = enabled, modifier = Modifier.weight(0.5f))
+        LearnRunSecondaryButton(text = "+", onClick = plus, enabled = enabled, modifier = Modifier.weight(0.5f))
+    }
+}
+
+private fun Fitness.label(): String =
+    when (this) {
+        Fitness.BEGINNER -> "초보"
+        Fitness.NORMAL -> "보통"
+        Fitness.TRAINED -> "숙련"
+    }
+
+private fun State.label(): String =
+    when (this) {
+        State.DISABLED -> "꺼짐"
+        State.READY -> "대기"
+        State.PREPARING -> "준비 중"
+        State.PLAYING -> "재생 중"
+        State.PAUSED -> "일시정지"
+        State.COMPLETED -> "완료"
+        State.STOPPED -> "중단"
+        State.FAILED -> "실패"
+    }
+
+private val SPEEDS = listOf(1, 10, 60)
+private const val PACE_STEP = 5.0
+private const val CADENCE_STEP = 2.0

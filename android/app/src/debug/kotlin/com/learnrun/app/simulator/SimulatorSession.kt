@@ -1,0 +1,325 @@
+package com.learnrun.app.simulator
+
+import android.os.SystemClock
+import com.learnrun.app.simulator.server.ObservationPublisher
+import com.learnrun.app.simulator.server.ObservationStream
+import com.learnrun.app.simulator.server.PlaybackView
+import com.learnrun.app.simulator.storage.ExecutionLogStore
+import com.learnrun.app.simulator.storage.InitialDataSeeder
+import com.learnrun.app.simulator.storage.SimulatorStorage
+import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.RunEvent
+import com.learnrun.core.domain.tracking.RunSessionController
+import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.core.domain.tracking.RunStartRequest
+import com.learnrun.core.domain.tracking.VoiceGuidance
+import com.learnrun.core.simulator.input.InputGenerator
+import com.learnrun.core.simulator.input.InputTick
+import com.learnrun.core.simulator.inputs.SwitchableTrackingInputs
+import com.learnrun.core.simulator.scenario.Scenario
+import com.learnrun.core.simulator.scenario.ScenarioParser
+import com.learnrun.core.simulator.time.VirtualTimeline
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers as CoroutineDispatchers
+
+/**
+ * 시뮬레이션 실행 세션(T041, data-model 4절).
+ *
+ * DISABLED → READY(앱에서 켬) → PREPARING(검증·저장 공간·초기 데이터·입력 모드 잠금·앱 run 시작) → PLAYING ↔ PAUSED →
+ * COMPLETED(종료 명령으로 결과 저장 완료)·STOPPED(개발자 중단)·FAILED.
+ *
+ * - 실행 준비 때 새 테스트 저장 공간을 열고 initialData를 복원한 뒤 가상 입력을 설치한다. 그래서 앱 run은 시나리오 시작 시각에 시작한다.
+ * - 앱 run은 기존 controller로 시작하고, 시작 조건이 시나리오와 다르면 준비를 거절한다. 시작 성공을 확인한 뒤에야 입력을 공급한다.
+ * - 진행 목표는 실제 경과 시간 × 배속이고, 그 사이 가상 deadline은 [VirtualTimeline]이 모두 순서대로 처리한다.
+ * - 일시정지는 진행기만 멈춘다. 앱 달리기를 일시정지하지 않는다.
+ * - 끝나면(완료·중단·실패) 가상 입력을 걷고 운영 저장 공간으로 돌아간다. 관찰 스트림과 실행 로그는 남겨 웹에서 결과를 볼 수 있다.
+ */
+class SimulatorSession(
+    private val storage: SimulatorStorage,
+    private val seeder: InitialDataSeeder,
+    private val databases: UserDatabaseProvider,
+    private val stages: StageRepository,
+    private val controller: RunSessionController,
+    private val reader: RunSessionReader,
+    private val voice: VoiceGuidance,
+    private val logs: ExecutionLogStore,
+    private val elapsedRealtimeMs: () -> Long = SystemClock::elapsedRealtime,
+) {
+    enum class State { DISABLED, READY, PREPARING, PLAYING, PAUSED, COMPLETED, STOPPED, FAILED }
+
+    data class Status(
+        val state: State,
+        val simulationId: String? = null,
+        val scenarioName: String? = null,
+        val speed: Int = 1,
+        val virtualAtMs: Long = 0,
+        val endAtMs: Long? = null,
+        val message: String? = null,
+    ) {
+        val running: Boolean get() = state == State.PLAYING || state == State.PAUSED
+    }
+
+    private class Active(
+        val scenario: Scenario,
+        val simulationId: String,
+        val timeline: VirtualTimeline,
+        val publisher: ObservationPublisher,
+        val log: ExecutionLogStore.Writer,
+        val jobs: MutableList<Job> = mutableListOf(),
+        @Volatile var stopping: Boolean = false,
+    )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val scope = CoroutineScope(SupervisorJob() + CoroutineDispatchers.Default.limitedParallelism(1))
+    private val mutex = Mutex()
+    private val statusFlow = MutableStateFlow(Status(State.DISABLED))
+    private val streamFlow = MutableStateFlow<ObservationStream?>(null)
+
+    @Volatile
+    private var active: Active? = null
+
+    val status: StateFlow<Status> = statusFlow.asStateFlow()
+
+    /** 웹 서버가 읽는 지금(또는 마지막) 실행의 관찰 스트림. */
+    val stream: StateFlow<ObservationStream?> = streamFlow.asStateFlow()
+
+    fun enable() = statusFlow.update { if (it.state == State.DISABLED) it.copy(state = State.READY) else it }
+
+    fun disable() {
+        if (statusFlow.value.running || statusFlow.value.state == State.PREPARING) return
+        statusFlow.value = Status(State.DISABLED)
+    }
+
+    /** 새 실행을 준비하고 앱 run을 시작한다. 실패하면 FAILED이고 입력은 시작하지 않는다. */
+    suspend fun start(
+        scenario: Scenario,
+        speed: Int,
+    ): Status =
+        mutex.withLock {
+            val current = statusFlow.value.state
+            check(current in RESTARTABLE) { "$current 상태에서는 새 실행을 시작할 수 없다" }
+            require(speed in ScenarioParser.SPEEDS) { "배속은 1, 10, 60 중 하나다" }
+            val simulationId = UUID.randomUUID().toString()
+            statusFlow.value = Status(State.PREPARING, simulationId, scenario.name, speed, 0, scenario.endAtMs)
+            try {
+                prepare(scenario, simulationId, speed)
+            } catch (e: Exception) {
+                fail("준비하지 못했다: ${e.message}")
+            }
+            statusFlow.value
+        }
+
+    private suspend fun prepare(
+        scenario: Scenario,
+        simulationId: String,
+        speed: Int,
+    ) {
+        // 앱에서 실시간 조작하는 실행은 1초 이하 간격만 받는다(web-protocol 3절).
+        if (scenario.inputIntervalMs > MAX_APP_INTERVAL_MS) return fail("앱 재생은 inputIntervalMs ${MAX_APP_INTERVAL_MS}ms 이하만 된다")
+        storage.enter(simulationId, fresh = true)
+        when (val restored = seeder.restore(scenario)) {
+            is DomainResult.Failure -> return fail("초기 데이터를 복원하지 못했다: ${restored.error}")
+            is DomainResult.Success -> Unit
+        }
+        val userId = databases.currentUserId() ?: return fail("로그인한 계정이 없다")
+        val runId = Id(UUID.randomUUID())
+        val record =
+            when (val decoded = SimulatorStart.record(scenario, runId, userId)) {
+                is DomainResult.Success -> decoded.value
+                is DomainResult.Failure -> return fail("시작 조건을 읽지 못했다: ${decoded.error}")
+            }
+
+        val timeline = VirtualTimeline(scenario.clock, initialSpeed = speed)
+        val generator = InputGenerator(scenario, watchEnabled = record.mode == RunMode.PHONE_WATCH)
+        val log = logs.open(simulationId)
+        val publisher =
+            ObservationPublisher(
+                scenario = scenario,
+                simulationId = simulationId,
+                playback = { statusFlow.value.let { PlaybackView(it.state.name, it.speed, timeline.nowMs) } },
+                runSnapshot = { reader.snapshot.value },
+                sink = log::append,
+            )
+        val run = Active(scenario, simulationId, timeline, publisher, log)
+        active = run
+        streamFlow.value = publisher.stream
+
+        val bridge =
+            SimulatorInputBridge(
+                scenario = scenario,
+                timeline = timeline,
+                generator = generator,
+                controller = controller,
+                scope = scope,
+                onTick = { tick -> onTick(run, generator, tick) },
+                onCommand = { atMs, action, result -> publisher.command(atMs, action.name, result) },
+            )
+        // 시작 전에 가상 입력·시계를 설치해 앱 run이 시나리오 시작 시각에 시작하게 한다.
+        SwitchableTrackingInputs.install(bridge.inputs)
+
+        val request = SimulatorStart.startRequest(scenario, record, runId)
+        val policyInput =
+            when (val input = SimulatorStart.policyInput(scenario, record.kind)) {
+                is DomainResult.Success -> input.value
+                is DomainResult.Failure -> return fail("정책 입력을 읽지 못했다: ${input.error}")
+            }
+        when (val prepared = stages.prepareStart(request)) {
+            is DomainResult.Failure -> {
+                return fail("시작을 준비하지 못했다: ${prepared.error}")
+            }
+
+            is DomainResult.Success -> {
+                val mismatches = SimulatorStart.startMismatches(record, prepared.value)
+                if (mismatches.isNotEmpty()) return fail("앱 시작 조건이 시나리오와 다르다: ${mismatches.joinToString()}")
+            }
+        }
+        observe(run)
+        when (val started = controller.start(RunStartRequest(request, policyInput))) {
+            is DomainResult.Failure -> return fail("앱 달리기를 시작하지 못했다: ${started.error}")
+            is DomainResult.Success -> Unit
+        }
+        statusFlow.update { it.copy(state = State.PLAYING) }
+        bridge.startSupply()
+        // 실제 시간 기준점은 재생을 시작한 이 순간이다. 코루틴이 늦게 돌아도 그 사이 시간을 잃지 않는다.
+        val playingSince = elapsedRealtimeMs()
+        run.jobs += scope.launch { tick(run, playingSince) }
+    }
+
+    // 실제 경과 시간에 배속을 곱해 진행한다. 일시정지 중에는 진행기가 진행하지 않는다.
+    private suspend fun tick(
+        run: Active,
+        since: Long,
+    ) {
+        var last = since
+        while (scope.isActive && active === run) {
+            delay(TICK_MS)
+            val now = elapsedRealtimeMs()
+            try {
+                run.timeline.advanceReal(now - last)
+            } catch (e: IOException) {
+                abort(run, "실행 로그를 쓰지 못했다: ${e.message}")
+                return
+            } catch (e: Exception) {
+                abort(run, "가상 입력을 공급하지 못했다: ${e.message}")
+                return
+            }
+            last = now
+            statusFlow.update { if (it.simulationId == run.simulationId) it.copy(virtualAtMs = run.timeline.nowMs) else it }
+        }
+    }
+
+    private fun onTick(
+        run: Active,
+        generator: InputGenerator,
+        tick: InputTick,
+    ) {
+        val position = generator.track.positionAt(generator.runner.trueDistanceMeters)
+        run.publisher.truePosition(position.lat, position.lon)
+        run.publisher.inputs(tick)
+    }
+
+    private fun observe(run: Active) {
+        run.jobs +=
+            scope.launch {
+                reader.events.collect { event ->
+                    run.publisher.runEvent(run.timeline.nowMs, event)
+                    if (event is RunEvent.Finished) finished(run)
+                }
+            }
+        run.jobs += scope.launch { reader.snapshot.collect { snapshot -> snapshot?.let { run.publisher.engine(run.timeline.nowMs, it) } } }
+        run.jobs += scope.launch { voice.results.collect { run.publisher.coaching(run.timeline.nowMs, it) } }
+    }
+
+    fun pause() {
+        val run = active ?: return
+        if (statusFlow.value.state != State.PLAYING) return
+        run.timeline.paused = true
+        statusFlow.update { it.copy(state = State.PAUSED) }
+    }
+
+    fun resume() {
+        val run = active ?: return
+        if (statusFlow.value.state != State.PAUSED) return
+        run.timeline.paused = false
+        statusFlow.update { it.copy(state = State.PLAYING) }
+    }
+
+    fun setSpeed(speed: Int) {
+        require(speed in ScenarioParser.SPEEDS) { "배속은 1, 10, 60 중 하나다" }
+        active?.timeline?.speed = speed
+        statusFlow.update { it.copy(speed = speed) }
+    }
+
+    /** 개발자 중단. 앱 run을 기존 controller로 끝내고 결과 저장이 끝나면 STOPPED다. */
+    suspend fun stop() {
+        val run = active ?: return
+        if (!statusFlow.value.running) return
+        run.stopping = true
+        run.timeline.paused = false
+        if (controller.finish(FinishReason.USER) is DomainResult.Failure) abort(run, "앱 달리기를 끝내지 못했다")
+    }
+
+    private suspend fun finished(run: Active) {
+        val state = if (run.stopping) State.STOPPED else State.COMPLETED
+        run.publisher.finished(run.timeline.nowMs, state.name, null)
+        close(run)
+        statusFlow.update { it.copy(state = state, virtualAtMs = run.timeline.nowMs) }
+    }
+
+    private suspend fun abort(
+        run: Active,
+        message: String,
+    ) {
+        runCatching { controller.finish(FinishReason.USER) }
+        runCatching { run.publisher.finished(run.timeline.nowMs, State.FAILED.name, message) }
+        close(run)
+        statusFlow.update { it.copy(state = State.FAILED, message = message) }
+    }
+
+    private suspend fun fail(message: String) {
+        active?.let { close(it) } ?: release()
+        statusFlow.update { it.copy(state = State.FAILED, message = message) }
+    }
+
+    private suspend fun close(run: Active) {
+        if (active === run) active = null
+        run.jobs.forEach { it.cancel() }
+        runCatching { run.log.close() }
+        release()
+    }
+
+    // 가상 입력을 걷고 운영 저장 공간으로 돌아간다.
+    private suspend fun release() {
+        SwitchableTrackingInputs.clear()
+        storage.leave()
+    }
+
+    private companion object {
+        const val TICK_MS = 50L
+        const val MAX_APP_INTERVAL_MS = 1_000L
+        val RESTARTABLE = setOf(State.READY, State.COMPLETED, State.STOPPED, State.FAILED)
+    }
+}
+
+/** 실행 로그를 보관하는 곳. */
+fun executionLogRoot(filesDir: File): File = File(filesDir, "simulator/executions")

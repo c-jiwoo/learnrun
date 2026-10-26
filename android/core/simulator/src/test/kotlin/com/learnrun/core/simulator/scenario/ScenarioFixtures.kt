@@ -24,6 +24,7 @@ object ScenarioFixtures {
             put("checkIn", JsonNull)
             putJsonArray("weather") {}
             putJsonObject("startCondition") { put("mode", "PHONE") }
+            put("stage", JsonNull)
             putJsonObject("externalResponses") {
                 put("weather", JsonNull)
                 put("dem", JsonNull)

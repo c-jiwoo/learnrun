@@ -1,0 +1,278 @@
+package com.learnrun.app.simulator
+
+import com.learnrun.app.simulator.SimulatorSession.State
+import com.learnrun.app.simulator.storage.ExecutionLogStore
+import com.learnrun.app.simulator.storage.InitialDataSeeder
+import com.learnrun.app.simulator.storage.SimulatorStorage
+import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.repository.ProfileRepositoryImpl
+import com.learnrun.core.data.repository.StageRepositoryImpl
+import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.stage.StageRuleEngineImpl
+import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.GuidanceRequest
+import com.learnrun.core.domain.tracking.GuidanceResult
+import com.learnrun.core.domain.tracking.GuidanceTicket
+import com.learnrun.core.domain.tracking.RecoveryDecision
+import com.learnrun.core.domain.tracking.RecoveryPrompt
+import com.learnrun.core.domain.tracking.RunEvent
+import com.learnrun.core.domain.tracking.RunSample
+import com.learnrun.core.domain.tracking.RunSessionController
+import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.core.domain.tracking.RunSessionSnapshot
+import com.learnrun.core.domain.tracking.RunStartRequest
+import com.learnrun.core.domain.tracking.VoiceGuidance
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.simulator.inputs.SwitchableTrackingInputs
+import com.learnrun.core.simulator.scenario.CanonicalJson
+import com.learnrun.core.simulator.scenario.Scenario
+import com.learnrun.core.simulator.scenario.ScenarioParseResult
+import com.learnrun.core.simulator.scenario.ScenarioResources
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * T041·T042·T043: 세션 상태 전이, 실행 준비 때 저장 공간·초기 데이터·가상 입력 잠금, 시작 조건 불일치 거절, 끝나면 입력·저장 공간 정리, 실행 로그 보관.
+ * 앱 controller는 시작·종료만 흉내 내고, 저장 공간·초기 데이터·004 시작 준비는 실제 Room 구현을 쓴다.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = android.app.Application::class)
+class SimulatorSessionTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val account = Id(UUID.fromString("00000000-0041-4000-8000-000000000001"))
+    private lateinit var databases: UserDatabaseProvider
+    private lateinit var storage: SimulatorStorage
+    private lateinit var logRoot: File
+    private val controller = FakeController()
+    private var elapsed = 0L
+
+    private class FakeController : RunSessionController {
+        val reader = FakeReader()
+        val starts = mutableListOf<RunStartRequest>()
+        var installedAtStart: Boolean? = null
+        var clockAtStart: Instant? = null
+
+        override suspend fun start(request: RunStartRequest): DomainResult<RunId> {
+            starts += request
+            installedAtStart = SwitchableTrackingInputs.current() != null
+            clockAtStart = SwitchableTrackingInputs.current()?.clock?.now()
+            reader.events.emit(RunEvent.Started(request.start.runId!!))
+            return DomainResult.Success(request.start.runId!!)
+        }
+
+        override suspend fun pause() = DomainResult.Success(Unit)
+
+        override suspend fun resume() = DomainResult.Success(Unit)
+
+        override suspend fun finish(reason: FinishReason): DomainResult<Unit> {
+            reader.events.emit(RunEvent.Finished(starts.last().start.runId!!))
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun setMetronome(enabled: Boolean) = DomainResult.Success(Unit)
+
+        override suspend fun recover(decision: RecoveryDecision) = DomainResult.Success(Unit)
+
+        override fun observeRecovery(): Flow<RecoveryPrompt?> = flowOf(null)
+    }
+
+    private class FakeReader : RunSessionReader {
+        override val snapshot: StateFlow<RunSessionSnapshot?> = MutableStateFlow(null)
+        override val events = MutableSharedFlow<RunEvent>(extraBufferCapacity = 64)
+        override val samples: SharedFlow<RunSample> = MutableSharedFlow()
+    }
+
+    private object NoVoice : VoiceGuidance {
+        override fun request(req: GuidanceRequest) = GuidanceTicket(0)
+
+        override val results: SharedFlow<GuidanceResult> = MutableSharedFlow()
+    }
+
+    private fun load(name: String): Scenario = (ScenarioResources.load(name) as ScenarioParseResult.Valid).scenario
+
+    private fun session(scenario: Scenario): SimulatorSession {
+        val clock = FixedClock(scenario.clock.startedAt.toInstant(), scenario.clock.zoneId)
+        val ids = SeededIdGenerator(41)
+        val outbox = OutboxWriter(ids)
+        lateinit var provider: UserDatabaseProvider
+        storage = SimulatorStorage(context) { provider }
+        provider = UserDatabaseProvider(context, storage).also { databases = it }
+        runBlocking { provider.open(account) }
+        val stages = StageRepositoryImpl(provider, outbox, clock, StageRuleEngineImpl(), ids)
+        val seeder = InitialDataSeeder(provider, outbox, ProfileRepositoryImpl(provider, outbox, clock, ids), stages)
+        return SimulatorSession(
+            storage,
+            seeder,
+            provider,
+            stages,
+            controller,
+            controller.reader,
+            NoVoice,
+            ExecutionLogStore(logRoot),
+            { elapsed },
+        )
+    }
+
+    @Before
+    fun setUp() {
+        logRoot = File(context.filesDir, "sim-test-${UUID.randomUUID()}")
+        SwitchableTrackingInputs.clear()
+    }
+
+    @After
+    fun tearDown() =
+        runBlocking {
+            SwitchableTrackingInputs.clear()
+            if (::databases.isInitialized) databases.lock()
+            logRoot.deleteRecursively()
+            context.databaseList().filter { it.contains(account.toString()) }.forEach { context.deleteDatabase(it) }
+        }
+
+    private fun awaitState(
+        session: SimulatorSession,
+        state: State,
+    ) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (session.status.value.state != state && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertEquals(session.status.value.message, state, session.status.value.state)
+    }
+
+    // 준비하면 테스트 공간에서 가상 입력을 잠근 채 앱 run을 시작하고, 중단하면 입력·저장 공간을 정리한다.
+    // (Robolectric 임시 경로에 테스트 이름이 들어가 Windows 경로 길이를 넘지 않게 이름을 짧게 둔다.)
+    @Test
+    fun `준비부터 중단·정리까지`() {
+        val scenario = load("normal-run")
+        val session = session(scenario)
+        assertEquals(State.DISABLED, session.status.value.state)
+        session.enable()
+        assertEquals(State.READY, session.status.value.state)
+
+        runBlocking { session.start(scenario, speed = 60) }
+
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        assertEquals(true, controller.installedAtStart)
+        assertTrue(storage.transmissionBlocked())
+        assertNotNull(session.stream.value)
+        // 앱 run 시작 시각은 시나리오 시작 시각이다.
+        assertEquals(scenario.clock.startedAt.toInstant(), controller.clockAtStart)
+
+        // 실제 1초가 지나면 배속 60으로 가상 60초가 진행한다.
+        elapsed += 1_000
+        val deadline = System.currentTimeMillis() + 5_000
+        while (session.status.value.virtualAtMs < 60_000 && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertEquals(60_000L, session.status.value.virtualAtMs)
+
+        session.pause()
+        assertEquals(State.PAUSED, session.status.value.state)
+        elapsed += 10_000
+        Thread.sleep(200)
+        assertEquals(60_000L, session.status.value.virtualAtMs)
+        session.resume()
+        assertEquals(State.PLAYING, session.status.value.state)
+
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+        assertNull(SwitchableTrackingInputs.current())
+        assertTrue(!storage.transmissionBlocked())
+        // 실행 로그는 남는다.
+        val id = session.status.value.simulationId!!
+        val lines = ExecutionLogStore(logRoot).lines(id)
+        assertTrue(lines.any { it.contains("\"type\":\"input.batch\"") })
+        assertTrue(lines.last().contains("\"type\":\"execution.finished\"") && lines.last().contains("STOPPED"))
+    }
+
+    // 시작 조건이 다르면 앱 run과 입력을 시작하지 않고 FAILED다.
+    @Test
+    fun `시작 조건 불일치는 실패`() {
+        val original = load("normal-run")
+        val stage = original.initialData.getValue("stage").jsonObject
+        val foundation = stage.getValue("foundation").jsonObject
+        val state = foundation.getValue("stage").jsonObject
+        val changed =
+            original.initialData.put(
+                "stage",
+                stage.put("foundation", foundation.put("stage", state.put("currentStageNumber", JsonPrimitive(4)))),
+            )
+        val scenario =
+            original.copy(
+                initialData = changed,
+                baseline = original.baseline.copy(initialDataHash = CanonicalJson.sha256(changed)),
+            )
+        val session = session(scenario)
+        session.enable()
+
+        runBlocking { session.start(scenario, speed = 1) }
+
+        assertEquals(State.FAILED, session.status.value.state)
+        assertTrue(
+            session.status.value.message!!
+                .contains("currentStageNumber"),
+        )
+        assertTrue(controller.starts.isEmpty())
+        assertNull(SwitchableTrackingInputs.current())
+        assertTrue(!storage.transmissionBlocked())
+    }
+
+    // 저장된 종료 명령으로 run이 끝나면 COMPLETED이고, 새 실행을 시작해도 이전 로그는 남는다.
+    @Test
+    fun `완료 뒤 다시 시작`() {
+        val scenario = load("normal-run")
+        val session = session(scenario)
+        session.enable()
+        runBlocking { session.start(scenario, speed = 60) }
+
+        // 저장된 종료 명령이 controller.finish를 부르면 Finished로 끝난다.
+        elapsed += scenario.endAtMs / 60 + 1_000
+        awaitState(session, State.COMPLETED)
+        assertNull(SwitchableTrackingInputs.current())
+
+        val first = session.status.value.simulationId
+        runBlocking { session.start(scenario, speed = 60) }
+        assertEquals(State.PLAYING, session.status.value.state)
+        assertTrue(first != session.status.value.simulationId)
+        // 이전 실행 로그는 그대로 보관한다.
+        assertTrue(first in ExecutionLogStore(logRoot).archived())
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+    }
+
+    @Test
+    fun `실행 로그는 같은 id로 덮어쓰지 않는다`() {
+        val store = ExecutionLogStore(File(context.filesDir, "log-${UUID.randomUUID()}"))
+        store.open("sim-a").close()
+
+        assertTrue(runCatching { store.open("sim-a") }.exceptionOrNull() is java.io.IOException)
+        assertTrue(runCatching { store.open("../escape") }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    private fun JsonObject.put(
+        key: String,
+        value: kotlinx.serialization.json.JsonElement,
+    ): JsonObject = JsonObject(toMutableMap().also { it[key] = value })
+}
