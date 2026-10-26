@@ -40,6 +40,15 @@ class StoredWatchPrepStore(
             }
         }
 
+    override suspend fun clear(): DomainResult<Unit> =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                // AtomicFile.delete는 본 파일과 .bak을 함께 지운다. 지울 게 없어도 성공이다.
+                file.delete()
+                if (file.baseFile.exists()) DomainResult.Failure(DomainError.Unavailable()) else DomainResult.Success(Unit)
+            }
+        }
+
     override suspend fun write(envelope: WatchPrepEnvelope): DomainResult<Unit> =
         withContext(Dispatchers.IO) {
             mutex.withLock {

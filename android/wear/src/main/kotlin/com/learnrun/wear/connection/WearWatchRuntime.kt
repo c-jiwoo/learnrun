@@ -8,6 +8,7 @@ import com.learnrun.core.data.watch.WatchPrepReceiver
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.LocationFix
+import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchMessage
 import com.learnrun.core.domain.watch.WatchRunRecordAck
@@ -20,6 +21,7 @@ import com.learnrun.wear.sensor.WearGpsState
 import com.learnrun.wear.sensor.WearSensorSample
 import com.learnrun.wear.storage.BufferedWatchSampleStore
 import com.learnrun.wear.storage.StoredWatchRunStore
+import com.learnrun.wear.storage.WearAccountDeletionHandler
 import com.learnrun.wear.ui.WearHaptics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -56,14 +58,27 @@ class WearWatchRuntime private constructor(
     private val applier = WatchCommandApplier()
     private val sensor = WearExerciseSensor(appContext)
     private val outbox = GmsWearPhoneOutbox(appContext)
-    private val retry = WearRetrySender(outbox, BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME)))
+    private val buffer = BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME))
+    private val retry = WearRetrySender(outbox, buffer)
     private val sender = WearLiveSender(retry)
     private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
     private val measurement = StreamingMeasurement()
-    val prepReceiver = WatchPrepReceiver(StoredWatchPrepStore(appContext.filesDir), DomainSystemClock)
+    private val prepStore = StoredWatchPrepStore(appContext.filesDir)
+    val prepReceiver = WatchPrepReceiver(prepStore, DomainSystemClock)
     private val runStore = StoredWatchRunStore(File(appContext.filesDir, StoredWatchRunStore.DIRECTORY))
     private val transfer = WearRunTransferSender(outbox, runStore, DomainSystemClock)
     private val haptics = WearHaptics(appContext)
+
+    // 계정 삭제 요청으로 준비값·실시간 버퍼·미전송 WATCH 기록을 지운다(T047).
+    // 지운 뒤 화면을 다시 계산해 지워진 기록 요약이 남지 않게 한다.
+    // 측정 중(PHONE_WATCH 송신 또는 WATCH 단독 기록)이면 지우지 않고 미룬다.
+    private val deletion =
+        WearAccountDeletionHandler(
+            prep = prepStore,
+            buffer = buffer,
+            clearRecords = { runStore.clear().also { runController.onTransferred() } },
+            isMeasuring = { measurement.streamingRun != null || runController.isRunning },
+        )
 
     /** WATCH 단독 달리기(US6). 화면이 상태를 구독하고 조작을 넘긴다. */
     val runController: WearRunController =
@@ -85,6 +100,7 @@ class WearWatchRuntime private constructor(
             elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos,
             onPacketAck = retry::onAck,
             prepReceiver = prepReceiver,
+            onDeleteAccount = deletion::handle,
             onRecordAck = { ack ->
                 transfer.onAck(ack)
                 runController.onTransferred()
@@ -119,7 +135,8 @@ class WearWatchRuntime private constructor(
 
     fun receive(message: WatchMessage) {
         queue.trySend(message)
-        // phone에서 메시지가 왔으면 연결된 것이다. 끊긴 동안 남은 packet을 보낸다.
+        // phone에서 메시지가 왔으면 연결된 것이다. 끊긴 동안 남은 packet을 보낸다. 계정 삭제 요청은 지울 데이터라 보내지 않는다.
+        if (message is DeleteAccountData) return
         scope.launch {
             retry.flushQuietly(message)
             if (message !is WatchRunRecordAck && transfer.hasPending()) transfer.flushQuietly()
