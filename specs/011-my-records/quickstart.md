@@ -38,6 +38,15 @@
 | `REWARD_HEADER` | 012 누적 1,240XP·연속 3주·최고 5주, 004 완료 4·N 3 | 상단 "4/3회 완료"와 012 값, 상세에 해당 run 적립 내역 |
 | `DURATION_CONTINUOUS` | 시간 축 목표 20분, 10분 이동·5분 휴식·10분 이동, maxContinuous=10분, achieved=false | 전체 이동 20분·최대 연속 10분·미달(SC-013). 과거 null이면 "정보 없음" |
 
+`LIST_500`은 기존 `:benchmark` 모듈의 `RecordsBenchmark`로 실행한다. 대상은 release 설정과 R8을 쓰는 `serverBenchmark`이며, benchmark 전용 진입점에서 실제 Room·목록 저장소·화면을 사용한다. DB 500건 준비는 측정 전에 끝내고, 기록 화면 진입 후 조회 시작부터 첫 30개를 그릴 때까지 5회 모두 1초 이내인지 확인한다.
+
+```powershell
+# android 디렉터리, 연결된 기기에서 실행
+.\gradlew.bat :benchmark:connectedBenchmarkAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.learnrun.benchmark.RecordsBenchmark"
+```
+
+Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다. 에뮬레이터에서 진단하려면 `"-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR"`를 추가하고, 결과에는 에뮬레이터 사용과 실기기 미검증을 명시한다.
+
 ## 2. 최근 7일·이번 주 (US2, FR-006~010, SC-003)
 
 | 시나리오 | 입력 | 기대 결과 |

@@ -83,6 +83,7 @@ class UserDatabaseProvider(
                     StageMigrations.MIGRATION_8_9,
                     RecordsMigrations.MIGRATION_10_11,
                     RecordsMigrations.MIGRATION_11_12,
+                    RecordsMigrations.MIGRATION_12_13,
                 ).build()
     }
 }
