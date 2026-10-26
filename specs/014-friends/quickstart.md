@@ -2,7 +2,7 @@
 
 구현 후 아래 순서로 검증한다. 계정은 A·B·C 셋을 쓴다. 서버 테스트는 Testcontainers에서 seed로 만들고, 앱 검증은 fake flavor(`FakeFriendsApi`의 계정 전환)나 개발 서버에 가입한 테스트 계정으로 한다. 달리기 기록은 001 `SampleRunGenerator`(core/fixtures) 표본을 debug 앱에서 주입하고 일반 `runs:sync`로 올린다. 기준 시간대는 `Asia/Seoul`이다. 서버 시각은 테스트에서 주입 `Clock`으로 옮긴다.
 
-FCM 실제 전송은 012 push 기반(research R3)이 들어간 뒤에만 확인할 수 있다. 그 전에는 서버를 `push.provider=log`로 띄우고 로그의 payload로 확인한다.
+FCM 실제 전송은 Firebase 프로젝트·service account와 014 Phase 6(token 등록·`FcmSender`·`LearnRunMessagingService`, research R3)이 준비된 뒤에만 확인할 수 있다. 그 전에는 서버를 `learnrun.friends.push.provider=log`(기본)로 띄우고 로그의 payload로 확인한다.
 
 ## 준비
 
@@ -18,7 +18,7 @@ cd android
 cd ../server
 docker compose -f compose.yaml up -d
 ./gradlew test --tests 'com.learnrun.friends.*'
-./gradlew bootRun --args='--spring.profiles.active=local --push.provider=log'
+./gradlew bootRun --args='--spring.profiles.active=local --learnrun.friends.push.provider=log'
 ```
 
 앱에서 친구 기능을 보려면 debug 빌드의 `AppFeatureFlags.friendsEnabled`를 켠다. 링크 검증은 `adb shell am start -a android.intent.action.VIEW -d "learnrun://friend?code=ABCD2345"`로 custom scheme을 먼저 확인하고, App Links는 assetlinks 배포 뒤 확인한다(research R5).
@@ -74,6 +74,17 @@ A는 "내 달리기 알리기" 켜짐, B·C는 A의 친구이고 "친구 달리�
 | 33 | US3-5, FR-022 | OS 알림 권한 거부 또는 `friends` 채널 끔 | 받기 항목 옆 "알림 권한이 없어 받을 수 없어요"와 설정 이동 |
 | 34 | US3-6, FR-021 | 기기 1에서 바꾼 뒤 기기 2 로그인 | 같은 값. 첫 친구 질문도 다시 안 물음 |
 | 35 | 오프라인 | 비행기 모드에서 설정 토글 / 요청 보내기 | 토글은 저장되고 연결 뒤 반영 / "인터넷에 연결하면 할 수 있어요" |
+
+## push 기기 (Phase 6, research R3)
+
+| # | spec 기준 | 절차 | 기대 결과 |
+| --- | --- | --- | --- |
+| 36 | R3 | A가 로그인 | `PUT /me/push-devices/{deviceId}` 204, `push_devices` 1행. 응답·로그에 token 원문 없음 |
+| 37 | R3 | 같은 기기에서 B로 바꿔 로그인 | A 행이 지워지고 B 행만 남음(같은 token) |
+| 38 | R3 | A가 로그아웃 | `DELETE` 204, A 행 없음. 실패해도 로그아웃은 됨 |
+| 39 | R11 | A가 계정 삭제 | A의 `push_devices` 행이 바로 지워지고, A에게 가던 친구 알림이 더 가지 않음 |
+| 40 | R3 실패 처리 | fake FCM transport가 `UNREGISTERED`를 돌려줌 / `UNAVAILABLE` 두 번 뒤 성공 | 그 행 삭제 / 세 번째 시도에서 전송, 원래 요청은 모두 성공 |
+| 41 | US2 실기기 | Firebase 프로젝트 준비 뒤 `push.provider=fcm`, 기기 두 대 | 요청·수락·달리기 알림이 실제로 오고, 탭하면 친구 탭이 열림 |
 
 ## 개인정보 (FR-023)
 
