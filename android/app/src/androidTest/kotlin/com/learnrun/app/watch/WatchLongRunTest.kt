@@ -1,0 +1,119 @@
+package com.learnrun.app.watch
+
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.learnrun.core.data.watch.WatchLiveDataSource
+import com.learnrun.core.data.watch.WatchMessageCodec
+import com.learnrun.core.data.watch.WatchMessageInbox
+import com.learnrun.core.domain.tracking.WatchLiveSample
+import com.learnrun.core.domain.watch.WatchClockSync
+import com.learnrun.core.domain.watch.WatchLivePacket
+import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.fixtures.watch.WatchScenarios
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * T045 장시간 재생. 6시간(1초 간격 21,600개) live packet을 실제 코덱 바이트를 거쳐 [WatchLiveDataSource]에 넣고
+ * 메모리 증가, 순서, 중복, 처리 지연을 잰다. 수치는 logcat `WatchLongRunTest`에 남긴다.
+ *
+ * 여러 미전송 기록(종료 기록) 재생과 001 저장 지연은 US6(MR !177)가 dev에 들어온 뒤 `WatchRecordImporter`로 더한다.
+ */
+@RunWith(AndroidJUnit4::class)
+class WatchLongRunTest {
+    private val scope = CoroutineScope(Dispatchers.Default)
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+    }
+
+    @Test
+    fun sixHoursOfLivePacketsArriveInOrderWithoutDuplicatesOrMemoryGrowth() =
+        runBlocking {
+            val packets = MutableSharedFlow<WatchMessage>(extraBufferCapacity = 1_024)
+            val source =
+                WatchLiveDataSource(
+                    object : WatchMessageInbox {
+                        override fun messages(): Flow<WatchMessage> = packets
+                    },
+                )
+            val received = ArrayList<WatchLiveSample>(SIX_HOURS_SECONDS)
+            val collecting = scope.launch { source.samples(WatchScenarios.RUN_ID).collect { received += it } }
+            source.open(WatchScenarios.RUN_ID, WatchClockSync(offsetNanos = 0, roundTripNanos = 0))
+            delay(200)
+
+            val before = usedHeapBytes()
+            val startedAt = System.nanoTime()
+            // 세 개 중 하나는 워치 재전송처럼 두 번 보낸다. 같은 seq는 한 번만 반영돼야 한다.
+            var sent = 0
+            repeat(SIX_HOURS_SECONDS) { second ->
+                val packet =
+                    WatchLivePacket(
+                        runId = WatchScenarios.RUN_ID,
+                        seq = second.toLong(),
+                        watchElapsedRealtimeNanos = second * NANOS_PER_SECOND,
+                        cadenceSpm = 160.0 + second % 20,
+                        heartRateBpm = 130 + second % 40,
+                        trusted = true,
+                    )
+                val wire = checkNotNull(WatchMessageCodec.decode(checkNotNull(WatchMessageCodec.encode(packet))))
+                packets.emit(wire)
+                sent++
+                if (second % 3 == 0) {
+                    packets.emit(wire)
+                    sent++
+                }
+            }
+            withTimeout(60_000) {
+                while (received.size < SIX_HOURS_SECONDS) delay(20)
+            }
+            val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
+            delay(300)
+            val after = usedHeapBytes()
+            source.close(WatchScenarios.RUN_ID)
+            collecting.cancel()
+
+            val growthMb = (after - before) / 1_048_576.0
+            Log.i(TAG, "packets sent=$sent received=${received.size} elapsedMs=$elapsedMs heapGrowthMb=${"%.1f".format(growthMb)}")
+
+            assertEquals(SIX_HOURS_SECONDS, received.size)
+            received.zipWithNext().forEach { (prev, next) ->
+                assertTrue(
+                    "순서 ${prev.elapsedRealtimeNanos} -> ${next.elapsedRealtimeNanos}",
+                    next.elapsedRealtimeNanos > prev.elapsedRealtimeNanos,
+                )
+            }
+            assertEquals(SIX_HOURS_SECONDS, received.map { it.elapsedRealtimeNanos }.toSet().size)
+            assertTrue("6시간 packet 처리에 ${elapsedMs}ms", elapsedMs < 60_000)
+            // 받은 표본 목록 자체(약 1MB)를 빼고도 seq 집합 등 수신기 상태가 수십 MB로 자라지 않아야 한다.
+            assertTrue("heap +${"%.1f".format(growthMb)}MB", growthMb < 48.0)
+        }
+
+    private fun usedHeapBytes(): Long {
+        val runtime = Runtime.getRuntime()
+        repeat(2) {
+            System.gc()
+            Thread.sleep(100)
+        }
+        return runtime.totalMemory() - runtime.freeMemory()
+    }
+
+    private companion object {
+        const val TAG = "WatchLongRunTest"
+        const val SIX_HOURS_SECONDS = 6 * 60 * 60
+        const val NANOS_PER_SECOND = 1_000_000_000L
+    }
+}
