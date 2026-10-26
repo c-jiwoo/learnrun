@@ -45,7 +45,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <ul>
  *   <li>필드별 last-write: 서버가 받은 순서대로 적용한다. 생략은 유지, nullable 필드의 명시적 null은 삭제다.
- *   <li>온보딩(weeklyFrequency 저장) 뒤 축·목표·목표 거리·주간 빈도는 GoalChange 예약으로만 바꾼다(422 RESERVATION_REQUIRED).
+ *   <li>스테이지 상태가 생긴 뒤 주간 빈도는 GoalChange 예약으로만 바꾼다(422 RESERVATION_REQUIRED). 축·목표·목표 거리는 스테이지 유무와
+ *       관계없이 바로 바꾼다(002 FR-018 개정, T153).
  *   <li>같은 mutationId 재전송은 MutationLedger가 원래 응답을 돌려준다.
  * </ul>
  */
@@ -54,8 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProfileService {
   public static final String SCOPE = "profile:patch";
   public static final String RESERVATION_REQUIRED = "RESERVATION_REQUIRED";
-  private static final List<String> RESERVED_FIELDS =
-      List.of("axis", "goal", "targetDistanceMeters", "weeklyFrequency");
+  private static final String WEEKLY_FREQUENCY = "weeklyFrequency";
   private static final Set<String> EXPERIENCES = Set.of("NEW", "PAST", "CURRENT");
   private static final Set<String> RUN_MODES = Set.of("PHONE", "PHONE_WATCH", "WATCH");
   private static final Set<String> PHONE_POSITIONS = Set.of("POCKET", "ARMBAND", "HAND");
@@ -93,13 +93,11 @@ public class ProfileService {
 
   private ProfileView apply(UUID userId, Map<String, Object> changes) {
     ProfileFields current = load(userId).profile().fields();
-    if (current.weeklyFrequency() != null) {
-      for (String field : RESERVED_FIELDS) {
-        if (changes.containsKey(field)) {
-          throw new BusinessRuleException(
-              RESERVATION_REQUIRED, "목표와 주간 빈도는 다음 주 월요일부터 바뀌도록 예약해 주세요.", Map.of("field", field));
-        }
-      }
+    if (changes.containsKey(WEEKLY_FREQUENCY) && hasStage(userId)) {
+      throw new BusinessRuleException(
+          RESERVATION_REQUIRED,
+          "주간 빈도는 다음 주 월요일부터 바뀌도록 예약해 주세요.",
+          Map.of("field", WEEKLY_FREQUENCY));
     }
     ProfileFields merged = merge(current, changes);
     validate(merged);
@@ -277,6 +275,12 @@ public class ProfileService {
   @SuppressWarnings("unchecked")
   private static <T> T pick(Map<String, Object> changes, String name, T old) {
     return changes.containsKey(name) ? (T) changes.get(name) : old;
+  }
+
+  private boolean hasStage(UUID userId) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM stage_states WHERE user_id = ?)", Boolean.class, userId));
   }
 
   /** 합친 결과의 필드 간 규칙(data-model 2절). Android UserProfile.validate와 같은 규칙이다. */
