@@ -86,4 +86,6 @@ data class PreRunState(
     val gps: GpsStatus = GpsStatus.SEARCHING,
     // 조건을 다 채우기 전에는 시작할 수 없다. 채우는 규칙은 US1~US3에서 붙인다.
     val primaryAction: PreRunPrimaryAction = PreRunPrimaryAction.Start(enabled = false),
+    // PHONE_WATCH 시작 응답을 기다리는 동안의 표시 전용 상태다. 실제 확인·fallback은 013·006이 맡는다.
+    val waitingForWatchStart: Boolean = false,
 )
