@@ -102,13 +102,15 @@ paths:
       summary: 전달한 필드만 갱신
       description: >-
         서버 수신 순서의 필드별 last-write. 생략은 유지, nullable 필드의 null은 삭제다.
-        동일 mutationId 재전송은 재적용하지 않는다. 온보딩 이후 축·목표·목표 거리·주간 빈도
-        직접 변경은 422 RESERVATION_REQUIRED이며 foundation의 GoalChange로 예약한다.
+        동일 mutationId 재전송은 재적용하지 않는다. 스테이지 상태가 생긴 뒤 주간 빈도 직접 변경은
+        422 RESERVATION_REQUIRED이며 foundation의 GoalChange로 예약한다. 축·목표·목표 거리는 바로 바뀐다.
+        축·목표·목표 거리를 보내면 저장 전에 002 목표 범위를 검사하고, 위반은 422이며 error.code·details.code가
+        002 GoalValidationCode, details.field가 위반 필드다(T156).
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProfilePatch'}}}}
       responses:
         '200': {description: 갱신된 값, content: {application/json: {schema: {$ref: '#/components/schemas/ProfileView'}}}}
         '409': {$ref: '#/components/responses/Failure', description: 'MUTATION_CONFLICT. 같은 mutationId에 다른 본문'}
-        '422': {$ref: '#/components/responses/Failure', description: 'RESERVATION_REQUIRED. details.field에 막힌 필드'}
+        '422': {$ref: '#/components/responses/Failure', description: 'RESERVATION_REQUIRED(details.field=weeklyFrequency) 또는 002 GoalValidationCode(details.code·details.field)'}
         default: {$ref: '#/components/responses/Failure'}
   /consent-documents:
     get:
@@ -259,7 +261,7 @@ components:
                 | 422 | AGE_RESTRICTED | `/auth/google` signup. 만 14세 미만 |
                 | 422 | CONSENT_REQUIRED | `/auth/google` signup. AI_FEEDBACK 동의 없음 |
                 | 422 | DELETION_CONFIRMATION_INVALID | `DELETE /me`. 확인 token이 없거나 만료·이미 사용됨 |
-                | 422 | RESERVATION_REQUIRED | `PATCH /me/profile`. 온보딩 뒤 축·목표·목표 거리·주간 빈도 직접 변경. details.field |
+                | 422 | RESERVATION_REQUIRED | `PATCH /me/profile`. 스테이지 상태가 생긴 뒤 주간 빈도 직접 변경. details.field |
                 | 422 | INVALID_TRANSITION | runs:sync 항목(details.reason `JUDGEMENT_NOT_APPLICABLE`·`PROMOTION_NOT_ALLOWED`), foundation:sync(details `id`·`reason`, 예: `STAGE_NUMBER`·`RESERVATION_TRANSITION`·`MEASUREMENT_IMMUTABLE`·`HISTORY_APPEND_ONLY`) |
                 | 422 | CONSENT_REFERENCE_INVALID | runs:sync start 항목. 동의 참조의 종류가 필드와 다름. details `field`(`aiConsentId`·`trainingConsentId`), `reason`=`CONSENT_KIND_MISMATCH` |
                 | 429 | RATE_LIMITED | `/auth/challenges`. 주소별 발급 한도 초과. Retry-After 헤더(초, 1 이상) |
@@ -323,7 +325,8 @@ components:
           pattern: '^[0-9a-f]{16}$'
           description: >-
             1.1.0. 계정마다 서버가 만든 무작위 값의 SHA-256 앞 16자(hex). 계정 식별자를 대신하지 않는다.
-            012 ACCOUNT_DELETED FCM 메시지의 accountHint와 대조하는 데만 쓴다.
+            012 ACCOUNT_DELETED FCM 메시지 대조용으로 더했으나 2026-10-22 012가 FCM을 빼서 지금은 읽는 곳이 없다.
+            하위 호환을 위해 응답에 계속 넣는다.
     RefreshRequest:
       type: object
       additionalProperties: false
