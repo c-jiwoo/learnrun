@@ -1,6 +1,6 @@
 # 014 데이터 모델
 
-공통 타입(`Id`, `Instant`, `LocalDate`, `ZoneId`)과 저장 원칙은 [001 data-model](../001-foundation/data-model.md) "공통 타입·저장 원칙"을 따른다. 서버는 PostgreSQL, 앱은 사용자별 Room DB다. 서버 migration은 구현 시점의 다음 정수 번호를 쓴다(2026-10-23 기준 `V26__friends.sql`. `V014_1` 같은 이름은 Flyway가 14.1로 읽어 이미 적용된 V22 이후 번호보다 앞서므로 쓰지 않는다).
+공통 타입(`Id`, `Instant`, `LocalDate`, `ZoneId`)과 저장 원칙은 [001 data-model](../001-foundation/data-model.md) "공통 타입·저장 원칙"을 따른다. 서버는 PostgreSQL, 앱은 사용자별 Room DB다. 서버 migration은 구현 시점의 다음 정수 번호를 쓴다(작성 시점 `V26__friends.sql`, 실제로는 013·012·001이 V26~V28을 먼저 써서 `V29__friends.sql`. `V014_1` 같은 이름은 Flyway가 14.1로 읽어 이미 적용된 V22 이후 번호보다 앞서므로 쓰지 않는다).
 
 ## 1. spec 엔티티와 저장 표
 
@@ -58,7 +58,7 @@ spec "친구 관계" 상태와 서버 표의 대응:
   - `PENDING → CANCELLED`: 보낸 사람이 받은 사람을 차단.
   - `PENDING/REJECTED → EXPIRED`: `expires_at` 경과 뒤 같은 쌍의 새 요청 직전, 또는 일 1회 정리 job(`FriendRequestExpiryJob`, 만료 30일 지난 `EXPIRED`·`CANCELLED`·`REJECTED` 행 삭제).
   - 최종 상태(`ACCEPTED/EXPIRED/CANCELLED`)에서 되돌리지 않는다.
-- 생성 순서(한 트랜잭션, 쌍 advisory lock): 코드 조회 → 자기 코드 → 차단(내가/상대가) → 이미 친구 → 같은 방향 살아 있는 요청 → 반대 방향 `PENDING`(맞요청이면 수락으로 처리) → 내 친구 수 상한 → 24시간 요청 건수(research R12) → insert. 각 단계의 응답 code는 research R8.
+- 생성 순서(한 트랜잭션, 쌍 advisory lock): 코드 조회 → 자기 코드 → 내가 상대를 차단 → 이미 친구 → 같은 방향 살아 있는 요청(만료 전 `PENDING`·`REJECTED`) → 상대가 나를 차단 → 반대 방향 `PENDING`(맞요청이면 수락으로 처리) → 내 친구 수 상한 → 24시간 요청 건수(research R12) → insert. 상대가 나를 차단한 검사를 살아 있는 요청 뒤에 두어, 받은 요청에서 차단당한 사람도 만료 전까지는 거절과 똑같이 "이미 요청을 보냈어요"를 본다(research R8). 각 단계의 응답 code는 research R8.
 
 ## 4. 친구 관계 — Friendship
 
@@ -125,7 +125,7 @@ spec "친구 관계" 상태와 서버 표의 대응:
 - 저장은 001 `PATCH /me/profile`의 필드별 last-write와 profile outbox를 그대로 쓴다. 다른 기기에서 같은 값이 보인다(spec FR-021).
 - 서버 알림 판정은 판정 시각의 `friendNotificationPublic`(달린 사람)과 `friendNotificationReceive`(받는 사람)를 읽는다.
 
-## 8. 앱 Room 표 (DB version 10 → 11, AutoMigration)
+## 8. 앱 Room 표 (DB version 14 → 15, AutoMigration)
 
 사용자별 DB라 `userId` 열을 두지 않는다. 모두 서버 응답 캐시이고 outbox가 없다(research R10). `GET /me/friends` 응답으로 한 트랜잭션에서 통째로 바꾼다.
 

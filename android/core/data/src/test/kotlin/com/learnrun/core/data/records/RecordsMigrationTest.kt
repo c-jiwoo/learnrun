@@ -63,7 +63,7 @@ class RecordsMigrationTest {
                         snapshot(old, tables)
                     }
                 val db = provider.open(userId)
-                assertEquals(13, db.openHelper.readableDatabase.version)
+                assertEquals(15, db.openHelper.readableDatabase.version)
                 assertEquals(before, snapshot(db.openHelper.readableDatabase, tables))
                 assertEquals(null, db.runCompletionOriginDao().get("old-run"))
                 assertEquals(null, db.runResultViewDao().get(userId.toString(), "old-run"))
@@ -133,7 +133,7 @@ class RecordsMigrationTest {
                     }
                 val db = provider.open(userId)
                 val sqlite = db.openHelper.writableDatabase
-                assertEquals(13, sqlite.version)
+                assertEquals(15, sqlite.version)
                 assertEquals(before, snapshot(sqlite, tables))
                 assertEquals(listOf("old-run"), db.completedRecordsDao().getAll(userId.toString()).map { it.run.id })
                 val projected = CadenceSummaryProjector(db).refresh(userId.toString(), "old-run")!!

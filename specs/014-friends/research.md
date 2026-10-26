@@ -125,8 +125,8 @@
 
 | phraseKey | channel | 원형 |
 | --- | --- | --- |
-| `friend.run_finished.today` | NOTIFICATION | `{nickname}님이 오늘 달리기를 끝냈어요 · {minutes}분` |
-| `friend.run_finished` | NOTIFICATION | `{nickname}님이 달리기를 끝냈어요 · {minutes}분` |
+| `friend.run_finished.today` | NOTIFICATION | `{nickname}님이 오늘 {minutes}분 달리기를 끝냈어요` |
+| `friend.run_finished` | NOTIFICATION | `{nickname}님이 {minutes}분 달리기를 끝냈어요` |
 | `friend.request_received` | NOTIFICATION | `{nickname}님이 친구 요청을 보냈어요` |
 | `friend.request_accepted` | NOTIFICATION | `{nickname}님과 친구가 됐어요` |
 | `friend.share_prompt` | SCREEN | `달리기를 끝내면 친구에게 알릴까요?` |

@@ -63,6 +63,7 @@ Epic: S15P31E104-82
 - [x] T176 Jenkins job 화면을 정리한다. Pipeline Overview와 겹치는 Stage View 플러그인을 빼고, 경고 수집은 파이프라인 끝에서 한 번에 합쳐 차트를 하나만 그린다 (T162 변경) (Jenkinsfile, infra/jenkins/plugins.txt) (S15P31E104-93)
 - [x] T177 Mattermost 빌드 알림에 빌드 번호, 대기열 뒤 건수, MR 작성자(GitLab에서 조회), 소스→대상 브랜치를 넣는다 (T175 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml) (S15P31E104-93)
 - [x] T178 Jenkins 감시 스크립트를 저장소에 넣고 Docker로 띄운다(재부팅 뒤 자동 기동). 머지된 MR·옛 커밋·멈춘 빌드 정리, 대기열 중복 취소, 메모리·디스크·응답 이상 기록 (T159 변경) (infra/watchdog/, infra/README.md) (S15P31E104-93)
+- [x] T181 Jenkins가 열린 MR에 새 커밋이 올라오면 빌드하게 `triggerOpenMergeRequestOnPush`를 `source`로 바꾼다. `never`면 gitlab-plugin이 MR `update` 이벤트를 `triggerOnlyIfNewCommitsPushed`보다 먼저 거절해 커밋을 더 올린 MR이 다시 빌드되지 않았다 (T137 변경) (infra/jenkins/casc/casc.yaml) (S15P31E104-265)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
@@ -262,6 +263,8 @@ Epic: S15P31E104-82
 - [x] T115 [US4] Android에서 서버 변경분을 cursor로 받아 Room에 반영하고 CONFLICT를 병합하는 `ChangePuller`·`ConflictMerger`를 만들어 `SyncCoordinatorImpl`에 연결한다. 완료된 run을 처음 저장하면 `RunCompleted(origin=SYNC_RESTORE)`를 낸다 (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ChangePuller.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/sync/ConflictMerger.kt)
 - [x] T116 [US4] 동기화 대기·지연 상태를 사용자에게 보여 주는 공통 표시(대기 건수, Doze 등으로 늦어짐)를 만든다 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/SyncStatusBanner.kt)
 - [x] T148 run 동기화 서버 코드(`RunSyncService`·`RunQueryService`·payload 검증·entity)와 테스트를 Java로 옮긴다. 계정 잠금·동시성 동작 그대로 (T106~T108·T111~T114 변경) (server/src/main/java/com/learnrun/run/, server/src/test/java/com/learnrun/run/) (S15P31E104-106)
+- [x] T179 [US4] 서버가 24시간 넘게 종료되지 않은 run을 만료로 표시한다(009 T090 결정). 매시간 배치가 `expired_at`·revision·change_log를 쓰고 `RunView`에 `expiredAt`을 더한다. 행은 지우지 않고, 만료 뒤 종료 tracking이 오면 받아서 만료를 푼다 (T113·T114 변경) (server/src/main/java/com/learnrun/run/) (S15P31E104-264)
+- [x] T180 [US4] Android 복원·변경분 수신에서 만료된 미종료 run은 이 기기에 보낼 outbox 행이 없을 때 로컬에서 지운다. 보낼 행이 있으면 두고 전송 뒤 서버가 만료를 푼다 (T095·T115 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/) (S15P31E104-264)
 
 **Checkpoint**: quickstart 1-3(재설치 복원)과 4-1~4-7이 `serverDebug`에서 통과한다.
 
