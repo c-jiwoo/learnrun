@@ -84,7 +84,7 @@ class StageHomeScreenTest {
         composeRule.runOnIdle { assertEquals(listOf(displayed), shown) }
     }
 
-    // 012 T028: 상단 보상 slot은 READY 홈에만 그리고 잠금 화면에는 그리지 않는다.
+    // 012 T028·T045: 상단 보상·하단 카드 slot은 READY 홈에만 그리고 잠금 화면에는 그리지 않는다.
     @Test
     fun topBarSlotShowsOnReadyHomeOnly() {
         val plan = mutableStateOf(readyPlan())
@@ -94,11 +94,14 @@ class StageHomeScreenTest {
                 lockedContent = { Text("잠금 slot") },
                 onStartRun = {},
                 topBarContent = { Text("상단 보상", modifier = Modifier.testTag("engagement_top_bar")) },
+                bottomCardContent = { Text("목표 달성", modifier = Modifier.testTag("engagement_bottom_card")) },
             )
         }
         composeRule.onNodeWithTag("engagement_top_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("engagement_bottom_card").performScrollTo().assertIsDisplayed()
         composeRule.runOnIdle { plan.value = plan.value.copy(readiness = StageReadiness.NEEDS_FIRST_ASSESSMENT) }
         composeRule.onNodeWithTag("engagement_top_bar").assertDoesNotExist()
+        composeRule.onNodeWithTag("engagement_bottom_card").assertDoesNotExist()
         composeRule.onNodeWithText("잠금 slot").assertIsDisplayed()
     }
 

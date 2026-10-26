@@ -86,5 +86,7 @@ tasks.withType<Test> {
     inputs.file(coachRulesSource)
     systemProperty("learnrun.coach.source.path", coachRulesSource.asFile.absolutePath)
     inputs.file(xpRuleCases)
+    // 012 계약(OpenApiContractValidator.forSpec)이 바뀌면 테스트를 다시 돌린다.
+    inputs.file(layout.projectDirectory.file("../specs/012-streak-xp-notifications/contracts/openapi.yaml"))
     systemProperty("learnrun.engagement.xp-cases.path", xpRuleCases.asFile.absolutePath)
 }

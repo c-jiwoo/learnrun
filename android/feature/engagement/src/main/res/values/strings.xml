@@ -3,4 +3,14 @@
     <!-- 011 나의 기록 상단·홈 상단(012 FR-005·FR-011). 시안 241:2·190:2. -->
     <string name="engagement_total_xp_label">누적 XP</string>
     <string name="engagement_xp_unit">XP</string>
+    <string name="engagement_weeks">%1$d주</string>
+    <string name="engagement_best_streak">연속 · 최고 %1$d주</string>
+    <string name="engagement_this_week_label">이번 주 완료</string>
+    <string name="engagement_week_progress">%1$d/%2$s</string>
+    <string name="engagement_streak_unit">연속</string>
+    <!-- 홈 이번 주 목표 달성 카드(012 FR-025, 시안 194:2). -->
+    <string name="engagement_goal_card_title">이번 주 목표를 채웠어요</string>
+    <string name="engagement_goal_card_streak">연속 %1$d주가 됐어요</string>
+    <string name="engagement_goal_card_reminder_rest">이번 주 달리기 알림은 쉬어요</string>
+    <string name="engagement_goal_card_dismiss">닫기</string>
 </resources>

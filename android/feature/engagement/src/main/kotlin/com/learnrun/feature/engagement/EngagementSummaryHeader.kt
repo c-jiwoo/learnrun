@@ -14,19 +14,25 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.engagement.StreakSummary
 
 object EngagementSummaryHeaderTestTags {
     const val TOTAL_XP = "engagement_summary_total_xp"
+    const val CURRENT_STREAK = "engagement_summary_current_streak"
+    const val BEST_STREAK = "engagement_summary_best_streak"
+    const val THIS_WEEK = "engagement_summary_this_week"
 }
 
 /**
- * 011 나의 기록 상단 요약(012 FR-005·FR-011, 시안 241:2). 누적 XP 칸을 그린다. 값은 012 `XpRepository.observeTotal()`이고
- * 홈 상단 [com.learnrun.feature.engagement.home.HomeEngagementBar]와 같은 값이다.
+ * 011 나의 기록 상단 요약(012 FR-005·FR-011, 시안 241:2). 누적 XP, 현재·최고 연속 기록, 이번 주 완료 수/빈도를 세 칸으로 그린다.
+ * 값은 홈 상단 [com.learnrun.feature.engagement.home.HomeEngagementBar]와 같고, 이번 주 완료 수는 004 값을 그대로 쓴다(011 FR-009).
+ * [streak]가 null이면(연속 기록 판정 전) XP 칸만 그린다.
  */
 @Composable
 fun EngagementSummaryHeader(
     totalXp: Int,
     modifier: Modifier = Modifier,
+    streak: StreakSummary? = null,
 ) {
     Row(
         modifier = modifier,
@@ -46,12 +52,44 @@ fun EngagementSummaryHeader(
                 modifier = Modifier.testTag(EngagementSummaryHeaderTestTags.TOTAL_XP),
             )
         }
+        if (streak == null) return@Row
+        SummaryTile(
+            label = stringResource(R.string.engagement_best_streak, streak.bestStreak),
+            labelModifier = Modifier.testTag(EngagementSummaryHeaderTestTags.BEST_STREAK),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_engagement_flame),
+                contentDescription = null,
+                tint = LearnRunTheme.colors.cautionText,
+                modifier = Modifier.size(LearnRunTheme.sizes.icon),
+            )
+            Text(
+                text = stringResource(R.string.engagement_weeks, streak.currentStreak),
+                style = LearnRunTheme.typography.numberMedium,
+                color = LearnRunTheme.colors.textPrimary,
+                modifier = Modifier.testTag(EngagementSummaryHeaderTestTags.CURRENT_STREAK),
+            )
+        }
+        SummaryTile(label = stringResource(R.string.engagement_this_week_label)) {
+            Text(
+                text = weekProgress(streak),
+                style = LearnRunTheme.typography.numberMedium,
+                color = LearnRunTheme.colors.textPrimary,
+                modifier = Modifier.testTag(EngagementSummaryHeaderTestTags.THIS_WEEK),
+            )
+        }
     }
 }
+
+/** "{완료}/{빈도}". 빈도를 넘으면 4/3처럼 실제 수를 보이고, 이번 주 안내가 없으면 빈도 자리에 "-"를 둔다. */
+@Composable
+internal fun weekProgress(streak: StreakSummary): String =
+    stringResource(R.string.engagement_week_progress, streak.thisWeekCompleted, streak.thisWeekFrequency?.toString() ?: "-")
 
 @Composable
 internal fun RowScope.SummaryTile(
     label: String,
+    labelModifier: Modifier = Modifier,
     value: @Composable RowScope.() -> Unit,
 ) {
     LearnRunCard(modifier = Modifier.weight(1f)) {
@@ -60,6 +98,6 @@ internal fun RowScope.SummaryTile(
             horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs),
             content = value,
         )
-        Text(text = label, style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
+        Text(text = label, style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary, modifier = labelModifier)
     }
 }
