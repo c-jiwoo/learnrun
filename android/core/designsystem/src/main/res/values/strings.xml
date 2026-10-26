@@ -7,6 +7,10 @@
     <string name="sync_banner_action_required">동기화하지 못한 기록이 있어요. 확인해 주세요</string>
     <!-- 경로 지도(009 RouteCanvas). 경로 점이 하나도 없을 때 -->
     <string name="route_empty">경로 없음</string>
+    <string name="chart_empty">표시할 기록이 없어요</string>
+    <string name="chart_marker_circle">원</string>
+    <string name="chart_marker_square">사각형</string>
+    <string name="chart_marker_diamond">마름모</string>
     <!-- 상단 바(LearnRunTopBar) 뒤로 버튼 -->
     <string name="top_bar_back">뒤로</string>
 </resources>
