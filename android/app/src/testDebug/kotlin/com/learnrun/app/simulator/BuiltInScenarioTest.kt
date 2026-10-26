@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * T033~T036: 기본 시나리오를 실제 엔진으로 재생해 기대 결과(expected.assertions)와 입력 digest를 확인한다.
+ * T033~T036·T053: 기본 시나리오를 실제 엔진으로 재생해 기대 결과(expected.assertions)와 입력 digest를 확인한다.
  * 기대값은 엔진을 돌린 값을 옮긴 것이 아니라 006 규칙에서 정했다. 근거:
  *
  * normal-run(목표 7:00~7:30/km, 25분 유지, 7:15/km로 26분, 오차·바람 없음)
@@ -45,6 +45,13 @@ import org.robolectric.annotation.Config
  * - one-signal·signal-kind: 곡선이 끝값을 유지해 신호는 하나 열린 채 이어진다.
  * - two-causes: 케이던스 하락과 페이스 저하 두 원인(CADENCE_DROP, PACE_SLOWDOWN).
  * 기록의 fatigueSignals는 종료 뒤 008 FatigueFinalizer가 보충하는데 harness는 finalizer를 돌리지 않아 달리는 중 신호만 본다.
+ *
+ * gps-outage(normal-run에 10:00부터 60초 GPS 끊김. 끊김 중에도 실제 코스 위치는 나아간다)
+ * 006 신호 규칙(LocationFilter): 마지막 좋은 점 뒤 10초를 넘으면 SIGNAL_LOST를 열고, 끊긴 뒤 좋은 점 3개째에 복구한다. 끊긴 뒤 첫 점은 새 기준점이라 공백 거리를 메우지 않는다.
+ * - no-lost-before-10s·lost-once: 마지막 점은 9:59라 10:10 tick에 한 번 열린다. 10:09까지는 없다.
+ * - no-recovery-before-3-fixes·recovered-once: 11:00·11:01·11:02 점 중 세 번째에 한 번 복구한다.
+ * - one-gap-segment·gap-segment-kind: 바람·멈춤이 없어 구간 기록은 SIGNAL_LOST 하나뿐이다.
+ * - no-pause: 걸음은 끊김과 무관하게 계속 들어와 자동 일시정지하지 않는다.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -85,4 +92,7 @@ class BuiltInScenarioTest {
 
     @Test
     fun `late-fatigue 기대 결과`() = verify("late-fatigue")
+
+    @Test
+    fun `gps-outage 기대 결과`() = verify("gps-outage")
 }

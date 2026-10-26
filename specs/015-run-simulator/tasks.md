@@ -127,22 +127,22 @@ Epic: S15P31E104-234
 
 ### Tests for User Story 2
 
-- [ ] T053 [P] [US2] 기본 시나리오 `gps-outage.json`(fix 누락 중 실제 코스 이동 지속, 006 공백·복구)과 기대 결과 (android/core/simulator/src/main/resources/scenarios/gps-outage.json)
-- [ ] T054 [P] [US2] 기본 시나리오 `watch-reconnect.json`(휴대폰+워치, 연결 끊김 중 측정 지속·재전송, 013 출처·중복 처리)과 기대 결과. 013이 없으면 SAMPLE (android/core/simulator/src/main/resources/scenarios/watch-reconnect.json)
-- [ ] T055 [US2] T037 재현성 테스트에 T053·T054를 추가하고, 워치 공백을 휴대폰 케이던스로 메우는 사례 0건 확인 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ScenarioDeterminismTest.kt)
-- [ ] T056 [P] [US2] 실시간 조작 테스트: override·피로 곡선·movement 명령이 다음 입력 경계에 반영되고, 정지 중 명령은 QUEUED로 접수 순서대로 재개 직후 적용 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/control/RunnerControlTest.kt)
-- [ ] T057 [P] [US2] 명령 처리 테스트: 전체 검증 뒤 원자 적용, 상태·과거 시각·범위 오류 거절과 항목별 이유, 정지 중 QUEUED 후 재개 때 APPLIED, 실행 종료 때 미적용 요청 REJECTED, 비활성 기능은 FEATURE_UNAVAILABLE (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/CommandProcessorTest.kt)
-- [ ] T058 [P] [US2] 조작 이력 내보내기 테스트: 정지 중 여러 변경→재개→내보내기→JVM 재생에서 적용 가상 시각·값·순서 일치, 거절·미적용 명령 재생 0건 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/scenario/ScenarioExporterTest.kt)
+- [x] T053 [P] [US2] 기본 시나리오 `gps-outage.json`(fix 누락 중 실제 코스 이동 지속, 006 공백·복구)과 기대 결과 (android/core/simulator/src/main/resources/scenarios/gps-outage.json) (S15P31E104-261)
+- [ ] T054 [P] [US2] 기본 시나리오 `watch-reconnect.json`(휴대폰+워치, 연결 끊김 중 측정 지속·재전송, 013 출처·중복 처리)과 기대 결과. 013이 없으면 SAMPLE (android/core/simulator/src/main/resources/scenarios/watch-reconnect.json) (S15P31E104-261)
+- [ ] T055 [US2] T037 재현성 테스트에 T053·T054를 추가하고, 워치 공백을 휴대폰 케이던스로 메우는 사례 0건 확인 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/ScenarioDeterminismTest.kt) (S15P31E104-261)
+- [ ] T056 [P] [US2] 실시간 조작 테스트: override·피로 곡선·movement 명령이 다음 입력 경계에 반영되고, 정지 중 명령은 QUEUED로 접수 순서대로 재개 직후 적용 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/control/RunnerControlTest.kt) (S15P31E104-261)
+- [ ] T057 [P] [US2] 명령 처리 테스트: 전체 검증 뒤 원자 적용, 상태·과거 시각·범위 오류 거절과 항목별 이유, 정지 중 QUEUED 후 재개 때 APPLIED, 실행 종료 때 미적용 요청 REJECTED, 비활성 기능은 FEATURE_UNAVAILABLE (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/server/CommandProcessorTest.kt) (S15P31E104-261)
+- [ ] T058 [P] [US2] 조작 이력 내보내기 테스트: 정지 중 여러 변경→재개→내보내기→JVM 재생에서 적용 가상 시각·값·순서 일치, 거절·미적용 명령 재생 0건 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/scenario/ScenarioExporterTest.kt) (S15P31E104-261)
 
 ### Implementation for User Story 2
 
-- [ ] T059 [US2] 러너 실시간 조작 `RunnerControl`: runner.override·runner.fatigue·runner.movement를 입력 경계에 적용하고 적용 시각·순서를 기록 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/control/RunnerControl.kt)
-- [ ] T060 [US2] 장애 입력 연결: source.outage·restore·battery를 `EventSchedule`에 즉시·예약으로 넣고, 입력 다리에서 GPS fix 중단, 워치 미전달 버퍼와 재연결 전달, 워치 방전 측정 중단, 휴대폰·워치 배터리 값을 `BatteryLevels`·워치 상태로 공급 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorInputBridge.kt)
-- [ ] T061 [US2] 명령 처리기: command.result 상태(QUEUED/APPLIED/REJECTED)와 오류 목록, requestId로 응답 짝짓기, 실행 종료 때 미적용 요청 REJECTED 마감 (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/CommandProcessor.kt)
-- [ ] T062 [US2] 웹 재생 제어 명령(playback.speed·pause·resume)을 세션에 연결. 정지 중에도 즉시 처리 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt)
-- [ ] T063 [US2] 조작 이력을 새 scenario revision으로 내보내기와 `GET /executions/{id}/export` (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/scenario/ScenarioExporter.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/server/ObservationStream.kt)
-- [ ] T064 [US2] 강제 종료 뒤 재실행 흐름: RECOVERY_WAIT에서 006 복구 선택을 기다리고, RESUME이면 새 simulationId로 시나리오 `recovery.resumeAtMs`부터 공급, FINISH면 공급하지 않음. 시뮬레이터 상태·checkpoint를 대신 복원하지 않는다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorRecovery.kt)
-- [ ] T065 [US2] 대시보드 조작 패널: 페이스·심박·케이던스 지정·자동 복귀, 피로 곡선, 달리기·걷기·멈춤, GPS·워치 끊김과 복구, 배터리, 배속·일시정지, 명령 결과와 거절 이유 표시, 연결이 끊긴 명령은 자동 재전송하지 않고 재접속 후 누적 로그에서 결과 확인 (android/app/src/debug/assets/simulator/controls.js)
+- [ ] T059 [US2] 러너 실시간 조작 `RunnerControl`: runner.override·runner.fatigue·runner.movement를 입력 경계에 적용하고 적용 시각·순서를 기록 (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/control/RunnerControl.kt) (S15P31E104-261)
+- [ ] T060 [US2] 장애 입력 연결: source.outage·restore·battery를 `EventSchedule`에 즉시·예약으로 넣고, 입력 다리에서 GPS fix 중단, 워치 미전달 버퍼와 재연결 전달, 워치 방전 측정 중단, 휴대폰·워치 배터리 값을 `BatteryLevels`·워치 상태로 공급 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorInputBridge.kt) (S15P31E104-261)
+- [ ] T061 [US2] 명령 처리기: command.result 상태(QUEUED/APPLIED/REJECTED)와 오류 목록, requestId로 응답 짝짓기, 실행 종료 때 미적용 요청 REJECTED 마감 (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/CommandProcessor.kt) (S15P31E104-261)
+- [ ] T062 [US2] 웹 재생 제어 명령(playback.speed·pause·resume)을 세션에 연결. 정지 중에도 즉시 처리 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt) (S15P31E104-261)
+- [ ] T063 [US2] 조작 이력을 새 scenario revision으로 내보내기와 `GET /executions/{id}/export` (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/scenario/ScenarioExporter.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/server/ObservationStream.kt) (S15P31E104-261)
+- [ ] T064 [US2] 강제 종료 뒤 재실행 흐름: RECOVERY_WAIT에서 006 복구 선택을 기다리고, RESUME이면 새 simulationId로 시나리오 `recovery.resumeAtMs`부터 공급, FINISH면 공급하지 않음. 시뮬레이터 상태·checkpoint를 대신 복원하지 않는다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorRecovery.kt) (S15P31E104-261)
+- [ ] T065 [US2] 대시보드 조작 패널: 페이스·심박·케이던스 지정·자동 복귀, 피로 곡선, 달리기·걷기·멈춤, GPS·워치 끊김과 복구, 배터리, 배속·일시정지, 명령 결과와 거절 이유 표시, 연결이 끊긴 명령은 자동 재전송하지 않고 재접속 후 누적 로그에서 결과 확인 (android/app/src/debug/assets/simulator/controls.js) (S15P31E104-261)
 
 **Checkpoint**: US1·US2가 각각 독립적으로 동작한다.
 
@@ -156,16 +156,16 @@ Epic: S15P31E104-234
 
 ### Tests for User Story 3
 
-- [ ] T066 [P] [US3] 코스 검증 테스트: 점 2개 이상, 좌표 범위, 거리 재계산, 겹치는 구간·고도 경계 불일치 거절, 반복 코스 폐경로 조건, 오류는 항목별로 모두 보고 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/course/CourseValidatorTest.kt)
-- [ ] T067 [P] [US3] 코스 저장 테스트: 기본 코스·GPX 변환 코스를 구간 설정과 함께 저장·재로드했을 때 경로·구간·반복 100% 일치, 검증 실패·1MiB 초과 시 저장된 코스 유지, 실행 중 저장한 코스가 현재 실행에 반영되지 않음 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/storage/CourseStoreTest.kt)
+- [ ] T066 [P] [US3] 코스 검증 테스트: 점 2개 이상, 좌표 범위, 거리 재계산, 겹치는 구간·고도 경계 불일치 거절, 반복 코스 폐경로 조건, 오류는 항목별로 모두 보고 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/course/CourseValidatorTest.kt) (S15P31E104-262)
+- [ ] T067 [P] [US3] 코스 저장 테스트: 기본 코스·GPX 변환 코스를 구간 설정과 함께 저장·재로드했을 때 경로·구간·반복 100% 일치, 검증 실패·1MiB 초과 시 저장된 코스 유지, 실행 중 저장한 코스가 현재 실행에 반영되지 않음 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/storage/CourseStoreTest.kt) (S15P31E104-262)
 
 ### Implementation for User Story 3
 
-- [ ] T068 [P] [US3] 기본 코스 400m 트랙·5km 평지·언덕 코스 리소스 (android/core/simulator/src/main/resources/courses/track-400m.json, android/core/simulator/src/main/resources/courses/flat-5k.json, android/core/simulator/src/main/resources/courses/hill.json)
-- [ ] T069 [US3] 코스 검증기 `CourseValidator`와 구간 설정 정규화(고도 누락 0m 경고 포함) (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/course/CourseValidator.kt)
-- [ ] T070 [US3] 코스 저장소와 course.save 명령(WS 1MiB 이하, 원자 검증·교체) (android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/CourseStore.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/server/CommandProcessor.kt)
-- [ ] T071 [P] [US3] 대시보드 GPX 가져오기: DOMParser로 trkseg·rte 후보 추출과 하나 선택, 시간 필드 무시, 외부 선언·잘못된 좌표·점 부족 거절, 고도 누락 경고, 코스 JSON으로 변환 (android/app/src/debug/assets/simulator/gpx.js)
-- [ ] T072 [US3] 대시보드 코스 패널: 기본 코스 선택, 경로·총거리·고도·반복 미리보기, 구간별 고도·풍향·풍속·GPS 오차·끊김 편집과 저장, 거절 이유 표시 (android/app/src/debug/assets/simulator/course.js)
+- [ ] T068 [P] [US3] 기본 코스 400m 트랙·5km 평지·언덕 코스 리소스 (android/core/simulator/src/main/resources/courses/track-400m.json, android/core/simulator/src/main/resources/courses/flat-5k.json, android/core/simulator/src/main/resources/courses/hill.json) (S15P31E104-262)
+- [ ] T069 [US3] 코스 검증기 `CourseValidator`와 구간 설정 정규화(고도 누락 0m 경고 포함) (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/course/CourseValidator.kt) (S15P31E104-262)
+- [ ] T070 [US3] 코스 저장소와 course.save 명령(WS 1MiB 이하, 원자 검증·교체) (android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/CourseStore.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/server/CommandProcessor.kt) (S15P31E104-262)
+- [ ] T071 [P] [US3] 대시보드 GPX 가져오기: DOMParser로 trkseg·rte 후보 추출과 하나 선택, 시간 필드 무시, 외부 선언·잘못된 좌표·점 부족 거절, 고도 누락 경고, 코스 JSON으로 변환 (android/app/src/debug/assets/simulator/gpx.js) (S15P31E104-262)
+- [ ] T072 [US3] 대시보드 코스 패널: 기본 코스 선택, 경로·총거리·고도·반복 미리보기, 구간별 고도·풍향·풍속·GPS 오차·끊김 편집과 저장, 거절 이유 표시 (android/app/src/debug/assets/simulator/course.js) (S15P31E104-262)
 
 **Checkpoint**: 세 Story가 모두 독립적으로 동작한다.
 
@@ -175,11 +175,11 @@ Epic: S15P31E104-234
 
 **Purpose**: 릴리스 제외 확인, 실기기 성능 측정, 문서 정리
 
-- [ ] T073 릴리스 누출 검사 task: `serverReleaseRuntimeClasspath`에 core:simulator·fixtures·NanoHTTPD가 없고, release APK의 DEX·assets·manifest에 시뮬레이터 패키지·Activity·scenarios·simulator assets가 없는지 확인하는 Gradle task를 추가하고 MR 전에 실행한다. 레포에 CI 설정이 아직 없으므로 CI 연결은 범위 밖이다 (android/app/build.gradle.kts)
-- [ ] T074 실기기 성능 측정: 30분 시나리오 60x가 결과 확인까지 1분 이내(SC-001), 배속별 웹 갱신 1초 이내·누적 이벤트 누락 0건(SC-003), 명령 종류별 20회 반영 1초 이내(SC-004)를 측정해 기록 (specs/015-run-simulator/quickstart.md)
-- [ ] T075 접근 차단 실기기 확인: 서버를 켜지 않은 상태, 끈 뒤 기존 연결, 잘못된 토큰, 외부 Origin의 조회·조작 성공 0건, 테스트 기록의 운영 목록·outbox·서버 전송 0건 (specs/015-run-simulator/quickstart.md)
-- [ ] T076 앱 재생 재현성 instrumentation test: 같은 시나리오를 1x·10x·60x로 각각 재생해 실행 로그의 공급 입력 digest가 모두 같은지 확인(FR-008·SC-002 앱 부분) (android/app/src/androidTestDebug/kotlin/com/learnrun/app/simulator/AppReplayInputDigestTest.kt)
-- [ ] T077 quickstart.md 전 절차를 실행하고 SC-001~009 결과(PASS/FAIL/미검증, SAMPLE 구분)를 결과 기록 절에 남긴다 (specs/015-run-simulator/quickstart.md)
+- [ ] T073 릴리스 누출 검사 task: `serverReleaseRuntimeClasspath`에 core:simulator·fixtures·NanoHTTPD가 없고, release APK의 DEX·assets·manifest에 시뮬레이터 패키지·Activity·scenarios·simulator assets가 없는지 확인하는 Gradle task를 추가하고 MR 전에 실행한다. 레포에 CI 설정이 아직 없으므로 CI 연결은 범위 밖이다 (android/app/build.gradle.kts) (S15P31E104-263)
+- [ ] T074 실기기 성능 측정: 30분 시나리오 60x가 결과 확인까지 1분 이내(SC-001), 배속별 웹 갱신 1초 이내·누적 이벤트 누락 0건(SC-003), 명령 종류별 20회 반영 1초 이내(SC-004)를 측정해 기록 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
+- [ ] T075 접근 차단 실기기 확인: 서버를 켜지 않은 상태, 끈 뒤 기존 연결, 잘못된 토큰, 외부 Origin의 조회·조작 성공 0건, 테스트 기록의 운영 목록·outbox·서버 전송 0건 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
+- [ ] T076 앱 재생 재현성 instrumentation test: 같은 시나리오를 1x·10x·60x로 각각 재생해 실행 로그의 공급 입력 digest가 모두 같은지 확인(FR-008·SC-002 앱 부분) (android/app/src/androidTestDebug/kotlin/com/learnrun/app/simulator/AppReplayInputDigestTest.kt) (S15P31E104-263)
+- [ ] T077 quickstart.md 전 절차를 실행하고 SC-001~009 결과(PASS/FAIL/미검증, SAMPLE 구분)를 결과 기록 절에 남긴다 (specs/015-run-simulator/quickstart.md) (S15P31E104-263)
 
 ---
 

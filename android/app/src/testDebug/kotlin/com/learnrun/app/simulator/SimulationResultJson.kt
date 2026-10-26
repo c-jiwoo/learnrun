@@ -14,7 +14,7 @@ import java.time.Instant
  * 비교·assertion용 결과 JSON. 최상위 키는 assertion target(record·transition·fatigue·report·coaching)과 비교 전용 항목(inputDigest·samples·voiceLogs)이다.
  * - record: 종료 확정한 001 TrackingDto 그대로.
  * - coaching: phraseKey → 요청한 가상 시각(ms) 배열. 실제 발화(voiceLogs)와 따로다.
- * - transition: 엔진 이벤트를 가상 시각과 종류로.
+ * - transition: 엔진 이벤트 종류 → 가상 시각(ms) 배열. events는 같은 이벤트의 전체 내용(비교용)이다.
  * 실제 실행 시각·실행 ID는 넣지 않는다. 기록 안의 runId는 ResultComparator의 runMapping으로 논리 ID로 바꿔 비교한다.
  */
 fun SimulationResult.toJson(startedAt: Instant): JsonObject =
@@ -30,6 +30,13 @@ fun SimulationResult.toJson(startedAt: Instant): JsonObject =
                         .mapValues { (_, decisions) -> JsonArray(decisions.map { JsonPrimitive(it.atMs) }) },
                 ),
             "transition" to
+                JsonObject(
+                    events
+                        .groupBy { (_, event) -> event::class.simpleName ?: "Unknown" }
+                        .toSortedMap()
+                        .mapValues { (_, list) -> JsonArray(list.map { (atMs, _) -> JsonPrimitive(atMs) }) },
+                ),
+            "events" to
                 JsonArray(
                     events.map { (atMs, event) ->
                         JsonObject(
