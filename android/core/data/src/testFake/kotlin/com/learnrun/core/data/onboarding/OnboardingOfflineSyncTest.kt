@@ -4,10 +4,12 @@ import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.entity.OutboxEntity
 import com.learnrun.core.data.db.entity.OutboxKind
+import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.network.FakeFoundationApi
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.network.dto.ProfilePatchDto
 import com.learnrun.core.data.network.dto.ProfileViewDto
+import com.learnrun.core.data.network.dto.toDomain
 import com.learnrun.core.data.onboarding.remote.FakeOnboardingApi
 import com.learnrun.core.data.onboarding.remote.OnboardingApi
 import com.learnrun.core.data.onboarding.remote.OnboardingProgressDto
@@ -159,13 +161,14 @@ class OnboardingOfflineSyncTest {
             assertEquals(remote.storedProgress()!!.toDomain(), local.toDomain())
             assertEquals(remote.storedProgress()!!.revision, local.revision)
             assertEquals(remote.storedProgress()!!.updatedAt, local.updatedAt)
-            assertEquals(
-                2,
-                foundation
-                    .getProfile()
-                    .body()!!
-                    .profile.fields.weeklyFrequency,
-            )
+            val profileResponse = requireNotNull(foundation.getProfile().body())
+            val serverProfile = requireNotNull(profileResponse.toDomain(accountHint = null).getOrNull())
+            val localProfile = requireNotNull(account.db.userProfileDao().get(account.userId.toString()))
+            // 경험·답변·축·목표·주간 빈도를 포함한 프로필 전체와 ack 메타데이터를 비교한다.
+            assertEquals(serverProfile.profile, localProfile.toDomain())
+            assertEquals(serverProfile.revision, localProfile.revision)
+            assertEquals(serverProfile.updatedAt, localProfile.updatedAt)
+            assertEquals(2, serverProfile.profile.weeklyFrequency)
             // 재설치처럼 빈 계정 DB를 열되 서버 상태는 유지한다.
             account.close()
             account = TestAccount.open()
