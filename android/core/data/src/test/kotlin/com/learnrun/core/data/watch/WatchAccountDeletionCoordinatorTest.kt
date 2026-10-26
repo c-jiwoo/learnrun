@@ -53,6 +53,7 @@ class WatchAccountDeletionCoordinatorTest {
     fun `워치가 꺼져 있으면 tombstone만 남고 다시 뜬 프로세스가 재연결 때 같은 ID로 보내 ACK 뒤 지운다`() =
         runTest {
             coordinator().onAccountDeleted()
+            runCurrent()
 
             val pending = store.all().single()
             assertEquals(WatchDeletionState.PENDING, pending.state)
@@ -81,6 +82,9 @@ class WatchAccountDeletionCoordinatorTest {
             layer.autoAck = false
             val coordinator = coordinator()
             coordinator.onAccountDeleted()
+            // 저장만 하고 돌아온다. 첫 전송은 따로 돈다.
+            assertTrue(commandsReceived().isEmpty())
+            runCurrent()
             val id = store.all().single().deletionRequestId
             assertEquals(1, commandsReceived().size)
 

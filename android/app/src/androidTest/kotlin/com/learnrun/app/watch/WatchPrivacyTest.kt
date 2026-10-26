@@ -156,6 +156,8 @@ class WatchPrivacyTest {
                 )
 
             coordinator().onAccountDeleted()
+            // 첫 전송(워치 꺼짐이라 실패)이 끝나기를 기다린다.
+            delay(300)
             assertTrue(layer.receivedByWatch.isEmpty())
             // 프로세스가 다시 떠도 같은 prefs의 tombstone을 본다.
             val restarted = coordinator()

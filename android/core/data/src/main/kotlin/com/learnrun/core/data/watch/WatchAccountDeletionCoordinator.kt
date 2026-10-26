@@ -39,7 +39,8 @@ fun interface WatchNodeOutbox {
 /**
  * 계정 삭제 뒤 워치 보관값 삭제 요청을 ACK까지 재전송한다(013 T047, FR-033, contracts/watch-transfer.md 6절).
  *
- * - 001 계정 삭제가 확정되면 [onAccountDeleted]가 마지막으로 연결을 확인한 워치 node로 tombstone을 남기고 바로 보낸다.
+ * - 001 계정 삭제가 확정되면 [onAccountDeleted]가 마지막으로 연결을 확인한 워치 node로 tombstone을 남긴다. 첫 전송은 [scope]에서 따로 보내
+ *   계정 삭제 완료(토큰·자격 증명 정리)가 워치 응답을 기다리지 않는다.
  *   워치를 한 번도 연결한 적이 없으면 아무것도 남기지 않는다.
  * - 워치가 꺼져 있거나 보내지 못하면 tombstone을 `PENDING`으로 두고 재연결마다, 그리고 30초부터 두 배씩 10분까지 늦춰 같은 ID로 다시 보낸다.
  * - 워치가 같은 ID로 ACK하면 그때만 tombstone을 지운다. 다른 ID의 ACK는 무시한다.
@@ -87,7 +88,7 @@ class WatchAccountDeletionCoordinator(
                 }
             }
         }
-        flush(force = true)
+        scope.launch { guarded { flush(force = true) } }
     }
 
     /** 보낼 때가 된 tombstone을 보낸다. [force]면 다음 시도 시각을 무시한다(재연결). 보낸 개수를 돌려준다. */
