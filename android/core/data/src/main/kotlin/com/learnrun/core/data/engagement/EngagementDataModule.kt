@@ -13,6 +13,7 @@ import dagger.multibindings.Multibinds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 import javax.inject.Singleton
 
 /** 012 core:data 구현 연결. 하위 동기화 단계는 각 User Story가 `@IntoSet`으로 더한다. */
@@ -52,6 +53,31 @@ abstract class EngagementDataModule {
     @IntoSet
     abstract fun streakEvaluator(evaluator: StreakEvaluator): RunFinalizedHook
 
+    @Binds
+    abstract fun reminderEnvironment(
+        impl: com.learnrun.core.data.engagement.reminder.DefaultReminderEnvironment,
+    ): com.learnrun.core.data.engagement.reminder.ReminderEnvironment
+
+    @Binds
+    abstract fun reminderScheduler(
+        impl: com.learnrun.core.data.engagement.reminder.AlarmReminderScheduler,
+    ): com.learnrun.core.domain.engagement.ReminderScheduler
+
+    @Binds
+    abstract fun notificationSettingsRepository(
+        impl: DefaultNotificationSettingsRepository,
+    ): com.learnrun.core.domain.engagement.NotificationSettingsRepository
+
+    // 알림 설정 올리기·받기(T067).
+    @Binds
+    @IntoSet
+    abstract fun notificationSettingsSyncPart(part: NotificationSettingsSyncPart): EngagementSyncPart
+
+    // 알람 결과 기록 올리기(T059).
+    @Binds
+    @IntoSet
+    abstract fun reminderLogSyncPart(part: com.learnrun.core.data.engagement.reminder.ReminderLogSyncPart): EngagementSyncPart
+
     companion object {
         // app의 Application이 install해야 앱이 꺼져 있던 동안 끝난 주를 연다(FR-012).
         @Provides
@@ -59,6 +85,22 @@ abstract class EngagementDataModule {
         fun engagementStartup(
             databases: UserDatabaseProvider,
             evaluator: StreakEvaluator,
-        ): EngagementStartup = EngagementStartup(databases, evaluator, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+            cleanup: EngagementSessionCleanup,
+        ): EngagementStartup = EngagementStartup(databases, evaluator, CoroutineScope(SupervisorJob() + Dispatchers.IO), cleanup)
+
+        // 로그아웃·계정 삭제·세션 거절 때 이 기기 알림 정리(T073).
+        @Provides
+        @Singleton
+        fun engagementSessionCleanup(
+            tokens: com.learnrun.core.data.auth.TokenStore,
+            scheduler: com.learnrun.core.data.engagement.reminder.AlarmReminderScheduler,
+            notifications: com.learnrun.core.data.engagement.reminder.ReminderNotifications,
+        ): EngagementSessionCleanup =
+            EngagementSessionCleanup(
+                tokens.tokens.map { it != null },
+                scheduler,
+                notifications::cancelShown,
+                CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            )
     }
 }

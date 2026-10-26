@@ -86,9 +86,9 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 
 | URI | 화면 |
 | --- | --- |
-| `learnrun://prerun` | 005 달리기 시작 화면. 돌아보기가 붙은 알림도 같다(FR-018). |
+| 런처 intent + extra `com.learnrun.engagement.OPEN_PRERUN` | 005 달리기 시작 화면. 돌아보기가 붙은 알림도 같다(FR-018). |
 
-딥링크로 열 때 로그인 계정이 없으면 홈으로 보낸다.
+006 진행 중 알림(`RunNotification.EXTRA_OPEN_RUN`)처럼 URI 딥링크를 두지 않고 MainActivity가 extra를 읽는다. 로그인 전이거나 진행 중 달리기가 있으면 시작 화면으로 옮기지 않는다.
 
 ## Fake와 서버 경계
 

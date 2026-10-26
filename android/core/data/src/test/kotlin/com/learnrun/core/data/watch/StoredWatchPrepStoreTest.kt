@@ -52,6 +52,23 @@ class StoredWatchPrepStoreTest {
             }
         }
 
+    @Test fun `지우면 새 인스턴스에서도 없고 다시 지워도 성공이다`() =
+        runTest {
+            val directory = Files.createTempDirectory("watch-prep-clear").toFile()
+            try {
+                val prep = WatchScenarios.watchPrep()
+                val envelope = WatchPrepEnvelope(prep.request, prep.snapshot, WatchScenarios.STARTED_AT)
+                StoredWatchPrepStore(directory).write(envelope)
+
+                assertEquals(DomainResult.Success(Unit), StoredWatchPrepStore(directory).clear())
+
+                assertEquals(DomainResult.Success(null), StoredWatchPrepStore(directory).read())
+                assertEquals(DomainResult.Success(Unit), StoredWatchPrepStore(directory).clear())
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+
     @Test fun `파일을 만들 수 없는 경로는 보관 실패다`() =
         runTest {
             val parentFile = Files.createTempFile("watch-prep-unwritable", ".tmp").toFile()

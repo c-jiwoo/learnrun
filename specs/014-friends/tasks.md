@@ -4,11 +4,11 @@ Epic: S15P31E104-250
 
 **Input**: `specs/014-friends/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
 
-**Prerequisites**: 001 Setup·Foundational 완료(Gradle·서버 프로젝트, Room·profile outbox, 서버 이벤트 `RunAreaApplied`·`AccountDeletionRequested`, `CoachPhraseRuleChecker`, `SampleRunGenerator`, 친구 탭·설정 그룹 placeholder와 `AppFeatureFlags.friendsEnabled`). 실제 FCM 전송은 012 push 기반(012 tasks T004·T063~T066)이 필요하며 Phase 6에서만 붙인다. 그 전 phase는 012 없이 끝낼 수 있다.
+**Prerequisites**: 001 Setup·Foundational 완료(Gradle·서버 프로젝트, Room·profile outbox, 서버 이벤트 `RunAreaApplied`·`AccountDeletionRequested`, `CoachPhraseRuleChecker`, `SampleRunGenerator`, 친구 탭·설정 그룹 placeholder와 `AppFeatureFlags.friendsEnabled`). 실제 FCM 전송(token 등록·`FcmSender`·앱 수신)은 014가 직접 만들고 Phase 6에서만 붙인다(research R3, 2026-10-26 개정: 012가 FCM을 뺐다). 그 전 phase는 FCM 없이 끝낼 수 있다.
 
 **Tests**: plan·quickstart가 정한 순수 규칙 단위 테스트, 서버 Testcontainers(요청 응답 표·동시성·상한·차단·만료·계정 삭제·알림 판정), OpenAPI 계약 테스트, Room in-memory·Robolectric·Compose UI test를 넣는다. 테스트 task는 같은 phase의 구현 task보다 앞에 둔다.
 
-**Push 원칙**: 서버는 `FriendPushPublisher` port 뒤에서 메시지를 보낸다. Phase 2의 기본 구현 `LoggingFriendPushPublisher`는 payload를 로그와 테스트용 메모리에 남기기만 한다. 012 `FcmSender`를 쓰는 구현은 Phase 6에서 더한다(research R3). 앱의 `FriendPushHandler`도 Phase 4에서 단독으로 만들고 테스트하며, 012 `LearnRunMessagingService` 연결은 Phase 6에서 한다.
+**Push 원칙**: 서버는 `FriendPushPublisher` port 뒤에서 메시지를 보낸다. Phase 2의 기본 구현 `LoggingFriendPushPublisher`는 payload를 로그와 테스트용 메모리에 남기기만 한다. FCM으로 보내는 `FcmFriendPushPublisher`와 그 기반(`push_devices`, `FcmSender`)은 Phase 6에서 014가 만든다(research R3). 앱의 `FriendPushHandler`도 Phase 4에서 단독으로 만들고 테스트하며, FCM 수신 진입점 `LearnRunMessagingService`와 token 등록은 Phase 6에서 만든다.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -35,19 +35,19 @@ Epic: S15P31E104-250
 
 **⚠️ CRITICAL**: 이 phase가 끝나야 User Story 작업을 시작한다
 
-- [ ] T005 migration 작성: `friend_codes`(PK code, partial unique `(user_id) WHERE revoked_at IS NULL`), `friend_requests`(status CHECK, partial unique `(requester_id, addressee_id) WHERE status IN ('PENDING','REJECTED')`), `friendships`(PK `(user_a,user_b)`, CHECK `user_a < user_b`, `user_b` index), `friend_blocks`, `friend_run_daily`(PK `(user_id, local_date)`), `friend_run_checks`(PK run_id), `user_profiles.friend_notification_receive boolean NOT NULL DEFAULT true`·`friend_share_prompted_at timestamptz`. 사용자 소유 표는 `users` FK `ON DELETE CASCADE`, run 참조는 `runs` FK cascade. 번호는 dev 마지막 정수 다음(작성 시점 V26, data-model 머리말) (server/src/main/resources/db/migration/V26__friends.sql)
-- [ ] T006 [P] migration 테스트: 표·제약·partial index 존재, `user_a < user_b` 위반 거절, 같은 쌍 `PENDING` 두 행 거절, `users` 삭제 시 cascade (server/src/test/java/com/learnrun/friends/FriendsMigrationEmbeddedPostgresTest.java)
-- [ ] T007 서버 profile 1.2.0: `ProfileFields`에 `friendNotificationReceive`(boolean)·`friendSharePromptedAt`(Instant nullable) 추가, `ProfileService.patch`의 파싱·병합·SQL·응답에 반영. `friendSharePromptedAt`의 명시적 null은 무시해 되돌리지 않는다(data-model 7절). 1.1.0 payload(필드 없음)는 기존 값 유지 (server/src/main/java/com/learnrun/profile/ProfileFields.java, server/src/main/java/com/learnrun/profile/ProfileService.java)
-- [ ] T008 [P] T007 Testcontainers 테스트: 기본값(받기 true, 시각 null), PATCH 반영·revision 증가·change log, 시각 null 무시, 1.1.0 payload 호환 (server/src/test/java/com/learnrun/profile/ProfileFriendFieldsIntegrationTest.java)
-- [ ] T009 앱 profile 1.2.0: `UserProfile`에 `friendNotificationReceive`(기본 true)·`friendSharePromptedAt`(null), `ProfilePatch`에 같은 이름 `Patch` 필드, Room `user_profiles` 열, `AccountDtos`·`AccountEntityMapper`·`ProfileRepositoryImpl` 직렬화, `FakeFoundationApi`·`InMemoryProfileRepository`·`SampleFactory` 기본값 반영 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/model/UserProfile.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/port/ProfileRepository.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/db/entity/AccountEntities.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/network/dto/AccountDtos.kt)
-- [ ] T010 [P] 도메인 모델·port 작성: `FriendsHome`, `Friend`, `FriendRequestItem`(direction), `FriendCode`, `BlockedPeer`, `SendRequestOutcome`, `RequestSource`, `FriendRepository`, `PendingFriendCodeStore`(`PendingFriendCode`, `PendingSource`), `FriendErrorCodes`(서버 code 문자열 상수) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/friends/)
-- [ ] T011 Room 캐시 표 `friend_code`·`friends`·`friend_requests`·`friend_blocks`·`friend_sync_state` 엔티티·`FriendDao`(한 트랜잭션 통째 교체 `replaceHome`) 작성, `LearnRunDatabase`에 등록하고 T009의 `user_profiles` 두 열과 함께 version 10→11 AutoMigration 추가. 최종 version을 숫자로 검사하는 `StageMigrationsTest`·`RunSessionsSchemaTest`를 같이 고친다. dev에 다른 spec이 11을 먼저 넣었으면 다음 번호로 올린다 (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/entity/, android/core/data/src/main/kotlin/com/learnrun/core/data/db/LearnRunDatabase.kt)
-- [ ] T012 [P] Retrofit `FriendsApi`(getFriendsHome·reissueFriendCode·sendFriendRequest·acceptFriendRequest·rejectFriendRequest·removeFriend·listBlocks·blockPeer·unblockPeer)와 DTO 작성, server flavor Hilt module (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/FriendsApi.kt, android/core/data/src/server/kotlin/com/learnrun/core/data/friends/di/FriendsApiModule.kt)
-- [ ] T013 [P] `FakeFriendsApi` 작성: 메모리 안의 여러 계정(A·B·C)과 계정 전환, research R8 응답 표·맞요청·상한·만료(주입 Clock)를 서버와 같은 code로 흉내 낸다. fake flavor Hilt module 포함 (android/core/data/src/fake/kotlin/com/learnrun/core/data/friends/FakeFriendsApi.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/friends/di/FriendsApiModule.kt)
-- [ ] T014 [P] 서버 공통: `FriendErrorCodes`(research R8 code), `FriendPairLock`(`pg_advisory_xact_lock` 쌍 잠금, research R7), `FriendUserDirectory`(ACTIVE 사용자만 닉네임·status·`accountHint` 조회) (server/src/main/java/com/learnrun/friends/api/FriendErrorCodes.java, server/src/main/java/com/learnrun/friends/relation/FriendPairLock.java, server/src/main/java/com/learnrun/friends/relation/FriendUserDirectory.java)
-- [ ] T015 [P] 서버 `FriendPushPublisher` port(`publish(recipientId, FriendPushMessage)`)와 `FriendPushMessage`(type·phraseKey·nickname·minutes·collapse·ttl, fcm-messages.md) 작성, 기본 구현 `LoggingFriendPushPublisher`(로그와 테스트용 메모리 기록, `push.provider=log`이거나 012 `FcmSender` bean이 없을 때) (server/src/main/java/com/learnrun/friends/notify/)
-- [ ] T016 [P] `FriendPhrases`(`PhraseSource`) 작성과 `CoachPhraseSources.ALL` 등록: research R13 원형 5개. `checkCoachPhrases` 통과 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/friends/FriendPhrases.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/coach/CoachPhraseSources.kt)
-- [ ] T017 [P] designsystem 공용 UI 추가와 상태별 `@Preview`: `LearnRunTextField`(입력·오류·비활성), `LearnRunListRow`(제목·보조 문구·끝 action), `LearnRunEmptyState`. 색·간격은 `LearnRunTheme` 토큰만 쓴다. 필요한 토큰이 `DESIGN.md`에 없으면 먼저 추가 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/)
+- [x] T005 migration 작성: `friend_codes`(PK code, partial unique `(user_id) WHERE revoked_at IS NULL`), `friend_requests`(status CHECK, partial unique `(requester_id, addressee_id) WHERE status IN ('PENDING','REJECTED')`), `friendships`(PK `(user_a,user_b)`, CHECK `user_a < user_b`, `user_b` index), `friend_blocks`, `friend_run_daily`(PK `(user_id, local_date)`), `friend_run_checks`(PK run_id), `user_profiles.friend_notification_receive boolean NOT NULL DEFAULT true`·`friend_share_prompted_at timestamptz`. 사용자 소유 표는 `users` FK `ON DELETE CASCADE`, run 참조는 `runs` FK cascade. 번호는 dev 마지막 정수 다음(작성 시점 V26, data-model 머리말) (server/src/main/resources/db/migration/V26__friends.sql)
+- [x] T006 [P] migration 테스트: 표·제약·partial index 존재, `user_a < user_b` 위반 거절, 같은 쌍 `PENDING` 두 행 거절, `users` 삭제 시 cascade (server/src/test/java/com/learnrun/friends/FriendsMigrationEmbeddedPostgresTest.java)
+- [x] T007 서버 profile 1.2.0: `ProfileFields`에 `friendNotificationReceive`(boolean)·`friendSharePromptedAt`(Instant nullable) 추가, `ProfileService.patch`의 파싱·병합·SQL·응답에 반영. `friendSharePromptedAt`의 명시적 null은 무시해 되돌리지 않는다(data-model 7절). 1.1.0 payload(필드 없음)는 기존 값 유지 (server/src/main/java/com/learnrun/profile/ProfileFields.java, server/src/main/java/com/learnrun/profile/ProfileService.java)
+- [x] T008 [P] T007 Testcontainers 테스트: 기본값(받기 true, 시각 null), PATCH 반영·revision 증가·change log, 시각 null 무시, 1.1.0 payload 호환 (server/src/test/java/com/learnrun/profile/ProfileFriendFieldsIntegrationTest.java)
+- [x] T009 앱 profile 1.2.0: `UserProfile`에 `friendNotificationReceive`(기본 true)·`friendSharePromptedAt`(null), `ProfilePatch`에 같은 이름 `Patch` 필드, Room `user_profiles` 열, `AccountDtos`·`AccountEntityMapper`·`ProfileRepositoryImpl` 직렬화, `FakeFoundationApi`·`InMemoryProfileRepository`·`SampleFactory` 기본값 반영 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/model/UserProfile.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/port/ProfileRepository.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/db/entity/AccountEntities.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/network/dto/AccountDtos.kt)
+- [x] T010 [P] 도메인 모델·port 작성: `FriendsHome`, `Friend`, `FriendRequestItem`(direction), `FriendCode`, `BlockedPeer`, `SendRequestOutcome`, `RequestSource`, `FriendRepository`, `PendingFriendCodeStore`(`PendingFriendCode`, `PendingSource`), `FriendErrorCodes`(서버 code 문자열 상수) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/friends/)
+- [x] T011 Room 캐시 표 `friend_code`·`friends`·`friend_requests`·`friend_blocks`·`friend_sync_state` 엔티티·`FriendDao`(한 트랜잭션 통째 교체 `replaceHome`) 작성, `LearnRunDatabase`에 등록하고 T009의 `user_profiles` 두 열과 함께 version 10→11 AutoMigration 추가. 최종 version을 숫자로 검사하는 `StageMigrationsTest`·`RunSessionsSchemaTest`를 같이 고친다. dev에 다른 spec이 11을 먼저 넣었으면 다음 번호로 올린다 (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/entity/, android/core/data/src/main/kotlin/com/learnrun/core/data/db/LearnRunDatabase.kt)
+- [x] T012 [P] Retrofit `FriendsApi`(getFriendsHome·reissueFriendCode·sendFriendRequest·acceptFriendRequest·rejectFriendRequest·removeFriend·listBlocks·blockPeer·unblockPeer)와 DTO 작성, server flavor Hilt module (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/FriendsApi.kt, android/core/data/src/server/kotlin/com/learnrun/core/data/friends/di/FriendsApiModule.kt)
+- [x] T013 [P] `FakeFriendsApi` 작성: 메모리 안의 여러 계정(A·B·C)과 계정 전환, research R8 응답 표·맞요청·상한·만료(주입 Clock)를 서버와 같은 code로 흉내 낸다. fake flavor Hilt module 포함 (android/core/data/src/fake/kotlin/com/learnrun/core/data/friends/FakeFriendsApi.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/friends/di/FriendsApiModule.kt)
+- [x] T014 [P] 서버 공통: `FriendErrorCodes`(research R8 code), `FriendPairLock`(`pg_advisory_xact_lock` 쌍 잠금, research R7), `FriendUserDirectory`(ACTIVE 사용자만 닉네임·status·`accountHint` 조회) (server/src/main/java/com/learnrun/friends/api/FriendErrorCodes.java, server/src/main/java/com/learnrun/friends/relation/FriendPairLock.java, server/src/main/java/com/learnrun/friends/relation/FriendUserDirectory.java)
+- [x] T015 [P] 서버 `FriendPushPublisher` port(`publish(recipientId, FriendPushMessage)`)와 `FriendPushMessage`(type·phraseKey·nickname·minutes·collapse·ttl, fcm-messages.md) 작성, 기본 구현 `LoggingFriendPushPublisher`(로그와 테스트용 메모리 기록, `push.provider=log`이거나 012 `FcmSender` bean이 없을 때) (server/src/main/java/com/learnrun/friends/notify/)
+- [x] T016 [P] `FriendPhrases`(`PhraseSource`) 작성과 `CoachPhraseSources.ALL` 등록: research R13 원형 5개. `checkCoachPhrases` 통과 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/friends/FriendPhrases.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/coach/CoachPhraseSources.kt)
+- [x] T017 [P] designsystem 공용 UI 추가와 상태별 `@Preview`: `LearnRunTextField`(입력·오류·비활성), `LearnRunListRow`(제목·보조 문구·끝 action), `LearnRunEmptyState`. 색·간격은 `LearnRunTheme` 토큰만 쓴다. 필요한 토큰이 `DESIGN.md`에 없으면 먼저 추가 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/)
 
 **Checkpoint**: 서버 표와 profile 1.2.0, 앱 port·Room·API·fake가 준비됐다
 
@@ -115,7 +115,7 @@ Epic: S15P31E104-250
 - [ ] T050 [P] [US2] `FriendNotificationPublisher` 구현: `friends` 채널(이름 "친구 소식", 중요도 DEFAULT) 생성을 앱 시작 때 하고, `FriendPhrases` 원형에 값을 채워 표시, 알림 id는 type·collapse 기준, 탭 PendingIntent는 `MainActivity` + `destination=friends` (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/FriendNotificationPublisher.kt, android/app/src/main/kotlin/com/learnrun/app/LearnRunApplication.kt)
 - [ ] T051 [US2] `FriendPushHandler` 구현: fcm-messages.md "앱 수신 처리" 1~6, 요청 type이면 expedited work `friends-refresh`(unique, REPLACE)로 `FriendRepository.refresh` (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/FriendPushHandler.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/friends/FriendsRefreshWorker.kt)
 - [ ] T052 [US2] `MainActivity`가 `destination=friends` extra를 받으면 친구 탭으로 이동(기록 상세로 가는 경로 없음, spec FR-016), 처리 뒤 extra 제거 (android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt)
-- [ ] T053 [P] [US2] debug 메뉴에 "친구 알림 미리보기"(`FriendPushHandler`에 fixture data map 주입) 추가. 012 연결 전에 기기에서 표시·탭을 확인한다 (android/app/src/debug/kotlin/com/learnrun/app/debug/FriendPushPreview.kt)
+- [ ] T053 [P] [US2] debug 메뉴에 "친구 알림 미리보기"(`FriendPushHandler`에 fixture data map 주입) 추가. FCM 연결 전에 기기에서 표시·탭을 확인한다 (android/app/src/debug/kotlin/com/learnrun/app/debug/FriendPushPreview.kt)
 
 **Checkpoint**: 서버 판정이 로그로, 앱 표시가 미리보기로 확인된다. 실제 전송은 Phase 6
 
@@ -140,19 +140,24 @@ Epic: S15P31E104-250
 - [ ] T059 [US3] `FirstFriendSharePrompt` 구현과 연결: `friend.share_prompt` 문구의 `LearnRunConfirmDialog`, 수락 성공 직후(T036)와 친구 탭 진입 `refresh` 뒤 `FriendSharePromptPolicy` 호출, 답을 한 번의 profile patch로 저장 (android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/prompt/FirstFriendSharePrompt.kt, android/feature/friends/src/main/kotlin/com/learnrun/feature/friends/home/FriendsHomeViewModel.kt)
 - [ ] T060 [US3] 설정 > 친구 Compose UI test: 기본값(알리기 꺼짐·받기 켜짐), 토글 저장, 권한 안내 표시, 첫 친구 질문 한 번만 (android/feature/friends/src/test/kotlin/com/learnrun/feature/friends/settings/FriendSettingsUiTest.kt)
 
-**Checkpoint**: 세 User Story가 012 없이 모두 동작한다(push는 로그·미리보기)
+**Checkpoint**: 세 User Story가 FCM 없이 모두 동작한다(push는 로그·미리보기)
 
 ---
 
-## Phase 6: 012 push 연결 (S15P31E104-256)
+## Phase 6: 친구 push(FCM) 연결 (S15P31E104-256)
 
-**Purpose**: 012 push 기반 위에서 실제 FCM으로 보내고 받는다. 012 tasks T004·T063~T066이 dev에 머지된 뒤 시작한다(research R3)
+**Purpose**: 014가 직접 FCM token 등록·서버 전송·앱 수신을 만들고 Phase 2의 push port에 연결한다. 012가 2026-10-22 clarify로 FCM을 빼서(012 research R13) 처음 계획의 "012 push 기반 재사용"을 바꿨다(research R3, 2026-10-26). Firebase 프로젝트가 없어도 이 phase의 코드와 테스트는 끝낼 수 있고, 실제 전송만 `push.provider=fcm`으로 켠 뒤 확인한다.
 
-- [ ] T061 012 push 기반 머지 확인: `push_devices`, `PUT/DELETE /me/push-devices/{deviceId}`, `FcmSender`, `PushTokenRegistrar`, `LearnRunMessagingService`가 dev에 있는지 확인하고 없으면 phase를 멈추고 012 담당과 순서를 정한다(research R3 확인 필요) (specs/012-streak-xp-notifications/tasks.md)
-- [ ] T062 [P] `FcmFriendPushPublisher` 테스트: 수신자의 모든 push device로 단건 전송, high priority·ttl·collapse(fcm-messages.md), `UNREGISTERED` 행 삭제는 012 `FcmSender` 규칙 그대로, `push.provider=log`면 `LoggingFriendPushPublisher` 선택 (server/src/test/java/com/learnrun/friends/notify/FcmFriendPushPublisherTest.java)
-- [ ] T063 `FcmFriendPushPublisher` 구현: 012 `FcmSender`에 014 type 세 개의 priority·ttl·collapse를 넘기고, `push.provider=fcm`일 때 bean 선택 (server/src/main/java/com/learnrun/friends/notify/FcmFriendPushPublisher.java)
-- [ ] T064 `LearnRunMessagingService`의 type 분기에 `FRIEND_` 접두어 → `FriendPushHandler.handle` 추가와 Robolectric 테스트 (android/app/src/main/kotlin/com/learnrun/app/push/LearnRunMessagingService.kt)
-- [ ] T065 [P] 012 FCM 계약에 014 메시지 type 세 개와 닉네임 예외가 있다는 참조 한 줄 추가(012 담당 확인 뒤) (specs/012-streak-xp-notifications/contracts/fcm-messages.md)
+- [ ] T061 push 설정 추가: `learnrun.friends.push.provider`(`log` 기본 | `fcm`)와 service account 입력(`LEARNRUN_FRIENDS_FCM_CREDENTIALS`, JSON 경로 또는 base64, 환경 변수로만)을 `FriendsProperties`에 더하고, `fcm`인데 값이 없으면 기동 경고 뒤 로그 구현을 쓰도록 `FriendPushConfig`를 고친다. Firebase 프로젝트·service account 발급 주체는 확인 필요로 남긴다 (server/src/main/resources/application.yml, server/src/main/java/com/learnrun/friends/FriendsProperties.java, server/src/main/java/com/learnrun/friends/notify/FriendPushConfig.java)
+- [ ] T062 [P] `push_devices` migration과 테스트: PK `(user_id, device_id)`, `fcm_token` unique, `users` FK cascade(data-model 10절). 번호는 구현 시점 dev 마지막 정수 다음 (server/src/main/resources/db/migration/, server/src/test/java/com/learnrun/friends/push/PushDevicesMigrationTest.java)
+- [ ] T063 [P] push device API 테스트: `PUT /me/push-devices/{deviceId}` 등록·갱신(`lastSeenAt`), 같은 token이 다른 계정에 있으면 그 행 삭제, token 형식 400, `DELETE` 204(없어도), 응답·로그에 token 원문 없음, `AccountDeletionRequested` 뒤 행 삭제, 계약 검사 (server/src/test/java/com/learnrun/friends/push/PushDeviceIntegrationTest.java)
+- [ ] T064 `PushDeviceController`·`PushDeviceService` 구현과 `FriendAccountDeletionHandler`에 `push_devices` 삭제 추가(research R11) (server/src/main/java/com/learnrun/friends/push/, server/src/main/java/com/learnrun/friends/FriendAccountDeletionHandler.java)
+- [ ] T065 [P] `FcmSender` 테스트(Firebase 호출을 감싼 transport를 fake로): data-only·high priority·ttl·collapse(fcm-messages.md), 받는 사람의 기기마다 한 번, `UNREGISTERED`·`INVALID_ARGUMENT`면 행 삭제, `UNAVAILABLE`·`INTERNAL` 최대 3회 backoff, 그 밖은 로그만, 로그에 token·닉네임 없음 (server/src/test/java/com/learnrun/friends/push/FcmSenderTest.java)
+- [ ] T073 `FcmSender`(Firebase Admin SDK HTTP v1, 의존성은 version catalog·lockfile에 고정)와 `FcmFriendPushPublisher` 구현, `push.provider=fcm`이고 service account가 있을 때만 bean 선택 (server/build.gradle.kts, server/src/main/java/com/learnrun/friends/push/FcmSender.java, server/src/main/java/com/learnrun/friends/push/FcmFriendPushPublisher.java)
+- [ ] T074 앱 Firebase Cloud Messaging 의존성과 google-services 설정: `google-services.json`이 없으면 플러그인을 적용하지 않고 Firebase 초기화를 건너뛰어 빌드·테스트가 깨지지 않게 한다. version catalog·lockfile 갱신 (android/app/build.gradle.kts, android/gradle/libs.versions.toml)
+- [ ] T075 `PushTokenRegistrar`와 push device API 호출(server·fake flavor) 구현: 로그인 직후·`onNewToken`·앱 시작 때 `PUT`(실패하면 다음 앱 시작 때 재시도), 로그아웃 때 `DELETE`, Firebase 미초기화면 아무것도 하지 않음. 001 로그인·로그아웃 완료 지점에서 부른다. MockWebServer·Robolectric 테스트 포함 (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/push/PushTokenRegistrar.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/friends/push/PushTokenRegistrarTest.kt)
+- [ ] T076 `LearnRunMessagingService` 구현과 manifest 등록: `FRIEND_` type → `FriendPushHandler.handle`, 모르는 schema·type 무시, `onNewToken` → `PushTokenRegistrar`. Robolectric 테스트 포함 (android/app/src/main/kotlin/com/learnrun/app/push/LearnRunMessagingService.kt, android/app/src/main/AndroidManifest.xml)
+- [ ] T077 [P] 001 문서 정리(001 담당 확인 뒤): 012가 FCM을 빼며 "지금은 읽는 곳이 없다"고 적은 `accountHint`를 014 친구 push가 읽는다고 고친다 (specs/001-foundation/data-model.md, specs/001-foundation/spec.md)
 
 **Checkpoint**: 개발 서버 + 실기기 두 대로 요청·수락·달리기 알림이 실제로 온다(Firebase 프로젝트가 있을 때)
 
@@ -181,23 +186,24 @@ Epic: S15P31E104-250
 - **US1(Phase 3)**: Foundational 뒤. MVP
 - **US2(Phase 4)**: 서버 쪽(T043~T049)은 Foundational 뒤 독립. 수신자 조건에 친구 관계가 필요해 테스트 데이터는 직접 seed한다. 앱 탭 이동(T052)은 US1의 친구 탭(T039) 뒤
 - **US3(Phase 5)**: profile 1.2.0(T007·T009) 뒤. 첫 친구 질문(T059)은 US1 수락 흐름(T036) 뒤
-- **Phase 6**: 012 push 기반 머지 뒤. US1·US2 뒤
+- **Phase 6**: US1·US2 뒤(요청·알림이 `FriendPushPublisher`로 메시지를 내야 연결할 수 있다). 012와는 무관하다. 실제 전송 확인은 Firebase 프로젝트 준비 뒤
 - **Polish(Phase 7)**: 원하는 User Story가 끝난 뒤. T069·T070은 확인 필요 항목이 풀린 뒤
 
 ### 다른 spec 의존
 
 - **001 계약 1.1.0 사용 항목**: `RunAreaApplied`(T049), `AccountDeletionRequested`(T033), RunRecord `endedAt`·`tracking.movingMs`·RunStartSnapshot `zoneId`·`localDate`(T049), User `accountHint`·`status`(T014), PermissionState `notification`(T051, T058)
 - **001 계약 1.2.0 요청**: UserProfile `friendNotificationReceive`·`friendSharePromptedAt`. 코드는 T007·T009, 문서는 T066
-- **012 push 기반**: T061~T065. 012 T004·T063~T066
+- **push 기반**: 없음. 012가 2026-10-22 clarify로 FCM을 빼서(012 research R13) Phase 6(T061~T065, T073~T077)에서 014가 직접 만든다. 001 `PermissionState.deviceId`(T075)와 `accountHint`(T076)를 읽는다.
 
 ### 다른 spec 연동(통합 때 확인할 것)
 
 014만 고쳤고 다른 spec 파일은 건드리지 않았다. 아래는 통합할 때 해당 spec 담당과 맞춰야 하는 항목이다.
 
-- **001 profile 필드 추가**: 001 `ProfileService`·`ProfileFields`·앱 `UserProfile`·Room은 001 소유다. T007·T009는 1.2.0 minor(선택 필드만 추가) 규칙으로 고치며, 001 담당에게 알린다.
-- **012 push 순서**: 2026-10-23 기준 012 push task가 시작 전이다. 014 Phase 6이 012보다 먼저 와야 하면 012 담당과 합의해 012 task를 012 계약대로 먼저 구현한다. 014가 같은 코드를 따로 만들지 않는다.
-- **Flyway 번호**: 작성 시점 dev 마지막은 V25다. 다른 spec(010 U2~U4, 011, 013)이 같은 시기에 V26을 쓰면 나중에 합치는 쪽이 다음 번호로 올린다. 004 `StageMigrationEmbeddedPostgresTest`처럼 적용 목록을 정확히 검사하는 테스트가 있으면 함께 확인한다.
-- **Room DB version**: 작성 시점 dev는 10이다. 다른 spec이 11을 먼저 쓰면 다음 번호로 올리고 `StageMigrationsTest`·`RunSessionsSchemaTest`의 숫자를 고친다(T011).
+- **001 profile 필드 추가**: 001 `ProfileService`·`ProfileFields`·앱 `UserProfile`·Room은 001 소유다. T007·T009는 1.2.0 minor(선택 필드만 추가) 규칙으로 고치며, 001 담당에게 알린다. 001 openapi `ProfileFields`가 `additionalProperties: false`라 서버 응답 계약 검사를 지키려고 T007에서 두 필드를 001 openapi에 먼저 더했다. data-model·버전 표기는 T066에 남긴다.
+- **012 FCM 제외(2026-10-26 반영)**: 012가 FCM token 등록·전송을 빼고 014 spec Assumptions로 넘겼다. 014 research R3·data-model 10절·contracts(openapi push-devices, fcm-messages)·Phase 6을 014 소유로 고쳤다. 012 담당과 맞출 것은 없다.
+- **Firebase 프로젝트**: Firebase 프로젝트·Android 앱 등록(`google-services.json`)·service account 발급 주체가 정해지지 않았다(research R3 확인 필요). 그 전까지 서버는 `push.provider=log`, 앱은 Firebase 초기화를 건너뛴다(T061, T074).
+- **Flyway 번호**: 작성 시점 dev 마지막은 V25다. 다른 spec(010 U2~U4, 011, 013)이 같은 시기에 V26을 쓰면 나중에 합치는 쪽이 다음 번호로 올린다. 2026-10-26 013이 `V26__run_supplemented_heart_rate.sql`을 먼저 넣어 T005는 `V27__friends.sql`로 만들었고, P2 MR 머지 직전 012가 `V27__engagement.sql`을, 001 U4가 `V28__run_expired_at.sql`을 먼저 넣어 `V29__friends.sql`로 옮겼다. 010 U4는 V30 이후를 쓴다. 004 `StageMigrationEmbeddedPostgresTest`처럼 적용 목록을 정확히 검사하는 테스트가 있으면 함께 확인한다.
+- **Room DB version**: 작성 시점 dev는 10이다. 다른 spec이 11을 먼저 쓰면 다음 번호로 올리고 `StageMigrationsTest`·`RunSessionsSchemaTest`의 숫자를 고친다(T011). 2026-10-26 T009가 `user_profiles` 두 열 때문에 먼저 10→11(AutoMigration)로 올렸고 T011의 친구 캐시 표도 같은 11에 더했다. 그 뒤 dev에 011이 11~13, 012가 14를 먼저 넣어, dev를 합치면서 014 변경을 14→15(AutoMigration) 하나로 옮겼다.
 - **nginx 공개 경로**: 001 research 12절은 공개 경로를 `/api/`와 webhook으로 정했다. T041이 `/f/`와 `/.well-known/assetlinks.json` 정적 경로를 더하므로 001(인프라) 담당 확인이 필요하다.
 - **디자인**: `docs/design/screens.md`에 친구 화면 노드가 없다(T004).
 
@@ -255,6 +261,6 @@ T050 FriendNotificationPublisher
 ### Incremental Delivery
 
 1. US2로 친구 러닝 알림 판정을 더한다. 서버 로그와 앱 미리보기로 확인한다.
-2. US3로 설정과 첫 친구 질문을 더한다. 여기까지 012 없이 끝난다.
-3. 012 push 기반이 들어오면 Phase 6으로 실제 FCM을 붙이고 실기기로 확인한다.
+2. US3로 설정과 첫 친구 질문을 더한다. 여기까지 FCM 없이 끝난다.
+3. Phase 6으로 token 등록·`FcmSender`·앱 수신을 만들고, Firebase 프로젝트가 준비되면 `push.provider=fcm`으로 실기기에서 확인한다.
 4. Play 배포·서명 키가 정해지면 T069·T070으로 앱 미설치 링크와 App Links 검증을 마무리한다.
