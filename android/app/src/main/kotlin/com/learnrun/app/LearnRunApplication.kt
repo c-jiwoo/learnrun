@@ -7,6 +7,7 @@ import com.learnrun.app.watch.HealthConnectStartupSync
 import com.learnrun.app.watch.WatchBackfillStartup
 import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
+import com.learnrun.core.data.engagement.EngagementStartup
 import com.learnrun.core.data.records.RunCompletedSubscriber
 import com.learnrun.core.data.report.PendingReportStartup
 import com.learnrun.core.data.report.RecordCardImageStartup
@@ -64,6 +65,10 @@ class LearnRunApplication :
     @Inject
     lateinit var fatigueSession: FatigueSession
 
+    // 012: 앱이 꺼져 있던 동안 끝난 주를 계정 DB가 열리면 판정한다(FR-012).
+    @Inject
+    lateinit var engagementStartup: EngagementStartup
+
     @Inject
     lateinit var runCompletedSubscriber: RunCompletedSubscriber
 
@@ -104,6 +109,7 @@ class LearnRunApplication :
         pendingReportStartup.install()
         recordCardImageStartup.install()
         fatigueSession.install()
+        engagementStartup.install()
         heartRateBackfillListener.install()
         healthConnectStartupSync.install()
         watchBackfillStartup.install()

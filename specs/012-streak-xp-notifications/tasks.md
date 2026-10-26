@@ -64,26 +64,26 @@ Epic: S15P31E104-241
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T013 [P] [US1] `XpRules` 단위 테스트: 샘플 여섯 개, `tracking.completed=true`인데 `stageRunRecognized=false`(교체 뒤 늦게 도착한 이전 사다리 기록)도 완료 XP 10, `completed=false`·null(측정 제외)이면 null, `LADDER_REPLACED` 뒤 이전 사다리 통과(`promotionApplied=false`) 보너스 없음, 판정 PENDING이면 null, 측정 `FIRST_VALID`·`INVALID_ASSESSMENT` 10·`PERMISSION_REVOKED`·`APP_EXIT` 없음 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/XpRulesTest.kt)
-- [ ] T014 [P] [US1] `XpRulesContractTest`: 서버가 같은 `SampleRunGenerator` fixture와 `xp-rules.json`으로 앱과 같은 lines·amount를 만드는지 확인 (server/src/test/java/com/learnrun/engagement/xp/XpRulesContractTest.java)
-- [ ] T015 [P] [US1] Testcontainers 테스트: `OFFLINE_PENDING`·`DUPLICATE_MUTATION`으로 같은 run 3회 sync, 두 번째 기기 sync에도 runId당 1행, 측정은 foundation sync에서 적립, 기록 삭제·사다리 교체 뒤에도 행 유지 (server/src/test/java/com/learnrun/engagement/xp/XpAwardServiceIntegrationTest.java)
-- [ ] T016 [P] [US1] `XpAwardWriter`·확정 병합 테스트: 판정 확정 직후 `PROVISIONAL` 행, 서버 행 수신 시 `CONFIRMED`, 값이 다르면 서버 값으로 바꾸고 불일치 로그, 서버 행이 먼저 오면 바로 `CONFIRMED` (android/core/data/src/test/kotlin/com/learnrun/core/data/engagement/XpAwardWriterTest.kt)
-- [ ] T017 [P] [US1] "+N XP" 1초 테스트: in-memory Room에서 판정 확정(측정은 `MeasurementResult` 저장) 시각부터 `observeRunAward`가 행을 내보내고 `XpEarnedBadge`에 "+10 XP"가 보일 때까지 1초 이내, offline에서도 같은 결과 (android/core/data/src/test/kotlin/com/learnrun/core/data/engagement/XpAwardLatencyTest.kt)
-- [ ] T018 [P] [US1] `XpEarnedBadge` Compose UI test: 행이 있으면 "+N XP", 없으면 아무것도 그리지 않음 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/XpEarnedBadgeTest.kt)
-- [ ] T019 [P] [US1] 누적 XP Compose UI test: `EngagementSummaryHeader`와 `HomeEngagementBar`가 같은 `observeTotal` 값(행 합계)을 표시, 행이 없으면 0 XP, 새 행이 들어오면 둘 다 갱신 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/TotalXpDisplayTest.kt)
+- [x] T013 [P] [US1] `XpRules` 단위 테스트: 샘플 여섯 개, `tracking.completed=true`인데 `stageRunRecognized=false`(교체 뒤 늦게 도착한 이전 사다리 기록)도 완료 XP 10, `completed=false`·null(측정 제외)이면 null, `LADDER_REPLACED` 뒤 이전 사다리 통과(`promotionApplied=false`) 보너스 없음, 판정 PENDING이면 null, 측정 `FIRST_VALID`·`INVALID_ASSESSMENT` 10·`PERMISSION_REVOKED`·`APP_EXIT` 없음 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/XpRulesTest.kt)
+- [x] T014 [P] [US1] `XpRulesContractTest`: 서버가 앱과 같은 공용 사례 파일(`shared/engagement/xp-rule-cases.json`, 서버는 Kotlin fixture를 못 읽으므로 004 `stage-rule-cases.json` 방식을 따름)과 `xp-rules.json`으로 앱과 같은 lines·amount를 만드는지 확인 (server/src/test/java/com/learnrun/engagement/xp/XpRulesContractTest.java)
+- [x] T015 [P] [US1] 통합 테스트(레포 방식대로 embedded PostgreSQL 16): `OFFLINE_PENDING`·`DUPLICATE_MUTATION`으로 같은 run 3회 sync, 두 번째 기기 sync에도 runId당 1행, 측정은 foundation sync에서 적립, 기록 삭제·사다리 교체 뒤에도 행 유지 (server/src/test/java/com/learnrun/engagement/xp/XpAwardServiceIntegrationTest.java)
+- [x] T016 [P] [US1] `XpAwardWriter`·확정 병합 테스트: 판정 확정 직후 `PROVISIONAL` 행, 서버 행 수신 시 `CONFIRMED`, 값이 다르면 서버 값으로 바꾸고 불일치 로그, 서버 행이 먼저 오면 바로 `CONFIRMED` (android/core/data/src/test/kotlin/com/learnrun/core/data/engagement/XpAwardWriterTest.kt)
+- [x] T017 [P] [US1] "+N XP" 1초 테스트: in-memory Room에서 판정 확정(측정은 `MeasurementResult` 저장) 시각부터 `observeRunAward`가 행을 내보낼 때까지 1초 이내(배지 표시는 feature 모듈이라 T018이 본다), offline에서도 같은 결과 (android/core/data/src/test/kotlin/com/learnrun/core/data/engagement/XpAwardLatencyTest.kt)
+- [x] T018 [P] [US1] 009 결과 화면 XP 자리 port 테스트: 009가 이미 `XpSource`→`XpBadgeLabel`로 "+N XP"를 그리므로 012는 `XpSource`만 구현한다. 적립 행이 있으면 `XpBadge(amount)`, 없으면 null(009가 자리를 그리지 않음, US1-4) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/XpRepositoryXpSourceTest.kt)
+- [x] T019 [P] [US1] 누적 XP Compose UI test(Robolectric): `EngagementSummaryHeader`와 `HomeEngagementBar`가 같은 `observeTotal` 값(행 합계)을 표시, 행이 없으면 0 XP, 새 행이 들어오면 둘 다 갱신 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/TotalXpDisplayTest.kt)
 
 ### Implementation for User Story 1
 
-- [ ] T020 [US1] `XpRules.award` 구현: research R2 표, `xp-rules.json`을 build 때 읽어 `XpRuleTable` 생성, 012가 완료 여부를 다시 계산하지 않고 `start.kind`·`tracking.completed`·`promotionApplied`·`endReason`만 본다. `stageRunRecognized`는 쓰지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/XpRules.kt)
-- [ ] T021 [US1] `XpAwardWriter` 구현: 004 판정 확정 로컬 트랜잭션 뒤, 측정은 `MeasurementResult` 저장 뒤 `PROVISIONAL` 행 생성 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/XpAwardWriter.kt)
-- [ ] T022 [US1] 서버 `XpRuleTable`·`XpAwardService` 구현: 001 `POST /me/runs:sync`의 `judgement` 최종 반영 트랜잭션과 `POST /me/foundation:sync`의 `MeasurementResult` 반영 트랜잭션에 hook, 조건은 T020과 같은 `tracking.completed`+종류, `(userId, runId)` unique로 한 번만 생성 (server/src/main/java/com/learnrun/engagement/xp/XpAwardService.java)
-- [ ] T023 [US1] `GET /me/xp-awards?cursor` 구현 (server/src/main/java/com/learnrun/engagement/api/XpAwardController.java)
-- [ ] T024 [US1] `XpRepository` 구현(`observeRunAward`·`observeTotal`·`observeAwards`)과 증분 조회 결과로 `PROVISIONAL`→`CONFIRMED` 병합 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultXpRepository.kt)
-- [ ] T025 [P] [US1] `XpEarnedBadge` 구현 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/XpEarnedBadge.kt)
-- [ ] T026 [US1] `EngagementSummaryHeader`에 누적 XP 표시 구현 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/EngagementSummaryHeader.kt)
-- [ ] T027 [P] [US1] `HomeEngagementBar`에 누적 XP 표시 구현(시안 190:2·194:2 상단 왼쪽, `LearnRunTheme` 토큰만 사용, 상태별 `@Preview`) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/HomeEngagementBar.kt)
-- [ ] T028 [US1] 004 `StageHomeScreen`에 `topBarContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절, null이면 그리지 않음)와 기존 화면 테스트 갱신 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
-- [ ] T029 [US1] 연결: 009 결과 화면에 `XpEarnedBadge`, 011 상단에 `EngagementSummaryHeader`, `LearnRunNavHost`에서 홈 `topBarContent`에 `HomeEngagementBar`를 넘긴다. 화면이 아직 없으면 debug 미리보기에서 fake로 확인 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [x] T020 [US1] `XpRules.award` 구현: research R2 표, `xp-rules.json`을 build 때 검사해 `GeneratedXpRules`를 만들고(009 report-rules 방식) `XpRuleTable` 생성, 앱 쪽 공용 사례 검사 `XpRulesContractCasesTest` 포함, 012가 완료 여부를 다시 계산하지 않고 `start.kind`·`tracking.completed`·`promotionApplied`·`endReason`만 본다. `stageRunRecognized`는 쓰지 않는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/XpRules.kt)
+- [x] T021 [US1] `XpAwardWriter` 구현: 004 판정 확정 로컬 트랜잭션 뒤, 측정은 `MeasurementResult` 저장 뒤 `PROVISIONAL` 행 생성 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/XpAwardWriter.kt)
+- [x] T022 [US1] 서버 `XpRuleTable`·`XpAwardService` 구현: 001 규칙대로 커밋 뒤에 받는다. `POST /me/runs:sync`는 `RunAreaApplied`(AFTER_COMMIT), `POST /me/foundation:sync`의 측정 저장은 `FoundationSyncHook`에서 커밋 뒤 콜백, 빠진 경우는 조회 앞 `reconcile`로 메운다, 조건은 T020과 같은 `tracking.completed`+종류, `(userId, runId)` unique로 한 번만 생성 (server/src/main/java/com/learnrun/engagement/xp/XpAwardService.java)
+- [x] T023 [US1] `GET /me/xp-awards?cursor` 구현 (server/src/main/java/com/learnrun/engagement/api/XpAwardController.java)
+- [x] T024 [US1] `XpRepository` 구현(`observeRunAward`·`observeTotal`·`observeAwards`)과 증분 조회 결과로 `PROVISIONAL`→`CONFIRMED` 병합 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultXpRepository.kt)
+- [x] T025 [P] [US1] `XpRepositoryXpSource` 구현과 009 `ResultScreenModule`의 `XpSource.None` 기본값을 012 구현으로 교체 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/XpRepositoryXpSource.kt)
+- [x] T026 [US1] `EngagementSummaryHeader`에 누적 XP 표시 구현 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/EngagementSummaryHeader.kt)
+- [x] T027 [P] [US1] `HomeEngagementBar`에 누적 XP 표시 구현(시안 190:2·194:2 상단 왼쪽, `LearnRunTheme` 토큰만 사용. feature 화면에는 다른 feature처럼 프리뷰를 두지 않는다) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/HomeEngagementBar.kt)
+- [x] T028 [US1] 004 `StageHomeScreen`에 `topBarContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절, null이면 그리지 않음)와 기존 기기 테스트(androidTest)에 slot 사례 추가. 에뮬레이터가 없어 컴파일까지만 확인 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
+- [x] T029 [US1] 연결: 011 상단에 `EngagementSummaryHeader`(009 결과 화면 XP는 T025의 `XpSource` 교체로 끝), `LearnRunNavHost`에서 홈 `topBarContent`에 `HomeEngagementBar`를 넘긴다. 화면이 아직 없으면 debug 미리보기에서 fake로 확인 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 
 **Checkpoint**: XP 적립·표시·서버 확정이 동작하고 홈·011·결과 화면 숫자가 같다
 
@@ -97,25 +97,26 @@ Epic: S15P31E104-241
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T030 [P] [US2] `StreakCalculator` 단위 테스트: 3·3·2주 기대값(세 번째 인정 run에서 바로 증가), 연속 4주에서 이번 주 세 번째 run이면 즉시 5·best 5이고 주 마감 때 6이 되지 않음, 목표 전 이번 주는 직전 값 유지, 4주 성공 후 실패 주가 끝나면 0·best 4, 도전 실패 인정 주 성공, 사다리 교체 주 보존, 수요일 빈도 3→4 예약 시 이번 주 3·다음 주 4, 앱 3주 꺼둔 뒤 순서대로 판정·결과 동일, 2주 건너뛰면 0, 첫 사다리 적용 주 이전은 판정 안 함 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/StreakCalculatorTest.kt)
-- [ ] T031 [P] [US2] 늦은 도착 테스트: `WATCH_ONLY` 일요일 run이 3일 뒤 도착하면 EVALUATED false→true·current 복구, 8일 뒤면 FINAL 유지·XP만, 일 23:50 시작·월 00:20 종료 run은 일요일 주, `TIMEZONE_CHANGED`에도 소속 주 이동 없음, 서버 미반영 run 포함 판정 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/StreakLateArrivalTest.kt)
-- [ ] T032 [P] [US2] Testcontainers 주 병합 테스트: OPEN 주의 `success=true` 수용, 기기 A·B가 false/true를 어느 순서로 보내도 success true·completedCount max·best max, run 미동기화면 422 `RUNS_NOT_SYNCED`, 빈도 불일치면 422 `FREQUENCY_MISMATCH` (server/src/test/java/com/learnrun/engagement/streak/StreakWeekMergeServiceIntegrationTest.java)
-- [ ] T033 [P] [US2] `StreakEvaluator` 테스트: `RUN_FINALIZED` 처리가 끝나면 `streak_state.currentStreak`가 이미 늘어 있음, `PENDING_SERVER` 주는 다음 run sync 뒤 재전송, 새 기기 복원 시 서버 주 결과·best로 current 재계산 (android/core/data/src/test/kotlin/com/learnrun/core/data/engagement/StreakEvaluatorTest.kt)
-- [ ] T034 [P] [US2] `StreakRepository` 목표 달성 카드 테스트: `goalCardPending`은 이번 주 성공이고 `goalCardShownWeek != thisWeekStart`일 때만 true, `markGoalCardShown` 뒤 같은 주 false, 네 번째 run에도 false, 다음 주 성공 때 다시 true (android/core/data/src/test/kotlin/com/learnrun/core/data/engagement/GoalCardStateTest.kt)
-- [ ] T035 [P] [US2] 연속 기록 표시 Compose UI test: `EngagementSummaryHeader` "이번 주 {완료}/{빈도}, 연속 {N}주"와 최고 연속, `HomeEngagementBar` "{N}주 연속"이 같은 값, 완료 수는 `WeeklyProgressReader` fake 값 그대로(7일 필터로 줄지 않음), 빈도를 넘으면 4/3처럼 실제 수 표시 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/StreakDisplayTest.kt)
-- [ ] T036 [P] [US2] `WeeklyGoalCard` Compose UI test: `goalCardPending`일 때만 그림, "이번 주 목표를 채웠어요"·"연속 {N}주가 됐어요"·{완료}/{빈도}, 알림 켜짐이면 "이번 주 달리기 알림은 쉬어요"·꺼짐이면 없음, 처음 그릴 때 `markGoalCardShown` 1회, 닫기 동작 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/WeeklyGoalCardTest.kt)
+- [x] T030 [P] [US2] `StreakCalculator` 단위 테스트: 3·3·2주 기대값(세 번째 인정 run에서 바로 증가), 연속 4주에서 이번 주 세 번째 run이면 즉시 5·best 5이고 주 마감 때 6이 되지 않음, 목표 전 이번 주는 직전 값 유지, 4주 성공 후 실패 주가 끝나면 0·best 4, 도전 실패 인정 주 성공, 사다리 교체 주 보존, 수요일 빈도 3→4 예약 시 이번 주 3·다음 주 4, 앱 3주 꺼둔 뒤 순서대로 판정·결과 동일, 2주 건너뛰면 0, 첫 사다리 적용 주 이전은 판정 안 함 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/StreakCalculatorTest.kt)
+- [x] T031 [P] [US2] 늦은 도착 테스트: `WATCH_ONLY` 일요일 run이 3일 뒤 도착하면 EVALUATED false→true·current 복구, 8일 뒤면 FINAL 유지·XP만, 일 23:50 시작·월 00:20 종료 run은 일요일 주, `TIMEZONE_CHANGED`에도 소속 주 이동 없음, 서버 미반영 run 포함 판정 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/engagement/StreakLateArrivalTest.kt)
+- [x] T032 [P] [US2] 주 병합 통합 테스트(embedded PostgreSQL 16, 인정 run 수는 서버 `runs.judgement`의 `stageRunRecognized`로 센다): OPEN 주의 `success=true` 수용, 기기 A·B가 false/true를 어느 순서로 보내도 success true·completedCount max·best max, run 미동기화면 422 `RUNS_NOT_SYNCED`, 빈도 불일치면 422 `FREQUENCY_MISMATCH` (server/src/test/java/com/learnrun/engagement/streak/StreakWeekMergeServiceIntegrationTest.java)
+- [x] T033 [P] [US2] `StreakEvaluator` 테스트: `RUN_FINALIZED` 처리가 끝나면 `streak_state.currentStreak`가 이미 늘어 있음, `PENDING_SERVER` 주는 다음 run sync 뒤 재전송, 새 기기 복원 시 서버 주 결과·best로 current 재계산 (FakeEngagementApi를 쓰므로 testFake source set) (android/core/data/src/testFake/kotlin/com/learnrun/core/data/engagement/StreakEvaluatorTest.kt)
+- [x] T034 [P] [US2] `StreakRepository` 목표 달성 카드 테스트: `goalCardPending`은 이번 주 성공이고 `goalCardShownWeek != thisWeekStart`일 때만 true, `markGoalCardShown` 뒤 같은 주 false, 네 번째 run에도 false, 다음 주 성공 때 다시 true (android/core/data/src/testFake/kotlin/com/learnrun/core/data/engagement/GoalCardStateTest.kt)
+- [x] T035 [P] [US2] 연속 기록 표시 Compose UI test(Robolectric): `EngagementSummaryHeader` "이번 주 {완료}/{빈도}, 연속 {N}주"와 최고 연속, `HomeEngagementBar` "{N}주 연속"이 같은 값, 완료 수는 `WeeklyProgressReader` fake 값 그대로(7일 필터로 줄지 않음), 빈도를 넘으면 4/3처럼 실제 수 표시 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/StreakDisplayTest.kt)
+- [x] T036 [P] [US2] `WeeklyGoalCard` Compose UI test(Robolectric): `goalCardPending`일 때만 그림, "이번 주 목표를 채웠어요"·"연속 {N}주가 됐어요"·{완료}/{빈도}, 알림 켜짐이면 "이번 주 달리기 알림은 쉬어요"·꺼짐이면 없음, 처음 그릴 때 `markGoalCardShown` 1회, 닫기 동작 (android/feature/engagement/src/test/kotlin/com/learnrun/feature/engagement/WeeklyGoalCardTest.kt)
 
 ### Implementation for User Story 2
 
-- [ ] T037 [US2] `StreakCalculator.evaluate` 구현: research R4 주 상태 전이(OPEN 주도 완료 수 ≥ 빈도면 즉시 success=true, 주 종료 시 EVALUATED, closesAt 경과 시 FINAL), `closesAt`=다음 주 월요일 0시+7일, `firstSeenAt < closesAt`만 집계(012가 적용하는 유일한 필터), null/false→true만 허용, 현재 연속 수는 이번 주 성공이면 이번 주부터 센다, best는 max만 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/StreakCalculator.kt)
-- [ ] T038 [US2] `run_arrivals` 기록 구현: run이 이 기기 Room에 처음 저장될 때(휴대폰 시작·워치 수신·서버 복원) `firstSeenAt` 저장 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/RunArrivalRecorder.kt)
-- [ ] T039 [US2] `StreakEvaluator` 구현: 앱 시작·run 판정 확정·워치 기록 도착·날짜 변경·복원 때 `WeeklyProgressReader` 값으로 계산해 `streak_weeks`·`streak_state` 갱신. run 판정 확정 처리 직후 홈·011이 늘어난 값을 읽을 수 있게 한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/StreakEvaluator.kt)
-- [ ] T040 [US2] 서버 `StreakWeekMergeService`와 `POST /me/engagement/streak-weeks:sync`, `GET /me/streak-weeks?cursor` 구현. OPEN 주의 success=true도 run 검증 뒤 병합 (server/src/main/java/com/learnrun/engagement/streak/StreakWeekMergeService.java)
-- [ ] T041 [US2] `StreakRepository` 구현: `observe`로 `StreakSummary`(`thisWeekSuccess`·`goalCardPending` 포함), `markGoalCardShown`, 주 결과 sync와 `PENDING_SERVER` 재전송, 복원 시 서버 결과 반영 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultStreakRepository.kt)
-- [ ] T042 [US2] `EngagementSummaryHeader`에 "이번 주 {완료}/{빈도}, 연속 {N}주"와 최고 연속 기록 추가. 숫자는 004 값을 그대로 쓴다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/EngagementSummaryHeader.kt)
-- [ ] T043 [P] [US2] `HomeEngagementBar`에 "{N}주 연속" 추가(시안 190:2 상단 오른쪽) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/HomeEngagementBar.kt)
-- [ ] T044 [P] [US2] `WeeklyGoalCard(onDismiss)` 구현: 시안 194:2, research R17 문구, 알림 켜짐 여부는 `NotificationSettingsRepository.observe()`, 처음 그릴 때 `markGoalCardShown`, `LearnRunTheme` 토큰만 사용, 상태별 `@Preview`. 공용으로 쓸 카드·칩이 `core/designsystem`에 없으면 먼저 추가 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/WeeklyGoalCard.kt)
-- [ ] T045 [US2] 004 `StageHomeScreen`에 `bottomCardContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절)와 `LearnRunNavHost`에서 `WeeklyGoalCard`를 넘기는 연결 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
+- [x] T037 [US2] `StreakCalculator.evaluate` 구현: research R4 주 상태 전이(OPEN 주도 완료 수 ≥ 빈도면 즉시 success=true, 주 종료 시 EVALUATED, closesAt 경과 시 FINAL), `closesAt`=다음 주 월요일 0시+7일, `firstSeenAt < closesAt`만 집계(012가 적용하는 유일한 필터), null/false→true만 허용, 현재 연속 수는 이번 주 성공이면 이번 주부터 센다, best는 max만 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/engagement/StreakCalculator.kt)
+- [x] T038 [US2] `run_arrivals` 기록 구현: 연속 기록 판정이 004 인정 run을 처음 볼 때(판정 확정 트랜잭션의 휴대폰·워치 run, 복원·앱 시작) `firstSeenAt`을 남기고 바꾸지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/RunArrivalRecorder.kt)
+- [x] T039 [US2] `StreakEvaluator` 구현: 앱 시작·run 판정 확정·워치 기록 도착·날짜 변경·복원 때 `WeeklyProgressReader` 값으로 계산해 `streak_weeks`·`streak_state` 갱신. run 판정 확정 처리 직후 홈·011이 늘어난 값을 읽을 수 있게 한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/StreakEvaluator.kt)
+- [x] T040 [US2] 서버 `StreakWeekMergeService`와 `POST /me/engagement/streak-weeks:sync`, `GET /me/streak-weeks?cursor` 구현. OPEN 주의 success=true도 run 검증 뒤 병합 (server/src/main/java/com/learnrun/engagement/streak/StreakWeekMergeService.java)
+- [x] T041 [US2] `StreakRepository` 구현: `observe`로 `StreakSummary`(`thisWeekSuccess`·`goalCardPending` 포함), `markGoalCardShown`, 주 결과 sync와 `PENDING_SERVER` 재전송, 복원 시 서버 결과 반영 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultStreakRepository.kt)
+- [x] T042 [US2] `EngagementSummaryHeader`에 "이번 주 {완료}/{빈도}, 연속 {N}주"와 최고 연속 기록 추가. 숫자는 004 값을 그대로 쓴다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/EngagementSummaryHeader.kt)
+- [x] T043 [P] [US2] `HomeEngagementBar`에 "{N}주 연속" 추가(시안 190:2 상단 오른쪽) (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/HomeEngagementBar.kt)
+- [x] T044 [P] [US2] `WeeklyGoalCard(onDismiss)` 구현: 시안 194:2, research R17 문구, 알림 켜짐 여부는 `NotificationSettingsRepository.observe()`, 처음 그릴 때 `markGoalCardShown`, `LearnRunTheme` 토큰만 사용. 공용으로 쓸 카드·칩이 `core/designsystem`에 없으면 먼저 추가하고 그 컴포넌트에 상태별 `@Preview`를 붙인다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/home/WeeklyGoalCard.kt)
+- [x] T045 [US2] 004 `StageHomeScreen`에 `bottomCardContent: @Composable (() -> Unit)?` slot 추가(004 contracts/stage-interfaces.md 7절)와 `LearnRunNavHost`에서 `WeeklyGoalCard`를 넘기는 연결. 알림 켜짐 여부는 US4 전까지 false로 넘기고 T070에서 알림 설정 값으로 바꾼다 (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
+- [x] T086 [US2] dev에 들어온 011 나의 기록 화면이 상단 누적 XP·연속 기록을 011 `RecordsRewardSource` port로 받는다. app 모듈에서 012 `XpRepository`·`StreakRepository`와 로그인 계정으로 이 port를 채운다. 012 `recordsHeader`는 011 저장소가 없을 때의 자리 표시 화면에만 남긴다 (android/app/src/main/kotlin/com/learnrun/app/di/EngagementRecordsModule.kt)
 
 **Checkpoint**: 연속 기록 즉시 증가·주 마감 초기화·복구·기기 간 병합과 홈 표시·목표 달성 카드가 동작한다
 
@@ -172,7 +173,7 @@ Epic: S15P31E104-241
 - [ ] T067 [US4] `NotificationSettingsRepository` 구현: `observe`(다음 예정·차단 사유·정확한 알람 허용 여부·이 기기가 알림 기기인지·미리보기), `save(enabled, time, days)`(이 기기를 알림 기기로 저장), `refreshFromServer()`를 앱 시작·foreground 복귀·`EngagementSyncStep`에서 호출. 001 `ProfileRepository.patch`로 알림 필드를 바꾸지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/engagement/DefaultNotificationSettingsRepository.kt)
 - [ ] T068 [US4] `NotificationSettingsScreen`과 ViewModel 구현: 시안 182~185:2, 켜짐·시간(초깃값 07:00, 저장 전 profile에 쓰지 않음)·요일·"매일" 칩, 다음 알림 또는 차단 사유 안내, 켜짐일 때 "이렇게 와요" 미리보기(시안 183:2), "정시에 받기" 링크(`ACTION_REQUEST_SCHEDULE_EXACT_ALARM`), 켤 때 API 33+면 `POST_NOTIFICATIONS` 요청. 기기 선택 UI는 두지 않는다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/settings/NotificationSettingsScreen.kt)
 - [ ] T069 [US4] 002가 온보딩 마지막 단계에 넣는 단독 composable `RunReminderPrompt(onDone, onSkip)`와 ViewModel 구현: 시안 210:2 배치, 제목은 spec 문구 "달리기 알림을 받을까요?", contracts/android-interfaces.md "002 연결 계약"대로 "켜기"에서 `POST_NOTIFICATIONS` 요청 후 `save(true, time, days)`와 `onDone`, 건너뛰기는 저장 없이 `onSkip`. 002 화면 파일은 건드리지 않는다 (android/feature/engagement/src/main/kotlin/com/learnrun/feature/engagement/onboarding/RunReminderPrompt.kt)
-- [ ] T070 [US4] app 모듈 route 연결: 001 설정 화면의 알림 항목에서 `NotificationSettingsScreen`으로 가는 route를 `LearnRunNavHost`에 추가한다. 온보딩 graph의 알림 slot에 `RunReminderPrompt`를 넘기는 일은 002가 같은 파일에서 한다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
+- [ ] T070 [US4] app 모듈 route 연결: 001 설정 화면의 알림 항목에서 `NotificationSettingsScreen`으로 가는 route를 `LearnRunNavHost`에 추가한다. 온보딩 graph의 알림 slot에 `RunReminderPrompt`를 넘기는 일은 002가 같은 파일에서 한다. 홈 목표 달성 카드(T045)의 알림 켜짐 여부를 `NotificationSettingsRepository.observe()` 값으로 넘긴다 (android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 
 **Checkpoint**: 알림 설정·미리보기·온보딩 알림 단계·재예약·알림 기기 전환이 동작한다
 
@@ -231,7 +232,7 @@ T014 XpRulesContractTest
 T015 XpAwardServiceIntegrationTest
 T016 XpAwardWriterTest
 T017 XpAwardLatencyTest
-T018 XpEarnedBadgeTest
+T018 XpRepositoryXpSourceTest
 T019 TotalXpDisplayTest
 ```
 

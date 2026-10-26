@@ -400,6 +400,8 @@ data class RunDto(
     val sectionRevisions: SectionRevisionsDto,
     val revision: Long,
     val updatedAt: Instant,
+    // 시작 뒤 24시간 넘게 종료되지 않아 서버가 만료로 표시한 시각(001 T179). 이 필드가 없던 서버 응답은 null로 읽는다.
+    val expiredAt: Instant? = null,
 )
 
 @Serializable
