@@ -2,6 +2,8 @@ package com.learnrun.wear.connection
 
 import com.learnrun.core.data.watch.WatchPrepReceiver
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.watch.AccountDeletionAck
+import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchClockPing
 import com.learnrun.core.domain.watch.WatchCommandApplier
 import com.learnrun.core.domain.watch.WatchCommandResult
@@ -39,6 +41,7 @@ interface WearMeasurement {
  * - 센서 시작이 실패하면 시작을 되돌리고 REJECTED로 답한다. phone은 확인을 못 받아 10초 뒤 PHONE으로 바꾼다.
  * - 시각 보정 요청에는 받은 시각을 남겨 바로 답한다.
  * - phone의 packet 누적 ACK는 [onPacketAck]으로 넘겨 재전송 버퍼를 비운다(US3). 기록 저장 ACK는 [onRecordAck]으로 넘긴다(US6).
+ * - 계정 삭제 요청은 [onDeleteAccount]에 넘기고 돌려준 ACK만 답한다(T047). 연결되지 않았거나 지우지 못하면 답하지 않는다.
  * - 메시지는 한 번에 하나씩 처리한다. 앞 명령의 센서 조작이 끝난 뒤 다음 명령을 적용한다.
  * - 답을 보내지 못해도(phone 연결 끊김) 명령은 적용한 채 다음 메시지로 넘어간다. 시작 확인을 못 받은 phone은
  *   10초 뒤 휴대폰만으로 바꾸고 종료 명령을 보낸다. 다른 명령의 재전송은 연결 끊김 처리(US5)에서 붙인다.
@@ -52,6 +55,7 @@ class WearMessageRouter(
     private val onPacketAck: (WatchPacketAck) -> Unit = {},
     private val prepReceiver: WatchPrepReceiver? = null,
     private val onRecordAck: suspend (WatchRunRecordAck) -> Unit = {},
+    private val onDeleteAccount: suspend (DeleteAccountData) -> AccountDeletionAck? = { null },
 ) {
     // 시작이 끝나기 전에 일시정지가 오는 식으로 명령이 겹치지 않게 적용과 센서 조작을 한 번에 하나씩 한다.
     private val mutex = Mutex()
@@ -78,6 +82,10 @@ class WearMessageRouter(
 
                 is WatchPacketAck -> {
                     onPacketAck(message)
+                }
+
+                is DeleteAccountData -> {
+                    onDeleteAccount(message)?.let { reply(it) }
                 }
 
                 is WatchRunRecordAck -> {

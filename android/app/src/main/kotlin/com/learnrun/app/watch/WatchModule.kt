@@ -1,6 +1,7 @@
 package com.learnrun.app.watch
 
 import android.content.Context
+import com.learnrun.core.data.auth.AccountDeletionHook
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.health.AndroidHealthConnectPermissionSource
 import com.learnrun.core.data.health.HealthConnectAccess
@@ -12,9 +13,11 @@ import com.learnrun.core.data.health.HealthWeightImportCoordinator
 import com.learnrun.core.data.health.WeightImportOutcome
 import com.learnrun.core.data.watch.GmsWatchDataLayerClient
 import com.learnrun.core.data.watch.GmsWatchMessageChannel
+import com.learnrun.core.data.watch.PendingWatchDeletionStore
 import com.learnrun.core.data.watch.PhoneWatchConnection
 import com.learnrun.core.data.watch.PhoneWatchPrepSender
 import com.learnrun.core.data.watch.PhoneWatchSessionBridge
+import com.learnrun.core.data.watch.WatchAccountDeletionCoordinator
 import com.learnrun.core.data.watch.WatchAvailabilityObserver
 import com.learnrun.core.data.watch.WatchBackfillCoordinator
 import com.learnrun.core.data.watch.WatchClockAnchor
@@ -42,6 +45,7 @@ import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.WatchLiveData
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.core.domain.watch.WatchPrepSender
+import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.foundation.watch.HealthPermissionUi
 import com.learnrun.feature.foundation.watch.WatchSettingsController
@@ -55,10 +59,13 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.Optional
@@ -302,6 +309,58 @@ abstract class WatchModule {
 
         @Provides
         @Singleton
+        fun pendingWatchDeletionStore(
+            @ApplicationContext context: Context,
+        ): PendingWatchDeletionStore =
+            PendingWatchDeletionStore(context.getSharedPreferences(PendingWatchDeletionStore.PREFS_NAME, Context.MODE_PRIVATE))
+
+        // 계정 삭제 뒤 워치 보관값 삭제 요청을 ACK까지 재전송한다(Polish T047). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchAccountDeletionCoordinator(
+            store: PendingWatchDeletionStore,
+            channel: GmsWatchMessageChannel,
+            links: WatchLinkStore,
+            connection: PhoneWatchConnection,
+            clock: Clock,
+            ids: IdGenerator,
+        ): WatchAccountDeletionCoordinator =
+            WatchAccountDeletionCoordinator(
+                store = store,
+                outbox = channel,
+                inbox = channel,
+                // 지금 활성인 워치, 없으면 마지막으로 연결을 확인한 워치. 삭제 시점에 워치가 꺼져 있어도 대상은 남는다.
+                targetNode = {
+                    connection.currentState.watch?.nodeId ?: links.current.lastConnectedAt
+                        .maxByOrNull { it.value }
+                        ?.key
+                },
+                reconnects =
+                    connection
+                        .observeState()
+                        .map { it.status }
+                        .distinctUntilChanged()
+                        .filter { it == WatchStatus.CONNECTED }
+                        .map { },
+                clock = clock,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                ids = ids,
+            )
+
+        // 001 계정 삭제 확정 뒤 013 기기 저장값을 정리한다(contracts/health-connect.md 4절, watch-transfer.md 6절).
+        // 훅을 둘로 나눠 토큰 삭제가 실패해도 워치 삭제 요청은 남게 한다. AuthRepositoryImpl이 훅마다 예외를 따로 잡는다.
+        @Provides
+        @IntoSet
+        fun watchDeletionRequestHook(deletion: WatchAccountDeletionCoordinator): AccountDeletionHook =
+            AccountDeletionHook { deletion.onAccountDeleted() }
+
+        @Provides
+        @IntoSet
+        fun healthConnectTokenDeletionHook(syncStore: HealthConnectSyncStore): AccountDeletionHook =
+            AccountDeletionHook { userId -> userId?.let(syncStore::clear) }
+
+        @Provides
+        @Singleton
         fun healthConnectSyncStore(
             @ApplicationContext context: Context,
         ): HealthConnectSyncStore {
@@ -358,6 +417,10 @@ interface WatchEntryPoint {
     fun phoneWatchSessionBridge(): PhoneWatchSessionBridge
 
     fun watchLiveDataSource(): WatchLiveDataSource
+
+    fun watchAccountDeletionCoordinator(): WatchAccountDeletionCoordinator
+
+    fun pendingWatchDeletionStore(): PendingWatchDeletionStore
 }
 
 /** 설정 화면 port를 coordinator로 구현한다. Health Connect가 없으면 두 줄 모두 "쓸 수 없음"이다. */

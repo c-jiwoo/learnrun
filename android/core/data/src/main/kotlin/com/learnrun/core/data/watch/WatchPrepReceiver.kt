@@ -16,6 +16,9 @@ interface WatchPrepStore {
     suspend fun read(): DomainResult<WatchPrepEnvelope?>
 
     suspend fun write(envelope: WatchPrepEnvelope): DomainResult<Unit>
+
+    /** 계정 삭제 때 준비값을 지운다. 없어도 성공이다(013 T047). */
+    suspend fun clear(): DomainResult<Unit>
 }
 
 /** 워치의 준비값 보관 경계. 실제 WATCH 추적 엔진·GPS 시작은 담당하지 않는다. */

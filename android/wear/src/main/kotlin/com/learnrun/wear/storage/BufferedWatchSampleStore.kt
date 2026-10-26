@@ -57,11 +57,13 @@ class BufferedWatchSampleStore(
     @Synchronized
     fun hasPending(): Boolean = loaded().isNotEmpty()
 
+    /** 버퍼를 비우고 파일을 지운다. 파일이 남아 있으면 false다. */
     @Synchronized
-    fun clear() {
+    fun clear(): Boolean {
         loaded().clear()
         acked.clear()
         file.delete()
+        return !file.exists()
     }
 
     /** 더 큰 ACK면 남기고 true. 최근에 쓴 run이 뒤에 오도록 다시 넣는다. */
