@@ -40,6 +40,12 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 | `ReminderPreviewBuilder.build(plan, kindOn: (LocalDate) -> RunKindOfDay?, lookbackOn: (LocalDate) -> LookbackItem?): ReminderPreview?` | research R18. 다음 예정일의 제목·본문. |
 | `LookbackFinder.find(date, runsOn: (LocalDate) -> List<RunRef>): LookbackItem?` | research R11. 알람은 오늘, 미리보기는 다음 예정일을 넣는다. |
 
+## 012가 구현하는 다른 spec의 port
+
+| port | 구현 | 사용처 |
+| --- | --- | --- |
+| 009 `XpSource`(core/domain report.slot) | `XpRepositoryXpSource` — `XpRepository.observeRunAward(runId)`를 `XpBadge(amount)`로, 없으면 null | 009 결과 화면 XP 자리. 009 `XpBadgeLabel`이 "+N XP"를 그리고 null이면 자리를 비운다(US1-4). 012는 배지 화면을 따로 만들지 않는다. |
+
 ## 012가 004·001에서 읽는 port
 
 | port | signature | 제공 |
@@ -56,7 +62,6 @@ EvaluateReason = APP_START | RUN_FINALIZED | RUN_ARRIVED | DATE_CHANGED | RESTOR
 
 | 컴포넌트 | 사용처 | 동작 |
 | --- | --- | --- |
-| `XpEarnedBadge(runId)` | 009 결과 화면 | XpAward가 있으면 "+N XP". 없으면 아무것도 그리지 않는다(US1-4). |
 | `EngagementSummaryHeader()` | 011 상단 | 누적 XP, "이번 주 {완료}/{빈도}, 연속 {N}주", 최고 연속. |
 | `HomeEngagementBar()` | 004 홈 상단 slot | 누적 XP, "{N}주 연속". 011 상단과 같은 값(FR-005·FR-011). |
 | `WeeklyGoalCard(onDismiss)` | 004 홈 하단 slot | `goalCardPending`일 때만 그린다. "이번 주 목표를 채웠어요", "연속 {N}주가 됐어요", 알림 켜짐이면 "이번 주 달리기 알림은 쉬어요", {완료}/{빈도}. 처음 그릴 때 `markGoalCardShown`(FR-025). |
