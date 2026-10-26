@@ -20,6 +20,8 @@ import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.RunPolicySlot
+import com.learnrun.app.watch.WatchSettingsDependencies
+import com.learnrun.app.watch.WatchSettingsDestination
 import com.learnrun.core.data.engagement.reminder.ReminderNotifications
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
@@ -30,7 +32,10 @@ import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
+import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.watch.WatchPrepSender
+import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.engagement.EngagementSummaryHeaderRoute
 import com.learnrun.feature.engagement.EngagementSummaryViewModel
 import com.learnrun.feature.engagement.HomeEngagementBarRoute
@@ -76,7 +81,16 @@ class MainActivity : ComponentActivity() {
     lateinit var preRunDrafts: PreRunDraftRepository
 
     @Inject
+    lateinit var preRunWeather: WeatherRepository
+
+    @Inject
     lateinit var preRunGpsMonitor: PreRunGpsMonitor
+
+    @Inject
+    lateinit var watchStatus: WatchStatusProvider
+
+    @Inject
+    lateinit var watchPrepSender: WatchPrepSender
 
     @Inject
     lateinit var clock: Clock
@@ -95,6 +109,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var voiceGuidance: VoiceGuidanceSettings
+
+    @Inject
+    lateinit var watchSettings: WatchSettingsDependencies
 
     // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
     private val openRunSignal = MutableStateFlow(0)
@@ -139,7 +156,10 @@ class MainActivity : ComponentActivity() {
                                 stages = stages,
                                 profiles = foundation.profiles,
                                 preRunDrafts = preRunDrafts,
+                                preRunWeather = preRunWeather,
                                 preRunGpsMonitor = preRunGpsMonitor,
+                                preRunWatchStatus = watchStatus,
+                                preRunWatchSender = watchPrepSender,
                                 preRunController = runController,
                                 preRunClock = clock,
                                 preRunIds = ids,
@@ -180,6 +200,7 @@ class MainActivity : ComponentActivity() {
                                         modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.screenHorizontal),
                                     )
                                 },
+                                watchSettings = { onBack -> WatchSettingsDestination(watchSettings, onBack) },
                                 runRequested = running,
                                 openRunSignal = openSignal,
                                 openPreRunSignal = preRunSignal,

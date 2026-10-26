@@ -51,4 +51,8 @@ interface FeedbackDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId)")
     suspend fun runExists(runId: String): Boolean
+
+    /** 이 run의 보낼 영역이 모두 서버에 반영됐는지(001 sync ack). 결과 화면 polling은 이 값이 true가 된 뒤에 시작한다(research R9). */
+    @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId AND sync_state = 'SYNCED')")
+    fun observeRunSynced(runId: String): Flow<Boolean>
 }

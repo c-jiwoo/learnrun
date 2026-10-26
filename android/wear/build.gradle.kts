@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.android.junit5)
 }
 
 android {
@@ -85,4 +86,11 @@ dependencies {
     implementation(libs.health.services.client)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    // 명령 처리 규칙(WearMessageRouter)을 기기 없이 본다.
+    testImplementation(project(":core:fixtures"))
+    testImplementation(platform(libs.junit5.bom))
+    testImplementation(libs.junit5.jupiter)
+    testRuntimeOnly(libs.junit5.platform.launcher)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

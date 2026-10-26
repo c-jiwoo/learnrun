@@ -16,8 +16,12 @@ import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.interval.HeartRateBasis
+import com.learnrun.core.domain.interval.IntervalPlan
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
@@ -25,6 +29,8 @@ import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PreRunDraft
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunStartRequest
+import com.learnrun.core.domain.watch.WatchStatus
+import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -32,6 +38,8 @@ import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.prerun.FakeRunSessionController
 import com.learnrun.core.fixtures.prerun.PreRunPlans
+import com.learnrun.core.fixtures.watch.FakeWatchStatusProvider
+import com.learnrun.feature.interval.plan.IntervalPlanSectionTestTags
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -92,6 +100,9 @@ class PreRunStartNavigationTest {
         consumer: RunSessionController = controller,
         watchOnly: Boolean = false,
         phonePosition: PhonePosition? = PhonePosition.HAND,
+        mode: RunMode = if (watchOnly) RunMode.WATCH else RunMode.PHONE,
+        watch: WatchStatusProvider? = if (watchOnly) FakeWatchStatusProvider(WatchStatus.CONNECTED) else null,
+        birthYear: Int? = null,
     ) = runTest {
         profiles.patch(
             ProfilePatch(
@@ -100,10 +111,8 @@ class PreRunStartNavigationTest {
                 experience = Patch.Set(bundle.profile.experience),
                 weeklyFrequency = Patch.Set(bundle.profile.weeklyFrequency),
                 defaultPhonePosition = Patch.Set(phonePosition),
-                defaultRunMode =
-                    Patch.Set(
-                        if (watchOnly) com.learnrun.core.domain.model.RunMode.WATCH else com.learnrun.core.domain.model.RunMode.PHONE,
-                    ),
+                defaultRunMode = Patch.Set(mode),
+                birthYear = Patch.Set(birthYear),
             ),
         )
         val reader = FakeTodayRunPlanReader(PreRunPlans.ready(bundle))
@@ -121,14 +130,7 @@ class PreRunStartNavigationTest {
                     preRunIds = ids,
                     preRunController = consumer,
                     preRunGps = if (watchOnly) flowOf(GpsStatus.PERMISSION_REQUIRED) else gps,
-                    preRunWatchStatus =
-                        if (watchOnly) {
-                            com.learnrun.core.fixtures.watch.FakeWatchStatusProvider(
-                                com.learnrun.core.domain.watch.WatchStatus.CONNECTED,
-                            )
-                        } else {
-                            null
-                        },
+                    preRunWatchStatus = watch,
                     preRunWatchSender = if (watchOnly) watchSender else null,
                     runRequested = runRequested.value,
                 )
@@ -155,6 +157,91 @@ class PreRunStartNavigationTest {
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
         val request = controller.startRequests.single()
         assertEquals(PhonePosition.HAND, request.start.phonePosition)
+    }
+
+    @Test
+    fun `PHONE_WATCH 인터벌은 생년이 없으면 013 기본 심박 기준으로 시작한다`() {
+        show(mode = RunMode.PHONE_WATCH, watch = FakeWatchStatusProvider(WatchStatus.CONNECTED))
+        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
+        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("달리기 시작").performClick()
+        val plan = controller.startRequests.single().policyInput as IntervalPlan
+        assertEquals(HeartRateBasis(190, true), plan.heartRateBasis)
+    }
+
+    @Test
+    fun `PHONE_WATCH 인터벌은 저장한 생년과 주입한 올해로 심박 기준을 만든다`() {
+        show(mode = RunMode.PHONE_WATCH, watch = FakeWatchStatusProvider(WatchStatus.CONNECTED), birthYear = 1998)
+        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
+        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("달리기 시작").performClick()
+        val plan = controller.startRequests.single().policyInput as IntervalPlan
+        assertEquals(HeartRateBasis(192, false), plan.heartRateBasis)
+    }
+
+    @Test
+    fun `연결 상태 port로 휴대폰과 워치를 고르면 시작 응답 동안 대기 문구를 표시한다`() {
+        val gate = CompletableDeferred<Unit>()
+        val consumer =
+            object : RunSessionController by controller {
+                override suspend fun start(request: RunStartRequest): DomainResult<RunId> {
+                    gate.await()
+                    return controller.start(request)
+                }
+            }
+        show(consumer, mode = RunMode.PHONE_WATCH, watch = FakeWatchStatusProvider(WatchStatus.CONNECTED))
+        composeRule.onNodeWithText("달리기 시작").performClick()
+        composeRule.onNodeWithText("워치 연결을 확인하고 있어요").assertIsDisplayed()
+        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+        composeRule.runOnUiThread { gate.complete(Unit) }
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.RUN, nav.currentDestination?.route) }
+        assertEquals(
+            RunMode.PHONE_WATCH,
+            controller.startRequests
+                .single()
+                .start.mode,
+        )
+        assertNull(
+            controller.startRequests
+                .single()
+                .start.phonePosition,
+        )
+    }
+
+    @Test
+    fun `실제 연결 상태가 끊기면 준비 화면의 워치 방식은 즉시 잠긴다`() {
+        val watch = FakeWatchStatusProvider(WatchStatus.CONNECTED)
+        show(mode = RunMode.PHONE_WATCH, watch = watch)
+        composeRule.runOnIdle { watch.emit(WatchStatus.DISCONNECTED) }
+        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+        assertEquals(0, controller.startRequests.size)
+    }
+
+    @Test
+    fun `실제 선택 패널은 인터벌 구역을 열고 도전 선택 때 구성을 버린다`() {
+        show()
+        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
+        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_selection_challenge").performScrollTo().performClick()
+        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).assertDoesNotExist()
+        composeRule.onNodeWithText("달리기 시작").performClick()
+        assertEquals(
+            RunKind.CHALLENGE,
+            controller.startRequests
+                .single()
+                .start.kind,
+        )
+    }
+
+    @Test
+    fun `실제 인터벌 선택 패널과 구성 slot이 같은 계획을 시작 요청으로 보낸다`() {
+        show()
+        composeRule.onNodeWithTag("stage_selection_interval").performScrollTo().performClick()
+        composeRule.onNodeWithTag(IntervalPlanSectionTestTags.SECTION).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("달리기 시작").performClick()
+        val request = controller.startRequests.single()
+        assertEquals(RunKind.INTERVAL, request.start.kind)
+        org.junit.Assert.assertTrue(request.policyInput is IntervalPlan)
     }
 
     @Test

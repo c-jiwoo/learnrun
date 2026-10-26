@@ -26,6 +26,8 @@ android {
     }
 
     testOptions {
+        // 워치 설정 화면 테스트가 Robolectric에서 문자열 리소스를 읽는다.
+        unitTests.isIncludeAndroidResources = true
         // Robolectric SDK 36 sandbox가 JDK 내부 SharedSecrets로 FileDescriptor를 만든다. JDK 17+에서는 export를 열어 줘야 한다.
         unitTests.all { it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED") }
     }
@@ -59,6 +61,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(project(":core:fixtures"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)

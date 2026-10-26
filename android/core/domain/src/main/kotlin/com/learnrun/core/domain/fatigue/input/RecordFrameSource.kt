@@ -27,7 +27,7 @@ import kotlin.math.sqrt
  * - 제외 구간은 001 `pauses`와 `Tracking.segments`(STOPPED_EXCLUDED·SIGNAL_LOST·APP_GAP)에서만 읽고 `Pause.kind`에 다른 뜻을 기대하지 않는다.
  *   APP_GAP은 SIGNAL_LOST로 보고 1분 창을 끊는다.
  * - 거리는 경로 점 사이를 시각으로 보간한다. GAP은 기기 고도로 006 [LiveGapWindow]를 불러 만든다. 고도가 없으면 null이다.
- * - 심박은 달리는 중 판정과 같게 trusted이고 WATCH_LIVE인 샘플만 쓴다.
+ * - 심박은 WATCH_LIVE만 전달한다. 평균에는 trusted만 쓰고, 나머지는 안전 안내 조건의 비율 계산에만 쓴다.
  * - 케이던스 출처는 006과 같게 출발 모드로 정한다([cadenceSourceOf]).
  * - 초는 늘 앞으로만 가므로 경로 점과 제외 구간을 커서로 따라가며 한 번씩만 훑는다.
  */
@@ -69,7 +69,7 @@ object RecordFrameSource {
         val heartRate =
             tracking.heartRateSamples
                 .orEmpty()
-                .filter { it.trusted && it.source == HeartRateSource.WATCH_LIVE }
+                .filter { it.source == HeartRateSource.WATCH_LIVE }
                 .groupBy { secondOf(start, it.at) }
         val gapWindow = LiveGapWindow()
         var previousDistance = 0.0
@@ -101,6 +101,7 @@ object RecordFrameSource {
                 cadenceSpm = cadenceSample?.spm,
                 cadenceSource = cadenceSample?.source,
                 heartRateBpm = heartRate[k]?.last()?.bpm,
+                heartRateTrusted = heartRate[k]?.last()?.trusted ?: true,
                 altitudeMeters = altitude,
                 excluded = reason != null,
                 excludedReason = reason?.sampleReason,
