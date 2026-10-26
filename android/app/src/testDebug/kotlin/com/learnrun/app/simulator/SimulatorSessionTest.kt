@@ -11,6 +11,7 @@ import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.GuidanceRequest
@@ -29,6 +30,7 @@ import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.simulator.inputs.SwitchableTrackingInputs
 import com.learnrun.core.simulator.scenario.CanonicalJson
+import com.learnrun.core.simulator.scenario.Recovery
 import com.learnrun.core.simulator.scenario.Scenario
 import com.learnrun.core.simulator.scenario.ScenarioParseResult
 import com.learnrun.core.simulator.scenario.ScenarioResources
@@ -37,7 +39,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -96,15 +97,23 @@ class SimulatorSessionTest {
         override suspend fun resume() = DomainResult.Success(Unit)
 
         override suspend fun finish(reason: FinishReason): DomainResult<Unit> {
-            reader.events.emit(RunEvent.Finished(starts.last().start.runId!!))
+            reader.events.emit(RunEvent.Finished(starts.lastOrNull()?.start?.runId ?: RECOVERED_RUN))
             return DomainResult.Success(Unit)
         }
 
         override suspend fun setMetronome(enabled: Boolean) = DomainResult.Success(Unit)
 
-        override suspend fun recover(decision: RecoveryDecision) = DomainResult.Success(Unit)
+        // 006 복구 판단 흉내. checkRecovery가 prompt를 내고, 고르면 지운다.
+        val prompt = MutableStateFlow<RecoveryPrompt?>(null)
+        val decisions = mutableListOf<RecoveryDecision>()
 
-        override fun observeRecovery(): Flow<RecoveryPrompt?> = flowOf(null)
+        override suspend fun recover(decision: RecoveryDecision): DomainResult<Unit> {
+            decisions += decision
+            prompt.value = null
+            return DomainResult.Success(Unit)
+        }
+
+        override fun observeRecovery(): Flow<RecoveryPrompt?> = prompt
     }
 
     private class FakeReader : RunSessionReader {
@@ -121,7 +130,11 @@ class SimulatorSessionTest {
 
     private fun load(name: String): Scenario = (ScenarioResources.load(name) as ScenarioParseResult.Valid).scenario
 
-    private fun session(scenario: Scenario): SimulatorSession {
+    private fun session(
+        scenario: Scenario,
+        recovery: SimulatorRecovery? = null,
+        checkpointAtMs: Long? = null,
+    ): SimulatorSession {
         val clock = FixedClock(scenario.clock.startedAt.toInstant(), scenario.clock.zoneId)
         val ids = SeededIdGenerator(41)
         val outbox = OutboxWriter(ids)
@@ -141,6 +154,22 @@ class SimulatorSessionTest {
             NoVoice,
             ExecutionLogStore(logRoot),
             { elapsed },
+            recovery,
+            checkRecovery = {
+                checkpointAtMs?.let {
+                    controller.prompt.value =
+                        RecoveryPrompt(
+                            RECOVERED_RUN,
+                            RunKind.MAINTENANCE,
+                            1_000,
+                            it,
+                            1_500.0,
+                            scenario.clock.startedAt
+                                .toInstant()
+                                .plusMillis(it),
+                        )
+                }
+            },
         )
     }
 
@@ -336,6 +365,77 @@ class SimulatorSessionTest {
         assertNotNull(runBlocking { session.export(id) })
     }
 
+    // T064: 끊긴 실행의 저장 공간을 다시 열고 재개 시각에 시간원을 둔 채 006 선택을 기다린다. 이어 가면 그 시각부터 공급한다.
+    @Test
+    fun `복구 이어 가기`() {
+        val scenario = load("normal-run").copy(recovery = Recovery(600_000))
+        val recovery = SimulatorRecovery(File(logRoot, "recovery"))
+        recovery.mark(SimulatorRecovery.Marker("sim-crashed", scenario.scenarioId))
+        val session = session(scenario, recovery, checkpointAtMs = 599_000)
+        session.enable()
+
+        runBlocking { session.recover(scenario, speed = 60) }
+
+        assertEquals(session.status.value.message, State.RECOVERY_WAIT, session.status.value.state)
+        assertEquals("sim-crashed", storage.currentNamespace)
+        assertTrue(session.status.value.simulationId != "sim-crashed")
+        assertEquals(
+            scenario.clock.startedAt
+                .toInstant()
+                .plusMillis(600_000),
+            SwitchableTrackingInputs.current()!!.clock.now(),
+        )
+        // 고르기 전에는 시간도 입력도 가지 않는다.
+        elapsed += 1_000
+        Thread.sleep(200)
+        assertEquals(600_000L, session.status.value.virtualAtMs)
+        assertTrue(controller.starts.isEmpty())
+
+        runBlocking { session.decideRecovery(RecoveryDecision.RESUME) }
+
+        assertEquals(listOf(RecoveryDecision.RESUME), controller.decisions)
+        assertEquals(State.PLAYING, session.status.value.state)
+        elapsed += 1_000
+        val deadline = System.currentTimeMillis() + 5_000
+        while (session.status.value.virtualAtMs < 660_000 && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertEquals(660_000L, session.status.value.virtualAtMs)
+        val lines = ExecutionLogStore(logRoot).lines(session.status.value.simulationId!!)
+        assertTrue(lines.first { it.contains("\"type\":\"input.batch\"") }.contains("\"virtualAtMs\":600000"))
+
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+        assertNull(recovery.pending())
+    }
+
+    // 재개 시각이 checkpoint보다 앞서면 거절하고, 끝내기를 고르면 입력을 공급하지 않는다.
+    @Test
+    fun `복구 거절과 끝내기`() {
+        val scenario = load("normal-run").copy(recovery = Recovery(600_000))
+        val recovery = SimulatorRecovery(File(logRoot, "recovery"))
+        recovery.mark(SimulatorRecovery.Marker("sim-crashed", scenario.scenarioId))
+        val early = session(scenario, recovery, checkpointAtMs = 601_000)
+        early.enable()
+        runBlocking { early.recover(scenario, speed = 60) }
+        assertEquals(State.FAILED, early.status.value.state)
+        assertTrue(
+            early.status.value.message!!
+                .contains("checkpoint"),
+        )
+        assertNull(SwitchableTrackingInputs.current())
+        assertNotNull(recovery.pending())
+
+        controller.prompt.value = null
+        val session = session(scenario, recovery, checkpointAtMs = 599_000)
+        session.enable()
+        runBlocking { session.recover(scenario, speed = 60) }
+        runBlocking { session.decideRecovery(RecoveryDecision.FINISH) }
+
+        assertEquals(State.STOPPED, session.status.value.state)
+        assertNull(SwitchableTrackingInputs.current())
+        assertTrue(ExecutionLogStore(logRoot).lines(session.status.value.simulationId!!).none { it.contains("\"type\":\"input.batch\"") })
+        assertNull(recovery.pending())
+    }
+
     @Test
     fun `실행 로그는 같은 id로 덮어쓰지 않는다`() {
         val store = ExecutionLogStore(File(context.filesDir, "log-${UUID.randomUUID()}"))
@@ -343,6 +443,10 @@ class SimulatorSessionTest {
 
         assertTrue(runCatching { store.open("sim-a") }.exceptionOrNull() is java.io.IOException)
         assertTrue(runCatching { store.open("../escape") }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    private companion object {
+        val RECOVERED_RUN: RunId = Id(UUID.fromString("00000000-0064-4000-8000-000000000001"))
     }
 
     private fun JsonObject.put(

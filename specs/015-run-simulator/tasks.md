@@ -141,7 +141,7 @@ Epic: S15P31E104-234
 - [x] T061 [US2] 명령 처리기: command.result 상태(QUEUED/APPLIED/REJECTED)와 오류 목록, requestId로 응답 짝짓기, 실행 종료 때 미적용 요청 REJECTED 마감 (android/app/src/debug/kotlin/com/learnrun/app/simulator/server/CommandProcessor.kt) (S15P31E104-261)
 - [x] T062 [US2] 웹 재생 제어 명령(playback.speed·pause·resume)을 세션에 연결. 정지 중에도 즉시 처리 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorSession.kt) (S15P31E104-261)
 - [x] T063 [US2] 조작 이력을 새 scenario revision으로 내보내기와 `GET /executions/{id}/export` (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/scenario/ScenarioExporter.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/server/ObservationStream.kt) (S15P31E104-261)
-- [ ] T064 [US2] 강제 종료 뒤 재실행 흐름: RECOVERY_WAIT에서 006 복구 선택을 기다리고, RESUME이면 새 simulationId로 시나리오 `recovery.resumeAtMs`부터 공급, FINISH면 공급하지 않음. 시뮬레이터 상태·checkpoint를 대신 복원하지 않는다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorRecovery.kt) (S15P31E104-261)
+- [x] T064 [US2] 강제 종료 뒤 재실행 흐름: RECOVERY_WAIT에서 006 복구 선택을 기다리고, RESUME이면 새 simulationId로 시나리오 `recovery.resumeAtMs`부터 공급, FINISH면 공급하지 않음. 시뮬레이터 상태·checkpoint를 대신 복원하지 않는다 (android/app/src/debug/kotlin/com/learnrun/app/simulator/SimulatorRecovery.kt) (S15P31E104-261)
 - [ ] T065 [US2] 대시보드 조작 패널: 페이스·심박·케이던스 지정·자동 복귀, 피로 곡선, 달리기·걷기·멈춤, GPS·워치 끊김과 복구, 배터리, 배속·일시정지, 명령 결과와 거절 이유 표시, 연결이 끊긴 명령은 자동 재전송하지 않고 재접속 후 누적 로그에서 결과 확인 (android/app/src/debug/assets/simulator/controls.js) (S15P31E104-261)
 
 **Checkpoint**: US1·US2가 각각 독립적으로 동작한다.

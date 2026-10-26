@@ -14,6 +14,7 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.tracking.FinishReason
+import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
@@ -35,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -42,6 +44,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -63,6 +66,7 @@ import kotlinx.coroutines.Dispatchers as CoroutineDispatchers
  * - 웹 조작 명령은 [CommandProcessor]가 세션 스레드에서 [RunnerControl]로 넘긴다. 정지 중 입력은 재개 때 시간이 가기 전에 접수 순서대로 적용한다(T062).
  * - 끝난 실행도 마지막 하나는 조작 이력 내보내기(T063)를 위해 남겨 둔다.
  * - 끝나면(완료·중단·실패) 가상 입력을 걷고 운영 저장 공간으로 돌아간다. 관찰 스트림과 실행 로그는 남겨 웹에서 결과를 볼 수 있다.
+ * - 강제 종료 뒤에는 [recover]로 끊긴 실행의 저장 공간을 다시 열고 006 복구 선택을 기다린다(T064, [SimulatorRecovery]).
  */
 class SimulatorSession(
     private val storage: SimulatorStorage,
@@ -74,8 +78,11 @@ class SimulatorSession(
     private val voice: VoiceGuidance,
     private val logs: ExecutionLogStore,
     private val elapsedRealtimeMs: () -> Long = SystemClock::elapsedRealtime,
+    private val recovery: SimulatorRecovery? = null,
+    /** 006 복구 판단(`RunSessionControllerImpl.checkRecovery`). 테스트 저장 공간에 들어간 뒤 부른다. */
+    private val checkRecovery: suspend () -> Unit = {},
 ) {
-    enum class State { DISABLED, READY, PREPARING, PLAYING, PAUSED, COMPLETED, STOPPED, FAILED }
+    enum class State { DISABLED, READY, PREPARING, RECOVERY_WAIT, PLAYING, PAUSED, COMPLETED, STOPPED, FAILED }
 
     data class Status(
         val state: State,
@@ -102,6 +109,10 @@ class SimulatorSession(
         @Volatile var stopping: Boolean = false,
     ) {
         var commands: CommandProcessor? = null
+        var bridge: SimulatorInputBridge? = null
+
+        // RECOVERY_WAIT에서 아직 복구 선택을 처리하지 않았다.
+        @Volatile var recovering: Boolean = false
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -165,6 +176,7 @@ class SimulatorSession(
         // 앱에서 실시간 조작하는 실행은 1초 이하 간격만 받는다(web-protocol 3절).
         if (scenario.inputIntervalMs > MAX_APP_INTERVAL_MS) return fail("앱 재생은 inputIntervalMs ${MAX_APP_INTERVAL_MS}ms 이하만 된다")
         storage.enter(simulationId, fresh = true)
+        recovery?.mark(SimulatorRecovery.Marker(simulationId, scenario.scenarioId))
         when (val restored = seeder.restore(scenario)) {
             is DomainResult.Failure -> return fail("초기 데이터를 복원하지 못했다: ${restored.error}")
             is DomainResult.Success -> Unit
@@ -176,10 +188,46 @@ class SimulatorSession(
                 is DomainResult.Success -> decoded.value
                 is DomainResult.Failure -> return fail("시작 조건을 읽지 못했다: ${decoded.error}")
             }
+        // 시작 전에 가상 입력·시계를 설치해 앱 run이 시나리오 시작 시각에 시작하게 한다.
+        val run = build(scenario, source, simulationId, speed, record.mode == RunMode.PHONE_WATCH, startAtMs = 0)
 
-        val timeline = VirtualTimeline(scenario.clock, initialSpeed = speed)
-        val watchEnabled = record.mode == RunMode.PHONE_WATCH
+        val request = SimulatorStart.startRequest(scenario, record, runId)
+        val policyInput =
+            when (val input = SimulatorStart.policyInput(scenario, record.kind)) {
+                is DomainResult.Success -> input.value
+                is DomainResult.Failure -> return fail("정책 입력을 읽지 못했다: ${input.error}")
+            }
+        when (val prepared = stages.prepareStart(request)) {
+            is DomainResult.Failure -> {
+                return fail("시작을 준비하지 못했다: ${prepared.error}")
+            }
+
+            is DomainResult.Success -> {
+                val mismatches = SimulatorStart.startMismatches(record, prepared.value)
+                if (mismatches.isNotEmpty()) return fail("앱 시작 조건이 시나리오와 다르다: ${mismatches.joinToString()}")
+            }
+        }
+        observe(run)
+        when (val started = controller.start(RunStartRequest(request, policyInput))) {
+            is DomainResult.Failure -> return fail("앱 달리기를 시작하지 못했다: ${started.error}")
+            is DomainResult.Success -> Unit
+        }
+        play(run)
+    }
+
+    // 실행 하나의 시간원·입력 생성기·관찰 스트림·명령 처리기를 만들고 가상 입력을 설치한다. [startAtMs]까지의 입력은 버린다.
+    private fun build(
+        scenario: Scenario,
+        source: JsonObject?,
+        simulationId: String,
+        speed: Int,
+        watchEnabled: Boolean,
+        startAtMs: Long,
+    ): Active {
+        val timeline = VirtualTimeline(scenario.clock, startAtMs = startAtMs, initialSpeed = speed)
         val generator = InputGenerator(scenario, watchEnabled)
+        // 재개 시각 전 입력은 공급하지 않지만 러너 이동·예약 이벤트 상태는 그대로 쌓는다.
+        while ((generator.nextTickMs() ?: Long.MAX_VALUE) < startAtMs) generator.step()
         val control = RunnerControl(scenario, generator)
         val log = logs.open(simulationId)
         val publisher =
@@ -215,35 +263,119 @@ class SimulatorSession(
                 onTick = { tick -> onTick(run, generator, tick) },
                 onCommand = { atMs, action, result -> publisher.command(atMs, action.name, result) },
             )
-        // 시작 전에 가상 입력·시계를 설치해 앱 run이 시나리오 시작 시각에 시작하게 한다.
+        run.bridge = bridge
         SwitchableTrackingInputs.install(bridge.inputs)
+        return run
+    }
 
-        val request = SimulatorStart.startRequest(scenario, record, runId)
-        val policyInput =
-            when (val input = SimulatorStart.policyInput(scenario, record.kind)) {
-                is DomainResult.Success -> input.value
-                is DomainResult.Failure -> return fail("정책 입력을 읽지 못했다: ${input.error}")
-            }
-        when (val prepared = stages.prepareStart(request)) {
-            is DomainResult.Failure -> {
-                return fail("시작을 준비하지 못했다: ${prepared.error}")
-            }
-
-            is DomainResult.Success -> {
-                val mismatches = SimulatorStart.startMismatches(record, prepared.value)
-                if (mismatches.isNotEmpty()) return fail("앱 시작 조건이 시나리오와 다르다: ${mismatches.joinToString()}")
-            }
-        }
-        observe(run)
-        when (val started = controller.start(RunStartRequest(request, policyInput))) {
-            is DomainResult.Failure -> return fail("앱 달리기를 시작하지 못했다: ${started.error}")
-            is DomainResult.Success -> Unit
-        }
-        statusFlow.update { it.copy(state = State.PLAYING) }
-        bridge.startSupply()
+    // 앱 run이 시작(또는 복구로 재개)된 뒤에야 입력을 공급한다.
+    private fun play(run: Active) {
+        statusFlow.update { it.copy(state = State.PLAYING, virtualAtMs = run.timeline.nowMs) }
+        run.bridge?.startSupply()
         // 실제 시간 기준점은 재생을 시작한 이 순간이다. 코루틴이 늦게 돌아도 그 사이 시간을 잃지 않는다.
         val playingSince = elapsedRealtimeMs()
         run.jobs += scope.launch { tick(run, playingSince) }
+    }
+
+    /** 강제 종료로 끊긴 실행이 있으면 그 표식이다. */
+    fun pendingRecovery(): SimulatorRecovery.Marker? = recovery?.pending()
+
+    /**
+     * 강제 종료 뒤 재실행(T064). 끊긴 실행의 테스트 저장 공간을 그대로 열고, `recovery.resumeAtMs`에 시간원을 둔 채 006 복구 판단을 부른다.
+     * 006이 물으면 RECOVERY_WAIT에서 [decideRecovery](또는 앱 복구 화면)의 선택을 기다린다. 이어 가면 새 simulationId로 그 시각부터 공급하고,
+     * 끝내기면 공급하지 않는다. 시뮬레이터 상태·checkpoint는 대신 복원하지 않는다.
+     */
+    suspend fun recover(
+        scenario: Scenario,
+        speed: Int,
+        source: JsonObject? = null,
+    ): Status =
+        mutex.withLock {
+            val current = statusFlow.value.state
+            check(current in RESTARTABLE) { "$current 상태에서는 복구를 시작할 수 없다" }
+            require(speed in ScenarioParser.SPEEDS) { "배속은 1, 10, 60 중 하나다" }
+            val marker = recovery?.pending()
+            val simulationId = UUID.randomUUID().toString()
+            statusFlow.value = Status(State.PREPARING, simulationId, scenario.name, speed, 0, scenario.endAtMs)
+            try {
+                when {
+                    marker == null -> {
+                        fail("강제 종료로 끊긴 실행이 없다")
+                    }
+
+                    else -> {
+                        SimulatorRecovery.check(scenario, marker)?.let { fail(it) }
+                            ?: resumeRun(scenario, source, simulationId, speed, marker)
+                    }
+                }
+            } catch (e: Exception) {
+                fail("복구를 준비하지 못했다: ${e.message}")
+            }
+            statusFlow.value
+        }
+
+    private suspend fun resumeRun(
+        scenario: Scenario,
+        source: JsonObject?,
+        simulationId: String,
+        speed: Int,
+        marker: SimulatorRecovery.Marker,
+    ) {
+        if (scenario.inputIntervalMs > MAX_APP_INTERVAL_MS) return fail("앱 재생은 inputIntervalMs ${MAX_APP_INTERVAL_MS}ms 이하만 된다")
+        val resumeAtMs = scenario.recovery!!.resumeAtMs
+        // 신규 실행과 달리 지우거나 초기 데이터를 다시 넣지 않는다. 006이 남긴 기록만 읽는다.
+        storage.enter(marker.namespace, fresh = false)
+        val userId = databases.currentUserId() ?: return fail("로그인한 계정이 없다")
+        val record =
+            when (val decoded = SimulatorStart.record(scenario, Id(UUID.randomUUID()), userId)) {
+                is DomainResult.Success -> decoded.value
+                is DomainResult.Failure -> return fail("시작 조건을 읽지 못했다: ${decoded.error}")
+            }
+        val run = build(scenario, source, simulationId, speed, record.mode == RunMode.PHONE_WATCH, startAtMs = resumeAtMs)
+        run.recovering = true
+        // 가상 시계가 재개 시각에 있는 채로 006이 공백을 잰다.
+        checkRecovery()
+        val prompt =
+            controller.observeRecovery().first()
+                ?: return fail("006이 이어 갈 달리기를 찾지 못했거나 묻지 않고 닫았다")
+        SimulatorRecovery.checkCheckpoint(run.timeline.instantAt(resumeAtMs), prompt)?.let { return fail(it) }
+        observe(run)
+        statusFlow.update { it.copy(state = State.RECOVERY_WAIT, virtualAtMs = resumeAtMs, message = null) }
+        // 앱 복구 화면에서 골라도 따라간다. 이어 가면 엔진 snapshot이 생긴다.
+        run.jobs +=
+            scope.launch {
+                controller.observeRecovery().first { it == null }
+                if (!run.recovering || active !== run) return@launch
+                val resumed = withTimeoutOrNull(EXTERNAL_DECISION_MS) { reader.snapshot.first { it != null } } != null
+                afterDecision(run, resumed)
+            }
+    }
+
+    /** RECOVERY_WAIT에서 006 복구 선택을 보낸다. 앱 복구 화면에서 고른 것과 같은 controller 명령이다. */
+    suspend fun decideRecovery(decision: RecoveryDecision) {
+        val run = active ?: return
+        if (statusFlow.value.state != State.RECOVERY_WAIT || !run.recovering) return
+        run.recovering = false
+        when (val result = controller.recover(decision)) {
+            is DomainResult.Failure -> withContext(dispatcher) { abort(run, "006 복구 선택이 실패했다: ${result.error}") }
+            is DomainResult.Success -> withContext(dispatcher) { afterDecision(run, decision == RecoveryDecision.RESUME) }
+        }
+    }
+
+    private suspend fun afterDecision(
+        run: Active,
+        resumed: Boolean,
+    ) {
+        run.recovering = false
+        if (active !== run) return
+        if (resumed) {
+            play(run)
+        } else {
+            run.publisher.finished(run.timeline.nowMs, State.STOPPED.name, "복구에서 끝내기를 골라 입력을 공급하지 않았다")
+            close(run)
+            recovery?.clear()
+            statusFlow.update { it.copy(state = State.STOPPED, message = "복구에서 끝내기를 골랐다") }
+        }
     }
 
     // 실제 경과 시간에 배속을 곱해 진행한다. 일시정지 중에는 진행기가 진행하지 않는다.
@@ -385,6 +517,7 @@ class SimulatorSession(
         val state = if (run.stopping) State.STOPPED else State.COMPLETED
         run.publisher.finished(run.timeline.nowMs, state.name, null)
         close(run)
+        recovery?.clear()
         statusFlow.update { it.copy(state = state, virtualAtMs = run.timeline.nowMs) }
     }
 
@@ -395,6 +528,7 @@ class SimulatorSession(
         runCatching { controller.finish(FinishReason.USER) }
         runCatching { run.publisher.finished(run.timeline.nowMs, State.FAILED.name, message) }
         close(run)
+        recovery?.clear()
         statusFlow.update { it.copy(state = State.FAILED, message = message) }
     }
 
@@ -420,6 +554,9 @@ class SimulatorSession(
     private companion object {
         const val TICK_MS = 50L
         const val MAX_APP_INTERVAL_MS = 1_000L
+
+        // 앱 복구 화면에서 이어 가기를 골랐을 때 엔진 snapshot을 기다리는 실제 시간.
+        const val EXTERNAL_DECISION_MS = 3_000L
         val RESTARTABLE = setOf(State.READY, State.COMPLETED, State.STOPPED, State.FAILED)
 
         // 끝난 실행의 처리기가 보는 상태. 입력 명령은 EXECUTION_ENDED로 거절한다.

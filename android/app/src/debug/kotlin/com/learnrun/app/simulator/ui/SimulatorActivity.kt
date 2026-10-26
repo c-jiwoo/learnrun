@@ -17,6 +17,7 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.fatigue.FatigueRuleSet
 import com.learnrun.core.domain.interval.IntervalRuleConfig
 import com.learnrun.core.domain.stage.StageRuleConfig
+import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.simulator.runner.RunnerModel
@@ -115,6 +116,7 @@ class SimulatorViewModel
                     serverOn = local.serverToken != null,
                     serverToken = local.serverToken,
                     serverError = local.serverError,
+                    recoverable = local.scenario?.recovery != null && session.pendingRecovery() != null,
                 )
             }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyState())
 
@@ -238,6 +240,18 @@ class SimulatorViewModel
 
         override fun stop() {
             viewModelScope.launch { session.stop() }
+        }
+
+        // 강제 종료 뒤 재실행. 러너 값은 시나리오 그대로 써야 끊긴 실행과 같은 입력이 이어진다.
+        override fun recover() {
+            val current = local.value
+            val scenario = current.scenario ?: return
+            val source = current.selected?.let { Json.parseToJsonElement(ScenarioResources.text(it)).jsonObject }
+            viewModelScope.launch { session.recover(scenario, current.speed, source) }
+        }
+
+        override fun decideRecovery(resume: Boolean) {
+            viewModelScope.launch { session.decideRecovery(if (resume) RecoveryDecision.RESUME else RecoveryDecision.FINISH) }
         }
 
         override fun pause() = session.pause()
