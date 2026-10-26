@@ -114,6 +114,7 @@ class AuthRepositoryImplTest {
     private lateinit var auth: AuthRepositoryImpl
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var credentialClears = 0
+    private val deletionHookCalls = mutableListOf<Id?>()
 
     // Keystore는 Robolectric에서 돌지 않아 그대로 두는 cipher로 바꾼다.
     private val cipher =
@@ -163,6 +164,7 @@ class AuthRepositoryImplTest {
                         }
                     },
                 scope = backgroundScope,
+                deletionHooks = listOf(AccountDeletionHook { deletionHookCalls += it }),
             )
     }
 
@@ -320,6 +322,8 @@ class AuthRepositoryImplTest {
             assertFalse(dbFileExists(USER_A))
             assertNull(auth.observeSession().first())
             assertEquals(1, credentialClears)
+            // 기기 기록을 지운 뒤 다른 spec의 정리 훅을 지운 계정 id로 부른다(013 T047).
+            assertEquals(listOf<Id?>(USER_A), deletionHookCalls)
 
             databases.open(USER_A)
             assertEquals(0, outboxCount())
@@ -339,6 +343,7 @@ class AuthRepositoryImplTest {
             assertTrue(outboxCount() > 0)
             assertTrue(scheduler.cancelled.isEmpty())
             assertEquals(0, credentialClears)
+            assertTrue(deletionHookCalls.isEmpty())
         }
 
     @Test

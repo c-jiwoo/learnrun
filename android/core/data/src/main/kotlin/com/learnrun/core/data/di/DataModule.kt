@@ -2,6 +2,7 @@ package com.learnrun.core.data.di
 
 import android.app.Application
 import android.content.Context
+import com.learnrun.core.data.auth.AccountDeletionHook
 import com.learnrun.core.data.auth.AuthRepositoryImpl
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
@@ -46,6 +47,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.Multibinds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -175,6 +177,7 @@ object DataModule {
         scheduler: SyncScheduler,
         restore: InitialRestore,
         credentials: GoogleCredentialAdapter,
+        deletionHooks: Set<@JvmSuppressWildcards AccountDeletionHook>,
     ): AuthRepositoryImpl =
         AuthRepositoryImpl(
             api,
@@ -185,6 +188,7 @@ object DataModule {
             restore,
             credentials,
             CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            deletionHooks = deletionHooks.toList(),
         )
 }
 
@@ -193,6 +197,10 @@ object DataModule {
 abstract class DataBindings {
     @BindsOptionalOf
     abstract fun stageRuleEngine(): StageRuleEngine
+
+    // 계정 삭제 확정 뒤 기기 저장값을 정리하는 훅. 넣는 spec이 없으면 빈 집합이다.
+    @Multibinds
+    abstract fun accountDeletionHooks(): Set<AccountDeletionHook>
 
     @Binds
     @Singleton

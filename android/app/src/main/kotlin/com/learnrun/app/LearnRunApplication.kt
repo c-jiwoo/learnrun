@@ -12,6 +12,7 @@ import com.learnrun.core.data.report.RecordCardImageStartup
 import com.learnrun.core.data.report.UploadHoldStartup
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
+import com.learnrun.core.data.watch.WatchAccountDeletionCoordinator
 import com.learnrun.core.data.watch.WatchAvailabilityObserver
 import com.learnrun.core.data.watch.WatchRetryCollector
 import com.learnrun.feature.fatigue.FatigueSession
@@ -77,6 +78,10 @@ class LearnRunApplication :
     @Inject
     lateinit var watchAvailabilityObserver: WatchAvailabilityObserver
 
+    // 013: 계정 삭제 뒤 워치 보관값 삭제 요청을 ACK까지 재전송한다(Polish T047).
+    @Inject
+    lateinit var watchAccountDeletionCoordinator: WatchAccountDeletionCoordinator
+
     override fun onCreate() {
         super.onCreate()
         activityTracker.install(this)
@@ -92,6 +97,7 @@ class LearnRunApplication :
         watchBackfillStartup.install()
         watchRetryCollector.install()
         watchAvailabilityObserver.install()
+        watchAccountDeletionCoordinator.install()
         // 009: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
         KakaoMapInitializer.initialize(this)
     }
