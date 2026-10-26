@@ -15,6 +15,8 @@ info:
     이름을 바꾸지 않고, 대체되는 필드는 deprecated로 남긴다(research 11절).
     서버는 contractVersion 1.0.0·1.1.0 payload를 모두 받고, 1.0.0 payload에 없는 새 필드는
     null·빈 목록으로 읽는다.
+    ProfileFields.watchConnected(2026-10-23, 013)는 PATCH에서만 받는 선택 필드라 run contractVersion은
+    바꾸지 않는다.
 servers:
   - url: http://localhost:8080/api/v1
     description: 로컬 개발
@@ -391,6 +393,7 @@ components:
         notificationTime: {type: [string, 'null'], pattern: '^\d{2}:\d{2}:\d{2}$'}
         notificationDays: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 7}}
         friendNotificationPublic: {type: boolean}
+        watchConnected: {type: boolean, description: 'PATCH에서만 받는다. 013이 워치 연결·해제 때 보내고, 응답은 fields가 아니라 Profile.watchConnected에 담는다. null은 받지 않는다.'}
     Profile:
       type: object
       required: [userId, fields, watchConnected, revision, updatedAt]

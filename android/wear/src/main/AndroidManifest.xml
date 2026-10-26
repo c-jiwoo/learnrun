@@ -34,7 +34,30 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- phone 설정의 "워치에서 권한 허용"이 RemoteActivityHelper로 연다(core:data WatchRemoteLauncher.WATCH_APP_URI). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="watch"
+                    android:pathPrefix="/permission"
+                    android:scheme="learnrun" />
+            </intent-filter>
         </activity>
+
+        <!-- phone의 PHONE_WATCH 명령·시각 보정을 받는다(core:data WatchDataLayerPaths.MESSAGE_PATH). -->
+        <service
+            android:name=".connection.WearMessageListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/learnrun/watch/message"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
 
         <!-- fake flavor에서는 비활성화하고 P2의 Fake 계약으로 교체한다. -->
         <service

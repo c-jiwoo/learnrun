@@ -124,6 +124,8 @@ dependencies {
     testRuntimeOnly(libs.junit5.vintage.engine)
     testRuntimeOnly(libs.junit5.platform.launcher)
     testImplementation(libs.robolectric)
+    // 005 P8은 실제 계정 Room에 시작 조건을 저장하고 GPS 인계 순서를 함께 검증한다.
+    testImplementation(libs.room.ktx)
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
 

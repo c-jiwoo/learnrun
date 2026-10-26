@@ -24,9 +24,9 @@
 | `LearnRunControlButton` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료 | 만들 것 |
 | `LearnRunChoiceGroup` / `LearnRunChoiceButton` | 세그먼트·키 선택 | 있음. 단일 선택과 복수 선택 지원 |
 | `LearnRunToggle` | 켜짐·꺼짐 토글 | 있음 |
-| `LearnRunTag` | 상태 태그 | 만들 것 |
+| `LearnRunTag` | 상태 태그 | 있음. 아랫단(lip)은 아직 없음 |
 | `LearnRunSheet` | 하단 시트 | 만들 것 |
-| `LearnRunTopBar` | 뒤로·제목 | 만들 것 |
+| `LearnRunTopBar` | 뒤로·제목 | 있음 |
 | `LearnRunNavIsland` | 하단 메뉴 아일랜드: 홈·기록·설정 | 만들 것 |
 | `StageNode` | 단계 노드: 완료·깃발·현재·기록 도전·잠김 | 만들 것 |
 | `ZoneEmblem` | 지형 엠블럼 | 만들 것 |
@@ -224,6 +224,7 @@ LearnRunTheme {
 | `segment` | RoundedCornerShape(20.dp) |
 | `segmentOption` | RoundedCornerShape(15.dp) |
 | `inset` | RoundedCornerShape(18.dp) |
+| `badge` | RoundedCornerShape(10.dp) |
 | `pill` | RoundedCornerShape(percent = 50) |
 | `circle` | CircleShape |
 
@@ -241,6 +242,7 @@ LearnRunTheme {
 | `playButton` | 72 |
 | `icon` | 20 |
 | `controlIcon` | 22 |
+| `stepBadge` | 30 |
 | `routeMapHeight` | 200 |
 | `routeLine` | 4 |
 | `routeMarker` | 12 |
@@ -248,7 +250,7 @@ LearnRunTheme {
 | `chartStroke` | 2 |
 | `chartMarker` | 8 |
 
-`roundButton`의 보이는 크기는 44dp지만 터치 영역은 `touchTarget` 이상으로 확보한다.
+`roundButton`의 보이는 크기는 44dp지만 터치 영역은 `touchTarget` 이상으로 확보한다. 순서 목록의 번호 칸은 `stepBadge` 크기에 `shapes.badge`를 쓴다.
 
 경로 지도(`RouteCanvas`·카카오맵)는 블록 높이 `routeMapHeight`, 경로 선 두께 `routeLine`, 출발·도착 점 지름 `routeMarker`를 쓴다. 색은 새로 만들지 않고 경로 선 `gpsGood`, 끊긴 구간 `gpsLost`(점선), 출발 `success`, 도착 `primaryLip`, 바탕 `surfaceSunken`을 쓴다.
 
