@@ -63,6 +63,7 @@ Epic: S15P31E104-82
 - [x] T176 Jenkins job 화면을 정리한다. Pipeline Overview와 겹치는 Stage View 플러그인을 빼고, 경고 수집은 파이프라인 끝에서 한 번에 합쳐 차트를 하나만 그린다 (T162 변경) (Jenkinsfile, infra/jenkins/plugins.txt) (S15P31E104-93)
 - [x] T177 Mattermost 빌드 알림에 빌드 번호, 대기열 뒤 건수, MR 작성자(GitLab에서 조회), 소스→대상 브랜치를 넣는다 (T175 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml) (S15P31E104-93)
 - [x] T178 Jenkins 감시 스크립트를 저장소에 넣고 Docker로 띄운다(재부팅 뒤 자동 기동). 머지된 MR·옛 커밋·멈춘 빌드 정리, 대기열 중복 취소, 메모리·디스크·응답 이상 기록 (T159 변경) (infra/watchdog/, infra/README.md) (S15P31E104-93)
+- [x] T181 Jenkins가 열린 MR에 새 커밋이 올라오면 빌드하게 `triggerOpenMergeRequestOnPush`를 `source`로 바꾼다. `never`면 gitlab-plugin이 MR `update` 이벤트를 `triggerOnlyIfNewCommitsPushed`보다 먼저 거절해 커밋을 더 올린 MR이 다시 빌드되지 않았다 (T137 변경) (infra/jenkins/casc/casc.yaml) (S15P31E104-265)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
