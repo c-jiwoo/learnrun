@@ -80,7 +80,7 @@ docker logs learnrun-server-1 2>&1 | grep 'DEM 타일'   # "DEM 타일 N개를 �
 ## GitLab 연결
 
 - Webhook: `https://k15e104.p.ssafy.io/jenkins/project/learnrun`, Secret token은 `jenkins.env`의 `GITLAB_WEBHOOK_SECRET`, Push events(`dev`)·Merge request events를 켠다.
-- 프로젝트 설정의 "Pipelines must succeed"를 켠다. 상태 이름은 `jenkins/build`다.
+- 상태 이름은 `jenkins/build`다. 프로젝트 설정 "Pipelines must succeed"는 켜지 않는다(2026-10-26 결정). 머지 전에 이 상태가 성공인지 확인한다.
 
 ## Jenkins 설정 바꾸기
 
