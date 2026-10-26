@@ -24,7 +24,7 @@ Epic: S15P31E104-250
 
 - [x] T001 `android/feature/friends` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `core:domain`·`core:designsystem` 의존성 추가. feature 모듈은 `core:data`를 참조하지 않는다(010 T001과 같은 규칙) (android/feature/friends/build.gradle.kts)
 - [x] T002 [P] 서버 `friends` package 하위 구조(code·request·relation·notify·api·ratelimit) 생성 (server/src/main/java/com/learnrun/friends/)
-- [ ] T003 [P] `learnrun.friends.*` 설정 기본값 추가와 `FriendsProperties` 작성: `friend-limit=50`, `request-expiry=30d`, `min-moving=5m`, `late-window=6h`, `request-rate=20/24h`, `code-miss-rate=10/1h`, `share-base-url=https://k15e104.p.ssafy.io/f/`, `expiry-job.cron`(매일 04:00 UTC) (server/src/main/resources/application.yml, server/src/main/java/com/learnrun/friends/FriendsProperties.java)
+- [x] T003 [P] `learnrun.friends.*` 설정 기본값 추가와 `FriendsProperties` 작성: `friend-limit=50`, `request-expiry=30d`, `min-moving=5m`, `late-window=6h`, `request-rate=20/24h`, `code-miss-rate=10/1h`, `share-base-url=https://k15e104.p.ssafy.io/f/`, `expiry-job.cron`(매일 04:00 UTC) (server/src/main/resources/application.yml, server/src/main/java/com/learnrun/friends/FriendsProperties.java)
 - [ ] T004 [P] 친구 화면(친구 탭, 친구 추가, 설정 > 친구, 차단 목록, 첫 친구 질문) Figma 노드를 찾아 기록. 노드가 없으면 디자인 담당에게 받은 뒤 적고, spec과 시안이 다르면 다른 점을 함께 적는다. US1 화면 task 전에 끝낸다 (docs/design/screens.md)
 
 ---
