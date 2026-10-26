@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.logging.Logger
@@ -39,28 +40,41 @@ class WatchRecordImporter(
 ) {
     private val mutex = Mutex()
 
-    suspend fun import(record: WatchRunRecord): DomainResult<WatchRunRecordAck> =
+    /** 저장 결과와, 저장 뒤 후처리를 걸어야 할 runId. */
+    private data class Stored(
+        val result: DomainResult<WatchRunRecordAck>,
+        val postProcess: RunId? = null,
+    )
+
+    /** 저장하고 바로 후처리까지 한다. 수신 경로([install])는 ACK를 먼저 보낸 뒤 후처리를 따로 돌린다. */
+    suspend fun import(record: WatchRunRecord): DomainResult<WatchRunRecordAck> {
+        val stored = store(record)
+        stored.postProcess?.let { afterImport(it) }
+        return stored.result
+    }
+
+    // 저장과 ACK 결정만 mutex 안에서 한다. 후처리(009 종료 처리)는 오래 걸릴 수 있어 밖에서 돌린다.
+    private suspend fun store(record: WatchRunRecord): Stored =
         mutex.withLock {
             val valid = record.validate()
             if (valid is DomainResult.Failure) {
                 logger.warning("워치 기록 거절: ${valid.error}")
-                return@withLock DomainResult.Success(WatchRunRecordAck(record.runId, WatchRecordAckResult.REJECTED))
+                return@withLock Stored(DomainResult.Success(WatchRunRecordAck(record.runId, WatchRecordAckResult.REJECTED)))
             }
             val runId = record.runId
             val existing = runs.observe(runId).first()
             if (existing != null && existing.tracking.endedAt != null) {
                 // 저장 뒤 ACK 전에 끊긴 재수신. 종료 처리가 안 됐으면(report 없음) 후처리만 다시 건다.
-                if (existing.report == null) afterImport(runId)
-                return@withLock DomainResult.Success(WatchRunRecordAck(runId, WatchRecordAckResult.SAVED))
+                val saved = DomainResult.Success(WatchRunRecordAck(runId, WatchRecordAckResult.SAVED))
+                return@withLock Stored(saved, runId.takeIf { existing.report == null })
             }
             if (existing == null) {
                 val started = runs.start(startRequest(record))
-                if (started is DomainResult.Failure) return@withLock started
+                if (started is DomainResult.Failure) return@withLock Stored(started)
             }
             val finished = runs.finish(runId, TrackingResult(record.tracking), CompletionOrigin.WATCH_TRANSFER)
-            if (finished is DomainResult.Failure) return@withLock finished
-            afterImport(runId)
-            DomainResult.Success(WatchRunRecordAck(runId, WatchRecordAckResult.SAVED))
+            if (finished is DomainResult.Failure) return@withLock Stored(finished)
+            Stored(DomainResult.Success(WatchRunRecordAck(runId, WatchRecordAckResult.SAVED)), runId)
         }
 
     private suspend fun afterImport(runId: RunId) {
@@ -94,10 +108,21 @@ class WatchRecordImporter(
                     else -> null
                 }
             }.onEach { record ->
-                when (val result = guarded { import(record) }) {
+                val stored =
+                    try {
+                        store(record)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.warning("워치 기록 처리 실패: ${e.javaClass.simpleName}")
+                        Stored(DomainResult.Failure(DomainError.Unavailable()))
+                    }
+                when (val result = stored.result) {
                     is DomainResult.Success -> guarded { outbox.send(result.value) }
                     is DomainResult.Failure -> logger.warning("워치 기록 저장 실패: ${result.error}")
                 }
+                // ACK를 먼저 보내 워치가 원본을 빨리 지우게 하고, 종료 처리는 따로 돌린다.
+                stored.postProcess?.let { runId -> scope.launch { afterImport(runId) } }
             }.launchIn(scope)
     }
 
