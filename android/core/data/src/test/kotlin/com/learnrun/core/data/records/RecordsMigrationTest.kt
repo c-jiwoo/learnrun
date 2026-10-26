@@ -32,6 +32,86 @@ class RecordsMigrationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
+    fun `RECORDS_MIGRATION_12_13 preserves rows and first seen`() =
+        runTest {
+            val userId = Id(UUID.randomUUID())
+            val provider = UserDatabaseProvider(context)
+            val schema =
+                JSONObject(File("schemas/com.learnrun.core.data.db.LearnRunDatabase/12.json").readText())
+                    .getJSONObject("database")
+            val tables =
+                schema.getJSONArray("entities").let { rows ->
+                    (0 until rows.length()).map { rows.getJSONObject(it).getString("tableName") }
+                }
+            try {
+                val before =
+                    oldDatabase(UserDatabaseProvider.fileName(userId), schema).use { helper ->
+                        val old = helper.writableDatabase
+                        seed(old, userId.toString())
+                        old.execSQL(
+                            "INSERT INTO run_cadence_summaries VALUES ('old-run', 160, 10000, 0, 2)",
+                        )
+                        old.execSQL(
+                            """
+                            INSERT INTO weight_records (id, user_id, measured_at, zone_id, local_date, weight_kg,
+                                source, entry_point, created_at, sync_state)
+                            VALUES ('old-weight', ?, 1792368000000, 'Asia/Seoul', '2026-10-19', 70.2,
+                                'MANUAL', 'RECORDS', 1792368000000, 'PENDING')
+                            """.trimIndent(),
+                            arrayOf(userId.toString()),
+                        )
+                        snapshot(old, tables)
+                    }
+                val db = provider.open(userId)
+                assertEquals(13, db.openHelper.readableDatabase.version)
+                assertEquals(before, snapshot(db.openHelper.readableDatabase, tables))
+                assertEquals(null, db.runCompletionOriginDao().get("old-run"))
+                assertEquals(null, db.runResultViewDao().get(userId.toString(), "old-run"))
+                val first = Instant.parse("2026-10-23T12:00:00Z")
+                db.runResultViewDao().markSeen(
+                    userId.toString(),
+                    "old-run",
+                    first,
+                    com.learnrun.core.domain.records.ViewOrigin.RECORD_DETAIL,
+                )
+                db.runResultViewDao().markSeen(
+                    userId.toString(),
+                    "old-run",
+                    first.plusSeconds(1),
+                    com.learnrun.core.domain.records.ViewOrigin.RESTORE,
+                )
+                val seen = db.runResultViewDao().get(userId.toString(), "old-run")!!
+                assertEquals(first, seen.firstViewedAt)
+                db.runCompletionOriginDao().insertIfAbsent(
+                    com.learnrun.core.data.db.entity.run.RunCompletionOriginEntity(
+                        "old-run",
+                        com.learnrun.core.domain.port.CompletionOrigin.LOCAL_FINISH,
+                    ),
+                )
+                db.runCompletionOriginDao().insertIfAbsent(
+                    com.learnrun.core.data.db.entity.run.RunCompletionOriginEntity(
+                        "old-run",
+                        com.learnrun.core.domain.port.CompletionOrigin.SYNC_RESTORE,
+                    ),
+                )
+                provider.lock()
+                val reopened = provider.open(userId)
+                assertEquals(seen, reopened.runResultViewDao().get(userId.toString(), "old-run"))
+                assertEquals(
+                    com.learnrun.core.domain.port.CompletionOrigin.LOCAL_FINISH,
+                    reopened.runCompletionOriginDao().get("old-run")?.origin,
+                )
+                assertEquals(before, snapshot(reopened.openHelper.readableDatabase, tables))
+                reopened.runDao().deleteRun("old-run")
+                assertEquals(null, reopened.runResultViewDao().get(userId.toString(), "old-run"))
+                assertEquals(null, reopened.runCompletionOriginDao().get("old-run"))
+                assertEquals(1, reopened.weightRecordDao().listAll(userId.toString()).size)
+            } finally {
+                provider.delete(userId)
+            }
+        }
+
+    @Test
     fun `RECORDS_MIGRATION preserves schema10 data and index`() =
         runTest {
             val userId = Id(UUID.randomUUID())
@@ -53,7 +133,7 @@ class RecordsMigrationTest {
                     }
                 val db = provider.open(userId)
                 val sqlite = db.openHelper.writableDatabase
-                assertEquals(12, sqlite.version)
+                assertEquals(13, sqlite.version)
                 assertEquals(before, snapshot(sqlite, tables))
                 assertEquals(listOf("old-run"), db.completedRecordsDao().getAll(userId.toString()).map { it.run.id })
                 val projected = CadenceSummaryProjector(db).refresh(userId.toString(), "old-run")!!
@@ -98,7 +178,7 @@ class RecordsMigrationTest {
                 .builder(context)
                 .name(name)
                 .callback(
-                    object : SupportSQLiteOpenHelper.Callback(10) {
+                    object : SupportSQLiteOpenHelper.Callback(schema.getInt("version")) {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             val entities = schema.getJSONArray("entities")
                             for (i in 0 until entities.length()) {
@@ -110,6 +190,13 @@ class RecordsMigrationTest {
                                     db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
                                 }
                             }
+                            val views = schema.optJSONArray("views")
+                            if (views != null) {
+                                for (i in 0 until views.length()) {
+                                    val view = views.getJSONObject(i)
+                                    db.execSQL(view.getString("createSql").replace("\${VIEW_NAME}", view.getString("viewName")))
+                                }
+                            }
                             val setup = schema.getJSONArray("setupQueries")
                             for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
                         }
@@ -118,7 +205,7 @@ class RecordsMigrationTest {
                             db: SupportSQLiteDatabase,
                             oldVersion: Int,
                             newVersion: Int,
-                        ) = error("schema10 fixture only")
+                        ) = error("old schema fixture only")
                     },
                 ).build(),
         )
