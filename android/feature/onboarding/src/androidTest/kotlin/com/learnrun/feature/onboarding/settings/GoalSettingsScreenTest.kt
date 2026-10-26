@@ -16,6 +16,7 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.GoalChangeField
 import com.learnrun.core.domain.model.GoalChangeStatus
+import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.UserProfile
@@ -24,6 +25,7 @@ import com.learnrun.core.domain.model.stage.MeasurementEndReason
 import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.port.GoalChangeInput
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -85,6 +87,7 @@ class GoalSettingsScreenTest {
     private fun open(
         axis: Axis = Axis.DURATION,
         withStage: Boolean = true,
+        reserved: List<GoalChangeValue> = emptyList(),
     ) {
         val profile = OnboardingFixtures.withGoal(UserProfile.initial(OnboardingFixtures.USER_ID), axis)
         runBlocking {
@@ -96,6 +99,7 @@ class GoalSettingsScreenTest {
                     weeklyFrequency = Patch.Set(3),
                 ),
             )
+            reserved.forEach { profiles.reserveChange(GoalChangeInput(it)) }
         }
         if (withStage) settings.stage.value = stage
         val viewModel = GoalSettingsViewModel(settings, clock)
@@ -118,65 +122,106 @@ class GoalSettingsScreenTest {
     }
 
     @Test
-    fun changingAxisWithStageReservesForNextMonday() {
+    fun changingAxisWithStageAppliesImmediately() {
         open()
-
         tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
         tag(GoalSettingsTestTags.SAVE).performClick()
-        composeRule.waitUntil { pending().size == 2 }
-
-        assertEquals(setOf(GoalChangeField.AXIS, GoalChangeField.GOAL), pending().map { it.field }.toSet())
-        assertTrue(pending().all { it.effectiveOn == LocalDate.of(2026, 10, 26) })
-        assertEquals(Axis.DURATION, storedProfile().axis)
-        tag(GoalSettingsTestTags.SAVED).assertTextContains("10월 26일", substring = true)
-        pending().forEach { tag(GoalSettingsTestTags.pending(it.id)).assertTextContains("10월 26일", substring = true) }
+        composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
+        assertTrue(pending().isEmpty())
+        tag(GoalSettingsTestTags.AXIS).assertTextContains(string(R.string.onboarding_goal_axis_distance))
+        tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_applied))
     }
 
     @Test
-    fun changingOnlyFrequencyKeepsPendingAxis() {
-        open()
-        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
-        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
+    fun legacyAxisAndGoalReservationsAreHiddenAndCleanedOnSave() {
+        open(
+            reserved =
+                listOf(
+                    GoalChangeValue.AxisValue(Axis.DISTANCE),
+                    GoalChangeValue.GoalValue(Goal(Axis.DISTANCE, distanceMeters = 5_000.0)),
+                    GoalChangeValue.WeeklyFrequency(4),
+                ),
+        )
+        tag(GoalTestTags.axis(Axis.DURATION)).assertIsSelected()
+        pending().filter { it.field != GoalChangeField.WEEKLY_FREQUENCY }.forEach {
+            composeRule.onNodeWithTag(GoalSettingsTestTags.pending(it.id)).assertDoesNotExist()
+            composeRule.onNodeWithTag(GoalSettingsTestTags.cancel(it.id)).assertDoesNotExist()
+        }
         tag(GoalSettingsTestTags.SAVE).performClick()
-        composeRule.waitUntil { pending().size == 2 }
+        composeRule.waitUntil { pending().size == 1 }
+        assertEquals(GoalChangeField.WEEKLY_FREQUENCY, pending().single().field)
+        assertEquals(Axis.DURATION, storedProfile().axis)
+    }
 
+    @Test
+    fun changingOnlyFrequencyReservesItForNextMonday() {
+        open()
         tag(GoalSettingsTestTags.stepper.plus).performClick()
         tag(GoalSettingsTestTags.SAVE).performClick()
-        composeRule.waitUntil { pending().size == 3 }
-
-        assertEquals(
-            setOf(GoalChangeField.AXIS, GoalChangeField.GOAL, GoalChangeField.WEEKLY_FREQUENCY),
-            pending().map { it.field }.toSet(),
+        composeRule.waitUntil { pending().size == 1 }
+        val frequency = pending().single()
+        assertEquals(GoalChangeField.WEEKLY_FREQUENCY, frequency.field)
+        assertEquals(LocalDate.of(2026, 10, 26), frequency.effectiveOn)
+        assertEquals(3, storedProfile().weeklyFrequency)
+        tag(GoalSettingsTestTags.pending(frequency.id)).assertTextContains("10월 26일", substring = true)
+        tag(
+            GoalSettingsTestTags.SAVED,
+        ).assertTextEquals(
+            composeRule.activity.getString(
+                R.string.settings_goal_saved_reserved,
+                composeRule.activity.getString(R.string.settings_goal_date, 10, 26),
+            ),
         )
     }
 
     @Test
-    fun cancellingReservationKeepsOldAxis() {
+    fun savingGoalAndFrequencyShowsBothOutcomes() {
         open()
         tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
+        tag(GoalSettingsTestTags.stepper.plus).performClick()
         tag(GoalSettingsTestTags.SAVE).performClick()
-        composeRule.waitUntil { pending().isNotEmpty() }
-        val axis = pending().single { it.field == GoalChangeField.AXIS }
-
-        tag(GoalSettingsTestTags.cancel(axis.id)).performClick()
-        composeRule.waitUntil { pending().isEmpty() }
-
-        val cancelled = runBlocking { profiles.goalChangeReservations.first() }.single { it.id == axis.id }
-        assertEquals(GoalChangeStatus.CANCELLED, cancelled.status)
-        assertEquals(Axis.DURATION, storedProfile().axis)
+        composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE && pending().size == 1 }
+        assertEquals(GoalChangeField.WEEKLY_FREQUENCY, pending().single().field)
+        tag(
+            GoalSettingsTestTags.SAVED,
+        ).assertTextEquals(
+            composeRule.activity.getString(
+                R.string.settings_goal_saved_mixed,
+                composeRule.activity.getString(R.string.settings_goal_date, 10, 26),
+            ),
+        )
     }
 
     @Test
-    fun blankGoalWithStageIsNotSaved() {
+    fun cancellingFrequencyKeepsAppliedGoal() {
         open()
+        tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
+        tag(GoalTestTags.DISTANCE_INPUT).performTextReplacement("5")
+        tag(GoalSettingsTestTags.stepper.plus).performClick()
+        tag(GoalSettingsTestTags.SAVE).performClick()
+        composeRule.waitUntil { pending().size == 1 }
+        val frequency = pending().single()
+        tag(GoalSettingsTestTags.cancel(frequency.id)).performClick()
+        composeRule.waitUntil { pending().isEmpty() }
+        val cancelled = runBlocking { profiles.goalChangeReservations.first() }.single { it.id == frequency.id }
+        assertEquals(GoalChangeStatus.CANCELLED, cancelled.status)
+        assertEquals(Axis.DISTANCE, storedProfile().axis)
+        tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_cancelled))
+        tag(GoalSettingsTestTags.stepper.count).assertTextContains("3", substring = true)
+    }
 
+    @Test
+    fun blankGoalWithStageIsSavedImmediately() {
+        open()
         tag(GoalTestTags.axis(Axis.DISTANCE)).performClick()
         tag(GoalSettingsTestTags.SAVE).performClick()
-
-        tag(GoalTestTags.ERROR).assertTextEquals(string(R.string.settings_goal_error_goal_required))
+        composeRule.waitUntil { storedProfile().axis == Axis.DISTANCE }
+        assertEquals(null, storedProfile().goal)
         assertTrue(pending().isEmpty())
+        composeRule.onNodeWithTag(GoalTestTags.ERROR).assertDoesNotExist()
+        tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_applied))
     }
 
     @Test

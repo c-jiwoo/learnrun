@@ -59,6 +59,9 @@ class GoalSettingsRepositoryImpl
                 db.transact {
                     when (plan) {
                         is GoalChangePlan.ImmediatePatch -> {
+                            plan.cancelIds.forEach { id ->
+                                (profiles.cancelChange(id) as? DomainResult.Failure)?.let { return@transact it }
+                            }
                             profiles.patch(plan.patch).map { }
                         }
 
@@ -66,6 +69,7 @@ class GoalSettingsRepositoryImpl
                             plan.cancelIds.forEach { id ->
                                 (profiles.cancelChange(id) as? DomainResult.Failure)?.let { return@transact it }
                             }
+                            (profiles.patch(plan.patch) as? DomainResult.Failure)?.let { return@transact it }
                             plan.changes.forEach { change ->
                                 (profiles.reserveChange(change) as? DomainResult.Failure)?.let { return@transact it }
                             }
