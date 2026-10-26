@@ -140,6 +140,7 @@ fun GrowthScreen(
                 ) {
                     RecordsMessage("실측 완주 기록이 없어요")
                 }
+                LadderHistoryList(view.ladderHistory)
             }
         }
     }
