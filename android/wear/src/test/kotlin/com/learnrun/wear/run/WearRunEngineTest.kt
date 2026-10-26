@@ -164,7 +164,11 @@ class WearRunEngineTest {
         // 5분 뒤 다시 켰다. 단조 시각은 0에서 다시 시작한다.
         val resumeNanos = 7 * second
         val restored = WearRunEngine(prep(), startedAt, resumeNanos, restored = WearRunEngine.Restored(saved, checkpoint, resumeNanos))
+        // 시간 축 연속 이동은 중간 저장까지 쌓인 값으로 돌아오고, 재개 시각을 받으면 공백만큼 끊긴다.
+        val goalMs = 25 * 60_000L
+        assertEquals(goalMs - checkpoint.currentContinuousMs, restored.snapshot.remainingMs)
         restored.markResumedAt(checkpoint.at.plus(Duration.ofMinutes(5)))
+        assertEquals(goalMs, restored.snapshot.remainingMs)
         restored.replay(track, fromSecond = 121, toSecond = 180, nanosOffset = resumeNanos - 120 * second)
         val tracking = restored.finish(180 * second + resumeNanos - 120 * second, FinishReason.USER)
 

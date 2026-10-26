@@ -65,6 +65,7 @@ class WearExerciseSensor(
 
     private val updates = MutableSharedFlow<WearSensorSample>(extraBufferCapacity = SAMPLE_BUFFER)
     private val fixes = MutableSharedFlow<LocationFix>(extraBufferCapacity = SAMPLE_BUFFER)
+    private val speedUpdates = MutableSharedFlow<Pair<Long, Double>>(extraBufferCapacity = SAMPLE_BUFFER)
     private val gps = MutableStateFlow(WearGpsState.SEARCHING)
 
     /** 위치가 잡히는 동안 참이면 시작할 수 있다. 정확도 기준은 [TrackingRuleConfig.maxAccuracyMeters]와 같다. */
@@ -74,6 +75,7 @@ class WearExerciseSensor(
         object : ExerciseUpdateCallback {
             override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
                 toSamples(update).forEach { updates.tryEmit(it) }
+                toSpeeds(update).forEach { speedUpdates.tryEmit(it) }
                 toFixes(update).forEach { fix ->
                     if (fix.accuracyMeters <= TrackingRuleConfig.DEFAULT.maxAccuracyMeters) gps.value = WearGpsState.READY
                     fixes.tryEmit(fix)
@@ -108,6 +110,9 @@ class WearExerciseSensor(
 
     /** WATCH 단독 측정의 위치. 시각은 워치 단조 시각이고 속도는 SPEED 값이 있을 때만 실린다. */
     fun locations(): Flow<LocationFix> = fixes.asSharedFlow()
+
+    /** WATCH 단독 측정의 Doppler 속도(단조 시각 ns, m/s). 멈춤·재개 판정에 쓴다. */
+    fun speeds(): Flow<Pair<Long, Double>> = speedUpdates.asSharedFlow()
 
     /** 시작 전에 GPS를 미리 잡는다(US6-1). 실패해도 시작을 막지 않고 [gpsState]만 SEARCHING으로 둔다. */
     suspend fun prepare() {
@@ -159,6 +164,7 @@ class WearExerciseSensor(
 
         // Health Services LocationData.ALTITUDE_UNAVAILABLE과 같은 값. companion이 internal이라 직접 쓴다.
         const val ALTITUDE_UNAVAILABLE = Double.MAX_VALUE
+        const val UNKNOWN_ACCURACY_METERS = 1_000.0
 
         val STANDALONE_CONFIG: ExerciseConfig =
             ExerciseConfig
@@ -183,21 +189,24 @@ class WearExerciseSensor(
                 continuation.invokeOnCancellation { cancel(true) }
             }
 
-        fun toFixes(update: ExerciseUpdate): List<LocationFix> {
-            val speeds = update.latestMetrics.getData(DataType.SPEED).associate { it.nanos() to it.value.toDouble() }
-            return update.latestMetrics.getData(DataType.LOCATION).map { point ->
+        // 정확도를 모르는 위치는 거리에 쓰지 않도록 필터 기준보다 크게 둔다. 경로 점으로는 남는다.
+        fun toFixes(update: ExerciseUpdate): List<LocationFix> =
+            update.latestMetrics.getData(DataType.LOCATION).map { point ->
                 val location = point.value
-                val accuracy = (point.accuracy as? LocationAccuracy)?.horizontalPositionErrorMeters ?: 0.0
+                val accuracy = (point.accuracy as? LocationAccuracy)?.horizontalPositionErrorMeters ?: UNKNOWN_ACCURACY_METERS
                 LocationFix(
                     elapsedRealtimeNanos = point.nanos(),
                     latitude = location.latitude,
                     longitude = location.longitude,
                     altitudeMeters = location.altitude.takeIf { it != ALTITUDE_UNAVAILABLE },
                     accuracyMeters = accuracy,
-                    speedMps = speeds[point.nanos()],
+                    speedMps = null,
                 )
             }
-        }
+
+        /** Doppler 속도. 위치와 다른 시각으로 오므로 따로 낸다. */
+        fun toSpeeds(update: ExerciseUpdate): List<Pair<Long, Double>> =
+            update.latestMetrics.getData(DataType.SPEED).map { it.nanos() to it.value.toDouble() }
 
         val CONFIG: ExerciseConfig =
             ExerciseConfig

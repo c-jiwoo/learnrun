@@ -314,24 +314,24 @@ class WearRunEngine(
         tracker.restore(checkpoint.currentContinuousMs, checkpoint.maxContinuousMovingMs, checkpoint.durationGoalAchieved)
         coach.restore(checkpoint.paceCoachState)
         // 중간 저장 뒤 앱이 꺼져 있던 시간은 공백 구간으로 남기고 이동 시간에 넣지 않는다. 연속 이동 구간도 끝낸다.
+        // 재개 시각은 [markResumedAt]으로 받는다. 그때까지는 중간 저장 시각을 기준으로 둔다.
         baseWall = checkpoint.at
         baseNanos = restored.resumeNanos
         lastTickNanos = restored.resumeNanos
-        val gapMs = Duration.between(checkpoint.at, baseWall).toMillis()
-        tracker.onAppGap(gapMs, assessment = false, limitMs = config.assessmentGapLimitMs)
         filter.begin(restored.resumeNanos)
         motion.reset()
         state = RunSessionState.RUNNING
         pauseKind = null
     }
 
-    /** 이어 달리기에서 재개 시각의 벽시계를 넘긴다. 공백 구간을 기록한다. */
+    /** 이어 달리기에서 재개 시각의 벽시계를 넘긴다. 중간 저장 뒤 꺼져 있던 시간은 공백 구간으로 남기고 연속 이동 구간을 끊는다. */
     fun markResumedAt(wallNow: Instant) {
         val checkpointAt = baseWall
         baseWall = wallNow
-        if (wallNow.isAfter(checkpointAt)) {
-            segments += TrackSegment(segments.size, TrackSegmentKind.APP_GAP, checkpointAt, wallNow, null, null, announced = false)
-        }
+        val gapMs = Duration.between(checkpointAt, wallNow).toMillis()
+        if (gapMs <= 0) return
+        segments += TrackSegment(segments.size, TrackSegmentKind.APP_GAP, checkpointAt, wallNow, null, null, announced = false)
+        tracker.onAppGap(gapMs, assessment = false, limitMs = config.assessmentGapLimitMs)
     }
 
     private fun onSignalEvent(event: LocationFilter.SignalEvent) {
