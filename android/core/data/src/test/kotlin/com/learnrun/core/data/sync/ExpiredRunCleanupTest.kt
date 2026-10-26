@@ -116,6 +116,21 @@ class ExpiredRunCleanupTest {
         }
 
     @Test
+    fun `이 기기에서 이미 종료된 run은 보낼 행이 없어도 지우지 않는다`() =
+        runTest {
+            val runId = RepositoryFixtures.WATCH_RUN_ID
+            runs.start(RepositoryFixtures.maintenanceStart(runId = runId))
+            runs.finish(runId, RepositoryFixtures.finished())
+            val record = local(runId)!!
+            // outbox가 비어 있어도(예: 다른 경로로 정리됨) 로컬 종료 기록은 서버 만료 표시 하나로 지우지 않는다.
+            account.outbox().forEach { account.db.outboxDao().delete(it.mutationId) }
+
+            pull(record.toServerDto(withTracking = false, expiredAt = expiredAt))
+
+            assertEquals(record.tracking.endedAt, local(runId)?.tracking?.endedAt)
+        }
+
+    @Test
     fun `종료된 run은 expiredAt이 와도 지우지 않는다`() =
         runTest {
             val run = RunFixtures.fullIntervalRun(RunFixtures.runId(1))
