@@ -52,6 +52,10 @@ interface FeedbackDao {
     @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId)")
     suspend fun runExists(runId: String): Boolean
 
+    /** 기기에 있는 이 run의 시작 snapshot에 AI 피드백 동의 참조가 없는지. 없으면 서버도 요청을 만들지 않는다(research R2). run 행이 없으면 false. */
+    @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId AND start_ai_consent_id IS NULL)")
+    fun observeRunWithoutAiConsent(runId: String): Flow<Boolean>
+
     /** 이 run의 보낼 영역이 모두 서버에 반영됐는지(001 sync ack). 결과 화면 polling은 이 값이 true가 된 뒤에 시작한다(research R9). */
     @Query("SELECT EXISTS(SELECT 1 FROM runs WHERE id = :runId AND sync_state = 'SYNCED')")
     fun observeRunSynced(runId: String): Flow<Boolean>
