@@ -45,6 +45,12 @@ import com.learnrun.core.data.db.entity.run.RunWeatherEntity
 import com.learnrun.core.data.feedback.FeedbackDao
 import com.learnrun.core.data.feedback.FeedbackEntity
 import com.learnrun.core.data.feedback.FeedbackReactionEntity
+import com.learnrun.core.data.friends.FriendDao
+import com.learnrun.core.data.friends.entity.FriendBlockEntity
+import com.learnrun.core.data.friends.entity.FriendCodeEntity
+import com.learnrun.core.data.friends.entity.FriendEntity
+import com.learnrun.core.data.friends.entity.FriendRequestEntity
+import com.learnrun.core.data.friends.entity.FriendSyncStateEntity
 import com.learnrun.core.data.onboarding.OnboardingProgressDao
 import com.learnrun.core.data.onboarding.OnboardingProgressEntity
 import com.learnrun.core.data.prerun.room.PreRunDraftDao
@@ -79,7 +85,8 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 8: 010 AI 피드백 feedback_results·feedback_reactions 표 추가(표만 늘어 AutoMigration).
  * - 9: 004 즉시 프로필 변경 근거와 적용한 프로필 목표 추가(수동 8→9 migration).
  * - 10: 009 기록 카드 record_cards 표 추가(표만 늘어 AutoMigration).
- * - 11: 014 user_profiles에 friend_notification_receive(기본 1)·friend_share_prompted_at 열 추가(AutoMigration).
+ * - 11: 014 user_profiles에 friend_notification_receive(기본 1)·friend_share_prompted_at 열과
+ *   친구 캐시 friend_code·friends·friend_requests·friend_blocks·friend_sync_state 표 추가(AutoMigration).
  */
 @Database(
     version = 11,
@@ -136,6 +143,11 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         FeedbackEntity::class,
         FeedbackReactionEntity::class,
         RecordCardEntity::class,
+        FriendCodeEntity::class,
+        FriendEntity::class,
+        FriendRequestEntity::class,
+        FriendBlockEntity::class,
+        FriendSyncStateEntity::class,
     ],
 )
 @TypeConverters(Converters::class)
@@ -179,4 +191,6 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun feedbackDao(): FeedbackDao
 
     abstract fun recordCardDao(): RecordCardDao
+
+    abstract fun friendDao(): FriendDao
 }
