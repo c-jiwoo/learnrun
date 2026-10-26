@@ -151,7 +151,7 @@ Epic: S15P31E104-217
 ### Tests for User Story 4
 
 - [x] T049 [P] [US4] `ComparisonPhraseFormatter`·후보 선택 단위 테스트: `PHRASE_EIFFEL`, `PHRASE_HALF`, `PHRASE_TABLE_20`, `FALLBACK_NEAREST`, `ROTATE`(주입 Random 고정, 후보 1개면 유지), `ZERO`(빈 목록) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/ComparisonPhraseFormatterTest.kt)
-- [ ] T050 [P] [US4] `MilestoneDetector` 단위 테스트: before < target ≤ after인 대상만, 한 run이 여러 대상을 넘는 경우, 이미 있는 대상 제외 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/MilestoneDetectorTest.kt)
+- [x] T050 [P] [US4] `MilestoneDetector` 단위 테스트: before < target ≤ after인 대상만, 한 run이 여러 대상을 넘는 경우, 이미 있는 대상 제외 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/MilestoneDetectorTest.kt)
 - [ ] T051 [P] [US4] 이정표 Room 테스트: `SUM_ALL`(측정 포함 15km, id당 1회), `MILESTONE_ONCE`(markCelebrated null→값 1회), `MILESTONE_ORIGIN`(`RunCompleted` origin `LOCAL_FINISH`·`WATCH_TRANSFER`만 생성), `MILESTONE_RESTORE`(`SYNC_RESTORE`·cursor run에서 생성 0건), `OTHER_USER`(다른 userId run이 섞여도 누적 합·이정표·비교 문구에 들어가지 않음, FR-020), 재전송 중복 0건 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/DistanceMilestoneRepositoryTest.kt)
 - [ ] T052 [P] [US4] 서버 계약 테스트(Testcontainers): `API_MILESTONE_RACE`(먼저 도착한 행 유지, DUPLICATE), `API_MILESTONE_CELEBRATE`(첫 값 유지), `API_MILESTONE_RUN_MISSING`(422 RUN_NOT_SYNCED), `API_RESTORE`(cursor 없이 전체 후 증분), 다른 사용자의 run·이정표는 조회·생성·축하 표시 불가 (server/src/test/java/com/learnrun/milestone/DistanceMilestoneApiTest.java)
 
