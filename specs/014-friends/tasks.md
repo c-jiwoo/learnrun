@@ -47,7 +47,7 @@ Epic: S15P31E104-250
 - [x] T014 [P] 서버 공통: `FriendErrorCodes`(research R8 code), `FriendPairLock`(`pg_advisory_xact_lock` 쌍 잠금, research R7), `FriendUserDirectory`(ACTIVE 사용자만 닉네임·status·`accountHint` 조회) (server/src/main/java/com/learnrun/friends/api/FriendErrorCodes.java, server/src/main/java/com/learnrun/friends/relation/FriendPairLock.java, server/src/main/java/com/learnrun/friends/relation/FriendUserDirectory.java)
 - [x] T015 [P] 서버 `FriendPushPublisher` port(`publish(recipientId, FriendPushMessage)`)와 `FriendPushMessage`(type·phraseKey·nickname·minutes·collapse·ttl, fcm-messages.md) 작성, 기본 구현 `LoggingFriendPushPublisher`(로그와 테스트용 메모리 기록, `push.provider=log`이거나 012 `FcmSender` bean이 없을 때) (server/src/main/java/com/learnrun/friends/notify/)
 - [x] T016 [P] `FriendPhrases`(`PhraseSource`) 작성과 `CoachPhraseSources.ALL` 등록: research R13 원형 5개. `checkCoachPhrases` 통과 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/friends/FriendPhrases.kt, android/core/domain/src/main/kotlin/com/learnrun/core/domain/coach/CoachPhraseSources.kt)
-- [ ] T017 [P] designsystem 공용 UI 추가와 상태별 `@Preview`: `LearnRunTextField`(입력·오류·비활성), `LearnRunListRow`(제목·보조 문구·끝 action), `LearnRunEmptyState`. 색·간격은 `LearnRunTheme` 토큰만 쓴다. 필요한 토큰이 `DESIGN.md`에 없으면 먼저 추가 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/)
+- [x] T017 [P] designsystem 공용 UI 추가와 상태별 `@Preview`: `LearnRunTextField`(입력·오류·비활성), `LearnRunListRow`(제목·보조 문구·끝 action), `LearnRunEmptyState`. 색·간격은 `LearnRunTheme` 토큰만 쓴다. 필요한 토큰이 `DESIGN.md`에 없으면 먼저 추가 (android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/)
 
 **Checkpoint**: 서버 표와 profile 1.2.0, 앱 port·Room·API·fake가 준비됐다
 
