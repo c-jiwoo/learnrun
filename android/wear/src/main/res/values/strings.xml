@@ -28,5 +28,6 @@
     <string name="run_signal_lost">신호 불량</string>
     <string name="run_summary_pace">평균 %1$s</string>
     <string name="run_summary_pending">휴대폰에 연결되면 결과를 보여 드려요</string>
+    <string name="run_pending_transfers">휴대폰에 보낼 기록 %1$d건</string>
     <string name="run_summary_rejected">휴대폰이 이 기록을 받지 못했어요. 휴대폰 앱을 업데이트해 주세요</string>
 </resources>

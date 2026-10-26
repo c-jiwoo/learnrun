@@ -50,8 +50,8 @@ fun WearRunScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         when (state) {
-            WearRunUiState.NoPrep -> NoPrep()
-            is WearRunUiState.Ready -> Ready(state.gps, onAction)
+            is WearRunUiState.NoPrep -> NoPrep(state.pendingTransfers)
+            is WearRunUiState.Ready -> Ready(state.gps, state.pendingTransfers, onAction)
             is WearRunUiState.Recovery -> Recovery(state.prompt, onAction)
             is WearRunUiState.Running -> Running(state.snapshot, state.durationAxis, onAction)
             is WearRunUiState.Summary -> Summary(state.tracking, state.rejected)
@@ -60,15 +60,29 @@ fun WearRunScreen(
 }
 
 @Composable
-private fun NoPrep() {
+private fun NoPrep(pendingTransfers: Int) {
     Text(text = stringResource(R.string.run_no_prep), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+    PendingTransfers(pendingTransfers)
+}
+
+@Composable
+private fun PendingTransfers(count: Int) {
+    if (count > 0) {
+        Text(
+            text = stringResource(R.string.run_pending_transfers, count),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
 }
 
 @Composable
 private fun Ready(
     gps: WearGpsState,
+    pendingTransfers: Int,
     onAction: (WearRunAction) -> Unit,
 ) {
+    PendingTransfers(pendingTransfers)
     val message =
         when (gps) {
             WearGpsState.SEARCHING -> R.string.run_gps_searching
