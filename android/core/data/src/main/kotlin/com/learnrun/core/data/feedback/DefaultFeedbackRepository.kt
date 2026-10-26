@@ -9,6 +9,8 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.consent.ConsentKind
+import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.domain.port.SyncCoordinator
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -27,11 +30,14 @@ import java.util.UUID
  * 010 FeedbackRepository 구현(T032). 화면은 Room만 읽고, 서버 상태는 결과 화면 polling·보강 요청·증분 조회로 Room에 채운다.
  * 증분 조회는 001 [SyncCoordinator]의 마지막 성공 시각이 바뀔 때 이어서 부른다(001 동기화 코드는 고치지 않는다).
  * 반응(진입·노출·도움이 됐어요)은 기기에 먼저 남기고, 서버 전송(outbox)은 T066이 더한다.
+ * 서버 상태를 받기 전이라도 시작 snapshot에 AI 동의 참조가 없거나 지금 기기의 AI 피드백 동의가 GRANTED가 아니면 기다리지 않고
+ * [FeedbackView.ConsentOff]를 낸다(T049). 이미 받은 서버 결과는 동의를 바꿔도 그대로 보여 준다(철회 전 문장 유지, spec US3-1).
  */
 class DefaultFeedbackRepository(
     private val databases: UserDatabaseProvider,
     private val api: FeedbackApi,
     syncCoordinator: SyncCoordinator,
+    private val consents: ConsentRepository,
     private val clock: Clock,
     scope: CoroutineScope,
 ) : FeedbackRepository {
@@ -51,7 +57,16 @@ class DefaultFeedbackRepository(
         databases
             .observeAccount(flowOf(FeedbackView.Waiting)) { db, _ ->
                 val dao = db.feedbackDao()
-                combine(dao.observeResult(runId.toString()), dao.observeReaction(runId.toString()), ::toView)
+                val id = runId.toString()
+                combine(
+                    dao.observeResult(id),
+                    dao.observeReaction(id),
+                    dao.observeRunWithoutAiConsent(id),
+                    consents.observeEffective().map { it.isGranted(ConsentKind.AI_FEEDBACK) },
+                ) { result, reaction, withoutConsentRef, granted ->
+                    val view = toView(result, reaction)
+                    if (view == FeedbackView.Waiting && (withoutConsentRef || !granted)) FeedbackView.ConsentOff else view
+                }
             }.distinctUntilChanged()
 
     override suspend fun request(runId: RunId): DomainResult<Unit> =
