@@ -106,4 +106,7 @@
 - CI와 같은 명령(`./gradlew lint ktlintCheck checkCoachPhrases :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug`)을 Windows에서 돌리면 feature/report `CardImageTest` 2건만 실패한다(Robolectric FileProvider 루트가 Windows 경로를 못 찾음, EXIF 처리). 013과 무관한 환경 문제로 이 브랜치 전에도 같은 2건이 실패했다.
 - 011 P2가 feature/prerun·tracking의 lock 범위를 CI가 해석하는 설정으로 맞춰 두어, 로컬에서 `:app:compileFakeDebugAndroidTestKotlin`·`:wear:assembleFakeDebugAndroidTest`를 돌리려면 그 두 lock을 `--write-locks`로 임시 확장해야 한다. CI 명령은 androidTest를 컴파일하지 않으므로 lock은 dev 그대로 두었다.
 - 휴대폰 에뮬레이터는 Wear OS 노드가 없어 `WatchProtocolContractTest`·`WatchPrivacyTest`는 Data Layer 대역(`FakeWatchDataLayer`)에 코덱 바이트를 거쳐 보낸다. 실제 `MessageClient` 송수신 콜백은 `GmsWatchMessageChannelTest`(Robolectric)로 본다.
+- 계정 삭제 요청의 재전송과 ACK 수신은 휴대폰 앱 프로세스가 떠 있을 때만 돈다. 휴대폰에는 워치 메시지로 앱을 깨우는 서비스가 없어, 앱이 종료된 뒤 워치가 다시 연결되면 사용자가 앱을 열 때까지 삭제 요청이 나가지 않는다(tombstone은 남아 있어 앱을 열면 바로 보낸다). 프로세스 없이 재시도하려면 WorkManager 주기 작업이 필요하다.
+- 삭제 요청 대상 워치는 지금 활성인 워치, 없으면 마지막으로 연결을 확인한 워치 하나다. 여러 워치를 번갈아 쓴 경우 나머지 워치의 보관값은 지우지 않는다(초안 제한).
+- 워치는 측정 중(PHONE_WATCH 송신 또는 WATCH 단독 기록)에 받은 삭제 요청을 미루고 답하지 않는다. 휴대폰이 다시 보내면 측정이 끝난 뒤 지운다.
 - `WatchLongRunTest`의 메모리 증가 기준(48MB)과 처리 시간 기준(60초)은 초안 값이다. 측정값은 1절 표와 logcat `WatchLongRunTest` 태그에 남는다.
