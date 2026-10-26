@@ -1,6 +1,8 @@
 package com.learnrun.core.data.onboarding
 
+import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.RunFixtures
+import com.learnrun.core.data.db.entity.OutboxEntity
 import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.network.FakeFoundationApi
 import com.learnrun.core.data.network.FoundationApi
@@ -16,6 +18,7 @@ import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.data.sync.RegisteredMutation
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
 import com.learnrun.core.data.sync.SyncScheduler
@@ -107,23 +110,26 @@ class OnboardingOfflineSyncTest {
 
     @After fun tearDown() = account.close()
 
-    private fun coordinator(scope: kotlinx.coroutines.CoroutineScope) =
-        SyncCoordinatorImpl(
-            account.databases,
-            profiles,
-            SessionRefresher { false },
-            object : SyncScheduler {
-                override fun enqueue(
-                    userId: Id,
-                    delay: java.time.Duration,
-                ) = Unit
+    private fun coordinator(
+        scope: kotlinx.coroutines.CoroutineScope,
+        refresher: SessionRefresher = SessionRefresher { false },
+        registered: Set<RegisteredMutation<*>> = setOf(OnboardingMutation(api)),
+    ) = SyncCoordinatorImpl(
+        account.databases,
+        profiles,
+        refresher,
+        object : SyncScheduler {
+            override fun enqueue(
+                userId: Id,
+                delay: java.time.Duration,
+            ) = Unit
 
-                override fun cancel(userId: Id) = Unit
-            },
-            clock,
-            scope,
-            registered = setOf(OnboardingMutation(api)),
-        )
+            override fun cancel(userId: Id) = Unit
+        },
+        clock,
+        scope,
+        registered = registered,
+    )
 
     private suspend fun completeOffline() {
         assertNotNull(repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW)).getOrNull())
@@ -196,7 +202,7 @@ class OnboardingOfflineSyncTest {
             coordinator(backgroundScope).syncNow()
             assertFalse(repository.observeCompleted().first())
             assertEquals(OnboardingStep.WEEKLY_FREQUENCY, repository.observe().first().resumeStep())
-            assertTrue(account.outbox().any { it.kind == OutboxKind.REGISTERED && it.lastError != null })
+            assertTrue(account.outbox().none { it.kind == OutboxKind.REGISTERED })
         }
 
     @Test fun `서버 저장 뒤 응답을 잃어도 같은 mutation 본문으로 재전송한다`() =
@@ -213,31 +219,33 @@ class OnboardingOfflineSyncTest {
             assertTrue(account.outbox().isEmpty())
         }
 
-    @Test fun `늦은 ack는 전송 중 저장한 다음 단계 값을 덮어쓰지 않는다`() =
+    @Test fun `늦은 ack는 코디네이터를 거쳐도 전송 중 저장한 다음 단계 값을 덮어쓰지 않는다`() =
         runTest {
             repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW))
-            val row = account.outbox().single { it.kind == OutboxKind.REGISTERED }
-            val mutation = OnboardingMutation(api)
-            val request = mutation.prepare(account.db, account.userId, row)
-            val ack = request().body()!!
-            repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.OVER_30))
-            account.db.outboxDao().delete(row.mutationId)
-            mutation.ack(account.db, account.userId, row, ack.copy(progress = ack.progress.copy(changeSeq = 42)))
+            val original = api
+            var saved = false
+            api =
+                object : OnboardingApi by original {
+                    override suspend fun putOnboarding(body: OnboardingProgressMutationDto): Response<OnboardingProgressDto> {
+                        if (saved) {
+                            val local = account.db.onboardingProgressDao().get(account.userId.toString())!!
+                            assertEquals(RunAnswerChoice.OVER_30, local.runAnswerChoice)
+                            assertEquals(1L, local.revision)
+                            assertEquals(42L, local.changeSeq)
+                        }
+                        val response = original.putOnboarding(body)
+                        if (!saved) {
+                            saved = true
+                            assertNotNull(repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.OVER_30)).getOrNull())
+                        }
+                        return Response.success(response.body()!!.copy(changeSeq = 42))
+                    }
+                }
+            coordinator(backgroundScope).syncNow()
             assertEquals(RunAnswerChoice.OVER_30, repository.observe().first().runAnswerChoice)
-            assertEquals(
-                42L,
-                account.db
-                    .onboardingProgressDao()
-                    .get(account.userId.toString())!!
-                    .changeSeq,
-            )
-            assertEquals(
-                1L,
-                account.db
-                    .onboardingProgressDao()
-                    .get(account.userId.toString())!!
-                    .revision,
-            )
+            assertEquals(RunAnswerChoice.OVER_30, remote.storedProgress()!!.toDomain()!!.runAnswerChoice)
+            assertEquals(listOf(0L, 1L), sent.map { it.baseRevision })
+            assertTrue(account.outbox().isEmpty())
         }
 
     @Test fun `PUT 성공 응답의 body가 비면 행을 격리하고 run을 보낸다`() = invalidResponseDoesNotStopRun(restore = false) { null }
@@ -308,4 +316,332 @@ class OnboardingOfflineSyncTest {
         assertEquals(1, calls.count { it == "invalid-onboarding" })
         assertEquals(rejected, account.outbox().single())
     }
+
+    @Test fun `409 PUT 응답 직후 저장한 단계도 서버 우선 복원에 포함한다`() = conflictDuringSave(false)
+
+    @Test fun `409 복원 GET 중 저장한 단계도 서버 우선 복원에 포함한다`() = conflictDuringSave(true)
+
+    @Test fun `409 복원 ack 실패는 복원 중 쌓인 행 삭제도 롤백한다`() = conflictDuringSave(true, failAck = true)
+
+    private fun conflictDuringSave(
+        duringGet: Boolean,
+        failAck: Boolean = false,
+    ) = runTest {
+        val server = OnboardingProgress.start(account.userId, clock.now()).copy(lastSavedStep = OnboardingStep.EXPERIENCE)
+        remote.putOnboarding(OnboardingProgressMutationDto(java.util.UUID.randomUUID(), 0, server.toFieldsDto()))
+        assertNotNull(repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW)).getOrNull())
+        val original = api
+        var saved = false
+
+        suspend fun saveDuringRestore() {
+            if (!saved) {
+                saved = true
+                assertNotNull(repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.OVER_30)).getOrNull())
+            }
+        }
+        api =
+            object : OnboardingApi by original {
+                override suspend fun putOnboarding(body: OnboardingProgressMutationDto): Response<OnboardingProgressDto> {
+                    val response = original.putOnboarding(body)
+                    if (!duringGet && response.code() == 409) saveDuringRestore()
+                    return response
+                }
+
+                override suspend fun getOnboarding(): Response<OnboardingProgressDto> {
+                    val response = original.getOnboarding()
+                    if (duringGet) saveDuringRestore()
+                    return response
+                }
+            }
+        val delegate = OnboardingMutation(api)
+        var failOnce = failAck
+        val registered =
+            object : RegisteredMutation<OnboardingSyncAck>() {
+                override val type = delegate.type
+                override val after = delegate.after
+
+                override suspend fun prepare(
+                    db: LearnRunDatabase,
+                    userId: Id,
+                    row: OutboxEntity,
+                ) = delegate.prepare(db, userId, row)
+
+                override suspend fun ack(
+                    db: LearnRunDatabase,
+                    userId: Id,
+                    row: OutboxEntity,
+                    body: OnboardingSyncAck,
+                ) {
+                    delegate.ack(db, userId, row, body)
+                    if (failOnce) {
+                        failOnce = false
+                        throw IllegalStateException("injected restore ack failure")
+                    }
+                }
+            }
+        val sync = coordinator(backgroundScope, registered = setOf(registered))
+        sync.syncNow()
+        if (failAck) {
+            assertEquals(2, account.outbox().count { it.kind == OutboxKind.REGISTERED })
+            assertEquals(RunAnswerChoice.OVER_30, repository.observe().first().runAnswerChoice)
+            clock.advance(java.time.Duration.ofHours(2))
+            sync.syncNow()
+        }
+        assertTrue(saved)
+        assertTrue(account.outbox().isEmpty())
+        assertEquals("Server-first restore was replaced by a concurrent local save", server, repository.observe().first())
+        assertEquals(server, remote.storedProgress()!!.toDomain())
+        // 복원 ack가 끝난 뒤 저장한 단계는 복원한 revision을 기준으로 정상 전송한다.
+        assertNotNull(repository.saveStep(OnboardingStepInput.RunAnswer(RunAnswerChoice.OVER_30)).getOrNull())
+        sync.syncNow()
+        assertEquals(RunAnswerChoice.OVER_30, remote.storedProgress()!!.toDomain()!!.runAnswerChoice)
+        assertEquals(1L, sent.last().baseRevision)
+        assertTrue(account.outbox().isEmpty())
+    }
+
+    @Test fun `422 axis는 GOAL로 돌아간다`() = assertCompletionRejection("axis", OnboardingStep.GOAL)
+
+    @Test fun `422 targetDistanceMeters는 GOAL로 돌아간다`() = assertCompletionRejection("targetDistanceMeters", OnboardingStep.GOAL)
+
+    @Test fun `422 경험 누락은 EXPERIENCE로 돌아간다`() = assertCompletionRejection("experience", OnboardingStep.EXPERIENCE)
+
+    @Test fun `422 답변 누락은 RUN_ANSWER로 돌아간다`() = assertCompletionRejection("continuousRunAnswerMinutes", OnboardingStep.RUN_ANSWER)
+
+    @Test fun `422 주간 빈도 누락은 WEEKLY_FREQUENCY로 돌아간다`() = assertCompletionRejection("weeklyFrequency", OnboardingStep.WEEKLY_FREQUENCY)
+
+    @Test fun `422 알 수 없는 field는 경험 단계부터 다시 확인한다`() = assertCompletionRejection("futureField", OnboardingStep.EXPERIENCE)
+
+    @Test fun `422 field가 없으면 경험 단계부터 다시 확인한다`() = assertCompletionRejection(null, OnboardingStep.EXPERIENCE)
+
+    @Test fun `422 지원하지 않는 축도 완료를 되돌리고 행을 삭제한다`() = assertCompletionRejection("axis", OnboardingStep.GOAL, "GOAL_AXIS_UNAVAILABLE")
+
+    private fun assertCompletionRejection(
+        field: String?,
+        expected: OnboardingStep,
+        code: String = "ONBOARDING_INCOMPLETE",
+    ) = runTest {
+        completeOffline()
+        val original = api
+        api =
+            object : OnboardingApi by original {
+                override suspend fun putOnboarding(body: OnboardingProgressMutationDto): Response<OnboardingProgressDto> =
+                    if (body.progress.completedAt != null) completionError(field, code) else original.putOnboarding(body)
+            }
+        coordinator(backgroundScope).syncNow()
+        assertFalse(repository.observeCompleted().first())
+        assertEquals(expected, repository.observe().first().resumeStep())
+        assertTrue(account.outbox().isEmpty())
+    }
+
+    private fun completionError(
+        field: String?,
+        code: String = "ONBOARDING_INCOMPLETE",
+    ): Response<OnboardingProgressDto> {
+        val details = field?.let { "\"field\":\"$it\"" }.orEmpty()
+        return Response.error(
+            422,
+            """{"error":{"code":"$code","message":"missing","traceId":"test","details":{$details}}}""".toResponseBody(),
+        )
+    }
+
+    @Test fun `완료 PUT을 기다리는 중 재완료는 공개 API가 거절한다`() =
+        runTest {
+            completeOffline()
+            val original = api
+            var attempted = false
+            api =
+                object : OnboardingApi by original {
+                    override suspend fun putOnboarding(body: OnboardingProgressMutationDto): Response<OnboardingProgressDto> {
+                        if (body.progress.completedAt != null) {
+                            attempted = true
+                            assertTrue(repository.complete() is com.learnrun.core.domain.common.DomainResult.Failure)
+                            assertEquals(1, account.outbox().count { it.kind == OutboxKind.REGISTERED && it.payload.contains("COMPLETED") })
+                            return Response.error(
+                                422,
+                                """{"error":{"code":"ONBOARDING_INCOMPLETE","message":"missing","traceId":"test","details":{"field":"weeklyFrequency"}}}"""
+                                    .toResponseBody(),
+                            )
+                        }
+                        return original.putOnboarding(body)
+                    }
+                }
+            coordinator(backgroundScope).syncNow()
+            assertTrue(attempted)
+            assertFalse(repository.observeCompleted().first())
+        }
+
+    @Test fun `429 재시도는 같은 mutation과 본문을 보낸다`() = retryWithSamePayload(429)
+
+    @Test fun `503 재시도는 같은 mutation과 본문을 보낸다`() = retryWithSamePayload(503)
+
+    @Test fun `401 갱신 후 같은 mutation과 본문을 다시 보낸다`() = retryWithSamePayload(401)
+
+    private fun retryWithSamePayload(status: Int) =
+        runTest {
+            repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW))
+            val original = api
+            val requests = mutableListOf<OnboardingProgressMutationDto>()
+            api =
+                object : OnboardingApi by original {
+                    override suspend fun putOnboarding(body: OnboardingProgressMutationDto): Response<OnboardingProgressDto> {
+                        requests += body
+                        return if (requests.size == 1) Response.error(status, "{}".toResponseBody()) else original.putOnboarding(body)
+                    }
+                }
+            var refreshes = 0
+            val sync =
+                coordinator(
+                    backgroundScope,
+                    refresher =
+                        SessionRefresher {
+                            refreshes++
+                            true
+                        },
+                )
+            sync.syncNow()
+            if (status != 401) {
+                assertEquals(SyncState.RETRY, account.outbox().single().state)
+                clock.advance(java.time.Duration.ofHours(2))
+                sync.syncNow()
+            }
+            assertEquals(2, requests.size)
+            assertEquals(requests[0], requests[1])
+            assertEquals(if (status == 401) 1 else 0, refreshes)
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test fun `ack 중 IllegalStateException이면 삭제와 상태 반영을 롤백하고 재시도한다`() =
+        runTest {
+            repository.saveStep(OnboardingStepInput.ExperienceAnswer(Experience.NEW))
+            val before = account.db.onboardingProgressDao().get(account.userId.toString())!!
+            val delegate = OnboardingMutation(api)
+            var failAck = true
+            val registered =
+                object : RegisteredMutation<OnboardingSyncAck>() {
+                    override val type = delegate.type
+                    override val after = delegate.after
+
+                    override suspend fun prepare(
+                        db: LearnRunDatabase,
+                        userId: Id,
+                        row: OutboxEntity,
+                    ) = delegate.prepare(db, userId, row)
+
+                    override suspend fun ack(
+                        db: LearnRunDatabase,
+                        userId: Id,
+                        row: OutboxEntity,
+                        body: OnboardingSyncAck,
+                    ) {
+                        delegate.ack(db, userId, row, body)
+                        if (failAck) throw IllegalStateException("injected ack failure")
+                    }
+                }
+            val sync = coordinator(backgroundScope, registered = setOf(registered))
+            sync.syncNow()
+            assertEquals(before, account.db.onboardingProgressDao().get(account.userId.toString()))
+            val pending = account.outbox().single()
+            assertEquals(SyncState.RETRY, pending.state)
+            assertEquals("RETRY:LOCAL_APPLY_FAILED", pending.lastError)
+            failAck = false
+            clock.advance(java.time.Duration.ofHours(2))
+            sync.syncNow()
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(1L, remote.storedProgress()!!.revision)
+        }
+
+    @Test fun `422 처리 후 재완료하면 이전 버전이 남긴 거절 행도 정리한다`() =
+        runTest {
+            completeOffline()
+            val completedRow = account.outbox().last { it.kind == OutboxKind.REGISTERED }
+            completionField = "weeklyFrequency"
+            val sync = coordinator(backgroundScope)
+            sync.syncNow()
+            assertTrue(account.outbox().isEmpty())
+            // 이전 버전에서 이미 REJECTED로 남은 완료 행을 재현한다.
+            account.db.outboxDao().insert(completedRow.copy(state = SyncState.CONFLICT, lastError = "REJECTED:ONBOARDING_INCOMPLETE"))
+            completionField = null
+            assertEquals(Unit, repository.complete().getOrNull())
+            sync.syncNow()
+            assertTrue(repository.observeCompleted().first())
+            assertNotNull(remote.storedProgress()!!.completedAt)
+            assertTrue(account.outbox().isEmpty())
+            assertEquals(com.learnrun.core.domain.port.SyncPhase.IDLE, sync.observeStatus().first().phase)
+        }
+
+    @Test fun `오래된 422는 동일 값으로 다시 쌓인 최신 완료 행을 되돌리지 않는다`() =
+        runTest {
+            completeOffline()
+            val original = api
+            var newest: String? = null
+            var sawCompleted = false
+            api =
+                object : OnboardingApi by original {
+                    override suspend fun putOnboarding(body: OnboardingProgressMutationDto): Response<OnboardingProgressDto> {
+                        if (body.progress.completedAt == null) return original.putOnboarding(body)
+                        if (newest == null) {
+                            // 완료 값과 시각이 같아도 다른 mutation이면 더 최신 저장이다.
+                            OutboxWriter(
+                                SeededIdGenerator(95),
+                            ).registered(account.db, account.userId, account.userId, OnboardingMutation.TYPE) { id ->
+                                newest = id.toString()
+                                com.learnrun.core.data.network.NetworkJson.json.encodeToString(
+                                    OnboardingProgressMutationDto.serializer(),
+                                    body.copy(mutationId = id.value, baseRevision = -1),
+                                )
+                            }
+                            return completionError("weeklyFrequency")
+                        }
+                        sawCompleted = repository.observeCompleted().first()
+                        return Response.error(503, "{}".toResponseBody())
+                    }
+                }
+            coordinator(backgroundScope).syncNow()
+            assertTrue(sawCompleted)
+            assertTrue(repository.observeCompleted().first())
+            assertEquals(newest, account.outbox().single().mutationId)
+            assertEquals(SyncState.RETRY, account.outbox().single().state)
+        }
+
+    @Test fun `422 되돌림 ack 실패는 완료 상태와 전송 행을 함께 롤백한다`() =
+        runTest {
+            completeOffline()
+            completionField = "weeklyFrequency"
+            val delegate = OnboardingMutation(api)
+            var fail = true
+            val registered =
+                object : RegisteredMutation<OnboardingSyncAck>() {
+                    override val type = delegate.type
+                    override val after = delegate.after
+
+                    override suspend fun prepare(
+                        db: LearnRunDatabase,
+                        userId: Id,
+                        row: OutboxEntity,
+                    ) = delegate.prepare(db, userId, row)
+
+                    override suspend fun ack(
+                        db: LearnRunDatabase,
+                        userId: Id,
+                        row: OutboxEntity,
+                        body: OnboardingSyncAck,
+                    ) {
+                        delegate.ack(db, userId, row, body)
+                        if (fail &&
+                            body is OnboardingSyncAck.CompletionRejected
+                        ) {
+                            throw IllegalStateException("injected completion ack failure")
+                        }
+                    }
+                }
+            val sync = coordinator(backgroundScope, registered = setOf(registered))
+            sync.syncNow()
+            assertTrue(repository.observeCompleted().first())
+            assertEquals(SyncState.RETRY, account.outbox().single().state)
+            fail = false
+            clock.advance(java.time.Duration.ofHours(2))
+            sync.syncNow()
+            assertFalse(repository.observeCompleted().first())
+            assertTrue(account.outbox().isEmpty())
+        }
 }
