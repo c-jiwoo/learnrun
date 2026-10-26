@@ -144,6 +144,9 @@ data class ProfileFieldsDto(
     val notificationTime: LocalTime?,
     val notificationDays: List<Int>,
     val friendNotificationPublic: Boolean,
+    // 1.2.0(014) 선택 필드. 1.1.0 서버 응답에는 없으므로 기본값을 둔다.
+    val friendNotificationReceive: Boolean = true,
+    val friendSharePromptedAt: Instant? = null,
 )
 
 @Serializable
@@ -319,6 +322,8 @@ fun ProfileViewDto.toDomain(
                     notificationDays = fields.notificationDays.toSet(),
                     watchConnected = profile.watchConnected,
                     friendNotificationPublic = fields.friendNotificationPublic,
+                    friendNotificationReceive = fields.friendNotificationReceive,
+                    friendSharePromptedAt = fields.friendSharePromptedAt,
                 ).let { valid(it.validate(currentYear)) }
             }
         RestoredProfile(user, restored, profile.revision, profile.updatedAt)
@@ -351,6 +356,8 @@ fun ProfilePatch.toPatchDto(mutationId: UUID): ProfilePatchDto {
     put("notificationTime", notificationTime, LocalTimeSerializer.nullable)
     put("notificationDays", notificationDays.map { it.toSortedSet() }, SetSerializer(Int.serializer()))
     put("friendNotificationPublic", friendNotificationPublic, Boolean.serializer())
+    put("friendNotificationReceive", friendNotificationReceive, Boolean.serializer())
+    put("friendSharePromptedAt", friendSharePromptedAt, InstantSerializer)
     // openapi에서는 ProfileFields로 보내지만 응답은 ProfileDto.watchConnected로 돌아온다.
     put("watchConnected", watchConnected, Boolean.serializer())
     return ProfilePatchDto(mutationId, JsonObject(fields))

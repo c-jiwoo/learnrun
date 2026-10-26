@@ -59,6 +59,12 @@ import com.learnrun.core.data.engagement.room.XpAwardEntity
 import com.learnrun.core.data.feedback.FeedbackDao
 import com.learnrun.core.data.feedback.FeedbackEntity
 import com.learnrun.core.data.feedback.FeedbackReactionEntity
+import com.learnrun.core.data.friends.FriendDao
+import com.learnrun.core.data.friends.entity.FriendBlockEntity
+import com.learnrun.core.data.friends.entity.FriendCodeEntity
+import com.learnrun.core.data.friends.entity.FriendEntity
+import com.learnrun.core.data.friends.entity.FriendRequestEntity
+import com.learnrun.core.data.friends.entity.FriendSyncStateEntity
 import com.learnrun.core.data.onboarding.OnboardingProgressDao
 import com.learnrun.core.data.onboarding.OnboardingProgressEntity
 import com.learnrun.core.data.prerun.room.PreRunDraftDao
@@ -106,9 +112,11 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 12: 011 체중 기록 원본 추가(수동 11→12 migration).
  * - 13: 011 최초 결과 열람·완료 출처 표 추가(수동 12→13 migration).
  * - 14: 012 xp_awards·streak_weeks·streak_state·notification_settings·reminder_schedule·reminder_logs·run_arrivals 표 추가(표만 늘어 AutoMigration).
+ * - 15: 014 user_profiles에 friend_notification_receive(기본 1)·friend_share_prompted_at 열과
+ *   친구 캐시 friend_code·friends·friend_requests·friend_blocks·friend_sync_state 표 추가(AutoMigration).
  */
 @Database(
-    version = 14,
+    version = 15,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -119,6 +127,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 13, to = 14),
+        AutoMigration(from = 14, to = 15),
     ],
     entities = [
         UserEntity::class,
@@ -174,6 +183,11 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         ReminderScheduleEntity::class,
         ReminderLogEntity::class,
         RunArrivalEntity::class,
+        FriendCodeEntity::class,
+        FriendEntity::class,
+        FriendRequestEntity::class,
+        FriendBlockEntity::class,
+        FriendSyncStateEntity::class,
     ],
 )
 @TypeConverters(Converters::class)
@@ -239,4 +253,6 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
 
     abstract fun runArrivalDao(): RunArrivalDao
+
+    abstract fun friendDao(): FriendDao
 }
