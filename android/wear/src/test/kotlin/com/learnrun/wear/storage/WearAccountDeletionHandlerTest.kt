@@ -27,7 +27,14 @@ class WearAccountDeletionHandlerTest {
     private val prep = MemoryPrepStore()
     private val buffer by lazy { BufferedWatchSampleStore(File(dir, "buffer.jsonl")) }
     private var recordsCleared = 0
-    private val handler by lazy { WearAccountDeletionHandler(prep, buffer) { recordsCleared++ } }
+    private var recordsLeft = false
+    private var measuring = false
+    private val handler by lazy {
+        WearAccountDeletionHandler(prep, buffer, clearRecords = {
+            recordsCleared++
+            !recordsLeft
+        }, isMeasuring = { measuring })
+    }
     private val command = DeleteAccountData(WatchScenarios.DELETION_ID)
 
     private fun fill() {
@@ -104,11 +111,39 @@ class WearAccountDeletionHandlerTest {
         )
         File(dir, "${StoredWatchRunStore.DIRECTORY}/left.json.tmp").writeText("x")
 
-        runs.clear()
+        assertTrue(runs.clear())
 
         assertTrue(runs.list().isEmpty())
         assertTrue(File(dir, StoredWatchRunStore.DIRECTORY).listFiles().orEmpty().isEmpty())
     }
+
+    @Test
+    fun `측정 중이면 지우지 않고 답하지 않으며 측정이 끝난 뒤 다시 받으면 지운다`() =
+        runTest {
+            fill()
+            measuring = true
+
+            assertNull(handler.handle(command))
+            assertTrue(prep.saved != null)
+            assertTrue(buffer.hasPending())
+            assertEquals(0, recordsCleared)
+
+            measuring = false
+            assertEquals(AccountDeletionAck(WatchScenarios.DELETION_ID), handler.handle(command))
+            assertNull(prep.saved)
+        }
+
+    @Test
+    fun `미전송 기록 파일이 남으면 답하지 않는다`() =
+        runTest {
+            fill()
+            recordsLeft = true
+
+            assertNull(handler.handle(command))
+
+            recordsLeft = false
+            assertEquals(AccountDeletionAck(WatchScenarios.DELETION_ID), handler.handle(command))
+        }
 
     private class MemoryPrepStore : WatchPrepStore {
         var saved: WatchPrepEnvelope? = null

@@ -71,11 +71,14 @@ class WearWatchRuntime private constructor(
 
     // 계정 삭제 요청으로 준비값·실시간 버퍼·미전송 WATCH 기록을 지운다(T047).
     // 지운 뒤 화면을 다시 계산해 지워진 기록 요약이 남지 않게 한다.
+    // 측정 중(PHONE_WATCH 송신 또는 WATCH 단독 기록)이면 지우지 않고 미룬다.
     private val deletion =
-        WearAccountDeletionHandler(prepStore, buffer) {
-            runStore.clear()
-            runController.onTransferred()
-        }
+        WearAccountDeletionHandler(
+            prep = prepStore,
+            buffer = buffer,
+            clearRecords = { runStore.clear().also { runController.onTransferred() } },
+            isMeasuring = { measurement.streamingRun != null || runController.isRunning },
+        )
 
     /** WATCH 단독 달리기(US6). 화면이 상태를 구독하고 조작을 넘긴다. */
     val runController: WearRunController =

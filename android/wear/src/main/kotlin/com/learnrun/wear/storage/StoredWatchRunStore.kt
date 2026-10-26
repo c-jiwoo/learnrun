@@ -50,10 +50,11 @@ class StoredWatchRunStore(
         file(runId).delete()
     }
 
-    /** 계정 삭제 때 보관 기록을 모두 지운다(013 T047). 중간에 남은 임시 파일도 지운다. */
+    /** 계정 삭제 때 보관 기록을 모두 지운다(013 T047). 중간에 남은 임시 파일도 지운다. 남은 파일이 있으면 false다. */
     @Synchronized
-    fun clear() {
+    fun clear(): Boolean {
         directory.listFiles()?.forEach { it.delete() }
+        return directory.listFiles().isNullOrEmpty()
     }
 
     private fun read(file: File): StoredWatchRun? {
