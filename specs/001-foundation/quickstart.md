@@ -166,6 +166,6 @@ Doze·강제 중지 상태의 지연은 SC-006과 따로 기록한다(research �
 | E-2b | 관리 콘솔 | tailnet 기기에서 `http://k15e104:8081/jenkins/`, `psql -h k15e104 -U learnrun`. tailnet 밖에서 같은 주소 | tailnet에서는 Jenkins 로그인 화면과 DB 접속이 되고, 밖에서는 연결되지 않는다 |
 | E-3 | MR 빌드(android만) | `android/`만 바꾼 `dev` 대상 MR을 연다 | MR에 `jenkins/build`가 `pending`→`running`→결과로 바뀌고, 로그에 `android=true, server=false`, 최신 `dev`를 합친 merge가 보인다. Mattermost에 결과가 온다 |
 | E-4 | MR 빌드(shared) | `shared/`를 바꾼 MR | Android·Server 단계가 둘 다 돈다 |
-| E-5 | 머지 차단 | 테스트가 실패하는 MR | `jenkins/build`가 failed이고 GitLab이 머지를 막는다 |
+| E-5 | 머지 차단 | 테스트가 실패하는 MR | `jenkins/build`가 failed로 MR에 표시되고 실패 댓글이 달린다(머지 차단은 팀 규칙, GitLab 설정은 켜지 않음) |
 | E-6 | dev 배포 | `server/`가 바뀐 MR을 `dev`에 머지 | `learnrun-server:<commit>`이 `current`로 올라가고 E-2 API가 200. APK는 Jenkins artifact에 남는다 |
 | E-7 | 배포 실패 되돌림 | 서버에서 `infra/dev-server/deploy.sh <뜨지 않는 이미지 tag>` | 후보 컨테이너 health가 실패해 교체하지 않고, 지금 서버가 그대로 남아 API가 배포 중에도 계속 200. 스크립트는 1로 끝나고 후보 컨테이너는 지워진다 |
