@@ -11,5 +11,8 @@
         <activity
             android:name=".benchmark.ReportBenchmarkActivity"
             android:exported="true" />
+        <activity
+            android:name=".benchmark.RecordsBenchmarkActivity"
+            android:exported="true" />
     </application>
 </manifest>

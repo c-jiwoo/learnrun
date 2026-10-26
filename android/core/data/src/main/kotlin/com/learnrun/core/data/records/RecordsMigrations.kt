@@ -4,6 +4,30 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 object RecordsMigrations {
+    val MIGRATION_12_13: Migration =
+        object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `run_completion_origins` (
+                        `run_id` TEXT NOT NULL, `origin` TEXT NOT NULL,
+                        PRIMARY KEY(`run_id`),
+                        FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `run_result_views` (
+                        `run_id` TEXT NOT NULL, `first_viewed_at` INTEGER NOT NULL, `origin` TEXT NOT NULL,
+                        PRIMARY KEY(`run_id`),
+                        FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
     val MIGRATION_11_12: Migration =
         object : Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {
