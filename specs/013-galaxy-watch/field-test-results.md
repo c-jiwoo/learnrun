@@ -103,5 +103,7 @@
 - quickstart 1절의 `:core:fixtures:test`는 `FakeWatchContractsTest`가 계정 삭제 tombstone 전이까지 본다. 2절 명령은 그대로 맞다.
 - 워치(wear) 쪽 중 US6 보관 기록 저장소·전송기(MR !177)에 기대는 부분은 그 MR이 `dev`에 들어온 뒤 같은 phase 브랜치에서 더한다: `WearAccountDeletionHandler.clearRecords`에 미전송 기록 삭제 연결, wear `WatchProtocolContractTest`에 기록 재전송 케이스, phone `WatchRecordImporter` 기반 001 저장 계약과 여러 미전송 기록 재생 지연. 지금 들어간 wear 테스트는 준비값 version 불일치 거절·명령 DUPLICATE·정상/무효 handoff(`WatchProtocolContractTest`)와 준비 정보·버퍼 멱등 삭제(`WatchAccountDeletionTest`)다.
 - wear androidTest는 `:wear:assembleFakeDebugAndroidTest`로 컴파일만 확인했다. 이 환경에는 Wear OS 에뮬레이터·실기기가 없어 실행하지 못했다.
+- CI와 같은 명령(`./gradlew lint ktlintCheck checkCoachPhrases :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug`)을 Windows에서 돌리면 feature/report `CardImageTest` 2건만 실패한다(Robolectric FileProvider 루트가 Windows 경로를 못 찾음, EXIF 처리). 013과 무관한 환경 문제로 이 브랜치 전에도 같은 2건이 실패했다.
+- 011 P2가 feature/prerun·tracking의 lock 범위를 CI가 해석하는 설정으로 맞춰 두어, 로컬에서 `:app:compileFakeDebugAndroidTestKotlin`·`:wear:assembleFakeDebugAndroidTest`를 돌리려면 그 두 lock을 `--write-locks`로 임시 확장해야 한다. CI 명령은 androidTest를 컴파일하지 않으므로 lock은 dev 그대로 두었다.
 - 휴대폰 에뮬레이터는 Wear OS 노드가 없어 `WatchProtocolContractTest`·`WatchPrivacyTest`는 Data Layer 대역(`FakeWatchDataLayer`)에 코덱 바이트를 거쳐 보낸다. 실제 `MessageClient` 송수신 콜백은 `GmsWatchMessageChannelTest`(Robolectric)로 본다.
 - `WatchLongRunTest`의 메모리 증가 기준(48MB)과 처리 시간 기준(60초)은 초안 값이다. 측정값은 1절 표와 logcat `WatchLongRunTest` 태그에 남는다.
