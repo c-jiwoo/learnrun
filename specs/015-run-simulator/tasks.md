@@ -161,7 +161,7 @@ Epic: S15P31E104-234
 
 ### Implementation for User Story 3
 
-- [ ] T068 [P] [US3] 기본 코스 400m 트랙·5km 평지·언덕 코스 리소스 (android/core/simulator/src/main/resources/courses/track-400m.json, android/core/simulator/src/main/resources/courses/flat-5k.json, android/core/simulator/src/main/resources/courses/hill.json) (S15P31E104-262)
+- [x] T068 [P] [US3] 기본 코스 400m 트랙·5km 평지·언덕 코스 리소스 (android/core/simulator/src/main/resources/courses/track-400m.json, android/core/simulator/src/main/resources/courses/flat-5k.json, android/core/simulator/src/main/resources/courses/hill.json) (S15P31E104-262)
 - [x] T069 [US3] 코스 검증기 `CourseValidator`와 구간 설정 정규화(고도 누락 0m 경고 포함) (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/course/CourseValidator.kt) (S15P31E104-262)
 - [ ] T070 [US3] 코스 저장소와 course.save 명령(WS 1MiB 이하, 원자 검증·교체) (android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/CourseStore.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/server/CommandProcessor.kt) (S15P31E104-262)
 - [ ] T071 [P] [US3] 대시보드 GPX 가져오기: DOMParser로 trkseg·rte 후보 추출과 하나 선택, 시간 필드 무시, 외부 선언·잘못된 좌표·점 부족 거절, 고도 누락 경고, 코스 JSON으로 변환 (android/app/src/debug/assets/simulator/gpx.js) (S15P31E104-262)
