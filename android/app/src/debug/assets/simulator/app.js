@@ -3,6 +3,7 @@
 // - WS 첫 메시지로 auth를 보낸다. 앱은 snapshot → 누적 로그 1..S → replay.complete(S) → 증분 순서로 보낸다.
 // - (simulationId, sequence)로 중복을 버린다. snapshot을 화면 상태의 기준으로 쓰고 과거 로그로 현재 상태를 되돌리지 않는다.
 // - 끊기면 잠시 뒤 다시 붙어 전체 누적 로그를 다시 받는다. 응답을 못 받은 명령은 다시 보내지 않는다.
+// - 조작 명령(T065)은 requestId를 붙여 보내기만 한다. 결과는 command.result로 온다.
 'use strict';
 
 const Sim = (() => {
@@ -63,6 +64,7 @@ const Sim = (() => {
     socket.onclose = (event) => {
       setConnection('끊김', 'off');
       socket = null;
+      each('disconnected');
       // 다른 세션이 열려 닫혔으면(정책 위반) 다시 붙지 않고 토큰을 다시 받는다.
       if (event.code === 1008) {
         sessionKey = null;
@@ -132,6 +134,32 @@ const Sim = (() => {
     });
   }
 
+  /** 조작 명령을 보낸다. 연결이 없으면 보내지 않고 null이다. 끊겨도 다시 보내지 않는다. */
+  function send(type, payload) {
+    if (!socket || socket.readyState !== WebSocket.OPEN || !simulationId) return null;
+    const requestId = crypto.randomUUID();
+    socket.send(JSON.stringify({ protocolVersion: PROTOCOL, type, simulationId, requestId, payload }));
+    return requestId;
+  }
+
+  /** 조작 이력을 합친 시나리오와 결과를 받아 파일로 저장한다. 세션 키는 header로만 보낸다. */
+  async function exportExecution() {
+    if (!sessionKey || !simulationId) throw new Error('실행이 없다');
+    const response = await fetch('/executions/' + encodeURIComponent(simulationId) + '/export', {
+      headers: { Authorization: 'Bearer ' + sessionKey },
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new Error(body && body.error ? body.error.message : '내보내지 못했다(' + response.status + ')');
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'simulation-' + simulationId + '.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   /** 가상 경과 ms를 h:mm:ss로. */
   function formatTime(ms) {
     const total = Math.floor(ms / 1000);
@@ -143,5 +171,12 @@ const Sim = (() => {
 
   document.addEventListener('DOMContentLoaded', start);
 
-  return { register, formatTime, get snapshot() { return snapshot; }, get events() { return events; } };
+  return {
+    register,
+    send,
+    exportExecution,
+    formatTime,
+    get snapshot() { return snapshot; },
+    get events() { return events; },
+  };
 })();
