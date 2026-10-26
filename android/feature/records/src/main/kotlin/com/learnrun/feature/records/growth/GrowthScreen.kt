@@ -1,0 +1,396 @@
+package com.learnrun.feature.records.growth
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.chart.ChartAxis
+import com.learnrun.core.designsystem.chart.ChartColor
+import com.learnrun.core.designsystem.chart.ChartMarker
+import com.learnrun.core.designsystem.chart.ChartPoint
+import com.learnrun.core.designsystem.chart.LineChart
+import com.learnrun.core.designsystem.chart.LineChartSeries
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunChoiceButton
+import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.stage.AssessmentConfiguration
+import com.learnrun.core.domain.records.GrowthMetric
+import com.learnrun.core.domain.records.GrowthPoint
+import com.learnrun.core.domain.records.GrowthSeries
+import com.learnrun.core.domain.records.GrowthValueState
+import com.learnrun.core.domain.records.GrowthView
+import com.learnrun.core.domain.records.SeriesKey
+import com.learnrun.feature.records.distanceText
+import com.learnrun.feature.records.durationText
+import com.learnrun.feature.records.goalText
+import com.learnrun.feature.records.judgementText
+import com.learnrun.feature.records.list.RecordsMessage
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+import kotlin.math.abs
+
+@Composable
+fun GrowthRoute(
+    viewModel: GrowthViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    GrowthScreen(state, onBack, viewModel::selectAxis, viewModel::selectTargetDistance, viewModel::retry)
+}
+
+@Composable
+fun GrowthScreen(
+    state: GrowthState,
+    onBack: () -> Unit,
+    onSelectAxis: (Axis) -> Unit,
+    onSelectDistance: (Double) -> Unit,
+    onRetry: () -> Unit = {},
+) {
+    val spacing = LearnRunTheme.spacing
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(LearnRunTheme.colors.screen)
+            .verticalScroll(rememberScrollState())
+            .padding(spacing.screenHorizontal)
+            .testTag("records_growth"),
+        verticalArrangement = Arrangement.spacedBy(spacing.section),
+    ) {
+        LearnRunTextButton("뒤로", onBack)
+        GrowthTitle("성장세")
+        val view = state.view
+        when {
+            state.failed -> {
+                LearnRunCard {
+                    RecordsMessage("성장세를 불러오지 못했어요")
+                    LearnRunTextButton("다시 시도", onRetry)
+                }
+            }
+
+            view == null -> {
+                RecordsMessage("성장세를 불러오고 있어요")
+            }
+
+            else -> {
+                LearnRunCard {
+                    GrowthTitle("비교할 축")
+                    RecordsMessage("이전 축의 기록도 골라 볼 수 있어요")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        view.availableAxes.filter { it != Axis.WEIGHT }.forEach { axis ->
+                            LearnRunChoiceButton(axisLabel(axis), axis == view.axis, { onSelectAxis(axis) })
+                        }
+                    }
+                    if (view.axis == Axis.RECORD) {
+                        GrowthTitle("목표 거리")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            view.availableTargetDistancesMeters.forEach { distance ->
+                                LearnRunChoiceButton(
+                                    distanceText(distance),
+                                    distance == view.targetDistanceMeters,
+                                    { onSelectDistance(distance) },
+                                )
+                            }
+                        }
+                        RecordsMessage("실측 완주 기록은 시간이 짧을수록 좋아요")
+                    }
+                }
+                if (view.series.all { it.points.isEmpty() }) {
+                    RecordsMessage("비교할 기록이 아직 없어요")
+                }
+                if (view.axis == Axis.DURATION) {
+                    GrowthTitle("측정 지속 시간")
+                    val sustained = view.series.filter { it.key.metric == GrowthMetric.ASSESSMENT_SUSTAINED }
+                    if (sustained.isEmpty()) RecordsMessage("측정 기록이 없어요")
+                    sustained.forEach { GrowthSeriesCard(it) }
+                    GrowthTitle("도전 이동 시간")
+                    RecordsMessage("휴식을 제외한 전체 이동 시간이에요. 측정 지속 시간과 따로 봐요")
+                    val challenges = view.series.filter { it.key.metric == GrowthMetric.CHALLENGE_MOVING }
+                    if (challenges.isEmpty()) RecordsMessage("도전 기록이 없어요")
+                    challenges.forEach { GrowthSeriesCard(it) }
+                } else {
+                    view.series.forEach { GrowthSeriesCard(it) }
+                }
+                if (view.axis == Axis.RECORD &&
+                    view.series.none { series ->
+                        series.key.metric == GrowthMetric.RECORD_ACTUAL &&
+                            series.points.any { it.valueState == GrowthValueState.VALUE && it.value != null }
+                    }
+                ) {
+                    RecordsMessage("실측 완주 기록이 없어요")
+                }
+            }
+        }
+    }
+}
+
+internal fun axisLabel(axis: Axis): String =
+    when (axis) {
+        Axis.DURATION -> "이어 달리는 시간"
+        Axis.DISTANCE -> "달리는 거리"
+        Axis.RECORD -> "기록 줄이기"
+        Axis.WEIGHT -> "체중"
+    }
+
+private fun seriesLabel(series: GrowthSeries): String =
+    when (series.key.metric) {
+        GrowthMetric.ASSESSMENT_SUSTAINED -> {
+            "측정 지속 시간 · " +
+                when (series.key.configuration) {
+                    AssessmentConfiguration.WALK_RUN -> "걷기·달리기 혼합"
+                    AssessmentConfiguration.COMFORTABLE -> "달리기 전용"
+                    null -> "측정 구성 정보 없음"
+                }
+        }
+
+        GrowthMetric.CHALLENGE_MOVING -> {
+            "도전 이동 시간"
+        }
+
+        GrowthMetric.DISTANCE -> {
+            "달리는 거리"
+        }
+
+        GrowthMetric.RECORD_ACTUAL -> {
+            "실측 완주 기록"
+        }
+
+        GrowthMetric.RECORD_ESTIMATE -> {
+            "예상 기록"
+        }
+    }
+
+private fun valueText(point: GrowthPoint): String =
+    when (point.valueState) {
+        GrowthValueState.CALCULATING -> {
+            "계산 중"
+        }
+
+        GrowthValueState.INCOMPLETE -> {
+            "미완주"
+        }
+
+        GrowthValueState.MISSING_MEASUREMENT_INFO -> {
+            "측정 정보가 부족해요"
+        }
+
+        GrowthValueState.VALUE -> {
+            point.value?.let {
+                if (point.metric == GrowthMetric.DISTANCE) distanceText(it) else durationText(it.toLong())
+            } ?: "정보 없음"
+        }
+    }
+
+private fun pointLabel(point: GrowthPoint): String =
+    listOfNotNull(
+        if (point.isFirstValid) "첫 측정" else null,
+        if (point.isLatestValid) "최근 측정" else null,
+        if (point.metric == GrowthMetric.RECORD_ESTIMATE) "예상" else null,
+    ).joinToString(" · ")
+
+private fun savedDateText(point: GrowthPoint): String = point.localDate?.toString() ?: "날짜 정보 없음"
+
+private fun savedStartText(point: GrowthPoint): String {
+    val date = point.localDate ?: return "시작 날짜 정보 없음"
+    val zone = point.zoneId ?: return "시작 $date · 시간대 정보 없음"
+    val time = point.at.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
+    return "시작 $date $time ${zone.id}"
+}
+
+@Composable
+private fun GrowthSeriesCard(series: GrowthSeries) {
+    val label = seriesLabel(series)
+    val points = series.points.sortedBy { it.at }
+    var selected by remember(series.key) { mutableStateOf<String?>(null) }
+    LearnRunCard {
+        GrowthTitle(label)
+        if (points.count { it.valueState == GrowthValueState.VALUE && it.value != null } == 1) {
+            RecordsMessage("비교할 기록이 더 쌓이면 추이를 볼 수 있어요")
+        }
+        if (points.any { it.valueState == GrowthValueState.MISSING_MEASUREMENT_INFO }) {
+            RecordsMessage("측정 정보가 부족한 기록은 비교 선에서 제외했어요")
+        }
+        LineChart(
+            series =
+                listOf(
+                    LineChartSeries(
+                        key = series.key.toString(),
+                        label = label,
+                        points =
+                            points.map { point ->
+                                ChartPoint(
+                                    x = point.at.toEpochMilli().toDouble(),
+                                    y = point.value.takeIf { point.valueState == GrowthValueState.VALUE },
+                                    label = pointLabel(point),
+                                    marker =
+                                        when {
+                                            point.metric == GrowthMetric.RECORD_ESTIMATE -> ChartMarker.DIAMOND
+                                            point.isLatestValid -> ChartMarker.SQUARE
+                                            else -> ChartMarker.CIRCLE
+                                        },
+                                )
+                            },
+                        connectPoints = series.connectPoints && series.key.metric != GrowthMetric.RECORD_ESTIMATE,
+                        color = if (series.key.metric == GrowthMetric.RECORD_ESTIMATE) ChartColor.SECONDARY else ChartColor.PRIMARY,
+                    ),
+                ),
+            contentDescription = label,
+            modifier = Modifier.testTag("growth_chart_${series.key.metric}_${series.key.configuration}"),
+            xAxis =
+                ChartAxis(formatter = {
+                    // 눈금도 실제 기록의 저장 날짜를 쓴다. 중간 시각의 날짜를 추정하지 않는다.
+                    points.minByOrNull { point -> abs(point.at.toEpochMilli().toDouble() - it) }?.let(::savedDateText)
+                        ?: "날짜 정보 없음"
+                }),
+            yAxis =
+                ChartAxis(formatter = {
+                    if (series.key.metric ==
+                        GrowthMetric.DISTANCE
+                    ) {
+                        distanceText(it)
+                    } else {
+                        durationText(it.toLong())
+                    }
+                }),
+        )
+        points.forEach { point ->
+            val key = "${point.sourceRunId}_${point.measurementId}"
+            LearnRunTextButton(
+                "${savedDateText(point)} · ${pointLabel(point)} · ${valueText(point)} · ${judgementText(point.judgementState)}",
+                { selected = if (selected == key) null else key },
+                Modifier.testTag("growth_point_${point.sourceRunId}_${point.metric}"),
+            )
+            if (point.metric == GrowthMetric.RECORD_ESTIMATE) {
+                RecordsMessage("예상 · 측정 거리 ${distanceText(point.estimateSourceDistanceMeters)}")
+            }
+            if (selected == key) PointDetails(point)
+        }
+    }
+}
+
+@Composable
+private fun PointDetails(point: GrowthPoint) {
+    RecordsMessage(savedStartText(point))
+    RecordsMessage("저장된 값 · ${valueText(point)}")
+    RecordsMessage("당시 현재 ${point.stageNumbers?.current ?: "정보 없음"}단계 · 선택 ${point.stageNumbers?.selected ?: "정보 없음"}단계")
+    RecordsMessage("도전 대상 ${point.stageNumbers?.challenge ?: "정보 없음"}단계")
+    RecordsMessage("당시 목표 ${goalText(point.goal)}")
+    RecordsMessage("도전 목표 ${goalText(point.challengeGoal)}")
+    RecordsMessage("${judgementText(point.judgementState)} · 승급 반영 ${if (point.promotionApplied) "됨" else "안 됨"}")
+}
+
+@Composable
+internal fun GrowthTitle(text: String) {
+    Text(text, style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+}
+
+@Preview(name = "성장세 · 빈 기록")
+@Composable
+private fun EmptyGrowthPreview() {
+    LearnRunTheme { GrowthScreen(GrowthState(GrowthView(null, null, emptyList(), emptyList(), emptyList(), emptyList())), {}, {}, {}) }
+}
+
+@Preview(name = "성장세 · 불러오는 중")
+@Composable
+private fun LoadingGrowthPreview() {
+    LearnRunTheme { GrowthScreen(GrowthState(), {}, {}, {}) }
+}
+
+@Preview(name = "성장세 · 조회 실패")
+@Composable
+private fun FailedGrowthPreview() {
+    LearnRunTheme { GrowthScreen(GrowthState(failed = true), {}, {}, {}) }
+}
+
+@Preview(name = "성장세 · 첫 측정 한 점")
+@Composable
+private fun SingleMeasurementPreview() {
+    LearnRunTheme { GrowthScreen(GrowthState(previewDurationView()), {}, {}, {}) }
+}
+
+@Preview(name = "성장세 · 구성·도전 분리")
+@Composable
+private fun DurationConfigurationsPreview() {
+    LearnRunTheme { GrowthScreen(GrowthState(previewDurationView(separated = true)), {}, {}, {}) }
+}
+
+@Preview(name = "성장세 · 측정 정보 부족")
+@Composable
+private fun MissingMeasurementPreview() {
+    val view = previewDurationView()
+    val series = view.series.single()
+    val missing = series.copy(points = series.points.map { it.copy(value = null, valueState = GrowthValueState.MISSING_MEASUREMENT_INFO) })
+    LearnRunTheme { GrowthScreen(GrowthState(view.copy(series = listOf(missing))), {}, {}, {}) }
+}
+
+private fun previewDurationView(separated: Boolean = false): GrowthView {
+    val key = SeriesKey(Axis.DURATION, GrowthMetric.ASSESSMENT_SUSTAINED, null, AssessmentConfiguration.COMFORTABLE)
+    val id = Id(UUID.fromString("10000000-0000-4000-8000-000000000001"))
+    val first =
+        GrowthPoint(
+            key,
+            id,
+            id,
+            Instant.parse("2026-10-20T00:00:00Z"),
+            600_000.0,
+            GrowthValueState.VALUE,
+            JudgementStatus.NOT_APPLICABLE,
+            true,
+            true,
+            null,
+            null,
+            Goal(Axis.DURATION, durationMs = 1_200_000),
+            null,
+            false,
+            null,
+            localDate = LocalDate.of(2026, 10, 20),
+            zoneId = ZoneId.of("Asia/Seoul"),
+        )
+    val series = listOf(GrowthSeries(key, listOf(first), true))
+    val extra =
+        if (separated) {
+            val mixed = key.copy(configuration = AssessmentConfiguration.WALK_RUN)
+            val moving = key.copy(metric = GrowthMetric.CHALLENGE_MOVING, configuration = null)
+            listOf(
+                GrowthSeries(mixed, listOf(first.copy(seriesKey = mixed)), true),
+                GrowthSeries(
+                    moving,
+                    listOf(
+                        first.copy(
+                            seriesKey = moving,
+                            value = 1_200_000.0,
+                            measurementId = null,
+                            isFirstValid = false,
+                            isLatestValid = false,
+                            judgementState = JudgementStatus.FAILED,
+                        ),
+                    ),
+                    true,
+                ),
+            )
+        } else {
+            emptyList()
+        }
+    return GrowthView(Axis.DURATION, null, listOf(Axis.DURATION), emptyList(), series + extra, emptyList())
+}

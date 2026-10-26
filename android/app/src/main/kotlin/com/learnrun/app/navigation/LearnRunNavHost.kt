@@ -128,6 +128,8 @@ import com.learnrun.feature.prerun.usecase.StartRun
 import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailViewModel
+import com.learnrun.feature.records.growth.GrowthRoute
+import com.learnrun.feature.records.growth.GrowthViewModel
 import com.learnrun.feature.records.list.RecordsEntry
 import com.learnrun.feature.records.list.RecordsListRoute
 import com.learnrun.feature.records.list.RecordsListViewModel
@@ -487,28 +489,37 @@ fun LearnRunNavHost(
                                 viewModel<RecordsListViewModel>(recordsOwner, key = "records-list") {
                                     RecordsListViewModel(records, entryFlow, weeklyFlow, recordsRewards?.observe() ?: flowOf(null), account)
                                 }
-                            RecordsListRoute(
-                                model,
-                                onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
-                                onContinue = { entry ->
-                                    val pending = entry.pending
-                                    val route =
-                                        when {
-                                            entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
-                                            pending != null -> AssessmentRoutes.pending(pending)
-                                            else -> LearnRunRoutes.FIRST_ASSESSMENT_START
-                                        }
-                                    navController.navigate(route)
-                                },
-                                onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
-                                summaryViewModel =
-                                    viewModel<SummaryViewModel>(
-                                        recordsOwner,
-                                        key = "records-summary",
-                                    ) {
-                                        SummaryViewModel(records)
-                                    },
-                            )
+                            Column {
+                                LearnRunTextButton(
+                                    "성장세 보기",
+                                    { navController.navigate(RecordsDestinations.GROWTH) },
+                                    Modifier.padding(horizontal = LearnRunTheme.spacing.screenHorizontal).testTag("records_open_growth"),
+                                )
+                                Box(Modifier.weight(1f)) {
+                                    RecordsListRoute(
+                                        model,
+                                        onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                        onContinue = { entry ->
+                                            val pending = entry.pending
+                                            val route =
+                                                when {
+                                                    entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
+                                                    pending != null -> AssessmentRoutes.pending(pending)
+                                                    else -> LearnRunRoutes.FIRST_ASSESSMENT_START
+                                                }
+                                            navController.navigate(route)
+                                        },
+                                        onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                        summaryViewModel =
+                                            viewModel<SummaryViewModel>(
+                                                recordsOwner,
+                                                key = "records-summary",
+                                            ) {
+                                                SummaryViewModel(records)
+                                            },
+                                    )
+                                }
+                            }
                         }
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
@@ -550,7 +561,19 @@ fun LearnRunNavHost(
                         DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                     }
                 },
-                growthScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                growthScreen = {
+                    if (signedIn && stageAccountId != null && records != null) {
+                        key(stageAccountId) {
+                            val model =
+                                viewModel<GrowthViewModel>(recordsOwner, key = "records-growth") {
+                                    GrowthViewModel(records)
+                                }
+                            GrowthRoute(model, onBack = { navController.popBackStack() })
+                        }
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                    }
+                },
                 albumScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
                 weightScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
             )

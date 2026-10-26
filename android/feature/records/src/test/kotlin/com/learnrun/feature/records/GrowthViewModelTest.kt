@@ -1,0 +1,172 @@
+package com.learnrun.feature.records
+
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.records.GrowthView
+import com.learnrun.core.domain.records.RecordsReadRepository
+import com.learnrun.core.fixtures.records.RecordsScenario
+import com.learnrun.core.fixtures.records.RecordsScenarios
+import com.learnrun.feature.records.growth.GrowthViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class GrowthViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val store = ViewModelStore()
+
+    @BeforeEach fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @AfterEach fun tearDown() {
+        store.clear()
+        Dispatchers.resetMain()
+    }
+
+    private fun model(repository: RecordsReadRepository): GrowthViewModel =
+        ViewModelProvider(
+            object : ViewModelStoreOwner {
+                override val viewModelStore = store
+            },
+            viewModelFactory { initializer { GrowthViewModel(repository) } },
+        )[GrowthViewModel::class.java]
+
+    @Test
+    fun `AXIS_CHANGED reads applied ladder axis and follows later owner update without reservations`() =
+        runTest(dispatcher) {
+            val fixture = RecordsScenarios.generate(RecordsScenario.AXIS_CHANGED).foundation
+            // Golden 입력은 프로필 DURATION, 적용된 사다리 DISTANCE다. UI는 프로필/준비 port를 갖지 않는다.
+            val applied = MutableStateFlow(growthView(fixture.stageState!!.axis))
+            val repository = GrowthRepository(applied)
+            val vm = model(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            assertEquals(
+                Axis.DISTANCE,
+                vm.state.value.view!!
+                    .axis,
+            )
+            assertEquals(listOf(null to null), repository.calls)
+            applied.value = growthView(fixture.profile.axis!!)
+            runCurrent()
+            assertEquals(
+                Axis.DURATION,
+                vm.state.value.view!!
+                    .axis,
+            )
+            assertEquals(listOf(null to null), repository.calls)
+        }
+
+    @Test
+    fun `axis distance selections persist on updates and reset only when no longer available`() =
+        runTest(dispatcher) {
+            val applied = MutableStateFlow(growthView(Axis.DISTANCE))
+            val repository = GrowthRepository(applied)
+            val vm = model(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            vm.selectAxis(Axis.RECORD)
+            runCurrent()
+            vm.selectTargetDistance(3_000.0)
+            runCurrent()
+            vm.selectAxis(Axis.RECORD)
+            runCurrent()
+            assertEquals(
+                3_000.0,
+                vm.state.value.view!!
+                    .targetDistanceMeters,
+            )
+            applied.value = growthView(Axis.DURATION)
+            runCurrent()
+            assertEquals(
+                Axis.RECORD,
+                vm.state.value.view!!
+                    .axis,
+            )
+            assertEquals(
+                3_000.0,
+                vm.state.value.view!!
+                    .targetDistanceMeters,
+            )
+            applied.value = applied.value.copy(availableTargetDistancesMeters = listOf(5_000.0))
+            runCurrent()
+            assertEquals(Axis.RECORD to null, repository.calls.last())
+            applied.value = applied.value.copy(availableAxes = listOf(Axis.DURATION))
+            runCurrent()
+            assertEquals(
+                Axis.DURATION,
+                vm.state.value.view!!
+                    .axis,
+            )
+            assertEquals(null to null, repository.calls.last())
+            val count = repository.calls.size
+            vm.selectAxis(Axis.WEIGHT)
+            vm.selectTargetDistance(5_000.0)
+            runCurrent()
+            assertEquals(count, repository.calls.size)
+        }
+
+    @Test
+    fun `synchronous unavailable port is an error and retry can collect a working port`() =
+        runTest(dispatcher) {
+            val repository = GrowthRepository(MutableStateFlow(growthView(Axis.DISTANCE)))
+            repository.unavailable = true
+            val vm = model(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect() }
+            runCurrent()
+            assertTrue(vm.state.value.failed)
+            repository.unavailable = false
+            vm.retry()
+            runCurrent()
+            assertFalse(vm.state.value.failed)
+            assertEquals(
+                Axis.DISTANCE,
+                vm.state.value.view!!
+                    .axis,
+            )
+        }
+}
+
+private class GrowthRepository(
+    val applied: MutableStateFlow<GrowthView>,
+) : RecordsReadRepository by UiRecordsRepository(null) {
+    val calls = mutableListOf<Pair<Axis?, Double?>>()
+    var unavailable = false
+
+    override fun observeGrowth(
+        axis: Axis?,
+        targetDistanceMeters: Double?,
+    ): Flow<GrowthView> {
+        calls += axis to targetDistanceMeters
+        if (unavailable) throw UnsupportedOperationException("growth data pending")
+        return applied.map { view ->
+            view.copy(
+                axis = axis ?: view.axis,
+                targetDistanceMeters =
+                    targetDistanceMeters ?: view.targetDistanceMeters,
+            )
+        }
+    }
+}
