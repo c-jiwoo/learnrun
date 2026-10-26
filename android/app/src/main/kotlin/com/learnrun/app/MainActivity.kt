@@ -17,6 +17,7 @@ import com.learnrun.app.foundation.FoundationDependencies
 import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
+import com.learnrun.app.navigation.LearnRunOnboardingGraph
 import com.learnrun.app.navigation.RunPolicySlot
 import com.learnrun.app.watch.WatchSettingsDependencies
 import com.learnrun.app.watch.WatchSettingsDestination
@@ -24,20 +25,26 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.onboarding.OnboardingRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.prerun.WeatherRepository
+import com.learnrun.core.domain.records.RecordsReadRepository
+import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import com.learnrun.feature.interval.result.IntervalResultSection
+import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.report.ResultRoute
 import com.learnrun.feature.report.ResultScreenSlots
+import com.learnrun.feature.report.UpdatePerceivedExertionUseCase
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
@@ -47,6 +54,7 @@ import com.learnrun.feature.tracking.settings.VoiceGuidanceSettingsRoute
 import com.learnrun.feature.tracking.ui.RunRoute
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.util.Optional
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -103,7 +111,25 @@ class MainActivity : ComponentActivity() {
     lateinit var voiceGuidance: VoiceGuidanceSettings
 
     @Inject
+    lateinit var records: Optional<RecordsReadRepository>
+
+    @Inject
+    lateinit var resultSeen: Optional<ResultSeenRepository>
+
+    @Inject
+    lateinit var recordsRewards: Optional<RecordsRewardSource>
+
+    @Inject
+    lateinit var recordsWeekly: WeeklyRunGuideRepository
+
+    @Inject
+    lateinit var updateRecordRpe: UpdatePerceivedExertionUseCase
+
+    @Inject
     lateinit var watchSettings: WatchSettingsDependencies
+
+    @Inject
+    lateinit var onboarding: OnboardingRepository
 
     // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
     private val openRunSignal = MutableStateFlow(0)
@@ -127,6 +153,8 @@ class MainActivity : ComponentActivity() {
                 val openRun by openRunSignal.collectAsStateWithLifecycle()
                 LaunchedEffect(userId) { if (userId != null) runController.checkRecovery() }
                 val runRequested = runSnapshot != null || recovery != null || finishedRun != null
+                // 열린 계정의 온보딩 완료 여부. 계정이 바뀌면 같은 Flow가 새 계정 값을 낸다(002 FR-024).
+                val onboardingCompleted = remember { onboarding.observeCompleted() }
                 // 로그인 전후로 재동의 게이트 안팎을 옮겨도 NavHost 상태(가입 직후 온보딩 이동 등)가 그대로 남게 movableContent로 둔다.
                 val navHost =
                     remember {
@@ -151,6 +179,11 @@ class MainActivity : ComponentActivity() {
                                 preRunController = runController,
                                 preRunClock = clock,
                                 preRunIds = ids,
+                                records = records.orElse(null),
+                                resultSeen = resultSeen.orElse(null),
+                                recordsWeekly = recordsWeekly,
+                                recordsRewards = recordsRewards.orElse(null),
+                                updateRecordRpe = { runId, level -> updateRecordRpe(runId, level) },
                                 runScreen = { onFinished ->
                                     RunRoute(
                                         viewModel = hiltViewModel(),
@@ -176,6 +209,8 @@ class MainActivity : ComponentActivity() {
                                 watchSettings = { onBack -> WatchSettingsDestination(watchSettings, onBack) },
                                 runRequested = running,
                                 openRunSignal = openSignal,
+                                onboardingGraph = LearnRunOnboardingGraph,
+                                onboardingCompleted = onboardingCompleted,
                             )
                         }
                     }

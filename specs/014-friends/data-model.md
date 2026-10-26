@@ -124,7 +124,7 @@ spec "친구 관계" 상태와 서버 표의 대응:
 - 저장은 001 `PATCH /me/profile`의 필드별 last-write와 profile outbox를 그대로 쓴다. 다른 기기에서 같은 값이 보인다(spec FR-021).
 - 서버 알림 판정은 판정 시각의 `friendNotificationPublic`(달린 사람)과 `friendNotificationReceive`(받는 사람)를 읽는다.
 
-## 8. 앱 Room 표 (DB version 10 → 11, AutoMigration)
+## 8. 앱 Room 표 (DB version 13 → 14, AutoMigration)
 
 사용자별 DB라 `userId` 열을 두지 않는다. 모두 서버 응답 캐시이고 outbox가 없다(research R10). `GET /me/friends` 응답으로 한 트랜잭션에서 통째로 바꾼다.
 

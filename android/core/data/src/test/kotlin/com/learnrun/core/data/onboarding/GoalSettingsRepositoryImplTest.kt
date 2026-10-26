@@ -32,7 +32,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -274,7 +273,6 @@ class GoalSettingsRepositoryImplTest {
             assertNull(repository.observe().first().lastValidMeasurement)
         }
 
-    @Ignore("001 T153: 지금은 주간 빈도가 있으면 스테이지 전에도 직접 PATCH를 RESERVATION_REQUIRED로 막는다")
     @Test
     fun `스테이지가 없으면 축·목표·주간 빈도를 바로 바꾼다`() =
         runTest {

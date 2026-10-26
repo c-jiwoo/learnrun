@@ -32,7 +32,8 @@ import javax.inject.Inject
 
 /**
  * Room 프로필 저장소(T046, data-model 2·3절). 즉시 적용 필드는 바로 바꾸고 PATCH outbox를 남긴다.
- * 온보딩 뒤 축·목표·목표 거리·주간 빈도는 목표 변경 예약으로만 바꾸며 예약은 기반 상태 동기화로 보낸다.
+ * 스테이지 상태가 생긴 뒤 주간 빈도는 목표 변경 예약으로만 바꾸며 예약은 기반 상태 동기화로 보낸다.
+ * 축·목표·목표 거리는 스테이지 유무와 관계없이 바로 바꾼다(002 FR-018 개정).
  */
 class ProfileRepositoryImpl
     @Inject
@@ -53,7 +54,10 @@ class ProfileRepositoryImpl
                 db.transact {
                     val stored = db.userProfileDao().get(userId.toString())
                     val current = stored?.toDomain() ?: UserProfile.initial(userId)
-                    lockedField(current, patch)?.let { return@transact validationFailure(RESERVATION_REQUIRED, it) }
+                    // 스테이지가 생긴 뒤 주간 빈도는 다음 주 월요일 예약으로만 바꾼다. 축·목표는 바로 바꾼다(002 FR-018 개정, T153).
+                    if (patch.weeklyFrequency != Patch.Keep && db.stageDao().getStage(userId.toString()) != null) {
+                        return@transact validationFailure(RESERVATION_REQUIRED, WEEKLY_FREQUENCY)
+                    }
                     if (!patch.hasChanges()) return@transact DomainResult.Success(current)
                     current.applyPatch(patch).validate(currentYear()).map { updated ->
                         db.userProfileDao().upsert(updated.toEntity(stored?.revision, stored?.updatedAt))
@@ -138,24 +142,9 @@ class ProfileRepositoryImpl
         companion object {
             const val RESERVATION_REQUIRED = "RESERVATION_REQUIRED"
             const val RESERVATION_NOT_FOUND = "RESERVATION_NOT_FOUND"
+            private const val WEEKLY_FREQUENCY = "weeklyFrequency"
         }
     }
-
-/**
- * 온보딩을 마친 프로필(주간 빈도는 온보딩 완료 때 필수, data-model 2절)이면 예약으로만 바꿀 필드 이름을 돌려준다.
- */
-private fun lockedField(
-    current: UserProfile,
-    patch: ProfilePatch,
-): String? {
-    if (current.weeklyFrequency == null) return null
-    return listOf(
-        "axis" to patch.axis,
-        "goal" to patch.goal,
-        "targetDistanceMeters" to patch.targetDistanceMeters,
-        "weeklyFrequency" to patch.weeklyFrequency,
-    ).firstOrNull { it.second is Patch.Set<*> }?.first
-}
 
 private fun ProfilePatch.hasChanges(): Boolean =
     listOf(

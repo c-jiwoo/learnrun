@@ -204,7 +204,8 @@ data class SampleBundle(
             if (measurements.none { it.id == state.assessmentId && it.valid }) return ValidationCodes.MISMATCH to "stageState.assessmentId"
             val ladderIds = ladderReservations.mapNotNull { it.appliedLadderId } + ladderReplacements.map { it.newLadderId }
             if (state.ladderId !in ladderIds) return ValidationCodes.MISMATCH to "stageState.ladderId"
-            if (profile.axis != state.axis) return ValidationCodes.MISMATCH to "stageState.axis"
+            // 002는 프로필을 즉시 저장하고 004는 다음 조회·출발 준비에서 사다리를 맞춘다.
+            // 그 사이에는 프로필 축이 달라도 유효하다. 상태는 아래에서 자신의 사다리와 대조한다.
             if (stageLadders.isNotEmpty()) {
                 val ladder = stageLadders.singleOrNull { it.id == state.ladderId }
                 if (ladder == null || ladder.axis != state.axis || ladder.firstStageNumber != state.firstStageNumber ||
