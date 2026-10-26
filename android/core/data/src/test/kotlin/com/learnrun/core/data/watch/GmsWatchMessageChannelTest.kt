@@ -9,6 +9,13 @@ import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.MessageClient
+import com.google.android.gms.wearable.MessageEvent
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.watch.AccountDeletionAck
+import com.learnrun.core.domain.watch.DeleteAccountData
+import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchPrepAck
+import com.learnrun.core.fixtures.watch.WatchScenarios
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -120,6 +127,55 @@ class GmsWatchMessageChannelTest {
             client.removed.forEach { assertSame(client.added.single(), it) }
         }
 
+    @Test fun `sendTo는 활성 워치가 아닌 node로도 보내고 send는 활성 워치로 보낸다`() =
+        runTest {
+            val command = DeleteAccountData(WatchScenarios.DELETION_ID)
+            val toOther = async { channel.sendTo("other", command) }
+            runCurrent()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(DomainResult.Success(Unit), toOther.await())
+            val toActive = async { channel.send(WatchPrepAck(WatchScenarios.RUN_ID)) }
+            runCurrent()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(DomainResult.Success(Unit), toActive.await())
+
+            assertEquals(listOf("other", "watch"), client.sent.map { it.first })
+            assertEquals(command, WatchMessageCodec.decode(client.sent[0].second))
+        }
+
+    @Test fun `삭제 ACK는 활성 워치가 아닌 node가 보내도 받고 다른 메시지는 거른다`() =
+        runTest {
+            val received = mutableListOf<WatchMessage>()
+            val job = launch { channel.messages {}.collect { received += it } }
+            runCurrent()
+            client.registration.setResult(null)
+            shadowOf(Looper.getMainLooper()).idle()
+            runCurrent()
+            val listener = client.added.single()
+
+            listener.onMessageReceived(event("other", AccountDeletionAck(WatchScenarios.DELETION_ID)))
+            listener.onMessageReceived(event("other", WatchPrepAck(WatchScenarios.RUN_ID)))
+            listener.onMessageReceived(event("watch", WatchPrepAck(WatchScenarios.RUN_ID)))
+            runCurrent()
+
+            assertEquals(listOf(AccountDeletionAck(WatchScenarios.DELETION_ID), WatchPrepAck(WatchScenarios.RUN_ID)), received)
+            job.cancelAndJoin()
+        }
+
+    private fun event(
+        source: String,
+        message: WatchMessage,
+    ): MessageEvent =
+        object : MessageEvent {
+            override fun getRequestId(): Int = 1
+
+            override fun getPath(): String = WatchDataLayerPaths.MESSAGE_PATH
+
+            override fun getData(): ByteArray = WatchMessageCodec.encode(message)!!
+
+            override fun getSourceNodeId(): String = source
+        }
+
     /** 등록·해제만 흉내 낸다. 호출하지 않아야 할 통신 API는 즉시 실패시킨다. */
     private class FakeClient : MessageClient(ApplicationProvider.getApplicationContext<Context>(), GoogleApi.Settings.DEFAULT_SETTINGS) {
         val registration = TaskCompletionSource<Void>()
@@ -136,11 +192,16 @@ class GmsWatchMessageChannelTest {
             return Tasks.forResult(true)
         }
 
+        val sent = mutableListOf<Pair<String, ByteArray>>()
+
         override fun sendMessage(
             nodeId: String,
             path: String,
             data: ByteArray?,
-        ): Task<Int> = error("unused")
+        ): Task<Int> {
+            sent += nodeId to checkNotNull(data)
+            return Tasks.forResult(sent.size)
+        }
 
         override fun sendRequest(
             nodeId: String,
