@@ -45,6 +45,7 @@ class WeeklySummaryReader
                             db.recordsDao().observeSevenDayRuns(owner, from, today).map {
                                 db.withTransaction {
                                     val projector = CadenceSummaryProjector(db)
+                                    // Flow의 행은 트랜잭션 진입 전에 읽혔으므로 원본·revision·캐시를 같은 snapshot으로 다시 읽는다.
                                     val runs = db.recordsDao().getSevenDayRuns(owner, from, today)
                                     val cadences = projector.refreshBatch(owner, runs.map { it.run.id })
                                     SevenDaySummaryCalculator().calculate(

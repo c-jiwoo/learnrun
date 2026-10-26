@@ -24,6 +24,8 @@ import com.learnrun.core.domain.records.WeightTrend
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.time.YearMonth
@@ -71,8 +73,10 @@ class RecordsReadRepositoryImpl
                 }.distinctUntilChanged()
             }
 
-        // 이후 Story의 조회를 성공한 빈 결과처럼 노출하지 않는다.
-        override fun observeWeeklySummary(): Flow<WeeklySummary> = checkNotNull(summaries).observe()
+        override fun observeWeeklySummary(): Flow<WeeklySummary> =
+            flow {
+                emitAll(checkNotNull(summaries).observe())
+            }
 
         override fun observeGrowth(
             axis: Axis?,
