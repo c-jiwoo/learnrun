@@ -35,7 +35,10 @@ import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.prerun.WeatherRepository
+import com.learnrun.core.domain.records.RecordsReadRepository
+import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.engagement.EngagementSummaryHeaderRoute
@@ -46,8 +49,10 @@ import com.learnrun.feature.engagement.settings.NotificationSettingsRoute
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import com.learnrun.feature.interval.result.IntervalResultSection
+import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.report.ResultRoute
 import com.learnrun.feature.report.ResultScreenSlots
+import com.learnrun.feature.report.UpdatePerceivedExertionUseCase
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
@@ -57,6 +62,7 @@ import com.learnrun.feature.tracking.settings.VoiceGuidanceSettingsRoute
 import com.learnrun.feature.tracking.ui.RunRoute
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.util.Optional
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -111,6 +117,21 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var voiceGuidance: VoiceGuidanceSettings
+
+    @Inject
+    lateinit var records: Optional<RecordsReadRepository>
+
+    @Inject
+    lateinit var resultSeen: Optional<ResultSeenRepository>
+
+    @Inject
+    lateinit var recordsRewards: Optional<RecordsRewardSource>
+
+    @Inject
+    lateinit var recordsWeekly: WeeklyRunGuideRepository
+
+    @Inject
+    lateinit var updateRecordRpe: UpdatePerceivedExertionUseCase
 
     @Inject
     lateinit var watchSettings: WatchSettingsDependencies
@@ -170,6 +191,11 @@ class MainActivity : ComponentActivity() {
                                 preRunController = runController,
                                 preRunClock = clock,
                                 preRunIds = ids,
+                                records = records.orElse(null),
+                                resultSeen = resultSeen.orElse(null),
+                                recordsWeekly = recordsWeekly,
+                                recordsRewards = recordsRewards.orElse(null),
+                                updateRecordRpe = { runId, level -> updateRecordRpe(runId, level) },
                                 runScreen = { onFinished ->
                                     RunRoute(
                                         viewModel = hiltViewModel(),
