@@ -128,6 +128,7 @@
 | metric | `ASSESSMENT_SUSTAINED` / `CHALLENGE_MOVING` / `DISTANCE` / `RECORD_ACTUAL` / `RECORD_ESTIMATE` | RECORD_ESTIMATE는 선 없이 점만 |
 | sourceRunId, measurementId? | Id, Id? | 원본 참조 |
 | at | Instant | 시작 시각 |
+| localDate, zoneId | LocalDate?, ZoneId? | 시작 당시 snapshot의 날짜·시간대. 성장 그래프와 점 상세에서 현재 기기 시간대나 UTC 날짜로 바꾸지 않는다. 표시 근거가 없으면 정보 없음으로 둔다. |
 | value | Double? | ms 또는 m. null이면 valueState로 사유 표시 |
 | valueState | `VALUE` / `CALCULATING` / `INCOMPLETE` / `MISSING_MEASUREMENT_INFO` | VALUE만 선에 연결 |
 | judgementState | `PENDING`("판정 중") / `PASSED` / `FAILED` / `NOT_APPLICABLE` | 001 judgement 그대로 |
