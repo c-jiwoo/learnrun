@@ -6,6 +6,7 @@ import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.feedback.DefaultFeedbackRepository
 import com.learnrun.core.data.feedback.FeedbackApi
 import com.learnrun.core.data.feedback.FeedbackViewDto
+import com.learnrun.core.data.feedback.StubConsentRepository
 import com.learnrun.core.data.feedback.toEntity
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.domain.common.DomainResult
@@ -238,7 +239,15 @@ class RecordDetailAssemblerTest {
                     check(method.name == "observeStatus")
                     flowOf(SyncStatus(SyncPhase.IDLE, 0, null, null))
                 } as SyncCoordinator
-            val actualFeedback = DefaultFeedbackRepository(account.databases, api, sync, RecordsScenarios.clock(), backgroundScope)
+            val actualFeedback =
+                DefaultFeedbackRepository(
+                    databases = account.databases,
+                    api = api,
+                    syncCoordinator = sync,
+                    consents = StubConsentRepository(),
+                    clock = RecordsScenarios.clock(),
+                    scope = backgroundScope,
+                )
             val records = RecordsReadRepositoryImpl(account.databases, actualFeedback, Optional.empty())
             val generated =
                 FeedbackViewDto(
