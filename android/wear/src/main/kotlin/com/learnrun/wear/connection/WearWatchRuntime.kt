@@ -87,7 +87,7 @@ class WearWatchRuntime private constructor(
             prepReceiver = prepReceiver,
             onRecordAck = { ack ->
                 transfer.onAck(ack)
-                scope.launch { runController.onTransferred() }
+                runController.onTransferred()
             },
         )
 
@@ -143,6 +143,8 @@ class WearWatchRuntime private constructor(
         override fun locations(): Flow<LocationFix> = sensor.locations()
 
         override fun samples(): Flow<WearSensorSample> = sensor.samples()
+
+        override fun speeds(): Flow<Pair<Long, Double>> = sensor.speeds()
 
         override suspend fun prepare() = sensor.prepare()
 

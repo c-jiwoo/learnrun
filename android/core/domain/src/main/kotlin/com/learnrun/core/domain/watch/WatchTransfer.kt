@@ -91,6 +91,18 @@ data class WatchRunRecord(
         }
 }
 
+/**
+ * 큰 기록을 나눈 조각(contracts/watch-transfer.md 4절). Data Layer 메시지 한 건은 약 100KB까지라 [WatchRunRecord]를 직렬화한 바이트를
+ * [count]개로 나눠 보내고, phone은 같은 [runId]의 조각이 모두 모이면 조립한다. [data]는 Base64다.
+ */
+data class WatchRunRecordPart(
+    val runId: RunId,
+    val index: Int,
+    val count: Int,
+    val data: String,
+    override val protocolVersion: String = WatchProtocol.VERSION,
+) : WatchMessage
+
 /** phone이 001에 저장한 뒤 보내는 응답. [WatchRecordAckResult.SAVED]를 받은 뒤에만 워치가 원본을 지운다. 같은 runId를 다시 받아도 SAVED다. */
 data class WatchRunRecordAck(
     val runId: RunId,

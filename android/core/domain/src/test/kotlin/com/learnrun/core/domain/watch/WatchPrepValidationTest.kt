@@ -15,8 +15,7 @@ import java.time.Duration
 class WatchPrepValidationTest {
     private val sentAt = WatchScenarios.STARTED_AT.minusSeconds(60)
 
-    private fun envelope(prep: WatchPrep = WatchScenarios.watchPrep()) =
-        WatchPrepEnvelope(prep.request, prep.snapshot, sentAt)
+    private fun envelope(prep: WatchPrep = WatchScenarios.watchPrep()) = WatchPrepEnvelope(prep.request, prep.snapshot, sentAt)
 
     private fun failureCode(result: DomainResult<*>): Pair<String, String?> {
         val error = (result as DomainResult.Failure).error as DomainError.Validation

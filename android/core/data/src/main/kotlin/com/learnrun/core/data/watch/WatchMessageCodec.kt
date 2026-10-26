@@ -19,6 +19,7 @@ import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
 import com.learnrun.core.domain.watch.WatchRunRecord
 import com.learnrun.core.domain.watch.WatchRunRecordAck
+import com.learnrun.core.domain.watch.WatchRunRecordPart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -132,6 +133,16 @@ object WatchMessageCodec {
         ) : WireMessage
 
         @Serializable
+        @SerialName("runRecordPart")
+        data class RunRecordPart(
+            val runId: String,
+            val index: Int,
+            val count: Int,
+            val data: String,
+            override val protocolVersion: String,
+        ) : WireMessage
+
+        @Serializable
         @SerialName("runRecordAck")
         data class RunRecordAck(
             val runId: String,
@@ -188,6 +199,10 @@ object WatchMessageCodec {
 
             is WatchRunRecordAck -> {
                 WireMessage.RunRecordAck(runId.toString(), result, protocolVersion)
+            }
+
+            is WatchRunRecordPart -> {
+                WireMessage.RunRecordPart(runId.toString(), index, count, data, protocolVersion)
             }
 
             is WatchLivePacket -> {
@@ -252,6 +267,10 @@ object WatchMessageCodec {
 
             is WireMessage.RunRecordAck -> {
                 WatchRunRecordAck(id(runId), result, protocolVersion)
+            }
+
+            is WireMessage.RunRecordPart -> {
+                WatchRunRecordPart(id(runId), index, count, data, protocolVersion)
             }
         }
 

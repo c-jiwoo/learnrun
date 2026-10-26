@@ -17,6 +17,7 @@ import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRecordAckResult
 import com.learnrun.core.domain.watch.WatchRunRecord
 import com.learnrun.core.domain.watch.WatchRunRecordAck
+import com.learnrun.core.domain.watch.WatchRunRecordPart
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
@@ -97,7 +98,6 @@ class WatchRecordTransferTest {
 
             assertEquals(DomainResult.Success(WatchRunRecordAck(WatchScenarios.RUN_ID, WatchRecordAckResult.SAVED)), again)
             assertEquals(1, runs.observePage(RunQuery()).first().size)
-            assertEquals(listOf(WatchScenarios.RUN_ID), imported)
         }
 
     @Test
@@ -111,6 +111,51 @@ class WatchRecordTransferTest {
             )
             assertEquals(null, runs.observe(WatchScenarios.RUN_ID).first())
             assertTrue(imported.isEmpty())
+        }
+
+    @Test
+    fun `조각으로 나뉘어 온 기록은 순서가 섞여도 모두 모이면 저장하고 ACK한다`() =
+        runTest {
+            val inbox = MutableSharedFlow<WatchMessage>(extraBufferCapacity = 64)
+            val sent = mutableListOf<WatchMessage>()
+            importer.install(
+                inbox =
+                    object : WatchMessageInbox {
+                        override fun messages(): Flow<WatchMessage> = inbox
+                    },
+                outbox = { message ->
+                    sent += message
+                    DomainResult.Success(Unit)
+                },
+                scope = backgroundScope,
+            )
+            runCurrent()
+            val parts = WatchRecordChunks.split(record(), maxBytes = 400).filterIsInstance<WatchRunRecordPart>()
+            assertTrue(parts.size > 2)
+
+            parts.reversed().forEach { inbox.tryEmit(it) }
+            runCurrent()
+
+            assertEquals(listOf<WatchMessage>(WatchRunRecordAck(WatchScenarios.RUN_ID, WatchRecordAckResult.SAVED)), sent)
+            assertEquals(
+                2_000.0,
+                runs
+                    .observe(WatchScenarios.RUN_ID)
+                    .first()
+                    ?.tracking
+                    ?.distanceMeters,
+            )
+        }
+
+    @Test
+    fun `저장은 됐지만 종료 처리가 안 된 기록을 다시 받으면 후처리를 다시 건다`() =
+        runTest {
+            importer.import(record())
+
+            importer.import(record())
+
+            // report가 없는 상태라 후처리가 한 번 더 불린다. 009 종료 처리는 report가 생기면 더 하지 않는다.
+            assertEquals(listOf(WatchScenarios.RUN_ID, WatchScenarios.RUN_ID), imported)
         }
 
     @Test

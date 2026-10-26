@@ -51,7 +51,7 @@ class WearMessageRouter(
     private val elapsedRealtimeNanos: () -> Long,
     private val onPacketAck: (WatchPacketAck) -> Unit = {},
     private val prepReceiver: WatchPrepReceiver? = null,
-    private val onRecordAck: (WatchRunRecordAck) -> Unit = {},
+    private val onRecordAck: suspend (WatchRunRecordAck) -> Unit = {},
 ) {
     // 시작이 끝나기 전에 일시정지가 오는 식으로 명령이 겹치지 않게 적용과 센서 조작을 한 번에 하나씩 한다.
     private val mutex = Mutex()

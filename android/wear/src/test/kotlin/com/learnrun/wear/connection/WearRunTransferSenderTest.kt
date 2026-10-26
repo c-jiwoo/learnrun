@@ -2,8 +2,10 @@ package com.learnrun.wear.connection
 
 import com.learnrun.core.data.watch.StoredWatchRun
 import com.learnrun.core.data.watch.StoredWatchRunState
+import com.learnrun.core.data.watch.WatchRecordChunks
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.RoutePoint
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.tracking.RunStartRequest
@@ -12,6 +14,7 @@ import com.learnrun.core.domain.watch.WatchPrepEnvelope
 import com.learnrun.core.domain.watch.WatchRecordAckResult
 import com.learnrun.core.domain.watch.WatchRunRecord
 import com.learnrun.core.domain.watch.WatchRunRecordAck
+import com.learnrun.core.domain.watch.WatchRunRecordPart
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.tracking.TrackingStarts
 import com.learnrun.wear.storage.StoredWatchRunStore
@@ -141,6 +144,40 @@ class WearRunTransferSenderTest {
         }
 
     @Test
+    fun `한 시간 기록처럼 큰 기록은 조각으로 나눠 보내고 조각 하나가 실패하면 멈춘다`() =
+        runTest {
+            val points = (0 until 3_600).map { s -> RoutePoint(s, base.plusSeconds(s.toLong()), 37.5 + s * 1e-5, 126.9, 10.0, 4.0) }
+            val long =
+                stored(
+                    firstRun,
+                    base,
+                ).let { it.copy(tracking = it.tracking.copy(routePoints = points, endedAt = base.plusSeconds(3_600))) }
+            store.save(long)
+
+            assertEquals(1, sender.flush())
+
+            val parts = outbox.sent.filterIsInstance<WatchRunRecordPart>()
+            assertTrue(parts.size > 1, "조각 ${parts.size}개")
+            assertEquals(parts.size, parts.first().count)
+            assertEquals((0 until parts.size).toList(), parts.map { it.index })
+            assertTrue(outbox.sent.none { it is WatchRunRecord })
+            assertEquals(
+                long.tracking,
+                WatchRecordChunks
+                    .Assembler()
+                    .let { assembler ->
+                        parts.firstNotNullOf { assembler.add(it) }
+                    }.tracking,
+            )
+
+            outbox.sent.clear()
+            outbox.failAfter = 2
+            assertEquals(0, sender.flush(force = true))
+            assertEquals(2, outbox.sent.size)
+            assertEquals(1, store.get(firstRun)?.transferAttempts)
+        }
+
+    @Test
     fun `보관 기록은 프로세스가 다시 떠도 같은 내용으로 읽힌다`() {
         val run = stored(firstRun, base)
         store.save(run)
@@ -154,8 +191,12 @@ class WearRunTransferSenderTest {
         val sent = mutableListOf<WatchMessage>()
         var failing = false
 
+        // 이 개수만큼 보낸 뒤부터 실패한다. null이면 제한 없음.
+        var failAfter: Int? = null
+
         override suspend fun send(message: WatchMessage) {
             if (failing) error("phone not connected")
+            failAfter?.let { if (sent.size >= it) error("phone not connected") }
             sent += message
         }
     }
