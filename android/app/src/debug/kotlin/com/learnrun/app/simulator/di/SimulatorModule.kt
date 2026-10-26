@@ -1,6 +1,7 @@
 package com.learnrun.app.simulator.di
 
 import android.content.Context
+import com.learnrun.app.simulator.SimulatorRecovery
 import com.learnrun.app.simulator.SimulatorSession
 import com.learnrun.app.simulator.executionLogRoot
 import com.learnrun.app.simulator.server.SimulatorServer
@@ -12,11 +13,14 @@ import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.VoiceGuidance
+import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.runBlocking
+import java.io.File
 import java.io.FileNotFoundException
 import javax.inject.Singleton
 
@@ -41,7 +45,21 @@ object SimulatorModule {
         reader: RunSessionReader,
         voice: VoiceGuidance,
         logs: ExecutionLogStore,
-    ): SimulatorSession = SimulatorSession(storage, seeder, databases, stages, controller, reader, voice, logs)
+        @ApplicationContext context: Context,
+        recoveryCheck: RunSessionControllerImpl,
+    ): SimulatorSession =
+        SimulatorSession(
+            storage,
+            seeder,
+            databases,
+            stages,
+            controller,
+            reader,
+            voice,
+            logs,
+            recovery = SimulatorRecovery(File(context.filesDir, "simulator")),
+            checkRecovery = recoveryCheck::checkRecovery,
+        )
 
     /** 켤 때마다 새 서버. 정적 파일은 debug assets `simulator/` 아래만 읽는다. */
     @Provides
@@ -59,6 +77,9 @@ object SimulatorModule {
                     }
                 },
                 observations = { session.stream.value },
+                commands = { session.commands },
+                // NanoHTTPD 요청 스레드에서 부른다.
+                exports = { id -> runBlocking { session.export(id) } },
             )
         }
 }

@@ -29,6 +29,7 @@ data class PlaybackView(
  * - engine.changed: 앱 엔진 snapshot(RunSessionSnapshot)의 관찰 값. 공급한 입력과 구분한다.
  * - run.event: 엔진 이벤트와 저장된 달리기 명령의 결과.
  * - coaching.decision: 음성 큐가 말했거나 건너뛴 결과. 실제 발화 여부를 따로 둔다.
+ * - command.result: 웹 조작 명령의 응답(T061).
  * - execution.finished: 완료·중단·실패와 마지막 sequence.
  * 같은 가상 시각 안의 순서는 order로 매긴다.
  */
@@ -117,6 +118,12 @@ class ObservationPublisher(
             ),
         )
     }
+
+    /** 웹 조작 명령의 응답(command.result). 대기했다가 나중에 적용한 결과도 같은 requestId로 따로 쌓는다. */
+    fun commandResult(
+        atMs: Long,
+        payload: JsonObject,
+    ) = synchronized(lock) { publish(COMMAND_RESULT, atMs, payload) }
 
     fun coaching(
         atMs: Long,
@@ -259,6 +266,10 @@ class ObservationPublisher(
                 "policy" to (snapshot.policyView?.let { JsonPrimitive(it.toString()) } ?: JsonNull),
             ),
         )
+
+    companion object {
+        const val COMMAND_RESULT = "command.result"
+    }
 
     private fun latLon(
         lat: Double,

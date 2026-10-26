@@ -41,4 +41,15 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 .log li { padding: 2px 0; border-bottom: 1px solid var(--bg); }
 .log .time { color: var(--muted); margin-right: 8px; }
 .log .type { color: var(--accent); margin-right: 8px; }
+.controls fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 10px; padding: 8px 10px; }
+.controls legend { font-size: 13px; color: var(--muted); padding: 0 4px; }
+.controls .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; font-size: 13px; }
+.controls input[type=number], .controls input[type=text], .controls select { width: 88px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+.controls button { padding: 4px 10px; border: 1px solid var(--accent); border-radius: 6px; background: var(--panel); color: var(--accent); font-size: 13px; cursor: pointer; }
+.controls button.on { background: var(--accent); color: #fff; }
+.results { max-height: 180px; overflow: auto; margin: 0; padding-left: 0; list-style: none; font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+.results li { padding: 2px 0; border-bottom: 1px solid var(--bg); }
+.results .applied { color: var(--true); }
+.results .queued { color: var(--computed); }
+.results .rejected, .results .lost { color: var(--error); }
 @media (max-width: 900px) { main { grid-template-columns: 1fr; } .map-panel { grid-row: auto; } }

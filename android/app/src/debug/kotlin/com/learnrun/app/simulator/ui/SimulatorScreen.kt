@@ -50,9 +50,14 @@ data class SimulatorUiState(
     val serverOn: Boolean,
     val serverToken: String?,
     val serverError: String?,
+    // 강제 종료로 끊긴 실행이 있고 고른 시나리오에 재개 시각이 있다(T064).
+    val recoverable: Boolean = false,
 ) {
     val running: Boolean get() = playback == State.PLAYING || playback == State.PAUSED
-    val canStart: Boolean get() = !running && playback != State.PREPARING && selectedScenario != null && scenarioError == null
+    val canStart: Boolean
+        get() =
+            !running && playback != State.PREPARING && playback != State.RECOVERY_WAIT && selectedScenario != null &&
+                scenarioError == null
 }
 
 interface SimulatorActions {
@@ -72,6 +77,10 @@ interface SimulatorActions {
 
     fun stop()
 
+    fun recover()
+
+    fun decideRecovery(resume: Boolean)
+
     fun pause()
 
     fun resume()
@@ -86,6 +95,9 @@ object SimulatorTestTags {
     const val PLAYBACK = "simulator_playback"
     const val RUN_STATE = "simulator_run_state"
     const val TOKEN = "simulator_token"
+    const val RECOVER = "simulator_recover"
+    const val RECOVERY_RESUME = "simulator_recovery_resume"
+    const val RECOVERY_FINISH = "simulator_recovery_finish"
 
     fun scenario(name: String) = "simulator_scenario_$name"
 }
@@ -205,6 +217,19 @@ fun SimulatorScreen(
                         modifier = Modifier.weight(1f).testTag(SimulatorTestTags.STOP),
                     )
                 }
+            } else if (state.playback == State.RECOVERY_WAIT) {
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    LearnRunPrimaryButton(
+                        text = "이어 달리기",
+                        onClick = { actions.decideRecovery(resume = true) },
+                        modifier = Modifier.weight(1f).testTag(SimulatorTestTags.RECOVERY_RESUME),
+                    )
+                    LearnRunSecondaryButton(
+                        text = "여기서 끝내기",
+                        onClick = { actions.decideRecovery(resume = false) },
+                        modifier = Modifier.weight(1f).testTag(SimulatorTestTags.RECOVERY_FINISH),
+                    )
+                }
             } else {
                 LearnRunPrimaryButton(
                     text = if (state.playback == State.PREPARING) "준비 중" else "실행 시작",
@@ -212,6 +237,14 @@ fun SimulatorScreen(
                     enabled = state.canStart,
                     modifier = Modifier.fillMaxWidth().testTag(SimulatorTestTags.START),
                 )
+                if (state.recoverable) {
+                    LearnRunSecondaryButton(
+                        text = "끊긴 실행 복구",
+                        onClick = actions::recover,
+                        enabled = state.canStart,
+                        modifier = Modifier.fillMaxWidth().testTag(SimulatorTestTags.RECOVER),
+                    )
+                }
             }
         }
 
@@ -266,6 +299,7 @@ private fun State.label(): String =
         State.DISABLED -> "꺼짐"
         State.READY -> "대기"
         State.PREPARING -> "준비 중"
+        State.RECOVERY_WAIT -> "복구 선택 대기"
         State.PLAYING -> "재생 중"
         State.PAUSED -> "일시정지"
         State.COMPLETED -> "완료"

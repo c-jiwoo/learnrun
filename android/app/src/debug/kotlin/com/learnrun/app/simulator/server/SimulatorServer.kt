@@ -29,12 +29,16 @@ import java.util.concurrent.TimeUnit
  * - 정적 shell·vendor는 debug assets `simulator/` 아래에서 준다. 경로 traversal은 거절한다.
  * - `POST /session`에 앱 화면의 토큰을 내면 세션 키를 준다. 조회 API는 `Authorization: Bearer <세션 키>`가 있어야 한다.
  * - `GET /ws`는 Origin을 보고 upgrade한 뒤 첫 메시지 auth를 5초 안에 받아야 한다. 인증 뒤 관찰 스트림을 구독한다.
+ * - 인증한 소켓의 조작 명령은 [CommandProcessor]로 넘긴다. 응답은 command.result로 관찰 스트림에 쌓여 구독한 소켓에 간다.
+ * - `GET /executions/{id}/export`는 조작 이력을 합친 새 시나리오와 결과를 준다(T063).
  * - 모든 요청은 Host·Origin을 검사한다. CORS 헤더는 내지 않는다.
  * - 포트가 이미 쓰이면 [PortInUseException]이다. 다른 인터페이스·포트로 옮기지 않는다.
  */
 class SimulatorServer(
     private val assets: (String) -> InputStream?,
     private val observations: () -> ObservationStream?,
+    private val commands: () -> CommandProcessor? = { null },
+    private val exports: (String) -> JsonObject? = { null },
     host: String = LOOPBACK,
     port: Int = PORT,
     private val authTimeoutMs: Long = AUTH_TIMEOUT_MS,
@@ -131,7 +135,11 @@ class SimulatorServer(
             }
 
             "export" -> {
-                error(Response.Status.NOT_IMPLEMENTED, "FEATURE_UNAVAILABLE", "내보내기는 US2(T063)에서 연다")
+                exports(id)?.let { body ->
+                    json(Response.Status.OK, body).also {
+                        it.addHeader("Content-Disposition", "attachment; filename=\"simulation-$id.json\"")
+                    }
+                } ?: error(Response.Status.CONFLICT, "FEATURE_UNAVAILABLE", "실행 $id 는 내보낼 원본 시나리오가 없다")
             }
 
             else -> {
@@ -185,8 +193,14 @@ class SimulatorServer(
                 observations()?.let { subscription = it.subscribe(this) }
                 return
             }
-            // US1은 조회만 연다. 조작 명령은 US2·US3에서 capabilities로 켠다(web-protocol 3절).
-            reject("FEATURE_UNAVAILABLE", "$type 명령은 아직 쓸 수 없다", body["requestId"])
+            // 응답은 관찰 스트림으로 간다. 실행이 없거나 끝나 스트림에 쌓지 않을 때만 바로 보낸다.
+            val processor = commands()
+            if (processor == null) {
+                reject("INVALID_STATE", "진행 중인 실행이 없다", body["requestId"])
+                return
+            }
+            val result = processor.handle(body)
+            if (processor.closed) deliver(commandResult(result))
         }
 
         private fun reject(
@@ -194,35 +208,38 @@ class SimulatorServer(
             message: String,
             requestId: JsonElement? = null,
         ) {
-            val result =
+            val payload =
                 JsonObject(
                     mapOf(
-                        "protocolVersion" to JsonPrimitive(ObservationStream.PROTOCOL_VERSION),
-                        "type" to JsonPrimitive("command.result"),
-                        "simulationId" to (observations()?.simulationId?.let(::JsonPrimitive) ?: JsonNull),
-                        "payload" to
-                            JsonObject(
-                                mapOf(
-                                    "requestId" to (requestId ?: JsonNull),
-                                    "status" to JsonPrimitive("REJECTED"),
-                                    "errors" to
-                                        JsonArray(
-                                            listOf(
-                                                JsonObject(
-                                                    mapOf(
-                                                        "path" to JsonPrimitive("$"),
-                                                        "code" to JsonPrimitive(code),
-                                                        "message" to JsonPrimitive(message),
-                                                    ),
-                                                ),
-                                            ),
+                        "requestId" to (requestId ?: JsonNull),
+                        "status" to JsonPrimitive("REJECTED"),
+                        "errors" to
+                            JsonArray(
+                                listOf(
+                                    JsonObject(
+                                        mapOf(
+                                            "path" to JsonPrimitive("$"),
+                                            "code" to JsonPrimitive(code),
+                                            "message" to JsonPrimitive(message),
                                         ),
+                                    ),
                                 ),
                             ),
                     ),
                 )
-            deliver(result.toString())
+            deliver(commandResult(payload))
         }
+
+        // 스트림에 쌓지 않은 응답. sequence 없이 보낸다.
+        private fun commandResult(payload: JsonObject): String =
+            JsonObject(
+                mapOf(
+                    "protocolVersion" to JsonPrimitive(ObservationStream.PROTOCOL_VERSION),
+                    "type" to JsonPrimitive(ObservationPublisher.COMMAND_RESULT),
+                    "simulationId" to (observations()?.simulationId?.let(::JsonPrimitive) ?: JsonNull),
+                    "payload" to payload,
+                ),
+            ).toString()
 
         override fun deliver(message: String): Boolean =
             try {
