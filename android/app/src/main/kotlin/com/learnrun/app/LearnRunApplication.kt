@@ -7,6 +7,7 @@ import com.learnrun.app.watch.HealthConnectStartupSync
 import com.learnrun.app.watch.WatchBackfillStartup
 import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
+import com.learnrun.core.data.records.RunCompletedSubscriber
 import com.learnrun.core.data.report.PendingReportStartup
 import com.learnrun.core.data.report.RecordCardImageStartup
 import com.learnrun.core.data.report.UploadHoldStartup
@@ -59,6 +60,9 @@ class LearnRunApplication :
     lateinit var fatigueSession: FatigueSession
 
     @Inject
+    lateinit var runCompletedSubscriber: RunCompletedSubscriber
+
+    @Inject
     lateinit var heartRateBackfillListener: com.learnrun.feature.fatigue.HeartRateBackfillListener
 
     // 013: 앱을 열 때 Health Connect 체중을 011 추이와 프로필로 넘긴다(US4).
@@ -79,6 +83,7 @@ class LearnRunApplication :
 
     override fun onCreate() {
         super.onCreate()
+        runCompletedSubscriber.install()
         activityTracker.install(this)
         connectivitySyncTrigger.install()
         pendingProposalRefresher.install()

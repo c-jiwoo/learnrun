@@ -2,12 +2,14 @@ package com.learnrun.core.data.sync
 
 import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.entity.run.RunAggregate
+import com.learnrun.core.data.db.entity.run.RunCompletionOriginEntity
 import com.learnrun.core.data.db.entity.run.RunSyncColumns
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.network.dto.RunDto
 import com.learnrun.core.data.network.dto.RunSection
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.SyncState
+import com.learnrun.core.domain.port.CompletionOrigin
 
 // 서버 run → Room 저장(로그인 뒤 전체 복원·변경분 수신 공용). 바깥 Room 트랜잭션 안에서 부른다.
 
@@ -59,6 +61,9 @@ internal suspend fun LearnRunDatabase.saveServerRun(
     }
     runDao().upsertAggregate(aggregate)
     val wasCompleted = previous?.run?.tracking?.endedAt != null
+    if (!wasCompleted && !record.inProgress) {
+        runCompletionOriginDao().insertIfAbsent(RunCompletionOriginEntity(record.id.toString(), CompletionOrigin.SYNC_RESTORE))
+    }
     return !wasCompleted && !record.inProgress
 }
 
