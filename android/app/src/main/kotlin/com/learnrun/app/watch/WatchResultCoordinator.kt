@@ -41,6 +41,8 @@ class WatchResultCoordinator(
     private val mutex = Mutex()
 
     suspend fun onImported(runId: RunId) {
+        // 종료 처리 중에 프로세스가 죽어도 결과를 보여 줄 수 있게 먼저 남긴다(FR-026).
+        mutex.withLock { prefs.edit().putStringSet(KEY_PENDING, pending() + runId.toString()).apply() }
         try {
             finalizer.finalize(runId)
         } catch (e: CancellationException) {
@@ -48,7 +50,6 @@ class WatchResultCoordinator(
         } catch (e: Exception) {
             logger.warning("워치 기록 종료 처리 실패: ${e.javaClass.simpleName}")
         }
-        mutex.withLock { prefs.edit().putStringSet(KEY_PENDING, pending() + runId.toString()).apply() }
         notify(runId)
         showIfIdle()
     }
