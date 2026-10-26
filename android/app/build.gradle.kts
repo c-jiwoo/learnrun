@@ -130,6 +130,8 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 
     // SC-006 측정(OfflineSyncLatencyTest). core:data가 implementation으로 둔 Room·Retrofit·coroutines 타입을 테스트가 직접 쓴다.
+    // 013 Polish 계약·장시간·개인정보 instrumentation 테스트가 워치 대역과 표본을 쓴다(T044~T046).
+    androidTestImplementation(project(":core:fixtures"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.work.testing)
