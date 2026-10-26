@@ -14,8 +14,10 @@ import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -168,6 +170,94 @@ class GoalChangePlannerTest {
         fun `restoring current frequency only cancels pending`() {
             val waiting = pending(id(10), GoalChangeValue.WeeklyFrequency(2), GoalChangeValue.WeeklyFrequency(3))
             assertEquals(reserve(cancelIds = listOf(id(10))), plan(unchanged, pending = listOf(waiting)))
+        }
+    }
+
+    @Nested
+    inner class Reselection {
+        private val recordGoal = Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = thirtyMinutes)
+        private val recordProfile = profile.copy(axis = Axis.RECORD, targetDistanceMeters = 5_000.0, goal = recordGoal)
+
+        @TestFactory
+        fun `같은 축과 목표를 다시 고르면 patch 없이 legacy 예약만 취소한다`() =
+            listOf(null, stage).flatMap { currentStage ->
+                val cases =
+                    listOf(
+                        Triple("시간", profile, unchanged),
+                        Triple(
+                            "거리",
+                            profile.copy(axis = Axis.DISTANCE, goal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0)),
+                            GoalEdit(Axis.DISTANCE, GoalInput(distanceMeters = 5_000.0), 2),
+                        ),
+                        Triple(
+                            "기록 거리와 목표 기록",
+                            recordProfile,
+                            GoalEdit(Axis.RECORD, GoalInput(distanceMeters = 5_000.0, targetTimeMs = thirtyMinutes), 2),
+                        ),
+                        Triple(
+                            "기록 거리만 선택",
+                            recordProfile.copy(goal = recordGoal.copy(targetTimeMs = null)),
+                            GoalEdit(Axis.RECORD, GoalInput(distanceMeters = 5_000.0), 2),
+                        ),
+                    )
+                cases.map { (name, current, edit) ->
+                    dynamicTest("스테이지 ${if (currentStage == null) "전" else "후"}: $name 재선택") {
+                        assertLegacyCancellation(current, currentStage, edit, ProfilePatch())
+                    }
+                }
+            }
+
+        @TestFactory
+        fun `RECORD 거리만 바꾸면 목표와 목표 거리만 patch한다`() =
+            listOf(null, stage).map { currentStage ->
+                dynamicTest("스테이지 ${if (currentStage == null) "전" else "후"}: RECORD 거리 변경") {
+                    assertLegacyCancellation(
+                        recordProfile,
+                        currentStage,
+                        GoalEdit(Axis.RECORD, GoalInput(distanceMeters = 10_000.0, targetTimeMs = thirtyMinutes), 2),
+                        ProfilePatch(
+                            goal = Patch.Set(Goal(Axis.RECORD, distanceMeters = 10_000.0, targetTimeMs = thirtyMinutes)),
+                            targetDistanceMeters = Patch.Set(10_000.0),
+                        ),
+                    )
+                }
+            }
+
+        @TestFactory
+        fun `RECORD 목표 기록만 바꾸면 목표 거리 patch는 생기지 않는다`() =
+            listOf(null, stage).map { currentStage ->
+                dynamicTest("스테이지 ${if (currentStage == null) "전" else "후"}: RECORD 목표 기록 변경") {
+                    val targetTime = Duration.ofMinutes(35).toMillis()
+                    assertLegacyCancellation(
+                        recordProfile,
+                        currentStage,
+                        GoalEdit(Axis.RECORD, GoalInput(distanceMeters = 5_000.0, targetTimeMs = targetTime), 2),
+                        ProfilePatch(goal = Patch.Set(Goal(Axis.RECORD, distanceMeters = 5_000.0, targetTimeMs = targetTime))),
+                    )
+                }
+            }
+
+        private fun assertLegacyCancellation(
+            current: UserProfile,
+            currentStage: StageState?,
+            edit: GoalEdit,
+            expectedPatch: ProfilePatch,
+        ) {
+            val axis = pending(id(30), GoalChangeValue.AxisValue(current.axis!!), GoalChangeValue.AxisValue(Axis.WEIGHT))
+            val goal =
+                pending(
+                    id(31),
+                    GoalChangeValue.GoalValue(current.goal!!),
+                    GoalChangeValue.GoalValue(Goal(Axis.WEIGHT, targetWeightKg = 65.0)),
+                )
+            val expected =
+                if (currentStage == null) {
+                    GoalChangePlan.ImmediatePatch(expectedPatch, cancelIds = listOf(axis.id, goal.id))
+                } else {
+                    GoalChangePlan.Reserve(emptyList(), listOf(axis.id, goal.id), nextMonday, expectedPatch)
+                }
+
+            assertEquals(expected, GoalChangePlanner.plan(current, currentStage, listOf(axis, goal), edit, clock))
         }
     }
 
