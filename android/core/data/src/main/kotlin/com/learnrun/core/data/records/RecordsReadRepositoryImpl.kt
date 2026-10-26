@@ -24,6 +24,8 @@ import com.learnrun.core.domain.records.WeightTrend
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.time.YearMonth
@@ -36,6 +38,7 @@ class RecordsReadRepositoryImpl
         private val databases: UserDatabaseProvider,
         private val feedback: FeedbackRepository,
         private val xp: Optional<RecordXpReader>,
+        private val summaries: WeeklySummaryReader? = null,
     ) : RecordsReadRepository {
         override fun pagedList(): Flow<PagingData<RecordListItem>> =
             databases.observeAccount(flowOf(PagingData.empty())) { db, userId ->
@@ -70,8 +73,10 @@ class RecordsReadRepositoryImpl
                 }.distinctUntilChanged()
             }
 
-        // 이후 Story의 조회를 성공한 빈 결과처럼 노출하지 않는다.
-        override fun observeWeeklySummary(): Flow<WeeklySummary> = unavailable()
+        override fun observeWeeklySummary(): Flow<WeeklySummary> =
+            flow {
+                emitAll(checkNotNull(summaries).observe())
+            }
 
         override fun observeGrowth(
             axis: Axis?,

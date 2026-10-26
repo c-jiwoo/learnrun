@@ -63,6 +63,12 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `RECOGNIZED_INVARIANT` | 위 주간 fixture | 004 완료 수 = `stageRunRecognized=true` run 수 |
 | `SUMMARY_500` | run 500개(최근 7일 포함) | 화면 진입 뒤 최근 7일 카드·이번 주 카드 표시까지 1초 이내(plan Performance Goals) |
 
+`SUMMARY_500`은 `LIST_500`과 같은 release 설정의 benchmark 진입점을 쓴다. 500건과 004 주간 안내를 Room에 준비한 뒤, 화면 진입부터 실제 조회·집계·두 카드 값 그리기까지 측정한다. 5회 모두 1초 이내인지 확인한다.
+
+```powershell
+.\gradlew.bat :benchmark:connectedBenchmarkAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.learnrun.benchmark.RecordsBenchmark#summary500CardsWithinOneSecond"
+```
+
 ## 3. 성장세 (US3, FR-011~014, SC-010·SC-012)
 
 | 시나리오 | 입력 | 기대 결과 |
