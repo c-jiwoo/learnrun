@@ -165,7 +165,7 @@ Epic: S15P31E104-217
 - [x] T058 [US4] `RunCompletedSubscriber`에 이정표 처리를 붙인다. 001 계약 1.1.0 `RunCompleted(runId, origin)`의 origin이 `LOCAL_FINISH`·`WATCH_TRANSFER`일 때만 그 run을 뺀 누적(before)과 포함한 누적(after)으로 `MilestoneDetector`를 호출해 이정표 행과 outbox를 한 트랜잭션으로 만든다. `SYNC_RESTORE`면 만들지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/MilestoneOnRunCompleted.kt, RunCompletedSubscriber.kt)
 - [x] T059 [P] [US4] 서버 migration을 만든다(`(user_id, target_key)` unique, `run_id` FK, changeSeq) (server/src/main/resources/db/migration/V30__distance_milestones.sql)
 - [x] T060 [US4] 서버 이정표 API를 구현한다. `GET /me/distance-milestones`(cursor), `POST /me/distance-milestones:sync`(mutationId 멱등, CREATE first-wins·DUPLICATE, MARK_CELEBRATED 첫 값 유지, 없는 run은 422 RUN_NOT_SYNCED) (server/src/main/java/com/learnrun/milestone/DistanceMilestoneController.java, DistanceMilestoneService.java)
-- [ ] T061 [US4] `RecordsSyncAdapter`에 이정표 outbox push와 cursor pull을 추가한다. 001 동기화 worker에 등록한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsSyncAdapter.kt)
+- [x] T061 [US4] `RecordsSyncAdapter`에 이정표 outbox push와 cursor pull을 추가한다. 001 동기화 worker에 등록한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsSyncAdapter.kt)
 - [ ] T062 [US4] 상단 누적 거리 카드를 만든다. 문구 1~2개, 카드를 누르거나 화면을 새로 열면 다른 대상, 0km면 "첫 달리기를 하면 비교가 시작돼요" (android/feature/records/src/main/kotlin/com/learnrun/feature/records/distance/CumulativeDistanceCard.kt)
 
 **Checkpoint**: 누적 거리 카드와 이정표가 동작한다. 009 결과 화면 축하는 이 phase 뒤에 실제 연동할 수 있다.
