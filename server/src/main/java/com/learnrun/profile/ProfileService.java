@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.auth.AgePolicy;
 import com.learnrun.auth.Nicknames;
+import com.learnrun.onboarding.GoalInputPolicy;
+import com.learnrun.onboarding.GoalViolation;
 import com.learnrun.shared.error.BusinessRuleException;
 import com.learnrun.shared.error.ValidationException;
 import com.learnrun.shared.model.Axis;
@@ -47,6 +49,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>필드별 last-write: 서버가 받은 순서대로 적용한다. 생략은 유지, nullable 필드의 명시적 null은 삭제다.
  *   <li>스테이지 상태가 생긴 뒤 주간 빈도는 GoalChange 예약으로만 바꾼다(422 RESERVATION_REQUIRED). 축·목표·목표 거리는 스테이지 유무와
  *       관계없이 바로 바꾼다(002 FR-018 개정, T153).
+ *   <li>축·목표·목표 거리를 바꾸면 저장 전에 002 GoalInputPolicy로 범위를 검사한다. 위반은 422이고 error.code·details.code는
+ *       GoalValidationCode, details.field는 프로필 필드 경로다(T156).
  *   <li>같은 mutationId 재전송은 MutationLedger가 원래 응답을 돌려준다.
  * </ul>
  */
@@ -56,6 +60,7 @@ public class ProfileService {
   public static final String SCOPE = "profile:patch";
   public static final String RESERVATION_REQUIRED = "RESERVATION_REQUIRED";
   private static final String WEEKLY_FREQUENCY = "weeklyFrequency";
+  private static final Set<String> GOAL_FIELDS = Set.of("axis", "goal", "targetDistanceMeters");
   private static final Set<String> EXPERIENCES = Set.of("NEW", "PAST", "CURRENT");
   private static final Set<String> RUN_MODES = Set.of("PHONE", "PHONE_WATCH", "WATCH");
   private static final Set<String> PHONE_POSITIONS = Set.of("POCKET", "ARMBAND", "HAND");
@@ -71,6 +76,7 @@ public class ProfileService {
   private final MutationLedger ledger;
   private final ChangeLogService changeLog;
   private final Clock clock;
+  private final GoalInputPolicy goalInputPolicy;
 
   @Transactional(readOnly = true)
   public ProfileView get(UUID userId) {
@@ -101,6 +107,9 @@ public class ProfileService {
     }
     ProfileFields merged = merge(current, changes);
     validate(merged);
+    if (changes.keySet().stream().anyMatch(GOAL_FIELDS::contains)) {
+      checkGoalRange(merged);
+    }
     OffsetDateTime now = clock.instant().truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC);
     long revision =
         Objects.requireNonNull(
@@ -307,6 +316,20 @@ public class ProfileService {
     }
     if (!issues.isEmpty()) {
       throw new ValidationException("프로필 값이 서로 맞지 않아요.", Map.of("fields", issues));
+    }
+  }
+
+  // 합친 결과로 검사한다. 체중 축이면 현재 체중도 함께 본다.
+  private void checkGoalRange(ProfileFields fields) {
+    List<GoalViolation> violations =
+        goalInputPolicy.validate(
+            fields.axis(), fields.targetDistanceMeters(), fields.goal(), fields.currentWeightKg());
+    if (!violations.isEmpty()) {
+      GoalViolation violation = violations.get(0);
+      Map<String, Object> details = new LinkedHashMap<>();
+      details.put("code", violation.code());
+      details.put("field", violation.field());
+      throw new BusinessRuleException(violation.code(), "목표 범위를 다시 확인해 주세요.", details);
     }
   }
 
