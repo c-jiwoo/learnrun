@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 11,
-    "identityHash": "242fe9be0c1c752f7f71d7f8bce53910",
+    "identityHash": "bd0714d502952752444a360ca1f03683",
     "entities": [
       {
         "tableName": "users",
@@ -4161,436 +4161,8 @@
         ]
       },
       {
-        "tableName": "xp_awards",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `user_id` TEXT NOT NULL, `run_id` TEXT NOT NULL, `run_kind` TEXT NOT NULL, `lines` TEXT NOT NULL, `amount` INTEGER NOT NULL, `belonging_week` TEXT NOT NULL, `rule_version` TEXT NOT NULL, `earned_at` INTEGER NOT NULL, `source` TEXT NOT NULL, `revision` INTEGER, `updated_at` INTEGER, PRIMARY KEY(`id`))",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "userId",
-            "columnName": "user_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "runId",
-            "columnName": "run_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "runKind",
-            "columnName": "run_kind",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lines",
-            "columnName": "lines",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "amount",
-            "columnName": "amount",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "belongingWeek",
-            "columnName": "belonging_week",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "ruleVersion",
-            "columnName": "rule_version",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "earnedAt",
-            "columnName": "earned_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "source",
-            "columnName": "source",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "revision",
-            "columnName": "revision",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updated_at",
-            "affinity": "INTEGER"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_xp_awards_user_id_run_id",
-            "unique": true,
-            "columnNames": [
-              "user_id",
-              "run_id"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_xp_awards_user_id_run_id` ON `${TABLE_NAME}` (`user_id`, `run_id`)"
-          },
-          {
-            "name": "index_xp_awards_user_id_belonging_week",
-            "unique": false,
-            "columnNames": [
-              "user_id",
-              "belonging_week"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_xp_awards_user_id_belonging_week` ON `${TABLE_NAME}` (`user_id`, `belonging_week`)"
-          }
-        ]
-      },
-      {
-        "tableName": "streak_weeks",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `week_start` TEXT NOT NULL, `weekly_frequency` INTEGER NOT NULL, `completed_count` INTEGER NOT NULL, `success` INTEGER, `state` TEXT NOT NULL, `zone_id` TEXT NOT NULL, `closes_at` INTEGER NOT NULL, `evaluated_at` INTEGER, `sync_state` TEXT NOT NULL, `revision` INTEGER, PRIMARY KEY(`user_id`, `week_start`))",
-        "fields": [
-          {
-            "fieldPath": "userId",
-            "columnName": "user_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "weekStart",
-            "columnName": "week_start",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "weeklyFrequency",
-            "columnName": "weekly_frequency",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "completedCount",
-            "columnName": "completed_count",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "success",
-            "columnName": "success",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "state",
-            "columnName": "state",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "zoneId",
-            "columnName": "zone_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "closesAt",
-            "columnName": "closes_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "evaluatedAt",
-            "columnName": "evaluated_at",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "syncState",
-            "columnName": "sync_state",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "revision",
-            "columnName": "revision",
-            "affinity": "INTEGER"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "user_id",
-            "week_start"
-          ]
-        }
-      },
-      {
-        "tableName": "streak_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `current_streak` INTEGER NOT NULL, `best_streak` INTEGER NOT NULL, `last_evaluated_week` TEXT, `last_success_week` TEXT, `this_week_start` TEXT NOT NULL, `this_week_completed` INTEGER NOT NULL, `this_week_frequency` INTEGER, `goal_card_shown_week` TEXT, `computed_at` INTEGER NOT NULL, `best_pending` INTEGER NOT NULL, PRIMARY KEY(`user_id`))",
-        "fields": [
-          {
-            "fieldPath": "userId",
-            "columnName": "user_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "currentStreak",
-            "columnName": "current_streak",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "bestStreak",
-            "columnName": "best_streak",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastEvaluatedWeek",
-            "columnName": "last_evaluated_week",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "lastSuccessWeek",
-            "columnName": "last_success_week",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "thisWeekStart",
-            "columnName": "this_week_start",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "thisWeekCompleted",
-            "columnName": "this_week_completed",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "thisWeekFrequency",
-            "columnName": "this_week_frequency",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "goalCardShownWeek",
-            "columnName": "goal_card_shown_week",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "computedAt",
-            "columnName": "computed_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "bestPending",
-            "columnName": "best_pending",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "user_id"
-          ]
-        }
-      },
-      {
-        "tableName": "notification_settings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `notification_device_id` TEXT, `last_sent_on` TEXT, `revision` INTEGER NOT NULL, `updated_at` INTEGER, `pending_mutation_id` TEXT, PRIMARY KEY(`user_id`))",
-        "fields": [
-          {
-            "fieldPath": "userId",
-            "columnName": "user_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "enabled",
-            "columnName": "enabled",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "notificationDeviceId",
-            "columnName": "notification_device_id",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "lastSentOn",
-            "columnName": "last_sent_on",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "revision",
-            "columnName": "revision",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updated_at",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "pendingMutationId",
-            "columnName": "pending_mutation_id",
-            "affinity": "TEXT"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "user_id"
-          ]
-        }
-      },
-      {
-        "tableName": "reminder_schedule",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `scheduled_for` INTEGER, `zone_id` TEXT NOT NULL, `exact` INTEGER NOT NULL, `next_display_at` INTEGER, `blocked_reason` TEXT, PRIMARY KEY(`user_id`))",
-        "fields": [
-          {
-            "fieldPath": "userId",
-            "columnName": "user_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "scheduledFor",
-            "columnName": "scheduled_for",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "zoneId",
-            "columnName": "zone_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "exact",
-            "columnName": "exact",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "nextDisplayAt",
-            "columnName": "next_display_at",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "blockedReason",
-            "columnName": "blocked_reason",
-            "affinity": "TEXT"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "user_id"
-          ]
-        }
-      },
-      {
-        "tableName": "reminder_logs",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `device_id` TEXT NOT NULL, `local_date` TEXT NOT NULL, `scheduled_for` INTEGER NOT NULL, `fired_at` INTEGER NOT NULL, `posted_at` INTEGER, `outcome` TEXT NOT NULL, `run_kind_shown` TEXT, `lookback_included` INTEGER NOT NULL, `exact` INTEGER NOT NULL, `synced` INTEGER NOT NULL, PRIMARY KEY(`user_id`, `device_id`, `local_date`, `fired_at`))",
-        "fields": [
-          {
-            "fieldPath": "userId",
-            "columnName": "user_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "deviceId",
-            "columnName": "device_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "localDate",
-            "columnName": "local_date",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "scheduledFor",
-            "columnName": "scheduled_for",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "firedAt",
-            "columnName": "fired_at",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "postedAt",
-            "columnName": "posted_at",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "outcome",
-            "columnName": "outcome",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "runKindShown",
-            "columnName": "run_kind_shown",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "lookbackIncluded",
-            "columnName": "lookback_included",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "exact",
-            "columnName": "exact",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "synced",
-            "columnName": "synced",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "user_id",
-            "device_id",
-            "local_date",
-            "fired_at"
-          ]
-        }
-      },
-      {
-        "tableName": "run_arrivals",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `first_seen_at` INTEGER NOT NULL, PRIMARY KEY(`run_id`))",
+        "tableName": "run_cadence_summaries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `avg_spm` REAL NOT NULL, `valid_ms` INTEGER NOT NULL, `tracking_revision` INTEGER NOT NULL, `tracking_local_revision` INTEGER NOT NULL, PRIMARY KEY(`run_id`), FOREIGN KEY(`run_id`) REFERENCES `runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "runId",
@@ -4599,8 +4171,26 @@
             "notNull": true
           },
           {
-            "fieldPath": "firstSeenAt",
-            "columnName": "first_seen_at",
+            "fieldPath": "avgSpm",
+            "columnName": "avg_spm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "validMs",
+            "columnName": "valid_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackingRevision",
+            "columnName": "tracking_revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackingLocalRevision",
+            "columnName": "tracking_local_revision",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -4610,12 +4200,31 @@
           "columnNames": [
             "run_id"
           ]
-        }
+        },
+        "foreignKeys": [
+          {
+            "table": "runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "views": [
+      {
+        "viewName": "completed_records",
+        "createSql": "CREATE VIEW `${VIEW_NAME}` AS SELECT * FROM runs WHERE ended_at IS NOT NULL"
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '242fe9be0c1c752f7f71d7f8bce53910')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'bd0714d502952752444a360ca1f03683')"
     ]
   }
 }

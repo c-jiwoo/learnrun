@@ -17,6 +17,7 @@ java {
 }
 
 dependencies {
+    api(libs.paging.common)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
 
