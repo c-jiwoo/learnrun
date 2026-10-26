@@ -1,7 +1,11 @@
 package com.learnrun.app.navigation
 
+import android.content.Intent
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -64,17 +69,23 @@ import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.interval.HeartRateBasis
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PermissionAction
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
+import com.learnrun.core.domain.prerun.PreRunGpsMonitor
+import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
+import com.learnrun.core.domain.prerun.model.PermissionCardKind
+import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.tracking.PolicyView
 import com.learnrun.core.domain.tracking.RunSessionController
+import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.domain.watch.WatchStatusProvider
@@ -88,6 +99,7 @@ import com.learnrun.feature.assessment.reselect.ReselectionViewModel
 import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
+import com.learnrun.feature.foundation.permission.rememberPermissionActionLauncher
 import com.learnrun.feature.interval.plan.IntervalPlanSection
 import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
@@ -96,10 +108,13 @@ import com.learnrun.feature.prerun.PreRunEntry
 import com.learnrun.feature.prerun.PreRunRoute
 import com.learnrun.feature.prerun.PreRunSlots
 import com.learnrun.feature.prerun.PreRunViewModel
+import com.learnrun.feature.prerun.settings.AutoPauseSetting
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.SendToWatch
 import com.learnrun.feature.prerun.usecase.StartRun
+import com.learnrun.feature.records.navigation.RecordsDestinations
+import com.learnrun.feature.records.navigation.recordsGraph
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
@@ -111,13 +126,15 @@ import com.learnrun.feature.stage.selection.RunSelectionPanel
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
 object LearnRunRoutes {
     const val STAGE = "stage"
-    const val RECORDS = "records"
+    const val RECORDS = RecordsDestinations.ROOT
     const val SETTINGS = "settings"
     const val FRIENDS = "friends"
 
@@ -196,6 +213,7 @@ object NavigationTestTags {
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
 // voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
+// watchSettings: 설정 "워치" 화면(013). 뒤로 가기 콜백을 받는다. 없으면 자리 표시 화면이다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean = false,
@@ -220,6 +238,7 @@ fun LearnRunNavHost(
     )? =
         null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
+    watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
@@ -227,11 +246,13 @@ fun LearnRunNavHost(
     stageAccountId: Id? = null,
     profiles: ProfileRepository? = null,
     preRunDrafts: PreRunDraftRepository? = null,
+    preRunWeather: WeatherRepository? = null,
     preRunClock: Clock = SystemClock,
     preRunIds: IdGenerator = RandomIdGenerator,
     preRunController: RunSessionController? = null,
     // US3의 실제 GPS 감시가 연결되기 전에는 READY로 간주하지 않는다. 테스트에서만 준비 상태를 주입한다.
     preRunGps: Flow<GpsStatus> = flowOf(GpsStatus.SEARCHING),
+    preRunGpsMonitor: PreRunGpsMonitor? = null,
     preRunHeartRateBasis: Flow<HeartRateBasis?> = flowOf(null),
     preRunWatchStatus: WatchStatusProvider? = null,
     preRunWatchSender: WatchPrepSender? = null,
@@ -340,24 +361,31 @@ fun LearnRunNavHost(
                     }
                 }
             }
-            composable(LearnRunRoutes.RECORDS) {
-                // 011이 나의 기록 화면을 붙이면 "실력 재기"는 011 화면에서 AssessmentRoutes.REASSESS로 보낸다(003 FR-018).
-                Column(modifier = Modifier.fillMaxSize()) {
-                    DestinationPlaceholder(
-                        title = stringResource(R.string.records_home_title),
-                        tag = NavigationTestTags.RECORDS_HOME,
-                        modifier = Modifier.weight(1f),
-                    )
-                    LearnRunTextButton(
-                        text = stringResource(R.string.settings_item_measurement),
-                        onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
-                        modifier = Modifier.padding(24.dp).testTag(NavigationTestTags.RECORDS_REASSESS),
-                    )
-                }
-            }
+            recordsGraph(
+                listScreen = {
+                    // 011이 나의 기록 화면을 붙이면 "실력 재기"는 011 화면에서 AssessmentRoutes.REASSESS로 보낸다(003 FR-018).
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        DestinationPlaceholder(
+                            title = stringResource(R.string.records_home_title),
+                            tag = NavigationTestTags.RECORDS_HOME,
+                            modifier = Modifier.weight(1f),
+                        )
+                        LearnRunTextButton(
+                            text = stringResource(R.string.settings_item_measurement),
+                            onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
+                            modifier = Modifier.padding(24.dp).testTag(NavigationTestTags.RECORDS_REASSESS),
+                        )
+                    }
+                },
+                detailScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                growthScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                albumScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                weightScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+            )
             composable(LearnRunRoutes.SETTINGS) {
                 SettingsScreen(
                     featureFlags = featureFlags,
+                    autoPauseItem = profiles?.let { repository -> { AutoPauseSetting(repository) } },
                     onItemClick = { item ->
                         // "목표·달리기"의 "실력 재기"는 003 재측정 진입으로 간다(FR-018).
                         navController.navigate(
@@ -450,10 +478,13 @@ fun LearnRunNavHost(
                             stages = stages,
                             accountId = stageAccountId,
                             drafts = preRunDrafts,
+                            weather = preRunWeather,
                             clock = preRunClock,
                             ids = preRunIds,
                             controller = preRunController,
                             gps = preRunGps,
+                            gpsMonitor = preRunGpsMonitor,
+                            permissions = permissionStateProvider,
                             heartRateBasis = preRunHeartRateBasis,
                             watchStatus = preRunWatchStatus,
                             watchSender = preRunWatchSender,
@@ -479,10 +510,13 @@ fun LearnRunNavHost(
                     stages = stages,
                     accountId = stageAccountId,
                     drafts = preRunDrafts,
+                    weather = preRunWeather,
                     clock = preRunClock,
                     ids = preRunIds,
                     controller = preRunController,
                     gps = preRunGps,
+                    gpsMonitor = preRunGpsMonitor,
+                    permissions = permissionStateProvider,
                     heartRateBasis = preRunHeartRateBasis,
                     watchStatus = preRunWatchStatus,
                     watchSender = preRunWatchSender,
@@ -506,10 +540,13 @@ fun LearnRunNavHost(
                     stages = stages,
                     accountId = stageAccountId,
                     drafts = preRunDrafts,
+                    weather = preRunWeather,
                     clock = preRunClock,
                     ids = preRunIds,
                     controller = preRunController,
                     gps = preRunGps,
+                    gpsMonitor = preRunGpsMonitor,
+                    permissions = permissionStateProvider,
                     heartRateBasis = preRunHeartRateBasis,
                     watchStatus = preRunWatchStatus,
                     watchSender = preRunWatchSender,
@@ -598,6 +635,11 @@ fun LearnRunNavHost(
                         // 006 음성 안내 켜기·끄기(FR-022).
                         item == SettingsItem.VOICE_GUIDE && voiceGuideSettings != null -> {
                             voiceGuideSettings()
+                        }
+
+                        // 013 워치·Health Connect 연결(US1).
+                        item == SettingsItem.WATCH && watchSettings != null -> {
+                            watchSettings { navController.popBackStack() }
                         }
 
                         permissionStateProvider == null -> {
@@ -760,10 +802,13 @@ private fun PreRunStart(
     stages: StageRepository?,
     accountId: Id?,
     drafts: PreRunDraftRepository?,
+    weather: WeatherRepository?,
     clock: Clock,
     ids: IdGenerator,
     controller: RunSessionController?,
     gps: Flow<GpsStatus>,
+    gpsMonitor: PreRunGpsMonitor?,
+    permissions: PermissionStateProvider?,
     heartRateBasis: Flow<HeartRateBasis?>,
     watchStatus: WatchStatusProvider?,
     watchSender: WatchPrepSender?,
@@ -775,7 +820,14 @@ private fun PreRunStart(
 ) {
     val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
     val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
-    // 013 실제 어댑터가 들어오기 전에는 미페어링으로 본다. production에 Fake를 주입하지 않는다.
+    // 별도 심박 기준을 받지 않은 production 진입은 013의 같은 정책으로 007 입력을 채운다.
+    val intervalHeartRateBasis =
+        remember(profileFlow, heartRateBasis, clock) {
+            combine(profileFlow, heartRateBasis) { profile, supplied ->
+                supplied ?: profile?.let { HeartRatePolicy.maxHeartRate(it.birthYear, clock.now().atZone(clock.zoneId()).year) }
+            }
+        }
+    // production은 013의 실제 연결 상태를 주입한다. 테스트 등 port가 없는 진입만 미페어링으로 본다.
     val watchFlow = remember(watchStatus) { watchStatus?.observe() ?: flowOf(WatchStatus.NOT_PAIRED) }
     val viewModel =
         viewModel(key = "prerun-$accountId") {
@@ -785,7 +837,7 @@ private fun PreRunStart(
                     reader,
                     profiles = profileFlow,
                     stages = stageFlow,
-                    heartRateBasis = heartRateBasis,
+                    heartRateBasis = intervalHeartRateBasis,
                     watchStatuses = watchFlow,
                 ),
                 if (accountId != null && drafts != null) PreRunDraftSession(accountId, entry, drafts, clock, ids) else null,
@@ -797,7 +849,13 @@ private fun PreRunStart(
                         null
                     },
                 profiles = profileFlow,
+                profileRepository = profiles,
                 gps = gps,
+                // 저장소가 없으면(테스트·미로그인) 날씨 없이 시작할 수 있게 실패로 둔다.
+                weather = weather?.forecasts() ?: flowOf(WindForecast.Unavailable),
+                gpsMonitor = gpsMonitor,
+                onGpsQuality = { Log.d("PreRun", "출발 준비 GPS 정확도=${it.accuracyMeters}m") },
+                onMetric = { Log.i("PreRunMetric", it.toString()) },
                 onOpenRun = { event ->
                     if (event.cleanupError != null) {
                         Log.w("PreRun", "달리기는 시작됐지만 준비 초안 정리에 실패했습니다: ${event.cleanupError}")
@@ -808,6 +866,21 @@ private fun PreRunStart(
             )
         }
     val leave = { viewModel.leave(onBack) }
+    val permissionScope = rememberCoroutineScope()
+    val permissionLauncher =
+        rememberPermissionActionLauncher { action, canAskAgain ->
+            permissionScope.launch {
+                permissions?.onActionResult(action, canAskAgain)
+                viewModel.restartGps()
+            }
+        }
+    val locationSettingsLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            permissionScope.launch {
+                permissions?.refresh()
+                viewModel.restartGps()
+            }
+        }
     BackHandler(onBack = leave)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(viewModel, lifecycleOwner) {
@@ -833,6 +906,22 @@ private fun PreRunStart(
                 assessmentGuide = { FirstAssessmentGuideCard(plan = it) },
             ),
         onBack = leave,
+        onPermission = { kind ->
+            if (kind == PermissionCardKind.LOCATION_OFF) {
+                locationSettingsLauncher.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            } else {
+                permissionScope.launch {
+                    // 준비 화면은 위치 권한만 복구한다. 백그라운드·동작·알림 권한 흐름을 새로 시작하지 않는다.
+                    val next = permissions?.requestNext()
+                    if (next == PermissionAction.RequestForegroundLocation || next == PermissionAction.OpenAppSettings) {
+                        val action = if (next == PermissionAction.OpenAppSettings) permissions?.openSettings() ?: next else next
+                        permissionLauncher.launch(action)
+                    } else {
+                        viewModel.restartGps()
+                    }
+                }
+            }
+        },
         onWatchSettings = onWatchSettings,
         modifier = modifier,
     )

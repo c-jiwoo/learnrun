@@ -204,7 +204,7 @@ class EngineHarness(
                 session = session ?: RunSessions.fresh(context, clock, clock, config),
                 restored = restored,
                 policy = policy,
-                policyInput = NoPolicyInput,
+                policyInput = context.policyInput(NoPolicyInput),
                 config = config,
                 clock = clock,
                 monotonic = clock,

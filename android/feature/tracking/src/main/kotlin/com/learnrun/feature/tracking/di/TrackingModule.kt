@@ -17,6 +17,7 @@ import com.learnrun.core.domain.tracking.StageRunPolicy
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.domain.tracking.WatchLiveData
+import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.audio.MetronomePlayer
 import com.learnrun.feature.tracking.audio.MetronomeSound
@@ -161,9 +162,13 @@ abstract class TrackingBindings {
     abstract fun fatigueSignalFlow(): SharedFlow<FatigueSignal>
 
     // 013이 WatchLiveData를 provide하면 휴대폰+워치 달리기의 케이던스·심박을 받는다.
-    // debug 빌드는 015 시뮬레이터 전환형 구현을 넣는다(src/debug TrackingInputModule). 013이 붙으면 그 구현을 real로 감싼다.
+    // 바인딩은 app의 빌드 타입별 WatchLiveDataModule에 있다. debug는 015 시뮬레이터 전환형으로 013 구현을 감싼다.
     @BindsOptionalOf
     abstract fun watchLiveData(): WatchLiveData
+
+    // 013이 provide하면 휴대폰+워치 기록을 만들기 전에 워치 시작을 확인한다(013 FR-012).
+    @BindsOptionalOf
+    abstract fun watchMeasurementStarter(): WatchMeasurementStarter
 }
 
 /** Hilt map의 이름 key를 정책 종류로 찾는다. */

@@ -31,6 +31,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 
 /**
@@ -73,7 +74,8 @@ class SimulatorInputBridge(
         SimulatedInputs(
             location =
                 object : LocationUpdates {
-                    override fun fixes(): Flow<LocationFix> = fixes
+                    // 가상 위치는 구독하는 순간 등록된 것으로 본다.
+                    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> = fixes.onSubscription { onRegistered() }
 
                     override fun availability(): Flow<LocationAvailability> = availability
                 },

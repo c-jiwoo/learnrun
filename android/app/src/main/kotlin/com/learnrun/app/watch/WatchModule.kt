@@ -1,0 +1,350 @@
+package com.learnrun.app.watch
+
+import android.content.Context
+import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.health.AndroidHealthConnectPermissionSource
+import com.learnrun.core.data.health.HealthConnectAccess
+import com.learnrun.core.data.health.HealthConnectHeartRateReader
+import com.learnrun.core.data.health.HealthConnectPermissionStore
+import com.learnrun.core.data.health.HealthConnectSyncStore
+import com.learnrun.core.data.health.HealthConnectWeightReader
+import com.learnrun.core.data.health.HealthWeightImportCoordinator
+import com.learnrun.core.data.health.WeightImportOutcome
+import com.learnrun.core.data.watch.GmsWatchDataLayerClient
+import com.learnrun.core.data.watch.GmsWatchMessageChannel
+import com.learnrun.core.data.watch.PhoneWatchConnection
+import com.learnrun.core.data.watch.PhoneWatchPrepSender
+import com.learnrun.core.data.watch.PhoneWatchSessionBridge
+import com.learnrun.core.data.watch.WatchAvailabilityObserver
+import com.learnrun.core.data.watch.WatchBackfillCoordinator
+import com.learnrun.core.data.watch.WatchClockAnchor
+import com.learnrun.core.data.watch.WatchClockStore
+import com.learnrun.core.data.watch.WatchHeartRateWriter
+import com.learnrun.core.data.watch.WatchLinkStore
+import com.learnrun.core.data.watch.WatchLiveDataSource
+import com.learnrun.core.data.watch.WatchPermissionCoordinator
+import com.learnrun.core.data.watch.WatchRemoteLauncher
+import com.learnrun.core.data.watch.WatchRetryCollector
+import com.learnrun.core.data.watch.WatchSetup
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
+import com.learnrun.core.domain.model.GrantState
+import com.learnrun.core.domain.port.ProfileRepository
+import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.records.WeightRecordRepository
+import com.learnrun.core.domain.tracking.MonotonicClock
+import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.core.domain.tracking.WatchLiveData
+import com.learnrun.core.domain.watch.WatchMeasurementStarter
+import com.learnrun.core.domain.watch.WatchPrepSender
+import com.learnrun.core.domain.watch.WatchStatusProvider
+import com.learnrun.feature.foundation.watch.HealthPermissionUi
+import com.learnrun.feature.foundation.watch.WatchSettingsController
+import com.learnrun.feature.foundation.watch.WatchSettingsUiState
+import dagger.Binds
+import dagger.BindsOptionalOf
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.util.Optional
+import java.util.logging.Logger
+import javax.inject.Singleton
+
+/**
+ * 013 워치 연결 주입(T012). 005 시작 화면과 설정 화면이 같은 [PhoneWatchConnection]을 구독하도록
+ * [WatchStatusProvider]를 싱글턴 구현에 묶는다. coordinator는 만들 때 프로필 이력 복원과 연결 이력 저장을 시작한다.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class WatchModule {
+    @Binds
+    abstract fun watchStatusProvider(impl: PhoneWatchConnection): WatchStatusProvider
+
+    @Binds
+    abstract fun watchSettingsController(impl: CoordinatorWatchSettingsController): WatchSettingsController
+
+    // 006이 휴대폰+워치 달리기의 심박·케이던스를 받는 WatchLiveData 바인딩(T017)은 빌드 타입별 WatchLiveDataModule에 있다.
+    // debug는 015 시뮬레이터가 가상 워치 값으로 바꿀 수 있게 감싼다.
+
+    // 006이 휴대폰+워치 기록을 만들기 전에 워치 시작을 확인한다(T018).
+    @Binds
+    abstract fun watchMeasurementStarter(impl: PhoneWatchSessionBridge): WatchMeasurementStarter
+
+    // 011 체중 기록 저장소. 011 Foundational이 바인딩하기 전까지는 비어 있고, 그동안 Health Connect 체중은 가져오지 않는다(US4).
+    @BindsOptionalOf
+    abstract fun weightRecordRepository(): WeightRecordRepository
+
+    companion object {
+        private val logger = Logger.getLogger(WatchModule::class.java.name)
+
+        @Provides
+        @Singleton
+        fun watchPrepSender(
+            channel: GmsWatchMessageChannel,
+            clock: Clock,
+        ): WatchPrepSender = PhoneWatchPrepSender(channel, channel, clock)
+
+        @Provides
+        @Singleton
+        fun healthConnectPermissionStore(
+            @ApplicationContext context: Context,
+        ): HealthConnectPermissionStore = HealthConnectPermissionStore(AndroidHealthConnectPermissionSource(context))
+
+        @Provides
+        @Singleton
+        fun watchLinkStore(
+            @ApplicationContext context: Context,
+        ): WatchLinkStore = WatchLinkStore(context.getSharedPreferences(WatchLinkStore.PREFS_NAME, Context.MODE_PRIVATE))
+
+        @Provides
+        @Singleton
+        fun phoneWatchConnection(
+            @ApplicationContext context: Context,
+            links: WatchLinkStore,
+            healthConnect: HealthConnectPermissionStore,
+            clock: Clock,
+        ): PhoneWatchConnection =
+            PhoneWatchConnection(
+                client = GmsWatchDataLayerClient(context),
+                links = links,
+                healthConnect = healthConnect.observe().map(HealthConnectAccess::toGrants),
+                clock = clock,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
+
+        @Provides
+        @Singleton
+        fun watchPermissionCoordinator(
+            connection: PhoneWatchConnection,
+            links: WatchLinkStore,
+            healthConnect: HealthConnectPermissionStore,
+            profiles: ProfileRepository,
+        ): WatchPermissionCoordinator =
+            WatchPermissionCoordinator(connection, links, healthConnect, profiles, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+                .also { it.start() }
+
+        @Provides
+        @Singleton
+        fun watchRemoteLauncher(
+            @ApplicationContext context: Context,
+        ): WatchRemoteLauncher = WatchRemoteLauncher(context)
+
+        // 보낼 대상은 지금 활성 워치다. 상태를 구독하지 않는 동안에도 마지막으로 본 워치를 쓴다.
+        @Provides
+        @Singleton
+        fun watchMessageChannel(
+            @ApplicationContext context: Context,
+            connection: PhoneWatchConnection,
+        ): GmsWatchMessageChannel = GmsWatchMessageChannel(context) { connection.currentState.watch?.nodeId }
+
+        @Provides
+        @Singleton
+        fun watchLiveDataSource(channel: GmsWatchMessageChannel): WatchLiveDataSource = WatchLiveDataSource(channel)
+
+        @Provides
+        @Singleton
+        fun watchClockStore(
+            @ApplicationContext context: Context,
+        ): WatchClockStore = WatchClockStore(context.getSharedPreferences(WatchClockStore.PREFS_NAME, Context.MODE_PRIVATE))
+
+        // 만들 때 006 이벤트 구독을 시작해 일시정지·재개·종료를 워치에 보낸다.
+        @Provides
+        @Singleton
+        fun phoneWatchSessionBridge(
+            channel: GmsWatchMessageChannel,
+            live: WatchLiveDataSource,
+            profiles: ProfileRepository,
+            ids: IdGenerator,
+            monotonic: MonotonicClock,
+            reader: RunSessionReader,
+            clocks: WatchClockStore,
+            clock: Clock,
+        ): PhoneWatchSessionBridge =
+            PhoneWatchSessionBridge(
+                outbox = channel,
+                inbox = channel,
+                live = live,
+                profiles = profiles,
+                ids = ids,
+                elapsedRealtimeNanos = monotonic::elapsedRealtimeNanos,
+                onClockSynced = { runId, sync ->
+                    clocks.saveClock(runId, WatchClockAnchor(sync.offsetNanos, monotonic.elapsedRealtimeNanos(), clock.now()))
+                },
+            ).also { it.start(reader, CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+
+        @Provides
+        @Singleton
+        fun watchBackfillCoordinator(
+            @ApplicationContext context: Context,
+            runs: RunRepository,
+            healthConnect: HealthConnectPermissionStore,
+            notifications: HeartRateBackfillNotifications,
+            clock: Clock,
+            writer: WatchHeartRateWriter,
+        ): WatchBackfillCoordinator =
+            WatchBackfillCoordinator(runs, HealthConnectHeartRateReader(context), healthConnect, notifications, clock, writer = writer)
+
+        // 계정 DB가 열릴 때와 기록이 끝날 때 심박 공백 보충을 건다(T026). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchBackfillStartup(
+            @ApplicationContext context: Context,
+            databases: UserDatabaseProvider,
+            runs: RunRepository,
+            coordinator: WatchBackfillCoordinator,
+            retry: WatchRetryCollector,
+        ): WatchBackfillStartup =
+            WatchBackfillStartup(
+                accounts = databases.current.map { it?.userId },
+                completions = runs.completedEvents,
+                // 워치 재전송 값을 먼저 넣은 뒤 남은 공백만 Health Connect로 채운다(FR-020).
+                backfill = {
+                    retry.settle(it)
+                    coordinator.backfill(it)
+                },
+                backfillRecent = { coordinator.backfillRecent().values.none { outcome -> outcome.retryLater } },
+                scheduleRetry = { WatchSyncWorker.enqueue(context, it) },
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
+
+        // 워치 packet에 누적 ACK를 보내고 재전송 심박을 종료 기록에 넣는다(T051). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchRetryCollector(
+            channel: GmsWatchMessageChannel,
+            databases: UserDatabaseProvider,
+            runs: RunRepository,
+            clocks: WatchClockStore,
+            notifications: HeartRateBackfillNotifications,
+            clock: Clock,
+            writer: WatchHeartRateWriter,
+        ): WatchRetryCollector =
+            WatchRetryCollector(
+                inbox = channel,
+                outbox = channel,
+                runs = runs,
+                completions = runs.completedEvents,
+                accounts = databases.current.map { it?.userId },
+                clocks = clocks,
+                notifications = notifications,
+                clock = clock,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                writer = writer,
+            )
+
+        @Provides
+        fun coordinatorWatchSettingsController(coordinator: WatchPermissionCoordinator): CoordinatorWatchSettingsController =
+            CoordinatorWatchSettingsController(coordinator)
+
+        // 연결 의도가 있는 동안 화면 없이도 워치 상태 변화를 받고, 측정 중에는 폴링한다(US5 T032). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchAvailabilityObserver(
+            links: WatchLinkStore,
+            bridge: PhoneWatchSessionBridge,
+            connection: PhoneWatchConnection,
+        ): WatchAvailabilityObserver =
+            WatchAvailabilityObserver(
+                linked = links.observe().map { it.linked },
+                measuring = bridge.activeRun.map { it != null },
+                connection = connection,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
+
+        @Provides
+        @Singleton
+        fun healthConnectSyncStore(
+            @ApplicationContext context: Context,
+        ): HealthConnectSyncStore {
+            val prefs = context.getSharedPreferences(HealthConnectSyncStore.PREFS_NAME, Context.MODE_PRIVATE)
+            return HealthConnectSyncStore(prefs)
+        }
+
+        // 앱을 열 때 Health Connect 체중을 011 추이로 넘긴다(T030). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun healthConnectStartupSync(
+            @ApplicationContext context: Context,
+            databases: UserDatabaseProvider,
+            syncStore: HealthConnectSyncStore,
+            records: Optional<WeightRecordRepository>,
+            permissions: HealthConnectPermissionStore,
+            clock: Clock,
+        ): HealthConnectStartupSync {
+            val reader = HealthConnectWeightReader(context, clock)
+            val coordinator =
+                records
+                    .map { HealthWeightImportCoordinator(reader, syncStore, it, permissions) }
+                    .orElse(null)
+            return HealthConnectStartupSync(
+                accounts = databases.current.map { it?.userId },
+                importWeights = { userId ->
+                    if (coordinator == null) {
+                        logger.info("011 체중 기록 저장소가 아직 없어 Health Connect 체중을 가져오지 않는다")
+                        WeightImportOutcome.UNAVAILABLE
+                    } else {
+                        coordinator.import(userId)
+                    }
+                },
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
+        }
+    }
+}
+
+/** Activity 밖에서 같은 인스턴스를 꺼낼 때 쓴다. 연결 테스트가 005 경계와 설정 화면이 같은 구현을 받는지 본다. */
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface WatchEntryPoint {
+    fun watchStatusProvider(): WatchStatusProvider
+
+    fun phoneWatchConnection(): PhoneWatchConnection
+
+    fun watchPermissionCoordinator(): WatchPermissionCoordinator
+
+    fun watchLiveData(): WatchLiveData
+
+    fun watchMeasurementStarter(): WatchMeasurementStarter
+
+    fun phoneWatchSessionBridge(): PhoneWatchSessionBridge
+
+    fun watchLiveDataSource(): WatchLiveDataSource
+}
+
+/** 설정 화면 port를 coordinator로 구현한다. Health Connect가 없으면 두 줄 모두 "쓸 수 없음"이다. */
+class CoordinatorWatchSettingsController(
+    private val coordinator: WatchPermissionCoordinator,
+) : WatchSettingsController {
+    override fun observe(): Flow<WatchSettingsUiState> = coordinator.observe().map(::toUiState)
+
+    override fun connect() = coordinator.connect()
+
+    override suspend fun disconnect() {
+        coordinator.disconnect()
+    }
+
+    override suspend fun refresh() = coordinator.refresh()
+}
+
+internal fun toUiState(setup: WatchSetup): WatchSettingsUiState {
+    fun permission(grant: GrantState) =
+        when {
+            !setup.healthConnect.available -> HealthPermissionUi.UNAVAILABLE
+            grant == GrantState.GRANTED -> HealthPermissionUi.GRANTED
+            else -> HealthPermissionUi.DENIED
+        }
+    return WatchSettingsUiState(
+        issue = setup.connection.issue,
+        healthConnectHeartRate = permission(setup.healthConnect.heartRate),
+        healthConnectWeight = permission(setup.healthConnect.weight),
+    )
+}

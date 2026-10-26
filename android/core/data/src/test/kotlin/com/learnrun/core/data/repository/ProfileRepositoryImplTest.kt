@@ -69,6 +69,18 @@ class ProfileRepositoryImplTest {
         }
 
     @Test
+    fun `워치 연결 여부는 온보딩 뒤에도 바로 바꾸고 profile outbox로 보낸다`() =
+        runTest {
+            repository.patch(ProfilePatch(weeklyFrequency = Patch.Set(3)))
+
+            val result = repository.patch(ProfilePatch(watchConnected = Patch.Set(true)))
+
+            assertEquals(true, result.getOrNull()!!.watchConnected)
+            assertEquals(true, repository.observe().first().watchConnected)
+            assertTrue(account.outbox().any { it.payload.contains("\"watchConnected\":true") })
+        }
+
+    @Test
     fun `온보딩 뒤 축·목표·주간 빈도 직접 변경은 RESERVATION_REQUIRED로 거절한다`() =
         runTest {
             repository.patch(ProfilePatch(weeklyFrequency = Patch.Set(3)))

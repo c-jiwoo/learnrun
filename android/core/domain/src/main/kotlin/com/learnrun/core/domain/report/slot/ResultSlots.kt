@@ -41,46 +41,6 @@ data class IntervalBar(
     val excluded: Boolean,
 )
 
-/** 008 피로 구간 섹션 상태(008 contracts/fatigue-section.md). */
-enum class FatigueSectionState {
-    NOT_EVALUATED,
-    NO_SIGNAL,
-    HAS_SIGNAL,
-    PENDING,
-}
-
-/** 008 피로 구간 섹션(`FATIGUE`). 008 `FatigueSectionMapper`가 들어오면 그 모델로 바꾼다. */
-data class FatigueSectionModel(
-    val state: FatigueSectionState,
-    val notEvaluatedText: String?,
-    val noSignalText: String?,
-    val firstSignal: FirstSignalLine?,
-    val heartRate: HeartRateLine?,
-    val improvementHint: ImprovementHint?,
-    val ruleVersion: String,
-) : SlotModel
-
-data class FirstSignalLine(
-    val startedMinute: Int,
-    val causes: List<String>,
-    val text: String,
-    val numbers: Map<String, Double>,
-)
-
-data class HeartRateLine(
-    val decouplingPct: Double?,
-    val overloadTotalMs: Long,
-    val text: String,
-)
-
-/** 고칠 점 1순위 입력. 009는 [text]를 고칠 점에 그대로 쓴다. */
-data class ImprovementHint(
-    val startedMinute: Int,
-    val primaryCause: String,
-    val text: String,
-    val numbers: Map<String, Double>,
-)
-
 /** 010 AI 한 줄 피드백 자리 상태. HIDDEN·EXPIRED는 블록을 그리지 않는다. */
 enum class AiFeedbackState {
     HIDDEN,

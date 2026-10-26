@@ -97,6 +97,7 @@ dependencies {
     implementation(project(":feature:prerun"))
     // 009 결과 화면. 지금은 앱 시작 때 카카오맵 SDK 초기화(KakaoMapInitializer)만 쓴다.
     implementation(project(":feature:report"))
+    implementation(project(":feature:records"))
     // 010 AI 피드백. 009 결과 화면 AI 자리(AiFeedbackSource) 구현을 Hilt로 넘긴다.
     implementation(project(":feature:feedback"))
     // 009 T079 통합 테스트가 008 FatigueFinalizerImpl을 직접 만든다. 앱 바인딩은 008 실시간 세션(008 T043·T044)이 들어온 뒤 008이 한다.
@@ -127,6 +128,8 @@ dependencies {
     testRuntimeOnly(libs.junit5.vintage.engine)
     testRuntimeOnly(libs.junit5.platform.launcher)
     testImplementation(libs.robolectric)
+    // 005 P8은 실제 계정 Room에 시작 조건을 저장하고 GPS 인계 순서를 함께 검증한다.
+    testImplementation(libs.room.ktx)
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
 

@@ -2,6 +2,7 @@ package com.learnrun.feedback.adapter.fake;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.adapter.ProviderOutputParser;
+import com.learnrun.feedback.application.FeedbackLogging;
 import com.learnrun.feedback.port.FeedbackProvider;
 import com.learnrun.feedback.port.ProviderOutcome;
 import com.learnrun.feedback.port.ProviderOutcome.FailureKind;
@@ -21,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import lombok.extern.slf4j.Slf4j;
 import org.yaml.snakeyaml.Yaml;
 
 /**
@@ -31,7 +31,6 @@ import org.yaml.snakeyaml.Yaml;
  * <p>prompt에는 체크인·피로 같은 입력 요약이 들어가므로 기본은 기록하지 않는다. 테스트가 금지 정보를 검사할 때만 {@code recordPrompts}를 켠다(설정
  * {@code learnrun.feedback.fake.record-prompts}). 켜도 최근 {@link #MAX_RECORDED}건만 남긴다.
  */
-@Slf4j
 public class FakeFeedbackProvider implements FeedbackProvider {
   static final List<String> DEFAULT_SENTENCES = List.of("오늘도 끝까지 잘 달렸어요.");
   static final int MAX_RECORDED = 200;
@@ -75,12 +74,7 @@ public class FakeFeedbackProvider implements FeedbackProvider {
       next = FakeScript.ok(DEFAULT_SENTENCES, "MAINTENANCE");
     }
     ProviderOutcome outcome = respond(next, request.timeout());
-    log.info(
-        "feedback provider outcome requestId={} attempt={} provider=fake outcome={} latencyMs={}",
-        request.requestId(),
-        request.attempt(),
-        outcomeName(outcome),
-        latencyOf(outcome).toMillis());
+    FeedbackLogging.providerOutcome(request, name(), outcome);
     return outcome;
   }
 
@@ -195,20 +189,6 @@ public class FakeFeedbackProvider implements FeedbackProvider {
 
   private static Duration millis(Object value, Duration fallback) {
     return value == null ? fallback : Duration.ofMillis(((Number) value).longValue());
-  }
-
-  private static String outcomeName(ProviderOutcome outcome) {
-    return switch (outcome) {
-      case ProviderOutcome.Success success -> success.parsed() == null ? "UNPARSED" : "SUCCESS";
-      case ProviderOutcome.Failure failure -> failure.kind().name();
-    };
-  }
-
-  private static Duration latencyOf(ProviderOutcome outcome) {
-    return switch (outcome) {
-      case ProviderOutcome.Success success -> success.latency();
-      case ProviderOutcome.Failure failure -> failure.latency();
-    };
   }
 
   /** 지연을 흉내 낸다. 테스트는 실제로 기다리지 않는 구현을 넣는다. */

@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -158,7 +159,7 @@ class SwitchableTrackingInputsTest {
     private class FakeLocationUpdates : LocationUpdates {
         val fixes = MutableSharedFlow<LocationFix>(extraBufferCapacity = 8)
 
-        override fun fixes(): Flow<LocationFix> = fixes
+        override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> = fixes.onSubscription { onRegistered() }
 
         override fun availability(): Flow<LocationAvailability> = emptyFlow()
     }

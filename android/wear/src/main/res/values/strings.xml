@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LearnRun</string>
+    <!-- 휴대폰+워치 측정 중 알림(013 T017) -->
+    <string name="measuring_channel">달리기 측정</string>
+    <string name="measuring_title">휴대폰과 함께 심박을 재고 있어요</string>
 </resources>

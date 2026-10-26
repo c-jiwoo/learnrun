@@ -213,8 +213,11 @@ class SimulationHarness(
         scope.runCurrent()
         fatigue.install()
         queue.start()
-        runner.launch(scope.backgroundScope)
+        // 앱 controller는 위치 등록을 확인한 뒤 begin한다. harness의 가상 위치는 등록을 기다릴 필요가 없어 먼저 begin하고 runner를 띄운다.
+        // 그래야 runner가 PREPARING 대기(실제 시간 delay)에 들어가지 않는다.
         scope.launch { engine.begin() }
+        scope.runCurrent()
+        runner.launch(scope.backgroundScope)
         scope.runCurrent()
         // 저장된 달리기 명령은 생성기보다 먼저 같은 시각 이벤트 단계에 넣어 둔다.
         scenario.events.forEach { event ->
@@ -359,7 +362,7 @@ class SimulationHarness(
     }
 
     private object NoLocations : LocationUpdates {
-        override fun fixes(): Flow<LocationFix> = emptyFlow()
+        override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> = emptyFlow()
 
         override fun availability(): Flow<LocationAvailability> = emptyFlow()
     }

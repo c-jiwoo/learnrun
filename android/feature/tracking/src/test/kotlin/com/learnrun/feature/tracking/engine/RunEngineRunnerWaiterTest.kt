@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class RunEngineRunnerWaiterTest {
     private object NoLocations : LocationUpdates {
-        override fun fixes(): Flow<LocationFix> = emptyFlow()
+        override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> = emptyFlow()
 
         override fun availability(): Flow<LocationAvailability> = emptyFlow()
     }

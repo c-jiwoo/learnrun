@@ -113,6 +113,7 @@ public class ProfileService {
                     goal = CAST(? AS jsonb), weekly_frequency = ?, current_weight_kg = ?, birth_year = ?,
                     default_run_mode = ?, default_phone_position = ?, auto_pause = ?, notification_time = ?,
                     notification_days = CAST(? AS smallint[]), friend_notification_public = ?,
+                    watch_connected = COALESCE(CAST(? AS boolean), watch_connected),
                     revision = revision + 1, updated_at = ?
                 WHERE user_id = ?
                 RETURNING revision
@@ -138,6 +139,8 @@ public class ProfileService {
                     .map(String::valueOf)
                     .collect(Collectors.joining(",", "{", "}")),
                 merged.friendNotificationPublic(),
+                // ProfileFields가 아니라 Profile에 있는 값이라 merge에 넣지 않는다. 보내지 않으면 null로 두고 유지한다.
+                changes.get("watchConnected"),
                 now,
                 userId));
     if (changes.containsKey("nickname")) {
@@ -241,7 +244,8 @@ public class ProfileService {
             case "defaultRunMode" -> enumOf(required(name, node), name, RUN_MODES);
             case "defaultPhonePosition" ->
                 value == null ? null : enumOf(value, name, PHONE_POSITIONS);
-            case "autoPause", "friendNotificationPublic" -> booleanOf(required(name, node), name);
+            case "autoPause", "friendNotificationPublic", "watchConnected" ->
+                booleanOf(required(name, node), name);
             case "notificationTime" -> value == null ? null : timeOf(value, name);
             case "notificationDays" -> days(required(name, node));
             default -> throw new ValidationException("알 수 없는 프로필 필드예요.", Map.of("field", name));
