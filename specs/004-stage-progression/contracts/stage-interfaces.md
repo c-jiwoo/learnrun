@@ -174,6 +174,8 @@ feature/stage는 다른 feature 모듈을 참조하지 않는다. app 모듈 `Le
 | --- | --- | --- |
 | `StageHomeScreen` | `lockedContent: @Composable () -> Unit`, `onStartRun: () -> Unit` | READY가 아닐 때 003 `StageLockedContent(onStart = { PreRunRoute.assessment(FIRST) 이동 })`, 출발은 005 `PreRunRoute.stage()` 이동 |
 | `StageHomeScreen` 재선택 안내 | `reselectionContent: @Composable (() -> Unit)?` | `TodayRunPlan.reselectionRequired`이면 003 `ReselectionNotice` |
+| `StageHomeScreen` 상단 보상 표시 | `topBarContent: @Composable (() -> Unit)?` | 012 `HomeEngagementBar`(누적 XP, "N주 연속", 012 FR-005·FR-011). null이면 그리지 않는다 |
+| `StageHomeScreen` 하단 알림 카드 | `bottomCardContent: @Composable (() -> Unit)?` | 012 `WeeklyGoalCard`(이번 주 목표 달성 카드, 012 FR-025). 카드가 없을 때 012가 아무것도 그리지 않는다 |
 | `RunSelectionPanel` | `plan: TodayRunPlan`, `selection: RunSelection`, `onSelectionChange`, `onReassess: () -> Unit` | 005 시작 화면의 선택 slot에 꽂고 최고 단계의 "실력 재기"는 003 `assessment/reassess`로 연결한다 |
 
 ## 8. 샘플 시나리오 (core/fixtures 추가)

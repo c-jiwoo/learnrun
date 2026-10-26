@@ -11,6 +11,7 @@ import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.UserProfile
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 import java.time.LocalTime
 
 /** 즉시 적용 필드와 월요일 적용 예약을 나눈다(data-model 2·3절). */
@@ -34,7 +35,7 @@ sealed interface Patch<out T> {
     ) : Patch<T>
 }
 
-/** openapi ProfileFields. 활성화 뒤 축·목표·목표 거리·주간 빈도는 예약으로만 바꾼다(422 RESERVATION_REQUIRED). */
+/** openapi ProfileFields. 스테이지 상태가 생긴 뒤 주간 빈도는 예약으로만 바꾼다(422 RESERVATION_REQUIRED). 축·목표는 바로 바꾼다. */
 data class ProfilePatch(
     val nickname: Patch<String> = Patch.Keep,
     val experience: Patch<Experience?> = Patch.Keep,
@@ -51,6 +52,9 @@ data class ProfilePatch(
     val notificationTime: Patch<LocalTime?> = Patch.Keep,
     val notificationDays: Patch<kotlin.collections.Set<Int>> = Patch.Keep,
     val friendNotificationPublic: Patch<Boolean> = Patch.Keep,
+    // 1.2.0(014). 질문 시각은 null로 되돌리지 않으므로 null을 받지 않는다.
+    val friendNotificationReceive: Patch<Boolean> = Patch.Keep,
+    val friendSharePromptedAt: Patch<Instant> = Patch.Keep,
     // 013이 워치 연결·해제 때만 쓴다. 연결 이력이며 현재 연결 상태는 013 WatchStatusProvider가 준다.
     val watchConnected: Patch<Boolean> = Patch.Keep,
 )

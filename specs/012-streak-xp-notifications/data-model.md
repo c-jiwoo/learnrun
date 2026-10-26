@@ -34,7 +34,7 @@
 | userId, weekStart | Id, LocalDate | weekStart는 월요일. 004 첫 판정 주 이상. |
 | weeklyFrequency | Int | 2~5. 그 주 월요일 적용 값(FR-009). 처음 쓴 뒤 바꾸지 않는다. |
 | completedCount | Int | ≥0. 004 인정 run 중 `firstSeenAt < closesAt`인 수. 줄지 않는다. |
-| success | Boolean? | OPEN이면 null. `completedCount ≥ weeklyFrequency`. false→true만 가능. |
+| success | Boolean? | OPEN 주는 목표 전 null, 완료 수가 빈도에 닿는 순간 true(FR-007). 주가 끝나면 true/false. null→true, false→true만 가능. |
 | state | `OPEN/EVALUATED/FINAL` | 아래 전이. |
 | zoneId | ZoneId | 판정 시점 사용자 시간대. closesAt 계산 근거. |
 | closesAt | Instant | 다음 주 월요일 0시(zoneId) + 7일. |
@@ -45,8 +45,11 @@
 전이:
 
 ```text
-OPEN ──(주 종료)──▶ EVALUATED(success=true|false) ──(closesAt 경과)──▶ FINAL
-                       └─ success=false → true (늦게 온 인정 run, closesAt 전)
+OPEN(success=null) ──(완료 수 ≥ 빈도)──▶ OPEN(success=true)
+   │                                          │
+   └──(주 종료)──▶ EVALUATED(success=false)    └──(주 종료)──▶ EVALUATED(success=true)
+                       └─ false → true (늦게 온 인정 run, closesAt 전)
+EVALUATED ──(closesAt 경과)──▶ FINAL
 ```
 
 - FINAL 이후 completedCount·success는 바뀌지 않는다. 늦은 run은 XP만 적립한다.
@@ -60,15 +63,16 @@ OPEN ──(주 종료)──▶ EVALUATED(success=true|false) ──(closesAt �
 | --- | --- | --- |
 | userId | Id | |
 | unit | `WEEK` | spec 초안. |
-| currentStreak | Int | ≥0. 주 결과로 다시 계산하는 파생 값. |
-| bestStreak | Int | ≥ currentStreak. max로만 갱신(FR-008). 서버와 max 병합. |
+| currentStreak | Int | ≥0. 주 결과로 다시 계산하는 파생 값. 이번 주가 success=true면 이번 주를 포함한다(FR-007). |
+| bestStreak | Int | ≥ currentStreak. max로만 갱신(FR-008). 이번 주 목표 달성으로 currentStreak가 늘면 바로 갱신. 서버와 max 병합. |
 | lastEvaluatedWeek | LocalDate? | 마지막으로 EVALUATED가 된 주. |
 | lastSuccessWeek | LocalDate? | 마지막 성공 주. |
 | thisWeekStart | LocalDate | 현재 시간대 기준 이번 주 월요일. |
 | thisWeekCompleted, thisWeekFrequency | Int, Int | 004 완료 수와 이번 주 기준 빈도. 011 FR-009와 같은 값. 표시용 캐시. |
+| goalCardShownWeek | LocalDate? | Room 전용. 홈 목표 달성 카드를 마지막으로 보여 준 주(FR-025, research R17). 같은 주면 다시 띄우지 않는다. |
 | computedAt | Instant | |
 
-`currentStreak`는 `streak_weeks`를 `lastEvaluatedWeek`부터 거꾸로 읽어 연속 success 수를 센다. 판정 대상 첫 주 이전에서 멈춘다.
+`currentStreak`는 이번 주 행이 success=true면 이번 주부터, 아니면 `lastEvaluatedWeek`부터 거꾸로 읽어 연속 success 수를 센다. 판정 대상 첫 주 이전에서 멈춘다.
 
 ## 4. 알림 설정 — NotificationSettings
 
@@ -78,7 +82,7 @@ OPEN ──(주 종료)──▶ EVALUATED(success=true|false) ──(closesAt �
 | --- | --- | --- |
 | userId | Id | |
 | enabled | Boolean | 초기 false(FR-020). true면 profile `notificationTime` non-null, `notificationDays` 1개 이상 필수. |
-| notificationDeviceId | Id? | 예약하는 기기. enabled=true면 필수. |
+| notificationDeviceId | Id? | 예약하는 기기. 마지막으로 설정을 저장한 기기(FR-026). enabled=true면 필수. 다른 기기는 동기화 때 이 값을 보고 예약을 지운다. |
 | lastSentOn | LocalDate? | 계정 기준 마지막 발송 날짜. reminder log의 SENT로 갱신, max만. |
 | revision, updatedAt, changeSeq | Long, Instant, Long | 서버 메타데이터. 저장 요청은 profile revision과 함께 증가. |
 
@@ -93,7 +97,7 @@ OPEN ──(주 종료)──▶ EVALUATED(success=true|false) ──(closesAt �
 | zoneId | ZoneId | 예약 계산에 쓴 시간대. 바뀌면 다시 예약. |
 | exact | Boolean | 정확한 알람으로 예약했는지. |
 | nextDisplayAt | Instant? | 설정 화면 "다음 알림" 표시용. 이번 주 목표 달성이면 다음 주 첫 선택 요일. |
-| blockedReason | `DISABLED/NO_DAYS/NO_PERMISSION/NOT_NOTIFICATION_DEVICE/NO_STAGE/WEEK_DONE`? | 설정 화면 안내 문구 선택. |
+| blockedReason | `DISABLED/NO_DAYS/NO_PERMISSION/NOT_NOTIFICATION_DEVICE/NO_STAGE/WEEK_DONE`? | 설정 화면 안내 문구 선택. `NOT_NOTIFICATION_DEVICE`는 예약을 지운 이유로만 쓰고 기기 선택 UI는 두지 않는다. |
 
 PendingIntent requestCode는 계정당 하나로 고정해 중복 예약을 막는다.
 
@@ -114,29 +118,19 @@ PendingIntent requestCode는 계정당 하나로 고정해 중복 예약을 막�
 
 ## 7. 돌아보기 항목 — LookbackItem (파생, 저장 안 함)
 
-`{baseDate:LocalDate, runIds:List<Id>, totalDistanceMeters:Meters, totalMovingMs:Long, text:String, targetRunId:Id}`. 알람 처리 중에만 만든다. baseDate가 오늘에서 한 달 뺀 날짜이고 일(day)이 같을 때만 존재한다. targetRunId는 가장 먼저 시작한 run.
+`{baseDate:LocalDate, runIds:List<Id>, totalDistanceMeters:Meters, totalMovingMs:Long, text:String}`. 알람 처리와 설정 화면 미리보기에서만 만든다. baseDate가 기준 날짜(알람은 오늘, 미리보기는 다음 예정일)에서 한 달 뺀 날짜이고 일(day)이 같을 때만 존재한다. 기록 상세로 가는 경로는 없다(FR-018).
 
 ## 8. 도착 시각 — RunArrival (Room 전용)
 
 `{runId:Id PK, firstSeenAt:Instant}`. run이 이 기기 Room에 처음 저장된 시각. 서버로 보내지 않는다. 주 판정의 7일 규칙에만 쓴다(research R5).
 
-## 9. Push 기기 — PushDevice
+## 9. 알림 미리보기 — ReminderPreview (파생, 저장 안 함)
 
-저장: PostgreSQL `push_devices`. PK `(userId, deviceId)`.
-
-| 필드 | 타입 | 규칙 |
-| --- | --- | --- |
-| userId, deviceId | Id, Id | deviceId는 앱 설치 단위 UUID. |
-| platform | `ANDROID` | |
-| fcmToken | String | 로그·응답에 원문을 남기지 않는다. 같은 token이 다른 계정에 있으면 그 행을 지운다. |
-| appVersion | String | |
-| registeredAt, lastSeenAt | Instant, Instant | |
-
-로그아웃·`UNREGISTERED` 응답·계정 삭제 때 행을 지운다.
+`{fireDate:LocalDate, fireTime:LocalTime, title:String, body:String?}`. 설정 화면 "이렇게 와요"(FR-021). `ReminderPlanner.next`의 다음 예정일, 004 `nextDefaultKind(fireDate)`, `LookbackFinder.find(fireDate)`로 만든다. body는 돌아보기가 있을 때만. 꺼짐·권한 없음·다음 예정 없음이면 만들지 않는다(research R18).
 
 ## 001·004와의 관계
 
-- 읽기: RunRecord `start.kind`·`start.localDate`·`start.belongingWeek`·`distanceMeters`·`movingMs`·`tracking.completed`(001 계약 1.1.0), Judgement `status`·`promotionApplied`, MeasurementResult `endReason`, 로그인 응답 `accountHint`(001 계약 1.1.0), UserProfile `weeklyFrequency`·`notificationTime`·`notificationDays`, GoalChangeReservation(주간 빈도 이력), LadderReservation `appliedWeek`, StageState 존재 여부, PermissionState `notification`.
+- 읽기: RunRecord `start.kind`·`start.localDate`·`start.belongingWeek`·`distanceMeters`·`movingMs`·`tracking.completed`(001 계약 1.1.0), Judgement `status`·`promotionApplied`, MeasurementResult `endReason`, UserProfile `weeklyFrequency`·`notificationTime`·`notificationDays`, GoalChangeReservation(주간 빈도 이력), LadderReservation `appliedWeek`, StageState 존재 여부, PermissionState `notification`.
 - 004 계산 결과(주간 완료 수·인정 run 목록·다음 기본 종류)는 004 port로 읽고 012가 다시 계산하지 않는다.
 - 쓰기: 001 profile의 알림 시간·요일은 012 설정 저장 트랜잭션에서만 함께 쓴다. 그 밖의 001 엔티티는 쓰지 않는다.
-- 계정 삭제(001 FR-004): 012의 모든 표를 삭제 절차에 포함하고 알람·token을 정리한다.
+- 계정 삭제(001 FR-004): 012의 모든 표를 삭제 절차에 포함하고 알람을 정리한다. 012는 FCM token을 저장하지 않는다(research R13).
