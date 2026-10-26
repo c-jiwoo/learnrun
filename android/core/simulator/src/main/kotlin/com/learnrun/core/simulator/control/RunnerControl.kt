@@ -80,6 +80,8 @@ class RunnerControl(
         val appliedAtMs: Long? = null,
         val appliedOrder: Int? = null,
         val errors: List<ControlError> = emptyList(),
+        /** 호출하는 쪽이 붙인 값(웹 requestId 등). 대기했다가 나중에 오는 결과를 짝짓는 데 쓴다. */
+        val tag: Any? = null,
     )
 
     data class Applied(
@@ -92,7 +94,7 @@ class RunnerControl(
 
     private var received = 0L
     private var closed = false
-    private val queue = mutableListOf<Pair<Long, ControlCommand>>()
+    private val queue = mutableListOf<Triple<Long, ControlCommand, Any?>>()
     private val _applied = mutableListOf<Applied>()
     val applied: List<Applied> get() = _applied
 
@@ -113,15 +115,18 @@ class RunnerControl(
                 }
             }.toMap(mutableMapOf())
 
-    fun submit(command: ControlCommand): Result {
+    fun submit(
+        command: ControlCommand,
+        tag: Any? = null,
+    ): Result {
         val ordinal = ++received
         val boundary = generator.nextTickMs()
-        if (closed || boundary == null) return ended(ordinal, command)
+        if (closed || boundary == null) return ended(ordinal, command, tag)
         val errors = validate(command, boundary)
         return when {
-            errors.isNotEmpty() -> Result(ordinal, command, Status.REJECTED, errors = errors)
-            paused -> Result(ordinal, command, Status.QUEUED).also { queue += ordinal to command }
-            else -> apply(ordinal, command, boundary)
+            errors.isNotEmpty() -> Result(ordinal, command, Status.REJECTED, errors = errors, tag = tag)
+            paused -> Result(ordinal, command, Status.QUEUED, tag = tag).also { queue += Triple(ordinal, command, tag) }
+            else -> apply(ordinal, command, boundary, tag)
         }
     }
 
@@ -130,18 +135,27 @@ class RunnerControl(
         paused = false
         val pending = queue.toList()
         queue.clear()
-        return pending.map { (ordinal, command) ->
+        return pending.map { (ordinal, command, tag) ->
             val boundary = generator.nextTickMs()
-            if (closed || boundary == null) return@map ended(ordinal, command)
+            if (closed || boundary == null) return@map ended(ordinal, command, tag)
             val errors = validate(command, boundary)
-            if (errors.isEmpty()) apply(ordinal, command, boundary) else Result(ordinal, command, Status.REJECTED, errors = errors)
+            if (errors.isEmpty()) {
+                apply(
+                    ordinal,
+                    command,
+                    boundary,
+                    tag,
+                )
+            } else {
+                Result(ordinal, command, Status.REJECTED, errors = errors, tag = tag)
+            }
         }
     }
 
     /** 실행 종료. 남은 대기 명령을 EXECUTION_ENDED로 마감하고 이후 명령도 거절한다. */
     fun close(): List<Result> {
         closed = true
-        val pending = queue.map { (ordinal, command) -> ended(ordinal, command) }
+        val pending = queue.map { (ordinal, command, tag) -> ended(ordinal, command, tag) }
         queue.clear()
         return pending
     }
@@ -149,12 +163,20 @@ class RunnerControl(
     private fun ended(
         ordinal: Long,
         command: ControlCommand,
-    ) = Result(ordinal, command, Status.REJECTED, errors = listOf(ControlError("$", ControlErrorCode.EXECUTION_ENDED, "실행이 끝났다")))
+        tag: Any?,
+    ) = Result(
+        ordinal,
+        command,
+        Status.REJECTED,
+        errors = listOf(ControlError("$", ControlErrorCode.EXECUTION_ENDED, "실행이 끝났다")),
+        tag = tag,
+    )
 
     private fun apply(
         ordinal: Long,
         command: ControlCommand,
         boundary: Long,
+        tag: Any?,
     ): Result {
         val (atMs, durationMs, payload) =
             when (command) {
@@ -193,7 +215,7 @@ class RunnerControl(
         val event = ScheduledEvent("control-$ordinal", atMs, order, durationMs, payload)
         generator.addEvent(event)
         _applied += Applied(ordinal, command, event)
-        return Result(ordinal, command, Status.APPLIED, appliedAtMs = atMs, appliedOrder = order)
+        return Result(ordinal, command, Status.APPLIED, appliedAtMs = atMs, appliedOrder = order, tag = tag)
     }
 
     private fun validate(

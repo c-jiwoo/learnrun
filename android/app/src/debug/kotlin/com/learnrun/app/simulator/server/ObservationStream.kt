@@ -71,6 +71,9 @@ class ObservationStream(
             events.subList(from, minOf(events.size, from + limit.coerceIn(1, MAX_PAGE))).toList()
         }
 
+    /** 종류가 [type]인 이벤트의 payload를 쌓인 순서대로. */
+    fun payloads(type: String): List<JsonElement> = synchronized(lock) { events.filter { it.type == type }.map { it.payload } }
+
     fun subscribe(client: ObservationClient): Subscription {
         val subscription: Subscription
         val boundary: Long

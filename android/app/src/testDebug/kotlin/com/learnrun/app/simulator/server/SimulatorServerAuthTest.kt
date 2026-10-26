@@ -1,5 +1,9 @@
 package com.learnrun.app.simulator.server
 
+import com.learnrun.core.simulator.control.RunnerControl
+import com.learnrun.core.simulator.input.InputGenerator
+import com.learnrun.core.simulator.scenario.ScenarioParseResult
+import com.learnrun.core.simulator.scenario.ScenarioResources
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -18,16 +22,48 @@ import java.net.ConnectException
 import java.net.Socket
 
 // T039: loopback 바인딩, 토큰 없는 조회·조작 거절, Host·Origin 검사, 새 세션이 이전 세션을 닫음, 끄면 토큰·소켓 폐기.
+// T061·T063: 인증한 소켓의 조작 명령은 처리기로 가고, 내보내기는 세션 키로만 받는다.
 class SimulatorServerAuthTest {
     private val stream = ObservationStream("sim-1", snapshotState = { JsonObject(mapOf("playback" to JsonPrimitive("PLAYING"))) })
     private val files = mapOf("index.html" to "<!doctype html>", "app.js" to "console.log(1)")
+    private var processor: CommandProcessor? = null
+    private var exported: JsonObject? = null
     private val server =
         SimulatorServer(
             assets = { path -> files[path]?.byteInputStream() },
             observations = { stream },
+            commands = { processor },
+            exports = { id -> exported?.takeIf { id == "sim-1" } },
             port = 0,
             authTimeoutMs = 400,
         )
+
+    private fun processor(): CommandProcessor {
+        val scenario = (ScenarioResources.load("normal-run") as ScenarioParseResult.Valid).scenario
+        val playback =
+            object : CommandProcessor.Playback {
+                override var state = "PLAYING"
+                override val speed = 1
+                override val virtualAtMs = 0L
+
+                override fun pause() {
+                    state = "PAUSED"
+                }
+
+                override fun resume() = Unit
+
+                override fun speed(speed: Int) = Unit
+            }
+        return CommandProcessor(
+            simulationId = "sim-1",
+            control = RunnerControl(scenario, InputGenerator(scenario, watchEnabled = false)),
+            playback = playback,
+            watchEnabled = false,
+            onSession = { it() },
+            publish = { atMs, payload -> stream.publish(ObservationPublisher.COMMAND_RESULT, atMs, 0, payload) },
+        )
+    }
+
     private var token = ""
     private val port get() = server.listeningPort
 
@@ -138,18 +174,40 @@ class SimulatorServerAuthTest {
     }
 
     @Test
-    fun `US1에서 조작 명령은 FEATURE_UNAVAILABLE로 거절한다`() {
+    fun `조작 명령은 처리기 응답이 관찰 스트림으로 오고 실행이 없으면 거절한다`() {
         open()
 
         authenticatedSocket(sessionKey()).use { socket ->
             socket.receive()
             socket.receive()
-            socket.send("""{"protocolVersion":"1.0.0","type":"playback.pause","simulationId":"sim-1","requestId":"r-1","payload":{}}""")
-            val result = Json.parseToJsonElement(socket.receive()!!).jsonObject
-            assertEquals("command.result", result.getValue("type").jsonPrimitive.content)
-            assertTrue(result.toString().contains("FEATURE_UNAVAILABLE"))
-            assertTrue(result.toString().contains("\"requestId\":\"r-1\""))
+            val pause = """{"protocolVersion":"1.0.0","type":"playback.pause","simulationId":"sim-1","requestId":"r-1","payload":{}}"""
+            socket.send(pause)
+            val none = Json.parseToJsonElement(socket.receive()!!).jsonObject
+            assertEquals("command.result", none.getValue("type").jsonPrimitive.content)
+            assertTrue(none.toString().contains("INVALID_STATE"))
+
+            processor = processor()
+            socket.send(pause.replace("r-1", "r-2"))
+            val applied = Json.parseToJsonElement(socket.receive()!!).jsonObject
+            // 누적 로그에 쌓인 이벤트라 sequence가 있다. 재접속해도 다시 받는다.
+            assertEquals(1L, applied.getValue("sequence").jsonPrimitive.long)
+            val payload = applied.getValue("payload").jsonObject
+            assertEquals("r-2", payload.getValue("requestId").jsonPrimitive.content)
+            assertEquals("APPLIED", payload.getValue("status").jsonPrimitive.content)
         }
+    }
+
+    @Test
+    fun `내보내기는 세션 키가 있어야 하고 원본이 없으면 거절한다`() {
+        open()
+        val key = sessionKey()
+
+        assertEquals(401, RawHttp.request(port, "GET", "/executions/sim-1/export").status)
+        assertEquals(409, RawHttp.request(port, "GET", "/executions/sim-1/export", authorization = "Bearer $key").status)
+        exported = JsonObject(mapOf("scenario" to JsonObject(mapOf("revision" to JsonPrimitive(2)))))
+        val reply = RawHttp.request(port, "GET", "/executions/sim-1/export", authorization = "Bearer $key")
+        assertEquals(200, reply.status)
+        assertEquals(exported, Json.parseToJsonElement(reply.body))
     }
 
     @Test
