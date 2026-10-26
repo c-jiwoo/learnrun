@@ -1,6 +1,6 @@
 # 014 데이터 모델
 
-공통 타입(`Id`, `Instant`, `LocalDate`, `ZoneId`)과 저장 원칙은 [001 data-model](../001-foundation/data-model.md) "공통 타입·저장 원칙"을 따른다. 서버는 PostgreSQL, 앱은 사용자별 Room DB다. 서버 migration은 구현 시점의 다음 정수 번호를 쓴다(작성 시점 `V26__friends.sql`, 실제로는 013·012가 V26·V27을 먼저 써서 `V28__friends.sql`. `V014_1` 같은 이름은 Flyway가 14.1로 읽어 이미 적용된 V22 이후 번호보다 앞서므로 쓰지 않는다).
+공통 타입(`Id`, `Instant`, `LocalDate`, `ZoneId`)과 저장 원칙은 [001 data-model](../001-foundation/data-model.md) "공통 타입·저장 원칙"을 따른다. 서버는 PostgreSQL, 앱은 사용자별 Room DB다. 서버 migration은 구현 시점의 다음 정수 번호를 쓴다(작성 시점 `V26__friends.sql`, 실제로는 013·012·001이 V26~V28을 먼저 써서 `V29__friends.sql`. `V014_1` 같은 이름은 Flyway가 14.1로 읽어 이미 적용된 V22 이후 번호보다 앞서므로 쓰지 않는다).
 
 ## 1. spec 엔티티와 저장 표
 
