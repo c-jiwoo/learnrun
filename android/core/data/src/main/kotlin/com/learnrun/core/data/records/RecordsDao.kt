@@ -5,9 +5,11 @@ import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Query
+import androidx.room.Relation
 import androidx.room.Transaction
 import com.learnrun.core.data.db.entity.run.RunAggregate
 import com.learnrun.core.data.db.entity.run.RunEntity
+import com.learnrun.core.data.db.entity.run.RunSplitEntity
 import com.learnrun.core.data.db.mapper.toId
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.SyncState
@@ -16,6 +18,7 @@ import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.records.RecordAssessment
 import com.learnrun.core.domain.records.RecordListItem
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 
 /** 측정은 run_id unique, 예약은 단일값 하위 query여서 run당 한 행을 유지한다. */
 internal const val RECORD_LIST_QUERY = """
@@ -63,6 +66,34 @@ data class RecordListRow(
 
 @Dao
 interface RecordsDao {
+    @Transaction
+    @Query(
+        "SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND start_local_date BETWEEN :from AND :to ORDER BY started_at, id",
+    )
+    fun observeSevenDayRuns(
+        userId: String,
+        from: LocalDate,
+        to: LocalDate,
+    ): Flow<List<SevenDayRunRow>>
+
+    @Transaction
+    @Query(
+        "SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND start_local_date BETWEEN :from AND :to ORDER BY started_at, id",
+    )
+    suspend fun getSevenDayRuns(
+        userId: String,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<SevenDayRunRow>
+
+    @Query(
+        "SELECT start_local_date AS date, SUM(distance_meters) AS meters FROM completed_records WHERE user_id = :userId AND start_belonging_week = :weekStart GROUP BY start_local_date ORDER BY start_local_date",
+    )
+    fun observeWeeklyDistances(
+        userId: String,
+        weekStart: LocalDate,
+    ): Flow<List<com.learnrun.core.domain.records.DailyDistance>>
+
     @Query(RECORD_LIST_QUERY + " ORDER BY r.started_at DESC, r.id DESC")
     fun pagedList(userId: String): PagingSource<Int, RecordListRow>
 
@@ -79,3 +110,10 @@ interface RecordsDao {
         runId: String,
     ): Flow<RunAggregate?>
 }
+
+/** 요약에서 경로 점·심박·음성 기록은 불러오지 않는다. */
+data class SevenDayRunRow(
+    @Embedded val run: RunEntity,
+    @Relation(parentColumn = "id", entityColumn = "run_id")
+    val splits: List<RunSplitEntity>,
+)

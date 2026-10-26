@@ -103,17 +103,17 @@ Epic: S15P31E104-217
 
 ### Tests for User Story 2
 
-- [ ] T034 [P] [US2] `SevenDaySummaryCalculator` 단위 테스트: `AGG_PACE`(7:40/km), `CADENCE_WEIGHTED`(약 173.3SPM, 모두 결측이면 null), `SPLIT_AVG`(완성 구간 ≥ 999.5m만, 잔여 제외), 분모 0이면 null, `NO_RECENT` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/SevenDaySummaryCalculatorTest.kt)
-- [ ] T035 [P] [US2] 주간 Room 테스트: `WINDOW_7D`(저장된 localDate 기준), `WEEK_BARS`, `WEEK_4_OF_3`(측정 거리는 요일별에 포함, 완료 수는 004 값), `SUNDAY_WATCH_LATE`(belongingWeek 유지), `DUP_RESEND`, `RECOGNIZED_INVARIANT`(004 완료 수 = `stageRunRecognized=true` 수) (android/core/data/src/test/kotlin/com/learnrun/core/data/records/WeeklySummaryDaoTest.kt)
-- [ ] T036 [P] [US2] Compose UI 테스트: 요약 카드 값, "최근 7일 기록이 없어요", "측정 안 됨", "이번 주 4/3회 완료"와 현재 단계 분리 표시, stage 없을 때 첫 측정·시작 강도 선택 안내 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/WeeklySummaryTest.kt)
-- [ ] T037 [P] [US2] `SUMMARY_500` 성능 테스트: run 500개(최근 7일 포함)에서 화면 진입 뒤 최근 7일 카드·이번 주 카드 값이 모두 보일 때까지 1초 이내(plan Performance Goals) (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/WeeklySummaryPerformanceTest.kt)
+- [x] T034 [P] [US2] `SevenDaySummaryCalculator` 단위 테스트: `AGG_PACE`(7:40/km), `CADENCE_WEIGHTED`(약 173.3SPM, 모두 결측이면 null), `SPLIT_AVG`(완성 구간 ≥ 999.5m만, 잔여 제외), 분모 0이면 null, `NO_RECENT` (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/SevenDaySummaryCalculatorTest.kt)
+- [x] T035 [P] [US2] 주간 Room 테스트: `WINDOW_7D`(저장된 localDate 기준), `WEEK_BARS`, `WEEK_4_OF_3`(측정 거리는 요일별에 포함, 완료 수는 004 값), `SUNDAY_WATCH_LATE`(belongingWeek 유지), `DUP_RESEND`, `RECOGNIZED_INVARIANT`(004 완료 수 = `stageRunRecognized=true` 수) (android/core/data/src/test/kotlin/com/learnrun/core/data/records/WeeklySummaryDaoTest.kt)
+- [x] T036 [P] [US2] Compose UI 테스트: 요약 카드 값, "최근 7일 기록이 없어요", "측정 안 됨", "이번 주 4/3회 완료"와 현재 단계 분리 표시, stage 없을 때 첫 측정·시작 강도 선택 안내 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/WeeklySummaryTest.kt)
+- [x] T037 [P] [US2] `SUMMARY_500` 성능 테스트: run 500개(최근 7일 포함)에서 화면 진입 뒤 최근 7일 카드·이번 주 카드 값이 모두 보일 때까지 1초 이내(plan Performance Goals) (android/benchmark/src/main/kotlin/com/learnrun/benchmark/RecordsBenchmark.kt)
 
 ### Implementation for User Story 2
 
-- [ ] T038 [US2] `SevenDaySummaryCalculator`를 구현한다. 거리·이동 시간은 값이 있는 기록의 산술 평균, 페이스는 `Σmoving ÷ Σdistance`(둘 다 유효), 케이던스는 `RunCadenceSummary.validMs` 가중 평균, 1km 구간은 같은 index의 완성 구간끼리 `Σmoving ÷ Σdistance` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/SevenDaySummaryCalculator.kt)
-- [ ] T039 [US2] 주간 query를 추가한다. 현재 시간대 오늘 기준 7일 window(기록은 저장된 `localDate`로 판정), 기록별 split·케이던스 요약, `belongingWeek = 이번 주 월요일`인 완료 기록의 `localDate`별 거리 합 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt)
-- [ ] T040 [US2] `observeWeeklySummary`를 구현한다. T039 결과와 004 `observeWeeklyGuide(이번 주)`를 합치고 stage가 없으면 `weeklyCompleted`·`weeklyTarget`을 null로 둔다. 011이 인정 횟수를 따로 세지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
-- [ ] T041 [US2] 요약 섹션 UI·ViewModel을 만든다. 최근 7일 카드, 1km 구간 평균 페이스 막대·요일별 거리 막대(`BarChart`), "이번 주 N/M회 완료"와 현재 단계 표시, 미완료 절차 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/summary/WeeklySummarySection.kt, SummaryViewModel.kt)
+- [x] T038 [US2] `SevenDaySummaryCalculator`를 구현한다. 거리·이동 시간은 값이 있는 기록의 산술 평균, 페이스는 `Σmoving ÷ Σdistance`(둘 다 유효), 케이던스는 `RunCadenceSummary.validMs` 가중 평균, 1km 구간은 같은 index의 완성 구간끼리 `Σmoving ÷ Σdistance` (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/SevenDaySummaryCalculator.kt)
+- [x] T039 [US2] 주간 query를 추가한다. 현재 시간대 오늘 기준 7일 window(기록은 저장된 `localDate`로 판정), 기록별 split·케이던스 요약, `belongingWeek = 이번 주 월요일`인 완료 기록의 `localDate`별 거리 합 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt)
+- [x] T040 [US2] `observeWeeklySummary`를 구현한다. T039 결과와 004 `observeWeeklyGuide(이번 주)`를 합치고 stage가 없으면 `weeklyCompleted`·`weeklyTarget`을 null로 둔다. 011이 인정 횟수를 따로 세지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
+- [x] T041 [US2] 요약 섹션 UI·ViewModel을 만든다. 최근 7일 카드, 1km 구간 평균 페이스 막대·요일별 거리 막대(`BarChart`), "이번 주 N/M회 완료"와 현재 단계 표시, 미완료 절차 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/summary/WeeklySummarySection.kt, SummaryViewModel.kt)
 
 **Checkpoint**: US1·US2가 함께 동작한다. P1 범위 완료.
 
@@ -318,7 +318,7 @@ Epic: S15P31E104-217
 T034 SevenDaySummaryCalculatorTest.kt
 T035 WeeklySummaryDaoTest.kt
 T036 WeeklySummaryTest.kt (Compose UI)
-T037 WeeklySummaryPerformanceTest.kt
+T037 RecordsBenchmark.kt#summary500CardsWithinOneSecond
 
 # 이어서 T038(순수 계산) → T039(주간 query) → T040(repository) → T041(UI)
 ```
