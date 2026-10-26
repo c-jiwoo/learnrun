@@ -133,6 +133,7 @@ import com.learnrun.feature.records.list.RecordsListRoute
 import com.learnrun.feature.records.list.RecordsListViewModel
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
+import com.learnrun.feature.records.summary.SummaryViewModel
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
@@ -263,6 +264,10 @@ fun LearnRunNavHost(
     )? =
         null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
+    // 012 홈 상단 누적 XP·연속 표시, 홈 이번 주 목표 달성 카드, 기록 탭 상단 요약. null이면 그리지 않는다.
+    homeTopBar: (@Composable () -> Unit)? = null,
+    homeBottomCard: (@Composable () -> Unit)? = null,
+    recordsHeader: (@Composable () -> Unit)? = null,
     watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
@@ -442,6 +447,8 @@ fun LearnRunNavHost(
                             isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
                             onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
                             modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
+                            topBarContent = homeTopBar,
+                            bottomCardContent = homeBottomCard,
                             reselectionContent = {
                                 if (assessment != null && stages != null) {
                                     ReselectionRoute(
@@ -471,6 +478,7 @@ fun LearnRunNavHost(
                                             RecordsEntry(
                                                 readiness = plan.readiness,
                                                 pending = pending,
+                                                currentStageNumber = plan.currentStageNumber,
                                                 canReassess =
                                                     plan.readiness == StageReadiness.READY ||
                                                         plan.readiness == StageReadiness.NEEDS_LADDER_SELECTION,
@@ -499,10 +507,19 @@ fun LearnRunNavHost(
                                     navController.navigate(route)
                                 },
                                 onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                summaryViewModel =
+                                    viewModel<SummaryViewModel>(
+                                        recordsOwner,
+                                        key = "records-summary",
+                                    ) {
+                                        SummaryViewModel(records)
+                                    },
                             )
                         }
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
+                            // 011 기록 저장소가 없을 때만 012 상단 요약을 따로 붙인다. 있으면 011 상단이 RecordsRewardSource로 같은 값을 보인다.
+                            recordsHeader?.invoke()
                             DestinationPlaceholder(
                                 title = stringResource(R.string.records_home_title),
                                 tag = NavigationTestTags.RECORDS_HOME,

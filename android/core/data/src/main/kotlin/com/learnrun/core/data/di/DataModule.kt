@@ -16,6 +16,7 @@ import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.stage.JudgementApplier
+import com.learnrun.core.data.stage.RunFinalizedHook
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.InitialRestore
@@ -27,6 +28,7 @@ import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncBackoff
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
 import com.learnrun.core.data.sync.SyncScheduler
+import com.learnrun.core.data.sync.SyncStep
 import com.learnrun.core.data.sync.WorkManagerSyncScheduler
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
@@ -104,7 +106,8 @@ object DataModule {
         ruleEngine: Optional<StageRuleEngine>,
         idGenerator: IdGenerator,
         consents: ConsentRepository,
-    ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents)
+        finalizedHooks: Set<@JvmSuppressWildcards RunFinalizedHook>,
+    ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents, finalizedHooks)
 
     @Provides
     @Singleton
@@ -141,6 +144,7 @@ object DataModule {
         outbox: OutboxWriter,
         runs: RunRepositoryImpl,
         consentDocuments: ConsentDocumentStore,
+        afterPassSteps: Set<@JvmSuppressWildcards SyncStep>,
         registered: Set<@JvmSuppressWildcards RegisteredMutation<*>>,
     ): SyncCoordinatorImpl =
         SyncCoordinatorImpl(
@@ -154,6 +158,7 @@ object DataModule {
             outbox = outbox,
             restoredRuns = RestoredRunListener(runs::notifyRestoredCompleted),
             consentDocuments = consentDocuments,
+            afterPassSteps = afterPassSteps,
             registered = registered,
         )
 
@@ -200,6 +205,14 @@ object DataModule {
 abstract class DataBindings {
     @BindsOptionalOf
     abstract fun stageRuleEngine(): StageRuleEngine
+
+    // 기능별 전송 뒤 단계(012 등). 넣는 기능이 없어도 빈 목록으로 주입된다.
+    @Multibinds
+    abstract fun syncSteps(): Set<SyncStep>
+
+    // 판정 확정·측정 저장 트랜잭션에서 이어 쓰는 단계(012 등).
+    @Multibinds
+    abstract fun runFinalizedHooks(): Set<RunFinalizedHook>
 
     // 계정 삭제 확정 뒤 기기 저장값을 정리하는 훅. 넣는 spec이 없으면 빈 집합이다.
     @Multibinds

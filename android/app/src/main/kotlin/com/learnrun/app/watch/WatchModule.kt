@@ -26,9 +26,11 @@ import com.learnrun.core.data.watch.WatchHeartRateWriter
 import com.learnrun.core.data.watch.WatchLinkStore
 import com.learnrun.core.data.watch.WatchLiveDataSource
 import com.learnrun.core.data.watch.WatchPermissionCoordinator
+import com.learnrun.core.data.watch.WatchRecordImporter
 import com.learnrun.core.data.watch.WatchRemoteLauncher
 import com.learnrun.core.data.watch.WatchRetryCollector
 import com.learnrun.core.data.watch.WatchSetup
+import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
@@ -36,7 +38,9 @@ import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.records.WeightRecordRepository
+import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.tracking.MonotonicClock
+import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.WatchLiveData
 import com.learnrun.core.domain.watch.WatchMeasurementStarter
@@ -46,6 +50,7 @@ import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.foundation.watch.HealthPermissionUi
 import com.learnrun.feature.foundation.watch.WatchSettingsController
 import com.learnrun.feature.foundation.watch.WatchSettingsUiState
+import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import dagger.Binds
 import dagger.BindsOptionalOf
 import dagger.Module
@@ -61,6 +66,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.Optional
 import java.util.logging.Logger
@@ -90,6 +96,10 @@ abstract class WatchModule {
     // 011 체중 기록 저장소. 011 Foundational이 바인딩하기 전까지는 비어 있고, 그동안 Health Connect 체중은 가져오지 않는다(US4).
     @BindsOptionalOf
     abstract fun weightRecordRepository(): WeightRecordRepository
+
+    // 003 측정 후 선택 대기. 없으면 워치 결과를 바로 보여 준다(US6).
+    @BindsOptionalOf
+    abstract fun assessmentRepository(): AssessmentRepository
 
     companion object {
         private val logger = Logger.getLogger(WatchModule::class.java.name)
@@ -252,6 +262,35 @@ abstract class WatchModule {
         @Provides
         fun coordinatorWatchSettingsController(coordinator: WatchPermissionCoordinator): CoordinatorWatchSettingsController =
             CoordinatorWatchSettingsController(coordinator)
+
+        // 워치에서 넘어온 기록의 009 종료 처리·결과 알림·결과 화면(US6 T043).
+        @Provides
+        @Singleton
+        fun watchResultCoordinator(
+            @ApplicationContext context: Context,
+            finalizer: PendingReportFinalizer,
+            holder: ActiveRunSessionHolder,
+            controller: RunSessionController,
+            assessment: Optional<AssessmentRepository>,
+        ): WatchResultCoordinator {
+            val notifier = WatchResultNotifier(context)
+            return WatchResultCoordinator(
+                pending = PrefsWatchResultPending(context.getSharedPreferences(PrefsWatchResultPending.PREFS_NAME, Context.MODE_PRIVATE)),
+                finalizer = finalizer,
+                holder = holder,
+                recoveryPending = { controller.observeRecovery().first() != null },
+                assessmentPending = { assessment.orElse(null)?.observePending()?.first() != null },
+                notify = notifier::notify,
+            )
+        }
+
+        // 워치 기록을 같은 runId로 001에 저장하고 ACK한다(US6 T042). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun watchRecordImporter(
+            runs: RunRepository,
+            results: WatchResultCoordinator,
+        ): WatchRecordImporter = WatchRecordImporter(runs) { results.onImported(it) }
 
         // 연결 의도가 있는 동안 화면 없이도 워치 상태 변화를 받고, 측정 중에는 폴링한다(US5 T032). LearnRunApplication이 install한다.
         @Provides

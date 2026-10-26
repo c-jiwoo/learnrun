@@ -10,16 +10,28 @@ import androidx.health.services.client.data.ExerciseLapSummary
 import androidx.health.services.client.data.ExerciseType
 import androidx.health.services.client.data.ExerciseUpdate
 import androidx.health.services.client.data.HeartRateAccuracy
+import androidx.health.services.client.data.LocationAccuracy
+import androidx.health.services.client.data.LocationAvailability
 import androidx.health.services.client.data.SampleDataPoint
+import androidx.health.services.client.data.WarmUpConfig
 import androidx.health.services.client.endExercise
 import androidx.health.services.client.pauseExercise
 import androidx.health.services.client.resumeExercise
 import androidx.health.services.client.startExercise
+import com.google.common.util.concurrent.ListenableFuture
+import com.learnrun.core.domain.tracking.LocationFix
+import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.wear.connection.WearMeasurement
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.math.roundToInt
 
 /** 워치가 잰 값 하나. 시각은 워치 부팅 기준 단조 시각(ns)이고 phone 보정 전 값이다. */
@@ -30,10 +42,18 @@ data class WearSensorSample(
     val trusted: Boolean,
 )
 
+/** 워치 GPS 상태(013 US6-2). 005와 같은 기준으로 위치가 잡혀야 시작 버튼이 켜진다. */
+enum class WearGpsState {
+    SEARCHING,
+    READY,
+    UNAVAILABLE,
+}
+
 /**
  * Health Services 운동 세션으로 심박·케이던스를 받는다(013 T015, research 6절).
  *
  * - PHONE_WATCH에서는 위치를 phone이 재므로 GPS를 켜지 않는다. 자동 일시정지도 phone 명령을 따른다.
+ * - WATCH 단독(US6)은 [prepare]로 GPS를 먼저 잡고 [startStandalone]으로 위치·속도까지 받는다. 위치는 [locations]로 낸다.
  * - 심박과 케이던스는 서로 다른 시각에 들어오므로 데이터 포인트마다 샘플 하나를 낸다. 없는 값은 null이다.
  * - 센서가 신뢰 불가·접촉 없음으로 표시했거나 30~230bpm 밖이면 지우지 않고 trusted=false로 둔다(FR-013).
  * - 시작·일시정지·재개·종료는 phone 명령을 받은 router가 부른다.
@@ -44,11 +64,22 @@ class WearExerciseSensor(
     private val client = HealthServices.getClient(context.applicationContext).exerciseClient
 
     private val updates = MutableSharedFlow<WearSensorSample>(extraBufferCapacity = SAMPLE_BUFFER)
+    private val fixes = MutableSharedFlow<LocationFix>(extraBufferCapacity = SAMPLE_BUFFER)
+    private val speedUpdates = MutableSharedFlow<Pair<Long, Double>>(extraBufferCapacity = SAMPLE_BUFFER)
+    private val gps = MutableStateFlow(WearGpsState.SEARCHING)
+
+    /** 위치가 잡히는 동안 참이면 시작할 수 있다. 정확도 기준은 [TrackingRuleConfig.maxAccuracyMeters]와 같다. */
+    val gpsState: StateFlow<WearGpsState> = gps.asStateFlow()
 
     private val callback =
         object : ExerciseUpdateCallback {
             override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
                 toSamples(update).forEach { updates.tryEmit(it) }
+                toSpeeds(update).forEach { speedUpdates.tryEmit(it) }
+                toFixes(update).forEach { fix ->
+                    if (fix.accuracyMeters <= TrackingRuleConfig.DEFAULT.maxAccuracyMeters) gps.value = WearGpsState.READY
+                    fixes.tryEmit(fix)
+                }
             }
 
             override fun onLapSummaryReceived(lapSummary: ExerciseLapSummary) = Unit
@@ -60,7 +91,15 @@ class WearExerciseSensor(
             override fun onAvailabilityChanged(
                 dataType: DataType<*, *>,
                 availability: Availability,
-            ) = Unit
+            ) {
+                if (dataType != DataType.LOCATION || availability !is LocationAvailability) return
+                gps.value =
+                    when (availability) {
+                        LocationAvailability.ACQUIRED_TETHERED, LocationAvailability.ACQUIRED_UNTETHERED -> WearGpsState.READY
+                        LocationAvailability.UNAVAILABLE, LocationAvailability.NO_GNSS -> WearGpsState.UNAVAILABLE
+                        else -> WearGpsState.SEARCHING
+                    }
+            }
         }
 
     /**
@@ -68,6 +107,30 @@ class WearExerciseSensor(
      * 구독자가 잠깐 늦어도 [SAMPLE_BUFFER]개까지는 버퍼에 남는다. 구독은 [start]보다 먼저 해야 한다.
      */
     fun samples(): Flow<WearSensorSample> = updates.asSharedFlow()
+
+    /** WATCH 단독 측정의 위치. 시각은 워치 단조 시각이고 속도는 SPEED 값이 있을 때만 실린다. */
+    fun locations(): Flow<LocationFix> = fixes.asSharedFlow()
+
+    /** WATCH 단독 측정의 Doppler 속도(단조 시각 ns, m/s). 멈춤·재개 판정에 쓴다. */
+    fun speeds(): Flow<Pair<Long, Double>> = speedUpdates.asSharedFlow()
+
+    /** 시작 전에 GPS를 미리 잡는다(US6-1). 실패해도 시작을 막지 않고 [gpsState]만 SEARCHING으로 둔다. */
+    suspend fun prepare() {
+        gps.value = WearGpsState.SEARCHING
+        client.setUpdateCallback(callback)
+        client.prepareExerciseAsync(WarmUpConfig(ExerciseType.RUNNING, setOf(DataType.LOCATION))).await()
+    }
+
+    /** WATCH 단독 측정 시작. GPS와 속도를 함께 받는다. */
+    suspend fun startStandalone() {
+        client.setUpdateCallback(callback)
+        try {
+            client.startExercise(STANDALONE_CONFIG)
+        } catch (e: Exception) {
+            client.clearUpdateCallbackAsync(callback)
+            throw e
+        }
+    }
 
     override suspend fun start() {
         client.setUpdateCallback(callback)
@@ -98,6 +161,52 @@ class WearExerciseSensor(
 
     private companion object {
         const val SAMPLE_BUFFER = 256
+
+        // Health Services LocationData.ALTITUDE_UNAVAILABLE과 같은 값. companion이 internal이라 직접 쓴다.
+        const val ALTITUDE_UNAVAILABLE = Double.MAX_VALUE
+        const val UNKNOWN_ACCURACY_METERS = 1_000.0
+
+        val STANDALONE_CONFIG: ExerciseConfig =
+            ExerciseConfig
+                .builder(ExerciseType.RUNNING)
+                .setDataTypes(setOf(DataType.HEART_RATE_BPM, DataType.STEPS_PER_MINUTE, DataType.LOCATION, DataType.SPEED))
+                .setIsAutoPauseAndResumeEnabled(false)
+                .setIsGpsEnabled(true)
+                .build()
+
+        suspend fun <T> ListenableFuture<T>.await(): T =
+            suspendCancellableCoroutine { continuation ->
+                addListener(
+                    {
+                        try {
+                            continuation.resume(get())
+                        } catch (e: Exception) {
+                            continuation.resumeWithException(e.cause ?: e)
+                        }
+                    },
+                    Runnable::run,
+                )
+                continuation.invokeOnCancellation { cancel(true) }
+            }
+
+        // 정확도를 모르는 위치는 거리에 쓰지 않도록 필터 기준보다 크게 둔다. 경로 점으로는 남는다.
+        fun toFixes(update: ExerciseUpdate): List<LocationFix> =
+            update.latestMetrics.getData(DataType.LOCATION).map { point ->
+                val location = point.value
+                val accuracy = (point.accuracy as? LocationAccuracy)?.horizontalPositionErrorMeters ?: UNKNOWN_ACCURACY_METERS
+                LocationFix(
+                    elapsedRealtimeNanos = point.nanos(),
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                    altitudeMeters = location.altitude.takeIf { it != ALTITUDE_UNAVAILABLE },
+                    accuracyMeters = accuracy,
+                    speedMps = null,
+                )
+            }
+
+        /** Doppler 속도. 위치와 다른 시각으로 오므로 따로 낸다. */
+        fun toSpeeds(update: ExerciseUpdate): List<Pair<Long, Double>> =
+            update.latestMetrics.getData(DataType.SPEED).map { it.nanos() to it.value.toDouble() }
 
         val CONFIG: ExerciseConfig =
             ExerciseConfig

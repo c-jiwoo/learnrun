@@ -838,6 +838,9 @@ components:
             judgement: {type: integer, minimum: 0}
         revision: {type: integer, minimum: 0}
         updatedAt: {$ref: '#/components/schemas/Instant'}
+        expiredAt:
+          description: 시작 뒤 24시간 넘게 종료되지 않아 서버가 만료로 표시한 시각(T179). 종료 tracking을 받으면 null로 돌아간다. 하위 호환을 위해 required에 넣지 않는다.
+          anyOf: [{$ref: '#/components/schemas/Instant'}, {type: 'null'}]
     RunMutation:
       type: object
       additionalProperties: false
