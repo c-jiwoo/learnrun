@@ -36,6 +36,7 @@ import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.prerun.WeatherRepository
+import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -122,6 +123,9 @@ class MainActivity : ComponentActivity() {
     lateinit var records: Optional<RecordsReadRepository>
 
     @Inject
+    lateinit var distanceMilestones: DistanceMilestoneRepository
+
+    @Inject
     lateinit var resultSeen: Optional<ResultSeenRepository>
 
     @Inject
@@ -191,6 +195,7 @@ class MainActivity : ComponentActivity() {
                                 preRunClock = clock,
                                 preRunIds = ids,
                                 records = records.orElse(null),
+                                distanceMilestones = distanceMilestones,
                                 resultSeen = resultSeen.orElse(null),
                                 recordsWeekly = recordsWeekly,
                                 recordsRewards = recordsRewards.orElse(null),
