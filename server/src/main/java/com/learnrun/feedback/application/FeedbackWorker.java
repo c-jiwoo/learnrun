@@ -305,6 +305,12 @@ public class FeedbackWorker {
       case ProviderOutcome.Failure failure ->
           failed(id, attempt, request.getFailureReason(), failure);
       case ProviderOutcome.Success success -> {
+        // 호출하는 사이 동의를 철회했으면 응답 원문·검사 결과·문장을 저장하지 않는다(research R12).
+        ConsentGate.Verdict afterCall = consentGate.check(request.getUserId(), request.getRunId());
+        if (!afterCall.allowed()) {
+          finish(id, FeedbackStatus.NO_CONSENT, afterCall.failureReason(), null, null, null);
+          return;
+        }
         ValidationOutcome checked = validator.validate(success.rawText(), success.parsed(), input);
         Map<String, Object> report = new LinkedHashMap<>();
         if (checked instanceof ValidationOutcome.Passed passed) {
