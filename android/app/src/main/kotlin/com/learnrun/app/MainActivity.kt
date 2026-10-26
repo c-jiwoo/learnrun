@@ -109,9 +109,6 @@ class MainActivity : ComponentActivity() {
     lateinit var voiceGuidance: VoiceGuidanceSettings
 
     @Inject
-    lateinit var watchSettings: WatchSettingsDependencies
-
-    @Inject
     lateinit var records: Optional<RecordsReadRepository>
 
     @Inject
@@ -125,6 +122,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var updateRecordRpe: UpdatePerceivedExertionUseCase
+
+    @Inject
+    lateinit var watchSettings: WatchSettingsDependencies
 
     // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
     private val openRunSignal = MutableStateFlow(0)
