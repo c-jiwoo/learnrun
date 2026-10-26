@@ -82,6 +82,7 @@ class RunSessionsSchemaTest {
                     StageMigrations.MIGRATION_8_9,
                     RecordsMigrations.MIGRATION_10_11,
                     RecordsMigrations.MIGRATION_11_12,
+                    RecordsMigrations.MIGRATION_12_13,
                 ).allowMainThreadQueries()
                 .build()
         try {
@@ -92,7 +93,7 @@ class RunSessionsSchemaTest {
             assertEquals(true, "run_sessions" in tables)
             assertEquals(true, "runs" in tables)
             assertEquals(true, "prerun_drafts" in tables)
-            assertEquals(12, migrated.openHelper.readableDatabase.version)
+            assertEquals(13, migrated.openHelper.readableDatabase.version)
         } finally {
             migrated.close()
             context.deleteDatabase(name)

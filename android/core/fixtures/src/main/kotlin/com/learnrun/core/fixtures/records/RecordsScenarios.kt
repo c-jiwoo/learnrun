@@ -469,7 +469,7 @@ object RecordsScenarios {
                         ZONE,
                         3,
                         Axis.DISTANCE,
-                        listOf(RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE, RunSlotKind.INTERVAL),
+                        listOf(RunSlotKind.MAINTENANCE, RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE),
                         recognized.map { it.id }.toSet(),
                         null,
                         week.atStartOfDay(ZONE).toInstant(),

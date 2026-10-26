@@ -1,0 +1,119 @@
+package com.learnrun.core.data.records
+
+import androidx.paging.PagingSource
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Embedded
+import androidx.room.Query
+import androidx.room.Relation
+import androidx.room.Transaction
+import com.learnrun.core.data.db.entity.run.RunAggregate
+import com.learnrun.core.data.db.entity.run.RunEntity
+import com.learnrun.core.data.db.entity.run.RunSplitEntity
+import com.learnrun.core.data.db.mapper.toId
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.SyncState
+import com.learnrun.core.domain.model.stage.LadderChoice
+import com.learnrun.core.domain.model.stage.MeasurementType
+import com.learnrun.core.domain.records.RecordAssessment
+import com.learnrun.core.domain.records.RecordListItem
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+
+/** 측정은 run_id unique, 예약은 단일값 하위 query여서 run당 한 행을 유지한다. */
+internal const val RECORD_LIST_QUERY = """
+    SELECT r.*, NOT EXISTS (SELECT 1 FROM run_result_views v WHERE v.run_id = r.id) AS is_new_result,
+        m.type AS measurement_type, m.valid AS measurement_valid, m.invalid_reason AS measurement_invalid_reason,
+        m.perceived_exertion AS measurement_perceived_exertion,
+        (SELECT lr.choice FROM ladder_reservations lr
+         WHERE lr.measurement_id = m.id AND lr.user_id = r.user_id
+         ORDER BY lr.selected_at DESC, lr.id DESC LIMIT 1) AS ladder_choice
+    FROM completed_records r
+    LEFT JOIN measurement_results m ON m.run_id = r.id AND m.user_id = r.user_id
+    WHERE r.user_id = :userId
+"""
+
+data class RecordListRow(
+    @Embedded val run: RunEntity,
+    @ColumnInfo(name = "is_new_result") val isNewResult: Boolean,
+    @ColumnInfo(name = "measurement_type") val measurementType: MeasurementType?,
+    @ColumnInfo(name = "measurement_valid") val measurementValid: Boolean?,
+    @ColumnInfo(name = "measurement_invalid_reason") val measurementInvalidReason: String?,
+    @ColumnInfo(name = "ladder_choice") val ladderChoice: LadderChoice?,
+    @ColumnInfo(name = "measurement_perceived_exertion") val measurementPerceivedExertion: Int?,
+) {
+    fun assessment(): RecordAssessment? =
+        if (run.kind == RunKind.ASSESSMENT && measurementType != null && measurementValid != null) {
+            RecordAssessment(measurementType, measurementValid, measurementInvalidReason, ladderChoice, measurementPerceivedExertion)
+        } else {
+            null
+        }
+
+    fun toDomain(): RecordListItem =
+        RecordListItem(
+            run.id.toId(),
+            run.startedAt,
+            run.start.localDate,
+            run.kind,
+            run.tracking.distanceMeters,
+            run.tracking.movingMs,
+            isNewResult,
+            run.syncState != SyncState.SYNCED,
+            assessment(),
+            run.judgement.status,
+        )
+}
+
+@Dao
+interface RecordsDao {
+    @Transaction
+    @Query(
+        "SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND start_local_date BETWEEN :from AND :to ORDER BY started_at, id",
+    )
+    fun observeSevenDayRuns(
+        userId: String,
+        from: LocalDate,
+        to: LocalDate,
+    ): Flow<List<SevenDayRunRow>>
+
+    @Transaction
+    @Query(
+        "SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND start_local_date BETWEEN :from AND :to ORDER BY started_at, id",
+    )
+    suspend fun getSevenDayRuns(
+        userId: String,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<SevenDayRunRow>
+
+    @Query(
+        "SELECT start_local_date AS date, SUM(distance_meters) AS meters FROM completed_records WHERE user_id = :userId AND start_belonging_week = :weekStart GROUP BY start_local_date ORDER BY start_local_date",
+    )
+    fun observeWeeklyDistances(
+        userId: String,
+        weekStart: LocalDate,
+    ): Flow<List<com.learnrun.core.domain.records.DailyDistance>>
+
+    @Query(RECORD_LIST_QUERY + " ORDER BY r.started_at DESC, r.id DESC")
+    fun pagedList(userId: String): PagingSource<Int, RecordListRow>
+
+    @Query(RECORD_LIST_QUERY + " AND r.id = :runId")
+    suspend fun getItem(
+        userId: String,
+        runId: String,
+    ): RecordListRow?
+
+    @Transaction
+    @Query("SELECT * FROM runs WHERE user_id = :userId AND id = :runId AND ended_at IS NOT NULL")
+    fun observeDetail(
+        userId: String,
+        runId: String,
+    ): Flow<RunAggregate?>
+}
+
+/** 요약에서 경로 점·심박·음성 기록은 불러오지 않는다. */
+data class SevenDayRunRow(
+    @Embedded val run: RunEntity,
+    @Relation(parentColumn = "id", entityColumn = "run_id")
+    val splits: List<RunSplitEntity>,
+)
