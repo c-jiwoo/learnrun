@@ -561,6 +561,27 @@ class SyncCoordinatorTest {
             assertTrue(failing.acked.isEmpty())
         }
 
+    @Test
+    fun `등록한 종류의 prepare가 어떤 예외를 던져도 그 행만 격리하고 뒤 순서를 보낸다`() =
+        runTest {
+            val broken =
+                FakeRegistered(
+                    "fake-after-profile",
+                    SyncOrderAnchor.Kind(OutboxKind.PROFILE),
+                    api.calls,
+                    prepareError = IllegalStateException("db read failed"),
+                )
+            OutboxWriter(ids).registered(account.db, account.userId, account.userId, broken.type) { id -> "$id" }
+            profiles.patch(ProfilePatch(weeklyFrequency = Patch.Set(3)))
+            profiles.reserveChange(GoalChangeInput(GoalChangeValue.WeeklyFrequency(4)))
+
+            coordinator(registered = setOf(broken)).syncNow()
+
+            assertEquals(listOf("patchProfile", "syncFoundation"), api.calls)
+            val row = account.outbox().single { it.kind == OutboxKind.REGISTERED }
+            assertEquals(SyncState.CONFLICT, row.state)
+        }
+
     @Test(expected = IllegalArgumentException::class)
     fun `없는 종류 뒤에 등록하면 만들 때 거절한다`() {
         coordinator(registered = setOf(FakeRegistered("fake", SyncOrderAnchor.Registered("missing"), mutableListOf())))
@@ -770,12 +791,13 @@ private class RecordingApi(
     }
 }
 
-/** 받은 payload를 그대로 응답으로 돌려주는 가짜 등록 종류. [status]가 있으면 그 상태 코드로 실패한다. */
+/** 받은 payload를 그대로 응답으로 돌려주는 가짜 등록 종류. [status]가 있으면 그 상태 코드로 실패하고, [prepareError]가 있으면 prepare에서 던진다. */
 private class FakeRegistered(
     override val type: String,
     override val after: SyncOrderAnchor,
     private val calls: MutableList<String>,
     private val status: Int? = null,
+    private val prepareError: Exception? = null,
 ) : RegisteredMutation<String>() {
     val acked = mutableListOf<String>()
 
@@ -783,11 +805,13 @@ private class FakeRegistered(
         db: LearnRunDatabase,
         userId: Id,
         row: OutboxEntity,
-    ): suspend () -> Response<String> =
-        {
+    ): suspend () -> Response<String> {
+        prepareError?.let { throw it }
+        return {
             calls += type
             status?.let { Response.error(it, "{}".toResponseBody()) } ?: Response.success(row.payload)
         }
+    }
 
     override suspend fun ack(
         db: LearnRunDatabase,

@@ -407,7 +407,10 @@ class SyncCoordinatorImpl(
         val request =
             try {
                 mutation.prepare(db, userId, row)
-            } catch (_: IllegalArgumentException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 다른 spec이 만든 prepare가 무엇을 던지든 이 행만 격리해 뒤 순서가 멈추지 않게 한다.
                 fail(db, listOf(row), Failure(DomainError.Validation(LOCAL_INVALID_ROW), FailureKind.REJECTED, LOCAL_INVALID_ROW), result)
                 return
             }
