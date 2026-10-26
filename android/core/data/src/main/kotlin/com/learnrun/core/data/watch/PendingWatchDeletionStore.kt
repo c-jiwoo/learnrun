@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.time.Instant
+import java.time.format.DateTimeParseException
 import java.util.UUID
 
 /**
@@ -48,12 +49,14 @@ class PendingWatchDeletionStore(
                 deletionRequestId = Id(UUID.fromString(wire.deletionRequestId)),
                 targetNodeId = wire.targetNodeId,
                 state = wire.state,
-                nextAttemptAt = Instant.ofEpochMilli(wire.nextAttemptAtMillis),
+                nextAttemptAt = Instant.parse(wire.nextAttemptAt),
                 protocolVersion = wire.protocolVersion,
             )
         } catch (_: SerializationException) {
             null
         } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: DateTimeParseException) {
             null
         }
 
@@ -62,7 +65,8 @@ class PendingWatchDeletionStore(
         val deletionRequestId: String,
         val targetNodeId: String,
         val state: WatchDeletionState,
-        val nextAttemptAtMillis: Long,
+        // ISO-8601. epoch ms로 줄이면 나노초가 잘려 저장 전 값과 달라진다.
+        val nextAttemptAt: String,
         val protocolVersion: String,
     ) {
         companion object {
@@ -71,7 +75,7 @@ class PendingWatchDeletionStore(
                     pending.deletionRequestId.toString(),
                     pending.targetNodeId,
                     pending.state,
-                    pending.nextAttemptAt.toEpochMilli(),
+                    pending.nextAttemptAt.toString(),
                     pending.protocolVersion,
                 )
         }
