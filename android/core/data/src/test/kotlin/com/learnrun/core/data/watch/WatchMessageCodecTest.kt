@@ -1,6 +1,7 @@
 package com.learnrun.core.data.watch
 
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.watch.AccountDeletionAck
 import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchClockPing
 import com.learnrun.core.domain.watch.WatchClockPong
@@ -10,7 +11,9 @@ import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchPacketAck
 import com.learnrun.core.domain.watch.WatchRunCommand
 import com.learnrun.core.domain.watch.WatchRunCommandType
+import com.learnrun.core.fixtures.watch.WatchScenarios
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import java.util.UUID
@@ -55,7 +58,15 @@ class WatchMessageCodecTest {
     }
 
     @Test
-    fun `아직 형식이 없는 메시지는 보내지 않는다`() {
-        assertNull(WatchMessageCodec.encode(DeleteAccountData(runId)))
+    fun `계정 삭제 요청과 ACK는 runId 없이 왕복하고 version은 받은 그대로 남는다`() {
+        val id = WatchScenarios.DELETION_ID
+        val command = DeleteAccountData(id)
+        val ack = AccountDeletionAck(id)
+
+        assertEquals(command, WatchMessageCodec.decode(WatchMessageCodec.encode(command)!!))
+        assertEquals(ack, WatchMessageCodec.decode(WatchMessageCodec.encode(ack)!!))
+        assertFalse(WatchMessageCodec.encode(command)!!.decodeToString().contains("runId"))
+        val old = """{"type":"deleteAccount","deletionRequestId":"$id","protocolVersion":"2.0"}""".toByteArray()
+        assertEquals(DeleteAccountData(id, "2.0"), WatchMessageCodec.decode(old))
     }
 }
