@@ -91,6 +91,9 @@ components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
   schemas:
+    # 001 Id·Instant와 같은 정의. schema 안쪽 참조는 같은 파일에서 푼다(서버 계약 검증기가 다른 파일 참조를 최상위에서만 푼다).
+    Id: {type: string, format: uuid}
+    Instant: {type: string, format: date-time}
     LocalDate: {type: string, format: date}
     XpLine:
       type: object
@@ -104,16 +107,16 @@ components:
       required: [id, runId, runKind, lines, amount, belongingWeek, ruleVersion, earnedAt, revision, updatedAt]
       description: runId당 하나. amount는 lines 합. 확정 뒤 바뀌지 않는다.
       properties:
-        id: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
-        runId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        id: {$ref: '#/components/schemas/Id'}
+        runId: {$ref: '#/components/schemas/Id'}
         runKind: {type: string, enum: [ASSESSMENT, MAINTENANCE, CHALLENGE, INTERVAL]}
         lines: {type: array, minItems: 1, maxItems: 2, items: {$ref: '#/components/schemas/XpLine'}}
         amount: {type: integer, minimum: 1}
         belongingWeek: {$ref: '#/components/schemas/LocalDate'}
         ruleVersion: {type: string}
-        earnedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        earnedAt: {$ref: '#/components/schemas/Instant'}
         revision: {type: integer, minimum: 0}
-        updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        updatedAt: {$ref: '#/components/schemas/Instant'}
     XpAwardPage:
       type: object
       required: [items, nextCursor, hasMore]
@@ -129,19 +132,27 @@ components:
         weekStart: {$ref: '#/components/schemas/LocalDate'}
         weeklyFrequency: {type: integer, minimum: 2, maximum: 5}
         completedCount: {type: integer, minimum: 0}
-        success: {type: [boolean, 'null'], description: OPEN이면 null}
+        success: {type: [boolean, 'null'], description: OPEN 주는 목표 전 null, 목표에 닿으면 true(FR-007)}
         state: {type: string, enum: [OPEN, EVALUATED, FINAL]}
         zoneId: {type: string, description: IANA zone id}
-        closesAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        closesAt: {$ref: '#/components/schemas/Instant'}
         evaluatedAt: {type: [string, 'null'], format: date-time}
     StreakWeekStored:
-      allOf:
-        - {$ref: '#/components/schemas/StreakWeek'}
-        - type: object
-          required: [revision, updatedAt]
-          properties:
-            revision: {type: integer, minimum: 0}
-            updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+      type: object
+      additionalProperties: false
+      description: StreakWeek에 서버 메타데이터를 더한 값. StreakWeek가 additionalProperties false라 allOf로 합치지 않고 풀어 쓴다.
+      required: [weekStart, weeklyFrequency, completedCount, success, state, zoneId, closesAt, evaluatedAt, revision, updatedAt]
+      properties:
+        weekStart: {$ref: '#/components/schemas/LocalDate'}
+        weeklyFrequency: {type: integer, minimum: 2, maximum: 5}
+        completedCount: {type: integer, minimum: 0}
+        success: {type: [boolean, 'null'], description: OPEN 주는 목표 전 null, 목표에 닿으면 true(FR-007)}
+        state: {type: string, enum: [OPEN, EVALUATED, FINAL]}
+        zoneId: {type: string, description: IANA zone id}
+        closesAt: {$ref: '#/components/schemas/Instant'}
+        evaluatedAt: {type: [string, 'null'], format: date-time}
+        revision: {type: integer, minimum: 0}
+        updatedAt: {$ref: '#/components/schemas/Instant'}
     StreakWeekPage:
       type: object
       required: [items, bestStreak, nextCursor, hasMore]
@@ -155,7 +166,7 @@ components:
       additionalProperties: false
       required: [mutationId, weeks, bestStreak]
       properties:
-        mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        mutationId: {$ref: '#/components/schemas/Id'}
         weeks: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/StreakWeek'}}
         bestStreak: {type: integer, minimum: 0}
     StreakWeekBatchResult:
@@ -182,13 +193,13 @@ components:
         notificationDeviceId: {type: [string, 'null'], format: uuid}
         lastSentOn: {type: [string, 'null'], format: date}
         revision: {type: integer, minimum: 0}
-        updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        updatedAt: {$ref: '#/components/schemas/Instant'}
     NotificationSettingsPut:
       type: object
       additionalProperties: false
       required: [mutationId, enabled, notificationTime, notificationDays, notificationDeviceId]
       properties:
-        mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        mutationId: {$ref: '#/components/schemas/Id'}
         enabled: {type: boolean}
         notificationTime: {type: [string, 'null'], pattern: '^\d{2}:\d{2}:\d{2}$'}
         notificationDays: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 7}}
@@ -198,10 +209,10 @@ components:
       additionalProperties: false
       required: [deviceId, localDate, scheduledFor, firedAt, postedAt, outcome, runKindShown, lookbackIncluded, exact]
       properties:
-        deviceId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        deviceId: {$ref: '#/components/schemas/Id'}
         localDate: {$ref: '#/components/schemas/LocalDate'}
-        scheduledFor: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
-        firedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        scheduledFor: {$ref: '#/components/schemas/Instant'}
+        firedAt: {$ref: '#/components/schemas/Instant'}
         postedAt: {type: [string, 'null'], format: date-time}
         outcome: {type: string, enum: [SENT, SKIPPED_NOT_ACTIVE, SKIPPED_NOT_SELECTED_DAY, MISSED_LATE, SKIPPED_NO_PERMISSION, SKIPPED_NO_STAGE, SKIPPED_ALREADY_SENT, SKIPPED_RAN_TODAY, SKIPPED_WEEK_DONE]}
         runKindShown: {type: [string, 'null'], enum: [MAINTENANCE, CHALLENGE, INTERVAL, null]}
@@ -212,7 +223,7 @@ components:
       additionalProperties: false
       required: [mutationId, logs]
       properties:
-        mutationId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        mutationId: {$ref: '#/components/schemas/Id'}
         logs: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ReminderLog'}}
     ReminderLogBatchResult:
       type: object

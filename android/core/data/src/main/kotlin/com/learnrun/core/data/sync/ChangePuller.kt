@@ -49,6 +49,7 @@ internal data class PullResult(
  *   합친 영역의 기존 행(409 원문 포함)은 지우고, 서버와 다른 값만 새 mutationId로 다시 넣는다(openapi Failure: 병합 뒤 새 mutationId).
  *   서버가 앞서지 않은 영역의 안 보낸 행은 그대로 둔다.
  * - 완료된 run을 처음 저장하면 커밋 뒤 [RestoredRunListener]를 한 번 부른다.
+ * - 서버가 만료로 표시한 미종료 run(T179)은 [dropExpiredRun]으로 정리한다.
  */
 internal class ChangePuller(
     private val outbox: OutboxWriter,
@@ -111,6 +112,8 @@ internal class ChangePuller(
     ): Applied? {
         // 읽을 수 없는 서버 값(모르는 enum 등)은 계산하지 않고 로컬을 그대로 둔다(research 6절).
         val server = dto.toDomain().getOrNull() ?: return null
+        // 서버가 만료로 표시한 미종료 run은 보낼 행·진행 중 세션이 없으면 로컬에서 지운다(T180). 남기면 아래 평소 병합을 따른다.
+        if (db.dropExpiredRun(dto) == ExpiredRun.DROPPED) return Applied(server.id, firstCompleted = false, resent = false)
         val id = dto.id.toString()
         val stored = db.runDao().getAggregate(id)
         val rows = db.outboxDao().listByEntity(id).filter { it.kind == OutboxKind.RUN }
