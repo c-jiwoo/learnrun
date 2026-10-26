@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * T033~T036·T053: 기본 시나리오를 실제 엔진으로 재생해 기대 결과(expected.assertions)와 입력 digest를 확인한다.
+ * T033~T036·T053·T054: 기본 시나리오를 실제 엔진으로 재생해 기대 결과(expected.assertions)와 입력 digest를 확인한다.
  * 기대값은 엔진을 돌린 값을 옮긴 것이 아니라 006 규칙에서 정했다. 근거:
  *
  * normal-run(목표 7:00~7:30/km, 25분 유지, 7:15/km로 26분, 오차·바람 없음)
@@ -52,6 +52,13 @@ import org.robolectric.annotation.Config
  * - no-recovery-before-3-fixes·recovered-once: 11:00·11:01·11:02 점 중 세 번째에 한 번 복구한다.
  * - one-gap-segment·gap-segment-kind: 바람·멈춤이 없어 구간 기록은 SIGNAL_LOST 하나뿐이다.
  * - no-pause: 걸음은 끊김과 무관하게 계속 들어와 자동 일시정지하지 않는다.
+ *
+ * watch-reconnect(휴대폰+워치, 10:00부터 60초 워치 연결 끊김. 끊긴 동안 측정은 이어 가고 재연결 때 밀린 값을 보낸다)
+ * 006 케이던스·심박 규칙(CadenceTracker): 휴대폰+워치면 출처는 WATCH로 고정하고 휴대폰 걸음은 쓰지 않는다. 기록은 tick마다 새로 받은 워치 값이 있을 때만 남긴다.
+ * - live-heart-rate-gap: tick은 0:01~25:59의 1,559번(26:00은 종료 명령이 먼저)이다. 10:00~10:59 60번은 새 값이 없고,
+ *   재연결 때 한꺼번에 온 60개 중 가장 최근 값만 엔진에 남아 1,559 − 60 = 1,499개다. 밀린 값은 013 종료 뒤 보충(WATCH_RETRY)이 채우는데 harness는 돌리지 않는다.
+ * - heart-rate-value·heart-rate-source: 기본 심박 150bpm을 워치 실시간 값으로 받는다.
+ * 013 수신·중복 제거·보충 경계는 harness가 거치지 않아 watch 기능은 SAMPLE이다.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
@@ -95,4 +102,7 @@ class BuiltInScenarioTest {
 
     @Test
     fun `gps-outage 기대 결과`() = verify("gps-outage")
+
+    @Test
+    fun `watch-reconnect 기대 결과`() = verify("watch-reconnect")
 }
