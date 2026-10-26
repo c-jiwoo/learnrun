@@ -1,5 +1,6 @@
 package com.learnrun.feature.report.di
 
+import com.learnrun.core.domain.fatigue.report.FatigueSectionMapper
 import com.learnrun.core.domain.report.slot.FatigueSectionSource
 import com.learnrun.core.domain.report.slot.XpSource
 import dagger.Module
@@ -24,9 +25,10 @@ annotation class ReportBackgroundScope
 @Module
 @InstallIn(SingletonComponent::class)
 object ResultScreenModule {
-    // 008 FatigueSectionMapper 전까지 피로 자리를 비운다.
+    // 008이 저장한 판정을 결과 섹션으로 바꾼다.
     @Provides
-    fun fatigueSectionSource(): FatigueSectionSource = FatigueSectionSource.None
+    fun fatigueSectionSource(): FatigueSectionSource =
+        FatigueSectionSource { record -> FatigueSectionMapper.map(record, record.tracking.fatigueEvaluation) }
 
     // 012 XP 적립 전까지 XP 자리를 비운다.
     @Provides

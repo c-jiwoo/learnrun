@@ -25,6 +25,7 @@ import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunPhrases
+import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunScreenMode
 import com.learnrun.core.domain.prerun.model.PreRunState
@@ -33,6 +34,7 @@ import com.learnrun.feature.prerun.section.CheckInSection
 import com.learnrun.feature.prerun.section.GpsStartBar
 import com.learnrun.feature.prerun.section.RunModeSummary
 import com.learnrun.feature.prerun.section.TodayRunCard
+import com.learnrun.feature.prerun.section.WeatherSection
 
 object PreRunTestTags {
     const val SCREEN = "prerun_screen"
@@ -42,6 +44,7 @@ object PreRunTestTags {
     const val TODAY_RUN = "prerun_section_today_run"
     const val CHECK_IN = "prerun_section_check_in"
     const val RUN_MODE = "prerun_section_run_mode"
+    const val AUTO_PAUSE = com.learnrun.feature.prerun.section.AUTO_PAUSE_TAG
     const val PRIMARY_ACTION = "prerun_primary_action"
 }
 
@@ -69,7 +72,9 @@ fun PreRunScreen(
     onRunMode: (RunMode) -> Unit = {},
     onPhonePosition: (PhonePosition) -> Unit = {},
     onWatchSettings: () -> Unit = {},
+    onAutoPause: (Boolean) -> Unit = {},
     watchSent: Boolean = false,
+    autoPauseEnabled: Boolean = true,
 ) {
     val spacing = LearnRunTheme.spacing
     val runMode = remember { BringIntoViewRequester() }
@@ -100,6 +105,10 @@ fun PreRunScreen(
             val validation = error as? DomainError.Validation
             val message =
                 when {
+                    validation?.code == PreRunValidator.CHECK_IN_EXPIRED -> {
+                        "체크인 시간이 지났어요. 다시 확인해 주세요"
+                    }
+
                     validation?.field == "pain" -> {
                         "통증 여부를 골라 주세요"
                     }
@@ -143,7 +152,7 @@ fun PreRunScreen(
             state.assessmentPlan?.takeIf { !stage }?.let {
                 Column(Modifier.testTag(PreRunTestTags.ASSESSMENT_GUIDE)) { slots.assessmentGuide(it) }
             }
-            PreRunSection(R.string.prerun_section_map, PreRunTestTags.MAP)
+            PreRunSection(R.string.prerun_section_map, PreRunTestTags.MAP) { WeatherSection(state.weather) }
             if (stage) {
                 TodayRunCard(state, Modifier.testTag(PreRunTestTags.TODAY_RUN)) {
                     val plan = state.todayPlan
@@ -166,6 +175,8 @@ fun PreRunScreen(
                         onPhonePosition,
                         onWatchSettings,
                         Modifier.testTag(PreRunTestTags.RUN_MODE),
+                        onAutoPause,
+                        autoPauseEnabled,
                     )
                 }
             }
@@ -178,7 +189,14 @@ fun PreRunScreen(
                 color = LearnRunTheme.colors.textPrimary,
             )
         }
-        GpsStartBar(state.gps, state.primaryAction, gpsJumpNotice, onPrimaryAction, onPermission)
+        GpsStartBar(
+            state.gps,
+            state.primaryAction,
+            gpsJumpNotice,
+            onPrimaryAction,
+            onPermission,
+            waitingForWatchStart = state.waitingForWatchStart,
+        )
     }
 }
 

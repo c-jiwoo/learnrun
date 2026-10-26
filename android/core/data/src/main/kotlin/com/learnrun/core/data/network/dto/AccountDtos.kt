@@ -351,6 +351,8 @@ fun ProfilePatch.toPatchDto(mutationId: UUID): ProfilePatchDto {
     put("notificationTime", notificationTime, LocalTimeSerializer.nullable)
     put("notificationDays", notificationDays.map { it.toSortedSet() }, SetSerializer(Int.serializer()))
     put("friendNotificationPublic", friendNotificationPublic, Boolean.serializer())
+    // openapi에서는 ProfileFields로 보내지만 응답은 ProfileDto.watchConnected로 돌아온다.
+    put("watchConnected", watchConnected, Boolean.serializer())
     return ProfilePatchDto(mutationId, JsonObject(fields))
 }
 

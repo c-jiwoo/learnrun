@@ -1,5 +1,6 @@
 package com.learnrun.run;
 
+import static com.learnrun.run.RunSamples.STARTED_AT;
 import static com.learnrun.run.RunSamples.batch;
 import static com.learnrun.run.RunSamples.item;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -263,6 +264,51 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(
         "SUPPLEMENT_ALREADY_APPLIED",
         third.get("error").get("error").get("details").get("reason").asText());
+    assertEquals(
+        3,
+        json(get(account, RUNS))
+            .get("items")
+            .get(0)
+            .get("sectionRevisions")
+            .get("tracking")
+            .asLong());
+  }
+
+  @Test
+  @DisplayName("종료된 run의 심박 보충은 HEART_RATE 묶음으로 남고 더하기만 하는 변경을 거듭 받는다")
+  void endedTrackingAcceptsRepeatedHeartRateSupplement() throws Exception {
+    TestAccount account = createAccount();
+    UUID runId = UUID.randomUUID();
+    HeartRateSample live =
+        new HeartRateSample(0, STARTED_AT.plusSeconds(10), 140, true, HeartRateSource.WATCH_LIVE);
+    Tracking ended = RunSamples.tracking().withHeartRateSamples(List.of(live));
+    sync(
+        account,
+        item(objectMapper, runId, "start", RunSamples.start()),
+        item(objectMapper, runId, "tracking", ended));
+
+    HeartRateSample filled =
+        new HeartRateSample(
+            1, STARTED_AT.plusSeconds(300), 135, true, HeartRateSource.HEALTH_CONNECT);
+    Tracking health = ended.withHeartRateSamples(List.of(live, filled));
+    assertEquals(
+        "APPLIED",
+        single(sync(account, item(objectMapper, runId, "tracking", health, 1)))
+            .get("status")
+            .asText());
+    assertEquals(List.of("HEART_RATE"), groups(runId));
+
+    // 워치 재전송 값이 1초 안의 Health Connect 표본을 대체해도 다시 받는다(013 FR-020).
+    HeartRateSample retry =
+        new HeartRateSample(
+            1, STARTED_AT.plusMillis(300_500), 138, true, HeartRateSource.WATCH_RETRY);
+    Tracking watch = ended.withHeartRateSamples(List.of(live, retry));
+    assertEquals(
+        "APPLIED",
+        single(sync(account, item(objectMapper, runId, "tracking", watch, 2)))
+            .get("status")
+            .asText());
+    assertEquals(List.of("HEART_RATE"), groups(runId));
     assertEquals(
         3,
         json(get(account, RUNS))

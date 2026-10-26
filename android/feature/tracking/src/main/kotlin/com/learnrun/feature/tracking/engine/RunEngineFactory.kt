@@ -57,7 +57,7 @@ class RunEngineFactory
                     session = session,
                     restored = restored,
                     policy = policy,
-                    policyInput = policyInput,
+                    policyInput = context.policyInput(policyInput),
                     config = config,
                     clock = clock,
                     monotonic = monotonic,

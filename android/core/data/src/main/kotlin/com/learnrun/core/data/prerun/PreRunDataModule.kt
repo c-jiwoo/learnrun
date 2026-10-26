@@ -1,8 +1,10 @@
 package com.learnrun.core.data.prerun
 
 import com.learnrun.core.data.prerun.location.GpsFixMonitor
+import com.learnrun.core.data.weather.WeatherRepositoryImpl
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
+import com.learnrun.core.domain.prerun.WeatherRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -19,4 +21,8 @@ abstract class PreRunDataModule {
     @Binds
     @Singleton
     abstract fun drafts(implementation: PreRunDraftRepositoryImpl): PreRunDraftRepository
+
+    @Binds
+    @Singleton
+    abstract fun weather(implementation: WeatherRepositoryImpl): WeatherRepository
 }
