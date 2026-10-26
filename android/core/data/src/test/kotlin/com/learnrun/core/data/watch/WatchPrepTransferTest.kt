@@ -246,5 +246,10 @@ class WatchPrepTransferTest {
             saved = envelope
             return DomainResult.Success(Unit)
         }
+
+        override suspend fun clear(): DomainResult<Unit> {
+            saved = null
+            return DomainResult.Success(Unit)
+        }
     }
 }

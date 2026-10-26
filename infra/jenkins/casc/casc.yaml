@@ -85,9 +85,11 @@ jobs:
               gitlab {
                 triggerOnPush(true)
                 triggerOnMergeRequest(true)
-                // MR에 새 커밋이 올라온 update 이벤트도 빌드한다. false면 플러그인이 update를 버린다.
+                // MR에 새 커밋이 올라온 update 이벤트를 빌드한다. 제목·설명·라벨만 바뀐 update는 빌드하지 않는다.
                 triggerOnlyIfNewCommitsPushed(true)
-                triggerOpenMergeRequestOnPush('never')
+                // 'never'면 gitlab-plugin이 열린 MR의 update 이벤트를 위 설정보다 먼저 거절한다(T181). 'both'는 dev push마다
+                // 열린 MR 전부를 다시 빌드해 대기열이 넘치므로 소스 브랜치 push만 받는다.
+                triggerOpenMergeRequestOnPush('source')
                 // MR 댓글 /jenkins로 다시 빌드한다. Draft를 ready로 바꿀 때(mr skill)와 빌드가 안 돌았을 때 쓴다.
                 triggerOnNoteRequest(true)
                 noteRegex('^\\s*/jenkins\\s*$')

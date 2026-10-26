@@ -130,7 +130,7 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 
 ## R12. 알림 설정 저장과 동기화
 
-- **Decision**: `PUT /me/notification-settings` 한 번으로 `enabled`, `notificationTime`, `notificationDays`, `notificationDeviceId`를 저장한다. 서버는 시간·요일을 001 `user_profiles`에, 켜짐·기기를 012 `notification_settings`에 한 트랜잭션으로 쓰고 profile revision도 올린다. 켜려면 시간과 요일 1개 이상이 필요하며 없으면 422 `DAYS_REQUIRED`(FR-021). 앱은 Room에 먼저 쓰고 outbox로 보낸다. 충돌은 001 profile과 같은 서버 수신 순서 last-write다. 저장 직후 앱은 기존 예약을 취소하고 새 설정으로 다시 예약한다(FR-023). 초기 시간 선택 값은 07:00(spec 초안)이고 저장 전 화면 기본값일 뿐 profile에 미리 쓰지 않는다.
+- **Decision**: `PUT /me/notification-settings` 한 번으로 `enabled`, `notificationTime`, `notificationDays`, `notificationDeviceId`를 저장한다. 서버는 시간·요일을 001 `user_profiles`에, 켜짐·기기를 012 `notification_settings`에 한 트랜잭션으로 쓴다. profile revision은 올리지 않는다(2026-10-23 구현 결정). 올리면 앱의 001 profile 동기화가 오래된 revision으로 409를 받고, 다른 기기는 어차피 이 API를 다시 읽어 시간·요일을 맞춘다. 켜려면 시간과 요일 1개 이상이 필요하며 없으면 422 `DAYS_REQUIRED`(FR-021). 앱은 Room에 먼저 쓰고 outbox로 보낸다. 충돌은 001 profile과 같은 서버 수신 순서 last-write다. 저장 직후 앱은 기존 예약을 취소하고 새 설정으로 다시 예약한다(FR-023). 초기 시간 선택 값은 07:00(spec 초안)이고 저장 전 화면 기본값일 뿐 profile에 미리 쓰지 않는다.
 - **Rationale**: 켜짐과 시간·요일이 다른 요청으로 나뉘면 한쪽만 반영되는 중간 상태가 생긴다. 저장 위치는 spec FR-022·002 FR-026이 정한 대로 나눈다.
 - **Alternatives considered**: 001 `PATCH /me/profile`과 012 endpoint를 따로 부르는 방식은 부분 실패를 다뤄야 한다.
 

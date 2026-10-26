@@ -1,0 +1,282 @@
+package com.learnrun.wear.run
+
+import com.learnrun.core.data.watch.StoredWatchRun
+import com.learnrun.core.data.watch.StoredWatchRunState
+import com.learnrun.core.data.watch.WatchPrepReceiver
+import com.learnrun.core.data.watch.WatchPrepStore
+import com.learnrun.core.data.watch.WearCheckpoint
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.domain.model.run.TrackingEndReason
+import com.learnrun.core.domain.tracking.LocationFix
+import com.learnrun.core.domain.watch.WatchPrepEnvelope
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.watch.WatchScenarios
+import com.learnrun.wear.sensor.WearGpsState
+import com.learnrun.wear.sensor.WearSensorSample
+import com.learnrun.wear.storage.StoredWatchRunStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+
+/** 013 US6: 화면 우선순위(복구 → 준비값 → 요약), 전송 대기 기록이 새 달리기를 막지 않음, 이어 가기·끝내기, 중간 저장, 완료 저장 복원. */
+class WearRunControllerTest {
+    @TempDir
+    lateinit var dir: File
+
+    private val startedAt: Instant = WatchScenarios.STARTED_AT
+    private val clock = FixedClock(startedAt.plusSeconds(3_600), ZoneId.of("Asia/Seoul"))
+    private val prepStore = FakePrepStore()
+    private val store by lazy { StoredWatchRunStore(File(dir, StoredWatchRunStore.DIRECTORY)) }
+    private var finishedCalls = 0
+
+    private fun envelope(
+        runId: RunId = WatchScenarios.RUN_ID,
+        at: Instant = startedAt,
+    ): WatchPrepEnvelope = WatchScenarios.watchPrep(runId, at).let { WatchPrepEnvelope(it.request, it.snapshot, at.minusSeconds(30)) }
+
+    private fun TestScope.controller(device: FakeDevice) =
+        WearRunController(
+            prepReceiver = WatchPrepReceiver(prepStore, clock),
+            store = store,
+            device = device,
+            clock = clock,
+            scope = backgroundScope,
+            onFinished = { finishedCalls++ },
+        )
+
+    private fun TestScope.device() = FakeDevice { testScheduler.currentTime * 1_000_000 }
+
+    private fun completed(
+        rejected: Boolean = false,
+        runId: RunId = WatchScenarios.RUN_ID,
+        at: Instant = startedAt,
+    ): StoredWatchRun =
+        StoredWatchRun(
+            envelope(runId, at),
+            at,
+            StoredWatchRunState.COMPLETED,
+            Tracking.empty().copy(
+                endedAt = at.plusSeconds(600),
+                elapsedMs = 600_000,
+                movingMs = 600_000,
+                trackingEndReason = TrackingEndReason.USER,
+            ),
+            null,
+            rejected = rejected,
+        )
+
+    private fun recording(): StoredWatchRun {
+        val checkpoint =
+            WearCheckpoint(
+                at = startedAt.plusSeconds(120),
+                elapsedMs = 120_000,
+                movingMs = 120_000,
+                distanceMeters = 300.0,
+                nextSplitIndex = 0,
+                splitStartMovingMs = 0,
+                currentContinuousMs = 120_000,
+                maxContinuousMovingMs = 120_000,
+                durationGoalAchieved = false,
+                goalCompletedAt = null,
+                pauseKind = null,
+                paceCoachState = null,
+            )
+        return StoredWatchRun(
+            envelope(),
+            startedAt,
+            StoredWatchRunState.RECORDING,
+            Tracking.empty().copy(elapsedMs = 120_000, movingMs = 120_000, distanceMeters = 300.0),
+            checkpoint,
+        )
+    }
+
+    @Test
+    fun `전송 대기 기록이 있어도 준비값이 있으면 시작 화면이고 거절된 기록은 대기 수에 넣지 않는다`() =
+        runTest {
+            prepStore.saved = envelope()
+            store.save(completed())
+            store.save(completed(rejected = true, runId = WatchScenarios.OTHER_RUN_ID, at = startedAt.plusSeconds(7_200)))
+            val device = device()
+            val controller = controller(device)
+
+            controller.refresh()
+            runCurrent()
+
+            val ready = controller.state.value as WearRunUiState.Ready
+            assertEquals(1, ready.pendingTransfers)
+            assertEquals(1, device.prepared)
+            // 화면을 여닫아도 GPS 준비는 한 번만 띄운다.
+            controller.refresh()
+            runCurrent()
+            assertEquals(1, device.prepared)
+        }
+
+    @Test
+    fun `기록 중이던 보관 기록이 있으면 복구 질문이 준비값보다 먼저다`() =
+        runTest {
+            prepStore.saved = envelope()
+            store.save(recording())
+            val controller = controller(device())
+
+            controller.refresh()
+
+            val recovery = controller.state.value as WearRunUiState.Recovery
+            assertEquals(300.0, recovery.prompt.distanceMeters)
+            assertEquals(startedAt.plusSeconds(120), recovery.prompt.lastCheckpointAt)
+        }
+
+    @Test
+    fun `준비값이 없고 끝난 기록만 있으면 요약을 보이고 둘 다 없으면 준비 안내를 보인다`() =
+        runTest {
+            val controller = controller(device())
+            controller.refresh()
+            assertEquals(WearRunUiState.NoPrep(0), controller.state.value)
+
+            store.save(completed())
+            controller.refresh()
+
+            assertTrue(controller.state.value is WearRunUiState.Summary)
+        }
+
+    @Test
+    fun `이어 가면 중간 저장 지점부터 달리고 끝내면 그 지점에서 끝낸 것으로 보관한다`() =
+        runTest {
+            store.save(recording())
+            val device = device()
+            val continued = controller(device)
+            continued.refresh()
+
+            continued.recover(continueRun = true)
+            runCurrent()
+
+            val running = continued.state.value as WearRunUiState.Running
+            assertEquals(300.0, running.snapshot.distanceMeters)
+            assertEquals(1, device.started)
+            continued.finish()
+            runCurrent()
+            assertEquals(StoredWatchRunState.COMPLETED, store.get(WatchScenarios.RUN_ID)?.state)
+
+            store.save(recording())
+            val discarded = controller(device)
+            discarded.refresh()
+            discarded.recover(continueRun = false)
+            runCurrent()
+
+            val saved = store.get(WatchScenarios.RUN_ID)!!
+            assertEquals(StoredWatchRunState.COMPLETED, saved.state)
+            assertEquals(startedAt.plusSeconds(120), saved.tracking.endedAt)
+            assertEquals(TrackingEndReason.APP_EXIT, saved.tracking.trackingEndReason)
+            assertEquals(2, finishedCalls)
+        }
+
+    @Test
+    fun `GPS가 잡힌 뒤 시작하면 10초마다 중간 저장하고 끝내면 완료로 보관한 채 시작 화면으로 돌아온다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device()
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Failure)
+
+            device.gps.value = WearGpsState.READY
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Success)
+            assertEquals(1, device.started)
+            assertEquals(listOf(true), device.keepAlive)
+
+            advanceTimeBy(10_600)
+            runCurrent()
+            val checkpoint = store.get(WatchScenarios.RUN_ID)!!.checkpoint
+            assertNotNull(checkpoint)
+            assertTrue(checkpoint!!.elapsedMs >= 10_000)
+
+            // 파일이 읽기 실패로 지워져도 완료 저장은 메모리 값으로 다시 쓴다.
+            store.delete(WatchScenarios.RUN_ID)
+            controller.finish()
+            runCurrent()
+
+            val saved = store.get(WatchScenarios.RUN_ID)!!
+            assertEquals(StoredWatchRunState.COMPLETED, saved.state)
+            assertNotNull(saved.tracking.endedAt)
+            assertNull(saved.checkpoint)
+            assertEquals(listOf(true, false), device.keepAlive)
+            val ready = controller.state.value as WearRunUiState.Ready
+            assertEquals(1, ready.pendingTransfers)
+            assertEquals(1, finishedCalls)
+        }
+
+    private class FakePrepStore : WatchPrepStore {
+        var saved: WatchPrepEnvelope? = null
+
+        override suspend fun read(): DomainResult<WatchPrepEnvelope?> = DomainResult.Success(saved)
+
+        override suspend fun write(envelope: WatchPrepEnvelope): DomainResult<Unit> {
+            saved = envelope
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun clear(): DomainResult<Unit> {
+            saved = null
+            return DomainResult.Success(Unit)
+        }
+    }
+
+    private class FakeDevice(
+        private val nanos: () -> Long,
+    ) : WearRunDevice {
+        val gps = MutableStateFlow(WearGpsState.SEARCHING)
+        var prepared = 0
+        var started = 0
+        val keepAlive = mutableListOf<Boolean>()
+        val haptics = mutableListOf<WearHaptic>()
+
+        override val gpsState: StateFlow<WearGpsState> get() = gps
+
+        override fun locations(): Flow<LocationFix> = MutableSharedFlow()
+
+        override fun speeds(): Flow<Pair<Long, Double>> = MutableSharedFlow()
+
+        override fun samples(): Flow<WearSensorSample> = MutableSharedFlow()
+
+        override suspend fun prepare() {
+            prepared++
+        }
+
+        override suspend fun start() {
+            started++
+        }
+
+        override suspend fun pause() = Unit
+
+        override suspend fun resume() = Unit
+
+        override suspend fun end() = Unit
+
+        override fun elapsedRealtimeNanos(): Long = nanos()
+
+        override fun vibrate(haptic: WearHaptic) {
+            haptics += haptic
+        }
+
+        override fun keepAlive(on: Boolean) {
+            keepAlive += on
+        }
+    }
+}

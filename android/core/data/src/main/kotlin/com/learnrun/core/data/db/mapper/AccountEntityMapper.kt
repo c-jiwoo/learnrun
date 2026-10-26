@@ -55,6 +55,8 @@ fun UserProfile.toEntity(
         notificationDays = notificationDays,
         watchConnected = watchConnected,
         friendNotificationPublic = friendNotificationPublic,
+        friendNotificationReceive = friendNotificationReceive,
+        friendSharePromptedAt = friendSharePromptedAt,
         revision = revision,
         updatedAt = updatedAt,
     )
@@ -77,6 +79,8 @@ fun UserProfileEntity.toDomain(): UserProfile =
         notificationDays = notificationDays,
         watchConnected = watchConnected,
         friendNotificationPublic = friendNotificationPublic,
+        friendNotificationReceive = friendNotificationReceive,
+        friendSharePromptedAt = friendSharePromptedAt,
     )
 
 fun GoalChangeReservation.toEntity(): GoalChangeReservationEntity =
