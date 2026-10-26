@@ -139,6 +139,7 @@ class GrowthSeriesBuilder {
                 buildList {
                     val target = measurement.goal?.distanceMeters ?: run.start.targetDistanceMeters
                     if (target != null && measurement.distanceMeters >= target) add(actual(run, measurement))
+                    measurement.estimatedTargetTimeMs?.let { add(point(run, measurement, GrowthMetric.RECORD_ESTIMATE, it.toDouble())) }
                 }
             }
 
