@@ -17,6 +17,11 @@
     <string name="run_title">달리기</string>
     <!-- 002 온보딩 첫 화면 자리 -->
     <string name="onboarding_placeholder_title">온보딩</string>
+    <!-- 온보딩을 마치지 않고 홈·달리기·측정 시작에 들어오면 온보딩으로 돌리며 보여 준다(002 FR-024) -->
+    <string name="onboarding_gate_message">온보딩을 마쳐요</string>
+    <!-- 012 달리기 알림 안내가 들어오기 전 온보딩 알림 단계 자리 -->
+    <string name="onboarding_reminder_placeholder_title">달리기 알림</string>
+    <string name="onboarding_reminder_skip">건너뛰기</string>
     <string name="destination_placeholder_message">아직 준비 중인 화면이에요.</string>
 
     <!-- 설정 그룹 (FR-027). 순서는 SettingsGroup enum 순서를 따른다. -->
