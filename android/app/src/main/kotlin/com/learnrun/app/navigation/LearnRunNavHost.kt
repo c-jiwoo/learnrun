@@ -303,7 +303,8 @@ fun LearnRunNavHost(
             ?.destination
             ?.route
     val snackbarHostState = remember { SnackbarHostState() }
-    val completedFlow = remember(onboardingCompleted) { onboardingCompleted ?: flowOf(null) }
+    // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
+    val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
     val completed by completedFlow.collectAsStateWithLifecycle(initialValue = null)
     OnboardingGate(
         completed = if (signedIn) completed else null,

@@ -3,6 +3,8 @@ package com.learnrun.app.navigation
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,7 +18,10 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.feature.onboarding.OnboardingRoutes
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,6 +54,8 @@ class OnboardingGateNavigationTest {
     private fun show(
         signedIn: Boolean = true,
         graph: OnboardingGraph? = fakeGraph,
+        signedInState: State<Boolean>? = null,
+        source: Flow<Boolean> = completed,
     ) {
         composeRule.setContent {
             navController = rememberNavController()
@@ -56,11 +63,11 @@ class OnboardingGateNavigationTest {
                 LearnRunNavHost(
                     hasValidMeasurement = false,
                     navController = navController,
-                    signedIn = signedIn,
+                    signedIn = signedInState?.value ?: signedIn,
                     signupScreen = { onFinished ->
                         Button(onClick = { onFinished(true) }, modifier = Modifier.testTag(SIGNUP)) { Text("가입") }
                     },
-                    onboardingCompleted = completed,
+                    onboardingCompleted = source,
                     onboardingGraph = graph,
                 )
             }
@@ -99,6 +106,22 @@ class OnboardingGateNavigationTest {
 
         composeRule.onNodeWithTag(NavigationTestTags.STAGE_LOCKED).assertIsDisplayed()
         composeRule.onNodeWithText("온보딩을 마쳐요").assertDoesNotExist()
+    }
+
+    @Test
+    fun `다른 계정으로 다시 로그인하면 새 계정 값이 오기 전에는 이전 계정 값으로 막지 않는다`() {
+        // 계정마다 값을 새로 내는 저장소처럼, 다시 구독해도 이전 값을 다시 주지 않는다.
+        val source = MutableSharedFlow<Boolean>()
+        val signedIn = mutableStateOf(true)
+        show(signedInState = signedIn, source = source)
+        composeRule.runOnIdle { runBlocking { source.emit(false) } }
+        composeRule.runOnIdle { assertEquals(OnboardingRoutes.RESUME, route()) }
+
+        composeRule.runOnIdle { signedIn.value = false }
+        composeRule.runOnIdle { signedIn.value = true }
+        composeRule.runOnIdle { navController.navigate(LearnRunRoutes.STAGE) }
+
+        composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE, route()) }
     }
 
     @Test
