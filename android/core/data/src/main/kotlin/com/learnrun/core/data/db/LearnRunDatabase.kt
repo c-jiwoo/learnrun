@@ -79,9 +79,10 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 8: 010 AI 피드백 feedback_results·feedback_reactions 표 추가(표만 늘어 AutoMigration).
  * - 9: 004 즉시 프로필 변경 근거와 적용한 프로필 목표 추가(수동 8→9 migration).
  * - 10: 009 기록 카드 record_cards 표 추가(표만 늘어 AutoMigration).
+ * - 11: 014 user_profiles에 friend_notification_receive(기본 1)·friend_share_prompted_at 열 추가(AutoMigration).
  */
 @Database(
-    version = 10,
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -90,6 +91,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11),
     ],
     entities = [
         UserEntity::class,

@@ -387,6 +387,8 @@ private fun UserProfile.toPatch(): ProfilePatch =
         notificationTime = Patch.Set(notificationTime),
         notificationDays = Patch.Set(notificationDays),
         friendNotificationPublic = Patch.Set(friendNotificationPublic),
+        friendNotificationReceive = Patch.Set(friendNotificationReceive),
+        friendSharePromptedAt = friendSharePromptedAt?.let { Patch.Set(it) } ?: Patch.Keep,
     )
 
 private fun com.learnrun.core.domain.model.run.Tracking.toPatch(): TrackingPatch =
