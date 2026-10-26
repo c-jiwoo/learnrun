@@ -224,6 +224,9 @@ private fun GrowthSeriesCard(series: GrowthSeries) {
     val label = seriesLabel(series)
     val points = series.points.sortedBy { it.at }
     var selected by remember(series.key) { mutableStateOf<String?>(null) }
+    if (selected != null && points.none { "${it.sourceRunId}_${it.measurementId}" == selected }) {
+        selected = null
+    }
     LearnRunCard {
         GrowthTitle(label)
         if (points.count { it.valueState == GrowthValueState.VALUE && it.value != null } == 1) {

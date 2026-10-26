@@ -10,16 +10,20 @@ import com.learnrun.core.domain.records.GrowthView
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.fixtures.records.RecordsScenario
 import com.learnrun.core.fixtures.records.RecordsScenarios
+import com.learnrun.feature.records.growth.GrowthState
 import com.learnrun.feature.records.growth.GrowthViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -129,6 +133,71 @@ class GrowthViewModelTest {
         }
 
     @Test
+    fun `delayed requery and unavailable selection corrections retain displayed view without loading flashes`() =
+        runTest(dispatcher) {
+            val applied = MutableStateFlow(growthView(Axis.DISTANCE))
+            val repository = GrowthRepository(applied, initialDelayMs = 100)
+            val vm = model(repository)
+            val emissions = mutableListOf<GrowthState>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { emissions += it } }
+            runCurrent()
+            assertEquals(GrowthState(), vm.state.value)
+            advanceTimeBy(100)
+            runCurrent()
+            val firstLoaded = emissions.lastIndex
+            val initial = vm.state.value
+            vm.selectAxis(Axis.RECORD)
+            runCurrent()
+            assertEquals(initial, vm.state.value)
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(
+                Axis.RECORD,
+                vm.state.value.view!!
+                    .axis,
+            )
+            vm.selectTargetDistance(3_000.0)
+            runCurrent()
+            assertEquals(
+                5_000.0,
+                vm.state.value.view!!
+                    .targetDistanceMeters,
+            )
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(
+                3_000.0,
+                vm.state.value.view!!
+                    .targetDistanceMeters,
+            )
+            val selected = vm.state.value
+            applied.value = applied.value.copy(availableTargetDistancesMeters = listOf(5_000.0))
+            runCurrent()
+            assertEquals(Axis.RECORD to null, repository.calls.last())
+            assertEquals(selected, vm.state.value)
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(
+                5_000.0,
+                vm.state.value.view!!
+                    .targetDistanceMeters,
+            )
+            val correctedDistance = vm.state.value
+            applied.value = applied.value.copy(availableAxes = listOf(Axis.DURATION), axis = Axis.DURATION)
+            runCurrent()
+            assertEquals(null to null, repository.calls.last())
+            assertEquals(correctedDistance, vm.state.value)
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(
+                Axis.DURATION,
+                vm.state.value.view!!
+                    .axis,
+            )
+            assertTrue(emissions.drop(firstLoaded).all { it.view != null && !it.failed })
+        }
+
+    @Test
     fun `synchronous unavailable port is an error and retry can collect a working port`() =
         runTest(dispatcher) {
             val repository = GrowthRepository(MutableStateFlow(growthView(Axis.DISTANCE)))
@@ -151,6 +220,7 @@ class GrowthViewModelTest {
 
 private class GrowthRepository(
     val applied: MutableStateFlow<GrowthView>,
+    val initialDelayMs: Long = 0,
 ) : RecordsReadRepository by UiRecordsRepository(null) {
     val calls = mutableListOf<Pair<Axis?, Double?>>()
     var unavailable = false
@@ -161,12 +231,18 @@ private class GrowthRepository(
     ): Flow<GrowthView> {
         calls += axis to targetDistanceMeters
         if (unavailable) throw UnsupportedOperationException("growth data pending")
-        return applied.map { view ->
-            view.copy(
-                axis = axis ?: view.axis,
-                targetDistanceMeters =
-                    targetDistanceMeters ?: view.targetDistanceMeters,
-            )
-        }
+        return applied
+            .map { view ->
+                val selectedAxis = axis ?: view.axis
+                view.copy(
+                    axis = selectedAxis,
+                    targetDistanceMeters =
+                        if (selectedAxis == Axis.RECORD) {
+                            targetDistanceMeters ?: view.targetDistanceMeters ?: view.availableTargetDistancesMeters.lastOrNull()
+                        } else {
+                            null
+                        },
+                )
+            }.onStart { delay(initialDelayMs) }
     }
 }

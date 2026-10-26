@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
@@ -53,8 +52,7 @@ class GrowthViewModel(
                                 emit(GrowthState(view))
                             }
                         }
-                    }.onStart { emit(GrowthState()) }
-                    .catch { emit(GrowthState(failed = true)) }
+                    }.catch { emit(GrowthState(failed = true)) }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GrowthState())
 
     fun selectAxis(axis: Axis) {

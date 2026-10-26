@@ -1,5 +1,6 @@
 package com.learnrun.feature.records
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -189,6 +190,41 @@ class GrowthScreenTest {
         visible("당시 현재 ${incomplete.start.currentStageNumber}단계 · 선택 ${incomplete.start.selectedStageNumber}단계")
         visible("도전 대상 ${incomplete.start.challengeStageNumber}단계")
         visible("미통과 · 승급 반영 안 됨")
+    }
+
+    @Test
+    fun `selected live point updates details and removal clears selection before reintroduction`() {
+        val bundle = RecordsScenarios.generate(RecordsScenario.RECORD_CALCULATING).foundation
+        val pending = bundle.runs.single { it.kind == RunKind.CHALLENGE }
+        val key = SeriesKey(Axis.RECORD, GrowthMetric.RECORD_ACTUAL, 5_000.0, null)
+        val point = growthPoint(pending, key, null).copy(valueState = GrowthValueState.CALCULATING)
+        val completed =
+            RecordsScenarios
+                .generate(RecordsScenario.RECORD_SPLIT, seed = RecordsScenarios.SEED + 1)
+                .foundation.runs
+                .first { it.kind == RunKind.CHALLENGE }
+        val measured = completed.report!!.targetDistanceMeasurement!!
+        val remaining = growthPoint(completed, key, measured.movingMs.toDouble())
+        val series = GrowthSeries(key, listOf(point, remaining), true)
+        val view = mutableStateOf(growthView(Axis.RECORD, listOf(series)))
+        compose.setContent { LearnRunTheme { GrowthScreen(GrowthState(view.value), {}, {}, {}) } }
+        val tag = "growth_point_${pending.id}_${GrowthMetric.RECORD_ACTUAL}"
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        visible("저장된 값 · 계산 중")
+        val supplemented =
+            series.copy(
+                points = listOf(point.copy(value = measured.movingMs.toDouble(), valueState = GrowthValueState.VALUE), remaining),
+            )
+        compose.runOnIdle { view.value = view.value.copy(series = listOf(supplemented)) }
+        visible("저장된 값 · ${durationText(measured.movingMs)}")
+        compose.onNodeWithText("저장된 값 · 계산 중").assertDoesNotExist()
+        compose.runOnIdle { view.value = view.value.copy(series = listOf(series.copy(points = listOf(remaining)))) }
+        compose.onNodeWithText("저장된 값", substring = true).assertDoesNotExist()
+        compose.runOnIdle { view.value = view.value.copy(series = listOf(supplemented)) }
+        compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("저장된 값", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag(tag).performClick()
+        visible("저장된 값 · ${durationText(measured.movingMs)}")
     }
 
     @Test
