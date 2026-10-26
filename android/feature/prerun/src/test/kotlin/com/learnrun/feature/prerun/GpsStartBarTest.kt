@@ -1,20 +1,19 @@
 package com.learnrun.feature.prerun
 
-import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.prerun.PreRunValidator
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
@@ -26,13 +25,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /** 스테이지·측정 공통 GPS 상태와 시작 버튼·권한 복구 조작을 검증한다. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GpsStartBarTest {
     @get:Rule val composeRule = createComposeRule()
     private var state by mutableStateOf(PreRunState(PreRunScreenMode.STAGE))
@@ -40,6 +36,18 @@ class GpsStartBarTest {
     private var starts = 0
     private var backs = 0
     private var resolved: PermissionCardKind? = null
+
+    @Test fun `만료된 체크인의 재확인 안내와 비활성 시작 버튼을 표시한다`() {
+        state =
+            state.copy(
+                gps = GpsStatus.READY,
+                primaryAction = PreRunPrimaryAction.Start(false),
+                error = DomainError.Validation(PreRunValidator.CHECK_IN_EXPIRED, "checkIn"),
+            )
+        show()
+        composeRule.onNodeWithText("체크인 시간이 지났어요. 다시 확인해 주세요").assertIsDisplayed()
+        composeRule.onNodeWithText("달리기 시작").assertIsNotEnabled()
+    }
 
     private fun show() {
         composeRule.setContent {
@@ -68,13 +76,6 @@ class GpsStartBarTest {
             notice = true
         }
         composeRule.onNodeWithText("잡혔어요").assertIsDisplayed()
-        File(System.getProperty("java.io.tmpdir"), "learnrun-u3-gps-ready.png").outputStream().use {
-            composeRule
-                .onNodeWithTag(PreRunTestTags.SCREEN)
-                .captureToImage()
-                .asAndroidBitmap()
-                .compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
         composeRule.onNodeWithText("바로 출발하면 첫 100~200m 기록이 튈 수 있어요").assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsEnabled().performClick()
         assertEquals(1, starts)
@@ -83,6 +84,23 @@ class GpsStartBarTest {
         }
         composeRule.onNodeWithText("하늘이 보이는 곳으로 나가 보세요").assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
+    }
+
+    @Test
+    fun watchStartWaitReplacesGpsStatusAndKeepsStartDisabled() {
+        state =
+            state.copy(
+                gps = GpsStatus.READY,
+                waitingForWatchStart = true,
+                primaryAction = PreRunPrimaryAction.Start(false),
+            )
+        show()
+        composeRule.onNodeWithText("워치 연결을 확인하고 있어요").assertIsDisplayed()
+        composeRule.onNodeWithText("잡혔어요").assertDoesNotExist()
+        composeRule.onNodeWithTag(PreRunTestTags.PRIMARY_ACTION).assertIsNotEnabled()
+        composeRule.runOnIdle { state = state.copy(waitingForWatchStart = false) }
+        composeRule.onNodeWithText("워치 연결을 확인하고 있어요").assertDoesNotExist()
+        composeRule.onNodeWithText("잡혔어요").assertIsDisplayed()
     }
 
     @Test

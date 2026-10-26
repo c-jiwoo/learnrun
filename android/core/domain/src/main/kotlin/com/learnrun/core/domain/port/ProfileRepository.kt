@@ -51,6 +51,8 @@ data class ProfilePatch(
     val notificationTime: Patch<LocalTime?> = Patch.Keep,
     val notificationDays: Patch<kotlin.collections.Set<Int>> = Patch.Keep,
     val friendNotificationPublic: Patch<Boolean> = Patch.Keep,
+    // 013이 워치 연결·해제 때만 쓴다. 연결 이력이며 현재 연결 상태는 013 WatchStatusProvider가 준다.
+    val watchConnected: Patch<Boolean> = Patch.Keep,
 )
 
 /** 목표 변경 예약 입력. field는 [newValue]에서 정해진다. */

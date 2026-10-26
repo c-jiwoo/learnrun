@@ -83,8 +83,10 @@ import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
+import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
+import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -93,6 +95,7 @@ import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.core.domain.tracking.PolicyView
 import com.learnrun.core.domain.tracking.RunSessionController
+import com.learnrun.core.domain.watch.HeartRatePolicy
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.core.domain.watch.WatchStatusProvider
@@ -115,6 +118,7 @@ import com.learnrun.feature.prerun.PreRunEntry
 import com.learnrun.feature.prerun.PreRunRoute
 import com.learnrun.feature.prerun.PreRunSlots
 import com.learnrun.feature.prerun.PreRunViewModel
+import com.learnrun.feature.prerun.settings.AutoPauseSetting
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
 import com.learnrun.feature.prerun.usecase.PreRunDraftSession
 import com.learnrun.feature.prerun.usecase.SendToWatch
@@ -230,6 +234,7 @@ object NavigationTestTags {
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
 // voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
+// watchSettings: 설정 "워치" 화면(013). 뒤로 가기 콜백을 받는다. 없으면 자리 표시 화면이다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean = false,
@@ -254,6 +259,7 @@ fun LearnRunNavHost(
     )? =
         null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
+    watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
@@ -261,6 +267,7 @@ fun LearnRunNavHost(
     stageAccountId: Id? = null,
     profiles: ProfileRepository? = null,
     preRunDrafts: PreRunDraftRepository? = null,
+    preRunWeather: WeatherRepository? = null,
     preRunClock: Clock = SystemClock,
     preRunIds: IdGenerator = RandomIdGenerator,
     preRunController: RunSessionController? = null,
@@ -510,6 +517,7 @@ fun LearnRunNavHost(
             composable(LearnRunRoutes.SETTINGS) {
                 SettingsScreen(
                     featureFlags = featureFlags,
+                    autoPauseItem = profiles?.let { repository -> { AutoPauseSetting(repository) } },
                     onItemClick = { item ->
                         // "목표·달리기"의 "실력 재기"는 003 재측정 진입으로 간다(FR-018).
                         navController.navigate(
@@ -602,6 +610,7 @@ fun LearnRunNavHost(
                             stages = stages,
                             accountId = stageAccountId,
                             drafts = preRunDrafts,
+                            weather = preRunWeather,
                             clock = preRunClock,
                             ids = preRunIds,
                             controller = preRunController,
@@ -633,6 +642,7 @@ fun LearnRunNavHost(
                     stages = stages,
                     accountId = stageAccountId,
                     drafts = preRunDrafts,
+                    weather = preRunWeather,
                     clock = preRunClock,
                     ids = preRunIds,
                     controller = preRunController,
@@ -662,6 +672,7 @@ fun LearnRunNavHost(
                     stages = stages,
                     accountId = stageAccountId,
                     drafts = preRunDrafts,
+                    weather = preRunWeather,
                     clock = preRunClock,
                     ids = preRunIds,
                     controller = preRunController,
@@ -756,6 +767,11 @@ fun LearnRunNavHost(
                         // 006 음성 안내 켜기·끄기(FR-022).
                         item == SettingsItem.VOICE_GUIDE && voiceGuideSettings != null -> {
                             voiceGuideSettings()
+                        }
+
+                        // 013 워치·Health Connect 연결(US1).
+                        item == SettingsItem.WATCH && watchSettings != null -> {
+                            watchSettings { navController.popBackStack() }
                         }
 
                         permissionStateProvider == null -> {
@@ -926,6 +942,7 @@ private fun PreRunStart(
     stages: StageRepository?,
     accountId: Id?,
     drafts: PreRunDraftRepository?,
+    weather: WeatherRepository?,
     clock: Clock,
     ids: IdGenerator,
     controller: RunSessionController?,
@@ -943,7 +960,14 @@ private fun PreRunStart(
 ) {
     val profileFlow = remember(profiles) { profiles?.observe() ?: flowOf(null) }
     val stageFlow = remember(stages) { stages?.observe() ?: flowOf(null) }
-    // 013 실제 어댑터가 들어오기 전에는 미페어링으로 본다. production에 Fake를 주입하지 않는다.
+    // 별도 심박 기준을 받지 않은 production 진입은 013의 같은 정책으로 007 입력을 채운다.
+    val intervalHeartRateBasis =
+        remember(profileFlow, heartRateBasis, clock) {
+            combine(profileFlow, heartRateBasis) { profile, supplied ->
+                supplied ?: profile?.let { HeartRatePolicy.maxHeartRate(it.birthYear, clock.now().atZone(clock.zoneId()).year) }
+            }
+        }
+    // production은 013의 실제 연결 상태를 주입한다. 테스트 등 port가 없는 진입만 미페어링으로 본다.
     val watchFlow = remember(watchStatus) { watchStatus?.observe() ?: flowOf(WatchStatus.NOT_PAIRED) }
     val viewModel =
         viewModel(key = "prerun-$accountId") {
@@ -953,7 +977,7 @@ private fun PreRunStart(
                     reader,
                     profiles = profileFlow,
                     stages = stageFlow,
-                    heartRateBasis = heartRateBasis,
+                    heartRateBasis = intervalHeartRateBasis,
                     watchStatuses = watchFlow,
                 ),
                 if (accountId != null && drafts != null) PreRunDraftSession(accountId, entry, drafts, clock, ids) else null,
@@ -965,9 +989,13 @@ private fun PreRunStart(
                         null
                     },
                 profiles = profileFlow,
+                profileRepository = profiles,
                 gps = gps,
+                // 저장소가 없으면(테스트·미로그인) 날씨 없이 시작할 수 있게 실패로 둔다.
+                weather = weather?.forecasts() ?: flowOf(WindForecast.Unavailable),
                 gpsMonitor = gpsMonitor,
                 onGpsQuality = { Log.d("PreRun", "출발 준비 GPS 정확도=${it.accuracyMeters}m") },
+                onMetric = { Log.i("PreRunMetric", it.toString()) },
                 onOpenRun = { event ->
                     if (event.cleanupError != null) {
                         Log.w("PreRun", "달리기는 시작됐지만 준비 초안 정리에 실패했습니다: ${event.cleanupError}")

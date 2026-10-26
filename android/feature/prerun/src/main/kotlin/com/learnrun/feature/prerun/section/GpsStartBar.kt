@@ -30,13 +30,22 @@ fun GpsStartBar(
     onStart: () -> Unit,
     onPermission: (PermissionCardKind) -> Unit,
     modifier: Modifier = Modifier,
+    waitingForWatchStart: Boolean = false,
 ) {
     Column(
         modifier.fillMaxWidth().padding(bottom = LearnRunTheme.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (gps != GpsStatus.NOT_USED) {
+        if (waitingForWatchStart) {
+            Text(
+                PreRunPhrases.text(PreRunPhrases.WATCH_START_WAIT),
+                Modifier.testTag("prerun_watch_start_wait"),
+                color = LearnRunTheme.colors.textSecondary,
+                style = LearnRunTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+            )
+        } else if (gps != GpsStatus.NOT_USED) {
             val phrase =
                 when (gps) {
                     GpsStatus.READY -> PreRunPhrases.GPS_READY
@@ -54,7 +63,7 @@ fun GpsStartBar(
                 )
             }
         }
-        if (showJumpNotice) {
+        if (showJumpNotice && !waitingForWatchStart) {
             Text(
                 PreRunPhrases.text(PreRunPhrases.GPS_JUMP_NOTICE),
                 Modifier.testTag("prerun_gps_jump_notice"),
@@ -66,7 +75,7 @@ fun GpsStartBar(
         val button = Modifier.testTag(PreRunTestTags.PRIMARY_ACTION)
         when (action) {
             is PreRunPrimaryAction.Start -> {
-                LearnRunPrimaryButton(stringResource(R.string.prerun_start), onStart, button, action.enabled)
+                LearnRunPrimaryButton(stringResource(R.string.prerun_start), onStart, button, action.enabled && !waitingForWatchStart)
             }
 
             is PreRunPrimaryAction.SendToWatch -> {
@@ -74,7 +83,7 @@ fun GpsStartBar(
                     stringResource(R.string.prerun_send_to_watch),
                     onStart,
                     button,
-                    action.enabled,
+                    action.enabled && !waitingForWatchStart,
                 )
             }
 
