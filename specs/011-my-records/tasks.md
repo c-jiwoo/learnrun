@@ -127,7 +127,7 @@ Epic: S15P31E104-217
 
 ### Tests for User Story 3
 
-- [ ] T042 [P] [US3] `GrowthSeriesBuilder` 단위 테스트: `DISTANCE_LINE`, `RECORD_SPLIT`(예상 점은 저장된 `estimatedTargetTimeMs` 그대로, null이면 예상 점 없음), `RECORD_CALCULATING`("계산 중"과 "판정 중" 분리), `DURATION_SPLIT`, `CONFIG_SPLIT`, `SINGLE_POINT`, `MISSING_INFO`, `INVALID_REASSESS`, `KEEP_LADDER`, `LOWER_STAGE_KEEP`, `LATE_OLD_LADDER`, `AXIS_CHANGED`. VALUE가 아닌 점과 RECORD_ESTIMATE는 선에 연결되지 않는지 검사한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilderTest.kt)
+- [x] T042 [P] [US3] `GrowthSeriesBuilder` 단위 테스트: `DISTANCE_LINE`, `RECORD_SPLIT`(예상 점은 저장된 `estimatedTargetTimeMs` 그대로, null이면 예상 점 없음), `RECORD_CALCULATING`("계산 중"과 "판정 중" 분리), `DURATION_SPLIT`, `CONFIG_SPLIT`, `SINGLE_POINT`, `MISSING_INFO`, `INVALID_REASSESS`, `KEEP_LADDER`, `LOWER_STAGE_KEEP`, `LATE_OLD_LADDER`, `AXIS_CHANGED`. VALUE가 아닌 점과 RECORD_ESTIMATE는 선에 연결되지 않는지 검사한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilderTest.kt)
 - [ ] T043 [P] [US3] Compose UI 테스트: 시간 축 두 영역 분리, "예상"·측정 거리 표시, "계산 중"·"판정 중", 이전 축 선택, 사다리 교체 이력(적용 주·시작 번호), "두 배"·"쉬지 않고 달린 시간" 문구 없음, 재측정 요구·알림 생성 0건 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/GrowthScreenTest.kt)
 
 ### Implementation for User Story 3
@@ -137,6 +137,8 @@ Epic: S15P31E104-217
 - [ ] T046 [US3] 성장 query와 `observeGrowth`를 구현한다. 유효 `measurement_results`(`estimatedTargetTimeMs` 포함), 도전 run snapshot·judgement, 009 `TargetDistanceMeasurement`, `ladder_replacement_history`를 읽고, 기본 축은 현재 `StageState.axis`, stage가 없으면 최근 유효 측정의 축을 쓴다. 프로필에 새 축·목표가 저장됐어도 사다리 갱신 전에는 기존 사다리 축을 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, RecordsReadRepositoryImpl.kt)
 - [ ] T047 [US3] 성장세 화면·ViewModel을 만든다. 축·목표 거리 선택과 이전 축 보기, 계열별 `LineChart`, 시간 축은 측정 구성별 "측정 지속 시간"과 별도 영역 "도전 이동 시간", 점 상세(당시 현재·선택·도전 단계, 목표, 판정·승급 반영), 기록 부족·정보 부족·실측 완주 없음 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/GrowthScreen.kt, GrowthViewModel.kt)
 - [ ] T048 [US3] 사다리 교체 이력 목록을 성장세 화면 아래에 붙인다(적용 주·시작 단계 번호, 교체 전 기록 보존) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/LadderHistoryList.kt)
+
+**T046 잔여 범위 — 연동 대기 (2026-10-26 사용자 결정)**: 현재 001 계약의 필수 측정 필드를 읽는 성장 조회는 구현·검증한다. `configuration`·`sustainedMs`가 없는 과거 측정의 실제 저장소 연동만 대기로 남기고, 001 계약·schema는 바꾸지 않는다. `MISSING_INFO`의 순수 계산·화면 처리와 실제 저장소 연동을 구분하며, 이 잔여 범위가 해소되기 전까지 T046은 완료 체크하지 않는다.
 
 **Checkpoint**: 성장세가 독립적으로 동작하고 US1·US2에 영향이 없다.
 
