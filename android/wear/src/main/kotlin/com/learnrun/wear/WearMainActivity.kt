@@ -4,19 +4,23 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.Text
 import com.learnrun.wear.connection.WearStatusPublisher
+import com.learnrun.wear.connection.WearWatchRuntime
+import com.learnrun.wear.run.WearRunController
+import com.learnrun.wear.ui.WearRunAction
+import com.learnrun.wear.ui.WearRunScreen
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class WearMainActivity : ComponentActivity() {
     private val statusPublisher by lazy { WearStatusPublisher(this) }
+    private val runController: WearRunController by lazy { WearWatchRuntime.get(this).runController }
 
     // phone 설정의 "워치에서 권한 허용"이 이 화면을 연다. 결과는 바로 phone에 올린다.
     private val permissionRequest =
@@ -28,20 +32,32 @@ class WearMainActivity : ComponentActivity() {
             permissionRequest.launch(WearStatusPublisher.EXERCISE_PERMISSIONS.toTypedArray())
         }
         setContent {
-            // 워치 화면은 013에서 붙인다.
             MaterialTheme {
                 AppScaffold {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(text = getString(R.string.app_name))
-                    }
+                    val state by runController.state.collectAsState()
+                    WearRunScreen(state = state, onAction = ::onAction)
                 }
             }
         }
     }
 
-    // OS 설정에서 권한을 바꾸고 돌아올 수 있어 화면 복귀마다 다시 올린다.
+    private fun onAction(action: WearRunAction) {
+        lifecycleScope.launch {
+            when (action) {
+                WearRunAction.Start -> runController.start()
+                WearRunAction.Pause -> runController.pause()
+                WearRunAction.Resume -> runController.resume()
+                WearRunAction.Finish -> runController.finish()
+                WearRunAction.Continue -> runController.recover(continueRun = true)
+                WearRunAction.Discard -> runController.recover(continueRun = false)
+            }
+        }
+    }
+
+    // OS 설정에서 권한을 바꾸고 돌아올 수 있어 화면 복귀마다 다시 올린다. 준비값·보관 기록도 다시 읽는다.
     override fun onResume() {
         super.onResume()
         statusPublisher.publish()
+        lifecycleScope.launch { runController.refresh() }
     }
 }
