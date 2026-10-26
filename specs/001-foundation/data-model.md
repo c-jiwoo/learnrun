@@ -51,7 +51,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | notificationTime, notificationDays | LocalTime?, Set<Int> | ISO 요일 1~7, 중복 금지. 알림 선택 시 시간·요일을 함께 저장한다. 켜짐 여부는 012 소유다. |
 | watchConnected, friendNotificationPublic | Boolean, Boolean | 초기 false. watchConnected는 사용자가 워치를 연결했는지 남긴 이력이며 현재 연결 상태(013 `WatchStatus`)를 대신하지 않는다. 013이 연결·해제 때 PATCH로 바꾼다. 친구 공개는 MVP2다. |
 
-축·목표 값·주간 빈도는 기존 profile이 활성화된 뒤 직접 덮어쓰지 않고 목표 변경 예약으로 보낸다. 닉네임·체중 등 즉시 적용 필드는 서버 수신 순서의 필드별 last-write다. PATCH의 필드 생략은 유지, nullable 필드의 명시적 null은 삭제다. profile 복원 응답에는 User.nickname과 stage·예약·이력을 함께 포함한다.
+주간 빈도는 스테이지 상태가 생긴 뒤 직접 덮어쓰지 않고 목표 변경 예약으로 보낸다(PATCH는 422 RESERVATION_REQUIRED). 축·목표 값·목표 거리는 스테이지 유무와 관계없이 PATCH로 바로 바꾼다(002 FR-018 개정, 2026-10-21). 닉네임·체중 등 즉시 적용 필드는 서버 수신 순서의 필드별 last-write다. PATCH의 필드 생략은 유지, nullable 필드의 명시적 null은 삭제다. profile 복원 응답에는 User.nickname과 stage·예약·이력을 함께 포함한다.
 
 ## 3. 목표 변경 예약 — GoalChangeReservation
 
@@ -213,7 +213,7 @@ Key Entities의 `달리기 기록 식별·시작 조건`과 `달리기 기록`�
 
 | 표·위치 | 필드·역할 |
 | --- | --- |
-| `outbox` / Room | `mutationId:Id`, `userId:Id`, `entityId:Id`, `kind`, `section`, `baseRevision:Long`, `localRevision:Long`, `payload`, `state`, `attempts:Int`, `nextAttemptAt:Instant?`, `lastError:String?`. run 저장과 원자적 추가. |
+| `outbox` / Room | `mutationId:Id`, `userId:Id`, `entityId:Id`, `kind`, `section`, `baseRevision:Long`, `localRevision:Long`, `payload`, `state`, `attempts:Int`, `nextAttemptAt:Instant?`, `lastError:String?`. run 저장과 원자적 추가. 다른 spec이 등록한 종류는 `kind=REGISTERED`, `section`=종류 이름이고 지정한 종류 바로 뒤에 보낸다(T152). |
 | `sync_cursors` / Room | 계정·stream별 opaque cursor. 응답 반영과 cursor 갱신을 한 트랜잭션에 넣는다. |
 | `sync_mutations` / PostgreSQL | `(userId, mutationId)` unique, payload hash·처리 결과·ack. 같은 mutation 다른 body는 409. |
 | `auth_sessions` / PostgreSQL | session id·user id·refresh hash·family id·만료·폐기 시각. refresh 재사용은 family 전체 폐기. |

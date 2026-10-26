@@ -14,6 +14,9 @@ enum class OutboxKind {
     FOUNDATION,
     RUN,
     WEIGHT,
+
+    // 다른 spec이 등록한 종류(T152). section이 RegisteredMutation.type이다.
+    REGISTERED,
 }
 
 /**
