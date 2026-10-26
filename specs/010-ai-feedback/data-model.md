@@ -36,7 +36,7 @@
 | firstSentAt, lastSentAt, completedAt | Instant? | 첫·마지막 외부 호출과 최종 상태 시각. |
 | latencyMs | Long? | `completedAt - firstSentAt`. 응답 시간(FR-021). |
 | leaseUntil, nextAttemptAt | Instant?, Instant? | worker lease와 재시도 예정 시각. |
-| failureReason | String? | `TIMEOUT`, `HTTP_5XX`, `HTTP_429`, `HTTP_4XX`, `NETWORK`, `FORMAT`, `EMPTY`, `TOO_LONG`, `NOT_KOREAN`, `COACH_RULE`, `PAIN_CAUSE`, `NUMBER_MISMATCH`, `ACTION_MISMATCH`, `CONSENT_*`, `PAUSED`. |
+| failureReason | String? | `TIMEOUT`, `HTTP_5XX`, `HTTP_429`, `HTTP_4XX`, `NETWORK`, `FORMAT`, `EMPTY`, `TOO_MANY`, `TOO_LONG`, `NOT_KOREAN`, `COACH_RULE`, `PAIN_CAUSE`, `NUMBER_MISMATCH`, `ACTION_MISMATCH`, `CONSENT_*`, `PAUSED`, `LEASE_EXPIRED`(호출 중 worker가 멈춰 lease가 지남), `WORKER_ERROR`, `RUN_INCOMPLETE`. 재시도 대기 중인 `PENDING` 행에는 첫 시도의 실패 사유가 남는다. |
 | validation | ValidationReport? | 검사별 통과 여부와 걸린 표현. JSONB. 보관 기간 후 또는 동의 철회 후 null. |
 | rawResponse | String? | provider 응답 원문(검토용). 보관 기간 후 또는 동의 철회 후 null. 로그에 남기지 않는다. |
 | providerName, providerModel | String, String? | `fake`/`gms`와 모델명. |

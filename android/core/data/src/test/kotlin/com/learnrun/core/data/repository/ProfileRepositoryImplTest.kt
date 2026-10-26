@@ -2,13 +2,19 @@ package com.learnrun.core.data.repository
 
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.entity.OutboxKind
+import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.GoalChangeField
 import com.learnrun.core.domain.model.GoalChangeStatus
 import com.learnrun.core.domain.model.GoalChangeValue
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.GoalChangeInput
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
@@ -27,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Duration
 import java.time.LocalDate
+import java.util.UUID
 
 // T043. RunFixtures.START(2026-10-19)는 서울 기준 월요일이다.
 @RunWith(RobolectricTestRunner::class)
@@ -45,6 +52,30 @@ class ProfileRepositoryImplTest {
 
     @After
     fun tearDown() = account.close()
+
+    private val onboarded =
+        ProfilePatch(
+            axis = Patch.Set(Axis.DURATION),
+            goal = Patch.Set(Goal(Axis.DURATION, durationMs = 1_800_000)),
+            weeklyFrequency = Patch.Set(3),
+        )
+
+    private val stage =
+        StageState(
+            userId = RunFixtures.USER_ID,
+            currentStageNumber = 1,
+            reachedAt = RunFixtures.START,
+            axis = Axis.DURATION,
+            maintenanceGoal = Goal(Axis.DURATION, durationMs = 600_000),
+            challengeGoal = Goal(Axis.DURATION, durationMs = 900_000),
+            targetPace = PaceRange(360.0, 480.0),
+            ladderId = Id(UUID.fromString("00000000-0000-4000-8000-000000000001")),
+            firstStageNumber = 1,
+            firstStageGoal = Goal(Axis.DURATION, durationMs = 600_000),
+            assessmentId = Id(UUID.fromString("00000000-0000-4000-8000-000000000002")),
+            weeklyCompletedRuns = 0,
+            belongingWeek = LocalDate.of(2026, 10, 19),
+        )
 
     private suspend fun reservations() =
         account.db
@@ -69,17 +100,58 @@ class ProfileRepositoryImplTest {
         }
 
     @Test
-    fun `온보딩 뒤 축·목표·주간 빈도 직접 변경은 RESERVATION_REQUIRED로 거절한다`() =
+    fun `워치 연결 여부는 온보딩 뒤에도 바로 바꾸고 profile outbox로 보낸다`() =
         runTest {
             repository.patch(ProfilePatch(weeklyFrequency = Patch.Set(3)))
 
-            val result = repository.patch(ProfilePatch(weeklyFrequency = Patch.Set(4)))
+            val result = repository.patch(ProfilePatch(watchConnected = Patch.Set(true)))
+
+            assertEquals(true, result.getOrNull()!!.watchConnected)
+            assertEquals(true, repository.observe().first().watchConnected)
+            assertTrue(account.outbox().any { it.payload.contains("\"watchConnected\":true") })
+        }
+
+    @Test
+    fun `스테이지가 없으면 온보딩 뒤에도 축·목표·주간 빈도를 바로 바꾼다`() =
+        runTest {
+            repository.patch(onboarded)
+
+            val result =
+                repository.patch(
+                    ProfilePatch(
+                        axis = Patch.Set(Axis.DISTANCE),
+                        goal = Patch.Set(Goal(Axis.DISTANCE, distanceMeters = 3_000.0)),
+                        weeklyFrequency = Patch.Set(4),
+                    ),
+                )
+
+            val profile = result.getOrNull()!!
+            assertEquals(Axis.DISTANCE, profile.axis)
+            assertEquals(4, profile.weeklyFrequency)
+        }
+
+    @Test
+    fun `스테이지가 있으면 주간 빈도 직접 변경만 RESERVATION_REQUIRED로 거절한다`() =
+        runTest {
+            repository.patch(onboarded)
+            account.db.stageDao().upsertStage(stage.toEntity())
+
+            val frequency = repository.patch(ProfilePatch(weeklyFrequency = Patch.Set(4)))
+            val goal = repository.patch(ProfilePatch(goal = Patch.Set(Goal(Axis.DURATION, durationMs = 2_400_000))))
+            val axis =
+                repository.patch(
+                    ProfilePatch(axis = Patch.Set(Axis.DISTANCE), goal = Patch.Set(Goal(Axis.DISTANCE, distanceMeters = 3_000.0))),
+                )
 
             assertEquals(
                 DomainResult.Failure(DomainError.Validation(ProfileRepositoryImpl.RESERVATION_REQUIRED, "weeklyFrequency")),
-                result,
+                frequency,
             )
-            assertEquals(3, repository.observe().first().weeklyFrequency)
+            assertTrue(goal is DomainResult.Success)
+            assertTrue(axis is DomainResult.Success)
+            val profile = repository.observe().first()
+            assertEquals(Axis.DISTANCE, profile.axis)
+            assertEquals(3, profile.weeklyFrequency)
         }
 
     @Test

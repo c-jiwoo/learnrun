@@ -1,13 +1,13 @@
 package com.learnrun.feature.report.di
 
 import com.learnrun.core.domain.common.Clock
-import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
-import com.learnrun.core.domain.fatigue.FatigueFinalizer
+import com.learnrun.core.domain.fatigue.report.FatigueSectionMapper
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.report.PendingReportFinalizer
 import com.learnrun.core.domain.report.ReportRuleSet
 import com.learnrun.core.domain.report.ReportRules
+import com.learnrun.core.domain.report.coaching.ImprovementHintProvider
 import com.learnrun.core.domain.report.judge.ReportJudgementEngine
 import com.learnrun.feature.report.usecase.ComparisonPhrase
 import com.learnrun.feature.report.usecase.CumulativeDistanceCard
@@ -39,20 +39,18 @@ object ReportModule {
     fun reportJudgementEngine(
         clock: Clock,
         rules: ReportRuleSet,
-    ): ReportJudgementEngine = ReportJudgementEngine(clock, ReportRules.from(rules))
+    ): ReportJudgementEngine =
+        ReportJudgementEngine(
+            clock,
+            ReportRules.from(rules),
+            improvementHintProvider = ImprovementHintProvider(FatigueSectionMapper::improvementHint),
+        )
 
     // 아래는 다른 spec 코드가 dev에 들어오기 전까지의 기본 바인딩이다. 들어오면 그 구현으로 바꾼다.
 
     /** 013 전: "워치만" 기록은 전송이 끝난 뒤 저장되므로 수신 완료로 본다. */
     @Provides
     fun watchReceiptStatus(): WatchReceiptStatus = WatchReceiptStatus { true }
-
-    /** 008 전: 마감하지 않는다. 종료 처리는 저장된 `tracking.fatigueEvaluation`으로 판정한다. */
-    @Provides
-    fun fatigueFinalizer(): FatigueFinalizer =
-        object : FatigueFinalizer {
-            override suspend fun finish(runId: RunId) = DomainResult.Failure(DomainError.Unavailable())
-        }
 
     /** 004 `JudgementApplier`가 report 저장을 Room으로 감시해 판정을 확정하므로 따로 부를 것이 없다. */
     @Provides

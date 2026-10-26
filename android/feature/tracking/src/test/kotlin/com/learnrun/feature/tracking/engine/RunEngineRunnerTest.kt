@@ -7,7 +7,10 @@ import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.core.domain.tracking.LocationUpdates
 import com.learnrun.core.fixtures.tracking.TrackingStarts
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
@@ -23,16 +26,172 @@ import org.junit.jupiter.api.Test
 // 입력 수집 예외와 FGS 시작 실패를 runner가 기록을 멈추지 않고 사유를 남겨 닫는지 본다(FR-004·FR-008).
 @OptIn(ExperimentalCoroutinesApi::class)
 class RunEngineRunnerTest {
+    @Test
+    fun `등록 완료 전에는 시작하지 않고 첫 fix 없이도 등록 후 시작한다`() =
+        runTest {
+            val registered = CompletableDeferred<Unit>()
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            val locations =
+                object : LocationUpdates {
+                    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
+                        flow {
+                            registered.await()
+                            onRegistered()
+                            awaitCancellation()
+                        }
+
+                    override fun availability(): Flow<LocationAvailability> = emptyFlow()
+                }
+            val runner = RunEngineRunner(h.engine, locations, emptyFlow(), h.clock, StandardTestDispatcher(testScheduler))
+            runner.launch(backgroundScope)
+            val result = async { runner.beginAfterLocationRegistered() }
+            runCurrent()
+            assertFalse(result.isCompleted)
+            assertEquals(com.learnrun.core.domain.tracking.RunSessionState.PREPARING, h.engine.currentState)
+            assertFalse(h.events.any { it is com.learnrun.core.domain.tracking.RunEvent.Started })
+
+            registered.complete(Unit)
+            runCurrent()
+
+            assertEquals(DomainResult.Success(Unit), result.await())
+            assertEquals(com.learnrun.core.domain.tracking.RunSessionState.RUNNING, h.engine.currentState)
+            assertFalse(h.engine.finished)
+        }
+
+    @Test
+    fun `등록 실패와 시간 초과는 START_FAILED로 닫고 성공하지 않는다`() =
+        runTest {
+            for (fails in listOf(true, false)) {
+                val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+                val locations =
+                    object : LocationUpdates {
+                        override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
+                            flow {
+                                if (fails) throw SecurityException("registration denied")
+                                awaitCancellation()
+                            }
+
+                        override fun availability(): Flow<LocationAvailability> = emptyFlow()
+                    }
+                val runner = RunEngineRunner(h.engine, locations, emptyFlow(), h.clock, StandardTestDispatcher(testScheduler))
+                runner.launch(backgroundScope)
+                val result = async { runner.beginAfterLocationRegistered() }
+                runCurrent()
+                if (!fails) {
+                    // 첫 5초가 지나도 구독이 살아 있으면 한 번 더 기다린다.
+                    advanceTimeBy(5_001)
+                    runCurrent()
+                    assertFalse(result.isCompleted)
+                    advanceTimeBy(5_000)
+                    runCurrent()
+                }
+                val error = (result.await() as DomainResult.Failure).error as DomainError.Validation
+                assertEquals(RunSessionControllerImpl.LOCATION_REGISTRATION_FAILED, error.code)
+                assertTrue(h.engine.finished)
+                assertEquals(
+                    TrackingEndReason.START_FAILED,
+                    h.store.finished
+                        .single()
+                        .trackingEndReason,
+                )
+                assertFalse(h.events.any { it is com.learnrun.core.domain.tracking.RunEvent.Started })
+            }
+        }
+
+    @Test
+    fun `등록이 첫 대기 시간을 넘겨도 두 번째 대기 안에 끝나면 시작한다`() =
+        runTest {
+            val registered = CompletableDeferred<Unit>()
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            val locations =
+                object : LocationUpdates {
+                    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> =
+                        flow {
+                            registered.await()
+                            onRegistered()
+                            awaitCancellation()
+                        }
+
+                    override fun availability(): Flow<LocationAvailability> = emptyFlow()
+                }
+            val runner = RunEngineRunner(h.engine, locations, emptyFlow(), h.clock, StandardTestDispatcher(testScheduler))
+            runner.launch(backgroundScope)
+            val result = async { runner.beginAfterLocationRegistered() }
+            advanceTimeBy(7_000)
+            runCurrent()
+            assertFalse(result.isCompleted)
+
+            registered.complete(Unit)
+            runCurrent()
+
+            assertEquals(DomainResult.Success(Unit), result.await())
+            assertEquals(com.learnrun.core.domain.tracking.RunSessionState.RUNNING, h.engine.currentState)
+        }
+
+    @Test
+    fun `등록 대기 중 취소하면 취소를 전파하고 시작 기록을 닫는다`() =
+        runTest {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            val locations =
+                object : LocationUpdates {
+                    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> = flow { awaitCancellation() }
+
+                    override fun availability(): Flow<LocationAvailability> = emptyFlow()
+                }
+            val runner = RunEngineRunner(h.engine, locations, emptyFlow(), h.clock, StandardTestDispatcher(testScheduler))
+            val job = runner.launch(backgroundScope)
+            val result = async { runner.beginAfterLocationRegistered() }
+            runCurrent()
+
+            result.cancel()
+            runCurrent()
+            advanceTimeBy(1_000)
+            runCurrent()
+
+            assertTrue(result.isCancelled)
+            assertTrue(h.engine.finished)
+            assertTrue(job.isCompleted)
+            assertEquals(
+                TrackingEndReason.START_FAILED,
+                h.store.finished
+                    .single()
+                    .trackingEndReason,
+            )
+        }
+
+    @Test
+    fun `등록 직후 구독이 종료되면 시작 성공으로 알리지 않는다`() =
+        runTest {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope)
+            val locations =
+                object : LocationUpdates {
+                    override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> = flow { onRegistered() }
+
+                    override fun availability(): Flow<LocationAvailability> = emptyFlow()
+                }
+            val runner = RunEngineRunner(h.engine, locations, emptyFlow(), h.clock, StandardTestDispatcher(testScheduler))
+            runner.launch(backgroundScope)
+
+            assertTrue(runner.beginAfterLocationRegistered() is DomainResult.Failure)
+            assertTrue(h.engine.finished)
+            assertEquals(
+                TrackingEndReason.START_FAILED,
+                h.store.finished
+                    .single()
+                    .trackingEndReason,
+            )
+        }
+
     private class ThrowingLocations(
         private val error: Throwable,
     ) : LocationUpdates {
-        override fun fixes(): Flow<LocationFix> = flow { throw error }
+        override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> = flow { throw error }
 
         override fun availability(): Flow<LocationAvailability> = emptyFlow()
     }
 
     private object NoLocations : LocationUpdates {
-        override fun fixes(): Flow<LocationFix> = emptyFlow()
+        override fun fixes(onRegistered: () -> Unit): Flow<LocationFix> = emptyFlow()
 
         override fun availability(): Flow<LocationAvailability> = emptyFlow()
     }

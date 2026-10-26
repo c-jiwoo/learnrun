@@ -7,5 +7,12 @@
         <profileable
             android:shell="true"
             tools:targetApi="29" />
+        <!-- 009 T077·T078 결과 화면 진입점. :benchmark가 am start로 열어야 해서 exported다. benchmark 빌드에만 있다. -->
+        <activity
+            android:name=".benchmark.ReportBenchmarkActivity"
+            android:exported="true" />
+        <activity
+            android:name=".benchmark.RecordsBenchmarkActivity"
+            android:exported="true" />
     </application>
 </manifest>

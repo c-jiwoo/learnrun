@@ -1,0 +1,219 @@
+package com.learnrun.app.navigation
+
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.rememberNavController
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.feature.records.navigation.RecordsDestinations
+import com.learnrun.feature.records.navigation.recordsGraph
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.YearMonth
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = android.app.Application::class)
+class RecordsNavigationTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private lateinit var navController: NavHostController
+
+    private fun setShell() {
+        composeRule.setContent {
+            navController = rememberNavController()
+            LearnRunTheme(darkTheme = false) {
+                LearnRunNavHost(navController = navController)
+            }
+        }
+    }
+
+    private fun openRecordsTab() {
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.RECORDS)).performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun navigate(route: String) {
+        composeRule.runOnIdle { navController.navigate(route) }
+        composeRule.waitForIdle()
+    }
+
+    private fun back() {
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+    }
+
+    private fun assertRoute(route: String) {
+        composeRule.runOnIdle { assertEquals(route, navController.currentDestination?.route) }
+    }
+
+    private fun assertRecordsSelected() {
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.RECORDS)).assertIsSelected()
+    }
+
+    @Test
+    fun `records tab opens list and repeated taps do not add list entries`() {
+        setShell()
+        openRecordsTab()
+        assertRoute(RecordsDestinations.LIST)
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_HOME).assertIsDisplayed()
+        assertRecordsSelected()
+
+        openRecordsTab()
+        back()
+
+        assertRoute(LearnRunRoutes.STAGE)
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.STAGE)).assertIsSelected()
+    }
+
+    @Test
+    fun `legacy records entry opens list with reassessment action`() {
+        setShell()
+
+        navigate(LearnRunRoutes.RECORDS)
+
+        assertRoute(RecordsDestinations.LIST)
+        assertRecordsSelected()
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_REASSESS).assertIsDisplayed()
+    }
+
+    @Test
+    fun `all nested records destinations keep records selected and back returns to list`() {
+        setShell()
+        openRecordsTab()
+
+        listOf(
+            RecordsDestinations.detail("run-123") to RecordsDestinations.DETAIL,
+            RecordsDestinations.GROWTH to RecordsDestinations.GROWTH,
+            RecordsDestinations.album(YearMonth.of(2026, 10)) to RecordsDestinations.ALBUM,
+            RecordsDestinations.WEIGHT to RecordsDestinations.WEIGHT,
+        ).forEach { (route, pattern) ->
+            navigate(route)
+
+            assertRoute(pattern)
+            assertRecordsSelected()
+            composeRule.onNodeWithTag(NavigationTestTags.PLACEHOLDER).assertIsDisplayed()
+            composeRule.onNodeWithTag(NavigationTestTags.RECORDS_REASSESS).assertDoesNotExist()
+
+            back()
+            assertRoute(RecordsDestinations.LIST)
+        }
+    }
+
+    @Test
+    fun `switching tabs restores records detail argument and back stack`() {
+        setShell()
+        openRecordsTab()
+        navigate(RecordsDestinations.detail("run-123"))
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        assertRoute(LearnRunRoutes.SETTINGS)
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).assertIsSelected()
+        openRecordsTab()
+
+        assertRoute(RecordsDestinations.DETAIL)
+        composeRule.runOnIdle {
+            assertEquals("run-123", navController.currentBackStackEntry?.arguments?.getString(RecordsDestinations.RUN_ID))
+        }
+        assertRecordsSelected()
+        back()
+        assertRoute(RecordsDestinations.LIST)
+        back()
+        assertRoute(LearnRunRoutes.STAGE)
+    }
+
+    @Test
+    fun `switching through stage restores album month`() {
+        setShell()
+        openRecordsTab()
+        navigate(RecordsDestinations.album(YearMonth.of(2025, 12)))
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.STAGE)).performClick()
+        assertRoute(LearnRunRoutes.STAGE)
+        openRecordsTab()
+
+        assertRoute(RecordsDestinations.ALBUM)
+        composeRule.runOnIdle {
+            assertEquals("2025-12", navController.currentBackStackEntry?.arguments?.getString(RecordsDestinations.MONTH))
+        }
+        assertRecordsSelected()
+    }
+
+    @Test
+    fun `repeated records tab taps preserve detail without duplicating its back stack`() {
+        setShell()
+        openRecordsTab()
+        navigate(RecordsDestinations.detail("run-123"))
+
+        repeat(2) { openRecordsTab() }
+
+        assertRoute(RecordsDestinations.DETAIL)
+        composeRule.runOnIdle {
+            assertEquals("run-123", navController.currentBackStackEntry?.arguments?.getString(RecordsDestinations.RUN_ID))
+        }
+        assertRecordsSelected()
+        back()
+        assertRoute(RecordsDestinations.LIST)
+        back()
+        assertRoute(LearnRunRoutes.STAGE)
+    }
+
+    @Test
+    fun `records reassessment opens assessment start and back returns directly to list`() {
+        setShell()
+        openRecordsTab()
+
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_REASSESS).performClick()
+        composeRule.waitForIdle()
+
+        assertRoute(LearnRunRoutes.REASSESSMENT_START)
+        composeRule.onNodeWithTag("run_start_assessment_reassessment").assertIsDisplayed()
+        back()
+        assertRoute(RecordsDestinations.LIST)
+        assertRecordsSelected()
+        composeRule.onNodeWithTag(NavigationTestTags.RECORDS_REASSESS).assertIsDisplayed()
+    }
+
+    @Test
+    fun `graph delivers decoded run id and month to screen callbacks`() {
+        composeRule.setContent {
+            navController = rememberNavController()
+            LearnRunTheme(darkTheme = false) {
+                NavHost(navController, startDestination = RecordsDestinations.ROOT) {
+                    recordsGraph(
+                        listScreen = { Text("list callback") },
+                        detailScreen = { Text("run callback: $it") },
+                        growthScreen = { Text("growth callback") },
+                        albumScreen = { Text("month callback: $it") },
+                        weightScreen = { Text("weight callback") },
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("list callback").assertIsDisplayed()
+
+        val runId = "run/with space?#%한글"
+        navigate(RecordsDestinations.detail(runId))
+        composeRule.onNodeWithText("run callback: $runId").assertIsDisplayed()
+
+        navigate(RecordsDestinations.album(YearMonth.of(2026, 1)))
+        composeRule.onNodeWithText("month callback: 2026-01").assertIsDisplayed()
+
+        navigate(RecordsDestinations.GROWTH)
+        composeRule.onNodeWithText("growth callback").assertIsDisplayed()
+
+        navigate(RecordsDestinations.WEIGHT)
+        composeRule.onNodeWithText("weight callback").assertIsDisplayed()
+    }
+}

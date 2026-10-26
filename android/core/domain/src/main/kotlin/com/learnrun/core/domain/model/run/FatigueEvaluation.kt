@@ -39,6 +39,15 @@ data class FatigueEvaluation(
     val liveEvaluated: Boolean,
     val evaluatedAt: Instant,
 ) {
+    fun withHeartRateFrom(other: FatigueEvaluation): FatigueEvaluation =
+        copy(
+            hrLimitBpm = other.hrLimitBpm,
+            hrLimitSource = other.hrLimitSource,
+            decouplingPct = other.decouplingPct,
+            driftDetected = other.driftDetected,
+            overloadTotalMs = other.overloadTotalMs,
+        )
+
     fun validate(): DomainResult<FatigueEvaluation> =
         validated {
             if (evaluated) absent(notEvaluatedReason, "notEvaluatedReason") else required(notEvaluatedReason, "notEvaluatedReason")

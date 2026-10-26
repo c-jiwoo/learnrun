@@ -82,7 +82,7 @@ class CheckInFlowTest {
     fun `오늘 목표와 주간 회차가 보이고 피로도 미선택은 안내한다`() {
         show()
         composeRule.onNodeWithText("이번 주 1번째").assertIsDisplayed()
-        composeRule.onNodeWithText("선택 MAINTENANCE").assertIsDisplayed()
+        composeRule.onNodeWithText("선택 MAINTENANCE").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("목표 페이스", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("이어 달리기", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
@@ -102,7 +102,7 @@ class CheckInFlowTest {
             session.leave()
         }
         show()
-        composeRule.onNodeWithText("선택 CHALLENGE").assertIsDisplayed()
+        composeRule.onNodeWithText("선택 CHALLENGE").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().assertIsSelected()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().assertIsSelected()
     }

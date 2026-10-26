@@ -260,6 +260,48 @@ class DtoSerializationTest {
     }
 
     @Test
+    fun `워치 연결 여부는 fields의 watchConnected로 보낸다`() {
+        val dto = ProfilePatch(watchConnected = Patch.Set(true)).toPatchDto(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000013"))
+        val fields = json.encodeToJsonElement(dto).jsonObject["fields"]!!.jsonObject
+
+        assertEquals(setOf("watchConnected"), fields.keys)
+        assertEquals(JsonPrimitive(true), fields["watchConnected"])
+    }
+
+    @Test
+    fun `프로필 1_2_0 친구 필드가 없으면 받기 켜짐·질문 시각 null로 읽는다`() {
+        val restored = json.decodeFromString<ProfileViewDto>(profileView(defaultPhonePosition = "null")).toDomain(null).getOrNull()!!
+
+        assertEquals(true, restored.profile.friendNotificationReceive)
+        assertNull(restored.profile.friendSharePromptedAt)
+    }
+
+    @Test
+    fun `프로필 1_2_0 친구 필드를 읽고 patch로 보낸다`() {
+        val withFriends =
+            profileView(defaultPhonePosition = "null").replace(
+                "\"friendNotificationPublic\":false}",
+                "\"friendNotificationPublic\":true,\"friendNotificationReceive\":false," +
+                    "\"friendSharePromptedAt\":\"2026-10-26T01:00:00+09:00\"}",
+            )
+        val restored = json.decodeFromString<ProfileViewDto>(withFriends).toDomain(null).getOrNull()!!
+
+        assertEquals(false, restored.profile.friendNotificationReceive)
+        assertEquals(Instant.parse("2026-10-25T16:00:00Z"), restored.profile.friendSharePromptedAt)
+
+        val dto =
+            ProfilePatch(
+                friendNotificationReceive = Patch.Set(false),
+                friendSharePromptedAt = Patch.Set(Instant.parse("2026-10-26T01:02:03Z")),
+            ).toPatchDto(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-000000000014"))
+        val fields = json.encodeToJsonElement(dto).jsonObject["fields"]!!.jsonObject
+
+        assertEquals(setOf("friendNotificationReceive", "friendSharePromptedAt"), fields.keys)
+        assertEquals(JsonPrimitive(false), fields["friendNotificationReceive"])
+        assertEquals(JsonPrimitive("2026-10-26T01:02:03Z"), fields["friendSharePromptedAt"])
+    }
+
+    @Test
     fun `기반 상태 1_1_0 challengeGoal null과 estimatedTargetTimeMs를 읽는다`() {
         val state = json.decodeFromString<FoundationStateDto>(foundation).toDomain(userId).getOrNull()!!
 

@@ -1,5 +1,6 @@
 package com.learnrun.feature.tracking.engine
 
+import com.learnrun.core.domain.assessment.MeasurementCalculator
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -172,6 +173,13 @@ class RunEngine(
     }
 
     // ---------- 시작·이어 가기 ----------
+
+    // 휴대폰+워치로 눌렀지만 워치 확인이 없어 휴대폰만으로 시작했다(013 FR-012). 화면 안내에만 쓴다.
+    private var watchStartFailed = false
+
+    fun markWatchStartFailed() {
+        watchStartFailed = true
+    }
 
     /** FGS가 올라온 뒤 부른다. */
     suspend fun begin() {
@@ -354,7 +362,9 @@ class RunEngine(
             }
         }
         if (state != RunSessionState.RUNNING) {
-            cadence.tick(nowNanos, wallAt(nowNanos), excluded = true)
+            // 사용자가 직접 멈추면 워치에도 PAUSE를 보내 측정이 멈춘다. 자동 일시정지는 워치를 멈추지 않는다.
+            val watchPaused = state == RunSessionState.PAUSED && pauseKind == PauseKind.MANUAL
+            cadence.tick(nowNanos, wallAt(nowNanos), excluded = true, watchPaused = watchPaused)
             return
         }
         movingMs += dt
@@ -641,6 +651,12 @@ class RunEngine(
             signalLost = filter.signalLost,
             appGapMs = session.appGapMs,
             sample = sample,
+            assessmentMovingMs =
+                if (context.kind == RunKind.ASSESSMENT) {
+                    MeasurementCalculator.movingMs(context.startedAt, wallAt(nowNanos), segments, pauses)
+                } else {
+                    null
+                },
         )
     }
 
@@ -855,7 +871,9 @@ class RunEngine(
             liveGap = if (reason == null) gapWindow.current(pace, altitudeSource) else null,
             cadenceSpm = cadence.currentSpm,
             cadenceSource = cadence.source,
-            heartRateBpm = cadence.currentHeartRate,
+            heartRateBpm = cadence.heartRates.lastOrNull()?.bpm,
+            heartRateAt = cadence.heartRates.lastOrNull()?.at,
+            heartRateTrusted = cadence.heartRates.lastOrNull()?.trusted ?: true,
             altitudeMeters = gapPoints.lastOrNull()?.altitudeMeters,
             excluded = reason != null,
             excludedReason = reason,
@@ -894,6 +912,8 @@ class RunEngine(
                 suggestFinish = decision.suggestFinish,
                 cadenceUnavailable = cadence.unavailable,
                 voiceUnavailable = voiceUnavailable(),
+                watchStartFailed = watchStartFailed,
+                watchDisconnected = cadence.watchDisconnected,
             ),
         )
     }

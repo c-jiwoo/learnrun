@@ -8,6 +8,7 @@ import com.learnrun.core.data.db.dao.ConsentRecordDao
 import com.learnrun.core.data.db.dao.GoalChangeReservationDao
 import com.learnrun.core.data.db.dao.OutboxDao
 import com.learnrun.core.data.db.dao.PermissionStateDao
+import com.learnrun.core.data.db.dao.RunCompletionOriginDao
 import com.learnrun.core.data.db.dao.RunDao
 import com.learnrun.core.data.db.dao.StageDao
 import com.learnrun.core.data.db.dao.SyncCursorDao
@@ -27,6 +28,7 @@ import com.learnrun.core.data.db.entity.UserProfileEntity
 import com.learnrun.core.data.db.entity.run.CheckInEntity
 import com.learnrun.core.data.db.entity.run.RunCadenceSampleEntity
 import com.learnrun.core.data.db.entity.run.RunCalorieEstimateEntity
+import com.learnrun.core.data.db.entity.run.RunCompletionOriginEntity
 import com.learnrun.core.data.db.entity.run.RunElevationProfileEntity
 import com.learnrun.core.data.db.entity.run.RunEntity
 import com.learnrun.core.data.db.entity.run.RunFatigueEvaluationEntity
@@ -42,15 +44,42 @@ import com.learnrun.core.data.db.entity.run.RunSplitEntity
 import com.learnrun.core.data.db.entity.run.RunTargetDistanceMeasurementEntity
 import com.learnrun.core.data.db.entity.run.RunVoiceLogEntity
 import com.learnrun.core.data.db.entity.run.RunWeatherEntity
+import com.learnrun.core.data.engagement.room.NotificationSettingsDao
+import com.learnrun.core.data.engagement.room.NotificationSettingsEntity
+import com.learnrun.core.data.engagement.room.ReminderDao
+import com.learnrun.core.data.engagement.room.ReminderLogEntity
+import com.learnrun.core.data.engagement.room.ReminderScheduleEntity
+import com.learnrun.core.data.engagement.room.RunArrivalDao
+import com.learnrun.core.data.engagement.room.RunArrivalEntity
+import com.learnrun.core.data.engagement.room.StreakDao
+import com.learnrun.core.data.engagement.room.StreakStateEntity
+import com.learnrun.core.data.engagement.room.StreakWeekEntity
+import com.learnrun.core.data.engagement.room.XpAwardDao
+import com.learnrun.core.data.engagement.room.XpAwardEntity
 import com.learnrun.core.data.feedback.FeedbackDao
 import com.learnrun.core.data.feedback.FeedbackEntity
 import com.learnrun.core.data.feedback.FeedbackReactionEntity
+import com.learnrun.core.data.friends.FriendDao
+import com.learnrun.core.data.friends.entity.FriendBlockEntity
+import com.learnrun.core.data.friends.entity.FriendCodeEntity
+import com.learnrun.core.data.friends.entity.FriendEntity
+import com.learnrun.core.data.friends.entity.FriendRequestEntity
+import com.learnrun.core.data.friends.entity.FriendSyncStateEntity
 import com.learnrun.core.data.onboarding.OnboardingProgressDao
 import com.learnrun.core.data.onboarding.OnboardingProgressEntity
 import com.learnrun.core.data.prerun.room.PreRunDraftDao
 import com.learnrun.core.data.prerun.room.PreRunDraftEntity
 import com.learnrun.core.data.prerun.room.WeatherCacheDao
 import com.learnrun.core.data.prerun.room.WeatherCacheEntity
+import com.learnrun.core.data.records.CompletedRecordView
+import com.learnrun.core.data.records.CompletedRecordsDao
+import com.learnrun.core.data.records.RecordsDao
+import com.learnrun.core.data.records.RunCadenceSummaryDao
+import com.learnrun.core.data.records.RunCadenceSummaryEntity
+import com.learnrun.core.data.records.RunResultViewDao
+import com.learnrun.core.data.records.RunResultViewEntity
+import com.learnrun.core.data.records.WeightRecordDao
+import com.learnrun.core.data.records.WeightRecordEntity
 import com.learnrun.core.data.report.RecordCardDao
 import com.learnrun.core.data.report.RecordCardEntity
 import com.learnrun.core.data.report.RunReportDetailDao
@@ -79,10 +108,17 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 8: 010 AI 피드백 feedback_results·feedback_reactions 표 추가(표만 늘어 AutoMigration).
  * - 9: 004 즉시 프로필 변경 근거와 적용한 프로필 목표 추가(수동 8→9 migration).
  * - 10: 009 기록 카드 record_cards 표 추가(표만 늘어 AutoMigration).
+ * - 11: 011 완료 기록 view·케이던스 요약 캐시 추가(수동 10→11 migration).
+ * - 12: 011 체중 기록 원본 추가(수동 11→12 migration).
+ * - 13: 011 최초 결과 열람·완료 출처 표 추가(수동 12→13 migration).
+ * - 14: 012 xp_awards·streak_weeks·streak_state·notification_settings·reminder_schedule·reminder_logs·run_arrivals 표 추가(표만 늘어 AutoMigration).
+ * - 15: 014 user_profiles에 friend_notification_receive(기본 1)·friend_share_prompted_at 열과
+ *   친구 캐시 friend_code·friends·friend_requests·friend_blocks·friend_sync_state 표 추가(AutoMigration).
  */
 @Database(
-    version = 10,
+    version = 15,
     exportSchema = true,
+    views = [CompletedRecordView::class],
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 3, to = 4),
@@ -90,6 +126,8 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 13, to = 14),
+        AutoMigration(from = 14, to = 15),
     ],
     entities = [
         UserEntity::class,
@@ -134,6 +172,22 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         FeedbackEntity::class,
         FeedbackReactionEntity::class,
         RecordCardEntity::class,
+        RunCadenceSummaryEntity::class,
+        WeightRecordEntity::class,
+        RunResultViewEntity::class,
+        RunCompletionOriginEntity::class,
+        XpAwardEntity::class,
+        StreakWeekEntity::class,
+        StreakStateEntity::class,
+        NotificationSettingsEntity::class,
+        ReminderScheduleEntity::class,
+        ReminderLogEntity::class,
+        RunArrivalEntity::class,
+        FriendCodeEntity::class,
+        FriendEntity::class,
+        FriendRequestEntity::class,
+        FriendBlockEntity::class,
+        FriendSyncStateEntity::class,
     ],
 )
 @TypeConverters(Converters::class)
@@ -177,4 +231,28 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun feedbackDao(): FeedbackDao
 
     abstract fun recordCardDao(): RecordCardDao
+
+    abstract fun completedRecordsDao(): CompletedRecordsDao
+
+    abstract fun runCadenceSummaryDao(): RunCadenceSummaryDao
+
+    abstract fun weightRecordDao(): WeightRecordDao
+
+    abstract fun runResultViewDao(): RunResultViewDao
+
+    abstract fun runCompletionOriginDao(): RunCompletionOriginDao
+
+    abstract fun recordsDao(): RecordsDao
+
+    abstract fun xpAwardDao(): XpAwardDao
+
+    abstract fun streakDao(): StreakDao
+
+    abstract fun notificationSettingsDao(): NotificationSettingsDao
+
+    abstract fun reminderDao(): ReminderDao
+
+    abstract fun runArrivalDao(): RunArrivalDao
+
+    abstract fun friendDao(): FriendDao
 }

@@ -15,6 +15,10 @@ jenkins:
       allowAnonymousRead: false
 
 appearance:
+  # 빌드·job 화면을 열면 Pipeline Overview 그래프가 바로 보이게 한다(pipeline-graph-view 설정은 appearance 분류다).
+  pipelineGraphView:
+    showGraphOnBuildPage: true
+    showGraphOnJobPage: true
   themeManager:
     # OS 설정을 따라 밝은·어두운 테마를 고른다. 사용자별로 바꿀 수 있다.
     disableUserThemes: false
@@ -50,6 +54,12 @@ credentials:
               scope: GLOBAL
               username: "${GITLAB_USERNAME}"
               password: "${GITLAB_API_TOKEN}"
+          # Jenkinsfile이 대기열 수를 읽을 때 쓴다(Mattermost 빌드 시작 알림).
+          - usernamePassword:
+              id: "jenkins-api"
+              scope: GLOBAL
+              username: "admin"
+              password: "${JENKINS_ADMIN_PASSWORD}"
           - string:
               id: "mattermost-webhook"
               scope: GLOBAL
@@ -75,9 +85,11 @@ jobs:
               gitlab {
                 triggerOnPush(true)
                 triggerOnMergeRequest(true)
-                // MR에 새 커밋이 올라온 update 이벤트도 빌드한다. false면 플러그인이 update를 버린다.
+                // MR에 새 커밋이 올라온 update 이벤트를 빌드한다. 제목·설명·라벨만 바뀐 update는 빌드하지 않는다.
                 triggerOnlyIfNewCommitsPushed(true)
-                triggerOpenMergeRequestOnPush('never')
+                // 'never'면 gitlab-plugin이 열린 MR의 update 이벤트를 위 설정보다 먼저 거절한다(T181). 'both'는 dev push마다
+                // 열린 MR 전부를 다시 빌드해 대기열이 넘치므로 소스 브랜치 push만 받는다.
+                triggerOpenMergeRequestOnPush('source')
                 // MR 댓글 /jenkins로 다시 빌드한다. Draft를 ready로 바꿀 때(mr skill)와 빌드가 안 돌았을 때 쓴다.
                 triggerOnNoteRequest(true)
                 noteRegex('^\\s*/jenkins\\s*$')

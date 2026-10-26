@@ -18,7 +18,9 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 - **Rationale**: Fused provider는 GNSS·Wi-Fi·셀을 합쳐 첫 fix가 빠르고, 006 추적과 같은 소스(같은 객체)를 써야 시작 직후 위치 품질이 이어진다. 오래된 fix(캐시)는 정확도 값이 좋아도 현재 위치가 아니라서 나이 제한을 둔다. 10초 유예는 정확도가 20m 언저리에서 흔들릴 때 버튼이 깜박이는 것을 막는다.
 - **Alternatives considered**: `LocationManager.GPS_PROVIDER` 직접 사용은 순수 GNSS라 기준이 명확하지만 첫 fix가 느리고 006과 소스가 달라진다. 위성 수(`GnssStatus`) 기준은 기기별 편차가 커서 정확도 값보다 설명하기 어렵다.
 
-화면을 벗어나면(ON_STOP) 요청을 해제한다(FR-022). 시작 버튼을 누른 경우에는 006 foreground service가 자기 위치 요청을 등록했다는 신호를 받은 뒤 해제해 fix가 끊기지 않게 한다. 워치만 방식이면 휴대폰은 GPS를 요청하지 않는다(spec Edge Cases).
+화면을 벗어나면(ON_STOP) 요청을 해제한다(FR-022). 시작 버튼을 누른 경우에는 006 추적 runner가 자기 위치 요청을 등록했다는 신호를 받은 뒤 해제해 fix가 끊기지 않게 한다. 워치만 방식이면 휴대폰은 GPS를 요청하지 않는다(spec Edge Cases).
+
+2026-10-22 보완: 006의 위치 수집은 서비스 자체가 아니라 앱 범위 runner가 맡는다. 해당 runner 구독의 `fixes(onRegistered)`가 OS 등록 성공을 알린 뒤에만 `Started`·`start` 성공을 내도록 RunSession 계약 1.2.0에 명시했다. 별도 ack API나 첫 fix 대기는 추가하지 않는다. 등록 실패·시간 초과는 `LOCATION_REGISTRATION_FAILED`이며 005는 draft를 유지한다. 대기는 5초이고, 시간이 넘어도 구독이 살아 있으면 느린 기기·Play 서비스 콜드 스타트를 고려해 한 번 더 기다린다(최대 10초). 5초는 실기기 검증이 필요한 임시 상한이다.
 
 ## 2. 위치 서비스 꺼짐 감지
 
@@ -28,14 +30,14 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 
 ## 3. 날씨 제공자
 
-- **Decision**: 서버가 기상청 단기예보 조회서비스의 초단기예보(`getUltraSrtFcst`)를 호출한다. 앱은 `GET /weather/wind?lat&lon`만 부른다([contracts/weather-api.yaml](contracts/weather-api.yaml)). 서버는 좌표를 기상청 5km 격자(nx, ny)로 바꿔 외부에 격자만 보내고, `(nx, ny, baseDateTime)` 키로 Caffeine 캐시(최대 65분)를 둔다. 응답은 지금 시각이 속한 정시부터 3시간의 `WSD`·`VEC`다. 제공자는 `WeatherProvider` port 뒤에 둔다.
+- **Decision**: 서버가 기상청 단기예보 조회서비스의 초단기예보(`getUltraSrtFcst`)를 호출한다. 앱은 `GET /weather/wind?lat&lon`만 부른다([contracts/weather-api.yaml](contracts/weather-api.yaml)). 서버는 좌표를 기상청 5km 격자(nx, ny)로 바꿔 외부에 격자만 보내고, `(nx, ny, baseDateTime)` 키로 Caffeine 캐시(최대 65분)를 둔다. 응답은 지금 시각이 속한 정시부터 3시간의 `WSD`·`VEC`다. 새 발표를 쓰는 매시 45~59분에는 지금 정시 값이 없어 다음 정시부터 3시간을 준다. 제공자는 `WeatherProvider` port 뒤에 둔다. 서비스 키가 없으면 가짜 값을 기상청 예보처럼 내보내지 않도록 503으로 응답하고, FAKE 제공자는 로컬·테스트에서 명시할 때만 쓰며 출처를 "테스트 데이터"로 둔다.
 - **Rationale**: 국내 사용자에게 시간별 풍속·풍향을 1시간 간격으로 무료 제공하고, 격자 단위라 정밀 좌표가 외부로 나가지 않는다. 같은 격자 사용자끼리 캐시를 나눠 호출 수가 사용자 수가 아니라 "격자 × 시간"에 비례한다. 서비스 키를 앱에 넣지 않는다.
 - **Alternatives considered**: Open-Meteo는 키 없이 쓰기 쉽지만 무료 API는 비상업 조건이라 상업 이용 시 유료 계약이 필요하다. OpenWeatherMap One Call 3.0은 일정 호출 이후 과금이다. 앱에서 직접 호출하면 키 노출과 좌표 외부 전송이 생긴다.
 - **확인 필요(후속: 005)**: 공공데이터포털 개발·운영 계정의 일일 호출 한도, 초단기예보 발표 시각과 실제 제공 지연, 공공누리 이용 조건(출처 표시 위치), 국외 위치 처리. 임시 기본값: 개발 계정 한도 안에서 격자 캐시로 운영, 출처 표기는 날씨 칸 하단 작은 글씨, 격자 범위 밖 좌표는 422 `OUT_OF_COVERAGE`로 응답하고 앱은 "날씨를 못 가져왔어요"로 처리한다. 확인 결과에 따라 FR-023 3시간과 FR-027 1시간을 조정한다(spec Assumptions).
 
 ## 4. 날씨 캐시와 위치 기준
 
-- **Decision**: 앱 Room `weather_cache`에 마지막 응답 하나를 둔다. 재사용 조건은 `fetchedAt`이 1시간 이내이고 질의 위치와 현재 위치가 10km 미만이다. GPS READY 전에는 첫 fix(정확도 무관)로 묻는다. 006 `LocationUpdates`에는 마지막 위치 조회가 없다(§13). 이후 READY fix가 질의 위치와 10km 이상 다르면 다시 묻는다. 1시간이 지났는데 다시 받지 못하면 오래된 값을 쓰지 않고 비운다(FR-027).
+- **Decision**: 앱 Room `weather_cache`에 마지막 응답 하나를 둔다. 재사용 조건은 `fetchedAt`이 1시간 이내이고 질의 위치와 현재 위치가 10km 미만이다. GPS READY 전에는 첫 fix(정확도 무관)로 묻는다. 006 `LocationUpdates`에는 마지막 위치 조회가 없다(§13). 이후 READY fix가 질의 위치와 10km 이상 다르면 다시 묻는다. 1시간이 지났는데 다시 받지 못하면 오래된 값을 쓰지 않고 비운다(FR-027). 다시 받지 못했을 때는 지금 위치에서 10km 안인 값만 보여 준다. 먼 곳의 예보를 지금 위치 날씨처럼 보이지 않게 하려는 것이다. 요청 실패와 빈 응답은 캐시하지 않고, 1분 뒤 다음 fix(정확도 무관)로 다시 묻는다. 위치 요청 오류(권한 외)는 5초 뒤 다시 구독한다.
 - **Rationale**: FR-027·FR-028과 Edge Cases를 그대로 옮겼다. 좌표는 소수 둘째 자리(약 1km)로 줄여 보내므로 10km 기준과 충돌하지 않는다.
 - **Alternatives considered**: 서버 캐시만 쓰면 오프라인 재진입 때 1시간 안 값을 보여 줄 수 없다(US4-5).
 
@@ -129,7 +131,7 @@ READY에서 조건을 벗어나도 10초 동안은 READY를 유지하고, 10초 
 | 측정 정책 등록 | 006에 ASSESSMENT `RunPolicy`가 있다고 가정 | 003 측정 규칙은 완료됐지만 `AssessmentEndPolicy`를 006 `RunPolicy`로 감싸 등록하는 어댑터가 003·006 어느 tasks에도 없다. 등록된 정책은 STAGE(006)·INTERVAL(007)뿐이다 | 측정 시작은 `Validation(NOT_ALLOWED, "policy")`로 실패한다. 어댑터가 들어올 때까지 측정 시작 연결을 끝낼 수 없다(contracts/prerun-handoff.md §7) |
 | 006 시작 요청 | `policy`·`draftId`·`preparedAt`·`localDate`·`zoneId`·`lastFix` 필드 | `RunStartRequest(start, policyInput)`. `policy`는 `start.kind`에서 정한다. 나머지 필드는 없다 | 요청에 넣지 않고 005 안에서만 쓴다 |
 | 006 위치 | `FusedLocationSource` 직접 사용, 마지막 위치 조회 | `LocationUpdates` port(`fixes()`, `availability()`). 마지막 위치 조회 없음 | port를 쓰고, 날씨 첫 질의는 첫 fix를 기다린다 |
-| 006 위치 오류 | `Validation(LOCATION_UNAVAILABLE)` | 없음. 시작 실패 코드는 `NOT_ALLOWED`(runSession·policy), `FOREGROUND_START_FAILED` | 권한·위치 서비스는 시작 전에 권한 카드로 막는다 |
+| 006 위치 오류 | `Validation(LOCATION_UNAVAILABLE)` | RunSession 계약 1.2.0에서 등록 실패·시간 초과는 `LOCATION_REGISTRATION_FAILED`로 반환한다. 기존 `NOT_ALLOWED`(runSession·policy)·`FOREGROUND_START_FAILED`도 유지한다 | 권한·위치 서비스는 시작 전에 권한 카드로 막고, 등록 실패는 draft를 유지해 재시도를 허용한다 |
 | 006 강풍 기준 | `WindRules.STRONG_WIND_MPS` 공유 | `TrackingRuleConfig.headwindMps = 5.0` 숫자만 있음 | 005 US4에서 `WindRules`를 만들고 006 기본값이 이 상수를 쓰게 바꾼다 |
 | 007 인터벌 | `IntervalPlanner.build(IntervalPlanInput)` | 같은 이름. object이고 `config` 기본값이 있다. 004 Phase 7 전에는 `prepareStart`가 INTERVAL에 호출자 `startSnapshot`을 요구한다 | 인터벌 선택·시작 연결은 004 Phase 7 뒤에 한다 |
 | 013 워치 | 이름 미확정, run id는 워치가 정함 | `WatchStatusProvider`·`WatchPrepSender`(core/domain `watch`), Fake는 core/fixtures `watch`. runId는 005가 미리 발급 | §8 |

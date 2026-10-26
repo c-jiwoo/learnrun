@@ -42,6 +42,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.util.UUID
+import java.util.logging.Logger
 
 /** 초기 복원 진행 상태. 화면이 복원 중 표시를 할 때 쓴다. */
 sealed interface RestoreStatus {
@@ -74,6 +75,8 @@ class AuthRepositoryImpl(
     private val credentials: GoogleCredentialAdapter,
     // 앱을 다시 열 때의 초기 복원을 돌리는 앱 수명 scope.
     private val scope: CoroutineScope,
+    // 삭제 확정 뒤 계정 DB 밖 기기 저장값을 정리하는 다른 spec의 훅(013 T047).
+    private val deletionHooks: List<AccountDeletionHook> = emptyList(),
 ) : AuthRepository {
     private val mutex = Mutex()
     private val restoreState = MutableStateFlow<RestoreStatus>(RestoreStatus.Idle)
@@ -265,6 +268,15 @@ class AuthRepositoryImpl(
                 scheduler.cancel(it)
                 databases.delete(it)
             }
+            deletionHooks.forEach { hook ->
+                try {
+                    hook.onAccountDeleted(userId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.warning("계정 삭제 뒤 기기 저장값 정리 실패: ${e.javaClass.simpleName}")
+                }
+            }
             tokenStore.clear()
             restoreState.value = RestoreStatus.Idle
             credentials.clearCredentialState()
@@ -286,6 +298,8 @@ class AuthRepositoryImpl(
     }
 
     companion object {
+        private val logger = Logger.getLogger(AuthRepositoryImpl::class.java.name)
+
         // openapi signInGoogle: 신규 계정을 signup 없이 보내면 409.
         const val SIGNUP_REQUIRED = "SIGNUP_REQUIRED"
         const val CONSENT_REQUIRED = "CONSENT_REQUIRED"

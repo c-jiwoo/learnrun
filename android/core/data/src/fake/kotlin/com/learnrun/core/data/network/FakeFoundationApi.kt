@@ -37,8 +37,10 @@ import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.SystemClock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
@@ -139,6 +141,8 @@ class FakeFoundationApi(
                     notificationTime = null,
                     notificationDays = emptyList(),
                     friendNotificationPublic = false,
+                    friendNotificationReceive = true,
+                    friendSharePromptedAt = null,
                 ),
             watchConnected = false,
             revision = 0,
@@ -264,10 +268,16 @@ class FakeFoundationApi(
     override suspend fun patchProfile(body: ProfilePatchDto): Response<ProfileViewDto> =
         call(Endpoint.PATCH_PROFILE) {
             if (body.mutationId in profileMutations) return@call Response.success(ProfileViewDto(user, profile))
+            if ("weeklyFrequency" in body.fields && foundation.stage != null) {
+                return@call error(422, "RESERVATION_REQUIRED", field = "weeklyFrequency")
+            }
             val current = json.encodeToJsonElement(ProfileFieldsDto.serializer(), profile.fields).jsonObject
-            val merged = json.decodeFromJsonElement<ProfileFieldsDto>(JsonObject(current + body.fields))
+            // 서버처럼 watchConnected는 fields가 아니라 Profile에 반영한다.
+            val watchConnected = body.fields[WATCH_CONNECTED]?.jsonPrimitive?.boolean ?: profile.watchConnected
+            val merged = json.decodeFromJsonElement<ProfileFieldsDto>(JsonObject(current + (body.fields - WATCH_CONNECTED)))
             profileMutations += body.mutationId
-            profile = profile.copy(fields = merged, revision = profile.revision + 1, updatedAt = clock.now())
+            profile =
+                profile.copy(fields = merged, watchConnected = watchConnected, revision = profile.revision + 1, updatedAt = clock.now())
             user = user.copy(nickname = merged.nickname)
             Response.success(ProfileViewDto(user, profile))
         }
@@ -528,8 +538,13 @@ class FakeFoundationApi(
         code: Int,
         errorCode: String,
         retryAfter: Duration? = null,
+        field: String? = null,
     ): Response<T> {
-        val body = json.encodeToString(ErrorDto.serializer(), errorDto(errorCode)).toResponseBody(JSON)
+        val dto =
+            errorDto(errorCode).let { dto ->
+                if (field == null) dto else dto.copy(error = dto.error.copy(details = JsonObject(mapOf("field" to JsonPrimitive(field)))))
+            }
+        val body = json.encodeToString(ErrorDto.serializer(), dto).toResponseBody(JSON)
         val raw =
             okhttp3.Response
                 .Builder()
@@ -544,6 +559,7 @@ class FakeFoundationApi(
 
     private companion object {
         const val MAX_BATCH = 100
+        const val WATCH_CONNECTED = "watchConnected"
         val JSON = "application/json".toMediaType()
         val json = NetworkJson.json
     }

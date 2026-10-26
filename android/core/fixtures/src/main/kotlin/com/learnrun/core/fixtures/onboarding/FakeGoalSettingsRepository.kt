@@ -37,11 +37,13 @@ class FakeGoalSettingsRepository(
         val result =
             when (plan) {
                 is GoalChangePlan.ImmediatePatch -> {
+                    plan.cancelIds.forEach { id -> (profiles.cancelChange(id) as? DomainResult.Failure)?.let { return it } }
                     profiles.patch(plan.patch).map { }
                 }
 
                 is GoalChangePlan.Reserve -> {
                     plan.cancelIds.forEach { id -> (profiles.cancelChange(id) as? DomainResult.Failure)?.let { return it } }
+                    (profiles.patch(plan.patch) as? DomainResult.Failure)?.let { return it }
                     plan.changes.forEach { change -> (profiles.reserveChange(change) as? DomainResult.Failure)?.let { return it } }
                     DomainResult.Success(Unit)
                 }

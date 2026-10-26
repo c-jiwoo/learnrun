@@ -90,6 +90,9 @@ debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), `FakeLocationUpdates`(
 | 25 | 신규 설치 | 시작 화면 | 자동 일시정지 켜짐 | US5-1 |
 | 26 | 설정에서 끔 | 시작 화면 | 꺼짐 | US5-2 |
 | 27 | 시작 화면에서 켬 | 출발 후 설정 확인 | run 시작 조건 autoPause=true, 설정도 켜짐 | US5-3, FR-031 |
+| 27-1 | 워치 CONNECTED, PHONE_WATCH, 체크인·GPS 준비 완료 | 시작 응답을 지연한 006 controller 대역으로 출발 | 응답 대기 중 "워치 연결을 확인하고 있어요", Start 비활성. 성공·실패·취소 후 문구 해제. PHONE·미연결로 유효 방식이 PHONE인 시작에는 표시하지 않음 | FR-033, T068 |
+
+27-1의 대역 테스트는 013 U2 병합 전에 실행할 수 있다. 실제 워치 측정 시작 확인·최대 10초 뒤 PHONE fallback·006 달리기 화면 안내는 013 U2 병합 후 실제 어댑터로 별도 확인하며, 005가 타이머나 fallback을 중복 구현하지 않는다.
 
 ### US1 자동 검증 범위
 
@@ -102,8 +105,75 @@ cd android
 
 - `PreRunIntervalPlanTest`·`PreRunIntervalScreenTest`: 004의 인터벌 선택 해석만 fake로 주입하고 실제 007 `IntervalPlanner`로 구성 생성·도전 전환 시 제거를 확인한다. 013 심박 기준이 없는 PHONE_WATCH는 임의 값으로 보완하지 않고 오류로 막는다.
 - `PreRunStartFlowTest`·`PreRunStartNavigationTest`: 실제 005 ViewModel·요청 팩토리·StartRun을 fake 006에 연결한다. 필수 응답·PHONE 위치·GPS 준비 조건, 중복 시작, 계획 재조회, 실패 보존·재시도, 성공 후 초안 삭제·화면 이동을 확인한다. 006이 먼저 화면을 전환해도 정리가 끝나는지 검증한다.
-- GPS READY는 테스트에서만 주입한다. 실제 GPS 감시는 US3에서 연결하므로 현재 앱의 기본값은 SEARCHING이며 시작을 허용하지 않는다. 휴대폰 위치 선택 UI는 US2 범위다.
+- US1 테스트에서는 GPS READY를 주입한다. 실제 앱은 US3에서 연결한 `GpsFixMonitor`(006 `LocationUpdates`)로 GPS를 판정하며, READY 전에는 시작을 허용하지 않는다. 휴대폰 위치 선택 UI는 US2 범위다.
 - 실제 인터벌 선택 노출·최종 시작 조건 해석은 004 Phase 7, 실제 측정 시작은 ASSESSMENT RunPolicy 어댑터가 필요하다. 해당 스펙의 구현을 대신하지 않으며 실제 연동 검증은 Polish T061·T062에 남긴다.
+
+### US3 독립 작업 검증 범위
+
+U2 MR 병합을 기다리는 동안 T036·T038·T040·T041을 먼저 구현했다. 다음 명령은 Android 폴더에서 실행한다.
+
+```powershell
+.\gradlew.bat :core:domain:test --tests "com.learnrun.core.domain.prerun.*" :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :app:assembleFakeDebug :core:domain:ktlintCheck :feature:prerun:ktlintCheck
+```
+
+- `GpsReadinessEvaluatorTest`: 정확도 20m·fix 나이 5초 경계, 오래된 캐시·미래 시각·비정상 정확도 거부, READY 이탈 10초 유예, 60초 탐색 안내, 권한·서비스 복구와 화면 재진입 시 타이머 초기화를 검증한다. 시각은 elapsedRealtime 나노초를 사용하고 테스트에서는 가상 시각을 주입한다.
+- `PreRunLocationAvailabilityTest`·`PreRunStartFlowTest`: 006 `LocationUpdates.availability()`의 OFF를 스테이지·측정 준비 상태에 반영하고, READY 입력이 있어도 위치 서비스 OFF에서는 시작하지 못하는지 확인한다. 서비스가 켜졌다는 이유만으로 READY를 만들지 않는다.
+- `StartGateTest`·`PreRunStartFlowTest`: PHONE·PHONE_WATCH의 READY 외 모든 GPS 상태에서 요청 생성과 버튼을 차단하며, READY여도 PHONE 위치·체크인 확인이 없으면 시작하지 못하는지 검증한다.
+- 실제 위치 구독·lifecycle·권한 카드·안내 UI는 T037·T039·T042~T044에서 연결했다(아래 "US3 GPS 연결 검증").
+- T067에서 006 RunSession 계약 1.2.0을 보완했다. `RunSessionController.start` 성공과 `Started`는 해당 추적 구독의 실제 OS 요청 등록 완료 뒤에만 나오므로 이를 GPS 인계 신호로 쓸 수 있다. 첫 fix는 기다리지 않는다. 등록 실패·신호 없이 구독 종료·5초 시간 초과·대기 중 취소의 종료 정리와 005 실패 시 draft 보존을 단위 테스트로 확인한다. 실제 준비 GPS 해제·lifecycle 연결은 아직 T037·T042·T062에 남아 있다.
+
+T067 검증 명령(2026-10-22, 통과):
+
+```powershell
+.\gradlew.bat :core:domain:test :feature:tracking:testDebugUnitTest :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :app:assembleFakeDebug :core:domain:ktlintCheck :core:fixtures:ktlintCheck :core:data:ktlintCheck :feature:tracking:ktlintCheck :feature:prerun:ktlintCheck :app:ktlintCheck --console=plain --max-workers=2 --no-daemon
+```
+
+실제 controller·Room은 앱 JVM 테스트에서 확인했고 위치 등록 응답은 fake로 제어했다. 실제 Fused provider 등록·해제와 화면 이탈 시 인계는 실기기 또는 에뮬레이터 검증 전이다.
+
+### US3 GPS 연결 검증(T037·T039·T042~T044)
+
+`PreRunGpsMonitor` port와 `GpsFixMonitor`(core:data)가 006 `LocationUpdates`로 GPS를 판정하고, 화면 `repeatOnLifecycle(STARTED)`에서만 준비 위치를 구독한다. 006 시작이 성공한 뒤에만 준비 구독을 끊는다. 권한이 없거나 위치 서비스가 꺼지면 위치 구독을 풀고 시작 자리에 권한 카드를 둔다. WATCH는 휴대폰 GPS를 구독하지 않는다. 검증 명령(2026-10-22, 통과):
+
+```powershell
+.\gradlew.bat :core:data:testFakeDebugUnitTest --tests "com.learnrun.core.data.prerun.location.GpsFixMonitorTest" :core:domain:test :feature:tracking:testDebugUnitTest :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :app:assembleFakeDebug :feature:prerun:assembleDebugAndroidTest :core:domain:ktlintCheck :core:data:ktlintCheck :feature:prerun:ktlintCheck :app:ktlintCheck --console=plain --max-workers=2 --no-daemon
+.\gradlew.bat :feature:prerun:lintDebug :core:data:lintFakeDebug :core:domain:lint :app:lintFakeDebug
+```
+
+- `GpsFixMonitorTest`: 수집하는 동안에만 위치를 구독하고 취소하면 바로 해제한다. 워치만·권한 없음은 구독하지 않고 권한이 돌아오면 새로 탐색한다. 위치 요청 예외는 READY로 숨기지 않고 권한 상태와 오류로 알린다.
+- `PreRunGpsLifecycleTest`: STARTED에서 구독하고 STOP에서 해제하며, 재진입해도 첫 구간 안내를 반복하지 않는다. 006이 위치 요청 등록 성공을 확인할 때까지 준비 GPS를 유지하고 성공 뒤 해제한다.
+- `IntervalStartCompatibilityTest`: 실제 controller·Room·Default 엔진을 연결하므로 가상 시간을 건너뛰는 `runTest` 대신 `runBlocking`으로 등록 대기를 확인한다. 위치 등록이 100ms 늦어져도 시작하는 회귀 테스트를 포함하며 각 테스트의 실행 상한은 60초다. runner의 등록 시간 초과 처리(5초 대기를 한 번 더 기다린 뒤 실패, 두 번째 대기 안 등록은 시작)는 `RunEngineRunnerTest`에서 가상 시간으로 별도 검증한다.
+- `GpsStartBarTest`(Robolectric): 찾는 중 → 잡힘 → 느림 상태에 따라 추가 조작 없이 시작 버튼이 바뀌고, 권한·위치 서비스 카드는 스테이지·측정 두 모드에서 시작만 막는다. 같은 이름의 계측 테스트(`src/androidTest`)는 APK 빌드만 확인했다.
+- US2 병합 뒤 `PreRunGpsLifecycleTest`에서 `runModeSummary.mode`를 따라 GPS를 감시하는지 확인했다. 미페어링이면 저장 기본값 WATCH 대신 유효 방식 PHONE을 사용하고, WATCH에서는 휴대폰 GPS를 해제하며, PHONE_WATCH로 돌아오면 SEARCHING부터 다시 시작한다.
+- `PreRunStartNavigationTest`: 실제 휴대폰 위치 선택 UI와 GPS 시작 바를 함께 연결했다. 위치를 선택해도 SEARCHING에서는 시작할 수 없고, READY가 되면 선택값으로 006 요청을 보낸다. WATCH는 휴대폰 위치 권한 없이 전송 안내를 남기며, 위치 서비스 OFF 카드의 시스템 설정 이동도 유지한다.
+- 연결된 기기·에뮬레이터가 없어 계측 테스트 실행과 실제 GPS 확인은 하지 않았다.
+
+Jenkins #56 회귀 확인(2026-10-23): 실제 위치 등록을 100ms 늦추면 기존 `runTest`가 `LOCATION_REGISTRATION_FAILED`로 실패했고, 시간 기준을 맞춘 뒤 같은 테스트가 통과했다. `IntervalStartCompatibilityTest` 6개를 별도로 재실행해 실패·오류 0건을 확인했다.
+
+Jenkins와 같은 전체 Android 명령(`lint ktlintCheck :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest :app:assembleFakeDebug :wear:assembleFakeDebug`)도 실행했으나 전체 성공은 아니다. 이번에 변경하지 않은 `feature:report`의 `CardImageTest` 2개에서 FileProvider 경로와 사진 디코딩 오류가 발생했다. U3 관련 app·tracking·prerun 테스트 결과와 구분하며, Jenkins 재실행 결과는 push 후 확인한다.
+
+관련 범위 재검증은 통과했다(app·tracking·prerun 합계 245개, 실패·오류 0건):
+
+```powershell
+.\gradlew.bat :app:testFakeDebugUnitTest :feature:tracking:testDebugUnitTest :feature:prerun:testDebugUnitTest :app:ktlintCheck :app:lintFakeDebug :app:assembleFakeDebug :wear:assembleFakeDebug --console=plain --max-workers=2 --no-daemon
+```
+### US2 자동 검증 범위
+
+```powershell
+cd android
+.\gradlew.bat :core:domain:test --tests "com.learnrun.core.domain.prerun.*"
+.\gradlew.bat :feature:prerun:testDebugUnitTest :app:testFakeDebugUnitTest :core:designsystem:testDebugUnitTest :app:assembleFakeDebug
+```
+
+- `RunModePolicyTest`: 미페어링 PHONE 고정, 권한 없음·끊김의 워치 방식 잠금, 인터벌·측정의 WATCH 잠금, 위치 미선택 시 펼침을 검증한다. 잠긴 WATCH 기본값은 자동으로 다른 방식으로 바꾸지 않는다.
+- `RunModeSectionTest`·`PreRunRunModeFlowTest`: 실제 ViewModel·초안 세션과 013 `FakeWatchStatusProvider`를 연결해 위치 선택 전 시작 차단, 선택값 저장, 요약 펼침, PHONE_WATCH의 위치 숨김, 잠금 이유·설정 이동, WATCH에서 인터벌로 변경할 때 다시 선택하는 흐름을 검증한다. UI 테스트는 기기 없이 Robolectric에서 실행한다.
+- `StartRunPhonePositionDefaultTest`: 출발 성공 후에만 방식·위치를 patch하며, 실패·취소 시 기본값을 보존한다. PHONE_WATCH는 기존 휴대폰 위치 기본값을 지우지 않는다. 기본값 저장 실패는 이미 성공한 달리기의 재시작을 허용하지 않는다.
+- `SendToWatchTest`·`PreRunStartNavigationTest`: 휴대폰 GPS·위치 권한 없이 WATCH 요청을 만들고, 004 `prepareStart`의 같은 runId·교체 반영 snapshot을 013에 전달한다. 전송 재시도는 준비값이 같으면 같은 runId·snapshot을 사용한다. 성공 후 안내를 표시하며 006 시작이나 달리기 화면 이동은 하지 않는다.
+- 실제 워치 연결·전송 어댑터는 013 후속 구현 범위다. app의 `preRunWatchStatus`·`preRunWatchSender` 주입 자리를 제공하고, 어댑터가 없으면 미페어링으로 처리한다. production에 Fake를 넣지 않는다. 실제 워치 전달은 013 구현 후 T061·T062에서 확인한다.
+- 휴대폰 GPS 감시는 US3의 `GpsFixMonitor`로 연결한다. UI 테스트의 READY 주입을 production 기본값으로 바꾸지 않는다. 자동 일시정지는 US2에서 현재 값을 요약하며, 설정 편집 연결은 US5에서 진행한다.
+
+### US2·US3 통합 검증
+
+2026-10-23에 U2 MR !120이 병합된 dev를 반영했다. domain 1,316개·tracking 109개·prerun 89개·app 69개 테스트에서 실패·오류 0건을 확인했다. 위치 등록 대기 회귀 테스트를 포함하며, 실제 GPS·워치 및 계측 테스트 실행은 이 결과에 포함하지 않는다.
 
 ## 4. 성과 지표
 
@@ -111,3 +181,5 @@ cd android
 - SC-003: PHONE + phonePosition null에서는 `PreRunStartRequestFactory`가 요청을 만들지 않는지 확인하고, 출발한 모든 fixture run에 checkIn(측정 제외, `painAreas` 목록)·mode·autoPause, PHONE이면 phonePosition이 있는지 Room 조회 테스트로 확인.
 - SC-005: 안내 3종 노출 기록이 draft당 최대 1회(강풍 안내는 재진입·재요청 뒤에도 한 번).
 - SC-001·SC-004·SC-006: 사용성 테스트와 운영 지표(체크인 완료까지 시간, 날씨 표시율, 방식 변경 없이 진행 비율)로 측정한다.
+
+P8의 `PreRunMetric` 로컬 로그에는 선택 완료 시간(`SelectionReady.elapsedMs`)과 시작 성공 때 기본값 유지 여부(`Started`)가 남는다. 선택 시간은 GPS 준비 여부를 무시하고 계산하며 화면 밖 시간을 뺀다. 실패·중복 출발에는 성공 이벤트를 남기지 않는다. `adb logcat -s PreRunMetric`으로 확인한다. 사용자 식별자·좌표·체크인 답변은 기록하지 않으며, 운영 수치 달성 여부와 두 번째 달리기 이후 표본 집계는 별도 검증한다. 전체 결과와 미실행 항목은 [verification.md](verification.md)에 둔다.
