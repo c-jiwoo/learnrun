@@ -266,6 +266,8 @@ fun LearnRunNavHost(
     )? =
         null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
+    // 012 설정 > 달리기 알림(FR-021). null이면 자리 표시를 보인다.
+    notificationSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     // 012 홈 상단 누적 XP·연속 표시, 홈 이번 주 목표 달성 카드, 기록 탭 상단 요약. null이면 그리지 않는다.
     homeTopBar: (@Composable () -> Unit)? = null,
     homeBottomCard: (@Composable () -> Unit)? = null,
@@ -826,6 +828,10 @@ fun LearnRunNavHost(
                         // 006 음성 안내 켜기·끄기(FR-022).
                         item == SettingsItem.VOICE_GUIDE && voiceGuideSettings != null -> {
                             voiceGuideSettings()
+                        }
+
+                        item == SettingsItem.NOTIFICATION && notificationSettings != null -> {
+                            notificationSettings { navController.popBackStack() }
                         }
 
                         // 013 워치·Health Connect 연결(US1).
