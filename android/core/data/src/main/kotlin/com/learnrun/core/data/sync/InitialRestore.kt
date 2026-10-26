@@ -31,6 +31,7 @@ import javax.inject.Inject
  *
  * - 같은 계정으로 다시 로그인해 보관한 기록·outbox가 있으면(KEEP_LOCAL) 아직 안 보낸 쪽이 앞서 있으므로 그 항목은 덮어쓰지 않는다.
  *   병합은 변경분 수신(T115)이 맡는다.
+ * - 서버가 만료로 표시한 미종료 run(T179)은 [dropExpiredRun]으로 정리하고 저장하지 않는다.
  * - 완료된 run(endedAt 있음)을 이 기기에서 처음 완료로 저장하면 커밋 뒤 `RunCompleted(SYNC_RESTORE)`를 낸다(data-model 16절).
  * - 동의 기록은 task 원문 목록에 없지만 달리기 시작 snapshot(ConsentRepository.snapshotAtStart)이 로컬 동의 id를 읽으므로 같이 받는다.
  */
@@ -215,6 +216,8 @@ class InitialRestore
             val record = dto.toDomain().getOrNull() ?: return false
             val runId = record.id.toString()
             if (db.outboxDao().listByEntity(runId).isNotEmpty()) return false
+            // 서버가 만료로 표시한 미종료 run은 저장하지 않고, 남길 이유가 없으면 로컬 run도 지운다(T180).
+            if (db.dropExpiredRun(dto) != ExpiredRun.NOT_EXPIRED) return false
             val local = db.runDao().getRun(runId)
             db.runDao().upsertAggregate(record.toAggregate(dto.syncColumns()))
             if (record.endedAt != null && local?.tracking?.endedAt == null) newlyCompleted += record.id
