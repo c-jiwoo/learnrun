@@ -1,0 +1,203 @@
+package com.learnrun.core.data.records
+
+import app.cash.turbine.test
+import com.learnrun.core.data.db.entity.GoalColumns
+import com.learnrun.core.data.db.mapper.toAggregate
+import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.Goal
+import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
+import com.learnrun.core.domain.records.GrowthMetric
+import com.learnrun.core.domain.records.GrowthValueState
+import com.learnrun.core.fixtures.records.FakeRecordsFeedbackRepository
+import com.learnrun.core.fixtures.records.RecordsScenario
+import com.learnrun.core.fixtures.records.RecordsScenarios
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.Optional
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class GrowthReaderTest {
+    private lateinit var account: TestAccount
+
+    @Before fun setUp() {
+        account = TestAccount.open(RecordsScenarios.OWNER)
+    }
+
+    @After fun tearDown() = account.close()
+
+    private fun repository() = RecordsReadRepositoryImpl(account.databases, FakeRecordsFeedbackRepository(), Optional.empty())
+
+    @Test fun `DISTANCE_LINE repository reads Golden completed own-user rows once`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.DISTANCE_LINE)
+            account.db.seedRecords(fixture)
+            fixture.otherUser.runs.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
+            fixture.foundation.runs.forEach { account.db.runDao().upsertAggregate(it.toAggregate()) }
+            val active =
+                fixture.foundation.runs
+                    .last()
+                    .toAggregate()
+                    .run
+            account.db.runDao().upsertRun(active.copy(id = "active", tracking = active.tracking.copy(endedAt = null)))
+            val result = repository().observeGrowth(null, null).first()
+            assertEquals(
+                listOf(2000.0, 2400.0, 2800.0, 3000.0),
+                result.series
+                    .single()
+                    .points
+                    .map { it.value },
+            )
+            assertEquals(
+                fixture.foundation.runs
+                    .map { it.id }
+                    .toSet(),
+                result.series
+                    .single()
+                    .points
+                    .map { it.sourceRunId }
+                    .toSet(),
+            )
+        }
+
+    @Test fun `RECORD_CALCULATING observes late report target row and judgement without changing stored state`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.RECORD_CALCULATING)
+            account.db.seedRecords(fixture)
+            val source = fixture.foundation.runs.single { it.kind == RunKind.CHALLENGE }
+            val measuredFixture = RecordsScenarios.generate(RecordsScenario.RECORD_SPLIT)
+            val report =
+                measuredFixture.foundation.runs
+                    .first { it.kind == RunKind.CHALLENGE }
+                    .report!!
+            val stage = account.db.stageDao().getStage(RecordsScenarios.OWNER.toString())
+            val outbox = account.outbox()
+            repository().observeGrowth(null, null).test {
+                val first =
+                    awaitItem()
+                        .series
+                        .single { it.key.metric == GrowthMetric.RECORD_ACTUAL }
+                        .points
+                        .single()
+                assertEquals(GrowthValueState.CALCULATING, first.valueState)
+                assertEquals(JudgementStatus.PENDING, first.judgementState)
+                val supplemented = source.copy(report = report.copy(targetDistanceMeasurement = null))
+                account.db.runDao().upsertAggregate(supplemented.toAggregate())
+                assertEquals(
+                    GrowthValueState.INCOMPLETE,
+                    awaitItem()
+                        .series
+                        .single {
+                            it.key.metric == GrowthMetric.RECORD_ACTUAL
+                        }.points
+                        .single()
+                        .valueState,
+                )
+                val measured =
+                    supplemented.copy(
+                        report =
+                            report.copy(
+                                targetDistanceMeasurement =
+                                    TargetDistanceMeasurement(
+                                        source.id,
+                                        5000.0,
+                                        1880000,
+                                        source.endedAt!!,
+                                        source.endedAt!!,
+                                        "stored-009",
+                                    ),
+                            ),
+                    )
+                account.db.runDao().insertTargetDistanceMeasurement(measured.toAggregate().targetDistanceMeasurement!!)
+                val value =
+                    awaitItem()
+                        .series
+                        .single { it.key.metric == GrowthMetric.RECORD_ACTUAL }
+                        .points
+                        .single()
+                assertEquals(1880000.0, value.value)
+                assertEquals(JudgementStatus.PENDING, value.judgementState)
+                val judged =
+                    measured.copy(
+                        judgement = measured.judgement.copy(status = JudgementStatus.FAILED, finalizedAt = source.endedAt),
+                    )
+                account.db.runDao().upsertRun(judged.toAggregate().run)
+                assertEquals(
+                    JudgementStatus.FAILED,
+                    awaitItem()
+                        .series
+                        .single {
+                            it.key.metric == GrowthMetric.RECORD_ACTUAL
+                        }.points
+                        .single()
+                        .judgementState,
+                )
+                assertEquals(judged.toAggregate(), account.db.runDao().getAggregate(source.id.toString()))
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(stage, account.db.stageDao().getStage(RecordsScenarios.OWNER.toString()))
+            assertEquals(outbox, account.outbox())
+        }
+
+    @Test fun `AXIS_CHANGED leaves immediate profile edits and applied ladder untouched until owner update`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.AXIS_CHANGED)
+            account.db.seedRecords(fixture)
+            val owner = RecordsScenarios.OWNER.toString()
+            val profile = account.db.userProfileDao().get(owner)
+            val before = account.db.stageDao().getStage(owner)!!
+            val originals = fixture.foundation.runs.map { account.db.runDao().getAggregate(it.id.toString()) }
+            repository().observeGrowth(null, null).test {
+                assertEquals(Axis.DISTANCE, awaitItem().axis)
+                assertEquals(before, account.db.stageDao().getStage(owner))
+                assertEquals(profile, account.db.userProfileDao().get(owner))
+                val goal = GoalColumns.of(Goal(Axis.DURATION, durationMs = 1200000))
+                account.db.stageDao().upsertStage(
+                    before.copy(axis = Axis.DURATION, maintenanceGoal = goal, challengeGoal = goal, firstStageGoal = goal),
+                )
+                val changed = awaitItem()
+                assertEquals(Axis.DURATION, changed.axis)
+                assertTrue(Axis.DISTANCE in changed.availableAxes)
+                assertTrue(changed.series.isEmpty())
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertFalse(
+                repository()
+                    .observeGrowth(Axis.DISTANCE, null)
+                    .first()
+                    .series
+                    .isEmpty(),
+            )
+            assertEquals(originals, fixture.foundation.runs.map { account.db.runDao().getAggregate(it.id.toString()) })
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test fun `CONFIG_SPLIT observes measurement supplementation and replacement history`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.CONFIG_SPLIT)
+            account.db.seedRecords(fixture)
+            repository().observeGrowth(Axis.DURATION, null).test {
+                assertTrue(awaitItem().ladderHistory.isEmpty())
+                account.db.stageDao().insertHistory(fixture.foundation.ladderReplacements.map { it.toEntity() })
+                assertEquals(fixture.foundation.ladderReplacements, awaitItem().ladderHistory)
+                val measurement = fixture.foundation.measurements.last()
+                account.db.stageDao().upsertMeasurements(listOf(measurement.copy(sustainedMs = 730000).toEntity()))
+                val updated = awaitItem().series.flatMap { it.points }.single { it.measurementId == measurement.id }
+                assertEquals(730000.0, updated.value)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+}
