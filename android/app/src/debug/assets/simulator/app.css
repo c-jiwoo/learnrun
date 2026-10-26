@@ -52,4 +52,9 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 .results .applied { color: var(--true); }
 .results .queued { color: var(--computed); }
 .results .rejected, .results .lost { color: var(--error); }
+#course-map { height: 220px; border-radius: 8px; margin: 8px 0; }
+.sections { width: 100%; border-collapse: collapse; font-size: 12px; }
+.sections th { color: var(--muted); font-weight: normal; text-align: left; }
+.sections input[type=number], .sections input[type=text] { width: 64px; }
+.warn { color: var(--computed); font-size: 13px; }
 @media (max-width: 900px) { main { grid-template-columns: 1fr; } .map-panel { grid-row: auto; } }

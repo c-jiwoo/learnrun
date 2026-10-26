@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
 
-// T049~T052·T065: 대시보드 shell이 참조하는 정적 파일을 실제 debug assets에서 모두 받을 수 있다. 외부 CDN을 참조하지 않는다.
+// T049~T052·T065·T071·T072: 대시보드 shell이 참조하는 정적 파일을 실제 debug assets에서 모두 받을 수 있다. 외부 CDN을 참조하지 않는다.
 class DashboardAssetsTest {
     // Gradle 단위 테스트의 작업 디렉터리는 모듈 폴더다.
     private val root = File("src/debug/assets/simulator")
@@ -29,13 +29,16 @@ class DashboardAssetsTest {
         assertEquals(200, index.status)
 
         val references = Regex("""(?:src|href)="(/assets/[^"]+)"""").findAll(index.body).map { it.groupValues[1] }.toList()
-        assertTrue(references.size >= 10, "참조: $references")
+        assertTrue(references.size >= 12, "참조: $references")
         references.forEach { path ->
             assertEquals(200, RawHttp.request(port, "GET", path).status, path)
         }
         // 런타임 CDN을 쓰지 않는다. OSM 타일만 HTTPS로 받는다.
         assertTrue(!index.body.contains("cdn.") && !index.body.contains("unpkg"))
-        val scripts = listOf("app.js", "map.js", "charts.js", "status.js", "controls.js").joinToString("\n") { File(root, it).readText() }
+        val scripts =
+            listOf("app.js", "map.js", "charts.js", "status.js", "controls.js", "gpx.js", "course.js").joinToString("\n") {
+                File(root, it).readText()
+            }
         assertEquals(
             listOf("https://tile.openstreetmap.org"),
             Regex("""https?://[a-z0-9.-]+""")
