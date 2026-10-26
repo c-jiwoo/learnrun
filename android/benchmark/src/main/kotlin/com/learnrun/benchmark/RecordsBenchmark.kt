@@ -44,4 +44,35 @@ class RecordsBenchmark {
         Log.i("RecordsListPerformance", "LIST_500 release first page ms: $timings")
         assertTrue("첫 페이지가 1초를 넘은 반복: $timings", timings.size == 5 && timings.all { it <= 1_000 })
     }
+
+    @Test
+    fun summary500CardsWithinOneSecond() {
+        val timings = mutableListOf<Long>()
+        rule.measureRepeated(
+            packageName = "com.learnrun",
+            metrics = listOf(FrameTimingMetric()),
+            iterations = 5,
+            setupBlock = {
+                startActivityAndWait(
+                    Intent()
+                        .setClassName("com.learnrun", "com.learnrun.app.benchmark.RecordsBenchmarkActivity")
+                        .putExtra("summary", true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                )
+                check(device.wait(Until.hasObject(By.res("records_benchmark_open")), 10_000)) { "500건 준비 실패" }
+            },
+        ) {
+            device.findObject(By.res("records_benchmark_open")).click()
+            val marker = device.wait(Until.findObject(By.res("records_summary_benchmark_ms")), 10_000)
+            checkNotNull(marker) { "요약 카드 표시 시간 초과" }
+            timings += marker.text.toLong()
+            check(device.hasObject(By.res("records_seven_day_card"))) { "최근 7일 카드 없음" }
+            check(device.hasObject(By.res("records_week_card"))) { "이번 주 카드 없음" }
+            check(device.hasObject(By.text(Pattern.compile("이번 주 [0-9]+/[0-9]+회 완료")))) { "004 진행 숫자 없음" }
+            check(device.hasObject(By.text(Pattern.compile("[0-9]+\\.[0-9]{2} km")))) { "평균 거리 없음" }
+            check(device.hasObject(By.text(Pattern.compile("[0-9]+:[0-9]{2}")))) { "평균 이동 시간 없음" }
+        }
+        Log.i("RecordsSummaryPerformance", "SUMMARY_500 release cards ms: $timings")
+        assertTrue("요약 카드가 1초를 넘은 반복: $timings", timings.size == 5 && timings.all { it <= 1_000 })
+    }
 }

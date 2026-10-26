@@ -26,6 +26,7 @@ import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncBackoff
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
 import com.learnrun.core.data.sync.SyncScheduler
+import com.learnrun.core.data.sync.SyncStep
 import com.learnrun.core.data.sync.WorkManagerSyncScheduler
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
@@ -47,6 +48,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.Multibinds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -139,6 +141,7 @@ object DataModule {
         outbox: OutboxWriter,
         runs: RunRepositoryImpl,
         consentDocuments: ConsentDocumentStore,
+        afterPassSteps: Set<@JvmSuppressWildcards SyncStep>,
         registered: Set<@JvmSuppressWildcards RegisteredMutation<*>>,
     ): SyncCoordinatorImpl =
         SyncCoordinatorImpl(
@@ -152,6 +155,7 @@ object DataModule {
             outbox = outbox,
             restoredRuns = RestoredRunListener(runs::notifyRestoredCompleted),
             consentDocuments = consentDocuments,
+            afterPassSteps = afterPassSteps,
             registered = registered,
         )
 
@@ -196,6 +200,10 @@ object DataModule {
 abstract class DataBindings {
     @BindsOptionalOf
     abstract fun stageRuleEngine(): StageRuleEngine
+
+    // 기능별 전송 뒤 단계(012 등). 넣는 기능이 없어도 빈 목록으로 주입된다.
+    @Multibinds
+    abstract fun syncSteps(): Set<SyncStep>
 
     @Binds
     @Singleton

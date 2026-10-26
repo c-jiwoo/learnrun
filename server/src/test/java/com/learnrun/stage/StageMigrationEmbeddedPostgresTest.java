@@ -64,7 +64,7 @@ class StageMigrationEmbeddedPostgresTest {
             oldLadder);
 
     var result = EmbeddedPostgresSupport.flyway(dataSource).migrate();
-    // 뒤 spec의 migration(013 V26 등)이 더해져도 V24 다음에 25가 먼저 적용되는지만 본다.
+    // 뒤 spec의 migration(013 V26, 012 V27 등)이 더해져도 V24 다음에 25가 먼저 적용되는지만 본다.
     assertEquals(List.of("25"), result.migrations.stream().map(it -> it.version).limit(1).toList());
     assertEquals(
         before,
