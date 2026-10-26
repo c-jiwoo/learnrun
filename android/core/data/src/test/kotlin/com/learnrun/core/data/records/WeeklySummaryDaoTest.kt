@@ -12,8 +12,10 @@ import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.fixtures.records.FakeRecordsFeedbackRepository
 import com.learnrun.core.fixtures.records.RecordsScenario
 import com.learnrun.core.fixtures.records.RecordsScenarios
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -41,6 +43,17 @@ class WeeklySummaryDaoTest {
     }
 
     @After fun tearDown() = account.close()
+
+    @Test fun `MISSING_SUMMARY_READER lets the collector handle the failure`() =
+        runTest {
+            val summaries =
+                RecordsReadRepositoryImpl(account.databases, FakeRecordsFeedbackRepository(), Optional.empty())
+                    .observeWeeklySummary()
+
+            val failed = summaries.map { false }.catch { emit(true) }.first()
+
+            assertTrue(failed)
+        }
 
     @Test fun `WINDOW_7D includes both saved date endpoints excludes active future and foreign runs`() =
         runTest {
