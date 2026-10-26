@@ -17,7 +17,7 @@ class DistanceMilestoneMigrationTest extends PostgresIntegrationTest {
   @Autowired private DataSource dataSource;
 
   @Test
-  void V29_preservesExistingRunsAndAddsOwnerAndUniqueConstraints() {
+  void V30_preservesExistingRunsAndAddsOwnerAndUniqueConstraints() {
     TestAccount account = createAccount();
     TestAccount other = createAccount();
     UUID run = insertRun(account.userId());
@@ -31,19 +31,54 @@ class DistanceMilestoneMigrationTest extends PostgresIntegrationTest {
           .schemas(schema)
           .defaultSchema(schema)
           .locations("classpath:db/migration")
-          .target("28")
+          .target("29")
           .load()
           .migrate();
       jdbc.execute("INSERT INTO " + schema + ".users SELECT * FROM public.users");
       jdbc.execute("INSERT INTO " + schema + ".runs SELECT * FROM public.runs");
+      jdbc.execute("INSERT INTO " + schema + ".user_profiles SELECT * FROM public.user_profiles");
+      jdbc.update(
+          "UPDATE "
+              + schema
+              + ".user_profiles SET friend_notification_public=true,"
+              + " friend_notification_receive=false,"
+              + " friend_share_prompted_at='2026-10-26T01:02:03Z' WHERE user_id=?",
+          account.userId());
+      jdbc.update(
+          "INSERT INTO "
+              + schema
+              + ".friendships (user_a,user_b,created_at)"
+              + " VALUES (LEAST(?::uuid,?::uuid),GREATEST(?::uuid,?::uuid),'2026-10-26T01:00:00Z')",
+          account.userId(),
+          other.userId(),
+          account.userId(),
+          other.userId());
+      String friendBefore =
+          jdbc.queryForObject(
+              "SELECT row_to_json(f)::text FROM " + schema + ".friendships f", String.class);
+      String profileBefore =
+          jdbc.queryForObject(
+              "SELECT row_to_json(p)::text FROM " + schema + ".user_profiles p WHERE user_id=?",
+              String.class,
+              account.userId());
       Flyway.configure()
           .dataSource(dataSource)
           .schemas(schema)
           .defaultSchema(schema)
           .locations("classpath:db/migration")
-          .target("29")
+          .target("30")
           .load()
           .migrate();
+      assertEquals(
+          friendBefore,
+          jdbc.queryForObject(
+              "SELECT row_to_json(f)::text FROM " + schema + ".friendships f", String.class));
+      assertEquals(
+          profileBefore,
+          jdbc.queryForObject(
+              "SELECT row_to_json(p)::text FROM " + schema + ".user_profiles p WHERE user_id=?",
+              String.class,
+              account.userId()));
       assertEquals(
           before,
           jdbc.queryForObject(
