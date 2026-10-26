@@ -102,16 +102,16 @@ class RunnerControl(
             .groupBy { it.atMs }
             .mapValuesTo(mutableMapOf()) { (_, events) -> events.maxOf { it.order } + 1 }
 
-    // 시작했거나 예약한 끊김. 복구는 여기 있는 id만 받는다.
-    private val outageIds =
+    // 끊김 id → 시작 시각. 복구는 다음 경계까지 시작하는 끊김만 받는다. 내보낸 파일에서도 복구가 시작보다 뒤에 놓여야 한다.
+    private val outageStarts =
         scenario.events
             .mapNotNull {
                 when (val payload = it.payload) {
-                    is EventPayload.GpsOutage -> payload.outageId
-                    is EventPayload.WatchDisconnect -> payload.outageId
+                    is EventPayload.GpsOutage -> payload.outageId to it.atMs
+                    is EventPayload.WatchDisconnect -> payload.outageId to it.atMs
                     else -> null
                 }
-            }.toMutableSet()
+            }.toMap(mutableMapOf())
 
     fun submit(command: ControlCommand): Result {
         val ordinal = ++received
@@ -171,7 +171,7 @@ class RunnerControl(
                 }
 
                 is ControlCommand.Outage -> {
-                    outageIds += command.outageId
+                    outageStarts[command.outageId] = command.atMs ?: boundary
                     val payload =
                         when (command.kind) {
                             OutageKind.GPS -> EventPayload.GpsOutage(command.outageId)
@@ -290,15 +290,15 @@ class RunnerControl(
 
             is ControlCommand.Outage -> {
                 if (command.outageId.isBlank()) error("$.payload.outageId", ControlErrorCode.INVALID_VALUE, "비어 있으면 안 된다")
-                if (command.outageId in outageIds) {
+                if (command.outageId in outageStarts) {
                     error("$.payload.outageId", ControlErrorCode.INVALID_VALUE, "outageId '${command.outageId}'가 이미 있다")
                 }
                 window(command.atMs, command.durationMs)
             }
 
             is ControlCommand.Restore -> {
-                if (command.outageId !in outageIds) {
-                    error("$.payload.outageId", ControlErrorCode.UNKNOWN_OUTAGE, "시작하거나 예약한 끊김 '${command.outageId}'가 없다")
+                if ((outageStarts[command.outageId] ?: Long.MAX_VALUE) > boundary) {
+                    error("$.payload.outageId", ControlErrorCode.UNKNOWN_OUTAGE, "다음 경계($boundary)까지 시작하는 끊김 '${command.outageId}'가 없다")
                 }
             }
 
