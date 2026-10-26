@@ -132,19 +132,27 @@ components:
         weekStart: {$ref: '#/components/schemas/LocalDate'}
         weeklyFrequency: {type: integer, minimum: 2, maximum: 5}
         completedCount: {type: integer, minimum: 0}
-        success: {type: [boolean, 'null'], description: OPEN이면 null}
+        success: {type: [boolean, 'null'], description: OPEN 주는 목표 전 null, 목표에 닿으면 true(FR-007)}
         state: {type: string, enum: [OPEN, EVALUATED, FINAL]}
         zoneId: {type: string, description: IANA zone id}
         closesAt: {$ref: '#/components/schemas/Instant'}
         evaluatedAt: {type: [string, 'null'], format: date-time}
     StreakWeekStored:
-      allOf:
-        - {$ref: '#/components/schemas/StreakWeek'}
-        - type: object
-          required: [revision, updatedAt]
-          properties:
-            revision: {type: integer, minimum: 0}
-            updatedAt: {$ref: '#/components/schemas/Instant'}
+      type: object
+      additionalProperties: false
+      description: StreakWeek에 서버 메타데이터를 더한 값. StreakWeek가 additionalProperties false라 allOf로 합치지 않고 풀어 쓴다.
+      required: [weekStart, weeklyFrequency, completedCount, success, state, zoneId, closesAt, evaluatedAt, revision, updatedAt]
+      properties:
+        weekStart: {$ref: '#/components/schemas/LocalDate'}
+        weeklyFrequency: {type: integer, minimum: 2, maximum: 5}
+        completedCount: {type: integer, minimum: 0}
+        success: {type: [boolean, 'null'], description: OPEN 주는 목표 전 null, 목표에 닿으면 true(FR-007)}
+        state: {type: string, enum: [OPEN, EVALUATED, FINAL]}
+        zoneId: {type: string, description: IANA zone id}
+        closesAt: {$ref: '#/components/schemas/Instant'}
+        evaluatedAt: {type: [string, 'null'], format: date-time}
+        revision: {type: integer, minimum: 0}
+        updatedAt: {$ref: '#/components/schemas/Instant'}
     StreakWeekPage:
       type: object
       required: [items, bestStreak, nextCursor, hasMore]
