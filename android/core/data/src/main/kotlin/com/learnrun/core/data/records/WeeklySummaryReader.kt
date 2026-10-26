@@ -45,11 +45,12 @@ class WeeklySummaryReader
                             db.recordsDao().observeSevenDayRuns(owner, from, today).map {
                                 db.withTransaction {
                                     val projector = CadenceSummaryProjector(db)
+                                    val runs = db.recordsDao().getSevenDayRuns(owner, from, today)
+                                    val cadences = projector.refreshBatch(owner, runs.map { it.run.id })
                                     SevenDaySummaryCalculator().calculate(
-                                        db.recordsDao().getSevenDayRuns(owner, from, today).map { aggregate ->
+                                        runs.map { aggregate ->
                                             val cadence =
-                                                projector
-                                                    .refresh(owner, aggregate.run.id)
+                                                cadences[aggregate.run.id]
                                                     ?.takeIf {
                                                         aggregate.run.tracking.cadenceValid != false
                                                     }?.let {

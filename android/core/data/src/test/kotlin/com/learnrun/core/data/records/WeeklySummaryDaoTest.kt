@@ -257,6 +257,86 @@ class WeeklySummaryDaoTest {
             assertNull(summary.weightedCadenceSpm)
         }
 
+    @Test fun `CADENCE_WEIGHTED batch refreshes mixed caches and isolates owned completed runs`() =
+        runTest {
+            val fixture = RecordsScenarios.generate(RecordsScenario.CADENCE_WEIGHTED)
+            account.db.seedRecords(fixture)
+            val projector = CadenceSummaryProjector(account.db)
+            val dao = account.db.runCadenceSummaryDao()
+            val base = fixture.foundation.runs.first()
+
+            fun copyRun() = base.copy(id = Id(UUID.randomUUID())).toAggregate()
+            val cached = base.toAggregate()
+            val staleServer = copyRun()
+            val staleLocal = copyRun()
+            val missing = copyRun()
+            val cleared = copyRun()
+            val foreign = copyRun().let { it.copy(run = it.run.copy(userId = "other-user")) }
+            val active = copyRun().let { it.copy(run = it.run.copy(tracking = it.run.tracking.copy(endedAt = null))) }
+            val inputs = listOf(cached, staleServer, staleLocal, missing, cleared, foreign, active)
+            inputs.forEach { account.db.runDao().upsertAggregate(it) }
+            for (input in listOf(cached, staleServer, staleLocal, cleared)) {
+                projector.refresh(owner.toString(), input.run.id)
+            }
+            val cachedSummary = dao.getCurrent(owner.toString(), cached.run.id)!!
+            val foreignSummary = projector.refresh("other-user", foreign.run.id)!!
+            val serverChanged =
+                staleServer.copy(
+                    run =
+                        staleServer.run.copy(
+                            sync =
+                                staleServer.run.sync.copy(
+                                    trackingRevision =
+                                        (staleServer.run.sync.trackingRevision ?: 0) + 1,
+                                ),
+                        ),
+                    cadenceSamples = staleServer.cadenceSamples.map { it.copy(spm = 190.0) },
+                )
+            val localChanged =
+                staleLocal.copy(
+                    run =
+                        staleLocal.run.copy(
+                            sync =
+                                staleLocal.run.sync.copy(
+                                    trackingLocalRevision =
+                                        staleLocal.run.sync.trackingLocalRevision + 1,
+                                ),
+                        ),
+                    cadenceSamples = staleLocal.cadenceSamples.map { it.copy(spm = 200.0) },
+                )
+            val noSamples =
+                cleared.copy(
+                    run =
+                        cleared.run.copy(
+                            sync =
+                                cleared.run.sync.copy(
+                                    trackingLocalRevision = cleared.run.sync.trackingLocalRevision + 1,
+                                ),
+                        ),
+                    cadenceSamples = emptyList(),
+                )
+            listOf(serverChanged, localChanged, noSamples).forEach { account.db.runDao().upsertAggregate(it) }
+
+            val result = projector.refreshBatch(owner.toString(), inputs.map { it.run.id })
+
+            assertEquals(setOf(cached.run.id, staleServer.run.id, staleLocal.run.id, missing.run.id), result.keys)
+            assertEquals(cachedSummary, result[cached.run.id])
+            assertEquals(190.0, result[staleServer.run.id]!!.avgSpm, 0.001)
+            assertEquals(200.0, result[staleLocal.run.id]!!.avgSpm, 0.001)
+            assertEquals(cachedSummary.avgSpm, result[missing.run.id]!!.avgSpm, 0.001)
+            assertEquals(result[staleServer.run.id], dao.getCurrent(owner.toString(), staleServer.run.id))
+            assertEquals(result[staleLocal.run.id], dao.getCurrent(owner.toString(), staleLocal.run.id))
+            assertEquals(foreignSummary, dao.getCurrent("other-user", foreign.run.id))
+            account.db.openHelper.readableDatabase
+                .query(
+                    "SELECT COUNT(*) FROM run_cadence_summaries WHERE run_id = ?",
+                    arrayOf(cleared.run.id),
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals(0, cursor.getInt(0))
+                }
+        }
+
     @Test fun `LOCKED_ACCOUNT emits no fabricated summary`() =
         runTest {
             val records = repository()

@@ -37,6 +37,27 @@ interface RunCadenceSummaryDao {
         runId: String,
     ): RunCadenceSummaryEntity?
 
+    @Query(
+        """
+        SELECT summary.* FROM run_cadence_summaries AS summary
+        INNER JOIN runs AS run ON run.id = summary.run_id
+        WHERE run.user_id = :userId AND run.id IN (:runIds) AND run.ended_at IS NOT NULL
+          AND summary.tracking_revision = COALESCE(run.tracking_revision, 0)
+          AND summary.tracking_local_revision = run.tracking_local_revision
+        """,
+    )
+    suspend fun getCurrentBatch(
+        userId: String,
+        runIds: List<String>,
+    ): List<RunCadenceSummaryEntity>
+
+    @Transaction
+    @Query("SELECT * FROM runs WHERE user_id = :userId AND id IN (:runIds) AND ended_at IS NOT NULL")
+    suspend fun getInputs(
+        userId: String,
+        runIds: List<String>,
+    ): List<CadenceProjectionInput>
+
     @Transaction
     @Query("SELECT * FROM runs WHERE user_id = :userId AND id = :runId AND ended_at IS NOT NULL")
     suspend fun getInput(
@@ -53,6 +74,15 @@ interface RunCadenceSummaryDao {
 
     @Upsert
     suspend fun upsert(summary: RunCadenceSummaryEntity)
+
+    @Upsert
+    suspend fun upsertAll(summaries: List<RunCadenceSummaryEntity>)
+
+    @Query("DELETE FROM run_cadence_summaries WHERE run_id IN (:runIds) AND run_id IN (SELECT id FROM runs WHERE user_id = :userId)")
+    suspend fun deleteAll(
+        userId: String,
+        runIds: List<String>,
+    )
 
     @Query("DELETE FROM run_cadence_summaries WHERE run_id = :runId AND run_id IN (SELECT id FROM runs WHERE user_id = :userId)")
     suspend fun delete(
