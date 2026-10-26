@@ -125,6 +125,9 @@ class MainActivity : ComponentActivity() {
     lateinit var records: Optional<RecordsReadRepository>
 
     @Inject
+    lateinit var albumCards: com.learnrun.core.domain.report.card.RecordCardRepository
+
+    @Inject
     lateinit var resultSeen: Optional<ResultSeenRepository>
 
     @Inject
@@ -198,6 +201,7 @@ class MainActivity : ComponentActivity() {
                                 preRunClock = clock,
                                 preRunIds = ids,
                                 records = records.orElse(null),
+                                albumCards = albumCards,
                                 resultSeen = resultSeen.orElse(null),
                                 recordsWeekly = recordsWeekly,
                                 recordsRewards = recordsRewards.orElse(null),
