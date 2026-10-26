@@ -10,6 +10,7 @@
 | 친구 코드 | `friend_codes` | `friend_code`(캐시) |
 | 친구 알림 묶음 | `friend_run_daily`, `friend_run_checks` | 없음 |
 | 친구 알림 설정 | 001 `user_profiles`의 3개 열 | 001 `user_profiles` |
+| (spec 엔티티 아님) push 기기 | `push_devices`(10절, research R3) | 없음. 기기 token은 FCM SDK가 들고 있다 |
 
 spec "친구 관계" 상태와 서버 표의 대응:
 
@@ -140,8 +141,24 @@ spec "친구 관계" 상태와 서버 표의 대응:
 
 앱 전용 보관(Room 아님): `PendingFriendCodeStore`(DataStore). `{code, receivedAt, source: APP_LINK/SCHEME/INSTALL_REFERRER}`. 로그인·온보딩 완료 뒤 요청 화면을 열고 지운다. 7일(초안 값) 지나면 버린다.
 
-## 9. 001·012와의 관계
+## 9. 001과의 관계
 
-- 읽기: 001 User(`nickname`, `status`, `accountHint`), UserProfile(위 3개 필드), RunRecord(`endedAt`, `tracking.movingMs`), RunStartSnapshot(`zoneId`, `localDate`), PermissionState(`notification`, `notificationApplicable`), 서버 이벤트 `RunAreaApplied`·`AccountDeletionRequested`. 012 `push_devices`.
-- 쓰기: 001 UserProfile 7절 필드만. 그 밖의 001·012 엔티티는 쓰지 않는다.
+- 읽기: 001 User(`nickname`, `status`, `accountHint`), UserProfile(위 3개 필드), RunRecord(`endedAt`, `tracking.movingMs`), RunStartSnapshot(`zoneId`, `localDate`), PermissionState(`deviceId`, `notification`, `notificationApplicable`), 서버 이벤트 `RunAreaApplied`·`AccountDeletionRequested`.
+- 쓰기: 001 UserProfile 7절 필드만. 그 밖의 001 엔티티는 쓰지 않는다.
 - 계정 삭제: research R11.
+- 012는 2026-10-22 clarify로 FCM token을 저장하지 않기로 해서(012 research R13) 014가 읽는 012 엔티티는 없다.
+
+## 10. push 기기 — PushDevice (Phase 6)
+
+서버 `push_devices`. 012 초안에 있던 표를 014가 소유한다(research R3, 2026-10-26). migration은 Phase 6 구현 시점의 dev 마지막 정수 다음 번호로 따로 만든다(V27 `friends`와 섞지 않는다).
+
+| 필드 | 타입 | 규칙 |
+| --- | --- | --- |
+| userId, deviceId | Id FK `users` ON DELETE CASCADE, Id | PK `(user_id, device_id)`. deviceId는 001 `PermissionState.deviceId`(앱 설치 단위) |
+| platform | `ANDROID` | |
+| fcmToken | String(1~4096) | unique. 같은 token이 다른 계정에 있으면 등록 때 그 행을 지운다. 로그·응답에 원문을 남기지 않는다 |
+| appVersion | String | |
+| registeredAt, lastSeenAt | Instant, Instant | 등록할 때마다 `lastSeenAt` 갱신 |
+
+- 지우는 때: 로그아웃(`DELETE /me/push-devices/{deviceId}`), FCM `UNREGISTERED`·`INVALID_ARGUMENT` 응답, 계정 삭제 요청(research R11).
+- 받는 사람 조회: `FriendRecipientQuery`가 고른 사용자의 모든 행. 한 사람이 기기 여러 대면 기기마다 보낸다.

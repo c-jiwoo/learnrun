@@ -49,7 +49,16 @@ feature는 `Ask`면 `friend.share_prompt` 문구의 `LearnRunConfirmDialog`를 �
 | --- | --- |
 | `handle(data: Map<String, String>): Boolean` | [fcm-messages.md](fcm-messages.md) "앱 수신 처리" 순서대로 확인하고 알림을 띄우면 true. 네트워크를 쓰지 않는다. |
 
-012 `LearnRunMessagingService`가 `type`이 `FRIEND_`로 시작하면 호출한다. 이 클래스만 `core/data`에 있고 알림 표시는 `FriendNotificationPublisher`(채널 `friends`, `NotificationManagerCompat`)에 맡긴다.
+`LearnRunMessagingService`(app 모듈, 014 소유)가 `type`이 `FRIEND_`로 시작하면 호출한다. 이 클래스만 `core/data`에 있고 알림 표시는 `FriendNotificationPublisher`(채널 `friends`, `NotificationManagerCompat`)에 맡긴다.
+
+## PushTokenRegistrar (Phase 6, research R3)
+
+| signature | 설명 |
+| --- | --- |
+| `register(token: String? = null): DomainResult<Unit>` | 로그인 직후·`onNewToken`·앱 시작 때 부른다. token이 없으면 FCM SDK에서 받는다. `PUT /me/push-devices/{deviceId}`(deviceId = 001 `PermissionState.deviceId`). 실패하면 "다시 보낼 것" 표시를 남겨 다음 앱 시작 때 다시 시도한다. |
+| `unregister(): DomainResult<Unit>` | 로그아웃 때 `DELETE /me/push-devices/{deviceId}`. 실패해도 로그아웃은 막지 않는다. |
+
+`google-services.json`이 없어 Firebase가 초기화되지 않은 빌드에서는 둘 다 아무것도 하지 않고 성공을 돌려준다(Firebase 프로젝트 확인 전 개발 빌드). 로그인 계정이 없으면 등록하지 않는다.
 
 ## 화면 (feature/friends)
 
