@@ -44,8 +44,10 @@ import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatusProvider
 import com.learnrun.feature.engagement.EngagementSummaryHeaderRoute
+import com.learnrun.feature.engagement.EngagementSummaryViewModel
 import com.learnrun.feature.engagement.HomeEngagementBarRoute
 import com.learnrun.feature.engagement.WeeklyGoalCardRoute
+import com.learnrun.feature.engagement.settings.NotificationSettingsRoute
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import com.learnrun.feature.interval.result.IntervalResultSection
@@ -223,8 +225,14 @@ class MainActivity : ComponentActivity() {
                                 },
                                 voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
                                 homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
-                                // 알림 켜짐 여부는 012 US4 알림 설정이 들어오면 그 값을 넘긴다.
-                                homeBottomCard = { WeeklyGoalCardRoute(viewModel = hiltViewModel(), reminderEnabled = false) },
+                                homeBottomCard = {
+                                    val summary: EngagementSummaryViewModel = hiltViewModel()
+                                    val reminderEnabled by summary.reminderEnabled.collectAsStateWithLifecycle()
+                                    WeeklyGoalCardRoute(viewModel = summary, reminderEnabled = reminderEnabled)
+                                },
+                                notificationSettings = { onBack ->
+                                    NotificationSettingsRoute(viewModel = hiltViewModel(), onBack = onBack)
+                                },
                                 recordsHeader = {
                                     EngagementSummaryHeaderRoute(
                                         viewModel = hiltViewModel(),
