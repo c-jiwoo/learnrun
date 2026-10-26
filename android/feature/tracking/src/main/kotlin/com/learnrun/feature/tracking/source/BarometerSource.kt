@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import com.learnrun.core.domain.tracking.PressureAltitude
+import com.learnrun.core.domain.tracking.PressureReadings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -21,13 +22,13 @@ class BarometerSource
     @Inject
     constructor(
         @ApplicationContext context: Context,
-    ) {
+    ) : PressureReadings {
         private val sensors = context.getSystemService(SensorManager::class.java)
         private val pressure: Sensor? = sensors?.getDefaultSensor(Sensor.TYPE_PRESSURE)
 
-        val available: Boolean get() = pressure != null
+        override val available: Boolean get() = pressure != null
 
-        fun readings(): Flow<PressureAltitude> {
+        override fun readings(): Flow<PressureAltitude> {
             val sensor = pressure ?: return emptyFlow()
             return callbackFlow {
                 val listener =

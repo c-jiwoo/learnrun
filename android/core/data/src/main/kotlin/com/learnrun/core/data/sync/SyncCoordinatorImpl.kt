@@ -5,6 +5,7 @@ import android.util.Log
 import com.learnrun.core.data.auth.StoredTokens
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.LearnRunDatabase
+import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.entity.OutboxEntity
 import com.learnrun.core.data.db.entity.OutboxKind
@@ -145,6 +146,7 @@ class SyncCoordinatorImpl(
     outbox: OutboxWriter = OutboxWriter(RandomIdGenerator),
     restoredRuns: RestoredRunListener = RestoredRunListener {},
     private val consentDocuments: ConsentDocumentStore? = null,
+    private val space: StorageSpace = StorageSpace.DEFAULT,
     private val afterPassSteps: Set<SyncStep> = emptySet(),
     registered: Set<RegisteredMutation<*>> = emptySet(),
 ) : SyncCoordinator {
@@ -157,6 +159,7 @@ class SyncCoordinatorImpl(
     private val exceptionHandler = CoroutineExceptionHandler { _, e -> Log.w(TAG, "sync failed: ${e.javaClass.simpleName}") }
 
     override fun requestSync(reason: SyncReason) {
+        if (space.transmissionBlocked()) return
         val userId = databases.currentUserId() ?: return
         // 네트워크가 없어도 WorkManager가 연결되는 대로 실행한다.
         scheduler.enqueue(userId)
@@ -193,6 +196,8 @@ class SyncCoordinatorImpl(
         reason: SyncReason = SyncReason.APP_FOREGROUND,
     ) {
         mutex.withLock {
+            // 시뮬레이터 테스트 공간이 열린 동안은 예약 작업이 돌아도 보내지 않는다.
+            if (space.transmissionBlocked()) return
             val opened = databases.current.value
             if (opened == null || opened.userId != userId) return
             pass(opened.database, userId, reason)

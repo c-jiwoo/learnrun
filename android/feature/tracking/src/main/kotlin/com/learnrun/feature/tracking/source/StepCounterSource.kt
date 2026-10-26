@@ -10,6 +10,7 @@ import android.hardware.SensorManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.learnrun.core.domain.tracking.StepReading
+import com.learnrun.core.domain.tracking.StepReadings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -26,13 +27,13 @@ class StepCounterSource
     @Inject
     constructor(
         @ApplicationContext private val context: Context,
-    ) {
+    ) : StepReadings {
         private val sensors = context.getSystemService(SensorManager::class.java)
         private val counter: Sensor? = sensors?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
 
-        val available: Boolean get() = counter != null && permitted()
+        override val available: Boolean get() = counter != null && permitted()
 
-        fun readings(): Flow<StepReading> {
+        override fun readings(): Flow<StepReading> {
             val sensor = counter?.takeIf { permitted() } ?: return emptyFlow()
             return callbackFlow {
                 val listener =
