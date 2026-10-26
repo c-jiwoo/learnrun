@@ -112,7 +112,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | cadenceValid, trackingRuleVersion | Boolean?, String? | (1.1.0) 케이던스를 판정에 쓸 수 있는지, 006 추적 규칙 버전. |
 | intervalSummary | IntervalSummary? | (1.1.0) 007 인터벌 요약과 조정 내역(`adjustments`). 인터벌이 아니면 null. 17절. |
 | fatigueEvaluation | FatigueEvaluation? | (1.1.0) 008 피로 판정 요약(판정 제외 사유·규칙 버전·디커플링·과강도 누적 시간). 17절. |
-| expiredAt | Instant? | PostgreSQL `runs.expired_at`(V27)만 있고 Room에는 저장하지 않는다. 시작 뒤 24시간 넘게 종료 tracking이 없으면 서버 배치가 쓴다. 행은 지우지 않고 종료 tracking을 받으면 null로 되돌린다. `GET /me/runs` `Run.expiredAt`으로 내보낸다. 16절. |
+| expiredAt | Instant? | PostgreSQL `runs.expired_at`(V28)만 있고 Room에는 저장하지 않는다. 시작 뒤 24시간 넘게 종료 tracking이 없으면 서버 배치가 쓴다. 행은 지우지 않고 종료 tracking을 받으면 null로 되돌린다. `GET /me/runs` `Run.expiredAt`으로 내보낸다. 16절. |
 | syncState | `PENDING/SYNCING/SYNCED/RETRY/CONFLICT` | Room 전용. 서버 반영 여부는 현재 localRevision의 ack 유무로 판단한다. 서버 응답 자체는 반영된 상태다. |
 
 ## 6. 달리기 기록 식별·시작 조건 — RunStartSnapshot / Judgement
