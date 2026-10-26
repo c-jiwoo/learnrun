@@ -1,6 +1,6 @@
 # 012 기술 결정
 
-기준일: 2026-10-19. 001 research의 공통 결정(offline-first, outbox, 서버 메타데이터, 시작 조건 불변, `belongingWeek`)은 다시 정하지 않는다. 012에 필요한 계산 위치·알림 전달 방식만 정한다.
+기준일: 2026-10-19. 2026-10-22 spec clarify 5건(FR-007 즉시 증가, FR-018 돌아보기 별도 경로 제거, FR-021 미리보기, FR-025 홈 표시, FR-026 알림 기기 하나)을 반영했다. 001 research의 공통 결정(offline-first, outbox, 서버 메타데이터, 시작 조건 불변, `belongingWeek`)은 다시 정하지 않는다. 012에 필요한 계산 위치·알림 전달 방식만 정한다.
 
 ## R1. XP를 어디서 계산하는가
 
@@ -48,11 +48,12 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
   - 완료 수: 004 `WeeklyProgressReader`가 돌려주는 그 `belongingWeek`의 인정 run 목록 수. 측정은 004가 넣지 않는다.
   - 주간 빈도: 그 주 월요일에 적용된 값. 001 profile `weeklyFrequency`와 `APPLIED`된 `GoalChangeReservation(field=WEEKLY_FREQUENCY)`의 `effectiveOn`으로 구하고 주 행에 복사한다(FR-009).
   - 성공: 완료 수 ≥ 주간 빈도.
-  - 주 상태: `OPEN`(이번 주, 진행만 표시) → `EVALUATED`(주가 끝남, 실패→성공만 가능) → `FINAL`(`closesAt` 경과, 바뀌지 않음). `closesAt` = 다음 주 월요일 0시 + 7일(spec 초안), 판정 시점 사용자 시간대 기준으로 계산해 행에 저장한다.
-  - 현재 연속 수: 마지막으로 끝난 주부터 거꾸로 이어진 성공 주의 수. 마지막으로 끝난 주가 실패면 0. 진행 중인 이번 주는 끊지 않는다.
-  - 최고 연속 수: 지금까지 계산한 현재 연속 수와 저장된 값 중 큰 값. 줄이지 않는다(FR-008, FR-024).
-- **Rationale**: FR-006~FR-012, FR-024와 004 FR-005·FR-027을 그대로 계산식으로 옮겼다. 다시 판정은 실패→성공만 허용하므로 XP·최고 기록이 깎일 일이 없다. 기록 도전 실패는 인정 여부에 영향이 없으므로 불이익이 없고(FR-010), 사다리 교체는 주 행을 건드리지 않는다.
-- **Alternatives considered**: 주 행 없이 매번 run으로 다시 계산하는 방식은 7일 규칙과 "최고 기록 유지"를 지키려면 결국 상태가 필요하다.
+  - 주 상태: `OPEN`(이번 주) → `EVALUATED`(주가 끝남, 실패→성공만 가능) → `FINAL`(`closesAt` 경과, 바뀌지 않음). `OPEN` 주도 완료 수가 빈도에 닿으면 그 자리에서 `success=true`가 된다(FR-007). 아직 닿지 않은 `OPEN` 주는 `success=null`이다. `closesAt` = 다음 주 월요일 0시 + 7일(spec 초안), 판정 시점 사용자 시간대 기준으로 계산해 행에 저장한다.
+  - 현재 연속 수: 이번 주가 `success=true`면 이번 주부터, 아니면 마지막으로 끝난 주부터 거꾸로 이어진 성공 주의 수. 목표를 아직 채우지 않은 이번 주는 끊지도 더하지도 않는다.
+  - 최고 연속 수: 지금까지 계산한 현재 연속 수와 저장된 값 중 큰 값. 이번 주 목표를 채워 현재 연속 수가 늘면 그 자리에서 갱신한다. 줄이지 않는다(FR-008, FR-024).
+  - 증가 시점: `StreakEvaluator`는 run 판정 확정(`RUN_FINALIZED`)과 워치 기록 도착(`RUN_ARRIVED`) 때 이번 주 행을 다시 계산한다. 그래서 결과 화면을 닫고 홈이나 011로 갈 때 이미 늘어난 값이 Room에 있다. 009 결과 화면에는 연속 기록을 표시하지 않는다.
+- **Rationale**: FR-006~FR-012, FR-024와 004 FR-005·FR-027을 그대로 계산식으로 옮겼다. 2026-10-22 clarify로 증가 시점을 주 마감에서 목표 달성 순간으로 바꿨다(홈과 011이 같은 순간에 같은 숫자를 보이도록). 004 완료 수는 줄지 않으므로 한 번 성공한 OPEN 주가 실패로 돌아갈 일이 없다. 다시 판정은 실패→성공만 허용하므로 XP·최고 기록이 깎일 일이 없다. 기록 도전 실패는 인정 여부에 영향이 없으므로 불이익이 없고(FR-010), 사다리 교체는 주 행을 건드리지 않는다.
+- **Alternatives considered**: 주 행 없이 매번 run으로 다시 계산하는 방식은 7일 규칙과 "최고 기록 유지"를 지키려면 결국 상태가 필요하다. 주 마감에만 늘리는 방식(초안)은 목표를 채운 직후 홈 카드와 상단 숫자가 어긋나 clarify에서 버렸다.
 
 ## R5. 늦게 도착한 기록(워치 지연)
 
@@ -65,11 +66,11 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 | 알림·메시지 | 방식 | 이유 |
 | --- | --- | --- |
 | 하루 한 번 달리기 독려(+돌아보기) | 앱 로컬 `AlarmManager` 예약, 울린 순간 앱이 조건 확인 후 `NotificationManager` 표시 | 발송 조건(오늘 달렸는지, 이번 주 목표 달성, 스테이지 존재)이 아직 서버에 없는 offline 기록에 달려 있다. 네트워크 없이도 정해진 시각에 떠야 한다. |
-| 알림 설정이 다른 기기에서 바뀜 | FCM data message `ENGAGEMENT_SETTINGS_CHANGED`(normal priority) | 이전 알림 기기의 예약을 바로 취소해야 하루 두 번을 막는다. |
-| 계정 삭제 | FCM data message `ACCOUNT_DELETED`(high priority) + 각 기기의 다음 인증 실패 시 정리 | spec Edge Cases "계정을 삭제하면 예약된 알림을 모두 취소". |
-| 친구 알림(014, MVP2) | FCM notification(014가 정함) | 012는 token 등록만 제공한다. |
+| 알림 설정이 다른 기기에서 바뀜 | 서버 신호 없음. 각 기기가 다음 동기화·앱 실행 때 설정을 받아 자기가 알림 기기가 아니면 예약을 지운다(R9) | spec FR-026이 기기 사이를 바로 맞추는 서버 푸시를 두지 않기로 했다. |
+| 계정 삭제 | 서버 신호 없음. 삭제한 기기는 즉시, 다른 기기는 다음 API 호출의 401/403에서 정리(R15) | spec Edge Cases "다른 기기는 다음 동기화나 인증 실패 때 예약을 지운다". |
+| 친구 알림(014, MVP2) | 014가 정한다 | 012는 FCM token을 등록하지 않는다. |
 
-- **Rationale**: 001 plan이 FCM을 012의 전송 수단으로 정했지만, 독려 알림은 서버가 판단할 수 없는 로컬 상태에 달려 있어 서버 push가 맞지 않는다. FCM은 기기 사이 상태를 맞추는 신호로만 쓴다.
+- **Rationale**: 001 plan이 FCM을 012의 전송 수단으로 정했지만, 독려 알림은 서버가 판단할 수 없는 로컬 상태에 달려 있어 서버 push가 맞지 않는다. 기기 사이 신호로 쓰던 FCM(설정 변경·계정 삭제)은 2026-10-22 clarify(FR-026)로 뺐다. 화면에 없는 기능을 위해 Firebase 프로젝트·service account·token 등록 API를 두지 않는다.
 - **Alternatives considered**: 서버가 정해진 시각에 FCM data message를 보내고 앱이 조건을 확인하는 방식은 네트워크·FCM 지연에 묶이고, 사용자에게 보이는 알림으로 이어지지 않는 high priority 메시지가 반복되면 FCM이 우선순위를 낮춘다. WorkManager는 실행 시각을 보장하지 않아(최소 지연만 보장) 5분 기준을 맞출 수 없다.
 
 ## R7. 정확한 알람 정책
@@ -95,9 +96,9 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 
 ## R9. 계정당 하루 한 번 — 알림 기기 지정
 
-- **Decision**: 알림 설정에 `notificationDeviceId`를 둔다. 설정을 저장한 기기가 알림 기기가 되고, 그 기기만 예약한다. 다른 기기는 `ENGAGEMENT_SETTINGS_CHANGED`를 받거나 설정을 동기화하면 예약을 취소한다. 다른 기기의 설정 화면에는 "다른 기기에서 알림을 받고 있어요 · 이 기기로 받기"를 보여 준다. 알림 기기가 바뀌는 날에는 서버의 `lastSentOn`을 보고 이미 보냈으면 그날은 보내지 않는다.
-- **Rationale**: 여러 기기가 각자 마지막 발송 날짜를 들고 있으면 offline에서 하루 두 번을 막을 수 없다(SC-003).
-- **Alternatives considered**: 서버 lock으로 기기 간 조정하는 방식은 알람이 울린 순간 네트워크를 요구한다.
+- **Decision**: 알림 설정에 `notificationDeviceId`를 둔다. 설정을 저장한(켜기 포함) 기기가 알림 기기가 되고, 그 기기만 예약한다(FR-026). 다른 기기는 앱 실행·foreground 복귀·001 정기 동기화 때 `GET /me/notification-settings`를 받아 자기가 알림 기기가 아니면 예약을 취소한다. 기기를 고르는 UI는 두지 않는다. 다른 기기에서 설정 화면을 열면 저장된 값이 그대로 보이고, 그 기기에서 저장하면 그 기기가 알림 기기가 된다. 알림 기기가 바뀐 날에는 새 기기가 서버의 `lastSentOn`을 보고 이미 보냈으면 그날은 보내지 않는다.
+- **Rationale**: 여러 기기가 각자 예약하면 offline에서 하루 두 번을 막을 수 없다(SC-003). 기기 하나만 예약하면 서버 신호 없이도 대부분 막히고, 남는 틈(이전 기기가 동기화 전에 알람을 울리는 경우)은 spec FR-026이 감수하기로 했다. SC-003은 "첫 동기화 이후" 이전 기기 발송 0건으로 잰다.
+- **Alternatives considered**: FCM data message로 이전 기기 예약을 바로 지우는 방식(초안)은 clarify에서 뺐다. 서버 lock으로 기기 간 조정하는 방식은 알람이 울린 순간 네트워크를 요구한다. 로그인한 모든 기기가 각자 예약하는 방식은 하루 여러 번 알림이 온다.
 
 ## R10. 발송 조건과 문구
 
@@ -105,7 +106,7 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 
 | 순서 | 조건 | 걸리면 |
 | --- | --- | --- |
-| 1 | 로그인 계정 활성, 설정 켜짐, 이 기기가 알림 기기 | `SKIPPED_NOT_ACTIVE` |
+| 1 | 로그인 계정 활성, 설정 켜짐, 이 기기가 알림 기기(로컬에 받아 둔 값 기준) | `SKIPPED_NOT_ACTIVE` |
 | 2 | 오늘(현재 시간대 날짜)이 선택 요일 | `SKIPPED_NOT_SELECTED_DAY`(예약 오류. 알림 없이 다음 예약만) |
 | 3 | 예정 시각 + 60분 이내 | `MISSED_LATE` |
 | 4 | 알림 권한·채널 허용 | `SKIPPED_NO_PERMISSION` |
@@ -117,13 +118,13 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 
   - "오늘 달렸다"는 Room run의 `start.localDate`가 오늘인 run이 하나라도 있는 경우다(초안).
   - 문구: 제목 "오늘은 {기록 유지|기록 도전|인터벌} 달리기 날이에요"(004가 주는 다음 기본 종류), 본문은 돌아보기가 있을 때만 "한 달 전 오늘은 {거리}km를 {분}분 달렸어요". 문장마다 001 코치 규칙을 통과한 고정 템플릿이며 빌드 때 `CoachPhraseRuleChecker`로 검사한다.
-  - 누르기: 알림 본문 → 005 달리기 시작 화면(`learnrun://prerun`). 돌아보기가 있으면 action button "그날 기록 보기" → 011 상세(`learnrun://records/{runId}`).
-- **Rationale**: FR-013~FR-019. 알림은 위아래 영역을 따로 누를 수 없으므로 돌아보기 이동은 action button으로 나눈다. 진행 중이거나 짧게 끝낸 기록도 "오늘 달렸다"로 보아야 달리는 도중이나 직후에 독려 알림이 오지 않는다.
+  - 누르기: 알림 어디를 눌러도 005 달리기 시작 화면(`learnrun://prerun`). action button은 두지 않는다(FR-018).
+- **Rationale**: FR-013~FR-019. 알림은 위아래 영역을 따로 누를 수 없고, 시안(183:2)에도 버튼이 없어 2026-10-22 clarify로 돌아보기 이동을 뺐다. 진행 중이거나 짧게 끝낸 기록도 "오늘 달렸다"로 보아야 달리는 도중이나 직후에 독려 알림이 오지 않는다.
 - **Alternatives considered**: 완료한 스테이지 달리기만 "달렸다"로 보면 측정을 한 날이나 중단한 날에 알림이 온다.
 
 ## R11. 돌아보기
 
-- **Decision**: `LookbackFinder`는 오늘 날짜에서 한 달을 뺀 날짜를 구하되 일(day)이 오늘과 다르면(3/31 → 2/28처럼 보정된 경우) 돌아보기를 붙이지 않는다. 대상은 `start.localDate`가 그 날짜인 모든 run이며 거리와 이동 시간(`movingMs`)을 합한다. 여러 개면 합계로 문구를 만들고 "그날 기록 보기"는 가장 먼저 시작한 run 상세로 간다(초안).
+- **Decision**: `LookbackFinder`는 오늘 날짜에서 한 달을 뺀 날짜를 구하되 일(day)이 오늘과 다르면(3/31 → 2/28처럼 보정된 경우) 돌아보기를 붙이지 않는다. 대상은 `start.localDate`가 그 날짜인 모든 run이며 거리와 이동 시간(`movingMs`)을 합한다. 여러 개면 합계로 문구를 만든다. 돌아보기에서 기록 상세로 가는 경로는 없다(FR-018).
 - **Rationale**: spec Edge Cases(없는 날짜 건너뛰기, 두 번 달리면 합계). `java.time`의 `minusMonths`는 말일로 보정하므로 일 비교가 필요하다.
 - **Alternatives considered**: 같은 요일 기준은 spec이 명시적으로 제외했다.
 
@@ -133,13 +134,13 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 - **Rationale**: 켜짐과 시간·요일이 다른 요청으로 나뉘면 한쪽만 반영되는 중간 상태가 생긴다. 저장 위치는 spec FR-022·002 FR-026이 정한 대로 나눈다.
 - **Alternatives considered**: 001 `PATCH /me/profile`과 012 endpoint를 따로 부르는 방식은 부분 실패를 다뤄야 한다.
 
-## R13. FCM token과 서버 설정
+## R13. FCM을 쓰지 않는다
 
-- **Decision**: 앱 설치 단위 `deviceId`(UUID, Room 보관, 001 PermissionState의 deviceId와 같은 값)로 `PUT /me/push-devices/{deviceId}`에 FCM token을 등록하고, token 갱신(`onNewToken`)·로그인 때 다시 보낸다. 로그아웃 때 `DELETE`한다. FCM이 `UNREGISTERED`를 돌려주면 서버가 행을 지운다. 서버는 Firebase Admin SDK HTTP v1을 쓰고 service account는 서버 secret으로만 둔다.
-- **Rationale**: 014도 같은 token을 쓸 수 있도록 계정·기기 단위로 둔다.
-- **Alternatives considered**: token을 profile 필드로 두면 다중 기기를 표현하지 못한다.
+- **Decision**: 012는 FCM token 등록(`push_devices`, `PUT/DELETE /me/push-devices/{deviceId}`), data message(`ENGAGEMENT_SETTINGS_CHANGED`, `ACCOUNT_DELETED`), Firebase Android·Admin SDK를 두지 않는다. 초안의 `contracts/fcm-messages.md`는 지운다.
+- **Rationale**: 사용자에게 보이는 독려 알림은 로컬 알람이 만들고(R6), 기기 사이 신호는 spec FR-026이 두지 않기로 했다. 남는 용도가 없으니 Firebase 프로젝트·service account 발급(초안의 확인 필요 항목)도 012에서는 필요 없다.
+- **Alternatives considered**: 014(MVP2)가 쓸 수 있게 token 등록만 남기는 방식은 지금 쓰는 곳이 없는 API·표를 미리 만드는 것이라 뺐다. 014가 친구 알림을 만들 때 token 등록을 014 계약으로 정한다.
 
-**확인 필요(후속)**: Firebase 프로젝트 생성·service account 발급 주체. 임시 기본값은 `push.provider=log`(전송하지 않고 로그만)이며, 이 동안 다른 기기의 예약 정리는 앱 시작 시 설정 동기화로만 이뤄진다.
+**영향(2026-10-22 반영)**: 001 계약 1.1.0의 로그인 응답 `accountHint`와 앱 `users.account_hint`는 "012 계정 삭제 FCM 대조용"으로 더했고 이미 구현돼 있다. 하위 호환을 위해 지우지 않고, 001 spec·data-model·openapi·plan에 "지금은 읽는 곳이 없다"고 적었다. 코드 주석(`AccountEntities.kt` 등)은 012 tasks에서 고친다. FCM token 등록은 014 spec Assumptions로 넘겼고, 004 홈 slot 두 개는 004 `stage-interfaces.md` 7절에 더했다.
 
 ## R14. 지표 수집
 
@@ -149,8 +150,8 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 
 ## R15. 계정 삭제·로그아웃
 
-- **Decision**: 삭제 확정 시 이 기기는 즉시 알람 취소·Room 정리(001 절차)를 하고, 서버는 세션을 폐기하기 전에 그 계정의 모든 push device로 `ACCOUNT_DELETED`를 보낸 뒤 `push_devices`를 지운다. 받은 기기는 알람을 취소한다. 메시지를 못 받은 기기도 다음 API 호출의 401/403에서 같은 정리를 하고, 알람이 그 전에 울리면 R10 1번 조건(로컬 계정 상태)에서 막는다. 로그아웃은 그 기기 예약만 취소하고 token을 지운다.
-- **Rationale**: spec Edge Cases. FCM은 best-effort라 로컬 판단을 함께 둔다.
+- **Decision**: 삭제 확정 시 이 기기는 즉시 알람 취소·Room 정리(001 절차)를 하고, 서버는 012 표를 001 삭제 절차에 포함해 지운다. 다른 기기는 다음 API 호출의 401/403에서 001 로컬 정리와 함께 `ReminderScheduler.cancelAll()`을 부른다. 그 전에 알람이 울리면 로컬 계정 상태가 아직 활성이라 한 번 갈 수 있으며, spec Edge Cases가 이를 허용한다. 로그아웃은 그 기기 예약만 취소한다.
+- **Rationale**: spec Edge Cases("다른 기기는 다음 동기화나 인증 실패 때 예약을 지운다")와 FR-026.
 - **Alternatives considered**: 서버 응답만 기다리는 방식은 offline 기기의 알람을 막지 못한다.
 
 ## R16. 초안 값 정리
@@ -163,5 +164,21 @@ XP 표는 `shared/engagement/xp-rules.json`(version `1.0.0`) 하나를 앱·서�
 | 알림 시간 선택 초깃값 | 07:00 | spec FR-020 |
 | 늦게 울린 알람 허용 | 60분 | R7 |
 | "오늘 달렸다" | 오늘 시작한 run 하나 이상(종류·완료 무관) | R10 |
-| 돌아보기 이동 대상(여러 개) | 가장 먼저 시작한 run | R11 |
 | 하루 한 번 | 알림 기기에서 설정 시각 한 번 | spec Assumptions, R9 |
+| 홈 목표 달성 카드 | 한 주에 한 번 | spec FR-025, R17 |
+
+## R17. 홈 상단 표시와 목표 달성 카드
+
+- **Decision**: 012가 `HomeEngagementBar`(누적 XP, "N주 연속")와 `WeeklyGoalCard`를 제공하고 004 `StageHomeScreen`이 slot으로 넣는다. 숫자는 011 상단과 같은 `XpRepository.observeTotal()`·`StreakRepository.observe()`를 읽는다(FR-005·FR-011).
+  - 카드 표시 조건: `StreakSummary.thisWeekCompleted >= thisWeekFrequency`이고 `streak_state.goalCardShownWeek != thisWeekStart`.
+  - 카드를 처음 그린 순간 `goalCardShownWeek = thisWeekStart`를 저장한다. 닫기는 화면에서만 숨기고, 다시 홈에 와도 같은 주에는 띄우지 않는다. 주간 목표를 넘긴 추가 달리기로 다시 띄우지 않는다.
+  - 문구: 제목 "이번 주 목표를 채웠어요", 본문 "연속 {N}주가 됐어요"(FR-007로 늘어난 값). 알림이 켜져 있으면 "이번 주 달리기 알림은 쉬어요"를 붙인다. 진행 칩은 004 완료 수/주간 빈도.
+  - `goalCardShownWeek`는 Room 전용이다. 기기를 바꾸면 그 주에 한 번 더 보일 수 있다.
+- **Rationale**: spec FR-025, 시안 194:2. 홈은 004 소유 화면이라 012는 컴포넌트만 내놓는다. 표시 여부를 서버에 올릴 만큼의 이득은 없다.
+- **Alternatives considered**: 카드를 닫을 때만 기록하는 방식은 닫지 않고 앱을 나가면 다시 보여 "한 번만"을 어긴다. 서버 동기화는 새 필드·API가 필요하다.
+
+## R18. 알림 미리보기 "이렇게 와요"
+
+- **Decision**: 순수 함수 `ReminderPreviewBuilder.build(plan, kindOn, lookbackOn)`가 `ReminderPlanner.next`의 다음 예정일을 받아 그날 보낼 제목·본문을 만든다. 제목의 달리기 종류는 004 `NextRunKindReader.nextDefaultKind(그 날짜)`, 본문은 `LookbackFinder.find(그 날짜)`가 있을 때만 붙인다. 문구 템플릿은 R10과 같고 `CoachPhraseRuleChecker`를 통과한 것만 쓴다. 설정 화면을 열 때와 설정을 바꿀 때 다시 계산한다. 꺼져 있거나 권한이 없거나 다음 예정이 없으면 미리보기를 그리지 않는다.
+- **Rationale**: spec FR-021, 시안 183:2. 발송 때와 같은 규칙을 쓰므로 미리보기와 실제 알림이 어긋나지 않는다. 004 다음 기본 종류는 그 사이 달리기로 바뀔 수 있어 "화면을 열 때 다시 계산"으로 충분하다.
+- **Alternatives considered**: 고정 예시 문구는 그날 실제 종류와 달라 사용자가 오해한다.
