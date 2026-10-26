@@ -20,6 +20,7 @@ import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.ReconsentMarks
+import com.learnrun.core.data.sync.RegisteredMutation
 import com.learnrun.core.data.sync.RestoredRunListener
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncBackoff
@@ -141,6 +142,7 @@ object DataModule {
         runs: RunRepositoryImpl,
         consentDocuments: ConsentDocumentStore,
         afterPassSteps: Set<@JvmSuppressWildcards SyncStep>,
+        registered: Set<@JvmSuppressWildcards RegisteredMutation<*>>,
     ): SyncCoordinatorImpl =
         SyncCoordinatorImpl(
             databases = databases,
@@ -154,6 +156,7 @@ object DataModule {
             restoredRuns = RestoredRunListener(runs::notifyRestoredCompleted),
             consentDocuments = consentDocuments,
             afterPassSteps = afterPassSteps,
+            registered = registered,
         )
 
     // app의 Application이 install해야 연결 복구 때 바로 보낸다(SC-006).
