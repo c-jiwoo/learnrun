@@ -131,9 +131,11 @@ class WearRunController(
             store.delete(pending.runId)
         }
         val finished = store.list().filter { it.tracking.endedAt != null }
+        // 거절된 기록은 다시 보내지 않으므로 보낼 기록 수에 넣지 않는다.
+        val pendingTransfers = finished.count { !it.rejected }
         when (val loaded = prepReceiver.loadForStart()) {
             is DomainResult.Success -> {
-                stateFlow.value = WearRunUiState.Ready(loaded.value, device.gpsState.value, finished.size)
+                stateFlow.value = WearRunUiState.Ready(loaded.value, device.gpsState.value, pendingTransfers)
                 ensurePreparing()
             }
 
@@ -141,7 +143,7 @@ class WearRunController(
                 stopPreparing()
                 val last = finished.lastOrNull()
                 stateFlow.value =
-                    if (last != null) WearRunUiState.Summary(last.tracking, last.rejected) else WearRunUiState.NoPrep(finished.size)
+                    if (last != null) WearRunUiState.Summary(last.tracking, last.rejected) else WearRunUiState.NoPrep(pendingTransfers)
             }
         }
     }
