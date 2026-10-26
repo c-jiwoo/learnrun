@@ -23,6 +23,7 @@ public class FriendPairLock {
   }
 
   static String key(UUID one, UUID other) {
-    return one.compareTo(other) <= 0 ? one + ":" + other : other + ":" + one;
+    FriendPair pair = FriendPair.of(one, other);
+    return pair.low() + ":" + pair.high();
   }
 }

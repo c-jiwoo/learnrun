@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.learnrun.friends.relation.FriendPair;
 import com.learnrun.support.EmbeddedPostgresSupport;
 import java.util.List;
 import java.util.UUID;
@@ -59,8 +60,9 @@ class FriendsMigrationEmbeddedPostgresTest {
     JdbcTemplate jdbc = new JdbcTemplate(EmbeddedPostgresSupport.migratedDatabase());
     UUID one = insertUser(jdbc);
     UUID two = insertUser(jdbc);
-    UUID low = one.compareTo(two) < 0 ? one : two;
-    UUID high = low.equals(one) ? two : one;
+    FriendPair pair = FriendPair.of(one, two);
+    UUID low = pair.low();
+    UUID high = pair.high();
 
     insertFriendship(jdbc, low, high);
 
@@ -158,10 +160,8 @@ class FriendsMigrationEmbeddedPostgresTest {
     insertCode(jdbc, "WXYZ6789", friend);
     UUID request = insertRequest(jdbc, owner, friend, "PENDING");
     insertRequest(jdbc, stranger, friend, "PENDING");
-    insertFriendship(
-        jdbc,
-        owner.compareTo(friend) < 0 ? owner : friend,
-        owner.compareTo(friend) < 0 ? friend : owner);
+    FriendPair pair = FriendPair.of(owner, friend);
+    insertFriendship(jdbc, pair.low(), pair.high());
     jdbc.update(
         "INSERT INTO friend_blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, now())",
         stranger,
