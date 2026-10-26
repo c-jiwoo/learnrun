@@ -29,14 +29,15 @@ class PendingWatchDeletionStore(
         val key = pending.deletionRequestId.toString()
         val value = json.encodeToString(Wire.serializer(), Wire.of(pending))
         memory[key] = value
-        prefs?.edit()?.putString(key, value)?.apply()
+        // 계정 DB를 지운 뒤 워치 삭제를 보장하는 유일한 기록이라 디스크에 바로 쓴다.
+        prefs?.edit()?.putString(key, value)?.commit()
     }
 
     @Synchronized
     fun remove(deletionRequestId: Id) {
         val key = deletionRequestId.toString()
         memory.remove(key)
-        prefs?.edit()?.remove(key)?.apply()
+        prefs?.edit()?.remove(key)?.commit()
     }
 
     private fun entries(): Map<String, String> =
