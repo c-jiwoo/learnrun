@@ -156,7 +156,7 @@ Epic: S15P31E104-234
 
 ### Tests for User Story 3
 
-- [ ] T066 [P] [US3] 코스 검증 테스트: 점 2개 이상, 좌표 범위, 거리 재계산, 겹치는 구간·고도 경계 불일치 거절, 반복 코스 폐경로 조건, 오류는 항목별로 모두 보고 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/course/CourseValidatorTest.kt) (S15P31E104-262)
+- [x] T066 [P] [US3] 코스 검증 테스트: 점 2개 이상, 좌표 범위, 거리 재계산, 겹치는 구간·고도 경계 불일치 거절, 반복 코스 폐경로 조건, 오류는 항목별로 모두 보고 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/course/CourseValidatorTest.kt) (S15P31E104-262)
 - [ ] T067 [P] [US3] 코스 저장 테스트: 기본 코스·GPX 변환 코스를 구간 설정과 함께 저장·재로드했을 때 경로·구간·반복 100% 일치, 검증 실패·1MiB 초과 시 저장된 코스 유지, 실행 중 저장한 코스가 현재 실행에 반영되지 않음 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/storage/CourseStoreTest.kt) (S15P31E104-262)
 
 ### Implementation for User Story 3
