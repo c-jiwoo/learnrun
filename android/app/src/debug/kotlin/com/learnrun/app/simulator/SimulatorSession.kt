@@ -1,6 +1,7 @@
 package com.learnrun.app.simulator
 
 import android.os.SystemClock
+import com.learnrun.app.simulator.server.CommandProcessor
 import com.learnrun.app.simulator.server.ObservationPublisher
 import com.learnrun.app.simulator.server.ObservationStream
 import com.learnrun.app.simulator.server.PlaybackView
@@ -18,10 +19,12 @@ import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.tracking.VoiceGuidance
+import com.learnrun.core.simulator.control.RunnerControl
 import com.learnrun.core.simulator.input.InputGenerator
 import com.learnrun.core.simulator.input.InputTick
 import com.learnrun.core.simulator.inputs.SwitchableTrackingInputs
 import com.learnrun.core.simulator.scenario.Scenario
+import com.learnrun.core.simulator.scenario.ScenarioExporter
 import com.learnrun.core.simulator.scenario.ScenarioParser
 import com.learnrun.core.simulator.time.VirtualTimeline
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +60,8 @@ import kotlinx.coroutines.Dispatchers as CoroutineDispatchers
  * - 앱 run은 기존 controller로 시작하고, 시작 조건이 시나리오와 다르면 준비를 거절한다. 시작 성공을 확인한 뒤에야 입력을 공급한다.
  * - 진행 목표는 실제 경과 시간 × 배속이고, 그 사이 가상 deadline은 [VirtualTimeline]이 모두 순서대로 처리한다.
  * - 일시정지는 진행기만 멈춘다. 앱 달리기를 일시정지하지 않는다.
+ * - 웹 조작 명령은 [CommandProcessor]가 세션 스레드에서 [RunnerControl]로 넘긴다. 정지 중 입력은 재개 때 시간이 가기 전에 접수 순서대로 적용한다(T062).
+ * - 끝난 실행도 마지막 하나는 조작 이력 내보내기(T063)를 위해 남겨 둔다.
  * - 끝나면(완료·중단·실패) 가상 입력을 걷고 운영 저장 공간으로 돌아간다. 관찰 스트림과 실행 로그는 남겨 웹에서 결과를 볼 수 있다.
  */
 class SimulatorSession(
@@ -86,16 +91,22 @@ class SimulatorSession(
 
     private class Active(
         val scenario: Scenario,
+        val source: JsonObject?,
         val simulationId: String,
         val timeline: VirtualTimeline,
         val publisher: ObservationPublisher,
         val log: ExecutionLogStore.Writer,
+        val watchEnabled: Boolean,
+        val control: RunnerControl,
         val jobs: MutableList<Job> = mutableListOf(),
         @Volatile var stopping: Boolean = false,
-    )
+    ) {
+        var commands: CommandProcessor? = null
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val scope = CoroutineScope(SupervisorJob() + CoroutineDispatchers.Default.limitedParallelism(1))
+    private val dispatcher = CoroutineDispatchers.Default.limitedParallelism(1)
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val mutex = Mutex()
     private val statusFlow = MutableStateFlow(Status(State.DISABLED))
     private val streamFlow = MutableStateFlow<ObservationStream?>(null)
@@ -103,10 +114,17 @@ class SimulatorSession(
     @Volatile
     private var active: Active? = null
 
+    // 마지막으로 시작한 실행. 끝난 뒤에도 내보내기에 쓴다.
+    @Volatile
+    private var latest: Active? = null
+
     val status: StateFlow<Status> = statusFlow.asStateFlow()
 
     /** 웹 서버가 읽는 지금(또는 마지막) 실행의 관찰 스트림. */
     val stream: StateFlow<ObservationStream?> = streamFlow.asStateFlow()
+
+    /** 지금(또는 마지막) 실행의 웹 명령 처리기. 끝난 실행의 처리기는 입력 명령을 EXECUTION_ENDED로 거절한다. */
+    val commands: CommandProcessor? get() = latest?.commands
 
     fun enable() = statusFlow.update { if (it.state == State.DISABLED) it.copy(state = State.READY) else it }
 
@@ -115,10 +133,14 @@ class SimulatorSession(
         statusFlow.value = Status(State.DISABLED)
     }
 
-    /** 새 실행을 준비하고 앱 run을 시작한다. 실패하면 FAILED이고 입력은 시작하지 않는다. */
+    /**
+     * 새 실행을 준비하고 앱 run을 시작한다. 실패하면 FAILED이고 입력은 시작하지 않는다.
+     * [source]는 읽어 들인 시나리오 원본 JSON이다. 없으면 조작 이력을 내보내지 못한다.
+     */
     suspend fun start(
         scenario: Scenario,
         speed: Int,
+        source: JsonObject? = null,
     ): Status =
         mutex.withLock {
             val current = statusFlow.value.state
@@ -127,7 +149,7 @@ class SimulatorSession(
             val simulationId = UUID.randomUUID().toString()
             statusFlow.value = Status(State.PREPARING, simulationId, scenario.name, speed, 0, scenario.endAtMs)
             try {
-                prepare(scenario, simulationId, speed)
+                prepare(scenario, source, simulationId, speed)
             } catch (e: Exception) {
                 fail("준비하지 못했다: ${e.message}")
             }
@@ -136,6 +158,7 @@ class SimulatorSession(
 
     private suspend fun prepare(
         scenario: Scenario,
+        source: JsonObject?,
         simulationId: String,
         speed: Int,
     ) {
@@ -155,7 +178,9 @@ class SimulatorSession(
             }
 
         val timeline = VirtualTimeline(scenario.clock, initialSpeed = speed)
-        val generator = InputGenerator(scenario, watchEnabled = record.mode == RunMode.PHONE_WATCH)
+        val watchEnabled = record.mode == RunMode.PHONE_WATCH
+        val generator = InputGenerator(scenario, watchEnabled)
+        val control = RunnerControl(scenario, generator)
         val log = logs.open(simulationId)
         val publisher =
             ObservationPublisher(
@@ -165,8 +190,19 @@ class SimulatorSession(
                 runSnapshot = { reader.snapshot.value },
                 sink = log::append,
             )
-        val run = Active(scenario, simulationId, timeline, publisher, log)
+        val run = Active(scenario, source, simulationId, timeline, publisher, log, watchEnabled, control)
+        run.commands =
+            CommandProcessor(
+                simulationId = simulationId,
+                control = control,
+                playback = playback(run),
+                watchEnabled = watchEnabled,
+                // 서버 스레드에서 부른다. 세션 스레드에서 입력 생성과 번갈아 처리한다.
+                onSession = { block -> runBlocking(dispatcher) { block() } },
+                publish = { atMs, payload -> publisher.commandResult(atMs, payload) },
+            )
         active = run
+        latest = run
         streamFlow.value = publisher.stream
 
         val bridge =
@@ -276,11 +312,58 @@ class SimulatorSession(
         statusFlow.update { it.copy(state = State.PAUSED) }
     }
 
+    /** 앱 화면의 재개. 상태는 바로 바꾸고, 대기 입력 적용과 시간 재개는 세션 스레드에서 한다. */
     fun resume() {
         val run = active ?: return
         if (statusFlow.value.state != State.PAUSED) return
-        run.timeline.paused = false
         statusFlow.update { it.copy(state = State.PLAYING) }
+        scope.launch { if (active === run) resumeOnSession(run) }
+    }
+
+    // 대기 입력을 접수 순서대로 적용한 뒤에야 시간을 다시 흘린다.
+    private fun resumeOnSession(run: Active) {
+        run.commands?.resumed()
+        run.timeline.paused = false
+        statusFlow.update { if (it.state == State.PAUSED) it.copy(state = State.PLAYING) else it }
+    }
+
+    private fun playback(run: Active) =
+        object : CommandProcessor.Playback {
+            override val state: String get() = if (active === run) statusFlow.value.state.name else ENDED_STATE
+            override val speed: Int get() = statusFlow.value.speed
+            override val virtualAtMs: Long get() = run.timeline.nowMs
+
+            override fun pause() = this@SimulatorSession.pause()
+
+            // 처리기가 세션 스레드에서 부르므로 바로 적용한다.
+            override fun resume() = resumeOnSession(run)
+
+            override fun speed(speed: Int) = setSpeed(speed)
+        }
+
+    /**
+     * 실행 [simulationId]의 조작 이력을 합친 새 시나리오와 결과(T063). 지금 실행이나 마지막 실행만 된다.
+     * 원본 JSON이 없거나 다른 실행이면 null이다.
+     */
+    suspend fun export(simulationId: String): JsonObject? {
+        val run = latest?.takeIf { it.simulationId == simulationId } ?: return null
+        val source = run.source ?: return null
+        return withContext(dispatcher) {
+            val exported =
+                when (val result = ScenarioExporter.export(source, run.control.applied, run.watchEnabled, run.scenario.runner)) {
+                    is ScenarioExporter.Result.Exported -> result.json
+                    is ScenarioExporter.Result.Invalid -> return@withContext null
+                }
+            val (snapshot, boundary) = run.publisher.stream.snapshot()
+            JsonObject(
+                mapOf(
+                    "simulationId" to JsonPrimitive(simulationId),
+                    "scenario" to exported,
+                    "result" to JsonObject(snapshot + ("snapshotSequence" to JsonPrimitive(boundary))),
+                    "commands" to JsonArray(run.publisher.stream.payloads(ObservationPublisher.COMMAND_RESULT)),
+                ),
+            )
+        }
     }
 
     fun setSpeed(speed: Int) {
@@ -322,6 +405,7 @@ class SimulatorSession(
 
     private suspend fun close(run: Active) {
         if (active === run) active = null
+        runCatching { run.commands?.ended() }
         run.jobs.forEach { it.cancel() }
         runCatching { run.log.close() }
         release()
@@ -337,6 +421,9 @@ class SimulatorSession(
         const val TICK_MS = 50L
         const val MAX_APP_INTERVAL_MS = 1_000L
         val RESTARTABLE = setOf(State.READY, State.COMPLETED, State.STOPPED, State.FAILED)
+
+        // 끝난 실행의 처리기가 보는 상태. 입력 명령은 EXECUTION_ENDED로 거절한다.
+        val ENDED_STATE = State.COMPLETED.name
     }
 }
 

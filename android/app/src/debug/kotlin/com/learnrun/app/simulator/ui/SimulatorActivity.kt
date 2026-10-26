@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import javax.inject.Inject
 
 /** 015 시뮬레이터 debug 진입점(T046). 앱 내비게이션을 건드리지 않으려고 별도 런처 항목으로 연다. */
@@ -229,7 +231,9 @@ class SimulatorViewModel
                             baseCadenceSpm = runner.baseCadenceSpm,
                         ),
                 )
-            viewModelScope.launch { session.start(edited, current.speed) }
+            // 조작 이력 내보내기는 원본 JSON에 적용한 명령을 합친다.
+            val source = current.selected?.let { Json.parseToJsonElement(ScenarioResources.text(it)).jsonObject }
+            viewModelScope.launch { session.start(edited, current.speed, source) }
         }
 
         override fun stop() {

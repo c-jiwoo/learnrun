@@ -17,6 +17,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.runBlocking
 import java.io.FileNotFoundException
 import javax.inject.Singleton
 
@@ -59,6 +60,9 @@ object SimulatorModule {
                     }
                 },
                 observations = { session.stream.value },
+                commands = { session.commands },
+                // NanoHTTPD 요청 스레드에서 부른다.
+                exports = { id -> runBlocking { session.export(id) } },
             )
         }
 }

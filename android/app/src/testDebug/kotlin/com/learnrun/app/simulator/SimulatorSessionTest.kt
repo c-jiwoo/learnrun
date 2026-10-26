@@ -39,9 +39,14 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -260,6 +265,75 @@ class SimulatorSessionTest {
         assertTrue(first in ExecutionLogStore(logRoot).archived())
         runBlocking { session.stop() }
         awaitState(session, State.STOPPED)
+    }
+
+    // T062·T063: 웹 정지 중 입력은 재개 때 시간이 가기 전에 적용하고, 내보내면 그 시각으로 새 revision에 들어간다.
+    @Test
+    fun `웹 조작과 내보내기`() {
+        val scenario = load("normal-run")
+        val source = Json.parseToJsonElement(ScenarioResources.text("normal-run")).jsonObject
+        val session = session(scenario)
+        session.enable()
+        runBlocking { session.start(scenario, speed = 60, source = source) }
+        elapsed += 1_000
+        val deadline = System.currentTimeMillis() + 5_000
+        while (session.status.value.virtualAtMs < 60_000 && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        val id = session.status.value.simulationId!!
+        val commands = session.commands!!
+
+        fun send(
+            type: String,
+            requestId: String,
+            payload: String = "{}",
+        ) = commands.handle(
+            Json
+                .parseToJsonElement(
+                    """{"protocolVersion":"1.0.0","type":"$type","simulationId":"$id","requestId":"$requestId","payload":$payload}""",
+                ).jsonObject,
+        )
+
+        assertEquals("APPLIED", send("playback.pause", "p").getValue("status").jsonPrimitive.content)
+        assertEquals(State.PAUSED, session.status.value.state)
+        assertEquals(
+            "QUEUED",
+            send("runner.override", "q", """{"field":"pace","value":300,"fault":false}""").getValue("status").jsonPrimitive.content,
+        )
+        elapsed += 10_000
+        Thread.sleep(200)
+        assertEquals(60_000L, session.status.value.virtualAtMs)
+
+        send("playback.resume", "r")
+
+        assertEquals(State.PLAYING, session.status.value.state)
+        val applied =
+            session.stream.value!!
+                .payloads("command.result")
+                .map { it.jsonObject }
+                .single {
+                    it
+                        .getValue(
+                            "requestId",
+                        ).jsonPrimitive.content == "q" && it.getValue("status").jsonPrimitive.content == "APPLIED"
+                }
+        assertEquals(61_000L, applied.getValue("appliedAtMs").jsonPrimitive.long)
+
+        val exported = runBlocking { session.export(id) }!!
+        val revision = exported.getValue("scenario").jsonObject
+        assertEquals(2, revision.getValue("revision").jsonPrimitive.int)
+        val event =
+            (revision.getValue("events") as JsonArray).map { it.jsonObject }.single {
+                it.getValue("kind").jsonPrimitive.content ==
+                    "RUNNER_OVERRIDE"
+            }
+        assertEquals(61_000L, event.getValue("atMs").jsonPrimitive.long)
+        assertNull(runBlocking { session.export("other") })
+
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+        // 끝난 뒤 입력 명령은 EXECUTION_ENDED다. 내보내기는 계속 된다.
+        val late = send("runner.override", "late", """{"field":"pace","value":null,"fault":false}""")
+        assertTrue(late.toString().contains("EXECUTION_ENDED"))
+        assertNotNull(runBlocking { session.export(id) })
     }
 
     @Test
