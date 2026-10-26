@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** V27 친구 표(014 data-model). 새 DB와 V26에서 올리는 DB 모두에 적용되고, 쌍·상태 제약과 계정 삭제 cascade를 지킨다. */
+/** V28 친구 표(014 data-model). 새 DB와 V27에서 올리는 DB 모두에 적용되고, 쌍·상태 제약과 계정 삭제 cascade를 지킨다. */
 class FriendsMigrationEmbeddedPostgresTest {
   private static final List<String> TABLES =
       List.of(
@@ -26,21 +26,21 @@ class FriendsMigrationEmbeddedPostgresTest {
           "friendships");
 
   @Test
-  void 새_DB와_V26_DB_모두에_적용되고_프로필_두_열의_기본값이_들어간다() {
+  void 새_DB와_V27_DB_모두에_적용되고_프로필_두_열의_기본값이_들어간다() {
     DataSource fresh = EmbeddedPostgresSupport.newDatabase();
     var result = EmbeddedPostgresSupport.flyway(fresh).migrate();
-    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("27")));
+    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("28")));
     assertFriendTables(new JdbcTemplate(fresh));
 
     DataSource upgrade = EmbeddedPostgresSupport.newDatabase();
-    EmbeddedPostgresSupport.flyway(upgrade, "26").migrate();
+    EmbeddedPostgresSupport.flyway(upgrade, "27").migrate();
     JdbcTemplate jdbc = new JdbcTemplate(upgrade);
     UUID existing = insertUser(jdbc);
     insertProfile(jdbc, existing);
 
     var upgraded = EmbeddedPostgresSupport.flyway(upgrade).migrate();
 
-    assertTrue(upgraded.migrations.stream().anyMatch(it -> it.version.equals("27")));
+    assertTrue(upgraded.migrations.stream().anyMatch(it -> it.version.equals("28")));
     assertFriendTables(jdbc);
     assertEquals(
         Boolean.TRUE,

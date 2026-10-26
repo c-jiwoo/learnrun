@@ -1,6 +1,6 @@
 -- 014 친구(specs/014-friends data-model). 친구 코드·요청·친구 관계·차단, 친구 러닝 알림 묶음·판정 기록, 001 UserProfile 1.2.0 두 열.
 -- 사용자 소유 표는 users FK cascade로 001 계정 삭제(AccountPurgeJob)와 함께 지워진다. 삭제 요청 즉시 정리는 FriendAccountDeletionHandler가 한다(research R11).
--- 파일 번호: tasks 작성 시점의 V26은 013이 먼저 써서 dev 마지막 정수 다음(V27)을 쓴다(tasks.md 다른 spec 연동).
+-- 파일 번호: tasks 작성 시점의 V26은 013이, V27은 012(engagement)가 먼저 써서 dev 마지막 정수 다음(V28)을 쓴다(tasks.md 다른 spec 연동).
 
 -- 친구 코드(data-model 2절). 무효가 된 코드도 행을 남겨 다른 사용자에게 다시 발급하지 않는다(research R4).
 CREATE TABLE friend_codes (

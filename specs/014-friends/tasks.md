@@ -196,8 +196,8 @@ Epic: S15P31E104-250
 
 - **001 profile 필드 추가**: 001 `ProfileService`·`ProfileFields`·앱 `UserProfile`·Room은 001 소유다. T007·T009는 1.2.0 minor(선택 필드만 추가) 규칙으로 고치며, 001 담당에게 알린다. 001 openapi `ProfileFields`가 `additionalProperties: false`라 서버 응답 계약 검사를 지키려고 T007에서 두 필드를 001 openapi에 먼저 더했다. data-model·버전 표기는 T066에 남긴다.
 - **012 push 순서**: 2026-10-23 기준 012 push task가 시작 전이다. 014 Phase 6이 012보다 먼저 와야 하면 012 담당과 합의해 012 task를 012 계약대로 먼저 구현한다. 014가 같은 코드를 따로 만들지 않는다.
-- **Flyway 번호**: 작성 시점 dev 마지막은 V25다. 다른 spec(010 U2~U4, 011, 013)이 같은 시기에 V26을 쓰면 나중에 합치는 쪽이 다음 번호로 올린다. 2026-10-26 013이 `V26__run_supplemented_heart_rate.sql`을 먼저 넣어 T005는 `V27__friends.sql`로 만들었다. 010 U4도 V27을 쓸 예정이라 늦게 머지되는 쪽이 V28로 올린다. 004 `StageMigrationEmbeddedPostgresTest`처럼 적용 목록을 정확히 검사하는 테스트가 있으면 함께 확인한다.
-- **Room DB version**: 작성 시점 dev는 10이다. 다른 spec이 11을 먼저 쓰면 다음 번호로 올리고 `StageMigrationsTest`·`RunSessionsSchemaTest`의 숫자를 고친다(T011). 2026-10-26 T009가 `user_profiles` 두 열 때문에 먼저 10→11(AutoMigration)로 올렸고 T011의 친구 캐시 표도 같은 11에 더했다. 그 뒤 dev에 011이 11~13을 먼저 넣어, MR 전에 dev를 합치면서 014 변경을 13→14(AutoMigration) 하나로 옮겼다.
+- **Flyway 번호**: 작성 시점 dev 마지막은 V25다. 다른 spec(010 U2~U4, 011, 013)이 같은 시기에 V26을 쓰면 나중에 합치는 쪽이 다음 번호로 올린다. 2026-10-26 013이 `V26__run_supplemented_heart_rate.sql`을 먼저 넣어 T005는 `V27__friends.sql`로 만들었고, P2 MR 머지 직전 012가 `V27__engagement.sql`을 먼저 넣어 `V28__friends.sql`로 옮겼다. 010 U4는 V29 이후를 쓴다. 004 `StageMigrationEmbeddedPostgresTest`처럼 적용 목록을 정확히 검사하는 테스트가 있으면 함께 확인한다.
+- **Room DB version**: 작성 시점 dev는 10이다. 다른 spec이 11을 먼저 쓰면 다음 번호로 올리고 `StageMigrationsTest`·`RunSessionsSchemaTest`의 숫자를 고친다(T011). 2026-10-26 T009가 `user_profiles` 두 열 때문에 먼저 10→11(AutoMigration)로 올렸고 T011의 친구 캐시 표도 같은 11에 더했다. 그 뒤 dev에 011이 11~13, 012가 14를 먼저 넣어, dev를 합치면서 014 변경을 14→15(AutoMigration) 하나로 옮겼다.
 - **nginx 공개 경로**: 001 research 12절은 공개 경로를 `/api/`와 webhook으로 정했다. T041이 `/f/`와 `/.well-known/assetlinks.json` 정적 경로를 더하므로 001(인프라) 담당 확인이 필요하다.
 - **디자인**: `docs/design/screens.md`에 친구 화면 노드가 없다(T004).
 

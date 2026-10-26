@@ -1,6 +1,6 @@
 # 014 데이터 모델
 
-공통 타입(`Id`, `Instant`, `LocalDate`, `ZoneId`)과 저장 원칙은 [001 data-model](../001-foundation/data-model.md) "공통 타입·저장 원칙"을 따른다. 서버는 PostgreSQL, 앱은 사용자별 Room DB다. 서버 migration은 구현 시점의 다음 정수 번호를 쓴다(2026-10-23 기준 `V26__friends.sql`. `V014_1` 같은 이름은 Flyway가 14.1로 읽어 이미 적용된 V22 이후 번호보다 앞서므로 쓰지 않는다).
+공통 타입(`Id`, `Instant`, `LocalDate`, `ZoneId`)과 저장 원칙은 [001 data-model](../001-foundation/data-model.md) "공통 타입·저장 원칙"을 따른다. 서버는 PostgreSQL, 앱은 사용자별 Room DB다. 서버 migration은 구현 시점의 다음 정수 번호를 쓴다(작성 시점 `V26__friends.sql`, 실제로는 013·012가 V26·V27을 먼저 써서 `V28__friends.sql`. `V014_1` 같은 이름은 Flyway가 14.1로 읽어 이미 적용된 V22 이후 번호보다 앞서므로 쓰지 않는다).
 
 ## 1. spec 엔티티와 저장 표
 
@@ -124,7 +124,7 @@ spec "친구 관계" 상태와 서버 표의 대응:
 - 저장은 001 `PATCH /me/profile`의 필드별 last-write와 profile outbox를 그대로 쓴다. 다른 기기에서 같은 값이 보인다(spec FR-021).
 - 서버 알림 판정은 판정 시각의 `friendNotificationPublic`(달린 사람)과 `friendNotificationReceive`(받는 사람)를 읽는다.
 
-## 8. 앱 Room 표 (DB version 13 → 14, AutoMigration)
+## 8. 앱 Room 표 (DB version 14 → 15, AutoMigration)
 
 사용자별 DB라 `userId` 열을 두지 않는다. 모두 서버 응답 캐시이고 outbox가 없다(research R10). `GET /me/friends` 응답으로 한 트랜잭션에서 통째로 바꾼다.
 
