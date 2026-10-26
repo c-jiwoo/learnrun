@@ -163,6 +163,8 @@ private fun ProfilePatch.hasChanges(): Boolean =
         notificationTime,
         notificationDays,
         friendNotificationPublic,
+        friendNotificationReceive,
+        friendSharePromptedAt,
         watchConnected,
     ).any { it is Patch.Set<*> }
 
@@ -182,6 +184,8 @@ private fun UserProfile.applyPatch(patch: ProfilePatch): UserProfile =
         notificationTime = patch.notificationTime.or(notificationTime),
         notificationDays = patch.notificationDays.or(notificationDays),
         friendNotificationPublic = patch.friendNotificationPublic.or(friendNotificationPublic),
+        friendNotificationReceive = patch.friendNotificationReceive.or(friendNotificationReceive),
+        friendSharePromptedAt = (patch.friendSharePromptedAt as? Patch.Set)?.value ?: friendSharePromptedAt,
         watchConnected = patch.watchConnected.or(watchConnected),
     )
 
