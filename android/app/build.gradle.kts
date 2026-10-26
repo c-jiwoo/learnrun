@@ -1,3 +1,5 @@
+import java.util.zip.ZipFile
+
 // phone 앱. fakeDebug는 서버 없이 Room + FakeFoundationApi, serverDebug는 Room + Retrofit으로 동작한다.
 plugins {
     alias(libs.plugins.android.application)
@@ -140,4 +142,81 @@ dependencies {
     androidTestImplementation(libs.room.runtime)
     androidTestImplementation(libs.retrofit)
     androidTestImplementation(libs.kotlinx.coroutines.android)
+}
+
+// 015 T073: release 빌드에 러닝 시뮬레이터가 새지 않는지 확인한다. MR 전에 `./gradlew :app:verifySimulatorExcludedFromRelease`로 돌린다.
+// - serverReleaseRuntimeClasspath에 core:simulator·core:fixtures·NanoHTTPD가 없다.
+// - release APK의 DEX에 시뮬레이터 패키지·NanoHTTPD 클래스가 없고, assets·Java 리소스에 simulator assets·scenarios·courses가 없다.
+// - manifest에 시뮬레이터 Activity가 없다.
+abstract class VerifySimulatorExcludedTask : DefaultTask() {
+    @get:Input
+    abstract val runtimeRoot: Property<org.gradle.api.artifacts.result.ResolvedComponentResult>
+
+    @get:InputDirectory
+    abstract val apkDirectory: DirectoryProperty
+
+    @TaskAction
+    fun verify() {
+        val problems = mutableListOf<String>()
+
+        val seen = mutableSetOf<org.gradle.api.artifacts.result.ResolvedComponentResult>()
+        val queue = ArrayDeque(listOf(runtimeRoot.get()))
+        while (queue.isNotEmpty()) {
+            val component = queue.removeFirst()
+            if (!seen.add(component)) continue
+            when (val id = component.id) {
+                is org.gradle.api.artifacts.component.ProjectComponentIdentifier -> {
+                    if (id.projectPath in FORBIDDEN_PROJECTS) problems += "runtime classpath에 ${id.projectPath}가 있다"
+                }
+
+                is org.gradle.api.artifacts.component.ModuleComponentIdentifier -> {
+                    if (id.group == "org.nanohttpd") problems += "runtime classpath에 ${id.group}:${id.module}가 있다"
+                }
+            }
+            component.dependencies
+                .filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>()
+                .forEach { queue += it.selected }
+        }
+
+        val apks = apkDirectory.get().asFile.walkTopDown().filter { it.isFile && it.extension == "apk" }.toList()
+        if (apks.isEmpty()) problems += "검사할 release APK가 없다"
+        apks.forEach { apk ->
+            ZipFile(apk).use { zip ->
+                zip.entries().asSequence().forEach { entry ->
+                    val name = entry.name
+                    if (FORBIDDEN_ENTRIES.any { name.startsWith(it) }) problems += "${apk.name}에 $name 이 있다"
+                    val dex = name.endsWith(".dex")
+                    if (dex || name == "AndroidManifest.xml") {
+                        val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                        val text = String(bytes, Charsets.ISO_8859_1)
+                        // DEX 문자열은 MUTF-8, 바이너리 manifest 문자열은 UTF-16LE다.
+                        val utf16 = String(bytes, Charsets.UTF_16LE)
+                        val markers = if (dex) DEX_MARKERS else MANIFEST_MARKERS
+                        markers.filter { it in text || it in utf16 }.forEach { problems += "${apk.name}/$name 에 $it 이 있다" }
+                    }
+                }
+            }
+        }
+
+        if (problems.isNotEmpty()) throw GradleException("release에 시뮬레이터가 들어갔다:\n" + problems.joinToString("\n"))
+        logger.lifecycle("시뮬레이터 누출 없음: APK ${apks.size}개, runtime 구성요소 ${seen.size}개 확인")
+    }
+
+    private companion object {
+        val FORBIDDEN_PROJECTS = setOf(":core:simulator", ":core:fixtures")
+        val FORBIDDEN_ENTRIES = listOf("assets/simulator/", "scenarios/", "courses/")
+        val DEX_MARKERS = listOf("Lcom/learnrun/app/simulator/", "Lcom/learnrun/core/simulator/", "Lfi/iki/elonen/")
+        val MANIFEST_MARKERS = listOf("SimulatorActivity", "simulator")
+    }
+}
+
+androidComponents {
+    onVariants(selector().withName("serverRelease")) { variant ->
+        tasks.register<VerifySimulatorExcludedTask>("verifySimulatorExcludedFromRelease") {
+            group = "verification"
+            description = "release APK와 runtime classpath에 015 시뮬레이터가 없는지 확인한다"
+            runtimeRoot.set(configurations.named("serverReleaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent })
+            apkDirectory.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+        }
+    }
 }
