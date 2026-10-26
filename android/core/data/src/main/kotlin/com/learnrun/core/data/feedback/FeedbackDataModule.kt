@@ -2,6 +2,7 @@ package com.learnrun.core.data.feedback
 
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.port.SyncCoordinator
 import dagger.Module
@@ -23,12 +24,14 @@ object FeedbackDataModule {
         databases: UserDatabaseProvider,
         api: FeedbackApi,
         syncCoordinator: SyncCoordinator,
+        consents: ConsentRepository,
         clock: Clock,
     ): FeedbackRepository =
         DefaultFeedbackRepository(
             databases = databases,
             api = api,
             syncCoordinator = syncCoordinator,
+            consents = consents,
             clock = clock,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         )
