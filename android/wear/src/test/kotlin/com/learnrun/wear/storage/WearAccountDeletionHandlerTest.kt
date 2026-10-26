@@ -1,8 +1,11 @@
 package com.learnrun.wear.storage
 
+import com.learnrun.core.data.watch.StoredWatchRun
+import com.learnrun.core.data.watch.StoredWatchRunState
 import com.learnrun.core.data.watch.WatchPrepStore
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.watch.AccountDeletionAck
 import com.learnrun.core.domain.watch.DeleteAccountData
 import com.learnrun.core.domain.watch.WatchPrepEnvelope
@@ -74,6 +77,38 @@ class WearAccountDeletionHandlerTest {
             assertEquals(AccountDeletionAck(WatchScenarios.DELETION_ID), handler.handle(command))
             assertNull(prep.saved)
         }
+
+    @Test
+    fun `보관 기록 저장소의 clear는 끝난 기록·기록 중 파일·임시 파일을 모두 지운다`() {
+        val runs = StoredWatchRunStore(File(dir, StoredWatchRunStore.DIRECTORY))
+        val p = WatchScenarios.watchPrep()
+        val envelope = WatchPrepEnvelope(p.request, p.snapshot, WatchScenarios.STARTED_AT)
+        val other = WatchScenarios.watchPrep(WatchScenarios.OTHER_RUN_ID)
+        runs.save(
+            StoredWatchRun(
+                envelope,
+                WatchScenarios.STARTED_AT,
+                StoredWatchRunState.COMPLETED,
+                Tracking.empty().copy(endedAt = WatchScenarios.STARTED_AT.plusSeconds(60)),
+                null,
+            ),
+        )
+        runs.save(
+            StoredWatchRun(
+                WatchPrepEnvelope(other.request, other.snapshot, WatchScenarios.STARTED_AT),
+                WatchScenarios.STARTED_AT.plusSeconds(120),
+                StoredWatchRunState.RECORDING,
+                Tracking.empty(),
+                null,
+            ),
+        )
+        File(dir, "${StoredWatchRunStore.DIRECTORY}/left.json.tmp").writeText("x")
+
+        runs.clear()
+
+        assertTrue(runs.list().isEmpty())
+        assertTrue(File(dir, StoredWatchRunStore.DIRECTORY).listFiles().orEmpty().isEmpty())
+    }
 
     private class MemoryPrepStore : WatchPrepStore {
         var saved: WatchPrepEnvelope? = null
