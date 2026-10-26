@@ -142,6 +142,23 @@ const Sim = (() => {
     return requestId;
   }
 
+  /** 코스 명령. 실행과 무관해 simulationId는 null이다. 응답은 스트림에 쌓이지 않고 message로 온다. */
+  function sendCourse(type, payload) {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return null;
+    const requestId = crypto.randomUUID();
+    socket.send(JSON.stringify({ protocolVersion: PROTOCOL, type, simulationId: null, requestId, payload }));
+    return requestId;
+  }
+
+  /** 세션 키로 조회 API를 부른다. 키는 header로만 보낸다. */
+  async function fetchJson(path) {
+    if (!sessionKey) throw new Error('세션이 없다');
+    const response = await fetch(path, { headers: { Authorization: 'Bearer ' + sessionKey } });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(body && body.error ? body.error.message : '요청 실패(' + response.status + ')');
+    return body;
+  }
+
   /** 조작 이력을 합친 시나리오와 결과를 받아 파일로 저장한다. 세션 키는 header로만 보낸다. */
   async function exportExecution() {
     if (!sessionKey || !simulationId) throw new Error('실행이 없다');
@@ -174,6 +191,8 @@ const Sim = (() => {
   return {
     register,
     send,
+    sendCourse,
+    fetchJson,
     exportExecution,
     formatTime,
     get snapshot() { return snapshot; },

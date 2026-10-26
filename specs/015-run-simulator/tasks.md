@@ -156,16 +156,16 @@ Epic: S15P31E104-234
 
 ### Tests for User Story 3
 
-- [ ] T066 [P] [US3] 코스 검증 테스트: 점 2개 이상, 좌표 범위, 거리 재계산, 겹치는 구간·고도 경계 불일치 거절, 반복 코스 폐경로 조건, 오류는 항목별로 모두 보고 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/course/CourseValidatorTest.kt) (S15P31E104-262)
-- [ ] T067 [P] [US3] 코스 저장 테스트: 기본 코스·GPX 변환 코스를 구간 설정과 함께 저장·재로드했을 때 경로·구간·반복 100% 일치, 검증 실패·1MiB 초과 시 저장된 코스 유지, 실행 중 저장한 코스가 현재 실행에 반영되지 않음 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/storage/CourseStoreTest.kt) (S15P31E104-262)
+- [x] T066 [P] [US3] 코스 검증 테스트: 점 2개 이상, 좌표 범위, 거리 재계산, 겹치는 구간·고도 경계 불일치 거절, 반복 코스 폐경로 조건, 오류는 항목별로 모두 보고 (android/core/simulator/src/test/kotlin/com/learnrun/core/simulator/course/CourseValidatorTest.kt) (S15P31E104-262)
+- [x] T067 [P] [US3] 코스 저장 테스트: 기본 코스·GPX 변환 코스를 구간 설정과 함께 저장·재로드했을 때 경로·구간·반복 100% 일치, 검증 실패·1MiB 초과 시 저장된 코스 유지, 실행 중 저장한 코스가 현재 실행에 반영되지 않음 (android/app/src/testDebug/kotlin/com/learnrun/app/simulator/storage/CourseStoreTest.kt) (S15P31E104-262)
 
 ### Implementation for User Story 3
 
-- [ ] T068 [P] [US3] 기본 코스 400m 트랙·5km 평지·언덕 코스 리소스 (android/core/simulator/src/main/resources/courses/track-400m.json, android/core/simulator/src/main/resources/courses/flat-5k.json, android/core/simulator/src/main/resources/courses/hill.json) (S15P31E104-262)
-- [ ] T069 [US3] 코스 검증기 `CourseValidator`와 구간 설정 정규화(고도 누락 0m 경고 포함) (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/course/CourseValidator.kt) (S15P31E104-262)
-- [ ] T070 [US3] 코스 저장소와 course.save 명령(WS 1MiB 이하, 원자 검증·교체) (android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/CourseStore.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/server/CommandProcessor.kt) (S15P31E104-262)
-- [ ] T071 [P] [US3] 대시보드 GPX 가져오기: DOMParser로 trkseg·rte 후보 추출과 하나 선택, 시간 필드 무시, 외부 선언·잘못된 좌표·점 부족 거절, 고도 누락 경고, 코스 JSON으로 변환 (android/app/src/debug/assets/simulator/gpx.js) (S15P31E104-262)
-- [ ] T072 [US3] 대시보드 코스 패널: 기본 코스 선택, 경로·총거리·고도·반복 미리보기, 구간별 고도·풍향·풍속·GPS 오차·끊김 편집과 저장, 거절 이유 표시 (android/app/src/debug/assets/simulator/course.js) (S15P31E104-262)
+- [x] T068 [P] [US3] 기본 코스 400m 트랙·5km 평지·언덕 코스 리소스 (android/core/simulator/src/main/resources/courses/track-400m.json, android/core/simulator/src/main/resources/courses/flat-5k.json, android/core/simulator/src/main/resources/courses/hill.json) (S15P31E104-262)
+- [x] T069 [US3] 코스 검증기 `CourseValidator`와 구간 설정 정규화(고도 누락 0m 경고 포함) (android/core/simulator/src/main/kotlin/com/learnrun/core/simulator/course/CourseValidator.kt) (S15P31E104-262)
+- [x] T070 [US3] 코스 저장소와 course.save 명령(WS 1MiB 이하, 원자 검증·교체) (android/app/src/debug/kotlin/com/learnrun/app/simulator/storage/CourseStore.kt, android/app/src/debug/kotlin/com/learnrun/app/simulator/server/CommandProcessor.kt) (S15P31E104-262)
+- [x] T071 [P] [US3] 대시보드 GPX 가져오기: DOMParser로 trkseg·rte 후보 추출과 하나 선택, 시간 필드 무시, 외부 선언·잘못된 좌표·점 부족 거절, 고도 누락 경고, 코스 JSON으로 변환 (android/app/src/debug/assets/simulator/gpx.js) (S15P31E104-262)
+- [x] T072 [US3] 대시보드 코스 패널: 기본 코스 선택, 경로·총거리·고도·반복 미리보기, 구간별 고도·풍향·풍속·GPS 오차·끊김 편집과 저장, 거절 이유 표시 (android/app/src/debug/assets/simulator/course.js) (S15P31E104-262)
 
 **Checkpoint**: 세 Story가 모두 독립적으로 동작한다.
 

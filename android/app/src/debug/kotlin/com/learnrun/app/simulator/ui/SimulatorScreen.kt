@@ -52,6 +52,9 @@ data class SimulatorUiState(
     val serverError: String?,
     // 강제 종료로 끊긴 실행이 있고 고른 시나리오에 재개 시각이 있다(T064).
     val recoverable: Boolean = false,
+    // 웹에서 저장한 다음 실행용 코스(T070). 켜면 시나리오 코스 대신 쓴다.
+    val preparedCourse: String? = null,
+    val usePreparedCourse: Boolean = false,
 ) {
     val running: Boolean get() = playback == State.PLAYING || playback == State.PAUSED
     val canStart: Boolean
@@ -86,6 +89,8 @@ interface SimulatorActions {
     fun resume()
 
     fun setServer(on: Boolean)
+
+    fun usePreparedCourse(on: Boolean)
 }
 
 object SimulatorTestTags {
@@ -166,6 +171,14 @@ fun SimulatorScreen(
                     actions.adjustCadence(-CADENCE_STEP)
                 }, plus = { actions.adjustCadence(CADENCE_STEP) })
                 Text(text = "시작 값을 바꾸면 시나리오 기대 결과와 비교하지 않는다.", style = typography.caption, color = colors.textSecondary)
+                state.preparedCourse?.let { course ->
+                    LearnRunToggle(
+                        label = "웹에서 준비한 코스 사용: $course",
+                        checked = state.usePreparedCourse,
+                        onCheckedChange = actions::usePreparedCourse,
+                        enabled = !state.running,
+                    )
+                }
             }
         }
 

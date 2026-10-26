@@ -5,6 +5,7 @@ import com.learnrun.app.simulator.SimulatorRecovery
 import com.learnrun.app.simulator.SimulatorSession
 import com.learnrun.app.simulator.executionLogRoot
 import com.learnrun.app.simulator.server.SimulatorServer
+import com.learnrun.app.simulator.storage.CourseStore
 import com.learnrun.app.simulator.storage.ExecutionLogStore
 import com.learnrun.app.simulator.storage.InitialDataSeeder
 import com.learnrun.app.simulator.storage.SimulatorStorage
@@ -61,11 +62,19 @@ object SimulatorModule {
             checkRecovery = recoveryCheck::checkRecovery,
         )
 
+    /** 다음 실행에 쓸 코스(T070). 웹에서 저장하고 앱 화면에서 실행할 때 고른다. */
+    @Provides
+    @Singleton
+    fun courseStore(
+        @ApplicationContext context: Context,
+    ): CourseStore = CourseStore(File(context.filesDir, "simulator/courses"))
+
     /** 켤 때마다 새 서버. 정적 파일은 debug assets `simulator/` 아래만 읽는다. */
     @Provides
     fun simulatorServerFactory(
         @ApplicationContext context: Context,
         session: SimulatorSession,
+        courses: CourseStore,
     ): SimulatorServerFactory =
         SimulatorServerFactory {
             SimulatorServer(
@@ -80,6 +89,7 @@ object SimulatorModule {
                 commands = { session.commands },
                 // NanoHTTPD 요청 스레드에서 부른다.
                 exports = { id -> runBlocking { session.export(id) } },
+                courses = courses,
             )
         }
 }

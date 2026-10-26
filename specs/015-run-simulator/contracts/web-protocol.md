@@ -15,6 +15,7 @@ Host는 127.0.0.1:18765 또는 localhost:18765, Origin은 대응하는 http orig
 | GET /, /assets/* | 비밀 데이터 없는 정적 앱 shell·vendor. 경로 traversal 거절. |
 | POST /session | 토큰 확인 후 세션 키 발급. |
 | GET /ws | WS upgrade. Origin 검사 및 첫 auth 필요. |
+| GET /courses | 기본 코스 3종(defaults), 저장한 코스(saved), 다음 실행에 쓸 준비 코스 id(next). 세션 키 필수. 코스 객체는 다시 계산한 totalDistanceMeters를 포함한다. |
 | GET /executions/{id}/snapshot | 현재 상태와 snapshotSequence. 세션 키 필수. |
 | GET /executions/{id}/events?afterSequence=N&limit=L | 순서대로 누적 이벤트 페이지. 기본/최대 L=1000. |
 | GET /executions/{id}/export | 적용 이력을 포함한 시나리오와 결과 다운로드. |
@@ -38,7 +39,9 @@ protocolVersion 불일치는 VERSION_UNSUPPORTED. 웹은 연결이 끊긴 뒤 �
 | playback.speed | speed=1/10/60 | PLAYING/PAUSED. 입력 간격은 불변. |
 | playback.pause | 빈 객체 | PLAYING→PAUSED. 이미 PAUSED면 성공/noChange. |
 | playback.resume | 빈 객체 | PAUSED→PLAYING. 대기 입력을 접수 순서대로 먼저 적용. |
-| course.save | course 전체 객체(1MiB 이하) | 검증을 통과하면 다음 실행에 쓸 코스로 원자적으로 저장. 같은 courseId면 덮어쓴다. 현재 실행은 불변. |
+| course.save | {course: <코스 객체>}(1MiB 이하) | simulationId는 null. 실행이 없어도 받는다. 검증을 통과하면 다음 실행에 쓸 코스로 원자적으로 저장. 같은 courseId면 덮어쓴다. 현재 실행은 불변. |
+
+courseId는 영문·숫자·-·_만 허용하며 64자 이하다. course.save의 command.result는 실행 로그(누적 이벤트)에 쌓지 않고 명령을 보낸 소켓에만 보낸다. 저장 성공(APPLIED) 응답에는 정규화한 course(다시 계산한 totalDistanceMeters와 고도 누락 등 warnings 포함)를 넣는다. 거절 오류 path는 $.payload.course... 형식이다. 앱에서 개발자가 실행 전에 '웹에서 준비한 코스 사용'을 켠 경우에만 마지막으로 저장한 코스를 쓴다. 실행 중인 코스는 별도 복사본으로 유지한다.
 
 US1에는 조회 기능만 제공하고 앱에서 배속·정지를 조작한다. 위 조작 API는 US2/US3 구현 단계에 맞춰 capabilities로 활성화한다. 비활성 명령은 FEATURE_UNAVAILABLE로 거절한다. 초기 러너 프로필 선택·시나리오 선택·새 실행 시작/중단은 앱에서 한다. RUN_COMMAND, 앱 시작/종료·스테이지/인터벌 선택·샘플 주입·화면 이동·강제 종료는 웹 명령 목록에 없다.
 
@@ -47,6 +50,8 @@ US1에는 조회 기능만 제공하고 앱에서 배속·정지를 조작한다
 ## 4. 적용·거절 응답
 
 command.result에는 requestId, status(QUEUED/APPLIED/REJECTED), receivedOrdinal, appliedAtMs/appliedOrder(null 가능), noChange, errors를 넣는다. QUEUED는 적용 성공이 아니다. 적용되면 APPLIED 최종 응답과 로그를 추가한다. 실행 종료 전 미적용 요청은 REJECTED/EXECUTION_ENDED로 마감한다.
+
+실행이 없거나 이미 종료되어 기록할 스트림이 없는 명령 결과는 sequence 없이 소켓에 바로 보낸다.
 
 검증은 전체 명령을 대상으로 하며 일부 필드만 적용하지 않는다. errors는 {path,code,message} 배열이다. 코드: INVALID_VALUE, INVALID_STATE, PAST_TIME, OUT_OF_RANGE, UNKNOWN_OUTAGE, SIZE_LIMIT, FEATURE_UNAVAILABLE, BASELINE_MISMATCH, STALE_EXECUTION, UNAUTHORIZED. 예약 등록 APPLIED는 등록 성공을 뜻하며 실제 발생은 source.changed 이벤트로 따로 기록한다. 시나리오 내보내기는 실제 발생/적용 시각을 사용한다.
 

@@ -13,6 +13,7 @@ import com.learnrun.app.BuildConfig
 import com.learnrun.app.simulator.SimulatorSession
 import com.learnrun.app.simulator.di.SimulatorServerFactory
 import com.learnrun.app.simulator.server.SimulatorServer
+import com.learnrun.app.simulator.storage.CourseStore
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.fatigue.FatigueRuleSet
 import com.learnrun.core.domain.interval.IntervalRuleConfig
@@ -29,10 +30,13 @@ import com.learnrun.core.simulator.scenario.ScenarioParser
 import com.learnrun.core.simulator.scenario.ScenarioResources
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -83,6 +87,7 @@ class SimulatorViewModel
     constructor(
         private val session: SimulatorSession,
         private val servers: SimulatorServerFactory,
+        private val courses: CourseStore,
         reader: RunSessionReader,
     ) : ViewModel(),
         SimulatorActions {
@@ -94,13 +99,14 @@ class SimulatorViewModel
             val speed: Int = 10,
             val serverToken: String? = null,
             val serverError: String? = null,
+            val usePreparedCourse: Boolean = false,
         )
 
         private val local = MutableStateFlow(Local())
         private var server: SimulatorServer? = null
 
         val state: StateFlow<SimulatorUiState> =
-            combine(local, session.status, reader.snapshot) { local, status, run ->
+            combine(local, session.status, reader.snapshot, preparedCourse()) { local, status, run, prepared ->
                 SimulatorUiState(
                     scenarios = ScenarioResources.available(),
                     selectedScenario = local.selected,
@@ -117,6 +123,8 @@ class SimulatorViewModel
                     serverToken = local.serverToken,
                     serverError = local.serverError,
                     recoverable = local.scenario?.recovery != null && session.pendingRecovery() != null,
+                    preparedCourse = prepared,
+                    usePreparedCourse = local.usePreparedCourse && prepared != null,
                 )
             }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyState())
 
@@ -233,10 +241,23 @@ class SimulatorViewModel
                             baseCadenceSpm = runner.baseCadenceSpm,
                         ),
                 )
+            // 웹에서 준비한 코스는 시작할 때의 사본만 쓴다. 실행 중 다시 저장해도 이 실행은 바뀌지 않는다.
+            val run = if (current.usePreparedCourse) courses.applyTo(edited) else edited
             // 조작 이력 내보내기는 원본 JSON에 적용한 명령을 합친다.
             val source = current.selected?.let { Json.parseToJsonElement(ScenarioResources.text(it)).jsonObject }
-            viewModelScope.launch { session.start(edited, current.speed, source) }
+            viewModelScope.launch { session.start(run, current.speed, source) }
         }
+
+        override fun usePreparedCourse(on: Boolean) = local.update { it.copy(usePreparedCourse = on) }
+
+        // 웹이 저장한 준비 코스 이름. 서버 스레드에서 저장하므로 주기적으로 다시 읽는다.
+        private fun preparedCourse() =
+            flow {
+                while (true) {
+                    emit(courses.next()?.let { "${it.name} (${"%.2f".format(it.totalDistanceMeters * it.repeatCount / 1_000)}km)" })
+                    delay(COURSE_REFRESH_MS)
+                }
+            }.distinctUntilChanged()
 
         override fun stop() {
             viewModelScope.launch { session.stop() }
@@ -305,5 +326,6 @@ class SimulatorViewModel
             const val MIN_PACE = 180.0
             const val MIN_HEART_RATE = 100.0
             const val MIN_CADENCE = 60.0
+            const val COURSE_REFRESH_MS = 2_000L
         }
     }
