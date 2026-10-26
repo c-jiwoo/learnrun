@@ -393,6 +393,8 @@ components:
         notificationTime: {type: [string, 'null'], pattern: '^\d{2}:\d{2}:\d{2}$'}
         notificationDays: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 7}}
         friendNotificationPublic: {type: boolean}
+        friendNotificationReceive: {type: boolean, description: '(1.2.0, 014) "친구 달리기 알림 받기". 기본 true. 응답에는 항상 넣는다.'}
+        friendSharePromptedAt: {anyOf: [{$ref: '#/components/schemas/Instant'}, {type: 'null'}], description: '(1.2.0, 014) 첫 친구 질문에 답한 시각. 한 번 채우면 null로 되돌리지 않고, PATCH의 명시적 null은 무시한다. 응답에는 항상 넣는다.'}
         watchConnected: {type: boolean, description: 'PATCH에서만 받는다. 013이 워치 연결·해제 때 보내고, 응답은 fields가 아니라 Profile.watchConnected에 담는다. null은 받지 않는다.'}
     Profile:
       type: object

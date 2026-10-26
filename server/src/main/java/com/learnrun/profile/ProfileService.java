@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -47,6 +48,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>필드별 last-write: 서버가 받은 순서대로 적용한다. 생략은 유지, nullable 필드의 명시적 null은 삭제다.
  *   <li>온보딩(weeklyFrequency 저장) 뒤 축·목표·목표 거리·주간 빈도는 GoalChange 예약으로만 바꾼다(422 RESERVATION_REQUIRED).
  *   <li>같은 mutationId 재전송은 MutationLedger가 원래 응답을 돌려준다.
+ *   <li>{@code friendSharePromptedAt}(1.2.0)은 한 번 채우면 null로 되돌리지 않는다. 명시적 null은 무시한다(014 data-model
+ *       7절).
  * </ul>
  */
 @Service
@@ -113,6 +116,7 @@ public class ProfileService {
                     goal = CAST(? AS jsonb), weekly_frequency = ?, current_weight_kg = ?, birth_year = ?,
                     default_run_mode = ?, default_phone_position = ?, auto_pause = ?, notification_time = ?,
                     notification_days = CAST(? AS smallint[]), friend_notification_public = ?,
+                    friend_notification_receive = ?, friend_share_prompted_at = ?,
                     watch_connected = COALESCE(CAST(? AS boolean), watch_connected),
                     revision = revision + 1, updated_at = ?
                 WHERE user_id = ?
@@ -139,6 +143,10 @@ public class ProfileService {
                     .map(String::valueOf)
                     .collect(Collectors.joining(",", "{", "}")),
                 merged.friendNotificationPublic(),
+                merged.friendNotificationReceive(),
+                merged.friendSharePromptedAt() == null
+                    ? null
+                    : merged.friendSharePromptedAt().atOffset(ZoneOffset.UTC),
                 // ProfileFields가 아니라 Profile에 있는 값이라 merge에 넣지 않는다. 보내지 않으면 null로 두고 유지한다.
                 changes.get("watchConnected"),
                 now,
@@ -186,6 +194,7 @@ public class ProfileService {
     String goal = rs.getString("goal");
     BigDecimal currentWeightKg = rs.getBigDecimal("current_weight_kg");
     LocalTime notificationTime = rs.getObject("notification_time", LocalTime.class);
+    OffsetDateTime sharePromptedAt = rs.getObject("friend_share_prompted_at", OffsetDateTime.class);
     ProfileFields fields =
         new ProfileFields(
             nickname,
@@ -202,7 +211,9 @@ public class ProfileService {
             rs.getBoolean("auto_pause"),
             notificationTime == null ? null : notificationTime.format(TIME_FORMAT),
             days,
-            rs.getBoolean("friend_notification_public"));
+            rs.getBoolean("friend_notification_public"),
+            rs.getBoolean("friend_notification_receive"),
+            sharePromptedAt == null ? null : sharePromptedAt.toInstant());
     Profile profile =
         new Profile(
             user.id(),
@@ -223,6 +234,10 @@ public class ProfileService {
       String name = entry.getKey();
       JsonNode node = entry.getValue();
       JsonNode value = nullable(node);
+      if (name.equals("friendSharePromptedAt") && value == null) {
+        // 한 번 답한 질문을 다시 묻게 되돌리지 않는다. 다른 기기의 늦은 null도 무시한다.
+        continue;
+      }
       Object parsed =
           switch (name) {
             case "nickname" -> Nicknames.normalize(textOrFail(required(name, node), name));
@@ -244,10 +259,14 @@ public class ProfileService {
             case "defaultRunMode" -> enumOf(required(name, node), name, RUN_MODES);
             case "defaultPhonePosition" ->
                 value == null ? null : enumOf(value, name, PHONE_POSITIONS);
-            case "autoPause", "friendNotificationPublic", "watchConnected" ->
+            case "autoPause",
+                "friendNotificationPublic",
+                "friendNotificationReceive",
+                "watchConnected" ->
                 booleanOf(required(name, node), name);
             case "notificationTime" -> value == null ? null : timeOf(value, name);
             case "notificationDays" -> days(required(name, node));
+            case "friendSharePromptedAt" -> instantOf(value, name);
             default -> throw new ValidationException("알 수 없는 프로필 필드예요.", Map.of("field", name));
           };
       changes.put(name, parsed);
@@ -271,7 +290,9 @@ public class ProfileService {
         pick(changes, "autoPause", current.autoPause()),
         pick(changes, "notificationTime", current.notificationTime()),
         pick(changes, "notificationDays", current.notificationDays()),
-        pick(changes, "friendNotificationPublic", current.friendNotificationPublic()));
+        pick(changes, "friendNotificationPublic", current.friendNotificationPublic()),
+        pick(changes, "friendNotificationReceive", current.friendNotificationReceive()),
+        pick(changes, "friendSharePromptedAt", current.friendSharePromptedAt()));
   }
 
   @SuppressWarnings("unchecked")
@@ -399,6 +420,16 @@ public class ProfileService {
       return text;
     }
     throw invalid(name);
+  }
+
+  /** RFC3339 시각. 저장 정밀도에 맞춰 밀리초로 자른다. */
+  private static Instant instantOf(JsonNode node, String name) {
+    String text = textOrFail(node, name);
+    try {
+      return OffsetDateTime.parse(text).toInstant().truncatedTo(ChronoUnit.MILLIS);
+    } catch (RuntimeException e) {
+      throw invalid(name);
+    }
   }
 
   private static boolean parsesAsTime(String text) {
