@@ -1,8 +1,10 @@
 package com.learnrun.app.simulator.server
 
+import com.learnrun.app.simulator.storage.CourseStore
 import com.learnrun.core.simulator.control.ControlCommand
 import com.learnrun.core.simulator.control.OutageKind
 import com.learnrun.core.simulator.control.RunnerControl
+import com.learnrun.core.simulator.course.CourseValidator
 import com.learnrun.core.simulator.scenario.BatteryTarget
 import com.learnrun.core.simulator.scenario.FatigueCurve
 import com.learnrun.core.simulator.scenario.Movement
@@ -17,6 +19,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 웹 조작 명령 처리기(T061, web-protocol 3·4절). 실행 하나에 하나씩 만든다.
@@ -47,13 +50,6 @@ class CommandProcessor(
 
         fun speed(speed: Int)
     }
-
-    /** 응답 errors 한 항목. */
-    private data class Problem(
-        val path: String,
-        val code: String,
-        val message: String,
-    )
 
     private class Request(
         val requestId: JsonElement,
@@ -92,7 +88,10 @@ class CommandProcessor(
         val payload = message["payload"] as? JsonObject ?: return reject(request, listOf(error("$.payload", INVALID_VALUE, "객체여야 한다")))
         return when {
             type.startsWith("playback.") -> playback(request, type, payload)
-            type.startsWith("course.") -> reject(request, listOf(error("$.type", FEATURE_UNAVAILABLE, "코스 명령은 아직 쓸 수 없다")))
+
+            // 코스 명령은 실행과 무관해 서버가 CourseCommands로 따로 보낸다.
+            type.startsWith("course.") -> reject(request, listOf(error("$.simulationId", INVALID_VALUE, "코스 명령은 simulationId가 null이다")))
+
             else -> input(request, type, payload)
         }
     }
@@ -160,29 +159,7 @@ class CommandProcessor(
         noChange: Boolean,
         errors: List<Problem>,
     ): JsonObject {
-        val payload =
-            JsonObject(
-                mapOf(
-                    "requestId" to request.requestId,
-                    "status" to JsonPrimitive(status),
-                    "receivedOrdinal" to JsonPrimitive(request.ordinal),
-                    "appliedAtMs" to (appliedAtMs?.let(::JsonPrimitive) ?: JsonNull),
-                    "appliedOrder" to (appliedOrder?.let(::JsonPrimitive) ?: JsonNull),
-                    "noChange" to JsonPrimitive(noChange),
-                    "errors" to
-                        JsonArray(
-                            errors.map {
-                                JsonObject(
-                                    mapOf(
-                                        "path" to JsonPrimitive(it.path),
-                                        "code" to JsonPrimitive(it.code),
-                                        "message" to JsonPrimitive(it.message),
-                                    ),
-                                )
-                            },
-                        ),
-                ),
-            )
+        val payload = commandResult(request.requestId, request.ordinal, status, appliedAtMs, appliedOrder, noChange, errors)
         if (!closed) publish(playback.virtualAtMs, payload)
         return payload
     }
@@ -350,5 +327,98 @@ class CommandProcessor(
             code: String,
             message: String,
         ) = Problem(path, code, message)
+    }
+}
+
+/** 응답 errors 한 항목. */
+internal data class Problem(
+    val path: String,
+    val code: String,
+    val message: String,
+)
+
+/** command.result payload(web-protocol 4절). */
+internal fun commandResult(
+    requestId: JsonElement,
+    ordinal: Long,
+    status: String,
+    appliedAtMs: Long?,
+    appliedOrder: Int?,
+    noChange: Boolean,
+    errors: List<Problem>,
+    extra: Map<String, JsonElement> = emptyMap(),
+): JsonObject =
+    JsonObject(
+        mapOf(
+            "requestId" to requestId,
+            "status" to JsonPrimitive(status),
+            "receivedOrdinal" to JsonPrimitive(ordinal),
+            "appliedAtMs" to (appliedAtMs?.let(::JsonPrimitive) ?: JsonNull),
+            "appliedOrder" to (appliedOrder?.let(::JsonPrimitive) ?: JsonNull),
+            "noChange" to JsonPrimitive(noChange),
+            "errors" to
+                JsonArray(
+                    errors.map {
+                        JsonObject(
+                            mapOf(
+                                "path" to JsonPrimitive(it.path),
+                                "code" to JsonPrimitive(it.code),
+                                "message" to JsonPrimitive(it.message),
+                            ),
+                        )
+                    },
+                ),
+        ) + extra,
+    )
+
+/**
+ * 코스 명령(T070, web-protocol 3절 course.save). 다음 실행에 쓸 코스를 준비하는 일이라 실행이 없어도 받고 simulationId는 null이다.
+ * 코스 전체를 검증해 통과할 때만 원자적으로 저장하고, 지금 실행은 바꾸지 않는다. 응답은 실행 로그에 쌓지 않고 보낸 소켓에만 준다.
+ * 저장하면 정규화한 코스(다시 계산한 거리·경고 포함)를 응답 `course`로 돌려준다.
+ */
+class CourseCommands(
+    private val store: CourseStore,
+) {
+    private val received = AtomicLong()
+
+    fun handle(message: JsonObject): JsonObject {
+        val requestId = message["requestId"] as? JsonPrimitive ?: JsonNull
+        val ordinal = received.incrementAndGet()
+
+        fun reject(errors: List<Problem>) = commandResult(requestId, ordinal, "REJECTED", null, null, false, errors)
+
+        val type = (message["type"] as? JsonPrimitive)?.contentOrNull
+        if (type != SAVE) return reject(listOf(Problem("$.type", "INVALID_VALUE", "알 수 없는 코스 명령: $type")))
+        if (message["simulationId"] != null && message["simulationId"] !is JsonNull) {
+            return reject(listOf(Problem("$.simulationId", "INVALID_VALUE", "코스 명령은 simulationId가 null이다")))
+        }
+        val payload = message["payload"] as? JsonObject ?: return reject(listOf(Problem("$.payload", "INVALID_VALUE", "객체여야 한다")))
+        val unknown = (payload.keys - "course").map { Problem("$.payload.$it", "INVALID_VALUE", "모르는 필드다") }
+        val course = payload["course"] as? JsonObject
+        if (course == null || unknown.isNotEmpty()) {
+            return reject(unknown + listOfNotNull(Problem("$.payload.course", "INVALID_VALUE", "코스 객체가 필요하다").takeIf { course == null }))
+        }
+        return when (val saved = store.save(course)) {
+            is CourseStore.SaveResult.Rejected -> {
+                reject(saved.errors.map { Problem("$.payload.course" + it.path.removePrefix("$"), it.code.name, it.message) })
+            }
+
+            is CourseStore.SaveResult.Saved -> {
+                commandResult(
+                    requestId,
+                    ordinal,
+                    "APPLIED",
+                    null,
+                    null,
+                    false,
+                    emptyList(),
+                    mapOf("course" to CourseValidator.toJson(saved.course, saved.warnings)),
+                )
+            }
+        }
+    }
+
+    companion object {
+        const val SAVE = "course.save"
     }
 }

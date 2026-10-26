@@ -1,6 +1,7 @@
 package com.learnrun.core.simulator.scenario
 
 import com.learnrun.core.simulator.control.RunnerControl
+import com.learnrun.core.simulator.course.CourseValidator
 import com.learnrun.core.simulator.input.InputGenerator
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -16,7 +17,7 @@ import kotlinx.serialization.json.long
  * 조작 이력을 합친 새 scenario revision을 만든다(T063, scenario-format "이벤트와 종료").
  *
  * 원본 JSON은 그대로 두고 events에 실제 적용한 명령만 적용 시각·order로 끼워 넣는다. 거절·미적용 명령과 배속·정지는 넣지 않는다.
- * 앱에서 러너 기본값을 고쳐 실행했으면 [runner]로 runner를 바꾼다.
+ * 앱에서 러너 기본값을 고쳐 실행했으면 [runner]로 runner를, 준비한 코스로 실행했으면 [course]로 course를 바꾼다.
  * 입력이 바뀌므로 expected.inputDigest는 내보낸 시나리오로 다시 생성해 계산한다. assertion은 원본 그대로 둔다.
  */
 object ScenarioExporter {
@@ -37,6 +38,7 @@ object ScenarioExporter {
         applied: List<RunnerControl.Applied>,
         watchEnabled: Boolean,
         runner: VirtualRunner? = null,
+        course: VirtualCourse? = null,
     ): Result {
         val sourceEvents = (source["events"] as JsonArray).map { it.jsonObject }
         val ids = sourceEvents.mapTo(mutableSetOf()) { it.getValue("eventId").jsonPrimitive.content }
@@ -48,7 +50,7 @@ object ScenarioExporter {
         val revision = source.getValue("revision").jsonPrimitive.int + 1
         val changes =
             mapOf("revision" to JsonPrimitive(revision), "events" to JsonArray(events)) +
-                listOfNotNull(runner?.let { "runner" to runnerJson(it) })
+                listOfNotNull(runner?.let { "runner" to runnerJson(it) }, course?.let { "course" to CourseValidator.toJson(it) })
         val draft = JsonObject(source + changes)
 
         val parsed = ScenarioParser.parse(CanonicalJson.write(draft))

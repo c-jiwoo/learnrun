@@ -1,10 +1,13 @@
 package com.learnrun.app.simulator.server
 
+import com.learnrun.app.simulator.storage.CourseStore
 import com.learnrun.core.simulator.control.RunnerControl
+import com.learnrun.core.simulator.course.CourseResources
 import com.learnrun.core.simulator.input.InputGenerator
 import com.learnrun.core.simulator.scenario.ScenarioParseResult
 import com.learnrun.core.simulator.scenario.ScenarioResources
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -28,12 +31,18 @@ class SimulatorServerAuthTest {
     private val files = mapOf("index.html" to "<!doctype html>", "app.js" to "console.log(1)")
     private var processor: CommandProcessor? = null
     private var exported: JsonObject? = null
+    private val courseDir =
+        kotlin.io.path
+            .createTempDirectory("courses")
+            .toFile()
+    private val courses = CourseStore(courseDir)
     private val server =
         SimulatorServer(
             assets = { path -> files[path]?.byteInputStream() },
             observations = { stream },
             commands = { processor },
             exports = { id -> exported?.takeIf { id == "sim-1" } },
+            courses = courses,
             port = 0,
             authTimeoutMs = 400,
         )
@@ -68,7 +77,10 @@ class SimulatorServerAuthTest {
     private val port get() = server.listeningPort
 
     @AfterEach
-    fun tearDown() = runCatching { server.close() }.let { }
+    fun tearDown() {
+        runCatching { server.close() }
+        courseDir.deleteRecursively()
+    }
 
     private fun open() {
         token = server.open()
@@ -195,6 +207,73 @@ class SimulatorServerAuthTest {
             assertEquals("r-2", payload.getValue("requestId").jsonPrimitive.content)
             assertEquals("APPLIED", payload.getValue("status").jsonPrimitive.content)
         }
+    }
+
+    // T070: course.save는 실행이 없어도 받고 검증을 통과한 코스만 저장한다. 응답은 보낸 소켓에만 간다.
+    @Test
+    fun `코스 저장과 코스 목록`() {
+        open()
+        val key = sessionKey()
+        assertEquals(401, RawHttp.request(port, "GET", "/courses").status)
+
+        authenticatedSocket(key).use { socket ->
+            socket.receive()
+            socket.receive()
+            val hill = CourseResources.text("hill").replace("\"name\": \"언덕 코스\"", "\"name\": \"내 언덕\"")
+            socket.send(
+                """{"protocolVersion":"1.0.0","type":"course.save","simulationId":null,"requestId":"c-1","payload":{"course":$hill}}""",
+            )
+            val saved =
+                Json
+                    .parseToJsonElement(socket.receive()!!)
+                    .jsonObject
+                    .getValue("payload")
+                    .jsonObject
+            assertEquals("APPLIED", saved.getValue("status").jsonPrimitive.content)
+            assertEquals(
+                "내 언덕",
+                saved
+                    .getValue("course")
+                    .jsonObject
+                    .getValue("name")
+                    .jsonPrimitive.content,
+            )
+
+            val broken =
+                """{"courseId":"bad","revision":1,"name":"x","points":[{"lat":91,"lon":0,"altitudeMeters":0}],""" +
+                    """"repeatCount":1,"sections":[]}"""
+            socket.send(
+                """{"protocolVersion":"1.0.0","type":"course.save","simulationId":null,"requestId":"c-2","payload":{"course":$broken}}""",
+            )
+            val rejected =
+                Json
+                    .parseToJsonElement(socket.receive()!!)
+                    .jsonObject
+                    .getValue("payload")
+                    .jsonObject
+            assertEquals("REJECTED", rejected.getValue("status").jsonPrimitive.content)
+            assertTrue(rejected.toString().contains("$.payload.course.points"))
+
+            val big = "x".repeat(1024 * 1024)
+            socket.send(
+                """{"protocolVersion":"1.0.0","type":"course.save","simulationId":null,"requestId":"c-3","payload":{"course":{"name":"$big"}}}""",
+            )
+            assertTrue(socket.receive()!!.contains("SIZE_LIMIT"))
+        }
+        // 코스 명령 응답은 실행 로그에 쌓지 않는다.
+        assertEquals(0L, stream.lastSequence)
+
+        val list = Json.parseToJsonElement(RawHttp.request(port, "GET", "/courses", authorization = "Bearer $key").body).jsonObject
+        assertEquals(3, (list.getValue("defaults") as JsonArray).size)
+        assertEquals("hill", list.getValue("next").jsonPrimitive.content)
+        assertEquals(
+            listOf("hill"),
+            (list.getValue("saved") as JsonArray).map {
+                it.jsonObject
+                    .getValue("courseId")
+                    .jsonPrimitive.content
+            },
+        )
     }
 
     @Test

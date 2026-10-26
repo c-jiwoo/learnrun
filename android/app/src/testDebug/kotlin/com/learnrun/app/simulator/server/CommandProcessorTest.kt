@@ -175,7 +175,8 @@ class CommandProcessorTest {
 
         assertEquals(listOf("FEATURE_UNAVAILABLE"), send("source.outage", """{"kind":"WATCH","outageId":"w","durationMs":1000}""").codes)
         assertEquals(listOf("FEATURE_UNAVAILABLE"), send("source.battery", """{"target":"WATCH","percent":0}""").codes)
-        assertEquals(listOf("FEATURE_UNAVAILABLE"), send("course.save", "{}").codes)
+        // 코스 명령은 실행과 무관해 서버가 CourseCommands로 보낸다. 실행 처리기로 오면 simulationId가 틀린 것이다.
+        assertEquals(listOf("INVALID_VALUE"), send("course.save", "{}").codes)
         assertEquals(listOf("INVALID_VALUE"), send("runner.teleport", "{}").codes)
         assertEquals(listOf("STALE_EXECUTION"), send("playback.pause", "{}", simulationId = "old").codes)
         assertEquals(listOf("OUT_OF_RANGE"), send("playback.speed", """{"speed":5}""").codes)

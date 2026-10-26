@@ -1,5 +1,9 @@
 package com.learnrun.app.simulator.server
 
+import com.learnrun.app.simulator.storage.CourseStore
+import com.learnrun.core.simulator.course.CourseResources
+import com.learnrun.core.simulator.course.CourseValidation
+import com.learnrun.core.simulator.course.CourseValidator
 import fi.iki.elonen.NanoHTTPD.IHTTPSession
 import fi.iki.elonen.NanoHTTPD.Method
 import fi.iki.elonen.NanoHTTPD.Response
@@ -31,6 +35,8 @@ import java.util.concurrent.TimeUnit
  * - `GET /ws`는 Origin을 보고 upgrade한 뒤 첫 메시지 auth를 5초 안에 받아야 한다. 인증 뒤 관찰 스트림을 구독한다.
  * - 인증한 소켓의 조작 명령은 [CommandProcessor]로 넘긴다. 응답은 command.result로 관찰 스트림에 쌓여 구독한 소켓에 간다.
  * - `GET /executions/{id}/export`는 조작 이력을 합친 새 시나리오와 결과를 준다(T063).
+ * - 코스 명령(course.save)은 실행과 무관해 [CourseCommands]가 받고 응답을 보낸 소켓에만 준다. `GET /courses`는 기본·저장 코스를 준다(T070).
+ * - WS 메시지는 1MiB까지 받는다. 넘으면 SIZE_LIMIT으로 거절한다.
  * - 모든 요청은 Host·Origin을 검사한다. CORS 헤더는 내지 않는다.
  * - 포트가 이미 쓰이면 [PortInUseException]이다. 다른 인터페이스·포트로 옮기지 않는다.
  */
@@ -39,6 +45,7 @@ class SimulatorServer(
     private val observations: () -> ObservationStream?,
     private val commands: () -> CommandProcessor? = { null },
     private val exports: (String) -> JsonObject? = { null },
+    courses: CourseStore? = null,
     host: String = LOOPBACK,
     port: Int = PORT,
     private val authTimeoutMs: Long = AUTH_TIMEOUT_MS,
@@ -47,6 +54,8 @@ class SimulatorServer(
         cause: IOException,
     ) : IOException("포트 ${PORT}을 이미 쓰고 있다", cause)
 
+    private val courseStore = courses
+    private val courseCommands = courses?.let(::CourseCommands)
     private val sockets = ConcurrentHashMap.newKeySet<Socket>()
     private val timers = Executors.newSingleThreadScheduledExecutor { Thread(it, "simulator-ws-auth").apply { isDaemon = true } }
 
@@ -90,6 +99,7 @@ class SimulatorServer(
             session.method == Method.GET && uri.startsWith("/assets/") -> asset(uri.removePrefix("/assets/"))
             session.method == Method.POST && uri == "/session" -> openSession(session)
             session.method == Method.GET && uri.startsWith("/executions/") -> execution(session)
+            session.method == Method.GET && uri == "/courses" -> courseList(session)
             else -> error(Response.Status.NOT_FOUND, "NOT_FOUND", "없는 경로")
         }
     }
@@ -148,6 +158,26 @@ class SimulatorServer(
         }
     }
 
+    // 기본 코스 3종과 저장한 코스, 다음 실행에 쓸 준비 코스 id.
+    private fun courseList(session: IHTTPSession): Response {
+        if (!access.isAuthorized(session.headers["authorization"])) return error(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "세션 키가 없다")
+        val store = courseStore ?: return error(Response.Status.NOT_FOUND, "FEATURE_UNAVAILABLE", "코스 저장소가 없다")
+        val defaults =
+            CourseResources.NAMES.mapNotNull { name ->
+                (CourseResources.load(name) as? CourseValidation.Valid)?.let { CourseValidator.toJson(it.course) }
+            }
+        return json(
+            Response.Status.OK,
+            JsonObject(
+                mapOf(
+                    "defaults" to JsonArray(defaults),
+                    "saved" to JsonArray(store.list().map { CourseValidator.toJson(it) }),
+                    "next" to (store.next()?.courseId?.let(::JsonPrimitive) ?: JsonNull),
+                ),
+            ),
+        )
+    }
+
     private fun readBody(session: IHTTPSession): JsonObject? {
         val length = session.headers["content-length"]?.toIntOrNull() ?: return null
         if (length !in 1..MAX_BODY_BYTES) return null
@@ -176,6 +206,10 @@ class SimulatorServer(
         }
 
         override fun onMessage(message: WebSocketFrame) {
+            if (authenticated && message.textPayload.toByteArray(Charsets.UTF_8).size > MAX_FRAME_BYTES) {
+                reject("SIZE_LIMIT", "메시지는 ${MAX_FRAME_BYTES}바이트 이하여야 한다")
+                return
+            }
             val body = runCatching { Json.parseToJsonElement(message.textPayload).jsonObject }.getOrNull()
             if (body == null || body["protocolVersion"]?.jsonPrimitive?.contentOrNull != ObservationStream.PROTOCOL_VERSION) {
                 reject("VERSION_UNSUPPORTED", "protocolVersion이 1.0.0이 아니다")
@@ -193,6 +227,17 @@ class SimulatorServer(
                 observations()?.let { subscription = it.subscribe(this) }
                 return
             }
+            if (type?.startsWith("course.") == true) {
+                val handler = courseCommands
+                if (handler ==
+                    null
+                ) {
+                    reject("FEATURE_UNAVAILABLE", "코스 저장소가 없다", body["requestId"])
+                } else {
+                    deliver(resultMessage(handler.handle(body)))
+                }
+                return
+            }
             // 응답은 관찰 스트림으로 간다. 실행이 없거나 끝나 스트림에 쌓지 않을 때만 바로 보낸다.
             val processor = commands()
             if (processor == null) {
@@ -200,7 +245,7 @@ class SimulatorServer(
                 return
             }
             val result = processor.handle(body)
-            if (processor.closed) deliver(commandResult(result))
+            if (processor.closed) deliver(resultMessage(result))
         }
 
         private fun reject(
@@ -227,11 +272,11 @@ class SimulatorServer(
                             ),
                     ),
                 )
-            deliver(commandResult(payload))
+            deliver(resultMessage(payload))
         }
 
         // 스트림에 쌓지 않은 응답. sequence 없이 보낸다.
-        private fun commandResult(payload: JsonObject): String =
+        private fun resultMessage(payload: JsonObject): String =
             JsonObject(
                 mapOf(
                     "protocolVersion" to JsonPrimitive(ObservationStream.PROTOCOL_VERSION),
@@ -310,6 +355,7 @@ class SimulatorServer(
         const val PORT = 18765
         const val AUTH_TIMEOUT_MS = 5_000L
         private const val MAX_BODY_BYTES = 4 * 1024
+        private const val MAX_FRAME_BYTES = CourseValidator.MAX_BYTES
         private val SAFE_PATH = Regex("[A-Za-z0-9._/-]{1,200}")
     }
 }

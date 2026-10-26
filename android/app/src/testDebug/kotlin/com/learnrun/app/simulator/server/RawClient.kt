@@ -113,10 +113,15 @@ class RawWebSocket(
                 frame.write(0x80 or payload.size)
             }
 
-            else -> {
+            payload.size <= 0xFFFF -> {
                 frame.write(0x80 or 126)
                 frame.write(payload.size shr 8)
                 frame.write(payload.size and 0xFF)
+            }
+
+            else -> {
+                frame.write(0x80 or 127)
+                for (shift in 56 downTo 0 step 8) frame.write(((payload.size.toLong() shr shift) and 0xFF).toInt())
             }
         }
         frame.write(mask)

@@ -482,7 +482,16 @@ class SimulatorSession(
         val source = run.source ?: return null
         return withContext(dispatcher) {
             val exported =
-                when (val result = ScenarioExporter.export(source, run.control.applied, run.watchEnabled, run.scenario.runner)) {
+                when (
+                    val result =
+                        ScenarioExporter.export(
+                            source,
+                            run.control.applied,
+                            run.watchEnabled,
+                            run.scenario.runner,
+                            run.scenario.course,
+                        )
+                ) {
                     is ScenarioExporter.Result.Exported -> result.json
                     is ScenarioExporter.Result.Invalid -> return@withContext null
                 }
