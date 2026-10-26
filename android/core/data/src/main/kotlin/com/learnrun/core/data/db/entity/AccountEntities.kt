@@ -30,7 +30,7 @@ data class UserEntity(
     @ColumnInfo(name = "deletion_requested_at") val deletionRequestedAt: Instant?,
     @ColumnInfo(name = "status") val status: UserStatus,
     @ColumnInfo(name = "purge_at") val purgeAt: Instant?,
-    // 1.1.0. 012 계정 삭제 FCM 대조용.
+    // 1.1.0. 지금은 읽는 곳이 없고 하위 호환을 위해 둔다(001 data-model 1절).
     @ColumnInfo(name = "account_hint") val accountHint: String?,
 )
 
