@@ -15,6 +15,10 @@ jenkins:
       allowAnonymousRead: false
 
 appearance:
+  # 빌드·job 화면을 열면 Pipeline Overview 그래프가 바로 보이게 한다(pipeline-graph-view 설정은 appearance 분류다).
+  pipelineGraphView:
+    showGraphOnBuildPage: true
+    showGraphOnJobPage: true
   themeManager:
     # OS 설정을 따라 밝은·어두운 테마를 고른다. 사용자별로 바꿀 수 있다.
     disableUserThemes: false
@@ -50,6 +54,12 @@ credentials:
               scope: GLOBAL
               username: "${GITLAB_USERNAME}"
               password: "${GITLAB_API_TOKEN}"
+          # Jenkinsfile이 대기열 수를 읽을 때 쓴다(Mattermost 빌드 시작 알림).
+          - usernamePassword:
+              id: "jenkins-api"
+              scope: GLOBAL
+              username: "admin"
+              password: "${JENKINS_ADMIN_PASSWORD}"
           - string:
               id: "mattermost-webhook"
               scope: GLOBAL

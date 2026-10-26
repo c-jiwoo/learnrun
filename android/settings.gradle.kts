@@ -37,5 +37,6 @@ include(
     ":feature:tracking",
     ":feature:report",
     ":feature:feedback",
+    ":feature:records",
     ":benchmark",
 )

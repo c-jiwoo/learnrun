@@ -1,0 +1,16 @@
+# Jenkins 감시(infra/watchdog/jenkins_watchdog.py). infra/watchdog에서 docker compose up -d --build로 띄운다.
+# EC2가 재부팅돼도 다시 뜬다. 비밀값은 Jenkins와 같은 jenkins.env를 쓴다.
+services:
+  watchdog:
+    build: .
+    image: learnrun-jenkins-watchdog
+    container_name: jenkins-watchdog
+    restart: unless-stopped
+    # Jenkins는 Tailscale IP에서만 듣는다. 호스트 메모리·디스크도 그대로 본다.
+    network_mode: host
+    env_file: ../jenkins/jenkins.env
+    environment:
+      WATCHDOG_LOG_FILE: /log/watchdog.log
+      TZ: Asia/Seoul
+    volumes:
+      - ./log:/log

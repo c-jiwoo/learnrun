@@ -5,8 +5,10 @@ import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.assessment.model.MeasurementComputation
 import com.learnrun.core.domain.assessment.model.SegmentKind
 import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.run.Pause
 import com.learnrun.core.domain.model.run.RoutePoint
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.run.TrackSegment
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.TrackingEndReason
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
@@ -30,6 +32,31 @@ import kotlin.math.sqrt
  * - 편한 페이스는 1초/km, 자른 지점의 거리는 0.1m 단위로 맞춘다.
  */
 object MeasurementCalculator {
+    /** 006 실시간 목표 판정도 종료 결과와 같은 제외 구간을 쓴다. 서로 겹치는 멈춤·공백을 두 번 빼지 않는다. */
+    fun movingMs(
+        startedAt: Instant,
+        at: Instant,
+        segments: List<TrackSegment>,
+        pauses: List<Pause>,
+    ): Long = movingSpans(startedAt, Duration.between(startedAt, at).toMillis().coerceAtLeast(0), segments, pauses).sumOf { it.length }
+
+    private fun movingSpans(
+        startedAt: Instant,
+        endMs: Long,
+        segments: List<TrackSegment>,
+        pauses: List<Pause>,
+    ): List<Span> {
+        fun span(
+            from: Instant,
+            to: Instant?,
+        ) = Span(relative(startedAt, from, endMs), relative(startedAt, to ?: startedAt.plusMillis(endMs), endMs))
+        val excluded =
+            segments
+                .filter { it.kind == TrackSegmentKind.STOPPED_EXCLUDED || it.kind == TrackSegmentKind.APP_GAP }
+                .map { span(it.startedAt, it.endedAt) } + pauses.map { span(it.startedAt, it.endedAt) }
+        return listOf(Span(0, endMs)).without(excluded)
+    }
+
     fun compute(
         run: RunRecord,
         plan: AssessmentPlan,
@@ -52,7 +79,7 @@ object MeasurementCalculator {
         val signalLost = tracking.segments.filter { it.kind == TrackSegmentKind.SIGNAL_LOST }.map { span(it.startedAt, it.endedAt) }
 
         val (cutoffMs, endReason) = cutoff(stops, gaps, endMs, endReasonOf(tracking.trackingEndReason))
-        val moving = listOf(Span(0, cutoffMs)).without(stops + gaps)
+        val moving = movingSpans(run.startedAt, cutoffMs, tracking.segments, tracking.pauses)
         val sustainedMs = moving.sumOf { it.length }
 
         val profile = DistanceProfile(run.startedAt, endMs, tracking.routePoints, tracking.distanceMeters, moving)

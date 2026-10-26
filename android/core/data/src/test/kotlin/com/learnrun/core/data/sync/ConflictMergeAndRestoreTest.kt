@@ -29,6 +29,8 @@ import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.HeartRateSample
+import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
@@ -227,6 +229,30 @@ class ConflictMergeAndRestoreTest {
             assertEquals(server.run(other.id.value).tracking, stored(other.id).tracking.toDto())
             assertTrue(account.outbox().isEmpty())
             assertEquals(SyncState.SYNCED, stored(other.id).syncState)
+        }
+
+    @Test
+    fun `두 기기가 따로 보충한 심박은 합쳐서 서버에 다시 보낸다`() =
+        runTest {
+            val other = maintenance()
+            server.put(other.toServerDto())
+            coordinator.syncNow()
+            val at = other.startedAt
+            val theirs = HeartRateSample(0, at.plusSeconds(60), 141, trusted = true, HeartRateSource.HEALTH_CONNECT)
+            val mine = HeartRateSample(0, at.plusSeconds(120), 142, trusted = true, HeartRateSource.WATCH_RETRY)
+            // 다른 기기가 먼저 심박을 보충했다.
+            server.update(other.id.value) { run ->
+                run.copy(tracking = other.tracking.copy(heartRateSamples = listOf(theirs)).toDto()).bump(RunSection.TRACKING)
+            }
+            // 이 기기는 오프라인에서 다른 시각을 보충했다.
+            runs.supplementTracking(other.id, TrackingSupplement.HeartRate(listOf(mine)))
+
+            coordinator.syncNow()
+
+            val merged = stored(other.id).tracking.heartRateSamples.orEmpty()
+            assertEquals(listOf(theirs.at, mine.at), merged.map { it.at })
+            assertEquals(listOf(0, 1), merged.map { it.seq })
+            assertEquals(server.run(other.id.value).tracking, stored(other.id).tracking.toDto())
         }
 
     @Test
