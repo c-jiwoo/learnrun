@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 011 나의 기록 상단·홈 상단(012 FR-005·FR-011). 시안 241:2·190:2. -->
+    <string name="engagement_total_xp_label">누적 XP</string>
+    <string name="engagement_xp_unit">XP</string>
+    <string name="engagement_weeks">%1$d주</string>
+    <string name="engagement_best_streak">연속 · 최고 %1$d주</string>
+    <string name="engagement_this_week_label">이번 주 완료</string>
+    <string name="engagement_week_progress">%1$d/%2$s</string>
+    <string name="engagement_streak_unit">연속</string>
+    <!-- 홈 이번 주 목표 달성 카드(012 FR-025, 시안 194:2). -->
+    <string name="engagement_goal_card_title">이번 주 목표를 채웠어요</string>
+    <string name="engagement_goal_card_streak">연속 %1$d주가 됐어요</string>
+    <string name="engagement_goal_card_reminder_rest">이번 주 달리기 알림은 쉬어요</string>
+    <string name="engagement_goal_card_dismiss">닫기</string>
+    <!-- 알림 설정(012 FR-020·FR-021·FR-026, 시안 182~185:2). -->
+    <string name="engagement_reminder_title">달리기 알림</string>
+    <string name="engagement_reminder_back">뒤로</string>
+    <string name="engagement_reminder_off">꺼져 있어요. 켜면 고른 요일에 알려 드려요</string>
+    <string name="engagement_reminder_next">다음 알림: %1$s</string>
+    <string name="engagement_reminder_week_done">이번 주 목표를 채워 알림을 쉬어요</string>
+    <string name="engagement_reminder_no_permission">알림 권한이 없어 지금은 보내지 못해요</string>
+    <string name="engagement_reminder_no_stage">스테이지가 정해지면 알려 드려요</string>
+    <string name="engagement_reminder_other_device">다른 기기에서 받고 있어요. 여기서 저장하면 이 기기로 받아요</string>
+    <string name="engagement_reminder_days_required">켜려면 요일을 하루 이상 골라 주세요</string>
+    <string name="engagement_reminder_permission_title">알림 권한이 꺼져 있어요</string>
+    <string name="engagement_reminder_permission_body">켜 둔 요일이 와도 알림을 보낼 수 없어요. 휴대폰 설정에서 런런 알림을 허용해 주세요.</string>
+    <string name="engagement_reminder_permission_action">알림 권한 허용하기</string>
+    <string name="engagement_reminder_inexact">정시보다 조금 늦게 올 수 있어요</string>
+    <string name="engagement_reminder_exact_action">정시에 받기</string>
+    <string name="engagement_reminder_time_title">알림 시간</string>
+    <string name="engagement_reminder_time_hint">하루 한 번만 보내요</string>
+    <string name="engagement_reminder_days_title">알림 요일</string>
+    <string name="engagement_reminder_every_day">매일</string>
+    <string name="engagement_reminder_preview_title">이렇게 와요 · %1$s</string>
+    <string name="engagement_reminder_app_name">런런</string>
+    <string name="engagement_reminder_time_confirm">확인</string>
+    <string name="engagement_reminder_time_cancel">취소</string>
+    <string name="engagement_reminder_save_failed">저장하지 못했어요. 다시 해 주세요</string>
+    <!-- 온보딩 마지막 단계 달리기 알림(012 FR-020, 시안 210:2). 제목은 spec 문구다(docs/design/screens.md). -->
+    <string name="engagement_prompt_title">달리기 알림을 받을까요?</string>
+    <string name="engagement_prompt_body">고른 요일에 한 번만 알려 드려요. 설정에서 언제든 바꿀 수 있어요.</string>
+    <string name="engagement_prompt_time">시간</string>
+    <string name="engagement_prompt_days">요일</string>
+    <string name="engagement_prompt_next">다음</string>
+    <string name="engagement_prompt_skip">건너뛰기</string>
+</resources>

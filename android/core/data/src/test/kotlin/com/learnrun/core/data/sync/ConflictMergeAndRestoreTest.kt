@@ -27,8 +27,11 @@ import com.learnrun.core.data.repository.RepositoryFixtures
 import com.learnrun.core.data.repository.RunCompletionNotifier
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.HeartRateSample
+import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
@@ -230,6 +233,30 @@ class ConflictMergeAndRestoreTest {
         }
 
     @Test
+    fun `두 기기가 따로 보충한 심박은 합쳐서 서버에 다시 보낸다`() =
+        runTest {
+            val other = maintenance()
+            server.put(other.toServerDto())
+            coordinator.syncNow()
+            val at = other.startedAt
+            val theirs = HeartRateSample(0, at.plusSeconds(60), 141, trusted = true, HeartRateSource.HEALTH_CONNECT)
+            val mine = HeartRateSample(0, at.plusSeconds(120), 142, trusted = true, HeartRateSource.WATCH_RETRY)
+            // 다른 기기가 먼저 심박을 보충했다.
+            server.update(other.id.value) { run ->
+                run.copy(tracking = other.tracking.copy(heartRateSamples = listOf(theirs)).toDto()).bump(RunSection.TRACKING)
+            }
+            // 이 기기는 오프라인에서 다른 시각을 보충했다.
+            runs.supplementTracking(other.id, TrackingSupplement.HeartRate(listOf(mine)))
+
+            coordinator.syncNow()
+
+            val merged = stored(other.id).tracking.heartRateSamples.orEmpty()
+            assertEquals(listOf(theirs.at, mine.at), merged.map { it.at })
+            assertEquals(listOf(0, 1), merged.map { it.seq })
+            assertEquals(server.run(other.id.value).tracking, stored(other.id).tracking.toDto())
+        }
+
+    @Test
     fun `반영하지 못한 run이 있으면 그 페이지 cursor를 올리지 않아 다음 pull에서 다시 받는다`() =
         runTest {
             val good = maintenance()
@@ -336,6 +363,7 @@ class ConflictMergeAndRestoreTest {
 
             coordinator.syncNow()
             assertTrue(events.isEmpty())
+            assertEquals(null, account.db.runCompletionOriginDao().get(finished.id.toString()))
 
             server.update(finished.id.value) {
                 finished
@@ -346,6 +374,13 @@ class ConflictMergeAndRestoreTest {
             }
             coordinator.syncNow()
             assertEquals(listOf(RunCompleted(finished.id, CompletionOrigin.SYNC_RESTORE)), events)
+            assertEquals(
+                CompletionOrigin.SYNC_RESTORE,
+                account.db
+                    .runCompletionOriginDao()
+                    .get(finished.id.toString())
+                    ?.origin,
+            )
 
             // 같은 run이 다시 바뀌어 내려와도, 이 기기에서 끝낸 run이 되돌아와도 다시 내지 않는다.
             server.update(finished.id.value) { it.bump(RunSection.JUDGEMENT) }
@@ -357,6 +392,67 @@ class ConflictMergeAndRestoreTest {
                 listOf(RunCompleted(finished.id, CompletionOrigin.SYNC_RESTORE), RunCompleted(runId, CompletionOrigin.LOCAL_FINISH)),
                 events,
             )
+            assertEquals(
+                CompletionOrigin.LOCAL_FINISH,
+                account.db
+                    .runCompletionOriginDao()
+                    .get(runId.toString())
+                    ?.origin,
+            )
+        }
+
+    @Test
+    fun `full pull stores restore origin without event subscriber and echo preserves watch origin`() =
+        runTest {
+            val restored = maintenance()
+            server.put(restored.toServerDto())
+            coordinator.syncNow()
+            assertEquals(
+                CompletionOrigin.SYNC_RESTORE,
+                account.db
+                    .runCompletionOriginDao()
+                    .get(restored.id.toString())
+                    ?.origin,
+            )
+            val original = account.db.runCompletionOriginDao().get(restored.id.toString())
+            server.update(restored.id.value) { it.bump(RunSection.JUDGEMENT) }
+            coordinator.syncNow()
+            assertEquals(original, account.db.runCompletionOriginDao().get(restored.id.toString()))
+
+            runs.start(RepositoryFixtures.maintenanceStart(runId = runId))
+            assertEquals(DomainResult.Success(Unit), runs.finish(runId, RepositoryFixtures.finished(), CompletionOrigin.WATCH_TRANSFER))
+            coordinator.syncNow()
+            coordinator.syncNow()
+            assertEquals(
+                CompletionOrigin.WATCH_TRANSFER,
+                account.db
+                    .runCompletionOriginDao()
+                    .get(runId.toString())
+                    ?.origin,
+            )
+        }
+
+    @Test
+    fun `restore origin insert failure rolls back run and cursor and retry preserves server fields`() =
+        runTest {
+            val restored = maintenance()
+            server.put(restored.toServerDto())
+            account.failOn("run_completion_origins")
+            coordinator.syncNow()
+            assertEquals(null, runs.observe(restored.id).first())
+            assertEquals(null, runsCursor())
+            assertEquals(null, account.db.runCompletionOriginDao().get(restored.id.toString()))
+            account.clearFailures("run_completion_origins")
+            coordinator.syncNow()
+            assertEquals(server.run(restored.id.value).toDomain().getOrNull(), stored(restored.id))
+            assertEquals(
+                CompletionOrigin.SYNC_RESTORE,
+                account.db
+                    .runCompletionOriginDao()
+                    .get(restored.id.toString())
+                    ?.origin,
+            )
+            assertNotNull(runsCursor())
         }
 
     @Test

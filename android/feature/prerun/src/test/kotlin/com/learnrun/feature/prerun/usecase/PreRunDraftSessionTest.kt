@@ -1,7 +1,10 @@
 package com.learnrun.feature.prerun.usecase
 
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.PhonePosition
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.model.PreRunDraft
@@ -17,6 +20,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
@@ -27,6 +31,115 @@ class PreRunDraftSessionTest {
     private val repository = Repository()
 
     private fun session() = PreRunDraftSession(owner, PreRunRoute.stage(), repository, clock, ids)
+
+    @Test fun `저장소 조회 사이에 만료되면 실패한 준비를 새 체크인으로 복구한다`() =
+        runTest {
+            val session = session()
+            session.open()
+            session.pain(false)
+            session.fatigue(2)
+            session.confirm()
+            clock.advance(Duration.ofMinutes(30))
+            val result =
+                session.useDraft<Unit> {
+                    clock.advance(Duration.ofMillis(1))
+                    DomainResult.Failure(DomainError.Validation("REQUIRED", "draftId"))
+                }
+            assertEquals(DomainResult.Failure(DomainError.Validation("CHECK_IN_EXPIRED", "checkIn")), result)
+            assertNull(session.draft.value!!.pain)
+        }
+
+    @Test fun `만료된 초안은 소비 전에 체크인만 초기화하고 선택은 유지한다`() =
+        runTest {
+            val session = session()
+            session.open()
+            session.select(RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(2)))
+            session.phonePosition(PhonePosition.ARMBAND)
+            session.pain(false)
+            session.fatigue(2)
+            session.confirm()
+            val old = session.draft.value!!
+            clock.advance(Duration.ofMinutes(31))
+            var calls = 0
+            val result =
+                session.useDraft {
+                    calls++
+                    DomainResult.Success(Unit)
+                }
+            assertEquals(DomainResult.Failure(DomainError.Validation("CHECK_IN_EXPIRED", "checkIn")), result)
+            assertEquals(0, calls)
+            val fresh = session.draft.value!!
+            assertTrue(old.draftId != fresh.draftId)
+            assertNull(fresh.pain)
+            assertNull(fresh.fatigue)
+            assertNull(fresh.checkInCompletedAt)
+            assertEquals(old.selectionKind, fresh.selectionKind)
+            assertEquals(old.selectionLowerStage, fresh.selectionLowerStage)
+            assertEquals(PhonePosition.ARMBAND, fresh.phonePosition)
+        }
+
+    @Test fun `30분 경계는 유지하고 초과 후 다음만 눌러 기존 답을 되살리지 않는다`() =
+        runTest {
+            val session = session()
+            session.open()
+            session.runMode(RunMode.WATCH)
+            session.pain(false)
+            session.fatigue(2)
+            session.confirm()
+            clock.advance(Duration.ofMinutes(30))
+            assertTrue(session.useDraft { DomainResult.Success(Unit) } is DomainResult.Success)
+            clock.advance(Duration.ofMillis(1))
+            assertEquals(DomainResult.Failure(DomainError.Validation("CHECK_IN_EXPIRED", "checkIn")), session.confirm())
+            assertNull(session.draft.value!!.pain)
+            assertEquals(RunMode.WATCH, session.draft.value!!.runMode)
+        }
+
+    @Test fun `만료 초기화 저장 실패는 기존 화면을 유지하고 소비하지 않는다`() =
+        runTest {
+            val session = session()
+            session.open()
+            session.pain(false)
+            session.fatigue(2)
+            session.confirm()
+            val old = session.draft.value
+            clock.advance(Duration.ofMinutes(31))
+            repository.fail = true
+            var calls = 0
+            assertTrue(
+                session.useDraft {
+                    calls++
+                    DomainResult.Success(Unit)
+                } is DomainResult.Failure,
+            )
+            assertEquals(old, session.draft.value)
+            assertEquals(0, calls)
+            repository.fail = false
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation("CHECK_IN_EXPIRED", "checkIn")),
+                session.useDraft {
+                    calls++
+                    DomainResult.Success(Unit)
+                },
+            )
+            assertEquals(0, calls)
+            assertNull(session.draft.value!!.checkInCompletedAt)
+        }
+
+    @Test
+    fun `GPS 안내는 저장 성공 뒤 초안당 한 번만 표시하고 저장 실패는 재시도한다`() =
+        runTest {
+            val first = session()
+            first.open()
+            repository.fail = true
+            assertTrue(first.markGpsJumpNotice() is DomainResult.Failure)
+            assertNull(first.draft.value?.gpsJumpNoticeShownAt)
+            repository.fail = false
+            assertEquals(true, first.markGpsJumpNotice().getOrNull())
+            assertEquals(false, first.markGpsJumpNotice().getOrNull())
+            val next = session()
+            next.open()
+            assertEquals(false, next.markGpsJumpNotice().getOrNull())
+        }
 
     @Test
     fun `피로도 미응답은 확인을 막고 부위는 복수 선택하며 통증 없음으로 바꾸면 비운다`() =

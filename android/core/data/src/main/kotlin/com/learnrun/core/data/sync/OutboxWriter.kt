@@ -114,6 +114,18 @@ class OutboxWriter
             insert(db, record.userId, record.id, OutboxKind.CONSENT, OutboxSections.CONSENT_WITHDRAW, 0, payload, mutationId)
         }
 
+        /** 다른 spec이 등록한 종류([RegisteredMutation]). [payload]는 새 mutationId를 받아 요청 본문 JSON을 만든다. */
+        suspend fun registered(
+            db: LearnRunDatabase,
+            userId: Id,
+            entityId: Id,
+            type: String,
+            payload: (mutationId: Id) -> String,
+        ) {
+            val mutationId = idGenerator.newId()
+            insert(db, userId, entityId, OutboxKind.REGISTERED, type, 0, payload(mutationId), mutationId)
+        }
+
         private suspend fun insert(
             db: LearnRunDatabase,
             userId: Id,

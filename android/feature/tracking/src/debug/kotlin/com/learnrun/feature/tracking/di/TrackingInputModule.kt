@@ -5,14 +5,12 @@ import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.PressureReadings
 import com.learnrun.core.domain.tracking.RunWaiter
 import com.learnrun.core.domain.tracking.StepReadings
-import com.learnrun.core.domain.tracking.WatchLiveData
 import com.learnrun.core.domain.tracking.WeatherUpdates
 import com.learnrun.core.simulator.inputs.SwitchingBatteryLevels
 import com.learnrun.core.simulator.inputs.SwitchingMonotonicClock
 import com.learnrun.core.simulator.inputs.SwitchingPressureReadings
 import com.learnrun.core.simulator.inputs.SwitchingRunWaiter
 import com.learnrun.core.simulator.inputs.SwitchingStepReadings
-import com.learnrun.core.simulator.inputs.SwitchingWatchLiveData
 import com.learnrun.core.simulator.inputs.SwitchingWeatherUpdates
 import com.learnrun.feature.tracking.source.AndroidMonotonicClock
 import com.learnrun.feature.tracking.source.BarometerSource
@@ -54,9 +52,4 @@ object TrackingInputModule {
     @Provides
     @Singleton
     fun weatherUpdates(): WeatherUpdates = SwitchingWeatherUpdates(WeatherUpdates.NONE)
-
-    // 013 워치 구현이 아직 없어 실제 모드에서는 아무것도 내지 않는다. 013이 붙으면 그 구현을 real로 넘긴다.
-    @Provides
-    @Singleton
-    fun watchLiveData(): WatchLiveData = SwitchingWatchLiveData(null)
 }

@@ -31,6 +31,10 @@ spring:
 
 # 비밀값은 환경 변수로만 받는다. 값은 프로필별 파일에서 바인딩한다.
 learnrun:
+  # 001 T179: 시작 뒤 이 시간이 지나도 종료되지 않은 run을 만료로 표시한다(행은 두고 expired_at만 쓴다). 매시 실행.
+  run-expiry:
+    after: 24h
+    cron: "0 0 * * * *"
   # 010 AI 한 줄 피드백(specs/010-ai-feedback research R7·R8·R10·R12·R14). 시간·횟수는 모두 초안 값이다.
   feedback:
     # fake | gms. gms는 아래 gms 값이 모두 채워졌을 때만 켜지고, 아니면 기동 경고 뒤 fake를 쓴다.
@@ -64,7 +68,34 @@ learnrun:
       timeout: 20s
       concurrency: 2
       requests-per-second: 1
+  # 014 친구(specs/014-friends research R2·R4·R5·R7·R12). 숫자는 모두 초안 값이다.
+  friends:
+    # 사용자당 친구 수 상한. 보낸·받은 요청은 세지 않는다.
+    friend-limit: 50
+    # 응답 없는 요청과 거절된 요청이 보낸 사람에게 "요청 보냄"으로 보이는 기간.
+    request-expiry: 30d
+    # 친구 러닝 알림: 이동 시간 하한, 달리기 종료 뒤 서버 반영 기한.
+    min-moving: 5m
+    late-window: 6h
+    # 남용 방지: 요청 생성 24시간 20건, 없는 코드 조회 1시간 10건.
+    request-rate:
+      limit: 20
+      window: 24h
+    code-miss-rate:
+      limit: 10
+      window: 1h
+    # 공유 링크 앞부분(nginx /f/ 안내 페이지). 운영 도메인이 정해지면 바꾼다.
+    share-base-url: ${LEARNRUN_FRIENDS_SHARE_BASE_URL:https://k15e104.p.ssafy.io/f/}
+    expiry-job:
+      # 끝난 요청 행 정리. 매일 04:00 UTC.
+      cron: "0 0 4 * * *"
+      retention: 30d
+  # 005 바람 예보(specs/005-pre-run-checkin research §3). kma | fake. kma인데 서비스 키가 비어 있으면 가짜 값을 내보내지 않고 모든 요청을 503으로 응답한다. fake는 로컬에서 명시할 때만 쓴다.
   weather:
+    provider: ${LEARNRUN_WEATHER_PROVIDER:kma}
+    attribution: 기상청
+    # 초단기예보는 매시 발표되므로 65분을 넘기지 않는다.
+    cache-ttl: 65m
     kma:
       base-url: ${LEARNRUN_WEATHER_KMA_BASE_URL:https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0}
       service-key: ${LEARNRUN_WEATHER_KMA_SERVICE_KEY:}

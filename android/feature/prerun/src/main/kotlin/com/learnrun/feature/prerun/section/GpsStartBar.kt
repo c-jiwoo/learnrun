@@ -1,0 +1,111 @@
+package com.learnrun.feature.prerun.section
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.prerun.PreRunPhrases
+import com.learnrun.core.domain.prerun.model.GpsStatus
+import com.learnrun.core.domain.prerun.model.PermissionCardKind
+import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
+import com.learnrun.feature.prerun.PreRunTestTags
+import com.learnrun.feature.prerun.R
+
+/** 시안 218:2·219:2의 하단 GPS 상태와 시작 조작. 준비 판정과 안내 노출 이력은 ViewModel이 맡는다. */
+@Composable
+fun GpsStartBar(
+    gps: GpsStatus,
+    action: PreRunPrimaryAction,
+    showJumpNotice: Boolean,
+    onStart: () -> Unit,
+    onPermission: (PermissionCardKind) -> Unit,
+    modifier: Modifier = Modifier,
+    waitingForWatchStart: Boolean = false,
+) {
+    Column(
+        modifier.fillMaxWidth().padding(bottom = LearnRunTheme.spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (waitingForWatchStart) {
+            Text(
+                PreRunPhrases.text(PreRunPhrases.WATCH_START_WAIT),
+                Modifier.testTag("prerun_watch_start_wait"),
+                color = LearnRunTheme.colors.textSecondary,
+                style = LearnRunTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+            )
+        } else if (gps != GpsStatus.NOT_USED) {
+            val phrase =
+                when (gps) {
+                    GpsStatus.READY -> PreRunPhrases.GPS_READY
+                    GpsStatus.SLOW -> PreRunPhrases.GPS_SLOW
+                    GpsStatus.PERMISSION_REQUIRED, GpsStatus.LOCATION_OFF -> null
+                    else -> PreRunPhrases.GPS_SEARCHING
+                }
+            phrase?.let {
+                Text(
+                    PreRunPhrases.text(it),
+                    Modifier.testTag("prerun_gps_status"),
+                    color = if (gps == GpsStatus.READY) LearnRunTheme.colors.successText else LearnRunTheme.colors.textSecondary,
+                    style = LearnRunTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        if (showJumpNotice && !waitingForWatchStart) {
+            Text(
+                PreRunPhrases.text(PreRunPhrases.GPS_JUMP_NOTICE),
+                Modifier.testTag("prerun_gps_jump_notice"),
+                color = LearnRunTheme.colors.textSecondary,
+                style = LearnRunTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+            )
+        }
+        val button = Modifier.testTag(PreRunTestTags.PRIMARY_ACTION)
+        when (action) {
+            is PreRunPrimaryAction.Start -> {
+                LearnRunPrimaryButton(stringResource(R.string.prerun_start), onStart, button, action.enabled && !waitingForWatchStart)
+            }
+
+            is PreRunPrimaryAction.SendToWatch -> {
+                LearnRunPrimaryButton(
+                    stringResource(R.string.prerun_send_to_watch),
+                    onStart,
+                    button,
+                    action.enabled && !waitingForWatchStart,
+                )
+            }
+
+            is PreRunPrimaryAction.PermissionCard -> {
+                LocationPermissionCard(action.kind, { onPermission(action.kind) }, button)
+            }
+        }
+    }
+}
+
+@Preview(name = "GPS · 찾는 중", showBackground = true)
+@Composable
+private fun GpsSearchingPreview() {
+    LearnRunTheme {
+        GpsStartBar(GpsStatus.SEARCHING, PreRunPrimaryAction.Start(false), false, {}, {})
+    }
+}
+
+@Preview(name = "GPS · 준비 완료", showBackground = true)
+@Composable
+private fun GpsReadyPreview() {
+    LearnRunTheme {
+        GpsStartBar(GpsStatus.READY, PreRunPrimaryAction.Start(true), true, {}, {})
+    }
+}

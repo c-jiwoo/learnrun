@@ -17,6 +17,7 @@ import com.learnrun.core.domain.tracking.StageRunPolicy
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.domain.tracking.WatchLiveData
+import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.audio.MetronomePlayer
 import com.learnrun.feature.tracking.audio.MetronomeSound
@@ -164,6 +165,10 @@ abstract class TrackingBindings {
     // debug 빌드는 015 시뮬레이터 전환형 구현을 넣는다(src/debug TrackingInputModule). 013이 붙으면 그 구현을 real로 감싼다.
     @BindsOptionalOf
     abstract fun watchLiveData(): WatchLiveData
+
+    // 013이 provide하면 휴대폰+워치 기록을 만들기 전에 워치 시작을 확인한다(013 FR-012).
+    @BindsOptionalOf
+    abstract fun watchMeasurementStarter(): WatchMeasurementStarter
 }
 
 /** Hilt map의 이름 key를 정책 종류로 찾는다. */

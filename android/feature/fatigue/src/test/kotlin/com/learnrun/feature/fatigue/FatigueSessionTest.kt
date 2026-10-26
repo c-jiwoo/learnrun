@@ -24,6 +24,26 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class FatigueSessionTest {
     @Test
+    fun `과강도 뒤 같은 신호가 5분을 넘으면 멈춤 안내를 한 번 요청한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val harness = SessionHarness(backgroundScope, FatigueScenarios.highHeartRate())
+            harness.start()
+            harness.run()
+            val keys = harness.voice.requests.map { it.second.phraseKey }
+            assertTrue(FatiguePhrases.OVERLOAD in keys)
+            assertEquals(1, keys.count { it == FatiguePhrases.STOP })
+            assertEquals(
+                1.0,
+                harness
+                    .stored()
+                    .tracking.fatigueSignals
+                    .single()
+                    .evidence["stopAdvice"],
+            )
+            assertTrue(harness.metronome.calls.isEmpty())
+        }
+
+    @Test
     fun `신호 저장 직전에 006이 진행 수치를 저장해도 최신 값을 유지한다`() =
         runTest(UnconfinedTestDispatcher()) {
             var checkpoints = 0

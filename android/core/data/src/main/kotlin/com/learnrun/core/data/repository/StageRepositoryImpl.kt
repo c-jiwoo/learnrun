@@ -5,6 +5,7 @@ import com.learnrun.core.data.db.entity.run.JudgementColumns
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.data.stage.RunFinalizedHook
 import com.learnrun.core.data.stage.StagePreparation
 import com.learnrun.core.data.stage.recomputeJudgement
 import com.learnrun.core.data.stage.room.toEntity
@@ -63,6 +64,8 @@ class StageRepositoryImpl(
     private val ruleEngine: StageRuleEngine?,
     private val idGenerator: IdGenerator = RandomIdGenerator,
     private val consents: ConsentRepository? = null,
+    // 판정 확정·측정 저장과 같은 트랜잭션에서 이어 쓰는 다른 spec(012 XP 등)의 자리.
+    private val finalizedHooks: Set<RunFinalizedHook> = emptySet(),
 ) : StageRepository {
     override fun observe(): Flow<StageState?> =
         databases
@@ -94,6 +97,9 @@ class StageRepositoryImpl(
                         else -> {
                             db.stageDao().upsertMeasurements(listOf(valid.toEntity()))
                             outbox.foundation(db, userId, valid.id, measurements = listOf(valid))
+                            db.runDao().getAggregate(valid.runId.toString())?.toDomain()?.let { run ->
+                                finalizedHooks.forEach { it.onFinalized(db, run, valid) }
+                            }
                             DomainResult.Success(Unit)
                         }
                     }
@@ -314,6 +320,17 @@ class StageRepositoryImpl(
                         decision.stageState?.let { state ->
                             db.stageDao().upsertStage(state.toEntity())
                             outbox.foundation(db, userId, state.ladderId, stage = state)
+                        }
+                        if (finalizedHooks.isNotEmpty()) {
+                            val measurement =
+                                if (run.kind ==
+                                    RunKind.ASSESSMENT
+                                ) {
+                                    db.stageDao().getMeasurementByRun(run.id.toString())?.toDomain()
+                                } else {
+                                    null
+                                }
+                            finalizedHooks.forEach { it.onFinalized(db, updated, measurement) }
                         }
                         Unit
                     }

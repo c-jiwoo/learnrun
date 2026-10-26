@@ -61,13 +61,15 @@
 | `cadenceAvailable`, `gapAvailable` | Boolean, Boolean | 판정에 케이던스·GAP을 쓸 수 있었는지. |
 | `hrLimitBpm?` | Int | 심박 데이터가 있는 기록만. |
 | `hrLimitSource?` | `BIRTH_YEAR` / `DEFAULT` | 나이 계산 여부. |
-| `decouplingPct?` | Double | 심박이 있고 앞·뒤 절반 모두 계산 가능한 경우만. |
-| `driftDetected?` | Boolean | 심박 기록만. |
-| `overloadTotalMs?` | Long ≥0 | 심박 기록만. 0은 측정했는데 없었다는 뜻이다. |
+| `decouplingPct?` | Double | `evaluated=true`이고 심박·앞뒤 절반 GAP 속도를 계산할 수 있을 때만. 미판정이면 null. |
+| `driftDetected?` | Boolean | `evaluated=true`이고 드리프트를 계산할 수 있는 심박 기록만. 미판정이면 null. |
+| `overloadTotalMs?` | Long ≥0 | 심박 기록만. 0은 측정했는데 없었다는 뜻이다. FR-017·FR-028의 측정값이므로 미판정이어도 유효 심박 창의 상한 초과 이동 시간은 남긴다. |
 | `liveEvaluated` | Boolean | 달리는 중 판정했으면 true, "워치만"은 false. |
 | `evaluatedAt` | Instant | 확정 시각. |
 
-상태 전이: 없음(달리는 중) → `FINAL`(009 `FinalizeRunResultUseCase`가 부른 `FatigueFinalizer.finish`에서 한 번 저장). `FatigueSession.finish()`는 이 값을 쓰지 않는다. 013이 심박을 나중에 채우면 심박 항목(`decouplingPct`, `driftDetected`, `overloadTotalMs`)만 다시 계산해 덮어쓴다. 휴대폰 규칙 신호는 다시 판정하지 않는다(013 US3-1).
+상태 전이: 없음(달리는 중) → `FINAL`(009 `FinalizeRunResultUseCase`가 부른 `FatigueFinalizer.finish`에서 한 번 저장). `FatigueSession.finish()`는 이 값을 쓰지 않는다. 013이 심박을 나중에 채우면 심박 요약과 파생 DRIFT 신호를 원자적으로 다시 계산한다. DRIFT는 결과에 따라 추가·갱신·제거하고 FATIGUE·OVERLOAD 신호와 음성·비심박 판정 값은 유지한다. 휴대폰 규칙 신호는 다시 판정하지 않는다(013 US3-1).
+
+심박 보충 때도 저장된 `evaluated=false`·미판정 사유는 유지하고 `decouplingPct`·`driftDetected`를 null로 둔다. 이미 잘못 채워진 드리프트 값도 재계산 때 비운다. 심박 상한·출처와 과강도 누적은 측정 근거로 유지하며, 이것이 미판정을 판정 완료로 바꾸지는 않는다.
 
 ## 4. 판정 기준 세트 — FatigueRuleSet
 

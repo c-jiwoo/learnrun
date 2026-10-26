@@ -1,6 +1,7 @@
 package com.learnrun.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -209,6 +210,35 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   }
 
   @Test
+  @DisplayName("PATCH me profile watchConnected는 다른 필드를 유지한 채 Profile.watchConnected를 바꾼다")
+  void patchWatchConnected() {
+    String access = signedUp().get("accessToken").asText();
+    patchProfile(access, Map.of("autoPause", false));
+
+    JsonNode connected = json(patchProfile(access, Map.of("watchConnected", true))).get("profile");
+    JsonNode other = json(patchProfile(access, Map.of("autoPause", true))).get("profile");
+    JsonNode disconnected =
+        json(patchProfile(access, Map.of("watchConnected", false))).get("profile");
+
+    assertTrue(connected.get("watchConnected").asBoolean());
+    assertFalse(connected.get("fields").get("autoPause").asBoolean());
+    assertFalse(connected.get("fields").has("watchConnected"));
+    assertTrue(other.get("watchConnected").asBoolean());
+    assertFalse(disconnected.get("watchConnected").asBoolean());
+  }
+
+  @Test
+  @DisplayName("PATCH me profile watchConnected null은 400이다")
+  void patchWatchConnectedNull() {
+    String access = signedUp().get("accessToken").asText();
+
+    MvcResult result =
+        patchProfile(access, mapOf("watchConnected", null), UUID.randomUUID(), false);
+
+    assertEquals(400, result.getResponse().getStatus());
+  }
+
+  @Test
   @DisplayName("PATCH me profile 같은 mutationId 재전송은 다시 적용하지 않는다")
   void duplicateMutationIsNotReapplied() {
     String access = signedUp().get("accessToken").asText();
@@ -224,34 +254,106 @@ class AuthContractTest extends EmbeddedPostgresSpringTest {
   }
 
   @Test
-  @DisplayName("온보딩 뒤 축·목표·빈도 직접 변경은 422 RESERVATION_REQUIRED다")
-  void reservedFieldsAfterOnboarding() {
+  @DisplayName("스테이지가 없으면 온보딩 뒤에도 축·목표·주간 빈도를 바로 바꾼다")
+  void reservedFieldsWithoutStage() {
     String access = signedUp().get("accessToken").asText();
-    Map<String, Object> onboarding =
-        mapOf(
-            "experience",
-            "NEW",
-            "axis",
-            "RECORD",
-            "targetDistanceMeters",
-            5000.0,
-            "goal",
-            mapOf("axis", "RECORD", "distanceMeters", 5000.0),
-            "weeklyFrequency",
-            3);
-    assertEquals(200, patchProfile(access, onboarding).getResponse().getStatus());
+    assertEquals(200, patchProfile(access, recordOnboarding()).getResponse().getStatus());
 
-    MvcResult result = patchProfile(access, Map.of("weeklyFrequency", 4));
+    MvcResult result =
+        patchProfile(
+            access,
+            mapOf(
+                "axis",
+                "DURATION",
+                "goal",
+                mapOf("axis", "DURATION", "durationMs", 1_800_000L),
+                "weeklyFrequency",
+                4));
 
-    assertEquals(422, result.getResponse().getStatus());
-    assertEquals("RESERVATION_REQUIRED", errorCode(result));
-    assertEquals(
-        3,
-        json(call(get(API + "/me/profile"), null, access, true))
-            .get("profile")
-            .get("fields")
-            .get("weeklyFrequency")
-            .asInt());
+    assertEquals(200, result.getResponse().getStatus());
+    JsonNode fields = json(result).get("profile").get("fields");
+    assertEquals("DURATION", fields.get("axis").asText());
+    assertEquals(4, fields.get("weeklyFrequency").asInt());
+  }
+
+  @Test
+  @DisplayName("스테이지가 있으면 주간 빈도 직접 변경만 422 RESERVATION_REQUIRED다")
+  void weeklyFrequencyLockedWithStage() {
+    String access = signedUp().get("accessToken").asText();
+    assertEquals(200, patchProfile(access, recordOnboarding()).getResponse().getStatus());
+    givenStage(access);
+
+    MvcResult frequency = patchProfile(access, Map.of("weeklyFrequency", 4));
+    MvcResult goal =
+        patchProfile(
+            access,
+            mapOf(
+                "targetDistanceMeters",
+                3000.0,
+                "goal",
+                mapOf("axis", "RECORD", "distanceMeters", 3000.0)));
+    MvcResult axis =
+        patchProfile(
+            access,
+            mapOf("axis", "DURATION", "goal", mapOf("axis", "DURATION", "durationMs", 1_800_000L)));
+
+    assertEquals(422, frequency.getResponse().getStatus());
+    assertEquals("RESERVATION_REQUIRED", errorCode(frequency));
+    assertEquals("weeklyFrequency", json(frequency).at("/error/details/field").asText());
+    assertEquals(200, goal.getResponse().getStatus());
+    assertEquals(200, axis.getResponse().getStatus());
+    JsonNode fields =
+        json(call(get(API + "/me/profile"), null, access, true)).get("profile").get("fields");
+    assertEquals("DURATION", fields.get("axis").asText());
+    assertEquals(3, fields.get("weeklyFrequency").asInt());
+  }
+
+  private static Map<String, Object> recordOnboarding() {
+    return mapOf(
+        "experience",
+        "NEW",
+        "axis",
+        "RECORD",
+        "targetDistanceMeters",
+        5000.0,
+        "goal",
+        mapOf("axis", "RECORD", "distanceMeters", 5000.0),
+        "weeklyFrequency",
+        3);
+  }
+
+  // 첫 측정 달리기·측정 결과·스테이지 상태를 직접 넣는다(외래 키 순서).
+  private void givenStage(String access) {
+    UUID userId =
+        UUID.fromString(
+            json(call(get(API + "/me/profile"), null, access, true)).at("/user/id").asText());
+    UUID runId = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO runs (id, user_id, contract_version, kind, mode, started_at, zone_id, local_date, belonging_week,
+            start_snapshot, updated_at)
+        VALUES (?, ?, '1.1.0', 'ASSESSMENT', 'PHONE', TIMESTAMPTZ '2026-10-19 00:00:00+00', 'Asia/Seoul', DATE '2026-10-19',
+            DATE '2026-10-19', '{}', now())""",
+        runId,
+        userId);
+    UUID measurementId = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO measurement_results (id, user_id, run_id, type, configuration, sustained_ms, distance_meters, end_reason,
+            perceived_exertion, valid, measured_at, axis, revision, updated_at)
+        VALUES (?, ?, ?, 'FIRST', 'COMFORTABLE', 600000, 1500, 'USER', 3, true, now(), 'RECORD', 1, now())""",
+        measurementId,
+        userId,
+        runId);
+    jdbc.update(
+        """
+        INSERT INTO stage_states (user_id, current_stage_number, reached_at, axis, maintenance_goal, challenge_goal, target_pace,
+            ladder_id, first_stage_number, first_stage_goal, assessment_id, weekly_completed_runs, belonging_week, revision, updated_at)
+        VALUES (?, 1, now(), 'DURATION', '{"axis":"DURATION","durationMs":600000}', NULL, '{"fastSecPerKm":360,"slowSecPerKm":480}',
+            ?, 1, '{"axis":"DURATION","durationMs":600000}', ?, 0, DATE '2026-10-19', 1, now())""",
+        userId,
+        UUID.randomUUID(),
+        measurementId);
   }
 
   @Test

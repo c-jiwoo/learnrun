@@ -35,7 +35,7 @@ class CoachingPolicy(
     )
 
     private val spoken = mutableMapOf<String, Spoken>()
-    private val firstSeen = mutableMapOf<Id, Instant>()
+    private val firstSeen = mutableMapOf<Pair<Id, String>, Instant>()
     private val attempted = mutableSetOf<Pair<Id, String>>()
     private val firstFatigueSpokenAt = mutableMapOf<Id, Instant>()
     private val walked = mutableSetOf<Id>()
@@ -71,16 +71,17 @@ class CoachingPolicy(
         now: Instant,
         active: List<FatigueSignal>,
     ): CoachingDecision? {
-        active.forEach { firstSeen.putIfAbsent(it.id, now) }
+        val available = candidates(now, active)
+        available.forEach { (key, signal, _) -> firstSeen.putIfAbsent(signal.id to key, now) }
         if (inFlight != null) return null
-        val decision = candidates(now, active).firstOrNull { allowed(now, it.first, it.second) } ?: return null
+        val decision = available.firstOrNull { allowed(now, it.first, it.second) } ?: return null
         val (key, signal, priority) = decision
         val first = attempted.add(signal.id to key)
         return CoachingDecision(
             phraseKey = key,
             priority = priority,
             triggerSignalId = signal.id,
-            decidedAt = if (first) firstSeen.getValue(signal.id) else now,
+            decidedAt = if (first) firstSeen.getValue(signal.id to key) else now,
             metronomeRequested = key == FatiguePhrases.CADENCE,
         ).also { inFlight = it }
     }
