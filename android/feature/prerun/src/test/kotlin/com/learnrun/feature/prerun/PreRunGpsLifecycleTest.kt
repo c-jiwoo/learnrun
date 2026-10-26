@@ -4,6 +4,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.repeatOnLifecycle
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.PhonePosition
 import com.learnrun.core.domain.model.RunId
@@ -23,6 +24,7 @@ import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.prerun.FakeLocationUpdates
 import com.learnrun.core.fixtures.prerun.FakeRunSessionController
 import com.learnrun.core.fixtures.prerun.PreRunPlans
 import com.learnrun.feature.prerun.usecase.ObservePreRunState
@@ -185,6 +187,33 @@ class PreRunGpsLifecycleTest {
         }
 
     @Test
+    fun `READY가 이어지는 동안 안내 저장은 한 번만 시도하고 실패해도 시작 오류로 올리지 않는다`() =
+        runTest {
+            val vm = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.collectGps() }
+            runCurrent()
+            drafts.failNoticeSave = true
+
+            // fix마다 lastFix가 바뀌어 reading도 매초 새 값이다.
+            repeat(3) { readings.emit(PreRunGpsReading(GpsStatus.READY, FakeLocationUpdates.fix(5.0, it.toLong()))) }
+            runCurrent()
+
+            assertEquals(1, drafts.noticeSaves)
+            assertFalse(vm.gpsJumpNotice.value)
+            assertEquals(null, vm.state.value!!.error)
+
+            // 다시 잡히면 그때 한 번 더 시도한다.
+            drafts.failNoticeSave = false
+            readings.emit(PreRunGpsReading(GpsStatus.SEARCHING))
+            readings.emit(PreRunGpsReading(GpsStatus.READY, FakeLocationUpdates.fix(5.0, 9)))
+            runCurrent()
+
+            assertEquals(2, drafts.noticeSaves)
+            assertTrue(vm.gpsJumpNotice.value)
+        }
+
+    @Test
     fun `006이 등록 성공을 확인할 때까지 준비 GPS를 유지하고 성공 후 해제한다`() =
         runTest {
             val registered = CompletableDeferred<Unit>()
@@ -223,10 +252,16 @@ class PreRunGpsLifecycleTest {
 
     private class Drafts : PreRunDraftRepository {
         var value: PreRunDraft? = null
+        var failNoticeSave = false
+        var noticeSaves = 0
 
         override suspend fun get(): DomainResult<PreRunDraft?> = DomainResult.Success(value)
 
         override suspend fun save(draft: PreRunDraft): DomainResult<Unit> {
+            if (draft.gpsJumpNoticeShownAt != null && value?.gpsJumpNoticeShownAt == null) {
+                noticeSaves += 1
+                if (failNoticeSave) return DomainResult.Failure(DomainError.Unavailable())
+            }
             value = draft
             return DomainResult.Success(Unit)
         }

@@ -11,7 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** {@code streak_best} 행(V26). 최고 연속 기록은 max로만 합친다(FR-008). */
+/** {@code streak_best} 행(V27). 최고 연속 기록은 max로만 합친다(FR-008). */
 @Entity
 @Table(name = "streak_best")
 @Getter

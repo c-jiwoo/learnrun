@@ -15,7 +15,7 @@ import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** {@code xp_awards} 행(V26, 012 data-model 1절). run당 한 행이고 확정 뒤 바뀌지 않는다. run을 지워도 남는다(FR-003). */
+/** {@code xp_awards} 행(V27, 012 data-model 1절). run당 한 행이고 확정 뒤 바뀌지 않는다. run을 지워도 남는다(FR-003). */
 @Entity
 @Table(name = "xp_awards")
 @Getter

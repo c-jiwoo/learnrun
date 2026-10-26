@@ -90,6 +90,9 @@ debug 메뉴에서 004 샘플(`STAGE_WEEK_3X_FRESH` 등), `FakeLocationUpdates`(
 | 25 | 신규 설치 | 시작 화면 | 자동 일시정지 켜짐 | US5-1 |
 | 26 | 설정에서 끔 | 시작 화면 | 꺼짐 | US5-2 |
 | 27 | 시작 화면에서 켬 | 출발 후 설정 확인 | run 시작 조건 autoPause=true, 설정도 켜짐 | US5-3, FR-031 |
+| 27-1 | 워치 CONNECTED, PHONE_WATCH, 체크인·GPS 준비 완료 | 시작 응답을 지연한 006 controller 대역으로 출발 | 응답 대기 중 "워치 연결을 확인하고 있어요", Start 비활성. 성공·실패·취소 후 문구 해제. PHONE·미연결로 유효 방식이 PHONE인 시작에는 표시하지 않음 | FR-033, T068 |
+
+27-1의 대역 테스트는 013 U2 병합 전에 실행할 수 있다. 실제 워치 측정 시작 확인·최대 10초 뒤 PHONE fallback·006 달리기 화면 안내는 013 U2 병합 후 실제 어댑터로 별도 확인하며, 005가 타이머나 fallback을 중복 구현하지 않는다.
 
 ### US1 자동 검증 범위
 
@@ -138,7 +141,7 @@ T067 검증 명령(2026-10-22, 통과):
 
 - `GpsFixMonitorTest`: 수집하는 동안에만 위치를 구독하고 취소하면 바로 해제한다. 워치만·권한 없음은 구독하지 않고 권한이 돌아오면 새로 탐색한다. 위치 요청 예외는 READY로 숨기지 않고 권한 상태와 오류로 알린다.
 - `PreRunGpsLifecycleTest`: STARTED에서 구독하고 STOP에서 해제하며, 재진입해도 첫 구간 안내를 반복하지 않는다. 006이 위치 요청 등록 성공을 확인할 때까지 준비 GPS를 유지하고 성공 뒤 해제한다.
-- `IntervalStartCompatibilityTest`: 실제 controller·Room·Default 엔진을 연결하므로 가상 시간을 건너뛰는 `runTest` 대신 `runBlocking`으로 등록 대기를 확인한다. 위치 등록이 100ms 늦어져도 시작하는 회귀 테스트를 포함하며 각 테스트의 실행 상한은 60초다. runner의 5초 등록 시간 초과 처리는 `RunEngineRunnerTest`에서 가상 시간으로 별도 검증한다.
+- `IntervalStartCompatibilityTest`: 실제 controller·Room·Default 엔진을 연결하므로 가상 시간을 건너뛰는 `runTest` 대신 `runBlocking`으로 등록 대기를 확인한다. 위치 등록이 100ms 늦어져도 시작하는 회귀 테스트를 포함하며 각 테스트의 실행 상한은 60초다. runner의 등록 시간 초과 처리(5초 대기를 한 번 더 기다린 뒤 실패, 두 번째 대기 안 등록은 시작)는 `RunEngineRunnerTest`에서 가상 시간으로 별도 검증한다.
 - `GpsStartBarTest`(Robolectric): 찾는 중 → 잡힘 → 느림 상태에 따라 추가 조작 없이 시작 버튼이 바뀌고, 권한·위치 서비스 카드는 스테이지·측정 두 모드에서 시작만 막는다. 같은 이름의 계측 테스트(`src/androidTest`)는 APK 빌드만 확인했다.
 - US2 병합 뒤 `PreRunGpsLifecycleTest`에서 `runModeSummary.mode`를 따라 GPS를 감시하는지 확인했다. 미페어링이면 저장 기본값 WATCH 대신 유효 방식 PHONE을 사용하고, WATCH에서는 휴대폰 GPS를 해제하며, PHONE_WATCH로 돌아오면 SEARCHING부터 다시 시작한다.
 - `PreRunStartNavigationTest`: 실제 휴대폰 위치 선택 UI와 GPS 시작 바를 함께 연결했다. 위치를 선택해도 SEARCHING에서는 시작할 수 없고, READY가 되면 선택값으로 006 요청을 보낸다. WATCH는 휴대폰 위치 권한 없이 전송 안내를 남기며, 위치 서비스 OFF 카드의 시스템 설정 이동도 유지한다.
@@ -178,3 +181,5 @@ cd android
 - SC-003: PHONE + phonePosition null에서는 `PreRunStartRequestFactory`가 요청을 만들지 않는지 확인하고, 출발한 모든 fixture run에 checkIn(측정 제외, `painAreas` 목록)·mode·autoPause, PHONE이면 phonePosition이 있는지 Room 조회 테스트로 확인.
 - SC-005: 안내 3종 노출 기록이 draft당 최대 1회(강풍 안내는 재진입·재요청 뒤에도 한 번).
 - SC-001·SC-004·SC-006: 사용성 테스트와 운영 지표(체크인 완료까지 시간, 날씨 표시율, 방식 변경 없이 진행 비율)로 측정한다.
+
+P8의 `PreRunMetric` 로컬 로그에는 선택 완료 시간(`SelectionReady.elapsedMs`)과 시작 성공 때 기본값 유지 여부(`Started`)가 남는다. 선택 시간은 GPS 준비 여부를 무시하고 계산하며 화면 밖 시간을 뺀다. 실패·중복 출발에는 성공 이벤트를 남기지 않는다. `adb logcat -s PreRunMetric`으로 확인한다. 사용자 식별자·좌표·체크인 답변은 기록하지 않으며, 운영 수치 달성 여부와 두 번째 달리기 이후 표본 집계는 별도 검증한다. 전체 결과와 미실행 항목은 [verification.md](verification.md)에 둔다.
