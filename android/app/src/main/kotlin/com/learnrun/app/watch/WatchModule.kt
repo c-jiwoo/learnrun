@@ -347,18 +347,17 @@ abstract class WatchModule {
                 ids = ids,
             )
 
-        // 001 계정 삭제 확정 뒤 013 기기 저장값을 정리한다: Health Connect 동기화 토큰과 워치 삭제 요청
-        // (contracts/health-connect.md 4절, watch-transfer.md 6절).
+        // 001 계정 삭제 확정 뒤 013 기기 저장값을 정리한다(contracts/health-connect.md 4절, watch-transfer.md 6절).
+        // 훅을 둘로 나눠 토큰 삭제가 실패해도 워치 삭제 요청은 남게 한다. AuthRepositoryImpl이 훅마다 예외를 따로 잡는다.
         @Provides
         @IntoSet
-        fun watchAccountDeletionHook(
-            syncStore: HealthConnectSyncStore,
-            deletion: WatchAccountDeletionCoordinator,
-        ): AccountDeletionHook =
-            AccountDeletionHook { userId ->
-                userId?.let(syncStore::clear)
-                deletion.onAccountDeleted()
-            }
+        fun watchDeletionRequestHook(deletion: WatchAccountDeletionCoordinator): AccountDeletionHook =
+            AccountDeletionHook { deletion.onAccountDeleted() }
+
+        @Provides
+        @IntoSet
+        fun healthConnectTokenDeletionHook(syncStore: HealthConnectSyncStore): AccountDeletionHook =
+            AccountDeletionHook { userId -> userId?.let(syncStore::clear) }
 
         @Provides
         @Singleton
