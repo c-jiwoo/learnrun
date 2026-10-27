@@ -90,7 +90,7 @@ internal fun PausedCard(
         Text(
             text = stringResource(if (auto) R.string.run_paused_auto_title else R.string.run_paused_manual_title),
             color = colors.textPrimary,
-            style = typography.headline,
+            style = typography.headlineLarge,
             modifier = Modifier.padding(top = spacing.md),
         )
         if (streak != null) {
@@ -132,6 +132,8 @@ internal fun PausedNotice(
 ) {
     val next = values.streakSegment + 1
     LearnRunNoticeCard(
+        // 아래 지표 카드와 한 묶음으로 보이지 않게 조금 더 띄운다.
+        modifier = Modifier.padding(bottom = LearnRunTheme.spacing.xl),
         title = stringResource(R.string.run_paused_notice_title),
         body =
             if (snapshot.pauseKind == PauseKind.AUTO) {
@@ -307,18 +309,18 @@ internal fun EndConfirmCard(
                 text = clock(best),
                 color = colors.textPrimary,
                 style = typography.numberLarge,
-                modifier = Modifier.padding(top = spacing.sm),
+                modifier = Modifier.padding(top = spacing.xxs),
             )
             LearnRunProgressBar(best.toFloat() / goal, Modifier.padding(top = spacing.md), track = colors.keyDisabled)
             Text(
                 text = stringResource(R.string.run_end_left, durationText(goal - best)),
                 color = colors.primaryText,
                 style = typography.labelSmall,
-                modifier = Modifier.padding(top = spacing.sm),
+                modifier = Modifier.padding(top = spacing.xs),
             )
         }
         Row(
-            modifier = Modifier.padding(top = spacing.section),
+            modifier = Modifier.padding(top = spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
@@ -448,7 +450,8 @@ internal fun ExpandedMap(
                     .fillMaxWidth()
                     .background(colors.surface, LearnRunTheme.shapes.sheet)
                     .navigationBarsPadding()
-                    .padding(start = spacing.xxl, end = spacing.xxl, bottom = spacing.xxs)
+                    // 아래 지표가 화면 끝에 붙지 않게 홈 표시줄 높이쯤 띄운다.
+                    .padding(start = spacing.xxl, end = spacing.xxl, bottom = spacing.xxl + spacing.xs)
                     .pointerInput(Unit) { detectVerticalDragGestures { _, dragAmount -> if (dragAmount < 0) onCollapse() } },
         ) {
             LearnRunMapHandle(

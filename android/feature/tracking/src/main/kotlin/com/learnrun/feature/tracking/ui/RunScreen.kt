@@ -40,6 +40,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunBanner
 import com.learnrun.core.designsystem.component.LearnRunCard
@@ -511,7 +512,7 @@ private fun RemainingCard(
             is Remaining.Distance -> stringResource(R.string.run_remaining_distance) to "${km(remaining.meters)} $unit"
             null -> stringResource(R.string.run_elapsed) to clock(snapshot.elapsedMs)
         }
-    LearnRunCard(modifier = Modifier.fillMaxWidth(), contentPadding = runCardPadding()) {
+    LearnRunCard(modifier = Modifier.fillMaxWidth(), contentPadding = runCardPadding(bottom = spacing.section)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(text = label, color = colors.textSecondary, style = typography.labelSmall, modifier = Modifier.weight(1f))
             when {
@@ -536,7 +537,7 @@ private fun RemainingCard(
             text = withUnit(value, unit, typography.title),
             color = colors.textPrimary,
             style = typography.numberHero,
-            modifier = Modifier.padding(top = spacing.xs).testTag(RunScreenTags.REMAINING),
+            modifier = Modifier.padding(top = spacing.xxs).testTag(RunScreenTags.REMAINING),
         )
         if (streak != null) {
             LearnRunProgressBar(streak.currentMs.toFloat() / streak.goalMs, Modifier.padding(top = spacing.sm))
@@ -552,17 +553,17 @@ internal fun ProgressCaption(
     end: String,
 ) {
     val colors = LearnRunTheme.colors
-    Row(modifier = Modifier.fillMaxWidth().padding(top = LearnRunTheme.spacing.xs)) {
+    Row(modifier = Modifier.fillMaxWidth().padding(top = LearnRunTheme.spacing.xxs)) {
         Text(text = start, color = colors.textSecondary, style = LearnRunTheme.typography.caption, modifier = Modifier.weight(1f))
         Text(text = end, color = colors.textSecondary, style = LearnRunTheme.typography.caption)
     }
 }
 
-/** 달리기 카드 안쪽 여백. 좌우는 카드 기본, 위아래는 조금 좁게 둔다. */
+/** 달리기 카드 안쪽 여백. 좌우는 카드 기본, 위아래는 조금 좁게 둔다. 아래 줄이 작은 글자면 [bottom]을 조금 넓힌다. */
 @Composable
-internal fun runCardPadding(): PaddingValues {
+internal fun runCardPadding(bottom: Dp = LearnRunTheme.spacing.md): PaddingValues {
     val spacing = LearnRunTheme.spacing
-    return PaddingValues(horizontal = spacing.cardPadding, vertical = spacing.md)
+    return PaddingValues(start = spacing.cardPadding, end = spacing.cardPadding, top = spacing.md, bottom = bottom)
 }
 
 /**
@@ -598,9 +599,9 @@ private fun PaceCard(
         } else {
             Modifier
         }
-    LearnRunCard(modifier = Modifier.fillMaxWidth().then(border), contentPadding = runCardPadding()) {
+    LearnRunCard(modifier = Modifier.fillMaxWidth().then(border), contentPadding = runCardPadding(bottom = spacing.section)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 Text(text = stringResource(R.string.run_current_pace), color = colors.textSecondary, style = typography.labelSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     NumberText(
@@ -758,7 +759,7 @@ internal fun StatsCard(
             header()
             Box(
                 Modifier
-                    .padding(vertical = spacing.sm)
+                    .padding(top = spacing.sm, bottom = spacing.xs)
                     .fillMaxWidth()
                     .height(LearnRunTheme.sizes.selectionBorder / 2)
                     .background(LearnRunTheme.colors.line),

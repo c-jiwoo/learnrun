@@ -100,6 +100,9 @@ data class LearnRunColors(
     val intervalWarmupDone: Color,
     val intervalWarmupTodo: Color,
     val intervalCurrentTodo: Color,
+    // 달리기 화면의 노란 안내 카드. 경고 배경보다 옅은 면에 진한 lip을 둔다.
+    val noticeBackground: Color,
+    val noticeLip: Color,
 )
 
 internal val DioramaColors =
@@ -170,6 +173,8 @@ internal val DioramaColors =
         intervalWarmupDone = Color(0xFFB5C2DE),
         intervalWarmupTodo = Color(0xFFDFE5F2),
         intervalCurrentTodo = Color(0xFFC9D2FF),
+        noticeBackground = Color(0xFFFFF8EA),
+        noticeLip = Color(0xFFF0D59D),
     )
 
 internal val LocalLearnRunColors = staticCompositionLocalOf { DioramaColors }

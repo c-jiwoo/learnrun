@@ -71,7 +71,8 @@ fun IntervalRunPanel(
     val minutes = plan.getOrNull(view.segmentIndex)?.minutes
     LearnRunCard(
         modifier = modifier.fillMaxWidth().testTag(IntervalRunPanelTestTags.PANEL),
-        contentPadding = PaddingValues(horizontal = spacing.cardPadding, vertical = spacing.md),
+        // 시안 카드 여백(위 15·아래 14)에 맞춘다. 숫자 상자가 시안 줄 높이보다 커서 위아래를 조금 줄인다.
+        contentPadding = PaddingValues(start = spacing.cardPadding, end = spacing.cardPadding, top = spacing.md, bottom = spacing.md),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(modifier = Modifier.weight(1f)) {
@@ -84,10 +85,10 @@ fun IntervalRunPanel(
                     text = clock(view.remainingMs),
                     color = colors.textPrimary,
                     style = typography.numberHero,
-                    modifier = Modifier.padding(top = spacing.xs).testTag(IntervalRunPanelTestTags.REMAINING),
+                    modifier = Modifier.padding(top = spacing.xxs).testTag(IntervalRunPanelTestTags.REMAINING),
                 )
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 // 빠른·회복 구간만 "1 / 6"처럼 빠른 구간 기준 순번을 보인다.
                 if (work && view.index > 0) {
                     NumberText(
@@ -99,7 +100,7 @@ fun IntervalRunPanel(
                                 }
                             },
                         color = colors.accentText,
-                        style = typography.numberMedium,
+                        style = typography.numberTitle,
                         modifier = Modifier.testTag(IntervalRunPanelTestTags.COUNT),
                     )
                 }
@@ -116,8 +117,8 @@ fun IntervalRunPanel(
                 if (view.adjusted) AdjustedTag()
             }
         }
-        SegmentStrip(plan, view, Modifier.padding(top = spacing.md))
-        Row(modifier = Modifier.fillMaxWidth().padding(top = spacing.xs)) {
+        SegmentStrip(plan, view, Modifier.padding(top = spacing.xxs + spacing.xs))
+        Row(modifier = Modifier.fillMaxWidth().padding(top = spacing.xxs)) {
             Text(
                 text = stringResource(R.string.interval_run_total_remaining, clock(view.totalRemainingMs)),
                 color = colors.textSecondary,

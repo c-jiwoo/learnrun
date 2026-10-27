@@ -201,14 +201,20 @@ fun LearnRunNoticeCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .keycap(shape, colors.warningLip, LearnRunTheme.elevation.card)
+                .keycap(shape, colors.noticeLip, LearnRunTheme.elevation.card)
                 .clip(shape)
-                .background(colors.warningBackground)
-                .padding(horizontal = spacing.cardPadding, vertical = spacing.section),
+                .background(colors.noticeBackground)
+                // 제목 줄 상자가 글자보다 커서 위는 좁게, 아래는 조금 넓게 둔다(시안 위 15·아래 15 글자 기준).
+                .padding(start = spacing.cardPadding, end = spacing.cardPadding, top = spacing.xxs + spacing.xs, bottom = spacing.lg),
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         Box(
-            modifier = Modifier.size(LearnRunTheme.sizes.noticeIcon).clip(LearnRunTheme.shapes.circle).background(colors.warningLip),
+            modifier =
+                Modifier
+                    .padding(top = spacing.xxs)
+                    .size(LearnRunTheme.sizes.noticeIcon)
+                    .clip(LearnRunTheme.shapes.circle)
+                    .background(colors.warningLip),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
