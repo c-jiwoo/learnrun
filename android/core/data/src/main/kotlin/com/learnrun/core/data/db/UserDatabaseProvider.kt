@@ -63,6 +63,15 @@ class UserDatabaseProvider(
         }
     }
 
+    /** 네트워크 응답 뒤 저장할 때 계정 교체·DB 닫기와 트랜잭션이 겹치지 않게 한다. */
+    internal suspend fun <T : Any> withOpened(
+        opened: OpenedDatabase,
+        block: suspend () -> T,
+    ): T? =
+        mutex.withLock {
+            if (this.opened.value !== opened) null else block()
+        }
+
     data class OpenedDatabase(
         val userId: Id,
         val database: LearnRunDatabase,
