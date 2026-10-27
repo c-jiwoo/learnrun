@@ -1,0 +1,12 @@
+# 016 US2 지표 데이터소스. 기본 데이터소스는 loki.yaml의 Loki로 둔다. 대시보드·알림은 uid로 참조한다.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    editable: false
+    jsonData:
+      timeInterval: 30s

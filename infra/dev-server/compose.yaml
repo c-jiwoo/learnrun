@@ -28,6 +28,18 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/learnrun
       # 009 DEM 고도 조회. 타일은 호스트에 fetch-dem.sh로 받아 둔다(infra/README.md). 폴더가 비어 있으면 조회만 503이다.
       LEARNRUN_ELEVATION_TILE_DIR: /data/dem
+      # 콘솔 로그를 한 줄 JSON으로 낸다(logback-spring.xml). Loki로 모으는 흐름은 infra/observability/README.md.
+      SPRING_PROFILES_ACTIVE: json-logs
+    # infra/observability의 Alloy가 이 라벨이 실린 로그 줄만 Loki로 보낸다. deploy.sh 후보 컨테이너도 같게 둔다.
+    labels:
+      learnrun_service: server
+    logging:
+      driver: json-file
+      options:
+        labels: learnrun_service
+        # daemon.json 기본값과 같다. 컨테이너에 options를 주면 기본값을 다시 적어 둔다.
+        max-size: 20m
+        max-file: "3"
     volumes:
       - ${LEARNRUN_DEM_DIR:-/srv/learnrun/dem}:/data/dem:ro
     depends_on:

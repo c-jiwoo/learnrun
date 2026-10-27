@@ -36,12 +36,15 @@ if [[ ! -d $dem_dir ]]; then
 fi
 
 remove_candidate
-# DB 주소·DEM 타일 폴더는 compose.yaml의 server와 같게 둔다.
+# DB 주소·DEM 타일 폴더·JSON 로그·로그 수집 라벨은 compose.yaml의 server와 같게 둔다.
 docker run -d --name "$candidate" --network learnrun_default \
   --env-file "$env_file" \
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/learnrun \
   -e LEARNRUN_ELEVATION_TILE_DIR=/data/dem \
   -v "$dem_dir:/data/dem:ro" \
+  -e SPRING_PROFILES_ACTIVE=json-logs \
+  --label learnrun_service=server-candidate \
+  --log-driver json-file --log-opt labels=learnrun_service --log-opt max-size=20m --log-opt max-file=3 \
   -p "127.0.0.1:$candidate_port:8080" \
   "learnrun-server:$tag" > /dev/null
 

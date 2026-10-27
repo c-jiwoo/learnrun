@@ -1,67 +1,85 @@
-// 016 로그 수집(research R8, spec FR-011). API 서버 컨테이너 로그만 Loki로 보낸다.
-// Jenkins·PostgreSQL 로그는 서버의 LogRedactor 마스킹을 거치지 않아 받지 않는다.
+// learnrun 컨테이너 로그만 Loki로 보낸다(infra/observability/README.md).
+// Docker API(socket)는 쓰지 않고 json-file 로그 파일(/var/lib/docker/containers, 읽기 전용 mount)을 읽는다.
+// 보낼 컨테이너는 Docker 라벨 learnrun_service가 붙고 log-opt labels=learnrun_service로 그 라벨이 로그 줄 attrs에 실린 것뿐이다.
 
-discovery.docker "server" {
-  host             = "unix:///var/run/docker.sock"
-  refresh_interval = "30s"
-
-  // 현재 서버(learnrun-server-1)와 배포 후보(learnrun-server-candidate). Docker name 필터는 부분 일치다.
-  filter {
-    name   = "name"
-    values = ["learnrun-server"]
-  }
+local.file_match "docker" {
+	path_targets = [{"__path__" = "/var/lib/docker/containers/*/*-json.log", "job" = "docker"}]
+	sync_period  = "10s"
 }
 
-discovery.relabel "server" {
-  targets = discovery.docker.server.targets
-
-  rule {
-    source_labels = ["__meta_docker_container_name"]
-    regex         = "/(.*)"
-    target_label  = "container"
-  }
+loki.source.file "docker" {
+	targets    = local.file_match.docker.targets
+	forward_to = [loki.process.learnrun.receiver]
 }
 
-loki.source.docker "server" {
-  host          = "unix:///var/run/docker.sock"
-  targets       = discovery.relabel.server.output
-  relabel_rules = discovery.relabel.server.rules
-  forward_to    = [loki.process.server.receiver]
-}
+loki.process "learnrun" {
+	forward_to = [loki.write.default.receiver]
 
-// Spring Boot 콘솔 한 줄: "2026-10-27T16:05:01.156+09:00  INFO 1 --- [learnrun-server] [thread] [traceId] logger : message"
-loki.process "server" {
-  // 예외 스택은 시각으로 시작하지 않는 줄이라 앞 줄에 붙인다.
-  stage.multiline {
-    firstline     = "^\\d{4}-\\d{2}-\\d{2}T"
-    max_wait_time = "3s"
-  }
+	// json-file 한 줄: {"log":"...\n","stream":"stdout","attrs":{"learnrun_service":"server"},"time":"..."}
+	stage.json {
+		expressions = {
+			output  = "log",
+			stream  = "stream",
+			time    = "time",
+			service = "attrs.learnrun_service",
+		}
+	}
 
-  stage.regex {
-    expression = "^\\S+\\s+(?P<level>TRACE|DEBUG|INFO|WARN|ERROR)\\s"
-  }
+	stage.labels {
+		values = {
+			service = "",
+			stream  = "",
+		}
+	}
 
-  stage.regex {
-    expression = "\\[(?P<trace_id>[0-9a-f]{32})\\] "
-  }
+	// learnrun_service 라벨이 없는 컨테이너(postgres, jenkins 등)는 버린다.
+	stage.match {
+		selector            = "{job=\"docker\", service!~\".+\"}"
+		action              = "drop"
+		drop_counter_reason = "not_learnrun"
+	}
 
-  stage.labels {
-    values = {
-      level = "",
-    }
-  }
+	stage.timestamp {
+		source = "time"
+		format = "RFC3339Nano"
+	}
 
-  stage.structured_metadata {
-    values = {
-      trace_id = "",
-    }
-  }
+	stage.output {
+		source = "output"
+	}
 
-  forward_to = [loki.write.default.receiver]
+	// 서버가 이미 LogRedactor로 거른다. 그 앞에서 찍힌 평문 줄(JVM 오류 등)에 대비해 token 모양만 한 번 더 지운다.
+	stage.replace {
+		expression = "(eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*)"
+		replace    = "[REDACTED]"
+	}
+
+	stage.replace {
+		expression = "(?i)bearer\\s+([A-Za-z0-9._~+/=-]+)"
+		replace    = "[REDACTED]"
+	}
+
+	// Spring Boot JSON(logstash 형식)의 level만 라벨로 둔다. requestId·userHash는 값이 많아 라벨로 두지 않고 | json 으로 찾는다.
+	stage.json {
+		expressions = {
+			level = "level",
+		}
+	}
+
+	stage.labels {
+		values = {
+			level = "",
+		}
+	}
+
+	// 컨테이너가 바뀔 때마다 새 stream이 생기지 않게 파일 경로 라벨은 버린다.
+	stage.label_drop {
+		values = ["filename", "job"]
+	}
 }
 
 loki.write "default" {
-  endpoint {
-    url = "http://loki:3100/loki/api/v1/push"
-  }
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
 }

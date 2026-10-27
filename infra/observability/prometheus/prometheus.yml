@@ -16,15 +16,6 @@ scrape_configs:
     static_configs:
       - targets: ["node-exporter:9100"]
 
-  - job_name: cadvisor
-    static_configs:
-      - targets: ["cadvisor:8080"]
-    metric_relabel_configs:
-      # 이름 없는 cgroup 계열은 버린다(컨테이너별 화면만 쓴다).
-      - source_labels: [name]
-        regex: ""
-        action: drop
-
   - job_name: postgres
     static_configs:
       - targets: ["postgres-exporter:9187"]

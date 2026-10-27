@@ -48,7 +48,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (level) (count_over_time({container=~\"learnrun-server.*\"} [5m]))",
+          "expr": "sum by (level) (count_over_time({service=~\"server.*\"} [5m]))",
           "legendFormat": "{{level}}",
           "datasource": {
             "type": "loki",
@@ -60,7 +60,7 @@
     {
       "id": 2,
       "type": "logs",
-      "title": "traceId로 찾기(위 변수에 traceId 입력)",
+      "title": "requestId로 찾기(위 변수에 응답 X-Request-Id·오류 traceId 입력)",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -80,7 +80,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{container=~\"learnrun-server.*\"} | trace_id = \"$traceId\"",
+          "expr": "{service=~\"server.*\"} | json | requestId = \"$requestId\"",
           "datasource": {
             "type": "loki",
             "uid": "loki"
@@ -111,7 +111,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{container=~\"learnrun-server.*\", level=~\"ERROR|WARN\"}",
+          "expr": "{service=~\"server.*\", level=~\"ERROR|WARN\"}",
           "datasource": {
             "type": "loki",
             "uid": "loki"
@@ -123,9 +123,9 @@
   "templating": {
     "list": [
       {
-        "name": "traceId",
+        "name": "requestId",
         "type": "textbox",
-        "label": "traceId",
+        "label": "requestId",
         "query": "",
         "current": {
           "text": "",
