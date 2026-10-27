@@ -1,0 +1,202 @@
+package com.learnrun.feature.records
+
+import androidx.lifecycle.ViewModelStore
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.records.ComparisonForm
+import com.learnrun.core.domain.records.ComparisonPhrase
+import com.learnrun.core.domain.records.CumulativeDistanceCard
+import com.learnrun.core.domain.records.DistanceMilestoneRepository
+import com.learnrun.core.domain.records.MilestoneForRun
+import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CumulativeDistanceViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val store = ViewModelStore()
+
+    @BeforeEach
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @AfterEach
+    fun tearDown() {
+        store.clear()
+        Dispatchers.resetMain()
+    }
+
+    private fun model(repository: CumulativeRepositoryStub) = CumulativeDistanceViewModel(repository).also { store.put("distance", it) }
+
+    @Test
+    fun `ROTATE uses latest total and previous key but ignores unrelated emissions`() =
+        runTest(dispatcher) {
+            val repository = CumulativeRepositoryStub()
+            val model = model(repository)
+            model.onEnter()
+            runCurrent()
+            assertNull(model.state.value.card)
+            repository.emit(4_000.0)
+            runCurrent()
+            assertEquals(
+                "FIRST",
+                model.state.value.card
+                    ?.phrases
+                    ?.first()
+                    ?.targetKey,
+            )
+            model.rotate()
+            assertEquals(4_000.0 to "FIRST", repository.selections.last())
+            assertEquals(
+                "SECOND",
+                model.state.value.card
+                    ?.phrases
+                    ?.first()
+                    ?.targetKey,
+            )
+            repository.emit(4_000.0, listOf(repository.first))
+            runCurrent()
+            assertEquals(2, repository.selections.size)
+            repository.emit(5_000.0)
+            runCurrent()
+            assertEquals(
+                5_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
+            assertEquals(5_000.0 to "SECOND", repository.selections.last())
+            model.onExit()
+            repository.emit(6_000.0)
+            runCurrent()
+            assertEquals(
+                5_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
+            model.onEnter()
+            assertNull(model.state.value.card)
+            runCurrent()
+            assertEquals(
+                6_000.0,
+                model.state.value.card
+                    ?.totalMeters,
+            )
+            assertEquals(6_000.0 to "FIRST", repository.selections.last())
+        }
+
+    @Test
+    fun `ZERO delayed first result failure and retry remain distinct`() =
+        runTest(dispatcher) {
+            val repository = CumulativeRepositoryStub()
+            val model = model(repository)
+            model.onEnter()
+            runCurrent()
+            assertNull(model.state.value.card)
+            assertFalse(model.state.value.failed)
+            repository.events.value = Result.failure(IllegalStateException("read failed"))
+            runCurrent()
+            assertTrue(model.state.value.failed)
+            assertNull(model.state.value.card)
+            repository.emit(0.0)
+            model.onEnter()
+            runCurrent()
+            assertFalse(model.state.value.failed)
+            assertTrue(
+                model.state.value.card!!
+                    .emptyGuide,
+            )
+            assertTrue(
+                model.state.value.card!!
+                    .phrases
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `ROTATE sole candidate stays and cleared account never supplies next account state`() =
+        runTest(dispatcher) {
+            val first =
+                CumulativeRepositoryStub().apply {
+                    soleCandidate = true
+                    emit(500.0)
+                }
+            val oldModel = model(first)
+            oldModel.onEnter()
+            runCurrent()
+            oldModel.rotate()
+            oldModel.onExit()
+            oldModel.onEnter()
+            runCurrent()
+            assertEquals(
+                "FIRST",
+                oldModel.state.value.card
+                    ?.phrases
+                    ?.first()
+                    ?.targetKey,
+            )
+            store.clear()
+            val second = CumulativeRepositoryStub()
+            val nextModel = model(second)
+            assertNull(nextModel.state.value.card)
+            nextModel.onEnter()
+            first.emit(999_000.0)
+            runCurrent()
+            assertNull(nextModel.state.value.card)
+            second.emit(300.0)
+            runCurrent()
+            assertEquals(300.0 to null, second.selections.single())
+        }
+}
+
+internal class CumulativeRepositoryStub : DistanceMilestoneRepository {
+    val first = ComparisonPhrase("FIRST", 1.0, ComparisonForm.MULTIPLE_ONE_DECIMAL, "첫 번째 실제 비교 문구")
+    val second = ComparisonPhrase("SECOND", 1.0, ComparisonForm.MULTIPLE_ONE_DECIMAL, "두 번째 실제 비교 문구")
+    val events = MutableStateFlow<Result<CumulativeDistanceCard>?>(null)
+    val selections = mutableListOf<Pair<Double, String?>>()
+    var soleCandidate = false
+
+    fun emit(
+        total: Double,
+        phrases: List<ComparisonPhrase> = emptyList(),
+    ) {
+        events.value = Result.success(CumulativeDistanceCard(total, phrases, total == 0.0))
+    }
+
+    override fun observeCumulative() = events.filterNotNull().map { it.getOrThrow() }
+
+    override fun phrasesFor(
+        totalMeters: Double,
+        previousFirstKey: String?,
+    ): List<ComparisonPhrase> {
+        selections += totalMeters to previousFirstKey
+        return when {
+            totalMeters == 0.0 -> emptyList()
+            soleCandidate -> listOf(first)
+            previousFirstKey == first.targetKey -> listOf(second, first)
+            else -> listOf(first, second)
+        }
+    }
+
+    override fun observeForRun(runId: Id) = flowOf(emptyList<MilestoneForRun>())
+
+    override suspend fun markCelebrated(
+        runId: Id,
+        targetKey: String,
+    ): DomainResult<Unit> = error("UI must not award milestones")
+}
