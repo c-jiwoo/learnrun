@@ -155,6 +155,24 @@ class AssessmentResultViewModelTest {
     }
 
     @Test
+    fun `저장 재시도 중 결과 조회가 실패하면 Missing으로 전환하고 다시 저장하지 않는다`() {
+        repository.outcome =
+            DomainResult.Success(
+                AssessmentOutcome(runId, MeasurementType.FIRST, computation(false, InvalidReason.SHORT_DISTANCE), null),
+            )
+        val vm = AssessmentResultViewModel(repository, runId)
+        assertEquals(true, (vm.state.value as AssessmentResultUiState.Invalid).saveFailed)
+        assertEquals(listOf(runId), repository.savedInvalid)
+
+        repository.outcome = DomainResult.Failure(DomainError.Unavailable())
+        vm.retryInvalidSave()
+
+        assertEquals(AssessmentResultUiState.Missing, vm.state.value)
+        assertEquals(listOf(runId), repository.savedInvalid)
+        assertNull(vm.proposal.value)
+    }
+
+    @Test
     fun `이미 저장된 무효 결과를 다시 열면 중복 저장하지 않는다`() {
         val saved = invalidMeasurement()
         repository.outcome =
