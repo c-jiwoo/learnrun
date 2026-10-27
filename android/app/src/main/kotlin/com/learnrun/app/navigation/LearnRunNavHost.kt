@@ -131,6 +131,8 @@ import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailViewModel
 import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
+import com.learnrun.feature.records.growth.GrowthRoute
+import com.learnrun.feature.records.growth.GrowthViewModel
 import com.learnrun.feature.records.list.RecordsEntry
 import com.learnrun.feature.records.list.RecordsListRoute
 import com.learnrun.feature.records.list.RecordsListViewModel
@@ -508,6 +510,11 @@ fun LearnRunNavHost(
                                 }
                             Column {
                                 LearnRunTextButton(
+                                    "성장세 보기",
+                                    { navController.navigate(RecordsDestinations.GROWTH) },
+                                    Modifier.padding(horizontal = LearnRunTheme.spacing.screenHorizontal).testTag("records_open_growth"),
+                                )
+                                LearnRunTextButton(
                                     text = stringResource(com.learnrun.feature.records.R.string.album_title),
                                     onClick = {
                                         navController.navigate(
@@ -517,34 +524,36 @@ fun LearnRunNavHost(
                                         )
                                     },
                                 )
-                                RecordsListRoute(
-                                    model,
-                                    onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
-                                    onContinue = { entry ->
-                                        val pending = entry.pending
-                                        val route =
-                                            when {
-                                                entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
-                                                pending != null -> AssessmentRoutes.pending(pending)
-                                                else -> LearnRunRoutes.FIRST_ASSESSMENT_START
-                                            }
-                                        navController.navigate(route)
-                                    },
-                                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
-                                    cumulativeDistanceViewModel =
-                                        distanceMilestones?.let { repository ->
-                                            viewModel<CumulativeDistanceViewModel>(recordsOwner, key = "records-cumulative-distance") {
-                                                CumulativeDistanceViewModel(repository)
-                                            }
+                                Box(Modifier.weight(1f)) {
+                                    RecordsListRoute(
+                                        model,
+                                        onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                        onContinue = { entry ->
+                                            val pending = entry.pending
+                                            val route =
+                                                when {
+                                                    entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
+                                                    pending != null -> AssessmentRoutes.pending(pending)
+                                                    else -> LearnRunRoutes.FIRST_ASSESSMENT_START
+                                                }
+                                            navController.navigate(route)
                                         },
-                                    summaryViewModel =
-                                        viewModel<SummaryViewModel>(
-                                            recordsOwner,
-                                            key = "records-summary",
-                                        ) {
-                                            SummaryViewModel(records)
-                                        },
-                                )
+                                        onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                        cumulativeDistanceViewModel =
+                                            distanceMilestones?.let { repository ->
+                                                viewModel<CumulativeDistanceViewModel>(recordsOwner, key = "records-cumulative-distance") {
+                                                    CumulativeDistanceViewModel(repository)
+                                                }
+                                            },
+                                        summaryViewModel =
+                                            viewModel<SummaryViewModel>(
+                                                recordsOwner,
+                                                key = "records-summary",
+                                            ) {
+                                                SummaryViewModel(records)
+                                            },
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -598,7 +607,19 @@ fun LearnRunNavHost(
                         DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                     }
                 },
-                growthScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                growthScreen = {
+                    if (signedIn && stageAccountId != null && records != null) {
+                        key(stageAccountId) {
+                            val model =
+                                viewModel<GrowthViewModel>(recordsOwner, key = "records-growth") {
+                                    GrowthViewModel(records)
+                                }
+                            GrowthRoute(model, onBack = { navController.popBackStack() })
+                        }
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                    }
+                },
                 albumScreen = { rawMonth ->
                     val account = stageAccountId
                     if (signedIn && account != null && records != null && albumCards != null) {

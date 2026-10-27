@@ -3,9 +3,13 @@ package com.learnrun.app.benchmark
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -32,9 +36,11 @@ import com.learnrun.core.fixtures.report.ReportStarts
 import com.learnrun.core.fixtures.report.ReportTracks
 import com.learnrun.feature.report.FinalizeStatus
 import com.learnrun.feature.report.ResultRoute
+import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.ResultUiState
 import com.learnrun.feature.report.ResultViewModel
 import com.learnrun.feature.report.Verdict
+import com.learnrun.feature.report.charts.MetricDetailRoute
 import com.learnrun.feature.report.navigation.ReportRoutes
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -80,14 +86,23 @@ class ReportBenchmarkActivity : ComponentActivity() {
                 LearnRunTheme {
                     val viewModel: ResultViewModel = hiltViewModel()
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
+                    // "자세히 보기"(FR-012)를 누르면 같은 runId의 지표 그래프를 연다(dragCursor). 앱에서는 nav route로 연다.
+                    var metrics by rememberSaveable { mutableStateOf(false) }
                     ReportDrawnWhen { judged(state) }
-                    ResultRoute(
-                        viewModel = viewModel,
-                        onClose = ::finish,
-                        onOpenAssessment = { finish() },
-                        // UiAutomator가 Compose testTag를 resource id로 찾는다.
-                        modifier = Modifier.semantics { testTagsAsResourceId = true },
-                    )
+                    // UiAutomator가 Compose testTag를 resource id로 찾는다.
+                    val tags = Modifier.semantics { testTagsAsResourceId = true }
+                    if (metrics) {
+                        BackHandler { metrics = false }
+                        MetricDetailRoute(viewModel = hiltViewModel(), onBack = { metrics = false }, modifier = tags)
+                    } else {
+                        ResultRoute(
+                            viewModel = viewModel,
+                            onClose = ::finish,
+                            onOpenAssessment = { finish() },
+                            modifier = tags,
+                            slots = ResultScreenSlots(onOpenDetails = { metrics = true }),
+                        )
+                    }
                 }
             }
         }
