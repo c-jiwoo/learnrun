@@ -106,6 +106,17 @@ class ResultViewModelTest {
     private val runs = MutableStateFlow<RunRecord?>(record())
     private val holds = FakeHolds()
     private val ai = MutableStateFlow(AiFeedbackSlot.HIDDEN)
+    private var helpfulCalls = 0
+    private val aiSource =
+        object : AiFeedbackSource {
+            override fun observe(runId: RunId): Flow<AiFeedbackSlot> = ai
+
+            override suspend fun markHelpful(runId: RunId): DomainResult<Unit> {
+                helpfulCalls++
+                ai.value = ai.value.copy(helpful = true)
+                return DomainResult.Success(Unit)
+            }
+        }
 
     private val runRepository: RunRepository =
         object : RunRepository by InMemoryRunRepository(
@@ -236,7 +247,7 @@ class ResultViewModelTest {
                         details = details,
                         holds = holds,
                         fatigueSource = FatigueSectionSource.None,
-                        aiFeedbackSource = AiFeedbackSource { ai },
+                        aiFeedbackSource = aiSource,
                         xpSource = XpSource.None,
                         rules = ReportRuleSet.Default,
                         backgroundScope = background,
@@ -255,6 +266,19 @@ class ResultViewModelTest {
     }
 
     private fun ResultViewModel.ready(): ResultUiState.Ready = uiState.value as ResultUiState.Ready
+
+    @Test
+    fun `AI 도움 반응은 표시된 문장에만 전달하고 이미 저장되면 보내지 않는다`() =
+        runTest(dispatcher) {
+            val vm = viewModel()
+            vm.markAiFeedbackHelpful()
+            assertEquals(0, helpfulCalls)
+            ai.value = AiFeedbackSlot(AiFeedbackState.READY, listOf("잘 달렸어요."), ResultFixtures.RUN_ID)
+            vm.markAiFeedbackHelpful()
+            vm.markAiFeedbackHelpful()
+            assertEquals(1, helpfulCalls)
+            assertTrue(vm.ready().aiFeedback!!.helpful)
+        }
 
     @Test
     fun `일반 기록은 report passed로 통과를 보이고 비율을 내림 정수로 보인다`() =

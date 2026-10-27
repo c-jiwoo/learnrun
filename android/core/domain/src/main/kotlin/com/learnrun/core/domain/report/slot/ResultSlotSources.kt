@@ -1,5 +1,7 @@
 package com.learnrun.core.domain.report.slot
 
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.RunRecord
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +22,9 @@ fun interface FatigueSectionSource {
 /** 010 `FeedbackRepository.observe(runId)`를 자리 모델로 바꾼 값. */
 fun interface AiFeedbackSource {
     fun observe(runId: RunId): Flow<AiFeedbackSlot>
+
+    /** 결과 화면의 도움 반응. 실제 저장소가 없는 기본 구현은 저장 성공으로 처리하지 않는다. */
+    suspend fun markHelpful(runId: RunId): DomainResult<Unit> = DomainResult.Failure(DomainError.Unavailable())
 
     /** 010이 들어오기 전 기본값. AI 자리를 접는다. */
     object Hidden : AiFeedbackSource {

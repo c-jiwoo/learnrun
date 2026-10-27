@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackState
@@ -80,6 +81,7 @@ fun FatigueSlotSection(
 fun AiFeedbackSlotSection(
     slot: AiFeedbackSlot?,
     modifier: Modifier = Modifier,
+    onHelpful: (() -> Unit)? = null,
 ) {
     when (slot?.state) {
         null, AiFeedbackState.HIDDEN, AiFeedbackState.EXPIRED -> {
@@ -98,6 +100,11 @@ fun AiFeedbackSlotSection(
         AiFeedbackState.READY -> {
             LearnRunCard(modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK)) {
                 slot.sentences.forEach { SectionBody(it) }
+                LearnRunTextButton(
+                    text = stringResource(R.string.report_ai_helpful),
+                    onClick = { onHelpful?.invoke() },
+                    enabled = !slot.helpful && slot.feedbackId != null && onHelpful != null,
+                )
             }
         }
     }

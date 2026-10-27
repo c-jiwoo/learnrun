@@ -2,9 +2,12 @@ package com.learnrun.feature.report.sections
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackState
@@ -94,6 +97,23 @@ class ResultSectionsTest {
         show { AiFeedbackSlotSection(AiFeedbackSlot(AiFeedbackState.READY, listOf("후반에도 페이스를 잘 지켰어요."), null)) }
 
         composeRule.onNodeWithText("후반에도 페이스를 잘 지켰어요.").assertExists()
+    }
+
+    @Test
+    fun `AI 도움 버튼을 누르면 반응을 전달하고 저장 후 비활성화한다`() {
+        var calls = 0
+        val helpful = mutableStateOf(false)
+        show {
+            AiFeedbackSlotSection(
+                AiFeedbackSlot(AiFeedbackState.READY, listOf("잘 달렸어요."), ResultFixtures.RUN_ID, helpful.value),
+                onHelpful = {
+                    calls++
+                    helpful.value = true
+                },
+            )
+        }
+        composeRule.onNodeWithText("도움이 됐어요").performClick().assertIsNotEnabled()
+        assertEquals(1, calls)
     }
 
     @Test
