@@ -91,6 +91,8 @@ Epic: S15P31E104-287
 
 - [x] T050 [US2] U2 리뷰 반영: `infra/README.md`에 `pg_monitor` 읽기 계정 생성 절차(T027 변경), 5xx 알림의 최소 요청 조건을 "5분 동안 5건 이상"으로 낮추고 summary에 적음(T029 변경), 관리 포트 테스트에 경로 변수가 있는 테스트 전용 endpoint로 `uri` 템플릿과 UUID 미포함을 확인하고 앱 포트 `/actuator/prometheus`는 401(앱 보안 chain이 먼저 끊는다), traceId 줄에서도 마스킹이 유지되는지 단언(T024 변경) (infra/README.md, infra/observability/grafana/provisioning/alerting/rules.yaml, server/src/test/java/com/learnrun/admin/ManagementEndpointTest.java)
 
+- [x] T051 [US2] dev에 먼저 들어온 로그 검색 구성(S15P31E104-285: Alloy가 docker socket 없이 json-file 로그를 읽고, 서버는 JSON 로그·`requestId`·`userHash`, Loki 14일)과 합친다. 로그 쪽(Loki·Alloy·Grafana Loki 데이터소스, 로그 형식)은 dev 것을 쓰고 016의 Loki·Alloy 설정과 traceId 로그 패턴은 뺀다. 같은 compose에 Prometheus·node-exporter·postgres-exporter(별도 env 파일)를 더하고, cAdvisor는 privileged·docker 경로가 필요해 dev의 "docker socket 쓰지 않음" 결정과 맞지 않아 뺀다. Logs 대시보드는 `{service=~"server.*"} | json | requestId`로 바꾼다 (T025·T026·T027·T028 변경) (infra/observability/compose.yaml, infra/observability/prometheus/prometheus.yml, infra/observability/grafana/, infra/README.md, server/src/main/resources/application.yml)
+
 **Checkpoint**: `docker compose config`, `promtool check config`, `alloy fmt`가 통과하고 quickstart 6이 된다.
 
 ---
