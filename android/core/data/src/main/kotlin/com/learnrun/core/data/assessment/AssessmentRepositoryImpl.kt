@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.map
  *   같은 모듈의 StageDao·[OutboxWriter]로 직접 쓴다.
  * - 첫 측정 선택은 001 [StageRepository.selectLadder]가 APPLIED와 첫 StageState를 한 트랜잭션에서 만든다.
  * - 사다리 증가분·범위는 004 [ladderRules]에서 읽는다. 004 구현 전에는 없을 수 있고, 그때 추천이 필요한 저장은 Unavailable이다.
+ * - 선택은 현재 프로필·축과 004 [replacementRule]로 목표를 재검사한 뒤에만 허용한다. 규칙 누락은 Unavailable, 프로필·축 누락은 필수 값 오류다.
  */
 class AssessmentRepositoryImpl(
     private val databases: UserDatabaseProvider,
@@ -206,19 +207,19 @@ class AssessmentRepositoryImpl(
                     reservations.firstOrNull { it.id == reservationId }
                         ?: return@transact DomainResult.Failure(DomainError.Conflict(ReservationPolicy.RESERVATION_NOT_FOUND))
                 val stage = db.stageDao().getStage(userId.toString())?.toDomain()
-                val profile = db.userProfileDao().get(userId.toString())?.toDomain()
-                val effectiveAxis = profile?.axis
+                // 검사에 필요한 값이 없으면 선택을 허용하지 않는다. 예약 값으로 대체하면 오래된 목표를 승인할 수 있다.
+                val rule = replacementRule ?: return@transact DomainResult.Failure(DomainError.Unavailable())
+                val profile =
+                    db.userProfileDao().get(userId.toString())?.toDomain()
+                        ?: return@transact validationFailure(ValidationCodes.REQUIRED, "profile")
+                val effectiveAxis = profile.axis ?: return@transact validationFailure(ValidationCodes.REQUIRED, "axis")
                 val check =
-                    if (profile != null && effectiveAxis != null) {
-                        replacementRule?.checkReservation(
-                            reservation,
-                            effectiveAxis,
-                            AssessmentPlanFactory.goalOf(profile),
-                            profile.targetDistanceMeters,
-                        )
-                    } else {
-                        null
-                    }
+                    rule.checkReservation(
+                        reservation,
+                        effectiveAxis,
+                        AssessmentPlanFactory.goalOf(profile),
+                        profile.targetDistanceMeters,
+                    )
                 if (check == ReservationCheck.Cancel) {
                     return@transact DomainResult.Failure(DomainError.Conflict(ASSESSMENT_PROPOSAL_STALE))
                 }

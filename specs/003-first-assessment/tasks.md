@@ -161,7 +161,9 @@ Epic: S15P31E104-96
 
 - [x] T070 체감 강도 저장 전 목표가 바뀌면 현재 목표로 사다리를 제안하되 측정값은 시작 당시 조건을 유지한다. 선택 직전 목표 유효성을 004 공용 규칙으로 검사하고 첫 사다리 생성과 같은 트랜잭션에 묶는다. 축·목표 거리 변경·오래된 제안 선택 회귀 테스트를 추가한다 (T039·T040 보완) (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryImpl.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryFirstTest.kt) (S15P31E104-267)
 
-이 항목은 기존 명세의 구현 버그를 추적한다. T062~T065 전체 통합 검증 완료를 대신하지 않는다.
+- [x] T072 T070 리뷰 보완: 규칙·프로필·축 누락 시 선택을 차단하고 기록 목표 거리 변경·주간 빈도 변경·재측정 목표 변경·첫 사다리 저장 롤백·이전 체중 목표 예외를 회귀 테스트로 검증한다. 기존 golden 출력은 유지한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/, android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/) (S15P31E104-267)
+
+이 항목들은 기존 명세의 구현 버그를 추적한다. T062~T065 전체 통합 검증 완료를 대신하지 않는다.
 
 ---
 

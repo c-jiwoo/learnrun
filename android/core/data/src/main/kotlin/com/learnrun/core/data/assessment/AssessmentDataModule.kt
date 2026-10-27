@@ -23,7 +23,7 @@ import javax.inject.Singleton
 
 /**
  * 003 측정 저장소 주입. 004 [LadderRules]·[LadderReplacementRule]이 아직 없으면 비워 둔다.
- * 그때 추천이 필요한 저장은 Unavailable이고, 선택 전 목표 변경 판단은 하지 않는다.
+ * 그때 추천이 필요한 저장이나 목표 재검사를 수행할 수 없는 선택은 Unavailable이다.
  */
 @Module
 @InstallIn(SingletonComponent::class)

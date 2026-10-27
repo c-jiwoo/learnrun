@@ -60,7 +60,7 @@ class AssessmentRepositoryFirstTest {
         account = TestAccount.open()
         runBlocking {
             account.db.userProfileDao().upsert(
-                UserProfile.initial(account.userId).copy(weeklyFrequency = 5).toEntity(null, null),
+                UserProfile.initial(account.userId).copy(axis = Axis.DURATION, weeklyFrequency = 5).toEntity(null, null),
             )
         }
         val outbox = OutboxWriter(ids)
@@ -155,6 +155,143 @@ class AssessmentRepositoryFirstTest {
                     .single()
                     .status,
             )
+        }
+
+    @Test
+    fun `선택 규칙이 없으면 첫 사다리를 만들지 않는다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val proposal = repository.saveValid(run.id, 3).getOrNull()!!
+            val outbox = OutboxWriter(ids)
+            val withoutRule =
+                AssessmentRepositoryImpl(
+                    account.databases,
+                    outbox,
+                    clock,
+                    ids,
+                    stages,
+                    ProfileRepositoryImpl(account.databases, outbox, clock, ids),
+                    rules,
+                )
+            val before = account.outbox()
+
+            assertEquals(DomainResult.Failure(DomainError.Unavailable()), withoutRule.choose(proposal.id, LadderChoice.DEFAULT))
+            assertNull(stages.observe().first())
+            assertEquals(proposal, stages.observeReservations().first().single())
+            assertEquals(before, account.outbox())
+        }
+
+    @Test
+    fun `프로필이 없으면 예약 값으로 대신 선택하지 않는다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val proposal = repository.saveValid(run.id, 3).getOrNull()!!
+            account.db.openHelper.writableDatabase
+                .execSQL("DELETE FROM user_profiles WHERE user_id = ?", arrayOf(account.userId.toString()))
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation(ValidationCodes.REQUIRED, "profile")),
+                repository.choose(proposal.id, LadderChoice.DEFAULT),
+            )
+            assertNull(stages.observe().first())
+            assertEquals(proposal, stages.observeReservations().first().single())
+        }
+
+    @Test
+    fun `프로필 축이 없으면 선택을 거절한다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val proposal = repository.saveValid(run.id, 3).getOrNull()!!
+            account.db.userProfileDao().upsert(UserProfile.initial(account.userId).copy(weeklyFrequency = 3).toEntity(null, null))
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation(ValidationCodes.REQUIRED, "axis")),
+                repository.choose(proposal.id, LadderChoice.DEFAULT),
+            )
+            assertNull(stages.observe().first())
+            assertEquals(proposal, stages.observeReservations().first().single())
+        }
+
+    @Test
+    fun `기록 목표 거리가 바뀌면 이전 제안을 선택할 수 없다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.RECORD_3KM.spec)
+            val profile =
+                UserProfile.initial(account.userId).copy(
+                    axis = Axis.RECORD,
+                    goal = Goal(Axis.RECORD, distanceMeters = 5_000.0),
+                    targetDistanceMeters = 5_000.0,
+                    weeklyFrequency = 3,
+                )
+            account.db.userProfileDao().upsert(profile.toEntity(null, null))
+            val proposal = repository.saveValid(run.id, 3).getOrNull()!!
+            account.db.userProfileDao().upsert(
+                profile.copy(goal = Goal(Axis.RECORD, distanceMeters = 3_000.0), targetDistanceMeters = 3_000.0).toEntity(null, null),
+            )
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Conflict(AssessmentRepositoryImpl.ASSESSMENT_PROPOSAL_STALE)),
+                repository.choose(proposal.id, LadderChoice.DEFAULT),
+            )
+            assertNull(stages.observe().first())
+            assertEquals(proposal, stages.observeReservations().first().single())
+        }
+
+    @Test
+    fun `주간 빈도만 바뀌면 제안을 선택하고 새 빈도로 첫 주를 만든다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val proposal = repository.saveValid(run.id, 3).getOrNull()!!
+            val profile =
+                account.db
+                    .userProfileDao()
+                    .get(account.userId.toString())!!
+                    .toDomain()
+            account.db.userProfileDao().upsert(profile.copy(weeklyFrequency = 2).toEntity(null, null))
+
+            assertEquals(DomainResult.Success(Unit), repository.choose(proposal.id, LadderChoice.DEFAULT))
+            val stage = stages.observe().first()!!
+            assertEquals(
+                2,
+                account.db
+                    .weeklyRunGuideDao()
+                    .get(account.userId.toString(), stage.belongingWeek)!!
+                    .toDomain()
+                    .weeklyFrequency,
+            )
+        }
+
+    @Test
+    fun `첫 사다리 저장 실패는 예약과 스테이지와 outbox를 모두 되돌린다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val proposal = repository.saveValid(run.id, 3).getOrNull()!!
+            val before = account.outbox()
+            account.failOn("stage_ladders")
+
+            assertEquals(DomainResult.Failure(DomainError.Unavailable()), repository.choose(proposal.id, LadderChoice.DEFAULT))
+            assertNull(stages.observe().first())
+            assertEquals(proposal, stages.observeReservations().first().single())
+            assertEquals(before, account.outbox())
+            assertNotNull(account.db.stageDao().getMeasurementByRun(run.id.toString()))
+        }
+
+    @Test
+    fun `현재 프로필이 이전 체중 목표이면 추천 저장을 거절해도 종료 run은 보존한다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val profile = UserProfile.initial(account.userId).copy(axis = Axis.WEIGHT, goal = Goal(Axis.WEIGHT, targetWeightKg = 63.0))
+            account.db.userProfileDao().upsert(profile.toEntity(null, null))
+            val before = account.outbox()
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "axis")),
+                repository.saveValid(run.id, 3),
+            )
+            assertNotNull(account.db.runDao().getAggregate(run.id.toString()))
+            assertNull(account.db.stageDao().getMeasurementByRun(run.id.toString()))
+            assertTrue(stages.observeReservations().first().isEmpty())
+            assertEquals(before, account.outbox())
         }
 
     @Test
