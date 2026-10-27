@@ -10,10 +10,8 @@ import androidx.compose.ui.Modifier
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
 import com.learnrun.app.navigation.TopLevelDestination
-import com.learnrun.app.settings.RunReminderScreen
 import com.learnrun.app.settings.SettingsDemo
 import com.learnrun.app.settings.SettingsScreen
-import com.learnrun.app.settings.WatchSettingsScreen
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
@@ -133,26 +131,7 @@ internal fun settingsGroup(voiceGuidance: VoiceGuidanceSettings) =
                 PrototypeScreen(
                     title = R.string.debug_screens_run_reminder,
                     figmaNodes = listOf("182:2", "183:2", "184:2", "185:2"),
-                    states =
-                        listOf(
-                            subScreen("꺼짐 (182:2)") { modifier, onBack ->
-                                RunReminderScreen(onBack = onBack, modifier = modifier, initial = SettingsDemo.reminderOff)
-                            },
-                            subScreen("화·목·토 켬 (183:2)") { modifier, onBack ->
-                                RunReminderScreen(onBack = onBack, modifier = modifier, initial = SettingsDemo.reminderOn)
-                            },
-                            subScreen("요일 없이 켜려 함 (184:2)") { modifier, onBack ->
-                                RunReminderScreen(
-                                    onBack = onBack,
-                                    modifier = modifier,
-                                    initial = SettingsDemo.reminderOff,
-                                    startWithDaysError = true,
-                                )
-                            },
-                            subScreen("알림 권한 없음 (185:2)") { modifier, onBack ->
-                                RunReminderScreen(onBack = onBack, modifier = modifier, initial = SettingsDemo.reminderDenied)
-                            },
-                        ),
+                    states = runReminderStates(),
                 ),
                 PrototypeScreen(
                     title = R.string.debug_screens_permission_settings,
@@ -176,13 +155,7 @@ internal fun settingsGroup(voiceGuidance: VoiceGuidanceSettings) =
                 PrototypeScreen(
                     title = R.string.debug_screens_watch,
                     figmaNodes = listOf("187:2"),
-                    states =
-                        listOf(
-                            subScreen("연결 안 됨 (187:2)") { modifier, onBack -> WatchSettingsScreen(onBack = onBack, modifier = modifier) },
-                            subScreen("연결됨") { modifier, onBack ->
-                                WatchSettingsScreen(onBack = onBack, modifier = modifier, connected = true)
-                            },
-                        ),
+                    states = watchStates(),
                 ),
                 PrototypeScreen(
                     title = R.string.debug_screens_consent_settings,

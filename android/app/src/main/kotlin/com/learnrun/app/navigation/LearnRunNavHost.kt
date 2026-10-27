@@ -60,11 +60,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
-import com.learnrun.app.settings.RunReminderScreen
 import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
-import com.learnrun.app.settings.WatchSettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
 import com.learnrun.core.designsystem.component.LearnRunNavIsland
 import com.learnrun.core.designsystem.component.LearnRunNavItem
@@ -902,15 +900,6 @@ fun LearnRunNavHost(
                         // 013 워치·Health Connect 연결(US1).
                         (item == SettingsItem.WATCH || item == SettingsItem.HEALTH_CONNECT) && watchSettings != null -> {
                             watchSettings(onBack)
-                        }
-
-                        // Hilt 없는 화면 뼈대 테스트·debug 갤러리에서는 화면 안 상태로만 바뀌는 디자인 화면을 보인다(디자인 182~185, 187).
-                        item == SettingsItem.NOTIFICATION -> {
-                            RunReminderScreen(onBack = onBack)
-                        }
-
-                        item == SettingsItem.WATCH || item == SettingsItem.HEALTH_CONNECT -> {
-                            WatchSettingsScreen(onBack = onBack)
                         }
 
                         permissionStateProvider == null -> {

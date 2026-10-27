@@ -35,7 +35,6 @@
     <string name="settings_group_friends">친구</string>
 
     <string name="settings_eyebrow">내 정보와 달리기 방식</string>
-    <string name="settings_back">설정으로 돌아가기</string>
     <string name="settings_version">런런 %1$s</string>
 
     <string name="settings_item_profile">프로필</string>
@@ -85,47 +84,6 @@
     <string name="settings_time_am">오전</string>
     <string name="settings_time_pm">오후</string>
 
-    <!-- 설정 > 알림 > 시간·요일 (012) -->
-    <string name="reminder_title">달리기 알림</string>
-    <string name="reminder_switch">달리기 알림</string>
-    <string name="reminder_note_off">꺼져 있어요. 요일을 고르고 켜면 그 시간에 알려 드려요</string>
-    <string name="reminder_note_next">다음 알림: %1$s %2$s</string>
-    <string name="reminder_note_days">요일을 하루 이상 골라야 켤 수 있어요</string>
-    <string name="reminder_note_denied">알림 권한이 없어 지금은 보내지 못해요</string>
-    <string name="reminder_time">알림 시간</string>
-    <string name="reminder_time_note">하루 한 번만 보내요</string>
-    <string name="reminder_time_change">알림 시간 %1$s, 바꾸기</string>
-    <string name="reminder_clock">%1$d:%2$02d</string>
-    <string name="reminder_time_earlier">30분 앞당기기</string>
-    <string name="reminder_time_later">30분 늦추기</string>
-    <string name="reminder_time_done">확인</string>
-    <string name="reminder_days">알림 요일</string>
-    <string name="reminder_every_day">매일</string>
-    <string name="reminder_info">고른 요일 수는 주간 빈도와 달라도 돼요. 그날 이미 달렸거나 이번 주 목표를 채우면 보내지 않아요.</string>
-    <string name="reminder_denied_title">알림 권한이 꺼져 있어요</string>
-    <string name="reminder_denied_message">켜 둔 요일이 와도 알림을 보낼 수 없어요. 휴대폰 설정에서 런런 알림을 허용해 주세요.</string>
-    <string name="reminder_denied_action">알림 권한 허용하기</string>
-    <string name="reminder_preview_title">이렇게 와요 · %1$d월 %2$d일 %3$s</string>
-    <string name="reminder_preview_app">런런</string>
-    <string name="reminder_preview_body">오늘은 기록 유지 달리기 날이에요</string>
-    <string name="reminder_preview_memory">한 달 전 오늘은 %1$.1fkm를 달렸어요</string>
-
-    <!-- 설정 > 연결 (013) -->
-    <string name="watch_title">연결</string>
-    <string name="watch_name">갤럭시 워치</string>
-    <string name="watch_note">워치4 이후 모델 · 달리는 동안 심박을 함께 기록해요</string>
-    <string name="watch_steps_title">이렇게 연결해요</string>
-    <string name="watch_step_install">워치에 런런 앱 설치</string>
-    <string name="watch_step_install_note">휴대폰과 짝지은 워치의 Play 스토어에서 받아요</string>
-    <string name="watch_step_permission">워치 측정 권한 허용</string>
-    <string name="watch_step_permission_note">심박과 운동 측정을 허용해 주세요</string>
-    <string name="watch_step_health_connect">Health Connect 읽기 허용</string>
-    <string name="watch_step_health_connect_note">심박과 체중을 런런이 읽을 수 있게 해요</string>
-    <string name="watch_health_heart">Health Connect 심박</string>
-    <string name="watch_health_heart_note">워치를 연결하면 켤 수 있어요</string>
-    <string name="watch_health_weight">Health Connect 체중</string>
-    <string name="watch_health_weight_note">프로필 체중과 함께 추이에 보여요</string>
-    <string name="watch_connect">갤럭시 워치 연결</string>
     <!-- 013 Health Connect 사용 목적 안내(contracts/health-connect.md 1절) -->
     <string name="health_rationale_title">Health Connect 사용 안내</string>
     <string name="health_rationale_intro">런런은 Health Connect에서 심박과 체중만 읽어요. 다른 건강 데이터는 읽거나 쓰지 않아요.</string>

@@ -67,7 +67,7 @@ fun Modifier.settingsBackdrop(warm: Boolean = false): Modifier {
 /**
  * 설정 하위 화면 틀. 맨 위에 뒤로 키와 제목, 그 아래 머리 소품([headerObject]), 내용 카드를 쌓는다.
  * [onBack]이 null이면 뒤로 키 없이 제목만 둔다. [bottomBar]는 스크롤 밖 아래에 붙는 주요 버튼 자리이고,
- * [overlay]는 시트처럼 화면 전체를 덮는 맨 위 레이어다. 내용은 처음 그릴 때 아래에서 올라온다.
+ * [overlay]는 시트처럼 화면 전체를 덮는 맨 위 레이어다. [backButtonModifier]는 뒤로 키에 붙는다(test tag 등). 내용은 처음 그릴 때 아래에서 올라온다.
  */
 @Composable
 fun LearnRunSettingsPage(
@@ -79,6 +79,7 @@ fun LearnRunSettingsPage(
     warm: Boolean = false,
     bottomBar: (@Composable () -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
+    backButtonModifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
@@ -92,7 +93,12 @@ fun LearnRunSettingsPage(
                         .verticalScroll(rememberScrollState())
                         .padding(top = spacing.xxl, bottom = spacing.xxl),
             ) {
-                LearnRunSettingsTitle(title = title, onBack = onBack, backContentDescription = backContentDescription)
+                LearnRunSettingsTitle(
+                    title = title,
+                    onBack = onBack,
+                    backContentDescription = backContentDescription,
+                    backButtonModifier = backButtonModifier,
+                )
                 if (headerObject != null) {
                     LearnRunSettingsHeaderObject(headerObject, Modifier.padding(top = spacing.xxs).enterUp())
                 }
@@ -124,9 +130,16 @@ fun LearnRunSettingsTitle(
     onBack: (() -> Unit)?,
     backContentDescription: String,
     modifier: Modifier = Modifier,
+    backButtonModifier: Modifier = Modifier,
 ) {
     if (onBack != null) {
-        LearnRunTopBar(title = title, onBack = onBack, backContentDescription = backContentDescription, modifier = modifier)
+        LearnRunTopBar(
+            title = title,
+            onBack = onBack,
+            backContentDescription = backContentDescription,
+            modifier = modifier,
+            backButtonModifier = backButtonModifier,
+        )
     } else {
         Text(
             text = title,
