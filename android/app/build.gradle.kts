@@ -8,6 +8,12 @@ plugins {
     alias(libs.plugins.android.junit5)
 }
 
+// 014 친구 push(FCM). Firebase 프로젝트가 정해져 google-services.json을 넣기 전에는 플러그인을 적용하지 않는다.
+// 그동안 FirebaseApp이 초기화되지 않아 FCM token 등록·수신은 아무것도 하지 않고, 빌드·테스트는 그대로 돈다(T074).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.learnrun.app"
     compileSdk = 37
@@ -101,6 +107,12 @@ dependencies {
     // 010 AI 피드백. 009 결과 화면 AI 자리(AiFeedbackSource) 구현을 Hilt로 넘긴다.
     implementation(project(":feature:feedback"))
     implementation(project(":feature:engagement"))
+    // 014 친구 탭·친구 추가·설정 > 친구·차단 목록.
+    implementation(project(":feature:friends"))
+    // 014 친구 push 수신과 token 등록.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    implementation(libs.kotlinx.coroutines.play.services)
     // 009 T079 통합 테스트가 008 FatigueFinalizerImpl을 직접 만든다. 앱 바인딩은 008 실시간 세션(008 T043·T044)이 들어온 뒤 008이 한다.
     testImplementation(project(":feature:fatigue"))
     debugImplementation(project(":core:fixtures"))

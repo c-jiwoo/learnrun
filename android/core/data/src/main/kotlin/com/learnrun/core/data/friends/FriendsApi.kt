@@ -16,6 +16,7 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import java.time.Instant
 import java.util.UUID
@@ -64,6 +65,19 @@ interface FriendsApi {
     @DELETE("me/blocks/{peerId}")
     suspend fun unblockPeer(
         @Path("peerId") peerId: UUID,
+    ): Response<Unit>
+
+    /** FCM token 등록·갱신(Phase 6). 같은 token이 다른 계정에 있으면 서버가 그 행을 지운다. */
+    @PUT("me/push-devices/{deviceId}")
+    suspend fun putPushDevice(
+        @Path("deviceId") deviceId: UUID,
+        @Body body: PushDevicePutDto,
+    ): Response<Unit>
+
+    /** 없어도 204다. */
+    @DELETE("me/push-devices/{deviceId}")
+    suspend fun deletePushDevice(
+        @Path("deviceId") deviceId: UUID,
     ): Response<Unit>
 
     companion object {
@@ -145,3 +159,13 @@ data class BlockedPeerDto(
 data class BlockListDto(
     val blocks: List<BlockedPeerDto>,
 )
+
+/** contracts/openapi.yaml PushDevicePut. token 원문은 로그에 남기지 않는다. */
+@Serializable
+data class PushDevicePutDto(
+    val fcmToken: String,
+    val platform: String = "ANDROID",
+    val appVersion: String,
+) {
+    override fun toString(): String = "PushDevicePutDto(fcmToken=***, platform=$platform, appVersion=$appVersion)"
+}

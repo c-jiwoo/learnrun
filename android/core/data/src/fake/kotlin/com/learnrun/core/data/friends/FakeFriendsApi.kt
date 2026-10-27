@@ -46,6 +46,9 @@ class FakeFriendsApi(
     private val blocks = mutableMapOf<Pair<UUID, UUID>, Instant>()
     private var reissueCount = 0
 
+    /** 등록된 FCM token. key는 (계정, deviceId)다. fake flavor에서는 실제로 보내지 않는다. */
+    val pushDevices = mutableMapOf<Pair<UUID, UUID>, String>()
+
     /** 지금 로그인한 것으로 보는 계정. */
     @Volatile
     var currentAccount: FakeFriendAccount = A
@@ -191,6 +194,23 @@ class FakeFriendsApi(
     override suspend fun unblockPeer(peerId: UUID): Response<Unit> =
         synchronized(lock) {
             blocks.remove(currentAccount.id to peerId)
+            noContent()
+        }
+
+    override suspend fun putPushDevice(
+        deviceId: UUID,
+        body: PushDevicePutDto,
+    ): Response<Unit> =
+        synchronized(lock) {
+            // 같은 token이 다른 계정·기기에 있으면 지운다(서버 규칙).
+            pushDevices.entries.removeAll { it.value == body.fcmToken && it.key != (currentAccount.id to deviceId) }
+            pushDevices[currentAccount.id to deviceId] = body.fcmToken
+            noContent()
+        }
+
+    override suspend fun deletePushDevice(deviceId: UUID): Response<Unit> =
+        synchronized(lock) {
+            pushDevices.remove(currentAccount.id to deviceId)
             noContent()
         }
 
