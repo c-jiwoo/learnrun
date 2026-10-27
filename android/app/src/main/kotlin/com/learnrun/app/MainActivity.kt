@@ -21,6 +21,7 @@ import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.LearnRunOnboardingGraph
+import com.learnrun.app.navigation.ResultSlots
 import com.learnrun.app.navigation.RunPolicySlot
 import com.learnrun.app.watch.WatchResultCoordinator
 import com.learnrun.app.watch.WatchSettingsDependencies
@@ -44,6 +45,7 @@ import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatusProvider
+import com.learnrun.feature.assessment.hud.AssessmentHud
 import com.learnrun.feature.engagement.EngagementSummaryHeaderRoute
 import com.learnrun.feature.engagement.EngagementSummaryViewModel
 import com.learnrun.feature.engagement.HomeEngagementBarRoute
@@ -51,7 +53,6 @@ import com.learnrun.feature.engagement.WeeklyGoalCardRoute
 import com.learnrun.feature.engagement.settings.NotificationSettingsRoute
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
-import com.learnrun.feature.interval.result.IntervalResultSection
 import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.report.ResultRoute
 import com.learnrun.feature.report.ResultScreenSlots
@@ -217,6 +218,7 @@ class MainActivity : ComponentActivity() {
                                         viewModel = hiltViewModel(),
                                         onFinished = { onFinished(it.toString()) },
                                         policySlot = { RunPolicySlot(it) },
+                                        assessmentSlot = { state, onStop -> AssessmentHud(state = state, onStop = onStop) },
                                     )
                                 },
                                 resultScreen = { _, _, onClose, onOpenAssessment, onOpenDetails ->
@@ -225,9 +227,10 @@ class MainActivity : ComponentActivity() {
                                         viewModel = hiltViewModel(),
                                         onClose = onClose,
                                         onOpenAssessment = onOpenAssessment,
+                                        // 007 인터벌 slot은 ResultSlots(007 T036)에서, "자세히 보기"는 지표 그래프 route(009 T067)로 연결한다.
                                         slots =
                                             ResultScreenSlots(
-                                                intervalSection = { model -> IntervalResultSection(model.intervals, model.summary) },
+                                                intervalSection = ResultSlots.intervalSection,
                                                 onOpenDetails = onOpenDetails,
                                             ),
                                         // 오늘의 한 장(009 US5). 결과 화면과 같은 nav 항목이라 runId를 같이 받는다.
