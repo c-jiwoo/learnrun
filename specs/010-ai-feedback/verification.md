@@ -1,5 +1,59 @@
 # 010 검증 결과
 
+## 2026-10-28 P7 — U4·dev 통합 검증
+
+- `010-ai-feedback/p7`에 U4가 병합된 dev `6a54c215`를 merge했다. U4의 V35 migration·감춤·revision 병합과 P7의 반응 outbox를 함께 유지했다.
+- 서버 `spotlessApply spotlessCheck test --tests 'com.learnrun.feedback.*' bootJar --no-daemon --max-workers=2 --console=plain --no-configuration-cache`: **150개 통과**, 실패·오류·건너뜀 0개. 실제 PostgreSQL(embedded)과 앱·운영자 인증을 사용했다. 서버 전체 테스트나 실제 운영 배포를 검증한 것은 아니다.
+- GMS adapter는 MockWebServer로 공통 계약 6개와 전송 필드·호출 간격·동시 실행·리다이렉트 차단 4개를 검증했다. 실제 GMS endpoint·모델·인증·보관 정책은 미확정이다. 키를 조회하거나 서버 환경변수를 변경하지 않았으며 실제 GMS 호출은 0회다.
+- U4 통합 직후 앱 테스트 2곳의 저장소 생성자에 새 outbox 의존성이 없어 컴파일이 실패했다. 테스트 구성을 맞춘 뒤 피드백·동기화·기록 상세 선택 검증이 성공했다. 버튼 UI를 추가한 최종 결과는 아래에 별도로 기록한다.
+- 버튼·짧은 기록 경계의 최종 선택 검증: `core:data:testFakeDebugUnitTest` 피드백·동기화·기록 상세·전송 보류 **106개**, `feature:feedback:testDebugUnitTest` 상태/반응 **11개**, `feature:report:testDebugUnitTest` ViewModel·자리 Compose **57개**, 합계 **174개 통과**(실패·오류·건너뜀 0개). `ResultViewModel` 생성자 source를 메서드에서도 쓰도록 프로퍼티로 보관하지 않아 한 차례 컴파일 오류가 있었으며 수정 후 위 결과를 확인했다.
+- 버튼은 사용자가 제공한 `Learn Run.zip`의 `결과.png`와 기존 공용 UI를 참조했다. Figma MCP는 권한 오류로 조회되지 않았고 원본은 수정하지 않았다. 문장·같은 run·미저장 상태에서만 반응 전달, 버튼 저장 후 비활성화, 011 무반응, outbox 원자성·중복 방지를 검증했다. 기기 설치·실제 서버 왕복·픽셀 일치 검증은 포함하지 않는다.
+- 최종 `:app:assembleFakeDebug`와 변경 파일 대상 ktlint 검사(core:domain·core:data·feature:feedback·feature:report·app)도 성공했다. APK는 `android/app/build/outputs/apk/fake/debug/app-fake-debug.apk`다. 최초 빌드 중 추가한 경계 처리의 형식 검사 오류는 포맷 정리 후 재실행해 해소했다. 마지막 실행은 소스 수정 없이 테스트·형식 검사·패키징을 함께 끝냈다.
+- 짧은 기록은 업로드가 끝나고 보류가 풀리기 전까지 반응을 PENDING으로 둔다. 명시적으로 버린 기록의 미전송 반응만 함께 삭제한다. 이를 위한 Room 테스트 2개와 공통 전송 보류 테스트 1개, 기존 `UploadHoldRepositoryTest` 15개가 최종 106개에 포함된다.
+
+### T070 시나리오별 확인 범위
+
+아래는 2026-10-28 KST 자동 검증과 소스 대조 결과다. **자동 통과**는 해당 서버·저장소·상태 계약을 fake provider로 확인했다는 뜻이며, 설치한 앱과 실제 서버를 연결해 전 과정을 실행했다는 뜻이 아니다. **부분**·**대기**는 T070 전체 완료로 세지 않는다. quickstart는 현재 34개 시나리오이며 tasks의 T070 원문은 1~29개다.
+
+| # | 상태 | 근거 / 남은 확인 |
+| --- | --- | --- |
+| 1 | 부분 | `FeedbackFlowIntegrationTest` 생성·API 통과. 실제 결과 화면 배치·노출 시간은 미실행 |
+| 2 | 부분 | `FeedbackInputContractTest`·`FeedbackInputAssemblerTest` 피로 입력 검사 통과. 지정 문장을 넣은 앱 왕복은 미실행 |
+| 3 | 부분 | 같은 입력 테스트에서 심박 입력·모드별 제한 검사 통과. 실기기 워치 수집은 미실행 |
+| 4 | 자동 통과 | 입력 key 집합·금지 정보·provider prompt 검사 통과 |
+| 5 | 부분 | 행동 불일치 validator·재시도 제외 검사 통과. 지정 결과 화면은 미실행 |
+| 6 | 부분 | 011 상세의 실제 저장소 조회·재열람 무반응 검사 통과. 화면 이탈 뒤 3초 왕복은 미실행 |
+| 7 | 대기 | 009 대기/도착 카드의 고정 높이 연동과 y 좌표 비교 필요. P7 도움 버튼만으로 해결되지 않음 |
+| 8 | 부분 | `FeedbackAiSourceTest` 8초 접힘·재열람 검사 통과. 설치 앱의 011 이동은 미실행 |
+| 9 | 자동 통과 | `FeedbackWorkerRetryTest` 5xx 두 번·최대 두 시도·FAILED 검사 통과 |
+| 10 | 자동 통과 | 같은 테스트의 첫 실패 뒤 성공 검사 통과 |
+| 11 | 자동 통과 | 같은 테스트의 두 번 timeout·TIMED_OUT 검사 통과 |
+| 12 | 부분 | outbox 업로드 순서·실패 시 반응 보류 검사 통과. 비행기 모드 앱 왕복은 미실행 |
+| 13 | 부분 | 출력 validator·재시도 제외 검사 통과. 결과 화면 전체 항목 보존은 미실행 |
+| 14 | 부분 | 입력에 없는 숫자 validator 검사 통과. 지정 샘플 앱 왕복은 미실행 |
+| 15 | 부분 | 문장 수 상한 validator 검사 통과. 지정 샘플 앱 왕복은 미실행 |
+| 16 | 자동 통과 | `FeedbackFlowIntegrationTest` 동일 run 재전송·보강 세 번에도 요청/호출 한 번 검사 통과 |
+| 17 | 자동 통과 | 같은 시각·다른 runId의 독립 요청 검사 통과 |
+| 18 | 부분 | `FeedbackConsentIntegrationTest` 철회 전 문장 유지·철회 뒤 호출 차단 통과. 009 미동의 안내 연결은 별도 작업 |
+| 19 | 자동 통과 | 같은 테스트의 문구 개정 뒤 재동의 전 NO_CONSENT 검사 통과 |
+| 20 | 자동 통과 | 같은 테스트의 재동의 뒤 신규 run만 생성 검사 통과 |
+| 21 | 자동 통과 | 요청 생성 후 철회·호출 직전 재확인 검사 통과 |
+| 22 | 부분 | 유효 측정 입력·무효 측정 자리 미표시 검사 통과. 003부터 전체 앱 이동은 미실행 |
+| 23 | 자동 통과 | `FeedbackPauseIntegrationTest` 중지·재개 API와 기존 PAUSED 보존 검사 통과 |
+| 24 | 자동 통과 | `FeedbackStoredVersionsIntegrationTest` 저장 메타데이터·버전 검사 통과 |
+| 25 | 자동 통과 | `FeedbackAdminIntegrationTest` 비식별 표본 응답 검사 통과 |
+| 26 | 자동 통과 | retention 테스트의 만료 입력·원문·검사 상세 정리와 문장 유지 검사 통과 |
+| 27 | 자동 통과 | 서버 감춤과 앱 `FeedbackHiddenTest`·`FeedbackResultOrderingTest`의 감춤·늦은 응답 역전 방지 검사 통과 |
+| 28 | 부분 | 서버 반응 7개·Room/outbox 5개·011 무반응·버튼 Compose·ViewModel 검사 통과. 오프라인 앱 왕복 확인 필요 |
+| 29 | 자동 통과 | `FeedbackPauseIntegrationTest`·`InputItemsVersionGuardTest` 문구 버전 불일치 중지 검사 통과 |
+| 30 | 부분 | 입력 계약의 인터벌 필드·judgeable 제한 검사 통과. 지정 샘플 앱 왕복은 미실행 |
+| 31 | 자동 통과 | `FeedbackConsentPurgeIntegrationTest` 철회한 동의 행의 민감 입력 정리·타 계정 보존 검사 통과 |
+| 32 | 부분 | 상태/폴링 테스트의 진입 deadline 검사 통과. 20초 뒤 실제 동기화·상세 이동은 미실행 |
+| 33 | 자동 통과 | 철회 후 재동의한 새 동의 행의 입력 보존 검사 통과 |
+| 34 | 자동 통과 | `InputItemsVersionGuardTest` 미반영 동의 항목 차단 검사 통과. 실제 외부 호출 없음 |
+
+T070은 전체 완료로 표시하지 않는다. 위의 앱 왕복 검증과 009의 고정 높이·미동의 안내 연동은 남아 있다. 실기기가 없다는 이유만으로 남은 항목 전부가 막힌 것은 아니며, 화면 연동을 보완하고 에뮬레이터·로컬 서버로 진행할 수 있는 항목도 포함된다.
+
 ## 2026-10-27 MR !230 CI #298 — migration 번호 충돌 수정
 
 - Jenkins가 U4와 최신 dev를 합친 결과에서 `V34__feedback_review_snapshot.sql`과 dev의 `V34__push_devices.sql`이 충돌했다. 로컬에서도 `AdminMigrationEmbeddedPostgresTest` 5개가 `Found more than one migration with version 34`로 실패하는 것을 재현했다.
