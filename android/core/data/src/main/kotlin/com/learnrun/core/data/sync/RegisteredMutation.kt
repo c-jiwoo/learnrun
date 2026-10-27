@@ -23,6 +23,13 @@ abstract class RegisteredMutation<T : Any> {
 
     abstract val after: SyncOrderAnchor
 
+    /** 선행 데이터가 아직 서버에 없으면 PENDING 그대로 두고 다음 동기화 때 다시 판단한다. */
+    open suspend fun isReady(
+        db: LearnRunDatabase,
+        userId: Id,
+        row: OutboxEntity,
+    ): Boolean = true
+
     /**
      * 행을 요청으로 바꾼다. payload를 못 읽으면 IllegalArgumentException(SerializationException 포함)을 던진다.
      * 그 행만 REJECTED로 격리한다. baseRevision처럼 보낼 때 정하는 값은 여기서 db를 읽어 정한다.

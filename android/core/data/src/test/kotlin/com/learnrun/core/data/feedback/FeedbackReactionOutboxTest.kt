@@ -1,6 +1,7 @@
 package com.learnrun.core.data.feedback
 
 import com.learnrun.core.data.network.NetworkJson
+import com.learnrun.core.data.report.UploadHoldRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
@@ -85,6 +86,35 @@ class FeedbackReactionOutboxTest {
             assertEquals(now.plusSeconds(2), saved.shownOnResultAt)
             assertEquals(now.plusSeconds(4), saved.helpfulAt)
             assertEquals(3, account.outbox().size)
+        }
+
+    @Test
+    fun waitForRunAndDiscard() =
+        runTest {
+            repository().markResultOpened(run, now)
+            val row = account.outbox().single()
+            val mutation = FeedbackReactionMutation(FeedbackTestRuns.UnusedApi)
+            assertEquals(false, mutation.isReady(account.db, account.userId, row))
+            val holds = UploadHoldRepositoryImpl(account.databases, FixedClock(now, ZoneId.of("Asia/Seoul")), FeedbackTestRuns.IdleSync())
+            holds.hold(run)
+            holds.discard(run)
+            assertTrue(account.outbox().isEmpty())
+            assertNull(account.db.feedbackDao().getReaction(run.toString()))
+            assertEquals(false, account.db.feedbackDao().runExists(run.toString()))
+        }
+
+    @Test
+    fun readyOnlyAfterUpload() =
+        runTest {
+            repository().markResultOpened(run, now)
+            val row = account.outbox().single()
+            val mutation = FeedbackReactionMutation(FeedbackTestRuns.UnusedApi)
+            assertEquals(false, mutation.isReady(account.db, account.userId, row))
+            account.db.openHelper.writableDatabase
+                .execSQL("UPDATE runs SET sync_state = 'SYNCED' WHERE id = ?", arrayOf(run.toString()))
+            assertTrue(mutation.isReady(account.db, account.userId, row))
+            UploadHoldRepositoryImpl(account.databases, FixedClock(now, ZoneId.of("Asia/Seoul")), FeedbackTestRuns.IdleSync()).hold(run)
+            assertEquals(false, mutation.isReady(account.db, account.userId, row))
         }
 
     private fun TestScope.repository() =

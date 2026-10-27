@@ -20,6 +20,12 @@ class FeedbackReactionMutation
         override val type: String = TYPE
         override val after: SyncOrderAnchor = SyncOrderAnchor.Kind(OutboxKind.RUN)
 
+        override suspend fun isReady(
+            db: LearnRunDatabase,
+            userId: Id,
+            row: OutboxEntity,
+        ): Boolean = !db.runUploadHoldDao().exists(row.entityId) && db.feedbackDao().isRunSynced(row.entityId)
+
         override suspend fun prepare(
             db: LearnRunDatabase,
             userId: Id,

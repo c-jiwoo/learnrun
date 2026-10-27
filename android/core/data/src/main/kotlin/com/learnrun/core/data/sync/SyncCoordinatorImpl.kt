@@ -267,6 +267,7 @@ class SyncCoordinatorImpl(
             for (row in queued.filter { slot.matches(it) }) {
                 // 앞선 ack가 행을 바꿨을 수 있어(동의 id 교체) 다시 읽는다.
                 val current = db.outboxDao().get(row.mutationId)?.takeIf { it.isSendable() } ?: continue
+                if (slot is SingleSlot.Registered && !slot.mutation.isReady(db, userId, current)) continue
                 when (slot) {
                     is SingleSlot.Builtin -> sendSingle(db, userId, current, result)
                     is SingleSlot.Registered -> sendRegistered(db, userId, current, slot.mutation, result)

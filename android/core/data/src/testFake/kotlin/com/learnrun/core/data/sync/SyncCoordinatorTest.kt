@@ -803,6 +803,23 @@ class SyncCoordinatorTest {
     // T152: 다른 spec이 등록한 mutation 종류
 
     @Test
+    fun `선행 기록을 기다리는 등록 mutation은 시도 횟수를 올리지 않고 나중에 전송한다`() =
+        runTest {
+            val waiting = FakeRegistered("waiting", SyncOrderAnchor.Kind(OutboxKind.RUN), api.calls, ready = false)
+            OutboxWriter(ids).registered(account.db, account.userId, runId, waiting.type) { "$it" }
+            finishedRun()
+            val sync = coordinator(registered = setOf(waiting))
+            sync.syncNow()
+            assertEquals(listOf("syncRuns"), api.calls)
+            assertEquals(0, account.outbox().single().attempts)
+            assertEquals(SyncState.PENDING, account.outbox().single().state)
+            waiting.ready = true
+            sync.syncNow()
+            assertEquals(listOf("syncRuns", "waiting"), api.calls)
+            assertTrue(account.outbox().isEmpty())
+        }
+
+    @Test
     fun `run 뒤 반응은 batch가 성공한 뒤 보내고 준비 중 응답은 재시도한다`() =
         runTest {
             val reaction =
@@ -1127,8 +1144,15 @@ private class FakeRegistered(
     private val status: Int? = null,
     private val prepareError: Exception? = null,
     private val errorCode: String? = null,
+    var ready: Boolean = true,
 ) : RegisteredMutation<String>() {
     val acked = mutableListOf<String>()
+
+    override suspend fun isReady(
+        db: LearnRunDatabase,
+        userId: Id,
+        row: OutboxEntity,
+    ): Boolean = ready
 
     override suspend fun prepare(
         db: LearnRunDatabase,

@@ -99,12 +99,22 @@ interface OutboxDao {
     suspend fun delete(mutationId: String)
 
     /**
-     * data-model 16절 "outbox 삭제는 ack 반영과 같은 트랜잭션에서만"의 유일한 예외다. 009 짧은 기록 "버리기"
+     * data-model 16절 "outbox 삭제는 ack 반영과 같은 트랜잭션에서만"의 사용자 폐기 예외다. 009 짧은 기록 "버리기"
      * (UploadHoldRepositoryImpl.discard)만 부른다. 보내지 않은 PENDING 행만 지우고, 전송 중(SYNCING)·재시도(RETRY)·충돌 행은 남긴다.
      * 남은 행의 ack가 나중에 와도 SyncCoordinatorImpl이 run 행 없이 오류 없이 처리한다(009 research 15절).
      */
     @Query("DELETE FROM outbox WHERE entity_id = :runId AND kind = 'RUN' AND state = 'PENDING'")
     suspend fun deletePendingRunRows(runId: String): Int
+
+    /** 사용자 '버리기'의 추가 예외. run 업로드를 기다려 한 번도 전송하지 않은 반응만 함께 지운다. */
+    @Query(
+        "DELETE FROM outbox WHERE entity_id = :entityId AND kind = 'REGISTERED' " +
+            "AND section = :type AND state = 'PENDING' AND attempts = 0",
+    )
+    suspend fun deleteUnsentRegisteredRows(
+        entityId: String,
+        type: String,
+    ): Int
 }
 
 @Dao
