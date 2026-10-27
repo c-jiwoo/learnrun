@@ -73,6 +73,9 @@ class WeightRecordRepositoryImpl
                 if (BigDecimal.valueOf(input.weightKg).stripTrailingZeros().scale() > 1) {
                     return@write validationFailure(ValidationCodes.INVALID_FORMAT, "weightKg")
                 }
+                if (input.measuredAt.isAfter(clock.now().plusSeconds(300))) {
+                    return@write validationFailure(ValidationCodes.OUT_OF_RANGE, "measuredAt")
+                }
                 val opened = databases.current.value ?: return@write DomainResult.Failure(DomainError.Unauthenticated)
                 if (opened.database !== db || opened.userId != userId) {
                     return@write DomainResult.Failure(DomainError.Unauthenticated)
@@ -113,8 +116,9 @@ class WeightRecordRepositoryImpl
                             var duplicates = 0
                             var outOfRange = 0
                             val fallbackZone = clock.zoneId()
+                            val latestAllowed = clock.now().plusSeconds(300)
                             for (item in items) {
-                                if (!item.weightKg.isFinite() || item.weightKg !in WEIGHT_RANGE) {
+                                if (!item.weightKg.isFinite() || item.weightKg !in WEIGHT_RANGE || item.measuredAt.isAfter(latestAllowed)) {
                                     outOfRange++
                                 } else if (db.weightRecordDao().healthConnectRecord(userId.toString(), item.externalRecordId) != null) {
                                     duplicates++

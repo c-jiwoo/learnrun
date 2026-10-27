@@ -189,8 +189,13 @@ class WeightSyncTest {
 
     @Test fun `WEIGHT_SYNC partial rejection keeps original and sends remaining manual`() =
         runTest {
-            // 로컬에서 저장한 미래 입력은 서버의 +5분 검증에 거절될 수 있다.
-            repository.addManual(ManualWeightInput(clock.now().plusSeconds(3600), clock.zoneId(), 70.2), WeightEntryPoint.RECORDS)
+            val stored = manual()
+            val legacy = account.db.weightRecordDao().get(account.userId.toString(), stored.id.toString())!!
+            val pending = queued().single()
+            account.db.outboxDao().delete(pending.mutationId)
+            val future = legacy.copy(measuredAt = clock.now().plusSeconds(3600))
+            account.db.weightRecordDao().update(future)
+            account.db.enqueueWeight(future, Id(UUID.fromString(pending.mutationId)))
             manual(70.3)
             val rows = queued()
             val first = account.db.weightRecordDao().get(account.userId.toString(), rows[0].entityId)!!
@@ -218,6 +223,47 @@ class WeightSyncTest {
                         .weightRecordDao()
                         .get(account.userId.toString(), second.id)!!
                         .syncState,
+                )
+            }
+        }
+
+    @Test fun `WEIGHT_SYNC invalid local payload preserves original and continues normal push and pull`() =
+        runTest {
+            manual()
+            manual(70.3)
+            val rows = queued()
+            val broken = rows[0]
+            val original = account.db.weightRecordDao().get(account.userId.toString(), broken.entityId)!!
+            account.db.outboxDao().update(broken.copy(payload = "{invalid"))
+            val valid = account.db.weightRecordDao().get(account.userId.toString(), rows[1].entityId)!!
+            MockWebServer().use { server ->
+                server.start()
+                server.enqueue(json(ack(rows[1], UUID.fromString(valid.id))))
+                server.enqueue(json(page(listOf(dto(valid)))))
+                sync(WeightApi.create(server.url("/api/v1/").toString(), OkHttpClient())).run(account.db, account.userId)
+                assertEquals(2, server.requestCount)
+                val retained = queued().single()
+                assertEquals("{invalid", retained.payload)
+                assertEquals("INVALID_LOCAL_PAYLOAD", retained.lastError)
+                assertEquals(SyncState.CONFLICT, retained.state)
+                assertNull(retained.nextAttemptAt)
+                assertEquals(
+                    original.copy(syncState = SyncState.CONFLICT),
+                    account.db.weightRecordDao().get(account.userId.toString(), original.id),
+                )
+                assertEquals(
+                    SyncState.SYNCED,
+                    account.db
+                        .weightRecordDao()
+                        .get(account.userId.toString(), valid.id)!!
+                        .syncState,
+                )
+                assertEquals(
+                    "1",
+                    account.db
+                        .syncCursorDao()
+                        .get(account.userId.toString(), "weights")!!
+                        .cursor,
                 )
             }
         }
@@ -353,6 +399,8 @@ class WeightSyncTest {
             repository.upsertFromHealthConnect(listOf(hc))
             repository.upsertFromHealthConnect(emptyList())
             repository.addManual(ManualWeightInput(clock.now(), clock.zoneId(), 70.25), WeightEntryPoint.RECORDS)
+            repository.addManual(ManualWeightInput(clock.now().plusSeconds(301), clock.zoneId(), 70.4), WeightEntryPoint.RECORDS)
+            repository.upsertFromHealthConnect(listOf(hc.copy(externalRecordId = "future", measuredAt = clock.now().plusSeconds(301))))
             account.failOn("outbox")
             repository.addManual(ManualWeightInput(clock.now(), clock.zoneId(), 70.4), WeightEntryPoint.RECORDS)
             assertTrue(delays.isEmpty())

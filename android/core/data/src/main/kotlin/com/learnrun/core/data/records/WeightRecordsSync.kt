@@ -52,7 +52,28 @@ class WeightRecordsSync
                         scheduler.enqueue(userId, Duration.between(clock.now(), due))
                         continue
                     }
-                    val mutation = NetworkJson.json.decodeFromString(WeightMutationDto.serializer(), row.payload)
+                    val mutation =
+                        try {
+                            NetworkJson.json.decodeFromString(WeightMutationDto.serializer(), row.payload)
+                        } catch (_: Exception) {
+                            // 로컬 원문 디코딩만 격리한다. 전송·응답 오류는 기존 재시도 경로로 보낸다.
+                            databases.withOpened(opened) {
+                                db.withTransaction {
+                                    db.outboxDao().updateState(
+                                        row.mutationId,
+                                        SyncState.CONFLICT,
+                                        row.attempts + 1,
+                                        null,
+                                        "INVALID_LOCAL_PAYLOAD",
+                                    )
+                                    db.weightRecordDao().get(owner, row.entityId)?.let {
+                                        db.weightRecordDao().update(it.copy(syncState = SyncState.CONFLICT))
+                                    }
+                                    Unit
+                                }
+                            } ?: return
+                            continue
+                        }
                     val response =
                         try {
                             accountApi.sync(WeightBatchDto(listOf(mutation)))
