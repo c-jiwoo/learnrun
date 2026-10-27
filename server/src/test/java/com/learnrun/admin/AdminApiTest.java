@@ -33,9 +33,23 @@ public abstract class AdminApiTest extends EmbeddedPostgresSpringTest {
     return admin(builder, null, token);
   }
 
-  @SneakyThrows
   protected MvcResult admin(
       MockHttpServletRequestBuilder builder, @Nullable Object body, @Nullable String token) {
+    return admin(builder, body, token, true);
+  }
+
+  /** 일부러 계약을 어긴 요청을 보낼 때 쓴다. 응답만 계약과 대조한다. */
+  protected MvcResult adminInvalidRequest(
+      MockHttpServletRequestBuilder builder, Object body, @Nullable String token) {
+    return admin(builder, body, token, false);
+  }
+
+  @SneakyThrows
+  private MvcResult admin(
+      MockHttpServletRequestBuilder builder,
+      @Nullable Object body,
+      @Nullable String token,
+      boolean checkRequest) {
     if (token != null) {
       builder.header("Authorization", "Bearer " + token);
     }
@@ -45,7 +59,11 @@ public abstract class AdminApiTest extends EmbeddedPostgresSpringTest {
           .content(body instanceof String text ? text : objectMapper.writeValueAsString(body));
     }
     MvcResult result = mockMvc.perform(builder).andReturn();
-    adminContract.assertValid(result);
+    if (checkRequest) {
+      adminContract.assertValid(result);
+    } else {
+      adminContract.assertValidResponse(result);
+    }
     return result;
   }
 
