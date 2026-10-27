@@ -85,3 +85,8 @@ gradlew.bat :app:testFakeDebugUnitTest --tests *RecordsDebugEntryTest*
 - app의 실제 `reportGraph` 결과 화면 wrapper에서 로그인한 계정·유효 runId에 `markSeen(RESULT_SCREEN)`을 호출한다. placeholder·잘못된 UUID·로그아웃에서는 쓰지 않고, 재진입은 기존 열람 행을 유지한다.
 - `RecordsReportIntegrationTest` 2건은 실제 NavHost·Room 열람 표시와 실제 이정표 저장소 → 009 축하·카드 ViewModel → 카드 저장의 연결을 검사한다. formatter 문장과 저장 카드 문장이 같고, 축하 시각·outbox는 중복되지 않는다. 비동기 조회는 main 큐를 진행시켜 기다리며 단언을 제거하거나 product 동작을 바꾸지 않았다.
 - 위 2건과 기존 app 내비게이션 9건, **총 11건 통과**. 결과 route의 본문은 가벼운 콜백을 사용하므로 전체 결과 화면·실기기 E2E를 검증했다고 보지 않는다. 새 테스트를 계획의 androidTest 경로에 중복 생성하지 않고 기존 Robolectric app 테스트 위치를 사용했다.
+
+### T098: 기존 실제 복원·워치 회귀의 완료 반영
+
+- `RunCompletedSubscriberTest` 5건과 `DistanceMilestoneRepositoryTest` 9건을 재사용했다. 실제 001 `RunRepositoryImpl`의 완료·복원 알림과 영속 출처, 재시작 복구를 통해 RESTORE 열람·새 결과 제외, 복원 이정표 0건, LOCAL_FINISH/WATCH_TRANSFER 평가, 중복·계정 격리를 확인했다.
+- 14건 모두 실패·오류·건너뜀 없이 통과했다. 명세에 예시로 적힌 별도 파일을 만들기 위해 같은 검사를 복제하지 않았고 tasks 경로를 실제 파일에 맞췄다. HTTP 전체 복원이나 실제 워치 기기 전송을 끝까지 실행한 E2E와는 구분한다.
