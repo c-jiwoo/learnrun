@@ -127,6 +127,8 @@ Epic: S15P31E104-287
 - [x] T040 [US4] 유저 상세 조치 UI: Server Action 두 개, 확인 다이얼로그(사유 필수 200자, 탈퇴는 닉네임 재입력), 탈퇴 대기면 탈퇴 버튼 비활성과 삭제 예정일, 결과·오류 안내 후 상세 새로 고침 (web/features/admin/users/actions.ts, web/features/admin/users/user-actions.tsx, web/components/ui/dialog.tsx, DESIGN.md `adminDialog`)
 - [x] T041 [P] [US4] 감사 로그 화면: 기간·운영자·유저 ID·종류 필터(URL query), `DataTable`(시각 KST·운영자·종류 배지·대상 유저 링크·사유·결과·traceId), `Pagination` (web/app/(console)/admin/(shell)/audit-logs/page.tsx, web/features/admin/audit/)
 
+- [x] T053 [US4] U4 리뷰 반영: 조치가 실패하면 다이얼로그를 닫지 않고 그 안에 이유를 보이며 입력을 남긴다(form action 대신 onSubmit에서 보내 자동 초기화를 피한다). 성공했을 때만 닫고 결과를 화면에 보인다 (T040 변경) (web/features/admin/users/user-actions.tsx)
+
 **Checkpoint**: 모든 User Story가 독립적으로 동작한다.
 
 ---
