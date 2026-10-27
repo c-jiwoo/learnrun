@@ -41,6 +41,21 @@ internal fun ChartColor.resolve(colors: LearnRunColors): Color =
         ChartColor.CAUTION -> colors.cautionText
     }
 
+// 띠는 겹쳐도 아래 띠가 보이게 반투명으로 칠한다. 인터벌 색은 진해서 더 옅게 쓴다(DESIGN.md 차트 설명).
+internal const val CHART_BAND_ALPHA = 0.6f
+internal const val CHART_STRONG_BAND_ALPHA = 0.24f
+
+internal fun ChartBandColor.resolve(colors: LearnRunColors): Color =
+    when (this) {
+        ChartBandColor.NEUTRAL -> colors.surfaceSunken.copy(alpha = CHART_BAND_ALPHA)
+        ChartBandColor.MUTED -> colors.cardLip.copy(alpha = CHART_BAND_ALPHA)
+        ChartBandColor.TARGET -> colors.paceInRange.background.copy(alpha = CHART_BAND_ALPHA)
+        ChartBandColor.CAUTION -> colors.warningBackground.copy(alpha = CHART_BAND_ALPHA)
+        ChartBandColor.FATIGUE -> colors.paceFast.background.copy(alpha = CHART_BAND_ALPHA)
+        ChartBandColor.INTERVAL_FAST -> colors.intervalFast.copy(alpha = CHART_STRONG_BAND_ALPHA)
+        ChartBandColor.INTERVAL_EASY -> colors.intervalEasy.copy(alpha = CHART_STRONG_BAND_ALPHA)
+    }
+
 @Composable
 internal fun markerNames(): Map<ChartMarker, String> =
     mapOf(
@@ -62,6 +77,7 @@ internal fun ChartFrame(
     yAxis: ChartAxis,
     chartSemantics: SemanticsPropertyReceiver.(ChartPlot) -> Unit,
     overlay: @Composable BoxScope.(ChartPlot) -> Unit,
+    plotStart: Float = 0f,
     draw: DrawScope.(ChartPlot) -> Unit,
 ) {
     val colors = LearnRunTheme.colors
@@ -74,8 +90,10 @@ internal fun ChartFrame(
     val gap = with(LocalDensity.current) { LearnRunTheme.spacing.sm.toPx() }
     val axisWidth = with(LocalDensity.current) { sizes.chartStroke.toPx() / 2 }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    // plotStart: 여러 차트를 위아래로 쌓을 때 plot 왼쪽을 맞추려고 바깥에서 주는 최소 시작 위치(px).
     val left =
         maxOf(
+            plotStart,
             padding,
             (yLabels.maxOfOrNull { it.second.size.width } ?: 0) + gap,
             (

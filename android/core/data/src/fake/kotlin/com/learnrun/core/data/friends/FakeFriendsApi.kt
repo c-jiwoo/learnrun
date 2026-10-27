@@ -269,7 +269,7 @@ class FakeFriendsApi(
     )
 
     companion object {
-        const val SHARE_BASE_URL = "https://k15e104.p.ssafy.io/f/"
+        const val SHARE_BASE_URL = "https://learn-run.run/f/"
         private val JSON = "application/json".toMediaType()
         private val LIVE = setOf(Status.PENDING, Status.REJECTED)
         private const val REISSUE_SEED = 14L

@@ -27,7 +27,7 @@ class FriendsPropertiesTest {
         new FriendsProperties.CodeMissRate(10, Duration.ofHours(1)), properties.codeMissRate());
     assertEquals("0 0 4 * * *", properties.expiryJob().cron());
     assertEquals(Duration.ofDays(30), properties.expiryJob().retention());
-    assertEquals("https://k15e104.p.ssafy.io/f/ABCD2345", properties.shareUrl("ABCD2345"));
+    assertEquals("https://learn-run.run/f/ABCD2345", properties.shareUrl("ABCD2345"));
     assertEquals(FriendsProperties.PushProvider.LOG, properties.push().provider());
     assertFalse(properties.push().fcmReady());
   }
@@ -67,7 +67,7 @@ class FriendsPropertiesTest {
         BindException.class, () -> bind(Map.of("learnrun.friends.request-rate.limit", "0")));
     assertThrows(
         BindException.class,
-        () -> bind(Map.of("learnrun.friends.share-base-url", "https://k15e104.p.ssafy.io/f")));
+        () -> bind(Map.of("learnrun.friends.share-base-url", "https://learn-run.run/f")));
   }
 
   private static FriendsProperties bind(Map<String, String> values) {
