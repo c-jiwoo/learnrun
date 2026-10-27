@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunConfirmDialog
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.tracking.MetronomeView
 import com.learnrun.core.domain.tracking.PolicyView
@@ -68,13 +69,17 @@ object RunScreenTags {
     const val METRONOME_SUGGESTION = "run_metronome_suggestion"
 }
 
-/** app 모듈이 쓰는 달리기 화면 진입점. [onFinished]로 009 결과 화면에 runId를 넘긴다. */
+/**
+ * app 모듈이 쓰는 달리기 화면 진입점. [onFinished]로 009 결과 화면에 runId를 넘긴다.
+ * [assessmentSlot]은 003 측정 정보와 단일 탭 종료를 연결하며, 다른 feature 모듈을 직접 참조하지 않는다.
+ */
 @Composable
 fun RunRoute(
     viewModel: RunViewModel,
     onFinished: (RunId) -> Unit,
     modifier: Modifier = Modifier,
     policySlot: @Composable (PolicyView) -> Unit = {},
+    assessmentSlot: (@Composable (AssessmentHudState, onStop: () -> Unit) -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
@@ -93,12 +98,14 @@ fun RunRoute(
         onSetMetronome = viewModel::setMetronome,
         modifier = modifier,
         policySlot = policySlot,
+        assessmentSlot = assessmentSlot,
     )
 }
 
 /**
  * 달리기 화면(FR-002·FR-003, T047). 목표 종류에 따라 남은 시간 또는 남은 거리를 가장 크게 보여 준다.
- * 종료는 1.5초 길게 눌러야 한다. 정책 화면 값(007 구간 등)은 [policySlot]으로 그린다.
+ * 일반 달리기는 1.5초 길게 눌러 종료하고 측정은 [assessmentSlot]의 전용 버튼으로 종료한다.
+ * 정책 화면 값(007 구간 등)은 [policySlot]으로 그린다.
  */
 @Composable
 fun RunScreen(
@@ -113,6 +120,7 @@ fun RunScreen(
     policySlot: @Composable (PolicyView) -> Unit = {},
     gaugeSlot: @Composable (RunSessionSnapshot) -> Unit = { PaceGauge(it.targetPace, it.currentPaceSecPerKm, it.paceState) },
     extraSlot: @Composable (RunSessionSnapshot) -> Unit = {},
+    assessmentSlot: (@Composable (AssessmentHudState, onStop: () -> Unit) -> Unit)? = null,
 ) {
     Column(
         modifier =
@@ -125,11 +133,18 @@ fun RunScreen(
         state.notices.forEach { notice -> NoticeCard(notice, onDismiss = { onDismissNotice(notice) }) }
         val snapshot = state.snapshot
         if (snapshot != null) {
+            val assessment = (snapshot.policyView as? AssessmentHudState)?.takeIf { assessmentSlot != null }
             StatusLine(snapshot)
-            BigNumbers(snapshot)
-            gaugeSlot(snapshot)
+            if (assessment != null) {
+                assessmentSlot?.invoke(assessment) {
+                    if (snapshot.state != RunSessionState.FINISHING) onFinish()
+                }
+            } else {
+                BigNumbers(snapshot)
+                gaugeSlot(snapshot)
+            }
             SecondaryMetrics(snapshot)
-            snapshot.policyView?.let { policySlot(it) }
+            if (assessment == null) snapshot.policyView?.let { policySlot(it) }
             if (state.metronomeSuggested && !snapshot.metronome.enabled) MetronomeSuggestion(onTurnOn = { onSetMetronome(true) })
             MetronomeRow(snapshot.metronome, onSetMetronome)
             extraSlot(snapshot)
@@ -147,7 +162,7 @@ fun RunScreen(
                     modifier = Modifier.testTag(RunScreenTags.PAUSE),
                 )
             }
-            HoldToFinishButton(onFinish = onFinish, enabled = snapshot.state != RunSessionState.FINISHING)
+            if (assessment == null) HoldToFinishButton(onFinish = onFinish, enabled = snapshot.state != RunSessionState.FINISHING)
         }
     }
     state.recovery?.let { prompt ->

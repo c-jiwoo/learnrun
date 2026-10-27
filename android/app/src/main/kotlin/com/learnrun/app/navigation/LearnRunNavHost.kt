@@ -92,6 +92,7 @@ import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.WindForecast
+import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -117,6 +118,7 @@ import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 import com.learnrun.feature.foundation.permission.rememberPermissionActionLauncher
 import com.learnrun.feature.friends.navigation.FriendsRoutes
 import com.learnrun.feature.interval.plan.IntervalPlanSection
+import com.learnrun.feature.interval.result.IntervalResultSection
 import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
 import com.learnrun.feature.prerun.PreRunDestination
@@ -132,12 +134,16 @@ import com.learnrun.feature.prerun.usecase.StartRun
 import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailViewModel
+import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
+import com.learnrun.feature.records.growth.GrowthRoute
+import com.learnrun.feature.records.growth.GrowthViewModel
 import com.learnrun.feature.records.list.RecordsEntry
 import com.learnrun.feature.records.list.RecordsListRoute
 import com.learnrun.feature.records.list.RecordsListViewModel
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
 import com.learnrun.feature.records.summary.SummaryViewModel
+import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
@@ -264,9 +270,12 @@ fun LearnRunNavHost(
             entry: ReportEntry,
             onClose: () -> Unit,
             onOpenAssessment: (runId: String) -> Unit,
+            onOpenDetails: () -> Unit,
         ) -> Unit
     )? =
         null,
+    // 009 지표 그래프(결과 화면 "자세히 보기"·011 기록 상세 그래프). null이면 등록하지 않는다.
+    metricsScreen: (@Composable (runId: String, onBack: () -> Unit) -> Unit)? = null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
     // 012 설정 > 달리기 알림(FR-021). null이면 자리 표시를 보인다.
     notificationSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
@@ -311,6 +320,7 @@ fun LearnRunNavHost(
     // 014 친구 화면과 링크로 받은 친구 코드. friendsEnabled가 꺼져 있으면 쓰지 않는다.
     friends: FriendsScreens? = null,
     pendingFriendCodes: PendingFriendCodeStore? = null,
+    distanceMilestones: DistanceMilestoneRepository? = null,
 ) {
     // 계정 전환·로그아웃 때 캐시와 진행 중 명령을 함께 버린다. 다른 탭으로 이동할 때는 유지한다.
     val recordsOwner =
@@ -518,6 +528,11 @@ fun LearnRunNavHost(
                                 }
                             Column {
                                 LearnRunTextButton(
+                                    "성장세 보기",
+                                    { navController.navigate(RecordsDestinations.GROWTH) },
+                                    Modifier.padding(horizontal = LearnRunTheme.spacing.screenHorizontal).testTag("records_open_growth"),
+                                )
+                                LearnRunTextButton(
                                     text = stringResource(com.learnrun.feature.records.R.string.album_title),
                                     onClick = {
                                         navController.navigate(
@@ -527,28 +542,36 @@ fun LearnRunNavHost(
                                         )
                                     },
                                 )
-                                RecordsListRoute(
-                                    model,
-                                    onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
-                                    onContinue = { entry ->
-                                        val pending = entry.pending
-                                        val route =
-                                            when {
-                                                entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
-                                                pending != null -> AssessmentRoutes.pending(pending)
-                                                else -> LearnRunRoutes.FIRST_ASSESSMENT_START
-                                            }
-                                        navController.navigate(route)
-                                    },
-                                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
-                                    summaryViewModel =
-                                        viewModel<SummaryViewModel>(
-                                            recordsOwner,
-                                            key = "records-summary",
-                                        ) {
-                                            SummaryViewModel(records)
+                                Box(Modifier.weight(1f)) {
+                                    RecordsListRoute(
+                                        model,
+                                        onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                        onContinue = { entry ->
+                                            val pending = entry.pending
+                                            val route =
+                                                when {
+                                                    entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
+                                                    pending != null -> AssessmentRoutes.pending(pending)
+                                                    else -> LearnRunRoutes.FIRST_ASSESSMENT_START
+                                                }
+                                            navController.navigate(route)
                                         },
-                                )
+                                        onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                        cumulativeDistanceViewModel =
+                                            distanceMilestones?.let { repository ->
+                                                viewModel<CumulativeDistanceViewModel>(recordsOwner, key = "records-cumulative-distance") {
+                                                    CumulativeDistanceViewModel(repository)
+                                                }
+                                            },
+                                        summaryViewModel =
+                                            viewModel<SummaryViewModel>(
+                                                recordsOwner,
+                                                key = "records-summary",
+                                            ) {
+                                                SummaryViewModel(records)
+                                            },
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -585,7 +608,16 @@ fun LearnRunNavHost(
                         RecordDetailRoute(
                             model,
                             onBack = { navController.popBackStack() },
-                            onOpenGraph = { runId -> onOpenRecordGraph?.invoke(runId) ?: run { graphUnavailable = true } },
+                            onOpenGraph = { runId ->
+                                when {
+                                    onOpenRecordGraph != null -> onOpenRecordGraph(runId)
+
+                                    // 011 상세에서 지난 기록의 009 지표 그래프를 연다(009 FR-028).
+                                    metricsScreen != null -> navController.navigate(ReportRoutes.metrics(runId.toString()))
+
+                                    else -> graphUnavailable = true
+                                }
+                            },
                             onContinueAssessment = { runId -> navController.navigate(AssessmentRoutes.result(runId)) },
                             assessmentExertion = assessmentExertion,
                         )
@@ -593,7 +625,19 @@ fun LearnRunNavHost(
                         DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                     }
                 },
-                growthScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                growthScreen = {
+                    if (signedIn && stageAccountId != null && records != null) {
+                        key(stageAccountId) {
+                            val model =
+                                viewModel<GrowthViewModel>(recordsOwner, key = "records-growth") {
+                                    GrowthViewModel(records)
+                                }
+                            GrowthRoute(model, onBack = { navController.popBackStack() })
+                        }
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                    }
+                },
                 albumScreen = { rawMonth ->
                     val account = stageAccountId
                     if (signedIn && account != null && records != null && albumCards != null) {
@@ -851,8 +895,13 @@ fun LearnRunNavHost(
                                 entry,
                                 { navController.closeReport(runId, entry, isAssessment = false, routes = reportExitRoutes) },
                                 { id -> navController.closeReport(id, entry, isAssessment = true, routes = reportExitRoutes) },
+                                { navController.navigate(ReportRoutes.metrics(runId)) },
                             )
                         }
+                    },
+                metricsScreen =
+                    metricsScreen?.let { screen ->
+                        { runId -> screen(runId) { navController.popBackStack() } }
                     },
             )
             // 003 측정 결과·사다리 제안·실력 재기.
@@ -1021,6 +1070,15 @@ private fun LearnRunBottomBar(
         }
     }
 }
+
+/**
+ * 009 결과 화면 slot. 인터벌 자리에 009 기본 렌더러 대신 007 `IntervalResultSection`을 꽂는다.
+ * feature 모듈끼리 의존하지 않도록 app에서 잇는다.
+ */
+val ResultSlots: ResultScreenSlots =
+    ResultScreenSlots(
+        intervalSection = { model -> IntervalResultSection(model.intervals, model.summary) },
+    )
 
 /**
  * 006 달리기 화면 `policySlot`에 정책별 화면 조각을 꽂는다. feature 모듈끼리 의존하지 않도록 app에서 잇는다.

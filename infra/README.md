@@ -1,15 +1,18 @@
-# EC2 개발 서버 (k15e104.p.ssafy.io)
+# EC2 개발 서버 (learn-run.run, k15e104.p.ssafy.io)
 
 설정은 이 폴더에서 고치고 커밋한다. 서버에서는 `/home/ubuntu/workspace/S15P31E104`에서 `git pull`만 하고, 직접 고치는 건 env 파일뿐이다.
 
 | 구성 | 설치 | 위치 |
 | --- | --- | --- |
-| nginx | 호스트(apt) | `nginx/learnrun-http.conf`(80)·`nginx/learnrun.conf`(443) → `/etc/nginx/sites-enabled/` 심볼릭 링크 |
+| nginx | 호스트(apt) | `nginx/learnrun-http.conf`(80, 두 도메인)·`nginx/learnrun.conf`(443, SSAFY 주소)·`nginx/learnrun-domain.conf`(443, learn-run.run) → `/etc/nginx/sites-enabled/` 심볼릭 링크 |
 | Tailscale | 호스트(apt) | 호스트 이름 `k15e104`(`k15e104.tail27f35d.ts.net`) |
 | Jenkins | Docker | `jenkins/` (host network, Tailscale IP:8081에서만 listen. UI는 tailnet에서 `http://k15e104:8081/jenkins/`, 공개는 nginx의 webhook 경로만) |
 | PostgreSQL 16 + API 서버 | Docker | `dev-server/` (API 127.0.0.1:8080 → 공개 `/api/`, PostgreSQL은 tailnet에서 `k15e104:5432`) |
 
 - Jenkins 플러그인은 `jenkins/plugins.txt`에서 관리한다. job 화면의 Stage View와 빌드 화면의 Pipeline Graph로 단계별 진행을 보고, Android lint·컴파일 경고는 빌드 화면의 Warnings에 모인다. 지표는 tailnet에서 `http://k15e104:8081/jenkins/prometheus/`로 본다.
+- 도메인은 두 개다(2026-10-27). 둘 다 같은 EC2(`13.125.35.141`)를 가리킨다.
+  - `learn-run.run`: 가비아에서 산 서비스 도메인. 앱 API(`https://learn-run.run/api/v1/`)와 친구 공유 링크(`/f/`)가 쓴다. `www.learn-run.run`은 apex로 301. DNS는 가비아 DNS 관리에서 `@`·`www` A 레코드로 둔다.
+  - `k15e104.p.ssafy.io`: SSAFY 주소. SSH, GitLab webhook(`/jenkins/project/`), Mattermost 알림 GIF(`/static/ci/`)가 쓴다. `/api/`도 그대로 열어 둔다.
 - SSH는 SSAFY가 준 주소(`ssh K15E104`, `k15e104.p.ssafy.io:22`)로 접속한다.
 - Tailscale은 관리 콘솔 전용이다. Jenkins UI, PostgreSQL, 앞으로 붙일 Redis·Grafana는 tailnet에서만 열고 공개 nginx에 올리지 않는다.
 - 공개는 nginx(80·443)의 `/api/`와 GitLab webhook 경로(`/jenkins/project/`, POST만)뿐이다.
@@ -52,6 +55,11 @@ sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun-http.conf /et
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot certonly --webroot -w /var/www/certbot -d k15e104.p.ssafy.io
 sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun.conf /etc/nginx/sites-enabled/learnrun
+sudo nginx -t && sudo systemctl reload nginx
+
+# 서비스 도메인 learn-run.run(가비아 DNS A 레코드가 EC2를 가리킨 뒤). 80번은 위 learnrun-http.conf가 같이 받는다.
+sudo certbot certonly --webroot -w /var/www/certbot -d learn-run.run -d www.learn-run.run
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun-domain.conf /etc/nginx/sites-enabled/learnrun-domain
 sudo nginx -t && sudo systemctl reload nginx
 
 # Jenkins
