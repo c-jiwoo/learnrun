@@ -86,12 +86,12 @@ Epic: S15P31E104-217
 - [x] T029 [US1] `RecordsReadRepository`의 `pagedList`·`observeDetail`을 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
 - [x] T030 [US1] 목록 화면·ViewModel을 만든다. "새 결과"·"아직 올라가지 않음" 배지, 측정 유효·무효 이유·선택, "실력 재기"로 003 재측정 진입, 기록이 없을 때 온보딩(002)·첫 측정(005 측정 모드 시작)·시작 강도 선택(003) 중 미완료 절차로 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, RecordsListViewModel.kt)
 - [x] T031 [US1] 나의 기록 상단 보상 헤더를 만든다. 012 누적 XP·현재·최고 연속 기록과 004 이번 주 완료 수/N을 읽기만 한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsHeader.kt)
-- [ ] T032 [US1] 상세 화면·ViewModel을 만든다. 거리·총 시간·이동 시간·평균 페이스·1km 구간 페이스·걸음 수·케이던스("측정 안 됨")·칼로리("추정"), 당시 현재·선택 단계와 목표, "목표 페이스로 달린 시간"·통과·"판정 중", 시간 축 전체 이동/최대 연속/달성, 피드백 상태, XP 적립 내역. 진입 때 `markSeen(runId, RECORD_DETAIL)`, "그래프 보기"는 009 `ReportGraphDestination(runId)` (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, RecordDetailViewModel.kt)
+- [x] T032 [US1] 상세 화면·ViewModel을 만든다. 거리·총 시간·이동 시간·평균 페이스·1km 구간 페이스·걸음 수·케이던스("측정 안 됨")·칼로리("추정"), 당시 현재·선택 단계와 목표, "목표 페이스로 달린 시간"·통과·"판정 중", 시간 축 전체 이동/최대 연속/달성, 피드백 상태, XP 적립 내역. 진입 때 `markSeen(runId, RECORD_DETAIL)`, "그래프 보기"는 009 `ReportRoutes.metrics(runId)` (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, RecordDetailViewModel.kt)
 - [x] T033 [US1] 체감 강도 후속 입력을 만든다. 009 `updatePerceivedExertion`만 호출하고 판정·승급·사다리 선택은 다시 계산하지 않는다. 무효 측정은 입력을 요구하지 않고, 유효 측정의 미완료 사다리 선택은 003으로 이어 준다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/PerceivedExertionInput.kt)
 
 **Checkpoint**: fakeDebug에서 목록·상세가 독립적으로 동작한다. 이 상태가 MVP다.
 
-**연결 대기**: T031은 012의 실제 보상 조회 구현, T032는 009의 그래프 화면·목적지(T067) 연결을 남겨 둔다. 헤더·상세 화면과 연결 지점은 구현하되, 임시 값이나 준비 안내만으로 해당 태스크를 완료 처리하지 않는다.
+**연결 확인 (2026-10-27)**: T031은 012의 실제 누적 XP·연속 기록과 004 주간 안내를 읽는다. T032는 012의 저장된 run별 XP를 `RecordXpReader`로 읽고, 009의 실제 `ReportRoutes.metrics(runId)`로 이동한다. Room 저장·보충·계정 전환과 상세→그래프→동일 상세 복귀를 검증했다. 실행 결과와 한계는 [verification.md](verification.md)에 남겼다.
 
 ---
 
@@ -281,7 +281,7 @@ Epic: S15P31E104-217
 
 ### 다른 spec과의 의존
 
-- 009 의존: `observeCards`·카드 원본(T066, T068), `ReportGraphDestination`(T032), `updatePerceivedExertion`(T033), `TargetDistanceMeasurement`(T028, T046). fake로 먼저 검증하고 T096에서 바꾼다.
+- 009 의존: `observeCards`·카드 원본(T066, T068), `ReportRoutes.metrics(runId)`(T032), `updatePerceivedExertion`(T033), `TargetDistanceMeasurement`(T028, T046). fake로 먼저 검증하고 T096에서 바꾼다. T032 그래프 목적지는 실제 구현 연결을 확인했다.
 - 009가 011에 의존: `LineChart`·`BarChart` 기본형(T012·T013)을 009 `SyncedMetricCharts`가 재사용·확장한다. `DistanceMilestone`은 011 소유다. 009의 축하는 Phase 6(T056~T061) 뒤에 실제 연동되고, 009는 `celebratedAt`만 쓴다. "새 결과" 해제는 T025의 `ResultSeenRepository`를 쓴다. 009 일정이 앞서면 Phase 6을 US2 다음으로 당긴다.
 - 002·013이 011에 의존: `WeightRecordRepository`는 Foundational(T014~T018)에서 구현한다. 002 온보딩·목표 변경 입력은 `addManual(input, ONBOARDING / GOAL_CHANGE)`만 부르고 프로필 `currentWeightKg`를 직접 patch하지 않는다. 체중 서버 동기화는 Phase 8(T075~T077)이다.
 - 004: `observeWeeklyGuide`(T040, T031). 011은 인정 횟수를 다시 세지 않는다.
