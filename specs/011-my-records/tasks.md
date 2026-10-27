@@ -239,7 +239,7 @@ Epic: S15P31E104-217
 
 ### Implementation for User Story 7
 
-- [ ] T087 [US7] `training`·`training_link` schema와 role(앱 API role은 두 schema 쓰기, 학습 파이프라인 role은 `training` 읽기만), `training.training_records`, `training_link.pseudonym_links`·`pseudonym_run_links`·`training_jobs` 표를 만든다 (server/src/main/resources/db/migration/V011_3__training_schemas.sql)
+- [x] T087 [US7] `training`·`training_link` schema와 role(앱 API role은 두 schema 쓰기, 학습 파이프라인 role은 `training` 읽기만), `training.training_records`, `training_link.pseudonym_links`·`pseudonym_run_links`·`training_jobs` 표를 만든다 (server/src/main/resources/db/migration/V32__training_schemas.sql)
 - [ ] T088 [US7] 학습용 기록·가명 링크·작업 영속 계층을 만든다. 금지 필드는 entity·DTO에 열 자체가 없다 (server/src/main/java/com/learnrun/training/TrainingRecordRepository.java, PseudonymLinkRepository.java, TrainingJobRepository.java)
 - [ ] T089 [P] [US7] `TrainingEligibilityPolicy`를 구현한다. run `start.trainingConsentId`의 동의가 지금 GRANTED(현재 문구 버전, 재동의 필요 아님), `startedAt ≥ agreedAt`, 계정 ACTIVE, 링크가 없거나 `revokedAt = null` (server/src/main/java/com/learnrun/training/TrainingEligibilityPolicy.java)
 - [ ] T090 [P] [US7] `TrainingRecordMapper`를 구현한다. FR-029 항목을 `startConditions`·`outcome`·`signals`·`recommendation`·`environment` JSONB로 나누고, 출처는 001 run의 start(005 체크인 포함)·tracking(006 GAP·날씨·음성 기록, 008 피로 신호·`fatigueEvaluation`)·report(009 추천 응답)·judgement 영역을 읽기만 한다. 날짜 대신 `sequenceIndex`·`dayOfWeek`·`startHourLocal`·`daysSincePrevious`, 음성은 `phraseKey`만, 심박은 요약만 담고 없는 값은 null로 둔다 (server/src/main/java/com/learnrun/training/TrainingRecordMapper.java)

@@ -109,7 +109,7 @@ server/src/
 ├── main/resources/db/migration/
 │   ├── V011_1__weight_records.sql
 │   ├── V011_2__distance_milestones.sql
-│   └── V011_3__training_schemas.sql        # training, training_link schema·role
+│   └── V32__training_schemas.sql        # training, training_link schema·role
 └── test/java/com/learnrun/{weight,milestone,training}/
 ```
 
