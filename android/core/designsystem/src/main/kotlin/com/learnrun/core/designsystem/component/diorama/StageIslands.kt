@@ -476,23 +476,26 @@ fun ZoneSky(
                             endY = skyEnd,
                         )
                     }
-                drawRect(sky, size = Size(size.width, skyEnd))
+                drawRect(sky, size = Size(size.width, size.height + bleed))
                 val glowCenter = Offset(GLOW_X.dp.toPx(), GLOW_Y.dp.toPx())
                 val glowRadius = GLOW_RADIUS.dp.toPx()
                 val glow =
                     if (dark) {
                         Brush.radialGradient(
                             0f to SPACE_GLOW,
-                            0.34f to SPACE_GLOW.copy(alpha = 0.12f),
-                            0.64f to Color.Transparent,
+                            0.3f to SPACE_GLOW.copy(alpha = 0.12f),
+                            0.56f to Color.Transparent,
                             center = glowCenter,
                             radius = glowRadius,
                         )
                     } else {
+                        // 시안 캡처에서 잰 햇빛 퍼짐: 가운데에서 멀어질수록 천천히 옅어진다.
                         Brush.radialGradient(
-                            0f to SUN_GLOW,
-                            0.3f to SUN_GLOW.copy(alpha = 0.45f),
-                            0.62f to Color.Transparent,
+                            0f to SUN_GLOW.copy(alpha = 0.95f),
+                            0.2f to SUN_GLOW.copy(alpha = 0.72f),
+                            0.4f to SUN_GLOW.copy(alpha = 0.42f),
+                            0.56f to SUN_GLOW.copy(alpha = 0.27f),
+                            0.85f to Color.Transparent,
                             center = glowCenter,
                             radius = glowRadius,
                         )
@@ -871,7 +874,7 @@ private val SUN_GLOW = Color(0xFFFFF6D8)
 private val SPACE_GLOW = Color(0x597C4DFF)
 private const val GLOW_X = 70f
 private const val GLOW_Y = 60f
-private const val GLOW_RADIUS = 140f
+private const val GLOW_RADIUS = 160f
 private const val DESIGN_WIDTH = 390
 private const val STAR_FIELD_HEIGHT = 760
 private const val STAR_COUNT = 90

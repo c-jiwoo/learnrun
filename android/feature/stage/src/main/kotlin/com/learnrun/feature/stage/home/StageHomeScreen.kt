@@ -265,11 +265,12 @@ private fun HomeScene(
     val statusTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     val topPadding = max(statusTop, LearnRunTheme.sizes.touchTarget) + spacing.xxs
 
-    ZoneSky(stage = current, bleedBottom = true, modifier = Modifier.fillMaxSize()) {
+    // 지도에서 고른 먼 단계·잠긴 단계를 가운데 둘 때는 하늘도 그 지형으로 바꾼다.
+    ZoneSky(stage = center, bleedBottom = true, modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val fullHeight = maxHeight
             // 오프라인 배너가 있으면 시안처럼 섬 띠를 배너 바로 아래에 붙인다.
-            val bandTop = with(density) { topHeight.toDp() } + if (offlinePendingUploads != null) 0.dp else spacing.xl
+            val bandTop = with(density) { topHeight.toDp() } + if (offlinePendingUploads != null) -spacing.xxs else spacing.xl
             val bottomBlock =
                 when {
                     lockedStage != null -> with(density) { lockedHeight.toDp() } + LearnRunTheme.sizes.touchTarget + spacing.xs
