@@ -211,7 +211,7 @@ Epic: S15P31E104-122
 
 **Purpose**: 사다리·주간 안내 복원 endpoint 4개와 서버 측 규칙 검증(research §11, contracts/stage-api.yaml)
 
-- [ ] T076 [P] 서버 규칙이 같은 golden case 파일로 phone과 같은 결과를 내는지 검사하는 테스트를 쓴다 (server/src/test/java/com/learnrun/stage/rule/StageRuleGoldenCaseTest.java)
+- [x] T076 [P] 서버 규칙이 같은 golden case 파일로 phone과 같은 결과를 내는지 검사하는 테스트를 쓴다 (server/src/test/java/com/learnrun/stage/rule/StageRuleGoldenCaseTest.java)
 - [ ] T077 [P] 계약 테스트: 응답이 `stage-api.yaml`과 일치하는지 검사한다 (server/src/test/java/com/learnrun/stage/StageApiContractTest.java)
 - [ ] T078 [P] Testcontainers 테스트: 사다리 같은 id·같은 내용 → DUPLICATE, 다른 내용 → CONFLICT, 교체 `firstStageNumber ≠ 직전 current + 1` → 422 `STAGE_RULE_VIOLATION`, guide runId 집합 두 번 → 합집합, 서버에 없는 run → `REJECTED(RUN_NOT_SYNCED)` (server/src/test/java/com/learnrun/stage/StageSyncIntegrationTest.java)
 - [ ] T079 서버 규칙(시작 번호, `ruleVersion`·사다리별 30단계와 수치 상한을 반영한 `maxStageNumber` 재계산, `promotionApplied` judgement가 같은 사다리·`challengeStageNumber = 이전 current + 1`인지, guide run의 계정·소속 주·인정 여부)을 구현한다 (server/src/main/java/com/learnrun/stage/rule/StageRuleValidator.java)
