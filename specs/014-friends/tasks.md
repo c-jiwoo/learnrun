@@ -73,7 +73,7 @@ Epic: S15P31E104-250
 
 ### Implementation for User Story 1
 
-- [ ] T027 [P] [US1] `FriendCodeGenerator`(SecureRandom, research R4)와 `FriendCodeService`(첫 조회 때 발급, 재발급 시 이전 코드 `revoked_at`, 코드 → ACTIVE 사용자 조회) 구현 (server/src/main/java/com/learnrun/friends/code/)
+- [x] T027 [P] [US1] `FriendCodeGenerator`(SecureRandom, research R4)와 `FriendCodeService`(첫 조회 때 발급, 재발급 시 이전 코드 `revoked_at`, 코드 → ACTIVE 사용자 조회) 구현 (server/src/main/java/com/learnrun/friends/code/)
 - [ ] T028 [P] [US1] `FriendRequestRateLimiter` 구현: 요청 24시간 건수는 `friend_requests.created_at`으로, 코드 조회 실패는 사용자별 메모리 sliding window로 센다. auth `ChallengeRateLimiter` 방식을 따른다 (server/src/main/java/com/learnrun/friends/ratelimit/FriendRequestRateLimiter.java)
 - [ ] T029 [US1] `FriendRequestService` 구현: 쌍 잠금 안에서 data-model 3절 생성 순서(만료 행 `EXPIRED` 전환 포함), 맞요청 수락, accept(양쪽 상한·멱등), reject(멱등). 커밋 뒤 `FRIEND_REQUEST_RECEIVED`·`FRIEND_REQUEST_ACCEPTED`를 `FriendPushPublisher`로 보낸다(`@TransactionalEventListener(AFTER_COMMIT)`) (server/src/main/java/com/learnrun/friends/request/FriendRequestService.java)
 - [ ] T030 [P] [US1] `FriendshipService`(친구 화면 조회: 친구·받은 요청·보낸 요청(REJECTED를 PENDING으로 노출), ACTIVE 상대만, 삭제)와 `FriendBlockService`(차단 시 관계 삭제·요청 정리, 대상 검증, 해제, 목록) 구현 (server/src/main/java/com/learnrun/friends/relation/)
