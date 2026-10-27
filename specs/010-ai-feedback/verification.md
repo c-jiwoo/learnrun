@@ -7,13 +7,14 @@ S15P31E104-214의 11개 task를 구현했다. 아래 감춤 처리 기록은 먼
 - 운영자 전용 보안 체인: 기존 JWT·활성 세션 검증을 재사용하고 Google subject 허용 목록을 검사한다. 미인증 401, 일반 계정 403, 허용된 운영자만 접근한다. 허용 목록은 기본적으로 비어 있다.
 - 생성 설정 변경과 감사 이력: 동시 변경을 잠금으로 직렬화하고 동일 값 재요청에는 이력을 추가하지 않는다. actor는 원문 subject가 아닌 해시다. singleton boolean ID 엔티티에 불필요한 `save`를 호출해 설정 변경이 실패하던 문제도 수정했다.
 - 입력 항목과 현재 동의 문구 버전 불일치 시 기동 중지·호출 차단·운영자 재개 차단을 검증했다. 중지 기간 요청은 재개 후에도 PAUSED로 남는다.
-- 표본 API: 계정·run 식별자와 개별 날짜를 응답에서 제외하고 추출 시점의 입력·문장·상태·지연·버전을 복사한다. V32에서 기존 링크가 있는 표본의 메타데이터를 보완한다. 알 수 없는 과거 메타데이터는 지어내지 않는다. 최신 dev의 V31 체중 migration과 번호가 겹쳐 미배포인 010 migration을 V32로 옮겼다.
+- 표본 API: 계정·run 식별자와 개별 날짜를 응답에서 제외하고 추출 시점의 입력·문장·상태·지연·버전을 복사한다. V33에서 기존 링크가 있는 표본의 메타데이터를 보완한다. 알 수 없는 과거 메타데이터는 지어내지 않는다. dev의 V31 체중·V32 운영 콘솔 및 학습 스키마와 겹치지 않도록 미배포인 010 migration을 V33으로 옮겼다.
 - 부적합 문장 감춤: revision·changeSeq를 증가시키고 반복 감춤은 멱등 처리한다. 이후 적합 판정만으로 문장을 복구하지 않는다. 실제 감춤 응답은 문장을 노출하지 않는다.
 - 90일 정리: 운영 입력·원문 응답·검증 상세·표본 연결은 지우고 결과 문장은 보존한다. 외부 호출 중 정리가 실행돼도 늦은 응답이 민감 필드를 복원하지 않는다. 기존 동의 철회 정리 테스트도 통과했다.
 - 저장 기록: GENERATED·FAILED·REJECTED·TIMED_OUT의 상태별 문장·실패 사유·입력·지연·4개 버전을 검증했다. 재배포 전 대기 요청이 새 템플릿으로 처리되면서 예전 버전을 남기던 문제를 재현하고 실제 호출 직전 버전 갱신으로 수정했다.
 
 ### 자동 검증
 
+- **현재 통합 차단**: 추가 dev(`2ffa2fa0`) 병합 후 010 migration을 V33으로 옮겼다. `spotlessCheck`·`bootJar`는 성공했으나 `FeedbackMigrationEmbeddedPostgresTest` 4개는 `Found more than one migration with version 32`로 실패했다. 원인은 dev에 이미 있는 `V32__admin_console.sql`·`V32__training_schemas.sql` 중복이다. 두 파일은 이번 010 변경 범위에서 수정하지 않았다. 아래 전체 회귀 통과 결과를 이 추가 병합까지 통과한 것으로 해석하면 안 된다.
 - 최신 dev(`2af5b5a2`) 병합 후 V31 체중·V32 표본 migration을 함께 적용해 같은 전체 회귀 명령을 재실행했다. **614개 중 577개 통과, 실패·오류 0개, 건너뜀 37개**, 포맷 검사와 `bootJar` 성공. 기존 건너뜀 27개 외 WeightApiTest 9개·WeightMigrationTest 1개가 Docker 미사용 조건으로 추가 제외됐다. 아래 575개 결과는 병합 전 실행 기록이다.
 - `cd server; ./gradlew spotlessApply spotlessCheck test --tests 'com.learnrun.feedback.*' --no-daemon --max-workers=2 --console=plain --no-configuration-cache`: **120개, 실패·오류·건너뜀 0건**.
 - 서버 전체 회귀: `./gradlew spotlessCheck test bootJar --no-daemon --max-workers=2 --console=plain --no-configuration-cache` 성공. JUnit XML 총 575개 중 **548개 통과, 실패·오류 0개, 건너뜀 27개**다. 건너뜀은 CopernicusTileReadTest 2개(DEM 테스트 자료 미설정), DistanceMilestoneApiTest 7개·DistanceMilestoneMigrationTest 1개·FoundationContractTest 8개·FoundationSyncIntegrationTest 9개다. 건너뛴 검증을 통과로 간주하지 않는다.
