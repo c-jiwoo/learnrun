@@ -8,6 +8,7 @@
 | Tailscale | 호스트(apt) | 호스트 이름 `k15e104`(`k15e104.tail27f35d.ts.net`) |
 | Jenkins | Docker | `jenkins/` (host network, Tailscale IP:8081에서만 listen. UI는 tailnet에서 `http://k15e104:8081/jenkins/`, 공개는 nginx의 webhook 경로만) |
 | PostgreSQL 16 + API 서버 | Docker | `dev-server/` (API 127.0.0.1:8080 → 공개 `/api/`, PostgreSQL은 tailnet에서 `k15e104:5432`) |
+| 로그 검색(Loki·Alloy·Grafana) | Docker | `observability/` (Grafana는 tailnet에서 `http://k15e104:3001/`, Loki는 포트를 열지 않음) |
 
 - Jenkins 플러그인은 `jenkins/plugins.txt`에서 관리한다. job 화면의 Stage View와 빌드 화면의 Pipeline Graph로 단계별 진행을 보고, Android lint·컴파일 경고는 빌드 화면의 Warnings에 모인다. 지표는 tailnet에서 `http://k15e104:8081/jenkins/prometheus/`로 본다.
 - 도메인은 두 개다(2026-10-27). 둘 다 같은 EC2(`13.125.35.141`)를 가리킨다.
@@ -18,7 +19,7 @@
 - 공개는 nginx(80·443)의 `/api/`와 GitLab webhook 경로(`/jenkins/project/`, POST만)뿐이다.
 - ufw: 기본 차단(`default deny incoming`)에 공개 인터페이스는 22·80·443, `tailscale0`은 전부 허용한다. Jenkins는 ufw와 별개로 Tailscale IP에만 listen한다.
 - Docker가 publish한 포트는 ufw를 거치지 않는다. 그래서 기본 publish 주소를 `127.0.0.1`로 두고(`/etc/docker/daemon.json`의 `"ip"`), 관리 포트는 Tailscale IP(`100.117.255.125`)에만 publish한다. 부팅 때 그 IP가 먼저 있어야 하므로 Docker는 tailscaled 다음에 뜬다(`systemd/docker-after-tailscale.conf`).
-- 서버에서만 만드는 파일: `jenkins/jenkins.env`, `dev-server/server.env`. 각 `.example`을 복사해 채운다.
+- 서버에서만 만드는 파일: `jenkins/jenkins.env`, `dev-server/server.env`, `observability/observability.env`. 각 `.example`을 복사해 채운다.
 
 ## 보안 경계
 
@@ -116,6 +117,41 @@ curl -s -u admin:$P -b /tmp/jc -H "$C" -X POST http://100.117.255.125:8081/jenki
 ```bash
 cd /home/ubuntu/workspace/S15P31E104/infra/watchdog && docker compose up -d --build
 ```
+
+## 로그 검색(observability)
+
+API 서버 로그를 Grafana Explore에서 검색한다. 구성·수집기 선택 이유·마스킹 규칙·LogQL 예시는 `observability/README.md`에 있다.
+
+- 서버 컨테이너는 `json-logs` 프로필로 한 줄 JSON 로그를 낸다. 로그는 서버의 `LogRedactor`가 수집 전에 거른다(token·생년월일·위치·경로·심박·체중, userId는 `userHash`로만).
+- Alloy가 Docker json-file 로그 파일을 읽기 전용으로 읽어 `learnrun_service` 라벨이 붙은 컨테이너 로그만 Loki로 보낸다. Docker socket은 붙이지 않는다.
+- Loki 보관 기간은 14일(016 research)이다.
+
+```bash
+cd /home/ubuntu/workspace/S15P31E104/infra
+# 처음 한 번
+# 1) userHash salt(값이 비어 있을 때만 채운다). 한 번 정하면 바꾸지 않는다(바꾸면 이전 로그와 해시가 이어지지 않는다).
+grep -q '^LEARNRUN_LOG_USER_HASH_SALT=.' dev-server/server.env || {
+  sed -i '/^LEARNRUN_LOG_USER_HASH_SALT=/d' dev-server/server.env
+  echo "LEARNRUN_LOG_USER_HASH_SALT=$(openssl rand -hex 32)" >> dev-server/server.env
+}
+
+# 2) Grafana 관리자 비밀번호(처음 기동 때만 반영된다)
+cp -n observability/observability.env.example observability/observability.env
+grep -q '^GF_SECURITY_ADMIN_PASSWORD=.' observability/observability.env || \
+  sed -i "s/^GF_SECURITY_ADMIN_PASSWORD=.*/GF_SECURITY_ADMIN_PASSWORD=$(openssl rand -hex 16)/" observability/observability.env
+
+# 3) Loki·Alloy·Grafana
+cd observability && docker compose up -d && docker compose ps
+
+# 4) API 서버를 JSON 로그·수집 라벨이 붙게 다시 만든다(이 변경이 dev에 배포된 이미지여야 JSON으로 나온다).
+cd ../dev-server && docker compose -p learnrun up -d server
+docker inspect -f '{{index .Config.Labels "learnrun_service"}} {{.HostConfig.LogConfig.Config.labels}}' learnrun-server-1   # "server learnrun_service"
+docker logs --tail=3 learnrun-server-1                                                                                      # JSON 한 줄씩
+```
+
+- 접속: tailnet 기기에서 `http://k15e104:3001/`, `admin` / `observability.env`의 비밀번호. Explore → Loki에서 `{service="server"}`.
+- 공개 인터페이스로 안 열리는지: `ss -ltnp | grep 3001`이 `100.117.255.125:3001`만 보여야 한다.
+- 설정을 바꾼 뒤(`git pull`): `alloy/`·`loki/`·`grafana/provisioning/`은 폴더째 붙어 있어 `docker compose restart <서비스>`로 반영한다. 이미지 버전을 바꿨으면 `docker compose up -d`.
 
 ## 배포와 되돌리기
 

@@ -64,7 +64,8 @@ public class GoogleIdTokenVerifier {
     if (!valid || subject == null || subject.isBlank() || nonce == null || nonce.isEmpty()) {
       throw new GoogleTokenInvalidException();
     }
-    return new GoogleIdentity(subject, nonce);
+    String email = claims.getClaim("email") instanceof String text && !text.isBlank() ? text : null;
+    return new GoogleIdentity(subject, nonce, email);
   }
 
   private boolean hasAllowedAudience(List<String> audience) {

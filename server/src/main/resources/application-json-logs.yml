@@ -1,0 +1,5 @@
+# EC2 컨테이너용. logback-spring.xml이 이 프로필에서 콘솔을 한 줄 JSON(logstash 형식)으로 바꾼다.
+# 배너는 여러 줄 평문이라 JSON 줄 사이에 끼지 않게 끈다.
+spring:
+  main:
+    banner-mode: "off"
