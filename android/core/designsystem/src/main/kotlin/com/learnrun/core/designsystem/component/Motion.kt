@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import kotlinx.coroutines.flow.first
+import kotlin.math.PI
+import kotlin.math.sin
 
 // DESIGN.md `모션`. 화면은 여기 helper와 LearnRunTheme.motion 토큰으로 움직임을 넣는다.
 // 미리보기(LocalInspectionMode)에서는 정지 화면이 비지 않게 끝 상태로 그린다.
@@ -125,13 +127,14 @@ fun Modifier.floating(
         if (LocalInspectionMode.current) return@composed Modifier
         val distance = amplitude ?: motion.floatAmplitude
         val period = periodMillis ?: motion.floatPeriodMillis
-        val phase by rememberInfiniteTransition(label = "floating").animateFloat(
-            initialValue = -1f,
+        // 제자리(0)에서 출발해 위아래로 오간다. 사인 곡선이라 끝에서 저절로 느려진다.
+        val turn by rememberInfiniteTransition(label = "floating").animateFloat(
+            initialValue = 0f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(period / 2, easing = motion.medium.easing), RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(tween(period, easing = LinearEasing), RepeatMode.Restart),
             label = "floatingPhase",
         )
-        graphicsLayer { translationY = phase * distance.toPx() }
+        graphicsLayer { translationY = sin(turn * 2f * PI.toFloat()) * distance.toPx() }
     }
 
 /**
