@@ -803,6 +803,43 @@ class SyncCoordinatorTest {
     // T152: 다른 spec이 등록한 mutation 종류
 
     @Test
+    fun `run 뒤 반응은 batch가 성공한 뒤 보내고 준비 중 응답은 재시도한다`() =
+        runTest {
+            val reaction =
+                FakeRegistered(
+                    "feedback-reaction",
+                    SyncOrderAnchor.Kind(OutboxKind.RUN),
+                    api.calls,
+                    status = 409,
+                    errorCode = "FEEDBACK_NOT_READY",
+                )
+            OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
+            finishedRun()
+
+            coordinator(registered = setOf(reaction)).syncNow()
+
+            assertEquals(listOf("syncRuns", "feedback-reaction"), api.calls)
+            val row = account.outbox().single()
+            assertEquals(SyncState.RETRY, row.state)
+            assertEquals("RETRY:FEEDBACK_NOT_READY", row.lastError)
+            assertEquals(0, account.db.outboxDao().countByKind(OutboxKind.RUN))
+        }
+
+    @Test
+    fun `run 전송이 실패하면 뒤의 반응을 먼저 보내지 않는다`() =
+        runTest {
+            val reaction = FakeRegistered("feedback-reaction", SyncOrderAnchor.Kind(OutboxKind.RUN), api.calls)
+            OutboxWriter(ids).registered(account.db, account.userId, runId, reaction.type) { id -> "$id" }
+            finishedRun()
+            fake.failNext(FakeFoundationApi.Endpoint.SYNC_RUNS, FakeFoundationApi.Failure.Timeout)
+
+            coordinator(registered = setOf(reaction)).syncNow()
+
+            assertEquals(listOf("syncRuns"), api.calls)
+            assertTrue(reaction.acked.isEmpty())
+        }
+
+    @Test
     fun `등록한 종류는 지정한 종류 바로 뒤에 보낸다`() =
         runTest {
             val afterConsent = FakeRegistered("fake-after-consent", SyncOrderAnchor.Kind(OutboxKind.CONSENT), api.calls)
@@ -1089,6 +1126,7 @@ private class FakeRegistered(
     private val calls: MutableList<String>,
     private val status: Int? = null,
     private val prepareError: Exception? = null,
+    private val errorCode: String? = null,
 ) : RegisteredMutation<String>() {
     val acked = mutableListOf<String>()
 
@@ -1100,7 +1138,12 @@ private class FakeRegistered(
         prepareError?.let { throw it }
         return {
             calls += type
-            status?.let { Response.error(it, "{}".toResponseBody()) } ?: Response.success(row.payload)
+            val error =
+                """
+                {"error":{"code":"${errorCode ?: "UNAVAILABLE"}",
+                "message":"test","traceId":"test","details":{}}}
+                """.trimIndent()
+            status?.let { Response.error(it, error.toResponseBody()) } ?: Response.success(row.payload)
         }
     }
 

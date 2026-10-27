@@ -9,6 +9,7 @@ import com.learnrun.core.data.feedback.FeedbackViewDto
 import com.learnrun.core.data.feedback.StubConsentRepository
 import com.learnrun.core.data.feedback.toEntity
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.RunId
@@ -21,6 +22,7 @@ import com.learnrun.core.domain.port.SyncPhase
 import com.learnrun.core.domain.port.SyncStatus
 import com.learnrun.core.domain.records.RecordXpReader
 import com.learnrun.core.domain.records.TargetDistanceState
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.records.RecordsScenario
 import com.learnrun.core.fixtures.records.RecordsScenarios
 import kotlinx.coroutines.CoroutineScope
@@ -247,6 +249,7 @@ class RecordDetailAssemblerTest {
                     consents = StubConsentRepository(),
                     clock = RecordsScenarios.clock(),
                     scope = backgroundScope,
+                    outbox = OutboxWriter(SeededIdGenerator(10066)),
                 )
             val records = RecordsReadRepositoryImpl(account.databases, actualFeedback, Optional.empty())
             val generated =
@@ -274,6 +277,8 @@ class RecordDetailAssemblerTest {
             )
             assertEquals(FeedbackView.Empty(FeedbackEmptyReason.HIDDEN), records.observeDetail(run.id).first()!!.feedback)
             assertEquals(FeedbackView.Empty(FeedbackEmptyReason.HIDDEN), records.observeDetail(run.id).first()!!.feedback)
+            assertNull(account.db.feedbackDao().getReaction(run.id.toString()))
+            assertTrue(account.outbox().none { it.section == "feedback-reaction" })
         }
 
     @Test fun `CADENCE_FRESH projects changed samples rather than returning cached old revision`() =
