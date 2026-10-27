@@ -44,7 +44,7 @@ class InvalidAndReassessFlowTest {
     ) {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
-                AssessmentResultScreen(state = state, onExertionSelected = {}, onNext = {}, onRetry = onRetry)
+                AssessmentResultScreen(state = state, onExertionSelected = {}, onNext = {}, onRetry = onRetry, onRetrySave = {})
             }
         }
     }

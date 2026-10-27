@@ -161,7 +161,9 @@ Epic: S15P31E104-96
 
 - [x] T071 무효 측정 저장 실패를 표시하고 새 측정이 아닌 저장 재시도를 제공한다. 저장 성공 뒤 이력 기반 안내를 계산하며 저장 실패·재시도·기저장 결과 재진입을 검증한다 (T055 오류 처리 수정) (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/, android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/) (S15P31E104-268)
 
-이 항목은 기존 명세의 구현 버그를 추적한다. T062~T065 전체 통합 검증 완료를 대신하지 않는다.
+- [x] T073 T071 리뷰 보완: 저장 재시도 콜백 `onRetrySave`를 필수 인자로 바꾸고 기존 호출부를 명시적으로 연결한다. 저장 실패 화면에서 저장 재시도만 실행되고 새 측정으로 넘어가지 않는 회귀 테스트를 다시 확인한다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt, android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/) (S15P31E104-268)
+
+이 항목들은 기존 명세의 구현 버그를 추적한다. T062~T065 전체 통합 검증 완료를 대신하지 않는다.
 
 ---
 

@@ -1,5 +1,14 @@
 # 003 검증 결과
 
+## 2026-10-27 S15P31E104-268 리뷰 보완
+
+- 범위: T071·T073. `AssessmentResultScreen.onRetrySave`의 빈 기본값을 없애 호출부가 저장 재시도 동작을 반드시 전달하도록 했다. 앱 route는 기존 `retryInvalidSave` 연결을 유지하며, 해당 동작을 사용하지 않는 테스트에서도 콜백을 명시한다.
+- `:feature:assessment:testDebugUnitTest`: 33개 통과, 실패·오류·건너뜀 0. 저장 실패 시 저장 재시도만 호출하고 새 측정을 시작하지 않는 Compose 테스트 포함.
+- `:feature:assessment:ktlintCheck`: 변경 Kotlin 파일로 범위를 제한해 통과.
+- 화면 배치·문구는 변경하지 않았다. 실기기 수동 검증·원격 CI는 실행하지 않았다. 조회 실패 추가 테스트는 선택 사항으로 이번 범위에 포함하지 않았다.
+
+---
+
 - 확인일: 2026-10-20
 - 환경: Windows 11, JDK 21(Gradle 내려받기), Android SDK platform 37·build-tools 37, 에뮬레이터 없음, Docker 꺼짐
 - 범위: quickstart.md의 자동 테스트와 시나리오 표. 실행하지 않은 항목은 보류 사유를 적었다.

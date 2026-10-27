@@ -66,8 +66,8 @@ fun AssessmentResultScreen(
     onExertionSelected: (Int) -> Unit,
     onNext: () -> Unit,
     onRetry: () -> Unit,
+    onRetrySave: () -> Unit,
     modifier: Modifier = Modifier,
-    onRetrySave: () -> Unit = {},
 ) {
     when (state) {
         AssessmentResultUiState.Loading -> {
