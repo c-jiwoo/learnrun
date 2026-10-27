@@ -1,0 +1,181 @@
+Epic: S15P31E104-287
+
+# Tasks: 내부망 전용 어드민 콘솔과 로그·지표 관측
+
+**Input**: `specs/016-admin-console/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
+
+**Prerequisites**: 001 인증(`GoogleIdTokenVerifier`, `AuthChallengeService`, `SessionService`, `AccountDeletionService`), 012 `engagement/metrics.sql`, `web/` 골격(Next.js 16, 디자인 토큰), `infra/` 개발 서버 구성(Tailscale, nginx, Docker 기본 publish 127.0.0.1)
+
+**Tests**: 서버는 운영자 인증·감사·조치·지표를 통합 테스트(embedded PostgreSQL)와 OpenAPI 계약 테스트로 확인한다. 웹은 `pnpm lint`·`typecheck`·`format:check`·`build`를 통과시킨다. 인프라는 설정 검사 명령과 quickstart 수동 확인으로 끝낸다. 테스트 task는 같은 phase의 구현 task 바로 뒤에 두고 같은 MR에서 끝낸다.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: 다른 파일을 건드리고 앞 task에 의존하지 않아 병렬로 할 수 있다
+- **[Story]**: User Story phase의 task에만 붙인다(US1~US4)
+- 경로는 plan의 Project Structure를 따른다
+
+---
+
+## Phase 1: Setup (S15P31E104-288)
+
+**Purpose**: 표·설정·공개 경로 차단·디자인 토큰처럼 모든 phase가 기대는 바탕
+
+- [ ] T001 migration 작성: `operator_sessions`(PK id, `subject_hash` NOT NULL, `email`, `created_at`, `expires_at` CHECK `> created_at`, `revoked_at`, index `subject_hash`), `admin_audit_log`(data-model 2절의 열·CHECK 세 개·index 세 개, `target_user_id` FK 없음). 번호는 dev 마지막 정수 다음(작성 시점 V31) (server/src/main/resources/db/migration/V31__admin_console.sql)
+- [ ] T002 [P] migration 테스트: 두 표와 index 존재, 조치 kind에 reason NULL 거절, SEARCH에 target 거절, FAILED에 failure_code NULL 거절, users 삭제 뒤에도 감사 행 유지 (server/src/test/java/com/learnrun/admin/AdminMigrationEmbeddedPostgresTest.java)
+- [ ] T003 [P] 설정 추가: `learnrun.operator.subjects`(콤마 env `LEARNRUN_OPERATOR_SUBJECTS`, 기본 빈 목록)·`session-ttl=8h`, `learnrun.admin.grafana-url`·`jenkins-url`·`build-commit`, 각각 `OperatorProperties`·`AdminProperties` record와 `@EnableConfigurationProperties`. `server.env.example`에 두 env를 주석과 함께 추가 (server/src/main/resources/application.yml, server/src/main/java/com/learnrun/admin/auth/OperatorProperties.java, server/src/main/java/com/learnrun/admin/AdminProperties.java, infra/dev-server/server.env.example)
+- [ ] T004 [P] 공개 nginx 세 설정에 `location ^~ /api/v1/admin/ { return 404; }`를 `/api/` location보다 앞에 추가하고 이유 주석 (infra/nginx/learnrun-http.conf, infra/nginx/learnrun.conf, infra/nginx/learnrun-domain.conf)
+- [ ] T005 [P] 어드민 화면용 디자인 값 추가: 데스크톱 셸(사이드바 폭, 콘텐츠 최대 폭), 표(행 높이, 헤더 배경, 구분선 색), 배지 상태 색 매핑(정상·탈퇴 대기·성공·실패)을 `DESIGN.md`에 먼저 적고 같은 값을 `@theme`에 옮긴다. `docs/design/screens.md`에 "016 어드민은 Figma 시안 없이 토큰 기반"을 적는다 (DESIGN.md, web/app/globals.css, docs/design/screens.md)
+
+**Checkpoint**: `./gradlew test`가 통과하고 `nginx -t`가 통과한다.
+
+---
+
+## Phase 2: Foundational (S15P31E104-289)
+
+**Purpose**: 운영자 로그인·권한·감사 로그와 어드민 웹 셸. 모든 User Story가 여기에 기댄다(US2는 예외, 아래 Dependencies).
+
+**⚠️ CRITICAL**: 이 phase가 끝나야 US1·US3·US4를 시작한다.
+
+- [ ] T006 `GoogleIdentity`에 nullable `email`을 더하고 기존 2인자 생성자를 유지한다. `GoogleIdTokenVerifier.verify`가 `email` claim을 채운다. `toString`에 email을 넣지 않는다 (server/src/main/java/com/learnrun/auth/GoogleIdentity.java, server/src/main/java/com/learnrun/auth/GoogleIdTokenVerifier.java)
+- [ ] T007 `OperatorTokenService`: 기존 `JwtProperties` 서명 키로 HS256, `token_use=operator`, `sub`=subject SHA-256 hex, `sid`=세션 id, `exp`=`session-ttl` 발급·검증. 앱 `JwtService`의 access·refresh decoder가 이 토큰을 거절하고, 이 decoder가 앱 토큰을 거절한다 (server/src/main/java/com/learnrun/admin/auth/OperatorTokenService.java, server/src/main/java/com/learnrun/admin/auth/OperatorClaims.java)
+- [ ] T008 `OperatorSessionService`: `signIn(GoogleIdentity)`(허용 목록 확인 → `operator_sessions` 행 → 토큰), `logout(sid)`, `authenticate(token)`(서명·만료·폐기·허용 목록을 매 요청 확인, 허용 목록은 subject 해시끼리 비교). 거절된 로그인은 `operator sign-in rejected subjectHash=...`만 로그에 남긴다 (server/src/main/java/com/learnrun/admin/auth/OperatorSessionService.java, server/src/main/java/com/learnrun/admin/auth/AuthenticatedOperator.java)
+- [ ] T009 `AdminSecurityConfig`(`@Order(1)`, `securityMatcher("/api/v1/admin/**")`, stateless, `/api/v1/admin/auth/google` permitAll, 나머지 `ROLE_OPERATOR`), `OperatorAuthenticationFilter`(Bearer → `OperatorSessionService.authenticate`, 실패 시 `401 OPERATOR_UNAUTHENTICATED`를 001 Error 형식으로), `OperatorAuthController`(`POST /admin/auth/google`은 `AuthChallengeService.consume` 뒤 `signIn`, `POST /admin/auth/logout`, `GET /admin/me`), 오류 code 상수 (server/src/main/java/com/learnrun/admin/auth/AdminSecurityConfig.java, server/src/main/java/com/learnrun/admin/auth/OperatorAuthenticationFilter.java, server/src/main/java/com/learnrun/admin/auth/OperatorAuthController.java, server/src/main/java/com/learnrun/admin/AdminErrorCodes.java)
+- [ ] T010 운영자 인증 통합·계약 테스트: 허용 목록 계정 200과 토큰, 허용 목록 밖 403 `OPERATOR_FORBIDDEN`, nonce 재사용 거절, 앱 access token으로 `/admin/me` 401, 운영자 토큰으로 앱 `/me` 401, 만료(주입 Clock 8시간+1분)·로그아웃·허용 목록 제거 뒤 401, 허용 목록 비었을 때 모두 거절, 응답이 contracts/openapi.yaml을 통과 (server/src/test/java/com/learnrun/admin/auth/OperatorAuthIntegrationTest.java)
+- [ ] T011 `AdminAuditService`: `record(operator, kind, targetUserId, reason)`는 호출한 트랜잭션 안에서 쓰고(실패하면 전체 롤백), `recordFailure(...)`는 `REQUIRES_NEW`로 `FAILED` 행을 남긴다. traceId는 `TraceIds` MDC에서 읽는다. `AdminRetentionJob`이 매일 1년 지난 감사 행과 만료 7일 지난 운영자 세션을 지운다 (server/src/main/java/com/learnrun/admin/audit/AdminAuditService.java, server/src/main/java/com/learnrun/admin/audit/AuditKind.java, server/src/main/java/com/learnrun/admin/AdminRetentionJob.java)
+- [ ] T012 [P] 감사 서비스 테스트: 같은 트랜잭션 롤백 시 감사 행도 없음, `recordFailure`는 바깥 롤백과 무관하게 남음, 보관 job 경계(1년 ±1분) (server/src/test/java/com/learnrun/admin/audit/AdminAuditServiceTest.java)
+- [ ] T013 [P] 웹 설정: Next 16 문서(`node_modules/next/dist/docs/`)에서 proxy·cookies·Server Actions·standalone 출력을 먼저 확인한다. `next.config.ts`에 `output: "standalone"`, `experimental.serverActions.allowedOrigins`에 env `ADMIN_ALLOWED_ORIGIN`(tailnet 호스트, research R3), `.env.example`에 `ADMIN_CONSOLE_ENABLED`·`ADMIN_API_BASE_URL`·`ADMIN_ALLOWED_ORIGIN`·`NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `proxy.ts`는 `ADMIN_CONSOLE_ENABLED !== "true"`면 `/admin` 전체 404, 켜져 있으면 `lr_admin` 쿠키 없는 `/admin/**`(login 제외)를 `/admin/login`으로 보낸다 (web/next.config.ts, web/.env.example, web/proxy.ts)
+- [ ] T014 웹 서버 전용 API 클라이언트와 세션: `import "server-only"`, `adminFetch`는 쿠키 토큰을 Bearer로 붙여 `ADMIN_API_BASE_URL`을 부르고 401이면 쿠키를 지우고 `/admin/login`으로 redirect한다. `features/admin/session.ts`(쿠키 읽기·쓰기, research R3 속성). 로그인 Route Handler(`POST`: challenge 발급, `PUT`: idToken 교환 뒤 쿠키, `DELETE`: 로그아웃. 세 메서드 모두 `Origin`이 `ADMIN_ALLOWED_ORIGIN`과 다르면 403) (web/features/admin/api/admin-fetch.ts, web/features/admin/session.ts, web/app/(console)/admin/api/session/route.ts)
+- [ ] T015 [P] 공용 UI 추가: `SidebarNav`, `DataTable`(헤더·행·빈 상태 슬롯), `Badge`(tone), `TextField`, `Pagination`, `EmptyState`, `ErrorState`, `PageHeader`. T005 토큰만 쓰고 hex·임의 크기 없음. `index.ts`에 export (web/components/ui/)
+- [ ] T016 어드민 셸과 로그인 화면: `(console)/admin/layout.tsx`(사이드바: 현황·유저·감사 로그·시스템, 운영자 email, 로그아웃), `login/page.tsx`(Google Identity Services 버튼에 challenge nonce 전달, 권한 없음·만료 안내), `not-found.tsx`, 빈 첫 화면 placeholder (web/app/(console)/admin/layout.tsx, web/app/(console)/admin/page.tsx, web/app/(console)/admin/login/page.tsx, web/features/admin/shell/, web/features/admin/login/)
+- [ ] T017 [P] tailnet 배포: `web/Dockerfile`(pnpm, standalone, node 22 slim, non-root), `infra/admin-web/compose.yaml`(`127.0.0.1:3100:3000`, `learnrun_default` external 네트워크, `ADMIN_API_BASE_URL=http://server:8080`, `ADMIN_CONSOLE_ENABLED=true`, `ADMIN_ALLOWED_ORIGIN=https://k15e104.tail27f35d.ts.net`, env 파일), `admin-web.env.example` (web/Dockerfile, web/.dockerignore, infra/admin-web/compose.yaml, infra/admin-web/admin-web.env.example)
+
+**Checkpoint**: 로컬에서 운영자 계정으로 로그인하면 빈 첫 화면과 사이드바가 보이고, 허용 목록 밖 계정은 안내 화면에 머문다. 웹 검사 네 개가 통과한다.
+
+---
+
+## Phase 3: User Story 1 - 운영자가 내부망에서 로그인해 유저를 찾아본다 (Priority: P1) 🎯 MVP (S15P31E104-290)
+
+**Goal**: 운영자가 유저를 검색하고 상세를 보며, 조회가 감사 로그에 남는다.
+
+**Independent Test**: quickstart 4·5-1~3. 운영자 계정과 일반 계정으로 검색·상세 접근을 비교하고, 상세에 생년월일·좌표·subject가 없으며 감사 행이 남는다.
+
+- [ ] T018 [US1] `AdminUserQuery`: 검색(q가 UUID면 id 일치, 아니면 `nickname ILIKE`(와일드카드 escape), status 필터, `created_at DESC`, 21개 읽어 `hasNext`), 상세(data-model 4절 출처별 SQL. 동의는 kind별 최신, 거리는 `completed IS TRUE`의 `tracking->>'distanceMeters'` 합, 현재 스트릭은 마지막 닫힌 주부터 연속 성공 주 수) (server/src/main/java/com/learnrun/admin/users/AdminUserQuery.java, server/src/main/java/com/learnrun/admin/users/UserDetailView.java, server/src/main/java/com/learnrun/admin/users/UserRowView.java)
+- [ ] T019 [US1] `AdminUserService`·`AdminUserController`: `GET /admin/users`(SEARCH 감사, 검색어 미기록, q 1자면 400), `GET /admin/users/{userId}`(VIEW_USER 감사와 조회를 한 트랜잭션, 없으면 404 `USER_NOT_FOUND`) (server/src/main/java/com/learnrun/admin/users/AdminUserService.java, server/src/main/java/com/learnrun/admin/users/AdminUserController.java)
+- [ ] T020 [US1] 유저 조회 통합·계약 테스트: 닉네임 부분 일치·대소문자·`%` escape, UUID 일치, status 필터, 20개 경계 `hasNext`, 상세 각 필드(seed한 동의·스테이지·달리기·스트릭·XP·친구), 응답 본문에 `birth`·`provider`·`routePoints`·`latitude` 문자열 없음, 감사 행(SEARCH는 target NULL, VIEW_USER는 target), 감사 쓰기 실패 시 500·결과 없음, 계약 통과 (server/src/test/java/com/learnrun/admin/users/AdminUserIntegrationTest.java)
+- [ ] T021 [P] [US1] 유저 목록 화면: 검색 입력(2자 미만 안내), 상태 필터, `DataTable`(닉네임·가입일 KST·상태 배지), `Pagination`, 불러오는 중·빈 결과("찾는 유저가 없어요")·오류 상태. 검색 조건은 URL query로 둔다 (web/app/(console)/admin/users/page.tsx, web/features/admin/users/)
+- [ ] T022 [US1] 유저 상세 화면: 계정(가입일·상태·탈퇴 대기면 요청일·삭제 예정일), 동의 표, 스테이지, 달리기 요약(km 소수 1자리), 스트릭·XP, 친구 수 카드. 없는 유저는 404 화면 (web/app/(console)/admin/users/[userId]/page.tsx, web/features/admin/users/user-detail.tsx)
+
+**Checkpoint**: US1만으로 문의 대응용 조회가 된다.
+
+---
+
+## Phase 4: User Story 2 - 운영자가 서버 로그와 지표를 본다 (Priority: P2) (S15P31E104-291)
+
+**Goal**: tailnet에서 Grafana로 로그 검색, 기본 대시보드, 알림을 쓴다.
+
+**Independent Test**: quickstart 6. 어드민 웹 없이 관측 스택만으로 traceId 로그 검색·대시보드·알림을 확인한다.
+
+- [ ] T023 [US2] 서버 지표·로그: `spring-boot-starter-actuator`·`micrometer-registry-prometheus` 추가와 `gradle.lockfile` 갱신, `management.server.port=8081`·노출 `health,info,prometheus`, 앱 `SecurityConfig`에 `EndpointRequest.toAnyEndpoint()` permitAll, `logging.pattern.correlation`으로 traceId 출력 (server/build.gradle.kts, server/gradle.lockfile, server/src/main/resources/application.yml, server/src/main/java/com/learnrun/auth/SecurityConfig.java)
+- [ ] T024 [P] [US2] 관리 포트 테스트: 관리 포트 `/actuator/prometheus`에 `http_server_requests_seconds`가 있고 uri tag에 UUID가 없음, 8080의 `/actuator/**`는 404, 로그 한 줄에 traceId가 들어가고 마스킹이 유지됨 (server/src/test/java/com/learnrun/admin/ManagementEndpointTest.java)
+- [ ] T025 [US2] 관측 compose와 env 예시: research R8 표의 이미지·`mem_limit`, Grafana만 `100.117.255.125:3001` publish, 나머지 publish 없음, `learnrun_default` external, volume, `restart: unless-stopped`, `collect`·`store` profile (infra/observability/compose.yaml, infra/observability/observability.env.example)
+- [ ] T026 [P] [US2] Loki·Alloy 설정: Loki 단일 바이너리 filesystem, `retention_period: 336h`, compactor 삭제 켜기. Alloy는 `discovery.docker`에서 API 서버 컨테이너(`learnrun-server-1`, `learnrun-server-candidate`)만(Jenkins·PostgreSQL 제외, FR-011), `container` label, `level` label 추출, traceId는 structured metadata (infra/observability/loki/config.yaml, infra/observability/alloy/config.alloy)
+- [ ] T027 [P] [US2] Prometheus 설정: R8 scrape 대상 다섯 개, scrape 30초, retention 15일. postgres-exporter용 `pg_monitor` 역할 생성 SQL을 README 절차로 남긴다 (infra/observability/prometheus/prometheus.yml)
+- [ ] T028 [US2] Grafana provisioning: Loki·Prometheus datasource, 대시보드 4개(API: 요청 수·p95·5xx 비율 / Host: CPU·메모리·디스크·컨테이너별 메모리 / PostgreSQL: up·연결 수 / Logs: ERROR 추이·traceId 검색 변수) JSON (infra/observability/grafana/provisioning/datasources/datasources.yaml, infra/observability/grafana/provisioning/dashboards/dashboards.yaml, infra/observability/grafana/dashboards/)
+- [ ] T029 [US2] 알림 provisioning: Mattermost contact point(`$__env{MATTERMOST_WEBHOOK_URL}`), research R10 규칙 세 개, 회복 알림, 반복 4시간 (infra/observability/grafana/provisioning/alerting/)
+
+**Checkpoint**: `docker compose config`, `promtool check config`, `alloy fmt`가 통과하고 quickstart 6이 된다.
+
+---
+
+## Phase 5: User Story 3 - 운영자가 서비스 현황을 한 화면에서 본다 (Priority: P3) (S15P31E104-292)
+
+**Goal**: 첫 화면 현황 지표와 시스템 정보.
+
+**Independent Test**: quickstart 5-2·5-7. seed 데이터로 지표 값이 직접 센 값과 같고, 시스템 정보 커밋이 배포 커밋과 같다.
+
+- [ ] T030 [US3] `MetricsSqlScript`: `classpath:engagement/metrics.sql`을 `-- [SC-...]` 머리줄로 나누고 `:'from'::date`·`:'to'::date`를 named parameter로 바꾼다. 012 파일은 고치지 않는다 (server/src/main/java/com/learnrun/admin/dashboard/MetricsSqlScript.java)
+- [ ] T031 [US3] `AdminDashboardService`·`DashboardController`: data-model 5절 지표(`key`·`label`·`unit` 포함)를 하나씩 따로 계산(실패 시 그 지표만 ERROR, 로그 남김), 날짜는 `Asia/Seoul`, 012 지표는 최근 28일 (server/src/main/java/com/learnrun/admin/dashboard/AdminDashboardService.java, server/src/main/java/com/learnrun/admin/dashboard/DashboardController.java)
+- [ ] T032 [US3] 현황 테스트: `MetricsSqlScript`가 SC-003-a~d·SC-004·SC-005 여섯 조각을 찾음, seed 데이터에서 각 값이 기대값과 같음(KST 자정 경계 포함), 한 지표 SQL을 깨뜨려도 나머지 OK, 계약 통과 (server/src/test/java/com/learnrun/admin/dashboard/AdminDashboardIntegrationTest.java)
+- [ ] T033 [US3] 시스템 정보: Dockerfile `ARG GIT_COMMIT`→`ENV LEARNRUN_BUILD_COMMIT`, Jenkinsfile 배포 단계 `docker build --build-arg GIT_COMMIT=${GIT_COMMIT}`, `SystemInfoController`(`GET /admin/system`, 기동 시각은 `ApplicationReadyEvent`)와 테스트 (server/Dockerfile, Jenkinsfile, server/src/main/java/com/learnrun/admin/system/SystemInfoController.java, server/src/test/java/com/learnrun/admin/system/SystemInfoControllerTest.java)
+- [ ] T034 [P] [US3] 첫 화면: 지표 카드(숫자는 `font-number`, 단위·기간 표기, ERROR면 "불러오지 못했어요"), 012 지표 영역에 목표값(SC-004 ≥ 20%, SC-005 ≥ 70%, 위반 0건) 함께 표시 (web/app/(console)/admin/page.tsx, web/features/admin/dashboard/)
+- [ ] T035 [P] [US3] 시스템 정보 화면: 커밋(짧은 해시와 복사), 기동 시각 KST, Grafana·Jenkins 바로가기 (web/app/(console)/admin/system/page.tsx, web/features/admin/system/)
+
+**Checkpoint**: 첫 화면과 시스템 정보가 동작한다.
+
+---
+
+## Phase 6: User Story 4 - 운영자가 유저 세션을 끊거나 탈퇴 처리하고 기록을 남긴다 (Priority: P3) (S15P31E104-293)
+
+**Goal**: 세션 강제 만료·탈퇴 처리와 감사 로그 화면.
+
+**Independent Test**: quickstart 5-4~6. 시험 유저에게 두 조치를 하고 앱 재로그인·탈퇴 대기·감사 로그를 확인한다.
+
+- [ ] T036 [US4] `AccountDeletionService.requestByOperator(userId)`: `confirm`의 상태 전환·`RETENTION`·`revokeAll`·`AccountDeletionRequested` 이벤트를 private 메서드로 빼서 두 경로가 같이 쓴다. 상태 전환은 조건부 UPDATE(`WHERE status = 'ACTIVE'`)이고 영향 행이 0이면 세션 폐기·이벤트 없이 예외(research R6). 기존 탈퇴 테스트가 그대로 통과해야 한다 (server/src/main/java/com/learnrun/profile/AccountDeletionService.java)
+- [ ] T037 [US4] `AdminUserActionService`·컨트롤러: `POST /admin/users/{id}:revoke-sessions`(`SessionService.revokeAll`, 폐기 수 반환), `POST /admin/users/{id}:request-deletion`(닉네임 확인 422, 탈퇴 대기 409, 본인 409 `SELF_ACTION_FORBIDDEN`는 `operator_sessions.subject_hash`와 `sha256(users.provider_subject)` 비교). 성공은 같은 트랜잭션에 감사, 실패는 `recordFailure` (server/src/main/java/com/learnrun/admin/users/AdminUserActionService.java, server/src/main/java/com/learnrun/admin/users/AdminUserController.java)
+- [ ] T038 [US4] 조치 통합 테스트: 두 세션 폐기 뒤 앱 refresh 401, 탈퇴 처리 뒤 `purgeAt` = 요청 + 30일·세션 폐기·`DeletionEventCollector`에 이벤트, 동시 탈퇴 두 요청 중 하나만 성공·둘 다 감사, 본인·탈퇴 대기·닉네임 불일치·사유 누락/201자 거절과 FAILED 감사, 계약 통과 (server/src/test/java/com/learnrun/admin/users/AdminUserActionIntegrationTest.java)
+- [ ] T039 [US4] `AuditController`: `GET /admin/audit-logs`(KST 날짜 범위, operator email·userId·kind 필터, 최신순 50개), 테스트 포함 (server/src/main/java/com/learnrun/admin/audit/AuditController.java, server/src/main/java/com/learnrun/admin/audit/AdminAuditQuery.java, server/src/test/java/com/learnrun/admin/audit/AuditControllerIntegrationTest.java)
+- [ ] T040 [US4] 유저 상세 조치 UI: Server Action 두 개, 확인 다이얼로그(사유 필수 200자, 탈퇴는 닉네임 재입력), 탈퇴 대기면 탈퇴 버튼 비활성과 삭제 예정일, 결과·오류 안내 후 상세 새로 고침 (web/features/admin/users/actions.ts, web/features/admin/users/user-actions.tsx, web/components/ui/dialog.tsx)
+- [ ] T041 [P] [US4] 감사 로그 화면: 기간·운영자·유저 ID·종류 필터(URL query), `DataTable`(시각 KST·운영자·종류 배지·대상 유저 링크·사유·결과·traceId), `Pagination` (web/app/(console)/admin/audit-logs/page.tsx, web/features/admin/audit/)
+
+**Checkpoint**: 모든 User Story가 독립적으로 동작한다.
+
+---
+
+## Phase 7: Polish & Cross-Cutting Concerns (S15P31E104-294)
+
+- [ ] T042 [P] 운영 문서: `infra/README.md`에 관측 스택·어드민 웹 행 추가, 처음 한 번 절차(observability env, `pg_monitor` 계정, `tailscale serve`, Google Web client origin 등록, 운영자 subject 추가 방법), 메모리 확인과 R11 이전 절차 (infra/README.md)
+- [ ] T043 [P] Jenkins 웹 검사: `web/` 변경 시 `pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm format:check && pnpm build` 단계 추가, web README의 "Jenkins는 아직 web/을 빌드하지 않는다" 문구 수정 (Jenkinsfile, web/README.md)
+- [ ] T044 quickstart 전체를 개발 서버에서 돌리고 결과(접근 경계 curl, 알림 수신, `docker stats`)를 quickstart 끝에 날짜와 함께 기록. 실패 항목은 새 체크박스로 추가 (specs/016-admin-console/quickstart.md)
+- [ ] T045 [P] 010 담당과 운영자 인증 정리: 010 research R11·tasks T052·T057·contracts가 016 운영자 JWT(`AdminSecurityConfig`)를 쓰도록 바꾸는 내용을 정리해 010 담당에게 전달하고, 010 문서 수정 MR 링크를 이 줄에 적는다. 010 US4 구현 전에 끝낸다 (specs/016-admin-console/research.md)
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup(Phase 1)** → **Foundational(Phase 2)** → US1·US3·US4
+- **US2(Phase 4)**: Setup만 있으면 된다. 운영자 인증과 무관해 Phase 2와 나란히 할 수 있다
+- **US3(Phase 5)**: Foundational 뒤. US1과 독립
+- **US4(Phase 6)**: Foundational 뒤. 화면 T040은 US1 상세 화면(T022) 뒤
+- **Polish(Phase 7)**: 원하는 User Story가 끝난 뒤. T044는 전부 끝난 뒤
+
+### 다른 spec 연동(통합 때 확인할 것)
+
+- **001 인증·탈퇴**: `GoogleIdentity`(T006)와 `AccountDeletionService`(T036)는 001 코드다. 동작을 바꾸지 않는 추가만 하고 001 담당(본인)에게 기록한다. `LEARNRUN_GOOGLE_CLIENT_IDS`에 Web client id가 있어야 한다(001 P9 T183).
+- **010 운영자 기능**: 016 `AdminSecurityConfig`가 `/api/v1/admin/**` 전체를 운영자 JWT로 잡는다. 010 T057(앱 토큰 + `ROLE_OPERATOR`)과 같이 둘 수 없어서 010 US4는 016 Phase 2(T009) 뒤에 016 인증·감사를 그대로 쓴다. 010 T052의 403 기대는 401로 바뀐다. 010 문서 수정은 010 담당이 하고 T045로 챙긴다(research R2).
+- **012 지표**: `metrics.sql`을 읽기만 한다. 012가 파일 머리줄 형식(`-- [SC-...]`)을 바꾸면 T030 테스트가 깨진다.
+- **Flyway 번호**: 작성 시점 dev 마지막은 V30이다. 다른 spec이 V31을 먼저 넣으면 다음 번호로 올린다.
+- **인프라**: nginx(T004)·Jenkinsfile(T033, T043)은 공용 설정이라 MR에 적고 팀에 알린다.
+
+### Within Each User Story
+
+- 서버 저장·쿼리 → 서비스·컨트롤러 → 통합 테스트 → 화면 순서다.
+
+## Parallel Example: User Story 1
+
+```text
+# 서버 T018~T020이 끝나면 화면 둘은 나란히
+T021 유저 목록 화면
+T022 유저 상세 화면(같은 features/admin/users 폴더라 파일만 나눈다)
+```
+
+## Parallel Example: User Story 2
+
+```text
+T026 Loki·Alloy 설정
+T027 Prometheus 설정
+T024 관리 포트 테스트
+```
+
+## Implementation Strategy
+
+### MVP First
+
+1. Phase 1 → Phase 2 → Phase 3(US1)
+2. quickstart 4·5-1~3으로 확인한 뒤 배포한다.
+
+### Incremental Delivery
+
+1. US1(조회) → US2(관측) → US3(현황) → US4(조치)
+2. phase 하나가 MR 하나다. phase마다 dev에 합치고 개발 서버에서 확인한다.
