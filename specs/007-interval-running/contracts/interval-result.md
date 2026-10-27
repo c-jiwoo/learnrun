@@ -40,7 +40,7 @@
 
 ## 013 → 007 심박 보충
 
-013이 run의 심박을 채우면 `IntervalHeartRateRecalculator.recalculate(runId)`를 부르거나, 007이 `RunRepository.observe(runId)`에서 `heartRateSamples` 변화를 보고 스스로 부른다. 결과는 구간별 `inHeartRateRangeRatio`만 바뀐 tracking 갱신 1건이다. `inRangeTimeRatio`, 평균, `completed`, `passed`는 바꾸지 않는다.
+013이 run의 심박을 채우면 `IntervalHeartRateRecalculator.recalculate(runId)`를 부르거나, 007이 `RunRepository.observe(runId)`에서 `heartRateSamples` 변화를 보고 스스로 부른다. 결과는 구간별 `inHeartRateRangeRatio`만 바뀐 tracking 갱신 1건이고, 001 심박 보충 묶음(`TrackingSupplement.HeartRate(heartRateSamples, intervals)`)으로 저장한다. 앱은 013 보충 알림(`HeartRateBackfillNotifications`)을 받아 `recalculate`를 부른다. `inRangeTimeRatio`, 평균, `completed`, `passed`는 바꾸지 않는다.
 
 ## 001 계약 1.1.0에서 쓰는 스키마
 

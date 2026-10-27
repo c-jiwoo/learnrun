@@ -21,6 +21,7 @@ import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.LearnRunOnboardingGraph
+import com.learnrun.app.navigation.ResultSlots
 import com.learnrun.app.navigation.RunPolicySlot
 import com.learnrun.app.watch.WatchResultCoordinator
 import com.learnrun.app.watch.WatchSettingsDependencies
@@ -52,10 +53,8 @@ import com.learnrun.feature.engagement.WeeklyGoalCardRoute
 import com.learnrun.feature.engagement.settings.NotificationSettingsRoute
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
-import com.learnrun.feature.interval.result.IntervalResultSection
 import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.report.ResultRoute
-import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.UpdatePerceivedExertionUseCase
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
@@ -226,10 +225,7 @@ class MainActivity : ComponentActivity() {
                                         viewModel = hiltViewModel(),
                                         onClose = onClose,
                                         onOpenAssessment = onOpenAssessment,
-                                        slots =
-                                            ResultScreenSlots(
-                                                intervalSection = { model -> IntervalResultSection(model.intervals, model.summary) },
-                                            ),
+                                        slots = ResultSlots,
                                         // 오늘의 한 장(009 US5). 결과 화면과 같은 nav 항목이라 runId를 같이 받는다.
                                         recordCard = hiltViewModel(),
                                     )
