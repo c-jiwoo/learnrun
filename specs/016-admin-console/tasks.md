@@ -89,6 +89,8 @@ Epic: S15P31E104-287
 - [x] T028 [US2] Grafana provisioning(p95용으로 서버 `management.metrics.distribution.percentiles-histogram.http.server.requests=true` 추가): Loki·Prometheus datasource, 대시보드 4개(API: 요청 수·p95·5xx 비율 / Host: CPU·메모리·디스크·컨테이너별 메모리 / PostgreSQL: up·연결 수 / Logs: ERROR 추이·traceId 검색 변수) JSON (infra/observability/grafana/provisioning/datasources/datasources.yaml, infra/observability/grafana/provisioning/dashboards/dashboards.yaml, infra/observability/grafana/dashboards/)
 - [x] T029 [US2] 알림 provisioning: Mattermost contact point(`$__env{MATTERMOST_WEBHOOK_URL}`), research R10 규칙 세 개, 회복 알림, 반복 4시간 (infra/observability/grafana/provisioning/alerting/)
 
+- [x] T050 [US2] U2 리뷰 반영: `infra/README.md`에 `pg_monitor` 읽기 계정 생성 절차(T027 변경), 5xx 알림의 최소 요청 조건을 "5분 동안 5건 이상"으로 낮추고 summary에 적음(T029 변경), 관리 포트 테스트에 경로 변수가 있는 테스트 전용 endpoint로 `uri` 템플릿과 UUID 미포함을 확인하고 앱 포트 `/actuator/prometheus`는 401(앱 보안 chain이 먼저 끊는다), traceId 줄에서도 마스킹이 유지되는지 단언(T024 변경) (infra/README.md, infra/observability/grafana/provisioning/alerting/rules.yaml, server/src/test/java/com/learnrun/admin/ManagementEndpointTest.java)
+
 **Checkpoint**: `docker compose config`, `promtool check config`, `alloy fmt`가 통과하고 quickstart 6이 된다.
 
 ---

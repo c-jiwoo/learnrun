@@ -117,6 +117,21 @@ curl -s -u admin:$P -b /tmp/jc -H "$C" -X POST http://100.117.255.125:8081/jenki
 cd /home/ubuntu/workspace/S15P31E104/infra/watchdog && docker compose up -d --build
 ```
 
+## 관측 스택(016)
+
+`observability/`에 Loki·Alloy·Prometheus·Grafana와 exporter를 둔다(specs/016-admin-console research R8). Grafana만 tailnet(`http://k15e104:3001`)에 열고 나머지는 docker 네트워크 안에서만 쓴다. 띄우는 전체 절차는 016 Polish(T042)에서 이 절에 더한다.
+
+postgres-exporter는 슈퍼유저가 아니라 `pg_monitor` 역할만 있는 계정을 쓴다. 처음 한 번 만든다.
+
+```bash
+P=$(openssl rand -hex 16)
+docker exec -i learnrun-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d learnrun' <<SQL
+CREATE ROLE learnrun_monitor LOGIN PASSWORD '$P';
+GRANT pg_monitor TO learnrun_monitor;
+SQL
+# observability/observability.env의 DATA_SOURCE_NAME 비밀번호 자리에 $P를 넣는다.
+```
+
 ## 배포와 되돌리기
 
 `dev`에 머지되고 `server/`(또는 `shared/`)가 바뀌었으면 Jenkins가 `learnrun-server:<commit>` 이미지를 만들고 `dev-server/deploy.sh`로 올린다. 새 이미지는 먼저 후보 컨테이너(127.0.0.1:18080)로 띄워 health(`GET /api/v1/consent-documents`)를 보고, 2분 안에 안 뜨면 후보만 지우고 지금 서버는 그대로 둔다. 통과했을 때만 `current`로 바꾸고, 교체 뒤에 실패하면 `previous`로 되돌린다. 손으로 특정 버전으로 돌릴 때도 같은 스크립트를 쓴다.
