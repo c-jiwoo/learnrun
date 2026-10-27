@@ -22,6 +22,7 @@ import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.onboarding.FakeWeightRecordRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -60,7 +61,7 @@ class OnboardingRepositoryImplTest {
     @After
     fun tearDown() = account.close()
 
-    private fun newRepository() = OnboardingRepositoryImpl(account.databases, OutboxWriter(ids), api, clock)
+    private fun newRepository() = OnboardingRepositoryImpl(account.databases, OutboxWriter(ids), api, clock, FakeWeightRecordRepository())
 
     private fun goalPatch(goal: Goal) =
         ProfilePatch(axis = Patch.Set(goal.axis), targetDistanceMeters = Patch.Set(null), goal = Patch.Set(goal))
@@ -111,6 +112,7 @@ class OnboardingRepositoryImplTest {
 
             assertEquals(Experience.PAST, profile()!!.experience)
             assertEquals(1, profileOutbox().size)
+            assertEquals(1, account.outbox().count { it.kind == OutboxKind.REGISTERED })
             assertEquals(OnboardingStep.EXPERIENCE, saved.lastSavedStep)
             assertEquals(RunFixtures.START, saved.startedAt)
             assertEquals(RunFixtures.START.plusSeconds(20), progress()!!.lastSavedAt)

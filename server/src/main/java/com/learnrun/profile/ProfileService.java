@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.auth.AgePolicy;
 import com.learnrun.auth.Nicknames;
+import com.learnrun.onboarding.GoalInputPolicy;
+import com.learnrun.onboarding.GoalViolation;
 import com.learnrun.shared.error.BusinessRuleException;
 import com.learnrun.shared.error.ValidationException;
 import com.learnrun.shared.model.Axis;
@@ -17,6 +19,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -45,8 +48,13 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <ul>
  *   <li>필드별 last-write: 서버가 받은 순서대로 적용한다. 생략은 유지, nullable 필드의 명시적 null은 삭제다.
- *   <li>온보딩(weeklyFrequency 저장) 뒤 축·목표·목표 거리·주간 빈도는 GoalChange 예약으로만 바꾼다(422 RESERVATION_REQUIRED).
+ *   <li>스테이지 상태가 생긴 뒤 주간 빈도는 GoalChange 예약으로만 바꾼다(422 RESERVATION_REQUIRED). 축·목표·목표 거리는 스테이지 유무와
+ *       관계없이 바로 바꾼다(002 FR-018 개정, T153).
+ *   <li>축·목표·목표 거리를 바꾸면 저장 전에 002 GoalInputPolicy로 범위를 검사한다. 위반은 422이고 error.code·details.code는
+ *       GoalValidationCode, details.field는 프로필 필드 경로다(T156).
  *   <li>같은 mutationId 재전송은 MutationLedger가 원래 응답을 돌려준다.
+ *   <li>{@code friendSharePromptedAt}(1.2.0)은 한 번 채우면 null로 되돌리지 않는다. 명시적 null은 무시한다(014 data-model
+ *       7절).
  * </ul>
  */
 @Service
@@ -54,8 +62,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProfileService {
   public static final String SCOPE = "profile:patch";
   public static final String RESERVATION_REQUIRED = "RESERVATION_REQUIRED";
-  private static final List<String> RESERVED_FIELDS =
-      List.of("axis", "goal", "targetDistanceMeters", "weeklyFrequency");
+  private static final String WEEKLY_FREQUENCY = "weeklyFrequency";
+  private static final Set<String> GOAL_FIELDS = Set.of("axis", "goal", "targetDistanceMeters");
+  private static final String CURRENT_WEIGHT = "currentWeightKg";
   private static final Set<String> EXPERIENCES = Set.of("NEW", "PAST", "CURRENT");
   private static final Set<String> RUN_MODES = Set.of("PHONE", "PHONE_WATCH", "WATCH");
   private static final Set<String> PHONE_POSITIONS = Set.of("POCKET", "ARMBAND", "HAND");
@@ -71,6 +80,7 @@ public class ProfileService {
   private final MutationLedger ledger;
   private final ChangeLogService changeLog;
   private final Clock clock;
+  private final GoalInputPolicy goalInputPolicy;
 
   @Transactional(readOnly = true)
   public ProfileView get(UUID userId) {
@@ -93,16 +103,17 @@ public class ProfileService {
 
   private ProfileView apply(UUID userId, Map<String, Object> changes) {
     ProfileFields current = load(userId).profile().fields();
-    if (current.weeklyFrequency() != null) {
-      for (String field : RESERVED_FIELDS) {
-        if (changes.containsKey(field)) {
-          throw new BusinessRuleException(
-              RESERVATION_REQUIRED, "목표와 주간 빈도는 다음 주 월요일부터 바뀌도록 예약해 주세요.", Map.of("field", field));
-        }
-      }
+    if (changes.containsKey(WEEKLY_FREQUENCY) && hasStage(userId)) {
+      throw new BusinessRuleException(
+          RESERVATION_REQUIRED,
+          "주간 빈도는 다음 주 월요일부터 바뀌도록 예약해 주세요.",
+          Map.of("field", WEEKLY_FREQUENCY));
     }
     ProfileFields merged = merge(current, changes);
     validate(merged);
+    if (changes.keySet().stream().anyMatch(GOAL_FIELDS::contains)) {
+      checkGoalRange(merged);
+    }
     OffsetDateTime now = clock.instant().truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC);
     long revision =
         Objects.requireNonNull(
@@ -113,6 +124,8 @@ public class ProfileService {
                     goal = CAST(? AS jsonb), weekly_frequency = ?, current_weight_kg = ?, birth_year = ?,
                     default_run_mode = ?, default_phone_position = ?, auto_pause = ?, notification_time = ?,
                     notification_days = CAST(? AS smallint[]), friend_notification_public = ?,
+                    friend_notification_receive = ?, friend_share_prompted_at = ?,
+                    watch_connected = COALESCE(CAST(? AS boolean), watch_connected),
                     revision = revision + 1, updated_at = ?
                 WHERE user_id = ?
                 RETURNING revision
@@ -138,6 +151,12 @@ public class ProfileService {
                     .map(String::valueOf)
                     .collect(Collectors.joining(",", "{", "}")),
                 merged.friendNotificationPublic(),
+                merged.friendNotificationReceive(),
+                merged.friendSharePromptedAt() == null
+                    ? null
+                    : merged.friendSharePromptedAt().atOffset(ZoneOffset.UTC),
+                // ProfileFields가 아니라 Profile에 있는 값이라 merge에 넣지 않는다. 보내지 않으면 null로 두고 유지한다.
+                changes.get("watchConnected"),
                 now,
                 userId));
     if (changes.containsKey("nickname")) {
@@ -183,6 +202,7 @@ public class ProfileService {
     String goal = rs.getString("goal");
     BigDecimal currentWeightKg = rs.getBigDecimal("current_weight_kg");
     LocalTime notificationTime = rs.getObject("notification_time", LocalTime.class);
+    OffsetDateTime sharePromptedAt = rs.getObject("friend_share_prompted_at", OffsetDateTime.class);
     ProfileFields fields =
         new ProfileFields(
             nickname,
@@ -199,7 +219,9 @@ public class ProfileService {
             rs.getBoolean("auto_pause"),
             notificationTime == null ? null : notificationTime.format(TIME_FORMAT),
             days,
-            rs.getBoolean("friend_notification_public"));
+            rs.getBoolean("friend_notification_public"),
+            rs.getBoolean("friend_notification_receive"),
+            sharePromptedAt == null ? null : sharePromptedAt.toInstant());
     Profile profile =
         new Profile(
             user.id(),
@@ -220,6 +242,10 @@ public class ProfileService {
       String name = entry.getKey();
       JsonNode node = entry.getValue();
       JsonNode value = nullable(node);
+      if (name.equals("friendSharePromptedAt") && value == null) {
+        // 한 번 답한 질문을 다시 묻게 되돌리지 않는다. 다른 기기의 늦은 null도 무시한다.
+        continue;
+      }
       Object parsed =
           switch (name) {
             case "nickname" -> Nicknames.normalize(textOrFail(required(name, node), name));
@@ -241,9 +267,14 @@ public class ProfileService {
             case "defaultRunMode" -> enumOf(required(name, node), name, RUN_MODES);
             case "defaultPhonePosition" ->
                 value == null ? null : enumOf(value, name, PHONE_POSITIONS);
-            case "autoPause", "friendNotificationPublic" -> booleanOf(required(name, node), name);
+            case "autoPause",
+                "friendNotificationPublic",
+                "friendNotificationReceive",
+                "watchConnected" ->
+                booleanOf(required(name, node), name);
             case "notificationTime" -> value == null ? null : timeOf(value, name);
             case "notificationDays" -> days(required(name, node));
+            case "friendSharePromptedAt" -> instantOf(value, name);
             default -> throw new ValidationException("알 수 없는 프로필 필드예요.", Map.of("field", name));
           };
       changes.put(name, parsed);
@@ -267,12 +298,20 @@ public class ProfileService {
         pick(changes, "autoPause", current.autoPause()),
         pick(changes, "notificationTime", current.notificationTime()),
         pick(changes, "notificationDays", current.notificationDays()),
-        pick(changes, "friendNotificationPublic", current.friendNotificationPublic()));
+        pick(changes, "friendNotificationPublic", current.friendNotificationPublic()),
+        pick(changes, "friendNotificationReceive", current.friendNotificationReceive()),
+        pick(changes, "friendSharePromptedAt", current.friendSharePromptedAt()));
   }
 
   @SuppressWarnings("unchecked")
   private static <T> T pick(Map<String, Object> changes, String name, T old) {
     return changes.containsKey(name) ? (T) changes.get(name) : old;
+  }
+
+  private boolean hasStage(UUID userId) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM stage_states WHERE user_id = ?)", Boolean.class, userId));
   }
 
   /** 합친 결과의 필드 간 규칙(data-model 2절). Android UserProfile.validate와 같은 규칙이다. */
@@ -299,6 +338,29 @@ public class ProfileService {
     }
     if (!issues.isEmpty()) {
       throw new ValidationException("프로필 값이 서로 맞지 않아요.", Map.of("fields", issues));
+    }
+  }
+
+  // 합친 결과로 검사한다. 체중 축이면 저장된 현재 체중과 목표 체중을 비교하지만, 현재 체중 자체(없음·범위)는 보지 않는다.
+  // 현재 체중은 011 체중 기록이 채우는 값이라 목표 PATCH가 그 순서·값에 막히면 안 된다. 같은 이유로 currentWeightKg만 바꾸는
+  // PATCH도 목표를 다시 검사하지 않는다(목표 체중에 닿은 사용자의 체중 입력을 막지 않는다).
+  private void checkGoalRange(ProfileFields fields) {
+    List<GoalViolation> violations =
+        goalInputPolicy
+            .validate(
+                fields.axis(),
+                fields.targetDistanceMeters(),
+                fields.goal(),
+                fields.currentWeightKg())
+            .stream()
+            .filter(violation -> !violation.field().equals(CURRENT_WEIGHT))
+            .toList();
+    if (!violations.isEmpty()) {
+      GoalViolation violation = violations.get(0);
+      Map<String, Object> details = new LinkedHashMap<>();
+      details.put("code", violation.code());
+      details.put("field", violation.field());
+      throw new BusinessRuleException(violation.code(), "목표 범위를 다시 확인해 주세요.", details);
     }
   }
 
@@ -395,6 +457,16 @@ public class ProfileService {
       return text;
     }
     throw invalid(name);
+  }
+
+  /** RFC3339 시각. 저장 정밀도에 맞춰 밀리초로 자른다. */
+  private static Instant instantOf(JsonNode node, String name) {
+    String text = textOrFail(node, name);
+    try {
+      return OffsetDateTime.parse(text).toInstant().truncatedTo(ChronoUnit.MILLIS);
+    } catch (RuntimeException e) {
+      throw invalid(name);
+    }
   }
 
   private static boolean parsesAsTime(String text) {

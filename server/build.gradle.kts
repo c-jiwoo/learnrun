@@ -38,6 +38,10 @@ dependencies {
     compileOnly("org.projectlombok:lombok")
     annotationProcessor("org.projectlombok:lombok")
     runtimeOnly("org.postgresql:postgresql")
+    // 009 DEM 고도 조회에서 GeoTIFF 타일을 읽는다(specs/009-run-result-report/research.md 6절).
+    implementation("mil.nga:tiff:3.0.0")
+    // 005 바람 예보의 격자·발표 시각별 캐시(specs/005-pre-run-checkin research §3). 버전은 Spring Boot BOM을 따른다.
+    implementation("com.github.ben-manes.caffeine:caffeine")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
@@ -66,8 +70,13 @@ val openApiContract = layout.projectDirectory.file("../specs/001-foundation/cont
 // 코치 규칙 원본을 phone·watch와 같은 경로(coach/coach-rules.json)로 resource에 넣는다. 사본을 레포에 두지 않는다.
 val coachRulesSource = layout.projectDirectory.file("../shared/coach/coach-rules.json")
 
+// 012 XP 표 원본과 앱·서버 공용 계약 사례. 표는 resource(engagement/xp-rules.json)로 넣고 사례는 테스트에서만 읽는다.
+val xpRulesSource = layout.projectDirectory.file("../shared/engagement/xp-rules.json")
+val xpRuleCases = layout.projectDirectory.file("../shared/engagement/xp-rule-cases.json")
+
 tasks.processResources {
     from(coachRulesSource) { into("coach") }
+    from(xpRulesSource) { into("engagement") }
 }
 
 tasks.withType<Test> {
@@ -76,4 +85,8 @@ tasks.withType<Test> {
     systemProperty("learnrun.openapi.path", openApiContract.asFile.absolutePath)
     inputs.file(coachRulesSource)
     systemProperty("learnrun.coach.source.path", coachRulesSource.asFile.absolutePath)
+    inputs.file(xpRuleCases)
+    // 012 계약(OpenApiContractValidator.forSpec)이 바뀌면 테스트를 다시 돌린다.
+    inputs.file(layout.projectDirectory.file("../specs/012-streak-xp-notifications/contracts/openapi.yaml"))
+    systemProperty("learnrun.engagement.xp-cases.path", xpRuleCases.asFile.absolutePath)
 }

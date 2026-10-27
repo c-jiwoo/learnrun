@@ -64,6 +64,8 @@ object SampleRunGenerator {
             SampleScenario.STAGE_MAX_DURATION -> StageSampleScenarios.maxDuration(factory)
             SampleScenario.STAGE_MAX_LADDER -> StageSampleScenarios.maxLadder(factory)
             SampleScenario.STAGE_LOWER_SELECTION -> StageSampleScenarios.lowerSelection(factory)
+            SampleScenario.STAGE_INTERVAL_SELECTED -> StageSampleScenarios.intervalSelected(factory)
+            SampleScenario.STAGE_GOAL_CHANGE_IMMEDIATE -> StageSampleScenarios.goalChangeImmediate(factory)
         }
     }
 

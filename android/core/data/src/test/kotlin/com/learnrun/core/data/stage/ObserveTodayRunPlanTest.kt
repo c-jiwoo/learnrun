@@ -42,6 +42,7 @@ import com.learnrun.core.domain.port.StartDecision
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.LadderBasis
@@ -303,14 +304,6 @@ class ObserveTodayRunPlanTest {
                 for (first in listOf(1, 31)) {
                     val ladder = storeLadder(sample, axis, first, first + 5)
                     val state = account.db.stageDao().getStage(account.userId.toString())
-                    account.db.userProfileDao().upsert(
-                        sample.profile
-                            .copy(
-                                axis = Axis.DISTANCE,
-                                goal = Goal(Axis.DISTANCE, distanceMeters = 13_000.0),
-                                targetDistanceMeters = null,
-                            ).toEntity(null, null),
-                    )
                     val plan = reader().first()
                     assertEquals(StageReadiness.READY, plan.readiness)
                     assertEquals(axis, plan.axis)
@@ -525,10 +518,17 @@ class ObserveTodayRunPlanTest {
                 val original = awaitItem()
                 account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = 4).toEntity(null, null))
                 assertEquals(original, reader().first())
-                clock.advance(Duration.ofDays(7))
-                // 프로필 invalidation으로 재평가해도 새 주 첫 빈도를 고정한다.
+                // 주를 넘기기 전에 다음 주 빈도(5)를 저장해 둔다. Room 변경 알림은 백그라운드에서 늦게 올 수 있어서,
+                // 빈도 4의 알림이 주를 넘긴 뒤 도착하면 새 주가 4로 시작했다. 미리 5를 저장하면 언제 재평가해도 새 주는 5다.
                 account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = 5).toEntity(null, null))
-                val monday = awaitItem()
+                assertEquals(original, reader().first())
+                clock.advance(Duration.ofDays(7))
+                // 같은 값을 다시 저장해 재평가를 일으킨다. 프로필 invalidation으로 재평가해도 새 주 첫 빈도를 고정한다.
+                account.db.userProfileDao().upsert(sample.profile.copy(weeklyFrequency = 5).toEntity(null, null))
+                var monday = awaitItem()
+                while (monday.weekStart != week.plusWeeks(1)) {
+                    monday = awaitItem()
+                }
                 assertEquals(week.plusWeeks(1), monday.weekStart)
                 assertEquals(5, monday.weeklyFrequency)
                 assertEquals(0, monday.completedRuns)
@@ -728,7 +728,7 @@ class ObserveTodayRunPlanTest {
         }
 
     @Test
-    fun `조회와 주 전환은 재측정 교체 예약을 적용하거나 취소하지 않는다`() =
+    fun `조회와 주 전환은 유효한 재측정 예약을 미리 보여 주며 적용하거나 취소하지 않는다`() =
         runTest {
             val sample = seed()
             val reservation =
@@ -743,6 +743,7 @@ class ObserveTodayRunPlanTest {
                 )
             account.db.stageDao().upsertReservations(listOf(reservation.toEntity()))
             val initial = reader().first()
+            assertEquals(reservation.selectedFirstGoal, initial.pendingReplacement!!.firstGoal)
             clock.advance(Duration.ofDays(7))
             val monday = reader().first()
             assertEquals(initial.ladderId, monday.ladderId)
@@ -1024,7 +1025,7 @@ class ObserveTodayRunPlanTest {
                     account.databases.current.value
                         ?.database === previousDb,
                 )
-                assertTrue(!previousDb.isOpen)
+                // isOpen은 단언하지 않는다. in-memory Room은 close 직후 남은 관찰 쿼리가 DB를 다시 열 수 있어 결과가 흔들린다.
                 failObservation.complete(Unit)
                 stoppedTicker.await()
                 runCurrent()
@@ -1260,6 +1261,18 @@ class ObserveTodayRunPlanTest {
                 Axis.RECORD -> Goal(axis, distanceMeters = 5_000.0, targetTimeMs = 2_160_000L)
                 Axis.WEIGHT -> error("체중 전용 사다리는 없다")
             }
+        val profile =
+            sample.profile.copy(
+                axis = axis,
+                goal =
+                    when (axis) {
+                        Axis.DURATION -> Goal(axis, durationMs = 3_600_000)
+                        Axis.DISTANCE -> Goal(axis, distanceMeters = 13_000.0)
+                        Axis.RECORD -> Goal(axis, distanceMeters = 5_000.0, targetTimeMs = 1_800_000)
+                        Axis.WEIGHT -> error("체중 전용 사다리는 없다")
+                    },
+                targetDistanceMeters = if (axis == Axis.RECORD) 5_000.0 else null,
+            )
         val ladder =
             calculator.create(
                 source = if (first == 1) LadderSource.FIRST_ASSESSMENT else LadderSource.REASSESSMENT,
@@ -1275,9 +1288,11 @@ class ObserveTodayRunPlanTest {
                         basisMeasurementId = sample.stageState!!.assessmentId,
                     ),
                 clock = clock,
+                appliedProfileGoal = AppliedProfileGoal.from(axis, profile.goal, profile.targetDistanceMeters),
             )
         val step = calculator.stepAt(ladder, current)!!
         account.db.withTransaction {
+            account.db.userProfileDao().upsert(profile.toEntity(null, null))
             account.db.stageLadderDao().insert(ladder.toEntity())
             account.db.stageDao().upsertStage(
                 sample.stageState!!

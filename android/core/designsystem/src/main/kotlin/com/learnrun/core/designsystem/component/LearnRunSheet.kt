@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -103,6 +105,43 @@ fun LearnRunSheet(
         showHandle = showHandle,
         content = content,
     )
+}
+
+/**
+ * 창 위에 띄우는 하단 시트. 화면 전체를 덮는 레이어를 둘 수 없는 곳(목록 안 항목에서 여는 시트 등)에서 쓴다.
+ * 모양·색·손잡이·안쪽 여백은 [LearnRunSheet]와 같고, 끌어내려 닫기는 Material `ModalBottomSheet`가 맡는다.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LearnRunModalSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        shape = LearnRunTheme.shapes.sheet,
+        containerColor = colors.surface,
+        contentColor = colors.textPrimary,
+        scrimColor = colors.scrim,
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(top = spacing.md, bottom = spacing.section)
+                    .size(LearnRunTheme.sizes.sheetHandleWidth, LearnRunTheme.sizes.sheetHandleHeight)
+                    .clip(LearnRunTheme.shapes.pill)
+                    .background(colors.cardLip),
+            )
+        },
+    ) {
+        Column(
+            Modifier.padding(start = spacing.xl, end = spacing.xl, bottom = spacing.xxl),
+            content = content,
+        )
+    }
 }
 
 @Composable

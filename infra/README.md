@@ -1,0 +1,128 @@
+# EC2 개발 서버 (learn-run.run, k15e104.p.ssafy.io)
+
+설정은 이 폴더에서 고치고 커밋한다. 서버에서는 `/home/ubuntu/workspace/S15P31E104`에서 `git pull`만 하고, 직접 고치는 건 env 파일뿐이다.
+
+| 구성 | 설치 | 위치 |
+| --- | --- | --- |
+| nginx | 호스트(apt) | `nginx/learnrun-http.conf`(80, 두 도메인)·`nginx/learnrun.conf`(443, SSAFY 주소)·`nginx/learnrun-domain.conf`(443, learn-run.run) → `/etc/nginx/sites-enabled/` 심볼릭 링크 |
+| Tailscale | 호스트(apt) | 호스트 이름 `k15e104`(`k15e104.tail27f35d.ts.net`) |
+| Jenkins | Docker | `jenkins/` (host network, Tailscale IP:8081에서만 listen. UI는 tailnet에서 `http://k15e104:8081/jenkins/`, 공개는 nginx의 webhook 경로만) |
+| PostgreSQL 16 + API 서버 | Docker | `dev-server/` (API 127.0.0.1:8080 → 공개 `/api/`, PostgreSQL은 tailnet에서 `k15e104:5432`) |
+
+- Jenkins 플러그인은 `jenkins/plugins.txt`에서 관리한다. job 화면의 Stage View와 빌드 화면의 Pipeline Graph로 단계별 진행을 보고, Android lint·컴파일 경고는 빌드 화면의 Warnings에 모인다. 지표는 tailnet에서 `http://k15e104:8081/jenkins/prometheus/`로 본다.
+- 도메인은 두 개다(2026-10-27). 둘 다 같은 EC2(`13.125.35.141`)를 가리킨다.
+  - `learn-run.run`: 가비아에서 산 서비스 도메인. 앱 API(`https://learn-run.run/api/v1/`)와 친구 공유 링크(`/f/`)가 쓴다. `www.learn-run.run`은 apex로 301. DNS는 가비아 DNS 관리에서 `@`·`www` A 레코드로 둔다.
+  - `k15e104.p.ssafy.io`: SSAFY 주소. SSH, GitLab webhook(`/jenkins/project/`), Mattermost 알림 GIF(`/static/ci/`)가 쓴다. `/api/`도 그대로 열어 둔다.
+- SSH는 SSAFY가 준 주소(`ssh K15E104`, `k15e104.p.ssafy.io:22`)로 접속한다.
+- Tailscale은 관리 콘솔 전용이다. Jenkins UI, PostgreSQL, 앞으로 붙일 Redis·Grafana는 tailnet에서만 열고 공개 nginx에 올리지 않는다.
+- 공개는 nginx(80·443)의 `/api/`와 GitLab webhook 경로(`/jenkins/project/`, POST만)뿐이다.
+- ufw: 기본 차단(`default deny incoming`)에 공개 인터페이스는 22·80·443, `tailscale0`은 전부 허용한다. Jenkins는 ufw와 별개로 Tailscale IP에만 listen한다.
+- Docker가 publish한 포트는 ufw를 거치지 않는다. 그래서 기본 publish 주소를 `127.0.0.1`로 두고(`/etc/docker/daemon.json`의 `"ip"`), 관리 포트는 Tailscale IP(`100.117.255.125`)에만 publish한다. 부팅 때 그 IP가 먼저 있어야 하므로 Docker는 tailscaled 다음에 뜬다(`systemd/docker-after-tailscale.conf`).
+- 서버에서만 만드는 파일: `jenkins/jenkins.env`, `dev-server/server.env`. 각 `.example`을 복사해 채운다.
+
+## 보안 경계
+
+- MR 빌드는 소스 브랜치의 Jenkinsfile·Gradle 스크립트를 그대로 실행한다. Jenkins 컨테이너에는 Testcontainers와 배포에 쓰는 호스트 Docker socket, 개발 서버 env(`/srv/learnrun-env`, 읽기 전용), Jenkins credential이 있어서 MR 빌드에서도 호스트 root 권한과 이 비밀값에 닿을 수 있다.
+- 그래서 빌드는 private 저장소의 `dev` 대상 MR(프로젝트 멤버의 코드)만 돈다. 외부 기여나 fork MR을 받게 되면 빌드용 agent를 따로 두고 Docker socket과 비밀값을 controller에만 남겨야 한다.
+- 개발 서버 비밀값(DB 비밀번호, JWT 서명 키)은 운영 값이 아니다. 운영 서버를 따로 만들 때는 이 Jenkins와 공유하지 않는다.
+
+## 처음 한 번
+
+```bash
+mkdir -p ~/workspace && git clone https://lab.ssafy.com/s15-final/S15P31E104.git /home/ubuntu/workspace/S15P31E104
+cd /home/ubuntu/workspace/S15P31E104/infra
+
+# Docker 기본 publish 주소, tailscaled 다음에 Docker 기동, ufw
+echo '{"ip": "127.0.0.1", "log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "3"}}' | sudo tee /etc/docker/daemon.json
+sudo mkdir -p /etc/systemd/system/docker.service.d
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/systemd/docker-after-tailscale.conf /etc/systemd/system/docker.service.d/after-tailscale.conf
+sudo systemctl daemon-reload && sudo systemctl restart docker
+sudo ufw default deny incoming
+sudo ufw allow 22/tcp && # nginx가 clone 안의 Mattermost 알림 GIF(nginx/static/ci/)를 읽게 한다. /home/ubuntu는 750이라 그룹으로만 연다.
+sudo usermod -aG ubuntu www-data && sudo systemctl restart nginx
+sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow in on tailscale0
+sudo ufw enable && sudo ufw status verbose
+
+# 개발 서버 env, Jenkins env 채우기
+cp dev-server/server.env.example dev-server/server.env
+cp jenkins/jenkins.env.example jenkins/jenkins.env
+# jenkins.env의 GITLAB_WEBHOOK_SECRET이 비어 있으면 Jenkins가 뜨지 않는다(webhook 인증이 꺼지는 걸 막는다).
+
+# nginx 80번(인증서 없이 뜬다) → 인증서 → 443번
+sudo mkdir -p /var/www/certbot
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun-http.conf /etc/nginx/sites-enabled/learnrun-http
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot certonly --webroot -w /var/www/certbot -d k15e104.p.ssafy.io
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun.conf /etc/nginx/sites-enabled/learnrun
+sudo nginx -t && sudo systemctl reload nginx
+
+# 서비스 도메인 learn-run.run(가비아 DNS A 레코드가 EC2를 가리킨 뒤). 80번은 위 learnrun-http.conf가 같이 받는다.
+sudo certbot certonly --webroot -w /var/www/certbot -d learn-run.run -d www.learn-run.run
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun-domain.conf /etc/nginx/sites-enabled/learnrun-domain
+sudo nginx -t && sudo systemctl reload nginx
+
+# Jenkins
+cd jenkins && docker compose up -d --build
+```
+
+인증서 갱신은 certbot 패키지의 systemd timer가 같은 webroot로 한다. 갱신 뒤 nginx reload는 `/etc/letsencrypt/renewal-hooks/deploy/`에 `systemctl reload nginx` 스크립트를 둔다.
+
+## DEM 고도 타일(009)
+
+`POST /api/v1/elevation:lookup`이 읽는 Copernicus DEM GLO-30 타일은 저장소에 넣지 않고 호스트 `/srv/learnrun/dem`에 받아 둔다. API 컨테이너는 이 폴더를 `/data/dem`에 읽기 전용으로 마운트하고 `LEARNRUN_ELEVATION_TILE_DIR=/data/dem`으로 읽는다(`dev-server/compose.yaml`, `deploy.sh` 후보 컨테이너도 같다). 다른 곳에 두려면 compose·`deploy.sh`를 띄우는 셸에 `LEARNRUN_DEM_DIR`를 준다.
+
+- 범위: 위도 N33~N38, 경도 E124~E131 타일(1°×1°, 이름은 남서쪽 모서리). 바다만 있는 타일은 원본에 없어(404) 받지 않는다. 받은 타일 안의 바다 칸은 0m로 나온다.
+- 크기: 타일 하나 수 MB~약 50MB. 육지가 많은 타일만 커서 전체 1~2GB 정도다.
+- 받기: 이미 있는 파일은 건너뛰고, 끝나면 받은 개수와 폴더 크기를 찍는다. 다 받은 뒤 서버를 다시 띄워야 색인한다(색인은 기동 때 한 번).
+
+```bash
+sudo mkdir -p /srv/learnrun/dem && sudo chown ubuntu: /srv/learnrun/dem
+/home/ubuntu/workspace/S15P31E104/infra/dev-server/fetch-dem.sh /srv/learnrun/dem
+cd /home/ubuntu/workspace/S15P31E104/infra/dev-server && docker compose -p learnrun up -d --force-recreate server
+docker logs learnrun-server-1 2>&1 | grep 'DEM 타일'   # "DEM 타일 N개를 색인했어요"
+```
+
+- 라이선스: Copernicus DEM GLO-30은 무료·상업 이용이 가능하지만 출처 표기가 필요하다. 앱 정보 화면 등에 "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"를 넣는다.
+
+## GitLab 연결
+
+- Webhook: `https://k15e104.p.ssafy.io/jenkins/project/learnrun`, Secret token은 `jenkins.env`의 `GITLAB_WEBHOOK_SECRET`, Push events(`dev`)·Merge request events를 켠다.
+- 상태 이름은 `jenkins/build`다. 프로젝트 설정 "Pipelines must succeed"는 켜지 않는다(2026-10-26 결정). 머지 전에 이 상태가 성공인지 확인한다.
+
+## Jenkins 설정 바꾸기
+
+- `jenkins/casc/casc.yaml`(job·trigger·credential): 서버에서 `git pull` 뒤 재시작 없이 반영한다. 돌고 있는 빌드는 끊기지 않는다.
+
+```bash
+P=$(grep ^JENKINS_ADMIN_PASSWORD= jenkins/jenkins.env | cut -d= -f2-)
+C=$(curl -s -u admin:$P -c /tmp/jc http://100.117.255.125:8081/jenkins/crumbIssuer/api/json | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["crumbRequestField"]+":"+d["crumb"])')
+curl -s -u admin:$P -b /tmp/jc -H "$C" -X POST http://100.117.255.125:8081/jenkins/configuration-as-code/reload
+```
+
+- `jenkins/plugins.txt`·`jenkins/Dockerfile`·`jenkins/compose.yaml`: 이미지를 다시 만들어야 한다. 먼저 `/jenkins/quietDown`(POST)으로 새 빌드 시작을 멈추고, 돌던 빌드가 끝나면 `cd jenkins && docker compose up -d --build`. 대기열은 재시작 뒤에도 남는다.
+- 플러그인을 **뺄 때**는 `plugins.txt`에서 지우는 것만으로는 안 된다. 이미 Jenkins 홈 볼륨(`/var/jenkins_home/plugins/`)에 설치돼 있어서, quietDown 뒤 `docker exec jenkins rm -rf /var/jenkins_home/plugins/<이름>.jpi /var/jenkins_home/plugins/<이름>`로 지우고 `docker compose up -d --build`로 다시 띄운다.
+- `Jenkinsfile`은 항상 dev의 것을 쓴다. 머지 전에 시험하려면 Jenkins 빌드 화면의 Replay로 고친 내용을 한 번 돌려 본다.
+
+## Jenkins 감시(infra/watchdog)
+
+빌드를 30초마다 보고, 쓸모없거나 멈춘 빌드를 정리한다. Docker로 띄워 재부팅 뒤에도 다시 뜬다.
+
+- 머지·닫힌 MR의 빌드, 빌드 중 새 커밋이 올라온 MR의 옛 빌드(최신 커밋으로 `/jenkins` 다시 요청), 15분 넘게 로그가 없는 빌드를 중단한다.
+- 대기열에서 머지·닫힌 MR과 같은 MR의 중복 항목을 취소한다.
+- 메모리 여유 1GB 미만, 디스크 85% 이상, Jenkins·GitLab 응답 오류는 상태가 바뀔 때만 남긴다.
+- 기록은 `docker logs jenkins-watchdog`와 `infra/watchdog/log/watchdog.log`(커밋하지 않음)에 남는다.
+
+```bash
+cd /home/ubuntu/workspace/S15P31E104/infra/watchdog && docker compose up -d --build
+```
+
+## 배포와 되돌리기
+
+`dev`에 머지되고 `server/`(또는 `shared/`)가 바뀌었으면 Jenkins가 `learnrun-server:<commit>` 이미지를 만들고 `dev-server/deploy.sh`로 올린다. 새 이미지는 먼저 후보 컨테이너(127.0.0.1:18080)로 띄워 health(`GET /api/v1/consent-documents`)를 보고, 2분 안에 안 뜨면 후보만 지우고 지금 서버는 그대로 둔다. 통과했을 때만 `current`로 바꾸고, 교체 뒤에 실패하면 `previous`로 되돌린다. 손으로 특정 버전으로 돌릴 때도 같은 스크립트를 쓴다.
+
+- 후보도 같은 DB를 쓰므로 Flyway 마이그레이션은 후보가 먼저 적용한다. 실패한 이미지가 적용한 마이그레이션은 되돌리지 않는다.
+
+```bash
+cd /home/ubuntu/workspace/S15P31E104/infra/dev-server && ./deploy.sh <commit>
+```

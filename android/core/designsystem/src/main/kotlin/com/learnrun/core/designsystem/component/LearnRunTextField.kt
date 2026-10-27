@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,13 +26,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
 /**
  * 한 줄 입력 칸. 쉬고 있을 때는 오목한 `field` 면에 얇은 테두리, 초점이 가면 흰 면에 주요 테두리·`focusLip`·바깥 `focusRing`을 두른다.
- * [label]은 칸 위, [suffix]는 칸 안 오른쪽(단위·글자 수)에 둔다. 도움말과 오류 문구는 부르는 화면이 칸 아래에 따로 둔다.
+ * [label]은 칸 위, [suffix]는 칸 안 오른쪽(단위·글자 수)에 둔다. [errorText]를 주면 칸 아래에 오류 문구를 두고 접근성 서비스에도 오류로 읽힌다.
  * [modifier]는 입력 칸 자체에 붙어 test tag와 텍스트 입력 동작을 그대로 받는다.
  */
 @Composable
@@ -43,9 +46,12 @@ fun LearnRunTextField(
     placeholder: String? = null,
     suffix: String? = null,
     isError: Boolean = false,
+    errorText: String? = null,
     enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    val showError = isError || errorText != null
     val colors = LearnRunTheme.colors
     val sizes = LearnRunTheme.sizes
     val shape = LearnRunTheme.shapes.field
@@ -58,11 +64,12 @@ fun LearnRunTextField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        modifier = if (errorText != null) modifier.semantics { error(errorText) } else modifier,
         enabled = enabled,
         singleLine = true,
         textStyle = textStyle,
         keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         interactionSource = interaction,
         cursorBrush = SolidColor(colors.primary.mid),
         decorationBox = { innerTextField ->
@@ -72,7 +79,7 @@ fun LearnRunTextField(
                 }
                 val frame =
                     when {
-                        isError -> Modifier.background(colors.surface).border(sizes.selectionBorder, colors.danger.end, shape)
+                        showError -> Modifier.background(colors.surface).border(sizes.selectionBorder, colors.danger.end, shape)
                         active -> Modifier.background(colors.surface).border(sizes.selectionBorder, colors.primary.mid, shape)
                         else -> Modifier.background(colors.field).border(sizes.fieldBorder, colors.keyLip, shape)
                     }
@@ -82,7 +89,7 @@ fun LearnRunTextField(
                             .fillMaxWidth()
                             .heightIn(min = sizes.field)
                             .then(
-                                if (active && !isError) {
+                                if (active && !showError) {
                                     Modifier
                                         .drawBehind {
                                             val spread = ring.toPx()
@@ -112,6 +119,9 @@ fun LearnRunTextField(
                     if (suffix != null) {
                         Text(text = suffix, style = LearnRunTheme.typography.label, color = colors.textSecondary)
                     }
+                }
+                if (errorText != null) {
+                    Text(text = errorText, style = LearnRunTheme.typography.caption, color = colors.cautionText)
                 }
             }
         },

@@ -9,6 +9,10 @@ import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.UserId
+import com.learnrun.core.domain.model.run.FatigueEvaluation
+import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.FatigueSignalKind
+import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.SyncState
@@ -22,6 +26,7 @@ import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,9 +48,14 @@ class InMemoryRunRepository(
     private val store = MutableStateFlow<Map<RunId, RunRecord>>(emptyMap())
     private val events = MutableSharedFlow<RunCompleted>(extraBufferCapacity = 64)
 
+    // 009 짧은 기록 전송 보류(run_upload_holds) 대신. finish(holdUpload = true)로 확정한 run id다.
+    private val held = MutableStateFlow<Set<RunId>>(emptySet())
+
     override val completedEvents: SharedFlow<RunCompleted> = events.asSharedFlow()
 
     fun records(): List<RunRecord> = store.value.values.sortedByDescending { it.startedAt }
+
+    fun heldRunIds(): Set<RunId> = held.value
 
     override fun observe(id: RunId): Flow<RunRecord?> = store.map { it[id] }.distinctUntilChanged()
 
@@ -56,8 +66,13 @@ class InMemoryRunRepository(
                     .filter { it.kind in query.kinds }
                     .filter { query.fromLocalDate == null || !it.start.localDate.isBefore(query.fromLocalDate) }
                     .filter { query.toLocalDate == null || !it.start.localDate.isAfter(query.toLocalDate) }
-                    .filter { query.beforeStartedAt == null || it.startedAt.isBefore(query.beforeStartedAt) }
-                    .sortedWith(compareByDescending<RunRecord> { it.startedAt }.thenBy { it.id.toString() })
+                    .filter {
+                        query.beforeStartedAt == null || it.startedAt.isBefore(query.beforeStartedAt) ||
+                            (
+                                it.startedAt == query.beforeStartedAt && query.beforeId != null &&
+                                    it.id.toString() < query.beforeId.toString()
+                            )
+                    }.sortedWith(compareByDescending<RunRecord> { it.startedAt }.thenByDescending { it.id.toString() })
                     .take(query.limit)
             }.distinctUntilChanged()
 
@@ -94,15 +109,62 @@ class InMemoryRunRepository(
         return save(run.copy(tracking = run.tracking.merge(patch), syncState = SyncState.PENDING))
     }
 
+    override suspend fun appendFatigueSignals(
+        id: RunId,
+        signals: List<FatigueSignal>,
+    ): DomainResult<Unit> {
+        val run = find(id) ?: return notFound()
+        if (!run.inProgress) return validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
+        val tracking = run.tracking.copy(fatigueSignals = upsert(run.tracking.fatigueSignals, signals) { it.id })
+        return save(run.copy(tracking = tracking, syncState = SyncState.PENDING))
+    }
+
+    override suspend fun updateFatigueHeartRate(
+        id: RunId,
+        expectedSamples: List<HeartRateSample>,
+        evaluation: FatigueEvaluation,
+        driftSignals: List<FatigueSignal>?,
+    ): DomainResult<Unit> {
+        val run = find(id) ?: return notFound()
+        val current = run.tracking.fatigueEvaluation
+        if (run.inProgress || current == null) return validationFailure(ValidationCodes.NOT_ALLOWED, "fatigueEvaluation")
+        if (run.tracking.heartRateSamples.orEmpty() != expectedSamples) {
+            return DomainResult.Failure(DomainError.Conflict("HR_SAMPLES_CHANGED"))
+        }
+        return save(
+            run.copy(
+                tracking =
+                    run.tracking.copy(
+                        fatigueEvaluation = current.withHeartRateFrom(evaluation),
+                        fatigueSignals =
+                            driftSignals?.let { replacement ->
+                                run.tracking.fatigueSignals.filterNot {
+                                    it.kind == FatigueSignalKind.DRIFT
+                                } +
+                                    replacement
+                            } ?: run.tracking.fatigueSignals,
+                    ),
+                syncState = SyncState.PENDING,
+            ),
+        )
+    }
+
     override suspend fun finish(
         id: RunId,
         result: TrackingResult,
         origin: CompletionOrigin,
+        holdUpload: Boolean,
     ): DomainResult<Unit> {
         if (result.validate() is DomainResult.Failure) return validationFailure(ValidationCodes.REQUIRED, "tracking.endedAt")
         val run = find(id) ?: return notFound()
         if (!run.inProgress) return validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
-        val saved = save(run.copy(tracking = result.tracking, syncState = SyncState.PENDING))
+        // Room 구현처럼 008이 별도로 저장한 최신 신호를 종료 snapshot과 합친다.
+        val tracking =
+            result.tracking.copy(
+                fatigueSignals = upsert(result.tracking.fatigueSignals, run.tracking.fatigueSignals) { it.id },
+            )
+        val saved = save(run.copy(tracking = tracking, syncState = SyncState.PENDING))
+        if (saved is DomainResult.Success && holdUpload) held.update { it + id }
         // 저장이 끝난 뒤에만 완료 이벤트를 낸다.
         if (saved is DomainResult.Success) events.emit(RunCompleted(id, origin))
         return saved
@@ -125,8 +187,16 @@ class InMemoryRunRepository(
     ): DomainResult<Unit> {
         val run = find(id) ?: return notFound()
         if (run.inProgress) return validationFailure(ValidationCodes.NOT_ALLOWED, "tracking.endedAt")
-        if (supplement.group in run.supplementedGroups) {
+        if (!supplement.group.appendOnly && supplement.group in run.supplementedGroups) {
             return validationFailure(ValidationCodes.SUPPLEMENT_ALREADY_APPLIED, "supplementedGroups")
+        }
+        if (supplement is TrackingSupplement.HeartRate &&
+            !WatchSampleMerge.keepsAll(run.tracking.heartRateSamples.orEmpty(), supplement.heartRateSamples)
+        ) {
+            return validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
+        }
+        if (supplement is TrackingSupplement.HeartRate && !supplement.keepsIntervals(run.tracking.intervals)) {
+            return validationFailure(ValidationCodes.NOT_ALLOWED, "intervals")
         }
         val updated =
             when (supplement) {
@@ -143,6 +213,16 @@ class InMemoryRunRepository(
                             run.tracking.copy(
                                 fatigueSignals = supplement.fatigueSignals,
                                 fatigueEvaluation = supplement.fatigueEvaluation,
+                            ),
+                    )
+                }
+
+                is TrackingSupplement.HeartRate -> {
+                    run.copy(
+                        tracking =
+                            run.tracking.copy(
+                                heartRateSamples = supplement.heartRateSamples,
+                                intervals = supplement.intervals ?: run.tracking.intervals,
                             ),
                     )
                 }

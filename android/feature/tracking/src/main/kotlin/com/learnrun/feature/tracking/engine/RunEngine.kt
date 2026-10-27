@@ -1,5 +1,6 @@
 package com.learnrun.feature.tracking.engine
 
+import com.learnrun.core.domain.assessment.MeasurementCalculator
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -14,8 +15,10 @@ import com.learnrun.core.domain.model.run.TrackSegment
 import com.learnrun.core.domain.model.run.TrackSegmentKind
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.VoiceLog
+import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
+import com.learnrun.core.domain.report.ShortRunPolicy
 import com.learnrun.core.domain.tracking.AltitudeSource
 import com.learnrun.core.domain.tracking.CompletionEvaluator
 import com.learnrun.core.domain.tracking.ContinuousMovingTracker
@@ -171,6 +174,13 @@ class RunEngine(
 
     // ---------- 시작·이어 가기 ----------
 
+    // 휴대폰+워치로 눌렀지만 워치 확인이 없어 휴대폰만으로 시작했다(013 FR-012). 화면 안내에만 쓴다.
+    private var watchStartFailed = false
+
+    fun markWatchStartFailed() {
+        watchStartFailed = true
+    }
+
     /** FGS가 올라온 뒤 부른다. */
     suspend fun begin() {
         state = RunSessionState.RUNNING
@@ -240,6 +250,11 @@ class RunEngine(
 
     fun onPressure(reading: PressureAltitude) {
         lastBaroAltitude = reading.altitudeMeters
+    }
+
+    /** 달리는 중 바뀐 바람 입력(015 시뮬레이터). 맞바람 판정에만 쓰고 기록의 날씨는 시작 값 그대로 둔다. */
+    fun onWeather(weather: List<WeatherHour>) {
+        headwind.replaceWeather(weather)
     }
 
     /** 휴대폰 걸음 카운터. 케이던스와 멈춤 판정의 걷기 보호에 쓴다. */
@@ -347,7 +362,9 @@ class RunEngine(
             }
         }
         if (state != RunSessionState.RUNNING) {
-            cadence.tick(nowNanos, wallAt(nowNanos), excluded = true)
+            // 사용자가 직접 멈추면 워치에도 PAUSE를 보내 측정이 멈춘다. 자동 일시정지는 워치를 멈추지 않는다.
+            val watchPaused = state == RunSessionState.PAUSED && pauseKind == PauseKind.MANUAL
+            cadence.tick(nowNanos, wallAt(nowNanos), excluded = true, watchPaused = watchPaused)
             return
         }
         movingMs += dt
@@ -592,8 +609,10 @@ class RunEngine(
         val tracking = finalTracking ?: return DomainResult.Success(Unit)
         val reason = finishReason ?: FinishReason.USER
         session = sessionRecord(now()).copy(state = RunSessionState.FINISHING, finishReason = reason)
+        // 009 짧은 기록은 사용자가 보관할지 답할 때까지 서버 전송을 보류한다. 종료 tracking과 한 트랜잭션에 쓴다(FR-006).
+        val holdUpload = ShortRunPolicy.shouldHold(context.kind, tracking)
         // Room 예외도 저장 실패로 보고 FINISHING으로 남겨 다시 시도한다(FR-004).
-        val result = guarded { store.finish(session, TrackingResult(tracking)) }
+        val result = guarded { store.finish(session, TrackingResult(tracking), holdUpload) }
         if (result is DomainResult.Success) {
             finished = true
             emit(RunEvent.Finished(context.runId))
@@ -632,6 +651,12 @@ class RunEngine(
             signalLost = filter.signalLost,
             appGapMs = session.appGapMs,
             sample = sample,
+            assessmentMovingMs =
+                if (context.kind == RunKind.ASSESSMENT) {
+                    MeasurementCalculator.movingMs(context.startedAt, wallAt(nowNanos), segments, pauses)
+                } else {
+                    null
+                },
         )
     }
 
@@ -846,7 +871,9 @@ class RunEngine(
             liveGap = if (reason == null) gapWindow.current(pace, altitudeSource) else null,
             cadenceSpm = cadence.currentSpm,
             cadenceSource = cadence.source,
-            heartRateBpm = cadence.currentHeartRate,
+            heartRateBpm = cadence.heartRates.lastOrNull()?.bpm,
+            heartRateAt = cadence.heartRates.lastOrNull()?.at,
+            heartRateTrusted = cadence.heartRates.lastOrNull()?.trusted ?: true,
             altitudeMeters = gapPoints.lastOrNull()?.altitudeMeters,
             excluded = reason != null,
             excludedReason = reason,
@@ -885,6 +912,8 @@ class RunEngine(
                 suggestFinish = decision.suggestFinish,
                 cadenceUnavailable = cadence.unavailable,
                 voiceUnavailable = voiceUnavailable(),
+                watchStartFailed = watchStartFailed,
+                watchDisconnected = cadence.watchDisconnected,
             ),
         )
     }

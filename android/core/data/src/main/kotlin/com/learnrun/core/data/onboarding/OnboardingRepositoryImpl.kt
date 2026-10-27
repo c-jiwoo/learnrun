@@ -4,7 +4,10 @@ import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.onboarding.remote.OnboardingApi
+import com.learnrun.core.data.onboarding.remote.OnboardingProgressMutationDto
+import com.learnrun.core.data.onboarding.remote.toFieldsDto
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.data.repository.write
@@ -27,6 +30,9 @@ import com.learnrun.core.domain.onboarding.ReminderOutcome
 import com.learnrun.core.domain.onboarding.RunAnswerChoice
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
+import com.learnrun.core.domain.records.ManualWeightInput
+import com.learnrun.core.domain.records.WeightEntryPoint
+import com.learnrun.core.domain.records.WeightRecordRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -41,9 +47,9 @@ import javax.inject.Inject
 /**
  * 온보딩 진행 상태 저장소(002 data-model 2절, research R1).
  * 단계 저장은 프로필 값·`PATCH /me/profile` outbox·진행 상태를 한 Room 트랜잭션에 쓴다. 001 코드는 고치지 않고
- * 001 ProfileRepository.patch 대신 같은 트랜잭션에서 프로필을 직접 쓴다. 001 클라이언트 잠금(주간 빈도가 있으면 예약만)이
- * 온보딩 중 목표 재저장을 막기 때문이다. 서버는 스테이지가 있을 때만 막는다(research R5).
- * 진행 상태 전송(`PUT /me/onboarding`)은 001 T152 등록 지점이 생기면 T092에서 붙인다. 그 전에는 Room에만 있다.
+ * 진행 상태는 001 RegisteredMutation으로 등록해 프로필 바로 뒤에 전송한다(T092).
+ * 서버 revision은 첫 전송 때 확정하고, 복원 충돌과 완료 거절은 OnboardingMutation이 처리한다.
+ * WEIGHT 목표의 현재 체중은 011 [WeightRecordRepository.addManual]이 같은 트랜잭션에서 체중 기록과 프로필에 쓴다(T066, R10).
  */
 class OnboardingRepositoryImpl
     @Inject
@@ -52,6 +58,7 @@ class OnboardingRepositoryImpl
         private val outbox: OutboxWriter,
         private val api: OnboardingApi,
         private val clock: Clock,
+        private val weightRecords: WeightRecordRepository,
     ) : OnboardingRepository {
         // 복원에 실패해 아직 행을 만들지 않은 계정의 첫 화면 진입 시각(SC-001). 첫 단계 저장 때 startedAt으로 쓴다.
         private val unsavedStarts = ConcurrentHashMap<Id, Instant>()
@@ -94,9 +101,13 @@ class OnboardingRepositoryImpl
                             .flatMap { patch ->
                                 writeProfile(db, userId, profile, storedProfile?.revision, storedProfile?.updatedAt, patch)
                             }.flatMap {
+                                // 002가 위에서 쓴 프로필 행 위에 011이 currentWeightKg를 바꾸도록 프로필을 쓴 뒤에 부른다.
+                                writeWeight(input, now)
+                            }.flatMap {
                                 progress.advance(input.step, now).map { it.withAnswer(input) }
                             }.map { saved ->
                                 db.onboardingProgressDao().upsert(saved.toEntity(storedProgress))
+                                enqueue(db, saved)
                                 saved
                             }
                     }.also { if (it is DomainResult.Success) unsavedStarts.remove(userId) }
@@ -115,16 +126,26 @@ class OnboardingRepositoryImpl
                         val stored = db.onboardingProgressDao().get(userId.toString())
                         val progress = stored?.toDomain() ?: OnboardingProgress.start(userId, unsavedStarts[userId] ?: clock.now())
                         progress.advance(OnboardingStep.COMPLETED, clock.now()).map { completed ->
+                            val saved = completed.copy(reminderOutcome = completed.reminderOutcome ?: ReminderOutcome.SKIPPED)
                             db.onboardingProgressDao().upsert(
-                                completed
-                                    .copy(
-                                        reminderOutcome =
-                                            completed.reminderOutcome ?: ReminderOutcome.SKIPPED,
-                                    ).toEntity(stored),
+                                saved.toEntity(stored),
                             )
+                            enqueue(db, saved)
                         }
                     }.also { if (it is DomainResult.Success) unsavedStarts.remove(userId) }
             }
+
+        private suspend fun enqueue(
+            db: LearnRunDatabase,
+            progress: OnboardingProgress,
+        ) {
+            outbox.registered(db, progress.userId, progress.userId, OnboardingMutation.TYPE) { mutationId ->
+                NetworkJson.json.encodeToString(
+                    OnboardingProgressMutationDto.serializer(),
+                    OnboardingProgressMutationDto(mutationId.value, -1, progress.toFieldsDto()),
+                )
+            }
+        }
 
         private suspend fun ensureStarted(
             db: LearnRunDatabase,
@@ -164,7 +185,7 @@ class OnboardingRepositoryImpl
             val body = response.body()?.takeIf { response.isSuccessful && it.userId == userId.value } ?: return Restore.Failed
             if (body.revision == 0L) return Restore.NotStarted
             val entity = body.toDomain()?.toEntity(null) ?: return Restore.Failed
-            return Restore.Found(entity.copy(revision = body.revision, updatedAt = body.updatedAt))
+            return Restore.Found(entity.copy(revision = body.revision, updatedAt = body.updatedAt, changeSeq = body.changeSeq))
         }
 
         private sealed interface Restore {
@@ -200,9 +221,13 @@ class OnboardingRepositoryImpl
                     input.choice.toMinutes(experience).map { ProfilePatch(continuousRunAnswerMinutes = Patch.Set(it)) }
                 }
 
-                // WEIGHT 현재 체중은 011 addManual(..., ONBOARDING)로 저장한다. 011 port가 들어오면 붙인다(T091).
+                // WEIGHT 현재 체중은 patch에 넣지 않고 writeWeight에서 011 addManual(..., ONBOARDING)로 저장한다(FR-010).
                 is OnboardingStepInput.GoalAnswer -> {
-                    DomainResult.Success(input.goal)
+                    if (input.axis == Axis.WEIGHT && input.currentWeightKg == null) {
+                        validationFailure(ValidationCodes.REQUIRED, "currentWeightKg")
+                    } else {
+                        DomainResult.Success(input.goal)
+                    }
                 }
 
                 is OnboardingStepInput.WeeklyFrequencyAnswer -> {
@@ -228,6 +253,18 @@ class OnboardingRepositoryImpl
                 db.userProfileDao().upsert(updated.toEntity(revision, updatedAt))
                 outbox.profile(db, userId, patch)
             }
+        }
+
+        /** 바깥 [transact] 안에서 부르므로 011의 withTransaction도 같은 트랜잭션에 묶이고, 실패하면 목표·진행 상태도 되돌아간다. */
+        private suspend fun writeWeight(
+            input: OnboardingStepInput,
+            now: Instant,
+        ): DomainResult<Unit> {
+            if (input !is OnboardingStepInput.GoalAnswer || input.axis != Axis.WEIGHT) return DomainResult.Success(Unit)
+            val weightKg = input.currentWeightKg ?: return validationFailure(ValidationCodes.REQUIRED, "currentWeightKg")
+            return weightRecords
+                .addManual(ManualWeightInput(measuredAt = now, zoneId = clock.zoneId(), weightKg = weightKg), WeightEntryPoint.ONBOARDING)
+                .map { }
         }
 
         companion object {

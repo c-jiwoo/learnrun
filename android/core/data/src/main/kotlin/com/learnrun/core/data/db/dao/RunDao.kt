@@ -48,6 +48,20 @@ abstract class RunDao {
     @Query("SELECT * FROM runs WHERE id = :id")
     abstract suspend fun getAggregate(id: String): RunAggregate?
 
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM runs WHERE user_id = :userId AND kind = 'CHALLENGE'
+          AND judgement_status = 'PASSED' AND ended_at <= :now
+          AND (finalized_at IS NULL OR finalized_at <= :now)
+        ORDER BY ended_at DESC, id DESC LIMIT 1
+        """,
+    )
+    abstract suspend fun latestPassedChallenge(
+        userId: String,
+        now: Instant,
+    ): RunAggregate?
+
     /** 종료된 미확정 기록만 id 순서로 훑는다. report 대기 기록이 다음 페이지를 막지 않는다. */
     @Query(
         """
@@ -62,6 +76,19 @@ abstract class RunDao {
         afterId: String?,
         limit: Int,
     ): List<String>
+
+    /**
+     * 009 종료 처리가 끝나지 않은 기록. 종료됐는데 report가 로컬에도 서버에도 없다(report_rule_version·report_revision이 null).
+     * 앱 시작 마무리(PendingReportStartup)가 종료 시각 순서로 다시 처리한다.
+     */
+    @Query(
+        """
+        SELECT id FROM runs
+        WHERE user_id = :userId AND ended_at IS NOT NULL AND report_rule_version IS NULL AND report_revision IS NULL
+        ORDER BY ended_at, id
+        """,
+    )
+    abstract suspend fun endedWithoutReportIds(userId: String): List<String>
 
     @Transaction
     @Query("SELECT * FROM runs WHERE id = :id")
@@ -95,7 +122,8 @@ abstract class RunDao {
         WHERE kind IN (:kinds)
           AND (:fromLocalDate IS NULL OR start_local_date >= :fromLocalDate)
           AND (:toLocalDate IS NULL OR start_local_date <= :toLocalDate)
-          AND (:beforeStartedAt IS NULL OR started_at < :beforeStartedAt)
+          AND (:beforeStartedAt IS NULL OR started_at < :beforeStartedAt
+            OR (started_at = :beforeStartedAt AND :beforeId IS NOT NULL AND id < :beforeId))
         ORDER BY started_at DESC, id DESC
         LIMIT :limit
         """,
@@ -106,6 +134,7 @@ abstract class RunDao {
         toLocalDate: LocalDate?,
         beforeStartedAt: Instant?,
         limit: Int,
+        beforeId: String? = null,
     ): Flow<List<RunAggregate>>
 
     @Query("DELETE FROM runs WHERE id = :id")

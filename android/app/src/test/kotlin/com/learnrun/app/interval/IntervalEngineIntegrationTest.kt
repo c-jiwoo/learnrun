@@ -14,13 +14,20 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.IntervalAdjustmentReason
+import com.learnrun.core.domain.model.run.Judgement
+import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StartRequest
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
+import com.learnrun.core.domain.stage.JudgementRule
+import com.learnrun.core.domain.stage.WeeklyPlanner
+import com.learnrun.core.domain.stage.model.JudgementContext
+import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceSource
@@ -205,8 +212,18 @@ class IntervalEngineIntegrationTest {
             assertEquals(requireNotNull(plain.inRangeTimeRatio), pausedRatio, 1e-9)
             assertTrue(pausedRatio >= MIN_STEADY_RATIO, "범위 안 페이스로 달렸는데 비율이 $pausedRatio 다")
 
-            // 004 "기록 유지 1회 인정"은 004 판정(applyJudgement·CompletionRule)이 구현된 뒤 여기서 단언한다(T039 남은 확인).
-            // 지금은 004가 읽을 값(tracking.completed, kind INTERVAL)이 남는지까지만 본다.
+            // 004 판정: 완료한 인터벌은 기록 유지 1회로 인정하고, 승급 없이 현재 단계는 그대로다(FR-019).
+            val state = stageStateFor(record)
+            val guide = guideFor(record)
+            val judgedAt = requireNotNull(record.endedAt).plusSeconds(60)
+            val decision = JudgementRule().apply(state, record, JudgementContext(ladder = null, guide = guide, now = judgedAt))
+            assertEquals(Judgement(JudgementStatus.NOT_APPLICABLE, judgedAt, false, true), decision.judgement)
+            assertEquals(guide.copy(recognizedRunIds = setOf(record.id), updatedAt = judgedAt), decision.weeklyGuide)
+            val counted = requireNotNull(decision.stageState)
+            assertEquals(1, counted.weeklyCompletedRuns)
+            assertEquals(state.currentStageNumber, counted.currentStageNumber)
+            assertEquals(state.maintenanceGoal, counted.maintenanceGoal)
+            assertEquals(state.targetPace, counted.targetPace)
         }
 
     @Test
@@ -231,6 +248,43 @@ class IntervalEngineIntegrationTest {
             assertEquals(1, logged.count { it == IntervalPhrases.DONE })
             assertTrue(logged.count { it in transitions } >= MIN_TRANSITIONS)
         }
+
+    // ---------- 004 판정 입력 ----------
+
+    /** 저장된 run과 같은 사용자·소속 주의 현재 단계. 시작 목표를 그대로 유지 목표로 둔다. */
+    private fun stageStateFor(record: RunRecord): StageState {
+        val start = record.start
+        return StageState(
+            userId = record.userId,
+            currentStageNumber = requireNotNull(start.currentStageNumber),
+            reachedAt = record.startedAt.minus(Duration.ofDays(3)),
+            axis = GOAL.axis,
+            maintenanceGoal = GOAL,
+            challengeGoal = Goal(Axis.DURATION, durationMs = 28 * 60_000L),
+            targetPace = IntervalSamples.STAGE_PACE,
+            ladderId = requireNotNull(start.ladderId),
+            firstStageNumber = 1,
+            firstStageGoal = Goal(Axis.DURATION, durationMs = 16 * 60_000L),
+            assessmentId = Id(UUID(0, 2)),
+            weeklyCompletedRuns = 0,
+            belongingWeek = start.belongingWeek,
+        )
+    }
+
+    private fun guideFor(record: RunRecord): WeeklyRunGuide =
+        WeeklyRunGuide(
+            userId = record.userId,
+            weekStart = record.start.belongingWeek,
+            zoneId = record.start.zoneId,
+            weeklyFrequency = 3,
+            axis = GOAL.axis,
+            slotKinds = WeeklyPlanner().slotKinds(3),
+            recognizedRunIds = emptySet(),
+            lowerStageSuggestedAt = null,
+            createdAt = record.startedAt,
+            revision = 0,
+            updatedAt = record.startedAt,
+        )
 
     // ---------- 재생 스트림 ----------
 
@@ -339,8 +393,9 @@ class IntervalEngineIntegrationTest {
         override suspend fun finish(
             session: RunSessionRecord,
             result: TrackingResult,
+            holdUpload: Boolean,
         ): DomainResult<Unit> {
-            val saved = runs.finish(session.runId, result)
+            val saved = runs.finish(session.runId, result, holdUpload = holdUpload)
             if (saved is DomainResult.Success) active.value = null
             return saved
         }

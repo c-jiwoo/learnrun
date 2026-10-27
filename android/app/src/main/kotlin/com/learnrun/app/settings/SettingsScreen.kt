@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -122,6 +123,8 @@ fun SettingsScreen(
     voiceGuideOn: Boolean? = null,
     onVoiceGuideChange: (Boolean) -> Unit = {},
     appVersion: String = BuildConfig.VERSION_NAME,
+    // "목표·달리기"의 자동 일시정지는 다른 화면으로 가지 않고 이 자리에서 바로 켜고 끈다(005 FR-029). 없으면 일반 항목이다.
+    autoPauseItem: (@Composable (divider: Boolean) -> Unit)? = null,
 ) {
     val values = summary ?: SettingsDemo.summary
     val spacing = LearnRunTheme.spacing
@@ -183,7 +186,9 @@ fun SettingsScreen(
                         LearnRunSettingsCard {
                             items[group].orEmpty().forEachIndexed { index, item ->
                                 val toggle = toggles[item]
-                                if (toggle != null) {
+                                if (item == SettingsItem.AUTO_PAUSE && autoPauseItem != null) {
+                                    Box(Modifier.testTag(SettingsTestTags.item(item))) { autoPauseItem(index > 0) }
+                                } else if (toggle != null) {
                                     ToggleRow(item, values, checked = toggle.first, onCheckedChange = toggle.second, divider = index > 0)
                                 } else {
                                     LinkRow(item, values, divider = index > 0, onClick = { onItemClick(item) })

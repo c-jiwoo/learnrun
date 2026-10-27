@@ -20,6 +20,7 @@ import com.learnrun.core.domain.stage.model.RunSlotKind
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +49,89 @@ class StageMigrationsTest {
     @Test
     fun schema4MigratesWithAppBuilderAndPreservesRunSessionRows() = verifyMigration(4)
 
+    @Test
+    fun schema8PreservesLadderAndHistoryWithUnknownProfileBasis() =
+        runTest {
+            val userId = Id(UUID.randomUUID())
+            val name = UserDatabaseProvider.fileName(userId)
+            val provider = UserDatabaseProvider(context)
+            try {
+                oldDatabase(name, 8).use { helper ->
+                    val db = helper.writableDatabase
+                    seedOldRows(db, 8)
+                    db.execSQL(
+                        """
+                        INSERT INTO stage_ladders (id, user_id, axis, source, ladder_reservation_id, basis_measurement_id,
+                            first_stage_number, first_stage_goal_axis, first_stage_goal_duration_ms,
+                            first_pace_range_fast_sec_per_km, first_pace_range_slow_sec_per_km,
+                            max_stage_number, rule_version, created_at, applied_at, revision, updated_at)
+                        VALUES ('legacy-ladder', ?, 'DURATION', 'FIRST_ASSESSMENT', 'reservation', 'measurement',
+                            1, 'DURATION', 1200000, 345, 375, 30, 'stage-1.0.0', 1, 1, 7, 1)
+                        """.trimIndent(),
+                        arrayOf(userId.toString()),
+                    )
+                    db.execSQL(
+                        """
+                        INSERT INTO ladder_replacement_history (id, user_id, previous_ladder_id, new_ladder_id,
+                            reason, goal_change_reservation_id, selected_at, applied_at, applied_week,
+                            previous_last_stage_number, new_start_stage_number, new_axis, new_goal_axis, new_goal_duration_ms)
+                        VALUES ('legacy-history', ?, 'previous', 'next', 'GOAL_CHANGE', 'genuine-reservation',
+                            1, 1, '2026-10-19', 8, 9, 'DURATION', 'DURATION', 1200000)
+                        """.trimIndent(),
+                        arrayOf(userId.toString()),
+                    )
+                }
+                val database = provider.open(userId)
+                val ladder = requireNotNull(database.stageLadderDao().get("legacy-ladder"))
+                assertEquals(16, database.openHelper.readableDatabase.version)
+                assertEquals(7L, ladder.revision)
+                assertEquals(1200000L, ladder.firstStageGoal.durationMs)
+                assertNull(ladder.profileChangeId)
+                assertNull(ladder.appliedProfileGoal)
+                database.openHelper.readableDatabase
+                    .query(
+                        "SELECT goal_change_reservation_id, profile_change_id FROM ladder_replacement_history",
+                    ).use {
+                        it.moveToFirst()
+                        assertEquals("genuine-reservation", it.getString(0))
+                        assertEquals(true, it.isNull(1))
+                    }
+                provider.lock()
+                val reopened = provider.open(userId)
+                assertEquals(ladder, reopened.stageLadderDao().get("legacy-ladder"))
+                reopened.openHelper.readableDatabase
+                    .query("SELECT goal_change_reservation_id, profile_change_id FROM ladder_replacement_history")
+                    .use {
+                        it.moveToFirst()
+                        assertEquals("genuine-reservation", it.getString(0))
+                        assertEquals(true, it.isNull(1))
+                    }
+            } finally {
+                provider.delete(userId)
+            }
+        }
+
+    @Test
+    fun schema5MigratesWithAppBuilderAndAddsReportDetails() = verifyMigration(5)
+
+    @Test
+    fun schema6MigratesWithAppBuilderAndAddsUploadHolds() = verifyMigration(6)
+
+    // 010: 7→8은 feedback_results·feedback_reactions 표만 늘어난다(AutoMigration).
+    @Test
+    fun schema7MigratesWithAppBuilderAndAddsFeedbackTables() = verifyMigration(7)
+
+    @Test
+    fun schema8MigratesWithAppBuilderAndPreservesFeedbackRows() = verifyMigration(8)
+
+    // 009: 9→10은 record_cards 표만 늘어난다(AutoMigration).
+    @Test
+    fun schema9MigratesWithAppBuilderAndAddsRecordCards() = verifyMigration(9)
+
+    // 012: 13→14는 xp_awards·streak_weeks 등 012 표만 늘어난다(AutoMigration).
+    @Test
+    fun schema13MigratesWithAppBuilderAndAddsEngagementTables() = verifyMigration(13)
+
     private fun verifyMigration(oldVersion: Int) =
         runTest {
             val userId = Id(UUID.randomUUID())
@@ -64,9 +148,21 @@ class StageMigrationsTest {
                 // 실제 앱 builder를 통과해야 migration 누락과 Room의 entity 불일치를 함께 잡는다.
                 val database = provider.open(userId)
                 val migrated = database.openHelper.writableDatabase
-                assertEquals(5, migrated.version)
+                assertEquals(16, migrated.version)
                 assertEquals(before, snapshots(migrated, oldVersion))
-                listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor").forEach { table ->
+                val emptyTables =
+                    buildList {
+                        addAll(listOf("stage_ladders", "weekly_run_guides", "weekly_run_guide_runs", "stage_rule_cursor"))
+                        if (oldVersion < 6) add("run_report_details")
+                        // 기존 짧은 기록을 소급해 보류하지 않는다.
+                        if (oldVersion < 7) add("run_upload_holds")
+                        // 010: 기존 기록에 피드백 결과·반응을 소급해 만들지 않는다.
+                        if (oldVersion < 8) addAll(listOf("feedback_results", "feedback_reactions"))
+                        add("record_cards")
+                        // 012: 기존 기록에 XP·연속 기록·알림 상태를 소급해 만들지 않는다.
+                        addAll(ENGAGEMENT_TABLES)
+                    }
+                emptyTables.forEach { table ->
                     migrated.query("SELECT COUNT(*) FROM $table").use { cursor ->
                         cursor.moveToFirst()
                         assertEquals("기존 상태로 임의 사다리나 안내를 만들지 않는다: $table", 0, cursor.getInt(0))
@@ -164,6 +260,14 @@ class StageMigrationsTest {
                                     db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
                                 }
                             }
+                            // 11부터 있는 view(011 completed_records)도 만든다. AutoMigration이 view를 지우고 다시 만든다.
+                            val views = schema.optJSONArray("views")
+                            if (views != null) {
+                                for (i in 0 until views.length()) {
+                                    val view = views.getJSONObject(i)
+                                    db.execSQL(view.getString("createSql").replace("\${VIEW_NAME}", view.getString("viewName")))
+                                }
+                            }
                             val setup = schema.getJSONArray("setupQueries")
                             for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
                         }
@@ -257,6 +361,28 @@ class StageMigrationsTest {
                 """.trimIndent(),
             )
         }
+        if (version >= 6) {
+            db.execSQL(
+                "INSERT INTO run_report_details (run_id, judgement_skipped_reason, finalized_at) VALUES ('old-run', 'TOO_SHORT', 1792369300000)",
+            )
+        }
+        if (version >= 7) {
+            db.execSQL("INSERT INTO run_upload_holds (run_id, held_at) VALUES ('old-run', 1792369300000)")
+        }
+        if (version >= 8) {
+            db.execSQL(
+                """
+                INSERT INTO feedback_results (run_id, status, sentences, display_on_result, revision, updated_at)
+                VALUES ('old-run', 'GENERATED', '["saved"]', 1, 2, 1792369300000)
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO feedback_reactions (run_id, result_opened_at, shown_on_result_at, helpful_at)
+                VALUES ('old-run', 1792369300000, 1792369301000, 1792369302000)
+                """.trimIndent(),
+            )
+        }
     }
 
     private fun snapshots(
@@ -269,6 +395,9 @@ class StageMigrationsTest {
                 if (version >= 2) add("onboarding_progress")
                 if (version >= 3) addAll(listOf("prerun_drafts", "weather_cache"))
                 if (version >= 4) add("run_sessions")
+                if (version >= 6) add("run_report_details")
+                if (version >= 7) add("run_upload_holds")
+                if (version >= 8) addAll(listOf("feedback_results", "feedback_reactions"))
             }
         return tables.associateWith { table ->
             db.query("SELECT * FROM $table").use { cursor ->
@@ -279,5 +408,18 @@ class StageMigrationsTest {
                 }
             }
         }
+    }
+
+    private companion object {
+        val ENGAGEMENT_TABLES =
+            listOf(
+                "xp_awards",
+                "streak_weeks",
+                "streak_state",
+                "notification_settings",
+                "reminder_schedule",
+                "reminder_logs",
+                "run_arrivals",
+            )
     }
 }

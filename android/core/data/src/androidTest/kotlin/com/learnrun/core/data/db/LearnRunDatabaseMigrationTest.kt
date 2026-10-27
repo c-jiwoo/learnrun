@@ -13,7 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * T133: Room migration 테스트. 2는 온보딩, 3은 체크인, 4는 달리기 재개, 5는 스테이지 표 추가다.
+ * T133: Room migration 테스트. 2는 온보딩, 3은 체크인, 4는 달리기 재개, 5는 스테이지 표, 6은 009 리포트 보조값 표, 7은 009 짧은 기록 전송 보류 표, 8은 010 AI 피드백 표, 9는 004 적용한 프로필 목표 열, 10은 009 기록 카드 표 추가다.
  * schemas/의 export JSON으로 옛 version DB를 만들고, 앱이 쓰는 builder로 다시 열어 Room schema 검증을 통과하는지 본다.
  *
  * version을 올릴 때:
@@ -171,10 +171,127 @@ class LearnRunDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate5To6KeepsRowsAndAddsReportDetails() {
+        helper.createDatabase(DB_NAME, 5).use { db ->
+            db.execSQL(
+                "INSERT INTO outbox (mutation_id, user_id, entity_id, kind, section, base_revision, local_revision, payload, " +
+                    "state, attempts) VALUES ('m-5', 'u-1', 'r-1', 'RUN', 'report', 0, 1, '{\"passed\":true}', 'PENDING', 0)",
+            )
+        }
+
+        // 009: run_report_details 표만 늘어난다(AutoMigration). 기존 outbox 행은 그대로다.
+        helper.runMigrationsAndValidate(DB_NAME, 6, true, *MIGRATIONS).use { db ->
+            db.query("SELECT payload FROM outbox WHERE mutation_id = 'm-5'").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("{\"passed\":true}", cursor.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM run_report_details").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrate6To7KeepsRowsAndAddsUploadHolds() {
+        helper.createDatabase(DB_NAME, 6).use { db ->
+            db.execSQL(
+                "INSERT INTO outbox (mutation_id, user_id, entity_id, kind, section, base_revision, local_revision, payload, " +
+                    "state, attempts) VALUES ('m-6', 'u-1', 'r-1', 'RUN', 'tracking', 0, 1, '{\"endedAt\":1}', 'PENDING', 0)",
+            )
+        }
+
+        // 009: run_upload_holds 표만 늘어난다(AutoMigration). 기존 outbox 행은 그대로이고 기존 기록을 소급해 보류하지 않는다.
+        helper.runMigrationsAndValidate(DB_NAME, 7, true, *MIGRATIONS).use { db ->
+            db.query("SELECT payload FROM outbox WHERE mutation_id = 'm-6'").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("{\"endedAt\":1}", cursor.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM run_upload_holds").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrate7To8KeepsRowsAndAddsFeedbackTables() {
+        helper.createDatabase(DB_NAME, 7).use { db ->
+            db.execSQL(
+                "INSERT INTO outbox (mutation_id, user_id, entity_id, kind, section, base_revision, local_revision, payload, " +
+                    "state, attempts) VALUES ('m-7', 'u-1', 'r-1', 'RUN', 'report', 0, 1, '{\"passed\":true}', 'PENDING', 0)",
+            )
+        }
+
+        // 010: feedback_results·feedback_reactions 표만 늘어난다(AutoMigration). 기존 outbox 행은 그대로다.
+        helper.runMigrationsAndValidate(DB_NAME, 8, true, *MIGRATIONS).use { db ->
+            db.query("SELECT payload FROM outbox WHERE mutation_id = 'm-7'").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("{\"passed\":true}", cursor.getString(0))
+            }
+            db.query("SELECT (SELECT COUNT(*) FROM feedback_results) + (SELECT COUNT(*) FROM feedback_reactions)").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrate8To9KeepsLegacyLadderAndAddsNullableBasis() {
+        helper.createDatabase(DB_NAME, 8).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO stage_ladders (id, user_id, axis, source, ladder_reservation_id, basis_measurement_id,
+                    first_stage_number, first_stage_goal_axis, first_stage_goal_duration_ms,
+                    first_pace_range_fast_sec_per_km, first_pace_range_slow_sec_per_km, max_stage_number,
+                    rule_version, created_at, applied_at, revision, updated_at)
+                VALUES ('legacy', 'u-1', 'DURATION', 'FIRST_ASSESSMENT', 'reservation', 'measurement',
+                    1, 'DURATION', 1200000, 345, 375, 30, 'stage-1.0.0', 1, 1, 7, 1)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(DB_NAME, 9, true, *MIGRATIONS).use { db ->
+            db.query("SELECT first_stage_goal_duration_ms, revision, profile_change_id, applied_profile_axis FROM stage_ladders").use {
+                it.moveToFirst()
+                assertEquals(1200000L, it.getLong(0))
+                assertEquals(7L, it.getLong(1))
+                assertEquals(true, it.isNull(2))
+                assertEquals(true, it.isNull(3))
+            }
+        }
+    }
+
+    @Test
+    fun migrate9To10KeepsRowsAndAddsRecordCards() {
+        helper.createDatabase(DB_NAME, 9).use { db ->
+            db.execSQL(
+                "INSERT INTO outbox (mutation_id, user_id, entity_id, kind, section, base_revision, local_revision, payload, " +
+                    "state, attempts) VALUES ('m-9', 'u-1', 'r-1', 'RUN', 'report', 0, 1, '{\"passed\":true}', 'PENDING', 0)",
+            )
+        }
+
+        // 009: record_cards 표만 늘어난다(AutoMigration). 기존 outbox 행은 그대로다.
+        helper.runMigrationsAndValidate(DB_NAME, 10, true, *MIGRATIONS).use { db ->
+            db.query("SELECT payload FROM outbox WHERE mutation_id = 'm-9'").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("{\"passed\":true}", cursor.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM record_cards").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val DB_NAME = "migration-test.db"
 
         // 수동 migration 목록. 앱 builder와 같은 목록을 써야 한다.
-        val MIGRATIONS: Array<Migration> = arrayOf(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5)
+        val MIGRATIONS: Array<Migration> = arrayOf(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5, StageMigrations.MIGRATION_8_9)
     }
 }

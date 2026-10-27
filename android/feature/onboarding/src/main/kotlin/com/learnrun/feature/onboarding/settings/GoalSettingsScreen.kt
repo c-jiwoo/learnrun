@@ -158,7 +158,7 @@ fun GoalSettingsScreen(
         headerObject = stopwatchOf(state.goal),
         bottomBar = {
             LearnRunKeycapButton(
-                text = stringResource(if (state.hasStage) R.string.settings_goal_reserve else R.string.settings_goal_save),
+                text = stringResource(R.string.settings_goal_save),
                 onClick = goalActions.submit,
                 enabled = !state.saving,
                 modifier = Modifier.testTag(GoalSettingsTestTags.SAVE),
@@ -194,9 +194,24 @@ fun GoalSettingsScreen(
             Text(
                 text =
                     when (saved) {
-                        GoalSettingsSaved.Applied -> stringResource(R.string.settings_goal_saved_applied)
-                        GoalSettingsSaved.Unchanged -> stringResource(R.string.settings_goal_unchanged)
-                        is GoalSettingsSaved.Reserved -> stringResource(R.string.settings_goal_saved_reserved, dateText(saved.effectiveOn))
+                        GoalSettingsSaved.Applied -> {
+                            stringResource(R.string.settings_goal_saved_applied)
+                        }
+
+                        GoalSettingsSaved.Unchanged -> {
+                            stringResource(R.string.settings_goal_unchanged)
+                        }
+
+                        GoalSettingsSaved.Cancelled -> {
+                            stringResource(R.string.settings_goal_saved_cancelled)
+                        }
+
+                        is GoalSettingsSaved.Reserved -> {
+                            stringResource(
+                                if (saved.appliedImmediately) R.string.settings_goal_saved_mixed else R.string.settings_goal_saved_reserved,
+                                dateText(saved.effectiveOn),
+                            )
+                        }
                     },
                 style = LearnRunTheme.typography.label,
                 color = colors.successText,
@@ -600,7 +615,8 @@ private fun PendingChanges(
             style = LearnRunTheme.typography.title,
             color = colors.textPrimary,
         )
-        pending.forEachIndexed { index, reservation ->
+        // 목표는 바로 적용되고 주간 빈도만 예약된다.
+        pending.mapNotNull { r -> (r.newValue as? GoalChangeValue.WeeklyFrequency)?.let { r to it.count } }.forEachIndexed { index, (reservation, count) ->
             if (index > 0) HorizontalDivider(color = colors.line)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = spacing.xs),
@@ -615,7 +631,16 @@ private fun PendingChanges(
                             .testTag(GoalSettingsTestTags.pending(reservation.id)),
                     verticalArrangement = Arrangement.spacedBy(spacing.xxs),
                 ) {
-                    Text(text = changeText(reservation.newValue), style = LearnRunTheme.typography.body, color = colors.textPrimary)
+                    Text(
+                        text =
+                            stringResource(
+                                R.string.settings_goal_pending_item,
+                                stringResource(R.string.settings_goal_weekly_frequency),
+                                stringResource(R.string.settings_goal_weekly_frequency_value, count),
+                            ),
+                        style = LearnRunTheme.typography.body,
+                        color = colors.textPrimary,
+                    )
                     Text(
                         text = stringResource(R.string.settings_goal_pending_effective, dateText(reservation.effectiveOn)),
                         style = LearnRunTheme.typography.caption,
@@ -645,35 +670,6 @@ private fun stopwatchOf(goal: GoalUiState): SettingsObjectKind.Stopwatch {
         Axis.WEIGHT, null -> SettingsObjectKind.Stopwatch("", "")
     }
 }
-
-@Composable
-private fun changeText(value: GoalChangeValue): String =
-    when (value) {
-        is GoalChangeValue.AxisValue -> {
-            stringResource(
-                R.string.settings_goal_pending_item,
-                stringResource(R.string.settings_goal_axis),
-                stringResource(value.axis.label()),
-            )
-        }
-
-        is GoalChangeValue.GoalValue -> {
-            val distance = if (value.goal.axis == Axis.RECORD) value.goal.distanceMeters else null
-            stringResource(
-                R.string.settings_goal_pending_item,
-                stringResource(R.string.settings_goal_value),
-                goalText(value.goal.axis, value.goal, distance),
-            )
-        }
-
-        is GoalChangeValue.WeeklyFrequency -> {
-            stringResource(
-                R.string.settings_goal_pending_item,
-                stringResource(R.string.settings_goal_weekly_frequency),
-                stringResource(R.string.settings_goal_weekly_frequency_value, value.count),
-            )
-        }
-    }
 
 @Composable
 private fun dateText(date: LocalDate): String = stringResource(R.string.settings_goal_date, date.monthValue, date.dayOfMonth)

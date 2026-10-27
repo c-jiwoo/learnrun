@@ -1,0 +1,275 @@
+package com.learnrun.feature.report
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Dp
+import com.learnrun.core.designsystem.route.RouteCanvasTestTags
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.JudgementStatus
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.report.slot.AiFeedbackSlot
+import com.learnrun.core.domain.report.slot.AiFeedbackState
+import com.learnrun.core.domain.report.slot.FatigueSectionModel
+import com.learnrun.core.domain.report.slot.FatigueSectionState
+import com.learnrun.core.domain.report.slot.XpBadge
+import com.learnrun.feature.report.ResultFixtures.ready
+import com.learnrun.feature.report.ResultFixtures.record
+import com.learnrun.feature.report.ResultFixtures.report
+import com.learnrun.feature.report.ResultFixtures.tracking
+import com.learnrun.feature.report.navigation.ReportEntry
+import com.learnrun.feature.report.sections.ResultSectionTestTags
+import com.learnrun.feature.report.usecase.MilestoneForRun
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+// T027: 결과 화면 블록 순서(FR-008), 판정 줄 문구, 측정 안 됨, 판정 중, 측정 넘김, 짧은 기록 질문, 인터벌 판정 줄, 경로 블록, 빈 자리.
+// 같은 내용의 기기 테스트는 androidTest/ResultScreenTest.kt이고, 에뮬레이터가 없어 여기 Robolectric으로 돌린다.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = android.app.Application::class)
+class ResultScreenTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val openedAssessments = mutableListOf<String>()
+    private var celebrationShown = 0
+
+    private fun show(
+        state: ResultUiState,
+        slots: ResultScreenSlots = ResultScreenSlots(),
+    ) {
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                ResultScreen(
+                    state = state,
+                    onKeep = {},
+                    onDiscard = {},
+                    onClose = {},
+                    onOpenAssessment = { openedAssessments += it },
+                    onCelebrationShown = { celebrationShown++ },
+                    slots = slots,
+                )
+            }
+        }
+    }
+
+    private fun top(block: ResultBlock): Dp = composeRule.onNodeWithTag(ResultTestTags.block(block)).getUnclippedBoundsInRoot().top
+
+    private fun assertOrder(blocks: List<ResultBlock>) {
+        val tops = blocks.map(::top)
+        tops.zipWithNext().forEachIndexed { index, (a, b) -> assertTrue("${blocks[index]} → ${blocks[index + 1]}", a < b) }
+    }
+
+    private val fatigue =
+        FatigueSectionModel(
+            state = FatigueSectionState.NO_SIGNAL,
+            notEvaluatedText = null,
+            noSignalText = "이번엔 피로 신호가 없었어요",
+            firstSignal = null,
+            heartRate = null,
+            improvementHint = null,
+            ruleVersion = "fatigue-1.0.0",
+        )
+
+    private val fullSlots =
+        ResultScreenSlots(
+            recordCard = { Box(Modifier.testTag("card")) },
+            onOpenDetails = {},
+        )
+
+    @Test
+    fun `블록은 판정 줄부터 축하·카드·자세히 보기까지 FR-008 순서다`() {
+        show(
+            ready(
+                record = ResultFixtures.intervalRecord(),
+                fatigue = fatigue,
+                aiFeedback = AiFeedbackSlot(AiFeedbackState.READY, listOf("후반에도 페이스를 잘 지켰어요."), null),
+                xp = XpBadge(30),
+                celebration = MilestoneForRun("marathon", "마라톤", 42_195.0, null),
+            ),
+            fullSlots,
+        )
+
+        assertOrder(ResultBlock.entries)
+        // XP 자리는 판정 줄 안에 있다.
+        val header = composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.HEADER)).getUnclippedBoundsInRoot()
+        val xp = composeRule.onNodeWithTag(ResultSectionTestTags.XP).getUnclippedBoundsInRoot()
+        assertTrue(xp.top >= header.top && xp.bottom <= header.bottom)
+        composeRule.onNodeWithText("+30 XP").assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.CELEBRATION).assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.DETAILS).assertExists()
+    }
+
+    @Test
+    fun `목표 페이스로 달린 시간과 기준을 함께 보이고 점수나 별은 없다`() {
+        show(ready(record(report = report(ratio = 0.88, passed = true))))
+
+        composeRule.onNodeWithText("통과").assertExists()
+        composeRule.onNodeWithText("목표 페이스로 달린 시간 88% · 기준 70%").assertExists()
+        composeRule.onAllNodes(hasText("점수", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("★", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("별", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `케이던스가 없으면 케이던스와 걸음 수가 측정 안 됨이다`() {
+        show(ready(record(tracking = tracking(cadence = false))))
+
+        composeRule.onAllNodesWithText("측정 안 됨").assertCountEquals(2)
+        composeRule.onNodeWithText("5.00 km").assertExists()
+    }
+
+    @Test
+    fun `판정 중이면 통과 대신 판정 중과 실측 기록 계산 중을 보인다`() {
+        show(ready(record(kind = RunKind.CHALLENGE, axis = Axis.RECORD, report = null, judgement = JudgementStatus.PENDING)))
+
+        composeRule.onNodeWithText("판정 중").assertExists()
+        composeRule.onNodeWithText("계산 중").assertExists()
+        composeRule.onAllNodesWithText("통과").assertCountEquals(0)
+        composeRule.onAllNodesWithText("미통과").assertCountEquals(0)
+    }
+
+    @Test
+    fun `측정 기록은 003 결과 흐름으로 넘기고 체감 강도나 저장 질문을 보이지 않는다`() {
+        show(ready(record(kind = RunKind.ASSESSMENT, report = report(ratio = null, passed = null))), fullSlots)
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(ResultFixtures.RUN_ID.toString()), openedAssessments)
+        composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
+        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.PERCEIVED_EXERTION)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `hold가 있는 짧은 기록은 통과 대신 저장할까요를 묻는다`() {
+        val short =
+            record(
+                tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
+                report = report(ratio = null, cv = null, passed = null),
+            )
+        show(ready(short, held = true))
+
+        composeRule.onNodeWithText("저장할까요?").assertExists()
+        composeRule.onNodeWithText("보관").assertExists()
+        composeRule.onNodeWithText("버리기").assertExists()
+        composeRule.onNodeWithTag(ResultTestTags.VERDICT).assertDoesNotExist()
+    }
+
+    @Test
+    fun `hold가 풀린 뒤 복원된 화면에는 저장할까요가 없다`() {
+        val short =
+            record(
+                tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
+                report = report(ratio = null, cv = null, passed = null),
+            )
+        show(ready(short, held = false, entry = ReportEntry.FINISH))
+
+        composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
+        composeRule.onNodeWithText("짧은 기록이라 판정하지 않았어요.").assertExists()
+    }
+
+    @Test
+    fun `이미 반영된 기록에서 버리기를 고르면 판정 없이 보관 문구를 보인다`() {
+        val short =
+            record(
+                tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
+                report = report(ratio = null, cv = null, passed = null),
+            )
+        show(ready(short, held = false, answer = ShortRunAnswer.DISCARD_KEPT))
+
+        composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
+        composeRule.onNodeWithText("판정 없이 보관", substring = true).assertExists()
+    }
+
+    private val watchShort =
+        record(
+            mode = RunMode.WATCH,
+            tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
+            report = report(ratio = null, cv = null, passed = null),
+        )
+
+    @Test
+    fun `워치만 짧은 기록은 결과 알림 진입에서 같은 질문을 보인다`() {
+        show(ready(watchShort, held = false, entry = ReportEntry.NOTIFICATION))
+
+        composeRule.onNodeWithText("저장할까요?").assertExists()
+    }
+
+    @Test
+    fun `워치만 짧은 기록은 버리기 뒤에도 지우지 않고 판정 없이 보관 문구를 보인다`() {
+        show(ready(watchShort, held = false, entry = ReportEntry.NOTIFICATION, answer = ShortRunAnswer.DISCARD_KEPT))
+
+        composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
+        composeRule.onNodeWithText("판정 없이 보관", substring = true).assertExists()
+    }
+
+    @Test
+    fun `인터벌 판정 줄은 통과와 빠른 구간 평균 달성률만 보인다`() {
+        show(ready(ResultFixtures.intervalRecord(fastAverage = 0.82, cv = 0.0817)))
+
+        composeRule.onNodeWithText("통과").assertExists()
+        composeRule.onNodeWithText("빠른 구간 평균 달성률 82% · 기준 70%").assertExists()
+        composeRule.onAllNodes(hasText("목표 페이스로 달린 시간", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodesWithText("구간 페이스 고르기").assertCountEquals(0)
+        composeRule.onNodeWithTag(ResultSectionTestTags.INTERVAL).assertExists()
+    }
+
+    @Test
+    fun `테스트 환경의 경로 블록은 RouteCanvas로 그린다`() {
+        show(ready())
+
+        composeRule.onNodeWithTag(RouteCanvasTestTags.CANVAS).assertExists()
+    }
+
+    @Test
+    fun `자리 모델이 비어도 나머지 순서는 그대로다`() {
+        show(ready(record(report = report(recommendation = null))))
+
+        // 체감 강도는 다른 스펙 자리가 아니라 report가 있으면 항상 묻는다(FR-014).
+        assertOrder(
+            listOf(ResultBlock.HEADER, ResultBlock.ROUTE, ResultBlock.SUMMARY, ResultBlock.IMPROVEMENT, ResultBlock.PERCEIVED_EXERTION),
+        )
+        listOf(
+            ResultBlock.INTERVAL,
+            ResultBlock.FATIGUE,
+            ResultBlock.RECOMMENDATION,
+            ResultBlock.AI_FEEDBACK,
+            ResultBlock.FOOTER,
+        ).forEach { composeRule.onNodeWithTag(ResultTestTags.block(it)).assertDoesNotExist() }
+        composeRule.onNodeWithTag(ResultSectionTestTags.XP).assertDoesNotExist()
+        composeRule.onNodeWithText("지금처럼 달려요").assertExists()
+    }
+
+    @Test
+    fun `비교 대상 축하는 맨 아래 블록에 대상 이름으로 보이고 보인 뒤 한 번 알린다`() {
+        show(ready(celebration = MilestoneForRun("marathon", "마라톤", 42_195.0, null)))
+
+        composeRule.onNodeWithTag(ResultTestTags.CELEBRATION).assertExists()
+        composeRule.onNodeWithText("지금까지 모두 마라톤만큼 달렸어요.").assertExists()
+        composeRule.waitForIdle()
+        assertEquals(1, celebrationShown)
+    }
+
+    @Test
+    fun `축하 대상이 없으면 축하 블록이 없다`() {
+        show(ready())
+
+        composeRule.onNodeWithTag(ResultTestTags.CELEBRATION).assertDoesNotExist()
+        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.FOOTER)).assertDoesNotExist()
+        assertEquals(0, celebrationShown)
+    }
+}

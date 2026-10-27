@@ -36,6 +36,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 015 러닝 시뮬레이터. 시나리오 재생과 웹 대시보드 서버를 켠다. -->
+        <activity
+            android:name=".simulator.ui.SimulatorActivity"
+            android:exported="true"
+            android:label="@string/simulator_label"
+            android:taskAffinity="com.learnrun.debug.simulator">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

@@ -2,11 +2,14 @@ package com.learnrun.core.data.di
 
 import android.app.Application
 import android.content.Context
+import com.learnrun.core.data.auth.AccountDeletionHook
 import com.learnrun.core.data.auth.AuthRepositoryImpl
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
+import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.fatigue.FatigueEvaluationRepositoryImpl
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.permission.AndroidPermissionStateProvider
 import com.learnrun.core.data.repository.ConsentRepositoryImpl
@@ -14,21 +17,24 @@ import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.stage.JudgementApplier
+import com.learnrun.core.data.stage.RunFinalizedHook
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.ReconsentMarks
+import com.learnrun.core.data.sync.RegisteredMutation
 import com.learnrun.core.data.sync.RestoredRunListener
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncBackoff
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
 import com.learnrun.core.data.sync.SyncScheduler
+import com.learnrun.core.data.sync.SyncStep
 import com.learnrun.core.data.sync.WorkManagerSyncScheduler
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
-import com.learnrun.core.domain.common.SystemClock
+import com.learnrun.core.domain.fatigue.FatigueEvaluationRepository
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
@@ -44,6 +50,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.Multibinds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,17 +66,14 @@ import javax.inject.Singleton
 object DataModule {
     @Provides
     @Singleton
-    fun clock(): Clock = SystemClock
-
-    @Provides
-    @Singleton
     fun idGenerator(): IdGenerator = RandomIdGenerator
 
     @Provides
     @Singleton
     fun userDatabaseProvider(
         @ApplicationContext context: Context,
-    ): UserDatabaseProvider = UserDatabaseProvider(context)
+        space: Optional<StorageSpace>,
+    ): UserDatabaseProvider = UserDatabaseProvider(context, space.orElse(StorageSpace.DEFAULT))
 
     @Provides
     @Singleton
@@ -99,7 +103,8 @@ object DataModule {
         ruleEngine: Optional<StageRuleEngine>,
         idGenerator: IdGenerator,
         consents: ConsentRepository,
-    ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents)
+        finalizedHooks: Set<@JvmSuppressWildcards RunFinalizedHook>,
+    ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents, finalizedHooks)
 
     @Provides
     @Singleton
@@ -136,6 +141,9 @@ object DataModule {
         outbox: OutboxWriter,
         runs: RunRepositoryImpl,
         consentDocuments: ConsentDocumentStore,
+        space: Optional<StorageSpace>,
+        afterPassSteps: Set<@JvmSuppressWildcards SyncStep>,
+        registered: Set<@JvmSuppressWildcards RegisteredMutation<*>>,
     ): SyncCoordinatorImpl =
         SyncCoordinatorImpl(
             databases = databases,
@@ -148,6 +156,9 @@ object DataModule {
             outbox = outbox,
             restoredRuns = RestoredRunListener(runs::notifyRestoredCompleted),
             consentDocuments = consentDocuments,
+            space = space.orElse(StorageSpace.DEFAULT),
+            afterPassSteps = afterPassSteps,
+            registered = registered,
         )
 
     // app의 Application이 install해야 연결 복구 때 바로 보낸다(SC-006).
@@ -173,6 +184,7 @@ object DataModule {
         scheduler: SyncScheduler,
         restore: InitialRestore,
         credentials: GoogleCredentialAdapter,
+        deletionHooks: Set<@JvmSuppressWildcards AccountDeletionHook>,
     ): AuthRepositoryImpl =
         AuthRepositoryImpl(
             api,
@@ -183,6 +195,7 @@ object DataModule {
             restore,
             credentials,
             CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            deletionHooks = deletionHooks.toList(),
         )
 }
 
@@ -191,6 +204,22 @@ object DataModule {
 abstract class DataBindings {
     @BindsOptionalOf
     abstract fun stageRuleEngine(): StageRuleEngine
+
+    // debug 앱의 015 시뮬레이터가 실행별 테스트 저장 공간을 준다. 없으면 운영 공간만 쓴다.
+    @BindsOptionalOf
+    abstract fun storageSpace(): StorageSpace
+
+    // 기능별 전송 뒤 단계(012 등). 넣는 기능이 없어도 빈 목록으로 주입된다.
+    @Multibinds
+    abstract fun syncSteps(): Set<SyncStep>
+
+    // 판정 확정·측정 저장 트랜잭션에서 이어 쓰는 단계(012 등).
+    @Multibinds
+    abstract fun runFinalizedHooks(): Set<RunFinalizedHook>
+
+    // 계정 삭제 확정 뒤 기기 저장값을 정리하는 훅. 넣는 spec이 없으면 빈 집합이다.
+    @Multibinds
+    abstract fun accountDeletionHooks(): Set<AccountDeletionHook>
 
     @Binds
     @Singleton
@@ -215,4 +244,12 @@ abstract class DataBindings {
 
     @Binds
     abstract fun authRepository(impl: AuthRepositoryImpl): AuthRepository
+
+    @Binds
+    abstract fun fatigueEvaluationRepository(impl: FatigueEvaluationRepositoryImpl): FatigueEvaluationRepository
+
+    @Binds
+    abstract fun heartRateBackfillNotifications(
+        impl: com.learnrun.core.data.fatigue.HeartRateBackfillNotificationsImpl,
+    ): com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 }

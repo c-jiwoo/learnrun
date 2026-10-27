@@ -36,6 +36,8 @@ enum class RunNotice {
     NOTIFICATION_OFF,
     CADENCE_UNAVAILABLE,
     VOICE_UNAVAILABLE,
+    WATCH_START_FAILED,
+    WATCH_DISCONNECTED,
 }
 
 /**
@@ -76,7 +78,7 @@ class RunViewModel
 
         fun resume() = launch { controller.resume() }
 
-        /** 길게 누르기(1.5초)를 마쳤을 때만 부른다. */
+        /** 일반 달리기는 길게 누르기(1.5초), 측정은 전용 종료 버튼에서 부른다. */
         fun finish() = launch { controller.finish() }
 
         fun recover(decision: RecoveryDecision) = launch { controller.recover(decision) }
@@ -93,6 +95,8 @@ class RunViewModel
                 if (!notification.enabled) add(RunNotice.NOTIFICATION_OFF)
                 if (snapshot.cadenceUnavailable) add(RunNotice.CADENCE_UNAVAILABLE)
                 if (snapshot.voiceUnavailable) add(RunNotice.VOICE_UNAVAILABLE)
+                if (snapshot.watchStartFailed) add(RunNotice.WATCH_START_FAILED)
+                if (snapshot.watchDisconnected) add(RunNotice.WATCH_DISCONNECTED)
             }
         }
 

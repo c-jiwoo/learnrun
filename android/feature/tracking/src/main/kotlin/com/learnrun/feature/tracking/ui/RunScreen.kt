@@ -62,6 +62,7 @@ import com.learnrun.core.designsystem.component.RunMapRoute
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.interval.SegmentKind
+import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
@@ -118,13 +119,17 @@ enum class RunPanel {
     END_CONFIRM,
 }
 
-/** app 모듈이 쓰는 달리기 화면 진입점. [onFinished]로 009 결과 화면에 runId를 넘긴다. */
+/**
+ * app 모듈이 쓰는 달리기 화면 진입점. [onFinished]로 009 결과 화면에 runId를 넘긴다.
+ * [assessmentSlot]은 003 측정 정보와 단일 탭 종료를 연결하며, 다른 feature 모듈을 직접 참조하지 않는다.
+ */
 @Composable
 fun RunRoute(
     viewModel: RunViewModel,
     onFinished: (RunId) -> Unit,
     modifier: Modifier = Modifier,
     policySlot: @Composable (PolicyView) -> Unit = {},
+    assessmentSlot: (@Composable (AssessmentHudState, onStop: () -> Unit) -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -147,6 +152,7 @@ fun RunRoute(
         onOpenLocationSettings = {
             context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         },
+        assessmentSlot = assessmentSlot,
     )
 }
 
@@ -157,6 +163,7 @@ fun RunRoute(
  *
  * snapshot에 아직 없는 연속 구간·멈춘 시간 등은 [extras]로 받고, null이면 [RunDemo] 값을 쓴다.
  * 코칭 음소거는 이번 달리기 동안만 화면에 두는 상태이고, 바뀔 때 [onCoachingMutedChange]를 부른다.
+ * 측정 달리기는 큰 숫자·게이지 대신 [assessmentSlot]을 그리고, 길게 눌러 종료 대신 그 안의 전용 버튼으로 끝낸다.
  */
 @Composable
 fun RunScreen(
@@ -178,6 +185,7 @@ fun RunScreen(
     onOpenLocationSettings: () -> Unit = {},
     initialPanel: RunPanel = RunPanel.LIVE,
     initialCoachingMuted: Boolean = false,
+    assessmentSlot: (@Composable (AssessmentHudState, onStop: () -> Unit) -> Unit)? = null,
 ) {
     val values = extras ?: RunDemo.extras
     var panel by rememberSaveable { mutableStateOf(initialPanel) }
@@ -185,6 +193,8 @@ fun RunScreen(
     // 목표 도달 카드에서 "계속 달리기"를 눌렀으면 다시 띄우지 않는다.
     var goalSeen by rememberSaveable { mutableStateOf(false) }
     val snapshot = state.snapshot
+    val assessment = (snapshot?.policyView as? AssessmentHudState)?.takeIf { assessmentSlot != null }
+    val stopAssessment: () -> Unit = { if (snapshot?.state != RunSessionState.FINISHING) onFinish() }
 
     Box(modifier = modifier.fillMaxSize().background(LearnRunTheme.colors.screen)) {
         if (snapshot != null) {
@@ -216,6 +226,7 @@ fun RunScreen(
                         policySlot = policySlot,
                         gaugeSlot = gaugeSlot,
                         extraSlot = extraSlot,
+                        assessmentContent = assessment?.let { hud -> { assessmentSlot?.invoke(hud, stopAssessment) } },
                     )
                 }
             }
@@ -232,6 +243,7 @@ fun RunScreen(
                         onResume = onResume,
                         onFinish = { if (needsEndConfirm(snapshot)) panel = RunPanel.END_CONFIRM else onFinish() },
                         onSetMetronome = onSetMetronome,
+                        showFinish = assessment == null,
                         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = LearnRunTheme.spacing.lg),
                     )
                 }
@@ -292,6 +304,7 @@ private fun RunBody(
     policySlot: @Composable (PolicyView) -> Unit,
     gaugeSlot: @Composable (RunSessionSnapshot) -> Unit,
     extraSlot: @Composable (RunSessionSnapshot) -> Unit,
+    assessmentContent: (@Composable () -> Unit)?,
 ) {
     val spacing = LearnRunTheme.spacing
     val sizes = LearnRunTheme.sizes
@@ -323,7 +336,12 @@ private fun RunBody(
                     }
 
                     else -> {
-                        LiveCards(state, snapshot, streak, values, policySlot, gaugeSlot)
+                        if (assessmentContent != null) {
+                            assessmentContent()
+                            StatsCard(liveStats(snapshot, streak, cadenceLow = state.metronomeSuggested))
+                        } else {
+                            LiveCards(state, snapshot, streak, values, policySlot, gaugeSlot)
+                        }
                         extraSlot(snapshot)
                     }
                 }
@@ -917,6 +935,7 @@ private fun ControlDock(
     onFinish: () -> Unit,
     onSetMetronome: (Boolean) -> Unit,
     modifier: Modifier,
+    showFinish: Boolean = true,
 ) {
     LearnRunControlDock(modifier = modifier) {
         LearnRunControlToggle(
@@ -944,14 +963,17 @@ private fun ControlDock(
                 modifier = Modifier.testTag(RunScreenTags.PAUSE),
             )
         }
-        LearnRunHoldButton(
-            icon = DesignR.drawable.ic_lucide_square,
-            contentDescription = stringResource(R.string.run_finish_hold),
-            holdMillis = TrackingTokens.FINISH_HOLD_MS,
-            onHoldComplete = onFinish,
-            enabled = snapshot.state != RunSessionState.FINISHING,
-            modifier = Modifier.testTag(RunScreenTags.FINISH),
-        )
+        // 측정은 assessmentSlot 안의 전용 버튼으로 끝낸다.
+        if (showFinish) {
+            LearnRunHoldButton(
+                icon = DesignR.drawable.ic_lucide_square,
+                contentDescription = stringResource(R.string.run_finish_hold),
+                holdMillis = TrackingTokens.FINISH_HOLD_MS,
+                onHoldComplete = onFinish,
+                enabled = snapshot.state != RunSessionState.FINISHING,
+                modifier = Modifier.testTag(RunScreenTags.FINISH),
+            )
+        }
     }
 }
 
@@ -985,6 +1007,8 @@ private fun NoticeCard(
             RunNotice.NOTIFICATION_OFF -> stringResource(R.string.run_notice_notification)
             RunNotice.CADENCE_UNAVAILABLE -> stringResource(R.string.run_notice_cadence)
             RunNotice.VOICE_UNAVAILABLE -> stringResource(R.string.run_notice_voice)
+            RunNotice.WATCH_START_FAILED -> stringResource(R.string.run_notice_watch_start_failed)
+            RunNotice.WATCH_DISCONNECTED -> stringResource(R.string.run_notice_watch_disconnected)
         }
     val spacing = LearnRunTheme.spacing
     LearnRunCard(

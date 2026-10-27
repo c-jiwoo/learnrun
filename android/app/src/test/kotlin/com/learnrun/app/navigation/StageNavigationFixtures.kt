@@ -8,6 +8,7 @@ import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
+import com.learnrun.core.domain.stage.model.IntervalStyle
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.ResolvedRunTarget
@@ -117,5 +118,6 @@ private fun stageNavigationPlan(
         challenge =
             target?.let { ChallengeAvailability.Available(it.stageNumber, it.maintenanceGoal, it.paceRange) }
                 ?: ChallengeAvailability.MaxStageReached,
+        intervalStyle = IntervalStyle.STANDARD,
     )
 }

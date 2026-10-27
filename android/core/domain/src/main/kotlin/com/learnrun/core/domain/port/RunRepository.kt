@@ -52,11 +52,31 @@ interface RunRepository {
         patch: TrackingPatch,
     ): DomainResult<Unit>
 
-    /** 완료 저장 커밋 뒤 [completedEvents]로 RunCompleted(id, origin)를 한 번 낸다. */
+    /** 진행 중 run의 신호만 id 기준으로 추가·갱신한다. 진행 수치는 저장 시점 값을 유지하고 같은 트랜잭션에서 outbox를 만든다. */
+    suspend fun appendFatigueSignals(
+        id: RunId,
+        signals: List<FatigueSignal>,
+    ): DomainResult<Unit>
+
+    /** 종료 요약의 심박 값과 DRIFT 신호를 원자적으로 갱신한다. driftSignals가 null이면 기존 신호를 유지한다. 계산에 쓴 표본이 바뀌었으면 HR_SAMPLES_CHANGED로 거절한다. */
+    suspend fun updateFatigueHeartRate(
+        id: RunId,
+        expectedSamples: List<HeartRateSample>,
+        evaluation: FatigueEvaluation,
+        driftSignals: List<FatigueSignal>? = null,
+    ): DomainResult<Unit>
+
+    /**
+     * 완료 저장 커밋 뒤 [completedEvents]로 RunCompleted(id, origin)를 한 번 낸다.
+     * 008이 별도로 저장한 fatigueSignals는 같은 트랜잭션에서 보존한다. 같은 id는 저장된 최신 값을 우선한다.
+     * [holdUpload]가 true면 009 짧은 기록 전송 보류 행(`run_upload_holds`)을 종료 tracking과 같은 트랜잭션에 넣는다.
+     * 트랜잭션을 나누면 그 사이에 sync가 tracking 행을 보낼 수 있다(009 research 15절). 006 종료 저장만 true를 넘긴다.
+     */
     suspend fun finish(
         id: RunId,
         result: TrackingResult,
         origin: CompletionOrigin = CompletionOrigin.LOCAL_FINISH,
+        holdUpload: Boolean = false,
     ): DomainResult<Unit>
 
     suspend fun supplementReport(
@@ -106,6 +126,7 @@ data class RunQuery(
     val toLocalDate: LocalDate? = null,
     val beforeStartedAt: Instant? = null,
     val limit: Int = 50,
+    val beforeId: RunId? = null,
 )
 
 /**
@@ -156,7 +177,7 @@ data class RunCompleted(
     val origin: CompletionOrigin,
 )
 
-/** 1.1.0 종료 뒤 tracking 보충 묶음. 이 두 가지뿐이다. */
+/** 1.1.0 종료 뒤 tracking 보충 묶음. 이 세 가지뿐이다. */
 sealed interface TrackingSupplement {
     val group: TrackingSupplementGroup
 
@@ -174,5 +195,27 @@ sealed interface TrackingSupplement {
         val fatigueEvaluation: FatigueEvaluation,
     ) : TrackingSupplement {
         override val group get() = TrackingSupplementGroup.FATIGUE
+    }
+
+    /**
+     * 013 심박 공백 보충. [heartRateSamples]는 보충 뒤 전체 목록이며 기존 표본을 모두 같은 값으로 가져야 한다(seq는 다시 매겨도 된다).
+     * 늦게 들어오는 Health Connect 값 때문에 여러 번 보충할 수 있다.
+     * [intervals]는 007이 보충된 심박으로 다시 계산한 구간 전체 목록이다. 저장된 구간과 `inHeartRateRangeRatio`만 다를 수 있고,
+     * null이면 구간은 그대로 둔다(007 FR-021).
+     */
+    data class HeartRate(
+        val heartRateSamples: List<HeartRateSample>,
+        val intervals: List<Interval>? = null,
+    ) : TrackingSupplement {
+        override val group get() = TrackingSupplementGroup.HEART_RATE
+
+        /** [intervals]가 없거나, [stored]와 개수·순서가 같고 `inHeartRateRangeRatio` 밖의 값이 모두 같은지. */
+        fun keepsIntervals(stored: List<Interval>?): Boolean {
+            val updated = intervals ?: return true
+            if (stored == null || stored.size != updated.size) return false
+            return stored.zip(updated).all { (before, after) ->
+                before.copy(inHeartRateRangeRatio = null) == after.copy(inHeartRateRangeRatio = null)
+            }
+        }
     }
 }

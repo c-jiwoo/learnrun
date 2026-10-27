@@ -10,6 +10,7 @@ import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.IntervalSummary
 import com.learnrun.core.domain.model.run.IntervalVariant
 import com.learnrun.core.domain.model.run.Tracking
+import com.learnrun.core.fixtures.interval.IntervalSamples
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -181,9 +182,37 @@ class CompletionRuleTest {
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
     fun `인터벌도 저장된 completed를 계산 없이 그대로 쓴다`(completed: Boolean) {
-        val tracking = tracking().copy(completed = completed, intervals = emptyList())
+        val tracking =
+            IntervalSamples.completed().tracking.let {
+                it.copy(completed = completed, intervalSummary = it.intervalSummary!!.copy(completed = !completed))
+            }
 
         assertEquals(completed, rule.isCompleted(snapshot(goal(Axis.DISTANCE)), tracking))
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `옛 인터벌은 구간 통계와 일반 목표 대신 저장된 요약 완료값을 쓴다`(completed: Boolean) {
+        val source = IntervalSamples.completed().tracking
+        val tracking =
+            source.copy(
+                completed = null,
+                intervalSummary =
+                    source.intervalSummary!!.copy(
+                        completed = completed,
+                        plannedWorkSegments = 100,
+                        finishedWorkSegments = 0,
+                        passed = !completed,
+                    ),
+                distanceMeters = 10_000.0,
+                durationGoalAchieved = true,
+            )
+
+        for (intervals in listOf(tracking.intervals, emptyList(), null)) {
+            assertEquals(completed, rule.isCompleted(snapshot(goal(Axis.DISTANCE)), tracking, intervals))
+            assertEquals(completed, rule.isCompleted(snapshot(null), tracking.copy(intervals = null), intervals))
+        }
+        assertEquals(null, tracking.completed)
     }
 
     @ParameterizedTest

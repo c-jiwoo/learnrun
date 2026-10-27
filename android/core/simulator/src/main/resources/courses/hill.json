@@ -1,0 +1,124 @@
+{
+  "courseId": "hill",
+  "revision": 1,
+  "name": "언덕 코스",
+  "points": [
+    {
+      "lat": 37.5283,
+      "lon": 126.933,
+      "altitudeMeters": 10.0
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.934134,
+      "altitudeMeters": 13.0
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.935268,
+      "altitudeMeters": 16.0
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.936402,
+      "altitudeMeters": 19.0
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.937536,
+      "altitudeMeters": 22.0
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.93867,
+      "altitudeMeters": 25.0
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.939804,
+      "altitudeMeters": 28.0
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.940938,
+      "altitudeMeters": 31.0
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.942072,
+      "altitudeMeters": 34.0
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.943206,
+      "altitudeMeters": 37.0
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.94434,
+      "altitudeMeters": 40.0
+    },
+    {
+      "lat": 37.5287497,
+      "lon": 126.94434,
+      "altitudeMeters": 40
+    },
+    {
+      "lat": 37.5287497,
+      "lon": 126.943206,
+      "altitudeMeters": 37.0
+    },
+    {
+      "lat": 37.5287497,
+      "lon": 126.942072,
+      "altitudeMeters": 34.0
+    },
+    {
+      "lat": 37.5287497,
+      "lon": 126.940938,
+      "altitudeMeters": 31.0
+    },
+    {
+      "lat": 37.5287497,
+      "lon": 126.939804,
+      "altitudeMeters": 28.0
+    },
+    {
+      "lat": 37.5287497,
+      "lon": 126.93867,
+      "altitudeMeters": 25.0
+    },
+    {
+      "lat": 37.5287497,
+      "lon": 126.937536,
+      "altitudeMeters": 22.0
+    },
+    {
+      "lat": 37.5287497,
+      "lon": 126.936402,
+      "altitudeMeters": 19.0
+    },
+    {
+      "lat": 37.5287497,
+      "lon": 126.935268,
+      "altitudeMeters": 16.0
+    },
+    {
+      "lat": 37.5287497,
+      "lon": 126.934134,
+      "altitudeMeters": 13.0
+    },
+    {
+      "lat": 37.5287497,
+      "lon": 126.933,
+      "altitudeMeters": 10.0
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.933,
+      "altitudeMeters": 10.0
+    }
+  ],
+  "repeatCount": 2,
+  "sections": []
+}

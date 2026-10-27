@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
@@ -44,6 +45,8 @@ fun LearnRunTag(
     Row(
         modifier =
             modifier
+                // 태그 하나를 한 덩어리 글로 읽고 testTag로도 글자를 확인할 수 있게 합친다.
+                .semantics(mergeDescendants = true) {}
                 .keycap(shape, lip, LearnRunTheme.elevation.tag)
                 .clip(shape)
                 .background(background)

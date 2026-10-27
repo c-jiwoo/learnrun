@@ -1,7 +1,6 @@
 package com.learnrun.feature.tracking.di
 
 import android.content.Context
-import android.provider.Settings
 import android.util.Log
 import com.learnrun.core.domain.coach.CoachPhraseSources
 import com.learnrun.core.domain.common.Clock
@@ -13,10 +12,12 @@ import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunPolicyKey
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.core.domain.tracking.RunWaiter
 import com.learnrun.core.domain.tracking.StageRunPolicy
 import com.learnrun.core.domain.tracking.TrackingRuleConfig
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.domain.tracking.WatchLiveData
+import com.learnrun.core.domain.watch.WatchMeasurementStarter
 import com.learnrun.feature.tracking.audio.MetronomeController
 import com.learnrun.feature.tracking.audio.MetronomePlayer
 import com.learnrun.feature.tracking.audio.MetronomeSound
@@ -82,17 +83,6 @@ object TrackingModule {
 
     @Provides
     @Singleton
-    fun monotonicClock(
-        @ApplicationContext context: Context,
-    ): MonotonicClock =
-        object : MonotonicClock {
-            override fun elapsedRealtimeNanos(): Long = android.os.SystemClock.elapsedRealtimeNanos()
-
-            override fun bootCount(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
-        }
-
-    @Provides
-    @Singleton
     fun ttsVoiceOutput(
         @ApplicationContext context: Context,
     ): TtsVoiceOutput = TtsVoiceOutput(context)
@@ -108,6 +98,7 @@ object TrackingModule {
         config: TrackingRuleConfig,
         settings: VoiceGuidanceSettings,
         @TrackingScope scope: CoroutineScope,
+        waiter: RunWaiter,
     ): VoiceGuidanceQueue =
         VoiceGuidanceQueue(
             phrases = phrases,
@@ -120,6 +111,7 @@ object TrackingModule {
             awaitVoiceEnabled = { settings.awaitEnabled() },
             ruleVersion = config.version,
             firstKilometer = { holder.snapshot.value?.firstKilometer == true },
+            waiter = waiter,
         ).also { it.start() }
 
     @Provides
@@ -170,8 +162,13 @@ abstract class TrackingBindings {
     abstract fun fatigueSignalFlow(): SharedFlow<FatigueSignal>
 
     // 013이 WatchLiveData를 provide하면 휴대폰+워치 달리기의 케이던스·심박을 받는다.
+    // 바인딩은 app의 빌드 타입별 WatchLiveDataModule에 있다. debug는 015 시뮬레이터 전환형으로 013 구현을 감싼다.
     @BindsOptionalOf
     abstract fun watchLiveData(): WatchLiveData
+
+    // 013이 provide하면 휴대폰+워치 기록을 만들기 전에 워치 시작을 확인한다(013 FR-012).
+    @BindsOptionalOf
+    abstract fun watchMeasurementStarter(): WatchMeasurementStarter
 }
 
 /** Hilt map의 이름 key를 정책 종류로 찾는다. */

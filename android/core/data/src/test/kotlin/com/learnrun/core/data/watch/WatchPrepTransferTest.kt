@@ -1,0 +1,255 @@
+package com.learnrun.core.data.watch
+
+import com.learnrun.core.domain.common.DomainError
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.run.CheckInInput
+import com.learnrun.core.domain.model.run.WeatherHour
+import com.learnrun.core.domain.stage.model.RunSelection
+import com.learnrun.core.domain.stage.model.RunSlotKind
+import com.learnrun.core.domain.stage.model.StageSelection
+import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchPrepAck
+import com.learnrun.core.domain.watch.WatchPrepEnvelope
+import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.watch.WatchScenarios
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.time.ZoneId
+
+/** 전송·보관·ACK를 실제 codec으로 왕복시킨다. 센서나 Data Layer 라디오만 대역으로 바꾼다. */
+class WatchPrepTransferTest {
+    private val prep = WatchScenarios.watchPrep()
+    private val clock = FixedClock(WatchScenarios.STARTED_AT, ZoneId.of("Asia/Seoul"))
+    private val envelope = WatchPrepEnvelope(prep.request, prep.snapshot, clock.now())
+
+    @Test fun `준비값 전체와 ACK가 왕복한다`() {
+        val start =
+            prep.request.start.copy(
+                checkIn = CheckInInput(true, listOf("KNEE"), 3, clock.now()),
+                weather = listOf(WeatherHour(clock.now(), 5.2, 90.0)),
+                selection = RunSelection(RunSlotKind.MAINTENANCE, StageSelection.Lower(1)),
+                preparedPlanVersion = 42,
+                startSnapshot = prep.snapshot.copy(preparedGoalSnapshot = prep.request.start.goalSnapshot),
+            )
+        val full = envelope.copy(request = prep.request.copy(start = start))
+        assertEquals(full, roundTrip(full))
+        assertEquals(WatchPrepAck(prep.snapshot.runId), roundTrip(WatchPrepAck(prep.snapshot.runId)))
+        assertEquals(envelope, roundTrip(envelope))
+        assertEquals(
+            envelope.copy(request = prep.request.copy(start = start.copy(goalSnapshot = null))),
+            roundTrip(envelope.copy(request = prep.request.copy(start = start.copy(goalSnapshot = null)))),
+        )
+    }
+
+    @Test fun `snapshot autoPause는 true·false·null 모두 왕복한다`() {
+        listOf(true, false, null).forEach { value ->
+            val withValue = envelope.copy(snapshot = prep.snapshot.copy(autoPause = value))
+            assertEquals(withValue, roundTrip(withValue))
+        }
+    }
+
+    @Test fun `깨진 날짜나 누락된 준비 필드는 예외 대신 거절한다`() {
+        val bytes = requireNotNull(WatchMessageCodec.encode(envelope)).decodeToString()
+        assertNull(WatchMessageCodec.decode(bytes.replace(clock.now().toString(), "not-a-date").toByteArray()))
+        assertNull(WatchMessageCodec.decode("""{"type":"prep","payload":{},"protocolVersion":"1.0"}""".toByteArray()))
+    }
+
+    @Test fun `타입이 다른 autoPause나 weather도 예외 대신 거절한다`() {
+        val bytes = requireNotNull(WatchMessageCodec.encode(envelope)).decodeToString()
+        assertNull(WatchMessageCodec.decode(bytes.replace(Regex("\"autoPause\":(true|false)"), "\"autoPause\":\"yes\"").toByteArray()))
+        assertNull(WatchMessageCodec.decode(bytes.replace(Regex("""\"weather\":\[[^\]]*]"""), "\"weather\":{}").toByteArray()))
+    }
+
+    @Test fun `전송 중 즉시 받은 보관 ACK도 성공한다`() =
+        runTest {
+            val inbox = MutableSharedFlow<WatchMessage>()
+            val store = MemoryStore()
+            val receiver = WatchPrepReceiver(store, clock)
+            val sender =
+                PhoneWatchPrepSender(
+                    WatchMessageOutbox { message ->
+                        val stored = receiver.receive(roundTrip(message) as WatchPrepEnvelope)
+                        inbox.emit(roundTrip((stored as DomainResult.Success).value))
+                        DomainResult.Success(Unit)
+                    },
+                    inbox.asInbox(),
+                    clock,
+                )
+            assertEquals(DomainResult.Success(Unit), sender.send(prep.request, prep.snapshot))
+            assertEquals(envelope, store.saved)
+        }
+
+    @Test fun `메시지 전송만 완료되고 ACK가 없으면 실패한다`() =
+        runTest {
+            val sender =
+                PhoneWatchPrepSender(
+                    WatchMessageOutbox { DomainResult.Success(Unit) },
+                    MutableSharedFlow<WatchMessage>().asInbox(),
+                    clock,
+                    Duration.ofMillis(100),
+                )
+            assertEquals(DomainResult.Failure(DomainError.Offline), sender.send(prep.request, prep.snapshot))
+        }
+
+    @Test fun `다른 runId나 호환 안 되는 ACK로는 성공하지 않는다`() =
+        runTest {
+            val inbox = MutableSharedFlow<WatchMessage>()
+            val sender =
+                PhoneWatchPrepSender(
+                    WatchMessageOutbox {
+                        inbox.emit(WatchPrepAck(WatchScenarios.OTHER_RUN_ID))
+                        inbox.emit(WatchPrepAck(prep.snapshot.runId, "2.0"))
+                        DomainResult.Success(Unit)
+                    },
+                    inbox.asInbox(),
+                    clock,
+                    Duration.ofMillis(100),
+                )
+            val result = async { sender.send(prep.request, prep.snapshot) }
+            runCurrent()
+            assertFalse(result.isCompleted)
+            advanceTimeBy(100)
+            assertEquals(DomainResult.Failure(DomainError.Offline), result.await())
+        }
+
+    @Test fun `전송 오류를 유지하고 ACK 구독을 닫는다`() =
+        runTest {
+            val inbox = MutableSharedFlow<WatchMessage>()
+            val failed = DomainResult.Failure(DomainError.Unavailable())
+            val sender = PhoneWatchPrepSender(WatchMessageOutbox { failed }, inbox.asInbox(), clock)
+            assertEquals(failed, sender.send(prep.request, prep.snapshot))
+            assertEquals(0, inbox.subscriptionCount.value)
+        }
+
+    @Test fun `취소를 실패 응답으로 숨기지 않고 수신도 취소한다`() =
+        runTest {
+            val inbox = MutableSharedFlow<WatchMessage>()
+            val sender = PhoneWatchPrepSender(WatchMessageOutbox { DomainResult.Success(Unit) }, inbox.asInbox(), clock)
+            val job = launch { sender.send(prep.request, prep.snapshot) }
+            runCurrent()
+            job.cancelAndJoin()
+            assertTrue(job.isCancelled)
+            assertEquals(0, inbox.subscriptionCount.value)
+        }
+
+    @Test fun `잘못된 요청은 전송하기 전에 거절한다`() =
+        runTest {
+            var sends = 0
+            val sender =
+                PhoneWatchPrepSender(
+                    WatchMessageOutbox {
+                        sends++
+                        DomainResult.Success(Unit)
+                    },
+                    MutableSharedFlow<WatchMessage>().asInbox(),
+                    clock,
+                )
+            listOf(
+                WatchScenarios.missingRunId(),
+                WatchScenarios.mismatchedRunId(),
+                WatchScenarios.phoneWatchPrep(),
+                WatchScenarios.intervalPrep(),
+            ).forEach {
+                assertTrue(sender.send(it.request, it.snapshot) is DomainResult.Failure)
+            }
+            assertEquals(0, sends)
+        }
+
+    @Test fun `저장 완료 전에는 ACK가 없다`() =
+        runTest {
+            val store = MemoryStore()
+            val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val receiver =
+                WatchPrepReceiver(
+                    object : WatchPrepStore by store {
+                        override suspend fun write(envelope: WatchPrepEnvelope): DomainResult<Unit> {
+                            ready.await()
+                            return store.write(envelope)
+                        }
+                    },
+                    clock,
+                )
+            val result = async { receiver.receive(envelope) }
+            runCurrent()
+            assertFalse(result.isCompleted)
+            ready.complete(Unit)
+            assertEquals(WatchPrepAck(prep.snapshot.runId), result.await().getOrNull())
+        }
+
+    @Test fun `보관 실패는 ACK가 아니고 같은 runId로 재시도할 수 있다`() =
+        runTest {
+            val store = MemoryStore()
+            val receiver = WatchPrepReceiver(store, clock)
+            store.failure = true
+            assertTrue(receiver.receive(envelope) is DomainResult.Failure)
+            store.failure = false
+            assertEquals(WatchPrepAck(prep.snapshot.runId), receiver.receive(envelope).getOrNull())
+            assertEquals(
+                WatchPrepAck(prep.snapshot.runId),
+                receiver.receive(envelope.copy(sentAt = clock.now().plusSeconds(1))).getOrNull(),
+            )
+            assertEquals(2, store.writes)
+        }
+
+    @Test fun `같은 runId의 다른 준비값은 덮어쓰지 않는다`() =
+        runTest {
+            val store = MemoryStore()
+            val receiver = WatchPrepReceiver(store, clock)
+            receiver.receive(envelope)
+            val changed =
+                envelope.copy(
+                    request = prep.request.copy(start = prep.request.start.copy(autoPause = !prep.request.start.autoPause)),
+                )
+            assertTrue(receiver.receive(changed) is DomainResult.Failure)
+            assertEquals(envelope, store.saved)
+        }
+
+    @Test fun `하루 지난 준비값은 시작 시 거절하고 날짜를 재발급하지 않는다`() =
+        runTest {
+            val store = MemoryStore()
+            WatchPrepReceiver(store, clock).receive(envelope)
+            val tomorrow = FixedClock(clock.now().plusSeconds(86_400), clock.zoneId())
+            assertTrue(WatchPrepReceiver(store, tomorrow).loadForStart() is DomainResult.Failure)
+            assertEquals(envelope, store.saved)
+        }
+
+    private fun roundTrip(message: WatchMessage) =
+        requireNotNull(WatchMessageCodec.decode(requireNotNull(WatchMessageCodec.encode(message))))
+
+    private fun MutableSharedFlow<WatchMessage>.asInbox() =
+        object : WatchMessageInbox {
+            override fun messages() = this@asInbox
+        }
+
+    private class MemoryStore : WatchPrepStore {
+        var saved: WatchPrepEnvelope? = null
+        var failure = false
+        var writes = 0
+
+        override suspend fun read() = DomainResult.Success(saved)
+
+        override suspend fun write(envelope: WatchPrepEnvelope): DomainResult<Unit> {
+            if (failure) return DomainResult.Failure(DomainError.Unavailable())
+            writes++
+            saved = envelope
+            return DomainResult.Success(Unit)
+        }
+
+        override suspend fun clear(): DomainResult<Unit> {
+            saved = null
+            return DomainResult.Success(Unit)
+        }
+    }
+}

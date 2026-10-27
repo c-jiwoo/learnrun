@@ -137,6 +137,7 @@ Jira Task = U가 아닌 phase = P다.
 - 체크박스 하나를 독립적으로 커밋할 수 있는 크기로 나누고, 체크박스마다 커밋 하나를 올린다.
 - 체크박스 하나를 끝내면 바로 커밋하고 `tasks.md`에 `[x]`를 표시한다.
 - 여러 커밋을 phase 단위로 묶어 MR을 올린다. MR 하나는 Story 또는 Task 이슈 하나에 대응한다.
+- MR은 Draft로 열고, 체크박스와 로컬 검증을 마치면 ready로 바꾼다. Jenkins는 Draft MR을 빌드하지 않는다. 다시 빌드하려면 MR에 `/jenkins` 댓글을 남긴다(`mr` skill).
 
 ## 상태 전환
 

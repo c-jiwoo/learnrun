@@ -10,9 +10,14 @@ import com.learnrun.core.data.network.dto.RunBatchDto
 import com.learnrun.core.data.network.dto.RunSection
 import com.learnrun.core.data.network.dto.SignupConsentDto
 import com.learnrun.core.data.network.dto.SignupDto
+import com.learnrun.core.data.network.dto.toDto
 import com.learnrun.core.data.network.dto.toMutationDto
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.fixtures.SampleRunGenerator
+import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,10 +29,50 @@ import java.net.SocketTimeoutException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 
 class FakeFoundationApiTest {
+    @Test
+    fun `스테이지 전에는 주간 빈도를 바로 바꾸고 스테이지 뒤에는 주간 빈도만 잠근다`() =
+        runTest {
+            val clock = FixedClock(Instant.parse("2026-10-21T01:00:00Z"), ZoneId.of("Asia/Seoul"))
+            val sample =
+                SampleRunGenerator.generate(
+                    SampleScenario.FIRST_VALID,
+                    153,
+                    clock,
+                    Id(api.userId),
+                )
+
+            fun patch(vararg fields: Pair<String, JsonElement>) = ProfilePatchDto(UUID.randomUUID(), JsonObject(mapOf(*fields)))
+            assertEquals(200, api.patchProfile(patch("weeklyFrequency" to JsonPrimitive(3))).code())
+            val stage = requireNotNull(sample.stageState)
+            api.syncFoundation(
+                FoundationMutationDto(
+                    UUID.randomUUID(),
+                    0,
+                    stage.toDto(),
+                    emptyList(),
+                    emptyList(),
+                    emptyList(),
+                    emptyList(),
+                ),
+            )
+            val rejected = api.patchProfile(patch("weeklyFrequency" to JsonPrimitive(4)))
+            assertEquals(422, rejected.code())
+            assertEquals(
+                3,
+                api
+                    .getProfile()
+                    .body()!!
+                    .profile.fields.weeklyFrequency,
+            )
+            assertEquals(200, api.patchProfile(patch("axis" to JsonPrimitive("DISTANCE"))).code())
+            assertEquals(200, api.patchProfile(patch("goal" to JsonNull)).code())
+        }
+
     private val api = FakeFoundationApi()
 
     private fun mutationId() = UUID.randomUUID()

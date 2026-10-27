@@ -32,14 +32,14 @@ cd ../android
 | 5 | US1-5, FR-012 | 고칠 점 VARIATION, 추천 MAINTENANCE | `OK(["다음엔 한 단계 올려 도전해 봐요."], CHALLENGE)` | 상태·사유 | `REJECTED`, `ACTION_MISMATCH`. 결과 화면은 고칠 점만 |
 | 6 | US1-6, FR-004 | 1과 같음, 결과 화면을 바로 닫음 | `SLOW(3000)` | 011 상세 | 3초 뒤 상세에 같은 문장. 재열람 시 `feedback_requests` 행 수 1 그대로 |
 | 7 | US1-7, FR-016 | 1과 같음 | `SLOW(2000)` | 결과 화면 스크린샷 비교(도착 전·후) | 고칠 점·체감 강도 입력의 y 좌표가 같다 |
-| 8 | US2-1, FR-014 | `MAINTENANCE` | `SLOW(12000)` | 결과 화면, 011 상세 | 결과 화면 자리 비움, polling 10초 안에 종료. 생성 후 `GENERATED`·`displayOnResult=false`, 011에서만 보임 |
+| 8 | US2-1, FR-014 | `MAINTENANCE` | `SLOW(12000)` | 결과 화면, 011 상세 | 결과 화면 진입 8초 동안 로딩 표시, 8초에 오류 문구 없이 자리 접힘·polling 종료. 생성 후 `GENERATED`(보조 지표 `displayOnResult=false`), `shownOnResultAt` 없음, 011에서만 보임. 결과 화면을 다시 열어도 문장 없음 |
 | 9 | US2-2, FR-015 | `MAINTENANCE` | `ERROR(HTTP_5XX)`, `ERROR(HTTP_5XX)` | 상태 | `attempts=2`, `FAILED`, `failureReason=HTTP_5XX`. 사용자 오류 메시지 없음 |
 | 10 | US2-2 | `MAINTENANCE` | `ERROR(HTTP_5XX)`, `OK([...])` | 상태 | 두 번째 시도에서 `GENERATED` |
 | 11 | R7 | `MAINTENANCE` | `SLOW(25000)`, `SLOW(25000)` | 상태 | `TIMED_OUT` |
 | 12 | US2-3, FR-002 | `OFFLINE_PENDING` | – | 비행기 모드로 종료 → 복구 | 오프라인 동안 `feedback_requests` 행 없음, polling 없음. sync ack 뒤 요청 생성 |
 | 13 | US2-4, FR-009·010 | `MAINTENANCE` | 61자 문장 / `["무릎 염증 때문에 느려졌어요."]` / `RAW("")` / `RAW("Great job!")` | 상태 | 각각 `TOO_LONG`, `COACH_RULE` 또는 `PAIN_CAUSE`, `EMPTY`, `NOT_KOREAN`로 `REJECTED` |
 | 14 | FR-011 | `MAINTENANCE`(거리 5.0km) | `OK(["오늘 7km를 잘 달렸어요."])` | 상태 | `NUMBER_MISMATCH` |
-| 15 | Edge(3문장) | `MAINTENANCE` | 통과 가능한 문장 3개 | 결과 | 앞 2개만 저장 |
+| 15 | Edge(3문장), FR-009 | `MAINTENANCE` | 통과 가능한 문장 3개 | 상태 | `REJECTED`, `TOO_MANY` |
 | 16 | US2-5, FR-003, SC-006 | 1과 같은 runId | – | 같은 run을 두 기기에서 sync, `POST .../feedback` 3회 | 요청 행 1개, fake 호출 1회 |
 | 17 | Edge(같은 시각) | `SAME_TIME_DIFFERENT_IDS` | `OK` ×2 | 행 수 | runId별로 1개씩, 총 2개 |
 | 18 | US3-1, FR-019, SC-003 | `CONSENT_WITHDRAWN` | – | 상태·fake 호출 수 | 철회 뒤 run은 `NO_CONSENT`, fake 호출 0. 결과 화면에 "설정에서 AI 피드백을 켤 수 있어요". 철회 전 run 문장은 유지 |
@@ -54,6 +54,11 @@ cd ../android
 | 27 | US4-4, FR-024 | 25의 항목 | – | `PUT /admin/feedback/review-items/{id} {verdict:UNSUITABLE, hide:true}` | 결과 `HIDDEN`. 앱 다음 조회에서 자리 비움, 011에도 안 보임 |
 | 28 | SC-001·SC-007 | 1의 결과 | – | 결과 화면에서 "도움이 됐어요" 누름(오프라인 포함) | 연결 뒤 `feedback_reactions`에 `resultOpenedAt`·`shownOnResultAt`·`helpfulAt`. 두 번 눌러도 값 하나. 011 상세에서는 반응 행이 생기지 않음 |
 | 29 | R4 | 동의 문구 버전만 올린 서버 설정 | – | 서버 재기동 | `generationEnabled=false`, `reason=INPUT_ITEMS_VERSION_MISMATCH` |
+| 30 | US1-8, FR-006 | `INTERVAL`(계획 6, 끝낸 5, 빠른 구간 평균 0.75, 통과) | `OK(["빠른 구간을 평균 75% 지켰어요."], MAINTENANCE)` | input_summary | `intervalFastAverageRatio=0.75`, `intervalPassed=true`, `intervalFinishedSegments=5`, `intervalPlannedSegments=6`, `intervalCompleted=true`. 인터벌이 아닌 샘플은 다섯 값 모두 null. `judgeable=false` 인터벌 샘플은 `intervalFastAverageRatio`·`intervalPassed`가 null이고 문장에 달성 여부가 없다(있으면 `NUMBER_MISMATCH`·`ACTION_MISMATCH`로 탈락) |
+| 31 | US3-5, FR-023, SC-008 | 1의 결과가 있는 계정 | – | `AI_FEEDBACK` 철회 → `FeedbackRetentionJob` 수동 실행 | 그 계정 요청의 `inputSummary`·`rawResponse`·`validation`·표본 링크 null/삭제, `purgeReason=CONSENT_WITHDRAWN`. `feedback_results.sentences`·상태 유지. 다른 계정 행은 그대로 |
+| 32 | US2-3, FR-014 | `OFFLINE_PENDING`, 결과 화면 진입 20초 뒤 sync | `OK` 300ms | 결과 화면 | 진입 8초에 자리 접힘. 그 뒤 생성된 문장은 결과 화면에 뜨지 않고 011에서만 보임 |
+| 33 | US3-5, FR-023 | 31과 같은 계정이 철회 뒤 재동의하고 새 run을 끝냄 | `OK` | 정리 실행 | 철회한 동의 행에 묶인 옛 요청만 `CONSENT_WITHDRAWN`으로 정리, 재동의 뒤 새 동의 행으로 만든 요청의 `inputSummary`는 남음 |
+| 34 | FR-008, R4 | 아무 샘플, provider=`gms` 설정, `pendingConsentUpdate`가 남은 항목 파일 | – | 서버 기동 뒤 달리기 | `generationEnabled=false`, `reason=INPUT_ITEMS_PENDING_CONSENT`, 외부 호출 0, 요청 `PAUSED` |
 
 ## 수동 API 확인 예
 

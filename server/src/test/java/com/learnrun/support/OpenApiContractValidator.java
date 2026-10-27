@@ -2,6 +2,7 @@ package com.learnrun.support;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.networknt.schema.JsonMetaSchema;
@@ -36,7 +37,10 @@ public class OpenApiContractValidator {
 
   private final ObjectMapper mapper = new ObjectMapper();
   private final JsonNode root;
+  private final Path specDir;
   private final String basePath;
+  // 다른 계약 파일을 가리키는 $ref(예: 009 → ../../001-foundation/contracts/openapi.yaml#/...)용. 파일마다 한 번만 읽는다.
+  private final Map<Path, JsonNode> documents = new ConcurrentHashMap<>();
 
   // components는 참조 해석용으로 넣은 키라 검증 keyword가 아니다.
   private final JsonSchemaFactory factory =
@@ -59,7 +63,8 @@ public class OpenApiContractValidator {
 
   @SneakyThrows
   public OpenApiContractValidator(Path specPath) {
-    root = new ObjectMapper(new YAMLFactory()).readTree(Files.readString(specPath));
+    root = readYaml(specPath);
+    specDir = specPath.toAbsolutePath().normalize().getParent();
     String path = new URI(root.path("servers").path(0).path("url").asText("/")).getPath();
     basePath = trimEnd(path, '/');
     root.path("paths")
@@ -99,6 +104,15 @@ public class OpenApiContractValidator {
         : Path.of("..", "specs", "001-foundation", "contracts", "openapi.yaml");
   }
 
+  /**
+   * 001 계약 옆의 다른 spec 계약({@code specs/<spec>/contracts/openapi.yaml})을 읽는다. 공통 오류 등은 그 계약이 상대 경로
+   * $ref로 001을 가리킨다.
+   */
+  public static OpenApiContractValidator forSpec(String spec) {
+    Path specs = defaultSpecPath().toAbsolutePath().normalize().getParent().getParent().getParent();
+    return new OpenApiContractValidator(specs.resolve(spec).resolve("contracts/openapi.yaml"));
+  }
+
   public String getVersion() {
     return version;
   }
@@ -108,7 +122,8 @@ public class OpenApiContractValidator {
     if (op == null) {
       return List.of(method + " " + uri + " is not in the contract");
     }
-    JsonNode requestBody = resolve(op.node().path("requestBody"));
+    Resolved resolvedBody = resolve(op.node().path("requestBody"));
+    JsonNode requestBody = resolvedBody.node();
     if (requestBody.isMissingNode()) {
       return isNullOrBlank(body) ? List.of() : List.of(op.id() + ": request body is not allowed");
     }
@@ -118,7 +133,7 @@ public class OpenApiContractValidator {
           : List.of();
     }
     JsonNode schema = requestBody.path("content").path(JSON).path("schema");
-    return validate(op.id() + " request", schema, body);
+    return validate(op.id() + " request", schema, resolvedBody.document(), body);
   }
 
   public List<String> validateResponse(
@@ -129,7 +144,8 @@ public class OpenApiContractValidator {
     }
     JsonNode responses = op.node().path("responses");
     JsonNode byStatus = responses.path(Integer.toString(status));
-    JsonNode response = resolve(byStatus.isMissingNode() ? responses.path("default") : byStatus);
+    Resolved resolved = resolve(byStatus.isMissingNode() ? responses.path("default") : byStatus);
+    JsonNode response = resolved.node();
     if (response.isMissingNode()) {
       return List.of(op.id() + ": status " + status + " is not documented");
     }
@@ -142,13 +158,13 @@ public class OpenApiContractValidator {
     if (isNullOrBlank(body)) {
       return List.of(op.id() + " " + status + ": response body is required");
     }
-    return validate(op.id() + " " + status + " response", schema, body);
+    return validate(op.id() + " " + status + " response", schema, resolved.document(), body);
   }
 
   /** components/schemas의 이름 하나로 검사한다. */
   public List<String> validateSchema(String name, String json) {
     return validate(
-        name, mapper.createObjectNode().put("$ref", "#/components/schemas/" + name), json);
+        name, mapper.createObjectNode().put("$ref", "#/components/schemas/" + name), root, json);
   }
 
   /** MockMvc 결과의 요청·응답을 모두 검사하고 위반이 있으면 실패시킨다. */
@@ -193,37 +209,78 @@ public class OpenApiContractValidator {
     }
   }
 
-  private List<String> validate(String label, JsonNode schemaNode, String json) {
+  private List<String> validate(String label, JsonNode schemaNode, JsonNode document, String json) {
     JsonNode instance;
     try {
       instance = mapper.readTree(json);
     } catch (Exception e) {
       return List.of(label + ": body is not JSON");
     }
-    return schema(schemaNode).validate(instance).stream()
+    return schema(schemaNode, document).validate(instance).stream()
         .map(it -> label + ": " + it.getMessage())
         .sorted()
         .toList();
   }
 
-  // 하위 schema의 #/components/... 참조가 풀리도록 components를 함께 넣은 문서로 만든다.
-  private JsonSchema schema(JsonNode node) {
+  // 하위 schema의 #/components/... 참조가 풀리도록 그 schema가 있던 문서의 components를 함께 넣는다.
+  private JsonSchema schema(JsonNode node, JsonNode source) {
     return schemas.computeIfAbsent(
-        node.toString(),
+        System.identityHashCode(source) + ":" + node,
         key -> {
-          ObjectNode document = (ObjectNode) node.deepCopy();
-          document.set("components", root.path("components"));
+          ObjectNode document = (ObjectNode) inlineForeignRefs(node, source, source);
+          document.set("components", inlineForeignRefs(source.path("components"), source, source));
           return factory.getSchema(document, config);
         });
   }
 
-  private JsonNode resolve(JsonNode node) {
-    JsonNode ref = node.path("$ref");
-    if (!ref.isTextual()) {
+  // schema 안에서 다른 계약 파일을 가리키는 $ref(예: 005 issuedAt → 001 Instant)는 schema 검사기가 풀지 못하므로 가리키는 schema로
+  // 바꿔 넣는다. 그렇게 가져온 schema 안의 #/... 참조는 source의 components에 없으므로 원래 문서에서 찾아 같이 넣는다.
+  private JsonNode inlineForeignRefs(JsonNode node, JsonNode document, JsonNode source) {
+    if (node.isArray()) {
+      ArrayNode copy = mapper.createArrayNode();
+      node.forEach(it -> copy.add(inlineForeignRefs(it, document, source)));
+      return copy;
+    }
+    if (!node.isObject()) {
       return node;
     }
-    String pointer = ref.asText();
-    return root.at(pointer.startsWith("#") ? pointer.substring(1) : pointer);
+    JsonNode ref = node.path("$ref");
+    if (ref.isTextual() && (!ref.asText().startsWith("#") || document != source)) {
+      Resolved resolved = resolve(node, document);
+      return inlineForeignRefs(resolved.node(), resolved.document(), source);
+    }
+    ObjectNode copy = mapper.createObjectNode();
+    node.properties()
+        .forEach(e -> copy.set(e.getKey(), inlineForeignRefs(e.getValue(), document, source)));
+    return copy;
+  }
+
+  private record Resolved(JsonNode node, JsonNode document) {}
+
+  private Resolved resolve(JsonNode node) {
+    return resolve(node, root);
+  }
+
+  // #/... 는 document 안에서, file.yaml#/... 는 이 계약 파일 기준 상대 경로의 다른 계약에서 찾는다.
+  private Resolved resolve(JsonNode node, JsonNode document) {
+    JsonNode ref = node.path("$ref");
+    if (!ref.isTextual()) {
+      return new Resolved(node, document);
+    }
+    String value = ref.asText();
+    int hash = value.indexOf('#');
+    String file = hash < 0 ? value : value.substring(0, hash);
+    String pointer = hash < 0 ? "" : value.substring(hash + 1);
+    JsonNode target =
+        file.isEmpty()
+            ? document
+            : documents.computeIfAbsent(specDir.resolve(file).normalize(), this::readYaml);
+    return new Resolved(target.at(pointer), target);
+  }
+
+  @SneakyThrows
+  private JsonNode readYaml(Path path) {
+    return new ObjectMapper(new YAMLFactory()).readTree(Files.readString(path));
   }
 
   @Nullable

@@ -19,13 +19,13 @@
 | userId | Id | 소유자. 계정 잠금은 001 로그아웃 규칙을 따른다 |
 | draftId | Id | 준비 한 번의 식별자. 안내 노출 여부를 묶는 단위 |
 | mode | `STAGE` / `ASSESSMENT` | 화면 모드. ASSESSMENT면 체크인·종류 선택 필드를 쓰지 않는다 |
-| assessmentType | `FIRST` / `REASSESSMENT`? | ASSESSMENT면 필수 |
-| selectionKind | `MAINTENANCE`/`CHALLENGE`/`INTERVAL`? | 004 `RunSelection.kind`. STAGE에서 사용자가 바꿨을 때만 저장, 없으면 004 기본값 |
+| assessmentType | `MeasurementType`(`FIRST` / `REASSESSMENT`)? | ASSESSMENT면 필수 |
+| selectionKind | `RunKind`? | `MAINTENANCE`/`CHALLENGE`/`INTERVAL`만 쓴다. 004 `RunSelection.kind`(`RunSlotKind`)와 같은 이름으로 바꿔 쓴다. STAGE에서 사용자가 바꿨을 때만 저장, 없으면 004 기본값 |
 | selectionLowerStage | Int? | 004 `RunSelection.stage = Lower(n)`의 n. null이면 Current |
 | pain | Boolean? | STAGE에서 필수 입력(FR-006). 미응답 null |
 | painAreas | Set<PainArea> | pain = true일 때만 값 허용, 선택 항목(빈 집합 가능). pain = false로 바꾸면 비운다 |
 | fatigue | Int? | 1~5. STAGE에서 필수 입력 |
-| checkInCompletedAt | Instant? | pain·fatigue가 모두 채워진 시각. 다시 고치면 갱신 |
+| checkInCompletedAt | Instant? | pain·fatigue를 모두 답하고 "다음"을 누른 시각. 이때 통증 안내(FR-007)를 보여 준다. 답을 고치면 비우고 다시 "다음"을 눌러야 채운다. 시작 요청은 이 값이 있어야 만든다 |
 | runMode | RunMode? | 이번 준비에서 고른 값. null이면 profile 기본값 |
 | phonePosition | PhonePosition? | 미선택 또는 PHONE이 아닌 방식이면 null. 유효 runMode = PHONE으로 시작할 때는 반드시 값이 있어야 함 |
 | painNoticeShownAt, windNoticeShownAt, gpsJumpNoticeShownAt | Instant? | 안내 한 번 노출(SC-005) |
@@ -47,17 +47,20 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 
 | 필드 | 타입 | 출처 |
 | --- | --- | --- |
-| screenMode | `STAGE` / `ASSESSMENT` / `REDIRECT_ONBOARDING` / `REDIRECT_LADDER_SELECTION` | 004 `TodayRunPlan.readiness`와 진입 경로(FR-004) |
-| todayPlan | TodayRunPlan? | 004. STAGE만 |
-| resolvedTarget | ResolvedRunTarget? | 004 `ResolveRunSelection(plan, draft 선택)` |
+| screenMode | `STAGE` / `ASSESSMENT` / `REDIRECT_ONBOARDING` / `REDIRECT_LADDER_SELECTION` | 004 `TodayRunPlan.readiness`(`StageReadiness`)와 진입 경로(FR-004) |
+| error | DomainError? | 측정 계획 생성 실패 또는 필수 profile·stage 누락. 오류가 있으면 시작 요청을 만들지 않는다 |
+| todayPlan | TodayRunPlan? | 004 `TodayRunPlanReader.observe()`. STAGE만 |
+| selection | RunSelection? | draft의 `selectionKind`·`selectionLowerStage`, 없으면 `todayPlan.defaultSelection`. STAGE만 |
+| resolvedTarget | ResolvedRunTarget? | 004 `ResolveRunSelection()(plan, selection)`. 실패(`SELECTION_STALE` 등)면 null이고 기본 선택으로 되돌린다 |
 | weekOrdinal | Int? | `todayPlan.completedRuns + 1`(FR-001) |
-| assessmentPlan | AssessmentPlan? | 003 `AssessmentPlanFactory.create(profile, stage, clock)`. `FirstAssessmentGuideCard(plan)`에 넘기고 시작 요청 `policyInput`에 쓴다. ASSESSMENT만 |
-| intervalPlan | IntervalPlan? | 007 `IntervalPlanner.build`. 선택 종류가 INTERVAL일 때만. `IntervalPlanSection(plan)`에 넘기고 시작 요청 `policyInput`에 그대로 쓴다 |
+| assessmentPlan | AssessmentPlan? | 003 `AssessmentPlanFactory.create(profile, stage)`의 Success 값. `FirstAssessmentGuideCard(plan)`에 넘기고 시작 요청은 003 `AssessmentStartMapper.toStartRequest`로 만든다(`policyInput`은 `NoPolicyInput`). ASSESSMENT만 |
+| intervalPlan | IntervalPlan? | 007 `IntervalPlanner.build(IntervalPlanInput)`. 선택 종류가 INTERVAL일 때만. `IntervalPlanSection(plan)`에 넘기고 시작 요청 `policyInput`에 그대로 쓴다 |
 | checkIn | `{pain, painAreas, fatigue, complete}` | draft |
 | runModeOptions | List<`{mode, enabled, lockReason?}`> | `RunModePolicy`(FR-011, FR-015) |
 | runModeSummary | `{mode, phonePosition?, autoPause, expanded}` | §1·profile, research §7 |
 | weather | `Loading` / `Loaded(hours: List<WeatherHour>, strongWind: Boolean)` / `Unavailable` | `WeatherRepository` |
 | gps | `GpsStatus` | research §1. 워치만이면 `NOT_USED` |
+| waitingForWatchStart | Boolean | 유효 방식이 PHONE_WATCH이고 006 시작 응답을 기다리는 동안만 true. 요청 성공·실패·취소 시 false이며 Room에는 저장하지 않는다. 최대 10초 확인·fallback은 013·006이 수행하고 005는 시작 바의 대기 문구와 비활성 버튼만 표시한다(FR-033) |
 | primaryAction | `Start(enabled)` / `SendToWatch(enabled)` / `PermissionCard(kind: PERMISSION/LOCATION_OFF)` | 아래 규칙 |
 
 `primaryAction` 규칙:
@@ -71,11 +74,13 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 
 | lockReason | 대상 방식 | 조건 | 문구 |
 | --- | --- | --- | --- |
-| `WATCH_NOT_CONNECTED` | PHONE_WATCH, WATCH | 013 워치 상태가 연결됨이 아님. 미연결이면 방식 선택 자체를 숨기고 PHONE 고정 | — |
-| `WATCH_PERMISSION` | PHONE_WATCH, WATCH | 013 상태 "권한 없음" | "워치에서 측정 권한을 허용해 주세요" + 설정 이동(US2-8) |
-| `WATCH_DISCONNECTED` | PHONE_WATCH, WATCH | 013 상태 "끊김" | "워치 연결이 끊겼어요" + 설정 이동(US2-8) |
+| `WATCH_NOT_CONNECTED` | PHONE_WATCH, WATCH | 013 `WatchStatus.NOT_PAIRED`. 방식 선택 자체를 숨기고 PHONE 고정 | — |
+| `WATCH_PERMISSION` | PHONE_WATCH, WATCH | 013 `WatchStatus.NO_PERMISSION` | "워치에서 측정 권한을 허용해 주세요" + 설정 이동(US2-8) |
+| `WATCH_DISCONNECTED` | PHONE_WATCH, WATCH | 013 `WatchStatus.DISCONNECTED` | "워치 연결이 끊겼어요" + 설정 이동(US2-8) |
 | `INTERVAL_NEEDS_PHONE` | WATCH | 선택 종류 INTERVAL | "인터벌은 휴대폰을 들고 달려야 해요" |
 | `ASSESSMENT_NEEDS_PHONE` | WATCH | 측정 모드 | "실력 재기는 휴대폰을 들고 달려야 해요" |
+
+워치 방식은 `WatchStatus.CONNECTED`(`canUseWatchModes`)일 때만 고를 수 있다. 판단 기준은 013 현재 상태이며 `UserProfile.watchConnected`(연결 이력)로 대신하지 않는다.
 
 ## 4. WeatherCache (005 신규, spec "날씨 정보")
 
@@ -101,12 +106,14 @@ OPEN|CHECKED_IN → STARTED(run 시작 또는 워치 전달 성공, 삭제) → 
 
 | 005 값 | 001 저장 위치 | 비고 |
 | --- | --- | --- |
-| pain, painAreas, fatigue, checkInCompletedAt | RunStart.checkIn `{pain, painAreas, fatigue, recordedAt}` | 측정은 null(FR-005) |
+| pain, painAreas, fatigue, checkInCompletedAt | `StartRequest.checkIn: CheckInInput` `{pain, painAreas, fatigue, recordedAt}` → RunStart.checkIn | 측정은 null(FR-005). runId는 저장할 때 `CheckInInput.toCheckIn(runId)`로 붙는다 |
 | runMode | RunStart.mode | |
 | phonePosition | RunStart.phonePosition | PHONE이면 필수, 그 외 null(FR-012, FR-014) |
-| weather.hours | Tracking.weather | 실패면 `[]`(FR-026). 006이 첫 tracking 저장 때 넣는다 |
-| selection | RunStart 단계·목표 필드 | 004 `prepareStart`가 최종 해석(워치만은 005가 직접 불러 교체 반영 snapshot을 워치로 보냄) |
-| assessmentPlan / intervalPlan | `RunStartRequest.policy`·`policyInput` | 006이 정책 시작 상태로 저장(007은 계획 `intervals`·`intervalSummary`) |
+| weather.hours | `StartRequest.weather` → Tracking.weather | 실패면 `[]`(FR-026) |
+| selection, todayPlan.version | `StartRequest.selection`·`preparedPlanVersion` → RunStart 단계·목표 필드 | 004 `prepareStart`가 최종 해석(워치만은 005가 직접 불러 교체 반영 snapshot을 워치로 보냄) |
+| assessmentPlan | `StartRequest.goalSnapshot`(003 `AssessmentStartMapper`) | `policyInput`은 `NoPolicyInput` |
+| intervalPlan | `RunStartRequest.policyInput` | 006이 정책 시작 상태로 저장(007은 계획 `intervals`·`intervalSummary`). `policy`는 `start.kind`로 정해진다 |
+| 워치만 runId | `StartRequest.runId` = snapshot.runId | 005가 `IdGenerator`로 한 번 발급한다(013 contracts/watch-prerun.md §2). 휴대폰 run은 null로 두고 004가 발급한다 |
 | autoPause | profile.autoPause(즉시), RunStart.autoPause | 001 계약 1.1.0(FR-031) |
 | runMode, phonePosition | profile.defaultRunMode, defaultPhonePosition | 출발·전달에 성공했을 때 patch(FR-013, US2-3) |
 

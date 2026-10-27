@@ -18,9 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -56,23 +58,25 @@ fun LearnRunRoundIconButton(
 
 /**
  * 뒤로 키와 제목. [eyebrow]는 제목 위 한 줄 설명이고 [trailing]은 오른쪽 끝 요약 값(목표 페이스 등)이다.
- * 위쪽 시스템 인셋은 부르는 화면이 처리한다.
+ * 좌우 여백은 [horizontalPadding](기본 `xl`)으로 이 컴포넌트가 둔다. 이미 여백이 있는 열 안에서는 0을 넘긴다. 위쪽 시스템 인셋은 부르는 화면이 처리한다. [backButtonModifier]는 뒤로 키에 붙는다(test tag 등).
  */
 @Composable
 fun LearnRunTopBar(
     title: String,
     onBack: () -> Unit,
-    backContentDescription: String,
     modifier: Modifier = Modifier,
+    backContentDescription: String = stringResource(R.string.top_bar_back),
+    backButtonModifier: Modifier = Modifier,
+    horizontalPadding: Dp = LearnRunTheme.spacing.xl,
     eyebrow: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = LearnRunTheme.spacing.xl),
+        modifier = modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LearnRunRoundIconButton(R.drawable.ic_lucide_chevron_left, backContentDescription, onBack)
+        LearnRunRoundIconButton(R.drawable.ic_lucide_chevron_left, backContentDescription, onBack, backButtonModifier)
         Column(Modifier.weight(1f)) {
             if (eyebrow != null) {
                 Text(text = eyebrow, color = LearnRunTheme.colors.textStrong, style = LearnRunTheme.typography.labelSmall)

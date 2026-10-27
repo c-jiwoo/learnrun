@@ -40,6 +40,13 @@ android {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // 009 Macrobenchmark(:benchmark) 대상. release 설정을 그대로 쓰고 기기에 설치할 수 있게 debug 키로만 서명한다.
+        // profileable 선언은 src/benchmark/AndroidManifest.xml에만 둬서 release에는 들어가지 않는다.
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {
@@ -62,9 +69,9 @@ android {
 }
 
 androidComponents {
-    // fake API는 운영 빌드에 들어가지 않는다.
+    // fake API는 운영 빌드와 운영 빌드를 재는 benchmark 빌드에 들어가지 않는다.
     beforeVariants { variant ->
-        if (variant.buildType == "release" && variant.productFlavors.contains("api" to "fake")) {
+        if (variant.buildType in setOf("release", "benchmark") && variant.productFlavors.contains("api" to "fake")) {
             variant.enable = false
         }
     }
@@ -83,11 +90,29 @@ dependencies {
     implementation(project(":feature:foundation"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:assessment"))
+    implementation(project(":feature:fatigue"))
     implementation(project(":feature:stage"))
     implementation(project(":feature:tracking"))
     implementation(project(":feature:interval"))
+    implementation(project(":feature:prerun"))
+    // 009 결과 화면. 지금은 앱 시작 때 카카오맵 SDK 초기화(KakaoMapInitializer)만 쓴다.
+    implementation(project(":feature:report"))
+    implementation(project(":feature:records"))
+    // 010 AI 피드백. 009 결과 화면 AI 자리(AiFeedbackSource) 구현을 Hilt로 넘긴다.
+    implementation(project(":feature:feedback"))
+    implementation(project(":feature:engagement"))
+    // 009 T079 통합 테스트가 008 FatigueFinalizerImpl을 직접 만든다. 앱 바인딩은 008 실시간 세션(008 T043·T044)이 들어온 뒤 008이 한다.
+    testImplementation(project(":feature:fatigue"))
     debugImplementation(project(":core:fixtures"))
     debugImplementation(project(":prototype"))
+    // 015 러닝 시뮬레이터와 웹 대시보드 서버. release에는 들어가지 않는다.
+    debugImplementation(project(":core:simulator"))
+    debugImplementation(libs.nanohttpd)
+    debugImplementation(libs.nanohttpd.websocket)
+    // 009 Macrobenchmark 진입점(src/benchmark)이 결과 화면에 넣을 기록과 DEM 지연 fake를 만든다. release에는 들어가지 않는다.
+    "benchmarkImplementation"(project(":core:fixtures"))
+    "benchmarkImplementation"(libs.room.runtime)
+    "benchmarkImplementation"(libs.paging.compose)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
@@ -107,10 +132,14 @@ dependencies {
     testRuntimeOnly(libs.junit5.vintage.engine)
     testRuntimeOnly(libs.junit5.platform.launcher)
     testImplementation(libs.robolectric)
+    // 005 P8은 실제 계정 Room에 시작 조건을 저장하고 GPS 인계 순서를 함께 검증한다.
+    testImplementation(libs.room.ktx)
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
 
     // SC-006 측정(OfflineSyncLatencyTest). core:data가 implementation으로 둔 Room·Retrofit·coroutines 타입을 테스트가 직접 쓴다.
+    // 013 Polish 계약·장시간·개인정보 instrumentation 테스트가 워치 대역과 표본을 쓴다(T044~T046).
+    androidTestImplementation(project(":core:fixtures"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.work.testing)

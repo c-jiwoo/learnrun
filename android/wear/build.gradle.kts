@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.android.junit5)
 }
 
 android {
@@ -18,6 +19,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // core:data의 api flavor와 맞추고, phone의 fake 앱과 짝이 되도록 같은 suffix를 쓴다.
@@ -85,4 +87,16 @@ dependencies {
     implementation(libs.health.services.client)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    // 명령 처리 규칙(WearMessageRouter)을 기기 없이 본다.
+    testImplementation(project(":core:fixtures"))
+    testImplementation(platform(libs.junit5.bom))
+    testImplementation(libs.junit5.jupiter)
+    testRuntimeOnly(libs.junit5.platform.launcher)
+    testImplementation(libs.kotlinx.coroutines.test)
+
+    // 013 Polish 계약·계정 삭제 instrumentation 테스트(T044·T046). Wear OS 에뮬레이터나 실기기에서 돌린다.
+    androidTestImplementation(project(":core:fixtures"))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
 }

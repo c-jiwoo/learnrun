@@ -35,6 +35,8 @@ data class LearnRunShapeScale(
     val segmentOption: Shape = RoundedCornerShape(15.dp),
     val inset: Shape = RoundedCornerShape(18.dp),
     val swatch: Shape = RoundedCornerShape(7.dp),
+    // 순서 목록의 번호 칸.
+    val badge: Shape = RoundedCornerShape(10.dp),
     val pill: Shape = RoundedCornerShape(percent = 50),
     val circle: Shape = CircleShape,
     val choice: Shape = RoundedCornerShape(22.dp),
@@ -98,6 +100,14 @@ data class LearnRunSizeScale(
     val voiceBadge: Dp = 26.dp,
     val noticeIcon: Dp = 30.dp,
     val intervalSwatch: Dp = 26.dp,
+    val stepBadge: Dp = 30.dp,
+    // 경로 지도 블록 높이·선 두께·출발/도착 점 지름(009 RouteCanvas·KakaoRouteMap).
+    val routeMapHeight: Dp = 200.dp,
+    val routeLine: Dp = 4.dp,
+    val routeMarker: Dp = 12.dp,
+    val chartHeight: Dp = 200.dp,
+    val chartStroke: Dp = 2.dp,
+    val chartMarker: Dp = 8.dp,
 )
 
 /**

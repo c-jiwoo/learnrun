@@ -1,0 +1,134 @@
+# Jenkins 설정(JCasC). 비밀값은 서버의 infra/jenkins/jenkins.env에서 환경 변수로 받는다.
+jenkins:
+  systemMessage: "LearnRun CI (infra/jenkins/casc/casc.yaml로 관리)"
+  # 빌드는 한 번에 하나(Jenkinsfile disableConcurrentBuilds). 작업 폴더를 하나만 써서 증분 빌드를 유지한다.
+  numExecutors: 1
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+appearance:
+  # 빌드·job 화면을 열면 Pipeline Overview 그래프가 바로 보이게 한다(pipeline-graph-view 설정은 appearance 분류다).
+  pipelineGraphView:
+    showGraphOnBuildPage: true
+    showGraphOnJobPage: true
+  themeManager:
+    # OS 설정을 따라 밝은·어두운 테마를 고른다. 사용자별로 바꿀 수 있다.
+    disableUserThemes: false
+    theme: "darkSystem"
+
+unclassified:
+  location:
+    # UI는 tailnet에서만 열린다. 알림 링크도 tailnet 주소로 나간다.
+    url: "http://k15e104.tail27f35d.ts.net:8081/jenkins/"
+  gitLabConnectionConfig:
+    # webhook은 Jenkins 로그인 대신 job의 secret token으로 확인한다.
+    useAuthenticatedEndpoint: false
+    connections:
+      - name: "lab-ssafy"
+        url: "https://lab.ssafy.com"
+        apiTokenId: "gitlab-api-token"
+        clientBuilderId: "autodetect"
+        connectionTimeout: 10
+        readTimeout: 10
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          # commit status 기록용(api scope)
+          - gitLabApiTokenImpl:
+              id: "gitlab-api-token"
+              scope: GLOBAL
+              apiToken: "${GITLAB_API_TOKEN}"
+          # 저장소 clone용. 같은 토큰을 비밀번호로 쓴다(read_repository).
+          - usernamePassword:
+              id: "gitlab-clone"
+              scope: GLOBAL
+              username: "${GITLAB_USERNAME}"
+              password: "${GITLAB_API_TOKEN}"
+          # Jenkinsfile이 대기열 수를 읽을 때 쓴다(Mattermost 빌드 시작 알림).
+          - usernamePassword:
+              id: "jenkins-api"
+              scope: GLOBAL
+              username: "admin"
+              password: "${JENKINS_ADMIN_PASSWORD}"
+          - string:
+              id: "mattermost-webhook"
+              scope: GLOBAL
+              secret: "${MATTERMOST_WEBHOOK_URL}"
+
+jobs:
+  - script: |
+      // secret이 비면 gitlab-plugin이 검증을 건너뛰어 누구나 빌드를 일으킬 수 있다. 비어 있으면 기동을 막는다.
+      def webhookSecret = System.getenv('GITLAB_WEBHOOK_SECRET')?.trim()
+      if (!webhookSecret) {
+        throw new IllegalStateException('GITLAB_WEBHOOK_SECRET이 비어 있다. jenkins.env를 채운다.')
+      }
+      pipelineJob('learnrun') {
+        description('GitLab MR 생성·갱신과 dev push를 받아 바뀐 모듈만 빌드한다. 정의는 Jenkinsfile.')
+        properties {
+          gitLabConnection {
+            gitLabConnection('lab-ssafy')
+            jobCredentialId('')
+            useAlternativeCredential(false)
+          }
+          pipelineTriggers {
+            triggers {
+              gitlab {
+                triggerOnPush(true)
+                triggerOnMergeRequest(true)
+                // MR에 새 커밋이 올라온 update 이벤트를 빌드한다. 제목·설명·라벨만 바뀐 update는 빌드하지 않는다.
+                triggerOnlyIfNewCommitsPushed(true)
+                // 'never'면 gitlab-plugin이 열린 MR의 update 이벤트를 위 설정보다 먼저 거절한다(T181). 'both'는 dev push마다
+                // 열린 MR 전부를 다시 빌드해 대기열이 넘치므로 소스 브랜치 push만 받는다.
+                triggerOpenMergeRequestOnPush('source')
+                // MR 댓글 /jenkins로 다시 빌드한다. Draft를 ready로 바꿀 때(mr skill)와 빌드가 안 돌았을 때 쓴다.
+                triggerOnNoteRequest(true)
+                noteRegex('^\\s*/jenkins\\s*$')
+                ciSkip(true)
+                // Draft MR은 빌드하지 않는다. ready로 바꾸면 그때 빌드한다(mr skill).
+                skipWorkInProgressMergeRequest(true)
+                setBuildDescription(true)
+                branchFilterType('NameBasedFilter')
+                includeBranchesSpec('dev')
+                excludeBranchesSpec('')
+                secretToken(webhookSecret)
+                pendingBuildName('jenkins/build')
+                cancelPendingBuildsOnUpdate(true)
+              }
+            }
+          }
+        }
+        logRotator {
+          numToKeep(50)
+          artifactNumToKeep(10)
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  name('origin')
+                  url('https://lab.ssafy.com/s15-final/S15P31E104.git')
+                  credentials('gitlab-clone')
+                }
+                // ^를 붙여 JCasC가 이 값을 환경 변수로 치환하지 않게 한다.
+                // Jenkinsfile은 항상 dev에서 읽는다. MR이 파이프라인을 바꿔 credential을 쓰지 못하게 하고,
+                // 모든 빌드가 같은 파이프라인으로 돈다. 빌드할 코드는 Jenkinsfile의 '체크아웃' 단계가 받는다.
+                branch('origin/dev')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            // Jenkinsfile만 읽는다. 전체 checkout을 하면 dev 커밋이 빌드 기록에 남아 commit status가 엉뚱한 커밋에 붙을 수 있다.
+            lightweight(true)
+          }
+        }
+      }

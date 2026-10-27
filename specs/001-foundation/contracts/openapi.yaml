@@ -15,7 +15,11 @@ info:
     이름을 바꾸지 않고, 대체되는 필드는 deprecated로 남긴다(research 11절).
     서버는 contractVersion 1.0.0·1.1.0 payload를 모두 받고, 1.0.0 payload에 없는 새 필드는
     null·빈 목록으로 읽는다.
+    ProfileFields.watchConnected(2026-10-23, 013)는 PATCH에서만 받는 선택 필드라 run contractVersion은
+    바꾸지 않는다.
 servers:
+  - url: https://learn-run.run/api/v1
+    description: 개발 서버(EC2)
   - url: http://localhost:8080/api/v1
     description: 로컬 개발
 security:
@@ -100,13 +104,15 @@ paths:
       summary: 전달한 필드만 갱신
       description: >-
         서버 수신 순서의 필드별 last-write. 생략은 유지, nullable 필드의 null은 삭제다.
-        동일 mutationId 재전송은 재적용하지 않는다. 온보딩 이후 축·목표·목표 거리·주간 빈도
-        직접 변경은 422 RESERVATION_REQUIRED이며 foundation의 GoalChange로 예약한다.
+        동일 mutationId 재전송은 재적용하지 않는다. 스테이지 상태가 생긴 뒤 주간 빈도 직접 변경은
+        422 RESERVATION_REQUIRED이며 foundation의 GoalChange로 예약한다. 축·목표·목표 거리는 바로 바뀐다.
+        축·목표·목표 거리를 보내면 저장 전에 002 목표 범위를 검사하고, 위반은 422이며 error.code·details.code가
+        002 GoalValidationCode, details.field가 위반 필드다(T156).
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProfilePatch'}}}}
       responses:
         '200': {description: 갱신된 값, content: {application/json: {schema: {$ref: '#/components/schemas/ProfileView'}}}}
         '409': {$ref: '#/components/responses/Failure', description: 'MUTATION_CONFLICT. 같은 mutationId에 다른 본문'}
-        '422': {$ref: '#/components/responses/Failure', description: 'RESERVATION_REQUIRED. details.field에 막힌 필드'}
+        '422': {$ref: '#/components/responses/Failure', description: 'RESERVATION_REQUIRED(details.field=weeklyFrequency) 또는 002 GoalValidationCode(details.code·details.field)'}
         default: {$ref: '#/components/responses/Failure'}
   /consent-documents:
     get:
@@ -257,7 +263,7 @@ components:
                 | 422 | AGE_RESTRICTED | `/auth/google` signup. 만 14세 미만 |
                 | 422 | CONSENT_REQUIRED | `/auth/google` signup. AI_FEEDBACK 동의 없음 |
                 | 422 | DELETION_CONFIRMATION_INVALID | `DELETE /me`. 확인 token이 없거나 만료·이미 사용됨 |
-                | 422 | RESERVATION_REQUIRED | `PATCH /me/profile`. 온보딩 뒤 축·목표·목표 거리·주간 빈도 직접 변경. details.field |
+                | 422 | RESERVATION_REQUIRED | `PATCH /me/profile`. 스테이지 상태가 생긴 뒤 주간 빈도 직접 변경. details.field |
                 | 422 | INVALID_TRANSITION | runs:sync 항목(details.reason `JUDGEMENT_NOT_APPLICABLE`·`PROMOTION_NOT_ALLOWED`), foundation:sync(details `id`·`reason`, 예: `STAGE_NUMBER`·`RESERVATION_TRANSITION`·`MEASUREMENT_IMMUTABLE`·`HISTORY_APPEND_ONLY`) |
                 | 422 | CONSENT_REFERENCE_INVALID | runs:sync start 항목. 동의 참조의 종류가 필드와 다름. details `field`(`aiConsentId`·`trainingConsentId`), `reason`=`CONSENT_KIND_MISMATCH` |
                 | 429 | RATE_LIMITED | `/auth/challenges`. 주소별 발급 한도 초과. Retry-After 헤더(초, 1 이상) |
@@ -321,7 +327,8 @@ components:
           pattern: '^[0-9a-f]{16}$'
           description: >-
             1.1.0. 계정마다 서버가 만든 무작위 값의 SHA-256 앞 16자(hex). 계정 식별자를 대신하지 않는다.
-            012 ACCOUNT_DELETED FCM 메시지의 accountHint와 대조하는 데만 쓴다.
+            012 ACCOUNT_DELETED FCM 메시지 대조용으로 더했으나 2026-10-22 012가 FCM을 빼서 지금은 읽는 곳이 없다.
+            하위 호환을 위해 응답에 계속 넣는다.
     RefreshRequest:
       type: object
       additionalProperties: false
@@ -391,6 +398,9 @@ components:
         notificationTime: {type: [string, 'null'], pattern: '^\d{2}:\d{2}:\d{2}$'}
         notificationDays: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 7}}
         friendNotificationPublic: {type: boolean}
+        friendNotificationReceive: {type: boolean, description: '(1.2.0, 014) "친구 달리기 알림 받기". 기본 true. 응답에는 항상 넣는다.'}
+        friendSharePromptedAt: {anyOf: [{$ref: '#/components/schemas/Instant'}, {type: 'null'}], description: '(1.2.0, 014) 첫 친구 질문에 답한 시각. 한 번 채우면 null로 되돌리지 않고, PATCH의 명시적 null은 무시한다. 응답에는 항상 넣는다.'}
+        watchConnected: {type: boolean, description: 'PATCH에서만 받는다. 013이 워치 연결·해제 때 보내고, 응답은 fields가 아니라 Profile.watchConnected에 담는다. null은 받지 않는다.'}
     Profile:
       type: object
       required: [userId, fields, watchConnected, revision, updatedAt]
@@ -532,6 +542,8 @@ components:
         1.1.0 선택 필드(segments~fatigueEvaluation)가 없으면 null·빈 목록으로 읽는다.
         1.1.0 종료(endedAt 있음) 뒤에는 보충 묶음 gapSplits(009, gapSource는 Report에 저장)와
         fatigueSignals+fatigueEvaluation(008)만 묶음별로 한 번 바꿀 수 있다. 두 번째 변경과 묶음 밖 필드 변경은 409다.
+        예외로 심박 묶음 heartRateSamples(013)는 기존 표본을 지키고 더하는 변경을 여러 번 받고, 같은 묶음에서
+        intervals는 inHeartRateRangeRatio(007 심박 재계산)만 바꿀 수 있다.
       properties:
         endedAt: {type: [string, 'null'], format: date-time}
         elapsedMs: {type: integer, minimum: 0}
@@ -832,6 +844,9 @@ components:
             judgement: {type: integer, minimum: 0}
         revision: {type: integer, minimum: 0}
         updatedAt: {$ref: '#/components/schemas/Instant'}
+        expiredAt:
+          description: 시작 뒤 24시간 넘게 종료되지 않아 서버가 만료로 표시한 시각(T179). 종료 tracking을 받으면 null로 돌아간다. 하위 호환을 위해 required에 넣지 않는다.
+          anyOf: [{$ref: '#/components/schemas/Instant'}, {type: 'null'}]
     RunMutation:
       type: object
       additionalProperties: false
@@ -958,6 +973,7 @@ components:
         reason: {type: string, enum: [REASSESSMENT, GOAL_CHANGE]}
         referenceRunId: {type: [string, 'null'], format: uuid}
         goalChangeReservationId: {type: [string, 'null'], format: uuid}
+        profileChangeId: {type: [string, 'null'], format: uuid, description: '즉시 프로필 변경 근거 id. 실제 예약 id와 둘 중 하나만 사용'}
         selectedAt: {$ref: '#/components/schemas/Instant'}
         appliedAt: {$ref: '#/components/schemas/Instant'}
         appliedWeek: {type: string, format: date}

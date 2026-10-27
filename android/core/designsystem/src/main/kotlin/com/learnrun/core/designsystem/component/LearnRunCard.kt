@@ -1,6 +1,7 @@
 package com.learnrun.core.designsystem.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,11 +14,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
-/** 두꺼운 아랫단(lip)이 있는 흰 toy 카드. lip은 누르기 전후가 같다. */
+/** 두꺼운 아랫단(lip)이 있는 흰 toy 카드. lip은 누르기 전후가 같다. 항목 사이 간격은 [verticalArrangement]로 정한다. */
 @Composable
 fun LearnRunCard(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(LearnRunTheme.spacing.cardPadding),
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = LearnRunTheme.shapes.card
@@ -28,6 +30,7 @@ fun LearnRunCard(
                 .clip(shape)
                 .background(LearnRunTheme.colors.surface)
                 .padding(contentPadding),
+        verticalArrangement = verticalArrangement,
         content = content,
     )
 }

@@ -5,16 +5,19 @@ import com.learnrun.core.data.auth.CredentialManagerGoogleAdapter
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
+import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.network.ApiTokenRefresher
 import com.learnrun.core.data.network.AuthInterceptor
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.network.TokenRefreshAuthenticator
+import com.learnrun.core.data.network.TransmissionBlockInterceptor
 import com.learnrun.core.data.sync.SessionRefresher
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
+import java.util.Optional
 import javax.inject.Provider
 import javax.inject.Singleton
 
@@ -28,9 +31,12 @@ object ApiModule {
     fun okHttpClient(
         tokenStore: TokenStore,
         api: Provider<FoundationApi>,
+        space: Optional<StorageSpace>,
     ): OkHttpClient =
         OkHttpClient
             .Builder()
+            // 015 시뮬레이터 테스트 공간에서는 어떤 요청도 운영 서버로 보내지 않는다.
+            .addInterceptor(TransmissionBlockInterceptor(space.orElse(StorageSpace.DEFAULT)))
             .addInterceptor(AuthInterceptor(tokenStore))
             .authenticator(TokenRefreshAuthenticator(tokenStore, ApiTokenRefresher { api.get() }))
             .build()

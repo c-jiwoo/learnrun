@@ -5,6 +5,7 @@ import android.util.Log
 import com.learnrun.core.data.auth.StoredTokens
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.LearnRunDatabase
+import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.entity.OutboxEntity
 import com.learnrun.core.data.db.entity.OutboxKind
@@ -114,7 +115,7 @@ class SyncBackoff(
 
 /**
  * outbox 전송(T053, data-model 16절·research 5절).
- * - 동의 → profile → 기반 상태 → run 순서로 보낸다. 일시 장애·인증 실패가 나면 그 뒤 순서는 이번에 보내지 않는다.
+ * - 동의 → profile → 기반 상태 → run 순서로 보낸다. 다른 spec이 등록한 종류([RegisteredMutation])는 지정한 종류 바로 뒤에 보낸다. 일시 장애·인증 실패가 나면 그 뒤 순서는 이번에 보내지 않는다.
  * - 전송 직전 SYNCING으로 바꾸고, 시작할 때 남은 SYNCING은 죽은 프로세스의 흔적이라 PENDING으로 되돌린다.
  * - ack 반영·outbox 삭제·cursor 갱신은 한 Room 트랜잭션이다. ack 뒤에도 같은 run에 남은 행이 있으면 SYNCED가 아니다.
  * - 401은 [SessionRefresher]로 한 번만 갱신해 다시 보낸다. 409는 CONFLICT로 병합을 기다리고, 그 밖의 4xx(422 등)도
@@ -127,9 +128,12 @@ class SyncBackoff(
  * - payload를 못 읽는 행은 그 행만 REJECTED로 격리하고 다음 행을 보낸다.
  * - 전송 중에 새 행이 생기면 [MAX_ROUNDS]까지 다시 돈다. 실행 중인 unique work(KEEP)는 새 예약을 받지 않기 때문이다.
  * - 진행 중(endedAt == null) run의 tracking 행은 보내지 않고 남겨 둔다(1.1.0). start는 그대로 보낸다.
+ * - 009 짧은 기록 전송 보류(`run_upload_holds`) 행이 있는 run도 start만 보내고 나머지 영역 행은 남겨 둔다(009 research 15절).
+ * - ack 대상 outbox 행이나 run 행이 없으면(009 "버리기"가 지운 뒤 늦게 온 ack) 오류 없이 무시한다.
  * - 열린 계정 DB만 다룬다. 예약 작업의 계정과 지금 열린 계정이 다르면 아무것도 보내지 않는다.
  * - 옛 문구 동의(409 CONSENT_VERSION_CHANGED)는 로컬 동의와 outbox 행을 지우고 현재 문구를 다시 받는다.
  * - 보낸 뒤 서버 run 변경분을 받아 409 영역을 병합하고(T115 [ChangePuller]), 병합해 새로 넣은 mutation은 같은 전송에서 한 번 더 보낸다.
+ * - 그 뒤 기능별 [SyncStep](012 등)을 넣은 순서와 상관없이 하나씩 돌린다. 단계의 예외는 그 단계만 건너뛰고 전송 결과를 바꾸지 않는다.
  */
 class SyncCoordinatorImpl(
     private val databases: UserDatabaseProvider,
@@ -142,8 +146,12 @@ class SyncCoordinatorImpl(
     outbox: OutboxWriter = OutboxWriter(RandomIdGenerator),
     restoredRuns: RestoredRunListener = RestoredRunListener {},
     private val consentDocuments: ConsentDocumentStore? = null,
+    private val space: StorageSpace = StorageSpace.DEFAULT,
+    private val afterPassSteps: Set<SyncStep> = emptySet(),
+    registered: Set<RegisteredMutation<*>> = emptySet(),
 ) : SyncCoordinator {
     private val puller = ChangePuller(outbox, restoredRuns)
+    private val singleOrder = singleOrder(registered)
     private val mutex = Mutex()
     private val state = MutableStateFlow(AccountState())
 
@@ -151,6 +159,7 @@ class SyncCoordinatorImpl(
     private val exceptionHandler = CoroutineExceptionHandler { _, e -> Log.w(TAG, "sync failed: ${e.javaClass.simpleName}") }
 
     override fun requestSync(reason: SyncReason) {
+        if (space.transmissionBlocked()) return
         val userId = databases.currentUserId() ?: return
         // 네트워크가 없어도 WorkManager가 연결되는 대로 실행한다.
         scheduler.enqueue(userId)
@@ -187,6 +196,8 @@ class SyncCoordinatorImpl(
         reason: SyncReason = SyncReason.APP_FOREGROUND,
     ) {
         mutex.withLock {
+            // 시뮬레이터 테스트 공간이 열린 동안은 예약 작업이 돌아도 보내지 않는다.
+            if (space.transmissionBlocked()) return
             val opened = databases.current.value
             if (opened == null || opened.userId != userId) return
             pass(opened.database, userId, reason)
@@ -214,6 +225,7 @@ class SyncCoordinatorImpl(
                 }
             }
             if (!result.stopped) pullChanges(db, userId, result)
+            if (!result.stopped) runAfterPassSteps(db, userId)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -235,7 +247,8 @@ class SyncCoordinatorImpl(
         reason: SyncReason,
         result: PassResult,
     ): Int {
-        val queued = db.outboxDao().listAll()
+        // Phase 8 adapter 전까지 체중 mutation은 전송·격리·backoff 판단에서 제외한다.
+        val queued = db.outboxDao().listAll().filter { it.kind != OutboxKind.WEIGHT && it.kind != OutboxKind.MILESTONE }
         if (queued.any { it.lastError?.startsWith(BLOCKED_PREFIX) == true }) {
             result.hold(blocked = true)
             return 0
@@ -245,11 +258,14 @@ class SyncCoordinatorImpl(
             return 0
         }
         var sent = 0
-        for (kind in SINGLE_ORDER) {
-            for (row in queued.filter { it.kind == kind }) {
+        for (slot in singleOrder) {
+            for (row in queued.filter { slot.matches(it) }) {
                 // 앞선 ack가 행을 바꿨을 수 있어(동의 id 교체) 다시 읽는다.
                 val current = db.outboxDao().get(row.mutationId)?.takeIf { it.isSendable() } ?: continue
-                sendSingle(db, userId, current, result)
+                when (slot) {
+                    is SingleSlot.Builtin -> sendSingle(db, userId, current, result)
+                    is SingleSlot.Registered -> sendRegistered(db, userId, current, slot.mutation, result)
+                }
                 sent++
                 if (result.stopped) return sent
             }
@@ -287,6 +303,7 @@ class SyncCoordinatorImpl(
             } else {
                 runCatching { db.outboxDao().listAll() }
                     .getOrDefault(emptyList())
+                    .filter { it.kind != OutboxKind.WEIGHT }
                     .filter { it.state == SyncState.RETRY }
                     .mapNotNull { it.nextAttemptAt }
                     .filter { it.isAfter(now) }
@@ -334,6 +351,21 @@ class SyncCoordinatorImpl(
         if (pulled.resent && !result.stopped) sendRuns(db, result)
         // 이번 전송에서 받은 409를 모두 병합해 보냈으면 더 확인할 것이 없다.
         if (db.outboxDao().listAll().none { it.state == SyncState.CONFLICT }) result.clearConflict()
+    }
+
+    private suspend fun runAfterPassSteps(
+        db: LearnRunDatabase,
+        userId: Id,
+    ) {
+        for (step in afterPassSteps) {
+            try {
+                step.run(db, userId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "sync step failed: ${e.javaClass.simpleName}")
+            }
+        }
     }
 
     // 동의·profile·기반 상태: 한 행씩 보낸다.
@@ -384,9 +416,33 @@ class SyncCoordinatorImpl(
                 handle(db, listOf(prepared), call { api.syncFoundation(body) }, result) { ackFoundation(db, userId, prepared, it) }
             }
 
-            OutboxKind.RUN -> {
+            OutboxKind.RUN, OutboxKind.WEIGHT, OutboxKind.MILESTONE, OutboxKind.REGISTERED -> {
                 Unit
             }
+        }
+    }
+
+    private suspend fun <T : Any> sendRegistered(
+        db: LearnRunDatabase,
+        userId: Id,
+        row: OutboxEntity,
+        mutation: RegisteredMutation<T>,
+        result: PassResult,
+    ) {
+        val request =
+            try {
+                mutation.prepare(db, userId, row)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 다른 spec이 만든 prepare가 무엇을 던지든 이 행만 격리해 뒤 순서가 멈추지 않게 한다.
+                fail(db, listOf(row), Failure(DomainError.Validation(LOCAL_INVALID_ROW), FailureKind.REJECTED, LOCAL_INVALID_ROW), result)
+                return
+            }
+        val prepared = markSyncing(db, row)
+        handle(db, listOf(prepared), call(request), result) { body ->
+            db.outboxDao().delete(prepared.mutationId)
+            mutation.ack(db, userId, prepared, body)
         }
     }
 
@@ -521,6 +577,8 @@ class SyncCoordinatorImpl(
         result: PassResult,
     ): Int {
         val rows = db.outboxDao().listAll().filter { it.kind == OutboxKind.RUN }
+        // hold 행은 006 종료 tracking과 한 트랜잭션에 생기므로 outbox를 읽은 뒤에 읽어야 종료 tracking 행만 보이는 틈이 없다.
+        val held = db.runUploadHoldDao().heldRunIds().toSet()
         // 충돌한 영역은 병합 전까지 그 뒤 변경도 보내지 않는다.
         val blocked = rows.filter { it.state == SyncState.CONFLICT }.map { it.entityId to it.section }.toSet()
         val endedAt = mutableMapOf<String, Instant?>()
@@ -528,6 +586,8 @@ class SyncCoordinatorImpl(
             rows.filter { row ->
                 row.isSendable() &&
                     (row.entityId to row.section) !in blocked &&
+                    // 사용자가 짧은 기록을 보관할지 답하기 전에는 start만 보낸다(009 FR-006).
+                    !(row.entityId in held && row.section != OutboxSections.START) &&
                     // 진행 중 run의 tracking은 종료 뒤에 보낸다(1.1.0).
                     !(
                         row.section == OutboxSections.TRACKING &&
@@ -639,6 +699,7 @@ class SyncCoordinatorImpl(
     ) {
         val dao = db.runDao()
         db.outboxDao().delete(row.mutationId)
+        // 009 "버리기"가 run을 지운 뒤 늦게 온 ack다. 서버 값을 반영할 run이 없으므로 행만 지우고 끝낸다.
         val run = dao.getRun(row.entityId) ?: return
         val section = requireNotNull(OutboxSections.runSection(row.section))
         val left = db.outboxDao().listByEntity(row.entityId)
@@ -924,6 +985,31 @@ class SyncCoordinatorImpl(
         // 전송 중 새 행이 계속 생길 때 한 번에 도는 최대 횟수.
         const val MAX_ROUNDS = 5
         private val SINGLE_ORDER = listOf(OutboxKind.CONSENT, OutboxKind.PROFILE, OutboxKind.FOUNDATION)
+
+        /**
+         * 001 종류 순서에 등록한 종류를 기준 종류 바로 뒤로 끼운다. 같은 기준 뒤는 type 이름 순서다.
+         * type이 겹치거나 기준에 닿지 못하는 종류(없는 기준·순환)가 있으면 만들 때 거절한다.
+         */
+        private fun singleOrder(registered: Set<RegisteredMutation<*>>): List<SingleSlot> {
+            val duplicated = registered.groupBy { it.type }.filterValues { it.size > 1 }.keys
+            require(duplicated.isEmpty()) { "같은 종류 이름을 두 번 등록했다: $duplicated" }
+            val byAnchor = registered.groupBy { it.after }
+
+            fun expand(
+                slot: SingleSlot,
+                anchor: SyncOrderAnchor,
+            ): List<SingleSlot> =
+                listOf(slot) +
+                    byAnchor[anchor].orEmpty().sortedBy { it.type }.flatMap {
+                        expand(SingleSlot.Registered(it), SyncOrderAnchor.Registered(it.type))
+                    }
+
+            val order = SINGLE_ORDER.flatMap { expand(SingleSlot.Builtin(it), SyncOrderAnchor.Kind(it)) }
+            val unreachable = registered.map { it.type } - order.filterIsInstance<SingleSlot.Registered>().map { it.mutation.type }.toSet()
+            require(unreachable.isEmpty()) { "보낼 순서를 정할 수 없는 종류: $unreachable" }
+            return order
+        }
+
         private const val TAG = "SyncCoordinator"
         private const val OFFLINE_CODE = "OFFLINE"
         private val OFFLINE = Outcome.Failed(Failure(DomainError.Offline, FailureKind.RETRY, OFFLINE_CODE))
@@ -942,6 +1028,23 @@ class SyncCoordinatorImpl(
         private const val HTTP_UNPROCESSABLE = 422
         private const val HTTP_TOO_MANY = 429
         private const val HTTP_SERVER_ERROR = 500
+    }
+}
+
+/** 한 행씩 보내는 순서의 한 칸. 001 종류이거나 다른 spec이 등록한 종류다. */
+private sealed interface SingleSlot {
+    fun matches(row: OutboxEntity): Boolean
+
+    data class Builtin(
+        val kind: OutboxKind,
+    ) : SingleSlot {
+        override fun matches(row: OutboxEntity) = row.kind == kind
+    }
+
+    data class Registered(
+        val mutation: RegisteredMutation<*>,
+    ) : SingleSlot {
+        override fun matches(row: OutboxEntity) = row.kind == OutboxKind.REGISTERED && row.section == mutation.type
     }
 }
 

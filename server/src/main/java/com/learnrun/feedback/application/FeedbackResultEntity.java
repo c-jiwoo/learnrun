@@ -1,0 +1,79 @@
+package com.learnrun.feedback.application;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.springframework.lang.Nullable;
+
+/**
+ * {@code feedback_results} 행(V24, data-model 2절). 앱에 보이는 상태와 문장이며 run과 수명이 같다. {@code GENERATED →
+ * HIDDEN}만 결과 쪽에서 더 일어난다.
+ */
+@Entity
+@Table(name = "feedback_results")
+@Getter
+@Setter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class FeedbackResultEntity {
+  @Id
+  @Column(name = "run_id")
+  private UUID runId;
+
+  @Column(name = "user_id", nullable = false, updatable = false)
+  private UUID userId;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false)
+  private FeedbackStatus status;
+
+  /** GENERATED·HIDDEN이면 1~2개, 그 외 빈 목록. */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(nullable = false)
+  private List<String> sentences = List.of();
+
+  /** 보조 지표. 서버 생성 지연이 8초 이내였는지. 결과 화면 표시는 앱이 결과 화면 진입 시각으로 판단한다(research R7). */
+  @Column(name = "display_on_result", nullable = false)
+  private boolean displayOnResult;
+
+  @Nullable
+  @Column(name = "requested_at")
+  private Instant requestedAt;
+
+  @Nullable
+  @Column(name = "generated_at")
+  private Instant generatedAt;
+
+  @Nullable
+  @Column(name = "hidden_at")
+  private Instant hiddenAt;
+
+  @Column(nullable = false)
+  private long revision;
+
+  @Column(name = "updated_at", nullable = false)
+  private Instant updatedAt;
+
+  @Column(name = "change_seq", nullable = false)
+  private long changeSeq;
+
+  public FeedbackResultEntity(
+      UUID runId, UUID userId, FeedbackStatus status, Instant updatedAt, long changeSeq) {
+    this.runId = runId;
+    this.userId = userId;
+    this.status = status;
+    this.updatedAt = updatedAt;
+    this.changeSeq = changeSeq;
+  }
+}

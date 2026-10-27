@@ -42,4 +42,5 @@
     <string name="debug_screens_permission_settings">권한·기록 안정성</string>
     <string name="debug_screens_goal_settings">목표·주간 빈도</string>
     <string name="debug_screens_voice_guidance">음성 안내</string>
+    <string name="simulator_label">LearnRun 시뮬레이터</string>
 </resources>

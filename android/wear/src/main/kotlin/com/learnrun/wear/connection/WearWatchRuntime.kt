@@ -1,0 +1,280 @@
+package com.learnrun.wear.connection
+
+import android.content.Context
+import android.os.SystemClock
+import android.util.Log
+import com.learnrun.core.data.watch.StoredWatchPrepStore
+import com.learnrun.core.data.watch.WatchPrepReceiver
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.tracking.LocationFix
+import com.learnrun.core.domain.watch.DeleteAccountData
+import com.learnrun.core.domain.watch.WatchCommandApplier
+import com.learnrun.core.domain.watch.WatchMessage
+import com.learnrun.core.domain.watch.WatchRunRecordAck
+import com.learnrun.wear.run.WearHaptic
+import com.learnrun.wear.run.WearRunController
+import com.learnrun.wear.run.WearRunDevice
+import com.learnrun.wear.sensor.WearExerciseSensor
+import com.learnrun.wear.sensor.WearExerciseService
+import com.learnrun.wear.sensor.WearGpsState
+import com.learnrun.wear.sensor.WearSensorSample
+import com.learnrun.wear.storage.BufferedWatchSampleStore
+import com.learnrun.wear.storage.StoredWatchRunStore
+import com.learnrun.wear.storage.WearAccountDeletionHandler
+import com.learnrun.wear.ui.WearHaptics
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.io.File
+import java.util.logging.Logger
+import com.learnrun.core.domain.common.SystemClock as DomainSystemClock
+
+/**
+ * 워치 프로세스 하나에 하나만 두는 PHONE_WATCH 실행 묶음(013 T017). 메시지 수신 서비스와 화면이 같은 router를 쓴다.
+ *
+ * - 받은 메시지는 [receive]로 큐에 넣고 도착 순서대로 하나씩 처리한다.
+ * - 측정을 시작하면 송신을 먼저 구독하고 센서를 시작한다. 센서가 시작된 뒤에만 foreground service를 띄운다.
+ *   서비스를 띄울 수 없으면(백그라운드 시작 제한) 측정은 계속하고 서비스 없이 보낸다.
+ * - 종료하면 센서를 멈추고 송신과 서비스를 내린다.
+ * - 보낸 packet은 phone ACK까지 버퍼에 남긴다. phone 메시지를 받을 때, [RETRY_INTERVAL_MS]마다, 측정을 끝낼 때 남은 packet을
+ *   다시 보낸다(US3). 측정 중인 run은 보내기에 실패한 packet만 다시 보내 이미 phone에 간 packet을 반복 전송하지 않는다.
+ *   측정이 끝난 뒤 한 묶음을 다 보냈으면 다음 묶음은 [RETRY_BURST_INTERVAL_MS] 뒤에 이어 보낸다.
+ */
+class WearWatchRuntime private constructor(
+    context: Context,
+) {
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val applier = WatchCommandApplier()
+    private val sensor = WearExerciseSensor(appContext)
+    private val outbox = GmsWearPhoneOutbox(appContext)
+    private val buffer = BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME))
+    private val retry = WearRetrySender(outbox, buffer)
+    private val sender = WearLiveSender(retry)
+    private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
+    private val measurement = StreamingMeasurement()
+    private val prepStore = StoredWatchPrepStore(appContext.filesDir)
+    val prepReceiver = WatchPrepReceiver(prepStore, DomainSystemClock)
+    private val runStore = StoredWatchRunStore(File(appContext.filesDir, StoredWatchRunStore.DIRECTORY))
+    private val transfer = WearRunTransferSender(outbox, runStore, DomainSystemClock)
+    private val haptics = WearHaptics(appContext)
+
+    // 계정 삭제 요청으로 준비값·실시간 버퍼·미전송 WATCH 기록을 지운다(T047).
+    // 지운 뒤 화면을 다시 계산해 지워진 기록 요약이 남지 않게 한다.
+    // 측정 중(PHONE_WATCH 송신 또는 WATCH 단독 기록)이면 지우지 않고 미룬다.
+    private val deletion =
+        WearAccountDeletionHandler(
+            prep = prepStore,
+            buffer = buffer,
+            clearRecords = { runStore.clear().also { runController.onTransferred() } },
+            isMeasuring = { measurement.streamingRun != null || runController.isRunning },
+        )
+
+    /** WATCH 단독 달리기(US6). 화면이 상태를 구독하고 조작을 넘긴다. */
+    val runController: WearRunController =
+        WearRunController(
+            prepReceiver = prepReceiver,
+            store = runStore,
+            device = StandaloneDevice(),
+            clock = DomainSystemClock as Clock,
+            scope = scope,
+            onFinished = { transfer.flushQuietly(force = true) },
+        )
+
+    private val router =
+        WearMessageRouter(
+            applier = applier,
+            measurement = measurement,
+            outbox = outbox,
+            clockSync = WearClockSync(SystemClock::elapsedRealtimeNanos),
+            elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos,
+            onPacketAck = retry::onAck,
+            prepReceiver = prepReceiver,
+            onDeleteAccount = deletion::handle,
+            onRecordAck = { ack ->
+                transfer.onAck(ack)
+                runController.onTransferred()
+            },
+        )
+
+    init {
+        // 종료 후에도 미확인 packet은 다음 주기에 보낸다. 마지막 ACK나 연결이 끊겨도 다음 묶음을 전송할 수 있다.
+        scope.launch {
+            var interval = RETRY_INTERVAL_MS
+            while (isActive) {
+                delay(interval)
+                val sent = if (retry.hasPending()) retry.flushQuietly() else 0
+                if (transfer.hasPending()) transfer.flushQuietly()
+                val burst = sent == WearRetrySender.RETRY_BATCH_SIZE && measurement.streamingRun == null
+                interval = if (burst) RETRY_BURST_INTERVAL_MS else RETRY_INTERVAL_MS
+            }
+        }
+        // 메시지 하나가 실패해도 큐 소비는 멈추지 않는다. 멈추면 이후 FINISH까지 처리하지 못한다.
+        scope.launch {
+            for (message in queue) {
+                try {
+                    router.onMessage(message)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("WearWatchRuntime", "워치 메시지 처리 실패", e)
+                }
+            }
+        }
+    }
+
+    fun receive(message: WatchMessage) {
+        queue.trySend(message)
+        // phone에서 메시지가 왔으면 연결된 것이다. 끊긴 동안 남은 packet을 보낸다. 계정 삭제 요청은 지울 데이터라 보내지 않는다.
+        if (message is DeleteAccountData) return
+        scope.launch {
+            retry.flushQuietly(message)
+            if (message !is WatchRunRecordAck && transfer.hasPending()) transfer.flushQuietly()
+        }
+    }
+
+    private suspend fun WearRunTransferSender.flushQuietly(force: Boolean = false) {
+        try {
+            flush(force)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warning("워치 기록 전송 실패: ${e.javaClass.simpleName}")
+        }
+    }
+
+    // WATCH 단독 달리기가 쓰는 센서·시계·서비스.
+    private inner class StandaloneDevice : WearRunDevice {
+        override val gpsState: StateFlow<WearGpsState> get() = sensor.gpsState
+
+        override fun locations(): Flow<LocationFix> = sensor.locations()
+
+        override fun samples(): Flow<WearSensorSample> = sensor.samples()
+
+        override fun speeds(): Flow<Pair<Long, Double>> = sensor.speeds()
+
+        override suspend fun prepare() = sensor.prepare()
+
+        override suspend fun start() = sensor.startStandalone()
+
+        override suspend fun pause() = sensor.pause()
+
+        override suspend fun resume() = sensor.resume()
+
+        override suspend fun end() = sensor.end()
+
+        override fun elapsedRealtimeNanos(): Long = SystemClock.elapsedRealtimeNanos()
+
+        override fun vibrate(haptic: WearHaptic) = haptics.vibrate(haptic)
+
+        override fun keepAlive(on: Boolean) {
+            if (on) {
+                try {
+                    WearExerciseService.start(appContext)
+                } catch (_: Exception) {
+                    Unit
+                }
+            } else {
+                WearExerciseService.stop(appContext)
+            }
+        }
+    }
+
+    /** 보낸 packet 개수를 돌려준다. phone 메시지로 부른 재전송과 실패는 0이다. */
+    private suspend fun WearRetrySender.flushQuietly(message: WatchMessage? = null): Int =
+        try {
+            val streaming = measurement.streamingRun
+            if (message == null) {
+                flush(streaming)
+            } else {
+                onPhoneMessage(message, streaming)
+                0
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warning("워치 packet 재전송 실패: ${e.javaClass.simpleName}")
+            0
+        }
+
+    // 센서 세션 조작에 송신과 foreground service를 붙인다.
+    private inner class StreamingMeasurement : WearMeasurement {
+        private var streaming: Job? = null
+        private var streamingRunId: RunId? = null
+        private var foreground = false
+
+        /** 지금 측정을 보내는 run. 없으면 null이다. */
+        val streamingRun: RunId?
+            get() = streamingRunId.takeIf { streaming?.isActive == true }
+
+        override suspend fun start() {
+            val runId = checkNotNull(applier.runId)
+            streaming?.cancel()
+            streamingRunId = runId
+            // 센서가 첫 값을 내기 전에 구독을 마친다.
+            streaming = scope.launch(start = CoroutineStart.UNDISPATCHED) { sender.stream(runId, sensor.samples()) }
+            try {
+                sensor.start()
+            } catch (e: Exception) {
+                stopStreaming()
+                throw e
+            }
+            foreground = startForeground()
+        }
+
+        override suspend fun pause() = sensor.pause()
+
+        override suspend fun resume() = sensor.resume()
+
+        override suspend fun end() {
+            try {
+                sensor.end()
+            } finally {
+                stopStreaming()
+            }
+        }
+
+        private fun startForeground(): Boolean =
+            try {
+                WearExerciseService.start(appContext)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+
+        private fun stopStreaming() {
+            streaming?.cancel()
+            streaming = null
+            streamingRunId = null
+            scope.launch { if (retry.hasPending()) retry.flushQuietly() }
+            if (foreground) WearExerciseService.stop(appContext)
+            foreground = false
+        }
+    }
+
+    companion object {
+        private val logger = Logger.getLogger(WearWatchRuntime::class.java.name)
+        private const val RETRY_INTERVAL_MS = 30_000L
+
+        /** 종료 뒤 가득 찬 묶음을 이어 보낼 때의 간격(초안 값). phone이 저장·ACK할 시간을 둔다. */
+        private const val RETRY_BURST_INTERVAL_MS = 5_000L
+
+        @Volatile
+        private var instance: WearWatchRuntime? = null
+
+        fun get(context: Context): WearWatchRuntime =
+            instance ?: synchronized(this) { instance ?: WearWatchRuntime(context).also { instance = it } }
+    }
+}

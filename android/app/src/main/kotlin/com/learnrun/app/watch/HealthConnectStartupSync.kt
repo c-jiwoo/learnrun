@@ -1,0 +1,44 @@
+package com.learnrun.app.watch
+
+import com.learnrun.core.data.health.WeightImportOutcome
+import com.learnrun.core.domain.model.Id
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import java.util.logging.Logger
+
+/**
+ * 앱을 열 때 Health Connect 체중을 가져온다(013 US4, T030, FR-027, SC-006).
+ *
+ * - 계정 DB가 열리면(앱 시작, 계정 전환) 바로 한 번 가져온다. 기다리는 시간은 없다.
+ * - 권한이 없으면 가져오지 않는다. 설정 화면은 [com.learnrun.core.data.health.HealthConnectPermissionStore]를 구독해 거절 상태를 안내한다.
+ * - 실패해도 앱 시작을 막지 않는다. 토큰이 남지 않으므로 다음 앱 실행 때 다시 읽는다.
+ */
+class HealthConnectStartupSync(
+    private val accounts: Flow<Id?>,
+    private val importWeights: suspend (Id) -> WeightImportOutcome,
+    private val scope: CoroutineScope,
+) {
+    fun install() {
+        accounts
+            .filterNotNull()
+            .distinctUntilChanged()
+            .onEach { account ->
+                try {
+                    importWeights(account)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.warning("Health Connect 체중 가져오기 실패: ${e.javaClass.simpleName}")
+                }
+            }.launchIn(scope)
+    }
+
+    private companion object {
+        val logger: Logger = Logger.getLogger(HealthConnectStartupSync::class.java.name)
+    }
+}

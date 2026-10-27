@@ -4,7 +4,9 @@ import android.content.Context
 import com.learnrun.core.data.stage.usecase.ObserveTodayRunPlan
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.port.StageRuleEngine
+import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
 import com.learnrun.core.domain.stage.DefaultLadderRules
+import com.learnrun.core.domain.stage.LadderReplacementRule
 import com.learnrun.core.domain.stage.LadderRules
 import com.learnrun.core.domain.stage.LowerStageSuggestionMarker
 import com.learnrun.core.domain.stage.NextRunKindReader
@@ -36,6 +38,10 @@ object StageDataModule {
     @Provides
     @Singleton
     fun ladderRules(): LadderRules = DefaultLadderRules()
+
+    @Provides
+    @Singleton
+    fun ladderReplacementRule(): LadderReplacementRule = DefaultLadderReplacementRule()
 
     @Provides
     @Singleton

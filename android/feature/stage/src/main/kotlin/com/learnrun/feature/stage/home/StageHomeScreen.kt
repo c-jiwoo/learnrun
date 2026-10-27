@@ -97,6 +97,8 @@ fun StageHomeRoute(
     modifier: Modifier = Modifier,
     reselectionContent: @Composable (() -> Unit)? = null,
     isHomeVisible: Boolean = true,
+    topBarContent: @Composable (() -> Unit)? = null,
+    bottomCardContent: @Composable (() -> Unit)? = null,
 ) {
     val plan by viewModel.plan.collectAsStateWithLifecycle()
     val current = plan
@@ -117,6 +119,8 @@ fun StageHomeRoute(
             reselectionContent,
             isHomeVisible = isHomeVisible,
             onLowerStageSuggestionShown = { viewModel.onLowerStageSuggestionShown(it) },
+            topBarContent = topBarContent,
+            bottomCardContent = bottomCardContent,
         )
     }
 }
@@ -139,6 +143,10 @@ fun StageHomeScreen(
     progress: HomeProgress? = null,
     weekFlags: Map<Int, Int>? = null,
     offlinePendingUploads: Int? = null,
+    // 012 홈 상단 누적 XP·연속 표시(contracts/stage-interfaces.md 7절). null이면 그리지 않는다.
+    topBarContent: @Composable (() -> Unit)? = null,
+    // 012 이번 주 목표 달성 카드(contracts/stage-interfaces.md 7절). 카드가 없을 때는 012가 아무것도 그리지 않는다.
+    bottomCardContent: @Composable (() -> Unit)? = null,
 ) {
     if (plan.readiness != StageReadiness.READY) {
         lockedContent()
@@ -191,6 +199,8 @@ fun StageHomeScreen(
             onStartRun = onStartRun,
             reselectionContent = reselectionContent,
             onLowerStageSuggestionShown = onLowerStageSuggestionShown,
+            topBarContent = topBarContent,
+            bottomCardContent = bottomCardContent,
         )
         AnimatedVisibility(
             visible = mapOpen,
@@ -230,6 +240,8 @@ private fun HomeScene(
     onStartRun: () -> Unit,
     reselectionContent: @Composable (() -> Unit)?,
     onLowerStageSuggestionShown: suspend (TodayRunPlan) -> Unit,
+    topBarContent: @Composable (() -> Unit)?,
+    bottomCardContent: @Composable (() -> Unit)?,
 ) {
     val current = plan.current()
     val spacing = LearnRunTheme.spacing
@@ -308,7 +320,12 @@ private fun HomeScene(
                         .padding(top = topPadding)
                         .onSizeChanged { topHeight = it.height + with(density) { topPadding.roundToPx() } },
             ) {
-                HomeHeader(progress, dark, Modifier.padding(horizontal = spacing.xxl))
+                // 012가 누적 XP·연속 주를 주면 그것을 쓰고, 없으면(테스트·debug 갤러리) 데모 값을 그린다.
+                if (topBarContent != null) {
+                    Box(Modifier.padding(horizontal = spacing.xxl)) { topBarContent() }
+                } else {
+                    HomeHeader(progress, dark, Modifier.padding(horizontal = spacing.xxl))
+                }
                 SummaryBanner(
                     plan = plan,
                     onClick = onOpenMap,
@@ -343,7 +360,8 @@ private fun HomeScene(
                 if (lockedStage == null) {
                     if (isHomeVisible) LowerStageSuggestion(plan, onLowerStageSuggestionShown)
                     if (plan.reselectionRequired) reselectionContent?.invoke()
-                    if (card != null) {
+                    // 이번 주 목표 달성은 012 카드가 있으면 그쪽이 그린다.
+                    if (card != null && !(card == HomeCardKind.WEEK_DONE && bottomCardContent != null)) {
                         HomeStatusCard(
                             kind = card,
                             plan = plan,
@@ -354,6 +372,7 @@ private fun HomeScene(
                             modifier = Modifier.enterUp(),
                         )
                     }
+                    bottomCardContent?.invoke()
                 }
             }
 

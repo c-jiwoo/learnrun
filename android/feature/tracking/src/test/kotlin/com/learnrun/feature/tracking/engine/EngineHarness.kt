@@ -46,6 +46,9 @@ class FakeRunSessionStore(
 ) : RunSessionStore {
     val checkpoints = mutableListOf<Pair<RunSessionRecord, TrackingPatch?>>()
     val finished = mutableListOf<Tracking>()
+
+    // finish 호출마다 넘어온 009 짧은 기록 전송 보류 여부.
+    val holdUploads = mutableListOf<Boolean>()
     var row: RunSessionRecord? = null
     var failFinish = 0
 
@@ -73,7 +76,9 @@ class FakeRunSessionStore(
     override suspend fun finish(
         session: RunSessionRecord,
         result: TrackingResult,
+        holdUpload: Boolean,
     ): DomainResult<Unit> {
+        holdUploads += holdUpload
         finishError?.let { throw it }
         assertEquals(DomainResult.Success(result.tracking), result.tracking.validate(), "종료 tracking이 001 규칙을 어긴다")
         if (failFinish > 0) {
@@ -81,7 +86,7 @@ class FakeRunSessionStore(
             row = session
             return DomainResult.Failure(DomainError.Unavailable())
         }
-        val saved = runs?.finish(session.runId, result)
+        val saved = runs?.finish(session.runId, result, holdUpload = holdUpload)
         val alreadyFinished = (saved as? DomainResult.Failure)?.error.let { it is DomainError.Validation && it.field == "tracking.endedAt" }
         if (saved is DomainResult.Failure && !alreadyFinished) return saved
         finished += result.tracking
@@ -199,7 +204,7 @@ class EngineHarness(
                 session = session ?: RunSessions.fresh(context, clock, clock, config),
                 restored = restored,
                 policy = policy,
-                policyInput = NoPolicyInput,
+                policyInput = context.policyInput(NoPolicyInput),
                 config = config,
                 clock = clock,
                 monotonic = clock,

@@ -3,21 +3,26 @@ package com.learnrun.core.data.db
 import android.content.Context
 import androidx.room.Room
 import com.learnrun.core.data.prerun.room.PRE_RUN_MIGRATION_2_3
+import com.learnrun.core.data.records.RecordsMigrations
 import com.learnrun.core.data.stage.room.StageMigrations
 import com.learnrun.core.domain.model.Id
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * 계정별 DB 파일을 열고 잠근다(data-model 16절).
  * 한 번에 한 계정 DB만 열어 두고, 로그아웃 때 [lock]하면 같은 계정으로 다시 로그인해야 그 기록·outbox가 보인다.
  * 다른 계정의 DB는 열지 않으므로 다른 계정으로 전송될 일이 없다.
+ * [space]가 테스트 공간이면 운영 DB 대신 그 공간의 파일을 연다(015 시뮬레이터).
  */
 class UserDatabaseProvider(
     context: Context,
+    private val space: StorageSpace = StorageSpace.DEFAULT,
     private val factory: (Context, String) -> LearnRunDatabase = ::defaultDatabase,
 ) {
     private val appContext = context.applicationContext
@@ -33,15 +38,22 @@ class UserDatabaseProvider(
 
     fun require(): LearnRunDatabase = checkNotNull(currentOrNull()) { "열린 계정 DB가 없다. 로그인 뒤에 쓴다." }
 
-    /** [userId]의 DB를 연다. 다른 계정 DB가 열려 있으면 먼저 닫는다. */
+    /** [userId]의 DB를 연다. 다른 계정이나 다른 저장 공간의 DB가 열려 있으면 먼저 닫는다. */
     suspend fun open(userId: Id): LearnRunDatabase =
         mutex.withLock {
-            opened.value?.let { if (it.userId == userId) return@withLock it.database }
+            val namespace = space.namespace()
+            opened.value?.let { if (it.userId == userId && it.namespace == namespace) return@withLock it.database }
             opened.value?.database?.close()
-            val database = factory(appContext, fileName(userId))
-            opened.value = OpenedDatabase(userId, database)
+            val database = factory(appContext, fileName(userId, namespace))
+            opened.value = OpenedDatabase(userId, database, namespace)
             database
         }
+
+    /** [open]하고 파일까지 바로 만든다. Room은 첫 쿼리 때 파일을 열므로, 열 수 없으면(저장 공간 부족 등) 여기서 먼저 실패하게 한다. */
+    suspend fun openNow(userId: Id) {
+        val database = open(userId)
+        withContext(Dispatchers.IO) { database.openHelper.writableDatabase }
+    }
 
     /** 열린 DB를 닫는다. 파일은 남는다. */
     suspend fun lock() {
@@ -65,10 +77,14 @@ class UserDatabaseProvider(
     data class OpenedDatabase(
         val userId: Id,
         val database: LearnRunDatabase,
+        val namespace: String? = null,
     )
 
     companion object {
-        fun fileName(userId: Id): String = "learnrun-$userId.db"
+        fun fileName(
+            userId: Id,
+            namespace: String? = null,
+        ): String = if (namespace == null) "learnrun-$userId.db" else "learnrun-sim-$namespace-$userId.db"
 
         private fun defaultDatabase(
             context: Context,
@@ -76,7 +92,13 @@ class UserDatabaseProvider(
         ): LearnRunDatabase =
             Room
                 .databaseBuilder(context, LearnRunDatabase::class.java, name)
-                .addMigrations(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5)
-                .build()
+                .addMigrations(
+                    PRE_RUN_MIGRATION_2_3,
+                    StageMigrations.MIGRATION_4_5,
+                    StageMigrations.MIGRATION_8_9,
+                    RecordsMigrations.MIGRATION_10_11,
+                    RecordsMigrations.MIGRATION_11_12,
+                    RecordsMigrations.MIGRATION_12_13,
+                ).build()
     }
 }

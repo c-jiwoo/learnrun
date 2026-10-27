@@ -1,9 +1,13 @@
 package com.learnrun.core.fixtures.stage
 
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.interval.IntervalPlanInput
+import com.learnrun.core.domain.interval.IntervalPlanner
+import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.run.IntervalSource
 import com.learnrun.core.domain.model.run.Judgement
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.RunRecord
@@ -15,15 +19,19 @@ import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.stage.JudgementRule
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.SelectionPolicy
+import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.stage.WeekCalendar
 import com.learnrun.core.domain.stage.WeeklyPlanner
+import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.JudgementContext
 import com.learnrun.core.domain.stage.model.LadderBasis
 import com.learnrun.core.domain.stage.model.LadderSource
+import com.learnrun.core.domain.stage.model.ReplacementPreparationContext
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.domain.stage.model.StageSelection
+import com.learnrun.core.domain.stage.model.WeeklyPreparationContext
 import com.learnrun.core.domain.stage.model.WeeklyRunGuide
 import com.learnrun.core.fixtures.SampleBundle
 import com.learnrun.core.fixtures.SampleFactory
@@ -31,10 +39,122 @@ import com.learnrun.core.fixtures.StageSetup
 import com.learnrun.core.fixtures.TrackSpec
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.stageBundle
+import com.learnrun.core.fixtures.tracking.FakeRunEngine
+import com.learnrun.core.fixtures.tracking.ReplayClock
 import java.time.Instant
 
 /** 004 샘플 등록 지점. 기존 측정·동의 표본에 실제 사다리 규칙과 주간 안내를 더한다. */
 internal object StageSampleScenarios {
+    /** 프로필에 바로 저장한 거리 목표를 조회 시 반영한다. 주간 안내와 이전 기록은 교체 입력으로만 쓴다. */
+    fun goalChangeImmediate(f: SampleFactory): SampleBundle {
+        val saved = savedSetup(f)
+        val old =
+            saved.ladder.copy(
+                basisRunId = saved.setup.assessment.run.id,
+                appliedProfileGoal = AppliedProfileGoal.from(saved.setup.profile.axis!!, saved.setup.profile.goal),
+            )
+        val maintenance = completedRun(f, saved, RunKind.MAINTENANCE, f.now.minusSeconds(7_200))
+        val draft = completedRun(f, saved, RunKind.CHALLENGE, f.now.minusSeconds(3_600))
+        // 정수 속도 구간으로 22분·3100m를 재현한다. 사다리 첫 목표는 이 기록에서 교체 규칙이 계산한다.
+        val engine = FakeRunEngine(draft.start, draft.kind, clock = ReplayClock(draft.startedAt, f.zone))
+        engine.begin()
+        engine.speedMps = 2.5
+        engine.advanceSeconds(920)
+        engine.speedMps = 2.0
+        engine.advanceSeconds(400)
+        val measured = engine.finish().tracking
+        val goalMs = requireNotNull(draft.start.challengeGoal?.durationMs)
+        val tracking =
+            measured.copy(
+                averagePaceSecPerKm = measured.movingMs / measured.distanceMeters,
+                maxContinuousMovingMs = measured.movingMs,
+                durationGoalAchieved = measured.movingMs >= goalMs,
+                goalCompletedAt = draft.startedAt.plusMillis(goalMs),
+                completed = measured.movingMs >= goalMs,
+            )
+        val challenge =
+            draft.copy(
+                tracking = tracking,
+                report =
+                    requireNotNull(draft.report).copy(
+                        calories =
+                            draft.report?.calories?.copy(
+                                movingMs = tracking.movingMs,
+                                paceSecPerKm = tracking.averagePaceSecPerKm,
+                                caloriesKcal = draft.start.weightKg * tracking.distanceMeters / 1_000,
+                                calculatedAt = requireNotNull(tracking.endedAt).plusSeconds(5),
+                            ),
+                    ),
+            )
+        val judged = judge(f, saved, listOf(maintenance, challenge))
+        val profile = saved.setup.profile.copy(axis = Axis.DISTANCE, goal = f.profileGoal(Axis.DISTANCE), targetDistanceMeters = null)
+        val currentWeek = WeekCalendar.weekOf(f.now, f.zone)
+        val beforeGuide = judged.guides.single { it.weekStart == currentWeek }
+        val decision =
+            StageRuleEngineImpl().prepare(
+                judged.state,
+                listOf(saved.setup.reservation),
+                FixedClock(f.now, f.zone),
+                WeeklyPreparationContext(
+                    weeklyFrequency = requireNotNull(profile.weeklyFrequency),
+                    guide = beforeGuide,
+                    replacement =
+                        ReplacementPreparationContext(
+                            profile = profile,
+                            ladder = old,
+                            goalChanges = emptyList(),
+                            runs = listOf(saved.setup.assessment.run) + judged.runs,
+                            measurements = listOf(saved.setup.assessment.measurement),
+                            applyReassessment = false,
+                        ),
+                ),
+            )
+        check(decision.replacementFailure == null) { "Goal change sample failed: ${decision.replacementFailure}" }
+        val ladder = requireNotNull(decision.newLadder)
+        val history = requireNotNull(decision.replacement)
+        return f
+            .stageBundle(
+                setup = saved.setup,
+                stageRuns = judged.runs,
+                state = requireNotNull(decision.stageState),
+                reservations = decision.reservations,
+                replacements = listOf(history),
+                profile = profile,
+            ).copy(stageLadders = listOf(old, ladder), weeklyRunGuides = judged.guides)
+    }
+
+    /** 첫 유지 회차에서 직접 고른 인터벌을 완료한 표본이다. 다음 방문의 선택은 저장하지 않는다. */
+    fun intervalSelected(f: SampleFactory): SampleBundle {
+        val saved = savedSetup(f)
+        val run = completedRun(f, saved, RunKind.INTERVAL, f.now.minusSeconds(3_600))
+        val plan =
+            requireNotNull(
+                IntervalPlanner
+                    .build(
+                        IntervalPlanInput(
+                            selectedKind = run.kind,
+                            source = IntervalSource.USER_SELECTED,
+                            experience = requireNotNull(saved.setup.profile.experience),
+                            selectedStageNumber = requireNotNull(run.start.selectedStageNumber),
+                            stageTargetPace = requireNotNull(run.start.targetPace),
+                            mode = run.mode,
+                            heartRateBasis = null,
+                        ),
+                    ).getOrNull(),
+            )
+        val engine =
+            FakeRunEngine(run.start, run.kind, IntervalPolicy, plan, clock = ReplayClock(run.startedAt, f.zone))
+        engine.begin()
+        plan.segments.forEach { segment ->
+            val pace = segment.targetPace ?: plan.stageTargetPace
+            engine.speedMps = 1_000.0 / ((pace.fastSecPerKm + pace.slowSecPerKm) / 2.0)
+            engine.advanceSeconds((segment.plannedMs / 1_000).toInt())
+        }
+        val completed = run.copy(tracking = engine.finish().tracking, report = null)
+        val judged = judge(f, saved, listOf(completed))
+        return bundle(f, saved, judged.runs, state = judged.state, weeklyGuides = judged.guides)
+    }
+
     fun lowerSelection(f: SampleFactory): SampleBundle {
         val saved = savedSetup(f, currentStage = 6)
         val run =

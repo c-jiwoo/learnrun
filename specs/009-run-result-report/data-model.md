@@ -51,7 +51,7 @@
                 └─ RECORD 기록 도전·데이터 수신 전 ─▶ (report 없음, 004 judgement=PENDING) ──수신 완료──▶ FINALIZED
 ```
 
-- FINALIZED 뒤 `inRangeTimeRatio`, `splitPaceCv`, `passed`, `targetDistanceMeasurement`, `calories`, `gapSource`, `improvement`, `elevationProfile`과 tracking의 확정 `gapSplits`는 바꾸지 않는다. 서버는 바꾸려는 mutation을 422 `REPORT_FINALIZED`로 거절한다.
+- FINALIZED 뒤 `inRangeTimeRatio`, `splitPaceCv`, `passed`, `targetDistanceMeasurement`, `calories`, `gapSource`, `improvement`, `elevationProfile`과 tracking의 확정 `gapSplits`는 바꾸지 않는다. 서버는 바꾸려는 mutation을 001 계약대로 409 `INVALID_TRANSITION`(reason `REPORT_FINALIZED`)으로 거절한다. 비율과 통과가 서로 어긋나는 report는 422 `INVALID_TRANSITION`(reason `REPORT_INCONSISTENT`)이다.
 - `perceivedExertion`은 언제든 바꿀 수 있다. `recommendation.kind`·`reason`은 `recommendationClosedAt` 전까지만 다시 계산한다. `userChoice`는 닫힌 뒤에도 011에서 바꾸지 않는다.
 
 ## 2. 지표 그래프 데이터 — ChartData

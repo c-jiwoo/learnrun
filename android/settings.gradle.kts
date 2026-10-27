@@ -11,6 +11,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // 009 카카오맵 SDK(com.kakao.maps.open:android). 다른 의존성을 여기서 받지 않도록 그룹을 좁힌다.
+        maven("https://devrepo.kakao.com/nexus/repository/kakaomap-releases/") {
+            content { includeGroup("com.kakao.maps.open") }
+        }
     }
 }
 
@@ -23,6 +27,7 @@ include(
     ":core:data",
     ":core:designsystem",
     ":core:fixtures",
+    ":core:simulator",
     ":feature:foundation",
     ":feature:onboarding",
     ":feature:assessment",
@@ -32,4 +37,10 @@ include(
     ":feature:stage",
     ":feature:tracking",
     ":prototype",
+    ":feature:report",
+    ":feature:feedback",
+    ":feature:engagement",
+    ":feature:records",
+    ":feature:friends",
+    ":benchmark",
 )
