@@ -37,11 +37,6 @@ android {
     }
 }
 
-// Setup 단계에는 테스트가 없으므로 전체 단위 테스트 실행을 막지 않는다.
-tasks.withType<Test>().configureEach {
-    failOnNoDiscoveredTests = false
-}
-
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)

@@ -69,7 +69,7 @@ Epic: S15P31E104-250
 - [x] T023 [P] [US1] OpenAPI 계약 테스트: contracts/openapi.yaml의 요청·응답 schema(`additionalProperties: false`)와 오류 code (server/src/test/java/com/learnrun/friends/api/FriendsContractTest.java)
 - [x] T024 [P] [US1] `FriendRepositoryImpl` 테스트(Room in-memory + `FakeFriendsApi`): `refresh` 통째 교체, 오프라인이면 캐시 유지·`DomainError.Offline`, 오류 code → `DomainError` 대응, reject 즉시 Room 삭제 (android/core/data/src/testFake/kotlin/com/learnrun/core/data/friends/FriendRepositoryImplTest.kt. `FakeFriendsApi`가 fake flavor 전용이라 testFake에 둔다)
 - [x] T025 [P] [US1] 링크 수신 테스트: `https://.../f/{code}`·`learnrun://friend?code=` 파싱, 형식 오류 버림, 7일 만료, `consume` 한 번만 (android/core/data/src/test/kotlin/com/learnrun/core/data/friends/PendingFriendCodeStoreTest.kt)
-- [ ] T026 [P] [US1] ViewModel 테스트: 친구 탭(코드 복사·공유 intent, 받은·보낸 요청, 친구 수/상한), 친구 추가(결과 code별 문구, 오프라인 문구 "인터넷에 연결하면 할 수 있어요"), 차단 목록 (android/feature/friends/src/test/kotlin/com/learnrun/feature/friends/)
+- [x] T026 [P] [US1] ViewModel 테스트: 친구 탭(코드 복사·공유 intent, 받은·보낸 요청, 친구 수/상한), 친구 추가(결과 code별 문구, 오프라인 문구 "인터넷에 연결하면 할 수 있어요"), 차단 목록 (android/feature/friends/src/test/kotlin/com/learnrun/feature/friends/)
 
 ### Implementation for User Story 1
 
