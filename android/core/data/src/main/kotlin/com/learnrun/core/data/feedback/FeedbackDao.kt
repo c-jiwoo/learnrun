@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
@@ -12,6 +13,17 @@ import java.time.Instant
 interface FeedbackDao {
     @Upsert
     suspend fun upsertResult(result: FeedbackEntity)
+
+    /** 응답 역전을 막도록 revision 확인과 저장을 묶는다. 운영자 감춤은 해제하지 않는 계약이다. */
+    @Transaction
+    suspend fun upsertResultIfNewer(result: FeedbackEntity) {
+        val current = getResult(result.runId)
+        if (current != null) {
+            if (result.revision <= current.revision) return
+            if (current.status == FeedbackStatusCode.HIDDEN && result.status != FeedbackStatusCode.HIDDEN) return
+        }
+        upsertResult(result)
+    }
 
     @Query("SELECT * FROM feedback_results WHERE run_id = :runId")
     suspend fun getResult(runId: String): FeedbackEntity?

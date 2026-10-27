@@ -216,7 +216,7 @@ class DefaultFeedbackRepository(
             databases.write { db, _ ->
                 val dao = db.feedbackDao()
                 val exists = dao.runExists(entity.runId)
-                if (exists) dao.upsertResult(entity)
+                if (exists) dao.upsertResultIfNewer(entity)
                 DomainResult.Success(exists)
             }
         return (stored as? DomainResult.Success)?.value ?: false

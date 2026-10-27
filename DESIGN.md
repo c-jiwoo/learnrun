@@ -282,6 +282,7 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `adminSidebar` | 240px | 왼쪽 메뉴 폭 |
 | `adminContent` | 1200px | 본문 최대 폭 |
 | `adminRow` | 48px | 표 한 줄 최소 높이. `touchTarget`과 같다 |
+| `adminDialog` | 480px | 확인 다이얼로그 폭 |
 | `successBackground` | #DDF5EA | 성공 배지 바탕 |
 | `dangerBackground` | #FDE7E3 | 실패 배지 바탕 |
 

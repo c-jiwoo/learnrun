@@ -29,6 +29,7 @@ sealed FeedbackView
 - `NOT_APPLICABLE`: 무효 측정. 009가 003 결과 흐름을 보여 주므로 자리 자체를 그리지 않는다.
 - 결과 화면은 `resultOpenedAt + 8초` 안에 받은 `Ready`만 문장을 그리고 그때 `markShownOnResult`를 부른다. 다시 열면 `shownOnResultAt`이 있는 run만 문장을 그린다. `displayOnResult`는 서버 보조 지표라 표시 판단에 쓰지 않는다. 011 상세는 `Ready`면 항상 그린다.
 - `HIDDEN`을 받으면 Room의 문장을 지우고 `Empty(HIDDEN)`을 내보낸다. 결과 화면과 011 상세 모두 빈 자리다(US4-4).
+- polling·증분 조회·보강 요청 응답은 서버 revision이 더 클 때만 원자적으로 반영한다. 같은 revision의 재전송과 낮은 revision의 지연 응답은 무시하되 증분 cursor는 정상 진행한다. 감춤은 되돌리지 않으므로 `HIDDEN`에서 다른 상태로 바꾸지 않는다.
 
 ## Compose 컴포넌트 (feature/feedback)
 

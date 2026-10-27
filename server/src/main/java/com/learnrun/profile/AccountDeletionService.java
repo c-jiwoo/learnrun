@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -70,16 +71,45 @@ public class AccountDeletionService {
       throw new BusinessRuleException(
           AuthErrorCodes.DELETION_CONFIRMATION_INVALID, "삭제 확인이 만료됐어요. 처음부터 다시 해 주세요.", Map.of());
     }
+    // 차단된 계정은 인증에서 막히므로 여기서 이미 탈퇴 대기일 일은 없다. 그래도 같은 규칙으로 처리한다.
+    return markPending(userId, now)
+        .orElseThrow(
+            () ->
+                new BusinessRuleException(
+                    AuthErrorCodes.DELETION_CONFIRMATION_INVALID,
+                    "삭제 확인이 만료됐어요. 처음부터 다시 해 주세요.",
+                    Map.of()));
+  }
+
+  /**
+   * 016 운영자 탈퇴 처리(spec FR-022). challenge 확인만 빼고 {@link #confirm}과 같은 상태 전환·보관 기간·세션 폐기·이벤트를 쓴다. 이미
+   * 탈퇴 대기면 아무것도 바꾸지 않고 빈 값이다. 계정이 없으면 {@link IllegalStateException}이다.
+   */
+  @Transactional
+  public Optional<DeletionReceipt> requestByOperator(UUID userId) {
+    changeLog.lockAccount(userId);
+    return markPending(userId, now());
+  }
+
+  /**
+   * ACTIVE일 때만 DELETION_PENDING으로 바꾸는 조건부 UPDATE다. 바뀐 행이 없으면(이미 탈퇴 대기) 세션 폐기·이벤트 없이 빈 값이다. 먼저 읽고 쓰지
+   * 않으므로 동시에 두 요청이 와도 한쪽만 1행을 바꾼다(016 research R6).
+   */
+  private Optional<DeletionReceipt> markPending(UUID userId, Instant now) {
     DeletionReceipt receipt = new DeletionReceipt(now, now.plus(RETENTION));
-    jdbc.update(
-        "UPDATE users SET status = 'DELETION_PENDING', deletion_requested_at = ?, purge_at = ? WHERE id = ? AND status = 'ACTIVE'",
-        receipt.deletionRequestedAt().atOffset(ZoneOffset.UTC),
-        receipt.purgeAt().atOffset(ZoneOffset.UTC),
-        userId);
+    int changed =
+        jdbc.update(
+            "UPDATE users SET status = 'DELETION_PENDING', deletion_requested_at = ?, purge_at = ? WHERE id = ? AND status = 'ACTIVE'",
+            receipt.deletionRequestedAt().atOffset(ZoneOffset.UTC),
+            receipt.purgeAt().atOffset(ZoneOffset.UTC),
+            userId);
+    if (changed != 1) {
+      return Optional.empty();
+    }
     sessions.revokeAll(userId, now);
     // 소비자는 AFTER_COMMIT으로 받는다. 롤백되면 전달되지 않는다.
     events.publishEvent(new AccountDeletionRequested(this, userId, now));
-    return receipt;
+    return Optional.of(receipt);
   }
 
   private Instant now() {
