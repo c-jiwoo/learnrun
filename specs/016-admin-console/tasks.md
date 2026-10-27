@@ -48,7 +48,7 @@ Epic: S15P31E104-287
 - [x] T013 [P] 웹 설정: Next 16 문서(`node_modules/next/dist/docs/`)에서 proxy·cookies·Server Actions·standalone 출력을 먼저 확인한다. `next.config.ts`에 `output: "standalone"`, `experimental.serverActions.allowedOrigins`에 env `ADMIN_ALLOWED_ORIGIN`(tailnet 호스트, research R3), `.env.example`에 `ADMIN_CONSOLE_ENABLED`·`ADMIN_API_BASE_URL`·`ADMIN_ALLOWED_ORIGIN`·`NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `proxy.ts`는 `ADMIN_CONSOLE_ENABLED !== "true"`면 `/admin` 전체 404, 켜져 있으면 `lr_admin` 쿠키 없는 `/admin/**`(login 제외)를 `/admin/login`으로 보낸다 (web/next.config.ts, web/.env.example, web/proxy.ts)
 - [x] T014 웹 서버 전용 API 클라이언트와 세션: `import "server-only"`, `adminFetch`는 쿠키 토큰을 Bearer로 붙여 `ADMIN_API_BASE_URL`을 부르고 401이면 쿠키를 지우고 `/admin/login`으로 redirect한다. `features/admin/session.ts`(쿠키 읽기·쓰기, research R3 속성). 로그인 Route Handler(`POST`: challenge 발급, `PUT`: idToken 교환 뒤 쿠키, `DELETE`: 로그아웃. 세 메서드 모두 `Origin`이 `ADMIN_ALLOWED_ORIGIN`과 다르면 403) (web/features/admin/api/admin-fetch.ts, web/features/admin/session.ts, web/app/(console)/admin/api/session/route.ts)
 - [x] T015 [P] 공용 UI 추가: `SidebarNav`, `DataTable`(헤더·행·빈 상태 슬롯), `Badge`(tone), `TextField`, `Pagination`, `EmptyState`, `ErrorState`, `PageHeader`. T005 토큰만 쓰고 hex·임의 크기 없음. `index.ts`에 export (web/components/ui/)
-- [ ] T016 어드민 셸과 로그인 화면: `(console)/admin/layout.tsx`(사이드바: 현황·유저·감사 로그·시스템, 운영자 email, 로그아웃), `login/page.tsx`(Google Identity Services 버튼에 challenge nonce 전달, 권한 없음·만료 안내), `not-found.tsx`, 빈 첫 화면 placeholder (web/app/(console)/admin/layout.tsx, web/app/(console)/admin/page.tsx, web/app/(console)/admin/login/page.tsx, web/features/admin/shell/, web/features/admin/login/)
+- [x] T016 어드민 셸과 로그인 화면: `(console)/admin/layout.tsx`(사이드바: 현황·유저·감사 로그·시스템, 운영자 email, 로그아웃), `login/page.tsx`(Google Identity Services 버튼에 challenge nonce 전달, 권한 없음·만료 안내), `not-found.tsx`, 빈 첫 화면 placeholder. 사이드바가 있는 화면은 `(shell)` route group으로 묶고 로그인 화면은 밖에 둔다 (web/app/(console)/admin/layout.tsx, web/app/(console)/admin/(shell)/layout.tsx, web/app/(console)/admin/(shell)/page.tsx, web/app/(console)/admin/login/page.tsx, web/features/admin/shell/, web/features/admin/login/)
 - [ ] T017 [P] tailnet 배포: `web/Dockerfile`(pnpm, standalone, node 22 slim, non-root), `infra/admin-web/compose.yaml`(`127.0.0.1:3100:3000`, `learnrun_default` external 네트워크, `ADMIN_API_BASE_URL=http://server:8080`, `ADMIN_CONSOLE_ENABLED=true`, `ADMIN_ALLOWED_ORIGIN=https://k15e104.tail27f35d.ts.net`, env 파일), `admin-web.env.example` (web/Dockerfile, web/.dockerignore, infra/admin-web/compose.yaml, infra/admin-web/admin-web.env.example)
 
 **Checkpoint**: 로컬에서 운영자 계정으로 로그인하면 빈 첫 화면과 사이드바가 보이고, 허용 목록 밖 계정은 안내 화면에 머문다. 웹 검사 네 개가 통과한다.
@@ -64,8 +64,8 @@ Epic: S15P31E104-287
 - [ ] T018 [US1] `AdminUserQuery`: 검색(q가 UUID면 id 일치, 아니면 `nickname ILIKE`(와일드카드 escape), status 필터, `created_at DESC`, 21개 읽어 `hasNext`), 상세(data-model 4절 출처별 SQL. 동의는 kind별 최신, 거리는 `completed IS TRUE`의 `tracking->>'distanceMeters'` 합, 현재 스트릭은 마지막 닫힌 주부터 연속 성공 주 수) (server/src/main/java/com/learnrun/admin/users/AdminUserQuery.java, server/src/main/java/com/learnrun/admin/users/UserDetailView.java, server/src/main/java/com/learnrun/admin/users/UserRowView.java)
 - [ ] T019 [US1] `AdminUserService`·`AdminUserController`: `GET /admin/users`(SEARCH 감사, 검색어 미기록, q 1자면 400), `GET /admin/users/{userId}`(VIEW_USER 감사와 조회를 한 트랜잭션, 없으면 404 `USER_NOT_FOUND`) (server/src/main/java/com/learnrun/admin/users/AdminUserService.java, server/src/main/java/com/learnrun/admin/users/AdminUserController.java)
 - [ ] T020 [US1] 유저 조회 통합·계약 테스트: 닉네임 부분 일치·대소문자·`%` escape, UUID 일치, status 필터, 20개 경계 `hasNext`, 상세 각 필드(seed한 동의·스테이지·달리기·스트릭·XP·친구), 응답 본문에 `birth`·`provider`·`routePoints`·`latitude` 문자열 없음, 감사 행(SEARCH는 target NULL, VIEW_USER는 target), 감사 쓰기 실패 시 500·결과 없음, 계약 통과 (server/src/test/java/com/learnrun/admin/users/AdminUserIntegrationTest.java)
-- [ ] T021 [P] [US1] 유저 목록 화면: 검색 입력(2자 미만 안내), 상태 필터, `DataTable`(닉네임·가입일 KST·상태 배지), `Pagination`, 불러오는 중·빈 결과("찾는 유저가 없어요")·오류 상태. 검색 조건은 URL query로 둔다 (web/app/(console)/admin/users/page.tsx, web/features/admin/users/)
-- [ ] T022 [US1] 유저 상세 화면: 계정(가입일·상태·탈퇴 대기면 요청일·삭제 예정일), 동의 표, 스테이지, 달리기 요약(km 소수 1자리), 스트릭·XP, 친구 수 카드. 없는 유저는 404 화면 (web/app/(console)/admin/users/[userId]/page.tsx, web/features/admin/users/user-detail.tsx)
+- [ ] T021 [P] [US1] 유저 목록 화면: 검색 입력(2자 미만 안내), 상태 필터, `DataTable`(닉네임·가입일 KST·상태 배지), `Pagination`, 불러오는 중·빈 결과("찾는 유저가 없어요")·오류 상태. 검색 조건은 URL query로 둔다 (web/app/(console)/admin/(shell)/users/page.tsx, web/features/admin/users/)
+- [ ] T022 [US1] 유저 상세 화면: 계정(가입일·상태·탈퇴 대기면 요청일·삭제 예정일), 동의 표, 스테이지, 달리기 요약(km 소수 1자리), 스트릭·XP, 친구 수 카드. 없는 유저는 404 화면 (web/app/(console)/admin/(shell)/users/[userId]/page.tsx, web/features/admin/users/user-detail.tsx)
 
 **Checkpoint**: US1만으로 문의 대응용 조회가 된다.
 
@@ -99,8 +99,8 @@ Epic: S15P31E104-287
 - [ ] T031 [US3] `AdminDashboardService`·`DashboardController`: data-model 5절 지표(`key`·`label`·`unit` 포함)를 하나씩 따로 계산(실패 시 그 지표만 ERROR, 로그 남김), 날짜는 `Asia/Seoul`, 012 지표는 최근 28일 (server/src/main/java/com/learnrun/admin/dashboard/AdminDashboardService.java, server/src/main/java/com/learnrun/admin/dashboard/DashboardController.java)
 - [ ] T032 [US3] 현황 테스트: `MetricsSqlScript`가 SC-003-a~d·SC-004·SC-005 여섯 조각을 찾음, seed 데이터에서 각 값이 기대값과 같음(KST 자정 경계 포함), 한 지표 SQL을 깨뜨려도 나머지 OK, 계약 통과 (server/src/test/java/com/learnrun/admin/dashboard/AdminDashboardIntegrationTest.java)
 - [ ] T033 [US3] 시스템 정보: Dockerfile `ARG GIT_COMMIT`→`ENV LEARNRUN_BUILD_COMMIT`, Jenkinsfile 배포 단계 `docker build --build-arg GIT_COMMIT=${GIT_COMMIT}`, `SystemInfoController`(`GET /admin/system`, 기동 시각은 `ApplicationReadyEvent`)와 테스트 (server/Dockerfile, Jenkinsfile, server/src/main/java/com/learnrun/admin/system/SystemInfoController.java, server/src/test/java/com/learnrun/admin/system/SystemInfoControllerTest.java)
-- [ ] T034 [P] [US3] 첫 화면: 지표 카드(숫자는 `font-number`, 단위·기간 표기, ERROR면 "불러오지 못했어요"), 012 지표 영역에 목표값(SC-004 ≥ 20%, SC-005 ≥ 70%, 위반 0건) 함께 표시 (web/app/(console)/admin/page.tsx, web/features/admin/dashboard/)
-- [ ] T035 [P] [US3] 시스템 정보 화면: 커밋(짧은 해시와 복사), 기동 시각 KST, Grafana·Jenkins 바로가기 (web/app/(console)/admin/system/page.tsx, web/features/admin/system/)
+- [ ] T034 [P] [US3] 첫 화면: 지표 카드(숫자는 `font-number`, 단위·기간 표기, ERROR면 "불러오지 못했어요"), 012 지표 영역에 목표값(SC-004 ≥ 20%, SC-005 ≥ 70%, 위반 0건) 함께 표시 (web/app/(console)/admin/(shell)/page.tsx, web/features/admin/dashboard/)
+- [ ] T035 [P] [US3] 시스템 정보 화면: 커밋(짧은 해시와 복사), 기동 시각 KST, Grafana·Jenkins 바로가기 (web/app/(console)/admin/(shell)/system/page.tsx, web/features/admin/system/)
 
 **Checkpoint**: 첫 화면과 시스템 정보가 동작한다.
 
@@ -117,7 +117,7 @@ Epic: S15P31E104-287
 - [ ] T038 [US4] 조치 통합 테스트: 두 세션 폐기 뒤 앱 refresh 401, 탈퇴 처리 뒤 `purgeAt` = 요청 + 30일·세션 폐기·`DeletionEventCollector`에 이벤트, 동시 탈퇴 두 요청 중 하나만 성공·둘 다 감사, 본인·탈퇴 대기·닉네임 불일치·사유 누락/201자 거절과 FAILED 감사, 계약 통과 (server/src/test/java/com/learnrun/admin/users/AdminUserActionIntegrationTest.java)
 - [ ] T039 [US4] `AuditController`: `GET /admin/audit-logs`(KST 날짜 범위, operator email·userId·kind 필터, 최신순 50개), 테스트 포함 (server/src/main/java/com/learnrun/admin/audit/AuditController.java, server/src/main/java/com/learnrun/admin/audit/AdminAuditQuery.java, server/src/test/java/com/learnrun/admin/audit/AuditControllerIntegrationTest.java)
 - [ ] T040 [US4] 유저 상세 조치 UI: Server Action 두 개, 확인 다이얼로그(사유 필수 200자, 탈퇴는 닉네임 재입력), 탈퇴 대기면 탈퇴 버튼 비활성과 삭제 예정일, 결과·오류 안내 후 상세 새로 고침 (web/features/admin/users/actions.ts, web/features/admin/users/user-actions.tsx, web/components/ui/dialog.tsx)
-- [ ] T041 [P] [US4] 감사 로그 화면: 기간·운영자·유저 ID·종류 필터(URL query), `DataTable`(시각 KST·운영자·종류 배지·대상 유저 링크·사유·결과·traceId), `Pagination` (web/app/(console)/admin/audit-logs/page.tsx, web/features/admin/audit/)
+- [ ] T041 [P] [US4] 감사 로그 화면: 기간·운영자·유저 ID·종류 필터(URL query), `DataTable`(시각 KST·운영자·종류 배지·대상 유저 링크·사유·결과·traceId), `Pagination` (web/app/(console)/admin/(shell)/audit-logs/page.tsx, web/features/admin/audit/)
 
 **Checkpoint**: 모든 User Story가 독립적으로 동작한다.
 

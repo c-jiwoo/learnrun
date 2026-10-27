@@ -14,8 +14,12 @@ export function proxy(request: NextRequest) {
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
   if (!isPublic && !request.cookies.has(ADMIN_SESSION_COOKIE)) {
-    // tailscale serve 뒤에서는 request.url의 host가 내부 주소일 수 있어 상대 경로로 보낸다.
-    return new NextResponse(null, { status: 307, headers: { Location: "/admin/login" } });
+    // redirect는 절대 주소가 필요한데 tailscale serve 뒤에서는 request.url의 host·scheme이 내부 값일 수 있다.
+    // 주소는 그대로 두고 로그인 화면을 보여 준다. 로그인하면 화면이 /admin으로 옮긴다.
+    const login = request.nextUrl.clone();
+    login.pathname = "/admin/login";
+    login.search = "";
+    return NextResponse.rewrite(login);
   }
   return NextResponse.next();
 }
