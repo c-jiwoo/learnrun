@@ -30,6 +30,8 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // ViewModel 측정 로그(android.util.Log)를 JVM 테스트에서 그냥 넘긴다.
+        unitTests.isReturnDefaultValues = true
         // Robolectric SDK 36 sandbox가 JDK 내부 SharedSecrets로 FileDescriptor를 만든다. JDK 17+에서는 export를 열어 줘야 한다.
         unitTests.all {
             it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")

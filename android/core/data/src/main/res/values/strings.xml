@@ -2,4 +2,6 @@
 <resources>
     <!-- 012 하루 한 번 달리기 알림 채널(research R8). -->
     <string name="engagement_reminder_channel_name">달리기 알림</string>
+    <!-- 014 친구 알림 채널(contracts/fcm-messages.md). -->
+    <string name="friends_channel_name">친구 소식</string>
 </resources>
