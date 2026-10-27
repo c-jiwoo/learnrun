@@ -3,8 +3,12 @@ package com.learnrun.admin.users;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -20,15 +24,17 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class AdminUserQuery {
   public static final int PAGE_SIZE = 20;
+  private static final ZoneId DEFAULT_ZONE = ZoneId.of("Asia/Seoul");
 
   private final NamedParameterJdbcTemplate jdbc;
+  private final Clock clock;
 
   /** q가 UUID면 id 완전 일치, 아니면 닉네임 부분 일치(대소문자 무시). 가입일 최신순. */
   public UserRowView.Page search(@Nullable String q, @Nullable String status, int page) {
     MapSqlParameterSource params =
         new MapSqlParameterSource()
             .addValue("limit", PAGE_SIZE + 1)
-            .addValue("offset", page * PAGE_SIZE);
+            .addValue("offset", (long) page * PAGE_SIZE);
     List<String> where = new ArrayList<>();
     if (q != null) {
       UUID id = toUuidOrNull(q);
@@ -141,13 +147,17 @@ public class AdminUserQuery {
   private UserDetailView.Engagement engagement(MapSqlParameterSource id) {
     List<Week> weeks =
         jdbc.query(
-            "SELECT week_start, success, state FROM streak_weeks WHERE user_id = :userId ORDER BY week_start DESC",
+            """
+            SELECT week_start, success, state, zone_id FROM streak_weeks
+            WHERE user_id = :userId ORDER BY week_start DESC
+            """,
             id,
             (rs, i) ->
                 new Week(
                     rs.getObject("week_start", LocalDate.class),
                     (Boolean) rs.getObject("success"),
-                    rs.getString("state")));
+                    rs.getString("state"),
+                    rs.getString("zone_id")));
     Integer best =
         jdbc
             .query(
@@ -162,7 +172,11 @@ public class AdminUserQuery {
             "SELECT coalesce(sum(amount), 0) FROM xp_awards WHERE user_id = :userId",
             id,
             Integer.class);
-    int current = currentStreak(weeks);
+    ZoneId zone = weeks.isEmpty() ? DEFAULT_ZONE : ZoneId.of(weeks.getFirst().zoneId());
+    LocalDate thisWeek =
+        LocalDate.now(clock.withZone(zone))
+            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    int current = currentStreak(weeks, thisWeek);
     return new UserDetailView.Engagement(current, Math.max(best, current), xp == null ? 0 : xp);
   }
 
@@ -175,31 +189,33 @@ public class AdminUserQuery {
     return count == null ? 0 : count;
   }
 
-  record Week(LocalDate weekStart, @Nullable Boolean success, String state) {}
+  record Week(LocalDate weekStart, @Nullable Boolean success, String state, String zoneId) {}
 
   /**
-   * 012 data-model 3절의 currentStreak. 가장 최근 주가 success=true면 그 주부터, 아니면 열린 주를 건너뛰고 끝난 주부터 거꾸로 이어진
-   * 성공 주를 센다. 주가 비면(7일 간격이 아니면) 멈춘다. weeks는 week_start 내림차순이다.
+   * 012 data-model 3절의 currentStreak. 이번 주 행이 success=true면 이번 주부터, 아니면 지난주부터 거꾸로 이어진 성공 주를 센다. 지난주
+   * 행이 없거나(앱을 안 열어 주 결과가 비었다) 중간에 빈 주가 있으면 거기서 끊긴다. weeks는 week_start 내림차순이다.
+   *
+   * @param thisWeek 유저 시간대 기준 이번 주 월요일.
    */
-  static int currentStreak(List<Week> weeks) {
+  static int currentStreak(List<Week> weeks, LocalDate thisWeek) {
     int index = 0;
+    LocalDate expected = thisWeek;
     if (!weeks.isEmpty()
-        && "OPEN".equals(weeks.getFirst().state())
+        && weeks.getFirst().weekStart().equals(thisWeek)
         && !Boolean.TRUE.equals(weeks.getFirst().success())) {
       index = 1;
+      expected = thisWeek.minusWeeks(1);
+    } else if (weeks.isEmpty() || !weeks.getFirst().weekStart().equals(thisWeek)) {
+      expected = thisWeek.minusWeeks(1);
     }
     int streak = 0;
-    LocalDate expected = null;
     for (int i = index; i < weeks.size(); i++) {
       Week week = weeks.get(i);
-      if (expected != null && !week.weekStart().equals(expected)) {
-        break;
-      }
-      if (!Boolean.TRUE.equals(week.success())) {
+      if (!week.weekStart().equals(expected) || !Boolean.TRUE.equals(week.success())) {
         break;
       }
       streak++;
-      expected = week.weekStart().minusWeeks(1);
+      expected = expected.minusWeeks(1);
     }
     return streak;
   }

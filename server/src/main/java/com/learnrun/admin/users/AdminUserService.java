@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AdminUserService {
   public static final int MIN_QUERY_LENGTH = 2;
+  // 운영자 화면은 이전·다음 이동만 하므로 이보다 깊은 page는 실수거나 남용이다.
+  public static final int MAX_PAGE = 10_000;
 
   private final AdminUserQuery query;
   private final AdminAuditService audit;
@@ -34,8 +36,9 @@ public class AdminUserService {
     if (trimmed != null && trimmed.length() < MIN_QUERY_LENGTH) {
       throw new ValidationException("검색어를 2자 이상 입력해 주세요.", Map.of("field", "q"));
     }
-    if (page < 0) {
-      throw new ValidationException("page는 0 이상이어야 해요.", Map.of("field", "page"));
+    if (page < 0 || page > MAX_PAGE) {
+      throw new ValidationException(
+          "page는 0 이상 " + MAX_PAGE + " 이하여야 해요.", Map.of("field", "page"));
     }
     UserRowView.Page result = query.search(trimmed, status, page);
     audit.record(operator, AuditKind.SEARCH, null, null);

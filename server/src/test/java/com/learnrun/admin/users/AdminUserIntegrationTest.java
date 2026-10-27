@@ -74,9 +74,11 @@ class AdminUserIntegrationTest extends AdminApiTest {
     String token = operatorToken();
 
     MvcResult tooShort = admin(get(ADMIN + "/users?q=러"), token);
+    MvcResult tooDeep = admin(get(ADMIN + "/users?page=2147483647"), token);
     search(token, "q=러너");
 
     assertEquals(400, tooShort.getResponse().getStatus());
+    assertEquals(400, tooDeep.getResponse().getStatus());
     List<Map<String, Object>> rows =
         jdbc.queryForList("SELECT kind, target_user_id, reason, outcome FROM admin_audit_log");
     assertEquals(1, rows.size());

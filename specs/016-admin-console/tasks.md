@@ -71,6 +71,8 @@ Epic: S15P31E104-287
 - [x] T021 [P] [US1] 유저 목록 화면: 검색 입력(2자 미만 안내), 상태 필터, `DataTable`(닉네임·가입일 KST·상태 배지), `Pagination`, 불러오는 중·빈 결과("찾는 유저가 없어요")·오류 상태. 검색 조건은 URL query로 둔다 (web/app/(console)/admin/(shell)/users/page.tsx, web/features/admin/users/)
 - [x] T022 [US1] 유저 상세 화면: 계정(가입일·상태·탈퇴 대기면 요청일·삭제 예정일), 동의 표, 스테이지, 달리기 요약(km 소수 1자리), 스트릭·XP, 친구 수 카드. 없는 유저는 404 화면 (web/app/(console)/admin/(shell)/users/[userId]/page.tsx, web/features/admin/users/user-detail.tsx)
 
+- [x] T049 [US1] U1 리뷰 반영: 현재 스트릭은 유저 시간대의 이번 주 월요일을 기준으로, 이번 주 성공이면 이번 주부터 아니면 지난주부터 이어진 주만 센다(지난주 행이 없으면 0). 경계 단위 테스트를 더하고, 검색 page는 0~10000만 받고 offset은 long으로 계산한다 (T018·T019 변경) (server/src/main/java/com/learnrun/admin/users/AdminUserQuery.java, server/src/main/java/com/learnrun/admin/users/AdminUserService.java, server/src/test/java/com/learnrun/admin/users/CurrentStreakTest.java)
+
 **Checkpoint**: US1만으로 문의 대응용 조회가 된다.
 
 ---
