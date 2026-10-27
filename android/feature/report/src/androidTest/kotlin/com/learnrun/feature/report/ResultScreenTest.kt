@@ -91,7 +91,7 @@ class ResultScreenTest {
         )
 
     @Test
-    fun `블록은 판정 줄부터 축하·카드·자세히 보기까지 FR-008 순서다`() {
+    fun `블록은_판정_줄부터_축하·카드·자세히_보기까지_FR-008_순서다`() {
         show(
             ready(
                 record = ResultFixtures.intervalRecord(),
@@ -114,7 +114,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `목표 페이스로 달린 시간과 기준을 함께 보이고 점수나 별은 없다`() {
+    fun `목표_페이스로_달린_시간과_기준을_함께_보이고_점수나_별은_없다`() {
         show(ready(record(report = report(ratio = 0.88, passed = true))))
 
         composeRule.onNodeWithText("통과").assertExists()
@@ -125,7 +125,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `케이던스가 없으면 케이던스와 걸음 수가 측정 안 됨이다`() {
+    fun `케이던스가_없으면_케이던스와_걸음_수가_측정_안_됨이다`() {
         show(ready(record(tracking = tracking(cadence = false))))
 
         composeRule.onAllNodesWithText("측정 안 됨").assertCountEquals(2)
@@ -133,7 +133,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `판정 중이면 통과 대신 판정 중과 실측 기록 계산 중을 보인다`() {
+    fun `판정_중이면_통과_대신_판정_중과_실측_기록_계산_중을_보인다`() {
         show(ready(record(kind = RunKind.CHALLENGE, axis = Axis.RECORD, report = null, judgement = JudgementStatus.PENDING)))
 
         composeRule.onNodeWithText("판정 중").assertExists()
@@ -143,7 +143,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `측정 기록은 003 결과 흐름으로 넘기고 체감 강도나 저장 질문을 보이지 않는다`() {
+    fun `측정_기록은_003_결과_흐름으로_넘기고_체감_강도나_저장_질문을_보이지_않는다`() {
         show(ready(record(kind = RunKind.ASSESSMENT, report = report(ratio = null, passed = null))), fullSlots)
         composeRule.waitForIdle()
 
@@ -153,7 +153,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `hold가 있는 짧은 기록은 통과 대신 저장할까요를 묻는다`() {
+    fun `hold가_있는_짧은_기록은_통과_대신_저장할까요를_묻는다`() {
         val short =
             record(
                 tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
@@ -168,7 +168,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `hold가 풀린 뒤 복원된 화면에는 저장할까요가 없다`() {
+    fun `hold가_풀린_뒤_복원된_화면에는_저장할까요가_없다`() {
         val short =
             record(
                 tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
@@ -181,7 +181,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `이미 반영된 기록에서 버리기를 고르면 판정 없이 보관 문구를 보인다`() {
+    fun `이미_반영된_기록에서_버리기를_고르면_판정_없이_보관_문구를_보인다`() {
         val short =
             record(
                 tracking = tracking(distanceMeters = 300.0, movingMs = 120_000, completed = false),
@@ -201,14 +201,14 @@ class ResultScreenTest {
         )
 
     @Test
-    fun `워치만 짧은 기록은 결과 알림 진입에서 같은 질문을 보인다`() {
+    fun `워치만_짧은_기록은_결과_알림_진입에서_같은_질문을_보인다`() {
         show(ready(watchShort, held = false, entry = ReportEntry.NOTIFICATION))
 
         composeRule.onNodeWithText("저장할까요?").assertExists()
     }
 
     @Test
-    fun `워치만 짧은 기록은 버리기 뒤에도 지우지 않고 판정 없이 보관 문구를 보인다`() {
+    fun `워치만_짧은_기록은_버리기_뒤에도_지우지_않고_판정_없이_보관_문구를_보인다`() {
         show(ready(watchShort, held = false, entry = ReportEntry.NOTIFICATION, answer = ShortRunAnswer.DISCARD_KEPT))
 
         composeRule.onAllNodesWithText("저장할까요?").assertCountEquals(0)
@@ -216,7 +216,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `인터벌 판정 줄은 통과와 빠른 구간 평균 달성률만 보인다`() {
+    fun `인터벌_판정_줄은_통과와_빠른_구간_평균_달성률만_보인다`() {
         show(ready(ResultFixtures.intervalRecord(fastAverage = 0.82, cv = 0.0817)))
 
         composeRule.onNodeWithText("통과").assertExists()
@@ -227,14 +227,14 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `테스트 환경의 경로 블록은 RouteCanvas로 그린다`() {
+    fun `테스트_환경의_경로_블록은_RouteCanvas로_그린다`() {
         show(ready())
 
         composeRule.onNodeWithTag(RouteCanvasTestTags.CANVAS).assertExists()
     }
 
     @Test
-    fun `자리 모델이 비어도 나머지 순서는 그대로다`() {
+    fun `자리_모델이_비어도_나머지_순서는_그대로다`() {
         show(ready(record(report = report(recommendation = null))))
 
         // 체감 강도는 다른 스펙 자리가 아니라 report가 있으면 항상 묻는다(FR-014).
@@ -253,7 +253,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `비교 대상 축하는 맨 아래 블록에 대상 이름으로 보이고 보인 뒤 한 번 알린다`() {
+    fun `비교_대상_축하는_맨_아래_블록에_대상_이름으로_보이고_보인_뒤_한_번_알린다`() {
         show(ready(celebration = MilestoneForRun("marathon", "마라톤", 42_195.0, null)))
 
         composeRule.onNodeWithTag(ResultTestTags.CELEBRATION).assertExists()
@@ -263,7 +263,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `축하 대상이 없으면 축하 블록이 없다`() {
+    fun `축하_대상이_없으면_축하_블록이_없다`() {
         show(ready())
 
         composeRule.onNodeWithTag(ResultTestTags.CELEBRATION).assertDoesNotExist()
