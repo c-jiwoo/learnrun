@@ -23,7 +23,7 @@ import javax.inject.Singleton
 
 /**
  * 003 측정 저장소 주입. 004 [LadderRules]·[LadderReplacementRule]이 아직 없으면 비워 둔다.
- * 그때 추천이 필요한 저장은 Unavailable이고, 선택 전 목표 변경 판단은 하지 않는다.
+ * 그때 추천이 필요한 저장이나 목표 재검사를 수행할 수 없는 선택은 Unavailable이다.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -38,7 +38,9 @@ object AssessmentDataModule {
         stages: StageRepository,
         profiles: ProfileRepository,
         ladderRules: Optional<LadderRules>,
-    ): AssessmentRepositoryImpl = AssessmentRepositoryImpl(databases, outbox, clock, ids, stages, profiles, ladderRules.orElse(null))
+        replacementRule: Optional<LadderReplacementRule>,
+    ): AssessmentRepositoryImpl =
+        AssessmentRepositoryImpl(databases, outbox, clock, ids, stages, profiles, ladderRules.orElse(null), replacementRule.orElse(null))
 
     // app의 Application이 install해야 선택 전 목표 변경을 감지한다(T040).
     @Provides
