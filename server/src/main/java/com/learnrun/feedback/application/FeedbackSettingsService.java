@@ -25,7 +25,7 @@ public class FeedbackSettingsService {
 
   /** 생성을 멈춘다. 이미 같은 사유로 멈춰 있으면 바꾸지 않는다. */
   @Transactional
-  public void disable(String reason, String changedBy) {
+  public void disable(@Nullable String reason, String changedBy) {
     change(false, reason, changedBy);
   }
 
@@ -35,7 +35,7 @@ public class FeedbackSettingsService {
   }
 
   private void change(boolean enabled, @Nullable String reason, String changedBy) {
-    FeedbackSettingsEntity current = settings.current();
+    FeedbackSettingsEntity current = settings.lockCurrent();
     if (current.isGenerationEnabled() == enabled
         && java.util.Objects.equals(current.getReason(), reason)) {
       return;
@@ -45,7 +45,7 @@ public class FeedbackSettingsService {
     current.setReason(reason);
     current.setChangedBy(changedBy);
     current.setChangedAt(now);
-    settings.save(current);
+    // 잠근 엔티티는 영속 상태이므로 변경 감지로 저장한다. singleton 키로 새 엔티티 판정을 하지 않는다.
     jdbc.update(
         """
         INSERT INTO feedback_settings_history (id, generation_enabled, changed_at, changed_by, reason)
