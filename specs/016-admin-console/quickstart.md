@@ -27,7 +27,7 @@ cd server
 
 ```bash
 cd web
-cp .env.example .env.local   # ADMIN_CONSOLE_ENABLED=true, ADMIN_API_BASE_URL=http://localhost:8080, NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID=...
+cp .env.example .env.local   # ADMIN_CONSOLE_ENABLED=true, ADMIN_API_BASE_URL=http://localhost:8080, ADMIN_ALLOWED_ORIGIN=localhost:3000, NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID=...
 pnpm install && pnpm dev     # http://localhost:3000/admin
 pnpm lint && pnpm typecheck && pnpm format:check && pnpm build
 ```
@@ -64,7 +64,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://k15e104.tail27f35d.ts.net/admin
 1. `https://k15e104.tail27f35d.ts.net/admin`에서 허용 목록 밖 계정으로 로그인 → "운영자 권한이 없어요".
 2. 운영자 계정으로 로그인 → 첫 화면 지표가 보이고, 실패한 지표 칸만 "불러오지 못했어요"다.
 3. 시험 유저 닉네임 2자로 검색 → 상세 → 생년월일·좌표가 없는지 본다.
-4. 시험 유저 앱을 두 기기에서 로그인해 둔 뒤 세션 강제 만료 → 두 기기 모두 재로그인.
+4. 시험 유저 앱을 두 기기에서 로그인해 둔 뒤 세션 강제 만료 → 두 기기 모두 재로그인. 조치 버튼이 "Invalid Server Actions request" 없이 동작하는지(tailscale serve 뒤 origin 검사, research R3)도 여기서 본다.
 5. 탈퇴 처리(사유·닉네임 입력) → 상세가 탈퇴 대기와 삭제 예정일을 보여 준다.
 6. 감사 로그에서 대상 유저로 거른다 → 조회·세션 만료·탈퇴 처리가 사유와 함께 보인다.
 7. 시스템 정보의 커밋이 `docker inspect learnrun-server-1 --format '{{.Config.Image}}'`로 배포된 커밋과 같다.

@@ -20,6 +20,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
   - 운영자 JWT: 기존 서명 키로 HS256, `iss=learnrun`, `token_use=operator`, `sub`=Google subject의 SHA-256 hex, `sid`=`operator_sessions.id`, `exp`=8시간. `token_use`가 달라 앱 access token 자리에 쓸 수 없고 그 반대도 안 된다.
   - 요청마다 `OperatorAuthenticationFilter`가 서명·만료, `operator_sessions` 폐기 여부, 허용 목록 포함 여부를 모두 본다. 허용 목록에서 빠지면 세션이 남아 있어도 다음 요청부터 401이다(FR-003).
   - 운영자 API는 `securityMatcher("/api/v1/admin/**")`인 별도 `SecurityFilterChain`(`@Order(1)`)에 둔다. `/api/v1/admin/auth/google`만 permitAll이고 나머지는 `ROLE_OPERATOR`가 필요하다. 앱 chain의 `JwtAuthenticationFilter`는 이 경로에 붙지 않는다.
+  - **010과의 관계**: 010 research R11·tasks T057은 앱 Google 로그인 계정(앱 access token)에 `ROLE_OPERATOR`를 붙여 `/api/v1/admin/feedback/**`를 보호하는 초안이다. 016 chain이 `/api/v1/admin/**` 전체를 잡으므로 둘이 같이 있을 수 없다. 010 US4는 따로 인증 설정(T057 `OperatorAuthorityConfig`)을 만들지 않고 016 운영자 JWT·`AdminSecurityConfig`·`AdminAuditService`를 쓴다. 이렇게 되면 010 T052의 "`ROLE_OPERATOR` 없으면 403"은 "운영자 토큰 없음·앱 토큰이면 401 `OPERATOR_UNAUTHENTICATED`"로 바뀐다. 010 문서는 010 담당이 고친다(016 T045). 010 운영 API도 공개 nginx에서 막히므로 tailnet의 어드민 웹 화면으로만 쓴다.
   - 어드민 웹 Google client는 001 P9에서 만든 Web client를 쓴다. 서버 `LEARNRUN_GOOGLE_CLIENT_IDS`에 Web client id가 이미 들어 있어야 aud 검사를 통과한다.
   - `GoogleIdentity`에 `email`(nullable)을 더해 감사 로그 표시 이름으로 쓴다. 기존 2인자 생성자는 남겨 호출부를 바꾸지 않는다.
 - **Rationale**: 010 R11이 정한 방향(Google 계정 + `operator.subjects` → `ROLE_OPERATOR`)과 같다. 사람별 감사 이력을 남길 수 있고, 새 비밀번호 저장소가 생기지 않는다. 앱 가입 여부와 관계없이 허용 목록만으로 운영자를 정한다(FR-006).
@@ -27,7 +28,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 
 ## R3. 어드민 웹 세션: httpOnly 쿠키, Next 서버에서만 API 호출
 
-- **Decision**: 어드민 웹은 운영자 JWT를 `lr_admin` 쿠키(httpOnly, Secure, SameSite=Strict, Path=/admin, Max-Age 8시간)에만 둔다. Server Component와 Route Handler가 쿠키를 읽어 `Authorization: Bearer`로 서버를 부른다. 서버가 401을 주면 쿠키를 지우고 `/admin/login`으로 보낸다. 조치(POST)는 Server Action으로 보내 Next의 origin 검사를 받는다.
+- **Decision**: 어드민 웹은 운영자 JWT를 `lr_admin` 쿠키(httpOnly, Secure, SameSite=Strict, Path=/admin, Max-Age 8시간)에만 둔다. Server Component와 Route Handler가 쿠키를 읽어 `Authorization: Bearer`로 서버를 부른다. 서버가 401을 주면 쿠키를 지우고 `/admin/login`으로 보낸다. 조치(POST)는 Server Action으로 보내 Next의 origin 검사를 받는다. `tailscale serve`가 앱에 넘기는 `Host`가 `127.0.0.1:3100`일 수 있어 브라우저 `Origin`(`https://k15e104.tail27f35d.ts.net`)과 어긋나면 모든 Server Action이 거절된다. 그래서 `next.config.ts`의 `experimental.serverActions.allowedOrigins`에 env `ADMIN_ALLOWED_ORIGIN`(tailnet 호스트)만 넣고, 검사를 끄지 않는다. 같은 이유로 로그인 Route Handler도 `Origin`이 이 값과 같은지 직접 확인한다.
 - **Rationale**: 토큰이 브라우저 JS에 닿지 않고, 운영자 API 주소도 브라우저에 나가지 않는다(R1). SameSite=Strict와 Server Action origin 검사로 CSRF를 막는다.
 - **Alternatives considered**: 브라우저에서 바로 운영자 API를 부르는 SPA 방식은 공개 nginx에서 막은 경로를 tailnet 쪽에 따로 열어야 하고 토큰을 JS가 들고 있어야 한다.
 
@@ -48,13 +49,13 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 
 - **Decision**:
   - 세션 강제 만료: `SessionService.revokeAll(userId, now)`. access token은 요청마다 `auth_sessions`를 확인하므로(`AccountSessionReader`) 바로 무효가 된다.
-  - 탈퇴 처리: `AccountDeletionService`에 `requestByOperator(userId)`를 더한다. challenge 확인만 빼고 `confirm`과 같은 상태 전환·`RETENTION`·`revokeAll`·`AccountDeletionRequested` 이벤트를 쓴다. 두 경로가 같은 private 메서드를 쓰게 정리한다. 이미 `DELETION_PENDING`이면 `409 ALREADY_DELETION_PENDING`이다.
+  - 탈퇴 처리: `AccountDeletionService`에 `requestByOperator(userId)`를 더한다. challenge 확인만 빼고 `confirm`과 같은 상태 전환·`RETENTION`·`revokeAll`·`AccountDeletionRequested` 이벤트를 쓴다. 두 경로가 같은 private 메서드를 쓰게 정리한다. 상태 전환은 지금 코드처럼 조건부 UPDATE(`... WHERE id = ? AND status = 'ACTIVE'`)로 하고, 영향 행이 0이면 세션 폐기·이벤트 발행 없이 `409 ALREADY_DELETION_PENDING`이다. 먼저 읽고 쓰지 않으므로 두 운영자가 동시에 눌러도 한 요청만 1행을 바꾼다. 001 `confirm` 경로는 지금 영향 행 수를 보지 않으니 같은 메서드로 옮기면서 같이 막는다.
   - 운영자 본인 보호: 대상 `users.provider_subject`가 요청한 운영자의 Google subject와 같으면 `409 SELF_ACTION_FORBIDDEN`이다. 운영자 JWT에는 subject 해시만 있으므로 `operator_sessions.subject_hash`와 `sha256(users.provider_subject)`를 비교한다.
 - **Rationale**: 탈퇴 결과가 001에서 유저가 직접 탈퇴한 것과 같아야 한다(FR-022). 친구 정리 같은 소비자도 같은 이벤트를 받는다.
 
 ## R7. 현황 지표: 012 `metrics.sql`을 그대로 실행
 
-- **Decision**: 기본 숫자(가입자, 탈퇴 대기, 활성 유저, 달리기 수)는 `AdminDashboardService`의 SQL로 센다. 한국 시간 기준이며, 활성 유저는 그 기간에 `runs.started_at`이 있는 유저다. 012 지표는 `classpath:engagement/metrics.sql`을 `-- [SC-...]` 머리줄로 나누고 `:'from'::date`·`:'to'::date`를 바인딩 변수로 바꿔 실행한다. 기간은 최근 4주(오늘 포함 28일)다. 화면에는 SC-003-a 정시 도착 비율, SC-003-b·c·d 위반 건수, SC-004 `lift_pct`, SC-005 `continued_pct`를 보인다. 지표마다 따로 실행하고 실패하면 그 칸만 `error`로 둔다(FR-019).
+- **Decision**: 기본 숫자(가입자, 탈퇴 대기, 활성 유저, 달리기 수)는 `AdminDashboardService`의 SQL로 센다. 한국 시간 기준이며, 활성 유저는 `runs.started_at`을 `Asia/Seoul` 날짜로 바꿔 그 기간에 들어가는 유저다(spec FR-017). 012 지표는 `classpath:engagement/metrics.sql`을 `-- [SC-...]` 머리줄로 나누고 `:'from'::date`·`:'to'::date`를 바인딩 변수로 바꿔 실행한다. 기간은 최근 4주(오늘 포함 28일)다. 화면에는 SC-003-a 정시 도착 비율, SC-003-b·c·d 위반 건수, SC-004 `lift_pct`, SC-005 `continued_pct`를 보인다. 지표마다 따로 실행하고 실패하면 그 칸만 `status=ERROR`, `value=null`로 둔다(FR-019).
 - **Rationale**: 012와 정의가 같아야 한다(FR-018). SQL을 복사하면 둘이 어긋난다. `EngagementMetricsSqlTest`가 이미 이 파일을 실행해 본다.
 - **Alternatives considered**: Grafana PostgreSQL datasource로 같은 SQL을 돌리는 방법은 Grafana가 운영 DB 읽기 계정을 가져야 하고 감사 로그 밖에서 유저 데이터를 볼 수 있게 된다.
 
@@ -65,7 +66,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 | 구성 | 이미지 | 메모리 상한 | 역할 |
 | --- | --- | --- | --- |
 | Loki | `grafana/loki:3.5.0` | 256m | 단일 바이너리, filesystem 저장, `retention_period: 336h`(14일), compactor 삭제 |
-| Alloy | `grafana/alloy:v1.9.1` | 192m | `discovery.docker`로 `learnrun-*`·`jenkins` 컨테이너 로그를 Loki로. level·traceId를 뽑아 level은 label, traceId는 structured metadata로 |
+| Alloy | `grafana/alloy:v1.9.1` | 192m | `discovery.docker`로 API 서버 컨테이너(`learnrun-server-1`, 후보 `learnrun-server-candidate`) 로그만 Loki로. level·traceId를 뽑아 level은 label, traceId는 structured metadata로. Jenkins·PostgreSQL 로그는 마스킹이 없어 수집하지 않는다(FR-011) |
 | Prometheus | `prom/prometheus:v3.4.1` | 384m | `--storage.tsdb.retention.time=15d`, scrape 30초 |
 | Grafana | `grafana/grafana:12.0.2` | 256m | datasource·dashboard·alert를 provisioning으로 관리, anonymous 끔, admin 비밀번호는 env |
 | node-exporter | `prom/node-exporter:v1.9.1` | 64m | 호스트 CPU·메모리·디스크 |

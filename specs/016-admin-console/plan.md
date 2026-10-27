@@ -124,7 +124,7 @@ docs/design/screens.md                       # 어드민은 시안 없음
 | 3 US1 (P1) | 유저 검색·상세 + 감사 | quickstart 5-1~3 |
 | 4 US2 (P2) | 관측 스택·서버 지표·알림 | quickstart 6 |
 | 5 US3 (P3) | 현황 지표·시스템 정보 | quickstart 5-2, 5-7 |
-| 6 US4 (P4) | 세션 만료·탈퇴 처리·감사 로그 화면 | quickstart 5-4~6 |
+| 6 US4 (P3) | 세션 만료·탈퇴 처리·감사 로그 화면 | quickstart 5-4~6 |
 | 7 Polish | README·Jenkins 웹 빌드·접근 경계 점검 | quickstart 4 |
 
 US2는 서버 관리 포트만 필요하고 운영자 인증과 무관해서 Phase 2와 나란히 진행할 수 있다.

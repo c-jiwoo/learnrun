@@ -284,9 +284,11 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [key, value, status, from, to, computedAt]
+            required: [key, label, unit, value, status, from, to, computedAt]
             properties:
               key: {type: string}
+              label: {type: string}
+              unit: {type: string, enum: [count, percent]}
               value: {type: [number, 'null']}
               status: {type: string, enum: [OK, ERROR]}
               from: {type: string, format: date}

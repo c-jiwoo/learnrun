@@ -3,22 +3,17 @@ package com.learnrun.core.data.records
 import androidx.room.withTransaction
 import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
-import com.learnrun.core.data.db.mapper.toDomain
-import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.repository.write
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.run.SyncState
-import com.learnrun.core.domain.port.Patch
-import com.learnrun.core.domain.port.ProfilePatch
-import com.learnrun.core.domain.records.CurrentWeightPolicy
 import com.learnrun.core.domain.records.DailyWeight
 import com.learnrun.core.domain.records.DailyWeightSelector
 import com.learnrun.core.domain.records.HcImportResult
@@ -46,6 +41,7 @@ class WeightRecordRepositoryImpl
         private val outbox: OutboxWriter,
         private val clock: Clock,
         private val ids: IdGenerator,
+        private val scheduler: com.learnrun.core.data.sync.SyncScheduler? = null,
     ) : WeightRecordRepository {
         override fun observeAll(): Flow<List<WeightRecord>> =
             databases
@@ -77,60 +73,82 @@ class WeightRecordRepositoryImpl
                 if (BigDecimal.valueOf(input.weightKg).stripTrailingZeros().scale() > 1) {
                     return@write validationFailure(ValidationCodes.INVALID_FORMAT, "weightKg")
                 }
-                db.withTransaction {
-                    val record =
-                        newRecord(userId, input.measuredAt, input.zoneId, input.weightKg, WeightRecordSource.MANUAL, entryPoint, null)
-                    db.weightRecordDao().insert(record)
-                    db.enqueueWeight(record, ids.newId())
-                    updateCurrentWeight(db, userId)
-                    DomainResult.Success(record.toDomain())
+                if (input.measuredAt.isAfter(clock.now().plusSeconds(300))) {
+                    return@write validationFailure(ValidationCodes.OUT_OF_RANGE, "measuredAt")
                 }
+                val opened = databases.current.value ?: return@write DomainResult.Failure(DomainError.Unauthenticated)
+                if (opened.database !== db || opened.userId != userId) {
+                    return@write DomainResult.Failure(DomainError.Unauthenticated)
+                }
+                val result =
+                    databases.withOpened(opened) {
+                        db.withTransaction {
+                            val record =
+                                newRecord(
+                                    userId,
+                                    input.measuredAt,
+                                    input.zoneId,
+                                    input.weightKg,
+                                    WeightRecordSource.MANUAL,
+                                    entryPoint,
+                                    null,
+                                )
+                            db.weightRecordDao().insert(record)
+                            db.enqueueWeight(record, ids.newId())
+                            WeightCurrentProfileUpdater(outbox).update(db, userId)
+                            DomainResult.Success(record.toDomain())
+                        }
+                    } ?: return@write DomainResult.Failure(DomainError.Unauthenticated)
+                if (databases.current.value === opened) scheduler?.enqueue(userId, java.time.Duration.ofSeconds(1))
+                result
             }
 
         override suspend fun upsertFromHealthConnect(items: List<HealthConnectWeight>): DomainResult<HcImportResult> =
             databases.write { db, userId ->
-                db.withTransaction {
-                    var imported = 0
-                    var duplicates = 0
-                    var outOfRange = 0
-                    val fallbackZone = clock.zoneId()
-                    for (item in items) {
-                        if (!item.weightKg.isFinite() || item.weightKg !in WEIGHT_RANGE) {
-                            outOfRange++
-                        } else if (db.weightRecordDao().healthConnectRecord(userId.toString(), item.externalRecordId) != null) {
-                            duplicates++
-                        } else {
-                            val record =
-                                newRecord(
-                                    userId,
-                                    item.measuredAt,
-                                    item.zoneOffset ?: fallbackZone,
-                                    item.weightKg,
-                                    WeightRecordSource.HEALTH_CONNECT,
-                                    WeightEntryPoint.HEALTH_CONNECT,
-                                    item.externalRecordId,
-                                )
-                            db.weightRecordDao().insert(record)
-                            db.enqueueWeight(record, ids.newId())
-                            imported++
-                        }
-                    }
-                    if (imported > 0) updateCurrentWeight(db, userId)
-                    DomainResult.Success(HcImportResult(imported, duplicates, outOfRange))
+                val opened = databases.current.value ?: return@write DomainResult.Failure(DomainError.Unauthenticated)
+                if (opened.database !== db || opened.userId != userId) {
+                    return@write DomainResult.Failure(DomainError.Unauthenticated)
                 }
+                val result =
+                    databases.withOpened(opened) {
+                        db.withTransaction {
+                            var imported = 0
+                            var duplicates = 0
+                            var outOfRange = 0
+                            val fallbackZone = clock.zoneId()
+                            val latestAllowed = clock.now().plusSeconds(300)
+                            for (item in items) {
+                                if (!item.weightKg.isFinite() || item.weightKg !in WEIGHT_RANGE || item.measuredAt.isAfter(latestAllowed)) {
+                                    outOfRange++
+                                } else if (db.weightRecordDao().healthConnectRecord(userId.toString(), item.externalRecordId) != null) {
+                                    duplicates++
+                                } else {
+                                    val record =
+                                        newRecord(
+                                            userId,
+                                            item.measuredAt,
+                                            item.zoneOffset ?: fallbackZone,
+                                            item.weightKg,
+                                            WeightRecordSource.HEALTH_CONNECT,
+                                            WeightEntryPoint.HEALTH_CONNECT,
+                                            item.externalRecordId,
+                                        )
+                                    db.weightRecordDao().insert(record)
+                                    db.enqueueWeight(record, ids.newId())
+                                    imported++
+                                }
+                            }
+                            if (imported > 0) WeightCurrentProfileUpdater(outbox).update(db, userId)
+                            DomainResult.Success(HcImportResult(imported, duplicates, outOfRange))
+                        }
+                    } ?: return@write DomainResult.Failure(DomainError.Unauthenticated)
+                if (result.value.imported > 0 &&
+                    databases.current.value === opened
+                ) {
+                    scheduler?.enqueue(userId, java.time.Duration.ofSeconds(1))
+                }
+                result
             }
-
-        private suspend fun updateCurrentWeight(
-            db: LearnRunDatabase,
-            userId: Id,
-        ) {
-            val weight = CurrentWeightPolicy.select(db.weightRecordDao().listAll(userId.toString()).map { it.toDomain() }) ?: return
-            val stored = db.userProfileDao().get(userId.toString())
-            if (stored?.currentWeightKg == weight) return
-            val updated = (stored?.toDomain() ?: UserProfile.initial(userId)).copy(currentWeightKg = weight)
-            db.userProfileDao().upsert(updated.toEntity(stored?.revision, stored?.updatedAt))
-            outbox.profile(db, userId, ProfilePatch(currentWeightKg = Patch.Set(weight)))
-        }
 
         private fun newRecord(
             userId: Id,

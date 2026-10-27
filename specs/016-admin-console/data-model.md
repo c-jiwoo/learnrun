@@ -74,18 +74,18 @@ learnrun:
 ## 5. 현황 지표 (읽기 전용)
 
 ```text
-DashboardMetric { key, label, period: {from, to}, value: number|null, unit, status: OK|ERROR, computedAt }
+DashboardMetric { key, label, unit, from, to, value: number|null, status: OK|ERROR, computedAt }
 ```
 
 | key | 정의 |
 | --- | --- |
 | `users.active` | `users.status='ACTIVE'` 수 |
 | `users.deletionPending` | `users.status='DELETION_PENDING'` 수 |
-| `users.activeToday` / `users.active7d` | 기간(한국 시간 날짜) 안에 `runs.started_at`이 있는 서로 다른 유저 수 |
+| `users.activeToday` / `users.active7d` | `runs.started_at`의 한국 시간 날짜가 기간 안인 서로 다른 유저 수 |
 | `runs.today` / `runs.7d` | 기간 안에 시작한 `runs` 수 |
 | `sc003.onTimePct` | metrics.sql `[SC-003-a]` 전체 `on_time`/`sent` 비율 |
 | `sc003.violations` | `[SC-003-b]`·`[SC-003-c]`·`[SC-003-d]` 행 수 합(0이어야 한다) |
 | `sc004.liftPct` | `[SC-004]` `lift_pct` |
 | `sc005.continuedPct` | `[SC-005]` `continued_pct` |
 
-012 지표의 기간은 오늘(한국 시간) 포함 최근 28일이다.
+012 지표의 기간은 오늘(한국 시간) 포함 최근 28일이다. `label`(화면 이름)과 `unit`(`count`·`percent`)은 서버가 정해 내려 주고 웹은 그대로 그린다.
