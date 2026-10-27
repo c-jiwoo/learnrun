@@ -74,6 +74,7 @@ class AssessmentStartIntegrationTest {
             )
             assertNotNull(harness.holder.snapshot.value)
             assertEquals(DomainResult.Success(Unit), controller.finish())
+            assertEquals(id, harness.holder.finishedRun.value)
             val saved = harness.runs.observe(id).first()!!
             assertNull(saved.checkIn)
             assertNull(saved.tracking.completed)

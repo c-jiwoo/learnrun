@@ -80,8 +80,28 @@ data class RecordListRow(
         )
 }
 
+data class WeeklyCaloriesRow(
+    val kcal: Double,
+    val missingCount: Int,
+    val defaultWeightUsed: Boolean,
+)
+
 @Dao
 interface RecordsDao {
+    @Query(
+        """
+        SELECT COALESCE(SUM(c.calories_kcal), 0.0) AS kcal,
+            COUNT(*) - COUNT(c.calories_kcal) AS missingCount,
+            COALESCE(MAX(CASE WHEN c.weight_source = 'DEFAULT' THEN 1 ELSE 0 END), 0) AS defaultWeightUsed
+        FROM completed_records r LEFT JOIN run_calorie_estimates c ON c.run_id = r.id
+        WHERE r.user_id = :userId AND r.start_belonging_week = :weekStart
+    """,
+    )
+    fun observeWeeklyCalories(
+        userId: String,
+        weekStart: LocalDate,
+    ): Flow<WeeklyCaloriesRow>
+
     @Query(
         "SELECT DISTINCT substr(start_local_date, 1, 7) FROM completed_records WHERE user_id = :userId ORDER BY substr(start_local_date, 1, 7) DESC",
     )

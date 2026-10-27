@@ -181,6 +181,32 @@ class PreRunStartRequestFactoryTest {
     }
 
     @Test
+    fun `첫 측정과 재측정은 실제 계획과 매퍼로 휴대폰 방식만 시작한다`() {
+        for (stage in listOf(null, bundle.stageState)) {
+            val assessment = AssessmentPlanFactory.create(profile, stage).getOrNull()!!
+            val measurement = draft.copy(mode = PreRunMode.ASSESSMENT, assessmentType = assessment.type, pain = null, fatigue = null)
+            val ready = state.copy(screenMode = PreRunScreenMode.ASSESSMENT, assessmentPlan = assessment)
+            for (mode in listOf(RunMode.PHONE, RunMode.PHONE_WATCH)) {
+                val request = factory.create(measurement.copy(runMode = mode), ready, profile).getOrNull()!!
+                assertEquals(RunKind.ASSESSMENT, request.start.kind)
+                assertEquals(assessment.goal, request.start.goalSnapshot?.goal)
+                assertEquals(assessment.safetyLimitMs, request.start.goalSnapshot?.safetyLimitMs)
+                assertNull(request.start.checkIn)
+            }
+            val watch = measurement.copy(runMode = RunMode.WATCH)
+            assertTrue(factory.create(watch, ready, profile) is DomainResult.Failure)
+            assertTrue(factory.createForWatch(watch, ready, profile) is DomainResult.Failure)
+            assertTrue(
+                factory.create(
+                    measurement.copy(runMode = RunMode.PHONE),
+                    ready.copy(gps = GpsStatus.SEARCHING),
+                    profile,
+                ) is DomainResult.Failure,
+            )
+        }
+    }
+
+    @Test
     fun `인터벌은 화면에 보인 구성을 그대로 전달하고 구성이 없으면 거절한다`() {
         val interval = IntervalSamples.plan(IntervalSamples.USER_A)
         val intervalState = state.copy(selection = RunSelection(RunSlotKind.INTERVAL), intervalPlan = interval)

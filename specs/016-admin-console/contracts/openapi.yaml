@@ -1,0 +1,305 @@
+openapi: 3.1.0
+info:
+  title: Learn Run 016 운영자 API
+  version: 1.0.0
+  description: >-
+    tailnet 어드민 웹 서버만 부르는 운영자 API다. 공개 nginx는 /api/v1/admin/ 아래를 모두 404로 돌린다(research R1).
+    /admin/auth/google 말고는 운영자 JWT(token_use=operator)가 필요하다. 앱 access token은 받지 않는다(research R2).
+    오류 형식은 001 Error를 따르고, 아래 오류 code를 더한다.
+    OPERATOR_UNAUTHENTICATED(401, 토큰 없음·만료·위조·폐기·허용 목록에서 빠짐), OPERATOR_FORBIDDEN(403, 허용 목록에 없는 Google 계정),
+    USER_NOT_FOUND(404), ALREADY_DELETION_PENDING(409), SELF_ACTION_FORBIDDEN(409), NICKNAME_MISMATCH(422),
+    VALIDATION_FAILED(400, 001과 같음). 감사 로그를 쓰지 못하면 500이고 결과·조치는 내보내지 않는다(FR-025).
+servers:
+  - url: http://server:8080/api/v1
+    description: docker 네트워크 안 어드민 웹 서버에서
+security:
+  - operatorAuth: []
+paths:
+  /admin/auth/google:
+    post:
+      operationId: operatorSignIn
+      summary: Google ID token으로 운영자 로그인
+      description: >-
+        challengeId·nonce는 001 POST /auth/challenges로 받는다. ID token의 aud는 learnrun.google.client-ids 중 하나여야 하고
+        sub는 learnrun.operator.subjects에 있어야 한다. 앱 가입 여부는 보지 않는다.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [challengeId, idToken]
+              properties:
+                challengeId: {type: string, format: uuid}
+                idToken: {type: string, minLength: 1}
+      responses:
+        '200': {description: 운영자 세션, content: {application/json: {schema: {$ref: '#/components/schemas/OperatorSession'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/auth/logout:
+    post:
+      operationId: operatorSignOut
+      summary: 운영자 세션 폐기
+      description: 이미 폐기된 세션이어도 204다.
+      responses:
+        '204': {description: 폐기됨}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/me:
+    get:
+      operationId: getOperator
+      summary: 현재 운영자
+      responses:
+        '200': {description: 운영자, content: {application/json: {schema: {$ref: '#/components/schemas/Operator'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/users:
+    get:
+      operationId: searchUsers
+      summary: 유저 검색
+      description: >-
+        q가 UUID 형식이면 userId 완전 일치, 아니면 닉네임 부분 일치(대소문자 무시)다. q가 없으면 전체다. 가입일 최신순 20명.
+        감사 로그에 SEARCH로 남기고 검색어는 남기지 않는다.
+      parameters:
+        - {name: q, in: query, schema: {type: string, minLength: 2, maxLength: 36}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/AccountStatus'}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200': {description: 유저 목록, content: {application/json: {schema: {$ref: '#/components/schemas/UserPage'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/users/{userId}:
+    get:
+      operationId: getUserDetail
+      summary: 유저 상세
+      description: 감사 로그에 VIEW_USER로 남긴다. 생년월일·좌표·Google subject는 내보내지 않는다(FR-009).
+      parameters:
+        - {$ref: '#/components/parameters/UserId'}
+      responses:
+        '200': {description: 유저 상세, content: {application/json: {schema: {$ref: '#/components/schemas/UserDetail'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/users/{userId}:revoke-sessions:
+    post:
+      operationId: revokeUserSessions
+      summary: 유저 세션 강제 만료
+      description: 열린 세션이 없어도 성공이다. 감사 로그에 REVOKE_SESSIONS로 남긴다.
+      parameters:
+        - {$ref: '#/components/parameters/UserId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActionReason'}
+      responses:
+        '200': {description: 결과, content: {application/json: {schema: {$ref: '#/components/schemas/RevokeResult'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/users/{userId}:request-deletion:
+    post:
+      operationId: requestUserDeletion
+      summary: 유저 탈퇴 처리
+      description: >-
+        001에서 유저가 직접 탈퇴를 확정한 것과 같은 상태 전환이다(DELETION_PENDING, 같은 삭제 예정일, 모든 세션 폐기,
+        AccountDeletionRequested 이벤트). confirmNickname이 현재 닉네임과 다르면 422다.
+      parameters:
+        - {$ref: '#/components/parameters/UserId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, confirmNickname]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 200}
+                confirmNickname: {type: string, minLength: 1}
+      responses:
+        '200': {description: 결과, content: {application/json: {schema: {$ref: '#/components/schemas/DeletionResult'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/audit-logs:
+    get:
+      operationId: listAuditLogs
+      summary: 감사 로그 조회
+      description: 시각 최신순 50건. from·to는 한국 시간 날짜이고 양 끝을 포함한다. 조회 자체는 감사 로그에 남기지 않는다.
+      parameters:
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+        - {name: operator, in: query, description: 운영자 email 완전 일치, schema: {type: string}}
+        - {name: userId, in: query, schema: {type: string, format: uuid}}
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/AuditKind'}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200': {description: 감사 로그, content: {application/json: {schema: {$ref: '#/components/schemas/AuditPage'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/dashboard:
+    get:
+      operationId: getDashboard
+      summary: 현황 지표
+      description: 지표마다 따로 계산한다. 하나가 실패해도 200이고 그 지표만 status=ERROR, value=null이다(FR-019).
+      responses:
+        '200': {description: 지표, content: {application/json: {schema: {$ref: '#/components/schemas/Dashboard'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/system:
+    get:
+      operationId: getSystemInfo
+      summary: 시스템 정보
+      responses:
+        '200': {description: 시스템 정보, content: {application/json: {schema: {$ref: '#/components/schemas/SystemInfo'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+components:
+  securitySchemes:
+    operatorAuth: {type: http, scheme: bearer, bearerFormat: JWT, description: 'token_use=operator, 8시간'}
+  parameters:
+    UserId: {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+  schemas:
+    AccountStatus: {type: string, enum: [ACTIVE, DELETION_PENDING]}
+    AuditKind: {type: string, enum: [SEARCH, VIEW_USER, REVOKE_SESSIONS, REQUEST_DELETION]}
+    Operator:
+      type: object
+      additionalProperties: false
+      required: [email, expiresAt]
+      properties:
+        email: {type: [string, 'null']}
+        expiresAt: {type: string, format: date-time}
+    OperatorSession:
+      type: object
+      additionalProperties: false
+      required: [token, operator]
+      properties:
+        token: {type: string}
+        operator: {$ref: '#/components/schemas/Operator'}
+    UserRow:
+      type: object
+      additionalProperties: false
+      required: [userId, nickname, createdAt, status]
+      properties:
+        userId: {type: string, format: uuid}
+        nickname: {type: string}
+        createdAt: {type: string, format: date-time}
+        status: {$ref: '#/components/schemas/AccountStatus'}
+    UserPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, hasNext]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/UserRow'}, maxItems: 20}
+        page: {type: integer, minimum: 0}
+        hasNext: {type: boolean}
+    UserDetail:
+      type: object
+      additionalProperties: false
+      required: [userId, nickname, createdAt, status, deletionRequestedAt, purgeAt, consents, stage, runs, engagement, friendCount]
+      properties:
+        userId: {type: string, format: uuid}
+        nickname: {type: string}
+        createdAt: {type: string, format: date-time}
+        status: {$ref: '#/components/schemas/AccountStatus'}
+        deletionRequestedAt: {type: [string, 'null'], format: date-time}
+        purgeAt: {type: [string, 'null'], format: date-time}
+        consents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, textVersion, agreedAt, withdrawnAt]
+            properties:
+              kind: {type: string}
+              textVersion: {type: string}
+              agreedAt: {type: string, format: date-time}
+              withdrawnAt: {type: [string, 'null'], format: date-time}
+        stage:
+          oneOf:
+            - {type: 'null'}
+            - type: object
+              additionalProperties: false
+              required: [currentStageNumber, axis, reachedAt]
+              properties:
+                currentStageNumber: {type: integer}
+                axis: {type: string}
+                reachedAt: {type: string, format: date-time}
+        runs:
+          type: object
+          additionalProperties: false
+          required: [count, completedCount, totalDistanceMeters, lastStartedAt]
+          properties:
+            count: {type: integer, minimum: 0}
+            completedCount: {type: integer, minimum: 0}
+            totalDistanceMeters: {type: number, minimum: 0}
+            lastStartedAt: {type: [string, 'null'], format: date-time}
+        engagement:
+          type: object
+          additionalProperties: false
+          required: [currentStreak, bestStreak, totalXp]
+          properties:
+            currentStreak: {type: integer, minimum: 0}
+            bestStreak: {type: integer, minimum: 0}
+            totalXp: {type: integer, minimum: 0}
+        friendCount: {type: integer, minimum: 0}
+    ActionReason:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 200}
+    RevokeResult:
+      type: object
+      additionalProperties: false
+      required: [revokedCount]
+      properties:
+        revokedCount: {type: integer, minimum: 0}
+    DeletionResult:
+      type: object
+      additionalProperties: false
+      required: [deletionRequestedAt, purgeAt]
+      properties:
+        deletionRequestedAt: {type: string, format: date-time}
+        purgeAt: {type: string, format: date-time}
+    AuditEntry:
+      type: object
+      additionalProperties: false
+      required: [id, occurredAt, operatorEmail, kind, targetUserId, reason, outcome, failureCode, traceId]
+      properties:
+        id: {type: string, format: uuid}
+        occurredAt: {type: string, format: date-time}
+        operatorEmail: {type: [string, 'null']}
+        kind: {$ref: '#/components/schemas/AuditKind'}
+        targetUserId: {type: [string, 'null'], format: uuid}
+        reason: {type: [string, 'null']}
+        outcome: {type: string, enum: [SUCCEEDED, FAILED]}
+        failureCode: {type: [string, 'null']}
+        traceId: {type: [string, 'null']}
+    AuditPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, hasNext]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AuditEntry'}, maxItems: 50}
+        page: {type: integer, minimum: 0}
+        hasNext: {type: boolean}
+    Dashboard:
+      type: object
+      additionalProperties: false
+      required: [metrics]
+      properties:
+        metrics:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, label, unit, value, status, from, to, computedAt]
+            properties:
+              key: {type: string}
+              label: {type: string}
+              unit: {type: string, enum: [count, percent]}
+              value: {type: [number, 'null']}
+              status: {type: string, enum: [OK, ERROR]}
+              from: {type: string, format: date}
+              to: {type: string, format: date}
+              computedAt: {type: string, format: date-time}
+    SystemInfo:
+      type: object
+      additionalProperties: false
+      required: [buildCommit, startedAt, grafanaUrl, jenkinsUrl]
+      properties:
+        buildCommit: {type: string}
+        startedAt: {type: string, format: date-time}
+        grafanaUrl: {type: string}
+        jenkinsUrl: {type: string}

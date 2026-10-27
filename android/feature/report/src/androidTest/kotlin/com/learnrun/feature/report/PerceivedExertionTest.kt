@@ -62,7 +62,7 @@ class PerceivedExertionTest {
     private fun option(level: Int) = composeRule.onNodeWithTag(PerceivedExertionTestTags.option(level))
 
     @Test
-    fun `힘들어요를 누르면 4를 저장하고 그 표정만 강조한다`() {
+    fun `힘들어요를_누르면_4를_저장하고_그_표정만_강조한다`() {
         show(ready())
 
         composeRule.onNodeWithText("얼마나 힘들었나요?").assertExists()
@@ -77,7 +77,7 @@ class PerceivedExertionTest {
     }
 
     @Test
-    fun `이미 고른 값에서 다른 표정을 누르면 새 값으로 바뀐다`() {
+    fun `이미_고른_값에서_다른_표정을_누르면_새_값으로_바뀐다`() {
         show(ready(record(report = report(perceivedExertion = 4))))
         option(4).assertIsSelected()
 
@@ -89,7 +89,7 @@ class PerceivedExertionTest {
     }
 
     @Test
-    fun `고르지 않고 닫으면 저장하지 않고 체감 강도는 비어 있다`() {
+    fun `고르지_않고_닫으면_저장하지_않고_체감_강도는_비어_있다`() {
         show(ready())
 
         composeRule.onNodeWithTag(ResultTestTags.CLOSE).performScrollTo().performClick()
@@ -100,7 +100,7 @@ class PerceivedExertionTest {
     }
 
     @Test
-    fun `측정 기록은 무효든 유효든 체감 강도 블록이 없다`() {
+    fun `측정_기록은_무효든_유효든_체감_강도_블록이_없다`() {
         show(ready(record(kind = RunKind.ASSESSMENT, report = report(ratio = null, passed = null))))
         composeRule.waitForIdle()
 
@@ -109,7 +109,7 @@ class PerceivedExertionTest {
     }
 
     @Test
-    fun `종료 처리가 report를 쓰기 전에는 체감 강도를 묻지 않는다`() {
+    fun `종료_처리가_report를_쓰기_전에는_체감_강도를_묻지_않는다`() {
         show(ready(record(report = null)))
 
         composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.PERCEIVED_EXERTION)).assertDoesNotExist()
