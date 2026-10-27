@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
@@ -138,7 +140,8 @@ class RunScreenTest {
 
         compose.onNodeWithTag(RunScreenTags.FINISH).performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(1_600)
-        compose.onNodeWithTag(RunScreenTags.FINISH).performTouchInput { up() }
+        // 길게 누르는 동안 확인 화면으로 바뀌어 종료 키가 사라지므로 손을 떼는 것은 화면 전체에 보낸다.
+        compose.onRoot().performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1_000)
         assertEquals(0, finished)
         compose.onNodeWithTag(RunScreenTags.END_CONFIRM).assertIsDisplayed()
@@ -150,7 +153,8 @@ class RunScreenTest {
 
         compose.onNodeWithTag(RunScreenTags.FINISH).performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(1_600)
-        compose.onNodeWithTag(RunScreenTags.FINISH).performTouchInput { up() }
+        // 길게 누르는 동안 확인 화면으로 바뀌어 종료 키가 사라지므로 손을 떼는 것은 화면 전체에 보낸다.
+        compose.onRoot().performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithTag(RunScreenTags.END_HOLD).performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(1_600)
@@ -222,7 +226,7 @@ class RunScreenTest {
         show(RunUiState(running.copy(paceState = PaceState.FAST, currentPaceSecPerKm = 400.0)))
         compose.onNodeWithTag(PaceGaugeTags.STATE).assertTextEquals("빨라요")
         // 범위 밖이면 목표 범위 끝까지 몇 초인지 알려 준다(목표 7'00"~7'30").
-        compose.onNodeWithText("20초 늦춰요").assertIsDisplayed()
+        compose.onNodeWithText("20초 늦춰요").performScrollTo().assertIsDisplayed()
 
         show(RunUiState(running.copy(targetPace = null, paceState = null)))
         compose.onNodeWithTag(PaceGaugeTags.GAUGE).assertDoesNotExist()
