@@ -144,6 +144,12 @@ interface RecordsDao {
 
     @Transaction
     @Query(
+        "SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND kind IN ('ASSESSMENT', 'CHALLENGE') ORDER BY started_at, id",
+    )
+    fun observeGrowthRuns(userId: String): Flow<List<GrowthRunRow>>
+
+    @Transaction
+    @Query(
         "SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND start_local_date BETWEEN :from AND :to ORDER BY started_at, id",
     )
     fun observeSevenDayRuns(
@@ -192,4 +198,11 @@ data class SevenDayRunRow(
     @Embedded val run: RunEntity,
     @Relation(parentColumn = "id", entityColumn = "run_id")
     val splits: List<RunSplitEntity>,
+)
+
+/** 성장세는 경로·센서 표본을 읽지 않고 저장된 목표 거리 실측값만 추가로 읽는다. */
+data class GrowthRunRow(
+    @Embedded val run: RunEntity,
+    @Relation(parentColumn = "id", entityColumn = "run_id")
+    val targetDistanceMeasurement: com.learnrun.core.data.db.entity.run.RunTargetDistanceMeasurementEntity?,
 )
