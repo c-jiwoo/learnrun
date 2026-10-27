@@ -136,6 +136,46 @@ class WeightApiTest extends PostgresIntegrationTest {
   }
 
   @Test
+  void API_WEIGHT_concurrentDistinctMutationsKeepEveryRowAndOrderedCursor() throws Exception {
+    TestAccount a = createAccount();
+    CountDownLatch start = new CountDownLatch(1);
+    try (var executor = Executors.newFixedThreadPool(6)) {
+      var futures = new ArrayList<java.util.concurrent.Future<JsonNode>>();
+      for (int i = 0; i < 6; i++) {
+        ObjectNode item = mutation(manual("70.2"));
+        futures.add(
+            executor.submit(
+                () -> {
+                  assertTrue(start.await(10, TimeUnit.SECONDS));
+                  return results(send(a, true, item)).get(0);
+                }));
+      }
+      start.countDown();
+      var ids = new java.util.HashSet<String>();
+      for (var future : futures) {
+        JsonNode response = future.get(30, TimeUnit.SECONDS);
+        assertEquals("APPLIED", response.path("status").asText());
+        ids.add(response.path("entityId").asText());
+      }
+      assertEquals(6, ids.size());
+      assertEquals(
+          List.of(1L, 2L, 3L, 4L, 5L, 6L),
+          jdbc.queryForList(
+              "SELECT change_seq FROM weight_records WHERE user_id = ? ORDER BY change_seq",
+              Long.class,
+              a.userId()));
+      JsonNode first = page(a, null, 3);
+      JsonNode second = page(a, first.path("nextCursor").asText(), 3);
+      var pagedIds = new java.util.HashSet<String>();
+      first.path("items").forEach(row -> assertTrue(pagedIds.add(row.path("id").asText())));
+      second.path("items").forEach(row -> assertTrue(pagedIds.add(row.path("id").asText())));
+      assertEquals(ids, pagedIds);
+      assertFalse(second.path("hasMore").asBoolean());
+      assertEquals(0, page(createAccount(), null, 100).path("items").size());
+    }
+  }
+
+  @Test
   void conflictingMutationDoesNotAbortValidSiblingsOrConsumeTheirChanges() throws Exception {
     TestAccount a = createAccount();
     ObjectNode original = mutation(manual("70.2"));

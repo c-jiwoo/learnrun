@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.model.InvalidReason
 import com.learnrun.core.domain.assessment.model.InvalidTip
 import com.learnrun.feature.assessment.AssessmentDimens
@@ -44,6 +45,13 @@ fun InvalidResultScreen(
     ) {
         Text(text = stringResource(R.string.assessment_invalid_title), style = MaterialTheme.typography.headlineSmall)
         Text(text = stringResource(reasonText(state.reason)), style = MaterialTheme.typography.titleMedium)
+        if (state.saveFailed) {
+            Text(
+                text = stringResource(R.string.assessment_result_save_failed),
+                style = LearnRunTheme.typography.body,
+                color = LearnRunTheme.colors.cautionText,
+            )
+        }
         val advice = state.advice
         if (advice.emphasis) {
             Card(
@@ -78,7 +86,7 @@ fun InvalidResultScreen(
             )
         }
         LearnRunPrimaryButton(
-            text = stringResource(R.string.assessment_invalid_retry),
+            text = stringResource(if (state.saveFailed) R.string.assessment_invalid_retry_save else R.string.assessment_invalid_retry),
             onClick = onRetry,
             modifier = Modifier.heightIn(min = AssessmentDimens.primaryButtonHeight).testTag(InvalidResultTestTags.RETRY),
         )

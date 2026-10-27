@@ -314,6 +314,8 @@ data class GrowthPoint(
     val challengeGoal: Goal?,
     val promotionApplied: Boolean,
     val estimateSourceDistanceMeters: Double?,
+    val localDate: LocalDate? = null,
+    val zoneId: ZoneId? = null,
 ) {
     val metric: GrowthMetric get() = seriesKey.metric
 }
