@@ -21,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -70,6 +72,7 @@ internal fun StageSheet(
     onStartRun: () -> Unit,
     onOpenStage: (Int) -> Unit,
     onMeasured: (Int) -> Unit,
+    scrim: (DrawScope.(Color) -> Unit)? = null,
 ) {
     val spacing = LearnRunTheme.spacing
     val density = LocalDensity.current
@@ -79,7 +82,7 @@ internal fun StageSheet(
             (spacing.md + LearnRunTheme.sizes.sheetHandleHeight + spacing.section + spacing.xxl).roundToPx() +
                 WindowInsets.navigationBars.getBottom(this)
         }
-    LearnRunSheet(visible = visible, onDismissRequest = onClose, modifier = Modifier.testTag("stage_sheet")) {
+    LearnRunSheet(visible = visible, onDismissRequest = onClose, modifier = Modifier.testTag("stage_sheet"), scrim = scrim) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
@@ -259,7 +262,7 @@ private fun ColumnScope.SheetContent(
         onClick = onStartRun,
         modifier = Modifier.padding(top = spacing.section).testTag("stage_start_run"),
     )
-    Row(Modifier.fillMaxWidth().padding(top = spacing.xxs, bottom = spacing.xxs), horizontalArrangement = Arrangement.Center) {
+    Row(Modifier.fillMaxWidth().padding(top = spacing.xxs), horizontalArrangement = Arrangement.Center) {
         if (kind == SheetKind.CHALLENGE) LearnRunTextLink(stringResource(R.string.stage_home_sheet_interval), onClick = onStartRun)
         LearnRunTextLink(stringResource(R.string.stage_home_sheet_close), onClick = onClose, color = colors.textSecondary)
     }
@@ -289,7 +292,7 @@ private fun SoftPanel(
                 .clip(LearnRunTheme.shapes.choice)
                 .background(LearnRunTheme.colors.field)
                 .padding(horizontal = LearnRunTheme.spacing.lg, vertical = LearnRunTheme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
         content = content,
     )
 }

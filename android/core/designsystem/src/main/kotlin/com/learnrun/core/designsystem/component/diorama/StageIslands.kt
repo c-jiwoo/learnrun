@@ -455,6 +455,9 @@ fun ZoneSky(
     Box(
         modifier =
             modifier.drawBehind {
+                // 하단 메뉴 뒤까지 하늘이 이어지면 그라데이션을 메뉴 뒤 절반까지 늘린다(시안 바닥 하늘색에 맞춘 길이).
+                val bleed = if (bleedBottom) SKY_BLEED.dp.toPx() else 0f
+                val skyEnd = size.height + bleed / 2
                 val sky =
                     if (dark) {
                         Brush.verticalGradient(
@@ -462,7 +465,7 @@ fun ZoneSky(
                             0.48f to palette.skyMiddle,
                             0.76f to palette.skyHorizon,
                             1f to SKY_BOTTOM_DARK,
-                            endY = size.height,
+                            endY = skyEnd,
                         )
                     } else {
                         Brush.verticalGradient(
@@ -470,11 +473,10 @@ fun ZoneSky(
                             0.4f to palette.skyMiddle,
                             0.7f to palette.skyHorizon,
                             1f to SKY_BOTTOM_LIGHT,
-                            endY = size.height,
+                            endY = skyEnd,
                         )
                     }
-                val bleed = if (bleedBottom) SKY_BLEED.dp.toPx() else 0f
-                drawRect(sky, size = Size(size.width, size.height + bleed))
+                drawRect(sky, size = Size(size.width, skyEnd))
                 val glowCenter = Offset(GLOW_X.dp.toPx(), GLOW_Y.dp.toPx())
                 val glowRadius = GLOW_RADIUS.dp.toPx()
                 val glow =
@@ -556,6 +558,9 @@ private val FOCUS_SPOTS =
         StageIslandRole.NEXT to Spot(326.0, 248.0, 9.0, IslandDetail.MAP, 0.45),
     )
 private const val FOCUS_HEIGHT = 276.0
+
+// 시안 캡처에서 잠긴 지형 안내의 섬은 원본 자리보다 조금(3) 아래에 있다.
+private const val FOCUS_DROP = 3.0
 private const val DESIGN_CENTER = 195.0
 
 // 안내 카드가 있는 화면의 섬 자리 기준값. 원본 `BASE`·`NB`.
@@ -585,7 +590,7 @@ private const val OFFSCREEN = 14.0
 // 단계 시트가 열릴 때 고른 노드를 시트 위로 끌어올리는 여백(원본 heroDy): 노드 아래 고리·두께와 시트 사이 간격
 private const val RING_ROOM = 9.0
 private const val LIP_ROOM = 4.0
-private const val LIFT_GAP = 10.0
+private const val LIFT_GAP = 30.0
 
 // 이름표·추천 알약 위치(원본 chips·tag 계산의 px)
 private const val PREV_LABEL_DX = 16.0
@@ -753,7 +758,7 @@ private fun layoutIslands(
         m = { p -> GenPt(width / 2 + (p.x - DESIGN_CENTER) * k, bandTop + (p.y - OPEN_TOP) * k) }
     } else if (layout == StageIslandsLayout.FOCUS) {
         k = minOf(width / (DESIGN_CENTER * 2), (bandBottom - bandTop) / FOCUS_HEIGHT)
-        m = { p -> GenPt(width / 2 + (p.x - DESIGN_CENTER) * k, bandTop + (p.y - OPEN_TOP) * k) }
+        m = { p -> GenPt(width / 2 + (p.x - DESIGN_CENTER) * k, bandTop + (p.y - OPEN_TOP + FOCUS_DROP) * k) }
     } else {
         val e = extent(lay(1.0) { it })
         val band = bandBottom - bandTop

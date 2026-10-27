@@ -29,7 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,9 +57,11 @@ fun LearnRunSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     showHandle: Boolean = true,
+    scrim: (DrawScope.(Color) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val motion = LearnRunTheme.motion
+    val scrimColor = LearnRunTheme.colors.scrim
     // 처음부터 visible이어도 올라오는 움직임이 보이게 숨김 상태에서 시작한다. 미리보기는 바로 끝 상태로 그린다.
     val inspection = LocalInspectionMode.current
     val state = remember { MutableTransitionState(inspection && visible) }
@@ -68,7 +72,8 @@ fun LearnRunSheet(
                 Modifier
                     .animateEnterExit(enter = fadeIn(motion.enter.tween()), exit = fadeOut(motion.exit.tween()))
                     .fillMaxSize()
-                    .background(LearnRunTheme.colors.scrim)
+                    // [scrim]이 있으면 쓰는 쪽이 어둠막 모양(고른 곳만 밝히기 등)을 그린다.
+                    .drawBehind { scrim?.invoke(this, scrimColor) ?: drawRect(scrimColor) }
                     .pointerInput(onDismissRequest) { detectTapGestures { onDismissRequest() } },
             )
             SheetBody(

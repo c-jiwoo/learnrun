@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -410,6 +411,8 @@ private fun HomeScene(
                 onStartRun = onStartRun,
                 onOpenStage = onStageTap,
                 onMeasured = { sheetHeight = it },
+                // 시안은 지금 단계 시트에서만 끌어올린 섬 아래를 밝힌다. 다른 시트는 고르게 어둡게 한다.
+                scrim = { color -> drawSpotlight(anchor.takeIf { selectedRole == StageIslandRole.CURRENT }, color, SheetSpot) },
             )
         }
     }
@@ -447,36 +450,48 @@ private fun islandSpec(
 private fun Modifier.spotlight(
     anchor: StageIslandAnchor?,
     color: Color,
-): Modifier =
-    drawBehind {
-        if (anchor == null) {
-            drawRect(color)
-            return@drawBehind
-        }
-        val center = Offset(anchor.island.x.toPx(), (anchor.island.y + SPOTLIGHT_DROP.dp).toPx())
-        val rx = SPOTLIGHT_RX.dp.toPx()
-        val sy = SPOTLIGHT_RY / SPOTLIGHT_RX
-        val brush =
-            Brush.radialGradient(
-                0f to Color.Transparent,
-                SPOTLIGHT_CLEAR to Color.Transparent,
-                SPOTLIGHT_FULL to color,
-                center = center,
-                radius = rx,
-            )
-        // 원형 그라데이션을 세로로 눌러 타원으로 만든다. 눌린 뒤에도 화면 전체를 덮도록 사각형을 늘려 그린다.
-        withTransform({ scale(1f, sy, pivot = center) }) {
-            val top = center.y - center.y / sy
-            drawRect(brush, topLeft = Offset(0f, top), size = Size(size.width, size.height / sy))
-        }
-    }
+): Modifier = drawBehind { drawSpotlight(anchor, color, LockedSpot) }
 
-// 잠긴 지형 안내 어둠막: 섬 윗면 가운데보다 조금 아래를 중심으로 150×116 타원 안쪽만 밝게 둔다(시안 캡처에 맞춘 범위)
-private const val SPOTLIGHT_DROP = 30
-private const val SPOTLIGHT_RX = 150f
-private const val SPOTLIGHT_RY = 116f
-private const val SPOTLIGHT_CLEAR = 0.4f
-private const val SPOTLIGHT_FULL = 0.65f
+/** [anchor] 섬 윗면 가운데에서 [spot] 만큼 내려간 곳을 중심으로 타원 안쪽만 밝게 두고 나머지를 [color]로 덮는다. */
+private fun DrawScope.drawSpotlight(
+    anchor: StageIslandAnchor?,
+    color: Color,
+    spot: Spot,
+) {
+    if (anchor == null) {
+        drawRect(color)
+        return
+    }
+    val center = Offset(anchor.island.x.toPx(), (anchor.island.y + spot.drop.dp).toPx())
+    val rx = spot.rx.dp.toPx()
+    val sy = spot.ry / spot.rx
+    val brush =
+        Brush.radialGradient(
+            0f to Color.Transparent,
+            spot.clear to Color.Transparent,
+            spot.full to color,
+            center = center,
+            radius = rx,
+        )
+    // 원형 그라데이션을 세로로 눌러 타원으로 만든다. 눌린 뒤에도 화면 전체를 덮도록 사각형을 늘려 그린다.
+    withTransform({ scale(1f, sy, pivot = center) }) {
+        val top = center.y - center.y / sy
+        drawRect(brush, topLeft = Offset(0f, top), size = Size(size.width, size.height / sy))
+    }
+}
+
+/** 밝힐 타원: 섬 윗면 가운데에서 [drop] 아래가 중심, 반지름 [rx]×[ry], 반지름의 [clear]까지 투명하고 [full]에서 어둠막 색이 된다. */
+private class Spot(
+    val drop: Int,
+    val rx: Float,
+    val ry: Float,
+    val clear: Float,
+    val full: Float,
+)
+
+// 잠긴 지형 안내: 섬 아래 빛까지 넓게 밝힌다. 지금 단계 시트: 시트 위로 끌어올린 섬 아래쪽만 밝힌다(시안 캡처에 맞춘 범위).
+private val LockedSpot = Spot(drop = 110, rx = 140f, ry = 170f, clear = 0.75f, full = 1f)
+private val SheetSpot = Spot(drop = 50, rx = 140f, ry = 90f, clear = 0.5f, full = 1f)
 
 /** 섬 이름표 글. 지금 단계는 "현재 N단계", 지형이 다른 이웃은 지형 이름을, 설산 꼭대기는 "정상"을 붙인다. */
 @Composable
