@@ -159,7 +159,7 @@ Epic: S15P31E104-111
 - [x] T058 [P] [US4] `GoalInputValidator` WEIGHT 규칙과 `weightLossWarning`(주당 1kg 초과, 목표 체중·기간이 모두 있을 때만) 테스트를 쓴다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/WeightGoalValidatorTest.kt)
 - [x] T059 [P] [US4] `GoalProfileMapperTest`에 WEIGHT 표본(목표 체중만, 기간만, 둘 다 → `goal`의 해당 필드만 채움, 둘 다 비움 → `goal=null`, `currentWeightKg`는 patch에 넣지 않음)을 더한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/onboarding/GoalProfileMapperTest.kt)
 - [x] T060 [P] [US4] 서버 `GoalInputPolicy`의 WEIGHT 규칙과 프로필 `currentWeightKg` 범위 검사 테스트를 쓴다 (server/src/test/java/com/learnrun/onboarding/WeightGoalPolicyTest.java)
-- [ ] T061 [P] [US4] Room in-memory 테스트를 쓴다: `saveStep(GOAL, WEIGHT)`가 fake `WeightRecordRepository.addManual(input, ONBOARDING)`을 한 번 부르고 `goal`·진행 상태와 같은 트랜잭션에서 쓰는지, 002가 `currentWeightKg`를 직접 patch하지 않는지, `addManual` 실패 시 목표·진행 상태도 저장되지 않는지 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/WeightGoalSaveTest.kt)
+- [x] T061 [P] [US4] Room in-memory 테스트를 쓴다: `saveStep(GOAL, WEIGHT)`가 fake `WeightRecordRepository.addManual(input, ONBOARDING)`을 한 번 부르고 `goal`·진행 상태와 같은 트랜잭션에서 쓰는지, 002가 `currentWeightKg`를 직접 patch하지 않는지, `addManual` 실패 시 목표·진행 상태도 저장되지 않는지 (android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/WeightGoalSaveTest.kt)
 - [x] T062 [P] [US4] 체중 입력 화면 Compose UI test를 쓴다: fake `HealthWeightReader` 69.8kg 기본값·날짜 표시, 25kg이면 기본값 없음, 경고 한 번 후 저장, 목표 체중만 넣고 저장 (android/feature/onboarding/src/androidTest/kotlin/com/learnrun/feature/onboarding/goal/WeightGoalScreenTest.kt)
 
 ### Implementation for User Story 4
