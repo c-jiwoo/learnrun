@@ -195,6 +195,9 @@ class InMemoryRunRepository(
         ) {
             return validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
         }
+        if (supplement is TrackingSupplement.HeartRate && !supplement.keepsIntervals(run.tracking.intervals)) {
+            return validationFailure(ValidationCodes.NOT_ALLOWED, "intervals")
+        }
         val updated =
             when (supplement) {
                 is TrackingSupplement.Gap -> {
@@ -215,7 +218,13 @@ class InMemoryRunRepository(
                 }
 
                 is TrackingSupplement.HeartRate -> {
-                    run.copy(tracking = run.tracking.copy(heartRateSamples = supplement.heartRateSamples))
+                    run.copy(
+                        tracking =
+                            run.tracking.copy(
+                                heartRateSamples = supplement.heartRateSamples,
+                                intervals = supplement.intervals ?: run.tracking.intervals,
+                            ),
+                    )
                 }
             }
         return save(updated.copy(supplementedGroups = run.supplementedGroups + supplement.group, syncState = SyncState.PENDING))
