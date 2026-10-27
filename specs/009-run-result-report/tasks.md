@@ -175,7 +175,7 @@ Epic: S15P31E104-180
 
 - [x] T061 [P] [US4] 차트 시리즈 테스트 작성: 페이스 10초 이동 평균, LTTB 지표당 600점 이하, 커서 값은 원본에서 이진 탐색, 신뢰 심박만, 값 없는 구간 `gaps`(`SIGNAL_LOST`·`APP_GAP` 포함), 띠 `FIRST_KM`·`AFTER_FATIGUE`·`PAUSE`(`pauses`+`STOPPED_EXCLUDED`)·`HEADWIND`(`segments`)·`FAST`·`RECOVERY`·`TARGET_RANGE` 시작·끝이 기록 값과 100% 일치(SC-007) (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/chart/ChartSeriesBuilderTest.kt`)
 - [x] T062 [P] [US4] FR-027 시각 맞춤 테스트 작성: 워치 시각이 휴대폰보다 3초 빠른 기록(013이 휴대폰 기준으로 보정해 저장)에서 심박 점이 경로 점과 같은 시간축에 ±2초 안으로 놓이고 009가 두 번 보정하지 않음, "워치만" 기록은 워치 경로 점 시각을 축으로 씀, 나중에 채운 심박도 같은 축에 들어감 (`android/core/domain/src/test/kotlin/com/learnrun/core/domain/report/chart/ChartTimeAlignmentTest.kt`)
-- [ ] T063 [P] [US4] Compose UI 테스트 작성: 지표별 차트 세로 쌓기·한 차트에 단위 다른 선 없음, 20분 지점 탭 → 커서와 모든 지표 값, 인터벌 띠 추가, 맞바람 띠 표시, 고도 없음 "없음", 심박 backfill 뒤 빈 구간 채워짐 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/MetricDetailScreenTest.kt`)
+- [x] T063 [P] [US4] Compose UI 테스트 작성: 지표별 차트 세로 쌓기·한 차트에 단위 다른 선 없음, 20분 지점 탭 → 커서와 모든 지표 값, 인터벌 띠 추가, 맞바람 띠 표시, 고도 없음 "없음", 심박 backfill 뒤 빈 구간 채워짐 (`android/feature/report/src/androidTest/kotlin/com/learnrun/feature/report/MetricDetailScreenTest.kt`)
 
 ### Implementation for User Story 4
 
