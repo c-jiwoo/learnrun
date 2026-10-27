@@ -25,7 +25,7 @@ public record FriendsProperties(
     @DefaultValue("6h") Duration lateWindow,
     @DefaultValue RequestRate requestRate,
     @DefaultValue CodeMissRate codeMissRate,
-    @DefaultValue("https://k15e104.p.ssafy.io/f/") String shareBaseUrl,
+    @DefaultValue("https://learn-run.run/f/") String shareBaseUrl,
     @DefaultValue ExpiryJob expiryJob,
     @DefaultValue Push push) {
 

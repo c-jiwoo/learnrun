@@ -39,7 +39,7 @@ class FriendsApiTest {
                     .Builder()
                     .body(
                         """
-                        {"code":{"code":"ABCD2345","shareUrl":"https://k15e104.p.ssafy.io/f/ABCD2345","issuedAt":"2026-10-26T00:00:00Z"},
+                        {"code":{"code":"ABCD2345","shareUrl":"https://learn-run.run/f/ABCD2345","issuedAt":"2026-10-26T00:00:00Z"},
                          "friends":[{"peerId":"$peerId","nickname":"민지","since":"2026-10-25T00:00:00Z"}],
                          "incoming":[{"requestId":"$requestId","peerId":"$peerId","nickname":"민지",
                            "requestedAt":"2026-10-24T00:00:00Z","expiresAt":"2026-11-23T00:00:00Z"}],
@@ -92,7 +92,7 @@ class FriendsApiTest {
             server.enqueue(
                 MockResponse
                     .Builder()
-                    .body("""{"code":"WXYZ6789","shareUrl":"https://k15e104.p.ssafy.io/f/WXYZ6789","issuedAt":"2026-10-26T00:00:00Z"}""")
+                    .body("""{"code":"WXYZ6789","shareUrl":"https://learn-run.run/f/WXYZ6789","issuedAt":"2026-10-26T00:00:00Z"}""")
                     .build(),
             )
 
