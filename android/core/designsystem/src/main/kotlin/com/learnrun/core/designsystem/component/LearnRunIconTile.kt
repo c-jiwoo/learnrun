@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -23,8 +24,9 @@ fun LearnRunIconTile(
     colors: IconTileColors,
     modifier: Modifier = Modifier,
     size: Dp = LearnRunTheme.sizes.iconTile,
+    // 작은 타일(iconKey 크기)은 둥근 네모로 두려면 shapes.iconKey를 넘긴다. 기본 16dp 반경은 작은 타일에서 원이 된다.
+    shape: Shape = LearnRunTheme.shapes.iconTile,
 ) {
-    val shape = LearnRunTheme.shapes.iconTile
     Box(
         modifier =
             modifier
@@ -55,5 +57,6 @@ private fun LearnRunIconTilePreview() {
         LearnRunIconTile(R.drawable.ic_lucide_activity, colors.tileGreen)
         LearnRunIconTile(R.drawable.ic_lucide_bell, colors.tileViolet)
         LearnRunIconTile(R.drawable.ic_lucide_zap, colors.tileAmber)
+        LearnRunIconTile(R.drawable.ic_lucide_timer, colors.tileBlue, size = LearnRunTheme.sizes.iconKey, shape = LearnRunTheme.shapes.iconKey)
     }
 }

@@ -76,9 +76,9 @@
     <string name="stage_home_sheet_recommend_target">%1$d단계 기록 도전</string>
     <string name="stage_home_sheet_recommend_suffix">을 추천해요</string>
     <string name="stage_home_sheet_done_label">완료</string>
-    <string name="stage_home_sheet_done_rule"> · %1$s 멈추지 않고 이어 달리기</string>
+    <string name="stage_home_sheet_done_rule">\u0020· %1$s 멈추지 않고 이어 달리기</string>
     <string name="stage_home_sheet_pass_label">통과</string>
-    <string name="stage_home_sheet_pass_rule"> · 범위 안에서 달린 시간 %1$d%% 이상</string>
+    <string name="stage_home_sheet_pass_rule">\u0020· 범위 안에서 달린 시간 %1$d%% 이상</string>
     <string name="stage_home_sheet_rule_note">둘 다 채우면 승급해요. 못 채워도 지금 단계와 XP·연속은 그대로예요.</string>
     <string name="stage_home_sheet_passed_on">%1$d월 %2$d일</string>
     <string name="stage_home_sheet_passed">에 통과하고 %1$d단계로 올라갔어요.</string>

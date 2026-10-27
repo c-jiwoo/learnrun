@@ -3,7 +3,6 @@ package com.learnrun.core.designsystem.component.diorama
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -156,7 +155,13 @@ fun StageIslands(
         val lift =
             if (selected != null && liftTo != Dp.Unspecified) {
                 scene.slots.firstOrNull { it.role == selected }?.let { slot ->
-                    val reach = NODE_DIAMETER.getValue(slot.state) * slot.nodeScale / 2 + if (slot.state == StageNodeState.CURRENT) RING_ROOM else LIP_ROOM
+                    val room =
+                        when (slot.state) {
+                            StageNodeState.CURRENT -> RING_ROOM
+                            StageNodeState.NEXT -> NEXT_ROOM
+                            else -> LIP_ROOM
+                        }
+                    val reach = NODE_DIAMETER.getValue(slot.state) * slot.nodeScale / 2 + room
                     min(0.0, liftTo.value - LIFT_GAP - (slot.nodeCenter.y + reach))
                 } ?: 0.0
             } else {
@@ -342,7 +347,6 @@ private fun IslandLabel(
                 .keycap(shape, lip, labelKeycap)
                 .clip(shape)
                 .background(face)
-                .then(if (state == StageNodeState.NEXT) Modifier.border(NEXT_LABEL_BORDER, colors.primary.end, shape) else Modifier)
                 .padding(horizontal = LearnRunTheme.spacing.md, vertical = LearnRunTheme.spacing.xxs),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -596,6 +600,9 @@ private const val OFFSCREEN = 14.0
 // 단계 시트가 열릴 때 고른 노드를 시트 위로 끌어올리는 여백(원본 heroDy): 노드 아래 고리·두께와 시트 사이 간격
 private const val RING_ROOM = 14.0
 private const val LIP_ROOM = 1.0
+
+// 기록 도전 시트(199:2)는 다음 단계 노드를 시트에서 조금 더 띄운다(시안 캡처 기준).
+private const val NEXT_ROOM = 12.0
 private const val LIFT_GAP = 30.0
 
 // 이름표·추천 알약 위치(원본 chips·tag 계산의 px)
@@ -762,7 +769,9 @@ private fun layoutIslands(
         // 띠가 낮아져도(오프라인 배너 등) 섬을 덜 줄인다. 넘치는 아래쪽은 하단 메뉴 뒤로 들어간다.
         val fit = sqrt(((bandBottom - bandTop) / OPEN_HEIGHT).coerceAtLeast(0.0))
         k = minOf(width / (DESIGN_CENTER * 2), if (fit >= OPEN_FULL_SCALE) 1.0 else fit)
-        m = { p -> GenPt(width / 2 + (p.x - DESIGN_CENTER) * k, bandTop + (p.y - OPEN_TOP) * k) }
+        // 시안(202:2)은 띠가 낮아져도 섬 사이 가로 간격은 그대로 두고 세로 간격과 섬 크기만 줄인다.
+        val kx = minOf(width / (DESIGN_CENTER * 2), 1.0)
+        m = { p -> GenPt(width / 2 + (p.x - DESIGN_CENTER) * kx, bandTop + (p.y - OPEN_TOP) * k) }
     } else if (layout == StageIslandsLayout.FOCUS) {
         k = minOf(width / (DESIGN_CENTER * 2), (bandBottom - bandTop) / FOCUS_HEIGHT)
         m = { p -> GenPt(width / 2 + (p.x - DESIGN_CENTER) * k, bandTop + (p.y - OPEN_TOP + FOCUS_DROP) * k) }
@@ -787,10 +796,13 @@ private fun layoutIslands(
             shapes += puffShapes(m(GenPt(64.0, 236.0)), 1.0 * k, CLOUD)
             shapes += puffShapes(m(GenPt(104.0, 232.0)), 0.7 * k, CLOUD)
         } else if (open) {
-            shapes += puffShapes(m(GenPt(70.0, 300.0)), 1.15 * k, CLOUD)
-            shapes += puffShapes(m(GenPt(114.0, 296.0)), 0.8 * k, CLOUD)
-            shapes += puffShapes(m(GenPt(352.0, 652.0)), 1.05 * k, CLOUD)
-            shapes += puffShapes(m(GenPt(238.0, 222.0)), 0.6 * k, CLOUD)
+            // 구름은 띠를 따라 내려가지 않고 하늘 자리에 그대로 둔다(오프라인 배너가 있어도 시안 구름 자리는 같다).
+            val kc = minOf(width / (DESIGN_CENTER * 2), 1.0)
+            val sky = { p: GenPt -> GenPt(width / 2 + (p.x - DESIGN_CENTER) * kc, OPEN_TOP + (p.y - OPEN_TOP) * kc) }
+            shapes += puffShapes(sky(GenPt(70.0, 300.0)), 1.15 * k, CLOUD)
+            shapes += puffShapes(sky(GenPt(114.0, 296.0)), 0.8 * k, CLOUD)
+            shapes += puffShapes(sky(GenPt(352.0, 652.0)), 1.05 * k, CLOUD)
+            shapes += puffShapes(sky(GenPt(238.0, 222.0)), 0.6 * k, CLOUD)
         } else {
             shapes += puffShapes(md(GenPt(74.0, 262.0)), 1.1 * k, CLOUD)
             shapes += puffShapes(md(GenPt(116.0, 258.0)), 0.75 * k, CLOUD)
@@ -866,7 +878,6 @@ private fun layoutIslands(
 }
 
 private val labelKeycap = Keycap(lip = 3.dp, pressedLip = 3.dp, shadowColor = Color.Transparent, shadowBlur = 0.dp, shadowOffsetY = 0.dp)
-private val NEXT_LABEL_BORDER = 2.dp
 private val NEXT_LABEL_LIP = Color(0xFFB9A3F7)
 private val DONE_LABEL_FACE = Color(0xEBFFFFFF)
 private val LOCKED_LABEL_FACE = Color(0xC7FFFFFF)

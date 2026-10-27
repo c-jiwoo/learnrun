@@ -20,7 +20,7 @@ import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
 /**
- * 화면 위쪽에 잠깐 띄우는 주의 안내(오프라인 등). 옅은 주황 카드에 아이콘 타일, 제목과 [badge], 한 줄 설명, 닫기 키를 둔다.
+ * 화면 위쪽에 잠깐 띄우는 주의 안내(오프라인 등). 옅은 노랑 카드에 둥근 네모 아이콘 타일, 제목과 [badge], 한 줄 설명, 닫기 키를 둔다.
  * 바뀌면 화면 읽기 프로그램이 읽도록 live region으로 둔다.
  */
 @Composable
@@ -43,16 +43,16 @@ fun LearnRunNoticeBanner(
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .keycap(shape, colors.warningLip, LearnRunTheme.elevation.card)
                 .clip(shape)
-                .background(colors.warningBackground)
+                .background(colors.noticeBackground)
                 .padding(start = spacing.md, end = spacing.sm, top = spacing.md, bottom = spacing.md),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LearnRunIconTile(icon = icon, colors = colors.tileAmber, size = LearnRunTheme.sizes.iconKey)
+        LearnRunIconTile(icon = icon, colors = colors.tileAmber, size = LearnRunTheme.sizes.noticeTile, shape = LearnRunTheme.shapes.iconKey)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = colors.textPrimary, style = LearnRunTheme.typography.label, maxLines = 1)
-                if (badge != null) LearnRunStatusPill(badge, tone = LearnRunStatusPillTone.WHITE, small = true)
+                if (badge != null) LearnRunStatusPill(badge, tone = LearnRunStatusPillTone.WHITE_AMBER, small = true)
             }
             Text(body, color = colors.textStrong, style = LearnRunTheme.typography.caption, maxLines = 1)
         }

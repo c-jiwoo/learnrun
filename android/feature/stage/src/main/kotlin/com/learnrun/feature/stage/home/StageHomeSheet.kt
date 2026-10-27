@@ -46,6 +46,7 @@ import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.diorama.ZoneEmblem
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
+import com.learnrun.core.designsystem.theme.IconTileColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
@@ -363,7 +364,7 @@ private fun RuleRow(
 ) {
     val colors = LearnRunTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        LearnRunIconTile(icon = icon, colors = colors.tileBlue, size = LearnRunTheme.sizes.iconKey)
+        LearnRunIconTile(icon = icon, colors = sheetTileColors(), size = LearnRunTheme.sizes.iconKey, shape = LearnRunTheme.shapes.iconKey)
         Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(label) }
@@ -375,6 +376,10 @@ private fun RuleRow(
     }
 }
 
+/** 규칙·안내 줄 머리 타일. 시안은 주요 버튼과 같은 파랑→보라 면에 같은 lip이다. */
+@Composable
+private fun sheetTileColors() = IconTileColors(LearnRunTheme.colors.primary, LearnRunTheme.colors.primaryLip)
+
 /** 지난 단계 시트: 언제 통과하고 올라갔는지와 낮은 단계 회차도 인정된다는 안내. */
 @Composable
 private fun PassedNote(promotedTo: Int) {
@@ -382,7 +387,7 @@ private fun PassedNote(promotedTo: Int) {
     val date = HomeDemo.passedOn
     SoftPanel {
         Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            LearnRunIconTile(icon = DesignR.drawable.ic_lucide_check, colors = colors.tileBlue, size = LearnRunTheme.sizes.iconKey)
+            LearnRunIconTile(icon = DesignR.drawable.ic_lucide_check, colors = sheetTileColors(), size = LearnRunTheme.sizes.iconKey, shape = LearnRunTheme.shapes.iconKey)
             Column {
                 Text(
                     buildAnnotatedString {

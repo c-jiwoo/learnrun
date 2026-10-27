@@ -18,12 +18,25 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
+import com.learnrun.core.designsystem.theme.Keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
 /** 하단 메뉴 항목 하나. [icon]은 lucide drawable이다. [testTag]는 항목, [labelTestTag]는 항목 글자에 붙는다. */
@@ -54,10 +67,10 @@ fun LearnRunNavIsland(
         modifier =
             modifier
                 .fillMaxWidth()
-                .keycap(shape, colors.glassLip, LearnRunTheme.elevation.navIsland)
+                .glassKeycap(shape, colors.glassLip, LearnRunTheme.elevation.navIsland)
                 .clip(shape)
                 .background(colors.glass)
-                .padding(LearnRunTheme.spacing.xs)
+                .padding(LearnRunTheme.sizes.navIslandPadding)
                 .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs),
     ) {
@@ -100,6 +113,26 @@ fun LearnRunNavIsland(
         }
     }
 }
+
+/**
+ * 반투명 면용 [keycap]. lip을 면 아래에 깔면 반투명 면 너머로 lip 색이 비치므로, 시안(CSS box-shadow)처럼 면 바깥으로 나온 부분만 그린다.
+ * 어두운 하늘(우주 지형)에서도 아일랜드 너머로 배경이 비친다.
+ */
+private fun Modifier.glassKeycap(
+    shape: Shape,
+    lipColor: Color,
+    keycap: Keycap,
+): Modifier =
+    dropShadow(
+        shape = shape,
+        shadow = Shadow(radius = keycap.shadowBlur, color = keycap.shadowColor, offset = DpOffset(0.dp, keycap.shadowOffsetY)),
+    ).drawBehind {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val face = Path().apply { addOutline(outline) }
+        clipPath(face, ClipOp.Difference) {
+            translate(top = keycap.lip.toPx()) { drawOutline(outline, lipColor) }
+        }
+    }
 
 private val previewItems =
     listOf(

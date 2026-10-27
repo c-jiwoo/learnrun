@@ -29,6 +29,8 @@ enum class LearnRunStatusPillTone {
     AMBER,
     GRAY,
     WHITE,
+    // 주의 안내 배너 안: 흰 바탕에 노랑 계열 글자와 lip
+    WHITE_AMBER,
     DARK,
     PRIMARY,
 }
@@ -55,6 +57,7 @@ fun LearnRunStatusPill(
             LearnRunStatusPillTone.AMBER -> Triple(SolidColor(colors.warningBackground), colors.warningText, null)
             LearnRunStatusPillTone.GRAY -> Triple(SolidColor(colors.surfaceSunken), colors.textStrong, null)
             LearnRunStatusPillTone.WHITE -> Triple(SolidColor(colors.surface), colors.textStrong, colors.cardLip)
+            LearnRunStatusPillTone.WHITE_AMBER -> Triple(SolidColor(colors.surface), colors.warningText, colors.warningLip)
             LearnRunStatusPillTone.DARK -> Triple(SolidColor(colors.inverseSurface), colors.onAccent, Color.Black)
             LearnRunStatusPillTone.PRIMARY -> Triple(colors.primary.brush(), colors.onAccent, colors.primaryLip)
         }
@@ -86,7 +89,7 @@ fun LearnRunStatusPill(
     }
 }
 
-@Preview(name = "색 9종")
+@Preview(name = "색 10종")
 @Composable
 private fun LearnRunStatusPillPreview() {
     PreviewScreen {

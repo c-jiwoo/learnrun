@@ -77,6 +77,7 @@ data class LearnRunSizeScale(
     val switchHeight: Dp = 34.dp,
     val switchThumb: Dp = 28.dp,
     val navItemHeight: Dp = 52.dp,
+    val navIslandPadding: Dp = 7.dp,
     val sheetHandleWidth: Dp = 44.dp,
     val sheetHandleHeight: Dp = 5.dp,
     val progressBar: Dp = 8.dp,
@@ -99,6 +100,8 @@ data class LearnRunSizeScale(
     val runProgressBar: Dp = 12.dp,
     val voiceBadge: Dp = 26.dp,
     val noticeIcon: Dp = 30.dp,
+    // 주의 안내 배너(LearnRunNoticeBanner) 머리 아이콘 타일
+    val noticeTile: Dp = 38.dp,
     val intervalSwatch: Dp = 26.dp,
     val stepBadge: Dp = 30.dp,
     // 경로 지도 블록 높이·선 두께·출발/도착 점 지름(009 RouteCanvas·KakaoRouteMap).
