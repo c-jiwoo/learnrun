@@ -1,0 +1,40 @@
+# 016 지표 수집(research R8). 보관 15일은 compose의 --storage.tsdb.retention.time이 정한다(FR-014).
+global:
+  scrape_interval: 30s
+  scrape_timeout: 10s
+  external_labels:
+    host: k15e104
+
+scrape_configs:
+  # API 서버 관리 포트. compose에서 publish하지 않고 learnrun_default 네트워크로만 닿는다(FR-016).
+  - job_name: learnrun-server
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["server:8081"]
+
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+    metric_relabel_configs:
+      # 이름 없는 cgroup 계열은 버린다(컨테이너별 화면만 쓴다).
+      - source_labels: [name]
+        regex: ""
+        action: drop
+
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+
+  # Jenkins prometheus 플러그인(infra/jenkins/plugins.txt). Jenkins는 host network라 Tailscale IP로 붙는다.
+  - job_name: jenkins
+    metrics_path: /jenkins/prometheus/
+    static_configs:
+      - targets: ["100.117.255.125:8081"]
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
