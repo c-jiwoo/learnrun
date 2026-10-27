@@ -22,6 +22,7 @@ import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
+import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
 import com.learnrun.core.domain.stage.DefaultLadderRules
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
@@ -65,7 +66,8 @@ class AssessmentRepositoryFirstTest {
         val outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, StageRuleEngineImpl(rules))
         val profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids)
-        repository = AssessmentRepositoryImpl(account.databases, outbox, clock, ids, stages, profiles, rules)
+        repository =
+            AssessmentRepositoryImpl(account.databases, outbox, clock, ids, stages, profiles, rules, DefaultLadderReplacementRule())
     }
 
     @After
@@ -79,6 +81,81 @@ class AssessmentRepositoryFirstTest {
         account.db.runDao().upsertAggregate(run.toAggregate())
         return run
     }
+
+    @Test
+    fun `체감 강도 저장 전 바뀐 목표로 제안하고 측정 시작 조건은 보존한다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val goal = Goal(Axis.DISTANCE, distanceMeters = 3_000.0)
+            account.db.userProfileDao().upsert(
+                UserProfile.initial(account.userId).copy(axis = Axis.DISTANCE, goal = goal, weeklyFrequency = 3).toEntity(null, null),
+            )
+
+            val proposal = repository.saveValid(run.id, 3).getOrNull()!!
+
+            assertEquals(Axis.DISTANCE, proposal.axis)
+            assertEquals(goal, proposal.goal)
+            val measurement =
+                account.db
+                    .stageDao()
+                    .getMeasurementByRun(run.id.toString())!!
+                    .toDomain()
+            assertEquals(Axis.DURATION, measurement.axis)
+            assertEquals(480_000L, measurement.sustainedMs)
+            assertEquals(run.goalSnapshot.goal, measurement.goal)
+        }
+
+    @Test
+    fun `기록 목표 거리를 바꿔도 측정 당시 목표와 예상 기록은 보존한다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.RECORD_3KM.spec)
+            val goal = Goal(Axis.RECORD, distanceMeters = 3_000.0)
+            account.db.userProfileDao().upsert(
+                UserProfile
+                    .initial(account.userId)
+                    .copy(
+                        axis = Axis.RECORD,
+                        targetDistanceMeters = 3_000.0,
+                        goal = goal,
+                        weeklyFrequency = 3,
+                    ).toEntity(null, null),
+            )
+
+            val proposal = repository.saveValid(run.id, 2).getOrNull()!!
+
+            assertEquals(goal, proposal.goal)
+            val measured =
+                account.db
+                    .stageDao()
+                    .getMeasurementByRun(run.id.toString())!!
+                    .toDomain()
+            assertEquals(run.goalSnapshot.goal, measured.goal)
+            assertEquals(1_800_000L, measured.estimatedTargetTimeMs)
+        }
+
+    @Test
+    fun `제안 후 바뀐 목표와 맞지 않으면 선택을 거절하고 스테이지를 만들지 않는다`() =
+        runTest {
+            val run = insertRun(AssessmentFixtures.USER_8MIN.spec)
+            val proposal = repository.saveValid(run.id, 3).getOrNull()!!
+            account.db.userProfileDao().upsert(
+                UserProfile.initial(account.userId).copy(axis = Axis.DISTANCE, weeklyFrequency = 3).toEntity(null, null),
+            )
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Conflict(AssessmentRepositoryImpl.ASSESSMENT_PROPOSAL_STALE)),
+                repository.choose(proposal.id, LadderChoice.DEFAULT),
+            )
+            assertNull(stages.observe().first())
+            assertEquals(
+                LadderReservationStatus.AWAITING_SELECTION,
+                stages
+                    .observeReservations()
+                    .first()
+                    .single()
+                    .status,
+            )
+        }
 
     @Test
     fun `saveValid는 측정 결과와 대기 제안을 한 변경으로 저장한다`() =

@@ -38,7 +38,9 @@ object AssessmentDataModule {
         stages: StageRepository,
         profiles: ProfileRepository,
         ladderRules: Optional<LadderRules>,
-    ): AssessmentRepositoryImpl = AssessmentRepositoryImpl(databases, outbox, clock, ids, stages, profiles, ladderRules.orElse(null))
+        replacementRule: Optional<LadderReplacementRule>,
+    ): AssessmentRepositoryImpl =
+        AssessmentRepositoryImpl(databases, outbox, clock, ids, stages, profiles, ladderRules.orElse(null), replacementRule.orElse(null))
 
     // app의 Application이 install해야 선택 전 목표 변경을 감지한다(T040).
     @Provides
