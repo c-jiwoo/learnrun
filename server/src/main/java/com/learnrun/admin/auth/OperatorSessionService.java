@@ -1,6 +1,7 @@
 package com.learnrun.admin.auth;
 
 import com.learnrun.admin.AdminErrorCodes;
+import com.learnrun.auth.AuthChallengeService;
 import com.learnrun.auth.GoogleIdentity;
 import com.learnrun.auth.InvalidAccessTokenException;
 import com.learnrun.auth.Secrets;
@@ -28,14 +29,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OperatorSessionService {
   private final JdbcTemplate jdbc;
+  private final AuthChallengeService challenges;
   private final OperatorTokenService tokens;
   private final OperatorProperties properties;
   private final Clock clock;
   private final List<String> allowedHashes;
 
   public OperatorSessionService(
-      JdbcTemplate jdbc, OperatorTokenService tokens, OperatorProperties properties, Clock clock) {
+      JdbcTemplate jdbc,
+      AuthChallengeService challenges,
+      OperatorTokenService tokens,
+      OperatorProperties properties,
+      Clock clock) {
     this.jdbc = jdbc;
+    this.challenges = challenges;
     this.tokens = tokens;
     this.properties = properties;
     this.clock = clock;
@@ -44,9 +51,13 @@ public class OperatorSessionService {
 
   public record SignedIn(String token, AuthenticatedOperator operator) {}
 
-  /** 허용 목록에 없으면 403이다. 거절한 subject는 원본 대신 해시만 로그에 남긴다. */
+  /**
+   * challenge nonce를 소비하고 세션을 만든다. 허용 목록에 없으면 403이고 challenge 소비도 롤백된다. 거절한 subject는 원본 대신 해시만 로그에
+   * 남긴다.
+   */
   @Transactional
-  public SignedIn signIn(GoogleIdentity identity) {
+  public SignedIn signIn(UUID challengeId, GoogleIdentity identity) {
+    challenges.consume(challengeId, identity.nonce());
     String subjectHash = Secrets.sha256Hex(identity.subject());
     if (!allowedHashes.contains(subjectHash)) {
       log.warn("operator sign-in rejected subjectHash={}", subjectHash);

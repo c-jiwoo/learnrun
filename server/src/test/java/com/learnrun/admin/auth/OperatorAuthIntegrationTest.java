@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.learnrun.admin.AdminApiTest;
+import com.learnrun.auth.AuthChallengeService;
 import com.learnrun.auth.Secrets;
 import com.learnrun.support.TestGoogleTokens;
 import java.time.Duration;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.MvcResult;
 /** 016 T010: 운영자 로그인·세션·허용 목록·토큰 분리(research R2, spec FR-003~006). */
 class OperatorAuthIntegrationTest extends AdminApiTest {
   @Autowired private OperatorTokenService tokens;
+  @Autowired private AuthChallengeService challenges;
 
   @Test
   @DisplayName("허용 목록 계정은 운영자 토큰을 받고 /admin/me로 email·만료를 본다")
@@ -107,12 +109,17 @@ class OperatorAuthIntegrationTest extends AdminApiTest {
     OperatorSessionService allowed =
         new OperatorSessionService(
             jdbc,
+            challenges,
             tokens,
             new OperatorProperties(List.of(OPERATOR_SUBJECT), Duration.ofHours(8)),
             clock);
     OperatorSessionService emptied =
         new OperatorSessionService(
-            jdbc, tokens, new OperatorProperties(List.of(), Duration.ofHours(8)), clock);
+            jdbc,
+            challenges,
+            tokens,
+            new OperatorProperties(List.of(), Duration.ofHours(8)),
+            clock);
 
     assertTrue(allowed.authenticate(token).isPresent());
     assertFalse(emptied.authenticate(token).isPresent());

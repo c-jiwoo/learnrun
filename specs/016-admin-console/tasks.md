@@ -53,6 +53,8 @@ Epic: S15P31E104-287
 
 - [x] T047 P1 머지 2분 뒤 011 U7이 `V32__training_schemas.sql`을 dev에 넣어 V32가 두 개가 됐다. 개발 DB에는 둘 다 아직 적용되지 않아 어드민 migration을 `V33__admin_console.sql`로 옮기고 migration 테스트 버전을 맞춘다 (T001 변경) (server/src/main/resources/db/migration/V33__admin_console.sql, server/src/test/java/com/learnrun/admin/AdminMigrationEmbeddedPostgresTest.java)
 
+- [x] T048 P2 리뷰 반영: Google ID token 검증을 트랜잭션 밖으로 빼고 challenge 소비·세션 생성만 `OperatorSessionService.signIn`에서 묶는다(T009 변경). 세션 Route Handler는 잘못된 본문 400·서버 연결 실패 502, 쿠키를 지우는 `expired` GET은 `Sec-Fetch-Site`가 다른 사이트면 403(T014 변경) (server/src/main/java/com/learnrun/admin/auth/OperatorAuthController.java, server/src/main/java/com/learnrun/admin/auth/OperatorSessionService.java, web/app/(console)/admin/api/session/route.ts, web/app/(console)/admin/api/session/expired/route.ts)
+
 **Checkpoint**: 로컬에서 운영자 계정으로 로그인하면 빈 첫 화면과 사이드바가 보이고, 허용 목록 밖 계정은 안내 화면에 머문다. 웹 검사 네 개가 통과한다.
 
 ---
