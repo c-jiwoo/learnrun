@@ -1,12 +1,19 @@
 package com.learnrun.core.data.records.di
 
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.records.DistanceMilestoneRepositoryImpl
+import com.learnrun.core.data.records.MilestoneOnRunCompleted
 import com.learnrun.core.data.records.RecordsReadRepositoryImpl
+import com.learnrun.core.data.records.RecordsSyncAdapter
 import com.learnrun.core.data.records.ResultSeenRepositoryImpl
 import com.learnrun.core.data.records.RunCompletedSubscriber
 import com.learnrun.core.data.records.WeightRecordRepositoryImpl
+import com.learnrun.core.data.sync.SyncScheduler
+import com.learnrun.core.data.sync.SyncStep
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordXpReader
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
@@ -17,6 +24,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +34,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RecordsDataModule {
+    @Binds
+    @IntoSet
+    abstract fun recordsSyncStep(implementation: RecordsSyncAdapter): SyncStep
+
     @Binds
     @Singleton
     abstract fun weightRecordRepository(implementation: WeightRecordRepositoryImpl): WeightRecordRepository
@@ -44,10 +56,21 @@ abstract class RecordsDataModule {
     companion object {
         @Provides
         @Singleton
+        fun distanceMilestoneRepository(
+            databases: UserDatabaseProvider,
+            clock: Clock,
+            ids: IdGenerator,
+            scheduler: SyncScheduler,
+        ): DistanceMilestoneRepository = DistanceMilestoneRepositoryImpl(databases, clock, ids, scheduler = scheduler)
+
+        @Provides
+        @Singleton
         fun runCompletedSubscriber(
             runs: RunRepository,
             databases: UserDatabaseProvider,
             clock: Clock,
-        ): RunCompletedSubscriber = RunCompletedSubscriber(runs, databases, clock, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+            milestones: MilestoneOnRunCompleted,
+        ): RunCompletedSubscriber =
+            RunCompletedSubscriber(runs, databases, clock, CoroutineScope(SupervisorJob() + Dispatchers.IO), milestones)
     }
 }
