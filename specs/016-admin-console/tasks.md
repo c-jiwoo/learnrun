@@ -1,3 +1,5 @@
+Epic: S15P31E104-287
+
 # Tasks: 내부망 전용 어드민 콘솔과 로그·지표 관측
 
 **Input**: `specs/016-admin-console/`의 spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md
@@ -14,7 +16,7 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-288)
 
 **Purpose**: 표·설정·공개 경로 차단·디자인 토큰처럼 모든 phase가 기대는 바탕
 
@@ -28,7 +30,7 @@
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-289)
 
 **Purpose**: 운영자 로그인·권한·감사 로그와 어드민 웹 셸. 모든 User Story가 여기에 기댄다(US2는 예외, 아래 Dependencies).
 
@@ -51,7 +53,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 운영자가 내부망에서 로그인해 유저를 찾아본다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 운영자가 내부망에서 로그인해 유저를 찾아본다 (Priority: P1) 🎯 MVP (S15P31E104-290)
 
 **Goal**: 운영자가 유저를 검색하고 상세를 보며, 조회가 감사 로그에 남는다.
 
@@ -67,7 +69,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 운영자가 서버 로그와 지표를 본다 (Priority: P2)
+## Phase 4: User Story 2 - 운영자가 서버 로그와 지표를 본다 (Priority: P2) (S15P31E104-291)
 
 **Goal**: tailnet에서 Grafana로 로그 검색, 기본 대시보드, 알림을 쓴다.
 
@@ -85,7 +87,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 운영자가 서비스 현황을 한 화면에서 본다 (Priority: P3)
+## Phase 5: User Story 3 - 운영자가 서비스 현황을 한 화면에서 본다 (Priority: P3) (S15P31E104-292)
 
 **Goal**: 첫 화면 현황 지표와 시스템 정보.
 
@@ -102,7 +104,7 @@
 
 ---
 
-## Phase 6: User Story 4 - 운영자가 유저 세션을 끊거나 탈퇴 처리하고 기록을 남긴다 (Priority: P4)
+## Phase 6: User Story 4 - 운영자가 유저 세션을 끊거나 탈퇴 처리하고 기록을 남긴다 (Priority: P3) (S15P31E104-293)
 
 **Goal**: 세션 강제 만료·탈퇴 처리와 감사 로그 화면.
 
@@ -119,7 +121,7 @@
 
 ---
 
-## Phase 7: Polish & Cross-Cutting Concerns
+## Phase 7: Polish & Cross-Cutting Concerns (S15P31E104-294)
 
 - [ ] T042 [P] 운영 문서: `infra/README.md`에 관측 스택·어드민 웹 행 추가, 처음 한 번 절차(observability env, `pg_monitor` 계정, `tailscale serve`, Google Web client origin 등록, 운영자 subject 추가 방법), 메모리 확인과 R11 이전 절차 (infra/README.md)
 - [ ] T043 [P] Jenkins 웹 검사: `web/` 변경 시 `pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm format:check && pnpm build` 단계 추가, web README의 "Jenkins는 아직 web/을 빌드하지 않는다" 문구 수정 (Jenkinsfile, web/README.md)
