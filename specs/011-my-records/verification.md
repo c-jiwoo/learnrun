@@ -79,3 +79,9 @@ gradlew.bat :app:testFakeDebugUnitTest --tests *RecordsDebugEntryTest*
 - 첫 조회 뒤 완료 이벤트 처리나 짧은 기록 보관으로 이정표가 생기면 축하가 누락되던 경로를 고쳤다. 열린 결과 화면은 후속 방출도 관찰하고, 이미 표시한 배너·축하 이력의 멱등성과 RECORDS 재열람 제외를 유지한다. 임의 지연·polling·새 테이블은 추가하지 않았다.
 - 기존·보강한 009 `CelebrationTest`·`ResultViewModelTest`·`RecommendationTest`·`RecordCardScreenTest` **68건 통과**. `compileDebugAndroidTestKotlin`과 report ktlint도 통과했다. report 잠금파일은 기존 dependency 좌표·버전은 유지하고 기기 테스트 구성의 누락된 소속만 보완했다.
 - 코드·로그·XML을 대조한 독립 리뷰에서 필수 지적은 없다. 앞선 검증용 clone에는 !216의 XP binding이 없어 T096 일부로 판정했다. 최종 로컬 대상에는 !216의 승인된 `4587c2fd`를 포함했고, 그 실제 XP 조회와 이번 연결을 함께 컴파일·테스트했다. 이 최종 조합을 근거로 T096을 완료 체크한다. 원격 선행 MR이 병합됐다는 뜻은 아니다.
+
+### T097: 결과 화면과 011 저장소 연동
+
+- app의 실제 `reportGraph` 결과 화면 wrapper에서 로그인한 계정·유효 runId에 `markSeen(RESULT_SCREEN)`을 호출한다. placeholder·잘못된 UUID·로그아웃에서는 쓰지 않고, 재진입은 기존 열람 행을 유지한다.
+- `RecordsReportIntegrationTest` 2건은 실제 NavHost·Room 열람 표시와 실제 이정표 저장소 → 009 축하·카드 ViewModel → 카드 저장의 연결을 검사한다. formatter 문장과 저장 카드 문장이 같고, 축하 시각·outbox는 중복되지 않는다. 비동기 조회는 main 큐를 진행시켜 기다리며 단언을 제거하거나 product 동작을 바꾸지 않았다.
+- 위 2건과 기존 app 내비게이션 9건, **총 11건 통과**. 결과 route의 본문은 가벼운 콜백을 사용하므로 전체 결과 화면·실기기 E2E를 검증했다고 보지 않는다. 새 테스트를 계획의 androidTest 경로에 중복 생성하지 않고 기존 Robolectric app 테스트 위치를 사용했다.

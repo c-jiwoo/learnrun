@@ -34,7 +34,7 @@
 
 ### "새 결과" 규칙
 
-- 009 결과 화면이 열리면 `markSeen(runId, RESULT_SCREEN)`, 011 상세가 열리면 `markSeen(runId, RECORD_DETAIL)`. 이미 있으면 무시한다.
+- 009 결과 화면이 열리면 app 내비게이션의 실제 결과 화면 wrapper가 `markSeen(runId, RESULT_SCREEN)`을 부르고, 011 상세가 열리면 `markSeen(runId, RECORD_DETAIL)`을 부른다. 이미 있으면 무시한다. 결과 placeholder·로그아웃·잘못된 runId는 열람으로 기록하지 않는다.
 - 001 전체 복원(cursor 없는 `GET /me/runs`)으로 들어온 run은 001이 `RunCompleted(origin = SYNC_RESTORE)`를 내고, 011 `RunCompletedSubscriber`가 이를 받아 `markSeen(runId, RESTORE)`를 부른다. 001은 011 port를 직접 부르지 않는다.
 
 ## 011이 의존하는 port

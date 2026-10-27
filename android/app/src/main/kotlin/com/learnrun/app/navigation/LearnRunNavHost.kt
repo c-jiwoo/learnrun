@@ -92,6 +92,7 @@ import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
+import com.learnrun.core.domain.records.ViewOrigin
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -850,6 +851,12 @@ fun LearnRunNavHost(
                 resultScreen =
                     resultScreen?.let { screen ->
                         { runId, entry ->
+                            LaunchedEffect(runId, recordsOwner, resultSeen) {
+                                val id = Id.parse(runId).getOrNull()
+                                if (signedIn && stageAccountId != null && id != null) {
+                                    resultSeen?.markSeen(id, ViewOrigin.RESULT_SCREEN)
+                                }
+                            }
                             screen(
                                 runId,
                                 entry,

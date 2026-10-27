@@ -260,7 +260,7 @@ Epic: S15P31E104-217
 **Purpose**: fake를 실제 port로 바꾸고 다른 spec과의 통합, 회귀 묶음, 문구 점검, 검증 기록을 마친다.
 
 - [x] T096 T007 fake를 004·009·010·012·003의 실제 port 구현으로 바꿔 바인딩하고 임시 interface를 지운다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/di/RecordsDataModule.kt)
-- [ ] T097 [P] 009 연동 통합 테스트: 결과 화면 진입 `markSeen(RESULT_SCREEN)`, 이정표 축하 1회 뒤 `celebratedAt`, 카드 비교 문구가 `ComparisonPhraseFormatter`와 같은지 (android/app/src/androidTest/kotlin/com/learnrun/app/records/RecordsReportIntegrationTest.kt)
+- [x] T097 [P] 009 연동 통합 테스트: 결과 화면 진입 `markSeen(RESULT_SCREEN)`, 이정표 축하 1회 뒤 `celebratedAt`, 카드 비교 문구가 `ComparisonPhraseFormatter`와 같은지 (android/app/src/androidTest/kotlin/com/learnrun/app/records/RecordsReportIntegrationTest.kt)
 - [ ] T098 [P] 001 전체 복원·워치 전송 통합 테스트: 실제 001 `RunRepository`가 전체 복원에서 `RunCompleted(origin = SYNC_RESTORE)`를 내면 `RESTORE` 열람 표시로 "새 결과" 없음·이정표 생성 0건, 워치 전송(`WATCH_TRANSFER`)이면 "새 결과"와 이정표 평가 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordsRestoreIntegrationTest.kt)
 - [ ] T099 [P] 002·013 체중 입력 경로 통합 테스트: 002 온보딩·목표 변경은 `addManual(..., ONBOARDING / GOAL_CHANGE)` 한 번으로 체중 기록과 프로필 `currentWeightKg`가 같은 트랜잭션에 저장되고 002 쪽 직접 profile patch는 0건, 013 `upsertFromHealthConnect` 결과가 추이와 프로필에 반영 (android/app/src/androidTest/kotlin/com/learnrun/app/records/WeightEntryIntegrationTest.kt)
 - [ ] T100 [P] SC-008 회귀 묶음: 단계·사다리·체중·시간대 변경, 워치 지연 전송, 같은 run 재전송 뒤 과거 목표·소속 주·칼로리 불변, 집계·축하 중복 0건 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/RecordsImmutabilityTest.kt)
