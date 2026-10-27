@@ -103,7 +103,7 @@ Epic: S15P31E104-287
 - [x] T031 [US3] `AdminDashboardService`·`DashboardController`: data-model 5절 지표(`key`·`label`·`unit` 포함)를 하나씩 따로 계산(실패 시 그 지표만 ERROR, 로그 남김), 날짜는 `Asia/Seoul`, 012 지표는 최근 28일 (server/src/main/java/com/learnrun/admin/dashboard/AdminDashboardService.java, server/src/main/java/com/learnrun/admin/dashboard/DashboardController.java)
 - [x] T032 [US3] 현황 테스트: `MetricsSqlScript`가 SC-003-a~d·SC-004·SC-005 여섯 조각을 찾음, seed 데이터에서 각 값이 기대값과 같음(KST 자정 경계 포함), 한 지표 SQL을 깨뜨려도 나머지 OK, 계약 통과 (server/src/test/java/com/learnrun/admin/dashboard/AdminDashboardIntegrationTest.java)
 - [x] T033 [US3] 시스템 정보: Dockerfile `ARG GIT_COMMIT`→`ENV LEARNRUN_BUILD_COMMIT`, Jenkinsfile 배포 단계 `docker build --build-arg GIT_COMMIT=${GIT_COMMIT}`, `SystemInfoController`(`GET /admin/system`, 기동 시각은 `ApplicationReadyEvent`)와 테스트 (server/Dockerfile, Jenkinsfile, server/src/main/java/com/learnrun/admin/system/SystemInfoController.java, server/src/test/java/com/learnrun/admin/system/SystemInfoControllerTest.java)
-- [ ] T034 [P] [US3] 첫 화면: 지표 카드(숫자는 `font-number`, 단위·기간 표기, ERROR면 "불러오지 못했어요"), 012 지표 영역에 목표값(SC-004 ≥ 20%, SC-005 ≥ 70%, 위반 0건) 함께 표시 (web/app/(console)/admin/(shell)/page.tsx, web/features/admin/dashboard/)
+- [x] T034 [P] [US3] 첫 화면: 지표 카드(숫자는 `font-number`, 단위·기간 표기, ERROR면 "불러오지 못했어요"), 012 지표 영역에 목표값(SC-004 ≥ 20%, SC-005 ≥ 70%, 위반 0건) 함께 표시 (web/app/(console)/admin/(shell)/page.tsx, web/features/admin/dashboard/)
 - [ ] T035 [P] [US3] 시스템 정보 화면: 커밋(짧은 해시와 복사), 기동 시각 KST, Grafana·Jenkins 바로가기 (web/app/(console)/admin/(shell)/system/page.tsx, web/features/admin/system/)
 
 **Checkpoint**: 첫 화면과 시스템 정보가 동작한다.
