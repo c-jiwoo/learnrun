@@ -42,6 +42,8 @@ dependencies {
     implementation("mil.nga:tiff:3.0.0")
     // 005 바람 예보의 격자·발표 시각별 캐시(specs/005-pre-run-checkin research §3). 버전은 Spring Boot BOM을 따른다.
     implementation("com.github.ben-manes.caffeine:caffeine")
+    // 014 친구 push. FCM HTTP v1 전송(specs/014-friends research R3). push.provider=fcm일 때만 쓴다.
+    implementation("com.google.firebase:firebase-admin:9.4.3")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
