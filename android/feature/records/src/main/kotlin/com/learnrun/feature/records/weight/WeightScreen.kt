@@ -1,0 +1,183 @@
+package com.learnrun.feature.records.weight
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.learnrun.core.designsystem.chart.ChartAxis
+import com.learnrun.core.designsystem.chart.ChartMarker
+import com.learnrun.core.designsystem.chart.ChartPoint
+import com.learnrun.core.designsystem.chart.LineChart
+import com.learnrun.core.designsystem.chart.LineChartSeries
+import com.learnrun.core.designsystem.component.LearnRunAlertDialog
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.records.WeightComparisonState
+import com.learnrun.core.domain.records.WeightRecordSource
+import com.learnrun.feature.records.R
+import kotlinx.coroutines.awaitCancellation
+import java.time.LocalDate
+import java.util.Locale
+
+@Composable
+fun WeightRoute(
+    viewModel: WeightViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(viewModel, owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.setVisible(true)
+            try {
+                awaitCancellation()
+            } finally {
+                viewModel.setVisible(false)
+            }
+        }
+    }
+    WeightScreen(state, onBack, viewModel::toggleExpanded, viewModel::openInput, viewModel::retry, viewModel::retryNotice)
+    state.input?.let {
+        WeightInputDialog(it, viewModel::editDate, viewModel::editTime, viewModel::editKg, viewModel::save, viewModel::closeInput)
+    }
+    if (state.visible && state.expanded && state.notice != null) {
+        LearnRunAlertDialog(
+            stringResource(R.string.weight_notice_title),
+            stringResource(R.string.weight_notice),
+            stringResource(R.string.weight_ok),
+            viewModel::dismissNotice,
+        )
+    }
+}
+
+@Composable
+fun WeightScreen(
+    state: WeightState,
+    onBack: () -> Unit,
+    onToggle: () -> Unit,
+    onInput: () -> Unit,
+    onRetry: () -> Unit,
+    onRetryNotice: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(LearnRunTheme.colors.screen)
+            .verticalScroll(rememberScrollState())
+            .padding(LearnRunTheme.spacing.screenHorizontal),
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+    ) {
+        LearnRunTextButton(stringResource(R.string.album_back), onBack)
+        WeightText(stringResource(R.string.weight_title), title = true)
+        LearnRunCard {
+            WeightText(stringResource(R.string.weight_calories_title), title = true)
+            val summary = state.summary
+            if (summary != null) {
+                WeightText(stringResource(R.string.weight_calories, number(summary.weeklyCaloriesKcal)))
+                if (summary.caloriesMissingCount >
+                    0
+                ) {
+                    WeightText(stringResource(R.string.weight_calories_missing, summary.caloriesMissingCount))
+                }
+                if (summary.defaultWeightUsed) WeightText(stringResource(R.string.weight_default_basis))
+            } else if (!state.summaryFailed) {
+                WeightText(stringResource(R.string.weight_loading))
+            }
+            if (state.summaryFailed) {
+                WeightText(stringResource(R.string.weight_load_error))
+                LearnRunTextButton(stringResource(R.string.weight_retry), onRetry)
+            }
+        }
+        LearnRunTextButton(
+            stringResource(if (state.expanded) R.string.weight_collapse else R.string.weight_expand),
+            onToggle,
+            modifier = Modifier.testTag("weight_toggle"),
+        )
+        if (state.expanded) {
+            LearnRunTextButton(stringResource(R.string.weight_input_title), onInput)
+            val trend = state.trend
+            when {
+                state.trendFailed -> {
+                    WeightText(stringResource(R.string.weight_load_error))
+                    LearnRunTextButton(stringResource(R.string.weight_retry), onRetry)
+                }
+
+                trend == null -> {
+                    WeightText(stringResource(R.string.weight_loading))
+                }
+
+                else -> {
+                    if (trend.emptyGuide) {
+                        WeightText(stringResource(R.string.weight_empty))
+                    } else {
+                        val manual = stringResource(R.string.weight_manual)
+                        val health = stringResource(R.string.weight_health)
+                        WeightText(stringResource(R.string.weight_legend))
+                        LineChart(
+                            series =
+                                listOf(
+                                    LineChartSeries(
+                                        "daily-weight",
+                                        stringResource(R.string.weight_trend),
+                                        trend.points.map { point ->
+                                            ChartPoint(
+                                                point.localDate.toEpochDay().toDouble(),
+                                                point.weightKg,
+                                                "${point.localDate} ${if (point.source == WeightRecordSource.MANUAL) manual else health}",
+                                                if (point.source == WeightRecordSource.MANUAL) ChartMarker.CIRCLE else ChartMarker.SQUARE,
+                                            )
+                                        },
+                                    ),
+                                ),
+                            contentDescription = stringResource(R.string.weight_trend),
+                            modifier = Modifier.testTag("weight_chart"),
+                            xAxis = ChartAxis(formatter = { LocalDate.ofEpochDay(it.toLong()).toString() }),
+                            yAxis = ChartAxis(formatter = { "${number(it)} kg" }),
+                        )
+                    }
+                    val comparison = trend.weeklyComparison
+                    if (comparison.state == WeightComparisonState.INSUFFICIENT) {
+                        WeightText(stringResource(R.string.weight_insufficient))
+                    } else {
+                        comparison.lastWeekKg?.let { WeightText(stringResource(R.string.weight_last_week, number(it))) }
+                        comparison.thisWeekKg?.let { WeightText(stringResource(R.string.weight_this_week, number(it))) }
+                    }
+                    if (state.noticeFailed) {
+                        WeightText(stringResource(R.string.weight_load_error))
+                        LearnRunTextButton(stringResource(R.string.weight_retry), onRetryNotice)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeightText(
+    text: String,
+    title: Boolean = false,
+) {
+    Text(
+        text,
+        style = if (title) LearnRunTheme.typography.title else LearnRunTheme.typography.body,
+        color = LearnRunTheme.colors.textPrimary,
+    )
+}
+
+private fun number(value: Double): String =
+    if (value % 1.0 == 0.0) String.format(Locale.KOREA, "%.0f", value) else String.format(Locale.KOREA, "%.1f", value)
