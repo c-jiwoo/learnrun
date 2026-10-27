@@ -126,7 +126,7 @@ class FriendsFlowUiTest {
         val home =
             MutableStateFlow(
                 FriendsHome(
-                    FriendCode("ABCD2345", "https://k15e104.p.ssafy.io/f/ABCD2345", now),
+                    FriendCode("ABCD2345", "https://learn-run.run/f/ABCD2345", now),
                     emptyList(),
                     emptyList(),
                     emptyList(),
