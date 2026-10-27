@@ -16,7 +16,7 @@ import org.springframework.core.io.ClassPathResource;
  */
 public final class MetricsSqlScript {
   public static final String RESOURCE = "engagement/metrics.sql";
-  private static final Pattern HEADER = Pattern.compile("(?m)^-- \\[(SC-[0-9A-Za-z-]+)\\]");
+  private static final Pattern HEADER = Pattern.compile("(?m)^-- \\[(SC-[0-9A-Za-z-]+)\\].*$");
 
   private MetricsSqlScript() {}
 
