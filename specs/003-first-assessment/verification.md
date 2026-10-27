@@ -1,5 +1,37 @@
 # 003 검증 결과
 
+## 2026-10-27 T062~T065 통합 검증 (S15P31E104-273)
+
+기준은 `origin/dev`의 `16c2f899`와 이번 브랜치의 통합 테스트다. 당시 미병합 상태인 !208·!209의 수정은 포함하지 않았다. 제품 코드는 바꾸지 않고 테스트를 추가·보강했다.
+
+| 태스크 | 연결한 실제 구현과 검증 내용 |
+| --- | --- |
+| T062 | 003 계획·시작 매퍼와 005 요청 팩토리, 첫 측정·재측정 안내 카드, 체크인 제외, PHONE·PHONE_WATCH 허용, WATCH 잠금 UI·요청 차단, GPS 미준비 차단 |
+| T063 | 006 RunEngine과 AssessmentRunPolicy의 구간별 HUD·cue, 목표·안전 상한·20초 정지·사용자 종료, 자동 일시정지 설정에 무관한 정지 종료. 실제 controller·Room의 측정 기록 저장과 종료 runId 발행, app 내비게이션의 `006 → 009 결과 → 003 체감 강도` runId 유지 |
+| T064 | 실제 DefaultLadderRules로 추천 golden 비교. AssessmentRepositoryImpl·StageRepositoryImpl·StageRuleEngineImpl·Room으로 예약 생성·출발 시 적용(8단계에서 새 사다리 9단계 시작)·이전 run·측정 이력·012 XP·연속 기록 보존·빈도만 변경 시 유지·축/목표 변경 시 취소 |
+| T065 | 실제 004 홈의 첫 측정 잠금·측정 시작 진입, 나의 기록·설정 탭 사용 후 잠금 유지와 일반 달리기 진입점 부재. 실제 Room 기반 TodayRunPlan의 유효 측정 전 준비 상태도 회귀 확인 |
+
+### 실행 결과
+
+[quickstart.md](quickstart.md) §4의 선택 테스트를 실행했다. JUnit XML 기준 총 **189회 실행**, 실패·오류·건너뜀 0건이다. 같은 core:data 테스트 3개를 두 variant에서 실행한 횟수를 포함한다.
+
+| 모듈 / variant | 실행 수 |
+| --- | ---: |
+| app / fakeDebug | 20 |
+| feature:prerun / debug | 17 |
+| feature:assessment / debug | 5 |
+| feature:tracking / debug | 20 |
+| core:data / fakeDebug | 67 |
+| core:data / serverDebug | 3 |
+| core:domain | 47 |
+| core:fixtures | 10 |
+
+- 변경한 Kotlin 파일에 한정한 app·core:data·feature:tracking·feature:prerun의 ktlint 검사도 통과했다. 저장소 전체의 ktlint 통과를 의미하지는 않는다.
+- UI는 Robolectric, 저장은 Room in-memory, 센서는 재생 표본을 사용했다. 측정 정책·추적 엔진·004 교체 규칙은 실제 구현이다. 내비게이션 테스트는 화면 slot의 종료·결과 콜백을 제어하며, controller의 종료 runId 발행과 HUD 연결은 별도 테스트로 확인했다.
+- `serverDebug`는 Android 데이터 모듈의 variant다. 실제 서버 HTTP 왕복을 검증했다는 뜻이 아니다.
+- 실기기·에뮬레이터 수동 실행, 실제 GPS 품질·음성 출력, 운영 사용자 지표, 원격 CI는 이번 범위에 포함하지 않았다. SC-004의 잠금 분기는 자동 테스트로 확인했으며 운영 사용자 전체에 대한 실측은 아니다.
+- 기존 Gradle 변환 캐시 오류를 피하려고 임시 Gradle 사용자 홈을 사용했다. SDK·의존성·사용자의 Gradle 설정 파일은 변경하지 않았다.
+
 ## 2026-10-27 S15P31E104-267 리뷰 보완
 
 - 범위: T070·T072. 현재 목표 검사에 필요한 규칙이 없으면 `Unavailable`, 프로필·축이 없으면 `REQUIRED` 오류로 선택을 차단한다. 예약 값으로 대신 통과시키지 않는다.
