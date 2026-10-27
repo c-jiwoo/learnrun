@@ -45,6 +45,8 @@ import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
+import com.learnrun.core.domain.records.WeightPaceNoticeRepository
+import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.watch.WatchPrepSender
@@ -139,6 +141,12 @@ class MainActivity : ComponentActivity() {
     lateinit var distanceMilestones: DistanceMilestoneRepository
 
     @Inject
+    lateinit var weightRecords: WeightRecordRepository
+
+    @Inject
+    lateinit var weightNotices: WeightPaceNoticeRepository
+
+    @Inject
     lateinit var albumCards: com.learnrun.core.domain.report.card.RecordCardRepository
 
     @Inject
@@ -227,6 +235,8 @@ class MainActivity : ComponentActivity() {
                                 preRunClock = clock,
                                 preRunIds = ids,
                                 records = records.orElse(null),
+                                weightRecords = weightRecords,
+                                weightNotices = weightNotices,
                                 distanceMilestones = distanceMilestones,
                                 albumCards = albumCards,
                                 resultSeen = resultSeen.orElse(null),

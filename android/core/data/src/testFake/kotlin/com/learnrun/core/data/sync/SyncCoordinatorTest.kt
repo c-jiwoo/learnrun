@@ -306,6 +306,98 @@ class SyncCoordinatorTest {
             if (celebration) assertTrue(serverRows.any { it.celebratedAt != null })
         }
 
+    @Test
+    fun `WEIGHT late manual and HC producers retain followup through real coordinator`() =
+        runTest {
+            for (healthConnect in listOf(false, true)) {
+                coroutineScope {
+                    var running = true
+                    val retained = mutableListOf<Id>()
+                    val keepingScheduler =
+                        object : SyncScheduler {
+                            override fun enqueue(
+                                userId: Id,
+                                delay: Duration,
+                            ) {
+                                if (!delay.isZero || !running) retained += userId
+                            }
+
+                            override fun cancel(userId: Id) = Unit
+                        }
+                    val weights =
+                        com.learnrun.core.data.records.WeightRecordRepositoryImpl(
+                            account.databases,
+                            OutboxWriter(ids),
+                            clock,
+                            ids,
+                            keepingScheduler,
+                        )
+                    val weightApi =
+                        com.learnrun.core.data.records
+                            .FakeWeightApi(account.databases, clock)
+                    val delegate =
+                        com.learnrun.core.data.records.WeightRecordsSync(
+                            account.databases,
+                            weightApi,
+                            clock,
+                            keepingScheduler,
+                            com.learnrun.core.data.records
+                                .WeightCurrentProfileUpdater(OutboxWriter(ids)),
+                        )
+                    val milestones =
+                        object : MilestoneApi {
+                            override suspend fun sync(body: MilestoneBatchDto): Response<BatchResultDto> = error("no milestones")
+
+                            override suspend fun list(
+                                cursor: String?,
+                                limit: Int,
+                            ): Response<MilestonePageDto> = Response.success(MilestonePageDto(emptyList(), "0", false))
+                        }
+                    val returned = CompletableDeferred<Unit>()
+                    val continuePass = CompletableDeferred<Unit>()
+                    val following =
+                        object : SyncStep {
+                            override suspend fun run(
+                                db: LearnRunDatabase,
+                                userId: Id,
+                            ) {
+                                returned.complete(Unit)
+                                continuePass.await()
+                            }
+                        }
+                    val adapter = RecordsSyncAdapter(account.databases, milestones, clock, keepingScheduler, delegate)
+                    val coordinator = coordinator(syncScheduler = keepingScheduler, afterPassSteps = linkedSetOf(adapter, following))
+                    val pass = launch { coordinator.syncNow() }
+                    returned.await()
+                    val hc =
+                        com.learnrun.core.domain.records
+                            .HealthConnectWeight("late-hc", clock.now(), null, 70.123)
+                    if (healthConnect) {
+                        weights.upsertFromHealthConnect(listOf(hc))
+                    } else {
+                        weights.addManual(
+                            com.learnrun.core.domain.records
+                                .ManualWeightInput(clock.now(), clock.zoneId(), 70.2),
+                            com.learnrun.core.domain.records.WeightEntryPoint.RECORDS,
+                        )
+                    }
+                    assertTrue(retained.isNotEmpty())
+                    assertTrue(account.outbox().any { it.kind == OutboxKind.WEIGHT })
+                    val scheduled = retained.toList()
+                    if (healthConnect) {
+                        weights.upsertFromHealthConnect(listOf(hc))
+                        assertEquals(scheduled, retained)
+                    }
+                    continuePass.complete(Unit)
+                    pass.join()
+                    running = false
+                    coordinator.syncFor(retained.first())
+                    assertTrue(account.outbox().none { it.kind == OutboxKind.WEIGHT || it.kind == OutboxKind.PROFILE })
+                    assertTrue(weights.observeAll().first().all { it.syncState == SyncState.SYNCED })
+                }
+            }
+        }
+
     private suspend fun finishedRun() {
         runs.start(RepositoryFixtures.maintenanceStart(runId = runId))
         runs.finish(runId, RepositoryFixtures.finished())

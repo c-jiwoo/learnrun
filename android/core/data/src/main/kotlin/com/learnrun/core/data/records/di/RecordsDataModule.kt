@@ -7,6 +7,7 @@ import com.learnrun.core.data.records.RecordsReadRepositoryImpl
 import com.learnrun.core.data.records.RecordsSyncAdapter
 import com.learnrun.core.data.records.ResultSeenRepositoryImpl
 import com.learnrun.core.data.records.RunCompletedSubscriber
+import com.learnrun.core.data.records.WeightPaceNoticeRepositoryImpl
 import com.learnrun.core.data.records.WeightRecordRepositoryImpl
 import com.learnrun.core.data.sync.SyncScheduler
 import com.learnrun.core.data.sync.SyncStep
@@ -17,6 +18,7 @@ import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordXpReader
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
+import com.learnrun.core.domain.records.WeightPaceNoticeRepository
 import com.learnrun.core.domain.records.WeightRecordRepository
 import dagger.Binds
 import dagger.BindsOptionalOf
@@ -37,6 +39,10 @@ abstract class RecordsDataModule {
     @Binds
     @IntoSet
     abstract fun recordsSyncStep(implementation: RecordsSyncAdapter): SyncStep
+
+    @Binds
+    @Singleton
+    abstract fun weightPaceNoticeRepository(implementation: WeightPaceNoticeRepositoryImpl): WeightPaceNoticeRepository
 
     @Binds
     @Singleton

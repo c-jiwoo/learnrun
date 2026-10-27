@@ -31,6 +31,16 @@ spring:
 
 # 비밀값은 환경 변수로만 받는다. 값은 프로필별 파일에서 바인딩한다.
 learnrun:
+  # 016 어드민 콘솔(specs/016-admin-console research R2·R9). 운영자는 Google subject 허용 목록으로만 정한다.
+  operator:
+    # 쉼표로 여러 개. 비어 있으면 운영자 API는 모두 거절한다.
+    subjects: ${LEARNRUN_OPERATOR_SUBJECTS:}
+    session-ttl: 8h
+  admin:
+    grafana-url: ${LEARNRUN_ADMIN_GRAFANA_URL:http://k15e104:3001}
+    jenkins-url: ${LEARNRUN_ADMIN_JENKINS_URL:http://k15e104:8081/jenkins/}
+    # 서버 이미지 빌드 때 Dockerfile이 넣는다. 로컬 실행은 unknown이다.
+    build-commit: ${LEARNRUN_BUILD_COMMIT:unknown}
   # 001 T179: 시작 뒤 이 시간이 지나도 종료되지 않은 run을 만료로 표시한다(행은 두고 expired_at만 쓴다). 매시 실행.
   run-expiry:
     after: 24h
