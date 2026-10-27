@@ -111,6 +111,7 @@ class OnboardingRepositoryImplTest {
 
             assertEquals(Experience.PAST, profile()!!.experience)
             assertEquals(1, profileOutbox().size)
+            assertEquals(1, account.outbox().count { it.kind == OutboxKind.REGISTERED })
             assertEquals(OnboardingStep.EXPERIENCE, saved.lastSavedStep)
             assertEquals(RunFixtures.START, saved.startedAt)
             assertEquals(RunFixtures.START.plusSeconds(20), progress()!!.lastSavedAt)

@@ -266,6 +266,8 @@ fun LearnRunNavHost(
     )? =
         null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
+    // 012 설정 > 달리기 알림(FR-021). null이면 자리 표시를 보인다.
+    notificationSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     // 012 홈 상단 누적 XP·연속 표시, 홈 이번 주 목표 달성 카드, 기록 탭 상단 요약. null이면 그리지 않는다.
     homeTopBar: (@Composable () -> Unit)? = null,
     homeBottomCard: (@Composable () -> Unit)? = null,
@@ -273,6 +275,8 @@ fun LearnRunNavHost(
     watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
+    // 012 하루 한 번 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 005 달리기 시작 화면으로 간다(012 FR-018).
+    openPreRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
     markLowerStageSuggested: MarkLowerStageSuggested? = null,
     stageAccountId: Id? = null,
@@ -289,6 +293,7 @@ fun LearnRunNavHost(
     preRunWatchStatus: WatchStatusProvider? = null,
     preRunWatchSender: WatchPrepSender? = null,
     records: RecordsReadRepository? = null,
+    albumCards: com.learnrun.core.domain.report.card.RecordCardRepository? = null,
     resultSeen: ResultSeenRepository? = null,
     recordsWeekly: WeeklyRunGuideRepository? = null,
     recordsRewards: RecordsRewardSource? = null,
@@ -501,6 +506,16 @@ fun LearnRunNavHost(
                                     { navController.navigate(RecordsDestinations.GROWTH) },
                                     Modifier.padding(horizontal = LearnRunTheme.spacing.screenHorizontal).testTag("records_open_growth"),
                                 )
+                                LearnRunTextButton(
+                                    text = stringResource(com.learnrun.feature.records.R.string.album_title),
+                                    onClick = {
+                                        navController.navigate(
+                                            RecordsDestinations.album(
+                                                java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
+                                            ),
+                                        )
+                                    },
+                                )
                                 Box(Modifier.weight(1f)) {
                                     RecordsListRoute(
                                         model,
@@ -582,7 +597,37 @@ fun LearnRunNavHost(
                         DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                     }
                 },
-                albumScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                albumScreen = { rawMonth ->
+                    val account = stageAccountId
+                    if (signedIn && account != null && records != null && albumCards != null) {
+                        key(recordsOwner) {
+                            val model =
+                                viewModel<com.learnrun.feature.records.album.AlbumViewModel>(
+                                    recordsOwner,
+                                    key = "records-album-$rawMonth",
+                                ) {
+                                    com.learnrun.feature.records.album.AlbumViewModel(
+                                        records,
+                                        albumCards,
+                                        preRunClock,
+                                        account,
+                                        runCatching {
+                                            java.time.YearMonth.parse(
+                                                rawMonth,
+                                            )
+                                        }.getOrElse { java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())) },
+                                    )
+                                }
+                            com.learnrun.feature.records.album.AlbumRoute(
+                                model,
+                                onBack = { navController.popBackStack() },
+                                onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                            )
+                        }
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                    }
+                },
                 weightScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
             )
             composable(LearnRunRoutes.SETTINGS) {
@@ -840,6 +885,10 @@ fun LearnRunNavHost(
                             voiceGuideSettings()
                         }
 
+                        item == SettingsItem.NOTIFICATION && notificationSettings != null -> {
+                            notificationSettings { navController.popBackStack() }
+                        }
+
                         // 013 워치·Health Connect 연결(US1).
                         item == SettingsItem.WATCH && watchSettings != null -> {
                             watchSettings { navController.popBackStack() }
@@ -897,6 +946,13 @@ fun LearnRunNavHost(
                     navController.navigate(LearnRunRoutes.STAGE) { popUpTo(navController.graph.id) { inclusive = true } }
                 }
             }
+        }
+    }
+    // 진행 중 달리기가 있으면 달리기 화면이 먼저다. 로그인 전이나 첫 신호(0)에는 움직이지 않는다.
+    LaunchedEffect(openPreRunSignal) {
+        val route = navController.currentDestination?.route ?: return@LaunchedEffect
+        if (openPreRunSignal > 0 && signedIn && !runRequested && route != LearnRunRoutes.SIGNUP) {
+            navController.navigate(LearnRunRoutes.STAGE_RUN_START) { launchSingleTop = true }
         }
     }
     LaunchedEffect(signedIn) {

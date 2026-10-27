@@ -17,10 +17,12 @@ class EngagementStartup(
     private val databases: UserDatabaseProvider,
     private val evaluator: StreakEvaluator,
     private val scope: CoroutineScope,
+    private val cleanup: EngagementSessionCleanup? = null,
 ) {
     private val done = ConcurrentHashMap.newKeySet<Id>()
 
     fun install() {
+        cleanup?.install()
         scope.launch {
             databases.current.filterNotNull().collect { opened ->
                 if (!done.add(opened.userId)) return@collect

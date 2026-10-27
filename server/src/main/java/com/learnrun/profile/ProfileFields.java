@@ -2,10 +2,14 @@ package com.learnrun.profile;
 
 import com.learnrun.shared.model.Axis;
 import com.learnrun.shared.model.Goal;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.lang.Nullable;
 
-/** openapi ProfileFields. 응답에는 nullable 필드도 모두 넣는다(Profile.fields required). */
+/**
+ * openapi ProfileFields. 응답에는 nullable 필드도 모두 넣는다(Profile.fields required). {@code
+ * friendNotificationReceive}· {@code friendSharePromptedAt}은 1.2.0 선택 필드다(014 data-model 7절).
+ */
 public record ProfileFields(
     String nickname,
     @Nullable String experience,
@@ -21,7 +25,9 @@ public record ProfileFields(
     boolean autoPause,
     @Nullable String notificationTime,
     List<Integer> notificationDays,
-    boolean friendNotificationPublic) {
+    boolean friendNotificationPublic,
+    boolean friendNotificationReceive,
+    @Nullable Instant friendSharePromptedAt) {
   public ProfileFields {
     notificationDays = List.copyOf(notificationDays);
   }

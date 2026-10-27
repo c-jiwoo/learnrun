@@ -27,6 +27,7 @@ include(
     ":core:data",
     ":core:designsystem",
     ":core:fixtures",
+    ":core:simulator",
     ":feature:foundation",
     ":feature:onboarding",
     ":feature:assessment",

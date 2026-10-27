@@ -1,15 +1,36 @@
 # 014 FCM data message 계약 1.0.0
 
-012 [FCM data message 계약](../../012-streak-xp-notifications/contracts/fcm-messages.md) 1.0.0에 메시지 종류 세 개를 더한다. 전송(Firebase Admin SDK HTTP v1, `message.token` 단건, data-only), 공통 key(`schema`, `type`, `sentAt`), 실패 처리(`UNREGISTERED`·`INVALID_ARGUMENT`면 `push_devices` 행 삭제, `UNAVAILABLE`·`INTERNAL` 최대 3회 backoff), `push.provider=log`는 012를 그대로 따른다. 받는 사람 계정의 모든 push device로 보낸다.
+014가 소유하는 FCM data message 계약이다(research R3, 2026-10-26 개정). 처음에는 012 FCM 계약에 메시지 종류를 더하는 방식이었지만, 012가 FCM을 빼면서 그 계약 파일이 없어져 전송 규칙까지 여기에 둔다.
 
-## 012와 다른 점
+## 전송 규칙
 
-- 사용자에게 보이는 알림이므로 `android.priority`는 `high`다. 앱은 메시지를 받으면 반드시 알림을 띄우거나(조건 통과) 조용히 버린다(조건 실패). high priority로 받고 알림을 띄우지 않는 경우가 쌓이면 FCM이 우선순위를 낮추므로, 서버는 수신 설정이 꺼진 사람에게는 보내지 않는다(research R2).
-- 012의 "닉네임·시간을 넣지 않는다" 규칙의 예외로 `nickname`과 `minutes`만 넣는다. 알림 본문이 곧 이 두 값이기 때문이다(spec FR-012). 거리·페이스·통과 여부·위치·경로·스테이지·체감 강도·userId·runId·peerId는 넣지 않는다.
+- 전송: Firebase Admin SDK HTTP v1, `message.token` 단건 전송. `notification` 블록을 넣지 않는다(data-only). 받는 사람 계정의 `push_devices` 행마다 한 번씩 보낸다(data-model 10절).
+- priority: 모두 사용자에게 보이는 알림이라 `android.priority`는 `high`다. 앱은 받으면 알림을 띄우거나(조건 통과) 조용히 버린다(조건 실패). high priority로 받고 알림을 띄우지 않는 경우가 쌓이면 FCM이 우선순위를 낮추므로, 서버는 수신 설정이 꺼진 사람에게는 보내지 않는다(research R2).
+- 실패 처리
+  - `UNREGISTERED`, `INVALID_ARGUMENT`(token 형식): 그 `push_devices` 행을 지운다.
+  - `UNAVAILABLE`, `INTERNAL`: 지수 backoff로 최대 3회 다시 보낸다.
+  - `QUOTA_EXCEEDED`, `SENDER_ID_MISMATCH`, 그 밖: 다시 보내지 않고 로그만 남긴다.
+  - 실패해도 원래 요청(요청 보내기·수락·run 동기화)은 성공으로 끝난다.
+- 로그: token, 닉네임, accountHint 원문을 남기지 않는다. type·phraseKey와 받는 사람 id 해시만 남긴다.
+- `learnrun.friends.push.provider=log`(기본)면 보내지 않고 같은 data를 로그·메모리에만 남긴다(`LoggingFriendPushPublisher`).
+
+## data 공통 key
+
+data는 문자열 map이다. 모든 메시지에 아래 key가 있다.
+
+| key | 값 | 설명 |
+| --- | --- | --- |
+| `schema` | `"1"` | payload 계약 major 버전. 앱은 모르는 값이면 무시한다. |
+| `type` | 아래 표 | 메시지 종류. 앱은 모르는 type을 무시한다. |
+| `sentAt` | RFC3339 UTC | 서버 전송 시각 |
+
+## 내용 규칙
+
+- `nickname`과 `minutes`만 사람에 관한 값으로 넣는다. 알림 본문이 곧 이 두 값이기 때문이다(spec FR-012). 거리·페이스·통과 여부·위치·경로·스테이지·체감 강도·userId·runId·peerId는 넣지 않는다.
 - 문구는 보내지 않고 `phraseKey`만 보낸다. 앱이 `FriendPhrases` 원형에 값을 채운다(research R3·R13).
-- 모든 014 메시지에 받는 사람의 `accountHint`(001 계약 1.1.0)를 넣는다. 앱은 현재 로그인 계정의 값과 다르면 버린다.
+- 모든 메시지에 받는 사람의 `accountHint`(001 계약 1.1.0)를 넣는다. 앱은 현재 로그인 계정의 값과 다르면 버린다.
 
-## 공통 추가 key
+## 014 추가 key
 
 | key | 값 | 설명 |
 | --- | --- | --- |
@@ -63,7 +84,7 @@ ttl 6시간은 기기가 오래 꺼져 있다가 켜졌을 때 지난 알림이 
 
 ## 앱 수신 처리
 
-`LearnRunMessagingService.onMessageReceived`가 `type`이 `FRIEND_`로 시작하면 `FriendPushHandler.handle(data)`로 넘긴다. handler는 네트워크 호출 없이 아래를 순서대로 확인한다.
+`LearnRunMessagingService`(014 소유, app 모듈)의 `onMessageReceived`가 `type`이 `FRIEND_`로 시작하면 `FriendPushHandler.handle(data)`로 넘기고, 그 밖의 type은 무시한다. `onNewToken`은 `PushTokenRegistrar`로 바로 `PUT /me/push-devices/{deviceId}`를 시도하고, 실패하면 다음 앱 시작 때 다시 보낸다. handler는 네트워크 호출 없이 아래를 순서대로 확인한다.
 
 1. `schema`가 `"1"`이 아니거나 모르는 `type`·`phraseKey`면 버린다.
 2. 로그인 계정이 없거나 `accountHint`가 다르면 버린다.

@@ -2,10 +2,12 @@ package com.learnrun.core.data.di
 
 import android.app.Application
 import android.content.Context
+import com.learnrun.core.data.auth.AccountDeletionHook
 import com.learnrun.core.data.auth.AuthRepositoryImpl
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
 import com.learnrun.core.data.auth.TokenStore
+import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.fatigue.FatigueEvaluationRepositoryImpl
 import com.learnrun.core.data.network.FoundationApi
@@ -32,7 +34,6 @@ import com.learnrun.core.data.sync.WorkManagerSyncScheduler
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
-import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.fatigue.FatigueEvaluationRepository
 import com.learnrun.core.domain.port.AuthRepository
 import com.learnrun.core.domain.port.ConsentRepository
@@ -65,17 +66,14 @@ import javax.inject.Singleton
 object DataModule {
     @Provides
     @Singleton
-    fun clock(): Clock = SystemClock
-
-    @Provides
-    @Singleton
     fun idGenerator(): IdGenerator = RandomIdGenerator
 
     @Provides
     @Singleton
     fun userDatabaseProvider(
         @ApplicationContext context: Context,
-    ): UserDatabaseProvider = UserDatabaseProvider(context)
+        space: Optional<StorageSpace>,
+    ): UserDatabaseProvider = UserDatabaseProvider(context, space.orElse(StorageSpace.DEFAULT))
 
     @Provides
     @Singleton
@@ -143,6 +141,7 @@ object DataModule {
         outbox: OutboxWriter,
         runs: RunRepositoryImpl,
         consentDocuments: ConsentDocumentStore,
+        space: Optional<StorageSpace>,
         afterPassSteps: Set<@JvmSuppressWildcards SyncStep>,
         registered: Set<@JvmSuppressWildcards RegisteredMutation<*>>,
     ): SyncCoordinatorImpl =
@@ -157,6 +156,7 @@ object DataModule {
             outbox = outbox,
             restoredRuns = RestoredRunListener(runs::notifyRestoredCompleted),
             consentDocuments = consentDocuments,
+            space = space.orElse(StorageSpace.DEFAULT),
             afterPassSteps = afterPassSteps,
             registered = registered,
         )
@@ -184,6 +184,7 @@ object DataModule {
         scheduler: SyncScheduler,
         restore: InitialRestore,
         credentials: GoogleCredentialAdapter,
+        deletionHooks: Set<@JvmSuppressWildcards AccountDeletionHook>,
     ): AuthRepositoryImpl =
         AuthRepositoryImpl(
             api,
@@ -194,6 +195,7 @@ object DataModule {
             restore,
             credentials,
             CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            deletionHooks = deletionHooks.toList(),
         )
 }
 
@@ -203,6 +205,10 @@ abstract class DataBindings {
     @BindsOptionalOf
     abstract fun stageRuleEngine(): StageRuleEngine
 
+    // debug 앱의 015 시뮬레이터가 실행별 테스트 저장 공간을 준다. 없으면 운영 공간만 쓴다.
+    @BindsOptionalOf
+    abstract fun storageSpace(): StorageSpace
+
     // 기능별 전송 뒤 단계(012 등). 넣는 기능이 없어도 빈 목록으로 주입된다.
     @Multibinds
     abstract fun syncSteps(): Set<SyncStep>
@@ -210,6 +216,10 @@ abstract class DataBindings {
     // 판정 확정·측정 저장 트랜잭션에서 이어 쓰는 단계(012 등).
     @Multibinds
     abstract fun runFinalizedHooks(): Set<RunFinalizedHook>
+
+    // 계정 삭제 확정 뒤 기기 저장값을 정리하는 훅. 넣는 spec이 없으면 빈 집합이다.
+    @Multibinds
+    abstract fun accountDeletionHooks(): Set<AccountDeletionHook>
 
     @Binds
     @Singleton

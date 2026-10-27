@@ -27,6 +27,9 @@
 | `LearnRunTag` | 상태 태그 | 있음. 아랫단(lip)은 아직 없음 |
 | `LearnRunSheet` | 하단 시트 | 만들 것 |
 | `LearnRunTopBar` | 뒤로·제목 | 있음 |
+| `LearnRunTextField` | 한 줄 입력칸: 비어 있음·입력함·오류·비활성 | 있음(014 친구 코드). 시안 없음 |
+| `LearnRunListRow` | 목록 한 줄: 제목·보조 문구·끝 버튼 | 있음(014 친구 목록). 시안 없음 |
+| `LearnRunEmptyState` | 빈 목록 안내와 버튼 하나 | 있음(014 친구 목록). 시안 없음 |
 | `LearnRunNavIsland` | 하단 메뉴 아일랜드: 홈·기록·설정 | 만들 것 |
 | `StageNode` | 단계 노드: 완료·깃발·현재·기록 도전·잠김 | 만들 것 |
 | `ZoneEmblem` | 지형 엠블럼 | 만들 것 |
