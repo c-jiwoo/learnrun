@@ -24,6 +24,7 @@ paging = "3.4.2"
 work = "2.12.0"
 retrofit = "3.0.0"
 okhttp = "5.3.2"
+nanohttpd = "2.3.1"
 credentials = "1.6.0"
 googleid = "1.2.0"
 junit5 = "5.14.4"
@@ -90,6 +91,9 @@ retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit
 retrofit-kotlinx-serialization = { module = "com.squareup.retrofit2:converter-kotlinx-serialization", version.ref = "retrofit" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
+# 015 시뮬레이터 대시보드용 앱 안 로컬 서버. debug 빌드에서만 쓴다.
+nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "nanohttpd" }
+nanohttpd-websocket = { module = "org.nanohttpd:nanohttpd-websocket", version.ref = "nanohttpd" }
 
 androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }

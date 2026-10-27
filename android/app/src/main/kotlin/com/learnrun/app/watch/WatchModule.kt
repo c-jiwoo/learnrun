@@ -85,10 +85,6 @@ abstract class WatchModule {
     @Binds
     abstract fun watchSettingsController(impl: CoordinatorWatchSettingsController): WatchSettingsController
 
-    // 006이 휴대폰+워치 달리기의 심박·케이던스를 받는다(T017).
-    @Binds
-    abstract fun watchLiveData(impl: WatchLiveDataSource): WatchLiveData
-
     // 006이 휴대폰+워치 기록을 만들기 전에 워치 시작을 확인한다(T018).
     @Binds
     abstract fun watchMeasurementStarter(impl: PhoneWatchSessionBridge): WatchMeasurementStarter

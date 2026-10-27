@@ -1,11 +1,13 @@
 package com.learnrun.core.data.onboarding
 
+import com.learnrun.core.data.sync.RegisteredMutation
 import com.learnrun.core.domain.onboarding.GoalSettingsRepository
 import com.learnrun.core.domain.onboarding.OnboardingRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import javax.inject.Singleton
 
 /**
@@ -15,6 +17,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class OnboardingDataModule {
+    @Binds
+    @IntoSet
+    abstract fun onboardingMutation(impl: OnboardingMutation): RegisteredMutation<*>
+
     @Binds
     @Singleton
     abstract fun onboardingRepository(impl: OnboardingRepositoryImpl): OnboardingRepository

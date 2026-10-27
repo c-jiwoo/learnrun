@@ -83,6 +83,8 @@ data class OnboardingProgressDto(
     val recommendedWeeklyFrequency: Int?,
     val weeklyFrequencyKeptDefault: Boolean?,
     val reminderOutcome: String?,
+    // 현재 서버는 온보딩 change log를 제공하지 않는다. 확장 응답에 있으면 메타데이터로 보관한다.
+    val changeSeq: Long? = null,
 ) {
     /** 목록 밖 enum 값이면 null. 서버가 새 단계를 더했는데 앱이 모르는 경우라 복원하지 않는다. */
     fun toDomain(): OnboardingProgress? =
