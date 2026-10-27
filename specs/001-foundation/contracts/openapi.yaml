@@ -18,6 +18,8 @@ info:
     ProfileFields.watchConnected(2026-10-23, 013)는 PATCH에서만 받는 선택 필드라 run contractVersion은
     바꾸지 않는다.
 servers:
+  - url: https://learn-run.run/api/v1
+    description: 개발 서버(EC2)
   - url: http://localhost:8080/api/v1
     description: 로컬 개발
 security:
@@ -540,6 +542,8 @@ components:
         1.1.0 선택 필드(segments~fatigueEvaluation)가 없으면 null·빈 목록으로 읽는다.
         1.1.0 종료(endedAt 있음) 뒤에는 보충 묶음 gapSplits(009, gapSource는 Report에 저장)와
         fatigueSignals+fatigueEvaluation(008)만 묶음별로 한 번 바꿀 수 있다. 두 번째 변경과 묶음 밖 필드 변경은 409다.
+        예외로 심박 묶음 heartRateSamples(013)는 기존 표본을 지키고 더하는 변경을 여러 번 받고, 같은 묶음에서
+        intervals는 inHeartRateRangeRatio(007 심박 재계산)만 바꿀 수 있다.
       properties:
         endedAt: {type: [string, 'null'], format: date-time}
         elapsedMs: {type: integer, minimum: 0}
