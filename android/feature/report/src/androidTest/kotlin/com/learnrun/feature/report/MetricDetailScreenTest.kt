@@ -113,7 +113,7 @@ class MetricDetailScreenTest {
     private fun value(metric: Metric) = compose.onNodeWithTag(SyncedMetricChartsTestTags.value(metric.name), useUnmergedTree = true)
 
     @Test
-    fun `지표마다 차트를 따로 위아래로 쌓고 한 차트에는 한 지표 선만 그린다`() {
+    fun `지표마다_차트를_따로_위아래로_쌓고_한_차트에는_한_지표_선만_그린다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
         val tops =
             listOf(Metric.PACE, Metric.GAP, Metric.CADENCE).map { metric ->
@@ -134,7 +134,7 @@ class MetricDetailScreenTest {
     }
 
     @Test
-    fun `20분 지점을 누르면 커서 시각과 모든 지표 값이 함께 보인다`() {
+    fun `20분_지점을_누르면_커서_시각과_모든_지표_값이_함께_보인다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
         chart(Metric.PACE).performScrollTo()
         val plot = chart(Metric.PACE).fetchSemanticsNode().config[ChartSemantics.PlotBounds]
@@ -148,7 +148,7 @@ class MetricDetailScreenTest {
     }
 
     @Test
-    fun `띠는 기록 구간 목록 그대로 모든 차트에 칠하고 인터벌이면 빠른·회복 띠가 더해진다`() {
+    fun `띠는_기록_구간_목록_그대로_모든_차트에_칠하고_인터벌이면_빠른·회복_띠가_더해진다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
         // 처음 1km·피로·맞바람·일시정지 4개
         chart(Metric.PACE).assert(SemanticsMatcher.expectValue(ChartSemantics.XBandCount, 4))
@@ -165,7 +165,7 @@ class MetricDetailScreenTest {
     }
 
     @Test
-    fun `고도가 없으면 고도 칸에 없음을 보인다`() {
+    fun `고도가_없으면_고도_칸에_없음을_보인다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
         compose
             .onNodeWithTag(SyncedMetricChartsTestTags.empty(Metric.ELEVATION.name), useUnmergedTree = true)
@@ -175,7 +175,7 @@ class MetricDetailScreenTest {
     }
 
     @Test
-    fun `심박을 나중에 채우면 빈 구간이 이어지고 다른 지표는 그대로다`() {
+    fun `심박을_나중에_채우면_빈_구간이_이어지고_다른_지표는_그대로다`() {
         show(MetricDetailUiState.Ready(data(), heartRateRecorded = true))
         chart(Metric.HEART_RATE).performScrollTo()
         val before = chart(Metric.HEART_RATE).fetchSemanticsNode().config[ChartSemantics.SegmentCount]
