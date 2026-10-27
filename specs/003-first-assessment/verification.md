@@ -1,5 +1,19 @@
 # 003 검증 결과
 
+## 2026-10-27 S15P31E104-267 리뷰 보완
+
+- 범위: T070·T072. 현재 목표 검사에 필요한 규칙이 없으면 `Unavailable`, 프로필·축이 없으면 `REQUIRED` 오류로 선택을 차단한다. 예약 값으로 대신 통과시키지 않는다.
+- 경계 상황 8개를 추가했다: 규칙 누락, 프로필 누락, 축 누락, RECORD 거리 변경, 주간 빈도만 변경, 재측정 목표 변경, 첫 사다리 저장 실패 롤백, 현재 프로필이 과거 WEIGHT 상태인 경우의 run 보존.
+- 기존 테스트는 선택 전에 현재 프로필의 축을 제공하고 실제 `DefaultLadderReplacementRule`을 주입하도록 보완했다. golden 표본은 각 표본의 목표를 현재 프로필에도 준비하되 공유 golden 파일은 변경하지 않았다.
+
+| 명령 | 결과 |
+| --- | --- |
+| `:core:data:testFakeDebugUnitTest --tests 'com.learnrun.core.data.assessment.*'` | 37개 통과, 실패·오류·건너뜀 0. 첫 측정 22, 재측정 8, 제안 갱신 5, 이력 보존 1, golden 비교 1 |
+| `:core:data:testServerDebugUnitTest --tests 'com.learnrun.core.data.assessment.*'` | 같은 37개 통과, 실패·오류·건너뜀 0. 실제 서버 호출 없이 서버 연동 flavor에서 저장소 회귀 확인 |
+| `:core:data:ktlintCheck` | 변경 Kotlin 파일로 범위를 제한해 통과 |
+
+실기기 수동 검증·실제 서버 통신·원격 CI는 이 결과에 포함하지 않는다. 아래의 2026-10-20 결과는 당시 검증 이력이며 이번 변경으로 T062~T065 전체 통합 검증을 완료 처리하지 않는다.
+
 ## 2026-10-27 S15P31E104-268 리뷰 보완
 
 - 범위: T071·T073. `AssessmentResultScreen.onRetrySave`의 빈 기본값을 없애 호출부가 저장 재시도 동작을 반드시 전달하도록 했다. 앱 route는 기존 `retryInvalidSave` 연결을 유지하며, 해당 동작을 사용하지 않는 테스트에서도 콜백을 명시한다.

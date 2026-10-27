@@ -17,6 +17,7 @@ import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.port.InitialLadder
 import com.learnrun.core.domain.port.StageRuleEngine
+import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
 import com.learnrun.core.fixtures.assessment.FakeLadderRules
@@ -74,6 +75,7 @@ class AssessmentGoldenExportTest {
                 stages,
                 ProfileRepositoryImpl(account.databases, outbox, clock, ids),
                 FakeLadderRules(),
+                DefaultLadderReplacementRule(),
             )
     }
 
@@ -85,6 +87,16 @@ class AssessmentGoldenExportTest {
         seed: Long,
     ): RunRecord {
         val run = AssessmentFixtures.run(spec, seed, clock, account.userId)
+        account.db.userProfileDao().upsert(
+            UserProfile
+                .initial(account.userId)
+                .copy(
+                    axis = spec.axis,
+                    goal = spec.goal,
+                    targetDistanceMeters = spec.targetDistanceMeters,
+                    weeklyFrequency = 3,
+                ).toEntity(null, null),
+        )
         account.db.runDao().upsertAggregate(run.toAggregate())
         runs += run
         return run
