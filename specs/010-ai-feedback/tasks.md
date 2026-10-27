@@ -170,7 +170,7 @@ Epic: S15P31E104-208
 
 **Purpose**: SC-001·SC-007 측정, GMS adapter(플래그 뒤), 계정 삭제 연동, 전체 검증
 
-- [ ] T063 [P] 반응 서버 통합 테스트: 필드별 첫 non-null 유지, `resultOpenedAt`은 상태와 관계없이 저장, 요청 행이 없으면 409 `FEEDBACK_NOT_READY`, `GENERATED`가 아닌데 `shownOnResultAt`·`helpfulAt`이면 422 `NOT_GENERATED`, `shownOnResultAt` 없이 `helpfulAt`만 오면 422 `NOT_SHOWN_ON_RESULT` (server/src/test/java/com/learnrun/feedback/api/FeedbackReactionIntegrationTest.java)
+- [x] T063 [P] 반응 서버 통합 테스트: 필드별 첫 non-null 유지, `resultOpenedAt`은 상태와 관계없이 저장, 요청 행이 없으면 409 `FEEDBACK_NOT_READY`, `GENERATED`가 아닌데 `shownOnResultAt`·`helpfulAt`이면 422 `NOT_GENERATED`, `shownOnResultAt` 없이 `helpfulAt`만 오면 422 `NOT_SHOWN_ON_RESULT` (server/src/test/java/com/learnrun/feedback/api/FeedbackReactionIntegrationTest.java)
 - [ ] T064 [P] 앱 반응 테스트: 결과 화면 진입 때 `markResultOpened` 1회(`ConsentOff`·`NOT_APPLICABLE`이면 0회), 문장 첫 노출 때 `markShownOnResult` 1회, 버튼 두 번 눌러도 `helpfulAt` 하나, 각 mutation이 outbox에 쌓임, 011 상세에서는 반응을 만들지 않음 (android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/FeedbackReactionTest.kt)
 - [ ] T065 "도움이 됐어요" 반응 서버 구현: `PUT /me/runs/{runId}/feedback/reaction` 필드별 첫 non-null 유지와 T063의 409·422 규칙 (server/src/main/java/com/learnrun/feedback/api/FeedbackReactionController.java)
 - [ ] T066 앱 반응 구현: AI 자리 진입 때 `markResultOpened`, 결과 화면 첫 노출 때 `markShownOnResult`, 버튼 누르면 `markHelpful`, 001 outbox로 전송, 두 번 눌러도 값 하나 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotViewModel.kt)
