@@ -64,6 +64,8 @@ class ManagementEndpointTest {
     assertThat(metrics.statusCode()).isEqualTo(200);
     assertThat(metrics.body())
         .contains("http_server_requests_seconds")
+        // Grafana p95용 히스토그램 bucket(T028)
+        .contains("http_server_requests_seconds_bucket")
         .contains("uri=\"/api/v1/consent-documents\"")
         .doesNotContain(userId.toString());
     assertThat(onApp.statusCode()).isNotEqualTo(200);

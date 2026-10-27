@@ -14,6 +14,11 @@ management:
     health:
       probes:
         enabled: true
+  # Grafana p95·p99를 계산하려고 요청 시간 히스토그램 bucket을 내보낸다.
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 # 로그 한 줄에 요청 traceId(TraceIdFilter MDC)를 넣는다. Loki에서 같은 요청의 로그를 모을 때 쓴다.
 logging:
