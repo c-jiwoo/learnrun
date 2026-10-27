@@ -26,6 +26,10 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.RecordListItem
 import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.feature.records.assessmentText
+import com.learnrun.feature.records.distance.CumulativeDistanceCard
+import com.learnrun.feature.records.distance.CumulativeDistanceLifecycle
+import com.learnrun.feature.records.distance.CumulativeDistanceState
+import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
 import com.learnrun.feature.records.judgementText
@@ -41,11 +45,24 @@ fun RecordsListRoute(
     onContinue: (RecordsEntry) -> Unit,
     onReassess: () -> Unit,
     summaryViewModel: SummaryViewModel? = null,
+    cumulativeDistanceViewModel: CumulativeDistanceViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val items = viewModel.pages.collectAsLazyPagingItems()
     val summary = summaryViewModel?.state?.collectAsStateWithLifecycle()?.value
-    RecordsListScreen(state, items, onOpenDetail, onContinue, onReassess, summary)
+    val cumulative = cumulativeDistanceViewModel?.state?.collectAsStateWithLifecycle()?.value
+    if (cumulativeDistanceViewModel != null) CumulativeDistanceLifecycle(cumulativeDistanceViewModel)
+    RecordsListScreen(
+        state,
+        items,
+        onOpenDetail,
+        onContinue,
+        onReassess,
+        summary,
+        cumulative,
+        { cumulativeDistanceViewModel?.rotate() },
+        { cumulativeDistanceViewModel?.onEnter() },
+    )
 }
 
 @Composable
@@ -56,6 +73,9 @@ fun RecordsListScreen(
     onContinue: (RecordsEntry) -> Unit,
     onReassess: () -> Unit,
     summary: SummaryState? = null,
+    cumulativeDistance: CumulativeDistanceState? = null,
+    onRotateComparison: () -> Unit = {},
+    onRetryCumulativeDistance: () -> Unit = {},
 ) {
     val spacing = LearnRunTheme.spacing
     LazyColumn(
@@ -67,6 +87,9 @@ fun RecordsListScreen(
             Text("나의 기록", style = LearnRunTheme.typography.headline, color = LearnRunTheme.colors.textPrimary)
         }
         item { RecordsHeader(state.header) }
+        if (cumulativeDistance != null) {
+            item { CumulativeDistanceCard(cumulativeDistance, onRotateComparison, onRetryCumulativeDistance) }
+        }
         if (summary != null) item { WeeklySummarySection(summary, state.entry, onContinue) }
         val entry = state.entry
         if (entry?.canReassess == true) {

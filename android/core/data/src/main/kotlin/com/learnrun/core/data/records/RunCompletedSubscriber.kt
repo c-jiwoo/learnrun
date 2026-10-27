@@ -23,6 +23,7 @@ class RunCompletedSubscriber(
     private val databases: UserDatabaseProvider,
     private val clock: Clock,
     private val scope: CoroutineScope,
+    private val milestones: MilestoneOnRunCompleted? = null,
 ) {
     private val installed = AtomicBoolean()
 
@@ -30,6 +31,18 @@ class RunCompletedSubscriber(
         if (!installed.compareAndSet(false, true)) return
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             runs.completedEvents.collect { event ->
+                val captured = databases.current.value
+                if (captured != null && milestones != null) {
+                    try {
+                        milestones.apply(captured, event.runId.toString(), event.origin)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: SQLiteException) {
+                        logFailure(e)
+                    } catch (e: IllegalStateException) {
+                        logFailure(e)
+                    }
+                }
                 if (event.origin == CompletionOrigin.SYNC_RESTORE) {
                     val opened = databases.current.value ?: return@collect
                     try {
@@ -42,6 +55,35 @@ class RunCompletedSubscriber(
                         logFailure(e)
                     }
                 }
+            }
+        }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            databases.current.collectLatest { opened ->
+                if (opened == null || milestones == null) return@collectLatest
+                opened.database
+                    .distanceMilestoneDao()
+                    .observeUnprocessed(opened.userId.toString())
+                    .onEach { ids ->
+                        for (id in ids) {
+                            val origin =
+                                opened.database
+                                    .runCompletionOriginDao()
+                                    .get(id)
+                                    ?.origin ?: continue
+                            milestones.apply(opened, id, origin)
+                        }
+                    }.retryWhen { cause, attempt ->
+                        if ((cause is SQLiteException || cause is IllegalStateException) && attempt < 2 &&
+                            databases.current.value === opened
+                        ) {
+                            delay(500L * (attempt + 1))
+                            true
+                        } else {
+                            false
+                        }
+                    }.catch { cause ->
+                        if (cause is SQLiteException || cause is IllegalStateException) logFailure(cause) else throw cause
+                    }.collect {}
             }
         }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -75,6 +117,6 @@ class RunCompletedSubscriber(
 
     private fun logFailure(cause: Throwable) {
         // 실패한 출처 행은 그대로 남고 다음 재시도·DB 열기에서 다시 처리한다.
-        Log.w("RecordsCompletion", "restore view unavailable: ${cause.javaClass.simpleName}")
+        Log.w("RecordsCompletion", "completion processing unavailable: ${cause.javaClass.simpleName}")
     }
 }
