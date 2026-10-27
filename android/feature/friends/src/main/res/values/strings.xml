@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 014 친구. 결과 문구는 research R8 표를 따른다. -->
+    <string name="friends_title">친구</string>
+    <string name="friends_my_code">내 친구 코드</string>
+    <string name="friends_code_loading">코드를 불러오고 있어요</string>
+    <string name="friends_copy_code">코드 복사</string>
+    <string name="friends_share_link">링크 공유</string>
+    <string name="friends_code_copied">코드를 복사했어요</string>
+    <string name="friends_share_message">LearnRun에서 같이 달려요. 친구 코드: %1$s\n%2$s</string>
+    <string name="friends_add">친구 추가</string>
+    <string name="friends_count">친구 %1$d/%2$d명</string>
+    <string name="friends_incoming_title">받은 요청</string>
+    <string name="friends_outgoing_title">보낸 요청</string>
+    <string name="friends_list_title">친구 목록</string>
+    <string name="friends_request_sent">요청 보냄</string>
+    <string name="friends_accept">수락</string>
+    <string name="friends_reject">거절</string>
+    <string name="friends_block">차단</string>
+    <string name="friends_remove">삭제</string>
+    <string name="friends_empty_title">아직 친구가 없어요</string>
+    <string name="friends_empty_body">친구 코드나 링크로 친구를 맺으면 친구가 달리기를 끝냈을 때 알려 드려요.</string>
+    <string name="friends_remove_title">친구를 삭제할까요?</string>
+    <string name="friends_remove_message">%1$s님이 내 친구 목록에서 사라져요. 상대에게는 알리지 않아요.</string>
+    <string name="friends_block_title">차단할까요?</string>
+    <string name="friends_block_message">%1$s님이 친구 목록에서 사라지고 서로 요청을 보낼 수 없어요. 상대에게는 알리지 않아요.</string>
+    <string name="friends_cancel">취소</string>
+    <string name="friends_refresh">새로고침</string>
+
+    <string name="friends_add_title">친구 추가</string>
+    <string name="friends_add_code_label">친구 코드</string>
+    <string name="friends_add_code_placeholder">8자리 코드</string>
+    <string name="friends_add_send">요청 보내기</string>
+    <string name="friends_add_requested">%1$s님에게 친구 요청을 보냈어요</string>
+    <string name="friends_add_became_friends">%1$s님과 친구가 됐어요</string>
+
+    <string name="friends_error_code_not_found">코드를 다시 확인해 주세요</string>
+    <string name="friends_error_own_code">내 코드예요</string>
+    <string name="friends_error_already_friends">이미 친구예요</string>
+    <string name="friends_error_already_sent">이미 요청을 보냈어요</string>
+    <string name="friends_error_blocked_by_me">차단한 사람이에요. 차단을 풀면 요청할 수 있어요</string>
+    <string name="friends_error_not_allowed">요청을 보낼 수 없어요</string>
+    <string name="friends_error_limit">친구는 %1$d명까지 맺을 수 있어요</string>
+    <string name="friends_error_peer_limit">상대가 친구를 더 맺을 수 없어요</string>
+    <string name="friends_error_request_not_found">요청을 찾을 수 없어요</string>
+    <string name="friends_error_invalid_code">코드는 8자예요</string>
+    <string name="friends_error_offline">인터넷에 연결하면 할 수 있어요</string>
+    <string name="friends_error_rate_limited">요청이 너무 많아요. 잠시 뒤 다시 해 주세요</string>
+    <string name="friends_error_generic">잠시 뒤 다시 해 주세요</string>
+
+    <string name="friends_settings_title">친구</string>
+    <string name="friends_settings_blocks">차단 목록</string>
+    <string name="friends_settings_reissue">친구 코드 다시 만들기</string>
+    <string name="friends_reissue_title">코드를 다시 만들까요?</string>
+    <string name="friends_reissue_message">지금 코드와 링크로는 더 이상 요청을 받을 수 없어요. 이미 맺은 친구와 요청은 그대로예요.</string>
+    <string name="friends_reissue_confirm">다시 만들기</string>
+    <string name="friends_reissued">새 코드를 만들었어요</string>
+
+    <string name="friends_blocks_title">차단 목록</string>
+    <string name="friends_blocks_empty">차단한 사람이 없어요</string>
+    <string name="friends_unblock">차단 해제</string>
+    <string name="friends_unblock_title">차단을 풀까요?</string>
+    <string name="friends_unblock_message">%1$s님을 차단 해제해요. 친구 관계는 되살아나지 않아요.</string>
+</resources>

@@ -141,7 +141,7 @@
 
 014 · 친구(MVP2)
 
-2026-10-26 기준 디오라마 시안에 친구 화면이 없다. 아래 화면은 US1 화면 작업(014 tasks T036~T038) 전에 디자인 담당에게 받아 노드를 적는다. 받기 전에는 구현하지 않는다(014 tasks T004).
+2026-10-26 기준 디오라마 시안에 친구 화면이 없다. 2026-10-27 사용자 결정으로 시안 없이 spec과 `core/designsystem` 공용 컴포넌트(`LearnRunTextField`·`LearnRunListRow`·`LearnRunEmptyState` 등)로 먼저 구현했다(014 T036~T038). 친구 기능은 `AppFeatureFlags.friendsEnabled`로 꺼져 있어 사용자에게 보이지 않는다. 시안을 받으면 노드를 적고 화면을 맞춘다(014 tasks T004).
 
 | 화면 | Figma 노드 | 관련 스펙 |
 | --- | --- | --- |
