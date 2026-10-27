@@ -224,7 +224,7 @@ private fun ConsentItemCard(
     val switchLabel = stringResource(R.string.consent_switch_label, title)
     LearnRunCard(Modifier.fillMaxWidth().testTag(ConsentTestTags.item(item.kind)), contentPadding = PaddingValues(spacing.lg)) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+            Column(Modifier.weight(1f)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     Text(text = title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
                     LearnRunPill(text = stringResource(item.kind.requirement()), small = true)
@@ -275,11 +275,11 @@ private fun ConsentItemCard(
             color = colors.textStrong,
             modifier =
                 Modifier
-                    .padding(top = spacing.md)
+                    // 스위치 터치 영역(48)이 윗줄 높이를 정해서 따로 띄우지 않아도 시안 간격이 된다.
                     .fillMaxWidth()
                     .clip(LearnRunTheme.shapes.inset)
                     .background(colors.field)
-                    .padding(horizontal = spacing.section, vertical = spacing.md),
+                    .padding(horizontal = spacing.section, vertical = spacing.section),
         )
         Text(
             text = stringResource(item.kind.offNote()),

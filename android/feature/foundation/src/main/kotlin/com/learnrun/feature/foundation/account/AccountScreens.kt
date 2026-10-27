@@ -161,7 +161,8 @@ private fun AvatarHeader(
     val spacing = LearnRunTheme.spacing
     // 머리 소품 칸 높이에서 카드 사이 간격을 빼 다른 설정 화면과 카드 시작 높이를 맞춘다.
     Box(Modifier.fillMaxWidth().height(sizes.settingsHeader - spacing.xl), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // 시안은 아바타가 칸 가운데보다 조금 위, 조금 오른쪽에 있다(다른 설정 화면 머리 소품과 같은 쪽).
+        Column(Modifier.padding(bottom = spacing.xxl).offset(x = spacing.xxs), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.floating()) {
                 LearnRunAvatar(initial = nickname.take(1), modifier = Modifier.padding(top = spacing.lg))
                 LearnRunPill(
@@ -283,8 +284,8 @@ private fun ProfileFieldCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
-    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = spacing.md), verticalAlignment = Alignment.CenterVertically) {
+    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = label,
                 style = LearnRunTheme.typography.title,
@@ -430,7 +431,12 @@ private fun LogoutSheets(
 
 @Composable
 private fun LogoutKey() {
-    SettingsKey(icon = DesignR.drawable.ic_lucide_log_out, tone = SettingsKeyTone.SLATE, size = LearnRunTheme.sizes.controlButton)
+    SettingsKey(
+        icon = DesignR.drawable.ic_lucide_log_out,
+        tone = SettingsKeyTone.SLATE,
+        size = LearnRunTheme.sizes.controlButton,
+        modifier = Modifier.padding(top = LearnRunTheme.spacing.xxs),
+    )
 }
 
 @Composable
@@ -476,7 +482,7 @@ private fun DeletionSheets(
     AccountSheet(visible = step != null, onDismiss = viewModel::dismissDeletion) {
         when (shown) {
             DeletionStep.FIRST_CONFIRM, null -> {
-                DeletionStepLabel(step = 1)
+                DeletionStepLabel(step = 1, modifier = Modifier.padding(top = spacing.md))
                 SheetTitle(R.string.account_delete_first_title, Modifier.padding(top = spacing.sm))
                 SheetMessage(R.string.account_delete_first_message)
                 SheetButtons {
@@ -500,12 +506,15 @@ private fun DeletionSheets(
             }
 
             DeletionStep.FINAL_CONFIRM -> {
-                // 휴지통은 칸보다 크게 그려 위쪽 여백까지 쓴다(원본 시트의 휴지통 크기).
-                Box(Modifier.fillMaxWidth().height(LearnRunTheme.sizes.settingsObject), contentAlignment = Alignment.BottomCenter) {
+                // 휴지통은 칸보다 크게 그려 위쪽 여백까지 쓰고, 바닥 그림자는 아래 단계 글자 가까이 내린다(원본 시트의 휴지통 크기·자리).
+                Box(
+                    Modifier.fillMaxWidth().height(LearnRunTheme.sizes.settingsObjectSmall + spacing.xxs),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
                     SettingsObject(
                         kind = SettingsObjectKind.Trash,
                         size = LearnRunTheme.sizes.settingsObjectLarge,
-                        modifier = Modifier.wrapContentSize(unbounded = true),
+                        modifier = Modifier.wrapContentSize(unbounded = true).offset(y = spacing.sm),
                     )
                 }
                 DeletionStepLabel(step = 2, modifier = Modifier.padding(top = spacing.xxs))
@@ -514,12 +523,13 @@ private fun DeletionSheets(
                 AcknowledgeRow(checked = state.deletionAcknowledged, onChange = viewModel::acknowledgeDeletion)
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(top = spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    // 주요 키가 원본보다 조금 높아 키 사이를 좁혀 아래 취소 키 자리를 맞춘다.
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
                 ) {
                     LearnRunKeycapButton(
                         text = stringResource(R.string.account_delete_confirm),
                         onClick = viewModel::confirmDeletionFinal,
-                        style = LearnRunKeycapStyle.DANGER,
+                        style = LearnRunKeycapStyle.DESTRUCTIVE,
                         enabled = state.deletionAcknowledged && !state.busy,
                         modifier = Modifier.testTag(AccountTestTags.DELETE_CONFIRM),
                     )
@@ -538,7 +548,7 @@ private fun DeletionSheets(
 private fun DeletionFacts() {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    Column(Modifier.padding(top = spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+    Column(Modifier.padding(top = spacing.lg), verticalArrangement = Arrangement.spacedBy(spacing.sm + spacing.xxs / 2)) {
         deletionFacts.forEach { fact ->
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Box(
@@ -564,11 +574,11 @@ private fun AcknowledgeRow(
     Row(
         modifier =
             Modifier
-                .padding(top = spacing.lg)
+                .padding(top = spacing.lg + spacing.xxs / 2)
                 .fillMaxWidth()
                 .heightIn(min = LearnRunTheme.sizes.touchTarget)
                 .clip(LearnRunTheme.shapes.iconTile)
-                .background(colors.warningBackground)
+                .background(colors.cautionSurface)
                 .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
                 .padding(horizontal = spacing.section)
                 .testTag(AccountTestTags.DELETE_ACKNOWLEDGE),
@@ -593,7 +603,7 @@ private fun AccountSheet(
         visible = visible,
         onDismissRequest = onDismiss,
         showHandle = false,
-        modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.md).padding(bottom = LearnRunTheme.spacing.lg),
+        modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.md).padding(bottom = LearnRunTheme.spacing.md),
         content = content,
     )
 }
@@ -630,7 +640,8 @@ private fun SheetMessage(
 ) {
     Text(
         text = stringResource(message),
-        style = LearnRunTheme.typography.body,
+        // 시안 시트 본문은 14sp다. 본문 굵기에 label 크기를 쓴다.
+        style = LearnRunTheme.typography.body.copy(fontSize = LearnRunTheme.typography.label.fontSize),
         color = LearnRunTheme.colors.textStrong,
         modifier = Modifier.padding(top = LearnRunTheme.spacing.sm),
     )

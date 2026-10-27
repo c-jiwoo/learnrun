@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -182,6 +183,8 @@ private fun StatusLines(state: NotificationSettingsUiState) {
                 text = stringResource(R.string.engagement_reminder_off),
                 style = LearnRunTheme.typography.caption,
                 color = colors.textSecondary,
+                // 시안 문구는 두 줄이다. spec 문구가 한 줄로 끝나도 카드 높이를 시안과 같게 둔다.
+                minLines = 2,
             )
         }
 
@@ -240,7 +243,7 @@ private fun TimeCard(
     val spacing = LearnRunTheme.spacing
     LearnRunCard(
         Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = spacing.lg, end = spacing.md, top = spacing.md, bottom = spacing.md),
+        contentPadding = PaddingValues(start = spacing.lg, end = spacing.md, top = spacing.section, bottom = spacing.section),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -305,8 +308,8 @@ private fun PermissionBanner(onOpenNotificationSettings: () -> Unit) {
                 .background(colors.cautionLip)
                 .padding(bottom = LearnRunTheme.elevation.option.lip)
                 .clip(shape)
-                .background(colors.warningBackground)
-                .padding(horizontal = spacing.lg, vertical = spacing.md)
+                .background(colors.cautionSurface)
+                .padding(start = spacing.lg, end = spacing.lg, top = spacing.md, bottom = spacing.sm)
                 .testTag(NotificationSettingsTestTags.PERMISSION_BANNER),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
@@ -330,7 +333,8 @@ private fun PermissionBanner(onOpenNotificationSettings: () -> Unit) {
             LearnRunCautionButton(
                 text = stringResource(R.string.engagement_reminder_permission_action),
                 onClick = onOpenNotificationSettings,
-                modifier = Modifier.padding(top = spacing.md),
+                // 시안 띠 안 키는 보조 키보다 낮다. 터치 영역 높이에 맞춘다.
+                modifier = Modifier.padding(top = spacing.sm).height(LearnRunTheme.sizes.touchTarget),
             )
         }
     }

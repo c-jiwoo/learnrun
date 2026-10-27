@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -28,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,6 +43,7 @@ import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSettingsNote
 import com.learnrun.core.designsystem.component.LearnRunSettingsPage
+import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.component.LearnRunToggleKey
@@ -312,20 +312,13 @@ private fun AxisKey(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     LearnRunToggleKey(selected = selected, onClick = onClick, modifier = modifier, large = true, enabled = enabled) {
-        Box(
-            Modifier
-                .size(LearnRunTheme.sizes.iconKey)
-                .clip(LearnRunTheme.shapes.checkbox)
-                .background(if (selected) colors.surface else colors.surfaceTint),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(option.icon),
-                contentDescription = null,
-                tint = colors.primaryText,
-                modifier = Modifier.size(LearnRunTheme.sizes.icon),
-            )
-        }
+        // 고른 키 위 아이콘 칸은 흰 면만, 나머지는 옅은 면 아래 lip을 깐다.
+        LearnRunSoftIconTile(
+            icon = option.icon,
+            background = if (selected) colors.surface else colors.surfaceTint,
+            lip = if (selected) colors.surface else colors.cardLip,
+            tint = colors.primaryText,
+        )
         Column(Modifier.weight(1f).padding(vertical = spacing.sm)) {
             Text(text = stringResource(option.title), style = LearnRunTheme.typography.label, color = LocalContentColor.current)
             Text(
@@ -507,7 +500,7 @@ private fun FrequencyCard(
         trailing = { Text(stringResource(R.string.settings_goal_flags, count), style = LearnRunTheme.typography.labelSmall, color = colors.textSecondary) },
         modifier = Modifier.testTag(GoalSettingsTestTags.WEEKLY_FREQUENCY),
     ) {
-        Row(Modifier.padding(top = spacing.md).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        Row(Modifier.padding(top = spacing.sm).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             OnboardingRules.WEEKLY_FREQUENCY.forEach { n ->
                 LearnRunToggleKey(
                     selected = n == count,
@@ -515,6 +508,7 @@ private fun FrequencyCard(
                     modifier =
                         Modifier
                             .weight(1f)
+                            .heightIn(min = LearnRunTheme.sizes.controlButton)
                             .semantics(mergeDescendants = true) {}
                             .testTag(GoalSettingsTestTags.frequency(n)),
                 ) {
@@ -533,7 +527,7 @@ private fun FrequencyCard(
             text = stringResource(R.string.settings_goal_frequency_note),
             style = LearnRunTheme.typography.caption,
             color = colors.textSecondary,
-            modifier = Modifier.padding(top = spacing.md),
+            modifier = Modifier.padding(top = spacing.sm),
         )
     }
 }
@@ -569,7 +563,7 @@ private fun MeasurementCard(
             Icon(
                 painter = painterResource(DesignR.drawable.ic_lucide_chevron_right),
                 contentDescription = null,
-                tint = colors.textDisabled,
+                tint = colors.textSecondary,
                 modifier = Modifier.size(LearnRunTheme.sizes.icon),
             )
         }
@@ -586,7 +580,7 @@ private fun SectionCard(
     val spacing = LearnRunTheme.spacing
     LearnRunCard(
         modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.section, bottom = spacing.lg),
+        contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.md, bottom = spacing.lg),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(

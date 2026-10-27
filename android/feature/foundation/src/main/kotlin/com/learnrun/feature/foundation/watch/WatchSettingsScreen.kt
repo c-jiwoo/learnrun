@@ -169,7 +169,8 @@ private fun WatchStatusCard(
     val spacing = LearnRunTheme.spacing
     LearnRunCard(
         Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+        // 두 줄 설명의 글자 상자가 원본 줄 높이보다 커서 위아래 여백을 조금 줄인다.
+        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.sm + spacing.xxs / 2),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
@@ -234,13 +235,13 @@ private fun SubAction(
 @Composable
 private fun ConnectStepsCard() {
     val spacing = LearnRunTheme.spacing
-    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.section)) {
+    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.md)) {
         Text(
             text = stringResource(R.string.watch_steps_title),
             style = LearnRunTheme.typography.title,
             color = LearnRunTheme.colors.textPrimary,
         )
-        Column(Modifier.padding(top = spacing.sm, bottom = spacing.xs)) {
+        Column(Modifier.padding(top = spacing.xxs, bottom = spacing.xs)) {
             STEPS.forEachIndexed { index, (title, body) ->
                 if (index > 0) Divider()
                 StepRow(number = index + 1, title = stringResource(title), body = stringResource(body))

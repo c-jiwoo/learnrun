@@ -142,6 +142,7 @@ LearnRunTheme {
 | `primary.start` → `primary.end` | #5C76FF → #7C4DFF |
 | `primaryLip` | #2F33B8 |
 | `primaryText` | #2E46D8 |
+| `infoText` | #2E3A7A |
 | `accentText` | #5B2FD6 |
 
 ### 위험·주의
@@ -150,9 +151,12 @@ LearnRunTheme {
 | --- | --- |
 | `danger.start` → `danger.end` | #FF7A68 → #E5483A |
 | `dangerLip` | #A8281D |
+| `destructive.start` → `destructive.end` | #E8693C → #C8461C |
+| `destructiveLip` | #8F2F12 |
 | `cautionText` | #B8461A |
 | `cautionBackground` | #FFE3DB |
 | `cautionLip` | #F2C4B8 |
+| `cautionSurface` | #FFF3EC |
 | `cautionFill` | #FF6B4A, 알파 0.18 |
 
 ### 상태
@@ -205,11 +209,11 @@ LearnRunTheme {
 | `gpsWeak` | #E0A21E |
 | `gpsLost` | #8A92A6 |
 
-`primary.brush()`와 `danger.brush()`는 왼쪽 위에서 오른쪽 아래로 잇는다. 그라데이션을 못 쓰는 곳은 두 끝색의 RGB 평균인 `mid`를 쓴다. 밝은 바탕의 강조 글자는 `primaryText`·`accentText`를 쓴다.
+`primary.brush()`·`danger.brush()`·`destructive.brush()`는 왼쪽 위에서 오른쪽 아래로 잇는다. 그라데이션을 못 쓰는 곳은 두 끝색의 RGB 평균인 `mid`를 쓴다. 밝은 바탕의 강조 글자는 `primaryText`·`accentText`를 쓴다. 설정 안내(`LearnRunSettingsNote`)처럼 옅은 파랑 면 위 긴 안내 글자는 `infoText`를 쓴다.
 
 `paceSlow`는 느림, `paceInRange`는 범위 안, `paceFast`는 빠름이다. 선·글자·배경을 구분하고 색과 라벨을 함께 쓴다. GPS 마커는 잡힘(`gpsGood`) 파랑, 약함(`gpsWeak`) 주황, 끊김(`gpsLost`) 회색이다. GPS 마커의 회색은 끊김에만 쓴다.
 
-`caution*`은 달리기 종료·위치 끊김처럼 되돌리기 어려운 동작의 연한 면(`cautionBackground`), 흰 키의 lip(`cautionLip`), 길게 누르는 동안 차오르는 채움(`cautionFill`)이다. `paused`는 멈춘 동안의 진행 막대와 신호 대기 중 흐린 숫자다. `interval*Done`·`*Todo`는 달리기 화면 인터벌 구간 띠의 지난 구간·남은 구간 색이고, 지금 구간은 `paceInRange.line`으로 채우고 남은 몫을 `intervalCurrentTodo`로 둔다.
+`caution*`은 달리기 종료·위치 끊김처럼 되돌리기 어려운 동작의 연한 면(`cautionBackground`), 흰 키의 lip(`cautionLip`), 길게 누르는 동안 차오르는 채움(`cautionFill`)이다. `cautionSurface`는 알림 권한 꺼짐 띠·계정 삭제 확인 줄처럼 주의 글자를 얹는 아주 옅은 면이다. `destructive*`는 계정 삭제 최종 확인 키(`LearnRunKeycapStyle.DESTRUCTIVE`)의 면과 lip이고, 퍼지는 그림자는 `cautionFill`이다. `paused`는 멈춘 동안의 진행 막대와 신호 대기 중 흐린 숫자다. `interval*Done`·`*Todo`는 달리기 화면 인터벌 구간 띠의 지난 구간·남은 구간 색이고, 지금 구간은 `paceInRange.line`으로 채우고 남은 몫을 `intervalCurrentTodo`로 둔다.
 
 ### 글자 대비
 
@@ -357,7 +361,7 @@ LearnRunTheme {
 | `settingsRow` | 58 |
 | `avatar` | 64 |
 | `settingsHeader` | 176 |
-| `settingsObject` | 150 |
+| `settingsObject` | 160 |
 | `settingsObjectLarge` | 168 |
 | `settingsObjectSmall` | 132 |
 | `runProgressBar` | 12 |
@@ -395,7 +399,7 @@ LearnRunTheme {
 | `INTERVAL_FAST` | `intervalFast` | 인터벌 빠른 구간 |
 | `INTERVAL_EASY` | `intervalEasy` | 인터벌 회복 구간 |
 
-`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 설정 하위 화면 머리 소품은 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 권한 소품은 `settingsObjectLarge`, 계정 삭제 시트의 휴지통은 `settingsObjectSmall`을 쓴다.
+`avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 설정 하위 화면 머리 소품은 권한 소품까지 모두 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 계정 삭제 시트의 휴지통은 `settingsObjectLarge`로 그리고 그 칸 높이는 `settingsObjectSmall`에 `spacing.xxs`를 더한다.
 
 `recordScene`은 기록 탭 누적 거리 카드의 그림 칸 높이, `recordHero`는 기록 상세 위쪽 섬 칸 높이, `recordBlock`은 기록 탭 이번 주 카드의 달린 날 블록 크기다.
 
@@ -425,7 +429,7 @@ LearnRunTheme {
 
 스위치 홈(`switchTrack`)의 lip은 홈 안쪽에 그린다. 켜짐은 아래쪽에 `primaryLip`, 꺼짐은 위쪽에 `line`을 깔아 오목하게 보이게 한다. 손잡이는 `switchThumb`와 `thumbLip`을 쓴다. 하단 메뉴 아일랜드는 `navIsland`와 `glassLip`을 쓰고, 화면 아래에 붙는 시트(`sheet`)는 lip(`keyLip`)과 그림자를 위로 올린다. 설정 그룹 머리의 색 아이콘 키(`iconKey`)는 퍼지는 그림자 없이 lip만 둔다. 주요 색 키는 `primary`·`primaryLip`을 쓰고, 회색·주황·하늘·초록·보라 키의 면과 lip은 설정 소품과 같은 그림 색이라 `SettingsKey.kt` 안에 둔다.
 
-면 아래에 같은 모양의 lip 색을 깔고 그 아래에 퍼지는 그림자를 둔다. 카드에는 `colors.cardLip`, 보조 키에는 `colors.keyLip`, 주요·위험 키에는 `colors.primaryLip`·`colors.dangerLip`을 쓴다. 비활성 키는 `colors.keyDisabled` 면에 `colors.keyDisabledLip`을 깐다. 세그먼트에서 고른 칸은 `option`(흰 키)·`optionPrimary`(주요 키)를, 상태 태그는 `tag`와 톤별 lip(`successLip`·`warningLip`·`keyLip`)을 쓴다. 누르면 lip을 `pressedLip`으로 줄이고 면을 그 차이만큼 내린다. 카드의 lip은 누르기 전후가 같다.
+면 아래에 같은 모양의 lip 색을 깔고 그 아래에 퍼지는 그림자를 둔다. 카드에는 `colors.cardLip`, 보조 키에는 `colors.keyLip`, 주요·위험·삭제 확인 키에는 `colors.primaryLip`·`colors.dangerLip`·`colors.destructiveLip`을 쓴다. 비활성 키는 `colors.keyDisabled` 면에 `colors.keyDisabledLip`을 깐다. 세그먼트에서 고른 칸은 `option`(흰 키)·`optionPrimary`(주요 키)를, 상태 태그는 `tag`와 톤별 lip(`successLip`·`warningLip`·`keyLip`)을 쓴다. 누르면 lip을 `pressedLip`으로 줄이고 면을 그 차이만큼 내린다. 카드의 lip은 누르기 전후가 같다.
 
 ## 아이콘
 
