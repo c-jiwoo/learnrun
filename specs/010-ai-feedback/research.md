@@ -4,8 +4,8 @@
 
 ## R1. 요청 시점과 트리거
 
-- **Decision**: 서버가 `POST /me/runs:sync`에서 run의 `report` 영역을 처음 반영하는 트랜잭션 안에서 `feedback_requests` 행을 만든다(runId unique). 커밋 뒤 after-commit 이벤트로 worker를 바로 깨우고, 놓친 행은 1초 간격 poller가 집는다. 앱의 `POST /me/runs/{runId}/feedback`은 같은 행을 만들거나 기존 행을 돌려주는 멱등 보강 경로다.
-- **Rationale**: FR-002는 결과가 저장되고 서버에 반영된 뒤 요청하라고 한다. 고칠 점·추천·범위 안 시간 비율이 `report`에 있으므로 `start`·`tracking`만 반영된 시점에는 입력을 만들 수 없다. 같은 트랜잭션에서 만들면 기록 반영과 요청 생성이 어긋나지 않는다. 앱 보강 경로는 서버 배포 순서나 장애로 trigger가 빠졌을 때만 쓰인다.
+- **Decision**: 001 `RunAreaApplied(REPORT)` 이벤트를 `AFTER_COMMIT`에서 받아 `FeedbackRequestService.ensure`의 새 트랜잭션으로 `feedback_requests` 행을 만든다(runId unique). 요청 행 커밋 뒤 worker를 바로 깨우고, 놓친 대기 행은 1초 간격 poller가 집는다. report 커밋과 요청 행 생성 사이에 서버가 멈추면 poller만으로 복구할 수 없으므로 앱의 `POST /me/runs/{runId}/feedback` 멱등 보강 경로를 사용한다.
+- **Rationale**: FR-002는 결과가 저장되고 서버에 반영된 뒤 요청하라고 한다. 고칠 점·추천·범위 안 시간 비율이 `report`에 있으므로 `start`·`tracking`만 반영된 시점에는 입력을 만들 수 없다. 001의 커밋 뒤 이벤트 계약을 따르고, 피드백 요청 생성 실패가 run 동기화 트랜잭션을 되돌리지 않게 분리한다. 요청 누락은 앱 보강 경로로 복구한다.
 - **Alternatives considered**: 앱이 동기화 ack 뒤에 요청하는 방식은 앱이 꺼지면 요청이 빠진다. message broker(Kafka·RabbitMQ)는 단일 서버 규모에서 운영 부담만 늘린다.
 
 `report` 반영 시 `perceivedExertion`이 아직 null일 수 있다(체감 강도 입력이 결과 화면 맨 아래에 있다). 입력을 기다리면 8초 안에 보여 줄 수 없으므로 null인 채로 보낸다. 체감 강도가 나중에 들어와도 피드백을 다시 만들지 않는다(FR-003).

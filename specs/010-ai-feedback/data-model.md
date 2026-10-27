@@ -32,7 +32,7 @@
 | inputSummary | FeedbackInput? | [contracts/feedback-provider.md](contracts/feedback-provider.md)의 허용 필드만. JSONB. 동의 실패면 만들지 않는다. 보관 기간 후 또는 동의 철회 후 null. |
 | promptVersion, inputItemsVersion, validatorVersion, coachRulesVersion | String | 생성 당시 버전. 판정 기준 버전(FR-021). |
 | attempts | Int | 0~2. 외부 호출 시도 수. |
-| createdAt | Instant | report 반영 트랜잭션 시각. |
+| createdAt | Instant | report 커밋 뒤 요청 행 생성 트랜잭션 시각. 보강 요청이면 그 요청 행 생성 시각. |
 | firstSentAt, lastSentAt, completedAt | Instant? | 첫·마지막 외부 호출과 최종 상태 시각. |
 | latencyMs | Long? | `completedAt - firstSentAt`. 응답 시간(FR-021). |
 | leaseUntil, nextAttemptAt | Instant?, Instant? | worker lease와 재시도 예정 시각. |
@@ -77,7 +77,7 @@
 | hiddenAt | Instant? | 감춘 시각. HIDDEN이면 필수. |
 | revision, updatedAt, changeSeq | Long, Instant, Long | 001 서버 메타데이터. 증분 조회용. |
 
-검증: 앱은 `HIDDEN`이면 문장을 표시하지 않고 Room에서도 `sentences`를 비운다. 결과 화면은 `resultOpenedAt + 8초` 안에 받은 `GENERATED`만 보여 주고 그때 `shownOnResultAt`을 남긴다. 다시 열면 `shownOnResultAt`이 있는 run만 문장을 보여 준다. 011 상세는 `GENERATED` 전부를 보여 준다. 재열람은 요청을 만들지 않는다.
+검증: 앱은 `HIDDEN`이면 문장을 표시하지 않고 Room에서도 `sentences`를 비운다. polling·증분 조회·보강 요청이 겹쳐도 기존 revision 이하인 응답은 저장하지 않으며, 조회와 저장은 한 트랜잭션으로 처리한다. 감춤은 되돌리지 않는 계약이므로 저장된 `HIDDEN`을 다른 상태로 덮지 않는다. 결과 화면은 `resultOpenedAt + 8초` 안에 받은 `GENERATED`만 보여 주고 그때 `shownOnResultAt`을 남긴다. 다시 열면 `shownOnResultAt`이 있는 run만 문장을 보여 준다. 011 상세는 `GENERATED` 전부를 보여 준다. 재열람은 요청을 만들지 않는다.
 
 ## 3. 반응 — FeedbackReaction
 

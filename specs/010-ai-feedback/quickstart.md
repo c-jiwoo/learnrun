@@ -8,14 +8,14 @@
 # 서버: PostgreSQL + fake provider
 cd server
 docker compose -f compose.yaml up -d
-./gradlew bootRun --args='--spring.profiles.active=local,fake-feedback --feedback.fake.script=src/test/resources/feedback/fake-script.yaml'
+./gradlew bootRun --args='--spring.profiles.active=local,fake-feedback --learnrun.feedback.fake.script=src/test/resources/feedback/fake-script.yaml'
 
 # 자동 검증
 ./gradlew test --tests 'com.learnrun.feedback.*'
 
 # 앱
 cd ../android
-./gradlew :feature:feedback:testDebugUnitTest :core:data:testDebugUnitTest
+./gradlew :feature:feedback:testDebugUnitTest :core:data:testFakeDebugUnitTest :core:data:testServerDebugUnitTest
 ./gradlew :app:installServerDebug     # 실제 서버 연동 확인용
 ```
 
@@ -67,6 +67,21 @@ curl -s -H "Authorization: Bearer $TOKEN" \
   http://localhost:8080/api/v1/me/runs/$RUN_ID/feedback
 # 기대: {"runId":"...","status":"GENERATED","sentences":["..."],"displayOnResult":true,...}
 ```
+
+## US4 감춤 자동 검증
+
+기기 없이 실행하는 선택 테스트다. fake API 감춤 응답·실제 Room 저장소·응답 순서 보존을 확인하고, 009·011의 기존 UI 테스트로 문장 제거를 확인한다. 서버 운영자 API 검증이나 1~34 시나리오 전체 실행을 대신하지 않는다.
+
+```bash
+cd android
+./gradlew :core:data:testFakeDebugUnitTest --tests 'com.learnrun.core.data.feedback.*' --tests '*RecordDetailAssemblerTest.LATE_FEEDBACK*'
+./gradlew :core:data:testServerDebugUnitTest --tests 'com.learnrun.core.data.feedback.*'
+./gradlew :feature:feedback:testDebugUnitTest
+./gradlew :feature:report:testDebugUnitTest --tests '*ResultSectionsTest'
+./gradlew :feature:records:testDebugUnitTest --tests '*RecordsListDetailTest.LATE_FEEDBACK*'
+```
+
+`FeedbackHiddenTest`는 fake flavor 전용이라 `src/testFake/`에 둔다. `FeedbackResultOrderingTest`는 두 variant에서 지연된 polling 응답·동일/낮은 revision·감춤 해제 차단을 확인한다. `serverDebug` 역시 Android 로컬 테스트이며 실제 서버 HTTP 왕복을 뜻하지 않는다. 결과는 [verification.md](verification.md)에 기록한다.
 
 ## 지표 확인
 
