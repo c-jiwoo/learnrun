@@ -51,6 +51,8 @@ Epic: S15P31E104-287
 - [x] T016 어드민 셸과 로그인 화면: `(console)/admin/layout.tsx`(사이드바: 현황·유저·감사 로그·시스템, 운영자 email, 로그아웃), `login/page.tsx`(Google Identity Services 버튼에 challenge nonce 전달, 권한 없음·만료 안내), `not-found.tsx`, 빈 첫 화면 placeholder. 사이드바가 있는 화면은 `(shell)` route group으로 묶고 로그인 화면은 밖에 둔다 (web/app/(console)/admin/layout.tsx, web/app/(console)/admin/(shell)/layout.tsx, web/app/(console)/admin/(shell)/page.tsx, web/app/(console)/admin/login/page.tsx, web/features/admin/shell/, web/features/admin/login/)
 - [x] T017 [P] tailnet 배포: `web/Dockerfile`(pnpm, standalone, node 22 slim, non-root), `infra/admin-web/compose.yaml`(`127.0.0.1:3100:3000`, `mem_limit: 256m`, `learnrun_default` external 네트워크, `ADMIN_API_BASE_URL=http://server:8080`, `ADMIN_CONSOLE_ENABLED=true`, `ADMIN_ALLOWED_ORIGIN=https://k15e104.tail27f35d.ts.net`, env 파일), `admin-web.env.example` (web/Dockerfile, web/.dockerignore, infra/admin-web/compose.yaml, infra/admin-web/admin-web.env.example)
 
+- [x] T047 P1 머지 2분 뒤 011 U7이 `V32__training_schemas.sql`을 dev에 넣어 V32가 두 개가 됐다. 개발 DB에는 둘 다 아직 적용되지 않아 어드민 migration을 `V33__admin_console.sql`로 옮기고 migration 테스트 버전을 맞춘다 (T001 변경) (server/src/main/resources/db/migration/V33__admin_console.sql, server/src/test/java/com/learnrun/admin/AdminMigrationEmbeddedPostgresTest.java)
+
 **Checkpoint**: 로컬에서 운영자 계정으로 로그인하면 빈 첫 화면과 사이드바가 보이고, 허용 목록 밖 계정은 안내 화면에 머문다. 웹 검사 네 개가 통과한다.
 
 ---
@@ -147,7 +149,7 @@ Epic: S15P31E104-287
 - **001 인증·탈퇴**: `GoogleIdentity`(T006)와 `AccountDeletionService`(T036)는 001 코드다. 동작을 바꾸지 않는 추가만 하고 001 담당(본인)에게 기록한다. `LEARNRUN_GOOGLE_CLIENT_IDS`에 Web client id가 있어야 한다(001 P9 T183).
 - **010 운영자 기능**: 016 `AdminSecurityConfig`가 `/api/v1/admin/**` 전체를 운영자 JWT로 잡는다. 010 T057(앱 토큰 + `ROLE_OPERATOR`)과 같이 둘 수 없어서 010 US4는 016 Phase 2(T009) 뒤에 016 인증·감사를 그대로 쓴다. 010 T052의 403 기대는 401로 바뀐다. 010 문서 수정은 010 담당이 하고 T045로 챙긴다(research R2).
 - **012 지표**: `metrics.sql`을 읽기만 한다. 012가 파일 머리줄 형식(`-- [SC-...]`)을 바꾸면 T030 테스트가 깨진다.
-- **Flyway 번호**: 작성 시점 dev 마지막은 V30이었다. 2026-10-27 011이 `V31__weight_records.sql`을 먼저 넣어 어드민 표는 V32다(T046). 다른 spec이 V32를 먼저 넣으면 다음 번호로 올린다.
+- **Flyway 번호**: 작성 시점 dev 마지막은 V30이었다. 2026-10-27 011이 `V31__weight_records.sql`을 먼저 넣어 V32로 옮겼고(T046), P1 머지 직후 011 U7이 `V32__training_schemas.sql`을 넣어 다시 V33으로 옮겼다(T047). 다른 spec이 V33을 먼저 넣으면 다음 번호로 올린다.
 - **인프라**: nginx(T004)·Jenkinsfile(T033, T043)은 공용 설정이라 MR에 적고 팀에 알린다.
 
 ### Within Each User Story
