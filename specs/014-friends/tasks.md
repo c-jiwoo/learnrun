@@ -130,7 +130,7 @@ Epic: S15P31E104-250
 ### Tests for User Story 3 ⚠️
 
 - [x] T054 [P] [US3] `FriendSharePromptPolicy` 단위 테스트: 시각 null·친구 1명·공개 꺼짐 → Ask, 공개 켜짐 → MarkOnly, 시각 있음·친구 0명 → None (android/core/domain/src/test/kotlin/com/learnrun/core/domain/friends/FriendSharePromptPolicyTest.kt)
-- [ ] T055 [P] [US3] ViewModel 테스트: 설정 토글이 `ProfileRepository.patch`로 저장되고 오프라인에서도 반영, 알림 권한 거부·`friends` 채널 꺼짐 안내, 수락 직후와 친구 탭 진입 때 질문 한 번, 답이 `friendSharePromptedAt`과 공개를 한 patch로 저장 (android/feature/friends/src/test/kotlin/com/learnrun/feature/friends/settings/FriendSettingsViewModelTest.kt)
+- [x] T055 [P] [US3] ViewModel 테스트: 설정 토글이 `ProfileRepository.patch`로 저장되고 오프라인에서도 반영, 알림 권한 거부·`friends` 채널 꺼짐 안내, 수락 직후와 친구 탭 진입 때 질문 한 번, 답이 `friendSharePromptedAt`과 공개를 한 patch로 저장 (android/feature/friends/src/test/kotlin/com/learnrun/feature/friends/settings/FriendSettingsViewModelTest.kt)
 
 ### Implementation for User Story 3
 

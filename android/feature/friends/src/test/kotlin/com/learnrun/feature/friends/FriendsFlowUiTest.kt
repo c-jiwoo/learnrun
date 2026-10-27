@@ -79,7 +79,7 @@ class FriendsFlowUiTest {
     @Test
     fun `받은 요청을 수락하고 삭제한 뒤 다시 친구가 된 사람을 차단하고 차단 목록에서 푼다`() {
         world.receive("서준")
-        val home = FriendsHomeViewModel(world)
+        val home = FriendsHomeViewModel(world, FriendsTestProfiles.alreadyPrompted(), FriendsTestProfiles.clock)
         val blocks = BlockedPeersViewModel(world)
         var showBlocks by mutableStateOf(false)
         compose.setContent {
