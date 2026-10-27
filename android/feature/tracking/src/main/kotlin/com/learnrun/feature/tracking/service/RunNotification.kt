@@ -100,7 +100,7 @@ class RunNotification
         // 앱을 열어 달리기 화면으로 간다. app 모듈 MainActivity가 [EXTRA_OPEN_RUN]을 보고 달리기 화면으로 보낸다.
         private fun openRunScreen(): PendingIntent {
             val launch =
-                (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent())
+                appLauncher()
                     .putExtra(EXTRA_OPEN_RUN, true)
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             return PendingIntent.getActivity(
@@ -109,6 +109,19 @@ class RunNotification
                 launch,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+        }
+
+        // debug 빌드는 샘플·시뮬레이터 화면을 taskAffinity가 다른 launcher로 더 둔다. getLaunchIntentForPackage는 그중 먼저 선언된
+        // 것을 돌려주므로 앱 기본 task의 launcher(MainActivity)를 직접 고른다.
+        private fun appLauncher(): Intent {
+            val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(context.packageName)
+            val activity =
+                context.packageManager
+                    .queryIntentActivities(main, 0)
+                    .map { it.activityInfo }
+                    .firstOrNull { it.taskAffinity == context.applicationInfo.taskAffinity }
+                    ?: return context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent()
+            return main.setClassName(activity.packageName, activity.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
         private fun km(meters: Double): String = String.format(Locale.US, "%.2f", meters / 1_000)
