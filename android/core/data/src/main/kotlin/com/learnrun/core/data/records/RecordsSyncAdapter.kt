@@ -20,7 +20,7 @@ import java.time.Duration
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
-/** 001 run 전송·수신 뒤 실행한다. 체중 outbox는 Phase 8까지 그대로 둔다. */
+/** 001 run 전송·수신 뒤 실행한다. 체중·이정표 실패는 각각 처리한다. */
 class RecordsSyncAdapter
     @Inject
     constructor(
@@ -28,6 +28,7 @@ class RecordsSyncAdapter
         private val api: MilestoneApi,
         private val clock: Clock,
         private val scheduler: SyncScheduler,
+        private val weights: WeightRecordsSync? = null,
     ) : SyncStep {
         override suspend fun run(
             db: LearnRunDatabase,
@@ -35,6 +36,9 @@ class RecordsSyncAdapter
         ) {
             val opened = databases.current.value ?: return
             if (opened.database !== db || opened.userId != userId) return
+
+            weights?.run(db, userId)
+            if (databases.current.value !== opened) return
 
             fun active() = databases.current.value === opened
             try {

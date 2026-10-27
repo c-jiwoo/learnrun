@@ -92,6 +92,8 @@ import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
+import com.learnrun.core.domain.records.WeightPaceNoticeRepository
+import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -139,6 +141,8 @@ import com.learnrun.feature.records.list.RecordsListViewModel
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
 import com.learnrun.feature.records.summary.SummaryViewModel
+import com.learnrun.feature.records.weight.WeightRoute
+import com.learnrun.feature.records.weight.WeightViewModel
 import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
@@ -301,6 +305,8 @@ fun LearnRunNavHost(
     preRunWatchSender: WatchPrepSender? = null,
     records: RecordsReadRepository? = null,
     albumCards: com.learnrun.core.domain.report.card.RecordCardRepository? = null,
+    weightRecords: WeightRecordRepository? = null,
+    weightNotices: WeightPaceNoticeRepository? = null,
     resultSeen: ResultSeenRepository? = null,
     recordsWeekly: WeeklyRunGuideRepository? = null,
     recordsRewards: RecordsRewardSource? = null,
@@ -510,6 +516,11 @@ fun LearnRunNavHost(
                                 }
                             Column {
                                 LearnRunTextButton(
+                                    text = stringResource(com.learnrun.feature.records.R.string.weight_title),
+                                    onClick = { navController.navigate(RecordsDestinations.WEIGHT) },
+                                    modifier = Modifier.testTag("records_weight_entry"),
+                                )
+                                LearnRunTextButton(
                                     "성장세 보기",
                                     { navController.navigate(RecordsDestinations.GROWTH) },
                                     Modifier.padding(horizontal = LearnRunTheme.spacing.screenHorizontal).testTag("records_open_growth"),
@@ -651,7 +662,25 @@ fun LearnRunNavHost(
                         DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                     }
                 },
-                weightScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                weightScreen = {
+                    if (signedIn && stageAccountId != null && records != null && weightRecords != null && weightNotices != null) {
+                        key(recordsOwner) {
+                            val model =
+                                viewModel<WeightViewModel>(recordsOwner, key = "records-weight") {
+                                    WeightViewModel(records, weightRecords, weightNotices, preRunClock)
+                                }
+                            WeightRoute(model) { navController.popBackStack() }
+                        }
+                    } else {
+                        Column {
+                            LearnRunTextButton(
+                                stringResource(com.learnrun.feature.records.R.string.album_back),
+                                { navController.popBackStack() },
+                            )
+                            DestinationPlaceholder(title = stringResource(com.learnrun.feature.records.R.string.weight_unavailable))
+                        }
+                    }
+                },
             )
             composable(LearnRunRoutes.SETTINGS) {
                 SettingsScreen(
