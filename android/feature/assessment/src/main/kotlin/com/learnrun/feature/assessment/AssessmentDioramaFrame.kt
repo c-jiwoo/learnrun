@@ -79,7 +79,7 @@ internal fun AssessmentDioramaFrame(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .heightIn(min = viewport)
-                    .padding(bottom = spacing.xxl),
+                    .padding(bottom = spacing.xxl + spacing.xxs),
         ) {
             content(viewport)
             Spacer(Modifier.weight(1f))

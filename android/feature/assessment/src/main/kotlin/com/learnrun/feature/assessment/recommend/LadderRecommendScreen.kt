@@ -362,7 +362,7 @@ private fun StageCard(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
             ZoneEmblem(zone = (FIRST_STAGE - 1) / LearnRunZones.STAGES_PER_ZONE, size = LearnRunTheme.sizes.iconTile)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+            Column(modifier = Modifier.weight(1f)) {
                 val label =
                     buildAnnotatedString {
                         val at = eyebrow.struck?.let { eyebrow.text.indexOf(it) } ?: -1
@@ -389,11 +389,11 @@ private fun StageCard(
                     .fillMaxWidth()
                     .clip(LearnRunTheme.shapes.inset)
                     .background(colors.surfaceTint)
-                    .padding(horizontal = spacing.section, vertical = spacing.md),
+                    .padding(horizontal = spacing.section, vertical = spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.assessment_recommend_pace_label),
                     style = LearnRunTheme.typography.labelSmall,
@@ -416,7 +416,7 @@ private fun StageCard(
                 color = colors.primaryText,
             )
         }
-        Spacer(Modifier.height(spacing.md))
+        Spacer(Modifier.height(spacing.xs))
         Text(text = reason, style = LearnRunTheme.typography.bodySmall, color = colors.textStrong)
     }
 }

@@ -226,13 +226,15 @@ fun LearnRunChoiceChip(
                 .background(if (selected) colors.selectedSurface else colors.field)
                 .then(if (selected) Modifier.border(LearnRunTheme.sizes.selectionBorder, colors.primary.mid, shape) else Modifier)
                 .then(
+                    // 누를 수 없는 표시용 칩은 터치 영역을 넓히지 않고 글자 둘레만 감싼다.
                     if (onClick != null) {
-                        Modifier.selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-                    } else {
                         Modifier
+                            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+                            .heightIn(min = LearnRunTheme.sizes.touchTarget)
+                    } else {
+                        Modifier.padding(vertical = LearnRunTheme.spacing.xxs + LearnRunTheme.spacing.xs)
                     },
-                ).heightIn(min = LearnRunTheme.sizes.touchTarget)
-                .padding(horizontal = LearnRunTheme.spacing.md),
+                ).padding(horizontal = LearnRunTheme.spacing.md),
         contentAlignment = Alignment.Center,
     ) {
         Text(

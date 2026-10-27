@@ -264,7 +264,7 @@ private fun OnboardingAxisCard(
                     )
                 }
             }
-            Column(modifier = Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.xs, bottom = spacing.sm)) {
+            Column(modifier = Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.xs, bottom = spacing.xs)) {
                 Text(
                     text = stringResource(axis.cardLabel()),
                     style = LearnRunTheme.typography.title,
@@ -313,6 +313,7 @@ private fun OnboardingDurationInput(
         suffix = stringResource(R.string.onboarding_goal_duration_unit),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth().testTag(GoalTestTags.DURATION_INPUT),
+        minHeight = LearnRunTheme.sizes.touchTarget,
     )
     Hint(R.string.onboarding_goal_duration_help)
 }

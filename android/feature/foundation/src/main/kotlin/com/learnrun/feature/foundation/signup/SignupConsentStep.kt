@@ -4,8 +4,8 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -76,7 +77,6 @@ internal fun SignupConsentStep(
     actions: SignupActions,
     modifier: Modifier = Modifier,
 ) {
-    val spacing = LearnRunTheme.spacing
     val stagger = LearnRunTheme.motion.staggerMillis
     var showTerms by rememberSaveable { mutableStateOf(false) }
     FirstRunScaffold(
@@ -109,7 +109,7 @@ internal fun SignupConsentStep(
             agreed = state.trainingAgreed,
             onAgreedChange = actions.setTrainingAgreed,
             showTerms = showTerms,
-            modifier = Modifier.padding(top = spacing.xxs).enterUp(delayMillis = stagger * 2),
+            modifier = Modifier.enterUp(delayMillis = stagger * 2),
         )
         SignupStatus(state, onRetry = actions.retry)
     }
@@ -127,24 +127,27 @@ private fun ConsentHeader(
     val spacing = LearnRunTheme.spacing
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = spacing.sm).testTag("${SignupConsentTestTags.STEP}_header"),
-        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+        // 링크의 터치 영역(48dp)이 제목 줄 높이를 늘리지 않게 제목 높이에 맞춰 겹쳐 둔다.
+        Box(Modifier.fillMaxWidth()) {
             Text(
                 text = stringResource(R.string.signup_consent_title),
                 style = LearnRunTheme.typography.headline,
                 color = LearnRunTheme.colors.textPrimary,
-                modifier = Modifier.weight(1f).semantics { heading() },
+                modifier = Modifier.padding(end = LearnRunTheme.sizes.touchTarget * 2).semantics { heading() },
             )
-            LearnRunTextLink(
-                text = stringResource(R.string.signup_consent_terms),
-                onClick = onTerms,
-                modifier = Modifier.testTag(SignupConsentTestTags.TERMS),
-            )
+            Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+                LearnRunTextLink(
+                    text = stringResource(R.string.signup_consent_terms),
+                    onClick = onTerms,
+                    modifier = Modifier.wrapContentHeight(unbounded = true).testTag(SignupConsentTestTags.TERMS),
+                )
+            }
         }
         Text(
             text = stringResource(R.string.signup_consent_message),
-            style = LearnRunTheme.typography.bodySmall,
+            style = LearnRunTheme.typography.bodySmall.copy(lineHeight = LearnRunTheme.typography.body.lineHeight),
             color = LearnRunTheme.colors.textSecondary,
         )
     }
@@ -168,7 +171,6 @@ private fun RequiredItem(
     LearnRunCard(
         modifier
             .fillMaxWidth()
-            .border(LearnRunTheme.sizes.selectionBorder, colors.primary.mid, LearnRunTheme.shapes.card)
             .testTag(SignupConsentTestTags.item(kind)),
         contentPadding = PaddingValues(spacing.lg),
     ) {
@@ -246,8 +248,7 @@ private fun OptionalItem(
             )
             LearnRunRequirementTag(text = stringResource(R.string.signup_consent_optional), required = false)
         }
-        Spacer(Modifier.height(spacing.xs))
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             TermRow(R.string.signup_consent_purpose_label, stringResource(R.string.signup_consent_purpose))
             val sensitive = stringResource(R.string.signup_consent_sensitive)
             val items = stringResource(R.string.signup_consent_items)
@@ -317,8 +318,8 @@ private fun DataBox(
             modifier
                 .clip(LearnRunTheme.shapes.inset)
                 .background(background)
-                .padding(horizontal = spacing.md, vertical = spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                .padding(horizontal = spacing.md, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -329,7 +330,12 @@ private fun DataBox(
             )
             Text(text = stringResource(title), style = LearnRunTheme.typography.labelSmall, color = titleColor)
         }
-        Text(text = stringResource(body), style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textStrong)
+        // 항목을 줄마다 적으므로 줄 간격을 조금 넓힌다.
+        Text(
+            text = stringResource(body),
+            style = LearnRunTheme.typography.caption.copy(lineHeight = LearnRunTheme.typography.bodySmall.lineHeight),
+            color = LearnRunTheme.colors.textStrong,
+        )
     }
 }
 

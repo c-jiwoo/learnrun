@@ -10,7 +10,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -163,13 +166,17 @@ fun BatteryGuideScreen(
                     )
                 }
             }
-            LearnRunTextLink(
-                text = stringResource(R.string.battery_guide_skip),
-                onClick = onSkip,
-                enabled = !finishing,
-                color = colors.textSecondary,
-                modifier = Modifier.testTag(BatteryGuideTestTags.SKIP),
-            )
+            // "나중에"는 글자 높이만 자리를 차지하게 하고, 48dp 터치 영역은 위아래로 겹쳐 둔다.
+            val linkHeight = with(LocalDensity.current) { LearnRunTheme.typography.label.lineHeight.toDp() }
+            Box(Modifier.padding(top = LearnRunTheme.spacing.sm).height(linkHeight), contentAlignment = Alignment.Center) {
+                LearnRunTextLink(
+                    text = stringResource(R.string.battery_guide_skip),
+                    onClick = onSkip,
+                    enabled = !finishing,
+                    color = colors.textSecondary,
+                    modifier = Modifier.wrapContentHeight(unbounded = true).testTag(BatteryGuideTestTags.SKIP),
+                )
+            }
         },
     ) {
         FirstRunHeading(

@@ -171,7 +171,7 @@ private fun ValidResult(
         Spacer(Modifier.height(spacing.lg))
         LearnRunCard(
             modifier = Modifier.padding(horizontal = spacing.screenHorizontal).fillMaxWidth().enterUp(stagger),
-            contentPadding = PaddingValues(horizontal = spacing.xs, vertical = spacing.lg),
+            contentPadding = PaddingValues(start = spacing.xs, end = spacing.xs, top = spacing.lg, bottom = spacing.md),
         ) {
             Row(modifier = Modifier.height(IntrinsicSize.Min)) {
                 Metric(label = stringResource(R.string.assessment_result_sustained), weight = SUSTAINED_WEIGHT) {
@@ -204,7 +204,7 @@ private fun ValidResult(
                 }
             }
         }
-        Spacer(Modifier.height(spacing.xl))
+        Spacer(Modifier.height(spacing.lg))
         Column(
             modifier = Modifier.padding(horizontal = spacing.screenHorizontal).enterUp(stagger * 2),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -227,7 +227,6 @@ private fun ValidResult(
                 onSelect = { onExertionSelected(it + 1) },
                 keyModifier = { Modifier.testTag(AssessmentResultTestTags.exertion(it + 1)) },
             )
-            Spacer(Modifier.height(spacing.xxs))
             AssessmentNote {
                 Text(
                     text = stringResource(R.string.assessment_result_exertion_note),
@@ -290,7 +289,7 @@ private fun RowScope.Metric(
 ) {
     Column(modifier = Modifier.weight(weight).padding(horizontal = LearnRunTheme.spacing.md)) {
         Text(text = label, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textSecondary)
-        Spacer(Modifier.height(LearnRunTheme.spacing.sm))
+        Spacer(Modifier.height(LearnRunTheme.spacing.xxs))
         value()
     }
 }

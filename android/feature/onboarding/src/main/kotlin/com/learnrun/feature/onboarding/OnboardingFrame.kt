@@ -101,7 +101,7 @@ internal fun OnboardingHeading(
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = LearnRunTheme.spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs + LearnRunTheme.spacing.xs),
     ) {
         Text(
             text = title,
@@ -110,7 +110,12 @@ internal fun OnboardingHeading(
             modifier = Modifier.semantics { heading() },
         )
         if (message != null) {
-            Text(text = message, style = LearnRunTheme.typography.bodySmall, color = LearnRunTheme.colors.textSecondary)
+            // 시안 설명은 13sp에 줄 간격이 넉넉하다(본문 줄 높이).
+            Text(
+                text = message,
+                style = LearnRunTheme.typography.bodySmall.copy(lineHeight = LearnRunTheme.typography.body.lineHeight),
+                color = LearnRunTheme.colors.textSecondary,
+            )
         }
     }
 }

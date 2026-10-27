@@ -97,8 +97,8 @@ fun FrequencyScreen(
             modifier = Modifier.enterUp(),
         )
         LearnRunCard(
-            Modifier.fillMaxWidth().enterUp(delayMillis = LearnRunTheme.motion.staggerMillis),
-            contentPadding = PaddingValues(start = spacing.cardPadding, end = spacing.cardPadding, top = spacing.xl, bottom = spacing.cardPadding),
+            Modifier.padding(top = spacing.lg).fillMaxWidth().enterUp(delayMillis = LearnRunTheme.motion.staggerMillis),
+            contentPadding = PaddingValues(start = spacing.cardPadding, end = spacing.cardPadding, top = spacing.xxl, bottom = spacing.cardPadding),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
                 FrequencyStepper(

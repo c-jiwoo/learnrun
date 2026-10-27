@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -148,11 +149,16 @@ private fun LoginStep(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     FirstRunScaffold(scene = FirstRunScene.JOURNEY, modifier = modifier, bottomBar = {}) {
-        LearnRunCard(Modifier.fillMaxWidth().enterUp()) {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.section)) {
-                Column(modifier = Modifier.testTag(SignupTestTags.LOGIN), verticalArrangement = Arrangement.spacedBy(spacing.section)) {
+        // 시안처럼 카드 윗단이 여정 장면 아래 끝에 조금 걸치게 올린다.
+        LearnRunCard(Modifier.offset(y = -spacing.md).fillMaxWidth().enterUp()) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xl)) {
+                Column(modifier = Modifier.testTag(SignupTestTags.LOGIN), verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                        LearnRunIconTile(DesignR.drawable.ic_lucide_footprints, IconTileColors(colors.primary, colors.primaryLip))
+                        LearnRunIconTile(
+                            DesignR.drawable.ic_lucide_footprints,
+                            IconTileColors(colors.primary, colors.primaryLip),
+                            size = LearnRunTheme.sizes.controlButton,
+                        )
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.signup_login_title),
@@ -174,8 +180,9 @@ private fun LoginStep(
                     )
                     Text(
                         text = stringResource(R.string.signup_login_message),
-                        style = LearnRunTheme.typography.bodySmall,
+                        style = LearnRunTheme.typography.bodySmall.copy(lineHeight = LearnRunTheme.typography.body.lineHeight),
                         color = colors.textSecondary,
+                        modifier = Modifier.padding(top = spacing.xxs),
                     )
                 }
                 LearnRunKeycapButton(
@@ -217,7 +224,10 @@ private fun NicknameStep(
         topBar = { SignupTopBar(state, index = 0, onBack = actions.back) },
         bottomBar = { SignupNextButton(state, onNext = actions.submitNickname) },
     ) {
-        LearnRunCard(Modifier.fillMaxWidth().enterUp(), contentPadding = PaddingValues(spacing.xl)) {
+        LearnRunCard(
+            Modifier.fillMaxWidth().enterUp(),
+            contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.xl, bottom = spacing.lg),
+        ) {
             StepHeader(
                 R.string.signup_nickname_title,
                 R.string.signup_nickname_message,
@@ -233,7 +243,7 @@ private fun NicknameStep(
                 isError = state.nicknameError != null,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(SignupTestTags.NICKNAME_FIELD),
             )
-            Spacer(Modifier.height(spacing.md))
+            Spacer(Modifier.height(spacing.sm))
             if (state.nicknameError != null) {
                 FieldError(R.string.signup_nickname_error_length, tag = SignupTestTags.NICKNAME_ERROR)
             } else {
@@ -245,7 +255,6 @@ private fun NicknameStep(
                 )
             }
         }
-        Spacer(Modifier.height(spacing.sm))
         JourneyCard(state.nickname.trim(), Modifier.enterUp(delayMillis = LearnRunTheme.motion.staggerMillis))
         SignupStatus(state, onRetry = actions.retry)
     }

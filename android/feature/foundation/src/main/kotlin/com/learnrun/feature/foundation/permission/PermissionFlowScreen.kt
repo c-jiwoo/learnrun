@@ -134,7 +134,7 @@ fun PermissionFlowScreen(
             ) {
                 Heading(R.string.permission_explain_title, R.string.permission_explain_message, Modifier.enterUp())
                 StaggeredColumn(
-                    verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs + LearnRunTheme.spacing.xs),
                     delayMillis = LearnRunTheme.motion.staggerMillis,
                 ) {
                     Usage(
@@ -260,7 +260,8 @@ internal fun readyTopBar(
         if (showProgress) {
             LearnRunTag(
                 text = stringResource(R.string.permission_ready_progress, index + 1, READY_STEP_COUNT),
-                modifier = Modifier.padding(vertical = LearnRunTheme.spacing.sm),
+                // 시안은 알약을 뒤로 키 가운데보다 조금 위에 둔다.
+                modifier = Modifier.align(Alignment.Top).padding(top = LearnRunTheme.spacing.xxs),
             )
         }
     }
@@ -279,12 +280,20 @@ private fun Usage(
     footer: (@Composable () -> Unit)? = null,
 ) {
     val spacing = LearnRunTheme.spacing
-    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(spacing.section)) {
+    LearnRunCard(
+        Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = spacing.section, end = spacing.section, top = spacing.md, bottom = spacing.section),
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.section)) {
             LearnRunIconTile(icon = icon, colors = tile)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = stringResource(title), style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+                    // 카드 안 이름은 줄 높이를 좁혀 아이콘 타일 위쪽에 맞춘다.
+                    Text(
+                        text = stringResource(title),
+                        style = LearnRunTheme.typography.title.copy(lineHeight = LearnRunTheme.typography.label.lineHeight),
+                        color = LearnRunTheme.colors.textPrimary,
+                    )
                     LearnRunRequirementTag(
                         text = stringResource(if (required) R.string.permission_required else R.string.permission_optional),
                         required = required,

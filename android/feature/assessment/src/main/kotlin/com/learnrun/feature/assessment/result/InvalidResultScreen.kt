@@ -122,9 +122,9 @@ fun InvalidResultScreen(
         }
         Column(modifier = Modifier.padding(horizontal = spacing.xxl).enterUp()) {
             LearnRunTag(text = stringResource(R.string.assessment_invalid_title), tone = LearnRunTagTone.WARNING)
-            Spacer(Modifier.height(spacing.md))
+            Spacer(Modifier.height(spacing.xxs + spacing.xs))
             Text(text = reason, style = LearnRunTheme.typography.headlineLarge, color = colors.textPrimary)
-            Spacer(Modifier.height(spacing.sm))
+            Spacer(Modifier.height(spacing.xxs + spacing.xs))
             Text(
                 text = stringResource(detailText(state.reason)),
                 style = LearnRunTheme.typography.bodySmall,

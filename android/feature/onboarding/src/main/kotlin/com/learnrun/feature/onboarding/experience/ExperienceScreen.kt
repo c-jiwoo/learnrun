@@ -3,6 +3,7 @@ package com.learnrun.feature.onboarding.experience
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
@@ -71,6 +72,8 @@ fun ExperienceScreen(
         modifier = modifier,
         onBack = onBack,
         optionGap = LearnRunTheme.spacing.section,
+        // 설명이 달린 큰 옵션 카드는 제목 바로 아래(간격 lg)에서 시작한다.
+        roomyTop = false,
     ) {
         Experience.entries.forEach { experience ->
             LearnRunChoiceRow(
@@ -111,6 +114,7 @@ internal fun OnboardingQuestion(
     notice: String? = null,
     onBack: (() -> Unit)? = null,
     optionGap: Dp = LearnRunTheme.spacing.md,
+    roomyTop: Boolean = true,
     options: @Composable ColumnScope.() -> Unit,
 ) {
     OnboardingFrame(
@@ -122,7 +126,11 @@ internal fun OnboardingQuestion(
     ) {
         OnboardingHeading(title = title, message = message, modifier = Modifier.enterUp())
         Column(
-            modifier = Modifier.selectableGroup().enterUp(delayMillis = LearnRunTheme.motion.staggerMillis),
+            modifier =
+                Modifier
+                    .padding(top = if (roomyTop) LearnRunTheme.spacing.sm else Dp.Hairline)
+                    .selectableGroup()
+                    .enterUp(delayMillis = LearnRunTheme.motion.staggerMillis),
             verticalArrangement = Arrangement.spacedBy(optionGap),
             content = options,
         )
