@@ -21,3 +21,6 @@ learnrun:
   # 016: 보관 기간 정리 job은 테스트가 직접 호출한다.
   admin:
     retention-cron: "-"
+  training:
+    collector-cron: "-"
+    purge-cron: "-"
