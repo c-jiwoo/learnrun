@@ -159,6 +159,8 @@ Epic: S15P31E104-96
 
 ### 2026-10-27 구현 검토 후 버그 수정
 
+- [x] T069 측정 진행 화면에 기존 `AssessmentHud`와 단일 탭 종료를 연결하고 일반 달리기의 길게 누르기 종료를 보존한다. 구간 갱신·종료 처리 중 중복 요청 방지 회귀 테스트를 추가한다 (T029 연결 누락 수정) (android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, android/app/src/test/kotlin/com/learnrun/app/navigation/AssessmentRunSlotTest.kt) (S15P31E104-266)
+
 - [x] T070 체감 강도 저장 전 목표가 바뀌면 현재 목표로 사다리를 제안하되 측정값은 시작 당시 조건을 유지한다. 선택 직전 목표 유효성을 004 공용 규칙으로 검사하고 첫 사다리 생성과 같은 트랜잭션에 묶는다. 축·목표 거리 변경·오래된 제안 선택 회귀 테스트를 추가한다 (T039·T040 보완) (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryImpl.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/AssessmentRepositoryFirstTest.kt) (S15P31E104-267)
 
 - [x] T072 T070 리뷰 보완: 규칙·프로필·축 누락 시 선택을 차단하고 기록 목표 거리 변경·주간 빈도 변경·재측정 목표 변경·첫 사다리 저장 롤백·이전 체중 목표 예외를 회귀 테스트로 검증한다. 기존 golden 출력은 유지한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/assessment/, android/core/data/src/test/kotlin/com/learnrun/core/data/assessment/) (S15P31E104-267)

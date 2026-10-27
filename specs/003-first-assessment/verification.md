@@ -14,6 +14,21 @@
 
 실기기 수동 검증·실제 서버 통신·원격 CI는 이 결과에 포함하지 않는다. 아래의 2026-10-20 결과는 당시 검증 이력이며 이번 변경으로 T062~T065 전체 통합 검증을 완료 처리하지 않는다.
 
+## 2026-10-27 버그 수정 회귀 검증
+
+이 절은 S15P31E104-266 화면 연결 수정 범위의 검증이다. 아래의 2026-10-20 결과는 당시 기록으로 보존하며, 이번 검증이 T062~T065 전체 통합 검증을 대신하지는 않는다.
+
+| 범위 | 결과 |
+| --- | --- |
+| `:app:testFakeDebugUnitTest` 중 `AssessmentRunSlotTest`, `PreRunAssessmentNavigationTest`, `IntervalRunSlotTest`, `AssessmentStartIntegrationTest` | 7개 통과. 실제 RunScreen과 AssessmentHud 연결, 구간 갱신, 단일 탭 종료, 종료 처리 중 중복 요청 차단, 기존 시작·인터벌 연결 확인 |
+| `:feature:tracking:testDebugUnitTest --tests '*RunScreenTest'` | 8개 통과. 일반 달리기 화면·종료 조작 회귀 확인 |
+
+- 위 자동 테스트는 총 15개이며 실패·오류·건너뜀은 없다. 화면 테스트는 Robolectric으로 실행했다.
+- 변경 코드의 ktlint와 tracking lint는 브랜치 분리 전 통합 상태에서 통과했다. tracking lint에 기존 `RunTrackingService.kt:96`의 `InlinedApi` 경고 1개가 있었다.
+- Figma MCP는 접근 권한 오류로 조회하지 못했다. 사용자가 제공한 `Learn Run (1).zip`의 측정 무효(217:2)·달리기 화면(221:2) PNG를 확인하고 기존 UI를 재사용했다. Figma 파일은 수정하지 않았으며 전체 화면의 시안 일치를 검증한 것은 아니다.
+- 실기기·에뮬레이터 수동 실행, 실제 서버 왕복, 원격 CI는 이번에 실행하지 않았다.
+- 기존 로컬 Gradle 변환 캐시 오류를 피하려고 임시 Gradle 사용자 홈과 별도 변환 캐시를 사용했다. 프로젝트 SDK·의존성 설정은 변경하지 않았다.
+
 ---
 
 - 확인일: 2026-10-20
