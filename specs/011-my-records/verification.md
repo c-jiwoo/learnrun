@@ -44,3 +44,24 @@ gradlew.bat :app:testFakeDebugUnitTest
 - 독립 리뷰는 동일 코드의 실행 로그·XML과 실제 생성된 Hilt binding, 소유 spec·호출 경로를 확인했고 필수 지적은 없었다. 리뷰어가 Gradle을 다시 실행한 것은 아니다.
 - 로컬 하네스의 검증·리뷰 코드 해시를 내보낼 세 Kotlin 파일과 대조해 일치를 확인했다. 이 문서는 제품 저장소 밖 하네스의 상태·실행 기록을 포함하지 않는다.
 - 전체 CI·Android lint 전체·실기기·서버 통합·사용자 테스트는 실행하지 않았다. T096은 이번 연결 범위만 확인했고, T097~T103을 완료 처리하지 않는다. 기존 선행 MR의 통합과 CI는 담당 세션에서 이어서 확인한다.
+
+## 2026-10-27: Phase 10 후속 검증
+
+### T102: 사용자 테스트 진입점
+
+- `app/src/fakeDebug`의 **나의 기록 테스트** 런처가 기존 `RecordsListRoute`와 `LearnRunTheme`을 사용한다. 고정 `WEEK_4_OF_3`의 run·stage·주간 안내를 별도 메모리 Room에 저장하고 실제 조회로 헤더·요약을 채운다. 런처에 정답을 미리 쓰지 않는다.
+- `:records_debug` 전용 프로세스의 Application 생성만 분리했다. 같은 fakeDebug의 일반 실행은 기존 Application 생성으로 위임한다. `RecordsDebugEntryTest`는 manifest 등록·프로세스·factory의 두 분기와 실제 헤더·요약 표시를 검사한다. 실제 기기의 프로세스 실행은 아직 검증하지 않았다.
+- 필요한 Room은 기존 고정 버전 2.8.5를 `fakeDebugImplementation`에만 추가했다. 조합 variant의 구성을 먼저 등록하고 저장소 Gradle로 app 잠금 정보만 갱신했다. 의존성 버전 업그레이드는 없다.
+- `RecordsDebugEntryTest` 1건과 기존 `RecordsListDetailTest`·`WeeklySummaryTest`·`GrowthScreenTest`·`CumulativeDistanceCardTest` 34건, **총 35건 통과, 실패·오류·건너뜀 0건**. `:app:compileServerDebugKotlin`, `:app:processServerReleaseMainManifest`, `:app:ktlintCheck`와 생성된 serverRelease manifest에서 진입점 부재 확인도 통과했다.
+- 동일 코드의 독립 리뷰는 필수 지적 없이 통과했다. 하네스 승인 export와 로컬 반영 파일의 해시가 일치한다. 처음 실패한 컴파일·설정 실행은 완료 근거로 사용하지 않았다.
+- 실행 명령(android 디렉터리, JDK 21·저장소 wrapper 9.8.1):
+
+```text
+gradlew.bat :app:testFakeDebugUnitTest --tests *RecordsDebugEntryTest*
+  :feature:records:testDebugUnitTest --tests *RecordsListDetailTest*
+  --tests *WeeklySummaryTest* --tests *GrowthScreenTest* --tests *CumulativeDistanceCardTest*
+  :app:compileServerDebugKotlin :app:processServerReleaseMainManifest :app:ktlintCheck
+  --continue --max-workers=2 --no-daemon --console=plain
+```
+
+- SC-005의 5명 이상 사용자 테스트·응답 시간 측정은 **미실시**다. 진입점 준비 완료를 사용성 기준 통과나 T103 전체 검증 완료로 보지 않는다.

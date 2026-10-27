@@ -1,6 +1,6 @@
 # 011 검증 시나리오
 
-구현 후 아래 시나리오로 spec의 Acceptance Scenario·SC를 검증한다. 현재 레포에는 Gradle 프로젝트가 없으므로 명령은 001 plan의 구조가 만들어진 뒤 실행한다. 표의 값은 fixture 기대값이며 실제 앱에서 통과했다는 뜻은 아니다.
+아래 시나리오로 spec의 Acceptance Scenario·SC를 검증한다. 앱·서버 Gradle 프로젝트는 구현돼 있다. 표의 값은 fixture 기대값이며 실제 실행 결과는 [verification.md](verification.md)와 구분한다.
 
 ## 공통 준비
 
@@ -14,7 +14,7 @@
 # Room 집계·paging·outbox
 ./android/gradlew -p android :core:data:testFakeDebugUnitTest --tests "*Records*"
 # 화면(Compose UI, 기기·에뮬레이터 필요)
-./android/gradlew -p android :feature:records:connectedFakeDebugAndroidTest
+./android/gradlew -p android :feature:records:connectedDebugAndroidTest
 # 서버 API·학습용 기록(Docker 필요)
 ./server/gradlew -p server test --tests "com.learnrun.weight.*" --tests "com.learnrun.milestone.*" --tests "com.learnrun.training.*"
 ```
@@ -192,3 +192,13 @@ spec의 "검토용 확인 사례" 표 각 행은 위 시나리오로 검증한�
 ## 사용성 지표
 
 SC-005(80%가 10초 안에 이번 주 횟수를 말함)는 자동 테스트가 아니라 사용자 테스트로 잰다. 5명 이상에게 `WEEK_4_OF_3` fixture 화면을 보여 주고 응답 시간을 기록한다.
+
+fakeDebug 앱의 별도 런처 **나의 기록 테스트**를 열면 같은 fixture와 고정 시계로 기존 기록 화면이 열린다. 앱 조립 지점에서 별도 메모리 Room을 만들고 실제 004 주간 안내를 읽으며, 진입할 때마다 새로 준비한다. 일반 사용자 DB에 fixture를 주입하거나 main 내비게이션을 바꾸지 않는다. 전용 `:records_debug` 프로세스는 debug Application을 사용하고, 일반 앱 프로세스의 시작 경로는 기존 Application으로 위임한다. 이 진입점은 serverDebug·release에 등록되지 않는다.
+
+```powershell
+# android 디렉터리에서 fakeDebug를 연결 기기에 설치한 뒤 실행한다.
+.\gradlew.bat :app:installFakeDebug
+adb shell am start -n com.learnrun.fake/com.learnrun.app.records.RecordsDebugActivity
+```
+
+런처 이름이나 별도 안내로 정답을 미리 알려 주지 않는다. 진입점의 Robolectric 검증이 사용자 5명의 응답 시간 측정을 대신하지는 않는다. `feature:records`는 flavor가 없는 라이브러리이므로 위 기기 테스트 명령은 `connectedDebugAndroidTest`를 쓴다. 전체 네 범주의 최종 실행(T103)은 별도 완료 조건이다.
