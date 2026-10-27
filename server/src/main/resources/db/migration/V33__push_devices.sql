@@ -1,5 +1,5 @@
 -- 014 친구 push 기기(specs/014-friends data-model 10절, research R3). 012가 FCM을 빼면서 014가 소유한다.
--- 파일 번호: Phase 6 구현 시점 dev 마지막이 V30(011 distance_milestones)이라 V31을 쓴다.
+-- 파일 번호: dev 머지 직전 V31(011 weight_records)·V32(016 admin_console, 011 training_schemas)가 먼저 들어와 V33을 쓴다.
 CREATE TABLE push_devices (
     user_id       uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     -- 001 PermissionState.deviceId(앱 설치 단위).

@@ -49,7 +49,7 @@ class EngagementMigrationTest {
                 "notification_settings",
                 "reminder_logs")),
         tables.toString());
-    // push_devices는 012가 아니라 014 V31이 만든다(014 tasks.md 다른 spec 연동). 012 migration(V27)까지 올린 DB에는
+    // push_devices는 012가 아니라 014 V33이 만든다(014 tasks.md 다른 spec 연동). 012 migration(V27)까지 올린 DB에는
     // 없다.
     DataSource upTo012 = EmbeddedPostgresSupport.newDatabase();
     EmbeddedPostgresSupport.flyway(upTo012, "27").migrate();
