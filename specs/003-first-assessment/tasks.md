@@ -157,6 +157,12 @@ Epic: S15P31E104-96
 - [x] T066 [P] SC-001·SC-003 집계 SQL을 서버 테스트 데이터로 실행해 확인한다 (server/src/test/java/com/learnrun/assessment/AssessmentMetricsQueryTest.java)
 - [x] T067 quickstart.md의 자동 테스트와 시나리오 표를 `fakeDebug`·`serverDebug`에서 돌리고 결과(통과·실패·보류 사유)를 기록한다 (specs/003-first-assessment/verification.md)
 
+### 2026-10-27 구현 검토 후 버그 수정
+
+- [x] T071 무효 측정 저장 실패를 표시하고 새 측정이 아닌 저장 재시도를 제공한다. 저장 성공 뒤 이력 기반 안내를 계산하며 저장 실패·재시도·기저장 결과 재진입을 검증한다 (T055 오류 처리 수정) (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/, android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/) (S15P31E104-268)
+
+이 항목은 기존 명세의 구현 버그를 추적한다. T062~T065 전체 통합 검증 완료를 대신하지 않는다.
+
 ---
 
 ## Dependencies & Execution Order

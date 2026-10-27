@@ -56,6 +56,7 @@ fun AssessmentResultRoute(
         onExertionSelected = viewModel::onExertionSelected,
         onNext = viewModel::onNext,
         onRetry = onRetry,
+        onRetrySave = viewModel::retryInvalidSave,
     )
 }
 
@@ -66,6 +67,7 @@ fun AssessmentResultScreen(
     onNext: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onRetrySave: () -> Unit = {},
 ) {
     when (state) {
         AssessmentResultUiState.Loading -> {
@@ -91,7 +93,7 @@ fun AssessmentResultScreen(
         }
 
         is AssessmentResultUiState.Invalid -> {
-            InvalidResultScreen(state = state, onRetry = onRetry, modifier = modifier)
+            InvalidResultScreen(state = state, onRetry = if (state.saveFailed) onRetrySave else onRetry, modifier = modifier)
         }
     }
 }

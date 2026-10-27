@@ -11,9 +11,11 @@ import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
+import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementEndReason
+import com.learnrun.core.domain.model.stage.MeasurementResult
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.feature.assessment.FakeAssessmentRepository
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.Instant
 import java.util.UUID
 
 // T041: 결과 화면 ViewModel. 체감 강도 전에는 저장하지 않고, 무효는 체감 강도 없이 바로 저장한다(FR-011, research R11).
@@ -113,6 +116,7 @@ class AssessmentResultViewModelTest {
 
     @Test
     fun `무효 측정은 체감 강도를 묻지 않고 바로 저장한다`() {
+        repository.saveInvalidResult = DomainResult.Success(invalidMeasurement())
         repository.outcome =
             DomainResult.Success(
                 AssessmentOutcome(runId, MeasurementType.FIRST, computation(valid = false, reason = InvalidReason.SHORT_DISTANCE), null),
@@ -126,6 +130,61 @@ class AssessmentResultViewModelTest {
         )
         assertEquals(listOf(runId), repository.savedInvalid)
     }
+
+    @Test
+    fun `무효 저장 실패는 정상 안내와 구분하고 성공할 때까지 다시 저장할 수 있다`() {
+        repository.outcome =
+            DomainResult.Success(
+                AssessmentOutcome(runId, MeasurementType.FIRST, computation(false, InvalidReason.SHORT_DISTANCE), null),
+            )
+        val vm = AssessmentResultViewModel(repository, runId)
+        assertEquals(true, (vm.state.value as AssessmentResultUiState.Invalid).saveFailed)
+        assertNull(vm.proposal.value)
+
+        vm.retryInvalidSave()
+        assertEquals(true, (vm.state.value as AssessmentResultUiState.Invalid).saveFailed)
+
+        val saved = invalidMeasurement()
+        repository.saveInvalidResult = DomainResult.Success(saved)
+        repository.history.value = listOf(saved)
+        vm.retryInvalidSave()
+        assertEquals(false, (vm.state.value as AssessmentResultUiState.Invalid).saveFailed)
+        assertEquals(listOf(runId, runId, runId), repository.savedInvalid)
+        vm.retryInvalidSave()
+        assertEquals(3, repository.savedInvalid.size)
+    }
+
+    @Test
+    fun `이미 저장된 무효 결과를 다시 열면 중복 저장하지 않는다`() {
+        val saved = invalidMeasurement()
+        repository.outcome =
+            DomainResult.Success(
+                AssessmentOutcome(runId, MeasurementType.FIRST, computation(false, InvalidReason.SHORT_DISTANCE), saved),
+            )
+        val vm = AssessmentResultViewModel(repository, runId)
+        assertEquals(false, (vm.state.value as AssessmentResultUiState.Invalid).saveFailed)
+        assertEquals(emptyList<Id>(), repository.savedInvalid)
+    }
+
+    private fun invalidMeasurement() =
+        MeasurementResult(
+            id = runId,
+            userId = runId,
+            runId = runId,
+            type = MeasurementType.FIRST,
+            configuration = AssessmentConfiguration.COMFORTABLE,
+            sustainedMs = 1_200_000,
+            distanceMeters = 200.0,
+            comfortablePaceSecPerKm = 420.0,
+            endReason = MeasurementEndReason.USER,
+            perceivedExertion = null,
+            valid = false,
+            invalidReason = InvalidReason.SHORT_DISTANCE.name,
+            measuredAt = Instant.parse("2026-10-27T00:00:00Z"),
+            axis = Axis.DURATION,
+            goal = null,
+            estimatedTargetTimeMs = null,
+        )
 
     @Test
     fun `run이 없으면 찾지 못했다고 보여 준다`() {
