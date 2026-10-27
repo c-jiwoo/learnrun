@@ -34,6 +34,7 @@ import com.learnrun.core.domain.records.WeeklySummary
 import com.learnrun.core.domain.records.WeeklyWeightComparison
 import com.learnrun.core.domain.records.WeightComparisonState
 import com.learnrun.core.domain.records.WeightEntryPoint
+import com.learnrun.core.domain.records.WeightPaceNoticeCandidate
 import com.learnrun.core.domain.records.WeightPaceNoticeRepository
 import com.learnrun.core.domain.records.WeightRecord
 import com.learnrun.core.domain.records.WeightRecordRepository
@@ -183,7 +184,9 @@ class WeightNavigationTest {
         )
         val notices =
             object : WeightPaceNoticeRepository {
-                override suspend fun consumeNotice() = DomainResult.Success<WeeklyWeightComparison?>(null)
+                override suspend fun prepareNotice() = DomainResult.Success<WeightPaceNoticeCandidate?>(null)
+
+                override suspend fun markShown(candidate: WeightPaceNoticeCandidate) = DomainResult.Success(Unit)
             }
         lateinit var nav: NavHostController
         compose.setContent {

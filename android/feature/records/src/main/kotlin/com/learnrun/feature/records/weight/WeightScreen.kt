@@ -11,7 +11,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -56,11 +61,22 @@ fun WeightRoute(
         WeightInputDialog(it, viewModel::editDate, viewModel::editTime, viewModel::editKg, viewModel::save, viewModel::closeInput)
     }
     if (state.visible && state.expanded && state.notice != null) {
+        val candidate = checkNotNull(state.notice)
+        var laidOut by remember(candidate) { mutableStateOf(false) }
+        LaunchedEffect(candidate, owner, laidOut) {
+            if (laidOut) {
+                owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    withFrameNanos { }
+                    viewModel.noticeVisible(candidate)
+                }
+            }
+        }
         LearnRunAlertDialog(
             stringResource(R.string.weight_notice_title),
             stringResource(R.string.weight_notice),
             stringResource(R.string.weight_ok),
             viewModel::dismissNotice,
+            modifier = Modifier.onGloballyPositioned { laidOut = true },
         )
     }
 }

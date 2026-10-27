@@ -13,6 +13,7 @@ import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.WeeklyWeightComparison
 import com.learnrun.core.domain.records.WeightComparisonState
 import com.learnrun.core.domain.records.WeightEntryPoint
+import com.learnrun.core.domain.records.WeightPaceNoticeCandidate
 import com.learnrun.core.domain.records.WeightPaceNoticeRepository
 import com.learnrun.core.domain.records.WeightPaceNoticeRule
 import com.learnrun.core.domain.records.WeightRecord
@@ -81,17 +82,23 @@ class WeightViewModelTest {
         Dispatchers.resetMain()
     }
 
-    @Test fun `WEIGHT_TOO_FAST consumes only expanded resumed view and survives own invalidation`() =
+    @Test fun `WEIGHT_TOO_FAST acknowledges only visible notice and survives own invalidation`() =
         runTest(dispatcher) {
             var consumes = 0
             val finish = CompletableDeferred<Unit>()
             val notices =
                 object : WeightPaceNoticeRepository {
-                    override suspend fun consumeNotice(): DomainResult<WeeklyWeightComparison?> {
+                    override suspend fun prepareNotice(): DomainResult<WeightPaceNoticeCandidate?> {
                         consumes++
-                        trend.value = trend.value.copy(noticeAlreadyShown = true)
                         finish.await()
-                        return DomainResult.Success(comparison)
+                        return DomainResult.Success(
+                            WeightPaceNoticeCandidate(RecordsScenarios.OWNER, RecordsScenarios.WEEK_START, comparison),
+                        )
+                    }
+
+                    override suspend fun markShown(candidate: WeightPaceNoticeCandidate): DomainResult<Unit> {
+                        trend.value = trend.value.copy(noticeAlreadyShown = true)
+                        return DomainResult.Success(Unit)
                     }
                 }
             val model = WeightViewModel(records, writer, notices, RecordsScenarios.clock())
@@ -104,7 +111,16 @@ class WeightViewModelTest {
             runCurrent()
             finish.complete(Unit)
             runCurrent()
-            assertEquals(comparison, model.state.value.notice)
+            assertEquals(
+                comparison,
+                model.state.value.notice
+                    ?.comparison,
+            )
+            assertEquals(false, trend.value.noticeAlreadyShown)
+            model.noticeVisible(checkNotNull(model.state.value.notice))
+            runCurrent()
+            assertEquals(true, trend.value.noticeAlreadyShown)
+            assertNotNull(model.state.value.notice)
             model.dismissNotice()
             model.setVisible(false)
             model.setVisible(true)
@@ -115,11 +131,53 @@ class WeightViewModelTest {
             assertNull(model.state.value.notice)
         }
 
+    @Test fun `WEIGHT_TOO_FAST preparation completed offscreen remains eligible until visible acknowledgement`() =
+        runTest(dispatcher) {
+            val prepared = CompletableDeferred<Unit>()
+            var marks = 0
+            val candidate = WeightPaceNoticeCandidate(RecordsScenarios.OWNER, RecordsScenarios.WEEK_START, comparison)
+            val notices =
+                object : WeightPaceNoticeRepository {
+                    override suspend fun prepareNotice(): DomainResult<WeightPaceNoticeCandidate?> {
+                        prepared.await()
+                        return DomainResult.Success(candidate)
+                    }
+
+                    override suspend fun markShown(candidate: WeightPaceNoticeCandidate): DomainResult<Unit> {
+                        marks++
+                        trend.value = trend.value.copy(noticeAlreadyShown = true)
+                        return DomainResult.Success(Unit)
+                    }
+                }
+            val model = WeightViewModel(records, writer, notices, RecordsScenarios.clock())
+            store.put("weight", model)
+            runCurrent()
+            model.setVisible(true)
+            model.toggleExpanded()
+            runCurrent()
+            model.setVisible(false)
+            prepared.complete(Unit)
+            runCurrent()
+            assertEquals(candidate, model.state.value.notice)
+            model.noticeVisible(candidate)
+            runCurrent()
+            assertEquals(0, marks)
+            assertEquals(false, trend.value.noticeAlreadyShown)
+            model.setVisible(true)
+            model.noticeVisible(candidate)
+            store.clear()
+            runCurrent()
+            assertEquals(1, marks)
+            assertEquals(true, trend.value.noticeAlreadyShown)
+        }
+
     @Test fun `WEIGHT_INPUT_RANGE invalid form never writes and domain failure keeps input`() =
         runTest(dispatcher) {
             val notices =
                 object : WeightPaceNoticeRepository {
-                    override suspend fun consumeNotice() = DomainResult.Success<WeeklyWeightComparison?>(null)
+                    override suspend fun prepareNotice() = DomainResult.Success<WeightPaceNoticeCandidate?>(null)
+
+                    override suspend fun markShown(candidate: WeightPaceNoticeCandidate) = DomainResult.Success(Unit)
                 }
             val model = WeightViewModel(records, writer, notices, RecordsScenarios.clock())
             store.put("weight", model)
@@ -154,7 +212,9 @@ class WeightViewModelTest {
         runTest(dispatcher) {
             val notices =
                 object : WeightPaceNoticeRepository {
-                    override suspend fun consumeNotice() = DomainResult.Success<WeeklyWeightComparison?>(null)
+                    override suspend fun prepareNotice() = DomainResult.Success<WeightPaceNoticeCandidate?>(null)
+
+                    override suspend fun markShown(candidate: WeightPaceNoticeCandidate) = DomainResult.Success(Unit)
                 }
             val model = WeightViewModel(records, writer, notices, RecordsScenarios.clock())
             store.put("weight", model)

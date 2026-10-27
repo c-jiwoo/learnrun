@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.stage.ClockTicker
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.records.DailyWeightSelector
 import com.learnrun.core.domain.records.ManualWeightInput
@@ -94,7 +95,8 @@ class WeightTrendReaderTest {
                 weights.addManual(ManualWeightInput(clock.now(), clock.zoneId(), 70.5), WeightEntryPoint.RECORDS)
                 reader.observe().test {
                     assertEquals(WeightComparisonState.TOO_FAST, awaitItem().weeklyComparison.state)
-                    WeightPaceNoticeRepositoryImpl(account.databases, clock).consumeNotice()
+                    val notices = WeightPaceNoticeRepositoryImpl(account.databases, clock)
+                    notices.markShown(checkNotNull(notices.prepareNotice().getOrNull()))
                     assertTrue(awaitItem().noticeAlreadyShown)
                     clock.advance(Duration.ofDays(3))
                     context.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_TIME_CHANGED))

@@ -31,6 +31,7 @@ import com.learnrun.core.domain.records.WeeklySummary
 import com.learnrun.core.domain.records.WeeklyWeightComparison
 import com.learnrun.core.domain.records.WeightComparisonState
 import com.learnrun.core.domain.records.WeightEntryPoint
+import com.learnrun.core.domain.records.WeightPaceNoticeCandidate
 import com.learnrun.core.domain.records.WeightPaceNoticeRepository
 import com.learnrun.core.domain.records.WeightRecord
 import com.learnrun.core.domain.records.WeightRecordRepository
@@ -143,11 +144,17 @@ class WeightScreenTest {
         }
     private val notices =
         object : WeightPaceNoticeRepository {
-            override suspend fun consumeNotice(): DomainResult<WeeklyWeightComparison?> {
+            override suspend fun prepareNotice(): DomainResult<WeightPaceNoticeCandidate?> {
                 val result = comparison.takeUnless { consumed }
+                return DomainResult.Success(
+                    result?.let { WeightPaceNoticeCandidate(id, day.minusDays(4), it) },
+                )
+            }
+
+            override suspend fun markShown(candidate: WeightPaceNoticeCandidate): DomainResult<Unit> {
                 consumed = true
                 trend.value = trend.value.copy(noticeAlreadyShown = true)
-                return DomainResult.Success(result)
+                return DomainResult.Success(Unit)
             }
         }
 
