@@ -3,12 +3,14 @@ package com.learnrun.feature.tracking.engine
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.validationFailure
 import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.LocationAvailability
 import com.learnrun.core.domain.tracking.LocationUpdates
 import com.learnrun.core.domain.tracking.MonotonicClock
 import com.learnrun.core.domain.tracking.PressureAltitude
 import com.learnrun.core.domain.tracking.RunSessionState
+import com.learnrun.core.domain.tracking.RunWaiter
 import com.learnrun.core.domain.tracking.StepReading
 import com.learnrun.core.domain.tracking.WatchLiveSample
 import kotlinx.coroutines.CancellationException
@@ -41,6 +43,9 @@ class RunEngineRunner(
     private val pressure: Flow<PressureAltitude> = emptyFlow(),
     private val steps: Flow<StepReading> = emptyFlow(),
     private val watch: Flow<WatchLiveSample> = emptyFlow(),
+    // 1초 tick·wake·종료 저장 재시도 대기. 운영은 실제 시간, 015 시뮬레이터는 가상 시간을 넣는다.
+    private val waiter: RunWaiter = RunWaiter.REAL,
+    private val weather: Flow<List<WeatherHour>> = emptyFlow(),
 ) {
     private var job: Job? = null
     private val locationRegistered = CompletableDeferred<Boolean>()
@@ -76,6 +81,7 @@ class RunEngineRunner(
                 launch { pressure.catch { }.collect { engine.onPressure(it) } }
                 launch { steps.catch { }.collect { engine.onSteps(it) } }
                 launch { watch.catch { }.collect { engine.onWatch(it) } }
+                launch { weather.catch { }.collect { engine.onWeather(it) } }
                 launch { fatigueSignals.catch { }.collect { engine.onFatigueSignal(it) } }
                 var retry = 0
                 while (isActive && !engine.finished) {
@@ -84,7 +90,7 @@ class RunEngineRunner(
                         continue
                     }
                     if (engine.currentState == RunSessionState.FINISHING) {
-                        delay(RETRY_DELAYS_MS[retry.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
+                        waiter.delay(RETRY_DELAYS_MS[retry.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
                         retry += 1
                         // 기다리는 사이 진행 중이던 finish가 확정했을 수 있다.
                         if (engine.finished || engine.retryFinish() is DomainResult.Success) break
@@ -94,10 +100,10 @@ class RunEngineRunner(
                     runCatchingNonCancel {
                         val wake = engine.nextWakeDelayMs()
                         if (wake != null) {
-                            delay(wake)
+                            waiter.delay(wake)
                             engine.wake()
                         } else {
-                            delay(untilNextSecond())
+                            waiter.delay(untilNextSecond())
                             engine.tick()
                         }
                     }

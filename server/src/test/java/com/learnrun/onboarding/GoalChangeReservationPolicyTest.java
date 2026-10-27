@@ -9,17 +9,21 @@ import com.learnrun.support.EmbeddedPostgresSpringTest;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.MediaType;
 import org.springframework.lang.Nullable;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * T072: 스테이지가 생긴 계정은 주간 빈도를 {@code PATCH /me/profile}로 바로 바꾸지 못하고 목표 변경 예약으로만 바꾼다(422
+ * T072·T099: 스테이지가 생긴 계정은 주간 빈도를 {@code PATCH /me/profile}로 바로 바꾸지 못하고 목표 변경 예약으로만 바꾼다(422
  * RESERVATION_REQUIRED, research R5). 축·목표 값은 FR-018 개정(2026-10-21)으로 바로 바뀐다(001 T153). 예약({@code
  * POST /me/foundation:sync})의 범위 밖 목표는 T094 {@link GoalChangeRangeValidationTest}가 본다.
  */
@@ -52,6 +56,101 @@ class GoalChangeReservationPolicyTest extends EmbeddedPostgresSpringTest {
     assertEquals(200, result.getResponse().getStatus(), body(result));
     assertEquals(
         "DISTANCE", json(send(get(API + "/me/profile"), null)).at("/profile/fields/axis").asText());
+    assertEquals(3000.0, profile().at("/fields/goal/distanceMeters").asDouble());
+    assertEquals(0, count("goal_change_reservations", userId));
+    assertEquals(
+        "DURATION",
+        jdbc.queryForObject(
+            "SELECT axis FROM stage_states WHERE user_id = ?", String.class, userId));
+  }
+
+  @ParameterizedTest(name = "{index}: {1}")
+  @MethodSource("invalidGoalsWithStage")
+  void rejectsOutOfRangeGoalWithStage(Map<String, Object> fields, String code, String field) {
+    JsonNode before = profile();
+
+    MvcResult result = patchProfile(fields);
+
+    assertEquals(422, result.getResponse().getStatus(), body(result));
+    JsonNode error = json(result).get("error");
+    assertEquals(code, error.get("code").asText());
+    assertEquals(code, error.at("/details/code").asText());
+    assertEquals(field, error.at("/details/field").asText());
+    assertEquals(before, profile());
+    assertEquals(0, count("goal_change_reservations", userId));
+  }
+
+  static Stream<Arguments> invalidGoalsWithStage() {
+    return Stream.of(
+        Arguments.of(
+            Map.of("goal", Map.of("axis", "DURATION", "durationMs", 1L)),
+            "DURATION_OUT_OF_RANGE",
+            "goal.durationMs"),
+        Arguments.of(
+            Map.of("goal", Map.of("axis", "DURATION", "durationMs", 720_000L)),
+            "DURATION_STEP_MISMATCH",
+            "goal.durationMs"),
+        Arguments.of(
+            Map.of(
+                "axis", "DISTANCE", "goal", Map.of("axis", "DISTANCE", "distanceMeters", 5300.0)),
+            "DISTANCE_STEP_MISMATCH",
+            "goal.distanceMeters"),
+        Arguments.of(
+            Map.of(
+                "axis",
+                "RECORD",
+                "targetDistanceMeters",
+                5300.0,
+                "goal",
+                Map.of("axis", "RECORD", "distanceMeters", 5300.0)),
+            "DISTANCE_STEP_MISMATCH",
+            "targetDistanceMeters"),
+        Arguments.of(
+            Map.of(
+                "axis",
+                "RECORD",
+                "targetDistanceMeters",
+                5000.0,
+                "goal",
+                Map.of("axis", "RECORD", "distanceMeters", 5000.0, "targetTimeMs", 540_000L)),
+            "TARGET_TIME_OUT_OF_RANGE",
+            "goal.targetTimeMs"));
+  }
+
+  @Test
+  @DisplayName("스테이지가 있어도 목표 값은 null로 비울 수 있고 예약을 만들지 않는다")
+  void acceptsClearingGoalWithStage() {
+    Map<String, Object> fields = new LinkedHashMap<>();
+    fields.put("goal", null);
+
+    MvcResult result = patchProfile(fields);
+
+    assertEquals(200, result.getResponse().getStatus(), body(result));
+    assertEquals(objectMapper.getNodeFactory().nullNode(), profile().at("/fields/goal"));
+    assertEquals(0, count("goal_change_reservations", userId));
+  }
+
+  @Test
+  @DisplayName("주간 빈도를 직접 PATCH하면 함께 보낸 목표도 일부 적용하지 않는다")
+  void rejectedFrequencyDoesNotPartiallyApplyGoal() {
+    JsonNode before = profile();
+
+    MvcResult result =
+        patchProfile(
+            Map.of(
+                "axis",
+                "DISTANCE",
+                "weeklyFrequency",
+                3,
+                "goal",
+                Map.of("axis", "DISTANCE", "distanceMeters", 5000.0)));
+
+    assertReservationRequired(result, "weeklyFrequency");
+    assertEquals(before, profile());
+  }
+
+  private JsonNode profile() {
+    return json(send(get(API + "/me/profile"), null)).get("profile");
   }
 
   @Test

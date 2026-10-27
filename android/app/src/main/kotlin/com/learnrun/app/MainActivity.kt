@@ -129,6 +129,9 @@ class MainActivity : ComponentActivity() {
     lateinit var distanceMilestones: DistanceMilestoneRepository
 
     @Inject
+    lateinit var albumCards: com.learnrun.core.domain.report.card.RecordCardRepository
+
+    @Inject
     lateinit var resultSeen: Optional<ResultSeenRepository>
 
     @Inject
@@ -203,6 +206,7 @@ class MainActivity : ComponentActivity() {
                                 preRunIds = ids,
                                 records = records.orElse(null),
                                 distanceMilestones = distanceMilestones,
+                                albumCards = albumCards,
                                 resultSeen = resultSeen.orElse(null),
                                 recordsWeekly = recordsWeekly,
                                 recordsRewards = recordsRewards.orElse(null),

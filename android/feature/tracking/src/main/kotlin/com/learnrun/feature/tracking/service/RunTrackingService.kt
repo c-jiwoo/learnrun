@@ -1,16 +1,14 @@
 package com.learnrun.feature.tracking.service
 
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.os.BatteryManager
 import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import com.learnrun.core.domain.tracking.BatteryLevels
 import com.learnrun.feature.tracking.engine.ActiveRunSessionHolder
 import com.learnrun.feature.tracking.engine.RunSessionControllerImpl
 import dagger.hilt.android.AndroidEntryPoint
@@ -33,20 +31,10 @@ class RunTrackingService : LifecycleService() {
 
     @Inject lateinit var notification: RunNotification
 
-    private var wakeLock: PowerManager.WakeLock? = null
+    // 운영은 ACTION_BATTERY_CHANGED, 015 시뮬레이터 실행 중에는 가상 잔량이다.
+    @Inject lateinit var batteryLevels: BatteryLevels
 
-    private val batteryReceiver =
-        object : BroadcastReceiver() {
-            override fun onReceive(
-                context: Context,
-                intent: Intent,
-            ) {
-                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-                if (level < 0 || scale <= 0) return
-                lifecycleScope.launch { controller.onBatteryLevel(level * 100 / scale) }
-            }
-        }
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -63,12 +51,7 @@ class RunTrackingService : LifecycleService() {
             getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
                 .apply { acquire(MAX_WAKE_MS) }
-        ContextCompat.registerReceiver(
-            this,
-            batteryReceiver,
-            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
+        lifecycleScope.launch { batteryLevels.levels().collect { controller.onBatteryLevel(it) } }
         lifecycleScope.launch {
             // 거리는 10초마다(중간 저장 주기) 갱신한다. 상태가 바뀌면 바로 갱신한다.
             holder.snapshot
@@ -98,7 +81,6 @@ class RunTrackingService : LifecycleService() {
     }
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(batteryReceiver) }
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
         super.onDestroy()

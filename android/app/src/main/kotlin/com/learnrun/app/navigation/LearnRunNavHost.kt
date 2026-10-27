@@ -293,6 +293,7 @@ fun LearnRunNavHost(
     preRunWatchStatus: WatchStatusProvider? = null,
     preRunWatchSender: WatchPrepSender? = null,
     records: RecordsReadRepository? = null,
+    albumCards: com.learnrun.core.domain.report.card.RecordCardRepository? = null,
     resultSeen: ResultSeenRepository? = null,
     recordsWeekly: WeeklyRunGuideRepository? = null,
     recordsRewards: RecordsRewardSource? = null,
@@ -500,34 +501,46 @@ fun LearnRunNavHost(
                                 viewModel<RecordsListViewModel>(recordsOwner, key = "records-list") {
                                     RecordsListViewModel(records, entryFlow, weeklyFlow, recordsRewards?.observe() ?: flowOf(null), account)
                                 }
-                            RecordsListRoute(
-                                model,
-                                onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
-                                onContinue = { entry ->
-                                    val pending = entry.pending
-                                    val route =
-                                        when {
-                                            entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
-                                            pending != null -> AssessmentRoutes.pending(pending)
-                                            else -> LearnRunRoutes.FIRST_ASSESSMENT_START
-                                        }
-                                    navController.navigate(route)
-                                },
-                                onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
-                                cumulativeDistanceViewModel =
-                                    distanceMilestones?.let { repository ->
-                                        viewModel<CumulativeDistanceViewModel>(recordsOwner, key = "records-cumulative-distance") {
-                                            CumulativeDistanceViewModel(repository)
-                                        }
+                            Column {
+                                LearnRunTextButton(
+                                    text = stringResource(com.learnrun.feature.records.R.string.album_title),
+                                    onClick = {
+                                        navController.navigate(
+                                            RecordsDestinations.album(
+                                                java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
+                                            ),
+                                        )
                                     },
-                                summaryViewModel =
-                                    viewModel<SummaryViewModel>(
-                                        recordsOwner,
-                                        key = "records-summary",
-                                    ) {
-                                        SummaryViewModel(records)
+                                )
+                                RecordsListRoute(
+                                    model,
+                                    onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                    onContinue = { entry ->
+                                        val pending = entry.pending
+                                        val route =
+                                            when {
+                                                entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
+                                                pending != null -> AssessmentRoutes.pending(pending)
+                                                else -> LearnRunRoutes.FIRST_ASSESSMENT_START
+                                            }
+                                        navController.navigate(route)
                                     },
-                            )
+                                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                    cumulativeDistanceViewModel =
+                                        distanceMilestones?.let { repository ->
+                                            viewModel<CumulativeDistanceViewModel>(recordsOwner, key = "records-cumulative-distance") {
+                                                CumulativeDistanceViewModel(repository)
+                                            }
+                                        },
+                                    summaryViewModel =
+                                        viewModel<SummaryViewModel>(
+                                            recordsOwner,
+                                            key = "records-summary",
+                                        ) {
+                                            SummaryViewModel(records)
+                                        },
+                                )
+                            }
                         }
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
@@ -572,7 +585,37 @@ fun LearnRunNavHost(
                     }
                 },
                 growthScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
-                albumScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                albumScreen = { rawMonth ->
+                    val account = stageAccountId
+                    if (signedIn && account != null && records != null && albumCards != null) {
+                        key(recordsOwner) {
+                            val model =
+                                viewModel<com.learnrun.feature.records.album.AlbumViewModel>(
+                                    recordsOwner,
+                                    key = "records-album-$rawMonth",
+                                ) {
+                                    com.learnrun.feature.records.album.AlbumViewModel(
+                                        records,
+                                        albumCards,
+                                        preRunClock,
+                                        account,
+                                        runCatching {
+                                            java.time.YearMonth.parse(
+                                                rawMonth,
+                                            )
+                                        }.getOrElse { java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())) },
+                                    )
+                                }
+                            com.learnrun.feature.records.album.AlbumRoute(
+                                model,
+                                onBack = { navController.popBackStack() },
+                                onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                            )
+                        }
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                    }
+                },
                 weightScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
             )
             composable(LearnRunRoutes.SETTINGS) {

@@ -39,6 +39,7 @@ class RecordsReadRepositoryImpl
         private val feedback: FeedbackRepository,
         private val xp: Optional<RecordXpReader>,
         private val summaries: WeeklySummaryReader? = null,
+        private val albums: AlbumReader? = null,
         private val weights: WeightTrendReader? = null,
     ) : RecordsReadRepository {
         override fun pagedList(): Flow<PagingData<RecordListItem>> =
@@ -84,12 +85,12 @@ class RecordsReadRepositoryImpl
             targetDistanceMeters: Double?,
         ): Flow<GrowthView> = unavailable()
 
-        override fun observeAlbumMonths(): Flow<List<YearMonth>> = unavailable()
+        override fun observeAlbumMonths(): Flow<List<YearMonth>> = flow { emitAll(checkNotNull(albums).months()) }
 
         override fun observeAlbumPage(
             month: YearMonth,
             page: Int,
-        ): Flow<AlbumPage> = unavailable()
+        ): Flow<AlbumPage> = flow { emitAll(checkNotNull(albums).page(month, page)) }
 
         override fun observeWeightTrend(): Flow<WeightTrend> = flow { emitAll(checkNotNull(weights).observe()) }
 
