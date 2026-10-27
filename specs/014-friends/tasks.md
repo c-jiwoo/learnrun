@@ -115,7 +115,7 @@ Epic: S15P31E104-250
 - [x] T050 [P] [US2] `FriendNotificationPublisher` 구현: `friends` 채널(이름 "친구 소식", 중요도 DEFAULT) 생성을 앱 시작 때 하고, `FriendPhrases` 원형에 값을 채워 표시, 알림 id는 type·collapse 기준, 탭 PendingIntent는 `MainActivity` + `destination=friends` (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/FriendNotificationPublisher.kt, android/app/src/main/kotlin/com/learnrun/app/LearnRunApplication.kt)
 - [x] T051 [US2] `FriendPushHandler` 구현: fcm-messages.md "앱 수신 처리" 1~6, 요청 type이면 expedited work `friends-refresh`(unique, REPLACE)로 `FriendRepository.refresh` (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/FriendPushHandler.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/friends/FriendsRefreshWorker.kt)
 - [x] T052 [US2] `MainActivity`가 `destination=friends` extra를 받으면 친구 탭으로 이동(기록 상세로 가는 경로 없음, spec FR-016), 처리 뒤 extra 제거 (android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt)
-- [ ] T053 [P] [US2] debug 메뉴에 "친구 알림 미리보기"(`FriendPushHandler`에 fixture data map 주입) 추가. FCM 연결 전에 기기에서 표시·탭을 확인한다 (android/app/src/debug/kotlin/com/learnrun/app/debug/FriendPushPreview.kt)
+- [x] T053 [P] [US2] debug 메뉴에 "친구 알림 미리보기"(`FriendPushHandler`에 fixture data map 주입) 추가. FCM 연결 전에 기기에서 표시·탭을 확인한다 (android/app/src/debug/kotlin/com/learnrun/app/debug/FriendPushPreview.kt)
 
 **Checkpoint**: 서버 판정이 로그로, 앱 표시가 미리보기로 확인된다. 실제 전송은 Phase 6
 
