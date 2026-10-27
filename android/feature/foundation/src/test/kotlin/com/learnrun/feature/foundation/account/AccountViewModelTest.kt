@@ -126,9 +126,26 @@ class AccountViewModelTest {
         assertEquals(1, auth.deletionRequests)
         assertTrue(auth.confirmedTokens.isEmpty())
 
+        // 모두 지워진다는 확인을 체크하기 전에는 확정하지 않는다.
+        vm.confirmDeletionFinal()
+        assertTrue(auth.confirmedTokens.isEmpty())
+
+        vm.acknowledgeDeletion(true)
         vm.confirmDeletionFinal()
         assertEquals(listOf("confirm-token"), auth.confirmedTokens)
         assertNull(vm.state.value.deletionStep)
+    }
+
+    @Test
+    fun `첫 삭제 확인에서 로그아웃만 하기를 고르면 삭제를 멈추고 로그아웃 확인을 띄운다`() {
+        val vm = viewModel()
+
+        vm.startDeletion()
+        vm.logoutInsteadOfDeletion()
+
+        assertNull(vm.state.value.deletionStep)
+        assertEquals(LogoutDialog.CONFIRM, vm.state.value.logoutDialog)
+        assertEquals(0, auth.deletionRequests)
     }
 
     @Test

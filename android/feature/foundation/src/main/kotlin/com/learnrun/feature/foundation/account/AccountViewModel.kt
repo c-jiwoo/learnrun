@@ -49,6 +49,8 @@ data class AccountUiState(
     val nicknameSaved: Boolean = false,
     val logoutDialog: LogoutDialog? = null,
     val deletionStep: DeletionStep? = null,
+    // 두 번째 삭제 확인의 "모두 지워진다는 걸 확인했어요". 체크해야 삭제 키가 켜진다.
+    val deletionAcknowledged: Boolean = false,
     val problem: AccountProblem? = null,
 )
 
@@ -108,7 +110,16 @@ class AccountViewModel(
 
     fun dismissLogout() = mutableState.update { it.copy(logoutDialog = null, problem = null) }
 
-    fun startDeletion() = mutableState.update { it.copy(deletionStep = DeletionStep.FIRST_CONFIRM, problem = null) }
+    fun startDeletion() =
+        mutableState.update { it.copy(deletionStep = DeletionStep.FIRST_CONFIRM, deletionAcknowledged = false, problem = null) }
+
+    fun acknowledgeDeletion(value: Boolean) = mutableState.update { it.copy(deletionAcknowledged = value) }
+
+    /** 첫 삭제 확인에서 "로그아웃만 하기"를 고르면 삭제를 멈추고 로그아웃 확인으로 옮긴다. */
+    fun logoutInsteadOfDeletion() {
+        dismissDeletion()
+        requestLogout()
+    }
 
     /** 첫 확인. 서버에서 확인 토큰을 받아 두고 두 번째 확인을 띄운다. */
     fun confirmDeletionFirst() {
@@ -127,6 +138,7 @@ class AccountViewModel(
     }
 
     fun confirmDeletionFinal() {
+        if (!state.value.deletionAcknowledged) return
         val challenge = deletionChallenge ?: return startDeletion()
         launchAction {
             when (val result = auth.confirmDeletion(challenge.confirmationToken)) {
@@ -146,7 +158,7 @@ class AccountViewModel(
 
     fun dismissDeletion() {
         deletionChallenge = null
-        mutableState.update { it.copy(deletionStep = null) }
+        mutableState.update { it.copy(deletionStep = null, deletionAcknowledged = false) }
     }
 
     fun dismissProblem() = mutableState.update { it.copy(problem = null) }

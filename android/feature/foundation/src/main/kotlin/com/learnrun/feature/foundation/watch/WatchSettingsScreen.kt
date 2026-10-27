@@ -159,7 +159,7 @@ fun WatchSettingsScreen(
         LearnRunTopBar(
             title = stringResource(R.string.watch_settings_title),
             onBack = { onAction(WatchSettingsAction.Back) },
-            modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.sm),
+            modifier = Modifier.padding(vertical = spacing.sm),
             backButtonModifier = Modifier.testTag(WatchSettingsTestTags.BACK),
         )
         Column(

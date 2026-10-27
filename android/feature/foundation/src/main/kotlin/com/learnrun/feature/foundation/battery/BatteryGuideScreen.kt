@@ -1,30 +1,56 @@
 package com.learnrun.feature.foundation.battery
 
 import android.os.Build
-import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import com.learnrun.core.designsystem.component.enterUp
+import com.learnrun.feature.foundation.permission.readyTopBar
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
-import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
-import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.component.diorama.FirstRunHeading
+import com.learnrun.core.designsystem.component.diorama.FirstRunScaffold
+import com.learnrun.core.designsystem.component.diorama.FirstRunScene
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.port.PermissionStateProvider
 import com.learnrun.feature.foundation.R
+import com.learnrun.core.designsystem.R as DesignR
 
 object BatteryGuideTestTags {
     const val OPEN_BATTERY_SETTINGS = "battery_open_settings"
@@ -45,11 +71,15 @@ fun BatteryGuideRoute(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
     manufacturer: String = Build.MANUFACTURER,
+    onBack: (() -> Unit)? = null,
+    firstRun: Boolean = true,
 ) {
     BatteryGuideRoute(
         viewModel = viewModel { BatteryGuideViewModel(provider, manufacturer) },
         onFinished = onFinished,
         modifier = modifier,
+        onBack = onBack,
+        firstRun = firstRun,
     )
 }
 
@@ -59,6 +89,8 @@ fun BatteryGuideRoute(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
     launcherFactory: @Composable () -> BatterySettingsLauncher = { rememberBatterySettingsLauncher() },
+    onBack: (() -> Unit)? = null,
+    firstRun: Boolean = true,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val launcher by rememberUpdatedState(launcherFactory())
@@ -78,9 +110,16 @@ fun BatteryGuideRoute(
         onDone = viewModel::onDone,
         onSkip = viewModel::onSkip,
         modifier = modifier,
+        onBack = onBack,
+        firstRun = firstRun,
     )
 }
 
+/**
+ * 배터리 안내 화면(Figma 212). 위에 설정 순서 3단계 카드, 삼성이면 절전 예외 앱 안내, 아래에 "설정으로 가기"와 "나중에"를 둔다.
+ * "설정으로 가기"는 배터리 최적화 설정을 열고, 한 번 연 뒤에는 "설정했어요"로 바뀌어 [onDone]을 부른다.
+ * 삼성 안내를 누르면 앱 정보(배터리 '제한 없음')를 연다. [firstRun]이면 머리에 "출발 준비 2 / 2"를 둔다.
+ */
 @Composable
 fun BatteryGuideScreen(
     samsung: Boolean,
@@ -91,63 +130,179 @@ fun BatteryGuideScreen(
     onDone: () -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    firstRun: Boolean = true,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val stagger = LearnRunTheme.motion.staggerMillis
+    var opened by rememberSaveable { mutableStateOf(false) }
+    FirstRunScaffold(
+        scene = FirstRunScene.BATTERY,
+        modifier = modifier,
+        topBar = if (firstRun || onBack != null) readyTopBar(index = 1, onBack = onBack, showProgress = firstRun) else null,
+        bottomBar = {
+            AnimatedContent(targetState = opened, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "batteryCta") { done ->
+                if (done) {
+                    LearnRunKeycapButton(
+                        text = stringResource(R.string.battery_guide_done),
+                        onClick = onDone,
+                        enabled = !finishing,
+                        modifier = Modifier.testTag(BatteryGuideTestTags.DONE),
+                    )
+                } else {
+                    LearnRunKeycapButton(
+                        text = stringResource(R.string.battery_guide_open_settings),
+                        onClick = {
+                            opened = true
+                            onOpenBatterySettings()
+                        },
+                        enabled = !finishing,
+                        leadingIcon = DesignR.drawable.ic_lucide_external_link,
+                        modifier = Modifier.testTag(BatteryGuideTestTags.OPEN_BATTERY_SETTINGS),
+                    )
+                }
+            }
+            LearnRunTextLink(
+                text = stringResource(R.string.battery_guide_skip),
+                onClick = onSkip,
+                enabled = !finishing,
+                color = colors.textSecondary,
+                modifier = Modifier.testTag(BatteryGuideTestTags.SKIP),
+            )
+        },
     ) {
-        Text(text = stringResource(R.string.battery_guide_title), style = MaterialTheme.typography.headlineSmall)
-        Body(R.string.battery_guide_reason)
-        Body(R.string.battery_guide_steps)
-        LearnRunSecondaryButton(
-            text = stringResource(R.string.battery_guide_open_settings),
-            onClick = onOpenBatterySettings,
-            modifier = Modifier.testTag(BatteryGuideTestTags.OPEN_BATTERY_SETTINGS),
+        FirstRunHeading(
+            title = stringResource(R.string.battery_guide_title),
+            message = stringResource(R.string.battery_guide_reason),
+            modifier = Modifier.enterUp(),
+            titleStyle = LearnRunTheme.typography.headlineLarge,
+            messageStyle = LearnRunTheme.typography.bodySmall,
         )
+        LearnRunCard(
+            Modifier.fillMaxWidth().enterUp(delayMillis = stagger),
+            contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.xs),
+        ) {
+            BATTERY_STEPS.forEachIndexed { index, step ->
+                if (index > 0) HorizontalDivider(color = colors.line)
+                StepRow(number = index + 1, text = stringResource(step))
+            }
+        }
         if (settingsUnavailable) {
             Text(
                 text = stringResource(R.string.battery_guide_settings_unavailable),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag(BatteryGuideTestTags.SETTINGS_UNAVAILABLE),
+                style = LearnRunTheme.typography.bodySmall,
+                color = colors.cautionText,
+                modifier = Modifier.padding(horizontal = spacing.sm).testTag(BatteryGuideTestTags.SETTINGS_UNAVAILABLE),
             )
         }
         if (samsung) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.testTag(BatteryGuideTestTags.SAMSUNG),
-            ) {
-                Text(text = stringResource(R.string.battery_guide_samsung_title), style = MaterialTheme.typography.titleMedium)
-                Body(R.string.battery_guide_samsung_steps)
-                LearnRunSecondaryButton(
-                    text = stringResource(R.string.battery_guide_open_app_details),
-                    onClick = onOpenAppDetails,
-                    modifier = Modifier.testTag(BatteryGuideTestTags.OPEN_APP_DETAILS),
-                )
-            }
+            SamsungNote(onOpenAppDetails, Modifier.enterUp(delayMillis = stagger * 2))
         }
-        LearnRunPrimaryButton(
-            text = stringResource(R.string.battery_guide_done),
-            onClick = onDone,
-            enabled = !finishing,
-            modifier = Modifier.testTag(BatteryGuideTestTags.DONE),
+    }
+}
+
+private val BATTERY_STEPS = listOf(R.string.battery_guide_step_1, R.string.battery_guide_step_2, R.string.battery_guide_step_3)
+
+/** 설정 순서 한 줄: 번호 원과 할 일. */
+@Composable
+private fun StepRow(
+    number: Int,
+    text: String,
+) {
+    val colors = LearnRunTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = LearnRunTheme.sizes.secondaryButtonHeight),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(LearnRunTheme.sizes.radio)
+                    .clip(LearnRunTheme.shapes.circle)
+                    .background(colors.primary.brush()),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = number.toString(), style = LearnRunTheme.typography.numberSmall, color = colors.onAccent)
+        }
+        Text(text = text, style = LearnRunTheme.typography.label.copy(fontWeight = FontWeight.Normal), color = colors.textPrimary)
+    }
+}
+
+/** 삼성 휴대폰 안내. 누르면 앱 정보를 열어 배터리 '제한 없음'을 고르게 한다. */
+@Composable
+private fun SamsungNote(
+    onOpenAppDetails: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val lead = stringResource(R.string.battery_guide_samsung_lead)
+    val target = stringResource(R.string.battery_guide_samsung_target)
+    val note = stringResource(R.string.battery_guide_samsung_note, lead, target)
+    val bold = SpanStyle(fontWeight = FontWeight.Bold, color = colors.textPrimary)
+    val text =
+        buildAnnotatedString {
+            append(note)
+            note.indexOf(lead).takeIf { it >= 0 }?.let { addStyle(bold, it, it + lead.length) }
+            note.indexOf(target).takeIf { it >= 0 }?.let { addStyle(bold, it, it + target.length) }
+        }
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .testTag(BatteryGuideTestTags.SAMSUNG)
+                .clip(LearnRunTheme.shapes.inset)
+                .background(colors.surfaceTint)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.battery_guide_open_app_details),
+                    onClick = onOpenAppDetails,
+                ).testTag(BatteryGuideTestTags.OPEN_APP_DETAILS)
+                .padding(horizontal = spacing.section, vertical = spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        Icon(
+            painter = painterResource(DesignR.drawable.ic_lucide_smartphone),
+            contentDescription = null,
+            tint = colors.primaryText,
+            modifier = Modifier.padding(top = spacing.xxs).size(LearnRunTheme.sizes.icon),
         )
-        LearnRunTextButton(
-            text = stringResource(R.string.battery_guide_skip),
-            onClick = onSkip,
-            enabled = !finishing,
-            modifier = Modifier.testTag(BatteryGuideTestTags.SKIP),
+        Text(text = text, style = LearnRunTheme.typography.caption, color = colors.textStrong, modifier = Modifier.weight(1f))
+    }
+}
+
+@Preview(name = "삼성 · 출발 준비 2 / 2", widthDp = 390, heightDp = 844)
+@Composable
+private fun BatteryGuideScreenPreview() {
+    LearnRunTheme {
+        BatteryGuideScreen(
+            samsung = true,
+            finishing = false,
+            settingsUnavailable = false,
+            onOpenBatterySettings = {},
+            onOpenAppDetails = {},
+            onDone = {},
+            onSkip = {},
+            onBack = {},
         )
     }
 }
 
+@Preview(name = "설정 못 엶", widthDp = 390, heightDp = 1000)
 @Composable
-private fun Body(
-    @StringRes text: Int,
-) {
-    Text(
-        text = stringResource(text),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+private fun BatteryGuideUnavailablePreview() {
+    LearnRunTheme {
+        BatteryGuideScreen(
+            samsung = false,
+            finishing = false,
+            settingsUnavailable = true,
+            onOpenBatterySettings = {},
+            onOpenAppDetails = {},
+            onDone = {},
+            onSkip = {},
+            firstRun = false,
+        )
+    }
 }

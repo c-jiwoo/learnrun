@@ -1,27 +1,31 @@
 package com.learnrun.feature.interval.result
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunTag
+import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.interval.SegmentKind
 import com.learnrun.core.domain.model.run.Interval
 import com.learnrun.core.domain.model.run.IntervalSummary
 import com.learnrun.core.domain.model.run.IntervalVariant
-import com.learnrun.feature.interval.IntervalDimens
 import com.learnrun.feature.interval.R
 import kotlin.math.roundToInt
 
@@ -44,19 +48,15 @@ fun IntervalResultSection(
     modifier: Modifier = Modifier,
     heartRateFilling: Boolean = false,
 ) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
     val walkRun = summary.variant == IntervalVariant.WALK_RUN
     // 휴대폰+워치 기록만 최대 심박이 있다(data-model 4절).
     val watch = summary.maxHeartRate != null
     val work = intervals.filter { it.kind == SegmentKind.FAST || it.kind == SegmentKind.RECOVERY }.sortedBy { it.index }
-    Card(
-        modifier = modifier.fillMaxWidth().testTag(IntervalResultSectionTestTags.SECTION),
-        shape = RoundedCornerShape(IntervalDimens.largeCardRadius),
-    ) {
-        Column(
-            modifier = Modifier.padding(IntervalDimens.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(IntervalDimens.itemGap),
-        ) {
-            Text(text = stringResource(R.string.interval_result_title), style = MaterialTheme.typography.titleMedium)
+    LearnRunCard(modifier = modifier.fillMaxWidth().testTag(IntervalResultSectionTestTags.SECTION)) {
+        Text(text = stringResource(R.string.interval_result_title), color = colors.textPrimary, style = LearnRunTheme.typography.headline)
+        Column(modifier = Modifier.padding(top = spacing.sm)) {
             work.forEach { interval ->
                 val repetition = work.count { it.kind == interval.kind && it.index <= interval.index }
                 SegmentBar(
@@ -66,7 +66,17 @@ fun IntervalResultSection(
                     heartRateFilling = heartRateFilling,
                 )
             }
-            HorizontalDivider()
+        }
+        Column(
+            modifier =
+                Modifier
+                    .padding(top = spacing.md)
+                    .fillMaxWidth()
+                    .clip(LearnRunTheme.shapes.inset)
+                    .background(colors.field)
+                    .padding(horizontal = spacing.section, vertical = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
             SummaryRow(
                 stringResource(if (walkRun) R.string.interval_result_run_average else R.string.interval_result_fast_average),
                 percentText(summary.fastAverageRatio),
@@ -75,13 +85,9 @@ fun IntervalResultSection(
                 stringResource(if (walkRun) R.string.interval_result_walk_average else R.string.interval_result_recovery_average),
                 percentText(summary.recoveryAverageRatio),
             )
-            SummaryRow(stringResource(R.string.interval_result_pass_label), passText(summary.passed))
+            SummaryRow(stringResource(R.string.interval_result_pass_label), passText(summary.passed), passColor(summary.passed))
             notJudgedNotice(summary)?.let { notice ->
-                Text(
-                    text = stringResource(notice),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(text = stringResource(notice), color = colors.textSecondary, style = LearnRunTheme.typography.caption)
             }
         }
     }
@@ -94,66 +100,91 @@ private fun SegmentBar(
     watch: Boolean,
     heartRateFilling: Boolean,
 ) {
-    Column(modifier = Modifier.testTag(IntervalResultSectionTestTags.bar(interval.index))) {
+    val colors = LearnRunTheme.colors
+    val typography = LearnRunTheme.typography
+    val spacing = LearnRunTheme.spacing
+    val ratio = interval.inRangeTimeRatio
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = spacing.xs).testTag(IntervalResultSectionTestTags.bar(interval.index)),
+        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+    ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(IntervalDimens.itemGap),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = label, style = MaterialTheme.typography.bodyMedium)
-            val ratio = interval.inRangeTimeRatio
+            Text(text = label, color = colors.textPrimary, style = typography.label, modifier = Modifier.weight(1f))
+            // 판정 제외 구간에도 심박 비율을 보인다. 제외는 GPS·멈춤 때문이고 심박 분모는 구간 이동 시간이라 무관하다(data-model 3절).
+            if (watch && interval.startedAt != null) {
+                heartRateText(interval.inHeartRateRangeRatio, heartRateFilling)?.let { text ->
+                    Text(text = text, color = colors.textSecondary, style = typography.caption)
+                }
+            }
             when {
                 // FR-022: 제외 구간은 막대 대신 "판정 제외"를 보인다.
                 interval.excluded -> {
                     Text(
                         text = stringResource(R.string.interval_result_excluded),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.textSecondary,
+                        style = typography.labelSmall,
                     )
                 }
 
                 ratio != null -> {
-                    LinearProgressIndicator(progress = { ratio.toFloat() }, modifier = Modifier.weight(1f))
-                    Text(text = percentText(ratio), style = MaterialTheme.typography.bodyMedium)
+                    Text(text = percentText(ratio), color = colors.textPrimary, style = typography.numberSmall)
                 }
 
                 // 달리지 않은 구간(PLANNED)은 막대 없이 빈 값으로 둔다.
                 else -> {
                     Text(
                         text = stringResource(R.string.interval_result_no_value),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.textDisabled,
+                        style = typography.numberSmall,
                     )
                 }
             }
-            // 판정 제외 구간에도 심박 비율을 보인다. 제외는 GPS·멈춤 때문이고 심박 분모는 구간 이동 시간이라 무관하다(data-model 3절).
-            if (watch && interval.startedAt != null) {
-                heartRateText(interval.inHeartRateRangeRatio, heartRateFilling)?.let { text ->
-                    Text(text = text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
         }
+        if (!interval.excluded && ratio != null) RatioBar(ratio, barColorOf(interval.kind))
         if (interval.adjusted) AdjustedRow(interval)
+    }
+}
+
+/** 목표 범위 안에 있던 비율 막대. 오목한 홈 위에 구간 색을 채운다. */
+@Composable
+private fun RatioBar(
+    ratio: Double,
+    color: Color,
+) {
+    val shape = LearnRunTheme.shapes.pill
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(LearnRunTheme.sizes.progressBar)
+            .clip(shape)
+            .background(LearnRunTheme.colors.surfaceSunken),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(ratio.toFloat().coerceIn(0f, 1f))
+                .fillMaxHeight()
+                .clip(shape)
+                .background(color),
+        )
     }
 }
 
 @Composable
 private fun AdjustedRow(interval: Interval) {
-    Row(horizontalArrangement = Arrangement.spacedBy(IntervalDimens.itemGap)) {
-        Text(
-            text = stringResource(R.string.interval_result_adjusted),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.secondary,
-        )
+    Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        LearnRunTag(text = stringResource(R.string.interval_result_adjusted), tone = LearnRunTagTone.WARNING)
         // 피로 조정은 목표가 바뀌고, 과강도로 끊은 구간은 목표가 그대로라 목표를 따로 보이지 않는다.
         val pace = interval.targetPace
         if (pace != null && pace != interval.originalTargetPace) {
             val time = LocalTimeFormatter.current
             Text(
                 text = stringResource(R.string.interval_result_adjusted_target, time.pace(pace.fastSecPerKm), time.pace(pace.slowSecPerKm)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = LearnRunTheme.colors.textSecondary,
+                style = LearnRunTheme.typography.caption,
             )
         }
     }
@@ -163,12 +194,31 @@ private fun AdjustedRow(interval: Interval) {
 private fun SummaryRow(
     label: String,
     value: String,
+    valueColor: Color = LearnRunTheme.colors.textPrimary,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(IntervalDimens.itemGap)) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text = value, style = MaterialTheme.typography.bodyMedium)
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = label,
+            color = LearnRunTheme.colors.textStrong,
+            style = LearnRunTheme.typography.labelSmall,
+            modifier = Modifier.weight(1f),
+        )
+        Text(text = value, color = valueColor, style = LearnRunTheme.typography.label)
     }
 }
+
+@Composable
+private fun passColor(passed: Boolean?): Color =
+    when (passed) {
+        true -> LearnRunTheme.colors.successText
+        false -> LearnRunTheme.colors.cautionText
+        null -> LearnRunTheme.colors.textSecondary
+    }
+
+// 빠른 구간은 인터벌 빠른 색, 회복 구간은 쉬운 구간 색으로 채운다.
+@Composable
+private fun barColorOf(kind: SegmentKind): Color =
+    if (kind == SegmentKind.FAST) LearnRunTheme.colors.intervalFast else LearnRunTheme.colors.intervalEasy
 
 // 심박 비율이 있으면 비율, 없고 013 보충 중이면 "심박 채우는 중", 끝내 못 채웠으면 빈칸(null).
 @Composable

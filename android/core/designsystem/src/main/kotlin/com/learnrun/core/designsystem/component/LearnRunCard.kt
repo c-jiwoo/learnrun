@@ -2,54 +2,56 @@ package com.learnrun.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
-/**
- * toy 카드(DESIGN.md 공용 UI `LearnRunCard`). 흰 면 아래에 같은 모양의 `cardLip`을 `elevation.card.lip` 두께만큼 깐다.
- * 퍼지는 그림자는 아직 그리지 않는다. 카드 안 항목 간격은 `spacing.sm`이다.
- */
+/** 두꺼운 아랫단(lip)이 있는 흰 toy 카드. lip은 누르기 전후가 같다. 항목 사이 간격은 [verticalArrangement]로 정한다. */
 @Composable
 fun LearnRunCard(
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(LearnRunTheme.spacing.cardPadding),
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = LearnRunTheme.colors
     val shape = LearnRunTheme.shapes.card
-    Box(
+    Column(
         modifier =
             modifier
-                .fillMaxWidth()
-                .background(colors.cardLip, shape)
-                .padding(bottom = LearnRunTheme.elevation.card.lip),
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .background(colors.surface, shape)
-                    .padding(LearnRunTheme.spacing.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
-            content = content,
-        )
+                .keycap(shape, LearnRunTheme.colors.cardLip, LearnRunTheme.elevation.card)
+                .clip(shape)
+                .background(LearnRunTheme.colors.surface)
+                .padding(contentPadding),
+        verticalArrangement = verticalArrangement,
+        content = content,
+    )
+}
+
+@Preview(name = "기본")
+@Composable
+private fun LearnRunCardPreview() {
+    PreviewScreen {
+        LearnRunCard(Modifier.fillMaxWidth()) {
+            Text("오늘의 달리기", style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+            Text("22분을 쉬지 않고 이어 달려요", style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
+        }
     }
 }
 
-@Preview(name = "카드 · 기본", widthDp = 390, showBackground = true, backgroundColor = 0xFFF7F8FF)
+@Preview(name = "안쪽 여백 없음")
 @Composable
-private fun LearnRunCardPreview() {
-    LearnRunTheme(darkTheme = false) {
-        LearnRunCard(modifier = Modifier.padding(LearnRunTheme.spacing.screenHorizontal)) {
-            Text(text = "다음에 고칠 점", style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
-            Text(text = "지금처럼 달려요.", style = LearnRunTheme.typography.body, color = LearnRunTheme.colors.textSecondary)
+private fun LearnRunCardNoPaddingPreview() {
+    PreviewScreen {
+        LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues()) {
+            Text("지도처럼 카드를 꽉 채우는 내용", style = LearnRunTheme.typography.body)
         }
     }
 }

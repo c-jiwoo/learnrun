@@ -69,11 +69,10 @@ class SignupFlowTest {
         composeRule.onNodeWithTag(SignupTestTags.NICKNAME_FIELD).performTextInput(text)
     }
 
+    // 생년월일 단계는 지금 화면 흐름에서 건너뛴다(Figma 흐름, 테스트용). 닉네임 다음이 바로 동의다.
     private fun goToConsent() {
         tap(SignupTestTags.GOOGLE_BUTTON)
         typeNickname("러너01")
-        tap(SignupTestTags.NEXT)
-        composeRule.onNodeWithTag(SignupTestTags.BIRTH_DATE_FIELD).performTextInput("19950301")
         tap(SignupTestTags.NEXT)
         composeRule.onNodeWithTag(SignupConsentTestTags.STEP).assertIsDisplayed()
     }
@@ -95,7 +94,7 @@ class SignupFlowTest {
 
         typeNickname("러너01")
         tap(SignupTestTags.NEXT)
-        composeRule.onNodeWithTag(SignupTestTags.BIRTH_DATE).assertIsDisplayed()
+        composeRule.onNodeWithTag(SignupConsentTestTags.STEP).assertIsDisplayed()
     }
 
     @Test
@@ -124,8 +123,10 @@ class SignupFlowTest {
         assertTrue(auth.signIns.none { it != null })
     }
 
+    // "동의하고 시작하기"가 필수 항목에 동의하므로, 거절 안내는 서버가 필수 동의 없음으로 거절했을 때 나온다.
     @Test
     fun rejectingRequiredConsentOffersReconsentAndCancel() {
+        auth.rejectConsent = true
         launch()
         goToConsent()
 
@@ -140,7 +141,6 @@ class SignupFlowTest {
         tap(SignupConsentTestTags.SUBMIT)
         composeRule.onNodeWithTag(SignupConsentTestTags.CANCEL).performClick()
         composeRule.onNodeWithTag(SignupTestTags.LOGIN).assertIsDisplayed()
-        assertTrue(auth.signIns.none { it != null })
     }
 
     private class FakeCredentials : GoogleCredentialRequester {
@@ -169,6 +169,7 @@ class SignupFlowTest {
 
     private class FakeAuth : AuthRepository {
         val signIns = mutableListOf<SignupInput?>()
+        var rejectConsent = false
 
         override fun observeSession(): Flow<Session?> = flowOf(null)
 
@@ -179,6 +180,8 @@ class SignupFlowTest {
             signIns += signup
             return if (signup == null) {
                 DomainResult.Failure(DomainError.Conflict("SIGNUP_REQUIRED"))
+            } else if (rejectConsent) {
+                DomainResult.Failure(DomainError.ConsentRequired(ConsentKind.AI_FEEDBACK))
             } else {
                 DomainResult.Success(Session(USER_ID, null))
             }
