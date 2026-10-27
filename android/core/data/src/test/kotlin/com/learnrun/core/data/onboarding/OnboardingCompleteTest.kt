@@ -21,6 +21,7 @@ import com.learnrun.core.domain.onboarding.OnboardingStep
 import com.learnrun.core.domain.onboarding.ReminderOutcome
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.onboarding.FakeWeightRecordRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -58,7 +59,14 @@ class OnboardingCompleteTest {
     @Before
     fun setUp() {
         account = TestAccount.open()
-        repository = OnboardingRepositoryImpl(account.databases, OutboxWriter(SeededIdGenerator(5)), NotStartedApi, clock)
+        repository =
+            OnboardingRepositoryImpl(
+                account.databases,
+                OutboxWriter(SeededIdGenerator(5)),
+                NotStartedApi,
+                clock,
+                FakeWeightRecordRepository(),
+            )
     }
 
     @After
