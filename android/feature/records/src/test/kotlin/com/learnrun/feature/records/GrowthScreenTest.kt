@@ -1,0 +1,399 @@
+package com.learnrun.feature.records
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.learnrun.core.designsystem.chart.ChartSemantics
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.records.GrowthMetric
+import com.learnrun.core.domain.records.GrowthPoint
+import com.learnrun.core.domain.records.GrowthSeries
+import com.learnrun.core.domain.records.GrowthSeriesBuilder
+import com.learnrun.core.domain.records.GrowthValueState
+import com.learnrun.core.domain.records.GrowthView
+import com.learnrun.core.domain.records.SeriesKey
+import com.learnrun.core.domain.records.StageNumbers
+import com.learnrun.core.fixtures.records.RecordsScenario
+import com.learnrun.core.fixtures.records.RecordsScenarios
+import com.learnrun.feature.records.growth.GrowthScreen
+import com.learnrun.feature.records.growth.GrowthState
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.TimeZone
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = android.app.Application::class)
+class GrowthScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun show(view: GrowthView) {
+        compose.setContent { LearnRunTheme { GrowthScreen(GrowthState(view), {}, {}, {}) } }
+    }
+
+    private fun visible(text: String) {
+        compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+    }
+
+    private fun chart(
+        metric: GrowthMetric,
+        configuration: String = "null",
+        points: Int,
+        segments: Int,
+    ) {
+        compose
+            .onNodeWithTag("growth_chart_${metric}_$configuration")
+            .performScrollTo()
+            .assert(SemanticsMatcher.expectValue(ChartSemantics.PointCount, points))
+            .assert(SemanticsMatcher.expectValue(ChartSemantics.SegmentCount, segments))
+    }
+
+    @Test
+    fun `saved Seoul start date survives device timezone change in chart and point details`() {
+        val bundle = RecordsScenarios.generate(RecordsScenario.SINGLE_POINT).foundation
+        val run = bundle.runs.single()
+        val view = GrowthSeriesBuilder().build(bundle.runs, bundle.measurements, bundle.stageState, emptyList())
+        val previousZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"))
+            show(view)
+            val chart = compose.onNodeWithTag("growth_chart_ASSESSMENT_SUSTAINED_COMFORTABLE").performScrollTo()
+            val description = chart.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+            assertTrue(description, description.contains(run.start.localDate.toString()))
+            compose.onNodeWithTag("growth_point_${run.id}_ASSESSMENT_SUSTAINED").performScrollTo().performClick()
+            visible("시작 ${run.start.localDate} 07:00 Asia/Seoul")
+            compose.onNodeWithText("UTC", substring = true).assertDoesNotExist()
+            compose.onNodeWithText(run.startedAt.toString(), substring = true).assertDoesNotExist()
+        } finally {
+            TimeZone.setDefault(previousZone)
+        }
+    }
+
+    @Test
+    fun `legacy UI point without saved date metadata explicitly reports missing date`() {
+        val bundle = RecordsScenarios.generate(RecordsScenario.SINGLE_POINT).foundation
+        val run = bundle.runs.single()
+        val key = SeriesKey(Axis.DURATION, GrowthMetric.ASSESSMENT_SUSTAINED, null, bundle.measurements.single().configuration)
+        val point = growthPoint(run, key, 600_000.0).copy(localDate = null, zoneId = null)
+        show(growthView(Axis.DURATION, listOf(GrowthSeries(key, listOf(point), true))))
+        compose.onNodeWithTag("growth_point_${run.id}_ASSESSMENT_SUSTAINED").performScrollTo().performClick()
+        visible("시작 날짜 정보 없음")
+        compose.onNodeWithText(run.startedAt.toString(), substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `DURATION_SPLIT CONFIG_SPLIT keep configuration charts and challenge moving separate`() {
+        val source = RecordsScenarios.generate(RecordsScenario.CONFIG_SPLIT).foundation
+        val series =
+            source.measurements.map { measurement ->
+                val run = source.runs.single { it.id == measurement.runId }
+                val key = SeriesKey(Axis.DURATION, GrowthMetric.ASSESSMENT_SUSTAINED, null, measurement.configuration)
+                GrowthSeries(
+                    key,
+                    listOf(
+                        growthPoint(run, key, measurement.sustainedMs.toDouble()).copy(
+                            measurementId = measurement.id,
+                            isFirstValid = true,
+                            isLatestValid = true,
+                        ),
+                    ),
+                    true,
+                )
+            }
+        val challenge =
+            RecordsScenarios
+                .generate(RecordsScenario.DURATION_SPLIT)
+                .foundation.runs
+                .single { it.kind == RunKind.CHALLENGE }
+        val moving = SeriesKey(Axis.DURATION, GrowthMetric.CHALLENGE_MOVING, null, null)
+        show(
+            growthView(
+                Axis.DURATION,
+                series + GrowthSeries(moving, listOf(growthPoint(challenge, moving, challenge.tracking.movingMs.toDouble())), true),
+            ).copy(ladderHistory = source.ladderReplacements),
+        )
+        chart(GrowthMetric.ASSESSMENT_SUSTAINED, "WALK_RUN", 1, 0)
+        chart(GrowthMetric.ASSESSMENT_SUSTAINED, "COMFORTABLE", 1, 0)
+        chart(GrowthMetric.CHALLENGE_MOVING, points = 1, segments = 0)
+        compose.onNodeWithText("도전 기록이 없어요").assertDoesNotExist()
+        val history = source.ladderReplacements.single()
+        visible("적용 주 ${history.appliedWeek} · 시작 ${history.newStartStageNumber}단계")
+        compose.onAllNodesWithText("두 배", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("쉬지 않고 달린 시간", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("실력 재기", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `RECORD_SPLIT estimates never connect and failed incomplete run keeps saved details`() {
+        val source = RecordsScenarios.generate(RecordsScenario.RECORD_SPLIT).foundation
+        val actualKey = SeriesKey(Axis.RECORD, GrowthMetric.RECORD_ACTUAL, 5_000.0, null)
+        val estimateKey = actualKey.copy(metric = GrowthMetric.RECORD_ESTIMATE)
+        val actual = source.runs.single { it.tracking.distanceMeters == 5_000.0 }
+        val incomplete = source.runs.single { it.tracking.distanceMeters == 4_000.0 }
+        val estimates =
+            listOf(source, RecordsScenarios.generate(RecordsScenario.RECORD_SPLIT, seed = RecordsScenarios.SEED + 1).foundation)
+                .map { bundle ->
+                    val measurement = bundle.measurements.single()
+                    growthPoint(
+                        bundle.runs.single { it.id == measurement.runId },
+                        estimateKey,
+                        measurement.estimatedTargetTimeMs!!.toDouble(),
+                    ).copy(measurementId = measurement.id, estimateSourceDistanceMeters = measurement.distanceMeters)
+                }
+        show(
+            growthView(
+                Axis.RECORD,
+                listOf(
+                    GrowthSeries(
+                        actualKey,
+                        listOf(
+                            growthPoint(
+                                actual,
+                                actualKey,
+                                actual.report!!
+                                    .targetDistanceMeasurement!!
+                                    .movingMs
+                                    .toDouble(),
+                            ),
+                            growthPoint(incomplete, actualKey, null).copy(valueState = GrowthValueState.INCOMPLETE),
+                        ),
+                        true,
+                    ),
+                    // 렌더러도 예상 계열을 점으로만 그려야 한다.
+                    GrowthSeries(estimateKey, estimates, true),
+                ),
+            ),
+        )
+        chart(GrowthMetric.RECORD_ACTUAL, points = 1, segments = 0)
+        chart(GrowthMetric.RECORD_ESTIMATE, points = 2, segments = 0)
+        visible("실측 완주 기록은 시간이 짧을수록 좋아요")
+        compose.onAllNodesWithText("예상 · 측정 거리 3.00 km").assertCountEquals(2)
+        compose.onNodeWithTag("growth_point_${incomplete.id}_${GrowthMetric.RECORD_ACTUAL}").performScrollTo().performClick()
+        visible("저장된 값 · 미완주")
+        visible("당시 목표 ${goalText(incomplete.goalSnapshot.goal)}")
+        visible("도전 목표 ${goalText(incomplete.start.challengeGoal)}")
+        visible("당시 현재 ${incomplete.start.currentStageNumber}단계 · 선택 ${incomplete.start.selectedStageNumber}단계")
+        visible("도전 대상 ${incomplete.start.challengeStageNumber}단계")
+        visible("미통과 · 승급 반영 안 됨")
+    }
+
+    @Test
+    fun `selected live point updates details and removal clears selection before reintroduction`() {
+        val bundle = RecordsScenarios.generate(RecordsScenario.RECORD_CALCULATING).foundation
+        val pending = bundle.runs.single { it.kind == RunKind.CHALLENGE }
+        val key = SeriesKey(Axis.RECORD, GrowthMetric.RECORD_ACTUAL, 5_000.0, null)
+        val point = growthPoint(pending, key, null).copy(valueState = GrowthValueState.CALCULATING)
+        val completed =
+            RecordsScenarios
+                .generate(RecordsScenario.RECORD_SPLIT, seed = RecordsScenarios.SEED + 1)
+                .foundation.runs
+                .first { it.kind == RunKind.CHALLENGE }
+        val measured = completed.report!!.targetDistanceMeasurement!!
+        val remaining = growthPoint(completed, key, measured.movingMs.toDouble())
+        val series = GrowthSeries(key, listOf(point, remaining), true)
+        val view = mutableStateOf(growthView(Axis.RECORD, listOf(series)))
+        compose.setContent { LearnRunTheme { GrowthScreen(GrowthState(view.value), {}, {}, {}) } }
+        val tag = "growth_point_${pending.id}_${GrowthMetric.RECORD_ACTUAL}"
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        visible("저장된 값 · 계산 중")
+        val supplemented =
+            series.copy(
+                points = listOf(point.copy(value = measured.movingMs.toDouble(), valueState = GrowthValueState.VALUE), remaining),
+            )
+        compose.runOnIdle { view.value = view.value.copy(series = listOf(supplemented)) }
+        visible("저장된 값 · ${durationText(measured.movingMs)}")
+        compose.onNodeWithText("저장된 값 · 계산 중").assertDoesNotExist()
+        compose.runOnIdle { view.value = view.value.copy(series = listOf(series.copy(points = listOf(remaining)))) }
+        compose.onNodeWithText("저장된 값", substring = true).assertDoesNotExist()
+        compose.runOnIdle { view.value = view.value.copy(series = listOf(supplemented)) }
+        compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("저장된 값", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag(tag).performClick()
+        visible("저장된 값 · ${durationText(measured.movingMs)}")
+    }
+
+    @Test
+    fun `RECORD_CALCULATING pending value and pending judgement stay distinct and break line`() {
+        val bundle = RecordsScenarios.generate(RecordsScenario.RECORD_CALCULATING).foundation
+        val pending = bundle.runs.single { it.kind == RunKind.CHALLENGE }
+        val key = SeriesKey(Axis.RECORD, GrowthMetric.RECORD_ACTUAL, 5_000.0, null)
+        show(
+            growthView(
+                Axis.RECORD,
+                listOf(
+                    GrowthSeries(
+                        key,
+                        listOf(
+                            growthPoint(pending, key, null).copy(valueState = GrowthValueState.CALCULATING),
+                        ),
+                        true,
+                    ),
+                ),
+            ),
+        )
+        chart(GrowthMetric.RECORD_ACTUAL, points = 0, segments = 0)
+        compose.onNodeWithTag("growth_point_${pending.id}_${GrowthMetric.RECORD_ACTUAL}").performScrollTo().performClick()
+        visible("저장된 값 · 계산 중")
+        visible("판정 중 · 승급 반영 안 됨")
+        visible("실측 완주 기록이 없어요")
+    }
+
+    @Test
+    fun `MISSING_INFO leaves chart gap instead of replacing missing value with moving time`() {
+        val missing = RecordsScenarios.generate(RecordsScenario.MISSING_INFO)
+        val row = missing.legacyMeasurements.single { it.sustainedMs == null }
+        val key = SeriesKey(Axis.DURATION, GrowthMetric.ASSESSMENT_SUSTAINED, null, row.configuration)
+        val first = RecordsScenarios.generate(RecordsScenario.SINGLE_POINT).foundation
+        val latest = RecordsScenarios.generate(RecordsScenario.KEEP_LADDER, seed = RecordsScenarios.SEED + 1).foundation
+        val latestMeasurement = latest.measurements.maxBy { it.measuredAt }
+        val points =
+            listOf(
+                growthPoint(
+                    first.runs.single(),
+                    key,
+                    first.measurements
+                        .single()
+                        .sustainedMs
+                        .toDouble(),
+                ),
+                growthPoint(missing.foundation.runs.single { it.id == row.runId }, key, null)
+                    .copy(valueState = GrowthValueState.MISSING_MEASUREMENT_INFO),
+                growthPoint(latest.runs.single { it.id == latestMeasurement.runId }, key, latestMeasurement.sustainedMs.toDouble()),
+            )
+        show(growthView(Axis.DURATION, listOf(GrowthSeries(key, points, true))))
+        chart(GrowthMetric.ASSESSMENT_SUSTAINED, "COMFORTABLE", points = 2, segments = 0)
+        visible("측정 정보가 부족한 기록은 비교 선에서 제외했어요")
+    }
+
+    @Test
+    fun `DISTANCE_LINE keeps existing normal distance growth connected`() {
+        val bundle = RecordsScenarios.generate(RecordsScenario.DISTANCE_LINE).foundation
+        val key = SeriesKey(Axis.DISTANCE, GrowthMetric.DISTANCE, null, null)
+        show(
+            growthView(
+                Axis.DISTANCE,
+                listOf(
+                    GrowthSeries(
+                        key,
+                        bundle.runs.map { growthPoint(it, key, it.tracking.distanceMeters) },
+                        true,
+                    ),
+                ),
+            ),
+        )
+        chart(GrowthMetric.DISTANCE, points = 4, segments = 3)
+    }
+
+    @Test
+    fun `MISSING_INFO original legacy measurement rows have no plotted fallback values`() {
+        val fixture = RecordsScenarios.generate(RecordsScenario.MISSING_INFO)
+        val series =
+            fixture.legacyMeasurements.map { row ->
+                val key = SeriesKey(Axis.DURATION, GrowthMetric.ASSESSMENT_SUSTAINED, null, row.configuration)
+                val point =
+                    growthPoint(fixture.foundation.runs.single { it.id == row.runId }, key, null)
+                        .copy(valueState = GrowthValueState.MISSING_MEASUREMENT_INFO, measurementId = row.id)
+                GrowthSeries(key, listOf(point), true)
+            }
+        show(growthView(Axis.DURATION, series))
+        chart(GrowthMetric.ASSESSMENT_SUSTAINED, points = 0, segments = 0)
+        chart(GrowthMetric.ASSESSMENT_SUSTAINED, "COMFORTABLE", points = 0, segments = 0)
+        compose.onAllNodesWithText("측정 정보가 부족한 기록은 비교 선에서 제외했어요").assertCountEquals(2)
+    }
+
+    @Test
+    fun `LATE_OLD_LADDER keeps saved passed result without promoting new ladder`() {
+        val bundle = RecordsScenarios.generate(RecordsScenario.LATE_OLD_LADDER).foundation
+        val oldRun = bundle.runs.single { it.kind == RunKind.CHALLENGE }
+        val key = SeriesKey(oldRun.start.axis, GrowthMetric.CHALLENGE_MOVING, null, null)
+        show(
+            growthView(key.axis, listOf(GrowthSeries(key, listOf(growthPoint(oldRun, key, oldRun.tracking.movingMs.toDouble())), true)))
+                .copy(ladderHistory = bundle.ladderReplacements),
+        )
+        compose.onNodeWithTag("growth_point_${oldRun.id}_${GrowthMetric.CHALLENGE_MOVING}").performScrollTo().performClick()
+        visible("통과 · 승급 반영 안 됨")
+        visible("당시 목표 ${goalText(oldRun.goalSnapshot.goal)}")
+        val history = bundle.ladderReplacements.single()
+        visible("적용 주 ${history.appliedWeek} · 시작 ${history.newStartStageNumber}단계")
+    }
+
+    @Test
+    fun `SINGLE_POINT shows first latest markers and no challenge or remeasurement action`() {
+        val bundle = RecordsScenarios.generate(RecordsScenario.SINGLE_POINT).foundation
+        val measurement = bundle.measurements.single()
+        val key = SeriesKey(Axis.DURATION, GrowthMetric.ASSESSMENT_SUSTAINED, null, measurement.configuration)
+        show(
+            growthView(
+                Axis.DURATION,
+                listOf(
+                    GrowthSeries(
+                        key,
+                        listOf(
+                            growthPoint(
+                                bundle.runs.single(),
+                                key,
+                                measurement.sustainedMs.toDouble(),
+                            ).copy(isFirstValid = true, isLatestValid = true),
+                        ),
+                        true,
+                    ),
+                ),
+            ),
+        )
+        chart(GrowthMetric.ASSESSMENT_SUSTAINED, "COMFORTABLE", 1, 0)
+        visible("비교할 기록이 더 쌓이면 추이를 볼 수 있어요")
+        visible("도전 기록이 없어요")
+        compose.onNodeWithText("첫 측정 · 최근 측정", substring = true).assertExists()
+    }
+}
+
+internal fun growthPoint(
+    run: RunRecord,
+    key: SeriesKey,
+    value: Double?,
+) = GrowthPoint(
+    key,
+    run.id,
+    null,
+    run.startedAt,
+    value,
+    GrowthValueState.VALUE,
+    run.judgement.status,
+    false,
+    false,
+    run.start.ladderId,
+    StageNumbers(run.start.currentStageNumber, run.start.selectedStageNumber, run.start.challengeStageNumber),
+    run.goalSnapshot.goal,
+    run.start.challengeGoal,
+    run.judgement.promotionApplied,
+    null,
+    localDate = run.start.localDate,
+    zoneId = run.start.zoneId,
+)
+
+internal fun growthView(
+    axis: Axis,
+    series: List<GrowthSeries> = emptyList(),
+) = GrowthView(
+    axis,
+    if (axis == Axis.RECORD) 5_000.0 else null,
+    listOf(Axis.DURATION, Axis.DISTANCE, Axis.RECORD),
+    listOf(3_000.0, 5_000.0),
+    series,
+    emptyList(),
+)
