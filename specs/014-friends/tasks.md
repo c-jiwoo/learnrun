@@ -207,6 +207,7 @@ Epic: S15P31E104-250
 - **nginx 공개 경로**: 001 research 12절은 공개 경로를 `/api/`와 webhook으로 정했다. T041이 `/f/`와 `/.well-known/assetlinks.json` 정적 경로를 더하므로 001(인프라) 담당 확인이 필요하다.
 - **디자인**: `docs/design/screens.md`에 친구 화면 노드가 없다(T004).
 - **로그아웃 때 push 기기 삭제(T075)**: 001 로그아웃이 인증 token을 먼저 지워 앱이 `DELETE /me/push-devices/{deviceId}`를 보낼 수 없다. 그래서 로그아웃하면 이 기기 FCM token을 지우고(`FirebaseMessaging.deleteToken`), 서버는 다음 전송의 `UNREGISTERED`로 행을 지운다. 그 사이 도착한 메시지는 앱이 accountHint로 버린다. 001 로그아웃 흐름에 "token 삭제 전 콜백"이 생기면 `DELETE`로 바꾼다(001 담당 확인).
+- **012 테스트 수정(T062)**: 012 `EngagementMigrationTest`가 "push_devices 표가 없다"를 전체 migration 뒤에 검사해 014 `V31__push_devices.sql`과 부딪혔다. 012가 이 표를 만들지 않는다는 원래 뜻대로 V27까지 올린 DB에서만 검사하게 그 한 줄만 고쳤다(012 담당에게 알림).
 
 ### Within Each User Story
 
