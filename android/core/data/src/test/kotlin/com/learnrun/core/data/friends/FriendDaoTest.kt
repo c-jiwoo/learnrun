@@ -106,7 +106,7 @@ class FriendDaoTest {
         fun code(value: String) =
             FriendCodeEntity(
                 code = value,
-                shareUrl = "https://k15e104.p.ssafy.io/f/$value",
+                shareUrl = "https://learn-run.run/f/$value",
                 issuedAt = Instant.EPOCH,
                 fetchedAt = Instant.EPOCH,
             )
