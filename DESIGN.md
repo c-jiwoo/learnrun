@@ -241,6 +241,7 @@ LearnRunTheme {
 | `display` | Jua | Regular(400) | 32 | 38 | -0.01 |
 | `headlineLarge` | Jua | Regular(400) | 27 | 32 | -0.01 |
 | `headline` | Jua | Regular(400) | 23 | 27 | -0.01 |
+| `headlineSmall` | Jua | Regular(400) | 19 | 22 | -0.01 |
 | `title` | Noto Sans KR | Bold(700) | 16 | 16 × 1.35 | 기본값 |
 | `body` | Noto Sans KR | Normal(400) | 15 | 15 × 1.45 | 기본값 |
 | `bodySmall` | Noto Sans KR | Normal(400) | 13 | 13 × 1.45 | 기본값 |

@@ -176,7 +176,7 @@ private fun ColumnScope.SheetContent(
                 Text(
                     stringResource(if (goal.axis == Axis.RECORD) R.string.stage_home_sheet_suffix_record else R.string.stage_home_sheet_suffix),
                     color = colors.textPrimary,
-                    style = LearnRunTheme.typography.title,
+                    style = LearnRunTheme.typography.headlineSmall,
                 )
             }
             Row(
