@@ -153,6 +153,32 @@ docker logs --tail=3 learnrun-server-1                                          
 - 공개 인터페이스로 안 열리는지: `ss -ltnp | grep 3001`이 `100.117.255.125:3001`만 보여야 한다.
 - 설정을 바꾼 뒤(`git pull`): `alloy/`·`loki/`·`grafana/provisioning/`은 폴더째 붙어 있어 `docker compose restart <서비스>`로 반영한다. 이미지 버전을 바꿨으면 `docker compose up -d`.
 
+### 지표·알림(016 US2)
+
+같은 compose에 Prometheus·node-exporter·postgres-exporter를 더하고, Grafana에 Prometheus 데이터소스·대시보드 4개(`Learn Run` 폴더)·알림 3개를 provisioning으로 붙인다(specs/016-admin-console research R8~R10). 지표는 API 서버 관리 포트(`server:8081`, publish 안 함)와 Jenkins `/jenkins/prometheus/`에서 긁는다.
+
+```bash
+cd /home/ubuntu/workspace/S15P31E104/infra
+# 1) postgres-exporter 읽기 계정. 슈퍼유저가 아니라 pg_monitor 역할만 준다.
+P=$(openssl rand -hex 16)
+docker exec -i learnrun-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d learnrun' <<SQL
+CREATE ROLE learnrun_monitor LOGIN PASSWORD '$P';
+GRANT pg_monitor TO learnrun_monitor;
+SQL
+cp -n observability/postgres-exporter.env.example observability/postgres-exporter.env
+sed -i "s/CHANGE_ME/$P/" observability/postgres-exporter.env
+
+# 2) 알림 webhook(Jenkins 알림과 같은 Mattermost 채널)
+grep -q '^MATTERMOST_WEBHOOK_URL=.' observability/observability.env || \
+  sed -i "s|^MATTERMOST_WEBHOOK_URL=.*|MATTERMOST_WEBHOOK_URL=$(grep ^MATTERMOST_WEBHOOK_URL= jenkins/jenkins.env | cut -d= -f2-)|" observability/observability.env
+
+# 3) 띄우기. 서버 관리 포트가 열린 이미지가 dev에 배포돼 있어야 learnrun-server 지표가 모인다.
+cd observability && docker compose up -d && docker compose ps
+```
+
+- 확인: Grafana → Dashboards → Learn Run에 API·Host·PostgreSQL·Logs가 있고, Alerting → Alert rules에 규칙 세 개가 있다.
+- `prometheus/`·`grafana/dashboards/`도 폴더째 붙어 있어 `git pull` 뒤 `docker compose restart prometheus grafana`로 반영한다.
+
 ## 배포와 되돌리기
 
 `dev`에 머지되고 `server/`(또는 `shared/`)가 바뀌었으면 Jenkins가 `learnrun-server:<commit>` 이미지를 만들고 `dev-server/deploy.sh`로 올린다. 새 이미지는 먼저 후보 컨테이너(127.0.0.1:18080)로 띄워 health(`GET /api/v1/consent-documents`)를 보고, 2분 안에 안 뜨면 후보만 지우고 지금 서버는 그대로 둔다. 통과했을 때만 `current`로 바꾸고, 교체 뒤에 실패하면 `previous`로 되돌린다. 손으로 특정 버전으로 돌릴 때도 같은 스크립트를 쓴다.

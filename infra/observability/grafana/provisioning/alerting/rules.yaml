@@ -1,0 +1,126 @@
+# 016 알림 규칙(research R10, spec FR-013). 화면에서 고치지 않고 이 파일을 고친다.
+apiVersion: 1
+groups:
+- orgId: 1
+  name: learnrun
+  folder: Learn Run
+  interval: 1m
+  rules:
+  - uid: learnrun-server-down
+    title: API 서버 응답 없음
+    condition: C
+    for: 5m
+    noDataState: Alerting
+    execErrState: Error
+    labels:
+      service: learnrun
+    annotations:
+      summary: API 서버(learnrun-server) 지표를 5분 동안 받지 못했어요.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: up{job="learnrun-server"}
+        instant: true
+        range: false
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: learnrun-5xx-ratio
+    title: 5xx 비율 5% 초과
+    condition: C
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      service: learnrun
+    annotations:
+      summary: 최근 5분 5xx 응답 비율이 5%를 넘었어요. 5분 동안 요청이 5건 미만이면 판단하지 않아요(서버가 응답하지 않는 경우는 "API 서버 응답 없음" 알림이 맡아요).
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: (sum(rate(http_server_requests_seconds_count{job="learnrun-server", uri!~"/actuator.*", status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="learnrun-server", uri!~"/actuator.*"}[5m])))
+          and on() (sum(increase(http_server_requests_seconds_count{job="learnrun-server", uri!~"/actuator.*"}[5m])) >= 5)
+        instant: true
+        range: false
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.05
+  - uid: learnrun-disk-85
+    title: 디스크 85% 이상
+    condition: C
+    for: 10m
+    noDataState: Alerting
+    execErrState: Error
+    labels:
+      service: learnrun
+    annotations:
+      summary: 서버 루트 디스크 사용률이 85%를 넘었어요.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: 1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}
+        instant: true
+        range: false
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.85

@@ -75,6 +75,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 
 - scrape 대상: `server:8081/actuator/prometheus`, `node-exporter:9100`, `cadvisor:8080`, `postgres-exporter:9187`, Jenkins `100.117.255.125:8081/jenkins/prometheus/`.
 - 메모리 상한 합은 약 1.3GB지만 평소 사용량은 그 절반 정도로 본다. SC-008을 넘으면 R11처럼 다른 장비로 옮긴다.
+- **2026-10-27 변경**: 로그 수집은 먼저 dev에 들어온 S15P31E104-285 구성을 따른다. Alloy는 `discovery.docker`(docker socket) 대신 Docker json-file 로그 파일을 읽기 전용으로 읽고 `learnrun_service` 라벨이 붙은 컨테이너만 보낸다. 서버 로그는 `json-logs` 프로필의 한 줄 JSON이고 요청 식별자는 `requestId`(응답 `X-Request-Id`·오류 `traceId`와 같음)다. 같은 이유로 cAdvisor(privileged, docker 경로 mount)는 넣지 않는다. 버전은 dev 구성(Loki 3.7.9, Alloy 1.21.2, Grafana 13.2.4)을 따른다(tasks T051).
 - **Rationale**: Promtail은 지원이 끝나 Alloy가 후속이다. Loki 단일 바이너리와 filesystem 저장이 이 규모(로그 하루 수백 MB 이하)에 맞다.
 - **Alternatives considered**: ELK는 메모리가 GB 단위라 이 EC2에 못 올린다. Grafana Cloud는 로그가 외부로 나간다.
 
@@ -83,7 +84,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 - **Decision**:
   - `spring-boot-starter-actuator`와 `micrometer-registry-prometheus`를 추가한다. `management.server.port=8081`로 관리 포트를 따로 두고 `health,info,prometheus`만 노출한다. compose에서 8081은 publish하지 않는다(FR-016). 관리 포트 요청은 `EndpointRequest.toAnyEndpoint()` permitAll로 둔다. 8080에는 actuator가 없다.
   - `http.server.requests` 지표의 `uri` tag는 템플릿 경로라 유저 ID가 지표에 들어가지 않는다.
-  - 로그는 지금 텍스트 패턴과 `LogRedactor`를 그대로 두고, `logging.pattern.correlation`으로 `[traceId]`를 넣는다. JSON structured logging은 쓰지 않는다. Spring Boot 기본 JSON formatter는 `%m` 변환 규칙을 거치지 않아 마스킹이 빠지기 때문이다.
+  - 로그 형식은 S15P31E104-285가 정했다. EC2는 JSON structured logging이고 마스킹은 `RedactingJsonMembersCustomizer`가 같은 `LogRedactor`로 한다. 처음 초안(텍스트 패턴에 `[traceId]`)은 쓰지 않는다(tasks T051).
   - 서버 이미지에 커밋을 넣는다. Dockerfile에 `ARG GIT_COMMIT` → `ENV LEARNRUN_BUILD_COMMIT`을 두고 Jenkinsfile 배포 단계가 `--build-arg GIT_COMMIT=$GIT_COMMIT`을 넘긴다.
 - **Rationale**: 마스킹(001 FR)이 관측 도구에서도 유지돼야 한다(US2 시나리오 2).
 
