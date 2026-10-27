@@ -12,14 +12,19 @@
 | `RecordsReadRepository` | `pagedList(): Flow<PagingData<RecordListItem>>`, `observeDetail(runId): Flow<RecordDetail?>`, `observeWeeklySummary(): Flow<WeeklySummary>`, `observeGrowth(axis: Axis?, targetDistanceMeters: Double?): Flow<GrowthView>`, `observeAlbumMonths(): Flow<List<YearMonth>>`, `observeAlbumPage(month: YearMonth, page: Int): Flow<AlbumPage>`, `observeWeightTrend(): Flow<WeightTrend>` | 011 화면 전용. 다른 feature는 쓰지 않는다. |
 | `MilestoneDetector` (pure) | `detect(before: Double, after: Double, catalog: ComparisonTargetCatalog, existing: Set<String>): List<String>` | 011 data가 `RunCompleted`(`LOCAL_FINISH`·`WATCH_TRANSFER`)를 받은 뒤 호출. 009 테스트도 같은 함수로 기대값을 만든다. |
 | `ComparisonPhraseFormatter` (pure) | `format(totalMeters: Double, target: ComparisonTarget): ComparisonPhrase` | 009 기록 카드 문구와 011 상단 카드가 같은 결과를 낸다. |
+| `WeightPaceNoticeRepository` | `prepareNotice(): DomainResult<WeightPaceNoticeCandidate?>`, `markShown(candidate): DomainResult<Unit>` | 011 체중 안내. 준비는 이력을 쓰지 않으며 실제 표시 뒤 계정·주에 한 번 기록한다. |
 
 `observeWeightTrend()`는 체중 기록과 비교 결과만 돌려준다. 체중 추이 영역의 기본 접힘과 사용자의 펼침은 011 화면 상태에서 관리하며 달리기 스테이지 축으로 결정하지 않는다. 주간 칼로리는 체중 입력 여부와 관계없이 저장된 추정값을 표시한다.
 
+`WeightPaceNoticeCandidate`는 준비 당시 사용자·주 시작일·비교 결과를 담는다. 화면이 RESUMED 상태에서 안내를 실제로 배치한 첫 프레임 뒤 `markShown`을 호출한다. 표시 전에 이탈하거나 앱이 종료되면 이력을 쓰지 않아 재진입 시 다시 준비할 수 있다. 저장소는 현재 계정과 주를 다시 확인하고 기존 `weight_pace_notices`에 멱등 기록한다. 비교 기준과 Room 스키마는 바꾸지 않는다.
+
+체중 동기화의 전체 재수신은 계정별 `sync_cursors`의 로컬 `weights_rescan` 표시로 진행을 보존한다. 첫 승인 때 표시 생성과 `weights` 커서 초기화를 한 트랜잭션으로 처리하고, 표시가 남아 있으면 페이지 한도·네트워크 중단·프로세스 재시작 뒤에도 저장한 커서에서 이어 받는다. 표시 행은 서버로 보내지 않으며 마지막 페이지 반영·커서 갱신과 같은 트랜잭션에서 지운다. canonical 원본 반영과 해당 outbox 삭제도 같은 트랜잭션으로 유지한다. 기존 표를 사용하며 Room 스키마와 서버 API는 바꾸지 않는다.
+
 ### 체중 기록 쓰기 규칙
 
-- `ManualWeightInput = {measuredAt: Instant, zoneId: ZoneId, weightKg: Double}`. 30~200kg·0.1kg 단위가 아니면 `Validation`을 돌려주고 저장하지 않는다.
+- `ManualWeightInput = {measuredAt: Instant, zoneId: ZoneId, weightKg: Double}`. 30~200kg·0.1kg 단위가 아니거나 측정 시각이 현재+300초를 초과하면 `Validation`을 돌려주고 저장하지 않는다.
 - `addManual`의 `entryPoint`는 `ONBOARDING`(002 온보딩), `GOAL_CHANGE`(002 목표 변경), `RECORDS`(011 체중 화면) 중 하나다. `HEALTH_CONNECT`를 넘기면 `Validation`이다. HC 값의 entryPoint는 `upsertFromHealthConnect`가 넣는다.
-- `HealthConnectWeight = {externalRecordId: String, measuredAt: Instant, zoneOffset: ZoneOffset?, weightKg: Double}`. 30~200kg 밖은 건너뛰고 `HcImportResult.skippedOutOfRange`로 센다. 같은 `externalRecordId`는 `skippedDuplicate`로 센다(013 FR-029·FR-030).
+- `HealthConnectWeight = {externalRecordId: String, measuredAt: Instant, zoneOffset: ZoneOffset?, weightKg: Double}`. 30~200kg 밖이거나 측정 시각이 현재+300초를 초과하면 건너뛰고 `HcImportResult.skippedOutOfRange`로 센다. 같은 `externalRecordId`는 `skippedDuplicate`로 센다(013 FR-029·FR-030).
 - 구현(`core/data`)이 Room 트랜잭션 하나에서 체중 기록 insert + outbox 추가 + `CurrentWeightPolicy` 결과가 바뀔 때 프로필 `currentWeightKg` 갱신과 profile patch outbox까지 한 번에 쓴다. 중간에 실패하면 모두 롤백한다. 호출하는 쪽(002·013)은 이 port만 부르고 프로필 현재 체중을 따로 patch하거나 트랜잭션을 열지 않는다.
 - 002의 후속 체중 목표 기능이 제공되면 온보딩은 프로필을 만든 뒤 체중 단계에서 `addManual(..., ONBOARDING)`을, 목표 변경은 `addManual(..., GOAL_CHANGE)`를 부른다. 현재 P1 달리기 목표 온보딩에는 체중 입력이 필수 아니다.
 - 이미 시작한 run의 체중·칼로리에는 영향이 없다.

@@ -78,6 +78,30 @@ class UserDatabaseProvider(
         }
     }
 
+    /** 네트워크 응답 뒤 저장할 때 계정 교체·DB 닫기와 트랜잭션이 겹치지 않게 한다. */
+    internal suspend fun <T : Any> withOpened(
+        opened: OpenedDatabase,
+        block: suspend () -> T,
+    ): T? {
+        if (this.opened.value !== opened) return null
+        val nestedTransaction =
+            if (!opened.database.isOpen) {
+                false
+            } else {
+                try {
+                    opened.database.inTransaction()
+                } catch (_: IllegalStateException) {
+                    false
+                }
+            }
+        // 002 온보딩은 이미 Room 트랜잭션 안에서 부른다. 이때 provider 잠금을 기다리면
+        // provider → Room 순서로 저장하는 동기화와 잠금 순서가 뒤집힌다.
+        if (nestedTransaction) return if (this.opened.value === opened) block() else null
+        return mutex.withLock {
+            if (this.opened.value !== opened) null else block()
+        }
+    }
+
     data class OpenedDatabase(
         val userId: Id,
         val database: LearnRunDatabase,
