@@ -7,9 +7,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.learnrun.core.designsystem.theme.Keycap
 
 /**
@@ -28,3 +30,17 @@ internal fun Modifier.keycap(
         val outline = shape.createOutline(size, layoutDirection, this)
         translate(top = keycap.lip.toPx()) { drawOutline(outline, lipColor) }
     }
+
+/** 두 키캡 사이 값. 선택·눌림 전환을 애니메이션할 때 [fraction](0이면 [start], 1이면 [stop])만큼 섞는다. */
+internal fun lerpKeycap(
+    start: Keycap,
+    stop: Keycap,
+    fraction: Float,
+): Keycap =
+    Keycap(
+        lip = lerp(start.lip, stop.lip, fraction),
+        pressedLip = lerp(start.pressedLip, stop.pressedLip, fraction),
+        shadowColor = lerp(start.shadowColor, stop.shadowColor, fraction),
+        shadowBlur = lerp(start.shadowBlur, stop.shadowBlur, fraction),
+        shadowOffsetY = lerp(start.shadowOffsetY, stop.shadowOffsetY, fraction),
+    )

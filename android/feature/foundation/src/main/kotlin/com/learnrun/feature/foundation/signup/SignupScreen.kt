@@ -2,6 +2,17 @@ package com.learnrun.feature.foundation.signup
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.style.TextAlign
+import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
+import com.learnrun.core.designsystem.component.enterUp
+import com.learnrun.core.domain.model.User
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -56,8 +67,8 @@ object SignupTestTags {
     const val BUSY = "signup_busy"
 }
 
-// 진행 막대에 세는 가입 단계: 닉네임, 생년월일, 동의.
-internal const val SIGNUP_STEP_COUNT = 3
+// 진행 막대에 세는 가입 단계: 닉네임, 동의. 생년월일 단계는 지금 흐름에서 건너뛴다(Figma 흐름, 테스트용).
+internal const val SIGNUP_STEP_COUNT = 2
 
 /** 가입·로그인 화면. 끝나면 [onFinished]로 새 계정인지 알려 app이 다음 route를 고른다. */
 @Composable
@@ -127,7 +138,7 @@ fun SignupContent(
     }
 }
 
-/** 로그인: 섬 10개 여정 아래 toy 카드에 소개와 Google 키를 둔다. */
+/** 로그인: 섬 10개 여정 아래 toy 카드에 앱 소개와 Google 키, 가입 나이 안내를 둔다. */
 @Composable
 private fun LoginStep(
     state: SignupUiState,
@@ -137,21 +148,33 @@ private fun LoginStep(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     FirstRunScaffold(scene = FirstRunScene.JOURNEY, modifier = modifier, bottomBar = {}) {
-        LearnRunCard(Modifier.fillMaxWidth()) {
+        LearnRunCard(Modifier.fillMaxWidth().enterUp()) {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.section)) {
-                Column(modifier = Modifier.testTag(SignupTestTags.LOGIN), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                Column(modifier = Modifier.testTag(SignupTestTags.LOGIN), verticalArrangement = Arrangement.spacedBy(spacing.section)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
                         LearnRunIconTile(DesignR.drawable.ic_lucide_footprints, IconTileColors(colors.primary, colors.primaryLip))
-                        Text(
-                            text = stringResource(R.string.signup_login_title),
-                            style = LearnRunTheme.typography.headline,
-                            color = colors.textPrimary,
-                            modifier = Modifier.weight(1f).semantics { heading() },
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.signup_login_title),
+                                style = LearnRunTheme.typography.display,
+                                color = colors.textPrimary,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            Text(
+                                text = stringResource(R.string.signup_login_tagline),
+                                style = LearnRunTheme.typography.labelSmall,
+                                color = colors.textSecondary,
+                            )
+                        }
                     }
                     Text(
+                        text = stringResource(R.string.signup_login_headline),
+                        style = LearnRunTheme.typography.headline,
+                        color = colors.textPrimary,
+                    )
+                    Text(
                         text = stringResource(R.string.signup_login_message),
-                        style = LearnRunTheme.typography.body,
+                        style = LearnRunTheme.typography.bodySmall,
                         color = colors.textSecondary,
                     )
                 }
@@ -161,6 +184,13 @@ private fun LoginStep(
                     style = LearnRunKeycapStyle.SECONDARY,
                     enabled = !state.busy,
                     modifier = Modifier.testTag(SignupTestTags.GOOGLE_BUTTON),
+                )
+                Text(
+                    text = stringResource(R.string.signup_login_age),
+                    style = LearnRunTheme.typography.caption,
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -174,6 +204,12 @@ private fun NicknameStep(
     actions: SignupActions,
     modifier: Modifier,
 ) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val focus = remember { FocusRequester() }
+    // 입력 하나뿐인 단계라 들어오면 바로 입력 칸에 초점을 둔다.
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val length = User.normalizeNickname(state.nickname).let { it.codePointCount(0, it.length) }
     FirstRunScaffold(
         scene = FirstRunScene.NICKNAME,
         modifier = modifier,
@@ -181,27 +217,76 @@ private fun NicknameStep(
         topBar = { SignupTopBar(state, index = 0, onBack = actions.back) },
         bottomBar = { SignupNextButton(state, onNext = actions.submitNickname) },
     ) {
-        LearnRunCard(Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xl)) {
-                StepHeader(R.string.signup_nickname_title, R.string.signup_nickname_message, tag = SignupTestTags.NICKNAME)
-                Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
-                    LearnRunTextField(
-                        value = state.nickname,
-                        onValueChange = actions.onNicknameChange,
-                        label = stringResource(R.string.signup_nickname_label),
-                        isError = state.nicknameError != null,
-                        modifier = Modifier.fillMaxWidth().testTag(SignupTestTags.NICKNAME_FIELD),
-                    )
-                    state.nicknameError?.let {
-                        FieldError(R.string.signup_nickname_error_length, tag = SignupTestTags.NICKNAME_ERROR)
-                    }
-                }
+        LearnRunCard(Modifier.fillMaxWidth().enterUp(), contentPadding = PaddingValues(spacing.xl)) {
+            StepHeader(
+                R.string.signup_nickname_title,
+                R.string.signup_nickname_message,
+                tag = SignupTestTags.NICKNAME,
+                eyebrow = R.string.signup_nickname_eyebrow,
+            )
+            Spacer(Modifier.height(spacing.xl))
+            LearnRunTextField(
+                value = state.nickname,
+                onValueChange = actions.onNicknameChange,
+                label = stringResource(R.string.signup_nickname_label),
+                suffix = stringResource(R.string.signup_nickname_count, length, User.NICKNAME_LENGTH.last),
+                isError = state.nicknameError != null,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(SignupTestTags.NICKNAME_FIELD),
+            )
+            Spacer(Modifier.height(spacing.md))
+            if (state.nicknameError != null) {
+                FieldError(R.string.signup_nickname_error_length, tag = SignupTestTags.NICKNAME_ERROR)
+            } else {
+                Text(
+                    text = stringResource(R.string.signup_nickname_help),
+                    style = LearnRunTheme.typography.caption,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = spacing.xxs),
+                )
             }
         }
+        Spacer(Modifier.height(spacing.sm))
+        JourneyCard(state.nickname.trim(), Modifier.enterUp(delayMillis = LearnRunTheme.motion.staggerMillis))
         SignupStatus(state, onRetry = actions.retry)
     }
 }
 
+/** 닉네임 아래 여정 안내: 도시 미니 섬과 "{닉네임}님의 여정은 도시에서 시작해요". */
+@Composable
+private fun JourneyCard(
+    nickname: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(
+        modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = spacing.md, end = spacing.lg, top = spacing.section, bottom = spacing.section),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            MiniIslandTile(zone = 0, modifier = Modifier.size(LearnRunTheme.sizes.choiceTile).clip(LearnRunTheme.shapes.key))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                Text(
+                    text =
+                        if (nickname.isEmpty()) {
+                            stringResource(R.string.signup_nickname_journey_title_blank)
+                        } else {
+                            stringResource(R.string.signup_nickname_journey_title, nickname)
+                        },
+                    style = LearnRunTheme.typography.label,
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = stringResource(R.string.signup_nickname_journey_body),
+                    style = LearnRunTheme.typography.caption,
+                    color = colors.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+/** 생년월일 단계. 지금 화면 흐름에서는 건너뛰고(테스트용) 단계를 다시 켤 때만 보인다. */
 @Composable
 private fun BirthDateStep(
     state: SignupUiState,
@@ -212,7 +297,7 @@ private fun BirthDateStep(
         scene = FirstRunScene.NICKNAME,
         modifier = modifier,
         signText = state.nickname,
-        topBar = { SignupTopBar(state, index = 1, onBack = actions.back) },
+        topBar = { SignupTopBar(state, index = 0, onBack = actions.back) },
         bottomBar = { SignupNextButton(state, onNext = actions.submitBirthDate) },
     ) {
         LearnRunCard(Modifier.fillMaxWidth()) {
@@ -249,11 +334,19 @@ internal fun StepHeader(
     @StringRes message: Int,
     tag: String,
     modifier: Modifier = Modifier,
+    @StringRes eyebrow: Int? = null,
 ) {
     Column(modifier = modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+        if (eyebrow != null) {
+            Text(
+                text = stringResource(eyebrow),
+                style = LearnRunTheme.typography.labelSmall,
+                color = LearnRunTheme.colors.textSecondary,
+            )
+        }
         Text(
             text = stringResource(title),
-            style = LearnRunTheme.typography.headline,
+            style = LearnRunTheme.typography.headlineLarge,
             color = LearnRunTheme.colors.textPrimary,
             modifier = Modifier.semantics { heading() },
         )

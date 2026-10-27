@@ -117,6 +117,8 @@ internal class RunMapScene(
     val labels: List<MapLabel>,
     val me: Offset,
     val heading: Float,
+    // 1km 표시 동그라미 가운데(dp). 1km부터 차례로 둔다.
+    val kilometers: List<Offset> = emptyList(),
 )
 
 /** 경로·핀에 쓰는 테마 색. */
@@ -326,6 +328,8 @@ internal fun buildRunMapScene(
     padBottom: Float,
     palette: RunMapPalette,
     names: RunMapNames,
+    fit: Boolean = false,
+    padSide: Float = PAD_SIDE.toFloat(),
 ): RunMapScene {
     val base = course(route)
     val cut = max(0, meters).toDouble()
@@ -371,6 +375,8 @@ internal fun buildRunMapScene(
         padBottom = padBottom.toDouble(),
         palette = palette,
         names = names,
+        fit = fit,
+        padSide = padSide.toDouble(),
     ).build()
 }
 
@@ -385,13 +391,16 @@ private class RunMapBuilder(
     padBottom: Double,
     private val palette: RunMapPalette,
     private val names: RunMapNames,
+    fit: Boolean,
+    padSide: Double,
 ) {
-    private val s = ZOOM
-    private val k = clamp(s / 0.19, 0.85, 1.6)
+    private val s: Double
+    private val k: Double
     private val ox: Double
     private val oy: Double
     private val out = mutableListOf<MapShape>()
     private val labels = mutableListOf<MapLabel>()
+    private val kilometers = mutableListOf<Offset>()
 
     init {
         // 화면 맞춤: 경로를 돌린 좌표로 상자를 구해 가운데를 맞춘다
@@ -406,7 +415,15 @@ private class RunMapBuilder(
             bx1 = max(bx1, q.u)
             by1 = max(by1, q.v)
         }
-        ox = PAD_SIDE + ((w - PAD_SIDE * 2) - (bx1 - bx0) * s) / 2 - bx0 * s
+        // fit이면 원본 routeMap처럼 달린 길이 여백 안에 꽉 차게 축척을 정하고, 아니면 달리기 화면 기본 축척을 쓴다
+        s =
+            if (fit) {
+                min((w - padSide * 2) / max(1.0, bx1 - bx0), (h - padTop - padBottom) / max(1.0, by1 - by0))
+            } else {
+                ZOOM
+            }
+        k = clamp(s / 0.19, 0.85, 1.6)
+        ox = padSide + ((w - padSide * 2) - (bx1 - bx0) * s) / 2 - bx0 * s
         oy = padTop + ((h - padTop - padBottom) - (by1 - by0) * s) / 2 - by0 * s
     }
 
@@ -506,7 +523,7 @@ private class RunMapBuilder(
         drawMajorRoads()
         drawNames(rowsN)
         val me = drawRoute()
-        return RunMapScene(out.toList(), labels.toList(), me.first, me.second)
+        return RunMapScene(out.toList(), labels.toList(), me.first, me.second, kilometers.toList())
     }
 
     // 1) 블록 안 건물·공원·학교
@@ -768,7 +785,8 @@ private class RunMapBuilder(
         lab(
             at { riverCenter(it) + 4 },
             names.river,
-            LabelStyle(big, FontWeight.Bold, MapWaterText, halo = null, haloWidth = 0.0, rotation = deg, letterSpacing = 4.0),
+            // Figma 시안은 강 이름 자간을 넓히지 않는다
+            LabelStyle(big, FontWeight.Bold, MapWaterText, halo = null, haloWidth = 0.0, rotation = deg),
         )
         lab(
             at { roadNorth(it) + 2 } + at { roadSouth(it) + 2 },
@@ -879,6 +897,7 @@ private class RunMapBuilder(
             m += 1000
         }
         marks.forEach { o ->
+            kilometers += Offset(o.c.u.toFloat(), o.c.v.toFloat())
             out += MapShape(circle(o.c, r1(6.6 * k)), fill = MapWhite, stroke = palette.kilometer, strokeWidth = r1(1.6 * k).toFloat())
             labels +=
                 MapLabel(

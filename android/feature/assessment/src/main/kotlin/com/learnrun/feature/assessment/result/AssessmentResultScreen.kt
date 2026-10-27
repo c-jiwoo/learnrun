@@ -1,6 +1,7 @@
 package com.learnrun.feature.assessment.result
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -21,7 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,16 +30,21 @@ import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceKey
 import com.learnrun.core.designsystem.component.LearnRunChoiceKeys
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.diorama.CityIslandScene
 import com.learnrun.core.designsystem.component.diorama.CityIslandSceneKind
+import com.learnrun.core.designsystem.component.enterUp
+import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
+import com.learnrun.feature.assessment.AssessmentDemo
 import com.learnrun.feature.assessment.AssessmentDioramaFrame
 import com.learnrun.feature.assessment.AssessmentFormat
 import com.learnrun.feature.assessment.AssessmentNote
 import com.learnrun.feature.assessment.R
-import com.learnrun.feature.assessment.durationText
+import com.learnrun.feature.assessment.XpTag
+import com.learnrun.feature.assessment.assessmentTopBarGap
 import com.learnrun.feature.assessment.firstZoneSky
 import com.learnrun.core.designsystem.R as DesignR
 
@@ -47,9 +53,6 @@ object AssessmentResultTestTags {
 
     fun exertion(level: Int) = "assessment_result_exertion_$level"
 }
-
-// 원본은 844 높이 화면에서 위 300을 섬 장면에 쓴다. 상태 표시줄을 빼고 잘라 낸 하늘을 덜어 화면 높이의 30%로 둔다.
-private const val SCENE_FRACTION = 0.3f
 
 // 버틴 시간 칸은 다른 두 칸보다 넓다(원본 grid 1.2fr 1fr 1fr).
 private const val SUSTAINED_WEIGHT = 1.2f
@@ -79,6 +82,7 @@ fun AssessmentResultScreen(
     onNext: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null,
 ) {
     when (state) {
         AssessmentResultUiState.Loading -> {
@@ -106,7 +110,7 @@ fun AssessmentResultScreen(
         }
 
         is AssessmentResultUiState.Invalid -> {
-            InvalidResultScreen(state = state, onRetry = onRetry, modifier = modifier)
+            InvalidResultScreen(state = state, onRetry = onRetry, modifier = modifier, onClose = onClose)
         }
     }
 }
@@ -121,6 +125,7 @@ private fun ValidResult(
     val time = LocalTimeFormatter.current
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
+    val stagger = LearnRunTheme.motion.staggerMillis
     AssessmentDioramaFrame(
         background = firstZoneSky(),
         modifier = modifier,
@@ -132,89 +137,154 @@ private fun ValidResult(
                 modifier = Modifier.testTag(AssessmentResultTestTags.NEXT),
             )
         },
-    ) { viewport ->
-        // 섬 장면은 장식이다. 첫 측정을 마쳤다는 내용은 아래 제목과 기록이 전한다.
-        CityIslandScene(
-            kind = CityIslandSceneKind.MEASURED,
-            modifier = Modifier.fillMaxWidth().height(viewport * SCENE_FRACTION),
-        )
+    ) {
+        Box(Modifier.fillMaxWidth()) {
+            // 섬 장면은 장식이다. 첫 측정을 마쳤다는 내용은 위 알약과 아래 제목·기록이 전한다.
+            CityIslandScene(kind = CityIslandSceneKind.MEASURED, fullSky = true, modifier = Modifier.fillMaxWidth().floating())
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.xl).padding(top = assessmentTopBarGap()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LearnRunTag(
+                    text =
+                        stringResource(
+                            if (state.firstMeasurement) R.string.assessment_result_first_done else R.string.assessment_result_reassess_done,
+                        ),
+                )
+                Spacer(Modifier.weight(1f))
+                if (state.firstMeasurement) XpTag(AssessmentDemo.FIRST_MEASUREMENT_XP)
+            }
+        }
         Text(
-            text = stringResource(R.string.assessment_result_title),
-            modifier = Modifier.padding(horizontal = spacing.xxl),
+            text = headline(state.sustainedMs),
+            modifier = Modifier.padding(horizontal = spacing.xxl).enterUp(),
             style = LearnRunTheme.typography.headline,
             color = colors.textPrimary,
         )
         Spacer(Modifier.height(spacing.lg))
         LearnRunCard(
-            modifier = Modifier.padding(horizontal = spacing.screenHorizontal).fillMaxWidth(),
+            modifier = Modifier.padding(horizontal = spacing.screenHorizontal).fillMaxWidth().enterUp(stagger),
             contentPadding = PaddingValues(horizontal = spacing.xs, vertical = spacing.lg),
         ) {
             Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-                Metric(
-                    label = stringResource(R.string.assessment_result_sustained),
-                    value = durationText(state.sustainedMs),
-                    valueColor = colors.primaryText,
-                    weight = SUSTAINED_WEIGHT,
-                )
+                Metric(label = stringResource(R.string.assessment_result_sustained), weight = SUSTAINED_WEIGHT) {
+                    Text(text = time.elapsed(state.sustainedMs), style = LearnRunTheme.typography.numberTitle, color = colors.primaryText)
+                }
                 VerticalDivider(modifier = Modifier.fillMaxHeight(), color = colors.line)
-                Metric(
-                    label = stringResource(R.string.assessment_result_distance),
-                    value = AssessmentFormat.kilometers(state.distanceMeters),
-                    valueColor = colors.textPrimary,
-                )
+                Metric(label = stringResource(R.string.assessment_result_distance)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                        Text(
+                            text = AssessmentFormat.kilometerNumber(state.distanceMeters),
+                            style = LearnRunTheme.typography.numberCard,
+                            color = colors.textPrimary,
+                            modifier = Modifier.alignByBaseline(),
+                        )
+                        Text(
+                            text = stringResource(R.string.assessment_unit_km),
+                            style = LearnRunTheme.typography.labelSmall,
+                            color = colors.textSecondary,
+                            modifier = Modifier.alignByBaseline(),
+                        )
+                    }
+                }
                 VerticalDivider(modifier = Modifier.fillMaxHeight(), color = colors.line)
-                Metric(
-                    label = stringResource(R.string.assessment_result_pace),
-                    value = time.pace(state.comfortablePaceSecPerKm),
-                    valueColor = colors.textPrimary,
-                )
+                Metric(label = stringResource(R.string.assessment_result_pace)) {
+                    Text(
+                        text = time.pace(state.comfortablePaceSecPerKm),
+                        style = LearnRunTheme.typography.numberCard,
+                        color = colors.textPrimary,
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(spacing.xxl))
-        Text(
-            text = stringResource(R.string.assessment_result_exertion_title),
-            modifier = Modifier.padding(horizontal = spacing.xl),
-            style = LearnRunTheme.typography.title,
-            color = colors.textPrimary,
-        )
-        Spacer(Modifier.height(spacing.md))
-        LearnRunChoiceKeys(
-            options = exertionKeys(),
-            selectedIndex = state.selectedExertion?.minus(1),
-            onSelect = { onExertionSelected(it + 1) },
-            modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
-            keyModifier = { Modifier.testTag(AssessmentResultTestTags.exertion(it + 1)) },
-        )
-        state.problem?.let { problem ->
-            AssessmentNote(modifier = Modifier.padding(horizontal = spacing.screenHorizontal).padding(top = spacing.lg)) {
+        Spacer(Modifier.height(spacing.xl))
+        Column(
+            modifier = Modifier.padding(horizontal = spacing.screenHorizontal).enterUp(stagger * 2),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        ) {
+            Row(
+                modifier = Modifier.padding(start = spacing.xxs),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    text =
-                        stringResource(
-                            when (problem) {
-                                ResultProblem.RULES_UNAVAILABLE -> R.string.assessment_result_rules_unavailable
-                                ResultProblem.GOAL_UNAVAILABLE -> R.string.assessment_result_goal_unavailable
-                                ResultProblem.SAVE_FAILED -> R.string.assessment_result_save_failed
-                            },
-                        ),
-                    style = LearnRunTheme.typography.bodySmall,
-                    color = colors.cautionText,
+                    text = stringResource(R.string.assessment_result_exertion_title),
+                    style = LearnRunTheme.typography.title,
+                    color = colors.textPrimary,
                 )
+                RequiredTag()
+            }
+            LearnRunChoiceKeys(
+                options = exertionKeys(),
+                selectedIndex = state.selectedExertion?.minus(1),
+                onSelect = { onExertionSelected(it + 1) },
+                keyModifier = { Modifier.testTag(AssessmentResultTestTags.exertion(it + 1)) },
+            )
+            Spacer(Modifier.height(spacing.xxs))
+            AssessmentNote {
+                Text(
+                    text = stringResource(R.string.assessment_result_exertion_note),
+                    style = LearnRunTheme.typography.caption,
+                    color = colors.textStrong,
+                )
+            }
+            state.problem?.let { problem ->
+                AssessmentNote {
+                    Text(
+                        text =
+                            stringResource(
+                                when (problem) {
+                                    ResultProblem.RULES_UNAVAILABLE -> R.string.assessment_result_rules_unavailable
+                                    ResultProblem.GOAL_UNAVAILABLE -> R.string.assessment_result_goal_unavailable
+                                    ResultProblem.SAVE_FAILED -> R.string.assessment_result_save_failed
+                                },
+                            ),
+                        style = LearnRunTheme.typography.bodySmall,
+                        color = colors.cautionText,
+                    )
+                }
             }
         }
     }
 }
 
+/** 버틴 시간으로 만든 제목. 1분 미만은 초, 딱 떨어지면 "동안", 남으면 "넘게"라고 쓴다. */
+@Composable
+private fun headline(sustainedMs: Long): String {
+    val seconds = (sustainedMs / 1_000).coerceAtLeast(0)
+    val minutes = (seconds / 60).toInt()
+    return when {
+        minutes == 0 -> stringResource(R.string.assessment_result_headline_seconds, seconds.toInt())
+        seconds % 60 == 0L -> stringResource(R.string.assessment_result_headline_minutes, minutes)
+        else -> stringResource(R.string.assessment_result_headline_over, minutes)
+    }
+}
+
+/** 체감 강도를 꼭 골라야 한다는 작은 태그. */
+@Composable
+private fun RequiredTag() {
+    Text(
+        text = stringResource(R.string.assessment_required),
+        style = LearnRunTheme.typography.micro,
+        color = LearnRunTheme.colors.primaryText,
+        modifier =
+            Modifier
+                .clip(LearnRunTheme.shapes.pill)
+                .background(LearnRunTheme.colors.surfaceTint)
+                .padding(horizontal = LearnRunTheme.spacing.sm, vertical = LearnRunTheme.spacing.xxs),
+    )
+}
+
 @Composable
 private fun RowScope.Metric(
     label: String,
-    value: String,
-    valueColor: Color,
     weight: Float = 1f,
+    value: @Composable () -> Unit,
 ) {
     Column(modifier = Modifier.weight(weight).padding(horizontal = LearnRunTheme.spacing.md)) {
         Text(text = label, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textSecondary)
         Spacer(Modifier.height(LearnRunTheme.spacing.sm))
-        Text(text = value, style = LearnRunTheme.typography.numberMedium, color = valueColor)
+        value()
     }
 }
 

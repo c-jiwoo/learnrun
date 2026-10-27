@@ -96,7 +96,8 @@ fun LearnRunSettingsRow(
                     .fillMaxWidth()
                     .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
                     .heightIn(min = LearnRunTheme.sizes.settingsRow)
-                    .padding(horizontal = spacing.xxs, vertical = spacing.md),
+                    // 원본 `.sr`의 위아래 10px. 두 줄 행이 원본 높이(약 62)와 같아지게 한다.
+                    .padding(horizontal = spacing.xxs, vertical = spacing.sm + spacing.xxs / 2),
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {

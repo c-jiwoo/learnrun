@@ -2,26 +2,55 @@ package com.learnrun.app.settings
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import com.learnrun.app.AppFeatureFlags
+import com.learnrun.app.BuildConfig
 import com.learnrun.app.R
+import com.learnrun.core.designsystem.component.LearnRunAvatar
+import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunSettingsCard
 import com.learnrun.core.designsystem.component.LearnRunSettingsGroupHeader
 import com.learnrun.core.designsystem.component.LearnRunSettingsRow
+import com.learnrun.core.designsystem.component.LearnRunSwitch
+import com.learnrun.core.designsystem.component.StaggeredColumn
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
+import com.learnrun.core.designsystem.component.settingsBackdrop
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import java.text.NumberFormat
+import java.time.LocalTime
+import java.util.Locale
 import com.learnrun.core.designsystem.R as DesignR
 
 // FR-027 그룹 순서. 화면에는 선언 순서대로 보여 준다.
@@ -38,25 +67,30 @@ enum class SettingsGroup(
     FRIENDS(R.string.settings_group_friends, mvp2 = true),
 }
 
-// 항목 동작은 담당 spec이 정한다. 여기서는 app 모듈 route 자리만 둔다.
+/**
+ * 설정 항목. [toggle]이면 메인 화면 안 스위치로 바로 바꾸고 따로 화면이 없다.
+ * 나머지는 app 모듈 route(`settings/{routeSegment}`)로 간다. 계정은 프로필 카드 하나로 들어가 그 안에서 닉네임·로그아웃·삭제를 한다.
+ */
 enum class SettingsItem(
     val group: SettingsGroup,
     @param:StringRes val title: Int,
     val routeSegment: String,
+    val toggle: Boolean = false,
 ) {
-    NICKNAME(SettingsGroup.ACCOUNT, R.string.settings_item_nickname, "nickname"), // FR-002
-    LOGOUT(SettingsGroup.ACCOUNT, R.string.settings_item_logout, "logout"), // FR-004
-    DELETE_ACCOUNT(SettingsGroup.ACCOUNT, R.string.settings_item_delete_account, "delete-account"), // FR-004
+    PROFILE(SettingsGroup.ACCOUNT, R.string.settings_item_profile, "profile"), // FR-002·FR-004
     GOAL(SettingsGroup.GOAL_RUNNING, R.string.settings_item_goal, "goal"), // 002
+    WEEKLY_FREQUENCY(SettingsGroup.GOAL_RUNNING, R.string.settings_item_weekly_frequency, "weekly-frequency"), // 002
     MEASUREMENT(SettingsGroup.GOAL_RUNNING, R.string.settings_item_measurement, "measurement"), // 003
-    AUTO_PAUSE(SettingsGroup.GOAL_RUNNING, R.string.settings_item_auto_pause, "auto-pause"), // 005
-    VOICE_GUIDE(SettingsGroup.GOAL_RUNNING, R.string.settings_item_voice_guide, "voice-guide"), // 006
+    AUTO_PAUSE(SettingsGroup.GOAL_RUNNING, R.string.settings_item_auto_pause, "auto-pause", toggle = true), // 005
+    VOICE_GUIDE(SettingsGroup.GOAL_RUNNING, R.string.settings_item_voice_guide, "voice-guide", toggle = true), // 006
+    RUN_REMINDER(SettingsGroup.NOTIFICATION, R.string.settings_item_run_reminder, "run-reminder", toggle = true), // 012
     NOTIFICATION(SettingsGroup.NOTIFICATION, R.string.settings_item_notification, "notification"), // 012
     WATCH(SettingsGroup.CONNECTION, R.string.settings_item_watch, "watch"), // 013
     HEALTH_CONNECT(SettingsGroup.CONNECTION, R.string.settings_item_health_connect, "health-connect"), // 013
     PERMISSION(SettingsGroup.PERMISSION_RELIABILITY, R.string.settings_item_permission, "permission"), // FR-009·FR-012
     BATTERY(SettingsGroup.PERMISSION_RELIABILITY, R.string.settings_item_battery, "battery"), // FR-011
     CONSENT(SettingsGroup.PRIVACY_CONSENT, R.string.settings_item_consent, "consent"), // FR-016
+    PRIVACY_POLICY(SettingsGroup.PRIVACY_CONSENT, R.string.settings_item_privacy_policy, "privacy-policy"), // FR-016
     FRIENDS(SettingsGroup.FRIENDS, R.string.settings_item_friends, "friends"), // 014
 }
 
@@ -69,56 +103,352 @@ fun visibleSettingsItems(flags: AppFeatureFlags): List<SettingsItem> {
 
 object SettingsTestTags {
     const val GROUP_HEADER = "settings_group_header"
+    const val VERSION = "settings_version"
 
     fun item(item: SettingsItem) = "settings_item_${item.name}"
 }
 
+/**
+ * 설정 메인(FR-027, 디자인 176). 계정은 프로필 카드, 나머지 그룹은 현재 값과 설명이 붙은 행이다.
+ * [summary]가 null이면 [SettingsDemo] 값을 보여 준다. [voiceGuideOn]이 null이면 음성 안내 스위치도 화면 안 상태로만 바뀐다.
+ * 자동 일시정지·달리기 알림 스위치는 담당 spec이 저장소를 만들기 전까지 화면 안 상태다.
+ */
 @Composable
 fun SettingsScreen(
     featureFlags: AppFeatureFlags,
     onItemClick: (SettingsItem) -> Unit,
     modifier: Modifier = Modifier,
+    summary: SettingsSummary? = null,
+    voiceGuideOn: Boolean? = null,
+    onVoiceGuideChange: (Boolean) -> Unit = {},
+    appVersion: String = BuildConfig.VERSION_NAME,
 ) {
+    val values = summary ?: SettingsDemo.summary
     val spacing = LearnRunTheme.spacing
+    var autoPause by rememberSaveable { mutableStateOf(true) }
+    var localVoice by rememberSaveable { mutableStateOf(true) }
+    var reminder by rememberSaveable { mutableStateOf(values.reminder.enabled) }
+    val toggles =
+        mapOf(
+            SettingsItem.AUTO_PAUSE to (autoPause to { on: Boolean -> autoPause = on }),
+            SettingsItem.VOICE_GUIDE to
+                ((voiceGuideOn ?: localVoice) to { on: Boolean -> if (voiceGuideOn == null) localVoice = on else onVoiceGuideChange(on) }),
+            // 요일을 고르기 전에는 켤 수 없어 알림 화면으로 보낸다.
+            SettingsItem.RUN_REMINDER to
+                (
+                    reminder to { on: Boolean ->
+                        if (on && values.reminder.days.isEmpty()) onItemClick(SettingsItem.NOTIFICATION) else reminder = on
+                    }
+                ),
+        )
     val items = visibleSettingsItems(featureFlags).groupBy { it.group }
     // 항목 수가 적어 LazyColumn 대신 모두 그린다.
     Column(
         modifier =
             modifier
                 .fillMaxSize()
+                .settingsBackdrop()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.screenHorizontal)
-                .padding(top = spacing.xl, bottom = spacing.xxl),
-        verticalArrangement = Arrangement.spacedBy(spacing.xl),
+                .padding(top = spacing.xxl + spacing.sm, bottom = spacing.xxl),
     ) {
-        Text(
-            text = stringResource(R.string.settings_title),
-            style = LearnRunTheme.typography.display,
-            color = LearnRunTheme.colors.textPrimary,
-            modifier = Modifier.padding(horizontal = spacing.sm).semantics { heading() },
-        )
-        visibleSettingsGroups(featureFlags).forEach { group ->
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-                LearnRunSettingsGroupHeader(
-                    title = stringResource(group.title),
-                    icon = group.icon(),
-                    tone = group.tone(),
-                    textModifier = Modifier.testTag(SettingsTestTags.GROUP_HEADER),
-                )
-                LearnRunSettingsCard {
-                    items[group].orEmpty().forEachIndexed { index, item ->
-                        LearnRunSettingsRow(
-                            title = stringResource(item.title),
-                            divider = index > 0,
-                            onClick = { onItemClick(item) },
-                            modifier = Modifier.testTag(SettingsTestTags.item(item)),
-                        )
+        Column(Modifier.padding(horizontal = spacing.sm)) {
+            Text(
+                text = stringResource(R.string.settings_eyebrow),
+                style = LearnRunTheme.typography.labelSmall,
+                color = LearnRunTheme.colors.textStrong,
+            )
+            Text(
+                text = stringResource(R.string.settings_title),
+                style = LearnRunTheme.typography.display,
+                color = LearnRunTheme.colors.textPrimary,
+                modifier = Modifier.padding(top = spacing.xxs).semantics { heading() },
+            )
+        }
+        StaggeredColumn(
+            modifier = Modifier.fillMaxWidth().padding(top = spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(spacing.xl),
+        ) {
+            visibleSettingsGroups(featureFlags).forEach { group ->
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                    LearnRunSettingsGroupHeader(
+                        title = stringResource(group.title),
+                        icon = group.icon(),
+                        tone = group.tone(),
+                        textModifier = Modifier.testTag(SettingsTestTags.GROUP_HEADER),
+                    )
+                    if (group == SettingsGroup.ACCOUNT) {
+                        ProfileCard(values, onClick = { onItemClick(SettingsItem.PROFILE) })
+                    } else {
+                        LearnRunSettingsCard {
+                            items[group].orEmpty().forEachIndexed { index, item ->
+                                val toggle = toggles[item]
+                                if (toggle != null) {
+                                    ToggleRow(item, values, checked = toggle.first, onCheckedChange = toggle.second, divider = index > 0)
+                                } else {
+                                    LinkRow(item, values, divider = index > 0, onClick = { onItemClick(item) })
+                                }
+                            }
+                        }
                     }
                 }
             }
+            Text(
+                text = stringResource(R.string.settings_version, appVersion),
+                style = LearnRunTheme.typography.caption,
+                color = LearnRunTheme.colors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().testTag(SettingsTestTags.VERSION),
+            )
         }
     }
 }
+
+/** 원본 계정 카드. 아바타 키캡과 닉네임·지형·단계·XP, 그 아래 프로필에서 바꿀 수 있는 것을 적는다. */
+@Composable
+private fun ProfileCard(
+    values: SettingsSummary,
+    onClick: () -> Unit,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val xp = NumberFormat.getIntegerInstance(Locale.KOREA).format(values.totalXp)
+    LearnRunCard(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .testTag(SettingsTestTags.item(SettingsItem.PROFILE)),
+        contentPadding = PaddingValues(start = spacing.sm, end = spacing.lg, top = spacing.sm, bottom = spacing.sm),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            LearnRunAvatar(initial = values.nickname.take(1), modifier = Modifier.padding(start = spacing.sm, top = spacing.xxs, bottom = spacing.sm))
+            Column(Modifier.weight(1f)) {
+                Text(text = values.nickname, style = LearnRunTheme.typography.headline, color = colors.textPrimary)
+                Text(
+                    text = stringResource(R.string.settings_profile_summary, values.zoneName, values.stage, xp),
+                    style = LearnRunTheme.typography.caption,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(top = spacing.xxs),
+                )
+                Text(
+                    text = stringResource(R.string.settings_profile_hint),
+                    style = LearnRunTheme.typography.labelSmall,
+                    color = colors.primaryText,
+                    modifier = Modifier.padding(top = spacing.sm),
+                )
+            }
+            Icon(
+                painter = painterResource(DesignR.drawable.ic_lucide_chevron_right),
+                contentDescription = null,
+                tint = colors.textDisabled,
+                modifier = Modifier.size(LearnRunTheme.sizes.icon),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    item: SettingsItem,
+    values: SettingsSummary,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    divider: Boolean,
+) {
+    val title = stringResource(item.title)
+    LearnRunSettingsRow(
+        title = title,
+        description = item.description(values, checked),
+        divider = divider,
+        modifier = Modifier.testTag(SettingsTestTags.item(item)),
+        trailing = {
+            LearnRunSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.semantics { contentDescription = title },
+            )
+        },
+    )
+}
+
+@Composable
+private fun LinkRow(
+    item: SettingsItem,
+    values: SettingsSummary,
+    divider: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LearnRunTheme.colors
+    val external = item == SettingsItem.PRIVACY_POLICY
+    LearnRunSettingsRow(
+        title = stringResource(item.title),
+        description = item.description(values, checked = false),
+        divider = divider,
+        // 바깥 문서로 가는 행은 꺾쇠 대신 바깥 링크 표시를 둔다.
+        onClick = onClick.takeUnless { external },
+        modifier =
+            Modifier
+                .then(if (external) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+                .testTag(SettingsTestTags.item(item)),
+        trailing = {
+            val value = item.value(values)
+            if (value != null) {
+                Text(text = value.first, style = LearnRunTheme.typography.bodySmall, color = value.second)
+            }
+            if (external) {
+                Icon(
+                    painter = painterResource(DesignR.drawable.ic_lucide_external_link),
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+                )
+            }
+        },
+    )
+}
+
+/** 행 제목 아래 설명. 없으면 null. */
+@Composable
+private fun SettingsItem.description(
+    values: SettingsSummary,
+    checked: Boolean,
+): String? =
+    when (this) {
+        SettingsItem.GOAL -> {
+            stringResource(R.string.settings_desc_goal)
+        }
+
+        SettingsItem.MEASUREMENT -> {
+            stringResource(R.string.settings_desc_measurement)
+        }
+
+        SettingsItem.AUTO_PAUSE -> {
+            stringResource(R.string.settings_desc_auto_pause)
+        }
+
+        SettingsItem.VOICE_GUIDE -> {
+            stringResource(R.string.settings_desc_voice_guide)
+        }
+
+        SettingsItem.RUN_REMINDER -> {
+            if (checked) {
+                stringResource(R.string.settings_desc_run_reminder_on, timeText(values.reminder.time))
+            } else {
+                stringResource(R.string.settings_desc_run_reminder_off, timeText(values.reminder.time))
+            }
+        }
+
+        SettingsItem.WATCH -> {
+            stringResource(R.string.settings_desc_watch)
+        }
+
+        SettingsItem.HEALTH_CONNECT -> {
+            stringResource(R.string.settings_desc_health_connect)
+        }
+
+        SettingsItem.BATTERY -> {
+            stringResource(R.string.settings_desc_battery)
+        }
+
+        SettingsItem.CONSENT -> {
+            stringResource(R.string.settings_desc_consent)
+        }
+
+        else -> {
+            null
+        }
+    }
+
+/** 행 오른쪽 현재 값과 색. 없으면 null. */
+@Composable
+private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, Color>? {
+    val colors = LearnRunTheme.colors
+    fun plain(
+        text: String,
+        color: Color = colors.textSecondary,
+    ) = AnnotatedString(text) to color
+    return when (this) {
+        SettingsItem.GOAL -> {
+            plain(stringResource(R.string.settings_value_goal, values.goalMinutes))
+        }
+
+        SettingsItem.WEEKLY_FREQUENCY -> {
+            plain(stringResource(R.string.settings_value_weekly_frequency, values.weeklyFrequency))
+        }
+
+        SettingsItem.MEASUREMENT -> {
+            values.lastMeasuredOn?.let {
+                plain(stringResource(R.string.settings_value_last_measured, it.monthValue, it.dayOfMonth))
+            }
+        }
+
+        SettingsItem.NOTIFICATION -> {
+            val time = timeText(values.reminder.time)
+            val days =
+                if (values.reminder.days.isEmpty()) {
+                    stringResource(R.string.settings_value_no_days)
+                } else {
+                    stringResource(R.string.settings_value_days, values.reminder.days.size)
+                }
+            buildAnnotatedString {
+                withStyle(LearnRunTheme.typography.numberSmall.toSpanStyle().copy(color = colors.textPrimary)) { append(time) }
+                append(stringResource(R.string.settings_value_separator))
+                append(days)
+            } to colors.textSecondary
+        }
+
+        SettingsItem.WATCH -> {
+            plain(stringResource(if (values.watchConnected) R.string.settings_value_connected else R.string.settings_value_not_connected))
+        }
+
+        SettingsItem.HEALTH_CONNECT -> {
+            plain(stringResource(if (values.healthConnectOn) R.string.settings_value_on else R.string.settings_value_off))
+        }
+
+        SettingsItem.PERMISSION -> {
+            if (values.allPermissionsGranted) {
+                bold(stringResource(R.string.settings_value_all_granted), colors.successText)
+            } else {
+                bold(stringResource(R.string.settings_value_needs_check), colors.cautionText)
+            }
+        }
+
+        SettingsItem.BATTERY -> {
+            if (values.batteryExempt) {
+                bold(stringResource(R.string.settings_value_battery_set), colors.successText)
+            } else {
+                bold(stringResource(R.string.settings_value_needs_check), colors.cautionText)
+            }
+        }
+
+        SettingsItem.CONSENT -> {
+            plain(stringResource(R.string.settings_value_consents, values.grantedConsents))
+        }
+
+        else -> {
+            null
+        }
+    }
+}
+
+@Composable
+private fun bold(
+    text: String,
+    color: Color,
+) = buildAnnotatedString {
+    withStyle(SpanStyle(fontWeight = LearnRunTheme.typography.label.fontWeight)) { append(text) }
+} to color
+
+/** "오전 7:00"처럼 오전·오후와 12시간 시각. */
+@Composable
+internal fun timeText(time: LocalTime): String {
+    val hour = (time.hour % HALF_DAY).let { if (it == 0) HALF_DAY else it }
+    val meridiem = stringResource(if (time.hour < HALF_DAY) R.string.settings_time_am else R.string.settings_time_pm)
+    return stringResource(R.string.settings_time, meridiem, hour, time.minute)
+}
+
+private const val HALF_DAY = 12
 
 // 그룹 머리 색 키. 원본 AllDStMain.dc.html의 그룹별 아이콘과 색을 따른다.
 @DrawableRes

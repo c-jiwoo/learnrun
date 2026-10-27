@@ -16,17 +16,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
-import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.interval.SegmentKind
 import com.learnrun.feature.interval.R
+import java.util.Locale
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
 
 object IntervalRunPanelTestTags {
     const val PANEL = "interval_run_panel"
@@ -37,10 +45,11 @@ object IntervalRunPanelTestTags {
 }
 
 /**
- * 006 달리기 화면이 `policyView`가 [IntervalView]일 때 꽂는 구간 카드(FR-009).
- * 구간 종류·라벨·구간 남은 시간·빠른 구간 기준 n/N·빠른 구간 목표 페이스·목표 심박(있으면)·전체 남은 시간을 보인다.
+ * 006 달리기 화면이 `policyView`가 [IntervalView]일 때 꽂는 구간 카드(FR-009). 달리기 화면은 이 카드가 있으면 남은 시간 카드를 숨긴다.
+ * 구간 이름·구간 남은 시간·빠른 구간 기준 n/N·오늘 구간 띠·전체 남은 시간·목표 심박(있으면)을 보인다.
+ * 빠른 구간 목표 페이스는 달리기 화면 페이스 카드가 보인다.
  * 피로 조정으로 늦춘 빠른 구간이면 조정 표시를, 정책이 종료를 제안했으면 종료 제안 카드를 보인다(FR-024·026).
- * 값은 IntervalPolicy가 낸 [view]를 그대로 쓰고 여기서 계산하지 않는다.
+ * 구간 값은 IntervalPolicy가 낸 [view]를 그대로 쓰고, 오늘 구간 목록은 [segments](null이면 [IntervalDemo])로 받는다.
  *
  * 종료 제안 카드의 "계속"은 카드만 닫는다. 기록은 원래 이어지고 있으며, 끝내기는 006 종료 버튼으로 한다.
  * 정책은 종료 제안을 한 번만 하므로 닫은 카드를 다시 띄우지 않는다. 닫힘 여부는 패널 밖 [finishCards]에 두어
@@ -52,57 +61,79 @@ fun IntervalRunPanel(
     modifier: Modifier = Modifier,
     onContinue: () -> Unit = {},
     finishCards: IntervalFinishCards = IntervalFinishCards.Shared,
+    segments: List<IntervalStripSegment>? = null,
 ) {
-    val time = LocalTimeFormatter.current
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
     val spacing = LearnRunTheme.spacing
+    val plan = segments ?: IntervalDemo.segments
     val work = view.kind == SegmentKind.FAST || view.kind == SegmentKind.RECOVERY
-    LearnRunCard(modifier = modifier.fillMaxWidth().testTag(IntervalRunPanelTestTags.PANEL)) {
+    val minutes = plan.getOrNull(view.segmentIndex)?.minutes
+    LearnRunCard(
+        modifier = modifier.fillMaxWidth().testTag(IntervalRunPanelTestTags.PANEL),
+        contentPadding = PaddingValues(horizontal = spacing.cardPadding, vertical = spacing.md),
+    ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = stringResource(kindText(view.kind)), color = kindColor(view.kind), style = typography.labelSmall)
-                    Text(
-                        text = stringResource(R.string.interval_run_remaining),
-                        color = colors.textSecondary,
-                        style = typography.labelSmall,
-                    )
-                }
                 Text(
-                    text = time.elapsed(ceilToSecond(view.remainingMs)),
+                    text = stringResource(R.string.interval_run_header, view.label),
+                    color = kindColor(view.kind),
+                    style = typography.labelSmall,
+                )
+                NumberText(
+                    text = clock(view.remainingMs),
                     color = colors.textPrimary,
                     style = typography.numberHero,
-                    maxLines = 1,
                     modifier = Modifier.padding(top = spacing.xs).testTag(IntervalRunPanelTestTags.REMAINING),
                 )
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                // 빠른·회복 구간만 "1/6"처럼 빠른 구간 기준 순번을 보인다.
+                // 빠른·회복 구간만 "1 / 6"처럼 빠른 구간 기준 순번을 보인다.
                 if (work && view.index > 0) {
-                    Text(
-                        text = stringResource(R.string.interval_run_count, view.index, view.total),
+                    NumberText(
+                        text =
+                            buildAnnotatedString {
+                                append(view.index.toString())
+                                withStyle(SpanStyle(color = colors.textDisabled, fontSize = typography.numberSmall.fontSize)) {
+                                    append(stringResource(R.string.interval_run_count_total, view.total))
+                                }
+                            },
                         color = colors.accentText,
                         style = typography.numberMedium,
                         modifier = Modifier.testTag(IntervalRunPanelTestTags.COUNT),
                     )
                 }
-                Text(text = view.label, color = colors.textStrong, style = typography.labelSmall)
+                Text(
+                    text =
+                        when {
+                            !work -> stringResource(kindText(view.kind))
+                            minutes != null -> stringResource(R.string.interval_run_segment_length, view.label, minutes)
+                            else -> view.label
+                        },
+                    color = colors.textSecondary,
+                    style = typography.micro,
+                )
+                if (view.adjusted) AdjustedTag()
             }
         }
-        SegmentTargets(view)
-        Box(
-            Modifier
-                .padding(vertical = spacing.md)
-                .fillMaxWidth()
-                .height(Dp.Hairline)
-                .background(colors.line),
-        )
-        Text(
-            text = stringResource(R.string.interval_run_total_remaining, time.elapsed(ceilToSecond(view.totalRemainingMs))),
-            color = colors.textSecondary,
-            style = typography.caption,
-        )
+        SegmentStrip(plan, view, Modifier.padding(top = spacing.md))
+        Row(modifier = Modifier.fillMaxWidth().padding(top = spacing.xs)) {
+            Text(
+                text = stringResource(R.string.interval_run_total_remaining, clock(view.totalRemainingMs)),
+                color = colors.textSecondary,
+                style = typography.caption,
+                modifier = Modifier.weight(1f),
+            )
+            Text(text = clock(plan.sumOf { it.minutes } * MINUTE_MS), color = colors.textSecondary, style = typography.caption)
+        }
+        view.targetHeartRate?.let { heartRate ->
+            Text(
+                text = stringResource(R.string.interval_run_target_heart_rate, heartRate.first, heartRate.last),
+                color = colors.textStrong,
+                style = typography.bodySmall,
+                modifier = Modifier.padding(top = spacing.sm),
+            )
+        }
         if (view.finishSuggested && !finishCards.isClosed(view.finishSuggestedAt)) {
             FinishSuggestionCard(
                 onContinue = {
@@ -114,32 +145,48 @@ fun IntervalRunPanel(
     }
 }
 
-/** 빠른 구간 목표 페이스·조정 표시·목표 심박. 하나도 없으면 비운다. */
+/**
+ * 오늘 구간 띠. 칸 폭은 구간 길이에 비례한다. 지난 구간은 진하게, 지금 구간은 지난 만큼 파랗게 채우고, 남은 구간은 옅게 그린다.
+ * 지금 구간은 [IntervalView.segmentIndex]다.
+ */
 @Composable
-private fun SegmentTargets(view: IntervalView) {
-    val time = LocalTimeFormatter.current
+private fun SegmentStrip(
+    plan: List<IntervalStripSegment>,
+    view: IntervalView,
+    modifier: Modifier,
+) {
     val colors = LearnRunTheme.colors
-    val typography = LearnRunTheme.typography
-    val spacing = LearnRunTheme.spacing
-    if (view.targetPace == null && !view.adjusted && view.targetHeartRate == null) return
-    Column(modifier = Modifier.padding(top = spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        view.targetPace?.let { pace ->
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.interval_run_target_pace, time.pace(pace.fastSecPerKm), time.pace(pace.slowSecPerKm)),
-                    color = colors.accentText,
-                    style = typography.label,
-                )
-                if (view.adjusted) AdjustedTag()
+    val current = view.segmentIndex
+    val currentMs = plan.getOrNull(current)?.minutes?.times(MINUTE_MS)
+    val done = if (currentMs == null || currentMs <= 0) 0f else (1f - view.remainingMs.toFloat() / currentMs).coerceIn(0f, 1f)
+    Row(
+        modifier = modifier.fillMaxWidth().height(LearnRunTheme.sizes.runProgressBar),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs),
+    ) {
+        plan.forEachIndexed { index, segment ->
+            val (past, todo) =
+                when (segment.kind) {
+                    SegmentKind.FAST -> colors.intervalFastDone to colors.intervalFastTodo
+                    SegmentKind.RECOVERY -> colors.intervalEasyDone to colors.intervalEasyTodo
+                    SegmentKind.WARMUP, SegmentKind.COOLDOWN -> colors.intervalWarmupDone to colors.intervalWarmupTodo
+                }
+            Box(
+                Modifier
+                    .weight(segment.minutes.toFloat())
+                    .fillMaxHeight()
+                    .clip(LearnRunTheme.shapes.swatch)
+                    .background(
+                        when {
+                            index < current -> past
+                            index == current -> colors.intervalCurrentTodo
+                            else -> todo
+                        },
+                    ),
+            ) {
+                if (index == current && done > 0f) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(done).background(colors.paceInRange.line))
+                }
             }
-        }
-        if (view.targetPace == null && view.adjusted) AdjustedTag()
-        view.targetHeartRate?.let { heartRate ->
-            Text(
-                text = stringResource(R.string.interval_run_target_heart_rate, heartRate.first, heartRate.last),
-                color = colors.textStrong,
-                style = typography.bodySmall,
-            )
         }
     }
 }
@@ -200,7 +247,45 @@ private fun kindColor(kind: SegmentKind): Color =
         SegmentKind.WARMUP, SegmentKind.COOLDOWN -> LearnRunTheme.colors.textSecondary
     }
 
-// 남은 시간은 올림해 구간이 끝나기 전에 0:00이 보이지 않게 한다.
-private fun ceilToSecond(ms: Long): Long = (ms.coerceAtLeast(0) + SECOND_MS - 1) / SECOND_MS * SECOND_MS
+// 남은 시간은 올림해 구간이 끝나기 전에 00:00이 보이지 않게 한다. 01:00, 26:00.
+private fun clock(ms: Long): String {
+    val seconds = (ms.coerceAtLeast(0) + SECOND_MS - 1) / SECOND_MS
+    return String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
+}
 
 private const val SECOND_MS = 1_000L
+private const val MINUTE_MS = 60_000L
+
+// 큰 숫자 한 줄이 차지하는 높이(글자 크기 대비). 디오라마 시안 `.big`의 line-height다.
+private const val NUMBER_LINE_RATIO = 0.92f
+
+/** 큰 숫자 한 줄. 글자 상자를 토큰 줄 높이(글자 크기의 0.92배까지)로 맞춘다(006 달리기 화면 NumberText와 같은 규칙). */
+@Composable
+private fun NumberText(
+    text: AnnotatedString,
+    color: Color,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        color = color,
+        style = style,
+        modifier =
+            modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val token = if (style.lineHeight.isSp) style.lineHeight.toPx() else placeable.height.toFloat()
+                val line = minOf(token, style.fontSize.toPx() * NUMBER_LINE_RATIO).roundToInt()
+                val height = minOf(placeable.height, line)
+                layout(placeable.width, height) { placeable.place(0, -(placeable.height - height) / 2) }
+            },
+    )
+}
+
+@Composable
+private fun NumberText(
+    text: String,
+    color: Color,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) = NumberText(AnnotatedString(text), color, style, modifier)

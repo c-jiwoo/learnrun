@@ -44,7 +44,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.util.UUID
 
-// T026: SC-001, US1-4·6. 스크롤 없이 핵심 안내를 보고 잠금 내용은 주입한 slot만 쓴다.
+// T026: SC-001, US1-4·6. 홈에서 현재 단계와 섬을 보고, 섬을 눌러 연 단계 시트에서 회차·목표·출발을 본다. 잠금 내용은 주입한 slot만 쓴다.
 @RunWith(AndroidJUnit4::class)
 class StageHomeScreenTest {
     @get:Rule
@@ -69,7 +69,6 @@ class StageHomeScreenTest {
             )
         }
 
-        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("4/3", substring = true)
         composeRule.onNodeWithTag("stage_lower_suggestion").performScrollTo().assertIsDisplayed()
         composeRule.waitForIdle()
         composeRule.runOnIdle {
@@ -78,6 +77,8 @@ class StageHomeScreenTest {
         }
         composeRule.onNodeWithText("오늘은 낮은 단계로 달려 볼까요?").assertIsDisplayed()
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
+        openSheet("stage_node_current")
+        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("5번째", substring = true)
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
         composeRule.runOnIdle { assertEquals(listOf(displayed), shown) }
@@ -183,8 +184,9 @@ class StageHomeScreenTest {
         show(readyPlan())
 
         composeRule.onNodeWithTag("stage_current_stage").assertIsDisplayed().assertTextContains("5", substring = true)
-        composeRule.onNodeWithTag("stage_axis").assertIsDisplayed().assertTextContains("이어 달리는 시간", substring = true)
-        composeRule.onNodeWithTag("stage_weekly_progress").assertIsDisplayed().assertTextContains("0/3", substring = true)
+        composeRule.onNodeWithTag("stage_axis").assertIsDisplayed().assertTextContains("시간", substring = true)
+        openSheet("stage_node_current")
+        composeRule.onNodeWithTag("stage_weekly_progress").assertIsDisplayed().assertTextContains("1번째", substring = true)
         composeRule.onNodeWithTag("stage_next_kind").assertIsDisplayed().assertTextContains("기록 유지", substring = true)
         composeRule
             .onNodeWithTag("stage_next_goal")
@@ -208,16 +210,20 @@ class StageHomeScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("0/3", substring = true)
+        composeRule.onNodeWithTag("stage_current_goal").assertTextContains("20", substring = true)
+        openSheet("stage_node_current")
+        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("1번째", substring = true)
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
-        composeRule.onNodeWithTag("stage_current_goal").assertTextContains("20", substring = true)
+        composeRule.onNodeWithText("닫기").performClick()
 
         composeRule.runOnIdle { plan.value = readyPlan(completedRuns = 2).copy(version = 2L) }
 
         composeRule.onNodeWithTag("stage_current_stage").assertIsDisplayed().assertTextContains("5", substring = true)
-        composeRule.onNodeWithTag("stage_axis").assertIsDisplayed().assertTextContains("이어 달리는 시간", substring = true)
-        composeRule.onNodeWithTag("stage_weekly_progress").assertIsDisplayed().assertTextContains("2/3", substring = true)
+        composeRule.onNodeWithTag("stage_axis").assertIsDisplayed().assertTextContains("시간", substring = true)
+        // 이번 주 세 번째 회차는 기록 도전을 권하므로 6단계 섬에서 시트를 연다.
+        openSheet("stage_node_next")
+        composeRule.onNodeWithTag("stage_weekly_progress").assertIsDisplayed().assertTextContains("3번째", substring = true)
         composeRule.onNodeWithTag("stage_next_kind").assertIsDisplayed().assertTextContains("기록 도전", substring = true)
         composeRule
             .onNodeWithTag("stage_next_goal")
@@ -242,6 +248,7 @@ class StageHomeScreenTest {
         )
 
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("30", substring = true)
+        openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 유지", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("120", substring = true)
         composeRule.onNodeWithText("최고 단계에 도달했어요").assertIsDisplayed()
@@ -265,7 +272,8 @@ class StageHomeScreenTest {
             ),
         )
 
-        composeRule.onNodeWithTag("stage_axis").assertTextContains("달리는 거리", substring = true)
+        composeRule.onNodeWithTag("stage_axis").assertTextContains("거리", substring = true)
+        openSheet("stage_node_next")
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("3.3km", substring = true)
     }
 
@@ -286,7 +294,9 @@ class StageHomeScreenTest {
             ),
         )
 
-        composeRule.onNodeWithTag("stage_current_goal").assertTextContains("5km · 32분", substring = true)
+        // 요약 줄은 거리와 시간을 나눠 보여 주고, 시트는 두 값을 함께 쓴다.
+        composeRule.onNodeWithTag("stage_current_goal").assertTextContains("32분", substring = true)
+        openSheet("stage_node_next")
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("5km · 31분 20초", substring = true)
     }
 
@@ -325,6 +335,7 @@ class StageHomeScreenTest {
             }
         }
 
+        openSheet("stage_node_current")
         composeRule
             .onNodeWithTag("stage_start_run")
             .performScrollTo()
@@ -339,6 +350,7 @@ class StageHomeScreenTest {
         show(readyPlan(), onStartRun = { starts++ })
         composeRule.runOnIdle { assertEquals(0, starts) }
 
+        openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_start_run").assertIsDisplayed().performClick()
 
         composeRule.runOnIdle { assertEquals(1, starts) }
@@ -355,13 +367,14 @@ class StageHomeScreenTest {
             }
         }
         composeRule.onNodeWithText("판정 중").assertDoesNotExist()
+        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
+        openSheet("stage_node_current")
 
         composeRule.runOnIdle { plan.value = plan.value.copy(judgementPendingRunIds = pendingIds) }
 
         composeRule.onNodeWithTag("stage_judgement_pending").assertIsDisplayed().assertTextContains("판정 중")
         composeRule.onAllNodesWithText("판정 중").assertCountEquals(1)
-        composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
-        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("0/3", substring = true)
+        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("1번째", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20분")
         composeRule
             .onNodeWithTag("stage_start_run")
@@ -428,6 +441,12 @@ class StageHomeScreenTest {
         composeRule.onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(0)
         composeRule.runOnIdle { assertEquals(0, starts) }
         assertNoUnitText()
+    }
+
+    // 홈 출발·회차 안내는 섬 노드를 눌러 연 단계 시트 안에 있다.
+    private fun openSheet(nodeTag: String) {
+        composeRule.onNodeWithTag(nodeTag).performClick()
+        composeRule.waitForIdle()
     }
 
     private fun assertNoUnitText() {

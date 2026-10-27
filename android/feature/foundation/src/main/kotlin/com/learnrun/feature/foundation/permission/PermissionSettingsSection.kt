@@ -4,31 +4,33 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.learnrun.core.designsystem.component.LearnRunKeycapButton
-import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
+import com.learnrun.core.designsystem.component.LearnRunCautionButton
+import com.learnrun.core.designsystem.component.LearnRunPill
 import com.learnrun.core.designsystem.component.LearnRunSettingsCard
+import com.learnrun.core.designsystem.component.LearnRunSettingsGroupHeader
+import com.learnrun.core.designsystem.component.LearnRunSettingsPage
 import com.learnrun.core.designsystem.component.LearnRunSettingsRow
 import com.learnrun.core.designsystem.component.diorama.SettingsKey
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
+import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.LocationPermission
@@ -72,16 +74,19 @@ class PermissionSettingsViewModel(
     }
 }
 
+
 @Composable
 fun PermissionSettingsRoute(
     provider: PermissionStateProvider,
     onOpenBatteryGuide: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     PermissionSettingsRoute(
         viewModel = viewModel { PermissionSettingsViewModel(provider) },
         onOpenBatteryGuide = onOpenBatteryGuide,
         modifier = modifier,
+        onBack = onBack,
     )
 }
 
@@ -90,39 +95,44 @@ fun PermissionSettingsRoute(
     viewModel: PermissionSettingsViewModel,
     onOpenBatteryGuide: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     launcherFactory: @Composable (PermissionActionResult) -> PermissionActionLauncher = { rememberPermissionActionLauncher(it) },
 ) {
     val permission by viewModel.permission.collectAsStateWithLifecycle()
     val launcher by rememberUpdatedState(launcherFactory { _, _ -> viewModel.onSettingsReturned() })
     LaunchedEffect(viewModel) { viewModel.launches.collect { launcher.launch(it) } }
+    PermissionSettingsScreen(
+        permission = permission,
+        onBack = onBack,
+        onOpenSettings = viewModel::onOpenSettings,
+        onOpenBatteryGuide = onOpenBatteryGuide,
+        modifier = modifier,
+    )
+}
 
-    val spacing = LearnRunTheme.spacing
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.screenHorizontal)
-                .padding(top = spacing.xl, bottom = spacing.xxl),
-        verticalArrangement = Arrangement.spacedBy(spacing.section),
+/** 설정 > 권한·기록 안정성(디자인 186). 머리 소품 아래 권한 카드와 "기록이 끊겨요" 구역을 둔다. */
+@Composable
+fun PermissionSettingsScreen(
+    permission: PermissionState?,
+    onBack: (() -> Unit)?,
+    onOpenSettings: () -> Unit,
+    onOpenBatteryGuide: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LearnRunSettingsPage(
+        title = stringResource(R.string.permission_settings_title),
+        onBack = onBack,
+        backContentDescription = stringResource(R.string.permission_settings_back),
+        modifier = modifier,
+        headerObject = SettingsObjectKind.Perm,
     ) {
-        Text(
-            text = stringResource(R.string.permission_settings_title),
-            style = LearnRunTheme.typography.headline,
-            color = LearnRunTheme.colors.textPrimary,
-            modifier = Modifier.padding(horizontal = spacing.xs).semantics { heading() },
-        )
-        PermissionSettingsSection(
-            permission = permission,
-            onOpenSettings = viewModel::onOpenSettings,
-            onOpenBatteryGuide = onOpenBatteryGuide,
-        )
+        PermissionSettingsSection(permission = permission, onOpenSettings = onOpenSettings, onOpenBatteryGuide = onOpenBatteryGuide)
     }
 }
 
 /**
- * 권한 상태 행과 "기록이 끊겨요"(배터리 안내 재진입, FR-011).
- * 비적용 동작 권한(API 28)은 행을 숨기고, 알림은 OS 버전과 관계없이 켜짐 여부를 보여 준다.
+ * 권한 상태 카드와 "기록이 끊겨요"(배터리 안내 재진입, FR-011).
+ * 비적용 동작 권한(API 28)은 행을 숨기고, 알림은 OS 버전과 관계없이 켜짐 여부를 보여 준다. 꺼진 권한 아래에는 휴대폰 설정으로 가는 키를 둔다.
  */
 @Composable
 fun PermissionSettingsSection(
@@ -132,69 +142,131 @@ fun PermissionSettingsSection(
     modifier: Modifier = Modifier,
 ) {
     val colors = LearnRunTheme.colors
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.section)) {
+    val spacing = LearnRunTheme.spacing
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.section)) {
         if (permission != null) {
-            LearnRunSettingsCard {
-                val (location, locationColor) =
-                    when (permission.location) {
-                        LocationPermission.ALWAYS -> R.string.permission_settings_location_always to colors.successText
-                        LocationPermission.WHILE_IN_USE -> R.string.permission_settings_location_while_in_use to colors.warningText
-                        LocationPermission.NONE -> R.string.permission_settings_location_none to colors.cautionText
-                    }
-                val locationNote =
-                    when (permission.location) {
-                        LocationPermission.ALWAYS -> null
-                        LocationPermission.WHILE_IN_USE -> R.string.permission_settings_location_while_in_use_note
-                        LocationPermission.NONE -> R.string.permission_location_denied_title
-                    }
-                StatusRow(
-                    title = R.string.permission_location_title,
-                    value = location,
-                    valueColor = locationColor,
-                    note = locationNote,
-                    icon = DesignR.drawable.ic_lucide_map_pin,
-                    tone = SettingsKeyTone.GREEN,
-                    tag = PermissionSettingsTestTags.LOCATION,
-                    divider = false,
-                )
-                if (permission.activityApplicable) {
-                    StatusRow(
-                        title = R.string.permission_activity_title,
-                        value = permission.activity.label(),
-                        valueColor = permission.activity.color(),
-                        note = R.string.permission_settings_activity_denied_note.takeIf { permission.activity == GrantState.DENIED },
-                        icon = DesignR.drawable.ic_lucide_activity,
-                        tone = SettingsKeyTone.GREEN,
-                        tag = PermissionSettingsTestTags.ACTIVITY,
-                    )
-                }
-                StatusRow(
-                    title = R.string.permission_notification_title,
-                    value = permission.notification.label(),
-                    valueColor = permission.notification.color(),
-                    note = R.string.permission_settings_notification_denied_note.takeIf { permission.notification == GrantState.DENIED },
-                    icon = DesignR.drawable.ic_lucide_bell,
-                    tone = SettingsKeyTone.ORANGE,
-                    tag = PermissionSettingsTestTags.NOTIFICATION,
-                )
-            }
+            PermissionCard(permission, onOpenSettings)
         }
-        LearnRunKeycapButton(
-            text = stringResource(R.string.permission_settings_open_os),
-            onClick = onOpenSettings,
-            style = LearnRunKeycapStyle.SECONDARY,
-            modifier = Modifier.testTag(PermissionSettingsTestTags.OPEN_OS_SETTINGS),
+        LearnRunSettingsGroupHeader(
+            title = stringResource(R.string.permission_settings_battery),
+            icon = DesignR.drawable.ic_lucide_battery,
+            tone = SettingsKeyTone.GREEN,
+            modifier = Modifier.padding(top = spacing.xxs),
         )
         LearnRunSettingsCard {
+            val exempt = permission?.batteryGuideSeen == true
             LearnRunSettingsRow(
-                title = stringResource(R.string.permission_settings_battery),
-                titleBold = true,
-                description = stringResource(R.string.permission_settings_battery_note),
+                title = stringResource(R.string.permission_settings_battery_exempt),
+                description = stringResource(R.string.permission_settings_battery_exempt_note),
+                trailing = {
+                    Text(
+                        text =
+                            stringResource(
+                                if (exempt) R.string.permission_settings_battery_set else R.string.permission_settings_battery_check,
+                            ),
+                        style = LearnRunTheme.typography.label,
+                        color = if (exempt) colors.successText else colors.cautionText,
+                    )
+                },
+            )
+            LearnRunSettingsRow(
+                title = stringResource(R.string.permission_settings_battery_samsung),
+                description = stringResource(R.string.permission_settings_battery_samsung_note),
+                divider = true,
                 onClick = onOpenBatteryGuide,
-                leading = { SettingsKey(icon = DesignR.drawable.ic_lucide_battery, tone = SettingsKeyTone.GREEN) },
                 modifier = Modifier.testTag(PermissionSettingsTestTags.BATTERY_GUIDE),
+                trailing = {
+                    Text(
+                        text = stringResource(R.string.permission_settings_battery_guide),
+                        style = LearnRunTheme.typography.label,
+                        color = colors.primaryText,
+                    )
+                },
             )
         }
+        Text(
+            text = stringResource(R.string.permission_settings_refresh_note),
+            style = LearnRunTheme.typography.caption,
+            color = colors.textSecondary,
+            modifier = Modifier.padding(horizontal = spacing.xs),
+        )
+    }
+}
+
+@Composable
+private fun PermissionCard(
+    permission: PermissionState,
+    onOpenSettings: () -> Unit,
+) {
+    val colors = LearnRunTheme.colors
+    val locationGranted = permission.location == LocationPermission.ALWAYS
+    val activityGranted = !permission.activityApplicable || permission.activity == GrantState.GRANTED
+    val notificationGranted = permission.notification == GrantState.GRANTED
+    // 휴대폰 설정 키의 test tag는 처음 꺼진 줄에만 붙인다.
+    val firstOff =
+        when {
+            !locationGranted -> PermissionSettingsTestTags.LOCATION
+            !activityGranted -> PermissionSettingsTestTags.ACTIVITY
+            !notificationGranted -> PermissionSettingsTestTags.NOTIFICATION
+            else -> null
+        }
+    LearnRunSettingsCard {
+        val (location, locationColor) =
+            when (permission.location) {
+                LocationPermission.ALWAYS -> R.string.permission_settings_granted to colors.successText
+                LocationPermission.WHILE_IN_USE -> R.string.permission_settings_while_in_use to colors.warningText
+                LocationPermission.NONE -> R.string.permission_settings_denied to colors.cautionText
+            }
+        StatusRow(
+            title = R.string.permission_location_title,
+            required = true,
+            value = location,
+            valueColor = locationColor,
+            note =
+                when (permission.location) {
+                    LocationPermission.ALWAYS -> R.string.permission_settings_location_always_note
+                    LocationPermission.WHILE_IN_USE -> R.string.permission_settings_location_while_in_use_note
+                    LocationPermission.NONE -> R.string.permission_settings_location_none_note
+                },
+            icon = DesignR.drawable.ic_lucide_map_pin,
+            tone = SettingsKeyTone.GREEN,
+            tag = PermissionSettingsTestTags.LOCATION,
+            fixTagged = firstOff == PermissionSettingsTestTags.LOCATION,
+            onFix = onOpenSettings.takeUnless { locationGranted },
+            divider = false,
+        )
+        if (permission.activityApplicable) {
+            StatusRow(
+                title = R.string.permission_activity_title,
+                required = true,
+                value = permission.activity.label(),
+                valueColor = permission.activity.color(),
+                note =
+                    if (activityGranted) R.string.permission_settings_activity_note else R.string.permission_settings_activity_denied_note,
+                icon = DesignR.drawable.ic_lucide_activity,
+                tone = SettingsKeyTone.GREEN,
+                tag = PermissionSettingsTestTags.ACTIVITY,
+                fixTagged = firstOff == PermissionSettingsTestTags.ACTIVITY,
+                onFix = onOpenSettings.takeUnless { activityGranted },
+            )
+        }
+        StatusRow(
+            title = R.string.permission_notification_title,
+            required = false,
+            value = permission.notification.label(),
+            valueColor = permission.notification.color(),
+            note =
+                if (notificationGranted) {
+                    R.string.permission_settings_notification_note
+                } else {
+                    R.string.permission_settings_notification_denied_note
+                },
+            icon = DesignR.drawable.ic_lucide_bell,
+            tone = SettingsKeyTone.ORANGE,
+            tag = PermissionSettingsTestTags.NOTIFICATION,
+            fixTagged = firstOff == PermissionSettingsTestTags.NOTIFICATION,
+            onFix = onOpenSettings.takeUnless { notificationGranted },
+        )
     }
 }
 
@@ -212,26 +284,57 @@ private fun GrantState.color(): Color =
         GrantState.DENIED -> LearnRunTheme.colors.cautionText
     }
 
+/** 권한 한 줄. 색 아이콘 키, 이름과 필수·선택 표시, 설명, 오른쪽 상태. [onFix]가 있으면 설명 아래 휴대폰 설정 키를 둔다. */
 @Composable
 private fun StatusRow(
     @StringRes title: Int,
+    required: Boolean,
     @StringRes value: Int,
     valueColor: Color,
-    @StringRes note: Int?,
+    @StringRes note: Int,
     @DrawableRes icon: Int,
     tone: SettingsKeyTone,
     tag: String,
+    fixTagged: Boolean,
+    onFix: (() -> Unit)?,
     divider: Boolean = true,
 ) {
-    LearnRunSettingsRow(
-        title = stringResource(title),
-        titleBold = true,
-        description = note?.let { stringResource(it) },
-        descriptionColor = LearnRunTheme.colors.cautionText,
-        value = stringResource(value),
-        valueColor = valueColor,
-        divider = divider,
-        leading = { SettingsKey(icon = icon, tone = tone) },
-        modifier = Modifier.testTag(tag),
-    )
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    Column(Modifier.fillMaxWidth().testTag(tag)) {
+        if (divider) HorizontalDivider(color = colors.line)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.xxs, vertical = spacing.section),
+            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+        ) {
+            SettingsKey(icon = icon, tone = tone)
+            Column(Modifier.weight(1f)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = stringResource(title), style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                    LearnRunPill(
+                        text = stringResource(if (required) R.string.permission_settings_required else R.string.permission_settings_optional),
+                        small = true,
+                    )
+                }
+                Text(
+                    text = stringResource(note),
+                    style = LearnRunTheme.typography.caption,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(top = spacing.xxs),
+                )
+                if (onFix != null) {
+                    LearnRunCautionButton(
+                        text = stringResource(R.string.permission_settings_open_os),
+                        onClick = onFix,
+                        compact = true,
+                        modifier =
+                            Modifier
+                                .padding(top = spacing.md)
+                                .then(if (fixTagged) Modifier.testTag(PermissionSettingsTestTags.OPEN_OS_SETTINGS) else Modifier),
+                    )
+                }
+            }
+            Text(text = stringResource(value), style = LearnRunTheme.typography.label, color = valueColor)
+        }
+    }
 }

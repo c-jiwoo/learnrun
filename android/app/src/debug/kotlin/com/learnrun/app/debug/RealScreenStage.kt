@@ -1,9 +1,18 @@
 package com.learnrun.app.debug
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import com.learnrun.app.R
 import com.learnrun.app.navigation.TopLevelDestination
 import com.learnrun.core.domain.assessment.model.InvalidAdvice
@@ -26,6 +35,7 @@ import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
 import com.learnrun.feature.assessment.reselect.ReselectionNotice
 import com.learnrun.feature.assessment.result.AssessmentResultScreen
 import com.learnrun.feature.assessment.result.AssessmentResultUiState
+import com.learnrun.feature.stage.home.HomeProgress
 import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.prototype.PrototypeGroup
 import com.learnrun.prototype.PrototypeScreen
@@ -162,6 +172,7 @@ private fun reselection(
         lockedContent = {},
         onStartRun = {},
         modifier = modifier,
+        progress = HomeProgress(1_240, 4),
         reselectionContent = { ReselectionNotice(onReselect = {}, failed = failed) },
     )
 }
@@ -173,29 +184,94 @@ internal fun homeGroup() =
             listOf(
                 PrototypeScreen(
                     title = R.string.debug_screens_stage_home,
-                    figmaNodes = listOf("190:2", "192:2", "195:2", "197:2"),
+                    figmaNodes = listOf("190:2", "191:2", "192:2", "194:2", "195:2", "196:2", "197:2", "198:2", "199:2", "200:2", "201:2", "202:2"),
                     states =
                         listOf(
-                            home("1단계 첫 화면 (192:2)", homePlan(stage = 1, completedRuns = 0)),
-                            home("5단계 · 기록 유지", homePlan(stage = 5, completedRuns = 1)),
-                            home("7단계 숲 · 기록 도전 추천 (195:2)", homePlan(stage = 7, completedRuns = 2)),
-                            home("30단계 우주 · 최고 단계 (197:2)", homePlan(stage = 30, completedRuns = 1, maxStage = true)),
+                            home("5단계 첫 화면 (190:2)", homePlan(stage = 5, completedRuns = 2), HomeProgress(1_240, 4)),
+                            home("전체 여정 (191:2)", homePlan(stage = 5, completedRuns = 2), HomeProgress(1_240, 4), clicks = listOf(BANNER)),
+                            home("1단계 가입 직후 (192:2)", homePlan(stage = 1, completedRuns = 0), HomeProgress(10, 0)),
+                            home(
+                                "이번 주 목표 달성 (194:2)",
+                                homePlan(stage = 6, completedRuns = 3),
+                                HomeProgress(1_260, 4),
+                                flags = mapOf(5 to 2, 6 to 1),
+                            ),
+                            home("새 지형 숲 7단계 (195:2)", homePlan(stage = 7, completedRuns = 2), HomeProgress(1_340, 5), flags = mapOf(6 to 1, 7 to 1)),
+                            home("설산 23단계 (196:2)", homePlan(stage = 23, completedRuns = 1), HomeProgress(1_960, 22), flags = mapOf(23 to 1)),
+                            home(
+                                "우주 30단계 최고 단계 (197:2)",
+                                homePlan(stage = 30, completedRuns = 1, maxStage = true),
+                                HomeProgress(2_240, 29),
+                                flags = mapOf(30 to 1),
+                            ),
+                            home("단계 시트 현재 (198:2)", homePlan(stage = 5, completedRuns = 2), HomeProgress(1_240, 4), clicks = listOf("stage_node_current")),
+                            home("단계 시트 기록 도전 (199:2)", homePlan(stage = 5, completedRuns = 2), HomeProgress(1_240, 4), clicks = listOf("stage_node_next")),
+                            home("단계 시트 지난 단계 (200:2)", homePlan(stage = 5, completedRuns = 2), HomeProgress(1_240, 4), clicks = listOf("stage_node_previous")),
+                            home(
+                                "잠긴 7단계 안내 (201:2)",
+                                homePlan(stage = 5, completedRuns = 2),
+                                HomeProgress(1_240, 4),
+                                clicks = listOf(BANNER, "stage_journey_node_7"),
+                            ),
+                            home("오프라인 배너 (202:2)", homePlan(stage = 5, completedRuns = 2), HomeProgress(1_240, 4), offline = 1),
                             home(
                                 "판정 중",
                                 homePlan(stage = 5, completedRuns = 2).copy(judgementPendingRunIds = listOf(previewId(PENDING_RUN))),
+                                HomeProgress(1_240, 4),
+                                clicks = listOf("stage_node_current"),
                             ),
-                            home("낮은 단계 제안", homePlan(stage = 8, completedRuns = 1).copy(lowerStageSuggestion = true)),
+                            home("낮은 단계 제안", homePlan(stage = 8, completedRuns = 1).copy(lowerStageSuggestion = true), HomeProgress(1_400, 6)),
                         ),
                 ),
             ),
     )
 
+private const val BANNER = "stage_home_banner"
+
+/**
+ * 홈 상태 하나. [clicks]가 있으면 그 testTag를 차례로 눌러 시트·지도·안내를 연 모습을 보인다.
+ * 열린 시트·지도·안내는 앱처럼 하단 메뉴를 가리므로 그 상태에서는 메뉴를 붙이지 않는다.
+ */
 private fun home(
     name: String,
     plan: TodayRunPlan,
-) = screenState(name, tab = TopLevelDestination.STAGE) { modifier ->
-    StageHomeScreen(plan = plan, lockedContent = {}, onStartRun = {}, modifier = modifier)
+    progress: HomeProgress,
+    flags: Map<Int, Int> = emptyMap(),
+    offline: Int? = null,
+    clicks: List<String> = emptyList(),
+) = screenState(name, tab = TopLevelDestination.STAGE.takeIf { clicks.isEmpty() }) { modifier ->
+    StageHomeScreen(
+        plan = plan,
+        lockedContent = {},
+        onStartRun = {},
+        modifier = modifier,
+        progress = progress,
+        weekFlags = flags,
+        offlinePendingUploads = offline,
+    )
+    if (clicks.isNotEmpty()) ClickTagsInOrder(clicks)
 }
+
+/** 화면이 뜬 뒤 [tags] 노드의 클릭 동작을 차례로 부른다. 앞 클릭으로 새로 생긴 화면이 자리 잡도록 사이에 몇 프레임 쉰다. */
+@Composable
+private fun ClickTagsInOrder(tags: List<String>) {
+    val view = LocalView.current
+    LaunchedEffect(tags) {
+        tags.forEach { tag ->
+            repeat(FRAMES_BETWEEN_CLICKS) { withFrameNanos { } }
+            val owner = (view as? ViewRootForTest)?.semanticsOwner ?: return@LaunchedEffect
+            owner
+                .getAllSemanticsNodes(mergingEnabled = false)
+                .firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+                ?.config
+                ?.getOrNull(SemanticsActions.OnClick)
+                ?.action
+                ?.invoke()
+        }
+    }
+}
+
+private const val FRAMES_BETWEEN_CLICKS = 3
 
 private const val LADDER = 1
 private const val PENDING_RUN = 2
@@ -212,7 +288,8 @@ private fun homePlan(
     maxStage: Boolean = false,
 ): TodayRunPlan {
     val kind = if (completedRuns == 2 && !maxStage) RunSlotKind.CHALLENGE else RunSlotKind.MAINTENANCE
-    val pace = PaceRange(fastSecPerKm = 405.0, slowSecPerKm = 435.0)
+    // 7'35"~8'05": 시안 요약 줄의 페이스 7'50"이 가운데 값이다.
+    val pace = PaceRange(fastSecPerKm = 455.0, slowSecPerKm = 485.0)
     val goal = { minutes: Long -> Goal(axis = Axis.DURATION, durationMs = minutes * 60_000) }
     val target = { number: Int ->
         ResolvedRunTarget(

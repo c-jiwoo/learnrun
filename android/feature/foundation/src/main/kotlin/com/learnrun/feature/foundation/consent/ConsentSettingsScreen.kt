@@ -7,15 +7,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,7 +38,6 @@ import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunSheet
 import com.learnrun.core.designsystem.component.LearnRunSwitch
 import com.learnrun.core.designsystem.component.LearnRunTextLink
-import com.learnrun.core.designsystem.component.diorama.SettingsObject
 import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.consent.ConsentKind
@@ -45,6 +45,9 @@ import com.learnrun.core.domain.model.consent.ConsentStatus
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.feature.foundation.R
+import com.learnrun.feature.foundation.account.AccountDemo
+import com.learnrun.core.designsystem.component.LearnRunSettingsPage
+import com.learnrun.core.designsystem.component.LearnRunPill
 import com.learnrun.core.designsystem.R as DesignR
 
 object ConsentTestTags {
@@ -75,6 +78,7 @@ fun ConsentSettingsRoute(
     consents: ConsentRepository,
     sync: SyncCoordinator,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     val viewModel = viewModel { ConsentSettingsViewModel(consents, sync) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -84,9 +88,14 @@ fun ConsentSettingsRoute(
         onAgree = viewModel::agree,
         onDismissMessage = viewModel::dismissMessage,
         modifier = modifier,
+        onBack = onBack,
     )
 }
 
+/**
+ * 설정 > 개인정보·동의 > 동의 관리(FR-016, 디자인 188). 항목마다 지금 동의 상태 스위치와 보내는 것, 거둘 때 달라지는 것을 보여 준다.
+ * [onOpenHistory]가 있으면 맨 아래에 동의·철회 기록 보기 링크를 둔다.
+ */
 @Composable
 fun ConsentSettingsScreen(
     state: ConsentSettingsUiState,
@@ -94,70 +103,80 @@ fun ConsentSettingsScreen(
     onAgree: (ConsentKind) -> Unit,
     onDismissMessage: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    onOpenHistory: (() -> Unit)? = null,
 ) {
     var confirming by rememberSaveable { mutableStateOf<ConsentKind?>(null) }
-    Box(modifier.fillMaxSize().testTag(ConsentTestTags.SETTINGS_SCREEN)) {
-        ConsentList(state, onAgree, onDismissMessage, onWithdraw = { confirming = it })
-        confirming?.let { kind ->
+    // 닫히는 동안에도 시트가 고른 항목을 쓰도록 마지막 값을 둔다.
+    var lastConfirming by rememberSaveable { mutableStateOf<ConsentKind?>(null) }
+    LearnRunSettingsPage(
+        title = stringResource(R.string.consent_settings_title),
+        onBack = onBack,
+        backContentDescription = stringResource(R.string.profile_back),
+        modifier = modifier.testTag(ConsentTestTags.SETTINGS_SCREEN),
+        headerObject = SettingsObjectKind.Shield,
+        overlay = {
             WithdrawSheet(
+                visible = confirming != null,
                 onConfirm = {
                     confirming = null
-                    onWithdraw(kind)
+                    lastConfirming?.let(onWithdraw)
                 },
                 onDismiss = { confirming = null },
             )
+        },
+    ) {
+        state.message?.let { message ->
+            ConsentMessageBanner(message = message, onDismiss = onDismissMessage)
+        }
+        state.items.forEach { item ->
+            ConsentItemCard(
+                item = item,
+                onWithdraw = {
+                    confirming = item.kind
+                    lastConfirming = item.kind
+                },
+                onAgree = { onAgree(item.kind) },
+            )
+        }
+        if (onOpenHistory != null) {
+            HistoryLink(onOpenHistory)
         }
     }
 }
 
 @Composable
-private fun ConsentList(
-    state: ConsentSettingsUiState,
-    onAgree: (ConsentKind) -> Unit,
-    onDismissMessage: () -> Unit,
-    onWithdraw: (ConsentKind) -> Unit,
-) {
-    val spacing = LearnRunTheme.spacing
-    Column(
+private fun HistoryLink(onClick: () -> Unit) {
+    val colors = LearnRunTheme.colors
+    Row(
         modifier =
             Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.screenHorizontal)
-                .padding(top = spacing.xl, bottom = spacing.xxl),
-        verticalArrangement = Arrangement.spacedBy(spacing.section),
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .heightIn(min = LearnRunTheme.sizes.roundButton),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.consent_settings_title),
-            style = LearnRunTheme.typography.headline,
-            color = LearnRunTheme.colors.textPrimary,
-            modifier = Modifier.padding(horizontal = spacing.xs).semantics { heading() },
+        Text(text = stringResource(R.string.consent_settings_history), style = LearnRunTheme.typography.label, color = colors.primaryText)
+        Icon(
+            painter = painterResource(DesignR.drawable.ic_lucide_chevron_right),
+            contentDescription = null,
+            tint = colors.primaryText,
+            modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
         )
-        SettingsObject(kind = SettingsObjectKind.Shield, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Text(
-            text = stringResource(R.string.consent_settings_description),
-            style = LearnRunTheme.typography.bodySmall,
-            color = LearnRunTheme.colors.textSecondary,
-            modifier = Modifier.padding(horizontal = spacing.xs),
-        )
-        state.message?.let { message ->
-            ConsentMessageBanner(message = message, onDismiss = onDismissMessage)
-        }
-        state.items.forEach { item ->
-            ConsentItemCard(item = item, onWithdraw = { onWithdraw(item.kind) }, onAgree = { onAgree(item.kind) })
-        }
     }
 }
 
 /** 철회 확인 시트. 화면 맨 위 레이어에 둔다. */
 @Composable
 private fun WithdrawSheet(
+    visible: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
-    BackHandler(onBack = onDismiss)
-    LearnRunSheet(onDismissRequest = onDismiss) {
+    if (visible) BackHandler(onBack = onDismiss)
+    LearnRunSheet(visible = visible, onDismissRequest = onDismiss) {
         Text(
             text = stringResource(R.string.consent_withdraw_confirm_title),
             style = LearnRunTheme.typography.headline,
@@ -201,14 +220,17 @@ private fun ConsentItemCard(
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    val title = stringResource(item.kind.title())
+    val title = stringResource(item.kind.settingsTitle())
     val switchLabel = stringResource(R.string.consent_switch_label, title)
-    LearnRunCard(Modifier.fillMaxWidth().testTag(ConsentTestTags.item(item.kind))) {
+    LearnRunCard(Modifier.fillMaxWidth().testTag(ConsentTestTags.item(item.kind)), contentPadding = PaddingValues(spacing.lg)) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                Text(text = title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                    LearnRunPill(text = stringResource(item.kind.requirement()), small = true)
+                }
                 Text(
-                    text = stringResource(item.status.label()),
+                    text = item.statusText(),
                     style = LearnRunTheme.typography.labelSmall,
                     color =
                         when (item.status) {
@@ -258,6 +280,12 @@ private fun ConsentItemCard(
                     .clip(LearnRunTheme.shapes.inset)
                     .background(colors.field)
                     .padding(horizontal = spacing.section, vertical = spacing.md),
+        )
+        Text(
+            text = stringResource(item.kind.offNote()),
+            style = LearnRunTheme.typography.caption,
+            color = colors.textSecondary,
+            modifier = Modifier.padding(top = spacing.sm),
         )
         if (item.awaitingSync) {
             Text(
@@ -325,6 +353,37 @@ internal fun ConsentKind.title(): Int =
     when (this) {
         ConsentKind.AI_FEEDBACK -> R.string.consent_kind_ai_feedback
         ConsentKind.TRAINING -> R.string.consent_kind_training
+    }
+
+// 설정 화면의 짧은 항목 이름. 가입·재동의 화면은 법적 이름(title)을 쓴다.
+@StringRes
+private fun ConsentKind.settingsTitle(): Int =
+    when (this) {
+        ConsentKind.AI_FEEDBACK -> R.string.consent_settings_kind_ai_feedback
+        ConsentKind.TRAINING -> R.string.consent_settings_kind_training
+    }
+
+@StringRes
+private fun ConsentKind.requirement(): Int =
+    when (this) {
+        ConsentKind.AI_FEEDBACK -> R.string.consent_settings_required
+        ConsentKind.TRAINING -> R.string.consent_settings_optional
+    }
+
+@StringRes
+private fun ConsentKind.offNote(): Int =
+    when (this) {
+        ConsentKind.AI_FEEDBACK -> R.string.consent_settings_ai_feedback_off
+        ConsentKind.TRAINING -> R.string.consent_settings_training_off
+    }
+
+@Composable
+private fun ConsentItemUi.statusText(): String =
+    if (status == ConsentStatus.GRANTED) {
+        val date = agreedOn ?: AccountDemo.consentAgreedOn
+        stringResource(R.string.consent_status_granted_on, date.monthValue, date.dayOfMonth)
+    } else {
+        stringResource(status.label())
     }
 
 @StringRes

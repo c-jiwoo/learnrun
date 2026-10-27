@@ -89,6 +89,17 @@ data class LearnRunColors(
     val gpsGood: Color,
     val gpsWeak: Color,
     val gpsLost: Color,
+    val cautionBackground: Color,
+    val cautionLip: Color,
+    val cautionFill: Color,
+    val paused: Color,
+    val intervalFastDone: Color,
+    val intervalFastTodo: Color,
+    val intervalEasyDone: Color,
+    val intervalEasyTodo: Color,
+    val intervalWarmupDone: Color,
+    val intervalWarmupTodo: Color,
+    val intervalCurrentTodo: Color,
 )
 
 internal val DioramaColors =
@@ -148,6 +159,17 @@ internal val DioramaColors =
         gpsGood = Color(0xFF3D5AFE),
         gpsWeak = Color(0xFFE0A21E),
         gpsLost = Color(0xFF8A92A6),
+        cautionBackground = Color(0xFFFFE3DB),
+        cautionLip = Color(0xFFF2C4B8),
+        cautionFill = Color(0x2EFF6B4A),
+        paused = Color(0xFFA3ACC2),
+        intervalFastDone = Color(0xFF9C7BFF),
+        intervalFastTodo = Color(0xFFDCD0FF),
+        intervalEasyDone = Color(0xFF8CC377),
+        intervalEasyTodo = Color(0xFFD3E9C6),
+        intervalWarmupDone = Color(0xFFB5C2DE),
+        intervalWarmupTodo = Color(0xFFDFE5F2),
+        intervalCurrentTodo = Color(0xFFC9D2FF),
     )
 
 internal val LocalLearnRunColors = staticCompositionLocalOf { DioramaColors }

@@ -1,6 +1,8 @@
 package com.learnrun.core.designsystem.component
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,7 +42,7 @@ enum class LearnRunKeycapStyle {
 }
 
 /**
- * 디오라마 3D 키캡 버튼. 누르면 lip이 `pressedLip`으로 줄고 면이 그만큼 내려간다.
+ * 디오라마 3D 키캡 버튼. 누르면 lip이 `pressedLip`으로 줄고 면이 그만큼 내려가며, 키 전체가 `motion.pressScale`로 살짝 줄어든다.
  * 주요·위험은 `primaryButtonHeight`, 보조는 `secondaryButtonHeight`를 쓴다.
  */
 @Composable
@@ -93,14 +95,20 @@ fun LearnRunKeycapButton(
         if (style == LearnRunKeycapStyle.SECONDARY) LearnRunTheme.sizes.secondaryButtonHeight else LearnRunTheme.sizes.primaryButtonHeight
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val sink = if (pressed && enabled) keycap.lip - keycap.pressedLip else 0.dp
+    val motion = LearnRunTheme.motion
+    val down = pressed && enabled
+    val sink by animateDpAsState(if (down) keycap.lip - keycap.pressedLip else 0.dp, motion.press.tween(), label = "sink")
+    val scale by animateFloatAsState(if (down) motion.pressScale else 1f, motion.press.tween(), label = "pressScale")
 
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(height)
-                .keycap(shape, lipColor, keycap)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }.keycap(shape, lipColor, keycap)
                 .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
     ) {
         Row(

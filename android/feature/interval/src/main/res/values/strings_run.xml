@@ -7,6 +7,9 @@
     <string name="interval_run_kind_cooldown">쿨다운</string>
     <string name="interval_run_remaining">구간 남은 시간</string>
     <string name="interval_run_count">%1$d/%2$d</string>
+    <string name="interval_run_count_total">" / %1$d"</string>
+    <string name="interval_run_header">%1$s · 구간 남은 시간</string>
+    <string name="interval_run_segment_length">%1$s %2$d분</string>
     <string name="interval_run_target_pace">목표 페이스 %1$s ~ %2$s</string>
     <string name="interval_run_target_heart_rate">목표 심박 %1$d~%2$dbpm</string>
     <string name="interval_run_total_remaining">전체 남은 시간 %1$s</string>

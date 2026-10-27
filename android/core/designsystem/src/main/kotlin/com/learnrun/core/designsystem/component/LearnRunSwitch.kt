@@ -1,6 +1,7 @@
 package com.learnrun.core.designsystem.component
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.addOutline
@@ -39,12 +41,16 @@ fun LearnRunSwitch(
     val elevation = LearnRunTheme.elevation
     val shape = LearnRunTheme.shapes.pill
     val inset = (sizes.switchHeight - sizes.switchThumb) / 2
-    val thumbX by animateDpAsState(if (checked) sizes.switchWidth - sizes.switchThumb - inset else inset, label = "thumb")
+    val motion = LearnRunTheme.motion
+    val thumbX by animateDpAsState(
+        if (checked) sizes.switchWidth - sizes.switchThumb - inset else inset,
+        motion.medium.tween(),
+        label = "thumb",
+    )
     val lit = checked && enabled
+    // 켜짐 정도(0~1). 면 색과 홈 그늘을 이 값으로 섞어 손잡이와 함께 바뀌게 한다.
+    val litFraction by animateFloatAsState(if (lit) 1f else 0f, motion.medium.tween(), label = "lit")
     val groove = elevation.switchTrack.lip
-    // 켜짐은 아래쪽 안에 lip, 꺼짐은 위쪽 안에 그늘을 깐다.
-    val grooveColor = if (lit) colors.primaryLip else colors.line
-    val grooveShift = if (lit) -groove else groove
 
     Box(
         modifier =
@@ -65,11 +71,21 @@ fun LearnRunSwitch(
                     },
                 ).size(sizes.switchWidth, sizes.switchHeight)
                 // 손잡이 lip과 그림자가 홈 밖으로 나가도록 자식은 자르지 않고 면만 모양대로 칠한다.
-                .then(if (lit) Modifier.background(colors.primary.brush(), shape) else Modifier.background(colors.keyDisabled, shape))
                 .drawBehind {
                     val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
-                    val shifted = Path().apply { addPath(outline, Offset(0f, grooveShift.toPx())) }
-                    drawPath(Path.combine(PathOperation.Difference, outline, shifted), grooveColor)
+                    drawPath(outline, colors.keyDisabled)
+                    drawPath(outline, colors.primary.brush(), alpha = litFraction)
+                    // 켜짐은 아래쪽 안에 lip, 꺼짐은 위쪽 안에 그늘을 깐다.
+                    fun drawGroove(
+                        shift: Float,
+                        color: Color,
+                        alpha: Float,
+                    ) {
+                        val shifted = Path().apply { addPath(outline, Offset(0f, shift)) }
+                        drawPath(Path.combine(PathOperation.Difference, outline, shifted), color, alpha = alpha)
+                    }
+                    drawGroove(groove.toPx(), colors.line, 1f - litFraction)
+                    drawGroove(-groove.toPx(), colors.primaryLip, litFraction)
                 },
     ) {
         Box(

@@ -3,6 +3,7 @@ package com.learnrun.core.designsystem.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.LearnRunColors
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -86,6 +89,15 @@ enum class RunMapDot {
 
     /** 위치를 모를 때(권한 없음·위치 꺼짐·GPS 안 씀). 표시를 그리지 않는다. */
     NONE,
+}
+
+/** 점 위 말풍선 자리. */
+enum class RunMapTagPlacement {
+    /** 오른쪽 아래 꼭짓점이 점 바로 위를 가리킨다. */
+    ABOVE,
+
+    /** 점 왼쪽 위로 비켜 둔다. */
+    UPPER_LEFT,
 }
 
 /** 가상 동네 지도의 코스 모양. */
@@ -130,6 +142,14 @@ object RunMapDefaults {
 
     /** 카드 안 지도(출발 전·카운트다운). 위아래를 같게 둬서 출발 지점을 가운데에 둔다. */
     val CardPadding: Dp = 30.dp
+
+    /** 기본 좌우 여백. [RunMap]의 `fit`이 아니면 축척이 고정이라 가운데 맞춤에만 쓴다. */
+    val PadSide: Dp = 34.dp
+
+    /** 지도를 펼친 화면. 위쪽 흐린 띠와 아래 시트를 비켜 달린 길을 가운데에 크게 맞춘다. */
+    val ExpandedPadTop: Dp = 90.dp
+    val ExpandedPadBottom: Dp = 320.dp
+    val ExpandedPadSide: Dp = 40.dp
 }
 
 // 아래로 화면 배경색에 녹아드는 띠 높이
@@ -139,6 +159,10 @@ private val FadeHeight = 80.dp
 private const val TAG_RIGHT = 12f
 private const val TAG_ABOVE = 44f
 private const val TAG_ABOVE_PIN = 60f
+
+// 왼쪽 위 태그: 왼쪽 끝을 점에서 84dp 왼쪽에, 위 끝을 70dp 위에 둔다
+private const val TAG_LEFT = 84f
+private const val TAG_ABOVE_FAR = 70f
 private val TagShape = RoundedCornerShape(CornerSize(50), CornerSize(50), CornerSize(4.dp), CornerSize(50))
 private val TagLip = Color(0xFF000000)
 private val TagLostBackground = Color(0xFF5E6680)
@@ -159,6 +183,10 @@ private val GoalRingLine = Color(0x73F2A900)
  * @param paceSpans 비우면 코스 기본 구간 색을 쓴다.
  * @param fade 아래쪽을 화면 배경색으로 흐리게 덮는다. 카드 안에서는 끈다.
  * @param padTop 지도 위쪽에서 가려지는 높이. 지금까지 달린 경로를 이 아래 영역 가운데에 맞춘다.
+ * @param fit 달린 길이 위아래·좌우 여백 안에 꽉 차게 확대한다(지도를 펼친 화면). 끄면 달리기 화면 기본 축척이다.
+ * @param kilometerPaces 1km 표시마다 옆에 띄울 그 1km 구간 페이스 글. 비우면 말풍선을 그리지 않는다.
+ * @param tagPlacement 말풍선 자리. 펼친 지도처럼 1km 말풍선이 점 위를 차지하면 왼쪽 위로 비킨다.
+ * @param showHeading 진행 방향 부채꼴을 그린다.
  */
 @Composable
 fun RunMap(
@@ -172,6 +200,11 @@ fun RunMap(
     fade: Boolean = true,
     padTop: Dp = RunMapDefaults.PadTop,
     padBottom: Dp = RunMapDefaults.PadBottom,
+    fit: Boolean = false,
+    padSide: Dp = RunMapDefaults.PadSide,
+    kilometerPaces: List<String> = emptyList(),
+    tagPlacement: RunMapTagPlacement = RunMapTagPlacement.ABOVE,
+    showHeading: Boolean = true,
 ) {
     val colors = LearnRunTheme.colors
     val palette =
@@ -215,8 +248,8 @@ fun RunMap(
         val width = maxWidth.value
         val height = maxHeight.value
         val scene =
-            remember(width, height, meters, route, paceSpans, padTop, padBottom, palette, names) {
-                buildRunMapScene(width, height, meters, route, paceSpans, padTop.value, padBottom.value, palette, names)
+            remember(width, height, meters, route, paceSpans, padTop, padBottom, palette, names, fit, padSide) {
+                buildRunMapScene(width, height, meters, route, paceSpans, padTop.value, padBottom.value, palette, names, fit, padSide.value)
             }
         Spacer(
             Modifier
@@ -239,12 +272,23 @@ fun RunMap(
                     onDrawBehind {
                         scale(density, pivot = Offset.Zero) { scene.shapes.forEach { drawMapShape(it) } }
                         measured.forEach { (label, layout) -> drawMapLabel(label, layout) }
-                        scale(density, pivot = Offset.Zero) { drawMarker(dot, scene.me, scene.heading, moved = meters > 5, colors) }
+                        scale(density, pivot = Offset.Zero) { drawMarker(dot, scene.me, scene.heading, moved = showHeading && meters > 5, colors) }
                     }
                 },
         )
+        scene.kilometers.zip(kilometerPaces).forEachIndexed { index, (center, pace) ->
+            val previous = scene.kilometers.getOrNull(index - 1)
+            KilometerBubble(
+                kilometer = stringResource(R.string.run_map_kilometer, index + 1),
+                pace = pace,
+                center = center,
+                // 반환 코스라 앞 표시와 가까우면 아래로 내린다
+                below = previous != null && abs(previous.y - center.y) < KM_BUBBLE_NEAR,
+                mapWidth = width,
+            )
+        }
         if (!tag.isNullOrEmpty() && dot != RunMapDot.SEARCH && dot != RunMapDot.NONE) {
-            MapTag(tag, dot, scene.me)
+            MapTag(tag, dot, scene.me, tagPlacement)
         }
         if (fade) {
             Box(
@@ -292,7 +336,8 @@ private fun DrawScope.drawMapLabel(
                 drawStyle = Stroke(width = label.haloWidth * density, join = StrokeJoin.Round),
             )
         }
-        drawText(layout, color = label.fill, topLeft = topLeft)
+        // 테두리를 그린 뒤 같은 글자 배치의 그리기 방식이 Stroke로 남아 있을 수 있어 채움을 직접 정한다.
+        drawText(layout, color = label.fill, topLeft = topLeft, drawStyle = Fill)
     }
 }
 
@@ -393,12 +438,51 @@ private fun DrawScope.drawMarker(
     }
 }
 
+// 1km 페이스 말풍선: 왼쪽 끝을 표시에서 30dp 왼쪽에 두고, 표시 위 56dp(가까우면 아래 16dp)에 띄운다
+private const val KM_BUBBLE_LEFT = 30f
+private const val KM_BUBBLE_ABOVE = 56f
+private const val KM_BUBBLE_BELOW = 16f
+private const val KM_BUBBLE_NEAR = 60f
+private const val KM_BUBBLE_EDGE = 8f
+private const val KM_BUBBLE_MAX_WIDTH = 72f
+
+/** 1km 표시 옆 흰 말풍선. 위에 "1 km", 아래에 그 구간 페이스. */
+@Composable
+private fun KilometerBubble(
+    kilometer: String,
+    pace: String,
+    center: Offset,
+    below: Boolean,
+    mapWidth: Float,
+) {
+    val colors = LearnRunTheme.colors
+    val shape = LearnRunTheme.shapes.checkbox
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier =
+            Modifier
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    val x = (center.x - KM_BUBBLE_LEFT).coerceIn(KM_BUBBLE_EDGE, mapWidth - KM_BUBBLE_MAX_WIDTH)
+                    val y = if (below) center.y + KM_BUBBLE_BELOW else center.y - KM_BUBBLE_ABOVE
+                    layout(placeable.width, placeable.height) { placeable.place(x.dp.roundToPx(), y.dp.roundToPx()) }
+                }.keycap(shape, colors.keyLip, LearnRunTheme.elevation.option)
+                .clip(shape)
+                .background(colors.surface)
+                .padding(horizontal = LearnRunTheme.spacing.sm, vertical = LearnRunTheme.spacing.xxs),
+    ) {
+        Text(text = kilometer, color = colors.textSecondary, style = LearnRunTheme.typography.micro, maxLines = 1)
+        Text(text = pace, color = colors.textPrimary, style = LearnRunTheme.typography.numberSmall, maxLines = 1)
+    }
+}
+
 /** 점 위 말풍선. 오른쪽 아래 꼭짓점이 점을 가리킨다. */
 @Composable
 private fun MapTag(
     text: String,
     dot: RunMapDot,
     me: Offset,
+    placement: RunMapTagPlacement,
 ) {
     val colors = LearnRunTheme.colors
     val (background, content, lip) =
@@ -419,7 +503,18 @@ private fun MapTag(
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                     layout(placeable.width, placeable.height) {
-                        placeable.place((me.x + TAG_RIGHT).dp.roundToPx() - placeable.width, (me.y - above).dp.roundToPx())
+                        when (placement) {
+                            RunMapTagPlacement.ABOVE -> {
+                                placeable.place((me.x + TAG_RIGHT).dp.roundToPx() - placeable.width, (me.y - above).dp.roundToPx())
+                            }
+
+                            RunMapTagPlacement.UPPER_LEFT -> {
+                                placeable.place(
+                                    (me.x - TAG_LEFT).coerceAtLeast(KM_BUBBLE_EDGE).dp.roundToPx(),
+                                    (me.y - TAG_ABOVE_FAR).dp.roundToPx(),
+                                )
+                            }
+                        }
                     }
                 }.drawBehind {
                     val outline = TagShape.createOutline(size, layoutDirection, this)

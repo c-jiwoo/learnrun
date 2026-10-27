@@ -1,6 +1,14 @@
 package com.learnrun.core.designsystem.component.diorama
 
 import androidx.compose.foundation.Canvas
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.designsystem.component.keycap
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
@@ -39,21 +47,28 @@ enum class CityIslandSceneKind {
 
     /** 출발 단계 추천. 큰 도시 섬 광장에 현재 단계 노드를 두고 오른쪽 위로 다음 지형인 강변 섬을 흐리게 띄운다(AllDObRecommend). */
     START,
+
+    /** 조금 쉽게 시작 확인. START와 같고 다음 섬을 더 흐리게 해 구름(안개) 뒤에 가린다(AllDObRecommendEasy). */
+    START_FOGGED,
 }
 
 /**
  * 첫 실행에서 쓰는 떠 있는 도시 섬 장면. 원본 캔버스의 아이소메트릭 그리기(섬·건물·나무·구름)를 그대로 옮겼다.
  * 장면을 [modifier] 크기 안에 비율을 지켜 맞추고 가로 가운데·아래쪽에 붙인다. 높이를 정하지 않으면 너비에 맞춘 높이를 쓴다.
  * [contentDescription]이 null이면 장식으로 보고 접근성 트리에서 뺀다.
+ * [fullSky]면 위쪽 빈 하늘을 자르지 않고 원본 캔버스 크기(MEASURED 390×300, START 390×474)를 그대로 그린다. 제목·키를 장면 위에 겹칠 때 쓴다.
+ * [nodeLabel]이 있으면 노드 오른쪽 위에 어두운 말풍선으로 띄운다(예: 여기서 시작해요).
  */
 @Composable
 fun CityIslandScene(
     kind: CityIslandSceneKind,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    fullSky: Boolean = false,
+    nodeLabel: String? = null,
 ) {
     val scene = remember(kind) { buildScene(kind) }
-    val viewport = scene.viewport
+    val viewport = if (fullSky) scene.canvas else scene.viewport
     BoxWithConstraints(
         modifier =
             modifier.clearAndSetSemantics {
@@ -113,8 +128,45 @@ fun CityIslandScene(
         ) {
             StageNode(stage = FIRST_STAGE, state = scene.nodeState, scale = NODE_SCALE * fit)
         }
+        if (nodeLabel != null) {
+            NodeLabel(
+                text = nodeLabel,
+                modifier =
+                    Modifier.offset(
+                        x = (left + (scene.node.x + NODE_LABEL_DX) * fit).dp,
+                        y = (top + (scene.node.y + NODE_LABEL_DY) * fit).dp,
+                    ),
+            )
+        }
     }
 }
+
+/** 노드 옆 어두운 말풍선. 왼쪽 아래 모서리만 뾰족하게 해서 노드를 가리킨다. */
+@Composable
+private fun NodeLabel(
+    text: String,
+    modifier: Modifier,
+) {
+    val corner = CornerSize(percent = 50)
+    val shape = RoundedCornerShape(corner, corner, corner, CornerSize(LearnRunTheme.spacing.xxs))
+    Text(
+        text = text,
+        style = LearnRunTheme.typography.labelSmall,
+        color = LearnRunTheme.colors.onAccent,
+        maxLines = 1,
+        modifier =
+            modifier
+                .keycap(shape, NodeLabelLip, LearnRunTheme.elevation.tag)
+                .clip(shape)
+                .background(LearnRunTheme.colors.inverseSurface)
+                .padding(horizontal = LearnRunTheme.spacing.md, vertical = LearnRunTheme.spacing.xs),
+    )
+}
+
+// 말풍선 왼쪽 위는 노드 중심에서 (30, -54)다(원본 tx = 광장 x + 30, ty = 광장 y - 88).
+private const val NODE_LABEL_DX = 30f
+private const val NODE_LABEL_DY = -54f
+private val NodeLabelLip = Color.Black
 
 private fun Color.isSpecifiedColor() = this != Color.Unspecified
 
@@ -138,6 +190,7 @@ private class SceneShape(
 private class Scene(
     val shapes: List<SceneShape>,
     val viewport: Rect,
+    val canvas: Rect,
     val node: Offset,
     val nodeState: StageNodeState,
 )
@@ -443,10 +496,11 @@ private fun puff(
     cx: Float,
     cy: Float,
     s: Float,
+    shade: Color = cloudShade,
 ): List<SceneShape> =
     listOf(
-        fill(ellipse(Offset(cx - 9 * s, cy), 9 * s, 7 * s), cloudShade),
-        fill(ellipse(Offset(cx + 9 * s, cy), 10 * s, 7 * s), cloudShade),
+        fill(ellipse(Offset(cx - 9 * s, cy), 9 * s, 7 * s), shade),
+        fill(ellipse(Offset(cx + 9 * s, cy), 10 * s, 7 * s), shade),
         fill(ellipse(Offset(cx, cy - 6 * s), 12 * s, 10 * s), white),
         fill(ellipse(Offset(cx - 10 * s, cy - 1 * s), 8 * s, 6 * s), white),
     )
@@ -500,7 +554,8 @@ private fun riverLandmark(
 private fun buildScene(kind: CityIslandSceneKind): Scene =
     when (kind) {
         CityIslandSceneKind.MEASURED -> measuredScene()
-        CityIslandSceneKind.START -> startScene()
+        CityIslandSceneKind.START -> startScene(fogged = false)
+        CityIslandSceneKind.START_FOGGED -> startScene(fogged = true)
     }
 
 private fun measuredScene(): Scene {
@@ -534,20 +589,30 @@ private fun measuredScene(): Scene {
     shapes += cube(96f, 250f, 4.4f)
     shapes += cube(296f, 258f, 3.6f)
     // 원본 SVG는 390×300이다. 위쪽 빈 하늘은 잘라 낸다.
-    return Scene(shapes, Rect(0f, 72f, 390f, 300f), Offset(pad.x, pad.y - NODE_LIFT), StageNodeState.FLAG)
+    return Scene(shapes, Rect(0f, 72f, 390f, 300f), Rect(0f, 0f, 390f, 300f), Offset(pad.x, pad.y - NODE_LIFT), StageNodeState.FLAG)
 }
 
 private val skyRoadDots = floatArrayOf(0.1f, 9f)
 private val pathDots = floatArrayOf(0.1f, 10f)
 private val laneDash = floatArrayOf(5f, 6f)
 private const val NEXT_ISLAND_OPACITY = 0.72f
+private const val FOGGED_ISLAND_OPACITY = 0.45f
+private const val FOG_FRONT_OPACITY = 0.9f
+private const val FOG_BACK_OPACITY = 0.85f
+private val fogShade = Color(0xFFEEF2F9)
 
-private fun startScene(): Scene {
+private fun startScene(fogged: Boolean): Scene {
     val shapes = mutableListOf<SceneShape>()
     shapes += puff(56f, 236f, 1.5f)
     shapes += puff(352f, 418f, 1.1f)
     val next = project(318f, 140f, 12f)
-    shapes += (island(next, 2, 0.8f, 14f, riverPalette, vine = false) + riverLandmark(next, 12f)).faded(NEXT_ISLAND_OPACITY)
+    val nextOpacity = if (fogged) FOGGED_ISLAND_OPACITY else NEXT_ISLAND_OPACITY
+    shapes += (island(next, 2, 0.8f, 14f, riverPalette, vine = false) + riverLandmark(next, 12f)).faded(nextOpacity)
+    if (fogged) {
+        // 안개: 다음 섬을 구름 두 덩이로 가린다
+        shapes += puff(300f, 150f, 1.6f, fogShade).faded(FOG_FRONT_OPACITY)
+        shapes += puff(340f, 172f, 1.3f, fogShade).faded(FOG_BACK_OPACITY)
+    }
     val a = 23f
     val p = project(195f, 222f, a)
     shapes += island(p, 6, 1.4f, 62f, cityPalette)
@@ -585,7 +650,7 @@ private fun startScene(): Scene {
     shapes += cube(306f, 410f, 4f)
     shapes += cube(122f, 436f, 3.4f)
     // 원본 SVG는 390×474이고 제목이 왼쪽 위 하늘에 겹친다. 여기서는 제목을 장면 위에 따로 두므로 빈 하늘을 잘라 낸다.
-    return Scene(shapes, Rect(0f, 126f, 390f, 466f), Offset(pad.x, pad.y - NODE_LIFT), StageNodeState.CURRENT)
+    return Scene(shapes, Rect(0f, 126f, 390f, 466f), Rect(0f, 0f, 390f, 474f), Offset(pad.x, pad.y - NODE_LIFT), StageNodeState.CURRENT)
 }
 
 @Preview(name = "첫 측정 결과", widthDp = 390)

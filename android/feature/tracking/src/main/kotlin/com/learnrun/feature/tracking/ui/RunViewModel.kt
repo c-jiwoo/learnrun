@@ -28,6 +28,8 @@ data class RunUiState(
     val notices: Set<RunNotice> = emptySet(),
     // 008 요청을 켜지 않고 제안만 했으면 true(FR-028).
     val metronomeSuggested: Boolean = false,
+    // 위치 서비스가 꺼져 기록을 멈췄으면 true(FR-008). 엔진 이벤트(LocationUnavailable) 연결 전이라 아직 화면 미리보기에서만 켠다.
+    val locationLost: Boolean = false,
 )
 
 enum class RunNotice {

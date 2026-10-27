@@ -2,6 +2,11 @@ package com.learnrun.app.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,9 +47,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
+import com.learnrun.app.settings.RunReminderScreen
 import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
+import com.learnrun.app.settings.WatchSettingsScreen
 import com.learnrun.app.settings.visibleSettingsItems
 import com.learnrun.core.designsystem.component.LearnRunNavIsland
 import com.learnrun.core.designsystem.component.LearnRunNavItem
@@ -78,12 +86,15 @@ import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
+import com.learnrun.feature.stage.home.StageHomeChrome
 import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.feature.stage.home.StageHomeViewModel
 import com.learnrun.feature.stage.selection.RunSelectionPanel
 import com.learnrun.feature.stage.usecase.MarkLowerStageSuggested
+import com.learnrun.feature.tracking.settings.VoiceGuidanceSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import com.learnrun.core.designsystem.R as DesignR
 
 // 화면 이동은 모두 여기 route로 한다. feature 모듈은 서로를 모르고 콜백만 받는다.
@@ -160,6 +171,7 @@ object NavigationTestTags {
 // signedIn이 false면 가입·로그인 화면에서 시작하고, 로그인 중에 세션이 사라지면(로그아웃·삭제·refresh 거절) 그 화면으로 돌아간다.
 // 가입·계정 화면은 Hilt 그래프가 필요해 MainActivity가 signupScreen·accountScreen으로 넘긴다.
 // permissionStateProvider: Hilt 그래프의 port. 없으면(화면 뼈대 테스트) 권한 화면 대신 자리 표시 화면을 그린다.
+// accountScreen·consentSettings·voiceGuideSettings는 뒤로 키가 부를 onBack(이전 화면으로)을 받는다.
 // consentSettings: 설정 "개인정보·동의" 화면(US5). Hilt 없이 그리는 테스트는 넘기지 않아 자리 표시 화면이 된다.
 // assessment: 003 측정 결과·제안 저장소. 없으면(화면 뼈대 테스트) 측정 화면 대신 자리 표시 화면을 그린다.
 // stages: 001 스테이지 저장소. 003 재선택 안내가 사다리 예약을 읽는다.
@@ -167,6 +179,7 @@ object NavigationTestTags {
 // runRequested: 진행 중 달리기나 이어 달리기 질문이 있으면 true. 그동안 다른 화면에 있으면 달리기 화면으로 보낸다.
 // openRunSignal: 진행 중 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌었을 때 진행 중 달리기가 있으면 달리기 화면으로 간다.
 // voiceGuideSettings: 설정 "음성 안내" 화면(006). 없으면 자리 표시 화면이다.
+// voiceGuidance: 설정 메인의 음성 안내 스위치가 읽고 쓰는 기기 설정. 없으면 스위치는 화면 안 상태로만 바뀐다.
 @Composable
 fun LearnRunNavHost(
     hasValidMeasurement: Boolean = false,
@@ -176,12 +189,13 @@ fun LearnRunNavHost(
     navController: NavHostController = rememberNavController(),
     signedIn: Boolean = true,
     signupScreen: @Composable (onFinished: (newAccount: Boolean) -> Unit) -> Unit = {},
-    accountScreen: (@Composable (SettingsItem) -> Unit)? = null,
-    consentSettings: (@Composable () -> Unit)? = null,
+    accountScreen: (@Composable (SettingsItem, onBack: () -> Unit) -> Unit)? = null,
+    consentSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     assessment: AssessmentRepository? = null,
     stages: StageRepository? = null,
     runScreen: (@Composable (onFinished: (runId: String) -> Unit) -> Unit)? = null,
-    voiceGuideSettings: (@Composable () -> Unit)? = null,
+    voiceGuideSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
+    voiceGuidance: VoiceGuidanceSettings? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
     todayRunPlanReader: TodayRunPlanReader? = null,
@@ -293,6 +307,8 @@ fun LearnRunNavHost(
                 }
             }
             composable(LearnRunRoutes.SETTINGS) {
+                val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()
+                val scope = rememberCoroutineScope()
                 SettingsScreen(
                     featureFlags = featureFlags,
                     onItemClick = { item ->
@@ -301,6 +317,8 @@ fun LearnRunNavHost(
                             if (item == SettingsItem.MEASUREMENT) AssessmentRoutes.REASSESS else LearnRunRoutes.settingsItem(item),
                         )
                     },
+                    voiceGuideOn = voiceOn?.value,
+                    onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
                 )
             }
             if (featureFlags.friendsEnabled) {
@@ -418,20 +436,33 @@ fun LearnRunNavHost(
                         },
                     ),
             )
-            visibleSettingsItems(featureFlags).forEach { item ->
+            // 스위치 항목(자동 일시정지·음성 안내·달리기 알림)은 메인에서 바로 바꿔 따로 route가 없다. 음성 안내 화면은 예전 route를 남겨 둔다.
+            visibleSettingsItems(featureFlags).filter { !it.toggle || it == SettingsItem.VOICE_GUIDE }.forEach { item ->
                 composable(LearnRunRoutes.settingsItem(item)) {
+                    val onBack: () -> Unit = { navController.popBackStack() }
                     when {
+                        // 계정은 프로필 화면 하나에서 닉네임·로그아웃·계정 삭제를 한다(디자인 177~180).
                         accountScreen != null && item.group == SettingsGroup.ACCOUNT -> {
-                            accountScreen(item)
+                            accountScreen(item, onBack)
                         }
 
                         item == SettingsItem.CONSENT && consentSettings != null -> {
-                            consentSettings()
+                            consentSettings(onBack)
                         }
 
                         // 006 음성 안내 켜기·끄기(FR-022).
                         item == SettingsItem.VOICE_GUIDE && voiceGuideSettings != null -> {
-                            voiceGuideSettings()
+                            voiceGuideSettings(onBack)
+                        }
+
+                        // 012 알림 시간·요일. 저장소가 생기기 전까지 화면 안 상태다(디자인 182~185).
+                        item == SettingsItem.NOTIFICATION -> {
+                            RunReminderScreen(onBack = onBack)
+                        }
+
+                        // 013 워치·Health Connect. 연결이 생기기 전까지 테스트용 화면이다(디자인 187).
+                        item == SettingsItem.WATCH || item == SettingsItem.HEALTH_CONNECT -> {
+                            WatchSettingsScreen(onBack = onBack)
                         }
 
                         permissionStateProvider == null -> {
@@ -443,12 +474,17 @@ fun LearnRunNavHost(
                             PermissionSettingsRoute(
                                 provider = permissionStateProvider,
                                 onOpenBatteryGuide = { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.BATTERY)) },
+                                onBack = onBack,
                             )
                         }
 
-                        // 002 설정 "목표·주간 빈도". 지금은 읽기 전용이고 편집은 002 US5에서 더한다.
-                        item == SettingsItem.GOAL -> {
-                            GoalSettingsRoute(hiltViewModel())
+                        // 002 설정 "목표·주간 빈도". 운동 목표와 주간 빈도 행이 같은 화면을 연다.
+                        item == SettingsItem.GOAL || item == SettingsItem.WEEKLY_FREQUENCY -> {
+                            GoalSettingsRoute(
+                                viewModel = hiltViewModel(),
+                                onBack = onBack,
+                                onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                            )
                         }
 
                         // 설정에서 다시 연 배터리 안내는 끝나면 이전 화면으로 돌아간다(FR-011).
@@ -515,22 +551,31 @@ private fun LearnRunBottomBar(
                 labelTestTag = NavigationTestTags.BOTTOM_TAB,
             )
         }
-    LearnRunNavIsland(
-        items = items,
-        selectedIndex = selectedIndex,
-        onSelect = { index ->
-            navController.navigate(tabs[index].route) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
-        },
-        modifier =
-            Modifier
-                .navigationBarsPadding()
-                .padding(horizontal = LearnRunTheme.spacing.xl)
-                .padding(top = LearnRunTheme.spacing.sm, bottom = LearnRunTheme.spacing.xxl),
-    )
+    // 홈에서 단계 시트·잠긴 단계 안내·전체 여정이 떠 있으면 메뉴를 내려 그 화면이 아래까지 덮게 한다.
+    val covered = StageHomeChrome.coversBottomBar && currentDestination?.route == LearnRunRoutes.STAGE
+    val motion = LearnRunTheme.motion
+    AnimatedVisibility(
+        visible = !covered,
+        enter = slideInVertically(motion.enter.tween()) { it } + fadeIn(motion.enter.tween()),
+        exit = slideOutVertically(motion.exit.tween()) { it } + fadeOut(motion.exit.tween()),
+    ) {
+        LearnRunNavIsland(
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelect = { index ->
+                navController.navigate(tabs[index].route) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
+            modifier =
+                Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = LearnRunTheme.spacing.xl)
+                    .padding(top = LearnRunTheme.spacing.sm, bottom = LearnRunTheme.spacing.xxl),
+        )
+    }
 }
 
 // 하단 메뉴 아일랜드는 lucide 아이콘만 쓴다.

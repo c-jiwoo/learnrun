@@ -21,7 +21,8 @@ object PaceGaugeTags {
 /**
  * 느림·목표 범위·빠름 게이지(FR-017, T065). 왼쪽이 느림, 오른쪽이 빠름이고 표시 범위는 목표 범위 양쪽으로 범위 폭만큼 더 둔다.
  * 느림·빠름은 색만 쓰지 않고 라벨로도 구분한다(DESIGN.md 페이스). 목표 페이스가 없으면 그리지 않는다.
- * 지금 페이스를 모르면(멈춤·신호 불량) 위치 표시 없이 흐리게 그린다. 상태 라벨은 [PaceStateTag]가 따로 보인다.
+ * 지금 페이스를 모르면(멈춤·신호 불량) 위치 표시 없이 흐리게 그린다. [waiting]이면 가운데 라벨이 신호 대기 안내로 바뀐다.
+ * 상태 라벨은 [PaceStateTag]가 따로 보인다.
  */
 @Composable
 fun PaceGauge(
@@ -29,6 +30,7 @@ fun PaceGauge(
     currentPaceSecPerKm: Double?,
     @Suppress("UNUSED_PARAMETER") state: PaceState?,
     modifier: Modifier = Modifier,
+    waiting: Boolean = false,
 ) {
     if (target == null) return
     val width = (target.slowSecPerKm - target.fastSecPerKm).coerceAtLeast(1.0)
@@ -39,7 +41,8 @@ fun PaceGauge(
     LearnRunPaceGauge(
         position = position,
         slowLabel = stringResource(R.string.pace_slow),
-        rangeLabel = paceRangeText(target),
+        // 신호를 기다리는 동안은 가운데에 범위 대신 다시 잰다는 안내를 둔다.
+        rangeLabel = if (waiting) stringResource(R.string.run_pace_waiting_gauge) else paceRangeText(target),
         fastLabel = stringResource(R.string.pace_fast),
         dimmed = position == null,
         modifier = modifier.testTag(PaceGaugeTags.GAUGE),
@@ -54,9 +57,9 @@ internal fun PaceStateTag(
 ) {
     val (text, pace) =
         when (state ?: return) {
-            PaceState.SLOW -> stringResource(R.string.pace_slow) to LearnRunPace.SLOW
+            PaceState.SLOW -> stringResource(R.string.pace_slow_tag) to LearnRunPace.SLOW
             PaceState.IN_RANGE -> stringResource(R.string.pace_in_range) to LearnRunPace.IN_RANGE
-            PaceState.FAST -> stringResource(R.string.pace_fast) to LearnRunPace.FAST
+            PaceState.FAST -> stringResource(R.string.pace_fast_tag) to LearnRunPace.FAST
         }
     LearnRunPaceTag(text = text, pace = pace, modifier = modifier.testTag(PaceGaugeTags.STATE))
 }

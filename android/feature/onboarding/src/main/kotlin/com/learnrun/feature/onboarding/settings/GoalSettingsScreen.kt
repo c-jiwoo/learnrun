@@ -1,37 +1,54 @@
 package com.learnrun.feature.onboarding.settings
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
-import com.learnrun.core.designsystem.component.LearnRunSettingsCard
-import com.learnrun.core.designsystem.component.LearnRunSettingsRow
+import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
+import com.learnrun.core.designsystem.component.LearnRunSettingsNote
+import com.learnrun.core.designsystem.component.LearnRunSettingsPage
+import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
-import com.learnrun.core.designsystem.component.diorama.SettingsObject
+import com.learnrun.core.designsystem.component.LearnRunToggleKey
+import com.learnrun.core.designsystem.component.diorama.SettingsKey
+import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
@@ -39,15 +56,20 @@ import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.GoalChangeReservation
 import com.learnrun.core.domain.model.GoalChangeValue
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.UserProfile
+import com.learnrun.core.domain.onboarding.GoalChangePlanner
+import com.learnrun.core.domain.onboarding.GoalValidationCode
+import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.feature.onboarding.R
-import com.learnrun.feature.onboarding.frequency.FrequencyStepper
 import com.learnrun.feature.onboarding.frequency.StepperTags
 import com.learnrun.feature.onboarding.goal.GoalActions
-import com.learnrun.feature.onboarding.goal.GoalEditor
+import com.learnrun.feature.onboarding.goal.GoalTestTags
+import com.learnrun.feature.onboarding.goal.GoalUiState
 import com.learnrun.feature.onboarding.goal.kmText
 import com.learnrun.feature.onboarding.goal.label
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 import com.learnrun.core.designsystem.R as DesignR
 
 object GoalSettingsTestTags {
@@ -58,19 +80,32 @@ object GoalSettingsTestTags {
     const val SAVE = "settings_goal_save"
     const val SAVED = "settings_goal_saved"
     const val ERROR = "settings_goal_error"
+    const val MEASUREMENT = "settings_goal_measurement"
 
     val stepper = StepperTags("settings_goal_minus", "settings_goal_count", "settings_goal_plus")
+
+    fun axis(axis: Axis) = "settings_goal_axis_${axis.name}"
+
+    fun frequency(count: Int) = "settings_goal_frequency_$count"
 
     fun pending(id: Id) = "settings_goal_pending_$id"
 
     fun cancel(id: Id) = "settings_goal_cancel_$id"
 }
 
-/** 설정 "목표·주간 빈도"(T044·T078). 지금 값과 대기 예약을 보여 주고, 목표·주간 빈도를 바꾸거나 예약을 취소한다. */
+private const val MS_PER_MINUTE = 60_000L
+private const val SECONDS_PER_MINUTE = 60
+
+/** 설정 "목표·주간 빈도"(T044·T078). 목표 종류·값·주간 빈도를 바꿔 다음 주 월요일부터 적용되게 예약한다. */
 @Composable
-fun GoalSettingsRoute(viewModel: GoalSettingsViewModel) {
+fun GoalSettingsRoute(
+    viewModel: GoalSettingsViewModel,
+    onBack: (() -> Unit)? = null,
+    onReassess: () -> Unit = {},
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     if (!state.loaded) return
+    val today = remember { LocalDate.now(ZoneId.systemDefault()) }
     GoalSettingsScreen(
         state = state,
         goalActions =
@@ -87,9 +122,17 @@ fun GoalSettingsRoute(viewModel: GoalSettingsViewModel) {
         onDecrease = viewModel::decrease,
         onIncrease = viewModel::increase,
         onCancel = viewModel::cancel,
+        onBack = onBack,
+        onReassess = onReassess,
+        onSelectFrequency = viewModel::selectWeeklyFrequency,
+        today = today,
     )
 }
 
+/**
+ * 디자인 181 순서: 적용 시점 안내 → 목표 종류 키 → 목표 값 스테퍼 → 주간 빈도 키 → 실력 재기 → 아래 "변경 예약하기".
+ * [onSelectFrequency]가 없으면 [onDecrease]·[onIncrease]를 여러 번 불러 고른 횟수로 맞춘다.
+ */
 @Composable
 fun GoalSettingsScreen(
     state: GoalSettingsUiState,
@@ -99,58 +142,53 @@ fun GoalSettingsScreen(
     onIncrease: () -> Unit,
     onCancel: (Id) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    onReassess: () -> Unit = {},
+    onSelectFrequency: ((Int) -> Unit)? = null,
+    today: LocalDate = LocalDate.now(ZoneId.systemDefault()),
 ) {
-    val profile = state.snapshot?.profile ?: return
+    if (state.snapshot == null) return
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.screenHorizontal)
-                .padding(top = spacing.xl, bottom = spacing.xxl),
-        verticalArrangement = Arrangement.spacedBy(spacing.section),
-    ) {
-        Text(
-            text = stringResource(R.string.settings_goal_title),
-            style = LearnRunTheme.typography.headline,
-            color = colors.textPrimary,
-            modifier = Modifier.padding(horizontal = spacing.xs).semantics { heading() },
-        )
-        SettingsObject(kind = stopwatchOf(profile), modifier = Modifier.align(Alignment.CenterHorizontally))
-        Notice(if (state.hasStage) R.string.settings_goal_notice_reserve else R.string.settings_goal_notice_immediate)
-        LearnRunSettingsCard {
-            CurrentValue(
-                label = stringResource(R.string.settings_goal_axis),
-                value = profile.axis?.let { stringResource(it.label()) } ?: stringResource(R.string.settings_goal_none),
-                tag = GoalSettingsTestTags.AXIS,
-                divider = false,
+    LearnRunSettingsPage(
+        title = stringResource(R.string.settings_goal_title),
+        onBack = onBack,
+        backContentDescription = stringResource(R.string.settings_goal_back),
+        modifier = modifier,
+        headerObject = stopwatchOf(state.goal),
+        bottomBar = {
+            LearnRunKeycapButton(
+                text = stringResource(if (state.hasStage) R.string.settings_goal_reserve else R.string.settings_goal_save),
+                onClick = goalActions.submit,
+                enabled = !state.saving,
+                modifier = Modifier.testTag(GoalSettingsTestTags.SAVE),
             )
-            CurrentValue(label = stringResource(R.string.settings_goal_value), value = goalText(profile), tag = GoalSettingsTestTags.VALUE)
-            CurrentValue(
-                label = stringResource(R.string.settings_goal_weekly_frequency),
-                value =
-                    profile.weeklyFrequency?.let { stringResource(R.string.settings_goal_weekly_frequency_value, it) }
-                        ?: stringResource(R.string.settings_goal_none),
-                tag = GoalSettingsTestTags.WEEKLY_FREQUENCY,
+        },
+    ) {
+        Notice(state.hasStage, today)
+        AxisCard(state.goal, goalActions)
+        ValueCard(state.goal, goalActions, state.recordSuggestionMs, onUseSuggestion)
+        state.goal.violations.firstOrNull()?.let {
+            Text(
+                text = stringResource(goalErrorText(it.code)),
+                style = LearnRunTheme.typography.bodySmall,
+                color = colors.cautionText,
+                modifier = Modifier.padding(horizontal = spacing.xs).testTag(GoalTestTags.ERROR),
             )
         }
+        FrequencyCard(
+            count = state.weeklyFrequency,
+            onSelect = { target ->
+                when {
+                    onSelectFrequency != null -> onSelectFrequency(target)
+                    target > state.weeklyFrequency -> repeat(target - state.weeklyFrequency) { onIncrease() }
+                    else -> repeat(state.weeklyFrequency - target) { onDecrease() }
+                }
+            },
+        )
+        MeasurementCard(state, onReassess)
         if (state.pending.isNotEmpty()) {
             PendingChanges(state.pending, enabled = !state.saving, onCancel = onCancel)
-        }
-        SectionCard(title = stringResource(R.string.settings_goal_edit)) {
-            GoalEditor(state.goal, goalActions, state.recordSuggestionMs, onUseSuggestion)
-        }
-        SectionCard(title = stringResource(R.string.settings_goal_weekly_frequency)) {
-            FrequencyStepper(
-                count = state.weeklyFrequency,
-                canDecrease = state.canDecrease,
-                canIncrease = state.canIncrease,
-                onDecrease = onDecrease,
-                onIncrease = onIncrease,
-                tags = GoalSettingsTestTags.stepper,
-            )
         }
         state.saved?.let { saved ->
             Text(
@@ -173,57 +211,378 @@ fun GoalSettingsScreen(
                 modifier = Modifier.padding(horizontal = spacing.xs).testTag(GoalSettingsTestTags.ERROR),
             )
         }
-        LearnRunKeycapButton(
-            text = stringResource(R.string.settings_goal_save),
-            onClick = goalActions.submit,
-            enabled = !state.saving,
-            modifier = Modifier.padding(top = spacing.sm).testTag(GoalSettingsTestTags.SAVE),
+    }
+}
+
+/** 언제 적용되는지 알리는 옅은 파랑 안내. 스테이지를 시작했으면 다음 주 월요일 날짜를 굵게 쓴다. */
+@Composable
+private fun Notice(
+    hasStage: Boolean,
+    today: LocalDate,
+) {
+    val text =
+        if (hasStage) {
+            val monday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+            val bold = stringResource(R.string.settings_goal_notice_reserve_date, monday.monthValue, monday.dayOfMonth)
+            val sentence = stringResource(R.string.settings_goal_notice_reserve, bold)
+            val start = sentence.indexOf(bold)
+            buildAnnotatedString {
+                append(sentence)
+                if (start >= 0) addStyle(SpanStyle(fontWeight = LearnRunTheme.typography.label.fontWeight), start, start + bold.length)
+            }
+        } else {
+            AnnotatedString(stringResource(R.string.settings_goal_notice_immediate))
+        }
+    LearnRunSettingsNote(
+        text = text,
+        icon = DesignR.drawable.ic_lucide_clock,
+        textModifier = Modifier.testTag(GoalSettingsTestTags.NOTICE),
+    )
+}
+
+private data class AxisOption(
+    val axis: Axis,
+    @param:StringRes val title: Int,
+    @param:StringRes val description: Int,
+    @param:DrawableRes val icon: Int,
+)
+
+private val axisOptions =
+    listOf(
+        AxisOption(Axis.DURATION, R.string.settings_goal_axis_duration, R.string.settings_goal_axis_duration_note, DesignR.drawable.ic_lucide_timer),
+        AxisOption(Axis.DISTANCE, R.string.settings_goal_axis_distance, R.string.settings_goal_axis_distance_note, DesignR.drawable.ic_lucide_route),
+        AxisOption(Axis.RECORD, R.string.settings_goal_axis_record, R.string.settings_goal_axis_record_note, DesignR.drawable.ic_lucide_zap),
+        AxisOption(Axis.WEIGHT, R.string.settings_goal_axis_weight, R.string.settings_goal_axis_weight_note, DesignR.drawable.ic_lucide_scale),
+    )
+
+private const val AXIS_COLUMNS = 2
+
+/** 목표 종류 키 네 개(2×2). 체중 목표는 011이 체중 기록을 만들면 고를 수 있다. */
+@Composable
+private fun AxisCard(
+    goal: GoalUiState,
+    actions: GoalActions,
+) {
+    val spacing = LearnRunTheme.spacing
+    SectionCard(title = stringResource(R.string.settings_goal_axis_question)) {
+        Column(
+            Modifier.fillMaxWidth().selectableGroup().testTag(GoalSettingsTestTags.AXIS),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        ) {
+            axisOptions.chunked(AXIS_COLUMNS).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+                    row.forEach { option ->
+                        AxisKey(
+                            option = option,
+                            selected = goal.axis == option.axis,
+                            enabled = goal.loaded && option.axis != Axis.WEIGHT,
+                            onClick = { actions.selectAxis(option.axis) },
+                            modifier = Modifier.weight(1f).testTag(GoalSettingsTestTags.axis(option.axis)),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AxisKey(
+    option: AxisOption,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    LearnRunToggleKey(selected = selected, onClick = onClick, modifier = modifier, large = true, enabled = enabled) {
+        Box(
+            Modifier
+                .size(LearnRunTheme.sizes.iconKey)
+                .clip(LearnRunTheme.shapes.checkbox)
+                .background(if (selected) colors.surface else colors.surfaceTint),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(option.icon),
+                contentDescription = null,
+                tint = colors.primaryText,
+                modifier = Modifier.size(LearnRunTheme.sizes.icon),
+            )
+        }
+        Column(Modifier.weight(1f).padding(vertical = spacing.sm)) {
+            Text(text = stringResource(option.title), style = LearnRunTheme.typography.label, color = LocalContentColor.current)
+            Text(
+                text = stringResource(option.description),
+                style = LearnRunTheme.typography.micro.copy(fontWeight = LearnRunTheme.typography.caption.fontWeight),
+                color = LocalContentColor.current.copy(alpha = SUB_TEXT_ALPHA),
+            )
+        }
+    }
+}
+
+private const val SUB_TEXT_ALPHA = 0.8f
+
+/** 고른 종류의 목표 값. 시간·거리는 −/+ 스테퍼, 기록 줄이기는 거리 스테퍼와 목표 기록 칸이다. */
+@Composable
+private fun ValueCard(
+    goal: GoalUiState,
+    actions: GoalActions,
+    recordSuggestionMs: Long?,
+    onUseSuggestion: () -> Unit,
+) {
+    when (goal.axis) {
+        Axis.DURATION -> {
+            val minutes = goal.durationMinutes.toIntOrNull() ?: OnboardingRules.DURATION_MINUTES.first
+            val range = OnboardingRules.DURATION_MINUTES
+            StepperCard(
+                title = stringResource(R.string.settings_goal_duration_title),
+                note = stringResource(R.string.settings_goal_duration_note, range.first, range.last, OnboardingRules.DURATION_STEP_MINUTES),
+                value = minutes.toString(),
+                unit = stringResource(R.string.settings_goal_unit_minutes),
+                canDecrease = minutes > range.first,
+                canIncrease = minutes < range.last,
+                onDecrease = { actions.changeDuration((minutes - OnboardingRules.DURATION_STEP_MINUTES).coerceIn(range).toString()) },
+                onIncrease = { actions.changeDuration((minutes + OnboardingRules.DURATION_STEP_MINUTES).coerceIn(range).toString()) },
+                decreaseLabel = stringResource(R.string.settings_goal_duration_decrease, OnboardingRules.DURATION_STEP_MINUTES),
+                increaseLabel = stringResource(R.string.settings_goal_duration_increase, OnboardingRules.DURATION_STEP_MINUTES),
+            )
+        }
+
+        Axis.DISTANCE, Axis.RECORD -> {
+            DistanceCard(goal, actions)
+            if (goal.axis == Axis.RECORD) RecordTimeCard(goal, actions, recordSuggestionMs, onUseSuggestion)
+        }
+
+        Axis.WEIGHT, null -> {
+            Unit
+        }
+    }
+}
+
+@Composable
+private fun DistanceCard(
+    goal: GoalUiState,
+    actions: GoalActions,
+) {
+    val range = OnboardingRules.DISTANCE_RANGE_METERS
+    val step = OnboardingRules.DISTANCE_STEP_METERS
+    val meters = goal.distanceKm.toDoubleOrNull()?.times(METERS_PER_KM) ?: range.start
+    StepperCard(
+        title = stringResource(R.string.settings_goal_distance_title),
+        note = stringResource(R.string.settings_goal_distance_note),
+        value = kmText(meters),
+        unit = stringResource(R.string.settings_goal_unit_km),
+        canDecrease = meters > range.start,
+        canIncrease = meters < range.endInclusive,
+        onDecrease = { actions.choosePreset((meters - step).coerceIn(range)) },
+        onIncrease = { actions.choosePreset((meters + step).coerceIn(range)) },
+        decreaseLabel = stringResource(R.string.settings_goal_distance_decrease),
+        increaseLabel = stringResource(R.string.settings_goal_distance_increase),
+    )
+}
+
+private const val METERS_PER_KM = 1_000.0
+
+@Composable
+private fun RecordTimeCard(
+    goal: GoalUiState,
+    actions: GoalActions,
+    recordSuggestionMs: Long?,
+    onUseSuggestion: () -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    SectionCard(title = stringResource(R.string.settings_goal_record_title)) {
+        Row(Modifier.padding(top = spacing.md), horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+            LearnRunTextField(
+                value = goal.recordMinutes,
+                onValueChange = actions.changeRecordMinutes,
+                suffix = stringResource(R.string.settings_goal_unit_minutes),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f).testTag(GoalTestTags.RECORD_MINUTES),
+            )
+            LearnRunTextField(
+                value = goal.recordSeconds,
+                onValueChange = actions.changeRecordSeconds,
+                suffix = stringResource(R.string.settings_goal_unit_seconds),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f).testTag(GoalTestTags.RECORD_SECONDS),
+            )
+        }
+        if (recordSuggestionMs != null) {
+            val seconds = recordSuggestionMs / 1_000
+            LearnRunTextLink(
+                text = stringResource(R.string.settings_goal_record_suggestion, seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE),
+                onClick = onUseSuggestion,
+                modifier = Modifier.testTag(GoalTestTags.RECORD_SUGGESTION),
+            )
+        }
+    }
+}
+
+/** 원본 목표 시간 카드. 왼쪽 제목·범위, 오른쪽 −·값·+ 키. 값이 바뀌면 숫자가 위아래로 넘어간다. */
+@Composable
+private fun StepperCard(
+    title: String,
+    note: String,
+    value: String,
+    unit: String,
+    canDecrease: Boolean,
+    canIncrease: Boolean,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    decreaseLabel: String,
+    increaseLabel: String,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val tags = GoalSettingsTestTags.stepper
+    LearnRunCard(
+        Modifier.fillMaxWidth().testTag(GoalSettingsTestTags.VALUE),
+        // 둥근 키의 터치 영역(48)이 보이는 크기(44)보다 커서 위아래 여백을 원본보다 조금 줄인다.
+        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(text = title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                Text(text = note, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+            }
+            LearnRunRoundIconButton(
+                icon = DesignR.drawable.ic_lucide_minus,
+                contentDescription = decreaseLabel,
+                onClick = { if (canDecrease) onDecrease() },
+                modifier = Modifier.testTag(tags.minus),
+            )
+            Row(
+                modifier = Modifier.widthIn(min = LearnRunTheme.sizes.choiceTile + spacing.lg).testTag(tags.count),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                AnimatedContent(targetState = value, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "goalValue") {
+                    Text(text = it, style = LearnRunTheme.typography.numberLarge.copy(fontSize = LearnRunTheme.typography.display.fontSize))
+                }
+                Text(
+                    text = unit,
+                    style = LearnRunTheme.typography.label,
+                    color = colors.textPrimary,
+                    modifier = Modifier.padding(start = spacing.xxs / 2),
+                )
+            }
+            LearnRunRoundIconButton(
+                icon = DesignR.drawable.ic_lucide_plus,
+                contentDescription = increaseLabel,
+                onClick = { if (canIncrease) onIncrease() },
+                modifier = Modifier.testTag(tags.plus),
+            )
+        }
+    }
+}
+
+/** 주간 빈도 키(2~5회). 요일은 정하지 않는다. */
+@Composable
+private fun FrequencyCard(
+    count: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    SectionCard(
+        title = stringResource(R.string.onboarding_frequency_title),
+        trailing = { Text(stringResource(R.string.settings_goal_flags, count), style = LearnRunTheme.typography.labelSmall, color = colors.textSecondary) },
+        modifier = Modifier.testTag(GoalSettingsTestTags.WEEKLY_FREQUENCY),
+    ) {
+        Row(Modifier.padding(top = spacing.md).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            OnboardingRules.WEEKLY_FREQUENCY.forEach { n ->
+                LearnRunToggleKey(
+                    selected = n == count,
+                    onClick = { onSelect(n) },
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .semantics(mergeDescendants = true) {}
+                            .testTag(GoalSettingsTestTags.frequency(n)),
+                ) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(text = n.toString(), style = LearnRunTheme.typography.numberMedium, color = LocalContentColor.current)
+                        Text(
+                            text = stringResource(R.string.settings_goal_times),
+                            style = LearnRunTheme.typography.labelSmall,
+                            color = LocalContentColor.current,
+                        )
+                    }
+                }
+            }
+        }
+        Text(
+            text = stringResource(R.string.settings_goal_frequency_note),
+            style = LearnRunTheme.typography.caption,
+            color = colors.textSecondary,
+            modifier = Modifier.padding(top = spacing.md),
         )
     }
 }
 
-/** 원본 `.note.info`. 언제 적용되는지 알리는 옅은 파랑 안내. */
+/** 실력 재기(003 재측정) 진입. 마지막 유효 측정의 날짜와 이어 달린 시간을 함께 보인다. */
 @Composable
-private fun Notice(
-    @StringRes text: Int,
+private fun MeasurementCard(
+    state: GoalSettingsUiState,
+    onReassess: () -> Unit,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(LearnRunTheme.shapes.inset)
-                .background(colors.surfaceTint)
-                .padding(horizontal = spacing.section, vertical = spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
+    val last = state.snapshot?.lastValidMeasurement
+    val date = last?.measuredAt?.atZone(ZoneId.systemDefault())?.toLocalDate() ?: GoalSettingsDemo.lastMeasuredOn
+    val minutes = last?.sustainedMs?.div(MS_PER_MINUTE)?.toInt() ?: GoalSettingsDemo.LAST_MEASURED_MINUTES
+    LearnRunCard(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onReassess)
+            .testTag(GoalSettingsTestTags.MEASUREMENT),
+        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section),
     ) {
-        Icon(
-            painter = painterResource(DesignR.drawable.ic_lucide_clock),
-            contentDescription = null,
-            tint = colors.primaryText,
-            modifier = Modifier.size(LearnRunTheme.sizes.icon),
-        )
-        Text(
-            text = stringResource(text),
-            style = LearnRunTheme.typography.bodySmall,
-            color = colors.primaryText,
-            modifier = Modifier.testTag(GoalSettingsTestTags.NOTICE),
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            SettingsKey(icon = DesignR.drawable.ic_lucide_target, tone = SettingsKeyTone.PRIMARY, size = LearnRunTheme.sizes.roundButton)
+            Column(Modifier.weight(1f)) {
+                Text(text = stringResource(R.string.settings_goal_measurement), style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                Text(
+                    text = stringResource(R.string.settings_goal_measurement_note, date.monthValue, date.dayOfMonth, minutes),
+                    style = LearnRunTheme.typography.caption,
+                    color = colors.textSecondary,
+                )
+            }
+            Icon(
+                painter = painterResource(DesignR.drawable.ic_lucide_chevron_right),
+                contentDescription = null,
+                tint = colors.textDisabled,
+                modifier = Modifier.size(LearnRunTheme.sizes.icon),
+            )
+        }
     }
 }
 
 @Composable
 private fun SectionCard(
     title: String,
-    content: @Composable ColumnScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
 ) {
-    LearnRunCard(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
-            Text(text = title, style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
-            content()
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(
+        modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.section, bottom = spacing.lg),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                style = LearnRunTheme.typography.title,
+                color = LearnRunTheme.colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            trailing?.invoke()
         }
+        Box(Modifier.padding(top = spacing.xxs)) { Column { content() } }
     }
 }
 
@@ -275,56 +634,15 @@ private fun PendingChanges(
     }
 }
 
-// 지금 값 한 줄. 테스트가 줄 전체 글자를 읽도록 이름과 값을 한 노드로 합친다.
-@Composable
-private fun CurrentValue(
-    label: String,
-    value: String,
-    tag: String,
-    divider: Boolean = true,
-) {
-    LearnRunSettingsRow(
-        title = label,
-        value = value,
-        valueColor = LearnRunTheme.colors.textPrimary,
-        divider = divider,
-        modifier = Modifier.semantics(mergeDescendants = true) {}.testTag(tag),
-    )
-}
-
 /** 머리 소품 스톱워치. 시간 목표는 분을, 거리·기록 목표는 거리를 띄운다. */
 @Composable
-private fun stopwatchOf(profile: UserProfile): SettingsObjectKind.Stopwatch {
+private fun stopwatchOf(goal: GoalUiState): SettingsObjectKind.Stopwatch {
     val minutes = stringResource(R.string.settings_goal_unit_minutes)
     val km = stringResource(R.string.settings_goal_unit_km)
-    return when (profile.axis) {
-        Axis.DURATION -> {
-            SettingsObjectKind.Stopwatch(
-                profile.goal
-                    ?.durationMs
-                    ?.let { (it / 60_000).toString() }
-                    .orEmpty(),
-                minutes,
-            )
-        }
-
-        Axis.DISTANCE -> {
-            SettingsObjectKind.Stopwatch(
-                profile.goal
-                    ?.distanceMeters
-                    ?.let(::kmText)
-                    .orEmpty(),
-                km,
-            )
-        }
-
-        Axis.RECORD -> {
-            SettingsObjectKind.Stopwatch(profile.targetDistanceMeters?.let(::kmText).orEmpty(), km)
-        }
-
-        Axis.WEIGHT, null -> {
-            SettingsObjectKind.Stopwatch("", "")
-        }
+    return when (goal.axis) {
+        Axis.DURATION -> SettingsObjectKind.Stopwatch(goal.durationMinutes, minutes)
+        Axis.DISTANCE, Axis.RECORD -> SettingsObjectKind.Stopwatch(goal.distanceKm, km)
+        Axis.WEIGHT, null -> SettingsObjectKind.Stopwatch("", "")
     }
 }
 
@@ -361,9 +679,6 @@ private fun changeText(value: GoalChangeValue): String =
 private fun dateText(date: LocalDate): String = stringResource(R.string.settings_goal_date, date.monthValue, date.dayOfMonth)
 
 @Composable
-private fun goalText(profile: UserProfile): String = goalText(profile.axis, profile.goal, profile.targetDistanceMeters)
-
-@Composable
 private fun goalText(
     axis: Axis?,
     goal: Goal?,
@@ -372,7 +687,7 @@ private fun goalText(
     val none = stringResource(R.string.settings_goal_none)
     return when (axis) {
         Axis.DURATION -> {
-            goal?.durationMs?.let { stringResource(R.string.settings_goal_minutes, it / 60_000) } ?: none
+            goal?.durationMs?.let { stringResource(R.string.settings_goal_minutes, it / MS_PER_MINUTE) } ?: none
         }
 
         Axis.DISTANCE -> {
@@ -385,7 +700,7 @@ private fun goalText(
             if (seconds == null) {
                 stringResource(R.string.settings_goal_record_without_time, distance)
             } else {
-                stringResource(R.string.settings_goal_record, distance, seconds / 60, seconds % 60)
+                stringResource(R.string.settings_goal_record, distance, seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE)
             }
         }
 
@@ -394,3 +709,17 @@ private fun goalText(
         }
     }
 }
+
+// 목표 입력 위반 문구. 온보딩 목표 화면(GoalScreen)과 같은 대응이다.
+@StringRes
+private fun goalErrorText(code: String): Int =
+    when (code) {
+        GoalValidationCode.DURATION_OUT_OF_RANGE -> R.string.onboarding_goal_error_duration_range
+        GoalValidationCode.DURATION_STEP_MISMATCH -> R.string.onboarding_goal_error_duration_step
+        GoalValidationCode.DISTANCE_OUT_OF_RANGE -> R.string.onboarding_goal_error_distance_range
+        GoalValidationCode.DISTANCE_STEP_MISMATCH -> R.string.onboarding_goal_error_distance_step
+        GoalValidationCode.TARGET_DISTANCE_REQUIRED -> R.string.onboarding_goal_error_target_distance
+        GoalValidationCode.TARGET_TIME_OUT_OF_RANGE -> R.string.onboarding_goal_error_target_time
+        GoalChangePlanner.GOAL_REQUIRED_WITH_STAGE -> R.string.settings_goal_error_goal_required
+        else -> R.string.onboarding_save_failed
+    }

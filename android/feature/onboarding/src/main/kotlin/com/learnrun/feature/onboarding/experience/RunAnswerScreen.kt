@@ -25,6 +25,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunChoiceCard
 import com.learnrun.core.designsystem.component.LearnRunRadioMark
+import com.learnrun.core.designsystem.component.animatedProgress
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Experience
@@ -44,12 +45,13 @@ object RunAnswerTestTags {
 fun RunAnswerRoute(
     viewModel: ExperienceViewModel,
     onNext: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.savedSteps.collect { if (it == OnboardingStep.RUN_ANSWER) onNext() }
     }
-    RunAnswerScreen(state = state, onSelect = viewModel::selectRunAnswer, onNext = viewModel::submitRunAnswer)
+    RunAnswerScreen(state = state, onSelect = viewModel::selectRunAnswer, onNext = viewModel::submitRunAnswer, onBack = onBack)
 }
 
 @Composable
@@ -58,11 +60,13 @@ fun RunAnswerScreen(
     onSelect: (RunAnswerChoice) -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     OnboardingQuestion(
         step = OnboardingStep.RUN_ANSWER,
         scene = FirstRunScene.RUN_ANSWER,
         title = stringResource(R.string.onboarding_run_answer_title),
+        message = stringResource(R.string.onboarding_run_answer_description),
         missing = state.missing,
         missingTag = RunAnswerTestTags.MISSING,
         saveFailed = state.saveFailed,
@@ -70,6 +74,7 @@ fun RunAnswerScreen(
         nextTag = RunAnswerTestTags.NEXT,
         onNext = onNext,
         modifier = modifier,
+        onBack = onBack,
         notice = if (state.invalidAnswer) stringResource(R.string.onboarding_run_answer_invalid) else null,
     ) {
         state.runAnswerChoices.forEach { choice ->
@@ -106,8 +111,8 @@ private fun RunAnswerOption(
         contentPadding = PaddingValues(start = spacing.cardPadding, end = spacing.section),
     ) {
         Row(
-            modifier = Modifier.align(Alignment.CenterStart).padding(vertical = spacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            modifier = Modifier.align(Alignment.CenterStart).padding(vertical = spacing.section),
+            horizontalArrangement = Arrangement.spacedBy(spacing.section),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -122,7 +127,9 @@ private fun RunAnswerOption(
                 modifier = Modifier.weight(LABEL_WEIGHT),
             )
             if (length != null) {
+                // 고르면 막대가 주요 그라데이션으로 바뀌고, 길이는 처음 그릴 때 왼쪽부터 찬다.
                 val fill: Brush = if (selected) colors.primary.brush() else SolidColor(colors.controlBorder)
+                val filled by animatedProgress(target = length)
                 Box(
                     Modifier
                         .weight(BAR_WEIGHT)
@@ -133,7 +140,7 @@ private fun RunAnswerOption(
                     Box(
                         Modifier
                             .fillMaxHeight()
-                            .fillMaxWidth(length)
+                            .fillMaxWidth(filled)
                             .clip(shape)
                             .background(fill),
                     )
@@ -147,8 +154,8 @@ private fun RunAnswerOption(
 }
 
 // 라벨과 막대가 한 줄을 나누는 비율.
-private const val LABEL_WEIGHT = 0.42f
-private const val BAR_WEIGHT = 0.58f
+private const val LABEL_WEIGHT = 0.3f
+private const val BAR_WEIGHT = 0.7f
 
 private fun RunAnswerChoice.label(): Int =
     when (this) {

@@ -89,6 +89,15 @@ data class LearnRunSizeScale(
     val focusRing: Dp = 6.dp,
     val iconKey: Dp = 32.dp,
     val settingsRow: Dp = 58.dp,
+    val avatar: Dp = 64.dp,
+    val settingsHeader: Dp = 176.dp,
+    val settingsObject: Dp = 150.dp,
+    val settingsObjectLarge: Dp = 168.dp,
+    val settingsObjectSmall: Dp = 132.dp,
+    val runProgressBar: Dp = 12.dp,
+    val voiceBadge: Dp = 26.dp,
+    val noticeIcon: Dp = 30.dp,
+    val intervalSwatch: Dp = 26.dp,
 )
 
 /**

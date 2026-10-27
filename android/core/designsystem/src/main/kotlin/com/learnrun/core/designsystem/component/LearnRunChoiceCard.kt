@@ -1,5 +1,7 @@
 package com.learnrun.core.designsystem.component
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,11 +18,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -28,7 +32,7 @@ import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
 /**
- * 하나만 고르는 toy 카드. 고르면 면이 `selectedSurface`로 바뀌고 lip이 얇아지면서 그만큼 내려앉는다.
+ * 하나만 고르는 toy 카드. 고르면 면이 `selectedSurface`로 바뀌고 lip이 얇아지면서 그만큼 내려앉는다(`motion.short`).
  * 같은 질문의 카드는 `Modifier.selectableGroup()` 안에 둔다. 안쪽 배치는 [content]가 정한다.
  */
 @Composable
@@ -43,17 +47,28 @@ fun LearnRunChoiceCard(
     val colors = LearnRunTheme.colors
     val elevation = LearnRunTheme.elevation
     val shape = LearnRunTheme.shapes.choice
-    val keycap = if (selected) elevation.choiceSelected else elevation.choice
+    // 고른 정도(0~1). 면·lip·그림자·테두리를 이 값으로 섞어 `motion.short` 동안 바뀌게 한다.
+    val fraction by animateFloatAsState(if (selected) 1f else 0f, LearnRunTheme.motion.short.tween(), label = "choiceSelected")
+    val keycap = lerpKeycap(elevation.choice, elevation.choiceSelected, fraction)
     val sink = elevation.choice.lip - keycap.lip
     Box(
         modifier =
             modifier
                 .graphicsLayer { translationY = sink.toPx() }
-                .keycap(shape, if (selected) colors.selectedLip else colors.cardLip, keycap)
+                .keycap(shape, lerp(colors.cardLip, colors.selectedLip, fraction), keycap)
                 .clip(shape)
-                .background(if (selected) colors.selectedSurface else colors.surface)
-                .then(if (selected) Modifier.border(LearnRunTheme.sizes.selectionBorder, colors.primary.mid, shape) else Modifier)
-                .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+                .background(lerp(colors.surface, colors.selectedSurface, fraction))
+                .then(
+                    if (fraction > 0f) {
+                        Modifier.border(
+                            LearnRunTheme.sizes.selectionBorder,
+                            colors.primary.mid.copy(alpha = colors.primary.mid.alpha * fraction),
+                            shape,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ).selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
                 .heightIn(min = LearnRunTheme.sizes.touchTarget)
                 .padding(contentPadding),
         content = content,
@@ -94,16 +109,16 @@ fun LearnRunChoiceRow(
         ) {
             leading?.invoke()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                Text(
-                    text = title,
-                    style = LearnRunTheme.typography.title,
-                    color =
-                        when {
-                            !enabled -> colors.textDisabled
-                            selected -> colors.primaryText
-                            else -> colors.textPrimary
-                        },
+                val titleColor by animateColorAsState(
+                    when {
+                        !enabled -> colors.textDisabled
+                        selected -> colors.primaryText
+                        else -> colors.textPrimary
+                    },
+                    LearnRunTheme.motion.short.tween(),
+                    label = "choiceTitle",
                 )
+                Text(text = title, style = LearnRunTheme.typography.title, color = titleColor)
                 if (description != null) {
                     Text(text = description, style = LearnRunTheme.typography.bodySmall, color = colors.textSecondary)
                 }

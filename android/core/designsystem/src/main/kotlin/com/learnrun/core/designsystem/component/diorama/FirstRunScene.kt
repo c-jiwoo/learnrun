@@ -47,6 +47,15 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tan
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import com.learnrun.core.designsystem.theme.LearnRunZones
 
 /** 첫 실행 화면 머리의 디오라마. 화면마다 도시 섬 앞마당 소품과 하늘(새벽 → 아침)이 다르다. */
 enum class FirstRunScene {
@@ -76,6 +85,9 @@ enum class FirstRunScene {
 
     /** 배터리 안내: 섬 위 배터리. */
     BATTERY,
+
+    /** 알림 안내: 아침 하늘, 앞마당 가로등과 벤치. */
+    REMINDER,
 }
 
 // 캔버스 원본은 390px 폭이고 1px을 화면 폭 / 390으로 늘려 그린다. 하늘은 844px 높이 기준이다.
@@ -91,6 +103,13 @@ private const val LOCK_SIZE = 34f
 private const val LOCK_ICON = 18f
 private const val TILE_SIZE = 46f
 private const val BLOB_ALPHA = 0.55f
+
+// 로그인 장면 이름표·출발 라벨(원본 labels·node.tx/ty). 설원(7) 위로는 어두운 하늘이라 반투명 흰 이름표를 쓴다.
+private const val DARK_LABEL_ZONE = 7
+private val DARK_LABEL = Color.White.copy(alpha = 0.16f)
+private const val START_TAG_DX = 24.0
+private const val START_TAG_DY = 62.0
+private val START_TAG_SHAPE = RoundedCornerShape(CornerSize(50), CornerSize(50), CornerSize(50), CornerSize(4.dp))
 private const val BLOB_BLUR = 48f
 
 private class Glow(
@@ -126,6 +145,16 @@ private class SceneSpec(
     val lock: IsoPoint? = null,
     val node: IsoPoint? = null,
     val tiles: List<FloatingTile> = emptyList(),
+    val zoneLabels: List<ZoneLabel> = emptyList(),
+    val startTag: IsoPoint? = null,
+)
+
+/** 로그인 하늘길 섬 옆 이름표. [x]는 [alignEnd]면 오른쪽 끝, 아니면 왼쪽 끝이고 [y]는 위쪽이다. */
+private class ZoneLabel(
+    val zone: Int,
+    val x: Float,
+    val y: Float,
+    val alignEnd: Boolean,
 )
 
 private fun stops(vararg pairs: Pair<Float, Int>) = pairs.map { (at, rgb) -> at to hex(rgb) }
@@ -165,6 +194,7 @@ private fun FirstRunScene.spec(): SceneSpec =
         FirstRunScene.FREQUENCY -> frequency()
         FirstRunScene.PERMISSION -> permission()
         FirstRunScene.BATTERY -> battery()
+        FirstRunScene.REMINDER -> reminder()
     }
 
 private fun journey(): SceneSpec {
@@ -212,6 +242,18 @@ private fun journey(): SceneSpec {
     val city = cityHero(195.0, 404.0, 12.0, depth = 26.0)
     scene += city.shapes
     val pad = city.p(2.5, 3.6, 0)
+    // 이름표: 왼쪽 섬은 섬 오른쪽에, 오른쪽 섬은 섬 왼쪽에 붙인다(원본 labels).
+    val labels =
+        isles.drop(1).mapIndexed { i, s ->
+            val z = i + 1
+            val left = s.x < isles[0].x
+            ZoneLabel(
+                zone = z,
+                x = (if (left) s.x + s.a * 3 + 6 else s.x - s.a * 3 - 6).roundToInt().toFloat(),
+                y = (s.y - 10).toFloat(),
+                alignEnd = !left,
+            )
+        }
     return SceneSpec(
         height = 500f,
         sky =
@@ -237,6 +279,8 @@ private fun journey(): SceneSpec {
             ),
         sunOnTop = true,
         node = IsoPoint(pad.x, pad.y - NODE_LIFT),
+        zoneLabels = labels,
+        startTag = IsoPoint(pad.x + START_TAG_DX, pad.y - START_TAG_DY),
     )
 }
 
@@ -433,6 +477,26 @@ private fun frequency(): SceneSpec {
     )
 }
 
+private fun reminder(): SceneSpec {
+    // 앞마당 가로등(기둥 + 등)과 벤치(앉는 판 + 등받이). 질문 5/5라 하늘은 다 밝았다.
+    val pole = tri(0x5C6680, 0x4B5570, 0x3A4359)
+    val lamp = tri(0xFFF6D8, 0xFFE6A3, 0xF2CC73)
+    val bench = tri(0xE5C29F, 0xC99D74, 0xA87D58)
+    val city =
+        cityHero(195.0, 158.0, 14.0, depth = 32.0) { p ->
+            listOf(
+                IsoProp(6.3, box(p, 3.05, 3.15, 0.12, 0.12, 2.6, pole) + box(p, 2.93, 3.03, 0.36, 0.36, 0.3, lamp, 2.6)),
+                IsoProp(5.8, box(p, 1.5, 3.9, 1.1, 0.35, 0.35, bench) + box(p, 1.5, 3.9, 1.1, 0.08, 0.35, bench, 0.35)),
+            )
+        }
+    return SceneSpec(
+        height = 248f,
+        sky = stops(0f to 0xA9CDF2, 0.16f to 0xC7DCF3, 0.30f to 0xE8ECF2, 0.42f to 0xF6F7FB, 0.56f to 0xFFFFFF),
+        shapes = puff(54.0, 206.0, 1.3, DAY_PUFF) + puff(352.0, 220.0, 1.0, DAY_PUFF) + puff(90.0, 112.0, 0.8, DAY_PUFF) + city.shapes,
+        sun = glow(276f, 26f, 110f, 0xFFFFFF, 0xFFF4D2, Triple(255, 244, 210)),
+    )
+}
+
 private fun permission(): SceneSpec {
     val p = Iso(195.0, 116.0, 17.0)
     val scene = mutableListOf<IsoShape>()
@@ -611,6 +675,8 @@ fun FirstRunSceneArt(
                 StageNode(stage = 1, state = StageNodeState.CURRENT, scale = NODE_SCALE * unit.value)
             }
         }
+        spec.zoneLabels.forEach { ZoneNameTag(it, unit) }
+        spec.startTag?.let { StartTag(Modifier.offset(unit * it.x.toFloat(), unit * it.y.toFloat())) }
         spec.lock?.let { LockBadge(Modifier.offset(unit * it.x.toFloat(), unit * it.y.toFloat()), unit * LOCK_SIZE, unit * LOCK_ICON) }
         val colors = LearnRunTheme.colors
         spec.tiles.forEach { tile ->
@@ -622,6 +688,52 @@ fun FirstRunSceneArt(
             )
         }
     }
+}
+
+/** 하늘길 섬 이름표("강변 · 4~6단계"). 우주 쪽 어두운 하늘(설원부터)에서는 반투명 흰 면에 흰 글자다. */
+@Composable
+private fun ZoneNameTag(
+    label: ZoneLabel,
+    unit: Dp,
+) {
+    val colors = LearnRunTheme.colors
+    val dark = label.zone >= DARK_LABEL_ZONE
+    val name = LearnRunTheme.zones.all[label.zone].name
+    val first = label.zone * LearnRunZones.STAGES_PER_ZONE + 1
+    Text(
+        text = stringResource(R.string.first_run_zone_label, name, first, first + LearnRunZones.STAGES_PER_ZONE - 1),
+        style = LearnRunTheme.typography.micro,
+        color = if (dark) colors.onAccent else colors.textStrong,
+        maxLines = 1,
+        modifier =
+            Modifier
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                    val left = (unit * label.x).roundToPx() - if (label.alignEnd) placeable.width else 0
+                    layout(0, 0) { placeable.place(left, (unit * label.y).roundToPx()) }
+                }.clip(LearnRunTheme.shapes.pill)
+                .background(if (dark) DARK_LABEL else colors.glass)
+                .padding(horizontal = LearnRunTheme.spacing.sm, vertical = LearnRunTheme.spacing.xxs / 2),
+    )
+}
+
+/** 1단계 노드 옆 "여기서 출발해요" 말풍선. 아래 왼쪽 모서리만 덜 둥글다. */
+@Composable
+private fun StartTag(modifier: Modifier) {
+    val colors = LearnRunTheme.colors
+    val shape = START_TAG_SHAPE
+    Text(
+        text = stringResource(R.string.first_run_start_here),
+        style = LearnRunTheme.typography.labelSmall,
+        color = colors.onAccent,
+        maxLines = 1,
+        modifier =
+            modifier
+                .keycap(shape, Color.Black, LearnRunTheme.elevation.tag.copy(shadowColor = Color.Transparent))
+                .clip(shape)
+                .background(colors.inverseSurface)
+                .padding(horizontal = LearnRunTheme.spacing.md, vertical = LearnRunTheme.spacing.xxs),
+    )
 }
 
 @Composable

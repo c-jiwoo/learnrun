@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.component.PreviewScreen
+import com.learnrun.core.designsystem.component.pulseRing
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
 /** 단계 노드 상태. 깃발은 지형의 마지막 단계를 통과했을 때 쓴다. */
@@ -95,7 +96,7 @@ private const val SHADOW_SPREAD = -4f
 
 /**
  * 스테이지 지도의 단계 노드. 아래 두께(lip)와 바닥 그림자로 떠 있는 버튼처럼 보인다.
- * 현재 단계는 바깥 링, 깃발 단계는 오른쪽 위 깃발을 더 그린다. 링과 깃발은 레이아웃 크기 밖으로 그려진다.
+ * 현재 단계는 바깥 링과 그 밖으로 퍼지는 맥동 링, 깃발 단계는 오른쪽 위 깃발을 더 그린다. 링과 깃발은 레이아웃 크기 밖으로 그려진다.
  * [onClick]이 null이면 누를 수 없는 그림으로만 둔다.
  */
 @Composable
@@ -164,6 +165,12 @@ fun StageNode(
                         null
                     ) {
                         Modifier.clickable(interactionSource = null, indication = null, onClick = onClick)
+                    } else {
+                        Modifier
+                    },
+                ).then(
+                    if (state == StageNodeState.CURRENT) {
+                        Modifier.pulseRing(ringColor, inset = (RING_INSET * scale).dp, width = (RING_WIDTH * scale).dp)
                     } else {
                         Modifier
                     },

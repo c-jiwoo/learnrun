@@ -3,13 +3,16 @@ package com.learnrun.feature.assessment
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -17,13 +20,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
+import com.learnrun.core.designsystem.component.animatedProgress
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.R as DesignR
 
@@ -108,5 +117,72 @@ internal fun AssessmentNote(
             modifier = Modifier.padding(top = spacing.xxs).size(LearnRunTheme.sizes.iconSmall),
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs), content = content)
+    }
+}
+
+// 첫 실행 진행 막대 칸 수. 측정 결과·추천은 마지막(5번째) 칸이다.
+private const val FIRST_RUN_STEPS = 5
+
+/** 원본 화면은 위 48(상태 표시줄 자리) 아래부터 뒤로 키·알약을 둔다. 시스템 인셋은 [AssessmentDioramaFrame]이 따로 뺀다. */
+@Composable
+internal fun assessmentTopBarGap(): Dp = LearnRunTheme.spacing.xxl * 2
+
+/** 받은 XP를 보라 그라데이션 알약에 적는다. */
+@Composable
+internal fun XpTag(
+    xp: Int,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = stringResource(R.string.assessment_xp, xp),
+        style = LearnRunTheme.typography.numberSmall,
+        color = LearnRunTheme.colors.onAccent,
+        modifier =
+            modifier
+                .clip(LearnRunTheme.shapes.pill)
+                .background(LearnRunTheme.colors.primary.brush())
+                .padding(horizontal = LearnRunTheme.spacing.md, vertical = LearnRunTheme.spacing.sm),
+    )
+}
+
+/** 뒤로 키([onBack]이 있을 때)와 첫 실행 진행 막대. 앞 칸은 지난 색, 마지막 칸은 주요 색으로 채워진다. */
+@Composable
+internal fun AssessmentStepBar(
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LearnRunTheme.colors
+    val shape = LearnRunTheme.shapes.pill
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = LearnRunTheme.spacing.xl).padding(top = assessmentTopBarGap()),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.section),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            LearnRunRoundIconButton(
+                icon = DesignR.drawable.ic_lucide_chevron_left,
+                contentDescription = stringResource(R.string.assessment_back),
+                onClick = onBack,
+            )
+        }
+        Row(
+            modifier = Modifier.weight(1f).heightIn(min = LearnRunTheme.sizes.roundButton),
+            horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            repeat(FIRST_RUN_STEPS) { index ->
+                val last = index == FIRST_RUN_STEPS - 1
+                Box(Modifier.weight(1f).height(LearnRunTheme.sizes.progressBar).clip(shape).background(colors.glass)) {
+                    val fill by animatedProgress(target = 1f, initial = if (last) 0f else 1f)
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(fill)
+                            .clip(shape)
+                            .background(if (last) colors.primary.brush() else SolidColor(colors.progressDone)),
+                    )
+                }
+            }
+        }
     }
 }

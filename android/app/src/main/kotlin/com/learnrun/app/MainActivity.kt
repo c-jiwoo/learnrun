@@ -101,9 +101,9 @@ class MainActivity : ComponentActivity() {
                                 stageAccountId = currentAccountId,
                                 signedIn = isSignedIn,
                                 signupScreen = { onFinished -> SignupDestination(foundation, onFinished) },
-                                accountScreen = { item -> AccountDestination(foundation, item) },
+                                accountScreen = { item, onBack -> AccountDestination(foundation, item, onBack) },
                                 permissionStateProvider = permissionStateProvider,
-                                consentSettings = { ConsentSettingsRoute(consents = consents, sync = foundation.sync) },
+                                consentSettings = { onBack -> ConsentSettingsRoute(consents = consents, sync = foundation.sync, onBack = onBack) },
                                 assessment = assessment,
                                 stages = stages,
                                 runScreen = { onFinished ->
@@ -113,7 +113,8 @@ class MainActivity : ComponentActivity() {
                                         policySlot = { RunPolicySlot(it) },
                                     )
                                 },
-                                voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
+                                voiceGuideSettings = { onBack -> VoiceGuidanceSettingsRoute(voiceGuidance, onBack = onBack) },
+                                voiceGuidance = voiceGuidance,
                                 runRequested = running,
                                 openRunSignal = openSignal,
                             )

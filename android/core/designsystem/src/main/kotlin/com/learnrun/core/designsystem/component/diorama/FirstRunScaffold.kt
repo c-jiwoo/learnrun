@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
@@ -93,12 +94,17 @@ fun FirstRunScaffold(
     }
 }
 
-/** 첫 실행 화면 제목(Jua)과 한두 줄 설명. 카드보다 조금 안쪽에서 시작한다. */
+/**
+ * 첫 실행 화면 제목(Jua)과 한두 줄 설명. 카드보다 조금 안쪽에서 시작한다.
+ * 두 줄 제목처럼 크게 보일 때는 [titleStyle]에 `headlineLarge`, 짧은 설명은 [messageStyle]에 `bodySmall`을 넘긴다.
+ */
 @Composable
 fun FirstRunHeading(
     title: String,
     modifier: Modifier = Modifier,
     message: String? = null,
+    titleStyle: TextStyle = LearnRunTheme.typography.headline,
+    messageStyle: TextStyle = LearnRunTheme.typography.body,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = LearnRunTheme.spacing.sm),
@@ -106,12 +112,12 @@ fun FirstRunHeading(
     ) {
         Text(
             text = title,
-            style = LearnRunTheme.typography.headline,
+            style = titleStyle,
             color = LearnRunTheme.colors.textPrimary,
             modifier = Modifier.semantics { heading() },
         )
         if (message != null) {
-            Text(text = message, style = LearnRunTheme.typography.body, color = LearnRunTheme.colors.textSecondary)
+            Text(text = message, style = messageStyle, color = LearnRunTheme.colors.textSecondary)
         }
     }
 }

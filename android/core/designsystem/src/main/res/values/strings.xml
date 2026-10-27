@@ -19,6 +19,8 @@
     <string name="run_map_street_north">물빛로</string>
     <string name="run_map_bridge_west">새벽교</string>
     <string name="run_map_bridge_east">누리교</string>
+    <!-- 펼친 지도의 1km 구간 페이스 말풍선 -->
+    <string name="run_map_kilometer">%1$d km</string>
 
     <!-- 디오라마 그림 부품 접근성 문구 -->
     <string name="stage_node_done">%1$d단계, 통과함</string>
@@ -26,6 +28,8 @@
     <string name="stage_node_next">%1$d단계, 기록 도전</string>
     <string name="stage_node_locked">%1$d단계, 잠김</string>
     <string name="zone_emblem">%1$s 지형</string>
+    <string name="first_run_zone_label">%1$s · %2$d~%3$d단계</string>
+    <string name="first_run_start_here">여기서 출발해요</string>
     <string name="journey_strip">지나온 여정, 지금은 %1$s 지형</string>
     <string name="settings_object_clock_on">울리고 있는 주황색 자명종, 오전 7시를 가리켜요</string>
     <string name="settings_object_clock_off">조용한 회색 자명종, 오전 7시를 가리켜요</string>

@@ -54,9 +54,10 @@ class FirstLadderFlowTest {
             LearnRunTheme(darkTheme = false) { AssessmentResultScreen(state = valid, onExertionSelected = {}, onNext = {}, onRetry = {}) }
         }
 
-        composeRule.onNodeWithText("쉬지 않고 버틴 시간").assertIsDisplayed()
-        composeRule.onNodeWithText("20분").assertIsDisplayed()
-        composeRule.onNodeWithText("2.86km").assertIsDisplayed()
+        composeRule.onNodeWithText("버틴 시간").assertIsDisplayed()
+        composeRule.onNodeWithText("20:00").assertIsDisplayed()
+        composeRule.onNodeWithText("2.86").assertIsDisplayed()
+        composeRule.onNodeWithText("20분 동안 쉬지 않고 달렸어요").assertIsDisplayed()
         composeRule.onNodeWithText("7'00\"").assertIsDisplayed()
         listOf("거뜬해요", "괜찮아요", "적당해요", "힘들어요", "한계예요").forEach {
             composeRule.onNodeWithText(it, substring = true).performScrollTo().assertIsDisplayed()
@@ -110,13 +111,17 @@ class FirstLadderFlowTest {
             )
         composeRule.setContent { LearnRunTheme(darkTheme = false) { LadderRecommendScreen(state = state, onChoose = { chosen += it }) } }
 
-        composeRule.onNodeWithText("1단계 목표").assertIsDisplayed()
-        composeRule.onNodeWithText("16분").assertIsDisplayed()
-        composeRule.onNodeWithText("20분을 쉬지 않고 달렸으니 16분부터 시작해요").assertIsDisplayed()
-        composeRule.onNodeWithText("6'45\" ~ 7'15\"", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("조금 쉽게", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("기본으로 시작").performScrollTo().performClick()
-        composeRule.onNodeWithText("조금 쉽게 · 14분").performScrollTo().performClick()
+        composeRule.onNodeWithText("추천 출발 단계").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("1단계 · 16분 이어 달리기").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("20분을 쉬지 않고 달렸으니 16분부터 시작해요").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("6'45\" ~ 7'15\"", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("이 단계로 시작").performScrollTo().performClick()
+        // "조금 쉽게 시작"은 확인 화면을 한 번 거친다. 되돌리면 다시 제안 화면이다.
+        composeRule.onNodeWithText("조금 쉽게 시작").performScrollTo().performClick()
+        composeRule.onNodeWithText("1단계 · 14분 이어 달리기").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("기본 16분으로 되돌리기").performScrollTo().performClick()
+        composeRule.onNodeWithText("조금 쉽게 시작").performScrollTo().performClick()
+        composeRule.onNodeWithText("14분으로 시작").performScrollTo().performClick()
 
         assertEquals(listOf(LadderChoice.DEFAULT, LadderChoice.EASIER), chosen)
     }

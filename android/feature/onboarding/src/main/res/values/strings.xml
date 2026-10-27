@@ -6,15 +6,21 @@
     <string name="onboarding_save_failed">저장하지 못했어요. 다시 눌러 주세요</string>
     <!-- 온보딩 진행 막대. 지금 질문 / 전체 질문 -->
     <string name="onboarding_progress">질문 %1$d / %2$d</string>
+    <string name="onboarding_back">이전 질문으로</string>
 
-    <!-- US1 경험 (FR-001) -->
+    <!-- US1 경험 (FR-001). 선택지 문구는 Figma 206 시안을 따른다(테스트용) -->
     <string name="onboarding_experience_title">달려 본 적 있어요?</string>
+    <string name="onboarding_experience_description">지금 모습에 가장 가까운 걸 골라 주세요. 실력은 다음에 직접 재니까 대략이면 충분해요.</string>
     <string name="onboarding_experience_new">처음 달려요</string>
-    <string name="onboarding_experience_past">예전에 달렸어요</string>
-    <string name="onboarding_experience_current">지금도 달려요</string>
+    <string name="onboarding_experience_past">가끔 달려요</string>
+    <string name="onboarding_experience_current">꾸준히 달려요</string>
+    <string name="onboarding_experience_new_description">걷기는 익숙한데 달리기는 거의 안 해 봤어요</string>
+    <string name="onboarding_experience_past_description">한 달에 몇 번, 생각날 때 가볍게 달려요</string>
+    <string name="onboarding_experience_current_description">일주일에 두 번 넘게 정해 두고 달려요</string>
 
     <!-- US1 맞춤 질문 (FR-002, research R2 초안 선택지) -->
-    <string name="onboarding_run_answer_title">쉬지 않고 얼마나 달릴 수 있어요?</string>
+    <string name="onboarding_run_answer_title">쉬지 않고 얼마나\n달릴 수 있어요?</string>
+    <string name="onboarding_run_answer_description">걷지 않고 이어서 달린 시간을 떠올려 보세요. 첫 측정에서 다시 재니까 짐작이면 돼요.</string>
     <string name="onboarding_run_answer_under_5">5분 미만</string>
     <string name="onboarding_run_answer_5_to_10">5~10분</string>
     <string name="onboarding_run_answer_10_to_20">10~20분</string>
@@ -24,7 +30,24 @@
     <string name="onboarding_run_answer_invalid">고른 경험과 맞지 않는 답이에요. 다시 골라 주세요</string>
 
     <!-- US2 목표 (FR-004~008, research R8·R9 초안 범위). 체중 줄이기는 후속 설계 전까지 목표 화면에 보이지 않는다 -->
-    <string name="onboarding_goal_title">어떤 목표로 달릴까요?</string>
+    <string name="onboarding_goal_title">무엇을 목표로 달릴까요?</string>
+    <string name="onboarding_goal_description">코치가 피드백할 때 이 목표를 기준으로 봐요. 나중에 바꿀 수 있어요.</string>
+    <!-- 온보딩 목표 카드(Figma 208). 설정은 onboarding_goal_axis_* 이름을 그대로 쓴다 -->
+    <string name="onboarding_goal_card_duration">시간</string>
+    <string name="onboarding_goal_card_distance">거리</string>
+    <string name="onboarding_goal_card_record">기록 줄이기</string>
+    <string name="onboarding_goal_card_weight">체중</string>
+    <string name="onboarding_goal_card_duration_description">정한 시간만큼 달리기</string>
+    <string name="onboarding_goal_card_distance_description">정한 거리까지 달리기</string>
+    <string name="onboarding_goal_card_record_description">같은 거리를 더 빨리</string>
+    <string name="onboarding_goal_card_weight_description">꾸준히 달려 몸 가볍게</string>
+    <string name="onboarding_goal_recommended">기본 추천</string>
+    <string name="onboarding_goal_optional">선택</string>
+    <string name="onboarding_goal_duration_title">목표 시간</string>
+    <string name="onboarding_goal_duration_placeholder">예: 30</string>
+    <string name="onboarding_goal_duration_unit">분</string>
+    <string name="onboarding_goal_duration_help">10~120분, 5분 단위로 정해요. 비워도 돼요.</string>
+    <string name="onboarding_goal_weight_later">체중 목표는 다음 단계에서 정해요</string>
     <string name="onboarding_goal_axis_duration">이어 달리는 시간</string>
     <string name="onboarding_goal_axis_distance">달리는 거리</string>
     <string name="onboarding_goal_axis_record">기록 줄이기</string>
@@ -62,11 +85,35 @@
 
     <!-- US3 주간 빈도 (FR-014·015, 초안 2~5회) -->
     <string name="onboarding_frequency_title">일주일에 몇 번 달릴까요?</string>
-    <string name="onboarding_frequency_description">일주일에 몇 번 달릴지 정해요. 나중에 설정에서 바꿀 수 있어요</string>
+    <string name="onboarding_frequency_description">처음이라면 3번을 권해요. 몸이 회복할 날이 하루씩 끼어요.</string>
     <string name="onboarding_frequency_unit">주 %1$d회</string>
+    <string name="onboarding_frequency_times">회</string>
+    <string name="onboarding_frequency_range">%1$d번에서 %2$d번 사이로 정할 수 있어요</string>
+    <string name="onboarding_frequency_flags_title">이번 주에 깃발 %1$d개를 모아요</string>
+    <string name="onboarding_frequency_flags_body">요일은 정하지 않아요. 그 주 안에 편한 날 달리면 돼요.</string>
     <string name="onboarding_frequency_decrease">한 번 줄이기</string>
     <string name="onboarding_frequency_increase">한 번 늘리기</string>
     <string name="onboarding_complete_failed">온보딩을 마치지 못했어요. 다시 눌러 주세요</string>
+
+    <!-- 알림 단계(Figma 210). 012 알림 화면이 붙기 전까지 쓰는 테스트용 화면이다. 설정은 저장하지 않는다 -->
+    <string name="onboarding_reminder_title">달릴 날 아침에\n알려 드릴까요?</string>
+    <string name="onboarding_reminder_description">고른 요일에 한 번만 알려 드려요. 설정에서 언제든 바꿀 수 있어요.</string>
+    <string name="onboarding_reminder_switch">달리기 알림</string>
+    <string name="onboarding_reminder_time">시간</string>
+    <string name="onboarding_reminder_time_value">%1$s %2$d:%3$02d</string>
+    <string name="onboarding_reminder_am">오전</string>
+    <string name="onboarding_reminder_pm">오후</string>
+    <string name="onboarding_reminder_days">요일</string>
+    <string name="onboarding_reminder_every_day">매일</string>
+    <string name="onboarding_reminder_need_day">켜려면 요일을 하루 이상 골라 주세요</string>
+    <string name="onboarding_reminder_skip">건너뛰기</string>
+    <string name="onboarding_reminder_monday">월</string>
+    <string name="onboarding_reminder_tuesday">화</string>
+    <string name="onboarding_reminder_wednesday">수</string>
+    <string name="onboarding_reminder_thursday">목</string>
+    <string name="onboarding_reminder_friday">금</string>
+    <string name="onboarding_reminder_saturday">토</string>
+    <string name="onboarding_reminder_sunday">일</string>
 
     <!-- US2 AS6 설정 "목표·주간 빈도"(읽기 전용, 편집은 US5) -->
     <string name="settings_goal_title">목표·주간 빈도</string>
@@ -79,7 +126,34 @@
     <string name="settings_goal_record">%1$s · %2$d:%3$02d</string>
     <string name="settings_goal_record_without_time">%1$s · 목표 기록 없음</string>
     <!-- US5 설정에서 바꾸기 (FR-017~020, research R5~R9) -->
-    <string name="settings_goal_notice_reserve">목표를 바꾸면 다음 주 월요일부터 적용돼요</string>
+    <string name="settings_goal_notice_reserve">목표를 바꾸면 %1$s부터 적용돼요. 지금까지 끝낸 단계는 그대로 남아요.</string>
+    <string name="settings_goal_notice_reserve_date">다음 주 월요일(%1$d월 %2$d일)</string>
+    <string name="settings_goal_back">설정으로 돌아가기</string>
+    <string name="settings_goal_reserve">변경 예약하기</string>
+    <string name="settings_goal_axis_question">무엇을 목표로 달릴까요?</string>
+    <string name="settings_goal_axis_duration">시간</string>
+    <string name="settings_goal_axis_duration_note">정한 시간만큼 달리기</string>
+    <string name="settings_goal_axis_distance">거리</string>
+    <string name="settings_goal_axis_distance_note">정한 거리까지 달리기</string>
+    <string name="settings_goal_axis_record">기록 줄이기</string>
+    <string name="settings_goal_axis_record_note">같은 거리를 더 빨리</string>
+    <string name="settings_goal_axis_weight">체중</string>
+    <string name="settings_goal_axis_weight_note">꾸준히 달려 몸 가볍게</string>
+    <string name="settings_goal_duration_title">목표 시간</string>
+    <string name="settings_goal_duration_note">%1$d~%2$d분, %3$d분 단위</string>
+    <string name="settings_goal_duration_decrease">%1$d분 줄이기</string>
+    <string name="settings_goal_duration_increase">%1$d분 늘리기</string>
+    <string name="settings_goal_distance_title">목표 거리</string>
+    <string name="settings_goal_distance_note">1~42km, 0.5km 단위</string>
+    <string name="settings_goal_distance_decrease">0.5km 줄이기</string>
+    <string name="settings_goal_distance_increase">0.5km 늘리기</string>
+    <string name="settings_goal_record_title">목표 기록</string>
+    <string name="settings_goal_unit_seconds">초</string>
+    <string name="settings_goal_flags">깃발 %1$d개</string>
+    <string name="settings_goal_times">회</string>
+    <string name="settings_goal_frequency_note">요일은 정하지 않아요. 그 주 안에 편한 날 달리면 돼요.</string>
+    <string name="settings_goal_measurement">실력 재기</string>
+    <string name="settings_goal_measurement_note">첫 측정과 같은 방식 · 마지막 %1$d월 %2$d일 %3$d분</string>
     <string name="settings_goal_notice_immediate">첫 측정 전이라 바꾸면 바로 적용돼요</string>
     <string name="settings_goal_pending_title">적용 예정</string>
     <string name="settings_goal_pending_item">%1$s: %2$s</string>

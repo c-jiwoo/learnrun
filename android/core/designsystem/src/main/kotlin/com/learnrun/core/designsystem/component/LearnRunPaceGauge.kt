@@ -90,9 +90,11 @@ fun LearnRunPaceGauge(
                 }
             }
         }
-        Row(modifier = Modifier.fillMaxWidth().padding(top = LearnRunTheme.spacing.xxs)) {
+        // 표시 막대가 막대 아래로 조금 나오므로 라벨은 표시 바로 아래에 붙인다.
+        Row(modifier = Modifier.fillMaxWidth()) {
             GaugeLabel(slowLabel, colors.paceSlow, TextAlign.Start, Modifier.weight(1f))
-            GaugeLabel(rangeLabel, colors.paceInRange, TextAlign.Center, Modifier.weight(1f))
+            // 가운데 라벨은 신호 대기 안내처럼 길면 두 줄로 내린다.
+            GaugeLabel(rangeLabel, colors.paceInRange, TextAlign.Center, Modifier.weight(1f), maxLines = 2)
             GaugeLabel(fastLabel, colors.paceFast, TextAlign.End, Modifier.weight(1f))
         }
     }
@@ -104,8 +106,9 @@ private fun GaugeLabel(
     pace: PaceColors,
     align: TextAlign,
     modifier: Modifier,
+    maxLines: Int = 1,
 ) {
-    Text(text = text, color = pace.text, style = LearnRunTheme.typography.micro, textAlign = align, maxLines = 1, modifier = modifier)
+    Text(text = text, color = pace.text, style = LearnRunTheme.typography.micro, textAlign = align, maxLines = maxLines, modifier = modifier)
 }
 
 /** 지금 페이스 상태 태그. 상태별 페이스 `text`·`background` 짝을 쓴다. 글 하나로 읽히게 묶는다. */

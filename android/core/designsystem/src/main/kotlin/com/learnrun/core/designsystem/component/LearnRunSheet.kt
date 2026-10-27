@@ -1,5 +1,13 @@
 package com.learnrun.core.designsystem.component
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -13,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +31,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -33,6 +43,51 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
  * 화면 아래에서 올라온 흰 시트와 뒤 어둠막. 시트 위쪽에 lip과 그림자를 올리고 가운데에 손잡이를 둔다.
  * 화면 전체를 덮는 [BoxScope] 안이나 화면 맨 위 레이어에 둔다. 어둠막을 누르거나 접근성 닫기 동작을 쓰면 [onDismissRequest]를 부른다.
  * 뒤로 가기는 쓰는 쪽에서 `BackHandler`로 처리한다.
+ *
+ * [visible]이 true가 되면 어둠막이 페이드하고 시트가 아래에서 올라온다(`motion.enter`). false가 되면 반대로 사라진 뒤
+ * composition에서 빠진다(`motion.exit`). 닫는 움직임까지 보이려면 이 버전을 늘 그려 두고 [visible]만 바꾼다.
+ */
+@Composable
+fun LearnRunSheet(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    showHandle: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val motion = LearnRunTheme.motion
+    // 처음부터 visible이어도 올라오는 움직임이 보이게 숨김 상태에서 시작한다. 미리보기는 바로 끝 상태로 그린다.
+    val inspection = LocalInspectionMode.current
+    val state = remember { MutableTransitionState(inspection && visible) }
+    state.targetState = visible
+    AnimatedVisibility(visibleState = state, enter = EnterTransition.None, exit = ExitTransition.None) {
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .animateEnterExit(enter = fadeIn(motion.enter.tween()), exit = fadeOut(motion.exit.tween()))
+                    .fillMaxSize()
+                    .background(LearnRunTheme.colors.scrim)
+                    .pointerInput(onDismissRequest) { detectTapGestures { onDismissRequest() } },
+            )
+            SheetBody(
+                onDismissRequest = onDismissRequest,
+                showHandle = showHandle,
+                modifier =
+                    modifier
+                        .align(Alignment.BottomCenter)
+                        .animateEnterExit(
+                            enter = slideInVertically(motion.enter.tween()) { it },
+                            exit = slideOutVertically(motion.exit.tween()) { it },
+                        ),
+                content = content,
+            )
+        }
+    }
+}
+
+/**
+ * 그려지면 바로 열리는 시트. 쓰는 쪽이 조건문으로 넣고 빼는 방식이라 여는 움직임만 있고 닫을 때는 바로 사라진다.
+ * 닫는 움직임까지 필요하면 `visible`을 받는 버전을 쓴다.
  */
 @Composable
 fun LearnRunSheet(
@@ -41,58 +96,65 @@ fun LearnRunSheet(
     showHandle: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    LearnRunSheet(
+        visible = true,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        showHandle = showHandle,
+        content = content,
+    )
+}
+
+@Composable
+private fun SheetBody(
+    onDismissRequest: () -> Unit,
+    showHandle: Boolean,
+    modifier: Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val shape = LearnRunTheme.shapes.sheet
     val keycap = LearnRunTheme.elevation.sheet
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(colors.scrim)
-                .pointerInput(onDismissRequest) { detectTapGestures { onDismissRequest() } },
-        )
-        Column(
-            modifier =
-                modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .semantics {
-                        dismiss {
-                            onDismissRequest()
-                            true
-                        }
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .semantics {
+                    dismiss {
+                        onDismissRequest()
+                        true
                     }
-                    // 시트 위를 눌러도 어둠막까지 전달되지 않게 막는다.
-                    .pointerInput(Unit) { detectTapGestures {} }
-                    .dropShadow(
-                        shape = shape,
-                        shadow =
-                            Shadow(
-                                radius = keycap.shadowBlur,
-                                color = keycap.shadowColor,
-                                offset = DpOffset(0.dp, keycap.shadowOffsetY),
-                            ),
-                    ).drawBehind {
-                        val outline = shape.createOutline(size, layoutDirection, this)
-                        translate(top = -keycap.lip.toPx()) { drawOutline(outline, colors.keyLip) }
-                    }.clip(shape)
-                    .background(colors.surface)
-                    .navigationBarsPadding()
-                    .padding(start = spacing.xl, end = spacing.xl, top = spacing.md, bottom = spacing.xxl),
-        ) {
-            if (showHandle) {
-                Box(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(bottom = spacing.section)
-                        .size(LearnRunTheme.sizes.sheetHandleWidth, LearnRunTheme.sizes.sheetHandleHeight)
-                        .clip(LearnRunTheme.shapes.pill)
-                        .background(colors.cardLip),
-                )
-            }
-            content()
+                }
+                // 시트 위를 눌러도 어둠막까지 전달되지 않게 막는다.
+                .pointerInput(Unit) { detectTapGestures {} }
+                .dropShadow(
+                    shape = shape,
+                    shadow =
+                        Shadow(
+                            radius = keycap.shadowBlur,
+                            color = keycap.shadowColor,
+                            offset = DpOffset(0.dp, keycap.shadowOffsetY),
+                        ),
+                ).drawBehind {
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    translate(top = -keycap.lip.toPx()) { drawOutline(outline, colors.keyLip) }
+                }.clip(shape)
+                .background(colors.surface)
+                .navigationBarsPadding()
+                .padding(start = spacing.xl, end = spacing.xl, top = spacing.md, bottom = spacing.xxl),
+    ) {
+        if (showHandle) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = spacing.section)
+                    .size(LearnRunTheme.sizes.sheetHandleWidth, LearnRunTheme.sizes.sheetHandleHeight)
+                    .clip(LearnRunTheme.shapes.pill)
+                    .background(colors.cardLip),
+            )
         }
+        content()
     }
 }
 
@@ -115,12 +177,12 @@ private fun LearnRunSheetPreview() {
     }
 }
 
-@Preview(name = "손잡이 없음", heightDp = 320)
+@Preview(name = "손잡이 없음 · visible", heightDp = 320)
 @Composable
 private fun LearnRunSheetNoHandlePreview() {
     PreviewScreen {
         Box(Modifier.fillMaxWidth().size(width = 358.dp, height = 260.dp)) {
-            LearnRunSheet(onDismissRequest = {}, showHandle = false) {
+            LearnRunSheet(visible = true, onDismissRequest = {}, showHandle = false) {
                 Text("단계 시트 내용", style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
             }
         }

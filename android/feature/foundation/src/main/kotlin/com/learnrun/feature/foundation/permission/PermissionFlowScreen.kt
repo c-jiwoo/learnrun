@@ -2,7 +2,24 @@ package com.learnrun.feature.foundation.permission
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import com.learnrun.core.designsystem.component.LearnRunRequirementTag
+import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
+import com.learnrun.core.designsystem.component.LearnRunTag
+import com.learnrun.core.designsystem.component.StaggeredColumn
+import com.learnrun.core.designsystem.component.enterUp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,11 +66,13 @@ fun PermissionFlowRoute(
     provider: PermissionStateProvider,
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     PermissionFlowRoute(
         viewModel = viewModel { PermissionFlowViewModel(provider) },
         onFinished = onFinished,
         modifier = modifier,
+        onBack = onBack,
     )
 }
 
@@ -63,6 +82,7 @@ fun PermissionFlowRoute(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
     launcherFactory: @Composable (PermissionActionResult) -> PermissionActionLauncher = { rememberPermissionActionLauncher(it) },
+    onBack: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val launcher by rememberUpdatedState(launcherFactory(viewModel::onActionResult))
@@ -80,6 +100,7 @@ fun PermissionFlowRoute(
         onOpenSettings = viewModel::onOpenSettings,
         onNextFromDenied = viewModel::onNextFromDenied,
         modifier = modifier,
+        onBack = onBack,
     )
 }
 
@@ -93,13 +114,16 @@ fun PermissionFlowScreen(
     onOpenSettings: () -> Unit,
     onNextFromDenied: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     val colors = LearnRunTheme.colors
+    val topBar = readyTopBar(index = 0, onBack = onBack)
     when (step) {
         PermissionFlowStep.EXPLAIN -> {
             FirstRunScaffold(
                 scene = FirstRunScene.PERMISSION,
                 modifier = modifier,
+                topBar = topBar,
                 bottomBar = {
                     LearnRunKeycapButton(
                         text = stringResource(R.string.permission_continue),
@@ -108,25 +132,32 @@ fun PermissionFlowScreen(
                     )
                 },
             ) {
-                Heading(R.string.permission_explain_title, R.string.permission_explain_message)
-                Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+                Heading(R.string.permission_explain_title, R.string.permission_explain_message, Modifier.enterUp())
+                StaggeredColumn(
+                    verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+                    delayMillis = LearnRunTheme.motion.staggerMillis,
+                ) {
                     Usage(
                         DesignR.drawable.ic_lucide_map_pin,
                         colors.tileBlue,
                         R.string.permission_location_title,
                         R.string.permission_location_body,
+                        required = true,
+                        footer = { LocationSteps() },
                     )
                     Usage(
                         DesignR.drawable.ic_lucide_activity,
                         colors.tileGreen,
                         R.string.permission_activity_title,
                         R.string.permission_activity_body,
+                        required = true,
                     )
                     Usage(
                         DesignR.drawable.ic_lucide_bell,
                         colors.tileViolet,
                         R.string.permission_notification_title,
                         R.string.permission_notification_body,
+                        required = false,
                     )
                 }
             }
@@ -136,6 +167,7 @@ fun PermissionFlowScreen(
             FirstRunScaffold(
                 scene = FirstRunScene.PERMISSION,
                 modifier = modifier,
+                topBar = topBar,
                 bottomBar = {
                     LearnRunKeycapButton(
                         text = stringResource(R.string.permission_background_confirm),
@@ -158,6 +190,7 @@ fun PermissionFlowScreen(
             FirstRunScaffold(
                 scene = FirstRunScene.PERMISSION,
                 modifier = modifier,
+                topBar = topBar,
                 bottomBar = {
                     Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
                         LearnRunKeycapButton(
@@ -195,27 +228,113 @@ fun PermissionFlowScreen(
 private fun Heading(
     @StringRes title: Int,
     @StringRes message: Int,
+    modifier: Modifier = Modifier,
 ) {
-    FirstRunHeading(title = stringResource(title), message = stringResource(message))
+    FirstRunHeading(
+        title = stringResource(title),
+        message = stringResource(message),
+        modifier = modifier,
+        titleStyle = LearnRunTheme.typography.headlineLarge,
+        messageStyle = LearnRunTheme.typography.bodySmall,
+    )
 }
 
-/** 권한 하나: 아이콘 타일, 이름, 쓰는 곳. */
+/**
+ * 출발 준비 머리: [onBack]이 있으면 왼쪽 뒤로 키, 오른쪽에 "출발 준비 n / 2"(권한, 배터리) 알약.
+ * 배터리 안내도 같은 머리를 쓴다.
+ */
+internal fun readyTopBar(
+    index: Int,
+    onBack: (() -> Unit)?,
+    showProgress: Boolean = true,
+): @Composable RowScope.() -> Unit =
+    {
+        if (onBack != null) {
+            LearnRunRoundIconButton(
+                icon = DesignR.drawable.ic_lucide_chevron_left,
+                contentDescription = stringResource(R.string.permission_back),
+                onClick = onBack,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        if (showProgress) {
+            LearnRunTag(
+                text = stringResource(R.string.permission_ready_progress, index + 1, READY_STEP_COUNT),
+                modifier = Modifier.padding(vertical = LearnRunTheme.spacing.sm),
+            )
+        }
+    }
+
+// 출발 준비 단계: 권한, 배터리.
+private const val READY_STEP_COUNT = 2
+
+/** 권한 하나: 아이콘 타일, 이름과 필수·선택, 쓰는 곳. [footer]는 위치 권한의 두 단계 허용 칩처럼 본문 아래에 붙는다. */
 @Composable
 private fun Usage(
     @DrawableRes icon: Int,
     tile: IconTileColors,
     @StringRes title: Int,
     @StringRes body: Int,
+    required: Boolean,
+    footer: (@Composable () -> Unit)? = null,
 ) {
-    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(LearnRunTheme.spacing.section)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.section)) {
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(spacing.section)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.section)) {
             LearnRunIconTile(icon = icon, colors = tile)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
-                Text(text = stringResource(title), style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = stringResource(title), style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+                    LearnRunRequirementTag(
+                        text = stringResource(if (required) R.string.permission_required else R.string.permission_optional),
+                        required = required,
+                        compact = true,
+                    )
+                }
                 Text(text = stringResource(body), style = LearnRunTheme.typography.bodySmall, color = LearnRunTheme.colors.textStrong)
+                footer?.invoke()
             }
         }
     }
+}
+
+/** 위치 권한은 "앱 사용 중"을 먼저 받고 "항상 허용"으로 한 번 더 바꾼다. 두 단계를 칩과 화살표로 보여 준다. */
+@Composable
+private fun LocationSteps() {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    Row(
+        modifier = Modifier.padding(top = spacing.xxs),
+        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StepChip(stringResource(R.string.permission_location_while_in_use), SolidColor(colors.surfaceTint), colors.primaryText)
+        Icon(
+            painter = painterResource(DesignR.drawable.ic_lucide_chevron_right),
+            contentDescription = null,
+            tint = colors.textSecondary,
+            modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+        )
+        StepChip(stringResource(R.string.permission_location_always), colors.primary.brush(), colors.onAccent)
+    }
+}
+
+@Composable
+private fun StepChip(
+    text: String,
+    background: Brush,
+    content: Color,
+) {
+    Text(
+        text = text,
+        style = LearnRunTheme.typography.labelSmall,
+        color = content,
+        modifier =
+            Modifier
+                .clip(LearnRunTheme.shapes.pill)
+                .background(background)
+                .padding(horizontal = LearnRunTheme.spacing.md, vertical = LearnRunTheme.spacing.xxs),
+    )
 }
 
 @Preview(name = "권한 안내", widthDp = 390, heightDp = 900)

@@ -263,7 +263,7 @@ private fun cross(
 // ---- 난수 ----
 
 /** 원본 `rngOf`(mulberry32). 32비트 정수 연산을 그대로 따른다. */
-private class GenRng(
+internal class GenRng(
     seed: Int,
 ) {
     private var s = seed
@@ -288,7 +288,7 @@ private class GenRng(
     fun ch(p: Double) = next() < p
 }
 
-private fun seedOf(n: Int): Int = ((n + 17) * 0x9E3779B1L.toInt()) xor ((n * 31 + 7) * 0x85EBCA6BL.toInt())
+internal fun seedOf(n: Int): Int = ((n + 17) * 0x9E3779B1L.toInt()) xor ((n * 31 + 7) * 0x85EBCA6BL.toInt())
 
 // ---- 색 ----
 
