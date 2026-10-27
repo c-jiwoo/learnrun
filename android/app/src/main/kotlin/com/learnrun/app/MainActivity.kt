@@ -37,12 +37,14 @@ import com.learnrun.core.domain.port.StageRepository
 import com.learnrun.core.domain.prerun.PreRunDraftRepository
 import com.learnrun.core.domain.prerun.PreRunGpsMonitor
 import com.learnrun.core.domain.prerun.WeatherRepository
+import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatusProvider
+import com.learnrun.feature.assessment.hud.AssessmentHud
 import com.learnrun.feature.engagement.EngagementSummaryHeaderRoute
 import com.learnrun.feature.engagement.EngagementSummaryViewModel
 import com.learnrun.feature.engagement.HomeEngagementBarRoute
@@ -125,6 +127,9 @@ class MainActivity : ComponentActivity() {
     lateinit var records: Optional<RecordsReadRepository>
 
     @Inject
+    lateinit var distanceMilestones: DistanceMilestoneRepository
+
+    @Inject
     lateinit var albumCards: com.learnrun.core.domain.report.card.RecordCardRepository
 
     @Inject
@@ -201,6 +206,7 @@ class MainActivity : ComponentActivity() {
                                 preRunClock = clock,
                                 preRunIds = ids,
                                 records = records.orElse(null),
+                                distanceMilestones = distanceMilestones,
                                 albumCards = albumCards,
                                 resultSeen = resultSeen.orElse(null),
                                 recordsWeekly = recordsWeekly,
@@ -211,6 +217,7 @@ class MainActivity : ComponentActivity() {
                                         viewModel = hiltViewModel(),
                                         onFinished = { onFinished(it.toString()) },
                                         policySlot = { RunPolicySlot(it) },
+                                        assessmentSlot = { state, onStop -> AssessmentHud(state = state, onStop = onStop) },
                                     )
                                 },
                                 resultScreen = { _, _, onClose, onOpenAssessment ->
