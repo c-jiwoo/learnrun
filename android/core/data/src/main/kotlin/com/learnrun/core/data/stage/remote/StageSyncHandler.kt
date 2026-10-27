@@ -21,7 +21,6 @@ import com.learnrun.core.data.sync.OutboxSections
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.model.Id
-import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.stage.LadderCalculator
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -170,27 +169,25 @@ class StageSyncHandler
             userId: Id,
         ): List<OutboxEntity> {
             check(opened(db, userId))
-            val guides =
-                db.weeklyRunGuideDao().weeks(userId.toString()).mapNotNull {
-                    db.weeklyRunGuideDao().get(userId.toString(), it)
-                }
             db.transact {
                 check(opened(db, userId))
+                val guides =
+                    db.weeklyRunGuideDao().weeks(userId.toString()).mapNotNull {
+                        db.weeklyRunGuideDao().get(userId.toString(), it)
+                    }
+                val queuedGuideIds =
+                    db
+                        .outboxDao()
+                        .listAll()
+                        .filter { it.section == GUIDE }
+                        .mapTo(mutableSetOf()) { it.entityId }
                 for (aggregate in guides) {
                     val value = aggregate.toDomain().toUpsertDto()
                     val snapshot = json.encodeToString(WeeklyRunGuideUpsertDto.serializer(), value)
                     val key = guideReceipt(value.weekStart)
                     if (db.syncCursorDao().get(userId.toString(), key)?.cursor == snapshot) continue
-                    if (db.outboxDao().listAll().any {
-                            it.section == GUIDE && it.entityId ==
-                                guideId(
-                                    userId,
-                                    value.weekStart,
-                                ).toString()
-                        }
-                    ) {
-                        continue
-                    }
+                    val entityId = guideId(userId, value.weekStart).toString()
+                    if (!queuedGuideIds.add(entityId)) continue
                     val id = UUID.randomUUID()
                     persist(
                         db,
@@ -199,7 +196,7 @@ class StageSyncHandler
                         OutboxKind.REGISTERED,
                         GUIDE,
                         json.encodeToString(WeeklyRunGuideBatchDto.serializer(), WeeklyRunGuideBatchDto(id, listOf(value))),
-                        guideId(userId, value.weekStart).toString(),
+                        entityId,
                     )
                 }
                 DomainResult.Success(Unit)
@@ -690,8 +687,7 @@ class StageSyncHandler
             val proof =
                 db
                     .runDao()
-                    .loadPage(RunKind.entries, null, null, null, Int.MAX_VALUE)
-                    .map { it.run }
+                    .promotionEvidence(userId.toString(), evidence.ladderId.toString(), evidence.currentStageNumber, evidence.reachedAt)
                     .any {
                         it.start.ladderId == evidence.ladderId.toString() && it.start.challengeStageNumber == evidence.currentStageNumber &&
                             it.judgement.promotionApplied && it.judgement.finalizedAt == evidence.reachedAt &&
