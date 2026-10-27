@@ -20,11 +20,13 @@ Epic: S15P31E104-287
 
 **Purpose**: 표·설정·공개 경로 차단·디자인 토큰처럼 모든 phase가 기대는 바탕
 
-- [ ] T001 migration 작성: `operator_sessions`(PK id, `subject_hash` NOT NULL, `email`, `created_at`, `expires_at` CHECK `> created_at`, `revoked_at`, index `subject_hash`), `admin_audit_log`(data-model 2절의 열·CHECK 세 개·index 세 개, `target_user_id` FK 없음). 번호는 dev 마지막 정수 다음(작성 시점 V31) (server/src/main/resources/db/migration/V31__admin_console.sql)
-- [ ] T002 [P] migration 테스트: 두 표와 index 존재, 조치 kind에 reason NULL 거절, SEARCH에 target 거절, FAILED에 failure_code NULL 거절, users 삭제 뒤에도 감사 행 유지 (server/src/test/java/com/learnrun/admin/AdminMigrationEmbeddedPostgresTest.java)
-- [ ] T003 [P] 설정 추가: `learnrun.operator.subjects`(콤마 env `LEARNRUN_OPERATOR_SUBJECTS`, 기본 빈 목록)·`session-ttl=8h`, `learnrun.admin.grafana-url`·`jenkins-url`·`build-commit`, 각각 `OperatorProperties`·`AdminProperties` record와 `@EnableConfigurationProperties`. `server.env.example`에 두 env를 주석과 함께 추가 (server/src/main/resources/application.yml, server/src/main/java/com/learnrun/admin/auth/OperatorProperties.java, server/src/main/java/com/learnrun/admin/AdminProperties.java, infra/dev-server/server.env.example)
-- [ ] T004 [P] 공개 nginx 세 설정에 `location ^~ /api/v1/admin/ { return 404; }`를 `/api/` location보다 앞에 추가하고 이유 주석 (infra/nginx/learnrun-http.conf, infra/nginx/learnrun.conf, infra/nginx/learnrun-domain.conf)
-- [ ] T005 [P] 어드민 화면용 디자인 값 추가: 데스크톱 셸(사이드바 폭, 콘텐츠 최대 폭), 표(행 높이, 헤더 배경, 구분선 색), 배지 상태 색 매핑(정상·탈퇴 대기·성공·실패)을 `DESIGN.md`에 먼저 적고 같은 값을 `@theme`에 옮긴다. `docs/design/screens.md`에 "016 어드민은 Figma 시안 없이 토큰 기반"을 적는다 (DESIGN.md, web/app/globals.css, docs/design/screens.md)
+- [x] T001 migration 작성: `operator_sessions`(PK id, `subject_hash` NOT NULL, `email`, `created_at`, `expires_at` CHECK `> created_at`, `revoked_at`, index `subject_hash`), `admin_audit_log`(data-model 2절의 열·CHECK 세 개·index 세 개, `target_user_id` FK 없음). 번호는 dev 마지막 정수 다음(작성 시점 V31) (server/src/main/resources/db/migration/V31__admin_console.sql)
+- [x] T002 [P] migration 테스트: 두 표와 index 존재, 조치 kind에 reason NULL 거절, SEARCH에 target 거절, FAILED에 failure_code NULL 거절, users 삭제 뒤에도 감사 행 유지 (server/src/test/java/com/learnrun/admin/AdminMigrationEmbeddedPostgresTest.java)
+- [x] T003 [P] 설정 추가: `learnrun.operator.subjects`(콤마 env `LEARNRUN_OPERATOR_SUBJECTS`, 기본 빈 목록)·`session-ttl=8h`, `learnrun.admin.grafana-url`·`jenkins-url`·`build-commit`, 각각 `OperatorProperties`·`AdminProperties` record와 `@EnableConfigurationProperties`. `server.env.example`에 두 env를 주석과 함께 추가 (server/src/main/resources/application.yml, server/src/main/java/com/learnrun/admin/auth/OperatorProperties.java, server/src/main/java/com/learnrun/admin/AdminProperties.java, infra/dev-server/server.env.example)
+- [x] T004 [P] 공개 nginx 443 설정 두 개에 `location ^~ /api/v1/admin/ { return 404; }`를 `/api/` location보다 앞에 추가하고 이유 주석 (infra/nginx/learnrun.conf, infra/nginx/learnrun-domain.conf). `learnrun-http.conf`는 HTTPS 리다이렉트만 해서 고치지 않는다
+- [x] T005 [P] 어드민 화면용 디자인 값 추가: 데스크톱 셸(사이드바 폭, 콘텐츠 최대 폭), 표(행 높이, 헤더 배경, 구분선 색), 배지 상태 색 매핑(정상·탈퇴 대기·성공·실패)을 `DESIGN.md`에 먼저 적고 같은 값을 `@theme`에 옮긴다. `docs/design/screens.md`에 "016 어드민은 Figma 시안 없이 토큰 기반"을 적는다 (DESIGN.md, web/app/globals.css, docs/design/screens.md)
+
+- [x] T046 dev에 `V31__weight_records.sql`(011)이 먼저 들어와 어드민 migration을 `V32__admin_console.sql`로 옮기고 migration 테스트의 버전을 맞춘다 (T001 변경) (server/src/main/resources/db/migration/V32__admin_console.sql, server/src/test/java/com/learnrun/admin/AdminMigrationEmbeddedPostgresTest.java)
 
 **Checkpoint**: `./gradlew test`가 통과하고 `nginx -t`가 통과한다.
 
@@ -145,7 +147,7 @@ Epic: S15P31E104-287
 - **001 인증·탈퇴**: `GoogleIdentity`(T006)와 `AccountDeletionService`(T036)는 001 코드다. 동작을 바꾸지 않는 추가만 하고 001 담당(본인)에게 기록한다. `LEARNRUN_GOOGLE_CLIENT_IDS`에 Web client id가 있어야 한다(001 P9 T183).
 - **010 운영자 기능**: 016 `AdminSecurityConfig`가 `/api/v1/admin/**` 전체를 운영자 JWT로 잡는다. 010 T057(앱 토큰 + `ROLE_OPERATOR`)과 같이 둘 수 없어서 010 US4는 016 Phase 2(T009) 뒤에 016 인증·감사를 그대로 쓴다. 010 T052의 403 기대는 401로 바뀐다. 010 문서 수정은 010 담당이 하고 T045로 챙긴다(research R2).
 - **012 지표**: `metrics.sql`을 읽기만 한다. 012가 파일 머리줄 형식(`-- [SC-...]`)을 바꾸면 T030 테스트가 깨진다.
-- **Flyway 번호**: 작성 시점 dev 마지막은 V30이다. 다른 spec이 V31을 먼저 넣으면 다음 번호로 올린다.
+- **Flyway 번호**: 작성 시점 dev 마지막은 V30이었다. 2026-10-27 011이 `V31__weight_records.sql`을 먼저 넣어 어드민 표는 V32다(T046). 다른 spec이 V32를 먼저 넣으면 다음 번호로 올린다.
 - **인프라**: nginx(T004)·Jenkinsfile(T033, T043)은 공용 설정이라 MR에 적고 팀에 알린다.
 
 ### Within Each User Story

@@ -138,7 +138,7 @@ Debug UI 측정은 병목 조사에만 쓰고 위 성능 판정과 구분한다.
 | `TR_CONSENTED` | TRAINING 동의 후 시작한 run 1개 | 학습용 기록 1개, pseudonymKey·sourceRefKey 있음 |
 | `TR_NOT_CONSENTED` | TRAINING 미동의, AI_FEEDBACK만 동의 | 생성 0건(SC-006) |
 | `TR_BEFORE_CONSENT` | 동의 전에 시작한 run이 동의 후 도착 | 생성 0건 |
-| `TR_FIELDS` | 생성된 기록 | userId·runId·닉네임·좌표·연락처·사진·절대 날짜 열·키 없음(SC-006). `training` role로 `training_link` 조회 불가 |
+| `TR_FIELDS` | 생성된 기록 | userId·runId·원본 사다리 식별자·닉네임·좌표·연락처·사진·원본 달리기 날짜/시각 열·키 없음(SC-006). FR-039 관리 시각은 보존. 학습 파이프라인 role로 `training_link` 조회·`training` 쓰기 불가 |
 | `TR_RESEND_SUPPLEMENT` | 같은 run 재전송, 이후 심박·체감 강도·판정 보충 | 기록 1개, `supplementedAt` 영역별 갱신, 없는 값은 null(SC-011) |
 | `TR_NEXT_LINK` | 도전 추천에 "알겠어요", 다음 run은 낮은 단계 유지 | 이전 기록 recommendation과 nextRun(kind·selectedStage) 따로 저장 |
 | `TR_NEXT_ORDER` | run B(10-20)가 run A(10-21)보다 늦게 도착 | nextRun은 시작 시각순(B→A) |
