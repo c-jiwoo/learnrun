@@ -1,5 +1,6 @@
 package com.learnrun.feature.friends.add
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -47,6 +48,9 @@ class AddFriendViewModel
         savedState: SavedStateHandle,
     ) : ViewModel() {
         private val linked: String? = savedState.get<String>(FriendsRoutes.CODE_ARG)?.takeIf { it.isNotBlank() }
+
+        // SC-001 측정(T068): 화면을 연 때부터 요청이 성공할 때까지. 코드·닉네임은 남기지 않는다.
+        private val openedAtNanos = System.nanoTime()
         private val mutableState = MutableStateFlow(AddFriendState(input = linked?.uppercase().orEmpty()))
         val state: StateFlow<AddFriendState> = mutableState.asStateFlow()
 
@@ -71,6 +75,7 @@ class AddFriendViewModel
                 mutableState.update {
                     when (result) {
                         is DomainResult.Success -> {
+                            Log.i(TAG, "friend request sent source=$source elapsedMs=${(System.nanoTime() - openedAtNanos) / NANOS_PER_MS}")
                             it.copy(sending = false, result = result.value.message(), succeeded = true)
                         }
 
@@ -93,6 +98,9 @@ class AddFriendViewModel
             }
 
         private companion object {
+            const val TAG = "LearnRunFriends"
+            const val NANOS_PER_MS = 1_000_000L
+
             // 하이픈·공백을 넣어 붙여 넣어도 받아 둔다. 서버로 보내기 전에 정규화한다.
             const val MAX_INPUT = 16
         }

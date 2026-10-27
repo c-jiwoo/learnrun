@@ -61,8 +61,14 @@ public class FcmSender {
     Duration backoff = FIRST_BACKOFF;
     for (int attempt = 0; ; attempt++) {
       try {
+        long started = System.nanoTime();
         transport.send(request);
-        log.info("friend push sent {} attempt={}", message, attempt + 1);
+        // SC-002 측정(T068): FCM 응답까지 걸린 시간. 판정 지연(lagMs)은 FriendRunNotifier가 남긴다.
+        log.info(
+            "friend push sent {} attempt={} fcmMs={}",
+            message,
+            attempt + 1,
+            (System.nanoTime() - started) / 1_000_000);
         return;
       } catch (FcmSendException e) {
         FcmError error = e.error();
