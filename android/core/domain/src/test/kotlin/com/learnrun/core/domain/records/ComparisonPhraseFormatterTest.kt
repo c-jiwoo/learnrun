@@ -1,0 +1,131 @@
+package com.learnrun.core.domain.records
+
+import com.learnrun.core.fixtures.records.RecordsScenario
+import com.learnrun.core.fixtures.records.RecordsScenarios
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.random.Random
+
+class ComparisonPhraseFormatterTest {
+    @Test fun `PHRASE_EIFFEL and PHRASE_HALF use the draft acceptance phrases`() {
+        assertEquals("에펠탑 높이 9개만큼 달렸어요", phrase(3_000.0, "EIFFEL_TOWER").displayValue)
+        assertEquals("서울에서 부산까지의 절반", phrase(200_000.0, "SEOUL_BUSAN").displayValue)
+    }
+
+    @Test fun `PHRASE_TABLE_20 follows the quickstart candidate and rounding expectations`() {
+        val cases =
+            listOf(
+                0.0,
+                0.03,
+                0.5,
+                1.0,
+                1.5,
+                3.0,
+                4.0,
+                8.0,
+                12.0,
+                21.1,
+                30.0,
+                40.0,
+                42.195,
+                60.0,
+                100.0,
+                140.0,
+                200.0,
+                300.0,
+                600.0,
+                6_000.0,
+            )
+        val eiffelValues =
+            listOf(
+                "0%",
+                "9%",
+                "1.5",
+                "3",
+                "5",
+                "9",
+                "12",
+                "24",
+                "36",
+                "64",
+                "91",
+                "121",
+                "128",
+                "182",
+                "303",
+                "424",
+                "606",
+                "909",
+                "1818",
+                "18182",
+            )
+        cases.zip(eiffelValues).forEachIndexed { index, (km, value) ->
+            val expected = if (index < 2) "에펠탑 높이의 $value" else "에펠탑 높이 ${value}개만큼 달렸어요"
+            assertEquals(expected, phrase(km * 1_000).displayValue)
+        }
+        cases.forEach { km ->
+            val total = km * 1_000
+            val selected = ComparisonPhraseFormatter.select(total, null, Random(11))
+            if (total == 0.0) {
+                assertTrue(selected.isEmpty())
+            } else {
+                val eligible = ComparisonTargetCatalog.targets.filter { it.distanceMeters in total / 10..total * 10 }
+                val expected =
+                    eligible.ifEmpty {
+                        listOf(ComparisonTargetCatalog.targets.minBy { kotlin.math.abs(it.distanceMeters - total) })
+                    }
+                assertEquals(minOf(2, expected.size), selected.size)
+                assertEquals(selected.size, selected.map { it.targetKey }.distinct().size)
+                selected.forEach { actual ->
+                    val target = expected.single { it.key == actual.targetKey }
+                    assertEquals(total / target.distanceMeters, actual.ratio)
+                    assertTrue(actual.displayValue.startsWith(target.name))
+                }
+            }
+        }
+        assertEquals("HAN_RIVER", ComparisonPhraseFormatter.select(6_000_000.0, null, Random(11)).single().targetKey)
+    }
+
+    @Test fun `PHRASE rounding is half up across integer decimal and percent forms`() {
+        assertEquals("에펠탑 높이 3개만큼 달렸어요", phrase(825.0).displayValue)
+        assertEquals(ComparisonForm.MULTIPLE_INT, phrase(660.0).form)
+        assertEquals("에펠탑 높이 1.3개만큼 달렸어요", phrase(412.5).displayValue)
+        assertEquals("에펠탑 높이 1.0개만큼 달렸어요", phrase(330.0).displayValue)
+        assertEquals("에펠탑 높이 2.0개만큼 달렸어요", phrase(643.5).displayValue)
+        assertEquals(ComparisonForm.MULTIPLE_ONE_DECIMAL, phrase(643.5).form)
+        assertEquals("에펠탑 높이의 49%", phrase(163.02).displayValue)
+        assertEquals(ComparisonForm.HALF, phrase(163.35).form)
+        assertEquals(ComparisonForm.ONE_THIRD, phrase(107.25).form)
+        assertEquals("에펠탑 높이의 34%", phrase(110.55).displayValue)
+        assertEquals("마라톤 풀코스 2번만큼 달렸어요", phrase(84_390.0, "FULL_MARATHON").displayValue)
+        assertEquals("서울 둘레길 한 바퀴 2바퀴만큼 달렸어요", phrase(314_000.0, "SEOUL_DULLE_GIL").displayValue)
+    }
+
+    @Test fun `ROTATE excludes the previous first only from the first position`() {
+        val total = 4_000.0
+        val first = ComparisonPhraseFormatter.select(total, null, Random(11))
+        val next = ComparisonPhraseFormatter.select(total, first.first().targetKey, Random(11))
+        assertNotEquals(first.first().targetKey, next.first().targetKey)
+        assertEquals(next, ComparisonPhraseFormatter.select(total, first.first().targetKey, Random(11)))
+        // 56m는 상한 560m를 포함한다. 직전 첫 대상도 두 번째 자리에는 남는다.
+        val pair = ComparisonPhraseFormatter.select(56.0, "EIFFEL_TOWER", Random(11))
+        assertEquals(listOf("LOTTE_WORLD_TOWER", "EIFFEL_TOWER"), pair.map { it.targetKey })
+        assertEquals("EIFFEL_TOWER", ComparisonPhraseFormatter.select(33.0, "EIFFEL_TOWER", Random(11)).single().targetKey)
+        val lowerBoundarySelections = (0..20).flatMap { ComparisonPhraseFormatter.select(3_300.0, null, Random(it)) }
+        assertTrue(lowerBoundarySelections.any { it.targetKey == "EIFFEL_TOWER" })
+    }
+
+    @Test fun `SUM_ALL keeps the existing stage and assessment fixture total usable`() {
+        val fixture = RecordsScenarios.generate(RecordsScenario.SUM_ALL)
+        val total = fixture.foundation.runs.sumOf { it.tracking.distanceMeters }
+        assertEquals(15_000.0, total)
+        assertTrue(ComparisonPhraseFormatter.select(total, null, Random(11)).isNotEmpty())
+    }
+
+    private fun phrase(
+        total: Double,
+        key: String = "EIFFEL_TOWER",
+    ) = ComparisonPhraseFormatter.format(total, ComparisonTargetCatalog.find(key)!!)
+}
