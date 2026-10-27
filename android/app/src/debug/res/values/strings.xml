@@ -2,4 +2,5 @@
 <resources>
     <string name="sample_injector_label">LearnRun 샘플 주입</string>
     <string name="sample_run_label">LearnRun 샘플 달리기</string>
+    <string name="simulator_label">LearnRun 시뮬레이터</string>
 </resources>

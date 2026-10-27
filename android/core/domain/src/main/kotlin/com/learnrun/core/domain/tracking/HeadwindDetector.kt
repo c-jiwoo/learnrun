@@ -40,13 +40,21 @@ class HeadwindDetector(
         ) : Event
     }
 
-    private val hours = weather.sortedBy { it.at }
+    private var hours = weather.sortedBy { it.at }
     private var segmentStart: Point? = null
     private var last: Point? = null
     private var inHeadwind = false
     private var lastAnnouncedAt: Instant? = null
 
     val enabled: Boolean get() = hours.isNotEmpty()
+
+    /**
+     * 달리는 중 바람 입력을 바꾼다(015 시뮬레이터의 코스 구간 바람). 지금 묶고 있는 구간을 포함해 이후 판정부터 새 값을 쓴다.
+     * 판정식·100m 묶음·3분 반복 규칙은 바꾸지 않는다.
+     */
+    fun replaceWeather(weather: List<WeatherHour>) {
+        hours = weather.sortedBy { it.at }
+    }
 
     /** 거리에 쓴 점을 넣는다. 100m가 차면 그 구간을 판정한다. */
     fun add(point: Point): List<Event> {

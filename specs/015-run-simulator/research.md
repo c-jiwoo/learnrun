@@ -68,6 +68,8 @@ JVM은 한 TestCoroutineScheduler·dispatcher를 공유한다. 같은 시각에�
 
 비교는 정규화한 값과 순서를 대상으로 한다. 실행 ID·실제 실행 시각은 제외하고 runId 등은 논리 ID 대응표로 바꾼다. 같은 실행의 복구·재전달에서는 ID 유지·중복 여부를 직접 검사한다. 값 정밀도는 시나리오 comparison 규약으로 고정한다. 첫 차이의 가상 시각·경로·기대/실제 값을 보고한다. 기대값은 고정 fixture이며 실행 결과로 자동 덮어쓰지 않는다.
 
+T015에서 시뮬레이터 테스트 공간(core/data의 StorageSpace, debug app의 SimulatorStorage)은 계정 DB 파일(`learnrun-sim-<namespace>-<userId>.db`)만 분리하며, 그 안의 기록·계정별 설정·outbox도 함께 격리한다. 기기 설정인 음성 안내 DataStore(VoiceGuidanceSettings)·재동의 표시(ReconsentMarks)·권한 SharedPreferences는 분리하지 않고 시뮬레이터가 변경하지 않는 것을 전제로 하며, 이를 바꾸는 시나리오는 별도 작업으로 다룬다. 테스트 공간에서는 동기화 예약·전송과 모든 OkHttp 요청을 차단한다.
+
 ## 9. 단계와 검증 범위
 
 - **Decision**: Foundational에서 시간/입력/저장 경계와 계약을 만든 뒤 US1→US2→US3으로 진행한다. 기본 6종은 정상·페이스 이탈/복귀·인터벌·후반 피로·GPS 공백/복구·휴대폰+워치 연결 공백/재연결이다. JVM 모델 테스트는 core, 실제 엔진 통합은 feature/tracking에서 실행한다.
