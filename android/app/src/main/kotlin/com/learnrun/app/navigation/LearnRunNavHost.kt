@@ -114,6 +114,7 @@ import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 import com.learnrun.feature.foundation.permission.rememberPermissionActionLauncher
 import com.learnrun.feature.interval.plan.IntervalPlanSection
+import com.learnrun.feature.interval.result.IntervalResultSection
 import com.learnrun.feature.interval.run.IntervalRunPanel
 import com.learnrun.feature.onboarding.settings.GoalSettingsRoute
 import com.learnrun.feature.prerun.PreRunDestination
@@ -138,6 +139,7 @@ import com.learnrun.feature.records.list.RecordsListViewModel
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
 import com.learnrun.feature.records.summary.SummaryViewModel
+import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
 import com.learnrun.feature.report.navigation.ReportRoutes
@@ -1006,6 +1008,15 @@ private fun LearnRunBottomBar(
         }
     }
 }
+
+/**
+ * 009 결과 화면 slot. 인터벌 자리에 009 기본 렌더러 대신 007 `IntervalResultSection`을 꽂는다.
+ * feature 모듈끼리 의존하지 않도록 app에서 잇는다.
+ */
+val ResultSlots: ResultScreenSlots =
+    ResultScreenSlots(
+        intervalSection = { model -> IntervalResultSection(model.intervals, model.summary) },
+    )
 
 /**
  * 006 달리기 화면 `policySlot`에 정책별 화면 조각을 꽂는다. feature 모듈끼리 의존하지 않도록 app에서 잇는다.

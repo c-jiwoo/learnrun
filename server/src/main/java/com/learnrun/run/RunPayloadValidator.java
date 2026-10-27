@@ -681,6 +681,14 @@ public class RunPayloadValidator {
           "종료된 기록은 보충 묶음 하나만 바꿀 수 있어요.",
           Map.of("fields", changed.stream().sorted().toList()));
     }
+    if (group == SupplementGroup.HEART_RATE
+        && changed.contains("intervals")
+        && !onlyHeartRateRatioChanged(before.intervals(), after.intervals())) {
+      throw conflict(
+          "TRACKING_FINALIZED",
+          "종료된 구간 기록은 심박 범위 비율만 바꿀 수 있어요.",
+          Map.of("fields", List.of("intervals")));
+    }
     if (group.appendOnly()) {
       if (!keepsAll(before.heartRateSamples(), after.heartRateSamples())) {
         throw conflict(
@@ -692,6 +700,21 @@ public class RunPayloadValidator {
       throw conflict("SUPPLEMENT_ALREADY_APPLIED", "이미 보충한 묶음이에요.", Map.of("group", group.name()));
     }
     return new TrackingChange.Supplemented(group);
+  }
+
+  /** 007 심박 재계산: 구간 수·순서와 inHeartRateRangeRatio 밖의 값이 모두 같은지. */
+  private static boolean onlyHeartRateRatioChanged(
+      @Nullable List<Interval> before, @Nullable List<Interval> after) {
+    if (before == null || after == null || before.size() != after.size()) return false;
+    for (int i = 0; i < before.size(); i++) {
+      if (!before
+          .get(i)
+          .withInHeartRateRangeRatio(null)
+          .equals(after.get(i).withInHeartRateRangeRatio(null))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**
