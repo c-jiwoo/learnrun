@@ -3,6 +3,7 @@ package com.learnrun.feedback.admin;
 import com.learnrun.auth.AuthenticatedUser;
 import com.learnrun.feedback.application.FeedbackSettingsRepository;
 import com.learnrun.feedback.application.FeedbackSettingsService;
+import com.learnrun.feedback.application.InputItemsVersionGuard;
 import com.learnrun.shared.error.ApiException;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ public class FeedbackSettingsController {
   private final FeedbackSettingsRepository repository;
   private final FeedbackSettingsService settings;
   private final OperatorIdentity operators;
+  private final InputItemsVersionGuard versionGuard;
 
   @GetMapping
   @Transactional(readOnly = true)
@@ -42,6 +44,10 @@ public class FeedbackSettingsController {
           HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "운영 설정 값을 확인해 주세요.");
     }
     String actor = operators.hash(user);
+    if (input.generationEnabled() && versionGuard.blocks()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, InputItemsVersionGuard.REASON, "입력 항목과 동의 문구 버전을 먼저 맞춰 주세요.");
+    }
     if (input.generationEnabled()) settings.enable(input.reason(), actor);
     else settings.disable(input.reason(), actor);
     return current();

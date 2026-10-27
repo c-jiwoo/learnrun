@@ -69,6 +69,7 @@ public class FeedbackWorker {
   private final ConsentGate consentGate;
   private final FeedbackSettingsService settings;
   private final InputItemsPendingConsentGuard pendingConsentGuard;
+  private final InputItemsVersionGuard versionGuard;
   private final FeedbackInputAssembler assembler;
   private final PromptTemplateRegistry prompts;
   private final FeedbackProvider provider;
@@ -87,6 +88,7 @@ public class FeedbackWorker {
       ConsentGate consentGate,
       FeedbackSettingsService settings,
       InputItemsPendingConsentGuard pendingConsentGuard,
+      InputItemsVersionGuard versionGuard,
       FeedbackInputAssembler assembler,
       PromptTemplateRegistry prompts,
       FeedbackProvider provider,
@@ -102,6 +104,7 @@ public class FeedbackWorker {
     this.consentGate = consentGate;
     this.settings = settings;
     this.pendingConsentGuard = pendingConsentGuard;
+    this.versionGuard = versionGuard;
     this.assembler = assembler;
     this.prompts = prompts;
     this.provider = provider;
@@ -259,6 +262,10 @@ public class FeedbackWorker {
     ConsentGate.Verdict verdict = consentGate.check(request.getUserId(), request.getRunId());
     if (!verdict.allowed()) {
       finish(id, FeedbackStatus.NO_CONSENT, verdict.failureReason(), null, null, null);
+      return;
+    }
+    if (versionGuard.blocks()) {
+      finish(id, FeedbackStatus.PAUSED, InputItemsVersionGuard.REASON, null, null, null);
       return;
     }
     if (!settings.generationEnabled()) {

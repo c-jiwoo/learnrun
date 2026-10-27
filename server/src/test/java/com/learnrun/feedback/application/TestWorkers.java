@@ -29,6 +29,7 @@ final class TestWorkers {
         context.getBean(ConsentGate.class),
         context.getBean(FeedbackSettingsService.class),
         context.getBean(InputItemsPendingConsentGuard.class),
+        context.getBean(InputItemsVersionGuard.class),
         context.getBean(FeedbackInputAssembler.class),
         context.getBean(PromptTemplateRegistry.class),
         provider,
