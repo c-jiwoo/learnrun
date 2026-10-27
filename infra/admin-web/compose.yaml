@@ -1,0 +1,32 @@
+# 016 tailnet 전용 어드민 웹. 127.0.0.1:3100에만 publish하고 호스트에서 tailscale serve로 tailnet에만 HTTPS로 연다(research R1).
+# 서버에서 띄울 때: infra/admin-web에서
+#   cp admin-web.env.example admin-web.env   # 값 채우기
+#   docker compose -p admin-web --env-file admin-web.env up -d --build
+#   sudo tailscale serve --bg --https=443 http://127.0.0.1:3100
+# 운영자 API는 learnrun_default 네트워크의 server:8080으로 부른다. 공개 nginx는 /api/v1/admin/을 막는다.
+name: admin-web
+
+services:
+  admin-web:
+    build:
+      context: ../../web
+      args:
+        ADMIN_ALLOWED_ORIGIN: ${ADMIN_ALLOWED_ORIGIN:-k15e104.tail27f35d.ts.net}
+        NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID:?Google Web client ID가 필요하다}
+    image: learnrun-admin-web
+    restart: unless-stopped
+    environment:
+      ADMIN_CONSOLE_ENABLED: "true"
+      ADMIN_API_BASE_URL: http://server:8080
+      ADMIN_ALLOWED_ORIGIN: ${ADMIN_ALLOWED_ORIGIN:-k15e104.tail27f35d.ts.net}
+      TZ: Asia/Seoul
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:3100:3000"
+    networks:
+      - learnrun
+
+networks:
+  learnrun:
+    name: learnrun_default
+    external: true

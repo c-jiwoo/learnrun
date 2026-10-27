@@ -43,6 +43,7 @@ class UserDatabaseProvider(
         mutex.withLock {
             val namespace = space.namespace()
             opened.value?.let { if (it.userId == userId && it.namespace == namespace) return@withLock it.database }
+            // 새 DB를 만들기 전에 이전 DB를 닫는다. 만들기가 실패하면 닫힌 current가 남는 것은 004 ObserveTodayRunPlan이 기다려 처리한다.
             opened.value?.database?.close()
             val database = factory(appContext, fileName(userId, namespace))
             opened.value = OpenedDatabase(userId, database, namespace)
@@ -58,8 +59,10 @@ class UserDatabaseProvider(
     /** 열린 DB를 닫는다. 파일은 남는다. */
     suspend fun lock() {
         mutex.withLock {
-            opened.value?.database?.close()
+            // 잠금 상태를 먼저 알려 실시간 조회를 끊은 뒤 닫는다. 닫은 DB에 남은 조회가 쿼리를 보내지 않게 한다.
+            val previous = opened.value?.database
             opened.value = null
+            previous?.close()
         }
     }
 
@@ -67,10 +70,35 @@ class UserDatabaseProvider(
     suspend fun delete(userId: Id) {
         mutex.withLock {
             if (opened.value?.userId == userId) {
-                opened.value?.database?.close()
+                val previous = opened.value?.database
                 opened.value = null
+                previous?.close()
             }
             appContext.deleteDatabase(fileName(userId))
+        }
+    }
+
+    /** 네트워크 응답 뒤 저장할 때 계정 교체·DB 닫기와 트랜잭션이 겹치지 않게 한다. */
+    internal suspend fun <T : Any> withOpened(
+        opened: OpenedDatabase,
+        block: suspend () -> T,
+    ): T? {
+        if (this.opened.value !== opened) return null
+        val nestedTransaction =
+            if (!opened.database.isOpen) {
+                false
+            } else {
+                try {
+                    opened.database.inTransaction()
+                } catch (_: IllegalStateException) {
+                    false
+                }
+            }
+        // 002 온보딩은 이미 Room 트랜잭션 안에서 부른다. 이때 provider 잠금을 기다리면
+        // provider → Room 순서로 저장하는 동기화와 잠금 순서가 뒤집힌다.
+        if (nestedTransaction) return if (this.opened.value === opened) block() else null
+        return mutex.withLock {
+            if (this.opened.value !== opened) null else block()
         }
     }
 
