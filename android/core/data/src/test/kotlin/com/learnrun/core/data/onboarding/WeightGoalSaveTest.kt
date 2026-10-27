@@ -1,11 +1,13 @@
 package com.learnrun.core.data.onboarding
 
+import androidx.room.withTransaction
 import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.entity.OutboxKind
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.onboarding.remote.OnboardingApi
 import com.learnrun.core.data.onboarding.remote.OnboardingProgressDto
 import com.learnrun.core.data.onboarding.remote.OnboardingProgressMutationDto
+import com.learnrun.core.data.records.WeightRecordRepositoryImpl
 import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainError
@@ -22,9 +24,13 @@ import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.records.ManualWeightInput
 import com.learnrun.core.domain.records.WeightEntryPoint
+import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.onboarding.FakeWeightRecordRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
@@ -166,6 +172,66 @@ class WeightGoalSaveTest {
 
             assertTrue(weights.manualCalls.isEmpty())
             assertEquals(OnboardingStep.GOAL, progress().lastSavedStep)
+        }
+
+    @Test
+    fun onboarding_real_weight_save_and_guarded_sync_do_not_deadlock() =
+        runTest {
+            val ids = SeededIdGenerator(6201)
+            val outbox = OutboxWriter(ids)
+            val realWeights = WeightRecordRepositoryImpl(account.databases, outbox, clock, ids)
+            val reachedWeight = CompletableDeferred<Unit>()
+            val continueWeight = CompletableDeferred<Unit>()
+            val guardedWriterEntered = CompletableDeferred<Unit>()
+            val gatedWeights =
+                object : WeightRecordRepository by realWeights {
+                    override suspend fun addManual(
+                        input: ManualWeightInput,
+                        entryPoint: WeightEntryPoint,
+                    ) = run {
+                        reachedWeight.complete(Unit)
+                        continueWeight.await()
+                        realWeights.addManual(input, entryPoint)
+                    }
+                }
+            repository = OnboardingRepositoryImpl(account.databases, outbox, NotStartedApi, clock, gatedWeights)
+            saveThroughRunAnswer()
+            val opened = checkNotNull(account.databases.current.value)
+            val save = backgroundScope.async { repository.saveStep(weightAnswer(70.2)) }
+            reachedWeight.await()
+            // Same provider -> Room transaction order as a WeightRecordsSync response write.
+            val writer =
+                backgroundScope.async {
+                    account.databases.withOpened(opened) {
+                        guardedWriterEntered.complete(Unit)
+                        account.db.withTransaction { account.db.weightRecordDao().listAll(account.userId.toString()) }
+                    }
+                }
+            try {
+                guardedWriterEntered.await()
+                continueWeight.complete(Unit)
+                val completed =
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        kotlinx.coroutines.withTimeoutOrNull(10_000) {
+                            save.await()
+                            writer.await()
+                            true
+                        }
+                    }
+                assertEquals("Real onboarding and guarded sync must both finish without a lock cycle", true, completed)
+                assertEquals(
+                    1,
+                    account.db
+                        .weightRecordDao()
+                        .listAll(account.userId.toString())
+                        .size,
+                )
+                assertEquals(70.2, checkNotNull(profile().currentWeightKg), 0.0)
+                assertEquals(OnboardingStep.GOAL, progress().lastSavedStep)
+            } finally {
+                writer.cancelAndJoin()
+                save.cancelAndJoin()
+            }
         }
 
     private object NotStartedApi : OnboardingApi {
