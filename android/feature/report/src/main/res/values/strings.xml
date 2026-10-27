@@ -96,4 +96,24 @@
     <string name="report_card_share_failed">카드를 공유하지 못했어요. 다시 눌러 주세요.</string>
 
     <string name="report_details">자세히 보기</string>
+    <!-- 지표 그래프("자세히 보기", FR-022~FR-028) -->
+    <string name="report_metrics_title">지표 그래프</string>
+    <string name="report_metrics_loading">그래프를 준비하고 있어요.</string>
+    <string name="report_metrics_not_found">기록을 찾지 못했어요.</string>
+    <string name="report_metrics_none">없음</string>
+    <string name="report_metric_pace">페이스</string>
+    <string name="report_metric_gap">GAP(경사 보정 페이스)</string>
+    <string name="report_metric_cadence">케이던스</string>
+    <string name="report_metric_elevation">고도</string>
+    <string name="report_metric_heart_rate">심박</string>
+    <string name="report_metric_graph">%1$s 그래프</string>
+    <string name="report_metric_elevation_value">%1$d m</string>
+    <string name="report_metric_heart_rate_value">%1$d bpm</string>
+    <string name="report_band_target_range">목표 페이스 범위</string>
+    <string name="report_band_first_km">처음 1km</string>
+    <string name="report_band_after_fatigue">피로 시작 이후</string>
+    <string name="report_band_headwind">맞바람 안내</string>
+    <string name="report_band_pause">멈춘 구간</string>
+    <string name="report_band_fast">빠른 구간</string>
+    <string name="report_band_recovery">회복 구간</string>
 </resources>

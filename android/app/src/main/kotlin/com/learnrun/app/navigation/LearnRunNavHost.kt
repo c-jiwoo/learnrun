@@ -260,9 +260,12 @@ fun LearnRunNavHost(
             entry: ReportEntry,
             onClose: () -> Unit,
             onOpenAssessment: (runId: String) -> Unit,
+            onOpenDetails: () -> Unit,
         ) -> Unit
     )? =
         null,
+    // 009 지표 그래프(결과 화면 "자세히 보기"·011 기록 상세 그래프). null이면 등록하지 않는다.
+    metricsScreen: (@Composable (runId: String, onBack: () -> Unit) -> Unit)? = null,
     voiceGuideSettings: (@Composable () -> Unit)? = null,
     // 012 설정 > 달리기 알림(FR-021). null이면 자리 표시를 보인다.
     notificationSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
@@ -567,7 +570,16 @@ fun LearnRunNavHost(
                         RecordDetailRoute(
                             model,
                             onBack = { navController.popBackStack() },
-                            onOpenGraph = { runId -> onOpenRecordGraph?.invoke(runId) ?: run { graphUnavailable = true } },
+                            onOpenGraph = { runId ->
+                                when {
+                                    onOpenRecordGraph != null -> onOpenRecordGraph(runId)
+
+                                    // 011 상세에서 지난 기록의 009 지표 그래프를 연다(009 FR-028).
+                                    metricsScreen != null -> navController.navigate(ReportRoutes.metrics(runId.toString()))
+
+                                    else -> graphUnavailable = true
+                                }
+                            },
                             onContinueAssessment = { runId -> navController.navigate(AssessmentRoutes.result(runId)) },
                             assessmentExertion = assessmentExertion,
                         )
@@ -811,8 +823,13 @@ fun LearnRunNavHost(
                                 entry,
                                 { navController.closeReport(runId, entry, isAssessment = false, routes = reportExitRoutes) },
                                 { id -> navController.closeReport(id, entry, isAssessment = true, routes = reportExitRoutes) },
+                                { navController.navigate(ReportRoutes.metrics(runId)) },
                             )
                         }
+                    },
+                metricsScreen =
+                    metricsScreen?.let { screen ->
+                        { runId -> screen(runId) { navController.popBackStack() } }
                     },
             )
             // 003 측정 결과·사다리 제안·실력 재기.
