@@ -269,6 +269,11 @@ class RunRepositoryImpl
                         validationFailure(ValidationCodes.NOT_ALLOWED, "heartRateSamples")
                     }
 
+                    // 007 심박 재계산은 구간별 inHeartRateRangeRatio만 바꿀 수 있다.
+                    supplement is TrackingSupplement.HeartRate && !supplement.keepsIntervals(run.tracking.intervals) -> {
+                        validationFailure(ValidationCodes.NOT_ALLOWED, "intervals")
+                    }
+
                     else -> {
                         DomainResult.Success(supplemented(run, supplement))
                     }
@@ -319,7 +324,11 @@ class RunRepositoryImpl
                     Change(
                         record =
                             run.copy(
-                                tracking = run.tracking.copy(heartRateSamples = supplement.heartRateSamples),
+                                tracking =
+                                    run.tracking.copy(
+                                        heartRateSamples = supplement.heartRateSamples,
+                                        intervals = supplement.intervals ?: run.tracking.intervals,
+                                    ),
                                 supplementedGroups = groups,
                             ),
                         sections = setOf(RunSection.TRACKING),
