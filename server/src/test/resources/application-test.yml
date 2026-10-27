@@ -15,3 +15,6 @@ learnrun:
       enabled: false
     fake:
       record-prompts: true
+  # 016: 운영자 로그인 테스트용 Google subject(AdminApiTest.OPERATOR_SUBJECT).
+  operator:
+    subjects: operator-subject
