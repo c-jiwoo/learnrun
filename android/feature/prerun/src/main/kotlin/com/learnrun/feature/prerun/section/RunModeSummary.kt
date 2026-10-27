@@ -80,7 +80,7 @@ fun RunModeSummary(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SectionTitle() }
-            LearnRunTextLink(
+            TitleLink(
                 stringResource(R.string.start_method_collapse),
                 onToggle,
                 enabled =
@@ -131,7 +131,7 @@ fun RunModeSummary(
                 options = PhonePosition.entries.map { LearnRunSegmentOption(it.label(), testTag = "prerun_position_$it") },
                 selectedIndex = PhonePosition.entries.indexOf(summary.phonePosition).takeIf { it >= 0 },
                 onSelect = { onPosition(PhonePosition.entries[it]) },
-                modifier = Modifier.padding(top = spacing.sm),
+                modifier = Modifier.padding(top = spacing.xs),
             )
             Notice(PreRunPhrases.text(PreRunPhrases.CADENCE_POSITION_NOTICE))
         } else if (summary.mode == RunMode.PHONE_WATCH) {
@@ -139,14 +139,14 @@ fun RunModeSummary(
         }
         Box(
             Modifier
-                .padding(top = spacing.lg)
+                .padding(top = spacing.md)
                 .fillMaxWidth()
                 .height(Dp.Hairline)
                 .background(colors.line),
         )
         Row(
             Modifier
-                .padding(top = spacing.lg)
+                .padding(top = spacing.md)
                 .fillMaxWidth()
                 .toggleable(summary.autoPause, enabled = autoPauseEnabled, role = Role.Switch, onValueChange = onAutoPause)
                 .testTag(AUTO_PAUSE_TAG),
@@ -162,7 +162,6 @@ fun RunModeSummary(
                     stringResource(R.string.start_auto_pause_hint),
                     style = LearnRunTheme.typography.caption,
                     color = colors.textSecondary,
-                    modifier = Modifier.padding(top = spacing.xxs),
                 )
             }
             LearnRunSwitch(checked = summary.autoPause, onCheckedChange = null, enabled = autoPauseEnabled)
@@ -188,7 +187,7 @@ private fun LockNotice(text: String) {
         text,
         style = LearnRunTheme.typography.labelSmall,
         color = LearnRunTheme.colors.warningText,
-        modifier = Modifier.padding(top = LearnRunTheme.spacing.sm),
+        modifier = Modifier.padding(top = LearnRunTheme.spacing.xs),
     )
 }
 
@@ -198,7 +197,7 @@ private fun Notice(text: String) {
         text,
         style = LearnRunTheme.typography.caption,
         color = LearnRunTheme.colors.textSecondary,
-        modifier = Modifier.padding(top = LearnRunTheme.spacing.sm),
+        modifier = Modifier.padding(top = LearnRunTheme.spacing.xs),
     )
 }
 

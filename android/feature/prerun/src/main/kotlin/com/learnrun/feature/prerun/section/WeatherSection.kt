@@ -29,6 +29,7 @@ import com.learnrun.core.designsystem.component.LearnRunTagTone
 import com.learnrun.core.designsystem.component.RunMap
 import com.learnrun.core.designsystem.component.RunMapDefaults
 import com.learnrun.core.designsystem.component.RunMapDot
+import com.learnrun.core.designsystem.component.RunMapScenery
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.run.WeatherHour
@@ -49,7 +50,7 @@ object WeatherSectionTags {
 }
 
 /**
- * 시작 화면 맨 위 지도 카드(시안 218:2·219:2). 지도는 출발 지점 자리 표시이고, 오른쪽 위에 날씨 칩, 왼쪽 아래에 GPS 상태 태그를 둔다.
+ * 시작 화면 맨 위 지도 카드(시안 218:2·219:2). 지도는 시안처럼 도심 격자에 출발 지점만 표시하고, 오른쪽 위에 날씨 칩, 왼쪽 아래에 GPS 상태 태그를 둔다.
  * GPS 오차 값은 상태에 없어 태그에 넣지 않는다.
  */
 @Composable
@@ -74,6 +75,7 @@ fun PreRunMapCard(
                 fade = false,
                 padTop = RunMapDefaults.CardPadding,
                 padBottom = RunMapDefaults.CardPadding,
+                scenery = RunMapScenery.CITY_GRID,
                 modifier = Modifier.fillMaxSize(),
             )
             WeatherSection(

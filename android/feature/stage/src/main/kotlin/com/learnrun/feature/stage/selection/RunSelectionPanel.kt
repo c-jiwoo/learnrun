@@ -24,25 +24,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
 import com.learnrun.core.designsystem.component.LearnRunSegmentOption
 import com.learnrun.core.designsystem.component.LearnRunSegmentStyle
 import com.learnrun.core.designsystem.component.LearnRunSegmented
-import com.learnrun.core.designsystem.component.LearnRunSwitch
+import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.stage.model.ChallengeAvailability
 import com.learnrun.core.domain.stage.model.IntervalStyle
+import com.learnrun.core.domain.stage.model.ResolvedRunTarget
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.core.domain.stage.model.RunSlotKind
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -94,35 +100,61 @@ private fun ReadySelectionContent(
     val resolve = ResolveRunSelection()
     val target = resolve(plan, selection).getOrNull()
     val maxStage = plan.challenge == ChallengeAvailability.MaxStageReached
-    // 인터벌은 기록 유지 자리를 채우는 방식이라 종류 세그먼트가 아니라 기록 유지 아래 켜고 끄는 줄로 둔다(004).
+    // 인터벌은 기록 유지 자리를 채우는 방식이라 종류 세그먼트 칸이 아니라 그 옆에 붙은 켜고 끄는 칸으로 둔다(004).
+    // 시안처럼 한 홈 안에 세 칸으로 보이지만, 인터벌 칸은 스위치라 켜도 기록 유지 선택은 그대로다. 기록 도전이면 끌 수 없는 칸으로만 보인다.
     val kinds = if (maxStage) listOf(RunSlotKind.MAINTENANCE) else listOf(RunSlotKind.MAINTENANCE, RunSlotKind.CHALLENGE)
     val selectedKind = if (target?.kind == RunSlotKind.INTERVAL) RunSlotKind.MAINTENANCE else target?.kind
-    LearnRunSegmented(
-        options =
-            kinds.map { kind ->
-                LearnRunSegmentOption(
-                    label = runKindText(kind),
-                    enabled = resolve(plan, RunSelection(kind)).getOrNull() != null,
-                    testTag = "stage_selection_${kind.name.lowercase()}",
-                )
+    val intervalSelected = selection.kind == RunSlotKind.INTERVAL
+    val intervalLabel =
+        stringResource(
+            if (plan.intervalStyle ==
+                IntervalStyle.WALK_RUN
+            ) {
+                R.string.stage_kind_walk_run_interval
+            } else {
+                R.string.stage_kind_interval
             },
-        selectedIndex = kinds.indexOf(selectedKind).takeIf { it >= 0 },
-        onSelect = { onSelectionChange(RunSelection(kinds[it])) },
-        style = LearnRunSegmentStyle.PRIMARY,
-    )
-    if (selection.kind != RunSlotKind.CHALLENGE) {
-        val intervalSelected = selection.kind == RunSlotKind.INTERVAL
-        val toggledSelection = selection.copy(kind = if (intervalSelected) RunSlotKind.MAINTENANCE else RunSlotKind.INTERVAL)
-        val intervalLabel =
-            if (plan.intervalStyle == IntervalStyle.WALK_RUN) R.string.stage_kind_walk_run_interval else R.string.stage_kind_interval
-        IntervalSwitchRow(
-            label = stringResource(intervalLabel),
-            checked = intervalSelected,
-            enabled = resolve(plan, toggledSelection).getOrNull() != null,
-            onToggle = { onSelectionChange(toggledSelection) },
         )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(LearnRunTheme.shapes.segment)
+            .background(colors.surfaceSunken),
+    ) {
+        LearnRunSegmented(
+            options =
+                kinds.map { kind ->
+                    LearnRunSegmentOption(
+                        label = runKindText(kind),
+                        enabled = resolve(plan, RunSelection(kind)).getOrNull() != null,
+                        testTag = "stage_selection_${kind.name.lowercase()}",
+                    )
+                },
+            selectedIndex = kinds.indexOf(selectedKind).takeIf { it >= 0 },
+            onSelect = { onSelectionChange(RunSelection(kinds[it])) },
+            // 인터벌을 켜면 기록 유지 칸은 흰 키로 낮추고 인터벌 칸을 주요 색 키로 띄운다.
+            style = if (intervalSelected) LearnRunSegmentStyle.KEY else LearnRunSegmentStyle.PRIMARY,
+            modifier = Modifier.weight(kinds.size.toFloat()),
+        )
+        if (selection.kind != RunSlotKind.CHALLENGE) {
+            val toggledSelection = selection.copy(kind = if (intervalSelected) RunSlotKind.MAINTENANCE else RunSlotKind.INTERVAL)
+            IntervalKey(
+                label = intervalLabel,
+                checked = intervalSelected,
+                enabled = resolve(plan, toggledSelection).getOrNull() != null,
+                onToggle = { onSelectionChange(toggledSelection) },
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            IntervalKey(label = intervalLabel, checked = false, enabled = false, onToggle = null, modifier = Modifier.weight(1f))
+        }
     }
     if (maxStage) MaxStageContent(onReassess)
+    if (intervalSelected && target != null) {
+        // 인터벌은 아래 구성(007)이 구간별 페이스를 보여 주므로 단계·목표를 한 줄로 줄인다.
+        IntervalStageRow(plan, selection, onSelectionChange, target)
+        return
+    }
     InsetRow(
         label = stringResource(R.string.stage_selection_stage_label),
         hint =
@@ -158,7 +190,6 @@ private fun ReadySelectionContent(
             } else {
                 R.string.stage_selection_maintenance_target
             }
-        val time = LocalTimeFormatter.current
         InsetRow(
             label = stringResource(targetLabel, target.challengeStageNumber ?: target.selectedStageNumber),
             labelModifier = Modifier.testTag("stage_selection_target_stage"),
@@ -171,34 +202,86 @@ private fun ReadySelectionContent(
                 )
             },
             background = colors.surfaceTint,
+            verticalPadding = LearnRunTheme.spacing.sm,
         ) {
-            val range =
-                stringResource(
-                    R.string.stage_selection_pace_range,
-                    time.pace(target.paceRange.fastSecPerKm),
-                    time.pace(target.paceRange.slowSecPerKm),
-                )
-            val unit = stringResource(R.string.stage_selection_pace_unit)
-            Text(
-                buildAnnotatedString {
-                    append(range)
-                    withStyle(LearnRunTheme.typography.caption.toSpanStyle()) { append(unit) }
-                },
-                style = LearnRunTheme.typography.numberMedium,
-                color = colors.primaryText,
-                modifier = Modifier.testTag("stage_selection_pace"),
-            )
+            PaceText(target, LearnRunTheme.typography.numberMedium, LearnRunTheme.typography.caption.toSpanStyle())
         }
     }
 }
 
-/** 시안의 안쪽 줄: 왼쪽에 라벨·설명, 오른쪽에 값. */
+@Composable
+private fun PaceText(
+    target: ResolvedRunTarget,
+    style: TextStyle,
+    unitStyle: SpanStyle,
+    color: Color = LearnRunTheme.colors.primaryText,
+) {
+    val time = LocalTimeFormatter.current
+    val range =
+        stringResource(
+            R.string.stage_selection_pace_range,
+            time.pace(target.paceRange.fastSecPerKm),
+            time.pace(target.paceRange.slowSecPerKm),
+        )
+    val unit = stringResource(R.string.stage_selection_pace_unit)
+    Text(
+        buildAnnotatedString {
+            append(range)
+            withStyle(unitStyle) { append(unit) }
+        },
+        style = style,
+        color = color,
+        modifier = Modifier.testTag("stage_selection_pace"),
+    )
+}
+
+/** 인터벌일 때 단계 줄: 왼쪽에 이번 달리기 단계·목표·현재 단계·페이스, 오른쪽에 단계 선택. */
+@Composable
+private fun IntervalStageRow(
+    plan: TodayRunPlan,
+    selection: RunSelection,
+    onSelectionChange: (RunSelection) -> Unit,
+    target: ResolvedRunTarget,
+) {
+    val colors = LearnRunTheme.colors
+    val caption = LearnRunTheme.typography.caption
+    InsetRow(
+        label = stringResource(R.string.stage_selection_maintenance_target, target.selectedStageNumber),
+        labelModifier = Modifier.testTag("stage_selection_target_stage"),
+        hint = {
+            Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+                Text(
+                    stageGoalText(target.goal),
+                    style = caption,
+                    color = colors.textSecondary,
+                    modifier = Modifier.testTag("stage_selection_goal"),
+                )
+                plan.currentStageNumber?.let { current ->
+                    Text(
+                        stringResource(R.string.stage_current_stage, current),
+                        style = caption,
+                        color = colors.textSecondary,
+                        modifier = Modifier.testTag("stage_selection_current_stage"),
+                    )
+                }
+                PaceText(target, caption, caption.toSpanStyle(), colors.textSecondary)
+            }
+        },
+        background = colors.field,
+        verticalPadding = LearnRunTheme.spacing.sm,
+    ) {
+        StagePicker(plan, selection, onSelectionChange)
+    }
+}
+
+/** 시안의 안쪽 줄: 왼쪽에 라벨·설명, 오른쪽에 값. 단계 줄은 [verticalPadding]을 넉넉히, 목표 줄은 좁게 둔다. */
 @Composable
 private fun InsetRow(
     label: String,
     hint: (@Composable () -> Unit)?,
     background: Color,
     labelModifier: Modifier = Modifier,
+    verticalPadding: Dp = LearnRunTheme.spacing.md,
     value: @Composable () -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
@@ -208,11 +291,11 @@ private fun InsetRow(
                 .fillMaxWidth()
                 .clip(LearnRunTheme.shapes.inset)
                 .background(background)
-                .padding(horizontal = spacing.section, vertical = spacing.md),
+                .padding(horizontal = spacing.lg, vertical = verticalPadding),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+        Column(Modifier.weight(1f)) {
             Text(label, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textStrong, modifier = labelModifier)
             hint?.invoke()
         }
@@ -220,32 +303,59 @@ private fun InsetRow(
     }
 }
 
+/**
+ * 종류 세그먼트 옆 인터벌 칸. 켜면 세그먼트 고른 칸처럼 주요 색 키가 떠오른다.
+ * [onToggle]이 없으면(기록 도전) 스위치 없이 비활성 글자만 보인다.
+ */
 @Composable
-private fun IntervalSwitchRow(
+private fun IntervalKey(
     label: String,
     checked: Boolean,
     enabled: Boolean,
-    onToggle: () -> Unit,
+    onToggle: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
+    val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    Row(
+    val shape = LearnRunTheme.shapes.segmentOption
+    val lit = checked && enabled
+    Box(
         modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(LearnRunTheme.shapes.inset)
-                .background(LearnRunTheme.colors.field)
-                .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = { onToggle() })
-                .padding(horizontal = spacing.section, vertical = spacing.xs)
-                .testTag("stage_selection_interval"),
-        verticalAlignment = Alignment.CenterVertically,
+            modifier
+                .padding(top = spacing.segmentInset, bottom = spacing.segmentInset, end = spacing.segmentInset)
+                .then(
+                    if (lit) {
+                        Modifier
+                            .keycap(shape, colors.primaryLip, LearnRunTheme.elevation.optionPrimary)
+                            .clip(shape)
+                            .background(colors.primary.brush())
+                    } else {
+                        Modifier.clip(shape)
+                    },
+                ).then(
+                    if (onToggle != null) {
+                        Modifier
+                            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = { onToggle() })
+                            .testTag("stage_selection_interval")
+                    } else {
+                        Modifier
+                    },
+                ).heightIn(min = LearnRunTheme.sizes.segmentOption)
+                .padding(horizontal = spacing.xs),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             style = LearnRunTheme.typography.label,
-            color = if (enabled) LearnRunTheme.colors.textPrimary else LearnRunTheme.colors.textDisabled,
-            modifier = Modifier.weight(1f),
+            color =
+                when {
+                    !enabled -> colors.textDisabled
+                    lit -> colors.onAccent
+                    else -> colors.textSecondary
+                },
+            textAlign = TextAlign.Center,
+            maxLines = 2,
         )
-        LearnRunSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -294,7 +404,11 @@ private fun StagePicker(
         Row(
             modifier =
                 Modifier
-                    .heightIn(min = LearnRunTheme.sizes.touchTarget)
+                    // 터치 영역(48dp)은 줄 안쪽 여백에 겹쳐 두고 줄 높이에는 글자 높이만 넣는다.
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints.copy(minHeight = 0))
+                        layout(placeable.width, 0) { placeable.place(0, -placeable.height / 2) }
+                    }.heightIn(min = LearnRunTheme.sizes.touchTarget)
                     .clip(LearnRunTheme.shapes.segmentOption)
                     .clickable(enabled = enabled, role = Role.Button) { expanded = true }
                     .padding(horizontal = LearnRunTheme.spacing.xs)
