@@ -70,9 +70,39 @@ data class ChartPlot(
         )
 }
 
+/**
+ * 배경 띠 색. 값은 [ChartFrame]의 resolveBand가 LearnRunTheme 토큰으로 바꾼다(DESIGN.md 크기 절 차트 설명).
+ * 띠가 겹쳐도 아래 띠가 보이도록 반투명으로 칠한다.
+ */
+enum class ChartBandColor { NEUTRAL, MUTED, TARGET, CAUTION, FATIGUE, INTERVAL_FAST, INTERVAL_EASY }
+
+/** x 구간 배경 띠. [start]~[end]는 x축 값이다. */
+data class ChartXBand(
+    val start: Double,
+    val end: Double,
+    val color: ChartBandColor,
+) {
+    init {
+        require(start.isFinite() && end.isFinite() && start <= end)
+    }
+}
+
+/** y 범위 배경 띠. 목표 페이스 범위처럼 x 전체에 걸친다. */
+data class ChartYBand(
+    val min: Double,
+    val max: Double,
+    val color: ChartBandColor,
+) {
+    init {
+        require(min.isFinite() && max.isFinite() && min <= max)
+    }
+}
+
 object ChartSemantics {
     val PointCount = SemanticsPropertyKey<Int>("ChartPointCount")
     val SegmentCount = SemanticsPropertyKey<Int>("ChartSegmentCount")
     val BarCount = SemanticsPropertyKey<Int>("ChartBarCount")
     val PlotBounds = SemanticsPropertyKey<Rect>("ChartPlotBounds")
+    val XBandCount = SemanticsPropertyKey<Int>("ChartXBandCount")
+    val YBandCount = SemanticsPropertyKey<Int>("ChartYBandCount")
 }
