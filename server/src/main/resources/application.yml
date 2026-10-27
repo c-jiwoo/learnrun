@@ -29,8 +29,17 @@ spring:
     mapper:
       allow-coercion-of-scalars: false
 
+# JSON 로그(json-logs 프로필, logback-spring.xml)에도 LogRedactor를 건다. 프로필과 상관없이 켜 둬도 패턴 로그에는 영향이 없다.
+logging:
+  structured:
+    json:
+      customizer: com.learnrun.shared.logging.RedactingJsonMembersCustomizer
+
 # 비밀값은 환경 변수로만 받는다. 값은 프로필별 파일에서 바인딩한다.
 learnrun:
+  # 로그 MDC userHash(userId의 HMAC-SHA256 앞 16자)용 salt. 비면 기동마다 임의 값을 쓴다(infra/observability/README.md).
+  logging:
+    user-hash-salt: ${LEARNRUN_LOG_USER_HASH_SALT:}
   # 016 어드민 콘솔(specs/016-admin-console research R2·R9). 운영자는 Google subject 허용 목록으로만 정한다.
   operator:
     # 쉼표로 여러 개. 비어 있으면 운영자 API는 모두 거절한다.

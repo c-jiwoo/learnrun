@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- 메시지·예외 출력에 LogRedactor를 거친다(token·생년월일·좌표 제거). -->
+<!--
+  메시지·예외 출력에 LogRedactor를 거친다(token·생년월일·좌표·경로·심박·체중 제거).
+  - 기본(로컬 개발): 사람이 읽는 Spring Boot 기본 패턴.
+  - json-logs 프로필(EC2 컨테이너): 한 줄 JSON(logstash 형식). 값 거르기는 application.yml의
+    logging.structured.json.customizer(RedactingJsonMembersCustomizer)가 한다. Loki로 모으는 흐름은 infra/observability/README.md.
+-->
 <configuration>
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
     <conversionRule conversionWord="m" class="com.learnrun.shared.logging.RedactingMessageConverter"/>
@@ -7,7 +12,13 @@
     <conversionRule conversionWord="message" class="com.learnrun.shared.logging.RedactingMessageConverter"/>
     <conversionRule conversionWord="wEx" class="com.learnrun.shared.logging.RedactingThrowableConverter"/>
     <conversionRule conversionWord="wex" class="com.learnrun.shared.logging.RedactingThrowableConverter"/>
-    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    <springProfile name="json-logs">
+        <property name="CONSOLE_LOG_STRUCTURED_FORMAT" value="logstash"/>
+        <include resource="org/springframework/boot/logging/logback/structured-console-appender.xml"/>
+    </springProfile>
+    <springProfile name="!json-logs">
+        <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    </springProfile>
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
     </root>
