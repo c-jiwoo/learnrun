@@ -407,6 +407,22 @@ LearnRunTheme {
 `recordScene`은 기록 탭 누적 거리 카드의 그림 칸 높이, `recordHero`는 기록 상세 위쪽 섬 칸 높이, `recordBlock`은 기록 탭 이번 주 카드의 달린 날 블록 크기다.
 
 `playIcon`은 재생 키 안 아이콘, `holdRingStroke`는 길게 눌러 종료 키 둘레의 진행 링 두께다. `runMap`은 달리는 중 화면 위쪽 지도 높이다. `gaugeHeight`·`gaugeMarker*`는 페이스 게이지 막대와 지금 위치 표시(흰 테두리 두께 포함)다.
+## 웹 어드민(016)
+
+tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 위 토큰으로 만든다. 데스크톱 브라우저(1280px 이상)만 지원한다. 웹 토큰은 `web/app/globals.css`의 `@theme`에 같은 이름(kebab-case)으로 옮긴다.
+
+| 토큰 | 값 | 쓰는 곳 |
+| --- | --- | --- |
+| `adminSidebar` | 240px | 왼쪽 메뉴 폭 |
+| `adminContent` | 1200px | 본문 최대 폭 |
+| `adminRow` | 48px | 표 한 줄 최소 높이. `touchTarget`과 같다 |
+| `successBackground` | #DDF5EA | 성공 배지 바탕 |
+| `dangerBackground` | #FDE7E3 | 실패 배지 바탕 |
+
+- 바탕은 `screen`, 메뉴와 카드·표는 `surface`, 표 머리줄은 `surfaceSunken`, 구분선은 `cardLip`이다. 카드·표 바깥 반경은 `inset`, 배지는 `badge`다.
+- 표는 키캡 그림자 없이 `card` 그림자만 쓴다. 숫자 열은 `font-number`로 오른쪽 정렬한다.
+- 배지 색: 정상·성공은 `successText` on `successBackground`, 탈퇴 대기·주의는 `warningText` on `warningBackground`, 실패는 `cautionText` on `dangerBackground`, 그 밖은 `textStrong` on `surfaceSunken`이다.
+- 메뉴 현재 항목은 `primaryText` on `surfaceTint`다. 버튼은 웹 공용 `Button`(주요·보조·위험)을 쓴다.
 
 ## 그림자·키캡
 

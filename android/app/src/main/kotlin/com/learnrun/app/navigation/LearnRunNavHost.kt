@@ -96,6 +96,8 @@ import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
+import com.learnrun.core.domain.records.WeightPaceNoticeRepository
+import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -136,12 +138,16 @@ import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailViewModel
 import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
+import com.learnrun.feature.records.growth.GrowthRoute
+import com.learnrun.feature.records.growth.GrowthViewModel
 import com.learnrun.feature.records.list.RecordsEntry
 import com.learnrun.feature.records.list.RecordsListRoute
 import com.learnrun.feature.records.list.RecordsListViewModel
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
 import com.learnrun.feature.records.summary.SummaryViewModel
+import com.learnrun.feature.records.weight.WeightRoute
+import com.learnrun.feature.records.weight.WeightViewModel
 import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
@@ -309,6 +315,8 @@ fun LearnRunNavHost(
     preRunWatchSender: WatchPrepSender? = null,
     records: RecordsReadRepository? = null,
     albumCards: com.learnrun.core.domain.report.card.RecordCardRepository? = null,
+    weightRecords: WeightRecordRepository? = null,
+    weightNotices: WeightPaceNoticeRepository? = null,
     resultSeen: ResultSeenRepository? = null,
     recordsWeekly: WeeklyRunGuideRepository? = null,
     recordsRewards: RecordsRewardSource? = null,
@@ -517,42 +525,54 @@ fun LearnRunNavHost(
                                     RecordsListViewModel(records, entryFlow, weeklyFlow, recordsRewards?.observe() ?: flowOf(null), account)
                                 }
                             Column {
-                                RecordsListRoute(
-                                    model,
-                                    // 앨범은 기록 탭 안 앨범 카드의 "전체"로 연다.
-                                    onOpenAlbum = {
-                                        navController.navigate(
-                                            RecordsDestinations.album(
-                                                java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
-                                            ),
-                                        )
-                                    },
-                                    onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
-                                    onContinue = { entry ->
-                                        val pending = entry.pending
-                                        val route =
-                                            when {
-                                                entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
-                                                pending != null -> AssessmentRoutes.pending(pending)
-                                                else -> LearnRunRoutes.FIRST_ASSESSMENT_START
-                                            }
-                                        navController.navigate(route)
-                                    },
-                                    onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
-                                    cumulativeDistanceViewModel =
-                                        distanceMilestones?.let { repository ->
-                                            viewModel<CumulativeDistanceViewModel>(recordsOwner, key = "records-cumulative-distance") {
-                                                CumulativeDistanceViewModel(repository)
-                                            }
-                                        },
-                                    summaryViewModel =
-                                        viewModel<SummaryViewModel>(
-                                            recordsOwner,
-                                            key = "records-summary",
-                                        ) {
-                                            SummaryViewModel(records)
-                                        },
+                                LearnRunTextButton(
+                                    text = stringResource(com.learnrun.feature.records.R.string.weight_title),
+                                    onClick = { navController.navigate(RecordsDestinations.WEIGHT) },
+                                    modifier = Modifier.testTag("records_weight_entry"),
                                 )
+                                LearnRunTextButton(
+                                    "성장세 보기",
+                                    { navController.navigate(RecordsDestinations.GROWTH) },
+                                    Modifier.padding(horizontal = LearnRunTheme.spacing.screenHorizontal).testTag("records_open_growth"),
+                                )
+                                Box(Modifier.weight(1f)) {
+                                    RecordsListRoute(
+                                        model,
+                                        // 앨범은 기록 탭 안 앨범 카드의 "전체"로 연다.
+                                        onOpenAlbum = {
+                                            navController.navigate(
+                                                RecordsDestinations.album(
+                                                    java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
+                                                ),
+                                            )
+                                        },
+                                        onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                        onContinue = { entry ->
+                                            val pending = entry.pending
+                                            val route =
+                                                when {
+                                                    entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
+                                                    pending != null -> AssessmentRoutes.pending(pending)
+                                                    else -> LearnRunRoutes.FIRST_ASSESSMENT_START
+                                                }
+                                            navController.navigate(route)
+                                        },
+                                        onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                        cumulativeDistanceViewModel =
+                                            distanceMilestones?.let { repository ->
+                                                viewModel<CumulativeDistanceViewModel>(recordsOwner, key = "records-cumulative-distance") {
+                                                    CumulativeDistanceViewModel(repository)
+                                                }
+                                            },
+                                        summaryViewModel =
+                                            viewModel<SummaryViewModel>(
+                                                recordsOwner,
+                                                key = "records-summary",
+                                            ) {
+                                                SummaryViewModel(records)
+                                            },
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -606,7 +626,19 @@ fun LearnRunNavHost(
                         DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                     }
                 },
-                growthScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                growthScreen = {
+                    if (signedIn && stageAccountId != null && records != null) {
+                        key(stageAccountId) {
+                            val model =
+                                viewModel<GrowthViewModel>(recordsOwner, key = "records-growth") {
+                                    GrowthViewModel(records)
+                                }
+                            GrowthRoute(model, onBack = { navController.popBackStack() })
+                        }
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.records_home_title))
+                    }
+                },
                 albumScreen = { rawMonth ->
                     val account = stageAccountId
                     if (signedIn && account != null && records != null && albumCards != null) {
@@ -638,7 +670,25 @@ fun LearnRunNavHost(
                         DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                     }
                 },
-                weightScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                weightScreen = {
+                    if (signedIn && stageAccountId != null && records != null && weightRecords != null && weightNotices != null) {
+                        key(recordsOwner) {
+                            val model =
+                                viewModel<WeightViewModel>(recordsOwner, key = "records-weight") {
+                                    WeightViewModel(records, weightRecords, weightNotices, preRunClock)
+                                }
+                            WeightRoute(model) { navController.popBackStack() }
+                        }
+                    } else {
+                        Column {
+                            LearnRunTextButton(
+                                stringResource(com.learnrun.feature.records.R.string.album_back),
+                                { navController.popBackStack() },
+                            )
+                            DestinationPlaceholder(title = stringResource(com.learnrun.feature.records.R.string.weight_unavailable))
+                        }
+                    }
+                },
             )
             composable(LearnRunRoutes.SETTINGS) {
                 val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()

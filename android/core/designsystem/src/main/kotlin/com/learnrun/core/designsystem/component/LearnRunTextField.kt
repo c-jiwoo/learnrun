@@ -43,8 +43,8 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 fun LearnRunTextField(
     value: String,
     onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
     label: String? = null,
+    modifier: Modifier = Modifier,
     placeholder: String? = null,
     suffix: String? = null,
     isError: Boolean = false,

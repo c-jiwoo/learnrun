@@ -80,8 +80,28 @@ data class RecordListRow(
         )
 }
 
+data class WeeklyCaloriesRow(
+    val kcal: Double,
+    val missingCount: Int,
+    val defaultWeightUsed: Boolean,
+)
+
 @Dao
 interface RecordsDao {
+    @Query(
+        """
+        SELECT COALESCE(SUM(c.calories_kcal), 0.0) AS kcal,
+            COUNT(*) - COUNT(c.calories_kcal) AS missingCount,
+            COALESCE(MAX(CASE WHEN c.weight_source = 'DEFAULT' THEN 1 ELSE 0 END), 0) AS defaultWeightUsed
+        FROM completed_records r LEFT JOIN run_calorie_estimates c ON c.run_id = r.id
+        WHERE r.user_id = :userId AND r.start_belonging_week = :weekStart
+    """,
+    )
+    fun observeWeeklyCalories(
+        userId: String,
+        weekStart: LocalDate,
+    ): Flow<WeeklyCaloriesRow>
+
     @Query(
         "SELECT DISTINCT substr(start_local_date, 1, 7) FROM completed_records WHERE user_id = :userId ORDER BY substr(start_local_date, 1, 7) DESC",
     )
@@ -121,6 +141,12 @@ interface RecordsDao {
         from: LocalDate,
         until: LocalDate,
     ): Int
+
+    @Transaction
+    @Query(
+        "SELECT * FROM runs WHERE user_id = :userId AND ended_at IS NOT NULL AND kind IN ('ASSESSMENT', 'CHALLENGE') ORDER BY started_at, id",
+    )
+    fun observeGrowthRuns(userId: String): Flow<List<GrowthRunRow>>
 
     @Transaction
     @Query(
@@ -172,4 +198,11 @@ data class SevenDayRunRow(
     @Embedded val run: RunEntity,
     @Relation(parentColumn = "id", entityColumn = "run_id")
     val splits: List<RunSplitEntity>,
+)
+
+/** 성장세는 경로·센서 표본을 읽지 않고 저장된 목표 거리 실측값만 추가로 읽는다. */
+data class GrowthRunRow(
+    @Embedded val run: RunEntity,
+    @Relation(parentColumn = "id", entityColumn = "run_id")
+    val targetDistanceMeasurement: com.learnrun.core.data.db.entity.run.RunTargetDistanceMeasurementEntity?,
 )

@@ -128,6 +128,7 @@
 | metric | `ASSESSMENT_SUSTAINED` / `CHALLENGE_MOVING` / `DISTANCE` / `RECORD_ACTUAL` / `RECORD_ESTIMATE` | RECORD_ESTIMATE는 선 없이 점만 |
 | sourceRunId, measurementId? | Id, Id? | 원본 참조 |
 | at | Instant | 시작 시각 |
+| localDate, zoneId | LocalDate?, ZoneId? | 시작 당시 snapshot의 날짜·시간대. 성장 그래프와 점 상세에서 현재 기기 시간대나 UTC 날짜로 바꾸지 않는다. 표시 근거가 없으면 정보 없음으로 둔다. |
 | value | Double? | ms 또는 m. null이면 valueState로 사유 표시 |
 | valueState | `VALUE` / `CALCULATING` / `INCOMPLETE` / `MISSING_MEASUREMENT_INFO` | VALUE만 선에 연결 |
 | judgementState | `PENDING`("판정 중") / `PASSED` / `FAILED` / `NOT_APPLICABLE` | 001 judgement 그대로 |
@@ -173,15 +174,15 @@
 | dayOfWeek, startHourLocal, daysSincePrevious | Int, Int, Int? | 날짜 대신 쓰는 상대 정보. |
 | startConditions | JSONB | kind, axis, currentStage, selectedStage, challengeStage?, goal, targetPace?, checkIn `{pain, painAreas, fatigue}`?(001 계약 1.1.0 `painAreas`) |
 | outcome | JSONB | inRangeTimeRatio?, passed?, judgementStatus, promotionApplied, perceivedExertion?, distanceMeters, movingMs, splitPaces, gapSplitPaces, cadence `{avg, early, late}`?, heartRate `{avg, max, drift}`? |
-| signals | JSONB | fatigue `[{kind, causes, evidence, spoken}]`, voice `[{phraseKey, triggerKind?}]` |
+| signals | JSONB | fatigue `[{kind, causes, evidence, spoken}]`, voice `[{phraseKey, triggerKind?}]`, fatigueEvaluation?(평가 여부·미평가 사유·케이던스/GAP 가용 여부·심박 기준·드리프트·과강도 합계, 원본 시각 제외) |
 | recommendation | JSONB? | `{kind, userChoice?}`(009 FR-021 응답). 실제 다음 선택이 아님. |
 | environment | JSONB | weather `[{windSpeedMps, windDirectionDegrees}]`(시각 없이 순서만) |
 | nextRun | JSONB? | `{sourceRefKey, kind, currentStage, selectedStage, goal, inRangeTimeRatio?, passed?, perceivedExertion?}`. 연결 불가면 null. |
 | supplementedAt | JSONB | 영역별(`start`, `tracking`, `report`, `judgement`, `heartRate`) 마지막 보충 시각. |
 | createdAt, updatedAt, expiresAt | Instant | expiresAt = createdAt + 2년. 보충으로 바꾸지 않는다. |
 
-- 금지 필드: userId, runId, 닉네임, 좌표·경로 점, 연락처, 사진, 절대 날짜. DTO·테이블에 열 자체가 없다.
-- 상태 전이: `없음 → ACTIVE`(생성) → 보충은 같은 행 update → `DELETED`(행 삭제: 철회·만료·계정 삭제). 삭제 뒤 같은 run 이벤트가 와도 링크가 `revokedAt`이거나 없으므로 다시 만들지 않는다.
+- 금지 필드: userId, runId, 원본 사다리 식별자, 닉네임, 좌표·경로 점, 연락처, 사진, 원본 달리기의 절대 날짜·시각. DTO·테이블에 필드 자체가 없다. FR-039의 동의·생성·갱신·보충·만료 관리 시각은 보존한다.
+- 상태 전이: `없음 → ACTIVE`(생성) → 보충은 같은 행 update → `DELETED`(행 삭제: 철회·만료·계정 삭제). 삭제 뒤 같은 run 이벤트가 와도 현재 동의·계정 상태와 보관 만료 표식으로 재생성을 막는다.
 - 다음 달리기 연결: 같은 pseudonymKey 안에서 `sequenceIndex` 다음 기록. 삽입·삭제 때 앞 기록의 `nextRun`을 다시 계산한다. 다른 pseudonymKey(재동의 전후)와는 잇지 않는다.
 
 ## 9. 가명 대응표 — 서버 `training_link` schema
