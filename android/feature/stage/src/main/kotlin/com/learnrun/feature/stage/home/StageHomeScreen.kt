@@ -63,6 +63,7 @@ import com.learnrun.core.designsystem.component.diorama.StageIslandPick
 import com.learnrun.core.designsystem.component.diorama.StageIslandRole
 import com.learnrun.core.designsystem.component.diorama.StageIslandSpec
 import com.learnrun.core.designsystem.component.diorama.StageIslands
+import com.learnrun.core.designsystem.component.diorama.StageIslandsDefaults
 import com.learnrun.core.designsystem.component.diorama.StageIslandsLayout
 import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.component.diorama.ZoneSky
@@ -266,7 +267,8 @@ private fun HomeScene(
     ZoneSky(stage = current, bleedBottom = true, modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val fullHeight = maxHeight
-            val bandTop = with(density) { topHeight.toDp() } + spacing.xxl
+            // 오프라인 배너가 있으면 시안처럼 섬 띠를 배너 바로 아래에 붙인다.
+            val bandTop = with(density) { topHeight.toDp() } + if (offlinePendingUploads != null) 0.dp else spacing.xl
             val bottomBlock =
                 when {
                     lockedStage != null -> with(density) { lockedHeight.toDp() } + LearnRunTheme.sizes.touchTarget + spacing.xs
@@ -285,6 +287,7 @@ private fun HomeScene(
                     }
                 }
             val sheetTop = fullHeight - with(density) { sheetHeight.toDp() }
+            val bottomMax = (fullHeight - bandTop - StageIslandsDefaults.MinHeight - spacing.section).coerceIn(0.dp, fullHeight * BOTTOM_MAX_FRACTION)
             val pick = if (focus == null) pickFor(plan, card) else null
             StageIslands(
                 center = islandSpec(plan, center, flags),
@@ -351,8 +354,8 @@ private fun HomeScene(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .onSizeChanged { bottomHeight = it.height }
-                        // 작은 화면에서 안내가 여러 장이면 섬 띠를 남기고 안내만 스크롤한다.
-                        .heightIn(max = fullHeight * BOTTOM_MAX_FRACTION)
+                        // 작은 화면에서 안내가 여러 장이면 섬 띠(가장 낮은 높이)를 남기고 안내만 스크롤한다. 섬 노드가 안내에 가리지 않는다.
+                        .heightIn(max = bottomMax)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = spacing.screenHorizontal)
                         .padding(bottom = spacing.sm),
