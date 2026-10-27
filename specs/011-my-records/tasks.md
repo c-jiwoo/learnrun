@@ -231,7 +231,7 @@ Epic: S15P31E104-217
 
 ### Tests for User Story 7
 
-- [ ] T082 [P] [US7] 수집 테스트: 001 `RunAreaApplied` 이벤트 발행으로 시작해 `TR_CONSENTED`, `TR_NOT_CONSENTED`(AI 피드백만 동의), `TR_BEFORE_CONSENT`, `TR_VERSION_CHANGED`, `TR_RESEND_SUPPLEMENT`(같은 run 1개, 영역별 `supplementedAt`, 없는 값 null) (server/src/test/java/com/learnrun/training/TrainingCollectionTest.java)
+- [x] T082 [P] [US7] 수집 테스트: 001 `RunAreaApplied` 이벤트 발행으로 시작해 `TR_CONSENTED`, `TR_NOT_CONSENTED`(AI 피드백만 동의), `TR_BEFORE_CONSENT`, `TR_VERSION_CHANGED`, `TR_RESEND_SUPPLEMENT`(같은 run 1개, 영역별 `supplementedAt`, 없는 값 null) (server/src/test/java/com/learnrun/training/TrainingCollectionTest.java)
 - [ ] T083 [P] [US7] 개인정보 테스트: `TR_FIELDS`(userId·runId·닉네임·좌표·연락처·사진·절대 날짜 열과 JSON key 없음), 학습 파이프라인 role로 `training_link` 조회 불가·`training` 쓰기 불가 (server/src/test/java/com/learnrun/training/TrainingPrivacyTest.java)
 - [ ] T084 [P] [US7] 다음 달리기 연결 테스트: `TR_NEXT_LINK`(추천 응답과 실제 다음 선택 분리, 연결 불가면 null), `TR_NEXT_ORDER`(수신 순서가 아니라 시작 시각순) (server/src/test/java/com/learnrun/training/TrainingNextRunLinkTest.java)
 - [ ] T085 [P] [US7] 삭제 테스트: 001 `ConsentWithdrawn`·`AccountDeletionRequested` 이벤트 발행으로 시작해 `TR_WITHDRAW`(purge 뒤 기록·링크 0건), `TR_WITHDRAW_LATE`, `TR_RECONSENT`(새 pseudonymKey, 소급 없음), `TR_EXPIRE`(보충해도 만료 연장 없음, 앞 기록 nextRun 제거), `TR_ACCOUNT_DELETE`(더 이른 기한), 개별 원본 삭제는 학습용 기록 유지 (server/src/test/java/com/learnrun/training/TrainingPurgeTest.java)
