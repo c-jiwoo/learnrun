@@ -553,6 +553,9 @@ private val OPEN_SPOTS =
 private const val OPEN_TOP = 182.0
 private const val OPEN_HEIGHT = 572.0
 
+// 띠가 원본 높이와 거의 같으면(줄일 비율이 이 값 이상) 섬을 줄이지 않는다. 하단 메뉴 높이 차이 몇 dp로 섬이 작아지지 않게 한다.
+private const val OPEN_FULL_SCALE = 0.985
+
 // 잠긴 단계 안내 화면 섬 자리. 원본 홈 4안 잠긴 지형 안내 `L`·`NB`. 띠는 배너 아래(182)부터 안내 위(458)까지다.
 private val FOCUS_SPOTS =
     mapOf(
@@ -757,7 +760,8 @@ private fun layoutIslands(
     val m: (GenPt) -> GenPt
     if (layout == StageIslandsLayout.OPEN) {
         // 띠가 낮아져도(오프라인 배너 등) 섬을 덜 줄인다. 넘치는 아래쪽은 하단 메뉴 뒤로 들어간다.
-        k = minOf(width / (DESIGN_CENTER * 2), sqrt(((bandBottom - bandTop) / OPEN_HEIGHT).coerceAtLeast(0.0)))
+        val fit = sqrt(((bandBottom - bandTop) / OPEN_HEIGHT).coerceAtLeast(0.0))
+        k = minOf(width / (DESIGN_CENTER * 2), if (fit >= OPEN_FULL_SCALE) 1.0 else fit)
         m = { p -> GenPt(width / 2 + (p.x - DESIGN_CENTER) * k, bandTop + (p.y - OPEN_TOP) * k) }
     } else if (layout == StageIslandsLayout.FOCUS) {
         k = minOf(width / (DESIGN_CENTER * 2), (bandBottom - bandTop) / FOCUS_HEIGHT)
