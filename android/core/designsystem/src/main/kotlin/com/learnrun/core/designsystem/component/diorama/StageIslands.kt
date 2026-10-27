@@ -594,8 +594,8 @@ private const val DECOR_BOTTOM_MARGIN = 10.0
 private const val OFFSCREEN = 14.0
 
 // 단계 시트가 열릴 때 고른 노드를 시트 위로 끌어올리는 여백(원본 heroDy): 노드 아래 고리·두께와 시트 사이 간격
-private const val RING_ROOM = 9.0
-private const val LIP_ROOM = 4.0
+private const val RING_ROOM = 14.0
+private const val LIP_ROOM = 1.0
 private const val LIFT_GAP = 30.0
 
 // 이름표·추천 알약 위치(원본 chips·tag 계산의 px)
