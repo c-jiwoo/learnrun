@@ -65,11 +65,13 @@ Epic: S15P31E104-287
 
 **Independent Test**: quickstart 4·5-1~3. 운영자 계정과 일반 계정으로 검색·상세 접근을 비교하고, 상세에 생년월일·좌표·subject가 없으며 감사 행이 남는다.
 
-- [ ] T018 [US1] `AdminUserQuery`: 검색(q가 UUID면 id 일치, 아니면 `nickname ILIKE`(와일드카드 escape), status 필터, `created_at DESC`, 21개 읽어 `hasNext`), 상세(data-model 4절 출처별 SQL. 동의는 kind별 최신, 거리는 `completed IS TRUE`의 `tracking->>'distanceMeters'` 합, 현재 스트릭은 마지막 닫힌 주부터 연속 성공 주 수) (server/src/main/java/com/learnrun/admin/users/AdminUserQuery.java, server/src/main/java/com/learnrun/admin/users/UserDetailView.java, server/src/main/java/com/learnrun/admin/users/UserRowView.java)
-- [ ] T019 [US1] `AdminUserService`·`AdminUserController`: `GET /admin/users`(SEARCH 감사, 검색어 미기록, q 1자면 400), `GET /admin/users/{userId}`(VIEW_USER 감사와 조회를 한 트랜잭션, 없으면 404 `USER_NOT_FOUND`) (server/src/main/java/com/learnrun/admin/users/AdminUserService.java, server/src/main/java/com/learnrun/admin/users/AdminUserController.java)
-- [ ] T020 [US1] 유저 조회 통합·계약 테스트: 닉네임 부분 일치·대소문자·`%` escape, UUID 일치, status 필터, 20개 경계 `hasNext`, 상세 각 필드(seed한 동의·스테이지·달리기·스트릭·XP·친구), 응답 본문에 `birth`·`provider`·`routePoints`·`latitude` 문자열 없음, 감사 행(SEARCH는 target NULL, VIEW_USER는 target), 감사 쓰기 실패 시 500·결과 없음, 계약 통과 (server/src/test/java/com/learnrun/admin/users/AdminUserIntegrationTest.java)
-- [ ] T021 [P] [US1] 유저 목록 화면: 검색 입력(2자 미만 안내), 상태 필터, `DataTable`(닉네임·가입일 KST·상태 배지), `Pagination`, 불러오는 중·빈 결과("찾는 유저가 없어요")·오류 상태. 검색 조건은 URL query로 둔다 (web/app/(console)/admin/(shell)/users/page.tsx, web/features/admin/users/)
-- [ ] T022 [US1] 유저 상세 화면: 계정(가입일·상태·탈퇴 대기면 요청일·삭제 예정일), 동의 표, 스테이지, 달리기 요약(km 소수 1자리), 스트릭·XP, 친구 수 카드. 없는 유저는 404 화면 (web/app/(console)/admin/(shell)/users/[userId]/page.tsx, web/features/admin/users/user-detail.tsx)
+- [x] T018 [US1] `AdminUserQuery`: 검색(q가 UUID면 id 일치, 아니면 `nickname ILIKE`(와일드카드 escape), status 필터, `created_at DESC`, 21개 읽어 `hasNext`), 상세(data-model 4절 출처별 SQL. 동의는 kind별 최신, 거리는 `completed IS TRUE`의 `tracking->>'distanceMeters'` 합, 현재 스트릭은 마지막 닫힌 주부터 연속 성공 주 수) (server/src/main/java/com/learnrun/admin/users/AdminUserQuery.java, server/src/main/java/com/learnrun/admin/users/UserDetailView.java, server/src/main/java/com/learnrun/admin/users/UserRowView.java)
+- [x] T019 [US1] `AdminUserService`·`AdminUserController`: `GET /admin/users`(SEARCH 감사, 검색어 미기록, q 1자면 400), `GET /admin/users/{userId}`(VIEW_USER 감사와 조회를 한 트랜잭션, 없으면 404 `USER_NOT_FOUND`) (server/src/main/java/com/learnrun/admin/users/AdminUserService.java, server/src/main/java/com/learnrun/admin/users/AdminUserController.java)
+- [x] T020 [US1] 유저 조회 통합·계약 테스트: 닉네임 부분 일치·대소문자·`%` escape, UUID 일치, status 필터, 20개 경계 `hasNext`, 상세 각 필드(seed한 동의·스테이지·달리기·스트릭·XP·친구), 응답 본문에 `birth`·`provider`·`routePoints`·`latitude` 문자열 없음, 감사 행(SEARCH는 target NULL, VIEW_USER는 target), 감사 쓰기 실패 시 500·결과 없음, 계약 통과 (server/src/test/java/com/learnrun/admin/users/AdminUserIntegrationTest.java)
+- [x] T021 [P] [US1] 유저 목록 화면: 검색 입력(2자 미만 안내), 상태 필터, `DataTable`(닉네임·가입일 KST·상태 배지), `Pagination`, 불러오는 중·빈 결과("찾는 유저가 없어요")·오류 상태. 검색 조건은 URL query로 둔다 (web/app/(console)/admin/(shell)/users/page.tsx, web/features/admin/users/)
+- [x] T022 [US1] 유저 상세 화면: 계정(가입일·상태·탈퇴 대기면 요청일·삭제 예정일), 동의 표, 스테이지, 달리기 요약(km 소수 1자리), 스트릭·XP, 친구 수 카드. 없는 유저는 404 화면 (web/app/(console)/admin/(shell)/users/[userId]/page.tsx, web/features/admin/users/user-detail.tsx)
+
+- [x] T049 [US1] U1 리뷰 반영: 현재 스트릭은 유저 시간대의 이번 주 월요일을 기준으로, 이번 주 성공이면 이번 주부터 아니면 지난주부터 이어진 주만 센다(지난주 행이 없으면 0). 경계 단위 테스트를 더하고, 검색 page는 0~10000만 받고 offset은 long으로 계산한다 (T018·T019 변경) (server/src/main/java/com/learnrun/admin/users/AdminUserQuery.java, server/src/main/java/com/learnrun/admin/users/AdminUserService.java, server/src/test/java/com/learnrun/admin/users/CurrentStreakTest.java)
 
 **Checkpoint**: US1만으로 문의 대응용 조회가 된다.
 
@@ -99,12 +101,14 @@ Epic: S15P31E104-287
 
 **Independent Test**: quickstart 5-2·5-7. seed 데이터로 지표 값이 직접 센 값과 같고, 시스템 정보 커밋이 배포 커밋과 같다.
 
-- [ ] T030 [US3] `MetricsSqlScript`: `classpath:engagement/metrics.sql`을 `-- [SC-...]` 머리줄로 나누고 `:'from'::date`·`:'to'::date`를 named parameter로 바꾼다. 012 파일은 고치지 않는다 (server/src/main/java/com/learnrun/admin/dashboard/MetricsSqlScript.java)
-- [ ] T031 [US3] `AdminDashboardService`·`DashboardController`: data-model 5절 지표(`key`·`label`·`unit` 포함)를 하나씩 따로 계산(실패 시 그 지표만 ERROR, 로그 남김), 날짜는 `Asia/Seoul`, 012 지표는 최근 28일 (server/src/main/java/com/learnrun/admin/dashboard/AdminDashboardService.java, server/src/main/java/com/learnrun/admin/dashboard/DashboardController.java)
-- [ ] T032 [US3] 현황 테스트: `MetricsSqlScript`가 SC-003-a~d·SC-004·SC-005 여섯 조각을 찾음, seed 데이터에서 각 값이 기대값과 같음(KST 자정 경계 포함), 한 지표 SQL을 깨뜨려도 나머지 OK, 계약 통과 (server/src/test/java/com/learnrun/admin/dashboard/AdminDashboardIntegrationTest.java)
-- [ ] T033 [US3] 시스템 정보: Dockerfile `ARG GIT_COMMIT`→`ENV LEARNRUN_BUILD_COMMIT`, Jenkinsfile 배포 단계 `docker build --build-arg GIT_COMMIT=${GIT_COMMIT}`, `SystemInfoController`(`GET /admin/system`, 기동 시각은 `ApplicationReadyEvent`)와 테스트 (server/Dockerfile, Jenkinsfile, server/src/main/java/com/learnrun/admin/system/SystemInfoController.java, server/src/test/java/com/learnrun/admin/system/SystemInfoControllerTest.java)
-- [ ] T034 [P] [US3] 첫 화면: 지표 카드(숫자는 `font-number`, 단위·기간 표기, ERROR면 "불러오지 못했어요"), 012 지표 영역에 목표값(SC-004 ≥ 20%, SC-005 ≥ 70%, 위반 0건) 함께 표시 (web/app/(console)/admin/(shell)/page.tsx, web/features/admin/dashboard/)
-- [ ] T035 [P] [US3] 시스템 정보 화면: 커밋(짧은 해시와 복사), 기동 시각 KST, Grafana·Jenkins 바로가기 (web/app/(console)/admin/(shell)/system/page.tsx, web/features/admin/system/)
+- [x] T030 [US3] `MetricsSqlScript`: `classpath:engagement/metrics.sql`을 `-- [SC-...]` 머리줄로 나누고 `:'from'::date`·`:'to'::date`를 named parameter로 바꾼다. 012 파일은 고치지 않는다 (server/src/main/java/com/learnrun/admin/dashboard/MetricsSqlScript.java)
+- [x] T031 [US3] `AdminDashboardService`·`DashboardController`: data-model 5절 지표(`key`·`label`·`unit` 포함)를 하나씩 따로 계산(실패 시 그 지표만 ERROR, 로그 남김), 날짜는 `Asia/Seoul`, 012 지표는 최근 28일 (server/src/main/java/com/learnrun/admin/dashboard/AdminDashboardService.java, server/src/main/java/com/learnrun/admin/dashboard/DashboardController.java)
+- [x] T032 [US3] 현황 테스트: `MetricsSqlScript`가 SC-003-a~d·SC-004·SC-005 여섯 조각을 찾음, seed 데이터에서 각 값이 기대값과 같음(KST 자정 경계 포함), 한 지표 SQL을 깨뜨려도 나머지 OK, 계약 통과 (server/src/test/java/com/learnrun/admin/dashboard/AdminDashboardIntegrationTest.java)
+- [x] T033 [US3] 시스템 정보: Dockerfile `ARG GIT_COMMIT`→`ENV LEARNRUN_BUILD_COMMIT`, Jenkinsfile 배포 단계 `docker build --build-arg GIT_COMMIT=${GIT_COMMIT}`, `SystemInfoController`(`GET /admin/system`, 기동 시각은 `ApplicationReadyEvent`)와 테스트 (server/Dockerfile, Jenkinsfile, server/src/main/java/com/learnrun/admin/system/SystemInfoController.java, server/src/test/java/com/learnrun/admin/system/SystemInfoControllerTest.java)
+- [x] T034 [P] [US3] 첫 화면: 지표 카드(숫자는 `font-number`, 단위·기간 표기, ERROR면 "불러오지 못했어요"), 012 지표 영역에 목표값(SC-004 ≥ 20%, SC-005 ≥ 70%, 위반 0건) 함께 표시 (web/app/(console)/admin/(shell)/page.tsx, web/features/admin/dashboard/)
+- [x] T035 [P] [US3] 시스템 정보 화면: 커밋(짧은 해시와 복사), 기동 시각 KST, Grafana·Jenkins 바로가기 (web/app/(console)/admin/(shell)/system/page.tsx, web/features/admin/system/)
+
+- [x] T052 [US3] U3 리뷰 반영: 현황 지표 쿼리마다 10초 타임아웃(서비스 전용 JdbcTemplate)과 결과 1분 캐시, 401·SC-003 값(제시간 비율·위반 수)·캐시 테스트 추가(T031·T032 변경). 커밋 복사는 실패하면 안내하고 전체 커밋을 선택 가능한 글자로 보여 준다(T035 변경) (server/src/main/java/com/learnrun/admin/dashboard/AdminDashboardService.java, server/src/test/java/com/learnrun/admin/dashboard/AdminDashboardIntegrationTest.java, web/features/admin/system/)
 
 **Checkpoint**: 첫 화면과 시스템 정보가 동작한다.
 
