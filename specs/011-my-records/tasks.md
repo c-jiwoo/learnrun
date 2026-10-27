@@ -85,13 +85,13 @@ Epic: S15P31E104-217
 - [x] T028 [US1] `RecordDetailAssembler`를 구현한다. 001 snapshot·report·judgement를 그대로 담고 `RunCadenceSummary`, 칼로리 `weightSource`, 시간 축 `maxContinuousMovingMs`·`durationGoalAchieved`, targetDistance 상태, 010 피드백 상태, 012 run별 적립을 조합한다. 현재 stage로 바꾸지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordDetailAssembler.kt)
 - [x] T029 [US1] `RecordsReadRepository`의 `pagedList`·`observeDetail`을 구현한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
 - [x] T030 [US1] 목록 화면·ViewModel을 만든다. "새 결과"·"아직 올라가지 않음" 배지, 측정 유효·무효 이유·선택, "실력 재기"로 003 재측정 진입, 기록이 없을 때 온보딩(002)·첫 측정(005 측정 모드 시작)·시작 강도 선택(003) 중 미완료 절차로 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsListScreen.kt, RecordsListViewModel.kt)
-- [ ] T031 [US1] 나의 기록 상단 보상 헤더를 만든다. 012 누적 XP·현재·최고 연속 기록과 004 이번 주 완료 수/N을 읽기만 한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsHeader.kt)
-- [ ] T032 [US1] 상세 화면·ViewModel을 만든다. 거리·총 시간·이동 시간·평균 페이스·1km 구간 페이스·걸음 수·케이던스("측정 안 됨")·칼로리("추정"), 당시 현재·선택 단계와 목표, "목표 페이스로 달린 시간"·통과·"판정 중", 시간 축 전체 이동/최대 연속/달성, 피드백 상태, XP 적립 내역. 진입 때 `markSeen(runId, RECORD_DETAIL)`, "그래프 보기"는 009 `ReportGraphDestination(runId)` (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, RecordDetailViewModel.kt)
+- [x] T031 [US1] 나의 기록 상단 보상 헤더를 만든다. 012 누적 XP·현재·최고 연속 기록과 004 이번 주 완료 수/N을 읽기만 한다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/list/RecordsHeader.kt)
+- [x] T032 [US1] 상세 화면·ViewModel을 만든다. 거리·총 시간·이동 시간·평균 페이스·1km 구간 페이스·걸음 수·케이던스("측정 안 됨")·칼로리("추정"), 당시 현재·선택 단계와 목표, "목표 페이스로 달린 시간"·통과·"판정 중", 시간 축 전체 이동/최대 연속/달성, 피드백 상태, XP 적립 내역. 진입 때 `markSeen(runId, RECORD_DETAIL)`, "그래프 보기"는 009 `ReportRoutes.metrics(runId)` (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/RecordDetailScreen.kt, RecordDetailViewModel.kt)
 - [x] T033 [US1] 체감 강도 후속 입력을 만든다. 009 `updatePerceivedExertion`만 호출하고 판정·승급·사다리 선택은 다시 계산하지 않는다. 무효 측정은 입력을 요구하지 않고, 유효 측정의 미완료 사다리 선택은 003으로 이어 준다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/detail/PerceivedExertionInput.kt)
 
 **Checkpoint**: fakeDebug에서 목록·상세가 독립적으로 동작한다. 이 상태가 MVP다.
 
-**연결 대기**: T031은 012의 실제 보상 조회 구현, T032는 009의 그래프 화면·목적지(T067) 연결을 남겨 둔다. 헤더·상세 화면과 연결 지점은 구현하되, 임시 값이나 준비 안내만으로 해당 태스크를 완료 처리하지 않는다.
+**연결 확인 (2026-10-27)**: T031은 012의 실제 누적 XP·연속 기록과 004 주간 안내를 읽는다. T032는 012의 저장된 run별 XP를 `RecordXpReader`로 읽고, 009의 실제 `ReportRoutes.metrics(runId)`로 이동한다. Room 저장·보충·계정 전환과 상세→그래프→동일 상세 복귀를 검증했다. 실행 결과와 한계는 [verification.md](verification.md)에 남겼다.
 
 ---
 
@@ -134,11 +134,11 @@ Epic: S15P31E104-217
 
 - [x] T044 [US3] `GrowthSeriesBuilder`를 구현한다. `SeriesKey(axis, metric, targetDistanceMeters?, configuration?)`로 묶고 같은 key 안에서만 선을 잇는다. 유효 측정만, 도전은 `kind = CHALLENGE`만 점으로 만들고 `valueState`·`judgementState`·`isFirstValid`·`isLatestValid`를 채운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt)
 - [x] T045 [US3] 기록 줄이기 `RECORD_ESTIMATE` 점을 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`(003이 측정 때 계산해 저장)로 만든다. 011은 다시 계산하지 않고, 값이 null이면(목표 거리 이상 측정, 필드 추가 전 기록) 점을 만들지 않는다. 측정 거리는 `estimateSourceDistanceMeters`에 담는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt)
-- [ ] T046 [US3] 성장 query와 `observeGrowth`를 구현한다. 유효 `measurement_results`(`estimatedTargetTimeMs` 포함), 도전 run snapshot·judgement, 009 `TargetDistanceMeasurement`, `ladder_replacement_history`를 읽고, 기본 축은 현재 `StageState.axis`, stage가 없으면 최근 유효 측정의 축을 쓴다. 프로필에 새 축·목표가 저장됐어도 사다리 갱신 전에는 기존 사다리 축을 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, RecordsReadRepositoryImpl.kt)
+- [x] T046 [US3] 성장 query와 `observeGrowth`를 구현한다. 유효 `measurement_results`(`estimatedTargetTimeMs` 포함), 도전 run snapshot·judgement, 009 `TargetDistanceMeasurement`, `ladder_replacement_history`를 읽고, 기본 축은 현재 `StageState.axis`, stage가 없으면 최근 유효 측정의 축을 쓴다. 프로필에 새 축·목표가 저장됐어도 사다리 갱신 전에는 기존 사다리 축을 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, RecordsReadRepositoryImpl.kt)
 - [x] T047 [US3] 성장세 화면·ViewModel을 만든다. 축·목표 거리 선택과 이전 축 보기, 계열별 `LineChart`, 시간 축은 측정 구성별 "측정 지속 시간"과 별도 영역 "도전 이동 시간", 점 상세(당시 현재·선택·도전 단계, 목표, 판정·승급 반영), 기록 부족·정보 부족·실측 완주 없음 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/GrowthScreen.kt, GrowthViewModel.kt)
 - [x] T048 [US3] 사다리 교체 이력 목록을 성장세 화면 아래에 붙인다(적용 주·시작 단계 번호, 교체 전 기록 보존) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/LadderHistoryList.kt)
 
-**T046 잔여 범위 — 연동 대기 (2026-10-26 사용자 결정)**: 현재 001 계약의 필수 측정 필드를 읽는 성장 조회는 구현·검증한다. `configuration`·`sustainedMs`가 없는 과거 측정의 실제 저장소 연동만 대기로 남기고, 001 계약·schema는 바꾸지 않는다. `MISSING_INFO`의 순수 계산·화면 처리와 실제 저장소 연동을 구분하며, 이 잔여 범위가 해소되기 전까지 T046은 완료 체크하지 않는다.
+**T046 완료 범위와 과거 호환 보류 (2026-10-27 사용자 승인)**: 현재 001 계약의 필수 측정 필드를 읽는 성장 조회를 T046의 완료 범위로 분리했다. 실제 Room 조회와 성장 계산 회귀를 확인했다. `configuration`·`sustainedMs`가 없는 과거 측정의 실제 저장소 연동은 후속 범위로 보류하며 **미구현·미검증**이다. 001 계약·schema는 바꾸지 않는다. FR-012의 결측 표시와 `MISSING_INFO` 순수 계산·화면 처리는 유지하지만, T046 완료가 과거 형식의 DB 호환을 보장하지 않는다. 근거·실행 결과는 [verification.md](verification.md)에 남겼다.
 
 **Checkpoint**: 성장세가 독립적으로 동작하고 US1·US2에 영향이 없다.
 
@@ -281,7 +281,7 @@ Epic: S15P31E104-217
 
 ### 다른 spec과의 의존
 
-- 009 의존: `observeCards`·카드 원본(T066, T068), `ReportGraphDestination`(T032), `updatePerceivedExertion`(T033), `TargetDistanceMeasurement`(T028, T046). fake로 먼저 검증하고 T096에서 바꾼다.
+- 009 의존: `observeCards`·카드 원본(T066, T068), `ReportRoutes.metrics(runId)`(T032), `updatePerceivedExertion`(T033), `TargetDistanceMeasurement`(T028, T046). fake로 먼저 검증하고 T096에서 바꾼다. T032 그래프 목적지는 실제 구현 연결을 확인했다.
 - 009가 011에 의존: `LineChart`·`BarChart` 기본형(T012·T013)을 009 `SyncedMetricCharts`가 재사용·확장한다. `DistanceMilestone`은 011 소유다. 009의 축하는 Phase 6(T056~T061) 뒤에 실제 연동되고, 009는 `celebratedAt`만 쓴다. "새 결과" 해제는 T025의 `ResultSeenRepository`를 쓴다. 009 일정이 앞서면 Phase 6을 US2 다음으로 당긴다.
 - 002·013이 011에 의존: `WeightRecordRepository`는 Foundational(T014~T018)에서 구현한다. 002 온보딩·목표 변경 입력은 `addManual(input, ONBOARDING / GOAL_CHANGE)`만 부르고 프로필 `currentWeightKg`를 직접 patch하지 않는다. 체중 서버 동기화는 Phase 8(T075~T077)이다.
 - 004: `observeWeeklyGuide`(T040, T031). 011은 인정 횟수를 다시 세지 않는다.

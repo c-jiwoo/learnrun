@@ -22,6 +22,12 @@ learnrun:
     # 친구 러닝 알림을 같은 쓰레드에서 돌려 판정 결과를 바로 본다.
     push-executor:
       sync: true
+  # 016: 운영자 로그인 테스트용 Google subject(AdminApiTest.OPERATOR_SUBJECT).
+  operator:
+    subjects: operator-subject
+  # 016: 보관 기간 정리 job은 테스트가 직접 호출한다.
+  admin:
+    retention-cron: "-"
   training:
     collector-cron: "-"
     purge-cron: "-"
