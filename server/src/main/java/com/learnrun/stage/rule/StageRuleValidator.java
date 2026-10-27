@@ -301,7 +301,8 @@ public class StageRuleValidator {
               .map(id -> run(user, id))
               .anyMatch(
                   r ->
-                      r.judgement().finalizedAt().equals(s.reachedAt())
+                      canonicalPromotion(l, r.start())
+                          && r.judgement().finalizedAt().equals(s.reachedAt())
                           && Boolean.TRUE.equals(StageRules.completed(r.start(), r.tracking()))
                           && r.report() != null
                           && Boolean.TRUE.equals(r.report().passed()));
@@ -326,7 +327,37 @@ public class StageRuleValidator {
     if (expected == JudgementStatus.PENDING || after.status() != expected)
       throw violation("JUDGEMENT_EVIDENCE");
     if (!after.promotionApplied()) return;
-    var s = foundation.load(user).stage();
+    var snapshot = foundation.load(user);
+    var stored = start.ladderId() == null ? null : store.ladder(user, start.ladderId());
+    if (stored != null
+        && (before == null || before.status() == JudgementStatus.PENDING)
+        && expected == JudgementStatus.PASSED
+        && Boolean.TRUE.equals(completed)
+        && (historicalSelection(user, stored.value(), snapshot, start)
+            || historicalDescendant(user, stored.value(), snapshot, start))) return;
+    if (stored != null
+        && (before == null || before.status() == JudgementStatus.PENDING)
+        && expected == JudgementStatus.PASSED
+        && Boolean.TRUE.equals(completed)
+        && canonicalPromotion(stored.value(), start)
+        && !start.startedAt().isBefore(stored.value().appliedAt())
+        && snapshot.ladderHistory().values().stream()
+            .anyMatch(
+                h ->
+                    h.previousLadderId().equals(start.ladderId())
+                        && start.currentStageNumber() <= h.previousLastStageNumber()
+                        && !start.startedAt().isAfter(h.appliedAt()))) return;
+    var s = snapshot.stage();
+    // 별개 기기가 같은 대상을 이미 통과했어도 확정 결과는 보존한다.
+    // 현재 진도를 넘는 판정은 아래의 다음 단계 검증을 그대로 거친다.
+    if (stored != null
+        && s != null
+        && (before == null || before.status() == JudgementStatus.PENDING)
+        && expected == JudgementStatus.PASSED
+        && Boolean.TRUE.equals(completed)
+        && canonicalPromotion(stored.value(), start)
+        && Objects.equals(start.ladderId(), s.ladderId())
+        && start.challengeStageNumber() <= s.currentStageNumber()) return;
     if (s == null
         || !Objects.equals(start.ladderId(), s.ladderId())
         || !StageRules.promotes(
@@ -340,32 +371,156 @@ public class StageRuleValidator {
       throw violation("PROMOTION_TARGET");
     var l = store.ladder(user, s.ladderId());
     if (l == null) throw violation("LADDER_NOT_SYNCED");
-    boolean claimed =
-        Boolean.TRUE.equals(
-            jdbc.queryForObject(
-                """
-                SELECT EXISTS(SELECT 1 FROM runs WHERE user_id=? AND id<>? AND kind='CHALLENGE'
-                AND judgement->>'promotionApplied'='true' AND start_snapshot->>'ladderId'=?
-                AND start_snapshot->>'challengeStageNumber'=?)
-                """,
-                Boolean.class,
-                user,
-                id,
-                s.ladderId().toString(),
-                Integer.toString(start.challengeStageNumber())));
-    if (claimed) throw violation("PROMOTION_ALREADY_CLAIMED");
+    if (!canonicalPromotion(l.value(), start)) throw violation("PROMOTION_SNAPSHOT");
+  }
+
+  /** 시작 목표가 canonical 사다리와 일치하는 판정만 현재 진도의 근거로 쓴다. */
+  private boolean canonicalPromotion(StageLadderCreate ladder, RunStart start) {
+    if (start.kind() != RunKind.CHALLENGE
+        || start.currentStageNumber() == null
+        || start.challengeStageNumber() == null
+        || (long) start.challengeStageNumber() != (long) start.currentStageNumber() + 1
+        || start.currentStageNumber() < ladder.firstStageNumber()
+        || start.challengeStageNumber() > ladder.maxStageNumber()) return false;
     var target =
-        StageRules.select(l.value(), start.currentStageNumber(), RunKind.CHALLENGE, null, false);
-    if (start.axis() != target.axis()
-        || !Objects.equals(start.targetDistanceMeters(), target.targetDistanceMeters())
-        || !Objects.equals(start.selectedStageNumber(), start.currentStageNumber())
-        || !Objects.equals(start.challengeGoal(), target.goal())
-        || !Objects.equals(start.targetPace(), target.paceRange())
-        || start.goalSnapshot().kind() != GoalSnapshotKind.STAGE
-        || !Objects.equals(start.goalSnapshot().ladderId(), s.ladderId())
-        || !Objects.equals(start.goalSnapshot().stageNumber(), start.challengeStageNumber())
-        || !Objects.equals(start.goalSnapshot().goal(), target.goal()))
-      throw violation("PROMOTION_SNAPSHOT");
+        StageRules.select(ladder, start.currentStageNumber(), RunKind.CHALLENGE, null, false);
+    return start.axis() == target.axis()
+        && Objects.equals(start.ladderId(), ladder.id())
+        && Objects.equals(start.targetDistanceMeters(), target.targetDistanceMeters())
+        && Objects.equals(start.selectedStageNumber(), start.currentStageNumber())
+        && Objects.equals(start.challengeGoal(), target.goal())
+        && Objects.equals(start.targetPace(), target.paceRange())
+        && start.goalSnapshot().kind() == GoalSnapshotKind.STAGE
+        && Objects.equals(start.goalSnapshot().ladderId(), ladder.id())
+        && Objects.equals(start.goalSnapshot().stageNumber(), start.challengeStageNumber())
+        && Objects.equals(start.goalSnapshot().goal(), target.goal());
+  }
+
+  /** 교체 전의 비정규 선택 통과로 번호가 달랐던 시작 조건은 실제 이전 통과로 입증한다. */
+  private boolean historicalDescendant(
+      UUID user, StageLadderCreate canonical, FoundationSnapshot state, RunStart start) {
+    if (canonicalPromotion(canonical, start) || start.startedAt().isBefore(canonical.appliedAt()))
+      return false;
+    for (var history : state.ladderHistory().values()) {
+      if (!history.newLadderId().equals(canonical.id())
+          || history.newStartStageNumber() != canonical.firstStageNumber()) continue;
+      var predecessor = store.ladder(user, history.previousLadderId());
+      if (predecessor == null) continue;
+      var claims =
+          jdbc.queryForList(
+              """
+              SELECT id FROM runs WHERE user_id=? AND kind='CHALLENGE' AND judgement_status='PASSED'
+              AND judgement->>'promotionApplied'='true' AND start_snapshot->>'ladderId'=?
+              AND CAST(judgement->>'finalizedAt' AS timestamptz)<=?
+              """,
+              UUID.class,
+              user,
+              history.previousLadderId().toString(),
+              canonical.appliedAt().atOffset(java.time.ZoneOffset.UTC));
+      for (var id : claims) {
+        var claim = run(user, id);
+        if (!historicalSelection(user, predecessor.value(), state, claim.start())
+            || !Boolean.TRUE.equals(StageRules.completed(claim.start(), claim.tracking()))
+            || claim.report() == null
+            || !Boolean.TRUE.equals(claim.report().passed())
+            || claim.start().challengeStageNumber() == null
+            || claim.start().challengeStageNumber() == Integer.MAX_VALUE) continue;
+        int first = claim.start().challengeStageNumber() + 1;
+        if (first <= canonical.firstStageNumber()) continue;
+        var alternative =
+            canonical
+                .withFirstStageNumber(first)
+                .withMaxStageNumber(StageRules.maximum(canonical.firstStageGoal(), first));
+        if (!canonicalPromotion(alternative, start)) continue;
+        if (start.currentStageNumber() == first) return true;
+        var prior =
+            jdbc.queryForList(
+                """
+                SELECT id FROM runs WHERE user_id=? AND kind='CHALLENGE' AND judgement_status='PASSED'
+                AND judgement->>'promotionApplied'='true' AND start_snapshot->>'ladderId'=?
+                AND start_snapshot->>'challengeStageNumber'=?
+                AND CAST(judgement->>'finalizedAt' AS timestamptz)<=?
+                """,
+                UUID.class,
+                user,
+                canonical.id().toString(),
+                start.currentStageNumber().toString(),
+                start.startedAt().atOffset(java.time.ZoneOffset.UTC));
+        if (prior.stream()
+            .map(previous -> run(user, previous))
+            .anyMatch(previous -> canonicalPromotion(alternative, previous.start()))) return true;
+      }
+    }
+    return false;
+  }
+
+  /** 같은 측정 예약에서 고를 수 있었던 다른 강도의 확정 결과는 보존하되 승급 근거에서 제외한다. */
+  private boolean historicalSelection(
+      UUID user, StageLadderCreate canonical, FoundationSnapshot state, RunStart start) {
+    if (canonical.source() == StageLadderCreate.Source.GOAL_CHANGE
+        || canonicalPromotion(canonical, start)) return false;
+    var reservation = state.ladderReservations().get(canonical.ladderReservationId());
+    var measurement = state.measurements().get(canonical.basisMeasurementId());
+    if (reservation == null
+        || measurement == null
+        || !measurement.valid()
+        || reservation.status() != LadderReservationStatus.APPLIED
+        || !Objects.equals(reservation.appliedLadderId(), canonical.id())
+        || !reservation.measurementId().equals(measurement.id())
+        || reservation.axis() != canonical.axis()
+        || !Objects.equals(reservation.startStageNumber(), canonical.firstStageNumber())
+        || !Objects.equals(reservation.selectedFirstGoal(), canonical.firstStageGoal())
+        || !Objects.equals(reservation.appliedAt(), canonical.appliedAt())) return false;
+    var recommended = reservation.recommendedFirstGoal();
+    var easier =
+        StageRules.clamp(
+            switch (canonical.axis()) {
+              case DURATION -> recommended.withDurationMs(recommended.durationMs() - 120000);
+              case DISTANCE -> recommended.withDistanceMeters(recommended.distanceMeters() - 300);
+              case RECORD ->
+                  recommended.withTargetTimeMs(Math.addExact(recommended.targetTimeMs(), 60000));
+              case WEIGHT -> throw violation("STAGE_AXIS");
+            });
+    // 003 LadderRecommender.easier: 범위 → 표시 단위 → 범위.
+    easier =
+        StageRules.clamp(
+            switch (canonical.axis()) {
+              case DURATION ->
+                  easier.withDurationMs(Math.floorDiv(easier.durationMs(), 60000) * 60000);
+              case DISTANCE ->
+                  easier.withDistanceMeters(Math.floor(easier.distanceMeters() / 10) * 10);
+              case RECORD ->
+                  easier.withTargetTimeMs((long) Math.ceil(easier.targetTimeMs() / 1000.0) * 1000);
+              case WEIGHT -> throw violation("STAGE_AXIS");
+            });
+    if (!List.of(recommended, easier).contains(canonical.firstStageGoal())) return false;
+    for (var goal : List.of(recommended, easier)) {
+      if (goal.equals(canonical.firstStageGoal())) continue;
+      var alternative =
+          canonical
+              .withFirstStageGoal(goal)
+              .withMaxStageNumber(StageRules.maximum(goal, canonical.firstStageNumber()));
+      if (!canonicalPromotion(alternative, start)) continue;
+      if (start.currentStageNumber() == alternative.firstStageNumber()) return true;
+      // 높은 단계는 이미 저장된 같은 선택의 직전 통과 기록으로만 이어진다.
+      var previous =
+          jdbc.queryForList(
+              """
+              SELECT id FROM runs WHERE user_id=? AND kind='CHALLENGE' AND judgement_status='PASSED'
+              AND judgement->>'promotionApplied'='true' AND start_snapshot->>'ladderId'=?
+              AND start_snapshot->>'challengeStageNumber'=?
+              AND CAST(judgement->>'finalizedAt' AS timestamptz)<=?
+              """,
+              UUID.class,
+              user,
+              canonical.id().toString(),
+              start.currentStageNumber().toString(),
+              start.startedAt().atOffset(java.time.ZoneOffset.UTC));
+      if (previous.stream()
+          .map(id -> run(user, id))
+          .anyMatch(r -> canonicalPromotion(alternative, r.start()))) return true;
+    }
+    return false;
   }
 
   private record RunData(RunStart start, Tracking tracking, Report report, Judgement judgement) {}

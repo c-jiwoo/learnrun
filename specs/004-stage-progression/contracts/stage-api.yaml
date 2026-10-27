@@ -46,6 +46,9 @@ paths:
       description: >-
         항목별 트랜잭션. 같은 id·같은 내용은 DUPLICATE, 같은 id·다른 내용은 CONFLICT이며
         error.details.server에 서버 값을 담는다. 근거 예약·측정·run은 같은 계정이어야 한다.
+        같은 측정 예약의 선택 충돌에서는 현재 사다리·진행에 서버 값을 적용한다.
+        충돌 전에 완료한 run의 시작 조건·확정 결과·이미 받은 XP는 보존하되,
+        충돌한 사다리에서의 승급을 서버 사다리의 추가 승급 근거로 사용하지 않는다.
         firstStageNumber는 FIRST_ASSESSMENT면 1, 교체면 서버가 아는 직전 current + 1과 같아야 한다.
         maxStageNumber와 ruleVersion은 서버 규칙으로 다시 계산해 일치를 확인한다.
       requestBody:

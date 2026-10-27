@@ -563,18 +563,17 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
     assertEquals(200, bound.getResponse().getStatus(), json(bound).toString());
     assertRunApplied(b.account(), old, "report", report(true));
     var now = appliedAt.plusSeconds(30);
-    assertEquals(
-        "REJECTED",
-        runSync(
-                b.account(),
-                old,
-                "judgement",
-                new Judgement(JudgementStatus.PASSED, now, true, true))
-            .at("/results/0/status")
-            .asText());
     assertRunApplied(
-        b.account(), old, "judgement", new Judgement(JudgementStatus.PASSED, now, false, true));
-    guideSync(b.account(), UUID.randomUUID(), guide(old));
+        b.account(), old, "judgement", new Judgement(JudgementStatus.PASSED, now, true, true));
+    assertEquals(
+        true,
+        jdbc.queryForObject(
+            "SELECT CAST(judgement->>'promotionApplied' AS boolean) FROM runs WHERE id=?",
+            Boolean.class,
+            old));
+    assertEquals(
+        "APPLIED",
+        guideSync(b.account(), UUID.randomUUID(), guide(old)).at("/results/0/status").asText());
     assertEquals(
         id,
         jdbc.queryForObject(
