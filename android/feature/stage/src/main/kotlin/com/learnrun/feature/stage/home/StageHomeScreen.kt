@@ -389,7 +389,7 @@ private fun HomeScene(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .spotlight(anchor, LearnRunTheme.colors.scrim)
+                        .spotlight(anchor, LearnRunTheme.colors.scrimSpotlight)
                         .clickable(interactionSource = null, indication = null, onClick = onCloseLocked),
                 )
                 LockedStageGuide(
@@ -407,6 +407,7 @@ private fun HomeScene(
                 )
             }
 
+            val spotlightScrim = LearnRunTheme.colors.scrimSpotlight
             StageSheet(
                 visible = sheetStage != null,
                 plan = plan,
@@ -416,7 +417,7 @@ private fun HomeScene(
                 onOpenStage = onStageTap,
                 onMeasured = { sheetHeight = it },
                 // 시안은 지금 단계 시트에서만 끌어올린 섬 아래를 밝힌다. 다른 시트는 고르게 어둡게 한다.
-                scrim = { color -> drawSpotlight(anchor.takeIf { selectedRole == StageIslandRole.CURRENT }, color, SheetSpot) },
+                scrim = { _ -> drawSpotlight(anchor.takeIf { selectedRole == StageIslandRole.CURRENT }, spotlightScrim, SheetSpot) },
             )
         }
     }

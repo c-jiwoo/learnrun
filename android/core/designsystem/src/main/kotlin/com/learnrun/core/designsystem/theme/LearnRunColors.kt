@@ -45,6 +45,8 @@ data class LearnRunColors(
     val keyDisabled: Color,
     val keyDisabledLip: Color,
     val scrim: Color,
+    // 홈 단계 시트·잠긴 지형 안내처럼 섬 둘레만 밝히는 어둠막. 가장자리가 더 짙다.
+    val scrimSpotlight: Color,
     val glass: Color,
     val glassLip: Color,
     val thumbLip: Color,
@@ -121,7 +123,8 @@ internal val DioramaColors =
         line = Color(0x14141A2E),
         keyDisabled = Color(0xFFDDE2EE),
         keyDisabledLip = Color(0xFFC5CCDC),
-        scrim = Color(0x7A141A2E),
+        scrim = Color(0x6B141A2E),
+        scrimSpotlight = Color(0x7A141A2E),
         glass = Color(0xD1FFFFFF),
         glassLip = Color(0xF2CDD6EC),
         thumbLip = Color(0x29141A2E),
