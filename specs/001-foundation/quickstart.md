@@ -46,8 +46,11 @@ compose 기본 DB·사용자·비밀번호는 모두 `learnrun`이다(`POSTGRES_
 cd android
 ./gradlew :app:installFakeDebug
 
-# Android: 로컬 서버와 붙일 때(에뮬레이터는 10.0.2.2:8080)
+# Android: 개발 서버(https://learn-run.run/api/v1/)와 붙일 때
 ./gradlew :app:installServerDebug
+
+# Android: 로컬 서버와 붙일 때(에뮬레이터는 10.0.2.2:8080)
+./gradlew :app:installServerDebug -Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/
 ```
 
 `fakeDebug`는 Room + FakeFoundationApi, `serverDebug`는 Room + Retrofit adapter다. 두 variant 모두 `core/fixtures`의 debug 메뉴로 샘플을 넣을 수 있다.
@@ -163,6 +166,7 @@ Doze·강제 중지 상태의 지연은 SC-006과 따로 기록한다(research �
 | --- | --- | --- | --- |
 | E-1 | 외부 포트 | `sudo ufw status numbered`, `sudo ss -tlnp` | 공개 인터페이스는 22·80·443만 허용, `tailscale0`은 허용. API(8080)는 `127.0.0.1`, PostgreSQL(5432)은 Tailscale IP에만 publish된다 |
 | E-2 | HTTPS·프록시 | `curl -I http://k15e104.p.ssafy.io/`, `curl https://k15e104.p.ssafy.io/api/v1/consent-documents`, `curl -I https://k15e104.p.ssafy.io/jenkins/` | http는 https로 301. API는 200, 공개 `/jenkins/`는 404(webhook 경로만 열림) |
+| E-2c | 서비스 도메인 | `curl -I http://learn-run.run/`, `curl https://learn-run.run/api/v1/consent-documents`, `curl -I https://www.learn-run.run/api/v1/consent-documents`, `curl -I https://learn-run.run/jenkins/project/learnrun` | http는 https로 301, API는 200, www는 `https://learn-run.run/...`으로 301, `/jenkins/`는 404 |
 | E-2b | 관리 콘솔 | tailnet 기기에서 `http://k15e104:8081/jenkins/`, `psql -h k15e104 -U learnrun`. tailnet 밖에서 같은 주소 | tailnet에서는 Jenkins 로그인 화면과 DB 접속이 되고, 밖에서는 연결되지 않는다 |
 | E-3 | MR 빌드(android만) | `android/`만 바꾼 `dev` 대상 MR을 연다 | MR에 `jenkins/build`가 `pending`→`running`→결과로 바뀌고, 로그에 `android=true, server=false`, 최신 `dev`를 합친 merge가 보인다. Mattermost에 결과가 온다 |
 | E-4 | MR 빌드(shared) | `shared/`를 바꾼 MR | Android·Server 단계가 둘 다 돈다 |
