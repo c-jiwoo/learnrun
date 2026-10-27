@@ -168,10 +168,11 @@ private fun ColumnScope.SheetContent(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 Text(
-                    stageGoalText(goal),
+                    numberText(stageGoalText(goal)),
                     color = goalColor,
                     style = LearnRunTheme.typography.numberBig,
-                    modifier = Modifier.testTag("stage_next_goal"),
+                    // 시안 숫자 줄 높이(글자 크기와 같음)에 맞춰 상자를 줄이고 글자는 넘치게 그린다.
+                    modifier = Modifier.testTag("stage_next_goal").numberLine(LearnRunTheme.typography.numberBig),
                 )
                 Text(
                     stringResource(if (goal.axis == Axis.RECORD) R.string.stage_home_sheet_suffix_record else R.string.stage_home_sheet_suffix),
@@ -180,7 +181,7 @@ private fun ColumnScope.SheetContent(
                 )
             }
             Row(
-                modifier = Modifier.padding(top = spacing.sm),
+                modifier = Modifier.padding(top = spacing.xxs),
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -206,7 +207,7 @@ private fun ColumnScope.SheetContent(
             },
         color = colors.textPrimary,
         style = LearnRunTheme.typography.body,
-        modifier = Modifier.padding(top = spacing.md),
+        modifier = Modifier.padding(top = spacing.sm),
     )
 
     when (kind) {
@@ -258,7 +259,7 @@ private fun ColumnScope.SheetContent(
         onClick = onStartRun,
         modifier = Modifier.padding(top = spacing.section).testTag("stage_start_run"),
     )
-    Row(Modifier.fillMaxWidth().padding(top = spacing.xxs), horizontalArrangement = Arrangement.Center) {
+    Row(Modifier.fillMaxWidth().padding(top = spacing.xxs, bottom = spacing.xxs), horizontalArrangement = Arrangement.Center) {
         if (kind == SheetKind.CHALLENGE) LearnRunTextLink(stringResource(R.string.stage_home_sheet_interval), onClick = onStartRun)
         LearnRunTextLink(stringResource(R.string.stage_home_sheet_close), onClick = onClose, color = colors.textSecondary)
     }
@@ -310,7 +311,7 @@ private fun RecommendLink(
                 .clip(LearnRunTheme.shapes.choice)
                 .background(colors.field)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(start = spacing.lg, end = spacing.md, top = spacing.md, bottom = spacing.md),
+                .padding(start = spacing.lg, end = spacing.md, top = spacing.sm, bottom = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {

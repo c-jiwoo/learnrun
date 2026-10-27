@@ -266,7 +266,7 @@ private fun HomeScene(
     ZoneSky(stage = current, bleedBottom = true, modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val fullHeight = maxHeight
-            val bandTop = with(density) { topHeight.toDp() } + spacing.lg
+            val bandTop = with(density) { topHeight.toDp() } + spacing.xxl
             val bottomBlock =
                 when {
                     lockedStage != null -> with(density) { lockedHeight.toDp() } + LearnRunTheme.sizes.touchTarget + spacing.xs
@@ -321,10 +321,11 @@ private fun HomeScene(
                         .onSizeChanged { topHeight = it.height + with(density) { topPadding.roundToPx() } },
             ) {
                 // 012가 누적 XP·연속 주를 주면 그것을 쓰고, 없으면(테스트·debug 갤러리) 데모 값을 그린다.
+                // 시안 위 줄은 28dp 높이다. 아이콘(22dp) 위아래로 여백을 둬 요약 카드 위치를 맞춘다.
                 if (topBarContent != null) {
-                    Box(Modifier.padding(horizontal = spacing.xxl)) { topBarContent() }
+                    Box(Modifier.padding(horizontal = spacing.xxl, vertical = spacing.xxs)) { topBarContent() }
                 } else {
-                    HomeHeader(progress, dark, Modifier.padding(horizontal = spacing.xxl))
+                    HomeHeader(progress, dark, Modifier.padding(horizontal = spacing.xxl, vertical = spacing.xxs))
                 }
                 SummaryBanner(
                     plan = plan,
@@ -332,7 +333,7 @@ private fun HomeScene(
                     modifier =
                         Modifier
                             .padding(horizontal = spacing.screenHorizontal)
-                            .padding(top = spacing.lg)
+                            .padding(top = spacing.section)
                             .enterUp(),
                 )
                 if (offlinePendingUploads != null) {
@@ -629,7 +630,7 @@ private fun SummaryBanner(
                     role = Role.Button
                     contentDescription = description
                 },
-        contentPadding = PaddingValues(horizontal = spacing.xl, vertical = spacing.section),
+        contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.section, bottom = spacing.lg),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -662,10 +663,10 @@ private fun BannerStat(
     valueModifier: Modifier = Modifier,
     valueColor: Color = LearnRunTheme.colors.textPrimary,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
+    Column {
         Text(text = label, color = LearnRunTheme.colors.textSecondary, style = LearnRunTheme.typography.micro, modifier = labelModifier)
         val style = LearnRunTheme.typography.numberMedium
-        Text(text = value, color = valueColor, style = style, maxLines = 1, modifier = valueModifier.numberLine(style))
+        Text(text = numberText(value), color = valueColor, style = style, maxLines = 1, modifier = valueModifier.numberLine(style))
     }
 }
 
