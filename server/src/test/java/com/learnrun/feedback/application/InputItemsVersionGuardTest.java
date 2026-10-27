@@ -44,7 +44,9 @@ class InputItemsVersionGuardTest {
   private static InputItemsVersionGuard guard(
       ConsentDocumentService documents, FeedbackSettingsService settings) {
     return new InputItemsVersionGuard(
-        new InputItemsFile("input-items-v1", "1.0.0", List.of(), List.of()), documents, settings);
+        new InputItemsVersionPolicy(
+            new InputItemsFile("input-items-v1", "1.0.0", List.of(), List.of()), documents),
+        settings);
   }
 
   private static ConsentDocument document(String version) {

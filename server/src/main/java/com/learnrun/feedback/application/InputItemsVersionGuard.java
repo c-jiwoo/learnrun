@@ -1,9 +1,5 @@
 package com.learnrun.feedback.application;
 
-import com.learnrun.consent.ConsentDocument;
-import com.learnrun.consent.ConsentDocumentService;
-import com.learnrun.consent.ConsentKind;
-import com.learnrun.feedback.input.InputItemsFile;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -15,14 +11,12 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class InputItemsVersionGuard {
-  public static final String REASON = "INPUT_ITEMS_VERSION_MISMATCH";
-  private final InputItemsFile items;
-  private final ConsentDocumentService documents;
+  public static final String REASON = InputItemsVersionPolicy.REASON;
+  private final InputItemsVersionPolicy versions;
   private final FeedbackSettingsService settings;
 
   public boolean blocks() {
-    ConsentDocument current = documents.currentVersion(ConsentKind.AI_FEEDBACK);
-    return current == null || !items.consentTextVersion().equals(current.textVersion());
+    return versions.blocks();
   }
 
   @EventListener(ApplicationReadyEvent.class)

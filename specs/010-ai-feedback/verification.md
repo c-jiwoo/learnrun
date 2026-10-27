@@ -1,5 +1,12 @@
 # 010 검증 결과
 
+## 2026-10-27 추가 리뷰 — 재개 검사 중앙화
+
+- 컨트롤러에 있던 재개 검사를 `FeedbackSettingsService.enable`로 옮겨 설정 행을 잠근 뒤 버전을 확인한다. 읽기 전용 `InputItemsVersionPolicy`를 기동 가드와 공유해 순환 의존성과 비교 로직 중복을 피했다. worker의 호출 전 재검사와 기존 HTTP 409 오류 코드는 유지했다.
+- 서비스 직접 호출은 버전이 달라도 재개되던 상태를 먼저 재현했다. 수정 후 직접 호출·HTTP 요청 모두 거부하고 설정·이력을 보존하며, 문구 버전이 다시 맞으면 재개와 이력 추가가 성공하는 것을 실제 DB에서 확인했다. 잠금→검사→감사 기록 순서도 단위 테스트로 확인했다. 테스트 도우미가 예상된 API 예외까지 실패 처리하던 부분은 정상 409 응답을 검증할 수 있도록 수정했다.
+- `./gradlew spotlessApply spotlessCheck test --tests 'com.learnrun.feedback.*' --tests 'com.learnrun.admin.*' bootJar --no-daemon --max-workers=2 --console=plain --no-configuration-cache`: **151개 통과, 실패·오류·건너뜀 0개**, 포맷 검사와 배포용 빌드 성공.
+- 설정 행 잠금이 동의 문서 변경·발효까지 막는 것은 아니다. 기동 시 기존 중지 사유를 기록하는 정책은 이번에 바꾸지 않았다. 전체 서버 테스트와 Android 테스트는 재실행하지 않았으며, 아래 전체 서버 Docker 초기화 오류 기록은 별도다.
+
 ## 2026-10-27 MR !230 리뷰 반영
 
 - 최신 dev(`acd0f151`)의 V32 학습·V33 운영 콘솔 migration을 유지하고, 미배포 010 migration은 V34로 옮겼다. 이전 기록의 V32 중복 차단은 아래 과거 실행 당시 결과다.

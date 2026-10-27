@@ -115,6 +115,8 @@
 
 저장: PostgreSQL `feedback_settings` 단일 행. `generationEnabled:Boolean`(기본 true), `changedAt:Instant`, `changedBy:String`(운영자 subject hash), `reason:String?`. 변경 이력은 append-only `feedback_settings_history`에 남긴다. 기동 시 R4의 동의 문구 버전 불일치를 발견하면 서버가 `generationEnabled=false`, `reason=INPUT_ITEMS_VERSION_MISMATCH`로 바꾼다.
 
+재개는 `FeedbackSettingsService`가 같은 트랜잭션에서 설정 행을 잠근 뒤 `InputItemsVersionPolicy`로 현재 버전을 확인한다. 불일치하면 HTTP 409에 해당하는 예외를 내고 기존 설정·이력은 바꾸지 않는다. 컨트롤러를 거치지 않는 서비스 호출도 같은 조건을 따른다. 이 잠금은 동의 문서의 변경이나 발효까지 막지 않으므로 worker의 외부 호출 전 버전 재검사는 유지한다. 기동 시 중지 사유를 기록하는 기존 정책은 바꾸지 않는다.
+
 ## 001 엔티티와의 관계
 
 - RunRecord(001 5·6절, 계약 1.1.0): `start.aiConsentId`, `start.kind`, `start.selectedStageNumber`, `goalSnapshot`(측정이면 `goal` null), `tracking`의 구간·케이던스·거리·이동 시간·`fatigueEvaluation`(심박 드리프트·과강도 누적)·`intervalSummary`(인터벌 달성률·통과·구간 수·완료, 007이 씀), `report`의 비율·통과·체감·`improvement`(고칠 점 종류·근거 숫자)·추천, `checkIn.painAreas`, `fatigueSignals`를 읽기만 한다. 선택 필드가 null이면 대응하는 입력 필드도 null이다.

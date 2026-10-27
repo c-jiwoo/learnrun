@@ -1,10 +1,14 @@
 package com.learnrun.feedback.admin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.learnrun.admin.auth.OperatorTokenService;
+import com.learnrun.feedback.application.FeedbackSettingsService;
+import com.learnrun.feedback.application.InputItemsVersionGuard;
+import com.learnrun.shared.error.ApiException;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import java.time.Clock;
 import java.util.Map;
@@ -18,6 +22,7 @@ import org.springframework.http.MediaType;
 class FeedbackSettingsIntegrationTest extends EmbeddedPostgresIntegrationTest {
   @Autowired OperatorTokenService tokens;
   @Autowired Clock clock;
+  @Autowired FeedbackSettingsService settings;
   private String operator;
 
   @BeforeEach
@@ -28,6 +33,7 @@ class FeedbackSettingsIntegrationTest extends EmbeddedPostgresIntegrationTest {
 
   @AfterEach
   void resetSettings() {
+    jdbc.update("DELETE FROM consent_documents WHERE text_version = 'resume-guard-test'");
     jdbc.update("UPDATE feedback_settings SET generation_enabled = true, reason = NULL");
   }
 
@@ -57,6 +63,30 @@ class FeedbackSettingsIntegrationTest extends EmbeddedPostgresIntegrationTest {
         jdbc.queryForObject("SELECT count(*) FROM feedback_settings_history", Long.class));
   }
 
+  @Test
+  void 서비스_직접_재개도_버전이_다르면_거부하고_설정과_이력을_보존한다() throws Exception {
+    assertEquals(200, change(false).getStatus());
+    var before = jdbc.queryForMap("SELECT * FROM feedback_settings");
+    long history =
+        jdbc.queryForObject("SELECT count(*) FROM feedback_settings_history", Long.class);
+    jdbc.update(
+        """
+        INSERT INTO consent_documents(kind, text_version, effective_at, required_for_signup, body)
+        VALUES ('AI_FEEDBACK', 'resume-guard-test', now() - interval '1 second', true, '재개 검사 테스트')
+        """);
+    ApiException error = assertThrows(ApiException.class, () -> settings.enable("재개", "test"));
+    assertEquals(InputItemsVersionGuard.REASON, error.getCode());
+    assertEquals(409, change(true).getStatus());
+    assertEquals(before, jdbc.queryForMap("SELECT * FROM feedback_settings"));
+    assertEquals(
+        history, jdbc.queryForObject("SELECT count(*) FROM feedback_settings_history", Long.class));
+    jdbc.update("DELETE FROM consent_documents WHERE text_version = 'resume-guard-test'");
+    assertEquals(200, change(true).getStatus());
+    assertEquals(
+        history + 1,
+        jdbc.queryForObject("SELECT count(*) FROM feedback_settings_history", Long.class));
+  }
+
   private org.springframework.mock.web.MockHttpServletResponse change(boolean enabled)
       throws Exception {
     var result =
@@ -69,7 +99,8 @@ class FeedbackSettingsIntegrationTest extends EmbeddedPostgresIntegrationTest {
                         objectMapper.writeValueAsString(
                             Map.of("generationEnabled", enabled, "reason", "점검"))))
             .andReturn();
-    if (result.getResolvedException() != null) {
+    if (result.getResolvedException() != null
+        && !(result.getResolvedException() instanceof ApiException)) {
       throw new AssertionError("설정 API 처리 실패", result.getResolvedException());
     }
     return result.getResponse();
