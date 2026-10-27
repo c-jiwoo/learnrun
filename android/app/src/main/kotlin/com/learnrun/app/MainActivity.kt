@@ -28,6 +28,7 @@ import com.learnrun.app.watch.WatchSettingsDependencies
 import com.learnrun.app.watch.WatchSettingsDestination
 import com.learnrun.core.data.engagement.reminder.ReminderNotifications
 import com.learnrun.core.data.friends.FriendLinks
+import com.learnrun.core.data.friends.FriendNotificationPublisher
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
@@ -167,6 +168,9 @@ class MainActivity : ComponentActivity() {
     // 012 하루 한 번 알림을 눌러 열 때마다 1씩 오른다(ReminderNotifications). 005 달리기 시작 화면으로 간다(FR-018).
     private val openPreRunSignal = MutableStateFlow(0)
 
+    // 014 친구 알림을 눌러 열 때마다 1씩 오른다(FriendNotificationPublisher). 친구 탭으로 간다.
+    private val openFriendsSignal = MutableStateFlow(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -276,6 +280,7 @@ class MainActivity : ComponentActivity() {
                                         blocks = { onBack -> BlockedPeersRoute(viewModel = hiltViewModel(), onBack = onBack) },
                                     ),
                                 pendingFriendCodes = pendingFriendCodes,
+                                openFriendsSignal = openFriendsSignal.collectAsStateWithLifecycle().value,
                             )
                         }
                     }
@@ -319,6 +324,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onOpenRunIntent(intent: Intent?) {
+        if (intent?.getStringExtra(FriendNotificationPublisher.EXTRA_DESTINATION) == FriendNotificationPublisher.DESTINATION_FRIENDS) {
+            intent.removeExtra(FriendNotificationPublisher.EXTRA_DESTINATION)
+            openFriendsSignal.value += 1
+            return
+        }
         if (intent?.getBooleanExtra(ReminderNotifications.EXTRA_OPEN_PRERUN, false) == true) {
             intent.removeExtra(ReminderNotifications.EXTRA_OPEN_PRERUN)
             openPreRunSignal.value += 1

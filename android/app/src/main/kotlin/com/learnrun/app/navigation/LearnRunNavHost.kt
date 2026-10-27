@@ -311,6 +311,8 @@ fun LearnRunNavHost(
     // 014 친구 화면과 링크로 받은 친구 코드. friendsEnabled가 꺼져 있으면 쓰지 않는다.
     friends: FriendsScreens? = null,
     pendingFriendCodes: PendingFriendCodeStore? = null,
+    // 014 친구 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 친구 탭으로 간다(친구 기록 상세로 가는 경로는 없다, spec FR-016).
+    openFriendsSignal: Int = 0,
 ) {
     // 계정 전환·로그아웃 때 캐시와 진행 중 명령을 함께 버린다. 다른 탭으로 이동할 때는 유지한다.
     val recordsOwner =
@@ -977,6 +979,15 @@ fun LearnRunNavHost(
         val route = navController.currentDestination?.route ?: return@LaunchedEffect
         if (openPreRunSignal > 0 && signedIn && !runRequested && route != LearnRunRoutes.SIGNUP) {
             navController.navigate(LearnRunRoutes.STAGE_RUN_START) { launchSingleTop = true }
+        }
+    }
+    LaunchedEffect(openFriendsSignal) {
+        val route = navController.currentDestination?.route ?: return@LaunchedEffect
+        if (openFriendsSignal > 0 && signedIn && !runRequested && route != LearnRunRoutes.SIGNUP && featureFlags.friendsEnabled) {
+            navController.navigate(LearnRunRoutes.FRIENDS) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+            }
         }
     }
     LaunchedEffect(signedIn) {
