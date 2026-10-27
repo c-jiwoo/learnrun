@@ -133,7 +133,7 @@ private fun RunAnswerOption(
                 Box(
                     Modifier
                         .weight(BAR_WEIGHT)
-                        .height(LearnRunTheme.sizes.progressBar)
+                        .height(LearnRunTheme.sizes.runProgressBar)
                         .clip(shape)
                         .background(colors.surfaceSunken),
                 ) {

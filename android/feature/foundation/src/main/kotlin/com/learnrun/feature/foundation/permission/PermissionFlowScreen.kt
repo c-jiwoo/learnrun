@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -133,8 +134,10 @@ fun PermissionFlowScreen(
                 },
             ) {
                 Heading(R.string.permission_explain_title, R.string.permission_explain_message, Modifier.enterUp())
+                // 시안은 설명 바로 아래(간격 lg보다 조금 좁게)에서 카드를 시작한다.
                 StaggeredColumn(
-                    verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+                    modifier = Modifier.offset(y = -LearnRunTheme.spacing.xxs),
+                    verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs + LearnRunTheme.spacing.xs),
                     delayMillis = LearnRunTheme.motion.staggerMillis,
                 ) {
                     Usage(
@@ -260,7 +263,8 @@ internal fun readyTopBar(
         if (showProgress) {
             LearnRunTag(
                 text = stringResource(R.string.permission_ready_progress, index + 1, READY_STEP_COUNT),
-                modifier = Modifier.padding(vertical = LearnRunTheme.spacing.sm),
+                // 시안은 알약을 뒤로 키 가운데보다 조금 위에 둔다.
+                modifier = Modifier.align(Alignment.Top).padding(top = LearnRunTheme.spacing.xxs),
             )
         }
     }
@@ -279,12 +283,27 @@ private fun Usage(
     footer: (@Composable () -> Unit)? = null,
 ) {
     val spacing = LearnRunTheme.spacing
-    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(spacing.section)) {
+    LearnRunCard(
+        Modifier.fillMaxWidth(),
+        // 허용 단계 칩이 붙는 카드는 칩 아래 여백을 좁힌다.
+        contentPadding =
+            PaddingValues(
+                start = spacing.section,
+                end = spacing.section,
+                top = spacing.md,
+                bottom = if (footer != null) spacing.sm else spacing.section,
+            ),
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.section)) {
             LearnRunIconTile(icon = icon, colors = tile)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = stringResource(title), style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+                    // 카드 안 이름은 줄 높이를 좁혀 아이콘 타일 위쪽에 맞춘다.
+                    Text(
+                        text = stringResource(title),
+                        style = LearnRunTheme.typography.title.copy(lineHeight = LearnRunTheme.typography.label.lineHeight),
+                        color = LearnRunTheme.colors.textPrimary,
+                    )
                     LearnRunRequirementTag(
                         text = stringResource(if (required) R.string.permission_required else R.string.permission_optional),
                         required = required,

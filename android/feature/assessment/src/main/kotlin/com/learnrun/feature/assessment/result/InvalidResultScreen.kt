@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
@@ -120,11 +121,12 @@ fun InvalidResultScreen(
                 )
             }
         }
-        Column(modifier = Modifier.padding(horizontal = spacing.xxl).enterUp()) {
+        // 시안은 사유 알약을 지도 아래 끝에 조금 걸쳐 둔다.
+        Column(modifier = Modifier.offset(y = -spacing.xxs).padding(horizontal = spacing.xxl).enterUp()) {
             LearnRunTag(text = stringResource(R.string.assessment_invalid_title), tone = LearnRunTagTone.WARNING)
-            Spacer(Modifier.height(spacing.md))
+            Spacer(Modifier.height(spacing.xxs + spacing.xs))
             Text(text = reason, style = LearnRunTheme.typography.headlineLarge, color = colors.textPrimary)
-            Spacer(Modifier.height(spacing.sm))
+            Spacer(Modifier.height(spacing.xxs + spacing.xs))
             Text(
                 text = stringResource(detailText(state.reason)),
                 style = LearnRunTheme.typography.bodySmall,
@@ -139,7 +141,7 @@ fun InvalidResultScreen(
                 )
             }
         }
-        Spacer(Modifier.height(spacing.xxl + spacing.xl))
+        Spacer(Modifier.height(spacing.xxl + spacing.lg))
         val advice = state.advice
         LearnRunCard(
             modifier =
@@ -216,13 +218,13 @@ private fun ReasonTile(
     }
 }
 
-/** 해결 방법 앞 주요 색 원형 체크. */
+/** 해결 방법 앞 주요 색 체크 칸. */
 @Composable
 private fun CheckBullet() {
     Box(
         modifier =
             Modifier
-                .clip(LearnRunTheme.shapes.circle)
+                .clip(LearnRunTheme.shapes.checkbox)
                 .background(LearnRunTheme.colors.primary.brush())
                 .padding(LearnRunTheme.spacing.xs),
     ) {

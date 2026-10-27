@@ -453,7 +453,7 @@ private fun goal(): SceneSpec {
         }
     val goalPuff = puffColors(0xFFFFFF, 0xF3E6E0)
     return SceneSpec(
-        height = 240f,
+        height = 236f,
         sky = stops(0f to 0x6F8FD8, 0.14f to 0xB7A6D6, 0.26f to 0xF5CDB4, 0.34f to 0xFAE4D4, 0.42f to 0xFFF5EE, 0.54f to 0xFFFFFF),
         shapes = puff(54.0, 200.0, 1.3, goalPuff) + puff(350.0, 216.0, 1.0, goalPuff) + city.shapes,
         sun = glow(254f, 72f, 120f, 0xFFF6DA, 0xFFE1AE, Triple(255, 214, 160)),
@@ -592,6 +592,9 @@ private fun battery(): SceneSpec {
 }
 
 // ---- 그리기 ----
+
+/** 도시 섬 장면(권한·배터리)과 같은 하늘을 [Brush]로 준다. 그리는 높이 전체에 비율대로 칠한다(첫 측정 결과 화면). */
+fun firstRunCitySky(): Brush = Brush.verticalGradient(*SKY_CITY.toTypedArray())
 
 /** 화면 바탕에 [scene]의 하늘을 깐다. 하늘은 화면 폭 기준 844px 높이까지 이어지고 그 아래는 흰색이다. */
 fun Modifier.firstRunSky(scene: FirstRunScene): Modifier =

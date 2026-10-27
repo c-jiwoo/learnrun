@@ -30,11 +30,13 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
 /**
  * 한 줄 입력 칸. 쉬고 있을 때는 오목한 `field` 면에 얇은 테두리, 초점이 가면 흰 면에 주요 테두리·`focusLip`·바깥 `focusRing`을 두른다.
  * [label]은 칸 위, [suffix]는 칸 안 오른쪽(단위·글자 수)에 둔다. [errorText]를 주면 칸 아래에 오류 문구를 두고 접근성 서비스에도 오류로 읽힌다.
+ * [minHeight]는 칸 높이다. 카드 안에 들어가는 낮은 칸은 `touchTarget`을 넘긴다.
  * [modifier]는 입력 칸 자체에 붙어 test tag와 텍스트 입력 동작을 그대로 받는다.
  */
 @Composable
@@ -50,6 +52,7 @@ fun LearnRunTextField(
     enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    minHeight: Dp = LearnRunTheme.sizes.field,
 ) {
     val showError = isError || errorText != null
     val colors = LearnRunTheme.colors
@@ -87,7 +90,7 @@ fun LearnRunTextField(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .heightIn(min = sizes.field)
+                            .heightIn(min = minHeight)
                             .then(
                                 if (active && !showError) {
                                     Modifier
@@ -128,7 +131,7 @@ fun LearnRunTextField(
     )
 }
 
-@Preview(name = "라벨 · 글자 수 · 비어 있음 · 오류")
+@Preview(name = "라벨 · 글자 수 · 비어 있음 · 오류 · 낮은 칸")
 @Composable
 private fun LearnRunTextFieldPreview() {
     PreviewScreen {
@@ -141,5 +144,6 @@ private fun LearnRunTextFieldPreview() {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         LearnRunTextField(value = "1", onValueChange = {}, label = "닉네임", isError = true)
+        LearnRunTextField(value = "", onValueChange = {}, placeholder = "예: 30", suffix = "분", minHeight = LearnRunTheme.sizes.touchTarget)
     }
 }

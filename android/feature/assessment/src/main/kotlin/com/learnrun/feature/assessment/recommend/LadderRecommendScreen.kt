@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,10 +53,12 @@ import com.learnrun.feature.assessment.AssessmentNote
 import com.learnrun.feature.assessment.AssessmentStepBar
 import com.learnrun.feature.assessment.FIRST_STAGE
 import com.learnrun.feature.assessment.R
+import com.learnrun.feature.assessment.SceneGlow
 import com.learnrun.feature.assessment.assessmentTopBarGap
 import com.learnrun.feature.assessment.durationText
 import com.learnrun.feature.assessment.firstZoneSky
 import com.learnrun.feature.assessment.goalText
+import com.learnrun.feature.assessment.sceneGlow
 
 object LadderRecommendTestTags {
     const val DEFAULT = "assessment_recommend_default"
@@ -299,7 +302,7 @@ private fun SceneHeader(
     val colors = LearnRunTheme.colors
     // 제목은 뒤로 키 줄 아래 lg만큼 띄운다(원본 top 108).
     val titleTop = assessmentTopBarGap() + LearnRunTheme.sizes.roundButton + spacing.lg
-    Box(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().sceneGlow(colors.surface, START_GLOW)) {
         // 원본처럼 안개 태그는 섬 장면 뒤에 깔려 구름에 조금 가린다.
         if (leadingTag != null) {
             LearnRunTag(
@@ -320,7 +323,7 @@ private fun SceneHeader(
             verticalArrangement = Arrangement.spacedBy(spacing.xs),
         ) {
             Text(text = eyebrow, style = LearnRunTheme.typography.labelSmall, color = colors.textStrong)
-            Text(text = title, style = LearnRunTheme.typography.display, color = colors.textPrimary)
+            Text(text = title, style = LearnRunTheme.typography.headlineLarge, color = colors.textPrimary)
         }
         if (trailingTag != null) {
             LearnRunTag(
@@ -330,6 +333,9 @@ private fun SceneHeader(
         }
     }
 }
+
+// 섬 왼쪽 구름 둘레 하늘에 번지는 빛.
+private val START_GLOW = SceneGlow(centerX = 0.3f, centerY = 0.48f, radius = 0.6f, squash = 0.45f, alpha = 0.55f)
 
 /** 카드 머리 한 줄. [struck]이 있으면 그 부분에 취소선을 긋는다(기본 16분 대신 14분). */
 private class AnnotatedText(
@@ -359,10 +365,12 @@ private fun StageCard(
                 .padding(horizontal = spacing.screenHorizontal)
                 .fillMaxWidth()
                 .enterUp(LearnRunTheme.motion.staggerMillis),
+        contentPadding =
+            PaddingValues(start = spacing.cardPadding, end = spacing.cardPadding, top = spacing.cardPadding, bottom = spacing.xxl),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
             ZoneEmblem(zone = (FIRST_STAGE - 1) / LearnRunZones.STAGES_PER_ZONE, size = LearnRunTheme.sizes.iconTile)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+            Column(modifier = Modifier.weight(1f)) {
                 val label =
                     buildAnnotatedString {
                         val at = eyebrow.struck?.let { eyebrow.text.indexOf(it) } ?: -1
@@ -389,11 +397,11 @@ private fun StageCard(
                     .fillMaxWidth()
                     .clip(LearnRunTheme.shapes.inset)
                     .background(colors.surfaceTint)
-                    .padding(horizontal = spacing.section, vertical = spacing.md),
+                    .padding(horizontal = spacing.section, vertical = spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.assessment_recommend_pace_label),
                     style = LearnRunTheme.typography.labelSmall,
@@ -416,7 +424,7 @@ private fun StageCard(
                 color = colors.primaryText,
             )
         }
-        Spacer(Modifier.height(spacing.md))
+        Spacer(Modifier.height(spacing.section))
         Text(text = reason, style = LearnRunTheme.typography.bodySmall, color = colors.textStrong)
     }
 }

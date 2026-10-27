@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,7 +17,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -65,7 +68,8 @@ fun FirstRunScaffold(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .statusBarsPadding()
+                                // 시안은 위 48dp(상태 표시줄 자리) 아래에 키를 둔다. 인셋이 그보다 작아도 그만큼은 비운다.
+                                .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets(top = spacing.xxl + spacing.md)))
                                 .padding(horizontal = spacing.xl, vertical = spacing.md),
                         horizontalArrangement = Arrangement.spacedBy(spacing.md),
                         verticalAlignment = Alignment.CenterVertically,
@@ -74,7 +78,7 @@ fun FirstRunScaffold(
                 }
             }
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.screenHorizontal),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.screenHorizontal).padding(top = spacing.xxs),
                 verticalArrangement = Arrangement.spacedBy(spacing.lg),
                 content = content,
             )
@@ -85,7 +89,7 @@ fun FirstRunScaffold(
                     Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(start = spacing.xl, end = spacing.xl, bottom = spacing.xl),
+                        .padding(start = spacing.xl, end = spacing.xl, bottom = spacing.xl + spacing.xs),
                 verticalArrangement = Arrangement.spacedBy(spacing.xxs),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 content = bottomBar,

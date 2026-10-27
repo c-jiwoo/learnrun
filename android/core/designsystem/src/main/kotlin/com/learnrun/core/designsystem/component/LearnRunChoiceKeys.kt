@@ -78,7 +78,13 @@ fun LearnRunChoiceKeys(
                         .clip(shape)
                         .background(face)
                         .selectable(selected = selected, role = Role.RadioButton) { onSelect(index) }
-                        .padding(horizontal = LearnRunTheme.spacing.xxs, vertical = LearnRunTheme.spacing.md),
+                        // 아래 lip이 키 높이에 더해지므로 아래 여백은 위보다 lip만큼 좁힌다.
+                        .padding(
+                            start = LearnRunTheme.spacing.xxs,
+                            end = LearnRunTheme.spacing.xxs,
+                            top = LearnRunTheme.spacing.md,
+                            bottom = LearnRunTheme.spacing.sm,
+                        ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
             ) {
