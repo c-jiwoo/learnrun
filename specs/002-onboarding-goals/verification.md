@@ -1,66 +1,41 @@
-# 002 온보딩 검증 기록
+# 002 온보딩 T083 검증 기록
 
-## 2026-10-26: 001 T152·T153 반영 후속 작업
+## 검증 범위
 
-기준: `origin/dev` `6bd22bda`. 기반 동기화는 JVM·Robolectric in-memory Room으로, T098 설정 화면은 API 36 에뮬레이터에서 검증했다. 실제 기기의 비행기 모드·재설치, 실행 중인 서버와의 통신은 확인하지 않았다.
+MR !191은 T083의 오프라인 온보딩 동기화·복원 테스트를 보강하고 검증 결과를 기록한다. T092 구현과 완료 체크는 이미 병합된 [P2 MR !189](https://lab.ssafy.com/s15-final/S15P31E104/-/merge_requests/189)의 책임이며, 이 MR에서 다시 완료 처리하지 않는다.
 
-| 검증 | 결과 |
-| --- | --- |
-| `OnboardingRepositoryImplTest` | 22개 통과. 단계 저장의 프로필·진행 상태·outbox 트랜잭션, 완료·이어 가기 |
-| `OnboardingCompleteTest` | 8개 통과. 필수 입력과 완료 조건 |
-| `OnboardingOfflineSyncTest` (`src/testFake`) | 5개 통과. 오프라인 전체 저장 후 profile → onboarding 전송, 서버·Room 진행 상태 일치, 빈 DB에서 완료 복원, 409 서버 우선 병합, 완료 422 후 입력 복귀, 응답 유실 재전송, 늦은 ack의 새 로컬 값 보존 |
-| `GoalChangePlannerTest` | 15개 통과. 목표 즉시 patch, null 목표 허용, 이전 축·목표 예약 취소, 주간 빈도 예약·적용일 |
-| `GoalSettingsRepositoryImplTest` | 9개 통과. patch·취소·주간 빈도 예약의 원자성, 검증·DB 실패 시 전체 롤백 |
-| `FakeFoundationApiTest` | 9개 통과. 스테이지 전 주간 빈도 직접 변경 허용, 스테이지 뒤 주간 빈도만 422, 축·목표 patch 허용 |
-| `SyncCoordinatorTest` | 31개 통과. 기존 outbox 전송·등록 종류 회귀 검사 |
-| `:core:data:compileServerDebugKotlin` | 통과 |
-| `:app:compileFakeDebugJavaWithJavac`·`:app:hiltJavaCompileFakeDebug` | 통과. 새 온보딩 mutation의 실제 앱 Hilt 멀티바인딩 확인 |
-| 변경 영역 ktlint format | 통과 |
-| `GoalSettingsViewModelTest` | T098 반영 후 9개 통과. 이전 예약 숨김·자동 정리, 빈 목표 즉시 저장, 주간 빈도 예약·취소, 동시 저장 결과, 변경 없음 처리. 개정 전 테스트 실패 2건 해소 |
-| `:feature:onboarding:testDebugUnitTest` | 전체 25개 통과(ViewModel 테스트 9개 포함) |
-| `GoalSettingsScreenTest` | API 36 `LearnRun002Api36` 에뮬레이터에서 10개 통과·실패 0·건너뜀 0. 실제 선택·입력·저장·예약 취소·결과 문구와 이전 축·목표 예약 숨김 확인 |
+기존 문서에 섞여 있던 U2·U5 결과는 각 MR의 검증 기록을 참조한다. 해당 기록은 당시 실행한 결과이며, !191에서 재실행한 결과가 아니다.
 
-실행 명령:
+- [U2 MR !192](https://lab.ssafy.com/s15-final/S15P31E104/-/merge_requests/192): T093 프로필 목표 범위 통합 검증.
+- [U5 MR !190](https://lab.ssafy.com/s15-final/S15P31E104/-/merge_requests/190): T095~T099 목표·주간 빈도 변경 검증. 분리 전 API 36 에뮬레이터의 `GoalSettingsScreenTest` 10개 통과 기록과 분리 후 미재실행 사실도 해당 MR에 있다.
+- P2의 과거 66개 통과 기록은 !189에 있다. 아래 최신 T083 결과와 합산하지 않는다.
+
+## 2026-10-27: 최신 dev 병합 후 T083 재검증
+
+기준 dev: `6a54c215`. !191의 기존 수정 `a5b83e15`에 해당 dev를 병합한 상태에서 실행한다. 테스트 위치는 `android/core/data/src/testFake/kotlin/com/learnrun/core/data/onboarding/OnboardingOfflineSyncTest.kt`다.
 
 ```powershell
-.\gradlew.bat :core:data:testFakeDebugUnitTest --tests '*Onboarding*Test' --tests '*GoalSettingsRepositoryImplTest' --tests '*FakeFoundationApiTest' --tests '*SyncCoordinatorTest' :core:domain:test --tests '*GoalChangePlannerTest' :core:data:compileServerDebugKotlin --console=plain
-.\gradlew.bat :feature:onboarding:testDebugUnitTest :feature:onboarding:assembleDebugAndroidTest --console=plain
-.\gradlew.bat :feature:onboarding:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.learnrun.feature.onboarding.settings.GoalSettingsScreenTest' --console=plain
+# android/에서 실행
+.\gradlew.bat :core:data:testFakeDebugUnitTest --tests '*OnboardingOfflineSyncTest' --console=plain
+.\gradlew.bat :core:data:ktlintCheck --console=plain
 ```
 
-온보딩 API는 현재 `changeSeq`를 내려주지 않는다(`OnboardingProgressService`의 change log 제외 정책). 따라서 서버가 주는 `revision`·`updatedAt`을 반영하고 `changeSeq`는 null로 유지한다. 확장 응답에 `changeSeq`가 있으면 함께 보관하도록 했으며, 늦은 ack 테스트에서 확인한다.
+결과: `OnboardingOfflineSyncTest` 30개 통과, 실패 0, 오류 0, 건너뜀 0. Gradle 빌드 성공을 확인했다. 개수는 `core/data/build/test-results/testFakeDebugUnitTest/TEST-com.learnrun.core.data.onboarding.OnboardingOfflineSyncTest.xml` 기준이다.
 
-설치돼 있던 API 37 이미지에서는 Espresso의 `InputManager.getInstance` 호출이 `NoSuchMethodException`으로 실패했다. Google 공식 AOSP API 36 이미지(revision 2)를 임시 폴더에 다운로드해 체크섬을 검증하고, 테스트 전용 AVD에서 다시 실행했다. 프로젝트의 SDK·테스트 의존성과 기존 AVD 설정은 바꾸지 않았다.
+`:core:data:ktlintCheck`도 통과했다.
 
-T098은 Figma MCP 부재에 대해 사용자 확인을 받고 기존 화면 구조·스타일을 유지한 채 완료했다. 전체 검증 T089는 완료 처리하지 않는다.
+### 확인하는 동작
 
-## 2026-10-26: 001 T156 병합 이후 T093·T099
+- 네트워크 전송 없이 단계와 완료 상태를 로컬 Room·outbox에 먼저 저장한다.
+- 동기화 시 profile PATCH를 onboarding PUT보다 먼저 보내고 대기 행을 비운다.
+- `GET /me/profile` 응답과 Room `userProfile`을 각각 도메인 모델로 변환해 전체 값을 비교한다. 경험·러닝 답변·축·목표·주간 빈도뿐 아니라 프로필의 나머지 필드도 비교에 포함한다. `revision`·`updatedAt`도 각각 비교한다.
+- `GET /me/onboarding`의 진행 상태와 Room 값, `revision`·`updatedAt`이 같은지 확인한다.
+- fake 서버 상태를 유지하고 빈 계정 DB를 다시 연 뒤 완료 상태가 복원되고 `resumeStep()`이 null인지 확인한다.
 
-`git fetch origin`으로 받은 `origin/dev` `e5fda6d2`에서 T156 완료와 `ProfileService.checkGoalRange` 연결을 확인하고 작업 브랜치에 병합했다. 공용 표본을 실제 PATCH 요청으로 보내고 MockMvc·embedded PostgreSQL 16으로 저장 결과까지 검사했다.
+### 검증 한계와 남은 작업
 
-| 검증 | 결과 |
-| --- | --- |
-| `GoalInputPolicyIntegrationTest` (T093) | 29개 통과. 공용 달리기 목표 표본 26개, 부분 PATCH의 병합 후 범위 검사, 거절된 mutationId 수정 후 재시도, RECORD 거리 누락의 선행 400 검증 |
-| `GoalChangeReservationPolicyTest` (T099) | 10개 통과. 스테이지 뒤 범위 안 목표는 200·범위 밖 목표는 422와 오류 필드, 주간 빈도는 422 RESERVATION_REQUIRED, null 목표 허용, 예약 미생성·거절 시 일부 적용 방지 |
-| `GoalInputPolicyTest` | 공용 입력 표본 39개 통과 |
-| `ProfileGoalRangeTest` (001 T156) | 7개 통과 |
-| 변경 테스트 파일 Spotless 검사 | 통과 |
+JVM·Robolectric(API 36), in-memory Room, `FakeFoundationApi`·`FakeOnboardingApi`로 검증한다. 실제 기기의 비행기 모드 전환, 앱 삭제·재설치, 로그인 후 화면 이동, 실행 중인 서버와의 통신은 검증하지 않는다. 빈 DB에서 완료 상태가 복원되는 테스트를 실제 재설치 후 온보딩 화면 미표시까지 확인한 것으로 해석하지 않는다.
 
-합계 85개 통과·실패 0·건너뜀 0. T093·T099의 T156 의존성은 해소됐다. 현재 체중 자체의 검사는 011 책임으로 PATCH 범위 검사에서 제외한다는 001 정책을 유지하고, WEIGHT 표본 전체의 정책 정합성은 `GoalInputPolicyTest`에서 확인한다.
+T083 체크는 위 자동 테스트 범위의 완료를 뜻한다. quickstart 6-3·6-4의 실제 기기·실서버·화면 시나리오까지 완료했다는 뜻은 아니다. 이 검증은 전체 quickstart 실행(T089)에 남아 있으며 T089는 미완료로 유지한다. T085·T086·T088도 이 MR의 완료 범위에 포함하지 않는다.
 
-```powershell
-.\gradlew.bat test --tests '*GoalInputPolicyIntegrationTest' --tests '*GoalChangeReservationPolicyTest' --tests '*ProfileGoalRangeTest' --tests '*GoalInputPolicyTest' --console=plain
-```
-
-## 2026-10-26: 브랜치 분리 후 재검증
-
-P2(T092·T083 테스트), U2(T093), U5(T095~T099)를 나눈 뒤 각 브랜치에 `origin/dev` `89369f55`를 병합하고 다시 돌렸다.
-
-| 브랜치 | 검증 | 결과 |
-| --- | --- | --- |
-| P2 | `:core:data:testFakeDebugUnitTest` `*Onboarding*Test`·`*SyncCoordinatorTest`, `:app:hiltJavaCompileFakeDebug`, ktlint | 66개 통과. `OnboardingOfflineSyncTest` ktlint 위반 3건 정리 |
-| U2 | `GoalInputPolicyIntegrationTest`·`GoalInputPolicyTest`·`ProfileGoalRangeTest`, Spotless | 75개 통과 |
-| U5 | `GoalChangePlannerTest`·`GoalSettingsRepositoryImplTest`·`FakeFoundationApiTest`·`GoalSettings*`(onboarding JVM), `:app:hiltJavaCompileFakeDebug`, ktlint | 42개 통과 |
-| U5 | `GoalChangeReservationPolicyTest`·`ProfileGoalRangeTest`, Spotless | 17개 통과 |
-
-에뮬레이터 `GoalSettingsScreenTest`는 다시 돌리지 않았다.
+온보딩 API는 현재 `changeSeq`를 내려주지 않는다. `revision`·`updatedAt`을 반영하고 `changeSeq`는 null로 유지하며, 확장 응답에 `changeSeq`가 있으면 저장하는 경로는 늦은 ack 테스트에서 확인한다.
