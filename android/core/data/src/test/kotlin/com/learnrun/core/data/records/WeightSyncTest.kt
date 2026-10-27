@@ -187,6 +187,162 @@ class WeightSyncTest {
             }
         }
 
+    @Test fun `WEIGHT_SYNC bounded rescan resumes after restart until late HC canonical is applied`() =
+        runTest {
+            repository.upsertFromHealthConnect(listOf(HealthConnectWeight("hc-late", clock.now(), null, 70.123)))
+            val pending = queued().single()
+            val owner = account.userId.toString()
+            val original = account.db.weightRecordDao().get(owner, pending.entityId)!!
+            val canonical = dto(original).copy(id = UUID.randomUUID(), weightKg = 71.123)
+            account.db.syncCursorDao().upsert(SyncCursorEntity(owner, "weights", "previous-high", null))
+            val requested = mutableListOf<String?>()
+            var pushes = 0
+            val api =
+                object : WeightApi {
+                    override suspend fun sync(body: WeightBatchDto): Response<BatchResultDto> {
+                        assertEquals(
+                            NetworkJson.json.decodeFromString(WeightMutationDto.serializer(), pending.payload),
+                            body.items.single(),
+                        )
+                        pushes++
+                        return Response.success(
+                            NetworkJson.json.decodeFromString(BatchResultDto.serializer(), ack(pending, canonical.id, "DUPLICATE")),
+                        )
+                    }
+
+                    override suspend fun list(
+                        cursor: String?,
+                        limit: Int,
+                    ): Response<WeightPageDto> {
+                        requested += cursor
+                        val offset = cursor?.toInt() ?: 0
+                        val rows =
+                            if (offset < 10_000) {
+                                (offset until offset + 100).map { index ->
+                                    canonical.copy(id = UUID.randomUUID(), externalRecordId = "history-$index")
+                                }
+                            } else {
+                                listOf(canonical)
+                            }
+                        return Response.success(WeightPageDto(rows, (offset + rows.size).toString(), offset < 10_000))
+                    }
+                }
+            sync(api).run(account.db, account.userId)
+            assertEquals(pending, queued().single())
+            assertEquals(original, account.db.weightRecordDao().get(owner, original.id))
+            val savedCursor =
+                account.db
+                    .syncCursorDao()
+                    .get(owner, "weights")!!
+                    .cursor
+            val firstPassRequests = requested.size
+
+            sync(api).run(account.db, account.userId)
+            assertEquals(savedCursor, requested[firstPassRequests])
+            assertEquals(2, pushes)
+            assertTrue(queued().isEmpty())
+            assertNull(account.db.weightRecordDao().get(owner, original.id))
+            val saved = account.db.weightRecordDao().get(owner, canonical.id.toString())!!
+            assertEquals(canonical, dto(saved))
+            assertEquals(SyncState.SYNCED, saved.syncState)
+            assertNull(account.db.syncCursorDao().get(owner, "weights_rescan"))
+            assertEquals(
+                10_001,
+                account.db
+                    .weightRecordDao()
+                    .listAll(owner)
+                    .size,
+            )
+        }
+
+    @Test fun `WEIGHT_SYNC interrupted rescan preserves progress and terminal failure rolls back canonical and marker`() =
+        runTest {
+            repository.upsertFromHealthConnect(listOf(HealthConnectWeight("hc-interrupted", clock.now(), null, 70.123)))
+            val pending = queued().single()
+            val owner = account.userId.toString()
+            val original = account.db.weightRecordDao().get(owner, pending.entityId)!!
+            val canonical = dto(original).copy(id = UUID.randomUUID(), weightKg = 71.123)
+            val history =
+                (0 until 100).map { index ->
+                    canonical.copy(id = UUID.randomUUID(), externalRecordId = "history-$index")
+                }
+            val requested = mutableListOf<String?>()
+            var interrupted = false
+            val api =
+                object : WeightApi {
+                    override suspend fun sync(body: WeightBatchDto): Response<BatchResultDto> {
+                        assertEquals(
+                            NetworkJson.json.decodeFromString(WeightMutationDto.serializer(), pending.payload),
+                            body.items.single(),
+                        )
+                        return Response.success(
+                            NetworkJson.json.decodeFromString(BatchResultDto.serializer(), ack(pending, canonical.id, "DUPLICATE")),
+                        )
+                    }
+
+                    override suspend fun list(
+                        cursor: String?,
+                        limit: Int,
+                    ): Response<WeightPageDto> {
+                        requested += cursor
+                        if (cursor == null) return Response.success(WeightPageDto(history, "resume", true))
+                        if (!interrupted) {
+                            interrupted = true
+                            throw IOException("connection lost")
+                        }
+                        return Response.success(WeightPageDto(listOf(canonical), "end", false))
+                    }
+                }
+            sync(api).run(account.db, account.userId)
+            assertEquals(
+                "resume",
+                account.db
+                    .syncCursorDao()
+                    .get(owner, "weights")!!
+                    .cursor,
+            )
+            assertTrue(account.db.syncCursorDao().get(owner, "weights_rescan") != null)
+            assertEquals(pending, queued().single())
+            val beforeProfile = account.db.userProfileDao().get(owner)
+            account.failOn("sync_cursors", "DELETE", "OLD.stream = 'weights_rescan'")
+            sync(api).run(account.db, account.userId)
+            assertEquals("resume", requested.last())
+            assertEquals(
+                "resume",
+                account.db
+                    .syncCursorDao()
+                    .get(owner, "weights")!!
+                    .cursor,
+            )
+            assertTrue(account.db.syncCursorDao().get(owner, "weights_rescan") != null)
+            assertEquals(pending, queued().single())
+            assertEquals(original, account.db.weightRecordDao().get(owner, original.id))
+            assertNull(account.db.weightRecordDao().get(owner, canonical.id.toString()))
+            assertEquals(beforeProfile, account.db.userProfileDao().get(owner))
+            account.clearFailures("sync_cursors", "DELETE")
+
+            sync(api).run(account.db, account.userId)
+            assertEquals(listOf(null, "resume", "resume", "resume"), requested)
+            assertTrue(queued().isEmpty())
+            assertNull(account.db.weightRecordDao().get(owner, original.id))
+            assertEquals(
+                canonical.weightKg,
+                account.db
+                    .weightRecordDao()
+                    .get(owner, canonical.id.toString())!!
+                    .weightKg,
+                0.0,
+            )
+            assertEquals(
+                "end",
+                account.db
+                    .syncCursorDao()
+                    .get(owner, "weights")!!
+                    .cursor,
+            )
+            assertNull(account.db.syncCursorDao().get(owner, "weights_rescan"))
+        }
+
     @Test fun `WEIGHT_SYNC partial rejection keeps original and sends remaining manual`() =
         runTest {
             val stored = manual()

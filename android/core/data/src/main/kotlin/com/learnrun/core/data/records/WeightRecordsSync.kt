@@ -105,8 +105,16 @@ class WeightRecordsSync
                     val result = response.body()?.results?.singleOrNull { it.mutationId == mutation.mutationId }
                     if (response.isSuccessful && result?.status in setOf("APPLIED", "DUPLICATE")) {
                         acknowledged[row.mutationId] = checkNotNull(result).entityId.toString()
-                        // HC의 canonical 행이 기존 cursor보다 오래될 수 있어 전체 원본을 다시 받는다.
-                        databases.withOpened(opened) { db.syncCursorDao().delete(owner, STREAM) } ?: return
+                        // HC 원본을 찾는 재스캔은 한 번만 시작하고, 중단 뒤에는 저장한 cursor부터 잇는다.
+                        databases.withOpened(opened) {
+                            db.withTransaction {
+                                val cursors = db.syncCursorDao()
+                                if (cursors.get(owner, RESCAN_STREAM) == null) {
+                                    cursors.upsert(SyncCursorEntity(owner, RESCAN_STREAM, null, null))
+                                    cursors.delete(owner, STREAM)
+                                }
+                            }
+                        } ?: return
                     } else {
                         val code =
                             result?.error?.error?.code ?: response.errorBody()?.string()?.let {
@@ -203,6 +211,7 @@ class WeightRecordsSync
                             }
                             profile.update(db, userId)
                             db.syncCursorDao().upsert(SyncCursorEntity(owner, STREAM, page.nextCursor, null))
+                            if (!page.hasMore) db.syncCursorDao().delete(owner, RESCAN_STREAM)
                         }
                     } ?: return
                     cursor = page.nextCursor
@@ -231,5 +240,6 @@ class WeightRecordsSync
 
         companion object {
             const val STREAM = "weights"
+            private const val RESCAN_STREAM = "weights_rescan"
         }
     }
