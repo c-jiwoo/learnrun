@@ -13,10 +13,8 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.SyncCoordinator
-import com.learnrun.feature.foundation.account.AccountDeletionScreen
 import com.learnrun.feature.foundation.account.AccountViewModel
-import com.learnrun.feature.foundation.account.LogoutScreen
-import com.learnrun.feature.foundation.account.NicknameChangeScreen
+import com.learnrun.feature.foundation.account.ProfileScreen
 import com.learnrun.feature.foundation.signup.ConsentDocument
 import com.learnrun.feature.foundation.signup.ConsentDocumentSource
 import com.learnrun.feature.foundation.signup.CredentialRequestResult
@@ -109,17 +107,13 @@ fun SignupDestination(
     SignupRoute(viewModel = viewModel, onFinished = { onFinished(it == SignupResult.SIGNED_UP) })
 }
 
-/** 설정 계정 그룹 항목(T098). 계정 그룹이 아닌 항목은 그리지 않는다. */
+/** 설정 계정 그룹 항목(T098). 프로필 화면에서 닉네임·로그아웃·계정 삭제를 한다. 계정 그룹이 아닌 항목은 그리지 않는다. */
 @Composable
 fun AccountDestination(
     dependencies: FoundationDependencies,
     item: SettingsItem,
+    onBack: () -> Unit,
 ) {
     val viewModel = viewModel { AccountViewModel(dependencies.auth, dependencies.profiles, dependencies.sync) }
-    when (item) {
-        SettingsItem.NICKNAME -> NicknameChangeScreen(viewModel)
-        SettingsItem.LOGOUT -> LogoutScreen(viewModel)
-        SettingsItem.DELETE_ACCOUNT -> AccountDeletionScreen(viewModel)
-        else -> Unit
-    }
+    if (item == SettingsItem.PROFILE) ProfileScreen(viewModel, onBack = onBack)
 }

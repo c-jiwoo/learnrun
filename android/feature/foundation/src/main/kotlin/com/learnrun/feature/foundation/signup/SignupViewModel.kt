@@ -68,7 +68,9 @@ data class SignupUiState(
 )
 
 /**
- * 로그인 → 닉네임 → 생년월일 → 동의 → 가입(T096·T097).
+ * 로그인 → 닉네임 → 동의 → 가입(T096·T097). [askBirthDate]가 true면 닉네임 다음에 생년월일을 받는다.
+ * 지금은 Figma 흐름대로 생년월일 단계를 건너뛰고(테스트용) 가입 요청에는 [FirstRunDemo.BIRTH_DATE]를 담는다.
+ * 생년월일 검증 코드는 단계를 다시 붙일 때를 위해 그대로 둔다.
  * 가입 중간 상태는 메모리에만 둔다. 앱이 종료되면 처음(로그인)부터, 닉네임은 빈 값으로 다시 시작하고(spec Edge Cases)
  * 서버에는 마지막 단계에서 한 번에 보내므로 반쯤 만든 계정이 남지 않는다.
  */
@@ -77,6 +79,7 @@ class SignupViewModel(
     private val credentials: GoogleCredentialRequester,
     private val consentDocuments: ConsentDocumentSource,
     private val clock: Clock = SystemClock,
+    private val askBirthDate: Boolean = false,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(SignupUiState())
     val state: StateFlow<SignupUiState> = mutableState.asStateFlow()
@@ -114,7 +117,12 @@ class SignupViewModel(
             mutableState.update { it.copy(nicknameError = NicknameError.LENGTH) }
             return
         }
-        mutableState.update { it.copy(nickname = normalized, step = SignupStep.BIRTH_DATE) }
+        if (askBirthDate) {
+            mutableState.update { it.copy(nickname = normalized, step = SignupStep.BIRTH_DATE) }
+            return
+        }
+        mutableState.update { it.copy(nickname = normalized, step = SignupStep.CONSENT) }
+        loadDocuments()
     }
 
     /** 숫자 8자리(YYYYMMDD)만 받는다. 구분 기호는 지운다. */
@@ -162,7 +170,9 @@ class SignupViewModel(
             mutableState.update { it.copy(showConsentRejected = true) }
             return
         }
-        val birthDate = parseBirthDate(current.birthDate) ?: return mutableState.update { it.copy(step = SignupStep.BIRTH_DATE) }
+        val birthDate =
+            parseBirthDate(current.birthDate)
+                ?: if (askBirthDate) return mutableState.update { it.copy(step = SignupStep.BIRTH_DATE) } else FirstRunDemo.BIRTH_DATE
         val aiVersion = versionOf(ConsentKind.AI_FEEDBACK)
         val trainingVersion = versionOf(ConsentKind.TRAINING)
         // 문구를 아직 못 받았으면 받는 것부터 다시 한다. 가입 요청에는 두 동의의 현재 버전이 다 있어야 한다(openapi Signup).
@@ -201,7 +211,10 @@ class SignupViewModel(
             SignupStep.LOGIN -> Unit
             SignupStep.NICKNAME -> cancelSignup()
             SignupStep.BIRTH_DATE -> mutableState.update { it.copy(step = SignupStep.NICKNAME, problem = null) }
-            SignupStep.CONSENT -> mutableState.update { it.copy(step = SignupStep.BIRTH_DATE, problem = null) }
+            SignupStep.CONSENT -> {
+                val previous = if (askBirthDate) SignupStep.BIRTH_DATE else SignupStep.NICKNAME
+                mutableState.update { it.copy(step = previous, problem = null) }
+            }
         }
     }
 

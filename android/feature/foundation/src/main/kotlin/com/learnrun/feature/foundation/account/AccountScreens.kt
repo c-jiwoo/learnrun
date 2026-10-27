@@ -1,207 +1,647 @@
 package com.learnrun.feature.foundation.account
 
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunAlertDialog
-import com.learnrun.core.designsystem.component.LearnRunConfirmDialog
-import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.component.LearnRunAvatar
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunCautionButton
+import com.learnrun.core.designsystem.component.LearnRunCheckBox
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
+import com.learnrun.core.designsystem.component.LearnRunPill
+import com.learnrun.core.designsystem.component.LearnRunPillTone
+import com.learnrun.core.designsystem.component.LearnRunSettingsCard
+import com.learnrun.core.designsystem.component.LearnRunSettingsPage
+import com.learnrun.core.designsystem.component.LearnRunSettingsRow
+import com.learnrun.core.designsystem.component.LearnRunSheet
+import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.component.diorama.SettingsKey
+import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
+import com.learnrun.core.designsystem.component.diorama.SettingsObject
+import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
+import com.learnrun.core.designsystem.component.floating
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.model.User
 import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.R
+import com.learnrun.core.designsystem.R as DesignR
 
 object AccountTestTags {
     const val NICKNAME_FIELD = "account_nickname_field"
     const val NICKNAME_SAVE = "account_nickname_save"
     const val NICKNAME_SAVED = "account_nickname_saved"
+    const val WEIGHT_FIELD = "account_weight_field"
     const val LOGOUT = "account_logout"
     const val UPLOAD_FIRST = "account_logout_upload_first"
     const val KEEP_LOCAL = "account_logout_keep_local"
     const val DELETE = "account_delete"
+    const val DELETE_CONTINUE = "account_delete_continue"
+    const val LOGOUT_ONLY = "account_delete_logout_only"
+    const val DELETE_ACKNOWLEDGE = "account_delete_acknowledge"
+    const val DELETE_CONFIRM = "account_delete_confirm"
 }
 
-/** 설정 > 닉네임 변경(FR-002). */
+// 계정 삭제 확인은 두 단계다(FR-004).
+private const val DELETION_STEPS = 2
+
+private val deletionFacts =
+    listOf(R.string.account_delete_fact_data, R.string.account_delete_fact_login, R.string.account_delete_fact_purge)
+
+/**
+ * 설정 > 프로필(FR-002·FR-004, 디자인 177~180). 닉네임·체중·로그인 계정과 로그아웃·계정 삭제를 한 화면에 둔다.
+ * 닉네임은 키보드 완료나 "저장"으로 저장한다. 로그아웃과 계정 삭제 확인은 이 화면 위 시트로 올린다.
+ * [extras]가 null이면 아직 저장소가 없는 지형·단계·체중·로그인 계정을 [AccountDemo] 값으로 채운다. 체중 입력은 화면 안 상태다.
+ */
 @Composable
-fun NicknameChangeScreen(
+fun ProfileScreen(
     viewModel: AccountViewModel,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    extras: ProfileExtras? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    AccountPage(title = R.string.account_nickname_title, modifier = modifier) {
-        OutlinedTextField(
-            value = state.nickname,
-            onValueChange = viewModel::onNicknameChange,
-            singleLine = true,
-            isError = state.nicknameError != null,
-            supportingText =
-                when {
-                    state.nicknameError != null -> {
-                        { Text(stringResource(R.string.signup_nickname_error_length)) }
-                    }
-
-                    state.nicknameSaved -> {
-                        {
-                            Text(
-                                stringResource(R.string.account_nickname_saved),
-                                modifier = Modifier.testTag(AccountTestTags.NICKNAME_SAVED),
-                            )
-                        }
-                    }
-
-                    else -> {
-                        null
-                    }
+    val values = extras ?: AccountDemo.profile
+    LearnRunSettingsPage(
+        title = stringResource(R.string.profile_title),
+        onBack = onBack,
+        backContentDescription = stringResource(R.string.profile_back),
+        modifier = modifier,
+        overlay = {
+            LogoutSheets(state, viewModel)
+            DeletionSheets(state, viewModel)
+        },
+    ) {
+        AvatarHeader(nickname = state.nickname, extras = values)
+        NicknameCard(state, viewModel)
+        WeightCard(values)
+        LearnRunSettingsCard {
+            LearnRunSettingsRow(
+                title = stringResource(R.string.profile_login_account),
+                description = values.accountProvider,
+                trailing = {
+                    Text(text = values.accountEmail, style = LearnRunTheme.typography.bodySmall, color = LearnRunTheme.colors.textSecondary)
                 },
-            label = { Text(stringResource(R.string.signup_nickname_label)) },
-            modifier = Modifier.fillMaxWidth().testTag(AccountTestTags.NICKNAME_FIELD),
-        )
-        LearnRunPrimaryButton(
-            text = stringResource(R.string.account_nickname_save),
-            onClick = viewModel::saveNickname,
-            enabled = !state.busy,
-            modifier = Modifier.testTag(AccountTestTags.NICKNAME_SAVE),
-        )
+            )
+            ActionRow(
+                text = R.string.account_logout_button,
+                icon = DesignR.drawable.ic_lucide_log_out,
+                color = LearnRunTheme.colors.textPrimary,
+                iconTint = LearnRunTheme.colors.textSecondary,
+                enabled = !state.busy,
+                onClick = viewModel::requestLogout,
+                tag = AccountTestTags.LOGOUT,
+            )
+            ActionRow(
+                text = R.string.account_delete_button,
+                icon = DesignR.drawable.ic_lucide_trash,
+                color = LearnRunTheme.colors.cautionText,
+                iconTint = LearnRunTheme.colors.cautionText,
+                enabled = !state.busy,
+                onClick = viewModel::startDeletion,
+                tag = AccountTestTags.DELETE,
+            )
+        }
     }
     ProblemDialog(state.problem.takeIf { state.logoutDialog == null }, onDismiss = viewModel::dismissProblem)
 }
 
-/** 설정 > 로그아웃(FR-004). 미반영 기록이 있으면 올릴지 기기에 둘지 고르게 한다(spec Edge Cases). */
+/** 머리 소품 자리의 아바타 키캡. 오른쪽 위에 지형·단계 알약을 붙이고 아래에 바닥 그림자를 깐다. */
 @Composable
-fun LogoutScreen(
-    viewModel: AccountViewModel,
-    modifier: Modifier = Modifier,
+private fun AvatarHeader(
+    nickname: String,
+    extras: ProfileExtras,
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    AccountPage(title = R.string.account_logout_title, modifier = modifier) {
-        Text(text = stringResource(R.string.account_logout_message), style = MaterialTheme.typography.bodyLarge)
-        LearnRunPrimaryButton(
-            text = stringResource(R.string.account_logout_button),
-            onClick = viewModel::requestLogout,
-            enabled = !state.busy,
-            modifier = Modifier.testTag(AccountTestTags.LOGOUT),
-        )
-    }
-    when (state.logoutDialog) {
-        LogoutDialog.CONFIRM -> {
-            LearnRunConfirmDialog(
-                title = stringResource(R.string.account_logout_confirm_title),
-                message = stringResource(R.string.account_logout_message),
-                confirmText = stringResource(R.string.account_logout_button),
-                dismissText = stringResource(R.string.account_cancel),
-                onConfirm = { viewModel.logout(UnsyncedPolicy.UPLOAD_FIRST) },
-                onDismiss = viewModel::dismissLogout,
+    val sizes = LearnRunTheme.sizes
+    val spacing = LearnRunTheme.spacing
+    // 머리 소품 칸 높이에서 카드 사이 간격을 빼 다른 설정 화면과 카드 시작 높이를 맞춘다.
+    Box(Modifier.fillMaxWidth().height(sizes.settingsHeader - spacing.xl), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.floating()) {
+                LearnRunAvatar(initial = nickname.take(1), modifier = Modifier.padding(top = spacing.lg))
+                LearnRunPill(
+                    text = stringResource(R.string.profile_place, extras.zoneName, extras.stage),
+                    tone = LearnRunPillTone.INVERSE,
+                    modifier = Modifier.offset(x = sizes.avatar),
+                )
+            }
+            Box(
+                Modifier
+                    .padding(top = spacing.sm)
+                    .width(sizes.avatar + spacing.lg)
+                    .height(spacing.section)
+                    .clip(LearnRunTheme.shapes.circle)
+                    .background(LearnRunTheme.colors.line),
             )
-        }
-
-        LogoutDialog.UNSYNCED -> {
-            LogoutChoiceDialog(
-                title = R.string.account_logout_unsynced_title,
-                message = R.string.account_logout_unsynced_message,
-                uploadText = R.string.account_logout_upload_first,
-                viewModel = viewModel,
-            )
-        }
-
-        LogoutDialog.UPLOAD_FAILED -> {
-            LogoutChoiceDialog(
-                title = R.string.account_logout_upload_failed_title,
-                message = R.string.account_logout_upload_failed_message,
-                uploadText = R.string.signup_retry,
-                viewModel = viewModel,
-            )
-        }
-
-        null -> {
-            Unit
         }
     }
 }
 
-/** 설정 > 계정 삭제(FR-004). 두 번 확인한 뒤에만 서버에 확정한다. */
 @Composable
-fun AccountDeletionScreen(
+private fun NicknameCard(
+    state: AccountUiState,
     viewModel: AccountViewModel,
-    modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    AccountPage(title = R.string.account_delete_title, modifier = modifier) {
-        Text(text = stringResource(R.string.account_delete_message), style = MaterialTheme.typography.bodyLarge)
-        LearnRunPrimaryButton(
-            text = stringResource(R.string.account_delete_button),
-            onClick = viewModel::startDeletion,
-            enabled = !state.busy,
-            modifier = Modifier.testTag(AccountTestTags.DELETE),
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    // 마지막으로 저장한(처음 연) 닉네임. 바뀌었을 때만 저장 링크를 보인다.
+    var saved by remember { mutableStateOf(state.nickname) }
+    LaunchedEffect(state.nicknameSaved) { if (state.nicknameSaved) saved = state.nickname }
+    val dirty = state.nickname != saved && !state.nicknameSaved
+    ProfileFieldCard(
+        label = stringResource(R.string.signup_nickname_label),
+        trailing =
+            if (dirty) {
+                {
+                    LearnRunTextLink(
+                        text = stringResource(R.string.account_nickname_save),
+                        onClick = viewModel::saveNickname,
+                        enabled = !state.busy,
+                        modifier = Modifier.height(LearnRunTheme.sizes.icon).testTag(AccountTestTags.NICKNAME_SAVE),
+                    )
+                }
+            } else {
+                null
+            },
+    ) {
+        val errorText = stringResource(R.string.signup_nickname_error_length)
+        InsetField(
+            value = state.nickname,
+            onValueChange = viewModel::onNicknameChange,
+            suffix =
+                stringResource(
+                    R.string.account_nickname_count,
+                    state.nickname.codePointCount(0, state.nickname.length),
+                    User.NICKNAME_LENGTH.last,
+                ),
+            isError = state.nicknameError != null,
+            onDone = viewModel::saveNickname,
+            modifier =
+                Modifier
+                    .testTag(AccountTestTags.NICKNAME_FIELD)
+                    .semantics { if (state.nicknameError != null) error(errorText) },
+        )
+        val (help, color, tag) =
+            when {
+                state.nicknameError != null -> Triple(R.string.signup_nickname_error_length, colors.cautionText, null)
+                state.nicknameSaved -> Triple(R.string.account_nickname_saved, colors.successText, AccountTestTags.NICKNAME_SAVED)
+                else -> Triple(R.string.account_nickname_help, colors.textSecondary, null)
+            }
+        Text(
+            text = stringResource(help),
+            style = LearnRunTheme.typography.caption,
+            color = color,
+            modifier = Modifier.padding(top = spacing.sm).then(if (tag != null) Modifier.testTag(tag) else Modifier),
         )
     }
-    when (state.deletionStep) {
-        DeletionStep.FIRST_CONFIRM -> {
-            LearnRunConfirmDialog(
-                title = stringResource(R.string.account_delete_first_title),
-                message = stringResource(R.string.account_delete_first_message),
-                confirmText = stringResource(R.string.account_delete_continue),
-                dismissText = stringResource(R.string.account_cancel),
-                onConfirm = viewModel::confirmDeletionFirst,
-                onDismiss = viewModel::dismissDeletion,
-            )
-        }
+}
 
-        DeletionStep.FINAL_CONFIRM -> {
-            LearnRunConfirmDialog(
-                title = stringResource(R.string.account_delete_final_title),
-                message = stringResource(R.string.account_delete_final_message),
-                confirmText = stringResource(R.string.account_delete_confirm),
-                dismissText = stringResource(R.string.account_cancel),
-                onConfirm = viewModel::confirmDeletionFinal,
-                onDismiss = viewModel::dismissDeletion,
-                destructive = true,
-            )
-        }
+/** 체중. 011이 체중 기록을 만들기 전까지 입력은 화면 안 상태다. */
+@Composable
+private fun WeightCard(extras: ProfileExtras) {
+    val spacing = LearnRunTheme.spacing
+    var weight by remember { mutableStateOf(extras.weightKg?.toString().orEmpty()) }
+    ProfileFieldCard(
+        label = stringResource(R.string.profile_weight),
+        trailing =
+            extras.weightRecordedOn?.let { date ->
+                {
+                    LearnRunPill(
+                        text = stringResource(R.string.profile_weight_source, date.monthValue, date.dayOfMonth),
+                        tone = LearnRunPillTone.INFO,
+                    )
+                }
+            },
+    ) {
+        InsetField(
+            value = weight,
+            onValueChange = { text -> if (text.length <= WEIGHT_CHARS && text.all { it.isDigit() || it == '.' }) weight = text },
+            suffix = stringResource(R.string.profile_weight_unit),
+            numeric = true,
+            modifier = Modifier.testTag(AccountTestTags.WEIGHT_FIELD),
+        )
+        Text(
+            text = stringResource(R.string.profile_weight_help),
+            style = LearnRunTheme.typography.caption,
+            color = LearnRunTheme.colors.textSecondary,
+            modifier = Modifier.padding(top = spacing.sm),
+        )
+    }
+}
 
-        null -> {
-            Unit
+private const val WEIGHT_CHARS = 5
+
+@Composable
+private fun ProfileFieldCard(
+    label: String,
+    trailing: (@Composable () -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = LearnRunTheme.typography.title,
+                color = LearnRunTheme.colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            trailing?.invoke()
+        }
+        content()
+    }
+}
+
+/** 원본 `.fld`. 오목한 회색 칸에 글자를 쓰고 오른쪽에 글자 수·단위를 보인다. [numeric]이면 숫자 글꼴이다. */
+@Composable
+private fun InsetField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    suffix: String,
+    modifier: Modifier = Modifier,
+    isError: Boolean = false,
+    numeric: Boolean = false,
+    onDone: (() -> Unit)? = null,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val shape = LearnRunTheme.shapes.inset
+    val style: TextStyle =
+        (if (numeric) LearnRunTheme.typography.numberMedium else LearnRunTheme.typography.title).copy(color = colors.textPrimary)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = style,
+        cursorBrush = SolidColor(colors.primaryText),
+        keyboardOptions =
+            KeyboardOptions(
+                keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text,
+                imeAction = ImeAction.Done,
+            ),
+        keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
+        modifier = modifier.fillMaxWidth(),
+        decorationBox = { innerTextField ->
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = LearnRunTheme.sizes.field)
+                        .clip(shape)
+                        .background(if (isError) colors.warningBackground else colors.field)
+                        .padding(horizontal = spacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) { innerTextField() }
+                Text(
+                    text = suffix,
+                    style = if (numeric) LearnRunTheme.typography.label else LearnRunTheme.typography.caption,
+                    color = colors.textSecondary,
+                )
+            }
+        },
+    )
+}
+
+/** 계정 카드 안 아이콘이 붙은 동작 줄(로그아웃·계정 삭제). */
+@Composable
+private fun ActionRow(
+    @StringRes text: Int,
+    @DrawableRes icon: Int,
+    color: Color,
+    iconTint: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+) {
+    LearnRunSettingsRow(
+        title = stringResource(text),
+        titleColor = color,
+        divider = true,
+        enabled = enabled,
+        modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag),
+        leading = {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(LearnRunTheme.sizes.icon),
+            )
+        },
+    )
+}
+
+/** 로그아웃 확인. 미반영 기록이 있으면 올릴지 기기에 둘지 고르게 한다(spec Edge Cases). */
+@Composable
+private fun LogoutSheets(
+    state: AccountUiState,
+    viewModel: AccountViewModel,
+) {
+    val dialog = state.logoutDialog
+    // 닫히는 동안에도 마지막 내용을 그대로 그린다.
+    var shown by remember { mutableStateOf(dialog) }
+    if (dialog != null) shown = dialog
+    AccountSheet(visible = dialog != null, onDismiss = viewModel::dismissLogout) {
+        when (shown) {
+            LogoutDialog.CONFIRM, null -> {
+                LogoutKey()
+                SheetTitle(R.string.account_logout_confirm_title, Modifier.padding(top = LearnRunTheme.spacing.lg))
+                SheetMessage(R.string.account_logout_message)
+                SheetButtons {
+                    LearnRunKeycapButton(
+                        text = stringResource(R.string.account_logout_button),
+                        onClick = { viewModel.logout(UnsyncedPolicy.UPLOAD_FIRST) },
+                        enabled = !state.busy,
+                    )
+                    LearnRunKeycapButton(
+                        text = stringResource(R.string.account_cancel),
+                        onClick = viewModel::dismissLogout,
+                        style = LearnRunKeycapStyle.SECONDARY,
+                    )
+                }
+            }
+
+            LogoutDialog.UNSYNCED -> {
+                LogoutChoice(
+                    R.string.account_logout_unsynced_title,
+                    R.string.account_logout_unsynced_message,
+                    R.string.account_logout_upload_first,
+                    viewModel,
+                )
+            }
+
+            LogoutDialog.UPLOAD_FAILED -> {
+                LogoutChoice(
+                    R.string.account_logout_upload_failed_title,
+                    R.string.account_logout_upload_failed_message,
+                    R.string.signup_retry,
+                    viewModel,
+                )
+            }
         }
     }
-    ProblemDialog(state.problem, onDismiss = viewModel::dismissProblem)
 }
 
 @Composable
-private fun LogoutChoiceDialog(
+private fun LogoutKey() {
+    SettingsKey(icon = DesignR.drawable.ic_lucide_log_out, tone = SettingsKeyTone.SLATE, size = LearnRunTheme.sizes.controlButton)
+}
+
+@Composable
+private fun LogoutChoice(
     @StringRes title: Int,
     @StringRes message: Int,
     @StringRes uploadText: Int,
     viewModel: AccountViewModel,
 ) {
-    AlertDialog(
-        onDismissRequest = viewModel::dismissLogout,
-        title = { Text(text = stringResource(title)) },
-        text = { Text(text = stringResource(message)) },
-        confirmButton = {
-            Column {
-                TextButton(
-                    onClick = { viewModel.logout(UnsyncedPolicy.UPLOAD_FIRST) },
-                    modifier = Modifier.testTag(AccountTestTags.UPLOAD_FIRST),
-                ) { Text(text = stringResource(uploadText)) }
-                TextButton(
-                    onClick = { viewModel.logout(UnsyncedPolicy.KEEP_LOCAL) },
-                    modifier = Modifier.testTag(AccountTestTags.KEEP_LOCAL),
-                ) { Text(text = stringResource(R.string.account_logout_keep_local)) }
-                TextButton(onClick = viewModel::dismissLogout) { Text(text = stringResource(R.string.account_cancel)) }
+    LogoutKey()
+    SheetTitle(title, Modifier.padding(top = LearnRunTheme.spacing.lg))
+    SheetMessage(message)
+    SheetButtons {
+        LearnRunKeycapButton(
+            text = stringResource(uploadText),
+            onClick = { viewModel.logout(UnsyncedPolicy.UPLOAD_FIRST) },
+            modifier = Modifier.testTag(AccountTestTags.UPLOAD_FIRST),
+        )
+        LearnRunKeycapButton(
+            text = stringResource(R.string.account_logout_keep_local),
+            onClick = { viewModel.logout(UnsyncedPolicy.KEEP_LOCAL) },
+            style = LearnRunKeycapStyle.SECONDARY,
+            modifier = Modifier.testTag(AccountTestTags.KEEP_LOCAL),
+        )
+        LearnRunKeycapButton(
+            text = stringResource(R.string.account_cancel),
+            onClick = viewModel::dismissLogout,
+            style = LearnRunKeycapStyle.SECONDARY,
+        )
+    }
+}
+
+/** 계정 삭제 두 단계 확인. 첫 확인에서는 로그아웃만 하기를 권하고, 두 번째에서는 지워지는 것을 보여 주고 체크를 받는다. */
+@Composable
+private fun DeletionSheets(
+    state: AccountUiState,
+    viewModel: AccountViewModel,
+) {
+    val step = state.deletionStep
+    var shown by remember { mutableStateOf(step) }
+    if (step != null) shown = step
+    val spacing = LearnRunTheme.spacing
+    AccountSheet(visible = step != null, onDismiss = viewModel::dismissDeletion) {
+        when (shown) {
+            DeletionStep.FIRST_CONFIRM, null -> {
+                DeletionStepLabel(step = 1)
+                SheetTitle(R.string.account_delete_first_title, Modifier.padding(top = spacing.sm))
+                SheetMessage(R.string.account_delete_first_message)
+                SheetButtons {
+                    LearnRunCautionButton(
+                        text = stringResource(R.string.account_delete_continue),
+                        onClick = viewModel::confirmDeletionFirst,
+                        modifier = Modifier.testTag(AccountTestTags.DELETE_CONTINUE),
+                    )
+                    LearnRunKeycapButton(
+                        text = stringResource(R.string.account_delete_logout_only),
+                        onClick = viewModel::logoutInsteadOfDeletion,
+                        modifier = Modifier.testTag(AccountTestTags.LOGOUT_ONLY),
+                    )
+                    LearnRunTextLink(
+                        text = stringResource(R.string.account_cancel),
+                        onClick = viewModel::dismissDeletion,
+                        color = LearnRunTheme.colors.textSecondary,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
+                }
             }
-        },
+
+            DeletionStep.FINAL_CONFIRM -> {
+                // 휴지통은 칸보다 크게 그려 위쪽 여백까지 쓴다(원본 시트의 휴지통 크기).
+                Box(Modifier.fillMaxWidth().height(LearnRunTheme.sizes.settingsObject), contentAlignment = Alignment.BottomCenter) {
+                    SettingsObject(
+                        kind = SettingsObjectKind.Trash,
+                        size = LearnRunTheme.sizes.settingsObjectLarge,
+                        modifier = Modifier.wrapContentSize(unbounded = true),
+                    )
+                }
+                DeletionStepLabel(step = 2, modifier = Modifier.padding(top = spacing.xxs))
+                SheetTitle(R.string.account_delete_final_title, Modifier.padding(top = spacing.sm))
+                DeletionFacts()
+                AcknowledgeRow(checked = state.deletionAcknowledged, onChange = viewModel::acknowledgeDeletion)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                ) {
+                    LearnRunKeycapButton(
+                        text = stringResource(R.string.account_delete_confirm),
+                        onClick = viewModel::confirmDeletionFinal,
+                        style = LearnRunKeycapStyle.DANGER,
+                        enabled = state.deletionAcknowledged && !state.busy,
+                        modifier = Modifier.testTag(AccountTestTags.DELETE_CONFIRM),
+                    )
+                    LearnRunKeycapButton(
+                        text = stringResource(R.string.account_cancel),
+                        onClick = viewModel::dismissDeletion,
+                        style = LearnRunKeycapStyle.SECONDARY,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeletionFacts() {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    Column(Modifier.padding(top = spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        deletionFacts.forEach { fact ->
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Box(
+                    Modifier
+                        .padding(top = spacing.sm)
+                        .size(spacing.xs)
+                        .clip(LearnRunTheme.shapes.circle)
+                        .background(colors.cautionText),
+                )
+                Text(text = stringResource(fact), style = LearnRunTheme.typography.bodySmall, color = colors.textStrong)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AcknowledgeRow(
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    Row(
+        modifier =
+            Modifier
+                .padding(top = spacing.lg)
+                .fillMaxWidth()
+                .heightIn(min = LearnRunTheme.sizes.touchTarget)
+                .clip(LearnRunTheme.shapes.iconTile)
+                .background(colors.warningBackground)
+                .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
+                .padding(horizontal = spacing.section)
+                .testTag(AccountTestTags.DELETE_ACKNOWLEDGE),
+        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LearnRunCheckBox(checked = checked)
+        Text(text = stringResource(R.string.account_delete_acknowledge), style = LearnRunTheme.typography.label, color = colors.warningText)
+    }
+}
+
+/** 프로필 위에 올리는 확인 시트. 뒤로 가기와 어둠막 누르기는 [onDismiss]로 닫는다. */
+@Composable
+private fun AccountSheet(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (visible) BackHandler(onBack = onDismiss)
+    // 원본 시트는 화면 가장자리에서 조금 떠 있다.
+    LearnRunSheet(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        showHandle = false,
+        modifier = Modifier.padding(horizontal = LearnRunTheme.spacing.md).padding(bottom = LearnRunTheme.spacing.lg),
+        content = content,
+    )
+}
+
+@Composable
+private fun DeletionStepLabel(
+    step: Int,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = stringResource(R.string.account_delete_step, step, DELETION_STEPS),
+        style = LearnRunTheme.typography.labelSmall,
+        color = LearnRunTheme.colors.cautionText,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SheetTitle(
+    @StringRes title: Int,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = stringResource(title),
+        style = LearnRunTheme.typography.headline,
+        color = LearnRunTheme.colors.textPrimary,
+        modifier = modifier.semantics { heading() },
+    )
+}
+
+@Composable
+private fun SheetMessage(
+    @StringRes message: Int,
+) {
+    Text(
+        text = stringResource(message),
+        style = LearnRunTheme.typography.body,
+        color = LearnRunTheme.colors.textStrong,
+        modifier = Modifier.padding(top = LearnRunTheme.spacing.sm),
+    )
+}
+
+@Composable
+private fun SheetButtons(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = LearnRunTheme.spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+        content = content,
     )
 }
 
@@ -222,19 +662,4 @@ private fun ProblemDialog(
         confirmText = stringResource(R.string.account_ok),
         onConfirm = onDismiss,
     )
-}
-
-@Composable
-private fun AccountPage(
-    @StringRes title: Int,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(text = stringResource(title), style = MaterialTheme.typography.headlineSmall)
-        content()
-    }
 }

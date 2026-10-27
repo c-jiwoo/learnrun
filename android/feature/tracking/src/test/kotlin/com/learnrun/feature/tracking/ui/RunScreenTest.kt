@@ -8,9 +8,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.CadenceSource
@@ -113,7 +116,8 @@ class RunScreenTest {
 
     @Test
     fun `종료는 짧게 누르면 무시하고 1_5초 누르면 끝낸다`() {
-        show(RunUiState(running))
+        // 목표를 채웠으면 확인 없이 바로 끝낸다.
+        show(RunUiState(running.copy(remaining = null)))
         compose.mainClock.autoAdvance = false
 
         compose.onNodeWithTag(RunScreenTags.FINISH).performTouchInput { down(center) }
@@ -127,6 +131,68 @@ class RunScreenTest {
         compose.onNodeWithTag(RunScreenTags.FINISH).performTouchInput { up() }
         compose.mainClock.advanceTimeBy(100)
         assertEquals(1, finished)
+    }
+
+    @Test
+    fun `목표 전에 종료를 길게 누르면 한 번 더 묻고, 계속하거나 다시 길게 눌러 끝낸다`() {
+        show(RunUiState(running))
+        compose.mainClock.autoAdvance = false
+
+        compose.onNodeWithTag(RunScreenTags.FINISH).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1_600)
+        // 길게 누르는 동안 확인 화면으로 바뀌어 종료 키가 사라지므로 손을 떼는 것은 화면 전체에 보낸다.
+        compose.onRoot().performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(0, finished)
+        compose.onNodeWithTag(RunScreenTags.END_CONFIRM).assertIsDisplayed()
+
+        compose.onNodeWithTag(RunScreenTags.END_CONTINUE).performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag(RunScreenTags.END_CONFIRM).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.FINISH).assertIsDisplayed()
+
+        compose.onNodeWithTag(RunScreenTags.FINISH).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1_600)
+        // 길게 누르는 동안 확인 화면으로 바뀌어 종료 키가 사라지므로 손을 떼는 것은 화면 전체에 보낸다.
+        compose.onRoot().performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag(RunScreenTags.END_HOLD).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1_600)
+        compose.onNodeWithTag(RunScreenTags.END_HOLD).performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(1, finished)
+    }
+
+    @Test
+    fun `목표를 채우면 목표 도달 카드를 보이고, 계속 달리면 조작 독으로 돌아간다`() {
+        show(RunUiState(running.copy(remaining = Remaining.Time(0), goalCompleted = true)))
+
+        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertIsDisplayed()
+        compose.onNodeWithText("목표를 채웠어요!").assertIsDisplayed()
+        compose.onNodeWithText("계속 달리기").performClick()
+
+        compose.onNodeWithTag(RunScreenTags.GOAL_CARD).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.FINISH).assertIsDisplayed()
+    }
+
+    @Test
+    fun `코칭 음성을 끄면 키가 바뀌고 말풍선으로 알려 준다`() {
+        show(RunUiState(running))
+        compose.onNodeWithContentDescription("코칭 음성 끄기").performClick()
+
+        compose.onNodeWithContentDescription("코칭 음성 켜기, 지금 꺼져 있어요").assertIsDisplayed()
+        compose.onNodeWithText("코칭 음성을 껐어요").assertIsDisplayed()
+    }
+
+    @Test
+    fun `지도 손잡이를 누르면 지도를 펼치고 시트 손잡이로 돌아온다`() {
+        show(RunUiState(running))
+        compose.onNodeWithTag(RunScreenTags.MAP_HANDLE).performClick()
+        compose.onNodeWithTag(RunScreenTags.MAP_EXPANDED).assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("위로 올리면 달리기 화면으로 돌아가요").performClick()
+        compose.onNodeWithTag(RunScreenTags.MAP_EXPANDED).assertDoesNotExist()
+        compose.onNodeWithTag(RunScreenTags.REMAINING).assertIsDisplayed()
     }
 
     @Test
@@ -158,7 +224,9 @@ class RunScreenTest {
     @Test
     fun `목표 페이스가 있으면 게이지에 상태를 라벨로 보이고 없으면 게이지를 숨긴다`() {
         show(RunUiState(running.copy(paceState = PaceState.FAST, currentPaceSecPerKm = 400.0)))
-        compose.onNodeWithTag(PaceGaugeTags.STATE).assertTextEquals("빠름")
+        compose.onNodeWithTag(PaceGaugeTags.STATE).assertTextEquals("빨라요")
+        // 범위 밖이면 목표 범위 끝까지 몇 초인지 알려 준다(목표 7'00"~7'30").
+        compose.onNodeWithText("20초 늦춰요").performScrollTo().assertIsDisplayed()
 
         show(RunUiState(running.copy(targetPace = null, paceState = null)))
         compose.onNodeWithTag(PaceGaugeTags.GAUGE).assertDoesNotExist()
@@ -166,15 +234,16 @@ class RunScreenTest {
 
     @Test
     fun `메트로놈을 켜고 끄고, 008 요청을 제안으로만 받았으면 켜기 제안을 보여 준다`() {
+        // 메트로놈은 아래 조작 독의 켜고 끄는 키다. 목표 박자는 키 설명으로 읽어 준다.
         show(RunUiState(running))
-        compose.onNodeWithText("목표 170 SPM").assertIsDisplayed()
-        compose.onNodeWithText("켜기").performClick()
+        compose.onNodeWithContentDescription("메트로놈 켜기, 목표 170 SPM").assertIsDisplayed()
+        compose.onNodeWithTag(RunScreenTags.METRONOME).performClick()
 
         show(RunUiState(running, metronomeSuggested = true))
         compose.onNodeWithTag(RunScreenTags.METRONOME_SUGGESTION).assertIsDisplayed()
 
         show(RunUiState(running.copy(metronome = MetronomeView(true, 170))))
-        compose.onNodeWithText("끄기").performClick()
+        compose.onNodeWithContentDescription("메트로놈 끄기, 목표 170 SPM").performClick()
 
         assertEquals(listOf(true, false), metronome)
     }

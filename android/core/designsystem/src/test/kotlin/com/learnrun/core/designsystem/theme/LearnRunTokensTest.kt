@@ -35,6 +35,13 @@ class LearnRunTokensTest {
     }
 
     @Test
+    fun `상태 태그 글자색은 자기 배경 위에서 대비 4_5 이상이다`() {
+        val c = DioramaColors
+        assertTrue(contrast(c.successText, c.successBackground) >= 4.5)
+        assertTrue(contrast(c.warningText, c.warningBackground) >= 4.5)
+    }
+
+    @Test
     fun `흰 글자는 주요·위험 키캡의 진한 끝색 위에서 읽힌다`() {
         val c = DioramaColors
         assertTrue(contrast(c.onAccent, c.primary.end) >= 4.5)

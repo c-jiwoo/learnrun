@@ -36,6 +36,7 @@ include(
     ":feature:prerun",
     ":feature:stage",
     ":feature:tracking",
+    ":prototype",
     ":feature:report",
     ":feature:feedback",
     ":feature:engagement",

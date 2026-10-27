@@ -49,7 +49,8 @@ class SignupViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = SignupViewModel(auth, credentials, documents, FIXED_CLOCK)
+    // 생년월일 검증을 확인하려고 기본 테스트는 생년월일 단계를 켠다. 지금 화면 흐름(단계 건너뜀)은 따로 확인한다.
+    private fun viewModel() = SignupViewModel(auth, credentials, documents, FIXED_CLOCK, askBirthDate = true)
 
     private fun SignupViewModel.toConsentStep(nickname: String = "러너01") {
         signInWithGoogle()
@@ -182,6 +183,24 @@ class SignupViewModelTest {
             ),
             auth.signIns.last(),
         )
+        assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
+    }
+
+    @Test
+    fun `생년월일 단계를 건너뛰면 닉네임 다음이 동의이고 테스트용 생년월일로 가입한다`() {
+        val vm = SignupViewModel(auth, credentials, documents, FIXED_CLOCK)
+        vm.signInWithGoogle()
+        vm.onNicknameChange("러너01")
+        vm.submitNickname()
+        assertEquals(SignupStep.CONSENT, vm.state.value.step)
+
+        vm.back()
+        assertEquals(SignupStep.NICKNAME, vm.state.value.step)
+        vm.submitNickname()
+        vm.setAiFeedbackAgreed(true)
+        vm.submitConsent()
+
+        assertEquals(FirstRunDemo.BIRTH_DATE, auth.signIns.last()?.birthDate)
         assertEquals(SignupResult.SIGNED_UP, vm.state.value.finished)
     }
 

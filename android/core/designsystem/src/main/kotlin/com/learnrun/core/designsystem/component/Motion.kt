@@ -1,0 +1,253 @@
+package com.learnrun.core.designsystem.component
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import kotlinx.coroutines.flow.first
+
+// DESIGN.md `모션`. 화면은 여기 helper와 LearnRunTheme.motion 토큰으로 움직임을 넣는다.
+// 미리보기(LocalInspectionMode)에서는 정지 화면이 비지 않게 끝 상태로 그린다.
+
+/**
+ * 처음 그려질 때 [LearnRunTheme.motion]의 `enterOffset`만큼 아래에서 올라오며 페이드한다(0.35초).
+ * composition에서 빠졌다가 다시 들어오면(지연 목록 스크롤 등) 다시 올라온다.
+ */
+fun Modifier.enterUp(delayMillis: Int = 0): Modifier =
+    composed {
+        val motion = LearnRunTheme.motion
+        val inspection = LocalInspectionMode.current
+        val progress = remember { Animatable(if (inspection) 1f else 0f) }
+        LaunchedEffect(progress) { progress.animateTo(1f, motion.enter.tween(delayMillis)) }
+        graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * motion.enterOffset.toPx()
+        }
+    }
+
+/**
+ * 자식을 위에서부터 쌓고 순서대로 [Modifier.enterUp]처럼 올라오게 한다. 자식 하나당 `staggerMillis`씩 늦게 시작한다.
+ * Column과 달리 자식에 `weight`·`align`을 쓸 수 없다. 자식 높이는 제한 없이 재고, 남는 공간은 [verticalArrangement]로 나눈다.
+ */
+@Composable
+fun StaggeredColumn(
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    delayMillis: Int = 0,
+    content: @Composable () -> Unit,
+) {
+    val motion = LearnRunTheme.motion
+    val inspection = LocalInspectionMode.current
+    // 시작 뒤 지난 시간(ms). 자식마다 자기 지연만큼 빼서 진행도를 구한다.
+    val elapsed = remember { Animatable(if (inspection) Float.MAX_VALUE else 0f) }
+    val childCount = remember { mutableIntStateOf(0) }
+    if (!inspection) {
+        LaunchedEffect(elapsed) {
+            val count = snapshotFlow { childCount.intValue }.first { it > 0 }
+            val total = delayMillis + motion.staggerMillis * (count - 1) + motion.enter.durationMillis
+            elapsed.animateTo(total.toFloat(), tween(durationMillis = total, easing = LinearEasing))
+            // 다 올라온 뒤 새로 생긴 자식은 바로 보인다.
+            elapsed.snapTo(Float.MAX_VALUE)
+        }
+    }
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        // 측정 결과는 시작 효과만 읽어 레이아웃을 다시 부르지 않는다.
+        childCount.intValue = measurables.size
+        val childConstraints = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
+        val placeables = measurables.map { it.measure(childConstraints) }
+        val spacing = verticalArrangement.spacing.roundToPx()
+        val contentHeight = placeables.sumOf { it.height } + spacing * (placeables.size - 1).coerceAtLeast(0)
+        val width = (placeables.maxOfOrNull { it.width } ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = contentHeight.coerceIn(constraints.minHeight, constraints.maxHeight)
+        val positions = IntArray(placeables.size)
+        with(verticalArrangement) { arrange(height, IntArray(placeables.size) { placeables[it].height }, positions) }
+        val offset = motion.enterOffset.toPx()
+        layout(width, height) {
+            placeables.forEachIndexed { index, placeable ->
+                val x = horizontalAlignment.align(placeable.width, width, layoutDirection)
+                placeable.placeRelativeWithLayer(x, positions[index]) {
+                    val start = delayMillis + motion.staggerMillis * index
+                    val linear = ((elapsed.value - start) / motion.enter.durationMillis).coerceIn(0f, 1f)
+                    val fraction = motion.enter.easing.transform(linear)
+                    alpha = fraction
+                    translationY = (1f - fraction) * offset
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 섬처럼 떠 있는 그림을 위아래로 천천히 움직인다. 값을 넘기지 않으면 `floatAmplitude`·`floatPeriodMillis`를 쓴다.
+ * 레이아웃 위치는 그대로 두고 그리기만 옮긴다.
+ */
+fun Modifier.floating(
+    amplitude: Dp? = null,
+    periodMillis: Int? = null,
+): Modifier =
+    composed {
+        val motion = LearnRunTheme.motion
+        if (LocalInspectionMode.current) return@composed Modifier
+        val distance = amplitude ?: motion.floatAmplitude
+        val period = periodMillis ?: motion.floatPeriodMillis
+        val phase by rememberInfiniteTransition(label = "floating").animateFloat(
+            initialValue = -1f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(period / 2, easing = motion.medium.easing), RepeatMode.Reverse),
+            label = "floatingPhase",
+        )
+        graphicsLayer { translationY = phase * distance.toPx() }
+    }
+
+/**
+ * 둥근 요소 둘레에서 링이 퍼지며 사라지기를 반복한다(현재 단계 노드). 링은 요소 테두리에서 [inset]만큼 바깥에서 시작해
+ * `pulseSpread`만큼 퍼진다. 레이아웃 크기 밖으로 그려지고, 이 modifier 뒤에 오는 그림보다 아래에 깔린다.
+ */
+fun Modifier.pulseRing(
+    color: Color,
+    inset: Dp = 0.dp,
+    width: Dp? = null,
+): Modifier =
+    composed {
+        val motion = LearnRunTheme.motion
+        if (LocalInspectionMode.current) return@composed Modifier
+        val stroke = width ?: motion.pulseWidth
+        val progress by rememberInfiniteTransition(label = "pulseRing").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(motion.pulsePeriodMillis, easing = motion.enter.easing), RepeatMode.Restart),
+            label = "pulseRingProgress",
+        )
+        drawBehind {
+            val strokePx = stroke.toPx()
+            val radius = size.minDimension / 2 + inset.toPx() + motion.pulseSpread.toPx() * progress - strokePx / 2
+            drawCircle(color, radius, alpha = 1f - progress, style = Stroke(strokePx))
+        }
+    }
+
+/**
+ * 진행 값(0~1)을 부드럽게 따라간다. 처음에는 [initial]에서 [target]까지 채우고, 이후 [target]이 바뀌면 거기까지 이어서 움직인다.
+ * 처음부터 채우는 움직임이 필요 없으면 [initial]에 [target]을 넘긴다.
+ */
+@Composable
+fun animatedProgress(
+    target: Float,
+    initial: Float = 0f,
+): State<Float> {
+    val motion = LearnRunTheme.motion
+    val inspection = LocalInspectionMode.current
+    val clamped = target.coerceIn(0f, 1f)
+    val progress = remember { Animatable(if (inspection) clamped else initial.coerceIn(0f, 1f)) }
+    LaunchedEffect(clamped) { progress.animateTo(clamped, motion.medium.tween()) }
+    return progress.asState()
+}
+
+@Preview(name = "enterUp")
+@Composable
+private fun EnterUpPreview() {
+    PreviewScreen {
+        LearnRunCard(Modifier.fillMaxWidth().enterUp()) {
+            Text("아래에서 올라와요", style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
+        }
+    }
+}
+
+@Preview(name = "StaggeredColumn")
+@Composable
+private fun StaggeredColumnPreview() {
+    PreviewScreen {
+        StaggeredColumn(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+            listOf("첫째", "둘째", "셋째").forEach {
+                LearnRunTag(text = it)
+            }
+        }
+    }
+}
+
+@Preview(name = "floating")
+@Composable
+private fun FloatingPreview() {
+    PreviewScreen {
+        Box(
+            Modifier
+                .floating()
+                .size(LearnRunTheme.sizes.squareKey)
+                .clip(LearnRunTheme.shapes.squareKey)
+                .background(LearnRunTheme.colors.primary.brush()),
+        )
+    }
+}
+
+@Preview(name = "pulseRing")
+@Composable
+private fun PulseRingPreview() {
+    PreviewScreen {
+        Box(Modifier.padding(LearnRunTheme.spacing.xl)) {
+            Box(
+                Modifier
+                    .pulseRing(LearnRunTheme.colors.primary.mid, inset = LearnRunTheme.spacing.sm)
+                    .size(LearnRunTheme.sizes.squareKey)
+                    .clip(LearnRunTheme.shapes.circle)
+                    .background(LearnRunTheme.colors.primary.brush()),
+            )
+        }
+    }
+}
+
+@Preview(name = "animatedProgress")
+@Composable
+private fun AnimatedProgressPreview() {
+    PreviewScreen {
+        val progress by animatedProgress(target = 0.6f)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(LearnRunTheme.sizes.progressBar)
+                .clip(LearnRunTheme.shapes.pill)
+                .background(LearnRunTheme.colors.glass),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(progress)
+                    .height(LearnRunTheme.sizes.progressBar)
+                    .clip(LearnRunTheme.shapes.pill)
+                    .background(LearnRunTheme.colors.primary.brush()),
+            )
+        }
+    }
+}

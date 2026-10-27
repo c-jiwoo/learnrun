@@ -92,6 +92,8 @@ class StageLowerSelectionNavigationTest {
     }
 
     private fun openStageStart() {
+        // 출발은 지금 단계 섬을 눌러 연 단계 시트 안에 있다.
+        composeRule.onNodeWithTag("stage_node_current").performClick()
         composeRule.onNodeWithTag("stage_start_run").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route) }
     }

@@ -192,9 +192,9 @@ class MainActivity : ComponentActivity() {
                                 stageAccountId = currentAccountId,
                                 signedIn = isSignedIn,
                                 signupScreen = { onFinished -> SignupDestination(foundation, onFinished) },
-                                accountScreen = { item -> AccountDestination(foundation, item) },
+                                accountScreen = { item, onBack -> AccountDestination(foundation, item, onBack) },
                                 permissionStateProvider = permissionStateProvider,
-                                consentSettings = { ConsentSettingsRoute(consents = consents, sync = foundation.sync) },
+                                consentSettings = { onBack -> ConsentSettingsRoute(consents = consents, sync = foundation.sync, onBack = onBack) },
                                 assessment = assessment,
                                 stages = stages,
                                 profiles = foundation.profiles,
@@ -239,7 +239,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 // 009 지표 그래프. runId는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
                                 metricsScreen = { _, onBack -> MetricDetailRoute(viewModel = hiltViewModel(), onBack = onBack) },
-                                voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
+                                voiceGuideSettings = { onBack -> VoiceGuidanceSettingsRoute(voiceGuidance, onBack = onBack) },
+                                voiceGuidance = voiceGuidance,
                                 homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
                                 homeBottomCard = {
                                     val summary: EngagementSummaryViewModel = hiltViewModel()

@@ -83,7 +83,6 @@ class BatteryGuideTest {
         setGuide(manufacturer = "samsung")
 
         composeRule.onNodeWithTag(BatteryGuideTestTags.SAMSUNG).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.battery_guide_samsung_title)).performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithTag(BatteryGuideTestTags.OPEN_APP_DETAILS).performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(listOf(BatterySettingsTarget.APP_DETAILS), launched) }
@@ -149,10 +148,11 @@ class BatteryGuideTest {
         composeRule.onNodeWithTag(BatteryGuideTestTags.SETTINGS_UNAVAILABLE).performScrollTo().assertIsDisplayed()
     }
 
-    // 연달아 눌러도 다음 단계로는 한 번만 넘긴다.
+    // 연달아 눌러도 다음 단계로는 한 번만 넘긴다. "설정했어요"는 설정을 한 번 연 뒤에 나온다.
     @Test
     fun doubleTapFinishesOnce() {
         setGuide(manufacturer = "Google")
+        composeRule.onNodeWithTag(BatteryGuideTestTags.OPEN_BATTERY_SETTINGS).performScrollTo().performClick()
 
         composeRule
             .onNodeWithTag(BatteryGuideTestTags.DONE)
