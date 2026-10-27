@@ -217,7 +217,7 @@ Epic: S15P31E104-217
 - [x] T078 [US6] 주간 칼로리 query와 `WeeklySummary` 칼로리 필드를 채운다. `belongingWeek = 이번 주`의 저장 `caloriesKcal` 합, null 개수, `weightSource = DEFAULT` 여부. 다시 계산하지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt)
 - [x] T079 [US6] `observeWeightTrend`를 구현한다. 일별 대표값, 주간 비교 상태, 이번 주 안내 표시 여부를 제공하고 스테이지 축으로 접힘 상태를 결정하지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
 - [x] T080 [US6] 칼로리·체중 화면·ViewModel을 만든다. 주간 칼로리("추정", 제외 N개, 기본 체중 사용)는 표시하고 체중 추이 영역은 축과 무관하게 기본 접힘·사용자 펼침으로 처리한다. 펼친 영역에는 체중 `LineChart`(출처별 marker), 감량 안내(그 주 한 번 보여 주고 `weight_pace_notices`에 기록), 비교 부족·빈 안내를 보여 준다. 의료·영양 진단 표현과 식단·섭취 입력은 두지 않는다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weight/WeightScreen.kt, WeightViewModel.kt)
-- [ ] T081 [US6] 체중 직접 입력 dialog를 만든다. 측정 날짜·시각과 체중, `addManual(..., RECORDS)` 호출, Validation 오류 표시 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weight/WeightInputDialog.kt)
+- [x] T081 [US6] 체중 직접 입력 dialog를 만든다. 측정 날짜·시각과 체중, `addManual(..., RECORDS)` 호출, Validation 오류 표시 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weight/WeightInputDialog.kt)
 
 **Checkpoint**: 칼로리·체중 화면과 체중 동기화가 동작한다. 002·013이 Foundational 뒤부터 저장한 체중도 이 phase 뒤 서버와 맞춰진다.
 
