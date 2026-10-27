@@ -32,7 +32,8 @@ import org.robolectric.annotation.Config
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = android.app.Application::class)
+// 기본 Robolectric 화면(320×470dp)은 실제 폰보다 작아 홈 아래 안내 카드가 섬 노드를 덮는다. 섬을 눌러 단계 시트를 열 수 있게 폰 크기로 띄운다.
+@Config(sdk = [36], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
 class StageHomeNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
