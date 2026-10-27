@@ -1,5 +1,14 @@
 # 010 검증 결과
 
+## 2026-10-27 MR !230 CI #298 — migration 번호 충돌 수정
+
+- Jenkins가 U4와 최신 dev를 합친 결과에서 `V34__feedback_review_snapshot.sql`과 dev의 `V34__push_devices.sql`이 충돌했다. 로컬에서도 `AdminMigrationEmbeddedPostgresTest` 5개가 `Found more than one migration with version 34`로 실패하는 것을 재현했다.
+- dev `6263f10b`를 U4에 병합하고, 미배포인 010 migration만 V35로 옮겼다. SQL 내용과 이미 dev에 있는 V34 푸시 migration은 유지했다. tasks·data-model의 현재 migration 참조도 맞췄다.
+- 수정 후 `./gradlew clean spotlessCheck test bootJar --no-daemon --max-workers=2 --console=plain --no-configuration-cache` 실행: JUnit XML 기준 752개 중 711개 통과, 실패 4개, 건너뜀 37개. migration·감사·운영자 인증·피드백 migration 테스트 20개는 모두 통과했고 포맷 검사·배포용 빌드도 성공했다.
+- 실패 4개는 기존 `TrainingCollectionTest`·`TrainingNextRunLinkTest`·`TrainingPrivacyTest`·`TrainingPurgeTest`의 Docker 환경 초기화 오류다. 테스트를 제외하거나 다른 spec 코드를 바꾸지 않았다. 서버 전체 테스트 통과로 보고하지 않는다.
+- CI Android 오류는 서버 단계 실패 직후 Jenkins가 `Sending interrupt signal to process`를 출력하고, daemon이 사용자 interrupt에 의해 종료됐다고 기록한 뒤 발생했다. 현재 로그 근거로 failFast에 따른 중단으로 판단하며 메모리·Jenkins 설정은 변경하지 않았다.
+
+
 ## 2026-10-27 추가 리뷰 — 재개 검사 중앙화
 
 - 컨트롤러에 있던 재개 검사를 `FeedbackSettingsService.enable`로 옮겨 설정 행을 잠근 뒤 버전을 확인한다. 읽기 전용 `InputItemsVersionPolicy`를 기동 가드와 공유해 순환 의존성과 비교 로직 중복을 피했다. worker의 호출 전 재검사와 기존 HTTP 409 오류 코드는 유지했다.
