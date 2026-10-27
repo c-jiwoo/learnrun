@@ -84,7 +84,7 @@ Epic: S15P31E104-208
 - [x] T033 [US1] `FeedbackPoller` 구현: 결과 화면이 보이는 동안 1초 간격 조회, 최종 상태·`resultOpenedAt+8초`·화면 이탈 중 먼저 오는 조건에서 종료 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/FeedbackPoller.kt)
 - [x] T034 [US1] `FeedbackAiSource` 구현(009 `AiFeedbackSource`): 결과 화면 진입 때 `markResultOpened`로 처음 진입 시각을 받고 polling 시작, `resultOpenedAt+8초` 안에 받은 `Ready`만 `READY`로 내고 `markShownOnResult` 호출, 8초가 지나면 `EXPIRED`로 접고 polling 중단, 다시 열면 `shownOnResultAt`이 있는 run만 `READY`. 화면은 009 `AiFeedbackSlotSection`이 그린다 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/FeedbackAiSource.kt)
 - [x] T035 [P] [US1] `AiFeedbackDetailSection` 구현: `Ready`면 문장만 표시, 재열람으로 요청하지 않음 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/AiFeedbackDetailSection.kt)
-- [x] T036 [US1] 009 결과 화면에 `FeedbackAiSource`를 끼운다: 009 `ResultScreenModule`의 `AiFeedbackSource.Hidden` 기본값을 빼고(009 주석이 010 구현으로 바꾸라고 정함) `feature/feedback` Hilt 모듈이 binding을 내며 app이 `:feature:feedback`을 의존한다. 011 기록 상세는 아직 없어 `AiFeedbackDetailSection`은 미리보기와 테스트로만 확인한다 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/di/FeedbackModule.kt)
+- [x] T036 [US1] 009 결과 화면에 `FeedbackAiSource`를 끼운다: 009 `ResultScreenModule`의 `AiFeedbackSource.Hidden` 기본값을 빼고(009 주석이 010 구현으로 바꾸라고 정함) `feature/feedback` Hilt 모듈이 binding을 내며 app이 `:feature:feedback`을 의존한다. 011 기록 상세도 `RecordsReadRepositoryImpl`에서 `FeedbackRepository.observe`를 받아 자체 `FeedbackContent`로 표시한다 (android/feature/feedback/src/main/kotlin/com/learnrun/feature/feedback/di/FeedbackModule.kt)
 
 **Checkpoint**: 동의 사용자의 정상 응답 경로가 서버·앱 양쪽에서 동작한다
 
@@ -151,7 +151,7 @@ Epic: S15P31E104-208
 - [ ] T053 [P] [US4] 일시 중지 테스트: `generationEnabled=false`면 trigger·worker 모두 `PAUSED`·호출 0, 재개 뒤에도 그 행은 `PAUSED`, 기동 시 동의 문구 버전과 `input-items-v1.json` 버전이 다르면 `INPUT_ITEMS_VERSION_MISMATCH`로 중지 (server/src/test/java/com/learnrun/feedback/admin/FeedbackPauseIntegrationTest.java)
 - [ ] T054 [P] [US4] `FeedbackRetentionJob` 테스트: 91일 지난 행의 `inputSummary`·`rawResponse`·`validation`·표본 링크가 null/삭제되고 `purgeReason=RETENTION`, `feedback_results.sentences`는 유지 (server/src/test/java/com/learnrun/feedback/retention/FeedbackRetentionJobTest.java)
 - [ ] T055 [P] [US4] FR-021 저장 필드 Testcontainers 테스트: `GENERATED`·`FAILED`·`REJECTED`·`TIMED_OUT` 요청 행마다 문장(결과)·`inputSummary`·`latencyMs`·`status`·`failureReason`과 판정 기준 버전 `promptVersion`·`inputItemsVersion`·`validatorVersion`·`coachRulesVersion`이 비어 있지 않게 저장되고, 활성 버전을 바꾼 뒤 만든 행은 새 버전을 담는다 (server/src/test/java/com/learnrun/feedback/application/FeedbackStoredVersionsIntegrationTest.java)
-- [ ] T056 [P] [US4] 앱 `HIDDEN` 처리 테스트: `FakeFeedbackApi` 감춤 시나리오에서 `HIDDEN` 수신 시 Room `sentences`가 비고 `Empty(HIDDEN)`을 내보내며, 결과 화면·011 상세 모두 빈 자리 (android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackHiddenTest.kt)
+- [x] T056 [P] [US4] 앱 `HIDDEN` 처리 테스트: `FakeFeedbackApi` 감춤 시나리오에서 `HIDDEN` 수신 시 Room `sentences`가 비고 `Empty(HIDDEN)`을 내보내며, 결과 화면·011 상세 모두 빈 자리 (android/core/data/src/testFake/kotlin/com/learnrun/core/data/feedback/FeedbackHiddenTest.kt, android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotEmptyStateTest.kt, 009 ResultSectionsTest, 011 RecordsListDetailTest)
 
 ### Implementation for User Story 4
 
@@ -220,7 +220,7 @@ Epic: S15P31E104-208
 - **001 코치 규칙 검사기(서버)**: research R6 5단계는 001 `CoachPhraseRuleChecker`를 쓰라고 했지만 서버에는 001 규칙 파일 로더(`CoachRules`)만 있고 검사기는 앱(`DefaultCoachPhraseRuleChecker`)에만 있다. 010은 001 코드를 고치지 않고 앱 검사기의 텍스트 규칙(표시명·해요체·금지 표현)을 `feedback/validation/CoachRuleCheck`로 옮겼다(T043). 001이 규칙을 바꾸면 두 구현을 함께 고쳐야 하므로, 서버 공용 검사기를 001이 둘지 001 담당과 정한다.
 - **009 동의 안내 자리(US3)**: `FeedbackView.ConsentOff`면 결과 화면 AI 자리에 010 `AiFeedbackConsentNotice`(안내 한 줄 + 설정 링크)를 그려야 한다(spec FR-016·FR-018). 009 `AiFeedbackState`에 이 상태가 없어 010 `FeedbackAiSource`는 지금 `HIDDEN`을 낸다. 009가 상태(예: `CONSENT_OFF`)를 더하고 그 상태에서 이 컴포넌트를 그리며, 링크는 001 설정 > 개인정보·동의 화면 경로로 보내야 한다. 안내 줄도 AI 자리와 같은 높이로 둘지 009 화면 기준과 맞춘다.
 - **005 통증 부위**: 통증 원인 검사(`pain-cause-lexicon-v1.json`, T043)의 부위 단어는 005 `PainArea`(무릎·발목·발바닥·정강이·종아리·허벅지·허리)를 포함한다. 005가 부위를 늘리면 lexicon도 같이 늘린다.
-- **011 기록 상세**: 결과 화면 진입 8초 뒤 도착한 문장은 011 상세에서만 보인다(spec FR-014). 011 상세에 `AiFeedbackDetailSection(view)`을 끼울 자리가 필요하고, 011 ViewModel이 `FeedbackRepository.observe(runId)`를 모아 넘긴다(상세는 요청·polling·반응 기록을 하지 않는다).
+- **011 기록 상세**: `RecordsReadRepositoryImpl`이 `FeedbackRepository.observe(runId)`를 모아 넘기고, `RecordDetailScreen`의 `FeedbackContent`가 Ready·Waiting·ConsentOff·Empty를 표시한다. `Empty(HIDDEN)`이면 제목과 문장을 그리지 않는다. 별도 컴포넌트를 추가로 끼울 필요는 없으며, 상세는 요청·polling·반응 기록을 하지 않는다. 실제 화면의 Ready→HIDDEN 전환은 `RecordsListDetailTest`로 확인한다.
 
 ### Within Each User Story
 
