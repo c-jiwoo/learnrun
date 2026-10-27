@@ -118,112 +118,13 @@ class GoalSettingsRepositoryImplTest {
     private val distanceEdit = GoalEdit(Axis.DISTANCE, GoalInput(distanceMeters = 5_000.0), weeklyFrequency = 2)
 
     @Test
-    fun `스테이지가 있으면 축과 목표를 다음 주 월요일 예약으로 저장하고 프로필과 스테이지는 그대로 둔다`() =
+    fun `스테이지가 있어도 축과 목표는 즉시 바꾸고 사다리는 그대로 둔다`() =
         runTest {
             given()
-            val stageBefore = storedStage()
-
+            val before = storedStage()
             assertEquals(Unit, repository.apply(plan(distanceEdit)).getOrNull())
-
-            val pending = repository.observe().first().pending
-            assertEquals(setOf(GoalChangeField.AXIS, GoalChangeField.GOAL), pending.map { it.field }.toSet())
-            assertTrue(pending.all { it.effectiveOn == nextMonday })
-            assertEquals(completed, storedProfile())
-            assertEquals(stageBefore, storedStage())
-        }
-
-    @Test
-    fun `대기 예약을 다시 바꾸면 이전 예약을 취소하고 새 예약만 남긴다`() =
-        runTest {
-            given()
-            repository.apply(plan(distanceEdit))
-
-            repository.apply(plan(distanceEdit.copy(goal = GoalInput(distanceMeters = 7_000.0))))
-
-            val pending = repository.observe().first().pending
-            assertEquals(setOf(GoalChangeField.AXIS, GoalChangeField.GOAL), pending.map { it.field }.toSet())
-            val goal = pending.single { it.field == GoalChangeField.GOAL }.newValue as GoalChangeValue.GoalValue
-            assertEquals(7_000.0, goal.goal.distanceMeters)
-            assertEquals(
-                2,
-                account.db
-                    .goalChangeReservationDao()
-                    .listPending(account.userId.toString())
-                    .size,
-            )
-        }
-
-    @Test
-    fun `예약 중 하나가 실패하면 앞서 한 취소도 되돌린다`() =
-        runTest {
-            given()
-            repository.apply(plan(distanceEdit))
-            val before = repository.observe().first().pending
-            // 대기 예약을 취소하고 주간 빈도 3회를 예약한 뒤, 범위 밖 9회 예약에서 실패시킨다.
-            val failing =
-                GoalChangePlan.Reserve(
-                    changes =
-                        listOf(
-                            GoalChangeInput(GoalChangeValue.WeeklyFrequency(3)),
-                            GoalChangeInput(GoalChangeValue.WeeklyFrequency(9)),
-                        ),
-                    cancelIds = before.map { it.id },
-                    effectiveOn = nextMonday,
-                )
-
-            val error = repository.apply(failing).errorOrNull()
-
-            assertTrue(error is DomainError.Validation)
-            assertEquals(before, repository.observe().first().pending)
-        }
-
-    @Test
-    fun `취소 뒤 첫 예약에서 실패해도 취소를 되돌린다`() =
-        runTest {
-            given()
-            repository.apply(plan(distanceEdit))
-            val before = repository.observe().first().pending
-            val failing =
-                GoalChangePlan.Reserve(
-                    changes = listOf(GoalChangeInput(GoalChangeValue.WeeklyFrequency(9))),
-                    cancelIds = before.map { it.id },
-                    effectiveOn = nextMonday,
-                )
-
-            assertTrue(repository.apply(failing).errorOrNull() is DomainError.Validation)
-            assertEquals(before, repository.observe().first().pending)
-        }
-
-    @Test
-    fun `DB 쓰기가 실패해도 앞서 한 취소를 되돌린다`() =
-        runTest {
-            given()
-            repository.apply(plan(distanceEdit))
-            val before = repository.observe().first().pending
-            val outboxBefore = account.outbox().size
-            // 취소의 outbox는 통과시키고 다음 예약의 outbox insert에서 SQLite 오류를 낸다.
-            account.failOn("outbox", condition = "(SELECT count(*) FROM outbox) >= ${outboxBefore + 1}")
-            val next =
-                GoalChangePlan.Reserve(
-                    changes = listOf(GoalChangeInput(GoalChangeValue.WeeklyFrequency(3))),
-                    cancelIds = listOf(before.first().id),
-                    effectiveOn = nextMonday,
-                )
-
-            assertTrue(repository.apply(next).errorOrNull() is DomainError.Unavailable)
-            account.clearFailures("outbox")
-            assertEquals(before, repository.observe().first().pending)
-            assertEquals(outboxBefore, account.outbox().size)
-        }
-
-    @Test
-    fun `예약으로 표현할 수 없는 변경은 아무것도 쓰지 않는다`() =
-        runTest {
-            given()
-
-            val result = repository.apply(plan(GoalEdit(Axis.DISTANCE, GoalInput(), weeklyFrequency = 2)))
-
-            assertEquals(DomainError.Validation(GoalChangePlanner.GOAL_REQUIRED_WITH_STAGE, "goal"), result.errorOrNull())
+            assertEquals(Axis.DISTANCE, storedProfile().axis)
+            assertEquals(Goal(Axis.DISTANCE, distanceMeters = 5_000.0), storedProfile().goal)
             assertTrue(
                 repository
                     .observe()
@@ -231,37 +132,134 @@ class GoalSettingsRepositoryImplTest {
                     .pending
                     .isEmpty(),
             )
-            assertTrue(account.outbox().isEmpty())
+            assertEquals(before, storedStage())
         }
 
     @Test
-    fun `예약을 취소하면 대기 목록에서 빠진다`() =
+    fun `목표 patch와 주간 빈도 예약을 한 번에 적용한다`() =
         runTest {
             given()
-            repository.apply(plan(distanceEdit))
-            val axis =
+            assertEquals(Unit, repository.apply(plan(distanceEdit.copy(weeklyFrequency = 4))).getOrNull())
+            assertEquals(Axis.DISTANCE, storedProfile().axis)
+            assertEquals(2, storedProfile().weeklyFrequency)
+            val pending =
                 repository
                     .observe()
                     .first()
                     .pending
-                    .single { it.field == GoalChangeField.AXIS }
+                    .single()
+            assertEquals(GoalChangeValue.WeeklyFrequency(4), pending.newValue)
+            assertEquals(nextMonday, pending.effectiveOn)
+        }
 
-            assertEquals(Unit, repository.cancel(axis.id).getOrNull())
-
-            val stored =
-                account.db
-                    .goalChangeReservationDao()
-                    .get(axis.id.toString())!!
-                    .toDomain()
-                    .getOrNull()!!
-            assertEquals(GoalChangeStatus.CANCELLED, stored.status)
+    @Test
+    fun `기존 AXIS와 GOAL 예약은 취소하면서 새 목표를 바로 적용한다`() =
+        runTest {
+            given()
+            profiles.reserveChange(GoalChangeInput(GoalChangeValue.AxisValue(Axis.DISTANCE)))
+            profiles.reserveChange(GoalChangeInput(GoalChangeValue.GoalValue(Goal(Axis.DISTANCE, distanceMeters = 5_000.0))))
+            val before = repository.observe().first().pending
+            repository.apply(plan(distanceEdit.copy(goal = GoalInput(distanceMeters = 7_000.0), weeklyFrequency = 3)))
+            assertEquals(7_000.0, storedProfile().goal!!.distanceMeters)
             assertEquals(
-                listOf(GoalChangeField.GOAL),
+                listOf(GoalChangeField.WEEKLY_FREQUENCY),
                 repository
                     .observe()
                     .first()
                     .pending
                     .map { it.field },
+            )
+            before.forEach {
+                assertEquals(
+                    GoalChangeStatus.CANCELLED,
+                    account.db
+                        .goalChangeReservationDao()
+                        .get(it.id.toString())!!
+                        .toDomain()
+                        .getOrNull()!!
+                        .status,
+                )
+            }
+        }
+
+    @Test
+    fun `새 예약이 실패하면 앞서 한 patch와 예약 취소와 outbox를 모두 되돌린다`() =
+        runTest {
+            given()
+            profiles.reserveChange(GoalChangeInput(GoalChangeValue.WeeklyFrequency(3)))
+            val before = repository.observe().first().pending
+            val outbox = account.outbox()
+            val change = plan(distanceEdit) as GoalChangePlan.Reserve
+            val failing =
+                change.copy(
+                    cancelIds = before.map { it.id },
+                    changes = listOf(GoalChangeInput(GoalChangeValue.WeeklyFrequency(9))),
+                )
+            assertTrue(repository.apply(failing).errorOrNull() is DomainError.Validation)
+            assertEquals(completed, storedProfile())
+            assertEquals(before, repository.observe().first().pending)
+            assertEquals(outbox, account.outbox())
+        }
+
+    @Test
+    fun `DB 쓰기가 실패하면 patch와 예약 취소도 되돌린다`() =
+        runTest {
+            given()
+            profiles.reserveChange(GoalChangeInput(GoalChangeValue.WeeklyFrequency(3)))
+            val before = repository.observe().first().pending
+            val outbox = account.outbox()
+            // 취소와 patch의 outbox까지 성공한 뒤 새 예약의 outbox에서 실패한다.
+            account.failOn("outbox", condition = "(SELECT count(*) FROM outbox) >= ${outbox.size + 2}")
+            assertTrue(repository.apply(plan(distanceEdit.copy(weeklyFrequency = 4))).errorOrNull() is DomainError.Unavailable)
+            account.clearFailures("outbox")
+            assertEquals(completed, storedProfile())
+            assertEquals(before, repository.observe().first().pending)
+            assertEquals(outbox, account.outbox())
+        }
+
+    @Test
+    fun `목표 값을 비워도 즉시 저장한다`() =
+        runTest {
+            given()
+            assertEquals(Unit, repository.apply(plan(GoalEdit(Axis.DISTANCE, GoalInput(), 2))).getOrNull())
+            assertEquals(Axis.DISTANCE, storedProfile().axis)
+            assertNull(storedProfile().goal)
+        }
+
+    @Test
+    fun `주간 빈도 예약을 취소하면 대기 목록에서 빠진다`() =
+        runTest {
+            given()
+            repository.apply(plan(distanceEdit.copy(weeklyFrequency = 4)))
+            val reservation =
+                repository
+                    .observe()
+                    .first()
+                    .pending
+                    .single()
+            assertEquals(Unit, repository.cancel(reservation.id).getOrNull())
+            assertTrue(
+                repository
+                    .observe()
+                    .first()
+                    .pending
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `스테이지가 없으면 목표와 주간 빈도를 바로 바꾼다`() =
+        runTest {
+            given(withStage = false)
+            assertEquals(Unit, repository.apply(plan(distanceEdit.copy(weeklyFrequency = 3))).getOrNull())
+            assertEquals(Axis.DISTANCE, storedProfile().axis)
+            assertEquals(3, storedProfile().weeklyFrequency)
+            assertTrue(
+                repository
+                    .observe()
+                    .first()
+                    .pending
+                    .isEmpty(),
             )
         }
 
@@ -269,26 +267,6 @@ class GoalSettingsRepositoryImplTest {
     fun `측정 기록이 없으면 마지막 유효 측정은 없다`() =
         runTest {
             given()
-
             assertNull(repository.observe().first().lastValidMeasurement)
-        }
-
-    @Test
-    fun `스테이지가 없으면 축·목표·주간 빈도를 바로 바꾼다`() =
-        runTest {
-            given(withStage = false)
-
-            assertEquals(Unit, repository.apply(plan(distanceEdit.copy(weeklyFrequency = 3))).getOrNull())
-
-            val profile = storedProfile()
-            assertEquals(Axis.DISTANCE, profile.axis)
-            assertEquals(3, profile.weeklyFrequency)
-            assertTrue(
-                repository
-                    .observe()
-                    .first()
-                    .pending
-                    .isEmpty(),
-            )
         }
 }

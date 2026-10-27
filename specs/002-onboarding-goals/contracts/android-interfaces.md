@@ -9,7 +9,7 @@
 | `OnboardingRepository` | `observe(): Flow<OnboardingProgress>`, `observeCompleted(): Flow<Boolean>`, `saveStep(step, input): DomainResult<OnboardingProgress>`, `complete(): DomainResult<Unit>` | 002 화면, 003 측정 시작·005 시작 화면·004 홈(미완료면 온보딩으로 보냄, FR-024) |
 | `GoalInputValidator` | `validate(axis, input: GoalInput, currentWeightKg): List<GoalViolation>`, `weightLossWarning(input): Boolean` | 002 온보딩·설정 화면. 서버 `GoalInputPolicy`와 같은 표 fixture로 검증 |
 | `DefaultRecommender` | `recommend(experience): Recommendation(axis, weeklyFrequency)` | 002 목표·주간 빈도 화면 |
-| `GoalChangePlanner` | `plan(current: UserProfile, stage: StageState?, edit: GoalEdit, clock, zoneId): GoalChangePlan` | 002 설정 화면. 결과는 `ImmediatePatch(ProfilePatch)` 또는 `Reserve(List<GoalChangeInput>, cancelIds)` |
+| `GoalChangePlanner` | `plan(current: UserProfile, stage: StageState?, pending: List<GoalChangeReservation>, edit: GoalEdit, clock): GoalChangePlan` | 002 설정 화면. 스테이지 전에는 `ImmediatePatch(patch, cancelIds)`, 스테이지 뒤에는 `Reserve(changes, cancelIds, effectiveOn, patch)`. 축·목표는 즉시 patch하고 주간 빈도만 예약하며, 이전 축·목표 예약은 취소한다 |
 | `GoalSettingsRepository` | `apply(plan: GoalChangePlan, weight: ManualWeightInput?): DomainResult<Unit>`, `cancel(reservationId): DomainResult<Unit>` | 002 설정 화면. 구현(`core/data`)이 한 Room 트랜잭션에서 계획 적용과 체중 저장(011 `addManual(..., GOAL_CHANGE)`)을 한다 |
 | `OnboardingRules` | 초안 값 상수(research R13) | 002 client, server 정책 생성 |
 

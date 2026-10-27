@@ -8,7 +8,6 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.PaceRange
 import com.learnrun.core.domain.model.UserProfile
 import com.learnrun.core.domain.model.stage.StageState
-import com.learnrun.core.domain.onboarding.GoalChangePlanner
 import com.learnrun.core.domain.port.GoalChangeInput
 import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
@@ -72,84 +71,140 @@ class GoalSettingsViewModelTest {
             .id
 
     @Test
-    fun `주간 빈도 예약을 취소하면 칸을 되돌리고 다른 항목을 저장해도 주간 빈도는 다시 예약하지 않는다`() =
+    fun `주간 빈도 예약을 취소해도 편집 중인 목표를 유지하고 다시 예약하지 않는다`() =
         runTest {
             given(GoalChangeValue.WeeklyFrequency(3))
-            val viewModel = GoalSettingsViewModel(settings, clock)
-            assertEquals(3, viewModel.state.value.weeklyFrequency)
-
-            viewModel.cancel(pendingId(GoalChangeField.WEEKLY_FREQUENCY))
-            assertEquals(2, viewModel.state.value.weeklyFrequency)
-
-            viewModel.selectAxis(Axis.DISTANCE)
-            viewModel.changeDistance("5")
-            viewModel.submit()
-
-            assertEquals(setOf(GoalChangeField.AXIS, GoalChangeField.GOAL), pendingFields())
+            val vm = GoalSettingsViewModel(settings, clock)
+            vm.selectAxis(Axis.DISTANCE)
+            vm.changeDistance("5")
+            vm.cancel(pendingId(GoalChangeField.WEEKLY_FREQUENCY))
+            assertEquals(2, vm.state.value.weeklyFrequency)
+            assertEquals(Axis.DISTANCE, vm.state.value.goal.axis)
+            assertEquals(GoalSettingsSaved.Cancelled, vm.state.value.saved)
+            vm.submit()
+            assertTrue(pendingFields().isEmpty())
+            assertEquals(Axis.DISTANCE, profiles.observe().first().axis)
+            assertEquals(GoalSettingsSaved.Applied, vm.state.value.saved)
         }
 
     @Test
-    fun `축 예약을 취소하면 목표 칸을 적용 중인 축으로 되돌리고 주간 빈도 예약은 남긴다`() =
-        runTest {
-            given(GoalChangeValue.AxisValue(Axis.DISTANCE), GoalChangeValue.WeeklyFrequency(4))
-            val viewModel = GoalSettingsViewModel(settings, clock)
-            assertEquals(Axis.DISTANCE, viewModel.state.value.goal.axis)
-
-            viewModel.cancel(pendingId(GoalChangeField.AXIS))
-
-            assertEquals(Axis.DURATION, viewModel.state.value.goal.axis)
-            assertEquals("30", viewModel.state.value.goal.durationMinutes)
-            assertEquals(4, viewModel.state.value.weeklyFrequency)
-
-            viewModel.submit()
-
-            assertEquals(setOf(GoalChangeField.WEEKLY_FREQUENCY), pendingFields())
-        }
-
-    @Test
-    fun `축 예약을 취소하면 새 축의 목표 예약도 함께 취소한다`() =
+    fun `이전 축과 목표 예약은 표시하거나 입력에 반영하지 않고 저장할 때 취소한다`() =
         runTest {
             given(
                 GoalChangeValue.AxisValue(Axis.DISTANCE),
                 GoalChangeValue.GoalValue(Goal(Axis.DISTANCE, distanceMeters = 5_000.0)),
+                GoalChangeValue.WeeklyFrequency(4),
             )
-            val viewModel = GoalSettingsViewModel(settings, clock)
-
-            viewModel.cancel(pendingId(GoalChangeField.AXIS))
-
-            assertTrue(pendingFields().isEmpty())
-            assertEquals(Axis.DURATION, viewModel.state.value.goal.axis)
-            assertEquals("30", viewModel.state.value.goal.durationMinutes)
-        }
-
-    @Test
-    fun `스테이지가 있을 때 축을 바꾸며 목표 값을 비우면 저장하지 않고 안내한다`() =
-        runTest {
-            given()
-            val viewModel = GoalSettingsViewModel(settings, clock)
-
-            viewModel.selectAxis(Axis.DISTANCE)
-            viewModel.submit()
-
+            val vm = GoalSettingsViewModel(settings, clock)
+            assertEquals(Axis.DURATION, vm.state.value.goal.axis)
+            assertEquals("30", vm.state.value.goal.durationMinutes)
+            assertEquals(4, vm.state.value.weeklyFrequency)
             assertEquals(
-                listOf(GoalChangePlanner.GOAL_REQUIRED_WITH_STAGE),
-                viewModel.state.value.goal.violations
-                    .map { it.code },
+                listOf(GoalChangeField.WEEKLY_FREQUENCY),
+                vm.state.value.pending
+                    .map { it.field },
             )
+            vm.submit()
+            assertEquals(setOf(GoalChangeField.WEEKLY_FREQUENCY), pendingFields())
+            assertEquals(Axis.DURATION, profiles.observe().first().axis)
+        }
+
+    @Test
+    fun `이전 축 예약을 화면에서 개별 취소하지 않는다`() =
+        runTest {
+            given(GoalChangeValue.AxisValue(Axis.DISTANCE))
+            val vm = GoalSettingsViewModel(settings, clock)
+            vm.cancel(pendingId(GoalChangeField.AXIS))
+            assertEquals(setOf(GoalChangeField.AXIS), pendingFields())
             assertTrue(settings.applied.isEmpty())
+        }
+
+    @Test
+    fun `스테이지가 있어도 축과 빈 목표를 즉시 저장한다`() =
+        runTest {
+            given()
+            val vm = GoalSettingsViewModel(settings, clock)
+            vm.selectAxis(Axis.DISTANCE)
+            vm.submit()
+            val profile = profiles.observe().first()
+            assertEquals(Axis.DISTANCE, profile.axis)
+            assertEquals(null, profile.goal)
+            assertEquals(GoalSettingsSaved.Applied, vm.state.value.saved)
+            assertTrue(
+                vm.state.value.goal.violations
+                    .isEmpty(),
+            )
             assertTrue(pendingFields().isEmpty())
         }
 
     @Test
-    fun `바뀐 것이 없으면 저장하지 않고 바뀐 내용이 없다고 안내한다`() =
+    fun `목표와 주간 빈도를 함께 저장하면 즉시 적용과 예약 결과를 함께 알린다`() =
         runTest {
             given()
-            val viewModel = GoalSettingsViewModel(settings, clock)
+            val vm = GoalSettingsViewModel(settings, clock)
+            vm.changeDuration("40")
+            vm.increase()
+            vm.submit()
+            assertEquals(GoalSettingsSaved.Reserved(LocalDate.of(2026, 10, 26), appliedImmediately = true), vm.state.value.saved)
+            assertEquals(
+                Duration.ofMinutes(40).toMillis(),
+                profiles
+                    .observe()
+                    .first()
+                    .goal!!
+                    .durationMs,
+            )
+            assertEquals(2, profiles.observe().first().weeklyFrequency)
+            assertEquals(setOf(GoalChangeField.WEEKLY_FREQUENCY), pendingFields())
+        }
 
-            viewModel.submit()
+    @Test
+    fun `주간 빈도만 저장하면 예약 결과만 알린다`() =
+        runTest {
+            given()
+            val vm = GoalSettingsViewModel(settings, clock)
+            vm.increase()
+            vm.submit()
+            assertEquals(GoalSettingsSaved.Reserved(LocalDate.of(2026, 10, 26)), vm.state.value.saved)
+        }
 
-            assertEquals(GoalSettingsSaved.Unchanged, viewModel.state.value.saved)
+    @Test
+    fun `목표만 바꾸면 기존 주간 빈도 예약을 유지하고 즉시 적용을 알린다`() =
+        runTest {
+            given(GoalChangeValue.WeeklyFrequency(4))
+            val vm = GoalSettingsViewModel(settings, clock)
+            val before = pendingId(GoalChangeField.WEEKLY_FREQUENCY)
+            vm.changeDuration("40")
+            vm.submit()
+            assertEquals(before, pendingId(GoalChangeField.WEEKLY_FREQUENCY))
+            assertEquals(GoalSettingsSaved.Applied, vm.state.value.saved)
+        }
+
+    @Test
+    fun `변경이 없으면 스테이지 유무와 관계없이 저장하지 않는다`() =
+        runTest {
+            given()
+            for (currentStage in listOf(stage, null)) {
+                settings.stage.value = currentStage
+                val vm = GoalSettingsViewModel(settings, clock)
+                vm.submit()
+                assertEquals(GoalSettingsSaved.Unchanged, vm.state.value.saved)
+            }
             assertTrue(settings.applied.isEmpty())
+        }
+
+    @Test
+    fun `스테이지가 없으면 목표와 주간 빈도를 모두 바로 적용한다`() =
+        runTest {
+            given()
+            settings.stage.value = null
+            val vm = GoalSettingsViewModel(settings, clock)
+            vm.changeDuration("40")
+            vm.increase()
+            vm.submit()
+            assertEquals(3, profiles.observe().first().weeklyFrequency)
+            assertEquals(GoalSettingsSaved.Applied, vm.state.value.saved)
+            assertTrue(pendingFields().isEmpty())
         }
 
     private val stage =
