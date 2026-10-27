@@ -1,0 +1,224 @@
+package com.learnrun.core.designsystem.chart
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.tooling.preview.Preview
+import com.learnrun.core.designsystem.R
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+
+/** 쌓인 차트가 같이 쓰는 커서 x(시간축 값). 누르거나 끌 때만 바뀌고, 차트는 그리기 단계에서만 읽는다. */
+@Stable
+class ChartCursorState(
+    initial: Double? = null,
+) {
+    var x: Double? by mutableStateOf(initial)
+}
+
+@Composable
+fun rememberChartCursorState(initial: Double? = null): ChartCursorState = remember { ChartCursorState(initial) }
+
+/**
+ * 쌓인 차트 하나. [series]가 비거나 값이 하나도 없으면 차트 대신 [emptyText](없으면 기본 빈 문구)를 보인다.
+ * [valueAt]은 커서 x에서 보일 값 문구다. 원본 값에서 찾아야 하고(009 FR-026), 값이 없으면 null.
+ * 호출하는 쪽은 데이터가 바뀔 때만 새로 만들어야 한다. 같으면 그 차트는 다시 그리지 않는다.
+ */
+data class SyncedMetricChart(
+    val key: String,
+    val title: String,
+    val series: List<LineChartSeries>,
+    val contentDescription: String,
+    val yAxis: ChartAxis = ChartAxis(),
+    val yBands: List<ChartYBand> = emptyList(),
+    val emptyText: String? = null,
+    val valueAt: (Double) -> String?,
+) {
+    internal val hasValues: Boolean get() = series.any { line -> line.points.any { it.y != null } }
+}
+
+object SyncedMetricChartsTestTags {
+    const val CURSOR_TIME = "synced_chart_cursor_time"
+
+    fun chart(key: String) = "synced_chart_$key"
+
+    fun value(key: String) = "synced_chart_value_$key"
+
+    fun empty(key: String) = "synced_chart_empty_$key"
+}
+
+/**
+ * 지표별 작은 [LineChart]를 위아래로 쌓고 같은 x축([xRange])과 커서 하나([cursor])를 쓴다(009 FR-022·FR-023).
+ * - 누르거나 가로로 끈 위치를 [cursor]에 올리고, 모든 차트가 그 x에 세로 커서를 그리며 제목 옆에 그 시각의 값을 보인다.
+ * - 커서가 움직이면 커서 층과 값 글자만 다시 그린다. 선은 차트 데이터가 바뀔 때만 다시 만든다.
+ * - y축 글자 폭이 달라도 plot 왼쪽을 맞춰 같은 시각이 같은 세로 위치에 오게 한다.
+ * - [xBands]는 모든 차트에 같이 칠하고, y 범위 띠는 차트마다 [SyncedMetricChart.yBands]로 준다.
+ */
+@Composable
+fun SyncedMetricCharts(
+    charts: List<SyncedMetricChart>,
+    xRange: ChartRange,
+    xFormatter: (Double) -> String,
+    modifier: Modifier = Modifier,
+    xBands: List<ChartXBand> = emptyList(),
+    cursor: ChartCursorState = rememberChartCursorState(),
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val typography = LearnRunTheme.typography
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val gap = with(density) { spacing.sm.toPx() }
+    // 모든 차트의 y축 글자 중 가장 넓은 폭에 맞춰 plot 왼쪽을 정한다.
+    val plotStart =
+        remember(charts, typography.caption, density) {
+            val widest =
+                charts.filter { it.hasValues }.maxOfOrNull { chart ->
+                    val range = chart.yAxis.range ?: chartRange(chart.series.flatMap { it.points }.mapNotNull { it.y })
+                    axisTicks(range).maxOf { measurer.measure(chart.yAxis.formatter(it), typography.caption).size.width }
+                } ?: 0
+            with(density) { (widest + gap).toDp() }
+        }
+    val xAxis = remember(xRange, xFormatter) { ChartAxis(xRange, xFormatter) }
+    val cursorX = remember(cursor) { { cursor.x } }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+        Text(
+            text = cursor.x?.let(xFormatter) ?: stringResource(R.string.chart_cursor_hint),
+            style = typography.caption,
+            color = colors.textSecondary,
+            modifier = Modifier.testTag(SyncedMetricChartsTestTags.CURSOR_TIME),
+        )
+        charts.forEach { chart ->
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(chart.title, style = typography.label, color = colors.textPrimary)
+                    if (chart.hasValues) CursorValue(chart, cursor)
+                }
+                if (chart.hasValues) {
+                    LineChart(
+                        series = chart.series,
+                        contentDescription = chart.contentDescription,
+                        modifier = Modifier.testTag(SyncedMetricChartsTestTags.chart(chart.key)),
+                        xAxis = xAxis,
+                        yAxis = chart.yAxis,
+                        xBands = xBands,
+                        yBands = chart.yBands,
+                        cursorX = cursorX,
+                        showMarkers = false,
+                        describePoints = false,
+                        plotStart = plotStart,
+                    ) { plot -> CursorInput(plot, cursor) }
+                } else {
+                    Text(
+                        text = chart.emptyText ?: stringResource(R.string.chart_empty),
+                        style = typography.body,
+                        color = colors.textSecondary,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .background(colors.surface)
+                                .padding(spacing.lg)
+                                .testTag(SyncedMetricChartsTestTags.empty(chart.key)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+// 커서 값 글자만 커서를 읽어 다시 그린다.
+@Composable
+private fun CursorValue(
+    chart: SyncedMetricChart,
+    cursor: ChartCursorState,
+) {
+    val x = cursor.x
+    Text(
+        text = x?.let(chart.valueAt) ?: if (x == null) "" else stringResource(R.string.chart_cursor_no_value),
+        style = LearnRunTheme.typography.label,
+        color = LearnRunTheme.colors.textStrong,
+        modifier = Modifier.testTag(SyncedMetricChartsTestTags.value(chart.key)),
+    )
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.CursorInput(
+    plot: ChartPlot,
+    cursor: ChartCursorState,
+) {
+    val current by rememberUpdatedState(plot)
+
+    fun toX(px: Float): Double {
+        val bounds = current.bounds
+        val ratio = ((px - bounds.left) / bounds.width).coerceIn(0f, 1f)
+        return current.xRange.min + (current.xRange.max - current.xRange.min) * ratio
+    }
+    Box(
+        Modifier
+            .matchParentSize()
+            .pointerInput(cursor) { detectTapGestures { cursor.x = toX(it.x) } }
+            .pointerInput(cursor) {
+                detectHorizontalDragGestures(onDragStart = { cursor.x = toX(it.x) }) { change, _ ->
+                    change.consume()
+                    cursor.x = toX(change.position.x)
+                }
+            },
+    )
+}
+
+@Preview(name = "쌓인 차트 · 커서·띠·없음", widthDp = 390, heightDp = 900, showBackground = true)
+@Composable
+private fun SyncedMetricChartsPreview() {
+    LearnRunTheme {
+        val points = (0..60).map { it.toDouble() }
+        SyncedMetricCharts(
+            charts =
+                listOf(
+                    SyncedMetricChart(
+                        key = "pace",
+                        title = "페이스",
+                        series = listOf(LineChartSeries("pace", "페이스", points.map { ChartPoint(it, 360.0 + (it % 7) * 5) })),
+                        contentDescription = "페이스",
+                        yBands = listOf(ChartYBand(365.0, 380.0, ChartBandColor.TARGET)),
+                        valueAt = { "6'0\"" },
+                    ),
+                    SyncedMetricChart(
+                        key = "cadence",
+                        title = "케이던스",
+                        series = listOf(LineChartSeries("cadence", "케이던스", points.map { ChartPoint(it, 168.0 + it % 5) })),
+                        contentDescription = "케이던스",
+                        valueAt = { "170 spm" },
+                    ),
+                    SyncedMetricChart("elevation", "고도", emptyList(), "고도", emptyText = "없음", valueAt = { null }),
+                ),
+            xRange = ChartRange(0.0, 60.0),
+            xFormatter = { "${it.toInt()}분" },
+            xBands = listOf(ChartXBand(0.0, 6.0, ChartBandColor.NEUTRAL), ChartXBand(40.0, 60.0, ChartBandColor.FATIGUE)),
+            cursor = rememberChartCursorState(20.0),
+        )
+    }
+}
