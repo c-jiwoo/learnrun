@@ -101,6 +101,8 @@ dependencies {
     // 010 AI 피드백. 009 결과 화면 AI 자리(AiFeedbackSource) 구현을 Hilt로 넘긴다.
     implementation(project(":feature:feedback"))
     implementation(project(":feature:engagement"))
+    // 014 친구 탭·친구 추가·설정 > 친구·차단 목록.
+    implementation(project(":feature:friends"))
     // 009 T079 통합 테스트가 008 FatigueFinalizerImpl을 직접 만든다. 앱 바인딩은 008 실시간 세션(008 T043·T044)이 들어온 뒤 008이 한다.
     testImplementation(project(":feature:fatigue"))
     debugImplementation(project(":core:fixtures"))

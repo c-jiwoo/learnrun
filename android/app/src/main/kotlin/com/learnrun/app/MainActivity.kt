@@ -19,6 +19,7 @@ import com.learnrun.app.foundation.AccountDestination
 import com.learnrun.app.foundation.FoundationDependencies
 import com.learnrun.app.foundation.SessionGateViewModel
 import com.learnrun.app.foundation.SignupDestination
+import com.learnrun.app.navigation.FriendsScreens
 import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.LearnRunOnboardingGraph
 import com.learnrun.app.navigation.RunPolicySlot
@@ -26,10 +27,12 @@ import com.learnrun.app.watch.WatchResultCoordinator
 import com.learnrun.app.watch.WatchSettingsDependencies
 import com.learnrun.app.watch.WatchSettingsDestination
 import com.learnrun.core.data.engagement.reminder.ReminderNotifications
+import com.learnrun.core.data.friends.FriendLinks
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentRepository
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.IdGenerator
+import com.learnrun.core.domain.friends.PendingFriendCodeStore
 import com.learnrun.core.domain.onboarding.OnboardingRepository
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.PermissionStateProvider
@@ -50,6 +53,10 @@ import com.learnrun.feature.engagement.WeeklyGoalCardRoute
 import com.learnrun.feature.engagement.settings.NotificationSettingsRoute
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
+import com.learnrun.feature.friends.add.AddFriendRoute
+import com.learnrun.feature.friends.blocks.BlockedPeersRoute
+import com.learnrun.feature.friends.home.FriendsHomeRoute
+import com.learnrun.feature.friends.settings.FriendSettingsRoute
 import com.learnrun.feature.interval.result.IntervalResultSection
 import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.report.ResultRoute
@@ -148,6 +155,12 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var onboarding: OnboardingRepository
 
+    @Inject
+    lateinit var pendingFriendCodes: PendingFriendCodeStore
+
+    // MVP2 기능 플래그. 친구 링크도 이 값이 꺼져 있으면 무시한다(014 T040).
+    private val featureFlags = AppFeatureFlags()
+
     // 진행 중 알림을 눌러 열 때마다 1씩 오른다(006 RunNotification).
     private val openRunSignal = MutableStateFlow(0)
 
@@ -158,7 +171,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // 재생성(회전·다크모드 전환·프로세스 복원) 때는 같은 intent가 다시 오므로 처음 만들 때만 읽는다.
-        if (savedInstanceState == null) onOpenRunIntent(intent)
+        if (savedInstanceState == null) {
+            onOpenRunIntent(intent)
+            onFriendLinkIntent(intent)
+        }
         setContent {
             LearnRunTheme {
                 val gate: SessionGateViewModel = hiltViewModel()
@@ -249,6 +265,17 @@ class MainActivity : ComponentActivity() {
                                 openPreRunSignal = preRunSignal,
                                 onboardingGraph = LearnRunOnboardingGraph,
                                 onboardingCompleted = onboardingCompleted,
+                                featureFlags = featureFlags,
+                                friends =
+                                    FriendsScreens(
+                                        home = { onAddFriend -> FriendsHomeRoute(viewModel = hiltViewModel(), onAddFriend = onAddFriend) },
+                                        add = { onBack -> AddFriendRoute(viewModel = hiltViewModel(), onBack = onBack) },
+                                        settings = { onBack, onOpenBlocks ->
+                                            FriendSettingsRoute(viewModel = hiltViewModel(), onBack = onBack, onOpenBlocks = onOpenBlocks)
+                                        },
+                                        blocks = { onBack -> BlockedPeersRoute(viewModel = hiltViewModel(), onBack = onBack) },
+                                    ),
+                                pendingFriendCodes = pendingFriendCodes,
                             )
                         }
                     }
@@ -279,6 +306,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         onOpenRunIntent(intent)
+        onFriendLinkIntent(intent)
+    }
+
+    // 014 친구 링크(https://.../f/{code}, learnrun://friend?code=)를 받아 두면 로그인·온보딩이 끝난 뒤 NavHost가 친구 추가 화면을 연다(research R5).
+    private fun onFriendLinkIntent(intent: Intent?) {
+        if (!featureFlags.friendsEnabled || intent?.action != Intent.ACTION_VIEW) return
+        val (code, source) = intent.dataString?.let(FriendLinks::parse) ?: return
+        // 한 번 읽은 링크는 지워 재생성 때 다시 넣지 않게 한다.
+        intent.data = null
+        lifecycleScope.launch { pendingFriendCodes.put(code, source) }
     }
 
     private fun onOpenRunIntent(intent: Intent?) {
