@@ -44,9 +44,37 @@ class InvalidAndReassessFlowTest {
     ) {
         composeRule.setContent {
             LearnRunTheme(darkTheme = false) {
-                AssessmentResultScreen(state = state, onExertionSelected = {}, onNext = {}, onRetry = onRetry)
+                AssessmentResultScreen(state = state, onExertionSelected = {}, onNext = {}, onRetry = onRetry, onRetrySave = {})
             }
         }
+    }
+
+    @Test
+    fun failedSaveRetriesStorageInsteadOfStartingAnotherMeasurement() {
+        var starts = 0
+        var saves = 0
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                AssessmentResultScreen(
+                    state =
+                        AssessmentResultUiState.Invalid(
+                            InvalidReason.SHORT_DISTANCE,
+                            InvalidAdvice(1, InvalidReason.SHORT_DISTANCE, false, InvalidTip.RUN_FARTHER),
+                            saveFailed = true,
+                        ),
+                    onExertionSelected = {},
+                    onNext = {},
+                    onRetry = { starts++ },
+                    onRetrySave = { saves++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("지금은 저장하지 못했어요", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("저장 다시 시도").performScrollTo().performClick()
+        assertEquals(1, saves)
+        assertEquals(0, starts)
+        composeRule.onNodeWithText("다시 재기").assertDoesNotExist()
     }
 
     @Test
