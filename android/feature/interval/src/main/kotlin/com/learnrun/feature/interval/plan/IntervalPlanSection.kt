@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.interval.IntervalPlan
@@ -39,6 +38,7 @@ private const val SWATCH_FACE_ALPHA = 0.4f
 
 /**
  * 005 시작 화면 인터벌 구역 slot에 들어가는 구성 표시(FR-001~005, contracts/interval-plan.md).
+ * 시안 219:2처럼 005 "오늘의 달리기" 카드 안 선택 아래에 들어가므로 카드 틀 없이 그린다.
  * plan은 005 ViewModel이 `IntervalPlanner.build`로 만들어 넘긴다. 시작은 005의 단일 시작 버튼이라 이 구역에는 버튼이 없다.
  */
 @Composable
@@ -54,26 +54,25 @@ fun IntervalPlanSection(
     val recovery = plan.segments.first { it.kind == SegmentKind.RECOVERY }
     val fastSegment = stringResource(if (walkRun) R.string.interval_plan_run_segment else R.string.interval_plan_fast_segment)
     val recoverySegment = stringResource(R.string.interval_plan_recovery_segment)
-    LearnRunCard(modifier = modifier.fillMaxWidth().testTag(IntervalPlanSectionTestTags.SECTION)) {
-        // SC-002: 오늘 몇 번 빠르게 달리는지 첫 줄에 둔다.
-        Text(
-            text =
-                stringResource(
-                    if (walkRun) R.string.interval_plan_headline_walk_run else R.string.interval_plan_headline,
-                    plan.repetitions,
-                ),
-            color = colors.textPrimary,
-            style = typography.headline,
-        )
-        Column(modifier = Modifier.padding(top = spacing.xxs)) {
+    Column(modifier = modifier.fillMaxWidth().testTag(IntervalPlanSectionTestTags.SECTION)) {
+        // SC-002: 오늘 몇 번 빠르게 달리는지 첫 줄에 둔다. 오른쪽에는 전체 시간을 둔다.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text =
+                    stringResource(
+                        if (walkRun) R.string.interval_plan_headline_walk_run else R.string.interval_plan_headline,
+                        plan.repetitions,
+                    ),
+                color = colors.textPrimary,
+                style = typography.label,
+                modifier = Modifier.weight(1f),
+            )
+            Text(durationText(plan.totalPlannedMs), color = colors.textSecondary, style = typography.caption)
+        }
+        Column {
             SegmentRow(colors.intervalWarmup) {
-                Text(stringResource(R.string.interval_plan_warmup), color = colors.textPrimary, style = typography.label)
-                Text(
-                    durationText(plan.plannedMsOf(SegmentKind.WARMUP)),
-                    color = colors.textStrong,
-                    style = typography.bodySmall,
-                    modifier = Modifier.weight(1f),
-                )
+                SegmentName(stringResource(R.string.interval_plan_warmup))
+                SegmentDuration(durationText(plan.plannedMsOf(SegmentKind.WARMUP)))
             }
             SegmentRow(colors.intervalFast) {
                 Text(
@@ -91,14 +90,9 @@ fun IntervalPlanSection(
                     modifier = Modifier.weight(1f),
                 )
             }
-            SegmentRow(colors.intervalWarmup, divider = false) {
-                Text(stringResource(R.string.interval_plan_cooldown), color = colors.textPrimary, style = typography.label)
-                Text(
-                    durationText(plan.plannedMsOf(SegmentKind.COOLDOWN)),
-                    color = colors.textStrong,
-                    style = typography.bodySmall,
-                    modifier = Modifier.weight(1f),
-                )
+            SegmentRow(colors.intervalWarmup) {
+                SegmentName(stringResource(R.string.interval_plan_cooldown))
+                SegmentDuration(durationText(plan.plannedMsOf(SegmentKind.COOLDOWN)))
             }
         }
         Column(
@@ -108,8 +102,8 @@ fun IntervalPlanSection(
                     .fillMaxWidth()
                     .clip(LearnRunTheme.shapes.inset)
                     .background(colors.surfaceTint)
-                    .padding(horizontal = spacing.section, vertical = spacing.md),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                    .padding(horizontal = spacing.md, vertical = spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs),
         ) {
             fast.targetPace?.let { pace ->
                 val time = LocalTimeFormatter.current
@@ -135,11 +129,25 @@ fun IntervalPlanSection(
     }
 }
 
-/** 구간 색 견본을 앞에 둔 한 줄. 아래에 옅은 구분선을 긋는다. */
+@Composable
+private fun SegmentName(text: String) {
+    Text(text, color = LearnRunTheme.colors.textPrimary, style = LearnRunTheme.typography.label)
+}
+
+@Composable
+private fun RowScope.SegmentDuration(text: String) {
+    Text(
+        text,
+        color = LearnRunTheme.colors.textStrong,
+        style = LearnRunTheme.typography.bodySmall,
+        modifier = Modifier.weight(1f),
+    )
+}
+
+/** 구간 색 견본을 앞에 둔 한 줄. 시안처럼 줄마다 아래에 옅은 구분선을 긋는다. */
 @Composable
 private fun SegmentRow(
     swatch: Color,
-    divider: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = LearnRunTheme.colors
@@ -151,7 +159,7 @@ private fun SegmentRow(
     ) {
         Box(
             Modifier
-                .size(LearnRunTheme.sizes.swatch)
+                .size(LearnRunTheme.sizes.intervalSwatch)
                 .clip(LearnRunTheme.shapes.swatch)
                 .background(swatch)
                 .padding(bottom = spacing.xxs)
@@ -160,7 +168,7 @@ private fun SegmentRow(
         )
         content()
     }
-    if (divider) Box(Modifier.fillMaxWidth().height(Dp.Hairline).background(colors.line))
+    Box(Modifier.fillMaxWidth().height(Dp.Hairline).background(colors.line))
 }
 
 @Composable

@@ -120,15 +120,18 @@ fun PreRunScreen(
             state.assessmentPlan?.takeIf { !stage }?.let {
                 Column(Modifier.testTag(PreRunTestTags.ASSESSMENT_GUIDE)) { slots.assessmentGuide(it) }
             }
-            PreRunMapCard(state.weather, state.gps, Modifier.testTag(PreRunTestTags.MAP))
+            // 시안은 지도와 첫 카드 사이를 카드 사이보다 조금 넓게(lg) 둔다.
+            PreRunMapCard(state.weather, state.gps, Modifier.padding(bottom = spacing.lg - spacing.section).testTag(PreRunTestTags.MAP))
             if (stage) {
-                TodayRunCard(state, Modifier.testTag(PreRunTestTags.TODAY_RUN)) {
+                TodayRunCard(
+                    state,
+                    Modifier.testTag(PreRunTestTags.TODAY_RUN),
+                    intervalSection = state.intervalPlan?.let { plan -> { slots.intervalSection(plan) } },
+                ) {
                     val plan = state.todayPlan
                     val selection = state.selection
                     if (plan != null && selection != null) slots.selectionPanel(plan, selection, onSelectionChange)
                 }
-                // 인터벌 구성은 007이 카드째 그려서 오늘의 달리기 카드 바로 아래에 둔다.
-                state.intervalPlan?.let { slots.intervalSection(it) }
                 CheckInSection(state.checkIn, onPain, onPainArea, onFatigue, onConfirmCheckIn, Modifier.testTag(PreRunTestTags.CHECK_IN))
             }
             Column(Modifier.bringIntoViewRequester(runMode)) {

@@ -37,7 +37,7 @@
 | `StageNode` | 단계 노드: 완료·깃발·현재·기록 도전·잠김 | 있음 |
 | `ZoneEmblem` | 지형 엠블럼 | 있음 |
 | `LearnRunPaceGauge` / `LearnRunPaceTag` | 느림·범위·빠름 게이지, 페이스 상태 태그 | 있음 |
-| `RunMap` | 경로 지도·GPS 상태색을 쓰는 내 위치 마커 | 있음 |
+| `RunMap` | 경로 지도·GPS 상태색을 쓰는 내 위치 마커. `scenery = CITY_GRID`는 출발 전 카드용 도심 격자(경로 없음) | 있음 |
 | `Island` | 단계별 섬. 단계 번호를 시드로 사용 | 있음 |
 | `StageIslands` / `ZoneSky` | 홈 디오라마: 지난·지금·다음 단계 섬과 하늘길, 노드·이름표·추천 알약 / 지형 하늘 바탕 | 있음 |
 | `WeekFlags` | 이번 주 깃발 칸 | 있음 |

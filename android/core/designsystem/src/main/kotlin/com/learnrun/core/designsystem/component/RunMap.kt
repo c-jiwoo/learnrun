@@ -187,6 +187,7 @@ private val GoalRingLine = Color(0x73F2A900)
  * @param kilometerPaces 1km 표시마다 옆에 띄울 그 1km 구간 페이스 글. 비우면 말풍선을 그리지 않는다.
  * @param tagPlacement 말풍선 자리. 펼친 지도처럼 1km 말풍선이 점 위를 차지하면 왼쪽 위로 비킨다.
  * @param showHeading 진행 방향 부채꼴을 그린다.
+ * @param scenery 바탕 그림. [RunMapScenery.CITY_GRID]는 경로·1km 표시 없이 격자와 지금 위치만 그린다.
  */
 @Composable
 fun RunMap(
@@ -205,6 +206,7 @@ fun RunMap(
     kilometerPaces: List<String> = emptyList(),
     tagPlacement: RunMapTagPlacement = RunMapTagPlacement.ABOVE,
     showHeading: Boolean = true,
+    scenery: RunMapScenery = RunMapScenery.RIVERSIDE,
 ) {
     val colors = LearnRunTheme.colors
     val palette =
@@ -248,8 +250,28 @@ fun RunMap(
         val width = maxWidth.value
         val height = maxHeight.value
         val scene =
-            remember(width, height, meters, route, paceSpans, padTop, padBottom, palette, names, fit, padSide) {
-                buildRunMapScene(width, height, meters, route, paceSpans, padTop.value, padBottom.value, palette, names, fit, padSide.value)
+            remember(width, height, meters, route, paceSpans, padTop, padBottom, palette, names, fit, padSide, scenery) {
+                when (scenery) {
+                    RunMapScenery.CITY_GRID -> {
+                        buildCityGridScene(width, height, padTop.value, padBottom.value)
+                    }
+
+                    RunMapScenery.RIVERSIDE -> {
+                        buildRunMapScene(
+                            width,
+                            height,
+                            meters,
+                            route,
+                            paceSpans,
+                            padTop.value,
+                            padBottom.value,
+                            palette,
+                            names,
+                            fit,
+                            padSide.value,
+                        )
+                    }
+                }
             }
         Spacer(
             Modifier
@@ -540,6 +562,23 @@ private fun RunMapSearchPreview() {
             fade = false,
             padTop = RunMapDefaults.CardPadding,
             padBottom = RunMapDefaults.CardPadding,
+            modifier = previewModifier,
+        )
+    }
+}
+
+@Preview(name = "도심 격자 · 출발 전", widthDp = 390)
+@Composable
+private fun RunMapCityGridPreview() {
+    PreviewScreen {
+        RunMap(
+            meters = 0,
+            dot = RunMapDot.PIN,
+            contentDescription = "지도. 출발 지점",
+            fade = false,
+            padTop = RunMapDefaults.CardPadding,
+            padBottom = RunMapDefaults.CardPadding,
+            scenery = RunMapScenery.CITY_GRID,
             modifier = previewModifier,
         )
     }

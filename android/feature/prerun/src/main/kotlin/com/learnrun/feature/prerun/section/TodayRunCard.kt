@@ -18,17 +18,21 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.feature.prerun.R
 
-/** 004가 확정한 목표는 [PreRunHeader]가 보여 주고, 이 카드는 종류·단계 선택(app이 넣는 slot)과 예약 교체 안내를 담는다. */
+/**
+ * 004가 확정한 목표는 [PreRunHeader]가 보여 주고, 이 카드는 종류·단계 선택(app이 넣는 slot)과 예약 교체 안내를 담는다.
+ * 인터벌을 고르면 007 구성([intervalSection])도 시안 219:2처럼 이 카드 안 선택 아래에 둔다.
+ */
 @Composable
 fun TodayRunCard(
     state: PreRunState,
     modifier: Modifier = Modifier,
+    intervalSection: (@Composable () -> Unit)? = null,
     selectionPanel: @Composable () -> Unit,
 ) {
     val formatter = LocalTimeFormatter.current
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    LearnRunCard(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+    LearnRunCard(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         Text(
             stringResource(R.string.prerun_section_today_run),
             style = LearnRunTheme.typography.title,
@@ -36,6 +40,7 @@ fun TodayRunCard(
             modifier = Modifier.semantics { heading() },
         )
         selectionPanel()
+        intervalSection?.invoke()
         state.todayPlan?.pendingReplacement?.let {
             Column(
                 Modifier

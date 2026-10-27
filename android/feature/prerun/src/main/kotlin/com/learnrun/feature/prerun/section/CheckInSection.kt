@@ -20,7 +20,6 @@ import com.learnrun.core.designsystem.component.LearnRunChoiceButton
 import com.learnrun.core.designsystem.component.LearnRunSegmentOption
 import com.learnrun.core.designsystem.component.LearnRunSegmentStyle
 import com.learnrun.core.designsystem.component.LearnRunSegmented
-import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.model.PreRunCheckIn
@@ -58,8 +57,14 @@ fun CheckInSection(
                     Text(stringResource(R.string.start_answered), style = LearnRunTheme.typography.micro, color = colors.successText)
                 }
             }
+            // 답을 확인하고 달리기 방식으로 넘어간다. 필수 응답 검증은 ViewModel이 한다(FR-006).
+            TitleLink(
+                stringResource(R.string.start_check_in_next),
+                onConfirm,
+                Modifier.padding(start = spacing.sm).testTag("checkin_confirm"),
+            )
         }
-        FieldLabel(stringResource(R.string.start_pain_question), Modifier.padding(top = spacing.section))
+        FieldLabel(stringResource(R.string.start_pain_question), Modifier.padding(top = spacing.md))
         LearnRunSegmented(
             options =
                 listOf(
@@ -73,7 +78,7 @@ fun CheckInSection(
                     null -> null
                 },
             onSelect = { onPain(it == 1) },
-            modifier = Modifier.padding(top = spacing.sm),
+            modifier = Modifier.padding(top = spacing.xs),
         )
         if (value.pain == true) {
             FieldLabel(stringResource(R.string.start_pain_area_question), Modifier.padding(top = spacing.lg))
@@ -95,16 +100,16 @@ fun CheckInSection(
                 }
             }
         }
-        FieldLabel(stringResource(R.string.start_fatigue), Modifier.padding(top = spacing.lg))
+        FieldLabel(stringResource(R.string.start_fatigue), Modifier.padding(top = spacing.section))
         LearnRunSegmented(
             options = (1..5).map { LearnRunSegmentOption("$it", testTag = "checkin_fatigue_$it") },
             selectedIndex = value.fatigue?.minus(1),
             onSelect = { onFatigue(it + 1) },
             style = LearnRunSegmentStyle.PRIMARY,
             numeric = true,
-            modifier = Modifier.padding(top = spacing.sm),
+            modifier = Modifier.padding(top = spacing.xs),
         )
-        Row(Modifier.fillMaxWidth().padding(top = spacing.xs)) {
+        Row(Modifier.fillMaxWidth().padding(top = spacing.xxs)) {
             Text(
                 stringResource(R.string.start_fatigue_low),
                 style = LearnRunTheme.typography.caption,
@@ -113,12 +118,6 @@ fun CheckInSection(
             )
             Text(stringResource(R.string.start_fatigue_high), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
         }
-        // 답을 확인하고 달리기 방식으로 넘어간다. 필수 응답 검증은 ViewModel이 한다(FR-006).
-        LearnRunTextLink(
-            stringResource(R.string.start_check_in_next),
-            onConfirm,
-            Modifier.align(Alignment.End).testTag("checkin_confirm"),
-        )
     }
 }
 
