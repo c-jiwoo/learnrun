@@ -29,6 +29,15 @@ interface FeedbackDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertReactionIfAbsent(reaction: FeedbackReactionEntity): Long
 
+    @Upsert
+    suspend fun upsertReaction(reaction: FeedbackReactionEntity)
+
+    @Query("UPDATE feedback_reactions SET result_opened_at = :at WHERE run_id = :runId AND result_opened_at IS NULL")
+    suspend fun markResultOpened(
+        runId: String,
+        at: Instant,
+    ): Int
+
     /** 결과 화면에서 문장이 처음 보인 시각만 남긴다. 바꾼 행 수를 돌려준다. */
     @Query(
         "UPDATE feedback_reactions SET shown_on_result_at = :at " +

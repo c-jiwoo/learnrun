@@ -14,6 +14,8 @@
 | `markHelpful(runId: Id, at: Instant): DomainResult<Unit>` | "도움이 됐어요". 이미 눌렀으면 아무것도 하지 않는다. |
 | `syncChanges(): DomainResult<Unit>` | `GET /me/feedback?cursor` 증분 조회. 001 `SyncCoordinator`가 run 동기화 뒤에 부른다. 기기에 run 행이 없어 저장하지 못한 결과가 있으면 그 페이지 cursor를 올리지 않고, 다음 조회가 그 페이지부터 다시 받는다(001 run 변경분 pull과 같은 방식). |
 
+반응이 처음 바뀔 때만 Room 반응과 outbox 본문을 같은 트랜잭션에 쓴다. 같은 동작을 반복해도 새 mutation을 만들지 않는다. 전송은 001 `RegisteredMutation`에 `SyncOrderAnchor.Kind(OutboxKind.RUN)`으로 등록해 run batch 뒤에 실행한다. `409 FEEDBACK_NOT_READY`는 사용자 충돌이 아닌 일시적인 준비 지연으로 분류해 같은 mutationId·본문으로 재시도한다. 이전 ack는 아직 전송하지 않은 로컬 노출·도움 시각을 null로 지우지 않는다.
+
 ## FeedbackView (core/domain)
 
 ```text
