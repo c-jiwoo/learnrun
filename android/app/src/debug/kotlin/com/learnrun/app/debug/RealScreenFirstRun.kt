@@ -44,6 +44,7 @@ import com.learnrun.feature.onboarding.frequency.FrequencyUiState
 import com.learnrun.feature.onboarding.goal.GoalActions
 import com.learnrun.feature.onboarding.goal.GoalScreen
 import com.learnrun.feature.onboarding.goal.GoalUiState
+import com.learnrun.feature.engagement.onboarding.RunReminderPromptUiState
 import com.learnrun.feature.onboarding.reminder.ReminderScreen
 import com.learnrun.prototype.PrototypeGroup
 import com.learnrun.prototype.PrototypeScreen
@@ -51,7 +52,7 @@ import com.learnrun.prototype.PrototypeState
 import java.time.Instant
 import com.learnrun.feature.foundation.signup.ConsentDocument as SignupConsentDocument
 
-// 001·002 첫 실행. 알림 단계는 012 화면이 붙기 전까지 온보딩의 테스트용 ReminderScreen(Figma 210)을 보여 준다.
+// 001·002 첫 실행. 알림 단계(Figma 210)는 첫 실행 틀 안에 012 알림 안내를 넣어 보이고, 온보딩의 테스트용 ReminderScreen도 함께 둔다.
 
 private val documentsEffectiveAt: Instant = OnboardingFixtures.STARTED_AT
 
@@ -242,7 +243,9 @@ internal fun firstRunGroup() =
                     figmaNodes = listOf("210:2"),
                     states =
                         listOf(
-                            screenState("꺼짐 · 요일 없음 (210:2)") { modifier ->
+                            reminderPromptState("012 알림 안내 · 꺼짐 · 요일 없음 (210:2)"),
+                            reminderPromptState("012 알림 안내 · 요일 없이 켬", RunReminderPromptUiState(enabled = true, daysRequired = true)),
+                            screenState("002 테스트용 · 꺼짐 · 요일 없음") { modifier ->
                                 ReminderScreen(onDone = {}, onSkip = {}, onBack = {}, modifier = modifier)
                             },
                             screenState("켜짐 · 평일") { modifier ->

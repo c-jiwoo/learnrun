@@ -2,34 +2,40 @@ package com.learnrun.feature.engagement.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
-import com.learnrun.core.designsystem.component.LearnRunTextButton
-import com.learnrun.core.designsystem.component.LearnRunToggle
+import com.learnrun.core.designsystem.component.LearnRunCautionButton
+import com.learnrun.core.designsystem.component.LearnRunSettingsNote
+import com.learnrun.core.designsystem.component.LearnRunSettingsPage
+import com.learnrun.core.designsystem.component.LearnRunSwitch
+import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.engagement.ReminderBlockedReason
 import com.learnrun.core.domain.engagement.ReminderPreview
 import com.learnrun.feature.engagement.R
 import java.time.LocalTime
 import java.time.ZonedDateTime
+import com.learnrun.core.designsystem.R as DesignR
 
 object NotificationSettingsTestTags {
     const val TOGGLE = "engagement_reminder_toggle"
@@ -77,7 +83,7 @@ data class NotificationSettingsUiState(
 
 /**
  * 설정 > 달리기 알림(012 FR-017·FR-020·FR-021·FR-026, 시안 182~185:2). 바꿀 때마다 바로 저장한다.
- * 알림 기기는 저장한 기기라 기기를 고르는 UI는 두지 않는다. 시안의 알람 시계 그림은 에셋이 없어 넣지 않았다.
+ * 알림 기기는 저장한 기기라 기기를 고르는 UI는 두지 않는다. 머리 알람 시계는 켜면 주황, 권한이 없으면 금지 표시가 붙는다.
  */
 @Composable
 fun NotificationSettingsScreen(
@@ -91,123 +97,107 @@ fun NotificationSettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(LearnRunTheme.colors.screen)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = LearnRunTheme.spacing.screenHorizontal, vertical = LearnRunTheme.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.section),
+    val noPermission = state.enabled && state.blockedReason == ReminderBlockedReason.NO_PERMISSION
+    val preview = state.preview?.takeIf { state.enabled }
+    LearnRunSettingsPage(
+        title = stringResource(R.string.engagement_reminder_title),
+        onBack = onBack,
+        backContentDescription = stringResource(R.string.engagement_reminder_back),
+        modifier = modifier,
+        headerObject =
+            when {
+                noPermission -> SettingsObjectKind.ClockMuted
+                state.enabled -> SettingsObjectKind.ClockOn
+                else -> SettingsObjectKind.ClockOff
+            },
+        warm = state.enabled && !noPermission,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_engagement_chevron_left),
-                    contentDescription = stringResource(R.string.engagement_reminder_back),
-                    tint = LearnRunTheme.colors.textStrong,
-                    modifier = Modifier.size(LearnRunTheme.sizes.icon),
+        if (noPermission) PermissionBanner(onOpenNotificationSettings)
+        SwitchCard(state, onEnabledChange, onOpenExactAlarmSettings)
+        TimeCard(state.time, onTimeClick)
+        DaysCard(state, onDayToggle, onEveryDay)
+        when {
+            preview != null -> {
+                PreviewCard(preview)
+            }
+
+            !noPermission -> {
+                LearnRunSettingsNote(
+                    text = AnnotatedString(stringResource(R.string.engagement_reminder_info)),
+                    icon = DesignR.drawable.ic_lucide_info,
                 )
             }
-            Text(
-                text = stringResource(R.string.engagement_reminder_title),
-                style = LearnRunTheme.typography.headline,
-                color = LearnRunTheme.colors.textPrimary,
-            )
         }
-        if (state.enabled && state.blockedReason == ReminderBlockedReason.NO_PERMISSION) {
-            PermissionBanner(onOpenNotificationSettings)
-        }
-        LearnRunCard {
-            LearnRunToggle(
-                label = stringResource(R.string.engagement_reminder_title),
+    }
+}
+
+@Composable
+private fun SwitchCard(
+    state: NotificationSettingsUiState,
+    onEnabledChange: (Boolean) -> Unit,
+    onOpenExactAlarmSettings: () -> Unit,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val title = stringResource(R.string.engagement_reminder_title)
+    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                Text(text = title, style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                StatusLines(state)
+            }
+            LearnRunSwitch(
                 checked = state.enabled,
                 onCheckedChange = onEnabledChange,
-                modifier = Modifier.testTag(NotificationSettingsTestTags.TOGGLE),
+                modifier = Modifier.semantics { contentDescription = title }.testTag(NotificationSettingsTestTags.TOGGLE),
             )
-            StatusLines(state)
-            if (state.enabled && !state.exactAllowed && state.nextAt != null) {
-                Text(
-                    text = stringResource(R.string.engagement_reminder_inexact),
-                    style = LearnRunTheme.typography.bodySmall,
-                    color = LearnRunTheme.colors.textSecondary,
-                )
-                LearnRunTextButton(
-                    text = stringResource(R.string.engagement_reminder_exact_action),
-                    onClick = onOpenExactAlarmSettings,
-                    modifier = Modifier.testTag(NotificationSettingsTestTags.EXACT),
-                )
-            }
         }
-        LearnRunCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
-                    Text(
-                        text = stringResource(R.string.engagement_reminder_time_title),
-                        style = LearnRunTheme.typography.title,
-                        color = LearnRunTheme.colors.textPrimary,
-                    )
-                    Text(
-                        text = stringResource(R.string.engagement_reminder_time_hint),
-                        style = LearnRunTheme.typography.caption,
-                        color = LearnRunTheme.colors.textSecondary,
-                    )
-                }
-                ReminderTimeButton(state.time, onTimeClick, Modifier.testTag(NotificationSettingsTestTags.TIME))
-            }
+        if (state.enabled && !state.exactAllowed && state.nextAt != null) {
+            Text(
+                text = stringResource(R.string.engagement_reminder_inexact),
+                style = LearnRunTheme.typography.caption,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(top = spacing.sm),
+            )
+            LearnRunTextLink(
+                text = stringResource(R.string.engagement_reminder_exact_action),
+                onClick = onOpenExactAlarmSettings,
+                modifier = Modifier.testTag(NotificationSettingsTestTags.EXACT),
+            )
         }
-        LearnRunCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(R.string.engagement_reminder_days_title),
-                    style = LearnRunTheme.typography.title,
-                    color = LearnRunTheme.colors.textPrimary,
-                )
-                ReminderEveryDayChip(
-                    selected = state.days == ALL_DAYS,
-                    onClick = onEveryDay,
-                    modifier = Modifier.testTag(NotificationSettingsTestTags.EVERY_DAY),
-                )
-            }
-            ReminderDayChips(days = state.days, onDayToggle = onDayToggle, dayTag = NotificationSettingsTestTags::day)
-        }
-        if (state.enabled) state.preview?.let { PreviewCard(it) }
     }
 }
 
 @Composable
 private fun StatusLines(state: NotificationSettingsUiState) {
+    val colors = LearnRunTheme.colors
     val next = state.nextAt
     when {
         state.daysRequired -> {
-            StatusText(stringResource(R.string.engagement_reminder_days_required), LearnRunTheme.colors.cautionText)
+            StatusText(stringResource(R.string.engagement_reminder_days_required), colors.cautionText, warn = true)
         }
 
         !state.enabled -> {
-            StatusText(stringResource(R.string.engagement_reminder_off), LearnRunTheme.colors.textSecondary)
+            Text(
+                text = stringResource(R.string.engagement_reminder_off),
+                style = LearnRunTheme.typography.caption,
+                color = colors.textSecondary,
+            )
         }
 
         else -> {
-            blockedText(state.blockedReason)?.let { StatusText(stringResource(it), LearnRunTheme.colors.cautionText) }
+            blockedText(state.blockedReason)?.let { StatusText(stringResource(it), colors.cautionText, warn = true) }
             if (next != null) {
                 Text(
                     text = stringResource(R.string.engagement_reminder_next, formatNextReminder(next)),
-                    style = LearnRunTheme.typography.label,
-                    color = LearnRunTheme.colors.primaryText,
+                    style = LearnRunTheme.typography.labelSmall,
+                    color = colors.primaryText,
                     modifier = Modifier.testTag(NotificationSettingsTestTags.NEXT),
                 )
             }
         }
     }
-    if (state.saveFailed) StatusText(stringResource(R.string.engagement_reminder_save_failed), LearnRunTheme.colors.cautionText)
+    if (state.saveFailed) StatusText(stringResource(R.string.engagement_reminder_save_failed), colors.cautionText, warn = true)
 }
 
 private fun blockedText(reason: ReminderBlockedReason?): Int? =
@@ -220,83 +210,177 @@ private fun blockedText(reason: ReminderBlockedReason?): Int? =
         ReminderBlockedReason.DISABLED, null -> null
     }
 
+/** 주의 안내 한 줄. 앞에 경고 아이콘을 둔다. */
 @Composable
 private fun StatusText(
     text: String,
     color: Color,
+    warn: Boolean,
 ) {
-    Text(text = text, style = LearnRunTheme.typography.bodySmall, color = color)
+    val spacing = LearnRunTheme.spacing
+    Row(horizontalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+        if (warn) {
+            Icon(
+                painter = painterResource(DesignR.drawable.ic_lucide_triangle_alert),
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.padding(top = spacing.xxs / 2).size(LearnRunTheme.sizes.iconSmall),
+            )
+        }
+        Text(text = text, style = LearnRunTheme.typography.labelSmall, color = color)
+    }
 }
 
 @Composable
+private fun TimeCard(
+    time: LocalTime,
+    onTimeClick: () -> Unit,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(
+        Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = spacing.lg, end = spacing.md, top = spacing.md, bottom = spacing.md),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.engagement_reminder_time_title),
+                    style = LearnRunTheme.typography.title,
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = stringResource(R.string.engagement_reminder_time_hint),
+                    style = LearnRunTheme.typography.caption,
+                    color = colors.textSecondary,
+                )
+            }
+            ReminderTimeButton(time, onTimeClick, Modifier.testTag(NotificationSettingsTestTags.TIME))
+        }
+    }
+}
+
+@Composable
+private fun DaysCard(
+    state: NotificationSettingsUiState,
+    onDayToggle: (Int) -> Unit,
+    onEveryDay: () -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(spacing.lg)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.engagement_reminder_days_title),
+                style = LearnRunTheme.typography.title,
+                color = LearnRunTheme.colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            ReminderEveryDayChip(
+                selected = state.days == ALL_DAYS,
+                onClick = onEveryDay,
+                modifier = Modifier.testTag(NotificationSettingsTestTags.EVERY_DAY),
+            )
+        }
+        ReminderDayChips(
+            days = state.days,
+            onDayToggle = onDayToggle,
+            dayTag = NotificationSettingsTestTags::day,
+            error = state.daysRequired,
+            modifier = Modifier.padding(top = spacing.md),
+        )
+    }
+}
+
+/** 알림 권한 안내(시안 185:2). 주의 면 아래에 주의 lip을 깔아 카드처럼 띄운다. */
+@Composable
 private fun PermissionBanner(onOpenNotificationSettings: () -> Unit) {
-    Column(
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val shape = LearnRunTheme.shapes.card
+    Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(LearnRunTheme.colors.warningBackground, LearnRunTheme.shapes.card)
-                .padding(LearnRunTheme.spacing.cardPadding)
+                .clip(shape)
+                .background(colors.cautionLip)
+                .padding(bottom = LearnRunTheme.elevation.option.lip)
+                .clip(shape)
+                .background(colors.warningBackground)
+                .padding(horizontal = spacing.lg, vertical = spacing.md)
                 .testTag(NotificationSettingsTestTags.PERMISSION_BANNER),
-        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
-            Icon(
-                painter = painterResource(R.drawable.ic_engagement_bell_off),
-                contentDescription = null,
-                tint = LearnRunTheme.colors.warningText,
-                modifier = Modifier.size(LearnRunTheme.sizes.icon),
-            )
+        Icon(
+            painter = painterResource(DesignR.drawable.ic_lucide_bell_off),
+            contentDescription = null,
+            tint = colors.cautionText,
+            modifier = Modifier.size(LearnRunTheme.sizes.icon),
+        )
+        Column(Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.engagement_reminder_permission_title),
                 style = LearnRunTheme.typography.label,
-                color = LearnRunTheme.colors.warningText,
+                color = colors.cautionText,
+            )
+            Text(
+                text = stringResource(R.string.engagement_reminder_permission_body),
+                style = LearnRunTheme.typography.bodySmall,
+                color = colors.warningText,
+            )
+            LearnRunCautionButton(
+                text = stringResource(R.string.engagement_reminder_permission_action),
+                onClick = onOpenNotificationSettings,
+                modifier = Modifier.padding(top = spacing.md),
             )
         }
-        Text(
-            text = stringResource(R.string.engagement_reminder_permission_body),
-            style = LearnRunTheme.typography.bodySmall,
-            color = LearnRunTheme.colors.warningText,
-        )
-        LearnRunSecondaryButton(
-            text = stringResource(R.string.engagement_reminder_permission_action),
-            onClick = onOpenNotificationSettings,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
 /** "이렇게 와요" 미리보기(FR-021, 시안 183:2). 알림 한 덩어리로 두고 돌아보기용 버튼은 없다(FR-018). */
 @Composable
 private fun PreviewCard(preview: ReminderPreview) {
-    LearnRunCard(modifier = Modifier.testTag(NotificationSettingsTestTags.PREVIEW)) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(
+        modifier = Modifier.fillMaxWidth().testTag(NotificationSettingsTestTags.PREVIEW),
+        contentPadding = PaddingValues(spacing.lg),
+    ) {
         Text(
             text = stringResource(R.string.engagement_reminder_preview_title, formatPreviewDate(preview.fireDate)),
-            style = LearnRunTheme.typography.label,
-            color = LearnRunTheme.colors.textSecondary,
+            style = LearnRunTheme.typography.labelSmall,
+            color = colors.textSecondary,
         )
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .background(LearnRunTheme.colors.surface, LearnRunTheme.shapes.inset)
-                    .padding(LearnRunTheme.spacing.md),
-            verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs),
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    text = stringResource(R.string.engagement_reminder_app_name),
-                    style = LearnRunTheme.typography.caption,
-                    color = LearnRunTheme.colors.textSecondary,
-                )
-                Text(
-                    text = formatReminderTime(preview.fireTime),
-                    style = LearnRunTheme.typography.caption,
-                    color = LearnRunTheme.colors.textSecondary,
-                )
-            }
-            Text(text = preview.title, style = LearnRunTheme.typography.label, color = LearnRunTheme.colors.textPrimary)
-            preview.body?.let {
-                Text(text = it, style = LearnRunTheme.typography.bodySmall, color = LearnRunTheme.colors.textSecondary)
+        LearnRunCard(Modifier.fillMaxWidth().padding(top = spacing.md), contentPadding = PaddingValues(spacing.md)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+                Box(
+                    Modifier
+                        .size(LearnRunTheme.sizes.touchTarget - spacing.md)
+                        .clip(LearnRunTheme.shapes.checkbox)
+                        .background(colors.primary.brush()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(DesignR.drawable.ic_lucide_person_running),
+                        contentDescription = null,
+                        tint = colors.onAccent,
+                        modifier = Modifier.size(LearnRunTheme.sizes.icon),
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Row {
+                        Text(
+                            text = stringResource(R.string.engagement_reminder_app_name),
+                            style = LearnRunTheme.typography.micro,
+                            color = colors.textStrong,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(text = formatReminderTime(preview.fireTime), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+                    }
+                    Text(text = preview.title, style = LearnRunTheme.typography.label, color = colors.textPrimary)
+                    preview.body?.let {
+                        Text(text = it, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+                    }
+                }
             }
         }
     }

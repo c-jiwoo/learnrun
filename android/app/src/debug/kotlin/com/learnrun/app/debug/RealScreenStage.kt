@@ -187,14 +187,16 @@ internal fun homeGroup() =
                     figmaNodes = listOf("190:2", "191:2", "192:2", "194:2", "195:2", "196:2", "197:2", "198:2", "199:2", "200:2", "201:2", "202:2"),
                     states =
                         listOf(
-                            home("5단계 첫 화면 (190:2)", homePlan(stage = 5, completedRuns = 2), HomeProgress(1_240, 4)),
+                            home("5단계 첫 화면 (190:2)", homePlan(stage = 5, completedRuns = 2), HomeProgress(1_240, 4), engagement = true),
                             home("전체 여정 (191:2)", homePlan(stage = 5, completedRuns = 2), HomeProgress(1_240, 4), clicks = listOf(BANNER)),
                             home("1단계 가입 직후 (192:2)", homePlan(stage = 1, completedRuns = 0), HomeProgress(10, 0)),
                             home(
                                 "이번 주 목표 달성 (194:2)",
                                 homePlan(stage = 6, completedRuns = 3),
-                                HomeProgress(1_260, 4),
+                                // 012는 목표를 채운 순간 연속을 늘린다(FR-007). 위 줄과 카드 모두 5주다.
+                                HomeProgress(1_260, 5),
                                 flags = mapOf(5 to 2, 6 to 1),
+                                engagement = true,
                             ),
                             home("새 지형 숲 7단계 (195:2)", homePlan(stage = 7, completedRuns = 2), HomeProgress(1_340, 5), flags = mapOf(6 to 1, 7 to 1)),
                             home("설산 23단계 (196:2)", homePlan(stage = 23, completedRuns = 1), HomeProgress(1_960, 22), flags = mapOf(23 to 1)),
@@ -231,6 +233,7 @@ private const val BANNER = "stage_home_banner"
 /**
  * 홈 상태 하나. [clicks]가 있으면 그 testTag를 차례로 눌러 시트·지도·안내를 연 모습을 보인다.
  * 열린 시트·지도·안내는 앱처럼 하단 메뉴를 가리므로 그 상태에서는 메뉴를 붙이지 않는다.
+ * [engagement]면 앱처럼 위 줄과 이번 주 목표 달성 카드를 012 화면으로 그린다.
  */
 private fun home(
     name: String,
@@ -239,7 +242,10 @@ private fun home(
     flags: Map<Int, Int> = emptyMap(),
     offline: Int? = null,
     clicks: List<String> = emptyList(),
+    engagement: Boolean = false,
 ) = screenState(name, tab = TopLevelDestination.STAGE.takeIf { clicks.isEmpty() }) { modifier ->
+    val completed = plan.completedRuns ?: 0
+    val frequency = plan.weeklyFrequency ?: 0
     StageHomeScreen(
         plan = plan,
         lockedContent = {},
@@ -248,6 +254,13 @@ private fun home(
         progress = progress,
         weekFlags = flags,
         offlinePendingUploads = offline,
+        topBarContent = if (engagement) ({ HomeEngagementTop(progress.xp, progress.streakWeeks) }) else null,
+        bottomCardContent =
+            if (engagement && frequency > 0 && completed >= frequency) {
+                { WeeklyGoalCardSample(progress.streakWeeks, completed, frequency) }
+            } else {
+                null
+            },
     )
     if (clicks.isNotEmpty()) ClickTagsInOrder(clicks)
 }
