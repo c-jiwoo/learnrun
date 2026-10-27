@@ -4,26 +4,26 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import com.learnrun.admin.auth.OperatorTokenService;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
-import com.learnrun.support.TestAccount;
+import java.time.Clock;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 
 /** 설정 변경의 멱등성과 운영자 원문 비노출을 실제 인증·DB로 확인한다(T058). */
-@SpringBootTest(properties = "operator.subjects[0]=settings-operator")
 class FeedbackSettingsIntegrationTest extends EmbeddedPostgresIntegrationTest {
-  private TestAccount operator;
+  @Autowired OperatorTokenService tokens;
+  @Autowired Clock clock;
+  private String operator;
 
   @BeforeEach
   void prepare() {
     resetSettings();
-    operator = createAccount();
-    jdbc.update(
-        "UPDATE users SET provider_subject = 'settings-operator' WHERE id = ?", operator.userId());
+    operator = FeedbackOperatorFixture.token(jdbc, tokens, clock);
   }
 
   @AfterEach
@@ -43,7 +43,7 @@ class FeedbackSettingsIntegrationTest extends EmbeddedPostgresIntegrationTest {
               .readTree(response.getContentAsString())
               .get("generationEnabled")
               .asBoolean());
-      assertTrue(!response.getContentAsString().contains("settings-operator"));
+      assertTrue(!response.getContentAsString().contains(FeedbackOperatorFixture.SUBJECT));
     }
     assertEquals(
         before + 1,
@@ -63,7 +63,7 @@ class FeedbackSettingsIntegrationTest extends EmbeddedPostgresIntegrationTest {
         mockMvc
             .perform(
                 put("/api/v1/admin/feedback/settings")
-                    .header("Authorization", "Bearer " + operator.accessToken())
+                    .header("Authorization", "Bearer " + operator)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         objectMapper.writeValueAsString(

@@ -147,19 +147,19 @@ Epic: S15P31E104-208
 
 ### Tests for User Story 4 ⚠️
 
-- [x] T052 [P] [US4] 운영자 API 통합 테스트: `ROLE_OPERATOR` 없으면 403, 표본 응답에 `reviewItemId`만 있고 userId·runId·날짜 없음, `UNSUITABLE`+hide 시 결과 `HIDDEN`·`hiddenAt` (server/src/test/java/com/learnrun/feedback/admin/FeedbackAdminIntegrationTest.java)
+- [x] T052 [P] [US4] 운영자 API 통합 테스트: 운영자 세션이 없거나 앱 토큰이면 016 계약에 따라 401, 표본 응답에 `reviewItemId`만 있고 userId·runId·날짜 없음, `UNSUITABLE`+hide 시 결과 `HIDDEN`·`hiddenAt`. 판정·감춤 이력 저장과 실패 시 롤백, 잠긴 요청의 추출 제외 검증 (server/src/test/java/com/learnrun/feedback/admin/FeedbackAdminIntegrationTest.java)
 - [x] T053 [P] [US4] 일시 중지 테스트: `generationEnabled=false`면 trigger·worker 모두 `PAUSED`·호출 0, 재개 뒤에도 그 행은 `PAUSED`, 기동 시 동의 문구 버전과 `input-items-v1.json` 버전이 다르면 `INPUT_ITEMS_VERSION_MISMATCH`로 중지 (server/src/test/java/com/learnrun/feedback/admin/FeedbackPauseIntegrationTest.java)
-- [x] T054 [P] [US4] `FeedbackRetentionJob` 테스트: 91일 지난 행의 `inputSummary`·`rawResponse`·`validation`·표본 링크가 null/삭제되고 `purgeReason=RETENTION`, `feedback_results.sentences`는 유지 (server/src/test/java/com/learnrun/feedback/retention/FeedbackRetentionJobTest.java)
+- [x] T054 [P] [US4] `FeedbackRetentionJob` 테스트: 91일 지난 행의 `inputSummary`·`rawResponse`·`validation`·표본 링크가 null/삭제되고 `purgeReason=RETENTION`, `feedback_results.sentences`는 유지. 잠긴 요청의 건너뛰기·재시도와 배치별 commit·부분 실패 경계 검증 (server/src/test/java/com/learnrun/feedback/retention/FeedbackRetentionJobTest.java, FeedbackPurgeBatchTest.java)
 - [x] T055 [P] [US4] FR-021 저장 필드 embedded PostgreSQL 테스트: `GENERATED`·`FAILED`·`REJECTED`·`TIMED_OUT` 요청에 `inputSummary`·`latencyMs`·`status`와 판정 기준 버전 `promptVersion`·`inputItemsVersion`·`validatorVersion`·`coachRulesVersion`을 남긴다. 성공은 문장이 있고 `failureReason=null`, 나머지는 문장이 비고 실패 사유가 있다. 새 템플릿으로 처리하는 이전 배포의 대기 요청도 실제 사용한 버전을 담는다 (server/src/test/java/com/learnrun/feedback/application/FeedbackStoredVersionsIntegrationTest.java)
 - [x] T056 [P] [US4] 앱 `HIDDEN` 처리 테스트: `FakeFeedbackApi` 감춤 시나리오에서 `HIDDEN` 수신 시 Room `sentences`가 비고 `Empty(HIDDEN)`을 내보내며, 결과 화면·011 상세 모두 빈 자리 (android/core/data/src/testFake/kotlin/com/learnrun/core/data/feedback/FeedbackHiddenTest.kt, android/feature/feedback/src/test/kotlin/com/learnrun/feature/feedback/AiFeedbackSlotEmptyStateTest.kt, 009 ResultSectionsTest, 011 RecordsListDetailTest)
 
 ### Implementation for User Story 4
 
-- [x] T057 [US4] 운영자 인증: 001 Google 로그인 계정 중 `operator.subjects` 목록에 `ROLE_OPERATOR` 부여, `/api/v1/admin/feedback/**` 보호 (server/src/main/java/com/learnrun/feedback/admin/OperatorAuthorityConfig.java)
+- [x] T057 [US4] 운영자 인증: 016의 독립 운영자 세션·`learnrun.operator.subjects`·`ROLE_OPERATOR`를 재사용해 `/api/v1/admin/feedback/**` 보호. 앱 access token은 거부한다 (server/src/main/java/com/learnrun/admin/auth/AdminSecurityConfig.java, OperatorAuthorityIntegrationTest.java)
 - [x] T058 [US4] `GET`·`PUT /admin/feedback/settings`와 `feedback_settings_history` 기록, trigger·worker의 `PAUSED` 처리 구현 (server/src/main/java/com/learnrun/feedback/admin/FeedbackSettingsController.java)
 - [x] T059 [US4] 기동 시 `input-items-v1.json`의 동의 문구 버전과 현재 effective 동의 문서 버전을 비교해 다르면 생성 중지·경고. 운영자 재개 요청과 worker 호출 직전에도 재확인해 버전 불일치를 우회하지 못하게 한다 (server/src/main/java/com/learnrun/feedback/application/InputItemsVersionGuard.java)
-- [x] T060 [US4] `POST /admin/feedback/samples`(기간 내 무작위 추출, 추출 시점 값 복사, `reviewerSubjectHash`)와 `PUT /admin/feedback/review-items/{id}`(판정·감춤) 구현. V33로 표본 상태·지연·실패 사유·코치 규칙 버전을 추출 시점에 보존한다 (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewController.java)
-- [x] T061 [US4] `FeedbackRetentionJob`에 90일 정리 추가(T072의 매시 실행·`FeedbackPurgeService` 재사용): 90일 지난 요청의 입력 요약·응답 원문·검사 상세·표본 링크 정리, `purgedAt`·`purgeReason=RETENTION` 기록. 호출 중 정리가 겹쳐도 worker가 민감 컬럼을 다시 채우지 않는다 (server/src/main/java/com/learnrun/feedback/retention/FeedbackRetentionJob.java)
+- [x] T060 [US4] `POST /admin/feedback/samples`(기간 내 무작위 추출, 추출 시점 값 복사, `reviewerSubjectHash`)와 `PUT /admin/feedback/review-items/{id}`(판정·감춤) 구현. V34로 표본 메타데이터와 판정·감춤 수행자 해시 이력을 보존하고 잠긴 요청은 추출에서 제외한다 (server/src/main/java/com/learnrun/feedback/admin/FeedbackReviewController.java)
+- [x] T061 [US4] `FeedbackRetentionJob`에 90일 정리 추가(T072의 매시 실행·`FeedbackPurgeService` 재사용): 90일 지난 요청의 입력 요약·응답 원문·검사 상세·표본 링크 정리, `purgedAt`·`purgeReason=RETENTION` 기록. 최대 200건씩 별도 트랜잭션으로 커밋하고 잠긴 행은 다음 실행에 재시도한다. 호출 중 정리가 겹쳐도 worker가 민감 컬럼을 다시 채우지 않는다 (server/src/main/java/com/learnrun/feedback/retention/FeedbackRetentionJob.java)
 - [x] T062 [US4] 앱 `HIDDEN` 처리 구현: 증분 조회·polling에서 `HIDDEN`을 받으면 Room `sentences`를 지우고 `Empty(HIDDEN)`으로 변환해 결과 화면·011 상세 모두 빈 자리로 바꾼다. 조회·보강 요청·증분 동기화의 응답이 뒤집혀도 서버 revision 비교와 저장을 한 트랜잭션에서 처리해 과거 응답과 감춤 해제를 막는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/feedback/DefaultFeedbackRepository.kt, FeedbackDao.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackResultOrderingTest.kt)
 
 **Checkpoint**: 운영 점검·감춤·일시 중지·버전 기록·보관 정리가 동작한다
@@ -199,7 +199,7 @@ Epic: S15P31E104-208
 - **001 계약 1.1.0 사용 항목**
   - `FeedbackProvider` port 선언(시그니처는 contracts/feedback-provider.md, 구현·fake·`ConsentGate`·`feedback.provider`는 010): T008~T010, T013, T067
   - `Report.improvement`(009가 씀), `Tracking.fatigueEvaluation`(008이 씀), `CheckIn.painAreas`(005가 씀): T018, T024
-  - 운영자 인증(`ROLE_OPERATOR`)은 010 안에서 설정 기반으로 시작하고, 001 인증 체계로 옮길 필요가 생기면 001에 추가 요청한다: T057
+  - 운영자 인증(`ROLE_OPERATOR`)은 016의 독립 운영자 세션과 허용 목록을 재사용한다. 010 전용 인증 체인은 두지 않는다: T057
   - `Tracking.intervalSummary`(007이 씀): T006, T018, T024. clarify(2026-10-22)로 인터벌 run 입력에 넣는다.
 
 ### 다른 spec 연동(통합 때 확인할 것)

@@ -76,7 +76,7 @@ public class FeedbackReviewService {
           AND r.purged_at IS NULL AND r.input_summary IS NOT NULL AND result.status IN (
         """
                 + placeholders
-                + ") ORDER BY random() LIMIT ? FOR UPDATE OF r",
+                + ") ORDER BY random() LIMIT ? FOR UPDATE OF r SKIP LOCKED",
             (rs, index) ->
                 new Snapshot(
                     rs.getObject("request_id", UUID.class),
@@ -118,7 +118,7 @@ public class FeedbackReviewService {
   }
 
   @Transactional
-  public ReviewItem judge(UUID itemId, ReviewJudgement input) {
+  public ReviewItem judge(UUID itemId, ReviewJudgement input, String actorHash) {
     if (input.verdict() == null
         || input.hide() == null
         || (input.hide() && input.verdict() != Verdict.UNSUITABLE)
@@ -132,13 +132,28 @@ public class FeedbackReviewService {
       if (links.isEmpty()) throw expiredLink();
       for (Link link : links) results.hide(link.runId(), link.userId(), clock.instant());
     }
+    Instant judgedAt = clock.instant();
     jdbc.update(
         "UPDATE feedback_review_items SET verdict = ?, reason = ?, note = ?, judged_at = ? WHERE id = ?",
         input.verdict().name(),
         input.reason() == null ? null : input.reason().name(),
         input.note(),
-        utc(clock.instant()),
+        utc(judgedAt),
         itemId);
+    // 이력 저장에 실패하면 판정과 감춤도 같은 트랜잭션에서 롤백한다.
+    jdbc.update(
+        """
+        INSERT INTO feedback_review_history(id, review_item_id, actor_subject_hash, judged_at,
+            verdict, reason, note, hide_requested) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        itemId,
+        actorHash,
+        utc(judgedAt),
+        input.verdict().name(),
+        input.reason() == null ? null : input.reason().name(),
+        input.note(),
+        input.hide());
     return item(itemId, false);
   }
 

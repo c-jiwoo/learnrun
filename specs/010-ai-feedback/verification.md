@@ -1,5 +1,16 @@
 # 010 검증 결과
 
+## 2026-10-27 MR !230 리뷰 반영
+
+- 최신 dev(`acd0f151`)의 V32 학습·V33 운영 콘솔 migration을 유지하고, 미배포 010 migration은 V34로 옮겼다. 이전 기록의 V32 중복 차단은 아래 과거 실행 당시 결과다.
+- 010 전용 앱 JWT 보안 체인을 제거하고 016의 운영자 세션·허용 목록·principal을 재사용한다. 앱 access token과 폐기된 운영자 세션을 모두 거부하고 허용된 운영자 세션만 통과한다. 중복 보안 체인 우선순위와 설정 prefix 불일치도 없앴다.
+- 표본 추출은 `FOR UPDATE OF r SKIP LOCKED`로 다른 트랜잭션이 잠근 요청을 건너뛴다. 실제 PostgreSQL의 다른 스레드에서 요청을 잠근 상태로 추출이 기다리지 않고 끝나고, 해제 후 다음 추출에 포함되는지 확인했다.
+- 정리는 요청 ID 순으로 최대 200건씩 `REQUIRES_NEW` 트랜잭션에서 커밋한다. 외부 조정 메서드는 `NOT_SUPPORTED`여서 전체 정리를 한 트랜잭션으로 감싸지 않는다. 잠긴 만료 요청은 건너뛰고 다음 실행에 정리하는 실제 DB 테스트와, 트랜잭션 매니저 대역으로 배치별 커밋·다음 배치 실패 시 기존 커밋 보존을 확인하는 단위 테스트를 추가했다. 200건은 운영 초안이다.
+- V34에 추가 전용 `feedback_review_history`를 두고 수행자 해시·판정 시각·사유·메모·감춤 요청 여부를 기록한다. 재판정으로 과거 감춤 이력을 덮어쓰지 않는다. 이력 저장 실패 시 결과 감춤·판정 변경도 함께 롤백되는 실제 DB 테스트를 추가했다. 정리 후 익명 표본의 이력은 유지하고, 계정 연결이 남은 표본은 계정 삭제 시 함께 삭제되는지 각각 검증했다. 처음에 정리 후에도 계정 삭제로 익명 이력을 찾을 수 있다고 가정한 테스트는 실패했으며, 계정 연결을 다시 만들지 않고 기존 비식별 보관 계약에 맞춰 테스트를 분리했다.
+- 최종 선택 검증: `./gradlew spotlessApply spotlessCheck test --tests 'com.learnrun.feedback.*' --tests 'com.learnrun.admin.*' bootJar --no-daemon --max-workers=2 --console=plain --no-configuration-cache` 성공. **148개 통과, 실패·오류·건너뜀 0개**. 010과 새 016 인증·감사 기능을 함께 확인했다.
+- 전체 서버 회귀(`spotlessApply spotlessCheck test bootJar`, 동일 실행 옵션): 총 660개 중 **619개 통과, 4개 실패, 37개 건너뜀**. 실패는 이번 MR에서 변경하지 않은 dev의 `TrainingCollectionTest`·`TrainingNextRunLinkTest`·`TrainingPrivacyTest`·`TrainingPurgeTest` 초기화 오류다. `TrainingTestSupport` 정적 초기화에서 Docker 사용 가능 여부와 관계없이 `postgres.start()`를 호출하며, 현재 환경에서 `Previous attempts to find a Docker environment failed`가 발생했다. 테스트를 제외하거나 다른 spec의 코드를 고치지 않았다. 포맷 검사·컴파일·`bootJar`는 성공했고, 서버 전체 테스트 통과로 보고하지 않는다.
+- 이번 변경은 서버 코드이며 Android 코드 변경·재검증, 실기기·실제 GMS 호출은 포함하지 않는다.
+
 ## 2026-10-27 US4 운영 기능 — T052~T062
 
 S15P31E104-214의 11개 task를 구현했다. 아래 감춤 처리 기록은 먼저 실행한 Android 검증이며, 당시 남아 있던 서버 운영 기능은 이번 검증 범위에 포함됐다. Polish(T063~T070) 완료를 뜻하지 않는다.
@@ -14,7 +25,7 @@ S15P31E104-214의 11개 task를 구현했다. 아래 감춤 처리 기록은 먼
 
 ### 자동 검증
 
-- **현재 통합 차단**: 추가 dev(`2ffa2fa0`) 병합 후 010 migration을 V33으로 옮겼다. `spotlessCheck`·`bootJar`는 성공했으나 `FeedbackMigrationEmbeddedPostgresTest` 4개는 `Found more than one migration with version 32`로 실패했다. 원인은 dev에 이미 있는 `V32__admin_console.sql`·`V32__training_schemas.sql` 중복이다. 두 파일은 이번 010 변경 범위에서 수정하지 않았다. 아래 전체 회귀 통과 결과를 이 추가 병합까지 통과한 것으로 해석하면 안 된다.
+- **과거 통합 차단 기록**: 추가 dev(`2ffa2fa0`) 병합 후 010 migration을 V33으로 옮겼다. `spotlessCheck`·`bootJar`는 성공했으나 `FeedbackMigrationEmbeddedPostgresTest` 4개는 `Found more than one migration with version 32`로 실패했다. 원인은 dev에 이미 있는 `V32__admin_console.sql`·`V32__training_schemas.sql` 중복이다. 두 파일은 당시 010 변경 범위에서 수정하지 않았다. 이후 해결과 재검증은 위 리뷰 반영 기록을 따른다.
 - 최신 dev(`2af5b5a2`) 병합 후 V31 체중·V32 표본 migration을 함께 적용해 같은 전체 회귀 명령을 재실행했다. **614개 중 577개 통과, 실패·오류 0개, 건너뜀 37개**, 포맷 검사와 `bootJar` 성공. 기존 건너뜀 27개 외 WeightApiTest 9개·WeightMigrationTest 1개가 Docker 미사용 조건으로 추가 제외됐다. 아래 575개 결과는 병합 전 실행 기록이다.
 - `cd server; ./gradlew spotlessApply spotlessCheck test --tests 'com.learnrun.feedback.*' --no-daemon --max-workers=2 --console=plain --no-configuration-cache`: **120개, 실패·오류·건너뜀 0건**.
 - 서버 전체 회귀: `./gradlew spotlessCheck test bootJar --no-daemon --max-workers=2 --console=plain --no-configuration-cache` 성공. JUnit XML 총 575개 중 **548개 통과, 실패·오류 0개, 건너뜀 27개**다. 건너뜀은 CopernicusTileReadTest 2개(DEM 테스트 자료 미설정), DistanceMilestoneApiTest 7개·DistanceMilestoneMigrationTest 1개·FoundationContractTest 8개·FoundationSyncIntegrationTest 9개다. 건너뛴 검증을 통과로 간주하지 않는다.

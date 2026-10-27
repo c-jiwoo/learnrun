@@ -92,7 +92,7 @@ cd server
 
 테스트는 embedded PostgreSQL에서 실제 migration·JWT 권한·운영 설정 이력·표본 추출과 감춤·90일 정리·상태별 저장 버전을 확인한다. Docker나 실기기는 필요하지 않다. 외부 GMS 호출과 아래 지표의 운영 측정을 대신하지 않는다.
 
-운영자는 `operator.subjects`에 Google subject를 등록한 계정만 허용한다. 환경변수 `OPERATOR_SUBJECTS` 또는 실행 인자 `--operator.subjects=<Google-subject>`로 설정한다. 비어 있으면 일반 로그인 사용자도 운영자 API에서 403을 받는다. 기존 JWT·활성 세션 검증을 그대로 사용하며, 변경 이력에는 원문 subject 대신 SHA-256 해시를 남긴다. 실제 운영 허용 목록은 이 작업에서 설정하지 않았다.
+운영자 인증은 016의 `/api/v1/admin/auth/google`로 발급한 독립 운영자 토큰을 사용한다. 허용 목록은 `learnrun.operator.subjects`이며 환경변수 `LEARNRUN_OPERATOR_SUBJECTS` 또는 실행 인자 `--learnrun.operator.subjects=<Google-subject>`로 설정한다. 비어 있으면 운영자 로그인을 허용하지 않는다. 앱 access token은 운영자 API에서 401로 거부한다. 변경·판정 이력에는 원문 subject 대신 SHA-256 해시를 남긴다. 실제 운영 허용 목록은 이 작업에서 설정하지 않았다.
 
 입력 항목과 동의 문구 버전이 다르면 기동 시 생성을 중지하고, worker의 외부 호출과 운영자 재개 요청도 차단한다. 실제 동의 문구 개정은 별도 작업이다.
 

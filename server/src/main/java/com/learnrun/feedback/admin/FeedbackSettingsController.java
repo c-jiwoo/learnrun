@@ -1,6 +1,6 @@
 package com.learnrun.feedback.admin;
 
-import com.learnrun.auth.AuthenticatedUser;
+import com.learnrun.admin.auth.AuthenticatedOperator;
 import com.learnrun.feedback.application.FeedbackSettingsRepository;
 import com.learnrun.feedback.application.FeedbackSettingsService;
 import com.learnrun.feedback.application.InputItemsVersionGuard;
@@ -24,7 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class FeedbackSettingsController {
   private final FeedbackSettingsRepository repository;
   private final FeedbackSettingsService settings;
-  private final OperatorIdentity operators;
   private final InputItemsVersionGuard versionGuard;
 
   @GetMapping
@@ -36,14 +35,14 @@ public class FeedbackSettingsController {
   @PutMapping
   @Transactional
   public SettingsView put(
-      @AuthenticationPrincipal AuthenticatedUser user, @RequestBody SettingsPut input) {
+      @AuthenticationPrincipal AuthenticatedOperator operator, @RequestBody SettingsPut input) {
     if (input.generationEnabled() == null
         || (input.reason() != null
             && input.reason().codePointCount(0, input.reason().length()) > 200)) {
       throw new ApiException(
           HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "운영 설정 값을 확인해 주세요.");
     }
-    String actor = operators.hash(user);
+    String actor = operator.subjectHash();
     if (input.generationEnabled() && versionGuard.blocks()) {
       throw new ApiException(
           HttpStatus.CONFLICT, InputItemsVersionGuard.REASON, "입력 항목과 동의 문구 버전을 먼저 맞춰 주세요.");

@@ -1,6 +1,6 @@
 package com.learnrun.feedback.admin;
 
-import com.learnrun.auth.AuthenticatedUser;
+import com.learnrun.admin.auth.AuthenticatedOperator;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -13,20 +13,20 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class FeedbackReviewController {
   private final FeedbackReviewService reviews;
-  private final OperatorIdentity operators;
 
   @PostMapping("/samples")
   @ResponseStatus(HttpStatus.CREATED)
   public FeedbackReviewService.ReviewSample draw(
-      @AuthenticationPrincipal AuthenticatedUser user,
+      @AuthenticationPrincipal AuthenticatedOperator operator,
       @RequestBody FeedbackReviewService.SampleRequest input) {
-    return reviews.draw(input, operators.hash(user));
+    return reviews.draw(input, operator.subjectHash());
   }
 
   @PutMapping("/review-items/{reviewItemId}")
   public FeedbackReviewService.ReviewItem judge(
+      @AuthenticationPrincipal AuthenticatedOperator operator,
       @PathVariable("reviewItemId") UUID itemId,
       @RequestBody FeedbackReviewService.ReviewJudgement input) {
-    return reviews.judge(itemId, input);
+    return reviews.judge(itemId, input, operator.subjectHash());
   }
 }

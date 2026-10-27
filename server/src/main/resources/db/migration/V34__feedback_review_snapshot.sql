@@ -15,3 +15,17 @@ FROM feedback_review_links link
 JOIN feedback_requests request ON request.id = link.request_id
 JOIN feedback_results result ON result.run_id = request.run_id
 WHERE item.id = link.review_item_id;
+
+-- 마지막 판정만 덮어써도 누가 감췄는지는 잃지 않도록 별도의 추가 전용 이력을 남긴다.
+CREATE TABLE feedback_review_history (
+    id uuid PRIMARY KEY,
+    review_item_id uuid NOT NULL REFERENCES feedback_review_items(id) ON DELETE CASCADE,
+    actor_subject_hash text NOT NULL CHECK (actor_subject_hash ~ '^[0-9a-f]{64}$'),
+    judged_at timestamptz NOT NULL,
+    verdict text NOT NULL CHECK (verdict IN ('SUITABLE', 'UNSUITABLE')),
+    reason text CHECK (reason IN ('FORBIDDEN_EXPRESSION', 'FACT_MISMATCH', 'ACTION_MISMATCH', 'TONE', 'OTHER')),
+    note text CHECK (char_length(note) <= 500),
+    hide_requested boolean NOT NULL,
+    CONSTRAINT feedback_review_history_hide_check CHECK (NOT hide_requested OR verdict = 'UNSUITABLE')
+);
+CREATE INDEX feedback_review_history_item_idx ON feedback_review_history(review_item_id, judged_at);
