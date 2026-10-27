@@ -2,10 +2,14 @@ package com.learnrun.core.data.friends
 
 import android.content.Context
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.friends.push.FcmTokenSource
+import com.learnrun.core.data.friends.push.PushTokenRegistrar
+import com.learnrun.core.data.permission.AndroidPermissionStateProvider
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.friends.FriendNotificationChannelState
 import com.learnrun.core.domain.friends.FriendRepository
 import com.learnrun.core.domain.friends.PendingFriendCodeStore
+import com.learnrun.core.domain.port.AuthRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -44,4 +48,28 @@ object FriendsDataModule {
 
     @Provides
     fun friendNotificationChannelState(impl: AndroidFriendNotificationChannelState): FriendNotificationChannelState = impl
+
+    /** FcmTokenSource는 Firebase 의존성이 있는 app 모듈이 내준다. */
+    @Provides
+    @Singleton
+    fun pushTokenRegistrar(
+        @ApplicationContext context: Context,
+        api: FriendsApi,
+        tokens: FcmTokenSource,
+        auth: AuthRepository,
+    ): PushTokenRegistrar =
+        PushTokenRegistrar(
+            api = api,
+            tokens = tokens,
+            auth = auth,
+            deviceId = { AndroidPermissionStateProvider.deviceId(context) },
+            appVersion =
+                context.packageManager
+                    .getPackageInfo(context.packageName, 0)
+                    .versionName
+                    .orEmpty()
+                    .take(APP_VERSION_MAX),
+        )
+
+    private const val APP_VERSION_MAX = 64
 }
