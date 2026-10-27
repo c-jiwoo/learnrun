@@ -9,6 +9,7 @@ import com.learnrun.core.data.assessment.PendingProposalRefresher
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.engagement.EngagementStartup
 import com.learnrun.core.data.friends.FriendNotificationPublisher
+import com.learnrun.core.data.friends.push.PushTokenRegistrar
 import com.learnrun.core.data.records.RunCompletedSubscriber
 import com.learnrun.core.data.report.PendingReportStartup
 import com.learnrun.core.data.report.RecordCardImageStartup
@@ -112,6 +113,10 @@ class LearnRunApplication :
     @Inject
     lateinit var friendNotifications: FriendNotificationPublisher
 
+    // 014: 로그인 직후·앱 시작 때 FCM token을 등록하고 로그아웃하면 지운다. Firebase가 없으면 아무것도 하지 않는다(T075).
+    @Inject
+    lateinit var pushTokenRegistrar: PushTokenRegistrar
+
     override fun onCreate() {
         super.onCreate()
         runCompletedSubscriber.install()
@@ -133,6 +138,7 @@ class LearnRunApplication :
         watchAvailabilityObserver.install()
         watchAccountDeletionCoordinator.install()
         friendNotifications.ensureChannel()
+        pushTokenRegistrar.install(CoroutineScope(SupervisorJob() + Dispatchers.IO))
         // 009: 카카오맵 플래그가 켜져 있고 앱 키가 있을 때만 SDK를 초기화한다. release는 플래그가 false로 고정이다(research 5절).
         KakaoMapInitializer.initialize(this)
     }

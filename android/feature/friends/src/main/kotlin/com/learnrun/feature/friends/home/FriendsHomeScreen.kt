@@ -40,6 +40,7 @@ import com.learnrun.core.domain.friends.FriendRequestItem
 import com.learnrun.core.domain.friends.FriendsHome
 import com.learnrun.core.domain.model.Id
 import com.learnrun.feature.friends.R
+import com.learnrun.feature.friends.prompt.FirstFriendSharePrompt
 import com.learnrun.feature.friends.text
 
 object FriendsHomeTestTags {
@@ -57,6 +58,7 @@ fun FriendsHomeRoute(
 ) {
     val home by viewModel.home.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val sharePrompt by viewModel.sharePrompt.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(viewModel) { viewModel.refresh() }
     LaunchedEffect(viewModel) {
@@ -75,6 +77,9 @@ fun FriendsHomeRoute(
         onRemove = viewModel::remove,
         modifier = modifier,
     )
+    if (sharePrompt) {
+        FirstFriendSharePrompt(onAnswer = viewModel::answerSharePrompt, onDismissRequest = viewModel::dismissSharePrompt)
+    }
 }
 
 /**

@@ -10,6 +10,7 @@ import com.learnrun.core.domain.friends.FriendRequestDirection
 import com.learnrun.core.domain.friends.FriendsHome
 import com.learnrun.core.domain.friends.RequestSource
 import com.learnrun.core.domain.friends.SendRequestOutcome
+import com.learnrun.core.fixtures.fake.FakePermissionStateProvider
 import com.learnrun.feature.friends.FakeFriendRepository.Companion.CODE
 import com.learnrun.feature.friends.FakeFriendRepository.Companion.NOW
 import com.learnrun.feature.friends.FakeFriendRepository.Companion.id
@@ -65,7 +66,7 @@ class FriendsViewModelTest {
     @Test
     fun `친구 탭은 캐시의 코드 요청 친구 수와 상한을 그대로 보여 준다`() =
         runTest {
-            val viewModel = FriendsHomeViewModel(repository)
+            val viewModel = FriendsHomeViewModel(repository, FriendsTestProfiles.alreadyPrompted(), FriendsTestProfiles.clock)
 
             viewModel.home.test {
                 var home = awaitItem()
@@ -82,7 +83,7 @@ class FriendsViewModelTest {
     @Test
     fun `수락 거절 차단 삭제를 저장소로 보내고 오프라인이면 연결 안내를 보낸다`() =
         runTest {
-            val viewModel = FriendsHomeViewModel(repository)
+            val viewModel = FriendsHomeViewModel(repository, FriendsTestProfiles.alreadyPrompted(), FriendsTestProfiles.clock)
             viewModel.accept(id(1))
             viewModel.reject(id(1))
             viewModel.block(id(101))
@@ -101,7 +102,7 @@ class FriendsViewModelTest {
     @Test
     fun `수락할 때 상대 상한이면 상대 상한 문구다`() =
         runTest {
-            val viewModel = FriendsHomeViewModel(repository)
+            val viewModel = FriendsHomeViewModel(repository, FriendsTestProfiles.alreadyPrompted(), FriendsTestProfiles.clock)
             repository.failure = DomainError.Conflict(FriendErrorCodes.PEER_FRIEND_LIMIT_REACHED)
 
             viewModel.messages.test {
@@ -182,7 +183,12 @@ class FriendsViewModelTest {
     @Test
     fun `코드를 다시 만들면 완료 문구를 보낸다`() =
         runTest {
-            val viewModel = FriendSettingsViewModel(repository)
+            val viewModel =
+                FriendSettingsViewModel(
+                    repository,
+                    FriendsTestProfiles.profiles(),
+                    FakePermissionStateProvider(FriendsTestProfiles.clock),
+                ) { true }
 
             viewModel.messages.test {
                 viewModel.reissueCode()
