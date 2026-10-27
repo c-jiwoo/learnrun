@@ -142,3 +142,68 @@ gradlew.bat :core:data:testFakeDebugUnitTest
 
 - 저장소 formatter 뒤 같은 코드에서 위 검사를 실행했다. 독립 리뷰는 실제 소유 계약·호출 순서·로그와 XML을 대조해 필수 지적 없이 통과했다. 리뷰어가 Gradle을 재실행한 것은 아니다. 검증·리뷰 대상과 내보낸 두 테스트 파일, 최종 반영 파일의 SHA-256이 일치한다.
 - 제품 Kotlin·의존성·schema는 바꾸지 않았다. 후속 체중 목표 UI, 과거 결측 DB 호환, 실제 사용자 테스트를 완료한 범위로 넓히지 않는다.
+
+
+## 2026-10-27: T103 네 범주 최종 실행
+
+앞 절은 각 checkpoint 당시 결과다. 이 절에서는 선행 !196·!203·!216을 포함한 dev와 Phase 10 후속 변경의 최종 실행·미검증 범위를 구분한다. T099의 GOAL_CHANGE 조건부 범위와 T046의 과거 결측 DB 호환 보류는 그대로 유지한다.
+
+### 환경과 명령
+
+- Windows, JDK 21, 저장소 Gradle wrapper 9.8.1. Room은 Robolectric SDK 36, 기기는 별도 `LearnRun_P10_API34` Android 14(API 34)·x86_64 에뮬레이터다. 기존 다른 세션의 기기는 사용하거나 종료하지 않았다.
+- 서버는 로컬 Docker 29.7.2·Testcontainers·PostgreSQL 16으로 실행했다. 원격 CI 결과나 health 응답으로 대신하지 않았다.
+- 아래는 quickstart의 네 명령과 같은 task/filter를 Windows wrapper로 실행한 것이다. Android와 server 디렉터리에서 각각 실행했으며 `--max-workers=2 --no-daemon --console=plain`을 덧붙였다.
+
+```text
+# android
+gradlew.bat :core:domain:test --tests *records*
+gradlew.bat :core:data:testFakeDebugUnitTest --tests com.learnrun.core.data.records.*
+gradlew.bat :feature:records:connectedDebugAndroidTest
+# server
+gradlew.bat test --tests com.learnrun.weight.* --tests com.learnrun.milestone.* --tests com.learnrun.training.*
+```
+
+| 범주 | 실제 실행 건수 | 실패 | 오류 | 건너뜀 |
+| --- | ---: | ---: | ---: | ---: |
+| 순수 records 규칙 | 39 | 0 | 0 | 0 |
+| Room·집계·동기화 | 112 | 0 | 0 | 0 |
+| Compose 기기 UI | 9 | 0 | 0 | 0 |
+| 서버 API·학습용 기록 | 42 | 0 | 0 | 0 |
+| 네 명령 합계 | 202 | 0 | 0 | 0 |
+
+### 시나리오별 결과
+
+아래는 실제 XML의 테스트 묶음이다. 모든 행에서 실패·오류·건너뜀은 0건이다. 세부 기대값은 각 테스트와 quickstart의 같은 시나리오를 따른다.
+
+| 범주·확인 사례 | 실행 클래스와 통과 건수 |
+| --- | --- |
+| 집계·케이던스·결측 | SevenDaySummaryCalculatorTest 4 |
+| 실측/예상·시간 의미·측정 구성별 성장 계열 | GrowthSeriesBuilderTest 14 |
+| 거리 비교·0거리·대체 비교·이정표 | ComparisonPhraseFormatterTest 5, MilestoneDetectorTest 3 |
+| 체중 범위·일별 대표·급격한 변화 | WeightRulesTest 10, WeightPaceNoticeRuleTest 3 |
+| 앨범 월·날짜·원본 | AlbumDaoTest 4, AlbumReaderTest 3 |
+| 주간·지연 워치·가중 집계·칼로리 | CadenceSummaryProjectorTest 7, WeeklySummaryDaoTest 14, WeeklyCaloriesDaoTest 2 |
+| 실제 완료/복원·중복 이정표·열람 | DistanceMilestoneRepositoryTest 9, RunCompletedSubscriberTest 5 |
+| 상세 저장값·성장 이력·목록 | RecordDetailAssemblerTest 10, GrowthReaderTest 4, RecordsListDaoTest 4 |
+| 계정 격리·schema·과거 값 보존 | RecordsAccountStorageTest 2, RecordsFoundationRoomTest 6, RecordsMigrationTest 3, RecordsImmutabilityTest 1 |
+| records 실제 동기화 | RecordsSyncAdapterTest 5 |
+| 체중 저장·계정 격리·추이·안내·동기화 | WeightRecordRepositoryTest 16, WeightAccountStorageTest 1, WeightTrendReaderTest 2, WeightPaceNoticeMigrationTest 1, WeightPaceNoticeRepositoryTest 2, WeightSyncTest 11 |
+| 기기: 앨범 날짜·두 기록·원본 PNG·상세 이동 | AlbumScreenTest 1 |
+| 기기: 시간 계열 분리·예상 점 연결선 제외 | GrowthScreenTest 2 |
+| 기기: 주간 횟수·값·차트·빈 상태·첫 측정·미완료 사다리 선택 | WeeklySummaryTest 4 |
+| 기기: 체중 펼침·원본 출처·주별 안내·입력 검증·저장 | WeightScreenTest 2 |
+| 서버 체중: 범위·계정·중복·cursor·migration | WeightApiTest 9, WeightMigrationTest 1 |
+| 서버 이정표: 미수신 run·중복 생성·축하·복원·migration | DistanceMilestoneApiTest 7, DistanceMilestoneMigrationTest 1 |
+| 학습 수집·필드·결측·보충·동의·버전 | TrainingCollectionTest 8, TrainingConfigTest 1, TrainingRecordMapperTest 2 |
+| 학습 다음 기록 순서·철회·재동의·보관 만료·계정 삭제·권한 | TrainingNextRunLinkTest 2, TrainingPrivacyTest 2, TrainingPurgeTest 9 |
+
+- 첫 기기 시도는 초기 부팅 중 package manager가 준비되지 않아 APK 설치에 실패했다. Gradle 종료 코드는 0이었지만 실제 테스트가 없었으므로 통과 근거에서 제외했다. 부팅 완료 뒤 재실행한 위 9건은 XML·실행 로그로 실제 수행과 실패·오류·건너뜀 0건을 확인했다.
+
+### 최종 앱 조립과 완료 범위
+
+- T099의 두 테스트 파일은 검증·독립 리뷰 후 해시를 확인해 적용했다. 네 명령의 검증 중 소스는 바뀌지 않았다. 그 뒤 바뀐 파일은 T099의 검증된 두 테스트뿐이며, 앞선 네 명령이 대상으로 삼은 제품 코드·선택 테스트와 서버 입력은 동일하다. 이전 결과를 수정된 다른 코드의 통과 근거로 사용하지 않았다.
+- 최종 반영 대상에서 app 연동 6건과 feature:records 전체 단위·Robolectric 52건, **추가 58건 통과, 실패·오류·건너뜀 0건**을 확인했다. 실제 보상·그래프·결과 열람·debug 진입점과 목록·상세·성장·앨범·누적 거리·체중 ViewModel 회귀를 포함한다.
+- `:app:compileServerDebugKotlin`, `:app:assembleFakeDebug`, `:feature:report:compileDebugAndroidTestKotlin`, app·core:data·feature:records `ktlintCheck`도 통과했다. 최신 dev 병합 때 만난 NavHost import와 report 테스트 helper·lock 구성의 조합을 이 검사로 확인했다.
+- 생성한 fakeDebug APK를 별도 에뮬레이터에 설치하고 실제 `RecordsDebugActivity`를 실행했다. 전용 `:records_debug` 프로세스의 기록 화면과 fixture 주간 요약 표시를 확인했다. 이는 한 기기의 debug 시작 확인이며 일반 로그인·워치·서버 전체 E2E나 사용자 이해도 검증은 아니다.
+- 제품 전체 CI·Android lint 전체·성능 벤치마크·실물 기기/워치·실제 Health Connect 제공자·SC-005의 5명 응답 시간 측정은 이번 실행 범위 밖이다. T046 과거 결측 DB 호환과 002 T079 체중 목표 UI는 각각 기존 보류/후속 조건을 유지한다.
+- T099·T103을 포함한 Phase 10 구현 체크는 로컬에서 완료했다. 이 기록과 체크가 push·새 MR·CI·병합이나 Jira 완료를 대신하지 않는다. 원격 게시·통합은 담당 CI 세션에 인계하고 기존 확인 조건을 따른다. 새 MR의 최초 `/review`는 한 번만 요청하고 재리뷰는 요청하지 않는다.
