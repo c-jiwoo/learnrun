@@ -4,6 +4,9 @@ import com.learnrun.core.data.db.RunFixtures
 import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.engagement.room.StreakStateEntity
+import com.learnrun.core.data.engagement.room.StreakWeekEntity
+import com.learnrun.core.data.engagement.room.XpAwardEntity
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.RepositoryFixtures
 import com.learnrun.core.data.repository.StageRepositoryImpl
@@ -12,6 +15,9 @@ import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.assessment.LadderRecommender
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.engagement.StreakWeekState
+import com.learnrun.core.domain.engagement.StreakWeekSyncState
+import com.learnrun.core.domain.engagement.XpAwardSource
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.UserProfile
@@ -40,8 +46,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
+import java.time.LocalDate
 
-/** T064: 003 저장·선택과 실제 004 규칙·001 Room 출발 준비를 연결한다. 가짜 교체 엔진을 사용하지 않는다. */
+/**
+ * T064: 003 저장·선택과 실제 004 규칙·001 Room 출발 준비를 연결한다. 가짜 교체 엔진을 사용하지 않는다.
+ * 교체 적용이 이전 run·측정 이력뿐 아니라 012 XP·연속 기록도 그대로 두는지(FR-020, quickstart 3-7) 같은 DB에서 확인한다.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ReservationApplyIntegrationTest {
@@ -131,6 +141,83 @@ class ReservationApplyIntegrationTest {
             RepositoryFixtures.maintenanceStart(ids.newId(), clock.now()).copy(selection = RunSelection(RunSlotKind.MAINTENANCE)),
         )
 
+    /** 012가 같은 DB에 남긴 XP 1건과 연속 기록 상태·주 결과를 넣고, 교체 적용 전후 비교용 스냅샷을 돌려준다. */
+    private suspend fun seedEngagement(): Engagement {
+        val uid = account.userId.toString()
+        val week = LocalDate.of(2026, 10, 26)
+        val lastRun =
+            account.db
+                .runDao()
+                .observePage(listOf(RunKind.ASSESSMENT), null, null, null, 20)
+                .first()
+                .last()
+        account.db.xpAwardDao().insertIfAbsent(
+            XpAwardEntity(
+                id = ids.newId().toString(),
+                userId = uid,
+                runId = lastRun.run.id,
+                runKind = RunKind.ASSESSMENT,
+                lines = "[]",
+                amount = 30,
+                belongingWeek = week,
+                ruleVersion = "test",
+                earnedAt = clock.now(),
+                source = XpAwardSource.PROVISIONAL,
+                revision = null,
+                updatedAt = null,
+            ),
+        )
+        account.db.streakDao().upsertWeeks(
+            listOf(
+                StreakWeekEntity(
+                    userId = uid,
+                    weekStart = week.minusWeeks(1),
+                    weeklyFrequency = 3,
+                    completedCount = 3,
+                    success = true,
+                    state = StreakWeekState.FINAL,
+                    zoneId = RunFixtures.SEOUL,
+                    closesAt = clock.now(),
+                    evaluatedAt = clock.now(),
+                    syncState = StreakWeekSyncState.SYNCED,
+                    revision = 1,
+                ),
+            ),
+        )
+        account.db.streakDao().upsertState(
+            StreakStateEntity(
+                userId = uid,
+                currentStreak = 2,
+                bestStreak = 4,
+                lastEvaluatedWeek = week.minusWeeks(1),
+                lastSuccessWeek = week.minusWeeks(1),
+                thisWeekStart = week,
+                thisWeekCompleted = 1,
+                thisWeekFrequency = 3,
+                goalCardShownWeek = null,
+                computedAt = clock.now(),
+                bestPending = false,
+            ),
+        )
+        return engagement()
+    }
+
+    private suspend fun engagement(): Engagement {
+        val uid = account.userId.toString()
+        val xp =
+            account.db
+                .xpAwardDao()
+                .observeAll(uid)
+                .first()
+        return Engagement(xp, account.db.streakDao().weeks(uid), account.db.streakDao().state(uid))
+    }
+
+    private data class Engagement(
+        val xp: List<XpAwardEntity>,
+        val streakWeeks: List<StreakWeekEntity>,
+        val streakState: StreakStateEntity?,
+    )
+
     @Test fun `실제 출발 준비는 빈도만 바뀌면 예약을 유지하고 9단계에 적용하며 이력을 보존한다`() =
         runTest {
             val reserved = reserveAtEight()
@@ -147,6 +234,9 @@ class ReservationApplyIntegrationTest {
                     .observePage(listOf(RunKind.ASSESSMENT), null, null, null, 20)
                     .first()
             val measurements = assessment.observeHistory().first()
+            val engagement = seedEngagement()
+            assertEquals(1, engagement.xp.size)
+            assertNotNull(engagement.streakState)
 
             val prepared = prepare()
             assertTrue("$prepared", prepared is DomainResult.Success)
@@ -165,6 +255,7 @@ class ReservationApplyIntegrationTest {
                     .first(),
             )
             assertEquals(measurements, assessment.observeHistory().first())
+            assertEquals(engagement, engagement())
             assertEquals(
                 1,
                 account.db

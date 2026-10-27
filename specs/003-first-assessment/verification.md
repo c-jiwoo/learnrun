@@ -8,7 +8,7 @@
 | --- | --- |
 | T062 | 003 계획·시작 매퍼와 005 요청 팩토리, 첫 측정·재측정 안내 카드, 체크인 제외, PHONE·PHONE_WATCH 허용, WATCH 잠금 UI·요청 차단, GPS 미준비 차단 |
 | T063 | 006 RunEngine과 AssessmentRunPolicy의 구간별 HUD·cue, 목표·안전 상한·20초 정지·사용자 종료, 자동 일시정지 설정에 무관한 정지 종료. 실제 controller·Room의 측정 기록 저장과 종료 runId 발행, app 내비게이션의 `006 → 009 결과 → 003 체감 강도` runId 유지 |
-| T064 | 실제 DefaultLadderRules로 추천 golden 비교. AssessmentRepositoryImpl·StageRepositoryImpl·StageRuleEngineImpl·Room으로 예약 생성·출발 시 적용(8단계에서 새 사다리 9단계 시작)·이전 기록 보존·빈도만 변경 시 유지·축/목표 변경 시 취소 |
+| T064 | 실제 DefaultLadderRules로 추천 golden 비교. AssessmentRepositoryImpl·StageRepositoryImpl·StageRuleEngineImpl·Room으로 예약 생성·출발 시 적용(8단계에서 새 사다리 9단계 시작)·이전 run·측정 이력·012 XP·연속 기록 보존·빈도만 변경 시 유지·축/목표 변경 시 취소 |
 | T065 | 실제 004 홈의 첫 측정 잠금·측정 시작 진입, 나의 기록·설정 탭 사용 후 잠금 유지와 일반 달리기 진입점 부재. 실제 Room 기반 TodayRunPlan의 유효 측정 전 준비 상태도 회귀 확인 |
 
 ### 실행 결과
