@@ -49,17 +49,21 @@
 | --- | --- | --- |
 | 주별 완료 수와 그 주의 주간 빈도 N 관찰 (`observeWeeklyGuide(week: LocalDate)`) | 004 | 이번 주 N/M. 012와 같은 값. 011이 다시 세지 않는다. |
 | run별 기록 카드 종류·원본 열기 (`observeCards(runIds): Flow<Map<Id, CardKind>>`) | 009 | 앨범 칸 종류, 카드 원본 화면 이동. |
-| 지표 그래프 화면 destination (`ReportGraphDestination(runId)`) | 009 | 상세 "그래프 보기". |
+| 지표 그래프 화면 destination (`ReportRoutes.metrics(runId)`) | 009 | 상세 "그래프 보기". app `LearnRunNavHost`가 009 `reportGraph`의 지표 화면을 열고 뒤로 가면 같은 상세로 돌아온다. |
 | 체감 강도 후속 수정 (`updatePerceivedExertion(runId, value)`) | 009 | 상세 입력. report 영역 보충만 하고 판정·승급·사다리 선택을 바꾸지 않는다. 측정이면 003 흐름 이어 가기 신호를 돌려준다. |
 | 측정 결과의 미완료 사다리 선택 이어 가기 destination | 003 | 상세·빈 화면 안내. |
 | 기록 줄이기 예상 기록 (`MeasurementResult.estimatedTargetTimeMs`, 001 계약 1.1.0) | 003이 측정 때 저장 | 예상 점 표시. 011은 다시 계산하지 않는다(research §8). |
 | run별 피드백 상태·문장 (`FeedbackRepository.observe(runId)`) | 010 | 상세 표시. `request`는 부르지 않는다. |
-| 누적 XP·현재/최고 연속 기록, run별 적립 내역 | 012 | 상단 카드·상세. 조회만 한다. |
+| 누적 XP·현재/최고 연속 기록, run별 적립 내역 | 012 | 상단은 app `RecordsRewardSource` 연결로 읽는다. 상세는 app에서 `XpRepository.observeRunAward(runId)`를 011 `RecordXpReader`에 연결해 저장된 사유·금액을 읽는다. 적립 없음은 null, 보충은 Flow 갱신으로 전달하며 계산·지급하지 않는다. |
 | HC 체중 읽기 트리거 | 013 | 013이 앱 진입 때 읽고 `upsertFromHealthConnect`를 부른다. |
 | 001 run·측정·사다리 이력·동의 | 001 | `RunRepository`, `StageRepository`, `ProfileRepository`, `ConsentRepository`를 그대로 읽는다. |
 | 완료 이벤트 `RunCompleted(runId, origin = LOCAL_FINISH / SYNC_RESTORE / WATCH_TRANSFER)` Flow | 001(계약 1.1.0) | 이정표 생성과 복원 열람 표시. |
 | 서버 `RunAreaApplied`, `ConsentWithdrawn`, `AccountDeletionRequested` Spring `ApplicationEvent`(커밋 뒤 처리) | 001(계약 1.1.0) | 서버 학습용 기록 작업 등록과 철회·삭제 기한 설정. |
 | 학습용 기록 출처(FR-029) | 005·006·008·009 | 서버에 저장된 run 영역을 읽기만 한다: 005 체크인(`start.checkIn`), 006 GAP(`tracking.gapSplits`)·날씨(`tracking.weather`)·음성 기록(`voiceLogs`), 008 피로(`fatigueSignals`, `fatigueEvaluation`), 009 추천 응답. |
+
+### 성장 조회의 현행 저장 계약과 과거 형식
+
+`observeGrowth`의 실제 저장소 경로는 001 `MeasurementResult`와 Room의 필수 `configuration`·`sustainedMs`를 읽는다. 2026-10-27 사용자 승인으로 이 현행 계약의 구현·검증을 T046 완료 범위로 분리했다. 해당 필드가 없는 과거 측정의 실제 저장소 호환은 후속 범위로 보류한 미구현·미검증 사항이다. 001 필드를 nullable로 바꾸거나 임의 값으로 채우지 않는다. FR-012의 결측 표시와 `GrowthSeriesBuilder`의 `MISSING_INFO` 처리는 유지하되, 순수 계산 테스트를 과거 DB 형식의 연동 증거로 보지 않는다.
 
 ## 011이 제공하는 그래프 기본형
 
