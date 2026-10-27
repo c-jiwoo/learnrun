@@ -89,6 +89,7 @@ import com.learnrun.core.domain.prerun.WeatherRepository
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.WindForecast
+import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -128,6 +129,7 @@ import com.learnrun.feature.prerun.usecase.StartRun
 import com.learnrun.feature.records.RecordsRewardSource
 import com.learnrun.feature.records.detail.RecordDetailRoute
 import com.learnrun.feature.records.detail.RecordDetailViewModel
+import com.learnrun.feature.records.distance.CumulativeDistanceViewModel
 import com.learnrun.feature.records.list.RecordsEntry
 import com.learnrun.feature.records.list.RecordsListRoute
 import com.learnrun.feature.records.list.RecordsListViewModel
@@ -307,6 +309,7 @@ fun LearnRunNavHost(
     onOpenRecordGraph: ((Id) -> Unit)? = null,
     onboardingGraph: OnboardingGraph? = null,
     onboardingCompleted: Flow<Boolean>? = null,
+    distanceMilestones: DistanceMilestoneRepository? = null,
 ) {
     // 계정 전환·로그아웃 때 캐시와 진행 중 명령을 함께 버린다. 다른 탭으로 이동할 때는 유지한다.
     val recordsOwner =
@@ -526,6 +529,12 @@ fun LearnRunNavHost(
                                         navController.navigate(route)
                                     },
                                     onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                    cumulativeDistanceViewModel =
+                                        distanceMilestones?.let { repository ->
+                                            viewModel<CumulativeDistanceViewModel>(recordsOwner, key = "records-cumulative-distance") {
+                                                CumulativeDistanceViewModel(repository)
+                                            }
+                                        },
                                     summaryViewModel =
                                         viewModel<SummaryViewModel>(
                                             recordsOwner,
