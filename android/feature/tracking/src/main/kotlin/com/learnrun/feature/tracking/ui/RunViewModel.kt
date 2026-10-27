@@ -76,7 +76,7 @@ class RunViewModel
 
         fun resume() = launch { controller.resume() }
 
-        /** 길게 누르기(1.5초)를 마쳤을 때만 부른다. */
+        /** 일반 달리기는 길게 누르기(1.5초), 측정은 전용 종료 버튼에서 부른다. */
         fun finish() = launch { controller.finish() }
 
         fun recover(decision: RecoveryDecision) = launch { controller.recover(decision) }
