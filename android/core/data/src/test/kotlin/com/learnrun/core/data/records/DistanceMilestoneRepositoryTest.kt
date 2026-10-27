@@ -27,6 +27,9 @@ import com.learnrun.core.domain.report.DiscardOutcome
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.records.RecordsScenario
 import com.learnrun.core.fixtures.records.RecordsScenarios
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
@@ -294,10 +297,16 @@ class DistanceMilestoneRepositoryTest {
                 val outbox = OutboxWriter(ids)
                 val runs =
                     RunRepositoryImpl(account.databases, outbox, clock, ids, RunCompletionNotifier(), account.consents(outbox, clock, ids))
-                RunCompletedSubscriber(runs, account.databases, clock, backgroundScope, completion).install()
+                val subscriberJob = Job(backgroundScope.coroutineContext[Job])
+                val subscriberScope = CoroutineScope(backgroundScope.coroutineContext + subscriberJob)
+                RunCompletedSubscriber(runs, account.databases, clock, subscriberScope, completion).install()
                 assertEquals(DomainResult.Success(Unit), runs.finish(run.id, TrackingResult(run.tracking), origin))
-                runCurrent()
-                val row = account.db.distanceMilestoneDao().get(account.userId.toString(), "FULL_MARATHON")!!
+                val row =
+                    account.db
+                        .distanceMilestoneDao()
+                        .observeForRun(account.userId.toString(), run.id.toString())
+                        .first { rows -> rows.any { it.targetKey == "FULL_MARATHON" } }
+                        .single { it.targetKey == "FULL_MARATHON" }
                 assertEquals(40_000.0, row.cumulativeBeforeMeters, 0.0)
                 assertEquals(43_000.0, row.cumulativeAfterMeters, 0.0)
                 val original = account.db.runDao().getRun(run.id.toString())!!
@@ -316,6 +325,7 @@ class DistanceMilestoneRepositoryTest {
                 assertEquals(queued, account.outbox())
                 assertEquals(original, account.db.runDao().getRun(run.id.toString()))
                 // 각 origin은 독립 계정 DB에서 검증한다.
+                subscriberJob.cancelAndJoin()
                 account.close()
                 account = TestAccount.open(RecordsScenarios.OWNER)
                 completion = MilestoneOnRunCompleted(account.databases, clock, ids)
