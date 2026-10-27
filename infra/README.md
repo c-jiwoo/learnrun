@@ -8,7 +8,7 @@
 | Tailscale | 호스트(apt) | 호스트 이름 `k15e104`(`k15e104.tail27f35d.ts.net`) |
 | Jenkins | Docker | `jenkins/` (host network, Tailscale IP:8081에서만 listen. UI는 tailnet에서 `http://k15e104:8081/jenkins/`, 공개는 nginx의 webhook 경로만) |
 | PostgreSQL 16 + API 서버 | Docker | `dev-server/` (API 127.0.0.1:8080 → 공개 `/api/`, PostgreSQL은 tailnet에서 `k15e104:5432`) |
-| 로그 검색(Loki·Alloy·Grafana) | Docker | `observability/` (Grafana는 tailnet에서 `http://k15e104:3000/`, Loki는 포트를 열지 않음) |
+| 로그 검색(Loki·Alloy·Grafana) | Docker | `observability/` (Grafana는 tailnet에서 `http://k15e104:3001/`, Loki는 포트를 열지 않음) |
 
 - Jenkins 플러그인은 `jenkins/plugins.txt`에서 관리한다. job 화면의 Stage View와 빌드 화면의 Pipeline Graph로 단계별 진행을 보고, Android lint·컴파일 경고는 빌드 화면의 Warnings에 모인다. 지표는 tailnet에서 `http://k15e104:8081/jenkins/prometheus/`로 본다.
 - 도메인은 두 개다(2026-10-27). 둘 다 같은 EC2(`13.125.35.141`)를 가리킨다.
@@ -124,7 +124,7 @@ API 서버 로그를 Grafana Explore에서 검색한다. 구성·수집기 선�
 
 - 서버 컨테이너는 `json-logs` 프로필로 한 줄 JSON 로그를 낸다. 로그는 서버의 `LogRedactor`가 수집 전에 거른다(token·생년월일·위치·경로·심박·체중, userId는 `userHash`로만).
 - Alloy가 Docker json-file 로그 파일을 읽기 전용으로 읽어 `learnrun_service` 라벨이 붙은 컨테이너 로그만 Loki로 보낸다. Docker socket은 붙이지 않는다.
-- Loki 보관 기간은 초안 90일이다. 최종 값은 016 spec에서 정한다.
+- Loki 보관 기간은 14일(016 research)이다.
 
 ```bash
 cd /home/ubuntu/workspace/S15P31E104/infra
@@ -149,8 +149,8 @@ docker inspect -f '{{index .Config.Labels "learnrun_service"}} {{.HostConfig.Log
 docker logs --tail=3 learnrun-server-1                                                                                      # JSON 한 줄씩
 ```
 
-- 접속: tailnet 기기에서 `http://k15e104:3000/`, `admin` / `observability.env`의 비밀번호. Explore → Loki에서 `{service="server"}`.
-- 공개 인터페이스로 안 열리는지: `ss -ltnp | grep 3000`이 `100.117.255.125:3000`만 보여야 한다.
+- 접속: tailnet 기기에서 `http://k15e104:3001/`, `admin` / `observability.env`의 비밀번호. Explore → Loki에서 `{service="server"}`.
+- 공개 인터페이스로 안 열리는지: `ss -ltnp | grep 3001`이 `100.117.255.125:3001`만 보여야 한다.
 - 설정을 바꾼 뒤(`git pull`): `alloy/`·`loki/`·`grafana/provisioning/`은 폴더째 붙어 있어 `docker compose restart <서비스>`로 반영한다. 이미지 버전을 바꿨으면 `docker compose up -d`.
 
 ## 배포와 되돌리기

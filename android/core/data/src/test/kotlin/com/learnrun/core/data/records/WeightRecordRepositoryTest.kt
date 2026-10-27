@@ -89,6 +89,30 @@ class WeightRecordRepositoryTest {
         }
 
     @Test
+    fun `WEIGHT_FUTURE both writers reject above five minutes without side effects and allow boundary and past`() =
+        runTest {
+            val future = clock.now().plusSeconds(300).plusNanos(1)
+            val result = repository.addManual(ManualWeightInput(future, seoul, 70.2), WeightEntryPoint.RECORDS)
+            assertEquals(DomainResult.Failure(DomainError.Validation("OUT_OF_RANGE", "measuredAt")), result)
+            assertEquals(
+                HcImportResult(0, 0, 1),
+                repository.upsertFromHealthConnect(listOf(HealthConnectWeight("future", future, null, 71.123))).getOrNull(),
+            )
+            assertTrue(repository.observeAll().first().isEmpty())
+            assertTrue(account.outbox().isEmpty())
+            assertNull(profileWeight())
+            for (at in listOf(clock.now().minusSeconds(86400), clock.now().plusSeconds(300))) {
+                assertTrue(repository.addManual(ManualWeightInput(at, seoul, 70.2), WeightEntryPoint.RECORDS) is DomainResult.Success)
+                assertEquals(
+                    HcImportResult(1, 0, 0),
+                    repository.upsertFromHealthConnect(listOf(HealthConnectWeight(at.toString(), at, null, 71.123))).getOrNull(),
+                )
+            }
+            assertEquals(4, repository.observeAll().first().size)
+            assertEquals(70.2, profileWeight()!!, 0.0)
+        }
+
+    @Test
     fun `WEIGHT_ENTRY accepts only three manual entrypoints and distinct originals`() =
         runTest {
             for (entry in listOf(WeightEntryPoint.ONBOARDING, WeightEntryPoint.GOAL_CHANGE, WeightEntryPoint.RECORDS)) {

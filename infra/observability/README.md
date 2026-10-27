@@ -4,14 +4,14 @@ EC2 개발 서버의 Spring Boot 로그를 tailnet 안의 Grafana에서 검색�
 
 ```text
 server 컨테이너 ─ stdout(한 줄 JSON, LogRedactor 적용) ─ Docker json-file
-   └─ /var/lib/docker/containers/*/*-json.log ─(읽기 전용)─ Alloy ─ Loki ─ Grafana(tailnet :3000)
+   └─ /var/lib/docker/containers/*/*-json.log ─(읽기 전용)─ Alloy ─ Loki ─ Grafana(tailnet :3001)
 ```
 
 | 구성 | 이미지 | 포트 |
 | --- | --- | --- |
 | Loki | `grafana/loki:3.7.9` | 열지 않음(compose 네트워크 안 `loki:3100`) |
 | Alloy | `grafana/alloy:v1.21.2` | 열지 않음 |
-| Grafana | `grafana/grafana:13.2.4` | `100.117.255.125:3000`(Tailscale IP)에만 publish |
+| Grafana | `grafana/grafana:13.2.4` | `100.117.255.125:3001`(Tailscale IP)에만 publish |
 
 - Grafana·Loki는 공개 nginx에 올리지 않는다(`specs/001-foundation/research.md` 12절). Grafana는 Tailscale IP에만 publish하고, Loki는 아예 publish하지 않는다.
 - Loki 데이터소스는 `grafana/provisioning/datasources/loki.yaml`로 자동 등록된다. 화면에서는 고칠 수 없다.
@@ -57,7 +57,8 @@ Loki 라벨은 `service`(server·server-candidate), `stream`(stdout·stderr), `l
 
 ## 보관 기간
 
-- Loki `retention_period: 2160h`(90일)로 둔다. 010 AI 피드백 보관 기간(90일)에 맞춘 **초안**이고, 최종 값은 016 spec에서 정한다.
+- Loki `retention_period: 336h`(14일)로 둔다. 016 admin-console research의 결정을 따른다.
+- 수집은 016 research의 `discovery.docker`(docker socket) 대신 컨테이너 로그 파일을 읽기 전용으로 읽는다. socket은 `:ro`여도 Docker API 전체(호스트 root 권한)에 닿기 때문이다. 016 US2(지표·대시보드·알림)는 이 폴더 위에 더한다.
 - 7일보다 오래된 줄은 받지 않는다(`reject_old_samples_max_age: 168h`). Alloy를 처음 띄울 때 예전 로그가 몰려 들어가지 않는다.
 
 ## 띄우기 (EC2)
@@ -80,7 +81,7 @@ IP와 주소만 env로 바꾼다. Linux Docker 기준이다(Docker Desktop은 `/
 ```bash
 cd infra/observability
 cp observability.env.example observability.env   # 비밀번호 채우기
-OBS_BIND_IP=127.0.0.1 GRAFANA_ROOT_URL=http://localhost:3000/ docker compose up -d
+OBS_BIND_IP=127.0.0.1 GRAFANA_ROOT_URL=http://localhost:3001/ docker compose up -d
 # 수집 확인용 컨테이너 하나
 docker run --rm --label learnrun_service=server --log-opt labels=learnrun_service alpine \
   echo '{"level":"INFO","message":"hello loki","requestId":"local-check-1"}'
@@ -88,7 +89,7 @@ docker run --rm --label learnrun_service=server --log-opt labels=learnrun_servic
 
 ## 확인
 
-1. tailnet에 붙은 기기에서 `http://k15e104:3000/` → `admin` / `observability.env`의 비밀번호로 로그인.
+1. tailnet에 붙은 기기에서 `http://k15e104:3001/` → `admin` / `observability.env`의 비밀번호로 로그인.
 2. Connections → Data sources에 `Loki`가 있고 Test가 성공한다.
 3. Explore → Loki에서 쿼리한다.
 
@@ -100,5 +101,5 @@ docker run --rm --label learnrun_service=server --log-opt labels=learnrun_servic
 {service=~"server.*"} |= "배포"                           # 후보 컨테이너 포함 문자열 검색
 ```
 
-4. 공개 주소로는 열리지 않는지: tailnet 밖에서 `curl -m 5 http://k15e104.p.ssafy.io:3000/`이 실패해야 한다. EC2에서 `ss -ltnp | grep 3000`이 `100.117.255.125:3000`만 보여야 한다.
+4. 공개 주소로는 열리지 않는지: tailnet 밖에서 `curl -m 5 http://k15e104.p.ssafy.io:3001/`이 실패해야 한다. EC2에서 `ss -ltnp | grep 3000`이 `100.117.255.125:3000`만 보여야 한다.
 5. 마스킹: Explore에서 `{service="server"} |~ "eyJ|birthDate\":\"[0-9]|heartRate\":[0-9]"`가 비어 있어야 한다.

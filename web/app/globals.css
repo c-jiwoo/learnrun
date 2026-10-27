@@ -43,6 +43,8 @@
   --color-warning: #e0a21e;
   --color-warning-text: #8a4e0e;
   --color-warning-background: #fff4e0;
+  --color-success-background: #ddf5ea;
+  --color-danger-background: #fde7e3;
 
   /* 글꼴. 변수는 app/layout.tsx의 next/font가 채운다. */
   --font-sans: var(--font-noto-sans-kr), system-ui, sans-serif;
@@ -107,6 +109,11 @@
   --spacing-secondary-button: 52px;
   --spacing-icon: 20px;
 
+  /* 웹 어드민(016). DESIGN.md "웹 어드민" 절 */
+  --spacing-admin-sidebar: 240px;
+  --spacing-admin-content: 1200px;
+  --spacing-admin-row: 48px;
+
   /* 그림자·키캡: 면 아래 lip 한 겹과 퍼지는 그림자. 누르면 lip이 줄어든 만큼(key-press) 면을 내린다. */
   --spacing-key-press: 3px;
   --shadow-card: 0 5px 0 var(--color-card-lip), 0 18px 34px rgb(36 48 96 / 0.13);
@@ -114,6 +121,9 @@
   --shadow-key-pressed: 0 1px 0 var(--color-key-lip), 0 10px 22px rgb(36 48 96 / 0.1);
   --shadow-primary: 0 5px 0 var(--color-primary-lip), 0 16px 26px rgb(61 90 254 / 0.32);
   --shadow-primary-pressed: 0 2px 0 var(--color-primary-lip), 0 16px 26px rgb(61 90 254 / 0.32);
+  /* 위험 키: 주요 키와 같은 lip 두께에 danger-lip을 쓴다(DESIGN.md 그림자·키캡). 퍼지는 그림자는 쓰지 않는다. */
+  --shadow-danger: 0 5px 0 var(--color-danger-lip);
+  --shadow-danger-pressed: 0 2px 0 var(--color-danger-lip);
 }
 
 body {

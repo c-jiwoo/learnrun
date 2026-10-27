@@ -2,7 +2,7 @@
 # EC2: /home/ubuntu/workspace/S15P31E104/infra/observability에서 docker compose up -d.
 # observability.env는 observability.env.example을 복사해 서버에서만 채운다(커밋하지 않음).
 # Grafana만 OBS_BIND_IP(기본 Tailscale IP)에 publish한다. Loki·Alloy는 포트를 열지 않고 compose 네트워크 안에서만 붙는다.
-# 로컬: OBS_BIND_IP=127.0.0.1 GRAFANA_ROOT_URL=http://localhost:3000/ docker compose up -d (infra/observability/README.md)
+# 로컬: OBS_BIND_IP=127.0.0.1 GRAFANA_ROOT_URL=http://localhost:3001/ docker compose up -d (infra/observability/README.md)
 name: learnrun-observability
 
 services:
@@ -38,7 +38,7 @@ services:
       - -c
       - '[ -n "$$GF_SECURITY_ADMIN_PASSWORD" ] || { echo "GF_SECURITY_ADMIN_PASSWORD가 비어 있다(observability.env)" >&2; exit 1; }; exec /run.sh'
     environment:
-      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://k15e104:3000/}
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://k15e104:3001/}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
@@ -53,8 +53,8 @@ services:
     depends_on:
       - loki
     ports:
-      # 공개 nginx에 올리지 않는다. tailnet에서 http://k15e104:3000/ 으로 연다(research 12절).
-      - "${OBS_BIND_IP:-100.117.255.125}:${GRAFANA_PORT:-3000}:3000"
+      # 공개 nginx에 올리지 않는다. tailnet에서 http://k15e104:3001/ 으로 연다(research 12절).
+      - "${OBS_BIND_IP:-100.117.255.125}:${GRAFANA_PORT:-3001}:3000"
 
 volumes:
   loki-data:

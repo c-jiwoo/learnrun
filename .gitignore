@@ -6,6 +6,7 @@ __pycache__/
 infra/jenkins/jenkins.env
 infra/dev-server/server.env
 infra/observability/observability.env
+infra/admin-web/admin-web.env
 
 # Jenkins 감시 로그(infra/watchdog)
 infra/watchdog/log/

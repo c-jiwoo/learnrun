@@ -174,15 +174,15 @@
 | dayOfWeek, startHourLocal, daysSincePrevious | Int, Int, Int? | 날짜 대신 쓰는 상대 정보. |
 | startConditions | JSONB | kind, axis, currentStage, selectedStage, challengeStage?, goal, targetPace?, checkIn `{pain, painAreas, fatigue}`?(001 계약 1.1.0 `painAreas`) |
 | outcome | JSONB | inRangeTimeRatio?, passed?, judgementStatus, promotionApplied, perceivedExertion?, distanceMeters, movingMs, splitPaces, gapSplitPaces, cadence `{avg, early, late}`?, heartRate `{avg, max, drift}`? |
-| signals | JSONB | fatigue `[{kind, causes, evidence, spoken}]`, voice `[{phraseKey, triggerKind?}]` |
+| signals | JSONB | fatigue `[{kind, causes, evidence, spoken}]`, voice `[{phraseKey, triggerKind?}]`, fatigueEvaluation?(평가 여부·미평가 사유·케이던스/GAP 가용 여부·심박 기준·드리프트·과강도 합계, 원본 시각 제외) |
 | recommendation | JSONB? | `{kind, userChoice?}`(009 FR-021 응답). 실제 다음 선택이 아님. |
 | environment | JSONB | weather `[{windSpeedMps, windDirectionDegrees}]`(시각 없이 순서만) |
 | nextRun | JSONB? | `{sourceRefKey, kind, currentStage, selectedStage, goal, inRangeTimeRatio?, passed?, perceivedExertion?}`. 연결 불가면 null. |
 | supplementedAt | JSONB | 영역별(`start`, `tracking`, `report`, `judgement`, `heartRate`) 마지막 보충 시각. |
 | createdAt, updatedAt, expiresAt | Instant | expiresAt = createdAt + 2년. 보충으로 바꾸지 않는다. |
 
-- 금지 필드: userId, runId, 닉네임, 좌표·경로 점, 연락처, 사진, 절대 날짜. DTO·테이블에 열 자체가 없다.
-- 상태 전이: `없음 → ACTIVE`(생성) → 보충은 같은 행 update → `DELETED`(행 삭제: 철회·만료·계정 삭제). 삭제 뒤 같은 run 이벤트가 와도 링크가 `revokedAt`이거나 없으므로 다시 만들지 않는다.
+- 금지 필드: userId, runId, 원본 사다리 식별자, 닉네임, 좌표·경로 점, 연락처, 사진, 원본 달리기의 절대 날짜·시각. DTO·테이블에 필드 자체가 없다. FR-039의 동의·생성·갱신·보충·만료 관리 시각은 보존한다.
+- 상태 전이: `없음 → ACTIVE`(생성) → 보충은 같은 행 update → `DELETED`(행 삭제: 철회·만료·계정 삭제). 삭제 뒤 같은 run 이벤트가 와도 현재 동의·계정 상태와 보관 만료 표식으로 재생성을 막는다.
 - 다음 달리기 연결: 같은 pseudonymKey 안에서 `sequenceIndex` 다음 기록. 삽입·삭제 때 앞 기록의 `nextRun`을 다시 계산한다. 다른 pseudonymKey(재동의 전후)와는 잇지 않는다.
 
 ## 9. 가명 대응표 — 서버 `training_link` schema
