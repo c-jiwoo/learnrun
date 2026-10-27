@@ -2,6 +2,24 @@
 server:
   port: 8080
 
+# 016 관측(specs/016-admin-console research R9). 관리 포트는 compose에서 publish하지 않고 docker 네트워크의 Prometheus만 긁는다.
+management:
+  server:
+    port: ${LEARNRUN_MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  # Grafana p95·p99를 계산하려고 요청 시간 히스토그램 bucket을 내보낸다.
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
 spring:
   application:
     name: learnrun-server
