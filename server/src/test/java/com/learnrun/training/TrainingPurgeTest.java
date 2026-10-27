@@ -19,6 +19,61 @@ class TrainingPurgeTest extends TrainingTestSupport {
   @Autowired AccountPurgeJob accounts;
 
   @Test
+  void TR_WITHDRAW_userFailureRollsBackOnlyThatUserAndOtherDueDeletionCommits() {
+    var first = createAccount();
+    var second = createAccount();
+    UUID firstConsent = consent(first);
+    UUID secondConsent = consent(second);
+    UUID firstRun = run(first, start().withTrainingConsentId(firstConsent));
+    UUID secondRun = run(second, start().withTrainingConsentId(secondConsent));
+    collector.run();
+    consents.withdraw(first.userId(), firstConsent, new ConsentWithdraw(UUID.randomUUID(), NOW));
+    consents.withdraw(second.userId(), secondConsent, new ConsentWithdraw(UUID.randomUUID(), NOW));
+    event(first, firstRun, RunSection.REPORT, 1);
+    event(second, secondRun, RunSection.REPORT, 1);
+    UUID failedUser =
+        jdbc.queryForList(
+                "SELECT user_id FROM training_link.pseudonym_links ORDER BY user_id", UUID.class)
+            .getFirst();
+    UUID failedRun = failedUser.equals(first.userId()) ? firstRun : secondRun;
+    UUID healthyRun = failedRun.equals(firstRun) ? secondRun : firstRun;
+    var retained = record(failedRun);
+    // 기록·작업 삭제 뒤 링크 삭제에서 실제 PostgreSQL 오류를 일으킨다.
+    jdbc.execute(
+        "CREATE FUNCTION training_link.fail_test_purge() RETURNS trigger LANGUAGE plpgsql AS $$"
+            + " BEGIN IF OLD.user_id = '"
+            + failedUser
+            + "'::uuid THEN RAISE EXCEPTION 'test purge failure'; END IF; RETURN OLD; END $$");
+    try {
+      jdbc.execute(
+          "CREATE TRIGGER fail_test_purge BEFORE DELETE ON training_link.pseudonym_links"
+              + " FOR EACH ROW EXECUTE FUNCTION training_link.fail_test_purge()");
+      assertDoesNotThrow(purge::run);
+      assertEquals(retained, record(failedRun));
+      assertEquals(1, count("training.training_records"));
+      assertEquals(1, count("training_link.pseudonym_links"));
+      assertEquals(1, count("training_link.pseudonym_run_links"));
+      assertEquals(
+          failedRun,
+          jdbc.queryForObject("SELECT run_id FROM training_link.training_jobs", UUID.class));
+      assertEquals(
+          0,
+          jdbc.queryForObject(
+              "SELECT count(*) FROM training_link.pseudonym_run_links WHERE run_id = ?",
+              Integer.class,
+              healthyRun));
+    } finally {
+      jdbc.execute("DROP TRIGGER IF EXISTS fail_test_purge ON training_link.pseudonym_links");
+      jdbc.execute("DROP FUNCTION training_link.fail_test_purge()");
+    }
+    purge.run();
+    assertEquals(0, count("training.training_records"));
+    assertEquals(0, count("training_link.pseudonym_links"));
+    assertEquals(0, count("training_link.pseudonym_run_links"));
+    assertEquals(0, count("training_link.training_jobs"));
+  }
+
+  @Test
   void TR_WITHDRAW_and_WITHDRAW_LATE_stopBeforeCollectionAndPurgeOnNextHourlyRun() {
     var account = createAccount();
     UUID consent = consent(account);

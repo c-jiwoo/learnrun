@@ -27,8 +27,8 @@ public class TrainingJobRepository {
 
   List<Job> pending() {
     return jdbc.query(
-        "SELECT id, user_id, run_id FROM training_link.training_jobs ORDER BY enqueued_at, id LIMIT"
-            + " 100",
+        "SELECT id, user_id, run_id FROM training_link.training_jobs"
+            + " ORDER BY attempts, enqueued_at, id LIMIT 100",
         (rs, n) ->
             new Job(
                 rs.getObject(1, UUID.class),

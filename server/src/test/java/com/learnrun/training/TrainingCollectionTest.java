@@ -18,6 +18,71 @@ import org.junit.jupiter.api.Test;
 
 class TrainingCollectionTest extends TrainingTestSupport {
   @Test
+  void TR_COLLECTION_decodeFailureRollsBackAndContinuesWithLaterJob() {
+    var account = createAccount();
+    UUID consent = consent(account);
+    UUID broken = run(account, start().withTrainingConsentId(consent));
+    sync(account, broken, "tracking", tracking(), 0);
+    String original =
+        jdbc.queryForObject("SELECT tracking::text FROM runs WHERE id = ?", String.class, broken);
+    // JSONB에는 저장되지만 Tracking으로 해석할 수 없는 기존 원본 데이터.
+    jdbc.update("UPDATE runs SET tracking = '\"private payload\"'::jsonb WHERE id = ?", broken);
+    jdbc.update(
+        "UPDATE training_link.training_jobs SET enqueued_at = enqueued_at - interval '1 minute'"
+            + " WHERE run_id = ?",
+        broken);
+    UUID valid = run(account, start(STARTED_AT.plusSeconds(60)).withTrainingConsentId(consent));
+
+    assertDoesNotThrow(collector::run);
+    assertEquals(1, count("training.training_records"));
+    assertNotNull(record(valid));
+    assertEquals(1, count("training_link.pseudonym_run_links"));
+    assertEquals(1, count("training_link.training_jobs"));
+    assertEquals(
+        1, jdbc.queryForObject("SELECT attempts FROM training_link.training_jobs", Integer.class));
+    assertEquals(
+        "COLLECTION_FAILED",
+        jdbc.queryForObject("SELECT last_error FROM training_link.training_jobs", String.class));
+
+    jdbc.update("UPDATE runs SET tracking = ?::jsonb WHERE id = ?", original, broken);
+    collector.run();
+    assertEquals(0, count("training_link.training_jobs"));
+    assertEquals(2, count("training.training_records"));
+    assertEquals(
+        record(valid).get("source_ref_key"), record(broken).path("next_run").get("sourceRefKey"));
+  }
+
+  @Test
+  void TR_COLLECTION_failedLeadingBatchDoesNotStarveNewJob() {
+    var account = createAccount();
+    UUID consent = consent(account);
+    for (int i = 0; i < 100; i++) {
+      UUID broken = run(account, start(STARTED_AT.plusSeconds(i)).withTrainingConsentId(consent));
+      jdbc.update(
+          "UPDATE runs SET start_snapshot = '\"private payload\"'::jsonb WHERE id = ?", broken);
+    }
+    collector.run();
+    assertEquals(100, count("training_link.training_jobs"));
+    assertEquals(
+        100,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM training_link.training_jobs WHERE attempts = 1 AND last_error ="
+                + " 'COLLECTION_FAILED'",
+            Integer.class));
+    clock.setNow(NOW.plusSeconds(60));
+    UUID valid = run(account, start(STARTED_AT.plusSeconds(120)).withTrainingConsentId(consent));
+
+    collector.run();
+    assertNotNull(record(valid));
+    assertEquals(1, count("training.training_records"));
+    assertEquals(100, count("training_link.training_jobs"));
+    assertEquals(
+        99,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM training_link.training_jobs WHERE attempts = 2", Integer.class));
+  }
+
+  @Test
   void TR_CONSENTED_and_RESEND_SUPPLEMENT_useOneRecordAndOnlyChangedAreaTimestamp() {
     var account = createAccount();
     UUID consent = consent(account);
