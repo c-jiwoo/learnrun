@@ -1,0 +1,131 @@
+# 016 관측 스택(specs/016-admin-console research R8). tailnet에서 Grafana만 연다.
+# 서버에서 띄울 때: infra/observability에서
+#   cp observability.env.example observability.env   # 값 채우기
+#   docker compose -p observability --env-file observability.env --profile collect --profile store up -d
+# env 파일은 통째로 넘기지 않고 서비스마다 필요한 값만 넘긴다(Grafana가 DB 접속 정보를 받지 않게).
+# 관측 장비를 따로 두게 되면(research R11) EC2에서는 collect만, 다른 장비에서는 store만 띄운다.
+# 모든 서비스에 mem_limit을 둔다. 합은 약 1.3GB지만 평소 사용량은 그 절반 정도다(SC-008).
+name: observability
+
+services:
+  # 수집: API 서버 컨테이너 로그를 Loki로 보낸다. Jenkins·PostgreSQL 로그는 마스킹이 없어 받지 않는다(FR-011).
+  alloy:
+    image: grafana/alloy:v1.9.1
+    profiles: [collect]
+    restart: unless-stopped
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    mem_limit: 192m
+    networks: [observability]
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    profiles: [collect]
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    mem_limit: 64m
+    networks: [observability]
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    profiles: [collect]
+    restart: unless-stopped
+    command:
+      # 컨테이너 수가 적어 기본 수집 주기만 늘려 CPU를 아낀다.
+      - --housekeeping_interval=30s
+      - --docker_only=true
+    privileged: true
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    mem_limit: 128m
+    networks: [observability]
+
+  # PostgreSQL 상태. pg_monitor 역할만 있는 읽기 계정을 쓴다(infra/README.md).
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1
+    profiles: [collect]
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: ${DATA_SOURCE_NAME:?postgres-exporter 접속 정보가 필요하다}
+    mem_limit: 64m
+    networks: [observability, learnrun]
+
+  # 저장·화면
+  loki:
+    image: grafana/loki:3.5.0
+    profiles: [store]
+    restart: unless-stopped
+    command: -config.file=/etc/loki/config.yaml
+    volumes:
+      - ./loki/config.yaml:/etc/loki/config.yaml:ro
+      - loki-data:/loki
+    mem_limit: 256m
+    networks: [observability]
+
+  prometheus:
+    image: prom/prometheus:v3.4.1
+    profiles: [store]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    mem_limit: 384m
+    # 서버 관리 포트(server:8081)와 postgres-exporter를 긁으려고 learnrun 네트워크에도 붙는다.
+    networks: [observability, learnrun]
+
+  grafana:
+    image: grafana/grafana:12.0.2
+    profiles: [store]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:?Grafana 관리자 비밀번호가 필요하다}
+      MATTERMOST_WEBHOOK_URL: ${MATTERMOST_WEBHOOK_URL:?알림 webhook이 필요하다}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SERVER_ROOT_URL: http://k15e104:3001/
+      TZ: Asia/Seoul
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    mem_limit: 256m
+    ports:
+      # tailnet에서만 연다. Docker publish는 ufw를 거치지 않으므로 Tailscale IP에만 묶는다(infra/README.md).
+      - "100.117.255.125:3001:3000"
+    networks: [observability]
+
+volumes:
+  alloy-data:
+  loki-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  observability:
+  learnrun:
+    name: learnrun_default
+    external: true
