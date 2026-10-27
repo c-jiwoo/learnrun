@@ -3,17 +3,29 @@ package com.learnrun.feature.prerun.section
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceButton
-import com.learnrun.core.designsystem.component.LearnRunChoiceGroup
-import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
+import com.learnrun.core.designsystem.component.LearnRunSegmentOption
+import com.learnrun.core.designsystem.component.LearnRunSegmentStyle
+import com.learnrun.core.designsystem.component.LearnRunSegmented
+import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.prerun.PainArea
 import com.learnrun.core.domain.prerun.model.PreRunCheckIn
+import com.learnrun.feature.prerun.R
+import com.learnrun.core.designsystem.R as DesignR
 
 /** 통증과 피로도는 필수이고 통증 부위는 선택이다. 안내 시점과 저장은 ViewModel이 결정한다. */
 @Composable
@@ -25,32 +37,51 @@ fun CheckInSection(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LearnRunCard(modifier) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("오늘 몸 상태", style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
-            if (value.complete) Text("답했어요", style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.successText)
-        }
-        Text("아픈 데가 있나요?", style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
-        LearnRunChoiceGroup(Modifier.fillMaxWidth()) {
-            LearnRunChoiceButton(
-                "없어요",
-                value.pain == false,
-                { onPain(false) },
-                Modifier.weight(1f).testTag("checkin_pain_no"),
-                accent = false,
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.prerun_section_check_in),
+                style = LearnRunTheme.typography.title,
+                color = colors.textPrimary,
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
-            LearnRunChoiceButton(
-                "있어요",
-                value.pain == true,
-                { onPain(true) },
-                Modifier.weight(1f).testTag("checkin_pain_yes"),
-                accent = false,
-            )
+            if (value.complete) {
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xxs), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(DesignR.drawable.ic_lucide_check),
+                        contentDescription = null,
+                        tint = colors.successText,
+                        modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+                    )
+                    Text(stringResource(R.string.start_answered), style = LearnRunTheme.typography.micro, color = colors.successText)
+                }
+            }
         }
+        FieldLabel(stringResource(R.string.start_pain_question), Modifier.padding(top = spacing.section))
+        LearnRunSegmented(
+            options =
+                listOf(
+                    LearnRunSegmentOption(stringResource(R.string.start_pain_no), testTag = "checkin_pain_no"),
+                    LearnRunSegmentOption(stringResource(R.string.start_pain_yes), testTag = "checkin_pain_yes"),
+                ),
+            selectedIndex =
+                when (value.pain) {
+                    false -> 0
+                    true -> 1
+                    null -> null
+                },
+            onSelect = { onPain(it == 1) },
+            modifier = Modifier.padding(top = spacing.sm),
+        )
         if (value.pain == true) {
-            Text("어디가 아픈가요? 여러 곳을 골라도 돼요", style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
+            FieldLabel(stringResource(R.string.start_pain_area_question), Modifier.padding(top = spacing.lg))
             PainArea.displayOrder.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = spacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
                     pair.forEach { area ->
                         LearnRunChoiceButton(
                             area.label(),
@@ -64,23 +95,39 @@ fun CheckInSection(
                 }
             }
         }
-        Text("피로도", style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary)
-        LearnRunChoiceGroup(Modifier.fillMaxWidth()) {
-            (1..5).forEach { level ->
-                LearnRunChoiceButton(
-                    level.toString(),
-                    value.fatigue == level,
-                    { onFatigue(level) },
-                    Modifier.weight(1f).testTag("checkin_fatigue_$level"),
-                )
-            }
+        FieldLabel(stringResource(R.string.start_fatigue), Modifier.padding(top = spacing.lg))
+        LearnRunSegmented(
+            options = (1..5).map { LearnRunSegmentOption("$it", testTag = "checkin_fatigue_$it") },
+            selectedIndex = value.fatigue?.minus(1),
+            onSelect = { onFatigue(it + 1) },
+            style = LearnRunSegmentStyle.PRIMARY,
+            numeric = true,
+            modifier = Modifier.padding(top = spacing.sm),
+        )
+        Row(Modifier.fillMaxWidth().padding(top = spacing.xs)) {
+            Text(
+                stringResource(R.string.start_fatigue_low),
+                style = LearnRunTheme.typography.caption,
+                color = colors.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(stringResource(R.string.start_fatigue_high), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("가뿐해요", style = LearnRunTheme.typography.micro, color = LearnRunTheme.colors.textSecondary)
-            Text("많이 지쳤어요", style = LearnRunTheme.typography.micro, color = LearnRunTheme.colors.textSecondary)
-        }
-        LearnRunSecondaryButton("다음", onConfirm, Modifier.testTag("checkin_confirm"))
+        // 답을 확인하고 달리기 방식으로 넘어간다. 필수 응답 검증은 ViewModel이 한다(FR-006).
+        LearnRunTextLink(
+            stringResource(R.string.start_check_in_next),
+            onConfirm,
+            Modifier.align(Alignment.End).testTag("checkin_confirm"),
+        )
     }
+}
+
+@Composable
+private fun FieldLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(text, style = LearnRunTheme.typography.labelSmall, color = LearnRunTheme.colors.textSecondary, modifier = modifier)
 }
 
 private fun PainArea.label(): String =

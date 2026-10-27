@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -38,12 +39,13 @@ import androidx.compose.ui.unit.IntOffset
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
-/** 세그먼트 한 칸. 잠긴 칸은 [enabled]를 끄고 [icon]에 자물쇠를 넣는다. */
+/** 세그먼트 한 칸. 잠긴 칸은 [enabled]를 끄고 [icon]에 자물쇠를 넣는다. [testTag]는 칸(선택 노드)에 붙는다. */
 @Immutable
 data class LearnRunSegmentOption(
     val label: String,
     val enabled: Boolean = true,
     @param:DrawableRes val icon: Int? = null,
+    val testTag: String? = null,
 )
 
 enum class LearnRunSegmentStyle {
@@ -138,6 +140,7 @@ fun LearnRunSegmented(
                             .heightIn(min = LearnRunTheme.sizes.segmentOption)
                             .clip(optionShape)
                             .selectable(selected = selected, enabled = option.enabled, role = Role.RadioButton) { onSelect(index) }
+                            .then(if (option.testTag != null) Modifier.testTag(option.testTag) else Modifier)
                             .padding(horizontal = LearnRunTheme.spacing.xs),
                     horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,

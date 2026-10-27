@@ -3,7 +3,6 @@ package com.learnrun.feature.prerun
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,7 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.model.PhonePosition
@@ -32,9 +31,10 @@ import com.learnrun.core.domain.prerun.model.PreRunState
 import com.learnrun.core.domain.stage.model.RunSelection
 import com.learnrun.feature.prerun.section.CheckInSection
 import com.learnrun.feature.prerun.section.GpsStartBar
+import com.learnrun.feature.prerun.section.PreRunHeader
+import com.learnrun.feature.prerun.section.PreRunMapCard
 import com.learnrun.feature.prerun.section.RunModeSummary
 import com.learnrun.feature.prerun.section.TodayRunCard
-import com.learnrun.feature.prerun.section.WeatherSection
 
 object PreRunTestTags {
     const val SCREEN = "prerun_screen"
@@ -49,9 +49,8 @@ object PreRunTestTags {
 }
 
 /**
- * 시작 화면 뼈대(T012). 섹션 배치는 시안 218:2·219:2를 따른다: 지도(날씨·GPS) → 오늘의 달리기 → 오늘 몸 상태 → 달리기 방식 → 하단 시작 버튼.
+ * 시작 화면(T012, 시안 218:2·219:2). 배치: 헤더(목표·페이스) → 지도(날씨·GPS) → 오늘의 달리기 → 오늘 몸 상태 → 달리기 방식 → 하단 시작 버튼.
  * 측정 모드는 맨 위에 003 안내 카드를 두고 오늘의 달리기·몸 상태를 빼며(FR-002·FR-005), REDIRECT 모드는 app이 다른 화면으로 보낸다.
- * 섹션 내용과 카드 모양(`LearnRunCard`)은 각 User Story에서 채운다.
  */
 @Composable
 fun PreRunScreen(
@@ -83,17 +82,16 @@ fun PreRunScreen(
             modifier
                 .fillMaxSize()
                 .background(LearnRunTheme.colors.screen)
-                .padding(horizontal = spacing.screenHorizontal)
                 .testTag(PreRunTestTags.SCREEN),
-        verticalArrangement = Arrangement.spacedBy(spacing.section),
     ) {
-        LearnRunTextButton(text = stringResource(R.string.prerun_back), onClick = onBack)
+        PreRunHeader(state, onBack)
+        val content = Modifier.padding(horizontal = spacing.screenHorizontal)
         if (state == null) {
             Text(
                 text = stringResource(R.string.prerun_loading),
                 style = LearnRunTheme.typography.body,
                 color = LearnRunTheme.colors.textSecondary,
-                modifier = Modifier.testTag(PreRunTestTags.LOADING),
+                modifier = content.padding(top = spacing.section).testTag(PreRunTestTags.LOADING),
             )
             return@Column
         }
@@ -102,70 +100,47 @@ fun PreRunScreen(
             if (checkInAdvance > 0) runMode.bringIntoView()
         }
         state.error?.let { error ->
-            val validation = error as? DomainError.Validation
-            val message =
-                when {
-                    validation?.code == PreRunValidator.CHECK_IN_EXPIRED -> {
-                        "체크인 시간이 지났어요. 다시 확인해 주세요"
-                    }
-
-                    validation?.field == "pain" -> {
-                        "통증 여부를 골라 주세요"
-                    }
-
-                    validation?.field == "fatigue" -> {
-                        "피로도를 골라 주세요"
-                    }
-
-                    validation?.code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY") -> {
-                        "달리기 계획이 바뀌었어요. 최신 목표를 확인한 뒤 다시 시작해 주세요"
-                    }
-
-                    validation?.code in setOf("FOREGROUND_START_FAILED", "LOCATION_REGISTRATION_FAILED") -> {
-                        "달리기를 시작하지 못했어요. 다시 시도해 주세요"
-                    }
-
-                    validation?.code == "NOT_ALLOWED" && validation.field == "policy" -> {
-                        "이 달리기의 시작 기능이 아직 준비되지 않았어요"
-                    }
-
-                    error == DomainError.Offline -> {
-                        "연결을 확인한 뒤 다시 시도해 주세요"
-                    }
-
-                    else -> {
-                        "준비 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요"
-                    }
-                }
             Text(
-                message,
-                Modifier.testTag("prerun_error"),
+                errorMessage(error),
+                content.padding(top = spacing.md).testTag("prerun_error"),
                 color = LearnRunTheme.colors.cautionText,
-                style = LearnRunTheme.typography.bodySmall,
+                style = LearnRunTheme.typography.labelSmall,
             )
         }
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .then(content)
+                    .padding(vertical = spacing.section),
             verticalArrangement = Arrangement.spacedBy(spacing.section),
         ) {
             val stage = state.screenMode == PreRunScreenMode.STAGE
             state.assessmentPlan?.takeIf { !stage }?.let {
                 Column(Modifier.testTag(PreRunTestTags.ASSESSMENT_GUIDE)) { slots.assessmentGuide(it) }
             }
-            PreRunSection(R.string.prerun_section_map, PreRunTestTags.MAP) { WeatherSection(state.weather) }
+            PreRunMapCard(state.weather, state.gps, Modifier.testTag(PreRunTestTags.MAP))
             if (stage) {
                 TodayRunCard(state, Modifier.testTag(PreRunTestTags.TODAY_RUN)) {
                     val plan = state.todayPlan
                     val selection = state.selection
                     if (plan != null && selection != null) slots.selectionPanel(plan, selection, onSelectionChange)
-                    state.intervalPlan?.let { slots.intervalSection(it) }
                 }
+                // 인터벌 구성은 007이 카드째 그려서 오늘의 달리기 카드 바로 아래에 둔다.
+                state.intervalPlan?.let { slots.intervalSection(it) }
                 CheckInSection(state.checkIn, onPain, onPainArea, onFatigue, onConfirmCheckIn, Modifier.testTag(PreRunTestTags.CHECK_IN))
             }
             Column(Modifier.bringIntoViewRequester(runMode)) {
                 val summary = state.runModeSummary
                 if (summary == null) {
-                    PreRunSection(R.string.prerun_section_run_mode, PreRunTestTags.RUN_MODE)
+                    LearnRunCard(Modifier.fillMaxWidth().testTag(PreRunTestTags.RUN_MODE)) {
+                        Text(
+                            stringResource(R.string.prerun_section_run_mode),
+                            style = LearnRunTheme.typography.title,
+                            color = LearnRunTheme.colors.textPrimary,
+                        )
+                    }
                 } else {
                     RunModeSummary(
                         summary,
@@ -184,7 +159,7 @@ fun PreRunScreen(
         if (watchSent) {
             Text(
                 PreRunPhrases.text(PreRunPhrases.WATCH_START),
-                Modifier.testTag("prerun_watch_sent"),
+                content.padding(top = spacing.sm).testTag("prerun_watch_sent"),
                 style = LearnRunTheme.typography.body,
                 color = LearnRunTheme.colors.textPrimary,
             )
@@ -200,17 +175,39 @@ fun PreRunScreen(
     }
 }
 
-@Composable
-private fun PreRunSection(
-    title: Int,
-    tag: String,
-    content: @Composable ColumnScope.() -> Unit = {},
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().testTag(tag),
-        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
-    ) {
-        Text(text = stringResource(title), style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
-        content()
+private fun errorMessage(error: DomainError): String {
+    val validation = error as? DomainError.Validation
+    return when {
+        validation?.code == PreRunValidator.CHECK_IN_EXPIRED -> {
+            "체크인 시간이 지났어요. 다시 확인해 주세요"
+        }
+
+        validation?.field == "pain" -> {
+            "통증 여부를 골라 주세요"
+        }
+
+        validation?.field == "fatigue" -> {
+            "피로도를 골라 주세요"
+        }
+
+        validation?.code in setOf("SELECTION_STALE", "CHALLENGE_UNAVAILABLE", "STAGE_NOT_READY") -> {
+            "달리기 계획이 바뀌었어요. 최신 목표를 확인한 뒤 다시 시작해 주세요"
+        }
+
+        validation?.code in setOf("FOREGROUND_START_FAILED", "LOCATION_REGISTRATION_FAILED") -> {
+            "달리기를 시작하지 못했어요. 다시 시도해 주세요"
+        }
+
+        validation?.code == "NOT_ALLOWED" && validation.field == "policy" -> {
+            "이 달리기의 시작 기능이 아직 준비되지 않았어요"
+        }
+
+        error == DomainError.Offline -> {
+            "연결을 확인한 뒤 다시 시도해 주세요"
+        }
+
+        else -> {
+            "준비 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요"
+        }
     }
 }
