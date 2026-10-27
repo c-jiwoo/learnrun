@@ -112,3 +112,33 @@ gradlew.bat :app:testFakeDebugUnitTest --tests *RecordsReportIntegrationTest*
 
 - **T099·T103은 미완료**다. 선행 !196·!203의 통합 뒤 실제 체중 입력 경로와 네 범주 전체 실행을 마무리해야 한다. 002 계약에서 후속 체중 목표 제공을 조건으로 둔 GOAL_CHANGE 경로도 현재 지원 범위와 대조해야 하며, 이를 위해 P2 체중 목표를 임의로 새로 구현하지 않았다.
 - 전체 CI·전체 Android lint·실기기 프로세스/워치·서버 통합·성능·SC-005 사용자 테스트는 이번 후속의 완료 근거에 포함하지 않았다. T046 과거 결측 DB 호환은 승인된 보류를 유지한다. Phase 10/Jira227 전체 완료나 원격 병합을 뜻하지 않는다.
+
+
+## 2026-10-27: T099 현행 체중 연동 완료
+
+- 기준은 최신 dev `acd0f151`에 앞선 Phase 10 후속 여섯 커밋을 합친 `287fb5e9`다. !196·!203·!216이 병합된 조합에서 002·011·013의 관련 계약과 실제 호출 경로만 대조했다.
+- 002 FR-004·FR-010 및 Android 계약은 P1에 체중 목표를 노출하지 않으며 후속 체중 목표를 조건으로 둔다. 현재 `OnboardingRepositoryImpl`의 WEIGHT 초안 저장은 지원하지만 완료는 `GOAL_AXIS_UNAVAILABLE`로 거절한다. `GoalSettingsRepository`의 체중 인자·실제 GOAL_CHANGE UI 연결은 002 T079에 남아 있다. 이를 새로 구현하거나 완료됐다고 간주하지 않았다. T099 설명과 실제 테스트 위치를 이 현행 범위에 맞췄다.
+- `WeightGoalSaveTest`의 기존 ONBOARDING 1회 호출·트랜잭션·직접 currentWeight patch 없음·달리기 목표 체중 불필요·실제 동시 저장 회귀를 유지했다. 실제 011 저장 성공 뒤 `onboarding_progress` UPDATE 실패를 주입하는 사례 하나를 더해 기존 프로필·진행·체중 원본·outbox가 모두 보존됨을 확인했다.
+- `HealthWeightImportCoordinatorTest`의 기존 두 사례에 실제 `WeightTrendReader`를 연결했다. 013 가져오기 → 011 Room → 날짜·값·출처별 추이와 현재 체중 반영, 같은 날 직접 입력 대표값과 두 원본 보존을 확인했다. 중복 수신·실패 시 token 유지·재시도는 기존 사례를 재사용했다. 실제 Health Connect 제공자를 기기에서 읽은 검증은 아니다.
+- `WeightRecordRepositoryTest`는 ONBOARDING·GOAL_CHANGE·RECORDS 입구와 원자성·범위·중복을 검증한다. GOAL_CHANGE 저장 입구 통과를 실제 002 목표 변경 화면 연동 통과로 바꾸어 해석하지 않는다.
+- 011의 트랜잭션 설명은 002 목표·진행 저장의 바깥 트랜잭션에 참여하는 실제 계약을 명시했다. 현재 체중의 쓰기 소유자는 계속 011이고, 새 저장 방식이나 제품 규칙은 추가하지 않았다.
+
+```text
+gradlew.bat :core:data:testFakeDebugUnitTest
+  --tests *WeightGoalSaveTest* --tests *OnboardingCompleteTest*
+  --tests *HealthWeightImportCoordinatorTest* --tests *WeightRecordRepositoryTest*
+  --tests *WeightTrendReaderTest* :core:data:ktlintCheck
+  --max-workers=2 --no-daemon --console=plain
+```
+
+| 검사 | 통과 | 실패·오류·건너뜀 |
+| --- | ---: | --- |
+| WeightGoalSaveTest | 7 | 0 / 0 / 0 |
+| OnboardingCompleteTest | 8 | 0 / 0 / 0 |
+| HealthWeightImportCoordinatorTest | 7 | 0 / 0 / 0 |
+| WeightRecordRepositoryTest | 16 | 0 / 0 / 0 |
+| WeightTrendReaderTest | 2 | 0 / 0 / 0 |
+| 합계 | 40 | 0 / 0 / 0 |
+
+- 저장소 formatter 뒤 같은 코드에서 위 검사를 실행했다. 독립 리뷰는 실제 소유 계약·호출 순서·로그와 XML을 대조해 필수 지적 없이 통과했다. 리뷰어가 Gradle을 재실행한 것은 아니다. 검증·리뷰 대상과 내보낸 두 테스트 파일, 최종 반영 파일의 SHA-256이 일치한다.
+- 제품 Kotlin·의존성·schema는 바꾸지 않았다. 후속 체중 목표 UI, 과거 결측 DB 호환, 실제 사용자 테스트를 완료한 범위로 넓히지 않는다.
