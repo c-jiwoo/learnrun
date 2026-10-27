@@ -2,24 +2,43 @@ package com.learnrun.feature.prerun.section
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunTag
+import com.learnrun.core.designsystem.component.LearnRunTagTone
+import com.learnrun.core.designsystem.component.RunMap
+import com.learnrun.core.designsystem.component.RunMapDefaults
+import com.learnrun.core.designsystem.component.RunMapDot
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.prerun.PreRunPhrases
+import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.WindForecast
+import com.learnrun.feature.prerun.R
 import java.math.BigDecimal
 import java.math.RoundingMode
+import com.learnrun.core.designsystem.R as DesignR
 
 object WeatherSectionTags {
     const val LOADING = "weather_loading"
@@ -30,8 +49,53 @@ object WeatherSectionTags {
 }
 
 /**
- * 지도 위 날씨 칩(시안 218:2). 지금 정시의 풍향·풍속을 크게, 이후 시간은 한 줄로 보여 준다(FR-023).
- * 못 받으면 "날씨를 못 가져왔어요"만 보여 주고 시작은 막지 않는다(FR-026). 출처는 칩 아래에 작게 둔다(research 3절).
+ * 시작 화면 맨 위 지도 카드(시안 218:2·219:2). 지도는 출발 지점 자리 표시이고, 오른쪽 위에 날씨 칩, 왼쪽 아래에 GPS 상태 태그를 둔다.
+ * GPS 오차 값은 상태에 없어 태그에 넣지 않는다.
+ */
+@Composable
+fun PreRunMapCard(
+    weather: WindForecast,
+    gps: GpsStatus,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(modifier.fillMaxWidth(), contentPadding = PaddingValues()) {
+        Box(Modifier.fillMaxWidth().height(LearnRunTheme.sizes.mapPreview)) {
+            RunMap(
+                meters = 0,
+                dot =
+                    when (gps) {
+                        GpsStatus.READY -> RunMapDot.PIN
+                        GpsStatus.SEARCHING, GpsStatus.SLOW -> RunMapDot.SEARCH
+                        else -> RunMapDot.NONE
+                    },
+                contentDescription = stringResource(R.string.start_map_description),
+                tag = stringResource(R.string.start_map_tag_me),
+                fade = false,
+                padTop = RunMapDefaults.CardPadding,
+                padBottom = RunMapDefaults.CardPadding,
+                modifier = Modifier.fillMaxSize(),
+            )
+            WeatherSection(
+                weather,
+                Modifier.align(Alignment.TopEnd).padding(start = spacing.xl, top = spacing.md, end = spacing.md),
+            )
+            GpsTag(gps, Modifier.align(Alignment.BottomStart).padding(spacing.md))
+            if (weather is WindForecast.Loaded && weather.hours.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.start_weather_attribution),
+                    Modifier.align(Alignment.BottomEnd).padding(spacing.md).testTag(WeatherSectionTags.ATTRIBUTION),
+                    style = LearnRunTheme.typography.micro,
+                    color = LearnRunTheme.colors.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 지도 위 날씨 칩. 지금 정시의 풍향·풍속을 크게, 이후 시간은 한 줄로 보여 준다(FR-023).
+ * 못 받으면 "날씨를 못 가져왔어요"만 보여 주고 시작은 막지 않는다(FR-026). 출처는 지도 오른쪽 아래에 작게 둔다(research 3절).
  */
 @Composable
 fun WeatherSection(
@@ -40,21 +104,25 @@ fun WeatherSection(
 ) {
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
-    Column(
+    val spacing = LearnRunTheme.spacing
+    val shape = LearnRunTheme.shapes.segmentOption
+    Row(
         modifier =
             modifier
-                .fillMaxWidth()
-                .background(colors.surface, LearnRunTheme.shapes.card)
-                .padding(LearnRunTheme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
+                .clip(shape)
+                .background(colors.surface)
+                .padding(start = spacing.sm, end = spacing.md)
+                .padding(vertical = spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         val now = (forecast as? WindForecast.Loaded)?.hours?.firstOrNull()
         when {
             forecast == WindForecast.Loading -> {
                 Text(
-                    "날씨를 불러오고 있어요",
+                    stringResource(R.string.start_wind_loading),
                     Modifier.testTag(WeatherSectionTags.LOADING),
-                    style = typography.bodySmall,
+                    style = typography.caption,
                     color = colors.textSecondary,
                 )
             }
@@ -63,46 +131,69 @@ fun WeatherSection(
                 Text(
                     PreRunPhrases.text(PreRunPhrases.WEATHER_UNAVAILABLE),
                     Modifier.testTag(WeatherSectionTags.UNAVAILABLE),
-                    style = typography.bodySmall,
+                    style = typography.caption,
                     color = colors.textSecondary,
                 )
             }
 
             else -> {
-                Row(
-                    Modifier.testTag(WeatherSectionTags.NOW),
-                    horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Box(Modifier.clip(shape).background(colors.surfaceTint).padding(spacing.xs)) {
                     // 풍향은 바람이 불어오는 방향이라 화살표는 반대쪽(불어 가는 쪽)을 가리킨다.
-                    Text(
-                        "↑",
-                        Modifier.rotate(((now.windDirectionDegrees + 180) % 360).toFloat()).clearAndSetSemantics {},
-                        style = typography.title,
-                        color = colors.primaryText,
+                    Icon(
+                        painter = painterResource(DesignR.drawable.ic_lucide_arrow_up),
+                        contentDescription = null,
+                        tint = colors.primaryText,
+                        modifier = Modifier.size(LearnRunTheme.sizes.icon).rotate(((now.windDirectionDegrees + 180) % 360).toFloat()),
                     )
+                }
+                Column {
                     Text(
-                        "${directionName(now.windDirectionDegrees)} ${speed(now)} m/s",
-                        style = typography.title,
+                        stringResource(R.string.start_wind_now, directionName(now.windDirectionDegrees), speed(now)),
+                        Modifier.testTag(WeatherSectionTags.NOW),
+                        style = typography.label,
                         color = colors.textPrimary,
                     )
+                    val formatter = LocalTimeFormatter.current
+                    forecast.hours.drop(1).takeIf { it.isNotEmpty() }?.let { later ->
+                        Text(
+                            later.joinToString(" · ") { "${formatter.time(it.at)} ${directionName(it.windDirectionDegrees)} ${speed(it)}" },
+                            Modifier.testTag(WeatherSectionTags.HOURS),
+                            style = typography.caption,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                val formatter = LocalTimeFormatter.current
-                forecast.hours.drop(1).takeIf { it.isNotEmpty() }?.let { later ->
-                    Text(
-                        later.joinToString(" · ") { "${formatter.time(it.at)} ${directionName(it.windDirectionDegrees)} ${speed(it)}" },
-                        Modifier.testTag(WeatherSectionTags.HOURS),
-                        style = typography.caption,
-                        color = colors.textSecondary,
-                    )
-                }
-                Text(
-                    "출처: 기상청",
-                    Modifier.testTag(WeatherSectionTags.ATTRIBUTION),
-                    style = typography.caption,
-                    color = colors.textSecondary,
-                )
             }
+        }
+    }
+}
+
+@Composable
+private fun GpsTag(
+    gps: GpsStatus,
+    modifier: Modifier = Modifier,
+) {
+    when (gps) {
+        GpsStatus.READY -> {
+            LearnRunTag(stringResource(R.string.start_gps_ready_tag), modifier, LearnRunTagTone.SUCCESS, showDot = true)
+        }
+
+        GpsStatus.SEARCHING -> {
+            LearnRunTag(stringResource(R.string.start_gps_searching_tag), modifier, LearnRunTagTone.WARNING, showDot = true)
+        }
+
+        GpsStatus.SLOW -> {
+            LearnRunTag(stringResource(R.string.start_gps_slow_tag), modifier, LearnRunTagTone.WARNING, showDot = true)
+        }
+
+        GpsStatus.NOT_USED -> {
+            LearnRunTag(stringResource(R.string.start_gps_watch), modifier)
+        }
+
+        GpsStatus.PERMISSION_REQUIRED, GpsStatus.LOCATION_OFF -> {
+            LearnRunTag(stringResource(R.string.start_gps_unavailable), modifier, showDot = true)
         }
     }
 }
@@ -113,3 +204,15 @@ private val DIRECTIONS = listOf("북풍", "북동풍", "동풍", "남동풍", "�
 internal fun directionName(degrees: Double): String = DIRECTIONS[(((degrees % 360) + 360 + 22.5) / 45).toInt() % DIRECTIONS.size]
 
 private fun speed(hour: WeatherHour): String = BigDecimal.valueOf(hour.windSpeedMps).setScale(1, RoundingMode.HALF_UP).toPlainString()
+
+@Preview(name = "지도 · GPS 찾는 중 · 날씨 불러오는 중", widthDp = 390)
+@Composable
+private fun PreRunMapCardSearchingPreview() {
+    LearnRunTheme(darkTheme = false) { PreRunMapCard(WindForecast.Loading, GpsStatus.SEARCHING) }
+}
+
+@Preview(name = "지도 · GPS 잡힘 · 날씨 못 가져옴", widthDp = 390)
+@Composable
+private fun PreRunMapCardReadyPreview() {
+    LearnRunTheme(darkTheme = false) { PreRunMapCard(WindForecast.Unavailable, GpsStatus.READY) }
+}

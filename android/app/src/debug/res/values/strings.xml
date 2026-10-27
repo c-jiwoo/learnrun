@@ -8,6 +8,7 @@
     <string name="debug_screens_group_first_run">001·002 첫 실행</string>
     <string name="debug_screens_group_assessment">003 측정</string>
     <string name="debug_screens_group_home">004 홈</string>
+    <string name="debug_screens_group_prerun">005 달리기 시작</string>
     <string name="debug_screens_group_run">006·007 달리기</string>
     <string name="debug_screens_group_settings">설정</string>
 
@@ -31,6 +32,7 @@
 
     <string name="debug_screens_stage_home">스테이지 홈</string>
 
+    <string name="debug_screens_prerun_start">시작 화면</string>
     <string name="debug_screens_run">달리는 중</string>
     <string name="debug_screens_interval_run">인터벌</string>
 
