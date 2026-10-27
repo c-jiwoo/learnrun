@@ -1,17 +1,34 @@
 package com.learnrun.core.designsystem.chart
 
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
-/** key별 독립 계열. null은 점을 그리지 않고 선도 끊으며, 예상 계열은 connectPoints=false로 받는다. */
+/**
+ * key별 독립 계열. null은 점을 그리지 않고 선도 끊으며, 예상 계열은 connectPoints=false로 받는다.
+ *
+ * 009 지표 그래프용 옵션(기본값이면 011 기본형과 같다):
+ * - [xBands]: x 구간 배경 띠, [yBands]: y 범위 배경 띠. 선 아래에 반투명으로 칠한다.
+ * - [cursorX]: 바깥에서 주는 커서 x. 그리기 단계에서만 읽어 커서가 움직여도 선은 다시 만들지 않고 커서 층만 다시 그린다.
+ * - [showMarkers]: false면 점 표시 없이 선만 그린다(점이 수백 개인 시계열).
+ * - [describePoints]: false면 접근성 설명에 점마다의 값을 넣지 않고 [contentDescription]과 계열 이름만 쓴다.
+ * - [plotStart]: 쌓인 차트끼리 plot 왼쪽을 맞출 때 쓰는 최소 시작 위치.
+ */
 @Composable
 fun LineChart(
     series: List<LineChartSeries>,
@@ -19,6 +36,12 @@ fun LineChart(
     modifier: Modifier = Modifier,
     xAxis: ChartAxis = ChartAxis(),
     yAxis: ChartAxis = ChartAxis(),
+    xBands: List<ChartXBand> = emptyList(),
+    yBands: List<ChartYBand> = emptyList(),
+    cursorX: (() -> Double?)? = null,
+    showMarkers: Boolean = true,
+    describePoints: Boolean = true,
+    plotStart: Dp = 0.dp,
     overlay: @Composable BoxScope.(ChartPlot) -> Unit = {},
 ) {
     require(series.map { it.key }.distinct().size == series.size) { "계열 key는 중복될 수 없다" }
@@ -32,6 +55,10 @@ fun LineChart(
         buildString {
             append(contentDescription)
             series.forEach { line ->
+                if (!describePoints) {
+                    append(". ${line.label}")
+                    return@forEach
+                }
                 line.points.filter { it.y != null }.forEach { point ->
                     append(
                         ". ${line.label}, ${point.label}: ${xAxis.formatter(
@@ -41,6 +68,8 @@ fun LineChart(
                 }
             }
         }
+    // 선 Path는 계열이나 plot 크기가 바뀔 때만 다시 만든다.
+    val cache = remember(series) { LineCache(series) }
     ChartFrame(
         modifier = modifier,
         description = description,
@@ -50,18 +79,53 @@ fun LineChart(
         xLabels = axisTicks(xRange).map { it to xAxis.formatter(it) },
         yAxis = yAxis,
         chartSemantics = { plot ->
-            val geometry = lineGeometry(series, plot)
+            val geometry = cache.geometry(plot)
             this[ChartSemantics.PointCount] = geometry.points.size
             this[ChartSemantics.SegmentCount] = geometry.segments.size
+            this[ChartSemantics.XBandCount] = xBands.size
+            this[ChartSemantics.YBandCount] = yBands.size
         },
-        overlay = overlay,
+        overlay = { plot ->
+            if (cursorX != null) {
+                Spacer(
+                    Modifier
+                        .matchParentSize()
+                        .drawWithContent {
+                            drawContent()
+                            val x = cursorX() ?: return@drawWithContent
+                            if (x < plot.xRange.min || x > plot.xRange.max) return@drawWithContent
+                            val px = plot.position(x, plot.yRange.min).x
+                            drawLine(
+                                colors.textPrimary,
+                                Offset(px, plot.bounds.top),
+                                Offset(px, plot.bounds.bottom),
+                                sizes.chartStroke.toPx(),
+                            )
+                        },
+                )
+            }
+            overlay(plot)
+        },
+        plotStart = with(LocalDensity.current) { plotStart.toPx() },
     ) { plot ->
-        val geometry = lineGeometry(series, plot)
+        clipRect(plot.bounds.left, plot.bounds.top, plot.bounds.right, plot.bounds.bottom) {
+            yBands.forEach { band ->
+                val top = plot.position(plot.xRange.min, band.max).y
+                val bottom = plot.position(plot.xRange.min, band.min).y
+                drawRect(band.color.resolve(colors), Offset(plot.bounds.left, top), Size(plot.bounds.width, bottom - top))
+            }
+            xBands.forEach { band ->
+                val left = plot.position(band.start, plot.yRange.min).x
+                val right = plot.position(band.end, plot.yRange.min).x
+                drawRect(band.color.resolve(colors), Offset(left, plot.bounds.top), Size(right - left, plot.bounds.height))
+            }
+        }
+        val geometry = cache.geometry(plot)
         val radius = sizes.chartMarker.toPx() / 2
         clipRect(plot.bounds.left - radius, plot.bounds.top - radius, plot.bounds.right + radius, plot.bounds.bottom + radius) {
-            geometry.segments.forEach {
-                drawLine(it.color.resolve(colors), it.from, it.to, sizes.chartStroke.toPx(), StrokeCap.Round)
-            }
+            val stroke = Stroke(sizes.chartStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            cache.paths(plot).forEach { (color, path) -> drawPath(path, color.resolve(colors), style = stroke) }
+            if (!showMarkers) return@clipRect
             geometry.points.forEach { drawn ->
                 val center = drawn.position
                 val color = drawn.color.resolve(colors)
@@ -89,6 +153,43 @@ fun LineChart(
                 }
             }
         }
+    }
+}
+
+// 같은 plot이면 마지막에 만든 좌표와 Path를 다시 쓴다. 그리기 스레드 하나에서만 부른다.
+private class LineCache(
+    private val series: List<LineChartSeries>,
+) {
+    private var plot: ChartPlot? = null
+    private var geometry: LineGeometry = LineGeometry(emptyList(), emptyList())
+    private var paths: List<Pair<ChartColor, Path>> = emptyList()
+
+    fun geometry(plot: ChartPlot): LineGeometry {
+        update(plot)
+        return geometry
+    }
+
+    fun paths(plot: ChartPlot): List<Pair<ChartColor, Path>> {
+        update(plot)
+        return paths
+    }
+
+    private fun update(plot: ChartPlot) {
+        if (plot == this.plot) return
+        geometry = lineGeometry(series, plot)
+        paths =
+            geometry.segments.groupBy { it.color }.map { (color, segments) ->
+                color to
+                    Path().apply {
+                        var last: Offset? = null
+                        segments.forEach {
+                            if (it.from != last) moveTo(it.from.x, it.from.y)
+                            lineTo(it.to.x, it.to.y)
+                            last = it.to
+                        }
+                    }
+            }
+        this.plot = plot
     }
 }
 
@@ -124,4 +225,25 @@ private fun SinglePointPreview() {
 @Composable
 private fun EmptyLineChartPreview() {
     LearnRunTheme { LineChart(emptyList(), "성장세") }
+}
+
+@Preview(name = "선 · 띠·커서·점 없음", widthDp = 390, showBackground = true)
+@Composable
+private fun BandCursorLineChartPreview() {
+    LearnRunTheme {
+        LineChart(
+            series = listOf(LineChartSeries("pace", "페이스", (0..60).map { ChartPoint(it.toDouble(), 360.0 + (it % 7) * 5) })),
+            contentDescription = "페이스",
+            xBands =
+                listOf(
+                    ChartXBand(0.0, 10.0, ChartBandColor.NEUTRAL),
+                    ChartXBand(25.0, 30.0, ChartBandColor.CAUTION),
+                    ChartXBand(40.0, 60.0, ChartBandColor.FATIGUE),
+                ),
+            yBands = listOf(ChartYBand(365.0, 380.0, ChartBandColor.TARGET)),
+            cursorX = { 20.0 },
+            showMarkers = false,
+            describePoints = false,
+        )
+    }
 }
