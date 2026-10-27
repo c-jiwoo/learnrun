@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * T027: 013 심박 보충 뒤 구간 심박 비율만 다시 계산한다(FR-021, research 13절, quickstart 4절).
- * 001에는 아직 심박 보충 경로가 없어 013 보충은 InMemoryRunRepository.restore로 흉내 낸다.
+ * 계산 규칙만 보려고 013 보충은 InMemoryRunRepository.restore로 흉내 낸다. 실제 보충 묶음 저장은 IntervalHeartRateBackfillListenerTest가 본다.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class IntervalHeartRateRecalculatorTest {
