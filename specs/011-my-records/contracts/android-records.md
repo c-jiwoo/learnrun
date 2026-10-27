@@ -18,6 +18,8 @@
 
 `WeightPaceNoticeCandidate`는 준비 당시 사용자·주 시작일·비교 결과를 담는다. 화면이 RESUMED 상태에서 안내를 실제로 배치한 첫 프레임 뒤 `markShown`을 호출한다. 표시 전에 이탈하거나 앱이 종료되면 이력을 쓰지 않아 재진입 시 다시 준비할 수 있다. 저장소는 현재 계정과 주를 다시 확인하고 기존 `weight_pace_notices`에 멱등 기록한다. 비교 기준과 Room 스키마는 바꾸지 않는다.
 
+체중 동기화의 전체 재수신은 계정별 `sync_cursors`의 로컬 `weights_rescan` 표시로 진행을 보존한다. 첫 승인 때 표시 생성과 `weights` 커서 초기화를 한 트랜잭션으로 처리하고, 표시가 남아 있으면 페이지 한도·네트워크 중단·프로세스 재시작 뒤에도 저장한 커서에서 이어 받는다. 표시 행은 서버로 보내지 않으며 마지막 페이지 반영·커서 갱신과 같은 트랜잭션에서 지운다. canonical 원본 반영과 해당 outbox 삭제도 같은 트랜잭션으로 유지한다. 기존 표를 사용하며 Room 스키마와 서버 API는 바꾸지 않는다.
+
 ### 체중 기록 쓰기 규칙
 
 - `ManualWeightInput = {measuredAt: Instant, zoneId: ZoneId, weightKg: Double}`. 30~200kg·0.1kg 단위가 아니거나 측정 시각이 현재+300초를 초과하면 `Validation`을 돌려주고 저장하지 않는다.
