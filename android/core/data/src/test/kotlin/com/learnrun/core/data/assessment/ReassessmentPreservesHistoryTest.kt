@@ -27,6 +27,7 @@ import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.StageState
 import com.learnrun.core.domain.port.StageRuleEngine
 import com.learnrun.core.domain.port.StartDecision
+import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.LadderRules
 import com.learnrun.core.domain.stage.model.LadderBasis
@@ -69,7 +70,7 @@ class ReassessmentPreservesHistoryTest {
         account = TestAccount.open()
         runBlocking {
             account.db.userProfileDao().upsert(
-                UserProfile.initial(account.userId).copy(weeklyFrequency = 3).toEntity(null, null),
+                UserProfile.initial(account.userId).copy(axis = Axis.DURATION, weeklyFrequency = 3).toEntity(null, null),
             )
         }
         val outbox = OutboxWriter(ids)
@@ -83,6 +84,7 @@ class ReassessmentPreservesHistoryTest {
                 stages,
                 ProfileRepositoryImpl(account.databases, outbox, clock, ids),
                 rules,
+                DefaultLadderReplacementRule(),
             )
     }
 
