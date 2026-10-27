@@ -182,13 +182,13 @@ Epic: S15P31E104-180
 - [x] T064 [US4] `ChartSeriesBuilder.build(run, elevationProfile, fatigue, intervals)` 구현. 띠는 `pauses`·`segments`·`intervals`·`fatigueSignals`에서, 심박 시각은 저장값 그대로 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/chart/ChartSeriesBuilder.kt`)
 - [x] T065 [P] [US4] 011이 Foundational에서 만든 `LineChart` 기본형을 재사용하고 009에 필요한 옵션만 확장: 외부에서 주는 커서 시각, 시간 구간 배경 띠, y 범위 띠. `BarChart`는 바꾸지 않는다. 011 담당과 API를 맞춘다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/LineChart.kt`)
 - [x] T066 [US4] 쌓인 차트와 공유 커서 구현: 확장한 `LineChart`를 지표별로 쌓고 지표별 y축, 누르기·끌기 위치를 `cursorAt` 하나로 공유, 선 `Path`는 데이터 변경 때만 생성, 커서는 `drawWithContent` 위 레이어만 다시 그림 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/chart/SyncedMetricCharts.kt`)
-- [ ] T067 [US4] "자세히 보기" 지표 그래프 화면 구현과 결과 화면·011 상세 진입 연결, Room 갱신 시 늦게 온 심박 구간만 다시 그림 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/charts/MetricDetailScreen.kt`)
+- [x] T067 [US4] "자세히 보기" 지표 그래프 화면 구현과 결과 화면·011 상세 진입 연결, Room 갱신 시 늦게 온 심박 구간만 다시 그림 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/charts/MetricDetailScreen.kt`)
 
 **Checkpoint**: 결과 화면과 011 상세에서 같은 그래프가 열린다.
 
 ---
 
-**011 대기 (2026-10-22)**: T063·T065~T067 차트 화면은 011 Foundational의 `LineChart` 기본형이 dev에 들어온 뒤 한다. 그 전에는 그래프 데이터(T061·T062·T064)만 머지하고 이 phase 이슈는 진행 중으로 둔다.
+**011 대기 (2026-10-22)**: T063·T065~T067 차트 화면은 011 Foundational의 `LineChart` 기본형이 dev에 들어온 뒤 한다. 그 전에는 그래프 데이터(T061·T062·T064)만 머지하고 이 phase 이슈는 진행 중으로 둔다. 2026-10-27 011 `LineChart`가 dev에 들어와 T063·T065~T067을 구현했다. Figma 238:2는 권한 오류로 열지 못해 spec과 토큰으로 그렸다(`docs/design/screens.md`).
 
 ## Phase 7: User Story 5 - 오늘의 한 장을 카드로 만들어 공유한다 (Priority: P3) (S15P31E104-187)
 
