@@ -14,6 +14,7 @@ services:
       # 파일이 아니라 폴더를 붙인다. git pull은 파일을 새로 써서 바꾸므로 파일 mount는 옛 내용을 계속 본다.
       - ./loki:/etc/loki:ro
       - loki-data:/loki
+    mem_limit: 256m
 
   alloy:
     image: grafana/alloy:v1.21.2
@@ -25,6 +26,7 @@ services:
       - alloy-data:/var/lib/alloy/data
       # Docker socket은 붙이지 않는다. json-file 로그 파일만 읽기 전용으로 읽는다.
       - ${DOCKER_CONTAINERS_DIR:-/var/lib/docker/containers}:/var/lib/docker/containers:ro
+    mem_limit: 192m
     depends_on:
       - loki
 
@@ -47,16 +49,60 @@ services:
       GF_NEWS_NEWS_FEED_ENABLED: "false"
       TZ: Asia/Seoul
     volumes:
-      # Loki 데이터소스 자동 등록
+      # Loki·Prometheus 데이터소스, 대시보드 목록, 알림(016 US2) 자동 등록
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      # 016 대시보드 JSON. 레포가 원본이다.
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
+    mem_limit: 256m
     depends_on:
       - loki
+      - prometheus
     ports:
       # 공개 nginx에 올리지 않는다. tailnet에서 http://k15e104:3001/ 으로 연다(research 12절).
       - "${OBS_BIND_IP:-100.117.255.125}:${GRAFANA_PORT:-3001}:3000"
 
+  # 016 US2 지표(specs/016-admin-console research R8·R9). 포트는 열지 않는다.
+  prometheus:
+    image: prom/prometheus:v3.4.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      # 파일이 아니라 폴더를 붙인다(위 loki와 같은 이유).
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    mem_limit: 384m
+    # 서버 관리 포트(server:8081)를 긁으려고 learnrun 네트워크에도 붙는다. 관리 포트는 publish하지 않는다(FR-016).
+    networks: [default, learnrun]
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    command: ["--path.rootfs=/host"]
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    mem_limit: 64m
+
+  # PostgreSQL 상태. pg_monitor 역할만 있는 계정을 쓴다(infra/README.md "지표·알림(016 US2)").
+  # Grafana가 DB 접속 정보를 받지 않도록 env 파일을 따로 둔다.
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1
+    restart: unless-stopped
+    env_file: ${POSTGRES_EXPORTER_ENV_FILE:-postgres-exporter.env}
+    mem_limit: 64m
+    networks: [default, learnrun]
+
 volumes:
+  prometheus-data:
   loki-data:
   alloy-data:
   grafana-data:
+
+networks:
+  learnrun:
+    name: learnrun_default
+    external: true
