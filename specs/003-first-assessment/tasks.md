@@ -159,6 +159,7 @@ Epic: S15P31E104-96
 
 ### 2026-10-27 구현 검토 후 버그 수정
 
+- [x] T069 측정 진행 화면에 기존 `AssessmentHud`와 단일 탭 종료를 연결하고 일반 달리기의 길게 누르기 종료를 보존한다. 구간 갱신·종료 처리 중 중복 요청 방지 회귀 테스트를 추가한다 (T029 연결 누락 수정) (android/app/src/main/kotlin/com/learnrun/app/MainActivity.kt, android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt, android/app/src/test/kotlin/com/learnrun/app/navigation/AssessmentRunSlotTest.kt) (S15P31E104-266)
 - [x] T071 무효 측정 저장 실패를 표시하고 새 측정이 아닌 저장 재시도를 제공한다. 저장 성공 뒤 이력 기반 안내를 계산하며 저장 실패·재시도·기저장 결과 재진입을 검증한다 (T055 오류 처리 수정) (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/, android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/) (S15P31E104-268)
 
 - [x] T073 T071 리뷰 보완: 저장 재시도 콜백 `onRetrySave`를 필수 인자로 바꾸고 기존 호출부를 명시적으로 연결한다. 저장 실패 화면에서 저장 재시도만 실행되고 새 측정으로 넘어가지 않는 회귀 테스트를 다시 확인한다 (android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/AssessmentResultScreen.kt, android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/) (S15P31E104-268)
