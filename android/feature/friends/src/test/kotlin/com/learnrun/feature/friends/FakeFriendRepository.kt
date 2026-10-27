@@ -68,7 +68,7 @@ internal class FakeFriendRepository(
 
     companion object {
         val NOW: Instant = Instant.parse("2026-10-27T00:00:00Z")
-        val CODE = FriendCode("ABCD2345", "https://k15e104.p.ssafy.io/f/ABCD2345", NOW)
+        val CODE = FriendCode("ABCD2345", "https://learn-run.run/f/ABCD2345", NOW)
 
         fun id(n: Int): Id = Id(UUID.fromString("bbbbbbbb-bbbb-4bbb-8bbb-%012d".format(n)))
 

@@ -34,12 +34,12 @@ class PendingFriendCodeStoreTest {
 
     @Test
     fun `App Link와 custom scheme에서 코드를 꺼내고 형식이 틀리면 버린다`() {
-        assertEquals("ABCD2345" to PendingSource.APP_LINK, FriendLinks.parse("https://k15e104.p.ssafy.io/f/ABCD2345"))
-        assertEquals("ABCD2345" to PendingSource.APP_LINK, FriendLinks.parse("https://k15e104.p.ssafy.io/f/abcd2345/"))
+        assertEquals("ABCD2345" to PendingSource.APP_LINK, FriendLinks.parse("https://learn-run.run/f/ABCD2345"))
+        assertEquals("ABCD2345" to PendingSource.APP_LINK, FriendLinks.parse("https://learn-run.run/f/abcd2345/"))
         assertEquals("ABCD2345" to PendingSource.SCHEME, FriendLinks.parse("learnrun://friend?code=abcd-2345"))
         assertEquals("ABCD2345" to PendingSource.SCHEME, FriendLinks.parse("learnrun://friend?x=1&code=ABCD2345"))
-        assertNull(FriendLinks.parse("https://k15e104.p.ssafy.io/f/ABCD1234"))
-        assertNull(FriendLinks.parse("https://k15e104.p.ssafy.io/other/ABCD2345"))
+        assertNull(FriendLinks.parse("https://learn-run.run/f/ABCD1234"))
+        assertNull(FriendLinks.parse("https://learn-run.run/other/ABCD2345"))
         assertNull(FriendLinks.parse("learnrun://friend"))
         assertNull(FriendLinks.parse("learnrun://run?code=ABCD2345"))
         assertNull(FriendLinks.parse("not a uri"))
