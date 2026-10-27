@@ -3,6 +3,7 @@ package com.learnrun.core.data.friends
 import android.content.Context
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.friends.FriendNotificationChannelState
 import com.learnrun.core.domain.friends.FriendRepository
 import com.learnrun.core.domain.friends.PendingFriendCodeStore
 import dagger.Module
@@ -40,4 +41,7 @@ object FriendsDataModule {
     fun friendsRefreshScheduler(
         @ApplicationContext context: Context,
     ): FriendsRefreshScheduler = WorkManagerFriendsRefreshScheduler(context)
+
+    @Provides
+    fun friendNotificationChannelState(impl: AndroidFriendNotificationChannelState): FriendNotificationChannelState = impl
 }
