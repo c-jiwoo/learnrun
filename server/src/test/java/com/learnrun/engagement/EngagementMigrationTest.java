@@ -49,7 +49,16 @@ class EngagementMigrationTest {
                 "notification_settings",
                 "reminder_logs")),
         tables.toString());
-    assertTrue(!tables.contains("push_devices"), tables.toString());
+    // push_devices는 012가 아니라 014 V34가 만든다(014 tasks.md 다른 spec 연동). 012 migration(V27)까지 올린 DB에는
+    // 없다.
+    DataSource upTo012 = EmbeddedPostgresSupport.newDatabase();
+    EmbeddedPostgresSupport.flyway(upTo012, "27").migrate();
+    List<String> upTo012Tables =
+        new JdbcTemplate(upTo012)
+            .queryForList(
+                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
+                String.class);
+    assertTrue(!upTo012Tables.contains("push_devices"), upTo012Tables.toString());
   }
 
   @Test
