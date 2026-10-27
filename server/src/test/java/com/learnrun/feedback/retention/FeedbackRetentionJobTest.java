@@ -28,6 +28,8 @@ class FeedbackRetentionJobTest extends EmbeddedPostgresIntegrationTest {
   @Autowired RunSyncService runSync;
   @Autowired ApplicationContext context;
   @Autowired Clock clock;
+  @Autowired FeedbackPurgeService purge;
+  @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
   private FeedbackRunFixture fixture;
   private FakeFeedbackProvider fake;
 
@@ -127,6 +129,42 @@ class FeedbackRetentionJobTest extends EmbeddedPostgresIntegrationTest {
       TestWorkers.close(controlled);
     }
     assertPurged(run);
+  }
+
+  @Test
+  void 잠긴_만료_요청은_다른_정리를_막지_않고_다음_실행에서_정리한다() {
+    UUID run = pending();
+    assertTrue(worker.runOnce());
+    jdbc.update(
+        "UPDATE feedback_requests SET created_at = now() - interval '91 days' WHERE run_id = ?",
+        run);
+    var executor = java.util.concurrent.Executors.newSingleThreadExecutor();
+    try {
+      new org.springframework.transaction.support.TransactionTemplate(transactions)
+          .executeWithoutResult(
+              status -> {
+                jdbc.queryForObject(
+                    "SELECT id FROM feedback_requests WHERE run_id = ? FOR UPDATE",
+                    UUID.class,
+                    run);
+                int skipped =
+                    assertDoesNotThrow(
+                        () ->
+                            executor
+                                .submit(() -> purge.purgeExpired(java.time.Duration.ofDays(90)))
+                                .get(10, java.util.concurrent.TimeUnit.SECONDS));
+                assertEquals(0, skipped);
+                assertNotNull(
+                    jdbc.queryForObject(
+                        "SELECT input_summary::text FROM feedback_requests WHERE run_id = ?",
+                        String.class,
+                        run));
+              });
+      assertEquals(1, purge.purgeExpired(java.time.Duration.ofDays(90)));
+      assertPurged(run);
+    } finally {
+      executor.shutdownNow();
+    }
   }
 
   private UUID pending() {
