@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -141,11 +142,15 @@ fun RunReminderPromptForm(
             title = stringResource(R.string.engagement_prompt_title),
             message = stringResource(R.string.engagement_prompt_body),
             titleStyle = LearnRunTheme.typography.headlineLarge,
-            messageStyle = LearnRunTheme.typography.bodySmall,
+            // 시안 설명은 14sp다. 본문 굵기에 label 크기를 쓴다.
+            messageStyle = LearnRunTheme.typography.body.copy(fontSize = LearnRunTheme.typography.label.fontSize),
+            // spec 제목은 한 줄이라 시안 두 줄 제목의 둘째 줄 자리에 오도록 위를 비운다.
+            modifier = Modifier.padding(top = spacing.xxl + spacing.sm),
         )
         LearnRunCard(
-            Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.xs, bottom = spacing.lg),
+            // 남은 첫째 줄 높이만큼 카드를 내려 시안 카드 자리에 맞춘다.
+            Modifier.fillMaxWidth().padding(top = spacing.sm),
+            contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.xs, bottom = spacing.md),
         ) {
             val switchLabel = stringResource(R.string.engagement_reminder_title)
             PromptRow(DesignR.drawable.ic_lucide_bell, switchLabel) {
@@ -182,7 +187,7 @@ fun RunReminderPromptForm(
             )
             // 요일을 고르기 전에도 미리 알려 둔다(시안 210:2). 요일 없이 "다음"을 누르면 요일 키에 주의 테두리가 더해진다.
             if (state.days.isEmpty() || state.daysRequired) {
-                WarningBand(stringResource(R.string.engagement_reminder_days_required), Modifier.padding(top = spacing.section))
+                WarningBand(stringResource(R.string.engagement_reminder_days_required), Modifier.padding(top = spacing.md))
             }
         }
         if (state.saveFailed) {
@@ -203,17 +208,19 @@ fun RunReminderPromptActions(
     onNext: () -> Unit,
     onSkip: () -> Unit,
 ) {
+    // 시안은 건너뛰기 링크를 화면 아래 가장자리에 붙여 둔다. 자리는 그대로 두고 그리는 위치만 내린다.
+    val drop = Modifier.offset(y = LearnRunTheme.spacing.lg)
     LearnRunKeycapButton(
         text = stringResource(R.string.engagement_prompt_next),
         onClick = onNext,
         enabled = !saving,
-        modifier = Modifier.testTag(RunReminderPromptTestTags.NEXT),
+        modifier = drop.testTag(RunReminderPromptTestTags.NEXT),
     )
     LearnRunTextLink(
         text = stringResource(R.string.engagement_prompt_skip),
         onClick = onSkip,
         color = LearnRunTheme.colors.textSecondary,
-        modifier = Modifier.testTag(RunReminderPromptTestTags.SKIP),
+        modifier = drop.testTag(RunReminderPromptTestTags.SKIP),
     )
 }
 

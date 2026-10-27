@@ -153,7 +153,7 @@ fun SettingsScreen(
                 .settingsBackdrop()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.screenHorizontal)
-                .padding(top = spacing.xxl + spacing.sm, bottom = spacing.xxl),
+                .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl),
     ) {
         Column(Modifier.padding(horizontal = spacing.sm)) {
             Text(
@@ -169,8 +169,9 @@ fun SettingsScreen(
             )
         }
         StaggeredColumn(
-            modifier = Modifier.fillMaxWidth().padding(top = spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(spacing.xl),
+            modifier = Modifier.fillMaxWidth().padding(top = spacing.xl + spacing.sm),
+            // 원본 그룹 사이 간격은 22다.
+            verticalArrangement = Arrangement.spacedBy(spacing.xl + spacing.xxs / 2),
         ) {
             visibleSettingsGroups(featureFlags).forEach { group ->
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
@@ -246,7 +247,7 @@ private fun ProfileCard(
             Icon(
                 painter = painterResource(DesignR.drawable.ic_lucide_chevron_right),
                 contentDescription = null,
-                tint = colors.textDisabled,
+                tint = colors.textSecondary,
                 modifier = Modifier.size(LearnRunTheme.sizes.icon),
             )
         }

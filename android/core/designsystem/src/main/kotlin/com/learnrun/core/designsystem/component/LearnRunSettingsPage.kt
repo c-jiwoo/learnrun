@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,6 +44,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.component.diorama.SettingsObject
 import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
@@ -49,8 +52,8 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 
 // 설정 하위 화면(AllDSt*.dc.html)이 같이 쓰는 틀과 작은 부품. 메인 설정 화면의 행·카드는 LearnRunSettingsRow.kt에 있다.
 
-// 바탕 그라데이션 색이 바뀌는 지점(화면 높이 대비). 원본은 위 280px까지 옅은 파랑, 그 아래로 흰색이다.
-private const val BACKDROP_MID = 0.33f
+// 바탕 그라데이션 색이 바뀌는 높이. 원본은 화면 길이와 상관없이 위 280px까지 옅은 파랑, 그 아래로 흰색이다.
+private val BACKDROP_MID = 280.dp
 
 // 따뜻한 바탕(알림 켜짐)의 가운데 색. 주의 바탕과 흰 면의 중간이다.
 private const val WARM_MID_MIX = 0.5f
@@ -61,7 +64,11 @@ fun Modifier.settingsBackdrop(warm: Boolean = false): Modifier {
     val colors = LearnRunTheme.colors
     val top = if (warm) colors.warningBackground else colors.surfaceTint
     val mid = if (warm) lerp(colors.warningBackground, colors.surface, WARM_MID_MIX) else colors.screen
-    return background(Brush.verticalGradient(0f to top, BACKDROP_MID to mid, 1f to colors.surface))
+    val bottom = colors.surface
+    return drawBehind {
+        val stop = (BACKDROP_MID.toPx() / size.height).coerceIn(0f, 1f)
+        drawRect(Brush.verticalGradient(0f to top, stop to mid, 1f to bottom))
+    }
 }
 
 /**
@@ -91,7 +98,7 @@ fun LearnRunSettingsPage(
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(top = spacing.xxl, bottom = spacing.xxl),
+                        .padding(top = spacing.xxl + spacing.xl, bottom = spacing.xxl),
             ) {
                 LearnRunSettingsTitle(
                     title = title,
@@ -154,7 +161,7 @@ fun LearnRunSettingsTitle(
     }
 }
 
-/** 머리 소품 칸. `settingsHeader` 높이 가운데에 소품을 세우고 천천히 떠 있게 한다. 권한 소품은 조금 크게 그린다. */
+/** 머리 소품 칸. `settingsHeader` 높이 가운데에 `settingsObject` 크기 소품을 세우고 천천히 떠 있게 한다. */
 @Composable
 fun LearnRunSettingsHeaderObject(
     kind: SettingsObjectKind,
@@ -162,10 +169,12 @@ fun LearnRunSettingsHeaderObject(
 ) {
     val sizes = LearnRunTheme.sizes
     Box(modifier.fillMaxWidth().height(sizes.settingsHeader), contentAlignment = Alignment.Center) {
+        // 원본 소품은 칸 가운데보다 조금 아래(카드 쪽)에 놓이고, 가로로는 조금 오른쪽(권한 소품만 조금 왼쪽)으로 비켜 있다.
+        val spacing = LearnRunTheme.spacing
         SettingsObject(
             kind = kind,
-            size = if (kind == SettingsObjectKind.Perm) sizes.settingsObjectLarge else sizes.settingsObject,
-            modifier = Modifier.floating(),
+            size = sizes.settingsObject,
+            modifier = Modifier.offset(x = if (kind == SettingsObjectKind.Perm) -spacing.xxs else spacing.xs, y = spacing.xs).floating(),
         )
     }
 }
@@ -190,16 +199,23 @@ fun LearnRunSettingsNote(
     val spacing = LearnRunTheme.spacing
     val (background, content) =
         when (tone) {
-            LearnRunNoteTone.INFO -> colors.surfaceTint to colors.primaryText
+            LearnRunNoteTone.INFO -> colors.surfaceTint to colors.infoText
             LearnRunNoteTone.WARNING -> colors.warningBackground to colors.warningText
         }
+    val lip = if (tone == LearnRunNoteTone.INFO) colors.cardLip else colors.warningLip
+    val shape = LearnRunTheme.shapes.inset
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(LearnRunTheme.shapes.inset)
+                // 아래에 얇은 lip을 깐다.
+                .clip(shape)
+                .background(lip)
+                .padding(bottom = LearnRunTheme.elevation.option.lip)
+                .clip(shape)
                 .background(background)
-                .padding(horizontal = spacing.section, vertical = spacing.md),
+                // lip 높이만큼 아래 여백을 줄여 전체 높이는 원본 그대로 둔다.
+                .padding(start = spacing.section, end = spacing.section, top = spacing.md, bottom = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         Icon(
@@ -362,7 +378,7 @@ fun LearnRunCautionButton(
                 .graphicsLayer {
                     scaleX = press
                     scaleY = press
-                }.keycap(shape, colors.warningLip, LearnRunTheme.elevation.key)
+                }.keycap(shape, colors.cautionLip, LearnRunTheme.elevation.key)
                 .clip(shape)
                 .background(colors.surface)
                 .selectable(selected = false, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)

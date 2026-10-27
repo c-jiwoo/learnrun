@@ -39,6 +39,9 @@ enum class LearnRunKeycapStyle {
     PRIMARY,
     SECONDARY,
     DANGER,
+
+    // 계정 삭제처럼 되돌릴 수 없는 마지막 확인. 위험 키보다 짙은 주황이다.
+    DESTRUCTIVE,
 }
 
 /**
@@ -82,6 +85,14 @@ fun LearnRunKeycapButton(
             lipColor = colors.dangerLip
             contentColor = colors.onAccent
             keycap = elevation.primary
+        }
+
+        style == LearnRunKeycapStyle.DESTRUCTIVE -> {
+            face = colors.destructive.brush()
+            lipColor = colors.destructiveLip
+            contentColor = colors.onAccent
+            // 퍼지는 그림자도 주요 키의 파랑 대신 주황으로 둔다.
+            keycap = elevation.primary.copy(shadowColor = colors.cautionFill)
         }
 
         else -> {
@@ -157,4 +168,10 @@ private fun LearnRunKeycapButtonSecondaryPreview() {
 @Composable
 private fun LearnRunKeycapButtonDangerPreview() {
     PreviewScreen { LearnRunKeycapButton("달리기 끝내기", onClick = {}, style = LearnRunKeycapStyle.DANGER) }
+}
+
+@Preview(name = "삭제 확인")
+@Composable
+private fun LearnRunKeycapButtonDestructivePreview() {
+    PreviewScreen { LearnRunKeycapButton("계정 삭제", onClick = {}, style = LearnRunKeycapStyle.DESTRUCTIVE) }
 }

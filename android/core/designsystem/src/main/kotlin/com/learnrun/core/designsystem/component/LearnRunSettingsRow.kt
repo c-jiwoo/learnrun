@@ -96,13 +96,14 @@ fun LearnRunSettingsRow(
                     .fillMaxWidth()
                     .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
                     .heightIn(min = LearnRunTheme.sizes.settingsRow)
-                    // 원본 `.sr`의 위아래 10px. 두 줄 행이 원본 높이(약 62)와 같아지게 한다.
-                    .padding(horizontal = spacing.xxs, vertical = spacing.sm + spacing.xxs / 2),
+                    .padding(horizontal = spacing.xxs),
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             leading?.invoke()
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+            // 원본 `.sr`의 위아래 10px. 글자 상자가 원본 줄 높이보다 커서 여백을 줄여 두 줄 행을 원본 높이(약 60)에 맞춘다.
+            // 여백은 글자 쪽에만 두어 스위치 터치 영역(48)이 줄 높이를 키우지 않게 한다.
+            Column(Modifier.weight(1f).padding(vertical = spacing.sm)) {
                 Text(
                     text = title,
                     style = LearnRunTheme.typography.body.let { if (titleBold) it.copy(fontWeight = FontWeight.Bold) else it },
@@ -120,8 +121,8 @@ fun LearnRunSettingsRow(
                 Icon(
                     painter = painterResource(R.drawable.ic_lucide_chevron_right),
                     contentDescription = null,
-                    tint = colors.textDisabled,
-                    modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(LearnRunTheme.sizes.icon),
                 )
             }
         }

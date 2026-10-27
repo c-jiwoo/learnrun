@@ -147,42 +147,44 @@ fun PermissionSettingsSection(
         if (permission != null) {
             PermissionCard(permission, onOpenSettings)
         }
-        LearnRunSettingsGroupHeader(
-            title = stringResource(R.string.permission_settings_battery),
-            icon = DesignR.drawable.ic_lucide_battery,
-            tone = SettingsKeyTone.GREEN,
-            modifier = Modifier.padding(top = spacing.xxs),
-        )
-        LearnRunSettingsCard {
-            val exempt = permission?.batteryGuideSeen == true
-            LearnRunSettingsRow(
-                title = stringResource(R.string.permission_settings_battery_exempt),
-                description = stringResource(R.string.permission_settings_battery_exempt_note),
-                trailing = {
-                    Text(
-                        text =
-                            stringResource(
-                                if (exempt) R.string.permission_settings_battery_set else R.string.permission_settings_battery_check,
-                            ),
-                        style = LearnRunTheme.typography.label,
-                        color = if (exempt) colors.successText else colors.cautionText,
-                    )
-                },
+        // 머리는 아래 카드에 조금 더 붙는다(원본 위 18·아래 10).
+        Column(Modifier.padding(top = spacing.xxs), verticalArrangement = Arrangement.spacedBy(spacing.sm + spacing.xxs / 2)) {
+            LearnRunSettingsGroupHeader(
+                title = stringResource(R.string.permission_settings_battery),
+                icon = DesignR.drawable.ic_lucide_battery,
+                tone = SettingsKeyTone.GREEN,
             )
-            LearnRunSettingsRow(
-                title = stringResource(R.string.permission_settings_battery_samsung),
-                description = stringResource(R.string.permission_settings_battery_samsung_note),
-                divider = true,
-                onClick = onOpenBatteryGuide,
-                modifier = Modifier.testTag(PermissionSettingsTestTags.BATTERY_GUIDE),
-                trailing = {
-                    Text(
-                        text = stringResource(R.string.permission_settings_battery_guide),
-                        style = LearnRunTheme.typography.label,
-                        color = colors.primaryText,
-                    )
-                },
-            )
+            LearnRunSettingsCard {
+                val exempt = permission?.batteryGuideSeen == true
+                LearnRunSettingsRow(
+                    title = stringResource(R.string.permission_settings_battery_exempt),
+                    description = stringResource(R.string.permission_settings_battery_exempt_note),
+                    trailing = {
+                        Text(
+                            text =
+                                stringResource(
+                                    if (exempt) R.string.permission_settings_battery_set else R.string.permission_settings_battery_check,
+                                ),
+                            style = LearnRunTheme.typography.label,
+                            color = if (exempt) colors.successText else colors.cautionText,
+                        )
+                    },
+                )
+                LearnRunSettingsRow(
+                    title = stringResource(R.string.permission_settings_battery_samsung),
+                    description = stringResource(R.string.permission_settings_battery_samsung_note),
+                    divider = true,
+                    onClick = onOpenBatteryGuide,
+                    modifier = Modifier.testTag(PermissionSettingsTestTags.BATTERY_GUIDE),
+                    trailing = {
+                        Text(
+                            text = stringResource(R.string.permission_settings_battery_guide),
+                            style = LearnRunTheme.typography.label,
+                            color = colors.primaryText,
+                        )
+                    },
+                )
+            }
         }
         Text(
             text = stringResource(R.string.permission_settings_refresh_note),
@@ -304,7 +306,7 @@ private fun StatusRow(
     Column(Modifier.fillMaxWidth().testTag(tag)) {
         if (divider) HorizontalDivider(color = colors.line)
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.xxs, vertical = spacing.section),
+            modifier = Modifier.fillMaxWidth().padding(start = spacing.xxs, end = spacing.xxs, top = spacing.md, bottom = spacing.section),
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
             SettingsKey(icon = icon, tone = tone)
@@ -320,7 +322,6 @@ private fun StatusRow(
                     text = stringResource(note),
                     style = LearnRunTheme.typography.caption,
                     color = colors.textSecondary,
-                    modifier = Modifier.padding(top = spacing.xxs),
                 )
                 if (onFix != null) {
                     LearnRunCautionButton(
@@ -329,7 +330,7 @@ private fun StatusRow(
                         compact = true,
                         modifier =
                             Modifier
-                                .padding(top = spacing.md)
+                                .padding(top = spacing.sm)
                                 .then(if (fixTagged) Modifier.testTag(PermissionSettingsTestTags.OPEN_OS_SETTINGS) else Modifier),
                     )
                 }
