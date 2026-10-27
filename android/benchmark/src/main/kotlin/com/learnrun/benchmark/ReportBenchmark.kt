@@ -14,7 +14,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +30,8 @@ import kotlin.math.ceil
  * - [finishToResult](T077): 종료 직후(`FINISH`) → 판정 줄·경로·요약·고칠 점 3초 이내.
  * - [watchOnlyToResult](T078): "워치만" 기록, 013 수신 완료(013 전 기본 port가 완료로 본다) → 결과 알림(`NOTIFICATION`)으로 연 결과.
  *   알림을 누르면 열리는 화면을 같은 진입 인자로 바로 연다.
- * - [dragCursor](T077): 2시간 기록 그래프 커서 드래그 프레임 드롭 0. 차트 화면(009 US4 T065·T067, 011 LineChart)이 아직 없어 꺼 둔다.
+ * - [dragCursor](T077): 2시간 기록 그래프 커서 드래그 프레임 드롭 0. 결과 화면 "자세히 보기"로 지표 그래프(009 US4)를 열고
+ *   페이스 차트 위에서 커서를 끈다. FrameTimingMetric의 frameOverrunMs가 0 이하(P50·P90·P99)인지 결과 JSON으로 확인한다.
  *
  * 측정 기준점(SC-001 "끝낸 뒤 3초", "워치만"은 휴대폰 수신 완료부터): 결과 화면 진입 intent를 보낸 순간 → 판정 줄이 보인 순간.
  * 달리기를 끝내거나 워치 기록을 받는 시점에는 앱 프로세스가 이미 떠 있으므로 프로세스 생성은 넣지 않는다. 그래서 `StartupMode.WARM`으로
@@ -53,7 +53,6 @@ class ReportBenchmark {
     fun watchOnlyToResult() = measureResult(scenario = "WATCH_ONLY", entry = "NOTIFICATION")
 
     @OptIn(ExperimentalMetricApi::class)
-    @Ignore("009 US4 지표 그래프 화면(T065·T067)과 011 LineChart가 dev에 들어오면 켠다. 지금은 결과 화면에 차트 진입점이 없다.")
     @Test
     fun dragCursor() =
         rule.measureRepeated(
@@ -174,8 +173,8 @@ class ReportBenchmark {
         const val TAG_IMPROVEMENT = "report_block_IMPROVEMENT"
         const val TAG_DETAILS = "report_details"
 
-        // US4 지표 그래프 커서 영역. 차트 화면이 생기면 그 testTag로 맞춘다.
-        const val TAG_CHART = "report_metric_chart"
+        // US4 지표 그래프의 페이스 차트. core:designsystem SyncedMetricChartsTestTags.chart(Metric.PACE.name)와 같은 값.
+        const val TAG_CHART = "synced_chart_PACE"
 
         // 판정 줄의 "통과"·"미통과". "판정 중"은 통과하지 않는다.
         val VERDICT_TEXT: Pattern = Pattern.compile(".*통과.*")
