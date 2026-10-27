@@ -64,6 +64,7 @@ Epic: S15P31E104-82
 - [x] T177 Mattermost 빌드 알림에 빌드 번호, 대기열 뒤 건수, MR 작성자(GitLab에서 조회), 소스→대상 브랜치를 넣는다 (T175 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml) (S15P31E104-93)
 - [x] T178 Jenkins 감시 스크립트를 저장소에 넣고 Docker로 띄운다(재부팅 뒤 자동 기동). 머지된 MR·옛 커밋·멈춘 빌드 정리, 대기열 중복 취소, 메모리·디스크·응답 이상 기록 (T159 변경) (infra/watchdog/, infra/README.md) (S15P31E104-93)
 - [x] T181 Jenkins가 열린 MR에 새 커밋이 올라오면 빌드하게 `triggerOpenMergeRequestOnPush`를 `source`로 바꾼다. `never`면 gitlab-plugin이 MR `update` 이벤트를 `triggerOnlyIfNewCommitsPushed`보다 먼저 거절해 커밋을 더 올린 MR이 다시 빌드되지 않았다 (T137 변경) (infra/jenkins/casc/casc.yaml) (S15P31E104-265)
+- [x] T182 서비스 도메인 `learn-run.run`을 붙인다. 앱 API는 `https://learn-run.run/api/v1/`, 친구 공유 링크는 `/f/`이고 SSAFY 주소는 SSH·webhook용으로 둔다 (T158 변경) (infra/nginx/learnrun-domain.conf, android/core/data/build.gradle.kts) (S15P31E104-269)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
@@ -331,11 +332,12 @@ Epic: S15P31E104-82
 
 - [x] T132 [P] 서버 로그·DB에 토큰 평문, 생년월일 원문, 좌표, `accountHint` 원천 값이 남지 않는지 검사하는 테스트를 쓴다 (server/src/test/kotlin/com/learnrun/shared/LogRedactionTest.kt)
 - [x] T133 [P] Room migration 테스트 틀을 만들어 schema 1(계약 1.1.0) 이후 변경이 검증되게 한다 (android/core/data/src/androidTest/kotlin/com/learnrun/core/data/db/LearnRunDatabaseMigrationTest.kt)
-- [x] T134 SC-006 측정용 instrumentation 테스트를 쓴다: 정상 실행 조건에서 연결 복구 후 5분 안에 SYNCED, 유실 0. Doze·강제 중지 지연은 별도 기록 (android/app/src/androidTest/kotlin/com/learnrun/app/sync/OfflineSyncLatencyTest.kt)
+- [x] T134 SC-006 측정용 instrumentation 테스트를 쓴다: 정상 실행 조건에서 연결 복구 후 5분 안에 SYNCED, 유실 0. Doze·강제 중지 지연은 별도 기록 (android/app/src/androidTestFake/kotlin/com/learnrun/app/sync/OfflineSyncLatencyTest.kt)
 - [x] T135 quickstart.md 전체 시나리오(US1~US6)를 `fakeDebug`·`serverDebug`로 돌리고 시나리오별 결과와 어긋난 점을 결과 기록 파일에 남긴다 (specs/001-foundation/verification.md)
 - [x] T141 Docker가 있는 환경(EC2 Jenkins 또는 로컬 Docker)에서 Testcontainers 서버 테스트(`FoundationContractTest`·`FoundationSyncIntegrationTest` 17건)를 실제로 돌리고 결과를 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [ ] T142 에뮬레이터에서 `androidTest`(`SignupFlowTest`, `PermissionFlowScreenTest`, `BatteryGuideTest`, `ConsentSettingsTest`, `LearnRunDatabaseMigrationTest`, `OfflineSyncLatencyTest`)를 실행하고 SC-006 실측과 Doze·강제 중지 지연을 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [ ] T143 실제 Google OAuth client(Android·Web)와 개발 서버로 `serverDebug` 가입·로그인·재설치 복원(quickstart 1-1~1-8, 4-x)을 확인하고 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
+- [x] T183 Google OAuth client를 발급해 연결한다: Web client ID를 `android/gradle.properties`의 `learnrun.googleServerClientId`와 EC2 `server.env`의 `LEARNRUN_GOOGLE_CLIENT_IDS`에 넣고, Android client는 `com.learnrun` + Jenkins·개인 debug 키 SHA-1로 등록한다 (T143 준비) (android/gradle.properties) (S15P31E104-95)
 - [x] T151 로그·DB 민감 정보 검사 테스트(`LogRedactionTest`)를 Java로 옮기고, 서버 Kotlin plugin을 빼고 `server/src/**/*.kt`가 0개인지 확인한다 (T132 변경) (server/src/test/java/com/learnrun/shared/LogRedactionTest.java) (S15P31E104-109)
 
 ---

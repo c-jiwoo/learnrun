@@ -1,21 +1,25 @@
-# EC2 개발 서버 (k15e104.p.ssafy.io)
+# EC2 개발 서버 (learn-run.run, k15e104.p.ssafy.io)
 
 설정은 이 폴더에서 고치고 커밋한다. 서버에서는 `/home/ubuntu/workspace/S15P31E104`에서 `git pull`만 하고, 직접 고치는 건 env 파일뿐이다.
 
 | 구성 | 설치 | 위치 |
 | --- | --- | --- |
-| nginx | 호스트(apt) | `nginx/learnrun-http.conf`(80)·`nginx/learnrun.conf`(443) → `/etc/nginx/sites-enabled/` 심볼릭 링크 |
+| nginx | 호스트(apt) | `nginx/learnrun-http.conf`(80, 두 도메인)·`nginx/learnrun.conf`(443, SSAFY 주소)·`nginx/learnrun-domain.conf`(443, learn-run.run) → `/etc/nginx/sites-enabled/` 심볼릭 링크 |
 | Tailscale | 호스트(apt) | 호스트 이름 `k15e104`(`k15e104.tail27f35d.ts.net`) |
 | Jenkins | Docker | `jenkins/` (host network, Tailscale IP:8081에서만 listen. UI는 tailnet에서 `http://k15e104:8081/jenkins/`, 공개는 nginx의 webhook 경로만) |
 | PostgreSQL 16 + API 서버 | Docker | `dev-server/` (API 127.0.0.1:8080 → 공개 `/api/`, PostgreSQL은 tailnet에서 `k15e104:5432`) |
+| 로그 검색(Loki·Alloy·Grafana) | Docker | `observability/` (Grafana는 tailnet에서 `http://k15e104:3001/`, Loki는 포트를 열지 않음) |
 
 - Jenkins 플러그인은 `jenkins/plugins.txt`에서 관리한다. job 화면의 Stage View와 빌드 화면의 Pipeline Graph로 단계별 진행을 보고, Android lint·컴파일 경고는 빌드 화면의 Warnings에 모인다. 지표는 tailnet에서 `http://k15e104:8081/jenkins/prometheus/`로 본다.
+- 도메인은 두 개다(2026-10-27). 둘 다 같은 EC2(`13.125.35.141`)를 가리킨다.
+  - `learn-run.run`: 가비아에서 산 서비스 도메인. 앱 API(`https://learn-run.run/api/v1/`)와 친구 공유 링크(`/f/`)가 쓴다. `www.learn-run.run`은 apex로 301. DNS는 가비아 DNS 관리에서 `@`·`www` A 레코드로 둔다.
+  - `k15e104.p.ssafy.io`: SSAFY 주소. SSH, GitLab webhook(`/jenkins/project/`), Mattermost 알림 GIF(`/static/ci/`)가 쓴다. `/api/`도 그대로 열어 둔다.
 - SSH는 SSAFY가 준 주소(`ssh K15E104`, `k15e104.p.ssafy.io:22`)로 접속한다.
 - Tailscale은 관리 콘솔 전용이다. Jenkins UI, PostgreSQL, 앞으로 붙일 Redis·Grafana는 tailnet에서만 열고 공개 nginx에 올리지 않는다.
 - 공개는 nginx(80·443)의 `/api/`와 GitLab webhook 경로(`/jenkins/project/`, POST만)뿐이다.
 - ufw: 기본 차단(`default deny incoming`)에 공개 인터페이스는 22·80·443, `tailscale0`은 전부 허용한다. Jenkins는 ufw와 별개로 Tailscale IP에만 listen한다.
 - Docker가 publish한 포트는 ufw를 거치지 않는다. 그래서 기본 publish 주소를 `127.0.0.1`로 두고(`/etc/docker/daemon.json`의 `"ip"`), 관리 포트는 Tailscale IP(`100.117.255.125`)에만 publish한다. 부팅 때 그 IP가 먼저 있어야 하므로 Docker는 tailscaled 다음에 뜬다(`systemd/docker-after-tailscale.conf`).
-- 서버에서만 만드는 파일: `jenkins/jenkins.env`, `dev-server/server.env`. 각 `.example`을 복사해 채운다.
+- 서버에서만 만드는 파일: `jenkins/jenkins.env`, `dev-server/server.env`, `observability/observability.env`. 각 `.example`을 복사해 채운다.
 
 ## 보안 경계
 
@@ -52,6 +56,11 @@ sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun-http.conf /et
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot certonly --webroot -w /var/www/certbot -d k15e104.p.ssafy.io
 sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun.conf /etc/nginx/sites-enabled/learnrun
+sudo nginx -t && sudo systemctl reload nginx
+
+# 서비스 도메인 learn-run.run(가비아 DNS A 레코드가 EC2를 가리킨 뒤). 80번은 위 learnrun-http.conf가 같이 받는다.
+sudo certbot certonly --webroot -w /var/www/certbot -d learn-run.run -d www.learn-run.run
+sudo ln -sf /home/ubuntu/workspace/S15P31E104/infra/nginx/learnrun-domain.conf /etc/nginx/sites-enabled/learnrun-domain
 sudo nginx -t && sudo systemctl reload nginx
 
 # Jenkins
@@ -108,6 +117,67 @@ curl -s -u admin:$P -b /tmp/jc -H "$C" -X POST http://100.117.255.125:8081/jenki
 ```bash
 cd /home/ubuntu/workspace/S15P31E104/infra/watchdog && docker compose up -d --build
 ```
+
+## 로그 검색(observability)
+
+API 서버 로그를 Grafana Explore에서 검색한다. 구성·수집기 선택 이유·마스킹 규칙·LogQL 예시는 `observability/README.md`에 있다.
+
+- 서버 컨테이너는 `json-logs` 프로필로 한 줄 JSON 로그를 낸다. 로그는 서버의 `LogRedactor`가 수집 전에 거른다(token·생년월일·위치·경로·심박·체중, userId는 `userHash`로만).
+- Alloy가 Docker json-file 로그 파일을 읽기 전용으로 읽어 `learnrun_service` 라벨이 붙은 컨테이너 로그만 Loki로 보낸다. Docker socket은 붙이지 않는다.
+- Loki 보관 기간은 14일(016 research)이다.
+
+```bash
+cd /home/ubuntu/workspace/S15P31E104/infra
+# 처음 한 번
+# 1) userHash salt(값이 비어 있을 때만 채운다). 한 번 정하면 바꾸지 않는다(바꾸면 이전 로그와 해시가 이어지지 않는다).
+grep -q '^LEARNRUN_LOG_USER_HASH_SALT=.' dev-server/server.env || {
+  sed -i '/^LEARNRUN_LOG_USER_HASH_SALT=/d' dev-server/server.env
+  echo "LEARNRUN_LOG_USER_HASH_SALT=$(openssl rand -hex 32)" >> dev-server/server.env
+}
+
+# 2) Grafana 관리자 비밀번호(처음 기동 때만 반영된다)
+cp -n observability/observability.env.example observability/observability.env
+grep -q '^GF_SECURITY_ADMIN_PASSWORD=.' observability/observability.env || \
+  sed -i "s/^GF_SECURITY_ADMIN_PASSWORD=.*/GF_SECURITY_ADMIN_PASSWORD=$(openssl rand -hex 16)/" observability/observability.env
+
+# 3) Loki·Alloy·Grafana
+cd observability && docker compose up -d && docker compose ps
+
+# 4) API 서버를 JSON 로그·수집 라벨이 붙게 다시 만든다(이 변경이 dev에 배포된 이미지여야 JSON으로 나온다).
+cd ../dev-server && docker compose -p learnrun up -d server
+docker inspect -f '{{index .Config.Labels "learnrun_service"}} {{.HostConfig.LogConfig.Config.labels}}' learnrun-server-1   # "server learnrun_service"
+docker logs --tail=3 learnrun-server-1                                                                                      # JSON 한 줄씩
+```
+
+- 접속: tailnet 기기에서 `http://k15e104:3001/`, `admin` / `observability.env`의 비밀번호. Explore → Loki에서 `{service="server"}`.
+- 공개 인터페이스로 안 열리는지: `ss -ltnp | grep 3001`이 `100.117.255.125:3001`만 보여야 한다.
+- 설정을 바꾼 뒤(`git pull`): `alloy/`·`loki/`·`grafana/provisioning/`은 폴더째 붙어 있어 `docker compose restart <서비스>`로 반영한다. 이미지 버전을 바꿨으면 `docker compose up -d`.
+
+### 지표·알림(016 US2)
+
+같은 compose에 Prometheus·node-exporter·postgres-exporter를 더하고, Grafana에 Prometheus 데이터소스·대시보드 4개(`Learn Run` 폴더)·알림 3개를 provisioning으로 붙인다(specs/016-admin-console research R8~R10). 지표는 API 서버 관리 포트(`server:8081`, publish 안 함)와 Jenkins `/jenkins/prometheus/`에서 긁는다.
+
+```bash
+cd /home/ubuntu/workspace/S15P31E104/infra
+# 1) postgres-exporter 읽기 계정. 슈퍼유저가 아니라 pg_monitor 역할만 준다.
+P=$(openssl rand -hex 16)
+docker exec -i learnrun-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d learnrun' <<SQL
+CREATE ROLE learnrun_monitor LOGIN PASSWORD '$P';
+GRANT pg_monitor TO learnrun_monitor;
+SQL
+cp -n observability/postgres-exporter.env.example observability/postgres-exporter.env
+sed -i "s/CHANGE_ME/$P/" observability/postgres-exporter.env
+
+# 2) 알림 webhook(Jenkins 알림과 같은 Mattermost 채널)
+grep -q '^MATTERMOST_WEBHOOK_URL=.' observability/observability.env || \
+  sed -i "s|^MATTERMOST_WEBHOOK_URL=.*|MATTERMOST_WEBHOOK_URL=$(grep ^MATTERMOST_WEBHOOK_URL= jenkins/jenkins.env | cut -d= -f2-)|" observability/observability.env
+
+# 3) 띄우기. 서버 관리 포트가 열린 이미지가 dev에 배포돼 있어야 learnrun-server 지표가 모인다.
+cd observability && docker compose up -d && docker compose ps
+```
+
+- 확인: Grafana → Dashboards → Learn Run에 API·Host·PostgreSQL·Logs가 있고, Alerting → Alert rules에 규칙 세 개가 있다.
+- `prometheus/`·`grafana/dashboards/`도 폴더째 붙어 있어 `git pull` 뒤 `docker compose restart prometheus grafana`로 반영한다.
 
 ## 배포와 되돌리기
 

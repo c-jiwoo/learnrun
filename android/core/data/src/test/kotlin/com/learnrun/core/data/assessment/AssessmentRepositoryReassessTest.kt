@@ -21,6 +21,7 @@ import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
+import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
 import com.learnrun.core.fixtures.assessment.AssessmentFixtures
 import com.learnrun.core.fixtures.assessment.AssessmentRunSpec
 import com.learnrun.core.fixtures.assessment.FakeLadderRules
@@ -57,13 +58,23 @@ class AssessmentRepositoryReassessTest {
         account = TestAccount.open()
         runBlocking {
             account.db.userProfileDao().upsert(
-                UserProfile.initial(account.userId).copy(weeklyFrequency = 3).toEntity(null, null),
+                UserProfile.initial(account.userId).copy(axis = Axis.DURATION, weeklyFrequency = 3).toEntity(null, null),
             )
         }
         val outbox = OutboxWriter(ids)
         stages = StageRepositoryImpl(account.databases, outbox, clock, FakeStageRuleEngine(SeededIdGenerator(7)))
         profiles = ProfileRepositoryImpl(account.databases, outbox, clock, ids)
-        repository = AssessmentRepositoryImpl(account.databases, outbox, clock, ids, stages, profiles, FakeLadderRules())
+        repository =
+            AssessmentRepositoryImpl(
+                account.databases,
+                outbox,
+                clock,
+                ids,
+                stages,
+                profiles,
+                FakeLadderRules(),
+                DefaultLadderReplacementRule(),
+            )
     }
 
     @After
@@ -91,6 +102,31 @@ class AssessmentRepositoryReassessTest {
     }
 
     private suspend fun reservations() = stages.observeReservations().first().associateBy { it.id }
+
+    @Test
+    fun `재측정 제안 후 목표가 바뀌면 교체 예약을 만들지 않는다`() =
+        runTest {
+            withFirstLadder()
+            val proposal = reassessProposal(seed = 2)
+            val stageBefore = stages.observe().first()
+            val outboxBefore = account.outbox()
+            val profile =
+                account.db
+                    .userProfileDao()
+                    .get(account.userId.toString())!!
+                    .toDomain()
+            account.db.userProfileDao().upsert(
+                profile.copy(axis = Axis.DISTANCE, goal = Goal(Axis.DISTANCE, distanceMeters = 5_000.0)).toEntity(null, null),
+            )
+
+            assertEquals(
+                DomainResult.Failure(DomainError.Conflict(AssessmentRepositoryImpl.ASSESSMENT_PROPOSAL_STALE)),
+                repository.choose(proposal.id, LadderChoice.DEFAULT),
+            )
+            assertEquals(proposal, reservations().getValue(proposal.id))
+            assertEquals(stageBefore, stages.observe().first())
+            assertEquals(outboxBefore, account.outbox())
+        }
 
     @Test
     fun `무효 측정은 체감 강도 없이 바로 저장하고 예약을 만들지 않는다`() =

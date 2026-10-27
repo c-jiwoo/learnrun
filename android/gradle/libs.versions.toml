@@ -8,6 +8,9 @@ wear-compose = "1.7.1"
 activity = "1.13.0"
 lifecycle = "2.10.0"
 play-services-location = "21.3.0"
+# 014 친구 push(FCM). google-services 플러그인은 google-services.json이 있을 때만 app에 적용한다.
+firebase-bom = "33.7.0"
+google-services = "4.4.2"
 play-services-wearable = "20.0.1"
 wear-remote-interactions = "1.2.0"
 health-services = "1.1.0"
@@ -24,6 +27,7 @@ paging = "3.4.2"
 work = "2.12.0"
 retrofit = "3.0.0"
 okhttp = "5.3.2"
+nanohttpd = "2.3.1"
 credentials = "1.6.0"
 googleid = "1.2.0"
 junit5 = "5.14.4"
@@ -46,6 +50,9 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "lifecycle" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-services-location" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "play-services-wearable" }
 wear-remote-interactions = { module = "androidx.wear:wear-remote-interactions", version.ref = "wear-remote-interactions" }
 health-services-client = { module = "androidx.health:health-services-client", version.ref = "health-services" }
@@ -90,6 +97,9 @@ retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit
 retrofit-kotlinx-serialization = { module = "com.squareup.retrofit2:converter-kotlinx-serialization", version.ref = "retrofit" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
+# 015 시뮬레이터 대시보드용 앱 안 로컬 서버. debug 빌드에서만 쓴다.
+nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "nanohttpd" }
+nanohttpd-websocket = { module = "org.nanohttpd:nanohttpd-websocket", version.ref = "nanohttpd" }
 
 androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
@@ -124,3 +134,4 @@ hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 room = { id = "androidx.room", version.ref = "room" }
 android-junit5 = { id = "de.mannodermaus.android-junit5", version.ref = "android-junit5" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle" }
+google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }

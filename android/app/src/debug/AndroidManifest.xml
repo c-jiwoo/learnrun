@@ -25,6 +25,28 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 015 러닝 시뮬레이터. 시나리오 재생과 웹 대시보드 서버를 켠다. -->
+        <activity
+            android:name=".simulator.ui.SimulatorActivity"
+            android:exported="true"
+            android:label="@string/simulator_label"
+            android:taskAffinity="com.learnrun.debug.simulator">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 014 친구 알림 미리보기. FCM 연결 전에 FriendPushHandler로 표시·탭을 확인한다(T053). -->
+        <activity
+            android:name=".debug.FriendPushPreviewActivity"
+            android:exported="true"
+            android:label="@string/friend_push_preview_label"
+            android:taskAffinity="com.learnrun.debug.friendpush">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

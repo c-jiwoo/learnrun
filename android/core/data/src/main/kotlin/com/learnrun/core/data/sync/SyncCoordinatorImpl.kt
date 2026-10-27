@@ -5,6 +5,7 @@ import android.util.Log
 import com.learnrun.core.data.auth.StoredTokens
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.LearnRunDatabase
+import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.entity.OutboxEntity
 import com.learnrun.core.data.db.entity.OutboxKind
@@ -145,6 +146,7 @@ class SyncCoordinatorImpl(
     outbox: OutboxWriter = OutboxWriter(RandomIdGenerator),
     restoredRuns: RestoredRunListener = RestoredRunListener {},
     private val consentDocuments: ConsentDocumentStore? = null,
+    private val space: StorageSpace = StorageSpace.DEFAULT,
     private val afterPassSteps: Set<SyncStep> = emptySet(),
     registered: Set<RegisteredMutation<*>> = emptySet(),
 ) : SyncCoordinator {
@@ -157,6 +159,7 @@ class SyncCoordinatorImpl(
     private val exceptionHandler = CoroutineExceptionHandler { _, e -> Log.w(TAG, "sync failed: ${e.javaClass.simpleName}") }
 
     override fun requestSync(reason: SyncReason) {
+        if (space.transmissionBlocked()) return
         val userId = databases.currentUserId() ?: return
         // 네트워크가 없어도 WorkManager가 연결되는 대로 실행한다.
         scheduler.enqueue(userId)
@@ -193,6 +196,8 @@ class SyncCoordinatorImpl(
         reason: SyncReason = SyncReason.APP_FOREGROUND,
     ) {
         mutex.withLock {
+            // 시뮬레이터 테스트 공간이 열린 동안은 예약 작업이 돌아도 보내지 않는다.
+            if (space.transmissionBlocked()) return
             val opened = databases.current.value
             if (opened == null || opened.userId != userId) return
             pass(opened.database, userId, reason)
@@ -243,7 +248,7 @@ class SyncCoordinatorImpl(
         result: PassResult,
     ): Int {
         // Phase 8 adapter 전까지 체중 mutation은 전송·격리·backoff 판단에서 제외한다.
-        val queued = db.outboxDao().listAll().filter { it.kind != OutboxKind.WEIGHT }
+        val queued = db.outboxDao().listAll().filter { it.kind != OutboxKind.WEIGHT && it.kind != OutboxKind.MILESTONE }
         if (queued.any { it.lastError?.startsWith(BLOCKED_PREFIX) == true }) {
             result.hold(blocked = true)
             return 0
@@ -411,7 +416,7 @@ class SyncCoordinatorImpl(
                 handle(db, listOf(prepared), call { api.syncFoundation(body) }, result) { ackFoundation(db, userId, prepared, it) }
             }
 
-            OutboxKind.RUN, OutboxKind.WEIGHT, OutboxKind.REGISTERED -> {
+            OutboxKind.RUN, OutboxKind.WEIGHT, OutboxKind.MILESTONE, OutboxKind.REGISTERED -> {
                 Unit
             }
         }

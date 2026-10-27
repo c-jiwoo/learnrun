@@ -73,11 +73,16 @@ import com.learnrun.core.data.prerun.room.WeatherCacheDao
 import com.learnrun.core.data.prerun.room.WeatherCacheEntity
 import com.learnrun.core.data.records.CompletedRecordView
 import com.learnrun.core.data.records.CompletedRecordsDao
+import com.learnrun.core.data.records.DistanceMilestoneDao
+import com.learnrun.core.data.records.DistanceMilestoneEntity
+import com.learnrun.core.data.records.MilestoneCompletionEntity
 import com.learnrun.core.data.records.RecordsDao
 import com.learnrun.core.data.records.RunCadenceSummaryDao
 import com.learnrun.core.data.records.RunCadenceSummaryEntity
 import com.learnrun.core.data.records.RunResultViewDao
 import com.learnrun.core.data.records.RunResultViewEntity
+import com.learnrun.core.data.records.WeightPaceNoticeDao
+import com.learnrun.core.data.records.WeightPaceNoticeEntity
 import com.learnrun.core.data.records.WeightRecordDao
 import com.learnrun.core.data.records.WeightRecordEntity
 import com.learnrun.core.data.report.RecordCardDao
@@ -114,9 +119,11 @@ import com.learnrun.core.data.tracking.RunSessionEntity
  * - 14: 012 xp_awards·streak_weeks·streak_state·notification_settings·reminder_schedule·reminder_logs·run_arrivals 표 추가(표만 늘어 AutoMigration).
  * - 15: 014 user_profiles에 friend_notification_receive(기본 1)·friend_share_prompted_at 열과
  *   친구 캐시 friend_code·friends·friend_requests·friend_blocks·friend_sync_state 표 추가(AutoMigration).
+ * - 16: 011 거리 이정표·완료 처리 표시 추가(표만 늘어 AutoMigration).
+ * - 17: 011 주간 체중 안내 소비 표시 추가(표만 늘어 AutoMigration).
  */
 @Database(
-    version = 15,
+    version = 17,
     exportSchema = true,
     views = [CompletedRecordView::class],
     autoMigrations = [
@@ -128,6 +135,8 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 15, to = 16),
+        AutoMigration(from = 16, to = 17),
     ],
     entities = [
         UserEntity::class,
@@ -174,6 +183,7 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         RecordCardEntity::class,
         RunCadenceSummaryEntity::class,
         WeightRecordEntity::class,
+        WeightPaceNoticeEntity::class,
         RunResultViewEntity::class,
         RunCompletionOriginEntity::class,
         XpAwardEntity::class,
@@ -188,10 +198,14 @@ import com.learnrun.core.data.tracking.RunSessionEntity
         FriendRequestEntity::class,
         FriendBlockEntity::class,
         FriendSyncStateEntity::class,
+        DistanceMilestoneEntity::class,
+        MilestoneCompletionEntity::class,
     ],
 )
 @TypeConverters(Converters::class)
 abstract class LearnRunDatabase : RoomDatabase() {
+    abstract fun distanceMilestoneDao(): DistanceMilestoneDao
+
     abstract fun userDao(): UserDao
 
     abstract fun userProfileDao(): UserProfileDao
@@ -235,6 +249,8 @@ abstract class LearnRunDatabase : RoomDatabase() {
     abstract fun completedRecordsDao(): CompletedRecordsDao
 
     abstract fun runCadenceSummaryDao(): RunCadenceSummaryDao
+
+    abstract fun weightPaceNoticeDao(): WeightPaceNoticeDao
 
     abstract fun weightRecordDao(): WeightRecordDao
 

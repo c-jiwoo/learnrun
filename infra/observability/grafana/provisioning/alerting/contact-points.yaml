@@ -1,0 +1,18 @@
+# 016 알림(research R10). Mattermost incoming webhook은 Slack 형식을 받으므로 slack 타입으로 보낸다.
+# URL은 compose가 넘긴 환경 변수에서 읽는다. 회복 알림을 끄지 않는다.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: mattermost
+    receivers:
+      - uid: mattermost
+        type: slack
+        disableResolveMessage: false
+        settings:
+          url: ${MATTERMOST_WEBHOOK_URL}
+          username: Grafana
+          title: |
+            {{ if eq .Status "firing" }}🚨{{ else }}✅{{ end }} {{ .CommonLabels.alertname }}
+          text: |
+            {{ range .Alerts }}{{ .Annotations.summary }}
+            {{ end }}Grafana: http://k15e104:3001 (tailnet)

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LearnRun 시뮬레이터</title>
+  <link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/assets/vendor/uplot/uPlot.min.css">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>LearnRun 시뮬레이터</h1>
+    <span id="connection" class="pill">연결 안 됨</span>
+  </header>
+
+  <section id="login" class="panel">
+    <form id="login-form" autocomplete="off">
+      <label for="token">앱 화면의 접속 토큰</label>
+      <input id="token" type="password" spellcheck="false" required>
+      <button type="submit">연결</button>
+      <p id="login-error" class="error" hidden></p>
+    </form>
+    <p class="hint">토큰은 이 탭의 메모리에만 두고 저장하지 않는다. 새로고침하면 다시 입력한다.</p>
+  </section>
+
+  <main id="dashboard" hidden>
+    <section class="panel" id="status"></section>
+    <section class="panel" id="controls"></section>
+    <section class="panel" id="course"></section>
+    <section class="panel map-panel">
+      <div id="map"></div>
+      <p id="map-note" class="hint"></p>
+    </section>
+    <section class="panel charts">
+      <div id="pace-chart"></div>
+      <div id="heart-chart"></div>
+    </section>
+    <section class="panel">
+      <h2>이벤트 로그</h2>
+      <ol id="log" class="log"></ol>
+    </section>
+  </main>
+
+  <script src="/assets/vendor/leaflet/leaflet.js"></script>
+  <script src="/assets/vendor/uplot/uPlot.iife.min.js"></script>
+  <script src="/assets/app.js"></script>
+  <script src="/assets/map.js"></script>
+  <script src="/assets/charts.js"></script>
+  <script src="/assets/status.js"></script>
+  <script src="/assets/controls.js"></script>
+  <script src="/assets/gpx.js"></script>
+  <script src="/assets/course.js"></script>
+</body>
+</html>

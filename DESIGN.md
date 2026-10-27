@@ -259,6 +259,38 @@ LearnRunTheme {
 
 공용 차트는 기본 높이 `chartHeight`, 선·0 막대 두께 `chartStroke`, 점 지름 `chartMarker`를 쓴다. 축은 `chartStroke`의 절반 두께이며, 축 여백은 `spacing.lg`, 막대 사이 간격은 `spacing.sm`이다. 축 글자는 `typography.caption`·`colors.textSecondary`, 바탕은 `colors.surface`, 축 선은 `colors.textSecondary`를 쓴다. 계열 색은 기존 `primaryText`·`accentText`·`successText`·`cautionText`를 재사용한다. 점 모양(원·사각형·마름모)과 각 점의 설명으로 출처를 구분한다.
 
+009 지표 그래프(`SyncedMetricCharts`)는 같은 차트를 지표별로 위아래로 쌓고, 차트 사이 간격 `spacing.md`, 제목과 차트 사이 `spacing.xs`를 쓴다. 제목은 `typography.label`·`textPrimary`, 커서 시각의 값은 `typography.label`·`textStrong`, 커서 시각 안내는 `typography.caption`·`textSecondary`다. 세로 커서는 `textPrimary` 색에 `chartStroke` 두께다. 값이 없는 지표는 차트 대신 `surface` 바탕에 `spacing.lg` 안쪽 여백으로 "없음"을 쓴다.
+
+배경 띠(`ChartBandColor`)는 새 색을 만들지 않고 아래 토큰을 반투명으로 칠해 띠가 겹쳐도 아래 띠가 보이게 한다. 기본 투명도는 0.6이고, 진한 인터벌 색만 0.24다.
+
+| 띠 | 토큰 | 쓰는 곳(009) |
+| --- | --- | --- |
+| `NEUTRAL` | `surfaceSunken` | 처음 1km |
+| `MUTED` | `cardLip` | 일시정지·멈춘 구간 |
+| `TARGET` | `paceInRange.background` | 목표 페이스 범위(y 범위 띠) |
+| `CAUTION` | `warningBackground` | 맞바람 안내 구간 |
+| `FATIGUE` | `paceFast.background` | 피로 시작 이후 |
+| `INTERVAL_FAST` | `intervalFast` | 인터벌 빠른 구간 |
+| `INTERVAL_EASY` | `intervalEasy` | 인터벌 회복 구간 |
+
+## 웹 어드민(016)
+
+tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 위 토큰으로 만든다. 데스크톱 브라우저(1280px 이상)만 지원한다. 웹 토큰은 `web/app/globals.css`의 `@theme`에 같은 이름(kebab-case)으로 옮긴다.
+
+| 토큰 | 값 | 쓰는 곳 |
+| --- | --- | --- |
+| `adminSidebar` | 240px | 왼쪽 메뉴 폭 |
+| `adminContent` | 1200px | 본문 최대 폭 |
+| `adminRow` | 48px | 표 한 줄 최소 높이. `touchTarget`과 같다 |
+| `adminDialog` | 480px | 확인 다이얼로그 폭 |
+| `successBackground` | #DDF5EA | 성공 배지 바탕 |
+| `dangerBackground` | #FDE7E3 | 실패 배지 바탕 |
+
+- 바탕은 `screen`, 메뉴와 카드·표는 `surface`, 표 머리줄은 `surfaceSunken`, 구분선은 `cardLip`이다. 카드·표 바깥 반경은 `inset`, 배지는 `badge`다.
+- 표는 키캡 그림자 없이 `card` 그림자만 쓴다. 숫자 열은 `font-number`로 오른쪽 정렬한다.
+- 배지 색: 정상·성공은 `successText` on `successBackground`, 탈퇴 대기·주의는 `warningText` on `warningBackground`, 실패는 `cautionText` on `dangerBackground`, 그 밖은 `textStrong` on `surfaceSunken`이다.
+- 메뉴 현재 항목은 `primaryText` on `surfaceTint`다. 버튼은 웹 공용 `Button`(주요·보조·위험)을 쓴다. 위험 버튼은 `danger.start` → `danger.end` 면에 `primary`와 같은 lip 두께(5→2)로 `dangerLip`을 쓰고, 퍼지는 그림자는 넣지 않는다(웹 토큰 `shadow-danger`, `shadow-danger-pressed`).
+
 ## 그림자·키캡
 
 `LearnRunTheme.elevation`의 `Keycap` 값이다. 그림자 색은 알파를 포함한 코드 표기 `0xAARRGGBB`다.

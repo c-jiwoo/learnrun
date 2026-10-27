@@ -40,6 +40,7 @@ class RecordsReadRepositoryImpl
         private val xp: Optional<RecordXpReader>,
         private val summaries: WeeklySummaryReader? = null,
         private val albums: AlbumReader? = null,
+        private val weights: WeightTrendReader? = null,
     ) : RecordsReadRepository {
         override fun pagedList(): Flow<PagingData<RecordListItem>> =
             databases.observeAccount(flowOf(PagingData.empty())) { db, userId ->
@@ -82,7 +83,7 @@ class RecordsReadRepositoryImpl
         override fun observeGrowth(
             axis: Axis?,
             targetDistanceMeters: Double?,
-        ): Flow<GrowthView> = unavailable()
+        ): Flow<GrowthView> = GrowthReader(databases).observe(axis, targetDistanceMeters)
 
         override fun observeAlbumMonths(): Flow<List<YearMonth>> = flow { emitAll(checkNotNull(albums).months()) }
 
@@ -91,7 +92,7 @@ class RecordsReadRepositoryImpl
             page: Int,
         ): Flow<AlbumPage> = flow { emitAll(checkNotNull(albums).page(month, page)) }
 
-        override fun observeWeightTrend(): Flow<WeightTrend> = unavailable()
+        override fun observeWeightTrend(): Flow<WeightTrend> = flow { emitAll(checkNotNull(weights).observe()) }
 
         private fun unavailable(): Nothing = throw UnsupportedOperationException("US1에서는 목록·상세 조회만 제공한다")
 

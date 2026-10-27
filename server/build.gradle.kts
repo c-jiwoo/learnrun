@@ -32,6 +32,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    // 016 관측: 관리 포트(8081)의 /actuator/prometheus를 Prometheus가 긁는다(specs/016-admin-console research R9).
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
@@ -42,6 +45,8 @@ dependencies {
     implementation("mil.nga:tiff:3.0.0")
     // 005 바람 예보의 격자·발표 시각별 캐시(specs/005-pre-run-checkin research §3). 버전은 Spring Boot BOM을 따른다.
     implementation("com.github.ben-manes.caffeine:caffeine")
+    // 014 친구 push. FCM HTTP v1 전송(specs/014-friends research R3). push.provider=fcm일 때만 쓴다.
+    implementation("com.google.firebase:firebase-admin:9.4.3")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")

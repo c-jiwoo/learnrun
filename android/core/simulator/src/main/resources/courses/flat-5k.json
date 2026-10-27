@@ -1,0 +1,114 @@
+{
+  "courseId": "flat-5k",
+  "revision": 1,
+  "name": "5km 평지",
+  "points": [
+    {
+      "lat": 37.5283,
+      "lon": 126.933,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.935835,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.93867,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.941505,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.94434,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.947175,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.95001,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.952845,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.95568,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.958515,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.96135,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.964185,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.96702,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.969855,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.97269,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.975525,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.97836,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.981195,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.98403,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.986865,
+      "altitudeMeters": 8
+    },
+    {
+      "lat": 37.5283,
+      "lon": 126.9897,
+      "altitudeMeters": 8
+    }
+  ],
+  "repeatCount": 1,
+  "sections": []
+}
