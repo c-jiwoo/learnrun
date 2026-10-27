@@ -203,7 +203,7 @@ Epic: S15P31E104-217
 ### Tests for User Story 6
 
 - [x] T069 [P] [US6] `WeightPaceNoticeRule` 단위 테스트: `WEIGHT_TOO_FAST`, `WEIGHT_INSUFFICIENT`(한 주 값 없음, 0·이월 값으로 채우지 않음) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/WeightPaceNoticeRuleTest.kt)
-- [ ] T070 [P] [US6] 주간 칼로리 Room 테스트: `KCAL_WEEK`(830kcal), `KCAL_MISSING`(제외 1개), 기본 체중 사용 표시, `KCAL_FROZEN`(프로필 체중 변경 뒤 합 불변) (android/core/data/src/test/kotlin/com/learnrun/core/data/records/WeeklyCaloriesDaoTest.kt)
+- [x] T070 [P] [US6] 주간 칼로리 Room 테스트: `KCAL_WEEK`(830kcal), `KCAL_MISSING`(제외 1개), 기본 체중 사용 표시, `KCAL_FROZEN`(프로필 체중 변경 뒤 합 불변) (android/core/data/src/test/kotlin/com/learnrun/core/data/records/WeeklyCaloriesDaoTest.kt)
 - [x] T071 [P] [US6] 서버 계약 테스트(Testcontainers): `API_WEIGHT_DUP`, `API_WEIGHT_HC_DUP`, `API_WEIGHT_RANGE`(항목별 422, 나머지 APPLIED), cursor 복원 (server/src/test/java/com/learnrun/weight/WeightApiTest.java)
 - [ ] T072 [P] [US6] Compose UI 테스트: `WEIGHT_MIXED`(점별 출처), `WEIGHT_EMPTY`, `WEIGHT_TOGGLE`(축과 무관한 기본 접힘·사용자 펼침), 감량 안내 같은 주 재진입 시 다시 안 뜸, 직접 입력 dialog 검증 메시지 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/WeightScreenTest.kt)
 
