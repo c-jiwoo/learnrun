@@ -70,6 +70,8 @@ public record ProviderOutput(
 - 요청 형식은 GMS 문서를 따른다. chat completion 형태라면 `system`·`user` 메시지 두 개, 낮은 temperature(초안 0.3), 최대 출력 토큰 제한(초안 200)을 쓴다. 형식이 다르면 adapter 안에서만 바꾼다.
 - 동시 실행 수와 초당 호출 수를 넘는 요청은 adapter 앞의 limiter가 대기시키고, 대기가 hard timeout을 넘으면 `Failure(UNAVAILABLE)`로 본다.
 
+T067 구현 초안은 `gms.base-url`을 **전체 POST endpoint**로 읽고, `Authorization: Bearer` 인증과 `choices[0].message.content` 응답을 사용한다. 이는 실제 GMS 규격을 확인했다는 뜻이 아니다. 모델·인증·요청 형식은 R10 확인 후 adapter 안에서 맞춘다. 리다이렉트는 따르지 않으며 HTTPS만 허용한다(localhost 계약 테스트만 HTTP 허용). endpoint·model·credential의 운영 값은 레포에 추가하지 않는다. `LEARNRUN_FEEDBACK_PROVIDER=fake` 기본값과 미반영 동의 항목 차단을 유지하고, R10 확인 전에는 운영에서 `gms`로 바꾸지 않는다.
+
 ## Fake provider
 
 `FakeFeedbackProvider`는 test와 `fake-feedback` profile에서 주입한다. 응답을 순서대로 꺼내는 script를 받는다. script가 비면 `OK` 기본 응답을 쓴다.

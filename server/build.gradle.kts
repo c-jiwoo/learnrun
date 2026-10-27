@@ -51,6 +51,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.springframework.security:spring-security-test")
+    // 010 GMS adapter의 실제 HTTP timeout·오류 분류를 외부 호출 없이 검사한다(T067).
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testCompileOnly("org.projectlombok:lombok")
     testAnnotationProcessor("org.projectlombok:lombok")
     testImplementation("org.testcontainers:junit-jupiter")
