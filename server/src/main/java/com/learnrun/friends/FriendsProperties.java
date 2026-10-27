@@ -26,7 +26,8 @@ public record FriendsProperties(
     @DefaultValue RequestRate requestRate,
     @DefaultValue CodeMissRate codeMissRate,
     @DefaultValue("https://k15e104.p.ssafy.io/f/") String shareBaseUrl,
-    @DefaultValue ExpiryJob expiryJob) {
+    @DefaultValue ExpiryJob expiryJob,
+    @DefaultValue Push push) {
 
   public FriendsProperties {
     between(friendLimit, 1, Integer.MAX_VALUE, "friend-limit");
@@ -81,6 +82,36 @@ public record FriendsProperties(
         throw new IllegalArgumentException("learnrun.friends.expiry-job.cron이 비어 있다");
       }
       positive(retention, "expiry-job.retention");
+    }
+  }
+
+  /** 친구 push를 보내는 방식. */
+  public enum PushProvider {
+    // 보내지 않고 같은 data를 로그·메모리에만 남긴다(LoggingFriendPushPublisher).
+    LOG,
+    // Firebase Admin SDK HTTP v1로 보낸다. service account가 없으면 기동 때 경고하고 LOG로 돈다.
+    FCM
+  }
+
+  /**
+   * @param provider {@code log} 또는 {@code fcm}
+   * @param credentials Firebase service account JSON 파일 경로 또는 JSON을 base64로 인코딩한 값. 환경 변수 {@code
+   *     LEARNRUN_FRIENDS_FCM_CREDENTIALS}로만 넣고 레포·로그에 남기지 않는다.
+   */
+  public record Push(
+      @DefaultValue("log") PushProvider provider, @DefaultValue("") String credentials) {
+    /** fcm을 골랐고 service account 값이 있다. */
+    public boolean fcmReady() {
+      return provider == PushProvider.FCM && !credentials.isBlank();
+    }
+
+    @Override
+    public String toString() {
+      return "Push[provider="
+          + provider
+          + ", credentials="
+          + (credentials.isBlank() ? "" : "***")
+          + "]";
     }
   }
 
