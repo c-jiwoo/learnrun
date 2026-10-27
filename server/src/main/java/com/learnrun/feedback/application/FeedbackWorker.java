@@ -288,6 +288,8 @@ public class FeedbackWorker {
             read(run.getReport(), Report.class),
             new FeedbackInputAssembler.Extras(stageRunOrdinal(run), experience(run.getUserId())));
     RenderedPrompt prompt = prompts.render(input);
+    // 재배포 전부터 대기하던 요청도 실제 호출·검사에 사용하는 버전을 남긴다.
+    FeedbackRequestEntity.Versions versions = prompts.versions();
     int attempt = request.getAttempts() + 1;
     Instant sentAt = clock.instant();
     transaction.executeWithoutResult(
@@ -297,11 +299,18 @@ public class FeedbackWorker {
                 UPDATE feedback_requests
                 SET input_summary = CASE WHEN purged_at IS NULL THEN CAST(? AS jsonb) ELSE NULL END,
                     consent_id = ?, consent_text_version = ?,
+                    prompt_version = ?, input_items_version = ?, validator_version = ?, coach_rules_version = ?,
+                    provider_name = ?,
                     attempts = attempts + 1, first_sent_at = COALESCE(first_sent_at, ?), last_sent_at = ?
                 WHERE id = ?""",
                 json(input),
                 verdict.consentId(),
                 verdict.consentTextVersion(),
+                versions.prompt(),
+                versions.inputItems(),
+                versions.validator(),
+                versions.coachRules(),
+                provider.name(),
                 sentAt.atOffset(ZoneOffset.UTC),
                 sentAt.atOffset(ZoneOffset.UTC),
                 id));

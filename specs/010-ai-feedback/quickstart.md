@@ -83,6 +83,19 @@ cd android
 
 `FeedbackHiddenTest`는 fake flavor 전용이라 `src/testFake/`에 둔다. `FeedbackResultOrderingTest`는 두 variant에서 지연된 polling 응답·동일/낮은 revision·감춤 해제 차단을 확인한다. `serverDebug` 역시 Android 로컬 테스트이며 실제 서버 HTTP 왕복을 뜻하지 않는다. 결과는 [verification.md](verification.md)에 기록한다.
 
+## US4 서버 자동 검증과 운영자 설정
+
+```bash
+cd server
+./gradlew spotlessCheck test --tests 'com.learnrun.feedback.*' bootJar
+```
+
+테스트는 embedded PostgreSQL에서 실제 migration·JWT 권한·운영 설정 이력·표본 추출과 감춤·90일 정리·상태별 저장 버전을 확인한다. Docker나 실기기는 필요하지 않다. 외부 GMS 호출과 아래 지표의 운영 측정을 대신하지 않는다.
+
+운영자는 `operator.subjects`에 Google subject를 등록한 계정만 허용한다. 환경변수 `OPERATOR_SUBJECTS` 또는 실행 인자 `--operator.subjects=<Google-subject>`로 설정한다. 비어 있으면 일반 로그인 사용자도 운영자 API에서 403을 받는다. 기존 JWT·활성 세션 검증을 그대로 사용하며, 변경 이력에는 원문 subject 대신 SHA-256 해시를 남긴다. 실제 운영 허용 목록은 이 작업에서 설정하지 않았다.
+
+입력 항목과 동의 문구 버전이 다르면 기동 시 생성을 중지하고, worker의 외부 호출과 운영자 재개 요청도 차단한다. 실제 동의 문구 개정은 별도 작업이다.
+
 ## 지표 확인
 
 - SC-001: `resultOpenedAt`이 있는 run 중 `shownOnResultAt - resultOpenedAt ≤ 8초` 비율(결과 화면 진입부터 문장 표시까지). 원인 분석용으로 서버 기준 `displayOnResult=true` 비율과 서버 반영 지연(`feedback_requests.createdAt - run 종료`)을 따로 본다.

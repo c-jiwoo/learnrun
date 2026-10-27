@@ -30,7 +30,7 @@
 | status | FeedbackStatus | 아래 상태 전이. `HIDDEN`은 결과에만 있다. |
 | consentId, consentTextVersion | Id?, String? | 판정에 쓴 `AI_FEEDBACK` 동의 행과 문구 버전. `NO_CONSENT`면 null 가능. |
 | inputSummary | FeedbackInput? | [contracts/feedback-provider.md](contracts/feedback-provider.md)의 허용 필드만. JSONB. 동의 실패면 만들지 않는다. 보관 기간 후 또는 동의 철회 후 null. |
-| promptVersion, inputItemsVersion, validatorVersion, coachRulesVersion | String | 생성 당시 버전. 판정 기준 버전(FR-021). |
+| promptVersion, inputItemsVersion, validatorVersion, coachRulesVersion | String | 요청 생성 시 초기화하고 외부 호출 직전에 실제 사용 버전으로 갱신한다. 재배포 전 대기 요청도 실제 처리한 기준을 남긴다(FR-021). 이미 완료된 요청의 버전은 새 배포로 바꾸지 않는다. |
 | attempts | Int | 0~2. 외부 호출 시도 수. |
 | createdAt | Instant | report 커밋 뒤 요청 행 생성 트랜잭션 시각. 보강 요청이면 그 요청 행 생성 시각. |
 | firstSentAt, lastSentAt, completedAt | Instant? | 첫·마지막 외부 호출과 최종 상태 시각. |
