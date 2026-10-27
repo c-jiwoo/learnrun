@@ -76,6 +76,10 @@ class LearnRunApplication :
     @Inject
     lateinit var heartRateBackfillListener: com.learnrun.feature.fatigue.HeartRateBackfillListener
 
+    // 007 구간 심박 비율 재계산. 013 보충 알림을 008과 같이 받는다.
+    @Inject
+    lateinit var intervalHeartRateBackfillListener: com.learnrun.feature.interval.IntervalHeartRateBackfillListener
+
     // 013: 앱을 열 때 Health Connect 체중을 011 추이와 프로필로 넘긴다(US4).
     @Inject
     lateinit var healthConnectStartupSync: HealthConnectStartupSync
@@ -116,6 +120,7 @@ class LearnRunApplication :
         fatigueSession.install()
         engagementStartup.install()
         heartRateBackfillListener.install()
+        intervalHeartRateBackfillListener.install()
         healthConnectStartupSync.install()
         watchBackfillStartup.install()
         watchRetryCollector.install()
