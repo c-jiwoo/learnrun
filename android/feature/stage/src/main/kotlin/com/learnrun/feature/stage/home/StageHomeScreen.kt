@@ -289,7 +289,10 @@ private fun HomeScene(
                     }
                 }
             val sheetTop = fullHeight - with(density) { sheetHeight.toDp() }
-            val bottomMax = (fullHeight - bandTop - StageIslandsDefaults.MinHeight - spacing.section).coerceIn(0.dp, fullHeight * BOTTOM_MAX_FRACTION)
+            // 섬 띠 최소 높이를 남긴 나머지를 안내에 준다. 아주 작은 화면에서도 안내가 읽히게 화면의 일정 비율은 남긴다.
+            val bottomMax =
+                (fullHeight - bandTop - StageIslandsDefaults.MinHeight - spacing.section)
+                    .coerceIn(fullHeight * BOTTOM_MIN_FRACTION, fullHeight * BOTTOM_MAX_FRACTION)
             val pick = if (focus == null) pickFor(plan, card) else null
             StageIslands(
                 center = islandSpec(plan, center, flags),
@@ -419,8 +422,9 @@ private fun HomeScene(
     }
 }
 
-// 아래 안내가 차지할 수 있는 화면 높이 비율
+// 아래 안내가 차지할 수 있는 화면 높이 비율(최대, 섬 띠를 남기려고 줄일 때의 최소)
 private const val BOTTOM_MAX_FRACTION = 0.6f
+private const val BOTTOM_MIN_FRACTION = 0.3f
 
 private fun roleOffset(role: StageIslandRole) =
     when (role) {
