@@ -1,6 +1,6 @@
 # Data Model: 내부망 전용 어드민 콘솔
 
-새 표는 두 개(`operator_sessions`, `admin_audit_log`)다. 유저 요약과 현황 지표는 기존 표에서 읽기만 하고 저장하지 않는다. migration 번호는 dev 마지막 정수 다음으로 한다(작성 시점 V30 → `V31__admin_console.sql`). 구현 때 dev에 다른 spec이 V31을 먼저 넣었으면 다음 번호로 올린다.
+새 표는 두 개(`operator_sessions`, `admin_audit_log`)다. 유저 요약과 현황 지표는 기존 표에서 읽기만 하고 저장하지 않는다. migration 번호는 dev 마지막 정수 다음으로 한다. 011이 V31을 먼저 써서 `V32__admin_console.sql`이다(tasks T046).
 
 ## 1. operator_sessions
 
