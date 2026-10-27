@@ -168,11 +168,11 @@ Epic: S15P31E104-250
 **Purpose**: 다른 spec 문서 반영, 측정, 확인 필요 항목 정리, 전체 검증
 
 - [ ] T066 [P] 001 공통 계약 1.2.0 문서 반영: `UserProfile.friendNotificationReceive`·`friendSharePromptedAt`를 001 data-model 2절과 openapi `UserProfile`(required에 넣지 않음)에 추가, research 11절에 1.2.0 한 줄. 001 담당 확인 뒤 (specs/001-foundation/data-model.md, specs/001-foundation/contracts/openapi.yaml, specs/001-foundation/research.md)
-- [ ] T067 [P] 개인정보 회귀 테스트: 친구 API 응답·FCM payload 어디에도 기록·위치·경로·체중·심박·체크인 필드가 없음을 schema와 직렬화 결과로 검사(spec FR-023, SC-004) (server/src/test/java/com/learnrun/friends/FriendPrivacyTest.java)
-- [ ] T068 [P] 측정 로그: 요청 생성에 `source`(MANUAL/LINK)와 코드 화면 진입부터 요청까지 시간(SC-001), 알림 판정에 `checkedAt - runs.updated_at`·FCM 응답 시각(SC-002)을 구조화 로그로 남긴다. 닉네임·코드 원문은 남기지 않는다 (server/src/main/java/com/learnrun/friends/notify/FriendRunNotifier.java, server/src/main/java/com/learnrun/friends/request/FriendRequestService.java)
+- [x] T067 [P] 개인정보 회귀 테스트: 친구 API 응답·FCM payload 어디에도 기록·위치·경로·체중·심박·체크인 필드가 없음을 schema와 직렬화 결과로 검사(spec FR-023, SC-004) (server/src/test/java/com/learnrun/friends/FriendPrivacyTest.java)
+- [x] T068 [P] 측정 로그: 요청 생성에 `source`(MANUAL/LINK)와 코드 화면 진입부터 요청까지 시간(SC-001), 알림 판정에 `checkedAt - runs.updated_at`·FCM 응답 시각(SC-002)을 구조화 로그로 남긴다. 닉네임·코드 원문은 남기지 않는다 (server/src/main/java/com/learnrun/friends/notify/FriendRunNotifier.java, server/src/main/java/com/learnrun/friends/request/FriendRequestService.java)
 - [ ] T069 Play Install Referrer 연결: 첫 실행 때 `referrer`의 `friend_code`를 `PendingFriendCodeStore`에 넣는다. Play 배포 채널이 정해진 뒤에만 한다(research R5 확인 필요). 의존성은 version catalog에 고정 (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/InstallReferrerFriendCodeReader.kt, android/gradle/libs.versions.toml)
 - [ ] T070 App Links 검증: 배포 서명 키가 정해지면 `assetlinks.json`에 SHA-256을 넣고 `adb shell pm verify-app-links`로 확인(research R5 확인 필요) (infra/nginx/static/.well-known/assetlinks.json)
-- [ ] T071 `AppFeatureFlags.friendsEnabled` 켜는 기준 정리: debug는 켜고 release는 MVP2 출시 결정 때 켠다 (android/app/src/main/kotlin/com/learnrun/app/AppFeatureFlags.kt)
+- [x] T071 `AppFeatureFlags.friendsEnabled` 켜는 기준 정리: debug는 켜고 release는 MVP2 출시 결정 때 켠다 (android/app/src/main/kotlin/com/learnrun/app/AppFeatureFlags.kt)
 - [ ] T072 quickstart 1~35 전체 실행과 결과 기록(기기·서버 버전, 실패 항목) (specs/014-friends/quickstart.md)
 
 ---
@@ -207,6 +207,7 @@ Epic: S15P31E104-250
 - **nginx 공개 경로**: 001 T182가 서비스 도메인 `learn-run.run`의 `infra/nginx/learnrun-domain.conf`에 014 자리를 남겨, T041의 `/f/`와 `/.well-known/assetlinks.json`을 그 server 블록에 넣었다. SSAFY 주소(`learnrun.conf`)에는 두지 않는다. App Link host도 `learn-run.run`이다.
 - **디자인**: `docs/design/screens.md`에 친구 화면 노드가 없다(T004).
 - **로그아웃 때 push 기기 삭제(T075)**: 001 로그아웃이 인증 token을 먼저 지워 앱이 `DELETE /me/push-devices/{deviceId}`를 보낼 수 없다. 그래서 로그아웃하면 이 기기 FCM token을 지우고(`FirebaseMessaging.deleteToken`), 서버는 다음 전송의 `UNREGISTERED`로 행을 지운다. 그 사이 도착한 메시지는 앱이 accountHint로 버린다. 001 로그아웃 흐름에 "token 삭제 전 콜백"이 생기면 `DELETE`로 바꾼다(001 담당 확인).
+- **012 테스트 수정(T062)**: 012 `EngagementMigrationTest`가 "push_devices 표가 없다"를 전체 migration 뒤에 검사해 014 `V31__push_devices.sql`과 부딪혔다. 012가 이 표를 만들지 않는다는 원래 뜻대로 V27까지 올린 DB에서만 검사하게 그 한 줄만 고쳤다(012 담당에게 알림).
 
 ### Within Each User Story
 
