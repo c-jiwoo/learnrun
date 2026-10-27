@@ -78,10 +78,25 @@ class UserDatabaseProvider(
     internal suspend fun <T : Any> withOpened(
         opened: OpenedDatabase,
         block: suspend () -> T,
-    ): T? =
-        mutex.withLock {
+    ): T? {
+        if (this.opened.value !== opened) return null
+        val nestedTransaction =
+            if (!opened.database.isOpen) {
+                false
+            } else {
+                try {
+                    opened.database.inTransaction()
+                } catch (_: IllegalStateException) {
+                    false
+                }
+            }
+        // 002 온보딩은 이미 Room 트랜잭션 안에서 부른다. 이때 provider 잠금을 기다리면
+        // provider → Room 순서로 저장하는 동기화와 잠금 순서가 뒤집힌다.
+        if (nestedTransaction) return if (this.opened.value === opened) block() else null
+        return mutex.withLock {
             if (this.opened.value !== opened) null else block()
         }
+    }
 
     data class OpenedDatabase(
         val userId: Id,
