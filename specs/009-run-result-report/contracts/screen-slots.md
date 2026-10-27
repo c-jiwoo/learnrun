@@ -33,14 +33,14 @@
 
 ### `AI_FEEDBACK` — 010
 
-`AiFeedbackSlot(state: HIDDEN | WAITING | READY | EXPIRED, sentences: List<String>, feedbackId: Id?)`.
+`AiFeedbackSlot(state: HIDDEN | WAITING | READY | EXPIRED, sentences: List<String>, feedbackId: Id?, helpful: Boolean = false)`.
 
 - `HIDDEN`: 동의 없음·철회. 블록을 그리지 않는다.
 - `WAITING`: 요청 후 8초 이내. 자리 높이를 고정하지 않고 작은 대기 표시만 둔다.
-- `READY`: 1~2문장. 반응 버튼("도움이 됐어요")은 010이 이 자리 안에 둔다.
+- `READY`: 1~2문장. 반응 버튼("도움이 됐어요")은 010이 이 자리 안에 둔다. 저장된 `helpful=true`이면 버튼을 비활성화한다. 009 ViewModel은 `AiFeedbackSource.markHelpful(runId)`로 010 저장소에 전달하며, 저장 실패는 재시도 안내로 알린다.
 - `EXPIRED`: 8초가 지났다. 결과 화면에서는 접고, 늦게 온 문장은 011 상세에서만 보인다(010 FR-014).
 
-009는 `FeedbackRepository.observe(runId)`를 관찰해 이 모델로 바꾼다.
+010 `FeedbackAiSource`가 `FeedbackRepository.observe(runId)`를 이 모델로 바꾸고, 009는 공용 `AiFeedbackSource.observe(runId)`를 관찰한다. 기본 source의 `markHelpful`는 실패를 반환하며, 저장소가 없는 상태를 성공으로 처리하지 않는다.
 
 ### `XP` — 012
 
