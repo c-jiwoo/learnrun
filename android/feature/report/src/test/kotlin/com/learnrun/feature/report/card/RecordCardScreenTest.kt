@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -189,15 +191,16 @@ class RecordCardScreenTest {
     }
 
     @Test
-    fun `비교 문구 넣기를 켜면 카드에 011 문구가 더해지고 그 문구로 저장한다`() {
+    fun `비교 문구를 켜면 카드에 011 문구가 더해지고 그 문구로 저장한다`() {
         val vm = viewModel()
         host(vm, pickAnswer = "content://media/picker/0/photo/1")
 
         composeRule.onNodeWithTag(RecordCardTestTags.PICK).performScrollTo().performClick()
         composeRule.onAllNodesWithText(phrase.text).assertCountEquals(0)
-        composeRule.onNodeWithText("비교 문구 넣기").performScrollTo().performClick()
+        // 비교 문구 줄은 스위치다.
+        composeRule.onNodeWithTag(RecordCardTestTags.COMPARISON).assertIsOff().performScrollTo().performClick()
         composeRule.onNodeWithText(phrase.text).assertExists()
-        composeRule.onNodeWithText("비교 문구 빼기").assertExists()
+        composeRule.onNodeWithTag(RecordCardTestTags.COMPARISON).assertIsOn()
 
         drawFrame()
         composeRule.onNodeWithTag(RecordCardTestTags.SHARE).performScrollTo().performClick()
