@@ -44,3 +44,71 @@ gradlew.bat :app:testFakeDebugUnitTest
 - 독립 리뷰는 동일 코드의 실행 로그·XML과 실제 생성된 Hilt binding, 소유 spec·호출 경로를 확인했고 필수 지적은 없었다. 리뷰어가 Gradle을 다시 실행한 것은 아니다.
 - 로컬 하네스의 검증·리뷰 코드 해시를 내보낼 세 Kotlin 파일과 대조해 일치를 확인했다. 이 문서는 제품 저장소 밖 하네스의 상태·실행 기록을 포함하지 않는다.
 - 전체 CI·Android lint 전체·실기기·서버 통합·사용자 테스트는 실행하지 않았다. T096은 이번 연결 범위만 확인했고, T097~T103을 완료 처리하지 않는다. 기존 선행 MR의 통합과 CI는 담당 세션에서 이어서 확인한다.
+
+## 2026-10-27: Phase 10 후속 검증
+
+### T102: 사용자 테스트 진입점
+
+- `app/src/fakeDebug`의 **나의 기록 테스트** 런처가 기존 `RecordsListRoute`와 `LearnRunTheme`을 사용한다. 고정 `WEEK_4_OF_3`의 run·stage·주간 안내를 별도 메모리 Room에 저장하고 실제 조회로 헤더·요약을 채운다. 런처에 정답을 미리 쓰지 않는다.
+- `:records_debug` 전용 프로세스의 Application 생성만 분리했다. 같은 fakeDebug의 일반 실행은 기존 Application 생성으로 위임한다. `RecordsDebugEntryTest`는 manifest 등록·프로세스·factory의 두 분기와 실제 헤더·요약 표시를 검사한다. 실제 기기의 프로세스 실행은 아직 검증하지 않았다.
+- 필요한 Room은 기존 고정 버전 2.8.5를 `fakeDebugImplementation`에만 추가했다. 조합 variant의 구성을 먼저 등록하고 저장소 Gradle로 app 잠금 정보만 갱신했다. 의존성 버전 업그레이드는 없다.
+- `RecordsDebugEntryTest` 1건과 기존 `RecordsListDetailTest`·`WeeklySummaryTest`·`GrowthScreenTest`·`CumulativeDistanceCardTest` 34건, **총 35건 통과, 실패·오류·건너뜀 0건**. `:app:compileServerDebugKotlin`, `:app:processServerReleaseMainManifest`, `:app:ktlintCheck`와 생성된 serverRelease manifest에서 진입점 부재 확인도 통과했다.
+- 동일 코드의 독립 리뷰는 필수 지적 없이 통과했다. 하네스 승인 export와 로컬 반영 파일의 해시가 일치한다. 처음 실패한 컴파일·설정 실행은 완료 근거로 사용하지 않았다.
+- 실행 명령(android 디렉터리, JDK 21·저장소 wrapper 9.8.1):
+
+```text
+gradlew.bat :app:testFakeDebugUnitTest --tests *RecordsDebugEntryTest*
+  :feature:records:testDebugUnitTest --tests *RecordsListDetailTest*
+  --tests *WeeklySummaryTest* --tests *GrowthScreenTest* --tests *CumulativeDistanceCardTest*
+  :app:compileServerDebugKotlin :app:processServerReleaseMainManifest :app:ktlintCheck
+  --continue --max-workers=2 --no-daemon --console=plain
+```
+
+- SC-005의 5명 이상 사용자 테스트·응답 시간 측정은 **미실시**다. 진입점 준비 완료를 사용성 기준 통과나 T103 전체 검증 완료로 보지 않는다.
+
+### T101: 문구·차트 접근성 점검
+
+- `RecordText`·목록·상세에서 spec 문구 네 종류를 확인했다. 요약은 단위를 포함한 `BarChart` 설명을, 성장세는 날짜·값·계열을 구분하는 `LineChart` 설명을 공용 `ChartFrame` semantics에 전달한다. 정적 화면 문구에 의료·영양 진단이나 익명 처리 주장은 없다.
+- 선행 !196의 체중 화면·리소스도 읽기 전용으로 대조했다. 칼로리의 추정·기본 체중 근거, 출처 구분·단위·일별 차트 설명, 확정된 체중 변화 안내가 있다. 확인한 `6509b136` 이후 최종 원격 `9c37ff3695ef96e22ed61f850d41365e7fcfbc5e`에서도 해당 두 파일은 동일하다. 이를 확인하려고 선행 브랜치를 로컬에 병합하거나 CI를 다시 실행하지 않았다.
+- 수정할 문구가 없어 문자열 일괄 이동이나 상수 반복 테스트를 추가하지 않았다. 위 35건에 포함된 기존 목록/상세·요약·성장·누적 거리 화면 회귀를 사용했다. 체중 화면의 최종 통합·기기 확인이나 동적 AI 문장의 검증까지 수행했다는 뜻은 아니다.
+
+### T096: 실제 port 연결과 비동기 축하
+
+- 004 주간 안내, 003 미완료 측정·선택 경로, 009 카드·체감 강도·지표·거리 측정, 010 피드백은 실제 구현을 읽는 경로를 확인했다. fixture의 fake와 화면 뼈대용 optional 분기는 테스트에 남기고 실제 앱에서는 실제 binding을 사용한다.
+- 남아 있던 009의 빈 이정표 provider와 별도 runtime interface·모델을 제거했다. 이전 import 위치의 typealias는 공유 `core/domain/records` 타입을 가리키며, Hilt도 같은 port를 사용한다. 카드에는 `ComparisonPhraseFormatter`가 만든 `displayValue`를 그대로 저장한다.
+- 첫 조회 뒤 완료 이벤트 처리나 짧은 기록 보관으로 이정표가 생기면 축하가 누락되던 경로를 고쳤다. 열린 결과 화면은 후속 방출도 관찰하고, 이미 표시한 배너·축하 이력의 멱등성과 RECORDS 재열람 제외를 유지한다. 임의 지연·polling·새 테이블은 추가하지 않았다.
+- 기존·보강한 009 `CelebrationTest`·`ResultViewModelTest`·`RecommendationTest`·`RecordCardScreenTest` **68건 통과**. `compileDebugAndroidTestKotlin`과 report ktlint도 통과했다. report 잠금파일은 기존 dependency 좌표·버전은 유지하고 기기 테스트 구성의 누락된 소속만 보완했다.
+- 코드·로그·XML을 대조한 독립 리뷰에서 필수 지적은 없다. 앞선 검증용 clone에는 !216의 XP binding이 없어 T096 일부로 판정했다. 최종 로컬 대상에는 !216의 승인된 `4587c2fd`를 포함했고, 그 실제 XP 조회와 이번 연결을 함께 컴파일·테스트했다. 이 최종 조합을 근거로 T096을 완료 체크한다. 원격 선행 MR이 병합됐다는 뜻은 아니다.
+
+### T097: 결과 화면과 011 저장소 연동
+
+- app의 실제 `reportGraph` 결과 화면 wrapper에서 로그인한 계정·유효 runId에 `markSeen(RESULT_SCREEN)`을 호출한다. placeholder·잘못된 UUID·로그아웃에서는 쓰지 않고, 재진입은 기존 열람 행을 유지한다.
+- `RecordsReportIntegrationTest` 2건은 실제 NavHost·Room 열람 표시와 실제 이정표 저장소 → 009 축하·카드 ViewModel → 카드 저장의 연결을 검사한다. formatter 문장과 저장 카드 문장이 같고, 축하 시각·outbox는 중복되지 않는다. 비동기 조회는 main 큐를 진행시켜 기다리며 단언을 제거하거나 product 동작을 바꾸지 않았다.
+- 위 2건과 기존 app 내비게이션 9건, **총 11건 통과**. 결과 route의 본문은 가벼운 콜백을 사용하므로 전체 결과 화면·실기기 E2E를 검증했다고 보지 않는다. 새 테스트를 계획의 androidTest 경로에 중복 생성하지 않고 기존 Robolectric app 테스트 위치를 사용했다.
+
+### T098: 기존 실제 복원·워치 회귀의 완료 반영
+
+- `RunCompletedSubscriberTest` 5건과 `DistanceMilestoneRepositoryTest` 9건을 재사용했다. 실제 001 `RunRepositoryImpl`의 완료·복원 알림과 영속 출처, 재시작 복구를 통해 RESTORE 열람·새 결과 제외, 복원 이정표 0건, LOCAL_FINISH/WATCH_TRANSFER 평가, 중복·계정 격리를 확인했다.
+- 14건 모두 실패·오류·건너뜀 없이 통과했다. 명세에 예시로 적힌 별도 파일을 만들기 위해 같은 검사를 복제하지 않았고 tasks 경로를 실제 파일에 맞췄다. HTTP 전체 복원이나 실제 워치 기기 전송을 끝까지 실행한 E2E와는 구분한다.
+
+### T100: 과거 기록 불변성
+
+- 실제 Room의 `RecordsImmutabilityTest`는 현재 체중을 실제 체중 저장소로 바꾸고 프로필의 축·목표 상태, 현재 단계·사다리와 조회 시간대를 바꾼 뒤에도 기존 run의 시작 조건·목표·소속 날짜/주·칼로리와 조회 결과가 보존됨을 확인한다.
+- 기존 `WeeklySummaryDaoTest`의 지연 워치·재전송·같은 시각 다른 id·가중 평균 Golden, `DistanceMilestoneRepositoryTest`의 원본 보존·중복 축하/outbox, `RecordDetailAssemblerTest`를 함께 사용한다. 새 임시 대역의 Kotlin inline 인자 메서드 처리 오류는 테스트에서 고쳤고 제품 피드백 API를 바꾸지 않았다.
+- core:data의 위 묶음과 복원 회귀를 합쳐 **39건 통과**했다. 앞서 실패한 실행을 이 코드의 통과 근거로 쓰지 않았다.
+
+### 최종 조합과 남은 범위
+
+- 연동 checkpoint는 app 11건·report 68건·core:data 39건, 총 118건 통과했다. debug checkpoint의 35건과 각각 동일 코드 해시의 독립 리뷰를 확인했다. 두 승인 export의 파일 해시가 최종 로컬 대상과 일치한다.
+- !216의 승인된 XP 연결과 두 후속 결과를 합친 로컬 대상에서 app의 `EngagementRecordsXpIntegrationTest` 2건·`RecordsGraphIntegrationTest` 1건·`RecordsReportIntegrationTest` 2건·`RecordsDebugEntryTest` 1건, **6건을 추가 실행해 통과**했다. `:app:compileServerDebugKotlin`·`:app:ktlintCheck`도 통과했고 실행 중 source 변경은 없었다. 이전 checkpoint의 결과로 새 조합의 통과를 대신하지 않았다.
+- 최종 추가 명령(android 디렉터리):
+
+```text
+gradlew.bat :app:testFakeDebugUnitTest --tests *RecordsReportIntegrationTest*
+  --tests *RecordsDebugEntryTest* --tests *EngagementRecordsXpIntegrationTest*
+  --tests *RecordsGraphIntegrationTest* :app:compileServerDebugKotlin :app:ktlintCheck
+  --max-workers=2 --no-daemon --console=plain
+```
+
+- **T099·T103은 미완료**다. 선행 !196·!203의 통합 뒤 실제 체중 입력 경로와 네 범주 전체 실행을 마무리해야 한다. 002 계약에서 후속 체중 목표 제공을 조건으로 둔 GOAL_CHANGE 경로도 현재 지원 범위와 대조해야 하며, 이를 위해 P2 체중 목표를 임의로 새로 구현하지 않았다.
+- 전체 CI·전체 Android lint·실기기 프로세스/워치·서버 통합·성능·SC-005 사용자 테스트는 이번 후속의 완료 근거에 포함하지 않았다. T046 과거 결측 DB 호환은 승인된 보류를 유지한다. Phase 10/Jira227 전체 완료나 원격 병합을 뜻하지 않는다.
