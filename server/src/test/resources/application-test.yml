@@ -15,3 +15,7 @@ learnrun:
       enabled: false
     fake:
       record-prompts: true
+  # 014: 테스트는 정리 job을 직접 호출한다.
+  friends:
+    expiry-job:
+      cron: "-"
