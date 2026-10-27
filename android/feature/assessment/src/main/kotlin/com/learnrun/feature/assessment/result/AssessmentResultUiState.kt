@@ -25,5 +25,7 @@ sealed interface AssessmentResultUiState {
         val reason: InvalidReason?,
         val advice: InvalidAdvice,
         val firstMeasurement: Boolean = true,
+        // true면 새 측정이 아니라 현재 결과의 저장을 다시 시도한다. 연속 무효 집계는 저장 성공 뒤에만 쓴다.
+        val saveFailed: Boolean = false,
     ) : AssessmentResultUiState
 }

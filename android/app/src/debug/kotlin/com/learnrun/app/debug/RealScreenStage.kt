@@ -115,6 +115,7 @@ private fun result(
         onExertionSelected = { state = state.copy(selectedExertion = it) },
         onNext = {},
         onRetry = {},
+        onRetrySave = {},
         modifier = modifier,
     )
 }
@@ -158,6 +159,7 @@ private fun invalid(
         onExertionSelected = {},
         onNext = {},
         onRetry = {},
+        onRetrySave = {},
         modifier = modifier,
     )
 }

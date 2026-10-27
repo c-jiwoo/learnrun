@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -55,7 +57,8 @@ fun IntervalResultSection(
     val watch = summary.maxHeartRate != null
     val work = intervals.filter { it.kind == SegmentKind.FAST || it.kind == SegmentKind.RECOVERY }.sortedBy { it.index }
     LearnRunCard(modifier = modifier.fillMaxWidth().testTag(IntervalResultSectionTestTags.SECTION)) {
-        Text(text = stringResource(R.string.interval_result_title), color = colors.textPrimary, style = LearnRunTheme.typography.headline)
+        Text(text = stringResource(R.string.interval_result_title), color = colors.textPrimary, style = LearnRunTheme.typography.title)
+        HorizontalDivider(modifier = Modifier.padding(top = spacing.md), color = colors.line)
         Column(modifier = Modifier.padding(top = spacing.sm)) {
             work.forEach { interval ->
                 val repetition = work.count { it.kind == interval.kind && it.index <= interval.index }
@@ -104,16 +107,40 @@ private fun SegmentBar(
     val typography = LearnRunTheme.typography
     val spacing = LearnRunTheme.spacing
     val ratio = interval.inRangeTimeRatio
+    val time = LocalTimeFormatter.current
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = spacing.xs).testTag(IntervalResultSectionTestTags.bar(interval.index)),
+        modifier = Modifier.fillMaxWidth().padding(vertical = spacing.sm).testTag(IntervalResultSectionTestTags.bar(interval.index)),
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = label, color = colors.textPrimary, style = typography.label, modifier = Modifier.weight(1f))
+            // 구간 이름은 빠른 구간이면 주요 색 알약, 회복 구간이면 옅은 알약에 쓴다.
+            val fast = interval.kind == SegmentKind.FAST
+            Text(
+                text = label,
+                color = if (fast) colors.primaryText else colors.textStrong,
+                style = typography.labelSmall,
+                maxLines = 1,
+                modifier =
+                    Modifier
+                        .widthIn(min = LearnRunTheme.sizes.choiceTile)
+                        .clip(LearnRunTheme.shapes.badge)
+                        .background(if (fast) colors.surfaceTint else colors.surfaceSunken)
+                        .padding(horizontal = spacing.sm, vertical = spacing.xxs),
+            )
+            Text(
+                text = interval.averagePaceSecPerKm?.let(time::pace) ?: stringResource(R.string.interval_result_no_value),
+                color = colors.textPrimary,
+                style = typography.numberSmall,
+                maxLines = 1,
+                modifier = Modifier.widthIn(min = LearnRunTheme.sizes.iconTile),
+            )
+            Box(Modifier.weight(1f)) {
+                if (!interval.excluded && ratio != null) RatioBar(ratio, barColorOf(interval.kind))
+            }
             // 판정 제외 구간에도 심박 비율을 보인다. 제외는 GPS·멈춤 때문이고 심박 분모는 구간 이동 시간이라 무관하다(data-model 3절).
             if (watch && interval.startedAt != null) {
                 heartRateText(interval.inHeartRateRangeRatio, heartRateFilling)?.let { text ->
@@ -144,7 +171,6 @@ private fun SegmentBar(
                 }
             }
         }
-        if (!interval.excluded && ratio != null) RatioBar(ratio, barColorOf(interval.kind))
         if (interval.adjusted) AdjustedRow(interval)
     }
 }
@@ -159,7 +185,7 @@ private fun RatioBar(
     Box(
         Modifier
             .fillMaxWidth()
-            .height(LearnRunTheme.sizes.progressBar)
+            .height(LearnRunTheme.sizes.runProgressBar)
             .clip(shape)
             .background(LearnRunTheme.colors.surfaceSunken),
     ) {

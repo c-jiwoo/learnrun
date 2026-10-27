@@ -51,7 +51,9 @@ class FirstLadderFlowTest {
     @Test
     fun resultShowsThreeValuesAndFiveExertionFaces() {
         composeRule.setContent {
-            LearnRunTheme(darkTheme = false) { AssessmentResultScreen(state = valid, onExertionSelected = {}, onNext = {}, onRetry = {}) }
+            LearnRunTheme(darkTheme = false) {
+                AssessmentResultScreen(state = valid, onExertionSelected = {}, onNext = {}, onRetry = {}, onRetrySave = {})
+            }
         }
 
         composeRule.onNodeWithText("버틴 시간").assertIsDisplayed()
@@ -79,6 +81,7 @@ class FirstLadderFlowTest {
                     },
                     onNext = { next++ },
                     onRetry = {},
+                    onRetrySave = {},
                 )
             }
         }

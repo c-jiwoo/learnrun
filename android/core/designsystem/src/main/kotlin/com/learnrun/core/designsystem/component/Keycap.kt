@@ -18,7 +18,7 @@ import com.learnrun.core.designsystem.theme.Keycap
  * DESIGN.md `그림자·키캡`. 면 아래에 같은 모양의 [lipColor]를 [Keycap.lip]만큼 내려 깔고 그 아래에 퍼지는 그림자를 둔다.
  * lip과 그림자는 레이아웃 크기에 들어가지 않고 면 아래로 그려진다. 면은 이 modifier 뒤에 background로 칠한다.
  */
-internal fun Modifier.keycap(
+fun Modifier.keycap(
     shape: Shape,
     lipColor: Color,
     keycap: Keycap,

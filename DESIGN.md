@@ -379,6 +379,20 @@ LearnRunTheme {
 
 공용 차트는 기본 높이 `chartHeight`, 선·0 막대 두께 `chartStroke`, 점 지름 `chartMarker`를 쓴다. 축은 `chartStroke`의 절반 두께이며, 축 여백은 `spacing.lg`, 막대 사이 간격은 `spacing.sm`이다. 축 글자는 `typography.caption`·`colors.textSecondary`, 바탕은 `colors.surface`, 축 선은 `colors.textSecondary`를 쓴다. 계열 색은 기존 `primaryText`·`accentText`·`successText`·`cautionText`를 재사용한다. 점 모양(원·사각형·마름모)과 각 점의 설명으로 출처를 구분한다.
 
+009 지표 그래프(`SyncedMetricCharts`)는 같은 차트를 지표별로 위아래로 쌓고, 차트 사이 간격 `spacing.md`, 제목과 차트 사이 `spacing.xs`를 쓴다. 제목은 `typography.label`·`textPrimary`, 커서 시각의 값은 `typography.label`·`textStrong`, 커서 시각 안내는 `typography.caption`·`textSecondary`다. 세로 커서는 `textPrimary` 색에 `chartStroke` 두께다. 값이 없는 지표는 차트 대신 `surface` 바탕에 `spacing.lg` 안쪽 여백으로 "없음"을 쓴다.
+
+배경 띠(`ChartBandColor`)는 새 색을 만들지 않고 아래 토큰을 반투명으로 칠해 띠가 겹쳐도 아래 띠가 보이게 한다. 기본 투명도는 0.6이고, 진한 인터벌 색만 0.24다.
+
+| 띠 | 토큰 | 쓰는 곳(009) |
+| --- | --- | --- |
+| `NEUTRAL` | `surfaceSunken` | 처음 1km |
+| `MUTED` | `cardLip` | 일시정지·멈춘 구간 |
+| `TARGET` | `paceInRange.background` | 목표 페이스 범위(y 범위 띠) |
+| `CAUTION` | `warningBackground` | 맞바람 안내 구간 |
+| `FATIGUE` | `paceFast.background` | 피로 시작 이후 |
+| `INTERVAL_FAST` | `intervalFast` | 인터벌 빠른 구간 |
+| `INTERVAL_EASY` | `intervalEasy` | 인터벌 회복 구간 |
+
 `avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 설정 하위 화면 머리 소품은 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 권한 소품은 `settingsObjectLarge`, 계정 삭제 시트의 휴지통은 `settingsObjectSmall`을 쓴다.
 
 `recordScene`은 기록 탭 누적 거리 카드의 그림 칸 높이, `recordHero`는 기록 상세 위쪽 섬 칸 높이, `recordBlock`은 기록 탭 이번 주 카드의 달린 날 블록 크기다.

@@ -301,6 +301,7 @@ private fun figmaResult(name: String) =
             onExertionSelected = { state = state.copy(selectedExertion = it) },
             onNext = {},
             onRetry = {},
+            onRetrySave = {},
             modifier = modifier,
         )
     }
@@ -340,6 +341,7 @@ private fun figmaInvalid(name: String) =
             onExertionSelected = {},
             onNext = {},
             onRetry = {},
+            onRetrySave = {},
             onClose = {},
             modifier = modifier,
         )

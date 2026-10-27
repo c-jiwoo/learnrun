@@ -58,6 +58,7 @@
     <!-- 무효 측정(FR-017) -->
     <string name="assessment_invalid_title">측정이 인정되지 않았어요</string>
     <string name="assessment_invalid_retry">다시 재기</string>
+    <string name="assessment_invalid_retry_save">저장 다시 시도</string>
     <string name="assessment_invalid_reason_permission">위치 권한이 꺼져 측정이 멈췄어요</string>
     <string name="assessment_invalid_reason_poor_gps">신호가 약해 기록이\n고르지 않았어요</string>
     <string name="assessment_invalid_reason_short_time">달린 시간이 3분이 안 돼요</string>

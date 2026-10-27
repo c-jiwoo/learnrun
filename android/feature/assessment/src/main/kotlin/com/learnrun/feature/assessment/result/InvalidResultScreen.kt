@@ -79,7 +79,7 @@ fun InvalidResultScreen(
         modifier = modifier,
         bottom = {
             LearnRunKeycapButton(
-                text = stringResource(R.string.assessment_invalid_retry),
+                text = stringResource(if (state.saveFailed) R.string.assessment_invalid_retry_save else R.string.assessment_invalid_retry),
                 onClick = onRetry,
                 leadingIcon = DesignR.drawable.ic_lucide_rotate_ccw,
                 modifier = Modifier.testTag(InvalidResultTestTags.RETRY),
@@ -130,6 +130,14 @@ fun InvalidResultScreen(
                 style = LearnRunTheme.typography.bodySmall,
                 color = colors.textSecondary,
             )
+            if (state.saveFailed) {
+                Spacer(Modifier.height(spacing.sm))
+                Text(
+                    text = stringResource(R.string.assessment_result_save_failed),
+                    style = LearnRunTheme.typography.body,
+                    color = colors.cautionText,
+                )
+            }
         }
         Spacer(Modifier.height(spacing.xxl + spacing.xl))
         val advice = state.advice
@@ -172,6 +180,14 @@ fun InvalidResultScreen(
                     )
                 }
             }
+        }
+        if (state.firstMeasurement) {
+            Text(
+                text = stringResource(R.string.assessment_invalid_locked),
+                style = LearnRunTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(horizontal = spacing.screenHorizontal, vertical = spacing.md),
+            )
         }
     }
 }
