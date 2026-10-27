@@ -71,3 +71,11 @@ gradlew.bat :app:testFakeDebugUnitTest --tests *RecordsDebugEntryTest*
 - `RecordText`·목록·상세에서 spec 문구 네 종류를 확인했다. 요약은 단위를 포함한 `BarChart` 설명을, 성장세는 날짜·값·계열을 구분하는 `LineChart` 설명을 공용 `ChartFrame` semantics에 전달한다. 정적 화면 문구에 의료·영양 진단이나 익명 처리 주장은 없다.
 - 선행 !196의 체중 화면·리소스도 읽기 전용으로 대조했다. 칼로리의 추정·기본 체중 근거, 출처 구분·단위·일별 차트 설명, 확정된 체중 변화 안내가 있다. 확인한 `6509b136` 이후 최종 원격 `9c37ff3695ef96e22ed61f850d41365e7fcfbc5e`에서도 해당 두 파일은 동일하다. 이를 확인하려고 선행 브랜치를 로컬에 병합하거나 CI를 다시 실행하지 않았다.
 - 수정할 문구가 없어 문자열 일괄 이동이나 상수 반복 테스트를 추가하지 않았다. 위 35건에 포함된 기존 목록/상세·요약·성장·누적 거리 화면 회귀를 사용했다. 체중 화면의 최종 통합·기기 확인이나 동적 AI 문장의 검증까지 수행했다는 뜻은 아니다.
+
+### T096: 실제 port 연결과 비동기 축하
+
+- 004 주간 안내, 003 미완료 측정·선택 경로, 009 카드·체감 강도·지표·거리 측정, 010 피드백은 실제 구현을 읽는 경로를 확인했다. fixture의 fake와 화면 뼈대용 optional 분기는 테스트에 남기고 실제 앱에서는 실제 binding을 사용한다.
+- 남아 있던 009의 빈 이정표 provider와 별도 runtime interface·모델을 제거했다. 이전 import 위치의 typealias는 공유 `core/domain/records` 타입을 가리키며, Hilt도 같은 port를 사용한다. 카드에는 `ComparisonPhraseFormatter`가 만든 `displayValue`를 그대로 저장한다.
+- 첫 조회 뒤 완료 이벤트 처리나 짧은 기록 보관으로 이정표가 생기면 축하가 누락되던 경로를 고쳤다. 열린 결과 화면은 후속 방출도 관찰하고, 이미 표시한 배너·축하 이력의 멱등성과 RECORDS 재열람 제외를 유지한다. 임의 지연·polling·새 테이블은 추가하지 않았다.
+- 기존·보강한 009 `CelebrationTest`·`ResultViewModelTest`·`RecommendationTest`·`RecordCardScreenTest` **68건 통과**. `compileDebugAndroidTestKotlin`과 report ktlint도 통과했다. report 잠금파일은 기존 dependency 좌표·버전은 유지하고 기기 테스트 구성의 누락된 소속만 보완했다.
+- 코드·로그·XML을 대조한 독립 리뷰에서 필수 지적은 없다. 앞선 검증용 clone에는 !216의 XP binding이 없어 T096 일부로 판정했다. 최종 로컬 대상에는 !216의 승인된 `4587c2fd`를 포함했고, 그 실제 XP 조회와 이번 연결을 함께 컴파일·테스트했다. 이 최종 조합을 근거로 T096을 완료 체크한다. 원격 선행 MR이 병합됐다는 뜻은 아니다.

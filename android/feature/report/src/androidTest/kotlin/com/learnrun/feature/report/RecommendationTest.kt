@@ -315,7 +315,8 @@ class RecommendationTest {
             targetKey: String,
         ): DomainResult<Unit> = DomainResult.Success(Unit)
 
-        override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(totalMeters = 0.0))
+        override fun observeCumulative(): Flow<CumulativeDistanceCard> =
+            flowOf(CumulativeDistanceCard(totalMeters = 0.0, phrases = emptyList(), emptyGuide = true))
 
         override fun phrasesFor(
             totalMeters: Double,
@@ -345,6 +346,8 @@ class RecommendationTest {
             cardId: Id,
             image: CardImage,
         ): DomainResult<String> = DomainResult.Success(CardImageStore.pathFor(cardId))
+
+        override suspend fun exists(path: String) = false
 
         override suspend fun delete(path: String) = Unit
     }

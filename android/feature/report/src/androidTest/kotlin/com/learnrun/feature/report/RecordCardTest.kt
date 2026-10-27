@@ -55,7 +55,13 @@ class RecordCardTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val content = CardContent(stageNumber = 3, elapsedMs = 1_800_000, inRangeRatioPercent = 88, comparisonText = null)
-    private val phrase = ComparisonPhrase(targetKey = "eiffel", text = "에펠탑 높이 12개만큼 달렸어요")
+    private val phrase =
+        ComparisonPhrase(
+            targetKey = "eiffel",
+            ratio = 12.0,
+            form = com.learnrun.core.domain.records.ComparisonForm.MULTIPLE_INT,
+            displayValue = "에펠탑 높이 12개만큼 달렸어요",
+        )
     private val photo = Bitmap.createBitmap(40, 50, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
 
     /** 결과 화면 블록 → (선택기 결과) → 카드 화면. 선택기는 [picked]로 대신한다. */
@@ -74,7 +80,8 @@ class RecordCardTest {
                         photo = photo.asImageBitmap(),
                         onToggleComparison = {
                             val on = !state.comparisonOn
-                            state = state.copy(comparisonOn = on, content = content.copy(comparisonText = phrase.text.takeIf { on }))
+                            state =
+                                state.copy(comparisonOn = on, content = content.copy(comparisonText = phrase.displayValue.takeIf { on }))
                         },
                         onShare = {
                             onTap()
@@ -123,10 +130,10 @@ class RecordCardTest {
         host(picked = "content://media/picker/0/photo/1", onTap = {}, shared = mutableListOf())
 
         composeRule.onNodeWithTag(RecordCardTestTags.PICK).performScrollTo().performClick()
-        composeRule.onAllNodesWithText(phrase.text).assertCountEquals(0)
+        composeRule.onAllNodesWithText(phrase.displayValue).assertCountEquals(0)
         composeRule.onNodeWithTag(RecordCardTestTags.COMPARISON).performScrollTo().performClick()
 
-        composeRule.onNodeWithText(phrase.text).assertExists()
+        composeRule.onNodeWithText(phrase.displayValue).assertExists()
     }
 
     @Test

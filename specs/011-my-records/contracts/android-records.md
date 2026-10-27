@@ -30,6 +30,7 @@
 - 이정표 행은 011이 001 계약 1.1.0 `RunRepository`의 `RunCompleted(runId, origin)` Flow를 구독해, origin이 `LOCAL_FINISH`·`WATCH_TRANSFER`일 때만 만든다. `SYNC_RESTORE`(전체 복원)·cursor로 받은 run에는 생기지 않는다. 따라서 009가 결과 화면을 열 때 `observeForRun`이 빈 목록이면 축하하지 않는다.
 - `phrasesFor`는 최대 2개를 돌려준다. `previousFirstKey`를 넘기면 후보가 2개 이상일 때 그 대상을 첫 자리에 두지 않는다. 누적 0이면 빈 목록이며 화면이 "첫 달리기를 하면 비교가 시작돼요"를 쓴다.
 - 009 기록 카드의 "비교 문구 넣기"는 카드 만들 때의 `observeCumulative()` 값으로 문구를 고정해 카드에 저장한다. 카드 재열람 때 다시 고르지 않는 것은 009 소유다.
+- 009의 축하·카드는 별도 임시 저장소 대신 `core/domain/records`의 공유 port·타입을 사용한다. 카드 문장은 formatter의 `displayValue` 그대로 전달한다. 결과 화면이 열린 동안 늦게 생성된 이정표도 관찰하며, 한 번 표시한 배너와 축하 시각의 멱등성은 유지한다.
 
 ### "새 결과" 규칙
 
