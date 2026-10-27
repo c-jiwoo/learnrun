@@ -187,7 +187,7 @@ class RecommendationTest {
     }
 
     @Test
-    fun `고칠 점은 하나만 보인다`() {
+    fun `고칠_점은_하나만_보인다`() {
         show()
 
         val fixTexts =
@@ -199,7 +199,7 @@ class RecommendationTest {
     }
 
     @Test
-    fun `추천 문구와 알겠어요 버튼 하나가 보인다`() {
+    fun `추천_문구와_알겠어요_버튼_하나가_보인다`() {
         show()
 
         composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.RECOMMENDATION)).assertExists()
@@ -209,7 +209,7 @@ class RecommendationTest {
     }
 
     @Test
-    fun `체감 강도 4~5를 고르면 추천이 기록 유지로 바뀐다`() {
+    fun `체감_강도_4-5를_고르면_추천이_기록_유지로_바뀐다`() {
         show()
 
         choosePerceivedExertion(4)
@@ -224,7 +224,7 @@ class RecommendationTest {
     }
 
     @Test
-    fun `알겠어요를 누르면 응답을 저장하고 닫을 때 recommendationClosedAt을 확정한다`() {
+    fun `알겠어요를_누르면_응답을_저장하고_닫을_때_recommendationClosedAt을_확정한다`() {
         show()
 
         composeRule.onNodeWithTag(ResultTestTags.RECOMMENDATION_ACKNOWLEDGE).performScrollTo().performClick()
@@ -244,7 +244,7 @@ class RecommendationTest {
     }
 
     @Test
-    fun `추천에 응답해도 004 예약이나 판정은 생기지 않는다`() {
+    fun `추천에_응답해도_004_예약이나_판정은_생기지_않는다`() {
         show()
 
         choosePerceivedExertion(5)
@@ -345,6 +345,8 @@ class RecommendationTest {
             cardId: Id,
             image: CardImage,
         ): DomainResult<String> = DomainResult.Success(CardImageStore.pathFor(cardId))
+
+        override suspend fun exists(path: String): Boolean = false
 
         override suspend fun delete(path: String) = Unit
     }
