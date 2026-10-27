@@ -106,6 +106,8 @@ Epic: S15P31E104-287
 - [x] T034 [P] [US3] 첫 화면: 지표 카드(숫자는 `font-number`, 단위·기간 표기, ERROR면 "불러오지 못했어요"), 012 지표 영역에 목표값(SC-004 ≥ 20%, SC-005 ≥ 70%, 위반 0건) 함께 표시 (web/app/(console)/admin/(shell)/page.tsx, web/features/admin/dashboard/)
 - [x] T035 [P] [US3] 시스템 정보 화면: 커밋(짧은 해시와 복사), 기동 시각 KST, Grafana·Jenkins 바로가기 (web/app/(console)/admin/(shell)/system/page.tsx, web/features/admin/system/)
 
+- [x] T052 [US3] U3 리뷰 반영: 현황 지표 쿼리마다 10초 타임아웃(서비스 전용 JdbcTemplate)과 결과 1분 캐시, 401·SC-003 값(제시간 비율·위반 수)·캐시 테스트 추가(T031·T032 변경). 커밋 복사는 실패하면 안내하고 전체 커밋을 선택 가능한 글자로 보여 준다(T035 변경) (server/src/main/java/com/learnrun/admin/dashboard/AdminDashboardService.java, server/src/test/java/com/learnrun/admin/dashboard/AdminDashboardIntegrationTest.java, web/features/admin/system/)
+
 **Checkpoint**: 첫 화면과 시스템 정보가 동작한다.
 
 ---

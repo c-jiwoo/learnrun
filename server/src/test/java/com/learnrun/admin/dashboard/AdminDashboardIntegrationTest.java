@@ -10,12 +10,20 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MvcResult;
 
 /** 016 T032: 현황 지표(spec US3, FR-017~019). 시각은 서울 2026-11-02(월) 12:00이다. */
 class AdminDashboardIntegrationTest extends AdminApiTest {
+  @Autowired private AdminDashboardService dashboard;
+
+  @BeforeEach
+  void clearDashboardCache() {
+    dashboard.clearCache();
+  }
 
   @Test
   @DisplayName("metrics.sql을 012 머리줄 여섯 조각으로 나누고 psql 변수를 바꾼다")
@@ -68,6 +76,42 @@ class AdminDashboardIntegrationTest extends AdminApiTest {
   }
 
   @Test
+  @DisplayName("SC-003 제시간 도착 비율과 위반 사례 수를 012 SQL 그대로 센다")
+  void engagementValues() {
+    UUID user = insertUser("ACTIVE");
+    UUID device = UUID.randomUUID();
+    // 정확한 알람 5분 안(제시간), 정확한 알람 10분 늦음, 같은 기기 같은 날 두 번(SC-003-b 위반 1건)
+    insertReminder(user, device, "2026-11-01", "2026-10-31T22:00:00Z", "2026-10-31T22:03:00Z");
+    insertReminder(user, device, "2026-10-31", "2026-10-30T22:00:00Z", "2026-10-30T22:10:00Z");
+    insertReminder(user, device, "2026-10-31", "2026-10-30T23:00:00Z", "2026-10-30T23:01:00Z");
+
+    Map<String, JsonNode> metrics = metrics(operatorToken());
+
+    assertEquals(200.0 / 3, value(metrics, "sc003.onTimePct"), 0.01);
+    assertEquals(1, value(metrics, "sc003.violations"));
+  }
+
+  @Test
+  @DisplayName("운영자 토큰이 없으면 401이다")
+  void requiresOperator() {
+    assertEquals(401, admin(get(ADMIN + "/dashboard"), null).getResponse().getStatus());
+  }
+
+  @Test
+  @DisplayName("1분 안에 다시 부르면 지난 결과를 쓴다")
+  void cached() {
+    String token = operatorToken();
+    insertUser("ACTIVE");
+    assertEquals(1, value(metrics(token), "users.active"));
+
+    insertUser("ACTIVE");
+    assertEquals(1, value(metrics(token), "users.active"));
+
+    clock.setNow(START.plusSeconds(61));
+    assertEquals(2, value(metrics(token), "users.active"));
+  }
+
+  @Test
   @DisplayName("한 지표가 실패해도 그 지표만 ERROR이고 나머지는 OK다")
   void failureIsolated() {
     String token = operatorToken();
@@ -97,6 +141,21 @@ class AdminDashboardIntegrationTest extends AdminApiTest {
     JsonNode metric = metrics.get(key);
     assertEquals("OK", metric.get("status").asText(), key);
     return metric.get("value").asDouble();
+  }
+
+  private void insertReminder(
+      UUID user, UUID device, String localDate, String scheduledFor, String postedAt) {
+    jdbc.update(
+        """
+        INSERT INTO reminder_logs (user_id, device_id, local_date, fired_at, scheduled_for, posted_at, outcome,
+            lookback_included, exact, received_at)
+        VALUES (?, ?, ?::date, ?::timestamptz, ?::timestamptz, ?::timestamptz, 'SENT', false, true, now())""",
+        user,
+        device,
+        localDate,
+        scheduledFor,
+        scheduledFor,
+        postedAt);
   }
 
   private UUID insertUser(String status) {

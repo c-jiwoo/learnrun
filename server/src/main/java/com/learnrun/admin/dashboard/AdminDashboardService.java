@@ -3,6 +3,7 @@ package com.learnrun.admin.dashboard;
 import com.learnrun.admin.dashboard.DashboardView.Metric;
 import com.learnrun.admin.dashboard.DashboardView.Status;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -10,7 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import javax.sql.DataSource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.lang.Nullable;
@@ -18,7 +21,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * 첫 화면 현황 지표(016 data-model 5절, spec FR-017~019). 날짜는 한국 시간이다. 지표마다 따로 실행해 하나가 실패해도 나머지는 보인다.
- * 트랜잭션으로 묶지 않는 이유도 같다(한 쿼리 오류가 트랜잭션 전체를 막는다).
+ * 트랜잭션으로 묶지 않는 이유도 같다(한 쿼리 오류가 트랜잭션 전체를 막는다). 012 지표 SQL은 무거워서 쿼리마다 타임아웃을 두고, 결과는 {@link
+ * #CACHE_TTL} 동안 재사용해 새로고침이 몰려도 커넥션을 오래 잡지 않는다.
  */
 @Slf4j
 @Service
@@ -26,18 +30,42 @@ public class AdminDashboardService {
   public static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
   // 012 지표 기간: 오늘 포함 최근 28일(research R7).
   static final int ENGAGEMENT_DAYS = 28;
+  static final Duration CACHE_TTL = Duration.ofMinutes(1);
+  static final int QUERY_TIMEOUT_SECONDS = 10;
 
   private final NamedParameterJdbcTemplate jdbc;
   private final Clock clock;
   private final Map<String, String> engagementQueries;
+  private volatile Cached cached;
 
-  public AdminDashboardService(NamedParameterJdbcTemplate jdbc, Clock clock) {
-    this.jdbc = jdbc;
+  private record Cached(DashboardView view, Instant expiresAt) {}
+
+  public AdminDashboardService(DataSource dataSource, Clock clock) {
+    // 공용 JdbcTemplate의 타임아웃을 바꾸지 않으려고 이 서비스 전용으로 만든다.
+    JdbcTemplate template = new JdbcTemplate(dataSource);
+    template.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
+    this.jdbc = new NamedParameterJdbcTemplate(template);
     this.clock = clock;
     this.engagementQueries = MetricsSqlScript.load();
   }
 
-  public DashboardView dashboard() {
+  /** {@link #CACHE_TTL} 안에 다시 부르면 지난 결과를 돌려준다. 동시에 여러 번 불려도 한 번만 계산한다. */
+  public synchronized DashboardView dashboard() {
+    Cached current = cached;
+    if (current != null && clock.instant().isBefore(current.expiresAt())) {
+      return current.view();
+    }
+    DashboardView view = compute();
+    cached = new Cached(view, clock.instant().plus(CACHE_TTL));
+    return view;
+  }
+
+  /** 테스트가 지표마다 새로 계산하게 할 때 쓴다. */
+  void clearCache() {
+    cached = null;
+  }
+
+  private DashboardView compute() {
     Instant now = clock.instant();
     LocalDate today = LocalDate.ofInstant(now, ZONE);
     LocalDate weekFrom = today.minusDays(6);

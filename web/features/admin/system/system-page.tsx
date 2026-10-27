@@ -21,8 +21,11 @@ async function Info() {
           <div className="flex flex-col gap-xxs">
             <dt className="text-caption text-text-secondary">배포된 서버 커밋</dt>
             <dd className="flex items-center gap-md">
-              <span className="font-number text-title text-text-primary" title={info.buildCommit}>
-                {info.buildCommit.slice(0, 8)}
+              <span
+                className="font-number text-title text-text-primary select-all"
+                title={info.buildCommit}
+              >
+                {info.buildCommit}
               </span>
               <CopyButton value={info.buildCommit} />
             </dd>
