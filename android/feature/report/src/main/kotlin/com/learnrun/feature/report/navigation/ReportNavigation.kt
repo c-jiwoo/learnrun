@@ -46,6 +46,11 @@ object ReportRoutes {
         runId: String,
         entry: ReportEntry = ReportEntry.FINISH,
     ) = "report/$runId?$ENTRY=${entry.name}"
+
+    // 지표 그래프("자세히 보기", FR-012·FR-028). 결과 화면과 011 기록 상세가 같은 route를 연다.
+    const val METRICS = "report/{$RUN_ID}/metrics"
+
+    fun metrics(runId: String) = "report/$runId/metrics"
 }
 
 /** 결과 화면을 닫을 때 갈 곳(FR-037). */
@@ -128,9 +133,20 @@ object ReportTestTags {
 
 /**
  * 결과 화면 route를 등록한다. [resultScreen]이 없으면 자리 표시 화면을 그린다.
- * 실제 결과 화면(`ResultScreen`)은 U1 T045가 붙인다.
+ * [metricsScreen]이 있으면 지표 그래프 route([ReportRoutes.METRICS])도 등록한다.
  */
-fun NavGraphBuilder.reportGraph(resultScreen: (@Composable (runId: String, entry: ReportEntry) -> Unit)? = null) {
+fun NavGraphBuilder.reportGraph(
+    resultScreen: (@Composable (runId: String, entry: ReportEntry) -> Unit)? = null,
+    metricsScreen: (@Composable (runId: String) -> Unit)? = null,
+) {
+    if (metricsScreen != null) {
+        composable(
+            route = ReportRoutes.METRICS,
+            arguments = listOf(navArgument(ReportRoutes.RUN_ID) { type = NavType.StringType }),
+        ) { backStackEntry ->
+            metricsScreen(backStackEntry.arguments?.getString(ReportRoutes.RUN_ID).orEmpty())
+        }
+    }
     composable(
         route = ReportRoutes.RESULT,
         arguments =

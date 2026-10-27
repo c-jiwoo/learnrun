@@ -127,16 +127,18 @@ Epic: S15P31E104-217
 
 ### Tests for User Story 3
 
-- [ ] T042 [P] [US3] `GrowthSeriesBuilder` 단위 테스트: `DISTANCE_LINE`, `RECORD_SPLIT`(예상 점은 저장된 `estimatedTargetTimeMs` 그대로, null이면 예상 점 없음), `RECORD_CALCULATING`("계산 중"과 "판정 중" 분리), `DURATION_SPLIT`, `CONFIG_SPLIT`, `SINGLE_POINT`, `MISSING_INFO`, `INVALID_REASSESS`, `KEEP_LADDER`, `LOWER_STAGE_KEEP`, `LATE_OLD_LADDER`, `AXIS_CHANGED`. VALUE가 아닌 점과 RECORD_ESTIMATE는 선에 연결되지 않는지 검사한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilderTest.kt)
-- [ ] T043 [P] [US3] Compose UI 테스트: 시간 축 두 영역 분리, "예상"·측정 거리 표시, "계산 중"·"판정 중", 이전 축 선택, 사다리 교체 이력(적용 주·시작 번호), "두 배"·"쉬지 않고 달린 시간" 문구 없음, 재측정 요구·알림 생성 0건 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/GrowthScreenTest.kt)
+- [x] T042 [P] [US3] `GrowthSeriesBuilder` 단위 테스트: `DISTANCE_LINE`, `RECORD_SPLIT`(예상 점은 저장된 `estimatedTargetTimeMs` 그대로, null이면 예상 점 없음), `RECORD_CALCULATING`("계산 중"과 "판정 중" 분리), `DURATION_SPLIT`, `CONFIG_SPLIT`, `SINGLE_POINT`, `MISSING_INFO`, `INVALID_REASSESS`, `KEEP_LADDER`, `LOWER_STAGE_KEEP`, `LATE_OLD_LADDER`, `AXIS_CHANGED`. VALUE가 아닌 점과 RECORD_ESTIMATE는 선에 연결되지 않는지 검사한다 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilderTest.kt)
+- [x] T043 [P] [US3] Compose UI 테스트: 시간 축 두 영역 분리, "예상"·측정 거리 표시, "계산 중"·"판정 중", 이전 축 선택, 사다리 교체 이력(적용 주·시작 번호), "두 배"·"쉬지 않고 달린 시간" 문구 없음, 재측정 요구·알림 생성 0건 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/GrowthScreenTest.kt)
 
 ### Implementation for User Story 3
 
-- [ ] T044 [US3] `GrowthSeriesBuilder`를 구현한다. `SeriesKey(axis, metric, targetDistanceMeters?, configuration?)`로 묶고 같은 key 안에서만 선을 잇는다. 유효 측정만, 도전은 `kind = CHALLENGE`만 점으로 만들고 `valueState`·`judgementState`·`isFirstValid`·`isLatestValid`를 채운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt)
-- [ ] T045 [US3] 기록 줄이기 `RECORD_ESTIMATE` 점을 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`(003이 측정 때 계산해 저장)로 만든다. 011은 다시 계산하지 않고, 값이 null이면(목표 거리 이상 측정, 필드 추가 전 기록) 점을 만들지 않는다. 측정 거리는 `estimateSourceDistanceMeters`에 담는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt)
+- [x] T044 [US3] `GrowthSeriesBuilder`를 구현한다. `SeriesKey(axis, metric, targetDistanceMeters?, configuration?)`로 묶고 같은 key 안에서만 선을 잇는다. 유효 측정만, 도전은 `kind = CHALLENGE`만 점으로 만들고 `valueState`·`judgementState`·`isFirstValid`·`isLatestValid`를 채운다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt)
+- [x] T045 [US3] 기록 줄이기 `RECORD_ESTIMATE` 점을 001 계약 1.1.0 `MeasurementResult.estimatedTargetTimeMs`(003이 측정 때 계산해 저장)로 만든다. 011은 다시 계산하지 않고, 값이 null이면(목표 거리 이상 측정, 필드 추가 전 기록) 점을 만들지 않는다. 측정 거리는 `estimateSourceDistanceMeters`에 담는다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/GrowthSeriesBuilder.kt)
 - [ ] T046 [US3] 성장 query와 `observeGrowth`를 구현한다. 유효 `measurement_results`(`estimatedTargetTimeMs` 포함), 도전 run snapshot·judgement, 009 `TargetDistanceMeasurement`, `ladder_replacement_history`를 읽고, 기본 축은 현재 `StageState.axis`, stage가 없으면 최근 유효 측정의 축을 쓴다. 프로필에 새 축·목표가 저장됐어도 사다리 갱신 전에는 기존 사다리 축을 쓴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt, RecordsReadRepositoryImpl.kt)
-- [ ] T047 [US3] 성장세 화면·ViewModel을 만든다. 축·목표 거리 선택과 이전 축 보기, 계열별 `LineChart`, 시간 축은 측정 구성별 "측정 지속 시간"과 별도 영역 "도전 이동 시간", 점 상세(당시 현재·선택·도전 단계, 목표, 판정·승급 반영), 기록 부족·정보 부족·실측 완주 없음 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/GrowthScreen.kt, GrowthViewModel.kt)
-- [ ] T048 [US3] 사다리 교체 이력 목록을 성장세 화면 아래에 붙인다(적용 주·시작 단계 번호, 교체 전 기록 보존) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/LadderHistoryList.kt)
+- [x] T047 [US3] 성장세 화면·ViewModel을 만든다. 축·목표 거리 선택과 이전 축 보기, 계열별 `LineChart`, 시간 축은 측정 구성별 "측정 지속 시간"과 별도 영역 "도전 이동 시간", 점 상세(당시 현재·선택·도전 단계, 목표, 판정·승급 반영), 기록 부족·정보 부족·실측 완주 없음 안내 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/GrowthScreen.kt, GrowthViewModel.kt)
+- [x] T048 [US3] 사다리 교체 이력 목록을 성장세 화면 아래에 붙인다(적용 주·시작 단계 번호, 교체 전 기록 보존) (android/feature/records/src/main/kotlin/com/learnrun/feature/records/growth/LadderHistoryList.kt)
+
+**T046 잔여 범위 — 연동 대기 (2026-10-26 사용자 결정)**: 현재 001 계약의 필수 측정 필드를 읽는 성장 조회는 구현·검증한다. `configuration`·`sustainedMs`가 없는 과거 측정의 실제 저장소 연동만 대기로 남기고, 001 계약·schema는 바꾸지 않는다. `MISSING_INFO`의 순수 계산·화면 처리와 실제 저장소 연동을 구분하며, 이 잔여 범위가 해소되기 전까지 T046은 완료 체크하지 않는다.
 
 **Checkpoint**: 성장세가 독립적으로 동작하고 US1·US2에 영향이 없다.
 
@@ -150,23 +152,23 @@ Epic: S15P31E104-217
 
 ### Tests for User Story 4
 
-- [ ] T049 [P] [US4] `ComparisonPhraseFormatter`·후보 선택 단위 테스트: `PHRASE_EIFFEL`, `PHRASE_HALF`, `PHRASE_TABLE_20`, `FALLBACK_NEAREST`, `ROTATE`(주입 Random 고정, 후보 1개면 유지), `ZERO`(빈 목록) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/ComparisonPhraseFormatterTest.kt)
-- [ ] T050 [P] [US4] `MilestoneDetector` 단위 테스트: before < target ≤ after인 대상만, 한 run이 여러 대상을 넘는 경우, 이미 있는 대상 제외 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/MilestoneDetectorTest.kt)
-- [ ] T051 [P] [US4] 이정표 Room 테스트: `SUM_ALL`(측정 포함 15km, id당 1회), `MILESTONE_ONCE`(markCelebrated null→값 1회), `MILESTONE_ORIGIN`(`RunCompleted` origin `LOCAL_FINISH`·`WATCH_TRANSFER`만 생성), `MILESTONE_RESTORE`(`SYNC_RESTORE`·cursor run에서 생성 0건), `OTHER_USER`(다른 userId run이 섞여도 누적 합·이정표·비교 문구에 들어가지 않음, FR-020), 재전송 중복 0건 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/DistanceMilestoneRepositoryTest.kt)
-- [ ] T052 [P] [US4] 서버 계약 테스트(Testcontainers): `API_MILESTONE_RACE`(먼저 도착한 행 유지, DUPLICATE), `API_MILESTONE_CELEBRATE`(첫 값 유지), `API_MILESTONE_RUN_MISSING`(422 RUN_NOT_SYNCED), `API_RESTORE`(cursor 없이 전체 후 증분), 다른 사용자의 run·이정표는 조회·생성·축하 표시 불가 (server/src/test/java/com/learnrun/milestone/DistanceMilestoneApiTest.java)
+- [x] T049 [P] [US4] `ComparisonPhraseFormatter`·후보 선택 단위 테스트: `PHRASE_EIFFEL`, `PHRASE_HALF`, `PHRASE_TABLE_20`, `FALLBACK_NEAREST`, `ROTATE`(주입 Random 고정, 후보 1개면 유지), `ZERO`(빈 목록) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/ComparisonPhraseFormatterTest.kt)
+- [x] T050 [P] [US4] `MilestoneDetector` 단위 테스트: before < target ≤ after인 대상만, 한 run이 여러 대상을 넘는 경우, 이미 있는 대상 제외 (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/MilestoneDetectorTest.kt)
+- [x] T051 [P] [US4] 이정표 Room 테스트: `SUM_ALL`(측정 포함 15km, id당 1회), `MILESTONE_ONCE`(markCelebrated null→값 1회), `MILESTONE_ORIGIN`(`RunCompleted` origin `LOCAL_FINISH`·`WATCH_TRANSFER`만 생성), `MILESTONE_RESTORE`(`SYNC_RESTORE`·cursor run에서 생성 0건), `OTHER_USER`(다른 userId run이 섞여도 누적 합·이정표·비교 문구에 들어가지 않음, FR-020), 재전송 중복 0건 (android/core/data/src/test/kotlin/com/learnrun/core/data/records/DistanceMilestoneRepositoryTest.kt)
+- [x] T052 [P] [US4] 서버 계약 테스트(Testcontainers): `API_MILESTONE_RACE`(먼저 도착한 행 유지, DUPLICATE), `API_MILESTONE_CELEBRATE`(첫 값 유지), `API_MILESTONE_RUN_MISSING`(422 RUN_NOT_SYNCED), `API_RESTORE`(cursor 없이 전체 후 증분), 다른 사용자의 run·이정표는 조회·생성·축하 표시 불가 (server/src/test/java/com/learnrun/milestone/DistanceMilestoneApiTest.java)
 
 ### Implementation for User Story 4
 
-- [ ] T053 [P] [US4] `ComparisonTargetCatalog`를 만든다. 버전 `draft-2026-10-19`, data-model.md §6의 고정 key 10개와 거리·단위·분류 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/ComparisonTargetCatalog.kt)
-- [ ] T054 [US4] `ComparisonPhraseFormatter`를 구현한다. `r ≥ 2` 정수, `1 ≤ r < 2` 소수 첫째 자리, `r < 1`은 정수 %로 반올림한 값이 50이면 "절반", 33이면 "3분의 1", 나머지 "N%". 후보는 누적의 1/10~10배, 없으면 가장 가까운 대상 하나, 최대 2개, `previousFirstKey`는 첫 자리에서 뺀다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/ComparisonPhraseFormatter.kt)
-- [ ] T055 [P] [US4] `MilestoneDetector.detect(before, after, catalog, existing)`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/MilestoneDetector.kt)
-- [ ] T056 [US4] `distance_milestones` entity·DAO·Room migration을 만든다. `(userId, targetKey)` unique, `celebratedAt`은 null→값 한 번만 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/DistanceMilestoneEntity.kt)
-- [ ] T057 [US4] `DistanceMilestoneRepository`를 구현한다. `observeForRun`, `markCelebrated`(outbox 추가), `observeCumulative`(현재 userId의 완료 run 거리 합, id당 1회), `phrasesFor` (android/core/data/src/main/kotlin/com/learnrun/core/data/records/DistanceMilestoneRepositoryImpl.kt)
-- [ ] T058 [US4] `RunCompletedSubscriber`에 이정표 처리를 붙인다. 001 계약 1.1.0 `RunCompleted(runId, origin)`의 origin이 `LOCAL_FINISH`·`WATCH_TRANSFER`일 때만 그 run을 뺀 누적(before)과 포함한 누적(after)으로 `MilestoneDetector`를 호출해 이정표 행과 outbox를 한 트랜잭션으로 만든다. `SYNC_RESTORE`면 만들지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/MilestoneOnRunCompleted.kt, RunCompletedSubscriber.kt)
-- [ ] T059 [P] [US4] 서버 migration을 만든다(`(user_id, target_key)` unique, `run_id` FK, changeSeq) (server/src/main/resources/db/migration/V011_2__distance_milestones.sql)
-- [ ] T060 [US4] 서버 이정표 API를 구현한다. `GET /me/distance-milestones`(cursor), `POST /me/distance-milestones:sync`(mutationId 멱등, CREATE first-wins·DUPLICATE, MARK_CELEBRATED 첫 값 유지, 없는 run은 422 RUN_NOT_SYNCED) (server/src/main/java/com/learnrun/milestone/DistanceMilestoneController.java, DistanceMilestoneService.java)
-- [ ] T061 [US4] `RecordsSyncAdapter`에 이정표 outbox push와 cursor pull을 추가한다. 001 동기화 worker에 등록한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsSyncAdapter.kt)
-- [ ] T062 [US4] 상단 누적 거리 카드를 만든다. 문구 1~2개, 카드를 누르거나 화면을 새로 열면 다른 대상, 0km면 "첫 달리기를 하면 비교가 시작돼요" (android/feature/records/src/main/kotlin/com/learnrun/feature/records/distance/CumulativeDistanceCard.kt)
+- [x] T053 [P] [US4] `ComparisonTargetCatalog`를 만든다. 버전 `draft-2026-10-19`, data-model.md §6의 고정 key 10개와 거리·단위·분류 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/ComparisonTargetCatalog.kt)
+- [x] T054 [US4] `ComparisonPhraseFormatter`를 구현한다. `r ≥ 2` 정수, `1 ≤ r < 2` 소수 첫째 자리, `r < 1`은 정수 %로 반올림한 값이 50이면 "절반", 33이면 "3분의 1", 나머지 "N%". 후보는 누적의 1/10~10배, 없으면 가장 가까운 대상 하나, 최대 2개, `previousFirstKey`는 첫 자리에서 뺀다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/ComparisonPhraseFormatter.kt)
+- [x] T055 [P] [US4] `MilestoneDetector.detect(before, after, catalog, existing)`를 구현한다 (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/MilestoneDetector.kt)
+- [x] T056 [US4] `distance_milestones` entity·DAO·Room migration을 만든다. `(userId, targetKey)` unique, `celebratedAt`은 null→값 한 번만 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/DistanceMilestoneEntity.kt)
+- [x] T057 [US4] `DistanceMilestoneRepository`를 구현한다. `observeForRun`, `markCelebrated`(outbox 추가), `observeCumulative`(현재 userId의 완료 run 거리 합, id당 1회), `phrasesFor` (android/core/data/src/main/kotlin/com/learnrun/core/data/records/DistanceMilestoneRepositoryImpl.kt)
+- [x] T058 [US4] `RunCompletedSubscriber`에 이정표 처리를 붙인다. 001 계약 1.1.0 `RunCompleted(runId, origin)`의 origin이 `LOCAL_FINISH`·`WATCH_TRANSFER`일 때만 그 run을 뺀 누적(before)과 포함한 누적(after)으로 `MilestoneDetector`를 호출해 이정표 행과 outbox를 한 트랜잭션으로 만든다. `SYNC_RESTORE`면 만들지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/MilestoneOnRunCompleted.kt, RunCompletedSubscriber.kt)
+- [x] T059 [P] [US4] 서버 migration을 만든다(`(user_id, target_key)` unique, `run_id` FK, changeSeq) (server/src/main/resources/db/migration/V30__distance_milestones.sql)
+- [x] T060 [US4] 서버 이정표 API를 구현한다. `GET /me/distance-milestones`(cursor), `POST /me/distance-milestones:sync`(mutationId 멱등, CREATE first-wins·DUPLICATE, MARK_CELEBRATED 첫 값 유지, 없는 run은 422 RUN_NOT_SYNCED) (server/src/main/java/com/learnrun/milestone/DistanceMilestoneController.java, DistanceMilestoneService.java)
+- [x] T061 [US4] `RecordsSyncAdapter`에 이정표 outbox push와 cursor pull을 추가한다. 001 동기화 worker에 등록한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsSyncAdapter.kt)
+- [x] T062 [US4] 상단 누적 거리 카드를 만든다. 문구 1~2개, 카드를 누르거나 화면을 새로 열면 다른 대상, 0km면 "첫 달리기를 하면 비교가 시작돼요" (android/feature/records/src/main/kotlin/com/learnrun/feature/records/distance/CumulativeDistanceCard.kt)
 
 **Checkpoint**: 누적 거리 카드와 이정표가 동작한다. 009 결과 화면 축하는 이 phase 뒤에 실제 연동할 수 있다.
 

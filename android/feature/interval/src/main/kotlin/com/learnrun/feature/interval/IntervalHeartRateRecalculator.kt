@@ -10,6 +10,7 @@ import com.learnrun.core.domain.model.run.Interval
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.port.TrackingSupplement
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -19,15 +20,33 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
- * 구간 심박 비율 갱신을 tracking 영역에 쓰는 출구.
- * 001 `RunRepository.supplementTracking` 보충 묶음은 GAP·FATIGUE 두 개뿐이고 종료 뒤 `appendTracking`은 거절되므로,
- * 001에 심박 보충 묶음이 생기기 전까지 app 모듈이 이 출구를 연결한다. [intervals]는 `inHeartRateRangeRatio`만 바뀐 전체 목록이다.
+ * 구간 심박 비율 갱신을 tracking 영역에 쓰는 출구. [intervals]는 `inHeartRateRangeRatio`만 바뀐 전체 목록이다.
+ * 실제 저장은 [RepositoryIntervalHeartRateWriter]가 001 심박 보충 묶음으로 한다.
  */
 fun interface IntervalHeartRateWriter {
     suspend fun write(
         runId: RunId,
         intervals: List<Interval>,
     ): DomainResult<Unit>
+}
+
+/**
+ * 001 `RunRepository.supplementTracking`의 심박 보충 묶음(`TrackingSupplement.HeartRate`)으로 구간 목록을 저장한다.
+ * 종료 뒤 tracking은 보충 묶음으로만 바꿀 수 있고, 이 묶음은 구간의 심박 범위 비율만 바뀐 변경을 받는다.
+ * 심박 표본은 지금 저장된 값을 그대로 넘긴다. 그 사이 표본이 바뀌어도 013이 다시 알려 주면 새 표본으로 다시 계산한다.
+ */
+class RepositoryIntervalHeartRateWriter(
+    private val runs: RunRepository,
+) : IntervalHeartRateWriter {
+    override suspend fun write(
+        runId: RunId,
+        intervals: List<Interval>,
+    ): DomainResult<Unit> {
+        val run =
+            runs.observe(runId).first() ?: return DomainResult.Failure(DomainError.Conflict(IntervalHeartRateRecalculator.RUN_NOT_FOUND))
+        val samples = run.tracking.heartRateSamples.orEmpty()
+        return runs.supplementTracking(runId, TrackingSupplement.HeartRate(samples, intervals = intervals))
+    }
 }
 
 /**
@@ -66,6 +85,12 @@ class IntervalHeartRateRecalculator(
             .filter { !it.inProgress }
             .distinctUntilChangedBy { it.tracking.heartRateSamples }
             .map { run -> withRetry(run) }
+
+    /** 013 보충 알림을 받았을 때 부른다. [watch]와 같은 규칙으로 실패하면 다시 시도한다. */
+    suspend fun recalculateWithRetry(runId: RunId): DomainResult<Boolean> {
+        val run = runs.observe(runId).first() ?: return DomainResult.Failure(DomainError.Conflict(RUN_NOT_FOUND))
+        return withRetry(run)
+    }
 
     private suspend fun withRetry(run: RunRecord): DomainResult<Boolean> {
         var result = recalculate(run)

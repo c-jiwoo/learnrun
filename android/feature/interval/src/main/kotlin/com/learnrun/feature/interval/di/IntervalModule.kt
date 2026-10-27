@@ -1,9 +1,14 @@
 package com.learnrun.feature.interval.di
 
+import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.interval.IntervalPolicy
 import com.learnrun.core.domain.interval.IntervalSegmentsReader
+import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.tracking.RunPolicy
 import com.learnrun.core.domain.tracking.RunSessionReader
+import com.learnrun.feature.interval.IntervalHeartRateBackfillListener
+import com.learnrun.feature.interval.IntervalHeartRateRecalculator
+import com.learnrun.feature.interval.RepositoryIntervalHeartRateWriter
 import com.learnrun.feature.interval.run.IntervalFinishCards
 import com.learnrun.feature.interval.run.IntervalSegmentsTracker
 import dagger.Module
@@ -34,6 +39,22 @@ object IntervalModule {
     @Singleton
     fun intervalSegmentsReader(reader: RunSessionReader): IntervalSegmentsReader =
         IntervalSegmentsTracker(reader, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+
+    /**
+     * 013 심박 보충 알림을 받아 구간 심박 비율을 다시 계산한다(T037). 앱이 시작할 때 `install()`한다.
+     * 008 신호는 006 엔진이 `onExternalSignal`로 넘기므로 007이 따로 구독하지 않는다.
+     */
+    @Provides
+    @Singleton
+    fun intervalHeartRateBackfillListener(
+        notifications: HeartRateBackfillNotifications,
+        runs: RunRepository,
+    ): IntervalHeartRateBackfillListener =
+        IntervalHeartRateBackfillListener(
+            notifications = notifications,
+            recalculator = IntervalHeartRateRecalculator(runs, RepositoryIntervalHeartRateWriter(runs)),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        )
 
     /** 종료 제안 카드 닫힘 여부. 패널 기본값과 같은 인스턴스를 내준다. */
     @Provides

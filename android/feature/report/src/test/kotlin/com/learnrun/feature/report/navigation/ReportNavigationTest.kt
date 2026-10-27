@@ -86,6 +86,29 @@ class ReportNavigationTest {
         composeRule.onNodeWithText("달리기 결과").assertIsDisplayed()
     }
 
+    @Test
+    fun `지표 그래프 route는 결과 화면과 따로 runId를 넘긴다`() {
+        val metrics = mutableListOf<String>()
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                navController = rememberNavController()
+                NavHost(navController = navController, startDestination = START) {
+                    composable(START) {}
+                    reportGraph(
+                        resultScreen = { runId, entry -> LaunchedEffect(runId, entry) { opened += runId to entry } },
+                        metricsScreen = { runId -> LaunchedEffect(runId) { metrics += runId } },
+                    )
+                }
+            }
+        }
+        assertEquals("report/{runId}/metrics", ReportRoutes.METRICS)
+
+        open(ReportRoutes.metrics("run-1"))
+
+        assertEquals(listOf("run-1"), metrics)
+        assertEquals(emptyList<Pair<String, ReportEntry>>(), opened)
+    }
+
     private companion object {
         const val START = "start"
     }

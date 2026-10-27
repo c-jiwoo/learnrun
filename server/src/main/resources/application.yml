@@ -85,7 +85,7 @@ learnrun:
       limit: 10
       window: 1h
     # 공유 링크 앞부분(nginx /f/ 안내 페이지). 운영 도메인이 정해지면 바꾼다.
-    share-base-url: ${LEARNRUN_FRIENDS_SHARE_BASE_URL:https://k15e104.p.ssafy.io/f/}
+    share-base-url: ${LEARNRUN_FRIENDS_SHARE_BASE_URL:https://learn-run.run/f/}
     expiry-job:
       # 끝난 요청 행 정리. 매일 04:00 UTC.
       cron: "0 0 4 * * *"
