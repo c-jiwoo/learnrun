@@ -25,6 +25,7 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.model.stage.LadderChoice
 import com.learnrun.core.domain.model.stage.LadderReservation
 import com.learnrun.core.domain.model.stage.LadderReservationStatus
+import com.learnrun.core.domain.stage.DefaultLadderReplacementRule
 import com.learnrun.core.domain.stage.DefaultLadderRules
 import com.learnrun.core.domain.stage.LadderCalculator
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
@@ -75,6 +76,8 @@ class ReservationApplyIntegrationTest {
                 stages,
                 ProfileRepositoryImpl(account.databases, outbox, clock, ids),
                 rules,
+                // 선택 직전 현재 목표 재검사에 쓰는 실제 004 교체 규칙(T070 이후 필수).
+                DefaultLadderReplacementRule(),
             )
         runBlocking {
             account.db.userProfileDao().upsert(
