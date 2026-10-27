@@ -43,6 +43,7 @@ class UserDatabaseProvider(
         mutex.withLock {
             val namespace = space.namespace()
             opened.value?.let { if (it.userId == userId && it.namespace == namespace) return@withLock it.database }
+            // 새 DB를 만들기 전에 이전 DB를 닫는다. 만들기가 실패하면 닫힌 current가 남는 것은 004 ObserveTodayRunPlan이 기다려 처리한다.
             opened.value?.database?.close()
             val database = factory(appContext, fileName(userId, namespace))
             opened.value = OpenedDatabase(userId, database, namespace)
@@ -58,8 +59,10 @@ class UserDatabaseProvider(
     /** 열린 DB를 닫는다. 파일은 남는다. */
     suspend fun lock() {
         mutex.withLock {
-            opened.value?.database?.close()
+            // 잠금 상태를 먼저 알려 실시간 조회를 끊은 뒤 닫는다. 닫은 DB에 남은 조회가 쿼리를 보내지 않게 한다.
+            val previous = opened.value?.database
             opened.value = null
+            previous?.close()
         }
     }
 
@@ -67,8 +70,9 @@ class UserDatabaseProvider(
     suspend fun delete(userId: Id) {
         mutex.withLock {
             if (opened.value?.userId == userId) {
-                opened.value?.database?.close()
+                val previous = opened.value?.database
                 opened.value = null
+                previous?.close()
             }
             appContext.deleteDatabase(fileName(userId))
         }

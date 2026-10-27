@@ -9,6 +9,7 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 
@@ -24,12 +25,26 @@ internal suspend fun <T> UserDatabaseProvider.write(block: suspend (LearnRunData
     }
 }
 
-/** 계정이 바뀌면 새 DB를 다시 관찰한다. 잠겨 있으면 [locked]를 내보낸다. */
+/**
+ * 계정이 바뀌면 새 DB를 다시 관찰한다. 잠겨 있으면 [locked]를 내보낸다.
+ * 계정 전환·잠금으로 닫힌 DB에서 이미 시작된 조회가 실패하면, 그 실패는 흘려보내지 않고 다음 계정 값을 기다린다.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun <T> UserDatabaseProvider.observeAccount(
     locked: Flow<T> = emptyFlow(),
     block: (LearnRunDatabase, Id) -> Flow<T>,
-): Flow<T> = current.flatMapLatest { opened -> if (opened == null) locked else block(opened.database, opened.userId) }
+): Flow<T> =
+    current.flatMapLatest { opened ->
+        if (opened == null) {
+            locked
+        } else {
+            block(opened.database, opened.userId).catch { error ->
+                // 이미 다른 계정·잠금으로 바뀐 DB에서 난 실패만 삼키고 다음 계정 값을 기다린다. 지금 열린 DB의 실패는 그대로 알린다.
+                // ([UserDatabaseProvider.open]이 새 DB를 게시하기 전 닫힌 current가 남는 구간은 004 ObserveTodayRunPlan이 따로 기다려 처리한다.)
+                if (error !is IllegalStateException || current.value?.database === opened.database) throw error
+            }
+        }
+    }
 
 /** [block]이 Failure를 돌려주면 그때까지 쓴 내용을 모두 되돌린다. */
 internal suspend fun <T> LearnRunDatabase.transact(block: suspend () -> DomainResult<T>): DomainResult<T> =
