@@ -94,6 +94,7 @@ WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한�
 - **EC2 구성(2026-10-22 사용자 결정)**: EC2(`k15e104.p.ssafy.io`, Ubuntu 24.04)를 받아 아래처럼 구성한다.
   - nginx와 Tailscale은 호스트에 직접 설치하고, Jenkins와 개발 서버(PostgreSQL 16 + API)는 Docker로 띄운다.
   - Docker는 ufw를 거치지 않고 포트를 열기 때문에 기본 publish 주소를 `127.0.0.1`로 둔다(`/etc/docker/daemon.json`의 `"ip"`). 공개 경로는 nginx HTTPS의 `/api/`(API 서버)와 GitLab webhook 수신 경로(`/jenkins/project/`)뿐이다. ufw는 공개 인터페이스에 22·80·443만 연다.
+  - 서비스 도메인(2026-10-27 사용자 결정): 가비아에서 산 `learn-run.run`을 같은 EC2에 붙인다. 앱 API는 `https://learn-run.run/api/v1/`(서버 경로 규칙 그대로), 친구 공유 링크는 `https://learn-run.run/f/{code}`다. `www`는 apex로 301. SSAFY 주소는 SSH·GitLab webhook·CI 정적 파일용으로 유지하고 `/api/`도 계속 연다. 하위 도메인 `api.`는 인증서·DNS·nginx 설정이 하나씩 늘고 서버 경로 규칙을 바꿔야 해 쓰지 않는다.
   - SSH는 SSAFY가 준 주소(`k15e104.p.ssafy.io:22`)로 접속한다. Tailscale(호스트 이름 `k15e104`)은 관리 콘솔 전용이다. Jenkins UI(8081), PostgreSQL(5432)과 앞으로 붙일 Redis·Grafana 같은 관리 콘솔은 tailnet에서만 열고 공개 nginx에는 올리지 않는다. ufw는 `tailscale0`으로 들어오는 접속을 허용하고, Docker 컨테이너의 관리 포트는 Tailscale IP에만 publish한다. GitLab(lab.ssafy.com)은 tailnet 밖이라 webhook 경로만 공개한다. 인증서는 certbot webroot로 받고 갱신 뒤 nginx를 reload한다.
   - 설정은 저장소 `infra/`(`nginx/`, `jenkins/`, `dev-server/`)와 `server/Dockerfile`, `Jenkinsfile`에서 관리한다. 서버는 `/home/ubuntu/workspace/S15P31E104` clone에서 `git pull`만 하고, 서버에서 직접 채우는 건 env 파일(`infra/jenkins/jenkins.env`, `infra/dev-server/server.env`, 커밋하지 않음)뿐이다.
   - Jenkins는 `dev` 기준으로 돈다. `dev` 대상 MR(생성·갱신)과 `dev` push에만 trigger를 걸고, MR은 소스 브랜치에 최신 `dev`를 workspace 안에서 합친 결과로 빌드한다(push하지 않음).
