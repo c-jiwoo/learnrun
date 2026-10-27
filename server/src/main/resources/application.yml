@@ -109,6 +109,10 @@ learnrun:
       # 끝난 요청 행 정리. 매일 04:00 UTC.
       cron: "0 0 4 * * *"
       retention: 30d
+    # 친구 push(research R3). log(기본)는 보내지 않고 로그로만 남긴다. fcm은 service account(JSON 경로 또는 base64)가 있어야 보낸다.
+    push:
+      provider: ${LEARNRUN_FRIENDS_PUSH_PROVIDER:log}
+      credentials: ${LEARNRUN_FRIENDS_FCM_CREDENTIALS:}
   # 005 바람 예보(specs/005-pre-run-checkin research §3). kma | fake. kma인데 서비스 키가 비어 있으면 가짜 값을 내보내지 않고 모든 요청을 503으로 응답한다. fake는 로컬에서 명시할 때만 쓴다.
   weather:
     provider: ${LEARNRUN_WEATHER_PROVIDER:kma}

@@ -52,10 +52,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
 import com.learnrun.app.settings.SettingsGroup
@@ -74,6 +76,7 @@ import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.friends.PendingFriendCodeStore
 import com.learnrun.core.domain.interval.HeartRateBasis
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
@@ -115,6 +118,7 @@ import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 import com.learnrun.feature.foundation.permission.rememberPermissionActionLauncher
+import com.learnrun.feature.friends.navigation.FriendsRoutes
 import com.learnrun.feature.interval.plan.IntervalPlanSection
 import com.learnrun.feature.interval.result.IntervalResultSection
 import com.learnrun.feature.interval.run.IntervalRunPanel
@@ -319,6 +323,11 @@ fun LearnRunNavHost(
     onOpenRecordGraph: ((Id) -> Unit)? = null,
     onboardingGraph: OnboardingGraph? = null,
     onboardingCompleted: Flow<Boolean>? = null,
+    // 014 친구 화면과 링크로 받은 친구 코드. friendsEnabled가 꺼져 있으면 쓰지 않는다.
+    friends: FriendsScreens? = null,
+    pendingFriendCodes: PendingFriendCodeStore? = null,
+    // 014 친구 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 친구 탭으로 간다(친구 기록 상세로 가는 경로는 없다, spec FR-016).
+    openFriendsSignal: Int = 0,
     distanceMilestones: DistanceMilestoneRepository? = null,
 ) {
     // 계정 전환·로그아웃 때 캐시와 진행 중 명령을 함께 버린다. 다른 탭으로 이동할 때는 유지한다.
@@ -395,6 +404,17 @@ fun LearnRunNavHost(
     // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
     val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
     val completed by completedFlow.collectAsStateWithLifecycle(initialValue = null)
+    // 014 링크로 받은 친구 코드는 로그인·온보딩이 끝난 뒤 꺼내 친구 추가 화면을 연다(research R5). 플래그가 꺼져 있으면 꺼내지 않는다.
+    if (featureFlags.friendsEnabled && friends != null && pendingFriendCodes != null) {
+        val pendingFlow = remember(pendingFriendCodes) { pendingFriendCodes.observe() }
+        val pendingCode by pendingFlow.collectAsStateWithLifecycle(initialValue = null)
+        val onboarded = completed ?: (onboardingCompleted == null)
+        LaunchedEffect(signedIn, onboarded, pendingCode) {
+            if (signedIn && onboarded && pendingCode != null) {
+                pendingFriendCodes.consume()?.let { navController.navigate(FriendsRoutes.add(it.code)) }
+            }
+        }
+    }
     OnboardingGate(
         completed = if (signedIn) completed else null,
         currentRoute = currentRoute,
@@ -696,7 +716,29 @@ fun LearnRunNavHost(
             }
             if (featureFlags.friendsEnabled) {
                 composable(LearnRunRoutes.FRIENDS) {
-                    DestinationPlaceholder(title = stringResource(R.string.friends_home_title), tag = NavigationTestTags.FRIENDS_HOME)
+                    if (friends != null) {
+                        friends.home { navController.navigate(FriendsRoutes.add()) }
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.friends_home_title), tag = NavigationTestTags.FRIENDS_HOME)
+                    }
+                }
+                composable(
+                    FriendsRoutes.ADD,
+                    arguments =
+                        listOf(
+                            navArgument(FriendsRoutes.CODE_ARG) {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            },
+                        ),
+                ) {
+                    friends?.add { navController.popBackStack() }
+                        ?: DestinationPlaceholder(title = stringResource(R.string.friends_home_title))
+                }
+                composable(FriendsRoutes.BLOCKS) {
+                    friends?.blocks { navController.popBackStack() }
+                        ?: DestinationPlaceholder(title = stringResource(R.string.friends_home_title))
                 }
             }
             composable(LearnRunRoutes.PERMISSION) {
@@ -951,6 +993,11 @@ fun LearnRunNavHost(
                             watchSettings { navController.popBackStack() }
                         }
 
+                        // 014 설정 > 친구(차단 목록·코드 다시 만들기).
+                        item == SettingsItem.FRIENDS && friends != null -> {
+                            friends.settings({ navController.popBackStack() }, { navController.navigate(FriendsRoutes.BLOCKS) })
+                        }
+
                         permissionStateProvider == null -> {
                             DestinationPlaceholder(title = stringResource(item.title))
                         }
@@ -1010,6 +1057,15 @@ fun LearnRunNavHost(
         val route = navController.currentDestination?.route ?: return@LaunchedEffect
         if (openPreRunSignal > 0 && signedIn && !runRequested && route != LearnRunRoutes.SIGNUP) {
             navController.navigate(LearnRunRoutes.STAGE_RUN_START) { launchSingleTop = true }
+        }
+    }
+    LaunchedEffect(openFriendsSignal) {
+        val route = navController.currentDestination?.route ?: return@LaunchedEffect
+        if (openFriendsSignal > 0 && signedIn && !runRequested && route != LearnRunRoutes.SIGNUP && featureFlags.friendsEnabled) {
+            navController.navigate(LearnRunRoutes.FRIENDS) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+            }
         }
     }
     LaunchedEffect(signedIn) {
