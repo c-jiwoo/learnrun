@@ -204,7 +204,7 @@ Epic: S15P31E104-217
 
 - [ ] T069 [P] [US6] `WeightPaceNoticeRule` 단위 테스트: `WEIGHT_TOO_FAST`, `WEIGHT_INSUFFICIENT`(한 주 값 없음, 0·이월 값으로 채우지 않음) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/records/WeightPaceNoticeRuleTest.kt)
 - [ ] T070 [P] [US6] 주간 칼로리 Room 테스트: `KCAL_WEEK`(830kcal), `KCAL_MISSING`(제외 1개), 기본 체중 사용 표시, `KCAL_FROZEN`(프로필 체중 변경 뒤 합 불변) (android/core/data/src/test/kotlin/com/learnrun/core/data/records/WeeklyCaloriesDaoTest.kt)
-- [ ] T071 [P] [US6] 서버 계약 테스트(Testcontainers): `API_WEIGHT_DUP`, `API_WEIGHT_HC_DUP`, `API_WEIGHT_RANGE`(항목별 422, 나머지 APPLIED), cursor 복원 (server/src/test/java/com/learnrun/weight/WeightApiTest.java)
+- [x] T071 [P] [US6] 서버 계약 테스트(Testcontainers): `API_WEIGHT_DUP`, `API_WEIGHT_HC_DUP`, `API_WEIGHT_RANGE`(항목별 422, 나머지 APPLIED), cursor 복원 (server/src/test/java/com/learnrun/weight/WeightApiTest.java)
 - [ ] T072 [P] [US6] Compose UI 테스트: `WEIGHT_MIXED`(점별 출처), `WEIGHT_EMPTY`, `WEIGHT_TOGGLE`(축과 무관한 기본 접힘·사용자 펼침), 감량 안내 같은 주 재진입 시 다시 안 뜸, 직접 입력 dialog 검증 메시지 (android/feature/records/src/androidTest/kotlin/com/learnrun/feature/records/WeightScreenTest.kt)
 
 ### Implementation for User Story 6
@@ -212,8 +212,8 @@ Epic: S15P31E104-217
 - [ ] T073 [P] [US6] `WeightPaceNoticeRule`을 구현한다. 이번 주·지난주(belongingWeek) 마지막 일별 대표값 비교, 감소 > 1.0kg(초안)이면 TOO_FAST, 한쪽 없으면 INSUFFICIENT (android/core/domain/src/main/kotlin/com/learnrun/core/domain/records/WeightPaceNoticeRule.kt)
 - [ ] T074 [US6] `weight_pace_notices` entity·DAO·Room migration을 만든다. 주당 1행, 동기화하지 않음 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/WeightPaceNoticeEntity.kt)
 - [ ] T075 [US6] `RecordsSyncAdapter`에 체중 outbox push와 cursor pull을 추가한다. Foundational 뒤 쌓인 체중 outbox도 이때부터 올라간다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsSyncAdapter.kt)
-- [ ] T076 [P] [US6] 서버 migration을 만든다(`(user_id, source, external_record_id)` unique, 30~200 check) (server/src/main/resources/db/migration/V011_1__weight_records.sql)
-- [ ] T077 [US6] 서버 체중 API를 구현한다. `GET /me/weights`(cursor), `POST /me/weights:sync`(mutationId 멱등, HC 중복 DUPLICATE, 범위 밖 항목 REJECTED 422, 미래 시각 거절) (server/src/main/java/com/learnrun/weight/WeightController.java, WeightService.java)
+- [x] T076 [P] [US6] 서버 migration을 만든다(`(user_id, source, external_record_id)` unique, 30~200 check) (server/src/main/resources/db/migration/V31__weight_records.sql)
+- [x] T077 [US6] 서버 체중 API를 구현한다. `GET /me/weights`(cursor), `POST /me/weights:sync`(mutationId 멱등, HC 중복 DUPLICATE, 범위 밖 항목 REJECTED 422, 미래 시각 거절) (server/src/main/java/com/learnrun/weight/WeightController.java, WeightService.java)
 - [ ] T078 [US6] 주간 칼로리 query와 `WeeklySummary` 칼로리 필드를 채운다. `belongingWeek = 이번 주`의 저장 `caloriesKcal` 합, null 개수, `weightSource = DEFAULT` 여부. 다시 계산하지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsDao.kt)
 - [ ] T079 [US6] `observeWeightTrend`를 구현한다. 일별 대표값, 주간 비교 상태, 이번 주 안내 표시 여부를 제공하고 스테이지 축으로 접힘 상태를 결정하지 않는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/records/RecordsReadRepositoryImpl.kt)
 - [ ] T080 [US6] 칼로리·체중 화면·ViewModel을 만든다. 주간 칼로리("추정", 제외 N개, 기본 체중 사용)는 표시하고 체중 추이 영역은 축과 무관하게 기본 접힘·사용자 펼침으로 처리한다. 펼친 영역에는 체중 `LineChart`(출처별 marker), 감량 안내(그 주 한 번 보여 주고 `weight_pace_notices`에 기록), 비교 부족·빈 안내를 보여 준다. 의료·영양 진단 표현과 식단·섭취 입력은 두지 않는다 (android/feature/records/src/main/kotlin/com/learnrun/feature/records/weight/WeightScreen.kt, WeightViewModel.kt)
