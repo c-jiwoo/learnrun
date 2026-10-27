@@ -103,7 +103,7 @@ Epic: S15P31E104-250
 ### Tests for User Story 2 ⚠️
 
 - [x] T043 [P] [US2] `FriendRunNotificationPolicy` 단위 테스트(주입 Clock·ZoneId): endedAt 없음, 6시간 경계(정확히 6시간 SENT, 6시간 1초 LATE), 이동 4:59/5:00, 비공개, 같은 날 두 번째, 자정 넘긴 반영의 "오늘" 없음, `America/Los_Angeles` 날짜, 분 반올림(32:29→32, 32:30→33) (server/src/test/java/com/learnrun/friends/notify/FriendRunNotificationPolicyTest.java)
-- [ ] T044 [P] [US2] 알림 Testcontainers: `runs:sync` TRACKING 반영 → B·C 기록, 수신 끔·차단(양방향)·삭제 대기 수신자 제외, 같은 run 보충 재반영 무시, 짧은 run 뒤 같은 날 대상 run SENT, 공개 끈 뒤 켜고 다음 run SENT, 닉네임 변경 반영, `friend_run_checks.outcome` 값 (server/src/test/java/com/learnrun/friends/notify/FriendRunNotifierIntegrationTest.java)
+- [x] T044 [P] [US2] 알림 Testcontainers: `runs:sync` TRACKING 반영 → B·C 기록, 수신 끔·차단(양방향)·삭제 대기 수신자 제외, 같은 run 보충 재반영 무시, 짧은 run 뒤 같은 날 대상 run SENT, 공개 끈 뒤 켜고 다음 run SENT, 닉네임 변경 반영, `friend_run_checks.outcome` 값 (server/src/test/java/com/learnrun/friends/notify/FriendRunNotifierIntegrationTest.java)
 - [ ] T045 [P] [US2] payload 테스트: `FriendPushMessage` data map에 허용 key만(schema·type·sentAt·accountHint·phraseKey·nickname·minutes), collapse key에 userId 원문 없음, ttl·priority (server/src/test/java/com/learnrun/friends/notify/FriendPushMessageTest.java)
 - [ ] T046 [P] [US2] `FriendPushHandler` Robolectric 테스트: 모르는 schema·type·phraseKey 버림, `accountHint` 불일치·로그아웃 버림, 로컬 수신 끔 버림, 알림 권한 없음 버림, 통과 시 `friends` 채널 알림과 탭 intent `destination=friends`, 같은 친구 알림 덮어쓰기 (android/core/data/src/test/kotlin/com/learnrun/core/data/friends/FriendPushHandlerTest.kt)
 

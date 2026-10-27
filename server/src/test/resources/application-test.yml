@@ -19,3 +19,6 @@ learnrun:
   friends:
     expiry-job:
       cron: "-"
+    # 친구 러닝 알림을 같은 쓰레드에서 돌려 판정 결과를 바로 본다.
+    push-executor:
+      sync: true
