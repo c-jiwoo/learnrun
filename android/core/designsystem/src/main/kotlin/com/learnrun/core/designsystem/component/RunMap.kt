@@ -147,8 +147,8 @@ object RunMapDefaults {
     val PadSide: Dp = 34.dp
 
     /** 지도를 펼친 화면. 위쪽 흐린 띠와 아래 시트를 비켜 달린 길을 가운데에 크게 맞춘다. */
-    val ExpandedPadTop: Dp = 90.dp
-    val ExpandedPadBottom: Dp = 320.dp
+    val ExpandedPadTop: Dp = 86.dp
+    val ExpandedPadBottom: Dp = 324.dp
     val ExpandedPadSide: Dp = 40.dp
 }
 

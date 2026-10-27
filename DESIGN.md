@@ -23,7 +23,7 @@
 | `LearnRunNumberKeys` | 큰 숫자와 짧은 라벨 키 한 줄에서 하나 고르기(기록 상세 체감 강도 1~5) | 있음 |
 | `LearnRunInsetTile` / `LearnRunCardSegment` | 카드 안 옅은 숫자 칸(얇은 lip), 여러 줄을 한 카드처럼 잇는 위·가운데·아래 조각 | 있음 |
 | `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 있음 |
-| `LearnRunControlButton` / `LearnRunControlToggle` / `LearnRunPlayButton` / `LearnRunHoldButton` / `LearnRunControlDock` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료, 반투명 조작 독 | 있음 |
+| `LearnRunControlButton` / `LearnRunControlToggle` / `LearnRunPlayButton` / `LearnRunHoldButton` / `LearnRunControlDock` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료, 흰 알약 조작 독 | 있음 |
 | `LearnRunSegmented` | 세그먼트·키 선택 | 있음 |
 | `LearnRunToggle` | 켜짐·꺼짐 토글 | 만들 것 |
 | `LearnRunSwitch` | 켜짐·꺼짐 스위치: 주요 그라데이션 홈·회색 오목 홈, 흰 손잡이 | 있음 |
@@ -167,6 +167,8 @@ LearnRunTheme {
 | `warningText` | #8A4E0E |
 | `warningBackground` | #FFF4E0 |
 | `warningLip` | #F3DDB4 |
+| `noticeBackground` | #FFF8EA (달리기 노란 안내 카드 면) |
+| `noticeLip` | #F0D59D (달리기 노란 안내 카드 lip) |
 | `paused` | #A3ACC2 |
 
 ### 페이스

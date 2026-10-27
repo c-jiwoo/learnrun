@@ -294,7 +294,7 @@ fun LearnRunHoldButton(
     ) { ControlIcon(icon, face.content, LearnRunTheme.sizes.controlIcon) }
 }
 
-/** 달리기 조작 키를 담는 반투명 알약 독. 화면 아래 가운데에 띄운다. 위치·아래 여백은 쓰는 쪽에서 정한다. */
+/** 달리기 조작 키를 담는 흰 알약 독. 화면 아래 가운데에 띄운다. 위치·아래 여백은 쓰는 쪽에서 정한다. */
 @Composable
 fun LearnRunControlDock(
     modifier: Modifier = Modifier,
@@ -304,9 +304,9 @@ fun LearnRunControlDock(
     Row(
         modifier =
             modifier
-                .keycap(shape, LearnRunTheme.colors.glassLip, LearnRunTheme.elevation.navIsland)
+                .keycap(shape, LearnRunTheme.colors.glassLip, LearnRunTheme.elevation.card)
                 .clip(shape)
-                .background(LearnRunTheme.colors.glass)
+                .background(LearnRunTheme.colors.surface)
                 .padding(horizontal = LearnRunTheme.spacing.section, vertical = LearnRunTheme.spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.section),
         verticalAlignment = Alignment.CenterVertically,

@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -90,8 +91,16 @@ fun LearnRunPaceGauge(
                 }
             }
         }
-        // 표시 막대가 막대 아래로 조금 나오므로 라벨은 표시 바로 아래에 붙인다.
-        Row(modifier = Modifier.fillMaxWidth()) {
+        // 라벨은 막대 바로 아래에 붙인다. 표시 막대가 아래로 나온 만큼의 절반쯤 라벨 줄을 끌어올린다(시안 배치).
+        val overlap = (sizes.gaugeMarkerHeight - sizes.gaugeHeight) / 4
+        Row(
+            modifier =
+                Modifier.fillMaxWidth().layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    val lift = overlap.roundToPx()
+                    layout(placeable.width, (placeable.height - lift).coerceAtLeast(0)) { placeable.place(0, -lift) }
+                },
+        ) {
             GaugeLabel(slowLabel, colors.paceSlow, TextAlign.Start, Modifier.weight(1f))
             // 가운데 라벨은 신호 대기 안내처럼 길면 두 줄로 내린다.
             GaugeLabel(rangeLabel, colors.paceInRange, TextAlign.Center, Modifier.weight(1f), maxLines = 2)
