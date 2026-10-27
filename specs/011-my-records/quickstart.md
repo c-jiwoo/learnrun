@@ -12,7 +12,7 @@
 # 순수 규칙(집계식·문구·계열·체중)
 ./android/gradlew -p android :core:domain:test --tests "*records*"
 # Room 집계·paging·outbox
-./android/gradlew -p android :core:data:testFakeDebugUnitTest --tests "*Records*"
+./android/gradlew -p android :core:data:testFakeDebugUnitTest --tests "com.learnrun.core.data.records.*"
 # 화면(Compose UI, 기기·에뮬레이터 필요)
 ./android/gradlew -p android :feature:records:connectedDebugAndroidTest
 # 서버 API·학습용 기록(Docker 필요)

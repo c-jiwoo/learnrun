@@ -90,3 +90,25 @@ gradlew.bat :app:testFakeDebugUnitTest --tests *RecordsDebugEntryTest*
 
 - `RunCompletedSubscriberTest` 5건과 `DistanceMilestoneRepositoryTest` 9건을 재사용했다. 실제 001 `RunRepositoryImpl`의 완료·복원 알림과 영속 출처, 재시작 복구를 통해 RESTORE 열람·새 결과 제외, 복원 이정표 0건, LOCAL_FINISH/WATCH_TRANSFER 평가, 중복·계정 격리를 확인했다.
 - 14건 모두 실패·오류·건너뜀 없이 통과했다. 명세에 예시로 적힌 별도 파일을 만들기 위해 같은 검사를 복제하지 않았고 tasks 경로를 실제 파일에 맞췄다. HTTP 전체 복원이나 실제 워치 기기 전송을 끝까지 실행한 E2E와는 구분한다.
+
+### T100: 과거 기록 불변성
+
+- 실제 Room의 `RecordsImmutabilityTest`는 현재 체중을 실제 체중 저장소로 바꾸고 프로필의 축·목표 상태, 현재 단계·사다리와 조회 시간대를 바꾼 뒤에도 기존 run의 시작 조건·목표·소속 날짜/주·칼로리와 조회 결과가 보존됨을 확인한다.
+- 기존 `WeeklySummaryDaoTest`의 지연 워치·재전송·같은 시각 다른 id·가중 평균 Golden, `DistanceMilestoneRepositoryTest`의 원본 보존·중복 축하/outbox, `RecordDetailAssemblerTest`를 함께 사용한다. 새 임시 대역의 Kotlin inline 인자 메서드 처리 오류는 테스트에서 고쳤고 제품 피드백 API를 바꾸지 않았다.
+- core:data의 위 묶음과 복원 회귀를 합쳐 **39건 통과**했다. 앞서 실패한 실행을 이 코드의 통과 근거로 쓰지 않았다.
+
+### 최종 조합과 남은 범위
+
+- 연동 checkpoint는 app 11건·report 68건·core:data 39건, 총 118건 통과했다. debug checkpoint의 35건과 각각 동일 코드 해시의 독립 리뷰를 확인했다. 두 승인 export의 파일 해시가 최종 로컬 대상과 일치한다.
+- !216의 승인된 XP 연결과 두 후속 결과를 합친 로컬 대상에서 app의 `EngagementRecordsXpIntegrationTest` 2건·`RecordsGraphIntegrationTest` 1건·`RecordsReportIntegrationTest` 2건·`RecordsDebugEntryTest` 1건, **6건을 추가 실행해 통과**했다. `:app:compileServerDebugKotlin`·`:app:ktlintCheck`도 통과했고 실행 중 source 변경은 없었다. 이전 checkpoint의 결과로 새 조합의 통과를 대신하지 않았다.
+- 최종 추가 명령(android 디렉터리):
+
+```text
+gradlew.bat :app:testFakeDebugUnitTest --tests *RecordsReportIntegrationTest*
+  --tests *RecordsDebugEntryTest* --tests *EngagementRecordsXpIntegrationTest*
+  --tests *RecordsGraphIntegrationTest* :app:compileServerDebugKotlin :app:ktlintCheck
+  --max-workers=2 --no-daemon --console=plain
+```
+
+- **T099·T103은 미완료**다. 선행 !196·!203의 통합 뒤 실제 체중 입력 경로와 네 범주 전체 실행을 마무리해야 한다. 002 계약에서 후속 체중 목표 제공을 조건으로 둔 GOAL_CHANGE 경로도 현재 지원 범위와 대조해야 하며, 이를 위해 P2 체중 목표를 임의로 새로 구현하지 않았다.
+- 전체 CI·전체 Android lint·실기기 프로세스/워치·서버 통합·성능·SC-005 사용자 테스트는 이번 후속의 완료 근거에 포함하지 않았다. T046 과거 결측 DB 호환은 승인된 보류를 유지한다. Phase 10/Jira227 전체 완료나 원격 병합을 뜻하지 않는다.
