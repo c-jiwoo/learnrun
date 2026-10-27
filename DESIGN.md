@@ -93,7 +93,7 @@ LearnRunTheme {
 | `line` | #141A2E, 알파 8% |
 | `keyDisabled` | #DDE2EE |
 | `keyDisabledLip` | #C5CCDC |
-| `scrim` | #141A2E, 알파 42% |
+| `scrim` | #141A2E, 알파 48% |
 | `glass` | #FFFFFF, 알파 82% |
 | `glassLip` | #CDD6EC, 알파 95% |
 | `thumbLip` | #141A2E, 알파 16% |

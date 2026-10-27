@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -63,6 +64,7 @@ import com.learnrun.core.designsystem.component.diorama.StageIslandPick
 import com.learnrun.core.designsystem.component.diorama.StageIslandRole
 import com.learnrun.core.designsystem.component.diorama.StageIslandSpec
 import com.learnrun.core.designsystem.component.diorama.StageIslands
+import com.learnrun.core.designsystem.component.diorama.StageIslandsDefaults
 import com.learnrun.core.designsystem.component.diorama.StageIslandsLayout
 import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.component.diorama.ZoneSky
@@ -263,10 +265,12 @@ private fun HomeScene(
     val statusTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     val topPadding = max(statusTop, LearnRunTheme.sizes.touchTarget) + spacing.xxs
 
-    ZoneSky(stage = current, bleedBottom = true, modifier = Modifier.fillMaxSize()) {
+    // 지도에서 고른 먼 단계·잠긴 단계를 가운데 둘 때는 하늘도 그 지형으로 바꾼다.
+    ZoneSky(stage = center, bleedBottom = true, modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val fullHeight = maxHeight
-            val bandTop = with(density) { topHeight.toDp() } + spacing.lg
+            // 오프라인 배너가 있으면 시안처럼 섬 띠를 배너 바로 아래에 붙인다.
+            val bandTop = with(density) { topHeight.toDp() } + if (offlinePendingUploads != null) -spacing.xxs else spacing.xl
             val bottomBlock =
                 when {
                     lockedStage != null -> with(density) { lockedHeight.toDp() } + LearnRunTheme.sizes.touchTarget + spacing.xs
@@ -285,6 +289,10 @@ private fun HomeScene(
                     }
                 }
             val sheetTop = fullHeight - with(density) { sheetHeight.toDp() }
+            // 섬 띠 최소 높이를 남긴 나머지를 안내에 준다. 아주 작은 화면에서도 안내가 읽히게 화면의 일정 비율은 남긴다.
+            val bottomMax =
+                (fullHeight - bandTop - StageIslandsDefaults.MinHeight - spacing.section)
+                    .coerceIn(fullHeight * BOTTOM_MIN_FRACTION, fullHeight * BOTTOM_MAX_FRACTION)
             val pick = if (focus == null) pickFor(plan, card) else null
             StageIslands(
                 center = islandSpec(plan, center, flags),
@@ -321,10 +329,11 @@ private fun HomeScene(
                         .onSizeChanged { topHeight = it.height + with(density) { topPadding.roundToPx() } },
             ) {
                 // 012가 누적 XP·연속 주를 주면 그것을 쓰고, 없으면(테스트·debug 갤러리) 데모 값을 그린다.
+                // 시안 위 줄은 28dp 높이다. 아이콘(22dp) 위아래로 여백을 둬 요약 카드 위치를 맞춘다.
                 if (topBarContent != null) {
-                    Box(Modifier.padding(horizontal = spacing.xxl)) { topBarContent() }
+                    Box(Modifier.padding(horizontal = spacing.xxl, vertical = spacing.xxs)) { topBarContent() }
                 } else {
-                    HomeHeader(progress, dark, Modifier.padding(horizontal = spacing.xxl))
+                    HomeHeader(progress, dark, Modifier.padding(horizontal = spacing.xxl, vertical = spacing.xxs))
                 }
                 SummaryBanner(
                     plan = plan,
@@ -332,7 +341,7 @@ private fun HomeScene(
                     modifier =
                         Modifier
                             .padding(horizontal = spacing.screenHorizontal)
-                            .padding(top = spacing.lg)
+                            .padding(top = spacing.section)
                             .enterUp(),
                 )
                 if (offlinePendingUploads != null) {
@@ -350,8 +359,8 @@ private fun HomeScene(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .onSizeChanged { bottomHeight = it.height }
-                        // 작은 화면에서 안내가 여러 장이면 섬 띠를 남기고 안내만 스크롤한다.
-                        .heightIn(max = fullHeight * BOTTOM_MAX_FRACTION)
+                        // 작은 화면에서 안내가 여러 장이면 섬 띠(가장 낮은 높이)를 남기고 안내만 스크롤한다. 섬 노드가 안내에 가리지 않는다.
+                        .heightIn(max = bottomMax)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = spacing.screenHorizontal)
                         .padding(bottom = spacing.sm),
@@ -406,13 +415,16 @@ private fun HomeScene(
                 onStartRun = onStartRun,
                 onOpenStage = onStageTap,
                 onMeasured = { sheetHeight = it },
+                // 시안은 지금 단계 시트에서만 끌어올린 섬 아래를 밝힌다. 다른 시트는 고르게 어둡게 한다.
+                scrim = { color -> drawSpotlight(anchor.takeIf { selectedRole == StageIslandRole.CURRENT }, color, SheetSpot) },
             )
         }
     }
 }
 
-// 아래 안내가 차지할 수 있는 화면 높이 비율
+// 아래 안내가 차지할 수 있는 화면 높이 비율(최대, 섬 띠를 남기려고 줄일 때의 최소)
 private const val BOTTOM_MAX_FRACTION = 0.6f
+private const val BOTTOM_MIN_FRACTION = 0.3f
 
 private fun roleOffset(role: StageIslandRole) =
     when (role) {
@@ -443,36 +455,48 @@ private fun islandSpec(
 private fun Modifier.spotlight(
     anchor: StageIslandAnchor?,
     color: Color,
-): Modifier =
-    drawBehind {
-        if (anchor == null) {
-            drawRect(color)
-            return@drawBehind
-        }
-        val center = Offset(anchor.island.x.toPx(), (anchor.island.y + SPOTLIGHT_DROP.dp).toPx())
-        val rx = SPOTLIGHT_RX.dp.toPx()
-        val sy = SPOTLIGHT_RY / SPOTLIGHT_RX
-        val brush =
-            Brush.radialGradient(
-                0f to Color.Transparent,
-                SPOTLIGHT_CLEAR to Color.Transparent,
-                SPOTLIGHT_FULL to color,
-                center = center,
-                radius = rx,
-            )
-        // 원형 그라데이션을 세로로 눌러 타원으로 만든다. 눌린 뒤에도 화면 전체를 덮도록 사각형을 늘려 그린다.
-        withTransform({ scale(1f, sy, pivot = center) }) {
-            val top = center.y - center.y / sy
-            drawRect(brush, topLeft = Offset(0f, top), size = Size(size.width, size.height / sy))
-        }
-    }
+): Modifier = drawBehind { drawSpotlight(anchor, color, LockedSpot) }
 
-// 잠긴 지형 안내 어둠막: 섬 윗면 가운데보다 조금 아래를 중심으로 150×116 타원 안쪽만 밝게 둔다(시안 캡처에 맞춘 범위)
-private const val SPOTLIGHT_DROP = 30
-private const val SPOTLIGHT_RX = 150f
-private const val SPOTLIGHT_RY = 116f
-private const val SPOTLIGHT_CLEAR = 0.4f
-private const val SPOTLIGHT_FULL = 0.65f
+/** [anchor] 섬 윗면 가운데에서 [spot] 만큼 내려간 곳을 중심으로 타원 안쪽만 밝게 두고 나머지를 [color]로 덮는다. */
+private fun DrawScope.drawSpotlight(
+    anchor: StageIslandAnchor?,
+    color: Color,
+    spot: Spot,
+) {
+    if (anchor == null) {
+        drawRect(color)
+        return
+    }
+    val center = Offset(anchor.island.x.toPx(), (anchor.island.y + spot.drop.dp).toPx())
+    val rx = spot.rx.dp.toPx()
+    val sy = spot.ry / spot.rx
+    val brush =
+        Brush.radialGradient(
+            0f to Color.Transparent,
+            spot.clear to Color.Transparent,
+            spot.full to color,
+            center = center,
+            radius = rx,
+        )
+    // 원형 그라데이션을 세로로 눌러 타원으로 만든다. 눌린 뒤에도 화면 전체를 덮도록 사각형을 늘려 그린다.
+    withTransform({ scale(1f, sy, pivot = center) }) {
+        val top = center.y - center.y / sy
+        drawRect(brush, topLeft = Offset(0f, top), size = Size(size.width, size.height / sy))
+    }
+}
+
+/** 밝힐 타원: 섬 윗면 가운데에서 [drop] 아래가 중심, 반지름 [rx]×[ry], 반지름의 [clear]까지 투명하고 [full]에서 어둠막 색이 된다. */
+private class Spot(
+    val drop: Int,
+    val rx: Float,
+    val ry: Float,
+    val clear: Float,
+    val full: Float,
+)
+
+// 잠긴 지형 안내: 섬 아래 빛까지 넓게 밝힌다. 지금 단계 시트: 시트 위로 끌어올린 섬 아래쪽만 밝힌다(시안 캡처에 맞춘 범위).
+private val LockedSpot = Spot(drop = 110, rx = 140f, ry = 170f, clear = 0.75f, full = 1f)
+private val SheetSpot = Spot(drop = 50, rx = 140f, ry = 90f, clear = 0.5f, full = 1f)
 
 /** 섬 이름표 글. 지금 단계는 "현재 N단계", 지형이 다른 이웃은 지형 이름을, 설산 꼭대기는 "정상"을 붙인다. */
 @Composable
@@ -629,7 +653,7 @@ private fun SummaryBanner(
                     role = Role.Button
                     contentDescription = description
                 },
-        contentPadding = PaddingValues(horizontal = spacing.xl, vertical = spacing.section),
+        contentPadding = PaddingValues(start = spacing.xl, end = spacing.xl, top = spacing.section, bottom = spacing.lg),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -662,10 +686,10 @@ private fun BannerStat(
     valueModifier: Modifier = Modifier,
     valueColor: Color = LearnRunTheme.colors.textPrimary,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
+    Column {
         Text(text = label, color = LearnRunTheme.colors.textSecondary, style = LearnRunTheme.typography.micro, modifier = labelModifier)
         val style = LearnRunTheme.typography.numberMedium
-        Text(text = value, color = valueColor, style = style, maxLines = 1, modifier = valueModifier.numberLine(style))
+        Text(text = numberText(value), color = valueColor, style = style, maxLines = 1, modifier = valueModifier.numberLine(style))
     }
 }
 

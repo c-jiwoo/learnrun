@@ -21,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -70,6 +72,7 @@ internal fun StageSheet(
     onStartRun: () -> Unit,
     onOpenStage: (Int) -> Unit,
     onMeasured: (Int) -> Unit,
+    scrim: (DrawScope.(Color) -> Unit)? = null,
 ) {
     val spacing = LearnRunTheme.spacing
     val density = LocalDensity.current
@@ -79,7 +82,7 @@ internal fun StageSheet(
             (spacing.md + LearnRunTheme.sizes.sheetHandleHeight + spacing.section + spacing.xxl).roundToPx() +
                 WindowInsets.navigationBars.getBottom(this)
         }
-    LearnRunSheet(visible = visible, onDismissRequest = onClose, modifier = Modifier.testTag("stage_sheet")) {
+    LearnRunSheet(visible = visible, onDismissRequest = onClose, modifier = Modifier.testTag("stage_sheet"), scrim = scrim) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
@@ -168,10 +171,11 @@ private fun ColumnScope.SheetContent(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 Text(
-                    stageGoalText(goal),
+                    numberText(stageGoalText(goal)),
                     color = goalColor,
                     style = LearnRunTheme.typography.numberBig,
-                    modifier = Modifier.testTag("stage_next_goal"),
+                    // 시안 숫자 줄 높이(글자 크기와 같음)에 맞춰 상자를 줄이고 글자는 넘치게 그린다.
+                    modifier = Modifier.testTag("stage_next_goal").numberLine(LearnRunTheme.typography.numberBig),
                 )
                 Text(
                     stringResource(if (goal.axis == Axis.RECORD) R.string.stage_home_sheet_suffix_record else R.string.stage_home_sheet_suffix),
@@ -180,7 +184,7 @@ private fun ColumnScope.SheetContent(
                 )
             }
             Row(
-                modifier = Modifier.padding(top = spacing.sm),
+                modifier = Modifier.padding(top = spacing.xxs),
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -206,7 +210,7 @@ private fun ColumnScope.SheetContent(
             },
         color = colors.textPrimary,
         style = LearnRunTheme.typography.body,
-        modifier = Modifier.padding(top = spacing.md),
+        modifier = Modifier.padding(top = spacing.sm),
     )
 
     when (kind) {
@@ -288,7 +292,7 @@ private fun SoftPanel(
                 .clip(LearnRunTheme.shapes.choice)
                 .background(LearnRunTheme.colors.field)
                 .padding(horizontal = LearnRunTheme.spacing.lg, vertical = LearnRunTheme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
         content = content,
     )
 }
@@ -310,7 +314,7 @@ private fun RecommendLink(
                 .clip(LearnRunTheme.shapes.choice)
                 .background(colors.field)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(start = spacing.lg, end = spacing.md, top = spacing.md, bottom = spacing.md),
+                .padding(start = spacing.lg, end = spacing.md, top = spacing.sm, bottom = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
