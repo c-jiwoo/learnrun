@@ -1,3 +1,7 @@
+# 016: 관리 포트는 테스트마다 빈 포트를 쓴다. Jenkins가 같은 호스트에서 8081을 쓰기 때문이다.
+management:
+  server:
+    port: 0
 learnrun:
   jwt:
     signing-key: test-signing-key-0123456789abcdef-0123456789abcdef
