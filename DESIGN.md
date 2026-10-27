@@ -20,6 +20,8 @@
 | `LearnRunConfirmDialog` / `LearnRunAlertDialog` | 확인·안내 다이얼로그 | 있음 |
 | `SyncStatusBanner` | 동기화·오프라인 배너 | 있음 |
 | `LearnRunCard` | toy 카드 | 있음 |
+| `LearnRunNumberKeys` | 큰 숫자와 짧은 라벨 키 한 줄에서 하나 고르기(기록 상세 체감 강도 1~5) | 있음 |
+| `LearnRunInsetTile` / `LearnRunCardSegment` | 카드 안 옅은 숫자 칸(얇은 lip), 여러 줄을 한 카드처럼 잇는 위·가운데·아래 조각 | 있음 |
 | `LearnRunKeycapButton` | 주요·보조·위험 키캡 | 있음 |
 | `LearnRunControlButton` / `LearnRunControlToggle` / `LearnRunPlayButton` / `LearnRunHoldButton` / `LearnRunControlDock` | 달리기 원형 조작: 기본·음소거·메트로놈 토글·재생/일시정지·길게 눌러 종료, 반투명 조작 독 | 있음 |
 | `LearnRunSegmented` | 세그먼트·키 선택 | 있음 |
@@ -367,6 +369,9 @@ LearnRunTheme {
 | `chartHeight` | 200 |
 | `chartStroke` | 2 |
 | `chartMarker` | 8 |
+| `recordScene` | 230 |
+| `recordHero` | 300 |
+| `recordBlock` | 56 |
 
 `roundButton`의 보이는 크기는 44dp지만 터치 영역은 `touchTarget` 이상으로 확보한다. 순서 목록의 번호 칸은 `stepBadge` 크기에 `shapes.badge`를 쓴다.
 
@@ -375,6 +380,8 @@ LearnRunTheme {
 공용 차트는 기본 높이 `chartHeight`, 선·0 막대 두께 `chartStroke`, 점 지름 `chartMarker`를 쓴다. 축은 `chartStroke`의 절반 두께이며, 축 여백은 `spacing.lg`, 막대 사이 간격은 `spacing.sm`이다. 축 글자는 `typography.caption`·`colors.textSecondary`, 바탕은 `colors.surface`, 축 선은 `colors.textSecondary`를 쓴다. 계열 색은 기존 `primaryText`·`accentText`·`successText`·`cautionText`를 재사용한다. 점 모양(원·사각형·마름모)과 각 점의 설명으로 출처를 구분한다.
 
 `avatar`는 설정 프로필 카드·프로필 화면의 이니셜 아바타다. 설정 하위 화면 머리 소품은 높이 `settingsHeader` 칸 가운데에 `settingsObject` 크기로 세우고, 권한 소품은 `settingsObjectLarge`, 계정 삭제 시트의 휴지통은 `settingsObjectSmall`을 쓴다.
+
+`recordScene`은 기록 탭 누적 거리 카드의 그림 칸 높이, `recordHero`는 기록 상세 위쪽 섬 칸 높이, `recordBlock`은 기록 탭 이번 주 카드의 달린 날 블록 크기다.
 
 `playIcon`은 재생 키 안 아이콘, `holdRingStroke`는 길게 눌러 종료 키 둘레의 진행 링 두께다. `runMap`은 달리는 중 화면 위쪽 지도 높이다. `gaugeHeight`·`gaugeMarker*`는 페이스 게이지 막대와 지금 위치 표시(흰 테두리 두께 포함)다.
 

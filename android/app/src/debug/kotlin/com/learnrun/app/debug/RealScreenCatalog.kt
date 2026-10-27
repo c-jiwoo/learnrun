@@ -16,4 +16,5 @@ fun realScreenGroups(voiceGuidance: VoiceGuidanceSettings): List<PrototypeGroup>
         preRunGroup(),
         runGroup(),
         settingsGroup(voiceGuidance),
+        recordsGroup(),
     )
