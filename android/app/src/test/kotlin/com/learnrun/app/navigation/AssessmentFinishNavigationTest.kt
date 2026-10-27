@@ -37,7 +37,7 @@ class AssessmentFinishNavigationTest {
                 LearnRunNavHost(
                     navController = nav,
                     runScreen = { finish -> Text("종료", Modifier.testTag("test_finish").clickable { finish(id.toString()) }) },
-                    resultScreen = { runId, entry, _, openAssessment ->
+                    resultScreen = { runId, entry, _, openAssessment, _ ->
                         assertEquals(id.toString(), runId)
                         assertEquals(ReportEntry.FINISH, entry)
                         Text("측정 결과", Modifier.testTag("test_assessment_result").clickable { openAssessment(runId) })
