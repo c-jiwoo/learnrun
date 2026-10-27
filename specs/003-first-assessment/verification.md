@@ -32,6 +32,17 @@
 - 실기기·에뮬레이터 수동 실행, 실제 GPS 품질·음성 출력, 운영 사용자 지표, 원격 CI는 이번 범위에 포함하지 않았다. SC-004의 잠금 분기는 자동 테스트로 확인했으며 운영 사용자 전체에 대한 실측은 아니다.
 - 기존 Gradle 변환 캐시 오류를 피하려고 임시 Gradle 사용자 홈을 사용했다. SDK·의존성·사용자의 Gradle 설정 파일은 변경하지 않았다.
 
+## 2026-10-27 S15P31E104-268 리뷰 보완
+
+- 범위: T071·T073. `AssessmentResultScreen.onRetrySave`의 빈 기본값을 없애 호출부가 저장 재시도 동작을 반드시 전달하도록 했다. 앱 route는 기존 `retryInvalidSave` 연결을 유지하며, 해당 동작을 사용하지 않는 테스트에서도 콜백을 명시한다.
+- `:feature:assessment:testDebugUnitTest`: 33개 통과, 실패·오류·건너뜀 0. 저장 실패 시 저장 재시도만 호출하고 새 측정을 시작하지 않는 Compose 테스트 포함.
+- `:feature:assessment:ktlintCheck`: 변경 Kotlin 파일로 범위를 제한해 통과.
+- 266 수정이 포함된 최신 dev 병합 후 재검증: `:feature:assessment:testDebugUnitTest` 33개, app의 `AssessmentRunSlotTest`·`PreRunAssessmentNavigationTest`·`IntervalRunSlotTest`·`AssessmentStartIntegrationTest` 7개, tracking의 `RunScreenTest` 8개 통과. 총 48개이며 실패·오류·건너뜀 0.
+- 후속 T074: 저장 재시도 중 결과 조회가 실패하면 `Missing`으로 전환하고 `saveInvalid`를 추가 호출하지 않으며 제안 화면으로 이동하지 않는 테스트를 추가했다. 제품 코드는 변경하지 않았다. 추가 후 `:feature:assessment:testDebugUnitTest` 34개 통과(실패·오류·건너뜀 0), 변경 테스트 파일의 ktlint도 통과했다.
+- 화면 배치·문구는 변경하지 않았다. 실기기 수동 검증·원격 CI는 실행하지 않았다.
+
+---
+
 ## 2026-10-27 버그 수정 회귀 검증
 
 이 절은 S15P31E104-266 화면 연결 수정 범위의 검증이다. 아래의 2026-10-20 결과는 당시 기록으로 보존하며, 이번 검증이 T062~T065 전체 통합 검증을 대신하지는 않는다.
