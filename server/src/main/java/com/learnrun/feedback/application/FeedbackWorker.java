@@ -295,7 +295,8 @@ public class FeedbackWorker {
             jdbc.update(
                 """
                 UPDATE feedback_requests
-                SET input_summary = CAST(? AS jsonb), consent_id = ?, consent_text_version = ?,
+                SET input_summary = CASE WHEN purged_at IS NULL THEN CAST(? AS jsonb) ELSE NULL END,
+                    consent_id = ?, consent_text_version = ?,
                     attempts = attempts + 1, first_sent_at = COALESCE(first_sent_at, ?), last_sent_at = ?
                 WHERE id = ?""",
                 json(input),
@@ -413,7 +414,9 @@ public class FeedbackWorker {
               """
               UPDATE feedback_requests
               SET status = ?, completed_at = ?, latency_ms = ?, failure_reason = ?,
-                  validation = CAST(? AS jsonb), raw_response = ?, provider_model = ?, lease_until = NULL,
+                  validation = CASE WHEN purged_at IS NULL THEN CAST(? AS jsonb) ELSE NULL END,
+                  raw_response = CASE WHEN purged_at IS NULL THEN ? ELSE NULL END,
+                  provider_model = ?, lease_until = NULL,
                   next_attempt_at = NULL
               WHERE id = ?""",
               status.name(),

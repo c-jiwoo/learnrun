@@ -5,6 +5,7 @@ import com.learnrun.feedback.application.PurgeReason;
 import com.learnrun.shared.event.ConsentWithdrawn;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -50,7 +51,11 @@ public class FeedbackPurgeService {
     if (event.getKind() != ConsentKind.AI_FEEDBACK) {
       return;
     }
-    int purged = purge("r.consent_id = ? AND " + CONSENT_WITHDRAWN, event.getConsentId());
+    int purged =
+        purge(
+            PurgeReason.CONSENT_WITHDRAWN,
+            "r.consent_id = ? AND " + CONSENT_WITHDRAWN,
+            event.getConsentId());
     if (purged > 0) {
       log.info("feedback purge reason=CONSENT_WITHDRAWN requests={}", purged);
     }
@@ -59,7 +64,18 @@ public class FeedbackPurgeService {
   /** 철회된 동의 행에 묶였는데 아직 정리하지 않은 요청을 모두 정리한다. 정리한 요청 수. */
   @Transactional
   public int purgeWithdrawn() {
-    return purge(CONSENT_WITHDRAWN);
+    return purge(PurgeReason.CONSENT_WITHDRAWN, CONSENT_WITHDRAWN);
+  }
+
+  /** 보관 기간이 지난 운영 입력·원문·검사 상세와 표본 대응표만 지운다. 문장·상태·지연 통계는 남긴다. */
+  @Transactional
+  public int purgeExpired(Duration period) {
+    if (period.isNegative() || period.isZero())
+      throw new IllegalArgumentException("보관 기간은 양수여야 한다");
+    return purge(
+        PurgeReason.RETENTION,
+        "r.created_at < ?",
+        clock.instant().minus(period).atOffset(ZoneOffset.UTC));
   }
 
   /** 철회했는데 아직 민감 컬럼이 남은 요청 수와 그중 가장 오래된 철회 시각(운영 지표, SC-008). */
@@ -77,10 +93,14 @@ public class FeedbackPurgeService {
         });
   }
 
-  private int purge(String condition, Object... args) {
+  private int purge(PurgeReason reason, String condition, Object... args) {
     List<UUID> ids =
         jdbc.queryForList(
-            "SELECT r.id FROM feedback_requests r WHERE " + condition + " AND " + SENSITIVE_LEFT,
+            "SELECT r.id FROM feedback_requests r WHERE "
+                + condition
+                + " AND "
+                + SENSITIVE_LEFT
+                + " FOR UPDATE",
             UUID.class,
             args);
     var now = clock.instant().atOffset(ZoneOffset.UTC);
@@ -98,7 +118,7 @@ public class FeedbackPurgeService {
               purged_at = COALESCE(purged_at, ?), purge_reason = COALESCE(purge_reason, ?)
           WHERE id = ?""",
           now,
-          PurgeReason.CONSENT_WITHDRAWN.name(),
+          reason.name(),
           id);
     }
     return ids.size();
