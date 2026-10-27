@@ -218,7 +218,7 @@ Epic: S15P31E104-122
 - [x] T080 `GET /me/stage-ladders`, `POST /me/stage-ladders:sync` controller·service·repository를 구현한다 (server/src/main/java/com/learnrun/stage/ladder/)
 - [x] T081 `GET /me/weekly-run-guides`, `POST /me/weekly-run-guides:sync`를 구현한다. N·`slotKinds`·`axis`는 먼저 저장된 값을 유지한다 (server/src/main/java/com/learnrun/stage/weekly/)
 - [x] T082 001 `foundation:sync`·`runs:sync` judgement 처리에 `StageRuleValidator`를 연결해 임의 승급을 422로 거절한다 (server/src/main/java/com/learnrun/stage/rule/StageSyncValidationHook.java)
-- [ ] T083 Android `StageApi` Retrofit·DTO와 FakeStageApi를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/remote/StageApi.kt, android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/FakeStageApi.kt)
+- [x] T083 Android `StageApi` Retrofit·DTO와 FakeStageApi를 만든다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/remote/StageApi.kt, android/core/data/src/fake/kotlin/com/learnrun/core/data/stage/remote/FakeStageApi.kt)
 - [ ] T084 001 outbox·sync worker에서 참조 run·측정·선택 전 예약을 먼저 준비하고, 사다리 → 적용 foundation 및 판정 runs → 승급 foundation → weekly guides 의존 순서로 004 항목을 올린다. 이후 로그인 복원 때 사다리·guide를 내려받아 Room에 병합한다. CONFLICT면 서버 값을 받는다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/remote/StageSyncHandler.kt)
 
 **Checkpoint**: 두 기기·재설치에서 사다리와 주간 안내가 복원되고 서버가 규칙 위반을 거절한다

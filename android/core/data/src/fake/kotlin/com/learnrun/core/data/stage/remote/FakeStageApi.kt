@@ -1,0 +1,397 @@
+package com.learnrun.core.data.stage.remote
+
+import com.learnrun.core.data.network.FoundationApi
+import com.learnrun.core.data.network.NetworkJson
+import com.learnrun.core.data.network.dto.BatchItemResultDto
+import com.learnrun.core.data.network.dto.BatchResultDto
+import com.learnrun.core.data.network.dto.ErrorBodyDto
+import com.learnrun.core.data.network.dto.ErrorDto
+import com.learnrun.core.data.network.dto.RunDto
+import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.stage.LadderCalculator
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
+import retrofit2.Response
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
+import java.util.UUID
+
+/**
+ * 004 wire 동작을 재현하는 fake. 참조는 로컬 Room이 아니라 계정에 연결된 FoundationApi에서 읽는다.
+ * 서버의 전체 규칙 검증을 대신하지 않는다.
+ */
+class FakeStageApi(
+    private val currentUserId: () -> Id?,
+    private val foundationForAccount: (Id) -> FoundationApi?,
+    private val clock: Clock,
+) : StageApi {
+    private data class Receipt(
+        val body: JsonElement,
+        val successful: MutableMap<Int, BatchItemResultDto> = mutableMapOf(),
+    )
+
+    private data class Account(
+        val ladders: MutableMap<UUID, StageLadderDto> = linkedMapOf(),
+        val guides: MutableMap<LocalDate, WeeklyRunGuideDto> = sortedMapOf(),
+        val receipts: MutableMap<Pair<String, UUID>, Receipt> = mutableMapOf(),
+    )
+
+    private val accounts = mutableMapOf<Id, Account>()
+    private val mutex = Mutex()
+
+    /** 지연 호출은 지정 계정이 여전히 활성일 때만 실행한다. */
+    fun forAccount(userId: Id): StageApi =
+        object : StageApi {
+            override suspend fun listLadders() = ladders(userId)
+
+            override suspend fun syncLadders(body: StageLadderBatchDto) = this@FakeStageApi.syncLadders(userId, body)
+
+            override suspend fun listWeeklyGuides(
+                from: LocalDate?,
+                to: LocalDate?,
+            ) = guides(userId, from, to)
+
+            override suspend fun syncWeeklyGuides(body: WeeklyRunGuideBatchDto) = syncGuides(userId, body)
+        }
+
+    override suspend fun listLadders() = ladders(currentUserId())
+
+    private suspend fun ladders(user: Id?): Response<StageLadderPageDto> =
+        mutex.withLock {
+            if (!authenticated(user)) return@withLock failure(401, "UNAUTHORIZED")
+            Response.success(StageLadderPageDto(account(requireNotNull(user)).ladders.values.sortedBy { it.appliedAt }))
+        }
+
+    override suspend fun listWeeklyGuides(
+        from: LocalDate?,
+        to: LocalDate?,
+    ) = guides(currentUserId(), from, to)
+
+    private suspend fun guides(
+        user: Id?,
+        from: LocalDate?,
+        to: LocalDate?,
+    ): Response<WeeklyRunGuidePageDto> =
+        mutex.withLock {
+            if (!authenticated(user)) return@withLock failure(401, "UNAUTHORIZED")
+            val end =
+                to ?: clock
+                    .now()
+                    .atZone(java.time.ZoneOffset.UTC)
+                    .toLocalDate()
+                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            val start = from ?: end.minusWeeks(11)
+            if (start.dayOfWeek != DayOfWeek.MONDAY || end.dayOfWeek != DayOfWeek.MONDAY ||
+                start > end || ChronoUnit.WEEKS.between(start, end) >= 53
+            ) {
+                return@withLock failure(422, "VALIDATION_ERROR")
+            }
+            Response.success(
+                WeeklyRunGuidePageDto(account(requireNotNull(user)).guides.values.filter { it.weekStart in start..end }),
+            )
+        }
+
+    override suspend fun syncLadders(body: StageLadderBatchDto) = syncLadders(currentUserId(), body)
+
+    private suspend fun syncLadders(
+        user: Id?,
+        body: StageLadderBatchDto,
+    ): Response<BatchResultDto> =
+        mutex.withLock {
+            if (!authenticated(user)) return@withLock failure(401, "UNAUTHORIZED")
+            val owner = requireNotNull(user)
+            val now = clock.now()
+            if (body.items.size !in 1..20 ||
+                body.items.any { it.withMetadata(owner, 0, now).toDomain(owner) is DomainResult.Failure }
+            ) {
+                return@withLock failure(422, "VALIDATION_ERROR")
+            }
+            val state = account(owner)
+            val payload = NetworkJson.json.encodeToJsonElement(body)
+            val receipt =
+                receipt(state, "ladders", body.mutationId, payload)
+                    ?: return@withLock failure(409, "MUTATION_CONFLICT")
+            val remote = foundationForAccount(owner) ?: return@withLock failure(503, "REFERENCE_UNAVAILABLE")
+            val foundation =
+                remote.getFoundation().body()
+                    ?: return@withLock failure(503, "REFERENCE_UNAVAILABLE")
+            val basisRuns =
+                if (body.items.any { it.source == "GOAL_CHANGE" }) {
+                    remoteRuns(remote) ?: return@withLock failure(503, "REFERENCE_UNAVAILABLE")
+                } else {
+                    emptyMap()
+                }
+            if (!authenticated(owner)) return@withLock failure(401, "UNAUTHORIZED")
+            val results =
+                body.items.mapIndexed { index, item ->
+                    receipt.successful[index]?.copy(status = "DUPLICATE") ?: run {
+                        val old = state.ladders[item.id]
+                        val foreign = accounts.any { (key, value) -> key != owner && item.id in value.ladders }
+                        val result =
+                            when {
+                                foreign -> {
+                                    rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
+                                }
+
+                                old != null && old.toCreateDto() != item -> {
+                                    rejected(
+                                        body.mutationId,
+                                        item.id,
+                                        "REVISION_CONFLICT",
+                                        "CONFLICT",
+                                        JsonObject(mapOf("server" to NetworkJson.json.encodeToJsonElement(old))),
+                                    )
+                                }
+
+                                old != null -> {
+                                    success(body.mutationId, item.id, old.revision, old.updatedAt, "DUPLICATE")
+                                }
+
+                                !matchesRules(item, owner) -> {
+                                    rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
+                                }
+
+                                item.source == "FIRST_ASSESSMENT" && foundation.stage != null -> {
+                                    rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
+                                }
+
+                                item.source != "FIRST_ASSESSMENT" &&
+                                    item.firstStageNumber.toLong() != (foundation.stage?.currentStageNumber?.toLong() ?: -2) + 1 -> {
+                                    rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
+                                }
+
+                                item.source != "GOAL_CHANGE" &&
+                                    foundation.ladderReservations.none {
+                                        it.id == item.ladderReservationId && it.measurementId == item.basisMeasurementId &&
+                                            it.status !in listOf("CANCELLED", "KEPT")
+                                    }
+                                -> {
+                                    rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
+                                }
+
+                                item.source != "GOAL_CHANGE" &&
+                                    foundation.measurements.none {
+                                        it.id == item.basisMeasurementId && it.valid &&
+                                            (item.basisRunId == null || it.runId == item.basisRunId)
+                                    }
+                                -> {
+                                    rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
+                                }
+
+                                item.source == "GOAL_CHANGE" && basisRuns[item.basisRunId]?.userId != owner.value -> {
+                                    rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
+                                }
+
+                                item.source == "GOAL_CHANGE" && item.goalChangeReservationId != null &&
+                                    foundation.goalChanges.none {
+                                        it.id == item.goalChangeReservationId && it.status != "CANCELLED" && it.field != "WEEKLY_FREQUENCY"
+                                    }
+                                -> {
+                                    rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
+                                }
+
+                                item.source == "GOAL_CHANGE" && item.profileChangeId != null && item.appliedProfileGoal == null -> {
+                                    rejected(body.mutationId, item.id, "STAGE_RULE_VIOLATION")
+                                }
+
+                                else -> {
+                                    val row = item.withMetadata(owner, 1, now)
+                                    state.ladders[item.id] = row
+                                    success(body.mutationId, item.id, row.revision, row.updatedAt)
+                                }
+                            }
+                        if (result.status in listOf("APPLIED", "DUPLICATE")) receipt.successful[index] = result
+                        result
+                    }
+                }
+            Response.success(BatchResultDto(results))
+        }
+
+    override suspend fun syncWeeklyGuides(body: WeeklyRunGuideBatchDto) = syncGuides(currentUserId(), body)
+
+    private suspend fun syncGuides(
+        user: Id?,
+        body: WeeklyRunGuideBatchDto,
+    ): Response<BatchResultDto> =
+        mutex.withLock {
+            if (!authenticated(user)) return@withLock failure(401, "UNAUTHORIZED")
+            val owner = requireNotNull(user)
+            val now = clock.now()
+            if (body.items.size !in 1..53 ||
+                body.items.any { it.withMetadata(now, 0, now).toDomain(owner) is DomainResult.Failure }
+            ) {
+                return@withLock failure(422, "VALIDATION_ERROR")
+            }
+            val state = account(owner)
+            val receipt =
+                receipt(state, "guides", body.mutationId, NetworkJson.json.encodeToJsonElement(body))
+                    ?: return@withLock failure(409, "MUTATION_CONFLICT")
+            val remote = foundationForAccount(owner) ?: return@withLock failure(503, "REFERENCE_UNAVAILABLE")
+            val foundation = remote.getFoundation().body() ?: return@withLock failure(503, "REFERENCE_UNAVAILABLE")
+            val runs = remoteRuns(remote) ?: return@withLock failure(503, "REFERENCE_UNAVAILABLE")
+            if (!authenticated(owner)) return@withLock failure(401, "UNAUTHORIZED")
+            val results =
+                body.items.mapIndexed { index, item ->
+                    receipt.successful[index]?.copy(status = "DUPLICATE") ?: run {
+                        val entity = UUID.nameUUIDFromBytes("weekly-run-guide:${owner.value}:${item.weekStart}".toByteArray(Charsets.UTF_8))
+                        val old = state.guides[item.weekStart]
+                        val initial =
+                            foundation.ladderReservations.firstOrNull {
+                                it.boundary == "INITIAL_SELECTION" && it.status == "APPLIED"
+                            }
+                        val firstWeek = initial?.appliedWeek
+                        val error =
+                            when {
+                                foundation.stage == null || firstWeek == null -> {
+                                    "STAGE_RULE_VIOLATION"
+                                }
+
+                                item.weekStart < firstWeek -> {
+                                    "STAGE_RULE_VIOLATION"
+                                }
+
+                                old == null && item.slotKinds != List(item.weeklyFrequency - 1) { "MAINTENANCE" } + "CHALLENGE" -> {
+                                    "STAGE_RULE_VIOLATION"
+                                }
+
+                                item.recognizedRunIds.any { it !in runs } -> {
+                                    "RUN_NOT_SYNCED"
+                                }
+
+                                item.recognizedRunIds.any {
+                                    val run = runs.getValue(it)
+                                    run.userId != owner.value || run.start.kind == "ASSESSMENT" ||
+                                        run.start.belongingWeek != item.weekStart || run.judgement?.stageRunRecognized != true
+                                } -> {
+                                    "STAGE_RULE_VIOLATION"
+                                }
+
+                                else -> {
+                                    null
+                                }
+                            }
+                        val result =
+                            if (error != null) {
+                                rejected(body.mutationId, entity, error)
+                            } else {
+                                val merged =
+                                    if (old == null) {
+                                        item.copy(recognizedRunIds = item.recognizedRunIds.sorted())
+                                    } else {
+                                        old.toUpsertDto().copy(
+                                            recognizedRunIds = (old.recognizedRunIds + item.recognizedRunIds).distinct().sorted(),
+                                            lowerStageSuggestedAt = old.lowerStageSuggestedAt ?: item.lowerStageSuggestedAt,
+                                        )
+                                    }
+                                val changed = old == null || old.toUpsertDto() != merged
+                                val row =
+                                    if (changed) {
+                                        merged.withMetadata(old?.createdAt ?: now, (old?.revision ?: 0) + 1, now)
+                                    } else {
+                                        requireNotNull(old)
+                                    }
+                                state.guides[item.weekStart] = row
+                                success(body.mutationId, entity, row.revision, row.updatedAt, if (changed) "APPLIED" else "DUPLICATE")
+                            }
+                        if (result.status in listOf("APPLIED", "DUPLICATE")) receipt.successful[index] = result
+                        result
+                    }
+                }
+            Response.success(BatchResultDto(results))
+        }
+
+    private suspend fun authenticated(user: Id?): Boolean {
+        if (user == null || currentUserId() != user) return false
+        val profile = foundationForAccount(user)?.getProfile()?.body() ?: return false
+        return profile.user.id == user.value && currentUserId() == user
+    }
+
+    private suspend fun remoteRuns(remote: FoundationApi): Map<UUID, RunDto>? {
+        val runs = mutableMapOf<UUID, RunDto>()
+        val seen = mutableSetOf<String>()
+        var cursor: String? = null
+        do {
+            val page = remote.listRuns(cursor, 200).body() ?: return null
+            page.items.forEach { runs[it.id] = it }
+            if (page.hasMore && !seen.add(page.nextCursor)) return null
+            cursor = page.nextCursor
+        } while (page.hasMore)
+        return runs
+    }
+
+    private fun account(user: Id): Account = accounts.getOrPut(user) { Account() }
+
+    private fun matchesRules(
+        item: StageLadderCreateDto,
+        owner: Id,
+    ): Boolean {
+        val mapped = item.withMetadata(owner, 0, clock.now()).toDomain(owner)
+        if (mapped !is DomainResult.Success) return false
+        val value = mapped.value
+        val calculated =
+            runCatching {
+                LadderCalculator().create(
+                    value.source,
+                    value.axis,
+                    value.targetDistanceMeters,
+                    value.firstStageGoal,
+                    value.firstPaceRange,
+                    value.firstStageNumber,
+                    value.basis,
+                    clock,
+                    value.appliedProfileGoal,
+                )
+            }.getOrNull() ?: return false
+        return calculated.id == value.id && calculated.ruleVersion == value.ruleVersion &&
+            calculated.maxStageNumber == value.maxStageNumber && calculated.firstStageGoal == value.firstStageGoal
+    }
+
+    private fun receipt(
+        state: Account,
+        scope: String,
+        mutation: UUID,
+        body: JsonElement,
+    ): Receipt? {
+        val key = scope to mutation
+        val old = state.receipts[key]
+        if (old != null && old.body != body) return null
+        return old ?: Receipt(body).also { state.receipts[key] = it }
+    }
+
+    private fun success(
+        mutation: UUID,
+        entity: UUID,
+        revision: Long,
+        updatedAt: java.time.Instant,
+        status: String = "APPLIED",
+    ) = BatchItemResultDto(mutation, entity, status, revision, null, updatedAt, null)
+
+    private fun rejected(
+        mutation: UUID,
+        entity: UUID,
+        code: String,
+        status: String = "REJECTED",
+        details: JsonObject = JsonObject(emptyMap()),
+    ) = BatchItemResultDto(mutation, entity, status, null, null, null, ErrorDto(ErrorBodyDto(code, code, "fake-stage", details)))
+
+    private fun <T> failure(
+        status: Int,
+        code: String,
+    ): Response<T> =
+        Response.error(
+            status,
+            NetworkJson.json
+                .encodeToString(ErrorDto(ErrorBodyDto(code, code, "fake-stage")))
+                .toResponseBody("application/json".toMediaType()),
+        )
+}
