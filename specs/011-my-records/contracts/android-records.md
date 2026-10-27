@@ -56,6 +56,10 @@
 | 서버 `RunAreaApplied`, `ConsentWithdrawn`, `AccountDeletionRequested` Spring `ApplicationEvent`(커밋 뒤 처리) | 001(계약 1.1.0) | 서버 학습용 기록 작업 등록과 철회·삭제 기한 설정. |
 | 학습용 기록 출처(FR-029) | 005·006·008·009 | 서버에 저장된 run 영역을 읽기만 한다: 005 체크인(`start.checkIn`), 006 GAP(`tracking.gapSplits`)·날씨(`tracking.weather`)·음성 기록(`voiceLogs`), 008 피로(`fatigueSignals`, `fatigueEvaluation`), 009 추천 응답. |
 
+### 성장 조회의 현행 저장 계약과 과거 형식
+
+`observeGrowth`의 실제 저장소 경로는 001 `MeasurementResult`와 Room의 필수 `configuration`·`sustainedMs`를 읽는다. 2026-10-27 사용자 승인으로 이 현행 계약의 구현·검증을 T046 완료 범위로 분리했다. 해당 필드가 없는 과거 측정의 실제 저장소 호환은 후속 범위로 보류한 미구현·미검증 사항이다. 001 필드를 nullable로 바꾸거나 임의 값으로 채우지 않는다. FR-012의 결측 표시와 `GrowthSeriesBuilder`의 `MISSING_INFO` 처리는 유지하되, 순수 계산 테스트를 과거 DB 형식의 연동 증거로 보지 않는다.
+
 ## 011이 제공하는 그래프 기본형
 
 `core/designsystem/chart`의 `LineChart`·`BarChart`는 011이 만들고 소유한다. 계열 key별 선 끊기, 선 없는 점 계열, 점별 marker, null 점 생략, 막대 0 값, 접근성 설명을 지원한다. 009는 이를 재사용·확장해 `SyncedMetricCharts`를 만들고, 기본형 API를 바꿀 때는 011과 함께 고친다.
