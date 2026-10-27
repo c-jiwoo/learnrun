@@ -24,7 +24,7 @@ Epic: S15P31E104-287
 - [x] T002 [P] migration 테스트: 두 표와 index 존재, 조치 kind에 reason NULL 거절, SEARCH에 target 거절, FAILED에 failure_code NULL 거절, users 삭제 뒤에도 감사 행 유지 (server/src/test/java/com/learnrun/admin/AdminMigrationEmbeddedPostgresTest.java)
 - [x] T003 [P] 설정 추가: `learnrun.operator.subjects`(콤마 env `LEARNRUN_OPERATOR_SUBJECTS`, 기본 빈 목록)·`session-ttl=8h`, `learnrun.admin.grafana-url`·`jenkins-url`·`build-commit`, 각각 `OperatorProperties`·`AdminProperties` record와 `@EnableConfigurationProperties`. `server.env.example`에 두 env를 주석과 함께 추가 (server/src/main/resources/application.yml, server/src/main/java/com/learnrun/admin/auth/OperatorProperties.java, server/src/main/java/com/learnrun/admin/AdminProperties.java, infra/dev-server/server.env.example)
 - [x] T004 [P] 공개 nginx 443 설정 두 개에 `location ^~ /api/v1/admin/ { return 404; }`를 `/api/` location보다 앞에 추가하고 이유 주석 (infra/nginx/learnrun.conf, infra/nginx/learnrun-domain.conf). `learnrun-http.conf`는 HTTPS 리다이렉트만 해서 고치지 않는다
-- [ ] T005 [P] 어드민 화면용 디자인 값 추가: 데스크톱 셸(사이드바 폭, 콘텐츠 최대 폭), 표(행 높이, 헤더 배경, 구분선 색), 배지 상태 색 매핑(정상·탈퇴 대기·성공·실패)을 `DESIGN.md`에 먼저 적고 같은 값을 `@theme`에 옮긴다. `docs/design/screens.md`에 "016 어드민은 Figma 시안 없이 토큰 기반"을 적는다 (DESIGN.md, web/app/globals.css, docs/design/screens.md)
+- [x] T005 [P] 어드민 화면용 디자인 값 추가: 데스크톱 셸(사이드바 폭, 콘텐츠 최대 폭), 표(행 높이, 헤더 배경, 구분선 색), 배지 상태 색 매핑(정상·탈퇴 대기·성공·실패)을 `DESIGN.md`에 먼저 적고 같은 값을 `@theme`에 옮긴다. `docs/design/screens.md`에 "016 어드민은 Figma 시안 없이 토큰 기반"을 적는다 (DESIGN.md, web/app/globals.css, docs/design/screens.md)
 
 **Checkpoint**: `./gradlew test`가 통과하고 `nginx -t`가 통과한다.
 
