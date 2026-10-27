@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>LearnRun 친구 요청</title>
+  <!-- 014 친구 공유 링크 안내(research R5). 코드는 주소(/f/{code})에서 읽고 서버로 보내지 않는다. 색은 DESIGN.md 토큰 값을 옮겼다. -->
+  <style>
+    :root { --screen: #F7F8FF; --surface: #FFFFFF; --surface-tint: #F1F4FF; --text-primary: #141A2E; --text-secondary: #56607A;
+            --primary-start: #5C76FF; --primary-end: #7C4DFF; --on-accent: #FFFFFF; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; background: var(--screen); color: var(--text-primary); }
+    main { max-width: 420px; margin: 0 auto; padding: 32px 16px; }
+    .card { background: var(--surface); border-radius: 26px; padding: 18px; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    p { color: var(--text-secondary); line-height: 1.5; margin: 8px 0; }
+    .code { font-size: 32px; font-weight: 700; letter-spacing: 4px; text-align: center; margin: 16px 0; }
+    .button { display: block; width: 100%; box-sizing: border-box; padding: 16px; border-radius: 18px; border: 0;
+              font-size: 16px; font-weight: 600; text-align: center; text-decoration: none; margin-top: 12px; cursor: pointer; }
+    .primary { background: linear-gradient(135deg, var(--primary-start), var(--primary-end)); color: var(--on-accent); }
+    .secondary { background: var(--surface-tint); color: var(--text-primary); }
+    .hint { font-size: 14px; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>친구 요청</h1>
+    <p>LearnRun 앱의 친구 탭 &gt; 친구 추가에 아래 코드를 입력하면 친구 요청을 보낼 수 있어요.</p>
+    <div class="code" id="code">--------</div>
+    <a class="button primary" id="open" href="#">앱에서 열기</a>
+    <button class="button secondary" id="copy" type="button">코드 복사</button>
+    <p class="hint" id="copied" hidden>코드를 복사했어요.</p>
+    <p class="hint">앱이 없으면 먼저 설치해 주세요. 설치한 뒤 이 링크를 다시 눌러 주세요.</p>
+  </div>
+</main>
+<script>
+  (function () {
+    var ALPHABET = /^[2-9A-HJKMNP-Z]{8}$/;
+    var raw = (location.pathname.split('/')[2] || '').toUpperCase();
+    var code = ALPHABET.test(raw) ? raw : null;
+    var codeEl = document.getElementById('code');
+    var open = document.getElementById('open');
+    var copy = document.getElementById('copy');
+    if (!code) {
+      codeEl.textContent = '코드를 다시 확인해 주세요';
+      open.hidden = true;
+      copy.hidden = true;
+      return;
+    }
+    codeEl.textContent = code;
+    // 앱이 있으면 learnrun://friend?code= 로 열고, 없으면 이 페이지에 그대로 남는다.
+    open.href = 'intent://friend?code=' + code + '#Intent;scheme=learnrun;package=com.learnrun;S.browser_fallback_url='
+      + encodeURIComponent(location.href) + ';end';
+    copy.addEventListener('click', function () {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(code).then(function () {
+          document.getElementById('copied').hidden = false;
+        });
+      }
+    });
+  })();
+</script>
+</body>
+</html>
