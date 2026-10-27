@@ -24,8 +24,10 @@ android {
         create("fake") { dimension = "api" }
         create("server") {
             dimension = "api"
-            // 에뮬레이터에서 호스트 PC의 로컬 서버(openapi servers)로 붙는다. 기기·배포 주소는 이 값을 바꾼다.
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/api/v1/\"")
+            // 기본은 개발 서버(learn-run.run, infra/nginx/learnrun-domain.conf)다. 에뮬레이터에서 호스트 PC의 로컬 서버로 붙을 때는
+            // -Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/ 로 바꾼다.
+            val apiBaseUrl = providers.gradleProperty("learnrun.apiBaseUrl").getOrElse("https://learn-run.run/api/v1/")
+            buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
             // 서버가 Google ID token audience로 검사하는 OAuth 웹 클라이언트 ID. -Plearnrun.googleServerClientId=... 로 넣는다.
             val googleServerClientId = providers.gradleProperty("learnrun.googleServerClientId").getOrElse("")
             buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"$googleServerClientId\"")

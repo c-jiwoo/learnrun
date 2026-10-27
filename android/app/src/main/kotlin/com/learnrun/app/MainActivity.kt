@@ -45,6 +45,7 @@ import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.watch.WatchPrepSender
 import com.learnrun.core.domain.watch.WatchStatusProvider
+import com.learnrun.feature.assessment.hud.AssessmentHud
 import com.learnrun.feature.engagement.EngagementSummaryHeaderRoute
 import com.learnrun.feature.engagement.EngagementSummaryViewModel
 import com.learnrun.feature.engagement.HomeEngagementBarRoute
@@ -215,6 +216,7 @@ class MainActivity : ComponentActivity() {
                                         viewModel = hiltViewModel(),
                                         onFinished = { onFinished(it.toString()) },
                                         policySlot = { RunPolicySlot(it) },
+                                        assessmentSlot = { state, onStop -> AssessmentHud(state = state, onStop = onStop) },
                                     )
                                 },
                                 resultScreen = { _, _, onClose, onOpenAssessment ->
