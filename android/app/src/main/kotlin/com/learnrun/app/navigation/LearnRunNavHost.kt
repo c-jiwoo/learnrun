@@ -516,18 +516,16 @@ fun LearnRunNavHost(
                                     RecordsListViewModel(records, entryFlow, weeklyFlow, recordsRewards?.observe() ?: flowOf(null), account)
                                 }
                             Column {
-                                LearnRunTextButton(
-                                    text = stringResource(com.learnrun.feature.records.R.string.album_title),
-                                    onClick = {
+                                RecordsListRoute(
+                                    model,
+                                    // 앨범은 기록 탭 안 앨범 카드의 "전체"로 연다.
+                                    onOpenAlbum = {
                                         navController.navigate(
                                             RecordsDestinations.album(
                                                 java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
                                             ),
                                         )
                                     },
-                                )
-                                RecordsListRoute(
-                                    model,
                                     onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
                                     onContinue = { entry ->
                                         val pending = entry.pending

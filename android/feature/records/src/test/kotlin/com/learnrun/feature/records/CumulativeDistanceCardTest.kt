@@ -6,11 +6,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -85,7 +87,8 @@ class CumulativeDistanceCardTest {
         compose.onNodeWithText("4.00 km").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(repository.first.displayValue).assertIsDisplayed()
         compose.onNodeWithText(repository.second.displayValue).assertIsDisplayed()
-        compose.onNodeWithTag("record_${detail.runId}").performScrollTo().performClick()
+        compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("record_${detail.runId}"))
+        compose.onNodeWithTag("record_${detail.runId}").performClick()
         assertEquals(true, opened)
     }
 
