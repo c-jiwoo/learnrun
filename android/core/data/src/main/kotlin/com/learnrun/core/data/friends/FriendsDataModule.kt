@@ -34,4 +34,10 @@ object FriendsDataModule {
             context.getSharedPreferences(SharedPrefsPendingFriendCodeStore.PREFS_NAME, Context.MODE_PRIVATE),
             clock,
         )
+
+    @Provides
+    @Singleton
+    fun friendsRefreshScheduler(
+        @ApplicationContext context: Context,
+    ): FriendsRefreshScheduler = WorkManagerFriendsRefreshScheduler(context)
 }
