@@ -37,6 +37,7 @@ import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import com.learnrun.core.fixtures.onboarding.FakeWeightRecordRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -105,7 +106,8 @@ class OnboardingOfflineSyncTest {
                     return foundation.patchProfile(body)
                 }
             }
-        repository = OnboardingRepositoryImpl(account.databases, OutboxWriter(SeededIdGenerator(92)), api, clock)
+        repository =
+            OnboardingRepositoryImpl(account.databases, OutboxWriter(SeededIdGenerator(92)), api, clock, FakeWeightRecordRepository())
     }
 
     @After fun tearDown() = account.close()
@@ -169,7 +171,8 @@ class OnboardingOfflineSyncTest {
             // 재설치처럼 빈 계정 DB를 열되 서버 상태는 유지한다.
             account.close()
             account = TestAccount.open()
-            val restored = OnboardingRepositoryImpl(account.databases, OutboxWriter(SeededIdGenerator(93)), api, clock)
+            val restored =
+                OnboardingRepositoryImpl(account.databases, OutboxWriter(SeededIdGenerator(93)), api, clock, FakeWeightRecordRepository())
             assertTrue(restored.observe().first().isCompleted)
             assertTrue(restored.observeCompleted().first())
             assertNull(restored.observe().first().resumeStep())
