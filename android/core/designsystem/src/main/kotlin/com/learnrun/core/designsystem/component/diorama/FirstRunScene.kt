@@ -593,6 +593,9 @@ private fun battery(): SceneSpec {
 
 // ---- 그리기 ----
 
+/** 도시 섬 장면(권한·배터리)과 같은 하늘을 [Brush]로 준다. 그리는 높이 전체에 비율대로 칠한다(첫 측정 결과 화면). */
+fun firstRunCitySky(): Brush = Brush.verticalGradient(*SKY_CITY.toTypedArray())
+
 /** 화면 바탕에 [scene]의 하늘을 깐다. 하늘은 화면 폭 기준 844px 높이까지 이어지고 그 아래는 흰색이다. */
 fun Modifier.firstRunSky(scene: FirstRunScene): Modifier =
     drawBehind {

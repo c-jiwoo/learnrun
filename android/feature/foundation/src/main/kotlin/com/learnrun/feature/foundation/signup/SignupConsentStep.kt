@@ -172,7 +172,7 @@ private fun RequiredItem(
         modifier
             .fillMaxWidth()
             .testTag(SignupConsentTestTags.item(kind)),
-        contentPadding = PaddingValues(spacing.lg),
+        contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.lg, bottom = spacing.md),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

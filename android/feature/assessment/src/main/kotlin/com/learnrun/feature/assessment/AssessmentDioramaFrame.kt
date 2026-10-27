@@ -26,8 +26,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -79,7 +83,7 @@ internal fun AssessmentDioramaFrame(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .heightIn(min = viewport)
-                    .padding(bottom = spacing.xxl + spacing.xxs),
+                    .padding(bottom = spacing.xxl),
         ) {
             content(viewport)
             Spacer(Modifier.weight(1f))
@@ -91,6 +95,34 @@ internal fun AssessmentDioramaFrame(
         }
     }
 }
+
+/** 장면 하늘에 번지는 흐린 타원 빛(원본 장면의 흰 블러 원). 값은 모두 장면 너비·높이에 대한 비율이다. */
+internal data class SceneGlow(
+    val centerX: Float,
+    val centerY: Float,
+    val radius: Float,
+    val squash: Float,
+    val alpha: Float = GLOW_ALPHA,
+)
+
+private const val GLOW_ALPHA = 0.65f
+
+/** 장면 뒤에 [color]로 [glow] 빛을 깐다. */
+internal fun Modifier.sceneGlow(
+    color: Color,
+    glow: SceneGlow,
+): Modifier =
+    drawBehind {
+        val center = Offset(size.width * glow.centerX, size.height * glow.centerY)
+        val radius = size.width * glow.radius
+        withTransform({ scale(1f, glow.squash, center) }) {
+            drawCircle(
+                brush = Brush.radialGradient(listOf(color.copy(alpha = glow.alpha), color.copy(alpha = 0f)), center, radius),
+                radius = radius,
+                center = center,
+            )
+        }
+    }
 
 /** 옅은 강조 바탕에 아이콘을 앞세운 안내 상자(원본의 체감 강도 안내 칸). */
 @Composable

@@ -150,7 +150,10 @@ fun GoalScreen(
         ) { axis ->
             when (axis) {
                 Axis.DURATION -> {
-                    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section)) {
+                    LearnRunCard(
+                        Modifier.padding(top = spacing.sm).fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.section),
+                    ) {
                         Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                             OnboardingDurationInput(state, actions)
                             GoalError(state)

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -133,7 +134,9 @@ fun PermissionFlowScreen(
                 },
             ) {
                 Heading(R.string.permission_explain_title, R.string.permission_explain_message, Modifier.enterUp())
+                // 시안은 설명 바로 아래(간격 lg보다 조금 좁게)에서 카드를 시작한다.
                 StaggeredColumn(
+                    modifier = Modifier.offset(y = -LearnRunTheme.spacing.xxs),
                     verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs + LearnRunTheme.spacing.xs),
                     delayMillis = LearnRunTheme.motion.staggerMillis,
                 ) {
@@ -282,7 +285,14 @@ private fun Usage(
     val spacing = LearnRunTheme.spacing
     LearnRunCard(
         Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = spacing.section, end = spacing.section, top = spacing.md, bottom = spacing.section),
+        // 허용 단계 칩이 붙는 카드는 칩 아래 여백을 좁힌다.
+        contentPadding =
+            PaddingValues(
+                start = spacing.section,
+                end = spacing.section,
+                top = spacing.md,
+                bottom = if (footer != null) spacing.sm else spacing.section,
+            ),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.section)) {
             LearnRunIconTile(icon = icon, colors = tile)

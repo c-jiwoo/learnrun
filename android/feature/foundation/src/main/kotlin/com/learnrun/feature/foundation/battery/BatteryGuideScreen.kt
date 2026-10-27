@@ -167,7 +167,8 @@ fun BatteryGuideScreen(
                 }
             }
             // "나중에"는 글자 높이만 자리를 차지하게 하고, 48dp 터치 영역은 위아래로 겹쳐 둔다.
-            val linkHeight = with(LocalDensity.current) { LearnRunTheme.typography.label.lineHeight.toDp() }
+            val labelLineHeight = LearnRunTheme.typography.label.lineHeight
+            val linkHeight = with(LocalDensity.current) { labelLineHeight.toDp() }
             Box(Modifier.padding(top = LearnRunTheme.spacing.sm).height(linkHeight), contentAlignment = Alignment.Center) {
                 LearnRunTextLink(
                     text = stringResource(R.string.battery_guide_skip),

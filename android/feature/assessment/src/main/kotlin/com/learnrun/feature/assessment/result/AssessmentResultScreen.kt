@@ -33,6 +33,7 @@ import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.diorama.CityIslandScene
 import com.learnrun.core.designsystem.component.diorama.CityIslandSceneKind
+import com.learnrun.core.designsystem.component.diorama.firstRunCitySky
 import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
@@ -43,9 +44,10 @@ import com.learnrun.feature.assessment.AssessmentDioramaFrame
 import com.learnrun.feature.assessment.AssessmentFormat
 import com.learnrun.feature.assessment.AssessmentNote
 import com.learnrun.feature.assessment.R
+import com.learnrun.feature.assessment.SceneGlow
 import com.learnrun.feature.assessment.XpTag
 import com.learnrun.feature.assessment.assessmentTopBarGap
-import com.learnrun.feature.assessment.firstZoneSky
+import com.learnrun.feature.assessment.sceneGlow
 import com.learnrun.core.designsystem.R as DesignR
 
 object AssessmentResultTestTags {
@@ -53,6 +55,9 @@ object AssessmentResultTestTags {
 
     fun exertion(level: Int) = "assessment_result_exertion_$level"
 }
+
+// 섬 오른쪽 아래 하늘에 번지는 빛.
+private val MEASURED_GLOW = SceneGlow(centerX = 0.85f, centerY = 0.73f, radius = 0.34f, squash = 0.8f)
 
 // 버틴 시간 칸은 다른 두 칸보다 넓다(원본 grid 1.2fr 1fr 1fr).
 private const val SUSTAINED_WEIGHT = 1.2f
@@ -134,7 +139,8 @@ private fun ValidResult(
     val spacing = LearnRunTheme.spacing
     val stagger = LearnRunTheme.motion.staggerMillis
     AssessmentDioramaFrame(
-        background = firstZoneSky(),
+        // 시안은 측정 결과 하늘을 첫 실행 도시 섬 하늘과 같은 색으로 칠한다.
+        background = firstRunCitySky(),
         modifier = modifier,
         bottom = {
             LearnRunKeycapButton(
@@ -145,7 +151,7 @@ private fun ValidResult(
             )
         },
     ) {
-        Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().sceneGlow(colors.surface, MEASURED_GLOW)) {
             // 섬 장면은 장식이다. 첫 측정을 마쳤다는 내용은 위 알약과 아래 제목·기록이 전한다.
             CityIslandScene(kind = CityIslandSceneKind.MEASURED, fullSky = true, modifier = Modifier.fillMaxWidth().floating())
             Row(
