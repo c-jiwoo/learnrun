@@ -20,7 +20,7 @@ Epic: S15P31E104-287
 
 **Purpose**: 표·설정·공개 경로 차단·디자인 토큰처럼 모든 phase가 기대는 바탕
 
-- [ ] T001 migration 작성: `operator_sessions`(PK id, `subject_hash` NOT NULL, `email`, `created_at`, `expires_at` CHECK `> created_at`, `revoked_at`, index `subject_hash`), `admin_audit_log`(data-model 2절의 열·CHECK 세 개·index 세 개, `target_user_id` FK 없음). 번호는 dev 마지막 정수 다음(작성 시점 V31) (server/src/main/resources/db/migration/V31__admin_console.sql)
+- [x] T001 migration 작성: `operator_sessions`(PK id, `subject_hash` NOT NULL, `email`, `created_at`, `expires_at` CHECK `> created_at`, `revoked_at`, index `subject_hash`), `admin_audit_log`(data-model 2절의 열·CHECK 세 개·index 세 개, `target_user_id` FK 없음). 번호는 dev 마지막 정수 다음(작성 시점 V31) (server/src/main/resources/db/migration/V31__admin_console.sql)
 - [ ] T002 [P] migration 테스트: 두 표와 index 존재, 조치 kind에 reason NULL 거절, SEARCH에 target 거절, FAILED에 failure_code NULL 거절, users 삭제 뒤에도 감사 행 유지 (server/src/test/java/com/learnrun/admin/AdminMigrationEmbeddedPostgresTest.java)
 - [ ] T003 [P] 설정 추가: `learnrun.operator.subjects`(콤마 env `LEARNRUN_OPERATOR_SUBJECTS`, 기본 빈 목록)·`session-ttl=8h`, `learnrun.admin.grafana-url`·`jenkins-url`·`build-commit`, 각각 `OperatorProperties`·`AdminProperties` record와 `@EnableConfigurationProperties`. `server.env.example`에 두 env를 주석과 함께 추가 (server/src/main/resources/application.yml, server/src/main/java/com/learnrun/admin/auth/OperatorProperties.java, server/src/main/java/com/learnrun/admin/AdminProperties.java, infra/dev-server/server.env.example)
 - [ ] T004 [P] 공개 nginx 세 설정에 `location ^~ /api/v1/admin/ { return 404; }`를 `/api/` location보다 앞에 추가하고 이유 주석 (infra/nginx/learnrun-http.conf, infra/nginx/learnrun.conf, infra/nginx/learnrun-domain.conf)
