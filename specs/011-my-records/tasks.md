@@ -247,7 +247,7 @@ Epic: S15P31E104-217
 - [x] T092 [US7] 1분 간격 `TrainingCollectorWorker`를 구현한다. 수집 조건을 다시 확인하고, (사용자, 학습 동의)마다 무작위 pseudonymKey, run마다 무작위 sourceRefKey를 만들어 upsert하며 영역별 `supplementedAt`을 남기고 `expiresAt = createdAt + 2년`은 바꾸지 않는다 (server/src/main/java/com/learnrun/training/TrainingCollectorWorker.java)
 - [x] T093 [US7] `NextRunLinker`를 구현한다. 같은 pseudonymKey 안에서 `runStartedAt` 순으로 `sequenceIndex`와 앞 기록의 `nextRun`(종류·현재·선택 단계·목표·결과)을 다시 계산하고, 다른 pseudonymKey와는 잇지 않는다 (server/src/main/java/com/learnrun/training/NextRunLinker.java)
 - [x] T094 [US7] `TrainingConsentListener`를 만든다. 001 계약 1.1.0 서버의 `ConsentWithdrawn`(kind가 개인화 학습일 때만)·`AccountDeletionRequested` `ApplicationEvent`를 `@TransactionalEventListener(phase = AFTER_COMMIT)`로 받아, 철회는 링크 `revokedAt`·`purgeDueAt = withdrawnAt + 24h`, 계정 삭제는 `purgeDueAt = min(기존, 001 purgeAt)`로 둔다. 이벤트 처리 전에도 T089가 매번 동의·계정 상태를 다시 보므로 생성·보충은 철회 커밋 즉시 막힌다 (server/src/main/java/com/learnrun/training/TrainingConsentListener.java)
-- [ ] T095 [US7] 1시간 간격 `TrainingPurgeJob`을 구현한다. `purgeDueAt`이 지난 링크의 학습용 기록·run 링크·대응표 삭제, 2년 만료 기록 삭제와 앞 기록 `nextRun` 제거 (server/src/main/java/com/learnrun/training/TrainingPurgeJob.java)
+- [x] T095 [US7] 1시간 간격 `TrainingPurgeJob`을 구현한다. 철회된 링크(저장된 이력으로 확인한 철회 포함)는 다음 주기에 24시간 이내 삭제하고, 계정 삭제 링크는 `purgeDueAt`이 지나면 학습용 기록·run 링크·대응표를 삭제한다. 2년 만료 기록을 삭제하고 만료 기록을 건너 다음 달리기를 연결하지 않는다 (server/src/main/java/com/learnrun/training/TrainingPurgeJob.java)
 
 **Checkpoint**: 서버 학습용 기록 수집·삭제가 독립적으로 동작한다. 앱 코드에는 학습용 모델이 없다.
 
