@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,9 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.learnrun.core.designsystem.component.diorama.Island
+import com.learnrun.core.designsystem.component.diorama.StageNode
+import com.learnrun.core.designsystem.component.diorama.StageNodeState
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.card.CardContent
@@ -49,6 +53,10 @@ object CardRenderer {
     const val HEIGHT_PX = 1350
     const val ASPECT_RATIO = WIDTH_PX.toFloat() / HEIGHT_PX
 }
+
+// 섬 장면은 카드 위쪽 0.6을 쓰고, 노드는 원래 크기의 0.8로 둔다.
+private const val ISLAND_HEIGHT_FRACTION = 0.6f
+private const val NODE_SCALE = 0.8f
 
 object RecordCardTestTags {
     const val PREVIEW = "report_card_preview"
@@ -91,6 +99,17 @@ fun RecordCardPreview(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().testTag(RecordCardTestTags.PHOTO),
             )
+        }
+        val stage = content.stageNumber
+        if (photo == null && stage != null) {
+            // 사진이 없으면 그 단계 섬 장면을 배경으로 둔다.
+            Box(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(ISLAND_HEIGHT_FRACTION).padding(spacing.xxl),
+                contentAlignment = Alignment.Center,
+            ) {
+                Island(stage = stage, pad = StageNodeState.CURRENT, modifier = Modifier.fillMaxSize())
+                StageNode(stage = stage, state = StageNodeState.CURRENT, scale = NODE_SCALE)
+            }
         }
         Column(
             modifier =

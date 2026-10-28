@@ -49,6 +49,7 @@ class SignupViewModelTest {
         Dispatchers.resetMain()
     }
 
+    // 생년월일 검증을 확인하려고 기본 테스트는 생년월일 단계를 켠다. 지금 화면 흐름(단계 건너뜀)은 따로 확인한다.
     private fun viewModel() = SignupViewModel(auth, credentials, documents, FIXED_CLOCK)
 
     private fun SignupViewModel.toConsentStep(nickname: String = "러너01") {
@@ -186,6 +187,22 @@ class SignupViewModelTest {
     }
 
     @Test
+    fun `닉네임 다음은 생년월일이고 동의에서 뒤로 가면 생년월일로 돌아온다`() {
+        val vm = viewModel()
+        vm.signInWithGoogle()
+        vm.onNicknameChange("러너01")
+        vm.submitNickname()
+        assertEquals(SignupStep.BIRTH_DATE, vm.state.value.step)
+
+        vm.onBirthDateChange("19950301")
+        vm.submitBirthDate()
+        assertEquals(SignupStep.CONSENT, vm.state.value.step)
+
+        vm.back()
+        assertEquals(SignupStep.BIRTH_DATE, vm.state.value.step)
+    }
+
+    @Test
     fun `필수 동의를 거절하면 다시 동의와 가입 취소를 고르게 하고 계정을 만들지 않는다`() {
         val vm = viewModel()
         vm.toConsentStep()
@@ -251,6 +268,24 @@ class SignupViewModelTest {
         assertEquals(SignupStep.LOGIN, vm.state.value.step)
         assertNull(vm.state.value.problem)
         assertFalse(vm.state.value.busy)
+    }
+
+    @Test
+    fun `기기에 Google 계정이 없으면 계정 추가 안내를 보여 주고 다시 시도할 수 있다`() {
+        credentials.next = CredentialRequestResult.NoGoogleAccount
+        val vm = viewModel()
+
+        vm.signInWithGoogle()
+
+        assertEquals(SignupStep.LOGIN, vm.state.value.step)
+        assertEquals(SignupProblem.NO_GOOGLE_ACCOUNT, vm.state.value.problem)
+        assertFalse(vm.state.value.busy)
+
+        // 계정을 추가하고 돌아와 다시 시도하면 가입 단계로 넘어간다.
+        vm.retry()
+
+        assertNull(vm.state.value.problem)
+        assertEquals(SignupStep.NICKNAME, vm.state.value.step)
     }
 
     @Test

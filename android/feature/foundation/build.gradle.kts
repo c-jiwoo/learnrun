@@ -47,6 +47,9 @@ dependencies {
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    // 화면 @Preview
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
     // 권한 요청·설정 화면 Activity result를 UI adapter에서 실행한다.
     implementation(libs.androidx.activity.compose)
 

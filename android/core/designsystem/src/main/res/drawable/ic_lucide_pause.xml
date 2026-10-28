@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- lucide pause. 달리기 조작 재생 키에서는 면을 채워 쓴다. 색은 Icon의 tint로 정한다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M15.5,4H16.5A1.5,1.5 0,0 1,18 5.5V18.5A1.5,1.5 0,0 1,16.5 20H15.5A1.5,1.5 0,0 1,14 18.5V5.5A1.5,1.5 0,0 1,15.5 4Z"
+        android:fillColor="@android:color/black" />
+    <path
+        android:pathData="M7.5,4H8.5A1.5,1.5 0,0 1,10 5.5V18.5A1.5,1.5 0,0 1,8.5 20H7.5A1.5,1.5 0,0 1,6 18.5V5.5A1.5,1.5 0,0 1,7.5 4Z"
+        android:fillColor="@android:color/black" />
+</vector>

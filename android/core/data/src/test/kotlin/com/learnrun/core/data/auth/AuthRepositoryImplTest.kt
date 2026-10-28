@@ -114,7 +114,12 @@ class AuthRepositoryImplTest {
     private lateinit var auth: AuthRepositoryImpl
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var credentialClears = 0
+
+    // null이면 nonce를 붙인 token을 준다.
+    private var nextIdToken: GoogleIdTokenResult? = null
     private val deletionHookCalls = mutableListOf<Id?>()
+    private val logoutHookCalls = mutableListOf<String>()
+    private var failLogoutHook = false
 
     // Keystore는 Robolectric에서 돌지 않아 그대로 두는 cipher로 바꾼다.
     private val cipher =
@@ -157,7 +162,8 @@ class AuthRepositoryImplTest {
                 restore = restore,
                 credentials =
                     object : GoogleCredentialAdapter {
-                        override suspend fun requestIdToken(nonce: String) = GoogleIdTokenResult.Obtained("google-id-token:$nonce")
+                        override suspend fun requestIdToken(nonce: String): GoogleIdTokenResult =
+                            nextIdToken ?: GoogleIdTokenResult.Obtained("google-id-token:$nonce")
 
                         override suspend fun clearCredentialState() {
                             credentialClears += 1
@@ -165,6 +171,13 @@ class AuthRepositoryImplTest {
                     },
                 scope = backgroundScope,
                 deletionHooks = listOf(AccountDeletionHook { deletionHookCalls += it }),
+                logoutHooks =
+                    listOf(
+                        LogoutHook { userId ->
+                            logoutHookCalls += "$userId token=${tokenStore.read() != null} serverLogout=${"logout" in api.calls}"
+                            if (failLogoutHook) error("hook failed")
+                        },
+                    ),
             )
     }
 
@@ -276,7 +289,34 @@ class AuthRepositoryImplTest {
             assertEquals(USER_A, databases.currentUserId())
             assertEquals(pending, outboxCount())
             assertFalse("logout" in api.calls)
+            assertTrue(logoutHookCalls.isEmpty())
             assertEquals(0, credentialClears)
+        }
+
+    @Test
+    fun `로그아웃 훅은 서버 session과 토큰을 지우기 전에 그 계정으로 불린다`() =
+        runTest {
+            signIn()
+
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.KEEP_LOCAL))
+
+            assertEquals(listOf("$USER_A token=true serverLogout=false"), logoutHookCalls)
+            assertTrue("logout" in api.calls)
+            assertNull(tokenStore.read())
+        }
+
+    @Test
+    fun `로그아웃 훅이 실패해도 로그아웃한다`() =
+        runTest {
+            signIn()
+            failLogoutHook = true
+
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.KEEP_LOCAL))
+
+            assertEquals(1, logoutHookCalls.size)
+            assertTrue("logout" in api.calls)
+            assertNull(tokenStore.read())
+            assertNull(auth.observeSession().first())
         }
 
     @Test
@@ -496,12 +536,48 @@ class AuthRepositoryImplTest {
         }
 
     @Test
+    fun `지금 계정의 users 행은 로그인 전에는 null이고 로그인하면 그 계정 값이다`() =
+        runTest {
+            assertNull(auth.observeCurrentUser().first())
+
+            signIn()
+
+            val user = auth.observeCurrentUser().first { it != null }!!
+            assertEquals(USER_A, user.id)
+            assertEquals(
+                databases
+                    .require()
+                    .userDao()
+                    .get(USER_A.toString())
+                    ?.nickname,
+                user.nickname,
+            )
+        }
+
+    @Test
     fun `네트워크가 없으면 로그인 전에 Offline으로 끝나고 계정 DB를 열지 않는다`() =
         runTest {
             api.offline = true
 
             assertEquals(DomainError.Offline, auth.requestGoogleCredential().errorOrNull())
             assertNull(databases.current.value)
+            assertNull(tokenStore.read())
+        }
+
+    @Test
+    fun `Google 계정이 없으면 GOOGLE_NO_ACCOUNT, 닫으면 GOOGLE_CANCELLED로 구분한다`() =
+        runTest {
+            nextIdToken = GoogleIdTokenResult.NoAccount
+            assertEquals(
+                DomainError.Conflict(AuthRepositoryImpl.GOOGLE_NO_ACCOUNT),
+                auth.requestGoogleCredential().errorOrNull(),
+            )
+
+            nextIdToken = GoogleIdTokenResult.Cancelled
+            assertEquals(
+                DomainError.Conflict(AuthRepositoryImpl.GOOGLE_CANCELLED),
+                auth.requestGoogleCredential().errorOrNull(),
+            )
             assertNull(tokenStore.read())
         }
 

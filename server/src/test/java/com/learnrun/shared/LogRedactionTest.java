@@ -113,7 +113,7 @@ class LogRedactionTest extends EmbeddedPostgresSpringTest {
     Map<String, Object> signUpBody = new LinkedHashMap<>();
     signUpBody.put("challengeId", challenge.get("challengeId").asText());
     signUpBody.put("idToken", idToken);
-    signUpBody.put("signup", signup("러너", birthDate, true, false, "1.0.0"));
+    signUpBody.put("signup", signup("러너", birthDate, true, false, AI_CONSENT_VERSION));
     MvcResult signUp = call(MockMvcRequestBuilders.post(API + "/auth/google"), signUpBody);
     assertEquals(200, signUp.getResponse().getStatus(), signUp.getResponse().getContentAsString());
     JsonNode first = json(signUp);
