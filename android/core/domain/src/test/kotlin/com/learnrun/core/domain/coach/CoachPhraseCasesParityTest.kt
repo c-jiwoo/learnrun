@@ -32,15 +32,28 @@ class CoachPhraseCasesParityTest {
             val text = case.getValue("text").jsonPrimitive.content
             val expected = case.getValue("expected").jsonArray.map { it.jsonPrimitive.content }
             val name = case.getValue("note").jsonPrimitive.content + " | " + text.replace("\t", "\\t").replace("\n", "\\n")
+            val forbidden = case["forbiddenExpression"]?.jsonPrimitive?.content
             DynamicTest.dynamicTest(name) {
-                val actual =
-                    checker
-                        .check(text, CoachChannel.NOTIFICATION, rules)
-                        .map { it.type.name }
-                        .distinct()
-                assertEquals(expected, actual)
+                val violations = checker.check(text, CoachChannel.NOTIFICATION, rules)
+                assertEquals(expected, violations.map { it.type.name }.distinct())
+                val forbiddenDetails =
+                    violations
+                        .filter { it.type == RuleViolationType.FORBIDDEN_EXPRESSION }
+                        .map { it.detail }
+                assertEquals(listOfNotNull(forbidden).map { "금지 표현 '$it'" }, forbiddenDetails)
             }
         }
+
+    @Test
+    fun `규칙의 금지 표현마다 그 표현에 걸리는 사례가 있다`() {
+        val covered =
+            cases
+                .getValue("cases")
+                .jsonArray
+                .mapNotNull { (it as JsonObject)["forbiddenExpression"]?.jsonPrimitive?.content }
+                .toSet()
+        assertEquals(emptyList<String>(), rules.forbiddenExpressions.filterNot { it in covered })
+    }
 
     private fun locate(path: String): File =
         generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }

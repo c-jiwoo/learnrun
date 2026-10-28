@@ -2,6 +2,7 @@ package com.learnrun.feedback.validation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.learnrun.shared.coach.CoachRules;
@@ -10,7 +11,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -20,7 +23,8 @@ import org.springframework.core.io.DefaultResourceLoader;
 /**
  * S15P31E104-280: 앱 {@code DefaultCoachPhraseRuleChecker}와 같은 공용
  * 사례(shared/coach/coach-phrase-cases.json)로 서버 {@link CoachRuleCheck}가 같은 판정을 내는지 본다. 앱은 위반을 모두 내고
- * 서버는 첫 위반 하나만 내므로, 서버 결과는 사례의 첫 기대 위반(검사 순서: 이름 → 해요체 → 금지 표현)과 비교한다.
+ * 서버는 첫 위반 하나만 내므로, 서버 결과는 사례의 첫 기대 위반(검사 순서: 이름 → 해요체 → 금지 표현)과 비교한다. 금지 표현이면
+ * 사례의 forbiddenExpression에 걸렸는지까지 본다.
  */
 class CoachRuleCheckParityTest {
   private static final CoachRules RULES =
@@ -54,12 +58,31 @@ class CoachRuleCheckParityTest {
                   return;
                 }
                 assertEquals(CoachRuleCheck.COACH_RULE, failure == null ? null : failure.reason());
-                String detail = failure.detail();
-                String kind =
-                    detail.startsWith("FORBIDDEN_EXPRESSION") ? "FORBIDDEN_EXPRESSION" : detail;
-                assertEquals(expected.get(0).asText(), kind);
+                String first = expected.get(0).asText();
+                if (first.equals("FORBIDDEN_EXPRESSION")) {
+                  assertEquals(
+                      "FORBIDDEN_EXPRESSION:" + c.get("forbiddenExpression").asText(),
+                      failure.detail());
+                } else {
+                  assertEquals(first, failure.detail());
+                }
               }));
     }
     return tests.stream();
+  }
+
+  @Test
+  void 규칙의_금지_표현마다_그_표현에_걸리는_사례가_있다() throws IOException {
+    Set<String> covered = new HashSet<>();
+    for (JsonNode c : cases().get("cases")) {
+      if (c.has("forbiddenExpression")) {
+        covered.add(c.get("forbiddenExpression").asText());
+      }
+    }
+    List<String> missing =
+        RULES.getCharacter().forbiddenExpressions().stream()
+            .filter(expression -> !covered.contains(expression))
+            .toList();
+    assertTrue(missing.isEmpty(), () -> "사례가 없는 금지 표현: " + missing);
   }
 }
