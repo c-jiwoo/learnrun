@@ -1,6 +1,10 @@
 package com.learnrun.wear
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +30,16 @@ class WearMainActivity : ComponentActivity() {
     private val permissionRequest =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { statusPublisher.publish() }
 
+    // 워치만 준비 화면의 "위치 권한 허용"이 묻는다. 거절해 다시 묻지 못하게 되면 다음 누름부터 앱 설정을 연다.
+    // 허용하면 화면 복귀(onResume)의 refresh가 GPS 준비를 띄운다.
+    private var locationBlocked = false
+    private val locationRequest =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            if (!WearStatusPublisher.hasLocationPermission(this)) {
+                locationBlocked = !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null && !statusPublisher.hasExercisePermission()) {
@@ -45,12 +59,21 @@ class WearMainActivity : ComponentActivity() {
         lifecycleScope.launch {
             when (action) {
                 WearRunAction.Start -> runController.start()
+                WearRunAction.AllowLocation -> requestLocation()
                 WearRunAction.Pause -> runController.pause()
                 WearRunAction.Resume -> runController.resume()
                 WearRunAction.Finish -> runController.finish()
                 WearRunAction.Continue -> runController.recover(continueRun = true)
                 WearRunAction.Discard -> runController.recover(continueRun = false)
             }
+        }
+    }
+
+    private fun requestLocation() {
+        if (locationBlocked) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        } else {
+            locationRequest.launch(WearStatusPublisher.LOCATION_PERMISSIONS.toTypedArray())
         }
     }
 
