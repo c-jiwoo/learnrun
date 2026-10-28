@@ -95,7 +95,7 @@ Epic: S15P31E104-321
 
 - [ ] T028 [P] [US1] LiveRouteMap 계약 테스트 작성: 동일 LiveRouteMapData·dot·tag·padding이 renderer 대역에 그대로 전달되고 runId가 다른 snapshot·경로는 조합되지 않으며 접근성 설명 뒤 GPS 상태 문장이 붙고 좌표는 노출되지 않아야 한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMapTest.kt`)
 - [ ] T029 [P] [US1] 화면 생명주기 테스트 작성: ON_PAUSE 이후 Compose draw·overlay 애니메이션·SDK 갱신 호출이 0회이고 엔진 기록은 계속된다. ON_RESUME에서 누적 경로·최신 상태를 반영하고 dispose 시 정리한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMapLifecycleTest.kt`)
-- [ ] T030 [P] [US1] 경로 청크 테스트 작성: 500점 경계·연속 청크 경계 점 공유·gap 미연결·색/weak/km 경계 보존, 일반 append 때 마지막 청크만 재구성, 소급 gap은 해당 청크만 무효화·복원은 전체 재구성한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteChunksTest.kt`)
+- [x] T030 [P] [US1] 경로 청크 테스트 작성: 500점 경계·연속 청크 경계 점 공유·gap 미연결·색/weak/km 경계 보존, 일반 append 때 마지막 청크만 재구성, 소급 gap은 해당 청크만 무효화·복원은 전체 재구성한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteChunksTest.kt`)
 
 ### Implementation for User Story 1
 
