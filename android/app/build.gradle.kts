@@ -41,6 +41,17 @@ android {
         }
     }
 
+    // 팀 공용 debug 키. Google 로그인 Android OAuth client에 이 키 SHA-1 하나만 등록하고,
+    // 팀원 PC·Jenkins·wear 앱이 같은 서명을 쓰게 한다(Data Layer도 phone과 watch 서명이 같아야 한다).
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("keystore/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
