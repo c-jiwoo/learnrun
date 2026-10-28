@@ -84,7 +84,7 @@ Epic: S15P31E104-287
 
 ## Phase 4: User Story 2 - 운영자가 서버 로그와 지표를 본다 (Priority: P2) (S15P31E104-291)
 
-**Goal**: tailnet에서 Grafana로 로그 검색, 기본 대시보드, 알림을 쓴다.
+**Goal**: tailnet에서 로그 검색, 기본 지표, 알림을 쓴다. 2026-10-28부터 로그·지표는 어드민 웹 화면에서 보고 Grafana는 알림 발송에 쓴다.
 
 **Independent Test**: quickstart 6. 어드민 웹 없이 관측 스택만으로 traceId 로그 검색·대시보드·알림을 확인한다.
 
@@ -100,7 +100,19 @@ Epic: S15P31E104-287
 
 - [x] T051 [US2] dev에 먼저 들어온 로그 검색 구성(S15P31E104-285: Alloy가 docker socket 없이 json-file 로그를 읽고, 서버는 JSON 로그·`requestId`·`userHash`, Loki 14일)과 합친다. 로그 쪽(Loki·Alloy·Grafana Loki 데이터소스, 로그 형식)은 dev 것을 쓰고 016의 Loki·Alloy 설정과 traceId 로그 패턴은 뺀다. 같은 compose에 Prometheus·node-exporter·postgres-exporter(별도 env 파일)를 더하고, cAdvisor는 privileged·docker 경로가 필요해 dev의 "docker socket 쓰지 않음" 결정과 맞지 않아 뺀다. Logs 대시보드는 `{service=~"server.*"} | json | requestId`로 바꾼다 (T025·T026·T027·T028 변경) (infra/observability/compose.yaml, infra/observability/prometheus/prometheus.yml, infra/observability/grafana/, infra/README.md, server/src/main/resources/application.yml)
 
-**Checkpoint**: `docker compose config`, `promtool check config`, `alloy fmt`가 통과하고 quickstart 6이 된다.
+2026-10-28 변경: 운영자가 Grafana에 따로 들어가지 않고 어드민 웹 "로그"·"지표" 화면에서 본다(spec Clarifications 2026-10-28, FR-030~FR-032, research R13, contracts/observability.md). 이 묶음은 Phase 2(운영자 세션·셸) 뒤에 한다. ID는 016 브랜치 `016-admin-console/p7`(MR !256)이 쓴 T058·T059 다음부터다.
+
+- [x] T060 [US2] spec·plan·research(R13)·contracts(`observability.md`)·quickstart 7을 로그·지표 어드민 화면으로 고친다 (T028 변경) (specs/016-admin-console/)
+- [ ] T061 [US2] 로그 조회 순수 모듈과 단위 테스트: 입력 검사(서비스·수준 허용 목록, requestId·userHash 형식, 검색어 길이·제어 문자, 기간 14일·시작<끝, KST 사용자 지정), LogQL 조립과 escape(따옴표·역슬래시·`}`·`|`·백틱), Loki 응답 → 줄 변환(JSON·평문·정렬), 화면 마스킹(JWT·Bearer). `pnpm test`(node:test) 추가 (T028 변경) (web/features/admin/observability/logs-query.ts, web/features/admin/observability/logs-query.test.ts, web/features/admin/observability/redact.ts, web/package.json, web/tsconfig.json)
+- [ ] T062 [US2] 지표 순수 모듈과 단위 테스트: 기간·step 계산, 패널 PromQL 목록(Grafana 대시보드와 같은 식), matrix 결과 → 계열(NaN·Inf 제외, 마지막 값), Loki 수준별 건수 매핑, rules 응답 → 알림 상태(정상·대기·발생, 없는 규칙) (T028·T029 변경) (web/features/admin/observability/metrics-query.ts, web/features/admin/observability/metrics-query.test.ts)
+- [ ] T063 [US2] 서버 전용 Loki·Prometheus 클라이언트: `server-only`, env `LOKI_URL`·`PROMETHEUS_URL`(기본 compose 주소), GET만, 10초 timeout, 연결 실패·5xx·`status != success`는 `ObservabilityUnavailableError`, 조회 전 `adminFetch("/me")`로 운영자 확인. `.env.example`에 두 env (web/features/admin/observability/loki-client.ts, web/features/admin/observability/prometheus-client.ts, web/features/admin/observability/require-operator.ts, web/.env.example)
+- [ ] T064 [US2] Prometheus 알림 규칙: Grafana 규칙 세 개와 같은 조건·지속 시간의 alerting rule(발송 없음), `prometheus.yml`의 `rule_files`, 두 파일 머리에 서로를 적는다 (T029 변경) (infra/observability/prometheus/rules/alerts.yml, infra/observability/prometheus/prometheus.yml, infra/observability/grafana/provisioning/alerting/rules.yaml)
+- [ ] T065 [US2] 차트 공용 UI: DESIGN.md "웹 어드민"에 차트(높이·계열 색 순서·수준 색)와 로그 JSON 글꼴 토큰을 먼저 적고 `globals.css`에 옮긴 뒤, SVG `LineChart`(Server Component, 범례·점 툴팁·빈 데이터·y축 최대값)를 만든다 (T005·T015 변경) (DESIGN.md, web/app/globals.css, web/components/ui/line-chart.tsx, web/components/ui/index.ts)
+- [ ] T066 [US2] 로그 화면: 필터 한 줄(기간·사용자 지정·서비스·수준·추적 ID·유저 해시·검색어, URL query), `DataTable`(시각 KST·수준 배지·logger·메시지, 펼치면 JSON), "더 보기", 불러오는 중·빈 결과·형식 오류·"로그 서버에 연결할 수 없어요" (web/app/(console)/admin/(shell)/logs/page.tsx, web/features/admin/logs/)
+- [ ] T067 [US2] 지표 화면: 기간 선택, 알림 상태 카드 세 개, 패널(요청/분·5xx 비율·응답 시간 p50·p95, CPU·메모리·디스크, DB 연결·크기, 수준별 로그 수)과 지금 값, 패널별 실패·"지표 서버에 연결할 수 없어요" (web/app/(console)/admin/(shell)/metrics/page.tsx, web/features/admin/metrics/)
+- [ ] T068 [US2] 메뉴에 "로그"·"지표"를 더하고 시스템 화면 Grafana 바로가기를 알림 설정용 보조 링크로 낮춘다. `infra/admin-web/compose.yaml`이 관측 네트워크(`learnrun-observability_default`)에 external로 붙고 `LOKI_URL`·`PROMETHEUS_URL`을 넘긴다. `infra/README.md`·`infra/observability/README.md`·`docs/design/screens.md`를 맞춘다 (T016·T017·T035 변경) (web/features/admin/shell/admin-shell.tsx, web/features/admin/system/system-page.tsx, infra/admin-web/compose.yaml, infra/README.md, infra/observability/README.md, docs/design/screens.md)
+
+**Checkpoint**: `docker compose config`, `promtool check config`, `alloy fmt`가 통과하고 quickstart 6이 된다. 어드민 웹은 `pnpm test`·`lint`·`typecheck`·`format:check`·`build`가 통과하고 quickstart 7이 된다.
 
 ---
 
@@ -156,7 +168,7 @@ Epic: S15P31E104-287
 ### Phase Dependencies
 
 - **Setup(Phase 1)** → **Foundational(Phase 2)** → US1·US3·US4
-- **US2(Phase 4)**: Setup만 있으면 된다. 운영자 인증과 무관해 Phase 2와 나란히 할 수 있다
+- **US2(Phase 4)**: 관측 스택(T023~T029, T050·T051)은 Setup만 있으면 된다. 운영자 인증과 무관해 Phase 2와 나란히 할 수 있다. 어드민 웹 로그·지표 화면(T060~T068)은 Phase 2 뒤다
 - **US3(Phase 5)**: Foundational 뒤. US1과 독립
 - **US4(Phase 6)**: Foundational 뒤. 화면 T040은 US1 상세 화면(T022) 뒤
 - **Polish(Phase 7)**: 원하는 User Story가 끝난 뒤. T044는 전부 끝난 뒤
