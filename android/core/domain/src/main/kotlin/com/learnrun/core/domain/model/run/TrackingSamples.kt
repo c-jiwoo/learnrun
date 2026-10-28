@@ -133,7 +133,7 @@ data class TrackSegment(
         }
 }
 
-/** 006 추적 종료 사유. 1.1.0에서 목록을 고정했다. */
+/** 006 추적 종료 사유. 1.1.0에서 목록을 고정했고 1.2.0에서 일시정지 방치 자동 종료([PAUSE_TIMEOUT], 006 FR-032)를 더했다. */
 enum class TrackingEndReason {
     USER,
     GOAL,
@@ -143,6 +143,7 @@ enum class TrackingEndReason {
     PERMISSION_REVOKED,
     LOCATION_OFF,
     START_FAILED,
+    PAUSE_TIMEOUT,
     ;
 
     companion object {
