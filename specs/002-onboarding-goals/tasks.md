@@ -221,7 +221,7 @@ Epic: S15P31E104-111
 - [x] T085 011·013 구현이 들어오면 fake 대신 실제 `WeightRecordRepository`·`HealthWeightReader`를 Hilt에 연결하고, 012 구현이 들어오면 `LearnRunNavHost.kt`의 자리 표시를 실제 `RunReminderPrompt`로 바꾼다 (android/core/data/src/main/kotlin/com/learnrun/core/data/onboarding/OnboardingDataModule.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt)
 - [x] T086 실제 011·012 구현으로 통합 테스트를 쓴다: 온보딩 체중 저장 뒤 프로필 `currentWeightKg`가 011 repository로 바뀜, 알림 단계에서 "매일 19:00" 켜기는 `NotificationSettingsRepository.save` 한 번, 건너뛰기는 저장 없음(quickstart 3-4·3-5·4-1) (android/app/src/test/kotlin/com/learnrun/app/onboarding/OnboardingExternalIntegrationTest.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/onboarding/WeightGoalSaveTest.kt)
 - [x] T087 [P] SC-001·SC-003 집계 SQL을 서버 테스트 데이터로 실행해 확인한다. SC-001 분모를 완료한 사용자에서 온보딩에 들어온 사용자 전체로 고친다(quickstart 3절) (server/src/test/java/com/learnrun/onboarding/OnboardingMetricsQueryTest.java)
-- [ ] T088 체중·경고 화면 문구를 검토해 식단·칼로리 질문과 의료·영양 진단 표현이 없는지 확인하고 문자열 리소스를 정리한다(FR-013) (android/feature/onboarding/src/main/res/values/strings.xml)
+- [x] T088 체중·경고 화면 문구를 검토해 식단·칼로리 질문과 의료·영양 진단 표현이 없는지 확인하고 문자열 리소스를 정리한다(FR-013) (android/feature/onboarding/src/main/res/values/strings.xml)
 - [ ] T089 quickstart.md의 자동 테스트와 시나리오 표를 `fakeDebug`·`serverDebug`에서 돌리고 결과(통과·실패·보류 사유)를 기록한다 (specs/002-onboarding-goals/verification.md)
 
 ---
