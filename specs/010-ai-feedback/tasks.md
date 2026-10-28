@@ -178,6 +178,7 @@ Epic: S15P31E104-208
 - [x] T068 [P] 001 계정 삭제 절차에 `feedback_*` 테이블과 Room `feedback_results`·`feedback_reactions` 삭제 포함. 서버는 `AccountPurgeJob`·FK cascade, 앱은 `UserDatabaseProvider.delete`로 기존 계정별 DB 삭제를 사용한다. 별도 handler는 중복 추가하지 않는다 (server/src/test/java/com/learnrun/feedback/FeedbackAccountDeletionIntegrationTest.java, android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackAccountStorageTest.kt)
 - [x] T069 [P] 지표 조회 SQL 작성: SC-001 결과 화면 진입부터 문장 표시까지(`shownOnResultAt - resultOpenedAt ≤ 8초`) 비율과 보조 지표(서버 기준 `displayOnResult` 비율, 서버 반영 지연), SC-004 `UNSUITABLE` 비율, SC-007 `helpfulAt`/`shownOnResultAt` (server/src/main/resources/feedback/metrics.sql)
 - [x] T070 quickstart 1~29 시나리오를 fake provider로 실행하고 시나리오별 결과·확인 일시·실패 원인을 결과 기록 파일로 남긴다 (specs/010-ai-feedback/verification.md)
+- [ ] T075 T070에서 실제 달리기·기기 상태가 필요해 남긴 quickstart 12번(비행기 모드로 종료 뒤 복구), 22번(무효 측정에서 요청 행·AI 자리 없음), 28번(결과 화면 "도움이 됐어요" 버튼으로 보낸 `helpfulAt` 왕복·두 번 눌러도 값 하나)을 기기와 로컬 서버로 확인해 결과 기록 파일에 남긴다. 종료 뒤 sync 요청 누락 수정 뒤 진행 (specs/010-ai-feedback/verification.md)
 
 ---
 
