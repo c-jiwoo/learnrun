@@ -1,7 +1,12 @@
 package com.learnrun.feature.tracking.engine
 
+import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.tracking.LiveRoute
+import com.learnrun.core.domain.tracking.LiveRoutePoint
+import com.learnrun.core.domain.tracking.LiveRouteReader
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSample
+import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.fixtures.tracking.TrackReplaySource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -12,7 +17,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 // T020: 1Hz 샘플 buffer 120을 넘기면 버린 개수를 SamplesDropped로 알린다.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,4 +83,28 @@ class ActiveRunSessionHolderTest {
 
             assertEquals(listOf(RunEvent.SamplesDropped(5)), events)
         }
+
+    // 017 T011: 지도 경로는 snapshot과 따로 최신 전체 경로를 들고 있고, 같은 holder를 두 창구로 읽는다.
+    @Test
+    fun `새 구독자는 최신 전체 경로를 받고 달리기가 끝나면 경로가 비워진다`() {
+        val holder = ActiveRunSessionHolder()
+        val runId = Id(UUID.fromString("00000000-0000-0000-0000-000000000017"))
+        val point = LiveRoutePoint(37.5, 127.0, 5.0, 1_000L, null, null, weak = false)
+        val reader: LiveRouteReader = holder
+        val sessions: RunSessionReader = holder
+
+        holder.publishRoute(LiveRoute.empty(runId))
+        holder.publishRoute(LiveRoute.empty(runId).copy(points = listOf(point)))
+
+        assertEquals(
+            1,
+            reader.liveRoute.value!!
+                .points.size,
+        )
+        assertNull(sessions.snapshot.value)
+
+        holder.clear()
+
+        assertNull(reader.liveRoute.value)
+    }
 }
