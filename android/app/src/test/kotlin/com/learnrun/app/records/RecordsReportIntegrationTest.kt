@@ -97,7 +97,7 @@ class RecordsReportIntegrationTest {
                     signedIn = signedIn.value,
                     stageAccountId = run.userId,
                     resultSeen = seen,
-                    resultScreen = { _, _, _, _, _ -> Text("Result body") },
+                    resultScreen = { _, _, _, _, _, _ -> Text("Result body") },
                 )
             }
         }

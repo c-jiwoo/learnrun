@@ -8,6 +8,7 @@ import com.learnrun.core.data.network.dto.RunSection
 import com.learnrun.core.data.stage.RunFinalizedHook
 import com.learnrun.core.data.stage.StagePreparation
 import com.learnrun.core.data.stage.recomputeJudgement
+import com.learnrun.core.data.stage.remote.StageOutbox
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.stage.validateJudgementDecision
 import com.learnrun.core.data.sync.OutboxWriter
@@ -66,6 +67,7 @@ class StageRepositoryImpl(
     private val consents: ConsentRepository? = null,
     // 판정 확정·측정 저장과 같은 트랜잭션에서 이어 쓰는 다른 spec(012 XP 등)의 자리.
     private val finalizedHooks: Set<RunFinalizedHook> = emptySet(),
+    private val stageOutbox: StageOutbox? = null,
 ) : StageRepository {
     override fun observe(): Flow<StageState?> =
         databases
@@ -148,6 +150,8 @@ class StageRepositoryImpl(
                     db.stageDao().upsertStage(state.toEntity())
                     db.stageLadderDao().insert(initial.ladder.toEntity())
                     db.weeklyRunGuideDao().merge(initial.firstGuide.toEntity())
+                    stageOutbox?.ladder(db, userId, initial.ladder)
+                    stageOutbox?.guide(db, userId, initial.firstGuide.weekStart)
                     outbox.foundation(db, userId, state.ladderId, stage = state, ladderReservations = listOf(applied))
                     DomainResult.Success(state)
                 }
@@ -237,7 +241,16 @@ class StageRepositoryImpl(
                 }
                 val engine = ruleEngine ?: return@transact validationFailure("STAGE_NOT_READY")
                 val preparation =
-                    when (val result = StagePreparation(db, outbox, engine, evaluationClock).prepare(userId, applyReassessment = true)) {
+                    when (
+                        val result =
+                            StagePreparation(
+                                db,
+                                outbox,
+                                engine,
+                                evaluationClock,
+                                stageOutbox,
+                            ).prepare(userId, applyReassessment = true)
+                    ) {
                         is DomainResult.Failure -> return@transact result
                         is DomainResult.Success -> result.value
                     }
@@ -316,7 +329,10 @@ class StageRepositoryImpl(
                             ),
                         )
                         outbox.run(db, updated, RunSection.JUDGEMENT, sync.localRevision(RunSection.JUDGEMENT))
-                        decision.weeklyGuide?.let { db.weeklyRunGuideDao().merge(it.toEntity()) }
+                        decision.weeklyGuide?.let {
+                            db.weeklyRunGuideDao().merge(it.toEntity())
+                            stageOutbox?.guide(db, userId, it.weekStart)
+                        }
                         decision.stageState?.let { state ->
                             db.stageDao().upsertStage(state.toEntity())
                             outbox.foundation(db, userId, state.ladderId, stage = state)
