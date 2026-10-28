@@ -4,7 +4,19 @@
     "target": {
       "namespace": "android_app",
       "package_name": "com.learnrun",
-      "sha256_cert_fingerprints": []
+      "sha256_cert_fingerprints": [
+        "19:3C:75:CE:C5:0A:AB:54:B4:CE:BF:E3:3A:50:60:6C:29:E6:69:29:82:29:34:3F:B4:82:57:A4:F4:89:F3:E7"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.learnrun.fake",
+      "sha256_cert_fingerprints": [
+        "19:3C:75:CE:C5:0A:AB:54:B4:CE:BF:E3:3A:50:60:6C:29:E6:69:29:82:29:34:3F:B4:82:57:A4:F4:89:F3:E7"
+      ]
     }
   }
 ]
