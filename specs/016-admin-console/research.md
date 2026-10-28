@@ -71,7 +71,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 | Loki | `grafana/loki:3.5.0` | 256m | 단일 바이너리, filesystem 저장, `retention_period: 336h`(14일), compactor 삭제 |
 | Alloy | `grafana/alloy:v1.9.1` | 192m | `discovery.docker`로 API 서버 컨테이너(`learnrun-server-1`, 후보 `learnrun-server-candidate`) 로그만 Loki로. level·traceId를 뽑아 level은 label, traceId는 structured metadata로. Jenkins·PostgreSQL 로그는 마스킹이 없어 수집하지 않는다(FR-011) |
 | Prometheus | `prom/prometheus:v3.4.1` | 384m | `--storage.tsdb.retention.time=15d`, scrape 30초 |
-| Grafana | `grafana/grafana:12.0.2` | 256m | datasource·dashboard·alert를 provisioning으로 관리, anonymous 끔, admin 비밀번호는 env |
+| Grafana | `grafana/grafana:12.0.2` | 384m(2026-10-28 256m에서 올림) | datasource·dashboard·alert를 provisioning으로 관리, anonymous 끔, admin 비밀번호는 env |
 | node-exporter | `prom/node-exporter:v1.9.1` | 64m | 호스트 CPU·메모리·디스크 |
 | cAdvisor | `gcr.io/cadvisor/cadvisor:v0.52.1` | 128m | 컨테이너별 자원 |
 | postgres-exporter | `quay.io/prometheuscommunity/postgres-exporter:v0.17.1` | 64m | DB 상태. 읽기 전용 `pg_monitor` 역할 계정을 쓴다 |
