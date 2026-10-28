@@ -21,7 +21,7 @@ pnpm dev                     # http://localhost:3000
 | `pnpm typecheck`                    | 라우트 타입 생성 뒤 `tsc`           |
 | `pnpm format` / `pnpm format:check` | Prettier(Tailwind 클래스 정렬 포함) |
 
-MR 전에는 `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, `pnpm build`를 모두 통과시킨다. Jenkins는 아직 `web/`을 빌드하지 않는다.
+MR 전에는 `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, `pnpm build`를 모두 통과시킨다. Jenkins도 `web/`이 바뀐 MR·dev push에서 `pnpm install --frozen-lockfile` 뒤 같은 네 명령을 돌린다(`Jenkinsfile`의 `Web` 단계). 배포는 하지 않는다.
 
 ## 폴더 구조
 
@@ -116,4 +116,6 @@ const profile = await apiFetch<Profile>("/me/profile");
 
 ## 배포
 
-아직 배포하지 않는다. nginx 연결, Jenkins 빌드, EC2 실행 방식은 인프라 작업에서 정한다.
+공개 웹은 아직 배포하지 않는다. Jenkins는 검사만 하고 이미지를 만들지 않는다.
+
+어드민 콘솔(`/admin`)은 `Dockerfile`로 이미지를 만들어 EC2에서 `infra/admin-web/compose.yaml`로 띄우고 `tailscale serve`로 tailnet에만 연다. 절차는 `infra/README.md`의 "어드민 웹(016)"에 있다. 자동 배포는 없어서 `web/`을 고친 뒤에는 EC2에서 직접 다시 빌드한다.

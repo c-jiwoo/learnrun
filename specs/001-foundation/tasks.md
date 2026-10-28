@@ -338,6 +338,7 @@ Epic: S15P31E104-82
 - [x] T142 에뮬레이터에서 `androidTest`(`SignupFlowTest`, `PermissionFlowScreenTest`, `BatteryGuideTest`, `ConsentSettingsTest`, `LearnRunDatabaseMigrationTest`, `OfflineSyncLatencyTest`)를 실행하고 SC-006 실측과 Doze·강제 중지 지연을 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [ ] T143 실제 Google OAuth client(Android·Web)와 개발 서버로 `serverDebug` 가입·로그인·재설치 복원(quickstart 1-1~1-8, 4-x)을 확인하고 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [x] T183 Google OAuth client를 발급해 연결한다: Web client ID를 `android/gradle.properties`의 `learnrun.googleServerClientId`와 EC2 `server.env`의 `LEARNRUN_GOOGLE_CLIENT_IDS`에 넣고, Android client는 `com.learnrun` + Jenkins·개인 debug 키 SHA-1로 등록한다 (T143 준비) (android/gradle.properties) (S15P31E104-95)
+- [x] T184 Android client 등록용 SHA-1을 팀 공용 debug 키 하나로 맞춘다 (T183 변경): `android/keystore/debug.keystore`를 두고 `:app`·`:wear`의 `signingConfigs.debug`가 이 파일을 쓰게 해, 팀원 PC·Jenkins 빌드와 wear 앱이 같은 SHA-1로 서명되게 한다 (android/app/build.gradle.kts, android/wear/build.gradle.kts) (S15P31E104-95)
 - [x] T151 로그·DB 민감 정보 검사 테스트(`LogRedactionTest`)를 Java로 옮기고, 서버 Kotlin plugin을 빼고 `server/src/**/*.kt`가 0개인지 확인한다 (T132 변경) (server/src/test/java/com/learnrun/shared/LogRedactionTest.java) (S15P31E104-109)
 
 ---

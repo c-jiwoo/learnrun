@@ -126,7 +126,8 @@ class WearRunEngine(
     private val cadences = mutableListOf<CadenceSample>()
 
     private var latestSpeed: Pair<Long, Double>? = null
-    private var latestSample: WearSensorSample? = null
+    private var latestHeartRate: WearSensorSample? = null
+    private var latestCadence: WearSensorSample? = null
     private var lastHeartRateNanos: Long? = null
     private var nextCadenceNanos: Long? = null
     private var lastMotionStopped = false
@@ -139,7 +140,8 @@ class WearRunEngine(
     val snapshot: WearRunSnapshot
         get() {
             val now = lastTickNanos
-            val sample = latestSample?.takeIf { now - it.elapsedRealtimeNanos <= config.heartRateRecentMs * NANOS_PER_MS }
+            val heartRate = latestHeartRate?.takeIf { now - it.elapsedRealtimeNanos in 0..config.heartRateRecentMs * NANOS_PER_MS }
+            val cadence = latestCadence?.takeIf { now - it.elapsedRealtimeNanos in 0..config.heartRateRecentMs * NANOS_PER_MS }
             return WearRunSnapshot(
                 state = state,
                 pauseKind = pauseKind,
@@ -148,8 +150,8 @@ class WearRunEngine(
                 distanceMeters = distanceMeters,
                 currentPaceSecPerKm = currentPace(now),
                 averagePaceSecPerKm = if (distanceMeters > 0 && movingMs > 0) movingMs / distanceMeters else null,
-                heartRateBpm = sample?.heartRateBpm,
-                cadenceSpm = sample?.cadenceSpm,
+                heartRateBpm = heartRate?.heartRateBpm,
+                cadenceSpm = cadence?.cadenceSpm,
                 paceState = coach.confirmed,
                 targetPace = targetPace,
                 remainingMs = tracker.remainingMs(),
@@ -194,7 +196,12 @@ class WearRunEngine(
     }
 
     fun onSample(sample: WearSensorSample) {
-        latestSample = sample
+        val nanos = sample.elapsedRealtimeNanos
+        // Health Services는 심박과 케이던스를 별도 이벤트로 보낸다.
+        if (sample.heartRateBpm != null && (latestHeartRate == null || nanos > latestHeartRate!!.elapsedRealtimeNanos)) {
+            latestHeartRate = sample
+        }
+        if (sample.cadenceSpm != null && (latestCadence == null || nanos > latestCadence!!.elapsedRealtimeNanos)) latestCadence = sample
     }
 
     /** 1초마다 부른다. */
@@ -256,6 +263,7 @@ class WearRunEngine(
             elapsedMs += ((nowNanos - lastTickNanos) / NANOS_PER_MS).coerceAtLeast(0)
         }
         lastTickNanos = nowNanos
+        recordHeartRates(nowNanos)
         state = RunSessionState.FINISHING
         val endedAt = wallAt(nowNanos)
         return finalize(current(), endedAt, reason)
@@ -406,21 +414,29 @@ class WearRunEngine(
     }
 
     private fun recordSensors(nowNanos: Long) {
-        val sample = latestSample ?: return
-        val fresh = nowNanos - sample.elapsedRealtimeNanos in 0..SAMPLE_ACCEPT_NANOS
-        if (fresh && sample.elapsedRealtimeNanos != lastHeartRateNanos) {
-            sample.heartRateBpm?.let { bpm ->
-                heartRates +=
-                    HeartRateSample(heartRates.size, wallAt(sample.elapsedRealtimeNanos), bpm, sample.trusted, HeartRateSource.WATCH_LIVE)
-                lastHeartRateNanos = sample.elapsedRealtimeNanos
-            }
-        }
+        recordHeartRates(nowNanos)
+        val sample = latestCadence ?: return
         val next = nextCadenceNanos ?: (nowNanos + config.cadenceIntervalMs * NANOS_PER_MS).also { nextCadenceNanos = it }
         if (nowNanos < next) return
         nextCadenceNanos = next + config.cadenceIntervalMs * NANOS_PER_MS
         val excluded = state != RunSessionState.RUNNING || motion.stopped || filter.signalLost
-        val spm = sample.takeIf { nowNanos - it.elapsedRealtimeNanos <= config.heartRateRecentMs * NANOS_PER_MS }?.cadenceSpm
+        val spm = sample.takeIf { nowNanos - it.elapsedRealtimeNanos in 0..config.heartRateRecentMs * NANOS_PER_MS }?.cadenceSpm
         if (!excluded && spm != null) cadences += CadenceSample(cadences.size, wallAt(nowNanos), spm, CadenceSource.WATCH)
+    }
+
+    // 기록은 새로 받은 심박일 때만 남긴다.
+    private fun recordHeartRates(nowNanos: Long) {
+        val received = latestHeartRate?.takeIf { nowNanos - it.elapsedRealtimeNanos in 0..SAMPLE_ACCEPT_NANOS } ?: return
+        if (received.elapsedRealtimeNanos == lastHeartRateNanos) return
+        heartRates +=
+            HeartRateSample(
+                heartRates.size,
+                wallAt(received.elapsedRealtimeNanos),
+                checkNotNull(received.heartRateBpm),
+                received.trusted,
+                HeartRateSource.WATCH_LIVE,
+            )
+        lastHeartRateNanos = received.elapsedRealtimeNanos
     }
 
     private fun coachTick(nowNanos: Long): WearHaptic? {
