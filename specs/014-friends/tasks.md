@@ -157,7 +157,7 @@ Epic: S15P31E104-250
 - [x] T074 앱 Firebase Cloud Messaging 의존성과 google-services 설정: `google-services.json`이 없으면 플러그인을 적용하지 않고 Firebase 초기화를 건너뛰어 빌드·테스트가 깨지지 않게 한다. version catalog·lockfile 갱신 (android/app/build.gradle.kts, android/gradle/libs.versions.toml)
 - [x] T075 `PushTokenRegistrar`와 push device API 호출(server·fake flavor) 구현: 로그인 직후·`onNewToken`·앱 시작 때 `PUT`(실패하면 다음 앱 시작 때 재시도), 로그아웃 때 `DELETE`, Firebase 미초기화면 아무것도 하지 않음. 001 로그인·로그아웃 완료 지점에서 부른다. MockWebServer·Robolectric 테스트 포함 (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/push/PushTokenRegistrar.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/friends/push/PushTokenRegistrarTest.kt)
 - [x] T076 `LearnRunMessagingService` 구현과 manifest 등록: `FRIEND_` type → `FriendPushHandler.handle`, 모르는 schema·type 무시, `onNewToken` → `PushTokenRegistrar`. Robolectric 테스트 포함 (android/app/src/main/kotlin/com/learnrun/app/push/LearnRunMessagingService.kt, android/app/src/main/AndroidManifest.xml)
-- [ ] T077 [P] 001 문서 정리(001 담당 확인 뒤): 012가 FCM을 빼며 "지금은 읽는 곳이 없다"고 적은 `accountHint`를 014 친구 push가 읽는다고 고친다 (specs/001-foundation/data-model.md, specs/001-foundation/spec.md)
+- [x] T077 [P] 001 문서 정리(001 담당 확인 뒤): 012가 FCM을 빼며 "지금은 읽는 곳이 없다"고 적은 `accountHint`를 014 친구 push가 읽는다고 고친다 (specs/001-foundation/data-model.md, specs/001-foundation/spec.md)
 
 **Checkpoint**: 개발 서버 + 실기기 두 대로 요청·수락·달리기 알림이 실제로 온다(Firebase 프로젝트가 있을 때)
 
