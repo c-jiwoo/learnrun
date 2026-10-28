@@ -174,7 +174,7 @@ Epic: S15P31E104-250
 - [ ] T069 Play Install Referrer 연결: 첫 실행 때 `referrer`의 `friend_code`를 `PendingFriendCodeStore`에 넣는다. Play 배포 채널이 정해진 뒤에만 한다(research R5 확인 필요). 의존성은 version catalog에 고정 (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/InstallReferrerFriendCodeReader.kt, android/gradle/libs.versions.toml)
 - [ ] T070 App Links 검증: 배포 서명 키가 정해지면 `assetlinks.json`에 SHA-256을 넣고 `adb shell pm verify-app-links`로 확인(research R5 확인 필요) (infra/nginx/static/.well-known/assetlinks.json) — 2026-10-28 진행: 아직 release 키가 없어 한 PC의 debug 키 SHA-256(`19:3C:75:…:F3:E7`)을 `com.learnrun`·`com.learnrun.fake`에 먼저 넣었다. Jenkins debug 키와 release 키 SHA-256을 받으면 더하고, 서버에 반영된 뒤 그 키로 빌드한 APK에서 `pm verify-app-links`로 확인하면 끝난다
 - [x] T071 `AppFeatureFlags.friendsEnabled` 켜는 기준 정리: debug는 켜고 release는 MVP2 출시 결정 때 켠다 (android/app/src/main/kotlin/com/learnrun/app/AppFeatureFlags.kt)
-- [ ] T072 quickstart 1~35 전체 실행과 결과 기록(기기·서버 버전, 실패 항목) (specs/014-friends/quickstart.md)
+- [x] T072 quickstart 1~35 전체 실행과 결과 기록(기기·서버 버전, 실패 항목) (specs/014-friends/quickstart.md)
 
 ---
 
