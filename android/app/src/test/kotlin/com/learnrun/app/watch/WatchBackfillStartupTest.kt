@@ -1,5 +1,6 @@
 package com.learnrun.app.watch
 
+import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.port.CompletionOrigin
@@ -19,6 +20,9 @@ class WatchBackfillStartupTest {
     private val run = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000026"))
     private val accounts = MutableStateFlow<Id?>(null)
     private val opens = MutableStateFlow(1)
+    private var now = 0L
+    private var permission = GrantState.GRANTED
+    private val gate = AppOpenSyncGate(elapsedRealtime = { now }) { permission }
     private val completions = MutableSharedFlow<RunCompleted>(extraBufferCapacity = 8)
     private val backfilled = mutableListOf<RunId>()
     private val scheduled = mutableListOf<RunId>()
@@ -28,6 +32,7 @@ class WatchBackfillStartupTest {
         WatchBackfillStartup(
             accounts = accounts,
             opens = opens,
+            refreshGate = gate,
             completions = completions,
             backfill = { backfilled += it },
             backfillRecent = { recentCalls++ },
@@ -41,6 +46,7 @@ class WatchBackfillStartupTest {
             WatchBackfillStartup(
                 accounts = accounts,
                 opens = opens,
+                refreshGate = gate,
                 completions = completions,
                 backfill = {},
                 backfillRecent = { if (++recentCalls == 1) error("temporary failure") },
@@ -51,17 +57,22 @@ class WatchBackfillStartupTest {
             runCurrent()
             opens.value = 2
             runCurrent()
+            assertEquals(1, recentCalls)
+            now += AppOpenSyncGate.MIN_INTERVAL_MILLIS
+            opens.value = 3
+            runCurrent()
 
             assertEquals(2, recentCalls)
         }
 
     @Test
-    fun `앱을 열 때마다 열린 계정의 최근 기록을 다시 채우고 계정이 바뀌면 새 계정에서 본다`() =
+    fun `3분 뒤 앱을 열면 최근 기록을 다시 채우고 계정이 바뀌면 바로 새 계정에서 본다`() =
         runTest {
             startup()
 
             accounts.value = accountA
             runCurrent()
+            now += AppOpenSyncGate.MIN_INTERVAL_MILLIS
             opens.value = 2
             runCurrent()
             accounts.value = accountB
@@ -106,6 +117,7 @@ class WatchBackfillStartupTest {
             WatchBackfillStartup(
                 accounts = accounts,
                 opens = opens,
+                refreshGate = gate,
                 completions = completions,
                 backfill = { backfilled += it },
                 backfillRecent = {},
@@ -144,6 +156,7 @@ class WatchBackfillStartupTest {
             WatchBackfillStartup(
                 accounts = accounts,
                 opens = opens,
+                refreshGate = gate,
                 completions = completions,
                 backfill = { error("health connect unavailable") },
                 backfillRecent = {},
@@ -155,6 +168,30 @@ class WatchBackfillStartupTest {
             completions.emit(RunCompleted(run, CompletionOrigin.LOCAL_FINISH))
             runCurrent()
 
+            assertEquals(listOf(run), scheduled)
+        }
+
+    @Test
+    fun `짧은 복귀는 생략하고 권한 변경과 기록 완료는 즉시 보충한다`() =
+        runTest {
+            startup()
+            accounts.value = accountA
+            runCurrent()
+            opens.value = 2
+            runCurrent()
+            assertEquals(1, recentCalls)
+
+            permission = GrantState.DENIED
+            opens.value = 3
+            runCurrent()
+            permission = GrantState.GRANTED
+            opens.value = 4
+            runCurrent()
+            assertEquals(2, recentCalls)
+
+            completions.emit(RunCompleted(run, CompletionOrigin.LOCAL_FINISH))
+            runCurrent()
+            assertEquals(listOf(run), backfilled)
             assertEquals(listOf(run), scheduled)
         }
 }

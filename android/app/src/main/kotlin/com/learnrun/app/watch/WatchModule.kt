@@ -221,11 +221,13 @@ abstract class WatchModule {
             appOpens: AppOpenTracker,
             runs: RunRepository,
             coordinator: WatchBackfillCoordinator,
+            permissions: HealthConnectPermissionStore,
             retry: WatchRetryCollector,
         ): WatchBackfillStartup =
             WatchBackfillStartup(
                 accounts = databases.current.map { it?.userId },
                 opens = appOpens.opens,
+                refreshGate = AppOpenSyncGate { permissions.refresh().heartRate },
                 completions = runs.completedEvents,
                 // 워치 재전송 값을 먼저 넣은 뒤 남은 공백만 Health Connect로 채운다(FR-020).
                 backfill = {
@@ -391,6 +393,7 @@ abstract class WatchModule {
             return HealthConnectStartupSync(
                 accounts = databases.current.map { it?.userId },
                 opens = appOpens.opens,
+                refreshGate = AppOpenSyncGate { permissions.refresh().weight },
                 importWeights = { userId ->
                     if (coordinator == null) {
                         logger.info("011 체중 기록 저장소가 아직 없어 Health Connect 체중을 가져오지 않는다")

@@ -1,6 +1,7 @@
 package com.learnrun.app.watch
 
 import com.learnrun.core.data.health.WeightImportOutcome
+import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.Id
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
@@ -14,6 +15,9 @@ class HealthConnectStartupSyncTest {
     private val accountB = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d0000b030"))
     private val accounts = MutableStateFlow<Id?>(null)
     private val opens = MutableStateFlow(1)
+    private var now = 0L
+    private var permission = GrantState.GRANTED
+    private val gate = AppOpenSyncGate(elapsedRealtime = { now }) { permission }
     private val imported = mutableListOf<Id>()
 
     @Test
@@ -22,6 +26,7 @@ class HealthConnectStartupSyncTest {
             HealthConnectStartupSync(
                 accounts = accounts,
                 opens = opens,
+                refreshGate = gate,
                 importWeights = {
                     imported += it
                     WeightImportOutcome.IMPORTED
@@ -48,6 +53,7 @@ class HealthConnectStartupSyncTest {
             HealthConnectStartupSync(
                 accounts = accounts,
                 opens = opens,
+                refreshGate = gate,
                 importWeights = {
                     if (++calls == 1) error("health connect unavailable")
                     imported += it
@@ -64,11 +70,12 @@ class HealthConnectStartupSyncTest {
         }
 
     @Test
-    fun `앱이 백그라운드에서 돌아올 때마다 열린 계정으로 다시 가져온다`() =
+    fun `3분이 지나 백그라운드에서 돌아오면 열린 계정으로 다시 가져온다`() =
         runTest {
             HealthConnectStartupSync(
                 accounts = accounts,
                 opens = opens,
+                refreshGate = gate,
                 importWeights = {
                     imported += it
                     WeightImportOutcome.NOTHING_NEW
@@ -78,8 +85,10 @@ class HealthConnectStartupSyncTest {
             accounts.value = accountA
             runCurrent()
 
+            now += AppOpenSyncGate.MIN_INTERVAL_MILLIS
             opens.value = 2
             runCurrent()
+            now += AppOpenSyncGate.MIN_INTERVAL_MILLIS
             opens.value = 3
             runCurrent()
 
@@ -93,6 +102,7 @@ class HealthConnectStartupSyncTest {
             HealthConnectStartupSync(
                 accounts = accounts,
                 opens = opens,
+                refreshGate = gate,
                 importWeights = {
                     imported += it
                     WeightImportOutcome.IMPORTED
@@ -106,5 +116,33 @@ class HealthConnectStartupSyncTest {
             opens.value = 1
             runCurrent()
             assertEquals(listOf(accountA), imported)
+        }
+
+    @Test
+    fun `짧은 복귀는 생략하지만 권한 허용 뒤 복귀는 즉시 가져온다`() =
+        runTest {
+            HealthConnectStartupSync(
+                accounts = accounts,
+                opens = opens,
+                refreshGate = gate,
+                importWeights = {
+                    imported += it
+                    WeightImportOutcome.NOTHING_NEW
+                },
+                scope = backgroundScope,
+            ).install()
+            accounts.value = accountA
+            runCurrent()
+            opens.value = 2
+            runCurrent()
+            assertEquals(listOf(accountA), imported)
+
+            permission = GrantState.DENIED
+            opens.value = 3
+            runCurrent()
+            permission = GrantState.GRANTED
+            opens.value = 4
+            runCurrent()
+            assertEquals(listOf(accountA, accountA), imported)
         }
 }
