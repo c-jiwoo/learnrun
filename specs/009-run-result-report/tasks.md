@@ -321,3 +321,8 @@ UI:     T042 RouteMapRenderer·RouteCanvas, T043 sections/ → T084 KakaoRouteMa
 3. US5 기록 카드
 4. Polish → 성능 벤치마크(SC-001 종료·"워치만", SC-006), 문구 검사, 다른 spec 실제 연동, 검증 기록
 5. EC2 지급 뒤 Phase 9(T089)로 DEM 데이터 적재·배포·실서버 확인
+
+### 완료 후 버그 보완 (S15P31E104-330)
+
+- T025·T039 보완: 서버도 `shared/rules/report-rules.json`의 `recordChallengeRequiresTargetTime`을 읽는다. 기본값 true에서는 기존 목표 기록 조건을 유지하고, false에서는 앱과 같이 비율만 검사한다. 설정이 없거나 boolean이 아니면 서버 기동을 중단한다.
+- 검증: `ReportTargetTimeRuleTest` 13개, `ReportRulesParityTest` 2개, `ReportConsistencyValidatorTest` 8개 통과. true·false 분기, 목표 기록 경계·누락, 잘못된 설정, 패키징된 공통 설정을 확인했고 `spotlessCheck`도 통과했다. 앱↔서버 실제 동기화와 CI 검증은 별도다.
