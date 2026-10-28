@@ -117,6 +117,7 @@ Epic: S15P31E104-180
 - [x] T047 [US1] FR-037 닫기 동작 구현: `FINISH`·`NOTIFICATION`은 `popUpTo(stage)`, `RECORDS`는 `popBackStack()`, `ASSESSMENT`는 003 route (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt`)
 
 - [x] T091 [US1] AI 미동의 상태를 감춤·피드백 없음과 구분하고 010의 기존 동의 안내를 결과 화면에 연결한다. 설정 열기는 앱의 개인정보·동의로 이동한다. 상태 매핑·반응 미생성·블록 순서·실제 설정 이동을 테스트한다 (T043·T045·T047 변경) (S15P31E104-276)
+- [x] T092 [US1] 목표를 채운 뒤 계속 달린 기록은 `goalCompletedAt`까지의 경로로만 범위 안 시간 비율을 계산한다(006 FR-025, spec FR-003). 이후 구간이 비율을 바꾸지 않는지 판정 엔진 테스트로 확인한다 (T035 변경) (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/ReportJudgementEngine.kt`) (S15P31E104-301)
 
 **Checkpoint**: 샘플 기록으로 판정 값이 손계산과 일치하고 결과 화면 블록이 순서대로 보인다. 확정 `gapSplits`가 한 번만 쓰이고 004가 `passed`를 읽을 수 있다. 경로 지도는 카카오맵 플래그가 꺼져 있거나 키가 없으면 `RouteCanvas`로 그려지고, 짧은 기록은 사용자가 답할 때까지 서버로 나가지 않는다. DEM은 로컬 서버·Testcontainers로 확인한다.
 
