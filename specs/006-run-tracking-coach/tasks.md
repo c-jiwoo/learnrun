@@ -258,7 +258,7 @@ Epic: S15P31E104-134
 - 003·007: `RunPolicy` 구현은 각 spec이 한다. 006은 `FakeRunEngine`(T010), 정책 호출부(T038), 시작 저장(`initialRecord`, T040)을 제공한다.
 - 009: 종료 뒤 결과 화면 route(T048). `gapSplits` 확정값은 009가 DEM 고도로 `GapCalculator`(T032)를 불러 덮어쓴다.
 - **001 (2026-10-20 clarify 후속)**: 일시정지 방치 자동 종료(FR-032)에 맞는 `TrackingEndReason`이 없다. 001에 `PAUSE_TIMEOUT` 추가를 요청하고, 그 전까지 기록에는 `USER`로 남긴다(T075). → 2026-10-28 001 담당자 허락을 받아 001 T184(S15P31E104-300)로 계약 1.2.0에 `PAUSE_TIMEOUT`을 더하고 006 `FinishReason.PAUSE_TIMEOUT`을 그 값으로 남기게 했다.
-- **009 (2026-10-20 clarify 후속)**: 목표 달성 뒤 계속 달린 기록은 `goalCompletedAt`까지만 통과를 판정한다(006 FR-025). 009 FR-003의 판정 구간을 이 값에 맞춘다. → 2026-10-28 009 담당자 허락을 받아 009 T092(S15P31E104-301)로 반영했다.
+- **009 (2026-10-20 clarify 후속)**: 목표 달성 뒤 계속 달린 기록은 `goalCompletedAt`까지만 통과를 판정한다(006 FR-025). 009 FR-003의 판정 구간을 이 값에 맞춘다. → 2026-10-28 009 담당자 허락을 받아 009 T093(S15P31E104-301)로 반영했다.
 - **007·008 (2026-10-20 clarify 후속)**: 006은 007 전환·008 안내를 자기 7초·재확인 기준으로 버리지 않고 요청에 담긴 `expiresAfterMs`만 따른다. 008 계약(신호 판정 뒤 10초)은 바뀌지 않는다.
 
 - **001 (2026-10-20 구현 중 발견) 빌드 규칙**: 루트 `build.gradle.kts`가 feature 모듈의 `core:data` 의존을 막는다. 그래서 006은 T002의 `core:data` 의존 대신 `core:domain/tracking`의 port(`RunSessionStore` 등)로 저장·위치를 받고, `core:data`가 구현해 Hilt로 넘긴다(T014·T034·T040).
