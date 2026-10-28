@@ -8,6 +8,7 @@
 - `FeedbackConsentNavigationTest`: 기존 010 안내의 설정 열기 → 앱의 개인정보·동의 화면 → 뒤로 가기 → 안내 복귀를 확인한다. `AssessmentFinishNavigationTest`로 기존 측정 결과 이동도 확인한다.
 - 최초 선택 검증: feedback 11개, report 25개, app 2개 통과. `:app:assembleFakeDebug` 성공. 변경 파일 범위 ktlintFormat 성공. 전체 앱 테스트나 실제 기기 수동 검증을 했다는 뜻은 아니다.
 - 최종 재검증: `:feature:feedback:testDebugUnitTest` 전체 14개, report의 `ResultScreenTest`·`ResultSectionsTest` 25개, app의 위 내비게이션 테스트 2개, 합계 41개 통과. `:app:assembleFakeDebug`와 core:domain·feature:feedback·feature:report·app의 변경 Kotlin 파일 범위 ktlintCheck도 성공했다(09:36 KST). 저장소 밖 기존 init script로 검사 범위를 제한했고 저장소 Gradle 설정은 변경하지 않았다.
+- 최신 dev 재통합: `ce747366`(011 기록 연동·016 관리자 인증 변경 포함)을 충돌 없이 병합했다. 새 `RecordsReportIntegrationTest`의 결과 화면 콜백 인자를 6개로 맞췄다. feedback 전체 14개, report의 `ResultScreenTest`·`ResultSectionsTest`·`ResultViewModelTest` 74개, app의 위 내비게이션·`RecordsReportIntegrationTest`·`RecordsDebugEntryTest` 5개, 총 93개 테스트와 APK 빌드·변경 파일 ktlintCheck가 통과했다.
 - 사용자 제공 `Learn Run.zip`의 `결과.png`를 참고했다. Figma MCP는 권한 오류였으며 Figma 파일은 수정하지 않았다.
 - 후속 통합: P7 MR !236의 `FeedbackReactionTest`는 미동의도 HIDDEN이라고 기대하는 기존 단언이 있다. 009 변경을 P7에 병합할 때 CONSENT_OFF로 맞추고, 미동의 반응 0회 검증은 유지해야 한다. S15P31E104-278의 도움 반응 버튼 구현도 !236에 이미 포함돼 있으므로 009에서 중복 구현하지 않는다.
 
