@@ -121,13 +121,28 @@ class WearRunTransferSenderTest {
             assertEquals(clock.now().plus(WearRunTransferSender.FIRST_RETRY), delayed.nextTransferAt)
             assertTrue(sentRunIds().isEmpty())
 
-            // 다음 시도 시각 전에는 건너뛰고, 재연결처럼 강제하면 다시 보낸다.
+            // 앞 기록이 다음 시도 시각을 기다리는 동안에는 뒤 기록도 먼저 보내지 않는다.
             outbox.failing = false
-            assertEquals(1, sender.flush())
-            assertEquals(listOf(secondRun), sentRunIds())
-            // ACK를 못 받은 두 번째 기록도 함께 다시 보낸다.
+            assertEquals(0, sender.flush())
+            assertTrue(sentRunIds().isEmpty())
+            // 재연결처럼 강제하면 달린 순서대로 함께 보낸다.
             assertEquals(2, sender.flush(force = true))
-            assertEquals(listOf(secondRun, firstRun, secondRun), sentRunIds())
+            assertEquals(listOf(firstRun, secondRun), sentRunIds())
+        }
+
+    @Test
+    fun `다음 시도 시각이 지나면 앞 기록부터 달린 순서대로 보낸다`() =
+        runTest {
+            store.save(stored(firstRun, base))
+            store.save(stored(secondRun, base.plusSeconds(3_600)))
+            outbox.failing = true
+            sender.flush()
+            outbox.failing = false
+
+            clock.advance(WearRunTransferSender.FIRST_RETRY)
+
+            assertEquals(2, sender.flush())
+            assertEquals(listOf(firstRun, secondRun), sentRunIds())
         }
 
     @Test
