@@ -108,7 +108,7 @@ Room은 화면 조회의 기준이고 PostgreSQL은 계정 간 접근 통제와 
 | voiceLogs | List<VoiceLog> | `{at, phraseKey:String, text:String, triggerSignalId:Id?, metronomeRequested:Boolean, ruleVersion:String}`. 코치 검사 통과 문구만 사용. |
 | recommendation | Recommendation? | `{kind:MAINTENANCE/CHALLENGE/NONE, reason:String?, userChoice:String?, chosenAt:Instant?}`. 추천과 실제 선택을 분리해 보존한다. |
 | intervals | List<Interval>? | 순서·종류·예정 시간·목표 페이스/심박·조정 전 목표·실제 시작/끝·이동 시간·평균 페이스·범위 내 비율·심박 비율·판정 제외 사유. 상세 값은 007 소유, 비율 0~1. (1.1.0) `excludedReason` 코드: `PAUSED`, `SIGNAL_LOST`, `STOPPED_EXCLUDED`, `APP_GAP`, `UNFINISHED`. |
-| trackingEndReason | `USER/GOAL/SAFETY_LIMIT/STOP/APP_EXIT/PERMISSION_REVOKED/LOCATION_OFF/START_FAILED`? | 006의 종료·권한 회수·앱 종료 사유. 권한 회수 흔적을 보존한다. (1.1.0) 코드 목록을 고정했다. 진행 중 null. |
+| trackingEndReason | `USER/GOAL/SAFETY_LIMIT/STOP/APP_EXIT/PERMISSION_REVOKED/LOCATION_OFF/START_FAILED/PAUSE_TIMEOUT`? | 006의 종료·권한 회수·앱 종료 사유. 권한 회수 흔적을 보존한다. (1.1.0) 코드 목록을 고정했다. (1.2.0, 006) 일시정지를 오래 두어 자동 종료한 `PAUSE_TIMEOUT`(006 FR-032)을 더했다. 그 전 기록은 `USER`로 남아 있다. 진행 중 null. |
 | segments | List<TrackSegment> | (1.1.0) 신호 끊김·멈춤(판정 제외)·맞바람·앱 공백 구간(`SIGNAL_LOST/STOPPED_EXCLUDED/HEADWIND/APP_GAP`, 시작·끝 시각). 006만 쓰고 008·009는 읽기만 한다. 일시정지는 `pauses`에 두고 `Pause.kind`에 값을 더하지 않는다. 17절. |
 | completed, goalCompletedAt | Boolean?, Instant? | (1.1.0) 006 FR-039 축별 완료 여부(인터벌은 007 기준, 측정은 null)와 목표를 처음 채운 시각. 종료 뒤 바뀌지 않는다. 004 인정·012 XP 조건이 읽는다. |
 | cadenceValid, trackingRuleVersion | Boolean?, String? | (1.1.0) 케이던스를 판정에 쓸 수 있는지, 006 추적 규칙 버전. |

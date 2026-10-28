@@ -1,0 +1,117 @@
+# 004 구현 검증 기록
+
+## 2026-10-28: Phase 10 quickstart 1~4절 (T089·T090)
+
+기준 코드는 `004-stage-progression/p10`(dev `9bc4ab33`에서 분기, T085~T089 커밋 포함)이고, 이후 최신 dev `ac920286`을 합쳐 다시 확인했다. 환경은 Windows, JDK 21, 저장소 Gradle wrapper 9.8.1, Docker Desktop 29.7.2, 에뮬레이터 `LearnRun_P10_API34`(API 34, 1080×2400)다. 실기기와 전체 CI 결과는 여기에 포함하지 않는다.
+
+### 요약
+
+| 절 | 결과 | 근거 |
+| --- | --- | --- |
+| 1. 규칙 엔진 단위 검증 | 통과 | `:core:domain:test` stage 594건, 실패·오류·건너뜀 0건. `StageReplayPropertyTest` 포함 |
+| 2. 서버 규칙 일치 | 통과 | `server` `test --tests com.learnrun.stage.*` 139건(Testcontainers), 실패·오류·건너뜀 0건 |
+| 3. 화면 시나리오 | 통과(일부는 자동 검증으로 대체) | 기기 수동 확인 + Room·화면 자동 검사. 행별 근거는 아래 표 |
+| 4. 월요일·시간대 경계 | 통과(일부는 자동 검증으로 대체) | 기기 수동 확인 + `WeekBoundaryTest`·`WatchOnlyPrepareStartTest` |
+| T089 성능 | dev 병합 전 통과, 병합 후 첫 화면 초과 | 병합 전 첫 화면 P90 54ms·report 반영 P90 76ms. 최신 dev(새 홈 화면) 병합 후 첫 화면 P90 384ms로 300ms 초과, report 반영 P90 326ms 통과. 아래 "최신 dev 병합 후" 참고 |
+
+아래 1~4절과 T089 본문은 dev `9bc4ab33` 기준 결과다. 최신 dev를 합친 뒤 다시 확인한 결과는 맨 아래 "최신 dev 병합 후"에 따로 적었다.
+
+### 1. 규칙 엔진 단위 검증
+
+- `cleanTest` 뒤 다시 실행해 캐시 결과를 쓰지 않았다. `com.learnrun.core.domain.stage.*` 25개 클래스 594건 통과.
+- quickstart 표의 케이스는 `shared/stage/stage-rule-cases.json` golden case로 phone(`StageRuleGoldenCaseTest`)과 서버가 같이 읽는다.
+- 재현성(SC-005): `StageReplayPropertyTest`가 seed 고정 이벤트 열 1,000개를 두 번 적용해 최종 상태 100% 일치, 같은 판정을 끼워 넣어도 current가 더 오르지 않음을 확인했다(T085).
+
+### 2. 서버 규칙 일치
+
+- Docker Desktop을 켠 상태에서 `--rerun-tasks`로 실행했다. Testcontainers PostgreSQL 기준 12개 클래스 139건 통과.
+- `StageRuleGoldenCaseTest` 66건(phone과 같은 golden case), `StageSyncIntegrationTest` 12건(`DUPLICATE`·`CONFLICT`, 교체 시작 번호 422 `STAGE_RULE_VIOLATION`, 주간 runId 합집합, `RUN_NOT_SYNCED`), `StageCanonicalSyncIntegrationTest` 5건, `StageApiContractTest` 1건(contracts/stage-api.yaml 대조), `StageMigrationEmbeddedPostgresTest` 5건을 포함한다.
+
+### 3. 화면 시나리오
+
+fakeDebug 앱의 debug 샘플 주입과 Clock 조작(T087)으로 확인했다. 샘플은 별도 테스트 공간에 저장되고, 확인 후 "세션 종료·복원"으로 원래 계정과 시계로 돌아오는 것까지 확인했다. 샘플을 넣은 뒤 앱을 열면 동의 문구 재확인 화면이 먼저 나오며, 동의 후 스테이지 화면으로 넘어간다.
+
+- 기기 화면 검사: `StageHomeScreenTest` 17건, `RunSelectionPanelTest` 26건, 총 43건 통과(`:feature:stage:connectedDebugAndroidTest`, 같은 에뮬레이터).
+- Room 연동 검사: `:core:data:testFakeDebugUnitTest` stage 24개 클래스 268건, `:app:testFakeDebugUnitTest`의 `StageCompletionIntegrationTest`·`StageDebugSessionTest` 12건 통과.
+
+| 순서 | 결과 | 확인 방법·메모 |
+| --- | --- | --- |
+| 1 | 통과 | 기기. 잠금 화면 문구와 "측정 시작" → 첫 측정 안내 화면. 기록·설정 탭 열림 |
+| 2 | 통과 | 기기. 현재 5단계, 이어 달리는 시간, 이번 주 0/3, 다음 기록 유지 18분 |
+| 3 | 통과 | 기기. 첫 회차를 기록 도전으로 바꾸면 "도전 대상: 6단계 · 20분" |
+| 4 | 통과 | 기기. 현재 6단계·2/3, 세 번째 기본 도전 7단계 24분, 유지로 바꾸면 22분 |
+| 5 | 자동 검증으로 대체 | 샘플 주입이 기존 상태에 이어 붙지 않아 기기에서 재현할 수 없다. `ExtraRunJudgementTest`의 네 번째·다섯 번째 도전 각각 승급 사례로 주당 제한 없음 확인 |
+| 6 | 통과 | 기기. 낮은 단계 선택에서 5단계 20분 선택, 현재 6 유지, 다시 들어오면 기본 6단계 |
+| 7 | 자동 검증으로 대체 | `ExtraRunJudgementPersistenceTest` "네 번째 도전 통과를 저장하면 관찰 중인 계획은 승급한 4대3과 다음 기록 유지를 내보낸다" |
+| 8 | 자동 검증으로 대체 | `ExtraRunJudgementTest`·`ExtraRunJudgementPersistenceTest`의 재측정 제외 사례(완료 수·사다리·기존 기록 유지) |
+| 9 | 통과 | 기기. 현재 5단계, "판정 중", 시작 화면에서 유지·도전 모두 선택 가능 |
+| 10 | 자동 검증으로 대체 | `StageCompletionIntegrationTest.delayedPass`. 실제 종료 → PENDING → 실제 report 저장 → 자동 승급(T088). T089 `reportReflection`도 같은 경로를 화면까지 측정 |
+| 11 | 통과 | 기기. 인터벌을 켠 회차를 기록 도전으로 바꾸면 인터벌 해제, 6단계 22분, 돌아오면 다시 기본 선택 |
+| 12 | 자동 검증으로 대체 | `RunSelectionPanelTest.defaultChallengeAllowsIntervalOnlyAfterChoosingMaintenance`, `intervalPickerKeepsKindAndLowerRecordPaceThenChallengeClearsInterval` |
+| 13 | 자동 검증으로 대체 | `StageCompletionIntegrationTest.intervalCompletion`, `IntervalJudgementPersistenceTest`. 유지 1회 인정, 승급 없음 |
+| 14 | 통과 | 기기(`STAGE_MAX_LADDER`). 현재 30단계, "최고 단계에 도달했어요", 시작 화면 도전 자리에 "실력 재기", 유지·인터벌 선택 가능 |
+| 15 | 통과 | 기기(`STAGE_LOWER_SELECTION`, 도달 2026-10-10 토요일). 10-19(세 번째 주)는 제안 없음, 10-26·11-02(네 번째 주 이후)는 "오늘은 낮은 단계로 달려 볼까요?" 표시, 다른 탭에 갔다 오면 다시 나오지 않음. 현재 6단계 유지 |
+
+### 4. 월요일·시간대 경계
+
+| 조작 | 결과 | 확인 방법·메모 |
+| --- | --- | --- |
+| 2/3 상태에서 다음 월요일 00:00 | 통과 | 기기. 0/3, 현재 6단계 유지 |
+| 일요일 23:50 출발·월요일 00:20 종료 도전 통과 | 자동 검증으로 대체 | `WeekBoundaryTest` "일요일 출발 도전은 월요일 종료해도 지난주에 세고 판정 시각에 승급한다"(T086). debug 메뉴로는 달리기 시각을 정할 수 없다 |
+| 수요일 주간 빈도 3→4 | 통과 | 기기. 수요일 저장 후 이번 주 0/3 유지, 다음 월요일 0/4. `WeekBoundaryTest`도 통과 |
+| Asia/Seoul → America/Los_Angeles | 통과 | 기기. 월요일 0/3에서 LA로 바꾸면 이전 주 2/3이 다시 표시되고 저장된 run의 소속 주는 그대로 |
+| `STAGE_GOAL_CHANGE_IMMEDIATE` | 통과 | 기기. 현재 7단계 달리는 거리 3.1km, 이번 주 2/3 유지. 교체 이력 사유 GOAL_CHANGE는 `StageReplacementPrepareTest`(§1 실행분)로 확인 |
+| RESERVED 재측정 예약 + WATCH 출발 | 자동 검증으로 대체 | `WatchOnlyPrepareStartTest`의 WATCH 교체 적용, 같은 draft 재전달 시 교체 이력·outbox 증가 없음 |
+
+### T089: 화면 반영 시간
+
+- `StageBenchmark`(Macrobenchmark, release 파생 `serverBenchmark` 앱)가 별도 Room 파일에 고정 fixture를 넣고 실제 `ObserveTodayRunPlan` → `StageHomeViewModel` → `StageHomeScreen` 경로를 10회씩 잰다. fixture 준비와 Activity 시작은 측정 구간 밖이다.
+  - 첫 화면: "열기" 클릭 직전부터 READY 값이 그려진 프레임의 commit까지. 300ms 기준.
+  - report 반영: 실제 `FinalReportWriterImpl.write` 호출 직전부터 승급·주간 인정 값이 그려진 프레임의 commit까지. 트랜잭션 시간을 포함한 보수적인 상한이다. 1초 기준.
+- 결과(에뮬레이터, 호스트 GPU):
+  - 첫 화면 `[46, 50, 54, 91, 49, 51, 45, 49, 49, 50]`ms, 중앙값 49, P90 54.
+  - report 반영 `[59, 61, 67, 63, 58, 61, 76, 59, 62, 80]`ms, 중앙값 61, P90 76.
+- 처음에는 소프트웨어 렌더링(SwiftShader) 에뮬레이터에서 첫 화면 P90 326~400ms로 기준을 넘었다. 구간을 나눠 보니 Room 조회부터 ViewModel 방출까지는 16~49ms였고, 나머지는 그리기 이후 프레임 commit까지 걸린 소프트웨어 GPU 시간이었다. 쿼리·인덱스가 병목이 아니어서 `stage/room/` 코드는 바꾸지 않았다. 호스트 GPU로 다시 띄운 에뮬레이터에서는 조회→방출 14~19ms, 첫 화면 45~91ms였다.
+- 실기기 측정은 하지 않았다.
+
+### 실행 명령
+
+android 디렉터리:
+
+```text
+gradlew.bat :core:domain:cleanTest :core:domain:test --tests com.learnrun.core.domain.stage.*
+  :core:data:cleanTestFakeDebugUnitTest :core:data:testFakeDebugUnitTest --tests com.learnrun.core.data.stage.*
+  :app:cleanTestFakeDebugUnitTest :app:testFakeDebugUnitTest
+  --tests com.learnrun.app.stage.* --tests com.learnrun.app.debug.StageDebugSessionTest
+  :app:assembleFakeDebug --continue
+gradlew.bat :feature:stage:connectedDebugAndroidTest
+gradlew.bat :app:compileServerBenchmarkKotlin :benchmark:compileBenchmarkKotlin :app:ktlintCheck :benchmark:ktlintCheck
+gradlew.bat :app:assembleServerBenchmark :benchmark:assembleBenchmark
+adb shell am instrument -w -r -e class com.learnrun.benchmark.StageBenchmark
+  -e androidx.benchmark.suppressErrors EMULATOR com.learnrun.benchmark/androidx.test.runner.AndroidJUnitRunner
+```
+
+server 디렉터리:
+
+```text
+gradlew.bat test --tests com.learnrun.stage.* --rerun-tasks
+```
+
+### 최신 dev 병합 후 (dev `ac920286`)
+
+dev에 새 홈 화면(디오라마 섬 지도, !243)이 들어와 `feature/stage` 화면 코드가 크게 바뀌었다. 이 브랜치는 `feature/stage`를 바꾸지 않는다(dev와 차이 없음).
+
+- 1절 594건, Room 연동 268건, 앱 연동 12건, `:feature:stage:testDebugUnitTest` 14건, 2절 서버 139건 모두 다시 통과. ktlint 통과.
+- 기기: fakeDebug에서 `STAGE_SECOND_RUN_CHALLENGE_PASS`를 넣으면 새 홈에 현재 6단계 22분, 7단계 "오늘 추천" 기록 도전 24분이 나오고, 현재 단계 시트에 "이번 주 2회 완료, 목표 3회", 세 번째 7단계 기록 도전 추천이 나온다. 세션 종료 후 원래 계정으로 복원.
+- `:feature:stage:connectedDebugAndroidTest`: 35건 중 8건 실패(`StageHomeScreenTest` 6건, `RunSelectionPanelTest` 2건). 새 홈에서 태그 위치·구성이 바뀐 것이 원인이고, dev 자체의 `feature/stage`와 같은 코드이므로 이 브랜치에서 생긴 실패가 아니다. T091로 남긴다.
+- T089: 새 홈은 주간 진행·다음 달리기를 하단 시트로 옮겨서 benchmark의 화면 필드 확인을 홈 첫 화면에 있는 `stage_current_stage`·`stage_axis`·`stage_current_goal`로 바꿨다. 주간·다음 달리기 값은 Activity의 계획 검사에서 그대로 확인한다.
+  - 첫 화면 `[272, 276, 286, 356, 384, 232, 295, 422, 275, 383]`ms, 중앙값 286, P90 384. **300ms 초과.**
+  - report 반영 `[326, 315, 308, 375, 308, 314, 315, 271, 314, 313]`ms, 중앙값 314, P90 326. 1초 기준 통과.
+  - 리뷰 반영 뒤 같은 조건으로 다시 잰 값은 첫 화면 중앙값 453·P90 642, report 반영 중앙값 450·P90 530이다. 호스트 부하에 따라 편차가 크며, 첫 화면 초과·report 반영 통과라는 결과는 같다.
+  - 구간을 나눠 보면 Room 조회→ViewModel 방출은 18~88ms로 병합 전과 같은 수준이다. 측정 구간의 프레임 수가 병합 전 2~3개에서 37~46개로 늘었고, 첫 프레임 CPU 시간이 270~350ms, 이후 프레임도 50ms 안팎으로 계속 다시 그린다. 새 홈 화면의 구성·그리기 비용이며 쿼리·인덱스 문제가 아니어서 T089 범위(쿼리·인덱스 조정)에서는 바꿀 것이 없다. 300ms 기준은 낮추지 않았고, 새 홈 화면 성능 개선은 T091로 남긴다.
+
+### 남은 것
+
+- 5절 SC-006(4주 승급률)은 운영 데이터 집계로 측정하며 앱 테스트 범위가 아니다.
+- 새 홈 화면의 첫 프레임 300ms 초과와 `feature/stage` 화면 테스트 8건 실패는 `tasks.md` Phase 10의 T091로 이어서 처리한다(Jira S15P31E104-132).
+- 실기기 성능, 전체 CI는 MR 빌드에서 확인한다.

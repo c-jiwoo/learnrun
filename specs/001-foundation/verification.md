@@ -148,6 +148,25 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 
 **Android 17 Espresso**: 실기기(Android 17)에서는 Compose 테스트 4종이 시작하자마자 Espresso가 `InputManager.getInstance`를 찾지 못해 실패한다. 앱 문제가 아니라 테스트 라이브러리가 Android 17을 아직 지원하지 않아서다. 그래서 Compose 테스트는 에뮬레이터 결과로 갈음했다. Espresso·Compose UI test 버전을 올리는 작업은 따로 해야 한다.
 
+## T143 serverDebug 실기기 확인
+
+2026-10-28에 실기기(Galaxy S24+ SM-S926N, Android 17)에 Jenkins #356 `app-server-debug.apk`(dev `learn-run.run`)를 깔고 실제 Google 계정 `learnrun5@gmail.com`(서버 닉네임 `LRTest`)으로 돌렸다. 서버 쪽은 nginx access log와 PostgreSQL 조회로 확인했다.
+
+| 시나리오 | 결과 | 비고 |
+| --- | --- | --- |
+| 로그인(1-1 일부) | 통과 | 계정 선택 → `POST /auth/google` 200 → 온보딩·권한·배터리 → 첫 측정 화면. 이미 있는 계정이라 닉네임·생년월일·동의 단계는 지나지 않았다 |
+| 1-3 재설치 복원 | 일부 통과 | 앱 삭제·재설치 뒤 같은 계정 로그인 → 온보딩을 건너뛰고 권한 안내로 감. 설정에 닉네임 `LRTest`·주 3회 복원. run 목록 비교는 못 함(아래) |
+| 1-4 로그아웃 | 통과 | 첫 화면으로 돌아감. `POST /auth/logout` 204, `auth_sessions.revoked_at` 기록, push device 삭제 |
+| 1-5 미전송 변경 뒤 로그아웃 | 통과(run 대신 프로필 변경) | 비행기 모드에서 주간 빈도를 바꾸고 로그아웃 → "아직 올라가지 않은 기록이 있어요"와 올리고/기기에 두고/취소. 기기에 두고 로그아웃 → 같은 계정 재로그인 뒤 서버 `weekly_frequency`가 바뀐 값으로 올라감 |
+| 1-7 비행기 모드 가입 | 통과 | "인터넷에 연결되어 있지 않아 가입할 수 없어요. 연결한 뒤 다시 시도해 주세요." 서버 요청 없음 |
+| 4-3 오프라인 → 재실행 → 복구 | 통과(run 대신 프로필 변경) | 비행기 모드에서 주간 빈도 변경 → 앱 강제 종료·재실행 → 비행기 모드 해제 6초 뒤 `PATCH /me/profile` 200, 서버 값 일치 |
+| 1-1 새 계정 가입, 1-2, 1-6, 1-8 | 미확인 | 새 Google 계정이 필요하다. 1-6은 30일 동안 그 계정을 막으므로 `learnrun5`로 하지 않는다 |
+| 4-4 기기 두 대 | 미확인 | |
+
+**run 목록 복원(1-3)을 못 한 이유**: quickstart는 debug 메뉴로 `FIRST_VALID`·`MAINTENANCE`를 주입하라고 하지만, `SampleInjectorActivity`는 bundle을 만들어 요약만 보여 주고 Room에 넣지 않는다(`SampleInjectorScreen.kt`의 `TODO(T046~T054)`). 실제로 달린 run이 있어야 확인할 수 있다.
+
+**동기화 요청이 빠진 로컬 변경**: 온라인에서 온보딩을 마치거나 설정에서 주간 빈도를 바꿔도 45초 넘게 서버로 가지 않았다. `ProfileRepositoryImpl`·`OnboardingRepositoryImpl` 등은 outbox에 쓰기만 하고 `SyncCoordinator.requestSync`를 부르지 않는다. 그래서 변경은 다음 앱 cold start(`APP_FOREGROUND`)·로그인·연결 복구·run 종료 때에야 전송된다. 백그라운드에서 돌아오는 것만으로는 보내지 않는다. 그사이 앱을 지우면 변경이 사라진다. 실제로 온보딩을 마친 뒤 앱이 지워진 계정은 서버에 `onboarding_progress` 행이 없어 재설치 뒤 온보딩을 처음부터 다시 했다. T188로 고친다.
+
 ## 어긋난 점
 
 - **accountHint 원천 값**: T089는 "계정 생성 때 `accountHint` 원천 무작위 값 저장"인데, 구현은 원천 값을 저장하지 않고 SHA-256 앞 16자만 `users.account_hint`에 둔다(US1에서 정함, data-model 1절과 맞음). T132 검사도 이 기준이다. tasks.md T089 문구를 고쳐야 한다.
@@ -168,6 +187,6 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 
 - 에뮬레이터(API 28·33·34)에서 `:feature:foundation:connectedDebugAndroidTest`, `:core:data:connectedFakeDebugAndroidTest`, `:app:connectedFakeDebugAndroidTest` 실행. Android 36 에뮬레이터·Android 17 실기기는 T142에서 확인
 - ~~Docker로 Testcontainers 테스트(`FoundationContractTest`, `FoundationSyncIntegrationTest`) 실행~~ — T141에서 Jenkins로 확인(위 Phase 9 추가 검사)
-- Google OAuth client를 받아 `serverDebug`로 1-1·1-3·1-6 실제 왕복
+- Google OAuth client를 받아 `serverDebug`로 1-1·1-3·1-6 실제 왕복 — T143에서 로그인·재설치 복원(프로필)·로그아웃·1-5·1-7·4-3 확인. 새 계정이 필요한 1-1·1-2·1-6·1-8과 run 목록 복원, 4-4는 남음
 - ~~`OfflineSyncLatencyTest` 실행~~ — T142에서 확인. Doze·강제 중지 지연은 `serverDebug`(T143)에서 측정
 - ~~5-4·5-6의 기기 화면 흐름(`ConsentSettingsTest`)~~ — T142에서 에뮬레이터로 확인

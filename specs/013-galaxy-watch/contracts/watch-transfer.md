@@ -39,5 +39,6 @@ phone 저장 뒤 008 피로, 009 GAP·통과 판정, 004 주간 진행, 012 연�
 - 계정 삭제는 run 제어 명령과 분리된 `DeleteAccountData(deletionRequestId, protocolVersion)`로 보낸다. `runId`와 `commandSeq`를 요구하지 않는다.
 - phone은 삭제 요청 ID, 대상 watch node, 전송 상태, 다음 재시도 시각만 사용자 데이터와 분리된 기기 저장소에 보관한다. 계정 식별자·심박·체중은 tombstone에 넣지 않는다.
 - watch가 오프라인이면 phone은 요청을 `PENDING`으로 유지하고 재연결마다 같은 ID로 다시 보낸다.
+- phone 앱 프로세스가 종료돼 있어도 `PENDING`이 남아 있는 동안은 주기 작업(15분)으로 같은 ID를 다시 보낸다. 남은 요청이 없으면 주기 작업을 끈다.
 - watch는 같은 요청을 여러 번 받아도 준비 정보, 실시간 버퍼, 미전송 기록을 모두 삭제한 상태로 만든 뒤 같은 ID를 ACK한다.
 - phone은 ACK를 받은 뒤에만 tombstone을 삭제한다. watch 앱을 제거한 경우에는 운영체제가 앱 sandbox의 로컬 데이터를 제거한 것으로 본다.
