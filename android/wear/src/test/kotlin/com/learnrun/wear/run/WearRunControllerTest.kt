@@ -6,6 +6,7 @@ import com.learnrun.core.data.watch.WatchPrepReceiver
 import com.learnrun.core.data.watch.WatchPrepStore
 import com.learnrun.core.data.watch.WearCheckpoint
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingEndReason
@@ -25,6 +26,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -33,6 +35,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
+import java.util.UUID
 
 /** 013 US6: 화면 우선순위(복구 → 준비값 → 요약), 전송 대기 기록이 새 달리기를 막지 않음, 이어 가기·끝내기, 중간 저장, 완료 저장 복원. */
 class WearRunControllerTest {
@@ -50,15 +53,17 @@ class WearRunControllerTest {
         at: Instant = startedAt,
     ): WatchPrepEnvelope = WatchScenarios.watchPrep(runId, at).let { WatchPrepEnvelope(it.request, it.snapshot, at.minusSeconds(30)) }
 
-    private fun TestScope.controller(device: FakeDevice) =
-        WearRunController(
-            prepReceiver = WatchPrepReceiver(prepStore, clock),
-            store = store,
-            device = device,
-            clock = clock,
-            scope = backgroundScope,
-            onFinished = { finishedCalls++ },
-        )
+    private fun TestScope.controller(
+        device: FakeDevice,
+        records: StoredWatchRunStore = store,
+    ) = WearRunController(
+        prepReceiver = WatchPrepReceiver(prepStore, clock),
+        store = records,
+        device = device,
+        clock = clock,
+        scope = backgroundScope,
+        onFinished = { finishedCalls++ },
+    )
 
     private fun TestScope.device() = FakeDevice { testScheduler.currentTime * 1_000_000 }
 
@@ -109,7 +114,7 @@ class WearRunControllerTest {
     @Test
     fun `전송 대기 기록이 있어도 준비값이 있으면 시작 화면이고 거절된 기록은 대기 수에 넣지 않는다`() =
         runTest {
-            prepStore.saved = envelope()
+            prepStore.saved = envelope(runId = Id(UUID.randomUUID()))
             store.save(completed())
             store.save(completed(rejected = true, runId = WatchScenarios.OTHER_RUN_ID, at = startedAt.plusSeconds(7_200)))
             val device = device()
@@ -186,7 +191,7 @@ class WearRunControllerTest {
         }
 
     @Test
-    fun `GPS가 잡힌 뒤 시작하면 10초마다 중간 저장하고 끝내면 완료로 보관한 채 시작 화면으로 돌아온다`() =
+    fun `GPS가 잡힌 뒤 시작하면 중간 저장하고 완료 뒤 같은 준비로 다시 시작하지 않는다`() =
         runTest {
             prepStore.saved = envelope()
             val device = device()
@@ -217,9 +222,109 @@ class WearRunControllerTest {
             assertNotNull(saved.tracking.endedAt)
             assertNull(saved.checkpoint)
             assertEquals(listOf(true, false), device.keepAlive)
-            val ready = controller.state.value as WearRunUiState.Ready
-            assertEquals(1, ready.pendingTransfers)
+            assertTrue(controller.state.value is WearRunUiState.Summary)
+            assertTrue(controller.start() is DomainResult.Failure)
+            assertEquals(saved, store.get(WatchScenarios.RUN_ID))
+            assertEquals(1, device.started)
             assertEquals(1, finishedCalls)
+        }
+
+    @Test
+    fun `전송 ACK로 원본을 지우고 앱이 다시 떠도 같은 준비는 시작할 수 없다`() =
+        runTest {
+            prepStore.saved = envelope()
+            store.save(completed())
+            store.delete(WatchScenarios.RUN_ID)
+            val reloadedStore = StoredWatchRunStore(File(dir, StoredWatchRunStore.DIRECTORY))
+            val device = device().also { it.gps.value = WearGpsState.READY }
+            val reopened = controller(device, reloadedStore)
+
+            reopened.refresh()
+            runCurrent()
+
+            assertEquals(WearRunUiState.NoPrep(0), reopened.state.value)
+            assertTrue(reopened.start() is DomainResult.Failure)
+            assertEquals(0, device.started)
+        }
+
+    @Test
+    fun `사용한 준비가 재전송돼도 막고 휴대폰에서 새 번호로 준비하면 같은 날 다시 시작한다`() =
+        runTest {
+            store.save(completed())
+            store.delete(WatchScenarios.RUN_ID)
+            val receiver = WatchPrepReceiver(prepStore, clock)
+            assertTrue(receiver.receive(envelope()) is DomainResult.Success)
+            val device = device().also { it.gps.value = WearGpsState.READY }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Failure)
+
+            assertTrue(receiver.receive(envelope(WatchScenarios.OTHER_RUN_ID)) is DomainResult.Success)
+            controller.refresh()
+            runCurrent()
+
+            assertTrue(controller.start() is DomainResult.Success)
+            assertNotNull(store.get(WatchScenarios.OTHER_RUN_ID))
+            assertNull(store.get(WatchScenarios.RUN_ID))
+            assertEquals(1, device.started)
+            controller.finish()
+        }
+
+    @Test
+    fun `시작 화면을 연 뒤 같은 번호의 기록이 생겨도 덮어쓰지 않는다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device = device().also { it.gps.value = WearGpsState.READY }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            assertTrue(controller.state.value is WearRunUiState.Ready)
+            val original = completed()
+            store.save(original)
+
+            assertTrue(controller.start() is DomainResult.Failure)
+
+            assertEquals(original, store.get(WatchScenarios.RUN_ID))
+            assertEquals(0, device.started)
+        }
+
+    @Test
+    fun `센서 시작이 실패하면 아직 사용하지 않은 준비로 다시 시도할 수 있다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val device =
+                device().also {
+                    it.gps.value = WearGpsState.READY
+                    it.failStart = true
+                }
+            val controller = controller(device)
+            controller.refresh()
+            runCurrent()
+            assertTrue(controller.start() is DomainResult.Failure)
+            assertNull(store.get(WatchScenarios.RUN_ID))
+            assertFalse(controller.isRunning)
+
+            device.failStart = false
+            assertTrue(controller.start() is DomainResult.Success)
+            assertTrue(controller.isRunning)
+            controller.finish()
+        }
+
+    @Test
+    fun `초기 기록을 저장하지 못하면 센서를 시작하지 않는다`() =
+        runTest {
+            prepStore.saved = envelope()
+            val blocked = File(dir, "blocked").also { it.writeText("not a directory") }
+            val device = device().also { it.gps.value = WearGpsState.READY }
+            val controller = controller(device, StoredWatchRunStore(blocked))
+            controller.refresh()
+            runCurrent()
+
+            assertTrue(controller.start() is DomainResult.Failure)
+
+            assertEquals(0, device.started)
+            assertFalse(controller.isRunning)
         }
 
     private class FakePrepStore : WatchPrepStore {
@@ -244,6 +349,7 @@ class WearRunControllerTest {
         val gps = MutableStateFlow(WearGpsState.SEARCHING)
         var prepared = 0
         var started = 0
+        var failStart = false
         val keepAlive = mutableListOf<Boolean>()
         val haptics = mutableListOf<WearHaptic>()
 
@@ -260,6 +366,7 @@ class WearRunControllerTest {
         }
 
         override suspend fun start() {
+            if (failStart) error("sensor start rejected")
             started++
         }
 

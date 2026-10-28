@@ -32,7 +32,7 @@ import java.util.logging.Logger
 
 /** 워치 화면 상태(013 US6). */
 sealed interface WearRunUiState {
-    /** 오늘의 유효한 준비값이 없다. 휴대폰 시작 화면에서 다시 준비하라고 안내한다(US6-11). */
+    /** 오늘의 유효한 준비값이 없거나 이미 사용했다. 휴대폰에서 다시 준비하도록 안내한다(US6-11). */
     data class NoPrep(
         val pendingTransfers: Int = 0,
     ) : WearRunUiState
@@ -53,7 +53,7 @@ sealed interface WearRunUiState {
         val durationAxis: Boolean,
     ) : WearRunUiState
 
-    /** 끝냈지만 아직 phone에 넘기지 못했고 오늘의 준비값도 없다(US6-8). */
+    /** 끝냈지만 아직 phone에 넘기지 못했고 새 달리기에 쓸 준비값도 없다(US6-8). */
     data class Summary(
         val tracking: Tracking,
         val rejected: Boolean,
@@ -92,7 +92,8 @@ interface WearRunDevice {
  * WATCH 단독 달리기 orchestration(013 US6, T038~T042).
  *
  * - [refresh]: 복구 질문 → 오늘의 준비값이 있으면 시작 화면(전송 대기 수 표시) → 준비값이 없을 때만 마지막 기록 요약 순으로 보여 준다.
- *   전송 대기 기록은 새 달리기를 막지 않는다. 준비값이 없거나 오늘 것이 아니면 시작을 막고, 013은 ID·snapshot을 만들지 않는다.
+ *   전송 대기 기록은 새 번호로 준비한 달리기를 막지 않는다. 준비값이 없거나 오늘 것이 아니거나 이미 썼으면 시작을 막는다.
+ *   013은 ID·snapshot을 만들지 않는다.
  * - [start]: GPS가 잡혔을 때만 시작한다. 센서를 켜고 1초 tick·10초 중간 저장을 돌린다. GPS 준비 Job은 하나만 둔다.
  * - [finish]: tracking을 확정해 보관 상태를 COMPLETED로 바꾸고 전송을 건다. 보관 파일은 시작 때의 runId로 찾는다.
  * - [recover]: 이어 가면 중간 저장 지점부터, 아니면 그 지점에서 끝낸 것으로 둔다.
@@ -137,18 +138,15 @@ class WearRunController(
         val finished = store.list().filter { it.tracking.endedAt != null }
         // 거절된 기록은 다시 보내지 않으므로 보낼 기록 수에 넣지 않는다.
         val pendingTransfers = finished.count { !it.rejected }
-        when (val loaded = prepReceiver.loadForStart()) {
-            is DomainResult.Success -> {
-                stateFlow.value = WearRunUiState.Ready(loaded.value, device.gpsState.value, pendingTransfers)
-                ensurePreparing()
-            }
-
-            is DomainResult.Failure -> {
-                stopPreparing()
-                val last = finished.lastOrNull()
-                stateFlow.value =
-                    if (last != null) WearRunUiState.Summary(last.tracking, last.rejected) else WearRunUiState.NoPrep(pendingTransfers)
-            }
+        val loaded = prepReceiver.loadForStart()
+        if (loaded is DomainResult.Success && !store.wasStarted(loaded.value.snapshot.runId)) {
+            stateFlow.value = WearRunUiState.Ready(loaded.value, device.gpsState.value, pendingTransfers)
+            ensurePreparing()
+        } else {
+            stopPreparing()
+            val last = finished.lastOrNull()
+            stateFlow.value =
+                if (last != null) WearRunUiState.Summary(last.tracking, last.rejected) else WearRunUiState.NoPrep(pendingTransfers)
         }
     }
 
@@ -194,13 +192,16 @@ class WearRunController(
             val startNanos = device.elapsedRealtimeNanos()
             val fresh = WearRunEngine(envelope, startedAt, startNanos, config)
             val stored = StoredWatchRun(envelope, startedAt, StoredWatchRunState.RECORDING, fresh.current(), fresh.checkpoint(startNanos))
-            if (!store.save(stored)) return@withLock DomainResult.Failure(DomainError.Unavailable())
+            if (!store.create(stored)) {
+                recompute()
+                return@withLock DomainResult.Failure(DomainError.Unavailable())
+            }
             try {
                 device.start()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                store.delete(stored.runId)
+                if (!store.discardFailedStart(stored)) recompute()
                 logger.warning("워치 측정 시작 실패: ${e.javaClass.simpleName}")
                 return@withLock DomainResult.Failure(DomainError.Unavailable())
             }
