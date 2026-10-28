@@ -177,7 +177,7 @@ Epic: S15P31E104-208
 - [x] T067 `GmsFeedbackProvider` 구현: chat completion 형태(system·user 메시지, temperature 0.3, 최대 출력 200 토큰 초안), 동시 실행 2·초당 1회 limiter, credential은 환경 변수에서만 읽음. `feedback.provider=gms`와 설정이 모두 채워졌을 때만 켜지며 모델·endpoint·rate limit·보관 정책 확인 전까지 운영 설정에서 끈 상태로 둔다. T008 계약 테스트를 MockWebServer로 통과 (server/src/main/java/com/learnrun/feedback/adapter/gms/GmsFeedbackProvider.java)
 - [x] T068 [P] 001 계정 삭제 절차에 `feedback_*` 테이블과 Room `feedback_results`·`feedback_reactions` 삭제 포함. 서버는 `AccountPurgeJob`·FK cascade, 앱은 `UserDatabaseProvider.delete`로 기존 계정별 DB 삭제를 사용한다. 별도 handler는 중복 추가하지 않는다 (server/src/test/java/com/learnrun/feedback/FeedbackAccountDeletionIntegrationTest.java, android/core/data/src/test/kotlin/com/learnrun/core/data/feedback/FeedbackAccountStorageTest.kt)
 - [x] T069 [P] 지표 조회 SQL 작성: SC-001 결과 화면 진입부터 문장 표시까지(`shownOnResultAt - resultOpenedAt ≤ 8초`) 비율과 보조 지표(서버 기준 `displayOnResult` 비율, 서버 반영 지연), SC-004 `UNSUITABLE` 비율, SC-007 `helpfulAt`/`shownOnResultAt` (server/src/main/resources/feedback/metrics.sql)
-- [x] T070 quickstart 1~29 시나리오를 fake provider로 실행하고 시나리오별 결과·확인 일시·실패 원인을 결과 기록 파일로 남긴다. 서버·앱 자동 검증과 Robolectric 화면 검증으로 확인했고, 설치 앱과 실제 서버를 잇는 왕복은 실행하지 않아 시나리오별 미실행으로 기록했다 (specs/010-ai-feedback/verification.md)
+- [ ] T070 quickstart 1~29 시나리오를 fake provider로 실행하고 시나리오별 결과·확인 일시·실패 원인을 결과 기록 파일로 남긴다 (specs/010-ai-feedback/verification.md)
 
 ---
 
