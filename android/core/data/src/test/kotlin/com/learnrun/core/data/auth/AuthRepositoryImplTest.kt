@@ -160,7 +160,8 @@ class AuthRepositoryImplTest {
                 restore = restore,
                 credentials =
                     object : GoogleCredentialAdapter {
-                        override suspend fun requestIdToken(nonce: String) = nextIdToken ?: GoogleIdTokenResult.Obtained("google-id-token:$nonce")
+                        override suspend fun requestIdToken(nonce: String): GoogleIdTokenResult =
+                            nextIdToken ?: GoogleIdTokenResult.Obtained("google-id-token:$nonce")
 
                         override suspend fun clearCredentialState() {
                             credentialClears += 1
@@ -496,6 +497,25 @@ class AuthRepositoryImplTest {
             assertEquals(RestoreStatus.Done, withTimeout(5_000) { auth.restoreStatus.first { it != RestoreStatus.Running } })
             assertNotNull(runs.observe(RunFixtures.runId(3)).first())
             assertFalse(restore.needsRestore(USER_A))
+        }
+
+    @Test
+    fun `지금 계정의 users 행은 로그인 전에는 null이고 로그인하면 그 계정 값이다`() =
+        runTest {
+            assertNull(auth.observeCurrentUser().first())
+
+            signIn()
+
+            val user = auth.observeCurrentUser().first { it != null }!!
+            assertEquals(USER_A, user.id)
+            assertEquals(
+                databases
+                    .require()
+                    .userDao()
+                    .get(USER_A.toString())
+                    ?.nickname,
+                user.nickname,
+            )
         }
 
     @Test

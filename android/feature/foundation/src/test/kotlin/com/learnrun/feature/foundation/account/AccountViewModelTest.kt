@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,6 +45,7 @@ class AccountViewModelTest {
     private val auth = FakeAuth()
     private val profiles = FakeProfiles()
     private val sync = FakeSync()
+    private val account = MutableStateFlow(AccountSnapshot())
 
     @BeforeEach
     fun setUp() {
@@ -55,7 +57,32 @@ class AccountViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = AccountViewModel(auth, profiles, sync)
+    private fun viewModel() = AccountViewModel(auth, profiles, sync, account)
+
+    @Test
+    fun `프로필은 계정에 저장된 닉네임·단계·체중을 보여 준다`() {
+        val weight = ProfileWeight(kg = 70.2, recordedOn = LocalDate.of(2026, 10, 20), fromHealthConnect = true)
+        val vm = viewModel()
+        assertEquals("", vm.state.value.nickname)
+
+        account.value = AccountSnapshot(nickname = "러너01", stage = 4, weight = weight)
+
+        assertEquals("러너01", vm.state.value.nickname)
+        assertEquals(4, vm.state.value.account.stage)
+        assertEquals(weight, vm.state.value.account.weight)
+    }
+
+    @Test
+    fun `닉네임을 고치는 중에는 저장된 닉네임이 다시 와도 입력을 덮지 않는다`() {
+        account.value = AccountSnapshot(nickname = "러너01")
+        val vm = viewModel()
+
+        vm.onNicknameChange("러너02")
+        account.value = AccountSnapshot(nickname = "러너01", stage = 2)
+
+        assertEquals("러너02", vm.state.value.nickname)
+        assertEquals(2, vm.state.value.account.stage)
+    }
 
     @Test
     fun `닉네임은 2~12자로 정리해 프로필에 저장한다`() {

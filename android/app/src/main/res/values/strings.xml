@@ -54,7 +54,8 @@
     <string name="settings_item_friends">친구 관리</string>
 
     <!-- 설정 메인 프로필 카드와 행 설명·현재 값 -->
-    <string name="settings_profile_summary">%1$s · %2$d단계 · 누적 %3$s XP</string>
+    <string name="settings_profile_place">%1$s · %2$d단계</string>
+    <string name="settings_profile_xp">누적 %1$s XP</string>
     <string name="settings_profile_hint">닉네임 · 체중 · 로그아웃</string>
     <string name="settings_desc_goal">지금 사다리 기준</string>
     <string name="settings_desc_measurement">첫 측정과 같은 방식으로 다시 재요</string>

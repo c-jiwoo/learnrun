@@ -541,8 +541,9 @@ private fun MeasurementCard(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     val last = state.snapshot?.lastValidMeasurement
-    val date = last?.measuredAt?.atZone(ZoneId.systemDefault())?.toLocalDate() ?: GoalSettingsDemo.lastMeasuredOn
-    val minutes = last?.sustainedMs?.div(MS_PER_MINUTE)?.toInt() ?: GoalSettingsDemo.LAST_MEASURED_MINUTES
+    // 유효한 측정이 없으면 날짜·시간 안내 없이 제목만 둔다.
+    val date = last?.measuredAt?.atZone(ZoneId.systemDefault())?.toLocalDate()
+    val minutes = last?.sustainedMs?.div(MS_PER_MINUTE)?.toInt()
     LearnRunCard(
         Modifier
             .fillMaxWidth()
@@ -554,11 +555,13 @@ private fun MeasurementCard(
             SettingsKey(icon = DesignR.drawable.ic_lucide_target, tone = SettingsKeyTone.PRIMARY, size = LearnRunTheme.sizes.roundButton)
             Column(Modifier.weight(1f)) {
                 Text(text = stringResource(R.string.settings_goal_measurement), style = LearnRunTheme.typography.title, color = colors.textPrimary)
-                Text(
-                    text = stringResource(R.string.settings_goal_measurement_note, date.monthValue, date.dayOfMonth, minutes),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                )
+                if (date != null && minutes != null) {
+                    Text(
+                        text = stringResource(R.string.settings_goal_measurement_note, date.monthValue, date.dayOfMonth, minutes),
+                        style = LearnRunTheme.typography.caption,
+                        color = colors.textSecondary,
+                    )
+                }
             }
             Icon(
                 painter = painterResource(DesignR.drawable.ic_lucide_chevron_right),

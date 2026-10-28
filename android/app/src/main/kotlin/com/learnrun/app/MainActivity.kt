@@ -23,6 +23,7 @@ import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.LearnRunOnboardingGraph
 import com.learnrun.app.navigation.ResultSlots
 import com.learnrun.app.navigation.RunPolicySlot
+import com.learnrun.app.settings.SettingsSummaryViewModel
 import com.learnrun.app.watch.WatchResultCoordinator
 import com.learnrun.app.watch.WatchSettingsDependencies
 import com.learnrun.app.watch.WatchSettingsDestination
@@ -267,6 +268,10 @@ class MainActivity : ComponentActivity() {
                                     )
                                 },
                                 watchSettings = { onBack -> WatchSettingsDestination(watchSettings, onBack) },
+                                settingsSummary = {
+                                    val settings: SettingsSummaryViewModel = hiltViewModel()
+                                    settings.summary.collectAsStateWithLifecycle().value
+                                },
                                 runRequested = running,
                                 openRunSignal = openSignal,
                                 openPreRunSignal = preRunSignal,

@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,17 +95,16 @@ private val deletionFacts =
 /**
  * 설정 > 프로필(FR-002·FR-004, 디자인 177~180). 닉네임·체중·로그인 계정과 로그아웃·계정 삭제를 한 화면에 둔다.
  * 닉네임은 키보드 완료나 "저장"으로 저장한다. 로그아웃과 계정 삭제 확인은 이 화면 위 시트로 올린다.
- * [extras]가 null이면 아직 저장소가 없는 지형·단계·체중·로그인 계정을 [AccountDemo] 값으로 채운다. 체중 입력은 화면 안 상태다.
+ * 닉네임·단계·체중은 [AccountViewModel]이 받은 계정 값이다. 값이 없으면(측정 전 단계, 체중 기록 없음) 그 자리를 비운다.
+ * 체중 입력은 아직 저장하지 않는 화면 안 상태다.
  */
 @Composable
 fun ProfileScreen(
     viewModel: AccountViewModel,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    extras: ProfileExtras? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val values = extras ?: AccountDemo.profile
     LearnRunSettingsPage(
         title = stringResource(R.string.profile_title),
         onBack = onBack,
@@ -117,15 +115,19 @@ fun ProfileScreen(
             DeletionSheets(state, viewModel)
         },
     ) {
-        AvatarHeader(nickname = state.nickname, extras = values)
+        AvatarHeader(nickname = state.nickname, stage = state.account.stage)
         NicknameCard(state, viewModel)
-        WeightCard(values)
+        WeightCard(state.account.weight)
         LearnRunSettingsCard {
+            // 로그인은 Google만 지원한다. 이메일은 앱에 저장하지 않아 제공자만 적는다.
             LearnRunSettingsRow(
                 title = stringResource(R.string.profile_login_account),
-                description = values.accountProvider,
                 trailing = {
-                    Text(text = values.accountEmail, style = LearnRunTheme.typography.bodySmall, color = LearnRunTheme.colors.textSecondary)
+                    Text(
+                        text = stringResource(R.string.profile_login_provider_google),
+                        style = LearnRunTheme.typography.bodySmall,
+                        color = LearnRunTheme.colors.textSecondary,
+                    )
                 },
             )
             ActionRow(
@@ -151,11 +153,11 @@ fun ProfileScreen(
     ProblemDialog(state.problem.takeIf { state.logoutDialog == null }, onDismiss = viewModel::dismissProblem)
 }
 
-/** 머리 소품 자리의 아바타 키캡. 오른쪽 위에 지형·단계 알약을 붙이고 아래에 바닥 그림자를 깐다. */
+/** 머리 소품 자리의 아바타 키캡. 단계가 있으면 오른쪽 위에 지형·단계 알약을 붙이고 아래에 바닥 그림자를 깐다. */
 @Composable
 private fun AvatarHeader(
     nickname: String,
-    extras: ProfileExtras,
+    stage: Int?,
 ) {
     val sizes = LearnRunTheme.sizes
     val spacing = LearnRunTheme.spacing
@@ -165,11 +167,13 @@ private fun AvatarHeader(
         Column(Modifier.padding(bottom = spacing.xxl).offset(x = spacing.xxs), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.floating()) {
                 LearnRunAvatar(initial = nickname.take(1), modifier = Modifier.padding(top = spacing.lg))
-                LearnRunPill(
-                    text = stringResource(R.string.profile_place, extras.zoneName, extras.stage),
-                    tone = LearnRunPillTone.INVERSE,
-                    modifier = Modifier.offset(x = sizes.avatar),
-                )
+                if (stage != null) {
+                    LearnRunPill(
+                        text = stringResource(R.string.profile_place, LearnRunTheme.zones.forStage(stage).name, stage),
+                        tone = LearnRunPillTone.INVERSE,
+                        modifier = Modifier.offset(x = sizes.avatar),
+                    )
+                }
             }
             Box(
                 Modifier
@@ -190,10 +194,8 @@ private fun NicknameCard(
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    // 마지막으로 저장한(처음 연) 닉네임. 바뀌었을 때만 저장 링크를 보인다.
-    var saved by remember { mutableStateOf(state.nickname) }
-    LaunchedEffect(state.nicknameSaved) { if (state.nicknameSaved) saved = state.nickname }
-    val dirty = state.nickname != saved && !state.nicknameSaved
+    // 계정에 저장된 닉네임과 다를 때만 저장 링크를 보인다.
+    val dirty = state.nickname != state.account.nickname.orEmpty() && !state.nicknameSaved
     ProfileFieldCard(
         label = stringResource(R.string.signup_nickname_label),
         trailing =
@@ -242,18 +244,19 @@ private fun NicknameCard(
     }
 }
 
-/** 체중. 011이 체중 기록을 만들기 전까지 입력은 화면 안 상태다. */
+/** 체중. 최근 체중 기록을 보여 주고, 기록이 없으면 비워 둔다. 프로필에서 고친 값은 아직 저장하지 않는 화면 안 상태다. */
 @Composable
-private fun WeightCard(extras: ProfileExtras) {
+private fun WeightCard(latest: ProfileWeight?) {
     val spacing = LearnRunTheme.spacing
-    var weight by remember { mutableStateOf(extras.weightKg?.toString().orEmpty()) }
+    var weight by remember(latest) { mutableStateOf(latest?.kg?.toString().orEmpty()) }
     ProfileFieldCard(
         label = stringResource(R.string.profile_weight),
         trailing =
-            extras.weightRecordedOn?.let { date ->
+            latest?.let { record ->
                 {
+                    val source = if (record.fromHealthConnect) R.string.profile_weight_source_health else R.string.profile_weight_source
                     LearnRunPill(
-                        text = stringResource(R.string.profile_weight_source, date.monthValue, date.dayOfMonth),
+                        text = stringResource(source, record.recordedOn.monthValue, record.recordedOn.dayOfMonth),
                         tone = LearnRunPillTone.INFO,
                     )
                 }

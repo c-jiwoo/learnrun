@@ -41,6 +41,7 @@ import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryProfileRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
+import com.learnrun.feature.foundation.account.AccountDemo
 import com.learnrun.feature.foundation.account.AccountViewModel
 import com.learnrun.feature.foundation.account.ProfileScreen
 import com.learnrun.feature.foundation.consent.ConsentItemUi
@@ -98,6 +99,7 @@ internal fun settingsGroup(voiceGuidance: VoiceGuidanceSettings) =
                                     featureFlags = AppFeatureFlags(friendsEnabled = true),
                                     onItemClick = {},
                                     modifier = modifier,
+                                    summary = SettingsDemo.summary,
                                     appVersion = SettingsDemo.APP_VERSION,
                                 )
                             },
@@ -217,7 +219,7 @@ private fun account(
         val viewModel =
             rememberScreenViewModel {
                 val profiles = InMemoryProfileRepository(OnboardingFixtures.USER_ID, clock, SeededIdGenerator(ACCOUNT_SEED))
-                AccountViewModel(DebugAuth, profiles, DebugSync(pendingCount)).apply { onNicknameChange(nickname) }
+                AccountViewModel(DebugAuth, profiles, DebugSync(pendingCount), flowOf(AccountDemo.account.copy(nickname = nickname)))
             }
         LaunchedEffect(viewModel) { viewModel.setup() }
         ProfileScreen(viewModel, onBack = onExit, modifier = modifier)
@@ -278,6 +280,7 @@ private fun consentItem(
     consentId = if (status == ConsentStatus.WITHDRAWN || status == ConsentStatus.NOT_GRANTED) null else Id(UUID.nameUUIDFromBytes(kind.name.toByteArray())),
     awaitingSync = awaitingSync,
     document = signupDocuments.first { it.kind == kind },
+    agreedOn = AccountDemo.consentAgreedOn.takeIf { status == ConsentStatus.GRANTED },
 )
 
 /** 동의 관리. 철회·동의는 화면 안 상태로만 바뀐다. [openWithdrawSheet]면 AI 피드백 스위치를 대신 눌러 철회 확인 시트를 연다. */
