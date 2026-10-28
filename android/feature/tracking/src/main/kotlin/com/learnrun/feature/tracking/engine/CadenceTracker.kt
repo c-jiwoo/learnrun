@@ -44,7 +44,10 @@ internal class CadenceTracker(
     var stepCounterBase: Double? = stepBase
         private set
     private var lastSteps: Double? = null
-    private var latestWatch: WatchLiveSample? = null
+    private var latestHeartRate: WatchLiveSample? = null
+    private var latestCadence: WatchLiveSample? = null
+    private var lastWatchNanos: Long? = null
+    private val pendingHeartRates = sortedMapOf<Long, WatchLiveSample>()
     private var lastHeartRateNanos: Long? = null
     private var nextCadenceNanos: Long? = null
 
@@ -77,7 +80,15 @@ internal class CadenceTracker(
     }
 
     fun onWatch(sample: WatchLiveSample) {
-        if (source == CadenceSource.WATCH) latestWatch = sample
+        if (source != CadenceSource.WATCH) return
+        val nanos = sample.elapsedRealtimeNanos
+        lastWatchNanos = maxOf(lastWatchNanos ?: nanos, nanos)
+        // null은 이번 이벤트에 없는 항목이다. 다른 센서의 최신값과 측정 시각은 유지한다.
+        if (sample.heartRateBpm != null) {
+            if (latestHeartRate == null || nanos > latestHeartRate!!.elapsedRealtimeNanos) latestHeartRate = sample
+            if (lastHeartRateNanos == null || nanos > lastHeartRateNanos!!) pendingHeartRates.putIfAbsent(nanos, sample)
+        }
+        if (sample.cadenceSpm != null && (latestCadence == null || nanos > latestCadence!!.elapsedRealtimeNanos)) latestCadence = sample
     }
 
     // 사용자가 멈춘 동안은 워치도 측정을 멈추므로 값이 없어도 끊김이 아니다. GPS 신호 불량·자동 일시정지 중에는 그대로 센다.
@@ -91,7 +102,7 @@ internal class CadenceTracker(
             return
         }
         val since = watchLinkSinceNanos ?: nowNanos.also { watchLinkSinceNanos = it }
-        val lastSeen = maxOf(since, latestWatch?.elapsedRealtimeNanos ?: since)
+        val lastSeen = maxOf(since, lastWatchNanos ?: since)
         if (nowNanos - lastSeen > config.watchLinkLostMs * NANOS_PER_MS) watchDisconnected = true
     }
 
@@ -105,41 +116,52 @@ internal class CadenceTracker(
         excluded: Boolean,
         watchPaused: Boolean = false,
     ) {
-        val watch = latestWatch?.takeIf { nowNanos - it.elapsedRealtimeNanos <= config.heartRateRecentMs * NANOS_PER_MS }
-        currentHeartRate = watch?.heartRateBpm
+        currentHeartRate =
+            latestHeartRate?.takeIf { nowNanos - it.elapsedRealtimeNanos in 0..config.heartRateRecentMs * NANOS_PER_MS }?.heartRateBpm
         if (source == CadenceSource.WATCH) trackWatchLink(nowNanos, watchPaused)
-        // 화면 값은 매초 갱신하지만 기록은 새로 받은 워치 값일 때만 남긴다.
-        val received =
-            latestWatch?.takeIf {
-                nowNanos - it.elapsedRealtimeNanos in 0..30_000L * NANOS_PER_MS
-            }
-        if (keepHeartRate && received != null && received.elapsedRealtimeNanos != lastHeartRateNanos) {
-            received.heartRateBpm?.let { bpm ->
-                heartRates +=
-                    HeartRateSample(
-                        heartRates.size,
-                        at.minusNanos(nowNanos - received.elapsedRealtimeNanos),
-                        bpm,
-                        received.trusted,
-                        HeartRateSource.WATCH_LIVE,
-                    )
-                lastHeartRateNanos = received.elapsedRealtimeNanos
-            }
-        }
+        recordHeartRates(nowNanos, at)
         val source = source ?: return
         val next = nextCadenceNanos ?: (nowNanos + config.cadenceIntervalMs * NANOS_PER_MS).also { nextCadenceNanos = it }
         if (nowNanos < next) return
         nextCadenceNanos = next + config.cadenceIntervalMs * NANOS_PER_MS
         val spm =
             when (source) {
-                CadenceSource.PHONE -> calculator.spmAt(nowNanos)
-                CadenceSource.WATCH -> watch?.cadenceSpm
+                CadenceSource.PHONE -> {
+                    calculator.spmAt(nowNanos)
+                }
+
+                CadenceSource.WATCH -> {
+                    latestCadence?.takeIf { nowNanos - it.elapsedRealtimeNanos in 0..config.heartRateRecentMs * NANOS_PER_MS }?.cadenceSpm
+                }
             }
         currentSpm = spm
         // 워치 끊김 구간(값 없음)과 판정 제외 구간은 무효 계산에서 빠진다(FR-013).
         calculator.record(spm, config.cadenceIntervalMs, excluded)
         // 판정 제외 구간 표본은 남기지 않는다. 이어 달리기 때 저장된 표본만으로 판정 누적을 다시 세우기 때문이다.
         if (!excluded) spm?.let { samples += CadenceSample(samples.size, at, it, source) }
+    }
+
+    // tick 사이에 받은 심박도 원래 측정 시각으로 모두 저장한다. 화면에 유지한 값을 반복 저장하지 않는다.
+    private fun recordHeartRates(
+        nowNanos: Long,
+        at: Instant,
+    ) {
+        val iterator = pendingHeartRates.iterator()
+        while (iterator.hasNext()) {
+            val (nanos, sample) = iterator.next()
+            if (nanos > nowNanos) break
+            iterator.remove()
+            if (nowNanos - nanos > HEART_RATE_ACCEPT_NANOS || lastHeartRateNanos?.let { nanos <= it } == true) continue
+            heartRates +=
+                HeartRateSample(
+                    heartRates.size,
+                    at.minusNanos(nowNanos - nanos),
+                    checkNotNull(sample.heartRateBpm),
+                    sample.trusted,
+                    HeartRateSource.WATCH_LIVE,
+                )
+            lastHeartRateNanos = nanos
+        }
     }
 
     /** 휴대폰 걸음 수. 휴대폰 센서가 없거나 워치 달리기면 null. */
@@ -165,5 +187,6 @@ internal class CadenceTracker(
 
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
+        const val HEART_RATE_ACCEPT_NANOS = 30_000L * NANOS_PER_MS
     }
 }

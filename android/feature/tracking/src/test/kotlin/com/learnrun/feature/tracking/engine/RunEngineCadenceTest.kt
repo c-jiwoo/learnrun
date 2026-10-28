@@ -61,6 +61,33 @@ class RunEngineCadenceTest {
         }
 
     @Test
+    fun `분리된 워치 이벤트와 종료 직전 심박을 원래 측정 시각으로 모두 저장한다`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val h = EngineHarness(TrackingStarts.maintenance25Min(mode = RunMode.PHONE_WATCH), backgroundScope)
+            h.engine.begin()
+            h.replay(track, toSecond = 20) { second ->
+                val now = second * EngineHarness.SECOND
+                h.engine.onWatch(WatchLiveSample(now - EngineHarness.SECOND / 2, null, 150))
+                h.engine.onWatch(WatchLiveSample(now, null, 152, trusted = false))
+                h.engine.onWatch(WatchLiveSample(now, 176.0, null))
+            }
+            h.clock.advanceMs(500)
+            h.engine.onWatch(WatchLiveSample(h.clock.elapsedRealtimeNanos(), null, 154))
+            h.engine.finish(FinishReason.USER)
+
+            val tracking = h.store.finished.single()
+            val heartRates = tracking.heartRateSamples!!
+            assertEquals(41, heartRates.size)
+            assertEquals(listOf(150, 152, 150, 152), heartRates.take(4).map { it.bpm })
+            assertEquals(listOf(true, false, true, false), heartRates.take(4).map { it.trusted })
+            assertEquals(TrackReplaySource.DEFAULT_START.plusMillis(500), heartRates.first().at)
+            assertEquals(TrackReplaySource.DEFAULT_START.plusMillis(20_500), heartRates.last().at)
+            assertEquals(154, heartRates.last().bpm)
+            assertTrue(tracking.cadenceSamples.isNotEmpty())
+            assertTrue(tracking.cadenceSamples.all { it.source == CadenceSource.WATCH && it.spm == 176.0 })
+        }
+
+    @Test
     fun `휴대폰만인데 센서·권한이 없으면 한 번 알리고 케이던스 없이 기록하며 이어 달려도 다시 알리지 않는다`() =
         runTest(UnconfinedTestDispatcher()) {
             val h = EngineHarness(TrackingStarts.maintenance25Min(), backgroundScope, phoneCadenceAvailable = false)
