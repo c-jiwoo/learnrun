@@ -4,6 +4,7 @@ import { Badge, Card, DataTable, EmptyState, type Column } from "@/components/ui
 import { AdminApiError, adminFetch } from "../api/admin-fetch";
 import { formatDate, formatDateTime, formatKm } from "../format";
 import { StatusBadge } from "./status-badge";
+import { UserActions } from "./user-actions";
 import type { UserDetail as Detail } from "./types";
 
 const CONSENT_LABELS: Record<string, string> = {
@@ -62,6 +63,12 @@ export async function UserDetail({ userId }: { userId: string }) {
         <StatusBadge status={user.status} />
       </header>
       <p className="font-number text-caption text-text-secondary">{user.userId}</p>
+      <UserActions
+        userId={user.userId}
+        nickname={user.nickname}
+        status={user.status}
+        purgeAt={user.purgeAt}
+      />
 
       <Section title="계정">
         <dl className="grid grid-cols-3 gap-lg">

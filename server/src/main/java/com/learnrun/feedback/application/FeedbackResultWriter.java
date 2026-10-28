@@ -28,6 +28,41 @@ public class FeedbackResultWriter {
   private final ChangeLogService changeLog;
   private final ObjectMapper objectMapper;
 
+  /** 운영자 감춤은 되돌리지 않는다. 반복 요청은 revision·증분 순번·처음 감춘 시각을 바꾸지 않는다. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void hide(UUID runId, UUID userId, Instant now) {
+    changeLog.lockAccount(userId);
+    Long next =
+        jdbc.queryForObject(
+            "SELECT COALESCE(MAX(change_seq), 0) + 1 FROM feedback_results WHERE user_id = ?",
+            Long.class,
+            userId);
+    int changed =
+        jdbc.update(
+            """
+        UPDATE feedback_results SET status = 'HIDDEN', hidden_at = ?, display_on_result = false,
+            revision = revision + 1, updated_at = ?, change_seq = ?
+        WHERE run_id = ? AND user_id = ? AND status = 'GENERATED'
+        """,
+            utc(now),
+            utc(now),
+            next,
+            runId,
+            userId);
+    if (changed == 0) {
+      List<String> states =
+          jdbc.queryForList(
+              "SELECT status FROM feedback_results WHERE run_id = ? AND user_id = ?",
+              String.class,
+              runId,
+              userId);
+      if (!states.equals(List.of("HIDDEN"))) {
+        throw new com.learnrun.shared.error.ApiException(
+            org.springframework.http.HttpStatus.CONFLICT, "NOT_GENERATED", "생성된 문장만 감출 수 있어요.");
+      }
+    }
+  }
+
   @Transactional(propagation = Propagation.MANDATORY)
   public void write(
       UUID runId,

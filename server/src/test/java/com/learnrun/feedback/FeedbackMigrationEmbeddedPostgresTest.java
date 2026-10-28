@@ -19,6 +19,7 @@ class FeedbackMigrationEmbeddedPostgresTest {
           "feedback_reactions",
           "feedback_requests",
           "feedback_results",
+          "feedback_review_history",
           "feedback_review_items",
           "feedback_review_links",
           "feedback_review_samples",
