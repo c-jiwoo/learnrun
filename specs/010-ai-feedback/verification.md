@@ -1,5 +1,29 @@
 # 010 검증 결과
 
+## 2026-10-28 P7 — T070 앱·로컬 서버 왕복
+
+로컬 PostgreSQL(compose)과 fake provider 서버(`--spring.profiles.active=local`)를 띄우고, 에뮬레이터(API 35)에 `serverDebug`를 `-Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/`로 설치해 실제 Google 로그인·가입·첫 측정·1단계 달리기를 했다. 위치는 `adb emu geo fix`로 1초마다 넣었다. 확인 일시는 2026-10-28 14:30~15:56 KST.
+
+| # | 결과 | 근거 |
+| --- | --- | --- |
+| 1 | 통과 | 기본 fake 응답(300ms). 결과 화면 진입 2.4초 뒤 코치 한마디에 문장 표시, 서버 `GENERATED`·`displayOnResult=true`·`latencyMs=334`, `shownOnResultAt` 기록 |
+| 7 | 통과 | 같은 1단계 기록 화면에서 "코치 한마디" 제목과 "얼마나 힘들었나요?" 사이가 대기 카드일 때와 문장 카드일 때 모두 725px로 같았다 |
+| 8 | 통과 | `SLOW(12000)`. 진입 6초에 대기 카드, 9.7초에 오류 문구 없이 AI 줄만 접힘(고칠 점·러닝 제안·체감 강도 유지). 서버는 12초 뒤 `GENERATED`, 앱 동기화 뒤 기록 상세에만 문장이 보였다(사용자 확인) |
+| 13·14 | 부분 | 첫 측정 run이 샘플용 1번 응답("…92% 달렸어요")을 받아 `REJECTED`·`NUMBER_MISMATCH`. 실제 앱 기록의 숫자 검사는 확인했고 나머지 사유는 자동 검증 결과를 따른다 |
+| 22 | 부분 | 실제 첫 측정 run의 입력 요약에 `runKind=ASSESSMENT`, `passed`·`recommendationKind`·`inRangeTimeRatio`가 null. 서버 worker는 측정 결과가 올라온 뒤에만 집었다 |
+| 28 | 부분 | `resultOpenedAt`·`shownOnResultAt`는 서버에 기록됐다. "도움이 됐어요"는 누르기 전에 결과 화면을 닫아 `helpfulAt`·두 번 누르기는 확인하지 못했다 |
+| 짧은 기록 | 통과 | 목표 전 종료한 기록은 "저장할까요?"에 답할 때까지 업로드·요청이 없고 반응도 PENDING. "보관" 직후 업로드, 요청 생성(371ms), `resultOpenedAt` 전송. 진입 8초가 지나 `shownOnResultAt`은 없다 |
+
+함께 발견한 것(010 범위 밖, 별도 확인 필요):
+
+- 로컬 서버(`http://10.0.2.2`)에 붙는 debug 빌드는 cleartext 허용 설정이 없어 로그인 전 challenge 호출이 `Offline`으로 실패한다. 확인 중에만 debug 전용 network security config를 넣었다가 되돌렸다.
+- debug 샘플 주입(`SampleInjectorScreen`)은 샘플을 DB에 넣지 않아 quickstart의 샘플 시나리오를 앱에서 고를 수 없다.
+- 첫 측정 단계 확정과 달리기 종료 뒤 outbox(FOUNDATION·stage·반응)가 쌓여도 다음 앱 재시작 전까지 `SyncWorker`가 돌지 않은 경우가 있었다.
+- 결과 화면 진입부터 업로드·요청 생성까지 약 5.6초가 걸린 기록에서는 fake 지연 2초만으로 8초 표시 한도를 넘었다(문장은 상세에만 표시).
+- GPS를 이어 붙인 기록 중 일부에서 자동 일시정지와 연속 시간 표시가 실제와 달랐다. 입력 방식 영향으로 보고 판정하지 않았다.
+
+나머지 시나리오(2~6, 9~21, 23~27, 29~34)는 앱 왕복을 하지 않았고 아래 자동 검증 결과를 따른다. 그래서 T070은 완료로 표시하지 않는다.
+
 ## 2026-10-28 P7 — T070 마무리
 
 - 009 S15P31E104-276(미동의 안내)·277(대기·완료 높이 고정)과 S15P31E104-280(서버 코치 규칙 정규식·공용 사례), 279(AI 동의 문구 1.1.0)가 병합된 dev를 `010-ai-feedback/p7`에 merge했다. 009 결과 화면은 dev의 코치 카드 구조를 따르고, 그 안의 완료 카드에 P7의 "도움이 됐어요" 버튼을 둔다. 버튼은 277이 미리 잡은 높이 안에 들어간다.
