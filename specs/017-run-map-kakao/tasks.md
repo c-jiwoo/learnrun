@@ -77,7 +77,7 @@ Epic: S15P31E104-321
 - [x] T022 RunEngine 복원 시 저장 경로·gap·APP_GAP·완료 km를 재조립해 발행한다. data-model 5절대로 위치 필터를 다시 돌려 km를 구하고 복원 전 색은 기본색으로 두며 Room·checkpoint 형식은 바꾸지 않는다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/engine/RunEngine.kt`)
 - [x] T023 [P] SDK 없는 LiveRouteMapData를 정의한다. pieces·gap 분리 정보·색 span·weak·완료 km·current·bounds를 담고 모든 좌표 보유 타입의 toString을 숨긴다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/route/LiveRouteMapData.kt`)
 - [x] T024 LiveRouteMapper를 구현해 T012의 경계·색·km 규칙을 적용한다. 009의 분리 기준만 따르고 gap 연결선은 만들지 않으며 원본 기록을 수정하지 않는다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMapper.kt`)
-- [ ] T025 RunScreen의 mapDotOf를 research 3절 우선순위로 고친다. signalLost는 마지막 위치의 LOST, 끊김이 아닌 저장 weak 점은 WEAK로 구분하고 권한·위치 서비스 문제의 006 중단 이유를 유지한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt`)
+- [x] T025 RunScreen의 mapDotOf를 research 3절 우선순위로 고친다. signalLost는 마지막 위치의 LOST, 끊김이 아닌 저장 weak 점은 WEAK로 구분하고 권한·위치 서비스 문제의 006 중단 이유를 유지한다 (`android/feature/tracking/src/main/kotlin/com/learnrun/feature/tracking/ui/RunScreen.kt`)
 - [x] T026 RunMap의 점·방향·정확도 원·태그·말풍선 그리기를 공용 함수로 추출한다. 기존 Preview와 스크린샷 결과를 동일하게 유지하고 LearnRunTheme 토큰을 사용한다 (`android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/RunMap.kt`, `android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/RunMapOverlay.kt`)
 - [ ] T027 공용 모듈 이동 뒤 009 회귀 검증: 초기화·선택·release 정책·빈 경로·출발/도착·기존 gap 표시·SDK 오류 fallback을 확인하고 core:map debug/release 및 report 테스트 결과를 기록한다 (`android/feature/report/src/test/kotlin/com/learnrun/feature/report/route/RouteMapSelectorTest.kt`, `specs/017-run-map-kakao/verification.md`)
 
