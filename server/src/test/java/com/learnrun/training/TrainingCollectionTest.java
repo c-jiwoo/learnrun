@@ -129,7 +129,7 @@ class TrainingCollectionTest extends TrainingTestSupport {
         consents
             .record(
                 account.userId(),
-                new ConsentCreate(UUID.randomUUID(), ConsentKind.AI_FEEDBACK, "1.0.0", AGREED))
+                new ConsentCreate(UUID.randomUUID(), ConsentKind.AI_FEEDBACK, "1.1.0", AGREED))
             .id();
     run(account, start().withAiConsentId(ai));
     UUID training = consent(account);

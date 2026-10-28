@@ -51,12 +51,12 @@ class ConsentContractTest extends EmbeddedPostgresIntegrationTest {
     TestAccount account = createAccount();
 
     MvcResult result =
-        record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION, UUID.randomUUID());
+        record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION, UUID.randomUUID());
 
     assertEquals(201, result.getResponse().getStatus(), result.getResponse().getContentAsString());
     JsonNode created = json(result);
     assertEquals("AI_FEEDBACK", created.get("kind").asText());
-    assertEquals(ConsentSamples.SEED_VERSION, created.get("textVersion").asText());
+    assertEquals(ConsentSamples.AI_VERSION, created.get("textVersion").asText());
     assertTrue(created.get("withdrawnAt").isNull() && created.get("withdrawalObservedAt").isNull());
     assertEquals(created.get("agreedAt"), created.get("serverReceivedAt"));
 
@@ -117,10 +117,10 @@ class ConsentContractTest extends EmbeddedPostgresIntegrationTest {
     TestAccount account = createAccount();
     UUID mutationId = UUID.randomUUID();
     JsonNode first =
-        json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION, mutationId));
+        json(record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION, mutationId));
 
     MvcResult again =
-        record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION, mutationId);
+        record(account, ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION, mutationId);
     assertEquals(201, again.getResponse().getStatus());
     assertEquals(first, json(again));
 
@@ -165,7 +165,7 @@ class ConsentContractTest extends EmbeddedPostgresIntegrationTest {
     TestAccount account = createAccount();
     TestAccount other = createAccount();
     String othersId =
-        json(record(other, ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION, UUID.randomUUID()))
+        json(record(other, ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION, UUID.randomUUID()))
             .get("id")
             .asText();
 
@@ -189,7 +189,7 @@ class ConsentContractTest extends EmbeddedPostgresIntegrationTest {
             "kind",
             "AI_FEEDBACK",
             "textVersion",
-            ConsentSamples.SEED_VERSION,
+            ConsentSamples.AI_VERSION,
             "agreedAt",
             Instant.now().toString());
 
