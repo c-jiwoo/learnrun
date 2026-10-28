@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -24,7 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
+import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -89,26 +90,37 @@ object SampleInjectorTestTags {
     fun scenario(scenario: SampleScenario) = "sample_scenario_${scenario.name}"
 }
 
-// 로그인 연결 전이라 고정 owner를 쓴다. AuthRepository가 생기면 observeSession()의 userId로 바꾼다.
-private val DEBUG_OWNER: UserId = Id(UUID.fromString("00000000-0000-4000-8000-00000000d0e1"))
+// 로그인 없이 요약만 만들 때 쓰는 owner. 저장 세션은 열린 계정 id로 새 bundle을 만든다.
+internal val SampleInjectorSummaryOwner: UserId = Id(UUID.fromString("00000000-0000-4000-8000-00000000d0e1"))
 
 /**
  * debug 빌드 전용 샘플 주입 메뉴(T063). 시나리오를 고르면 bundle을 만들어 요약을 보여 준다.
- * 실제 저장은 Room repository 구현(T046~T052)이 생긴 뒤 아래 TODO 자리에서 Hilt로 받은 repository에 넣는다.
+ * 앱 확인은 Activity가 연결한 격리 세션을 사용한다.
  */
 @Composable
 fun SampleInjectorScreen(
     modifier: Modifier = Modifier,
     clock: Clock = SystemClock,
-    owner: UserId = DEBUG_OWNER,
+    owner: UserId = SampleInjectorSummaryOwner,
+    sessionMessage: String? = null,
+    busy: Boolean = false,
+    sessionReady: Boolean = false,
+    canSeed: Boolean = false,
+    onSeed: ((SampleScenario, Long) -> Unit)? = null,
+    onBaseline: () -> Unit = {},
+    onNextMonday: () -> Unit = {},
+    onChangeZone: (String) -> Unit = {},
+    onResetClock: () -> Unit = {},
+    onEndSession: () -> Unit = {},
+    onOpenApp: () -> Unit = {},
 ) {
     var selected by remember { mutableStateOf(SampleScenario.FIRST_VALID) }
     var seedText by remember { mutableStateOf("42") }
     var summary by remember { mutableStateOf<SampleBundleSummary?>(null) }
 
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.fillMaxSize().padding(LearnRunTheme.spacing.screenHorizontal),
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
     ) {
         Text(text = "샘플 주입 (debug)", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(
@@ -141,21 +153,37 @@ fun SampleInjectorScreen(
                 }
             }
         }
-        Button(
+        LearnRunPrimaryButton(
+            text = if (onSeed != null && canSeed) "샘플 생성·테스트 공간에 넣기" else "생성해서 요약 보기",
             onClick = {
                 val bundle = SampleRunGenerator.generate(selected, seedText.toLongOrNull() ?: 42L, clock, owner)
                 summary = summarize(bundle)
-                // TODO(T046~T054): Hilt로 받은 Profile·Stage·Run·ConsentRepository로
-                //  bundle.seedInto(SampleRepositories(...))를 부르고, 기반 상태는 Room용 FoundationSeedWriter로 넣는다.
-                //  넣은 뒤 SyncCoordinator.requestSync(SyncReason.LOCAL_CHANGE)로 일반 sync에 태운다.
+                if (canSeed) onSeed?.invoke(selected, seedText.toLongOrNull() ?: 42L)
             },
             modifier = Modifier.fillMaxWidth().testTag(SampleInjectorTestTags.GENERATE),
-        ) {
-            Text("생성해서 요약 보기")
-        }
+            enabled = !busy,
+        )
         summary?.let { current ->
             Column(modifier = Modifier.testTag(SampleInjectorTestTags.SUMMARY)) {
                 current.lines().forEach { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
+        if (onSeed != null) {
+            sessionMessage?.let { Text(it, style = LearnRunTheme.typography.caption, color = LearnRunTheme.colors.textSecondary) }
+            if (sessionReady) {
+                Row {
+                    LearnRunTextButton("기준 월요일", onBaseline, enabled = !busy)
+                    LearnRunTextButton("다음 월요일 0시", onNextMonday, enabled = !busy)
+                }
+                Row {
+                    LearnRunTextButton("서울", { onChangeZone("Asia/Seoul") }, enabled = !busy)
+                    LearnRunTextButton("로스앤젤레스", { onChangeZone("America/Los_Angeles") }, enabled = !busy)
+                    LearnRunTextButton("실제 시각", onResetClock, enabled = !busy)
+                }
+                Row {
+                    LearnRunTextButton("앱에서 확인", onOpenApp, enabled = !busy)
+                    LearnRunTextButton("세션 종료·복원", onEndSession, enabled = !busy)
+                }
             }
         }
     }

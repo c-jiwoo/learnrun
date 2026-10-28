@@ -1,5 +1,6 @@
 package com.learnrun.app.watch
 
+import com.learnrun.core.domain.model.GrantState
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.port.CompletionOrigin
@@ -18,6 +19,10 @@ class WatchBackfillStartupTest {
     private val accountB = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d0000b026"))
     private val run = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000026"))
     private val accounts = MutableStateFlow<Id?>(null)
+    private val opens = MutableStateFlow(1)
+    private var now = 0L
+    private var permission = GrantState.GRANTED
+    private val gate = AppOpenSyncGate(elapsedRealtime = { now }) { permission }
     private val completions = MutableSharedFlow<RunCompleted>(extraBufferCapacity = 8)
     private val backfilled = mutableListOf<RunId>()
     private val scheduled = mutableListOf<RunId>()
@@ -26,80 +31,69 @@ class WatchBackfillStartupTest {
     private fun TestScope.startup() =
         WatchBackfillStartup(
             accounts = accounts,
+            opens = opens,
+            refreshGate = gate,
             completions = completions,
             backfill = { backfilled += it },
-            backfillRecent = {
-                recentCalls++
-                true
-            },
+            backfillRecent = { recentCalls++ },
             scheduleRetry = { scheduled += it },
             scope = backgroundScope,
         ).also { it.install() }
 
     @Test
-    fun `최근 기록 보충이 실패한 계정은 다시 열리면 재시도한다`() =
+    fun `최근 기록 보충이 실패해도 다음에 앱을 열 때 다시 본다`() =
         runTest {
             WatchBackfillStartup(
                 accounts = accounts,
+                opens = opens,
+                refreshGate = gate,
                 completions = completions,
                 backfill = {},
-                backfillRecent = {
-                    if (++recentCalls == 1) error("temporary failure")
-                    true
-                },
+                backfillRecent = { if (++recentCalls == 1) error("temporary failure") },
                 scheduleRetry = {},
                 scope = backgroundScope,
             ).install()
             accounts.value = accountA
             runCurrent()
-            accounts.value = null
+            opens.value = 2
             runCurrent()
-            accounts.value = accountA
+            assertEquals(1, recentCalls)
+            now += AppOpenSyncGate.MIN_INTERVAL_MILLIS
+            opens.value = 3
             runCurrent()
 
             assertEquals(2, recentCalls)
         }
 
     @Test
-    fun `최근 기록 보충이 다시 볼 일을 남기면 계정이 다시 열릴 때 재시도한다`() =
-        runTest {
-            WatchBackfillStartup(
-                accounts = accounts,
-                completions = completions,
-                backfill = {},
-                backfillRecent = { ++recentCalls > 1 },
-                scheduleRetry = {},
-                scope = backgroundScope,
-            ).install()
-            accounts.value = accountA
-            runCurrent()
-            accounts.value = null
-            runCurrent()
-            accounts.value = accountA
-            runCurrent()
-            accounts.value = null
-            runCurrent()
-            accounts.value = accountA
-            runCurrent()
-
-            assertEquals(2, recentCalls)
-        }
-
-    @Test
-    fun `계정 DB가 열리면 계정마다 한 번 최근 기록을 다시 채운다`() =
+    fun `3분 뒤 앱을 열면 최근 기록을 다시 채우고 계정이 바뀌면 바로 새 계정에서 본다`() =
         runTest {
             startup()
 
             accounts.value = accountA
             runCurrent()
-            accounts.value = null
-            runCurrent()
-            accounts.value = accountA
+            now += AppOpenSyncGate.MIN_INTERVAL_MILLIS
+            opens.value = 2
             runCurrent()
             accounts.value = accountB
             runCurrent()
 
-            assertEquals(2, recentCalls)
+            assertEquals(3, recentCalls)
+        }
+
+    @Test
+    fun `worker만 프로세스를 띄워 화면을 연 적이 없으면 최근 기록을 보지 않는다`() =
+        runTest {
+            opens.value = 0
+            startup()
+
+            accounts.value = accountA
+            runCurrent()
+            assertEquals(0, recentCalls)
+
+            opens.value = 1
+            runCurrent()
+            assertEquals(1, recentCalls)
         }
 
     @Test
@@ -122,9 +116,11 @@ class WatchBackfillStartupTest {
             var attempts = 0
             WatchBackfillStartup(
                 accounts = accounts,
+                opens = opens,
+                refreshGate = gate,
                 completions = completions,
                 backfill = { backfilled += it },
-                backfillRecent = { true },
+                backfillRecent = {},
                 scheduleRetry = {
                     if (++attempts == 1) error("WorkManager is not initialized")
                     scheduled += it
@@ -159,9 +155,11 @@ class WatchBackfillStartupTest {
         runTest {
             WatchBackfillStartup(
                 accounts = accounts,
+                opens = opens,
+                refreshGate = gate,
                 completions = completions,
                 backfill = { error("health connect unavailable") },
-                backfillRecent = { true },
+                backfillRecent = {},
                 scheduleRetry = { scheduled += it },
                 scope = backgroundScope,
             ).install()
@@ -170,6 +168,30 @@ class WatchBackfillStartupTest {
             completions.emit(RunCompleted(run, CompletionOrigin.LOCAL_FINISH))
             runCurrent()
 
+            assertEquals(listOf(run), scheduled)
+        }
+
+    @Test
+    fun `짧은 복귀는 생략하고 권한 변경과 기록 완료는 즉시 보충한다`() =
+        runTest {
+            startup()
+            accounts.value = accountA
+            runCurrent()
+            opens.value = 2
+            runCurrent()
+            assertEquals(1, recentCalls)
+
+            permission = GrantState.DENIED
+            opens.value = 3
+            runCurrent()
+            permission = GrantState.GRANTED
+            opens.value = 4
+            runCurrent()
+            assertEquals(2, recentCalls)
+
+            completions.emit(RunCompleted(run, CompletionOrigin.LOCAL_FINISH))
+            runCurrent()
+            assertEquals(listOf(run), backfilled)
             assertEquals(listOf(run), scheduled)
         }
 }

@@ -7,6 +7,8 @@
     <!-- 워치만 달리기(013 US6) -->
     <string name="standalone_title">워치로 기록하고 있어요</string>
     <string name="run_no_prep">휴대폰 시작 화면에서 \"워치만\"을 골라 준비해 주세요</string>
+    <string name="run_location_needed">워치만 달리려면 워치의 위치 권한이 필요해요</string>
+    <string name="run_location_allow">위치 권한 허용</string>
     <string name="run_gps_searching">GPS를 찾고 있어요</string>
     <string name="run_gps_ready">GPS가 잡혔어요</string>
     <string name="run_gps_unavailable">GPS를 쓸 수 없어요. 하늘이 보이는 곳으로 가 주세요</string>

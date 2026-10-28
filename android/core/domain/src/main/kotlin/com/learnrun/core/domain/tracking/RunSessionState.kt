@@ -57,10 +57,7 @@ enum class ExcludedReason {
     SIGNAL_LOST,
 }
 
-/**
- * 006 안의 종료 이유. 기록에는 [toEndReason]으로 001 [TrackingEndReason]을 남긴다.
- * 일시정지 방치 자동 종료(FR-032)에 맞는 001 값이 아직 없어 001 개정 전까지 USER로 남긴다(tasks.md 다른 spec 연동).
- */
+/** 006 안의 종료 이유. 기록에는 [toEndReason]으로 001 [TrackingEndReason]을 남긴다. */
 enum class FinishReason {
     USER,
     GOAL,
@@ -75,7 +72,7 @@ enum class FinishReason {
 
     fun toEndReason(): TrackingEndReason =
         when (this) {
-            USER, PAUSE_TIMEOUT -> TrackingEndReason.USER
+            USER -> TrackingEndReason.USER
             GOAL -> TrackingEndReason.GOAL
             SAFETY_LIMIT -> TrackingEndReason.SAFETY_LIMIT
             STOP -> TrackingEndReason.STOP
@@ -83,6 +80,7 @@ enum class FinishReason {
             PERMISSION_REVOKED -> TrackingEndReason.PERMISSION_REVOKED
             LOCATION_OFF -> TrackingEndReason.LOCATION_OFF
             START_FAILED -> TrackingEndReason.START_FAILED
+            PAUSE_TIMEOUT -> TrackingEndReason.PAUSE_TIMEOUT
         }
 }
 
