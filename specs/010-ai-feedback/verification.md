@@ -1,0 +1,85 @@
+# 010 검증 결과
+
+## 2026-10-27 MR !230 CI #298 — migration 번호 충돌 수정
+
+- Jenkins가 U4와 최신 dev를 합친 결과에서 `V34__feedback_review_snapshot.sql`과 dev의 `V34__push_devices.sql`이 충돌했다. 로컬에서도 `AdminMigrationEmbeddedPostgresTest` 5개가 `Found more than one migration with version 34`로 실패하는 것을 재현했다.
+- dev `6263f10b`를 U4에 병합하고, 미배포인 010 migration만 V35로 옮겼다. SQL 내용과 이미 dev에 있는 V34 푸시 migration은 유지했다. tasks·data-model의 현재 migration 참조도 맞췄다.
+- 수정 후 `./gradlew clean spotlessCheck test bootJar --no-daemon --max-workers=2 --console=plain --no-configuration-cache` 실행: JUnit XML 기준 752개 중 711개 통과, 실패 4개, 건너뜀 37개. migration·감사·운영자 인증·피드백 migration 테스트 20개는 모두 통과했고 포맷 검사·배포용 빌드도 성공했다.
+- 실패 4개는 기존 `TrainingCollectionTest`·`TrainingNextRunLinkTest`·`TrainingPrivacyTest`·`TrainingPurgeTest`의 Docker 환경 초기화 오류다. 테스트를 제외하거나 다른 spec 코드를 바꾸지 않았다. 서버 전체 테스트 통과로 보고하지 않는다.
+- CI Android 오류는 서버 단계 실패 직후 Jenkins가 `Sending interrupt signal to process`를 출력하고, daemon이 사용자 interrupt에 의해 종료됐다고 기록한 뒤 발생했다. 현재 로그 근거로 failFast에 따른 중단으로 판단하며 메모리·Jenkins 설정은 변경하지 않았다.
+
+
+## 2026-10-27 추가 리뷰 — 재개 검사 중앙화
+
+- 컨트롤러에 있던 재개 검사를 `FeedbackSettingsService.enable`로 옮겨 설정 행을 잠근 뒤 버전을 확인한다. 읽기 전용 `InputItemsVersionPolicy`를 기동 가드와 공유해 순환 의존성과 비교 로직 중복을 피했다. worker의 호출 전 재검사와 기존 HTTP 409 오류 코드는 유지했다.
+- 서비스 직접 호출은 버전이 달라도 재개되던 상태를 먼저 재현했다. 수정 후 직접 호출·HTTP 요청 모두 거부하고 설정·이력을 보존하며, 문구 버전이 다시 맞으면 재개와 이력 추가가 성공하는 것을 실제 DB에서 확인했다. 잠금→검사→감사 기록 순서도 단위 테스트로 확인했다. 테스트 도우미가 예상된 API 예외까지 실패 처리하던 부분은 정상 409 응답을 검증할 수 있도록 수정했다.
+- `./gradlew spotlessApply spotlessCheck test --tests 'com.learnrun.feedback.*' --tests 'com.learnrun.admin.*' bootJar --no-daemon --max-workers=2 --console=plain --no-configuration-cache`: **151개 통과, 실패·오류·건너뜀 0개**, 포맷 검사와 배포용 빌드 성공.
+- 설정 행 잠금이 동의 문서 변경·발효까지 막는 것은 아니다. 기동 시 기존 중지 사유를 기록하는 정책은 이번에 바꾸지 않았다. 전체 서버 테스트와 Android 테스트는 재실행하지 않았으며, 아래 전체 서버 Docker 초기화 오류 기록은 별도다.
+
+## 2026-10-27 MR !230 리뷰 반영
+
+- 최신 dev(`acd0f151`)의 V32 학습·V33 운영 콘솔 migration을 유지하고, 미배포 010 migration은 V34로 옮겼다. 이전 기록의 V32 중복 차단은 아래 과거 실행 당시 결과다.
+- 010 전용 앱 JWT 보안 체인을 제거하고 016의 운영자 세션·허용 목록·principal을 재사용한다. 앱 access token과 폐기된 운영자 세션을 모두 거부하고 허용된 운영자 세션만 통과한다. 중복 보안 체인 우선순위와 설정 prefix 불일치도 없앴다.
+- 표본 추출은 `FOR UPDATE OF r SKIP LOCKED`로 다른 트랜잭션이 잠근 요청을 건너뛴다. 실제 PostgreSQL의 다른 스레드에서 요청을 잠근 상태로 추출이 기다리지 않고 끝나고, 해제 후 다음 추출에 포함되는지 확인했다.
+- 정리는 요청 ID 순으로 최대 200건씩 `REQUIRES_NEW` 트랜잭션에서 커밋한다. 외부 조정 메서드는 `NOT_SUPPORTED`여서 전체 정리를 한 트랜잭션으로 감싸지 않는다. 잠긴 만료 요청은 건너뛰고 다음 실행에 정리하는 실제 DB 테스트와, 트랜잭션 매니저 대역으로 배치별 커밋·다음 배치 실패 시 기존 커밋 보존을 확인하는 단위 테스트를 추가했다. 200건은 운영 초안이다.
+- V34에 추가 전용 `feedback_review_history`를 두고 수행자 해시·판정 시각·사유·메모·감춤 요청 여부를 기록한다. 재판정으로 과거 감춤 이력을 덮어쓰지 않는다. 이력 저장 실패 시 결과 감춤·판정 변경도 함께 롤백되는 실제 DB 테스트를 추가했다. 정리 후 익명 표본의 이력은 유지하고, 계정 연결이 남은 표본은 계정 삭제 시 함께 삭제되는지 각각 검증했다. 처음에 정리 후에도 계정 삭제로 익명 이력을 찾을 수 있다고 가정한 테스트는 실패했으며, 계정 연결을 다시 만들지 않고 기존 비식별 보관 계약에 맞춰 테스트를 분리했다.
+- 최종 선택 검증: `./gradlew spotlessApply spotlessCheck test --tests 'com.learnrun.feedback.*' --tests 'com.learnrun.admin.*' bootJar --no-daemon --max-workers=2 --console=plain --no-configuration-cache` 성공. **148개 통과, 실패·오류·건너뜀 0개**. 010과 새 016 인증·감사 기능을 함께 확인했다.
+- 전체 서버 회귀(`spotlessApply spotlessCheck test bootJar`, 동일 실행 옵션): 총 660개 중 **619개 통과, 4개 실패, 37개 건너뜀**. 실패는 이번 MR에서 변경하지 않은 dev의 `TrainingCollectionTest`·`TrainingNextRunLinkTest`·`TrainingPrivacyTest`·`TrainingPurgeTest` 초기화 오류다. `TrainingTestSupport` 정적 초기화에서 Docker 사용 가능 여부와 관계없이 `postgres.start()`를 호출하며, 현재 환경에서 `Previous attempts to find a Docker environment failed`가 발생했다. 테스트를 제외하거나 다른 spec의 코드를 고치지 않았다. 포맷 검사·컴파일·`bootJar`는 성공했고, 서버 전체 테스트 통과로 보고하지 않는다.
+- 이번 변경은 서버 코드이며 Android 코드 변경·재검증, 실기기·실제 GMS 호출은 포함하지 않는다.
+
+## 2026-10-27 US4 운영 기능 — T052~T062
+
+S15P31E104-214의 11개 task를 구현했다. 아래 감춤 처리 기록은 먼저 실행한 Android 검증이며, 당시 남아 있던 서버 운영 기능은 이번 검증 범위에 포함됐다. Polish(T063~T070) 완료를 뜻하지 않는다.
+
+- 운영자 전용 보안 체인: 기존 JWT·활성 세션 검증을 재사용하고 Google subject 허용 목록을 검사한다. 미인증 401, 일반 계정 403, 허용된 운영자만 접근한다. 허용 목록은 기본적으로 비어 있다.
+- 생성 설정 변경과 감사 이력: 동시 변경을 잠금으로 직렬화하고 동일 값 재요청에는 이력을 추가하지 않는다. actor는 원문 subject가 아닌 해시다. singleton boolean ID 엔티티에 불필요한 `save`를 호출해 설정 변경이 실패하던 문제도 수정했다.
+- 입력 항목과 현재 동의 문구 버전 불일치 시 기동 중지·호출 차단·운영자 재개 차단을 검증했다. 중지 기간 요청은 재개 후에도 PAUSED로 남는다.
+- 표본 API: 계정·run 식별자와 개별 날짜를 응답에서 제외하고 추출 시점의 입력·문장·상태·지연·버전을 복사한다. V33에서 기존 링크가 있는 표본의 메타데이터를 보완한다. 알 수 없는 과거 메타데이터는 지어내지 않는다. dev의 V31 체중·V32 운영 콘솔 및 학습 스키마와 겹치지 않도록 미배포인 010 migration을 V33으로 옮겼다.
+- 부적합 문장 감춤: revision·changeSeq를 증가시키고 반복 감춤은 멱등 처리한다. 이후 적합 판정만으로 문장을 복구하지 않는다. 실제 감춤 응답은 문장을 노출하지 않는다.
+- 90일 정리: 운영 입력·원문 응답·검증 상세·표본 연결은 지우고 결과 문장은 보존한다. 외부 호출 중 정리가 실행돼도 늦은 응답이 민감 필드를 복원하지 않는다. 기존 동의 철회 정리 테스트도 통과했다.
+- 저장 기록: GENERATED·FAILED·REJECTED·TIMED_OUT의 상태별 문장·실패 사유·입력·지연·4개 버전을 검증했다. 재배포 전 대기 요청이 새 템플릿으로 처리되면서 예전 버전을 남기던 문제를 재현하고 실제 호출 직전 버전 갱신으로 수정했다.
+
+### 자동 검증
+
+- **과거 통합 차단 기록**: 추가 dev(`2ffa2fa0`) 병합 후 010 migration을 V33으로 옮겼다. `spotlessCheck`·`bootJar`는 성공했으나 `FeedbackMigrationEmbeddedPostgresTest` 4개는 `Found more than one migration with version 32`로 실패했다. 원인은 dev에 이미 있는 `V32__admin_console.sql`·`V32__training_schemas.sql` 중복이다. 두 파일은 당시 010 변경 범위에서 수정하지 않았다. 이후 해결과 재검증은 위 리뷰 반영 기록을 따른다.
+- 최신 dev(`2af5b5a2`) 병합 후 V31 체중·V32 표본 migration을 함께 적용해 같은 전체 회귀 명령을 재실행했다. **614개 중 577개 통과, 실패·오류 0개, 건너뜀 37개**, 포맷 검사와 `bootJar` 성공. 기존 건너뜀 27개 외 WeightApiTest 9개·WeightMigrationTest 1개가 Docker 미사용 조건으로 추가 제외됐다. 아래 575개 결과는 병합 전 실행 기록이다.
+- `cd server; ./gradlew spotlessApply spotlessCheck test --tests 'com.learnrun.feedback.*' --no-daemon --max-workers=2 --console=plain --no-configuration-cache`: **120개, 실패·오류·건너뜀 0건**.
+- 서버 전체 회귀: `./gradlew spotlessCheck test bootJar --no-daemon --max-workers=2 --console=plain --no-configuration-cache` 성공. JUnit XML 총 575개 중 **548개 통과, 실패·오류 0개, 건너뜀 27개**다. 건너뜀은 CopernicusTileReadTest 2개(DEM 테스트 자료 미설정), DistanceMilestoneApiTest 7개·DistanceMilestoneMigrationTest 1개·FoundationContractTest 8개·FoundationSyncIntegrationTest 9개다. 건너뛴 검증을 통과로 간주하지 않는다.
+- embedded PostgreSQL·실제 Flyway migration·MockMvc·실제 JWT를 사용했다. 외부 생성기는 fake이며 테스트용 새 템플릿도 실제 registry로 읽는다.
+- Android 감춤 관련 88회 검증은 아래 선행 실행 기록을 따른다. 이번 서버 변경 후 Android 전체 테스트를 다시 실행한 것은 아니다.
+- 실기기·실제 GMS·운영 허용 목록 설정·원격 CI·quickstart 1~34 전체 수동 검증은 포함하지 않았다. Jira 상태 변경과 push·MR 생성도 별도다.
+
+## 2026-10-27 US4 감춤 처리 — T056·T062
+
+이 선행 실행의 범위는 S15P31E104-214의 앱 감춤 처리다. 당시에는 서버 운영자 API·90일 보관 정리와 Polish가 남아 있었다. 이후 서버 검증은 위 기록을 참고한다.
+
+### 수정 전 재현
+
+- fake 감춤 응답을 실제 저장소로 받으면 Room 문장이 지워지고 `Empty(HIDDEN)`이 되는 기본 동작은 확인했다.
+- 지연된 GENERATED polling 응답이 HIDDEN 증분 조회 뒤 도착하면 이전 문장이 되살아났다. 낮은 revision 응답과 같은 revision 재전송도 기존 값을 덮어썼다.
+- `FeedbackResultOrderingTest`의 세 시나리오가 수정 전 assertion 실패, 수정 후 통과하는 것을 확인했다. 감춤은 해제하지 않는 API 계약도 함께 검증했다.
+- Room의 실제 스레드 작업을 기다리는 polling 테스트는 `Dispatchers.Default`에서 실행했다. 가상 시간이 먼저 8초를 진행해 조회를 취소하던 초기 테스트 구성은 수정했다.
+
+### 최종 자동 검증
+
+[quickstart.md](quickstart.md)의 US4 감춤 자동 검증 명령으로 실행했다. 최종 JUnit XML 기준 총 **88회**, 실패·오류·건너뜀 0건이다. 공통 테스트를 두 Android variant에서 실행한 횟수를 포함하며, 중간 실패와 재실행 횟수는 합산하지 않았다.
+
+| 모듈·variant | 실행 수 | 범위 |
+| --- | ---: | --- |
+| core:data / fakeDebug | 39 | feedback package 전체 37개, RecordDetailAssemblerTest의 LATE_FEEDBACK 2개 |
+| core:data / serverDebug | 28 | feedback package의 공통 저장소·조회·동의·API·응답 순서 검증 |
+| feature:feedback / debug | 12 | AI 자리 상태 전이·감춤·표시 시간 회귀 |
+| feature:report / debug | 8 | ResultSectionsTest: READY 문장, HIDDEN·EXPIRED 접힘 등 |
+| feature:records / debug | 1 | RecordsListDetailTest의 LATE_FEEDBACK: 표시된 문장이 감춤 후 제거됨 |
+
+- core:data·feature:feedback의 이번 브랜치 변경 Kotlin 파일에 한정한 ktlint 검사 통과. 임시 init script로 검사 대상을 제한했으며 저장소 전체 검사 통과는 아니다.
+- 저장소는 실제 DefaultFeedbackRepository·Room in-memory, API는 fake 또는 제어 가능한 대역, 화면은 Robolectric을 사용했다. 기록 상세의 실제 010 Room reader 연결도 확인했다.
+- serverDebug는 Android 데이터 모듈 variant다. 서버 HTTP 왕복·운영자 감춤 API 호출·실기기 수동 검증·원격 CI는 실행하지 않았다.
+- 이전 임시 Gradle 변환 캐시에서 결과 디렉터리 누락 경고가 반복돼 해당 실행을 중단했다. 새 임시 Gradle 사용자 홈에서 최종 검증했으며, 기존 캐시·사용자의 Gradle 설정·SDK 설정은 변경하지 않았다.
+
+### 문서 정리
+
+- plan·research·data-model의 요청 생성 시점을 report 커밋 뒤 새 트랜잭션으로 통일했다.
+- 실제 migration V24, SC-008, 서버 CoachRuleCheck의 별도 구현과 일관성 확인 이슈를 반영했다.
+- 이미 연결된 011 기록 상세의 미완료 연동 노트를 정정하고, 감춤 응답의 revision 병합 규칙을 Android 계약에 적었다.
+- quickstart의 설정 prefix·variant 테스트 명령을 바로잡고 이번 선택 검증 명령을 추가했다.

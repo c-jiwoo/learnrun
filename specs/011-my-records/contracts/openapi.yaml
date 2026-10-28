@@ -113,15 +113,22 @@ components:
         entryPoint: {$ref: '#/components/schemas/WeightEntryPoint'}
         externalRecordId: {type: [string, 'null'], maxLength: 256}
     WeightRecord:
-      allOf:
-        - {$ref: '#/components/schemas/WeightRecordCreate'}
-        - type: object
-          required: [userId, createdAt, revision, updatedAt]
-          properties:
-            userId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
-            createdAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
-            revision: {type: integer, minimum: 0}
-            updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+      type: object
+      additionalProperties: false
+      required: [id, measuredAt, zoneId, localDate, weightKg, source, entryPoint, externalRecordId, userId, createdAt, revision, updatedAt]
+      properties:
+        id: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        measuredAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        zoneId: {type: string, examples: [Asia/Seoul]}
+        localDate: {type: string, format: date}
+        weightKg: {type: number, minimum: 30, maximum: 200}
+        source: {$ref: '#/components/schemas/WeightSource'}
+        entryPoint: {$ref: '#/components/schemas/WeightEntryPoint'}
+        externalRecordId: {type: [string, 'null'], maxLength: 256}
+        userId: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Id'}
+        createdAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
+        revision: {type: integer, minimum: 0}
+        updatedAt: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/schemas/Instant'}
     WeightMutation:
       type: object
       additionalProperties: false

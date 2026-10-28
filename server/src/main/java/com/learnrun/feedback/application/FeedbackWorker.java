@@ -69,6 +69,7 @@ public class FeedbackWorker {
   private final ConsentGate consentGate;
   private final FeedbackSettingsService settings;
   private final InputItemsPendingConsentGuard pendingConsentGuard;
+  private final InputItemsVersionGuard versionGuard;
   private final FeedbackInputAssembler assembler;
   private final PromptTemplateRegistry prompts;
   private final FeedbackProvider provider;
@@ -87,6 +88,7 @@ public class FeedbackWorker {
       ConsentGate consentGate,
       FeedbackSettingsService settings,
       InputItemsPendingConsentGuard pendingConsentGuard,
+      InputItemsVersionGuard versionGuard,
       FeedbackInputAssembler assembler,
       PromptTemplateRegistry prompts,
       FeedbackProvider provider,
@@ -102,6 +104,7 @@ public class FeedbackWorker {
     this.consentGate = consentGate;
     this.settings = settings;
     this.pendingConsentGuard = pendingConsentGuard;
+    this.versionGuard = versionGuard;
     this.assembler = assembler;
     this.prompts = prompts;
     this.provider = provider;
@@ -261,6 +264,10 @@ public class FeedbackWorker {
       finish(id, FeedbackStatus.NO_CONSENT, verdict.failureReason(), null, null, null);
       return;
     }
+    if (versionGuard.blocks()) {
+      finish(id, FeedbackStatus.PAUSED, InputItemsVersionGuard.REASON, null, null, null);
+      return;
+    }
     if (!settings.generationEnabled()) {
       finish(id, FeedbackStatus.PAUSED, "PAUSED", null, null, null);
       return;
@@ -281,6 +288,8 @@ public class FeedbackWorker {
             read(run.getReport(), Report.class),
             new FeedbackInputAssembler.Extras(stageRunOrdinal(run), experience(run.getUserId())));
     RenderedPrompt prompt = prompts.render(input);
+    // 재배포 전부터 대기하던 요청도 실제 호출·검사에 사용하는 버전을 남긴다.
+    FeedbackRequestEntity.Versions versions = prompts.versions();
     int attempt = request.getAttempts() + 1;
     Instant sentAt = clock.instant();
     transaction.executeWithoutResult(
@@ -288,12 +297,20 @@ public class FeedbackWorker {
             jdbc.update(
                 """
                 UPDATE feedback_requests
-                SET input_summary = CAST(? AS jsonb), consent_id = ?, consent_text_version = ?,
+                SET input_summary = CASE WHEN purged_at IS NULL THEN CAST(? AS jsonb) ELSE NULL END,
+                    consent_id = ?, consent_text_version = ?,
+                    prompt_version = ?, input_items_version = ?, validator_version = ?, coach_rules_version = ?,
+                    provider_name = ?,
                     attempts = attempts + 1, first_sent_at = COALESCE(first_sent_at, ?), last_sent_at = ?
                 WHERE id = ?""",
                 json(input),
                 verdict.consentId(),
                 verdict.consentTextVersion(),
+                versions.prompt(),
+                versions.inputItems(),
+                versions.validator(),
+                versions.coachRules(),
+                provider.name(),
                 sentAt.atOffset(ZoneOffset.UTC),
                 sentAt.atOffset(ZoneOffset.UTC),
                 id));
@@ -406,7 +423,9 @@ public class FeedbackWorker {
               """
               UPDATE feedback_requests
               SET status = ?, completed_at = ?, latency_ms = ?, failure_reason = ?,
-                  validation = CAST(? AS jsonb), raw_response = ?, provider_model = ?, lease_until = NULL,
+                  validation = CASE WHEN purged_at IS NULL THEN CAST(? AS jsonb) ELSE NULL END,
+                  raw_response = CASE WHEN purged_at IS NULL THEN ? ELSE NULL END,
+                  provider_model = ?, lease_until = NULL,
                   next_attempt_at = NULL
               WHERE id = ?""",
               status.name(),

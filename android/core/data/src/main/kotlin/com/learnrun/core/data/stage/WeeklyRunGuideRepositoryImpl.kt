@@ -4,6 +4,7 @@ import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.data.repository.write
+import com.learnrun.core.data.stage.remote.StageOutbox
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -27,6 +28,7 @@ class WeeklyRunGuideRepositoryImpl
     @Inject
     constructor(
         private val databases: UserDatabaseProvider,
+        private val stageOutbox: StageOutbox? = null,
     ) : WeeklyRunGuideRepository {
         override fun observe(weekStart: LocalDate): Flow<WeeklyRunGuide?> =
             databases
@@ -58,6 +60,7 @@ class WeeklyRunGuideRepositoryImpl
                     db.transact {
                         val dao = db.weeklyRunGuideDao()
                         dao.merge(valid.toEntity())
+                        stageOutbox?.guide(db, userId, valid.weekStart)
                         DomainResult.Success(checkNotNull(dao.get(userId.toString(), valid.weekStart)).toDomain())
                     }
                 }
@@ -75,6 +78,7 @@ class WeeklyRunGuideRepositoryImpl
                         return@transact DomainResult.Failure(DomainError.Conflict(GUIDE_NOT_FOUND))
                     }
                     dao.addRecognizedRuns(userId.toString(), week, runIds.map { it.toString() }.toSet())
+                    stageOutbox?.guide(db, userId, week)
                     DomainResult.Success(checkNotNull(dao.get(userId.toString(), week)).toDomain())
                 }
             }

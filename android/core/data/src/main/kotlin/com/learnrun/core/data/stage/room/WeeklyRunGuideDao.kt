@@ -7,15 +7,54 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.TypeConverters
 import com.learnrun.core.data.db.Converters
+import com.learnrun.core.domain.model.Axis
+import com.learnrun.core.domain.stage.model.RunSlotKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** 첫 주간 설정은 보존하고 인정 run은 합집합으로만 병합한다. outbox는 호출 측 트랜잭션에 묶는다. */
 @Dao
 @TypeConverters(Converters::class, WeeklyRunGuideConverters::class)
 abstract class WeeklyRunGuideDao {
+    @Query("SELECT week_start FROM weekly_run_guides WHERE user_id = :userId ORDER BY week_start")
+    abstract suspend fun weeks(userId: String): List<LocalDate>
+
+    @Query(
+        """
+        UPDATE weekly_run_guides SET zone_id = :zoneId, weekly_frequency = :frequency,
+            axis = :axis, slot_kinds = :slots, created_at = :createdAt
+        WHERE user_id = :userId AND week_start = :weekStart
+        """,
+    )
+    protected abstract suspend fun restoreSettings(
+        userId: String,
+        weekStart: LocalDate,
+        zoneId: ZoneId,
+        frequency: Int,
+        axis: Axis,
+        slots: List<RunSlotKind>,
+        createdAt: Instant,
+    )
+
+    /** 서버의 첫 설정을 받고 로컬에서 아직 보내지 않은 인정 기록은 합집합으로 남긴다. */
+    @Transaction
+    open suspend fun restore(aggregate: WeeklyRunGuideAggregate) {
+        merge(aggregate)
+        val guide = aggregate.guide
+        restoreSettings(
+            guide.userId,
+            guide.weekStart,
+            guide.zoneId,
+            guide.weeklyFrequency,
+            guide.axis,
+            guide.slotKinds,
+            guide.createdAt,
+        )
+    }
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertIfAbsent(guide: WeeklyRunGuideEntity): Long
 

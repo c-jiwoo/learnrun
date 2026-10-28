@@ -79,7 +79,8 @@ class WeeklySummaryReader
                             db.recordsDao().observeWeeklyDistances(owner, week),
                             guides.observeWeeklyGuide(week),
                             db.stageDao().observeStage(owner),
-                        ) { summary, distances, guide, stage ->
+                            db.recordsDao().observeWeeklyCalories(owner, week),
+                        ) { summary, distances, guide, stage, calories ->
                             val ownedGuide = guide?.takeIf { it.userId == userId && it.weekStart == week && stage != null }
                             val byDate = distances.associate { it.date to it.meters }
                             WeeklySummary(
@@ -98,10 +99,9 @@ class WeeklySummaryReader
                                     },
                                 weeklyCompleted = ownedGuide?.completedRuns,
                                 weeklyTarget = ownedGuide?.weeklyFrequency,
-                                // 칼로리 집계는 US6 T078에서 연결한다.
-                                weeklyCaloriesKcal = 0.0,
-                                caloriesMissingCount = 0,
-                                defaultWeightUsed = false,
+                                weeklyCaloriesKcal = calories.kcal,
+                                caloriesMissingCount = calories.missingCount,
+                                defaultWeightUsed = calories.defaultWeightUsed,
                             )
                         }
                     }

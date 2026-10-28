@@ -190,7 +190,11 @@ class ResultViewModel
             }
             if (runId != null && entry != ReportEntry.RECORDS) {
                 // 축하는 종료 처리를 기다리지 않는다. 이정표는 011이 기록 완료 이벤트로 따로 만든다.
-                viewModelScope.launch { pendingCelebration.value = celebration.find(runId, entry) }
+                viewModelScope.launch {
+                    celebration.observePending(runId, entry).collect { pending ->
+                        if (!celebrationMarked) pendingCelebration.value = pending
+                    }
+                }
             }
         }
 
