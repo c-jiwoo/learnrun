@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -72,8 +73,9 @@ data class RunMapKilometerMark(
 )
 
 /**
- * 지도 위에 지금 위치 표시와 말풍선을 올린다. 카카오맵처럼 바탕을 다른 곳에서 그릴 때 쓴다.
- * [me]가 null이면(첫 위치 전) 표시를 그리지 않는다. [headingRadians]는 화면 기준 각도(오른쪽 0, 시계 방향)이고 null이면 부채꼴을 숨긴다.
+ * 지도 위에 1km 표시·지금 위치 표시·말풍선을 올린다. 카카오맵처럼 바탕을 다른 곳에서 그릴 때 쓴다.
+ * [me]가 null이면(첫 위치 전) 지금 위치 표시를 그리지 않는다. [headingRadians]는 화면 기준 각도(오른쪽 0, 시계 방향)이고 null이면 부채꼴을 숨긴다.
+ * [showKilometerBubbles]를 끄면 1km 표시 원만 그리고 페이스 말풍선은 띄우지 않는다(작은 지도).
  */
 @Composable
 fun RunMapMarkers(
@@ -84,29 +86,67 @@ fun RunMapMarkers(
     modifier: Modifier = Modifier,
     tagPlacement: RunMapTagPlacement = RunMapTagPlacement.ABOVE,
     kilometers: List<RunMapKilometerMark> = emptyList(),
+    showKilometerBubbles: Boolean = true,
 ) {
     val colors = LearnRunTheme.colors
+    val textMeasurer = rememberTextMeasurer()
+    val numberStyle = TextStyle(fontFamily = LearnRunTheme.typography.caption.fontFamily, fontWeight = FontWeight.ExtraBold)
     BoxWithConstraints(modifier) {
         val width = maxWidth.value
-        if (me != null) {
-            Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
+            kilometers.forEach { mark ->
+                val center = Offset(mark.center.x * density, mark.center.y * density)
+                drawCircle(colors.surface, radius = KM_MARK_RADIUS.dp.toPx(), center = center)
+                drawCircle(colors.primaryText, radius = KM_MARK_RADIUS.dp.toPx(), center = center, style = Stroke(KM_MARK_STROKE.dp.toPx()))
+                val layout = textMeasurer.measure(mark.kilometer.toString(), numberStyle.copy(fontSize = KM_MARK_TEXT.dp.toSp()))
+                drawText(
+                    layout,
+                    color = colors.primaryText,
+                    topLeft = Offset(center.x - layout.size.width / 2f, center.y - layout.size.height / 2f),
+                )
+            }
+            if (me != null) {
                 scale(density, pivot = Offset.Zero) { drawMarker(dot, me, headingRadians ?: 0f, moved = headingRadians != null, colors) }
             }
         }
-        kilometers.forEachIndexed { index, mark ->
-            val previous = kilometers.getOrNull(index - 1)
-            KilometerBubble(
-                kilometer = stringResource(R.string.run_map_kilometer, mark.kilometer),
-                pace = mark.pace,
-                center = mark.center,
-                below = previous != null && abs(previous.center.y - mark.center.y) < KM_BUBBLE_NEAR,
-                mapWidth = width,
-            )
+        if (showKilometerBubbles) {
+            kilometers.forEachIndexed { index, mark ->
+                val previous = kilometers.getOrNull(index - 1)
+                KilometerBubble(
+                    kilometer = stringResource(R.string.run_map_kilometer, mark.kilometer),
+                    pace = mark.pace,
+                    center = mark.center,
+                    below = previous != null && abs(previous.center.y - mark.center.y) < KM_BUBBLE_NEAR,
+                    mapWidth = width,
+                )
+            }
         }
         if (me != null && !tag.isNullOrEmpty() && dot != RunMapDot.SEARCH && dot != RunMapDot.NONE) {
             MapTag(tag, dot, me, tagPlacement)
         }
     }
+}
+
+// 1km 표시 원: 가상 동네 지도(RunMap) 기본 축척의 원 크기와 같다
+private const val KM_MARK_RADIUS = 6.6f
+private const val KM_MARK_STROKE = 1.6f
+private const val KM_MARK_TEXT = 8f
+
+/** 지도 화면 설명 뒤에 GPS 상태 문장을 붙인다. 위치를 모르면(NONE) 붙이지 않는다. */
+@Composable
+internal fun runMapDescription(
+    contentDescription: String,
+    dot: RunMapDot,
+): String {
+    val gpsSentence =
+        when (dot) {
+            RunMapDot.NONE -> null
+            RunMapDot.SEARCH -> stringResource(R.string.run_map_gps_search)
+            RunMapDot.WEAK -> stringResource(R.string.run_map_gps_weak)
+            RunMapDot.LOST -> stringResource(R.string.run_map_gps_lost)
+            else -> stringResource(R.string.run_map_gps_good)
+        }
+    return listOfNotNull(contentDescription.ifEmpty { null }, gpsSentence).joinToString(" ")
 }
 
 // 태그: 오른쪽 끝을 점에서 12dp 오른쪽에, 위 끝을 점에서 44dp(핀은 60dp) 위에 둔다. 오른쪽 아래 모서리만 뾰족하다

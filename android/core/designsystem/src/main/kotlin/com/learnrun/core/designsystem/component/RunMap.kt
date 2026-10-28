@@ -216,15 +216,7 @@ fun RunMap(
             bridgeWest = stringResource(R.string.run_map_bridge_west),
             bridgeEast = stringResource(R.string.run_map_bridge_east),
         )
-    val gpsSentence =
-        when (dot) {
-            RunMapDot.NONE -> null
-            RunMapDot.SEARCH -> stringResource(R.string.run_map_gps_search)
-            RunMapDot.WEAK -> stringResource(R.string.run_map_gps_weak)
-            RunMapDot.LOST -> stringResource(R.string.run_map_gps_lost)
-            else -> stringResource(R.string.run_map_gps_good)
-        }
-    val description = listOfNotNull(contentDescription.ifEmpty { null }, gpsSentence).joinToString(" ")
+    val description = runMapDescription(contentDescription, dot)
     val labelFont = LearnRunTheme.typography.caption.fontFamily
     val textMeasurer = rememberTextMeasurer()
 
