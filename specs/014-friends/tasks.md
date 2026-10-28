@@ -158,6 +158,7 @@ Epic: S15P31E104-250
 - [x] T075 `PushTokenRegistrar`와 push device API 호출(server·fake flavor) 구현: 로그인 직후·`onNewToken`·앱 시작 때 `PUT`(실패하면 다음 앱 시작 때 재시도), 로그아웃 때 `DELETE`, Firebase 미초기화면 아무것도 하지 않음. 001 로그인·로그아웃 완료 지점에서 부른다. MockWebServer·Robolectric 테스트 포함 (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/push/PushTokenRegistrar.kt, android/core/data/src/test/kotlin/com/learnrun/core/data/friends/push/PushTokenRegistrarTest.kt)
 - [x] T076 `LearnRunMessagingService` 구현과 manifest 등록: `FRIEND_` type → `FriendPushHandler.handle`, 모르는 schema·type 무시, `onNewToken` → `PushTokenRegistrar`. Robolectric 테스트 포함 (android/app/src/main/kotlin/com/learnrun/app/push/LearnRunMessagingService.kt, android/app/src/main/AndroidManifest.xml)
 - [x] T077 [P] 001 문서 정리(001 담당 확인 뒤): 012가 FCM을 빼며 "지금은 읽는 곳이 없다"고 적은 `accountHint`를 014 친구 push가 읽는다고 고친다 (specs/001-foundation/data-model.md, specs/001-foundation/spec.md)
+- [x] T078 로그아웃 직전 push 기기 삭제(001 담당 허락, 2026-10-28): 001 `AuthRepositoryImpl.logout`에 토큰을 지우기 전에 부르는 `LogoutHook`을 두고(`AccountDeletionHook`과 같은 multibinding), `PushTokenRegistrar`가 그 hook으로 `DELETE /me/push-devices/{deviceId}`를 보낸다. 실패해도 로그아웃은 계속하고, 기존 FCM token 삭제는 오프라인 대비로 남긴다 (android/core/data/src/main/kotlin/com/learnrun/core/data/auth/LogoutHook.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/auth/AuthRepositoryImpl.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/di/DataModule.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/friends/push/PushTokenRegistrar.kt)
 
 **Checkpoint**: 개발 서버 + 실기기 두 대로 요청·수락·달리기 알림이 실제로 온다(Firebase 프로젝트가 있을 때)
 
@@ -206,7 +207,7 @@ Epic: S15P31E104-250
 - **Room DB version**: 작성 시점 dev는 10이다. 다른 spec이 11을 먼저 쓰면 다음 번호로 올리고 `StageMigrationsTest`·`RunSessionsSchemaTest`의 숫자를 고친다(T011). 2026-10-26 T009가 `user_profiles` 두 열 때문에 먼저 10→11(AutoMigration)로 올렸고 T011의 친구 캐시 표도 같은 11에 더했다. 그 뒤 dev에 011이 11~13, 012가 14를 먼저 넣어, dev를 합치면서 014 변경을 14→15(AutoMigration) 하나로 옮겼다.
 - **nginx 공개 경로**: 001 T182가 서비스 도메인 `learn-run.run`의 `infra/nginx/learnrun-domain.conf`에 014 자리를 남겨, T041의 `/f/`와 `/.well-known/assetlinks.json`을 그 server 블록에 넣었다. SSAFY 주소(`learnrun.conf`)에는 두지 않는다. App Link host도 `learn-run.run`이다.
 - **디자인**: `docs/design/screens.md`에 친구 화면 노드가 없다(T004).
-- **로그아웃 때 push 기기 삭제(T075)**: 001 로그아웃이 인증 token을 먼저 지워 앱이 `DELETE /me/push-devices/{deviceId}`를 보낼 수 없다. 그래서 로그아웃하면 이 기기 FCM token을 지우고(`FirebaseMessaging.deleteToken`), 서버는 다음 전송의 `UNREGISTERED`로 행을 지운다. 그 사이 도착한 메시지는 앱이 accountHint로 버린다. 001 로그아웃 흐름에 "token 삭제 전 콜백"이 생기면 `DELETE`로 바꾼다(001 담당 확인).
+- **로그아웃 때 push 기기 삭제(T075·T078)**: 처음에는 001 로그아웃이 인증 token을 먼저 지워 `DELETE /me/push-devices/{deviceId}`를 보낼 수 없어 FCM token 삭제로 대신했다. 2026-10-28 001 담당 허락을 받아 001 `AuthRepositoryImpl.logout`에 token을 지우기 전에 부르는 `LogoutHook`(multibinding)을 두고, 014가 그 hook으로 `DELETE`를 보낸다(T078). `DELETE`가 실패해도(오프라인) 로그아웃은 계속하고, 세션이 사라지면 FCM token을 지워 서버가 다음 전송의 `UNREGISTERED`로 행을 지운다.
 - **012 테스트 수정(T062)**: 012 `EngagementMigrationTest`가 "push_devices 표가 없다"를 전체 migration 뒤에 검사해 014 `push_devices` migration(지금 V34)과 부딪혔다. 012가 이 표를 만들지 않는다는 원래 뜻대로 V27까지 올린 DB에서만 검사하게 그 한 줄만 고쳤다(012 담당에게 알림).
 
 ### Within Each User Story

@@ -6,6 +6,7 @@ import com.learnrun.core.data.auth.AccountDeletionHook
 import com.learnrun.core.data.auth.AuthRepositoryImpl
 import com.learnrun.core.data.auth.ForegroundActivityTracker
 import com.learnrun.core.data.auth.GoogleCredentialAdapter
+import com.learnrun.core.data.auth.LogoutHook
 import com.learnrun.core.data.auth.TokenStore
 import com.learnrun.core.data.db.StorageSpace
 import com.learnrun.core.data.db.UserDatabaseProvider
@@ -185,6 +186,7 @@ object DataModule {
         restore: InitialRestore,
         credentials: GoogleCredentialAdapter,
         deletionHooks: Set<@JvmSuppressWildcards AccountDeletionHook>,
+        logoutHooks: Set<@JvmSuppressWildcards LogoutHook>,
     ): AuthRepositoryImpl =
         AuthRepositoryImpl(
             api,
@@ -196,6 +198,7 @@ object DataModule {
             credentials,
             CoroutineScope(SupervisorJob() + Dispatchers.IO),
             deletionHooks = deletionHooks.toList(),
+            logoutHooks = logoutHooks.toList(),
         )
 }
 
@@ -220,6 +223,10 @@ abstract class DataBindings {
     // 계정 삭제 확정 뒤 기기 저장값을 정리하는 훅. 넣는 spec이 없으면 빈 집합이다.
     @Multibinds
     abstract fun accountDeletionHooks(): Set<AccountDeletionHook>
+
+    // 로그아웃 때 토큰을 지우기 전에 서버의 기기별 값을 정리하는 훅(014 등). 넣는 spec이 없으면 빈 집합이다.
+    @Multibinds
+    abstract fun logoutHooks(): Set<LogoutHook>
 
     @Binds
     @Singleton
