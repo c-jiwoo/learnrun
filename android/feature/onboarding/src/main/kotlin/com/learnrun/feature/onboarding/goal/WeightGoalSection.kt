@@ -3,14 +3,8 @@ package com.learnrun.feature.onboarding.goal
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,7 +16,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunTextField
+import com.learnrun.core.designsystem.component.diorama.FirstRunScaffold
+import com.learnrun.core.designsystem.component.diorama.FirstRunScene
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.onboarding.GoalInput
 import com.learnrun.core.domain.onboarding.GoalInputValidator
@@ -30,7 +29,6 @@ import com.learnrun.core.domain.onboarding.GoalValidationCode
 import com.learnrun.core.domain.onboarding.GoalViolation
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.port.HealthWeightReader
-import com.learnrun.feature.onboarding.OnboardingDimens
 import com.learnrun.feature.onboarding.R
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -165,22 +163,27 @@ fun WeightGoalRoute(
     LaunchedEffect(viewModel) {
         viewModel.submitted.collect(onSubmitted)
     }
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(OnboardingDimens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(OnboardingDimens.sectionGap),
+    FirstRunScaffold(
+        scene = FirstRunScene.GOAL,
+        bottomBar = {
+            LearnRunKeycapButton(
+                text = stringResource(R.string.onboarding_next),
+                onClick = viewModel::submit,
+                enabled = state.loaded,
+                modifier = Modifier.testTag(WeightGoalTestTags.SAVE),
+            )
+        },
     ) {
-        WeightGoalSection(
-            state = state,
-            onCurrentChange = viewModel::changeCurrent,
-            onTargetChange = viewModel::changeTarget,
-            onPeriodChange = viewModel::changePeriod,
-        )
-        LearnRunPrimaryButton(
-            text = stringResource(R.string.onboarding_next),
-            onClick = viewModel::submit,
-            enabled = state.loaded,
-            modifier = Modifier.testTag(WeightGoalTestTags.SAVE),
-        )
+        LearnRunCard(Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+                WeightGoalSection(
+                    state = state,
+                    onCurrentChange = viewModel::changeCurrent,
+                    onTargetChange = viewModel::changeTarget,
+                    onPeriodChange = viewModel::changePeriod,
+                )
+            }
+        }
     }
 }
 
@@ -192,12 +195,13 @@ fun WeightGoalSection(
     onTargetChange: (String) -> Unit,
     onPeriodChange: (String) -> Unit,
 ) {
+    val colors = LearnRunTheme.colors
     WeightField(state.currentKg, onCurrentChange, R.string.onboarding_weight_current, WeightGoalTestTags.CURRENT, decimal = true)
     state.defaultMeasuredOn?.let { date ->
         Text(
             text = stringResource(R.string.onboarding_weight_default_date, date.monthValue, date.dayOfMonth),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = LearnRunTheme.typography.caption,
+            color = colors.textSecondary,
             modifier = Modifier.testTag(WeightGoalTestTags.DEFAULT_DATE),
         )
     }
@@ -205,22 +209,22 @@ fun WeightGoalSection(
     WeightField(state.periodWeeks, onPeriodChange, R.string.onboarding_weight_period, WeightGoalTestTags.PERIOD, decimal = false)
     Text(
         text = stringResource(R.string.onboarding_weight_hint),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = LearnRunTheme.typography.caption,
+        color = colors.textSecondary,
     )
     state.violations.firstOrNull()?.let {
         Text(
             text = stringResource(weightErrorText(it.code)),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium,
+            color = colors.cautionText,
+            style = LearnRunTheme.typography.bodySmall,
             modifier = Modifier.testTag(WeightGoalTestTags.ERROR),
         )
     }
     if (state.warningShown) {
         Text(
             text = stringResource(R.string.onboarding_weight_warning),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium,
+            color = colors.cautionText,
+            style = LearnRunTheme.typography.bodySmall,
             modifier = Modifier.testTag(WeightGoalTestTags.WARNING),
         )
     }
@@ -234,11 +238,10 @@ private fun WeightField(
     tag: String,
     decimal: Boolean,
 ) {
-    OutlinedTextField(
+    LearnRunTextField(
         value = value,
         onValueChange = onChange,
-        label = { Text(stringResource(label)) },
-        singleLine = true,
+        label = stringResource(label),
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )

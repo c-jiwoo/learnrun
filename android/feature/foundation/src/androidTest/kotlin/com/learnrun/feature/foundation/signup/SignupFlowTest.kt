@@ -134,8 +134,10 @@ class SignupFlowTest {
         assertTrue(auth.signIns.none { it != null })
     }
 
+    // "동의하고 시작하기"가 필수 항목에 동의하므로, 거절 안내는 서버가 필수 동의 없음으로 거절했을 때 나온다.
     @Test
     fun rejectingRequiredConsentOffersReconsentAndCancel() {
+        auth.rejectConsent = true
         launch()
         goToConsent()
 
@@ -150,7 +152,6 @@ class SignupFlowTest {
         tap(SignupConsentTestTags.SUBMIT)
         composeRule.onNodeWithTag(SignupConsentTestTags.CANCEL).performClick()
         composeRule.onNodeWithTag(SignupTestTags.LOGIN).assertIsDisplayed()
-        assertTrue(auth.signIns.none { it != null })
     }
 
     private class FakeCredentials : GoogleCredentialRequester {
@@ -179,6 +180,7 @@ class SignupFlowTest {
 
     private class FakeAuth : AuthRepository {
         val signIns = mutableListOf<SignupInput?>()
+        var rejectConsent = false
 
         override fun observeSession(): Flow<Session?> = flowOf(null)
 
@@ -189,6 +191,8 @@ class SignupFlowTest {
             signIns += signup
             return if (signup == null) {
                 DomainResult.Failure(DomainError.Conflict("SIGNUP_REQUIRED"))
+            } else if (rejectConsent) {
+                DomainResult.Failure(DomainError.ConsentRequired(ConsentKind.AI_FEEDBACK))
             } else {
                 DomainResult.Success(Session(USER_ID, null))
             }

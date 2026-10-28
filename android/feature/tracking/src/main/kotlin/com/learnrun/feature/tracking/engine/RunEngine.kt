@@ -185,11 +185,12 @@ class RunEngine(
     suspend fun begin() {
         state = RunSessionState.RUNNING
         filter.begin(now())
+        // 음성 큐는 snapshot이 있어야 진행 중 run으로 보고 요청을 받는다. 안내보다 먼저 낸다.
+        publish(sampleAt(now()))
         announceCadenceUnavailable()
         // 생성 때 Started로 받은 정책 안내(007 워밍업 등)를 FGS가 올라온 지금 요청한다. 생성자에서는 상태만 받아 두었다.
         decision.voice.forEach { voice.request(it) }
         emit(RunEvent.Started(context.runId))
-        publish(sampleAt(now()))
         checkpoint(now())
     }
 

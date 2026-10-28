@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /** 설정 "개인정보·동의"의 한 항목. */
 data class ConsentItemUi(
@@ -26,6 +27,8 @@ data class ConsentItemUi(
     // offline 철회가 아직 서버에 반영되지 않았다.
     val awaitingSync: Boolean,
     val document: ConsentDocument?,
+    // 지금 동의의 동의한 날. 동의 기록 시각을 넘기기 전에는 null이고 화면이 테스트용 값을 쓴다.
+    val agreedOn: LocalDate? = null,
 ) {
     // 효력이 남았거나 재동의를 기다리는 동의만 철회할 수 있다.
     val canWithdraw: Boolean

@@ -15,7 +15,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -184,11 +183,8 @@ class RunCheckpointWriterTest {
             assertEquals((0 until 180).map { n -> ((n * 10) until (n * 10 + 10)).toList() }, sent)
         }
 
-    // 50ms는 지금 이 환경 문제가 아니라 001 쪽 구조 문제라 켤 수 없다. 001 RunRepositoryImpl.appendTracking이 저장마다
-    // run aggregate 전체(경로 점 등 하위 표)를 다시 쓰고 tracking outbox를 새로 써서, 저장 1회 비용이 그때까지 쌓인 점 수에 비례한다.
-    // 2026-10-20 WSL·Robolectric in-memory DB 측정: 180회(30분) 중 p50 59~91ms, p95 146~247ms, 처음 30ms 안팎에서 끝 200ms 이상으로 늘었다.
-    // 006 쪽 보장은 위 테스트(새 점만 넘김)로 하고, 50ms 단언은 001 증분 저장이 들어간 뒤 실기기 T082(LongRunReplayTest)에서 한다.
-    @Ignore("001 appendTracking 증분 저장 전에는 저장 비용이 누적 점 수에 비례한다. 실기기 T082에서 단언")
+    // 001 appendTracking 증분 저장(S15P31E104-296) 뒤에는 저장 1회 비용이 쌓인 점 수에 비례하지 않는다.
+    // 이전에는 저장마다 하위 표 전체와 tracking outbox를 다시 써서 30분 뒤 p95가 146~247ms였다(2026-10-20 측정). 실기기 값은 T082가 잰다.
     @Test
     fun `1회 쓰기 p95는 50ms 이하다`() =
         runTest {

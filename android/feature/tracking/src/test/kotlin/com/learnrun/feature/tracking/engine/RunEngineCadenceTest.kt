@@ -68,6 +68,8 @@ class RunEngineCadenceTest {
             h.replay(track, toSecond = 60)
 
             assertEquals(listOf(TrackingPhrases.CADENCE_UNAVAILABLE), h.voice.requests.map { it.phraseKey })
+            // 첫 snapshot 전에 요청하면 실제 큐가 NO_SESSION으로 버려 한 번도 들리지 않는다(T081 에뮬레이터에서 발견).
+            assertEquals(emptyList<String>(), h.voice.withoutSession.map { it.phraseKey })
             assertEquals(
                 true,
                 h.holder.snapshot.value!!

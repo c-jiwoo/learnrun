@@ -33,5 +33,8 @@
     <string name="stage_selection_picker_value">이번 달리기 단계: %1$d단계</string>
     <string name="stage_selection_stage_option">%1$d단계</string>
     <string name="stage_selection_current_option">%1$d단계 (현재)</string>
+    <string name="stage_selection_stage_label">단계</string>
+    <string name="stage_selection_pace_range">%1$s ~ %2$s</string>
+    <string name="stage_selection_pace_unit">" /km"</string>
     <string name="stage_selection_pace">목표 페이스: %1$s ~ %2$s /km</string>
 </resources>
