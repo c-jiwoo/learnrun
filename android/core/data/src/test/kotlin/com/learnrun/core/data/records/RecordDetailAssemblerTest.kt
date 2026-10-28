@@ -12,6 +12,8 @@ import com.learnrun.core.data.repository.TestAccount
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.run.HeartRateSample
+import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.TargetDistanceMeasurement
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackRepository
@@ -83,6 +85,22 @@ class RecordDetailAssemblerTest {
 
             override suspend fun syncChanges(): DomainResult<Unit> = error("Records must never call syncChanges")
         }
+
+    @Test fun `보충한 심박으로 상세의 수집 간격 안내를 다시 계산한다`() {
+        val run =
+            RecordsScenarios
+                .generate(RecordsScenario.DETAIL_EQUALS)
+                .foundation.runs
+                .last()
+
+        fun sample(second: Long) =
+            HeartRateSample(second.toInt(), run.startedAt.plusSeconds(second), 150, true, HeartRateSource.HEALTH_CONNECT)
+        val sparse = run.copy(tracking = run.tracking.copy(heartRateSamples = listOf(sample(0), sample(20))))
+        val assembler = RecordDetailAssembler()
+        assertTrue(assembler.assemble(sparse, null, null, FeedbackView.Waiting, null).heartRateSparse)
+        val filled = sparse.copy(tracking = sparse.tracking.copy(heartRateSamples = listOf(sample(0), sample(10), sample(20))))
+        assertFalse(assembler.assemble(filled, null, null, FeedbackView.Waiting, null).heartRateSparse)
+    }
 
     @Before fun setUp() {
         account = TestAccount.open(RecordsScenarios.OWNER)
