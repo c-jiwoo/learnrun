@@ -7,6 +7,18 @@ quickstart 3절 실기기 현장 테스트(T083~T088)와 출시 체크(T089)를 
 - 위치·동작·알림 권한은 앱 권한 흐름에서 미리 허용하고, 배터리 최적화 제외 안내를 마친다.
 - 결과 기록은 달리기 끝난 뒤 009 결과 화면(또는 debug DB 확인)으로 거리·split·구간을 읽는다.
 
+## T082 장시간 기록 Room 저장(에뮬레이터)
+
+`LONG_RUN_6H`(21,600점)를 10초마다 10점씩 실제 계정 DB 파일에 중간 저장했다. app androidTest `LongRunRoomTest`, 001 증분 저장(S15P31E104-296) 반영 뒤. 엔진 힙은 JVM `LongRunReplayTest`가 본다(6시간 증가 약 4MB).
+
+| 항목 | 기준 | 결과(2026-10-28, learnrun35 API 35 에뮬레이터) |
+| --- | --- | --- |
+| 중간 저장 1회 p95 | 50ms 이하 | 23ms(p50 7ms, 최대 55ms, 2,160회 중 앞 10회 제외) |
+| 누적 점 수에 따른 증가 | 늘지 않음 | 첫 1시간 p95 32ms, 마지막 1시간 p95 8ms |
+| 종료 확정(`finish`) | 기록 | 1,305ms |
+| Room 증가량(db·wal·shm) | 기록 | 약 12.7MB |
+| 종료 tracking outbox payload | 기록 | 3.4MB. CursorWindow 2MB를 넘어 행을 읽으면 `SQLiteBlobTooBigException`(tasks.md 다른 spec 연동 001) |
+
 ## T083 트랙 거리(SC-002)
 
 400m 트랙 5바퀴를 화면을 끄고 휴대폰을 주머니에 넣어 달린다. 기기마다 한 번.
