@@ -135,7 +135,10 @@ private fun AiFeedbackCard(
 
 /**
  * 010 계약의 최대 2문장·각 60자와 반응 버튼을 먼저 측정해 자리를 확보한다. 예약용 내용은 배치하지 않는다.
- * 화면 폭·글꼴 배율이 같으면 실제 문장 길이와 무관하게 높이가 같다. 큰 글씨나 줄바꿈으로 넘치는 내용은 안에서 스크롤한다.
+ * 기준 문장은 공백 없는 60자다. 한국어는 음절 사이에서도 줄을 바꾸므로 띄어 쓴 60자는 이보다 줄이 늘지 않는다
+ * (`ResultSectionsTest`가 좁은 화면·큰 글씨에서 띄어 쓴 두 문장이 카드 안에 다 들어가는지 확인한다).
+ * 화면 폭·글꼴 배율이 같으면 실제 문장 길이와 무관하게 높이가 같고, 폭·배율이 바뀌면 다시 잰다. 그래도 넘치는 내용은 높이를 바꾸지 않고 안에서 스크롤한다.
+ * SubcomposeLayout은 intrinsic 측정을 지원하지 않으므로 `IntrinsicSize`를 쓰는 부모 안에 넣지 않는다.
  */
 @Composable
 private fun FixedAiFeedbackContent(content: @Composable () -> Unit) {
