@@ -235,6 +235,7 @@ Epic: S15P31E104-122
 - [x] T088 007 `IntervalPolicy.finalize`, 006의 실제 종료·`Tracking.completed` 저장, 009의 실제 report 저장을 Room과 `JudgementApplier` 자동 관찰에 연결해 검증한다 (android/app/src/testDebug/kotlin/com/learnrun/app/stage/StageCompletionIntegrationTest.kt)
 - [x] T089 스테이지 홈 첫 프레임 300ms, report 저장 뒤 1초 안 화면 반영을 측정하고 기준을 넘으면 쿼리·인덱스를 손본다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/room/)
 - [x] T090 quickstart.md 1~4절을 처음부터 끝까지 실행하고 절별 결과(통과·실패·메모)를 `verification.md`에 기록한다 (specs/004-stage-progression/verification.md)
+- [ ] T091 최신 dev의 새 홈 화면(!243)에서 첫 프레임이 300ms를 넘는 원인(첫 프레임 CPU 270~350ms, 측정 구간 내 계속 다시 그림)을 줄이고, 새 홈에 맞지 않게 된 `StageHomeScreenTest` 6건·`RunSelectionPanelTest` 2건을 정비해 `StageBenchmark.firstFrame`과 `:feature:stage:connectedDebugAndroidTest`를 통과시킨다(T089 후속, verification.md "최신 dev 병합 후") (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
 
 ---
 

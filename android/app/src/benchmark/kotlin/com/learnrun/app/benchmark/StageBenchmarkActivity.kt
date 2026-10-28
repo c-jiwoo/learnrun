@@ -69,9 +69,7 @@ import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.feature.stage.home.StageHomeScreen
 import com.learnrun.feature.stage.home.StageHomeViewModel
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
@@ -90,7 +88,6 @@ class StageBenchmarkActivity : ComponentActivity() {
     @Inject
     lateinit var documents: ConsentDocumentStore
 
-    private var databases: UserDatabaseProvider? = null
     private var drawingFrame = AtomicReference<((Long) -> Unit)?>(null)
 
     @OptIn(ExperimentalComposeUiApi::class)
@@ -161,7 +158,6 @@ class StageBenchmarkActivity : ComponentActivity() {
             UserDatabaseProvider(applicationContext) { ctx, _ ->
                 Room.databaseBuilder(ctx, LearnRunDatabase::class.java, BENCHMARK_DATABASE).build()
             }
-        databases = provider
         val db = provider.open(owner)
         db.withTransaction {
             db.userProfileDao().upsert(fixture.profile.toEntity(null, null))
@@ -341,12 +337,6 @@ class StageBenchmarkActivity : ComponentActivity() {
         start: Long,
         committedAt: Long,
     ): Long = (committedAt - start) / 1_000_000
-
-    override fun onDestroy() {
-        super.onDestroy()
-        runBlocking(Dispatchers.IO) { databases?.lock() }
-        applicationContext.deleteDatabase(BENCHMARK_DATABASE)
-    }
 
     private companion object {
         const val TAG = "StageBenchmark"
