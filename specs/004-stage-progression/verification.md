@@ -2,7 +2,7 @@
 
 ## 2026-10-28: Phase 10 quickstart 1~4절 (T089·T090)
 
-기준 코드는 `004-stage-progression/p10`(dev `9bc4ab33`에서 분기, T085~T089 커밋 포함)이다. 환경은 Windows, JDK 21, 저장소 Gradle wrapper 9.8.1, Docker Desktop 29.7.2, 에뮬레이터 `LearnRun_P10_API34`(API 34, 1080×2400)다. 실기기와 전체 CI 결과는 여기에 포함하지 않는다.
+기준 코드는 `004-stage-progression/p10`(dev `9bc4ab33`에서 분기, T085~T089 커밋 포함)이고, 이후 최신 dev `ac920286`을 합쳐 다시 확인했다. 환경은 Windows, JDK 21, 저장소 Gradle wrapper 9.8.1, Docker Desktop 29.7.2, 에뮬레이터 `LearnRun_P10_API34`(API 34, 1080×2400)다. 실기기와 전체 CI 결과는 여기에 포함하지 않는다.
 
 ### 요약
 
@@ -12,7 +12,9 @@
 | 2. 서버 규칙 일치 | 통과 | `server` `test --tests com.learnrun.stage.*` 139건(Testcontainers), 실패·오류·건너뜀 0건 |
 | 3. 화면 시나리오 | 통과(일부는 자동 검증으로 대체) | 기기 수동 확인 + Room·화면 자동 검사. 행별 근거는 아래 표 |
 | 4. 월요일·시간대 경계 | 통과(일부는 자동 검증으로 대체) | 기기 수동 확인 + `WeekBoundaryTest`·`WatchOnlyPrepareStartTest` |
-| T089 성능 | 통과(에뮬레이터) | 첫 화면 중앙값 49ms·P90 54ms, report 반영 중앙값 61ms·P90 76ms |
+| T089 성능 | dev 병합 전 통과, 병합 후 첫 화면 초과 | 병합 전 첫 화면 P90 54ms·report 반영 P90 76ms. 최신 dev(새 홈 화면) 병합 후 첫 화면 P90 384ms로 300ms 초과, report 반영 P90 326ms 통과. 아래 "최신 dev 병합 후" 참고 |
+
+아래 1~4절과 T089 본문은 dev `9bc4ab33` 기준 결과다. 최신 dev를 합친 뒤 다시 확인한 결과는 맨 아래 "최신 dev 병합 후"에 따로 적었다.
 
 ### 1. 규칙 엔진 단위 검증
 
@@ -95,7 +97,20 @@ server 디렉터리:
 gradlew.bat test --tests com.learnrun.stage.* --rerun-tasks
 ```
 
+### 최신 dev 병합 후 (dev `ac920286`)
+
+dev에 새 홈 화면(디오라마 섬 지도, !243)이 들어와 `feature/stage` 화면 코드가 크게 바뀌었다. 이 브랜치는 `feature/stage`를 바꾸지 않는다(dev와 차이 없음).
+
+- 1절 594건, Room 연동 268건, 앱 연동 12건, `:feature:stage:testDebugUnitTest` 14건, 2절 서버 139건 모두 다시 통과. ktlint 통과.
+- 기기: fakeDebug에서 `STAGE_SECOND_RUN_CHALLENGE_PASS`를 넣으면 새 홈에 현재 6단계 22분, 7단계 "오늘 추천" 기록 도전 24분이 나오고, 현재 단계 시트에 "이번 주 2회 완료, 목표 3회", 세 번째 7단계 기록 도전 추천이 나온다. 세션 종료 후 원래 계정으로 복원.
+- `:feature:stage:connectedDebugAndroidTest`: 35건 중 8건 실패(`StageHomeScreenTest` 6건, `RunSelectionPanelTest` 2건). 새 홈에서 태그 위치·구성이 바뀐 것이 원인이고, dev 자체의 `feature/stage`와 같은 코드이므로 이 브랜치에서 생긴 실패가 아니다. 화면 담당 쪽 후속 작업으로 남긴다.
+- T089: 새 홈은 주간 진행·다음 달리기를 하단 시트로 옮겨서 benchmark의 화면 필드 확인을 홈 첫 화면에 있는 `stage_current_stage`·`stage_axis`·`stage_current_goal`로 바꿨다. 주간·다음 달리기 값은 Activity의 계획 검사에서 그대로 확인한다.
+  - 첫 화면 `[272, 276, 286, 356, 384, 232, 295, 422, 275, 383]`ms, 중앙값 286, P90 384. **300ms 초과.**
+  - report 반영 `[326, 315, 308, 375, 308, 314, 315, 271, 314, 313]`ms, 중앙값 314, P90 326. 1초 기준 통과.
+  - 구간을 나눠 보면 Room 조회→ViewModel 방출은 18~88ms로 병합 전과 같은 수준이다. 측정 구간의 프레임 수가 병합 전 2~3개에서 37~46개로 늘었고, 첫 프레임 CPU 시간이 270~350ms, 이후 프레임도 50ms 안팎으로 계속 다시 그린다. 새 홈 화면의 구성·그리기 비용이며 쿼리·인덱스 문제가 아니어서 T089 범위(쿼리·인덱스 조정)에서는 바꿀 것이 없다. 300ms 기준은 낮추지 않았고, 새 홈 화면 성능 개선은 후속 작업으로 남긴다.
+
 ### 남은 것
 
 - 5절 SC-006(4주 승급률)은 운영 데이터 집계로 측정하며 앱 테스트 범위가 아니다.
+- 새 홈 화면의 첫 프레임 300ms 초과와 `feature/stage` 화면 테스트 8건 실패는 화면 담당 후속 작업이다.
 - 실기기 성능, 전체 CI는 MR 빌드에서 확인한다.
