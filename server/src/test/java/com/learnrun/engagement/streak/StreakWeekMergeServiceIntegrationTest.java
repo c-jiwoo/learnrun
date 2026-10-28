@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.run.JudgementStatus;
 import com.learnrun.run.RunSamples;
+import com.learnrun.stage.StageRegressionFixtures;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.OpenApiContractValidator;
 import com.learnrun.support.TestAccount;
@@ -138,13 +139,23 @@ class StreakWeekMergeServiceIntegrationTest extends EmbeddedPostgresIntegrationT
     for (int i = 0; i < count; i++) {
       UUID runId = UUID.randomUUID();
       Instant startedAt = RunSamples.STARTED_AT.plusSeconds(3600L * i);
+      Instant endedAt = startedAt.plusSeconds(1800);
       ObjectNode[] items = {
         item(objectMapper, runId, "start", RunSamples.start(startedAt)),
-        item(objectMapper, runId, "tracking", RunSamples.tracking()),
-        item(objectMapper, runId, "judgement", RunSamples.judgement(JudgementStatus.PASSED))
+        item(objectMapper, runId, "tracking", StageRegressionFixtures.completedTracking(endedAt)),
+        item(
+            objectMapper,
+            runId,
+            "judgement",
+            RunSamples.judgement(JudgementStatus.NOT_APPLICABLE)
+                .withFinalizedAt(endedAt.plusSeconds(20)))
       };
       MvcResult result = post(account, "/api/v1/me/runs:sync", batch(objectMapper, items), true);
       assertEquals(200, result.getResponse().getStatus());
+      for (JsonNode row :
+          objectMapper.readTree(result.getResponse().getContentAsString()).get("results")) {
+        assertEquals("APPLIED", row.get("status").asText(), row.toString());
+      }
     }
   }
 

@@ -10,9 +10,11 @@ import com.learnrun.run.JudgementStatus;
 import com.learnrun.run.RunSamples;
 import com.learnrun.stage.FoundationSamples;
 import com.learnrun.stage.RunKind;
+import com.learnrun.stage.StageRegressionFixtures;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.OpenApiContractValidator;
 import com.learnrun.support.TestAccount;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,7 +40,8 @@ class XpAwardServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void maintenanceOncePerRun() {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    List<ObjectNode> items = finishedRun(runId, RunKind.MAINTENANCE, JudgementStatus.PASSED, false);
+    List<ObjectNode> items =
+        finishedRun(account, runId, RunKind.MAINTENANCE, JudgementStatus.NOT_APPLICABLE, false);
 
     for (int i = 0; i < 3; i++) syncAll(account, items);
 
@@ -51,7 +54,7 @@ class XpAwardServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void challengePassWithBonus() {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    syncAll(account, finishedRun(runId, RunKind.CHALLENGE, JudgementStatus.PASSED, true));
+    syncAll(account, finishedRun(account, runId, RunKind.CHALLENGE, JudgementStatus.PASSED, true));
 
     assertEquals(20, awards(account).get(0).get("amount"));
     JsonNode lines =
@@ -89,7 +92,8 @@ class XpAwardServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
                 objectMapper,
                 incomplete,
                 "judgement",
-                RunSamples.judgement(JudgementStatus.FAILED))));
+                RunSamples.judgement(JudgementStatus.NOT_APPLICABLE)
+                    .withStageRunRecognized(false))));
 
     assertEquals(List.of(), awards(account));
   }
@@ -116,7 +120,9 @@ class XpAwardServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void awardSurvivesRunDeletion() {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    syncAll(account, finishedRun(runId, RunKind.MAINTENANCE, JudgementStatus.PASSED, false));
+    syncAll(
+        account,
+        finishedRun(account, runId, RunKind.MAINTENANCE, JudgementStatus.NOT_APPLICABLE, false));
 
     jdbc.update("DELETE FROM runs WHERE id = ?", runId);
 
@@ -129,11 +135,35 @@ class XpAwardServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
   }
 
   private List<ObjectNode> finishedRun(
-      UUID runId, RunKind kind, JudgementStatus status, boolean promotion) {
-    return List.of(
-        item(objectMapper, runId, "start", RunSamples.start(kind)),
-        item(objectMapper, runId, "tracking", RunSamples.tracking()),
-        item(objectMapper, runId, "judgement", RunSamples.judgement(status, promotion)));
+      TestAccount account, UUID runId, RunKind kind, JudgementStatus status, boolean promotion) {
+    var start = RunSamples.start(kind);
+    if (kind == RunKind.CHALLENGE) {
+      start =
+          StageRegressionFixtures.activeChallenge(
+              jdbc,
+              objectMapper,
+              account.userId(),
+              insertRun(
+                  account.userId(),
+                  "ASSESSMENT",
+                  RunSamples.STARTED_AT.minusSeconds(3600),
+                  "PENDING",
+                  null,
+                  null));
+    }
+    List<ObjectNode> items = new ArrayList<>();
+    items.add(item(objectMapper, runId, "start", start));
+    items.add(item(objectMapper, runId, "tracking", RunSamples.tracking()));
+    if (kind == RunKind.CHALLENGE) {
+      items.add(
+          item(
+              objectMapper,
+              runId,
+              "report",
+              RunSamples.report().withTargetDistanceMeasurement(null)));
+    }
+    items.add(item(objectMapper, runId, "judgement", RunSamples.judgement(status, promotion)));
+    return items;
   }
 
   @SneakyThrows
@@ -141,6 +171,13 @@ class XpAwardServiceIntegrationTest extends EmbeddedPostgresIntegrationTest {
     MvcResult result =
         post(account, RUNS, batch(objectMapper, items.toArray(ObjectNode[]::new)), true);
     assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+    for (JsonNode row :
+        objectMapper.readTree(result.getResponse().getContentAsString()).get("results")) {
+      assertEquals(
+          true,
+          List.of("APPLIED", "DUPLICATE").contains(row.get("status").asText()),
+          row.toString());
+    }
   }
 
   private List<Map<String, Object>> awards(TestAccount account) {

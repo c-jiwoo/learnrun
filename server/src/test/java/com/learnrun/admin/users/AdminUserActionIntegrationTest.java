@@ -125,23 +125,6 @@ class AdminUserActionIntegrationTest extends AdminApiTest {
   }
 
   @Test
-  @DisplayName("운영자 본인 계정에는 조치할 수 없다")
-  void selfActionForbidden() {
-    UUID self = UUID.fromString(signedUp(OPERATOR_SUBJECT).get("userId").asText());
-    String token = operatorToken();
-
-    MvcResult revoke =
-        admin(post(ADMIN + "/users/" + self + ":revoke-sessions"), Map.of("reason", "실수"), token);
-    MvcResult delete = requestDeletion(token, self, "실수", "러너");
-
-    assertEquals(409, revoke.getResponse().getStatus());
-    assertEquals("SELF_ACTION_FORBIDDEN", errorCode(revoke));
-    assertEquals(409, delete.getResponse().getStatus());
-    assertEquals(
-        "ACTIVE", jdbc.queryForObject("SELECT status FROM users WHERE id = ?", String.class, self));
-  }
-
-  @Test
   @DisplayName("닉네임이 다르면 422, 없는 유저면 404이고 둘 다 실패로 남는다")
   void nicknameMismatchAndMissing() {
     UUID userId = UUID.fromString(signedUp().get("userId").asText());

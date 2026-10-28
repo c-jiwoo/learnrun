@@ -19,6 +19,8 @@ import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.stage.JudgementApplier
 import com.learnrun.core.data.stage.RunFinalizedHook
+import com.learnrun.core.data.stage.remote.StageOutbox
+import com.learnrun.core.data.stage.remote.StageSyncHandler
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.InitialRestore
@@ -105,7 +107,9 @@ object DataModule {
         idGenerator: IdGenerator,
         consents: ConsentRepository,
         finalizedHooks: Set<@JvmSuppressWildcards RunFinalizedHook>,
-    ): StageRepositoryImpl = StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents, finalizedHooks)
+        stageOutbox: StageOutbox,
+    ): StageRepositoryImpl =
+        StageRepositoryImpl(databases, outbox, clock, ruleEngine.orElse(null), idGenerator, consents, finalizedHooks, stageOutbox)
 
     @Provides
     @Singleton
@@ -145,6 +149,7 @@ object DataModule {
         space: Optional<StorageSpace>,
         afterPassSteps: Set<@JvmSuppressWildcards SyncStep>,
         registered: Set<@JvmSuppressWildcards RegisteredMutation<*>>,
+        stageSync: StageSyncHandler,
     ): SyncCoordinatorImpl =
         SyncCoordinatorImpl(
             databases = databases,
@@ -160,6 +165,7 @@ object DataModule {
             space = space.orElse(StorageSpace.DEFAULT),
             afterPassSteps = afterPassSteps,
             registered = registered,
+            stageSync = stageSync,
         )
 
     // app의 Application이 install해야 연결 복구 때 바로 보낸다(SC-006).
