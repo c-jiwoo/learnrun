@@ -47,6 +47,9 @@ dependencies {
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    // 화면 @Preview
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
     // 단계별 ViewModel을 @HiltViewModel로 주입받는다.
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

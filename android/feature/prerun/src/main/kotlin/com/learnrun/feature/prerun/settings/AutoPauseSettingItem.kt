@@ -1,7 +1,7 @@
 package com.learnrun.feature.prerun.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -13,8 +13,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import com.learnrun.core.designsystem.component.LearnRunToggle
+import com.learnrun.core.designsystem.component.LearnRunSettingsCard
+import com.learnrun.core.designsystem.component.LearnRunSettingsRow
+import com.learnrun.core.designsystem.component.LearnRunSwitch
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.UserProfile
@@ -40,18 +44,27 @@ fun AutoPauseSettingItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     saveFailed: Boolean = false,
+    divider: Boolean = false,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
-        LearnRunToggle("자동 일시정지", checked, onCheckedChange, Modifier.testTag(AutoPauseSettingTags.TOGGLE), enabled)
-        Text(
-            "멈추면 기록도 잠깐 멈춰요. 시작 화면에서도 같은 값을 바꿀 수 있어요",
-            style = LearnRunTheme.typography.bodySmall,
-            color = LearnRunTheme.colors.textSecondary,
+    val title = "자동 일시정지"
+    Column(modifier) {
+        LearnRunSettingsRow(
+            title = title,
+            description = "멈추면 기록도 잠깐 멈춰요. 시작 화면에서도 같은 값을 바꿀 수 있어요",
+            divider = divider,
+            trailing = {
+                LearnRunSwitch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    enabled = enabled,
+                    modifier = Modifier.semantics { contentDescription = title }.testTag(AutoPauseSettingTags.TOGGLE),
+                )
+            },
         )
         if (saveFailed) {
             Text(
                 "자동 일시정지를 저장하지 못했어요. 기존 설정을 유지했어요. 다시 시도해 주세요",
-                Modifier.testTag(AutoPauseSettingTags.ERROR),
+                Modifier.padding(bottom = LearnRunTheme.spacing.md).testTag(AutoPauseSettingTags.ERROR),
                 style = LearnRunTheme.typography.bodySmall,
                 color = LearnRunTheme.colors.cautionText,
             )
@@ -64,6 +77,7 @@ fun AutoPauseSettingItem(
 fun AutoPauseSetting(
     profiles: ProfileRepository,
     modifier: Modifier = Modifier,
+    divider: Boolean = false,
 ) {
     val profile: UserProfile? by remember(profiles) { profiles.observe() }.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
@@ -97,17 +111,18 @@ fun AutoPauseSetting(
         modifier = modifier,
         enabled = profile != null && !saving,
         saveFailed = saveFailed,
+        divider = divider,
     )
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun AutoPauseSettingItemOnPreview() {
-    LearnRunTheme { AutoPauseSettingItem(checked = true, onCheckedChange = {}) }
+    LearnRunTheme { LearnRunSettingsCard { AutoPauseSettingItem(checked = true, onCheckedChange = {}) } }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun AutoPauseSettingItemOffPreview() {
-    LearnRunTheme { AutoPauseSettingItem(checked = false, onCheckedChange = {}) }
+    LearnRunTheme { LearnRunSettingsCard { AutoPauseSettingItem(checked = false, onCheckedChange = {}, saveFailed = true) } }
 }

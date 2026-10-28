@@ -67,11 +67,12 @@ class IntervalRunPanelTest {
     fun fastSegmentShowsKindRemainingCountPaceAndTotal() {
         show(view(SegmentKind.FAST, "빠르게", remainingMs = 60_000, index = 1))
 
-        composeRule.onNodeWithText("빠른 구간").assertIsDisplayed()
-        composeRule.onNodeWithText("빠르게").assertIsDisplayed()
-        composeRule.onNodeWithTag(IntervalRunPanelTestTags.REMAINING).assertTextEquals("1:00")
-        composeRule.onNodeWithTag(IntervalRunPanelTestTags.COUNT).assertTextEquals("1/6")
-        composeRule.onNodeWithText("목표 페이스 6'30\" ~ 7'00\"").assertIsDisplayed()
+        // 빠른 구간 목표 페이스는 006 페이스 카드가 보이므로 패널에는 없다.
+        composeRule.onNodeWithText("빠르게 · 구간 남은 시간").assertIsDisplayed()
+        composeRule.onNodeWithText("빠르게 1분").assertIsDisplayed()
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.REMAINING).assertTextEquals("01:00")
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.COUNT).assertTextEquals("1 / 6")
+        composeRule.onNodeWithText("목표 페이스", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("전체 남은 시간 21:00").assertIsDisplayed()
         composeRule.onNodeWithText("목표 심박", substring = true).assertDoesNotExist()
     }
@@ -81,7 +82,7 @@ class IntervalRunPanelTest {
         show(view(SegmentKind.FAST, "빠르게", remainingMs = 30_000, index = 2, targetHeartRate = IntervalSamples.FAST_HEART_RATE))
 
         composeRule.onNodeWithText("목표 심박 152~171bpm").assertIsDisplayed()
-        composeRule.onNodeWithTag(IntervalRunPanelTestTags.COUNT).assertTextEquals("2/6")
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.COUNT).assertTextEquals("2 / 6")
     }
 
     @Test
@@ -96,10 +97,10 @@ class IntervalRunPanelTest {
             ),
         )
 
-        composeRule.onNodeWithText("회복 구간").assertIsDisplayed()
-        composeRule.onNodeWithText("천천히 또는 걷기").assertIsDisplayed()
-        composeRule.onNodeWithTag(IntervalRunPanelTestTags.REMAINING).assertTextEquals("2:00")
-        composeRule.onNodeWithTag(IntervalRunPanelTestTags.COUNT).assertTextEquals("1/6")
+        composeRule.onNodeWithText("천천히 또는 걷기 · 구간 남은 시간").assertIsDisplayed()
+        composeRule.onNodeWithText("천천히 또는 걷기 2분").assertIsDisplayed()
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.REMAINING).assertTextEquals("02:00")
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.COUNT).assertTextEquals("1 / 6")
         composeRule.onNodeWithText("목표 페이스", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("목표 심박 114~133bpm").assertIsDisplayed()
     }
@@ -110,18 +111,17 @@ class IntervalRunPanelTest {
         show(view(SegmentKind.WARMUP, "편하게", remainingMs = 9_999, index = 0, totalRemainingMs = 21 * 60_000L + 9_999))
 
         composeRule.onNodeWithText("워밍업").assertIsDisplayed()
-        composeRule.onNodeWithTag(IntervalRunPanelTestTags.REMAINING).assertTextEquals("0:10")
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.REMAINING).assertTextEquals("00:10")
         composeRule.onNodeWithTag(IntervalRunPanelTestTags.COUNT).assertDoesNotExist()
         composeRule.onNodeWithText("전체 남은 시간 21:10").assertIsDisplayed()
     }
 
-    // T034: 피로 조정으로 늦춘 빠른 구간은 조정 표시와 조정된 목표를 보인다(FR-024).
+    // T034: 피로 조정으로 늦춘 빠른 구간은 조정 표시를 보인다(FR-024). 조정된 목표 페이스는 006 페이스 카드가 보인다.
     @Test
     fun adjustedFastSegmentShowsAdjustedMark() {
         show(view(SegmentKind.FAST, "빠르게", remainingMs = 60_000, index = 3, targetPace = PaceRange(410.0, 440.0), adjusted = true))
 
         composeRule.onNodeWithTag(IntervalRunPanelTestTags.ADJUSTED).assertIsDisplayed()
-        composeRule.onNodeWithText("목표 페이스 6'50\" ~ 7'20\"").assertIsDisplayed()
     }
 
     @Test
@@ -151,7 +151,7 @@ class IntervalRunPanelTest {
         composeRule.onNodeWithText("계속").performClick()
 
         composeRule.onNodeWithTag(IntervalRunPanelTestTags.FINISH_CARD).assertDoesNotExist()
-        composeRule.onNodeWithTag(IntervalRunPanelTestTags.REMAINING).assertTextEquals("1:30")
+        composeRule.onNodeWithTag(IntervalRunPanelTestTags.REMAINING).assertTextEquals("01:30")
         assertEquals(1, continued)
     }
 

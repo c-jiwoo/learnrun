@@ -1,12 +1,19 @@
 package com.learnrun.feature.feedback
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.port.FeedbackView
+import com.learnrun.core.designsystem.R as DesignR
 
 object AiFeedbackDetailTestTags {
     const val SECTION = "feedback_detail_section"
@@ -22,9 +29,26 @@ fun AiFeedbackDetailSection(
     modifier: Modifier = Modifier,
 ) {
     if (view !is FeedbackView.Ready || view.sentences.isEmpty()) return
-    LearnRunCard(modifier = modifier.testTag(AiFeedbackDetailTestTags.SECTION)) {
-        view.sentences.forEach {
-            Text(text = it, style = LearnRunTheme.typography.body, color = LearnRunTheme.colors.textStrong)
+    val colors = LearnRunTheme.colors
+    LearnRunCard(modifier = modifier.fillMaxWidth().testTag(AiFeedbackDetailTestTags.SECTION)) {
+        // 결과 화면 코치 카드의 "코치 한마디" 줄과 같은 모양이다.
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+            LearnRunSoftIconTile(
+                icon = DesignR.drawable.ic_lucide_activity,
+                background = colors.surfaceTint,
+                lip = colors.cardLip,
+                tint = colors.accentText,
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
+                Text(
+                    text = stringResource(R.string.feedback_coach_label),
+                    style = LearnRunTheme.typography.labelSmall,
+                    color = colors.accentText,
+                )
+                view.sentences.forEach {
+                    Text(text = it, style = LearnRunTheme.typography.body, color = colors.textStrong)
+                }
+            }
         }
     }
 }
