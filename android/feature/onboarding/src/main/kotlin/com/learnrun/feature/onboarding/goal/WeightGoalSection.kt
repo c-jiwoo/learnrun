@@ -75,8 +75,8 @@ data class WeightGoalInput(
  * 체중 줄이기 입력(T067, spec US4 AS1~AS4, FR-009~013). 현재 체중은 꼭 받고 목표 체중·기간은 비워 둘 수 있다.
  * Health Connect 최근 체중이 30~200kg 안이면 기본값으로 채운다. 주당 감량이 1kg을 넘으면 한 번만 알리고 다시 누르면 저장한다.
  *
- * 체중 목표는 004 후속 설계 전까지 목표 화면·설정에 붙이지 않는다(US4 진입 조건). `HealthWeightReader`가 Hilt에 아직 없어
- * `@HiltViewModel`을 붙이지 않았고, 화면에 붙일 때(T068) 주입을 연결한다.
+ * 체중 목표는 004 후속 설계 전까지 목표 화면·설정에 붙이지 않는다(US4 진입 조건). `HealthWeightReader`의 실제 바인딩은
+ * T085에서 준비하며, 화면에 붙일 때(T068) ViewModel의 Hilt 주입을 연결한다.
  */
 class WeightGoalViewModel(
     private val health: HealthWeightReader,
