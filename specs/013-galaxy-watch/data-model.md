@@ -25,6 +25,7 @@
 | `healthConnectHeartRate` | phone의 Health Connect 심박 읽기 권한 |
 | `healthConnectWeight` | phone의 Health Connect 체중 읽기 권한 |
 | `lastConnectedAt` | 마지막 연결 시각 |
+| `batteryPercent` | 선택한 워치가 마지막으로 보고한 배터리 잔량(0~100), 미보고·알 수 없음은 null |
 
 두 개 이상이면 마지막으로 연결한 지원 워치를 활성 node로 사용한다.
 

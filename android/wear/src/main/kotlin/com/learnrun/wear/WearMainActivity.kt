@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class WearMainActivity : ComponentActivity() {
-    private val statusPublisher by lazy { WearStatusPublisher(this) }
+    private val statusPublisher get() = (application as WearApplication).statusPublisher
     private val runController: WearRunController by lazy { WearWatchRuntime.get(this).runController }
 
     // phone 설정의 "워치에서 권한 허용"이 이 화면을 연다. 결과는 바로 phone에 올린다.
