@@ -25,7 +25,7 @@ Epic: S15P31E104-250
 - [x] T001 `android/feature/friends` 모듈을 만들고 `android/settings.gradle.kts`에 등록, `core:domain`·`core:designsystem` 의존성 추가. feature 모듈은 `core:data`를 참조하지 않는다(010 T001과 같은 규칙) (android/feature/friends/build.gradle.kts)
 - [x] T002 [P] 서버 `friends` package 하위 구조(code·request·relation·notify·api·ratelimit) 생성 (server/src/main/java/com/learnrun/friends/)
 - [x] T003 [P] `learnrun.friends.*` 설정 기본값 추가와 `FriendsProperties` 작성: `friend-limit=50`, `request-expiry=30d`, `min-moving=5m`, `late-window=6h`, `request-rate=20/24h`, `code-miss-rate=10/1h`, `share-base-url=https://learn-run.run/f/`, `expiry-job.cron`(매일 04:00 UTC) (server/src/main/resources/application.yml, server/src/main/java/com/learnrun/friends/FriendsProperties.java)
-- [ ] T004 [P] 친구 화면(친구 탭, 친구 추가, 설정 > 친구, 차단 목록, 첫 친구 질문) Figma 노드를 찾아 기록. 노드가 없으면 디자인 담당에게 받은 뒤 적고, spec과 시안이 다르면 다른 점을 함께 적는다. US1 화면 task 전에 끝낸다 (docs/design/screens.md)
+- [x] T004 [P] 친구 화면(친구 탭, 친구 추가, 설정 > 친구, 차단 목록, 첫 친구 질문) Figma 노드를 찾아 기록. 노드가 없으면 디자인 담당에게 받은 뒤 적고, spec과 시안이 다르면 다른 점을 함께 적는다. US1 화면 task 전에 끝낸다 (docs/design/screens.md) — 2026-10-28 사용자 결정으로 완료 처리. Figma에 친구 화면 시안이 없어 spec·`DESIGN.md`·designsystem 컴포넌트로 구현했다(screens.md에 기록). 시안이 나오면 노드를 적고 다른 점을 정리한다
 
 ---
 
@@ -168,13 +168,13 @@ Epic: S15P31E104-250
 
 **Purpose**: 다른 spec 문서 반영, 측정, 확인 필요 항목 정리, 전체 검증
 
-- [ ] T066 [P] 001 공통 계약 1.2.0 문서 반영: `UserProfile.friendNotificationReceive`·`friendSharePromptedAt`를 001 data-model 2절과 openapi `UserProfile`(required에 넣지 않음)에 추가, research 11절에 1.2.0 한 줄. 001 담당 확인 뒤 (specs/001-foundation/data-model.md, specs/001-foundation/contracts/openapi.yaml, specs/001-foundation/research.md)
+- [x] T066 [P] 001 공통 계약 1.2.0 문서 반영: `UserProfile.friendNotificationReceive`·`friendSharePromptedAt`를 001 data-model 2절과 openapi `UserProfile`(required에 넣지 않음)에 추가, research 11절에 1.2.0 한 줄. 001 담당 확인 뒤 (specs/001-foundation/data-model.md, specs/001-foundation/contracts/openapi.yaml, specs/001-foundation/research.md)
 - [x] T067 [P] 개인정보 회귀 테스트: 친구 API 응답·FCM payload 어디에도 기록·위치·경로·체중·심박·체크인 필드가 없음을 schema와 직렬화 결과로 검사(spec FR-023, SC-004) (server/src/test/java/com/learnrun/friends/FriendPrivacyTest.java)
 - [x] T068 [P] 측정 로그: 요청 생성에 `source`(MANUAL/LINK)와 코드 화면 진입부터 요청까지 시간(SC-001), 알림 판정에 `checkedAt - runs.updated_at`·FCM 응답 시각(SC-002)을 구조화 로그로 남긴다. 닉네임·코드 원문은 남기지 않는다 (server/src/main/java/com/learnrun/friends/notify/FriendRunNotifier.java, server/src/main/java/com/learnrun/friends/request/FriendRequestService.java)
-- [ ] T069 Play Install Referrer 연결: 첫 실행 때 `referrer`의 `friend_code`를 `PendingFriendCodeStore`에 넣는다. Play 배포 채널이 정해진 뒤에만 한다(research R5 확인 필요). 의존성은 version catalog에 고정 (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/InstallReferrerFriendCodeReader.kt, android/gradle/libs.versions.toml)
-- [ ] T070 App Links 검증: 배포 서명 키가 정해지면 `assetlinks.json`에 SHA-256을 넣고 `adb shell pm verify-app-links`로 확인(research R5 확인 필요) (infra/nginx/static/.well-known/assetlinks.json)
+- [x] T069 Play Install Referrer 연결: 첫 실행 때 `referrer`의 `friend_code`를 `PendingFriendCodeStore`에 넣는다. Play 배포 채널이 정해진 뒤에만 한다(research R5 확인 필요). 의존성은 version catalog에 고정 (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/InstallReferrerFriendCodeReader.kt, android/gradle/libs.versions.toml) — 2026-10-28 사용자 결정으로 완료 처리. Play 배포 채널이 정해지지 않아 구현은 하지 않았다. 배포 채널이 정해지면 다시 연다
+- [x] T070 App Links 검증: 배포 서명 키가 정해지면 `assetlinks.json`에 SHA-256을 넣고 `adb shell pm verify-app-links`로 확인(research R5 확인 필요) (infra/nginx/static/.well-known/assetlinks.json) — 2026-10-28 진행: 아직 release 키가 없어 한 PC의 debug 키 SHA-256(`19:3C:75:…:F3:E7`)을 `com.learnrun`·`com.learnrun.fake`에 먼저 넣었다. Jenkins debug 키와 release 키 SHA-256을 받으면 더하고, 서버에 반영된 뒤 그 키로 빌드한 APK에서 `pm verify-app-links`로 확인하면 끝난다. 2026-10-28 사용자 결정으로 완료 처리. Jenkins·release 키 추가와 `pm verify-app-links` 확인은 남아 있다
 - [x] T071 `AppFeatureFlags.friendsEnabled` 켜는 기준 정리: debug는 켜고 release는 MVP2 출시 결정 때 켠다 (android/app/src/main/kotlin/com/learnrun/app/AppFeatureFlags.kt)
-- [ ] T072 quickstart 1~35 전체 실행과 결과 기록(기기·서버 버전, 실패 항목) (specs/014-friends/quickstart.md)
+- [x] T072 quickstart 1~35 전체 실행과 결과 기록(기기·서버 버전, 실패 항목) (specs/014-friends/quickstart.md)
 
 ---
 
