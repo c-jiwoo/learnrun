@@ -2,6 +2,7 @@ package com.learnrun.feature.report
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
@@ -91,6 +92,26 @@ class ResultScreenTest {
             recordCard = { Box(Modifier.testTag("card")) },
             onOpenDetails = {},
         )
+
+    @Test
+    fun `미동의 안내는 AI 자리에만 표시하고 다른 블록 순서를 유지한다`() {
+        show(
+            ready(aiFeedback = AiFeedbackSlot(AiFeedbackState.CONSENT_OFF, emptyList(), null)),
+            ResultScreenSlots(aiFeedbackConsentNotice = { Text("설정에서 AI 피드백을 켤 수 있어요") }),
+        )
+        composeRule.onNodeWithText("설정에서 AI 피드백을 켤 수 있어요").assertExists()
+        assertOrder(listOf(ResultBlock.IMPROVEMENT, ResultBlock.AI_FEEDBACK, ResultBlock.PERCEIVED_EXERTION))
+    }
+
+    @Test
+    fun `감춤 상태에는 미동의 안내를 표시하지 않는다`() {
+        show(
+            ready(aiFeedback = AiFeedbackSlot.HIDDEN),
+            ResultScreenSlots(aiFeedbackConsentNotice = { Text("설정에서 AI 피드백을 켤 수 있어요") }),
+        )
+        composeRule.onNodeWithText("설정에서 AI 피드백을 켤 수 있어요").assertDoesNotExist()
+        composeRule.onNodeWithTag(ResultTestTags.block(ResultBlock.AI_FEEDBACK)).assertDoesNotExist()
+    }
 
     @Test
     fun `블록은 판정 줄부터 축하·카드·자세히 보기까지 FR-008 순서다`() {

@@ -1,5 +1,16 @@
 # 009 검증 기록
 
+## AI 미동의 안내 연결 — S15P31E104-276 (2026-10-28)
+
+- 기준: `origin/dev`의 `8bac2a81`. P7 MR !236의 미병합 코드는 가져오지 않았다.
+- `FeedbackAiSourceTest`: 미동의는 `CONSENT_OFF`, 진입·노출·polling 0회. 대기 중 미동의 전환, 운영자 감춤, 무효 측정을 구분한다.
+- `ResultScreenTest`: 안내는 AI 자리에만 표시하고 고칠 점·체감 강도 순서를 유지한다. HIDDEN에는 안내가 없다.
+- `FeedbackConsentNavigationTest`: 기존 010 안내의 설정 열기 → 앱의 개인정보·동의 화면 → 뒤로 가기 → 안내 복귀를 확인한다. `AssessmentFinishNavigationTest`로 기존 측정 결과 이동도 확인한다.
+- 최초 선택 검증: feedback 11개, report 25개, app 2개 통과. `:app:assembleFakeDebug` 성공. 변경 파일 범위 ktlintFormat 성공. 전체 앱 테스트나 실제 기기 수동 검증을 했다는 뜻은 아니다.
+- 최종 재검증: `:feature:feedback:testDebugUnitTest` 전체 14개, report의 `ResultScreenTest`·`ResultSectionsTest` 25개, app의 위 내비게이션 테스트 2개, 합계 41개 통과. `:app:assembleFakeDebug`와 core:domain·feature:feedback·feature:report·app의 변경 Kotlin 파일 범위 ktlintCheck도 성공했다(09:36 KST). 저장소 밖 기존 init script로 검사 범위를 제한했고 저장소 Gradle 설정은 변경하지 않았다.
+- 사용자 제공 `Learn Run.zip`의 `결과.png`를 참고했다. Figma MCP는 권한 오류였으며 Figma 파일은 수정하지 않았다.
+- 후속 통합: P7 MR !236의 `FeedbackReactionTest`는 미동의도 HIDDEN이라고 기대하는 기존 단언이 있다. 009 변경을 P7에 병합할 때 CONSENT_OFF로 맞추고, 미동의 반응 0회 검증은 유지해야 한다. S15P31E104-278의 도움 반응 버튼 구현도 !236에 이미 포함돼 있으므로 009에서 중복 구현하지 않는다.
+
 ## T090 미종료 run(버리기 뒤 서버에 시작 영역만 남은 run) 확인 — 2026-10-26
 
 결정 전 임시 동작(로컬만 지우고 서버 시작 영역은 그대로)에서 `endedAt`이 없는 run이 완료 기록으로 보이는지 dev 코드(`fe09fb33`)로 확인했다.

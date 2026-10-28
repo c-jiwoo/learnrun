@@ -32,9 +32,9 @@ class FeedbackAiSource
         override fun observe(runId: RunId): Flow<AiFeedbackSlot> =
             channelFlow {
                 val first = repository.observe(runId).first()
-                // 동의하지 않은 run과 무효 측정은 자리를 그리지 않고 진입도 남기지 않는다.
+                // 미동의 run은 안내만 보이고 반응·polling은 만들지 않는다. 무효 측정은 자리 자체가 없다.
                 if (first.hidesSlot()) {
-                    send(AiFeedbackSlot.HIDDEN)
+                    send(if (first == FeedbackView.ConsentOff) slot(AiFeedbackState.CONSENT_OFF) else AiFeedbackSlot.HIDDEN)
                     return@channelFlow
                 }
                 val deadline = repository.markResultOpened(runId, clock.now()).plus(RESULT_DISPLAY_LIMIT)
@@ -65,6 +65,10 @@ class FeedbackAiSource
                             } else {
                                 slot(AiFeedbackState.EXPIRED)
                             }
+                        }
+
+                        FeedbackView.ConsentOff -> {
+                            slot(AiFeedbackState.CONSENT_OFF)
                         }
 
                         else -> {

@@ -27,6 +27,37 @@ class FeedbackAiSourceTest {
     private val ready = FeedbackView.Ready(listOf("오늘 잘 달렸어요."), true, now, false)
 
     @Test
+    fun `미동의는 별도 안내 상태이고 진입과 노출 및 polling을 남기지 않는다`() =
+        runTest {
+            val repository = FakeFeedbackRepository(FeedbackView.ConsentOff)
+            FeedbackAiSource(repository, clock).observe(runId).test {
+                val slot = awaitItem()
+                assertEquals(AiFeedbackState.CONSENT_OFF, slot.state)
+                assertEquals(emptyList<String>(), slot.sentences)
+                assertEquals(null, slot.feedbackId)
+                awaitComplete()
+            }
+            assertEquals(emptyList<Instant>(), repository.opened)
+            assertEquals(emptyList<Instant>(), repository.shown)
+            assertEquals(emptyList<Instant>(), repository.pollingUntil)
+        }
+
+    @Test
+    fun `기다리는 중 미동의가 되면 안내로 바꾸고 운영자 감춤은 안내 없이 접는다`() =
+        runTest {
+            val repository = FakeFeedbackRepository(FeedbackView.Waiting)
+            FeedbackAiSource(repository, clock).observe(runId).test {
+                assertEquals(AiFeedbackState.WAITING, awaitItem().state)
+                repository.views.value = FeedbackView.ConsentOff
+                assertEquals(AiFeedbackState.CONSENT_OFF, awaitItem().state)
+                repository.views.value = FeedbackView.Empty(FeedbackEmptyReason.HIDDEN)
+                assertEquals(AiFeedbackState.EXPIRED, awaitItem().state)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(0, repository.shown.size)
+        }
+
+    @Test
     fun `진입 8초 안에 문장이 오면 READY로 바꾸고 노출을 한 번 남긴다`() =
         runTest {
             val repository = FakeFeedbackRepository(FeedbackView.Waiting)
