@@ -1281,6 +1281,7 @@ private fun PreRunStart(
         }
     // production은 013의 실제 연결 상태를 주입한다. 테스트 등 port가 없는 진입만 미페어링으로 본다.
     val watchFlow = remember(watchStatus) { watchStatus?.observe() ?: flowOf(WatchStatus.NOT_PAIRED) }
+    val watchBattery = remember(watchStatus) { watchStatus?.observeBatteryPercent() ?: flowOf(null) }
     val viewModel =
         viewModel(key = "prerun-$accountId") {
             PreRunViewModel(
@@ -1291,6 +1292,7 @@ private fun PreRunStart(
                     stages = stageFlow,
                     heartRateBasis = intervalHeartRateBasis,
                     watchStatuses = watchFlow,
+                    watchBattery = watchBattery,
                 ),
                 if (accountId != null && drafts != null) PreRunDraftSession(accountId, entry, drafts, clock, ids) else null,
                 startRun = if (controller != null && drafts != null) StartRun(controller, drafts, profiles) else null,

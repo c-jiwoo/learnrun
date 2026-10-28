@@ -12,10 +12,14 @@ enum class WatchStatus {
 
 interface WatchStatusProvider {
     fun observe(): Flow<WatchStatus>
+    fun observeBatteryPercent(): Flow<Int?> = flowOf(null)
 }
 ```
 
 - `observe()`는 구독 시점의 최신 상태와 이후 변경을 제공한다.
+- `observeBatteryPercent()`는 선택한 연결 워치가 마지막으로 보고한 0~100 잔량을 제공한다. 연결 끊김·미보고·잘못된 값은 null이며 0%로 바꾸지 않는다.
+- 상태 DataItem `/learnrun/watch/status`에 선택 키 `batteryPercent: Int`를 추가한다. 구형 워치의 키 누락은 허용하고 기존 명령 메시지 버전은 유지한다. 워치는 화면 복귀와 프로세스 실행 중 배터리 변경 방송을 받을 때 상태를 올린다.
+- 005의 WATCH 선택에서만 20% 미만이면 “워치 배터리가 부족해요”를 표시한다. 시작을 차단하지 않으며 PHONE·PHONE_WATCH와 알 수 없는 잔량에서는 이 안내를 표시하지 않는다. 잔량은 마지막 보고값이며 지속적인 통신이나 실시간 갱신을 보장하지 않는다.
 - 005는 이 상태로 `PHONE_WATCH`와 `WATCH`의 선택 가능 여부와 잠금 문구를 결정한다.
 - `UserProfile.watchConnected`는 저장된 연결 이력이며 이 Flow를 대신하지 않는다.
 - 실제 기기 탐색, 앱 설치 확인, 권한 조회는 후속 013 adapter 책임이다.

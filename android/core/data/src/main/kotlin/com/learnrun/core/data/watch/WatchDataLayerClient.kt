@@ -8,6 +8,7 @@ import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import com.learnrun.core.domain.model.GrantState
+import com.learnrun.core.domain.watch.WatchBatteryPolicy
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -26,6 +27,7 @@ object WatchDataLayerPaths {
     const val KEY_SDK_INT = "sdkInt"
     const val KEY_EXERCISE_PERMISSION = "exercisePermission"
     const val KEY_UPDATED_AT = "updatedAt"
+    const val KEY_BATTERY_PERCENT = "batteryPercent"
 
     // PHONE_WATCH 명령·ACK·시각 보정·실시간 packet. 본문은 WatchMessageCodec 형식이다.
     const val MESSAGE_PATH = "/learnrun/watch/message"
@@ -43,6 +45,7 @@ data class WatchDeviceReport(
     val model: String,
     val wearSdkInt: Int,
     val exercisePermission: GrantState,
+    val batteryPercent: Int? = null,
 )
 
 /** phone 쪽 Data Layer 읽기. 실제 구현은 [GmsWatchDataLayerClient]이고 테스트는 대역을 쓴다. */
@@ -93,6 +96,17 @@ class GmsWatchDataLayerClient(
                     nodeId = nodeId,
                     model = map.getString(WatchDataLayerPaths.KEY_MODEL).orEmpty(),
                     wearSdkInt = map.getInt(WatchDataLayerPaths.KEY_SDK_INT),
+                    batteryPercent =
+                        WatchBatteryPolicy.validPercent(
+                            if (map.containsKey(
+                                    WatchDataLayerPaths.KEY_BATTERY_PERCENT,
+                                )
+                            ) {
+                                map.getInt(WatchDataLayerPaths.KEY_BATTERY_PERCENT)
+                            } else {
+                                null
+                            },
+                        ),
                     exercisePermission =
                         if (map.getBoolean(WatchDataLayerPaths.KEY_EXERCISE_PERMISSION)) GrantState.GRANTED else GrantState.DENIED,
                 )
