@@ -8,7 +8,8 @@
 | Tailscale | 호스트(apt) | 호스트 이름 `k15e104`(`k15e104.tail27f35d.ts.net`) |
 | Jenkins | Docker | `jenkins/` (host network, Tailscale IP:8081에서만 listen. UI는 tailnet에서 `http://k15e104:8081/jenkins/`, 공개는 nginx의 webhook 경로만) |
 | PostgreSQL 16 + API 서버 | Docker | `dev-server/` (API 127.0.0.1:8080 → 공개 `/api/`, PostgreSQL은 tailnet에서 `k15e104:5432`) |
-| 로그 검색(Loki·Alloy·Grafana) | Docker | `observability/` (Grafana는 tailnet에서 `http://k15e104:3001/`, Loki는 포트를 열지 않음) |
+| 로그·지표·알림(Loki·Alloy·Grafana·Prometheus·exporter) | Docker | `observability/` (Grafana만 tailnet에서 `http://k15e104:3001/`, 나머지는 포트를 열지 않음) |
+| 어드민 웹(016) | Docker + `tailscale serve` | `admin-web/` (127.0.0.1:3100에만 publish, tailnet에서 `https://k15e104.tail27f35d.ts.net/admin`) |
 
 - Jenkins 플러그인은 `jenkins/plugins.txt`에서 관리한다. job 화면의 Stage View와 빌드 화면의 Pipeline Graph로 단계별 진행을 보고, Android lint·컴파일 경고는 빌드 화면의 Warnings에 모인다. 지표는 tailnet에서 `http://k15e104:8081/jenkins/prometheus/`로 본다.
 - 도메인은 두 개다(2026-10-27). 둘 다 같은 EC2(`13.125.35.141`)를 가리킨다.
@@ -19,7 +20,7 @@
 - 공개는 nginx(80·443)의 `/api/`와 GitLab webhook 경로(`/jenkins/project/`, POST만)뿐이다.
 - ufw: 기본 차단(`default deny incoming`)에 공개 인터페이스는 22·80·443, `tailscale0`은 전부 허용한다. Jenkins는 ufw와 별개로 Tailscale IP에만 listen한다.
 - Docker가 publish한 포트는 ufw를 거치지 않는다. 그래서 기본 publish 주소를 `127.0.0.1`로 두고(`/etc/docker/daemon.json`의 `"ip"`), 관리 포트는 Tailscale IP(`100.117.255.125`)에만 publish한다. 부팅 때 그 IP가 먼저 있어야 하므로 Docker는 tailscaled 다음에 뜬다(`systemd/docker-after-tailscale.conf`).
-- 서버에서만 만드는 파일: `jenkins/jenkins.env`, `dev-server/server.env`, `observability/observability.env`. 각 `.example`을 복사해 채운다.
+- 서버에서만 만드는 파일: `jenkins/jenkins.env`, `dev-server/server.env`, `observability/observability.env`, `observability/postgres-exporter.env`, `admin-web/admin-web.env`. 각 `.example`을 복사해 채운다.
 
 ## 보안 경계
 
@@ -202,6 +203,66 @@ docker exec learnrun-observability-prometheus-1 wget -qO- 'http://localhost:9090
 
 - 기본 경로가 `learnrun_default` 쪽이면(gateway가 다르면) 같은 규칙을 그 bridge 이름(`docker network inspect learnrun_default -f '{{.Id}}' | cut -c1-12` 앞에 `br-`)으로 하나 더 넣는다.
 - 연결은 되는데 `403`이면 네트워크가 아니라 Jenkins prometheus 플러그인의 인증 설정(Manage Jenkins → System → Prometheus, "Enable authentication for prometheus end-point")을 본다.
+
+## 어드민 웹(016)
+
+운영자 콘솔이다. 컨테이너는 `127.0.0.1:3100`에만 publish하고 호스트의 `tailscale serve`가 tailnet에만 HTTPS로 연다(specs/016-admin-console research R1~R3). 로그인 화면은 없다. `tailscale serve`가 요청에 붙이는 `Tailscale-User-Login`(tailnet 로그인 이메일)을 어드민 웹이 서버 `POST /api/v1/admin/auth/tailnet`에 넘기고, 서버는 두 값을 확인한다.
+
+- 요청 헤더 `X-Admin-Web-Secret`이 `LEARNRUN_OPERATOR_WEB_SECRET`과 같다(어드민 웹의 `ADMIN_WEB_SECRET`). 비었거나 다르면 401.
+- login(소문자)이 `LEARNRUN_OPERATOR_LOGINS`(쉼표로 여러 개)에 있다. 없으면 403("운영자 권한이 없어요").
+
+공개 nginx는 `/api/v1/admin/`을 404로 막는다. 운영자 API는 어드민 웹이 docker 네트워크(`server:8080`)로만 부른다.
+
+### 처음 한 번
+
+```bash
+cd /home/ubuntu/workspace/S15P31E104/infra
+# 1) 공유 비밀값. 서버와 어드민 웹에 같은 값을 넣는다(값을 화면에 찍지 않는다).
+grep -q '^LEARNRUN_OPERATOR_WEB_SECRET=.' dev-server/server.env || {
+  sed -i '/^LEARNRUN_OPERATOR_WEB_SECRET=/d' dev-server/server.env
+  echo "LEARNRUN_OPERATOR_WEB_SECRET=$(openssl rand -hex 32)" >> dev-server/server.env
+}
+cp -n admin-web/admin-web.env.example admin-web/admin-web.env
+sed -i "s|^ADMIN_WEB_SECRET=.*|ADMIN_WEB_SECRET=$(grep ^LEARNRUN_OPERATOR_WEB_SECRET= dev-server/server.env | cut -d= -f2-)|" admin-web/admin-web.env
+
+# 2) 운영자 허용 목록. tailnet 로그인 이메일을 쉼표로 적는다(tailscale status --json | jq -r '.User[].LoginName').
+grep -q '^LEARNRUN_OPERATOR_LOGINS=' dev-server/server.env || echo 'LEARNRUN_OPERATOR_LOGINS=' >> dev-server/server.env
+sed -i 's|^LEARNRUN_OPERATOR_LOGINS=.*|LEARNRUN_OPERATOR_LOGINS=<login1>,<login2>|' dev-server/server.env
+
+# 3) 서버가 새 env를 읽게 다시 만든다(Jenkins 배포도 같은 server.env를 읽는다).
+cd dev-server && docker compose -p learnrun up -d server && cd ..
+
+# 4) 어드민 웹 이미지 빌드·기동, tailnet에만 공개
+cd admin-web && docker compose --env-file admin-web.env up -d --build && cd ..
+sudo tailscale serve --bg --https=443 http://127.0.0.1:3100
+tailscale serve status                                    # https://k15e104.tail27f35d.ts.net → http://127.0.0.1:3100
+```
+
+- 확인: `ss -ltnp | grep 3100`이 `127.0.0.1:3100`만 보이고, `curl -s -o /dev/null -w '%{http_code}\n' https://learn-run.run/api/v1/admin/me`가 404다. tailnet 기기에서 `https://k15e104.tail27f35d.ts.net/admin`을 열면 바로 첫 화면이 나온다.
+- 두 비밀값이 같은지는 값을 찍지 않고 해시로 본다: `for f in dev-server/server.env admin-web/admin-web.env; do grep -E '^(LEARNRUN_OPERATOR_WEB_SECRET|ADMIN_WEB_SECRET)=' $f | cut -d= -f2- | sha256sum; done`
+- `tailscale serve` 설정은 tailscaled가 저장해 재부팅 뒤에도 남는다. 끄려면 `sudo tailscale serve --https=443 off`.
+
+### 운영자 추가·제외, 비밀값 교체
+
+- 추가·제외: `dev-server/server.env`의 `LEARNRUN_OPERATOR_LOGINS`를 고치고 `docker compose -p learnrun up -d server`. 목록에서 빠진 운영자는 세션이 남아 있어도 다음 요청부터 401이다.
+- 비밀값 교체: 1)을 값만 새로 넣어 다시 하고 서버와 어드민 웹(`docker compose --env-file admin-web.env up -d`)을 둘 다 다시 띄운다. 이미 발급된 운영자 세션은 그대로 쓰인다.
+- `web/`을 고친 뒤에는 Jenkins가 검사만 하므로 EC2에서 `git pull` 뒤 4)의 `docker compose ... up -d --build`를 다시 한다.
+
+## 메모리 확인과 관측 스택 이전(R11)
+
+관측 스택 메모리 상한 합은 약 1.2GB다(Loki 256m, Alloy 192m, Prometheus 384m, Grafana 256m, node-exporter 64m, postgres-exporter 64m). 어드민 웹은 256m다. 016 SC-008은 CI 빌드 중 남은 메모리가 1GB 아래로 떨어지는 시간이 하루 10분을 넘지 않는 것이다.
+
+```bash
+docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}'   # 각 컨테이너가 상한 안에 있는지
+free -m
+grep -E '서버 메모리 여유' /home/ubuntu/workspace/S15P31E104/infra/watchdog/log/watchdog.log | tail -20   # 1GB 아래로 떨어진 시각과 회복 시각
+```
+
+- Grafana Explore → Prometheus에서 최근 하루 동안 1GB 아래였던 분: `sum_over_time((node_memory_MemAvailable_bytes < bool 1073741824)[1d:30s]) / 2`
+- 이 값이 며칠 이어서 10분을 넘으면 Loki·Prometheus·Grafana를 다른 tailnet 장비로 옮긴다(research R11).
+  1. 새 장비에 이 저장소를 받고 `infra/observability`에서 loki·prometheus·grafana만 띄운다(`docker compose up -d loki prometheus grafana`). Grafana는 그 장비의 Tailscale IP에 publish한다(`OBS_BIND_IP`).
+  2. EC2에는 alloy·node-exporter·postgres-exporter만 남긴다. Alloy의 Loki 주소를 새 장비로 바꾸고, Prometheus는 새 장비에서 EC2의 exporter·서버 관리 포트를 긁어야 하므로 그 포트들을 EC2 Tailscale IP에 publish한다(공개 인터페이스에는 열지 않는다).
+  3. 데이터(Loki 14일·Prometheus 15일)는 옮기지 않고 새로 쌓는다. 옮긴 뒤 어드민 시스템 정보의 Grafana 바로가기(`LEARNRUN_ADMIN_GRAFANA_URL`)를 새 주소로 바꾼다.
 
 ## 배포와 되돌리기
 
