@@ -3,7 +3,8 @@
 // 이 파일은 항상 dev의 것을 쓴다(infra/jenkins/casc/casc.yaml). 코드는 아래 '체크아웃'에서 MR 소스 브랜치나 dev를 받는다.
 // - android/ 변경: Android lint·ktlint·단위 테스트·:app·:wear assemble
 // - server/ 변경: 서버 spotlessCheck·test(Testcontainers)
-// - shared/·Jenkinsfile 변경, 또는 비교 기준을 못 찾으면: 둘 다
+// - web/ 변경: pnpm install --frozen-lockfile·lint·typecheck·format:check·build(배포는 하지 않는다. 어드민 웹은 infra/admin-web)
+// - shared/ 변경: android·server, Jenkinsfile 변경이나 비교 기준을 못 찾으면: 셋 다
 // - dev push: 위에 더해 서버는 개발 서버에 배포하고, 앱은 APK를 artifact로 남긴다.
 // - 같은 조합(MR은 소스 커밋+dev 커밋, dev push는 dev 커밋)이 이미 성공했으면 빌드를 건너뛴다.
 //   dev push는 마지막으로 성공한 dev 커밋부터 지금까지 바뀐 것을 보므로, 중간 빌드를 건너뛰어도 변경이 빠지지 않는다.
@@ -12,6 +13,7 @@ import groovy.json.JsonOutput
 // 아래 함수에서도 읽으므로 script 전역(@Field)으로 둔다.
 @groovy.transform.Field boolean runAndroid = false
 @groovy.transform.Field boolean runServer = false
+@groovy.transform.Field boolean runWeb = false
 @groovy.transform.Field boolean isDevPush = false
 @groovy.transform.Field boolean skipBuild = false
 // 성공한 빌드 조합을 남기는 곳. 키는 MR이면 mr-<iid>, dev push면 dev.
@@ -85,12 +87,13 @@ def commentFailure(String result) {
         return
     }
     def summary = sh(returnStdout: true, script: '''
-        for f in build-android.log build-server.log; do
+        for f in build-android.log build-server.log build-web.log; do
             [ -f "$f" ] || continue
             echo "### $(basename "$f" .log | sed 's/build-//')"
             grep -E " > .* FAILED$" "$f" | sed 's/^/- /' | head -10
             grep -A2 "What went wrong" "$f" | grep -vE "What went wrong|^--$|^$" | head -6
             grep -E "^e: file|Lint found [0-9]+ error|ktlint.*(error|violation)|spotless.*violations" "$f" | head -15
+            grep -E "error TS[0-9]+|^ +[0-9]+:[0-9]+ +error|^\\[warn\\] |Failed to compile|Type error|ERR_PNPM" "$f" | head -15
         done
     ''').trim()
     def stages = failedStages ? failedStages.join(', ') : '알 수 없음'
@@ -168,7 +171,7 @@ def notifyMattermost(String result) {
         def what = isMr()
             ? "[MR !${env.gitlabMergeRequestIid} ${env.gitlabMergeRequestTitle}](${project}/-/merge_requests/${env.gitlabMergeRequestIid})"
             : "${env.gitlabSourceBranch ?: '수동 실행'} push" + (env.GIT_COMMIT ? " [${env.GIT_COMMIT.substring(0, 8)}](${project}/-/commit/${env.GIT_COMMIT})" : '')
-        def modules = [runAndroid ? 'android' : null, runServer ? 'server' : null].findAll { it }.join(', ') ?: '빌드 대상 없음'
+        def modules = [runAndroid ? 'android' : null, runServer ? 'server' : null, runWeb ? 'web' : null].findAll { it }.join(', ') ?: '빌드 대상 없음'
         def deployed = isDevPush && runServer ? (result == 'SUCCESS' ? ' / 개발 서버 배포 완료' : ' / 배포 실패 시 이전 버전 유지') : ''
         // 링크는 단계별 진행을 바로 보이는 Pipeline Overview(pipeline-graph-view의 stages)로 보낸다.
         def overview = "[Pipeline Overview #${env.BUILD_NUMBER}](${env.BUILD_URL}stages/)"
@@ -224,7 +227,7 @@ pipeline {
                                              credentialsId: 'gitlab-clone', refspec: '+refs/heads/*:refs/remotes/origin/*']]])
                     env.GIT_COMMIT = scmVars.GIT_COMMIT
                     // 이전 빌드의 Gradle 출력이 실패 댓글에 섞이지 않게 지운다.
-                    sh 'rm -f build-android.log build-server.log'
+                    sh 'rm -f build-android.log build-server.log build-web.log'
                 }
             }
         }
@@ -241,13 +244,16 @@ pipeline {
                         echo '비교 기준을 찾지 못해 전체를 빌드한다.'
                         runAndroid = true
                         runServer = true
+                        runWeb = true
                     } else {
                         def paths = files ? files.split('\n') as List : []
                         def both = paths.any { it.startsWith('shared/') || it == 'Jenkinsfile' }
                         runAndroid = both || paths.any { it.startsWith('android/') }
                         runServer = both || paths.any { it.startsWith('server/') }
+                        // web/은 shared/를 쓰지 않는다. Jenkinsfile이 바뀌면 이 단계도 같이 돌려 본다.
+                        runWeb = paths.any { it.startsWith('web/') || it == 'Jenkinsfile' }
                     }
-                    echo "android=${runAndroid}, server=${runServer}, devPush=${isDevPush}"
+                    echo "android=${runAndroid}, server=${runServer}, web=${runWeb}, devPush=${isDevPush}"
                     if (!skipBuild) {
                         notifyMattermost('STARTED')
                     }
@@ -312,6 +318,33 @@ pipeline {
                         }
                         always {
                             junit allowEmptyResults: true, testResults: 'server/build/test-results/test/TEST-*.xml'
+                        }
+                    }
+                }
+
+                // Node 22·pnpm은 Jenkins 이미지(infra/jenkins/Dockerfile)에 있다. node_modules·.next는 workspace에 남겨 다음 빌드가 다시 쓴다.
+                stage('Web') {
+                    when { expression { runWeb } }
+                    environment {
+                        NEXT_TELEMETRY_DISABLED = '1'
+                    }
+                    steps {
+                        dir('web') {
+                            sh '''#!/bin/bash
+                                set -eo pipefail
+                                {
+                                    pnpm install --frozen-lockfile
+                                    pnpm lint
+                                    pnpm typecheck
+                                    pnpm format:check
+                                    pnpm build
+                                } 2>&1 | tee ../build-web.log
+                            '''
+                        }
+                    }
+                    post {
+                        failure {
+                            script { failedStages << 'Web' }
                         }
                     }
                 }

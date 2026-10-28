@@ -2,17 +2,7 @@
   "version": "input-items-v1",
   "description": "AI 피드백 입력 요약 항목과 그 항목을 고지한 001 AI_FEEDBACK 동의 문구 버전(specs/010-ai-feedback research R3·R4). 키는 FeedbackInput 필드 이름과 같다. 항목을 늘리면 001 동의 문구 버전도 올린다.",
   "consentKind": "AI_FEEDBACK",
-  "consentTextVersion": "1.0.0",
-  "pendingConsentUpdate": {
-    "reason": "clarify(2026-10-22)로 인터벌 결과 항목을 더했다. 001 AI_FEEDBACK 문구(1.0.0)에 아직 없으므로 001이 문구를 고치고 버전을 올리면 consentTextVersion을 그 버전으로 바꾸고 이 묶음을 지운다. 그 전에는 운영 환경 생성을 켜지 않는다.",
-    "keys": [
-      "intervalFastAverageRatio",
-      "intervalPassed",
-      "intervalFinishedSegments",
-      "intervalPlannedSegments",
-      "intervalCompleted"
-    ]
-  },
+  "consentTextVersion": "1.1.0",
   "items": [
     {"key": "runKind", "group": "달리기", "label": "달리기 종류"},
     {"key": "stageNumber", "group": "달리기", "label": "스테이지 번호"},

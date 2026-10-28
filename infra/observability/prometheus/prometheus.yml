@@ -25,7 +25,9 @@ scrape_configs:
     static_configs:
       - targets: ["postgres-exporter:9187"]
 
-  # Jenkins prometheus 플러그인(infra/jenkins/plugins.txt). Jenkins는 host network라 Tailscale IP로 붙는다.
+  # Jenkins prometheus 플러그인(infra/jenkins/plugins.txt). Jenkins는 host network로 Tailscale IP에서만 듣는다.
+  # 이 연결은 docker bridge에서 호스트로 들어가므로 ufw에 docker 대역(172.16.0.0/12)에서 8081을 여는 규칙이 있어야 한다(infra/README.md "Jenkins 지표(ufw)").
+  # 규칙이 없으면 패킷이 버려져 "context deadline exceeded"로 down이 된다(infra/README.md).
   - job_name: jenkins
     metrics_path: /jenkins/prometheus/
     static_configs:

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.assessment.AssessmentPlanFactory
 import com.learnrun.core.domain.common.DomainResult
@@ -62,7 +63,7 @@ class PreRunScreenSkeletonTest {
         val plan = PreRunPlans.ready(SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 1, clock, owner))
         render(PreRunState(PreRunScreenMode.STAGE, todayPlan = plan, selection = RunSelection(RunSlotKind.MAINTENANCE)))
 
-        composeRule.onNodeWithText("선택 패널 MAINTENANCE").assertIsDisplayed()
+        composeRule.onNodeWithText("선택 패널 MAINTENANCE").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(PreRunTestTags.MAP).assertExists()
         composeRule.onNodeWithTag(PreRunTestTags.CHECK_IN).assertExists()
         composeRule.onNodeWithTag(PreRunTestTags.RUN_MODE).assertExists()

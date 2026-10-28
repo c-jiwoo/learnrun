@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 카운트다운 링. Figma 220:18 SVG를 그대로 옮겼다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="196dp"
+    android:height="196dp"
+    android:viewportWidth="196"
+    android:viewportHeight="196">
+    <path
+        android:fillColor="#C3CCF2"
+        android:pathData="M98,190C145.496,190 184,151.496 184,104C184,56.5035 145.496,18 98,18C50.5035,18 12,56.5035 12,104C12,151.496 50.5035,190 98,190Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M98,182C145.496,182 184,143.496 184,96C184,48.5035 145.496,10 98,10C50.5035,10 12,48.5035 12,96C12,143.496 50.5035,182 98,182Z" />
+    <path
+        android:pathData="M172,96C172,136.869 138.869,170 98,170C57.1309,170 24,136.869 24,96C24,55.1309 57.1309,22 98,22C138.869,22 172,55.1309 172,96Z"
+        android:strokeWidth="10"
+        android:strokeColor="#EEF1F8" />
+    <path
+        android:pathData="M83.558,23.4085C88.2289,22.4845 93.0579,22 98,22C102.942,22 107.771,22.4845 112.442,23.4085M25.4085,81.558C24.4845,86.2289 24,91.0579 24,96C24,100.942 24.4845,105.771 25.4085,110.442M83.558,168.591C88.2289,169.516 93.0579,170 98,170C102.942,170 107.771,169.516 112.442,168.591M170.591,110.442C171.516,105.771 172,100.942 172,96C172,91.0579 171.516,86.2289 170.591,81.558"
+        android:strokeWidth="10"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="172"
+                android:endY="22"
+                android:startX="24"
+                android:startY="170"
+                android:type="linear">
+                <item
+                    android:color="#5C76FF"
+                    android:offset="0" />
+                <item
+                    android:color="#7C4DFF"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

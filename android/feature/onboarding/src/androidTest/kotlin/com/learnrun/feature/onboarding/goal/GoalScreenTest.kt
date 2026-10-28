@@ -3,6 +3,7 @@ package com.learnrun.feature.onboarding.goal
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -66,7 +67,8 @@ class GoalScreenTest {
         setGoal(Experience.CURRENT)
 
         tag(GoalTestTags.axis(Axis.DISTANCE)).assertIsSelected()
-        composeRule.onNodeWithTag(GoalTestTags.axis(Axis.WEIGHT)).assertDoesNotExist()
+        // 체중 카드는 Figma 208대로 보이지만 추천으로 미리 고르지 않는다(체중 목표 저장은 아직 없다).
+        tag(GoalTestTags.axis(Axis.WEIGHT)).assertIsNotSelected()
     }
 
     @Test

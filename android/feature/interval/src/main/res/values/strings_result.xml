@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 009 결과 화면 인터벌 섹션(FR-020~022). 점수·별은 쓰지 않는다. -->
-    <string name="interval_result_title">인터벌 결과</string>
+    <string name="interval_result_title">구간별 기록</string>
     <string name="interval_result_fast_bar">빠른 %1$d</string>
     <string name="interval_result_recovery_bar">회복 %1$d</string>
     <string name="interval_result_run_bar">달리기 %1$d</string>

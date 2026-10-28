@@ -100,10 +100,15 @@ class FakeRunSessionStore(
 class RecordingVoice : VoiceGuidance {
     val requests = mutableListOf<GuidanceRequest>()
     val spokenLogs = mutableListOf<VoiceLog>()
+
+    // 실제 큐는 진행 중 snapshot이 없을 때 온 요청을 NO_SESSION으로 버린다. 그런 요청을 따로 남긴다.
+    var sessionActive: () -> Boolean = { true }
+    val withoutSession = mutableListOf<GuidanceRequest>()
     private var ticket = 0L
 
     override fun request(req: GuidanceRequest): GuidanceTicket {
         requests += req
+        if (!sessionActive()) withoutSession += req
         return GuidanceTicket(++ticket)
     }
 
@@ -196,6 +201,7 @@ class EngineHarness(
     val engine: RunEngine
 
     init {
+        voice.sessionActive = { holder.snapshot.value != null }
         holder.events.onEach { events += it }.launchIn(scope)
         holder.samples.onEach { samples += it }.launchIn(scope)
         engine =

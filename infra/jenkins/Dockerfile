@@ -2,6 +2,7 @@
 # - JDK 21: 서버 빌드와 Android Gradle 실행에 같이 쓴다.
 # - Docker CLI: 호스트 Docker socket으로 Testcontainers와 서버 이미지 빌드·배포를 한다.
 # - Android SDK: compileSdk 플랫폼·build-tools·platform-tools.
+# - Node.js 22·pnpm: web/ 검사(lint·typecheck·format:check·build). web/Dockerfile과 같은 Node 22를 쓴다.
 FROM jenkins/jenkins:lts-jdk21
 
 USER root
@@ -15,6 +16,17 @@ RUN apt-get update \
  && apt-get update \
  && apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin docker-compose-plugin \
  && rm -rf /var/lib/apt/lists/*
+
+# pnpm 버전은 web/package.json의 packageManager와 맞춘다.
+ARG PNPM_VERSION=11.10.0
+RUN curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
+ && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" \
+    > /etc/apt/sources.list.d/nodesource.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends nodejs \
+ && rm -rf /var/lib/apt/lists/* \
+ && npm install -g pnpm@${PNPM_VERSION} \
+ && npm cache clean --force
 
 ENV ANDROID_HOME=/opt/android-sdk
 ENV ANDROID_SDK_ROOT=/opt/android-sdk
