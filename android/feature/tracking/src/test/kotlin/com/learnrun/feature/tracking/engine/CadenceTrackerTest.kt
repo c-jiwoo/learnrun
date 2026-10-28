@@ -112,4 +112,108 @@ class CadenceTrackerTest {
         assertEquals(start.plusSeconds(1), tracker.heartRateSamples!!.single().at)
         assertEquals(null, tracker.currentHeartRate)
     }
+
+    @Test
+    fun `심박과 케이던스가 따로 와도 도착 순서와 관계없이 각각 유지한다`() {
+        for (heartRateFirst in listOf(true, false)) {
+            val tracker = watchTracker()
+            tracker.tick(0, start, excluded = false)
+            val heartRate = WatchLiveSample(4 * second, null, 150)
+            val cadence = WatchLiveSample(5 * second, 176.0, null)
+            val events = if (heartRateFirst) listOf(heartRate, cadence) else listOf(cadence, heartRate)
+            events.forEach(tracker::onWatch)
+
+            tracker.tick(5 * second, start.plusSeconds(5), excluded = false)
+
+            assertEquals(150, tracker.currentHeartRate)
+            assertEquals(176.0, tracker.currentSpm)
+            assertEquals(listOf(150), tracker.heartRateSamples!!.map { it.bpm })
+            assertEquals(start.plusSeconds(4), tracker.heartRateSamples!!.single().at)
+            assertEquals(176.0, tracker.samples.single().spm)
+        }
+    }
+
+    @Test
+    fun `tick 사이에 심박이 여러 번 와도 최신 측정값 하나만 한 번 저장한다`() {
+        val tracker = watchTracker()
+        tracker.onWatch(WatchLiveSample(3 * second, null, 152))
+        tracker.onWatch(WatchLiveSample(second, null, 150))
+        val untrusted = WatchLiveSample(2 * second, null, 250, trusted = false)
+        tracker.onWatch(untrusted)
+        tracker.onWatch(untrusted)
+        tracker.onWatch(WatchLiveSample(3 * second, 176.0, null))
+
+        tracker.tick(3 * second, start.plusSeconds(3), excluded = false)
+        tracker.onWatch(untrusted)
+        tracker.tick(4 * second, start.plusSeconds(4), excluded = false)
+
+        val recorded = tracker.heartRateSamples!!
+        assertEquals(listOf(152), recorded.map { it.bpm })
+        assertEquals(listOf(start.plusSeconds(3)), recorded.map { it.at })
+        assertEquals(listOf(true), recorded.map { it.trusted })
+        assertEquals(152, tracker.currentHeartRate)
+    }
+
+    @Test
+    fun `새 케이던스는 심박 유효 시간을 늘리지 않고 새 심박도 케이던스 유효 시간을 늘리지 않는다`() {
+        val tracker = watchTracker()
+        tracker.onWatch(WatchLiveSample(0, 176.0, 150))
+        tracker.tick(0, start, excluded = false)
+        tracker.onWatch(WatchLiveSample(4 * second, 178.0, null))
+        tracker.tick(5 * second, start.plusSeconds(5), excluded = false)
+        tracker.tick(6 * second, start.plusSeconds(6), excluded = false)
+        assertEquals(null, tracker.currentHeartRate)
+        assertEquals(178.0, tracker.currentSpm)
+
+        tracker.onWatch(WatchLiveSample(9 * second, null, 152))
+        tracker.tick(10 * second, start.plusSeconds(10), excluded = false)
+
+        assertEquals(152, tracker.currentHeartRate)
+        assertEquals(null, tracker.currentSpm)
+        assertEquals(listOf(150, 152), tracker.heartRateSamples!!.map { it.bpm })
+        assertEquals(1, tracker.samples.size)
+    }
+
+    @Test
+    fun `늦게 도착한 과거 값은 최신 화면 값을 되돌리지 않는다`() {
+        val tracker = watchTracker()
+        tracker.tick(0, start, excluded = false)
+        tracker.onWatch(WatchLiveSample(5 * second, 178.0, 152))
+        tracker.onWatch(WatchLiveSample(second, 170.0, 150))
+        tracker.tick(5 * second, start.plusSeconds(5), excluded = false)
+
+        assertEquals(152, tracker.currentHeartRate)
+        assertEquals(178.0, tracker.currentSpm)
+        assertEquals(listOf(152), tracker.heartRateSamples!!.map { it.bpm })
+    }
+
+    @Test
+    fun `미래 시각 심박은 시각이 될 때까지 보류하고 30초 넘게 늦은 심박은 실시간 저장에서 제외한다`() {
+        val tracker = watchTracker()
+        tracker.onWatch(WatchLiveSample(10 * second, null, 150))
+        tracker.tick(5 * second, start.plusSeconds(5), excluded = false)
+        assertEquals(null, tracker.currentHeartRate)
+        assertTrue(tracker.heartRateSamples!!.isEmpty())
+
+        tracker.tick(10 * second, start.plusSeconds(10), excluded = false)
+        assertEquals(150, tracker.currentHeartRate)
+        assertEquals(1, tracker.heartRateSamples!!.size)
+
+        tracker.onWatch(WatchLiveSample(11 * second, null, 152))
+        tracker.tick(42 * second, start.plusSeconds(42), excluded = false)
+        assertEquals(null, tracker.currentHeartRate)
+        assertEquals(listOf(150), tracker.heartRateSamples!!.map { it.bpm })
+    }
+
+    @Test
+    fun `심박만 계속 들어와도 워치 연결 끊김으로 보지 않는다`() {
+        val tracker = watchTracker()
+        for (s in 0L..60L) {
+            tracker.onWatch(WatchLiveSample(s * second, null, 150))
+            tracker.tick(s * second, start.plusSeconds(s), excluded = false)
+        }
+        assertFalse(tracker.watchDisconnected)
+        assertEquals(null, tracker.currentSpm)
+        assertEquals(61, tracker.heartRateSamples!!.size)
+    }
 }
