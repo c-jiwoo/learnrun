@@ -69,6 +69,7 @@ Epic: S15P31E104-82
 - [x] T186 Jenkins 빌드 단계(Android·Server·Web)를 병렬 대신 순서대로 돌리고, Android 단계가 끝나면 Gradle daemon을 바로 내린다. 병렬 빌드가 메모리를 넘겨 OOM이 세 번 났다(2026-10-28) (T137 변경) (Jenkinsfile) (S15P31E104-317)
 - [x] T187 Jenkins 재시작 절차에 quietDown 중 기다리던 빌드는 재시작 뒤 옛 Jenkinsfile로 이어 도니 미리 중단하고 `/jenkins`를 다시 단다고 적는다 (T137 변경) (infra/README.md) (S15P31E104-319)
 - [ ] T189 Jenkins Android 빌드 메모리를 줄인다: 검사를 코드 스타일·단위 테스트·lint·APK 단계별 Gradle 실행으로 나누고, lint는 변형 하나(fakeDebug·debug)만, MR이 feature·app·wear·prototype src만 바꿨으면 그 모듈(+:app)만 검사하고, `--max-workers=2`와 Kotlin in-process 컴파일로 돌린다. 순차 빌드 뒤에도 Android 단계만으로 Jenkins 9g를 넘겨 OOM이 났다(2026-10-28) (T137 변경) (Jenkinsfile) (S15P31E104-329)
+- [ ] T190 배포를 `main` 머지(릴리스 MR) 때만 하도록 바꾼다. 지금은 dev 머지마다 공개 서버(`learn-run.run`)에 자동 배포된다. 계획은 `docs/architecture/release-deploy-plan.md` (T137 변경) (Jenkinsfile, infra/jenkins/casc/casc.yaml) (S15P31E104-331)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
