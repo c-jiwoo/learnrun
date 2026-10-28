@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.ZoneId
@@ -30,12 +32,12 @@ class FeedbackAiSourceTest {
     fun `미동의는 별도 안내 상태이고 진입과 노출 및 polling을 남기지 않는다`() =
         runTest {
             val repository = FakeFeedbackRepository(FeedbackView.ConsentOff)
-            FeedbackAiSource(repository, clock).observe(runId).test {
+            FeedbackAiSource(repository, FakeAiConsent(), clock).observe(runId).test {
                 val slot = awaitItem()
                 assertEquals(AiFeedbackState.CONSENT_OFF, slot.state)
                 assertEquals(emptyList<String>(), slot.sentences)
                 assertEquals(null, slot.feedbackId)
-                awaitComplete()
+                cancelAndIgnoreRemainingEvents()
             }
             assertEquals(emptyList<Instant>(), repository.opened)
             assertEquals(emptyList<Instant>(), repository.shown)
@@ -43,13 +45,47 @@ class FeedbackAiSourceTest {
         }
 
     @Test
-    fun `기다리는 중 미동의가 되면 안내로 바꾸고 운영자 감춤은 안내 없이 접는다`() =
+    fun `미동의 안내 중 설정에서 동의를 켜고 돌아오면 안내를 접고 문장이 와도 결과 화면에는 띄우지 않는다`() =
+        runTest {
+            // 철회 중 시작한 run은 다시 동의해도 저장소가 계속 ConsentOff를 낸다. 안내는 지금 동의 상태로 접는다.
+            val repository = FakeFeedbackRepository(FeedbackView.ConsentOff)
+            val consent = FakeAiConsent(granted = false)
+            FeedbackAiSource(repository, consent, clock).observe(runId).map { it.state }.test {
+                assertEquals(AiFeedbackState.CONSENT_OFF, awaitItem())
+                consent.granted.value = true
+                assertEquals(AiFeedbackState.HIDDEN, awaitItem())
+                repository.views.value = ready
+                expectNoEvents()
+                consent.granted.value = false
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(emptyList<Instant>(), repository.opened)
+            assertEquals(emptyList<Instant>(), repository.shown)
+            assertEquals(emptyList<Instant>(), repository.pollingUntil)
+        }
+
+    @Test
+    fun `이미 다시 동의한 뒤 연 미동의 run은 안내 없이 자리를 감춘다`() =
+        runTest {
+            val repository = FakeFeedbackRepository(FeedbackView.ConsentOff)
+            FeedbackAiSource(repository, FakeAiConsent(granted = true), clock).observe(runId).map { it.state }.test {
+                assertEquals(AiFeedbackState.HIDDEN, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(emptyList<Instant>(), repository.opened)
+        }
+
+    @Test
+    fun `기다리는 중 미동의가 되면 안내로 바꾸고 polling을 멈추며 운영자 감춤은 안내 없이 접는다`() =
         runTest {
             val repository = FakeFeedbackRepository(FeedbackView.Waiting)
-            FeedbackAiSource(repository, clock).observe(runId).test {
+            FeedbackAiSource(repository, FakeAiConsent(), clock).observe(runId).test {
                 assertEquals(AiFeedbackState.WAITING, awaitItem().state)
+                assertFalse(repository.pollingJobs.single().isCancelled)
                 repository.views.value = FeedbackView.ConsentOff
                 assertEquals(AiFeedbackState.CONSENT_OFF, awaitItem().state)
+                assertTrue(repository.pollingJobs.single().isCancelled)
                 repository.views.value = FeedbackView.Empty(FeedbackEmptyReason.HIDDEN)
                 assertEquals(AiFeedbackState.EXPIRED, awaitItem().state)
                 cancelAndIgnoreRemainingEvents()
@@ -61,7 +97,7 @@ class FeedbackAiSourceTest {
     fun `진입 8초 안에 문장이 오면 READY로 바꾸고 노출을 한 번 남긴다`() =
         runTest {
             val repository = FakeFeedbackRepository(FeedbackView.Waiting)
-            val source = FeedbackAiSource(repository, clock)
+            val source = FeedbackAiSource(repository, FakeAiConsent(), clock)
 
             source.observe(runId).map { it.state }.test {
                 assertEquals(AiFeedbackState.WAITING, awaitItem())
@@ -81,7 +117,7 @@ class FeedbackAiSourceTest {
     fun `8초 동안 문장이 없으면 접고 그 뒤 도착한 문장은 띄우지 않는다`() =
         runTest {
             val repository = FakeFeedbackRepository(FeedbackView.Waiting)
-            val source = FeedbackAiSource(repository, clock)
+            val source = FeedbackAiSource(repository, FakeAiConsent(), clock)
 
             source.observe(runId).map { it.state }.test {
                 assertEquals(AiFeedbackState.WAITING, awaitItem())
@@ -101,11 +137,11 @@ class FeedbackAiSourceTest {
             val shown = FakeFeedbackRepository(ready.copy(shownOnResultAt = earlier.plusSeconds(3)), openedAt = earlier)
             val notShown = FakeFeedbackRepository(ready, openedAt = earlier)
 
-            FeedbackAiSource(shown, clock).observe(runId).map { it.state }.test {
+            FeedbackAiSource(shown, FakeAiConsent(), clock).observe(runId).map { it.state }.test {
                 assertEquals(AiFeedbackState.READY, awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
-            FeedbackAiSource(notShown, clock).observe(runId).map { it.state }.test {
+            FeedbackAiSource(notShown, FakeAiConsent(), clock).observe(runId).map { it.state }.test {
                 assertEquals(AiFeedbackState.EXPIRED, awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
@@ -119,11 +155,11 @@ class FeedbackAiSourceTest {
             val failed = FakeFeedbackRepository(FeedbackView.Empty(FeedbackEmptyReason.FAILED))
             val invalid = FakeFeedbackRepository(FeedbackView.Empty(FeedbackEmptyReason.NOT_APPLICABLE))
 
-            FeedbackAiSource(failed, clock).observe(runId).map { it.state }.test {
+            FeedbackAiSource(failed, FakeAiConsent(), clock).observe(runId).map { it.state }.test {
                 assertEquals(AiFeedbackState.EXPIRED, awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
-            FeedbackAiSource(invalid, clock).observe(runId).map { it.state }.test {
+            FeedbackAiSource(invalid, FakeAiConsent(), clock).observe(runId).map { it.state }.test {
                 assertEquals(AiFeedbackState.HIDDEN, awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
@@ -135,7 +171,7 @@ class FeedbackAiSourceTest {
         runTest {
             val repository = FakeFeedbackRepository(ready)
 
-            FeedbackAiSource(repository, clock).observe(runId).test {
+            FeedbackAiSource(repository, FakeAiConsent(), clock).observe(runId).test {
                 val slot = awaitItem()
                 assertEquals(listOf("오늘 잘 달렸어요."), slot.sentences)
                 assertEquals(runId, slot.feedbackId)

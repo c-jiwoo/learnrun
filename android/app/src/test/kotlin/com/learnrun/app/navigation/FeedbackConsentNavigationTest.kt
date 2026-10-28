@@ -22,7 +22,8 @@ import org.robolectric.annotation.Config
 class FeedbackConsentNavigationTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun `결과의 설정 열기는 개인정보 동의 설정으로 이동한다`() {
+    // 돌아온 뒤 안내를 접는지는 FeedbackAiSourceTest가 동의 상태로 확인한다. 여기서는 이동과 복귀 경로만 본다.
+    @Test fun `결과의 설정 열기는 개인정보 동의 설정으로 이동하고 뒤로 가면 결과 화면으로 돌아온다`() {
         lateinit var nav: NavHostController
         compose.setContent {
             nav = rememberNavController()
@@ -40,6 +41,6 @@ class FeedbackConsentNavigationTest {
             assertEquals(LearnRunRoutes.settingsItem(SettingsItem.CONSENT), nav.currentDestination?.route)
         }
         compose.runOnUiThread { nav.popBackStack() }
-        compose.onNodeWithText("설정에서 AI 피드백을 켤 수 있어요").assertExists()
+        compose.runOnIdle { assertEquals(LearnRunRoutes.RUN_RESULT, nav.currentDestination?.route) }
     }
 }
