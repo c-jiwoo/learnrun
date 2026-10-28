@@ -1,15 +1,38 @@
 package com.learnrun.core.domain.watch
 
 import com.learnrun.core.domain.interval.HeartRateBasis
+import com.learnrun.core.domain.model.run.HeartRateSample
+import com.learnrun.core.domain.model.run.HeartRateSource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import java.time.Instant
 
 class HeartRatePolicyTest {
     private val second = 1_000_000_000L
+
+    @Test
+    fun `저장 심박은 정확히 10초면 정상이고 초과하면 안내하며 보충 뒤 다시 판단한다`() {
+        fun sample(
+            seconds: Long,
+            nanos: Long = 0,
+        ) = HeartRateSample(
+            seconds.toInt(),
+            Instant.EPOCH.plusSeconds(seconds).plusNanos(nanos),
+            150,
+            true,
+            HeartRateSource.WATCH_LIVE,
+        )
+        assertFalse(HeartRatePolicy.hasSparseSamples(emptyList()))
+        assertFalse(HeartRatePolicy.hasSparseSamples(listOf(sample(0))))
+        assertFalse(HeartRatePolicy.hasSparseSamples(listOf(sample(10), sample(0), sample(10))))
+        val sparse = listOf(sample(0), sample(10, 1))
+        assertTrue(HeartRatePolicy.hasSparseSamples(sparse))
+        assertFalse(HeartRatePolicy.hasSparseSamples(sparse + sample(5)))
+    }
 
     @Nested
     inner class Trust {

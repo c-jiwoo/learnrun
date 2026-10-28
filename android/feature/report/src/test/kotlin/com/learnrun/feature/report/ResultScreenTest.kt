@@ -3,6 +3,7 @@ package com.learnrun.feature.report
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
@@ -17,6 +18,8 @@ import com.learnrun.core.designsystem.route.RouteCanvasTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.run.HeartRateSample
+import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.JudgementStatus
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
@@ -92,6 +95,26 @@ class ResultScreenTest {
             recordCard = { Box(Modifier.testTag("card")) },
             onOpenDetails = {},
         )
+
+    @Test
+    fun `심박 보충으로 결과 화면의 수집 간격 안내가 사라진다`() {
+        val run = record()
+
+        fun sample(second: Long) =
+            HeartRateSample(second.toInt(), run.startedAt.plusSeconds(second), 150, true, HeartRateSource.HEALTH_CONNECT)
+        val sparse = run.copy(tracking = run.tracking.copy(heartRateSamples = listOf(sample(0), sample(20))))
+        val state = mutableStateOf(ready(sparse))
+        composeRule.setContent {
+            LearnRunTheme(darkTheme = false) {
+                ResultScreen(state.value, {}, {}, {}, {})
+            }
+        }
+        composeRule.onNodeWithText("심박이 드문드문 들어왔어요").assertExists()
+        composeRule.runOnIdle {
+            state.value = ready(sparse.copy(tracking = sparse.tracking.copy(heartRateSamples = listOf(sample(0), sample(10), sample(20)))))
+        }
+        composeRule.onNodeWithText("심박이 드문드문 들어왔어요").assertDoesNotExist()
+    }
 
     @Test
     fun `미동의 안내는 AI 자리에만 표시하고 다른 블록 순서를 유지한다`() {

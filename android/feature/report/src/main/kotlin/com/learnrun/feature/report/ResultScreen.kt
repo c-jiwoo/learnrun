@@ -289,6 +289,13 @@ private fun ReadyContent(
             ) {
                 Block(ResultBlock.ROUTE, cardModifier) { RouteBlock(state, slots) }
                 Block(ResultBlock.SUMMARY, cardModifier) { SummaryBlock(state.summary) }
+                if (state.heartRateSparse) {
+                    LearnRunTag(
+                        text = stringResource(DesignR.string.heart_rate_sparse),
+                        tone = LearnRunTagTone.WARNING,
+                        modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
+                    )
+                }
                 state.interval?.let { model -> Block(ResultBlock.INTERVAL, cardModifier) { slots.intervalSection(model) } }
                 state.fatigue?.let { model -> Block(ResultBlock.FATIGUE, cardModifier) { FatigueSlotSection(model) } }
                 CoachCard(state, onAcknowledgeRecommendation, slots.aiFeedbackConsentNotice, cardModifier)
