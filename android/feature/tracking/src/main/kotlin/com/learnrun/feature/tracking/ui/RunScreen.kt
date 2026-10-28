@@ -61,9 +61,9 @@ import com.learnrun.core.designsystem.component.RunMap
 import com.learnrun.core.designsystem.component.RunMapDot
 import com.learnrun.core.designsystem.component.RunMapRoute
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.interval.SegmentKind
-import com.learnrun.core.domain.assessment.model.AssessmentHudState
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.run.PauseKind
 import com.learnrun.core.domain.model.run.RunKind
@@ -245,7 +245,12 @@ fun RunScreen(
                         onFinish = { if (needsEndConfirm(snapshot)) panel = RunPanel.END_CONFIRM else onFinish() },
                         onSetMetronome = onSetMetronome,
                         showFinish = assessment == null,
-                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = LearnRunTheme.spacing.lg),
+                        modifier =
+                            Modifier
+                                .align(
+                                    Alignment.BottomCenter,
+                                ).navigationBarsPadding()
+                                .padding(bottom = LearnRunTheme.spacing.lg),
                     )
                 }
 
@@ -254,11 +259,19 @@ fun RunScreen(
                 }
 
                 RunView.END -> {
-                    EndConfirmActions(onContinue = { panel = RunPanel.LIVE }, onFinish = onFinish, modifier = Modifier.align(Alignment.BottomCenter))
+                    EndConfirmActions(
+                        onContinue = { panel = RunPanel.LIVE },
+                        onFinish = onFinish,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                 }
 
                 RunView.LOST -> {
-                    LocationLostActions(onShowResult = onFinish, onOpenSettings = onOpenLocationSettings, modifier = Modifier.align(Alignment.BottomCenter))
+                    LocationLostActions(
+                        onShowResult = onFinish,
+                        onOpenSettings = onOpenLocationSettings,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                 }
 
                 RunView.MAP -> {}
@@ -354,7 +367,11 @@ private fun RunBody(
                     modifier =
                         Modifier
                             .align(if (snapshot.policyView is IntervalView) Alignment.TopStart else Alignment.TopEnd)
-                            .padding(top = sizes.runMap - sizes.touchTarget - spacing.xs, start = spacing.screenHorizontal, end = spacing.screenHorizontal),
+                            .padding(
+                                top = sizes.runMap - sizes.touchTarget - spacing.xs,
+                                start = spacing.screenHorizontal,
+                                end = spacing.screenHorizontal,
+                            ),
                 )
                 if (snapshot.signalLost && snapshot.state == RunSessionState.RUNNING) {
                     LearnRunBanner(
@@ -880,7 +897,12 @@ private fun voiceLineOf(
         }
 
         snapshot.paceState == PaceState.FAST -> {
-            VoiceLine(stringResource(R.string.run_voice_fast), DesignR.drawable.ic_lucide_volume_1, colors.paceFast.line, RunScreenTags.VOICE)
+            VoiceLine(
+                stringResource(R.string.run_voice_fast),
+                DesignR.drawable.ic_lucide_volume_1,
+                colors.paceFast.line,
+                RunScreenTags.VOICE,
+            )
         }
 
         else -> {

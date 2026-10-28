@@ -74,7 +74,6 @@ class PermissionSettingsViewModel(
     }
 }
 
-
 @Composable
 fun PermissionSettingsRoute(
     provider: PermissionStateProvider,
@@ -314,7 +313,10 @@ private fun StatusRow(
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     Text(text = stringResource(title), style = LearnRunTheme.typography.title, color = colors.textPrimary)
                     LearnRunPill(
-                        text = stringResource(if (required) R.string.permission_settings_required else R.string.permission_settings_optional),
+                        text =
+                            stringResource(
+                                if (required) R.string.permission_settings_required else R.string.permission_settings_optional,
+                            ),
                         small = true,
                     )
                 }

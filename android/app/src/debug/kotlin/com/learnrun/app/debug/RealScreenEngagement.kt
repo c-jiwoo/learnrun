@@ -136,7 +136,11 @@ internal fun reminderPromptState(
         scene = FirstRunScene.REMINDER,
         modifier = modifier,
         topBar = {
-            LearnRunRoundIconButton(DesignR.drawable.ic_lucide_chevron_left, stringResource(OnboardingR.string.onboarding_back), onClick = {})
+            LearnRunRoundIconButton(
+                DesignR.drawable.ic_lucide_chevron_left,
+                stringResource(OnboardingR.string.onboarding_back),
+                onClick = {},
+            )
             LearnRunStepProgress(
                 total = PROMPT_STEPS,
                 current = PROMPT_STEPS - 1,

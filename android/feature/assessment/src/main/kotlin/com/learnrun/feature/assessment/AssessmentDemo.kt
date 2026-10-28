@@ -26,7 +26,11 @@ internal object AssessmentDemo {
                 points += Offset((u + du).toFloat(), (waterside(u) + dv + (random.next() - 0.5) * WOBBLE_JUMP).toFloat())
                 jumps += points.lastIndex
                 val back = u + BACK_U
-                points += Offset((back + (random.next() - 0.5) * WOBBLE_U).toFloat(), (waterside(back) + (random.next() - 0.5) * WOBBLE_V).toFloat())
+                points +=
+                    Offset(
+                        (back + (random.next() - 0.5) * WOBBLE_U).toFloat(),
+                        (waterside(back) + (random.next() - 0.5) * WOBBLE_V).toFloat(),
+                    )
             }
         }
         RunMapTrack(points, jumps)

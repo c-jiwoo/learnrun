@@ -2,9 +2,9 @@ package com.learnrun.feature.onboarding.goal
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -42,9 +42,9 @@ import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunRadioMark
 import com.learnrun.core.designsystem.component.LearnRunTextField
 import com.learnrun.core.designsystem.component.LearnRunTextLink
-import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
 import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
+import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.onboarding.GoalChangePlanner

@@ -204,7 +204,13 @@ internal fun AssessmentStepBar(
         ) {
             repeat(FIRST_RUN_STEPS) { index ->
                 val last = index == FIRST_RUN_STEPS - 1
-                Box(Modifier.weight(1f).height(LearnRunTheme.sizes.progressBar).clip(shape).background(colors.glass)) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(LearnRunTheme.sizes.progressBar)
+                        .clip(shape)
+                        .background(colors.glass),
+                ) {
                     val fill by animatedProgress(target = 1f, initial = if (last) 0f else 1f)
                     Box(
                         Modifier

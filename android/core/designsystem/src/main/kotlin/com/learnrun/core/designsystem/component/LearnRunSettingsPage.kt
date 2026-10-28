@@ -336,8 +336,15 @@ fun LearnRunToggleKey(
                 }.keycap(shape, lerp(if (error) colors.warningLip else colors.keyLip, colors.primaryLip, fraction), keycap)
                 .clip(shape)
                 .background(if (selected) colors.primary.brush() else SolidColor(colors.surface))
-                .then(if (error && !selected) Modifier.border(LearnRunTheme.sizes.selectionBorder, colors.danger.start, shape) else Modifier)
-                .selectable(
+                .then(
+                    if (error &&
+                        !selected
+                    ) {
+                        Modifier.border(LearnRunTheme.sizes.selectionBorder, colors.danger.start, shape)
+                    } else {
+                        Modifier
+                    },
+                ).selectable(
                     selected = selected,
                     enabled = enabled,
                     role = if (checkbox) Role.Checkbox else Role.RadioButton,
@@ -346,7 +353,11 @@ fun LearnRunToggleKey(
                     onClick = onClick,
                 ).heightIn(min = if (large) LearnRunTheme.sizes.choiceTile else LearnRunTheme.sizes.touchTarget)
                 .padding(horizontal = LearnRunTheme.spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm, if (large) Alignment.Start else Alignment.CenterHorizontally),
+        horizontalArrangement =
+            Arrangement.spacedBy(
+                LearnRunTheme.spacing.sm,
+                if (large) Alignment.Start else Alignment.CenterHorizontally,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
@@ -437,11 +448,19 @@ private fun LearnRunToggleKeyPreview() {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
             LearnRunToggleKey(selected = true, onClick = {}, modifier = Modifier.weight(1f), large = true) {
-                Icon(painterResource(R.drawable.ic_lucide_timer), contentDescription = null, modifier = Modifier.size(LearnRunTheme.sizes.icon))
+                Icon(
+                    painterResource(R.drawable.ic_lucide_timer),
+                    contentDescription = null,
+                    modifier = Modifier.size(LearnRunTheme.sizes.icon),
+                )
                 Text("시간", style = LearnRunTheme.typography.label)
             }
             LearnRunToggleKey(selected = false, onClick = {}, modifier = Modifier.weight(1f), large = true) {
-                Icon(painterResource(R.drawable.ic_lucide_route), contentDescription = null, modifier = Modifier.size(LearnRunTheme.sizes.icon))
+                Icon(
+                    painterResource(R.drawable.ic_lucide_route),
+                    contentDescription = null,
+                    modifier = Modifier.size(LearnRunTheme.sizes.icon),
+                )
                 Text("거리", style = LearnRunTheme.typography.label)
             }
         }

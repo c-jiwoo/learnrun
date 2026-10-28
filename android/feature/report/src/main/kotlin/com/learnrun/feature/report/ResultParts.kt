@@ -88,7 +88,12 @@ internal fun HeroChip(
     val stage = hero.stage?.let { stringResource(R.string.report_hero_stage, it) }
     val goal =
         hero.goalMinutes?.let { stringResource(R.string.report_hero_goal_minutes, it) }
-            ?: hero.goalMeters?.let { stringResource(R.string.report_hero_goal_km, String.format(Locale.KOREA, "%.1f", it / METERS_PER_KM)) }
+            ?: hero.goalMeters?.let {
+                stringResource(
+                    R.string.report_hero_goal_km,
+                    String.format(Locale.KOREA, "%.1f", it / METERS_PER_KM),
+                )
+            }
     val text =
         buildString {
             append(stringResource(kind))
@@ -131,7 +136,11 @@ internal fun HeroIsland(
         Box(
             Modifier
                 .align(Alignment.TopCenter)
-                .offset(x = LearnRunTheme.sizes.squareKey + LearnRunTheme.spacing.lg, y = height * NODE_CENTER_Y - LearnRunTheme.sizes.choiceTile - LearnRunTheme.spacing.md),
+                .offset(
+                    x = LearnRunTheme.sizes.squareKey + LearnRunTheme.spacing.lg,
+                    y =
+                        height * NODE_CENTER_Y - LearnRunTheme.sizes.choiceTile - LearnRunTheme.spacing.md,
+                ),
         ) { badge() }
     }
 }

@@ -24,6 +24,7 @@ import com.learnrun.feature.assessment.recommend.LadderRecommendTestTags
 import com.learnrun.feature.assessment.recommend.LadderRecommendUiState
 import com.learnrun.feature.assessment.result.AssessmentResultScreen
 import com.learnrun.feature.assessment.result.AssessmentResultUiState
+import com.learnrun.feature.engagement.onboarding.RunReminderPromptUiState
 import com.learnrun.feature.foundation.battery.BatteryGuideScreen
 import com.learnrun.feature.foundation.consent.ReconsentItem
 import com.learnrun.feature.foundation.consent.ReconsentScreen
@@ -44,7 +45,6 @@ import com.learnrun.feature.onboarding.frequency.FrequencyUiState
 import com.learnrun.feature.onboarding.goal.GoalActions
 import com.learnrun.feature.onboarding.goal.GoalScreen
 import com.learnrun.feature.onboarding.goal.GoalUiState
-import com.learnrun.feature.engagement.onboarding.RunReminderPromptUiState
 import com.learnrun.feature.onboarding.reminder.ReminderScreen
 import com.learnrun.prototype.PrototypeGroup
 import com.learnrun.prototype.PrototypeScreen
@@ -185,7 +185,11 @@ internal fun firstRunGroup() =
                         listOf(
                             runAnswer(
                                 "10~20분 고름 (207:2)",
-                                ExperienceUiState(loaded = true, experience = Experience.CURRENT, runAnswer = RunAnswerChoice.FROM_10_TO_20),
+                                ExperienceUiState(
+                                    loaded = true,
+                                    experience = Experience.CURRENT,
+                                    runAnswer = RunAnswerChoice.FROM_10_TO_20,
+                                ),
                             ),
                             runAnswer(
                                 "달려 본 답",
@@ -336,7 +340,13 @@ private fun figmaInvalid(name: String) =
             state =
                 AssessmentResultUiState.Invalid(
                     reason = InvalidReason.POOR_GPS,
-                    advice = InvalidAdvice(streak = 1, dominantReason = InvalidReason.POOR_GPS, emphasis = false, tip = InvalidTip.OPEN_SKY),
+                    advice =
+                        InvalidAdvice(
+                            streak = 1,
+                            dominantReason = InvalidReason.POOR_GPS,
+                            emphasis = false,
+                            tip = InvalidTip.OPEN_SKY,
+                        ),
                 ),
             onExertionSelected = {},
             onNext = {},

@@ -17,9 +17,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunChoiceRow
-import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
 import com.learnrun.core.designsystem.component.diorama.MiniIslandTile
+import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.onboarding.OnboardingStep
@@ -169,5 +169,12 @@ private fun Experience.zone(): Int =
 @Preview(name = "경험 · 처음 고름", widthDp = 390, heightDp = 844)
 @Composable
 private fun ExperienceScreenPreview() {
-    LearnRunTheme { ExperienceScreen(ExperienceUiState(loaded = true, experience = Experience.NEW), onSelect = {}, onNext = {}, onBack = {}) }
+    LearnRunTheme {
+        ExperienceScreen(
+            ExperienceUiState(loaded = true, experience = Experience.NEW),
+            onSelect = {},
+            onNext = {},
+            onBack = {},
+        )
+    }
 }

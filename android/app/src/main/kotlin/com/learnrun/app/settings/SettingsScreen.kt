@@ -380,6 +380,7 @@ private fun SettingsItem.description(
 @Composable
 private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, Color>? {
     val colors = LearnRunTheme.colors
+
     fun plain(
         text: String,
         color: Color = colors.textSecondary,
@@ -411,7 +412,11 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
             val separator = stringResource(R.string.settings_value_separator)
             buildAnnotatedString {
                 if (time != null) {
-                    withStyle(LearnRunTheme.typography.numberSmall.toSpanStyle().copy(color = colors.textPrimary)) { append(time) }
+                    withStyle(
+                        LearnRunTheme.typography.numberSmall
+                            .toSpanStyle()
+                            .copy(color = colors.textPrimary),
+                    ) { append(time) }
                     append(separator)
                 }
                 append(days)

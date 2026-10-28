@@ -73,14 +73,20 @@ fun FirstRunReminderBell(
 private fun BellBubble(text: String) {
     val colors = LearnRunTheme.colors
     val radius = LearnRunTheme.shapes.pill
-    val shape = RoundedCornerShape(CornerSize(PILL_PERCENT), CornerSize(PILL_PERCENT), CornerSize(PILL_PERCENT), CornerSize(BUBBLE_TAIL_RADIUS))
+    val shape =
+        RoundedCornerShape(CornerSize(PILL_PERCENT), CornerSize(PILL_PERCENT), CornerSize(PILL_PERCENT), CornerSize(BUBBLE_TAIL_RADIUS))
     Row(
         modifier =
             Modifier
                 .keycap(shape, colors.keyLip, LearnRunTheme.elevation.key)
                 .clip(shape)
                 .background(colors.surface)
-                .padding(start = LearnRunTheme.spacing.xs, end = LearnRunTheme.spacing.md, top = LearnRunTheme.spacing.xs, bottom = LearnRunTheme.spacing.xs),
+                .padding(
+                    start = LearnRunTheme.spacing.xs,
+                    end = LearnRunTheme.spacing.md,
+                    top = LearnRunTheme.spacing.xs,
+                    bottom = LearnRunTheme.spacing.xs,
+                ),
         horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {

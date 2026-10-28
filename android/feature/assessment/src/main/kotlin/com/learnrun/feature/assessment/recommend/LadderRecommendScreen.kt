@@ -307,7 +307,12 @@ private fun SceneHeader(
         if (leadingTag != null) {
             LearnRunTag(
                 text = leadingTag,
-                modifier = Modifier.padding(start = spacing.xxl, top = titleTop + LearnRunTheme.sizes.choiceTile + spacing.xl + spacing.xxl).enterUp(),
+                modifier =
+                    Modifier
+                        .padding(
+                            start = spacing.xxl,
+                            top = titleTop + LearnRunTheme.sizes.choiceTile + spacing.xl + spacing.xxl,
+                        ).enterUp(),
             )
         }
         // 섬 장면은 장식이다. 출발 단계는 아래 카드가 글로 전한다.
@@ -408,7 +413,11 @@ private fun StageCard(
                     color = colors.textStrong,
                 )
                 Text(
-                    text = stringResource(R.string.assessment_recommend_pace_middle, time.pace((state.pace.fastSecPerKm + state.pace.slowSecPerKm) / 2)),
+                    text =
+                        stringResource(
+                            R.string.assessment_recommend_pace_middle,
+                            time.pace((state.pace.fastSecPerKm + state.pace.slowSecPerKm) / 2),
+                        ),
                     style = LearnRunTheme.typography.caption,
                     color = colors.textSecondary,
                 )

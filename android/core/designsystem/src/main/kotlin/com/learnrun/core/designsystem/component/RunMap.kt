@@ -294,7 +294,10 @@ fun RunMap(
                     onDrawBehind {
                         scale(density, pivot = Offset.Zero) { scene.shapes.forEach { drawMapShape(it) } }
                         measured.forEach { (label, layout) -> drawMapLabel(label, layout) }
-                        scale(density, pivot = Offset.Zero) { drawMarker(dot, scene.me, scene.heading, moved = showHeading && meters > 5, colors) }
+                        scale(
+                            density,
+                            pivot = Offset.Zero,
+                        ) { drawMarker(dot, scene.me, scene.heading, moved = showHeading && meters > 5, colors) }
                     }
                 },
         )

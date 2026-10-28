@@ -105,7 +105,15 @@ internal fun recordsGroup() =
                     states =
                         listOf(
                             screenState("기록 유지 통과 · 체감 3 (243:2)") { modifier ->
-                                RecordDetailScreen(RecordDetailState(sampleDetail(), loading = false), {}, {}, {}, {}, {}, modifier = modifier)
+                                RecordDetailScreen(
+                                    RecordDetailState(sampleDetail(), loading = false),
+                                    {},
+                                    {},
+                                    {},
+                                    {},
+                                    {},
+                                    modifier = modifier,
+                                )
                             },
                             screenState("불러오는 중") { modifier ->
                                 RecordDetailScreen(RecordDetailState(), {}, {}, {}, {}, {}, modifier = modifier)
@@ -122,7 +130,14 @@ internal fun recordsGroup() =
                             },
                             screenState("기록 없는 달") { modifier ->
                                 val month = YearMonth.of(2026, 11)
-                                AlbumScreen(AlbumState(AlbumSelection(month), AlbumPage(month, 0, emptyList(), 0, 0)), {}, {}, {}, {}, modifier = modifier)
+                                AlbumScreen(
+                                    AlbumState(AlbumSelection(month), AlbumPage(month, 0, emptyList(), 0, 0)),
+                                    {},
+                                    {},
+                                    {},
+                                    {},
+                                    modifier = modifier,
+                                )
                             },
                         ),
                 ),

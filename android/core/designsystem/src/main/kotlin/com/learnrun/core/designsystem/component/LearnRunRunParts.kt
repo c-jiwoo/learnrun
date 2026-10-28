@@ -180,7 +180,12 @@ fun LearnRunRunPill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(painter = painterResource(icon), contentDescription = null, tint = content, modifier = Modifier.size(LearnRunTheme.sizes.iconSmall))
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+            )
         }
         Text(text = text, color = content, style = LearnRunTheme.typography.labelSmall, maxLines = 1)
     }
@@ -416,10 +421,21 @@ fun LearnRunBanner(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(LearnRunTheme.sizes.noticeIcon).clip(LearnRunTheme.shapes.circle).background(colors.tileAmber.face.brush()),
+            modifier =
+                Modifier
+                    .size(
+                        LearnRunTheme.sizes.noticeIcon,
+                    ).clip(LearnRunTheme.shapes.circle)
+                    .background(colors.tileAmber.face.brush()),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painter = painterResource(icon), contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(LearnRunTheme.sizes.iconSmall + spacing.xxs))
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = colors.onAccent,
+                modifier =
+                    Modifier.size(LearnRunTheme.sizes.iconSmall + spacing.xxs),
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs / 2)) {
             Text(text = title, color = colors.warningText, style = LearnRunTheme.typography.label)
@@ -450,7 +466,12 @@ fun LearnRunIconBadge(
                 .background(background),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painter = painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(LearnRunTheme.sizes.controlIcon))
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(LearnRunTheme.sizes.controlIcon),
+        )
     }
 }
 
@@ -469,7 +490,12 @@ fun LearnRunMapHandle(
                 .width(sizes.touchTarget + sizes.sheetHandleHeight * 2)
                 .height(LearnRunTheme.spacing.xxl)
                 .semantics { this.contentDescription = contentDescription }
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick),
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Box(

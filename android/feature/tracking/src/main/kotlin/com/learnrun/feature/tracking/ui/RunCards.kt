@@ -38,8 +38,8 @@ import com.learnrun.core.designsystem.component.LearnRunMapHandle
 import com.learnrun.core.designsystem.component.LearnRunNoticeCard
 import com.learnrun.core.designsystem.component.LearnRunProgressBar
 import com.learnrun.core.designsystem.component.LearnRunProgressTone
-import com.learnrun.core.designsystem.component.LearnRunStatTile
 import com.learnrun.core.designsystem.component.LearnRunRunPill
+import com.learnrun.core.designsystem.component.LearnRunStatTile
 import com.learnrun.core.designsystem.component.RunMap
 import com.learnrun.core.designsystem.component.RunMapDefaults
 import com.learnrun.core.designsystem.component.RunMapDot
@@ -156,7 +156,12 @@ internal fun GoalCard(
     val spacing = LearnRunTheme.spacing
     val goal = streak?.goalMs ?: values.streakGoalMs
     LearnRunCard(
-        modifier = Modifier.fillMaxWidth().padding(top = spacing.sm).enterUp().testTag(RunScreenTags.GOAL_CARD),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = spacing.sm)
+                .enterUp()
+                .testTag(RunScreenTags.GOAL_CARD),
         contentPadding = PaddingValues(horizontal = spacing.xl, vertical = spacing.cardPadding),
     ) {
         LearnRunRunPill(
@@ -266,7 +271,12 @@ internal fun EndConfirmCard(
     val goal = streak?.goalMs ?: values.streakGoalMs
     val best = streak?.bestMs ?: 0L
     LearnRunCard(
-        modifier = Modifier.fillMaxWidth().padding(top = spacing.sm).enterUp().testTag(RunScreenTags.END_CONFIRM),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = spacing.sm)
+                .enterUp()
+                .testTag(RunScreenTags.END_CONFIRM),
         contentPadding = PaddingValues(horizontal = spacing.xl, vertical = spacing.cardPadding),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
@@ -365,7 +375,12 @@ internal fun LocationLostCard(
     val goal = streak?.goalMs ?: values.streakGoalMs
     val best = streak?.bestMs
     LearnRunCard(
-        modifier = Modifier.fillMaxWidth().padding(top = spacing.sm).enterUp().testTag(RunScreenTags.LOCATION_LOST),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = spacing.sm)
+                .enterUp()
+                .testTag(RunScreenTags.LOCATION_LOST),
         contentPadding = PaddingValues(horizontal = spacing.xl, vertical = spacing.cardPadding),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
@@ -401,7 +416,11 @@ internal fun LocationLostActions(
 ) {
     BottomActions(modifier) {
         LearnRunKeycapButton(text = stringResource(R.string.run_lost_result), onClick = onShowResult)
-        LearnRunKeycapButton(text = stringResource(R.string.run_lost_settings), onClick = onOpenSettings, style = LearnRunKeycapStyle.SECONDARY)
+        LearnRunKeycapButton(
+            text = stringResource(R.string.run_lost_settings),
+            onClick = onOpenSettings,
+            style = LearnRunKeycapStyle.SECONDARY,
+        )
     }
 }
 

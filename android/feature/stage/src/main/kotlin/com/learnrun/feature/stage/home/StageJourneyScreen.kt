@@ -141,7 +141,11 @@ internal fun StageJourneyScreen(
                     )
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(stringResource(R.string.stage_journey_count, current), color = colors.primaryText, style = LearnRunTheme.typography.numberStat)
+                    Text(
+                        stringResource(R.string.stage_journey_count, current),
+                        color = colors.primaryText,
+                        style = LearnRunTheme.typography.numberStat,
+                    )
                     Text(
                         stringResource(R.string.stage_journey_count_total, LAST_STAGE),
                         color = colors.textSecondary,

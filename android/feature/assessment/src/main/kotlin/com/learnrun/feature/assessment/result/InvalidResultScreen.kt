@@ -246,15 +246,21 @@ private fun tips(
 ): List<Int> {
     val extra =
         when (reason) {
-            InvalidReason.POOR_GPS -> listOf(R.string.assessment_invalid_tip_gps_fix, R.string.assessment_invalid_tip_phone_close)
+            InvalidReason.POOR_GPS -> {
+                listOf(R.string.assessment_invalid_tip_gps_fix, R.string.assessment_invalid_tip_phone_close)
+            }
 
             InvalidReason.SHORT_MOVING_TIME, InvalidReason.SHORT_DISTANCE -> {
                 listOf(R.string.assessment_invalid_tip_walk_dont_stop, R.string.assessment_invalid_tip_slow_pace)
             }
 
-            InvalidReason.PERMISSION_REVOKED -> listOf(R.string.assessment_invalid_tip_permission_always, R.string.assessment_invalid_tip_gps_fix)
+            InvalidReason.PERMISSION_REVOKED -> {
+                listOf(R.string.assessment_invalid_tip_permission_always, R.string.assessment_invalid_tip_gps_fix)
+            }
 
-            null -> listOf(R.string.assessment_invalid_tip_gps_fix, R.string.assessment_invalid_tip_walk_dont_stop)
+            null -> {
+                listOf(R.string.assessment_invalid_tip_gps_fix, R.string.assessment_invalid_tip_walk_dont_stop)
+            }
         }
     // 걷기 강조 문구와 걷기 보조 팁이 겹치면 보조 팁을 GPS 팁으로 바꾼다.
     val others =

@@ -285,7 +285,11 @@ private fun chartSeries(
     metric: Metric,
     value: (Double) -> Double,
 ): Series {
-    val points = (0..(CHART_MINUTES * 4).toInt()).map { step -> step / 4.0 }.map { ChartPoint(chartStart.plusSeconds((it * 60).toLong()), value(it)) }
+    val points =
+        (0..(CHART_MINUTES * 4).toInt())
+            .map { step ->
+                step / 4.0
+            }.map { ChartPoint(chartStart.plusSeconds((it * 60).toLong()), value(it)) }
     return Series(metric, points, points, emptyList())
 }
 
@@ -294,9 +298,11 @@ private val chartData: ChartData by lazy {
     ChartData(
         series =
             mapOf(
-                Metric.PACE to chartSeries(Metric.PACE) { 470 + 18 * sin(it / 2.2) + if (it in 12.0..15.0) 30 * sin((it - 12) / 3 * PI) else 0.0 },
+                Metric.PACE to
+                    chartSeries(Metric.PACE) { 470 + 18 * sin(it / 2.2) + if (it in 12.0..15.0) 30 * sin((it - 12) / 3 * PI) else 0.0 },
                 Metric.GAP to chartSeries(Metric.GAP) { 470 + 4 * sin(it / 3.0) },
-                Metric.CADENCE to chartSeries(Metric.CADENCE) { 168 + 8 * sin(it / 2.5) - if (it in 12.0..15.0) 14 * sin((it - 12) / 3 * PI) else 0.0 },
+                Metric.CADENCE to
+                    chartSeries(Metric.CADENCE) { 168 + 8 * sin(it / 2.5) - if (it in 12.0..15.0) 14 * sin((it - 12) / 3 * PI) else 0.0 },
                 Metric.ELEVATION to chartSeries(Metric.ELEVATION) { 12 + 10 * sin((it / CHART_MINUTES) * PI) },
                 Metric.HEART_RATE to chartSeries(Metric.HEART_RATE) { 140 + 12 * sin(it / 3.0) },
             ),

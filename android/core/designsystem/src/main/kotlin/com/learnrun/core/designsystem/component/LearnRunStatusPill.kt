@@ -29,6 +29,7 @@ enum class LearnRunStatusPillTone {
     AMBER,
     GRAY,
     WHITE,
+
     // 주의 안내 배너 안: 흰 바탕에 노랑 계열 글자와 lip
     WHITE_AMBER,
     DARK,
@@ -68,7 +69,10 @@ fun LearnRunStatusPill(
                 .then(if (lip != null) Modifier.keycap(shape, lip, LearnRunTheme.elevation.mark) else Modifier)
                 .clip(shape)
                 .background(background)
-                .padding(horizontal = if (small) LearnRunTheme.spacing.sm else LearnRunTheme.spacing.md, vertical = LearnRunTheme.spacing.xxs),
+                .padding(
+                    horizontal = if (small) LearnRunTheme.spacing.sm else LearnRunTheme.spacing.md,
+                    vertical = LearnRunTheme.spacing.xxs,
+                ),
         horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -94,7 +98,18 @@ fun LearnRunStatusPill(
 private fun LearnRunStatusPillPreview() {
     PreviewScreen {
         LearnRunStatusPillTone.entries.forEach { tone ->
-            LearnRunStatusPill(text = tone.name, tone = tone, leadingIcon = if (tone == LearnRunStatusPillTone.GRAY) R.drawable.ic_lucide_lock else null)
+            LearnRunStatusPill(
+                text = tone.name,
+                tone = tone,
+                leadingIcon =
+                    if (tone ==
+                        LearnRunStatusPillTone.GRAY
+                    ) {
+                        R.drawable.ic_lucide_lock
+                    } else {
+                        null
+                    },
+            )
         }
     }
 }

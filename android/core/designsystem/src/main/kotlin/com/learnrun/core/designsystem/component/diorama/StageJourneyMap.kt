@@ -161,7 +161,10 @@ fun StageJourneyMap(
                                 }
 
                                 MapPartKind.CHIP -> {
-                                    val f = scene.slots.first { it.stage == part.index }.drawing.padFront
+                                    val f =
+                                        scene.slots
+                                            .first { it.stage == part.index }
+                                            .drawing.padFront
                                     (f.x - w / 2).coerceIn(EDGE, max(EDGE, MAP_WIDTH - EDGE - w)) to (f.y + CHIP_DY)
                                 }
 
@@ -171,7 +174,10 @@ fun StageJourneyMap(
                                 }
 
                                 MapPartKind.PICK -> {
-                                    val t = scene.slots.first { it.state == StageNodeState.NEXT }.drawing.top
+                                    val t =
+                                        scene.slots
+                                            .first { it.state == StageNodeState.NEXT }
+                                            .drawing.top
                                     (t.x - PICK_DX) to (t.y - NEXT_DIAMETER * MAP_NODE_SCALE - PICK_DY)
                                 }
 

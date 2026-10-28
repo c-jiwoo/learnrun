@@ -45,8 +45,11 @@ fun LearnRunTextKeyRow(
                         .weight(1f)
                         .then(keyModifier(index))
                         .defaultMinSize(minHeight = LearnRunTheme.sizes.touchTarget)
-                        .keycap(shape, if (primary) colors.primaryLip else colors.keyLip, if (primary) elevation.optionPrimary else elevation.option)
-                        .clip(shape)
+                        .keycap(
+                            shape,
+                            if (primary) colors.primaryLip else colors.keyLip,
+                            if (primary) elevation.optionPrimary else elevation.option,
+                        ).clip(shape)
                         .background(face)
                         .clickable(role = Role.Button) { onClick(index) }
                         .padding(horizontal = LearnRunTheme.spacing.xxs),

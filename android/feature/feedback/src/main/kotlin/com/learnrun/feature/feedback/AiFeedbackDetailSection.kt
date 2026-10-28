@@ -40,7 +40,11 @@ fun AiFeedbackDetailSection(
                 tint = colors.accentText,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
-                Text(text = stringResource(R.string.feedback_coach_label), style = LearnRunTheme.typography.labelSmall, color = colors.accentText)
+                Text(
+                    text = stringResource(R.string.feedback_coach_label),
+                    style = LearnRunTheme.typography.labelSmall,
+                    color = colors.accentText,
+                )
                 view.sentences.forEach {
                     Text(text = it, style = LearnRunTheme.typography.body, color = colors.textStrong)
                 }

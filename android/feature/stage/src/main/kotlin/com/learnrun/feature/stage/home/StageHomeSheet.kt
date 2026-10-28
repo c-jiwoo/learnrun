@@ -179,7 +179,15 @@ private fun ColumnScope.SheetContent(
                     modifier = Modifier.testTag("stage_next_goal").numberLine(LearnRunTheme.typography.numberBig),
                 )
                 Text(
-                    stringResource(if (goal.axis == Axis.RECORD) R.string.stage_home_sheet_suffix_record else R.string.stage_home_sheet_suffix),
+                    stringResource(
+                        if (goal.axis ==
+                            Axis.RECORD
+                        ) {
+                            R.string.stage_home_sheet_suffix_record
+                        } else {
+                            R.string.stage_home_sheet_suffix
+                        },
+                    ),
                     color = colors.textPrimary,
                     style = LearnRunTheme.typography.headlineSmall,
                 )
@@ -195,7 +203,11 @@ private fun ColumnScope.SheetContent(
                     color = colors.primaryText,
                     style = LearnRunTheme.typography.numberSmall,
                 )
-                Text(stringResource(R.string.stage_home_sheet_pace_note), color = colors.textSecondary, style = LearnRunTheme.typography.caption)
+                Text(
+                    stringResource(R.string.stage_home_sheet_pace_note),
+                    color = colors.textSecondary,
+                    style = LearnRunTheme.typography.caption,
+                )
             }
         }
         ZoneEmblem(zone = zoneOf(stage), size = LearnRunTheme.sizes.controlButton)
@@ -204,10 +216,23 @@ private fun ColumnScope.SheetContent(
     Text(
         text =
             when (kind) {
-                SheetKind.CURRENT ->
-                    if (plan.maxReached()) stringResource(R.string.stage_max_reached) else stringResource(R.string.stage_home_sheet_current_desc)
-                SheetKind.CHALLENGE -> stringResource(R.string.stage_home_sheet_next_desc, current, stage)
-                SheetKind.LOWER -> stringResource(R.string.stage_home_sheet_lower_desc, current)
+                SheetKind.CURRENT -> {
+                    if (plan.maxReached()) {
+                        stringResource(
+                            R.string.stage_max_reached,
+                        )
+                    } else {
+                        stringResource(R.string.stage_home_sheet_current_desc)
+                    }
+                }
+
+                SheetKind.CHALLENGE -> {
+                    stringResource(R.string.stage_home_sheet_next_desc, current, stage)
+                }
+
+                SheetKind.LOWER -> {
+                    stringResource(R.string.stage_home_sheet_lower_desc, current)
+                }
             },
         color = colors.textPrimary,
         style = LearnRunTheme.typography.body,
@@ -231,7 +256,11 @@ private fun ColumnScope.SheetContent(
     ) {
         Text(
             buildAnnotatedString {
-                withStyle(LearnRunTheme.typography.numberSmall.toSpanStyle().copy(color = colors.textPrimary)) { append(xp) }
+                withStyle(
+                    LearnRunTheme.typography.numberSmall
+                        .toSpanStyle()
+                        .copy(color = colors.textPrimary),
+                ) { append(xp) }
                 append(" ")
                 append(stringResource(if (kind == SheetKind.CHALLENGE) R.string.stage_home_sheet_xp else R.string.stage_home_sheet_xp_done))
             },
@@ -323,7 +352,12 @@ private fun RecommendLink(
             Modifier.size(LearnRunTheme.sizes.iconKey).clip(LearnRunTheme.shapes.iconTile).background(colors.surface),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(DesignR.drawable.ic_lucide_flag), null, tint = colors.accentText, modifier = Modifier.size(LearnRunTheme.sizes.iconSmall))
+            Icon(
+                painterResource(DesignR.drawable.ic_lucide_flag),
+                null,
+                tint = colors.accentText,
+                modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
+            )
         }
         Text(
             buildAnnotatedString {
@@ -337,7 +371,12 @@ private fun RecommendLink(
             style = LearnRunTheme.typography.bodySmall,
             modifier = Modifier.weight(1f),
         )
-        Icon(painterResource(DesignR.drawable.ic_lucide_arrow_right), null, tint = colors.accentText, modifier = Modifier.size(LearnRunTheme.sizes.icon))
+        Icon(
+            painterResource(DesignR.drawable.ic_lucide_arrow_right),
+            null,
+            tint = colors.accentText,
+            modifier = Modifier.size(LearnRunTheme.sizes.icon),
+        )
     }
 }
 
@@ -387,7 +426,12 @@ private fun PassedNote(promotedTo: Int) {
     val date = HomeDemo.passedOn
     SoftPanel {
         Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            LearnRunIconTile(icon = DesignR.drawable.ic_lucide_check, colors = sheetTileColors(), size = LearnRunTheme.sizes.iconKey, shape = LearnRunTheme.shapes.iconKey)
+            LearnRunIconTile(
+                icon = DesignR.drawable.ic_lucide_check,
+                colors = sheetTileColors(),
+                size = LearnRunTheme.sizes.iconKey,
+                shape = LearnRunTheme.shapes.iconKey,
+            )
             Column {
                 Text(
                     buildAnnotatedString {
@@ -399,7 +443,11 @@ private fun PassedNote(promotedTo: Int) {
                     color = colors.textPrimary,
                     style = LearnRunTheme.typography.bodySmall,
                 )
-                Text(stringResource(R.string.stage_home_sheet_passed_note), color = colors.textSecondary, style = LearnRunTheme.typography.bodySmall)
+                Text(
+                    stringResource(R.string.stage_home_sheet_passed_note),
+                    color = colors.textSecondary,
+                    style = LearnRunTheme.typography.bodySmall,
+                )
             }
         }
     }

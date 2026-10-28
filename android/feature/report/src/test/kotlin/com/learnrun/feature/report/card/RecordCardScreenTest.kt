@@ -204,7 +204,11 @@ class RecordCardScreenTest {
         composeRule.onNodeWithTag(RecordCardTestTags.PICK).performScrollTo().performClick()
         composeRule.onAllNodesWithText(phrase.displayValue).assertCountEquals(0)
         // 비교 문구 줄은 스위치다.
-        composeRule.onNodeWithTag(RecordCardTestTags.COMPARISON).assertIsOff().performScrollTo().performClick()
+        composeRule
+            .onNodeWithTag(RecordCardTestTags.COMPARISON)
+            .assertIsOff()
+            .performScrollTo()
+            .performClick()
         composeRule.onNodeWithText(phrase.displayValue).assertExists()
         composeRule.onNodeWithTag(RecordCardTestTags.COMPARISON).assertIsOn()
 

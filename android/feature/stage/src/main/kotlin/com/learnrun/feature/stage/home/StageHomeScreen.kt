@@ -1,6 +1,5 @@
 package com.learnrun.feature.stage.home
 
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -274,8 +273,10 @@ private fun HomeScene(
             val bottomBlock =
                 when {
                     lockedStage != null -> with(density) { lockedHeight.toDp() } + LearnRunTheme.sizes.touchTarget + spacing.xs
+
                     // 아래 여백만 있고 안내가 없으면 섬을 띠 전체에 펼친다.
                     bottomHeight > with(density) { spacing.sm.roundToPx() } -> with(density) { bottomHeight.toDp() }
+
                     else -> 0.dp
                 }
             val fit = bottomBlock > 0.dp
@@ -299,8 +300,15 @@ private fun HomeScene(
                 previous = (center - 1).takeIf { it >= 1 }?.let { islandSpec(plan, it, flags) },
                 next =
                     (center + 1)
-                        .takeIf { if (center == current) plan.challenge is ChallengeAvailability.Available else it <= max(LAST_STAGE, current + 1) }
-                        ?.let { islandSpec(plan, it, flags) },
+                        .takeIf {
+                            if (center ==
+                                current
+                            ) {
+                                plan.challenge is ChallengeAvailability.Available
+                            } else {
+                                it <= max(LAST_STAGE, current + 1)
+                            }
+                        }?.let { islandSpec(plan, it, flags) },
                 currentStage = current,
                 layout =
                     when {
@@ -549,7 +557,10 @@ private fun pickFor(
         }
 
         HomeCardKind.NEW_ZONE -> {
-            StageIslandPick(StageIslandRole.CURRENT, stringResource(R.string.stage_home_pick_new_zone, LearnRunTheme.zones.forStage(current).name))
+            StageIslandPick(
+                StageIslandRole.CURRENT,
+                stringResource(R.string.stage_home_pick_new_zone, LearnRunTheme.zones.forStage(current).name),
+            )
         }
 
         HomeCardKind.SUMMIT -> {
@@ -557,12 +568,18 @@ private fun pickFor(
             if (plan.challenge is ChallengeAvailability.Available && isSummit(current + 1)) {
                 StageIslandPick(StageIslandRole.NEXT, stringResource(R.string.stage_home_pick_summit))
             } else {
-                StageIslandPick(if (challengeNext) StageIslandRole.NEXT else StageIslandRole.CURRENT, stringResource(R.string.stage_home_pick_today))
+                StageIslandPick(
+                    if (challengeNext) StageIslandRole.NEXT else StageIslandRole.CURRENT,
+                    stringResource(R.string.stage_home_pick_today),
+                )
             }
         }
 
         null -> {
-            StageIslandPick(if (challengeNext) StageIslandRole.NEXT else StageIslandRole.CURRENT, stringResource(R.string.stage_home_pick_today))
+            StageIslandPick(
+                if (challengeNext) StageIslandRole.NEXT else StageIslandRole.CURRENT,
+                stringResource(R.string.stage_home_pick_today),
+            )
         }
     }
 }
@@ -618,7 +635,12 @@ private fun HeaderStat(
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), contentDescription = null, tint = iconTint, modifier = Modifier.size(LearnRunTheme.sizes.controlIcon))
-        Text(value, color = ink, style = LearnRunTheme.typography.numberMedium, modifier = Modifier.numberLine(LearnRunTheme.typography.numberMedium))
+        Text(
+            value,
+            color = ink,
+            style = LearnRunTheme.typography.numberMedium,
+            modifier = Modifier.numberLine(LearnRunTheme.typography.numberMedium),
+        )
         Text(unit, color = sub, style = LearnRunTheme.typography.labelSmall)
     }
 }

@@ -8,8 +8,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,8 +20,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -29,10 +29,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceChip
 import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
-import com.learnrun.core.designsystem.component.LearnRunSquareKey
-import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
+import com.learnrun.core.designsystem.component.LearnRunSquareKey
 import com.learnrun.core.designsystem.component.diorama.FirstRunScene
+import com.learnrun.core.designsystem.component.enterUp
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.onboarding.OnboardingRules
 import com.learnrun.core.domain.onboarding.OnboardingStep
@@ -252,5 +252,13 @@ internal fun FrequencyStepper(
 @Preview(name = "주 3회", widthDp = 390, heightDp = 900)
 @Composable
 private fun FrequencyScreenPreview() {
-    LearnRunTheme { FrequencyScreen(FrequencyUiState(loaded = true, count = 3), onDecrease = {}, onIncrease = {}, onNext = {}, onBack = {}) }
+    LearnRunTheme {
+        FrequencyScreen(
+            FrequencyUiState(loaded = true, count = 3),
+            onDecrease = {},
+            onIncrease = {},
+            onNext = {},
+            onBack = {},
+        )
+    }
 }

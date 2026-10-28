@@ -150,7 +150,16 @@ fun StageIslands(
         val bottom = if (bandBottom == Dp.Unspecified) height else bandBottom.value.toDouble()
         val scene =
             remember(models, islands, width, top, bottom, layout, pickRole, currentStage) {
-                layoutIslands(islands, models, width, top, max(top + StageIslandsDefaults.MinHeight.value, bottom), layout, pickRole, currentStage)
+                layoutIslands(
+                    islands,
+                    models,
+                    width,
+                    top,
+                    max(top + StageIslandsDefaults.MinHeight.value, bottom),
+                    layout,
+                    pickRole,
+                    currentStage,
+                )
             }
         val lift =
             if (selected != null && liftTo != Dp.Unspecified) {
@@ -206,7 +215,11 @@ fun StageIslands(
                             IslandLabel(slot.state, Modifier.layoutId(SlotPart(slot.role, Part.LABEL))) { label(slot.role) }
                         }
                         if (slot.flags > 0) {
-                            FlagMark(slot.flags, drawFlag = slot.state != StageNodeState.FLAG, Modifier.layoutId(SlotPart(slot.role, Part.FLAG)))
+                            FlagMark(
+                                slot.flags,
+                                drawFlag = slot.state != StageNodeState.FLAG,
+                                Modifier.layoutId(SlotPart(slot.role, Part.FLAG)),
+                            )
                         }
                         if (ring == slot.role) {
                             FocusRing(slot, Modifier.layoutId(SlotPart(slot.role, Part.RING)))
@@ -832,6 +845,7 @@ private fun layoutIslands(
     listOf(StageIslandRole.NEXT, StageIslandRole.CURRENT, StageIslandRole.PREVIOUS).forEach { role ->
         slots.firstOrNull { it.role == role }?.let { shapes += it.drawing.shapes }
     }
+
     // 하늘길. 지나온 길(도착 단계가 지금 단계 이하)은 진하게
     fun walked(stage: Int) = if (stage <= currentStage) 0.95f else 0.55f
     val ps = slots.firstOrNull { it.role == StageIslandRole.PREVIOUS }
@@ -852,7 +866,19 @@ private fun layoutIslands(
     }
     if (ns != null) {
         cs.drawing.exit?.let { shapes += skyPathShape(it, requireNotNull(ns.drawing.entry), walked(ns.stage)) }
-        val endY = m(GenPt(0.0, if (open) 222.0 else if (focus) 200.0 else 236.0)).y
+        val endY =
+            m(
+                GenPt(
+                    0.0,
+                    if (open) {
+                        222.0
+                    } else if (focus) {
+                        200.0
+                    } else {
+                        236.0
+                    },
+                ),
+            ).y
         ns.drawing.exit?.let { shapes += skyPathShape(it, GenPt(width + OFFSCREEN, endY), 0.4f) }
     }
     // 떠다니는 돌조각(지형 바위색)
@@ -931,7 +957,20 @@ private fun StageIslandsOpenPreview() {
                 bandTop = 182.dp,
                 pick = StageIslandPick(StageIslandRole.NEXT, "오늘 추천"),
                 modifier = Modifier.fillMaxSize(),
-                label = { role -> PreviewLabel(role, if (role == StageIslandRole.CURRENT) 5 else if (role == StageIslandRole.NEXT) 6 else 4) },
+                label = { role ->
+                    PreviewLabel(
+                        role,
+                        if (role ==
+                            StageIslandRole.CURRENT
+                        ) {
+                            5
+                        } else if (role == StageIslandRole.NEXT) {
+                            6
+                        } else {
+                            4
+                        },
+                    )
+                },
             )
         }
     }
@@ -988,7 +1027,20 @@ private fun StageIslandsLockedPreview() {
                 bandTop = 182.dp,
                 ring = StageIslandRole.CURRENT,
                 modifier = Modifier.fillMaxSize(),
-                label = { role -> PreviewLabel(role, if (role == StageIslandRole.CURRENT) 7 else if (role == StageIslandRole.NEXT) 8 else 6) },
+                label = { role ->
+                    PreviewLabel(
+                        role,
+                        if (role ==
+                            StageIslandRole.CURRENT
+                        ) {
+                            7
+                        } else if (role == StageIslandRole.NEXT) {
+                            8
+                        } else {
+                            6
+                        },
+                    )
+                },
             )
         }
     }

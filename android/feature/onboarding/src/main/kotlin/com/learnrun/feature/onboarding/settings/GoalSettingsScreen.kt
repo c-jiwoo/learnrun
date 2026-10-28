@@ -264,10 +264,30 @@ private data class AxisOption(
 
 private val axisOptions =
     listOf(
-        AxisOption(Axis.DURATION, R.string.settings_goal_axis_duration, R.string.settings_goal_axis_duration_note, DesignR.drawable.ic_lucide_timer),
-        AxisOption(Axis.DISTANCE, R.string.settings_goal_axis_distance, R.string.settings_goal_axis_distance_note, DesignR.drawable.ic_lucide_route),
-        AxisOption(Axis.RECORD, R.string.settings_goal_axis_record, R.string.settings_goal_axis_record_note, DesignR.drawable.ic_lucide_zap),
-        AxisOption(Axis.WEIGHT, R.string.settings_goal_axis_weight, R.string.settings_goal_axis_weight_note, DesignR.drawable.ic_lucide_scale),
+        AxisOption(
+            Axis.DURATION,
+            R.string.settings_goal_axis_duration,
+            R.string.settings_goal_axis_duration_note,
+            DesignR.drawable.ic_lucide_timer,
+        ),
+        AxisOption(
+            Axis.DISTANCE,
+            R.string.settings_goal_axis_distance,
+            R.string.settings_goal_axis_distance_note,
+            DesignR.drawable.ic_lucide_route,
+        ),
+        AxisOption(
+            Axis.RECORD,
+            R.string.settings_goal_axis_record,
+            R.string.settings_goal_axis_record_note,
+            DesignR.drawable.ic_lucide_zap,
+        ),
+        AxisOption(
+            Axis.WEIGHT,
+            R.string.settings_goal_axis_weight,
+            R.string.settings_goal_axis_weight_note,
+            DesignR.drawable.ic_lucide_scale,
+        ),
     )
 
 private const val AXIS_COLUMNS = 2
@@ -497,7 +517,13 @@ private fun FrequencyCard(
     val spacing = LearnRunTheme.spacing
     SectionCard(
         title = stringResource(R.string.onboarding_frequency_title),
-        trailing = { Text(stringResource(R.string.settings_goal_flags, count), style = LearnRunTheme.typography.labelSmall, color = colors.textSecondary) },
+        trailing = {
+            Text(
+                stringResource(R.string.settings_goal_flags, count),
+                style = LearnRunTheme.typography.labelSmall,
+                color = colors.textSecondary,
+            )
+        },
         modifier = Modifier.testTag(GoalSettingsTestTags.WEEKLY_FREQUENCY),
     ) {
         Row(Modifier.padding(top = spacing.sm).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -554,7 +580,11 @@ private fun MeasurementCard(
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
             SettingsKey(icon = DesignR.drawable.ic_lucide_target, tone = SettingsKeyTone.PRIMARY, size = LearnRunTheme.sizes.roundButton)
             Column(Modifier.weight(1f)) {
-                Text(text = stringResource(R.string.settings_goal_measurement), style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                Text(
+                    text = stringResource(R.string.settings_goal_measurement),
+                    style = LearnRunTheme.typography.title,
+                    color = colors.textPrimary,
+                )
                 if (date != null && minutes != null) {
                     Text(
                         text = stringResource(R.string.settings_goal_measurement_note, date.monthValue, date.dayOfMonth, minutes),
@@ -613,46 +643,49 @@ private fun PendingChanges(
             color = colors.textPrimary,
         )
         // 목표는 바로 적용되고 주간 빈도만 예약된다.
-        pending.mapNotNull { r -> (r.newValue as? GoalChangeValue.WeeklyFrequency)?.let { r to it.count } }.forEachIndexed { index, (reservation, count) ->
-            if (index > 0) HorizontalDivider(color = colors.line)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = spacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .semantics(mergeDescendants = true) {}
-                            .testTag(GoalSettingsTestTags.pending(reservation.id)),
-                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+        pending
+            .mapNotNull { r ->
+                (r.newValue as? GoalChangeValue.WeeklyFrequency)?.let { r to it.count }
+            }.forEachIndexed { index, (reservation, count) ->
+                if (index > 0) HorizontalDivider(color = colors.line)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text =
-                            stringResource(
-                                R.string.settings_goal_pending_item,
-                                stringResource(R.string.settings_goal_weekly_frequency),
-                                stringResource(R.string.settings_goal_weekly_frequency_value, count),
-                            ),
-                        style = LearnRunTheme.typography.body,
-                        color = colors.textPrimary,
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_goal_pending_effective, dateText(reservation.effectiveOn)),
-                        style = LearnRunTheme.typography.caption,
-                        color = colors.textSecondary,
+                    Column(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .semantics(mergeDescendants = true) {}
+                                .testTag(GoalSettingsTestTags.pending(reservation.id)),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                    ) {
+                        Text(
+                            text =
+                                stringResource(
+                                    R.string.settings_goal_pending_item,
+                                    stringResource(R.string.settings_goal_weekly_frequency),
+                                    stringResource(R.string.settings_goal_weekly_frequency_value, count),
+                                ),
+                            style = LearnRunTheme.typography.body,
+                            color = colors.textPrimary,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_goal_pending_effective, dateText(reservation.effectiveOn)),
+                            style = LearnRunTheme.typography.caption,
+                            color = colors.textSecondary,
+                        )
+                    }
+                    LearnRunTextLink(
+                        text = stringResource(R.string.settings_goal_cancel),
+                        onClick = { onCancel(reservation.id) },
+                        enabled = enabled,
+                        color = colors.cautionText,
+                        modifier = Modifier.testTag(GoalSettingsTestTags.cancel(reservation.id)),
                     )
                 }
-                LearnRunTextLink(
-                    text = stringResource(R.string.settings_goal_cancel),
-                    onClick = { onCancel(reservation.id) },
-                    enabled = enabled,
-                    color = colors.cautionText,
-                    modifier = Modifier.testTag(GoalSettingsTestTags.cancel(reservation.id)),
-                )
             }
-        }
     }
 }
 

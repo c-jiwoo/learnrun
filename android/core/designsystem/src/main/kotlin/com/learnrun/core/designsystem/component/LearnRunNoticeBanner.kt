@@ -48,7 +48,12 @@ fun LearnRunNoticeBanner(
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LearnRunIconTile(icon = icon, colors = colors.tileAmber, size = LearnRunTheme.sizes.noticeTile, shape = LearnRunTheme.shapes.iconKey)
+        LearnRunIconTile(
+            icon = icon,
+            colors = colors.tileAmber,
+            size = LearnRunTheme.sizes.noticeTile,
+            shape = LearnRunTheme.shapes.iconKey,
+        )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = colors.textPrimary, style = LearnRunTheme.typography.label, maxLines = 1)

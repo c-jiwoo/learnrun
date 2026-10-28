@@ -378,7 +378,11 @@ private fun PreviewCard(preview: ReminderPreview) {
                             color = colors.textStrong,
                             modifier = Modifier.weight(1f),
                         )
-                        Text(text = formatReminderTime(preview.fireTime), style = LearnRunTheme.typography.caption, color = colors.textSecondary)
+                        Text(
+                            text = formatReminderTime(preview.fireTime),
+                            style = LearnRunTheme.typography.caption,
+                            color = colors.textSecondary,
+                        )
                     }
                     Text(text = preview.title, style = LearnRunTheme.typography.label, color = colors.textPrimary)
                     preview.body?.let {

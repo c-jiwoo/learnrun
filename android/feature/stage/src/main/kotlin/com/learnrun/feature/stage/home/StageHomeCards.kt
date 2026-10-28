@@ -122,17 +122,30 @@ internal fun HomeStatusCard(
     val goal = stageGoalText(requireNotNull(plan.maintenance).goal)
     val (cap, tone) =
         when (kind) {
-            HomeCardKind.FIRST -> stringResource(R.string.stage_home_card_first_cap) to LearnRunStatusPillTone.BLUE
-            HomeCardKind.WEEK_DONE -> stringResource(R.string.stage_home_card_week_done_cap, completed, frequency) to LearnRunStatusPillTone.ORANGE
-            HomeCardKind.TOP -> stringResource(R.string.stage_home_card_top_cap, zoneName, current, goal) to LearnRunStatusPillTone.VIOLET
+            HomeCardKind.FIRST -> {
+                stringResource(R.string.stage_home_card_first_cap) to LearnRunStatusPillTone.BLUE
+            }
+
+            HomeCardKind.WEEK_DONE -> {
+                stringResource(R.string.stage_home_card_week_done_cap, completed, frequency) to
+                    LearnRunStatusPillTone.ORANGE
+            }
+
+            HomeCardKind.TOP -> {
+                stringResource(R.string.stage_home_card_top_cap, zoneName, current, goal) to LearnRunStatusPillTone.VIOLET
+            }
+
             HomeCardKind.NEW_ZONE -> {
                 val first = zoneFirstStage(zone)
                 val last = zoneLastStage(zone)
                 stringResource(R.string.stage_home_card_zone_cap, first, last, goalRangeText(plan.goalFor(first), plan.goalFor(last))) to
                     LearnRunStatusPillTone.GREEN
             }
-            HomeCardKind.SUMMIT ->
-                stringResource(R.string.stage_home_card_summit_cap, zoneName, zoneFirstStage(zone), zoneLastStage(zone)) to LearnRunStatusPillTone.BLUE
+
+            HomeCardKind.SUMMIT -> {
+                stringResource(R.string.stage_home_card_summit_cap, zoneName, zoneFirstStage(zone), zoneLastStage(zone)) to
+                    LearnRunStatusPillTone.BLUE
+            }
         }
     val title =
         when (kind) {
@@ -144,9 +157,18 @@ internal fun HomeStatusCard(
         }
     val body =
         when (kind) {
-            HomeCardKind.FIRST -> stringResource(R.string.stage_home_card_first_body, zoneName, current, goal)
-            HomeCardKind.WEEK_DONE -> stringResource(R.string.stage_home_card_week_done_body, progress.streakWeeks + 1)
-            HomeCardKind.TOP -> stringResource(R.string.stage_home_card_top_body)
+            HomeCardKind.FIRST -> {
+                stringResource(R.string.stage_home_card_first_body, zoneName, current, goal)
+            }
+
+            HomeCardKind.WEEK_DONE -> {
+                stringResource(R.string.stage_home_card_week_done_body, progress.streakWeeks + 1)
+            }
+
+            HomeCardKind.TOP -> {
+                stringResource(R.string.stage_home_card_top_body)
+            }
+
             HomeCardKind.NEW_ZONE -> {
                 val nextZone = zones.all[min(zone + 1, zones.all.lastIndex)].name
                 val axis = requireNotNull(plan.axis)
@@ -159,6 +181,7 @@ internal fun HomeStatusCard(
                     stringResource(if (axis == Axis.RECORD) R.string.stage_home_card_zone_shrink else R.string.stage_home_card_zone_grow),
                 )
             }
+
             HomeCardKind.SUMMIT -> {
                 val top = zoneLastStage(zone)
                 val topGoal = stageGoalText(plan.goalFor(top))
@@ -173,7 +196,10 @@ internal fun HomeStatusCard(
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 LearnRunStatusPill(cap, tone = tone)
                 if (kind == HomeCardKind.FIRST) {
-                    LearnRunStatusPill(stringResource(R.string.stage_home_card_xp, HomeDemo.FIRST_MEASUREMENT_XP), tone = LearnRunStatusPillTone.AMBER)
+                    LearnRunStatusPill(
+                        stringResource(R.string.stage_home_card_xp, HomeDemo.FIRST_MEASUREMENT_XP),
+                        tone = LearnRunStatusPillTone.AMBER,
+                    )
                 }
             }
             LearnRunSmallRoundIconButton(
@@ -206,7 +232,11 @@ internal fun HomeStatusCard(
                 ) {
                     WeekFlags(total = frequency, done = done)
                     Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                        Text(stringResource(R.string.stage_home_card_week, completed, frequency), color = colors.textPrimary, style = LearnRunTheme.typography.numberSmall)
+                        Text(
+                            stringResource(R.string.stage_home_card_week, completed, frequency),
+                            color = colors.textPrimary,
+                            style = LearnRunTheme.typography.numberSmall,
+                        )
                         Text(note, color = colors.textSecondary, style = LearnRunTheme.typography.caption)
                     }
                 }
@@ -255,7 +285,13 @@ private fun ZoneSteps(
         listOfNotNull(
             (zone - 1).takeIf { it >= 0 }?.let { Triple(it, stringResource(R.string.stage_home_card_zone_passed, zones[it].name), false) },
             Triple(zone, stringResource(R.string.stage_home_card_zone_now, zones[zone].name), true),
-            (zone + 1).takeIf { it <= zones.lastIndex }?.let { Triple(it, stringResource(R.string.stage_home_card_zone_next, zones[it].name), false) },
+            (zone + 1).takeIf { it <= zones.lastIndex }?.let {
+                Triple(
+                    it,
+                    stringResource(R.string.stage_home_card_zone_next, zones[it].name),
+                    false,
+                )
+            },
         )
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -442,8 +478,16 @@ internal fun LockedStageGuide(
             }
             Row(Modifier.fillMaxWidth().padding(top = spacing.xs), horizontalArrangement = Arrangement.SpaceBetween) {
                 val small = LearnRunTheme.typography.micro
-                Text(stringResource(R.string.stage_home_locked_now, stageGoalText(plan.goalFor(current))), color = colors.textSecondary, style = small)
-                Text(stringResource(R.string.stage_home_locked_challenge, stageGoalText(plan.goalFor(current + 1))), color = colors.textSecondary, style = small)
+                Text(
+                    stringResource(R.string.stage_home_locked_now, stageGoalText(plan.goalFor(current))),
+                    color = colors.textSecondary,
+                    style = small,
+                )
+                Text(
+                    stringResource(R.string.stage_home_locked_challenge, stageGoalText(plan.goalFor(current + 1))),
+                    color = colors.textSecondary,
+                    style = small,
+                )
                 Text(stringResource(R.string.stage_home_locked_target, zoneName, goal), color = colors.textSecondary, style = small)
             }
             Text(

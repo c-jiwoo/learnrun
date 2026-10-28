@@ -75,6 +75,7 @@ fun LearnRunSwitch(
                     val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
                     drawPath(outline, colors.keyDisabled)
                     drawPath(outline, colors.primary.brush(), alpha = litFraction)
+
                     // 켜짐은 아래쪽 안에 lip, 꺼짐은 위쪽 안에 그늘을 깐다.
                     fun drawGroove(
                         shift: Float,

@@ -117,7 +117,14 @@ private fun GaugeLabel(
     modifier: Modifier,
     maxLines: Int = 1,
 ) {
-    Text(text = text, color = pace.text, style = LearnRunTheme.typography.micro, textAlign = align, maxLines = maxLines, modifier = modifier)
+    Text(
+        text = text,
+        color = pace.text,
+        style = LearnRunTheme.typography.micro,
+        textAlign = align,
+        maxLines = maxLines,
+        modifier = modifier,
+    )
 }
 
 /** 지금 페이스 상태 태그. 상태별 페이스 `text`·`background` 짝을 쓴다. 글 하나로 읽히게 묶는다. */

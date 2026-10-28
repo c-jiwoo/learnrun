@@ -15,8 +15,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.component.diorama.StageNodeState
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Goal
 import com.learnrun.core.domain.model.PaceRange
@@ -101,12 +101,24 @@ private fun stepGoal(
     val rule = StageRuleConfig.DEFAULT
     return when (base.axis) {
         Axis.DURATION -> {
-            base.copy(durationMs = (requireNotNull(base.durationMs) + steps * rule.durationStepMs).coerceIn(rule.minDurationMs, rule.maxDurationMs))
+            base.copy(
+                durationMs =
+                    (
+                        requireNotNull(
+                            base.durationMs,
+                        ) + steps * rule.durationStepMs
+                    ).coerceIn(rule.minDurationMs, rule.maxDurationMs),
+            )
         }
 
         Axis.DISTANCE -> {
             base.copy(
-                distanceMeters = (requireNotNull(base.distanceMeters) + steps * rule.distanceStepMeters).coerceIn(rule.minDistanceMeters, rule.maxDistanceMeters),
+                distanceMeters =
+                    (
+                        requireNotNull(
+                            base.distanceMeters,
+                        ) + steps * rule.distanceStepMeters
+                    ).coerceIn(rule.minDistanceMeters, rule.maxDistanceMeters),
             )
         }
 

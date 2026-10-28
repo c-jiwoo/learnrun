@@ -305,7 +305,11 @@ private fun NeedDayNote(modifier: Modifier = Modifier) {
             tint = colors.warningText,
             modifier = Modifier.size(LearnRunTheme.sizes.iconSmall),
         )
-        Text(text = stringResource(R.string.onboarding_reminder_need_day), style = LearnRunTheme.typography.labelSmall, color = colors.warningText)
+        Text(
+            text = stringResource(R.string.onboarding_reminder_need_day),
+            style = LearnRunTheme.typography.labelSmall,
+            color = colors.warningText,
+        )
     }
 }
 

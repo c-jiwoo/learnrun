@@ -57,6 +57,11 @@ private fun LearnRunIconTilePreview() {
         LearnRunIconTile(R.drawable.ic_lucide_activity, colors.tileGreen)
         LearnRunIconTile(R.drawable.ic_lucide_bell, colors.tileViolet)
         LearnRunIconTile(R.drawable.ic_lucide_zap, colors.tileAmber)
-        LearnRunIconTile(R.drawable.ic_lucide_timer, colors.tileBlue, size = LearnRunTheme.sizes.iconKey, shape = LearnRunTheme.shapes.iconKey)
+        LearnRunIconTile(
+            R.drawable.ic_lucide_timer,
+            colors.tileBlue,
+            size = LearnRunTheme.sizes.iconKey,
+            shape = LearnRunTheme.shapes.iconKey,
+        )
     }
 }

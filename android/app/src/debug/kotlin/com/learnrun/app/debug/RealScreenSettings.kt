@@ -277,7 +277,14 @@ private fun consentItem(
 ) = ConsentItemUi(
     kind = kind,
     status = status,
-    consentId = if (status == ConsentStatus.WITHDRAWN || status == ConsentStatus.NOT_GRANTED) null else Id(UUID.nameUUIDFromBytes(kind.name.toByteArray())),
+    consentId =
+        if (status == ConsentStatus.WITHDRAWN ||
+            status == ConsentStatus.NOT_GRANTED
+        ) {
+            null
+        } else {
+            Id(UUID.nameUUIDFromBytes(kind.name.toByteArray()))
+        },
     awaitingSync = awaitingSync,
     document = signupDocuments.first { it.kind == kind },
     agreedOn = AccountDemo.consentAgreedOn.takeIf { status == ConsentStatus.GRANTED },

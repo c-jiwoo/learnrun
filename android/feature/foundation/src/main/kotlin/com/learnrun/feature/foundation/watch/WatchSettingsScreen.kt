@@ -137,7 +137,6 @@ fun WatchSettingsRoute(
     }
 }
 
-
 /** 설정 > 연결(Figma 187:2). 머리에 워치 소품을 두고, 아래 연결·해제 버튼은 스크롤과 상관없이 화면 하단에 둔다. */
 @Composable
 fun WatchSettingsScreen(
@@ -197,7 +196,10 @@ private fun WatchStatusCard(
         }
         when (state.issue) {
             WatchSetupIssue.APP_NOT_INSTALLED -> {
-                SubAction(R.string.watch_action_install, WatchSettingsTestTags.INSTALL_APP) { onAction(WatchSettingsAction.InstallWatchApp) }
+                SubAction(
+                    R.string.watch_action_install,
+                    WatchSettingsTestTags.INSTALL_APP,
+                ) { onAction(WatchSettingsAction.InstallWatchApp) }
             }
 
             WatchSetupIssue.EXERCISE_PERMISSION_DENIED -> {
