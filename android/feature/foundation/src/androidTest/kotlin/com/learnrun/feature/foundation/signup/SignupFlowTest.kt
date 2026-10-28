@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -40,7 +41,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
-// T087. 에뮬레이터가 없어 이 환경에서는 컴파일만 확인한다. 같은 검증을 SignupViewModelTest가 JVM에서 돈다.
+// T087. 같은 검증을 SignupViewModelTest가 JVM에서도 돈다. 기기 실행 결과는 verification.md T142.
 @RunWith(AndroidJUnit4::class)
 class SignupFlowTest {
     @get:Rule
@@ -78,6 +79,15 @@ class SignupFlowTest {
         composeRule.onNodeWithTag(SignupConsentTestTags.STEP).assertIsDisplayed()
     }
 
+    // 오류 문구는 OutlinedTextField의 supportingText라 입력란 node(MergeDescendants)에 합쳐진다.
+    // 화면에 보여도 합친 tree에서는 assertIsDisplayed가 실패하므로(Android 36 에뮬레이터) 합치기 전 tree에서 본다.
+    private fun assertNicknameError() {
+        composeRule
+            .onNodeWithTag(SignupTestTags.NICKNAME_ERROR, useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextEquals(string(R.string.signup_nickname_error_length))
+    }
+
     private fun emptyText() = SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(""))
 
     @Test
@@ -87,11 +97,11 @@ class SignupFlowTest {
 
         typeNickname("가")
         tap(SignupTestTags.NEXT)
-        composeRule.onNodeWithTag(SignupTestTags.NICKNAME_ERROR).assertIsDisplayed()
+        assertNicknameError()
 
         typeNickname("가".repeat(13))
         tap(SignupTestTags.NEXT)
-        composeRule.onNodeWithTag(SignupTestTags.NICKNAME_ERROR).assertIsDisplayed()
+        assertNicknameError()
 
         typeNickname("러너01")
         tap(SignupTestTags.NEXT)
@@ -124,8 +134,10 @@ class SignupFlowTest {
         assertTrue(auth.signIns.none { it != null })
     }
 
+    // "동의하고 시작하기"가 필수 항목에 동의하므로, 거절 안내는 서버가 필수 동의 없음으로 거절했을 때 나온다.
     @Test
     fun rejectingRequiredConsentOffersReconsentAndCancel() {
+        auth.rejectConsent = true
         launch()
         goToConsent()
 
@@ -140,7 +152,6 @@ class SignupFlowTest {
         tap(SignupConsentTestTags.SUBMIT)
         composeRule.onNodeWithTag(SignupConsentTestTags.CANCEL).performClick()
         composeRule.onNodeWithTag(SignupTestTags.LOGIN).assertIsDisplayed()
-        assertTrue(auth.signIns.none { it != null })
     }
 
     private class FakeCredentials : GoogleCredentialRequester {
@@ -169,6 +180,7 @@ class SignupFlowTest {
 
     private class FakeAuth : AuthRepository {
         val signIns = mutableListOf<SignupInput?>()
+        var rejectConsent = false
 
         override fun observeSession(): Flow<Session?> = flowOf(null)
 
@@ -179,6 +191,8 @@ class SignupFlowTest {
             signIns += signup
             return if (signup == null) {
                 DomainResult.Failure(DomainError.Conflict("SIGNUP_REQUIRED"))
+            } else if (rejectConsent) {
+                DomainResult.Failure(DomainError.ConsentRequired(ConsentKind.AI_FEEDBACK))
             } else {
                 DomainResult.Success(Session(USER_ID, null))
             }

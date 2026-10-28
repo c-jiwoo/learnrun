@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import com.learnrun.core.designsystem.component.LearnRunSheet
+import com.learnrun.core.designsystem.component.LearnRunModalSheet
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.card.RecordCard
@@ -41,7 +41,7 @@ fun OriginalCardViewer(
         val bitmap = withContext(Dispatchers.IO) { readOriginalCard(context.filesDir, card) }
         value = OriginalImage(bitmap, false)
     }
-    LearnRunSheet(onDismiss) {
+    LearnRunModalSheet(onDismissRequest = onDismiss) {
         when {
             image.loading -> {
                 Text(stringResource(R.string.album_loading), style = LearnRunTheme.typography.body)

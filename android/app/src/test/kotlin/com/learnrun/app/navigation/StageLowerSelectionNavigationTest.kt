@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
@@ -45,6 +46,9 @@ class StageLowerSelectionNavigationTest {
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("20분")
 
         composeRule.runOnUiThread { navController.popBackStack() }
+        // 돌아오면 출발을 누른 단계 시트가 그대로 열려 있다. 닫고 홈 섬 이름표에서 현재 단계를 본다.
+        composeRule.onNodeWithText("닫기").performScrollTo().performClick()
+        composeRule.onNodeWithTag("stage_start_run").assertDoesNotExist()
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("현재 6단계")
         openStageStart()
 
@@ -92,6 +96,8 @@ class StageLowerSelectionNavigationTest {
     }
 
     private fun openStageStart() {
+        // 출발은 지금 단계 섬을 눌러 연 단계 시트 안에 있다.
+        composeRule.onNodeWithTag("stage_node_current").performClick()
         composeRule.onNodeWithTag("stage_start_run").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route) }
     }

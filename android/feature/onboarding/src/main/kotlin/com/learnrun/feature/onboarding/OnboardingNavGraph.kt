@@ -18,6 +18,7 @@ import com.learnrun.feature.onboarding.experience.RunAnswerRoute
 import com.learnrun.feature.onboarding.frequency.FrequencyRoute
 import com.learnrun.feature.onboarding.goal.GoalRoute
 import com.learnrun.feature.onboarding.reminder.ReminderRoute
+import com.learnrun.feature.onboarding.reminder.ReminderScreen
 
 /** 온보딩 route. 앱 NavHost는 [GRAPH]로 들어오고, 그 안에서 [RESUME]이 이어 갈 단계로 보낸다. */
 object OnboardingRoutes {
@@ -33,17 +34,21 @@ object OnboardingRoutes {
 
 object OnboardingTestTags {
     const val LOADING = "onboarding_loading"
+    const val BACK = "onboarding_back"
 }
 
 /**
  * 온보딩 graph(contracts/android-interfaces.md 내비게이션 계약). feature 모듈끼리 참조하지 않으므로 012 알림 안내는
- * [reminderContent] slot으로 받고, 완료 뒤 다음 화면(001 권한 → 배터리 → 005)은 [onCompleted]로 앱에 맡긴다.
+ * [reminderContent] slot으로 받고(기본은 테스트용 [ReminderScreen]), 완료 뒤 다음 화면(001 권한 → 배터리 → 005)은 [onCompleted]로 앱에 맡긴다.
  * 앱 `LearnRunNavHost.kt`에 등록하는 일은 001 T154다.
  */
 fun NavGraphBuilder.onboardingGraph(
     navController: NavController,
-    reminderContent: @Composable (onDone: () -> Unit, onSkip: () -> Unit) -> Unit,
     onCompleted: () -> Unit,
+    // 012 알림 화면이 붙기 전까지는 Figma 210 테스트용 화면을 그린다.
+    reminderContent: @Composable (onDone: () -> Unit, onSkip: () -> Unit) -> Unit = { onDone, onSkip ->
+        ReminderScreen(onDone = onDone, onSkip = onSkip, onBack = { navController.popBackStack() })
+    },
 ) {
     navigation(startDestination = OnboardingRoutes.RESUME, route = OnboardingRoutes.GRAPH) {
         composable(OnboardingRoutes.RESUME) {
@@ -67,18 +72,27 @@ fun NavGraphBuilder.onboardingGraph(
                     }
 
                     OnboardingStep.RUN_ANSWER -> {
-                        RunAnswerRoute(hiltViewModel(), onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.GOAL)) })
+                        RunAnswerRoute(
+                            hiltViewModel(),
+                            onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.GOAL)) },
+                            onBack = { navController.popBackStack() },
+                        )
                     }
 
                     OnboardingStep.GOAL -> {
                         GoalRoute(
                             hiltViewModel(),
                             onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.WEEKLY_FREQUENCY)) },
+                            onBack = { navController.popBackStack() },
                         )
                     }
 
                     OnboardingStep.WEEKLY_FREQUENCY -> {
-                        FrequencyRoute(hiltViewModel(), onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.REMINDER)) })
+                        FrequencyRoute(
+                            hiltViewModel(),
+                            onNext = { navController.navigate(OnboardingRoutes.step(OnboardingStep.REMINDER)) },
+                            onBack = { navController.popBackStack() },
+                        )
                     }
 
                     OnboardingStep.REMINDER -> {

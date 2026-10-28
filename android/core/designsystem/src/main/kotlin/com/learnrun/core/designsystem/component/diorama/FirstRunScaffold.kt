@@ -1,0 +1,184 @@
+package com.learnrun.core.designsystem.component.diorama
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.learnrun.core.designsystem.R
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
+import com.learnrun.core.designsystem.component.LearnRunStepProgress
+import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+
+/**
+ * 첫 실행 화면 틀. 하늘을 깔고 맨 위에 [scene] 디오라마, 그 위에 [topBar](뒤로·진행 막대), 아래로 [content]와 [bottomBar](키캡 CTA)를 둔다.
+ * 화면 전체가 한 번에 스크롤되고, 내용이 짧으면 [bottomBar]는 화면 아래에 붙는다.
+ */
+@Composable
+fun FirstRunScaffold(
+    scene: FirstRunScene,
+    bottomBar: @Composable ColumnScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    topBar: (@Composable RowScope.() -> Unit)? = null,
+    signText: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    BoxWithConstraints(modifier.fillMaxSize().background(LearnRunTheme.colors.surface)) {
+        val viewport = if (constraints.hasBoundedHeight) maxHeight else 0.dp
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = viewport)
+                .firstRunSky(scene),
+        ) {
+            Box {
+                FirstRunSceneArt(scene, signText = signText)
+                if (topBar != null) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                // 시안은 위 48dp(상태 표시줄 자리) 아래에 키를 둔다. 인셋이 그보다 작아도 그만큼은 비운다.
+                                .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets(top = spacing.xxl + spacing.md)))
+                                .padding(horizontal = spacing.xl, vertical = spacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = topBar,
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.screenHorizontal).padding(top = spacing.xxs),
+                verticalArrangement = Arrangement.spacedBy(spacing.lg),
+                content = content,
+            )
+            Spacer(Modifier.height(spacing.xxl))
+            Spacer(Modifier.weight(1f))
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(start = spacing.xl, end = spacing.xl, bottom = spacing.xl + spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = bottomBar,
+            )
+        }
+    }
+}
+
+/**
+ * 첫 실행 화면 제목(Jua)과 한두 줄 설명. 카드보다 조금 안쪽에서 시작한다.
+ * 두 줄 제목처럼 크게 보일 때는 [titleStyle]에 `headlineLarge`, 짧은 설명은 [messageStyle]에 `bodySmall`을 넘긴다.
+ */
+@Composable
+fun FirstRunHeading(
+    title: String,
+    modifier: Modifier = Modifier,
+    message: String? = null,
+    titleStyle: TextStyle = LearnRunTheme.typography.headline,
+    messageStyle: TextStyle = LearnRunTheme.typography.body,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = LearnRunTheme.spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
+    ) {
+        Text(
+            text = title,
+            style = titleStyle,
+            color = LearnRunTheme.colors.textPrimary,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (message != null) {
+            Text(text = message, style = messageStyle, color = LearnRunTheme.colors.textSecondary)
+        }
+    }
+}
+
+@Preview(name = "질문 화면 틀", widthDp = 390, heightDp = 844)
+@Composable
+private fun FirstRunScaffoldPreview() {
+    LearnRunTheme {
+        FirstRunScaffold(
+            scene = FirstRunScene.EXPERIENCE,
+            topBar = {
+                LearnRunRoundIconButton(R.drawable.ic_lucide_chevron_left, "이전 단계로", onClick = {})
+                LearnRunStepProgress(total = 5, current = 0, label = "질문 1 / 5", modifier = Modifier.weight(1f))
+            },
+            bottomBar = { LearnRunKeycapButton("다음", onClick = {}) },
+        ) {
+            FirstRunHeading("달려 본 적 있어요?", message = "지금 모습에 가장 가까운 걸 골라 주세요.")
+        }
+    }
+}
+
+@Preview(name = "디오라마 9종", widthDp = 390, heightDp = 2400)
+@Composable
+private fun FirstRunSceneArtPreview() {
+    LearnRunTheme {
+        Column {
+            FirstRunScene.entries.forEach { scene ->
+                Box(Modifier.firstRunSky(scene)) { FirstRunSceneArt(scene, signText = "지현") }
+            }
+        }
+    }
+}
+
+@Preview(name = "배터리 · 나중에 링크", widthDp = 390, heightDp = 844)
+@Composable
+private fun FirstRunScaffoldLinkPreview() {
+    LearnRunTheme {
+        FirstRunScaffold(
+            scene = FirstRunScene.BATTERY,
+            bottomBar = {
+                LearnRunKeycapButton("설정했어요", onClick = {})
+                LearnRunTextLink("나중에", onClick = {}, color = LearnRunTheme.colors.textSecondary)
+            },
+        ) {
+            FirstRunHeading("화면이 꺼져도 기록이 끊기지 않게 해 주세요")
+        }
+    }
+}
+
+@Preview(name = "미니 섬 10종")
+@Composable
+private fun MiniIslandTilePreview() {
+    LearnRunTheme {
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
+            for (zone in 0 until 10) {
+                MiniIslandTile(zone, Modifier.size(LearnRunTheme.sizes.choiceTile))
+            }
+        }
+    }
+}
