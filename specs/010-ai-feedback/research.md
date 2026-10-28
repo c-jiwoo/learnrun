@@ -137,13 +137,18 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 ## R10. GMS provider 확인 항목과 임시 기본값
 
-| 항목 | 임시 기본값 | 확인 후 할 일 |
-| --- | --- | --- |
-| 모델 이름·endpoint·인증 방식 | **확인 필요(후속)**. `feedback.provider=fake`가 기본이고 `gms` adapter는 설정이 모두 채워졌을 때만 켠다. credential은 서버 환경 변수로만 받는다. | 확정되면 `GmsFeedbackProvider` 설정값만 채운다. port 계약은 바꾸지 않는다. |
-| rate limit·quota·비용 | **확인 필요(후속)**. worker 동시 실행 2, 초당 1회(token bucket), 일일 상한 없음을 설정 기본값으로 둔다. | 공식 한도의 70%로 설정한다. |
-| 입력 보관·학습 사용·국외 처리 | **확인 필요(후속, 001 research 9와 같은 항목)**. 법무 확인 전에는 운영 환경에서 외부 호출을 켜지 않는다. | 국외 이전 고지가 필요하면 001 동의 문구 버전을 올리고 R4 파일도 올린다. |
-| JSON 응답 모드·한국어 품질·응답 시간 | **확인 필요(후속)**. 지시문 JSON + 파싱 실패 탈락. | p95 응답 시간이 8초를 넘으면 SC-001을 못 맞추므로 모델 교체나 출력 길이 축소를 검토한다. |
+| 항목 | 확인 결과(2026-10-28, S15P31E104-281) | 근거 | 설정·다음 할 일 |
+| --- | --- | --- | --- |
+| endpoint·인증 | **확인됨**. SSAFY GMS는 원 공급자 API 앞에 경로를 붙인 프록시다. OpenAI 모델은 `https://gms.ssafy.io/gmsapi/api.openai.com/v1`을 base URL로 쓰고 Chat Completions(`/chat/completions`)·Responses(`/responses`)를 그대로 받는다. 인증은 `Authorization: Bearer <GMS 키>`이며 키는 외부에 노출하지 않는다. | GMS 공식 가이드 `https://gms.ssafy.io/api/v1/guides`, `https://gms.ssafy.io/api/v1/guides/gpt-4o-mini` | `feedback.gms.base-url` 기본값을 이 주소로 둔다. 키는 `LEARNRUN_FEEDBACK_GMS_API_KEY` 환경 변수로만 받는다. |
+| 요청 형식 | **확인됨**. "기존 AI API와 동일한 파라미터와 Body"를 쓰고 OpenAI 모델의 세부 파라미터·응답 형식은 OpenAI 공식 문서와 같다. 가이드 예시는 Chat Completions에 `developer`·`user` role을 쓴다. | 같은 가이드 | T067 adapter는 OpenAI Chat Completions 형식(system 또는 developer + user 메시지, temperature 0.3, 출력 200토큰)으로 보낸다. 계약은 바꾸지 않는다. |
+| 모델 | **목록 확인, 선택은 미정**. 가이드에 gpt-4o-mini, gpt-4.1-mini, gpt-5 계열 등이 올라 있고 목록은 수시로 바뀐다. 큰 모델·pro 모델은 크레딧 소모가 크고 응답이 길다는 경고가 있다. | 같은 가이드 | 한 줄 피드백은 짧은 한국어 출력이라 소형 모델(gpt-4o-mini 또는 gpt-4.1-mini)을 후보로 둔다. 실제 호출로 한국어 품질·p95 지연(8초 안, SC-001)을 본 뒤 `LEARNRUN_FEEDBACK_GMS_MODEL`로 정한다. 기본값은 비워 둔다. |
+| JSON 응답 모드 | **미확인**. GMS 문서에 `response_format`(json_object·json_schema) 언급은 없고, "OpenAI와 같은 파라미터"라는 설명으로 통과할 것이라 추정만 할 수 있다. | 같은 가이드(언급 없음) | 확인 전까지 지금처럼 지시문으로 JSON을 요청하고 파싱 실패는 `FORMAT`으로 탈락시킨다(R5). 실제 호출로 `json_schema`(`{sentences, nextAction}`)를 확인하면 adapter에서만 켠다. |
+| rate limit·quota·비용 | **미확인**. 분당 요청·토큰 한도는 공개되지 않았다. 키마다 크레딧과 만료 시각이 있고 `GET https://gms.ssafy.io/gmsapi/key-info`로 총량·사용량·잔량·만료 시각(KST)을 볼 수 있다. 크레딧 양은 공개되지 않았다. | 같은 가이드(Quickstart) | 공식 한도가 없어 "공식 한도의 70%"를 계산할 수 없다. 지금 초안 값(worker 동시 실행 2, 초당 1회, 일일 상한 없음)을 유지하고, 운영 전에 키의 크레딧 양·만료일과 한도를 SSAFY 운영 측에 확인한다. 키 만료는 운영 위험이라 만료일을 운영 문서에 남긴다. |
+| 입력 보관·학습 사용·국외 처리 | **미확인**. 가이드 어디에도 보관 기간·로그·학습 사용·국외 이전 문구가 없다. endpoint 경로(`/gmsapi/api.openai.com/...`)로 보아 요청은 원 공급자(미국 OpenAI 등)로 넘어가 국외에서 처리될 것으로 추정된다. | 가이드(언급 없음), endpoint 구조로 추정 | SSAFY 운영 측 확인이 필요하다(001 research 9와 같은 항목). 확인 전에는 운영 환경에서 외부 호출을 켜지 않는다. 국외 처리가 맞으면 001 동의 문구의 수신자·국외 이전 고지를 바꾸고 R4 파일 버전도 올린다(S15P31E104-279와 함께 본다). |
+| 한국어 품질·응답 시간 | **미확인**. | - | 모델 후보로 실제 호출을 해 봐야 한다. p95가 8초를 넘으면 SC-001을 못 맞추므로 모델 교체나 출력 길이 축소를 검토한다. |
 
+- **운영 활성화 조건**: 위 표의 미확인 항목 중 보관·학습 사용·국외 처리(법무·운영 확인)와 JSON 응답 모드·모델 품질(실제 호출 확인)이 끝나기 전에는 `feedback.provider=fake`를 유지한다. 지금 코드도 `FeedbackProviderConfig`가 GMS 설정이 모두 채워져도 adapter(T067)가 없어 fake를 쓰고, 동의 반영 대기 항목(R4)이 남아 있으면 GMS를 고르지 않는다.
+- **공개 자료로 확인하지 못한 항목**: rate limit, 크레딧 양, 보관·학습 사용·국외 처리는 공개 문서가 없다. 다른 SSAFY 팀 저장소의 "하루 200회" 같은 값은 그 팀이 정한 자체 상한이지 GMS 한도가 아니다.
 - **Rationale**: 001 research 7·9가 GMS 세부 값을 010으로 넘겼다. 임의 모델·quota를 추정하지 않고 adapter 설정으로 격리한다.
 - **Alternatives considered**: 공급자 비교(spec Assumptions)는 GMS가 사용자 확정 선택이므로 port 뒤 교체 가능성만 남긴다.
 
