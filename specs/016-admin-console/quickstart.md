@@ -19,7 +19,7 @@ cd server
 
 - 운영자 인증: 공유 비밀값 없음·다름 401, 허용 목록 밖 계정 403, 대소문자만 다른 login 허용, 앱 access token으로 운영자 API 401, 운영자 JWT로 앱 API 401, 로그아웃 뒤 401, 허용 목록에서 뺀 뒤 401
 - 감사 로그: 상세 조회 1건, 조치 성공·실패 각 1건, 감사 기록 실패 시 조치 롤백
-- 조치: 세션 강제 만료 뒤 앱 refresh 401, 탈퇴 처리 뒤 `DELETION_PENDING`·`purgeAt` = 요청 + 30일, 본인 계정 409, 이미 탈퇴 대기 409
+- 조치: 세션 강제 만료 뒤 앱 refresh 401, 탈퇴 처리 뒤 `DELETION_PENDING`·`purgeAt` = 요청 + 30일, 이미 탈퇴 대기 409(본인 계정 금지는 없다. T056)
 - 계약: 모든 응답이 contracts/openapi.yaml을 통과하고 `birth`, `provider`, `routePoints` 문자열이 응답에 없다
 
 ## 2. 로컬 어드민 웹
@@ -36,15 +36,12 @@ pnpm lint && pnpm typecheck && pnpm format:check && pnpm build
 
 ## 3. 개발 서버 배포
 
-```bash
-# EC2, /home/ubuntu/workspace/S15P31E104/infra
-git pull
-sudo nginx -t && sudo systemctl reload nginx                 # /api/v1/admin/ 차단 반영
-cd observability && cp observability.env.example observability.env  # Grafana 비밀번호, Mattermost webhook, postgres-exporter DSN
-docker compose -p observability up -d
-cd ../admin-web && docker compose -p admin-web up -d --build
-sudo tailscale serve --bg --https=443 http://127.0.0.1:3100
-```
+절차와 명령은 `infra/README.md`가 원본이다. 순서만 적는다.
+
+1. `git pull` 뒤 `sudo nginx -t && sudo systemctl reload nginx`(`/api/v1/admin/` 404 반영).
+2. "로그 검색(observability)" → "지표·알림(016 US2)": `LEARNRUN_LOG_USER_HASH_SALT`, `observability.env`(Grafana 비밀번호·Mattermost webhook), `pg_monitor` 계정과 `postgres-exporter.env`, `infra/observability`에서 `docker compose up -d`(project 이름은 compose의 `learnrun-observability`. `-p`를 붙이지 않는다).
+3. "Jenkins 지표(ufw)": `br-observability` bridge와 ufw 규칙.
+4. "어드민 웹(016)": 공유 비밀값(`LEARNRUN_OPERATOR_WEB_SECRET` = `ADMIN_WEB_SECRET`), `LEARNRUN_OPERATOR_LOGINS`, 서버 재기동, `docker compose --env-file admin-web.env up -d --build`, `sudo tailscale serve --bg --https=443 http://127.0.0.1:3100`.
 
 ## 4. 접근 경계 확인 (SC-001, SC-002)
 
@@ -71,7 +68,17 @@ curl -s -o /dev/null -w '%{http_code}\n' https://k15e104.tail27f35d.ts.net/admin
 ## 6. 관측 시나리오 (US2)
 
 1. `http://k15e104:3001`에 Grafana 관리자 계정으로 로그인한다.
-2. 앱 API에 일부러 404 요청을 보내고 응답 `traceId`를 복사한다. Explore → Loki에서 `{container="learnrun-server-1"} | traceId="<값>"`로 1분 안에 찾는다.
-3. 대시보드 "Learn Run / API", "Host", "PostgreSQL"에 최근 24시간 값이 있다.
+2. 앱 API에 일부러 404 요청을 보내고 응답 `traceId`(= 응답 헤더 `X-Request-Id`)를 복사한다. Explore → Loki에서 `{service="server"} | json | requestId="<값>"`로 1분 안에 찾는다(T051).
+3. 대시보드 "Learn Run / API", "Host", "PostgreSQL", "Logs"에 최근 24시간 값이 있고, Prometheus targets 다섯 개(learnrun-server·node·postgres·jenkins·prometheus)가 모두 `up`이다.
 4. Alerting에서 서버 다운 규칙의 임계를 잠깐 낮추거나 `docker stop learnrun-server-1`(개발 서버, 팀에 알리고)로 Mattermost 알림과 회복 알림을 확인한다.
 5. `docker stats --no-stream`에서 관측 컨테이너가 각 mem limit 안에 있다.
+
+## 결과
+
+### 2026-10-28 11:20 KST, 개발 서버(관측 스택 기동)
+
+- `infra/observability`를 띄우고 `observability.env`·`postgres-exporter.env`(`learnrun_monitor`, `pg_monitor`)·`LEARNRUN_LOG_USER_HASH_SALT`를 채웠다. 서버를 json-logs·`learnrun_service` 라벨로 다시 띄웠다.
+- Loki: `{service="server"}` 로그가 들어온다.
+- Grafana: 대시보드 4개(API·Host·Logs·PostgreSQL), 알림 규칙 3개가 provisioning됐다. 첫 기동 때 메모리 한도 256MB를 넘어 한 번 OOM 재시작했고, 한도는 그대로 두기로 했다.
+- Prometheus targets: learnrun-server·node·postgres·prometheus `up`, jenkins `down`(`context deadline exceeded`). 원인은 docker bridge → Tailscale IP:8081 연결을 ufw가 버리는 것이고 T058로 고쳤다. EC2에서 `infra/README.md` "Jenkins 지표(ufw)"를 적용한 뒤 다시 확인한다.
+- 어드민 웹 컨테이너는 `127.0.0.1:3100`에 떠 있다. `tailscale serve` 상태, 4~6절(접근 경계·어드민 시나리오·알림 수신·`docker stats`)은 아직 확인하지 않았다(T044).
