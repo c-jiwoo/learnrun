@@ -166,6 +166,8 @@ class WearWatchRuntime private constructor(
 
         override fun speeds(): Flow<Pair<Long, Double>> = sensor.speeds()
 
+        override fun hasLocationPermission(): Boolean = WearStatusPublisher.hasLocationPermission(appContext)
+
         override suspend fun prepare() = sensor.prepare()
 
         override suspend fun start() = sensor.startStandalone()
