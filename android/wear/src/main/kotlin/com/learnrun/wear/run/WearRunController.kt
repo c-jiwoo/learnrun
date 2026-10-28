@@ -37,6 +37,11 @@ sealed interface WearRunUiState {
         val pendingTransfers: Int = 0,
     ) : WearRunUiState
 
+    /** 준비값은 있지만 워치 위치 권한이 없어 GPS를 찾을 수 없다. 권한을 요청할 수 있게 한다(US6-1). */
+    data class NeedsLocation(
+        val pendingTransfers: Int = 0,
+    ) : WearRunUiState
+
     data class Ready(
         val prep: WatchPrepEnvelope,
         val gps: WearGpsState,
@@ -71,6 +76,9 @@ interface WearRunDevice {
 
     fun samples(): Flow<WearSensorSample>
 
+    /** WATCH 단독 측정은 위치를 기록하므로 정확한 위치 권한이 있어야 GPS를 준비할 수 있다. */
+    fun hasLocationPermission(): Boolean
+
     suspend fun prepare()
 
     suspend fun start()
@@ -93,7 +101,7 @@ interface WearRunDevice {
  *
  * - [refresh]: 복구 질문 → 오늘의 준비값이 있으면 시작 화면(전송 대기 수 표시) → 준비값이 없을 때만 마지막 기록 요약 순으로 보여 준다.
  *   전송 대기 기록은 새 번호로 준비한 달리기를 막지 않는다. 준비값이 없거나 오늘 것이 아니거나 이미 썼으면 시작을 막는다.
- *   013은 ID·snapshot을 만들지 않는다.
+ *   013은 ID·snapshot을 만들지 않는다. 준비값이 있어도 위치 권한이 없으면 GPS 준비를 띄우지 않고 권한 안내를 보여 준다.
  * - [start]: GPS가 잡혔을 때만 시작한다. 센서를 켜고 1초 tick·10초 중간 저장을 돌린다. GPS 준비 Job은 하나만 둔다.
  * - [finish]: tracking을 확정해 보관 상태를 COMPLETED로 바꾸고 전송을 건다. 보관 파일은 시작 때의 runId로 찾는다.
  * - [recover]: 이어 가면 중간 저장 지점부터, 아니면 그 지점에서 끝낸 것으로 둔다.
@@ -140,6 +148,11 @@ class WearRunController(
         val pendingTransfers = finished.count { !it.rejected }
         val loaded = prepReceiver.loadForStart()
         if (loaded is DomainResult.Success && !store.wasStarted(loaded.value.snapshot.runId)) {
+            if (!device.hasLocationPermission()) {
+                stopPreparing()
+                stateFlow.value = WearRunUiState.NeedsLocation(pendingTransfers)
+                return
+            }
             stateFlow.value = WearRunUiState.Ready(loaded.value, device.gpsState.value, pendingTransfers)
             ensurePreparing()
         } else {

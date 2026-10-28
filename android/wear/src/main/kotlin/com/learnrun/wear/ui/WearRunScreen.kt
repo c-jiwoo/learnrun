@@ -27,6 +27,9 @@ import java.util.Locale
 sealed interface WearRunAction {
     data object Start : WearRunAction
 
+    /** 위치 권한을 요청한다. 다시 묻지 못하면 앱 설정을 연다. */
+    data object AllowLocation : WearRunAction
+
     data object Pause : WearRunAction
 
     data object Resume : WearRunAction
@@ -51,6 +54,7 @@ fun WearRunScreen(
     ) {
         when (state) {
             is WearRunUiState.NoPrep -> NoPrep(state.pendingTransfers)
+            is WearRunUiState.NeedsLocation -> NeedsLocation(state.pendingTransfers, onAction)
             is WearRunUiState.Ready -> Ready(state.gps, state.pendingTransfers, onAction)
             is WearRunUiState.Recovery -> Recovery(state.prompt, onAction)
             is WearRunUiState.Running -> Running(state.snapshot, state.durationAxis, onAction)
@@ -63,6 +67,18 @@ fun WearRunScreen(
 private fun NoPrep(pendingTransfers: Int) {
     Text(text = stringResource(R.string.run_no_prep), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
     PendingTransfers(pendingTransfers)
+}
+
+@Composable
+private fun NeedsLocation(
+    pendingTransfers: Int,
+    onAction: (WearRunAction) -> Unit,
+) {
+    PendingTransfers(pendingTransfers)
+    Text(text = stringResource(R.string.run_location_needed), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+    Button(onClick = { onAction(WearRunAction.AllowLocation) }, modifier = Modifier.padding(top = 8.dp)) {
+        Text(text = stringResource(R.string.run_location_allow))
+    }
 }
 
 @Composable
