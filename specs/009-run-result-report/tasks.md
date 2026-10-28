@@ -95,6 +95,8 @@ Epic: S15P31E104-180
 
 ### Implementation for User Story 1
 
+- [x] T092 [US1] AI 대기·완료 영역을 최대 2문장·각 60자와 반응 버튼 기준의 같은 높이로 그리고 좁은 화면·큰 글씨에서도 전환 전후 다음 항목 y 좌표가 유지되는지 검증한다. 실패·시간 초과는 접는다 (T043 변경) (S15P31E104-277)
+
 - [x] T031 [P] [US1] 범위 안 시간 비율 계산기 구현. `MinutePaceSeries` 창을 쓰고 `inRangeMs`·`judgedMs`·`fastOutMs`·`slowOutMs`도 함께 반환 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/InRangeRatioCalculator.kt`)
 - [x] T032 [P] [US1] 구간 페이스 변동계수 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/SplitPaceVariation.kt`)
 - [x] T033 [P] [US1] 목표 거리 실측 기록 구현. 006과 같은 `DistanceAccumulator` 사용 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/TargetDistanceMeasurer.kt`)
