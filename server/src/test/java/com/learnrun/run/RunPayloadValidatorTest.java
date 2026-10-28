@@ -268,6 +268,36 @@ class RunPayloadValidatorTest {
   }
 
   @Test
+  @DisplayName("종료된 run의 케이던스 묶음은 기존 표본을 지키고 더하는 변경을 여러 번 받는다")
+  void cadenceSupplementIsAppendOnlyAndRepeatable() {
+    CadenceSample live =
+        new CadenceSample(0, Instant.parse("2026-11-02T03:01:00Z"), 170.0, CadenceSource.WATCH);
+    CadenceSample retried =
+        new CadenceSample(0, Instant.parse("2026-11-02T03:00:30Z"), 168.0, CadenceSource.WATCH);
+    Tracking before = RunSamples.tracking().withCadenceSamples(List.of(live));
+    // 시각 순으로 seq를 다시 매긴다.
+    Tracking added =
+        before.withCadenceSamples(
+            List.of(retried, new CadenceSample(1, live.at(), live.spm(), live.source())));
+
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.CADENCE),
+        validator.checkTrackingChange(before, added, Set.of()));
+    assertEquals(
+        new TrackingChange.Supplemented(SupplementGroup.CADENCE),
+        validator.checkTrackingChange(before, added, Set.of(SupplementGroup.CADENCE)));
+
+    ConflictException replaced =
+        assertThrows(
+            ConflictException.class,
+            () ->
+                validator.checkTrackingChange(
+                    before, before.withCadenceSamples(List.of(retried)), Set.of()));
+    assertEquals("SUPPLEMENT_NOT_APPEND_ONLY", replaced.getDetails().get("reason"));
+    assertEquals("CADENCE", replaced.getDetails().get("group"));
+  }
+
+  @Test
   @DisplayName("심박 묶음은 구간의 심박 범위 비율만 바뀐 intervals를 같이 받는다(007 FR-021)")
   void heartRateSupplementAcceptsIntervalHeartRateRatioOnly() {
     HeartRateSample live =
