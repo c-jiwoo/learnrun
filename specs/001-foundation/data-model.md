@@ -206,7 +206,7 @@ id 교체: `ConsentCreate`(openapi)에는 client id가 없어 서버가 새 id�
 
 필드: `version:String`, `displayName:String`, `speechLevel:HAEYO`, `maxSentencesPerUtterance:Int=1`, `maxSpeechDurationMs:Long=3000`, `textWarningLength:Int=20`, `forbiddenExpressions:List<String>`, `safeStopPhrase:String`.
 
-표시명은 디자인 확정 전 `코치`, 안전 문구는 `멈추고 쉬어요`다. 질환명·원인 단정·의료 판단은 금지한다. 정적 문구와 AI 출력 모두 같은 규칙 버전을 남긴다. 음성 3초는 글자 수가 아닌 TTS 실측으로 통과시킨다. 010의 1~2문장 화면 출력도 문장별 규칙을 지키며 한 번의 음성 발화는 한 문장이다.
+표시명은 디자인 확정 전 `코치`, 안전 문구는 `멈추고 쉬어요`다. 질환명·원인 단정·의료 판단은 금지한다. 정적 문구와 AI 출력 모두 같은 규칙 버전을 남긴다. 음성 3초는 글자 수가 아닌 TTS 실측으로 통과시킨다. 010의 1~2문장 화면 출력도 문장별 규칙을 지키며 한 번의 음성 발화는 한 문장이다. 앱 `CoachPhraseRuleChecker`와 010 서버 `CoachRuleCheck`의 판정 일치는 같은 폴더의 공용 사례 `shared/coach/coach-phrase-cases.json`으로 양쪽 테스트에서 확인한다. 규칙 버전을 올리면 사례의 `rulesVersion`도 함께 올린다(S15P31E104-280).
 
 ## 16. 저장·전송 보조 모델과 상태 전이
 
