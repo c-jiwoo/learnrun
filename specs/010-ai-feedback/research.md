@@ -4,8 +4,8 @@
 
 ## R1. 요청 시점과 트리거
 
-- **Decision**: 서버가 `POST /me/runs:sync`에서 run의 `report` 영역을 처음 반영하는 트랜잭션 안에서 `feedback_requests` 행을 만든다(runId unique). 커밋 뒤 after-commit 이벤트로 worker를 바로 깨우고, 놓친 행은 1초 간격 poller가 집는다. 앱의 `POST /me/runs/{runId}/feedback`은 같은 행을 만들거나 기존 행을 돌려주는 멱등 보강 경로다.
-- **Rationale**: FR-002는 결과가 저장되고 서버에 반영된 뒤 요청하라고 한다. 고칠 점·추천·범위 안 시간 비율이 `report`에 있으므로 `start`·`tracking`만 반영된 시점에는 입력을 만들 수 없다. 같은 트랜잭션에서 만들면 기록 반영과 요청 생성이 어긋나지 않는다. 앱 보강 경로는 서버 배포 순서나 장애로 trigger가 빠졌을 때만 쓰인다.
+- **Decision**: 001 `RunAreaApplied(REPORT)` 이벤트를 `AFTER_COMMIT`에서 받아 `FeedbackRequestService.ensure`의 새 트랜잭션으로 `feedback_requests` 행을 만든다(runId unique). 요청 행 커밋 뒤 worker를 바로 깨우고, 놓친 대기 행은 1초 간격 poller가 집는다. report 커밋과 요청 행 생성 사이에 서버가 멈추면 poller만으로 복구할 수 없으므로 앱의 `POST /me/runs/{runId}/feedback` 멱등 보강 경로를 사용한다.
+- **Rationale**: FR-002는 결과가 저장되고 서버에 반영된 뒤 요청하라고 한다. 고칠 점·추천·범위 안 시간 비율이 `report`에 있으므로 `start`·`tracking`만 반영된 시점에는 입력을 만들 수 없다. 001의 커밋 뒤 이벤트 계약을 따르고, 피드백 요청 생성 실패가 run 동기화 트랜잭션을 되돌리지 않게 분리한다. 요청 누락은 앱 보강 경로로 복구한다.
 - **Alternatives considered**: 앱이 동기화 ack 뒤에 요청하는 방식은 앱이 꺼지면 요청이 빠진다. message broker(Kafka·RabbitMQ)는 단일 서버 규모에서 운영 부담만 늘린다.
 
 `report` 반영 시 `perceivedExertion`이 아직 null일 수 있다(체감 강도 입력이 결과 화면 맨 아래에 있다). 입력을 기다리면 8초 안에 보여 줄 수 없으므로 null인 채로 보낸다. 체감 강도가 나중에 들어와도 피드백을 다시 만들지 않는다(FR-003).
@@ -149,11 +149,13 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 ## R11. 운영자 기능과 인증
 
-- **Decision**: `/api/v1/admin/feedback/**`에 일시 중지·재개, 표본 추출, 표본 판정, 감춤을 둔다. 운영자 인증은 001 Google 로그인 계정 중 서버 설정 `operator.subjects` 허용 목록에 있는 계정에 `ROLE_OPERATOR`를 붙이는 방식(초안)이다. 일시 중지 중 새 요청은 `PAUSED`로 끝나고, 재개해도 `PAUSED` 행을 다시 만들지 않는다(초안).
+- **Decision**: `/api/v1/admin/feedback/**`에 일시 중지·재개, 표본 추출, 표본 판정, 감춤을 둔다. 운영자 인증은 016의 Google 로그인·독립 운영자 세션·`learnrun.operator.subjects` 허용 목록·`ROLE_OPERATOR`를 재사용한다. 앱 가입 계정이나 앱 access token은 운영자 인증으로 인정하지 않는다. 일시 중지 중 새 요청은 `PAUSED`로 끝나고, 재개해도 `PAUSED` 행을 다시 만들지 않는다.
 - **Rationale**: FR-017·FR-022·FR-024. 별도 운영 콘솔 없이 API로 시작한다. 재개 뒤 밀린 요청을 한꺼번에 보내면 quota를 넘기고, 생성돼도 결과 화면에는 보이지 않아 이득이 작다.
-- **Alternatives considered**: 정적 API key는 사람별 이력이 남지 않는다. 운영자 인증 체계 전체는 001 범위를 넘으므로 확정이 필요하면 001에 추가한다.
+- **Alternatives considered**: 정적 API key는 사람별 이력이 남지 않는다. 010 전용 인증 체인은 016과 경로·우선순위가 겹치므로 제거하고 공통 인증을 사용한다. 판정·감춤 이력은 사용자 식별자 없이 표본 항목 ID·수행자 해시·시각·판정·감춤 요청 여부를 추가 전용 표에 남긴다.
 
 표본은 `reviewItemId`(무작위 UUID)로만 노출한다. runId·userId와의 대응은 서버 내부 표에만 있고 표본 응답에 넣지 않는다(FR-022). 감춤은 `feedback_results.status=HIDDEN`, `hiddenAt` 기록이며 앱은 다음 조회에서 자리를 비우고 RP-02만 보여 준다.
+
+표본 추출과 보관 정리는 요청 잠금에 `SKIP LOCKED`를 적용한다. 추출은 잠긴 요청을 제외하므로 요청한 크기보다 적을 수 있다. 보관 정리는 요청 ID 순으로 최대 200건씩 별도 트랜잭션에서 커밋하고, 잠긴 요청은 다음 매시 실행에서 재시도한다. 200건은 운영 초안이며 부하 검증 뒤 조정한다. 부분 실패 시 이미 커밋한 정리는 유지하고 실패를 호출자에 전달한다.
 
 ## R12. 보관 기간
 

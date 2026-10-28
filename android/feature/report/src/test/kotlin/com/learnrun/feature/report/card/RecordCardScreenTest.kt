@@ -67,7 +67,13 @@ class RecordCardScreenTest {
     private val runs = MutableStateFlow<RunRecord?>(record(report = report(ratio = 0.889)))
     private val cards = FakeRecordCards()
     private val images = FakeCardImages()
-    private val phrase = ComparisonPhrase(targetKey = "eiffel", text = "에펠탑 높이 12개만큼 달렸어요")
+    private val phrase =
+        ComparisonPhrase(
+            targetKey = "eiffel",
+            ratio = 12.0,
+            form = com.learnrun.core.domain.records.ComparisonForm.MULTIPLE_INT,
+            displayValue = "에펠탑 높이 12개만큼 달렸어요",
+        )
     private var phrases = listOf(phrase)
 
     private val runRepository: RunRepository =
@@ -84,7 +90,7 @@ class RecordCardScreenTest {
                 targetKey: String,
             ): DomainResult<Unit> = DomainResult.Success(Unit)
 
-            override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(4_000.0))
+            override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(4_000.0, listOf(phrase), false))
 
             override fun phrasesFor(
                 totalMeters: Double,
@@ -194,9 +200,9 @@ class RecordCardScreenTest {
         host(vm, pickAnswer = "content://media/picker/0/photo/1")
 
         composeRule.onNodeWithTag(RecordCardTestTags.PICK).performScrollTo().performClick()
-        composeRule.onAllNodesWithText(phrase.text).assertCountEquals(0)
+        composeRule.onAllNodesWithText(phrase.displayValue).assertCountEquals(0)
         composeRule.onNodeWithText("비교 문구 넣기").performScrollTo().performClick()
-        composeRule.onNodeWithText(phrase.text).assertExists()
+        composeRule.onNodeWithText(phrase.displayValue).assertExists()
         composeRule.onNodeWithText("비교 문구 빼기").assertExists()
 
         drawFrame()
@@ -204,7 +210,7 @@ class RecordCardScreenTest {
         composeRule.waitUntil(timeoutMillis = 5_000) { cards.cards.value.isNotEmpty() }
 
         assertEquals(
-            phrase.text,
+            phrase.displayValue,
             cards.cards.value
                 .single()
                 .content.comparisonText,

@@ -10,7 +10,7 @@
 | Android SDK | platform 37, build-tools 최신, Android Studio 최신 안정판 | `sdkmanager --list_installed` |
 | 에뮬레이터·기기 | phone API 28·API 34 이상 각 1대(Google Play 이미지), Wear OS 3 이상 1대(013 연동 확인 시) | `adb devices` |
 | Docker | Docker Desktop 또는 Engine + Compose v2 | `docker compose version` |
-| Google OAuth | Android client(디버그 서명 SHA-1)와 Web client ID. `serverDebug` 검증에만 필요 | Google Cloud Console |
+| Google OAuth | Google Cloud 프로젝트 `learnrun`(동의 화면 외부·테스트, 팀원 계정을 테스트 사용자로). Web client ID는 `android/gradle.properties` `learnrun.googleServerClientId`와 서버 `LEARNRUN_GOOGLE_CLIENT_IDS`에 같은 값. Android client는 패키지 `com.learnrun`과 빌드에 쓴 서명 키 SHA-1마다 하나씩(Jenkins debug 키 `28:11:E8:...:B2:E1`, 각자 PC는 `./gradlew :app:signingReport`로 확인해 추가) | Google Cloud Console |
 
 Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew.bat`을 쓴다. 저장소를 받은 뒤 `git config core.hooksPath .githooks`를 한 번 실행한다.
 

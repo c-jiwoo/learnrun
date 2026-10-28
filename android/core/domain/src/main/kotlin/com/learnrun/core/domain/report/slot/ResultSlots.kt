@@ -41,9 +41,10 @@ data class IntervalBar(
     val excluded: Boolean,
 )
 
-/** 010 AI 한 줄 피드백 자리 상태. HIDDEN·EXPIRED는 블록을 그리지 않는다. */
+/** 010 AI 한 줄 피드백 자리 상태. CONSENT_OFF는 설정 안내이며 HIDDEN·EXPIRED는 블록을 그리지 않는다. */
 enum class AiFeedbackState {
     HIDDEN,
+    CONSENT_OFF,
     WAITING,
     READY,
     EXPIRED,

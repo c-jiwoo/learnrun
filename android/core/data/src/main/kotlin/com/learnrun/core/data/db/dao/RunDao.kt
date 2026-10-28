@@ -44,6 +44,21 @@ abstract class RunDao {
     @Query("SELECT * FROM runs WHERE id = :id")
     abstract suspend fun getRun(id: String): RunEntity?
 
+    /** 충돌 복구의 승급 근거만 읽는다. tracking·report 하위 표 전체는 불러오지 않는다. */
+    @Query(
+        """
+        SELECT * FROM runs
+        WHERE user_id = :userId AND start_ladder_id = :ladderId
+          AND start_challenge_stage_number = :stageNumber AND finalized_at = :finalizedAt
+        """,
+    )
+    abstract suspend fun promotionEvidence(
+        userId: String,
+        ladderId: String,
+        stageNumber: Int,
+        finalizedAt: Instant,
+    ): List<RunEntity>
+
     @Transaction
     @Query("SELECT * FROM runs WHERE id = :id")
     abstract suspend fun getAggregate(id: String): RunAggregate?

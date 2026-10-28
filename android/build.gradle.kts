@@ -12,6 +12,7 @@ plugins {
     alias(libs.plugins.room) apply false
     alias(libs.plugins.android.junit5) apply false
     alias(libs.plugins.ktlint) apply false
+    alias(libs.plugins.google.services) apply false
 }
 
 // 의존성 버전 고정. 의존성을 바꾸면 ./gradlew build --write-locks로 각 모듈의 gradle.lockfile을 갱신한다.
