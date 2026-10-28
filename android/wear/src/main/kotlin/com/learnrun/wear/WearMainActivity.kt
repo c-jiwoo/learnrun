@@ -64,7 +64,11 @@ class WearMainActivity : ComponentActivity() {
             MaterialTheme {
                 AppScaffold {
                     val state by runController.state.collectAsState()
-                    WearRunScreen(state = state, onAction = ::onAction)
+                    val phoneWatch by WearWatchRuntime
+                        .get(this@WearMainActivity)
+                        .phoneWatchDisplay.state
+                        .collectAsState()
+                    WearRunScreen(state = phoneWatch ?: state, onAction = ::onAction)
                 }
             }
         }
@@ -107,7 +111,14 @@ class WearMainActivity : ComponentActivity() {
             locationSilentDenials = 0
         }
         statusPublisher.publish()
-        lifecycleScope.launch { runController.refresh() }
+        lifecycleScope.launch {
+            if (WearWatchRuntime
+                    .get(this@WearMainActivity)
+                    .phoneWatchDisplay.state.value == null
+            ) {
+                runController.refresh()
+            }
+        }
     }
 
     private companion object {
