@@ -63,7 +63,7 @@ Epic: S15P31E104-321
 - [x] T011 [P] holder 테스트 작성: 신규 구독자가 최신 전체 경로를 받으며 snapshot 주기와 독립적으로 갱신되고 clear 후 null이 된다. RunSessionReader와 LiveRouteReader가 같은 holder를 읽는 계약도 확인한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/engine/ActiveRunSessionHolderTest.kt`)
 - [x] T012 [P] 변환기 테스트 작성: 10초 정확히/초과 경계, 닫힌 gap 겹침·열린 gap·APP_GAP 분리와 연결선 0개, 연속 weak 점선과 정상↔weak 경계, paceState·policyTag 색 span 우선순위, 목표 없음·미확인 태그 기본색, 완료 split만 km 표시·null 페이스 순서 보존, 빈 경로·한 점과 원본 불변을 검증한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMapperTest.kt`)
 - [x] T013 [P] 표시 모델의 중첩 좌표·bounds까지 toString이 숨기는지 테스트한다 (`android/core/designsystem/src/test/kotlin/com/learnrun/core/designsystem/route/LiveRouteMapDataTest.kt`)
-- [ ] T014 [P] research 3절의 dot 매핑 테스트 작성: 권한 없음·위치 꺼짐 NONE, 첫 점 전 SEARCH, 위치가 있으면 signalLost→LOST·weak→WEAK 우선, PAUSE/AUTO_PAUSE·GOAL·RUN, 방향 없음·정지 중 부채꼴 숨김을 확인한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/RunMapDotTest.kt`)
+- [x] T014 [P] research 3절의 dot 매핑 테스트 작성: 권한 없음·위치 꺼짐 NONE, 첫 점 전 SEARCH, 위치가 있으면 signalLost→LOST·weak→WEAK 우선, PAUSE/AUTO_PAUSE·GOAL·RUN, 방향 없음·정지 중 부채꼴 숨김을 확인한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/RunMapDotTest.kt`)
 - [x] T015 [P] RunMap 공용 그리기 추출 전 상태별 Preview·스크린샷 기준을 확보한다. 기존 스크린샷 테스트가 있으면 그대로 사용하고 없으면 동일 입력 비교 테스트를 추가해 점·태그·말풍선의 추출 전후 결과가 같은지 확인한다 (`android/core/designsystem/src/androidTest/kotlin/com/learnrun/core/designsystem/component/RunMapDrawingTest.kt`, `android/core/designsystem/src/main/kotlin/com/learnrun/core/designsystem/component/RunMap.kt`)
 
 ### Implementation for Foundational
