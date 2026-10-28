@@ -336,6 +336,7 @@ abstract class WatchModule {
         @Provides
         @Singleton
         fun watchAccountDeletionCoordinator(
+            @ApplicationContext context: Context,
             store: PendingWatchDeletionStore,
             channel: GmsWatchMessageChannel,
             links: WatchLinkStore,
@@ -362,6 +363,10 @@ abstract class WatchModule {
                         .map { },
                 clock = clock,
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                // 앱 프로세스가 없어도 다시 보내도록 남은 요청이 있는 동안만 주기 작업을 둔다.
+                onPendingChanged = { pending ->
+                    if (pending) WatchDeletionRetryWorker.schedule(context) else WatchDeletionRetryWorker.cancel(context)
+                },
                 ids = ids,
             )
 
