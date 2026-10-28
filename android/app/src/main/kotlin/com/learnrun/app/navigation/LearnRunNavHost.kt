@@ -95,6 +95,7 @@ import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
+import com.learnrun.core.domain.records.ViewOrigin
 import com.learnrun.core.domain.records.WeightPaceNoticeRepository
 import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
@@ -275,6 +276,7 @@ fun LearnRunNavHost(
             onClose: () -> Unit,
             onOpenAssessment: (runId: String) -> Unit,
             onOpenDetails: () -> Unit,
+            onOpenConsentSettings: () -> Unit,
         ) -> Unit
     )? =
         null,
@@ -921,12 +923,19 @@ fun LearnRunNavHost(
                 resultScreen =
                     resultScreen?.let { screen ->
                         { runId, entry ->
+                            LaunchedEffect(runId, recordsOwner, resultSeen) {
+                                val id = Id.parse(runId).getOrNull()
+                                if (signedIn && stageAccountId != null && id != null) {
+                                    resultSeen?.markSeen(id, ViewOrigin.RESULT_SCREEN)
+                                }
+                            }
                             screen(
                                 runId,
                                 entry,
                                 { navController.closeReport(runId, entry, isAssessment = false, routes = reportExitRoutes) },
                                 { id -> navController.closeReport(id, entry, isAssessment = true, routes = reportExitRoutes) },
                                 { navController.navigate(ReportRoutes.metrics(runId)) },
+                                { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
                             )
                         }
                     },

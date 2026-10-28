@@ -11,7 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** 016의 실제 운영자 토큰·세션을 만든다. 앱 가입 계정이나 앱 access token은 재사용하지 않는다. */
 final class FeedbackOperatorFixture {
-  static final String SUBJECT = "operator-subject";
+  /** application-test.yml learnrun.operator.logins의 운영자 tailnet login(016 research R2). */
+  static final String SUBJECT = "operator@example.com";
 
   static String token(JdbcTemplate jdbc, OperatorTokenService tokens, Clock clock) {
     UUID session = UUID.randomUUID();

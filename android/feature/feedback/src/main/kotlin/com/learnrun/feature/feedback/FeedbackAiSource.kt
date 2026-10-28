@@ -2,6 +2,8 @@ package com.learnrun.feature.feedback
 
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.consent.ConsentKind
+import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackRepository
 import com.learnrun.core.domain.port.FeedbackView
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Duration
 import javax.inject.Inject
@@ -22,11 +25,15 @@ import javax.inject.Inject
 /**
  * 009 결과 화면 AI 자리(T034). 자리가 처음 들어온 시각(`resultOpenedAt`)부터 8초 안에 받은 문장만 띄우고, 8초가 지나면 접는다(spec FR-014·FR-016).
  * 다시 열면 이미 띄운 run만 문장을 보여 준다. polling과 8초 타이머는 화면이 이 flow를 모으는 동안만 돈다. 화면은 009 `AiFeedbackSlotSection`이 그린다.
+ * 미동의로 연 자리는 진입·노출·polling을 만들지 않는다. 안내는 지금 AI 피드백 동의가 꺼져 있을 때만 보이고(spec FR-018),
+ * 설정에서 동의를 켜고 돌아오면 접는다. 그 run에는 소급 요청이 없고(spec FR-019) 나중에 생긴 문장은 011 상세에서 본다.
+ * 기다리는 중 미동의가 되면 polling을 바로 멈춘다.
  */
 class FeedbackAiSource
     @Inject
     constructor(
         private val repository: FeedbackRepository,
+        private val consents: ConsentRepository,
         private val clock: Clock,
     ) : AiFeedbackSource {
         override suspend fun markHelpful(runId: RunId) = repository.markHelpful(runId, clock.now())
@@ -34,16 +41,20 @@ class FeedbackAiSource
         override fun observe(runId: RunId): Flow<AiFeedbackSlot> =
             channelFlow {
                 val first = repository.observe(runId).first()
-                // 동의하지 않은 run과 무효 측정은 자리를 그리지 않고 진입도 남기지 않는다.
+                // 미동의 run은 안내만 보이고 반응·polling은 만들지 않는다. 무효 측정은 자리 자체가 없다.
                 if (first.hidesSlot()) {
-                    send(AiFeedbackSlot.HIDDEN)
+                    val aiGranted = consents.observeEffective().map { it.isGranted(ConsentKind.AI_FEEDBACK) }
+                    combine(repository.observe(runId), aiGranted) { view, granted ->
+                        if (view == FeedbackView.ConsentOff && !granted) slot(AiFeedbackState.CONSENT_OFF) else AiFeedbackSlot.HIDDEN
+                    }.distinctUntilChanged().collect { send(it) }
                     return@channelFlow
                 }
                 val deadline = repository.markResultOpened(runId, clock.now()).plus(RESULT_DISPLAY_LIMIT)
                 val remaining = Duration.between(clock.now(), deadline)
                 val expired = MutableStateFlow(!remaining.isPositive)
+                val polling =
+                    if (!expired.value && first == FeedbackView.Waiting) repository.startResultPolling(runId, deadline, this) else null
                 if (!expired.value) {
-                    val polling = if (first == FeedbackView.Waiting) repository.startResultPolling(runId, deadline, this) else null
                     launch {
                         delay(remaining.toMillis())
                         expired.value = true
@@ -67,6 +78,11 @@ class FeedbackAiSource
                             } else {
                                 slot(AiFeedbackState.EXPIRED)
                             }
+                        }
+
+                        FeedbackView.ConsentOff -> {
+                            polling?.cancel()
+                            slot(AiFeedbackState.CONSENT_OFF)
                         }
 
                         else -> {

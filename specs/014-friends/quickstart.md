@@ -89,3 +89,33 @@ A는 "내 달리기 알리기" 켜짐, B·C는 A의 친구이고 "친구 달리�
 ## 개인정보 (FR-023)
 
 - 친구 화면, 알림, API 응답 어디에도 상대의 기록·위치·경로·체중·심박·체크인이 없는지 `FriendsHome`·`BlockList` schema(`additionalProperties: false`)와 FCM payload 검사 테스트로 확인한다.
+
+## 실행 기록 (T072, 2026-10-28)
+
+- 코드: `014-friends/p7`(origin/dev `8bac2a81` 위 T066~T078 커밋). 서버는 로컬 embedded PostgreSQL 테스트, 앱은 에뮬레이터 `sdk_gphone64_x86_64`(API 35)에 fake debug APK, 안내 페이지는 개발 서버 `learn-run.run`.
+- 자동 테스트: 서버 `./gradlew test --tests 'com.learnrun.friends.*'` 86개 통과. 앱 `:core:domain:test --tests '*friends*'`, `:core:data:testFakeDebugUnitTest --tests '*friends*' --tests '*AuthRepositoryImplTest*'`, `:feature:friends:testDebugUnitTest`, `:app:testFakeDebugUnitTest --tests '*LearnRunMessagingServiceTest*'` 85개 통과, `checkCoachPhrases` 통과.
+- 실기기 두 대·Google 로그인 계정·Firebase 프로젝트가 없어 server flavor 화면 흐름과 실제 FCM 전송은 돌리지 않았다. 그 항목은 아래 표에 "미실행"으로 남긴다(사용자 결정으로 T072는 이 범위로 닫는다).
+
+| # | 방법 | 결과 |
+| --- | --- | --- |
+| 1 | 에뮬레이터 | 통과. 코드 `ABCD2345`, 코드 복사·링크 공유. 공유 시트 문구 "LearnRun에서 같이 달려요. 친구 코드: ABCD2345" + `https://learn-run.run/f/ABCD2345` |
+| 2 | 서버 `FriendRequestFlowIntegrationTest`(요청 응답 표), `FriendCodeGeneratorTest`(정규화) + 에뮬레이터 | 통과. 소문자 `bcde3456` 입력이 `BCDE3456`으로 바뀌고 "민지님에게 친구 요청을 보냈어요", 친구 탭 "보낸 요청"에 "요청 보냄". 요청 알림 발행은 서버 테스트로 확인 |
+| 3, 4, 5, 12 | 서버 `FriendRequestFlowIntegrationTest`, `FriendBlockIntegrationTest` | 통과(수락·push, 거절 뒤 409·만료 뒤 재요청, 삭제 뒤 재요청, 코드 재발급 뒤 이전 코드 404) |
+| 6, 7, 8 | 서버 `FriendBlockIntegrationTest`, `FriendRequestFlowIntegrationTest` | 통과 |
+| 9, 11 | 서버 `FriendRequestConcurrencyTest` | 통과(상한 50, 내 상한·상대 상한, 맞요청 동시 처리 1행) |
+| 10 | 서버 `FriendRequestFlowIntegrationTest`(요청 응답 표) | 통과 |
+| 13 | 에뮬레이터 + 개발 서버 | 일부 통과. 로그인 전 `learnrun://friend?code=bcde3456`을 받으면 가입·온보딩 뒤 친구 추가 화면에 `BCDE3456`이 채워져 열림. `https://learn-run.run/f/CDEF4567`은 Chrome에서 안내 페이지(코드·앱에서 열기·코드 복사·설치 안내)가 200으로 나오고, 형식이 틀린 코드는 404. "앱에서 열기"는 운영 패키지 `com.learnrun` 대상이라 fake 빌드로는 확인 못 함. App Link 바로 열기는 T070(서명 키 반영) 뒤 |
+| 14, 15 | 서버 `FriendAccountDeletionAndRateLimitTest` | 통과 |
+| 16~24, 26, 27 | 서버 `FriendRunNotificationPolicyTest`, `FriendRunNotifierIntegrationTest`, `FriendPushMessageTest`, `LoggingFriendPushPublisherTest` | 통과(log provider로 payload 확인) |
+| 25 | 에뮬레이터(debug 알림 미리보기) | 통과. 처음에는 debug 빌드에서 알림을 누르면 런처가 여럿이라 debug "샘플 주입" 화면이 열렸다. debug manifest에서 `MainActivity`에 `INFO` category를 붙여 고친 뒤, 설정 탭에 있다가 알림을 누르면 친구 탭이 열림. release는 런처가 하나라 해당 없음 |
+| 28 | 앱 `FriendPushHandlerTest` | 통과(accountHint가 다르면 표시 안 함) |
+| 29 | 에뮬레이터 | 통과. 새 계정 설정 > 친구에서 알리기 꺼짐, 받기 켜짐 |
+| 30, 31 | 앱 `FriendSharePromptPolicyTest`, `FriendSettingsViewModelTest`(친구 탭 첫 친구 질문 포함) | 통과. 화면에서 첫 친구 질문은 fake에서 상대 계정으로 수락할 수 없어 미실행 |
+| 32 | 서버 `FriendRunNotifierIntegrationTest` | 통과(받기 끈 사람 제외, 비공개 SKIPPED_PRIVATE) |
+| 33 | 에뮬레이터 + 앱 `FriendSettingsViewModelTest`·`FriendSettingsUiTest` | 통과. 권한 없으면 "알림 권한이 없어 받을 수 없어요"와 "알림 설정 열기", 허용하면 사라짐 |
+| 34 | - | 미실행(기기 두 대·서버 계정 필요) |
+| 35 | 앱 `FriendRepositoryImplTest`, `FriendsViewModelTest` | 통과(오프라인이면 캐시 유지·Offline 문구). fake flavor는 네트워크를 쓰지 않아 비행기 모드에서도 요청이 성공하므로 에뮬레이터로는 확인 못 함 |
+| 36, 37, 39 | 서버 `PushDeviceIntegrationTest`, 앱 `PushTokenRegistrarTest` | 통과 |
+| 38 | 서버 `PushDeviceIntegrationTest`, 앱 `AuthRepositoryImplTest`·`PushTokenRegistrarTest`(T078) | 통과. 로그아웃 직전 `DELETE`, 실패해도 로그아웃 |
+| 40 | 서버 `FcmSenderTest` | 통과 |
+| 41 | - | 미실행(Firebase 프로젝트·`google-services.json`·service account 없음) |

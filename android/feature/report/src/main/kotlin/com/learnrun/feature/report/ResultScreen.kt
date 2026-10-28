@@ -90,6 +90,8 @@ class ResultScreenSlots(
     val recordCard: (@Composable () -> Unit)? = null,
     val onOpenDetails: (() -> Unit)? = null,
     val routeMap: @Composable (route: RouteMapData, modifier: Modifier) -> Unit = { route, modifier -> RouteMap(route, modifier) },
+    // feature 간 의존 없이 app이 010 안내와 001 설정 이동을 연결한다.
+    val aiFeedbackConsentNotice: (@Composable () -> Unit)? = null,
 )
 
 /**
@@ -156,6 +158,7 @@ fun ResultRoute(
                 },
                 onOpenDetails = slots.onOpenDetails,
                 routeMap = slots.routeMap,
+                aiFeedbackConsentNotice = slots.aiFeedbackConsentNotice,
             )
         }
     ResultScreen(
@@ -276,7 +279,9 @@ private fun ReadyContent(
         state.recommendation?.let { line ->
             Block(ResultBlock.RECOMMENDATION) { RecommendationBlock(line, onAcknowledgeRecommendation) }
         }
-        if (state.aiFeedback?.state == AiFeedbackState.WAITING || state.aiFeedback?.state == AiFeedbackState.READY) {
+        if (state.aiFeedback?.state == AiFeedbackState.CONSENT_OFF) {
+            slots.aiFeedbackConsentNotice?.let { notice -> Block(ResultBlock.AI_FEEDBACK) { notice() } }
+        } else if (state.aiFeedback?.state == AiFeedbackState.WAITING || state.aiFeedback?.state == AiFeedbackState.READY) {
             Block(ResultBlock.AI_FEEDBACK) { AiFeedbackSlotSection(state.aiFeedback, onHelpful = onAiFeedbackHelpful) }
         }
         // 고를 때마다 저장한다. 고르지 않고 닫으면 비어 있고 011 상세에서 나중에 고른다(FR-015).

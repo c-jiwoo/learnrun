@@ -1,89 +1,37 @@
 "use client";
 
-import Script from "next/script";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui";
 
-const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? "";
-
-// 서버 오류 code별 안내(contracts/openapi.yaml).
-const MESSAGES: Record<string, string> = {
-  OPERATOR_FORBIDDEN: "운영자 권한이 없어요. 허용 목록에 있는 Google 계정으로 로그인해 주세요.",
-  AUTH_CHALLENGE_INVALID: "로그인 요청이 만료됐어요. 다시 시도해 주세요.",
-  GOOGLE_TOKEN_INVALID: "Google 로그인 정보를 확인하지 못했어요. 다시 시도해 주세요.",
+// 로그인 화면은 따로 없다. tailnet 신원 로그인(research R2)이 실패했거나 세션이 끝났을 때 이유와 다시 들어가는 길만 보여 준다.
+const ERRORS: Record<string, string> = {
+  forbidden: "운영자 권한이 없어요. 허용 목록에 있는 tailnet 계정으로 들어와 주세요.",
+  "no-identity":
+    "tailnet 계정을 확인하지 못했어요. tailnet에 연결된 기기에서 어드민 주소로 들어와 주세요.",
+  unavailable: "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
 };
 
-type Challenge = { challengeId: string; nonce: string };
+function notice(params: URLSearchParams): string {
+  const error = params.get("error");
+  if (error) return ERRORS[error] ?? ERRORS.unavailable;
+  if (params.get("expired") === "1") return "운영자 세션이 끝났어요.";
+  if (params.get("signedOut") === "1") return "로그아웃했어요.";
+  return "어드민에 다시 들어가려면 아래 버튼을 눌러 주세요.";
+}
 
-/** 운영자 로그인. challenge nonce를 Google 버튼에 넘기고, 받은 ID token을 어드민 서버로 보낸다(research R2). */
 export function LoginPage() {
-  const router = useRouter();
-  const expired = useSearchParams().get("expired") === "1";
-  const buttonRef = useRef<HTMLDivElement>(null);
-  const [message, setMessage] = useState<string | null>(
-    expired ? "로그인이 만료됐어요. 다시 로그인해 주세요." : null,
-  );
-
-  // challenge는 한 번만 쓸 수 있어서 로그인을 시도할 때마다 새로 받아 버튼을 다시 그린다.
-  async function prepare() {
-    const google = window.google;
-    const parent = buttonRef.current;
-    if (!google || !parent) return;
-    const response = await fetch("/admin/api/session", { method: "POST" });
-    if (!response.ok) {
-      setMessage("로그인을 준비하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
-      return;
-    }
-    const challenge = (await response.json()) as Challenge;
-    google.accounts.id.initialize({
-      client_id: CLIENT_ID,
-      nonce: challenge.nonce,
-      auto_select: false,
-      callback: async ({ credential }) => {
-        const result = await fetch("/admin/api/session", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ challengeId: challenge.challengeId, idToken: credential }),
-        });
-        if (result.ok) {
-          router.replace("/admin");
-          return;
-        }
-        const body = (await result.json().catch(() => ({}))) as { error?: { code?: string } };
-        setMessage(
-          MESSAGES[body.error?.code ?? ""] ?? "로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
-        );
-        void prepare();
-      },
-    });
-    parent.replaceChildren();
-    google.accounts.id.renderButton(parent, {
-      theme: "outline",
-      size: "large",
-      text: "signin_with",
-      locale: "ko",
-    });
-  }
-
+  const params = useSearchParams();
   return (
     <main className="mx-auto flex w-full max-w-admin-sidebar flex-1 flex-col justify-center">
-      <Script
-        src="https://accounts.google.com/gsi/client"
-        strategy="afterInteractive"
-        onReady={() => void prepare()}
-      />
       <Card className="flex flex-col items-center gap-lg text-center">
         <h1 className="font-display text-headline text-text-primary">런런 어드민</h1>
-        <p className="text-body-small text-text-secondary">
-          운영자 Google 계정으로 로그인해 주세요.
+        <p role="status" className="text-body-small text-text-secondary">
+          {notice(params)}
         </p>
-        <div ref={buttonRef} className="min-h-admin-row" />
-        {message ? (
-          <p role="alert" className="text-body-small text-caution-text">
-            {message}
-          </p>
-        ) : null}
+        {/* 미리 불러오면 로그인 Route Handler가 불리므로 Link 대신 일반 링크를 쓴다. */}
+        <a href="/admin" className="text-label text-text-secondary hover:text-text-primary">
+          다시 들어가기
+        </a>
       </Card>
     </main>
   );

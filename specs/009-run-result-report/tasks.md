@@ -95,6 +95,8 @@ Epic: S15P31E104-180
 
 ### Implementation for User Story 1
 
+- [x] T092 [US1] AI 대기·완료 영역을 최대 2문장·각 60자와 반응 버튼 기준의 같은 높이로 그리고 좁은 화면·큰 글씨에서도 전환 전후 다음 항목 y 좌표가 유지되는지 검증한다. 실패·시간 초과는 접는다 (T043 변경) (S15P31E104-277)
+
 - [x] T031 [P] [US1] 범위 안 시간 비율 계산기 구현. `MinutePaceSeries` 창을 쓰고 `inRangeMs`·`judgedMs`·`fastOutMs`·`slowOutMs`도 함께 반환 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/InRangeRatioCalculator.kt`)
 - [x] T032 [P] [US1] 구간 페이스 변동계수 구현 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/SplitPaceVariation.kt`)
 - [x] T033 [P] [US1] 목표 거리 실측 기록 구현. 006과 같은 `DistanceAccumulator` 사용 (`android/core/domain/src/main/kotlin/com/learnrun/core/domain/report/judge/TargetDistanceMeasurer.kt`)
@@ -115,6 +117,8 @@ Epic: S15P31E104-180
 - [x] T045 [US1] `ResultScreen` 구현: FR-008 순서의 판정 줄(구간 페이스 고르기·`XP` 자리, 인터벌은 통과·빠른 구간 평균 달성률만)·경로(`RouteMapSelector`)·요약(측정 안 됨 처리)·자리 블록·고칠 점 자리·추천 자리·체감 강도 자리·축하·카드·"자세히 보기" 블록, 짧은 기록의 "저장할까요?"와 "판정 없이 보관" 문구, 무효 측정 화면, 측정 기록은 003 결과 흐름으로 넘김 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/ResultScreen.kt`)
 - [x] T046 [US1] 비교 대상 축하 구현: 011 `DistanceMilestoneRepository.observeForRun`으로 `celebratedAt` null 행만 종료 직후 한 번 보이고 `markCelebrated`로 `MARK_CELEBRATED` sync. 009 전용 축하 API·테이블은 만들지 않음 (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/CelebrationBanner.kt`)
 - [x] T047 [US1] FR-037 닫기 동작 구현: `FINISH`·`NOTIFICATION`은 `popUpTo(stage)`, `RECORDS`는 `popBackStack()`, `ASSESSMENT`는 003 route (`android/feature/report/src/main/kotlin/com/learnrun/feature/report/navigation/ReportNavigation.kt`)
+
+- [x] T091 [US1] AI 미동의 상태를 감춤·피드백 없음과 구분하고 010의 기존 동의 안내를 결과 화면에 연결한다. 설정 열기는 앱의 개인정보·동의로 이동한다. 상태 매핑·반응 미생성·블록 순서·실제 설정 이동을 테스트한다 (T043·T045·T047 변경) (S15P31E104-276)
 
 **Checkpoint**: 샘플 기록으로 판정 값이 손계산과 일치하고 결과 화면 블록이 순서대로 보인다. 확정 `gapSplits`가 한 번만 쓰이고 004가 `passed`를 읽을 수 있다. 경로 지도는 카카오맵 플래그가 꺼져 있거나 키가 없으면 `RouteCanvas`로 그려지고, 짧은 기록은 사용자가 답할 때까지 서버로 나가지 않는다. DEM은 로컬 서버·Testcontainers로 확인한다.
 

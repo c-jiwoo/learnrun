@@ -54,6 +54,7 @@ public class RunSyncService {
   private final ChangeLogService changeLog;
   private final ApplicationEventPublisher events;
   private final List<RunStartVerifier> startVerifiers;
+  private final List<RunJudgementVerifier> judgementVerifiers;
   private final ObjectMapper objectMapper;
   private final Clock clock;
   private final TransactionTemplate transactions;
@@ -67,6 +68,7 @@ public class RunSyncService {
       ChangeLogService changeLog,
       ApplicationEventPublisher events,
       List<RunStartVerifier> startVerifiers,
+      List<RunJudgementVerifier> judgementVerifiers,
       ObjectMapper objectMapper,
       Clock clock,
       PlatformTransactionManager transactionManager) {
@@ -78,6 +80,7 @@ public class RunSyncService {
     this.changeLog = changeLog;
     this.events = events;
     this.startVerifiers = startVerifiers;
+    this.judgementVerifiers = judgementVerifiers;
     this.objectMapper = objectMapper;
     this.clock = clock;
     this.transactions = new TransactionTemplate(transactionManager);
@@ -268,6 +271,16 @@ public class RunSyncService {
     Judgement after = payload.value();
     validator.checkJudgementChange(start.kind(), before, after);
     if (after.equals(before)) return false;
+    judgementVerifiers.forEach(
+        it ->
+            it.verify(
+                run.getUserId(),
+                run.getId(),
+                start,
+                run.getTracking() == null ? null : read(run.getTracking(), Tracking.class),
+                run.getReport() == null ? null : read(run.getReport(), Report.class),
+                before,
+                after));
     run.setJudgement(write(after));
     run.setJudgementStatus(after.status().name());
     run.setJudgementRevision(run.getJudgementRevision() + 1);
@@ -341,7 +354,8 @@ public class RunSyncService {
   // check_ins는 run과 1:1이고 start와 함께 한 번만 쓴다(data-model 12절).
   private void insertCheckIn(UUID runId, CheckIn c) {
     jdbc.update(
-        "INSERT INTO check_ins (run_id, pain, pain_area, pain_areas, fatigue, recorded_at) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO check_ins (run_id, pain, pain_area, pain_areas, fatigue, recorded_at) VALUES"
+            + " (?, ?, ?, ?, ?, ?)",
         ps -> {
           ps.setObject(1, runId);
           ps.setBoolean(2, c.pain());

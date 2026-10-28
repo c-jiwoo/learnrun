@@ -22,10 +22,15 @@ class FeedbackReactionTest {
     @Test
     fun `미동의와 무효 측정에는 반응을 만들지 않는다`() =
         runTest {
-            for (view in listOf(FeedbackView.ConsentOff, FeedbackView.Empty(FeedbackEmptyReason.NOT_APPLICABLE))) {
+            val cases =
+                mapOf(
+                    FeedbackView.ConsentOff to AiFeedbackState.CONSENT_OFF,
+                    FeedbackView.Empty(FeedbackEmptyReason.NOT_APPLICABLE) to AiFeedbackState.HIDDEN,
+                )
+            for ((view, state) in cases) {
                 val repository = FakeFeedbackRepository(view)
-                FeedbackAiSource(repository, clock).observe(run).test {
-                    assertEquals(AiFeedbackState.HIDDEN, awaitItem().state)
+                FeedbackAiSource(repository, FakeAiConsent(), clock).observe(run).test {
+                    assertEquals(state, awaitItem().state)
                     cancelAndIgnoreRemainingEvents()
                 }
                 assertEquals(0, repository.opened.size)
@@ -38,7 +43,7 @@ class FeedbackReactionTest {
         runTest {
             val repository = FakeFeedbackRepository(FeedbackView.Waiting)
             val ready = FeedbackView.Ready(listOf("잘 달렸어요."), true, now, false)
-            FeedbackAiSource(repository, clock).observe(run).test {
+            FeedbackAiSource(repository, FakeAiConsent(), clock).observe(run).test {
                 assertEquals(AiFeedbackState.WAITING, awaitItem().state)
                 repository.views.value = ready
                 assertEquals(AiFeedbackState.READY, awaitItem().state)
