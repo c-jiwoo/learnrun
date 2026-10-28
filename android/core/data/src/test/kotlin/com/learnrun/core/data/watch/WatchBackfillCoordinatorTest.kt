@@ -12,6 +12,8 @@ import com.learnrun.core.domain.model.run.HeartRateSample
 import com.learnrun.core.domain.model.run.HeartRateSource
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
+import com.learnrun.core.domain.port.RunQuery
+import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.watch.HeartRateReading
 import com.learnrun.core.fixtures.SampleRunGenerator
 import com.learnrun.core.fixtures.SampleScenario
@@ -21,6 +23,7 @@ import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -38,8 +41,10 @@ class WatchBackfillCoordinatorTest {
     private val history = FakeHistory()
     private val permissionSource = FakePermissionSource()
     private val notifications = RecordingNotifications()
+    private val pending = PendingHeartRateBackfillStore()
+    private var activeOwner: Id? = owner
     private val coordinator =
-        WatchBackfillCoordinator(runs, history, HealthConnectPermissionStore(permissionSource), notifications, clock)
+        WatchBackfillCoordinator(runs, history, HealthConnectPermissionStore(permissionSource), notifications, pending, { activeOwner })
 
     private val template: RunRecord =
         SampleRunGenerator
@@ -113,7 +118,7 @@ class WatchBackfillCoordinatorTest {
         }
 
     @Test
-    fun `다음 앱 실행 때 최근 워치 기록의 남은 공백을 다시 채운다`() =
+    fun `다음 앱 실행 때 오래된 워치 기록도 남은 공백을 다시 채운다`() =
         runTest {
             val recent = watchRun()
             val old =
@@ -126,7 +131,14 @@ class WatchBackfillCoordinatorTest {
 
             val outcomes = coordinator.backfillRecent()
 
-            assertEquals(mapOf(recent.id to BackfillOutcome.FILLED, phone.id to BackfillOutcome.NOT_APPLICABLE), outcomes)
+            assertEquals(
+                mapOf(
+                    recent.id to BackfillOutcome.FILLED,
+                    old.id to BackfillOutcome.FILLED,
+                    phone.id to BackfillOutcome.NOT_APPLICABLE,
+                ),
+                outcomes,
+            )
             assertEquals(
                 2,
                 stored(recent.id)
@@ -134,7 +146,7 @@ class WatchBackfillCoordinatorTest {
                     .orEmpty()
                     .count { it.source == HeartRateSource.HEALTH_CONNECT },
             )
-            assertTrue(stored(old.id).supplementedGroups.isEmpty())
+            assertTrue(TrackingSupplementGroup.HEART_RATE in stored(old.id).supplementedGroups)
             assertEquals(null, stored(phone.id).tracking.heartRateSamples?.find { it.source == HeartRateSource.HEALTH_CONNECT })
         }
 
@@ -186,16 +198,114 @@ class WatchBackfillCoordinatorTest {
             assertEquals(BackfillOutcome.NOT_APPLICABLE, coordinator.backfill(Id(UUID.randomUUID())))
         }
 
+    @Test
+    fun `같은 시각의 기록도 다음 페이지까지 읽고 50개를 넘겨 모두 보충한다`() =
+        runTest {
+            val records = (0..50).map { watchRun(id = Id(UUID.randomUUID()), endedAt = clock.now().minus(Duration.ofDays(40))) }
+            history.readings += HeartRateReading(records.first().startedAt.plusSeconds(300), 150)
+            val outcomes = coordinator.backfillRecent()
+            assertEquals(records.map { it.id }.toSet(), outcomes.keys)
+            assertTrue(outcomes.values.all { it == BackfillOutcome.FILLED })
+            assertEquals(51, history.asked.size)
+            assertEquals(51, pending.ids(owner).size)
+        }
+
+    @Test
+    fun `값 없음 권한 거절 부분 보충은 대기에 남고 전부 채운 뒤에만 제거한다`() =
+        runTest {
+            val run = watchRun()
+            permissionSource.granted = emptySet()
+            assertEquals(BackfillOutcome.NO_PERMISSION, coordinator.backfill(run.id))
+            assertEquals(setOf(run.id), pending.ids(owner))
+            permissionSource.granted = HealthConnectPermissionStore.REQUESTED
+            assertEquals(BackfillOutcome.NOTHING_NEW, coordinator.backfill(run.id))
+            assertEquals(setOf(run.id), pending.ids(owner))
+            history.readings += HeartRateReading(run.startedAt.plusSeconds(300), 150)
+            assertEquals(BackfillOutcome.FILLED, coordinator.backfill(run.id))
+            assertEquals(setOf(run.id), pending.ids(owner))
+            val restarted =
+                WatchBackfillCoordinator(
+                    runs,
+                    history,
+                    HealthConnectPermissionStore(permissionSource),
+                    notifications,
+                    pending,
+                    { activeOwner },
+                )
+            history.readings += (65L..535L step 5).map { HeartRateReading(run.startedAt.plusSeconds(it), 150) }
+            assertEquals(BackfillOutcome.FILLED, restarted.backfillRecent()[run.id])
+            assertTrue(pending.ids(owner).isEmpty())
+            assertTrue(BackfillOutcome.NOTHING_NEW.retryLater)
+            assertTrue(BackfillOutcome.FILLED.retryLater)
+        }
+
+    @Test
+    fun `계정이 조회 중 바뀌면 저장하지 않고 이전 계정 대기만 보존한다`() =
+        runTest {
+            val run = watchRun()
+            history.readings += HeartRateReading(run.startedAt.plusSeconds(300), 150)
+            val other = Id(UUID.randomUUID())
+            history.onRead = { activeOwner = other }
+            assertEquals(BackfillOutcome.FAILED, coordinator.backfill(run.id))
+            assertEquals(setOf(run.id), pending.ids(owner))
+            assertTrue(pending.ids(other).isEmpty())
+            assertTrue(stored(run.id).supplementedGroups.isEmpty())
+            assertTrue(notifications.stored.isEmpty())
+        }
+
+    @Test
+    fun `삭제되어 없는 기록은 대기에서 제거한다`() =
+        runTest {
+            val missing = Id(UUID.randomUUID())
+            pending.add(owner, missing)
+            assertEquals(mapOf(missing to BackfillOutcome.NOT_APPLICABLE), coordinator.backfillRecent())
+            assertTrue(pending.ids(owner).isEmpty())
+        }
+
+    @Test
+    fun `페이지 조회 중 계정이 바뀌면 빈 성공으로 완료 처리하지 않는다`() =
+        runTest {
+            val run = watchRun()
+            pending.add(owner, run.id)
+            val switched =
+                object : RunRepository by runs {
+                    override fun observePage(query: RunQuery): Flow<List<RunRecord>> =
+                        flow {
+                            activeOwner = Id(UUID.randomUUID())
+                            emit(emptyList())
+                        }
+                }
+            val reader =
+                WatchBackfillCoordinator(
+                    switched,
+                    history,
+                    HealthConnectPermissionStore(permissionSource),
+                    notifications,
+                    pending,
+                    { activeOwner },
+                )
+            var stopped = false
+            try {
+                reader.backfillRecent()
+            } catch (_: IllegalStateException) {
+                stopped = true
+            }
+            assertTrue(stopped)
+            assertEquals(setOf(run.id), pending.ids(owner))
+        }
+
     private class FakeHistory : HeartRateHistory {
         val readings = mutableListOf<HeartRateReading>()
         val asked = mutableListOf<Pair<Instant, Instant?>>()
         var failing = false
+        var onRead: () -> Unit = {}
 
         override suspend fun read(
             from: Instant,
             to: Instant,
         ): List<HeartRateReading> {
             if (failing) error("health connect unavailable")
+            onRead()
             asked += from to to
             return readings.filter { it.at in from..to }
         }

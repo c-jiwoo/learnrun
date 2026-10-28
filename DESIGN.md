@@ -7,6 +7,13 @@
 
 공중에 뜬 3D 섬, 두꺼운 아랫단(lip)이 있는 흰 toy 카드, 3D 키캡 버튼과 Jua 제목을 쓴다. 화면 구성은 spec과 시안을 함께 따르되 다르면 spec을 우선한다. 화면 노드와 확인할 차이는 [화면 대응표](docs/design/screens.md)에 적는다.
 
+## Wear OS 예외 (013)
+
+- `android/wear`는 작은 원형 화면과 Wear OS 터치 영역에 맞춰 Wear Compose Material 3의 `MaterialTheme`, `AppScaffold`, `Button`, `Text`를 사용한다. 휴대폰용 디오라마 키캡과 `LearnRunTheme`를 워치에 강제하지 않는다.
+- 워치의 색·타이포그래피·버튼 모양은 Wear `MaterialTheme` 기본 토큰을 우선한다. 현재 WearRunScreen의 가로 12dp·세로 8dp 바깥 여백, 8dp 본문 간격, 4dp 보조 항목 간격은 워치 전용 기준으로 허용한다. 새 크기·간격이 필요하면 이 문서에 먼저 정의하고 공용 워치 토큰으로 모은다.
+- 같은 워치 UI를 여러 화면에서 쓰면 wear 모듈 안의 공용 컴포넌트로 묶는다. 휴대폰의 005·009·011과 워치 설정 화면은 아래 공용 UI·테마 토큰 규칙을 계속 따른다.
+- 워치 시안·실기기 확인 여부와 spec 우선으로 달라진 내용은 `docs/design/screens.md`에 남긴다.
+
 ## 공용 UI 우선
 
 - feature 화면은 Material 컴포넌트(`Button`, `Card`, `Switch` 등)나 `Modifier`로 공용 UI 모양을 직접 만들지 않고 `core/designsystem`의 `LearnRun*` 컴포넌트를 쓴다.

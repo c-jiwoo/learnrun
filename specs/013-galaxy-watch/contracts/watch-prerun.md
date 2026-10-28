@@ -20,7 +20,7 @@ interface WatchStatusProvider {
 - `UserProfile.watchConnected`는 저장된 연결 이력이며 이 Flow를 대신하지 않는다.
 - 실제 기기 탐색, 앱 설치 확인, 권한 조회는 후속 013 adapter 책임이다.
 
-## 2. 워치 준비 전달
+## 2. WATCH 준비 전달
 
 ```kotlin
 interface WatchPrepSender {
@@ -45,9 +45,9 @@ interface WatchPrepSender {
 
 | 소유 spec | 계약 | 013 사용 방식 |
 | --- | --- | --- |
-| 001 | `StartRequest`, `RunStartSnapshot`, `DomainResult` | 005가 넣은 동일 `runId`를 유지한 채 그대로 재사용 |
+| 001 | `StartRequest`, `RunStartSnapshot`, `DomainResult` | WATCH는 005, PHONE_WATCH는 시작 확인 단계에서 확정한 `runId`를 그대로 재사용 |
 | 004 | `StageRepository.prepareStart` | 005가 먼저 호출하고 결과 snapshot을 전달 |
-| 005 | `PreRunStartRequestFactory`, `SendToWatch` | `runId` 사전 발급, 요청·snapshot 조립과 전달 순서 소유 |
+| 005 | `PreRunStartRequestFactory`, `SendToWatch` | WATCH `runId` 사전 발급, 요청·snapshot 조립과 전달 순서 소유 |
 | 006 | `RunStartRequest` | 정책 입력까지 포함한 최종 요청 wrapper 재사용 |
 | 007 | `WATCH` 인터벌 금지 | 005가 sender 호출 전에 차단 |
 
@@ -57,3 +57,10 @@ interface WatchPrepSender {
 - sender Fake는 호출 순서와 각 호출의 요청·snapshot을 조회할 수 있다.
 - sender Fake는 다음 결과를 성공 또는 임의 `DomainResult.Failure`로 설정할 수 있다.
 - Fake에는 시간 지연, 실제 연결, 직렬화, 재시도를 넣지 않는다.
+
+## 5. PHONE_WATCH 시작 확인
+
+- 005는 선택한 방식의 `RunStartRequest`를 006 시작 흐름으로 넘긴다. 이 단계의 `runId`는 null일 수 있다.
+- 휴대폰의 013 `PhoneWatchSessionBridge.confirm`은 요청 ID가 있으면 유지하고, 없으면 워치 시작 명령 전에 한 번 발급한다. 확정한 ID를 `WatchStartDecision.request`로 006에 반환한다.
+- 006은 이 ID로 004 시작 조건을 준비하고 001에 저장한다. 워치 확인 실패로 PHONE으로 전환해도 ID를 유지한다.
+- 2절의 사전 발급·완료 snapshot 검증·누락 시 시작 차단은 WATCH 준비 전달에 적용한다. PHONE_WATCH가 WATCH 준비 snapshot을 생성하거나 재사용하지 않는다.

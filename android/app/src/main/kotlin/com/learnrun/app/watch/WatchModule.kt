@@ -13,6 +13,7 @@ import com.learnrun.core.data.health.HealthWeightImportCoordinator
 import com.learnrun.core.data.health.WeightImportOutcome
 import com.learnrun.core.data.watch.GmsWatchDataLayerClient
 import com.learnrun.core.data.watch.GmsWatchMessageChannel
+import com.learnrun.core.data.watch.PendingHeartRateBackfillStore
 import com.learnrun.core.data.watch.PendingWatchDeletionStore
 import com.learnrun.core.data.watch.PhoneWatchConnection
 import com.learnrun.core.data.watch.PhoneWatchPrepSender
@@ -202,10 +203,31 @@ abstract class WatchModule {
             runs: RunRepository,
             healthConnect: HealthConnectPermissionStore,
             notifications: HeartRateBackfillNotifications,
-            clock: Clock,
+            pending: PendingHeartRateBackfillStore,
+            databases: UserDatabaseProvider,
             writer: WatchHeartRateWriter,
         ): WatchBackfillCoordinator =
-            WatchBackfillCoordinator(runs, HealthConnectHeartRateReader(context), healthConnect, notifications, clock, writer = writer)
+            WatchBackfillCoordinator(
+                runs,
+                HealthConnectHeartRateReader(context),
+                healthConnect,
+                notifications,
+                pending,
+                databases::currentUserId,
+                writer,
+            )
+
+        @Provides
+        @Singleton
+        fun pendingHeartRateBackfillStore(
+            @ApplicationContext context: Context,
+        ): PendingHeartRateBackfillStore =
+            PendingHeartRateBackfillStore(context.getSharedPreferences(PendingHeartRateBackfillStore.PREFS_NAME, Context.MODE_PRIVATE))
+
+        @Provides
+        @IntoSet
+        fun pendingHeartRateDeletionHook(pending: PendingHeartRateBackfillStore): AccountDeletionHook =
+            AccountDeletionHook { userId -> userId?.let(pending::clear) }
 
         // 계정 DB가 열릴 때와 기록이 끝날 때 심박 공백 보충을 건다(T026). LearnRunApplication이 install한다.
         @Provides
