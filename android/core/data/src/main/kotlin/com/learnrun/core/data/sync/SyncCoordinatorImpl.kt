@@ -32,6 +32,7 @@ import com.learnrun.core.data.network.dto.RunStartDto
 import com.learnrun.core.data.network.dto.toDomain
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.repository.transact
+import com.learnrun.core.data.stage.remote.StageSyncHandler
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -149,6 +150,7 @@ class SyncCoordinatorImpl(
     private val space: StorageSpace = StorageSpace.DEFAULT,
     private val afterPassSteps: Set<SyncStep> = emptySet(),
     registered: Set<RegisteredMutation<*>> = emptySet(),
+    private val stageSync: StageSyncHandler? = null,
 ) : SyncCoordinator {
     private val puller = ChangePuller(outbox, restoredRuns)
     private val singleOrder = singleOrder(registered)
@@ -217,7 +219,7 @@ class SyncCoordinatorImpl(
             // 차단이 풀려야 로그인할 수 있으므로 로그인·사용자 재시도 때만 차단 표시를 지우고 다시 보내 본다.
             if (reason == SyncReason.LOGIN || reason == SyncReason.MANUAL) db.outboxDao().clearBlocked()
             var rounds = 0
-            while (sendRound(db, userId, reason, result) > 0 && !result.stopped) {
+            while (sendRound(db, userId, reason, result) > 0 && !result.stopped && !result.awaitingPrerequisite) {
                 if (++rounds >= MAX_ROUNDS) {
                     // 계속 쌓이면 끊고 다음 예약 작업에 넘긴다.
                     scheduler.enqueue(userId)
@@ -258,19 +260,123 @@ class SyncCoordinatorImpl(
             return 0
         }
         var sent = 0
+        result.awaitingPrerequisite = false
         for (slot in singleOrder) {
-            for (row in queued.filter { slot.matches(it) }) {
+            // 004 사다리는 생성 당시 프로필을 검증한다. 뒤의 목표 patch가 앞선 사다리를 추월하지 않게 한다.
+            if (stageSync != null && slot == SingleSlot.Builtin(OutboxKind.FOUNDATION)) continue
+            val ordered =
+                queued.filter {
+                    if (stageSync != null && slot == SingleSlot.Builtin(OutboxKind.PROFILE)) {
+                        it.kind == OutboxKind.PROFILE || it.kind == OutboxKind.FOUNDATION
+                    } else {
+                        slot.matches(it)
+                    }
+                }
+            for (row in ordered) {
+                if (stageSync != null && row.section == StageSyncHandler.PREPARATION) continue
+                if (!opened(db, userId)) return sent
                 // 앞선 ack가 행을 바꿨을 수 있어(동의 id 교체) 다시 읽는다.
-                val current = db.outboxDao().get(row.mutationId)?.takeIf { it.isSendable() } ?: continue
+                var current = db.outboxDao().get(row.mutationId) ?: continue
+                while (stageSync != null && current.section == StageSyncHandler.CANONICAL_SOURCE) {
+                    current = db.outboxDao().get(StageSyncHandler.canonicalRetryId(current.mutationId))
+                        ?: return sent.also { result.awaitPrerequisite() }
+                }
+                if (!current.isSendable()) {
+                    if (stageSync != null && current.kind == OutboxKind.FOUNDATION) {
+                        return sent.also { result.awaitPrerequisite() }
+                    }
+                    continue
+                }
+                if (stageSync != null && current.kind == OutboxKind.FOUNDATION) {
+                    decodeOrIsolate(db, current, result) {
+                        NetworkJson.json.decodeFromString(FoundationMutationDto.serializer(), current.payload)
+                    } ?: continue
+                    val prerequisites = stageSync.beforeFoundation(db, userId, current)
+                    if (!sendPrerequisiteRuns(db, userId, prerequisites.runIds, result)) return sent.also { result.awaitPrerequisite() }
+                    prerequisites.preparation?.let { prep ->
+                        if (!prep.isSendable()) return sent.also { result.awaitPrerequisite() }
+                        sendSingle(db, userId, prep, result)
+                        if (result.stopped || db.outboxDao().get(prep.mutationId) != null) return sent.also { result.awaitPrerequisite() }
+                    }
+                    prerequisites.ladder?.let { ladder ->
+                        if (!ladder.isSendable()) return sent.also { result.awaitPrerequisite() }
+                        sendStage(db, userId, ladder, result)
+                        if (result.stopped || db.outboxDao().get(ladder.mutationId) != null) return sent.also { result.awaitPrerequisite() }
+                    }
+                    if (!sendPrerequisiteRuns(
+                            db,
+                            userId,
+                            prerequisites.promotionRunIds,
+                            result,
+                        )
+                    ) {
+                        return sent.also { result.awaitPrerequisite() }
+                    }
+                    current = db.outboxDao().get(current.mutationId) ?: continue
+                    if (!current.isSendable()) return sent.also { result.awaitPrerequisite() }
+                }
                 when (slot) {
                     is SingleSlot.Builtin -> sendSingle(db, userId, current, result)
                     is SingleSlot.Registered -> sendRegistered(db, userId, current, slot.mutation, result)
                 }
                 sent++
                 if (result.stopped) return sent
+                if (stageSync != null && current.kind == OutboxKind.FOUNDATION) {
+                    val remaining = db.outboxDao().get(current.mutationId)
+                    // 새 요청도 원본 델타 자리에 보낸 뒤 다음 상태 전이로 넘어간다.
+                    if (remaining?.section == StageSyncHandler.CANONICAL_SOURCE) return sent
+                    if (remaining != null) {
+                        result.awaitPrerequisite()
+                        return sent
+                    }
+                }
             }
         }
-        return sent + sendRuns(db, result)
+        sent += sendRuns(db, result)
+        if (!result.stopped && stageSync != null && opened(db, userId)) {
+            for (row in stageSync.guides(db, userId)) {
+                if (!row.isSendable()) continue
+                sendStage(db, userId, row, result)
+                sent++
+                if (result.stopped) break
+            }
+        }
+        return sent
+    }
+
+    private fun opened(
+        db: LearnRunDatabase,
+        userId: Id,
+    ): Boolean = !space.transmissionBlocked() && databases.current.value?.let { it.database === db && it.userId == userId } == true
+
+    private suspend fun sendPrerequisiteRuns(
+        db: LearnRunDatabase,
+        userId: Id,
+        ids: Set<String>,
+        result: PassResult,
+    ): Boolean {
+        if (!opened(db, userId)) return false
+        // 기존 sender의 hold·진행 중 tracking·ACK·재시도 처리를 그대로 쓴다.
+        for (section in listOf(OutboxSections.START, OutboxSections.TRACKING, OutboxSections.REPORT, OutboxSections.JUDGEMENT)) {
+            sendRuns(db, result) { it.entityId in ids && it.section == section }
+            if (result.stopped || !opened(db, userId)) return false
+            if (db.outboxDao().listAll().any { it.kind == OutboxKind.RUN && it.entityId in ids && it.section == section }) return false
+        }
+        return true
+    }
+
+    private suspend fun sendStage(
+        db: LearnRunDatabase,
+        userId: Id,
+        row: OutboxEntity,
+        result: PassResult,
+    ) {
+        if (!opened(db, userId)) return
+        val handler = stageSync ?: return
+        val prepared = markSyncing(db, row)
+        val outcome = call { handler.upload(prepared, api) }
+        if (!opened(db, userId)) return
+        handle(db, listOf(prepared), outcome, result) { handler.ack(db, userId, prepared, it) }
     }
 
     /**
@@ -348,7 +454,22 @@ class SyncCoordinatorImpl(
                     }
                 }
             }
-        if (pulled.resent && !result.stopped) sendRuns(db, result)
+        if (!pulled.failed && !result.stopped) {
+            if (stageSync == null) {
+                if (pulled.resent) sendRuns(db, result)
+            } else if (result.awaitingPrerequisite || pulled.resent) {
+                // 병합이 새 행을 만들지 않고 충돌 행만 지울 수도 있다. 의존 순서를 다시 통과해 이어 보낸다.
+                var rounds = 0
+                while (sendRound(db, userId, SyncReason.APP_FOREGROUND, result) > 0 &&
+                    !result.stopped && !result.awaitingPrerequisite
+                ) {
+                    if (++rounds >= MAX_ROUNDS) {
+                        scheduler.enqueue(userId)
+                        break
+                    }
+                }
+            }
+        }
         // 이번 전송에서 받은 409를 모두 병합해 보냈으면 더 확인할 것이 없다.
         if (db.outboxDao().listAll().none { it.state == SyncState.CONFLICT }) result.clearConflict()
     }
@@ -411,9 +532,24 @@ class SyncCoordinatorImpl(
                     decodeOrIsolate(db, row, result) { json.decodeFromString(FoundationMutationDto.serializer(), row.payload) } ?: return
                 // 한 번이라도 보낸 행은 같은 본문으로 다시 보낸다. 처음 보내면 지금 아는 서버 revision을 쓴다.
                 val known = db.syncCursorDao().get(userId.toString(), SyncCursorEntity.STREAM_FOUNDATION)?.revision ?: 0
-                val prepared = markSyncing(db, row, baseRevision = if (row.attempts > 0) row.baseRevision else known)
+                val frozen = db.syncCursorDao().get(userId.toString(), StageSyncHandler.receipt(row.mutationId))?.revision
+                val base = frozen ?: if (row.attempts > 0) row.baseRevision else known
+                // 요청 전에 revision을 남긴다. ACK 유실 뒤 복원 조회가 revision을 바꿔도 본문은 같다.
+                db.syncCursorDao().upsert(SyncCursorEntity(userId.toString(), StageSyncHandler.receipt(row.mutationId), null, base))
+                val prepared = markSyncing(db, row, baseRevision = base)
                 val body = decoded.copy(baseRevision = prepared.baseRevision)
-                handle(db, listOf(prepared), call { api.syncFoundation(body) }, result) { ackFoundation(db, userId, prepared, it) }
+                val outcome = call { api.syncFoundation(body) }
+                if (!opened(db, userId)) return
+                if (stageSync != null && outcome is Outcome.Failed && outcome.failure.code == "REVISION_CONFLICT") {
+                    val remote = call { api.getFoundation() }
+                    if (!opened(db, userId)) return
+                    if (remote is Outcome.Failed) {
+                        fail(db, listOf(prepared), remote.failure, result)
+                        return
+                    }
+                    if (remote is Outcome.Ok && stageSync.reconcileLatePromotion(db, userId, prepared, remote.body)) return
+                }
+                handle(db, listOf(prepared), outcome, result) { ackFoundation(db, userId, prepared, it) }
             }
 
             OutboxKind.RUN, OutboxKind.WEIGHT, OutboxKind.MILESTONE, OutboxKind.REGISTERED -> {
@@ -557,8 +693,36 @@ class SyncCoordinatorImpl(
     ) {
         db.outboxDao().delete(row.mutationId)
         val cursors = db.syncCursorDao()
+        var child = row.mutationId
+        while (true) {
+            val parentKey = "stage-canonical-parent:$child"
+            val source = cursors.get(userId.toString(), parentKey)?.cursor ?: break
+            val original = db.outboxDao().get(source) ?: break
+            check(original.userId == userId.toString() && original.section == StageSyncHandler.CANONICAL_SOURCE)
+            if (cursors.get(userId.toString(), "stage-canonical-source:$source") == null) {
+                cursors.upsert(SyncCursorEntity(userId.toString(), "stage-canonical-source:$source", original.payload, null))
+            }
+            db.outboxDao().delete(source)
+            cursors.delete(userId.toString(), StageSyncHandler.receipt(source))
+            cursors.delete(userId.toString(), parentKey)
+            child = source
+        }
         val cursor = cursors.get(userId.toString(), SyncCursorEntity.STREAM_FOUNDATION)
+        cursors.delete(userId.toString(), StageSyncHandler.receipt(row.mutationId))
         cursors.upsert(SyncCursorEntity(userId.toString(), SyncCursorEntity.STREAM_FOUNDATION, cursor?.cursor, body.revision))
+        if (stageSync != null) {
+            if (row.section == StageSyncHandler.PREPARATION) {
+                cursors.upsert(SyncCursorEntity(userId.toString(), StageSyncHandler.acknowledged(row.mutationId), null, body.revision))
+            }
+            cursors.upsert(
+                SyncCursorEntity(
+                    userId.toString(),
+                    StageSyncHandler.FOUNDATION_STATE,
+                    NetworkJson.json.encodeToString(FoundationStateDto.serializer(), body),
+                    body.revision,
+                ),
+            )
+        }
         if (db.outboxDao().countByKind(OutboxKind.FOUNDATION) > 0) return
         // 남은 변경이 없으면 서버가 반영한 상태를 그대로 받는다. stage=null은 유지다.
         val snapshot = body.toDomain(userId).getOrNull() ?: return
@@ -575,8 +739,9 @@ class SyncCoordinatorImpl(
     private suspend fun sendRuns(
         db: LearnRunDatabase,
         result: PassResult,
+        include: (OutboxEntity) -> Boolean = { true },
     ): Int {
-        val rows = db.outboxDao().listAll().filter { it.kind == OutboxKind.RUN }
+        val rows = db.outboxDao().listAll().filter { it.kind == OutboxKind.RUN && include(it) }
         // hold 행은 006 종료 tracking과 한 트랜잭션에 생기므로 outbox를 읽은 뒤에 읽어야 종료 tracking 행만 보이는 틈이 없다.
         val held = db.runUploadHoldDao().heldRunIds().toSet()
         // 충돌한 영역은 병합 전까지 그 뒤 변경도 보내지 않는다.
@@ -612,6 +777,8 @@ class SyncCoordinatorImpl(
         chunk: List<OutboxEntity>,
         result: PassResult,
     ) {
+        val owner = chunk.firstOrNull()?.userId?.let { Id(UUID.fromString(it)) } ?: return
+        if (!opened(db, owner)) return
         // 못 읽는 행은 batch에서 빼고 그 행만 격리한다.
         val decoded =
             chunk.mapNotNull { row ->
@@ -634,8 +801,10 @@ class SyncCoordinatorImpl(
             decoded.map { (row, mutation) ->
                 val key = row.entityId to row.section
                 val known = next[key] ?: serverRevision(db, row)
+                val frozen = db.syncCursorDao().get(row.userId, StageSyncHandler.receipt(row.mutationId))?.revision
                 val base =
                     when {
+                        frozen != null -> frozen
                         row.section == OutboxSections.START -> 0
                         row.attempts > 0 -> row.baseRevision
                         else -> known
@@ -646,7 +815,9 @@ class SyncCoordinatorImpl(
             }
         prepared.map { it.entityId }.distinct().forEach { db.runDao().updateSyncState(it, SyncState.SYNCING) }
         val body = RunBatchDto.of(mutations)
-        when (val outcome = call { api.syncRuns(body) }) {
+        val outcome = call { api.syncRuns(body) }
+        if (!opened(db, owner)) return
+        when (outcome) {
             is Outcome.Failed -> {
                 fail(db, prepared, outcome.failure, result)
             }
@@ -699,6 +870,7 @@ class SyncCoordinatorImpl(
     ) {
         val dao = db.runDao()
         db.outboxDao().delete(row.mutationId)
+        db.syncCursorDao().delete(row.userId, StageSyncHandler.receipt(row.mutationId))
         // 009 "버리기"가 run을 지운 뒤 늦게 온 ack다. 서버 값을 반영할 run이 없으므로 행만 지우고 끝낸다.
         val run = dao.getRun(row.entityId) ?: return
         val section = requireNotNull(OutboxSections.runSection(row.section))
@@ -733,7 +905,19 @@ class SyncCoordinatorImpl(
         db: LearnRunDatabase,
         row: OutboxEntity,
         baseRevision: Long = row.baseRevision,
-    ): OutboxEntity = row.copy(state = SyncState.SYNCING, baseRevision = baseRevision).also { db.outboxDao().update(it) }
+    ): OutboxEntity {
+        val prepared = row.copy(state = SyncState.SYNCING, baseRevision = baseRevision)
+        db.transact {
+            if (row.kind == OutboxKind.RUN || row.kind == OutboxKind.FOUNDATION ||
+                row.section in setOf(StageSyncHandler.GUIDE, StageSyncHandler.LADDER)
+            ) {
+                db.syncCursorDao().upsert(SyncCursorEntity(row.userId, StageSyncHandler.receipt(row.mutationId), null, baseRevision))
+            }
+            db.outboxDao().update(prepared)
+            DomainResult.Success(Unit)
+        }
+        return prepared
+    }
 
     private suspend fun <T> handle(
         db: LearnRunDatabase,
@@ -927,6 +1111,7 @@ class SyncCoordinatorImpl(
         var error: DomainError? = null
         var actionRequired = false
         var stopped = false
+        var awaitingPrerequisite = false
         private var kind: FailureKind? = null
         var blocked = false
 
@@ -937,6 +1122,11 @@ class SyncCoordinatorImpl(
             stopped = true
             held = true
             this.blocked = blocked
+        }
+
+        fun awaitPrerequisite() {
+            awaitingPrerequisite = true
+            if (error == null) held = true
         }
 
         fun record(failure: Failure) {
