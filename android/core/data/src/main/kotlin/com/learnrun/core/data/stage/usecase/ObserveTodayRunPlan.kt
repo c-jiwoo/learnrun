@@ -8,6 +8,7 @@ import com.learnrun.core.data.db.mapper.toId
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.stage.ClockTicker
 import com.learnrun.core.data.stage.StagePreparation
+import com.learnrun.core.data.stage.remote.StageOutbox
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.getOrNull
@@ -56,6 +57,7 @@ class ObserveTodayRunPlan
         private val engine: StageRuleEngine,
         private val outbox: OutboxWriter,
         private val ticker: ClockTicker,
+        private val stageOutbox: StageOutbox? = null,
     ) : TodayRunPlanReader {
         private val selectionPolicy = SelectionPolicy()
         private val planner = WeeklyPlanner()
@@ -146,7 +148,7 @@ class ObserveTodayRunPlan
                 return locked(StageReadiness.NEEDS_LADDER_SELECTION)
             }
             // Failure를 예외로 바꿔 withTransaction을 롤백한다. 읽기만으로 재측정 예약을 적용하지 않는다.
-            val result = StagePreparation(db, outbox, engine, evaluationClock).prepare(userId, applyReassessment = false)
+            val result = StagePreparation(db, outbox, engine, evaluationClock, stageOutbox).prepare(userId, applyReassessment = false)
             val preparation = checkNotNull(result.getOrNull()) { "Stage preparation failed: $result" }
             val prepared = preparation.state
             val ladder = preparation.ladder

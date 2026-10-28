@@ -15,10 +15,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * provider와 시계만 바꾼 worker. 나머지는 context bean을 그대로 쓴다. 다 쓰면 {@link FeedbackWorker#shutdown()}을 부른다.
  */
-final class TestWorkers {
+public final class TestWorkers {
   private TestWorkers() {}
 
-  static FeedbackWorker create(ApplicationContext context, FeedbackProvider provider, Clock clock) {
+  public static FeedbackWorker create(
+      ApplicationContext context, FeedbackProvider provider, Clock clock) {
     return new FeedbackWorker(
         context.getBean(FeedbackProperties.class),
         context.getBean(JdbcTemplate.class),
@@ -29,11 +30,16 @@ final class TestWorkers {
         context.getBean(ConsentGate.class),
         context.getBean(FeedbackSettingsService.class),
         context.getBean(InputItemsPendingConsentGuard.class),
+        context.getBean(InputItemsVersionGuard.class),
         context.getBean(FeedbackInputAssembler.class),
         context.getBean(PromptTemplateRegistry.class),
         provider,
         context.getBean(FeedbackOutputValidator.class),
         context.getBean(ObjectMapper.class),
         clock);
+  }
+
+  public static void close(FeedbackWorker worker) {
+    worker.shutdown();
   }
 }

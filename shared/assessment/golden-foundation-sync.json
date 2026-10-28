@@ -284,13 +284,13 @@
         "challengeGoal": {
           "axis": "RECORD",
           "distanceMeters": 5000.0,
-          "targetTimeMs": 1880000
+          "targetTimeMs": 1830000
         },
         "targetPace": {
           "fastSecPerKm": 345.0,
           "slowSecPerKm": 375.0
         },
-        "ladderId": "f5222344-00b5-48fa-8c47-c8965f600615",
+        "ladderId": "d89c3395-c52f-5d1c-aca2-b5db5651c954",
         "firstStageNumber": 1,
         "firstStageGoal": {
           "axis": "RECORD",
@@ -331,7 +331,7 @@
           "selectedAt": "2026-10-20T03:00:00Z",
           "boundary": "INITIAL_SELECTION",
           "status": "APPLIED",
-          "appliedLadderId": "f5222344-00b5-48fa-8c47-c8965f600615",
+          "appliedLadderId": "d89c3395-c52f-5d1c-aca2-b5db5651c954",
           "startStageNumber": 1,
           "appliedAt": "2026-10-20T03:00:00Z",
           "appliedWeek": "2026-10-19"

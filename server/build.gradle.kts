@@ -32,6 +32,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    // 016 관측: 관리 포트(8081)의 /actuator/prometheus를 Prometheus가 긁는다(specs/016-admin-console research R9).
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
@@ -42,6 +45,8 @@ dependencies {
     implementation("mil.nga:tiff:3.0.0")
     // 005 바람 예보의 격자·발표 시각별 캐시(specs/005-pre-run-checkin research §3). 버전은 Spring Boot BOM을 따른다.
     implementation("com.github.ben-manes.caffeine:caffeine")
+    // 014 친구 push. FCM HTTP v1 전송(specs/014-friends research R3). push.provider=fcm일 때만 쓴다.
+    implementation("com.google.firebase:firebase-admin:9.4.3")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
@@ -73,6 +78,8 @@ val coachRulesSource = layout.projectDirectory.file("../shared/coach/coach-rules
 // 012 XP 표 원본과 앱·서버 공용 계약 사례. 표는 resource(engagement/xp-rules.json)로 넣고 사례는 테스트에서만 읽는다.
 val xpRulesSource = layout.projectDirectory.file("../shared/engagement/xp-rules.json")
 val xpRuleCases = layout.projectDirectory.file("../shared/engagement/xp-rule-cases.json")
+val stageRuleCases = layout.projectDirectory.file("../shared/stage/stage-rule-cases.json")
+val stageApiContract = layout.projectDirectory.file("../specs/004-stage-progression/contracts/stage-api.yaml")
 
 tasks.processResources {
     from(coachRulesSource) { into("coach") }
@@ -86,6 +93,10 @@ tasks.withType<Test> {
     inputs.file(coachRulesSource)
     systemProperty("learnrun.coach.source.path", coachRulesSource.asFile.absolutePath)
     inputs.file(xpRuleCases)
+    inputs.file(stageRuleCases)
+    inputs.file(stageApiContract)
+    systemProperty("learnrun.stage.cases.path", stageRuleCases.asFile.absolutePath)
+    systemProperty("learnrun.stage.openapi.path", stageApiContract.asFile.absolutePath)
     // 012 계약(OpenApiContractValidator.forSpec)이 바뀌면 테스트를 다시 돌린다.
     inputs.file(layout.projectDirectory.file("../specs/012-streak-xp-notifications/contracts/openapi.yaml"))
     systemProperty("learnrun.engagement.xp-cases.path", xpRuleCases.asFile.absolutePath)

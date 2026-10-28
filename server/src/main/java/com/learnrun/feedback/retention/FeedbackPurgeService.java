@@ -5,6 +5,7 @@ import com.learnrun.feedback.application.PurgeReason;
 import com.learnrun.shared.event.ConsentWithdrawn;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -14,10 +15,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 운영 기록 정리(research R12, T072). 요청의 입력 요약·응답 원문·검사 상세와 표본 링크, 그 표본 항목의 입력 요약을 지운다. 요청 행과 사용자에게 보인
@@ -28,6 +32,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Service
 @RequiredArgsConstructor
 public class FeedbackPurgeService {
+  // 운영 초안: 한 번에 잠그는 요청은 200건으로 제한한다. 운영 부하를 확인한 뒤 조정한다.
+  static final int BATCH_SIZE = 200;
   // 민감 컬럼이나 표본 링크가 하나라도 남은 요청.
   private static final String SENSITIVE_LEFT =
       """
@@ -42,24 +48,40 @@ public class FeedbackPurgeService {
 
   private final JdbcTemplate jdbc;
   private final Clock clock;
+  private final PlatformTransactionManager transactions;
 
   /** 001 철회 커밋 뒤 바로 지운다. 실패해도 매시 {@link FeedbackRetentionJob}이 다시 훑는다. */
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public void onConsentWithdrawn(ConsentWithdrawn event) {
     if (event.getKind() != ConsentKind.AI_FEEDBACK) {
       return;
     }
-    int purged = purge("r.consent_id = ? AND " + CONSENT_WITHDRAWN, event.getConsentId());
+    int purged =
+        purge(
+            PurgeReason.CONSENT_WITHDRAWN,
+            "r.consent_id = ? AND " + CONSENT_WITHDRAWN,
+            event.getConsentId());
     if (purged > 0) {
       log.info("feedback purge reason=CONSENT_WITHDRAWN requests={}", purged);
     }
   }
 
-  /** 철회된 동의 행에 묶였는데 아직 정리하지 않은 요청을 모두 정리한다. 정리한 요청 수. */
-  @Transactional
+  /** 철회된 동의 행의 요청을 배치별로 정리한다. 잠긴 요청은 다음 정리 때 다시 시도한다. */
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public int purgeWithdrawn() {
-    return purge(CONSENT_WITHDRAWN);
+    return purge(PurgeReason.CONSENT_WITHDRAWN, CONSENT_WITHDRAWN);
+  }
+
+  /** 보관 기간이 지난 운영 입력·원문·검사 상세와 표본 대응표만 지운다. 문장·상태·지연 통계는 남긴다. */
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  public int purgeExpired(Duration period) {
+    if (period.isNegative() || period.isZero())
+      throw new IllegalArgumentException("보관 기간은 양수여야 한다");
+    return purge(
+        PurgeReason.RETENTION,
+        "r.created_at < ?",
+        clock.instant().minus(period).atOffset(ZoneOffset.UTC));
   }
 
   /** 철회했는데 아직 민감 컬럼이 남은 요청 수와 그중 가장 오래된 철회 시각(운영 지표, SC-008). */
@@ -77,10 +99,29 @@ public class FeedbackPurgeService {
         });
   }
 
-  private int purge(String condition, Object... args) {
+  private int purge(PurgeReason reason, String condition, Object... args) {
+    TransactionTemplate batch = new TransactionTemplate(transactions);
+    batch.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    int total = 0;
+    while (true) {
+      Integer count = batch.execute(status -> purgeBatch(reason, condition, args));
+      if (count == null) throw new IllegalStateException("보관 정리 결과가 없다");
+      total += count;
+      // 다른 트랜잭션이 잠근 행만 남아도 종료한다. 다음 정기 실행이 다시 확인한다.
+      if (count == 0) return total;
+    }
+  }
+
+  private int purgeBatch(PurgeReason reason, String condition, Object... args) {
     List<UUID> ids =
         jdbc.queryForList(
-            "SELECT r.id FROM feedback_requests r WHERE " + condition + " AND " + SENSITIVE_LEFT,
+            "SELECT r.id FROM feedback_requests r WHERE "
+                + condition
+                + " AND "
+                + SENSITIVE_LEFT
+                + " ORDER BY r.id LIMIT "
+                + BATCH_SIZE
+                + " FOR UPDATE SKIP LOCKED",
             UUID.class,
             args);
     var now = clock.instant().atOffset(ZoneOffset.UTC);
@@ -98,7 +139,7 @@ public class FeedbackPurgeService {
               purged_at = COALESCE(purged_at, ?), purge_reason = COALESCE(purge_reason, ?)
           WHERE id = ?""",
           now,
-          PurgeReason.CONSENT_WITHDRAWN.name(),
+          reason.name(),
           id);
     }
     return ids.size();

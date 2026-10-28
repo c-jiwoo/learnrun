@@ -121,7 +121,7 @@
 
 ## 19. 학습용 기록 — 저장소 분리와 가명 처리
 
-- **Decision**: 같은 PostgreSQL 인스턴스 안에 `training` schema(학습용 기록)와 `training_link` schema(가명 대응표)를 나누고 role을 분리한다. 앱 API role은 두 schema 쓰기 권한만, 학습 파이프라인 role은 `training` 읽기만 가진다. 가명 키는 (사용자, 학습 동의 id)마다 새로 만든 무작위 UUID, 원본 참조 키는 run마다 무작위 UUID이며 대응은 `training_link`에만 있다. **확인 필요(후속: 001/011 법무 확인)** — 운영에서 별도 DB·인스턴스 분리 필요 여부. 그 전까지 schema·role 분리를 임시 기본값으로 쓴다.
+- **Decision**: 같은 PostgreSQL 인스턴스 안에 `training` schema(학습용 기록)와 `training_link` schema(가명 대응표)를 나누고 role을 분리한다. 앱 API role은 수집·보충·연결·삭제에 필요한 두 schema 읽기·쓰기 권한을, 학습 파이프라인 role은 `training` 읽기만 가진다. 가명 키는 (사용자, 학습 동의 id)마다 새로 만든 무작위 UUID, 원본 참조 키는 run마다 무작위 UUID이며 대응은 `training_link`에만 있다. **확인 필요(후속: 001/011 법무 확인)** — 운영에서 별도 DB·인스턴스 분리 필요 여부. 그 전까지 schema·role 분리를 임시 기본값으로 쓴다.
 - **Rationale**: FR-030은 대응표를 학습용 저장소와 분리하라고 한다. 무작위 키는 비밀 키 유출로 되돌릴 수 없고, 대응표만 지우면 연결이 끊긴다. 재동의 때 새 가명 키를 만들어 이전 데이터와 잇지 않는다.
 - **Alternatives considered**: `HMAC(secret, userId)`는 같은 사용자를 결정적으로 이어 버려 재동의 경계를 넘고, secret 유출 때 역추적된다. 별도 DB 인스턴스는 운영 비용이 커서 법무 결론 뒤 결정한다.
 
@@ -138,7 +138,7 @@
 
 ## 21. 학습용 기록 — 담는 값
 
-- **Decision**: FR-029 항목을 `startConditions`, `outcome`, `signals`, `recommendation`, `environment`, `nextRun` JSONB로 나눠 저장한다. 날짜·시각은 담지 않고 `sequenceIndex`(가명 키 안 순번), `dayOfWeek`, `startHourLocal`, `daysSincePrevious`만 둔다. 음성 안내는 `phraseKey`만, 피로 신호는 종류·원인 코드·근거 수치만 담는다. 심박은 평균·최대·드리프트 요약(있을 때)만 담는다.
+- **Decision**: FR-029 항목을 `startConditions`, `outcome`, `signals`, `recommendation`, `environment`, `nextRun` JSONB로 나눠 저장한다. 원본 달리기의 날짜·시각은 담지 않고 `sequenceIndex`(가명 키 안 순번), `dayOfWeek`, `startHourLocal`, `daysSincePrevious`만 둔다. FR-039의 동의·생성·갱신·보충·만료 관리 시각은 보존한다. 음성 안내는 `phraseKey`만, 피로 신호는 종류·원인 코드·근거 수치만 담는다. 심박은 평균·최대·드리프트 요약(있을 때)만 담는다.
   - 출처는 서버에 저장된 001 run 영역을 읽기만 한다: 005 체크인(`start.checkIn`의 pain·painAreas·fatigue), 006 GAP(`tracking.gapSplits`, 009가 확정하고 `gapSource` 표시)·날씨(`tracking.weather`)·음성 기록(`voiceLogs`), 008 피로(`fatigueSignals`, `fatigueEvaluation`), 009 추천 응답(report 영역). 항목별 매핑은 `TR_FIELD_MAP` 테스트로 고정한다.
 - **Rationale**: FR-030 금지 항목(식별자·닉네임·좌표·연락처·사진)을 DTO에 필드 자체가 없게 만든다. 001 research §7의 외부 전송 날짜 제외 규칙과 맞춘다. 학습에는 순서와 간격이면 충분하다.
 - **Alternatives considered**: 원본 run JSON 복사는 금지 항목이 섞일 위험이 크다. 심박 요약은 FR-029 목록에 없지만 US7.7·FR-039가 심박 보충을 말해 포함했다(spec 정합성 메모).

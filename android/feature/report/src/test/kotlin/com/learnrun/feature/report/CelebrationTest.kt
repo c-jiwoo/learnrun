@@ -141,7 +141,8 @@ private class FakeDistanceMilestoneRepository(
         return DomainResult.Success(Unit)
     }
 
-    override fun observeCumulative(): Flow<CumulativeDistanceCard> = flowOf(CumulativeDistanceCard(totalMeters = 0.0))
+    override fun observeCumulative(): Flow<CumulativeDistanceCard> =
+        flowOf(CumulativeDistanceCard(totalMeters = 0.0, phrases = emptyList(), emptyGuide = true))
 
     override fun phrasesFor(
         totalMeters: Double,

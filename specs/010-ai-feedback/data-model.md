@@ -30,9 +30,9 @@
 | status | FeedbackStatus | 아래 상태 전이. `HIDDEN`은 결과에만 있다. |
 | consentId, consentTextVersion | Id?, String? | 판정에 쓴 `AI_FEEDBACK` 동의 행과 문구 버전. `NO_CONSENT`면 null 가능. |
 | inputSummary | FeedbackInput? | [contracts/feedback-provider.md](contracts/feedback-provider.md)의 허용 필드만. JSONB. 동의 실패면 만들지 않는다. 보관 기간 후 또는 동의 철회 후 null. |
-| promptVersion, inputItemsVersion, validatorVersion, coachRulesVersion | String | 생성 당시 버전. 판정 기준 버전(FR-021). |
+| promptVersion, inputItemsVersion, validatorVersion, coachRulesVersion | String | 요청 생성 시 초기화하고 외부 호출 직전에 실제 사용 버전으로 갱신한다. 재배포 전 대기 요청도 실제 처리한 기준을 남긴다(FR-021). 이미 완료된 요청의 버전은 새 배포로 바꾸지 않는다. |
 | attempts | Int | 0~2. 외부 호출 시도 수. |
-| createdAt | Instant | report 반영 트랜잭션 시각. |
+| createdAt | Instant | report 커밋 뒤 요청 행 생성 트랜잭션 시각. 보강 요청이면 그 요청 행 생성 시각. |
 | firstSentAt, lastSentAt, completedAt | Instant? | 첫·마지막 외부 호출과 최종 상태 시각. |
 | latencyMs | Long? | `completedAt - firstSentAt`. 응답 시간(FR-021). |
 | leaseUntil, nextAttemptAt | Instant?, Instant? | worker lease와 재시도 예정 시각. |
@@ -77,7 +77,7 @@
 | hiddenAt | Instant? | 감춘 시각. HIDDEN이면 필수. |
 | revision, updatedAt, changeSeq | Long, Instant, Long | 001 서버 메타데이터. 증분 조회용. |
 
-검증: 앱은 `HIDDEN`이면 문장을 표시하지 않고 Room에서도 `sentences`를 비운다. 결과 화면은 `resultOpenedAt + 8초` 안에 받은 `GENERATED`만 보여 주고 그때 `shownOnResultAt`을 남긴다. 다시 열면 `shownOnResultAt`이 있는 run만 문장을 보여 준다. 011 상세는 `GENERATED` 전부를 보여 준다. 재열람은 요청을 만들지 않는다.
+검증: 앱은 `HIDDEN`이면 문장을 표시하지 않고 Room에서도 `sentences`를 비운다. polling·증분 조회·보강 요청이 겹쳐도 기존 revision 이하인 응답은 저장하지 않으며, 조회와 저장은 한 트랜잭션으로 처리한다. 감춤은 되돌리지 않는 계약이므로 저장된 `HIDDEN`을 다른 상태로 덮지 않는다. 결과 화면은 `resultOpenedAt + 8초` 안에 받은 `GENERATED`만 보여 주고 그때 `shownOnResultAt`을 남긴다. 다시 열면 `shownOnResultAt`이 있는 run만 문장을 보여 준다. 011 상세는 `GENERATED` 전부를 보여 준다. 재열람은 요청을 만들지 않는다.
 
 ## 3. 반응 — FeedbackReaction
 
@@ -100,14 +100,22 @@
 | 표 | 필드 |
 | --- | --- |
 | `feedback_review_samples` | `id:Id`, `drawnAt:Instant`, `reviewerSubjectHash:String`, `periodFrom:Instant`, `periodTo:Instant`, `size:Int` |
-| `feedback_review_items` | `id:Id(reviewItemId)`, `sampleId:Id`, `sentences:List<String>`, `inputSummary:FeedbackInput`, `promptVersion:String`, `validatorVersion:String`, `verdict:SUITABLE/UNSUITABLE?`, `reason:FORBIDDEN_EXPRESSION/FACT_MISMATCH/ACTION_MISMATCH/TONE/OTHER?`, `note:String?`, `judgedAt:Instant?` |
+| `feedback_review_items` | `id:Id(reviewItemId)`, `sampleId:Id`, `status:FeedbackStatus`, `sentences:List<String>`, `inputSummary:FeedbackInput?`, `latencyMs:Long?`, `failureReason:String?`, `promptVersion:String`, `validatorVersion:String`, `coachRulesVersion:String`, `verdict:SUITABLE/UNSUITABLE?`, `reason:FORBIDDEN_EXPRESSION/FACT_MISMATCH/ACTION_MISMATCH/TONE/OTHER?`, `note:String?`, `judgedAt:Instant?` |
 | `feedback_review_links` | `reviewItemId:Id`, `requestId:Id`. 서버 내부 전용. 감춤 처리와 보관 정리에만 쓴다. |
+| `feedback_review_history` | `id:Id`, `reviewItemId:Id`, `actorSubjectHash:String`, `judgedAt:Instant`, `verdict:SUITABLE/UNSUITABLE`, `reason:String?`, `note:String?`, `hideRequested:Boolean`. 판정을 덮어쓰지 않고 요청마다 추가한다. 이력 저장 실패 시 판정·감춤도 롤백한다. |
 
 표본 항목은 추출 시점 값을 복사한다. `UNSUITABLE` 판정과 함께 감춤을 요청하면 링크로 결과를 `HIDDEN`으로 바꾼다. 보관 기간 정리 때 원 요청이 정리되면 항목의 `inputSummary`와 링크도 지운다.
+
+- 추출 기간은 `from` 이상·`to` 미만이다. 보관 기간이 지났거나 입력 요약이 정리된 요청, 다른 트랜잭션이 잠근 요청은 제외한다. 표본 상태·지연·버전도 V35 컬럼에 복사해 나중에 원 요청이 바뀌어도 유지한다.
+- 감춤은 `UNSUITABLE`에서만 요청할 수 있다. 반복 감춤은 처음 `hiddenAt`·revision·changeSeq를 유지하고, 나중에 `SUITABLE`로 판정해도 문장을 되살리지 않는다.
+- 정리로 대응표가 사라진 항목은 판정은 가능하지만 감춤 요청은 409 `REVIEW_LINK_EXPIRED`다. V35에서 원 요청과 연결할 수 없어 메타데이터가 없는 과거 표본은 409 `REVIEW_ITEM_INCOMPLETE`로 새 추출을 안내한다. 알 수 없는 값을 추정하지 않는다.
+- 보관 정리는 최대 200건씩 새 트랜잭션으로 커밋하고 요청 ID 순으로 잠그되 잠긴 행은 건너뛴다. 표본 판정 이력은 민감 입력을 담지 않으며 표본과 함께 유지한다. 계정 연결이 남아 있는 표본은 계정 삭제 시 이력도 cascade로 삭제한다. 대응표가 이미 정리된 익명 표본은 특정 계정으로 추적할 수 없어 계정 삭제와 무관하게 판정 이력을 유지한다.
 
 ## 5. 운영 설정 — FeedbackSettings
 
 저장: PostgreSQL `feedback_settings` 단일 행. `generationEnabled:Boolean`(기본 true), `changedAt:Instant`, `changedBy:String`(운영자 subject hash), `reason:String?`. 변경 이력은 append-only `feedback_settings_history`에 남긴다. 기동 시 R4의 동의 문구 버전 불일치를 발견하면 서버가 `generationEnabled=false`, `reason=INPUT_ITEMS_VERSION_MISMATCH`로 바꾼다.
+
+재개는 `FeedbackSettingsService`가 같은 트랜잭션에서 설정 행을 잠근 뒤 `InputItemsVersionPolicy`로 현재 버전을 확인한다. 불일치하면 HTTP 409에 해당하는 예외를 내고 기존 설정·이력은 바꾸지 않는다. 컨트롤러를 거치지 않는 서비스 호출도 같은 조건을 따른다. 이 잠금은 동의 문서의 변경이나 발효까지 막지 않으므로 worker의 외부 호출 전 버전 재검사는 유지한다. 기동 시 중지 사유를 기록하는 기존 정책은 바꾸지 않는다.
 
 ## 001 엔티티와의 관계
 
