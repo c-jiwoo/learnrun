@@ -127,10 +127,7 @@ class TrackingTestGraph(
         return InstrumentationRegistry.getInstrumentation().startActivitySync(intent).also { shown = it }
     }
 
-    /**
-     * 떠 있는 Activity를 모두 닫고 내려갈 때까지 기다린 뒤 토큰을 지운다. 화면이 구독하던 계정 DB Flow가 남은 채로 DB를 지우면
-     * 001 UserDatabaseProvider가 Flow를 바꾸기 전에 DB를 닫아 그 쿼리가 프로세스를 죽인다(tasks.md 다른 spec 연동).
-     */
+    /** 떠 있는 Activity를 모두 닫고 내려갈 때까지 기다린 뒤 토큰을 지운다. */
     suspend fun hideApp() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val monitor = ActivityLifecycleMonitorRegistry.getInstance()
@@ -166,8 +163,6 @@ class TrackingTestGraph(
         SwitchableTrackingInputs.clear()
         if (mockGps) stopMockGps()
         hideApp()
-        // 종료 저장으로 다시 도는 앱 범위 관찰 쿼리가 끝난 뒤 지운다. 도중에 닫으면 001 race로 프로세스가 죽는다(hideApp 참고).
-        delay(SETTLE_MS)
         graph.databases().delete(owner)
     }
 
@@ -380,6 +375,5 @@ class TrackingTestGraph(
     private companion object {
         // 위도 37.5665에서 경도 1도는 약 88.2km다.
         const val DEG_PER_METER_EAST = 1.0 / 88_200.0
-        const val SETTLE_MS = 3_000L
     }
 }
