@@ -10,11 +10,15 @@ import com.learnrun.core.data.db.mapper.toAggregate
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
 import com.learnrun.core.data.network.FoundationApi
+import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.apiCall
+import com.learnrun.core.data.network.dto.FoundationStateDto
 import com.learnrun.core.data.network.dto.RunDto
 import com.learnrun.core.data.network.dto.toDomain
 import com.learnrun.core.data.repository.RunRepositoryImpl
 import com.learnrun.core.data.repository.transact
+import com.learnrun.core.data.stage.remote.StageRestore
+import com.learnrun.core.data.stage.remote.StageSyncHandler
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
@@ -42,6 +46,7 @@ class InitialRestore
         private val databases: UserDatabaseProvider,
         private val runs: RunRepositoryImpl,
         private val clock: Clock,
+        private val stageRestore: StageRestore? = null,
     ) {
         data class Summary(
             val runsStored: Int,
@@ -58,8 +63,13 @@ class InitialRestore
             return try {
                 restoreProfile(db, userId, accountHint).ifFailed { return it }
                 restoreConsents(db, userId).ifFailed { return it }
+                stageRestore?.ladders(db, userId)?.ifFailed { return it }
                 restoreFoundation(db, userId).ifFailed { return it }
-                restoreRuns(db, userId)
+                val restored = restoreRuns(db, userId)
+                restored.ifFailed { return it }
+                stageRestore?.guides(db, userId)?.ifFailed { return it }
+                if (!opened(db, userId)) return DomainResult.Failure(DomainError.Unauthenticated)
+                restored
             } catch (_: SQLiteException) {
                 DomainResult.Failure(DomainError.Unavailable())
             }
@@ -71,7 +81,8 @@ class InitialRestore
                 databases.current.value
                     ?.takeIf { it.userId == userId }
                     ?.database ?: return false
-            return db.syncCursorDao().get(userId.toString(), SyncCursorEntity.STREAM_RUNS_RESTORED) == null
+            return db.syncCursorDao().get(userId.toString(), SyncCursorEntity.STREAM_RUNS_RESTORED) == null ||
+                (stageRestore != null && db.syncCursorDao().get(userId.toString(), StageRestore.STREAM_RESTORED) == null)
         }
 
         private suspend fun restoreProfile(
@@ -91,6 +102,7 @@ class InitialRestore
                     is DomainResult.Success -> decoded.value
                 }
             return db.transact {
+                if (!opened(db, userId)) return@transact DomainResult.Failure(DomainError.Unauthenticated)
                 val pendingProfile = db.outboxDao().countByKind(OutboxKind.PROFILE) > 0
                 val storedUser = db.userDao().get(userId.toString())
                 // 보내지 않은 닉네임 변경이 있으면 로컬 닉네임을 지킨다.
@@ -116,6 +128,7 @@ class InitialRestore
                     is DomainResult.Success -> decoded.value
                 }
             return db.transact {
+                if (!opened(db, userId)) return@transact DomainResult.Failure(DomainError.Unauthenticated)
                 val dao = db.consentRecordDao()
                 restored.records.forEach { server ->
                     if (db.outboxDao().listByEntity(server.id.toString()).isNotEmpty()) return@forEach
@@ -142,6 +155,17 @@ class InitialRestore
                     is DomainResult.Success -> decoded.value
                 }
             return db.transact {
+                if (!opened(db, userId)) return@transact DomainResult.Failure(DomainError.Unauthenticated)
+                if (stageRestore != null) {
+                    db.syncCursorDao().upsert(
+                        SyncCursorEntity(
+                            userId.toString(),
+                            StageSyncHandler.FOUNDATION_STATE,
+                            NetworkJson.json.encodeToString(FoundationStateDto.serializer(), body),
+                            body.revision,
+                        ),
+                    )
+                }
                 // 보내지 않은 기반 상태 변경이 있으면 서버 값을 덮지 않고 revision도 그대로 둔다(SyncCoordinator가 보낼 때 정한다).
                 if (db.outboxDao().countByKind(OutboxKind.FOUNDATION) > 0) return@transact DomainResult.Success(Unit)
                 val cursors = db.syncCursorDao()
@@ -188,6 +212,7 @@ class InitialRestore
                 val last = !page.hasMore || page.items.isEmpty()
                 val committed =
                     db.transact {
+                        if (!opened(db, userId)) return@transact DomainResult.Failure(DomainError.Unauthenticated)
                         page.items.forEach { dto -> if (storeRun(db, userId, dto, newlyCompleted)) stored += 1 }
                         cursors.upsert(SyncCursorEntity(userId.toString(), SyncCursorEntity.STREAM_RUNS, page.nextCursor, null))
                         // 마지막 쪽을 저장한 트랜잭션에서만 완료로 표시한다. 중간에 끊기면 needsRestore가 계속 true다.
@@ -243,6 +268,11 @@ class InitialRestore
         private inline fun DomainResult<*>.ifFailed(block: (DomainResult.Failure) -> Nothing) {
             if (this is DomainResult.Failure) block(this)
         }
+
+        private fun opened(
+            db: LearnRunDatabase,
+            userId: Id,
+        ): Boolean = databases.current.value?.let { it.database === db && it.userId == userId } == true
 
         private companion object {
             const val PAGE_SIZE = 100
