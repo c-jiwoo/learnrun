@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.shared.event.RunAreaApplied;
 import com.learnrun.shared.event.RunSection;
-import com.learnrun.stage.RunKind;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.TestAccount;
 import java.sql.Timestamp;
@@ -142,7 +141,27 @@ class RunSyncIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void finalJudgementAndPromotionAreKept() throws Exception {
     TestAccount account = createAccount();
     UUID runId = UUID.randomUUID();
-    sync(account, item(objectMapper, runId, "start", RunSamples.start(RunKind.CHALLENGE)));
+    var challenge =
+        com.learnrun.stage.StageRegressionFixtures.activeChallenge(
+            jdbc,
+            objectMapper,
+            account.userId(),
+            insertRun(
+                account.userId(),
+                "ASSESSMENT",
+                STARTED_AT.minusSeconds(3600),
+                "PENDING",
+                null,
+                null));
+    sync(account, item(objectMapper, runId, "start", challenge));
+    sync(account, item(objectMapper, runId, "tracking", RunSamples.tracking().withCompleted(true)));
+    sync(
+        account,
+        item(
+            objectMapper,
+            runId,
+            "report",
+            RunSamples.report().withTargetDistanceMeasurement(null)));
     sync(
         account,
         item(objectMapper, runId, "judgement", RunSamples.judgement(JudgementStatus.PENDING)));

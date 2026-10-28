@@ -1,8 +1,6 @@
 package com.learnrun.stage;
 
 import static com.learnrun.stage.FoundationSamples.applied;
-import static com.learnrun.stage.FoundationSamples.awaiting;
-import static com.learnrun.stage.FoundationSamples.firstStage;
 import static com.learnrun.stage.FoundationSamples.measurement;
 import static com.learnrun.stage.FoundationSamples.mutation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -77,11 +75,24 @@ class FoundationContractTest extends PostgresIntegrationTest {
     TestAccount account = createAccount();
     UUID runId = insertRun(account.userId());
     MeasurementResult m = measurement(runId).withEstimatedTargetTimeMs(1_950_000L);
-    UUID ladderId = UUID.randomUUID();
-    LadderReservation reservation = applied(awaiting(m.id()), ladderId);
+    var waiting =
+        StageRegressionFixtures.awaiting(m.id(), LadderBoundary.INITIAL_SELECTION)
+            .withRecommendedFirstGoal(FoundationSamples.RECORD_GOAL.withTargetTimeMs(1000L));
+    UUID ladderId = com.learnrun.stage.rule.StageIds.ladder(account.userId(), waiting.id());
+    var ladder =
+        StageRegressionFixtures.seedLadder(
+            jdbc,
+            objectMapper,
+            account.userId(),
+            m,
+            waiting,
+            ladderId,
+            1,
+            FoundationSamples.SELECTED_AT);
+    LadderReservation reservation = applied(waiting, ladderId);
     FoundationMutation body =
         mutation(0)
-            .withStage(firstStage(ladderId, m.id(), null))
+            .withStage(StageRegressionFixtures.state(ladder, m.id()))
             .withMeasurements(List.of(m))
             .withLadderReservations(List.of(reservation));
 
