@@ -160,7 +160,9 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 | 1-5 미전송 변경 뒤 로그아웃 | 통과(run 대신 프로필 변경) | 비행기 모드에서 주간 빈도를 바꾸고 로그아웃 → "아직 올라가지 않은 기록이 있어요"와 올리고/기기에 두고/취소. 기기에 두고 로그아웃 → 같은 계정 재로그인 뒤 서버 `weekly_frequency`가 바뀐 값으로 올라감 |
 | 1-7 비행기 모드 가입 | 통과 | "인터넷에 연결되어 있지 않아 가입할 수 없어요. 연결한 뒤 다시 시도해 주세요." 서버 요청 없음 |
 | 4-3 오프라인 → 재실행 → 복구 | 통과(run 대신 프로필 변경) | 비행기 모드에서 주간 빈도 변경 → 앱 강제 종료·재실행 → 비행기 모드 해제 6초 뒤 `PATCH /me/profile` 200, 서버 값 일치 |
-| 1-1 새 계정 가입, 1-2, 1-6, 1-8 | 미확인 | 새 Google 계정이 필요하다. 1-6은 30일 동안 그 계정을 막으므로 `learnrun5`로 하지 않는다 |
+| 1-1 새 계정 가입 | 통과(서버 기록) | 같은 날 개발 서버에 실제 Google 가입 두 건(09:37, 15:32)이 있었고, 둘 다 `users` 1행과 `consent_records` `AI_FEEDBACK` 행이 같은 시각으로 생겼다. 기기 조작은 하지 않았다 |
+| 1-2·1-6 | 서버 테스트로 갈음 | `SignupIntegrationTest`(만 14세 미만 422), `SessionAndDeletionIntegrationTest`(삭제 대기·session 폐기·재가입 거절)가 Jenkins에서 돈다. 1-6을 실제 계정으로 하면 30일 동안 그 계정을 못 쓴다 |
+| 1-8 | T142로 갈음 | 가입 중 강제 종료 뒤 닉네임부터 다시 시작은 앱 안 흐름이라 T142 `SignupFlowTest`로 확인했다 |
 | 4-4 기기 두 대 | 미확인 | |
 
 **run 목록 복원(1-3)을 못 한 이유**: quickstart는 debug 메뉴로 `FIRST_VALID`·`MAINTENANCE`를 주입하라고 하지만, `SampleInjectorActivity`는 bundle을 만들어 요약만 보여 주고 Room에 넣지 않는다(`SampleInjectorScreen.kt`의 `TODO(T046~T054)`). 실제로 달린 run이 있어야 확인할 수 있다.
@@ -187,6 +189,6 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 
 - 에뮬레이터(API 28·33·34)에서 `:feature:foundation:connectedDebugAndroidTest`, `:core:data:connectedFakeDebugAndroidTest`, `:app:connectedFakeDebugAndroidTest` 실행. Android 36 에뮬레이터·Android 17 실기기는 T142에서 확인
 - ~~Docker로 Testcontainers 테스트(`FoundationContractTest`, `FoundationSyncIntegrationTest`) 실행~~ — T141에서 Jenkins로 확인(위 Phase 9 추가 검사)
-- Google OAuth client를 받아 `serverDebug`로 1-1·1-3·1-6 실제 왕복 — T143에서 로그인·재설치 복원(프로필)·로그아웃·1-5·1-7·4-3 확인. 새 계정이 필요한 1-1·1-2·1-6·1-8과 run 목록 복원, 4-4는 남음
+- Google OAuth client를 받아 `serverDebug`로 1-1·1-3·1-6 실제 왕복 — T143에서 확인(1-1은 서버 기록, 1-2·1-6은 서버 테스트로 갈음). run 목록 복원과 4-4(기기 두 대)는 실제 run이 생긴 뒤 확인
 - ~~`OfflineSyncLatencyTest` 실행~~ — T142에서 확인. Doze·강제 중지 지연은 `serverDebug`(T143)에서 측정
 - ~~5-4·5-6의 기기 화면 흐름(`ConsentSettingsTest`)~~ — T142에서 에뮬레이터로 확인
