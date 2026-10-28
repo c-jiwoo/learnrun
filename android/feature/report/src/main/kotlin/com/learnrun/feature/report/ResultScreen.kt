@@ -114,6 +114,8 @@ class ResultScreenSlots(
     val onOpenDetails: (() -> Unit)? = null,
     val routeMap: @Composable (route: RouteMapData, modifier: Modifier) -> Unit = { route, modifier -> RouteMap(route, modifier) },
     val onShareCard: (() -> Unit)? = null,
+    // feature 간 의존 없이 app이 010 안내와 001 설정 이동을 연결한다.
+    val aiFeedbackConsentNotice: (@Composable () -> Unit)? = null,
 )
 
 /**
@@ -177,6 +179,7 @@ fun ResultRoute(
                 onOpenDetails = slots.onOpenDetails,
                 routeMap = slots.routeMap,
                 onShareCard = card.pick,
+                aiFeedbackConsentNotice = slots.aiFeedbackConsentNotice,
             )
         }
     ResultScreen(
@@ -288,7 +291,7 @@ private fun ReadyContent(
                 Block(ResultBlock.SUMMARY, cardModifier) { SummaryBlock(state.summary) }
                 state.interval?.let { model -> Block(ResultBlock.INTERVAL, cardModifier) { slots.intervalSection(model) } }
                 state.fatigue?.let { model -> Block(ResultBlock.FATIGUE, cardModifier) { FatigueSlotSection(model) } }
-                CoachCard(state, onAcknowledgeRecommendation, cardModifier)
+                CoachCard(state, onAcknowledgeRecommendation, slots.aiFeedbackConsentNotice, cardModifier)
                 // 고를 때마다 저장한다. 고르지 않고 닫으면 비어 있고 011 상세에서 나중에 고른다(FR-015).
                 if (state.asksPerceivedExertion) {
                     Block(ResultBlock.PERCEIVED_EXERTION, cardModifier) {
@@ -654,6 +657,7 @@ private fun SummaryBlock(summary: ResultSummary) {
 private fun CoachCard(
     state: ResultUiState.Ready,
     onAcknowledgeRecommendation: () -> Unit,
+    aiFeedbackConsentNotice: (@Composable () -> Unit)?,
     modifier: Modifier,
 ) {
     LearnRunCard(modifier = modifier, verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xl)) {
@@ -661,7 +665,9 @@ private fun CoachCard(
         state.recommendation?.let { line ->
             Block(ResultBlock.RECOMMENDATION) { RecommendationBlock(line, onAcknowledgeRecommendation) }
         }
-        if (state.aiFeedback?.state == AiFeedbackState.WAITING || state.aiFeedback?.state == AiFeedbackState.READY) {
+        if (state.aiFeedback?.state == AiFeedbackState.CONSENT_OFF) {
+            aiFeedbackConsentNotice?.let { notice -> Block(ResultBlock.AI_FEEDBACK) { notice() } }
+        } else if (state.aiFeedback?.state == AiFeedbackState.WAITING || state.aiFeedback?.state == AiFeedbackState.READY) {
             Block(ResultBlock.AI_FEEDBACK) { AiFeedbackSlotSection(state.aiFeedback) }
         }
     }

@@ -27,8 +27,9 @@ interface FcmTokenSource {
  * FCM token을 서버 `push_devices`에 등록한다(T075, contracts/fcm-messages.md "앱 수신 처리"). 로그인 직후·앱 시작·`onNewToken` 때
  * `PUT /me/push-devices/{deviceId}`를 보내고, 실패하면 다음 앱 시작 때 다시 보낸다(앱 시작마다 보내므로 따로 기억하지 않는다).
  *
- * 로그아웃은 001이 토큰을 먼저 지워 `DELETE`를 보낼 수 없어서, 이 기기 FCM token을 지운다([FcmTokenSource.deleteToken]). 이전 계정으로 가던
- * 알림은 서버가 `UNREGISTERED`를 받아 행을 지우고, 그 사이 온 메시지는 앱이 accountHint로 버린다(tasks.md 다른 spec 연동).
+ * 로그아웃 때는 001 `LogoutHook`으로 토큰을 지우기 전에 `DELETE /me/push-devices/{deviceId}`를 보낸다([unregister], T078). 오프라인이라
+ * `DELETE`가 실패해도 세션이 사라지면 이 기기 FCM token을 지워([FcmTokenSource.deleteToken]) 서버가 다음 전송의 `UNREGISTERED`로 행을 지우게 하고,
+ * 그 사이 온 메시지는 앱이 accountHint로 버린다.
  */
 class PushTokenRegistrar(
     private val api: FriendsApi,
@@ -69,6 +70,14 @@ class PushTokenRegistrar(
         val token = runCatching { tokens.token() }.getOrNull() ?: return false
         return put(token)
     }
+
+    /** 로그아웃 직전(토큰이 아직 있을 때) 이 기기 행을 서버에서 지운다. 없어도 204다. 성공하면 true. */
+    suspend fun unregister(): Boolean =
+        try {
+            api.deletePushDevice(deviceId().value).isSuccessful
+        } catch (e: IOException) {
+            false
+        }
 
     private suspend fun put(token: String): Boolean =
         try {

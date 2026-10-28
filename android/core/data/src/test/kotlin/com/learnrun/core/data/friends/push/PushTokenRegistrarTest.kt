@@ -30,7 +30,8 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-// T075: 로그인 직후·앱 시작·onNewToken 때 PUT, 실패해도 다음 시작 때 다시, 로그아웃 때 token 삭제, Firebase 미초기화면 아무것도 하지 않음.
+// T075·T078: 로그인 직후·앱 시작·onNewToken 때 PUT, 실패해도 다음 시작 때 다시, 로그아웃 직전 DELETE와 로그아웃 뒤 token 삭제,
+// Firebase 미초기화면 아무것도 하지 않음.
 @OptIn(ExperimentalCoroutinesApi::class)
 class PushTokenRegistrarTest {
     private val server = MockWebServer()
@@ -119,6 +120,27 @@ class PushTokenRegistrarTest {
             session.value = null
 
             assertEquals(1, tokens.deleted)
+        }
+
+    @Test
+    fun `로그아웃 직전에는 이 기기 행을 DELETE한다`() =
+        runTest {
+            session.value = Session(Id(UUID.randomUUID()), "0123456789abcdef")
+            server.enqueue(MockResponse.Builder().code(204).build())
+
+            assertTrue(registrar.unregister())
+
+            val request = server.takeRequest(1, TimeUnit.SECONDS)!!
+            assertEquals("DELETE", request.method)
+            assertEquals("/api/v1/me/push-devices/$device", request.url.encodedPath)
+        }
+
+    @Test
+    fun `DELETE가 실패하면 false다`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().code(503).build())
+
+            assertFalse(registrar.unregister())
         }
 
     private class FakeTokens(

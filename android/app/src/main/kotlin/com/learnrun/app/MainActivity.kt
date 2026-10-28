@@ -58,6 +58,7 @@ import com.learnrun.feature.engagement.EngagementSummaryViewModel
 import com.learnrun.feature.engagement.HomeEngagementBarRoute
 import com.learnrun.feature.engagement.WeeklyGoalCardRoute
 import com.learnrun.feature.engagement.settings.NotificationSettingsRoute
+import com.learnrun.feature.feedback.AiFeedbackConsentNotice
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import com.learnrun.feature.friends.add.AddFriendRoute
@@ -254,7 +255,7 @@ class MainActivity : ComponentActivity() {
                                         assessmentSlot = { state, onStop -> AssessmentHud(state = state, onStop = onStop) },
                                     )
                                 },
-                                resultScreen = { _, _, onClose, onOpenAssessment, onOpenDetails ->
+                                resultScreen = { _, _, onClose, onOpenAssessment, onOpenDetails, onOpenConsentSettings ->
                                     // runId·entry는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
                                     ResultRoute(
                                         viewModel = hiltViewModel(),
@@ -265,6 +266,9 @@ class MainActivity : ComponentActivity() {
                                             ResultScreenSlots(
                                                 intervalSection = ResultSlots.intervalSection,
                                                 onOpenDetails = onOpenDetails,
+                                                aiFeedbackConsentNotice = {
+                                                    AiFeedbackConsentNotice(onOpenConsentSettings)
+                                                },
                                             ),
                                         // 오늘의 한 장(009 US5). 결과 화면과 같은 nav 항목이라 runId를 같이 받는다.
                                         recordCard = hiltViewModel(),

@@ -288,6 +288,7 @@ fun LearnRunNavHost(
             onClose: () -> Unit,
             onOpenAssessment: (runId: String) -> Unit,
             onOpenDetails: () -> Unit,
+            onOpenConsentSettings: () -> Unit,
         ) -> Unit
     )? =
         null,
@@ -950,6 +951,7 @@ fun LearnRunNavHost(
                                 { navController.closeReport(runId, entry, isAssessment = false, routes = reportExitRoutes) },
                                 { id -> navController.closeReport(id, entry, isAssessment = true, routes = reportExitRoutes) },
                                 { navController.navigate(ReportRoutes.metrics(runId)) },
+                                { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
                             )
                         }
                     },

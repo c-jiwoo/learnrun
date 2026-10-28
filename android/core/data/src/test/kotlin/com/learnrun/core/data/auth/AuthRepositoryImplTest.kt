@@ -118,6 +118,8 @@ class AuthRepositoryImplTest {
     // null이면 nonce를 붙인 token을 준다.
     private var nextIdToken: GoogleIdTokenResult? = null
     private val deletionHookCalls = mutableListOf<Id?>()
+    private val logoutHookCalls = mutableListOf<String>()
+    private var failLogoutHook = false
 
     // Keystore는 Robolectric에서 돌지 않아 그대로 두는 cipher로 바꾼다.
     private val cipher =
@@ -169,6 +171,13 @@ class AuthRepositoryImplTest {
                     },
                 scope = backgroundScope,
                 deletionHooks = listOf(AccountDeletionHook { deletionHookCalls += it }),
+                logoutHooks =
+                    listOf(
+                        LogoutHook { userId ->
+                            logoutHookCalls += "$userId token=${tokenStore.read() != null} serverLogout=${"logout" in api.calls}"
+                            if (failLogoutHook) error("hook failed")
+                        },
+                    ),
             )
     }
 
@@ -280,7 +289,34 @@ class AuthRepositoryImplTest {
             assertEquals(USER_A, databases.currentUserId())
             assertEquals(pending, outboxCount())
             assertFalse("logout" in api.calls)
+            assertTrue(logoutHookCalls.isEmpty())
             assertEquals(0, credentialClears)
+        }
+
+    @Test
+    fun `로그아웃 훅은 서버 session과 토큰을 지우기 전에 그 계정으로 불린다`() =
+        runTest {
+            signIn()
+
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.KEEP_LOCAL))
+
+            assertEquals(listOf("$USER_A token=true serverLogout=false"), logoutHookCalls)
+            assertTrue("logout" in api.calls)
+            assertNull(tokenStore.read())
+        }
+
+    @Test
+    fun `로그아웃 훅이 실패해도 로그아웃한다`() =
+        runTest {
+            signIn()
+            failLogoutHook = true
+
+            assertEquals(DomainResult.Success(Unit), auth.logout(UnsyncedPolicy.KEEP_LOCAL))
+
+            assertEquals(1, logoutHookCalls.size)
+            assertTrue("logout" in api.calls)
+            assertNull(tokenStore.read())
+            assertNull(auth.observeSession().first())
         }
 
     @Test
