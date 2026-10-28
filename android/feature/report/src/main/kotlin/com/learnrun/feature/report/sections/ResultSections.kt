@@ -94,7 +94,7 @@ fun AiFeedbackSlotSection(
     modifier: Modifier = Modifier,
 ) {
     when (slot?.state) {
-        null, AiFeedbackState.HIDDEN, AiFeedbackState.EXPIRED -> {
+        null, AiFeedbackState.HIDDEN, AiFeedbackState.EXPIRED, AiFeedbackState.CONSENT_OFF -> {
             return
         }
 
