@@ -232,6 +232,7 @@ com.google.jimfs:jimfs:1.1=androidLintTool
 com.google.protobuf:protobuf-java:3.25.5=androidLintTool,unified-test-platform-gradle-work-action
 com.google.testparameterinjector:test-parameter-injector:1.22=debugUnitTestLintChecksClasspath,debugUnitTestRuntimeClasspath
 com.ibm.icu:icu4j:78.3=debugUnitTestCompileClasspath,debugUnitTestLintChecksClasspath,debugUnitTestRuntimeClasspath,testImplementationDependenciesMetadata
+com.kakao.maps.open:android:2.15.2=debugAndroidTestCompileClasspath,debugCompileClasspath,debugLintChecksClasspath,debugRuntimeClasspath,debugUnitTestCompileClasspath,debugUnitTestRuntimeClasspath,releaseCompileClasspath,releaseRuntimeClasspath
 com.pinterest.ktlint:ktlint-cli-reporter-baseline:1.8.0=ktlint,ktlintBaselineReporter
 com.pinterest.ktlint:ktlint-cli-reporter-checkstyle:1.8.0=ktlint
 com.pinterest.ktlint:ktlint-cli-reporter-core:1.8.0=ktlint,ktlintBaselineReporter
