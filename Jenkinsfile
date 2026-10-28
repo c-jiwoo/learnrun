@@ -263,9 +263,9 @@ pipeline {
 
         stage('빌드') {
             when { expression { !skipBuild } }
-            // 한쪽이 실패하면 다른 쪽을 바로 멈춘다. 결과는 이미 실패라 더 기다릴 이유가 없다.
-            failFast true
-            parallel {
+            // Android·Server·Web을 순서대로 돈다. 병렬로 돌리면 Android Gradle(4GB)·Kotlin daemon과 서버 Gradle·테스트 JVM이
+            // 겹쳐 EC2 메모리를 넘겼다(2026-10-28 OOM 세 번). 앞 단계가 실패하면 뒤 단계는 건너뛴다.
+            stages {
                 stage('Android') {
                     when { expression { runAndroid } }
                     steps {
@@ -291,6 +291,10 @@ pipeline {
                         }
                         always {
                             junit allowEmptyResults: true, testResults: 'android/**/build/test-results/**/TEST-*.xml'
+                            // 다음 Server 단계와 메모리가 겹치지 않게 idletimeout(10분)을 기다리지 않고 daemon을 바로 내린다.
+                            dir('android') {
+                                sh './gradlew --stop || true'
+                            }
                         }
                         success {
                             script {
