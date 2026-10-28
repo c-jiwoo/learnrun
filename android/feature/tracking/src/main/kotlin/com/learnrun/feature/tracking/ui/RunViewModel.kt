@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.learnrun.core.designsystem.route.LiveRouteMapData
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.tracking.LiveRoute
 import com.learnrun.core.domain.tracking.LiveRouteCurrent
 import com.learnrun.core.domain.tracking.LiveRouteReader
 import com.learnrun.core.domain.tracking.RecoveryDecision
@@ -76,10 +77,7 @@ class RunViewModel
 
         // 같은 run의 경로만 지도 모델로 바꾼다. 긴 달리기에서도 메인 스레드를 막지 않게 Default에서 바꾼다.
         private val route: Flow<Pair<LiveRouteMapData, LiveRouteCurrent?>> =
-            combine(
-                reader.snapshot,
-                routes.liveRoute,
-            ) { snapshot, route -> route?.takeIf { snapshot != null && it.runId == snapshot.runId } }
+            combine(reader.snapshot, routes.liveRoute, ::routeOfRun)
                 .distinctUntilChanged()
                 .map { LiveRouteMapper.map(it) to it?.current }
                 .flowOn(Dispatchers.Default)
@@ -147,3 +145,9 @@ class RunViewModel
             const val STOP_TIMEOUT_MS = 5_000L
         }
     }
+
+/** 지금 화면의 run과 같은 run의 경로만 지도에 넘긴다(017 T035). 지난 run의 경로를 새 달리기 위에 그리지 않는다. */
+internal fun routeOfRun(
+    snapshot: RunSessionSnapshot?,
+    route: LiveRoute?,
+): LiveRoute? = route?.takeIf { snapshot != null && it.runId == snapshot.runId }
