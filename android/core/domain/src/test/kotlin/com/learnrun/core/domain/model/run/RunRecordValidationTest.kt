@@ -335,7 +335,17 @@ class RunRecordValidationTest {
             }
             assertEquals(ValidationCodes.UNKNOWN_CODE, TrackingEndReason.parse("BATTERY").validationCode())
             assertEquals(
-                listOf("USER", "GOAL", "SAFETY_LIMIT", "STOP", "APP_EXIT", "PERMISSION_REVOKED", "LOCATION_OFF", "START_FAILED"),
+                listOf(
+                    "USER",
+                    "GOAL",
+                    "SAFETY_LIMIT",
+                    "STOP",
+                    "APP_EXIT",
+                    "PERMISSION_REVOKED",
+                    "LOCATION_OFF",
+                    "START_FAILED",
+                    "PAUSE_TIMEOUT",
+                ),
                 TrackingEndReason.entries.map { it.name },
             )
         }
