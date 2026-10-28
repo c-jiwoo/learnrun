@@ -21,8 +21,79 @@ import groovy.json.JsonOutput
 @groovy.transform.Field String builtValue = ''
 // 실패한 단계 이름. MR 실패 댓글에 쓴다.
 @groovy.transform.Field List failedStages = []
+// 검사할 Android 모듈. null이면 전체를 검사한다(androidScope).
+@groovy.transform.Field List androidModules = null
 // Mattermost 알림에 쓰는 MR 작성자. 트리거한 사람(`/jenkins`를 단 사람)과 다를 수 있어 GitLab에서 직접 읽는다.
 @groovy.transform.Field String mrAuthor = ''
+
+// MR이 feature·app·wear·prototype의 src만 바꿨으면 그 모듈만 검사한다. feature끼리는 서로 의존하지 않고 :app만
+// feature·prototype을 쓰므로 둘이 바뀌면 :app도 넣는다. core·빌드 설정·lockfile·shared 등 그 밖은 전체를 검사한다.
+def androidScope(List paths) {
+    if (!isMr()) {
+        return null
+    }
+    def mods = []
+    for (p in paths) {
+        if (p.startsWith('shared/') || p == 'Jenkinsfile') {
+            return null
+        }
+        if (!p.startsWith('android/')) {
+            continue
+        }
+        def parts = p.split('/')
+        String mod = null
+        if (parts.length > 3 && parts[1] == 'feature' && parts[3] == 'src') {
+            mod = ':feature:' + parts[2]
+        } else if (parts.length > 2 && ['app', 'wear', 'prototype'].contains(parts[1]) && parts[2] == 'src') {
+            mod = ':' + parts[1]
+        }
+        if (mod == null) {
+            return null
+        }
+        if (!mods.contains(mod)) {
+            mods << mod
+        }
+        if ((mod.startsWith(':feature:') || mod == ':prototype') && !mods.contains(':app')) {
+            mods << ':app'
+        }
+    }
+    return mods
+}
+
+// Android 검사를 가벼운 것부터 단계별 Gradle 실행으로 나눈다. 한 번에 돌리면 lint·Robolectric 테스트·컴파일이 겹쳐
+// 메모리 피크가 커진다. lint는 변형 하나(flavor가 있으면 fakeDebug)만 본다.
+def androidPhases(List mods) {
+    if (mods == null) {
+        return [
+            ['코드 스타일', 'ktlintCheck checkCoachPhrases'],
+            ['단위 테스트', ':core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest'],
+            ['lint', 'lintFakeDebug lintDebug :core:domain:lintJvm :core:fixtures:lintJvm :core:simulator:lintJvm'],
+            ['APK', ':app:assembleFakeDebug :wear:assembleFakeDebug'],
+        ]
+    }
+    def style = []
+    def tests = []
+    def lint = []
+    def apk = []
+    for (m in mods) {
+        def variant = (m == ':app' || m == ':wear') ? 'FakeDebug' : 'Debug'
+        style << "${m}:ktlintCheck"
+        tests << "${m}:test${variant}UnitTest"
+        lint << "${m}:lint${variant}"
+        if (m == ':app' || m == ':wear') {
+            apk << "${m}:assembleFakeDebug"
+        }
+    }
+    def phases = [
+        ['코드 스타일', style.join(' ') + ' checkCoachPhrases'],
+        ['단위 테스트', tests.join(' ')],
+        ['lint', lint.join(' ')],
+    ]
+    if (apk) {
+        phases << ['APK', apk.join(' ')]
+    }
+    return phases
+}
 
 def readBuilt(String file) {
     return sh(script: "cat '${file}' 2>/dev/null || true", returnStdout: true).trim()
@@ -252,8 +323,9 @@ pipeline {
                         runServer = both || paths.any { it.startsWith('server/') }
                         // web/은 shared/를 쓰지 않는다. Jenkinsfile이 바뀌면 이 단계도 같이 돌려 본다.
                         runWeb = paths.any { it.startsWith('web/') || it == 'Jenkinsfile' }
+                        androidModules = androidScope(paths)
                     }
-                    echo "android=${runAndroid}, server=${runServer}, web=${runWeb}, devPush=${isDevPush}"
+                    echo "android=${runAndroid}, server=${runServer}, web=${runWeb}, devPush=${isDevPush}, androidModules=${androidModules ?: '전체'}"
                     if (!skipBuild) {
                         notifyMattermost('STARTED')
                     }
@@ -270,17 +342,21 @@ pipeline {
                     when { expression { runAndroid } }
                     steps {
                         dir('android') {
-                            // 출력은 실패 댓글(commentFailure)에 쓰려고 build-android.log에도 남긴다.
-                            // checkCoachPhrases는 경로 없이 이름으로 불러 :core:domain(문구 검사)과 :app·:wear(규칙 사본 검사)가 모두 돈다.
-                            sh '''#!/bin/bash
-                                set -eo pipefail
-                                ./gradlew lint ktlintCheck checkCoachPhrases \
-                                    :core:domain:test :core:fixtures:test testFakeDebugUnitTest testDebugUnitTest \
-                                    :app:assembleFakeDebug :wear:assembleFakeDebug 2>&1 | tee ../build-android.log
-                            '''
                             script {
+                                // EC2(15GB)에서 Android만으로 Jenkins 9g를 넘겨 OOM이 났다(2026-10-28). 동시 작업을 2개로 줄이고
+                                // Kotlin을 Gradle daemon 안에서 컴파일해 별도 Kotlin daemon을 띄우지 않는다.
+                                def args = '--max-workers=2 -Pkotlin.compiler.execution.strategy=in-process'
+                                sh 'rm -f ../build-android.log'
+                                for (phase in androidPhases(androidModules)) {
+                                    // 출력은 실패 댓글(commentFailure)에 쓰려고 build-android.log에도 남긴다.
+                                    sh """#!/bin/bash
+                                        set -eo pipefail
+                                        echo "== Android ${phase[0]}" | tee -a ../build-android.log
+                                        ./gradlew ${args} ${phase[1]} 2>&1 | tee -a ../build-android.log
+                                    """
+                                }
                                 if (isDevPush) {
-                                    sh './gradlew :app:assembleServerDebug :wear:assembleServerDebug'
+                                    sh "./gradlew ${args} :app:assembleServerDebug :wear:assembleServerDebug"
                                 }
                             }
                         }
