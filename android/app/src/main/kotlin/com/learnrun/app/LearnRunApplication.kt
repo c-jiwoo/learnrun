@@ -3,6 +3,7 @@ package com.learnrun.app
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.learnrun.app.watch.AppOpenTracker
 import com.learnrun.app.watch.HealthConnectStartupSync
 import com.learnrun.app.watch.WatchBackfillStartup
 import com.learnrun.core.data.assessment.PendingProposalRefresher
@@ -82,6 +83,10 @@ class LearnRunApplication :
     @Inject
     lateinit var intervalHeartRateBackfillListener: com.learnrun.feature.interval.IntervalHeartRateBackfillListener
 
+    // 013: 앱이 화면에 나올 때마다 체중 가져오기와 심박 보충을 다시 건다(FR-018·FR-027).
+    @Inject
+    lateinit var appOpenTracker: AppOpenTracker
+
     // 013: 앱을 열 때 Health Connect 체중을 011 추이와 프로필로 넘긴다(US4).
     @Inject
     lateinit var healthConnectStartupSync: HealthConnectStartupSync
@@ -131,6 +136,7 @@ class LearnRunApplication :
         engagementStartup.install()
         heartRateBackfillListener.install()
         intervalHeartRateBackfillListener.install()
+        appOpenTracker.install(this)
         healthConnectStartupSync.install()
         watchBackfillStartup.install()
         watchRetryCollector.install()

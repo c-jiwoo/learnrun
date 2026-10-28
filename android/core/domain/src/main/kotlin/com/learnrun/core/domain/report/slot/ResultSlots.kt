@@ -55,6 +55,7 @@ data class AiFeedbackSlot(
     val state: AiFeedbackState,
     val sentences: List<String>,
     val feedbackId: Id?,
+    val helpful: Boolean = false,
 ) : SlotModel {
     companion object {
         val HIDDEN = AiFeedbackSlot(AiFeedbackState.HIDDEN, emptyList(), null)
