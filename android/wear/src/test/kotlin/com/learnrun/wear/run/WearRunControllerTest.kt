@@ -107,6 +107,41 @@ class WearRunControllerTest {
     }
 
     @Test
+    fun `위치 권한이 없으면 GPS 준비 없이 권한 안내를 보이고 허용한 뒤 시작 화면으로 간다`() =
+        runTest {
+            prepStore.saved = envelope()
+            store.save(completed())
+            val device = device().apply { locationGranted = false }
+            val controller = controller(device)
+
+            controller.refresh()
+            runCurrent()
+
+            assertEquals(WearRunUiState.NeedsLocation(pendingTransfers = 1), controller.state.value)
+            assertEquals(0, device.prepared)
+            assertTrue(controller.start() is DomainResult.Failure)
+            assertEquals(0, device.started)
+
+            device.locationGranted = true
+            controller.refresh()
+            runCurrent()
+
+            assertTrue(controller.state.value is WearRunUiState.Ready)
+            assertEquals(1, device.prepared)
+        }
+
+    @Test
+    fun `위치 권한이 없어도 준비값이 없으면 준비 안내를 보인다`() =
+        runTest {
+            val device = device().apply { locationGranted = false }
+            val controller = controller(device)
+
+            controller.refresh()
+
+            assertEquals(WearRunUiState.NoPrep(), controller.state.value)
+        }
+
+    @Test
     fun `전송 대기 기록이 있어도 준비값이 있으면 시작 화면이고 거절된 기록은 대기 수에 넣지 않는다`() =
         runTest {
             prepStore.saved = envelope()
@@ -242,6 +277,7 @@ class WearRunControllerTest {
         private val nanos: () -> Long,
     ) : WearRunDevice {
         val gps = MutableStateFlow(WearGpsState.SEARCHING)
+        var locationGranted = true
         var prepared = 0
         var started = 0
         val keepAlive = mutableListOf<Boolean>()
@@ -254,6 +290,8 @@ class WearRunControllerTest {
         override fun speeds(): Flow<Pair<Long, Double>> = MutableSharedFlow()
 
         override fun samples(): Flow<WearSensorSample> = MutableSharedFlow()
+
+        override fun hasLocationPermission(): Boolean = locationGranted
 
         override suspend fun prepare() {
             prepared++
