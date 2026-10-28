@@ -134,7 +134,7 @@ class WatchBackfillCoordinatorTest {
             history.readings += HeartRateReading(recent.startedAt.plusSeconds(400), 152)
             history.readings += HeartRateReading(old.startedAt.plusSeconds(200), 148)
 
-            val outcomes = coordinator.backfillRecent()
+            val outcomes = coordinator.backfillRecent().outcomes
 
             assertEquals(
                 mapOf(
@@ -162,7 +162,7 @@ class WatchBackfillCoordinatorTest {
             history.failing = true
 
             assertEquals(BackfillOutcome.FAILED, coordinator.backfill(run.id))
-            assertEquals(mapOf(run.id to BackfillOutcome.FAILED), coordinator.backfillRecent())
+            assertEquals(mapOf(run.id to BackfillOutcome.FAILED), coordinator.backfillRecent().outcomes)
             assertTrue(notifications.stored.isEmpty())
         }
 
@@ -206,7 +206,7 @@ class WatchBackfillCoordinatorTest {
         runTest {
             val records = (0..50).map { watchRun(id = Id(UUID.randomUUID()), endedAt = clock.now().minus(Duration.ofDays(40))) }
             history.readings += HeartRateReading(records.first().startedAt.plusSeconds(300), 150)
-            val outcomes = coordinator.backfillRecent()
+            val outcomes = coordinator.backfillRecent().outcomes
             assertEquals(records.map { it.id }.toSet(), outcomes.keys)
             assertTrue(outcomes.values.all { it == BackfillOutcome.FILLED })
             assertEquals(51, history.asked.size)
@@ -236,7 +236,7 @@ class WatchBackfillCoordinatorTest {
                     { activeOwner },
                 )
             history.readings += (65L..535L step 5).map { HeartRateReading(run.startedAt.plusSeconds(it), 150) }
-            assertEquals(BackfillOutcome.FILLED, restarted.backfillRecent()[run.id])
+            assertEquals(BackfillOutcome.FILLED, restarted.backfillRecent().outcomes[run.id])
             assertTrue(pending.ids(owner).isEmpty())
         }
 
@@ -274,7 +274,7 @@ class WatchBackfillCoordinatorTest {
                     { activeOwner },
                 )
 
-            assertEquals(mapOf(run.id to BackfillOutcome.FILLED, broken.id to BackfillOutcome.FAILED), reader.backfillRecent())
+            assertEquals(mapOf(run.id to BackfillOutcome.FILLED, broken.id to BackfillOutcome.FAILED), reader.backfillRecent().outcomes)
             assertTrue(TrackingSupplementGroup.HEART_RATE in stored(run.id).supplementedGroups)
         }
 
@@ -320,12 +320,12 @@ class WatchBackfillCoordinatorTest {
         runTest {
             val missing = Id(UUID.randomUUID())
             pending.add(owner, missing)
-            assertEquals(mapOf(missing to BackfillOutcome.NOT_APPLICABLE), coordinator.backfillRecent())
+            assertEquals(mapOf(missing to BackfillOutcome.NOT_APPLICABLE), coordinator.backfillRecent().outcomes)
             assertTrue(pending.ids(owner).isEmpty())
         }
 
     @Test
-    fun `페이지 조회 중 계정이 바뀌면 빈 성공으로 완료 처리하지 않는다`() =
+    fun `페이지 조회 중 계정이 바뀌면 중단으로 돌려주고 완료 처리하지 않는다`() =
         runTest {
             val run = watchRun()
             pending.add(owner, run.id)
@@ -346,15 +346,47 @@ class WatchBackfillCoordinatorTest {
                     pending,
                     { activeOwner },
                 )
-            var stopped = false
-            try {
-                reader.backfillRecent()
-            } catch (_: IllegalStateException) {
-                stopped = true
-            }
-            assertTrue(stopped)
+            val sweep = reader.backfillRecent()
+            assertTrue(sweep.interrupted)
+            assertFalse(sweep.complete)
+            assertTrue(sweep.outcomes.isEmpty())
             assertEquals(setOf(run.id), pending.ids(owner))
         }
+
+    @Test
+    fun `기록을 보충하는 중 계정이 바뀌면 남은 기록은 보지 않고 중단으로 돌려준다`() =
+        runTest {
+            watchRun(endedAt = clock.now().minus(Duration.ofDays(8)), id = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000521")))
+            watchRun()
+            history.onRead = { activeOwner = Id(UUID.randomUUID()) }
+
+            val sweep = coordinator.backfillRecent()
+
+            assertTrue(sweep.interrupted)
+            assertEquals(1, history.asked.size)
+            assertEquals(listOf(BackfillOutcome.FAILED), sweep.outcomes.values.toList())
+        }
+
+    @Test
+    fun `계정이 열려 있지 않으면 탐색하지 않고 중단으로 돌려준다`() =
+        runTest {
+            watchRun()
+            activeOwner = null
+
+            val sweep = coordinator.backfillRecent()
+
+            assertTrue(sweep.interrupted)
+            assertTrue(history.asked.isEmpty())
+        }
+
+    @Test
+    fun `공백만 남은 탐색은 완료로 보고 실패나 권한 없음이 있으면 완료로 보지 않는다`() {
+        val id = Id(UUID.randomUUID())
+        assertTrue(BackfillSweep(mapOf(id to BackfillOutcome.FILLED, Id(UUID.randomUUID()) to BackfillOutcome.NOTHING_NEW)).complete)
+        assertFalse(BackfillSweep(mapOf(id to BackfillOutcome.FAILED)).complete)
+        assertFalse(BackfillSweep(mapOf(id to BackfillOutcome.NO_PERMISSION)).complete)
+        assertFalse(BackfillSweep(mapOf(id to BackfillOutcome.NO_GAP), interrupted = true).complete)
+    }
 
     private class FakeHistory : HeartRateHistory {
         val readings = mutableListOf<HeartRateReading>()

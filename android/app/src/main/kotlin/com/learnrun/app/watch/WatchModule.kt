@@ -226,8 +226,7 @@ abstract class WatchModule {
 
         @Provides
         @IntoSet
-        fun pendingHeartRateDeletionHook(pending: PendingHeartRateBackfillStore): AccountDeletionHook =
-            AccountDeletionHook { userId -> userId?.let(pending::clear) }
+        fun pendingHeartRateDeletionHook(pending: PendingHeartRateBackfillStore): AccountDeletionHook = pending
 
         // 계정 DB가 열릴 때와 기록이 끝날 때 심박 공백 보충을 건다(T026). LearnRunApplication이 install한다.
         @Provides
@@ -247,7 +246,7 @@ abstract class WatchModule {
                     retry.settle(it)
                     coordinator.backfill(it)
                 },
-                backfillRecent = { coordinator.backfillRecent().values.none { outcome -> outcome.retryLater } },
+                backfillRecent = { coordinator.backfillRecent().complete },
                 scheduleRetry = { WatchSyncWorker.enqueue(context, it) },
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             )

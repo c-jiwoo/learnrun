@@ -1,5 +1,7 @@
 package com.learnrun.app.watch
 
+import com.learnrun.core.data.watch.BackfillOutcome
+import com.learnrun.core.data.watch.BackfillSweep
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.port.CompletionOrigin
@@ -17,6 +19,7 @@ class WatchBackfillStartupTest {
     private val accountA = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d0000a026"))
     private val accountB = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d0000b026"))
     private val run = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000026"))
+    private val otherRun = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000126"))
     private val accounts = MutableStateFlow<Id?>(null)
     private val completions = MutableSharedFlow<RunCompleted>(extraBufferCapacity = 8)
     private val backfilled = mutableListOf<RunId>()
@@ -83,6 +86,50 @@ class WatchBackfillStartupTest {
             runCurrent()
 
             assertEquals(2, recentCalls)
+        }
+
+    /** WatchModule과 같이 [BackfillSweep.complete]로 완료를 판정한다. */
+    private fun TestScope.startupWithSweeps(vararg sweeps: BackfillSweep) =
+        WatchBackfillStartup(
+            accounts = accounts,
+            completions = completions,
+            backfill = {},
+            backfillRecent = { sweeps[minOf(recentCalls++, sweeps.lastIndex)].complete },
+            scheduleRetry = {},
+            scope = backgroundScope,
+        ).also { it.install() }
+
+    @Test
+    fun `공백만 남은 기록이 있어도 같은 계정이 다시 열릴 때 전체 탐색을 다시 돌리지 않는다`() =
+        runTest {
+            startupWithSweeps(BackfillSweep(mapOf(run to BackfillOutcome.FILLED, otherRun to BackfillOutcome.NOTHING_NEW)))
+            accounts.value = accountA
+            runCurrent()
+            accounts.value = null
+            runCurrent()
+            accounts.value = accountA
+            runCurrent()
+
+            assertEquals(1, recentCalls)
+        }
+
+    @Test
+    fun `탐색 중 계정이 바뀌어 중단됐으면 그 계정이 다시 열릴 때 다시 탐색한다`() =
+        runTest {
+            startupWithSweeps(BackfillSweep(emptyMap(), interrupted = true), BackfillSweep(mapOf(run to BackfillOutcome.NO_GAP)))
+            accounts.value = accountA
+            runCurrent()
+            accounts.value = accountB
+            runCurrent()
+            accounts.value = accountA
+            runCurrent()
+            accounts.value = accountB
+            runCurrent()
+            accounts.value = accountA
+            runCurrent()
+
+            // A 중단, B 완료, A 완료. 이후 두 계정 모두 다시 탐색하지 않는다.
+            assertEquals(3, recentCalls)
         }
 
     @Test

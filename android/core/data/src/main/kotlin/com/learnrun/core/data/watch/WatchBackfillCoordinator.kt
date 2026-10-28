@@ -52,6 +52,16 @@ enum class BackfillOutcome {
         get() = this == FAILED || this == NO_PERMISSION
 }
 
+/** 앱 실행 보충 한 번의 결과. 탐색 중 계정이 바뀌어 멈췄으면 [interrupted]이고, 그때까지 본 기록만 [outcomes]에 있다. */
+data class BackfillSweep(
+    val outcomes: Map<RunId, BackfillOutcome>,
+    val interrupted: Boolean = false,
+) {
+    /** 이번 프로세스에서 이 계정의 앱 실행 보충을 끝난 것으로 둬도 되는지. 중단됐거나 다시 볼 결과가 있으면 false다. */
+    val complete: Boolean
+        get() = !interrupted && outcomes.values.none { it.retryLater }
+}
+
 /**
  * 종료 기록의 심박 공백을 Health Connect로 채운다(013 US3, T025). 워치 값이 있는 구간은 건드리지 않는다.
  *
@@ -75,17 +85,21 @@ class WatchBackfillCoordinator(
         return backfillSafely(account, runId)
     }
 
-    /** 이름은 기존 호출 계약을 유지한다. 기간 제한 없이 모든 페이지와 보관된 대기 ID를 다시 확인한다. */
-    suspend fun backfillRecent(): Map<RunId, BackfillOutcome> {
-        val account = checkNotNull(owner()) { "심박 보충 계정이 열리지 않음" }
+    /**
+     * 이름은 기존 호출 계약을 유지한다. 기간 제한 없이 모든 페이지와 보관된 대기 ID를 다시 확인한다.
+     * 계정이 열려 있지 않거나 탐색 중 바뀌면 남은 기록을 보지 않고 [BackfillSweep.interrupted]로 돌려준다.
+     */
+    suspend fun backfillRecent(): BackfillSweep {
+        val account = owner() ?: return BackfillSweep(emptyMap(), interrupted = true)
         val outcomes = linkedMapOf<RunId, BackfillOutcome>()
+        val interrupted = { BackfillSweep(outcomes, interrupted = true) }
         var query = RunQuery(limit = PAGE_SIZE)
         while (true) {
-            check(owner() == account) { "심박 보충 중 계정 변경" }
+            if (owner() != account) return interrupted()
             val page = runs.observePage(query).first()
-            check(owner() == account) { "심박 보충 중 계정 변경" }
+            if (owner() != account) return interrupted()
             for (run in page) {
-                check(owner() == account) { "심박 보충 중 계정 변경" }
+                if (owner() != account) return interrupted()
                 outcomes[run.id] = backfillSafely(account, run.id)
             }
             if (page.size < PAGE_SIZE) break
@@ -95,11 +109,10 @@ class WatchBackfillCoordinator(
         }
         // 목록에서 삭제된 기록도 대기 목록에서 정리한다.
         for (id in pending.ids(account) - outcomes.keys) {
-            check(owner() == account) { "심박 보충 중 계정 변경" }
+            if (owner() != account) return interrupted()
             outcomes[id] = backfillSafely(account, id)
         }
-        check(owner() == account) { "심박 보충 중 계정 변경" }
-        return outcomes
+        return BackfillSweep(outcomes, interrupted = owner() != account)
     }
 
     /**
