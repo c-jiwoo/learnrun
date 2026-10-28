@@ -81,6 +81,8 @@ val coachPhraseCases = layout.projectDirectory.file("../shared/coach/coach-phras
 // 012 XP 표 원본과 앱·서버 공용 계약 사례. 표는 resource(engagement/xp-rules.json)로 넣고 사례는 테스트에서만 읽는다.
 val xpRulesSource = layout.projectDirectory.file("../shared/engagement/xp-rules.json")
 val xpRuleCases = layout.projectDirectory.file("../shared/engagement/xp-rule-cases.json")
+val stageRuleCases = layout.projectDirectory.file("../shared/stage/stage-rule-cases.json")
+val stageApiContract = layout.projectDirectory.file("../specs/004-stage-progression/contracts/stage-api.yaml")
 
 tasks.processResources {
     from(coachRulesSource) { into("coach") }
@@ -96,6 +98,10 @@ tasks.withType<Test> {
     inputs.file(coachPhraseCases)
     systemProperty("learnrun.coach.cases.path", coachPhraseCases.asFile.absolutePath)
     inputs.file(xpRuleCases)
+    inputs.file(stageRuleCases)
+    inputs.file(stageApiContract)
+    systemProperty("learnrun.stage.cases.path", stageRuleCases.asFile.absolutePath)
+    systemProperty("learnrun.stage.openapi.path", stageApiContract.asFile.absolutePath)
     // 012 계약(OpenApiContractValidator.forSpec)이 바뀌면 테스트를 다시 돌린다.
     inputs.file(layout.projectDirectory.file("../specs/012-streak-xp-notifications/contracts/openapi.yaml"))
     systemProperty("learnrun.engagement.xp-cases.path", xpRuleCases.asFile.absolutePath)

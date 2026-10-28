@@ -4,7 +4,6 @@ import static com.learnrun.stage.FoundationSamples.FIRST_GOAL;
 import static com.learnrun.stage.FoundationSamples.SELECTED_AT;
 import static com.learnrun.stage.FoundationSamples.applied;
 import static com.learnrun.stage.FoundationSamples.awaiting;
-import static com.learnrun.stage.FoundationSamples.firstStage;
 import static com.learnrun.stage.FoundationSamples.measurement;
 import static com.learnrun.stage.FoundationSamples.mutation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,6 +15,7 @@ import com.learnrun.stage.LadderReservation;
 import com.learnrun.stage.LadderReservationStatus;
 import com.learnrun.stage.MeasurementResult;
 import com.learnrun.stage.MeasurementType;
+import com.learnrun.stage.StageRegressionFixtures;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.TestAccount;
 import java.util.List;
@@ -109,11 +109,16 @@ class FirstAssessmentValidationTest extends EmbeddedPostgresIntegrationTest {
   // 첫 측정 → 기본으로 시작까지 마친 계정. 다음 baseRevision을 돌려준다.
   private long withFirstStage(TestAccount account) {
     MeasurementResult m = measurement(insertRun(account.userId()));
-    LadderReservation reservation = awaiting(m.id());
+    LadderReservation reservation =
+        StageRegressionFixtures.awaiting(
+            m.id(), com.learnrun.stage.LadderBoundary.INITIAL_SELECTION);
     UUID ladderId = UUID.randomUUID();
+    var ladder =
+        StageRegressionFixtures.seedLadder(
+            jdbc, objectMapper, account.userId(), m, reservation, ladderId, 1, SELECTED_AT);
     FoundationMutation body =
         mutation(0)
-            .withStage(firstStage(ladderId, m.id()))
+            .withStage(StageRegressionFixtures.state(ladder, m.id()))
             .withMeasurements(List.of(m))
             .withLadderReservations(List.of(applied(reservation, ladderId)));
     MvcResult result = post(account, SYNC, body);
