@@ -134,6 +134,7 @@
 | 화면 | Figma 노드 | 관련 스펙 |
 | --- | --- | --- |
 | 015 러닝 시뮬레이터(debug 전용) | 없음 | 015 |
+| 004 스테이지 샘플·시계 조작(debug 전용) | 없음 | 004 |
 
 - 진입: debug `AndroidManifest`의 런처 항목으로 연다. 메인 내비게이션에는 없고 release에는 포함하지 않는다.
 - 구현 위치: `android/app/src/debug/kotlin/com/learnrun/app/simulator/ui/`의 `com.learnrun.app.simulator.ui.SimulatorActivity`와 Composable `SimulatorScreen`.
@@ -141,6 +142,8 @@
 - 구성(015 FR-001·FR-002·FR-014, T046): 기본 시나리오 목록에서 선택, 시작 전 가상 러너 체력 preset(`BEGINNER`·`NORMAL`·`TRAINED`) 선택과 기본값(평소 페이스·최대 심박·케이던스) 편집, 실행 시작·중단, 배속 1x·10x·60x, 일시정지·재개.
 - 재생 상태와 앱 달리기 상태는 따로 표시한다. 웹 서버 켜기·끄기, 접속 토큰, 실패 사유를 표시한다. 토큰은 화면에만 표시하고 로그에 남기거나 클립보드에 자동 복사하지 않는다.
 - 스펙과 다른 점: 현재 확인된 차이 없음.
+- 004 스테이지 검증은 기존 SampleInjectorActivity에서 샘플을 격리 저장소에 넣고 기준 시각·다음 월요일·시간대를 조작한 뒤 기존 앱 화면에서 확인한다. 별도 Figma 시안은 없으며 새 조작에는 공용 컴포넌트와 테마 토큰을 쓴다. 세션을 종료하면 기존 계정 저장소와 실제 시계로 돌아간다.
+
 ## 친구
 
 014 · 친구(MVP2)
