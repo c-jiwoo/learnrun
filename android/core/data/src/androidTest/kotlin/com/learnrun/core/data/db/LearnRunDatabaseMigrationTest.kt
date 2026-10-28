@@ -5,8 +5,6 @@ import androidx.room.migration.Migration
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.learnrun.core.data.prerun.room.PRE_RUN_MIGRATION_2_3
-import com.learnrun.core.data.stage.room.StageMigrations
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -18,7 +16,7 @@ import org.junit.runner.RunWith
  *
  * version을 올릴 때:
  * 1. `LearnRunDatabase.version`을 올리고 빌드해서 schemas/에 새 JSON을 만든다(이전 JSON은 지우지 않는다).
- * 2. 수동 migration이면 [MIGRATIONS]에 넣고, `UserDatabaseProvider`의 builder에도 같은 목록을 붙인다.
+ * 2. 수동 migration이면 [LearnRunMigrations.ALL]에 넣는다. 앱 builder와 이 테스트가 같은 목록을 쓴다.
  * 3. 아래 `migrate_1_to_2` 예시처럼 version별 테스트를 더한다: 이전 version으로 행을 넣고
  *    `runMigrationsAndValidate`로 올린 뒤 값이 그대로인지(outbox·미동기화 run 유실 0) 확인한다.
  */
@@ -291,7 +289,7 @@ class LearnRunDatabaseMigrationTest {
     private companion object {
         const val DB_NAME = "migration-test.db"
 
-        // 수동 migration 목록. 앱 builder와 같은 목록을 써야 한다.
-        val MIGRATIONS: Array<Migration> = arrayOf(PRE_RUN_MIGRATION_2_3, StageMigrations.MIGRATION_4_5, StageMigrations.MIGRATION_8_9)
+        // 앱 builder(`UserDatabaseProvider`)와 같은 수동 migration 목록.
+        val MIGRATIONS: Array<Migration> = LearnRunMigrations.ALL
     }
 }
