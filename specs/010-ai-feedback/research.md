@@ -148,7 +148,7 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 | 한국어 품질·응답 시간 | **미확인**. | - | 모델 후보로 실제 호출을 해 봐야 한다. p95가 8초를 넘으면 SC-001을 못 맞추므로 모델 교체나 출력 길이 축소를 검토한다. |
 
 - **동작 확인(2026-10-28)**: 팀 GMS 키로 최소 호출을 했다. `key-info`는 HTTP 200(0.1초)이었다. gpt-4o-mini Chat Completions 1회(개인정보 없는 고정 문장 "'확인'이라는 한 단어로만 답해 주세요.", `max_tokens` 10, temperature 0)는 HTTP 200, 1.78초, 실제 모델 `gpt-4o-mini-2024-07-18`, 토큰 입력 21·출력 2로 "확인"이라고 답했다. endpoint·Bearer 인증·OpenAI 형식 요청이 그대로 동작한다. JSON 응답 모드·한국어 해요체 품질·응답 시간 분포는 이 호출로 확인하지 않았다. 키 값은 저장소·문서·로그에 남기지 않는다.
-- **운영 활성화 조건**: 위 표의 미확인 항목 중 보관·학습 사용·국외 처리(법무·운영 확인)와 JSON 응답 모드·모델 품질(실제 호출 확인)이 끝나기 전에는 `feedback.provider=fake`를 유지한다. 지금 코드도 `FeedbackProviderConfig`가 GMS 설정이 모두 채워져도 adapter(T067)가 없어 fake를 쓰고, 동의 반영 대기 항목(R4)이 남아 있으면 GMS를 고르지 않는다.
+- **운영 활성화 조건**: 위 표의 미확인 항목 중 보관·학습 사용·국외 처리(법무·운영 확인)와 JSON 응답 모드·모델 품질(실제 호출 확인)이 끝나기 전에는 `feedback.provider=fake`를 유지한다. 지금 코드에서는 GMS 설정이 모두 채워져도 adapter(T067)가 없어 `FeedbackProviderConfig`가 fake를 고른다(`FeedbackProviderConfigTest`). provider와 별개로, 입력 항목 파일이 현재 `AI_FEEDBACK` 동의 문구와 맞지 않으면 기동 가드와 worker가 피드백 생성을 멈춘다(R4). T067 adapter가 들어오면 이 문장을 고친다.
 - **공개 자료로 확인하지 못한 항목**: rate limit, 크레딧 양, 보관·학습 사용·국외 처리는 공개 문서가 없다. 다른 SSAFY 팀 저장소의 "하루 200회" 같은 값은 그 팀이 정한 자체 상한이지 GMS 한도가 아니다.
 - **Rationale**: 001 research 7·9가 GMS 세부 값을 010으로 넘겼다. 임의 모델·quota를 추정하지 않고 adapter 설정으로 격리한다.
 - **Alternatives considered**: 공급자 비교(spec Assumptions)는 GMS가 사용자 확정 선택이므로 port 뒤 교체 가능성만 남긴다.
