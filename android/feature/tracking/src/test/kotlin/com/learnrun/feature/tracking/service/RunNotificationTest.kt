@@ -14,18 +14,20 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-// S15P31E104-275: debug 빌드는 샘플·시뮬레이터 화면을 taskAffinity가 다른 launcher로 먼저 선언한다.
-// 알림은 그 화면이 아니라 앱 기본 task의 launcher를 열어야 달리기 화면으로 간다.
+// S15P31E104-275: debug 빌드는 샘플·시뮬레이터·기록 확인 화면을 launcher로 더 둔다. 기록 확인 화면은 앱 기본 taskAffinity를 쓴다.
+// debug manifest가 MainActivity에만 INFO category를 붙이고, getLaunchIntentForPackage는 INFO를 LAUNCHER보다 먼저 찾으므로
+// 알림은 그 화면들이 아니라 MainActivity를 열어 달리기 화면으로 간다.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class RunNotificationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `다른 task의 launcher가 먼저 있어도 알림은 앱 기본 task의 launcher를 연다`() {
-        // 실제 기기는 manifest 선언 순서로 고른다. Robolectric은 순서를 따르지 않아 우선순위로 샘플 화면이 먼저 오게 한다.
+    fun `debug launcher가 여럿이어도 알림은 INFO 진입점인 MainActivity를 연다`() {
+        // 실제 기기는 manifest 선언 순서로 고른다. Robolectric은 순서를 따르지 않아 우선순위로 debug 화면이 먼저 오게 한다.
         addLauncher("com.learnrun.debug.SampleInjectorActivity", taskAffinity = "com.learnrun.debug.sample", priority = 1)
-        addLauncher("com.learnrun.MainActivity", taskAffinity = context.applicationInfo.taskAffinity)
+        addLauncher("com.learnrun.app.records.RecordsDebugActivity", taskAffinity = context.applicationInfo.taskAffinity, priority = 1)
+        addLauncher("com.learnrun.MainActivity", taskAffinity = context.applicationInfo.taskAffinity, category = Intent.CATEGORY_INFO)
 
         val notification = RunNotification(context).build(null)
 
@@ -40,6 +42,7 @@ class RunNotificationTest {
         name: String,
         taskAffinity: String,
         priority: Int = 0,
+        category: String = Intent.CATEGORY_LAUNCHER,
     ) {
         val packageManager = shadowOf(context.packageManager)
         val component = ComponentName(context.packageName, name)
@@ -55,7 +58,7 @@ class RunNotificationTest {
         packageManager.addIntentFilterForActivity(
             component,
             IntentFilter(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
+                addCategory(category)
                 this.priority = priority
             },
         )
