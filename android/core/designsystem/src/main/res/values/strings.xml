@@ -5,6 +5,44 @@
     <string name="sync_banner_waiting">기록 %1$d건이 연결되면 올라가요</string>
     <string name="sync_banner_delayed">기록 %1$d건이 늦어지고 있어요. 절전 모드나 배터리 최적화 때문에 늦어질 수 있어요</string>
     <string name="sync_banner_action_required">동기화하지 못한 기록이 있어요. 확인해 주세요</string>
+
+    <!-- 달리기 지도(RunMap). 지명은 디자인 확인용 가상 동네 이름이다 -->
+    <string name="run_map_gps_good">GPS 정상(파란 점).</string>
+    <string name="run_map_gps_weak">GPS 신호가 약해요(주황 점).</string>
+    <string name="run_map_gps_lost">GPS가 끊겼어요(회색 점).</string>
+    <string name="run_map_gps_search">GPS를 찾는 중이에요.</string>
+    <string name="run_map_river">누리강</string>
+    <string name="run_map_riverside_road">강변로</string>
+    <string name="run_map_park">나루공원</string>
+    <string name="run_map_town_north">물빛동</string>
+    <string name="run_map_town_south">나루동</string>
+    <string name="run_map_street_north">물빛로</string>
+    <string name="run_map_bridge_west">새벽교</string>
+    <string name="run_map_bridge_east">누리교</string>
+    <!-- 펼친 지도의 1km 구간 페이스 말풍선 -->
+    <string name="run_map_kilometer">%1$d km</string>
+
+    <!-- 디오라마 그림 부품 접근성 문구 -->
+    <string name="stage_node_done">%1$d단계, 통과함</string>
+    <string name="stage_node_current">%1$d단계, 현재 단계</string>
+    <string name="stage_node_next">%1$d단계, 기록 도전</string>
+    <string name="stage_node_locked">%1$d단계, 잠김</string>
+    <string name="zone_emblem">%1$s 지형</string>
+    <string name="first_run_zone_label">%1$s · %2$d~%3$d단계</string>
+    <string name="first_run_start_here">여기서 출발해요</string>
+    <string name="journey_strip">지나온 여정, 지금은 %1$s 지형</string>
+    <string name="settings_object_clock_on">울리고 있는 주황색 자명종, 오전 7시를 가리켜요</string>
+    <string name="settings_object_clock_off">조용한 회색 자명종, 오전 7시를 가리켜요</string>
+    <string name="settings_object_clock_muted">회색 자명종 옆에 알림 꺼짐 표시가 있어요</string>
+    <string name="settings_object_stopwatch">목표 %1$s%2$s만큼 채워진 스톱워치</string>
+    <string name="settings_object_watch_off">화면이 꺼진 갤럭시 워치</string>
+    <string name="settings_object_watch_on">하트가 뜬 갤럭시 워치</string>
+    <string name="settings_object_shield">체크 표시가 있는 보라색 방패</string>
+    <string name="settings_object_perm">위치·동작 허용, 알림 꺼짐을 보여 주는 키캡 세 개</string>
+    <string name="settings_object_trash">뚜껑이 열린 휴지통</string>
+    <string name="settings_object_perm_location">위치</string>
+    <string name="settings_object_perm_motion">동작</string>
+    <string name="settings_object_perm_notification">알림</string>
     <!-- 경로 지도(009 RouteCanvas). 경로 점이 하나도 없을 때 -->
     <string name="route_empty">경로 없음</string>
     <string name="chart_empty">표시할 기록이 없어요</string>

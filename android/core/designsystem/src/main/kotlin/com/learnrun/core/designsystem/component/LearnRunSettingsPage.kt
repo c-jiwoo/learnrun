@@ -1,0 +1,468 @@
+package com.learnrun.core.designsystem.component
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.learnrun.core.designsystem.R
+import com.learnrun.core.designsystem.component.diorama.SettingsObject
+import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+
+// 설정 하위 화면(AllDSt*.dc.html)이 같이 쓰는 틀과 작은 부품. 메인 설정 화면의 행·카드는 LearnRunSettingsRow.kt에 있다.
+
+// 바탕 그라데이션 색이 바뀌는 높이. 원본은 화면 길이와 상관없이 위 280px까지 옅은 파랑, 그 아래로 흰색이다.
+private val BACKDROP_MID = 280.dp
+
+// 따뜻한 바탕(알림 켜짐)의 가운데 색. 주의 바탕과 흰 면의 중간이다.
+private const val WARM_MID_MIX = 0.5f
+
+/** 설정 화면 바탕. 위는 옅은 파랑(따뜻하면 옅은 주황)에서 아래로 흰색이 된다. */
+@Composable
+fun Modifier.settingsBackdrop(warm: Boolean = false): Modifier {
+    val colors = LearnRunTheme.colors
+    val top = if (warm) colors.warningBackground else colors.surfaceTint
+    val mid = if (warm) lerp(colors.warningBackground, colors.surface, WARM_MID_MIX) else colors.screen
+    val bottom = colors.surface
+    return drawBehind {
+        val stop = (BACKDROP_MID.toPx() / size.height).coerceIn(0f, 1f)
+        drawRect(Brush.verticalGradient(0f to top, stop to mid, 1f to bottom))
+    }
+}
+
+/**
+ * 설정 하위 화면 틀. 맨 위에 뒤로 키와 제목, 그 아래 머리 소품([headerObject]), 내용 카드를 쌓는다.
+ * [onBack]이 null이면 뒤로 키 없이 제목만 둔다. [bottomBar]는 스크롤 밖 아래에 붙는 주요 버튼 자리이고,
+ * [overlay]는 시트처럼 화면 전체를 덮는 맨 위 레이어다. [backButtonModifier]는 뒤로 키에 붙는다(test tag 등). 내용은 처음 그릴 때 아래에서 올라온다.
+ */
+@Composable
+fun LearnRunSettingsPage(
+    title: String,
+    onBack: (() -> Unit)?,
+    backContentDescription: String,
+    modifier: Modifier = Modifier,
+    headerObject: SettingsObjectKind? = null,
+    warm: Boolean = false,
+    bottomBar: (@Composable () -> Unit)? = null,
+    overlay: @Composable BoxScope.() -> Unit = {},
+    backButtonModifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    Box(modifier.fillMaxSize().settingsBackdrop(warm)) {
+        Column(Modifier.fillMaxSize()) {
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = spacing.xxl + spacing.xl, bottom = spacing.xxl),
+            ) {
+                LearnRunSettingsTitle(
+                    title = title,
+                    onBack = onBack,
+                    backContentDescription = backContentDescription,
+                    backButtonModifier = backButtonModifier,
+                )
+                if (headerObject != null) {
+                    LearnRunSettingsHeaderObject(headerObject, Modifier.padding(top = spacing.xxs).enterUp())
+                }
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.screenHorizontal)
+                            .padding(top = if (headerObject != null) spacing.sm else spacing.xxl)
+                            .enterUp(delayMillis = LearnRunTheme.motion.staggerMillis),
+                    verticalArrangement = Arrangement.spacedBy(spacing.section),
+                    content = content,
+                )
+            }
+            if (bottomBar != null) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = spacing.xl).padding(top = spacing.sm, bottom = spacing.xxl)) {
+                    bottomBar()
+                }
+            }
+        }
+        overlay()
+    }
+}
+
+/** 뒤로 키와 화면 제목. [onBack]이 없으면 제목만 둔다. */
+@Composable
+fun LearnRunSettingsTitle(
+    title: String,
+    onBack: (() -> Unit)?,
+    backContentDescription: String,
+    modifier: Modifier = Modifier,
+    backButtonModifier: Modifier = Modifier,
+) {
+    if (onBack != null) {
+        LearnRunTopBar(
+            title = title,
+            onBack = onBack,
+            backContentDescription = backContentDescription,
+            modifier = modifier,
+            backButtonModifier = backButtonModifier,
+        )
+    } else {
+        Text(
+            text = title,
+            style = LearnRunTheme.typography.headline,
+            color = LearnRunTheme.colors.textPrimary,
+            modifier =
+                modifier
+                    .padding(horizontal = LearnRunTheme.spacing.xl)
+                    .heightIn(min = LearnRunTheme.sizes.roundButton)
+                    .semantics { heading() },
+        )
+    }
+}
+
+/** 머리 소품 칸. `settingsHeader` 높이 가운데에 `settingsObject` 크기 소품을 세우고 천천히 떠 있게 한다. */
+@Composable
+fun LearnRunSettingsHeaderObject(
+    kind: SettingsObjectKind,
+    modifier: Modifier = Modifier,
+) {
+    val sizes = LearnRunTheme.sizes
+    Box(modifier.fillMaxWidth().height(sizes.settingsHeader), contentAlignment = Alignment.Center) {
+        // 원본 소품은 칸 가운데보다 조금 아래(카드 쪽)에 놓이고, 가로로는 조금 오른쪽(권한 소품만 조금 왼쪽)으로 비켜 있다.
+        val spacing = LearnRunTheme.spacing
+        SettingsObject(
+            kind = kind,
+            size = sizes.settingsObject,
+            modifier = Modifier.offset(x = if (kind == SettingsObjectKind.Perm) -spacing.xxs else spacing.xs, y = spacing.xs).floating(),
+        )
+    }
+}
+
+enum class LearnRunNoteTone {
+    INFO,
+    WARNING,
+}
+
+/** 원본 `.note`. 아이콘과 짧은 안내를 옅은 면에 둔다. [extra]는 안내 아래 버튼 자리다. */
+@Composable
+fun LearnRunSettingsNote(
+    text: AnnotatedString,
+    @DrawableRes icon: Int,
+    modifier: Modifier = Modifier,
+    tone: LearnRunNoteTone = LearnRunNoteTone.INFO,
+    title: String? = null,
+    textModifier: Modifier = Modifier,
+    extra: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val (background, content) =
+        when (tone) {
+            LearnRunNoteTone.INFO -> colors.surfaceTint to colors.infoText
+            LearnRunNoteTone.WARNING -> colors.warningBackground to colors.warningText
+        }
+    val lip = if (tone == LearnRunNoteTone.INFO) colors.cardLip else colors.warningLip
+    val shape = LearnRunTheme.shapes.inset
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                // 아래에 얇은 lip을 깐다.
+                .clip(shape)
+                .background(lip)
+                .padding(bottom = LearnRunTheme.elevation.option.lip)
+                .clip(shape)
+                .background(background)
+                // lip 높이만큼 아래 여백을 줄여 전체 높이는 원본 그대로 둔다.
+                .padding(start = spacing.section, end = spacing.section, top = spacing.md, bottom = spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = content,
+            modifier = Modifier.padding(top = spacing.xxs).size(LearnRunTheme.sizes.icon),
+        )
+        Column(Modifier.weight(1f)) {
+            if (title != null) Text(text = title, style = LearnRunTheme.typography.label, color = content)
+            Text(text = text, style = LearnRunTheme.typography.bodySmall, color = content, modifier = textModifier)
+            extra?.invoke(this)
+        }
+    }
+}
+
+enum class LearnRunPillTone {
+    // 검은 면에 흰 글자. 아바타 옆 지형·단계 표시.
+    INVERSE,
+
+    // 옅은 파랑 면에 파랑 글자. 입력 출처 같은 정보.
+    INFO,
+
+    // 옅은 회색 면에 회색 글자. 필수·선택 같은 작은 표시.
+    MUTED,
+}
+
+/** 작은 알약 표시. 상태를 알리는 [LearnRunTag]와 달리 점·lip 없이 납작하다. [small]이면 이름 옆에 붙는 작은 크기다. */
+@Composable
+fun LearnRunPill(
+    text: String,
+    modifier: Modifier = Modifier,
+    tone: LearnRunPillTone = LearnRunPillTone.MUTED,
+    small: Boolean = false,
+) {
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    val (background, content) =
+        when (tone) {
+            LearnRunPillTone.INVERSE -> colors.inverseSurface to colors.onAccent
+            LearnRunPillTone.INFO -> colors.surfaceTint to colors.primaryText
+            LearnRunPillTone.MUTED -> colors.surfaceSunken to colors.textSecondary
+        }
+    Text(
+        text = text,
+        style = if (small) LearnRunTheme.typography.micro else LearnRunTheme.typography.labelSmall,
+        color = content,
+        maxLines = 1,
+        modifier =
+            modifier
+                .clip(LearnRunTheme.shapes.pill)
+                .background(background)
+                .padding(horizontal = if (small) spacing.xs else spacing.md)
+                // 작은 알약은 위아래 여백 없이 글자 높이만 쓴다.
+                .then(if (small) Modifier else Modifier.padding(vertical = spacing.xxs)),
+    )
+}
+
+/** 이니셜 아바타. 주요 그라데이션 원 키캡에 첫 글자를 쓴다. 장식이라 이름은 옆 글자로 따로 알린다. */
+@Composable
+fun LearnRunAvatar(
+    initial: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LearnRunTheme.colors
+    val shape = LearnRunTheme.shapes.circle
+    Box(
+        modifier =
+            modifier
+                .size(LearnRunTheme.sizes.avatar)
+                .keycap(shape, colors.primaryLip, LearnRunTheme.elevation.primary)
+                .clip(shape)
+                .background(colors.primary.brush()),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = initial, style = LearnRunTheme.typography.display, color = colors.onAccent)
+    }
+}
+
+/**
+ * 흰 키 하나로 고르는 선택(요일·주간 횟수·목표 종류). 고르면 주요 색 키가 눌린 채로 내려앉고, [error]면 주의 색 테두리를 두른다.
+ * [content] 안 글자와 아이콘은 `LocalContentColor`를 따르면 고른 상태에 맞는 색이 된다.
+ * [checkbox]면 여러 개를 고르는 칸(요일)이고, 아니면 하나만 고르는 칸이다.
+ */
+@Composable
+fun LearnRunToggleKey(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    error: Boolean = false,
+    checkbox: Boolean = false,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = LearnRunTheme.colors
+    val elevation = LearnRunTheme.elevation
+    val shape = if (large) LearnRunTheme.shapes.key else LearnRunTheme.shapes.segmentOption
+    val rest = if (large) elevation.choice else elevation.key
+    val down = rest.copy(lip = rest.pressedLip, shadowColor = elevation.optionPrimary.shadowColor)
+    val fraction by animateFloatAsState(if (selected) 1f else 0f, LearnRunTheme.motion.short.tween(), label = "toggleKey")
+    val keycap = lerpKeycap(rest, down, fraction)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(
+        if (pressed && enabled) LearnRunTheme.motion.pressScale else 1f,
+        LearnRunTheme.motion.press.tween(),
+        label = "toggleKeyPress",
+    )
+    val contentColor = if (selected) colors.onAccent else colors.textStrong
+    Row(
+        modifier =
+            modifier
+                .graphicsLayer {
+                    translationY = (rest.lip - keycap.lip).toPx()
+                    scaleX = press
+                    scaleY = press
+                }.keycap(shape, lerp(if (error) colors.warningLip else colors.keyLip, colors.primaryLip, fraction), keycap)
+                .clip(shape)
+                .background(if (selected) colors.primary.brush() else SolidColor(colors.surface))
+                .then(
+                    if (error &&
+                        !selected
+                    ) {
+                        Modifier.border(LearnRunTheme.sizes.selectionBorder, colors.danger.start, shape)
+                    } else {
+                        Modifier
+                    },
+                ).selectable(
+                    selected = selected,
+                    enabled = enabled,
+                    role = if (checkbox) Role.Checkbox else Role.RadioButton,
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                ).heightIn(min = if (large) LearnRunTheme.sizes.choiceTile else LearnRunTheme.sizes.touchTarget)
+                .padding(horizontal = LearnRunTheme.spacing.md),
+        horizontalArrangement =
+            Arrangement.spacedBy(
+                LearnRunTheme.spacing.sm,
+                if (large) Alignment.Start else Alignment.CenterHorizontally,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
+    }
+}
+
+/** 흰 보조 키에 주의 색 글자(삭제 계속하기·권한 허용하기). [compact]면 글자 길이만큼만 넓다. */
+@Composable
+fun LearnRunCautionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val colors = LearnRunTheme.colors
+    val shape = LearnRunTheme.shapes.pill
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(
+        if (pressed) LearnRunTheme.motion.pressScale else 1f,
+        LearnRunTheme.motion.press.tween(),
+        label = "cautionPress",
+    )
+    Box(
+        modifier =
+            modifier
+                .then(if (compact) Modifier else Modifier.fillMaxWidth())
+                .heightIn(min = if (compact) LearnRunTheme.sizes.touchTarget else LearnRunTheme.sizes.secondaryButtonHeight)
+                .graphicsLayer {
+                    scaleX = press
+                    scaleY = press
+                }.keycap(shape, colors.cautionLip, LearnRunTheme.elevation.key)
+                .clip(shape)
+                .background(colors.surface)
+                .selectable(selected = false, interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+                .padding(horizontal = LearnRunTheme.spacing.lg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = text, style = LearnRunTheme.typography.label, color = colors.cautionText)
+    }
+}
+
+@Preview(name = "설정 하위 화면 틀", heightDp = 640)
+@Composable
+private fun LearnRunSettingsPagePreview() {
+    LearnRunTheme {
+        LearnRunSettingsPage(
+            title = "동의 관리",
+            onBack = {},
+            backContentDescription = "설정으로 돌아가기",
+            headerObject = SettingsObjectKind.Shield,
+        ) {
+            LearnRunSettingsNote(text = AnnotatedString("고른 요일 수는 주간 빈도와 달라도 돼요."), icon = R.drawable.ic_lucide_info)
+            LearnRunSettingsNote(
+                text = AnnotatedString("켜 둔 요일이 와도 알림을 보낼 수 없어요."),
+                icon = R.drawable.ic_lucide_bell_off,
+                tone = LearnRunNoteTone.WARNING,
+                title = "알림 권한이 꺼져 있어요",
+            )
+        }
+    }
+}
+
+@Preview(name = "알약 · 아바타 · 주의 버튼")
+@Composable
+private fun LearnRunSettingsPartsPreview() {
+    PreviewScreen {
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            LearnRunAvatar("지")
+            LearnRunPill("강변 · 5단계", tone = LearnRunPillTone.INVERSE)
+            LearnRunPill("직접 입력 · 10월 18일", tone = LearnRunPillTone.INFO)
+            LearnRunPill("필수", small = true)
+        }
+        LearnRunCautionButton("삭제 계속하기", onClick = {})
+        LearnRunCautionButton("휴대폰 설정에서 허용하기", onClick = {}, compact = true)
+    }
+}
+
+@Preview(name = "선택 키 · 고름/안 고름/오류")
+@Composable
+private fun LearnRunToggleKeyPreview() {
+    PreviewScreen {
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
+            listOf("월" to false, "화" to true, "수" to false).forEach { (day, on) ->
+                LearnRunToggleKey(selected = on, onClick = {}, modifier = Modifier.weight(1f), checkbox = true) { Text(day) }
+            }
+            LearnRunToggleKey(selected = false, onClick = {}, modifier = Modifier.weight(1f), error = true, checkbox = true) { Text("목") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+            LearnRunToggleKey(selected = true, onClick = {}, modifier = Modifier.weight(1f), large = true) {
+                Icon(
+                    painterResource(R.drawable.ic_lucide_timer),
+                    contentDescription = null,
+                    modifier = Modifier.size(LearnRunTheme.sizes.icon),
+                )
+                Text("시간", style = LearnRunTheme.typography.label)
+            }
+            LearnRunToggleKey(selected = false, onClick = {}, modifier = Modifier.weight(1f), large = true) {
+                Icon(
+                    painterResource(R.drawable.ic_lucide_route),
+                    contentDescription = null,
+                    modifier = Modifier.size(LearnRunTheme.sizes.icon),
+                )
+                Text("거리", style = LearnRunTheme.typography.label)
+            }
+        }
+    }
+}
