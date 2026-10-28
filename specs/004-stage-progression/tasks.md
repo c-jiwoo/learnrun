@@ -229,12 +229,13 @@ Epic: S15P31E104-122
 
 **Purpose**: 재현성 검증, 실제 연동, quickstart 확인
 
-- [ ] T085 [P] `StageReplayPropertyTest`: seed 고정 무작위 이벤트 열 1,000개를 두 번 적용한 최종 상태가 100% 같고 같은 판정을 끼워 넣어도 current가 더 오르지 않음(SC-005, FR-026) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/StageReplayPropertyTest.kt)
-- [ ] T086 [P] 월요일·시간대 경계 Room 테스트: 일요일 23:50 출발·월요일 00:20 종료한 도전 통과는 지난주 완료 수·판정 시각 승급, 수요일 빈도 3→4 변경은 다음 월요일 N=4, 시간대 변경 후 저장된 소속 주 유지(quickstart §4) (android/core/data/src/test/kotlin/com/learnrun/core/data/stage/WeekBoundaryTest.kt)
-- [ ] T087 debug 메뉴에 Clock 조작(다음 월요일, 시간대 변경)을 추가해 quickstart §3·§4 화면 시나리오를 수동으로 돌릴 수 있게 한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageDebugClockActions.kt)
-- [ ] T088 007 `IntervalCompletion` 실제 구현, 006의 `Tracking.completed` 저장, 009 `report` 저장 흐름이 들어오면 fake를 걷어내고 `JudgementApplier` 연동을 확인한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/JudgementApplier.kt)
-- [ ] T089 스테이지 홈 첫 프레임 300ms, report 저장 뒤 1초 안 화면 반영을 측정하고 기준을 넘으면 쿼리·인덱스를 손본다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/room/)
-- [ ] T090 quickstart.md 1~4절을 처음부터 끝까지 실행하고 절별 결과(통과·실패·메모)를 `verification.md`에 기록한다 (specs/004-stage-progression/verification.md)
+- [x] T085 [P] `StageReplayPropertyTest`: seed 고정 무작위 이벤트 열 1,000개를 두 번 적용한 최종 상태가 100% 같고 같은 판정을 끼워 넣어도 current가 더 오르지 않음(SC-005, FR-026) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/StageReplayPropertyTest.kt)
+- [x] T086 [P] 월요일·시간대 경계 Room 테스트: 일요일 23:50 출발·월요일 00:20 종료한 도전 통과는 지난주 완료 수·판정 시각 승급, 수요일 빈도 3→4 변경은 다음 월요일 N=4, 시간대 변경 후 저장된 소속 주 유지(quickstart §4) (android/core/data/src/test/kotlin/com/learnrun/core/data/stage/WeekBoundaryTest.kt)
+- [x] T087 debug 메뉴에 Clock 조작(다음 월요일, 시간대 변경)을 추가해 quickstart §3·§4 화면 시나리오를 수동으로 돌릴 수 있게 한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageDebugClockActions.kt)
+- [x] T088 007 `IntervalPolicy.finalize`, 006의 실제 종료·`Tracking.completed` 저장, 009의 실제 report 저장을 Room과 `JudgementApplier` 자동 관찰에 연결해 검증한다 (android/app/src/testDebug/kotlin/com/learnrun/app/stage/StageCompletionIntegrationTest.kt)
+- [x] T089 스테이지 홈 첫 프레임 300ms, report 저장 뒤 1초 안 화면 반영을 측정하고 기준을 넘으면 쿼리·인덱스를 손본다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/room/)
+- [x] T090 quickstart.md 1~4절을 처음부터 끝까지 실행하고 절별 결과(통과·실패·메모)를 `verification.md`에 기록한다 (specs/004-stage-progression/verification.md)
+- [ ] T091 최신 dev의 새 홈 화면(!243)에서 첫 프레임이 300ms를 넘는 원인(첫 프레임 CPU 270~350ms, 측정 구간 내 계속 다시 그림)을 줄이고, 새 홈에 맞지 않게 된 `StageHomeScreenTest` 6건·`RunSelectionPanelTest` 2건을 정비해 `StageBenchmark.firstFrame`과 `:feature:stage:connectedDebugAndroidTest`를 통과시킨다(T089 후속, verification.md "최신 dev 병합 후") (android/feature/stage/src/main/kotlin/com/learnrun/feature/stage/home/StageHomeScreen.kt)
 
 ---
 
@@ -259,7 +260,7 @@ Epic: S15P31E104-122
 - 003: 첫 측정 선택 확정 때 001 `StageRepository.selectLadder`를 호출하고, 그 구현이 004 `createInitialLadder`(T020)로 사다리·도전 목표·첫 주 guide를 받아 저장한다. 추천 계산에는 `LadderRules`(T012)를 읽는다. 재측정 예약은 003이 만들고, "지금 스테이지 유지" 취소와 무효 측정·미선택 결과 무시도 003이 한다. 축·목표 불일치에 따른 예약 유지/취소 판단(FR-033)은 003이 004 `LadderReplacementRule.checkReservation`(T070)을 호출해 얻는다. 예약 적용(사다리 교체)은 004 `prepareStart`(T072·T073)가 하고, 취소 뒤 재선택 안내 UI는 003 US3이 만든다. 잠금 화면 내용은 003 `StageLockedContent`이고 004는 slot으로 넣기만 한다(T033·T035). 003 없이 `core/fixtures` 샘플로 검증한다.
 - 005: `ObserveTodayRunPlan`(core/data), `ResolveRunSelection`(core/domain), `RunSelectionPanel`(app 모듈이 005 화면 slot에 꽂음), `prepareStart` 오류 코드를 쓴다. 워치만으로 넘길 때도 `prepareStart`를 불러 교체가 적용된 목표를 보낸다(T073).
 - 006·013: `prepareStart` snapshot을 001 시작 조건으로 저장한다. 완료 여부는 006이 001 계약 1.1.0 `Tracking.completed`(006 FR-039)에 쓰고 `CompletionRule`이 읽는다.
-- 007: `IntervalCompletion` port. 실제 연결은 T088.
+- 007: `IntervalPolicy.finalize`가 요약과 `Tracking.completed`를 저장한다. 실제 Room·자동 판정 연결은 T088.
 - 009: `report.passed`를 쓰기만 한다. 004는 다시 계산하지 않는다(FR-011). 도전 추천은 선택 자격과 무관하다(T039).
 - 011·012: 011은 `WeeklyRunGuideRepository.observeWeeklyGuide`, 012는 `WeeklyProgressReader`·`NextRunKindReader`(T022)와 run 판정 영역을 읽는다. 012 XP는 `Tracking.completed`와 종류로 판단하고 통과 보너스만 `promotionApplied`를 본다.
 

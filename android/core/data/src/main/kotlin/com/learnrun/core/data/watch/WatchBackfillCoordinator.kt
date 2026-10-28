@@ -45,8 +45,8 @@ enum class BackfillOutcome {
     ;
 
     /**
-     * 같은 프로세스에서 계정이 다시 열릴 때 전체 탐색을 또 돌려야 하는 결과. 권한은 나중에 받을 수 있다.
-     * 남은 공백(FILLED·NOTHING_NEW)은 [PendingHeartRateBackfillStore]가 보관해 다음 앱 실행에서 다시 보므로 넣지 않는다.
+     * 이번 탐색에서 재시도가 필요한 실패 결과. 권한은 나중에 받을 수 있다.
+     * 남은 공백(FILLED·NOTHING_NEW)은 [PendingHeartRateBackfillStore]가 보관해 다음 앱 복귀 때도 다시 확인하므로 실패에 넣지 않는다.
      */
     val retryLater: Boolean
         get() = this == FAILED || this == NO_PERMISSION
@@ -57,7 +57,7 @@ data class BackfillSweep(
     val outcomes: Map<RunId, BackfillOutcome>,
     val interrupted: Boolean = false,
 ) {
-    /** 이번 프로세스에서 이 계정의 앱 실행 보충을 끝난 것으로 둬도 되는지. 중단됐거나 다시 볼 결과가 있으면 false다. */
+    /** 이번 탐색이 중단·실패 없이 끝났는지. 남은 심박 공백이 없다는 뜻은 아니며, 앱 복귀 재조회 간격과는 별개다. */
     val complete: Boolean
         get() = !interrupted && outcomes.values.none { it.retryLater }
 }

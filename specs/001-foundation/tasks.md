@@ -183,6 +183,7 @@ Epic: S15P31E104-82
 - [x] T155 WEIGHT를 스테이지 축에서 제외하고 프로필 목표는 보존한다. 스테이지 상태·예약·교체 이력의 Android·서버·OpenAPI 검증을 맞춘다 (T019·T082 변경) (S15P31E104-162)
 - [x] T164 재측정 KEEP 예약은 `selectedFirstGoal` 축 비교에서 뺀다(data-model 10절). Android·서버 검증과 회귀 테스트 (T155 변경) (LadderReservation.kt, FoundationPayloadValidator.java) (S15P31E104-230)
 - [x] T184 `TrackingEndReason`에 1.2.0 `PAUSE_TIMEOUT`(006 FR-032 일시정지 방치 자동 종료)을 더한다. openapi·data-model, Android enum과 006 `FinishReason` 매핑, 003 측정 종료 사유(USER로 봄), 서버 enum을 맞춘다 (T022·T076 변경) (TrackingSamples.kt, RunSessionState.kt, MeasurementCalculator.kt, TrackingEndReason.java) (S15P31E104-300)
+- [ ] T188 outbox에 쓰는 로컬 변경(온보딩 단계·프로필·체중·stage 등)이 바로 동기화를 요청하게 한다. 지금은 `requestSync`를 부르지 않아 다음 cold start·로그인·연결 복구까지 서버로 가지 않고, 그사이 앱을 지우면 변경이 사라진다(2026-10-28 실기기 확인) (T143 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/sync/) (S15P31E104-95)
 
 **Checkpoint**: 002~014는 `core/domain` 1.1.0 모델·port, `core/fixtures` 샘플, `fakeDebug` variant, `PhraseRegistry`·`checkCoachPhrases`, 서버 `foundation:sync`·`GET /consent-documents`·도메인 이벤트로 자기 기능을 개발할 수 있다(SC-005).
 
@@ -340,7 +341,7 @@ Epic: S15P31E104-82
 - [x] T135 quickstart.md 전체 시나리오(US1~US6)를 `fakeDebug`·`serverDebug`로 돌리고 시나리오별 결과와 어긋난 점을 결과 기록 파일에 남긴다 (specs/001-foundation/verification.md)
 - [x] T141 Docker가 있는 환경(EC2 Jenkins 또는 로컬 Docker)에서 Testcontainers 서버 테스트(`FoundationContractTest`·`FoundationSyncIntegrationTest` 17건)를 실제로 돌리고 결과를 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [x] T142 에뮬레이터에서 `androidTest`(`SignupFlowTest`, `PermissionFlowScreenTest`, `BatteryGuideTest`, `ConsentSettingsTest`, `LearnRunDatabaseMigrationTest`, `OfflineSyncLatencyTest`)를 실행하고 SC-006 실측과 Doze·강제 중지 지연을 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
-- [ ] T143 실제 Google OAuth client(Android·Web)와 개발 서버로 `serverDebug` 가입·로그인·재설치 복원(quickstart 1-1~1-8, 4-x)을 확인하고 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
+- [x] T143 실제 Google OAuth client(Android·Web)와 개발 서버로 `serverDebug` 가입·로그인·재설치 복원(quickstart 1-1~1-8, 4-x)을 확인하고 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [x] T183 Google OAuth client를 발급해 연결한다: Web client ID를 `android/gradle.properties`의 `learnrun.googleServerClientId`와 EC2 `server.env`의 `LEARNRUN_GOOGLE_CLIENT_IDS`에 넣고, Android client는 `com.learnrun` + Jenkins·개인 debug 키 SHA-1로 등록한다 (T143 준비) (android/gradle.properties) (S15P31E104-95)
 - [x] T184 Android client 등록용 SHA-1을 팀 공용 debug 키 하나로 맞춘다 (T183 변경): `android/keystore/debug.keystore`를 두고 `:app`·`:wear`의 `signingConfigs.debug`가 이 파일을 쓰게 해, 팀원 PC·Jenkins 빌드와 wear 앱이 같은 SHA-1로 서명되게 한다 (android/app/build.gradle.kts, android/wear/build.gradle.kts) (S15P31E104-95)
 - [x] T151 로그·DB 민감 정보 검사 테스트(`LogRedactionTest`)를 Java로 옮기고, 서버 Kotlin plugin을 빼고 `server/src/**/*.kt`가 0개인지 확인한다 (T132 변경) (server/src/test/java/com/learnrun/shared/LogRedactionTest.java) (S15P31E104-109)
