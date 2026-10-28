@@ -1,0 +1,187 @@
+package com.learnrun.core.data.stage.remote
+
+import com.learnrun.core.data.network.FoundationApi
+import com.learnrun.core.data.network.NetworkJson
+import com.learnrun.core.data.network.dto.BatchItemResultDto
+import com.learnrun.core.data.network.dto.BatchResultDto
+import com.learnrun.core.data.network.dto.ErrorBodyDto
+import com.learnrun.core.data.network.dto.ErrorDto
+import com.learnrun.core.data.network.dto.RunBatchDto
+import com.learnrun.core.data.network.dto.RunSection
+import com.learnrun.core.domain.port.SyncReason
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import retrofit2.Response
+import java.io.IOException
+import java.time.Duration
+import java.util.UUID
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class StageSyncFaultTest {
+    @Test
+    fun `crash recovery followed by genuine promotion keeps the sent guide body frozen`() =
+        runTest {
+            val fixture = StageSyncContractTest.Fixture(this)
+            try {
+                fixture.bootstrap()
+                fixture.promote()
+                val delegate = fixture.stageApi
+                var sent: WeeklyRunGuideBatchDto? = null
+                val crash =
+                    object : StageApi by delegate {
+                        override suspend fun syncWeeklyGuides(body: WeeklyRunGuideBatchDto): Response<BatchResultDto> {
+                            val reply = delegate.syncWeeklyGuides(body)
+                            assertEquals(
+                                "APPLIED",
+                                reply
+                                    .body()!!
+                                    .results
+                                    .single()
+                                    .status,
+                            )
+                            sent = body
+                            throw CancellationException("process stopped after remote commit")
+                        }
+                    }
+                try {
+                    fixture.coordinator(stageTransport = crash).syncNow(SyncReason.MANUAL)
+                    error("expected interrupted consumer")
+                } catch (_: CancellationException) {
+                    // 강제 종료 뒤 남은 SYNCING 행을 다음 실행에서 복구한다.
+                }
+                val request = requireNotNull(sent)
+                fixture.account.db
+                    .outboxDao()
+                    .recoverSyncing()
+                fixture.promote()
+                val guides = fixture.account.outbox().filter { it.section == StageSyncHandler.GUIDE }
+                assertEquals(2, guides.size)
+                val frozen = guides.single { it.mutationId == request.mutationId.toString() }
+                assertEquals(request, NetworkJson.json.decodeFromString(WeeklyRunGuideBatchDto.serializer(), frozen.payload))
+                assertTrue(guides.any { it.mutationId != frozen.mutationId })
+                fixture.coordinator().syncNow(SyncReason.MANUAL)
+                fixture.assertSynchronized(3, 2)
+            } finally {
+                fixture.account.close()
+            }
+        }
+
+    @Test
+    fun `promotion prerequisite revision conflict reaches pull merge and resumes foundation`() =
+        runTest {
+            val fixture = StageSyncContractTest.Fixture(this)
+            try {
+                fixture.bootstrap()
+                val promoted = fixture.promote()
+                fixture.promote()
+                val delegate = fixture.api
+                var conflicted = false
+                val concurrentDevice =
+                    object : FoundationApi by delegate {
+                        override suspend fun syncRuns(body: RunBatchDto): Response<BatchResultDto> {
+                            val report = body.items.firstOrNull { it.runId == promoted.value && it.section == RunSection.REPORT }
+                            if (!conflicted && report != null) {
+                                val committed = delegate.syncRuns(RunBatchDto.of(listOf(report.copy(mutationId = UUID.randomUUID()))))
+                                assertEquals(
+                                    "APPLIED",
+                                    committed
+                                        .body()!!
+                                        .results
+                                        .single()
+                                        .status,
+                                )
+                                conflicted = true
+                            }
+                            return delegate.syncRuns(body)
+                        }
+                    }
+                fixture.coordinator(concurrentDevice).syncNow(SyncReason.MANUAL)
+                assertTrue(conflicted)
+                fixture.assertSynchronized(3, 2)
+            } finally {
+                fixture.account.close()
+            }
+        }
+
+    @Test
+    fun `guide prerequisite rejection and committed ACK loss keep the same request across consumers`() =
+        runTest {
+            val fixture = StageSyncContractTest.Fixture(this)
+            try {
+                fixture.bootstrap()
+                fixture.promote()
+                val bodies = mutableListOf<WeeklyRunGuideBatchDto>()
+                val delegate = fixture.stageApi
+                val faults =
+                    object : StageApi by delegate {
+                        override suspend fun syncWeeklyGuides(body: WeeklyRunGuideBatchDto): Response<BatchResultDto> {
+                            bodies += body
+                            if (bodies.size == 1) {
+                                val entity =
+                                    UUID.nameUUIDFromBytes(
+                                        "weekly-run-guide:${fixture.account.userId}:${body.items.single().weekStart}".toByteArray(
+                                            Charsets.UTF_8,
+                                        ),
+                                    )
+                                return Response.success(
+                                    BatchResultDto(
+                                        listOf(
+                                            BatchItemResultDto(
+                                                body.mutationId,
+                                                entity,
+                                                "REJECTED",
+                                                null,
+                                                null,
+                                                null,
+                                                ErrorDto(ErrorBodyDto("RUN_NOT_SYNCED", "Run prerequisite is unavailable", "stage-test")),
+                                            ),
+                                        ),
+                                    ),
+                                )
+                            }
+                            val reply = delegate.syncWeeklyGuides(body)
+                            if (bodies.size == 2) {
+                                assertTrue(reply.isSuccessful)
+                                assertEquals(
+                                    "APPLIED",
+                                    reply
+                                        .body()!!
+                                        .results
+                                        .single()
+                                        .status,
+                                )
+                                throw IOException("guide response lost after commit")
+                            }
+                            return reply
+                        }
+                    }
+                fixture.coordinator(stageTransport = faults).syncNow(SyncReason.MANUAL)
+                assertEquals(
+                    2,
+                    fixture.api
+                        .getFoundation()
+                        .body()!!
+                        .stage!!
+                        .currentStageNumber,
+                )
+                assertTrue(fixture.account.outbox().any { it.section == StageSyncHandler.GUIDE && it.lastError == "RETRY:RUN_NOT_SYNCED" })
+                fixture.coordinator(stageTransport = faults).syncNow(SyncReason.MANUAL)
+                assertEquals(1, bodies.size)
+                fixture.clock.advance(Duration.ofHours(2))
+                fixture.coordinator(stageTransport = faults).syncNow(SyncReason.MANUAL)
+                fixture.coordinator(stageTransport = faults).syncNow(SyncReason.MANUAL)
+                fixture.assertSynchronized(2, 1)
+                assertEquals(3, bodies.size)
+                assertEquals(1, bodies.distinct().size)
+            } finally {
+                fixture.account.close()
+            }
+        }
+}

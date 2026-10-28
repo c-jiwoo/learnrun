@@ -41,7 +41,9 @@ import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.ReservationBoundary
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.stage.LadderReplacementRule
 import com.learnrun.core.domain.stage.LadderRules
+import com.learnrun.core.domain.stage.ReservationCheck
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -56,6 +58,7 @@ import kotlinx.coroutines.flow.map
  *   같은 모듈의 StageDao·[OutboxWriter]로 직접 쓴다.
  * - 첫 측정 선택은 001 [StageRepository.selectLadder]가 APPLIED와 첫 StageState를 한 트랜잭션에서 만든다.
  * - 사다리 증가분·범위는 004 [ladderRules]에서 읽는다. 004 구현 전에는 없을 수 있고, 그때 추천이 필요한 저장은 Unavailable이다.
+ * - 선택은 현재 프로필·축과 004 [replacementRule]로 목표를 재검사한 뒤에만 허용한다. 규칙 누락은 Unavailable, 프로필·축 누락은 필수 값 오류다.
  */
 class AssessmentRepositoryImpl(
     private val databases: UserDatabaseProvider,
@@ -65,6 +68,7 @@ class AssessmentRepositoryImpl(
     private val stages: StageRepository,
     private val profiles: ProfileRepository,
     private val ladderRules: LadderRules?,
+    private val replacementRule: LadderReplacementRule? = null,
 ) : AssessmentRepository {
     // 결과 없는 종료 측정 run을 찾을 때 볼 최근 측정 run 수.
     private val pendingScanLimit = 20
@@ -153,9 +157,15 @@ class AssessmentRepositoryImpl(
                     val plan = AssessmentPlanFactory.fromRun(run, type)
                     val computation = MeasurementCalculator.compute(run, plan)
                     if (!computation.valid) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "valid")
+                    // 측정값은 시작 당시 조건으로 계산하되, 선택할 사다리는 지금 적용 중인 목표로 제안한다.
+                    val profile = db.userProfileDao().get(userId.toString())?.toDomain()
+                    val axis = profile?.axis ?: plan.axis
+                    if (axis == Axis.WEIGHT) return@transact validationFailure(ValidationCodes.NOT_ALLOWED, "axis")
+                    val goal = if (profile?.axis != null) AssessmentPlanFactory.goalOf(profile) else plan.goal
+                    val target = if (profile?.axis != null) profile.targetDistanceMeters else plan.targetDistanceMeters
                     val writer = ProposalWriter(outbox, ids, rules)
                     measurement(run, userId, type, computation, perceivedExertion, invalidReason = null).validate().flatMap { measurement ->
-                        writer.create(userId, measurement, plan.axis, plan.goal, plan.targetDistanceMeters).validate().map { proposal ->
+                        writer.create(userId, measurement, axis, goal, target).validate().map { proposal ->
                             writer.save(db, userId, measurement.id, ReservationPolicy.onNewProposal(reservations, proposal), measurement)
                             proposal
                         }
@@ -190,27 +200,43 @@ class AssessmentRepositoryImpl(
         choice: LadderChoice,
     ): DomainResult<Unit> {
         // 재측정은 예약 행만 바꿔 여기서 저장하고, 첫 측정은 001 selectLadder로 넘긴다.
-        val needsFirstLadder =
-            databases.write { db, userId ->
-                db.transact {
-                    val reservations = db.stageDao().listReservations(userId.toString()).map { it.toDomain() }
-                    val reservation =
-                        reservations.firstOrNull { it.id == reservationId }
-                            ?: return@transact DomainResult.Failure(DomainError.Conflict(ReservationPolicy.RESERVATION_NOT_FOUND))
-                    val stage = db.stageDao().getStage(userId.toString())?.toDomain()
-                    selectedGoal(reservation, choice, stage?.maintenanceGoal).flatMap { goal ->
-                        ReservationPolicy
-                            .onNewSelection(reservations, ReservationPolicy.Selection(reservationId, choice, goal, clock.now()))
-                            .map { rows ->
+        return databases.write { db, userId ->
+            db.transact {
+                val reservations = db.stageDao().listReservations(userId.toString()).map { it.toDomain() }
+                val reservation =
+                    reservations.firstOrNull { it.id == reservationId }
+                        ?: return@transact DomainResult.Failure(DomainError.Conflict(ReservationPolicy.RESERVATION_NOT_FOUND))
+                val stage = db.stageDao().getStage(userId.toString())?.toDomain()
+                // 검사에 필요한 값이 없으면 선택을 허용하지 않는다. 예약 값으로 대체하면 오래된 목표를 승인할 수 있다.
+                val rule = replacementRule ?: return@transact DomainResult.Failure(DomainError.Unavailable())
+                val profile =
+                    db.userProfileDao().get(userId.toString())?.toDomain()
+                        ?: return@transact validationFailure(ValidationCodes.REQUIRED, "profile")
+                val effectiveAxis = profile.axis ?: return@transact validationFailure(ValidationCodes.REQUIRED, "axis")
+                val check =
+                    rule.checkReservation(
+                        reservation,
+                        effectiveAxis,
+                        AssessmentPlanFactory.goalOf(profile),
+                        profile.targetDistanceMeters,
+                    )
+                if (check == ReservationCheck.Cancel) {
+                    return@transact DomainResult.Failure(DomainError.Conflict(ASSESSMENT_PROPOSAL_STALE))
+                }
+                selectedGoal(reservation, choice, stage?.maintenanceGoal).flatMap { goal ->
+                    ReservationPolicy
+                        .onNewSelection(reservations, ReservationPolicy.Selection(reservationId, choice, goal, clock.now()))
+                        .flatMap { rows ->
+                            if (reservation.boundary == ReservationBoundary.INITIAL_SELECTION) {
+                                // 목표 재검사와 첫 사다리 생성을 같은 Room 트랜잭션에 묶는다.
+                                stages.selectLadder(reservationId, choice).map { }
+                            } else {
                                 if (rows.isNotEmpty()) saveFoundationRows(db, outbox, userId, reservationId, rows)
-                                reservation.boundary == ReservationBoundary.INITIAL_SELECTION
+                                DomainResult.Success(Unit)
                             }
-                    }
+                        }
                 }
             }
-        // 첫 측정은 001 selectLadder가 예약 APPLIED·첫 StageState·outbox를 한 트랜잭션에서 저장한다.
-        return needsFirstLadder.flatMap { first ->
-            if (first) stages.selectLadder(reservationId, choice).map { } else DomainResult.Success(Unit)
         }
     }
 
@@ -351,5 +377,6 @@ class AssessmentRepositoryImpl(
         const val RUN_NOT_FOUND = "RUN_NOT_FOUND"
         const val ASSESSMENT_ALREADY_SAVED = "ASSESSMENT_ALREADY_SAVED"
         const val MEASUREMENT_NOT_FOUND = "MEASUREMENT_NOT_FOUND"
+        const val ASSESSMENT_PROPOSAL_STALE = "ASSESSMENT_PROPOSAL_STALE"
     }
 }

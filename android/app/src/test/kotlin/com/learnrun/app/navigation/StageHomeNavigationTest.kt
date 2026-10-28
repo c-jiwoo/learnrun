@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -22,6 +23,7 @@ import com.learnrun.core.domain.stage.model.StageReadiness
 import com.learnrun.core.domain.stage.model.TodayRunPlan
 import com.learnrun.feature.assessment.locked.StageLockedTestTags
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -170,6 +172,21 @@ class StageHomeNavigationTest {
         composeRule.onNodeWithTag("run_start_assessment_first").assertIsDisplayed()
         composeRule.onNodeWithTag("stage_selection_maintenance").assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.FIRST_ASSESSMENT_START, navController.currentDestination?.route) }
+    }
+
+    @Test
+    fun `첫 측정 잠금은 다른 탭 이용 후에도 유지되고 자유 달리기를 노출하지 않는다`() {
+        show(FakeTodayRunPlanReader(TodayRunPlan(1L, StageReadiness.NEEDS_FIRST_ASSESSMENT)))
+        composeRule.onNodeWithTag(StageLockedTestTags.LOCKED).assertIsDisplayed()
+        composeRule.onNodeWithText("첫 측정 후 내 수준과 목표에 맞게 스테이지를 구성합니다").assertIsDisplayed()
+        composeRule.onNodeWithTag("stage_start_run").assertDoesNotExist()
+        for (tab in listOf(TopLevelDestination.RECORDS, TopLevelDestination.SETTINGS)) {
+            composeRule.onNodeWithTag(NavigationTestTags.tab(tab)).performClick()
+            composeRule.runOnIdle { assertTrue(navController.currentDestination!!.hierarchy.any { it.route == tab.route }) }
+            composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.STAGE)).performClick()
+            composeRule.onNodeWithTag(StageLockedTestTags.START).assertIsDisplayed()
+            composeRule.onNodeWithTag("stage_start_run").assertDoesNotExist()
+        }
     }
 
     @Test

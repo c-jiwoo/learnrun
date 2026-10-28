@@ -73,7 +73,7 @@ golden fixture는 같은 seed·clock이면 같은 run을 만든다. 같은 run�
 | 3-4 | Edge, FR-021 | 무효 3회 연속(STOP + SHORT_DISTANCE) | "걷기는 멈춤이 아니에요"와 걷기·달리기 섞기 권유 강조, 임시 사다리 없음 |
 | 3-5 | AS3, FR-018 | stage 있는 계정에서 설정·나의 기록 "실력 재기" | 첫 측정과 같은 방식, 결과 `type=REASSESSMENT`. 재측정 권유 알림 없음 |
 | 3-6 | AS4, FR-019 | 유효 재측정 + 체감 강도 | 새 1단계 목표·이유·페이스와 "선택 후 다음 달리기부터 적용", 새로 짜기(기본/조금 쉽게)·지금 스테이지 유지. 선택 전 stage 불변 |
-| 3-7 | AS5·9, FR-020 | 현재 8단계, 9단계 도전 실패 후 새로 짜기 → 같은 주 다음 스테이지 달리기 출발(004 fake) | 예약 `RESERVED` → `APPLIED`, 새 사다리 시작 9, 교체 이력 생성. 이전 run·XP·연속 기록 그대로 |
+| 3-7 | AS5·9, FR-020 | 현재 8단계, 9단계 도전 실패 후 새로 짜기 → 같은 주 다음 스테이지 달리기 출발(004 실제 규칙) | 예약 `RESERVED` → `APPLIED`, 새 사다리 시작 9, 교체 이력 생성. 이전 run·XP·연속 기록 그대로 |
 | 3-8 | AS6 | 지금 스테이지 유지 | `KEPT`, stage 불변, 측정 결과는 이력에 남음 |
 | 3-9 | AS7 | `RESERVED` 상태에서 재측정 후 유지 / 무효 / 선택 안 함 | 앞 예약 `CANCELLED` / 유지 / 유지 |
 | 3-10 | AS8, 002 FR-022 | `RESERVED` 후 축 변경 예약 → 월요일 적용 뒤 다음 스테이지 달리기 | 004 `LadderReplacementRule.checkReservation`=`Cancel`, 예약 `CANCELLED`, 004 홈에 `ReselectionNotice`. "다시 고르기"를 누르면 같은 측정값·바뀐 목표로 새 제안 |
@@ -107,3 +107,21 @@ WHERE m.valid AND r.selected_at IS NOT NULL;
 ```
 
 SC-005(무효 후 3일 안 유효)·SC-006(첫 도전 통과율 60~85%)은 같은 표와 004·009가 저장한 판정으로 집계한다.
+
+## 4. T062~T065 자동 통합 검증
+
+004·005·006 구현이 반영된 뒤 실행하는 선택 테스트다. UI는 Robolectric으로 실행하므로 기기가 없어도 된다. 아래 명령은 bash 기준이며 PowerShell에서는 `./gradlew`를 `./gradlew.bat`로 바꾸고 줄 연결 없이 실행한다.
+
+```bash
+cd android
+./gradlew :feature:prerun:testDebugUnitTest --tests '*PreRunStartRequestFactoryTest' --tests '*ObservePreRunStateTest' --tests '*RunModeSectionTest.측정*'
+./gradlew :feature:tracking:testDebugUnitTest --tests '*AssessmentTrackingIntegrationTest' --tests '*RunRecoveryTest' --tests '*RunScreenTest'
+./gradlew :core:data:testFakeDebugUnitTest --tests '*ReservationApplyIntegrationTest' --tests '*StageReplacementStartTest' --tests '*ObserveStageReplacementTest' --tests '*ObserveTodayRunPlanTest'
+./gradlew :core:data:testServerDebugUnitTest --tests '*ReservationApplyIntegrationTest'
+./gradlew :app:testFakeDebugUnitTest --tests '*PreRunAssessmentNavigationTest' --tests '*AssessmentStartIntegrationTest' --tests '*AssessmentFinishNavigationTest' --tests '*AssessmentRunSlotTest' --tests '*StageHomeNavigationTest'
+./gradlew :feature:assessment:testDebugUnitTest --tests '*AssessmentEntryUiTest'
+./gradlew :core:domain:test --tests '*Assessment*Test' --tests '*RunModePolicyTest'
+./gradlew :core:fixtures:test --tests '*LadderRecommenderTest'
+```
+
+실제 서버 왕복·실기기 센서·TTS 음성 출력과 운영 지표 집계는 별도로 확인한다. 실행 결과와 테스트 대역의 경계는 [verification.md](verification.md)에 기록한다.

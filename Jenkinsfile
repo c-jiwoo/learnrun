@@ -326,7 +326,7 @@ pipeline {
             steps {
                 dir('server') {
                     sh './gradlew bootJar'
-                    sh 'docker build -t learnrun-server:${GIT_COMMIT} .'
+                    sh 'docker build --build-arg GIT_COMMIT=${GIT_COMMIT} -t learnrun-server:${GIT_COMMIT} .'
                 }
                 // 동시에 끝난 dev 빌드가 배포를 겹치거나, 늦게 끝난 옛 커밋이 새 커밋을 덮어쓰지 않게 한다.
                 sh '''

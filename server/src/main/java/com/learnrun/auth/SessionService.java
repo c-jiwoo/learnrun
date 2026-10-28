@@ -61,8 +61,9 @@ public class SessionService {
   }
 
   /** 계정의 모든 session 폐기. 호출자 트랜잭션 안에서 부른다. */
-  public void revokeAll(UUID userId, Instant at) {
-    jdbc.update(
+  /** 열린 세션을 모두 폐기하고 폐기한 수를 돌려준다(016 운영자 세션 강제 만료가 쓴다). */
+  public int revokeAll(UUID userId, Instant at) {
+    return jdbc.update(
         "UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
         at.atOffset(ZoneOffset.UTC),
         userId);

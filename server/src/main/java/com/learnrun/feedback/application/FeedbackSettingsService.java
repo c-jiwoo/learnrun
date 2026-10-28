@@ -1,10 +1,12 @@
 package com.learnrun.feedback.application;
 
+import com.learnrun.shared.error.ApiException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,7 @@ public class FeedbackSettingsService {
   private final FeedbackSettingsRepository settings;
   private final JdbcTemplate jdbc;
   private final Clock clock;
+  private final InputItemsVersionPolicy versions;
 
   @Transactional(readOnly = true)
   public boolean generationEnabled() {
@@ -25,17 +28,23 @@ public class FeedbackSettingsService {
 
   /** 생성을 멈춘다. 이미 같은 사유로 멈춰 있으면 바꾸지 않는다. */
   @Transactional
-  public void disable(String reason, String changedBy) {
-    change(false, reason, changedBy);
+  public void disable(@Nullable String reason, String changedBy) {
+    change(settings.lockCurrent(), false, reason, changedBy);
   }
 
+  /** 설정 행을 잠근 뒤 재개 조건을 확인한다. 외부 호출 직전의 재검사는 worker가 맡는다. */
   @Transactional
   public void enable(@Nullable String reason, String changedBy) {
-    change(true, reason, changedBy);
+    FeedbackSettingsEntity current = settings.lockCurrent();
+    if (versions.blocks()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, InputItemsVersionPolicy.REASON, "입력 항목과 동의 문구 버전을 먼저 맞춰 주세요.");
+    }
+    change(current, true, reason, changedBy);
   }
 
-  private void change(boolean enabled, @Nullable String reason, String changedBy) {
-    FeedbackSettingsEntity current = settings.current();
+  private void change(
+      FeedbackSettingsEntity current, boolean enabled, @Nullable String reason, String changedBy) {
     if (current.isGenerationEnabled() == enabled
         && java.util.Objects.equals(current.getReason(), reason)) {
       return;
@@ -45,7 +54,7 @@ public class FeedbackSettingsService {
     current.setReason(reason);
     current.setChangedBy(changedBy);
     current.setChangedAt(now);
-    settings.save(current);
+    // 잠근 엔티티는 영속 상태이므로 변경 감지로 저장한다. singleton 키로 새 엔티티 판정을 하지 않는다.
     jdbc.update(
         """
         INSERT INTO feedback_settings_history (id, generation_enabled, changed_at, changed_by, reason)

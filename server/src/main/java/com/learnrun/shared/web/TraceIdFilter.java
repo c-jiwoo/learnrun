@@ -11,7 +11,10 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** 요청마다 traceId를 만들어 로그 MDC와 오류 응답에 같은 값을 쓴다. 보안 filter보다 먼저 돈다. */
+/**
+ * 요청마다 requestId를 정해 로그 MDC, 응답 헤더 {@code X-Request-Id}, 오류 응답 traceId에 같은 값을 쓴다. 들어온 {@code
+ * X-Request-Id}가 형식에 맞으면 그 값을 쓰고, 아니면 새로 만든다. 보안 filter보다 먼저 돈다.
+ */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class TraceIdFilter extends OncePerRequestFilter {
@@ -20,6 +23,7 @@ public class TraceIdFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
       throws ServletException, IOException {
     String traceId = TraceIds.current(request);
+    response.setHeader(TraceIds.HEADER, traceId);
     MDC.put(TraceIds.MDC_KEY, traceId);
     try {
       filterChain.doFilter(request, response);

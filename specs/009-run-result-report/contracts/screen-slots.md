@@ -33,14 +33,15 @@
 
 ### `AI_FEEDBACK` — 010
 
-`AiFeedbackSlot(state: HIDDEN | WAITING | READY | EXPIRED, sentences: List<String>, feedbackId: Id?)`.
+`AiFeedbackSlot(state: HIDDEN | CONSENT_OFF | WAITING | READY | EXPIRED, sentences: List<String>, feedbackId: Id?)`.
 
-- `HIDDEN`: 동의 없음·철회. 블록을 그리지 않는다.
+- `HIDDEN`: 무효 측정 등 피드백 대상이 아닌 기록. 블록을 그리지 않는다.
+- `CONSENT_OFF`: 미동의·철회·새 문구 재동의 대기. 문장 대신 010 `AiFeedbackConsentNotice`와 설정 > 개인정보·동의 링크를 보여 준다. app이 `ResultScreenSlots.aiFeedbackConsentNotice`로 연결해 feature 간 의존은 만들지 않는다. 진입·문장 노출 반응과 polling은 생성하지 않는다. 안내는 지금 AI 피드백 동의가 꺼져 있을 때만 보이고, 설정에서 동의를 켜고 돌아오면 `HIDDEN`으로 접는다. 그 run에는 소급 요청이 없다(010 FR-019). 기다리는 중 미동의가 되면 polling을 바로 멈춘다. 운영자 감춤·실패 등은 기존 `EXPIRED`로 접고 이 안내를 표시하지 않는다.
 - `WAITING`: 요청 후 8초 이내. 자리 높이를 고정하지 않고 작은 대기 표시만 둔다.
 - `READY`: 1~2문장. 반응 버튼("도움이 됐어요")은 010이 이 자리 안에 둔다.
 - `EXPIRED`: 8초가 지났다. 결과 화면에서는 접고, 늦게 온 문장은 011 상세에서만 보인다(010 FR-014).
 
-009는 `FeedbackRepository.observe(runId)`를 관찰해 이 모델로 바꾼다.
+010 `FeedbackAiSource`가 `FeedbackRepository.observe(runId)`를 이 모델로 바꾸고, 009는 `AiFeedbackSource.observe(runId)`를 관찰해 그린다.
 
 ### `XP` — 012
 

@@ -52,10 +52,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
 import com.learnrun.app.settings.SettingsGroup
@@ -74,6 +76,7 @@ import com.learnrun.core.domain.common.IdGenerator
 import com.learnrun.core.domain.common.RandomIdGenerator
 import com.learnrun.core.domain.common.SystemClock
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.friends.PendingFriendCodeStore
 import com.learnrun.core.domain.interval.HeartRateBasis
 import com.learnrun.core.domain.interval.IntervalView
 import com.learnrun.core.domain.model.Id
@@ -92,6 +95,9 @@ import com.learnrun.core.domain.prerun.model.WindForecast
 import com.learnrun.core.domain.records.DistanceMilestoneRepository
 import com.learnrun.core.domain.records.RecordsReadRepository
 import com.learnrun.core.domain.records.ResultSeenRepository
+import com.learnrun.core.domain.records.ViewOrigin
+import com.learnrun.core.domain.records.WeightPaceNoticeRepository
+import com.learnrun.core.domain.records.WeightRecordRepository
 import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.stage.WeeklyRunGuideRepository
 import com.learnrun.core.domain.stage.model.StageReadiness
@@ -113,6 +119,7 @@ import com.learnrun.feature.foundation.battery.BatteryGuideRoute
 import com.learnrun.feature.foundation.permission.PermissionFlowRoute
 import com.learnrun.feature.foundation.permission.PermissionSettingsRoute
 import com.learnrun.feature.foundation.permission.rememberPermissionActionLauncher
+import com.learnrun.feature.friends.navigation.FriendsRoutes
 import com.learnrun.feature.interval.plan.IntervalPlanSection
 import com.learnrun.feature.interval.result.IntervalResultSection
 import com.learnrun.feature.interval.run.IntervalRunPanel
@@ -139,6 +146,8 @@ import com.learnrun.feature.records.list.RecordsListViewModel
 import com.learnrun.feature.records.navigation.RecordsDestinations
 import com.learnrun.feature.records.navigation.recordsGraph
 import com.learnrun.feature.records.summary.SummaryViewModel
+import com.learnrun.feature.records.weight.WeightRoute
+import com.learnrun.feature.records.weight.WeightViewModel
 import com.learnrun.feature.report.ResultScreenSlots
 import com.learnrun.feature.report.navigation.ReportEntry
 import com.learnrun.feature.report.navigation.ReportExitRoutes
@@ -267,6 +276,7 @@ fun LearnRunNavHost(
             onClose: () -> Unit,
             onOpenAssessment: (runId: String) -> Unit,
             onOpenDetails: () -> Unit,
+            onOpenConsentSettings: () -> Unit,
         ) -> Unit
     )? =
         null,
@@ -301,6 +311,8 @@ fun LearnRunNavHost(
     preRunWatchSender: WatchPrepSender? = null,
     records: RecordsReadRepository? = null,
     albumCards: com.learnrun.core.domain.report.card.RecordCardRepository? = null,
+    weightRecords: WeightRecordRepository? = null,
+    weightNotices: WeightPaceNoticeRepository? = null,
     resultSeen: ResultSeenRepository? = null,
     recordsWeekly: WeeklyRunGuideRepository? = null,
     recordsRewards: RecordsRewardSource? = null,
@@ -313,6 +325,11 @@ fun LearnRunNavHost(
     onOpenRecordGraph: ((Id) -> Unit)? = null,
     onboardingGraph: OnboardingGraph? = null,
     onboardingCompleted: Flow<Boolean>? = null,
+    // 014 친구 화면과 링크로 받은 친구 코드. friendsEnabled가 꺼져 있으면 쓰지 않는다.
+    friends: FriendsScreens? = null,
+    pendingFriendCodes: PendingFriendCodeStore? = null,
+    // 014 친구 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 친구 탭으로 간다(친구 기록 상세로 가는 경로는 없다, spec FR-016).
+    openFriendsSignal: Int = 0,
     distanceMilestones: DistanceMilestoneRepository? = null,
 ) {
     // 계정 전환·로그아웃 때 캐시와 진행 중 명령을 함께 버린다. 다른 탭으로 이동할 때는 유지한다.
@@ -389,6 +406,17 @@ fun LearnRunNavHost(
     // 로그아웃 동안에는 null을 모아 이전 계정 값을 지운다. 다시 로그인하면 새 계정 값이 올 때까지 게이트가 돌지 않는다.
     val completedFlow = remember(onboardingCompleted, signedIn) { onboardingCompleted?.takeIf { signedIn } ?: flowOf(null) }
     val completed by completedFlow.collectAsStateWithLifecycle(initialValue = null)
+    // 014 링크로 받은 친구 코드는 로그인·온보딩이 끝난 뒤 꺼내 친구 추가 화면을 연다(research R5). 플래그가 꺼져 있으면 꺼내지 않는다.
+    if (featureFlags.friendsEnabled && friends != null && pendingFriendCodes != null) {
+        val pendingFlow = remember(pendingFriendCodes) { pendingFriendCodes.observe() }
+        val pendingCode by pendingFlow.collectAsStateWithLifecycle(initialValue = null)
+        val onboarded = completed ?: (onboardingCompleted == null)
+        LaunchedEffect(signedIn, onboarded, pendingCode) {
+            if (signedIn && onboarded && pendingCode != null) {
+                pendingFriendCodes.consume()?.let { navController.navigate(FriendsRoutes.add(it.code)) }
+            }
+        }
+    }
     OnboardingGate(
         completed = if (signedIn) completed else null,
         currentRoute = currentRoute,
@@ -509,6 +537,11 @@ fun LearnRunNavHost(
                                     RecordsListViewModel(records, entryFlow, weeklyFlow, recordsRewards?.observe() ?: flowOf(null), account)
                                 }
                             Column {
+                                LearnRunTextButton(
+                                    text = stringResource(com.learnrun.feature.records.R.string.weight_title),
+                                    onClick = { navController.navigate(RecordsDestinations.WEIGHT) },
+                                    modifier = Modifier.testTag("records_weight_entry"),
+                                )
                                 LearnRunTextButton(
                                     "성장세 보기",
                                     { navController.navigate(RecordsDestinations.GROWTH) },
@@ -651,7 +684,25 @@ fun LearnRunNavHost(
                         DestinationPlaceholder(title = stringResource(R.string.records_home_title))
                     }
                 },
-                weightScreen = { DestinationPlaceholder(title = stringResource(R.string.records_home_title)) },
+                weightScreen = {
+                    if (signedIn && stageAccountId != null && records != null && weightRecords != null && weightNotices != null) {
+                        key(recordsOwner) {
+                            val model =
+                                viewModel<WeightViewModel>(recordsOwner, key = "records-weight") {
+                                    WeightViewModel(records, weightRecords, weightNotices, preRunClock)
+                                }
+                            WeightRoute(model) { navController.popBackStack() }
+                        }
+                    } else {
+                        Column {
+                            LearnRunTextButton(
+                                stringResource(com.learnrun.feature.records.R.string.album_back),
+                                { navController.popBackStack() },
+                            )
+                            DestinationPlaceholder(title = stringResource(com.learnrun.feature.records.R.string.weight_unavailable))
+                        }
+                    }
+                },
             )
             composable(LearnRunRoutes.SETTINGS) {
                 SettingsScreen(
@@ -667,7 +718,29 @@ fun LearnRunNavHost(
             }
             if (featureFlags.friendsEnabled) {
                 composable(LearnRunRoutes.FRIENDS) {
-                    DestinationPlaceholder(title = stringResource(R.string.friends_home_title), tag = NavigationTestTags.FRIENDS_HOME)
+                    if (friends != null) {
+                        friends.home { navController.navigate(FriendsRoutes.add()) }
+                    } else {
+                        DestinationPlaceholder(title = stringResource(R.string.friends_home_title), tag = NavigationTestTags.FRIENDS_HOME)
+                    }
+                }
+                composable(
+                    FriendsRoutes.ADD,
+                    arguments =
+                        listOf(
+                            navArgument(FriendsRoutes.CODE_ARG) {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            },
+                        ),
+                ) {
+                    friends?.add { navController.popBackStack() }
+                        ?: DestinationPlaceholder(title = stringResource(R.string.friends_home_title))
+                }
+                composable(FriendsRoutes.BLOCKS) {
+                    friends?.blocks { navController.popBackStack() }
+                        ?: DestinationPlaceholder(title = stringResource(R.string.friends_home_title))
                 }
             }
             composable(LearnRunRoutes.PERMISSION) {
@@ -850,12 +923,19 @@ fun LearnRunNavHost(
                 resultScreen =
                     resultScreen?.let { screen ->
                         { runId, entry ->
+                            LaunchedEffect(runId, recordsOwner, resultSeen) {
+                                val id = Id.parse(runId).getOrNull()
+                                if (signedIn && stageAccountId != null && id != null) {
+                                    resultSeen?.markSeen(id, ViewOrigin.RESULT_SCREEN)
+                                }
+                            }
                             screen(
                                 runId,
                                 entry,
                                 { navController.closeReport(runId, entry, isAssessment = false, routes = reportExitRoutes) },
                                 { id -> navController.closeReport(id, entry, isAssessment = true, routes = reportExitRoutes) },
                                 { navController.navigate(ReportRoutes.metrics(runId)) },
+                                { navController.navigate(LearnRunRoutes.settingsItem(SettingsItem.CONSENT)) },
                             )
                         }
                     },
@@ -922,6 +1002,11 @@ fun LearnRunNavHost(
                             watchSettings { navController.popBackStack() }
                         }
 
+                        // 014 설정 > 친구(차단 목록·코드 다시 만들기).
+                        item == SettingsItem.FRIENDS && friends != null -> {
+                            friends.settings({ navController.popBackStack() }, { navController.navigate(FriendsRoutes.BLOCKS) })
+                        }
+
                         permissionStateProvider == null -> {
                             DestinationPlaceholder(title = stringResource(item.title))
                         }
@@ -981,6 +1066,15 @@ fun LearnRunNavHost(
         val route = navController.currentDestination?.route ?: return@LaunchedEffect
         if (openPreRunSignal > 0 && signedIn && !runRequested && route != LearnRunRoutes.SIGNUP) {
             navController.navigate(LearnRunRoutes.STAGE_RUN_START) { launchSingleTop = true }
+        }
+    }
+    LaunchedEffect(openFriendsSignal) {
+        val route = navController.currentDestination?.route ?: return@LaunchedEffect
+        if (openFriendsSignal > 0 && signedIn && !runRequested && route != LearnRunRoutes.SIGNUP && featureFlags.friendsEnabled) {
+            navController.navigate(LearnRunRoutes.FRIENDS) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+            }
         }
     }
     LaunchedEffect(signedIn) {

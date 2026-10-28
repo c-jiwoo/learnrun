@@ -107,9 +107,9 @@ server/src/
 │   ├── milestone/                          # /me/distance-milestones API
 │   └── training/                           # 수집 job·purge job·가명 대응표
 ├── main/resources/db/migration/
-│   ├── V011_1__weight_records.sql
+│   ├── V31__weight_records.sql
 │   ├── V30__distance_milestones.sql
-│   └── V011_3__training_schemas.sql        # training, training_link schema·role
+│   └── V32__training_schemas.sql        # training, training_link schema·role
 └── test/java/com/learnrun/{weight,milestone,training}/
 ```
 

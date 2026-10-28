@@ -32,6 +32,25 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 014 친구 공유 링크(research R5). App Link 검증은 배포 서명 키가 정해진 뒤 assetlinks.json으로 한다(T070). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="learn-run.run"
+                    android:pathPrefix="/f/"
+                    android:scheme="https" />
+            </intent-filter>
+            <!-- 014 안내 페이지의 "앱에서 열기"(learnrun://friend?code=). App Link 검증 전에도 동작한다. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="friend"
+                    android:scheme="learnrun" />
+            </intent-filter>
         </activity>
 
         <!-- Health Connect 사용 목적 안내(013 T050). 선언이 없으면 Health Connect가 권한 요청을 띄우지 않는다. -->
@@ -69,6 +88,14 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+        <!-- 014 친구 push(FCM) 수신. FRIEND_ type만 처리하고 나머지는 무시한다(T076). -->
+        <service
+            android:name=".push.LearnRunMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>
