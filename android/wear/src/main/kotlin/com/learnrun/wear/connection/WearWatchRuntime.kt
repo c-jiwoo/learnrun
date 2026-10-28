@@ -63,7 +63,7 @@ class WearWatchRuntime private constructor(
     private val buffer = BufferedWatchSampleStore(File(appContext.filesDir, BufferedWatchSampleStore.FILE_NAME))
     private val retry = WearRetrySender(outbox, buffer)
     private val sender = WearLiveSender(retry)
-    val phoneWatchDisplay = PhoneWatchDisplay()
+    val phoneWatchDisplay = PhoneWatchDisplay(SystemClock::elapsedRealtimeNanos)
     private val queue = Channel<WatchMessage>(Channel.UNLIMITED)
     private val measurement = StreamingMeasurement()
     private val prepStore = StoredWatchPrepStore(appContext.filesDir)
@@ -233,7 +233,7 @@ class WearWatchRuntime private constructor(
                     launch {
                         while (isActive) {
                             delay(1_000)
-                            phoneWatchDisplay.tick(SystemClock.elapsedRealtimeNanos())
+                            phoneWatchDisplay.tick()
                         }
                     }
                     sender.stream(runId, sensor.samples().onEach(phoneWatchDisplay::sample))
