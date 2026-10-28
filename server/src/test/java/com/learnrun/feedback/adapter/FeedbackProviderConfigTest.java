@@ -54,7 +54,7 @@ class FeedbackProviderConfigTest {
   }
 
   @Test
-  void 미반영_동의_항목이_있는_현재_설정에서는_외부로_보내지_않는다() {
+  void 현재_입력_항목이_동의_문구에_모두_반영됐으면_gms_값이_있을_때_gms를_쓴다() {
     runner
         .withPropertyValues(
             "learnrun.feedback.provider=gms",
@@ -64,7 +64,7 @@ class FeedbackProviderConfigTest {
         .run(
             context ->
                 assertInstanceOf(
-                    FakeFeedbackProvider.class, context.getBean(FeedbackProvider.class)));
+                    GmsFeedbackProvider.class, context.getBean(FeedbackProvider.class)));
   }
 
   @Test
