@@ -1,0 +1,15 @@
+# 노트북(WSL) Jenkins agent. setup.sh가 ~/.config/systemd/user/에 설치한다.
+[Unit]
+Description=LearnRun Jenkins agent (android)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/jenkins-agent
+# 컨트롤러에서 받은 agent.jar를 쓴다. secret은 파일로만 넘겨 프로세스 목록에 남기지 않는다.
+ExecStartPre=/usr/bin/curl -fsS -o %h/jenkins-agent/agent.jar http://100.117.255.125:8081/jenkins/jnlpJars/agent.jar
+ExecStart=/usr/bin/java -Xmx512m -jar %h/jenkins-agent/agent.jar -url http://100.117.255.125:8081/jenkins/ -name android-laptop -secret @%h/jenkins-agent/secret -webSocket -workDir %h/jenkins-agent
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

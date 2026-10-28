@@ -13,6 +13,27 @@ jenkins:
   authorizationStrategy:
     loggedInUsersCanDoAnything:
       allowAnonymousRead: false
+  # Android 빌드 전용 노트북 agent(infra/jenkins/agent/README.md). 노트북이 tailnet으로 WebSocket 접속하므로 포트를 열지 않는다.
+  # 라벨 android 빌드만 받는다. 꺼져 있으면 Jenkinsfile이 이 서버에서 Android를 빌드한다.
+  nodes:
+    - permanent:
+        name: "android-laptop"
+        labelString: "android"
+        mode: EXCLUSIVE
+        numExecutors: 1
+        remoteFS: "/home/ssafy/jenkins-agent"
+        launcher:
+          inbound:
+            webSocket: true
+        retentionStrategy: "always"
+        nodeProperties:
+          - envVars:
+              env:
+                - key: "ANDROID_HOME"
+                  value: "/home/ssafy/Android/Sdk"
+                # 개발용 ~/.gradle과 나눠 빌드끼리 lock을 다투지 않게 한다.
+                - key: "GRADLE_USER_HOME"
+                  value: "/home/ssafy/jenkins-agent/gradle-home"
 
 appearance:
   # 빌드·job 화면을 열면 Pipeline Overview 그래프가 바로 보이게 한다(pipeline-graph-view 설정은 appearance 분류다).
