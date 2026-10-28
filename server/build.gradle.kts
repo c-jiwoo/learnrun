@@ -83,10 +83,12 @@ val xpRulesSource = layout.projectDirectory.file("../shared/engagement/xp-rules.
 val xpRuleCases = layout.projectDirectory.file("../shared/engagement/xp-rule-cases.json")
 val stageRuleCases = layout.projectDirectory.file("../shared/stage/stage-rule-cases.json")
 val stageApiContract = layout.projectDirectory.file("../specs/004-stage-progression/contracts/stage-api.yaml")
+val reportRulesSource = layout.projectDirectory.file("../shared/rules/report-rules.json")
 
 tasks.processResources {
     from(coachRulesSource) { into("coach") }
     from(xpRulesSource) { into("engagement") }
+    from(reportRulesSource) { into("rules") }
 }
 
 tasks.withType<Test> {
