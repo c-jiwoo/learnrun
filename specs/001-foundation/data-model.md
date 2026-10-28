@@ -196,7 +196,7 @@ API 28에서 별도 동작 권한, API 32 이하 알림 runtime 권한처럼 OS�
 
 필드: `id:Id`, `userId:Id`, `kind:AI_FEEDBACK/TRAINING`, `textVersion:String`, `agreedAt:Instant`, `withdrawnAt:Instant?`, `withdrawalObservedAt:Instant?`, `serverReceivedAt:Instant`. 서버 수신 시각과 사용자가 철회한 기기 시각을 구분한다. withdrawnAt은 서버가 인정한 효력 시각이다. offline 철회가 있으면 전송 허용을 보수적으로 차단한다. agreedAt은 기기 동의 시각(1.1.0 `agreedObservedAt`)과 서버 수신 시각 중 이른 쪽이되 문구 발효 시각·같은 종류 이전 동의 시각보다 앞당기지 않고, 기기 시각이 없으면 서버 수신 시각이다. 그래서 offline 재동의 뒤 시작한 run도 허용된다.
 
-이력 전이는 `미동의 → 동의 행 추가 → 철회 시각 기록`, 재동의는 새 id다. 같은 종류·버전의 활성 행은 최대 하나. 새 버전 발효 시 이전 행을 삭제하지 않고 effective 상태를 `RECONSENT_REQUIRED`로 해석한다. 최신 버전 동의 전까지 외부 사용을 막되 앱은 계속 쓴다. 신규 가입은 AI_FEEDBACK 동의와 계정 생성을 원자적으로 저장한다. TRAINING 거절은 가입을 막지 않는다. 시작 snapshot 참조 + 서버 이력으로 목적별 허용을 계산하며 조회 때 과거 run의 동의 참조를 바꾸지 않는다.
+이력 전이는 `미동의 → 동의 행 추가 → 철회 시각 기록`, 재동의는 새 id다. 같은 종류·버전의 활성 행은 최대 하나. 새 버전 발효 시 이전 행을 삭제하지 않고 effective 상태를 `RECONSENT_REQUIRED`로 해석한다. 문서는 발효 시각이 가장 늦은 행이 효력을 갖고, 시각이 같으면 버전이 높은 행이 효력을 갖는다. `AI_FEEDBACK` 1.1.0(V36, S15P31E104-279)은 010 입력 항목을 모두 적은 출시 문구로, 출시 전이라 1.0.0과 같은 발효 시각을 써서 처음부터 효력을 갖는다. 출시 뒤 문구를 바꿀 때는 배포 시각 이후로 발효 시각을 둔다. 최신 버전 동의 전까지 외부 사용을 막되 앱은 계속 쓴다. 신규 가입은 AI_FEEDBACK 동의와 계정 생성을 원자적으로 저장한다. TRAINING 거절은 가입을 막지 않는다. 시작 snapshot 참조 + 서버 이력으로 목적별 허용을 계산하며 조회 때 과거 run의 동의 참조를 바꾸지 않는다.
 
 id 교체: `ConsentCreate`(openapi)에는 client id가 없어 서버가 새 id를 준다. 앱은 ack를 받은 Room 트랜잭션에서 로컬 동의 행과 남은 철회 요청을 서버 id로 옮기고, 한 번도 보내지 않은(PENDING·attempts 0) run start의 `aiConsentId`·`trainingConsentId`도 바꾼다. 한 번이라도 보낸 start는 서버가 이미 받았을 수 있어 바꾸지 않는다(시작 조건 불변, 6절). 서버는 ack 전 로컬 id처럼 이 계정 이력에 없는 동의 id를 참조한 start를 거절하지 않고 저장하되, 그 run의 해당 용도 전송은 허용하지 않는다(`ConsentPolicyService`, 사유 `CONSENT_UNKNOWN`). 참조한 동의의 종류가 필드와 다를 때만 422 `CONSENT_REFERENCE_INVALID`다.
 
