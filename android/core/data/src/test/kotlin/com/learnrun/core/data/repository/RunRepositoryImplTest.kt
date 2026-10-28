@@ -8,6 +8,7 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.getOrNull
+import com.learnrun.core.domain.model.run.RoutePoint
 import com.learnrun.core.domain.model.run.SyncState
 import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.RunCompleted
@@ -255,18 +256,73 @@ class RunRepositoryImplTest {
         }
 
     @Test
-    fun `진행 중 tracking은 영역 localRevision을 올리고 보내지 않은 tracking outbox 하나에 모은다`() =
+    fun `진행 중 tracking은 localRevision을 올리고 보내지 않은 tracking outbox 표시 하나만 두며 finish가 채운다`() =
         runTest {
             val runId = repository.start(RepositoryFixtures.maintenanceStart(runId = RepositoryFixtures.WATCH_RUN_ID)).getOrNull()!!
 
             repository.appendTracking(runId, RepositoryFixtures.progressPatch(60))
             repository.appendTracking(runId, RepositoryFixtures.progressPatch(120))
 
-            val tracking = account.outbox().filter { it.section == "tracking" }
-            assertEquals(1, tracking.size)
-            assertEquals(2L, tracking.single().localRevision)
+            // 진행 중에는 보내지 않으므로 payload를 저장마다 다시 쓰지 않는다(S15P31E104-296).
+            val pending = account.outbox().single { it.section == "tracking" }
+            assertEquals(1L, pending.localRevision)
+            assertEquals(2L, trackingLocalRevision(runId))
             val stored = repository.observe(runId).first()!!
             assertEquals(120_000L, stored.tracking.elapsedMs)
             assertEquals("006-1", stored.tracking.trackingRuleVersion)
+            assertEquals(SyncState.PENDING, stored.syncState)
+
+            repository.finish(runId, RepositoryFixtures.finished())
+
+            val finished = account.outbox().single { it.section == "tracking" }
+            assertEquals(pending.mutationId, finished.mutationId)
+            assertEquals(3L, finished.localRevision)
+            assertTrue(finished.payload.contains("\"endedAt\""))
         }
+
+    @Test
+    fun `진행 중 tracking은 새 seq만 더하고 저장된 경로 점은 그대로 둔다`() =
+        runTest {
+            val runId = repository.start(RepositoryFixtures.maintenanceStart(runId = RepositoryFixtures.WATCH_RUN_ID)).getOrNull()!!
+
+            repository.appendTracking(runId, RepositoryFixtures.progressPatch(60).copy(routePoints = points(0..2)))
+            repository.appendTracking(runId, RepositoryFixtures.progressPatch(120).copy(routePoints = points(3..5)))
+            // 같은 seq를 다시 보내면 그 점만 바뀐다.
+            val moved = point(4).copy(latitude = 37.6)
+            repository.appendTracking(runId, RepositoryFixtures.progressPatch(130).copy(routePoints = listOf(moved)))
+
+            val stored = repository.observe(runId).first()!!.tracking
+            assertEquals((0..5).toList(), stored.routePoints.map { it.seq })
+            assertEquals(moved, stored.routePoints[4])
+            assertEquals(points(0..3) + moved + point(5), stored.routePoints)
+            assertEquals(130_000L, stored.elapsedMs)
+            assertNull(stored.heartRateSamples)
+        }
+
+    @Test
+    fun `진행 중 tracking의 새 점이 저장된 앞 점보다 이르면 ORDER로 거절하고 아무것도 바꾸지 않는다`() =
+        runTest {
+            val runId = repository.start(RepositoryFixtures.maintenanceStart(runId = RepositoryFixtures.WATCH_RUN_ID)).getOrNull()!!
+            repository.appendTracking(runId, RepositoryFixtures.progressPatch(60).copy(routePoints = points(0..2)))
+
+            val early = point(3).copy(at = point(1).at)
+            val result = repository.appendTracking(runId, RepositoryFixtures.progressPatch(120).copy(routePoints = listOf(early)))
+
+            assertEquals(ValidationCodes.ORDER, ((result as DomainResult.Failure).error as DomainError.Validation).code)
+            val stored = repository.observe(runId).first()!!.tracking
+            assertEquals(points(0..2), stored.routePoints)
+            assertEquals(60_000L, stored.elapsedMs)
+            assertEquals(1L, trackingLocalRevision(runId))
+        }
+
+    private suspend fun trackingLocalRevision(runId: com.learnrun.core.domain.model.RunId): Long =
+        account.db
+            .runDao()
+            .getRun(runId.toString())!!
+            .sync.trackingLocalRevision
+
+    private fun points(seqs: IntRange): List<RoutePoint> = seqs.map(::point)
+
+    private fun point(seq: Int): RoutePoint =
+        RoutePoint(seq, RunFixtures.START.plusSeconds(seq.toLong()), 37.5, 127.0 + seq * 0.0001, 30.0, 5.0)
 }
