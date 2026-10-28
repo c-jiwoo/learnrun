@@ -75,6 +75,9 @@ val openApiContract = layout.projectDirectory.file("../specs/001-foundation/cont
 // 코치 규칙 원본을 phone·watch와 같은 경로(coach/coach-rules.json)로 resource에 넣는다. 사본을 레포에 두지 않는다.
 val coachRulesSource = layout.projectDirectory.file("../shared/coach/coach-rules.json")
 
+// 앱 CoachPhraseRuleChecker와 서버 CoachRuleCheck가 같은 판정을 내는지 보는 공용 사례(S15P31E104-280). 테스트에서만 읽는다.
+val coachPhraseCases = layout.projectDirectory.file("../shared/coach/coach-phrase-cases.json")
+
 // 012 XP 표 원본과 앱·서버 공용 계약 사례. 표는 resource(engagement/xp-rules.json)로 넣고 사례는 테스트에서만 읽는다.
 val xpRulesSource = layout.projectDirectory.file("../shared/engagement/xp-rules.json")
 val xpRuleCases = layout.projectDirectory.file("../shared/engagement/xp-rule-cases.json")
@@ -90,6 +93,8 @@ tasks.withType<Test> {
     systemProperty("learnrun.openapi.path", openApiContract.asFile.absolutePath)
     inputs.file(coachRulesSource)
     systemProperty("learnrun.coach.source.path", coachRulesSource.asFile.absolutePath)
+    inputs.file(coachPhraseCases)
+    systemProperty("learnrun.coach.cases.path", coachPhraseCases.asFile.absolutePath)
     inputs.file(xpRuleCases)
     // 012 계약(OpenApiContractValidator.forSpec)이 바뀌면 테스트를 다시 돌린다.
     inputs.file(layout.projectDirectory.file("../specs/012-streak-xp-notifications/contracts/openapi.yaml"))
