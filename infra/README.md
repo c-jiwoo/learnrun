@@ -102,7 +102,6 @@ C=$(curl -s -u admin:$P -c /tmp/jc http://100.117.255.125:8081/jenkins/crumbIssu
 curl -s -u admin:$P -b /tmp/jc -H "$C" -X POST http://100.117.255.125:8081/jenkins/configuration-as-code/reload
 ```
 
-- Android 빌드는 노트북 agent `android-laptop`에서 돈다. 설치와 끄는 법은 `jenkins/agent/README.md`.
 - `jenkins/plugins.txt`·`jenkins/Dockerfile`·`jenkins/compose.yaml`: 이미지를 다시 만들어야 한다. 먼저 `/jenkins/quietDown`(POST)으로 새 빌드 시작을 멈추고, 돌던 빌드가 끝나면 `cd jenkins && docker compose up -d --build`. 대기열은 재시작 뒤에도 남는다.
   - quietDown 중에 executor를 기다리던 빌드는 재시작 뒤 이어서 돈다. 이 빌드는 처음 시작할 때 읽은 Jenkinsfile과 체크아웃을 그대로 써서, 그사이 Jenkinsfile이 바뀌었으면 옛 방식으로 돈다(2026-10-28 병렬 빌드가 다시 돌아 OOM). 재시작 전에 Jenkins 화면에서 이런 빌드를 중단하고, 재시작 뒤 해당 MR에 `/jenkins`를 다시 단다.
 - 플러그인을 **뺄 때**는 `plugins.txt`에서 지우는 것만으로는 안 된다. 이미 Jenkins 홈 볼륨(`/var/jenkins_home/plugins/`)에 설치돼 있어서, quietDown 뒤 `docker exec jenkins rm -rf /var/jenkins_home/plugins/<이름>.jpi /var/jenkins_home/plugins/<이름>`로 지우고 `docker compose up -d --build`로 다시 띄운다.
