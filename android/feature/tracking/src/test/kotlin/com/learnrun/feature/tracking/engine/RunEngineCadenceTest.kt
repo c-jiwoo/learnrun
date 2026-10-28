@@ -61,7 +61,7 @@ class RunEngineCadenceTest {
         }
 
     @Test
-    fun `분리된 워치 이벤트와 종료 직전 심박을 원래 측정 시각으로 모두 저장한다`() =
+    fun `분리된 워치 이벤트에서 tick마다 최신 심박을 저장하고 종료 직전 심박도 저장한다`() =
         runTest(UnconfinedTestDispatcher()) {
             val h = EngineHarness(TrackingStarts.maintenance25Min(mode = RunMode.PHONE_WATCH), backgroundScope)
             h.engine.begin()
@@ -77,10 +77,9 @@ class RunEngineCadenceTest {
 
             val tracking = h.store.finished.single()
             val heartRates = tracking.heartRateSamples!!
-            assertEquals(41, heartRates.size)
-            assertEquals(listOf(150, 152, 150, 152), heartRates.take(4).map { it.bpm })
-            assertEquals(listOf(true, false, true, false), heartRates.take(4).map { it.trusted })
-            assertEquals(TrackReplaySource.DEFAULT_START.plusMillis(500), heartRates.first().at)
+            assertEquals(21, heartRates.size)
+            assertTrue(heartRates.dropLast(1).all { it.bpm == 152 && !it.trusted })
+            assertEquals(TrackReplaySource.DEFAULT_START.plusMillis(1_000), heartRates.first().at)
             assertEquals(TrackReplaySource.DEFAULT_START.plusMillis(20_500), heartRates.last().at)
             assertEquals(154, heartRates.last().bpm)
             assertTrue(tracking.cadenceSamples.isNotEmpty())

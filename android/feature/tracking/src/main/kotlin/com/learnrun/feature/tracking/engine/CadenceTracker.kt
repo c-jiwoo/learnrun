@@ -47,7 +47,6 @@ internal class CadenceTracker(
     private var latestHeartRate: WatchLiveSample? = null
     private var latestCadence: WatchLiveSample? = null
     private var lastWatchNanos: Long? = null
-    private val pendingHeartRates = sortedMapOf<Long, WatchLiveSample>()
     private var lastHeartRateNanos: Long? = null
     private var nextCadenceNanos: Long? = null
 
@@ -84,9 +83,8 @@ internal class CadenceTracker(
         val nanos = sample.elapsedRealtimeNanos
         lastWatchNanos = maxOf(lastWatchNanos ?: nanos, nanos)
         // null은 이번 이벤트에 없는 항목이다. 다른 센서의 최신값과 측정 시각은 유지한다.
-        if (sample.heartRateBpm != null) {
-            if (latestHeartRate == null || nanos > latestHeartRate!!.elapsedRealtimeNanos) latestHeartRate = sample
-            if (lastHeartRateNanos == null || nanos > lastHeartRateNanos!!) pendingHeartRates.putIfAbsent(nanos, sample)
+        if (sample.heartRateBpm != null && (latestHeartRate == null || nanos > latestHeartRate!!.elapsedRealtimeNanos)) {
+            latestHeartRate = sample
         }
         if (sample.cadenceSpm != null && (latestCadence == null || nanos > latestCadence!!.elapsedRealtimeNanos)) latestCadence = sample
     }
@@ -141,27 +139,23 @@ internal class CadenceTracker(
         if (!excluded) spm?.let { samples += CadenceSample(samples.size, at, it, source) }
     }
 
-    // tick 사이에 받은 심박도 원래 측정 시각으로 모두 저장한다. 화면에 유지한 값을 반복 저장하지 않는다.
+    // 화면 값은 매초 갱신하지만 기록은 새로 받은 심박일 때만 남긴다.
     private fun recordHeartRates(
         nowNanos: Long,
         at: Instant,
     ) {
-        val iterator = pendingHeartRates.iterator()
-        while (iterator.hasNext()) {
-            val (nanos, sample) = iterator.next()
-            if (nanos > nowNanos) break
-            iterator.remove()
-            if (nowNanos - nanos > HEART_RATE_ACCEPT_NANOS || lastHeartRateNanos?.let { nanos <= it } == true) continue
-            heartRates +=
-                HeartRateSample(
-                    heartRates.size,
-                    at.minusNanos(nowNanos - nanos),
-                    checkNotNull(sample.heartRateBpm),
-                    sample.trusted,
-                    HeartRateSource.WATCH_LIVE,
-                )
-            lastHeartRateNanos = nanos
-        }
+        if (!keepHeartRate) return
+        val received = latestHeartRate?.takeIf { nowNanos - it.elapsedRealtimeNanos in 0..HEART_RATE_ACCEPT_NANOS } ?: return
+        if (received.elapsedRealtimeNanos == lastHeartRateNanos) return
+        heartRates +=
+            HeartRateSample(
+                heartRates.size,
+                at.minusNanos(nowNanos - received.elapsedRealtimeNanos),
+                checkNotNull(received.heartRateBpm),
+                received.trusted,
+                HeartRateSource.WATCH_LIVE,
+            )
+        lastHeartRateNanos = received.elapsedRealtimeNanos
     }
 
     /** 휴대폰 걸음 수. 휴대폰 센서가 없거나 워치 달리기면 null. */

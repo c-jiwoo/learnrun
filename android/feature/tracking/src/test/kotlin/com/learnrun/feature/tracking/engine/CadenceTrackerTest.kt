@@ -134,7 +134,7 @@ class CadenceTrackerTest {
     }
 
     @Test
-    fun `tick 사이에 받은 심박은 측정 시각 순서와 신뢰 표시를 보존해 한 번씩 저장한다`() {
+    fun `tick 사이에 심박이 여러 번 와도 최신 측정값 하나만 한 번 저장한다`() {
         val tracker = watchTracker()
         tracker.onWatch(WatchLiveSample(3 * second, null, 152))
         tracker.onWatch(WatchLiveSample(second, null, 150))
@@ -148,10 +148,9 @@ class CadenceTrackerTest {
         tracker.tick(4 * second, start.plusSeconds(4), excluded = false)
 
         val recorded = tracker.heartRateSamples!!
-        assertEquals(listOf(150, 250, 152), recorded.map { it.bpm })
-        assertEquals(listOf(1L, 2L, 3L).map(start::plusSeconds), recorded.map { it.at })
-        assertEquals(listOf(0, 1, 2), recorded.map { it.seq })
-        assertEquals(listOf(true, false, true), recorded.map { it.trusted })
+        assertEquals(listOf(152), recorded.map { it.bpm })
+        assertEquals(listOf(start.plusSeconds(3)), recorded.map { it.at })
+        assertEquals(listOf(true), recorded.map { it.trusted })
         assertEquals(152, tracker.currentHeartRate)
     }
 
@@ -185,7 +184,7 @@ class CadenceTrackerTest {
 
         assertEquals(152, tracker.currentHeartRate)
         assertEquals(178.0, tracker.currentSpm)
-        assertEquals(listOf(150, 152), tracker.heartRateSamples!!.map { it.bpm })
+        assertEquals(listOf(152), tracker.heartRateSamples!!.map { it.bpm })
     }
 
     @Test

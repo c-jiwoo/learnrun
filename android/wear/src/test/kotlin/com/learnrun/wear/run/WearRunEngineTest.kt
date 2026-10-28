@@ -216,7 +216,7 @@ class WearRunEngineTest {
     }
 
     @Test
-    fun `tick 사이의 모든 심박을 측정 시각 순서와 신뢰 표시를 유지해 한 번씩 저장한다`() {
+    fun `tick 사이에 심박이 여러 번 와도 최신 측정값 하나만 한 번 저장한다`() {
         val engine = engine()
         engine.onSample(WearSensorSample(3 * second, 152, null, trusted = true))
         engine.onSample(WearSensorSample(second, 150, null, trusted = true))
@@ -229,10 +229,9 @@ class WearRunEngineTest {
         engine.tick(4 * second)
 
         val recorded = engine.current().heartRateSamples!!
-        assertEquals(listOf(150, 250, 152), recorded.map { it.bpm })
-        assertEquals(listOf(1L, 2L, 3L).map(startedAt::plusSeconds), recorded.map { it.at })
-        assertEquals(listOf(0, 1, 2), recorded.map { it.seq })
-        assertEquals(listOf(true, false, true), recorded.map { it.trusted })
+        assertEquals(listOf(152), recorded.map { it.bpm })
+        assertEquals(listOf(startedAt.plusSeconds(3)), recorded.map { it.at })
+        assertEquals(listOf(true), recorded.map { it.trusted })
         assertEquals(152, engine.snapshot.heartRateBpm)
     }
 
@@ -261,7 +260,7 @@ class WearRunEngineTest {
         engine.tick(5 * second)
         assertEquals(152, engine.snapshot.heartRateBpm)
         assertEquals(176.0, engine.snapshot.cadenceSpm)
-        assertEquals(listOf(150, 152), engine.current().heartRateSamples!!.map { it.bpm })
+        assertEquals(listOf(152), engine.current().heartRateSamples!!.map { it.bpm })
     }
 
     @Test
