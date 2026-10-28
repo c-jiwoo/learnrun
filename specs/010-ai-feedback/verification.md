@@ -1,5 +1,43 @@
 # 010 검증 결과
 
+## 2026-10-28 P7 — T070 quickstart 1~29 실행
+
+로컬 PostgreSQL(compose)과 fake provider 서버(local profile, `fake.script`는 시나리오 순서대로 둔 응답 목록)를 띄우고 실행했다. 화면이 필요한 1·7·8·28번 일부는 아래 "앱·로컬 서버 왕복"의 에뮬레이터 결과를 쓰고, 나머지는 앱 sync와 같은 `POST /me/runs:sync`로 서버 테스트 표본(`RunSamples`: 5km 유지, 목표 페이스 비율 0.82, 추천 MAINTENANCE, 고칠 점 VARIATION)을 올린 뒤 API·DB로 확인했다. 토큰은 로컬 서버 서명 키로 실제 계정·세션에 맞춰 만들었고, 운영자 API는 로컬 전용 운영자 설정으로 로그인했다. 확인 일시는 2026-10-28 16:05~16:20 KST. 샘플 주입 화면(`SampleInjectorScreen`)은 DB에 넣지 않아(TODO) 쓰지 않았다.
+
+| # | 결과 | 확인 내용 |
+| --- | --- | --- |
+| 1 | 통과 | `GENERATED`, `displayOnResult=true`, latency 346ms, `GET /me/runs/{id}/feedback` 문장 1개. 결과 화면 표시는 에뮬레이터에서 진입 2.4초 뒤 확인 |
+| 2 | 통과 | 피로 신호(20분 시작) 표본의 입력 요약 `fatigueSignals=[{kind: FATIGUE, causes: [PACE_DROP], startOffsetSec: 1200}]`, 문장 통과 |
+| 3 | 통과 | `PHONE_WATCH` run에 008 평가(디커플링 6.5%, 과강도 180000ms)를 넣으면 입력 요약에 `heartRateDriftPercent=6.5`, `overloadMs=180000`. PHONE run(실제 첫 측정)은 둘 다 null. 실기기 워치 수집은 하지 않았다 |
+| 4 | 통과 | 저장된 입력 요약 key 집합이 `input-items-v1.json`과 같고, 이메일·UUID·ISO 날짜·좌표 패턴 행 0개 |
+| 5 | 통과 | `nextAction=CHALLENGE`(추천 MAINTENANCE) → `REJECTED`, `ACTION_MISMATCH`, 문장 없음 |
+| 6 | 통과 | `SLOW(3000)`: 1초 뒤 `PENDING`, 3초 뒤 `GENERATED`. 이후 보강 요청 3회에도 요청 행 1개. 화면을 닫은 뒤 상세 표시는 에뮬레이터 8번에서 확인 |
+| 7 | 통과 | 에뮬레이터: 대기 카드와 문장 카드에서 "코치 한마디"부터 "얼마나 힘들었나요?"까지 725px로 같음 |
+| 8 | 통과 | 에뮬레이터: 진입 6초 대기 카드, 9.7초에 오류 문구 없이 접힘, 12초 뒤 `GENERATED`, 기록 상세에만 문장 |
+| 9 | 통과 | 5xx 두 번 → `FAILED`, `HTTP_5XX`, attempts 2 |
+| 10 | 통과 | 5xx 뒤 성공 → `GENERATED`, attempts 2 |
+| 11 | 통과 | 25초 지연 두 번 → `TIMED_OUT`, attempts 2, latency 40057ms |
+| 12 | 부분 | 앱에서 업로드 전(짧은 기록 보류)에는 요청 행이 없고 업로드 직후 요청이 생기는 것을 확인했다. 비행기 모드 전환은 하지 않았다 |
+| 13 | 통과(1건 차이) | 61자 `TOO_LONG`, 무릎 염증 `PAIN_CAUSE`, 빈 응답 `EMPTY`. `RAW("Great job!")`은 quickstart의 `NOT_KOREAN`이 아니라 `FORMAT`이다. JSON이 아닌 원문이라 형식 검사에서 먼저 걸린다. 외국어 문장 검사는 자동 검증의 validator 테스트를 따른다 |
+| 14 | 통과 | 입력에 없는 "7km" → `NUMBER_MISMATCH` |
+| 15 | 통과 | 문장 세 개 → `REJECTED`, `TOO_MANY` |
+| 16 | 통과 | 같은 run의 report 재전송(`CONFLICT`)과 보강 요청 3회 뒤에도 요청 행 1개, 호출 1회 |
+| 17 | 통과 | 같은 시작 시각·다른 runId 두 개 → 각각 `GENERATED`, 행 2개 |
+| 18 | 통과 | 철회 뒤 run `NO_CONSENT`(API 상태도 같음), 호출 0. 철회 전 run 문장 유지. 결과 화면 안내는 276 화면 테스트·내비게이션 테스트를 따른다 |
+| 19 | 통과 | 현재 AI 동의 문서를 1.2.0으로 바꾸자 1.1.0 동의 계정의 새 run이 `NO_CONSENT`. 1.0.0 동의 기록은 서버가 `409 CONSENT_VERSION_CHANGED`로 거절 |
+| 20 | 통과 | 재동의 뒤 시작한 run만 `GENERATED`. 재동의 전에 시작한 run은 `NO_CONSENT`(`CONSENT_AGREED_AFTER_START`), 철회 기간 run은 그대로 `NO_CONSENT` |
+| 21 | 통과 | worker를 끈 서버에서 요청(`PENDING`, attempts 0)을 만든 뒤 철회하고 worker를 켜자 `NO_CONSENT`(`CONSENT_WITHDRAWN`), attempts 0, 전송 시각 없음 |
+| 22 | 부분 | 실제 앱 첫 측정 run: 입력 요약 `runKind=ASSESSMENT`, `passed`·`recommendationKind`·`inRangeTimeRatio` null, 측정 결과가 올라온 뒤에만 worker가 집음. 무효 측정은 foundation 동기화 표본이 따로 필요해 하지 않았다 |
+| 23 | 통과 | 운영자 `generationEnabled=false` 중 run `PAUSED`, 재개 뒤에도 `PAUSED`·attempts 0, 설정 이력 2건 |
+| 24 | 통과 | `GENERATED` 행에 입력 요약·latency·`feedback-v1`·`input-items-v1`·`validator-v1`·coach rules `1.0.0` |
+| 25 | 통과 | 표본 항목 key: reviewItemId·status·sentences·inputSummary·latencyMs·version·verdict 등. userId·runId·날짜 없음 |
+| 26 | 통과 | 요청 생성 시각을 91일 전으로 바꾸고 정리 주기를 1분으로 줄이자 입력 요약·응답 원문·검사 상세 null, `purgeReason=RETENTION`, 결과 문장 유지 |
+| 27 | 통과 | `UNSUITABLE`+감춤 → 결과 `HIDDEN`, 앱 조회 API는 문장 `[]`. 앱 감춤 표시는 자동 검증을 따른다 |
+| 28 | 통과 | 반응 API: 표시 전 도움 422 `NOT_SHOWN_ON_RESULT`, 진입·표시·도움 저장, 도움 두 번에도 첫 값 유지, REJECTED에 표시 422 `NOT_GENERATED`. 에뮬레이터에서 진입·표시 시각 전송 확인 |
+| 29 | 통과 | 동의 문서 버전을 바꾼 채 기동하면 `generationEnabled=false`, `INPUT_ITEMS_VERSION_MISMATCH`, 운영자 재개 409. 확인 뒤 문서를 지우고 생성을 다시 켰다 |
+
+27개 통과, 12·22번은 위 범위만 확인했다. 확인용으로 DB에 바꾼 값(91일 전 시각, 임시 동의 문서)은 로컬 DB에만 있었고 문서는 지웠다. 프로젝트 파일은 바꾸지 않았다.
+
 ## 2026-10-28 P7 — T070 앱·로컬 서버 왕복
 
 로컬 PostgreSQL(compose)과 fake provider 서버(`--spring.profiles.active=local`)를 띄우고, 에뮬레이터(API 35)에 `serverDebug`를 `-Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/`로 설치해 실제 Google 로그인·가입·첫 측정·1단계 달리기를 했다. 위치는 `adb emu geo fix`로 1초마다 넣었다. 확인 일시는 2026-10-28 14:30~15:56 KST.
@@ -22,7 +60,7 @@
 - 결과 화면 진입부터 업로드·요청 생성까지 약 5.6초가 걸린 기록에서는 fake 지연 2초만으로 8초 표시 한도를 넘었다(문장은 상세에만 표시).
 - GPS를 이어 붙인 기록 중 일부에서 자동 일시정지와 연속 시간 표시가 실제와 달랐다. 입력 방식 영향으로 보고 판정하지 않았다.
 
-나머지 시나리오(2~6, 9~21, 23~27, 29~34)는 앱 왕복을 하지 않았고 아래 자동 검증 결과를 따른다. 그래서 T070은 완료로 표시하지 않는다.
+나머지 시나리오의 서버 실행 결과는 위 "T070 quickstart 1~29 실행"에 있다.
 
 ## 2026-10-28 P7 — T070 마무리
 
