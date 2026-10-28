@@ -581,6 +581,59 @@ class WatchRetryCollectorTest {
             assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
         }
 
+    @Test
+    fun `케이던스 저장 충돌 3회를 소진해도 저장된 심박은 먼저 알리고 재시도 성공 뒤 중복 알리지 않는다`() =
+        verifyCadenceFailureRetry(DomainError.Conflict("CADENCE_SAMPLES_CHANGED"), expectedAttempts = 3)
+
+    @Test
+    fun `케이던스 저장이 실패해도 저장된 심박은 먼저 알리고 재시도 성공 뒤 중복 알리지 않는다`() = verifyCadenceFailureRetry(DomainError.Offline, expectedAttempts = 1)
+
+    private fun verifyCadenceFailureRetry(
+        error: DomainError,
+        expectedAttempts: Int,
+    ) = runTest {
+        finishedRun()
+        clocks.saveClock(runId, anchor)
+        var failing = true
+        var cadenceAttempts = 0
+        var heartRateWrites = 0
+        val repository =
+            object : RunRepository by runs {
+                override suspend fun supplementTracking(
+                    id: RunId,
+                    supplement: TrackingSupplement,
+                ): DomainResult<Unit> {
+                    if (supplement is TrackingSupplement.HeartRate) heartRateWrites++
+                    if (supplement is TrackingSupplement.Cadence) {
+                        cadenceAttempts++
+                        if (failing) return DomainResult.Failure(error)
+                    }
+                    return runs.supplementTracking(id, supplement)
+                }
+            }
+        collector(repository)
+        runCurrent()
+        send(packet(0, atSecond = 300))
+        waitAck()
+
+        assertEquals(expectedAttempts, cadenceAttempts)
+        assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
+        assertTrue(cadences().none { it.at == startedAt.plusSeconds(300) })
+        assertTrue(outbox.acks().isEmpty())
+        assertEquals(listOf(runId), notifications.stored)
+
+        failing = false
+        advanceTimeBy(WatchRetryCollector.LIVE_SETTLE_DELAY.toMillis() + WatchRetryCollector.ACK_DELAY.toMillis() + 1)
+        runCurrent()
+
+        assertEquals(expectedAttempts + 1, cadenceAttempts)
+        assertEquals(1, heartRateWrites)
+        assertEquals(1, samples().count { it.source == HeartRateSource.WATCH_RETRY })
+        assertEquals(1, cadences().count { it.at == startedAt.plusSeconds(300) })
+        assertEquals(listOf(0L), outbox.acks())
+        assertEquals(listOf(runId), notifications.stored)
+    }
+
     private class RecordingOutbox : WatchMessageOutbox {
         val sent = mutableListOf<WatchMessage>()
         var failing = false

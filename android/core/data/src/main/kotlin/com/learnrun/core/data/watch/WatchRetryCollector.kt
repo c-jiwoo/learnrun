@@ -285,6 +285,8 @@ class WatchRetryCollector(
             logger.warning("워치 재전송 심박 저장 실패: ${result.error}")
             return false
         }
+        // 심박 저장은 이미 커밋됐으므로 케이던스 저장·재시도와 관계없이 알린다.
+        if ((result as DomainResult.Success).value) notifications?.notifyStored(runId)
         val cadences =
             packets
                 .filter { it.cadenceSpm != null && anchor != null }
@@ -295,7 +297,6 @@ class WatchRetryCollector(
             return false
         }
         complete(runId, packets)
-        if ((result as DomainResult.Success).value) notifications?.notifyStored(runId)
         return true
     }
 
