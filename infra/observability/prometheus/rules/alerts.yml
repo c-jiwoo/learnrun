@@ -1,0 +1,37 @@
+# 016 알림 상태(research R13). 어드민 웹 지표 화면이 /api/v1/rules로 읽는다.
+# 조건·지속 시간은 Grafana 알림(../../grafana/provisioning/alerting/rules.yaml, research R10)과 같다. 한쪽을 바꾸면 같은 MR에서 둘 다 고친다.
+# Prometheus에는 Alertmanager를 붙이지 않아 여기서는 발송하지 않는다. Mattermost 발송은 Grafana가 한다.
+# 규칙 이름은 web/features/admin/observability/metrics-query.ts의 ALERT_RULES와 같다.
+groups:
+  - name: learnrun
+    interval: 1m
+    rules:
+      - alert: LearnrunServerDown
+        expr: up{job="learnrun-server"} < 1
+        for: 5m
+        labels:
+          service: learnrun
+        annotations:
+          summary: API 서버(learnrun-server) 지표를 5분 동안 받지 못했어요.
+
+      # 5분 동안 요청이 5건 미만이면 판단하지 않는다(Grafana 규칙과 같다).
+      - alert: Learnrun5xxRatio
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="learnrun-server", uri!~"/actuator.*", status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count{job="learnrun-server", uri!~"/actuator.*"}[5m]))
+          ) > 0.05
+          and on() (sum(increase(http_server_requests_seconds_count{job="learnrun-server", uri!~"/actuator.*"}[5m])) >= 5)
+        for: 5m
+        labels:
+          service: learnrun
+        annotations:
+          summary: 최근 5분 5xx 응답 비율이 5%를 넘었어요.
+
+      - alert: LearnrunDisk85
+        expr: 1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} > 0.85
+        for: 10m
+        labels:
+          service: learnrun
+        annotations:
+          summary: 서버 루트 디스크 사용률이 85%를 넘었어요.

@@ -421,10 +421,15 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `adminDialog` | 480px | 확인 다이얼로그 폭 |
 | `successBackground` | #DDF5EA | 성공 배지 바탕 |
 | `dangerBackground` | #FDE7E3 | 실패 배지 바탕 |
+| `adminChart` | 160px | 지표 화면 선 차트 그림 영역 높이 |
+| `fontMono` | `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` | 로그 화면에서 펼친 JSON 원문. 앱에는 쓰지 않는다 |
 
 - 바탕은 `screen`, 메뉴와 카드·표는 `surface`, 표 머리줄은 `surfaceSunken`, 구분선은 `cardLip`이다. 카드·표 바깥 반경은 `inset`, 배지는 `badge`다.
 - 표는 키캡 그림자 없이 `card` 그림자만 쓴다. 숫자 열은 `font-number`로 오른쪽 정렬한다.
 - 배지 색: 정상·성공은 `successText` on `successBackground`, 탈퇴 대기·주의는 `warningText` on `warningBackground`, 실패는 `cautionText` on `dangerBackground`, 그 밖은 `textStrong` on `surfaceSunken`이다.
+- 선 차트(웹 `LineChart`): 선 두께 2, 면 채우기 없음, 바탕은 `surface` 카드, 기준선·위쪽 선은 `cardLip`, 축 글자는 `textSecondary`의 `caption`. 계열이 둘 이상이면 범례(색 표시 + 이름 + 지금 값)를 둔다. 값·시각은 hover 툴팁으로 보인다.
+  - 범주형 계열 색은 이 순서로 고정한다: `primary.start` → `warningText` → `success`. 넷째 계열은 만들지 않는다(패널을 나눈다). dataviz 팔레트 검사(밝기·채도·색약 구분)를 통과한 조합이다.
+  - 로그 수준은 상태 색이다: ERROR `danger.end`, WARN `warning`, INFO `primary.start`, DEBUG·TRACE·기타 `textDisabled`. 수준 배지는 ERROR 실패, WARN 주의, 그 밖은 기본 배지다.
 - 메뉴 현재 항목은 `primaryText` on `surfaceTint`다. 버튼은 웹 공용 `Button`(주요·보조·위험)을 쓴다. 위험 버튼은 `danger.start` → `danger.end` 면에 `primary`와 같은 lip 두께(5→2)로 `dangerLip`을 쓰고, 퍼지는 그림자는 넣지 않는다(웹 토큰 `shadow-danger`, `shadow-danger-pressed`).
 
 ## 그림자·키캡
