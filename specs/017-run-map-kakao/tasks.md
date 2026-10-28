@@ -120,7 +120,7 @@ Epic: S15P31E104-321
 
 - [x] T037 [P] [US2] fallback 투영·그리기 테스트 작성: 첫 점 기준 동쪽 x·남쪽 y와 위도 cos 보정, 비대칭 padding, gap 연결선 0개·색/weak 경계, 빈 경로·한 점의 0 크기 bounds, BLANK에 강·도로·건물·가상 코스 없음과 좌표 타입 toString 숨김을 확인한다 (`android/core/designsystem/src/test/kotlin/com/learnrun/core/designsystem/component/LiveRouteTrackTest.kt`)
 - [x] T038 [P] [US2] run 오류 latch 테스트 작성: 오류 뒤 펼침·접기·화면 off/on·화면 재생성·같은 run 복구에서도 mapFailedForRun을 유지하고 새 run에서만 초기화한다(data-model 3절) (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteMapStateTest.kt`)
-- [ ] T039 [P] [US2] Robolectric/Compose 실패 행렬 테스트 작성: flag off·release·키 없음·ABI 미지원·초기화/인증 실패·onMapError 각각 fallback, 불가 조건에서 MapView 생성 생략, 오류 뒤 1초 이내 지도만 교체를 확인한다. 타일만 미수신이면 기존 경로·점 갱신을 유지하고 SDK 오류와 구분한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteFallbackTest.kt`)
+- [x] T039 [P] [US2] Robolectric/Compose 실패 행렬 테스트 작성: flag off·release·키 없음·ABI 미지원·초기화/인증 실패·onMapError 각각 fallback, 불가 조건에서 MapView 생성 생략, 오류 뒤 1초 이내 지도만 교체를 확인한다. 타일만 미수신이면 기존 경로·점 갱신을 유지하고 SDK 오류와 구분한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteFallbackTest.kt`)
 - [ ] T040 [P] [US2] Compose 통합 테스트 작성: 동일 입력의 지도 없는 실행과 거리·시간 일치, 코칭 누락·pause/resume/finish 실패 0건, 다른 블록 유지, 모든 GPS 상태의 접근성 문장 일치, 권한 회수·위치 꺼짐의 006 중단을 fallback이 재개하지 않음을 확인한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/RunMapFailureIntegrationTest.kt`)
 
 ### Implementation for User Story 2
