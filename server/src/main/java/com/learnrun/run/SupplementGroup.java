@@ -13,7 +13,10 @@ public enum SupplementGroup {
   // 013 심박 공백 보충. Health Connect 값이 늦게 들어와 기존 표본을 두고 더하기만 하는 변경을 여러 번 받는다.
   // 워치 값이 1초 안에 들어온 Health Connect 표본만 빠질 수 있다(FR-020).
   // 007이 보충된 심박으로 다시 계산한 구간별 inHeartRateRangeRatio도 이 묶음으로 받는다. intervals의 다른 값은 바꿀 수 없다.
-  HEART_RATE(Set.of("heartRateSamples", "intervals"), true);
+  HEART_RATE(Set.of("heartRateSamples", "intervals"), true),
+
+  // 013 케이던스 공백 보충. 워치가 끊긴 동안 잰 값을 다시 보내므로 기존 표본을 두고 더하기만 하는 변경을 여러 번 받는다.
+  CADENCE(Set.of("cadenceSamples"), true);
 
   private final Set<String> fields;
   private final boolean appendOnly;
