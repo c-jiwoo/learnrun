@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -19,12 +22,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 
@@ -52,6 +57,9 @@ data class SyncedMetricChart(
     val yAxis: ChartAxis = ChartAxis(),
     val yBands: List<ChartYBand> = emptyList(),
     val emptyText: String? = null,
+    // 제목 옆 작은 설명(단위 등)과 제목 앞 색 점·커서 값 색. null이면 그리지 않거나 기본 색이다.
+    val subtitle: String? = null,
+    val accent: ChartColor? = null,
     val valueAt: (Double) -> String?,
 ) {
     internal val hasValues: Boolean get() = series.any { line -> line.points.any { it.y != null } }
@@ -73,6 +81,8 @@ object SyncedMetricChartsTestTags {
  * - 커서가 움직이면 커서 층과 값 글자만 다시 그린다. 선은 차트 데이터가 바뀔 때만 다시 만든다.
  * - y축 글자 폭이 달라도 plot 왼쪽을 맞춰 같은 시각이 같은 세로 위치에 오게 한다.
  * - [xBands]는 모든 차트에 같이 칠하고, y 범위 띠는 차트마다 [SyncedMetricChart.yBands]로 준다.
+ * - [container]로 커서 시각 줄과 차트 하나하나를 감싼다(지표마다 카드 하나 등). 기본은 감싸지 않는다.
+ * - [chartHeight]는 차트 하나의 높이다. 기본은 `chartHeight`다.
  */
 @Composable
 fun SyncedMetricCharts(
@@ -82,6 +92,8 @@ fun SyncedMetricCharts(
     modifier: Modifier = Modifier,
     xBands: List<ChartXBand> = emptyList(),
     cursor: ChartCursorState = rememberChartCursorState(),
+    container: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
+    chartHeight: Dp = LearnRunTheme.sizes.chartHeight,
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
@@ -102,48 +114,57 @@ fun SyncedMetricCharts(
     val xAxis = remember(xRange, xFormatter) { ChartAxis(xRange, xFormatter) }
     val cursorX = remember(cursor) { { cursor.x } }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        Text(
-            text = cursor.x?.let(xFormatter) ?: stringResource(R.string.chart_cursor_hint),
-            style = typography.caption,
-            color = colors.textSecondary,
-            modifier = Modifier.testTag(SyncedMetricChartsTestTags.CURSOR_TIME),
-        )
+        container {
+            Text(
+                text = cursor.x?.let(xFormatter) ?: stringResource(R.string.chart_cursor_hint),
+                style = typography.caption,
+                color = colors.textSecondary,
+                modifier = Modifier.testTag(SyncedMetricChartsTestTags.CURSOR_TIME),
+            )
+        }
         charts.forEach { chart ->
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(chart.title, style = typography.label, color = colors.textPrimary)
-                    if (chart.hasValues) CursorValue(chart, cursor)
-                }
-                if (chart.hasValues) {
-                    LineChart(
-                        series = chart.series,
-                        contentDescription = chart.contentDescription,
-                        modifier = Modifier.testTag(SyncedMetricChartsTestTags.chart(chart.key)),
-                        xAxis = xAxis,
-                        yAxis = chart.yAxis,
-                        xBands = xBands,
-                        yBands = chart.yBands,
-                        cursorX = cursorX,
-                        showMarkers = false,
-                        describePoints = false,
-                        plotStart = plotStart,
-                    ) { plot -> CursorInput(plot, cursor) }
-                } else {
-                    Text(
-                        text = chart.emptyText ?: stringResource(R.string.chart_empty),
-                        style = typography.body,
-                        color = colors.textSecondary,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .background(colors.surface)
-                                .padding(spacing.lg)
-                                .testTag(SyncedMetricChartsTestTags.empty(chart.key)),
-                    )
+            container {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        chart.accent?.let { accent ->
+                            Box(Modifier.size(spacing.md).clip(LearnRunTheme.shapes.swatch).background(accent.resolve(colors)))
+                        }
+                        Text(chart.title, style = typography.label, color = colors.textPrimary)
+                        chart.subtitle?.let { Text(it, style = typography.caption, color = colors.textSecondary) }
+                        Spacer(Modifier.weight(1f))
+                        if (chart.hasValues) CursorValue(chart, cursor)
+                    }
+                    if (chart.hasValues) {
+                        LineChart(
+                            series = chart.series,
+                            contentDescription = chart.contentDescription,
+                            modifier = Modifier.height(chartHeight).testTag(SyncedMetricChartsTestTags.chart(chart.key)),
+                            xAxis = xAxis,
+                            yAxis = chart.yAxis,
+                            xBands = xBands,
+                            yBands = chart.yBands,
+                            cursorX = cursorX,
+                            showMarkers = false,
+                            describePoints = false,
+                            plotStart = plotStart,
+                        ) { plot -> CursorInput(plot, cursor) }
+                    } else {
+                        Text(
+                            text = chart.emptyText ?: stringResource(R.string.chart_empty),
+                            style = typography.body,
+                            color = colors.textSecondary,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(colors.surface)
+                                    .padding(spacing.lg)
+                                    .testTag(SyncedMetricChartsTestTags.empty(chart.key)),
+                        )
+                    }
                 }
             }
         }
@@ -159,8 +180,9 @@ private fun CursorValue(
     val x = cursor.x
     Text(
         text = x?.let(chart.valueAt) ?: if (x == null) "" else stringResource(R.string.chart_cursor_no_value),
-        style = LearnRunTheme.typography.label,
-        color = LearnRunTheme.colors.textStrong,
+        // 색 점이 있는 차트는 값을 그 색으로 크게 쓴다.
+        style = if (chart.accent != null) LearnRunTheme.typography.numberMedium else LearnRunTheme.typography.label,
+        color = chart.accent?.resolve(LearnRunTheme.colors) ?: LearnRunTheme.colors.textStrong,
         modifier = Modifier.testTag(SyncedMetricChartsTestTags.value(chart.key)),
     )
 }

@@ -1,22 +1,14 @@
 package com.learnrun.feature.tracking.settings
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -24,9 +16,12 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.learnrun.core.designsystem.component.LearnRunSettingsCard
+import com.learnrun.core.designsystem.component.LearnRunSettingsPage
+import com.learnrun.core.designsystem.component.LearnRunSettingsRow
+import com.learnrun.core.designsystem.component.LearnRunSwitch
 import com.learnrun.feature.tracking.R
 import com.learnrun.feature.tracking.di.TrackingScope
-import com.learnrun.feature.tracking.ui.TrackingTokens
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -82,40 +77,40 @@ object VoiceGuidanceSettingsTags {
     const val SWITCH = "voice_guidance_switch"
 }
 
-/** 설정 "목표·달리기 > 음성 안내" 화면. app 모듈이 설정 route에 붙인다. */
+/**
+ * 설정 "목표·달리기 > 음성 안내" 화면. 설정 메인에서는 같은 값을 행 스위치로 바로 바꾸고, 이 화면은 app 모듈이 route에 붙일 때 쓴다.
+ * [onBack]이 있으면 뒤로 키를 보인다.
+ */
 @Composable
 fun VoiceGuidanceSettingsRoute(
     settings: VoiceGuidanceSettings,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     val enabled by settings.enabled.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    Column(
-        modifier = modifier.fillMaxWidth().padding(TrackingTokens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(TrackingTokens.itemGap),
+    val title = stringResource(R.string.voice_guidance_title)
+    LearnRunSettingsPage(
+        title = title,
+        onBack = onBack,
+        backContentDescription = stringResource(R.string.voice_guidance_back),
+        modifier = modifier,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = TrackingTokens.minTouch),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(R.string.voice_guidance_title),
-                color = TrackingTokens.textPrimary,
-                fontSize = TrackingTokens.metricSize,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = enabled,
-                onCheckedChange = { value -> scope.launch { settings.setEnabled(value) } },
-                modifier = Modifier.testTag(VoiceGuidanceSettingsTags.SWITCH),
+        LearnRunSettingsCard {
+            LearnRunSettingsRow(
+                title = title,
+                description = stringResource(R.string.voice_guidance_description),
+                trailing = {
+                    LearnRunSwitch(
+                        checked = enabled,
+                        onCheckedChange = { value -> scope.launch { settings.setEnabled(value) } },
+                        modifier =
+                            Modifier
+                                .semantics { contentDescription = title }
+                                .testTag(VoiceGuidanceSettingsTags.SWITCH),
+                    )
+                },
             )
         }
-        Text(
-            text = stringResource(R.string.voice_guidance_description),
-            color = TrackingTokens.textSecondary,
-            fontSize = TrackingTokens.captionSize,
-        )
     }
 }

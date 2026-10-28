@@ -27,6 +27,87 @@
     <string name="run_pause">일시정지</string>
     <string name="run_resume">다시 달리기</string>
     <string name="run_finish_hold">길게 눌러 종료</string>
+    <string name="run_auto_paused">자동 일시정지</string>
+    <string name="run_distance">거리</string>
+    <string name="run_pace_target">목표</string>
+    <string name="run_pace_range">%1$s~%2$s</string>
+    <!-- 위쪽 지도. 말풍선은 지금 위치 위에 뜬다. -->
+    <string name="run_map_description">지도. 지금까지 %1$s km 달렸어요.</string>
+    <string name="run_map_now">지금 %1$s</string>
+    <string name="run_map_paused">여기서 멈췄어요</string>
+    <string name="run_map_auto_paused">자동으로 멈췄어요</string>
+    <string name="run_map_goal">%1$s 달성</string>
+    <string name="run_map_lost">%1$s에서 멈춤</string>
+    <string name="run_map_interval">%1$s %2$d / %3$d</string>
+    <string name="run_map_expand">아래로 당기면 지도를 크게 볼 수 있어요</string>
+    <string name="run_map_collapse">위로 올리면 달리기 화면으로 돌아가요</string>
+    <!-- 남은 시간 카드의 연속 구간 진행. -->
+    <string name="run_streak_goal">연속 구간 %1$d · 목표 %2$d분 연속</string>
+    <string name="run_streak_progress">이어 달린 시간 %1$s</string>
+    <string name="run_streak_progress_segment">연속 구간 %1$d · 이어 달린 시간 %2$s</string>
+    <string name="run_streak_label">연속 구간 %1$d · 이어 달린 시간</string>
+    <string name="run_streak_ends">연속 구간 %1$d은 여기서 끝나요</string>
+    <!-- 보조 지표. -->
+    <string name="run_cadence_spm">케이던스 spm</string>
+    <string name="run_cadence_target">케이던스 · 목표 %1$d</string>
+    <string name="run_best_streak">최고 연속</string>
+    <string name="run_heart_rate_none">심박 · 워치 없음</string>
+    <string name="run_distance_paused">거리 · 멈춤</string>
+    <string name="run_next_segment">다음 구간</string>
+    <!-- 페이스 카드. 범위 밖이면 목표와의 차이를 초로 알려 준다. -->
+    <string name="run_pace_target_range">목표 %1$s</string>
+    <string name="run_pace_slow_down">%1$d초 늦춰요</string>
+    <string name="run_pace_speed_up">%1$d초 당겨요</string>
+    <string name="run_pace_interval_target">빠른 구간 목표</string>
+    <string name="run_pace_waiting">--\'--\"</string>
+    <string name="run_pace_waiting_tag">신호 대기</string>
+    <string name="run_pace_waiting_gauge">신호가 돌아오면 다시 재요</string>
+    <!-- 지도 위 마지막 음성 안내 말풍선. -->
+    <string name="run_voice_muted">코칭 음성을 껐어요</string>
+    <string name="run_voice_fast">조금 빨라요</string>
+    <string name="run_voice_cadence">발걸음이 느려졌어요, 박자에 맞춰요</string>
+    <string name="run_voice_interval">%1$s %2$d분 시작해요</string>
+    <string name="run_coaching_mute">코칭 음성 끄기</string>
+    <string name="run_coaching_unmute">코칭 음성 켜기, 지금 꺼져 있어요</string>
+    <string name="run_gps_weak_title">GPS 신호가 약해요</string>
+    <string name="run_gps_weak_body">거리는 메우지 않고, 이 구간은 판정에서 빼요</string>
+    <!-- 일시정지 카드. -->
+    <string name="run_paused_manual">직접 멈춤</string>
+    <string name="run_paused_for">멈춘 지</string>
+    <string name="run_paused_manual_title">잠깐 멈췄어요</string>
+    <string name="run_paused_auto_title">멈춰서 기록도 멈췄어요</string>
+    <string name="run_paused_notice_title">다시 달리면 새 구간이에요</string>
+    <string name="run_paused_manual_notice">연속 구간 %1$d가 0분부터 다시 시작돼요. 기록 도전은 %2$d분을 한 번에 이어 달려야 승급해요.</string>
+    <string name="run_paused_auto_notice">시속 3km 넘게 3초 달리면 알아서 다시 재요. 자동으로 멈춰도 연속 구간은 끊겨서, 연속 구간 %1$d가 0분부터 시작돼요.</string>
+    <!-- 목표 도달 카드. -->
+    <string name="run_goal_tag">목표 달성</string>
+    <string name="run_goal_title">목표를 채웠어요!</string>
+    <string name="run_goal_body">%1$d분을 한 번에 이어 달렸어요. 끝낼 때까지 기록은 계속 남아요.</string>
+    <string name="run_goal_streak">연속 달성</string>
+    <string name="run_distance_km">거리 km</string>
+    <string name="run_goal_recording">지금도 기록 중 · 경과</string>
+    <string name="run_goal_note">더 달려도 통과 판정은 %1$d분 구간까지만 해요.</string>
+    <string name="run_goal_finish">길게 눌러 끝내고 결과 보기</string>
+    <string name="run_continue">계속 달리기</string>
+    <!-- 목표 전 종료 확인. -->
+    <string name="run_end_title">아직 목표 전이에요</string>
+    <string name="run_end_body_prefix">"지금 끝내면 "</string>
+    <string name="run_end_body_emphasis">목표 미달</string>
+    <string name="run_end_body_suffix">로 저장돼요. 기록 도전은 %1$d분을 한 번에 이어 달려야 승급해요.</string>
+    <string name="run_end_goal">목표 %1$s</string>
+    <string name="run_end_left">%1$s만 더 이어 달리면 돼요</string>
+    <string name="run_end_status">확인하는 동안에도 기록은 이어져요. 목표 미달이면 이번 경험치는 없어요.</string>
+    <string name="run_end_hold">길게 눌러 끝내기</string>
+    <string name="run_minutes_seconds">%1$d분 %2$d초</string>
+    <string name="run_minutes">%1$d분</string>
+    <string name="run_seconds">%1$d초</string>
+    <!-- 위치 끊김. -->
+    <string name="run_lost_title">위치를 잃어\n기록을 멈췄어요</string>
+    <string name="run_lost_body">위치 서비스가 꺼졌어요. 그때까지 달린 기록은 저장했어요.</string>
+    <string name="run_lost_moving">이동 시간</string>
+    <string name="run_lost_note">최고 연속이 %1$s이라 목표 %2$d분에 못 미쳐요. 이번 기록은 목표 미달로 저장돼요.</string>
+    <string name="run_lost_result">결과 보기</string>
+    <string name="run_lost_settings">위치 설정 열기</string>
     <string name="run_recovery_title">이어서 달릴까요?</string>
     <string name="run_recovery_message">앱이 꺼진 동안은 기록하지 않았어요. %1$s km에서 이어 가요.</string>
     <string name="run_recovery_resume">이어 달리기</string>
@@ -39,15 +120,20 @@
     <string name="run_notice_close">닫기</string>
     <!-- 음성 안내 설정(FR-022). -->
     <string name="voice_guidance_title">음성 안내</string>
+    <string name="voice_guidance_back">설정으로 돌아가기</string>
     <string name="voice_guidance_description">끄면 구간·페이스 안내를 말하지 않아요. 기록과 판정은 그대로예요.</string>
     <!-- 페이스 게이지(FR-017). 색과 함께 라벨로도 구분한다. -->
     <string name="pace_slow">느림</string>
     <string name="pace_in_range">목표 범위</string>
     <string name="pace_fast">빠름</string>
+    <string name="pace_slow_tag">느려요</string>
+    <string name="pace_fast_tag">빨라요</string>
     <!-- 메트로놈(FR-027·FR-028). -->
     <string name="metronome_title">메트로놈</string>
     <string name="metronome_target">목표 %1$d SPM</string>
     <string name="metronome_turn_on">켜기</string>
     <string name="metronome_turn_off">끄기</string>
+    <string name="metronome_turn_on_description">메트로놈 켜기, 목표 %1$d SPM</string>
+    <string name="metronome_turn_off_description">메트로놈 끄기, 목표 %1$d SPM</string>
     <string name="metronome_suggestion">발걸음이 느려졌어요. 메트로놈을 켜 볼까요?</string>
 </resources>
