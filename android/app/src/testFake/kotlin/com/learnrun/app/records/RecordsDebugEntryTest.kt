@@ -59,13 +59,13 @@ class RecordsDebugEntryTest {
         assertTrue(launcher.activityInfo.exported)
         assertEquals("나의 기록 테스트", activity.title.toString())
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("이번 주 4/3회 완료").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("이번 주 4/3회 완료").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         compose.onNodeWithTag("records_home").assertIsDisplayed()
         compose.onNodeWithText("나의 기록").assertIsDisplayed()
         compose.onAllNodesWithText("이번 주 4/3회 완료")[0].assertIsDisplayed()
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("1회 평균 거리").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("1회 평균 거리").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         compose.onNodeWithTag("records_home").performScrollToNode(hasTestTag("records_week_card"))
         compose.onNodeWithTag("records_week_card").assertIsDisplayed()
