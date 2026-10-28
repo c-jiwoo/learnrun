@@ -14,6 +14,11 @@ services:
     group_add:
       - "${DOCKER_GID:-988}"
     env_file: jenkins.env
+    # 빌드(Android Gradle 최대 4g, Kotlin 데몬, 서버 Gradle, web next build)가 서버 메모리를 다 쓰면 커널 OOM이 API 서버·DB까지
+    # 멈춘다(2026-10-28 13:09·13:58 KST). Jenkins 안에서만 터지게 9g로 묶는다. 서버 15.4GB 중 API 서버·DB·관측·어드민 웹·OS 몫
+    # 약 3.5GB와 여유 약 3GB를 남긴 값이다. swap도 같은 값이라 넘으면 바로 컨테이너 안 프로세스가 OOM으로 끝난다.
+    mem_limit: 9g
+    memswap_limit: 9g
     environment:
       JAVA_OPTS: "-Djenkins.install.runSetupWizard=false -Xmx2g"
       JENKINS_OPTS: "--httpListenAddress=100.117.255.125 --httpPort=8081 --prefix=/jenkins"
