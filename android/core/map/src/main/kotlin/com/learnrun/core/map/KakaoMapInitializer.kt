@@ -1,18 +1,14 @@
-package com.learnrun.feature.report.route
+package com.learnrun.core.map
 
 import android.content.Context
 import android.os.Build
 import com.kakao.vectormap.KakaoMapSdk
-import com.learnrun.core.map.KakaoMapConfig
 
-// 카카오맵 SDK 초기화(research 5절). 앱 시작 때 LearnRunApplication이 한 번 부른다.
+// 카카오맵 SDK 초기화(009 research 5절). 앱 시작 때 LearnRunApplication이 한 번 부른다.
 // 사용 플래그(KAKAO_MAP_ENABLED, release는 false 고정)가 꺼져 있거나, 앱 키가 비었거나, 기기 ABI가 SDK 지원 대상이 아니면 부르지 않는다.
-// 이때 경로 지도는 RouteCanvas로 그린다(RouteMapSelector, T084).
+// 이때 결과 화면은 RouteCanvas, 달리기 화면은 지도 배경 없는 실제 경로로 그린다.
 object KakaoMapInitializer {
-    // SDK가 네이티브 라이브러리를 이 두 ABI로만 낸다. x86_64 에뮬레이터에서는 초기화하지 않는다.
-    internal val SUPPORTED_ABIS = setOf("armeabi-v7a", "arm64-v8a")
-
-    // init이 성공했는지. RouteMapSelector가 카카오맵을 쓸지 고를 때 본다.
+    // init이 성공했는지. KakaoMapAvailability가 카카오맵을 쓸지 고를 때 본다.
     @Volatile
     var isInitialized: Boolean = false
         private set
@@ -35,8 +31,8 @@ object KakaoMapInitializer {
         sdkInit: (String) -> Unit,
     ): Boolean {
         val key = appKey.trim()
-        if (!enabled || key.isEmpty() || abis.none { it in SUPPORTED_ABIS }) return false
-        // 네이티브 라이브러리 로드 실패 등으로 앱 시작이 막히지 않게 한다. 실패하면 RouteCanvas로 그린다.
+        if (!enabled || key.isEmpty() || !KakaoMapAvailability.supportsAbi(abis)) return false
+        // 네이티브 라이브러리 로드 실패 등으로 앱 시작이 막히지 않게 한다. 실패하면 지도 배경 없는 그림으로 그린다.
         return runCatching { sdkInit(key) }.isSuccess
     }
 }
