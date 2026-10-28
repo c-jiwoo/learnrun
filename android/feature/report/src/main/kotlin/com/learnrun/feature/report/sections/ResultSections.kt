@@ -2,16 +2,27 @@ package com.learnrun.feature.report.sections
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
@@ -91,7 +102,10 @@ fun FatigueSlotSection(
     }
 }
 
-/** 010 AI 한 줄 피드백("코치 한마디"). HIDDEN·EXPIRED는 접고, WAITING은 작은 대기 표시만, READY는 1~2문장. */
+/**
+ * 010 AI 한 줄 피드백("코치 한마디"). 대기와 완료는 같은 크기를 쓰고 HIDDEN·EXPIRED는 접는다.
+ * 대기는 작은 대기 표시, 완료는 1~2문장이다.
+ */
 @Composable
 fun AiFeedbackSlotSection(
     slot: AiFeedbackSlot?,
@@ -107,14 +121,17 @@ fun AiFeedbackSlotSection(
                 icon = DesignR.drawable.ic_lucide_clock,
                 label = stringResource(R.string.report_coach_ai),
                 tone = CoachTone.VIOLET,
-                modifier = modifier,
+                modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK),
             ) {
-                Text(
-                    text = stringResource(R.string.report_ai_waiting),
-                    modifier = Modifier.testTag(ResultSectionTestTags.AI_FEEDBACK),
-                    style = LearnRunTheme.typography.bodySmall,
-                    color = LearnRunTheme.colors.textSecondary,
-                )
+                FixedAiFeedbackContent {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                        Text(
+                            text = stringResource(R.string.report_ai_waiting),
+                            style = LearnRunTheme.typography.bodySmall,
+                            color = LearnRunTheme.colors.textSecondary,
+                        )
+                    }
+                }
             }
         }
 
@@ -125,11 +142,46 @@ fun AiFeedbackSlotSection(
                 tone = CoachTone.VIOLET,
                 modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK),
             ) {
-                slot.sentences.forEach { SectionBody(it) }
+                FixedAiFeedbackContent {
+                    Column(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
+                    ) {
+                        slot.sentences.forEach { SectionBody(it) }
+                    }
+                }
             }
         }
     }
 }
+
+/**
+ * 010 계약의 최대 2문장·각 60자와 반응 버튼을 먼저 측정해 자리를 확보한다. 예약용 내용은 배치하지 않는다.
+ * 기준 문장은 공백 없는 60자다. 한국어는 음절 사이에서도 줄을 바꾸므로 띄어 쓴 60자는 이보다 줄이 늘지 않는다
+ * (`ResultSectionsTest`가 좁은 화면·큰 글씨에서 띄어 쓴 두 문장이 카드 안에 다 들어가는지 확인한다).
+ * 화면 폭·글꼴 배율이 같으면 실제 문장 길이와 무관하게 높이가 같고, 폭·배율이 바뀌면 다시 잰다. 그래도 넘치는 내용은 높이를 바꾸지 않고 안에서 스크롤한다.
+ * SubcomposeLayout은 intrinsic 측정을 지원하지 않으므로 `IntrinsicSize`를 쓰는 부모 안에 넣지 않는다.
+ */
+@Composable
+private fun FixedAiFeedbackContent(content: @Composable () -> Unit) {
+    val spacing = LearnRunTheme.spacing
+    SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+        val reserved =
+            subcompose("reservation") {
+                Column(Modifier.fillMaxWidth().clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    repeat(AI_MAX_SENTENCES) { SectionBody(AI_REFERENCE_SENTENCE) }
+                    LearnRunTextButton(text = stringResource(R.string.report_ai_helpful), onClick = {}, enabled = false)
+                }
+            }.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        val height = constraints.constrainHeight(reserved.height)
+        val visible = subcompose("content", content).single().measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(visible.width, height) { visible.placeRelative(0, 0) }
+    }
+}
+
+private const val AI_MAX_SENTENCES = 2
+private const val AI_MAX_SENTENCE_LENGTH = 60
+private val AI_REFERENCE_SENTENCE = "가".repeat(AI_MAX_SENTENCE_LENGTH)
 
 /** 012 XP 적립. 결과 머리 섬 노드 옆 보라 알약 "+N XP". 없으면 그리지 않는다. */
 @Composable

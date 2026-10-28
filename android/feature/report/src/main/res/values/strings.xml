@@ -93,6 +93,7 @@
     <string name="report_fatigue_title">피로 구간</string>
     <string name="report_fatigue_pending">피로 신호를 확인하고 있어요.</string>
     <string name="report_ai_waiting">한 줄 피드백을 기다리고 있어요.</string>
+    <string name="report_ai_helpful">도움이 됐어요</string>
     <string name="report_xp">+%1$d XP</string>
 
     <!-- 다음에 고칠 점·다음 달리기 추천(FR-017·FR-020·FR-021). 문구(report.fix.*·report.recommend.*)는 checkCoachPhrases가 검사하는 core:domain ReportPhrases에 있다. -->
