@@ -29,6 +29,7 @@ class WatchAccountDeletionCoordinatorTest {
     private val reconnects = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     private val sentTo = mutableListOf<String>()
     private var node: String? = WatchScenarios.NODE_ID
+    private val pendingChanges = mutableListOf<Boolean>()
 
     private fun TestScope.coordinator() =
         WatchAccountDeletionCoordinator(
@@ -45,6 +46,7 @@ class WatchAccountDeletionCoordinatorTest {
             reconnects = reconnects,
             clock = clock,
             scope = backgroundScope,
+            onPendingChanged = { pendingChanges += it },
         )
 
     private fun commandsReceived() = layer.receivedByWatch.filterIsInstance<DeleteAccountData>()
@@ -119,5 +121,70 @@ class WatchAccountDeletionCoordinatorTest {
             coordinator.onAccountDeleted()
 
             assertEquals(1, store.all().size)
+        }
+
+    @Test
+    fun `대기 요청이 생기면 백그라운드 재시도를 켜고 ACK로 모두 끝나면 끈다`() =
+        runTest {
+            layer.connect()
+            layer.autoAck = false
+            val coordinator = coordinator()
+            coordinator.install()
+            runCurrent()
+            assertEquals(listOf(false), pendingChanges)
+
+            coordinator.onAccountDeleted()
+            runCurrent()
+            assertEquals(listOf(false, true), pendingChanges)
+
+            coordinator.onAck(AccountDeletionAck(store.all().single().deletionRequestId))
+            runCurrent()
+            assertEquals(listOf(false, true, false), pendingChanges)
+        }
+
+    @Test
+    fun `프로세스가 다시 떠도 남은 요청이 있으면 백그라운드 재시도를 다시 켠다`() =
+        runTest {
+            coordinator().onAccountDeleted()
+            runCurrent()
+
+            coordinator().install()
+            runCurrent()
+
+            assertEquals(listOf(true), pendingChanges)
+        }
+
+    @Test
+    fun `백그라운드 재시도는 다시 보내고 ACK를 기다려 끝났는지 돌려준다`() =
+        runTest {
+            coordinator().onAccountDeleted()
+            runCurrent()
+            val id = store.all().single().deletionRequestId
+
+            // 워치가 연결돼 ACK하면 기다리던 재시도가 끝난다.
+            layer.connect()
+            val coordinator = coordinator()
+            coordinator.install()
+            runCurrent()
+            assertTrue(coordinator.retryInBackground(Duration.ofSeconds(30)))
+            assertEquals(DeleteAccountData(id), commandsReceived().last())
+            assertTrue(store.all().isEmpty())
+            // 남은 요청이 없으면 보내지 않고 끝난 것으로 본다.
+            assertTrue(coordinator.retryInBackground(Duration.ofSeconds(30)))
+            assertEquals(1, commandsReceived().size)
+        }
+
+    @Test
+    fun `백그라운드 재시도 중 ACK가 없으면 기다린 뒤 남은 요청이 있다고 돌려준다`() =
+        runTest {
+            layer.connect()
+            layer.autoAck = false
+            val coordinator = coordinator()
+            coordinator.onAccountDeleted()
+            runCurrent()
+
+            assertFalse(coordinator.retryInBackground(Duration.ofSeconds(30)))
+            assertTrue(coordinator.hasPending())
+            assertEquals(2, commandsReceived().size)
         }
 }
