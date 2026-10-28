@@ -12,7 +12,7 @@
 | `cd android && ./gradlew :core:data:assembleFakeDebugAndroidTest :app:assembleFakeDebugAndroidTest ktlintCheck lint --write-locks` | 통과. androidTest APK 두 개 컴파일, ktlint·lint 위반 0 |
 | `cd android && ./gradlew build checkCoachPhrases :feature:foundation:assembleDebugAndroidTest` | 통과. JVM·Robolectric 테스트 583개 모두 통과(건너뜀 0). `checkCoachPhrases`는 "코치 규칙 1.0.0: 문구 0개, 실패 0건, 경고 0건" |
 
-`src/androidTest` 테스트(`SignupFlowTest`, `PermissionFlowScreenTest`, `BatteryGuideTest`, `LearnRunDatabaseMigrationTest`, `OfflineSyncLatencyTest`)는 컴파일만 했고 실행하지 않았다. Robolectric 테스트는 `@Config(sdk = [36])`로 돌렸다(아래 어긋난 점 참고).
+`src/androidTest` 테스트(`SignupFlowTest`, `PermissionFlowScreenTest`, `BatteryGuideTest`, `LearnRunDatabaseMigrationTest`, `OfflineSyncLatencyTest`)는 컴파일만 했고 실행하지 않았다. 기기 실행 결과는 아래 [T142 기기 androidTest](#t142-기기-androidtest)에 있다. Robolectric 테스트는 `@Config(sdk = [36])`로 돌렸다(아래 어긋난 점 참고).
 
 ## 표 읽는 법
 
@@ -91,6 +91,63 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 | T134 | 컴파일만 | `OfflineSyncLatencyTest`: 오프라인에서 run 3개를 끝내며 바로 보내기를 실패시켜 RETRY·backoff를 만들고, 앱 재실행을 흉내 낸 뒤 연결 복구부터 SYNCED까지를 실제 시계로 잰다. 서버 유실 0도 확인한다. Doze·강제 중지 측정 방법은 파일 주석에 적음 |
 | T141 | 확인 | Jenkins(EC2, Docker socket 연결, MR !118 build #26, 최신 `dev`를 합친 상태)에서 `./gradlew spotlessCheck test`를 돌렸다. `FoundationContractTest` 8개·`FoundationSyncIntegrationTest` 9개 모두 통과(건너뜀 0). 서버 테스트 전체는 379개 중 실패 1개(`GoldenSyncAcceptanceTest`, KEEP 예약의 `selectedFirstGoal` 축 검사 문제로 별도 작업에서 고침). 처음에는 두 번째로 도는 Testcontainers 클래스가 전부 `CannotGetJdbcConnectionException`으로 실패했다. `@Container`가 컨테이너를 클래스마다 내렸다 띄우는데 Spring test context는 캐시돼 첫 컨테이너 포트를 계속 썼기 때문이다. `PostgresIntegrationTest`가 컨테이너를 JVM당 한 번만 띄우게 고쳤다 |
 
+## T142 기기 androidTest
+
+2026-10-28에 기기 두 대에서 001 androidTest 6종을 돌렸다.
+
+| 기기 | 사양 |
+| --- | --- |
+| 에뮬레이터 | AVD `learnrun_s25plus`, Android 36, 1080×2340, 450dpi |
+| 실기기 | Galaxy S24+ (SM-S926N), Android 17, 1080×2340 |
+
+**처음 결과**
+
+| 테스트 | 에뮬레이터 | 실기기 |
+| --- | --- | --- |
+| `SignupFlowTest` | 4개 중 1개 실패(`nicknameMustBeTwoToTwelveCharacters`) | 실행 불가(Espresso) |
+| `PermissionFlowScreenTest` | 통과 | 실행 불가(Espresso) |
+| `BatteryGuideTest` | 5개 중 1개 실패(`laterSavesSeenAndSettingsReopensGuide`) | 실행 불가(Espresso) |
+| `ConsentSettingsTest` | 통과 | 실행 불가(Espresso) |
+| `LearnRunDatabaseMigrationTest` | 10개 중 1개 실패(`schema1OpensWithAppBuilder`) | 10개 중 1개 실패(같은 테스트) |
+| `OfflineSyncLatencyTest` | 통과 | 통과 |
+
+**실기기 수동 확인**: `fakeDebug` 앱을 새로 빌드해 설치하고 `pm clear` 뒤 가입부터 봤다. 화면 캡처는 `/home/ssafy/.claude/jobs/047c2e00/tmp/shots/`에 있다(레포 밖).
+
+| 확인 | 결과 | 캡처 |
+| --- | --- | --- |
+| 닉네임 1자 → "다음" | "닉네임은 2~12자로 정해 주세요." 표시 | `03-nickname-1char.png` |
+| 닉네임 13자 → "다음" | 같은 문구 표시 | `04-nickname-13char.png` |
+| 닉네임 8자 → "다음" | 생년월일 화면으로 이동 | `05-birthdate.png` |
+| 19950301 → 필수 동의 → 가입하기 | 가입 뒤 온보딩 화면 | `06-consent.png`, `07-after-signup.png` |
+| 설정 → 아래로 스크롤 → "기록이 끊겨요" | 배터리 안내 열림 | `09-settings-scrolled.png`, `10-battery-guide.png` |
+| "나중에" → 다시 "기록이 끊겨요" | 설정으로 돌아갔다가 안내가 다시 열림 | `11-after-later.png`, `12-battery-reopen.png` |
+| `am force-stop` 뒤 다시 실행 | 로그인 유지, 계정 DB를 열고 온보딩 화면 복원, `logcat -b crash` 비어 있음 | `13-relaunch.png` |
+
+**고친 것**
+
+- `SignupFlowTest`: 앱 문제가 아니라 테스트 문제였다. 에뮬레이터 캡처에서도 오류 문구는 보였다. 오류 문구는 `OutlinedTextField`의 `supportingText`라 입력란 node(`MergeDescendants`)에 합쳐지는데, 합친 tree(기본값)에서 태그로 찾으면 `assertIsDisplayed`가 실패했다. 합치기 전 tree(`useUnmergedTree = true`)에서 찾고, 문구 내용까지 확인하게 고쳤다.
+- `BatteryGuideTest`: 테스트가 `PermissionSettingsSection`만 따로 그리는데 스크롤 부모가 없어 `performScrollTo`가 실패했다. 앱의 `PermissionSettingsRoute`도 section을 스크롤 없는 `Column`에 바로 그리므로 `performScrollTo`를 뺐다.
+- `LearnRunDatabaseMigrationTest`: 앱 builder(`UserDatabaseProvider`)는 1→17 경로가 다 있었다. 테스트 안에 따로 적은 수동 migration 목록에서 011이 더한 `MIGRATION_10_11`·`11_12`·`12_13`이 빠져 1→17 경로가 끊겼다(011 커밋 `b4aba848` S011-P2-T011, `86c7ad86` S011-P2-T017, `d27fd803` S011-U1-T025는 provider에만 넣었다). 목록을 `LearnRunMigrations.ALL` 하나로 모아 provider와 테스트가 같이 쓰게 했다. 같은 회귀를 JVM에서 잡도록 `LearnRunMigrationsTest`(Robolectric, schema 1 JSON으로 만든 DB를 앱 목록으로 최신 version까지 연다)를 더했다. 목록에서 migration 하나를 빼면 이 테스트가 같은 "A migration from 1 to 17 was required but not found"로 실패하는 것도 확인했다.
+
+**최종 결과**
+
+| 테스트 | 에뮬레이터 | 실기기 |
+| --- | --- | --- |
+| `SignupFlowTest` | 4/4 통과 | 실행 불가(Espresso) |
+| `PermissionFlowScreenTest` | 3/3 통과 | 실행 불가(Espresso) |
+| `BatteryGuideTest` | 5/5 통과 | 실행 불가(Espresso) |
+| `ConsentSettingsTest` | 6/6 통과 | 실행 불가(Espresso) |
+| `LearnRunDatabaseMigrationTest` | 10/10 통과 | 10/10 통과 |
+| `OfflineSyncLatencyTest` | 통과 | 통과 |
+
+**SC-006 실측**(`OfflineSyncLatencyTest`, run 3개, 연결 복구부터 SYNCED까지, logcat `SC006`): 에뮬레이터 1092ms, 실기기 1189ms·1230ms. 고친 뒤 마지막 실행은 에뮬레이터 1133ms, 실기기 1179ms. 5분 기준 안이다.
+
+**Doze·강제 중지 지연**: 미측정. `fakeDebug`는 서버가 앱 안의 `FakeFoundationApi`라 네트워크를 끊어도 전송이 실패하지 않아서 "연결 복구 → SYNCED" 지연을 만들 수 없다. 실제 서버로 가는 `serverDebug`(T143, 실제 OAuth 필요)에서 다음 방법으로 잰다.
+- Doze: 오프라인에서 run을 끝냄 → `adb shell dumpsys deviceidle force-idle` → 비행기 모드 해제 → `adb shell dumpsys deviceidle unforce`. 해제 시각과 `adb logcat -s WM-WorkerWrapper`의 SyncWorker 실행 시각 차이, 그리고 run이 SYNCED가 된 시각을 적는다.
+- 강제 중지: 오프라인에서 run을 끝냄 → `adb shell am force-stop com.learnrun` → 연결 복구. 사용자가 앱을 다시 열 때까지 WorkManager가 돌지 않으므로 재실행 시각부터 SYNCED까지를 따로 적는다.
+
+**Android 17 Espresso**: 실기기(Android 17)에서는 Compose 테스트 4종이 시작하자마자 Espresso가 `InputManager.getInstance`를 찾지 못해 실패한다. 앱 문제가 아니라 테스트 라이브러리가 Android 17을 아직 지원하지 않아서다. 그래서 Compose 테스트는 에뮬레이터 결과로 갈음했다. Espresso·Compose UI test 버전을 올리는 작업은 따로 해야 한다.
+
 ## 어긋난 점
 
 - **accountHint 원천 값**: T089는 "계정 생성 때 `accountHint` 원천 무작위 값 저장"인데, 구현은 원천 값을 저장하지 않고 SHA-256 앞 16자만 `users.account_hint`에 둔다(US1에서 정함, data-model 1절과 맞음). T132 검사도 이 기준이다. tasks.md T089 문구를 고쳐야 한다.
@@ -109,8 +166,8 @@ API 28·33·34 에뮬레이터에서 돌려야 하는데 에뮬레이터가 없�
 
 남은 확인은 tasks.md T137~T143(Jira 변경 Task)과 research 9절 "확인 필요" 항목으로 추적한다. EC2·에뮬레이터·실제 OAuth client가 준비되면 진행한다.
 
-- 에뮬레이터(API 28·33·34)에서 `:feature:foundation:connectedDebugAndroidTest`, `:core:data:connectedFakeDebugAndroidTest`, `:app:connectedFakeDebugAndroidTest` 실행
+- 에뮬레이터(API 28·33·34)에서 `:feature:foundation:connectedDebugAndroidTest`, `:core:data:connectedFakeDebugAndroidTest`, `:app:connectedFakeDebugAndroidTest` 실행. Android 36 에뮬레이터·Android 17 실기기는 T142에서 확인
 - ~~Docker로 Testcontainers 테스트(`FoundationContractTest`, `FoundationSyncIntegrationTest`) 실행~~ — T141에서 Jenkins로 확인(위 Phase 9 추가 검사)
 - Google OAuth client를 받아 `serverDebug`로 1-1·1-3·1-6 실제 왕복
-- `OfflineSyncLatencyTest` 실행과 Doze·강제 중지 지연 기록
-- 5-4·5-6의 기기 화면 흐름(`ConsentSettingsTest`)
+- ~~`OfflineSyncLatencyTest` 실행~~ — T142에서 확인. Doze·강제 중지 지연은 `serverDebug`(T143)에서 측정
+- ~~5-4·5-6의 기기 화면 흐름(`ConsentSettingsTest`)~~ — T142에서 에뮬레이터로 확인

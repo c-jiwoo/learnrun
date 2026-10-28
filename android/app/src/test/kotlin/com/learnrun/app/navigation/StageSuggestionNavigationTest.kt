@@ -30,7 +30,8 @@ import java.time.LocalDate
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = android.app.Application::class)
+// 기본 Robolectric 화면(320×470dp)은 실제 폰보다 작아 홈 아래 안내 카드가 섬 노드를 덮는다. 섬을 눌러 단계 시트를 열 수 있게 폰 크기로 띄운다.
+@Config(sdk = [36], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
 class StageSuggestionNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
@@ -48,10 +49,12 @@ class StageSuggestionNavigationTest {
             marker.publish(marker.plan.copy(version = 100, reselectionRequired = true))
         }
         assertSuggestion()
-        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("4/3", substring = true)
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
         composeRule.runOnIdle { assertEquals(1, marker.calls.size) }
 
+        // 출발은 지금 단계 섬을 눌러 연 단계 시트 안에 있다. 시트에서 이번 주 5번째 회차임을 함께 본다.
+        composeRule.onNodeWithTag("stage_node_current").performClick()
+        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("5번째", substring = true)
         composeRule.onNodeWithTag("stage_start_run").performScrollTo().performClick()
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("5", substring = true)

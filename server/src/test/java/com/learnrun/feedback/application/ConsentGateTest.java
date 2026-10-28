@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.learnrun.consent.ConsentKind;
+import com.learnrun.consent.ConsentSamples;
 import com.learnrun.run.RunSamples;
 import com.learnrun.support.AuthTestConfig;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
@@ -31,7 +32,7 @@ class ConsentGateTest extends EmbeddedPostgresIntegrationTest {
   private static final Instant AGREED_AT = Instant.parse("2026-10-20T00:00:00Z");
   private static final Instant STARTED_AT = Instant.parse("2026-10-26T22:00:00Z");
   private static final Instant NOW = Instant.parse("2026-11-02T00:00:00Z");
-  private static final String SEED_VERSION = "1.0.0";
+  private static final String SEED_VERSION = "1.1.0";
 
   @Autowired ConsentGate gate;
   @Autowired MutableClock clock;
@@ -45,7 +46,7 @@ class ConsentGateTest extends EmbeddedPostgresIntegrationTest {
   void removeAddedDocuments() {
     // 동의 행이 문구를 FK로 참조하므로 계정을 먼저 지운다. seed 문구는 남긴다.
     jdbc.execute("DELETE FROM users");
-    jdbc.update("DELETE FROM consent_documents WHERE text_version <> ?", SEED_VERSION);
+    jdbc.update(ConsentSamples.MIGRATION_SEEDS_ONLY);
   }
 
   @Test
@@ -115,7 +116,7 @@ class ConsentGateTest extends EmbeddedPostgresIntegrationTest {
     UUID run = insertRun(account.userId(), consent);
     jdbc.update(
         "INSERT INTO consent_documents (kind, text_version, effective_at, required_for_signup, body)"
-            + " VALUES ('AI_FEEDBACK', '1.1.0', ?, true, '테스트 문구 1.1.0')",
+            + " VALUES ('AI_FEEDBACK', '1.2.0', ?, true, '테스트 문구 1.2.0')",
         STARTED_AT.plusSeconds(3_600).atOffset(ZoneOffset.UTC));
 
     assertDenied(gate.check(account.userId(), run), "CONSENT_RECONSENT_REQUIRED");

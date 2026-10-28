@@ -128,8 +128,11 @@ public abstract class EmbeddedPostgresSpringTest {
     return json(call(MockMvcRequestBuilders.post(API + "/auth/challenges")));
   }
 
+  /** 지금 효력이 있는 AI_FEEDBACK 동의 문구 버전(V36, S15P31E104-279). 가입은 현재 버전으로만 받는다. */
+  protected static final String AI_CONSENT_VERSION = "1.1.0";
+
   protected Map<String, Object> signup() {
-    return signup("러너", "1990-03-07", true, false, "1.0.0");
+    return signup("러너", "1990-03-07", true, false, AI_CONSENT_VERSION);
   }
 
   protected Map<String, Object> signup(

@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.engagement.StreakSummary
+import com.learnrun.core.designsystem.R as DesignR
 
 object EngagementSummaryHeaderTestTags {
     const val TOTAL_XP = "engagement_summary_total_xp"
@@ -40,7 +41,7 @@ fun EngagementSummaryHeader(
     ) {
         SummaryTile(label = stringResource(R.string.engagement_total_xp_label)) {
             Icon(
-                painter = painterResource(R.drawable.ic_engagement_zap),
+                painter = painterResource(DesignR.drawable.ic_lucide_zap),
                 contentDescription = null,
                 tint = LearnRunTheme.colors.warning,
                 modifier = Modifier.size(LearnRunTheme.sizes.icon),
@@ -58,9 +59,9 @@ fun EngagementSummaryHeader(
             labelModifier = Modifier.testTag(EngagementSummaryHeaderTestTags.BEST_STREAK),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_engagement_flame),
+                painter = painterResource(DesignR.drawable.ic_lucide_flame),
                 contentDescription = null,
-                tint = LearnRunTheme.colors.cautionText,
+                tint = LearnRunTheme.colors.danger.end,
                 modifier = Modifier.size(LearnRunTheme.sizes.icon),
             )
             Text(

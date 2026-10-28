@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -32,7 +34,8 @@ import org.robolectric.annotation.Config
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = android.app.Application::class)
+// 기본 Robolectric 화면(320×470dp)은 실제 폰보다 작아 홈 아래 안내 카드가 섬 노드를 덮는다. 섬을 눌러 단계 시트를 열 수 있게 폰 크기로 띄운다.
+@Config(sdk = [36], application = android.app.Application::class, qualifiers = "w411dp-h891dp")
 class StageHomeNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
@@ -67,7 +70,8 @@ class StageHomeNavigationTest {
 
         composeRule.runOnIdle { reader.publish(readyStagePlan()) }
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("5", substring = true)
-        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("0/3", substring = true)
+        openSheet("stage_node_current")
+        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("1번째", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("20", substring = true)
     }
 
@@ -78,7 +82,9 @@ class StageHomeNavigationTest {
         composeRule.runOnIdle { reader.publish(readyStagePlan(completedRuns = 2, current = 6)) }
 
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("6", substring = true)
-        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("2/3", substring = true)
+        // 오늘 추천 회차(기록 도전) 섬을 눌러 단계 시트를 연다.
+        openSheet("stage_node_next")
+        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("3번째", substring = true)
         composeRule.onNodeWithTag("stage_next_kind").assertTextContains("기록 도전", substring = true)
         composeRule.onNodeWithTag("stage_next_goal").assertTextContains("24", substring = true)
     }
@@ -123,7 +129,7 @@ class StageHomeNavigationTest {
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_fatigue_2").performScrollTo().performClick()
         composeRule.onNodeWithTag("checkin_confirm").performScrollTo().performClick()
-        composeRule.onNodeWithText("뒤로").performClick()
+        composeRule.onNodeWithContentDescription("뒤로").performClick()
         openStageStart()
         composeRule.onNodeWithTag("stage_selection_challenge").assertIsSelected()
         composeRule.onNodeWithTag("checkin_pain_no").performScrollTo().assertIsSelected()
@@ -193,6 +199,7 @@ class StageHomeNavigationTest {
     fun `최고 단계 실력 재기는 기존 재측정 진입을 거쳐 재측정 준비로 간다`() {
         show(FakeTodayRunPlanReader(maximumStagePlan()))
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("60", substring = true)
+        openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_start_run").assertIsEnabled()
         openStageStart()
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsEnabled().assertIsSelected()
@@ -210,6 +217,7 @@ class StageHomeNavigationTest {
     fun `120분 상한에서도 홈과 현재 단계 유지 선택이 열려 있다`() {
         show(FakeTodayRunPlanReader(maximumStagePlan(firstStage = 1, firstDurationMs = 7_140_000)))
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("2", substring = true)
+        openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_start_run").assertIsEnabled()
         openStageStart()
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsEnabled().assertIsSelected()
@@ -249,7 +257,14 @@ class StageHomeNavigationTest {
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route) }
     }
 
+    // 홈 출발은 섬 노드를 눌러 연 단계 시트 안에 있다.
+    private fun openSheet(nodeTag: String) {
+        composeRule.onNodeWithTag(nodeTag).performClick()
+        composeRule.waitForIdle()
+    }
+
     private fun openStageStart() {
+        if (composeRule.onAllNodesWithTag("stage_start_run").fetchSemanticsNodes().isEmpty()) openSheet("stage_node_current")
         composeRule.onNodeWithTag("stage_start_run").performScrollTo().performClick()
     }
 

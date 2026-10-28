@@ -1,6 +1,7 @@
 package com.learnrun.core.data.auth
 
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.network.apiCall
 import com.learnrun.core.data.network.dto.ConsentDocumentDto
@@ -8,6 +9,7 @@ import com.learnrun.core.data.network.dto.GoogleSignInDto
 import com.learnrun.core.data.network.dto.toDomain
 import com.learnrun.core.data.network.dto.toDto
 import com.learnrun.core.data.network.dto.toSession
+import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.sync.InitialRestore
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
 import com.learnrun.core.data.sync.SyncScheduler
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -95,6 +98,12 @@ class AuthRepositoryImpl(
     override fun observeSession(): Flow<Session?> =
         tokenStore.tokens
             .map { tokens -> tokens?.let { Session(it.userId, it.accountHint) } }
+            .distinctUntilChanged()
+
+    /** 지금 열린 계정의 users 행(닉네임 등). 계정 DB가 닫혀 있거나 아직 행이 없으면 null이다. 설정 카드·프로필 화면이 읽는다. */
+    fun observeCurrentUser(): Flow<User?> =
+        databases
+            .observeAccount(locked = flowOf(null)) { db, userId -> db.userDao().observe(userId.toString()).map { it?.toDomain() } }
             .distinctUntilChanged()
 
     /**
