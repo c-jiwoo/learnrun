@@ -8,7 +8,6 @@ import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import com.learnrun.core.domain.model.GrantState
-import com.learnrun.core.domain.watch.WatchBatteryPolicy
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -96,17 +95,7 @@ class GmsWatchDataLayerClient(
                     nodeId = nodeId,
                     model = map.getString(WatchDataLayerPaths.KEY_MODEL).orEmpty(),
                     wearSdkInt = map.getInt(WatchDataLayerPaths.KEY_SDK_INT),
-                    batteryPercent =
-                        WatchBatteryPolicy.validPercent(
-                            if (map.containsKey(
-                                    WatchDataLayerPaths.KEY_BATTERY_PERCENT,
-                                )
-                            ) {
-                                map.getInt(WatchDataLayerPaths.KEY_BATTERY_PERCENT)
-                            } else {
-                                null
-                            },
-                        ),
+                    batteryPercent = WatchStatusBatteryCodec.read(map),
                     exercisePermission =
                         if (map.getBoolean(WatchDataLayerPaths.KEY_EXERCISE_PERMISSION)) GrantState.GRANTED else GrantState.DENIED,
                 )

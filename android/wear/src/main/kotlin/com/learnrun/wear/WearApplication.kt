@@ -11,9 +11,10 @@ import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
 class WearApplication : Application() {
+    val statusPublisher: WearStatusPublisher by lazy { WearStatusPublisher(this) }
+
     override fun onCreate() {
         super.onCreate()
-        val publisher = WearStatusPublisher(this)
         // sticky 방송으로 프로세스 시작 시 잔량도 알리고, 화면 밖에서 바뀐 잔량도 다시 올린다.
         ContextCompat.registerReceiver(
             this,
@@ -22,7 +23,7 @@ class WearApplication : Application() {
                     context: Context?,
                     intent: Intent?,
                 ) {
-                    if (intent?.action == Intent.ACTION_BATTERY_CHANGED) publisher.publish()
+                    if (intent?.action == Intent.ACTION_BATTERY_CHANGED) statusPublisher.publishBatteryChange()
                 }
             },
             IntentFilter(Intent.ACTION_BATTERY_CHANGED),
