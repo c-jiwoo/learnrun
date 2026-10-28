@@ -235,6 +235,12 @@ Epic: S15P31E104-134
 
 ## Dependencies & Execution Order
 
+### 종료 sync 누락 보완 — S15P31E104-328
+
+- T039의 기존 구현 버그다. 일반 종료·재시도·복구가 공유하는 `RunCheckpointWriter.finish`에서 종료 tracking·outbox 저장 성공 후 `RUN_FINISHED`를 요청한다. 이미 저장된 종료를 복구하는 경우도 재요청한다. 저장 실패에는 요청하지 않고 짧은 기록 hold는 유지한다.
+- 회귀 검증은 `RunFinishSyncTest`의 저장 순서·실패 후 재시도·이미 종료된 복구·유효하지 않은 종료 값·hold 유지 5개다. 실제 서버 전송과 결과 화면 AI 노출은 010 T070에서 이어서 확인한다.
+- 2026-10-28 검증 완료: `:core:data:testFakeDebugUnitTest --tests '*RunFinishSyncTest'` 5개 통과, `:app:hiltJavaCompileFakeDebug`·`:app:compileFakeDebugUnitTestKotlin` 및 변경 Kotlin 파일 범위 ktlintCheck 통과. 전체 테스트·APK 빌드·실제 서버 전송은 실행하지 않았다.
+
 ### Phase 의존성
 
 - **001 선행**: 001 Setup·Foundational이 끝나야 Phase 1을 시작한다. `RunRepository.start/appendTracking/finish`, Room `runs` 하위 표, outbox·`SyncCoordinator`, `CoachPhraseRuleChecker`·`PhraseRegistry`, `core/fixtures` 샘플(`MAINTENANCE`, `FIRST_VALID`)이 필요하다.
