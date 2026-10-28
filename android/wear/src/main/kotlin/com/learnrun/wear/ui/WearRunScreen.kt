@@ -50,11 +50,41 @@ fun WearRunScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         when (state) {
-            is WearRunUiState.NoPrep -> NoPrep(state.pendingTransfers)
-            is WearRunUiState.Ready -> Ready(state.gps, state.pendingTransfers, onAction)
-            is WearRunUiState.Recovery -> Recovery(state.prompt, onAction)
-            is WearRunUiState.Running -> Running(state.snapshot, state.durationAxis, onAction)
-            is WearRunUiState.Summary -> Summary(state.tracking, state.rejected)
+            is WearRunUiState.PhoneWatch -> {
+                Text(
+                    text = stringResource(R.string.measuring_title),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = stringResource(R.string.run_heart_rate, state.heartRateBpm?.toString() ?: "--"),
+                    style = MaterialTheme.typography.displaySmall,
+                )
+                Text(
+                    text = stringResource(if (state.paused) R.string.run_pause else R.string.run_phone_controls),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            is WearRunUiState.NoPrep -> {
+                NoPrep(state.pendingTransfers)
+            }
+
+            is WearRunUiState.Ready -> {
+                Ready(state.gps, state.pendingTransfers, onAction)
+            }
+
+            is WearRunUiState.Recovery -> {
+                Recovery(state.prompt, onAction)
+            }
+
+            is WearRunUiState.Running -> {
+                Running(state.snapshot, state.durationAxis, onAction)
+            }
+
+            is WearRunUiState.Summary -> {
+                Summary(state.tracking, state.rejected)
+            }
         }
     }
 }
