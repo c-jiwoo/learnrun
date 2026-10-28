@@ -1,13 +1,29 @@
 package com.learnrun.feature.report.sections
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.keycap
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.slot.AiFeedbackSlot
 import com.learnrun.core.domain.report.slot.AiFeedbackState
@@ -15,8 +31,11 @@ import com.learnrun.core.domain.report.slot.FatigueSectionModel
 import com.learnrun.core.domain.report.slot.FatigueSectionState
 import com.learnrun.core.domain.report.slot.IntervalSectionModel
 import com.learnrun.core.domain.report.slot.XpBadge
+import com.learnrun.feature.report.CoachRow
+import com.learnrun.feature.report.CoachTone
 import com.learnrun.feature.report.R
 import kotlin.math.floor
+import com.learnrun.core.designsystem.R as DesignR
 
 // 결과 화면 자리 렌더러(T043, contracts/screen-slots.md). 모델이 null이면 아무것도 그리지 않는다.
 // 배치·간격은 ResultScreen이 정하고, 여기서는 자리 안 내용만 그린다.
@@ -61,60 +80,129 @@ fun FatigueSlotSection(
     modifier: Modifier = Modifier,
 ) {
     if (model == null) return
-    LearnRunCard(modifier = modifier.testTag(ResultSectionTestTags.FATIGUE)) {
-        SectionTitle(stringResource(R.string.report_fatigue_title))
-        when (model.state) {
-            FatigueSectionState.NOT_EVALUATED -> model.notEvaluatedText?.let { SectionBody(it) }
-            FatigueSectionState.NO_SIGNAL -> model.noSignalText?.let { SectionBody(it) }
-            FatigueSectionState.HAS_SIGNAL -> model.firstSignal?.let { SectionBody(it.text) }
-            FatigueSectionState.PENDING -> SectionBody(stringResource(R.string.report_fatigue_pending))
-        }
-        model.heartRate?.let { line ->
-            SectionBody(line.text, modifier = Modifier.testTag(ResultSectionTestTags.FATIGUE_HEART_RATE))
+    LearnRunCard(modifier = modifier.fillMaxWidth().testTag(ResultSectionTestTags.FATIGUE)) {
+        CoachRow(icon = DesignR.drawable.ic_lucide_flame, label = stringResource(R.string.report_fatigue_title), tone = CoachTone.WARM) {
+            val text =
+                when (model.state) {
+                    FatigueSectionState.NOT_EVALUATED -> model.notEvaluatedText
+                    FatigueSectionState.NO_SIGNAL -> model.noSignalText
+                    FatigueSectionState.HAS_SIGNAL -> model.firstSignal?.text
+                    FatigueSectionState.PENDING -> stringResource(R.string.report_fatigue_pending)
+                }
+            text?.let { Text(text = it, style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary) }
+            model.heartRate?.let { line ->
+                Text(
+                    text = line.text,
+                    style = LearnRunTheme.typography.caption,
+                    color = LearnRunTheme.colors.textSecondary,
+                    modifier = Modifier.testTag(ResultSectionTestTags.FATIGUE_HEART_RATE),
+                )
+            }
         }
     }
 }
 
-/** 010 AI 한 줄 피드백. HIDDEN·EXPIRED는 접고, WAITING은 작은 대기 표시만, READY는 1~2문장. */
+/**
+ * 010 AI 한 줄 피드백("코치 한마디"). 대기와 완료는 같은 크기를 쓰고 HIDDEN·EXPIRED는 접는다.
+ * 대기는 작은 대기 표시, 완료는 1~2문장이다.
+ */
 @Composable
 fun AiFeedbackSlotSection(
     slot: AiFeedbackSlot?,
     modifier: Modifier = Modifier,
 ) {
     when (slot?.state) {
-        null, AiFeedbackState.HIDDEN, AiFeedbackState.EXPIRED -> {
+        null, AiFeedbackState.HIDDEN, AiFeedbackState.EXPIRED, AiFeedbackState.CONSENT_OFF -> {
             return
         }
 
         AiFeedbackState.WAITING -> {
-            Text(
-                text = stringResource(R.string.report_ai_waiting),
+            CoachRow(
+                icon = DesignR.drawable.ic_lucide_clock,
+                label = stringResource(R.string.report_coach_ai),
+                tone = CoachTone.VIOLET,
                 modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK),
-                style = LearnRunTheme.typography.caption,
-                color = LearnRunTheme.colors.textSecondary,
-            )
+            ) {
+                FixedAiFeedbackContent {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                        Text(
+                            text = stringResource(R.string.report_ai_waiting),
+                            style = LearnRunTheme.typography.bodySmall,
+                            color = LearnRunTheme.colors.textSecondary,
+                        )
+                    }
+                }
+            }
         }
 
         AiFeedbackState.READY -> {
-            LearnRunCard(modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK)) {
-                slot.sentences.forEach { SectionBody(it) }
+            CoachRow(
+                icon = DesignR.drawable.ic_lucide_activity,
+                label = stringResource(R.string.report_coach_ai),
+                tone = CoachTone.VIOLET,
+                modifier = modifier.testTag(ResultSectionTestTags.AI_FEEDBACK),
+            ) {
+                FixedAiFeedbackContent {
+                    Column(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
+                    ) {
+                        slot.sentences.forEach { SectionBody(it) }
+                    }
+                }
             }
         }
     }
 }
 
-/** 012 XP 적립. 판정 줄 오른쪽에 "+N XP". 없으면 그리지 않는다. */
+/**
+ * 010 계약의 최대 2문장·각 60자와 반응 버튼을 먼저 측정해 자리를 확보한다. 예약용 내용은 배치하지 않는다.
+ * 기준 문장은 공백 없는 60자다. 한국어는 음절 사이에서도 줄을 바꾸므로 띄어 쓴 60자는 이보다 줄이 늘지 않는다
+ * (`ResultSectionsTest`가 좁은 화면·큰 글씨에서 띄어 쓴 두 문장이 카드 안에 다 들어가는지 확인한다).
+ * 화면 폭·글꼴 배율이 같으면 실제 문장 길이와 무관하게 높이가 같고, 폭·배율이 바뀌면 다시 잰다. 그래도 넘치는 내용은 높이를 바꾸지 않고 안에서 스크롤한다.
+ * SubcomposeLayout은 intrinsic 측정을 지원하지 않으므로 `IntrinsicSize`를 쓰는 부모 안에 넣지 않는다.
+ */
+@Composable
+private fun FixedAiFeedbackContent(content: @Composable () -> Unit) {
+    val spacing = LearnRunTheme.spacing
+    SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+        val reserved =
+            subcompose("reservation") {
+                Column(Modifier.fillMaxWidth().clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    repeat(AI_MAX_SENTENCES) { SectionBody(AI_REFERENCE_SENTENCE) }
+                    LearnRunTextButton(text = stringResource(R.string.report_ai_helpful), onClick = {}, enabled = false)
+                }
+            }.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        val height = constraints.constrainHeight(reserved.height)
+        val visible = subcompose("content", content).single().measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(visible.width, height) { visible.placeRelative(0, 0) }
+    }
+}
+
+private const val AI_MAX_SENTENCES = 2
+private const val AI_MAX_SENTENCE_LENGTH = 60
+private val AI_REFERENCE_SENTENCE = "가".repeat(AI_MAX_SENTENCE_LENGTH)
+
+/** 012 XP 적립. 결과 머리 섬 노드 옆 보라 알약 "+N XP". 없으면 그리지 않는다. */
 @Composable
 fun XpBadgeLabel(
     badge: XpBadge?,
     modifier: Modifier = Modifier,
 ) {
     if (badge == null || badge.amount <= 0) return
+    val colors = LearnRunTheme.colors
+    val shape = LearnRunTheme.shapes.pill
     Text(
         text = stringResource(R.string.report_xp, badge.amount),
-        modifier = modifier.testTag(ResultSectionTestTags.XP),
-        style = LearnRunTheme.typography.label,
-        color = LearnRunTheme.colors.accentText,
+        modifier =
+            modifier
+                .testTag(ResultSectionTestTags.XP)
+                .keycap(shape, colors.primaryLip, LearnRunTheme.elevation.optionPrimary)
+                .clip(shape)
+                .background(colors.primary.brush())
+                .padding(horizontal = LearnRunTheme.spacing.md, vertical = LearnRunTheme.spacing.sm),
+        style = LearnRunTheme.typography.numberSmall,
+        color = colors.onAccent,
     )
 }
 

@@ -129,6 +129,7 @@ dependencies {
     // 009 T079 통합 테스트가 008 FatigueFinalizerImpl을 직접 만든다. 앱 바인딩은 008 실시간 세션(008 T043·T044)이 들어온 뒤 008이 한다.
     testImplementation(project(":feature:fatigue"))
     debugImplementation(project(":core:fixtures"))
+    debugImplementation(project(":prototype"))
     "fakeDebugImplementation"(libs.room.ktx)
     // 015 러닝 시뮬레이터와 웹 대시보드 서버. release에는 들어가지 않는다.
     debugImplementation(project(":core:simulator"))

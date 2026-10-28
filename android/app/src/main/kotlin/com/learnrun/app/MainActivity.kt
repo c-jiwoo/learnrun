@@ -24,6 +24,7 @@ import com.learnrun.app.navigation.LearnRunNavHost
 import com.learnrun.app.navigation.LearnRunOnboardingGraph
 import com.learnrun.app.navigation.ResultSlots
 import com.learnrun.app.navigation.RunPolicySlot
+import com.learnrun.app.settings.SettingsSummaryViewModel
 import com.learnrun.app.watch.WatchResultCoordinator
 import com.learnrun.app.watch.WatchSettingsDependencies
 import com.learnrun.app.watch.WatchSettingsDestination
@@ -57,6 +58,7 @@ import com.learnrun.feature.engagement.EngagementSummaryViewModel
 import com.learnrun.feature.engagement.HomeEngagementBarRoute
 import com.learnrun.feature.engagement.WeeklyGoalCardRoute
 import com.learnrun.feature.engagement.settings.NotificationSettingsRoute
+import com.learnrun.feature.feedback.AiFeedbackConsentNotice
 import com.learnrun.feature.foundation.consent.ConsentSettingsRoute
 import com.learnrun.feature.foundation.consent.ReconsentGate
 import com.learnrun.feature.friends.add.AddFriendRoute
@@ -220,9 +222,11 @@ class MainActivity : ComponentActivity() {
                                 stageAccountId = currentAccountId,
                                 signedIn = isSignedIn,
                                 signupScreen = { onFinished -> SignupDestination(foundation, onFinished) },
-                                accountScreen = { item -> AccountDestination(foundation, item) },
+                                accountScreen = { item, onBack -> AccountDestination(foundation, item, onBack) },
                                 permissionStateProvider = permissionStateProvider,
-                                consentSettings = { ConsentSettingsRoute(consents = consents, sync = foundation.sync) },
+                                consentSettings = { onBack ->
+                                    ConsentSettingsRoute(consents = consents, sync = foundation.sync, onBack = onBack)
+                                },
                                 assessment = assessment,
                                 stages = stages,
                                 profiles = foundation.profiles,
@@ -251,7 +255,7 @@ class MainActivity : ComponentActivity() {
                                         assessmentSlot = { state, onStop -> AssessmentHud(state = state, onStop = onStop) },
                                     )
                                 },
-                                resultScreen = { _, _, onClose, onOpenAssessment, onOpenDetails ->
+                                resultScreen = { _, _, onClose, onOpenAssessment, onOpenDetails, onOpenConsentSettings ->
                                     // runId·entry는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
                                     ResultRoute(
                                         viewModel = hiltViewModel(),
@@ -262,6 +266,9 @@ class MainActivity : ComponentActivity() {
                                             ResultScreenSlots(
                                                 intervalSection = ResultSlots.intervalSection,
                                                 onOpenDetails = onOpenDetails,
+                                                aiFeedbackConsentNotice = {
+                                                    AiFeedbackConsentNotice(onOpenConsentSettings)
+                                                },
                                             ),
                                         // 오늘의 한 장(009 US5). 결과 화면과 같은 nav 항목이라 runId를 같이 받는다.
                                         recordCard = hiltViewModel(),
@@ -269,7 +276,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 // 009 지표 그래프. runId는 nav 인자라 hiltViewModel의 SavedStateHandle로 들어간다.
                                 metricsScreen = { _, onBack -> MetricDetailRoute(viewModel = hiltViewModel(), onBack = onBack) },
-                                voiceGuideSettings = { VoiceGuidanceSettingsRoute(voiceGuidance) },
+                                voiceGuideSettings = { onBack -> VoiceGuidanceSettingsRoute(voiceGuidance, onBack = onBack) },
+                                voiceGuidance = voiceGuidance,
                                 homeTopBar = { HomeEngagementBarRoute(viewModel = hiltViewModel()) },
                                 homeBottomCard = {
                                     val summary: EngagementSummaryViewModel = hiltViewModel()
@@ -286,6 +294,10 @@ class MainActivity : ComponentActivity() {
                                     )
                                 },
                                 watchSettings = { onBack -> WatchSettingsDestination(watchSettings, onBack) },
+                                settingsSummary = {
+                                    val settings: SettingsSummaryViewModel = hiltViewModel()
+                                    settings.summary.collectAsStateWithLifecycle().value
+                                },
                                 runRequested = running,
                                 openRunSignal = openSignal,
                                 openPreRunSignal = preRunSignal,

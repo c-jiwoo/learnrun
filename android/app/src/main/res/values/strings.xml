@@ -3,8 +3,8 @@
     <string name="app_name">LearnRun</string>
 
     <!-- 하단 탭 (FR-026) -->
-    <string name="tab_stage">스테이지</string>
-    <string name="tab_records">나의 기록</string>
+    <string name="tab_stage">홈</string>
+    <string name="tab_records">기록</string>
     <string name="tab_settings">설정</string>
     <string name="tab_friends">친구</string>
 
@@ -34,20 +34,57 @@
     <string name="settings_group_privacy_consent">개인정보·동의</string>
     <string name="settings_group_friends">친구</string>
 
-    <string name="settings_item_nickname">닉네임 변경</string>
-    <string name="settings_item_logout">로그아웃</string>
-    <string name="settings_item_delete_account">계정 삭제</string>
-    <string name="settings_item_goal">목표·주간 빈도</string>
+    <string name="settings_eyebrow">내 정보와 달리기 방식</string>
+    <string name="settings_version">런런 %1$s</string>
+
+    <string name="settings_item_profile">프로필</string>
+    <string name="settings_item_goal">운동 목표</string>
+    <string name="settings_item_weekly_frequency">주간 빈도</string>
     <string name="settings_item_measurement">실력 재기</string>
     <string name="settings_item_auto_pause">자동 일시정지</string>
     <string name="settings_item_voice_guide">음성 안내</string>
-    <string name="settings_item_notification">알림 설정</string>
-    <string name="settings_item_watch">워치</string>
+    <string name="settings_item_run_reminder">달리기 알림</string>
+    <string name="settings_item_notification">시간·요일</string>
+    <string name="settings_item_watch">갤럭시 워치</string>
     <string name="settings_item_health_connect">Health Connect</string>
-    <string name="settings_item_permission">권한 상태</string>
+    <string name="settings_item_permission">권한</string>
     <string name="settings_item_battery">기록이 끊겨요</string>
     <string name="settings_item_consent">동의 관리</string>
+    <string name="settings_item_privacy_policy">개인정보 처리방침</string>
     <string name="settings_item_friends">친구 관리</string>
+
+    <!-- 설정 메인 프로필 카드와 행 설명·현재 값 -->
+    <string name="settings_profile_place">%1$s · %2$d단계</string>
+    <string name="settings_profile_xp">누적 %1$s XP</string>
+    <string name="settings_profile_hint">닉네임 · 체중 · 로그아웃</string>
+    <string name="settings_desc_goal">지금 사다리 기준</string>
+    <string name="settings_desc_measurement">첫 측정과 같은 방식으로 다시 재요</string>
+    <string name="settings_desc_auto_pause">멈추면 기록도 잠깐 멈춰요</string>
+    <string name="settings_desc_voice_guide">1km마다 구간 페이스와 상태를 알려 줘요</string>
+    <string name="settings_desc_run_reminder_off">꺼져 있어요. 켜면 고른 요일 %1$s에 알려 드려요</string>
+    <string name="settings_desc_run_reminder_on">고른 요일 %1$s에 알려 드려요</string>
+    <string name="settings_desc_watch">심박을 함께 기록해요</string>
+    <string name="settings_desc_health_connect">심박·체중 읽기</string>
+    <string name="settings_desc_battery">배터리 최적화에서 런런 빼기</string>
+    <string name="settings_desc_consent">AI 피드백 · 개인화 학습</string>
+    <string name="settings_value_goal">이어 달리는 시간 · %1$d분</string>
+    <string name="settings_value_weekly_frequency">주 %1$d회</string>
+    <string name="settings_value_last_measured">마지막 %1$d월 %2$d일</string>
+    <string name="settings_value_no_days">요일 없음</string>
+    <string name="settings_value_days">주 %1$d일</string>
+    <string name="settings_value_separator">" · "</string>
+    <string name="settings_value_connected">연결됨</string>
+    <string name="settings_value_not_connected">연결 안 됨</string>
+    <string name="settings_value_on">켜짐</string>
+    <string name="settings_value_off">꺼짐</string>
+    <string name="settings_value_all_granted">모두 허용</string>
+    <string name="settings_value_needs_check">확인 필요</string>
+    <string name="settings_value_battery_set">설정됨</string>
+    <string name="settings_value_consents">%1$d개 동의</string>
+    <string name="settings_time">%1$s %2$d:%3$02d</string>
+    <string name="settings_time_am">오전</string>
+    <string name="settings_time_pm">오후</string>
+
     <!-- 013 Health Connect 사용 목적 안내(contracts/health-connect.md 1절) -->
     <string name="health_rationale_title">Health Connect 사용 안내</string>
     <string name="health_rationale_intro">런런은 Health Connect에서 심박과 체중만 읽어요. 다른 건강 데이터는 읽거나 쓰지 않아요.</string>

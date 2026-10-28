@@ -3,6 +3,7 @@ package com.learnrun.feedback.application;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.learnrun.consent.ConsentKind;
+import com.learnrun.consent.ConsentSamples;
 import com.learnrun.consent.ConsentService;
 import com.learnrun.consent.ConsentWithdraw;
 import com.learnrun.feedback.adapter.fake.FakeFeedbackProvider;
@@ -31,7 +32,7 @@ import org.springframework.lang.Nullable;
  * 재확인에서 막는다.
  */
 class FeedbackConsentIntegrationTest extends EmbeddedPostgresIntegrationTest {
-  private static final String SEED_VERSION = "1.0.0";
+  private static final String SEED_VERSION = "1.1.0";
   private static final Instant AGREED_AT = Instant.parse("2026-10-20T00:00:00Z");
   private static final Instant FIRST_RUN = Instant.parse("2026-10-21T22:00:00Z");
   private static final Instant CHANGED_AT = Instant.parse("2026-10-21T23:00:00Z");
@@ -60,7 +61,7 @@ class FeedbackConsentIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void removeAddedDocuments() {
     // 동의 행이 문구를 FK로 참조하므로 계정을 먼저 지운다. seed 문구는 남긴다.
     jdbc.execute("DELETE FROM users");
-    jdbc.update("DELETE FROM consent_documents WHERE text_version <> ?", SEED_VERSION);
+    jdbc.update(ConsentSamples.MIGRATION_SEEDS_ONLY);
   }
 
   @Test
@@ -88,13 +89,29 @@ class FeedbackConsentIntegrationTest extends EmbeddedPostgresIntegrationTest {
   void 문구가_바뀐_뒤_재동의_전에_시작한_run은_NO_CONSENT다() {
     TestAccount account = createAccount();
     UUID consent = consent(account, SEED_VERSION, AGREED_AT);
-    newDocument("1.1.0", CHANGED_AT);
+    newDocument("1.2.0", CHANGED_AT);
 
     UUID runId = fixture.syncRun(account, consent, SECOND_RUN);
     drain();
 
     assertEquals("NO_CONSENT", resultStatus(runId));
     assertEquals(0, fake.received().size());
+  }
+
+  @Test
+  void 동의_문구_1_0_0에만_동의한_계정은_1_1_0_재동의_전까지_막고_재동의_뒤_시작한_run만_만든다() {
+    // S15P31E104-279: 1.1.0(V36)이 010 입력 항목을 모두 적은 문구로 효력을 가지므로 1.0.0 동의로는 보내지 않는다(010 FR-008).
+    TestAccount account = createAccount();
+    UUID old = consent(account, "1.0.0", AGREED_AT);
+    UUID beforeReconsent = fixture.syncRun(account, old, SECOND_RUN);
+
+    UUID renewed = consent(account, SEED_VERSION, RECONSENTED_AT);
+    UUID afterReconsent = fixture.syncRun(account, renewed, THIRD_RUN);
+    drain();
+
+    assertEquals("NO_CONSENT", resultStatus(beforeReconsent));
+    assertEquals("GENERATED", resultStatus(afterReconsent));
+    assertEquals(1, fake.received().size());
   }
 
   @Test

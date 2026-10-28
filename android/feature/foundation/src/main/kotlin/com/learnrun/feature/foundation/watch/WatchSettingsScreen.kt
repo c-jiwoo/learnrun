@@ -1,43 +1,42 @@
 package com.learnrun.feature.foundation.watch
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
-import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
+import com.learnrun.core.designsystem.component.LearnRunSettingsCard
+import com.learnrun.core.designsystem.component.LearnRunSettingsPage
+import com.learnrun.core.designsystem.component.LearnRunSettingsRow
 import com.learnrun.core.designsystem.component.LearnRunTag
 import com.learnrun.core.designsystem.component.LearnRunTagTone
-import com.learnrun.core.designsystem.component.LearnRunTopBar
+import com.learnrun.core.designsystem.component.diorama.SettingsObjectKind
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.watch.WatchSetupIssue
 import com.learnrun.core.domain.watch.WatchStatus
 import com.learnrun.feature.foundation.R
+import com.learnrun.core.designsystem.R as DesignR
 
 object WatchSettingsTestTags {
     const val SCREEN = "watch_settings"
@@ -138,50 +137,25 @@ fun WatchSettingsRoute(
     }
 }
 
-/** 설정 > 연결(Figma 187:2). 아래 연결·해제 버튼은 스크롤과 상관없이 화면 하단에 둔다. */
+/** 설정 > 연결(Figma 187:2). 머리에 워치 소품을 두고, 아래 연결·해제 버튼은 스크롤과 상관없이 화면 하단에 둔다. */
 @Composable
 fun WatchSettingsScreen(
     state: WatchSettingsUiState,
     onAction: (WatchSettingsAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LearnRunTheme.colors
-    val spacing = LearnRunTheme.spacing
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(colors.surfaceTint, colors.screen, colors.surface)))
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .testTag(WatchSettingsTestTags.SCREEN),
+    LearnRunSettingsPage(
+        title = stringResource(R.string.watch_settings_title),
+        onBack = { onAction(WatchSettingsAction.Back) },
+        backContentDescription = stringResource(DesignR.string.top_bar_back),
+        modifier = modifier.testTag(WatchSettingsTestTags.SCREEN),
+        headerObject = if (state.status == WatchStatus.CONNECTED) SettingsObjectKind.WatchOn else SettingsObjectKind.WatchOff,
+        bottomBar = { BottomAction(state = state, onAction = onAction) },
+        backButtonModifier = Modifier.testTag(WatchSettingsTestTags.BACK),
     ) {
-        LearnRunTopBar(
-            title = stringResource(R.string.watch_settings_title),
-            onBack = { onAction(WatchSettingsAction.Back) },
-            modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.sm),
-            backButtonModifier = Modifier.testTag(WatchSettingsTestTags.BACK),
-        )
-        Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = spacing.screenHorizontal, vertical = spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.section),
-        ) {
-            Box(modifier = Modifier.fillMaxWidth().padding(vertical = spacing.sm), contentAlignment = Alignment.Center) {
-                Image(painter = painterResource(R.drawable.img_watch_off), contentDescription = null)
-            }
-            WatchStatusCard(state = state, onAction = onAction)
-            if (state.status != WatchStatus.CONNECTED) ConnectStepsCard()
-            HealthConnectCard(state = state, onAction = onAction)
-        }
-        BottomAction(
-            state = state,
-            onAction = onAction,
-            modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.lg),
-        )
+        WatchStatusCard(state = state, onAction = onAction)
+        if (state.status != WatchStatus.CONNECTED) ConnectStepsCard()
+        HealthConnectCard(state = state, onAction = onAction)
     }
 }
 
@@ -191,8 +165,14 @@ private fun WatchStatusCard(
     onAction: (WatchSettingsAction) -> Unit,
 ) {
     val colors = LearnRunTheme.colors
-    LearnRunCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(
+        Modifier.fillMaxWidth(),
+        // 두 줄 설명의 글자 상자가 원본 줄 높이보다 커서 위아래 여백을 조금 줄인다.
+        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.sm + spacing.xxs / 2),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.watch_settings_watch_title),
@@ -216,27 +196,20 @@ private fun WatchStatusCard(
         }
         when (state.issue) {
             WatchSetupIssue.APP_NOT_INSTALLED -> {
-                LearnRunSecondaryButton(
-                    text = stringResource(R.string.watch_action_install),
-                    onClick = { onAction(WatchSettingsAction.InstallWatchApp) },
-                    modifier = Modifier.testTag(WatchSettingsTestTags.INSTALL_APP),
-                )
+                SubAction(
+                    R.string.watch_action_install,
+                    WatchSettingsTestTags.INSTALL_APP,
+                ) { onAction(WatchSettingsAction.InstallWatchApp) }
             }
 
             WatchSetupIssue.EXERCISE_PERMISSION_DENIED -> {
-                LearnRunSecondaryButton(
-                    text = stringResource(R.string.watch_action_permission),
-                    onClick = { onAction(WatchSettingsAction.RequestWatchPermission) },
-                    modifier = Modifier.testTag(WatchSettingsTestTags.WATCH_PERMISSION),
-                )
+                SubAction(R.string.watch_action_permission, WatchSettingsTestTags.WATCH_PERMISSION) {
+                    onAction(WatchSettingsAction.RequestWatchPermission)
+                }
             }
 
             WatchSetupIssue.UNREACHABLE -> {
-                LearnRunSecondaryButton(
-                    text = stringResource(R.string.watch_action_reconnect),
-                    onClick = { onAction(WatchSettingsAction.Reconnect) },
-                    modifier = Modifier.testTag(WatchSettingsTestTags.RECONNECT),
-                )
+                SubAction(R.string.watch_action_reconnect, WatchSettingsTestTags.RECONNECT) { onAction(WatchSettingsAction.Reconnect) }
             }
 
             else -> {
@@ -246,17 +219,35 @@ private fun WatchStatusCard(
     }
 }
 
+/** 카드 안 보조 키(흰 키캡). */
+@Composable
+private fun SubAction(
+    @StringRes text: Int,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    LearnRunKeycapButton(
+        text = stringResource(text),
+        onClick = onClick,
+        style = LearnRunKeycapStyle.SECONDARY,
+        modifier = Modifier.testTag(tag),
+    )
+}
+
 @Composable
 private fun ConnectStepsCard() {
-    LearnRunCard {
+    val spacing = LearnRunTheme.spacing
+    LearnRunCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.md)) {
         Text(
             text = stringResource(R.string.watch_steps_title),
             style = LearnRunTheme.typography.title,
             color = LearnRunTheme.colors.textPrimary,
         )
-        STEPS.forEachIndexed { index, (title, body) ->
-            if (index > 0) Divider()
-            StepRow(number = index + 1, title = stringResource(title), body = stringResource(body))
+        Column(Modifier.padding(top = spacing.xxs, bottom = spacing.xs)) {
+            STEPS.forEachIndexed { index, (title, body) ->
+                if (index > 0) Divider()
+                StepRow(number = index + 1, title = stringResource(title), body = stringResource(body))
+            }
         }
     }
 }
@@ -275,20 +266,31 @@ private fun StepRow(
     body: String,
 ) {
     val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = LearnRunTheme.spacing.xxs),
-        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+        modifier = Modifier.fillMaxWidth().padding(top = spacing.md, bottom = spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
+        // 번호 키: 옅은 파랑 면 아래에 카드 lip을 깐다(LearnRunSoftIconTile과 같은 모양).
+        val shape = LearnRunTheme.shapes.iconKey
         Box(
             modifier =
                 Modifier
-                    .size(LearnRunTheme.sizes.stepBadge)
-                    .background(colors.surfaceTint, LearnRunTheme.shapes.badge),
+                    .size(LearnRunTheme.sizes.iconKey)
+                    .clip(shape)
+                    .background(colors.cardLip),
             contentAlignment = Alignment.Center,
         ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(bottom = LearnRunTheme.elevation.option.lip)
+                    .clip(shape)
+                    .background(colors.surfaceTint),
+            )
             Text(text = number.toString(), style = LearnRunTheme.typography.numberSmall, color = colors.primaryText)
         }
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(text = title, style = LearnRunTheme.typography.label, color = colors.textPrimary)
             Text(text = body, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
         }
@@ -301,49 +303,34 @@ private fun HealthConnectCard(
     onAction: (WatchSettingsAction) -> Unit,
 ) {
     val heartRateBody = if (state.linked) R.string.health_connect_heart_rate_body else R.string.health_connect_heart_rate_body_unlinked
-    LearnRunCard {
-        PermissionRow(
+    LearnRunSettingsCard {
+        LearnRunSettingsRow(
             title = stringResource(R.string.health_connect_heart_rate),
-            body = stringResource(heartRateBody),
-            permission = state.healthConnectHeartRate,
-            valueTag = WatchSettingsTestTags.HEART_RATE_VALUE,
+            description = stringResource(heartRateBody),
+            trailing = { PermissionValue(state.healthConnectHeartRate, WatchSettingsTestTags.HEART_RATE_VALUE) },
         )
-        Divider()
-        PermissionRow(
+        LearnRunSettingsRow(
             title = stringResource(R.string.health_connect_weight),
-            body = stringResource(R.string.health_connect_weight_body),
-            permission = state.healthConnectWeight,
-            valueTag = WatchSettingsTestTags.WEIGHT_VALUE,
+            description = stringResource(R.string.health_connect_weight_body),
+            divider = true,
+            trailing = { PermissionValue(state.healthConnectWeight, WatchSettingsTestTags.WEIGHT_VALUE) },
         )
         HealthConnectGuide(state = state, onAction = onAction)
     }
 }
 
 @Composable
-private fun PermissionRow(
-    title: String,
-    body: String,
+private fun PermissionValue(
     permission: HealthPermissionUi,
-    valueTag: String,
+    tag: String,
 ) {
-    val colors = LearnRunTheme.colors
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = LearnRunTheme.spacing.xxs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = LearnRunTheme.typography.body, color = colors.textPrimary)
-            Text(text = body, style = LearnRunTheme.typography.caption, color = colors.textSecondary)
-        }
-        val value = if (permission == HealthPermissionUi.GRANTED) R.string.health_connect_on else R.string.health_connect_off
-        Text(
-            text = stringResource(value),
-            style = LearnRunTheme.typography.bodySmall,
-            color = colors.textSecondary,
-            modifier = Modifier.testTag(valueTag),
-        )
-    }
+    val value = if (permission == HealthPermissionUi.GRANTED) R.string.health_connect_on else R.string.health_connect_off
+    Text(
+        text = stringResource(value),
+        style = LearnRunTheme.typography.bodySmall,
+        color = LearnRunTheme.colors.textSecondary,
+        modifier = Modifier.testTag(tag),
+    )
 }
 
 /**
@@ -364,53 +351,54 @@ private fun HealthConnectGuide(
             state.healthConnectWeight == HealthPermissionUi.DENIED -> R.string.health_connect_guide_weight_denied
             else -> null
         } ?: return
-    Text(
-        text = stringResource(guide),
-        style = LearnRunTheme.typography.bodySmall,
-        color = LearnRunTheme.colors.cautionText,
-        modifier = Modifier.testTag(WatchSettingsTestTags.HEALTH_CONNECT_GUIDE),
-    )
-    if (guide != R.string.health_connect_guide_unavailable) {
-        LearnRunSecondaryButton(
-            text = stringResource(R.string.health_connect_action_request),
-            onClick = { onAction(WatchSettingsAction.RequestHealthConnect) },
-            modifier = Modifier.testTag(WatchSettingsTestTags.HEALTH_CONNECT_REQUEST),
+    Column(
+        modifier = Modifier.padding(bottom = LearnRunTheme.spacing.section),
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+    ) {
+        Text(
+            text = stringResource(guide),
+            style = LearnRunTheme.typography.bodySmall,
+            color = LearnRunTheme.colors.cautionText,
+            modifier = Modifier.testTag(WatchSettingsTestTags.HEALTH_CONNECT_GUIDE),
         )
+        if (guide != R.string.health_connect_guide_unavailable) {
+            SubAction(R.string.health_connect_action_request, WatchSettingsTestTags.HEALTH_CONNECT_REQUEST) {
+                onAction(WatchSettingsAction.RequestHealthConnect)
+            }
+        }
+        SubAction(R.string.health_connect_action_settings, WatchSettingsTestTags.HEALTH_CONNECT_SETTINGS) {
+            onAction(WatchSettingsAction.OpenHealthConnectSettings)
+        }
     }
-    LearnRunSecondaryButton(
-        text = stringResource(R.string.health_connect_action_settings),
-        onClick = { onAction(WatchSettingsAction.OpenHealthConnectSettings) },
-        modifier = Modifier.testTag(WatchSettingsTestTags.HEALTH_CONNECT_SETTINGS),
-    )
 }
 
 @Composable
 private fun BottomAction(
     state: WatchSettingsUiState,
     onAction: (WatchSettingsAction) -> Unit,
-    modifier: Modifier,
 ) {
     if (state.linked) {
-        LearnRunSecondaryButton(
+        LearnRunKeycapButton(
             text = stringResource(R.string.watch_action_disconnect),
             onClick = { onAction(WatchSettingsAction.Disconnect) },
-            modifier = modifier.testTag(WatchSettingsTestTags.DISCONNECT),
+            style = LearnRunKeycapStyle.SECONDARY,
+            modifier = Modifier.testTag(WatchSettingsTestTags.DISCONNECT),
         )
     } else {
         // 워치가 없거나 지원하지 않는 모델이면 잠근다(US1-4·5).
-        LearnRunPrimaryButton(
+        LearnRunKeycapButton(
             text = stringResource(R.string.watch_action_connect),
             onClick = { onAction(WatchSettingsAction.Connect) },
             enabled = state.issue == WatchSetupIssue.NOT_LINKED,
-            leadingIcon = painterResource(R.drawable.ic_lucide_watch),
-            modifier = modifier.testTag(WatchSettingsTestTags.CONNECT),
+            leadingIcon = DesignR.drawable.ic_lucide_watch,
+            modifier = Modifier.testTag(WatchSettingsTestTags.CONNECT),
         )
     }
 }
 
 @Composable
 private fun Divider() {
-    HorizontalDivider(color = LearnRunTheme.colors.surfaceSunken)
+    HorizontalDivider(color = LearnRunTheme.colors.line)
 }
 
 @StringRes

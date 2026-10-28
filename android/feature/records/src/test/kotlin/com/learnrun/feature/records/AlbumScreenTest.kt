@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -45,7 +46,7 @@ class AlbumScreenTest {
         assertEquals(cell, selected)
         compose.onNodeWithText("이전 페이지").performScrollTo().performClick()
         assertEquals(-1, requestedPage)
-        compose.onNodeWithText("다음 달").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("다음 달").performClick()
         assertEquals(1L, requestedMonth)
         compose.runOnIdle { state = AlbumState(AlbumSelection(month.plusMonths(1))) }
         compose.onNodeWithText("앨범을 불러오고 있어요").assertIsDisplayed()

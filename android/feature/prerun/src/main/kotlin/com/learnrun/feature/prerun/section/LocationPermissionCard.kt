@@ -1,12 +1,14 @@
 package com.learnrun.feature.prerun.section
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LearnRunTextLink
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.feature.prerun.R
@@ -18,7 +20,7 @@ fun LocationPermissionCard(
     onResolve: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LearnRunCard(modifier) {
+    LearnRunCard(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xs)) {
         Text(
             stringResource(
                 if (kind ==
@@ -29,10 +31,10 @@ fun LocationPermissionCard(
                     R.string.prerun_location_off
                 },
             ),
-            style = LearnRunTheme.typography.body,
+            style = LearnRunTheme.typography.label,
             color = LearnRunTheme.colors.textPrimary,
         )
-        LearnRunTextButton(
+        LearnRunTextLink(
             stringResource(
                 if (kind ==
                     PermissionCardKind.PERMISSION

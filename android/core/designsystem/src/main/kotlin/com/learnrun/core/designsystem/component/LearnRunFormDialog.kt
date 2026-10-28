@@ -32,7 +32,7 @@ fun LearnRunFormDialog(
 private fun FormPreview() {
     LearnRunTheme {
         LearnRunFormDialog("체중 기록", "저장", "취소", {}, {}) {
-            LearnRunTextField("70.2", {}, "체중 (kg)")
+            LearnRunTextField("70.2", {}, label = "체중 (kg)")
         }
     }
 }
@@ -42,7 +42,7 @@ private fun FormPreview() {
 private fun FormErrorPreview() {
     LearnRunTheme {
         LearnRunFormDialog("체중 기록", "저장", "취소", {}, {}) {
-            LearnRunTextField("29.9", {}, "체중 (kg)", errorText = "30~200kg 범위에서 0.1kg 단위로 입력해 주세요")
+            LearnRunTextField("29.9", {}, label = "체중 (kg)", errorText = "30~200kg 범위에서 0.1kg 단위로 입력해 주세요")
         }
     }
 }
@@ -52,7 +52,7 @@ private fun FormErrorPreview() {
 private fun FormSavingPreview() {
     LearnRunTheme {
         LearnRunFormDialog("체중 기록", "저장 중", "취소", {}, {}, enabled = false) {
-            LearnRunTextField("70.2", {}, "체중 (kg)", enabled = false)
+            LearnRunTextField("70.2", {}, label = "체중 (kg)", enabled = false)
         }
     }
 }

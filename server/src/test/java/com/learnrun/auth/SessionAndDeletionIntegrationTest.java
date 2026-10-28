@@ -170,7 +170,8 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
     deleteAccount(signedUp(subject, signup()).get("accessToken").asText());
 
     MvcResult login = signIn(subject, null);
-    MvcResult resignup = signIn(subject, signup("새계정", "1990-03-07", true, false, "1.0.0"));
+    MvcResult resignup =
+        signIn(subject, signup("새계정", "1990-03-07", true, false, AI_CONSENT_VERSION));
 
     assertEquals(403, login.getResponse().getStatus());
     assertEquals("ACCOUNT_DELETION_PENDING", errorCode(login));
@@ -244,7 +245,7 @@ class SessionAndDeletionIntegrationTest extends EmbeddedPostgresSpringTest {
   @DisplayName("30일 뒤 삭제 job이 개인 데이터를 지우고 그 뒤에는 같은 Google 계정으로 다시 가입할 수 있다")
   void purgeAfterRetentionAllowsResignup() {
     String subject = "google-purge";
-    JsonNode pair = signedUp(subject, signup("러너", "1990-03-07", true, true, "1.0.0"));
+    JsonNode pair = signedUp(subject, signup("러너", "1990-03-07", true, true, AI_CONSENT_VERSION));
     UUID userId = UUID.fromString(pair.get("userId").asText());
     deleteAccount(pair.get("accessToken").asText());
 

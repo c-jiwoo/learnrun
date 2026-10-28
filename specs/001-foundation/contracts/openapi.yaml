@@ -17,6 +17,8 @@ info:
     null·빈 목록으로 읽는다.
     ProfileFields.watchConnected(2026-10-23, 013)는 PATCH에서만 받는 선택 필드라 run contractVersion은
     바꾸지 않는다.
+    1.2.0(2026-10-26, 014)은 UserProfile에 선택 필드 friendNotificationReceive·friendSharePromptedAt을
+    더한 minor 개정이다(research 11절). profile 필드라 run contractVersion은 바꾸지 않는다.
 servers:
   - url: https://learn-run.run/api/v1
     description: 개발 서버(EC2)

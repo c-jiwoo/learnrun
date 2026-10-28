@@ -122,6 +122,7 @@ class AssessmentResultViewModel(
                 comfortablePaceSecPerKm = computation.comfortablePaceSecPerKm,
                 selectedExertion = outcome.saved?.perceivedExertion,
                 saving = false,
+                firstMeasurement = outcome.type == MeasurementType.FIRST,
             )
     }
 }

@@ -8,12 +8,16 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -31,11 +36,15 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
-import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LearnRunSheet
+import com.learnrun.core.designsystem.component.LearnRunSwitch
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.report.card.CardContent
 import com.learnrun.feature.report.R
@@ -46,6 +55,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.learnrun.core.designsystem.R as DesignR
 
 /**
  * 결과 화면 맨 아래 블록의 "오늘의 한 장"(T073). 자동 카드 미리보기를 그리고, 그린 이미지를 [onAutoCardRendered]로 넘긴다.
@@ -85,9 +95,9 @@ fun RecordCardSection(
 }
 
 /**
- * 사진 카드 화면(T073). 사진 위에 값을 얹은 미리보기, "비교 문구 넣기", 공유. 공유를 누르면 미리보기를 기록해 [onShare]로 넘긴다.
+ * 사진 카드 화면(T073, "인증하기" 시트). 사진 위에 값을 얹은 미리보기, 비교 문구 켜고 끄기, 공유. 공유를 누르면 미리보기를 기록해 [onShare]로 넘긴다.
  * 미리보기를 이미지로 바꾸지 못하면 [onShareFailed]를 부른다.
- * 뒤로 가기는 [onBack]으로 결과 화면에 돌아간다.
+ * 뒤로 가기·닫기 키·바깥 어둠막은 [onBack]으로 결과 화면에 돌아간다.
  */
 @Composable
 fun RecordCardScreen(
@@ -100,53 +110,94 @@ fun RecordCardScreen(
     modifier: Modifier = Modifier,
 ) {
     val spacing = LearnRunTheme.spacing
+    val colors = LearnRunTheme.colors
     val layer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
+    val content = state.content
     BackHandler(onBack = onBack)
-    Column(
+    // 시트 뒤는 이 단계 지형 하늘이다. 결과 화면 위에 시트를 올린 모양을 따른다.
+    Box(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(LearnRunTheme.colors.screen)
-                .verticalScroll(rememberScrollState())
-                .systemBarsPadding()
-                .padding(horizontal = spacing.screenHorizontal, vertical = spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(spacing.section),
+                .background(colors.screen)
+                .background(LearnRunTheme.zones.forStage(content?.stageNumber ?: 1).skyBrush()),
     ) {
-        Text(
-            text = stringResource(R.string.report_card_title),
-            style = LearnRunTheme.typography.headline,
-            color = LearnRunTheme.colors.textPrimary,
-        )
-        val content = state.content
-        if (content != null) {
-            RecordCardPreview(content = content, photo = photo, modifier = Modifier.recordInto(layer))
+        // 시트는 위쪽 하늘을 조금 남기고 화면 끝까지 채운다.
+        LearnRunSheet(onDismissRequest = onBack, modifier = Modifier.statusBarsPadding().padding(top = spacing.xxl * 4).fillMaxHeight()) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(spacing.lg),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.report_card_title),
+                        style = LearnRunTheme.typography.headline,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LearnRunRoundIconButton(
+                        icon = DesignR.drawable.ic_lucide_x,
+                        contentDescription = stringResource(R.string.report_card_back),
+                        onClick = onBack,
+                        modifier = Modifier.testTag(RecordCardTestTags.BACK),
+                    )
+                }
+                if (content != null) {
+                    RecordCardPreview(content = content, photo = photo, modifier = Modifier.recordInto(layer))
+                }
+                state.comparison?.let {
+                    LearnRunCard(modifier = Modifier.fillMaxWidth()) {
+                        ComparisonRow(on = state.comparisonOn, onToggle = onToggleComparison)
+                    }
+                }
+                state.message?.let { CardMessageText(it) }
+                LearnRunKeycapButton(
+                    text = stringResource(R.string.report_card_share),
+                    onClick = {
+                        scope.launch {
+                            runCatching { layer.toCardImage() }
+                                .onSuccess(onShare)
+                                .onFailure { if (it !is CancellationException) onShareFailed() }
+                        }
+                    },
+                    leadingIcon = DesignR.drawable.ic_lucide_send,
+                    enabled = content != null && photo != null && !state.sharing,
+                    modifier = Modifier.fillMaxWidth().testTag(RecordCardTestTags.SHARE),
+                )
+            }
         }
-        state.comparison?.let {
-            LearnRunSecondaryButton(
-                text = stringResource(if (state.comparisonOn) R.string.report_card_comparison_off else R.string.report_card_comparison_on),
-                onClick = onToggleComparison,
-                modifier = Modifier.fillMaxWidth().testTag(RecordCardTestTags.COMPARISON),
+    }
+}
+
+/** 비교 문구 켜고 끄기. 줄 전체가 스위치다. */
+@Composable
+private fun ComparisonRow(
+    on: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .toggleable(value = on, role = Role.Switch, onValueChange = { onToggle() })
+                .testTag(RecordCardTestTags.COMPARISON),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
+            Text(
+                text = stringResource(R.string.report_card_comparison),
+                style = LearnRunTheme.typography.title,
+                color = LearnRunTheme.colors.textPrimary,
+            )
+            Text(
+                text = stringResource(R.string.report_card_comparison_detail),
+                style = LearnRunTheme.typography.caption,
+                color = LearnRunTheme.colors.textSecondary,
             )
         }
-        state.message?.let { CardMessageText(it) }
-        LearnRunPrimaryButton(
-            text = stringResource(R.string.report_card_share),
-            onClick = {
-                scope.launch {
-                    runCatching { layer.toCardImage() }
-                        .onSuccess(onShare)
-                        .onFailure { if (it !is CancellationException) onShareFailed() }
-                }
-            },
-            enabled = content != null && photo != null && !state.sharing,
-            modifier = Modifier.fillMaxWidth().testTag(RecordCardTestTags.SHARE),
-        )
-        LearnRunTextButton(
-            text = stringResource(R.string.report_card_back),
-            onClick = onBack,
-            modifier = Modifier.testTag(RecordCardTestTags.BACK),
-        )
+        LearnRunSwitch(checked = on, onCheckedChange = null)
     }
 }
 
