@@ -65,6 +65,7 @@ Epic: S15P31E104-82
 - [x] T178 Jenkins 감시 스크립트를 저장소에 넣고 Docker로 띄운다(재부팅 뒤 자동 기동). 머지된 MR·옛 커밋·멈춘 빌드 정리, 대기열 중복 취소, 메모리·디스크·응답 이상 기록 (T159 변경) (infra/watchdog/, infra/README.md) (S15P31E104-93)
 - [x] T181 Jenkins가 열린 MR에 새 커밋이 올라오면 빌드하게 `triggerOpenMergeRequestOnPush`를 `source`로 바꾼다. `never`면 gitlab-plugin이 MR `update` 이벤트를 `triggerOnlyIfNewCommitsPushed`보다 먼저 거절해 커밋을 더 올린 MR이 다시 빌드되지 않았다 (T137 변경) (infra/jenkins/casc/casc.yaml) (S15P31E104-265)
 - [x] T182 서비스 도메인 `learn-run.run`을 붙인다. 앱 API는 `https://learn-run.run/api/v1/`, 친구 공유 링크는 `/f/`이고 SSAFY 주소는 SSH·webhook용으로 둔다 (T158 변경) (infra/nginx/learnrun-domain.conf, android/core/data/build.gradle.kts) (S15P31E104-269)
+- [x] T185 Jenkins 컨테이너 메모리를 9g로 제한한다. 빌드가 서버 메모리를 다 써 커널 OOM이 API 서버·DB까지 멈췄다(2026-10-28) (T159 변경) (infra/jenkins/compose.yaml) (S15P31E104-312)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
