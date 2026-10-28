@@ -19,6 +19,7 @@ import java.util.logging.Logger
  *
  * - 미전송 기록이 여러 개면 시작 시각 오름차순으로 보낸다. 큰 기록은 [WatchRecordChunks]로 나눠 보낸다.
  *   조각 하나라도 실패하면 거기서 멈추고 다음 시도 시각을 지수 backoff로 미룬다.
+ *   앞 기록이 다음 시도 시각을 기다리는 동안에는 뒤 기록도 보내지 않는다. 달린 순서를 지키기 위해서다.
  * - phone의 SAVED ACK를 받은 뒤에만 원본을 지운다. REJECTED는 다시 보내지 않고 기록은 남겨 요약을 계속 보여 준다.
  * - 보내기와 ACK 처리는 같은 mutex 안에서 해 지운 기록을 다시 쓰지 않는다.
  * - 재연결·주기·종료 때 [flush]를 부른다. 보내는 동안에도 사용자는 워치 요약을 볼 수 있다.
@@ -35,13 +36,13 @@ class WearRunTransferSender(
 
     fun hasPending(): Boolean = pending().isNotEmpty()
 
-    /** 보낸 기록 개수를 돌려준다. 다음 시도 시각이 아직 안 된 기록은 건너뛴다. */
+    /** 보낸 기록 개수를 돌려준다. 다음 시도 시각이 아직 안 된 기록을 만나면 거기서 멈춘다. */
     suspend fun flush(force: Boolean = false): Int =
         mutex.withLock {
             var sent = 0
             val now = clock.now()
             for (run in pending()) {
-                if (!force && run.nextTransferAt?.isAfter(now) == true) continue
+                if (!force && run.nextTransferAt?.isAfter(now) == true) return@withLock sent
                 val record = run.toRecord() ?: continue
                 val ok =
                     try {
