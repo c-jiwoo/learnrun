@@ -23,8 +23,8 @@ import org.springframework.core.io.DefaultResourceLoader;
 /**
  * S15P31E104-280: 앱 {@code DefaultCoachPhraseRuleChecker}와 같은 공용
  * 사례(shared/coach/coach-phrase-cases.json)로 서버 {@link CoachRuleCheck}가 같은 판정을 내는지 본다. 앱은 위반을 모두 내고
- * 서버는 첫 위반 하나만 내므로, 서버 결과는 사례의 첫 기대 위반(검사 순서: 이름 → 해요체 → 금지 표현)과 비교한다. 금지 표현이면
- * 사례의 forbiddenExpression에 걸렸는지까지 본다.
+ * 서버는 첫 위반 하나만 내므로, 서버 결과는 사례의 첫 기대 위반(검사 순서: 이름 → 해요체 → 금지 표현)과 비교한다. 금지 표현이면 사례의
+ * forbiddenExpression에 걸렸는지까지 본다.
  */
 class CoachRuleCheckParityTest {
   private static final CoachRules RULES =
