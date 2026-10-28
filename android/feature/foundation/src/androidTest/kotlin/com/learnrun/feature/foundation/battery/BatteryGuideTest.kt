@@ -130,9 +130,9 @@ class BatteryGuideTest {
         assertEquals(1, finished)
         assertTrue(runBlocking { provider.observe().first() }.batteryGuideSeen)
 
+        // 앱의 PermissionSettingsRoute처럼 section을 스크롤 없는 Column에 바로 그리므로 performScrollTo를 쓰지 않는다.
         composeRule
             .onNodeWithTag(PermissionSettingsTestTags.BATTERY_GUIDE)
-            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         composeRule.onNodeWithText(string(R.string.battery_guide_title)).assertIsDisplayed()
