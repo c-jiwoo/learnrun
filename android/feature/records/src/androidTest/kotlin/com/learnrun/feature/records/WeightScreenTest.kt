@@ -3,10 +3,7 @@ package com.learnrun.feature.records
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -198,11 +195,11 @@ class WeightScreenTest {
         compose.onNodeWithText("체중을 입력하거나 설정에서 워치를 연결해 주세요").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("비교할 기록이 부족해요").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("체중 기록").performScrollTo().performClick()
-        compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("weight_kg"))).performTextReplacement("70.25")
+        compose.onNodeWithTag("weight_kg").performTextReplacement("70.25")
         compose.onNodeWithText("저장").performClick()
         compose.onNodeWithText("30~200kg 범위에서 0.1kg 단위로 입력해 주세요").assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, writes) }
-        compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("weight_kg"))).performTextReplacement("70.2")
+        compose.onNodeWithTag("weight_kg").performTextReplacement("70.2")
         compose.onNodeWithText("저장").performClick()
         compose.runOnIdle { assertEquals(1, writes) }
         compose.onNodeWithTag("weight_kg").assertDoesNotExist()

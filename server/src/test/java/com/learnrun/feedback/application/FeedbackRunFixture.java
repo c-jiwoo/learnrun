@@ -51,7 +51,7 @@ public final class FeedbackRunFixture {
         """
         INSERT INTO consent_records
             (id, user_id, kind, text_version, agreed_at, withdrawn_at, withdrawal_observed_at, server_received_at)
-        VALUES (?, ?, ?, '1.0.0', ?, NULL, NULL, ?)""",
+        VALUES (?, ?, ?, '1.1.0', ?, NULL, NULL, ?)""",
         id,
         account.userId(),
         ConsentKind.AI_FEEDBACK.name(),

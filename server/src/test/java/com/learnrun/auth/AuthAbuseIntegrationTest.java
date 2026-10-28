@@ -106,7 +106,7 @@ class AuthAbuseIntegrationTest extends EmbeddedPostgresSpringTest {
         statement.setObject(1, winner);
         statement.executeUpdate();
       }
-      Map<String, Object> signup = signup("러너", "1990-03-07", true, false, "1.0.0");
+      Map<String, Object> signup = signup("러너", "1990-03-07", true, false, AI_CONSENT_VERSION);
       Future<MvcResult> late =
           executor.submit(
               () ->

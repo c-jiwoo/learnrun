@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="prerun_back">뒤로</string>
     <string name="prerun_loading">오늘의 달리기를 불러오고 있어요</string>
-    <string name="prerun_section_map">지도·날씨</string>
     <string name="prerun_section_today_run">오늘의 달리기</string>
     <string name="prerun_section_check_in">오늘 몸 상태</string>
     <string name="prerun_section_run_mode">달리기 방식</string>
@@ -12,4 +10,41 @@
     <string name="prerun_location_off">위치 서비스를 켜야 시작할 수 있어요</string>
     <string name="prerun_allow_location">위치 권한 확인</string>
     <string name="prerun_open_location_settings">위치 설정 열기</string>
+    <string name="start_back">뒤로</string>
+    <string name="start_title_ready">달리기 준비</string>
+    <string name="start_eyebrow">이번 주 %1$d번째 · %2$s</string>
+    <string name="start_eyebrow_interval">이번 주 %1$d번째 · %2$d단계 기록 유지 자리</string>
+    <string name="start_eyebrow_interval_no_week">%1$d단계 기록 유지 자리</string>
+    <string name="start_title">%1$d단계 · %2$s</string>
+    <string name="start_title_interval">인터벌 %1$d분</string>
+    <string name="start_trailing_pace">목표 페이스</string>
+    <string name="start_trailing_fast">빠른 구간</string>
+    <string name="start_pace_range">%1$s~%2$s</string>
+    <string name="start_kind_maintenance">기록 유지</string>
+    <string name="start_kind_challenge">기록 도전</string>
+    <string name="start_kind_interval">인터벌</string>
+    <string name="start_answered">답했어요</string>
+    <string name="start_pain_question">아픈 데가 있나요?</string>
+    <string name="start_pain_area_question">어디가 아픈가요? 여러 곳을 골라도 돼요</string>
+    <string name="start_pain_no">없어요</string>
+    <string name="start_pain_yes">있어요</string>
+    <string name="start_fatigue">피로도</string>
+    <string name="start_fatigue_low">가뿐해요</string>
+    <string name="start_fatigue_high">많이 지쳤어요</string>
+    <string name="start_check_in_next">다음</string>
+    <string name="start_position">휴대폰 위치</string>
+    <string name="start_auto_pause">자동 일시정지</string>
+    <string name="start_auto_pause_hint">멈추면 기록도 잠깐 멈춰요 · 설정과 같은 값</string>
+    <string name="start_method_change">바꾸기</string>
+    <string name="start_method_collapse">접기</string>
+    <string name="start_wind_loading">날씨를 불러오고 있어요</string>
+    <string name="start_wind_now">%1$s %2$s m/s</string>
+    <string name="start_weather_attribution">출처: 기상청</string>
+    <string name="start_gps_searching_tag">GPS 찾는 중</string>
+    <string name="start_gps_slow_tag">GPS 신호가 약해요</string>
+    <string name="start_gps_ready_tag">GPS 잡혔어요</string>
+    <string name="start_gps_unavailable">위치를 쓸 수 없어요</string>
+    <string name="start_gps_watch">워치에서 GPS를 잡아요</string>
+    <string name="start_map_description">출발 지점 지도</string>
+    <string name="start_map_tag_me">내 위치</string>
 </resources>

@@ -1,9 +1,9 @@
 package com.learnrun.feedback.adapter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.FeedbackProperties;
@@ -98,8 +98,10 @@ class FeedbackProviderConfigTest {
   }
 
   @Test
-  void 지금_입력_항목_파일은_동의_문구_반영_대기_항목이_있다() {
-    assertTrue(InputItemsFile.load(TestObjectMapper.instance).hasPendingConsentItems());
+  void 지금_입력_항목_파일은_001_동의_문구_1_1_0에_맞춰_반영_대기_항목이_없다() {
+    InputItemsFile items = InputItemsFile.load(TestObjectMapper.instance);
+    assertFalse(items.hasPendingConsentItems());
+    assertEquals("1.1.0", items.consentTextVersion());
   }
 
   @Test

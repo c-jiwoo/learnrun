@@ -45,7 +45,7 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
   private static final Instant TUESDAY = Instant.parse("2026-10-26T22:00:00Z");
   private static final Instant WEDNESDAY_NOON = Instant.parse("2026-10-28T03:00:00Z");
   private static final Instant THURSDAY = Instant.parse("2026-10-28T22:00:00Z");
-  private static final String V2 = "1.1.0";
+  private static final String V2 = "1.2.0";
   private static final Instant V2_EFFECTIVE_AT = Instant.parse("2026-10-27T12:00:00Z");
 
   @Autowired private MutableClock clock;
@@ -122,7 +122,7 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     consents.record(
         account.userId(),
         new ConsentCreate(
-            UUID.randomUUID(), ConsentKind.AI_FEEDBACK, ConsentSamples.SEED_VERSION, null));
+            UUID.randomUUID(), ConsentKind.AI_FEEDBACK, ConsentSamples.AI_VERSION, null));
 
     assertDenied(account, unconsented, ConsentKind.AI_FEEDBACK, ConsentDenial.NONE_AT_START);
     assertDenied(account, unconsented, ConsentKind.TRAINING, ConsentDenial.NONE_AT_START);
@@ -149,8 +149,7 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     Instant observed = TUESDAY.minusSeconds(600);
     ConsentRecord consent =
         consents.record(
-            account.userId(),
-            create(ConsentKind.AI_FEEDBACK, observed, ConsentSamples.SEED_VERSION));
+            account.userId(), create(ConsentKind.AI_FEEDBACK, observed, ConsentSamples.AI_VERSION));
     UUID runId = UUID.randomUUID();
 
     sync(account, item(runId, "start", start(TUESDAY, consent.id(), null)));
@@ -168,7 +167,7 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
     TestAccount account = createAccount();
     ConsentRecord consent =
         consents.record(
-            account.userId(), create(ConsentKind.AI_FEEDBACK, null, ConsentSamples.SEED_VERSION));
+            account.userId(), create(ConsentKind.AI_FEEDBACK, null, ConsentSamples.AI_VERSION));
     UUID runId = UUID.randomUUID();
 
     sync(account, item(runId, "start", start(TUESDAY, consent.id(), null)));
@@ -298,7 +297,7 @@ class ConsentEnforcementTest extends EmbeddedPostgresIntegrationTest {
 
   private UUID insertConsent(TestAccount account, ConsentKind kind, Instant agreedAt) {
     return ConsentSamples.insertConsent(
-        jdbc, account.userId(), kind, agreedAt, ConsentSamples.SEED_VERSION, null);
+        jdbc, account.userId(), kind, agreedAt, ConsentSamples.version(kind), null);
   }
 
   private static ConsentCreate create(

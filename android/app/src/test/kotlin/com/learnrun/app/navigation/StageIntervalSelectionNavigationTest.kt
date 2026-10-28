@@ -3,12 +3,15 @@ package com.learnrun.app.navigation
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
@@ -51,8 +54,13 @@ class StageIntervalSelectionNavigationTest {
         composeRule.onNodeWithTag("stage_selection_goal").assertTextContains("24분")
 
         composeRule.runOnUiThread { navController.popBackStack() }
+        // 돌아오면 출발을 누른 단계 시트가 그대로 열려 있다. 시트에서 이번 주 진행을 보고, 닫은 뒤 홈 섬 이름표에서 현재 단계를 본다.
+        composeRule
+            .onNodeWithTag("stage_weekly_progress")
+            .assertTextContains("1번째", substring = true)
+            .assertContentDescriptionContains("0회 완료, 목표 3회", substring = true)
+        closeSheet()
         composeRule.onNodeWithTag("stage_current_stage").assertTextContains("현재 6단계")
-        composeRule.onNodeWithTag("stage_weekly_progress").assertTextContains("0/3", substring = true)
         openStageStart()
         composeRule.onNodeWithTag("stage_selection_interval").assertIsOff()
         composeRule.onNodeWithTag("stage_selection_target_stage").assertTextContains("이번 달리기: 6단계")
@@ -92,8 +100,17 @@ class StageIntervalSelectionNavigationTest {
     }
 
     private fun openStageStart() {
+        // 출발은 지금 단계 섬을 눌러 연 단계 시트 안에 있다. 출발 준비에서 돌아오면 시트가 이미 열려 있다.
+        if (composeRule.onAllNodesWithTag("stage_start_run").fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithTag("stage_node_current").performClick()
+        }
         composeRule.onNodeWithTag("stage_start_run").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(LearnRunRoutes.STAGE_RUN_START, navController.currentDestination?.route) }
+    }
+
+    private fun closeSheet() {
+        composeRule.onNodeWithText("닫기").performScrollTo().performClick()
+        composeRule.onNodeWithTag("stage_start_run").assertDoesNotExist()
     }
 
     private fun selectStage(number: Int) {

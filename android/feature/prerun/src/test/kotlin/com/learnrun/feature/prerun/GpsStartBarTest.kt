@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -118,7 +119,7 @@ class GpsStartBarTest {
             composeRule.onNodeWithText("위치 권한이 있어야 시작할 수 있어요").assertIsDisplayed()
             composeRule.onNodeWithText("위치 권한 확인").performClick()
             assertEquals(PermissionCardKind.PERMISSION, resolved)
-            composeRule.onNodeWithText("뒤로").performClick()
+            composeRule.onNodeWithContentDescription("뒤로").performClick()
             composeRule.runOnIdle {
                 state =
                     PreRunState(

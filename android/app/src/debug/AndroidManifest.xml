@@ -36,6 +36,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 화면 프로토타입. spec과 연결하지 않은 화면을 상태별로 본다(:prototype). -->
+        <activity
+            android:name=".debug.PrototypeGalleryActivity"
+            android:exported="true"
+            android:label="@string/prototype_gallery_label"
+            android:taskAffinity="com.learnrun.debug.prototype">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- 015 러닝 시뮬레이터. 시나리오 재생과 웹 대시보드 서버를 켠다. -->
         <activity
             android:name=".simulator.ui.SimulatorActivity"
