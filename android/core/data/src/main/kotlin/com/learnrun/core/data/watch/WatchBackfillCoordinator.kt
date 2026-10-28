@@ -14,8 +14,6 @@ import com.learnrun.core.domain.watch.HeartRateReading
 import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.util.logging.Logger
 
@@ -46,9 +44,12 @@ enum class BackfillOutcome {
     FAILED,
     ;
 
-    /** 다음 앱 실행 보충을 이번 실행에서 끝난 것으로 두면 안 되는 결과. 권한은 나중에 받을 수 있다. */
+    /**
+     * 같은 프로세스에서 계정이 다시 열릴 때 전체 탐색을 또 돌려야 하는 결과. 권한은 나중에 받을 수 있다.
+     * 남은 공백(FILLED·NOTHING_NEW)은 [PendingHeartRateBackfillStore]가 보관해 다음 앱 실행에서 다시 보므로 넣지 않는다.
+     */
     val retryLater: Boolean
-        get() = this == FAILED || this == NO_PERMISSION || this == NOTHING_NEW || this == FILLED
+        get() = this == FAILED || this == NO_PERMISSION
 }
 
 /**
@@ -69,40 +70,54 @@ class WatchBackfillCoordinator(
     private val owner: () -> UserId?,
     private val writer: WatchHeartRateWriter = WatchHeartRateWriter(runs),
 ) {
-    private val mutex = Mutex()
-
-    suspend fun backfill(runId: RunId): BackfillOutcome =
-        mutex.withLock {
-            val account = owner() ?: return@withLock BackfillOutcome.NOT_APPLICABLE
-            backfillFor(account, runId)
-        }
+    suspend fun backfill(runId: RunId): BackfillOutcome {
+        val account = owner() ?: return BackfillOutcome.NOT_APPLICABLE
+        return backfillSafely(account, runId)
+    }
 
     /** 이름은 기존 호출 계약을 유지한다. 기간 제한 없이 모든 페이지와 보관된 대기 ID를 다시 확인한다. */
-    suspend fun backfillRecent(): Map<RunId, BackfillOutcome> =
-        mutex.withLock {
-            val account = checkNotNull(owner()) { "심박 보충 계정이 열리지 않음" }
-            val outcomes = linkedMapOf<RunId, BackfillOutcome>()
-            var query = RunQuery(limit = PAGE_SIZE)
-            while (true) {
-                check(owner() == account) { "심박 보충 중 계정 변경" }
-                val page = runs.observePage(query).first()
-                check(owner() == account) { "심박 보충 중 계정 변경" }
-                for (run in page) {
-                    check(owner() == account) { "심박 보충 중 계정 변경" }
-                    outcomes[run.id] = backfillFor(account, run.id)
-                }
-                if (page.size < PAGE_SIZE) break
-                val last = page.last()
-                check(last.startedAt != query.beforeStartedAt || last.id != query.beforeId) { "심박 보충 페이지가 진행되지 않음" }
-                query = query.copy(beforeStartedAt = last.startedAt, beforeId = last.id)
-            }
-            // 목록에서 삭제된 기록도 대기 목록에서 정리한다.
-            for (id in pending.ids(account) - outcomes.keys) {
-                check(owner() == account) { "심박 보충 중 계정 변경" }
-                outcomes[id] = backfillFor(account, id)
-            }
+    suspend fun backfillRecent(): Map<RunId, BackfillOutcome> {
+        val account = checkNotNull(owner()) { "심박 보충 계정이 열리지 않음" }
+        val outcomes = linkedMapOf<RunId, BackfillOutcome>()
+        var query = RunQuery(limit = PAGE_SIZE)
+        while (true) {
             check(owner() == account) { "심박 보충 중 계정 변경" }
-            outcomes
+            val page = runs.observePage(query).first()
+            check(owner() == account) { "심박 보충 중 계정 변경" }
+            for (run in page) {
+                check(owner() == account) { "심박 보충 중 계정 변경" }
+                outcomes[run.id] = backfillSafely(account, run.id)
+            }
+            if (page.size < PAGE_SIZE) break
+            val last = page.last()
+            check(last.startedAt != query.beforeStartedAt || last.id != query.beforeId) { "심박 보충 페이지가 진행되지 않음" }
+            query = query.copy(beforeStartedAt = last.startedAt, beforeId = last.id)
+        }
+        // 목록에서 삭제된 기록도 대기 목록에서 정리한다.
+        for (id in pending.ids(account) - outcomes.keys) {
+            check(owner() == account) { "심박 보충 중 계정 변경" }
+            outcomes[id] = backfillSafely(account, id)
+        }
+        check(owner() == account) { "심박 보충 중 계정 변경" }
+        return outcomes
+    }
+
+    /**
+     * 기록 하나의 실패(대기 저장·기록 조회 등)가 나머지 기록 보충을 막지 않게 FAILED로 돌려준다.
+     * 잠금을 두지 않아 전체 탐색 중에도 종료 직후 보충이 기다리지 않는다. 저장은 [WatchHeartRateWriter]가 직렬화하고,
+     * 대기 제거는 매번 최신 기록으로 다시 판단하므로 같은 기록을 함께 보충해도 결과가 같다.
+     */
+    private suspend fun backfillSafely(
+        account: UserId,
+        runId: RunId,
+    ): BackfillOutcome =
+        try {
+            backfillFor(account, runId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warning("심박 보충 실패: ${e.javaClass.simpleName}")
+            BackfillOutcome.FAILED
         }
 
     private suspend fun backfillFor(

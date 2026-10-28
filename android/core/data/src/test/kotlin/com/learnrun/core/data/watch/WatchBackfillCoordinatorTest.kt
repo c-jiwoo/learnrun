@@ -20,12 +20,17 @@ import com.learnrun.core.fixtures.SampleScenario
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.InMemoryRunRepository
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -158,8 +163,6 @@ class WatchBackfillCoordinatorTest {
 
             assertEquals(BackfillOutcome.FAILED, coordinator.backfill(run.id))
             assertEquals(mapOf(run.id to BackfillOutcome.FAILED), coordinator.backfillRecent())
-            assertTrue(BackfillOutcome.FAILED.retryLater)
-            assertTrue(BackfillOutcome.NO_PERMISSION.retryLater)
             assertTrue(notifications.stored.isEmpty())
         }
 
@@ -235,8 +238,67 @@ class WatchBackfillCoordinatorTest {
             history.readings += (65L..535L step 5).map { HeartRateReading(run.startedAt.plusSeconds(it), 150) }
             assertEquals(BackfillOutcome.FILLED, restarted.backfillRecent()[run.id])
             assertTrue(pending.ids(owner).isEmpty())
-            assertTrue(BackfillOutcome.NOTHING_NEW.retryLater)
-            assertTrue(BackfillOutcome.FILLED.retryLater)
+        }
+
+    @Test
+    fun `남은 공백은 대기가 맡으므로 계정 재오픈 때 전체 탐색을 다시 돌리지 않는다`() {
+        assertTrue(BackfillOutcome.FAILED.retryLater)
+        assertTrue(BackfillOutcome.NO_PERMISSION.retryLater)
+        assertFalse(BackfillOutcome.FILLED.retryLater)
+        assertFalse(BackfillOutcome.NOTHING_NEW.retryLater)
+        assertFalse(BackfillOutcome.NO_GAP.retryLater)
+        assertFalse(BackfillOutcome.NOT_APPLICABLE.retryLater)
+    }
+
+    @Test
+    fun `기록 하나를 읽다 실패해도 나머지 기록은 계속 보충한다`() =
+        runTest {
+            val broken =
+                watchRun(endedAt = clock.now().minus(Duration.ofDays(1)), id = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000521")))
+            val run = watchRun()
+            history.readings += HeartRateReading(run.startedAt.plusSeconds(300), 150)
+            val failing =
+                object : RunRepository by runs {
+                    override fun observe(id: RunId): Flow<RunRecord?> {
+                        if (id == broken.id) return flow { error("db closed") }
+                        return runs.observe(id)
+                    }
+                }
+            val reader =
+                WatchBackfillCoordinator(
+                    failing,
+                    history,
+                    HealthConnectPermissionStore(permissionSource),
+                    notifications,
+                    pending,
+                    { activeOwner },
+                )
+
+            assertEquals(mapOf(run.id to BackfillOutcome.FILLED, broken.id to BackfillOutcome.FAILED), reader.backfillRecent())
+            assertTrue(TrackingSupplementGroup.HEART_RATE in stored(run.id).supplementedGroups)
+        }
+
+    @Test
+    fun `전체 탐색이 Health Connect 조회를 기다리는 동안에도 종료 직후 보충은 끝난다`() =
+        runTest {
+            watchRun(endedAt = clock.now().minus(Duration.ofDays(8)), id = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000521")))
+            val gate = CompletableDeferred<Unit>()
+            var blocking = true
+            history.onRead = {
+                if (blocking) {
+                    blocking = false
+                    gate.await()
+                }
+            }
+            val traversal = async { coordinator.backfillRecent() }
+            runCurrent()
+
+            val run = watchRun()
+            history.readings += HeartRateReading(run.startedAt.plusSeconds(300), 150)
+            assertEquals(BackfillOutcome.FILLED, withTimeout(1_000) { coordinator.backfill(run.id) })
+
+            gate.complete(Unit)
+            traversal.await()
         }
 
     @Test
@@ -298,7 +360,7 @@ class WatchBackfillCoordinatorTest {
         val readings = mutableListOf<HeartRateReading>()
         val asked = mutableListOf<Pair<Instant, Instant?>>()
         var failing = false
-        var onRead: () -> Unit = {}
+        var onRead: suspend () -> Unit = {}
 
         override suspend fun read(
             from: Instant,
