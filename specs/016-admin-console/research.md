@@ -103,3 +103,21 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 ## R11. 자원이 모자라면
 
 - **Decision**: 처음에는 EC2 한 대에 둔다. Jenkins 빌드 중 남은 메모리가 1GB 아래로 떨어지는 시간이 하루 10분을 넘으면(SC-008, watchdog 로그로 확인) Loki·Prometheus·Grafana를 다른 tailnet 장비로 옮긴다. EC2에는 Alloy·exporter만 남기고 원격 Loki·Prometheus(remote_write)로 보낸다. compose를 `collect`(Alloy·exporter)와 `store`(Loki·Prometheus·Grafana) 두 profile로 나눠 두면 옮길 때 설정을 거의 바꾸지 않는다.
+
+## R12. 010 문서를 016 운영자 인증에 맞추는 제안(T045, 2026-10-28)
+
+010 코드는 이미 016 인증을 쓴다. `/api/v1/admin/feedback/**`는 016 `AdminSecurityConfig`(`@Order(1)`, `/api/v1/admin/**`)가 잡고, `FeedbackSettingsController`·`FeedbackReviewService`는 `OperatorPrincipal.subjectHash()`를 수행자 해시로 쓴다. `OperatorAuthorityIntegrationTest`·`FeedbackOperatorFixture`도 `learnrun.operator.logins`(`operator@example.com`)로 바뀌어 있다. 남은 것은 010 문서가 아직 R2 이전 방식(Google 로그인, `learnrun.operator.subjects`)을 적고 있는 부분이다. 010 담당이 아래처럼 고치고 MR 링크를 tasks T045 줄에 적는다. 016 쪽에서는 010 파일을 고치지 않는다.
+
+| 010 파일 | 지금 | 바꿀 내용 |
+| --- | --- | --- |
+| research.md R11 Decision | "016의 Google 로그인·독립 운영자 세션·`learnrun.operator.subjects` 허용 목록·`ROLE_OPERATOR`를 재사용한다" | "016의 tailnet 로그인(`POST /api/v1/admin/auth/tailnet`, 016 research R2)으로 받은 운영자 JWT(`token_use=operator`, 8시간)·`learnrun.operator.logins` 허용 목록·`ROLE_OPERATOR`를 재사용한다. 경로는 016 `AdminSecurityConfig`가 잡으므로 010은 인증 설정을 따로 두지 않는다" |
+| research.md R11 Alternatives | (판정·감춤 이력) "수행자 해시" | "수행자 해시는 tailnet login(소문자)의 SHA-256 hex(016 `operator_sessions.subject_hash`와 같은 값)"를 덧붙인다 |
+| tasks.md T052 | 이미 "016 계약에 따라 401" | 그대로 둔다. 필요하면 "앱 토큰·토큰 없음 401 `OPERATOR_UNAUTHENTICATED`"로 오류 코드를 적는다 |
+| tasks.md T057 | "016의 독립 운영자 세션·`learnrun.operator.subjects`·`ROLE_OPERATOR`를 재사용" | "`learnrun.operator.subjects`" → "`learnrun.operator.logins`(016 T054)". 완료 task라 문구만 고치고 체크는 그대로 둔다 |
+| tasks.md 202행 근처 메모 | "016의 독립 운영자 세션과 허용 목록을 재사용" | 그대로 두거나 "(016 research R2, tailnet 신원)"을 덧붙인다 |
+| contracts/openapi.yaml `info.description` | "운영자 경로는 ROLE_OPERATOR만 접근한다" | "운영자 경로(`/admin/feedback/**`)는 016 운영자 토큰(016 contracts `operatorAuth`)만 받는다. 앱 access token이면 401 `OPERATOR_UNAUTHENTICATED`" |
+| contracts/openapi.yaml `/admin/feedback/*` 세 경로 | 전역 `security: bearerAuth`(앱 토큰)를 그대로 받음 | 각 operation에 `security: [{operatorAuth: []}]`를 두고 `components.securitySchemes`에 `operatorAuth: {type: http, scheme: bearer, bearerFormat: JWT, description: 'token_use=operator, 8시간(016)'}`를 더한다 |
+| quickstart.md "US4 서버 자동 검증과 운영자 설정" | "`/api/v1/admin/auth/google`로 발급", "`learnrun.operator.subjects`·`LEARNRUN_OPERATOR_SUBJECTS`·`<Google-subject>`", "원문 subject 대신 SHA-256" | "016 어드민 웹이 tailnet 신원으로 `/api/v1/admin/auth/tailnet`에서 받은 운영자 토큰", "`learnrun.operator.logins`·`LEARNRUN_OPERATOR_LOGINS=<tailnet login 이메일>`(서버와 어드민 웹은 `LEARNRUN_OPERATOR_WEB_SECRET`=`ADMIN_WEB_SECRET` 공유 비밀값도 필요)", "원문 login 대신 SHA-256" |
+
+- 운영 경로: 010 운영 API는 공개 nginx에서 404이고 운영자 토큰은 어드민 웹 쿠키(`lr_admin`, httpOnly)에만 있다. 지금 어드민 웹에는 010 화면이 없어서, 운영자가 010 기능(일시 중지·표본·판정)을 쓰려면 어드민 웹에 화면을 더하거나(010 또는 016 후속 task) EC2 안에서 공유 비밀값으로 `/api/v1/admin/auth/tailnet`을 직접 불러 토큰을 받아야 한다. 뒤의 방법은 tailnet 신원 확인을 건너뛰므로 운영 절차로 두지 않는 것을 권한다. 010 담당과 어느 쪽으로 할지 정한다.
+- 개발 DB의 `feedback_settings_history` 등에 R2 이전(Google subject 해시)으로 남은 수행자 해시는 tailnet login 해시와 이어지지 않는다. 개발 데이터라 그대로 둔다.
