@@ -185,23 +185,17 @@ cd observability && docker compose up -d && docker compose ps
 
 Jenkins는 host network로 Tailscale IP(`100.117.255.125:8081`)에서만 듣는다. Prometheus 컨테이너가 이 주소로 보내는 연결은 `tailscale0`이 아니라 docker bridge에서 호스트로 들어오고, ufw는 공개 22·80·443과 `tailscale0`만 열어 두므로 버려진다. 그래서 Prometheus 화면에 `jenkins` target이 `context deadline exceeded`로 `down`이 된다(2026-10-28).
 
-compose가 관측 네트워크 bridge 이름을 `br-observability`로 고정하고, ufw는 그 bridge에서 Jenkins 포트 하나만 연다. 다른 컨테이너 네트워크와 공개 인터페이스는 그대로 막힌다.
+Prometheus가 어느 docker 네트워크(`learnrun-observability_default`, `learnrun_default`)로 나가든 걸리도록, ufw는 interface 대신 docker 내부 대역(`172.16.0.0/12`)에서 Jenkins 주소의 8081 하나만 연다. 공개 인터페이스와 다른 포트는 그대로 막힌다. Jenkins 자체는 로그인이 있어 컨테이너가 화면에 들어갈 수는 없다.
 
 ```bash
-cd /home/ubuntu/workspace/S15P31E104/infra/observability
-# bridge 이름은 네트워크를 새로 만들 때만 바뀐다. 볼륨(데이터)은 지워지지 않는다.
-docker compose down && docker compose up -d
-ip -br link show br-observability                       # 있어야 한다
-sudo ufw allow in on br-observability to 100.117.255.125 port 8081 proto tcp comment 'prometheus -> jenkins metrics'
-# Prometheus의 기본 경로가 br-observability 쪽 gateway인지(learnrun_default 쪽이면 위 규칙에 걸리지 않는다)
-docker exec learnrun-observability-prometheus-1 ip route | grep default
-docker network inspect learnrun-observability_default -f '{{(index .IPAM.Config 0).Gateway}}'
+sudo ufw allow from 172.16.0.0/12 to 100.117.255.125 port 8081 proto tcp comment 'docker -> jenkins metrics'
+sudo ufw status numbered | grep 8081
 # 1분쯤 뒤 jenkins가 up인지
 docker exec learnrun-observability-prometheus-1 wget -qO- 'http://localhost:9090/api/v1/query?query=up' \
   | grep -o '"job":"[a-z-]*"},"value":\[[^]]*\]'      # 다섯 job 모두 끝 값이 "1"
 ```
 
-- 기본 경로가 `learnrun_default` 쪽이면(gateway가 다르면) 같은 규칙을 그 bridge 이름(`docker network inspect learnrun_default -f '{{.Id}}' | cut -c1-12` 앞에 `br-`)으로 하나 더 넣는다.
+- docker 대역을 바꿨다면(`/etc/docker/daemon.json`의 `default-address-pools`) 규칙의 대역도 같이 바꾼다. `docker network inspect learnrun-observability_default -f '{{(index .IPAM.Config 0).Subnet}}'`로 실제 대역을 본다.
 - 연결은 되는데 `403`이면 네트워크가 아니라 Jenkins prometheus 플러그인의 인증 설정(Manage Jenkins → System → Prometheus, "Enable authentication for prometheus end-point")을 본다.
 
 ## 어드민 웹(016)
@@ -226,8 +220,12 @@ cp -n admin-web/admin-web.env.example admin-web/admin-web.env
 sed -i "s|^ADMIN_WEB_SECRET=.*|ADMIN_WEB_SECRET=$(grep ^LEARNRUN_OPERATOR_WEB_SECRET= dev-server/server.env | cut -d= -f2-)|" admin-web/admin-web.env
 
 # 2) 운영자 허용 목록. tailnet 로그인 이메일을 쉼표로 적는다(tailscale status --json | jq -r '.User[].LoginName').
-grep -q '^LEARNRUN_OPERATOR_LOGINS=' dev-server/server.env || echo 'LEARNRUN_OPERATOR_LOGINS=' >> dev-server/server.env
-sed -i 's|^LEARNRUN_OPERATOR_LOGINS=.*|LEARNRUN_OPERATOR_LOGINS=<login1>,<login2>|' dev-server/server.env
+#    이미 값이 있으면 건드리지 않는다. 바꿀 때는 아래 "운영자 추가·제외"를 따른다.
+LOGINS='learnrun5@gmail.com'
+grep -q '^LEARNRUN_OPERATOR_LOGINS=.' dev-server/server.env || {
+  sed -i '/^LEARNRUN_OPERATOR_LOGINS=/d' dev-server/server.env
+  echo "LEARNRUN_OPERATOR_LOGINS=$LOGINS" >> dev-server/server.env
+}
 
 # 3) 서버가 새 env를 읽게 다시 만든다(Jenkins 배포도 같은 server.env를 읽는다).
 cd dev-server && docker compose -p learnrun up -d server && cd ..
@@ -245,7 +243,16 @@ tailscale serve status                                    # https://k15e104.tail
 ### 운영자 추가·제외, 비밀값 교체
 
 - 추가·제외: `dev-server/server.env`의 `LEARNRUN_OPERATOR_LOGINS`를 고치고 `docker compose -p learnrun up -d server`. 목록에서 빠진 운영자는 세션이 남아 있어도 다음 요청부터 401이다.
-- 비밀값 교체: 1)을 값만 새로 넣어 다시 하고 서버와 어드민 웹(`docker compose --env-file admin-web.env up -d`)을 둘 다 다시 띄운다. 이미 발급된 운영자 세션은 그대로 쓰인다.
+- 비밀값 교체: 1)은 값이 있으면 건너뛰므로, 교체할 때는 아래처럼 기존 줄을 지우고 새로 만든 뒤 서버와 어드민 웹을 둘 다 다시 띄운다. 이미 발급된 운영자 세션은 그대로 쓰인다.
+
+  ```bash
+  cd /home/ubuntu/workspace/S15P31E104/infra
+  sed -i '/^LEARNRUN_OPERATOR_WEB_SECRET=/d' dev-server/server.env
+  echo "LEARNRUN_OPERATOR_WEB_SECRET=$(openssl rand -hex 32)" >> dev-server/server.env
+  sed -i "s|^ADMIN_WEB_SECRET=.*|ADMIN_WEB_SECRET=$(grep ^LEARNRUN_OPERATOR_WEB_SECRET= dev-server/server.env | cut -d= -f2-)|" admin-web/admin-web.env
+  (cd dev-server && docker compose -p learnrun up -d server)
+  (cd admin-web && docker compose --env-file admin-web.env up -d)
+  ```
 - `web/`을 고친 뒤에는 Jenkins가 검사만 하므로 EC2에서 `git pull` 뒤 4)의 `docker compose ... up -d --build`를 다시 한다.
 
 ## 메모리 확인과 관측 스택 이전(R11)

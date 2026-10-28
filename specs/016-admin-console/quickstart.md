@@ -40,7 +40,7 @@ pnpm lint && pnpm typecheck && pnpm format:check && pnpm build
 
 1. `git pull` 뒤 `sudo nginx -t && sudo systemctl reload nginx`(`/api/v1/admin/` 404 반영).
 2. "로그 검색(observability)" → "지표·알림(016 US2)": `LEARNRUN_LOG_USER_HASH_SALT`, `observability.env`(Grafana 비밀번호·Mattermost webhook), `pg_monitor` 계정과 `postgres-exporter.env`, `infra/observability`에서 `docker compose up -d`(project 이름은 compose의 `learnrun-observability`. `-p`를 붙이지 않는다).
-3. "Jenkins 지표(ufw)": `br-observability` bridge와 ufw 규칙.
+3. "Jenkins 지표(ufw)": docker 대역(`172.16.0.0/12`)에서 Jenkins 8081을 여는 ufw 규칙.
 4. "어드민 웹(016)": 공유 비밀값(`LEARNRUN_OPERATOR_WEB_SECRET` = `ADMIN_WEB_SECRET`), `LEARNRUN_OPERATOR_LOGINS`, 서버 재기동, `docker compose --env-file admin-web.env up -d --build`, `sudo tailscale serve --bg --https=443 http://127.0.0.1:3100`.
 
 ## 4. 접근 경계 확인 (SC-001, SC-002)
