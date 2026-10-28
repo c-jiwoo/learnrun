@@ -47,6 +47,9 @@ services:
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
+      # 기동할 때마다 내장 플러그인(zipkin·mssql·jaeger 등)을 새로 받아 설치하며 메모리가 튀어 OOM 재시작했다(2026-10-28).
+      # Loki·Prometheus 데이터소스만 쓰므로 받지 않는다.
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
       TZ: Asia/Seoul
     volumes:
       # Loki·Prometheus 데이터소스, 대시보드 목록, 알림(016 US2) 자동 등록
@@ -54,7 +57,8 @@ services:
       # 016 대시보드 JSON. 레포가 원본이다.
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
-    mem_limit: 256m
+    # 평소 약 230MB(알림 평가·provisioning). 256m에서 기동 때 두 번 OOM 재시작해 384m로 올렸다(2026-10-28).
+    mem_limit: 384m
     depends_on:
       - loki
       - prometheus
