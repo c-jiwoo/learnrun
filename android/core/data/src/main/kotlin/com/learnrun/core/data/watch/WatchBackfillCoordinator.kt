@@ -1,13 +1,12 @@
 package com.learnrun.core.data.watch
 
 import com.learnrun.core.data.health.HealthConnectPermissionStore
-import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.GrantState
-import com.learnrun.core.domain.model.RunCalendar
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
+import com.learnrun.core.domain.model.UserId
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.RunQuery
 import com.learnrun.core.domain.port.RunRepository
@@ -15,7 +14,6 @@ import com.learnrun.core.domain.watch.HeartRateReading
 import com.learnrun.core.domain.watch.WatchSampleMerge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import java.time.Duration
 import java.time.Instant
 import java.util.logging.Logger
 
@@ -28,7 +26,7 @@ fun interface HeartRateHistory {
 }
 
 enum class BackfillOutcome {
-    // 새 심박을 채워 저장했다.
+    // 새 심박을 채워 저장했다. 일부 공백이 남을 수 있어 전체 보충 완료를 뜻하지 않는다.
     FILLED,
 
     // 공백은 있지만 새로 채울 값이 아직 없다. 나중에 다시 본다.
@@ -46,9 +44,22 @@ enum class BackfillOutcome {
     FAILED,
     ;
 
-    /** 다음 앱 실행 보충을 이번 실행에서 끝난 것으로 두면 안 되는 결과. 권한은 나중에 받을 수 있다. */
+    /**
+     * 이번 탐색에서 재시도가 필요한 실패 결과. 권한은 나중에 받을 수 있다.
+     * 남은 공백(FILLED·NOTHING_NEW)은 [PendingHeartRateBackfillStore]가 보관해 다음 앱 복귀 때도 다시 확인하므로 실패에 넣지 않는다.
+     */
     val retryLater: Boolean
         get() = this == FAILED || this == NO_PERMISSION
+}
+
+/** 앱 실행 보충 한 번의 결과. 탐색 중 계정이 바뀌어 멈췄으면 [interrupted]이고, 그때까지 본 기록만 [outcomes]에 있다. */
+data class BackfillSweep(
+    val outcomes: Map<RunId, BackfillOutcome>,
+    val interrupted: Boolean = false,
+) {
+    /** 이번 탐색이 중단·실패 없이 끝났는지. 남은 심박 공백이 없다는 뜻은 아니며, 앱 복귀 재조회 간격과는 별개다. */
+    val complete: Boolean
+        get() = !interrupted && outcomes.values.none { it.retryLater }
 }
 
 /**
@@ -65,27 +76,95 @@ class WatchBackfillCoordinator(
     private val history: HeartRateHistory,
     private val permissions: HealthConnectPermissionStore,
     private val notifications: HeartRateBackfillNotifications?,
-    private val clock: Clock,
-    private val recentWindow: Duration = RECENT_WINDOW,
+    private val pending: PendingHeartRateBackfillStore,
+    private val owner: () -> UserId?,
     private val writer: WatchHeartRateWriter = WatchHeartRateWriter(runs),
 ) {
     suspend fun backfill(runId: RunId): BackfillOutcome {
-        val run = runs.observe(runId).first() ?: return BackfillOutcome.NOT_APPLICABLE
-        return backfill(run)
+        val account = owner() ?: return BackfillOutcome.NOT_APPLICABLE
+        return backfillSafely(account, runId)
     }
 
-    /** 다음 앱 실행 때 부른다. 최근 [recentWindow] 안에 끝난 워치 기록을 다시 보고, 기록별 결과를 돌려준다. */
-    suspend fun backfillRecent(): Map<RunId, BackfillOutcome> {
-        val since = clock.now().minus(recentWindow)
-        val from = RunCalendar.localDateOf(since, clock.zoneId()).minusDays(1)
-        return runs
-            .observePage(RunQuery(fromLocalDate = from, limit = RECENT_LIMIT))
-            .first()
-            .filter { run -> run.tracking.endedAt?.let { !it.isBefore(since) } == true }
-            .associate { it.id to backfill(it) }
+    /**
+     * 이름은 기존 호출 계약을 유지한다. 기간 제한 없이 모든 페이지와 보관된 대기 ID를 다시 확인한다.
+     * 계정이 열려 있지 않거나 탐색 중 바뀌면 남은 기록을 보지 않고 [BackfillSweep.interrupted]로 돌려준다.
+     */
+    suspend fun backfillRecent(): BackfillSweep {
+        val account = owner() ?: return BackfillSweep(emptyMap(), interrupted = true)
+        val outcomes = linkedMapOf<RunId, BackfillOutcome>()
+        val interrupted = { BackfillSweep(outcomes, interrupted = true) }
+        var query = RunQuery(limit = PAGE_SIZE)
+        while (true) {
+            if (owner() != account) return interrupted()
+            val page = runs.observePage(query).first()
+            if (owner() != account) return interrupted()
+            for (run in page) {
+                if (owner() != account) return interrupted()
+                outcomes[run.id] = backfillSafely(account, run.id)
+            }
+            if (page.size < PAGE_SIZE) break
+            val last = page.last()
+            check(last.startedAt != query.beforeStartedAt || last.id != query.beforeId) { "심박 보충 페이지가 진행되지 않음" }
+            query = query.copy(beforeStartedAt = last.startedAt, beforeId = last.id)
+        }
+        // 목록에서 삭제된 기록도 대기 목록에서 정리한다.
+        for (id in pending.ids(account) - outcomes.keys) {
+            if (owner() != account) return interrupted()
+            outcomes[id] = backfillSafely(account, id)
+        }
+        return BackfillSweep(outcomes, interrupted = owner() != account)
     }
 
-    private suspend fun backfill(run: RunRecord): BackfillOutcome {
+    /**
+     * 기록 하나의 실패(대기 저장·기록 조회 등)가 나머지 기록 보충을 막지 않게 FAILED로 돌려준다.
+     * 잠금을 두지 않아 전체 탐색 중에도 종료 직후 보충이 기다리지 않는다. 저장은 [WatchHeartRateWriter]가 직렬화하고,
+     * 대기 제거는 매번 최신 기록으로 다시 판단하므로 같은 기록을 함께 보충해도 결과가 같다.
+     */
+    private suspend fun backfillSafely(
+        account: UserId,
+        runId: RunId,
+    ): BackfillOutcome =
+        try {
+            backfillFor(account, runId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warning("심박 보충 실패: ${e.javaClass.simpleName}")
+            BackfillOutcome.FAILED
+        }
+
+    private suspend fun backfillFor(
+        account: UserId,
+        runId: RunId,
+    ): BackfillOutcome {
+        if (owner() != account) return BackfillOutcome.FAILED
+        val run = runs.observe(runId).first()
+        if (owner() != account) return BackfillOutcome.FAILED
+        if (run == null || run.userId != account || run.tracking.endedAt == null || run.mode !in WATCH_MODES) {
+            pending.remove(account, runId)
+            return BackfillOutcome.NOT_APPLICABLE
+        }
+        if (!hasGap(run)) {
+            pending.remove(account, runId)
+            return BackfillOutcome.NO_GAP
+        }
+        pending.add(account, runId)
+        val outcome = backfill(run, account)
+        if (owner() != account) return BackfillOutcome.FAILED
+        val latest = runs.observe(runId).first()
+        if (owner() == account && (latest == null || (latest.userId == account && !hasGap(latest)))) pending.remove(account, runId)
+        return outcome
+    }
+
+    private fun hasGap(run: RunRecord): Boolean {
+        val end = run.tracking.endedAt ?: return false
+        return WatchSampleMerge.gaps(run.tracking.heartRateSamples.orEmpty(), run.startedAt, end).isNotEmpty()
+    }
+
+    private suspend fun backfill(
+        run: RunRecord,
+        account: UserId,
+    ): BackfillOutcome {
         val endedAt = run.tracking.endedAt
         if (endedAt == null || run.mode !in WATCH_MODES) return BackfillOutcome.NOT_APPLICABLE
         val existing = run.tracking.heartRateSamples.orEmpty()
@@ -100,11 +179,12 @@ class WatchBackfillCoordinator(
                 logger.warning("Health Connect 심박 조회 실패: ${e.javaClass.simpleName}")
                 return BackfillOutcome.FAILED
             }
+        if (owner() != account) return BackfillOutcome.FAILED
         return when (
             val result =
                 writer.write(run.id) { latest ->
                     val end = latest.tracking.endedAt
-                    if (end == null || latest.mode !in WATCH_MODES) {
+                    if (owner() != account || latest.userId != account || end == null || latest.mode !in WATCH_MODES) {
                         null
                     } else {
                         WatchSampleMerge.addHealthConnect(latest.tracking.heartRateSamples.orEmpty(), readings, latest.startedAt, end)
@@ -113,7 +193,7 @@ class WatchBackfillCoordinator(
         ) {
             is DomainResult.Success -> {
                 if (result.value) {
-                    notifications?.notifyStored(run.id)
+                    if (owner() == account) notifications?.notifyStored(run.id)
                     BackfillOutcome.FILLED
                 } else {
                     BackfillOutcome.NOTHING_NEW
@@ -130,10 +210,7 @@ class WatchBackfillCoordinator(
     companion object {
         private val logger = Logger.getLogger(WatchBackfillCoordinator::class.java.name)
 
-        /** 다음 앱 실행 때 다시 볼 기간(초안 값). Health Connect는 30일 기록을 남긴다. */
-        val RECENT_WINDOW: Duration = Duration.ofDays(7)
-
-        private const val RECENT_LIMIT = 50
+        private const val PAGE_SIZE = 50
         private val WATCH_MODES = setOf(RunMode.PHONE_WATCH, RunMode.WATCH)
     }
 }
