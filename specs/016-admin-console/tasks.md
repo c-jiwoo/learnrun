@@ -55,7 +55,12 @@ Epic: S15P31E104-287
 
 - [x] T048 P2 리뷰 반영: Google ID token 검증을 트랜잭션 밖으로 빼고 challenge 소비·세션 생성만 `OperatorSessionService.signIn`에서 묶는다(T009 변경). 세션 Route Handler는 잘못된 본문 400·서버 연결 실패 502, 쿠키를 지우는 `expired` GET은 `Sec-Fetch-Site`가 다른 사이트면 403(T014 변경) (server/src/main/java/com/learnrun/admin/auth/OperatorAuthController.java, server/src/main/java/com/learnrun/admin/auth/OperatorSessionService.java, web/app/(console)/admin/api/session/route.ts, web/app/(console)/admin/api/session/expired/route.ts)
 
-**Checkpoint**: 로컬에서 운영자 계정으로 로그인하면 빈 첫 화면과 사이드바가 보이고, 허용 목록 밖 계정은 안내 화면에 머문다. 웹 검사 네 개가 통과한다.
+- [x] T054 운영자 로그인을 tailnet 신원으로 바꾼다(research R2 2026-10-28): `OperatorProperties`를 `logins`(소문자·빈 값 버림)·`webSecret`·`sessionTtl`로, `OperatorSessionService.signIn(login)`(허용 목록·세션·토큰, 거절은 `loginHash`만 로그), `POST /admin/auth/tailnet`(`X-Admin-Web-Secret` 상수 시간 비교, 비었거나 다르면 401), `AdminSecurityConfig` permitAll 경로 교체, `OperatorSignInRequest`를 `{login}`으로. `application.yml`·`server.env.example`은 `LEARNRUN_OPERATOR_LOGINS`·`LEARNRUN_OPERATOR_WEB_SECRET` (T008·T009 변경) (server/src/main/java/com/learnrun/admin/auth/, server/src/main/resources/application.yml, infra/dev-server/server.env.example) (S15P31E104-295)
+- [x] T055 운영자 인증 테스트를 tailnet 로그인으로 바꾼다: 허용 login 200(대소문자 무시)과 `subject_hash`=login SHA-256, 허용 목록 밖 403, 비밀값 없음·다름 401, 앱 토큰 401, 운영자 토큰으로 앱 401, 만료·로그아웃·허용 목록 제거 401, `OperatorPropertiesTest`, 계약 통과 (T010 변경) (server/src/test/java/com/learnrun/admin/AdminApiTest.java, server/src/test/java/com/learnrun/admin/auth/, server/src/test/resources/application-test.yml) (S15P31E104-295)
+- [x] T056 본인 계정 조치 금지(`SELF_ACTION_FORBIDDEN`)를 뺀다. 운영자와 앱 계정을 이을 식별자가 없다(spec FR-024) (T037·T038 변경) (server/src/main/java/com/learnrun/admin/users/AdminUserActionService.java, server/src/main/java/com/learnrun/admin/AdminErrorCodes.java, server/src/test/java/com/learnrun/admin/users/AdminUserActionIntegrationTest.java) (S15P31E104-295)
+- [x] T057 어드민 웹 로그인을 tailnet 신원으로 바꾼다: `GET /admin/api/session`이 `Tailscale-User-Login`(production이 아니면 `ADMIN_DEV_OPERATOR_LOGIN`)과 `ADMIN_WEB_SECRET`으로 서버 로그인 뒤 쿠키를 쓰고 `/admin`으로, 실패하면 `/admin/login?error=...`로 보낸다. `proxy.ts`는 쿠키 없는 요청을 이 경로로 rewrite한다. 로그인 화면은 Google 버튼 대신 안내(만료·권한 없음·신원 없음·서버 연결 실패·로그아웃)와 "다시 들어가기"만 둔다. Google 스크립트·타입, `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`를 지우고 `.env.example`·Dockerfile·compose·`admin-web.env.example`을 맞춘다 (T013·T014·T016·T017 변경) (web/app/(console)/admin/api/session/route.ts, web/proxy.ts, web/features/admin/login/, web/features/admin/shell/logout-button.tsx, web/.env.example, web/Dockerfile, infra/admin-web/) (S15P31E104-295)
+
+**Checkpoint**: 로컬에서 허용 목록의 login으로 들어가면 빈 첫 화면과 사이드바가 보이고, 허용 목록 밖 계정은 안내 화면에 머문다. 웹 검사 네 개가 통과한다.
 
 ---
 
@@ -139,7 +144,7 @@ Epic: S15P31E104-287
 
 ## Phase 7: Polish & Cross-Cutting Concerns (S15P31E104-294)
 
-- [ ] T042 [P] 운영 문서: `infra/README.md`에 관측 스택·어드민 웹 행 추가, 처음 한 번 절차(observability env, `pg_monitor` 계정, `tailscale serve`, Google Web client origin 등록, 운영자 subject 추가 방법), 메모리 확인과 R11 이전 절차 (infra/README.md)
+- [ ] T042 [P] 운영 문서: `infra/README.md`에 관측 스택·어드민 웹 행 추가, 처음 한 번 절차(observability env, `pg_monitor` 계정, `tailscale serve`, 운영자 login 추가와 공유 비밀값 만들기), 메모리 확인과 R11 이전 절차 (infra/README.md)
 - [ ] T043 [P] Jenkins 웹 검사: `web/` 변경 시 `pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm format:check && pnpm build` 단계 추가, web README의 "Jenkins는 아직 web/을 빌드하지 않는다" 문구 수정 (Jenkinsfile, web/README.md)
 - [ ] T044 quickstart 전체를 개발 서버에서 돌리고 결과(접근 경계 curl, 알림 수신, `docker stats`)를 quickstart 끝에 날짜와 함께 기록. 실패 항목은 새 체크박스로 추가 (specs/016-admin-console/quickstart.md)
 - [ ] T045 [P] 010 담당과 운영자 인증 정리: 010 research R11·tasks T052·T057·contracts가 016 운영자 JWT(`AdminSecurityConfig`)를 쓰도록 바꾸는 내용을 정리해 010 담당에게 전달하고, 010 문서 수정 MR 링크를 이 줄에 적는다. 010 US4 구현 전에 끝낸다 (specs/016-admin-console/research.md)

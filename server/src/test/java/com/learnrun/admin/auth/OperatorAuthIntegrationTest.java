@@ -2,32 +2,32 @@ package com.learnrun.admin.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.learnrun.admin.AdminApiTest;
-import com.learnrun.auth.AuthChallengeService;
 import com.learnrun.auth.Secrets;
-import com.learnrun.support.TestGoogleTokens;
+import com.learnrun.shared.error.ApiException;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MvcResult;
 
-/** 016 T010: 운영자 로그인·세션·허용 목록·토큰 분리(research R2, spec FR-003~006). */
+/** 016 T010·T055: tailnet 운영자 로그인·세션·허용 목록·토큰 분리(research R2, spec FR-003~006). */
 class OperatorAuthIntegrationTest extends AdminApiTest {
   @Autowired private OperatorTokenService tokens;
-  @Autowired private AuthChallengeService challenges;
+  @Autowired private OperatorSessionService sessions;
 
   @Test
-  @DisplayName("허용 목록 계정은 운영자 토큰을 받고 /admin/me로 email·만료를 본다")
+  @DisplayName("허용 목록 login은 대소문자와 상관없이 운영자 토큰을 받고 /admin/me로 email·만료를 본다")
   void allowedOperatorSignsIn() {
-    JsonNode session = json(operatorSignIn(OPERATOR_SUBJECT));
+    JsonNode session = json(operatorSignIn("OPERATOR@example.com"));
 
     assertEquals(OPERATOR_EMAIL, session.get("operator").get("email").asText());
     assertEquals(
@@ -37,14 +37,14 @@ class OperatorAuthIntegrationTest extends AdminApiTest {
     assertEquals(200, me.getResponse().getStatus());
     assertEquals(OPERATOR_EMAIL, json(me).get("email").asText());
     assertEquals(
-        Secrets.sha256Hex(OPERATOR_SUBJECT),
+        Secrets.sha256Hex(OPERATOR_EMAIL),
         jdbc.queryForObject("SELECT subject_hash FROM operator_sessions", String.class));
   }
 
   @Test
-  @DisplayName("허용 목록에 없는 계정은 403 OPERATOR_FORBIDDEN이고 세션을 만들지 않는다")
+  @DisplayName("허용 목록에 없는 login은 403 OPERATOR_FORBIDDEN이고 세션을 만들지 않는다")
   void unknownAccountForbidden() {
-    MvcResult result = operatorSignIn("someone-else");
+    MvcResult result = operatorSignIn("someone@example.com");
 
     assertEquals(403, result.getResponse().getStatus());
     assertEquals("OPERATOR_FORBIDDEN", errorCode(result));
@@ -52,18 +52,28 @@ class OperatorAuthIntegrationTest extends AdminApiTest {
   }
 
   @Test
-  @DisplayName("같은 challenge로 두 번 로그인할 수 없다")
-  void challengeIsSingleUse() {
-    JsonNode challenge = createChallenge();
-    String idToken =
-        TestGoogleTokens.idToken(
-            OPERATOR_SUBJECT, challenge.get("nonce").asText(), clock.instant());
-    Map<String, String> body =
-        Map.of("challengeId", challenge.get("challengeId").asText(), "idToken", idToken);
+  @DisplayName("공유 비밀값이 없거나 다르면 401이고 세션을 만들지 않는다")
+  void webSecretRequired() {
+    for (String secret : new String[] {null, "wrong-secret", ""}) {
+      MvcResult result = operatorSignIn(OPERATOR_EMAIL, secret);
+      assertEquals(401, result.getResponse().getStatus());
+      assertEquals("OPERATOR_UNAUTHENTICATED", errorCode(result));
+    }
+    assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM operator_sessions", Integer.class));
+  }
 
-    assertEquals(200, admin(post(ADMIN + "/auth/google"), body, null).getResponse().getStatus());
-    MvcResult second = admin(post(ADMIN + "/auth/google"), body, null);
-    assertEquals(401, second.getResponse().getStatus());
+  @Test
+  @DisplayName("서버에 공유 비밀값이 설정되지 않았으면 어떤 값으로도 로그인할 수 없다")
+  void emptyWebSecretRejectsAll() {
+    OperatorAuthController controller =
+        new OperatorAuthController(
+            sessions, new OperatorProperties(List.of(OPERATOR_EMAIL), "", Duration.ofHours(8)));
+
+    ApiException e =
+        assertThrows(
+            ApiException.class,
+            () -> controller.signIn("", new OperatorSignInRequest(OPERATOR_EMAIL)));
+    assertEquals(HttpStatus.UNAUTHORIZED, e.getStatus());
   }
 
   @Test
@@ -109,17 +119,12 @@ class OperatorAuthIntegrationTest extends AdminApiTest {
     OperatorSessionService allowed =
         new OperatorSessionService(
             jdbc,
-            challenges,
             tokens,
-            new OperatorProperties(List.of(OPERATOR_SUBJECT), Duration.ofHours(8)),
+            new OperatorProperties(List.of(OPERATOR_EMAIL), "", Duration.ofHours(8)),
             clock);
     OperatorSessionService emptied =
         new OperatorSessionService(
-            jdbc,
-            challenges,
-            tokens,
-            new OperatorProperties(List.of(), Duration.ofHours(8)),
-            clock);
+            jdbc, tokens, new OperatorProperties(List.of(), "", Duration.ofHours(8)), clock);
 
     assertTrue(allowed.authenticate(token).isPresent());
     assertFalse(emptied.authenticate(token).isPresent());
