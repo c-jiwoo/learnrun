@@ -45,6 +45,8 @@ kotlin {
 dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:designsystem"))
+    // 017 달리는 중 지도(KakaoRunMap). tracking은 feature:report를 참조하지 않고 core:map의 초기화·사용 조건을 쓴다.
+    implementation(project(":core:map"))
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
