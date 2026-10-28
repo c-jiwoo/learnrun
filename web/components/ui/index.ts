@@ -6,6 +6,7 @@ export { DataTable, type Column } from "./data-table";
 export { Dialog } from "./dialog";
 export { PageHeader } from "./page-header";
 export { Pagination } from "./pagination";
+export { SelectField } from "./select-field";
 export { SidebarNav, type NavItem } from "./sidebar-nav";
 export {
   CATEGORICAL_TONES,
