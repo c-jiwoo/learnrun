@@ -63,7 +63,7 @@ class StageBenchmark {
             timings += measured ?: TIMEOUT_MS
             if (measured == null) problems += "iteration ${timings.size}: $key absent; ${error()}"
             if (measured != null) {
-                listOf("stage_current_stage", "stage_axis", "stage_weekly_progress", "stage_next_kind", "stage_next_goal").forEach { tag ->
+                listOf("stage_current_stage", "stage_axis", "stage_current_goal").forEach { tag ->
                     if (device.findObject(By.res(tag))?.text.isNullOrBlank()) {
                         problems +=
                             "iteration ${timings.size}: actual StageHome field $tag absent"
