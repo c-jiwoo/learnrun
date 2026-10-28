@@ -40,5 +40,13 @@ class WearStatusPublisher(
                 add(if (Build.VERSION.SDK_INT >= 36) "android.permission.health.READ_HEART_RATE" else Manifest.permission.BODY_SENSORS)
                 add(Manifest.permission.ACTIVITY_RECOGNITION)
             }
+
+        /** 워치만 달리기의 GPS 권한. 연결 상태("권한 없음")에는 넣지 않는다. 휴대폰+워치는 휴대폰 위치를 쓴다. */
+        val LOCATION_PERMISSIONS: List<String> =
+            listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
+        /** Health Services의 LOCATION은 정확한 위치 권한이 있어야 받는다. */
+        fun hasLocationPermission(context: Context): Boolean =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     }
 }

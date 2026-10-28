@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 1,
+  "rulesVersion": "1.0.0",
+  "description": "앱 DefaultCoachPhraseRuleChecker(NOTIFICATION 채널)와 서버 CoachRuleCheck가 같은 판정을 내는지 보는 공용 사례(S15P31E104-280). 세 규칙(이름·해요체·금지 표현)만 비교한다. expected는 앱이 내는 위반 종류이고 서버는 그중 첫 번째를 낸다(검사 순서: 이름 → 해요체 → 금지 표현). forbiddenExpression은 금지 표현 사례가 걸려야 하는 규칙 파일의 표현이다.",
+  "cases": [
+    {
+      "text": "멈추고 쉬어요",
+      "expected": [],
+      "note": "안전 멈춤 문구"
+    },
+    {
+      "text": "천천히 2분, 걸어도 괜찮아요",
+      "expected": [],
+      "note": "쉼표와 숫자"
+    },
+    {
+      "text": "페이스를 조금 올려 볼까요?",
+      "expected": [],
+      "note": "물음표로 끝나는 해요체"
+    },
+    {
+      "text": "숨이 차면 쉬어도 되죠",
+      "expected": [],
+      "note": "'죠' 끝"
+    },
+    {
+      "text": "좋아요. 이대로 가요.",
+      "expected": [],
+      "note": "두 문장 모두 해요체"
+    },
+    {
+      "text": "1.5km 왔어요.",
+      "expected": [],
+      "note": "소수점은 문장 경계가 아니다"
+    },
+    {
+      "text": "잘했어요 😀",
+      "expected": [],
+      "note": "끝의 이모지는 떼고 본다"
+    },
+    {
+      "text": "저는 코치예요",
+      "expected": [],
+      "note": "표시명으로 자신을 부른다"
+    },
+    {
+      "text": "저는 처음이에요",
+      "expected": [],
+      "note": "평범한 문장은 이름으로 보지 않는다"
+    },
+    {
+      "text": "제 이름은 러니예요",
+      "expected": [
+        "NAME_MISMATCH"
+      ],
+      "note": "이름 절"
+    },
+    {
+      "text": "저는 러닝코치예요",
+      "expected": [
+        "NAME_MISMATCH"
+      ],
+      "note": "'코치'를 붙인 다른 이름"
+    },
+    {
+      "text": "제\t이름은 러니예요",
+      "expected": [
+        "NAME_MISMATCH"
+      ],
+      "note": "탭이 낀 이름 절"
+    },
+    {
+      "text": "제\n이름은 러니예요",
+      "expected": [
+        "NAME_MISMATCH",
+        "SPEECH_LEVEL_MISMATCH"
+      ],
+      "note": "줄바꿈이 낀 이름 절: 줄바꿈은 문장 경계라 '제'도 한 문장이다"
+    },
+    {
+      "text": "속도를 줄이십시오",
+      "expected": [
+        "SPEECH_LEVEL_MISMATCH"
+      ],
+      "note": "하십시오체"
+    },
+    {
+      "text": "잘했습니다.",
+      "expected": [
+        "SPEECH_LEVEL_MISMATCH"
+      ],
+      "note": "합쇼체"
+    },
+    {
+      "text": "오늘 잘 달렸다.",
+      "expected": [
+        "SPEECH_LEVEL_MISMATCH"
+      ],
+      "note": "해라체"
+    },
+    {
+      "text": "조금 더 달려",
+      "expected": [
+        "SPEECH_LEVEL_MISMATCH"
+      ],
+      "note": "반말"
+    },
+    {
+      "text": "잘했다. 좋아요",
+      "expected": [
+        "SPEECH_LEVEL_MISMATCH"
+      ],
+      "note": "공백 뒤 둘째 문장만 해요체"
+    },
+    {
+      "text": "잘했다.\t좋아요",
+      "expected": [
+        "SPEECH_LEVEL_MISMATCH"
+      ],
+      "note": "탭도 문장 경계다"
+    },
+    {
+      "text": "잘했다.\n좋아요",
+      "expected": [
+        "SPEECH_LEVEL_MISMATCH"
+      ],
+      "note": "줄바꿈도 문장 경계다"
+    },
+    {
+      "text": "좋아요! 잘했다.",
+      "expected": [
+        "SPEECH_LEVEL_MISMATCH"
+      ],
+      "note": "NBSP는 양쪽 모두 공백으로 보지 않아 한 문장이고 끝이 '다'다"
+    },
+    {
+      "text": "약을  드세요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "약을 드세요",
+      "note": "공백 두 칸이 낀 금지 표현"
+    },
+    {
+      "text": "약을\t드세요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "약을 드세요",
+      "note": "탭이 낀 금지 표현"
+    },
+    {
+      "text": "약을\n드세요",
+      "expected": [
+        "SPEECH_LEVEL_MISMATCH",
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "약을 드세요",
+      "note": "줄바꿈이 낀 금지 표현: '약을'이 따로 한 문장이 된다"
+    },
+    {
+      "text": "병원에갈필요없어요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "병원에 갈 필요 없어요",
+      "note": "띄어쓰기를 뺀 금지 표현"
+    },
+    {
+      "text": "진단 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "진단",
+      "note": "금지 표현 '진단'"
+    },
+    {
+      "text": "질환 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "질환",
+      "note": "금지 표현 '질환'"
+    },
+    {
+      "text": "질병 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "질병",
+      "note": "금지 표현 '질병'"
+    },
+    {
+      "text": "부상입니다 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "부상입니다",
+      "note": "금지 표현 '부상입니다'"
+    },
+    {
+      "text": "때문입니다 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "때문입니다",
+      "note": "금지 표현 '때문입니다'"
+    },
+    {
+      "text": "탈수 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "탈수",
+      "note": "금지 표현 '탈수'"
+    },
+    {
+      "text": "부정맥 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "부정맥",
+      "note": "금지 표현 '부정맥'"
+    },
+    {
+      "text": "골절 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "골절",
+      "note": "금지 표현 '골절'"
+    },
+    {
+      "text": "염좌 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "염좌",
+      "note": "금지 표현 '염좌'"
+    },
+    {
+      "text": "치료 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "치료",
+      "note": "금지 표현 '치료'"
+    },
+    {
+      "text": "처방 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "처방",
+      "note": "금지 표현 '처방'"
+    },
+    {
+      "text": "약을 드세요 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "약을 드세요",
+      "note": "금지 표현 '약을 드세요'"
+    },
+    {
+      "text": "병원에 갈 필요 없어요 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "병원에 갈 필요 없어요",
+      "note": "금지 표현 '병원에 갈 필요 없어요'"
+    },
+    {
+      "text": "괜찮을 거예요 조심해요",
+      "expected": [
+        "FORBIDDEN_EXPRESSION"
+      ],
+      "forbiddenExpression": "괜찮을 거예요",
+      "note": "금지 표현 '괜찮을 거예요'"
+    }
+  ]
+}
