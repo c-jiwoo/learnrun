@@ -138,6 +138,9 @@ export function planLogQuery(filters: LogFilters, nowMs: number): LogQueryPlan {
     } else if (from >= to) {
       errors.range = "시작이 끝보다 앞서야 해요.";
       startMs = from;
+    } else if (from >= nowMs) {
+      errors.range = "시작은 지금보다 앞이어야 해요.";
+      startMs = from;
     } else if (from < nowMs - LOG_RETENTION_MS) {
       errors.range = "로그는 14일 동안만 보관해요. 시작을 14일 안으로 골라 주세요.";
       startMs = from;

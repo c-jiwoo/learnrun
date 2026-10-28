@@ -130,6 +130,15 @@ describe("planLogQuery", () => {
     assert.equal(missing.ok, false);
   });
 
+  it("사용자 지정 시작이 지금보다 뒤면 거절", () => {
+    const future = planLogQuery(
+      parseLogFilters({ range: "custom", from: "2026-10-29T00:00", to: "2026-10-29T01:00" }),
+      NOW,
+    );
+    assert.equal(future.ok, false);
+    if (!future.ok) assert.equal(future.errors.range, "시작은 지금보다 앞이어야 해요.");
+  });
+
   it("사용자 지정 끝이 미래면 지금까지", () => {
     const plan = planLogQuery(
       parseLogFilters({ range: "custom", from: "2026-10-28T11:00", to: "2026-10-29T00:00" }),
