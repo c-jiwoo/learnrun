@@ -277,7 +277,7 @@ Epic: S15P31E104-134
 - **012 (2026-10-27 T049에서 발견) 알림 진입 화면**: `core/data` `ReminderNotifications`도 `getLaunchIntentForPackage`로 앱을 열어 debug 빌드에서 샘플 주입 화면(`SampleInjectorActivity`)이 열린다. 006은 S15P31E104-275에서 앱 기본 taskAffinity의 launcher를 고르게 고쳤다. 012도 같은 방식으로 고치면 된다. → 2026-10-28 dev 04ff752f(014 P7 T072)가 debug manifest의 MainActivity에만 INFO category를 붙여, `getLaunchIntentForPackage`를 쓰는 006·012·014 알림이 모두 본 앱을 연다. taskAffinity 방식은 fakeDebug의 기록 확인 화면(`RecordsDebugActivity`, 기본 taskAffinity)을 골라 T049가 실패해서 S15P31E104-275도 INFO 방식으로 되돌렸다. 012·014 Bug S15P31E104-298·299는 코드 변경 없이 이 수정으로 닫는다.
 - **오디오 포커스 (2026-10-27 T081에서 확인)**: Android 15 이상은 앱이 화면에 없고 FGS가 막 뜬 때 오디오 포커스를 거절한다(`AS.HardeningEnforcer`). 시작 버튼은 화면에서 누르므로 시작 안내는 영향이 없고, 화면 밖 달리는 중 안내(배터리 등)는 재생됐다. 실기기 T087에서 화면 끈 채 안내가 `FOCUS_DENIED`로 빠지지 않는지 함께 본다. T087은 2026-10-28 미실시로 완료 처리해 실기기 테스트 때 본다.
 
-- **001 (2026-10-28 T082에서 발견) 긴 기록의 tracking outbox 행**: 6시간 기록의 종료 tracking payload가 3.4MB라 Android CursorWindow(2MB)를 넘는다. 그 행을 Room으로 읽으면(`OutboxDao.listByEntity`·전송 대상 조회) `SQLiteBlobTooBigException`이 나서 약 3시간 넘는 기록은 서버로 보내지 못하고 그 계정 동기화가 막힐 수 있다. 001에 payload를 나눠 저장하거나 보낼 때 run 표에서 다시 만드는 방식을 요청한다. 아직 Jira 이슈는 없다.
+- **001 (2026-10-28 T082에서 발견) 긴 기록의 tracking outbox 행**: 6시간 기록의 종료 tracking payload가 3.4MB라 Android CursorWindow(2MB)를 넘는다. 그 행을 Room으로 읽으면(`OutboxDao.listByEntity`·전송 대상 조회) `SQLiteBlobTooBigException`이 나서 약 3시간 넘는 기록은 서버로 보내지 못하고 그 계정 동기화가 막힐 수 있다. 001에 payload를 나눠 저장하거나 보낼 때 run 표에서 다시 만드는 방식을 요청한다. 001 Bug S15P31E104-304로 올렸다.
 
 ### Story 안 순서
 
