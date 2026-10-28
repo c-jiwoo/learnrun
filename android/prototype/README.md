@@ -1,7 +1,7 @@
 # 화면 프로토타입
 
 - `android/prototype`(Gradle `:prototype`)은 spec 구현과 앱 내비게이션에 연결하기 전에 화면을 만들어 보는 debug 전용 모듈이다. Jira는 S15P31E104-200이다.
-- app은 `debugImplementation(project(":prototype"))`로만 의존한다. debug 런처의 "LearnRun 화면 프로토타입"을 열면 갤러리가 나온다(`app/src/debug`의 `PrototypeGalleryActivity`).
+- app은 `debugImplementation(project(":prototype"))`로만 의존한다. debug 런처의 "LR 화면 프로토타입"을 열면 갤러리가 나온다(`app/src/debug`의 `PrototypeGalleryActivity`).
 - 갤러리에서 spec별 화면과 상태를 고른다. 화면 안 조작은 `PreRunPrototypeFlow.kt`의 `reduce`가 가짜 흐름으로 처리한다.
 - 첫 묶음은 005 시작 화면(Figma `218:2`, `219:2`)과 카운트다운(`220:2`)이다.
 - 갤러리 뒤쪽에는 app debug가 `PrototypeGallery(extraGroups = ...)`로 넘긴 실제 feature 화면 묶음(001·002 첫 실행, 003 측정, 004 홈, 006·007 달리기, 설정)이 붙는다. 목록은 `app/src/debug`의 `RealScreenCatalog.kt`에서 고친다.

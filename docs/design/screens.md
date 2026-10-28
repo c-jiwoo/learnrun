@@ -7,7 +7,7 @@
 - Figma 레이어는 평면 레이어다. 수치·모양을 참고하고 컴포넌트는 [DESIGN.md의 공용 UI 카탈로그](../../DESIGN.md#공용-ui-우선)를 따른다.
 - 시안이 바뀌면 이 표도 고친다. 화면 구성은 spec과 함께 확인하고 다르면 spec을 우선한다.
 - 관련 스펙의 숫자는 spec 번호다. 여러 기능이 얽힌 화면은 번호를 함께 적었다.
-- spec 구현 전 화면은 debug 런처 "LearnRun 화면 프로토타입"에서 상태별로 볼 수 있다. 자세한 내용은 [android/prototype/README.md](../../android/prototype/README.md)에 있다.
+- spec 구현 전 화면은 debug 런처 "LR 화면 프로토타입"에서 상태별로 볼 수 있다. 자세한 내용은 [android/prototype/README.md](../../android/prototype/README.md)에 있다.
 
 ## 홈
 

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sample_injector_label">LearnRun 샘플 주입</string>
-    <string name="sample_run_label">LearnRun 샘플 달리기</string>
-    <string name="prototype_gallery_label">LearnRun 화면 프로토타입</string>
+    <string name="sample_injector_label">LR 샘플 주입</string>
+    <string name="sample_run_label">LR 샘플 달리기</string>
+    <string name="prototype_gallery_label">LR 화면 프로토타입</string>
 
     <!-- 화면 프로토타입 갤러리의 실제 화면 묶음(RealScreenCatalog) -->
     <string name="debug_screens_group_first_run">001·002 첫 실행</string>
@@ -44,5 +44,5 @@
     <string name="debug_screens_permission_settings">권한·기록 안정성</string>
     <string name="debug_screens_goal_settings">목표·주간 빈도</string>
     <string name="debug_screens_voice_guidance">음성 안내</string>
-    <string name="simulator_label">LearnRun 시뮬레이터</string>
+    <string name="simulator_label">LR 시뮬레이터</string>
 </resources>
