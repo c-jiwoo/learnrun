@@ -1,6 +1,8 @@
 package com.learnrun.core.domain.watch
 
 import com.learnrun.core.domain.interval.HeartRateBasis
+import com.learnrun.core.domain.model.run.HeartRateSample
+import java.time.Duration
 import kotlin.math.ceil
 
 /** 최대 심박 대비 비율로 나눈 심박 구간(013 FR-031 표). [maxRatio]가 null이면 위로 끝이 없다. */
@@ -66,6 +68,12 @@ object HeartRatePolicy {
             .zipWithNext()
             .filter { (from, to) -> to - from > SPARSE_GAP_NANOS }
             .map { (from, to) -> from..to }
+
+    /** 저장된 심박 사이에 10초를 넘는 간격이 있는지 확인한다. 보충 후에는 최신 표본으로 다시 계산한다. */
+    fun hasSparseSamples(samples: List<HeartRateSample>): Boolean =
+        samples.sortedBy { it.at }.zipWithNext().any { (from, to) ->
+            Duration.between(from.at, to.at) > Duration.ofNanos(SPARSE_GAP_NANOS)
+        }
 
     // 부동소수 오차로 120.00000001이 121이 되지 않게 정수 백분율로 계산한다.
     private fun lowerBound(
