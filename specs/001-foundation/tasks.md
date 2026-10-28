@@ -182,6 +182,7 @@ Epic: S15P31E104-82
 - [x] T157 `app` 내비게이션에 온보딩 진입 차단을 붙인다. 002 `OnboardingRepository.observeCompleted()`가 false면 stage 홈·측정 시작·달리기 시작 진입을 `onboarding`(`onboarding/resume`)으로 돌리고 "온보딩을 마쳐요"를 보여 준다(002 FR-024, 002 T056) (T068 변경) (android/app/src/main/kotlin/com/learnrun/app/navigation/OnboardingGate.kt, android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt) (S15P31E104-133)
 - [x] T155 WEIGHT를 스테이지 축에서 제외하고 프로필 목표는 보존한다. 스테이지 상태·예약·교체 이력의 Android·서버·OpenAPI 검증을 맞춘다 (T019·T082 변경) (S15P31E104-162)
 - [x] T164 재측정 KEEP 예약은 `selectedFirstGoal` 축 비교에서 뺀다(data-model 10절). Android·서버 검증과 회귀 테스트 (T155 변경) (LadderReservation.kt, FoundationPayloadValidator.java) (S15P31E104-230)
+- [x] T184 `TrackingEndReason`에 1.2.0 `PAUSE_TIMEOUT`(006 FR-032 일시정지 방치 자동 종료)을 더한다. openapi·data-model, Android enum과 006 `FinishReason` 매핑, 003 측정 종료 사유(USER로 봄), 서버 enum을 맞춘다 (T022·T076 변경) (TrackingSamples.kt, RunSessionState.kt, MeasurementCalculator.kt, TrackingEndReason.java) (S15P31E104-300)
 
 **Checkpoint**: 002~014는 `core/domain` 1.1.0 모델·port, `core/fixtures` 샘플, `fakeDebug` variant, `PhraseRegistry`·`checkCoachPhrases`, 서버 `foundation:sync`·`GET /consent-documents`·도메인 이벤트로 자기 기능을 개발할 수 있다(SC-005).
 

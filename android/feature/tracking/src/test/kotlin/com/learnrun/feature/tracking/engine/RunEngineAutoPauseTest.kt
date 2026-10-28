@@ -228,7 +228,7 @@ class RunEngineAutoPauseTest {
 
             val tracking = h.store.finished.single()
             assertEquals(1, h.pauseLongNotices)
-            assertEquals(TrackingEndReason.USER, tracking.trackingEndReason)
+            assertEquals(TrackingEndReason.PAUSE_TIMEOUT, tracking.trackingEndReason)
             assertEquals(pausedAt, tracking.endedAt)
             assertEquals(emptyList<Any>(), tracking.pauses)
             assertEquals(60_000L, tracking.elapsedMs)
