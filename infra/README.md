@@ -157,6 +157,8 @@ docker logs --tail=3 learnrun-server-1                                          
 
 같은 compose에 Prometheus·node-exporter·postgres-exporter를 더하고, Grafana에 Prometheus 데이터소스·대시보드 4개(`Learn Run` 폴더)·알림 3개를 provisioning으로 붙인다(specs/016-admin-console research R8~R10). 지표는 API 서버 관리 포트(`server:8081`, publish 안 함)와 Jenkins `/jenkins/prometheus/`에서 긁는다.
 
+운영자는 Grafana 대신 어드민 웹 "로그"·"지표" 화면에서 본다(2026-10-28, research R13). 어드민 웹 컨테이너가 이 compose의 기본 네트워크(`learnrun-observability_default`)에 external로 붙어 `loki:3100`·`prometheus:9090`을 읽기만 한다. Loki·Prometheus는 계속 publish하지 않는다. 그래서 관측 스택을 먼저 띄우고 어드민 웹을 다시 만든다(`cd ../admin-web && docker compose --env-file admin-web.env up -d --build`). 알림 상태는 `prometheus/rules/alerts.yml`(Grafana 규칙과 같은 조건, 발송 없음)을 읽는다. Grafana는 Mattermost 알림 발송과 세부 조사용으로 남는다.
+
 ```bash
 cd /home/ubuntu/workspace/S15P31E104/infra
 # 1) postgres-exporter 읽기 계정. 슈퍼유저가 아니라 pg_monitor 역할만 준다.
