@@ -148,7 +148,7 @@ Epic: S15P31E104-287
 - [x] T043 [P] Jenkins 웹 검사: `web/` 변경 시 `pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm format:check && pnpm build` 단계 추가, web README의 "Jenkins는 아직 web/을 빌드하지 않는다" 문구 수정 (Jenkinsfile, web/README.md)
 - [ ] T044 quickstart 전체를 개발 서버에서 돌리고 결과(접근 경계 curl, 알림 수신, `docker stats`)를 quickstart 끝에 날짜와 함께 기록. 실패 항목은 새 체크박스로 추가 (specs/016-admin-console/quickstart.md)
 - [ ] T045 [P] 010 담당과 운영자 인증 정리: 010 research R11·tasks T052·T057·contracts가 016 운영자 JWT(`AdminSecurityConfig`)를 쓰도록 바꾸는 내용을 정리해 010 담당에게 전달하고, 010 문서 수정 MR 링크를 이 줄에 적는다. 010 US4 구현 전에 끝낸다 (specs/016-admin-console/research.md)
-- [ ] T058 Jenkins 지표가 `down`(2026-10-28 EC2, `context deadline exceeded`)인 것을 고친다. Prometheus 컨테이너가 docker bridge에서 Tailscale IP:8081로 보내는 연결을 ufw(`default deny incoming`, `tailscale0`만 허용)가 버린다. 관측 compose 기본 네트워크 bridge 이름을 `br-observability`로 고정하고 ufw에 그 bridge에서 `100.117.255.125:8081`만 여는 규칙을 문서로 남긴다(FR-012, T027 변경) (infra/observability/compose.yaml, infra/observability/prometheus/prometheus.yml, infra/README.md)
+- [x] T058 Jenkins 지표가 `down`(2026-10-28 EC2, `context deadline exceeded`)인 것을 고친다. Prometheus 컨테이너가 docker bridge에서 Tailscale IP:8081로 보내는 연결을 ufw(`default deny incoming`, `tailscale0`만 허용)가 버린다. 관측 compose 기본 네트워크 bridge 이름을 `br-observability`로 고정하고 ufw에 그 bridge에서 `100.117.255.125:8081`만 여는 규칙을 문서로 남긴다(FR-012, T027 변경) (infra/observability/compose.yaml, infra/observability/prometheus/prometheus.yml, infra/README.md)
 - [ ] T059 quickstart를 지금 구현과 맞춘다: 본인 계정 409 제거(T056), Loki 검색을 `{service="server"} | json | requestId="<값>"`으로(T051), 배포 명령에 `admin-web.env`·`postgres-exporter.env`·운영자 login·공유 비밀값 순서 반영(T042와 같은 절차) (specs/016-admin-console/quickstart.md)
 
 ---

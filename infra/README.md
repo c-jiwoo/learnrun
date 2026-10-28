@@ -178,6 +178,30 @@ cd observability && docker compose up -d && docker compose ps
 
 - 확인: Grafana → Dashboards → Learn Run에 API·Host·PostgreSQL·Logs가 있고, Alerting → Alert rules에 규칙 세 개가 있다.
 - `prometheus/`·`grafana/dashboards/`도 폴더째 붙어 있어 `git pull` 뒤 `docker compose restart prometheus grafana`로 반영한다.
+- Grafana는 첫 기동 때(provisioning·DB 초기화) 메모리 한도 256MB를 넘어 한 번 OOM 재시작할 수 있다(2026-10-28 관찰). 그 뒤로는 안정적이라 한도는 그대로 둔다. 반복되면 `docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}}' learnrun-observability-grafana-1`로 확인한다.
+
+#### Jenkins 지표(ufw)
+
+Jenkins는 host network로 Tailscale IP(`100.117.255.125:8081`)에서만 듣는다. Prometheus 컨테이너가 이 주소로 보내는 연결은 `tailscale0`이 아니라 docker bridge에서 호스트로 들어오고, ufw는 공개 22·80·443과 `tailscale0`만 열어 두므로 버려진다. 그래서 Prometheus 화면에 `jenkins` target이 `context deadline exceeded`로 `down`이 된다(2026-10-28).
+
+compose가 관측 네트워크 bridge 이름을 `br-observability`로 고정하고, ufw는 그 bridge에서 Jenkins 포트 하나만 연다. 다른 컨테이너 네트워크와 공개 인터페이스는 그대로 막힌다.
+
+```bash
+cd /home/ubuntu/workspace/S15P31E104/infra/observability
+# bridge 이름은 네트워크를 새로 만들 때만 바뀐다. 볼륨(데이터)은 지워지지 않는다.
+docker compose down && docker compose up -d
+ip -br link show br-observability                       # 있어야 한다
+sudo ufw allow in on br-observability to 100.117.255.125 port 8081 proto tcp comment 'prometheus -> jenkins metrics'
+# Prometheus의 기본 경로가 br-observability 쪽 gateway인지(learnrun_default 쪽이면 위 규칙에 걸리지 않는다)
+docker exec learnrun-observability-prometheus-1 ip route | grep default
+docker network inspect learnrun-observability_default -f '{{(index .IPAM.Config 0).Gateway}}'
+# 1분쯤 뒤 jenkins가 up인지
+docker exec learnrun-observability-prometheus-1 wget -qO- 'http://localhost:9090/api/v1/query?query=up' \
+  | grep -o '"job":"[a-z-]*"},"value":\[[^]]*\]'      # 다섯 job 모두 끝 값이 "1"
+```
+
+- 기본 경로가 `learnrun_default` 쪽이면(gateway가 다르면) 같은 규칙을 그 bridge 이름(`docker network inspect learnrun_default -f '{{.Id}}' | cut -c1-12` 앞에 `br-`)으로 하나 더 넣는다.
+- 연결은 되는데 `403`이면 네트워크가 아니라 Jenkins prometheus 플러그인의 인증 설정(Manage Jenkins → System → Prometheus, "Enable authentication for prometheus end-point")을 본다.
 
 ## 배포와 되돌리기
 
