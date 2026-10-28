@@ -207,25 +207,32 @@ abstract class WatchModule {
         ): WatchBackfillCoordinator =
             WatchBackfillCoordinator(runs, HealthConnectHeartRateReader(context), healthConnect, notifications, clock, writer = writer)
 
-        // 계정 DB가 열릴 때와 기록이 끝날 때 심박 공백 보충을 건다(T026). LearnRunApplication이 install한다.
+        // 앱이 화면에 나온 횟수를 센다. 체중 가져오기와 심박 보충을 앱을 열 때마다 건다(FR-018·FR-027). LearnRunApplication이 install한다.
+        @Provides
+        @Singleton
+        fun appOpenTracker(): AppOpenTracker = AppOpenTracker()
+
+        // 앱을 열 때와 기록이 끝날 때 심박 공백 보충을 건다(T026). LearnRunApplication이 install한다.
         @Provides
         @Singleton
         fun watchBackfillStartup(
             @ApplicationContext context: Context,
             databases: UserDatabaseProvider,
+            appOpens: AppOpenTracker,
             runs: RunRepository,
             coordinator: WatchBackfillCoordinator,
             retry: WatchRetryCollector,
         ): WatchBackfillStartup =
             WatchBackfillStartup(
                 accounts = databases.current.map { it?.userId },
+                opens = appOpens.opens,
                 completions = runs.completedEvents,
                 // 워치 재전송 값을 먼저 넣은 뒤 남은 공백만 Health Connect로 채운다(FR-020).
                 backfill = {
                     retry.settle(it)
                     coordinator.backfill(it)
                 },
-                backfillRecent = { coordinator.backfillRecent().values.none { outcome -> outcome.retryLater } },
+                backfillRecent = { coordinator.backfillRecent() },
                 scheduleRetry = { WatchSyncWorker.enqueue(context, it) },
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             )
@@ -374,6 +381,7 @@ abstract class WatchModule {
             records: Optional<WeightRecordRepository>,
             permissions: HealthConnectPermissionStore,
             clock: Clock,
+            appOpens: AppOpenTracker,
         ): HealthConnectStartupSync {
             val reader = HealthConnectWeightReader(context, clock)
             val coordinator =
@@ -382,6 +390,7 @@ abstract class WatchModule {
                     .orElse(null)
             return HealthConnectStartupSync(
                 accounts = databases.current.map { it?.userId },
+                opens = appOpens.opens,
                 importWeights = { userId ->
                     if (coordinator == null) {
                         logger.info("011 체중 기록 저장소가 아직 없어 Health Connect 체중을 가져오지 않는다")

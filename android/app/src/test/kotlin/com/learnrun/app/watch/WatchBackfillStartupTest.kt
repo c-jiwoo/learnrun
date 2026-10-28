@@ -18,6 +18,7 @@ class WatchBackfillStartupTest {
     private val accountB = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d0000b026"))
     private val run = Id(UUID.fromString("0a6b1d4e-2f8c-4e71-8c55-3b9d00000026"))
     private val accounts = MutableStateFlow<Id?>(null)
+    private val opens = MutableStateFlow(1)
     private val completions = MutableSharedFlow<RunCompleted>(extraBufferCapacity = 8)
     private val backfilled = mutableListOf<RunId>()
     private val scheduled = mutableListOf<RunId>()
@@ -26,80 +27,62 @@ class WatchBackfillStartupTest {
     private fun TestScope.startup() =
         WatchBackfillStartup(
             accounts = accounts,
+            opens = opens,
             completions = completions,
             backfill = { backfilled += it },
-            backfillRecent = {
-                recentCalls++
-                true
-            },
+            backfillRecent = { recentCalls++ },
             scheduleRetry = { scheduled += it },
             scope = backgroundScope,
         ).also { it.install() }
 
     @Test
-    fun `최근 기록 보충이 실패한 계정은 다시 열리면 재시도한다`() =
+    fun `최근 기록 보충이 실패해도 다음에 앱을 열 때 다시 본다`() =
         runTest {
             WatchBackfillStartup(
                 accounts = accounts,
+                opens = opens,
                 completions = completions,
                 backfill = {},
-                backfillRecent = {
-                    if (++recentCalls == 1) error("temporary failure")
-                    true
-                },
+                backfillRecent = { if (++recentCalls == 1) error("temporary failure") },
                 scheduleRetry = {},
                 scope = backgroundScope,
             ).install()
             accounts.value = accountA
             runCurrent()
-            accounts.value = null
-            runCurrent()
-            accounts.value = accountA
+            opens.value = 2
             runCurrent()
 
             assertEquals(2, recentCalls)
         }
 
     @Test
-    fun `최근 기록 보충이 다시 볼 일을 남기면 계정이 다시 열릴 때 재시도한다`() =
-        runTest {
-            WatchBackfillStartup(
-                accounts = accounts,
-                completions = completions,
-                backfill = {},
-                backfillRecent = { ++recentCalls > 1 },
-                scheduleRetry = {},
-                scope = backgroundScope,
-            ).install()
-            accounts.value = accountA
-            runCurrent()
-            accounts.value = null
-            runCurrent()
-            accounts.value = accountA
-            runCurrent()
-            accounts.value = null
-            runCurrent()
-            accounts.value = accountA
-            runCurrent()
-
-            assertEquals(2, recentCalls)
-        }
-
-    @Test
-    fun `계정 DB가 열리면 계정마다 한 번 최근 기록을 다시 채운다`() =
+    fun `앱을 열 때마다 열린 계정의 최근 기록을 다시 채우고 계정이 바뀌면 새 계정에서 본다`() =
         runTest {
             startup()
 
             accounts.value = accountA
             runCurrent()
-            accounts.value = null
-            runCurrent()
-            accounts.value = accountA
+            opens.value = 2
             runCurrent()
             accounts.value = accountB
             runCurrent()
 
-            assertEquals(2, recentCalls)
+            assertEquals(3, recentCalls)
+        }
+
+    @Test
+    fun `worker만 프로세스를 띄워 화면을 연 적이 없으면 최근 기록을 보지 않는다`() =
+        runTest {
+            opens.value = 0
+            startup()
+
+            accounts.value = accountA
+            runCurrent()
+            assertEquals(0, recentCalls)
+
+            opens.value = 1
+            runCurrent()
+            assertEquals(1, recentCalls)
         }
 
     @Test
@@ -122,9 +105,10 @@ class WatchBackfillStartupTest {
             var attempts = 0
             WatchBackfillStartup(
                 accounts = accounts,
+                opens = opens,
                 completions = completions,
                 backfill = { backfilled += it },
-                backfillRecent = { true },
+                backfillRecent = {},
                 scheduleRetry = {
                     if (++attempts == 1) error("WorkManager is not initialized")
                     scheduled += it
@@ -159,9 +143,10 @@ class WatchBackfillStartupTest {
         runTest {
             WatchBackfillStartup(
                 accounts = accounts,
+                opens = opens,
                 completions = completions,
                 backfill = { error("health connect unavailable") },
-                backfillRecent = { true },
+                backfillRecent = {},
                 scheduleRetry = { scheduled += it },
                 scope = backgroundScope,
             ).install()
