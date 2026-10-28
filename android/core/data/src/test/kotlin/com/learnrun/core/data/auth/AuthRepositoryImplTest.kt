@@ -114,6 +114,9 @@ class AuthRepositoryImplTest {
     private lateinit var auth: AuthRepositoryImpl
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var credentialClears = 0
+
+    // null이면 nonce를 붙인 token을 준다.
+    private var nextIdToken: GoogleIdTokenResult? = null
     private val deletionHookCalls = mutableListOf<Id?>()
 
     // Keystore는 Robolectric에서 돌지 않아 그대로 두는 cipher로 바꾼다.
@@ -157,7 +160,7 @@ class AuthRepositoryImplTest {
                 restore = restore,
                 credentials =
                     object : GoogleCredentialAdapter {
-                        override suspend fun requestIdToken(nonce: String) = GoogleIdTokenResult.Obtained("google-id-token:$nonce")
+                        override suspend fun requestIdToken(nonce: String) = nextIdToken ?: GoogleIdTokenResult.Obtained("google-id-token:$nonce")
 
                         override suspend fun clearCredentialState() {
                             credentialClears += 1
@@ -502,6 +505,23 @@ class AuthRepositoryImplTest {
 
             assertEquals(DomainError.Offline, auth.requestGoogleCredential().errorOrNull())
             assertNull(databases.current.value)
+            assertNull(tokenStore.read())
+        }
+
+    @Test
+    fun `Google 계정이 없으면 GOOGLE_NO_ACCOUNT, 닫으면 GOOGLE_CANCELLED로 구분한다`() =
+        runTest {
+            nextIdToken = GoogleIdTokenResult.NoAccount
+            assertEquals(
+                DomainError.Conflict(AuthRepositoryImpl.GOOGLE_NO_ACCOUNT),
+                auth.requestGoogleCredential().errorOrNull(),
+            )
+
+            nextIdToken = GoogleIdTokenResult.Cancelled
+            assertEquals(
+                DomainError.Conflict(AuthRepositoryImpl.GOOGLE_CANCELLED),
+                auth.requestGoogleCredential().errorOrNull(),
+            )
             assertNull(tokenStore.read())
         }
 
