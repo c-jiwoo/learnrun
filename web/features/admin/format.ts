@@ -28,3 +28,33 @@ export function formatDate(value: string | null | undefined): string {
 export function formatKm(meters: number): string {
   return `${(meters / 1000).toFixed(1)}km`;
 }
+
+const logTime = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  fractionalSecondDigits: 3,
+  hour12: false,
+});
+
+const chartTime = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+/** 로그 한 줄 시각. 같은 초에 여러 줄이 찍히므로 밀리초까지 보인다. */
+export function formatLogTime(value: string): string {
+  return logTime.format(new Date(value));
+}
+
+/** 차트 축·툴팁 시각(월·일 시:분). */
+export function formatChartTime(epochMs: number): string {
+  return chartTime.format(new Date(epochMs));
+}

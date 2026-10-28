@@ -68,6 +68,7 @@ Epic: S15P31E104-82
 - [x] T185 Jenkins 컨테이너 메모리를 9g로 제한한다. 빌드가 서버 메모리를 다 써 커널 OOM이 API 서버·DB까지 멈췄다(2026-10-28) (T159 변경) (infra/jenkins/compose.yaml) (S15P31E104-312)
 - [x] T186 Jenkins 빌드 단계(Android·Server·Web)를 병렬 대신 순서대로 돌리고, Android 단계가 끝나면 Gradle daemon을 바로 내린다. 병렬 빌드가 메모리를 넘겨 OOM이 세 번 났다(2026-10-28) (T137 변경) (Jenkinsfile) (S15P31E104-317)
 - [x] T187 Jenkins 재시작 절차에 quietDown 중 기다리던 빌드는 재시작 뒤 옛 Jenkinsfile로 이어 도니 미리 중단하고 `/jenkins`를 다시 단다고 적는다 (T137 변경) (infra/README.md) (S15P31E104-319)
+- [ ] T189 Jenkins Android 빌드 메모리를 줄인다: 검사를 코드 스타일·단위 테스트·lint·APK 단계별 Gradle 실행으로 나누고, lint는 변형 하나(fakeDebug·debug)만, MR이 feature·app·wear·prototype src만 바꿨으면 그 모듈(+:app)만 검사하고, `--max-workers=2`와 Kotlin in-process 컴파일로 돌린다. 순차 빌드 뒤에도 Android 단계만으로 Jenkins 9g를 넘겨 OOM이 났다(2026-10-28) (T137 변경) (Jenkinsfile) (S15P31E104-329)
 
 **Checkpoint**: `android/`·`server/`가 빈 테스트로 빌드되고 Jenkins 빌드가 성공한다(EC2·Jenkins 준비 전에는 같은 명령의 로컬 실행으로 대신한다). `docker compose -f server/compose.yaml up -d` 후 서버가 뜬다.
 
@@ -341,7 +342,7 @@ Epic: S15P31E104-82
 - [x] T135 quickstart.md 전체 시나리오(US1~US6)를 `fakeDebug`·`serverDebug`로 돌리고 시나리오별 결과와 어긋난 점을 결과 기록 파일에 남긴다 (specs/001-foundation/verification.md)
 - [x] T141 Docker가 있는 환경(EC2 Jenkins 또는 로컬 Docker)에서 Testcontainers 서버 테스트(`FoundationContractTest`·`FoundationSyncIntegrationTest` 17건)를 실제로 돌리고 결과를 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [x] T142 에뮬레이터에서 `androidTest`(`SignupFlowTest`, `PermissionFlowScreenTest`, `BatteryGuideTest`, `ConsentSettingsTest`, `LearnRunDatabaseMigrationTest`, `OfflineSyncLatencyTest`)를 실행하고 SC-006 실측과 Doze·강제 중지 지연을 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
-- [ ] T143 실제 Google OAuth client(Android·Web)와 개발 서버로 `serverDebug` 가입·로그인·재설치 복원(quickstart 1-1~1-8, 4-x)을 확인하고 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
+- [x] T143 실제 Google OAuth client(Android·Web)와 개발 서버로 `serverDebug` 가입·로그인·재설치 복원(quickstart 1-1~1-8, 4-x)을 확인하고 기록한다 (T135 변경) (specs/001-foundation/verification.md) (S15P31E104-95)
 - [x] T183 Google OAuth client를 발급해 연결한다: Web client ID를 `android/gradle.properties`의 `learnrun.googleServerClientId`와 EC2 `server.env`의 `LEARNRUN_GOOGLE_CLIENT_IDS`에 넣고, Android client는 `com.learnrun` + Jenkins·개인 debug 키 SHA-1로 등록한다 (T143 준비) (android/gradle.properties) (S15P31E104-95)
 - [x] T184 Android client 등록용 SHA-1을 팀 공용 debug 키 하나로 맞춘다 (T183 변경): `android/keystore/debug.keystore`를 두고 `:app`·`:wear`의 `signingConfigs.debug`가 이 파일을 쓰게 해, 팀원 PC·Jenkins 빌드와 wear 앱이 같은 SHA-1로 서명되게 한다 (android/app/build.gradle.kts, android/wear/build.gradle.kts) (S15P31E104-95)
 - [x] T151 로그·DB 민감 정보 검사 테스트(`LogRedactionTest`)를 Java로 옮기고, 서버 Kotlin plugin을 빼고 `server/src/**/*.kt`가 0개인지 확인한다 (T132 변경) (server/src/test/java/com/learnrun/shared/LogRedactionTest.java) (S15P31E104-109)
