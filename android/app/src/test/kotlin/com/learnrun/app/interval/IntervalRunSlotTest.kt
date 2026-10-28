@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 
 // 007 T036: 006 달리기 화면 policyView slot에 IntervalRunPanel을 꽂는다. IntervalPolicy가 아직 없어 snapshot을 직접 만든다.
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], application = android.app.Application::class)
 class IntervalRunSlotTest {
     @get:Rule
     val compose = createComposeRule()

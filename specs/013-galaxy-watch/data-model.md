@@ -125,7 +125,7 @@ DeleteAccountData(deletionRequestId, protocolVersion)
 | `sourceTried` | watch retry, Health Connect 시도 상태 |
 | `resolved` | 보충 완료 여부 |
 
-병합 우선순위는 `WATCH_LIVE`/watch 재전송 > `HEALTH_CONNECT`다. 같은 시각(1초 안)에 겹치면 워치 값이 `HEALTH_CONNECT` 표본을 대체하고, 001 심박 보충 묶음의 append-only 검증도 이 대체만 허용한다. 케이던스 공백은 다른 출처로 채우지 않는다.
+병합 우선순위는 `WATCH_LIVE`/watch 재전송 > `HEALTH_CONNECT`다. 같은 시각(1초 안)에 겹치면 워치 값이 `HEALTH_CONNECT` 표본을 대체하고, 001 심박 보충 묶음의 append-only 검증도 이 대체만 허용한다. 케이던스 공백은 워치 재전송 값으로만 채우고 다른 출처로 채우지 않는다. 재전송 케이던스는 006이 남기는 간격(5초)을 지켜 기존 표본에서 그 간격 안에 있는 값은 넣지 않고, 001 케이던스 보충 묶음(`CADENCE`)으로 저장한다. 이 묶음도 기존 표본을 두고 더하기만 한다.
 
 ## 10. HealthWeightImport
 
