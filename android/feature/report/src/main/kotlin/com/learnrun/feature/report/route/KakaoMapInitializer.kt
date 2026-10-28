@@ -3,7 +3,7 @@ package com.learnrun.feature.report.route
 import android.content.Context
 import android.os.Build
 import com.kakao.vectormap.KakaoMapSdk
-import com.learnrun.feature.report.BuildConfig
+import com.learnrun.core.map.KakaoMapConfig
 
 // 카카오맵 SDK 초기화(research 5절). 앱 시작 때 LearnRunApplication이 한 번 부른다.
 // 사용 플래그(KAKAO_MAP_ENABLED, release는 false 고정)가 꺼져 있거나, 앱 키가 비었거나, 기기 ABI가 SDK 지원 대상이 아니면 부르지 않는다.
@@ -21,8 +21,8 @@ object KakaoMapInitializer {
         val appContext = context.applicationContext
         isInitialized =
             initialize(
-                enabled = BuildConfig.KAKAO_MAP_ENABLED,
-                appKey = BuildConfig.KAKAO_NATIVE_APP_KEY,
+                enabled = KakaoMapConfig.enabled,
+                appKey = KakaoMapConfig.appKey,
                 abis = Build.SUPPORTED_ABIS.toList(),
             ) { key -> KakaoMapSdk.init(appContext, key) }
     }
