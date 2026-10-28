@@ -26,8 +26,33 @@ import groovy.json.JsonOutput
 // Mattermost 알림에 쓰는 MR 작성자. 트리거한 사람(`/jenkins`를 단 사람)과 다를 수 있어 GitLab에서 직접 읽는다.
 @groovy.transform.Field String mrAuthor = ''
 
-// MR이 feature·app·wear·prototype의 src만 바꿨으면 그 모듈만 검사한다. feature끼리는 서로 의존하지 않고 :app만
-// feature·prototype을 쓰므로 둘이 바뀌면 :app도 넣는다. core·빌드 설정·lockfile·shared 등 그 밖은 전체를 검사한다.
+// 모듈마다 그 모듈을 쓰는 모듈 목록. 각 build.gradle.kts의 project(":...")를 읽는다(test 의존 포함).
+def androidUsers() {
+    def out = sh(returnStdout: true, script: '''cd android && grep -oE 'project\\(":[^"]+"\\)' */build.gradle.kts */*/build.gradle.kts || true''').trim()
+    def users = [:]
+    for (line in out.split('\n')) {
+        def i = line.indexOf('/build.gradle.kts:')
+        if (i < 0) {
+            continue
+        }
+        def user = ':' + line.substring(0, i).replace('/', ':')
+        def dep = line.substring(line.indexOf('"') + 1, line.lastIndexOf('"'))
+        if (dep == user) {
+            continue
+        }
+        if (!users.containsKey(dep)) {
+            users[dep] = []
+        }
+        if (!users[dep].contains(user)) {
+            users[dep] << user
+        }
+    }
+    return users
+}
+
+// MR이 android 모듈의 src만 바꿨으면 그 모듈과, 그 모듈을 (간접으로라도) 쓰는 모듈만 검사한다.
+// 예: :core:data는 :app·:wear만 쓰고, feature는 :app만 쓴다. :core:domain·:core:fixtures는 거의 모든 모듈이 써서 전체를 검사한다.
+// 빌드 설정·lockfile·shared·Jenkinsfile을 건드리면 전체를 검사한다.
 def androidScope(List paths) {
     if (!isMr()) {
         return null
@@ -42,8 +67,8 @@ def androidScope(List paths) {
         }
         def parts = p.split('/')
         String mod = null
-        if (parts.length > 3 && parts[1] == 'feature' && parts[3] == 'src') {
-            mod = ':feature:' + parts[2]
+        if (parts.length > 3 && ['feature', 'core'].contains(parts[1]) && parts[3] == 'src') {
+            mod = ':' + parts[1] + ':' + parts[2]
         } else if (parts.length > 2 && ['app', 'wear', 'prototype'].contains(parts[1]) && parts[2] == 'src') {
             mod = ':' + parts[1]
         }
@@ -53,10 +78,22 @@ def androidScope(List paths) {
         if (!mods.contains(mod)) {
             mods << mod
         }
-        if ((mod.startsWith(':feature:') || mod == ':prototype') && !mods.contains(':app')) {
-            mods << ':app'
-        }
     }
+    def users = androidUsers()
+    def i = 0
+    while (i < mods.size()) {
+        for (u in (users[mods[i]] ?: [])) {
+            if (!mods.contains(u)) {
+                mods << u
+            }
+        }
+        i++
+    }
+    if (mods.contains(':core:domain') || mods.contains(':core:fixtures')) {
+        return null
+    }
+    // benchmark는 전체 검사에서도 돌리지 않는다.
+    mods.remove(':benchmark')
     return mods
 }
 
@@ -76,19 +113,24 @@ def androidPhases(List mods) {
     def lint = []
     def apk = []
     for (m in mods) {
-        def variant = (m == ':app' || m == ':wear') ? 'FakeDebug' : 'Debug'
         style << "${m}:ktlintCheck"
+        if (m == ':core:simulator') {
+            // JVM 모듈. 전체 검사와 같이 lint만 돌린다.
+            lint << "${m}:lintJvm"
+            continue
+        }
+        def variant = [':app', ':wear', ':core:data'].contains(m) ? 'FakeDebug' : 'Debug'
         tests << "${m}:test${variant}UnitTest"
         lint << "${m}:lint${variant}"
         if (m == ':app' || m == ':wear') {
             apk << "${m}:assembleFakeDebug"
         }
     }
-    def phases = [
-        ['코드 스타일', style.join(' ') + ' checkCoachPhrases'],
-        ['단위 테스트', tests.join(' ')],
-        ['lint', lint.join(' ')],
-    ]
+    def phases = [['코드 스타일', style.join(' ') + ' checkCoachPhrases']]
+    if (tests) {
+        phases << ['단위 테스트', tests.join(' ')]
+    }
+    phases << ['lint', lint.join(' ')]
     if (apk) {
         phases << ['APK', apk.join(' ')]
     }
