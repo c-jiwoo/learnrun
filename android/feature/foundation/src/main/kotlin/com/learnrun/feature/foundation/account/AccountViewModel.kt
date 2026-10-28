@@ -13,11 +13,13 @@ import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.UnsyncedPolicy
 import com.learnrun.feature.foundation.signup.NicknameError
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 enum class LogoutDialog {
     // 미반영 기록이 없을 때 한 번 확인한다.
@@ -41,7 +43,25 @@ enum class AccountProblem {
     UNKNOWN,
 }
 
+/** 프로필 화면의 최근 체중. [fromHealthConnect]면 Health Connect에서 읽은 값이다. */
+data class ProfileWeight(
+    val kg: Double,
+    val recordedOn: LocalDate,
+    val fromHealthConnect: Boolean,
+)
+
+/**
+ * 프로필 화면이 보여 주는 지금 계정 값. app이 계정 DB·스테이지·체중 기록에서 만들어 넘긴다.
+ * 아직 읽지 못했거나 기록이 없으면 null이고, 화면은 그 자리를 비워 둔다. 로그인 이메일은 앱에 저장하지 않아 보여 주지 않는다.
+ */
+data class AccountSnapshot(
+    val nickname: String? = null,
+    val stage: Int? = null,
+    val weight: ProfileWeight? = null,
+)
+
 data class AccountUiState(
+    val account: AccountSnapshot = AccountSnapshot(),
     val pendingCount: Int = 0,
     val busy: Boolean = false,
     val nickname: String = "",
@@ -62,6 +82,7 @@ class AccountViewModel(
     private val auth: AuthRepository,
     private val profiles: ProfileRepository,
     sync: SyncCoordinator,
+    account: Flow<AccountSnapshot>,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AccountUiState())
     val state: StateFlow<AccountUiState> = mutableState.asStateFlow()
@@ -69,13 +90,27 @@ class AccountViewModel(
     // 첫 확인 뒤 서버가 준 일회성 확인 토큰. 두 번째 확인에서만 쓴다.
     private var deletionChallenge: DeletionChallenge? = null
 
+    // 사용자가 닉네임 칸을 고치기 시작하면 저장된 닉네임이 다시 와도 입력을 덮지 않는다.
+    private var nicknameEdited = false
+
     init {
         viewModelScope.launch {
             sync.observeStatus().collect { status -> mutableState.update { it.copy(pendingCount = status.pendingCount) } }
         }
+        viewModelScope.launch {
+            account.collect { snapshot ->
+                mutableState.update {
+                    val stored = snapshot.nickname
+                    it.copy(account = snapshot, nickname = if (nicknameEdited || stored == null) it.nickname else stored)
+                }
+            }
+        }
     }
 
-    fun onNicknameChange(value: String) = mutableState.update { it.copy(nickname = value, nicknameError = null, nicknameSaved = false) }
+    fun onNicknameChange(value: String) {
+        nicknameEdited = true
+        mutableState.update { it.copy(nickname = value, nicknameError = null, nicknameSaved = false) }
+    }
 
     fun saveNickname() {
         val normalized = User.normalizeNickname(state.value.nickname)
@@ -85,8 +120,14 @@ class AccountViewModel(
         }
         launchAction {
             when (val result = profiles.patch(ProfilePatch(nickname = Patch.Set(normalized)))) {
-                is DomainResult.Success -> mutableState.update { it.copy(nickname = normalized, nicknameSaved = true) }
-                is DomainResult.Failure -> onNicknameFailed(result.error)
+                is DomainResult.Success -> {
+                    nicknameEdited = false
+                    mutableState.update { it.copy(nickname = normalized, nicknameSaved = true) }
+                }
+
+                is DomainResult.Failure -> {
+                    onNicknameFailed(result.error)
+                }
             }
         }
     }

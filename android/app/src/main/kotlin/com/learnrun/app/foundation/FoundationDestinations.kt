@@ -13,8 +13,13 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.SyncCoordinator
+import com.learnrun.core.domain.records.WeightRecordRepository
+import com.learnrun.core.domain.records.WeightRecordSource
+import com.learnrun.core.domain.stage.TodayRunPlanReader
+import com.learnrun.feature.foundation.account.AccountSnapshot
 import com.learnrun.feature.foundation.account.AccountViewModel
 import com.learnrun.feature.foundation.account.ProfileScreen
+import com.learnrun.feature.foundation.account.ProfileWeight
 import com.learnrun.feature.foundation.signup.ConsentDocument
 import com.learnrun.feature.foundation.signup.ConsentDocumentSource
 import com.learnrun.feature.foundation.signup.CredentialRequestResult
@@ -23,10 +28,14 @@ import com.learnrun.feature.foundation.signup.SignupResult
 import com.learnrun.feature.foundation.signup.SignupRoute
 import com.learnrun.feature.foundation.signup.SignupViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -40,7 +49,27 @@ class FoundationDependencies
         val auth: AuthRepositoryImpl,
         val profiles: ProfileRepository,
         val sync: SyncCoordinator,
+        private val weights: WeightRecordRepository,
+        private val todayPlan: TodayRunPlanReader,
     ) {
+        /** 프로필 화면이 보여 주는 지금 계정 값. 하나를 아직 못 읽어도 나머지는 먼저 보이도록 각각 null로 시작한다. */
+        val account: Flow<AccountSnapshot> =
+            combine(
+                auth
+                    .observeCurrentUser()
+                    .map { it?.nickname }
+                    .orNullOnStart(),
+                todayPlan
+                    .observe()
+                    .map { it.currentStageNumber }
+                    .orNullOnStart(),
+                weights
+                    .observeLatest()
+                    .map { record ->
+                        record?.let { ProfileWeight(it.weightKg, it.localDate, it.source == WeightRecordSource.HEALTH_CONNECT) }
+                    }.orNullOnStart(),
+            ) { nickname, stage, weight -> AccountSnapshot(nickname = nickname, stage = stage, weight = weight) }
+
         val credentialRequester =
             GoogleCredentialRequester {
                 when (val result = auth.requestGoogleCredential()) {
@@ -68,6 +97,9 @@ class FoundationDependencies
                 else -> CredentialRequestResult.Failed(error)
             }
     }
+
+// 읽기 실패는 화면을 깨지 않고 빈 값으로 둔다.
+private fun <T> Flow<T?>.orNullOnStart(): Flow<T?> = onStart { emit(null) }.catch { emit(null) }
 
 /** 앱 시작 때 저장된 세션의 계정 DB를 열고, 그 뒤 세션이 있는지를 내보낸다. 확인 전에는 null이다. */
 @HiltViewModel
@@ -114,6 +146,6 @@ fun AccountDestination(
     item: SettingsItem,
     onBack: () -> Unit,
 ) {
-    val viewModel = viewModel { AccountViewModel(dependencies.auth, dependencies.profiles, dependencies.sync) }
+    val viewModel = viewModel { AccountViewModel(dependencies.auth, dependencies.profiles, dependencies.sync, dependencies.account) }
     if (item == SettingsItem.PROFILE) ProfileScreen(viewModel, onBack = onBack)
 }

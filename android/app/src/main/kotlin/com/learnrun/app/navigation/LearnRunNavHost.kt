@@ -63,6 +63,7 @@ import com.learnrun.app.R
 import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
+import com.learnrun.app.settings.SettingsSummary
 import com.learnrun.app.settings.visibleSettingsItems
 import com.learnrun.core.designsystem.component.LearnRunNavIsland
 import com.learnrun.core.designsystem.component.LearnRunNavItem
@@ -294,6 +295,8 @@ fun LearnRunNavHost(
     homeBottomCard: (@Composable () -> Unit)? = null,
     recordsHeader: (@Composable () -> Unit)? = null,
     watchSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
+    // 설정 메인의 계정 카드·행 값. null이면 값 없이(빈 칸으로) 그린다.
+    settingsSummary: (@Composable () -> SettingsSummary)? = null,
     runRequested: Boolean = false,
     openRunSignal: Int = 0,
     // 012 하루 한 번 알림을 눌러 앱을 열 때마다 바뀌는 값. 바뀌면 005 달리기 시작 화면으로 간다(012 FR-018).
@@ -695,6 +698,7 @@ fun LearnRunNavHost(
                 val scope = rememberCoroutineScope()
                 SettingsScreen(
                     featureFlags = featureFlags,
+                    summary = settingsSummary?.invoke() ?: SettingsSummary(),
                     autoPauseItem = profiles?.let { repository -> { divider -> AutoPauseSetting(repository, divider = divider) } },
                     onItemClick = { item ->
                         // "목표·달리기"의 "실력 재기"는 003 재측정 진입으로 간다(FR-018).

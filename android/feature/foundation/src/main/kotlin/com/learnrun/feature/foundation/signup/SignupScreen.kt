@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -444,7 +446,10 @@ private fun SignupProblemCard(
             SignupProblem.DELETION_PENDING -> R.string.signup_problem_deletion_pending
             SignupProblem.UNKNOWN -> R.string.signup_problem_unknown
         }
-    LearnRunCard(Modifier.fillMaxWidth().testTag(SignupTestTags.PROBLEM)) {
+    // 로그인 화면은 디오라마 아래 카드 밑에 붙어 첫 화면 밖에 걸릴 수 있다. 안내가 생기면 보이는 곳으로 끌어온다.
+    val bringIntoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(problem) { bringIntoView.bringIntoView() }
+    LearnRunCard(Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView).testTag(SignupTestTags.PROBLEM)) {
         Column(verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
             Text(text = stringResource(message), style = LearnRunTheme.typography.body, color = LearnRunTheme.colors.cautionText)
             // 삭제 대기 계정은 다시 해도 같은 결과라 재시도를 두지 않는다.
@@ -463,6 +468,12 @@ private fun SignupProblemCard(
 @Composable
 private fun SignupLoginPreview() {
     LearnRunTheme { SignupContent(SignupUiState(), SignupActions()) }
+}
+
+@Preview(name = "로그인 · Google 계정 없음", widthDp = 390, heightDp = 844)
+@Composable
+private fun SignupLoginNoAccountPreview() {
+    LearnRunTheme { SignupContent(SignupUiState(problem = SignupProblem.NO_GOOGLE_ACCOUNT), SignupActions()) }
 }
 
 @Preview(name = "닉네임 · 길이 오류", widthDp = 390, heightDp = 844)

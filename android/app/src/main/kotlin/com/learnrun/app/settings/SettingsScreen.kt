@@ -111,7 +111,7 @@ object SettingsTestTags {
 
 /**
  * 설정 메인(FR-027, 디자인 176). 계정은 프로필 카드, 나머지 그룹은 현재 값과 설명이 붙은 행이다.
- * [summary]가 null이면 [SettingsDemo] 값을 보여 준다. [voiceGuideOn]이 null이면 음성 안내 스위치도 화면 안 상태로만 바뀐다.
+ * [summary]에서 null인 값(아직 읽지 못했거나 저장소가 없는 값)은 보여 주지 않는다. [voiceGuideOn]이 null이면 음성 안내 스위치도 화면 안 상태로만 바뀐다.
  * 자동 일시정지·달리기 알림 스위치는 담당 spec이 저장소를 만들기 전까지 화면 안 상태다.
  */
 @Composable
@@ -119,18 +119,18 @@ fun SettingsScreen(
     featureFlags: AppFeatureFlags,
     onItemClick: (SettingsItem) -> Unit,
     modifier: Modifier = Modifier,
-    summary: SettingsSummary? = null,
+    summary: SettingsSummary = SettingsSummary(),
     voiceGuideOn: Boolean? = null,
     onVoiceGuideChange: (Boolean) -> Unit = {},
     appVersion: String = BuildConfig.VERSION_NAME,
     // "목표·달리기"의 자동 일시정지는 다른 화면으로 가지 않고 이 자리에서 바로 켜고 끈다(005 FR-029). 없으면 일반 항목이다.
     autoPauseItem: (@Composable (divider: Boolean) -> Unit)? = null,
 ) {
-    val values = summary ?: SettingsDemo.summary
+    val values = summary
     val spacing = LearnRunTheme.spacing
     var autoPause by rememberSaveable { mutableStateOf(true) }
     var localVoice by rememberSaveable { mutableStateOf(true) }
-    var reminder by rememberSaveable { mutableStateOf(values.reminder.enabled) }
+    var reminder by rememberSaveable(values.reminder?.enabled) { mutableStateOf(values.reminder?.enabled ?: false) }
     val toggles =
         mapOf(
             SettingsItem.AUTO_PAUSE to (autoPause to { on: Boolean -> autoPause = on }),
@@ -140,7 +140,7 @@ fun SettingsScreen(
             SettingsItem.RUN_REMINDER to
                 (
                     reminder to { on: Boolean ->
-                        if (on && values.reminder.days.isEmpty()) onItemClick(SettingsItem.NOTIFICATION) else reminder = on
+                        if (on && values.reminder?.days.isNullOrEmpty()) onItemClick(SettingsItem.NOTIFICATION) else reminder = on
                     }
                 ),
         )
@@ -210,7 +210,7 @@ fun SettingsScreen(
     }
 }
 
-/** 원본 계정 카드. 아바타 키캡과 닉네임·지형·단계·XP, 그 아래 프로필에서 바꿀 수 있는 것을 적는다. */
+/** 원본 계정 카드. 아바타 키캡과 닉네임·지형·단계·XP, 그 아래 프로필에서 바꿀 수 있는 것을 적는다. 값이 없는 칸은 비운다. */
 @Composable
 private fun ProfileCard(
     values: SettingsSummary,
@@ -218,7 +218,10 @@ private fun ProfileCard(
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    val xp = NumberFormat.getIntegerInstance(Locale.KOREA).format(values.totalXp)
+    val place = values.stage?.let { stringResource(R.string.settings_profile_place, LearnRunTheme.zones.forStage(it).name, it) }
+    val xp = values.totalXp?.let { stringResource(R.string.settings_profile_xp, NumberFormat.getIntegerInstance(Locale.KOREA).format(it)) }
+    val caption = listOfNotNull(place, xp).joinToString(stringResource(R.string.settings_value_separator))
+    val nickname = values.nickname.orEmpty()
     LearnRunCard(
         modifier =
             Modifier
@@ -228,15 +231,20 @@ private fun ProfileCard(
         contentPadding = PaddingValues(start = spacing.sm, end = spacing.lg, top = spacing.sm, bottom = spacing.sm),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            LearnRunAvatar(initial = values.nickname.take(1), modifier = Modifier.padding(start = spacing.sm, top = spacing.xxs, bottom = spacing.sm))
+            LearnRunAvatar(
+                initial = nickname.take(1),
+                modifier = Modifier.padding(start = spacing.sm, top = spacing.xxs, bottom = spacing.sm),
+            )
             Column(Modifier.weight(1f)) {
-                Text(text = values.nickname, style = LearnRunTheme.typography.headline, color = colors.textPrimary)
-                Text(
-                    text = stringResource(R.string.settings_profile_summary, values.zoneName, values.stage, xp),
-                    style = LearnRunTheme.typography.caption,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(top = spacing.xxs),
-                )
+                Text(text = nickname, style = LearnRunTheme.typography.headline, color = colors.textPrimary)
+                if (caption.isNotEmpty()) {
+                    Text(
+                        text = caption,
+                        style = LearnRunTheme.typography.caption,
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(top = spacing.xxs),
+                    )
+                }
                 Text(
                     text = stringResource(R.string.settings_profile_hint),
                     style = LearnRunTheme.typography.labelSmall,
@@ -338,10 +346,12 @@ private fun SettingsItem.description(
         }
 
         SettingsItem.RUN_REMINDER -> {
-            if (checked) {
-                stringResource(R.string.settings_desc_run_reminder_on, timeText(values.reminder.time))
-            } else {
-                stringResource(R.string.settings_desc_run_reminder_off, timeText(values.reminder.time))
+            values.reminder?.time?.let { time ->
+                if (checked) {
+                    stringResource(R.string.settings_desc_run_reminder_on, timeText(time))
+                } else {
+                    stringResource(R.string.settings_desc_run_reminder_off, timeText(time))
+                }
             }
         }
 
@@ -376,11 +386,11 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
     ) = AnnotatedString(text) to color
     return when (this) {
         SettingsItem.GOAL -> {
-            plain(stringResource(R.string.settings_value_goal, values.goalMinutes))
+            values.goalMinutes?.let { plain(stringResource(R.string.settings_value_goal, it)) }
         }
 
         SettingsItem.WEEKLY_FREQUENCY -> {
-            plain(stringResource(R.string.settings_value_weekly_frequency, values.weeklyFrequency))
+            values.weeklyFrequency?.let { plain(stringResource(R.string.settings_value_weekly_frequency, it)) }
         }
 
         SettingsItem.MEASUREMENT -> {
@@ -390,30 +400,37 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
         }
 
         SettingsItem.NOTIFICATION -> {
-            val time = timeText(values.reminder.time)
+            val reminder = values.reminder ?: return null
+            val time = reminder.time?.let { timeText(it) }
             val days =
-                if (values.reminder.days.isEmpty()) {
+                if (reminder.days.isEmpty()) {
                     stringResource(R.string.settings_value_no_days)
                 } else {
-                    stringResource(R.string.settings_value_days, values.reminder.days.size)
+                    stringResource(R.string.settings_value_days, reminder.days.size)
                 }
+            val separator = stringResource(R.string.settings_value_separator)
             buildAnnotatedString {
-                withStyle(LearnRunTheme.typography.numberSmall.toSpanStyle().copy(color = colors.textPrimary)) { append(time) }
-                append(stringResource(R.string.settings_value_separator))
+                if (time != null) {
+                    withStyle(LearnRunTheme.typography.numberSmall.toSpanStyle().copy(color = colors.textPrimary)) { append(time) }
+                    append(separator)
+                }
                 append(days)
             } to colors.textSecondary
         }
 
         SettingsItem.WATCH -> {
-            plain(stringResource(if (values.watchConnected) R.string.settings_value_connected else R.string.settings_value_not_connected))
+            values.watchConnected?.let {
+                plain(stringResource(if (it) R.string.settings_value_connected else R.string.settings_value_not_connected))
+            }
         }
 
         SettingsItem.HEALTH_CONNECT -> {
-            plain(stringResource(if (values.healthConnectOn) R.string.settings_value_on else R.string.settings_value_off))
+            values.healthConnectOn?.let { plain(stringResource(if (it) R.string.settings_value_on else R.string.settings_value_off)) }
         }
 
         SettingsItem.PERMISSION -> {
-            if (values.allPermissionsGranted) {
+            val granted = values.allPermissionsGranted ?: return null
+            if (granted) {
                 bold(stringResource(R.string.settings_value_all_granted), colors.successText)
             } else {
                 bold(stringResource(R.string.settings_value_needs_check), colors.cautionText)
@@ -421,7 +438,8 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
         }
 
         SettingsItem.BATTERY -> {
-            if (values.batteryExempt) {
+            val exempt = values.batteryExempt ?: return null
+            if (exempt) {
                 bold(stringResource(R.string.settings_value_battery_set), colors.successText)
             } else {
                 bold(stringResource(R.string.settings_value_needs_check), colors.cautionText)
@@ -429,7 +447,7 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
         }
 
         SettingsItem.CONSENT -> {
-            plain(stringResource(R.string.settings_value_consents, values.grantedConsents))
+            values.grantedConsents?.let { plain(stringResource(R.string.settings_value_consents, it)) }
         }
 
         else -> {

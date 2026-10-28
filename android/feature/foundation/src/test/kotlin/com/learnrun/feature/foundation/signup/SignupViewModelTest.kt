@@ -273,6 +273,24 @@ class SignupViewModelTest {
     }
 
     @Test
+    fun `기기에 Google 계정이 없으면 계정 추가 안내를 보여 주고 다시 시도할 수 있다`() {
+        credentials.next = CredentialRequestResult.NoGoogleAccount
+        val vm = viewModel()
+
+        vm.signInWithGoogle()
+
+        assertEquals(SignupStep.LOGIN, vm.state.value.step)
+        assertEquals(SignupProblem.NO_GOOGLE_ACCOUNT, vm.state.value.problem)
+        assertFalse(vm.state.value.busy)
+
+        // 계정을 추가하고 돌아와 다시 시도하면 가입 단계로 넘어간다.
+        vm.retry()
+
+        assertNull(vm.state.value.problem)
+        assertEquals(SignupStep.NICKNAME, vm.state.value.step)
+    }
+
+    @Test
     fun `삭제를 요청한 계정은 로그인할 수 없다고 알린다`() {
         auth.signupRequired = false
         auth.nextFailure = DomainError.Conflict("ACCOUNT_DELETION_PENDING")

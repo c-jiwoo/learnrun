@@ -45,7 +45,6 @@ import com.learnrun.core.domain.model.consent.ConsentStatus
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.feature.foundation.R
-import com.learnrun.feature.foundation.account.AccountDemo
 import com.learnrun.core.designsystem.component.LearnRunSettingsPage
 import com.learnrun.core.designsystem.component.LearnRunPill
 import com.learnrun.core.designsystem.R as DesignR
@@ -378,13 +377,11 @@ private fun ConsentKind.offNote(): Int =
     }
 
 @Composable
-private fun ConsentItemUi.statusText(): String =
-    if (status == ConsentStatus.GRANTED) {
-        val date = agreedOn ?: AccountDemo.consentAgreedOn
-        stringResource(R.string.consent_status_granted_on, date.monthValue, date.dayOfMonth)
-    } else {
-        stringResource(status.label())
-    }
+private fun ConsentItemUi.statusText(): String {
+    // 동의한 날을 아직 화면 상태로 받지 못하면 날짜 없이 상태만 적는다.
+    val date = agreedOn?.takeIf { status == ConsentStatus.GRANTED } ?: return stringResource(status.label())
+    return stringResource(R.string.consent_status_granted_on, date.monthValue, date.dayOfMonth)
+}
 
 @StringRes
 private fun ConsentKind.summary(): Int =
