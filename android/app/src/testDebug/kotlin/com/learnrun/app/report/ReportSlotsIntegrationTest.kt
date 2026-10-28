@@ -312,16 +312,17 @@ class ReportSlotsIntegrationTest {
             // 앱 Hilt 그래프와 같은 바인딩: 009 ResultScreenModule(008 FatigueSectionMapper·012 XpRepositoryXpSource), 010 FeedbackModule(FeedbackAiSource).
             val fatigueSource: FatigueSectionSource = ResultScreenModule.fatigueSectionSource()
             val xpSource: XpSource = ResultScreenModule.xpSource(DefaultXpRepository(databases))
+            val consents = InMemoryConsentRepository(saved.userId, h.clock, SeededIdGenerator(1), emptyMap())
             val feedback =
                 DefaultFeedbackRepository(
                     databases = databases,
                     api = unusedApi<FeedbackApi>(),
                     syncCoordinator = IdleSync,
-                    consents = InMemoryConsentRepository(saved.userId, h.clock, SeededIdGenerator(1), emptyMap()),
+                    consents = consents,
                     clock = h.clock,
                     scope = scope,
                 )
-            val aiSource: AiFeedbackSource = FeedbackAiSource(feedback, h.clock)
+            val aiSource: AiFeedbackSource = FeedbackAiSource(feedback, consents, h.clock)
 
             val ai = runBlocking { withTimeout(TIMEOUT_MS) { aiSource.observe(saved.id).first { it.state == AiFeedbackState.READY } } }
             val xp = runBlocking { withTimeout(TIMEOUT_MS) { xpSource.observe(saved.id).first() } }

@@ -77,6 +77,8 @@ class AuthRepositoryImpl(
     private val scope: CoroutineScope,
     // 삭제 확정 뒤 계정 DB 밖 기기 저장값을 정리하는 다른 spec의 훅(013 T047).
     private val deletionHooks: List<AccountDeletionHook> = emptyList(),
+    // 로그아웃 때 토큰을 지우기 전에 서버의 기기별 값을 정리하는 다른 spec의 훅(014 T078).
+    private val logoutHooks: List<LogoutHook> = emptyList(),
 ) : AuthRepository {
     private val mutex = Mutex()
     private val restoreState = MutableStateFlow<RestoreStatus>(RestoreStatus.Idle)
@@ -238,7 +240,19 @@ class AuthRepositoryImpl(
                 }
             }
             // 서버 session 폐기는 토큰을 지우기 전에 한 번 시도한다. 실패해도 기기에서는 로그아웃한다(openapi logout).
-            if (tokenStore.read() != null) apiCall { api.logout() }
+            val tokens = tokenStore.read()
+            if (tokens != null) {
+                logoutHooks.forEach { hook ->
+                    try {
+                        hook.beforeLogout(tokens.userId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.warning("로그아웃 전 기기 값 정리 실패: ${e.javaClass.simpleName}")
+                    }
+                }
+                apiCall { api.logout() }
+            }
             opened?.let { scheduler.cancel(it.userId) }
             databases.lock()
             tokenStore.clear()
