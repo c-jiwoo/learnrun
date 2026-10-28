@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 실제 JWT·세션 확인을 거친 Google subject 허용 목록과 운영 설정 API 경계(T057·T058). */
+/** 실제 JWT·세션 확인을 거친 운영자 허용 목록과 운영 설정 API 경계(T057·T058). */
 @Import(OperatorAuthorityIntegrationTest.Probe.class)
 class OperatorAuthorityIntegrationTest extends EmbeddedPostgresIntegrationTest {
   private static final String PATH = "/api/v1/admin/feedback/authority-check";
@@ -40,7 +40,7 @@ class OperatorAuthorityIntegrationTest extends EmbeddedPostgresIntegrationTest {
   }
 
   @Test
-  void 허용된_Google_계정에만_OPERATOR_권한을_부여한다() throws Exception {
+  void 허용된_운영자_계정에만_OPERATOR_권한을_부여한다() throws Exception {
     String operator = FeedbackOperatorFixture.token(jdbc, tokens, clock);
     var response =
         mockMvc

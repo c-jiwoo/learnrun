@@ -4,7 +4,6 @@ import com.learnrun.admin.AdminErrorCodes;
 import com.learnrun.admin.audit.AdminAuditService;
 import com.learnrun.admin.audit.AuditKind;
 import com.learnrun.admin.auth.AuthenticatedOperator;
-import com.learnrun.auth.Secrets;
 import com.learnrun.auth.SessionService;
 import com.learnrun.profile.AccountDeletionService;
 import com.learnrun.profile.DeletionReceipt;
@@ -37,7 +36,7 @@ public class AdminUserActionService {
   private final AdminAuditService audit;
   private final Clock clock;
 
-  private record Target(String subjectHash, String nickname) {}
+  private record Target(String nickname) {}
 
   @Transactional
   public ActionRequests.RevokeResult revokeSessions(
@@ -49,7 +48,7 @@ public class AdminUserActionService {
         userId,
         checked,
         () -> {
-          target(operator, userId);
+          target(userId);
           int revoked = sessions.revokeAll(userId, clock.instant());
           audit.record(operator, AuditKind.REVOKE_SESSIONS, userId, checked);
           return new ActionRequests.RevokeResult(revoked);
@@ -66,7 +65,7 @@ public class AdminUserActionService {
         userId,
         checked,
         () -> {
-          Target target = target(operator, userId);
+          Target target = target(userId);
           if (!target.nickname().equals(confirmNickname)) {
             throw new ApiException(
                 HttpStatus.UNPROCESSABLE_ENTITY,
@@ -99,27 +98,17 @@ public class AdminUserActionService {
     }
   }
 
-  /**
-   * 없는 유저는 404, 운영자 본인 계정은 409다. 행을 잠가 같은 유저에 대한 조치를 한 번에 하나씩 처리한다. 이미 탈퇴 대기인지는 상태 전환의 조건부 UPDATE가
-   * 판단한다.
-   */
-  private Target target(AuthenticatedOperator operator, UUID userId) {
+  /** 없는 유저는 404다. 행을 잠가 같은 유저에 대한 조치를 한 번에 하나씩 처리한다. 이미 탈퇴 대기인지는 상태 전환의 조건부 UPDATE가 판단한다. */
+  private Target target(UUID userId) {
     List<Target> found =
         jdbc.query(
-            "SELECT provider_subject, nickname FROM users WHERE id = ? FOR UPDATE",
-            (rs, i) ->
-                new Target(
-                    Secrets.sha256Hex(rs.getString("provider_subject")), rs.getString("nickname")),
+            "SELECT nickname FROM users WHERE id = ? FOR UPDATE",
+            (rs, i) -> new Target(rs.getString("nickname")),
             userId);
     if (found.isEmpty()) {
       throw new ApiException(HttpStatus.NOT_FOUND, AdminErrorCodes.USER_NOT_FOUND, "찾는 유저가 없어요.");
     }
-    Target target = found.getFirst();
-    if (target.subjectHash().equals(operator.subjectHash())) {
-      throw new ApiException(
-          HttpStatus.CONFLICT, AdminErrorCodes.SELF_ACTION_FORBIDDEN, "운영자 본인 계정에는 조치할 수 없어요.");
-    }
-    return target;
+    return found.getFirst();
   }
 
   private ApiException alreadyPending() {

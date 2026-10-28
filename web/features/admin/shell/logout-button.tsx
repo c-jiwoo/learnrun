@@ -14,7 +14,7 @@ export function LogoutButton() {
       onClick={() =>
         startTransition(async () => {
           await fetch("/admin/api/session", { method: "DELETE" });
-          router.replace("/admin/login");
+          router.replace("/admin/login?signedOut=1");
         })
       }
     >
