@@ -106,7 +106,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 
 ## R12. 010 문서를 016 운영자 인증에 맞추는 제안(T045, 2026-10-28)
 
-010 코드는 이미 016 인증을 쓴다. `/api/v1/admin/feedback/**`는 016 `AdminSecurityConfig`(`@Order(1)`, `/api/v1/admin/**`)가 잡고, `FeedbackSettingsController`·`FeedbackReviewService`는 `OperatorPrincipal.subjectHash()`를 수행자 해시로 쓴다. `OperatorAuthorityIntegrationTest`·`FeedbackOperatorFixture`도 `learnrun.operator.logins`(`operator@example.com`)로 바뀌어 있다. 남은 것은 010 문서가 아직 R2 이전 방식(Google 로그인, `learnrun.operator.subjects`)을 적고 있는 부분이다. 010 담당이 아래처럼 고치고 MR 링크를 tasks T045 줄에 적는다. 016 쪽에서는 010 파일을 고치지 않는다.
+010 코드는 이미 016 인증을 쓴다. `/api/v1/admin/feedback/**`는 016 `AdminSecurityConfig`(`@Order(1)`, `/api/v1/admin/**`)가 잡고, `FeedbackSettingsController`·`FeedbackReviewService`는 `AuthenticatedOperator.subjectHash()`를 수행자 해시로 쓴다. `OperatorAuthorityIntegrationTest`·`FeedbackOperatorFixture`도 `learnrun.operator.logins`(`operator@example.com`)로 바뀌어 있다. 남은 것은 010 문서가 아직 R2 이전 방식(Google 로그인, `learnrun.operator.subjects`)을 적고 있는 부분이다. 010 담당이 아래처럼 고치고 MR 링크를 tasks T045 줄에 적는다. 016 쪽에서는 010 파일을 고치지 않는다.
 
 | 010 파일 | 지금 | 바꿀 내용 |
 | --- | --- | --- |
