@@ -45,7 +45,7 @@ public class AdminSecurityConfig {
         .sessionManagement(it -> it.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(
             it ->
-                it.requestMatchers(HttpMethod.POST, ADMIN_API + "/auth/google")
+                it.requestMatchers(HttpMethod.POST, ADMIN_API + "/auth/tailnet")
                     .permitAll()
                     .anyRequest()
                     .hasRole(OperatorAuthenticationFilter.ROLE))

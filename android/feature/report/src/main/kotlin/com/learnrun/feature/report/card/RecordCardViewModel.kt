@@ -118,7 +118,7 @@ class RecordCardViewModel
             if (current.sharing || !current.editing) return
             state.update { it.copy(sharing = true, message = null) }
             viewModelScope.launch {
-                val text = current.comparison?.text?.takeIf { current.comparisonOn }
+                val text = current.comparison?.displayValue?.takeIf { current.comparisonOn }
                 when (val saved = maker.savePhoto(id, text, image)) {
                     is DomainResult.Success -> shareChannel.send(ShareRequest(saved.value.id, saved.value.imagePath))
                     is DomainResult.Failure -> state.update { it.copy(sharing = false, message = CardMessage.SHARE_FAILED) }
@@ -155,7 +155,7 @@ class RecordCardViewModel
         private fun CardContent.withComparison(
             on: Boolean,
             phrase: ComparisonPhrase?,
-        ): CardContent = copy(comparisonText = phrase?.text?.takeIf { on })
+        ): CardContent = copy(comparisonText = phrase?.displayValue?.takeIf { on })
 
         private companion object {
             const val KEY_PHOTO = "report_card_photo"

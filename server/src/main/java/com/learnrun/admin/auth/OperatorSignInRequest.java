@@ -1,12 +1,8 @@
 package com.learnrun.admin.auth;
 
 import com.learnrun.shared.json.Required;
-import java.util.UUID;
 
-/** contracts/openapi.yaml operatorSignIn 요청. */
-public record OperatorSignInRequest(@Required UUID challengeId, @Required String idToken) {
-  @Override
-  public String toString() {
-    return "OperatorSignInRequest(challengeId=" + challengeId + ", idToken=***)";
-  }
-}
+/**
+ * contracts/openapi.yaml operatorSignIn 요청. login은 tailscale serve가 붙인 Tailscale-User-Login 값이다.
+ */
+public record OperatorSignInRequest(@Required String login) {}

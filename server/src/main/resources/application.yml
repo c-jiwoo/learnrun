@@ -2,6 +2,24 @@
 server:
   port: 8080
 
+# 016 관측(specs/016-admin-console research R9). 관리 포트는 compose에서 publish하지 않고 docker 네트워크의 Prometheus만 긁는다.
+management:
+  server:
+    port: ${LEARNRUN_MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  # Grafana p95·p99를 계산하려고 요청 시간 히스토그램 bucket을 내보낸다.
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
 spring:
   application:
     name: learnrun-server
@@ -40,10 +58,12 @@ learnrun:
   # 로그 MDC userHash(userId의 HMAC-SHA256 앞 16자)용 salt. 비면 기동마다 임의 값을 쓴다(infra/observability/README.md).
   logging:
     user-hash-salt: ${LEARNRUN_LOG_USER_HASH_SALT:}
-  # 016 어드민 콘솔(specs/016-admin-console research R2·R9). 운영자는 Google subject 허용 목록으로만 정한다.
+  # 016 어드민 콘솔(specs/016-admin-console research R2·R9). 운영자는 tailnet 로그인 이메일 허용 목록으로만 정한다.
   operator:
-    # 쉼표로 여러 개. 비어 있으면 운영자 API는 모두 거절한다.
-    subjects: ${LEARNRUN_OPERATOR_SUBJECTS:}
+    # 쉼표로 여러 개, 대소문자 무시. 비어 있으면 운영자 API는 모두 거절한다.
+    logins: ${LEARNRUN_OPERATOR_LOGINS:}
+    # 어드민 웹 서버(ADMIN_WEB_SECRET)와 같은 값. 비어 있으면 운영자 로그인을 모두 거절한다.
+    web-secret: ${LEARNRUN_OPERATOR_WEB_SECRET:}
     session-ttl: 8h
   admin:
     grafana-url: ${LEARNRUN_ADMIN_GRAFANA_URL:http://k15e104:3001}

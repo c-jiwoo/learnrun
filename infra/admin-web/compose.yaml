@@ -12,13 +12,13 @@ services:
       context: ../../web
       args:
         ADMIN_ALLOWED_ORIGIN: ${ADMIN_ALLOWED_ORIGIN:-k15e104.tail27f35d.ts.net}
-        NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID:?Google Web client ID가 필요하다}
     image: learnrun-admin-web
     restart: unless-stopped
     environment:
       ADMIN_CONSOLE_ENABLED: "true"
       ADMIN_API_BASE_URL: http://server:8080
       ADMIN_ALLOWED_ORIGIN: ${ADMIN_ALLOWED_ORIGIN:-k15e104.tail27f35d.ts.net}
+      ADMIN_WEB_SECRET: ${ADMIN_WEB_SECRET:?서버 LEARNRUN_OPERATOR_WEB_SECRET과 같은 값이 필요하다}
       TZ: Asia/Seoul
     mem_limit: 256m
     ports:
