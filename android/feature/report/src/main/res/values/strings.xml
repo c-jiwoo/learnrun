@@ -23,6 +23,41 @@
     <string name="report_duration_goal_achieved">목표 시간을 채웠어요.</string>
     <string name="report_duration_goal_missed">목표 시간은 다 채우지 못했어요.</string>
 
+    <!-- 결과 화면 머리(디오라마). 종류 · 단계 · 목표 -->
+    <string name="report_hero_kind_maintenance">기록 유지</string>
+    <string name="report_hero_kind_challenge">기록 도전</string>
+    <string name="report_hero_kind_interval">인터벌</string>
+    <string name="report_hero_stage">%1$d단계</string>
+    <string name="report_hero_goal_minutes">%1$d분</string>
+    <string name="report_hero_goal_km">%1$s km</string>
+    <string name="report_hero_separator">" · "</string>
+    <string name="report_hero_island">%1$d단계 섬</string>
+    <string name="report_headline_passed_stage">%1$d단계를 잘 해냈어요</string>
+    <string name="report_headline_passed">오늘 목표를 잘 해냈어요</string>
+    <string name="report_headline_failed">이번엔 아쉽게 기준에 못 미쳤어요</string>
+    <string name="report_headline_pending">기록을 확인하고 있어요</string>
+    <string name="report_headline_none">오늘 달리기를 마쳤어요</string>
+    <string name="report_headline_interval">징검다리를 다 건넜어요</string>
+    <string name="report_subtitle_passed">같은 기준으로 다음 달리기도 안내해요</string>
+    <string name="report_subtitle_failed">오늘 달린 기록은 모두 남아요. 다음에 다시 도전해요.</string>
+    <string name="report_subtitle_pending">끊긴 GPS 구간을 정리하는 중이에요. 보통 몇 초면 끝나고, 화면을 닫아도 판정은 이어져요.</string>
+    <string name="report_subtitle_none">오늘 달린 기록을 정리했어요</string>
+    <string name="report_ratio_label">목표 페이스로 달린 시간</string>
+    <string name="report_interval_ratio_label">빠른 구간 평균 달성률</string>
+    <string name="report_threshold">기준 %1$d%%</string>
+    <string name="report_percent">%1$d%%</string>
+    <string name="report_pace_range">범위 %1$s~%2$s</string>
+    <string name="report_summary_moving_time">이동 시간</string>
+    <string name="report_summary_steps_short">걸음</string>
+    <string name="report_summary_calories_short">칼로리 kcal · 추정</string>
+    <string name="report_summary_cadence_short">케이던스 spm</string>
+    <string name="report_coach_fix">다음에 고칠 점</string>
+    <string name="report_coach_recommendation">다음 러닝 제안</string>
+    <string name="report_coach_ai">코치 한마디</string>
+    <string name="report_share_card">인증하기</string>
+    <string name="report_graph_title">결과 그래프</string>
+    <string name="report_graph_metrics">페이스 · 케이던스 · 고도</string>
+
     <!-- 짧은 기록(FR-006) -->
     <string name="report_short_question">저장할까요?</string>
     <string name="report_short_question_detail">짧은 기록이라 판정하지 않아요.</string>
@@ -32,9 +67,10 @@
     <string name="report_short_not_judged">짧은 기록이라 판정하지 않았어요.</string>
 
     <!-- 경로 지도 -->
-    <string name="report_route_title">경로</string>
+    <string name="report_route_title">오늘 달린 경로</string>
     <string name="report_route_start">출발</string>
     <string name="report_route_end">도착</string>
+    <string name="report_route_distance">%1$skm</string>
 
     <!-- 요약 수치(FR-009) -->
     <string name="report_summary_distance">거리</string>
@@ -79,7 +115,7 @@
     <string name="report_celebration_message">지금까지 모두 %1$s만큼 달렸어요.</string>
 
     <!-- 오늘의 한 장·기록 카드(FR-029~FR-032). 카드에는 위치·경로·이름을 넣지 않는다. -->
-    <string name="report_card_title">오늘의 한 장</string>
+    <string name="report_card_title">인증하기</string>
     <string name="report_card_auto_title">자동 기록 카드</string>
     <!-- 누르면 사진 선택기가 열린다. 탭 수는 오늘의 한 장 → 사진 선택 → 공유 3번(SC-008) -->
     <string name="report_card_pick">오늘의 한 장</string>
@@ -87,9 +123,9 @@
     <string name="report_card_stage">%1$d단계</string>
     <string name="report_card_elapsed">달린 시간</string>
     <string name="report_card_ratio">목표 페이스로 달린 시간 %1$d%%</string>
-    <string name="report_card_comparison_on">비교 문구 넣기</string>
-    <string name="report_card_comparison_off">비교 문구 빼기</string>
-    <string name="report_card_share">공유</string>
+    <string name="report_card_comparison">비교 문구</string>
+    <string name="report_card_comparison_detail">지난 기록과 비교한 한 줄을 넣어요</string>
+    <string name="report_card_share">공유하기</string>
     <string name="report_card_share_chooser">기록 카드 공유</string>
     <string name="report_card_back">결과로 돌아가기</string>
     <string name="report_card_picker_unavailable">사진을 고를 수 없어서 자동 카드만 만들어요.</string>

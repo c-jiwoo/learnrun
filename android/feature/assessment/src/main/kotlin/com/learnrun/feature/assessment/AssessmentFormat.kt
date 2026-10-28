@@ -13,6 +13,9 @@ internal object AssessmentFormat {
     /** 달리는 중 거리. 항상 km 소수 둘째 자리(1.20km). */
     fun kilometers(meters: Double): String = "%.2fkm".format(Locale.ROOT, meters / 1_000)
 
+    /** 단위를 따로 작게 붙일 때의 km 숫자(2.58). */
+    fun kilometerNumber(meters: Double): String = "%.2f".format(Locale.ROOT, meters / 1_000)
+
     /** 목표 거리. 1km 미만은 m, 이상은 끝자리 0을 뗀 km(5km, 2.4km, 1.92km). */
     fun goalDistance(meters: Double): String {
         if (meters < 1_000) return "${meters.toLong()}m"

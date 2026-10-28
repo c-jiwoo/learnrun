@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -15,11 +17,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.chart.ChartAxis
 import com.learnrun.core.designsystem.chart.ChartBandLegendItem
+import com.learnrun.core.designsystem.chart.ChartColor
 import com.learnrun.core.designsystem.chart.ChartCursorState
 import com.learnrun.core.designsystem.chart.SyncedMetricChart
 import com.learnrun.core.designsystem.chart.SyncedMetricCharts
@@ -79,17 +83,22 @@ fun MetricDetailScreen(
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
+    val zone = LearnRunTheme.zones.forStage(1)
     Column(
         modifier =
             modifier
                 .fillMaxSize()
                 .background(colors.screen)
+                // 위쪽만 하늘색으로 옅게 물들인다.
+                .background(Brush.verticalGradient(0f to zone.skyTop, SKY_FADE_STOP to colors.screen))
                 .verticalScroll(rememberScrollState())
-                .padding(spacing.screenHorizontal)
+                .statusBarsPadding()
+                .padding(horizontal = spacing.screenHorizontal)
+                .padding(top = spacing.xxl * 2, bottom = spacing.xxl)
                 .testTag(MetricDetailTestTags.SCREEN),
-        verticalArrangement = Arrangement.spacedBy(spacing.section),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        LearnRunTopBar(title = stringResource(R.string.report_metrics_title), onBack = onBack)
+        LearnRunTopBar(title = stringResource(R.string.report_metrics_title), onBack = onBack, horizontalPadding = spacing.xxs)
         when (state) {
             MetricDetailUiState.Loading -> {
                 Text(stringResource(R.string.report_metrics_loading), style = LearnRunTheme.typography.body, color = colors.textSecondary)
@@ -133,15 +142,16 @@ private fun MetricCharts(
     val xFormatter = remember(time) { { seconds: Double -> time.elapsed((seconds.coerceAtLeast(0.0) * 1_000).roundToLong()) } }
     val xRange = remember(data.timeAxis) { data.xRange() }
     val xBands = remember(data.bands, data.timeAxis) { currentData.timeBands() }
-    LearnRunCard {
-        SyncedMetricCharts(
-            charts = charts,
-            xRange = xRange,
-            xFormatter = xFormatter,
-            xBands = xBands,
-            cursor = cursor,
-        )
-    }
+    // 커서 시각 줄과 지표마다 흰 카드 하나씩.
+    SyncedMetricCharts(
+        charts = charts,
+        xRange = xRange,
+        xFormatter = xFormatter,
+        xBands = xBands,
+        cursor = cursor,
+        container = { content -> LearnRunCard(modifier = Modifier.fillMaxWidth()) { content() } },
+        chartHeight = LearnRunTheme.sizes.chartHeight * CARD_CHART_RATIO,
+    )
 }
 
 /** 지표 하나의 차트 모델. 그 지표 데이터·띠·시간축이 같으면 이전 모델을 그대로 쓴다. */
@@ -172,16 +182,31 @@ private fun metricChart(
         SyncedMetricChart(
             key = metric.name,
             title = title,
-            series = series?.let { listOf(data.lineSeries(it, title)) } ?: emptyList(),
+            series = series?.let { listOf(data.lineSeries(it, title).copy(color = metric.chartColor())) } ?: emptyList(),
             contentDescription = graph,
             yAxis = ChartAxis(formatter = format),
             yBands = yBands,
             emptyText = none,
+            accent = metric.chartColor(),
             // 커서 값은 줄인 점이 아니라 원본에서 찾는다(FR-026).
             valueAt = { seconds -> series?.valueAt(data.instantAt(seconds))?.value?.let(format) },
         )
     }
 }
+
+// 지표마다 선·색 점·커서 값 색을 따로 둔다.
+private fun Metric.chartColor(): ChartColor =
+    when (this) {
+        Metric.PACE, Metric.CADENCE -> ChartColor.PRIMARY
+        Metric.GAP -> ChartColor.SECONDARY
+        Metric.ELEVATION -> ChartColor.POSITIVE
+        Metric.HEART_RATE -> ChartColor.CAUTION
+    }
+
+private const val SKY_FADE_STOP = 0.12f
+
+// 지표마다 카드를 따로 두므로 차트는 기본 높이의 0.6만 쓴다.
+private const val CARD_CHART_RATIO = 0.6f
 
 private fun Metric.titleRes(): Int =
     when (this) {

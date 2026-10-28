@@ -1,26 +1,39 @@
 package com.learnrun.feature.records.detail
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
-import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
+import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
+import com.learnrun.core.designsystem.component.LearnRunSoftIconTile
+import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.diorama.Island
+import com.learnrun.core.designsystem.component.floating
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.WeightSource
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackView
@@ -28,6 +41,11 @@ import com.learnrun.core.domain.records.RecordDetail
 import com.learnrun.core.domain.records.RecordXpReason
 import com.learnrun.core.domain.records.TargetDistanceState
 import com.learnrun.core.domain.report.judge.InRangeRatioCalculator
+import com.learnrun.feature.records.RecordStat
+import com.learnrun.feature.records.RecordsCardTitle
+import com.learnrun.feature.records.RecordsPaceTrack
+import com.learnrun.feature.records.RecordsSignpost
+import com.learnrun.feature.records.RecordsTrackMark
 import com.learnrun.feature.records.assessmentText
 import com.learnrun.feature.records.distanceText
 import com.learnrun.feature.records.durationText
@@ -36,9 +54,14 @@ import com.learnrun.feature.records.judgementText
 import com.learnrun.feature.records.kindText
 import com.learnrun.feature.records.list.RecordBadge
 import com.learnrun.feature.records.list.RecordsMessage
+import com.learnrun.feature.records.list.dateText
+import com.learnrun.feature.records.list.judgementTone
 import com.learnrun.feature.records.paceText
+import com.learnrun.feature.records.recordsSky
+import com.learnrun.feature.records.recordsZone
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.learnrun.core.designsystem.R as DesignR
 
 @Composable
 fun RecordDetailRoute(
@@ -64,6 +87,10 @@ fun RecordDetailRoute(
     )
 }
 
+/**
+ * 기록 상세. 위에는 그 달리기 단계의 섬을 띄우고, 아래로 머리 카드(날짜·종류·판정), 지표, 1km 구간, 판정 근거,
+ * 체감 강도, AI 피드백, XP 적립 내역 카드를 쌓는다. 값은 모두 저장 당시 값이다.
+ */
 @Composable
 fun RecordDetailScreen(
     state: RecordDetailState,
@@ -73,41 +100,74 @@ fun RecordDetailScreen(
     onSavePerceivedExertion: (Int) -> Unit,
     onRetry: () -> Unit,
     assessmentExertion: Int? = null,
+    modifier: Modifier = Modifier,
 ) {
+    val detail = state.detail
+    val stage = detail?.startConditions?.let { it.selectedStageNumber ?: it.currentStageNumber }
+    val spacing = LearnRunTheme.spacing
     Column(
         modifier =
-            Modifier
+            modifier
                 .fillMaxSize()
-                .background(LearnRunTheme.colors.screen)
+                .recordsSky(recordsZone(stage), fromTop = true)
                 .verticalScroll(rememberScrollState())
-                .padding(LearnRunTheme.spacing.screenHorizontal)
+                .padding(horizontal = spacing.screenHorizontal)
+                .padding(bottom = spacing.xxl)
                 .testTag("record_detail"),
-        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.section),
+        verticalArrangement = Arrangement.spacedBy(spacing.section),
     ) {
-        LearnRunTextButton("뒤로", onBack)
-        Text("달리기 기록", style = LearnRunTheme.typography.headline, color = LearnRunTheme.colors.textPrimary)
+        DetailHero(stage, onBack)
         when {
             state.loading -> {
-                RecordsMessage("기록을 불러오고 있어요")
+                LearnRunCard(Modifier.fillMaxWidth()) { RecordsMessage("기록을 불러오고 있어요") }
             }
 
             state.failed -> {
-                RecordsMessage("기록을 불러오지 못했어요")
-                LearnRunSecondaryButton("다시 시도", onRetry)
+                LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                    RecordsMessage("기록을 불러오지 못했어요")
+                    LearnRunKeycapButton("다시 시도", onRetry, style = LearnRunKeycapStyle.SECONDARY)
+                }
             }
 
-            state.detail == null -> {
-                RecordsMessage("기록을 찾을 수 없어요")
+            detail == null -> {
+                LearnRunCard(Modifier.fillMaxWidth()) { RecordsMessage("기록을 찾을 수 없어요") }
             }
 
             else -> {
-                DetailContent(state.detail, state.saving, onOpenGraph, onContinueAssessment, onSavePerceivedExertion, assessmentExertion)
+                DetailContent(detail, state.saving, onOpenGraph, onContinueAssessment, onSavePerceivedExertion, assessmentExertion)
             }
         }
         state.message?.let {
             RecordsMessage(it)
             if (it.startsWith("열람 표시")) LearnRunTextButton("열람 표시 다시 시도", onRetry)
         }
+    }
+}
+
+/** 그 달리기 단계의 섬과 뒤로 키. 단계 정보가 없으면 첫 단계 섬을 쓴다. */
+@Composable
+private fun DetailHero(
+    stage: Int?,
+    onBack: () -> Unit,
+) {
+    val spacing = LearnRunTheme.spacing
+    Box(Modifier.fillMaxWidth().height(LearnRunTheme.sizes.recordHero)) {
+        Island(
+            stage = stage ?: 1,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(top = spacing.xxl * 3, bottom = spacing.sm)
+                    .padding(horizontal = spacing.xxl * 2)
+                    .floating(),
+        )
+        LearnRunRoundIconButton(
+            DesignR.drawable.ic_lucide_chevron_left,
+            "뒤로",
+            onBack,
+            Modifier.statusBarsPadding().padding(top = spacing.xl),
+        )
     }
 }
 
@@ -122,42 +182,42 @@ private fun DetailContent(
 ) {
     val assessment = detail.assessment
     val report = detail.report
-    LearnRunCard {
-        RecordsMessage("${detail.startConditions.localDate} · ${kindText(detail.kind)}")
-        if (detail.notUploaded) RecordBadge("아직 올라가지 않음")
-        RecordsMessage(
-            "당시 현재 ${stageText(detail.startConditions.currentStageNumber)} · 선택 ${stageText(detail.startConditions.selectedStageNumber)}",
-        )
-        detail.startConditions.challengeStageNumber?.let { RecordsMessage("도전 대상 ${stageText(it)}") }
-        RecordsMessage("시작 목표 ${goalText(detail.goalSnapshot.goal)}")
-        detail.startConditions.challengeGoal?.let { RecordsMessage("도전 목표 ${goalText(it)}") }
-        detail.startConditions.targetPace?.let { RecordsMessage("목표 페이스 ${paceText(it.fastSecPerKm)} ~ ${paceText(it.slowSecPerKm)}") }
-        detail.assessment?.let { RecordsMessage(assessmentText(it)) }
-    }
-    LearnRunCard {
+    val spacing = LearnRunTheme.spacing
+    val start = detail.startConditions
+    HeaderCard(detail)
+    LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         MetricRow("거리" to distanceText(detail.distanceMeters), "총 시간" to durationText(detail.elapsedMs))
-        MetricRow("이동 시간" to durationText(detail.movingMs), "평균 페이스" to paceText(detail.averagePaceSecPerKm))
+        MetricRow("평균 페이스" to paceText(detail.averagePaceSecPerKm), "이동 시간" to durationText(detail.movingMs), accentFirst = true)
         MetricRow(
-            "걸음 수" to (detail.stepCount?.let { "${it}걸음" } ?: "측정 안 됨"),
             "케이던스" to (detail.cadence?.avgSpm?.let { "${it.roundToInt()} SPM" } ?: "측정 안 됨"),
+            "걸음 수" to (detail.stepCount?.let { "${it}걸음" } ?: "측정 안 됨"),
         )
-        RecordsMessage("칼로리 추정 ${detail.calories.kcal?.let { String.format(Locale.KOREA, "%.1f kcal", it) } ?: "측정 안 됨"}")
-        RecordsMessage(if (detail.calories.weightSource == WeightSource.DEFAULT) "시작 당시 기본 체중 사용" else "시작 당시 프로필 체중 사용")
+        MetricRow("칼로리 추정" to (detail.calories.kcal?.let { String.format(Locale.KOREA, "%.1f kcal", it) } ?: "측정 안 됨"), null)
+        Text(
+            if (detail.calories.weightSource == WeightSource.DEFAULT) "시작 당시 기본 체중 사용" else "시작 당시 프로필 체중 사용",
+            style = LearnRunTheme.typography.caption,
+            color = LearnRunTheme.colors.textSecondary,
+        )
     }
-    LearnRunCard {
-        SectionTitle("1km 구간별 페이스")
+    LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+        RecordsCardTitle("1km 구간별 페이스", trailing = start.targetPace?.let { "초록 띠가 목표 범위" })
         if (detail.splits.isEmpty()) RecordsMessage("측정 안 됨")
-        detail.splits.forEach { split ->
-            RecordsMessage("${split.index + 1}구간 · ${distanceText(split.distanceMeters)} · ${paceText(split.paceSecPerKm)}")
-        }
-        LearnRunSecondaryButton("그래프 보기", { onOpenGraph(detail.runId) }, Modifier.testTag("record_open_graph"))
+        SplitRows(detail.splits, start.targetPace?.fastSecPerKm, start.targetPace?.slowSecPerKm)
+        LearnRunKeycapButton(
+            "그래프 보기",
+            { onOpenGraph(detail.runId) },
+            Modifier.padding(top = spacing.xs).testTag("record_open_graph"),
+            style = LearnRunKeycapStyle.SECONDARY,
+            leadingIcon = DesignR.drawable.ic_lucide_activity,
+        )
     }
-    LearnRunCard {
+    LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        RecordsCardTitle("판정", Modifier.padding(bottom = spacing.xs))
         RecordsMessage(
-            "목표 페이스로 달린 시간 ${detail.report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
+            "목표 페이스로 달린 시간 ${report?.inRangeTimeRatio?.let { "${InRangeRatioCalculator.displayPercent(it)}%" } ?: "측정 안 됨"}",
         )
         RecordsMessage(judgementText(detail.judgement.status))
-        RecordsMessage("저장된 통과 ${detail.report?.passed?.let { if (it) "통과" else "미통과" } ?: "정보 없음"}")
+        RecordsMessage("저장된 통과 ${report?.passed?.let { if (it) "통과" else "미통과" } ?: "정보 없음"}")
         RecordsMessage(if (detail.judgement.promotionApplied) "승급 반영됨" else "승급 반영 안 됨")
         detail.targetDistance?.let { target ->
             val value =
@@ -180,14 +240,14 @@ private fun DetailContent(
                 RecordsMessage("측정 체감 강도 ${assessmentExertion?.toString() ?: "정보 없음"}")
             }
             if (assessment?.valid == true && assessment.ladderChoice == null) {
-                LearnRunSecondaryButton("측정 결과에서 이어 하기", { onContinueAssessment(detail.runId) })
+                LearnRunKeycapButton("측정 결과에서 이어 하기", { onContinueAssessment(detail.runId) }, style = LearnRunKeycapStyle.SECONDARY)
             } else if (assessment == null) {
-                LearnRunSecondaryButton("측정 결과 확인", { onContinueAssessment(detail.runId) })
+                LearnRunKeycapButton("측정 결과 확인", { onContinueAssessment(detail.runId) }, style = LearnRunKeycapStyle.SECONDARY)
             }
         }
 
         report != null -> {
-            LearnRunCard { PerceivedExertionInput(report.perceivedExertion, saving, onSavePerceivedExertion) }
+            LearnRunCard(Modifier.fillMaxWidth()) { PerceivedExertionInput(report.perceivedExertion, saving, onSavePerceivedExertion) }
         }
 
         else -> {
@@ -195,8 +255,129 @@ private fun DetailContent(
         }
     }
     FeedbackContent(detail.feedback)
-    LearnRunCard {
-        SectionTitle("XP 적립 내역")
+    XpCard(detail)
+}
+
+@Composable
+private fun HeaderCard(detail: RecordDetail) {
+    val start = detail.startConditions
+    val spacing = LearnRunTheme.spacing
+    val colors = LearnRunTheme.colors
+    val stage = start.selectedStageNumber ?: start.currentStageNumber
+    LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Text(
+            "${dateText(start.localDate)} · ${recordsZone(stage).name} 지형",
+            style = LearnRunTheme.typography.caption,
+            color = colors.textStrong,
+        )
+        Text(
+            listOfNotNull(kindText(detail.kind), stage?.let { "${it}단계" }).joinToString(" · "),
+            style = LearnRunTheme.typography.headline,
+            color = colors.textPrimary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Row(Modifier.padding(vertical = spacing.xs), horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            RecordBadge(judgementText(detail.judgement.status), judgementTone(detail.judgement.status))
+            if (detail.judgement.promotionApplied) RecordBadge("승급", LearnRunStatusPillTone.VIOLET)
+            if (detail.notUploaded) RecordBadge("아직 올라가지 않음", LearnRunStatusPillTone.ORANGE)
+        }
+        DetailLine("당시 현재 ${stageText(start.currentStageNumber)} · 선택 ${stageText(start.selectedStageNumber)}")
+        start.challengeStageNumber?.let { DetailLine("도전 대상 ${stageText(it)}") }
+        DetailLine("시작 목표 ${goalText(detail.goalSnapshot.goal)}")
+        start.challengeGoal?.let { DetailLine("도전 목표 ${goalText(it)}") }
+        start.targetPace?.let { DetailLine("목표 페이스 ${paceText(it.fastSecPerKm)} ~ ${paceText(it.slowSecPerKm)}") }
+        detail.assessment?.let { DetailLine(assessmentText(it)) }
+    }
+}
+
+@Composable
+private fun DetailLine(text: String) {
+    Text(text, style = LearnRunTheme.typography.bodySmall, color = LearnRunTheme.colors.textSecondary)
+}
+
+// 목표 범위가 막대 가운데 1/3에 오도록 양옆에 범위 폭만큼 여유를 둔다.
+private const val RANGE_THIRD = 1f / 3f
+
+// 1km에 못 미치는 마지막 구간은 이정표에 실제 거리를 쓴다.
+private const val FULL_SPLIT_METERS = 999.5
+
+@Composable
+private fun SplitRows(
+    splits: List<Split>,
+    fast: Double?,
+    slow: Double?,
+) {
+    val paces = splits.mapNotNull { it.paceSecPerKm }
+    val (low, high) =
+        if (fast != null && slow != null && slow > fast) {
+            val width = slow - fast
+            fast - width to slow + width
+        } else if (paces.isNotEmpty()) {
+            val margin = ((paces.max() - paces.min()) / 2).coerceAtLeast(1.0)
+            paces.min() - margin to paces.max() + margin
+        } else {
+            0.0 to 1.0
+        }
+    splits.forEach { split ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+        ) {
+            RecordsSignpost(
+                if (split.distanceMeters < FULL_SPLIT_METERS) {
+                    String.format(Locale.KOREA, "%.2fkm", split.distanceMeters / 1_000)
+                } else {
+                    "${split.index + 1}km"
+                },
+            )
+            // 왼쪽이 느림, 오른쪽이 빠름(달리기 화면 페이스 게이지와 같은 방향).
+            RecordsPaceTrack(
+                fraction = split.paceSecPerKm?.let { ((high - it) / (high - low)).toFloat() } ?: 0f,
+                modifier = Modifier.weight(1f),
+                band = if (fast != null && slow != null) RANGE_THIRD..RANGE_THIRD * 2 else null,
+                mark = RecordsTrackMark.DOT,
+            )
+            Text(paceText(split.paceSecPerKm), style = LearnRunTheme.typography.numberSmall, color = LearnRunTheme.colors.textPrimary)
+        }
+    }
+}
+
+@Composable
+private fun FeedbackContent(feedback: FeedbackView) {
+    if (feedback is FeedbackView.Empty && feedback.reason == FeedbackEmptyReason.HIDDEN) return
+    val colors = LearnRunTheme.colors
+    LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+        RecordsCardTitle("AI 피드백")
+        Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md)) {
+            LearnRunSoftIconTile(DesignR.drawable.ic_lucide_zap, colors.selectedSurface, colors.focusLip, colors.accentText)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs)) {
+                when (feedback) {
+                    is FeedbackView.Ready -> feedback.sentences.forEach { FeedbackText(it) }
+                    FeedbackView.Waiting -> FeedbackText("피드백을 기다리고 있어요")
+                    FeedbackView.ConsentOff -> FeedbackText("AI 피드백 동의가 꺼져 있어요")
+                    is FeedbackView.Empty -> FeedbackText("생성된 피드백이 없어요")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedbackText(text: String) {
+    Text(text, style = LearnRunTheme.typography.body, color = LearnRunTheme.colors.textStrong)
+}
+
+@Composable
+private fun XpCard(detail: RecordDetail) {
+    val colors = LearnRunTheme.colors
+    LearnRunCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm)) {
+        RecordsCardTitle(
+            "XP 적립 내역",
+            trailing = detail.xpEntries.takeIf { it.isNotEmpty() }?.let { "+${it.sumOf { entry -> entry.amount }} XP" },
+            trailingColor = colors.accentText,
+            trailingStrong = true,
+        )
         if (detail.xpEntries.isEmpty()) RecordsMessage("적립 내역 정보 없음")
         detail.xpEntries.forEach {
             val reason =
@@ -207,21 +388,10 @@ private fun DetailContent(
                     RecordXpReason.INTERVAL_COMPLETE -> "인터벌 완료"
                     RecordXpReason.ASSESSMENT_COMPLETE -> "측정 완료"
                 }
-            RecordsMessage("$reason · ${it.amount}XP")
-        }
-    }
-}
-
-@Composable
-private fun FeedbackContent(feedback: FeedbackView) {
-    if (feedback is FeedbackView.Empty && feedback.reason == FeedbackEmptyReason.HIDDEN) return
-    LearnRunCard {
-        SectionTitle("AI 피드백")
-        when (feedback) {
-            is FeedbackView.Ready -> feedback.sentences.forEach { RecordsMessage(it) }
-            FeedbackView.Waiting -> RecordsMessage("피드백을 기다리고 있어요")
-            FeedbackView.ConsentOff -> RecordsMessage("AI 피드백 동의가 꺼져 있어요")
-            is FeedbackView.Empty -> RecordsMessage("생성된 피드백이 없어요")
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                Text(reason, style = LearnRunTheme.typography.body, color = colors.textSecondary, modifier = Modifier.weight(1f))
+                Text("+${it.amount} XP", style = LearnRunTheme.typography.numberSmall, color = colors.textPrimary)
+            }
         }
     }
 }
@@ -231,19 +401,21 @@ private fun stageText(stage: Int?): String = stage?.let { "${it}단계" } ?: "�
 @Composable
 private fun MetricRow(
     first: Pair<String, String>,
-    second: Pair<String, String>,
+    second: Pair<String, String>?,
+    accentFirst: Boolean = false,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.lg)) {
-        listOf(first, second).forEach { (label, value) ->
-            Column(Modifier.weight(1f)) {
-                RecordsMessage(label)
-                Text(value, style = LearnRunTheme.typography.numberMedium, color = LearnRunTheme.colors.textPrimary)
-            }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.lg)) {
+        RecordStat(
+            first.second,
+            first.first,
+            Modifier.weight(1f),
+            valueStyle = LearnRunTheme.typography.numberTitle,
+            valueColor = if (accentFirst) LearnRunTheme.colors.primaryText else LearnRunTheme.colors.textPrimary,
+        )
+        if (second != null) {
+            RecordStat(second.second, second.first, Modifier.weight(1f), valueStyle = LearnRunTheme.typography.numberTitle)
+        } else {
+            Box(Modifier.weight(1f))
         }
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = LearnRunTheme.typography.title, color = LearnRunTheme.colors.textPrimary)
 }

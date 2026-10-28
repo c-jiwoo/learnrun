@@ -8,10 +8,19 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.Nullable;
 
 /** 동의 테스트 표본. 서버 API로 만들 수 없는 과거 시각 행(fixture 재생)은 표에 직접 넣는다. */
-final class ConsentSamples {
+public final class ConsentSamples {
+  /** TRAINING seed 문구 버전. */
   static final String SEED_VERSION = "1.0.0";
 
+  /** 효력 있는 AI_FEEDBACK 문구 버전(V36, S15P31E104-279). */
+  static final String AI_VERSION = "1.1.0";
+
   private ConsentSamples() {}
+
+  /** 종류별 효력 있는 seed 문구 버전. */
+  static String version(ConsentKind kind) {
+    return kind == ConsentKind.AI_FEEDBACK ? AI_VERSION : SEED_VERSION;
+  }
 
   static UUID insertConsent(
       JdbcTemplate jdbc,
@@ -50,10 +59,15 @@ final class ConsentSamples {
         "테스트 문구 " + textVersion);
   }
 
+  /** migration이 넣은 문구(AI_FEEDBACK 1.0.0·1.1.0, TRAINING 1.0.0)만 남기고 테스트가 넣은 문구를 지운다. */
+  public static final String MIGRATION_SEEDS_ONLY =
+      "DELETE FROM consent_documents WHERE NOT ((kind = 'AI_FEEDBACK' AND text_version IN ('1.0.0', '1.1.0'))"
+          + " OR (kind = 'TRAINING' AND text_version = '1.0.0'))";
+
   // 동의 행이 문구를 FK로 참조하므로 계정(동의 행)을 먼저 지운다. seed 문구는 남긴다.
   static void deleteAddedDocuments(JdbcTemplate jdbc) {
     jdbc.execute("DELETE FROM users");
-    jdbc.update("DELETE FROM consent_documents WHERE text_version <> ?", SEED_VERSION);
+    jdbc.update(MIGRATION_SEEDS_ONLY);
   }
 
   @Nullable

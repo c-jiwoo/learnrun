@@ -6,15 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,9 +19,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapStyle
+import com.learnrun.core.designsystem.component.diorama.FirstRunHeading
+import com.learnrun.core.designsystem.component.diorama.FirstRunScaffold
+import com.learnrun.core.designsystem.component.diorama.FirstRunScene
+import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.consent.ConsentKind
 import com.learnrun.core.domain.port.ConsentRepository
@@ -69,13 +68,18 @@ fun ReconsentGate(
 @Composable
 private fun ReconsentChecking() {
     val description = stringResource(R.string.reconsent_checking)
-    Surface(modifier = Modifier.fillMaxSize().testTag(ConsentTestTags.RECONSENT_CHECKING)) {
+    // Surface가 뒤 화면으로 가는 터치를 막는다.
+    Surface(color = LearnRunTheme.colors.screen, modifier = Modifier.fillMaxSize().testTag(ConsentTestTags.RECONSENT_CHECKING)) {
         Box(contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = description })
+            CircularProgressIndicator(
+                color = LearnRunTheme.colors.primary.mid,
+                modifier = Modifier.semantics { contentDescription = description },
+            )
         }
     }
 }
 
+/** 바뀐 동의 문구를 항목마다 다시 묻는 화면. 가입 동의와 같은 금고 디오라마 아래 항목 카드를 늘어놓는다. */
 @Composable
 fun ReconsentScreen(
     state: ReconsentUiState,
@@ -83,38 +87,55 @@ fun ReconsentScreen(
     onDecline: (ConsentKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier = modifier.fillMaxSize().testTag(ConsentTestTags.RECONSENT_SCREEN)) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(text = stringResource(R.string.reconsent_title), style = MaterialTheme.typography.headlineSmall)
-            Text(
-                text = stringResource(R.string.reconsent_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val colors = LearnRunTheme.colors
+    val spacing = LearnRunTheme.spacing
+    Surface(color = colors.surface, modifier = modifier.fillMaxSize().testTag(ConsentTestTags.RECONSENT_SCREEN)) {
+        FirstRunScaffold(scene = FirstRunScene.CONSENT, bottomBar = {}) {
+            FirstRunHeading(
+                title = stringResource(R.string.reconsent_title),
+                message = stringResource(R.string.reconsent_description),
             )
             state.items.forEach { item ->
-                HorizontalDivider()
-                Text(text = stringResource(item.kind.title()), style = MaterialTheme.typography.titleMedium)
-                // 고지 본문은 서버 consent_documents가 원본이다.
-                Text(text = item.text, style = MaterialTheme.typography.bodyMedium)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { onDecline(item.kind) },
-                        modifier = Modifier.weight(1f).testTag(ConsentTestTags.reconsentDecline(item.kind)),
-                    ) { Text(text = stringResource(R.string.reconsent_decline)) }
-                    Button(
-                        onClick = { onAgree(item.kind) },
-                        modifier = Modifier.weight(1f).testTag(ConsentTestTags.reconsentAgree(item.kind)),
-                    ) { Text(text = stringResource(R.string.reconsent_agree)) }
+                LearnRunCard(Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                        Text(text = stringResource(item.kind.title()), style = LearnRunTheme.typography.title, color = colors.textPrimary)
+                        // 고지 본문은 서버 consent_documents가 원본이다.
+                        Text(text = item.text, style = LearnRunTheme.typography.bodySmall, color = colors.textStrong)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            LearnRunKeycapButton(
+                                text = stringResource(R.string.reconsent_decline),
+                                onClick = { onDecline(item.kind) },
+                                style = LearnRunKeycapStyle.SECONDARY,
+                                modifier = Modifier.weight(1f).testTag(ConsentTestTags.reconsentDecline(item.kind)),
+                            )
+                            LearnRunKeycapButton(
+                                text = stringResource(R.string.reconsent_agree),
+                                onClick = { onAgree(item.kind) },
+                                modifier = Modifier.weight(1f).testTag(ConsentTestTags.reconsentAgree(item.kind)),
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Preview(name = "재동의 · 두 항목", widthDp = 390, heightDp = 1000)
+@Composable
+private fun ReconsentScreenPreview() {
+    LearnRunTheme {
+        ReconsentScreen(
+            state =
+                ReconsentUiState(
+                    items =
+                        listOf(
+                            ReconsentItem(ConsentKind.AI_FEEDBACK, consentId = null, textVersion = "v2", text = "바뀐 AI 피드백 고지 본문"),
+                            ReconsentItem(ConsentKind.TRAINING, consentId = null, textVersion = "v2", text = "바뀐 학습 활용 고지 본문"),
+                        ),
+                ),
+            onAgree = {},
+            onDecline = {},
+        )
     }
 }

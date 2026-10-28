@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
+import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.prerun.PreRunPhrases
 import com.learnrun.core.domain.prerun.model.GpsStatus
@@ -20,6 +20,7 @@ import com.learnrun.core.domain.prerun.model.PermissionCardKind
 import com.learnrun.core.domain.prerun.model.PreRunPrimaryAction
 import com.learnrun.feature.prerun.PreRunTestTags
 import com.learnrun.feature.prerun.R
+import com.learnrun.core.designsystem.R as DesignR
 
 /** 시안 218:2·219:2의 하단 GPS 상태와 시작 조작. 준비 판정과 안내 노출 이력은 ViewModel이 맡는다. */
 @Composable
@@ -33,8 +34,8 @@ fun GpsStartBar(
     waitingForWatchStart: Boolean = false,
 ) {
     Column(
-        modifier.fillMaxWidth().padding(bottom = LearnRunTheme.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.sm),
+        modifier.fillMaxWidth().padding(horizontal = LearnRunTheme.spacing.xl, vertical = LearnRunTheme.spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (waitingForWatchStart) {
@@ -42,7 +43,7 @@ fun GpsStartBar(
                 PreRunPhrases.text(PreRunPhrases.WATCH_START_WAIT),
                 Modifier.testTag("prerun_watch_start_wait"),
                 color = LearnRunTheme.colors.textSecondary,
-                style = LearnRunTheme.typography.bodySmall,
+                style = LearnRunTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
             )
         } else if (gps != GpsStatus.NOT_USED) {
@@ -58,7 +59,7 @@ fun GpsStartBar(
                     PreRunPhrases.text(it),
                     Modifier.testTag("prerun_gps_status"),
                     color = if (gps == GpsStatus.READY) LearnRunTheme.colors.successText else LearnRunTheme.colors.textSecondary,
-                    style = LearnRunTheme.typography.bodySmall,
+                    style = LearnRunTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -68,22 +69,29 @@ fun GpsStartBar(
                 PreRunPhrases.text(PreRunPhrases.GPS_JUMP_NOTICE),
                 Modifier.testTag("prerun_gps_jump_notice"),
                 color = LearnRunTheme.colors.textSecondary,
-                style = LearnRunTheme.typography.bodySmall,
+                style = LearnRunTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
             )
         }
         val button = Modifier.testTag(PreRunTestTags.PRIMARY_ACTION)
         when (action) {
             is PreRunPrimaryAction.Start -> {
-                LearnRunPrimaryButton(stringResource(R.string.prerun_start), onStart, button, action.enabled && !waitingForWatchStart)
+                LearnRunKeycapButton(
+                    stringResource(R.string.prerun_start),
+                    onStart,
+                    button,
+                    enabled = action.enabled && !waitingForWatchStart,
+                    leadingIcon = DesignR.drawable.ic_lucide_play,
+                )
             }
 
             is PreRunPrimaryAction.SendToWatch -> {
-                LearnRunPrimaryButton(
+                LearnRunKeycapButton(
                     stringResource(R.string.prerun_send_to_watch),
                     onStart,
                     button,
-                    action.enabled && !waitingForWatchStart,
+                    enabled = action.enabled && !waitingForWatchStart,
+                    leadingIcon = DesignR.drawable.ic_lucide_play,
                 )
             }
 

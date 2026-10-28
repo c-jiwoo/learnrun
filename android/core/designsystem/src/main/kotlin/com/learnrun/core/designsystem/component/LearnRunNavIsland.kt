@@ -1,0 +1,154 @@
+package com.learnrun.core.designsystem.component
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import com.learnrun.core.designsystem.R
+import com.learnrun.core.designsystem.theme.Keycap
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+
+/** 하단 메뉴 항목 하나. [icon]은 lucide drawable이다. [testTag]는 항목, [labelTestTag]는 항목 글자에 붙는다. */
+@Immutable
+data class LearnRunNavItem(
+    val label: String,
+    @param:DrawableRes val icon: Int,
+    val testTag: String? = null,
+    val labelTestTag: String? = null,
+)
+
+/**
+ * 화면 아래에 떠 있는 하단 메뉴 아일랜드. 반투명 흰 알약 안에 항목을 나란히 두고, 고른 항목은 주요 색 키로 띄운다.
+ * 화면 가장자리·아래 여백은 쓰는 쪽에서 정한다.
+ */
+@Composable
+fun LearnRunNavIsland(
+    items: List<LearnRunNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LearnRunTheme.colors
+    val shape = LearnRunTheme.shapes.pill
+    // 고른 항목은 lip만 두고 퍼지는 그림자는 아일랜드 그림자에 맡긴다.
+    val selectedKeycap = LearnRunTheme.elevation.optionPrimary.copy(shadowColor = Color.Transparent)
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .glassKeycap(shape, colors.glassLip, LearnRunTheme.elevation.navIsland)
+                .clip(shape)
+                .background(colors.glass)
+                .padding(LearnRunTheme.sizes.navIslandPadding)
+                .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs),
+    ) {
+        items.forEachIndexed { index, item ->
+            val selected = index == selectedIndex
+            val content = if (selected) colors.onAccent else colors.textSecondary
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .then(item.testTag?.let { Modifier.testTag(it) } ?: Modifier)
+                        .heightIn(min = LearnRunTheme.sizes.navItemHeight)
+                        .then(
+                            if (selected) {
+                                Modifier
+                                    .keycap(shape, colors.primaryLip, selectedKeycap)
+                                    .clip(shape)
+                                    .background(colors.primary.brush())
+                            } else {
+                                Modifier.clip(shape)
+                            },
+                        ).selectable(selected = selected, role = Role.Tab) { onSelect(index) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.xxs, Alignment.CenterVertically),
+            ) {
+                Icon(
+                    painter = painterResource(item.icon),
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(LearnRunTheme.sizes.icon),
+                )
+                Text(
+                    text = item.label,
+                    color = content,
+                    style = LearnRunTheme.typography.micro,
+                    maxLines = 1,
+                    modifier = item.labelTestTag?.let { Modifier.testTag(it) } ?: Modifier,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 반투명 면용 [keycap]. lip을 면 아래에 깔면 반투명 면 너머로 lip 색이 비치므로, 시안(CSS box-shadow)처럼 면 바깥으로 나온 부분만 그린다.
+ * 어두운 하늘(우주 지형)에서도 아일랜드 너머로 배경이 비친다.
+ */
+private fun Modifier.glassKeycap(
+    shape: Shape,
+    lipColor: Color,
+    keycap: Keycap,
+): Modifier =
+    dropShadow(
+        shape = shape,
+        shadow = Shadow(radius = keycap.shadowBlur, color = keycap.shadowColor, offset = DpOffset(0.dp, keycap.shadowOffsetY)),
+    ).drawBehind {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val face = Path().apply { addOutline(outline) }
+        clipPath(face, ClipOp.Difference) {
+            translate(top = keycap.lip.toPx()) { drawOutline(outline, lipColor) }
+        }
+    }
+
+private val previewItems =
+    listOf(
+        LearnRunNavItem("홈", R.drawable.ic_lucide_house),
+        LearnRunNavItem("기록", R.drawable.ic_lucide_chart_column),
+        LearnRunNavItem("설정", R.drawable.ic_lucide_settings),
+    )
+
+@Preview(name = "홈 고름")
+@Composable
+private fun LearnRunNavIslandHomePreview() {
+    PreviewScreen { LearnRunNavIsland(previewItems, selectedIndex = 0, onSelect = {}) }
+}
+
+@Preview(name = "설정 고름")
+@Composable
+private fun LearnRunNavIslandSettingsPreview() {
+    PreviewScreen { LearnRunNavIsland(previewItems, selectedIndex = 2, onSelect = {}) }
+}

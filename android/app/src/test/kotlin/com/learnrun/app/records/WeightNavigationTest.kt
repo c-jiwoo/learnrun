@@ -5,9 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -209,7 +206,8 @@ class WeightNavigationTest {
         compose.onNodeWithText("830 kcal · 추정").assertIsDisplayed()
         compose.onNodeWithTag("weight_toggle").performClick()
         compose.onNodeWithText("체중 기록").performScrollTo().performClick()
-        compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("weight_kg"))).performTextReplacement("70.2")
+        // 하이파이 입력칸은 test tag가 입력 노드 자체에 붙는다.
+        compose.onNodeWithTag("weight_kg").performTextReplacement("70.2")
         compose.onNodeWithText("저장").performClick()
         compose.runOnIdle { assertEquals(70.2, inputs.single().weightKg, 0.0) }
         compose.onNodeWithText("체중 기록").performScrollTo().performClick()
