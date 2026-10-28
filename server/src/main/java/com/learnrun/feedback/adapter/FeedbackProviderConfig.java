@@ -3,6 +3,7 @@ package com.learnrun.feedback.adapter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.adapter.fake.FakeFeedbackProvider;
+import com.learnrun.feedback.adapter.gms.GmsFeedbackProvider;
 import com.learnrun.feedback.input.InputItemsFile;
 import com.learnrun.feedback.port.FeedbackProvider;
 import java.io.IOException;
@@ -20,7 +21,6 @@ import org.springframework.context.annotation.Configuration;
  *   <li>endpoint·모델·credential이 모두 채워졌다.
  *   <li>입력 항목 파일에 001 동의 문구 반영을 기다리는 항목({@code pendingConsentUpdate})이 없다(spec FR-008). 문구에 없는 항목이
  *       든 입력을 외부로 보내지 않는다.
- *   <li>GMS adapter가 있다. adapter(T067)가 들어오기 전에는 위 두 조건을 지나도 fake를 쓴다.
  * </ol>
  */
 @Slf4j
@@ -30,6 +30,7 @@ public class FeedbackProviderConfig {
   FeedbackProvider feedbackProvider(
       FeedbackProperties properties, InputItemsFile items, ObjectMapper objectMapper) {
     Choice choice = choose(properties, items);
+    if (choice == Choice.GMS) return new GmsFeedbackProvider(properties.gms(), objectMapper);
     if (choice != Choice.FAKE) {
       log.warn("learnrun.feedback.provider=gms이지만 fake provider를 쓴다: {}", choice.reason);
     }
@@ -47,7 +48,7 @@ public class FeedbackProviderConfig {
     if (items.hasPendingConsentItems()) {
       return Choice.FAKE_PENDING_CONSENT_ITEMS;
     }
-    return Choice.FAKE_GMS_ADAPTER_MISSING;
+    return Choice.GMS;
   }
 
   private static FakeFeedbackProvider fake(
@@ -67,13 +68,13 @@ public class FeedbackProviderConfig {
     return provider;
   }
 
-  /** 고른 provider와 gms를 못 쓴 이유. 지금은 모두 fake로 이어진다. */
+  /** 고른 provider와 GMS를 못 쓴 이유. */
   enum Choice {
     FAKE("설정이 fake다"),
     FAKE_GMS_NOT_CONFIGURED("learnrun.feedback.gms.base-url·model·api-key가 비어 있다"),
     FAKE_PENDING_CONSENT_ITEMS(
         "input-items의 pendingConsentUpdate 항목이 001 AI_FEEDBACK 동의 문구에 아직 없다(spec FR-008)"),
-    FAKE_GMS_ADAPTER_MISSING("GMS adapter가 아직 없다(tasks T067)");
+    GMS("GMS 설정과 동의 항목 검사를 통과했다");
 
     final String reason;
 

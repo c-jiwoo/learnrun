@@ -144,6 +144,10 @@ fun ResultRoute(
                 ResultEvent.PerceivedExertionNotSaved -> {
                     Toast.makeText(context, R.string.report_exertion_save_failed, Toast.LENGTH_SHORT).show()
                 }
+
+                ResultEvent.AiReactionNotSaved -> {
+                    Toast.makeText(context, R.string.report_ai_reaction_save_failed, Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -191,6 +195,7 @@ fun ResultRoute(
         onCelebrationShown = viewModel::onCelebrationShown,
         onAcknowledgeRecommendation = viewModel::acknowledgeRecommendation,
         onPerceivedExertion = viewModel::selectPerceivedExertion,
+        onAiFeedbackHelpful = viewModel::markAiFeedbackHelpful,
         modifier = modifier,
         slots = screenSlots,
     )
@@ -207,6 +212,7 @@ fun ResultScreen(
     onCelebrationShown: () -> Unit = {},
     onAcknowledgeRecommendation: () -> Unit = {},
     onPerceivedExertion: (Int) -> Unit = {},
+    onAiFeedbackHelpful: () -> Unit = {},
     slots: ResultScreenSlots = ResultScreenSlots(),
 ) {
     val screenModifier =
@@ -249,6 +255,7 @@ fun ResultScreen(
                 onCelebrationShown = onCelebrationShown,
                 onAcknowledgeRecommendation = onAcknowledgeRecommendation,
                 onPerceivedExertion = onPerceivedExertion,
+                onAiFeedbackHelpful = onAiFeedbackHelpful,
                 slots = slots,
                 modifier = screenModifier,
             )
@@ -265,6 +272,7 @@ private fun ReadyContent(
     onCelebrationShown: () -> Unit,
     onAcknowledgeRecommendation: () -> Unit,
     onPerceivedExertion: (Int) -> Unit,
+    onAiFeedbackHelpful: () -> Unit,
     slots: ResultScreenSlots,
     modifier: Modifier,
 ) {
@@ -298,7 +306,7 @@ private fun ReadyContent(
                 }
                 state.interval?.let { model -> Block(ResultBlock.INTERVAL, cardModifier) { slots.intervalSection(model) } }
                 state.fatigue?.let { model -> Block(ResultBlock.FATIGUE, cardModifier) { FatigueSlotSection(model) } }
-                CoachCard(state, onAcknowledgeRecommendation, slots.aiFeedbackConsentNotice, cardModifier)
+                CoachCard(state, onAcknowledgeRecommendation, onAiFeedbackHelpful, slots.aiFeedbackConsentNotice, cardModifier)
                 // 고를 때마다 저장한다. 고르지 않고 닫으면 비어 있고 011 상세에서 나중에 고른다(FR-015).
                 if (state.asksPerceivedExertion) {
                     Block(ResultBlock.PERCEIVED_EXERTION, cardModifier) {
@@ -664,6 +672,7 @@ private fun SummaryBlock(summary: ResultSummary) {
 private fun CoachCard(
     state: ResultUiState.Ready,
     onAcknowledgeRecommendation: () -> Unit,
+    onAiFeedbackHelpful: () -> Unit,
     aiFeedbackConsentNotice: (@Composable () -> Unit)?,
     modifier: Modifier,
 ) {
@@ -675,7 +684,7 @@ private fun CoachCard(
         if (state.aiFeedback?.state == AiFeedbackState.CONSENT_OFF) {
             aiFeedbackConsentNotice?.let { notice -> Block(ResultBlock.AI_FEEDBACK) { notice() } }
         } else if (state.aiFeedback?.state == AiFeedbackState.WAITING || state.aiFeedback?.state == AiFeedbackState.READY) {
-            Block(ResultBlock.AI_FEEDBACK) { AiFeedbackSlotSection(state.aiFeedback) }
+            Block(ResultBlock.AI_FEEDBACK) { AiFeedbackSlotSection(state.aiFeedback, onHelpful = onAiFeedbackHelpful) }
         }
     }
 }
