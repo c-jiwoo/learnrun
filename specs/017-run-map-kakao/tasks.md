@@ -1,3 +1,5 @@
+Epic: S15P31E104-321
+
 # Tasks: 달리는 중 실제 경로 지도
 
 **Input**: `specs/017-run-map-kakao/`의 spec.md, plan.md, research.md, data-model.md, contracts/live-route-map.md, quickstart.md
@@ -31,7 +33,7 @@
 
 ---
 
-## Phase 1: Setup
+## Phase 1: Setup (S15P31E104-322)
 
 **Purpose**: 009의 SDK 설정 소유권을 새 `:core:map` 모듈로 옮기고 소비 모듈을 연결한다.
 
@@ -44,7 +46,7 @@
 
 ---
 
-## Phase 2: Foundational
+## Phase 2: Foundational (S15P31E104-323)
 
 **Purpose**: 공용 지도 기반, 실시간 경로 발행·변환, GPS 상태와 공용 그리기를 준비한다.
 
@@ -83,7 +85,7 @@
 
 ---
 
-## Phase 3: User Story 1 - 달리는 중 실제 지도에서 달린 길과 지금 위치를 본다 (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - 달리는 중 실제 지도에서 달린 길과 지금 위치를 본다 (Priority: P1) 🎯 MVP (S15P31E104-324)
 
 **Goal**: 작은 지도에 실제 경로와 상태별 현재 위치를 표시하고 가려지지 않는 영역 가운데로 따라간다.
 
@@ -108,7 +110,7 @@
 
 ---
 
-## Phase 4: User Story 2 - 카카오맵을 쓸 수 없어도 달리기를 계속한다 (Priority: P1)
+## Phase 4: User Story 2 - 카카오맵을 쓸 수 없어도 달리기를 계속한다 (Priority: P1) (S15P31E104-325)
 
 **Goal**: 배경 없이 실제 경로를 그리고 SDK 사용 불가·오류 때 지도 자리만 바꾼다. 같은 run에서 오류 전환을 유지한다.
 
@@ -132,7 +134,7 @@
 
 ---
 
-## Phase 5: User Story 3 - 펼친 지도에서 달린 길 전체와 구간 페이스를 살펴본다 (Priority: P2)
+## Phase 5: User Story 3 - 펼친 지도에서 달린 길 전체와 구간 페이스를 살펴본다 (Priority: P2) (S15P31E104-326)
 
 **Goal**: 두 renderer 모두 전체 맞춤·실측 1km 말풍선·직접 움직임·내 위치 복귀를 제공한다.
 
@@ -157,7 +159,7 @@
 
 ---
 
-## Phase 6: Polish & Cross-Cutting Concerns
+## Phase 6: Polish & Cross-Cutting Concerns (S15P31E104-327)
 
 **Purpose**: 좌표 보호·성능·화면 꺼짐 배터리·시뮬레이터·009 회귀를 검증하고 001 결정 요청을 넘긴다.
 
