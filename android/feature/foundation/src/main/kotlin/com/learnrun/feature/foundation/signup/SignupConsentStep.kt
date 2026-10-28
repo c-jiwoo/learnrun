@@ -85,7 +85,7 @@ internal fun SignupConsentStep(
     FirstRunScaffold(
         scene = FirstRunScene.CONSENT,
         modifier = modifier.testTag(SignupConsentTestTags.STEP),
-        topBar = { SignupTopBar(state, index = 1, onBack = actions.back) },
+        topBar = { SignupTopBar(state, index = 2, onBack = actions.back) },
         bottomBar = {
             SignupNextButton(
                 state = state,

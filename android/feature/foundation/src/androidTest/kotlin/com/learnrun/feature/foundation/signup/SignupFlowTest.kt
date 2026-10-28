@@ -69,10 +69,11 @@ class SignupFlowTest {
         composeRule.onNodeWithTag(SignupTestTags.NICKNAME_FIELD).performTextInput(text)
     }
 
-    // 생년월일 단계는 지금 화면 흐름에서 건너뛴다(Figma 흐름, 테스트용). 닉네임 다음이 바로 동의다.
     private fun goToConsent() {
         tap(SignupTestTags.GOOGLE_BUTTON)
         typeNickname("러너01")
+        tap(SignupTestTags.NEXT)
+        composeRule.onNodeWithTag(SignupTestTags.BIRTH_DATE_FIELD).performTextInput("19950301")
         tap(SignupTestTags.NEXT)
         composeRule.onNodeWithTag(SignupConsentTestTags.STEP).assertIsDisplayed()
     }
@@ -94,7 +95,7 @@ class SignupFlowTest {
 
         typeNickname("러너01")
         tap(SignupTestTags.NEXT)
-        composeRule.onNodeWithTag(SignupConsentTestTags.STEP).assertIsDisplayed()
+        composeRule.onNodeWithTag(SignupTestTags.BIRTH_DATE).assertIsDisplayed()
     }
 
     @Test

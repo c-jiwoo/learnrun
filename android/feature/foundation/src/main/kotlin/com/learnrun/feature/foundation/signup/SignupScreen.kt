@@ -70,8 +70,8 @@ object SignupTestTags {
     const val BUSY = "signup_busy"
 }
 
-// 진행 막대에 세는 가입 단계: 닉네임, 동의. 생년월일 단계는 지금 흐름에서 건너뛴다(Figma 흐름, 테스트용).
-internal const val SIGNUP_STEP_COUNT = 2
+// 진행 막대에 세는 가입 단계: 닉네임, 생년월일, 동의.
+internal const val SIGNUP_STEP_COUNT = 3
 
 /** 가입·로그인 화면. 끝나면 [onFinished]로 새 계정인지 알려 app이 다음 route를 고른다. */
 @Composable
@@ -297,7 +297,7 @@ private fun JourneyCard(
     }
 }
 
-/** 생년월일 단계. 지금 화면 흐름에서는 건너뛰고(테스트용) 단계를 다시 켤 때만 보인다. */
+/** 생년월일 단계. 만 14세 미만이면 다음으로 넘어가지 않는다(FR-005). */
 @Composable
 private fun BirthDateStep(
     state: SignupUiState,
@@ -308,7 +308,7 @@ private fun BirthDateStep(
         scene = FirstRunScene.NICKNAME,
         modifier = modifier,
         signText = state.nickname,
-        topBar = { SignupTopBar(state, index = 0, onBack = actions.back) },
+        topBar = { SignupTopBar(state, index = 1, onBack = actions.back) },
         bottomBar = { SignupNextButton(state, onNext = actions.submitBirthDate) },
     ) {
         LearnRunCard(Modifier.fillMaxWidth()) {
