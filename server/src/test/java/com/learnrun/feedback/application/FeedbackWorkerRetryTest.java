@@ -49,6 +49,7 @@ class FeedbackWorkerRetryTest extends EmbeddedPostgresIntegrationTest {
   @Autowired ConsentGate consentGate;
   @Autowired FeedbackSettingsService settings;
   @Autowired InputItemsPendingConsentGuard pendingConsentGuard;
+  @Autowired InputItemsVersionGuard versionGuard;
   @Autowired FeedbackInputAssembler assembler;
   @Autowired PromptTemplateRegistry prompts;
   @Autowired FeedbackOutputValidator validator;
@@ -94,6 +95,7 @@ class FeedbackWorkerRetryTest extends EmbeddedPostgresIntegrationTest {
             consentGate,
             settings,
             pendingConsentGuard,
+            versionGuard,
             assembler,
             prompts,
             counting,

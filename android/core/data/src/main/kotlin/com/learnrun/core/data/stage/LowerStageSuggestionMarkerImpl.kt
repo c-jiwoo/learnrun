@@ -4,6 +4,7 @@ import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.data.repository.write
+import com.learnrun.core.data.stage.remote.StageOutbox
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
@@ -17,6 +18,7 @@ class LowerStageSuggestionMarkerImpl
     constructor(
         private val databases: UserDatabaseProvider,
         private val clock: Clock,
+        private val stageOutbox: StageOutbox? = null,
     ) : LowerStageSuggestionMarker {
         private val planner = WeeklyPlanner()
 
@@ -49,6 +51,7 @@ class LowerStageSuggestionMarkerImpl
                         databases.current.value?.let { it.database === db && it.userId == userId } == true
                     ) {
                         db.weeklyRunGuideDao().markLowerStageSuggested(owner, weekStart, now)
+                        stageOutbox?.guide(db, userId, weekStart)
                     }
                     success
                 }

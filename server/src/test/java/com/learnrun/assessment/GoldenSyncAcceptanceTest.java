@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.learnrun.stage.LadderReservation;
 import com.learnrun.stage.MeasurementResult;
+import com.learnrun.stage.StageRegressionFixtures;
 import com.learnrun.stage.StageState;
 import com.learnrun.support.EmbeddedPostgresIntegrationTest;
 import com.learnrun.support.TestAccount;
@@ -48,6 +49,24 @@ class GoldenSyncAcceptanceTest extends EmbeddedPostgresIntegrationTest {
       // 기기는 보낼 때 baseRevision을 붙인다. 순서대로 보내므로 앞 응답의 revision을 쓴다.
       ObjectNode body = mutation.deepCopy();
       body.put("baseRevision", revision);
+      if (body.hasNonNull("stage")) {
+        // 004부터 첫 StageState는 먼저 저장된 사다리를 참조한다. API 등록은 004 통합 검사에서
+        // 검증하며, 여기서는 Android가 내보낸 foundation 본문을 그대로 재생한다.
+        StageState initial = objectMapper.treeToValue(body.get("stage"), StageState.class);
+        for (JsonNode row : body.get("ladderReservations")) {
+          LadderReservation applied = objectMapper.treeToValue(row, LadderReservation.class);
+          if (!initial.ladderId().equals(applied.appliedLadderId())) continue;
+          StageRegressionFixtures.seedLadder(
+              jdbc,
+              objectMapper,
+              account.userId(),
+              measurements.get(applied.measurementId()),
+              applied,
+              initial.ladderId(),
+              initial.firstStageNumber(),
+              applied.appliedAt());
+        }
+      }
       MvcResult result = post(account, SYNC, body.toString());
       assertEquals(200, result.getResponse().getStatus(), body(result));
       revision = json(result).get("revision").asLong();

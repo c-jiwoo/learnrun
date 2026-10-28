@@ -5,6 +5,9 @@ __pycache__/
 # 서버에서만 채우는 env (infra/*/*.env.example 참고)
 infra/jenkins/jenkins.env
 infra/dev-server/server.env
+infra/observability/observability.env
+infra/observability/postgres-exporter.env
+infra/admin-web/admin-web.env
 
 # Jenkins 감시 로그(infra/watchdog)
 infra/watchdog/log/

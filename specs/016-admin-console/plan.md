@@ -6,13 +6,13 @@
 
 ## Summary
 
-tailnet에서만 열리는 운영자 웹(`web/`의 `(console)/admin`)과 운영자 API(`/api/v1/admin/**`), 그리고 Loki·Alloy·Prometheus·Grafana 관측 스택을 만든다. 운영자는 Google 로그인 뒤 서버 허용 목록으로 운영자 JWT를 받고(research R2), 어드민 웹 서버가 httpOnly 쿠키로 들고 docker 네트워크 안에서 API를 부른다(R3). 공개 nginx는 운영자 API 경로를 404로 막는다(R1). 유저 조회와 조치는 모두 같은 트랜잭션의 감사 로그로 남기고(R5), 조치는 001의 세션·탈퇴 서비스를 그대로 쓴다(R6). 현황 지표는 012 `metrics.sql`을 그대로 실행한다(R7).
+tailnet에서만 열리는 운영자 웹(`web/`의 `(console)/admin`)과 운영자 API(`/api/v1/admin/**`), 그리고 Loki·Alloy·Prometheus·Grafana 관측 스택을 만든다. 운영자는 tailnet 신원(`tailscale serve`가 붙이는 `Tailscale-User-Login`)과 서버 허용 목록으로 운영자 JWT를 받고(research R2), 어드민 웹 서버가 httpOnly 쿠키로 들고 docker 네트워크 안에서 API를 부른다(R3). 공개 nginx는 운영자 API 경로를 404로 막는다(R1). 유저 조회와 조치는 모두 같은 트랜잭션의 감사 로그로 남기고(R5), 조치는 001의 세션·탈퇴 서비스를 그대로 쓴다(R6). 현황 지표는 012 `metrics.sql`을 그대로 실행한다(R7).
 
 ## Technical Context
 
 **Language/Version**: 서버 Java 21 / Spring Boot 3.x(기존 `server/`), 웹 TypeScript 5 / Next.js 16.4 / React 19.3(기존 `web/`), 인프라 Docker Compose·nginx·Tailscale
 
-**Primary Dependencies**: 서버에 `spring-boot-starter-actuator`, `micrometer-registry-prometheus`를 더한다. 웹은 새 의존성 없이 Google Identity Services 스크립트(`https://accounts.google.com/gsi/client`)를 쓴다. 관측은 Loki 3.5, Alloy 1.9, Prometheus 3.4, Grafana 12.0, node-exporter, cAdvisor, postgres-exporter(R8)
+**Primary Dependencies**: 서버에 `spring-boot-starter-actuator`, `micrometer-registry-prometheus`를 더한다. 웹은 새 의존성이 없다. 관측은 Loki 3.5, Alloy 1.9, Prometheus 3.4, Grafana 12.0, node-exporter, cAdvisor, postgres-exporter(R8)
 
 **Storage**: PostgreSQL 16(기존). 새 표 `operator_sessions`, `admin_audit_log`(data-model). Loki·Prometheus·Grafana는 각자 docker volume
 

@@ -8,6 +8,9 @@ wear-compose = "1.7.1"
 activity = "1.13.0"
 lifecycle = "2.10.0"
 play-services-location = "21.3.0"
+# 014 친구 push(FCM). google-services 플러그인은 google-services.json이 있을 때만 app에 적용한다.
+firebase-bom = "33.7.0"
+google-services = "4.4.2"
 play-services-wearable = "20.0.1"
 wear-remote-interactions = "1.2.0"
 health-services = "1.1.0"
@@ -47,6 +50,9 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "lifecycle" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-services-location" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "play-services-wearable" }
 wear-remote-interactions = { module = "androidx.wear:wear-remote-interactions", version.ref = "wear-remote-interactions" }
 health-services-client = { module = "androidx.health:health-services-client", version.ref = "health-services" }
@@ -128,3 +134,4 @@ hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 room = { id = "androidx.room", version.ref = "room" }
 android-junit5 = { id = "de.mannodermaus.android-junit5", version.ref = "android-junit5" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle" }
+google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }

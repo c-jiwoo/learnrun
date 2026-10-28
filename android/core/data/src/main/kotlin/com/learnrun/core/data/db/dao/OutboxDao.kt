@@ -37,6 +37,7 @@ interface OutboxDao {
         """
         SELECT * FROM outbox
         WHERE entity_id = :entityId AND kind = :kind AND section = :section AND state = 'PENDING' AND attempts = 0
+            AND NOT EXISTS (SELECT 1 FROM sync_cursors WHERE stream = 'stage-request:' || outbox.mutation_id AND user_id = outbox.user_id)
         ORDER BY rowid DESC LIMIT 1
         """,
     )

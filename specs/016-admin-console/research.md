@@ -9,26 +9,29 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
   - Grafana는 기존 Jenkins처럼 Tailscale IP에만 publish한다(`100.117.255.125:3001`). Loki·Prometheus·exporter는 publish하지 않고 docker 네트워크 안에서만 쓴다.
   - 공개 nginx 세 설정(`learnrun-http.conf`, `learnrun.conf`, `learnrun-domain.conf`)에 `location ^~ /api/v1/admin/ { return 404; }`를 `/api/`보다 먼저 둔다.
   - 어드민 웹은 브라우저가 아니라 Next 서버에서 `http://server:8080`(docker 네트워크 `learnrun_default`)으로 운영자 API를 부른다. 브라우저에는 운영자 API 주소가 나가지 않는다.
-- **Rationale**: `infra/README.md`의 기존 경계(ufw는 public 22·80·443만, Docker 기본 publish 주소 127.0.0.1, 관리 포트는 Tailscale IP)를 그대로 따른다. Google Identity Services는 `https` origin이나 `http://localhost`만 허용하므로 어드민 웹에는 HTTPS가 필요하다. `tailscale serve`는 tailnet 인증서를 자동으로 붙이고 tailnet 밖에서는 이름도 풀리지 않는다.
-- **Alternatives considered**: 어드민 웹을 Tailscale IP에 http로 publish하면 Google 로그인 origin 등록이 안 된다. 공개 nginx에 `allow 100.64.0.0/10; deny all;`로 붙이는 방법은 공개 443을 거치므로 설정 실수 한 번에 밖으로 열린다. Tailscale Funnel은 공개 노출이라 제외했다.
+- **Rationale**: `infra/README.md`의 기존 경계(ufw는 public 22·80·443만, Docker 기본 publish 주소 127.0.0.1, 관리 포트는 Tailscale IP)를 그대로 따른다. 쿠키가 `Secure`라 어드민 웹에는 HTTPS가 필요하고, 운영자 신원 헤더(`Tailscale-User-Login`, R2)도 `tailscale serve`를 거쳐야 붙는다. `tailscale serve`는 tailnet 인증서를 자동으로 붙이고 tailnet 밖에서는 이름도 풀리지 않는다.
+- **Alternatives considered**: 어드민 웹을 Tailscale IP에 http로 publish하면 Secure 쿠키를 쓸 수 없고 운영자 신원 헤더도 붙지 않는다. 공개 nginx에 `allow 100.64.0.0/10; deny all;`로 붙이는 방법은 공개 443을 거치므로 설정 실수 한 번에 밖으로 열린다. Tailscale Funnel은 공개 노출이라 제외했다.
 
-## R2. 운영자 인증: Google ID token + 허용 목록 + 운영자 JWT
+## R2. 운영자 인증: tailnet 신원 + 허용 목록 + 운영자 JWT
+
+2026-10-28에 Google ID token 로그인에서 tailnet 신원으로 바꿨다(tasks T054~T057). 운영자 JWT·세션·감사 구조는 그대로 두고 세션을 받는 입구만 바꿨다.
 
 - **Decision**:
-  - 로그인 흐름: 어드민 웹 서버가 기존 공개 API `POST /api/v1/auth/challenges`로 nonce를 받는다. 로그인 화면은 Google Identity Services 버튼에 그 nonce를 넘긴다. 받은 ID token을 어드민 웹 서버가 `POST /api/v1/admin/auth/google {challengeId, idToken}`로 넘긴다.
-  - 서버는 기존 `GoogleIdTokenVerifier`(서명·iss·aud·exp)와 `AuthChallengeService.consume`(nonce 일회성)을 그대로 쓰고, `sub`가 `learnrun.operator.subjects`에 있을 때만 운영자 JWT를 발급한다. 허용 목록에 없으면 `403 OPERATOR_FORBIDDEN`이다.
-  - 운영자 JWT: 기존 서명 키로 HS256, `iss=learnrun`, `token_use=operator`, `sub`=Google subject의 SHA-256 hex, `sid`=`operator_sessions.id`, `exp`=8시간. `token_use`가 달라 앱 access token 자리에 쓸 수 없고 그 반대도 안 된다.
+  - 로그인 흐름: 운영자가 `tailscale serve`를 거쳐 어드민 웹에 들어오면 tailscale이 요청에 `Tailscale-User-Login`(tailnet 로그인 이메일)을 붙인다. 쿠키가 없는 요청은 어드민 웹의 `GET /admin/api/session`으로 가고, 이 Route Handler가 그 헤더 값을 `POST /api/v1/admin/auth/tailnet {login}`으로 서버에 넘겨 운영자 JWT를 받는다. 로그인 화면과 버튼은 없다.
+  - 서버는 요청의 `X-Admin-Web-Secret` 헤더가 `learnrun.operator.web-secret`과 같을 때만(상수 시간 비교) 이 요청을 받는다. 값이 비었거나 다르면 `401 OPERATOR_UNAUTHENTICATED`다. login을 소문자로 바꿔 `learnrun.operator.logins`에 있을 때만 운영자 JWT를 발급하고, 없으면 `403 OPERATOR_FORBIDDEN`이다.
+  - 운영자 JWT: 기존 서명 키로 HS256, `iss=learnrun`, `token_use=operator`, `sub`=login(소문자)의 SHA-256 hex, `sid`=`operator_sessions.id`, `exp`=8시간. `token_use`가 달라 앱 access token 자리에 쓸 수 없고 그 반대도 안 된다.
   - 요청마다 `OperatorAuthenticationFilter`가 서명·만료, `operator_sessions` 폐기 여부, 허용 목록 포함 여부를 모두 본다. 허용 목록에서 빠지면 세션이 남아 있어도 다음 요청부터 401이다(FR-003).
-  - 운영자 API는 `securityMatcher("/api/v1/admin/**")`인 별도 `SecurityFilterChain`(`@Order(1)`)에 둔다. `/api/v1/admin/auth/google`만 permitAll이고 나머지는 `ROLE_OPERATOR`가 필요하다. 앱 chain의 `JwtAuthenticationFilter`는 이 경로에 붙지 않는다.
-  - **010과의 관계**: 010 research R11·tasks T057은 앱 Google 로그인 계정(앱 access token)에 `ROLE_OPERATOR`를 붙여 `/api/v1/admin/feedback/**`를 보호하는 초안이다. 016 chain이 `/api/v1/admin/**` 전체를 잡으므로 둘이 같이 있을 수 없다. 010 US4는 따로 인증 설정(T057 `OperatorAuthorityConfig`)을 만들지 않고 016 운영자 JWT·`AdminSecurityConfig`·`AdminAuditService`를 쓴다. 이렇게 되면 010 T052의 "`ROLE_OPERATOR` 없으면 403"은 "운영자 토큰 없음·앱 토큰이면 401 `OPERATOR_UNAUTHENTICATED`"로 바뀐다. 010 문서는 010 담당이 고친다(016 T045). 010 운영 API도 공개 nginx에서 막히므로 tailnet의 어드민 웹 화면으로만 쓴다.
-  - 어드민 웹 Google client는 001 P9에서 만든 Web client를 쓴다. 서버 `LEARNRUN_GOOGLE_CLIENT_IDS`에 Web client id가 이미 들어 있어야 aud 검사를 통과한다.
-  - `GoogleIdentity`에 `email`(nullable)을 더해 감사 로그 표시 이름으로 쓴다. 기존 2인자 생성자는 남겨 호출부를 바꾸지 않는다.
-- **Rationale**: 010 R11이 정한 방향(Google 계정 + `operator.subjects` → `ROLE_OPERATOR`)과 같다. 사람별 감사 이력을 남길 수 있고, 새 비밀번호 저장소가 생기지 않는다. 앱 가입 여부와 관계없이 허용 목록만으로 운영자를 정한다(FR-006).
-- **Alternatives considered**: `tailscale serve`의 `Tailscale-User-Login` 헤더만 믿는 방법은 구현이 쉽지만, 서버가 어드민 웹이 붙인 헤더를 그대로 믿어야 하고 서버 단독 테스트가 어렵다. 정적 API key는 사람별 이력이 남지 않는다(010 R11과 같은 이유).
+  - 운영자 API는 `securityMatcher("/api/v1/admin/**")`인 별도 `SecurityFilterChain`(`@Order(1)`)에 둔다. `/api/v1/admin/auth/tailnet`만 permitAll이고 나머지는 `ROLE_OPERATOR`가 필요하다. 앱 chain의 `JwtAuthenticationFilter`는 이 경로에 붙지 않는다.
+  - 헤더를 믿을 수 있는 근거: 어드민 웹은 `127.0.0.1:3100`에만 publish하고 tailnet에서는 `tailscale serve`로만 열린다(R1). `tailscale serve`는 클라이언트가 보낸 `Tailscale-User-*` 헤더를 지우고 자기 값을 붙인다. 운영자 API는 공개 nginx에서 404이고(R1), 서버는 공유 비밀값 없이는 로그인을 받지 않는다. docker 네트워크 안의 다른 컨테이너가 어드민 웹 포트에 헤더를 위조해 보낼 수는 있으므로, 그 네트워크에는 신뢰하는 컨테이너만 둔다.
+  - 로컬 개발: tailscale이 없으므로 `NODE_ENV`가 production이 아닐 때만 env `ADMIN_DEV_OPERATOR_LOGIN`을 헤더 대신 쓴다.
+  - 본인 계정 조치 금지: 운영자와 앱 계정을 이을 식별자가 없어 두지 않는다(spec FR-024). 운영자 세션은 앱 세션과 별개라 조치가 운영 세션을 끊지 않는다.
+  - **010과의 관계**: 010 research R11·tasks T057은 앱 Google 로그인 계정(앱 access token)에 `ROLE_OPERATOR`를 붙여 `/api/v1/admin/feedback/**`를 보호하는 초안이다. 016 chain이 `/api/v1/admin/**` 전체를 잡으므로 둘이 같이 있을 수 없다. 010 US4는 따로 인증 설정(T057 `OperatorAuthorityConfig`)을 만들지 않고 016 운영자 JWT·`AdminSecurityConfig`·`AdminAuditService`를 쓴다. 이렇게 되면 010 T052의 "`ROLE_OPERATOR` 없으면 403"은 "운영자 토큰 없음·앱 토큰이면 401 `OPERATOR_UNAUTHENTICATED`"로 바뀐다. 010 문서는 010 담당이 고친다(016 T045). 010 운영 API도 공개 nginx에서 막히므로 tailnet의 어드민 웹 화면으로만 쓴다. 허용 목록 설정 이름도 `operator.subjects`에서 `operator.logins`로 바뀐다.
+- **Rationale**: tailnet 가입이 이미 사람별 관문이라 Google 로그인을 한 번 더 받으면 OAuth 원본 등록, subject 확인 같은 준비만 늘고 막는 위협은 같다. tailnet 로그인 이메일로 사람별 감사 이력이 남고, 새 비밀번호 저장소도 생기지 않는다. 앱 가입 여부와 관계없이 허용 목록만으로 운영자를 정한다(FR-006).
+- **Alternatives considered**: 처음 구현한 Google ID token 로그인(001 P9 Web client)은 동작하지만 운영자마다 Google subject를 따로 확인해야 하고 Google Cloud 원본 설정이 필요했다. 서버가 어드민 웹이 넘긴 login을 그냥 믿는 방법은 공유 비밀값으로 막았다. 아이디·비밀번호는 비밀번호 저장과 무차별 대입 방어가 새로 필요하다. 정적 API key만 쓰면 사람별 이력이 남지 않는다.
 
 ## R3. 어드민 웹 세션: httpOnly 쿠키, Next 서버에서만 API 호출
 
-- **Decision**: 어드민 웹은 운영자 JWT를 `lr_admin` 쿠키(httpOnly, Secure, SameSite=Strict, Path=/admin, Max-Age 8시간)에만 둔다. Server Component와 Route Handler가 쿠키를 읽어 `Authorization: Bearer`로 서버를 부른다. 서버가 401을 주면 쿠키를 지우고 `/admin/login`으로 보낸다. 조치(POST)는 Server Action으로 보내 Next의 origin 검사를 받는다. `tailscale serve`가 앱에 넘기는 `Host`가 `127.0.0.1:3100`일 수 있어 브라우저 `Origin`(`https://k15e104.tail27f35d.ts.net`)과 어긋나면 모든 Server Action이 거절된다. 그래서 `next.config.ts`의 `experimental.serverActions.allowedOrigins`에 env `ADMIN_ALLOWED_ORIGIN`(tailnet 호스트)만 넣고, 검사를 끄지 않는다. 같은 이유로 로그인 Route Handler도 `Origin`이 이 값과 같은지 직접 확인한다.
+- **Decision**: 어드민 웹은 운영자 JWT를 `lr_admin` 쿠키(httpOnly, Secure, SameSite=Strict, Path=/admin, Max-Age 8시간)에만 둔다. Server Component와 Route Handler가 쿠키를 읽어 `Authorization: Bearer`로 서버를 부른다. 서버가 401을 주면 쿠키를 지우고 `/admin/login?expired=1`(다시 들어가기 안내)로 보낸다. 조치(POST)는 Server Action으로 보내 Next의 origin 검사를 받는다. `tailscale serve`가 앱에 넘기는 `Host`가 `127.0.0.1:3100`일 수 있어 브라우저 `Origin`(`https://k15e104.tail27f35d.ts.net`)과 어긋나면 모든 Server Action이 거절된다. 그래서 `next.config.ts`의 `experimental.serverActions.allowedOrigins`에 env `ADMIN_ALLOWED_ORIGIN`(tailnet 호스트)만 넣고, 검사를 끄지 않는다. 같은 이유로 로그아웃(`DELETE /admin/api/session`)도 `Origin`이 이 값과 같은지 직접 확인한다. 로그인(`GET`)은 요청한 사람 자신의 tailnet 신원으로만 세션을 만들므로 다른 사이트에서 열려도 해가 없어 막지 않는다.
 - **Rationale**: 토큰이 브라우저 JS에 닿지 않고, 운영자 API 주소도 브라우저에 나가지 않는다(R1). SameSite=Strict와 Server Action origin 검사로 CSRF를 막는다.
 - **Alternatives considered**: 브라우저에서 바로 운영자 API를 부르는 SPA 방식은 공개 nginx에서 막은 경로를 tailnet 쪽에 따로 열어야 하고 토큰을 JS가 들고 있어야 한다.
 
@@ -50,7 +53,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 - **Decision**:
   - 세션 강제 만료: `SessionService.revokeAll(userId, now)`. access token은 요청마다 `auth_sessions`를 확인하므로(`AccountSessionReader`) 바로 무효가 된다.
   - 탈퇴 처리: `AccountDeletionService`에 `requestByOperator(userId)`를 더한다. challenge 확인만 빼고 `confirm`과 같은 상태 전환·`RETENTION`·`revokeAll`·`AccountDeletionRequested` 이벤트를 쓴다. 두 경로가 같은 private 메서드를 쓰게 정리한다. 상태 전환은 지금 코드처럼 조건부 UPDATE(`... WHERE id = ? AND status = 'ACTIVE'`)로 하고, 영향 행이 0이면 세션 폐기·이벤트 발행 없이 `409 ALREADY_DELETION_PENDING`이다. 먼저 읽고 쓰지 않으므로 두 운영자가 동시에 눌러도 한 요청만 1행을 바꾼다. 001 `confirm` 경로는 지금 영향 행 수를 보지 않으니 같은 메서드로 옮기면서 같이 막는다.
-  - 운영자 본인 보호: 대상 `users.provider_subject`가 요청한 운영자의 Google subject와 같으면 `409 SELF_ACTION_FORBIDDEN`이다. 운영자 JWT에는 subject 해시만 있으므로 `operator_sessions.subject_hash`와 `sha256(users.provider_subject)`를 비교한다.
+  - 운영자 본인 보호는 두지 않는다. 운영자를 tailnet 신원으로 정한 뒤로는 앱 계정과 이을 식별자가 없다(R2, 2026-10-28 T056으로 제거).
 - **Rationale**: 탈퇴 결과가 001에서 유저가 직접 탈퇴한 것과 같아야 한다(FR-022). 친구 정리 같은 소비자도 같은 이벤트를 받는다.
 
 ## R7. 현황 지표: 012 `metrics.sql`을 그대로 실행
@@ -75,6 +78,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 
 - scrape 대상: `server:8081/actuator/prometheus`, `node-exporter:9100`, `cadvisor:8080`, `postgres-exporter:9187`, Jenkins `100.117.255.125:8081/jenkins/prometheus/`.
 - 메모리 상한 합은 약 1.3GB지만 평소 사용량은 그 절반 정도로 본다. SC-008을 넘으면 R11처럼 다른 장비로 옮긴다.
+- **2026-10-27 변경**: 로그 수집은 먼저 dev에 들어온 S15P31E104-285 구성을 따른다. Alloy는 `discovery.docker`(docker socket) 대신 Docker json-file 로그 파일을 읽기 전용으로 읽고 `learnrun_service` 라벨이 붙은 컨테이너만 보낸다. 서버 로그는 `json-logs` 프로필의 한 줄 JSON이고 요청 식별자는 `requestId`(응답 `X-Request-Id`·오류 `traceId`와 같음)다. 같은 이유로 cAdvisor(privileged, docker 경로 mount)는 넣지 않는다. 버전은 dev 구성(Loki 3.7.9, Alloy 1.21.2, Grafana 13.2.4)을 따른다(tasks T051).
 - **Rationale**: Promtail은 지원이 끝나 Alloy가 후속이다. Loki 단일 바이너리와 filesystem 저장이 이 규모(로그 하루 수백 MB 이하)에 맞다.
 - **Alternatives considered**: ELK는 메모리가 GB 단위라 이 EC2에 못 올린다. Grafana Cloud는 로그가 외부로 나간다.
 
@@ -83,7 +87,7 @@ spec의 요구를 지금 레포 구조(origin/dev, 2026-10-27) 위에서 어떻�
 - **Decision**:
   - `spring-boot-starter-actuator`와 `micrometer-registry-prometheus`를 추가한다. `management.server.port=8081`로 관리 포트를 따로 두고 `health,info,prometheus`만 노출한다. compose에서 8081은 publish하지 않는다(FR-016). 관리 포트 요청은 `EndpointRequest.toAnyEndpoint()` permitAll로 둔다. 8080에는 actuator가 없다.
   - `http.server.requests` 지표의 `uri` tag는 템플릿 경로라 유저 ID가 지표에 들어가지 않는다.
-  - 로그는 지금 텍스트 패턴과 `LogRedactor`를 그대로 두고, `logging.pattern.correlation`으로 `[traceId]`를 넣는다. JSON structured logging은 쓰지 않는다. Spring Boot 기본 JSON formatter는 `%m` 변환 규칙을 거치지 않아 마스킹이 빠지기 때문이다.
+  - 로그 형식은 S15P31E104-285가 정했다. EC2는 JSON structured logging이고 마스킹은 `RedactingJsonMembersCustomizer`가 같은 `LogRedactor`로 한다. 처음 초안(텍스트 패턴에 `[traceId]`)은 쓰지 않는다(tasks T051).
   - 서버 이미지에 커밋을 넣는다. Dockerfile에 `ARG GIT_COMMIT` → `ENV LEARNRUN_BUILD_COMMIT`을 두고 Jenkinsfile 배포 단계가 `--build-arg GIT_COMMIT=$GIT_COMMIT`을 넘긴다.
 - **Rationale**: 마스킹(001 FR)이 관측 도구에서도 유지돼야 한다(US2 시나리오 2).
 

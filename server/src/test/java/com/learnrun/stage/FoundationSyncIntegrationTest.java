@@ -1,7 +1,6 @@
 package com.learnrun.stage;
 
 import static com.learnrun.stage.FoundationSamples.applied;
-import static com.learnrun.stage.FoundationSamples.awaiting;
 import static com.learnrun.stage.FoundationSamples.firstStage;
 import static com.learnrun.stage.FoundationSamples.measurement;
 import static com.learnrun.stage.FoundationSamples.mutation;
@@ -13,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.learnrun.shared.model.Axis;
-import com.learnrun.shared.model.Goal;
 import com.learnrun.shared.sync.ChangeEntityType;
 import com.learnrun.shared.sync.ChangeEntry;
 import com.learnrun.shared.sync.ChangeLogService;
@@ -128,12 +126,23 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
   void initialLadderAppliesWithStage() {
     TestAccount account = createAccount();
     MeasurementResult m = measurement(insertRun(account.userId()));
-    LadderReservation reservation = awaiting(m.id());
+    LadderReservation reservation =
+        StageRegressionFixtures.awaiting(m.id(), LadderBoundary.INITIAL_SELECTION);
     sync(
         account,
         mutation(0).withMeasurements(List.of(m)).withLadderReservations(List.of(reservation)));
 
-    UUID ladderId = UUID.randomUUID();
+    UUID ladderId = com.learnrun.stage.rule.StageIds.ladder(account.userId(), reservation.id());
+    var ladder =
+        StageRegressionFixtures.seedLadder(
+            jdbc,
+            objectMapper,
+            account.userId(),
+            m,
+            reservation,
+            ladderId,
+            1,
+            FoundationSamples.SELECTED_AT);
     MvcResult withoutStage =
         post(
             account,
@@ -149,7 +158,7 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
         sync(
             account,
             mutation(1)
-                .withStage(firstStage(ladderId, m.id()))
+                .withStage(StageRegressionFixtures.state(ladder, m.id()))
                 .withLadderReservations(List.of(applied(reservation, ladderId))));
     assertEquals("APPLIED", state.get("ladderReservations").get(0).get("status").asText());
     assertEquals(ladderId.toString(), state.get("stage").get("ladderId").asText());
@@ -169,26 +178,94 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
             mutation(0).withStage(firstStage(ladderId, m.id())).withMeasurements(List.of(m)));
     assertEquals("STAGE_CREATE", json(alone).get("error").get("details").get("reason").asText());
 
-    StageState stage = firstStage(ladderId, m.id());
+    var reservation = StageRegressionFixtures.awaiting(m.id(), LadderBoundary.INITIAL_SELECTION);
+    ladderId = com.learnrun.stage.rule.StageIds.ladder(account.userId(), reservation.id());
+    var ladder =
+        StageRegressionFixtures.seedLadder(
+            jdbc,
+            objectMapper,
+            account.userId(),
+            m,
+            reservation,
+            ladderId,
+            1,
+            FoundationSamples.SELECTED_AT);
+    StageState stage = StageRegressionFixtures.state(ladder, m.id());
     sync(
         account,
         mutation(0)
             .withStage(stage)
             .withMeasurements(List.of(m))
-            .withLadderReservations(List.of(applied(awaiting(m.id()), ladderId))));
+            .withLadderReservations(List.of(applied(reservation, ladderId))));
     StageState promoted =
-        stage.withCurrentStageNumber(2).withReachedAt(Instant.parse("2026-10-20T00:00:00Z"));
+        stage
+            .withCurrentStageNumber(2)
+            .withReachedAt(Instant.parse("2026-10-20T00:00:00Z"))
+            .withMaintenanceGoal(
+                com.learnrun.stage.rule.StageRules.step(ladder, 2).maintenanceGoal())
+            .withChallengeGoal(com.learnrun.stage.rule.StageRules.step(ladder, 2).challengeGoal())
+            .withTargetPace(com.learnrun.stage.rule.StageRules.step(ladder, 2).paceRange());
     MvcResult arbitrary = post(account, SYNC, mutation(1).withStage(promoted));
     assertEquals(
         "PROMOTION_NOT_JUDGED", json(arbitrary).get("error").get("details").get("reason").asText());
 
-    insertRun(
-        account.userId(),
-        "CHALLENGE",
-        Instant.parse("2026-10-12T00:00:00Z"),
-        "PASSED",
-        "{\"status\":\"PASSED\",\"promotionApplied\":true}",
-        2);
+    var endedAt = promoted.reachedAt().minusSeconds(20);
+    var startedAt = endedAt.minusSeconds(1800);
+    UUID promotedRun =
+        insertRun(
+            account.userId(),
+            "CHALLENGE",
+            startedAt,
+            "PASSED",
+            "{\"status\":\"PASSED\",\"promotionApplied\":true}",
+            2);
+    var target =
+        com.learnrun.stage.rule.StageRules.select(ladder, 1, RunKind.CHALLENGE, null, false);
+    var snapshot =
+        com.learnrun.run.RunSamples.start(RunKind.CHALLENGE, startedAt, null, 65.0)
+            .withLadderId(ladderId)
+            .withCurrentStageNumber(1)
+            .withSelectedStageNumber(1)
+            .withChallengeStageNumber(2)
+            .withChallengeGoal(target.goal())
+            .withTargetPace(target.paceRange())
+            .withGoalSnapshot(
+                new com.learnrun.run.GoalSnapshot(
+                    com.learnrun.run.GoalSnapshotKind.STAGE,
+                    target.goal(),
+                    ladderId,
+                    2,
+                    null,
+                    null));
+    jdbc.update(
+        "UPDATE runs SET start_snapshot=CAST(? AS jsonb), tracking=CAST(? AS jsonb), report=CAST(?"
+            + " AS jsonb), judgement=CAST(? AS jsonb), ended_at=?, completed=true WHERE id=?",
+        objectMapper.valueToTree(snapshot).toString(),
+        objectMapper.valueToTree(StageRegressionFixtures.completedTracking(endedAt)).toString(),
+        objectMapper
+            .valueToTree(
+                new com.learnrun.run.Report(
+                    null,
+                    0.82,
+                    null,
+                    true,
+                    null,
+                    new com.learnrun.run.TargetDistanceMeasurement(
+                        5000.0, 1_790_000, endedAt.minusSeconds(10), promoted.reachedAt(), "009-1"),
+                    null,
+                    "009-1",
+                    null,
+                    null,
+                    null,
+                    null))
+            .toString(),
+        objectMapper
+            .valueToTree(
+                new com.learnrun.run.Judgement(
+                    com.learnrun.run.JudgementStatus.PASSED, promoted.reachedAt(), true, true))
+            .toString(),
+        endedAt.atOffset(java.time.ZoneOffset.UTC),
+        promotedRun);
     assertEquals(
         2,
         sync(account, mutation(1).withStage(promoted))
@@ -202,14 +279,25 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
   void reassessmentLadderWithHistory() {
     TestAccount account = createAccount();
     MeasurementResult first = measurement(insertRun(account.userId()));
-    UUID ladderId = UUID.randomUUID();
-    StageState stage = firstStage(ladderId, first.id());
+    var initial = StageRegressionFixtures.awaiting(first.id(), LadderBoundary.INITIAL_SELECTION);
+    UUID ladderId = com.learnrun.stage.rule.StageIds.ladder(account.userId(), initial.id());
+    var ladder =
+        StageRegressionFixtures.seedLadder(
+            jdbc,
+            objectMapper,
+            account.userId(),
+            first,
+            initial,
+            ladderId,
+            1,
+            FoundationSamples.SELECTED_AT);
+    StageState stage = StageRegressionFixtures.state(ladder, first.id());
     sync(
         account,
         mutation(0)
             .withStage(stage)
             .withMeasurements(List.of(first))
-            .withLadderReservations(List.of(applied(awaiting(first.id()), ladderId))));
+            .withLadderReservations(List.of(applied(initial, ladderId))));
 
     UUID reRunId =
         insertRun(
@@ -220,7 +308,8 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
             null,
             null);
     MeasurementResult re = measurement(reRunId, MeasurementType.REASSESSMENT, null);
-    LadderReservation waiting = awaiting(re.id(), LadderBoundary.NEXT_STAGE_RUN);
+    LadderReservation waiting =
+        StageRegressionFixtures.awaiting(re.id(), LadderBoundary.NEXT_STAGE_RUN);
     sync(
         account,
         mutation(1).withMeasurements(List.of(re)).withLadderReservations(List.of(waiting)));
@@ -230,8 +319,11 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
     assertEquals(
         ladderId.toString(), json(get(account, FOUNDATION)).get("stage").get("ladderId").asText());
 
-    UUID newLadder = UUID.randomUUID();
+    UUID newLadder = com.learnrun.stage.rule.StageIds.ladder(account.userId(), reservedRow.id());
     Instant appliedAt = Instant.parse("2026-10-19T01:00:00Z");
+    var replacement =
+        StageRegressionFixtures.seedLadder(
+            jdbc, objectMapper, account.userId(), re, reservedRow, newLadder, 2, appliedAt);
     LadderHistory history =
         new LadderHistory(
             UUID.randomUUID(),
@@ -246,15 +338,8 @@ class FoundationSyncIntegrationTest extends PostgresIntegrationTest {
             1,
             2,
             Axis.RECORD,
-            new Goal(Axis.RECORD, null, 5000.0, null, null, null));
-    StageState newStage =
-        stage
-            .withLadderId(newLadder)
-            .withCurrentStageNumber(2)
-            .withFirstStageNumber(2)
-            .withFirstStageGoal(Objects.requireNonNull(reservedRow.selectedFirstGoal()))
-            .withAssessmentId(re.id())
-            .withReachedAt(appliedAt);
+            replacement.firstStageGoal());
+    StageState newStage = StageRegressionFixtures.state(replacement, re.id());
     JsonNode state =
         sync(
             account,

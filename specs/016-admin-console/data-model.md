@@ -1,6 +1,6 @@
 # Data Model: 내부망 전용 어드민 콘솔
 
-새 표는 두 개(`operator_sessions`, `admin_audit_log`)다. 유저 요약과 현황 지표는 기존 표에서 읽기만 하고 저장하지 않는다. migration 번호는 dev 마지막 정수 다음으로 한다. 011이 V31을 먼저 써서 `V32__admin_console.sql`이다(tasks T046).
+새 표는 두 개(`operator_sessions`, `admin_audit_log`)다. 유저 요약과 현황 지표는 기존 표에서 읽기만 하고 저장하지 않는다. migration 번호는 dev 마지막 정수 다음으로 한다. 011이 V31·V32를 먼저 써서 `V33__admin_console.sql`이다(tasks T046·T047).
 
 ## 1. operator_sessions
 
@@ -9,8 +9,8 @@
 | 열 | 타입 | 제약 | 설명 |
 | --- | --- | --- | --- |
 | `id` | uuid | PK | 운영자 JWT `sid` |
-| `subject_hash` | text | NOT NULL | Google subject의 SHA-256 hex. 원본은 저장하지 않는다 |
-| `email` | text | NULL | ID token의 email. 감사 로그 표시용 |
+| `subject_hash` | text | NOT NULL | 운영자 tailnet 로그인 이메일(소문자)의 SHA-256 hex. 열 이름은 Google subject를 쓰던 때 그대로 둔다(research R2) |
+| `email` | text | NULL | tailnet 로그인 이메일(소문자). 감사 로그 표시용 |
 | `created_at` | timestamptz | NOT NULL | |
 | `expires_at` | timestamptz | NOT NULL, `> created_at` | 발급 + 8시간 |
 | `revoked_at` | timestamptz | NULL | 로그아웃 시각 |
@@ -45,8 +45,10 @@
 ```yaml
 learnrun:
   operator:
-    # Google subject(sub) 목록. 비어 있으면 아무도 운영자가 아니다.
-    subjects: ${LEARNRUN_OPERATOR_SUBJECTS:}
+    # tailnet 로그인 이메일 목록(쉼표, 대소문자 무시). 비어 있으면 아무도 운영자가 아니다.
+    logins: ${LEARNRUN_OPERATOR_LOGINS:}
+    # 어드민 웹 서버만 아는 공유 비밀값. 비어 있으면 운영자 로그인을 모두 거절한다.
+    web-secret: ${LEARNRUN_OPERATOR_WEB_SECRET:}
     session-ttl: 8h
   admin:
     grafana-url: ${LEARNRUN_ADMIN_GRAFANA_URL:http://k15e104:3001}

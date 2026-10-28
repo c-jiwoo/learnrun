@@ -44,7 +44,11 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
                 item(objectMapper, runId, "start", RunSamples.start()),
                 item(objectMapper, runId, "tracking", RunSamples.tracking()),
                 item(objectMapper, runId, "report", RunSamples.report()),
-                item(objectMapper, runId, "judgement", RunSamples.judgement())));
+                item(
+                    objectMapper,
+                    runId,
+                    "judgement",
+                    RunSamples.judgement(JudgementStatus.NOT_APPLICABLE))));
 
     assertEquals(
         List.of("APPLIED", "APPLIED", "APPLIED", "APPLIED"),
@@ -68,7 +72,7 @@ class RunSyncContractTest extends EmbeddedPostgresIntegrationTest {
     assertEquals(account.userId().toString(), run.get("userId").asText());
     assertEquals(4, run.get("revision").asLong());
     assertEquals(List.of("KNEE"), texts(run.get("start").get("checkIn").get("painAreas")));
-    assertEquals("PASSED", run.get("judgement").get("status").asText());
+    assertEquals("NOT_APPLICABLE", run.get("judgement").get("status").asText());
   }
 
   @Test

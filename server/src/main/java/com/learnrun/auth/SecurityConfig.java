@@ -13,6 +13,8 @@ import java.util.Map;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -78,6 +80,30 @@ public class SecurityConfig {
                                 new AuthFailure(HttpStatus.FORBIDDEN, ErrorCodes.ACCOUNT_BLOCKED))))
         .addFilterBefore(
             new JwtAuthenticationFilter(jwtService, sessions), AuthorizationFilter.class);
+    return http.build();
+  }
+
+  /**
+   * 016 관리 포트(health·info·prometheus) 요청은 인증 없이 연다. 관리 포트는 compose에서 publish하지 않아 docker 네트워크의
+   * Prometheus만 닿는다(specs/016-admin-console research R9). 앱 포트(8080)에는 actuator가 없다. 포트가 0(테스트)이면
+   * 실제로 열린 포트를 {@code local.management.port}에서 읽는다.
+   */
+  @Bean
+  @Order(0)
+  public SecurityFilterChain managementSecurityFilterChain(
+      HttpSecurity http, Environment environment) throws Exception {
+    http.securityMatcher(
+            request -> {
+              String port = environment.getProperty("local.management.port");
+              return port != null && request.getLocalPort() == Integer.parseInt(port);
+            })
+        .csrf(AbstractHttpConfigurer::disable)
+        .httpBasic(AbstractHttpConfigurer::disable)
+        .formLogin(AbstractHttpConfigurer::disable)
+        .logout(AbstractHttpConfigurer::disable)
+        .requestCache(AbstractHttpConfigurer::disable)
+        .sessionManagement(it -> it.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .authorizeHttpRequests(it -> it.anyRequest().permitAll());
     return http.build();
   }
 

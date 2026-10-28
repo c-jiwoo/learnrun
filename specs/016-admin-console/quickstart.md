@@ -5,11 +5,10 @@
 ## 준비
 
 - tailnet에 연결된 노트북. `tailscale status`에 `k15e104`가 보여야 한다.
-- 운영자로 쓸 Google 계정의 subject(`sub`). 어드민 로그인 화면에서 "운영자 권한이 없어요"를 받으면 서버 로그에 `operator sign-in rejected subjectHash=...`만 남는다. subject 원본은 Google OAuth Playground나 `https://oauth2.googleapis.com/tokeninfo?id_token=...`으로 확인한다.
-- Google Cloud Console의 Web client(001 P9)에 승인된 JavaScript 원본 `https://k15e104.tail27f35d.ts.net`을 추가한다.
-- 서버 `/srv/learnrun-env/server.env`에 다음을 넣는다.
-  - `LEARNRUN_OPERATOR_SUBJECTS=<sub1>,<sub2>`
-  - `LEARNRUN_GOOGLE_CLIENT_IDS`에 Web client id가 들어 있는지 확인한다.
+- 운영자로 쓸 tailnet 계정의 로그인 이메일. `tailscale status --json | jq -r '.User[].LoginName'`으로 tailnet 계정 목록을 본다. 허용 목록 밖 계정으로 들어가면 서버 로그에는 `operator sign-in rejected loginHash=...`만 남는다.
+- 서버 `infra/dev-server/server.env`에 다음을 넣는다.
+  - `LEARNRUN_OPERATOR_LOGINS=<login1>,<login2>`
+  - `LEARNRUN_OPERATOR_WEB_SECRET=<임의 값>`(`openssl rand -hex 32`). `infra/admin-web/admin-web.env`의 `ADMIN_WEB_SECRET`과 같은 값이다.
 
 ## 1. 로컬 서버 테스트
 
@@ -18,7 +17,7 @@ cd server
 ./gradlew spotlessCheck test --tests 'com.learnrun.admin.*'
 ```
 
-- 운영자 인증: 허용 목록 밖 계정 403, 앱 access token으로 운영자 API 401, 운영자 JWT로 앱 API 401, 로그아웃 뒤 401, 허용 목록에서 뺀 뒤 401
+- 운영자 인증: 공유 비밀값 없음·다름 401, 허용 목록 밖 계정 403, 대소문자만 다른 login 허용, 앱 access token으로 운영자 API 401, 운영자 JWT로 앱 API 401, 로그아웃 뒤 401, 허용 목록에서 뺀 뒤 401
 - 감사 로그: 상세 조회 1건, 조치 성공·실패 각 1건, 감사 기록 실패 시 조치 롤백
 - 조치: 세션 강제 만료 뒤 앱 refresh 401, 탈퇴 처리 뒤 `DELETION_PENDING`·`purgeAt` = 요청 + 30일, 본인 계정 409, 이미 탈퇴 대기 409
 - 계약: 모든 응답이 contracts/openapi.yaml을 통과하고 `birth`, `provider`, `routePoints` 문자열이 응답에 없다
@@ -27,13 +26,13 @@ cd server
 
 ```bash
 cd web
-cp .env.example .env.local   # ADMIN_CONSOLE_ENABLED=true, ADMIN_API_BASE_URL=http://localhost:8080, ADMIN_ALLOWED_ORIGIN=localhost:3000, NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID=...
+cp .env.example .env.local   # ADMIN_CONSOLE_ENABLED=true, ADMIN_API_BASE_URL=http://localhost:8080, ADMIN_ALLOWED_ORIGIN=localhost:3000, ADMIN_WEB_SECRET=<서버와 같은 값>, ADMIN_DEV_OPERATOR_LOGIN=<허용 목록의 login>
 pnpm install && pnpm dev     # http://localhost:3000/admin
 pnpm lint && pnpm typecheck && pnpm format:check && pnpm build
 ```
 
 - `ADMIN_CONSOLE_ENABLED`를 빼고 띄우면 `/admin`이 404인지 본다.
-- 로그인 없이 `/admin/users`에 들어가면 `/admin/login`으로 간다.
+- 쿠키 없이 `/admin/users`에 들어가면 `ADMIN_DEV_OPERATOR_LOGIN`으로 바로 들어가진다. 값을 비우면 "tailnet 계정을 확인하지 못했어요" 안내가 나온다.
 
 ## 3. 개발 서버 배포
 
@@ -61,8 +60,8 @@ curl -s -o /dev/null -w '%{http_code}\n' https://k15e104.tail27f35d.ts.net/admin
 
 ## 5. 어드민 시나리오 (US1·US3·US4)
 
-1. `https://k15e104.tail27f35d.ts.net/admin`에서 허용 목록 밖 계정으로 로그인 → "운영자 권한이 없어요".
-2. 운영자 계정으로 로그인 → 첫 화면 지표가 보이고, 실패한 지표 칸만 "불러오지 못했어요"다.
+1. 허용 목록 밖 tailnet 계정 기기에서 `https://k15e104.tail27f35d.ts.net/admin` → "운영자 권한이 없어요".
+2. 허용 목록의 tailnet 계정 기기에서 같은 주소 → 로그인 화면 없이 첫 화면 지표가 보이고, 사이드바에 tailnet 로그인 이메일이 보이고, 실패한 지표 칸만 "불러오지 못했어요"다.
 3. 시험 유저 닉네임 2자로 검색 → 상세 → 생년월일·좌표가 없는지 본다.
 4. 시험 유저 앱을 두 기기에서 로그인해 둔 뒤 세션 강제 만료 → 두 기기 모두 재로그인. 조치 버튼이 "Invalid Server Actions request" 없이 동작하는지(tailscale serve 뒤 origin 검사, research R3)도 여기서 본다.
 5. 탈퇴 처리(사유·닉네임 입력) → 상세가 탈퇴 대기와 삭제 예정일을 보여 준다.

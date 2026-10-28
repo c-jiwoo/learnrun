@@ -3,6 +3,7 @@ package com.learnrun.core.data.stage
 import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.mapper.toDomain
 import com.learnrun.core.data.db.mapper.toEntity
+import com.learnrun.core.data.stage.remote.StageOutbox
 import com.learnrun.core.data.stage.room.StageRuleCursorEntity
 import com.learnrun.core.data.stage.room.toEntity
 import com.learnrun.core.data.sync.OutboxWriter
@@ -27,6 +28,7 @@ internal class StagePreparation(
     private val outbox: OutboxWriter,
     private val engine: StageRuleEngine,
     private val clock: Clock,
+    private val stageOutbox: StageOutbox? = null,
 ) {
     data class Prepared(
         val state: StageState,
@@ -142,13 +144,19 @@ internal class StagePreparation(
         ) {
             return validationFailure("MISMATCH", "userId")
         }
-        decision.newLadder?.let { db.stageLadderDao().insert(it.toEntity()) }
+        decision.newLadder?.let {
+            db.stageLadderDao().insert(it.toEntity())
+            stageOutbox?.ladder(db, userId, it)
+        }
         decision.effectiveProfile?.let { db.userProfileDao().upsert(it.toEntity(profileRow.revision, profileRow.updatedAt)) }
         db.goalChangeReservationDao().upsertAll(decision.appliedGoalChanges.map { it.toEntity() })
         db.stageDao().upsertReservations(changedReservations.map { it.toEntity() })
         decision.replacement?.let { db.stageDao().insertHistory(listOf(it.toEntity())) }
         if (prepared != state) db.stageDao().upsertStage(prepared.toEntity())
-        decision.weeklyGuide?.takeIf { it != guide }?.let { db.weeklyRunGuideDao().merge(it.toEntity()) }
+        decision.weeklyGuide?.takeIf { it != guide }?.let {
+            db.weeklyRunGuideDao().merge(it.toEntity())
+            stageOutbox?.guide(db, userId, it.weekStart)
+        }
         decision.cursor?.let {
             val updated = StageRuleCursorEntity(owner, it.lastEvaluatedAt, it.lastEvaluatedWeek, it.zoneId)
             if (updated != cursor) db.stageRuleCursorDao().upsert(updated)

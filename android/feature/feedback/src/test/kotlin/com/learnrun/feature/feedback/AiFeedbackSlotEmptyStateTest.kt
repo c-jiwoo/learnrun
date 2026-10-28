@@ -36,6 +36,21 @@ class AiFeedbackSlotEmptyStateTest {
         )
 
     @Test
+    fun `이미 보이는 문장도 감춤을 받으면 즉시 접는다`() =
+        runTest {
+            val repository =
+                FakeFeedbackRepository(
+                    FeedbackView.Ready(listOf("잘 달렸어요."), true, now, false, shownOnResultAt = now),
+                )
+            FeedbackAiSource(repository, clock).observe(runId).test {
+                assertEquals(AiFeedbackState.READY, awaitItem().state)
+                repository.views.value = FeedbackView.Empty(FeedbackEmptyReason.HIDDEN)
+                assertEquals(folded, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `기다리는 중에 실패 상태가 오면 문장 없이 접는다`() =
         runTest {
             reasons.forEach { reason ->

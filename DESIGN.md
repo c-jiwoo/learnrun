@@ -416,13 +416,14 @@ tailnet 전용 어드민 웹(`web/app/(console)/admin`)은 Figma 시안 없이 �
 | `adminSidebar` | 240px | 왼쪽 메뉴 폭 |
 | `adminContent` | 1200px | 본문 최대 폭 |
 | `adminRow` | 48px | 표 한 줄 최소 높이. `touchTarget`과 같다 |
+| `adminDialog` | 480px | 확인 다이얼로그 폭 |
 | `successBackground` | #DDF5EA | 성공 배지 바탕 |
 | `dangerBackground` | #FDE7E3 | 실패 배지 바탕 |
 
 - 바탕은 `screen`, 메뉴와 카드·표는 `surface`, 표 머리줄은 `surfaceSunken`, 구분선은 `cardLip`이다. 카드·표 바깥 반경은 `inset`, 배지는 `badge`다.
 - 표는 키캡 그림자 없이 `card` 그림자만 쓴다. 숫자 열은 `font-number`로 오른쪽 정렬한다.
 - 배지 색: 정상·성공은 `successText` on `successBackground`, 탈퇴 대기·주의는 `warningText` on `warningBackground`, 실패는 `cautionText` on `dangerBackground`, 그 밖은 `textStrong` on `surfaceSunken`이다.
-- 메뉴 현재 항목은 `primaryText` on `surfaceTint`다. 버튼은 웹 공용 `Button`(주요·보조·위험)을 쓴다.
+- 메뉴 현재 항목은 `primaryText` on `surfaceTint`다. 버튼은 웹 공용 `Button`(주요·보조·위험)을 쓴다. 위험 버튼은 `danger.start` → `danger.end` 면에 `primary`와 같은 lip 두께(5→2)로 `dangerLip`을 쓰고, 퍼지는 그림자는 넣지 않는다(웹 토큰 `shadow-danger`, `shadow-danger-pressed`).
 
 ## 그림자·키캡
 

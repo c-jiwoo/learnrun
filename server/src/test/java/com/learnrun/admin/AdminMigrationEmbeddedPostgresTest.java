@@ -12,20 +12,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** V32 어드민 표(016 data-model 1·2절). 감사 로그 CHECK 세 개와 유저 삭제 뒤 보존을 확인한다. */
+/** V33 어드민 표(016 data-model 1·2절). 감사 로그 CHECK 세 개와 유저 삭제 뒤 보존을 확인한다. */
 class AdminMigrationEmbeddedPostgresTest {
 
   @Test
-  void 새_DB와_V31_DB_모두에_적용되고_index가_있다() {
+  void 새_DB와_V32_DB_모두에_적용되고_index가_있다() {
     DataSource fresh = EmbeddedPostgresSupport.newDatabase();
     var result = EmbeddedPostgresSupport.flyway(fresh).migrate();
-    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("32")));
+    assertTrue(result.migrations.stream().anyMatch(it -> it.version.equals("33")));
     assertTables(new JdbcTemplate(fresh));
 
     DataSource upgrade = EmbeddedPostgresSupport.newDatabase();
-    EmbeddedPostgresSupport.flyway(upgrade, "31").migrate();
+    EmbeddedPostgresSupport.flyway(upgrade, "32").migrate();
     var upgraded = EmbeddedPostgresSupport.flyway(upgrade).migrate();
-    assertTrue(upgraded.migrations.stream().anyMatch(it -> it.version.equals("32")));
+    assertTrue(upgraded.migrations.stream().anyMatch(it -> it.version.equals("33")));
     assertTables(new JdbcTemplate(upgrade));
   }
 
