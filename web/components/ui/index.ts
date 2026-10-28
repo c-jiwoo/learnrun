@@ -7,5 +7,12 @@ export { Dialog } from "./dialog";
 export { PageHeader } from "./page-header";
 export { Pagination } from "./pagination";
 export { SidebarNav, type NavItem } from "./sidebar-nav";
+export {
+  CATEGORICAL_TONES,
+  LineChart,
+  type ChartPoint,
+  type ChartSeries,
+  type ChartTone,
+} from "./line-chart";
 export { EmptyState, ErrorState, LoadingState } from "./states";
 export { TextField } from "./text-field";
