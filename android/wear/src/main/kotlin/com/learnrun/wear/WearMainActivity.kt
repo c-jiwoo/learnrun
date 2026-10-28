@@ -1,6 +1,10 @@
 package com.learnrun.wear
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,8 +30,33 @@ class WearMainActivity : ComponentActivity() {
     private val permissionRequest =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { statusPublisher.publish() }
 
+    // 워치만 준비 화면의 "위치 권한 허용"이 묻는다. 거절해 다시 묻지 못하게 되면 다음 누름부터 앱 설정을 연다.
+    // 허용하면 화면 복귀(onResume)의 refresh가 GPS 준비를 띄운다.
+    // rationale은 처음 거절하면 true, 두 번째 거절하면 false가 되고, 대화상자를 닫기만 하면 그대로다(API 30+).
+    // 요청 전후 rationale이 모두 false면 처음 닫은 건지 이미 막힌 건지 몰라서 두 번 이어질 때 막힌 것으로 본다.
+    private var locationBlocked = false
+    private var locationRationaleBefore = false
+    private var locationSilentDenials = 0
+    private val locationRequest =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            // 빈 결과는 요청이 중간에 끊긴 경우라 판정하지 않는다.
+            if (result.isEmpty() || WearStatusPublisher.hasLocationPermission(this)) return@registerForActivityResult
+            val rationale = shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (locationRationaleBefore || rationale) {
+                locationSilentDenials = 0
+                locationBlocked = locationRationaleBefore && !rationale
+            } else {
+                locationSilentDenials++
+                locationBlocked = locationSilentDenials >= 2
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) {
+            locationBlocked = savedInstanceState.getBoolean(KEY_LOCATION_BLOCKED)
+            locationSilentDenials = savedInstanceState.getInt(KEY_LOCATION_SILENT_DENIALS)
+        }
         if (savedInstanceState == null && !statusPublisher.hasExercisePermission()) {
             permissionRequest.launch(WearStatusPublisher.EXERCISE_PERMISSIONS.toTypedArray())
         }
@@ -45,6 +74,7 @@ class WearMainActivity : ComponentActivity() {
         lifecycleScope.launch {
             when (action) {
                 WearRunAction.Start -> runController.start()
+                WearRunAction.AllowLocation -> requestLocation()
                 WearRunAction.Pause -> runController.pause()
                 WearRunAction.Resume -> runController.resume()
                 WearRunAction.Finish -> runController.finish()
@@ -54,10 +84,34 @@ class WearMainActivity : ComponentActivity() {
         }
     }
 
+    private fun requestLocation() {
+        if (locationBlocked) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        } else {
+            locationRationaleBefore = shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+            locationRequest.launch(WearStatusPublisher.LOCATION_PERMISSIONS.toTypedArray())
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_LOCATION_BLOCKED, locationBlocked)
+        outState.putInt(KEY_LOCATION_SILENT_DENIALS, locationSilentDenials)
+    }
+
     // OS 설정에서 권한을 바꾸고 돌아올 수 있어 화면 복귀마다 다시 올린다. 준비값·보관 기록도 다시 읽는다.
     override fun onResume() {
         super.onResume()
+        if (WearStatusPublisher.hasLocationPermission(this)) {
+            locationBlocked = false
+            locationSilentDenials = 0
+        }
         statusPublisher.publish()
         lifecycleScope.launch { runController.refresh() }
+    }
+
+    private companion object {
+        const val KEY_LOCATION_BLOCKED = "location_blocked"
+        const val KEY_LOCATION_SILENT_DENIALS = "location_silent_denials"
     }
 }
