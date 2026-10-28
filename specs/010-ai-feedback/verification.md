@@ -1,5 +1,16 @@
 # 010 검증 결과
 
+## 2026-10-28 P7 — T070 마무리
+
+- 009 S15P31E104-276(미동의 안내)·277(대기·완료 높이 고정)과 S15P31E104-280(서버 코치 규칙 정규식·공용 사례), 279(AI 동의 문구 1.1.0)가 병합된 dev를 `010-ai-feedback/p7`에 merge했다. 009 결과 화면은 dev의 코치 카드 구조를 따르고, 그 안의 완료 카드에 P7의 "도움이 됐어요" 버튼을 둔다. 버튼은 277이 미리 잡은 높이 안에 들어간다.
+- 279로 입력 항목 중 동의 문구 반영 대기 항목이 없어졌다. 그래서 GMS 값을 모두 채우면 GMS adapter가 선택된다. `FeedbackProviderConfigTest`의 "현재 설정은 미반영 항목이 있어 fake" 전제를 이 동작으로 고쳤다. 반영 대기 항목이 있을 때 GMS를 고르지 않는 검사(34번)는 그대로다. 기본 설정은 `provider=fake`이고 GMS 값이 비어 있어 운영에서 외부 호출은 켜지지 않는다.
+- 서버 `spotlessCheck test --tests 'com.learnrun.feedback.*' --no-daemon --max-workers=2 --console=plain --no-configuration-cache`: **194개 통과**, 실패·오류·건너뜀 0개. 280의 공백 정규식 수정 뒤 13~15번 validator 검사도 여기에 포함된다.
+- 앱 선택 검증: `feature:feedback` 18개, `core:data` fakeDebug(feedback·기록 상세·동기화·전송 보류) 107개, `core:data` serverDebug(feedback) 34개, `feature:report`(ResultSections·ResultScreen·ResultViewModel) 82개, `feature:records`(RecordsListDetail) 15개, `app` fakeDebug(`FeedbackConsentNavigationTest`·`ReportSlotsIntegrationTest`) 4개, 합계 **260개 통과**(실패·오류 0개). `:app:assembleFakeDebug`도 성공했다.
+- 병합 중 P7 `FeedbackReactionTest`가 276 이전 생성자와 미동의 `HIDDEN` 기대값을 써서 실패했다. 동의 저장소 인자를 넣고 미동의는 `CONSENT_OFF`로 기대하도록 고쳤다. 반응을 만들지 않는지 확인하는 목적은 같다.
+- 별도로 `feature:report`의 `CardImageTest` 2개(공유 FileProvider root, 사진 재인코딩)는 단독 실행에서도 실패한다. P7이 바꾸지 않은 dev의 카드 공유 코드이며 Windows 임시 경로에서 나는 오류다. 이번 기록의 82개에는 포함하지 않았다.
+- 에뮬레이터 화면 확인은 하지 않았다. `learnrun_api35` AVD를 띄웠으나 adb가 15분 넘게 `offline`에서 벗어나지 않았다. fakeDebug 앱에는 fake 피드백 시나리오를 바꾸는 debug 메뉴도 아직 없어, 8·18번처럼 상태별 화면을 앱에서 고르려면 별도 작업이 필요하다.
+- 사용자 결정에 따라 T070은 자동 검증과 Robolectric 화면 검증으로 마무리하고 완료로 표시한다. 설치 앱과 실제 서버를 연결하는 왕복(아래 표의 **부분** 항목)은 실행하지 않았고 그대로 미실행으로 남긴다.
+
 ## 2026-10-28 P7 — U4·dev 통합 검증
 
 - `010-ai-feedback/p7`에 U4가 병합된 dev `6a54c215`를 merge했다. U4의 V35 migration·감춤·revision 병합과 P7의 반응 outbox를 함께 유지했다.
@@ -13,7 +24,7 @@
 
 ### T070 시나리오별 확인 범위
 
-아래는 2026-10-28 KST 자동 검증과 소스 대조 결과다. **자동 통과**는 해당 서버·저장소·상태 계약을 fake provider로 확인했다는 뜻이며, 설치한 앱과 실제 서버를 연결해 전 과정을 실행했다는 뜻이 아니다. **부분**·**대기**는 T070 전체 완료로 세지 않는다. quickstart는 현재 34개 시나리오이며 tasks의 T070 원문은 1~29개다.
+아래는 2026-10-28 KST 자동 검증과 소스 대조 결과다. **자동 통과**는 해당 서버·저장소·상태 계약을 fake provider로 확인했다는 뜻이며, 설치한 앱과 실제 서버를 연결해 전 과정을 실행했다는 뜻이 아니다. **부분**은 앱·서버 왕복을 실행하지 않은 항목이다. quickstart는 현재 34개 시나리오이며 tasks의 T070 원문은 1~29개다.
 
 | # | 상태 | 근거 / 남은 확인 |
 | --- | --- | --- |
@@ -23,7 +34,7 @@
 | 4 | 자동 통과 | 입력 key 집합·금지 정보·provider prompt 검사 통과 |
 | 5 | 부분 | 행동 불일치 validator·재시도 제외 검사 통과. 지정 결과 화면은 미실행 |
 | 6 | 부분 | 011 상세의 실제 저장소 조회·재열람 무반응 검사 통과. 화면 이탈 뒤 3초 왕복은 미실행 |
-| 7 | 대기 | 009 대기/도착 카드의 고정 높이 연동과 y 좌표 비교 필요. P7 도움 버튼만으로 해결되지 않음 |
+| 7 | 자동 통과 | 277 반영 뒤 `ResultSectionsTest`가 대기→한 문장·두 문장 완료에서 AI 카드 높이와 다음 항목 y 좌표가 같음을 320dp·280dp·글꼴 2배에서 확인. 버튼 포함 높이 예약. 설치 앱 스크린샷 비교는 미실행 |
 | 8 | 부분 | `FeedbackAiSourceTest` 8초 접힘·재열람 검사 통과. 설치 앱의 011 이동은 미실행 |
 | 9 | 자동 통과 | `FeedbackWorkerRetryTest` 5xx 두 번·최대 두 시도·FAILED 검사 통과 |
 | 10 | 자동 통과 | 같은 테스트의 첫 실패 뒤 성공 검사 통과 |
@@ -34,7 +45,7 @@
 | 15 | 부분 | 문장 수 상한 validator 검사 통과. 지정 샘플 앱 왕복은 미실행 |
 | 16 | 자동 통과 | `FeedbackFlowIntegrationTest` 동일 run 재전송·보강 세 번에도 요청/호출 한 번 검사 통과 |
 | 17 | 자동 통과 | 같은 시각·다른 runId의 독립 요청 검사 통과 |
-| 18 | 부분 | `FeedbackConsentIntegrationTest` 철회 전 문장 유지·철회 뒤 호출 차단 통과. 009 미동의 안내 연결은 별도 작업 |
+| 18 | 부분 | `FeedbackConsentIntegrationTest` 철회 전 문장 유지·철회 뒤 호출 차단 통과. 276 반영 뒤 `ResultScreenTest` 미동의 안내 표시·블록 순서 유지, `FeedbackConsentNavigationTest` 설정 이동·복귀 통과. 설치 앱 왕복은 미실행 |
 | 19 | 자동 통과 | 같은 테스트의 문구 개정 뒤 재동의 전 NO_CONSENT 검사 통과 |
 | 20 | 자동 통과 | 같은 테스트의 재동의 뒤 신규 run만 생성 검사 통과 |
 | 21 | 자동 통과 | 요청 생성 후 철회·호출 직전 재확인 검사 통과 |
@@ -52,7 +63,7 @@
 | 33 | 자동 통과 | 철회 후 재동의한 새 동의 행의 입력 보존 검사 통과 |
 | 34 | 자동 통과 | `InputItemsVersionGuardTest` 미반영 동의 항목 차단 검사 통과. 실제 외부 호출 없음 |
 
-T070은 전체 완료로 표시하지 않는다. 위의 앱 왕복 검증과 009의 고정 높이·미동의 안내 연동은 남아 있다. 실기기가 없다는 이유만으로 남은 항목 전부가 막힌 것은 아니며, 화면 연동을 보완하고 에뮬레이터·로컬 서버로 진행할 수 있는 항목도 포함된다.
+009의 고정 높이·미동의 안내 연동은 276·277 병합으로 해결됐다(7·18번). 위 표의 **부분** 항목인 앱 왕복 검증은 맨 위 "T070 마무리"에 적은 대로 실행하지 않았다.
 
 ## 2026-10-27 MR !230 CI #298 — migration 번호 충돌 수정
 
