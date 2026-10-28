@@ -78,6 +78,8 @@
 
 009 · 결과·리포트, 010 · AI 피드백
 
+- 2026-10-28 S15P31E104-276: Figma MCP 조회가 권한 오류로 막혀 사용자가 제공한 `Learn Run.zip`의 `결과.png`를 참고했다. 미동의 안내는 010 FR-018을 우선하며, 기존 `AiFeedbackConsentNotice`를 결과 화면 AI 자리에 연결한다. Figma 수정과 픽셀 일치 검증은 하지 않았다.
+
 | 화면 | Figma 노드 | 관련 스펙 |
 | --- | --- | --- |
 | 통과·승급 | [233:2](https://www.figma.com/design/ElCV7Hu86s9x1dpVbhCpQv?node-id=233-2) | 009·010 |
