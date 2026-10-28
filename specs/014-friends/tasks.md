@@ -168,7 +168,7 @@ Epic: S15P31E104-250
 
 **Purpose**: 다른 spec 문서 반영, 측정, 확인 필요 항목 정리, 전체 검증
 
-- [ ] T066 [P] 001 공통 계약 1.2.0 문서 반영: `UserProfile.friendNotificationReceive`·`friendSharePromptedAt`를 001 data-model 2절과 openapi `UserProfile`(required에 넣지 않음)에 추가, research 11절에 1.2.0 한 줄. 001 담당 확인 뒤 (specs/001-foundation/data-model.md, specs/001-foundation/contracts/openapi.yaml, specs/001-foundation/research.md)
+- [x] T066 [P] 001 공통 계약 1.2.0 문서 반영: `UserProfile.friendNotificationReceive`·`friendSharePromptedAt`를 001 data-model 2절과 openapi `UserProfile`(required에 넣지 않음)에 추가, research 11절에 1.2.0 한 줄. 001 담당 확인 뒤 (specs/001-foundation/data-model.md, specs/001-foundation/contracts/openapi.yaml, specs/001-foundation/research.md)
 - [x] T067 [P] 개인정보 회귀 테스트: 친구 API 응답·FCM payload 어디에도 기록·위치·경로·체중·심박·체크인 필드가 없음을 schema와 직렬화 결과로 검사(spec FR-023, SC-004) (server/src/test/java/com/learnrun/friends/FriendPrivacyTest.java)
 - [x] T068 [P] 측정 로그: 요청 생성에 `source`(MANUAL/LINK)와 코드 화면 진입부터 요청까지 시간(SC-001), 알림 판정에 `checkedAt - runs.updated_at`·FCM 응답 시각(SC-002)을 구조화 로그로 남긴다. 닉네임·코드 원문은 남기지 않는다 (server/src/main/java/com/learnrun/friends/notify/FriendRunNotifier.java, server/src/main/java/com/learnrun/friends/request/FriendRequestService.java)
 - [ ] T069 Play Install Referrer 연결: 첫 실행 때 `referrer`의 `friend_code`를 `PendingFriendCodeStore`에 넣는다. Play 배포 채널이 정해진 뒤에만 한다(research R5 확인 필요). 의존성은 version catalog에 고정 (android/core/data/src/main/kotlin/com/learnrun/core/data/friends/InstallReferrerFriendCodeReader.kt, android/gradle/libs.versions.toml)

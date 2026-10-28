@@ -79,6 +79,8 @@ WorkManager는 네트워크 조건이 있는 one-time unique work로 예약한�
 - **Rationale**: 6절 버전 규칙상 필드 삭제·개명은 major다. 이름만 바꾸면 기존 이름을 읽는 쪽(004·011·013 등)과 1.0.0 payload가 함께 깨진다. 단위도 sec/km 변동 폭에서 0~1 변동계수로 바뀌어 같은 필드에 넣으면 저장된 값의 뜻이 달라진다. 새 필드로 두면 1.0.0 기록은 `splitPaceCv=null`로 읽히고 값의 뜻이 섞이지 않는다. 구현 전이라 Room은 1.1.0을 포함한 schema 1로 시작하고, 서버는 1.1.0 열을 별도 Flyway migration으로 더해 계약 버전과 migration을 1:1로 맞춘다.
 - **Alternatives considered**: 2.0.0 major로 개명하는 안은 `/api/v2` 병행과 영향 spec 전체 수정이 필요해 제외했다. 각 spec이 자기 Room 표에만 두는 안은 다른 기기 복원(FR-003)과 서버 판정에서 값이 사라져 제외했다. `Pause.kind`에 멈춤·맞바람·앱 공백을 더하는 안은 기존 enum 의미가 바뀌어 `Tracking.segments` 하나로 모았다.
 
+1.2.0(2026-10-26, 014): `UserProfile`에 선택 필드 `friendNotificationReceive`(기본 true)와 `friendSharePromptedAt`(한 번 채우면 null로 되돌리지 않음)을 더했다. 같은 minor 규칙이라 OpenAPI `required`에 넣지 않고, 서버는 1.1.0 클라이언트가 두 필드를 보내지 않으면 값을 유지한다(014 data-model 7절).
+
 영향 spec: 002(Goal), 003(Goal·`estimatedTargetTimeMs`·`selectLadder`), 004(`challengeGoal`·`completed`·`selectLadder`), 005(`painAreas`·`autoPause`·`defaultPhonePosition`), 006(`segments`·`completed` 등·`trackingEndReason`·진행 중 tracking 보류), 007(`intervalSummary`·`excludedReason`), 008(`fatigueEvaluation`), 009(`splitPaceCv`·`improvement`·`gapSource`·`elevationProfile`), 010(`FeedbackProvider` 시그니처·서버 이벤트), 011(`RunCompleted`·`estimatedTargetTimeMs`), 012(`accountHint`·`completed`·서버 이벤트), 013(`WATCH_TRANSFER`).
 
 ## 12. CI/CD
