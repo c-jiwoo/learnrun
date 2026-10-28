@@ -229,7 +229,7 @@ Epic: S15P31E104-122
 
 **Purpose**: 재현성 검증, 실제 연동, quickstart 확인
 
-- [ ] T085 [P] `StageReplayPropertyTest`: seed 고정 무작위 이벤트 열 1,000개를 두 번 적용한 최종 상태가 100% 같고 같은 판정을 끼워 넣어도 current가 더 오르지 않음(SC-005, FR-026) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/StageReplayPropertyTest.kt)
+- [x] T085 [P] `StageReplayPropertyTest`: seed 고정 무작위 이벤트 열 1,000개를 두 번 적용한 최종 상태가 100% 같고 같은 판정을 끼워 넣어도 current가 더 오르지 않음(SC-005, FR-026) (android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/StageReplayPropertyTest.kt)
 - [ ] T086 [P] 월요일·시간대 경계 Room 테스트: 일요일 23:50 출발·월요일 00:20 종료한 도전 통과는 지난주 완료 수·판정 시각 승급, 수요일 빈도 3→4 변경은 다음 월요일 N=4, 시간대 변경 후 저장된 소속 주 유지(quickstart §4) (android/core/data/src/test/kotlin/com/learnrun/core/data/stage/WeekBoundaryTest.kt)
 - [ ] T087 debug 메뉴에 Clock 조작(다음 월요일, 시간대 변경)을 추가해 quickstart §3·§4 화면 시나리오를 수동으로 돌릴 수 있게 한다 (android/core/fixtures/src/main/kotlin/com/learnrun/core/fixtures/stage/StageDebugClockActions.kt)
 - [ ] T088 007 `IntervalCompletion` 실제 구현, 006의 `Tracking.completed` 저장, 009 `report` 저장 흐름이 들어오면 fake를 걷어내고 `JudgementApplier` 연동을 확인한다 (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/JudgementApplier.kt)
