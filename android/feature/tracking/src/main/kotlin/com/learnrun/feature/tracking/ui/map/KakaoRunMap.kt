@@ -1,0 +1,316 @@
+package com.learnrun.feature.tracking.ui.map
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.viewinterop.AndroidView
+import com.kakao.vectormap.GestureType
+import com.kakao.vectormap.KakaoMap
+import com.kakao.vectormap.KakaoMapReadyCallback
+import com.kakao.vectormap.LatLng
+import com.kakao.vectormap.MapGravity
+import com.kakao.vectormap.MapLifeCycleCallback
+import com.kakao.vectormap.MapView
+import com.kakao.vectormap.camera.CameraUpdateFactory
+import com.kakao.vectormap.route.RouteLine
+import com.kakao.vectormap.route.RouteLineOptions
+import com.kakao.vectormap.route.RouteLinePattern
+import com.kakao.vectormap.route.RouteLineSegment
+import com.kakao.vectormap.route.RouteLineStyle
+import com.learnrun.core.designsystem.component.LiveRouteCameraMode
+import com.learnrun.core.designsystem.component.RunMapKilometerMark
+import com.learnrun.core.designsystem.component.RunMapMarkers
+import com.learnrun.core.designsystem.component.RunMapPace
+import com.learnrun.core.designsystem.component.runMapDescription
+import com.learnrun.core.designsystem.route.LiveRouteSpan
+import com.learnrun.core.designsystem.route.RouteCoordinate
+import com.learnrun.core.designsystem.theme.LearnRunTheme
+import com.learnrun.core.map.MapViewLifecycleEffect
+import kotlin.math.PI
+
+/**
+ * 카카오맵 위 달리는 중 지도(017 US1). 경로 선은 SDK RouteLine으로, 지금 위치·말풍선·1km 표시는 대체 화면과 같은
+ * 공용 그리기(RunMapMarkers)를 MapView 위에 올려 그린다. 지도는 북쪽이 위이고 돌리거나 기울이지 않는다.
+ *
+ * 경로 좌표는 SDK 안에서 그리기만 하고 로그·서버로 보내지 않는다. 지도 타일 요청에는 보이는 영역이 실려 카카오로 간다(FR-013).
+ * 화면이 꺼지면 MapViewLifecycleEffect가 지도를 멈춰 그리지 않는다(FR-015). 인증 실패·네이티브 오류는 [onMapError]로 알린다.
+ */
+@Composable
+internal fun KakaoRunMap(
+    args: LiveRouteMapArgs,
+    onMapError: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val currentOnMapError by rememberUpdatedState(onMapError)
+    val style = rememberKakaoRouteStyle()
+    val mapView = remember { MapView(context) }
+    var map by remember { mutableStateOf<KakaoMap?>(null) }
+    // 카메라가 움직일 때마다 올려 지도 좌표 → 화면 좌표를 다시 구한다.
+    var cameraMoves by remember { mutableIntStateOf(0) }
+    val lines = remember { KakaoRouteLines() }
+    MapViewLifecycleEffect(mapView)
+
+    BoxWithConstraints(modifier) {
+        val description = runMapDescription(args.contentDescription, args.dot)
+        val widthPx = with(density) { maxWidth.roundToPx() }
+        val heightPx = with(density) { maxHeight.roundToPx() }
+        val padPx = with(density) { KakaoPadding(args.padSide.roundToPx(), args.padTop.roundToPx(), args.padBottom.roundToPx()) }
+        AndroidView(
+            modifier =
+                Modifier.fillMaxSize().semantics {
+                    contentDescription = description
+                    role = Role.Image
+                },
+            factory = {
+                mapView.apply {
+                    start(
+                        object : MapLifeCycleCallback() {
+                            override fun onMapDestroy() = Unit
+
+                            // 인증 실패·네이티브 오류. 예외 내용은 로그로 남기지 않는다.
+                            override fun onMapError(error: Exception) = currentOnMapError()
+                        },
+                        object : KakaoMapReadyCallback() {
+                            override fun onMapReady(kakaoMap: KakaoMap) {
+                                kakaoMap.setOnCameraMoveEndListener { _, _, _ -> cameraMoves += 1 }
+                                map = kakaoMap
+                            }
+                        },
+                    )
+                }
+            },
+        )
+
+        val ready = map
+        LaunchedEffect(ready, args.gesturesEnabled, padPx) {
+            ready ?: return@LaunchedEffect
+            GestureType.entries.forEach { ready.setGestureEnable(it, args.gesturesEnabled && it in FREE_GESTURES) }
+            // 업체 로고·저작권은 아래 카드·시트에 가리지 않게 가려지지 않는 영역 왼쪽 아래에 둔다(FR-014).
+            ready.logo?.setPosition(MapGravity.LEFT or MapGravity.BOTTOM, padPx.side.toFloat(), padPx.bottom.toFloat())
+            ready.setPadding(padPx.side, padPx.top, padPx.side, padPx.bottom)
+        }
+        LaunchedEffect(ready, args.route, style) {
+            ready ?: return@LaunchedEffect
+            lines.update(ready, LiveRouteChunks.of(args.route), style)
+        }
+        val current = args.route.current?.at
+        val bounds = args.route.bounds
+        LaunchedEffect(ready, args.mode, current, bounds, padPx) {
+            ready ?: return@LaunchedEffect
+            when (args.mode) {
+                LiveRouteCameraMode.FOLLOW -> {
+                    current?.let { ready.moveCamera(CameraUpdateFactory.newCenterPosition(it.latLng(), FOLLOW_ZOOM)) }
+                }
+
+                LiveRouteCameraMode.FIT_ALL -> {
+                    bounds?.let {
+                        val corners = arrayOf(LatLng.from(it.south, it.west), LatLng.from(it.north, it.east))
+                        ready.moveCamera(CameraUpdateFactory.fitMapPoints(corners, padPx.side))
+                    }
+                }
+
+                LiveRouteCameraMode.FREE -> {
+                    Unit
+                }
+            }
+        }
+
+        if (ready != null) {
+            // 지금 위치·1km 표시를 화면 좌표(dp)로 바꿔 지도 위에 올린다. 카메라가 움직이면 다시 구한다.
+            // 따라가기면 카메라를 가려지지 않는 영역 가운데에 맞췄으므로 지금 위치도 그 자리다.
+            val scale = density.density
+            val marks =
+                remember(ready, cameraMoves, args.route, args.kilometerPaces) {
+                    args.route.kilometers.mapIndexedNotNull { i, mark ->
+                        ready.toScreenPoint(mark.at.latLng())?.let { p ->
+                            RunMapKilometerMark(
+                                mark.kilometer,
+                                Offset(p.x / scale, p.y / scale),
+                                args.kilometerPaces?.getOrNull(i).orEmpty(),
+                            )
+                        }
+                    }
+                }
+            val me =
+                remember(ready, cameraMoves, current, args.mode, widthPx, heightPx, padPx) {
+                    when {
+                        current == null -> {
+                            null
+                        }
+
+                        args.mode == LiveRouteCameraMode.FOLLOW -> {
+                            Offset(
+                                widthPx / 2f / scale,
+                                (padPx.top + (heightPx - padPx.top - padPx.bottom) / 2f) / scale,
+                            )
+                        }
+
+                        else -> {
+                            ready.toScreenPoint(current.latLng())?.let { Offset(it.x / scale, it.y / scale) }
+                        }
+                    }
+                }
+            val heading =
+                args.route.current
+                    ?.headingDegrees
+                    ?.takeIf { args.showHeading }
+                    ?.let { ((it - 90.0) * PI / 180.0).toFloat() }
+            RunMapMarkers(
+                dot = args.dot,
+                me = me,
+                headingRadians = heading,
+                tag = args.tag,
+                tagPlacement = args.tagPlacement,
+                kilometers = marks,
+                showKilometerBubbles = args.kilometerPaces != null,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+/** 달리기 화면이 카카오맵을 쓸 수 있을 때 넘기는 렌더러. */
+internal val kakaoRunMapRenderer: KakaoRunMapRenderer = { args, onMapError, modifier -> KakaoRunMap(args, onMapError, modifier) }
+
+private data class KakaoPadding(
+    val side: Int,
+    val top: Int,
+    val bottom: Int,
+)
+
+/** 카카오맵 경로 선 색·굵기(px). DESIGN.md 페이스·GPS 색 토큰에서 만든다. */
+internal data class KakaoRouteStyle(
+    val lineWidthPx: Float,
+    val casingWidthPx: Float,
+    val casing: Int,
+    val default: Int,
+    val inRange: Int,
+    val fast: Int,
+    val slow: Int,
+    val intervalFast: Int,
+    val intervalEasy: Int,
+    val warmup: Int,
+    val weak: Int,
+) {
+    fun colorOf(pace: RunMapPace?): Int =
+        when (pace) {
+            null, RunMapPace.WEAK_GPS -> default
+            RunMapPace.IN_RANGE -> inRange
+            RunMapPace.FAST -> fast
+            RunMapPace.SLOW -> slow
+            RunMapPace.INTERVAL_FAST -> intervalFast
+            RunMapPace.INTERVAL_EASY -> intervalEasy
+            RunMapPace.WARMUP -> warmup
+        }
+}
+
+@Composable
+private fun rememberKakaoRouteStyle(): KakaoRouteStyle {
+    val colors = LearnRunTheme.colors
+    val sizes = LearnRunTheme.sizes
+    val density = LocalDensity.current
+    return remember(colors, sizes, density) {
+        with(density) {
+            KakaoRouteStyle(
+                lineWidthPx = sizes.routeLine.toPx(),
+                casingWidthPx = sizes.routeLine.toPx() / 2,
+                casing = colors.surface.toArgb(),
+                default = colors.gpsGood.toArgb(),
+                inRange = colors.paceInRange.line.toArgb(),
+                fast = colors.paceFast.line.toArgb(),
+                slow = colors.paceSlow.line.toArgb(),
+                intervalFast = colors.intervalFast.toArgb(),
+                intervalEasy = colors.intervalEasy.toArgb(),
+                warmup = colors.intervalWarmup.toArgb(),
+                weak = colors.gpsWeak.toArgb(),
+            )
+        }
+    }
+}
+
+/**
+ * 그려 둔 경로 선을 묶음([LiveRouteChunk]) 단위로 들고 있다. 바뀐 묶음만 선을 다시 만들고, 없어진 묶음의 선은 지운다.
+ * 끊긴 구간은 서로 다른 선이라 잇지 않는다.
+ */
+private class KakaoRouteLines {
+    private val drawn = mutableMapOf<String, Pair<LiveRouteChunk, RouteLine>>()
+
+    fun update(
+        map: KakaoMap,
+        chunks: List<LiveRouteChunk>,
+        style: KakaoRouteStyle,
+    ) {
+        val layer = map.routeLineManager?.layer ?: return
+        val ids = chunks.map { it.id }.toSet()
+        drawn.keys.filter { it !in ids }.forEach { id -> drawn.remove(id)?.second?.let(layer::remove) }
+        chunks.forEach { chunk ->
+            val existing = drawn[chunk.id]
+            if (existing?.first == chunk) return@forEach
+            existing?.second?.let(layer::remove)
+            val segments = chunk.spans.map { span -> segment(chunk, span, style) }
+            if (segments.isEmpty()) {
+                drawn.remove(chunk.id)
+                return@forEach
+            }
+            layer.addRouteLine(RouteLineOptions.from(segments))?.let { drawn[chunk.id] = chunk to it }
+        }
+    }
+
+    private fun segment(
+        chunk: LiveRouteChunk,
+        span: LiveRouteSpan,
+        style: KakaoRouteStyle,
+    ): RouteLineSegment {
+        val points = chunk.points.subList(span.from, span.to + 1).map { it.latLng() }
+        val line =
+            if (span.dashed) {
+                // GPS가 약했던 구간은 주황 점을 이어 찍은 점선이다.
+                RouteLineStyle.from(RouteLinePattern.from(weakDot(style), style.lineWidthPx * 2))
+            } else {
+                RouteLineStyle.from(style.lineWidthPx, style.colorOf(span.pace), style.casingWidthPx, style.casing)
+            }
+        return RouteLineSegment.from(points, line)
+    }
+
+    private var dot: Bitmap? = null
+
+    private fun weakDot(style: KakaoRouteStyle): Bitmap =
+        dot ?: run {
+            val size = (style.lineWidthPx * 1.5f).toInt().coerceAtLeast(2)
+            Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { bitmap ->
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = style.weak }
+                Canvas(bitmap).drawCircle(size / 2f, size / 2f, size / 2f, paint)
+                dot = bitmap
+            }
+        }
+}
+
+private fun RouteCoordinate.latLng(): LatLng = LatLng.from(latitude, longitude)
+
+// 따라가기 확대 수준. 골목까지 보이는 정도다.
+private const val FOLLOW_ZOOM = 16
+
+// 펼친 지도에서 받는 손동작. 돌리기·기울이기는 받지 않아 지도는 늘 북쪽이 위다.
+private val FREE_GESTURES =
+    setOf(GestureType.Pan, GestureType.Zoom, GestureType.OneFingerDoubleTap, GestureType.TwoFingerSingleTap, GestureType.OneFingerZoom)
