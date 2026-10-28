@@ -39,7 +39,7 @@ interface WatchPrepSender {
 - 성공은 워치 쪽이 준비 정보를 인수해 보관할 수 있게 된 상태를 뜻한다. 실제 달리기 시작 완료를 뜻하지 않는다.
 - `DomainResult.Failure`이면 005는 draft를 유지하고 기본 달리기 방식을 갱신하지 않는다.
 - 실제 Wear OS 전송과 재시도 정책은 후속 013 adapter에서 정한다.
-- 모든 WATCH 시작은 이 sender로 전달한 오늘의 유효한 request·snapshot을 사용한다. 준비값이 없거나 오래됐으면 워치 시작을 막고 휴대폰에서 다시 준비하도록 안내하며, 013은 `runId`나 snapshot을 자체 생성하지 않는다.
+- 모든 WATCH 시작은 이 sender로 전달한 오늘의 유효한 request·snapshot을 사용한다. 준비값이 없거나 오래됐거나 이미 그 `runId`로 시작했으면 워치 시작을 막고 휴대폰에서 다시 준비하도록 안내하며, 013은 `runId`나 snapshot을 자체 생성하지 않는다.
 
 ## 3. 기존 계약과의 관계
 
