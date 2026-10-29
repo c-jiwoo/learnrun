@@ -120,7 +120,8 @@ internal fun KakaoRunMap(
             GestureType.entries.forEach { ready.setGestureEnable(it, args.gesturesEnabled && it in FREE_GESTURES) }
             // 업체 로고·저작권은 아래 카드·시트에 가리지 않게 가려지지 않는 영역 왼쪽 아래에 둔다(FR-014).
             ready.logo?.setPosition(MapGravity.LEFT or MapGravity.BOTTOM, padPx.side.toFloat(), padPx.bottom.toFloat())
-            ready.setPadding(padPx.side, padPx.top, padPx.side, padPx.bottom)
+            // SDK 비대칭 여백은 기대한 대로 중심을 옮기지 않아 쓰지 않는다. 가운데 맞춤은 centerInView가 화면 좌표로 한다(T072).
+            ready.setPadding(0, 0, 0, 0)
         }
         LaunchedEffect(ready, args.route, style) {
             ready ?: return@LaunchedEffect
@@ -128,23 +129,28 @@ internal fun KakaoRunMap(
         }
         val current = args.route.current?.at
         val bounds = args.route.bounds
-        LaunchedEffect(ready, args.mode, current, bounds, padPx) {
+        // 위 카드·흐린 띠와 아래 카드·시트에 가리지 않는 영역의 가운데(px)
+        val view = KakaoView(widthPx, heightPx, padPx)
+        LaunchedEffect(ready, args.mode, current, bounds, view) {
             ready ?: return@LaunchedEffect
             when (args.mode) {
                 LiveRouteCameraMode.FOLLOW -> {
-                    current?.let { ready.moveCamera(CameraUpdateFactory.newCenterPosition(it.latLng(), FOLLOW_ZOOM)) }
+                    current?.let { ready.centerInView(it.latLng(), FOLLOW_ZOOM, view) }
                 }
 
                 LiveRouteCameraMode.FIT_ALL -> {
                     bounds?.let {
+                        val center = LatLng.from((it.south + it.north) / 2, (it.west + it.east) / 2)
                         // 경로가 한 점이거나 아주 짧으면 맞출 상자가 없어 SDK가 타일 없는 확대 수준까지 들어간다(T071).
                         // 그때는 따라가기와 같은 확대 수준으로 가운데에 둔다.
                         if (it.north - it.south < MIN_FIT_SPAN_DEGREES && it.east - it.west < MIN_FIT_SPAN_DEGREES) {
-                            val center = LatLng.from((it.south + it.north) / 2, (it.west + it.east) / 2)
-                            ready.moveCamera(CameraUpdateFactory.newCenterPosition(center, FOLLOW_ZOOM))
+                            ready.centerInView(center, FOLLOW_ZOOM, view)
                         } else {
+                            // 가려지는 위아래 높이만큼 여백을 잡아 맞춘 뒤, 경로 가운데를 가려지지 않는 영역 가운데로 옮긴다.
                             val corners = arrayOf(LatLng.from(it.south, it.west), LatLng.from(it.north, it.east))
-                            ready.moveCamera(CameraUpdateFactory.fitMapPoints(corners, padPx.side))
+                            val padding = maxOf(padPx.side, (padPx.top + padPx.bottom) / 2)
+                            ready.moveCamera(CameraUpdateFactory.fitMapPoints(corners, padding))
+                            ready.centerInView(center, zoom = null, view)
                         }
                     }
                 }
@@ -156,8 +162,7 @@ internal fun KakaoRunMap(
         }
 
         if (ready != null) {
-            // 지금 위치·1km 표시를 화면 좌표(dp)로 바꿔 지도 위에 올린다. 카메라가 움직이면 다시 구한다.
-            // 따라가기면 카메라를 가려지지 않는 영역 가운데에 맞췄으므로 지금 위치도 그 자리다.
+            // 지금 위치·1km 표시는 늘 SDK의 좌표→화면 변환으로 실제 자리에 올린다. 카메라가 움직이면 다시 구한다(T072).
             val scale = density.density
             val marks =
                 remember(ready, cameraMoves, args.route, args.kilometerPaces) {
@@ -172,23 +177,8 @@ internal fun KakaoRunMap(
                     }
                 }
             val me =
-                remember(ready, cameraMoves, current, args.mode, widthPx, heightPx, padPx) {
-                    when {
-                        current == null -> {
-                            null
-                        }
-
-                        args.mode == LiveRouteCameraMode.FOLLOW -> {
-                            Offset(
-                                widthPx / 2f / scale,
-                                (padPx.top + (heightPx - padPx.top - padPx.bottom) / 2f) / scale,
-                            )
-                        }
-
-                        else -> {
-                            ready.toScreenPoint(current.latLng())?.let { Offset(it.x / scale, it.y / scale) }
-                        }
-                    }
+                remember(ready, cameraMoves, current, args.mode, view) {
+                    current?.let { at -> ready.toScreenPoint(at.latLng())?.let { Offset(it.x / scale, it.y / scale) } }
                 }
             val heading =
                 args.route.current
@@ -219,6 +209,32 @@ private data class KakaoPadding(
     val top: Int,
     val bottom: Int,
 )
+
+/** 지도 크기와 가려지지 않는 영역의 가운데(px). */
+private data class KakaoView(
+    val width: Int,
+    val height: Int,
+    val padding: KakaoPadding,
+) {
+    val centerX: Int get() = width / 2
+    val centerY: Int get() = padding.top + (height - padding.top - padding.bottom) / 2
+}
+
+/**
+ * [target]을 가려지지 않는 영역 가운데에 둔다(T072). 먼저 지도 가운데로 옮긴 뒤, 원하는 자리와의 차이만큼
+ * 화면 좌표로 카메라를 한 번 더 옮긴다. [zoom]이 null이면 지금 확대 수준을 그대로 둔다.
+ */
+private fun KakaoMap.centerInView(
+    target: LatLng,
+    zoom: Int?,
+    view: KakaoView,
+) {
+    moveCamera(if (zoom != null) CameraUpdateFactory.newCenterPosition(target, zoom) else CameraUpdateFactory.newCenterPosition(target))
+    val dx = view.centerX - view.width / 2
+    val dy = view.centerY - view.height / 2
+    if (dx == 0 && dy == 0) return
+    fromScreenPoint(view.width / 2 - dx, view.height / 2 - dy)?.let { moveCamera(CameraUpdateFactory.newCenterPosition(it)) }
+}
 
 /** 카카오맵 경로 선 색·굵기(px). DESIGN.md 페이스·GPS 색 토큰에서 만든다. */
 internal data class KakaoRouteStyle(
