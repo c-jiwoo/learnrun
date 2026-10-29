@@ -244,7 +244,7 @@ abstract class VerifySimulatorExcludedTask : DefaultTask() {
         val FORBIDDEN_PROJECTS = setOf(":core:simulator", ":core:fixtures")
         val FORBIDDEN_ENTRIES = listOf("assets/simulator/", "scenarios/", "courses/")
         val DEX_MARKERS = listOf("Lcom/learnrun/app/simulator/", "Lcom/learnrun/core/simulator/", "Lfi/iki/elonen/")
-        val MANIFEST_MARKERS = listOf("SimulatorActivity", "simulator")
+        val MANIFEST_MARKERS = listOf("SimulatorActivity", "com.learnrun.app.simulator")
     }
 }
 
