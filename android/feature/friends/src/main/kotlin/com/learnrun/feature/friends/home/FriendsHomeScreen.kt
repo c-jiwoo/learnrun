@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,7 @@ import com.learnrun.core.designsystem.component.LearnRunListRow
 import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.friends.Friend
 import com.learnrun.core.domain.friends.FriendCode
@@ -109,6 +111,7 @@ fun FriendsHomeScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = LearnRunTheme.spacing.screenHorizontal),
+            contentPadding = PaddingValues(bottom = LearnRunTheme.spacing.xxl + LocalNavIslandInset.current),
             verticalArrangement = Arrangement.spacedBy(LearnRunTheme.spacing.md),
         ) {
             item { Title(stringResource(R.string.friends_title)) }

@@ -74,6 +74,8 @@ class StageSuggestionNavigationTest {
         composeRule.onNodeWithTag("stage_selection_maintenance").assertIsSelected()
         composeRule.runOnIdle { assertEquals(0, marker.calls.size) }
 
+        // 출발 준비 화면에는 하단 탭이 없어 뒤로 가서 홈 탭을 누른다.
+        composeRule.runOnUiThread { navController.popBackStack() }
         tab(TopLevelDestination.STAGE)
         assertSuggestion()
         composeRule.runOnIdle { assertEquals(1, marker.calls.size) }
