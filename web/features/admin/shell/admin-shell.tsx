@@ -7,6 +7,8 @@ const NAV: NavItem[] = [
   { href: "/admin", label: "현황" },
   { href: "/admin/users", label: "유저" },
   { href: "/admin/audit-logs", label: "감사 로그" },
+  { href: "/admin/logs", label: "로그" },
+  { href: "/admin/metrics", label: "지표" },
   { href: "/admin/system", label: "시스템" },
 ];
 

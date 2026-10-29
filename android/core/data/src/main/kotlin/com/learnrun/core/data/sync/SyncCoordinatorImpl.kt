@@ -262,6 +262,11 @@ class SyncCoordinatorImpl(
         var sent = 0
         result.awaitingPrerequisite = false
         for (slot in singleOrder) {
+            if (slot == SingleSlot.RunBatch) {
+                sent += sendRuns(db, result)
+                if (result.stopped) return sent
+                continue
+            }
             // 004 사다리는 생성 당시 프로필을 검증한다. 뒤의 목표 patch가 앞선 사다리를 추월하지 않게 한다.
             if (stageSync != null && slot == SingleSlot.Builtin(OutboxKind.FOUNDATION)) continue
             val ordered =
@@ -287,6 +292,7 @@ class SyncCoordinatorImpl(
                     }
                     continue
                 }
+                if (slot is SingleSlot.Registered && !slot.mutation.isReady(db, userId, current)) continue
                 if (stageSync != null && current.kind == OutboxKind.FOUNDATION) {
                     decodeOrIsolate(db, current, result) {
                         NetworkJson.json.decodeFromString(FoundationMutationDto.serializer(), current.payload)
@@ -318,6 +324,7 @@ class SyncCoordinatorImpl(
                 when (slot) {
                     is SingleSlot.Builtin -> sendSingle(db, userId, current, result)
                     is SingleSlot.Registered -> sendRegistered(db, userId, current, slot.mutation, result)
+                    SingleSlot.RunBatch -> Unit
                 }
                 sent++
                 if (result.stopped) return sent
@@ -332,7 +339,6 @@ class SyncCoordinatorImpl(
                 }
             }
         }
-        sent += sendRuns(db, result)
         if (!result.stopped && stageSync != null && opened(db, userId)) {
             for (row in stageSync.guides(db, userId)) {
                 if (!row.isSendable()) continue
@@ -1059,6 +1065,11 @@ class SyncCoordinatorImpl(
                 Failure(DomainError.Unauthenticated, FailureKind.BLOCKED, code)
             }
 
+            // 010 요청 행은 run 반영 뒤 준비될 수 있다. 사용자 충돌 해결 대상이 아니라 같은 mutation으로 재시도한다.
+            status == HTTP_CONFLICT && code == "FEEDBACK_NOT_READY" -> {
+                Failure(DomainError.Unavailable(retryAfter), FailureKind.RETRY, code, retryAfter)
+            }
+
             status == HTTP_CONFLICT -> {
                 Failure(DomainError.Conflict(code), FailureKind.CONFLICT, code)
             }
@@ -1194,7 +1205,9 @@ class SyncCoordinatorImpl(
                         expand(SingleSlot.Registered(it), SyncOrderAnchor.Registered(it.type))
                     }
 
-            val order = SINGLE_ORDER.flatMap { expand(SingleSlot.Builtin(it), SyncOrderAnchor.Kind(it)) }
+            val order =
+                SINGLE_ORDER.flatMap { expand(SingleSlot.Builtin(it), SyncOrderAnchor.Kind(it)) } +
+                    expand(SingleSlot.RunBatch, SyncOrderAnchor.Kind(OutboxKind.RUN))
             val unreachable = registered.map { it.type } - order.filterIsInstance<SingleSlot.Registered>().map { it.mutation.type }.toSet()
             require(unreachable.isEmpty()) { "보낼 순서를 정할 수 없는 종류: $unreachable" }
             return order
@@ -1224,6 +1237,11 @@ class SyncCoordinatorImpl(
 /** 한 행씩 보내는 순서의 한 칸. 001 종류이거나 다른 spec이 등록한 종류다. */
 private sealed interface SingleSlot {
     fun matches(row: OutboxEntity): Boolean
+
+    /** run 행은 개별 전송하지 않고 기존 batch 전송을 이 위치에서 실행한다. */
+    data object RunBatch : SingleSlot {
+        override fun matches(row: OutboxEntity) = false
+    }
 
     data class Builtin(
         val kind: OutboxKind,

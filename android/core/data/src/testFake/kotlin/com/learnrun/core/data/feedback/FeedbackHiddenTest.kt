@@ -1,11 +1,13 @@
 package com.learnrun.core.data.feedback
 
 import com.learnrun.core.data.repository.TestAccount
+import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.port.FeedbackEmptyReason
 import com.learnrun.core.domain.port.FeedbackView
 import com.learnrun.core.fixtures.fake.FixedClock
+import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -78,7 +80,15 @@ class FeedbackHiddenTest {
     }
 
     private fun repository(scope: kotlinx.coroutines.CoroutineScope) =
-        DefaultFeedbackRepository(account.databases, api, FeedbackTestRuns.IdleSync(), StubConsentRepository(), clock, scope)
+        DefaultFeedbackRepository(
+            account.databases,
+            api,
+            FeedbackTestRuns.IdleSync(),
+            StubConsentRepository(),
+            clock,
+            scope,
+            OutboxWriter(SeededIdGenerator(10066)),
+        )
 
     private suspend fun assertHidden(repository: DefaultFeedbackRepository) {
         val saved = requireNotNull(account.db.feedbackDao().getResult(runId.toString()))

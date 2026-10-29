@@ -36,6 +36,8 @@ class FeedbackAiSource
         private val consents: ConsentRepository,
         private val clock: Clock,
     ) : AiFeedbackSource {
+        override suspend fun markHelpful(runId: RunId) = repository.markHelpful(runId, clock.now())
+
         override fun observe(runId: RunId): Flow<AiFeedbackSlot> =
             channelFlow {
                 val first = repository.observe(runId).first()
@@ -72,7 +74,7 @@ class FeedbackAiSource
                                 shownHere = true
                             }
                             if (view.shownOnResultAt != null || shownHere) {
-                                AiFeedbackSlot(AiFeedbackState.READY, view.sentences, runId)
+                                AiFeedbackSlot(AiFeedbackState.READY, view.sentences, runId, helpful = view.helpful)
                             } else {
                                 slot(AiFeedbackState.EXPIRED)
                             }
