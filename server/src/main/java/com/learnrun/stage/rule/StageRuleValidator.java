@@ -78,14 +78,19 @@ public class StageRuleValidator {
               || !StageIds.profileChange(previous.ladderId(), l.appliedProfileGoal())
                   .equals(l.profileChangeId()))) throw violation("PROFILE_CHANGE_ID");
       if (l.profileChangeId() != null) {
+        // 프로필 WEIGHT는 목표 없는 DURATION 사다리로 적용하므로 같은 매핑으로 비교한다(Axis.stageAxis).
         var profiles =
             jdbc.query(
                 "SELECT axis,goal,target_distance_meters FROM user_profiles WHERE user_id=?",
-                (rs, n) ->
-                    new StageLadderCreate.AppliedProfileGoal(
-                        Axis.valueOf(rs.getString(1)),
-                        store.read(rs.getString(2), com.learnrun.shared.model.Goal.class),
-                        (Double) rs.getObject(3)),
+                (rs, n) -> {
+                  Axis axis = Axis.valueOf(rs.getString(1));
+                  if (axis != axis.stageAxis())
+                    return new StageLadderCreate.AppliedProfileGoal(axis.stageAxis(), null, null);
+                  return new StageLadderCreate.AppliedProfileGoal(
+                      axis,
+                      store.read(rs.getString(2), com.learnrun.shared.model.Goal.class),
+                      (Double) rs.getObject(3));
+                },
                 user);
         if (profiles.isEmpty() || !profiles.get(0).equals(l.appliedProfileGoal()))
           throw violation("PROFILE_GOAL_SNAPSHOT");

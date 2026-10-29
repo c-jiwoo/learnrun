@@ -179,6 +179,54 @@ class StageSyncIntegrationTest extends StageApiTestSupport {
   }
 
   @Test
+  void weightProfileGoalChangeIsCheckedAsDurationWithoutGoal() {
+    var b = bootstrap();
+    jdbc.update(
+        "UPDATE user_profiles SET axis='WEIGHT',target_distance_meters=NULL,goal=CAST(? AS jsonb)"
+            + " WHERE user_id=?",
+        "{\"axis\":\"WEIGHT\",\"targetWeightKg\":63.0,\"periodWeeks\":8}",
+        b.account().userId());
+    var weightAsStage = new StageLadderCreate.AppliedProfileGoal(Axis.DURATION, null, null);
+    var change = com.learnrun.stage.rule.StageIds.profileChange(b.ladder().id(), weightAsStage);
+    var actual =
+        new com.learnrun.shared.model.Goal(Axis.DURATION, 1_790_000L, null, null, null, null);
+    var at = APPLIED.plusSeconds(3600);
+    var ladder =
+        b.ladder()
+            .withId(com.learnrun.stage.rule.StageIds.ladder(b.account().userId(), change))
+            .withAxis(Axis.DURATION)
+            .withSource(StageLadderCreate.Source.GOAL_CHANGE)
+            .withLadderReservationId(null)
+            .withProfileChangeId(change)
+            .withAppliedProfileGoal(weightAsStage)
+            .withFirstStageNumber(2)
+            .withFirstStageGoal(actual)
+            .withFirstPaceRange(new com.learnrun.shared.model.PaceRange(343, 373))
+            .withMaxStageNumber(31)
+            .withCreatedAt(at)
+            .withAppliedAt(at);
+    var applied = ladderSync(b.account(), UUID.randomUUID(), ladder);
+    assertEquals("APPLIED", applied.at("/results/0/status").asText(), applied.toString());
+
+    // 프로필 행 그대로(WEIGHT 목표)를 적용 스냅샷으로 보내면 스테이지 축이 아니므로 받지 않는다.
+    var raw =
+        new StageLadderCreate.AppliedProfileGoal(
+            Axis.WEIGHT,
+            new com.learnrun.shared.model.Goal(Axis.WEIGHT, null, null, null, 63.0, 8),
+            null);
+    var rawChange = com.learnrun.stage.rule.StageIds.profileChange(b.ladder().id(), raw);
+    var rejected =
+        ladderSync(
+            b.account(),
+            UUID.randomUUID(),
+            ladder
+                .withId(com.learnrun.stage.rule.StageIds.ladder(b.account().userId(), rawChange))
+                .withProfileChangeId(rawChange)
+                .withAppliedProfileGoal(raw));
+    assertNotEquals("APPLIED", rejected.at("/results/0/status").asText());
+  }
+
+  @Test
   void guidesUnionPreservesFirstSettingsAndMissingRunRetryCommitsSiblings() {
     var b = bootstrap();
     UUID first = recognized(b, RunKind.MAINTENANCE), second = recognized(b, RunKind.MAINTENANCE);
