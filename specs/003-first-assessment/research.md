@@ -23,11 +23,11 @@
   | DURATION | `goal.durationMs`가 있으면 그 시간, 없으면 없음 | 값이 있으면 `{DURATION, durationMs}`, 없으면 null |
   | DISTANCE | `goal.distanceMeters`가 있으면 그 거리, 없으면 없음 | 값이 있으면 `{DISTANCE, distanceMeters}`, 없으면 null |
   | RECORD | `targetDistanceMeters` | `{RECORD, distanceMeters, targetTimeMs?}` |
-  | WEIGHT | 없음 | 과거 측정 run의 snapshot에 프로필 `goal`을 그대로 보존(`{WEIGHT, targetWeightKg?, periodWeeks?}` 또는 null). 새 측정은 시작하지 않는다 |
+  | WEIGHT | 없음 | 과거 측정 run의 snapshot에 프로필 `goal`을 그대로 보존(`{WEIGHT, targetWeightKg?, periodWeeks?}` 또는 null). 새 측정은 `ProfileStageTarget`으로 DURATION·목표 없음으로 시작한다(2026-10-29) |
 
   안전 상한은 NEW 30분, 그 외 90분이고 `safetyLimitMs`에 넣는다. 시간 목표는 쉬지 않고 버틴 시간(R4)으로, 거리 목표는 누적 거리로, 안전 상한은 경과 시간으로 판단한다.
 - **Rationale**: FR-002는 시작 때 축·목표·상한을 고정한다. 재측정도 시작 시점에 적용 중인 값을 쓴다.
-- **001 계약 1.1.0**: `GoalSnapshot.goal`은 nullable이고 `Goal` 하위 필드(RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)는 선택이다. 목표가 없거나 일부만 있는 달리기 기록과 과거 WEIGHT 측정 run·결과도 서버 `POST /me/runs:sync`·`foundation:sync`에서 받아야 한다. 신규 측정 계획은 달리기 스테이지 세 축만 허용하고, WEIGHT run의 사다리 제안은 만들지 않는다.
+- **001 계약 1.1.0**: `GoalSnapshot.goal`은 nullable이고 `Goal` 하위 필드(RECORD `targetTimeMs`, WEIGHT `targetWeightKg`·`periodWeeks`)는 선택이다. 목표가 없거나 일부만 있는 달리기 기록과 과거 WEIGHT 측정 run·결과도 서버 `POST /me/runs:sync`·`foundation:sync`에서 받아야 한다. 신규 측정 계획은 달리기 스테이지 세 축만 쓰고 WEIGHT 프로필은 목표 없는 DURATION으로 해석한다. 과거 WEIGHT run의 사다리 제안은 만들지 않는다.
 - **Alternatives considered**: 목표가 없을 때 안전 상한을 시간 목표로 넣는 방식은 목표 도달과 안전 상한 종료 사유를 구분하지 못한다.
 
 ## R4. 멈춤 판정과 쉬지 않고 버틴 시간
