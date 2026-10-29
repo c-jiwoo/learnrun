@@ -1,6 +1,8 @@
 package com.learnrun.core.data.feedback
 
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.data.sync.RegisteredMutation
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.port.ConsentRepository
 import com.learnrun.core.domain.port.FeedbackRepository
@@ -9,6 +11,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +22,10 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object FeedbackDataModule {
     @Provides
+    @IntoSet
+    fun reactionMutation(mutation: FeedbackReactionMutation): RegisteredMutation<*> = mutation
+
+    @Provides
     @Singleton
     fun feedbackRepository(
         databases: UserDatabaseProvider,
@@ -26,6 +33,7 @@ object FeedbackDataModule {
         syncCoordinator: SyncCoordinator,
         consents: ConsentRepository,
         clock: Clock,
+        outbox: OutboxWriter,
     ): FeedbackRepository =
         DefaultFeedbackRepository(
             databases = databases,
@@ -34,5 +42,6 @@ object FeedbackDataModule {
             consents = consents,
             clock = clock,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            outbox = outbox,
         )
 }

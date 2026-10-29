@@ -32,6 +32,11 @@ import java.util.logging.Logger
 
 /** 워치 화면 상태(013 US6). */
 sealed interface WearRunUiState {
+    data class PhoneWatch(
+        val heartRateBpm: Int?,
+        val paused: Boolean,
+    ) : WearRunUiState
+
     /** 오늘의 유효한 준비값이 없거나 이미 사용했다. 휴대폰에서 다시 준비하도록 안내한다(US6-11). */
     data class NoPrep(
         val pendingTransfers: Int = 0,

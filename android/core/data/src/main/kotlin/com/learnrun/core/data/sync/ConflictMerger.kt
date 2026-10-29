@@ -7,6 +7,7 @@ import com.learnrun.core.domain.model.run.Report
 import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.model.run.Tracking
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
+import com.learnrun.core.domain.watch.WatchCadenceMerge
 import com.learnrun.core.domain.watch.WatchSampleMerge
 
 /** 병합 결과와 서버에 다시 보내야 하는 영역. */
@@ -94,6 +95,10 @@ internal object ConflictMerger {
         if (TrackingSupplementGroup.HEART_RATE in local.supplementedGroups && mineHeartRates != null) {
             merged = merged.copy(heartRateSamples = WatchSampleMerge.union(theirs.heartRateSamples.orEmpty(), mineHeartRates))
             merged = merged.copy(intervals = withLocalHeartRateRatios(theirs.intervals, mine.intervals))
+        }
+        // 케이던스 보충도 기기마다 따로 더할 수 있어 양쪽 표본을 합친다.
+        if (TrackingSupplementGroup.CADENCE in local.supplementedGroups) {
+            merged = merged.copy(cadenceSamples = WatchCadenceMerge.union(theirs.cadenceSamples, mine.cadenceSamples))
         }
         return merged to (merged != theirs)
     }

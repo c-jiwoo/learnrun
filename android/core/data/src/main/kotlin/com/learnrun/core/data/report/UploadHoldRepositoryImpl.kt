@@ -3,6 +3,7 @@ package com.learnrun.core.data.report
 import com.learnrun.core.data.db.LearnRunDatabase
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.db.entity.OutboxKind
+import com.learnrun.core.data.feedback.FeedbackReactionMutation
 import com.learnrun.core.data.repository.observeAccount
 import com.learnrun.core.data.repository.transact
 import com.learnrun.core.data.repository.write
@@ -79,6 +80,7 @@ class UploadHoldRepositoryImpl
                         }
                         // data-model 16절 outbox 삭제 규칙의 예외. 남은 행은 모두 PENDING이다.
                         db.outboxDao().deletePendingRunRows(id)
+                        db.outboxDao().deleteUnsentRegisteredRows(id, FeedbackReactionMutation.TYPE)
                         db.runReportDetailDao().delete(id)
                         holds.delete(id)
                         // 경로·구간 등 하위 표와 run_sessions는 runs FK CASCADE로 같이 지워진다.

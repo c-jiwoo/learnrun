@@ -14,10 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -115,6 +117,23 @@ class ResultSectionsTest {
         show { AiFeedbackSlotSection(AiFeedbackSlot(AiFeedbackState.READY, listOf("후반에도 페이스를 잘 지켰어요."), null)) }
 
         composeRule.onNodeWithText("후반에도 페이스를 잘 지켰어요.").assertExists()
+    }
+
+    @Test
+    fun `AI 도움 버튼을 누르면 반응을 전달하고 저장 후 비활성화한다`() {
+        var calls = 0
+        val helpful = mutableStateOf(false)
+        show {
+            AiFeedbackSlotSection(
+                AiFeedbackSlot(AiFeedbackState.READY, listOf("잘 달렸어요."), ResultFixtures.RUN_ID, helpful.value),
+                onHelpful = {
+                    calls++
+                    helpful.value = true
+                },
+            )
+        }
+        composeRule.onNodeWithText("도움이 됐어요").performClick().assertIsNotEnabled()
+        assertEquals(1, calls)
     }
 
     @Test

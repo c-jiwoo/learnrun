@@ -90,7 +90,7 @@ fun ReconsentScreen(
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
     Surface(color = colors.surface, modifier = modifier.fillMaxSize().testTag(ConsentTestTags.RECONSENT_SCREEN)) {
-        FirstRunScaffold(scene = FirstRunScene.CONSENT, bottomBar = {}) {
+        FirstRunScaffold(scene = FirstRunScene.CONSENT) {
             FirstRunHeading(
                 title = stringResource(R.string.reconsent_title),
                 message = stringResource(R.string.reconsent_description),

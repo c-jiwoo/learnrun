@@ -2,6 +2,7 @@ package com.learnrun.core.data.watch
 
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.model.GrantState
+import com.learnrun.core.domain.watch.WatchBatteryPolicy
 import com.learnrun.core.domain.watch.WatchCapabilities
 import com.learnrun.core.domain.watch.WatchConnection
 import com.learnrun.core.domain.watch.WatchConnectionState
@@ -86,6 +87,13 @@ class PhoneWatchConnection(
     /** 005 시작 화면용. 구독하는 동안 폴링한다. */
     override fun observe(): Flow<WatchStatus> = state.polling().map { it.status }.distinctUntilChanged()
 
+    override fun observeBatteryPercent(): Flow<Int?> =
+        state
+            .polling()
+            .map { state ->
+                state.watch?.batteryPercent?.takeIf { state.status == WatchStatus.CONNECTED }
+            }.distinctUntilChanged()
+
     /** 화면 밖에서 지켜볼 때 쓴다. 폴링하지 않고 Data Layer 변경 알림과 [refresh]로만 바뀐다. */
     fun observeQuietly(): Flow<WatchStatus> = state.map { it.status }.distinctUntilChanged()
 
@@ -154,6 +162,7 @@ class PhoneWatchConnection(
                     healthConnectHeartRate = grants.heartRate,
                     healthConnectWeight = grants.weight,
                     lastConnectedAt = links.lastConnectedAt[nodeId],
+                    batteryPercent = WatchBatteryPolicy.validPercent(report?.batteryPercent),
                 )
             }
         }

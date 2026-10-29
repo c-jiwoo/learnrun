@@ -47,4 +47,5 @@
     <string name="start_gps_watch">워치에서 GPS를 잡아요</string>
     <string name="start_map_description">출발 지점 지도</string>
     <string name="start_map_tag_me">내 위치</string>
+    <string name="prerun_watch_battery_low">워치 배터리가 부족해요</string>
 </resources>

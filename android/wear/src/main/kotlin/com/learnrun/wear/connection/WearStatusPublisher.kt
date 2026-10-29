@@ -3,11 +3,13 @@ package com.learnrun.wear.connection
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.BatteryManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import com.learnrun.core.data.watch.WatchDataLayerPaths
+import com.learnrun.core.data.watch.WatchStatusBatteryCodec
 
 /**
  * 워치 앱의 모델·SDK·측정 권한을 phone이 읽을 수 있게 DataItem으로 올린다(013 US1).
@@ -21,9 +23,22 @@ class WearStatusPublisher(
     fun hasExercisePermission(): Boolean =
         EXERCISE_PERMISSIONS.all { ContextCompat.checkSelfPermission(appContext, it) == PackageManager.PERMISSION_GRANTED }
 
-    fun publish() {
+    private val publication =
+        WearStatusPublication(
+            readBatteryPercent = {
+                appContext.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            },
+            send = ::publishStatus,
+        )
+
+    fun publish() = publication.publish()
+
+    fun publishBatteryChange() = publication.publishBatteryChange()
+
+    private fun publishStatus(batteryPercent: Int?) {
         val request =
             PutDataMapRequest.create(WatchDataLayerPaths.STATUS_PATH).apply {
+                WatchStatusBatteryCodec.write(dataMap, batteryPercent)
                 dataMap.putString(WatchDataLayerPaths.KEY_MODEL, Build.MODEL)
                 dataMap.putInt(WatchDataLayerPaths.KEY_SDK_INT, Build.VERSION.SDK_INT)
                 dataMap.putBoolean(WatchDataLayerPaths.KEY_EXERCISE_PERMISSION, hasExercisePermission())

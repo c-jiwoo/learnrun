@@ -39,22 +39,38 @@ async function Info() {
         </dl>
       </Card>
       <div className="flex gap-md">
-        <ButtonLink href={info.grafanaUrl} variant="secondary" target="_blank" rel="noreferrer">
-          Grafana 열기
+        <ButtonLink href="/admin/logs" variant="secondary">
+          로그 보기
+        </ButtonLink>
+        <ButtonLink href="/admin/metrics" variant="secondary">
+          지표 보기
         </ButtonLink>
         <ButtonLink href={info.jenkinsUrl} variant="secondary" target="_blank" rel="noreferrer">
           Jenkins 열기
         </ButtonLink>
       </div>
+      <p className="text-body-small text-text-secondary">
+        로그와 지표는 이 콘솔에서 봐요. Grafana는 알림 발송용이라 알림 규칙을 확인하거나 세부 조사가
+        필요할 때만{" "}
+        <a
+          href={info.grafanaUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary-text hover:underline"
+        >
+          Grafana
+        </a>
+        를 열어요(Grafana 관리자 계정 필요).
+      </p>
     </div>
   );
 }
 
-/** 시스템 정보(spec FR-020). 바로가기는 tailnet 주소라 tailnet 밖에서는 열리지 않는다. */
+/** 시스템 정보(spec FR-020). 로그·지표는 어드민 화면으로 안내하고 Grafana는 보조 링크로 둔다. 바로가기는 tailnet 주소다. */
 export function SystemPage() {
   return (
     <>
-      <PageHeader title="시스템" description="배포 상태와 관측 도구 바로가기예요." />
+      <PageHeader title="시스템" description="배포 상태와 로그·지표·CI 바로가기예요." />
       <Suspense fallback={<LoadingState />}>
         <Info />
       </Suspense>

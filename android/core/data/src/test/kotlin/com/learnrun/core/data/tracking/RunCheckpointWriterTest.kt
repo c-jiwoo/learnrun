@@ -173,7 +173,7 @@ class RunCheckpointWriterTest {
                         return store.runs.appendTracking(id, patch)
                     }
                 }
-            val writer = RunCheckpointWriter(store.account.databases, recording)
+            val writer = RunCheckpointWriter(store.account.databases, recording, store.sync)
 
             // 엔진이 처음부터 지금까지 점을 모두 넣어 보내도 저장 1회에 넘기는 양은 10초치(10점)로 일정하다.
             (0 until 180).forEach { n ->
