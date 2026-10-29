@@ -12,8 +12,9 @@ import org.springframework.stereotype.Component;
  * 목표 범위·단위 검사(002 FR-005~008, research R8·R9). 앱 GoalInputValidator와 같은 규칙이고 같은 표
  * (shared/onboarding/goal-input-cases.json)로 검증한다. 값은 research R13 초안이며 앱 OnboardingRules와 같다.
  *
- * <p>입력은 프로필 필드(axis·targetDistanceMeters·goal·currentWeightKg)다. WEIGHT 규칙(T065)은 앱과 같지만, 체중 목표를
- * 고르는 화면은 004 후속 설계 전까지 노출하지 않는다.
+ * <p>입력은 프로필 필드(axis·targetDistanceMeters·goal·currentWeightKg)다. WEIGHT 규칙(T065)은 앱과 같다. 체중 줄이기는
+ * 프로필에 그대로 저장하고 스테이지에서는 목표 없는 DURATION으로 해석한다(2026-10-29, {@link
+ * com.learnrun.shared.model.Axis#stageAxis()}).
  */
 @Component
 public class GoalInputPolicy {
