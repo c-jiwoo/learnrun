@@ -13,7 +13,6 @@ import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.getOrNull
 import com.learnrun.core.domain.common.isSuccess
-import com.learnrun.core.domain.model.Axis
 import com.learnrun.core.domain.model.Experience
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.UserProfile
@@ -229,8 +228,9 @@ class ObserveTodayRunPlan
         }
     }
 
+// 체중 줄이기도 목표 없는 이어 달리는 시간 사다리로 진행하므로 축만 있으면 된다(ProfileStageTarget).
 private fun UserProfile.hasStageInputs(year: Int): Boolean =
-    experience != null && axis != null && axis != Axis.WEIGHT &&
+    experience != null && axis != null &&
         weeklyFrequency?.let { it in UserProfile.WEEKLY_FREQUENCY } == true &&
         validate(year).isSuccess
 

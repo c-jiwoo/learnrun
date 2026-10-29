@@ -710,6 +710,34 @@ class PrepareStageStartTest {
         }
 
     @Test
+    fun `체중 줄이기 프로필의 첫 측정 준비는 목표 없는 시간 축으로 시작한다`() =
+        runTest {
+            val sample = SampleRunGenerator.generate(SampleScenario.STAGE_WEEK_3X_FRESH, 32, clock, account.userId).profile
+            val profile =
+                sample.copy(
+                    axis = Axis.WEIGHT,
+                    goal = Goal(Axis.WEIGHT, targetWeightKg = 63.0, periodWeeks = 8),
+                    targetDistanceMeters = null,
+                    currentWeightKg = 70.0,
+                )
+            account.db.userProfileDao().upsert(profile.toEntity(null, null))
+            val input =
+                request().copy(
+                    kind = RunKind.ASSESSMENT,
+                    startSnapshot = null,
+                    selection = null,
+                    checkIn = null,
+                    goalSnapshot =
+                        GoalSnapshot(GoalSnapshotKind.ASSESSMENT, null, null, null, AssessmentConfiguration.COMFORTABLE, 5_400_000),
+                )
+            val prepared = stages().prepareStart(input).getOrNull()!!
+            assertEquals(Axis.DURATION, prepared.axis)
+            assertNull(prepared.targetDistanceMeters)
+            assertEquals(70.0, prepared.weightKg, 0.0)
+            assertNotNull(runs().start(input.copy(startSnapshot = prepared)).getOrNull())
+        }
+
+    @Test
     fun `측정 준비는 예약을 보존하고 다음 스테이지 준비에서 교체한다`() =
         runTest {
             val sample = seed()

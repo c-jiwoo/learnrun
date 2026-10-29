@@ -141,8 +141,9 @@ class DefaultLadderReplacementRule(
         val saved = context.ladder ?: missing(ReplacementFailure.MISSING_LADDER)
         require(saved.userId == owner && saved.id == state.ladderId)
         require(calculator.stepAt(saved, state.currentStageNumber) != null)
-        val axis = requireNotNull(profile.axis)
+        // 체중 줄이기 프로필은 목표 없는 이어 달리는 시간 사다리로 읽는다(ProfileStageTarget).
         val effectiveGoal = canonical(profile)
+        val axis = effectiveGoal.axis
         var cancelled = false
         val checked =
             reservations.map { reservation ->
@@ -416,8 +417,10 @@ class DefaultLadderReplacementRule(
         )
     }
 
-    private fun canonical(profile: UserProfile): AppliedProfileGoal =
-        canonical(requireNotNull(profile.axis), profile.goal, profile.targetDistanceMeters, profile.userId)
+    private fun canonical(profile: UserProfile): AppliedProfileGoal {
+        val target = requireNotNull(ProfileStageTarget.of(profile))
+        return canonical(target.axis, target.goal, target.targetDistanceMeters, profile.userId)
+    }
 
     private fun canonical(
         axis: Axis,

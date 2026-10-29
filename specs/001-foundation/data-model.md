@@ -13,7 +13,7 @@
 | `LocalDate`, `ZoneId`, `LocalTime` | ISO 날짜, IANA zone id, HH:mm:ss. Room TEXT, PostgreSQL date/text/time. |
 | `DurationMs`, `Meters`, `Kg`, `Pace` | Long ms ≥0, Double m ≥0, Decimal kg >0, Double sec/km >0. NaN·Infinity는 거절한다. |
 | `Axis` | `DURATION`, `DISTANCE`, `RECORD`, `WEIGHT`. 순서대로 이어 달리는 시간·달리는 거리·기록 줄이기·체중 줄이기다. |
-| `StageAxis` | 스테이지·사다리·주간 안내에서는 `DURATION`, `DISTANCE`, `RECORD`만 허용한다. `WEIGHT`는 프로필 목표·체중 기록에 남기고 체중 전용 스테이지는 후속 설계로 미룬다. |
+| `StageAxis` | 스테이지·사다리·주간 안내에서는 `DURATION`, `DISTANCE`, `RECORD`만 허용한다. `WEIGHT`는 프로필 목표·체중 기록에 남기고, 프로필 → 스테이지 경계에서 목표 없는 `DURATION`으로 해석한다(앱 `ProfileStageTarget`, 서버 `Axis.stageAxis()`, 2026-10-29). 체중 전용 스테이지는 없다. |
 | `Goal` | `{axis, durationMs?, distanceMeters?, targetTimeMs?, targetWeightKg?, periodWeeks?}`. 축에 맞는 값만 채운다. (1.1.0) RECORD는 distanceMeters 필수·targetTimeMs 선택, WEIGHT는 targetWeightKg·periodWeeks가 각각 선택이다. DURATION·DISTANCE는 해당 값 하나를 채운다. profile의 목표 값 자체는 선택이다. |
 | `PaceRange` | `{fastSecPerKm: Double, slowSecPerKm: Double}`, 0 < fast ≤ slow. |
 | `RunMode`, `PhonePosition` | `PHONE`, `PHONE_WATCH`, `WATCH`; `POCKET`, `ARMBAND`, `HAND`. |
