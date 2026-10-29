@@ -40,5 +40,11 @@ class FakeServerStore(
     companion object {
         /** 앱 files 아래 폴더 이름. */
         const val DIRECTORY = "fake-server"
+        const val FOUNDATION = "foundation"
+        const val ONBOARDING = "onboarding"
+        const val STAGE = "stage"
+
+        /** 가짜 서버마다 쓰는 파일 이름(확장자 제외). 015 반영 모드 백업이 함께 복사한다. */
+        val NAMES = listOf(FOUNDATION, ONBOARDING, STAGE)
     }
 }

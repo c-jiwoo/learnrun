@@ -111,7 +111,7 @@ NOT_EVALUABLE은 실패가 아니다. atMs가 judgedAtVirtualMs보다 늦거나,
 | shiftedClock | startedAt' = 시작 실제 시각 − endAtMs, monotonicOrigin' = 시작 elapsedRealtime − endAtMs(음수면 거절), bootCount = 기기 값. |
 | shiftedInitialData | SCENARIO일 때만. initialData의 모든 시각을 Δ만큼 옮기고 날짜 파생 값(localDate·belongingWeek 등)을 zoneId로 다시 계산한 사본. 원본 시나리오는 바꾸지 않는다. |
 
-준비 순서: 본 앱 달리기·시뮬레이터 실행 없음 확인 → (server) 전송 확인 → 이전 백업 덮어쓰기 확인 → 백업 → (SCENARIO) 옮긴 initialData를 운영 DB에 복원 → 가상 입력 설치 → 앱 run 시작. 백업 뒤 단계가 실패하면 FAILED로 끝내고 되돌리기를 바로 제안한다. 자동으로 되돌리지 않는다.
+준비 순서: 본 앱 달리기·시뮬레이터 실행 없음 확인 → (server) 전송 확인 → 이전 백업 덮어쓰기 확인 → (SCENARIO) 시나리오 초기 상태를 만들 수 있는지 확인(스테이지가 있는 계정의 주간 횟수가 시나리오와 같아야 한다. server 빌드는 스테이지가 든 시나리오를 거절한다, research §14) → 백업 → (SCENARIO) 옮긴 initialData를 운영 DB에 복원 → 가상 입력 설치 → 앱 run 시작. 백업 뒤 단계가 실패하면 FAILED로 끝내고 되돌리기를 바로 제안한다. 자동으로 되돌리지 않는다.
 
 SCENARIO로 복원할 때 initialData의 기록·측정·사다리·예약 ID는 실행마다 새 ID로 바꾸고, 서로 참조하는 ID는 같은 대응표로 함께 바꾼다. 프로필·스테이지 상태는 시나리오 값으로 바꾸고 측정·사다리는 새 ID로 더한다. 기존 달리기 기록과 거기서 나온 연속 기록·XP는 지우지 않는다.
 
