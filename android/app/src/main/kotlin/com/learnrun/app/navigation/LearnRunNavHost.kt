@@ -16,6 +16,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,6 +28,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,10 +41,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -70,6 +78,7 @@ import com.learnrun.app.settings.visibleSettingsItems
 import com.learnrun.core.designsystem.component.LearnRunNavIsland
 import com.learnrun.core.designsystem.component.LearnRunNavItem
 import com.learnrun.core.designsystem.component.LearnRunTextButton
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.theme.LearnRunSpacing
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.designsystem.theme.WhiteGlassTheme
@@ -220,6 +229,9 @@ object LearnRunRoutes {
     // 하단 탭을 숨기는 화면. 가입 → 온보딩 → 권한 → 배터리 안내까지의 첫 실행 흐름과 달리는 중이다.
     // 홈에 들어간 뒤 설정에서 여는 권한·배터리 화면(settings/...)은 탭을 그대로 둔다.
     val NO_BOTTOM_BAR = setOf(SIGNUP, ONBOARDING, PERMISSION, BATTERY_GUIDE, RUN)
+
+    // 하단 메뉴 아일랜드 아래까지 그리는 탭 첫 화면. 바탕을 화면 끝까지 칠하고 LocalNavIslandInset만큼만 피한다.
+    val UNDER_NAV_ISLAND = setOf(STAGE, RecordsDestinations.LIST, SETTINGS, FRIENDS)
 }
 
 // FR-026 하단 탭. MVP1은 앞의 세 개, 친구(014)는 MVP2 플래그로 연다.
@@ -240,6 +252,7 @@ fun visibleTopLevelDestinations(flags: AppFeatureFlags): List<TopLevelDestinatio
 
 object NavigationTestTags {
     const val BOTTOM_TAB = "bottom_tab_label"
+    const val NAV_ISLAND = "nav_island"
     const val STAGE_LOCKED = "stage_locked"
     const val STAGE_HOME = "stage_home"
     const val STAGE_RESELECT = "stage_reselect"
@@ -442,20 +455,33 @@ fun LearnRunNavHost(
         navController = navController,
         snackbarHostState = snackbarHostState,
     )
+    // 아일랜드가 가리는 높이(내비게이션 바 포함). 홈 시트가 덮어 아일랜드가 내려가도 마지막 값을 둬서 홈이 다시 배치되지 않는다.
+    var islandInset by remember { mutableStateOf(0.dp) }
+    val underIsland = !hideBottomBar && currentRoute in LearnRunRoutes.UNDER_NAV_ISLAND
+    // 탭에서 하위 화면으로 넘어가는 동안 나가는 탭 화면은 아일랜드 위에서 끝나므로 피할 높이가 없다.
+    val tabInset = if (underIsland) islandInset else 0.dp
+    val layoutDirection = LocalLayoutDirection.current
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         // 첫 실행 흐름과 달리는 중에는 하단 탭으로 화면을 벗어나지 않게 탭을 숨긴다.
         bottomBar = {
             if (!hideBottomBar) {
-                LearnRunBottomBar(tabs = tabs, navController = navController)
+                LearnRunBottomBar(tabs = tabs, navController = navController, onMeasured = { islandInset = it })
             }
         },
     ) { innerPadding ->
+        // 탭 첫 화면은 아일랜드 아래까지 그리고 LocalNavIslandInset만큼만 피한다. 나머지 화면은 아일랜드 위에서 끝난다.
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(innerPadding),
+            modifier =
+                Modifier.padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                    bottom = if (underIsland) 0.dp else innerPadding.calculateBottomPadding(),
+                ),
         ) {
             composable(LearnRunRoutes.SIGNUP) {
                 signupScreen { newAccount ->
@@ -484,142 +510,166 @@ fun LearnRunNavHost(
                 }
             }
             composable(LearnRunRoutes.STAGE) {
-                key(stageAccountId) {
-                    val plan = todayPlan
-                    if (plan == null) {
-                        StagePlanLoading()
-                    } else {
-                        val reservationsFlow = remember(stages) { stages?.observeReservations() ?: flowOf(emptyList()) }
-                        val reservations by reservationsFlow.collectAsState(initial = emptyList())
-                        // T074 전에는 reader가 이 플래그를 채우지 않는다. 기존 003 예약 어댑터를 화면 값에만 합친다.
-                        val displayPlan =
-                            plan.copy(
-                                reselectionRequired = plan.reselectionRequired || ReselectionViewModel.reselectionRequired(reservations),
-                            )
-                        StageHomeScreen(
-                            plan = displayPlan,
-                            lockedContent = {
-                                AssessmentLockedSlot(
-                                    assessment = assessment,
-                                    onStart = { navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) },
-                                    onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
+                CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                    key(stageAccountId) {
+                        val plan = todayPlan
+                        if (plan == null) {
+                            StagePlanLoading()
+                        } else {
+                            val reservationsFlow = remember(stages) { stages?.observeReservations() ?: flowOf(emptyList()) }
+                            val reservations by reservationsFlow.collectAsState(initial = emptyList())
+                            // T074 전에는 reader가 이 플래그를 채우지 않는다. 기존 003 예약 어댑터를 화면 값에만 합친다.
+                            val displayPlan =
+                                plan.copy(
+                                    reselectionRequired =
+                                        plan.reselectionRequired ||
+                                            ReselectionViewModel.reselectionRequired(
+                                                reservations,
+                                            ),
                                 )
-                            },
-                            onStartRun = { navController.navigate(LearnRunRoutes.STAGE_RUN_START) },
-                            isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
-                            onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
-                            modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
-                            topBarContent = homeTopBar,
-                            bottomCardContent = homeBottomCard,
-                            reselectionContent = {
-                                if (assessment != null && stages != null) {
-                                    ReselectionRoute(
-                                        viewModel = viewModel { ReselectionViewModel(assessment, stages) },
-                                        onProposal = { navController.navigate(AssessmentRoutes.recommend(it)) },
-                                        modifier = Modifier.testTag(NavigationTestTags.STAGE_RESELECT),
+                            StageHomeScreen(
+                                plan = displayPlan,
+                                lockedContent = {
+                                    AssessmentLockedSlot(
+                                        assessment = assessment,
+                                        onStart = { navController.navigate(LearnRunRoutes.assessmentStart(MeasurementType.FIRST)) },
+                                        onPending = { navController.navigate(AssessmentRoutes.pending(it)) },
                                     )
-                                }
-                            },
-                        )
+                                },
+                                onStartRun = { navController.navigate(LearnRunRoutes.STAGE_RUN_START) },
+                                isHomeVisible = signedIn && currentRoute == LearnRunRoutes.STAGE,
+                                onLowerStageSuggestionShown = { stageViewModel?.onLowerStageSuggestionShown(it) },
+                                modifier = Modifier.testTag(NavigationTestTags.STAGE_HOME),
+                                topBarContent = homeTopBar,
+                                bottomCardContent = homeBottomCard,
+                                reselectionContent = {
+                                    if (assessment != null && stages != null) {
+                                        ReselectionRoute(
+                                            viewModel = viewModel { ReselectionViewModel(assessment, stages) },
+                                            onProposal = { navController.navigate(AssessmentRoutes.recommend(it)) },
+                                            modifier = Modifier.testTag(NavigationTestTags.STAGE_RESELECT),
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
             recordsGraph(
                 listScreen = {
-                    val account = stageAccountId
-                    if (signedIn && account != null && records != null && recordsWeekly != null) {
-                        key(account) {
-                            val entryFlow =
-                                remember(account, profiles, assessment, planReader) {
-                                    combine(
-                                        planReader.observe(),
-                                        profiles?.observe()?.map { it.userId } ?: flowOf(account),
-                                        assessment?.observePending() ?: flowOf(null),
-                                    ) { plan, profileId, pending ->
-                                        profileId to
-                                            RecordsEntry(
-                                                readiness = plan.readiness,
-                                                pending = pending,
-                                                currentStageNumber = plan.currentStageNumber,
-                                                canReassess =
-                                                    plan.readiness == StageReadiness.READY ||
-                                                        plan.readiness == StageReadiness.NEEDS_LADDER_SELECTION,
-                                            )
-                                    }.filter { it.first == account }.map { it.second }
-                                }
-                            val weeklyFlow =
-                                remember(account, recordsWeekly, recordsDate) {
-                                    recordsDate.flatMapLatest { recordsWeekly.observeWeeklyGuide(it) }
-                                }
-                            val model =
-                                viewModel<RecordsListViewModel>(recordsOwner, key = "records-list") {
-                                    RecordsListViewModel(records, entryFlow, weeklyFlow, recordsRewards?.observe() ?: flowOf(null), account)
-                                }
-                            Column {
-                                LearnRunTextButton(
-                                    text = stringResource(com.learnrun.feature.records.R.string.weight_title),
-                                    onClick = { navController.navigate(RecordsDestinations.WEIGHT) },
-                                    modifier = Modifier.testTag("records_weight_entry"),
-                                )
-                                LearnRunTextButton(
-                                    "성장세 보기",
-                                    { navController.navigate(RecordsDestinations.GROWTH) },
-                                    Modifier.padding(horizontal = LearnRunTheme.spacing.screenHorizontal).testTag("records_open_growth"),
-                                )
-                                Box(Modifier.weight(1f)) {
-                                    RecordsListRoute(
-                                        model,
-                                        // 앨범은 기록 탭 안 앨범 카드의 "전체"로 연다.
-                                        onOpenAlbum = {
-                                            navController.navigate(
-                                                RecordsDestinations.album(
-                                                    java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
-                                                ),
-                                            )
-                                        },
-                                        onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
-                                        onContinue = { entry ->
-                                            val pending = entry.pending
-                                            val route =
-                                                when {
-                                                    entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
-                                                    pending != null -> AssessmentRoutes.pending(pending)
-                                                    else -> LearnRunRoutes.FIRST_ASSESSMENT_START
-                                                }
-                                            navController.navigate(route)
-                                        },
-                                        onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
-                                        cumulativeDistanceViewModel =
-                                            distanceMilestones?.let { repository ->
-                                                viewModel<CumulativeDistanceViewModel>(recordsOwner, key = "records-cumulative-distance") {
-                                                    CumulativeDistanceViewModel(repository)
-                                                }
-                                            },
-                                        summaryViewModel =
-                                            viewModel<SummaryViewModel>(
-                                                recordsOwner,
-                                                key = "records-summary",
-                                            ) {
-                                                SummaryViewModel(records)
-                                            },
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                        val account = stageAccountId
+                        if (signedIn && account != null && records != null && recordsWeekly != null) {
+                            key(account) {
+                                val entryFlow =
+                                    remember(account, profiles, assessment, planReader) {
+                                        combine(
+                                            planReader.observe(),
+                                            profiles?.observe()?.map { it.userId } ?: flowOf(account),
+                                            assessment?.observePending() ?: flowOf(null),
+                                        ) { plan, profileId, pending ->
+                                            profileId to
+                                                RecordsEntry(
+                                                    readiness = plan.readiness,
+                                                    pending = pending,
+                                                    currentStageNumber = plan.currentStageNumber,
+                                                    canReassess =
+                                                        plan.readiness == StageReadiness.READY ||
+                                                            plan.readiness == StageReadiness.NEEDS_LADDER_SELECTION,
+                                                )
+                                        }.filter { it.first == account }.map { it.second }
+                                    }
+                                val weeklyFlow =
+                                    remember(account, recordsWeekly, recordsDate) {
+                                        recordsDate.flatMapLatest { recordsWeekly.observeWeeklyGuide(it) }
+                                    }
+                                val model =
+                                    viewModel<RecordsListViewModel>(recordsOwner, key = "records-list") {
+                                        RecordsListViewModel(
+                                            records,
+                                            entryFlow,
+                                            weeklyFlow,
+                                            recordsRewards?.observe() ?: flowOf(null),
+                                            account,
+                                        )
+                                    }
+                                Column {
+                                    LearnRunTextButton(
+                                        text = stringResource(com.learnrun.feature.records.R.string.weight_title),
+                                        onClick = { navController.navigate(RecordsDestinations.WEIGHT) },
+                                        modifier = Modifier.testTag("records_weight_entry"),
                                     )
+                                    LearnRunTextButton(
+                                        "성장세 보기",
+                                        { navController.navigate(RecordsDestinations.GROWTH) },
+                                        Modifier
+                                            .padding(
+                                                horizontal = LearnRunTheme.spacing.screenHorizontal,
+                                            ).testTag("records_open_growth"),
+                                    )
+                                    Box(Modifier.weight(1f)) {
+                                        RecordsListRoute(
+                                            model,
+                                            // 앨범은 기록 탭 안 앨범 카드의 "전체"로 연다.
+                                            onOpenAlbum = {
+                                                navController.navigate(
+                                                    RecordsDestinations.album(
+                                                        java.time.YearMonth.from(preRunClock.now().atZone(preRunClock.zoneId())),
+                                                    ),
+                                                )
+                                            },
+                                            onOpenDetail = { navController.navigate(RecordsDestinations.detail(it.toString())) },
+                                            onContinue = { entry ->
+                                                val pending = entry.pending
+                                                val route =
+                                                    when {
+                                                        entry.readiness == StageReadiness.NEEDS_ONBOARDING -> LearnRunRoutes.ONBOARDING
+                                                        pending != null -> AssessmentRoutes.pending(pending)
+                                                        else -> LearnRunRoutes.FIRST_ASSESSMENT_START
+                                                    }
+                                                navController.navigate(route)
+                                            },
+                                            onReassess = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                            cumulativeDistanceViewModel =
+                                                distanceMilestones?.let { repository ->
+                                                    viewModel<CumulativeDistanceViewModel>(
+                                                        recordsOwner,
+                                                        key = "records-cumulative-distance",
+                                                    ) {
+                                                        CumulativeDistanceViewModel(repository)
+                                                    }
+                                                },
+                                            summaryViewModel =
+                                                viewModel<SummaryViewModel>(
+                                                    recordsOwner,
+                                                    key = "records-summary",
+                                                ) {
+                                                    SummaryViewModel(records)
+                                                },
+                                        )
+                                    }
                                 }
                             }
-                        }
-                    } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            // 011 기록 저장소가 없을 때만 012 상단 요약을 따로 붙인다. 있으면 011 상단이 RecordsRewardSource로 같은 값을 보인다.
-                            recordsHeader?.invoke()
-                            DestinationPlaceholder(
-                                title = stringResource(R.string.records_home_title),
-                                tag = NavigationTestTags.RECORDS_HOME,
-                                modifier = Modifier.weight(1f),
-                            )
-                            LearnRunTextButton(
-                                text = stringResource(R.string.settings_item_measurement),
-                                onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
-                                modifier = Modifier.padding(LearnRunTheme.spacing.xxl).testTag(NavigationTestTags.RECORDS_REASSESS),
-                            )
+                        } else {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                // 011 기록 저장소가 없을 때만 012 상단 요약을 따로 붙인다. 있으면 011 상단이 RecordsRewardSource로 같은 값을 보인다.
+                                recordsHeader?.invoke()
+                                DestinationPlaceholder(
+                                    title = stringResource(R.string.records_home_title),
+                                    tag = NavigationTestTags.RECORDS_HOME,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                LearnRunTextButton(
+                                    text = stringResource(R.string.settings_item_measurement),
+                                    onClick = { navController.navigate(AssessmentRoutes.REASSESS) },
+                                    modifier =
+                                        Modifier
+                                            .padding(bottom = LocalNavIslandInset.current)
+                                            .padding(LearnRunTheme.spacing.xxl)
+                                            .testTag(NavigationTestTags.RECORDS_REASSESS),
+                                )
+                            }
                         }
                     }
                 },
@@ -722,28 +772,35 @@ fun LearnRunNavHost(
                 },
             )
             composable(LearnRunRoutes.SETTINGS) {
-                val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()
-                val scope = rememberCoroutineScope()
-                SettingsScreen(
-                    featureFlags = featureFlags,
-                    summary = settingsSummary?.invoke() ?: SettingsSummary(),
-                    autoPauseItem = profiles?.let { repository -> { divider -> AutoPauseSetting(repository, divider = divider) } },
-                    onItemClick = { item ->
-                        // "목표·달리기"의 "실력 재기"는 003 재측정 진입으로 간다(FR-018).
-                        navController.navigate(
-                            if (item == SettingsItem.MEASUREMENT) AssessmentRoutes.REASSESS else LearnRunRoutes.settingsItem(item),
-                        )
-                    },
-                    voiceGuideOn = voiceOn?.value,
-                    onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
-                )
+                CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                    val voiceOn = voiceGuidance?.enabled?.collectAsStateWithLifecycle()
+                    val scope = rememberCoroutineScope()
+                    SettingsScreen(
+                        featureFlags = featureFlags,
+                        summary = settingsSummary?.invoke() ?: SettingsSummary(),
+                        autoPauseItem = profiles?.let { repository -> { divider -> AutoPauseSetting(repository, divider = divider) } },
+                        onItemClick = { item ->
+                            // "목표·달리기"의 "실력 재기"는 003 재측정 진입으로 간다(FR-018).
+                            navController.navigate(
+                                if (item == SettingsItem.MEASUREMENT) AssessmentRoutes.REASSESS else LearnRunRoutes.settingsItem(item),
+                            )
+                        },
+                        voiceGuideOn = voiceOn?.value,
+                        onVoiceGuideChange = { on -> voiceGuidance?.let { scope.launch { it.setEnabled(on) } } },
+                    )
+                }
             }
             if (featureFlags.friendsEnabled) {
                 composable(LearnRunRoutes.FRIENDS) {
-                    if (friends != null) {
-                        friends.home { navController.navigate(FriendsRoutes.add()) }
-                    } else {
-                        DestinationPlaceholder(title = stringResource(R.string.friends_home_title), tag = NavigationTestTags.FRIENDS_HOME)
+                    CompositionLocalProvider(LocalNavIslandInset provides tabInset) {
+                        if (friends != null) {
+                            friends.home { navController.navigate(FriendsRoutes.add()) }
+                        } else {
+                            DestinationPlaceholder(
+                                title = stringResource(R.string.friends_home_title),
+                                tag = NavigationTestTags.FRIENDS_HOME,
+                            )
+                        }
                     }
                 }
                 composable(
@@ -1123,7 +1180,9 @@ fun LearnRunNavHost(
 private fun LearnRunBottomBar(
     tabs: List<TopLevelDestination>,
     navController: NavHostController,
+    onMeasured: (Dp) -> Unit,
 ) {
+    val density = LocalDensity.current
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     // 설정 하위 화면(settings/xxx)에 있어도 설정 탭을 선택 상태로 둔다.
@@ -1163,6 +1222,8 @@ private fun LearnRunBottomBar(
             },
             modifier =
                 Modifier
+                    .onSizeChanged { onMeasured(with(density) { it.height.toDp() }) }
+                    .testTag(NavigationTestTags.NAV_ISLAND)
                     .navigationBarsPadding()
                     .padding(horizontal = LearnRunTheme.spacing.xl)
                     .padding(top = LearnRunTheme.spacing.sm, bottom = LearnRunTheme.spacing.xxl),
@@ -1395,7 +1456,12 @@ private fun LockedStageHome(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxSize().padding(LearnRunSpacing.screenHorizontal).testTag(NavigationTestTags.STAGE_LOCKED),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .padding(bottom = LocalNavIslandInset.current)
+                .padding(LearnRunSpacing.screenHorizontal)
+                .testTag(NavigationTestTags.STAGE_LOCKED),
         verticalArrangement = Arrangement.spacedBy(LearnRunSpacing.section, alignment = Alignment.CenterVertically),
     ) {
         Text(text = stringResource(R.string.stage_locked_title), style = MaterialTheme.typography.headlineSmall)
