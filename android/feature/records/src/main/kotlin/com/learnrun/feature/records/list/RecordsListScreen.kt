@@ -45,6 +45,7 @@ import com.learnrun.core.designsystem.component.LearnRunStatusPill
 import com.learnrun.core.designsystem.component.LearnRunStatusPillTone
 import com.learnrun.core.designsystem.component.LearnRunTextButton
 import com.learnrun.core.designsystem.component.LearnRunTextLink
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.diorama.CityIslandScene
 import com.learnrun.core.designsystem.component.diorama.CityIslandSceneKind
 import com.learnrun.core.designsystem.component.diorama.Island
@@ -155,7 +156,12 @@ fun RecordsListScreen(
     val showHeader = header.rewards != null || header.weeklyCompleted != null || header.weeklyTarget != null || !guide
     LazyColumn(
         modifier = modifier.fillMaxSize().recordsSky(zone, fromTop = guide).testTag("records_home"),
-        contentPadding = PaddingValues(start = spacing.screenHorizontal, end = spacing.screenHorizontal, bottom = spacing.xxl),
+        contentPadding =
+            PaddingValues(
+                start = spacing.screenHorizontal,
+                end = spacing.screenHorizontal,
+                bottom = spacing.xxl + LocalNavIslandInset.current,
+            ),
     ) {
         // 지난 달리기 조각은 붙여 그려야 해서 목록 간격 대신 항목마다 아래 여백을 둔다.
         if (guide && entry != null) {
