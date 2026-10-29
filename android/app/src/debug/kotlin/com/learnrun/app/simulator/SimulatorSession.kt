@@ -9,7 +9,9 @@ import com.learnrun.app.simulator.storage.ExecutionLogStore
 import com.learnrun.app.simulator.storage.InitialDataSeeder
 import com.learnrun.app.simulator.storage.SimulatorStorage
 import com.learnrun.core.data.db.UserDatabaseProvider
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.port.StageRepository
@@ -160,6 +162,11 @@ class SimulatorSession(
             val current = statusFlow.value.state
             check(current in RESTARTABLE) { "$current 상태에서는 새 실행을 시작할 수 없다" }
             require(speed in ScenarioParser.SPEEDS) { "배속은 1, 10, 60 중 하나다" }
+            // 본 앱 달리기가 진행 중이면 저장 공간을 바꾸지 않는다. 바꾸면 그 달리기가 쓰던 DB가 닫혀 끝나지 않은 채 남는다.
+            if (reader.snapshot.value != null) {
+                statusFlow.update { it.copy(state = State.FAILED, message = APP_RUN_ACTIVE) }
+                return@withLock statusFlow.value
+            }
             val simulationId = UUID.randomUUID().toString()
             statusFlow.value = Status(State.PREPARING, simulationId, scenario.name, speed, 0, scenario.endAtMs)
             try {
@@ -212,8 +219,19 @@ class SimulatorSession(
         }
         observe(run)
         when (val started = controller.start(RunStartRequest(request, policyInput))) {
-            is DomainResult.Failure -> return fail("앱 달리기를 시작하지 못했다: ${started.error}")
-            is DomainResult.Success -> Unit
+            is DomainResult.Failure -> {
+                val error = started.error as? DomainError.Validation
+                // 화면에 보이는 달리기는 시작 전에 걸렀다. 여기 오면 snapshot 없이 엔진만 남은 달리기다.
+                return if (error?.code == ValidationCodes.NOT_ALLOWED && error.field == "runSession") {
+                    fail(APP_RUN_LEFT_OVER)
+                } else {
+                    fail("앱 달리기를 시작하지 못했다: ${started.error}")
+                }
+            }
+
+            is DomainResult.Success -> {
+                Unit
+            }
         }
         play(run)
     }
@@ -526,6 +544,16 @@ class SimulatorSession(
         if (controller.finish(FinishReason.USER) is DomainResult.Failure) abort(run, "앱 달리기를 끝내지 못했다")
     }
 
+    /**
+     * 본 앱에서 시작해 진행 중인 달리기(측정·오늘의 달리기)를 사용자 종료로 끝낸다. 시뮬레이터 실행이 막히지 않게 할 때 쓴다.
+     * 그 달리기는 운영 저장 공간에서 시작했으므로 결과도 운영 기록에 남는다. 시뮬레이터 실행 중에는 [stop]을 쓴다.
+     */
+    suspend fun finishAppRun(): DomainResult<Unit> =
+        mutex.withLock {
+            check(active == null) { "시뮬레이터 실행 중에는 중단으로 끝낸다" }
+            controller.finish(FinishReason.USER)
+        }
+
     private suspend fun finished(run: Active) =
         withContext(NonCancellable) {
             if (active !== run) return@withContext
@@ -568,16 +596,19 @@ class SimulatorSession(
         storage.leave()
     }
 
-    private companion object {
-        const val TICK_MS = 50L
-        const val MAX_APP_INTERVAL_MS = 1_000L
+    companion object {
+        private const val TICK_MS = 50L
+        private const val MAX_APP_INTERVAL_MS = 1_000L
 
         // 앱 복구 화면에서 이어 가기를 골랐을 때 엔진 snapshot을 기다리는 실제 시간.
-        const val EXTERNAL_DECISION_MS = 3_000L
-        val RESTARTABLE = setOf(State.READY, State.COMPLETED, State.STOPPED, State.FAILED)
+        private const val EXTERNAL_DECISION_MS = 3_000L
+        private val RESTARTABLE = setOf(State.READY, State.COMPLETED, State.STOPPED, State.FAILED)
+
+        const val APP_RUN_ACTIVE = "본 앱 달리기가 진행 중이라 시작하지 않았다. 그 달리기를 끝낸 뒤 다시 시작한다."
+        const val APP_RUN_LEFT_OVER = "앱에 끝나지 않은 달리기가 남아 있어 시작하지 못했다. 앱을 완전히 종료하고 LearnRun을 먼저 연 뒤 다시 시작한다."
 
         // 끝난 실행의 처리기가 보는 상태. 입력 명령은 EXECUTION_ENDED로 거절한다.
-        val ENDED_STATE = State.COMPLETED.name
+        private val ENDED_STATE = State.COMPLETED.name
     }
 }
 
