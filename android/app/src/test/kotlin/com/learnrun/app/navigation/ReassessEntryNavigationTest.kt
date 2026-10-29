@@ -5,7 +5,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.rememberNavController
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsTestTags
@@ -45,7 +44,7 @@ class ReassessEntryNavigationTest {
         setShell()
 
         composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
-        composeRule.onNodeWithTag(SettingsTestTags.item(SettingsItem.MEASUREMENT)).performScrollTo().performClick()
+        composeRule.scrollAboveNavIsland(SettingsTestTags.item(SettingsItem.MEASUREMENT)).performClick()
         composeRule.waitForIdle()
 
         assertEquals(LearnRunRoutes.REASSESSMENT_START, currentRoute())
@@ -68,7 +67,7 @@ class ReassessEntryNavigationTest {
         setShell()
 
         composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
-        composeRule.onNodeWithTag(SettingsTestTags.item(SettingsItem.MEASUREMENT)).performScrollTo().performClick()
+        composeRule.scrollAboveNavIsland(SettingsTestTags.item(SettingsItem.MEASUREMENT)).performClick()
         composeRule.waitForIdle()
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()

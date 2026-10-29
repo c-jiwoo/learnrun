@@ -45,6 +45,7 @@ import com.learnrun.core.designsystem.component.LearnRunSettingsCard
 import com.learnrun.core.designsystem.component.LearnRunSettingsGroupHeader
 import com.learnrun.core.designsystem.component.LearnRunSettingsRow
 import com.learnrun.core.designsystem.component.LearnRunSwitch
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.StaggeredColumn
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.settingsBackdrop
@@ -153,7 +154,7 @@ fun SettingsScreen(
                 .settingsBackdrop()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.screenHorizontal)
-                .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl),
+                .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl + LocalNavIslandInset.current),
     ) {
         Column(Modifier.padding(horizontal = spacing.sm)) {
             Text(

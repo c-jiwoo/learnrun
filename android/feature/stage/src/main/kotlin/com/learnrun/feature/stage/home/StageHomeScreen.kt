@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.learnrun.core.designsystem.component.LearnRunCard
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.diorama.StageIslandAnchor
 import com.learnrun.core.designsystem.component.diorama.StageIslandPick
 import com.learnrun.core.designsystem.component.diorama.StageIslandRole
@@ -263,6 +264,13 @@ private fun HomeScene(
     // 상태 표시줄이 낮아도 시안처럼 화면 위 48dp(터치 높이)를 비우고 그 아래에 위 줄을 둔다.
     val statusTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     val topPadding = max(statusTop, LearnRunTheme.sizes.touchTarget) + spacing.xxs
+    // 하늘은 하단 메뉴 아일랜드 아래까지 칠하고, 섬 띠와 아래 안내만 아일랜드 위에서 끝낸다.
+    // 시트가 덮어 아일랜드가 내려가도 값이 그대로라 섬과 안내가 움직이지 않는다.
+    val navInset = LocalNavIslandInset.current
+    // 아래 안내가 있을 때만 안내 칸을 아일랜드 아래까지 늘려 카드 그림자가 잘리지 않게 한다.
+    // 안내가 없으면 칸이 아일랜드 위 섬 노드를 덮어 탭을 가로채지 않도록 늘리지 않는다.
+    var bottomHasContent by remember { mutableStateOf(false) }
+    val bottomPadding = spacing.sm + if (bottomHasContent) navInset else 0.dp
 
     // 지도에서 고른 먼 단계·잠긴 단계를 가운데 둘 때는 하늘도 그 지형으로 바꾼다.
     ZoneSky(stage = center, bleedBottom = true, modifier = Modifier.fillMaxSize()) {
@@ -275,7 +283,7 @@ private fun HomeScene(
                     lockedStage != null -> with(density) { lockedHeight.toDp() } + LearnRunTheme.sizes.touchTarget + spacing.xs
 
                     // 아래 여백만 있고 안내가 없으면 섬을 띠 전체에 펼친다.
-                    bottomHeight > with(density) { spacing.sm.roundToPx() } -> with(density) { bottomHeight.toDp() }
+                    bottomHasContent -> with(density) { bottomHeight.toDp() }
 
                     else -> 0.dp
                 }
@@ -292,8 +300,8 @@ private fun HomeScene(
             val sheetTop = fullHeight - with(density) { sheetHeight.toDp() }
             // 섬 띠 최소 높이를 남긴 나머지를 안내에 준다. 아주 작은 화면에서도 안내가 읽히게 화면의 일정 비율은 남긴다.
             val bottomMax =
-                (fullHeight - bandTop - StageIslandsDefaults.MinHeight - spacing.section)
-                    .coerceIn(fullHeight * BOTTOM_MIN_FRACTION, fullHeight * BOTTOM_MAX_FRACTION)
+                (fullHeight - navInset - bandTop - StageIslandsDefaults.MinHeight - spacing.section)
+                    .coerceIn((fullHeight - navInset) * BOTTOM_MIN_FRACTION, (fullHeight - navInset) * BOTTOM_MAX_FRACTION)
             val pick = if (focus == null) pickFor(plan, card) else null
             StageIslands(
                 center = islandSpec(plan, center, flags),
@@ -317,7 +325,12 @@ private fun HomeScene(
                         else -> StageIslandsLayout.OPEN
                     },
                 bandTop = bandTop,
-                bandBottom = if (fit) fullHeight - bottomBlock - spacing.section else Dp.Unspecified,
+                bandBottom =
+                    when {
+                        fit -> fullHeight - bottomBlock - spacing.section
+                        navInset > 0.dp -> fullHeight - navInset
+                        else -> Dp.Unspecified
+                    },
                 pick = pick,
                 selected = selectedRole,
                 liftTo = if (selectedRole != null && sheetHeight > 0) sheetTop else Dp.Unspecified,
@@ -366,12 +379,16 @@ private fun HomeScene(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .onSizeChanged { bottomHeight = it.height }
+                        .onSizeChanged {
+                            bottomHeight = it.height
+                            // 여백보다 크면 안내가 있다. 안내가 없을 때 여백이 줄어도 다시 여백과 같아져 값이 오가지 않는다.
+                            bottomHasContent = it.height > with(density) { bottomPadding.roundToPx() }
+                        }
                         // 작은 화면에서 안내가 여러 장이면 섬 띠(가장 낮은 높이)를 남기고 안내만 스크롤한다. 섬 노드가 안내에 가리지 않는다.
-                        .heightIn(max = bottomMax)
+                        .heightIn(max = bottomMax + bottomPadding - spacing.sm)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = spacing.screenHorizontal)
-                        .padding(bottom = spacing.sm),
+                        .padding(bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
                 if (lockedStage == null) {
