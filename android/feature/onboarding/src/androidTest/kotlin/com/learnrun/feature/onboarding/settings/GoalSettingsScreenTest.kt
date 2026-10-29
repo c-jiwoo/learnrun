@@ -2,7 +2,7 @@ package com.learnrun.feature.onboarding.settings
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.learnrun.core.designsystem.theme.LearnRunTheme
@@ -36,6 +37,7 @@ import com.learnrun.core.fixtures.onboarding.FakeGoalSettingsRepository
 import com.learnrun.core.fixtures.onboarding.OnboardingFixtures
 import com.learnrun.feature.onboarding.R
 import com.learnrun.feature.onboarding.goal.GoalTestTags
+import com.learnrun.feature.onboarding.goal.WeightGoalTestTags
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -49,8 +51,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-// T073. quickstart US5 5-1·5-2·5-4·5-5·5-7·5-10. 고정 clock 2026-10-21(수), 다음 주 월요일은 10월 26일이다.
-// WEIGHT 변경(5-6)은 진입 조건대로 선택지에 없다.
+// T073·T103. quickstart US5 5-1·5-2·5-4·5-5·5-6·5-7·5-10. 고정 clock 2026-10-21(수), 다음 주 월요일은 10월 26일이다.
+// WEIGHT 변경(5-6)은 현재 체중을 먼저 받고 함께 저장한다.
 // 빈 거리(1km부터)에서 0.5km씩 올려 5km로 만드는 횟수.
 private const val DISTANCE_STEPS_TO_5KM = 8
 
@@ -122,7 +124,26 @@ class GoalSettingsScreenTest {
         tag(GoalSettingsTestTags.WEEKLY_FREQUENCY).assertTextContains("3", substring = true)
         tag(GoalSettingsTestTags.NOTICE).assertTextContains("다음 주 월요일(10월 26일)", substring = true)
         tag(GoalSettingsTestTags.axis(Axis.DURATION)).assertIsSelected()
-        tag(GoalSettingsTestTags.axis(Axis.WEIGHT)).assertIsNotEnabled()
+        tag(GoalSettingsTestTags.axis(Axis.WEIGHT)).assertIsEnabled()
+    }
+
+    @Test
+    fun changingToWeightAsksCurrentWeightFirstAndSavesIt() {
+        open()
+        tag(GoalSettingsTestTags.axis(Axis.WEIGHT)).performClick()
+        tag(WeightGoalTestTags.TARGET).performTextInput("63")
+        tag(GoalSettingsTestTags.SAVE).performClick()
+
+        tag(WeightGoalTestTags.ERROR).assertTextEquals(string(R.string.onboarding_weight_error_required))
+        assertEquals(Axis.DURATION, storedProfile().axis)
+
+        tag(WeightGoalTestTags.CURRENT).performTextInput("70")
+        tag(GoalSettingsTestTags.SAVE).performClick()
+        composeRule.waitUntil { storedProfile().axis == Axis.WEIGHT }
+
+        assertEquals(Goal(Axis.WEIGHT, targetWeightKg = 63.0), storedProfile().goal)
+        assertEquals(listOf(70.0), settings.weights)
+        tag(GoalSettingsTestTags.SAVED).assertTextEquals(string(R.string.settings_goal_saved_applied))
     }
 
     @Test
