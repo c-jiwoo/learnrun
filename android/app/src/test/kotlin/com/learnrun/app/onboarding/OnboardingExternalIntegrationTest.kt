@@ -1,10 +1,12 @@
 package com.learnrun.app.onboarding
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
@@ -200,6 +202,10 @@ class OnboardingExternalIntegrationTest {
 
     private fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
 
+    // 다음·건너뛰기는 스크롤 영역 밖 하단에 고정된 CTA다. Robolectric에서 건너뛰기 링크의 글자 폭이 거의 0으로 잡혀
+    // 터치 주입이 닿지 않아 클릭 동작을 직접 호출한다. 터치 자체는 012 RunReminderPromptTest가 본다.
+    private fun clickCta(tag: String) = compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+
     private fun awaitCompletion() {
         // Room의 IO 작업 뒤 ViewModel이 받는 Android main looper 콜백까지 처리한다.
         compose.waitUntil(timeoutMillis = 10_000) {
@@ -216,7 +222,7 @@ class OnboardingExternalIntegrationTest {
         show()
         click(RunReminderPromptTestTags.TOGGLE)
         click(RunReminderPromptTestTags.EVERY_DAY)
-        click(RunReminderPromptTestTags.NEXT)
+        clickCta(RunReminderPromptTestTags.NEXT)
         awaitCompletion()
         runBlocking {
             val profile = databases.require().userProfileDao().get(user.toString())!!
@@ -240,7 +246,7 @@ class OnboardingExternalIntegrationTest {
 
     @Test fun `건너뛰기는 알림 저장과 권한 요청 없이 완료한다`() {
         show()
-        click(RunReminderPromptTestTags.SKIP)
+        clickCta(RunReminderPromptTestTags.SKIP)
         awaitCompletion()
         runBlocking {
             assertNull(databases.require().notificationSettingsDao().get(user.toString()))
@@ -263,7 +269,7 @@ class OnboardingExternalIntegrationTest {
     @Test fun `요일이 없으면 저장하지 않고 알림 단계에 머문다`() {
         show()
         click(RunReminderPromptTestTags.TOGGLE)
-        click(RunReminderPromptTestTags.NEXT)
+        clickCta(RunReminderPromptTestTags.NEXT)
         compose.waitForIdle()
         assertEquals(0, saves)
         runBlocking { assertFalse(onboarding.observeCompleted().first()) }
