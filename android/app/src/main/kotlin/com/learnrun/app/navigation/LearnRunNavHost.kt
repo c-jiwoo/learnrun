@@ -226,9 +226,20 @@ object LearnRunRoutes {
 
     fun settingsItem(item: SettingsItem) = "$SETTINGS/${item.routeSegment}"
 
-    // 하단 탭을 숨기는 화면. 가입 → 온보딩 → 권한 → 배터리 안내까지의 첫 실행 흐름과 달리는 중이다.
+    // 하단 탭을 숨기는 화면. 가입 → 온보딩 → 권한 → 배터리 안내까지의 첫 실행 흐름, 달리기 전 설정(005 시작 화면), 달리는 중이다.
     // 홈에 들어간 뒤 설정에서 여는 권한·배터리 화면(settings/...)은 탭을 그대로 둔다.
-    val NO_BOTTOM_BAR = setOf(SIGNUP, ONBOARDING, PERMISSION, BATTERY_GUIDE, RUN)
+    val NO_BOTTOM_BAR =
+        setOf(
+            SIGNUP,
+            ONBOARDING,
+            PERMISSION,
+            BATTERY_GUIDE,
+            RUN_START,
+            STAGE_RUN_START,
+            FIRST_ASSESSMENT_START,
+            REASSESSMENT_START,
+            RUN,
+        )
 
     // 하단 메뉴 아일랜드 아래까지 그리는 탭 첫 화면. 바탕을 화면 끝까지 칠하고 LocalNavIslandInset만큼만 피한다.
     val UNDER_NAV_ISLAND = setOf(STAGE, RecordsDestinations.LIST, SETTINGS, FRIENDS)
