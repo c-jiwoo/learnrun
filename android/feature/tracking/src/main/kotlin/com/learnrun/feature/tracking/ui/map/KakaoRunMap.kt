@@ -138,8 +138,15 @@ internal fun KakaoRunMap(
 
                 LiveRouteCameraMode.FIT_ALL -> {
                     bounds?.let {
-                        val corners = arrayOf(LatLng.from(it.south, it.west), LatLng.from(it.north, it.east))
-                        ready.moveCamera(CameraUpdateFactory.fitMapPoints(corners, padPx.side))
+                        // 경로가 한 점이거나 아주 짧으면 맞출 상자가 없어 SDK가 타일 없는 확대 수준까지 들어간다(T071).
+                        // 그때는 따라가기와 같은 확대 수준으로 가운데에 둔다.
+                        if (it.north - it.south < MIN_FIT_SPAN_DEGREES && it.east - it.west < MIN_FIT_SPAN_DEGREES) {
+                            val center = LatLng.from((it.south + it.north) / 2, (it.west + it.east) / 2)
+                            ready.moveCamera(CameraUpdateFactory.newCenterPosition(center, FOLLOW_ZOOM))
+                        } else {
+                            val corners = arrayOf(LatLng.from(it.south, it.west), LatLng.from(it.north, it.east))
+                            ready.moveCamera(CameraUpdateFactory.fitMapPoints(corners, padPx.side))
+                        }
                     }
                 }
 
@@ -327,6 +334,9 @@ private fun RouteCoordinate.latLng(): LatLng = LatLng.from(latitude, longitude)
 
 // 따라가기 확대 수준. 골목까지 보이는 정도다.
 private const val FOLLOW_ZOOM = 16
+
+// 전체 맞춤을 하는 최소 경로 폭(도). 위도 0.0015도는 약 170m다.
+private const val MIN_FIT_SPAN_DEGREES = 0.0015
 
 // 펼친 지도에서 받는 손동작. 돌리기·기울이기는 받지 않아 지도는 늘 북쪽이 위다.
 private val FREE_GESTURES =
