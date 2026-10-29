@@ -142,7 +142,7 @@ Epic: S15P31E104-321
 
 ### Tests for User Story 3
 
-- [ ] T045 [P] [US3] 카메라 상태 holder 단위 테스트 작성: 작은 지도 FOLLOW, 펼침 FIT_ALL, 사용자 조작 FREE, 내 위치 FOLLOW·일시적 정확도 원 강조, 접기 FOLLOW. 화면 off/on은 모드 유지, 새 점은 FOLLOW 추종·FIT_ALL 재맞춤·FREE 시점 유지여야 한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteCameraStateTest.kt`)
+- [x] T045 [P] [US3] 카메라 상태 holder 단위 테스트 작성: 작은 지도 FOLLOW, 펼침 FIT_ALL, 사용자 조작 FREE, 내 위치 FOLLOW·일시적 정확도 원 강조, 접기 FOLLOW. 화면 off/on은 모드 유지, 새 점은 FOLLOW 추종·FIT_ALL 재맞춤·FREE 시점 유지여야 한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/map/LiveRouteCameraStateTest.kt`)
 - [ ] T046 [P] [US3] ExpandedMap Compose 테스트 작성: 위 흐린 띠·아래 시트 밖 전체 경로, 완료 km만 해당 페이스로 표시·null 순서 보존, 현재/1km 말풍선 겹침 회피, 조작→내 위치→접기와 오류 latch 공유를 renderer 대역 및 fallback으로 검증한다 (`android/feature/tracking/src/test/kotlin/com/learnrun/feature/tracking/ui/ExpandedMapTest.kt`)
 
 ### Implementation for User Story 3
