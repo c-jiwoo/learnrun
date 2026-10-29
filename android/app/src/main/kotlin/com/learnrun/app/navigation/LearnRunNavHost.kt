@@ -277,6 +277,8 @@ fun LearnRunNavHost(
     accountScreen: (@Composable (SettingsItem, onBack: () -> Unit) -> Unit)? = null,
     consentSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     assessment: AssessmentRepository? = null,
+    // 017 US4 측정 무효 결과 지도. 끝난 run의 저장 경로를 카카오맵(못 쓰면 지도 배경 없는 경로)으로 그린다. null이면 가상 지도다.
+    assessmentRouteMap: (@Composable (runId: Id, modifier: Modifier) -> Unit)? = null,
     stages: StageRepository? = null,
     runScreen: (@Composable (onFinished: (runId: String) -> Unit) -> Unit)? = null,
     voiceGuideSettings: (@Composable (onBack: () -> Unit) -> Unit)? = null,
@@ -991,6 +993,7 @@ fun LearnRunNavHost(
                                 launchSingleTop = true
                             }
                         },
+                        runRouteMap = assessmentRouteMap,
                     ),
             )
             // 스위치 항목(자동 일시정지·음성 안내·달리기 알림)은 메인에서 바로 바꿔 따로 route가 없다. 음성 안내 화면은 예전 route를 남겨 둔다.

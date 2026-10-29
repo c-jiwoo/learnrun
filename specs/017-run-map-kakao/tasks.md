@@ -186,7 +186,7 @@ Epic: S15P31E104-321
 
 - [x] T064 [P] [US4] 무효 결과 화면 지도 슬롯 테스트 작성: 슬롯이 있으면 가상 지도·가짜 튄 경로 대신 슬롯을 그리고 사유 타일·제목·"다시 재기"는 그대로, 슬롯이 없으면(화면 미리보기·테스트) 기존 그림을 쓴다 (`android/feature/assessment/src/test/kotlin/com/learnrun/feature/assessment/result/InvalidResultMapTest.kt`)
 - [x] T065 [US4] InvalidResultScreen·AssessmentResultScreen·AssessmentNavGraph에 run 경로 지도 슬롯을 더하고, feature:assessment는 다른 feature를 참조하지 않게 한다 (`android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/result/InvalidResultScreen.kt`, `android/feature/assessment/src/main/kotlin/com/learnrun/feature/assessment/AssessmentNavGraph.kt`)
-- [ ] T066 [US4] app에서 무효 측정 run의 저장 경로를 읽어 009 경로 지도(카카오맵·RouteCanvas)로 그리는 슬롯을 연결한다. 경로가 없으면 경로 없음 상태를 그린다 (`android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt`)
+- [x] T066 [US4] app에서 무효 측정 run의 저장 경로를 읽어 009 경로 지도(카카오맵·RouteCanvas)로 그리는 슬롯을 연결한다. 경로가 없으면 경로 없음 상태를 그린다 (`android/app/src/main/kotlin/com/learnrun/app/navigation/LearnRunNavHost.kt`)
 
 ---
 
