@@ -19,12 +19,16 @@ data class GoalSettingsSnapshot(
 /**
  * 설정에서 목표·주간 빈도를 바꾸는 저장소(contracts/android-interfaces.md). [GoalChangePlanner]가 만든 계획을
  * 001 `ProfileRepository`의 patch·reserveChange·cancelChange로 한 Room 트랜잭션 안에서 적용한다.
- * WEIGHT 변경의 체중 저장(011 `addManual(..., GOAL_CHANGE)`)은 US4 연결 뒤 붙인다(T079).
+ * WEIGHT로 바꾸며 받은 현재 체중은 같은 트랜잭션에서 011 `addManual(..., GOAL_CHANGE)`로 저장한다(T079).
  */
 interface GoalSettingsRepository {
     fun observe(): Flow<GoalSettingsSnapshot>
 
-    suspend fun apply(plan: GoalChangePlan): DomainResult<Unit>
+    /** [currentWeightKg]가 있으면 계획 적용 전에 체중 기록으로 먼저 저장하고, 실패하면 계획도 적용하지 않는다. */
+    suspend fun apply(
+        plan: GoalChangePlan,
+        currentWeightKg: Double? = null,
+    ): DomainResult<Unit>
 
     suspend fun cancel(reservationId: Id): DomainResult<Unit>
 }

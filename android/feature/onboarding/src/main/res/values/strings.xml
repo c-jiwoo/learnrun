@@ -171,4 +171,8 @@
     <string name="settings_goal_record_suggestion">예상 기록 %1$d:%2$02d 쓰기</string>
     <string name="settings_goal_unit_minutes">분</string>
     <string name="settings_goal_unit_km">km</string>
+    <string name="settings_goal_unit_kg">kg</string>
+    <string name="settings_goal_weight">체중 줄이기</string>
+    <string name="settings_goal_weight_target">체중 줄이기 · 목표 %1$skg</string>
+    <string name="settings_goal_weight_title">체중</string>
 </resources>
