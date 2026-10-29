@@ -167,9 +167,9 @@ GMS가 JSON 모드를 지원하는지는 R10의 확인 항목이다. 지원하�
 
 ## R11. 운영자 기능과 인증
 
-- **Decision**: `/api/v1/admin/feedback/**`에 일시 중지·재개, 표본 추출, 표본 판정, 감춤을 둔다. 운영자 인증은 016의 Google 로그인·독립 운영자 세션·`learnrun.operator.subjects` 허용 목록·`ROLE_OPERATOR`를 재사용한다. 앱 가입 계정이나 앱 access token은 운영자 인증으로 인정하지 않는다. 일시 중지 중 새 요청은 `PAUSED`로 끝나고, 재개해도 `PAUSED` 행을 다시 만들지 않는다.
+- **Decision**: `/api/v1/admin/feedback/**`에 일시 중지·재개, 표본 추출, 표본 판정, 감춤을 둔다. 운영자 인증은 016 운영자 인증(016 research R2)을 그대로 쓴다. 어드민 웹 서버가 `tailscale serve`가 붙인 `Tailscale-User-Login`을 공유 비밀값(`X-Admin-Web-Secret` = `learnrun.operator.web-secret`)과 함께 `POST /api/v1/admin/auth/tailnet`으로 넘기면, 서버가 login(소문자)이 `learnrun.operator.logins` 허용 목록에 있을 때만 운영자 JWT(`token_use=operator`, 8시간)를 발급한다. 이 토큰을 받은 요청에만 `ROLE_OPERATOR`가 붙는다. `/api/v1/admin/**` 전체는 016 `AdminSecurityConfig`(`@Order(1)`)가 잡으므로 010은 인증 설정을 따로 두지 않는다. 앱 가입 계정이나 앱 access token은 운영자 인증으로 인정하지 않고, 토큰이 없거나 앱 토큰이면 401 `OPERATOR_UNAUTHENTICATED`다(권한 부족도 403이 아니라 401로 돌려준다). 운영 API는 공개 nginx에서 404라 tailnet 안의 어드민 웹 서버만 부를 수 있다. 지금 어드민 웹에는 010 화면이 없다. 일시 중지 중 새 요청은 `PAUSED`로 끝나고, 재개해도 `PAUSED` 행을 다시 만들지 않는다.
 - **Rationale**: FR-017·FR-022·FR-024. 별도 운영 콘솔 없이 API로 시작한다. 재개 뒤 밀린 요청을 한꺼번에 보내면 quota를 넘기고, 생성돼도 결과 화면에는 보이지 않아 이득이 작다.
-- **Alternatives considered**: 정적 API key는 사람별 이력이 남지 않는다. 010 전용 인증 체인은 016과 경로·우선순위가 겹치므로 제거하고 공통 인증을 사용한다. 판정·감춤 이력은 사용자 식별자 없이 표본 항목 ID·수행자 해시·시각·판정·감춤 요청 여부를 추가 전용 표에 남긴다.
+- **Alternatives considered**: 정적 API key는 사람별 이력이 남지 않는다. 010 전용 인증 체인은 016과 경로·우선순위가 겹치므로 제거하고 공통 인증을 사용한다. 판정·감춤 이력은 사용자 식별자 없이 표본 항목 ID·수행자 해시·시각·판정·감춤 요청 여부를 추가 전용 표에 남긴다. 수행자 해시는 tailnet login(소문자)의 SHA-256 hex로, 016 `operator_sessions.subject_hash`와 같은 값(`AuthenticatedOperator.subjectHash()`)이다. 2026-10-28 이전 Google subject 해시로 남은 개발 DB 이력은 이 값과 이어지지 않는다.
 
 표본은 `reviewItemId`(무작위 UUID)로만 노출한다. runId·userId와의 대응은 서버 내부 표에만 있고 표본 응답에 넣지 않는다(FR-022). 감춤은 `feedback_results.status=HIDDEN`, `hiddenAt` 기록이며 앱은 다음 조회에서 자리를 비우고 RP-02만 보여 준다.
 

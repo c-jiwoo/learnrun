@@ -1,11 +1,18 @@
 package com.learnrun.core.data.onboarding
 
+import android.content.Context
+import com.learnrun.core.data.health.HealthConnectPermissionStore
+import com.learnrun.core.data.health.HealthConnectWeightReader
 import com.learnrun.core.data.sync.RegisteredMutation
+import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.onboarding.GoalSettingsRepository
 import com.learnrun.core.domain.onboarding.OnboardingRepository
+import com.learnrun.core.domain.onboarding.port.HealthWeightReader
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Singleton
@@ -28,4 +35,14 @@ abstract class OnboardingDataModule {
     @Binds
     @Singleton
     abstract fun goalSettingsRepository(impl: GoalSettingsRepositoryImpl): GoalSettingsRepository
+
+    companion object {
+        @Provides
+        @Singleton
+        fun healthWeightReader(
+            @ApplicationContext context: Context,
+            permissions: HealthConnectPermissionStore,
+            clock: Clock,
+        ): HealthWeightReader = OnboardingHealthWeightReader(HealthConnectWeightReader(context, clock), permissions, clock)
+    }
 }
