@@ -121,7 +121,8 @@ fun LiveRouteTrackMap(
                     role = Role.Image
                 }.drawBehind { route.pieces.forEach { drawPiece(it, projection, palette) } },
         )
-        val me = route.current?.let { projection.screen(it.at) }
+        // 첫 위치 전 GPS 찾는 중이면 가려지지 않는 영역 가운데에 찾는 중 원만 그린다. 임의 위치를 내 위치로 보이지 않는다.
+        val me = route.current?.let { projection.screen(it.at) } ?: Offset(view.centerX, view.centerY).takeIf { dot == RunMapDot.SEARCH }
         val heading =
             route.current
                 ?.headingDegrees

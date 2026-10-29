@@ -37,6 +37,7 @@ import com.kakao.vectormap.route.RouteLinePattern
 import com.kakao.vectormap.route.RouteLineSegment
 import com.kakao.vectormap.route.RouteLineStyle
 import com.learnrun.core.designsystem.component.LiveRouteCameraMode
+import com.learnrun.core.designsystem.component.RunMapDot
 import com.learnrun.core.designsystem.component.RunMapKilometerMark
 import com.learnrun.core.designsystem.component.RunMapMarkers
 import com.learnrun.core.designsystem.component.RunMapPace
@@ -182,8 +183,17 @@ internal fun KakaoRunMap(
                     }
                 }
             val me =
-                remember(ready, cameraMoves, current, args.mode, view) {
-                    current?.let { at -> ready.toScreenPoint(at.latLng())?.let { Offset(it.x / scale, it.y / scale) } }
+                remember(ready, cameraMoves, current, args.mode, args.dot, view) {
+                    when {
+                        // 첫 위치 전 GPS 찾는 중이면 가운데에 찾는 중 원만 그린다. 지도 위치는 내 위치가 아니다.
+                        current == null -> {
+                            Offset(view.centerX / scale, view.centerY / scale).takeIf { args.dot == RunMapDot.SEARCH }
+                        }
+
+                        else -> {
+                            ready.toScreenPoint(current.latLng())?.let { Offset(it.x / scale, it.y / scale) }
+                        }
+                    }
                 }
             val heading =
                 args.route.current
@@ -205,7 +215,7 @@ internal fun KakaoRunMap(
 }
 
 /** 달리기 화면이 카카오맵을 쓸 수 있을 때 넘기는 렌더러. */
-internal val kakaoRunMapRenderer: KakaoRunMapRenderer = { args, onMapError, onUserMove, modifier ->
+val kakaoRunMapRenderer: KakaoRunMapRenderer = { args, onMapError, onUserMove, modifier ->
     KakaoRunMap(args, onMapError, onUserMove, modifier)
 }
 

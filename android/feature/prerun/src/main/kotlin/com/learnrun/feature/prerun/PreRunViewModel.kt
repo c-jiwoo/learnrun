@@ -79,6 +79,15 @@ class PreRunViewModel(
 ) : ViewModel() {
     private val metrics = PreRunMetrics(elapsedRealtimeMs, onMetric)
     private val gpsReading = MutableStateFlow(PreRunGpsReading(GpsStatus.SEARCHING))
+
+    /**
+     * 출발 전 지도 카드에 보일 지금 위치(017 US5). 위치를 받기 전·권한 없음·위치 꺼짐·워치만이면 null이라 임의 위치를 보이지 않는다.
+     * 좌표는 화면 안에서만 쓰고 로그·서버로 보내지 않는다.
+     */
+    val mapLocation: StateFlow<LocationFix?> =
+        gpsReading
+            .map { mapLocationOf(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
     private val gpsError = MutableStateFlow<DomainError?>(null)
     private val gpsRestart = MutableStateFlow(0L)
     private var gpsCollection: Job? = null
@@ -526,3 +535,10 @@ class PreRunViewModel(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** 지도에 보일 위치. 권한·위치 서비스·워치만 상태에서는 마지막 위치가 남아 있어도 보이지 않는다(017 FR-021). */
+internal fun mapLocationOf(reading: PreRunGpsReading): LocationFix? =
+    when (reading.status) {
+        GpsStatus.PERMISSION_REQUIRED, GpsStatus.LOCATION_OFF, GpsStatus.NOT_USED -> null
+        else -> reading.lastFix
+    }

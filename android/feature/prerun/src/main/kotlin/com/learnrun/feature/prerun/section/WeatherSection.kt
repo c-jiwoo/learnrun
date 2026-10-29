@@ -36,6 +36,7 @@ import com.learnrun.core.domain.model.run.WeatherHour
 import com.learnrun.core.domain.prerun.PreRunPhrases
 import com.learnrun.core.domain.prerun.model.GpsStatus
 import com.learnrun.core.domain.prerun.model.WindForecast
+import com.learnrun.core.domain.tracking.LocationFix
 import com.learnrun.feature.prerun.R
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -46,11 +47,25 @@ object WeatherSectionTags {
     const val UNAVAILABLE = "weather_unavailable"
     const val NOW = "weather_now"
     const val HOURS = "weather_hours"
+    const val LOCATION_MAP = "prerun_location_map"
     const val ATTRIBUTION = "weather_attribution"
 }
 
 /**
- * 시작 화면 맨 위 지도 카드(시안 218:2·219:2). 지도는 시안처럼 도심 격자에 출발 지점만 표시하고, 오른쪽 위에 날씨 칩, 왼쪽 아래에 GPS 상태 태그를 둔다.
+ * 출발 전 지도에 실제 위치를 그리는 렌더러(017 US5). app이 카카오맵(못 쓰면 지도 배경 없는 화면)으로 그린다.
+ * [location]이 null이면(위치 전·권한 없음·위치 꺼짐·워치만) 위치 표시 없이 그린다.
+ */
+typealias PreRunMapSlot = @Composable (
+    dot: RunMapDot,
+    tag: String,
+    contentDescription: String,
+    location: LocationFix?,
+    modifier: Modifier,
+) -> Unit
+
+/**
+ * 시작 화면 맨 위 지도 카드(시안 218:2·219:2). 오른쪽 위에 날씨 칩, 왼쪽 아래에 GPS 상태 태그를 둔다.
+ * [map]이 있으면 GPS로 잡은 지금 위치를 실제 지도에 보이고(017 US5), 없으면(화면 미리보기·테스트) 시안처럼 도심 격자에 출발 지점만 표시한다.
  * GPS 오차 값은 상태에 없어 태그에 넣지 않는다.
  */
 @Composable
@@ -58,26 +73,41 @@ fun PreRunMapCard(
     weather: WindForecast,
     gps: GpsStatus,
     modifier: Modifier = Modifier,
+    location: LocationFix? = null,
+    map: PreRunMapSlot? = null,
 ) {
     val spacing = LearnRunTheme.spacing
+    val dot =
+        when (gps) {
+            GpsStatus.READY -> RunMapDot.PIN
+            GpsStatus.SEARCHING, GpsStatus.SLOW -> RunMapDot.SEARCH
+            else -> RunMapDot.NONE
+        }
+    val description = stringResource(R.string.start_map_description)
+    val tag = stringResource(R.string.start_map_tag_me)
     LearnRunCard(modifier.fillMaxWidth(), contentPadding = PaddingValues()) {
         Box(Modifier.fillMaxWidth().height(LearnRunTheme.sizes.mapPreview)) {
-            RunMap(
-                meters = 0,
-                dot =
-                    when (gps) {
-                        GpsStatus.READY -> RunMapDot.PIN
-                        GpsStatus.SEARCHING, GpsStatus.SLOW -> RunMapDot.SEARCH
-                        else -> RunMapDot.NONE
-                    },
-                contentDescription = stringResource(R.string.start_map_description),
-                tag = stringResource(R.string.start_map_tag_me),
-                fade = false,
-                padTop = RunMapDefaults.CardPadding,
-                padBottom = RunMapDefaults.CardPadding,
-                scenery = RunMapScenery.CITY_GRID,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (map != null) {
+                map(
+                    dot,
+                    tag,
+                    description,
+                    location.takeIf { dot != RunMapDot.NONE },
+                    Modifier.fillMaxSize().testTag(WeatherSectionTags.LOCATION_MAP),
+                )
+            } else {
+                RunMap(
+                    meters = 0,
+                    dot = dot,
+                    contentDescription = description,
+                    tag = tag,
+                    fade = false,
+                    padTop = RunMapDefaults.CardPadding,
+                    padBottom = RunMapDefaults.CardPadding,
+                    scenery = RunMapScenery.CITY_GRID,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             WeatherSection(
                 weather,
                 Modifier.align(Alignment.TopEnd).padding(start = spacing.xl, top = spacing.md, end = spacing.md),
