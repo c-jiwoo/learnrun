@@ -78,7 +78,7 @@ GPX는 브라우저에서 trkseg와 rte를 각각 후보로 읽는다. 여러 �
 
 ## 기본 리소스와 기대 결과
 
-신규 `android/core/simulator/src/main/resources/scenarios/`에 다음 6종을 둔다. 각 파일은 위 모든 필드를 갖추고 초기 데이터·기대 fixture를 함께 버전 관리한다.
+신규 `android/core/simulator/src/main/resources/scenarios/`에 다음 6종(과 2026-10-29에 더한 첫 측정 시나리오)을 둔다. 각 파일은 위 모든 필드를 갖추고 초기 데이터·기대 fixture를 함께 버전 관리한다.
 
 | 파일명(계획) | 검증 항목 |
 | --- | --- |
@@ -88,6 +88,9 @@ GPX는 브라우저에서 trkseg와 rte를 각각 후보로 읽는다. 여러 �
 | late-fatigue.json | 페이스 저하·심박 상승 입력과 008 피로 결과 |
 | gps-outage.json | 입력 누락·계속된 실제 코스 이동·006 공백/복구 |
 | watch-reconnect.json | PHONE_WATCH 측정 지속·재전송·013 출처/중복 처리 |
+| first-assessment.json (2026-10-29 추가) | kind=ASSESSMENT, profile만 있고 stage=null. 편한 페이스로 003 최소 측정 시간을 넘겨 달린 뒤 종료. 003 규칙의 유효 측정·종료 이유. 반영 모드에서 본 앱 첫 측정 흐름 확인용(US5, FR-035) |
+
+기본 검증 시나리오 6종(SC-009)은 위 앞의 6개다. first-assessment.json은 SC-014용이며 6종 집계에 넣지 않는다.
 
 기대 결과는 실제 구현을 실행한 값을 그대로 승인하는 방식으로 만들지 않는다. 각 소유 spec 규칙과 기존 테스트 fixture를 근거로 리뷰한다. 의존 기능이 미완성이면 SAMPLE로 명시한 별도 실행 결과를 내며 원래 REQUIRED 검증을 성공으로 바꾸지 않는다.
 ## 생성 규약과 기존 데이터 매핑
@@ -97,5 +100,9 @@ simulator-1의 오차 난수는 상태 없는 SHA-256 counter 방식으로 정�
 initialData 필드의 원본은 [001 데이터 모델](../../001-foundation/data-model.md), [001 OpenAPI](../../001-foundation/contracts/openapi.yaml), [Android 인터페이스](../../001-foundation/contracts/android-interfaces.md)다. profile은 ProfileView(UserProfile), history는 RunRecord 배열, checkIn은 CheckIn, weather는 시작 기록의 날씨 배열, startCondition은 RunStartSnapshot과 선택한 RunPolicy 입력을 담는다. stage.foundation은 001 FoundationState, stage.ladders는 004 StageLadder(004 data-model §1, core/domain stage/model/StageLadder.kt)다. Kotlin 원본은 core/domain의 model/UserProfile.kt 및 model/run/{RunRecord,CheckIn,RunStartSnapshot}.kt다. 015에서 동일 필드를 새 의미로 정의하지 않는다. 선택 기능의 policyInput은 해당 기능 계약으로 검증하고 mode=WATCH의 인터벌 금지 등 기존 제한도 그대로 검사한다.
 
 externalResponses는 {weather,dem,watchRetry,healthConnect} 필드를 모두 갖는다. 각 값은 null(미사용) 또는 {contractVersion, responses:[{atMs,requestKey,result}]}다. result는 해당 소유 기능 adapter 응답 값이며 네트워크 응답을 대신한다. 지원 adapter/contractVersion이 없는 REQUIRED 입력은 준비를 거절한다. WATCH 완료 기록 검증은 013의 휴대폰 수신 경계에 고정 종료 기록을 공급하고 원래 importer·009 후처리를 실행한다. 실제 워치 화면·센서·통신을 검증했다고 표시하지 않는다.
+
+## 반영 모드의 시각 이동(2026-10-29, US5)
+
+파일 형식은 바꾸지 않는다. 반영 모드 실행은 준비 때 시나리오의 사본을 만들어 clock.startedAt을 `시작 실제 시각 − endAtMs`, monotonicOriginNanos를 `시작 elapsedRealtime − endAtMs`, bootCount를 기기 값으로 바꾼다. "시나리오 초기 상태"로 시작하면 initialData 안의 ISO 시각을 같은 Δ만큼 옮기고, 날짜만 있는 필드(localDate·belongingWeek·weekStart 등)는 옮긴 시각과 zoneId로 다시 계산한다. initialDataHash와 inputDigest는 원본 시나리오 값으로 두고 반영 모드의 digest는 동일성 비교 대상에서 뺀다. events·expected의 atMs는 시작 기준 상대 시각이라 바꾸지 않는다. 사본은 실행에만 쓰고 원본 파일·리소스는 바꾸지 않는다.
 
 expected는 {inputDigest, assertions}다. inputDigest는 정규화 입력 배열의 SHA-256 문자열이다. assertions의 각 항목은 {id, feature, atMs, target, path, operator, value}이며 id는 유일하다. target은 record/transition/fatigue/report/coaching, path는 결과 JSON Pointer, operator는 equals/count/absent 중 하나다. atMs는 비교할 가상 시각이고 최종 집계는 endAtMs를 사용한다. REQUIRED 기능에는 최소 한 assertion이 있어야 하며 빈 목록으로 성공 처리하지 않는다. 전체 10회 동일성 비교는 assertions에 적힌 필드만이 아니라 비교 대상 전체 정규화 결과에 적용한다.

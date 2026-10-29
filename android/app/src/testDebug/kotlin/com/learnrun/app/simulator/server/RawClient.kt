@@ -90,6 +90,11 @@ class RawWebSocket(
     var closed = false
         private set
 
+    /** 서버가 보낸 close frame의 코드. 코드 없이 끊겼으면 null이다. */
+    @Volatile
+    var closeCode: Int? = null
+        private set
+
     init {
         val key = Base64.getEncoder().encodeToString(ByteArray(16).also(SecureRandom()::nextBytes))
         val request =
@@ -103,11 +108,16 @@ class RawWebSocket(
         handshakeStatus = head.substringAfter(' ').substringBefore(' ').toInt()
     }
 
-    fun send(text: String) {
-        val payload = text.toByteArray(Charsets.UTF_8)
+    fun send(text: String) = write(0x81, text.toByteArray(Charsets.UTF_8))
+
+    // 클라이언트 frame은 mask를 씌워 보낸다. [first]는 FIN과 opcode다.
+    private fun write(
+        first: Int,
+        payload: ByteArray,
+    ) {
         val mask = ByteArray(4).also(SecureRandom()::nextBytes)
         val frame = ByteArrayOutputStream()
-        frame.write(0x81)
+        frame.write(first)
         when {
             payload.size < 126 -> {
                 frame.write(0x80 or payload.size)
@@ -166,7 +176,13 @@ class RawWebSocket(
                     return payload.toString(Charsets.UTF_8)
                 }
 
+                // 브라우저처럼 ping에는 같은 payload로 pong을 돌려준다.
+                0x9 -> {
+                    write(0x8A, payload)
+                }
+
                 0x8 -> {
+                    if (payload.size >= 2) closeCode = ((payload[0].toInt() and 0xFF) shl 8) or (payload[1].toInt() and 0xFF)
                     closed = true
                     return null
                 }

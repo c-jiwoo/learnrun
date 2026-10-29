@@ -24,14 +24,20 @@ class ExecutionLogStore(
         val directory: File = File(root, simulationId)
         val file: File = File(directory, EVENTS_FILE)
         private val writer: BufferedWriter
+        private var closed = false
 
         init {
             if (!directory.isDirectory && !directory.mkdirs()) throw IOException("실행 로그 디렉터리를 만들지 못했다: $directory")
             writer = file.bufferedWriter(Charsets.UTF_8).also { it.flush() }
         }
 
+        /**
+         * 닫은 뒤에 온 이벤트는 버린다. 종료 명령의 결과는 controller.finish가 돌아온 뒤에 오는데, 그 전에 달리기가 끝나
+         * 실행을 정리하며 로그를 닫는다. 로그는 execution.finished로 끝나고, 닫힌 파일에 쓰다 앱이 죽지 않게 한다.
+         */
         @Synchronized
         fun append(event: ObservationEvent) {
+            if (closed) return
             val line =
                 JsonObject(
                     mapOf(
@@ -49,7 +55,10 @@ class ExecutionLogStore(
         }
 
         @Synchronized
-        override fun close() = writer.close()
+        override fun close() {
+            closed = true
+            writer.close()
+        }
     }
 
     /** 새 실행 로그를 연다. 같은 id가 이미 있으면 덮어쓰지 않고 실패한다. */
