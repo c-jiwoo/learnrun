@@ -1,4 +1,4 @@
-# Jenkins controller. 빌드도 이 컨테이너에서 돈다(agent 없음).
+# Jenkins controller. 빌드도 이 컨테이너에서 돈다. Android는 노트북 agent가 붙어 있으면 거기서 돈다(infra/jenkins/agent/).
 # - JDK 21: 서버 빌드와 Android Gradle 실행에 같이 쓴다.
 # - Docker CLI: 호스트 Docker socket으로 Testcontainers와 서버 이미지 빌드·배포를 한다.
 # - Android SDK: compileSdk 플랫폼·build-tools·platform-tools.
