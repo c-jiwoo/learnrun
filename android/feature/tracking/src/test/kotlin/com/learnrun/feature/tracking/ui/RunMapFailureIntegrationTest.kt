@@ -80,7 +80,7 @@ class RunMapFailureIntegrationTest {
     private var pauses = 0
     private var mapErrors = 0
 
-    private val failingKakao: KakaoRunMapRenderer = { _, onMapError, modifier ->
+    private val failingKakao: KakaoRunMapRenderer = { _, onMapError, _, modifier ->
         Box(modifier)
         LaunchedEffect(Unit) { onMapError() }
     }

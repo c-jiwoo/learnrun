@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -38,6 +40,7 @@ import com.learnrun.core.designsystem.component.LearnRunMapHandle
 import com.learnrun.core.designsystem.component.LearnRunNoticeCard
 import com.learnrun.core.designsystem.component.LearnRunProgressBar
 import com.learnrun.core.designsystem.component.LearnRunProgressTone
+import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
 import com.learnrun.core.designsystem.component.LearnRunRunPill
 import com.learnrun.core.designsystem.component.LearnRunStatTile
 import com.learnrun.core.designsystem.component.RunMap
@@ -54,6 +57,12 @@ import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.tracking.Remaining
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
 import com.learnrun.feature.tracking.R
+import com.learnrun.feature.tracking.ui.map.KakaoRunMapRenderer
+import com.learnrun.feature.tracking.ui.map.LiveRouteCameraState
+import com.learnrun.feature.tracking.ui.map.LiveRouteMap
+import com.learnrun.feature.tracking.ui.map.LiveRouteMapArgs
+import com.learnrun.feature.tracking.ui.map.rememberLiveRouteCameraState
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import com.learnrun.core.designsystem.R as DesignR
 
@@ -425,35 +434,68 @@ internal fun LocationLostActions(
 }
 
 /**
- * 지도를 펼친 화면. 지도가 화면을 채우고, 1km마다 그 구간 페이스를 띄운다. 아래 시트에 남은 시간·현재 페이스·보조 지표만 남긴다.
- * 시트 손잡이를 누르거나 위로 올리면 [onCollapse].
+ * 지도를 펼친 화면(017 US3). 실제로 달린 길 전체를 위 흐린 띠·아래 시트 밖에 맞추고, 끝난 1km마다 그 구간 페이스를 띄운다.
+ * 손으로 끌거나 확대하면 따라가기를 멈추고, "내 위치"를 누르면 지금 위치로 돌아와 따라간다. 아래 시트에 남은 시간·현재 페이스·보조 지표만 남긴다.
+ * 시트 손잡이를 누르거나 위로 올리면 [onCollapse]. 지도 오류 상태([RunUiState.mapFailed])는 작은 지도와 같이 쓴다.
  */
 @Composable
 internal fun ExpandedMap(
+    state: RunUiState,
     snapshot: RunSessionSnapshot,
     values: RunExtras,
     onCollapse: () -> Unit,
+    kakaoMap: KakaoRunMapRenderer? = null,
+    onMapError: () -> Unit = {},
+    camera: LiveRouteCameraState = rememberLiveRouteCameraState(),
 ) {
     val colors = LearnRunTheme.colors
     val typography = LearnRunTheme.typography
     val spacing = LearnRunTheme.spacing
     val streak = streakOf(snapshot, values)
+    val noValue = stringResource(R.string.run_no_value)
+    val dot = runMapDot(snapshot, state.routeCurrent)
+    if (camera.locating) {
+        LaunchedEffect(Unit) {
+            delay(LOCATE_EMPHASIS_MS)
+            camera.locateShown()
+        }
+    }
     Box(modifier = Modifier.fillMaxSize().testTag(RunScreenTags.MAP_EXPANDED)) {
-        RunMap(
-            meters = snapshot.distanceMeters.roundToInt(),
-            dot = if (snapshot.signalLost) RunMapDot.WEAK else RunMapDot.RUN,
-            contentDescription = stringResource(R.string.run_map_description, km(snapshot.distanceMeters)),
-            tag = stringResource(R.string.run_map_now, clock(streak?.currentMs ?: snapshot.movingMs)),
-            route = if (snapshot.kind == RunKind.INTERVAL) RunMapRoute.INTERVAL else RunMapRoute.OUT_AND_BACK,
-            fade = false,
-            fit = true,
-            padTop = RunMapDefaults.ExpandedPadTop,
-            padBottom = RunMapDefaults.ExpandedPadBottom,
-            padSide = RunMapDefaults.ExpandedPadSide,
-            kilometerPaces = values.kilometerPaces.mapNotNull { paceText(it) },
-            tagPlacement = RunMapTagPlacement.UPPER_LEFT,
-            showHeading = false,
+        LiveRouteMap(
+            args =
+                LiveRouteMapArgs(
+                    route = state.route,
+                    // "내 위치" 직후에는 정확도 원을 넓게 그린다.
+                    dot = if (camera.locating && dot == RunMapDot.RUN) RunMapDot.LOCATE else dot,
+                    tag = stringResource(R.string.run_map_now, clock(streak?.currentMs ?: snapshot.movingMs)),
+                    contentDescription = stringResource(R.string.run_map_description, km(snapshot.distanceMeters)),
+                    mode = camera.mode,
+                    padTop = RunMapDefaults.ExpandedPadTop,
+                    padBottom = RunMapDefaults.ExpandedPadBottom,
+                    padSide = RunMapDefaults.ExpandedPadSide,
+                    // 페이스가 없는 1km도 자리를 지켜 다음 표시에 페이스가 밀리지 않게 한다.
+                    kilometerPaces = state.route.kilometers.map { paceText(it.paceSecPerKm) ?: noValue },
+                    tagPlacement = RunMapTagPlacement.UPPER_LEFT,
+                    showHeading = false,
+                    gesturesEnabled = true,
+                    freeView = camera.freeView,
+                ),
+            kakao = kakaoMap,
+            mapFailed = state.mapFailed,
+            onMapError = onMapError,
+            onUserMove = { view -> camera.onUserMove(view ?: camera.freeView) },
             modifier = Modifier.fillMaxSize(),
+        )
+        LearnRunRoundIconButton(
+            icon = DesignR.drawable.ic_lucide_target,
+            contentDescription = stringResource(R.string.run_map_locate),
+            onClick = camera::locate,
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = spacing.md, end = spacing.screenHorizontal)
+                    .testTag(RunScreenTags.MAP_LOCATE),
         )
         // 위쪽 상태 표시줄 아래가 지도에 묻히지 않게 흐린 띠를 둔다.
         Box(
@@ -537,6 +579,9 @@ internal fun ExpandedMap(
 }
 
 private const val TOP_FADE_ALPHA = 0.85f
+
+// "내 위치"를 누른 뒤 정확도 원을 넓게 보여 주는 시간
+private const val LOCATE_EMPHASIS_MS = 1_500L
 
 /** 7분 30초, 2분, 45초. */
 @Composable

@@ -1,13 +1,16 @@
 package com.learnrun.core.designsystem.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -19,6 +22,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -52,6 +56,7 @@ enum class LiveRouteCameraMode {
  * @param mode [LiveRouteCameraMode.FOLLOW]면 지금 위치를 가려지지 않는 영역 가운데에 두고 기본 축척으로 그린다.
  *   [LiveRouteCameraMode.FIT_ALL]이면 달린 길 전체를 여백 안에 맞춘다. [LiveRouteCameraMode.FREE]는 [freeView]를 따른다.
  * @param kilometerPaces 1km 표시마다 말풍선에 쓸 페이스 글. null이면 말풍선 없이 1km 표시 원만 그린다.
+ * @param onFreeViewChange null이 아니면 끌기·확대를 받고 움직인 화면을 넘긴다(펼친 지도). 작은 지도는 null이다.
  */
 @Composable
 fun LiveRouteTrackMap(
@@ -68,6 +73,7 @@ fun LiveRouteTrackMap(
     tagPlacement: RunMapTagPlacement = RunMapTagPlacement.ABOVE,
     showHeading: Boolean = true,
     freeView: LiveRouteFreeView = LiveRouteFreeView.NONE,
+    onFreeViewChange: ((LiveRouteFreeView) -> Unit)? = null,
 ) {
     val colors = LearnRunTheme.colors
     val palette =
@@ -89,9 +95,27 @@ fun LiveRouteTrackMap(
         val height = maxHeight.value
         val view = LiveRouteView(width, height, padTop.value, padBottom.value, padSide.value)
         val projection = remember(route, mode, view, freeView) { LiveRouteProjection.of(route, mode, view, freeView) }
+        val currentProjection by rememberUpdatedState(projection)
+        val currentView by rememberUpdatedState(view)
+        // 펼친 지도에서만 끌기·확대를 받는다. 손으로 움직이면 지금 보이는 중심과 배율을 넘겨 FREE로 바뀐다.
+        val gestures =
+            if (onFreeViewChange == null) {
+                Modifier
+            } else {
+                Modifier.pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        val p = currentProjection
+                        val v = currentView
+                        val center = p.coordinate(Offset(v.centerX - pan.x / density, v.centerY - pan.y / density))
+                        val scale = (p.scale / LiveRouteProjection.FOLLOW_SCALE * zoom).coerceIn(MIN_ZOOM, MAX_ZOOM)
+                        onFreeViewChange(LiveRouteFreeView(center, scale.toFloat()))
+                    }
+                }
+            }
         Spacer(
             Modifier
                 .matchParentSize()
+                .then(gestures)
                 .semantics {
                     this.contentDescription = description
                     role = Role.Image
@@ -162,6 +186,13 @@ internal class LiveRouteProjection(
 
     fun meters(c: RouteCoordinate): Offset =
         Offset(((c.longitude - originLon) * lonMeters).toFloat(), ((originLat - c.latitude) * METERS_PER_DEGREE).toFloat())
+
+    /** 화면 dp → 위경도. 손으로 옮긴 화면의 중심을 구할 때 쓴다. */
+    fun coordinate(screen: Offset): RouteCoordinate {
+        val mx = (screen.x - offsetX) / scale
+        val my = (screen.y - offsetY) / scale
+        return RouteCoordinate(originLat - my / METERS_PER_DEGREE, originLon + mx / lonMeters)
+    }
 
     fun screen(c: RouteCoordinate): Offset {
         val m = meters(c)
@@ -253,6 +284,10 @@ internal data class LiveRoutePalette(
             RunMapPace.WARMUP -> warmup
         }
 }
+
+// 손으로 확대·축소할 수 있는 범위(따라가기 축척 배율)
+private const val MIN_ZOOM = 0.25
+private const val MAX_ZOOM = 6.0
 
 // 선 굵기·점선 간격(dp). 가상 동네 지도(RunMap) 기본 축척의 경로 선과 같다.
 private const val LINE_WIDTH = 4.8f
