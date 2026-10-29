@@ -23,6 +23,7 @@ public class AdminUserService {
   public static final int MAX_PAGE = 10_000;
 
   private final AdminUserQuery query;
+  private final AdminActivityQuery activity;
   private final AdminAuditService audit;
 
   /** 검색 사실만 감사 로그에 남기고 검색어는 남기지 않는다. */
@@ -60,5 +61,22 @@ public class AdminUserService {
                 });
     audit.record(operator, AuditKind.VIEW_USER, userId, null);
     return detail;
+  }
+
+  /** 활동 타임라인 한 페이지. 페이지마다 VIEW_ACTIVITY로 남기고, 없는 유저는 404·실패 기록이다(FR-036·FR-037). */
+  @Transactional
+  public AdminActivityQuery.Page activity(AuthenticatedOperator operator, UUID userId, int page) {
+    if (page < 0 || page > MAX_PAGE) {
+      throw new ValidationException(
+          "page는 0 이상 " + MAX_PAGE + " 이하여야 해요.", Map.of("field", "page"));
+    }
+    if (!query.exists(userId)) {
+      audit.recordFailure(
+          operator, AuditKind.VIEW_ACTIVITY, userId, null, AdminErrorCodes.USER_NOT_FOUND);
+      throw new ApiException(HttpStatus.NOT_FOUND, AdminErrorCodes.USER_NOT_FOUND, "찾는 유저가 없어요.");
+    }
+    AdminActivityQuery.Page result = activity.find(userId, page);
+    audit.record(operator, AuditKind.VIEW_ACTIVITY, userId, null);
+    return result;
   }
 }

@@ -78,6 +78,19 @@ paths:
       responses:
         '200': {description: 유저 상세, content: {application/json: {schema: {$ref: '#/components/schemas/UserDetail'}}}}
         default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
+  /admin/users/{userId}/activity:
+    get:
+      operationId: listUserActivity
+      summary: 유저 활동 타임라인
+      description: >-
+        기존 기록에서 만든 활동을 시각 최신순 50건씩 준다(FR-036). 페이지마다 감사 로그에 VIEW_ACTIVITY로 남긴다(FR-037).
+        detail에는 상태·종류 코드만 있고 값 원본은 없다.
+      parameters:
+        - {$ref: '#/components/parameters/UserId'}
+        - {name: page, in: query, schema: {type: integer, minimum: 0, maximum: 10000, default: 0}}
+      responses:
+        '200': {description: 활동 목록, content: {application/json: {schema: {$ref: '#/components/schemas/ActivityPage'}}}}
+        default: {$ref: '../../001-foundation/contracts/openapi.yaml#/components/responses/Failure'}
   /admin/users/{userId}:revoke-sessions:
     post:
       operationId: revokeUserSessions
@@ -153,7 +166,7 @@ components:
     UserId: {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
   schemas:
     AccountStatus: {type: string, enum: [ACTIVE, DELETION_PENDING]}
-    AuditKind: {type: string, enum: [SEARCH, VIEW_USER, REVOKE_SESSIONS, REQUEST_DELETION]}
+    AuditKind: {type: string, enum: [SEARCH, VIEW_USER, VIEW_ACTIVITY, REVOKE_SESSIONS, REQUEST_DELETION]}
     Operator:
       type: object
       additionalProperties: false
@@ -188,7 +201,7 @@ components:
     UserDetail:
       type: object
       additionalProperties: false
-      required: [userId, nickname, createdAt, status, deletionRequestedAt, purgeAt, consents, stage, runs, engagement, friendCount]
+      required: [userId, nickname, createdAt, status, deletionRequestedAt, purgeAt, consents, stage, runs, engagement, friendCount, logUserHash, logUserHashStable, collected, devices]
       properties:
         userId: {type: string, format: uuid}
         nickname: {type: string}
@@ -235,6 +248,50 @@ components:
             bestStreak: {type: integer, minimum: 0}
             totalXp: {type: integer, minimum: 0}
         friendCount: {type: integer, minimum: 0}
+        logUserHash: {type: string, pattern: '^[0-9a-f]{16}$', description: 서버 로그의 userHash(FR-034)}
+        logUserHashStable: {type: boolean, description: false면 salt가 없어 재시작마다 해시가 바뀐다}
+        collected:
+          type: array
+          description: 저장한 데이터 종류별 건수와 마지막 수집 시각(FR-035). AUTH_SESSION의 count는 살아 있는 세션 수다.
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, count, lastCollectedAt]
+            properties:
+              kind: {type: string, enum: [AUTH_SESSION, RUN, CHECK_IN, MEASUREMENT, WEIGHT_RECORD, FEEDBACK_REQUEST, FRIEND_REQUEST, GOAL_CHANGE, XP_AWARD]}
+              count: {type: integer, minimum: 0}
+              lastCollectedAt: {type: [string, 'null'], format: date-time}
+        devices:
+          type: array
+          description: push 기기. 토큰은 내보내지 않는다.
+          items:
+            type: object
+            additionalProperties: false
+            required: [platform, appVersion, registeredAt, lastSeenAt]
+            properties:
+              platform: {type: string}
+              appVersion: {type: string}
+              registeredAt: {type: string, format: date-time}
+              lastSeenAt: {type: string, format: date-time}
+    ActivityEvent:
+      type: object
+      additionalProperties: false
+      required: [occurredAt, kind, detail, refId]
+      properties:
+        occurredAt: {type: string, format: date-time}
+        kind:
+          type: string
+          enum: [SIGNED_UP, DELETION_REQUESTED, SIGNED_IN, CONSENT_AGREED, CONSENT_WITHDRAWN, RUN_STARTED, MEASUREMENT, CHECK_IN, WEIGHT_RECORDED, FEEDBACK_REQUESTED, FRIEND_REQUEST_SENT, FRIEND_REQUEST_RECEIVED, FRIEND_ADDED, GOAL_CHANGED, DEVICE_REGISTERED]
+        detail: {type: [string, 'null'], description: 상태·종류 코드. 값 원본은 없다}
+        refId: {type: [string, 'null'], format: uuid, description: 관련 달리기 등 기록 ID}
+    ActivityPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, hasNext]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ActivityEvent'}, maxItems: 50}
+        page: {type: integer, minimum: 0}
+        hasNext: {type: boolean}
     ActionReason:
       type: object
       additionalProperties: false
