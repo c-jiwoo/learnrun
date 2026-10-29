@@ -1,6 +1,8 @@
 package com.learnrun.feature.tracking.engine
 
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.tracking.LiveRoute
+import com.learnrun.core.domain.tracking.LiveRouteReader
 import com.learnrun.core.domain.tracking.RunEvent
 import com.learnrun.core.domain.tracking.RunSample
 import com.learnrun.core.domain.tracking.RunSessionReader
@@ -17,11 +19,14 @@ import javax.inject.Singleton
 /**
  * 진행 중 달리기 상태 창구(research 16절). 서비스의 RunEngine이 1초마다 갱신하고 화면·007·008·013이 구독한다.
  * 같은 프로세스 안의 Flow라 프로세스가 죽으면 사라진다. 구독자는 snapshot이 null이면 observeRecovery를 본다.
+ * 달리기 화면 지도용 경로([liveRoute], 017)는 snapshot과 따로 엔진이 점을 저장할 때마다 갱신한다.
  */
 @Singleton
 class ActiveRunSessionHolder
     @Inject
-    constructor() : RunSessionReader {
+    constructor() :
+    RunSessionReader,
+        LiveRouteReader {
         private val snapshotFlow = MutableStateFlow<RunSessionSnapshot?>(null)
         private val eventFlow = MutableSharedFlow<RunEvent>(extraBufferCapacity = EVENT_BUFFER)
 
@@ -32,6 +37,14 @@ class ActiveRunSessionHolder
         override val snapshot: StateFlow<RunSessionSnapshot?> = snapshotFlow.asStateFlow()
         override val events: SharedFlow<RunEvent> = eventFlow.asSharedFlow()
         override val samples: SharedFlow<RunSample> = sampleFlow.asSharedFlow()
+
+        private val routeFlow = MutableStateFlow<LiveRoute?>(null)
+
+        override val liveRoute: StateFlow<LiveRoute?> = routeFlow.asStateFlow()
+
+        fun publishRoute(route: LiveRoute) {
+            routeFlow.value = route
+        }
 
         fun publish(snapshot: RunSessionSnapshot?) {
             snapshotFlow.value = snapshot
@@ -68,10 +81,11 @@ class ActiveRunSessionHolder
             finishedFlow.compareAndSet(runId, null)
         }
 
-        /** 달리기가 끝나면 snapshot을 비운다. 아직 알리지 못한 버린 샘플 수가 있으면 먼저 알린다. */
+        /** 달리기가 끝나면 snapshot과 경로를 비운다. 아직 알리지 못한 버린 샘플 수가 있으면 먼저 알린다. */
         fun clear() {
             if (dropped > 0) eventFlow.tryEmit(RunEvent.SamplesDropped(dropped))
             snapshotFlow.value = null
+            routeFlow.value = null
             dropped = 0
         }
 

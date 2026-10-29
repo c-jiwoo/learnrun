@@ -445,7 +445,8 @@ private fun RunMapHeader(
     streak: Streak?,
     view: RunView,
 ) {
-    val dot = if (view == RunView.LOST) RunMapDot.LOST else mapDotOf(snapshot)
+    // 경로(017 LiveRouteReader)는 US1에서 연결한다. 그 전에는 snapshot의 신호 불량만 본다.
+    val dot = runMapDot(snapshot, current = null, locationLost = view == RunView.LOST)
     val moving = clock(streak?.currentMs ?: snapshot.movingMs)
     val tag =
         when {
@@ -484,15 +485,6 @@ private fun RunMapHeader(
         modifier = Modifier.fillMaxWidth().height(LearnRunTheme.sizes.runMap),
     )
 }
-
-private fun mapDotOf(snapshot: RunSessionSnapshot): RunMapDot =
-    when {
-        snapshot.state == RunSessionState.PREPARING -> RunMapDot.SEARCH
-        snapshot.state == RunSessionState.PAUSED -> if (snapshot.pauseKind == PauseKind.AUTO) RunMapDot.AUTO_PAUSE else RunMapDot.PAUSE
-        snapshot.signalLost -> RunMapDot.WEAK
-        snapshot.goalCompleted -> RunMapDot.GOAL
-        else -> RunMapDot.RUN
-    }
 
 /** 연속 구간 진행. 시간 축 달리기에서만 구한다. */
 internal class Streak(
