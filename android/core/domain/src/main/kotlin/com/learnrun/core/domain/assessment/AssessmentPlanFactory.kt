@@ -18,21 +18,25 @@ import com.learnrun.core.domain.model.run.RunStartSnapshot
 import com.learnrun.core.domain.model.stage.AssessmentConfiguration
 import com.learnrun.core.domain.model.stage.MeasurementType
 import com.learnrun.core.domain.model.stage.StageState
+import com.learnrun.core.domain.stage.ProfileStageTarget
 
 /**
  * 측정 시작 때 구성·종료 목표·안전 상한·음성 일정을 확정한다(FR-001·002, research R2·R3).
  * 005 측정 모드 시작 화면이 안내 카드와 run 시작 값을 만들 때 부른다.
  */
 object AssessmentPlanFactory {
-    /** [stage]가 없으면 첫 측정, 있으면 재측정이다. 축·경험이 없으면 Validation(REQUIRED)이다. */
+    /**
+     * [stage]가 없으면 첫 측정, 있으면 재측정이다. 축·경험이 없으면 Validation(REQUIRED)이다.
+     * 프로필 축은 [ProfileStageTarget]으로 읽는다. 체중 줄이기는 목표 없는 이어 달리는 시간 측정이다.
+     */
     fun create(
         profile: UserProfile,
         stage: StageState?,
     ): DomainResult<AssessmentPlan> {
-        val axis = profile.axis ?: return validationFailure(ValidationCodes.REQUIRED, "axis")
-        if (axis == Axis.WEIGHT) return validationFailure(ValidationCodes.NOT_ALLOWED, "axis")
+        val target = ProfileStageTarget.of(profile) ?: return validationFailure(ValidationCodes.REQUIRED, "axis")
+        val axis = target.axis
         val experience = profile.experience ?: return validationFailure(ValidationCodes.REQUIRED, "experience")
-        if (axis == Axis.RECORD && profile.targetDistanceMeters == null) {
+        if (axis == Axis.RECORD && target.targetDistanceMeters == null) {
             return validationFailure(ValidationCodes.REQUIRED, "targetDistanceMeters")
         }
         val configuration = if (experience == Experience.NEW) AssessmentConfiguration.WALK_RUN else AssessmentConfiguration.COMFORTABLE
@@ -44,13 +48,13 @@ object AssessmentPlanFactory {
             } else {
                 AssessmentRules.SAFETY_LIMIT_OTHER_MS
             }
-        val goal = snapshotGoal(axis, profile.goal, profile.targetDistanceMeters)
+        val goal = snapshotGoal(axis, target.goal, target.targetDistanceMeters)
         return DomainResult.Success(
             plan(
                 type = if (stage == null) MeasurementType.FIRST else MeasurementType.REASSESSMENT,
                 configuration = configuration,
                 axis = axis,
-                targetDistanceMeters = if (axis == Axis.RECORD) profile.targetDistanceMeters else null,
+                targetDistanceMeters = if (axis == Axis.RECORD) target.targetDistanceMeters else null,
                 goal = goal,
                 safetyLimitMs = safetyLimitMs,
             ),
@@ -81,8 +85,12 @@ object AssessmentPlanFactory {
             safetyLimitMs = snapshot.safetyLimitMs ?: AssessmentRules.SAFETY_LIMIT_OTHER_MS,
         )
 
-    /** 프로필의 지금 축·목표를 측정·추천에 쓰는 목표로 바꾼다(research R3 표). 축이 없으면 null. */
-    fun goalOf(profile: UserProfile): Goal? = profile.axis?.let { snapshotGoal(it, profile.goal, profile.targetDistanceMeters) }
+    /**
+     * 프로필의 지금 축·목표를 측정·추천에 쓰는 목표로 바꾼다(research R3 표). 축이 없으면 null.
+     * 체중 줄이기는 [ProfileStageTarget]대로 목표 없는 이어 달리는 시간이라 null이다.
+     */
+    fun goalOf(profile: UserProfile): Goal? =
+        ProfileStageTarget.of(profile)?.let { snapshotGoal(it.axis, it.goal, it.targetDistanceMeters) }
 
     private fun plan(
         type: MeasurementType,
@@ -107,7 +115,7 @@ object AssessmentPlanFactory {
         )
     }
 
-    // research R3 표. WEIGHT는 프로필 목표를 그대로 두되 종료 목표로는 쓰지 않는다.
+    // research R3 표. 새 계획에는 WEIGHT가 오지 않는다. WEIGHT 분기는 이전 체중 목표로 시작한 run을 fromStart로 다시 읽을 때만 쓴다.
     private fun snapshotGoal(
         axis: Axis,
         profileGoal: Goal?,
