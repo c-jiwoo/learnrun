@@ -2,6 +2,7 @@ package com.learnrun.app.simulator
 
 import android.os.SystemClock
 import com.learnrun.app.simulator.judge.ComparisonMode
+import com.learnrun.app.simulator.judge.ComparisonReason
 import com.learnrun.app.simulator.judge.ExecutionJudge
 import com.learnrun.app.simulator.judge.ExecutionJudgement
 import com.learnrun.app.simulator.judge.LoggedEvent
@@ -10,7 +11,9 @@ import com.learnrun.app.simulator.server.ObservationPublisher
 import com.learnrun.app.simulator.server.ObservationStream
 import com.learnrun.app.simulator.server.PlaybackView
 import com.learnrun.app.simulator.storage.ExecutionLogStore
+import com.learnrun.app.simulator.storage.InitialDataIds
 import com.learnrun.app.simulator.storage.InitialDataSeeder
+import com.learnrun.app.simulator.storage.OperationalBackup
 import com.learnrun.app.simulator.storage.SimulatorStorage
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.domain.common.DomainError
@@ -20,8 +23,12 @@ import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
 import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.model.run.RunKind
+import com.learnrun.core.domain.model.run.RunRecord
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceTicket
@@ -35,8 +42,10 @@ import com.learnrun.core.simulator.control.RunnerControl
 import com.learnrun.core.simulator.input.InputGenerator
 import com.learnrun.core.simulator.input.InputTick
 import com.learnrun.core.simulator.inputs.SwitchableTrackingInputs
+import com.learnrun.core.simulator.scenario.CanonicalJson
 import com.learnrun.core.simulator.scenario.Capability
 import com.learnrun.core.simulator.scenario.Scenario
+import com.learnrun.core.simulator.scenario.ScenarioClockShift
 import com.learnrun.core.simulator.scenario.ScenarioExporter
 import com.learnrun.core.simulator.scenario.ScenarioParser
 import com.learnrun.core.simulator.time.VirtualTimeline
@@ -67,6 +76,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.io.IOException
+import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers as CoroutineDispatchers
 
@@ -84,6 +94,9 @@ import kotlinx.coroutines.Dispatchers as CoroutineDispatchers
  * - 끝난 실행도 마지막 하나는 조작 이력 내보내기(T063)를 위해 남겨 둔다.
  * - 끝나면(완료·중단·실패) 가상 입력을 걷고 운영 저장 공간으로 돌아간다. 관찰 스트림과 실행 로그는 남겨 웹에서 결과를 볼 수 있다.
  * - 강제 종료 뒤에는 [recover]로 끊긴 실행의 저장 공간을 다시 열고 006 복구 선택을 기다린다(T064, [SimulatorRecovery]).
+ * - 반영 모드(REFLECT, T104)는 테스트 저장 공간 대신 운영 계정 DB에 기록한다. 준비 순서는 data-model 8절이다:
+ *   (server) 전송 확인 → 가상 시계 이동 → 백업([OperationalBackup]) → (SCENARIO) 새 ID로 바꾼 initialData 복원 → 가상 입력 → 앱 run 시작.
+ *   백업 뒤 단계가 실패하면 FAILED로 끝내고 자동으로 되돌리지 않는다. "지금 계정 상태"(CURRENT_ACCOUNT)는 복원·시작 조건 비교를 건너뛴다.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SimulatorSession(
@@ -106,8 +119,35 @@ class SimulatorSession(
     private val fatigueSignals: Flow<FatigueSignal> = emptyFlow(),
     /** 판정용 종료 기록을 읽는다. 없으면 record 항목은 판정 불가다. */
     private val runs: RunRepository? = null,
+    /** 반영 모드에 필요한 것. 없으면 반영 모드로 시작하지 않는다. */
+    private val reflect: ReflectSupport? = null,
 ) {
     enum class State { DISABLED, READY, PREPARING, RECOVERY_WAIT, PLAYING, PAUSED, COMPLETED, STOPPED, FAILED }
+
+    /** 실행 기록을 둘 곳(FR-024·029). TEST는 실행별 테스트 저장 공간, REFLECT는 운영 계정 DB다. */
+    enum class StorageMode { TEST, REFLECT }
+
+    /** 반영 모드의 시작 상태(FR-033). CURRENT_ACCOUNT는 initialData를 복원하지 않고 지금 계정 그대로 시작한다. */
+    enum class StartState { SCENARIO, CURRENT_ACCOUNT }
+
+    data class RunOptions(
+        val storageMode: StorageMode = StorageMode.TEST,
+        val startState: StartState = StartState.SCENARIO,
+        // server flavor 반영 모드는 서버 전송 확인이 있어야 시작한다(FR-034).
+        val serverTransferAcknowledged: Boolean = false,
+        // 되돌리지 않은 백업을 덮어써도 된다는 확인.
+        val overwriteBackup: Boolean = false,
+    )
+
+    class ReflectSupport(
+        val backup: OperationalBackup,
+        val serverFlavor: Boolean,
+        val now: () -> Instant,
+        val elapsedRealtimeNanos: () -> Long,
+        val bootCount: () -> Int,
+        val profiles: ProfileRepository,
+        val plans: TodayRunPlanReader,
+    )
 
     data class Status(
         val state: State,
@@ -120,6 +160,8 @@ class SimulatorSession(
         val comparison: ComparisonMode = ComparisonMode.Enabled,
         // 실행이 끝난 뒤의 기대 결과 판정. 판정 전이면 null이다(T089).
         val judgement: ExecutionJudgement? = null,
+        val storageMode: StorageMode = StorageMode.TEST,
+        val startState: StartState = StartState.SCENARIO,
     ) {
         val running: Boolean get() = state == State.PLAYING || state == State.PAUSED
     }
@@ -185,6 +227,7 @@ class SimulatorSession(
         comparison: ComparisonMode = ComparisonMode.Enabled,
         // 누가 시작했는지(APP/WEB). 웹 시작은 WebExecutionControl을 거친다.
         origin: String = ObservationPublisher.ORIGIN_APP,
+        options: RunOptions = RunOptions(),
     ): Status =
         mutex.withLock {
             val current = statusFlow.value.state
@@ -196,9 +239,29 @@ class SimulatorSession(
                 return@withLock statusFlow.value
             }
             val simulationId = UUID.randomUUID().toString()
-            statusFlow.value = Status(State.PREPARING, simulationId, scenario.name, speed, 0, scenario.endAtMs, comparison = comparison)
+            // 지금 계정 상태로 시작하면 시작 조건이 시나리오와 달라 기대 결과와 비교하지 않는다.
+            val compared =
+                if (options.startState ==
+                    StartState.CURRENT_ACCOUNT
+                ) {
+                    comparison.with(ComparisonReason.CurrentAccount)
+                } else {
+                    comparison
+                }
+            statusFlow.value =
+                Status(
+                    State.PREPARING,
+                    simulationId,
+                    scenario.name,
+                    speed,
+                    0,
+                    scenario.endAtMs,
+                    comparison = compared,
+                    storageMode = options.storageMode,
+                    startState = options.startState,
+                )
             try {
-                prepare(scenario, source, simulationId, speed, comparison, origin)
+                prepare(scenario, source, simulationId, speed, compared, origin, options)
             } catch (e: Exception) {
                 fail("준비하지 못했다: ${e.message}")
             }
@@ -212,26 +275,37 @@ class SimulatorSession(
         speed: Int,
         comparison: ComparisonMode,
         origin: String,
+        options: RunOptions,
     ) {
         // 앱에서 실시간 조작하는 실행은 1초 이하 간격만 받는다(web-protocol 3절).
         if (scenario.inputIntervalMs > MAX_APP_INTERVAL_MS) return fail("앱 재생은 inputIntervalMs ${MAX_APP_INTERVAL_MS}ms 이하만 된다")
-        storage.enter(simulationId, fresh = true)
-        recovery?.mark(SimulatorRecovery.Marker(simulationId, scenario.scenarioId))
-        when (val restored = seeder.restore(scenario)) {
-            is DomainResult.Failure -> return fail("초기 데이터를 복원하지 못했다: ${restored.error}")
-            is DomainResult.Success -> Unit
-        }
+        val prepared =
+            when (options.storageMode) {
+                StorageMode.REFLECT -> {
+                    prepareReflect(scenario, simulationId, options) ?: return
+                }
+
+                StorageMode.TEST -> {
+                    if (options.startState == StartState.CURRENT_ACCOUNT) return fail("지금 계정 상태로 시작은 본 앱에 반영할 때만 된다")
+                    storage.enter(simulationId, fresh = true)
+                    recovery?.mark(SimulatorRecovery.Marker(simulationId, scenario.scenarioId))
+                    when (val restored = seeder.restore(scenario)) {
+                        is DomainResult.Failure -> return fail("초기 데이터를 복원하지 못했다: ${restored.error}")
+                        is DomainResult.Success -> scenario
+                    }
+                }
+            }
         val userId = databases.currentUserId() ?: return fail("로그인한 계정이 없다")
         val runId = Id(UUID.randomUUID())
         val record =
-            when (val decoded = SimulatorStart.record(scenario, runId, userId)) {
+            when (val decoded = SimulatorStart.record(prepared, runId, userId)) {
                 is DomainResult.Success -> decoded.value
                 is DomainResult.Failure -> return fail("시작 조건을 읽지 못했다: ${decoded.error}")
             }
         // 시작 전에 가상 입력·시계를 설치해 앱 run이 시나리오 시작 시각에 시작하게 한다.
         val run =
             build(
-                scenario,
+                prepared,
                 source,
                 simulationId,
                 speed,
@@ -239,26 +313,15 @@ class SimulatorSession(
                 startAtMs = 0,
                 comparison = comparison,
                 origin = origin,
+                options = options,
             )
-
-        val request = SimulatorStart.startRequest(scenario, record, runId)
-        val policyInput =
-            when (val input = SimulatorStart.policyInput(scenario, record.kind)) {
-                is DomainResult.Success -> input.value
-                is DomainResult.Failure -> return fail("정책 입력을 읽지 못했다: ${input.error}")
-            }
-        when (val prepared = stages.prepareStart(request)) {
-            is DomainResult.Failure -> {
-                return fail("시작을 준비하지 못했다: ${prepared.error}")
-            }
-
-            is DomainResult.Success -> {
-                val mismatches = SimulatorStart.startMismatches(record, prepared.value)
-                if (mismatches.isNotEmpty()) return fail("앱 시작 조건이 시나리오와 다르다: ${mismatches.joinToString()}")
-            }
-        }
+        val start =
+            when (options.startState) {
+                StartState.SCENARIO -> scenarioStart(prepared, record, runId)
+                StartState.CURRENT_ACCOUNT -> currentAccountStart(prepared, record, runId)
+            } ?: return
         observe(run)
-        when (val started = controller.start(RunStartRequest(request, policyInput))) {
+        when (val started = controller.start(start)) {
             is DomainResult.Failure -> {
                 val error = started.error as? DomainError.Validation
                 // 화면에 보이는 달리기는 시작 전에 걸렀다. 여기 오면 snapshot 없이 엔진만 남은 달리기다.
@@ -276,6 +339,114 @@ class SimulatorSession(
         play(run)
     }
 
+    /**
+     * 반영 모드 준비(data-model 8절). 전송 확인 → 가상 시계 이동 → 백업 → 복구 표식 → (SCENARIO) 새 ID로 바꾼 initialData 복원.
+     * 실패하면 이유를 남기고 null이다. 백업 뒤 실패는 되돌리지 않고 화면의 되돌리기에 맡긴다.
+     */
+    private suspend fun prepareReflect(
+        scenario: Scenario,
+        simulationId: String,
+        options: RunOptions,
+    ): Scenario? {
+        val support = reflect ?: return failed("이 빌드에서는 본 앱 반영 모드를 쓸 수 없다")
+        if (support.serverFlavor && !options.serverTransferAcknowledged) return failed(SERVER_TRANSFER_UNCONFIRMED)
+        val userId = databases.currentUserId() ?: return failed("로그인한 계정이 없다")
+        val shifted =
+            when (
+                val result =
+                    ScenarioClockShift.shift(
+                        scenario,
+                        support.now(),
+                        support.elapsedRealtimeNanos(),
+                        support.bootCount(),
+                        shiftInitialData = options.startState == StartState.SCENARIO,
+                    )
+            ) {
+                is ScenarioClockShift.Result.Rejected -> return failed(result.reason)
+                is ScenarioClockShift.Result.Shifted -> result.scenario
+            }
+        val prepared =
+            if (options.startState == StartState.SCENARIO) {
+                val renumbered = InitialDataIds.renumber(shifted.initialData, userId)
+                shifted.copy(initialData = renumbered, baseline = shifted.baseline.copy(initialDataHash = CanonicalJson.sha256(renumbered)))
+            } else {
+                shifted
+            }
+        when (val made = support.backup.create(userId, simulationId, options.overwriteBackup)) {
+            is OperationalBackup.Outcome.Rejected -> return failed(made.message)
+            is OperationalBackup.Outcome.Done -> Unit
+        }
+        recovery?.mark(SimulatorRecovery.Marker(simulationId, scenario.scenarioId, StorageMode.REFLECT, options.startState, prepared.clock))
+        if (options.startState == StartState.SCENARIO) {
+            val restored = seeder.restore(prepared)
+            if (restored is DomainResult.Failure) return failed("초기 데이터를 복원하지 못했다: ${restored.error}. $RESTORE_HINT")
+        }
+        return prepared
+    }
+
+    // 시나리오 시작 조건으로 시작한다. 앱이 준비한 시작 조건이 시나리오와 다르면 거절한다.
+    private suspend fun scenarioStart(
+        scenario: Scenario,
+        record: RunRecord,
+        runId: Id,
+    ): RunStartRequest? {
+        val request = SimulatorStart.startRequest(scenario, record, runId)
+        val policyInput =
+            when (val input = SimulatorStart.policyInput(scenario, record.kind)) {
+                is DomainResult.Success -> input.value
+                is DomainResult.Failure -> return failed("정책 입력을 읽지 못했다: ${input.error}")
+            }
+        when (val prepared = stages.prepareStart(request)) {
+            is DomainResult.Failure -> {
+                return failed("시작을 준비하지 못했다: ${prepared.error}")
+            }
+
+            is DomainResult.Success -> {
+                val mismatches = SimulatorStart.startMismatches(record, prepared.value)
+                if (mismatches.isNotEmpty()) return failed("앱 시작 조건이 시나리오와 다르다: ${mismatches.joinToString()}")
+            }
+        }
+        return RunStartRequest(request, policyInput)
+    }
+
+    // 지금 계정 상태로 앱 시작 준비 경로를 따라 시작한다(T105). 시작 조건은 앱이 준비한 값을 그대로 쓴다.
+    private suspend fun currentAccountStart(
+        scenario: Scenario,
+        record: RunRecord,
+        runId: Id,
+    ): RunStartRequest? {
+        val support = reflect ?: return failed("이 빌드에서는 본 앱 반영 모드를 쓸 수 없다")
+        val profile = withTimeoutOrNull(READ_MS) { support.profiles.observe().first() } ?: return failed("계정 프로필을 읽지 못했다")
+        val stage = withTimeoutOrNull(READ_MS) { stages.observe().first() }
+        val plan = if (record.kind == RunKind.ASSESSMENT) null else withTimeoutOrNull(READ_MS) { support.plans.observe().first() }
+        val request =
+            when (
+                val built =
+                    SimulatorStart.currentAccountRequest(
+                        scenario,
+                        record.kind,
+                        record.mode,
+                        profile,
+                        stage,
+                        plan,
+                        scenario.clock.startedAt.toInstant(),
+                    )
+            ) {
+                is DomainResult.Success -> built.value
+                is DomainResult.Failure -> return failed("지금 계정 상태로 ${record.kind} 달리기를 준비하지 못했다: ${built.error}")
+            }
+        val start = request.start.copy(runId = runId)
+        return when (val prepared = stages.prepareStart(start)) {
+            is DomainResult.Failure -> failed("시작을 준비하지 못했다: ${prepared.error}")
+            is DomainResult.Success -> RunStartRequest(start.copy(startSnapshot = prepared.value), request.policyInput)
+        }
+    }
+
+    private suspend fun <T> failed(message: String): T? {
+        fail(message)
+        return null
+    }
+
     // 실행 하나의 시간원·입력 생성기·관찰 스트림·명령 처리기를 만들고 가상 입력을 설치한다. [startAtMs]까지의 입력은 버린다.
     private fun build(
         scenario: Scenario,
@@ -286,6 +457,7 @@ class SimulatorSession(
         startAtMs: Long,
         comparison: ComparisonMode = ComparisonMode.Enabled,
         origin: String = ObservationPublisher.ORIGIN_APP,
+        options: RunOptions = RunOptions(),
     ): Active {
         val timeline = VirtualTimeline(scenario.clock, startAtMs = startAtMs, initialSpeed = speed)
         val generator = InputGenerator(scenario, watchEnabled)
@@ -302,6 +474,8 @@ class SimulatorSession(
                 sink = log::append,
                 comparison = comparison,
                 origin = origin,
+                storageMode = options.storageMode.name,
+                startState = options.startState.name,
             )
         val run = Active(scenario, source, simulationId, timeline, publisher, log, watchEnabled, control, comparison)
         run.commands =
@@ -361,7 +535,17 @@ class SimulatorSession(
             require(speed in ScenarioParser.SPEEDS) { "배속은 1, 10, 60 중 하나다" }
             val marker = recovery?.pending()
             val simulationId = UUID.randomUUID().toString()
-            statusFlow.value = Status(State.PREPARING, simulationId, scenario.name, speed, 0, scenario.endAtMs)
+            statusFlow.value =
+                Status(
+                    State.PREPARING,
+                    simulationId,
+                    scenario.name,
+                    speed,
+                    0,
+                    scenario.endAtMs,
+                    storageMode = marker?.storageMode ?: StorageMode.TEST,
+                    startState = marker?.startState ?: StartState.SCENARIO,
+                )
             try {
                 when {
                     marker == null -> {
@@ -389,14 +573,34 @@ class SimulatorSession(
         if (scenario.inputIntervalMs > MAX_APP_INTERVAL_MS) return fail("앱 재생은 inputIntervalMs ${MAX_APP_INTERVAL_MS}ms 이하만 된다")
         val resumeAtMs = scenario.recovery!!.resumeAtMs
         // 신규 실행과 달리 지우거나 초기 데이터를 다시 넣지 않는다. 006이 남긴 기록만 읽는다.
-        storage.enter(marker.namespace, fresh = false)
+        // 반영 실행은 운영 DB에 남았으므로 저장 공간을 바꾸지 않고, 시작 때 옮긴 시계로 이어 간다.
+        val resumed =
+            when (marker.storageMode) {
+                StorageMode.REFLECT -> {
+                    marker.clock?.let { scenario.copy(clock = it) } ?: return fail("반영 실행 표식에 옮긴 시계가 없다")
+                }
+
+                StorageMode.TEST -> {
+                    storage.enter(marker.namespace, fresh = false)
+                    scenario
+                }
+            }
         val userId = databases.currentUserId() ?: return fail("로그인한 계정이 없다")
         val record =
-            when (val decoded = SimulatorStart.record(scenario, Id(UUID.randomUUID()), userId)) {
+            when (val decoded = SimulatorStart.record(resumed, Id(UUID.randomUUID()), userId)) {
                 is DomainResult.Success -> decoded.value
                 is DomainResult.Failure -> return fail("시작 조건을 읽지 못했다: ${decoded.error}")
             }
-        val run = build(scenario, source, simulationId, speed, record.mode == RunMode.PHONE_WATCH, startAtMs = resumeAtMs)
+        val run =
+            build(
+                resumed,
+                source,
+                simulationId,
+                speed,
+                record.mode == RunMode.PHONE_WATCH,
+                startAtMs = resumeAtMs,
+                options = RunOptions(marker.storageMode, marker.startState),
+            )
         run.recovering = true
         // 가상 시계가 재개 시각에 있는 채로 006이 공백을 잰다.
         checkRecovery()
@@ -608,6 +812,22 @@ class SimulatorSession(
             controller.finish(FinishReason.USER)
         }
 
+    /** 지금 계정의 반영 전 백업. 반영 모드가 없거나 로그인 전이면 null이다. */
+    fun backupInfo(): OperationalBackup.Info? = databases.currentUserId()?.let { reflect?.backup?.info(it) }
+
+    /** 반영 전 백업으로 되돌린다(FR-031). 시뮬레이터 실행 중에는 하지 않는다. */
+    suspend fun restoreBackup(): OperationalBackup.Outcome =
+        mutex.withLock {
+            val backup = reflect?.backup ?: return@withLock OperationalBackup.Outcome.Rejected(OperationalBackup.NO_BACKUP, "반영 모드를 쓸 수 없다")
+            if (statusFlow.value.state !in RESTARTABLE) {
+                return@withLock OperationalBackup.Outcome.Rejected(OperationalBackup.BUSY, "시뮬레이터 실행 중에는 되돌리지 않는다")
+            }
+            val userId =
+                databases.currentUserId()
+                    ?: return@withLock OperationalBackup.Outcome.Rejected(OperationalBackup.NOT_SIGNED_IN, "로그인한 계정이 없다")
+            backup.restore(userId)
+        }
+
     private suspend fun finished(run: Active) =
         withContext(NonCancellable) {
             if (active !== run) return@withContext
@@ -688,7 +908,13 @@ class SimulatorSession(
 
         // 판정용 종료 기록을 기다리는 실제 시간. 넘기면 record 항목은 판정 불가로 둔다.
         private const val JUDGE_READ_MS = 2_000L
+
+        // 지금 계정 상태(프로필·스테이지·오늘 계획)를 읽는 실제 시간.
+        private const val READ_MS = 2_000L
         private val RESTARTABLE = setOf(State.READY, State.COMPLETED, State.STOPPED, State.FAILED)
+
+        const val SERVER_TRANSFER_UNCONFIRMED = "서버 빌드에서 본 앱에 반영하면 서버 계정까지 전송된다. 전송을 확인한 뒤 시작한다."
+        private const val RESTORE_HINT = "백업은 남아 있어 되돌리기로 반영 전 상태로 돌아갈 수 있다"
 
         const val APP_RUN_ACTIVE = "본 앱 달리기가 진행 중이라 시작하지 않았다. 그 달리기를 끝낸 뒤 다시 시작한다."
         const val APP_RUN_LEFT_OVER = "앱에 끝나지 않은 달리기가 남아 있어 시작하지 못했다. 앱을 완전히 종료하고 LearnRun을 먼저 연 뒤 다시 시작한다."
@@ -697,6 +923,12 @@ class SimulatorSession(
         private val ENDED_STATE = State.COMPLETED.name
     }
 }
+
+private fun ComparisonMode.with(reason: ComparisonReason): ComparisonMode =
+    when (this) {
+        ComparisonMode.Enabled -> ComparisonMode.Disabled(listOf(reason))
+        is ComparisonMode.Disabled -> if (reason in reasons) this else ComparisonMode.Disabled(reasons + reason)
+    }
 
 /** 실행 로그를 보관하는 곳. */
 fun executionLogRoot(filesDir: File): File = File(filesDir, "simulator/executions")

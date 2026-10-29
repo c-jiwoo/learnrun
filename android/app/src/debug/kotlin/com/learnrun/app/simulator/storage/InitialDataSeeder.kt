@@ -21,10 +21,12 @@ import com.learnrun.core.domain.port.Patch
 import com.learnrun.core.domain.port.ProfilePatch
 import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.stage.LadderIds
 import com.learnrun.core.domain.stage.model.AppliedProfileGoal
 import com.learnrun.core.domain.stage.model.LadderSource
 import com.learnrun.core.domain.stage.model.StageLadder
 import com.learnrun.core.simulator.scenario.Scenario
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -65,7 +67,16 @@ class InitialDataSeeder
                         is DomainResult.Success -> decoded.value.profile
                         is DomainResult.Failure -> return decoded
                     }
-                profiles.patch(restored.toPatch()).let { if (it is DomainResult.Failure) return it }
+                val patched = profiles.patch(restored.toPatch())
+                if (patched is DomainResult.Failure) {
+                    // 반영 모드로 스테이지가 있는 운영 계정에 복원하면 주간 횟수는 예약으로만 바뀐다(001 RESERVATION_REQUIRED).
+                    // 나머지 값만 덮어쓰고, 주간 횟수가 시나리오와 다르면 시나리오 초기 상태를 만들 수 없어 멈춘다.
+                    val error = patched.error as? DomainError.Validation
+                    if (error?.code != RESERVATION_REQUIRED || error.field != "weeklyFrequency") return patched
+                    profiles.patch(restored.toPatch().copy(weeklyFrequency = Patch.Keep)).let { if (it is DomainResult.Failure) return it }
+                    val current = profiles.observe().first().weeklyFrequency
+                    if (current != restored.weeklyFrequency) return failure("profile.weeklyFrequency")
+                }
             }
 
             val stage = data["stage"] as? JsonObject ?: return DomainResult.Success(Unit)
@@ -98,6 +109,10 @@ class InitialDataSeeder
 
         private fun failure(field: String): DomainResult<Nothing> = DomainResult.Failure(DomainError.Validation("initialData.$field"))
 
+        private companion object {
+            const val RESERVATION_REQUIRED = "RESERVATION_REQUIRED"
+        }
+
         private fun UserProfile.toPatch(): ProfilePatch =
             ProfilePatch(
                 experience = Patch.Set(experience),
@@ -116,6 +131,60 @@ class InitialDataSeeder
                 friendNotificationPublic = Patch.Set(friendNotificationPublic),
             )
     }
+
+/**
+ * 반영 모드로 시나리오 초기 상태를 복원할 때 initialData의 측정·사다리 예약·이력·목표 변경 ID를 실행마다 새로 매긴다(T104, research §14).
+ * 같은 시나리오를 여러 번 반영해도 앞선 행을 덮어쓰지 않고 따로 쌓이게 한다. 사다리 ID는 004 규칙대로 계정과 바뀐 기준 ID로 다시 계산한다.
+ * 서로 참조하는 ID(스테이지 assessmentId·ladderId, 시작 조건 ladderId 등)는 같은 대응표로 함께 바꾼다. 사용자 ID는 바꾸지 않는다.
+ */
+object InitialDataIds {
+    fun renumber(
+        data: JsonObject,
+        userId: Id,
+        newId: () -> UUID = UUID::randomUUID,
+    ): JsonObject {
+        val stage = data["stage"] as? JsonObject ?: return data
+        val foundation = stage["foundation"] as? JsonObject
+        val ladders = (stage["ladders"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        val mapping = linkedMapOf<String, String>()
+
+        fun map(value: String?) {
+            if (value != null && value !in mapping) mapping[value] = newId().toString()
+        }
+        listOf("measurements", "ladderReservations", "ladderHistory", "goalChanges").forEach { key ->
+            (foundation?.get(key) as? JsonArray).orEmpty().filterIsInstance<JsonObject>().forEach {
+                map(it.text("id"))
+                map(it.text("runId"))
+            }
+        }
+        ladders.forEach { ladder ->
+            listOf("ladderReservationId", "goalChangeReservationId", "profileChangeId", "basisMeasurementId", "basisRunId")
+                .forEach { map(ladder.text(it)) }
+        }
+        ladders.forEach { ladder ->
+            val old = ladder.text("id") ?: return@forEach
+            val basis =
+                when (ladder.text("source")?.let(LadderSource::valueOf)) {
+                    LadderSource.GOAL_CHANGE -> ladder.text("goalChangeReservationId") ?: ladder.text("profileChangeId")
+                    else -> ladder.text("ladderReservationId")
+                } ?: return@forEach
+            mapping[old] = LadderIds.create(userId, Id(UUID.fromString(mapping.getValue(basis)))).toString()
+        }
+        return replace(data, mapping) as JsonObject
+    }
+
+    private fun replace(
+        element: JsonElement,
+        mapping: Map<String, String>,
+    ): JsonElement =
+        when (element) {
+            is JsonObject -> JsonObject(element.mapValues { (_, value) -> replace(value, mapping) })
+            is JsonArray -> JsonArray(element.map { replace(it, mapping) })
+            is JsonPrimitive -> if (element.isString) mapping[element.content]?.let(::JsonPrimitive) ?: element else element
+        }
+
+    private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+}
 
 /**
  * 004 StageLadder의 시나리오 JSON(scenario-format 초기 데이터). 001 wire DTO가 없어 004 data-model §1 이름을 그대로 쓴다.

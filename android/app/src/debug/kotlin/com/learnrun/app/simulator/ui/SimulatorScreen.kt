@@ -426,6 +426,7 @@ private fun ComparisonReason.label(): String =
     when (this) {
         is ComparisonReason.RunnerEdited -> "러너 값 변경(${fields.joinToString { runnerFieldLabel(it) }})"
         ComparisonReason.PreparedCourse -> "준비 코스 사용"
+        ComparisonReason.CurrentAccount -> "지금 계정 상태로 시작"
     }
 
 // RunnerEdited.fields는 웹 계약 값이라 그대로 두고, 화면에는 러너 카드와 같은 이름으로 보인다.

@@ -2,6 +2,8 @@ package com.learnrun.app.simulator.di
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.os.SystemClock
+import android.provider.Settings
 import com.learnrun.app.BuildConfig
 import com.learnrun.app.simulator.SimulatorRecovery
 import com.learnrun.app.simulator.SimulatorSession
@@ -18,8 +20,10 @@ import com.learnrun.app.simulator.storage.SimulatorStorage
 import com.learnrun.app.simulator.ui.AppBaseline
 import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.domain.model.run.FatigueSignal
+import com.learnrun.core.domain.port.ProfileRepository
 import com.learnrun.core.domain.port.RunRepository
 import com.learnrun.core.domain.port.StageRepository
+import com.learnrun.core.domain.stage.TodayRunPlanReader
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.VoiceGuidance
@@ -47,6 +51,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.io.FileNotFoundException
+import java.time.Instant
 import javax.inject.Singleton
 
 /** 015 시뮬레이터 debug 바인딩(T044). 세션·저장소·로그는 앱 하나에 하나씩이고, 서버는 화면에서 켤 때마다 새로 만든다. */
@@ -75,6 +80,9 @@ object SimulatorModule {
         voiceQueue: VoiceGuidanceQueue,
         @FatigueSignals fatigueSignals: SharedFlow<FatigueSignal>,
         runs: RunRepository,
+        backup: OperationalBackup,
+        profiles: ProfileRepository,
+        plans: TodayRunPlanReader,
     ): SimulatorSession =
         SimulatorSession(
             storage,
@@ -90,6 +98,16 @@ object SimulatorModule {
             voiceRequests = voiceQueue.requests,
             fatigueSignals = fatigueSignals,
             runs = runs,
+            reflect =
+                SimulatorSession.ReflectSupport(
+                    backup = backup,
+                    serverFlavor = BuildConfig.FLAVOR == "server",
+                    now = Instant::now,
+                    elapsedRealtimeNanos = SystemClock::elapsedRealtimeNanos,
+                    bootCount = { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) },
+                    profiles = profiles,
+                    plans = plans,
+                ),
         )
 
     /** 반영 모드 백업(T103). 시뮬레이터 실행 상태는 SimulatorSession이 막고, 여기서는 본 앱 달리기와 테스트 저장 공간만 본다. */
