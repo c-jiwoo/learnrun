@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
  * 007이 저장한 `intervals`의 시작·끝과 같은지 본다(FR-020·FR-023).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], application = android.app.Application::class)
 class IntervalResultSlotTest {
     @get:Rule
     val compose = createComposeRule()

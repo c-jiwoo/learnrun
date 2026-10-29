@@ -24,6 +24,7 @@ data class WatchCapabilities(
     val healthConnectHeartRate: GrantState,
     val healthConnectWeight: GrantState,
     val lastConnectedAt: Instant?,
+    val batteryPercent: Int? = null,
 ) {
     fun validate(): DomainResult<WatchCapabilities> =
         validated {

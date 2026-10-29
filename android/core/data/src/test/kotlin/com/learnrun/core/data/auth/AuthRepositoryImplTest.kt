@@ -48,6 +48,7 @@ import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.SessionRefresher
 import com.learnrun.core.data.sync.SyncCoordinatorImpl
 import com.learnrun.core.data.sync.SyncScheduler
+import com.learnrun.core.data.watch.PendingHeartRateBackfillStore
 import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.errorOrNull
@@ -118,6 +119,7 @@ class AuthRepositoryImplTest {
     // null이면 nonce를 붙인 token을 준다.
     private var nextIdToken: GoogleIdTokenResult? = null
     private val deletionHookCalls = mutableListOf<Id?>()
+    private val pendingHeartRate = PendingHeartRateBackfillStore()
     private val logoutHookCalls = mutableListOf<String>()
     private var failLogoutHook = false
 
@@ -170,7 +172,7 @@ class AuthRepositoryImplTest {
                         }
                     },
                 scope = backgroundScope,
-                deletionHooks = listOf(AccountDeletionHook { deletionHookCalls += it }),
+                deletionHooks = listOf(AccountDeletionHook { deletionHookCalls += it }, pendingHeartRate),
                 logoutHooks =
                     listOf(
                         LogoutHook { userId ->
@@ -351,6 +353,8 @@ class AuthRepositoryImplTest {
             signIn()
             finishedRun()
             assertTrue(outboxCount() > 0)
+            pendingHeartRate.add(USER_A, RepositoryFixtures.WATCH_RUN_ID)
+            pendingHeartRate.add(USER_B, RepositoryFixtures.WATCH_RUN_ID)
 
             val challenge = auth.requestDeletion().getOrNull()!!
             val receipt = auth.confirmDeletion(challenge.confirmationToken).getOrNull()!!
@@ -364,6 +368,9 @@ class AuthRepositoryImplTest {
             assertEquals(1, credentialClears)
             // 기기 기록을 지운 뒤 다른 spec의 정리 훅을 지운 계정 id로 부른다(013 T047).
             assertEquals(listOf<Id?>(USER_A), deletionHookCalls)
+            // 013 심박 보충 대기 ID는 지운 계정 것만 비운다.
+            assertTrue(pendingHeartRate.ids(USER_A).isEmpty())
+            assertEquals(setOf(RepositoryFixtures.WATCH_RUN_ID), pendingHeartRate.ids(USER_B))
 
             databases.open(USER_A)
             assertEquals(0, outboxCount())

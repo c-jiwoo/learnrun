@@ -6,6 +6,8 @@ import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Id
+import com.learnrun.core.domain.model.run.CadenceSample
+import com.learnrun.core.domain.model.run.CadenceSource
 import com.learnrun.core.domain.model.run.FatigueEvaluation
 import com.learnrun.core.domain.model.run.FatigueSignal
 import com.learnrun.core.domain.model.run.FatigueSignalKind
@@ -19,6 +21,8 @@ import com.learnrun.core.domain.model.run.Split
 import com.learnrun.core.domain.model.run.TrackingSupplementGroup
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.CadenceReading
+import com.learnrun.core.domain.watch.WatchCadenceMerge
 import com.learnrun.core.fixtures.fake.FixedClock
 import com.learnrun.core.fixtures.fake.SeededIdGenerator
 import kotlinx.coroutines.flow.first
@@ -319,6 +323,28 @@ class RunTrackingSupplementTest {
 
             assertEquals(DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "heartRateSamples")), replaced)
             assertEquals(kept, stored().tracking.heartRateSamples)
+        }
+
+    @Test
+    fun `케이던스 보충은 기존 표본을 두고 더하는 변경을 여러 번 받고 바꾸거나 지우는 변경은 거절한다`() =
+        runTest {
+            finishedRun()
+            val existing = stored().tracking.cadenceSamples
+            // 저장된 표본과 5초 넘게 떨어진 시각이어야 새 표본으로 들어간다.
+            val retriedAt = (existing.maxOfOrNull { it.at } ?: RunFixtures.START).plusSeconds(60)
+            val retried = CadenceSample(0, retriedAt, 171.0, CadenceSource.WATCH)
+            val first = WatchCadenceMerge.addWatchRetry(existing, listOf(CadenceReading(retried.at, retried.spm)))
+            assertEquals(existing.size + 1, first.size)
+            assertEquals(DomainResult.Success(Unit), repository.supplementTracking(runId, TrackingSupplement.Cadence(first)))
+            assertEquals(DomainResult.Success(Unit), repository.supplementTracking(runId, TrackingSupplement.Cadence(first)))
+
+            val after = stored()
+            assertEquals(first, after.tracking.cadenceSamples)
+            assertEquals(setOf(TrackingSupplementGroup.CADENCE), after.supplementedGroups)
+
+            val dropped = repository.supplementTracking(runId, TrackingSupplement.Cadence(existing))
+            assertEquals(DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "cadenceSamples")), dropped)
+            assertEquals(first, stored().tracking.cadenceSamples)
         }
 
     private val fastInterval =

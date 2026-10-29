@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 
 /** 실제 006 화면에 003 측정 정보와 단일 탭 종료를 연결하고 일반 달리기 조작은 보존한다. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], application = android.app.Application::class)
 class AssessmentRunSlotTest {
     @get:Rule
     val compose = createComposeRule()

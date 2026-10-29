@@ -9,6 +9,8 @@ import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.common.map
 import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.port.SyncCoordinator
+import com.learnrun.core.domain.port.SyncReason
 import com.learnrun.core.domain.port.TrackingPatch
 import com.learnrun.core.domain.port.TrackingResult
 import com.learnrun.core.domain.tracking.RunSessionRecord
@@ -28,6 +30,7 @@ class RunCheckpointWriter
     constructor(
         private val databases: UserDatabaseProvider,
         private val runs: RunRepository,
+        private val sync: SyncCoordinator,
     ) : RunSessionStore {
         override suspend fun active(): RunSessionRecord? =
             databases
@@ -60,6 +63,9 @@ class RunCheckpointWriter
         ): DomainResult<Unit> {
             val finished = runs.finish(session.runId, result, holdUpload = holdUpload)
             val error = (finished as? DomainResult.Failure)?.error
+            // 종료 tracking·outbox 커밋 뒤 요청한다. 저장 후 프로세스가 종료된 복구 경로도 남은 행을 전송한다.
+            // 짧은 기록의 hold는 sync 쪽에서 계속 적용하며 세션 정리 실패가 전송 요청을 막지는 않는다.
+            if (error == null || error.isAlreadyFinished()) sync.requestSync(SyncReason.RUN_FINISHED)
             // 이미 확정된 run(지난번에 확정 뒤 행 삭제 전에 죽은 경우)은 행만 지운다.
             // 다시 해도 같은 값이면 매번 실패하는 오류(값 검증 실패, run 없음)도 행을 지워 FINISHING에 갇히지 않게 한다.
             // 이때 run은 마지막 중간 저장까지 남고, 실패는 그대로 돌려준다.

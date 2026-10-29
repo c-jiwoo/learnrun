@@ -24,6 +24,7 @@ import com.learnrun.core.data.stage.remote.StageSyncHandler
 import com.learnrun.core.data.sync.ConnectivitySyncTrigger
 import com.learnrun.core.data.sync.ConsentDocumentStore
 import com.learnrun.core.data.sync.InitialRestore
+import com.learnrun.core.data.sync.OutboxSyncTrigger
 import com.learnrun.core.data.sync.OutboxWriter
 import com.learnrun.core.data.sync.ReconsentMarks
 import com.learnrun.core.data.sync.RegisteredMutation
@@ -175,6 +176,14 @@ object DataModule {
         @ApplicationContext context: Context,
         sync: SyncCoordinator,
     ): ConnectivitySyncTrigger = ConnectivitySyncTrigger(context, sync)
+
+    // app의 Application이 install해야 outbox에 쓴 로컬 변경을 커밋 뒤 바로 예약 전송한다(T188).
+    @Provides
+    @Singleton
+    fun outboxSyncTrigger(
+        databases: UserDatabaseProvider,
+        sync: SyncCoordinator,
+    ): OutboxSyncTrigger = OutboxSyncTrigger(databases, sync, CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
     // app의 Application이 install해야 Credential Manager가 지금 보이는 Activity로 계정 선택을 띄운다.
     @Provides

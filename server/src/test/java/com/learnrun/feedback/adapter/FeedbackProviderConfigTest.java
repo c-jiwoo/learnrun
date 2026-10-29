@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.learnrun.feedback.FeedbackProperties;
 import com.learnrun.feedback.adapter.fake.FakeFeedbackProvider;
+import com.learnrun.feedback.adapter.gms.GmsFeedbackProvider;
 import com.learnrun.feedback.input.InputItemsConfig;
 import com.learnrun.feedback.input.InputItemsFile;
 import com.learnrun.feedback.port.FeedbackProvider;
@@ -53,7 +54,7 @@ class FeedbackProviderConfigTest {
   }
 
   @Test
-  void gms_adapter가_들어오기_전에는_gms_값이_있어도_외부로_보내지_않는다() {
+  void 현재_입력_항목이_동의_문구에_모두_반영됐으면_gms_값이_있을_때_gms를_쓴다() {
     runner
         .withPropertyValues(
             "learnrun.feedback.provider=gms",
@@ -63,7 +64,7 @@ class FeedbackProviderConfigTest {
         .run(
             context ->
                 assertInstanceOf(
-                    FakeFeedbackProvider.class, context.getBean(FeedbackProvider.class)));
+                    GmsFeedbackProvider.class, context.getBean(FeedbackProvider.class)));
   }
 
   @Test
@@ -87,9 +88,10 @@ class FeedbackProviderConfigTest {
     assertEquals(
         FeedbackProviderConfig.Choice.FAKE_PENDING_CONSENT_ITEMS,
         FeedbackProviderConfig.choose(gms, pending));
-    assertEquals(
-        FeedbackProviderConfig.Choice.FAKE_GMS_ADAPTER_MISSING,
-        FeedbackProviderConfig.choose(gms, clean));
+    assertEquals(FeedbackProviderConfig.Choice.GMS, FeedbackProviderConfig.choose(gms, clean));
+    assertInstanceOf(
+        GmsFeedbackProvider.class,
+        new FeedbackProviderConfig().feedbackProvider(gms, clean, TestObjectMapper.instance));
     assertEquals(
         FeedbackProviderConfig.Choice.FAKE_GMS_NOT_CONFIGURED,
         FeedbackProviderConfig.choose(properties("learnrun.feedback.provider=gms"), clean));

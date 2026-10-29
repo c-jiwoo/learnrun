@@ -102,6 +102,7 @@ C=$(curl -s -u admin:$P -c /tmp/jc http://100.117.255.125:8081/jenkins/crumbIssu
 curl -s -u admin:$P -b /tmp/jc -H "$C" -X POST http://100.117.255.125:8081/jenkins/configuration-as-code/reload
 ```
 
+- Android 빌드는 노트북 agent `android-laptop`(Docker)이 붙어 있으면 거기서 돈다. 띄우는 법과 끄는 법은 `jenkins/agent/README.md`.
 - `jenkins/plugins.txt`·`jenkins/Dockerfile`·`jenkins/compose.yaml`: 이미지를 다시 만들어야 한다. 먼저 `/jenkins/quietDown`(POST)으로 새 빌드 시작을 멈추고, 돌던 빌드가 끝나면 `cd jenkins && docker compose up -d --build`. 대기열은 재시작 뒤에도 남는다.
   - quietDown 중에 executor를 기다리던 빌드는 재시작 뒤 이어서 돈다. 이 빌드는 처음 시작할 때 읽은 Jenkinsfile과 체크아웃을 그대로 써서, 그사이 Jenkinsfile이 바뀌었으면 옛 방식으로 돈다(2026-10-28 병렬 빌드가 다시 돌아 OOM). 재시작 전에 Jenkins 화면에서 이런 빌드를 중단하고, 재시작 뒤 해당 MR에 `/jenkins`를 다시 단다.
 - 플러그인을 **뺄 때**는 `plugins.txt`에서 지우는 것만으로는 안 된다. 이미 Jenkins 홈 볼륨(`/var/jenkins_home/plugins/`)에 설치돼 있어서, quietDown 뒤 `docker exec jenkins rm -rf /var/jenkins_home/plugins/<이름>.jpi /var/jenkins_home/plugins/<이름>`로 지우고 `docker compose up -d --build`로 다시 띄운다.
@@ -158,6 +159,8 @@ docker logs --tail=3 learnrun-server-1                                          
 ### 지표·알림(016 US2)
 
 같은 compose에 Prometheus·node-exporter·postgres-exporter를 더하고, Grafana에 Prometheus 데이터소스·대시보드 4개(`Learn Run` 폴더)·알림 3개를 provisioning으로 붙인다(specs/016-admin-console research R8~R10). 지표는 API 서버 관리 포트(`server:8081`, publish 안 함)와 Jenkins `/jenkins/prometheus/`에서 긁는다.
+
+운영자는 Grafana 대신 어드민 웹 "로그"·"지표" 화면에서 본다(2026-10-28, research R13). 어드민 웹 컨테이너가 이 compose의 기본 네트워크(`learnrun-observability_default`)에 external로 붙어 `loki:3100`·`prometheus:9090`을 읽기만 한다. Loki·Prometheus는 계속 publish하지 않는다. 그래서 관측 스택을 먼저 띄우고 어드민 웹을 다시 만든다(`cd ../admin-web && docker compose --env-file admin-web.env up -d --build`). 알림 상태는 `prometheus/rules/alerts.yml`(Grafana 규칙과 같은 조건, 발송 없음)을 읽는다. Grafana는 Mattermost 알림 발송과 세부 조사용으로 남는다.
 
 ```bash
 cd /home/ubuntu/workspace/S15P31E104/infra
