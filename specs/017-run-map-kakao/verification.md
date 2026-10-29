@@ -33,3 +33,11 @@
 - 처음에는 펼친 지도에서 경로·점이 보이지 않았다. 화면이 이미 RESUMED일 때 `MapView.start` 전에 `resume`을 불러 SDK가 NullPointerException을 냈기 때문이다(T063에서 수정). 수정 뒤 펼친 지도에서 전체 맞춤·경로 선·지금 위치·말풍선이 보이고 NullPointerException 로그는 0건이었다.
 - 참고: SDK가 debug 로그(`K3fAApi`)에 인증 요청 헤더를 그대로 찍는다. 앱 키는 원래 앱에 들어가는 값이지만, release에서 이 로그가 나오는지는 001 결정 뒤 release를 켤 때 확인해야 한다(T059).
 - 한계: 실기기가 아니라 ARM 변환 에뮬레이터이고, GPS는 `adb emu geo fix`로 넣은 가상 위치라 도로 정합(SC-006)·성능·배터리는 확인하지 않았다. 측정은 속도·걸음 입력이 없어 3분 전에 무효로 끝나 긴 경로는 보지 못했다.
+
+## US4·US5 에뮬레이터 확인 — 2026-10-29
+
+- 기준: `017-run-map-kakao/u5`(u4 위). fakeDebug를 galaxy_s24 에뮬레이터에 `--abi arm64-v8a`로 설치, 카카오 키·플래그 켬.
+- US5 출발 전 지도 카드: 달리기 준비 화면 지도 카드가 카카오맵으로 바뀌고, GPS가 잡힌 지금 위치에 "내 위치" 말풍선이 보였다. 날씨 칩은 그대로 지도 위에 있다.
+- US4 측정 무효 결과: 짧게 달리다 멈춰 "달린 시간이 3분이 안 돼요"로 끝난 측정에서, 결과 화면 지도가 카카오맵 위 실제 경로(출발·도착 표시)로 나왔다. 사유 타일·제목·조언·"다시 재기"는 그대로다.
+- 테스트: feature:assessment 37개, feature:prerun 124개, feature:tracking 190개, core:designsystem 53개 통과. app fakeDebug 컴파일 성공.
+- 남은 것: 실기기(Galaxy S25 Ultra) 확인은 앱 로그인 뒤 진행한다(T070).
