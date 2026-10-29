@@ -1,7 +1,9 @@
 package com.learnrun.core.data.watch
 
 import com.learnrun.core.domain.common.Clock
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.fatigue.HeartRateBackfillNotifications
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
@@ -10,8 +12,11 @@ import com.learnrun.core.domain.model.run.RunRecord
 import com.learnrun.core.domain.port.CompletionOrigin
 import com.learnrun.core.domain.port.RunCompleted
 import com.learnrun.core.domain.port.RunRepository
+import com.learnrun.core.domain.port.TrackingSupplement
+import com.learnrun.core.domain.watch.CadenceReading
 import com.learnrun.core.domain.watch.HeartRateReading
 import com.learnrun.core.domain.watch.WatchAckTracker
+import com.learnrun.core.domain.watch.WatchCadenceMerge
 import com.learnrun.core.domain.watch.WatchLivePacket
 import com.learnrun.core.domain.watch.WatchPacketAck
 import com.learnrun.core.domain.watch.WatchProtocol
@@ -36,7 +41,7 @@ import java.time.Duration
 import java.util.logging.Logger
 
 /**
- * 워치 packet에 누적 ACK를 보내고, 실시간 기록에 빠진 심박을 종료 기록에 워치 재전송 값으로 넣는다(013 US3, T051).
+ * 워치 packet에 누적 ACK를 보내고, 실시간 기록에 빠진 심박·케이던스를 종료 기록에 워치 재전송 값으로 넣는다(013 US3, T051).
  *
  * - ACK는 기록에 저장된 packet에만 보낸다. 달리는 중에는 006이 checkpoint로 저장한 실시간 값에 이미 들어간 packet을
  *   [liveSettleDelay]마다 ACK해 워치 버퍼와 phone 보관을 줄인다. 아직 반영되지 않은 packet(끊긴 구간)은 종료 기록에
@@ -44,7 +49,8 @@ import java.util.logging.Logger
  *   이미 저장한 packet이 다시 오면 ACK를 다시 보낸다. ACK 전송에 실패하면 [ackDelay] 뒤 [ackRetries]번까지 다시 보낸다.
  *   마지막 ACK는 [WatchClockStore]에 남긴다.
  * - 보충: 받은 심박 packet을 run별로 모았다가, 그 run이 이 기기에서 끝나거나 이미 끝난 run이면 [settleDelay] 뒤
- *   001 심박 보충 묶음으로 저장한다. 006이 실시간으로 남긴 값과 1초 안에 겹치는 값은 [WatchSampleMerge]가 거른다.
+ *   001 심박·케이던스 보충 묶음으로 저장한다. 006이 실시간으로 남긴 값과 겹치는 값은 [WatchSampleMerge](심박 1초)와
+ *   [WatchCadenceMerge](케이던스 기록 간격 5초)가 거른다. 두 묶음을 모두 저장해야 packet을 ACK한다.
  *   시각은 측정을 시작할 때 남긴 [WatchClockAnchor]로 phone 시각에 맞춘다.
  * - 저장 실패 시 packet을 유지하고 [liveSettleDelay] 뒤 다시 저장한다. 워치가 다시 보내거나 기록이 끝나도 최신 기록과 다시 병합한다.
  * - 계정 DB가 닫혀 있으면([accounts]가 null) 기록이 없는지 알 수 없으므로 ACK하지 않고 두었다가 열릴 때 다시 본다.
@@ -279,20 +285,61 @@ class WatchRetryCollector(
             logger.warning("워치 재전송 심박 저장 실패: ${result.error}")
             return false
         }
-        complete(runId, packets)
+        // 심박 저장은 이미 커밋됐으므로 케이던스 저장·재시도와 관계없이 알린다.
         if ((result as DomainResult.Success).value) notifications?.notifyStored(runId)
+        val cadences =
+            packets
+                .filter { it.cadenceSpm != null && anchor != null }
+                .map { CadenceReading(checkNotNull(anchor).toInstant(it.watchElapsedRealtimeNanos), checkNotNull(it.cadenceSpm)) }
+        val cadenceResult = writeCadence(runId, cadences)
+        if (cadenceResult is DomainResult.Failure) {
+            logger.warning("워치 재전송 케이던스 저장 실패: ${cadenceResult.error}")
+            return false
+        }
+        complete(runId, packets)
         return true
     }
 
-    /** 달리는 중인 기록에 이미 들어갔거나 넣을 것이 없는 packet. 시각 변환값이 없으면 끝날 때까지 둔다. */
+    /**
+     * 케이던스 재전송 값을 기록 시간 안의 빈 곳에만 넣는다. 심박 저장과 같이 다른 쓰기와 경합하면 최신 기록으로 다시 병합한다.
+     * 휴대폰+워치가 아닌 기록이나 넣을 값이 없으면 저장하지 않는다.
+     */
+    private suspend fun writeCadence(
+        runId: RunId,
+        readings: List<CadenceReading>,
+    ): DomainResult<Unit> {
+        repeat(CADENCE_WRITE_ATTEMPTS) {
+            val latest = runs.observe(runId).first() ?: return DomainResult.Success(Unit)
+            val latestEnd = latest.tracking.endedAt
+            if (latestEnd == null || latest.mode != RunMode.PHONE_WATCH) return DomainResult.Success(Unit)
+            val existing = latest.tracking.cadenceSamples
+            val merged = WatchCadenceMerge.addWatchRetry(existing, readings.filter { it.at in latest.startedAt..latestEnd })
+            if (WatchCadenceMerge.sameSamples(existing, merged)) return DomainResult.Success(Unit)
+            val result = runs.supplementTracking(runId, TrackingSupplement.Cadence(merged))
+            if (result is DomainResult.Success) return result
+            val error = (result as DomainResult.Failure).error
+            val raced =
+                error is DomainError.Conflict ||
+                    (error is DomainError.Validation && error.code == ValidationCodes.NOT_ALLOWED && error.field == "cadenceSamples")
+            if (!raced) return result
+        }
+        return DomainResult.Failure(DomainError.Conflict("CADENCE_SAMPLES_CHANGED"))
+    }
+
+    /** 달리는 중인 기록에 심박·케이던스가 이미 들어갔거나 넣을 것이 없는 packet. 시각 변환값이 없으면 끝날 때까지 둔다. */
     private fun reflected(
         packet: WatchLivePacket,
         run: RunRecord,
         anchor: WatchClockAnchor?,
     ): Boolean {
-        if ((packet.heartRateBpm ?: 0) < MIN_BPM || run.mode != RunMode.PHONE_WATCH) return true
+        if (run.mode != RunMode.PHONE_WATCH) return true
+        val hasHeartRate = (packet.heartRateBpm ?: 0) >= MIN_BPM
+        val hasCadence = packet.cadenceSpm != null
+        if (!hasHeartRate && !hasCadence) return true
         anchor ?: return false
-        return WatchSampleMerge.hasSampleNear(run.tracking.heartRateSamples.orEmpty(), anchor.toInstant(packet.watchElapsedRealtimeNanos))
+        val at = anchor.toInstant(packet.watchElapsedRealtimeNanos)
+        return (!hasHeartRate || WatchSampleMerge.hasSampleNear(run.tracking.heartRateSamples.orEmpty(), at)) &&
+            (!hasCadence || WatchCadenceMerge.hasSampleNear(run.tracking.cadenceSamples, at))
     }
 
     /** 이 기기가 시작한 적 없거나 시작한 지 [orphanGrace]가 지났는데도 기록이 없는 run. */
@@ -349,5 +396,8 @@ class WatchRetryCollector(
         val ORPHAN_GRACE: Duration = Duration.ofDays(1)
 
         private const val MIN_BPM = 1
+
+        /** 케이던스 저장이 다른 쓰기와 경합할 때 최신 기록으로 다시 병합하는 횟수. 심박 저장([WatchHeartRateWriter])과 같다. */
+        private const val CADENCE_WRITE_ATTEMPTS = 3
     }
 }

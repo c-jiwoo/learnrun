@@ -150,7 +150,7 @@ private fun LoginStep(
 ) {
     val colors = LearnRunTheme.colors
     val spacing = LearnRunTheme.spacing
-    FirstRunScaffold(scene = FirstRunScene.JOURNEY, modifier = modifier, bottomBar = {}) {
+    FirstRunScaffold(scene = FirstRunScene.JOURNEY, modifier = modifier) {
         // 시안처럼 카드 윗단이 여정 장면 아래 끝에 조금 걸치게 올린다.
         LearnRunCard(Modifier.offset(y = -spacing.md).fillMaxWidth().enterUp()) {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.xl)) {

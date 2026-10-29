@@ -16,7 +16,7 @@
 
 ## 3. 기록 식별자
 
-- **Decision**: 005가 `runId`를 한 번 발급해 `StartRequest.runId`와 004 `prepareStart`가 만든 `RunStartSnapshot.runId`에 같은 값을 넣는다. ID 누락·불일치, 스냅샷 누락, 스냅샷 날짜 불일치는 WATCH 시작을 막으며 013은 ID나 스냅샷을 자체 생성하지 않는다.
+- **Decision**: WATCH는 005가 `runId`를 한 번 발급해 `StartRequest.runId`와 004 `prepareStart`가 만든 `RunStartSnapshot.runId`에 같은 값을 넣는다. ID 누락·불일치, 스냅샷 누락, 스냅샷 날짜 불일치는 WATCH 시작을 막으며 013은 ID나 스냅샷을 자체 생성하지 않는다.
 - **Rationale**: 현재 001은 `RunStartSnapshot`을 필수로 받고 시작 시각과 스냅샷 날짜 일치를 검증하며, 단계·예약·동의·체중을 반영한 스냅샷은 004 `prepareStart`만 만든다. watch가 이 규칙을 복제하거나 phone이 수신 시 다시 계산하면 시작 당시 조건이 달라진다.
 - **Alternatives considered**: watch fallback ID 발급, 마지막 단계 기준값 캐시, 수신 시 phone 재계산은 기존 001·004 계약과 시작 조건 불변식을 깨므로 제외한다.
 
@@ -73,3 +73,8 @@
 - **Decision**: 심박·체중은 001 동의 snapshot과 기존 동기화 정책을 따르고, watch 연결 해제는 과거 기록을 지우지 않는다. 계정 삭제는 달리기 명령과 분리된 `DeleteAccountData` 요청으로 처리한다. phone은 계정·건강정보를 포함하지 않는 삭제 요청 ID와 대상 node·ACK 상태만 계정 DB 밖 기기 저장소에 보관해 재연결마다 재전송하고, watch는 준비 정보·버퍼·미전송 기록을 멱등 삭제한 뒤 ACK한다. watch 앱 제거 시에는 운영체제가 앱 로컬 데이터를 제거한다.
 - **Rationale**: 연결 해제와 개인정보 삭제는 의미가 다르고, 오프라인 watch에는 일회성 메시지만으로 삭제를 보장할 수 없다. 삭제 tombstone을 계정 데이터와 함께 지우면 재연결 재시도도 사라진다.
 - **Alternatives considered**: 연결 해제 시 과거 데이터를 삭제하면 사용자 기록이 예기치 않게 사라지고, runId가 필요한 일반 명령이나 메모리 대기열은 오프라인 삭제 요청을 잃는다.
+
+## 13. PHONE_WATCH 식별자와 심박 보충 대상 보완 (D1·I10)
+
+- **Decision**: PHONE_WATCH는 `PhoneWatchSessionBridge.confirm`이 ID를 확정하고 006이 시작 조건을 준비하는 실제 순서에 맞춘다. WATCH의 005 사전 발급 계약과 구분한다.
+- **Decision**: 심박 도착 시점이 보장되지 않으므로 종료일 기준이나 전체 50건 제한으로 대상을 버리지 않는다. 한 페이지 50건의 keyset 탐색과 계정별 영속 대기 목록을 사용하고, 공백이 전부 메워졌거나 기록이 없을 때만 대기에서 지운다. Health Connect가 이미 지웠거나 읽기 권한 범위 밖인 데이터는 복원할 수 없으며 공백을 유지한다.

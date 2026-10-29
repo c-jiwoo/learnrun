@@ -14,6 +14,12 @@
 | `markHelpful(runId: Id, at: Instant): DomainResult<Unit>` | "도움이 됐어요". 이미 눌렀으면 아무것도 하지 않는다. |
 | `syncChanges(): DomainResult<Unit>` | `GET /me/feedback?cursor` 증분 조회. 001 `SyncCoordinator`가 run 동기화 뒤에 부른다. 기기에 run 행이 없어 저장하지 못한 결과가 있으면 그 페이지 cursor를 올리지 않고, 다음 조회가 그 페이지부터 다시 받는다(001 run 변경분 pull과 같은 방식). |
 
+반응이 처음 바뀔 때만 Room 반응과 outbox 본문을 같은 트랜잭션에 쓴다. 같은 동작을 반복해도 새 mutation을 만들지 않는다. 전송은 001 `RegisteredMutation`에 `SyncOrderAnchor.Kind(OutboxKind.RUN)`으로 등록해 run batch 뒤에 실행한다. `409 FEEDBACK_NOT_READY`는 사용자 충돌이 아닌 일시적인 준비 지연으로 분류해 같은 mutationId·본문으로 재시도한다. 이전 ack는 아직 전송하지 않은 로컬 노출·도움 시각을 null로 지우지 않는다.
+
+반응의 `isReady`는 run 전체 업로드 완료와 짧은 기록 전송 보류 해제를 확인한다. 준비 전에는 시도 횟수를 올리지 않고 PENDING으로 둔다. 사용자가 짧은 기록을 명시적으로 버리면, 001 사용자 폐기 예외 안에서 한 번도 보내지 않은 해당 반응(`PENDING`, `attempts=0`)도 run과 같은 트랜잭션에 지운다. 다른 종류·다른 run·전송을 시도한 반응은 이 정리로 지우지 않는다.
+
+결과 화면은 공용 `AiFeedbackSource.markHelpful(runId)`로 반응을 전달한다. 010 `FeedbackAiSource`가 현재 시각을 붙여 저장소를 호출하며, 009 `ResultViewModel`은 READY·같은 run·미저장 상태에서만 전달한다. `AiFeedbackSlot.helpful`은 저장된 반응을 그대로 반영하고 버튼을 비활성화한다. source가 실제 저장소를 제공하지 않는 기본 구현은 성공으로 처리하지 않고 `DomainResult.Failure`를 돌려준다. 011 상세에는 버튼·반응 호출을 추가하지 않는다.
+
 ## FeedbackView (core/domain)
 
 ```text

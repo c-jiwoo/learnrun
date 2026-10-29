@@ -3,7 +3,6 @@ package com.learnrun.core.designsystem.component.diorama
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,7 +28,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.learnrun.core.designsystem.R
 import com.learnrun.core.designsystem.component.LearnRunKeycapButton
 import com.learnrun.core.designsystem.component.LearnRunRoundIconButton
@@ -40,25 +37,25 @@ import com.learnrun.core.designsystem.theme.LearnRunTheme
 
 /**
  * 첫 실행 화면 틀. 하늘을 깔고 맨 위에 [scene] 디오라마, 그 위에 [topBar](뒤로·진행 막대), 아래로 [content]와 [bottomBar](키캡 CTA)를 둔다.
- * 화면 전체가 한 번에 스크롤되고, 내용이 짧으면 [bottomBar]는 화면 아래에 붙는다.
+ * [scene]·[topBar]·[content]만 스크롤되고 [bottomBar]는 스크롤 밖 화면 아래에 고정된다. [bottomBar]가 없으면 내용이 화면 끝까지 스크롤된다.
  */
 @Composable
 fun FirstRunScaffold(
     scene: FirstRunScene,
-    bottomBar: @Composable ColumnScope.() -> Unit,
     modifier: Modifier = Modifier,
+    bottomBar: (@Composable ColumnScope.() -> Unit)? = null,
     topBar: (@Composable RowScope.() -> Unit)? = null,
     signText: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spacing = LearnRunTheme.spacing
-    BoxWithConstraints(modifier.fillMaxSize().background(LearnRunTheme.colors.surface)) {
-        val viewport = if (constraints.hasBoundedHeight) maxHeight else 0.dp
+    Column(modifier.fillMaxSize().background(LearnRunTheme.colors.surface)) {
+        // 디오라마와 본문만 스크롤한다. 디오라마로 내용이 길어져도 CTA는 화면 아래에 남는다.
         Column(
             Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .heightIn(min = viewport)
                 .firstRunSky(scene),
         ) {
             Box {
@@ -83,13 +80,15 @@ fun FirstRunScaffold(
                 content = content,
             )
             Spacer(Modifier.height(spacing.xxl))
-            Spacer(Modifier.weight(1f))
+            if (bottomBar == null) Spacer(Modifier.navigationBarsPadding())
+        }
+        if (bottomBar != null) {
             Column(
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(start = spacing.xl, end = spacing.xl, bottom = spacing.xl + spacing.xs),
+                        .padding(start = spacing.xl, top = spacing.sm, end = spacing.xl, bottom = spacing.xl + spacing.xs),
                 verticalArrangement = Arrangement.spacedBy(spacing.xxs),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 content = bottomBar,
@@ -139,6 +138,24 @@ private fun FirstRunScaffoldPreview() {
             bottomBar = { LearnRunKeycapButton("다음", onClick = {}) },
         ) {
             FirstRunHeading("달려 본 적 있어요?", message = "지금 모습에 가장 가까운 걸 골라 주세요.")
+        }
+    }
+}
+
+@Preview(name = "작은 화면 · 내용이 길어도 CTA 고정", widthDp = 360, heightDp = 640)
+@Composable
+private fun FirstRunScaffoldSmallScreenPreview() {
+    LearnRunTheme {
+        FirstRunScaffold(
+            scene = FirstRunScene.EXPERIENCE,
+            topBar = {
+                LearnRunRoundIconButton(R.drawable.ic_lucide_chevron_left, "이전 단계로", onClick = {})
+                LearnRunStepProgress(total = 5, current = 0, label = "질문 1 / 5", modifier = Modifier.weight(1f))
+            },
+            bottomBar = { LearnRunKeycapButton("다음", onClick = {}) },
+        ) {
+            FirstRunHeading("달려 본 적 있어요?", message = "지금 모습에 가장 가까운 걸 골라 주세요.")
+            repeat(4) { FirstRunHeading("선택지 ${it + 1}") }
         }
     }
 }
