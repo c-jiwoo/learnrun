@@ -69,7 +69,6 @@ internal fun KakaoRunMap(
     // 카메라가 움직일 때마다 올려 지도 좌표 → 화면 좌표를 다시 구한다.
     var cameraMoves by remember { mutableIntStateOf(0) }
     val lines = remember { KakaoRouteLines() }
-    MapViewLifecycleEffect(mapView)
 
     BoxWithConstraints(modifier) {
         val description = runMapDescription(args.contentDescription, args.dot)
@@ -102,6 +101,9 @@ internal fun KakaoRunMap(
             },
         )
 
+        // 지도를 start한 뒤에 생명주기를 붙인다. 이 AndroidView는 BoxWithConstraints 안이라 바깥에서 붙이면
+        // 화면이 이미 RESUMED일 때 start 전에 resume을 불러 SDK가 NullPointerException을 낸다(017 T063).
+        MapViewLifecycleEffect(mapView)
         val ready = map
         LaunchedEffect(ready, args.gesturesEnabled, padPx) {
             ready ?: return@LaunchedEffect
