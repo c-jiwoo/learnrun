@@ -243,7 +243,7 @@ Epic: S15P31E104-122
 
 - [x] T093 `DefaultLadderReplacementRule`이 프로필 축·목표·목표 거리를 `ProfileStageTarget`으로 읽게 한다. 목표 시간이 있던 DURATION 사용자가 WEIGHT로 바꾸면 목표 없는 시간 사다리로 GOAL_CHANGE 교체하고, 목표 없는 DURATION↔WEIGHT는 교체하지 않는다(T070 변경) (android/core/domain/src/main/kotlin/com/learnrun/core/domain/stage/DefaultLadderReplacementRule.kt, android/core/domain/src/test/kotlin/com/learnrun/core/domain/stage/LadderReplacementRuleTest.kt)
 - [x] T094 서버 `Axis.stageAxis()`를 추가하고 `StageRuleValidator`의 `PROFILE_GOAL_SNAPSHOT` 비교에서 프로필 행을 같은 매핑으로 읽는다. 사다리·guide의 WEIGHT 축 거절은 그대로 둔다(T079 변경) (server/src/main/java/com/learnrun/shared/model/Axis.java, server/src/main/java/com/learnrun/stage/rule/StageRuleValidator.java)
-- [ ] T095 `ObserveTodayRunPlan`의 홈 준비 조건에서 WEIGHT 제외를 없애고, `prepareStart`가 만드는 시작 snapshot의 축·목표 거리를 `ProfileStageTarget` 값으로 쓴다(T074·T072 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/usecase/ObserveTodayRunPlan.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/StageRepositoryImpl.kt)
+- [x] T095 `ObserveTodayRunPlan`의 홈 준비 조건에서 WEIGHT 제외를 없애고, `prepareStart`가 만드는 시작 snapshot의 축·목표 거리를 `ProfileStageTarget` 값으로 쓴다(T074·T072 변경) (android/core/data/src/main/kotlin/com/learnrun/core/data/stage/usecase/ObserveTodayRunPlan.kt, android/core/data/src/main/kotlin/com/learnrun/core/data/repository/StageRepositoryImpl.kt)
 - [ ] T096 001·004 spec·data-model·contracts의 "체중 목표는 후속 설계" 문구를 이 결정으로 바꾼다 (specs/001-foundation/, specs/004-stage-progression/)
 
 ---
