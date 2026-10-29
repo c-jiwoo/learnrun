@@ -106,11 +106,19 @@ class AssessmentPlanFactoryTest {
     }
 
     @Test
-    fun `체중 목표로 새 측정을 시작하지 않는다`() {
-        val weightGoal = Goal(Axis.WEIGHT, targetWeightKg = 63.0)
-        val rejected = DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "axis"))
-        assertEquals(rejected, AssessmentPlanFactory.create(profile(axis = Axis.WEIGHT, goal = weightGoal), null))
-        assertEquals(rejected, AssessmentPlanFactory.create(profile(axis = Axis.WEIGHT, goal = null), null))
+    fun `체중 줄이기는 목표 없는 이어 달리는 시간 측정으로 계획한다`() {
+        val weightGoal = Goal(Axis.WEIGHT, targetWeightKg = 63.0, periodWeeks = 8)
+        val withGoal = plan(profile(axis = Axis.WEIGHT, goal = weightGoal, targetDistanceMeters = 5_000.0))
+        val without = plan(profile(axis = Axis.WEIGHT, goal = null))
+
+        listOf(withGoal, without).forEach { plan ->
+            assertEquals(Axis.DURATION, plan.axis)
+            assertNull(plan.goal)
+            assertNull(plan.endTarget)
+            assertNull(plan.targetDistanceMeters)
+            assertEquals(90L * 60_000, plan.safetyLimitMs)
+        }
+        assertNull(AssessmentPlanFactory.goalOf(profile(axis = Axis.WEIGHT, goal = weightGoal)))
     }
 
     @Test
