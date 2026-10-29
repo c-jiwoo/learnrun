@@ -147,6 +147,27 @@ class OutboxSyncTriggerTest {
             assertEquals(listOf(SyncReason.LOCAL_CHANGE), other.reasons)
         }
 
+    @Test
+    fun `요청이 한 번 실패해도 관찰을 이어 가고 다음 새 행은 다시 요청한다`() =
+        runBlocking {
+            var calls = 0
+            val flaky =
+                RecordingSyncCoordinator {
+                    calls++
+                    if (calls == 1) throw IllegalStateException("enqueue failed")
+                }
+            OutboxSyncTrigger(account.databases, flaky, scope).install()
+            delay(SETTLE_MS)
+
+            val db = account.db
+            db.transact { DomainResult.Success(outbox.profile(db, account.userId, weight)) }
+            withTimeout(TIMEOUT_MS) { while (flaky.reasons.isEmpty()) delay(POLL_MS) }
+
+            db.transact { DomainResult.Success(outbox.profile(db, account.userId, weight)) }
+            withTimeout(TIMEOUT_MS) { while (flaky.reasons.size < 2) delay(POLL_MS) }
+            assertEquals(List(2) { SyncReason.LOCAL_CHANGE }, flaky.reasons)
+        }
+
     private suspend fun awaitReasons(count: Int) {
         withTimeout(TIMEOUT_MS) { while (sync.reasons.size < count) delay(POLL_MS) }
     }

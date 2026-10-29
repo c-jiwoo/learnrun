@@ -7,8 +7,10 @@ import com.learnrun.core.domain.port.SyncCoordinator
 import com.learnrun.core.domain.port.SyncReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 
 /**
@@ -29,14 +31,25 @@ class OutboxSyncTrigger(
 ) {
     fun install() {
         scope.launch {
-            try {
-                newRows().collect { sync.requestSync(SyncReason.LOCAL_CHANGE) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // 관찰이 끊겨도 앱 복귀·연결 복구·종료 저장 요청으로 보내므로 앱을 죽이지 않는다.
-                Log.w(TAG, "outbox observe failed: ${e.javaClass.simpleName}")
-            }
+            // 요청이나 관찰이 한 번 실패해도 프로세스가 끝날 때까지 끊기지 않게 한다. 다시 붙으면 남은 행으로 한 번 요청한다.
+            newRows()
+                .retryWhen { e, _ ->
+                    if (e is CancellationException) return@retryWhen false
+                    Log.w(TAG, "outbox observe failed: ${e.javaClass.simpleName}")
+                    delay(RETRY_MS)
+                    true
+                }.collect { request() }
+        }
+    }
+
+    private fun request() {
+        try {
+            sync.requestSync(SyncReason.LOCAL_CHANGE)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 이번 요청을 놓쳐도 다음 새 행이나 앱 복귀·연결 복구·종료 저장 요청으로 보낸다.
+            Log.w(TAG, "requestSync failed: ${e.javaClass.simpleName}")
         }
     }
 
@@ -56,5 +69,6 @@ class OutboxSyncTrigger(
 
     private companion object {
         const val TAG = "OutboxSyncTrigger"
+        const val RETRY_MS = 1_000L
     }
 }
