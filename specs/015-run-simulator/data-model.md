@@ -75,3 +75,57 @@ InputEnvelope는 source(PHONE/WATCH/SIMULATOR), channel, sampleIndex, measuredAt
 결과는 공급 입력, 앱 snapshot·구간 전환·피로/통과 판정·코칭 결정, 001 기록 참조, 비교 결과를 가진다. 코칭 요청/결정과 실제 Spoken 로그를 구분한다. 015가 실제 발화하지 않은 항목을 voiceLogs에 넣지 않는다.
 
 실행 로그는 simulationId별 append-only 파일로 보관하며 웹이 느려도 버리지 않는다. 브라우저 렌더링만 묶거나 줄일 수 있다. 저장 공간 부족은 명시적 FAILED이며 성공으로 보고하지 않는다. 새 실행은 이전 결과를 보관하고 DB·설정·버퍼·피로 상태·예약을 새로 만든다. 복구만 기존 테스트 DB를 열며 운영 DB와 동기화하지 않는다.
+
+---
+
+7~9절은 2026-10-29 US4·US5 추가분이다. 1~6절의 정의는 그대로 두고, SimulationExecution에는 아래 필드가 더해진다. spec 용어와 값의 대응은 TEST=테스트, REFLECT=본 앱에 반영, SCENARIO=시나리오 초기 상태, CURRENT_ACCOUNT=지금 계정 상태다.
+
+| 필드 | 규칙 |
+| --- | --- |
+| storageMode | TEST(기본)/REFLECT. 실행 준비 때 잠그고 실행 중 바꾸지 않는다. 웹에서 시작한 실행은 항상 TEST. |
+| startState | SCENARIO/CURRENT_ACCOUNT. TEST는 항상 SCENARIO. |
+| clockShiftMs | REFLECT에서 옮긴 Δ(밀리초). TEST는 0. 판정·비교는 시작 기준 상대 시각을 쓰므로 Δ의 영향을 받지 않는다. |
+| comparison | ENABLED 또는 DISABLED(reasons). reasons는 RUNNER_EDITED(바뀐 항목 목록)·PREPARED_COURSE·CURRENT_ACCOUNT. |
+| judgement | 아래 ExecutionJudgement. 판정 전 null. |
+| origin | APP/WEB. 누가 시작했는지. |
+
+## 7. ExecutionJudgement — 실행 결과 판정
+
+| 필드 | 규칙 |
+| --- | --- |
+| simulationId, scenarioId, revision | 판정한 실행·시나리오. |
+| status | PASSED(전부 통과)/FAILED(하나 이상 실패)/PARTIAL(실패가 없고 판정 불가가 하나 이상)/NOT_COMPARED(comparison=DISABLED)/NO_ASSERTIONS. |
+| items | assertion id별 {result=PASS/FAIL/NOT_EVALUABLE, expected, actual, reason}. 순서는 시나리오의 assertions 순서. |
+| firstMismatch | FAIL 중 가상 시각(atMs)이 가장 이른 항목의 {atMs, id, path, expected, actual}. 없으면 null. |
+| judgedAtVirtualMs | 판정에 쓴 마지막 가상 시각. 중단·실패 실행은 그 시각까지만 판정한다. |
+
+NOT_EVALUABLE은 실패가 아니다. atMs가 judgedAtVirtualMs보다 늦거나, path가 결과에 없거나, 반영 모드에서 주 단위 집계에 의존하는 항목이다. 판정 입력은 실행 로그의 run.event·coaching.decision(REQUESTED)·fatigue.signal과 종료 확정 기록이다. 종료 기록은 실행을 정리하기 직전, 아직 그 실행의 저장 공간이 열려 있을 때 실제 2초 제한으로 읽는다. 008 신호는 종료 뒤 따로 보충되므로 기록이 아니라 달리는 동안 남긴 fatigue.signal로 센다. 판정 계산은 JSON 비교라 가벼워 execution.finished 뒤, 실행 로그를 닫기 전에 함께 해서 execution.judged를 로그에 남긴다. 실행 상태 전이(COMPLETED/STOPPED/FAILED)와 운영 저장 공간 복귀를 눈에 띄게 늦추지 않는다. 모으기가 실패하면 판정은 NOT_EVALUABLE 사유와 함께 남고 실행 결과는 바꾸지 않는다. 결과는 실행 로그의 `execution.judged` 이벤트와 앱 화면 상태에 같은 값으로 남는다.
+
+## 8. ReflectRun — 반영 모드 준비
+
+| 필드 | 규칙 |
+| --- | --- |
+| userId | 로그인한 운영 계정. 없으면 시작하지 않는다. |
+| flavor | fake/server. server면 서버 전송 확인(serverTransferAcknowledged=true)이 있어야 시작한다. |
+| backupRef | 시작 직전에 만든 OperationalBackup. 만들지 못하면 시작하지 않는다. |
+| shiftedClock | startedAt' = 시작 실제 시각 − endAtMs, monotonicOrigin' = 시작 elapsedRealtime − endAtMs(음수면 거절), bootCount = 기기 값. |
+| shiftedInitialData | SCENARIO일 때만. initialData의 모든 시각을 Δ만큼 옮기고 날짜 파생 값(localDate·belongingWeek 등)을 zoneId로 다시 계산한 사본. 원본 시나리오는 바꾸지 않는다. |
+
+준비 순서: 본 앱 달리기·시뮬레이터 실행 없음 확인 → (server) 전송 확인 → 이전 백업 덮어쓰기 확인 → 백업 → (SCENARIO) 옮긴 initialData를 운영 DB에 복원 → 가상 입력 설치 → 앱 run 시작. 백업 뒤 단계가 실패하면 FAILED로 끝내고 되돌리기를 바로 제안한다. 자동으로 되돌리지 않는다.
+
+SCENARIO로 복원할 때 initialData의 기록·측정·사다리·예약 ID는 실행마다 새 ID로 바꾸고, 서로 참조하는 ID는 같은 대응표로 함께 바꾼다. 프로필·스테이지 상태는 시나리오 값으로 바꾸고 측정·사다리는 새 ID로 더한다. 기존 달리기 기록과 거기서 나온 연속 기록·XP는 지우지 않는다.
+
+반영 모드 실행의 복구 marker에는 simulationId·scenarioId와 함께 storageMode=REFLECT, startState, 옮긴 clock(startedAt'·monotonicOrigin'·bootCount)을 남긴다. 재실행 뒤 REFLECT 복구는 테스트 저장 공간에 들어가지 않고 운영 계정 DB에서 006 복구 선택을 기다린다. 백업은 복구와 관계없이 남는다.
+
+## 9. OperationalBackup — 반영 전 백업
+
+| 필드 | 규칙 |
+| --- | --- |
+| userId | 계정마다 하나. |
+| createdAt | 실제 시각. 되돌리기 확인에 보인다. |
+| simulationId | 백업을 만든 반영 실행. |
+| appVersion, roomSchemaVersion | 되돌릴 때 지금 앱의 Room 스키마 버전과 다르면 거절한다. |
+| files | 계정 DB와 -wal·-shm 사본. fake flavor는 -342 이후 가짜 서버 상태 파일도 포함한다. |
+| state | AVAILABLE → RESTORED 또는 REPLACED. RESTORED·REPLACED는 다시 되돌릴 수 없다. |
+
+`files/simulator/backups/<userId>/`에 둔다. 앱 데이터 지우기·앱 삭제 때 함께 지워진다. 되돌리기는 계정 DB를 닫고 파일을 바꾼 뒤 다시 열며, 도중에 실패하면 원래 파일을 그대로 두고 오류를 보인다. 기기 설정(음성 안내·권한 등)은 범위 밖이다.

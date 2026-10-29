@@ -10,14 +10,17 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsTestTags
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -157,12 +160,51 @@ class NavigationShellTest {
         setShell()
 
         composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
-        composeRule
-            .onNodeWithTag(SettingsTestTags.item(SettingsItem.CONSENT))
-            .performScrollTo()
-            .performClick()
+        composeRule.scrollAboveNavIsland(SettingsTestTags.item(SettingsItem.CONSENT)).performClick()
 
         composeRule.onNodeWithTag(NavigationTestTags.PLACEHOLDER).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_item_consent)).assertIsDisplayed()
+    }
+
+    private fun bounds(
+        tag: String,
+        useUnmergedTree: Boolean = false,
+    ) = composeRule.onNodeWithTag(tag, useUnmergedTree).fetchSemanticsNode().boundsInRoot
+
+    private fun islandTop() = bounds(NavigationTestTags.NAV_ISLAND).top
+
+    @Test
+    fun `홈 디오라마는 하단 메뉴 아일랜드 아래까지 그린다`() {
+        setShell(hasValidMeasurement = true)
+
+        assertTrue(bounds(NavigationTestTags.STAGE_HOME).bottom > islandTop())
+    }
+
+    @Test
+    fun `잠긴 홈의 측정 시작 버튼은 하단 메뉴 아일랜드에 가리지 않는다`() {
+        setShell(hasValidMeasurement = false)
+
+        assertTrue(bounds(NavigationTestTags.STAGE_LOCKED).bottom <= islandTop())
+    }
+
+    @Test
+    fun `설정을 끝까지 내리면 마지막 줄이 하단 메뉴 아일랜드 위에 온다`() {
+        setShell()
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.SETTINGS)).performClick()
+        // 스크롤 끝까지 내려 마지막 줄 아래 여백까지 보이게 한다.
+        repeat(5) { composeRule.onRoot().performTouchInput { swipeUp() } }
+        composeRule.waitForIdle()
+
+        assertTrue(bounds(SettingsTestTags.VERSION).bottom <= islandTop())
+    }
+
+    @Test
+    fun `기록 탭의 마지막 버튼은 하단 메뉴 아일랜드에 가리지 않는다`() {
+        setShell()
+
+        composeRule.onNodeWithTag(NavigationTestTags.tab(TopLevelDestination.RECORDS)).performClick()
+
+        assertTrue(bounds(NavigationTestTags.RECORDS_REASSESS).bottom <= islandTop())
     }
 }

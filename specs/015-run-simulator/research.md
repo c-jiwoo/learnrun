@@ -50,7 +50,7 @@ JVM은 한 TestCoroutineScheduler·dispatcher를 공유한다. 같은 시각에�
 - **Rationale**: 작은 정적 페이지와 양방향 이벤트에 맞고 공식 저장소에 Android 임베딩 사용이 명시돼 있다. 인증·Origin/Host·프레임/연결 제한은 adapter가 책임진다. loopback과 ADB 자체는 브라우저 신원 인증이 아니다.
 - **Alternatives considered**: Ktor CIO는 코루틴·라우팅에 유리하지만 이 범위에서는 의존성과 설정이 크다. 공식 Android Native 지원표를 Android/JVM 임베딩 보장으로 해석하지 않는다. 직접 HTTP/WebSocket 구현은 파서·프레임·종료 처리를 유지해야 하므로 제외한다.
 
-공식 근거: [NanoHTTPD](https://github.com/NanoHttpd/nanohttpd), [Ktor 서버 플랫폼](https://ktor.io/docs/server-platforms.html), [Ktor 엔진](https://ktor.io/docs/server-engines.html), [ADB](https://developer.android.com/tools/adb). 구현 초기에 API 28과 대상 실기기에서 HTTP·WebSocket·종료 smoke 검증을 통과시킨다. 토큰은 query/log에 넣지 않고 브라우저 메모리에만 둔다. 무선 디버깅을 끄고 PC 포워딩 listener도 loopback인지 확인한다.
+공식 근거: [NanoHTTPD](https://github.com/NanoHttpd/nanohttpd), [Ktor 서버 플랫폼](https://ktor.io/docs/server-platforms.html), [Ktor 엔진](https://ktor.io/docs/server-engines.html), [ADB](https://developer.android.com/tools/adb). 구현 초기에 API 28과 대상 실기기에서 HTTP·WebSocket·종료 smoke 검증을 통과시킨다. 토큰은 query/log에 넣지 않고 브라우저 메모리에만 둔다. 2026-10-29 연결 명령(§11)은 토큰을 URL fragment로 넘기며, 방문 기록에 남을 수 있는 한계는 §11에 적었다. 무선 디버깅을 끄고 PC 포워딩 listener도 loopback인지 확인한다.
 
 ## 7. 대시보드와 GPX
 
@@ -78,3 +78,61 @@ T015에서 시뮬레이터 테스트 공간(core/data의 StorageSpace, debug app
 
 Phase 0 미정 사항은 위 결정으로 닫았다. 라이브러리 Android 호환성·실기기 성능·미완성 의존 기능은 설계 미정이 아니라 후속 검증 위험으로 추적한다.
 공식 버전 확인: [uPlot package.json](https://raw.githubusercontent.com/leeoniya/uPlot/master/package.json).
+
+---
+
+아래 10~15절은 2026-10-29 spec에 더한 US4·US5(FR-024 수정, FR-025~035, SC-010~014)의 결정이다. 1~9절의 결정은 바꾸지 않는다. 같은 날 D2 현장 테스트에서 고친 S15P31E104-340(MR !310: 시뮬레이터 화면 세션 복원, 본 앱 달리기 중 시작 차단, 러너 값 변경 표시, 새 실행 때 대시보드 재접속과 WS ping, 종료 때 닫힌 로그 쓰기)을 전제로 한다.
+
+## 10. 결과 판정(US4, FR-025·026)
+
+- **Decision**: 실행이 끝나거나 중단되면 앱이 그 실행의 결과 JSON을 만들고 기존 `AssertionEvaluator`로 시나리오 `expected.assertions`를 판정한다. 결과 JSON 생성기는 지금 `app/src/testDebug`의 `SimulationResultJson`을 `app/src/debug`로 옮겨 JVM 테스트와 앱이 같은 코드를 쓴다. record는 테스트 저장 공간(반영 모드면 운영 공간)의 종료 확정 기록, coaching·transition은 실행 로그의 coaching.decision·run.event, fatigue는 008 평가 기록에서 읽는다. 판정은 실행 로그에 `execution.judged`로 남기고 앱 화면과 대시보드가 같은 값을 보인다. 테스트 저장 공간은 실행을 정리할 때 닫히므로(`release`) 종료 기록은 정리 직전에 읽고, 실행 로그도 정리 때 닫히므로 판정은 그 전에 끝내 `execution.judged`를 남긴다. coaching은 음성 큐가 받은 요청(`VoiceGuidanceQueue.requests`, 관찰만 하는 seam), fatigue는 달리는 동안의 `@FatigueSignals`를 실행 로그에 남겨 JVM harness와 같은 기준으로 센다. 종료 기록의 fatigueSignals는 008이 종료 뒤 보충해 판정 시점에는 비어 있을 수 있다.
+- **Rationale**: 기본 6종의 assertion target은 record·coaching·transition·fatigue 네 가지이고, 모두 앱에 이미 있는 데이터다. 판정 규칙을 새로 만들지 않고 JVM과 같은 evaluator·결과 형식을 쓰면 SC-010의 "로그를 손으로 대조한 결과와 100% 같음"을 같은 코드로 보장한다. 판정은 표시일 뿐 FR-008의 앱 재생 동일성 범위를 넓히지 않는다.
+- **Alternatives considered**: 웹에서 로그를 받아 JS로 판정하면 JVM evaluator와 규칙이 두 벌이 된다. 판정을 PC 스크립트로만 제공하면 현장에서 앱 화면만 보는 경우에 쓸 수 없다.
+
+coaching.decision 관찰 payload에 지금은 문구·ticket만 있으므로 phraseKey를 더한다(웹 계약 1.1.0). 실행 시작 때 러너 값·준비 코스·시작 상태가 시나리오와 다르면 `comparison.disabled`와 바뀐 항목을 실행에 기록하고 판정하지 않는다. 중단·실패한 실행은 마지막 가상 시각보다 늦은 atMs의 assertion과 값을 찾을 수 없는 path를 NOT_EVALUABLE로 둔다. 실패 판정이 아니다. 판정 결과는 실행이 끝나고 실제 5초 안에 나와야 하며(SC-010) 판정 때문에 실행 종료나 저장 공간 복귀를 늦추지 않는다.
+
+## 11. 연결 명령(US4, FR-027)
+
+- **Decision**: 레포 `scripts/simulator_connect.py`(Python 3, 표준 라이브러리만)를 둔다. ① `adb devices`로 기기가 정확히 하나인지 확인 ② `adb forward tcp:18765 tcp:18765` ③ 앱이 서버를 켠 동안 앱 전용 저장소 `files/simulator/session-token`에 쓴 토큰을 `adb exec-out run-as <package> cat`으로 읽기 ④ 기본 브라우저로 `http://127.0.0.1:18765/#token=<토큰>` 열기. 대시보드는 fragment의 토큰으로 `POST /session`을 보낸 뒤 `history.replaceState`로 주소에서 지운다. package는 기본으로 `com.learnrun.fake`·`com.learnrun` 중 토큰 파일이 있는 쪽이며 `--package`로 고를 수 있다.
+- **Rationale**: 토큰을 손으로 옮기는 단계가 0개가 된다(SC-011). fragment는 HTTP 요청에 실리지 않으므로 서버 요청 기록·query에 남지 않는다. `run-as`는 debuggable 앱과 USB adb 승인이 있어야 하므로 `adb forward`와 같은 신뢰 범위이고 FR-002를 넓히지 않는다. 토큰 파일은 서버를 끄면 지운다.
+- **Alternatives considered**: 클립보드 복사 후 붙여 넣기는 손 단계가 남는다. 토큰을 query로 넘기면 서버 로그·Referer에 남을 수 있다. logcat에 토큰을 찍으면 같은 기기의 로그를 읽는 모든 도구에 노출된다. 스크립트가 직접 세션을 열고 세션 키를 넘기는 방식은 노출 범위가 같고 세션이 하나뿐이라 이점이 없다.
+
+브라우저 방문 기록에 fragment가 남을 수 있다는 점은 알려진 한계다. 토큰은 서버를 끄거나 새로 켜면 폐기되고 같은 PC의 loopback에서만 쓸 수 있으므로 debug 도구 범위에서 받아들인다. 스크립트는 토큰을 표준 출력에 찍지 않는다.
+
+## 12. 웹 실행 시작·중단(US4, FR-028)
+
+- **Decision**: 웹 계약에 `GET /scenarios`(이름·scenarioId·revision·initialSpeed·capabilities)와 WS 명령 `execution.start {scenario, speed}`·`execution.stop {}`을 더한다. 서버 스레드에서 받아 앱 버튼과 같은 `SimulatorSession.start/stop`을 세션 스레드에서 부른다. 웹에서 시작한 실행은 늘 테스트 저장 공간과 시나리오 러너 값을 쓴다. 러너 편집·저장 공간 선택·되돌리기 명령은 웹에 없다.
+- **Rationale**: 앱과 같은 진입점을 쓰면 로그인 확인·본 앱 달리기 차단·시작 조건 검사가 그대로 적용된다(S15P31E104-340의 A1·A2). 실행이 시작되면 -340의 `follow`가 열린 소켓을 새 실행에 다시 붙인다. 운영 데이터를 바꾸는 반영 모드를 웹에서 열지 않아 원격 실수의 영향을 테스트 공간으로 한정한다.
+- **Alternatives considered**: 웹에서 반영 모드까지 열면 PC에서 운영 계정을 바꿀 수 있어 확인 다이얼로그를 웹에도 두 벌 만들어야 한다. 웹 시작을 별도 세션 객체로 만들면 앱 화면과 상태가 갈라진다.
+
+거절 코드: 실행 중 `INVALID_STATE`, 로그인 전 `NOT_SIGNED_IN`, 본 앱 달리기 진행 중 `APP_RUN_ACTIVE`, 준비 실패는 기존처럼 FAILED 상태와 message. `execution.*`의 command.result는 실행 로그가 아니라 보낸 소켓에만 보낸다(course.save와 같다).
+
+## 13. 반영 모드 저장 공간과 백업(US5, FR-024·029~031)
+
+- **Decision**: 반영 모드는 `SimulatorStorage.enter`를 하지 않고 운영 계정 DB를 그대로 쓴다. 시작 직전 `UserDatabaseProvider.lock()`으로 계정 DB를 닫고 `learnrun-<userId>.db`와 `-wal`·`-shm`을 `files/simulator/backups/<userId>/`에 복사한 뒤 다시 연다. 메타데이터 `backup.json`에 계정·백업 시각·만든 실행·앱 버전·Room 스키마 버전을 적는다. 되돌리기는 계정 DB를 닫고 파일을 지운 뒤 백업을 복사해 다시 연다. 계정마다 백업은 하나이며 새 반영 실행 전에 덮어쓸지 묻는다.
+- **Rationale**: 계정 DB 한 파일에 기록·계정 설정·outbox가 모두 있으므로(8절) 파일 단위 백업이 가장 단순하고 빠지는 데이터가 없다. Room은 계정 전환 때 `current`를 다시 내보내므로 되돌린 뒤 화면이 새 DB를 다시 읽는다. minSdk 28의 SQLite는 `VACUUM INTO`를 쓸 수 없어 닫고 복사한다.
+- **Alternatives considered**: 기록별로 지우는 롤백은 스테이지·연속 기록·XP처럼 파생된 값을 모두 되돌려야 해 틀리기 쉽다. 반영 실행을 별도 namespace에서 돌리고 끝난 뒤 운영 DB로 병합하면 결과는 같지만 병합 규칙이 새로 생긴다.
+
+기기 설정(음성 안내 DataStore·권한 SharedPreferences 등)은 백업 대상이 아니다. 되돌릴 때 Room 스키마 버전이 백업과 다르면 거절한다. 본 앱 달리기가 진행 중이거나 시뮬레이터 실행 중이면 백업·되돌리기를 하지 않는다. 백업 이후 운영 DB가 바뀌었는지는 파일 수정 시각으로 알 수 있으므로 되돌리기 확인 문구에 백업 시각과 함께 보인다.
+
+fake flavor는 S15P31E104-342에서 가짜 서버 상태를 파일로 저장하게 바뀌는 것을 전제로, 그 상태 파일도 같은 백업에 넣고 함께 되돌린다. 넣지 않으면 되돌린 뒤 동기화가 가짜 서버의 반영 기록을 다시 내려받는다. -342 전에는 반영 모드를 fake flavor에서도 허용하되 앱 재시작 없이 쓰라고 안내한다.
+
+강제 종료 뒤 복구도 같은 저장 공간을 써야 하므로 복구 marker에 storageMode를 넣는다(data-model 8절). REFLECT 복구는 테스트 저장 공간에 들어가지 않는다.
+
+## 14. 가상 시작 시각 이동과 시작 상태(US5, FR-032·033·035)
+
+- **Decision**: 반영 모드는 실행을 시작한 실제 시각 T에서 `startedAt' = T − endAtMs`로 가상 시계를 옮긴다. monotonic 원점은 `elapsedRealtime(T) − endAtMs`, bootCount는 기기의 실제 값이다. "시나리오 초기 상태"로 시작하면 initialData의 모든 시각을 같은 Δ = startedAt' − 원래 startedAt만큼 옮기고 localDate·belongingWeek처럼 날짜에서 나온 값은 옮긴 시각과 시나리오 zoneId로 다시 계산한다. 그 뒤 시작 조건 비교·판정은 지금과 같다. "지금 계정 상태 그대로"는 seeder를 건너뛰고 시나리오 kind에 맞는 앱의 기존 시작 준비 경로로 시작 요청을 만든다. ASSESSMENT는 003 측정 계획, MAINTENANCE·CHALLENGE·INTERVAL은 004/005의 오늘 계획과 체크인이다. 체크인은 시나리오 initialData.checkIn, 없으면 "통증 없음·피로 3"을 쓴다. 이 모드는 시작 조건 검사와 판정을 하지 않는다.
+- **Rationale**: 배속 ≥ 1이므로 가상 시각은 늘 실제 시각보다 앞서지 않는다. 끝난 기록은 실행을 시작한 시각에 끝난 과거 기록이 되고, 실행 중 배속을 바꿔도 미래 기록이 생기지 않는다(SC-012). 10x~60x에서는 실제로 마친 시각과 몇 분 차이다. 원점을 실제 monotonic에 맞추면 반영 실행 중 강제 종료해도 006 복구가 실제 시계와 같은 기준으로 공백을 계산한다. 같은 Δ를 initialData에 적용하면 측정·스테이지 도달과 달리기 사이의 상대 간격이 유지된다.
+- **Alternatives considered**: 시나리오 날짜 그대로 반영하면 본 앱에 과거 날짜 기록이 생기고 주간 횟수·연속 기록이 맞지 않는다. 주 단위로 반올림해 옮기면 요일 정렬은 유지되지만 기록 날짜가 오늘이 아닐 수 있어 SC-012와 다르다.
+
+Δ가 주 경계와 맞지 않으므로 주 단위로 집계하는 004 값(주간 완료 횟수 등)은 원래 시나리오와 다를 수 있다. 기본 6종의 assertion은 record·coaching·transition·fatigue뿐이라 영향이 없다. 주 단위 값을 비교하는 assertion이 생기면 반영 모드에서는 NOT_EVALUABLE로 둔다. 기기 부팅 후 경과 시간이 endAtMs보다 짧아 monotonic 원점이 음수가 되면 반영 모드 시작을 거절하고 이유를 보인다.
+
+"시나리오 초기 상태"의 덮어쓰기 범위는 seeder가 쓰는 profile·foundation·ladders다. 기존 달리기 기록과 거기서 나온 연속 기록·XP는 지우지 않는다. initialData 안의 기록·측정·사다리·예약 ID는 실행마다 새 ID로 바꾸고, 서로 참조하는 ID(측정 ↔ 스테이지 assessmentId 등)는 같은 대응표로 함께 바꾼다. 같은 시나리오를 여러 번 반영해도 앞선 기록과 충돌하거나 덮어쓰지 않으며(spec Edge Cases), 판정은 기존처럼 논리 ID 대응(comparison.recordIdentity=logical-mapping)으로 비교한다. 같은 ID를 덮어쓰는 방식은 반영을 쌓아 가며 본 앱 흐름(첫 측정 → 달리기 1회 → 2회)을 보는 목적과 맞지 않아 쓰지 않는다.
+
+첫 측정 시나리오 `first-assessment.json`은 kind=ASSESSMENT, profile만 있고 stage는 null이다. 편한 페이스로 측정 최소 시간을 넘겨 달린 뒤 종료하며, expected는 003 규칙(최소 측정 시간 충족, 유효 측정)을 그대로 따른다. 측정 결과·출발 단계 선택 화면은 앱의 기존 흐름이 보이며 015가 대신 만들지 않는다.
+
+## 15. 실제 서버 빌드의 반영 모드(US5, FR-034)
+
+- **Decision**: `BuildConfig.FLAVOR`가 server인 debug 빌드에서 반영 모드로 시작하면 "서버 계정까지 전송되고 되돌리기로 서버 기록은 지워지지 않는다"는 확인을 한 번 더 받는다. 확인하면 전송 차단 없이 평소 동기화를 쓴다. fake flavor는 추가 확인이 없다. 되돌리기 확인 문구에도 server 빌드면 "되돌려도 서버의 기록은 남고, 다음 동기화 때 다시 내려올 수 있다"를 덧붙인다.
+- **Rationale**: 사용자 결정(2026-10-29 Clarifications)이다. 서버 연동 화면까지 실제처럼 확인하는 대신, 되돌리기 범위가 기기 안이라는 점을 두 번 알린다.
+- **Alternatives considered**: server 빌드에서 막는 안과 되돌리기 전까지 전송을 막는 안은 clarify에서 고르지 않았다. 전송을 막으면 되돌리지 않고 둔 outbox 처리가 별도 규칙으로 필요하다.

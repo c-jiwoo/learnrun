@@ -1,3 +1,5 @@
+@file:UseSerializers(UuidSerializer::class)
+
 package com.learnrun.core.data.network
 
 import com.learnrun.core.data.network.dto.AuthChallengeDto
@@ -33,8 +35,11 @@ import com.learnrun.core.data.network.dto.SectionRevisionsDto
 import com.learnrun.core.data.network.dto.TokenPairDto
 import com.learnrun.core.data.network.dto.TrackingDto
 import com.learnrun.core.data.network.dto.UserDto
+import com.learnrun.core.data.network.dto.UuidSerializer
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.SystemClock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
@@ -63,11 +68,15 @@ import java.util.UUID
  * - 동의 문구 버전 변경: [publishConsentDocument] 뒤 이전 버전 동의는 409 CONSENT_VERSION_CHANGED
  * - 로그인 응답 accountHint: [accountHint]
  * - run 변경분: 저장·[bumpRunRevision]마다 changeSeq를 올리고 GET /me/runs는 cursor 뒤 변경분을 changeSeq 순서로 준다
+ *
+ * [store]가 있으면 상태를 바꾸는 호출마다 계정·프로필·동의·기록·기반 상태와 mutation 결과를 파일에 저장하고, 만들 때 읽어 온다
+ * (S15P31E104-342). 실패 주입·세션 만료 같은 시나리오 조작은 저장하지 않는다.
  */
 class FakeFoundationApi(
     private val clock: Clock = SystemClock,
     val accountHint: String? = "0123456789abcdef",
     val userId: UUID = UUID.fromString("00000000-0000-4000-8000-000000000001"),
+    private val store: FakeServerStore? = null,
 ) : FoundationApi {
     enum class Endpoint {
         CREATE_AUTH_CHALLENGE,
@@ -149,6 +158,9 @@ class FakeFoundationApi(
             updatedAt = Instant.EPOCH,
         )
     private var foundation = FoundationStateDto(0, Instant.EPOCH, null)
+
+    /** [store]에 저장된 상태로 시작했는지. 처음 실행이면 false다. */
+    val restored: Boolean = store?.read(STORE_NAME, StoredState.serializer())?.also(::restore) != null
 
     // 시나리오 조작
 
@@ -370,8 +382,51 @@ class FakeFoundationApi(
             }
             if (auth && sessionExpired) return error(401, "UNAUTHENTICATED")
             if (auth && user.status != "ACTIVE") return error(403, "ACCOUNT_DELETION_PENDING")
-            block()
+            block().also { if (endpoint !in READS) persist() }
         }
+
+    private fun persist() {
+        store?.write(
+            STORE_NAME,
+            StoredState.serializer(),
+            StoredState(
+                accountExists = accountExists,
+                tokenSeq = tokenSeq,
+                currentRefreshToken = currentRefreshToken,
+                deletionToken = deletionToken,
+                user = user,
+                profile = profile,
+                foundation = foundation,
+                documents = documents.values.toList(),
+                consents = consents.toList(),
+                consentResponses = consentResponses.toMap(),
+                profileMutations = profileMutations.toSet(),
+                runs = runs.values.toList(),
+                runChangeSeqs = runChangeSeqs.toMap(),
+                changeSeq = changeSeq,
+                appliedMutations = appliedMutations.toMap(),
+            ),
+        )
+    }
+
+    private fun restore(state: StoredState) {
+        accountExists = state.accountExists
+        tokenSeq = state.tokenSeq
+        currentRefreshToken = state.currentRefreshToken
+        deletionToken = state.deletionToken
+        user = state.user
+        profile = state.profile
+        foundation = state.foundation
+        documents.clear()
+        state.documents.forEach { documents[it.kind] = it }
+        consents += state.consents
+        consentResponses += state.consentResponses
+        profileMutations += state.profileMutations
+        state.runs.forEach { runs[it.id] = it }
+        runChangeSeqs += state.runChangeSeqs
+        changeSeq = state.changeSeq
+        appliedMutations += state.appliedMutations
+    }
 
     private fun issueTokens(): TokenPairDto {
         tokenSeq += 1
@@ -557,7 +612,36 @@ class FakeFoundationApi(
         return Response.error(body, raw)
     }
 
+    @Serializable
+    private data class StoredState(
+        val accountExists: Boolean,
+        val tokenSeq: Int,
+        val currentRefreshToken: String?,
+        val deletionToken: String?,
+        val user: UserDto,
+        val profile: ProfileDto,
+        val foundation: FoundationStateDto,
+        val documents: List<ConsentDocumentDto>,
+        val consents: List<ConsentRecordDto>,
+        val consentResponses: Map<UUID, ConsentRecordDto>,
+        val profileMutations: Set<UUID>,
+        val runs: List<RunDto>,
+        val runChangeSeqs: Map<UUID, Long>,
+        val changeSeq: Long,
+        val appliedMutations: Map<UUID, BatchItemResultDto>,
+    )
+
     private companion object {
+        const val STORE_NAME = "foundation"
+        val READS =
+            setOf(
+                Endpoint.CREATE_AUTH_CHALLENGE,
+                Endpoint.GET_PROFILE,
+                Endpoint.GET_CONSENT_DOCUMENTS,
+                Endpoint.GET_CONSENTS,
+                Endpoint.LIST_RUNS,
+                Endpoint.GET_FOUNDATION,
+            )
         const val MAX_BATCH = 100
         const val WATCH_CONNECTED = "watchConnected"
         val JSON = "application/json".toMediaType()

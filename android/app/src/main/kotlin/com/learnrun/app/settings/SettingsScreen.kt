@@ -45,10 +45,12 @@ import com.learnrun.core.designsystem.component.LearnRunSettingsCard
 import com.learnrun.core.designsystem.component.LearnRunSettingsGroupHeader
 import com.learnrun.core.designsystem.component.LearnRunSettingsRow
 import com.learnrun.core.designsystem.component.LearnRunSwitch
+import com.learnrun.core.designsystem.component.LocalNavIslandInset
 import com.learnrun.core.designsystem.component.StaggeredColumn
 import com.learnrun.core.designsystem.component.diorama.SettingsKeyTone
 import com.learnrun.core.designsystem.component.settingsBackdrop
 import com.learnrun.core.designsystem.theme.LearnRunTheme
+import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.LocalTime
 import java.util.Locale
@@ -153,7 +155,7 @@ fun SettingsScreen(
                 .settingsBackdrop()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.screenHorizontal)
-                .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl),
+                .padding(top = spacing.xxl + spacing.xl + spacing.sm, bottom = spacing.xxl + LocalNavIslandInset.current),
     ) {
         Column(Modifier.padding(horizontal = spacing.sm)) {
             Text(
@@ -387,7 +389,22 @@ private fun SettingsItem.value(values: SettingsSummary): Pair<AnnotatedString, C
     ) = AnnotatedString(text) to color
     return when (this) {
         SettingsItem.GOAL -> {
-            values.goalMinutes?.let { plain(stringResource(R.string.settings_value_goal, it)) }
+            when {
+                values.weightLoss -> {
+                    values.targetWeightKg?.let {
+                        plain(
+                            stringResource(
+                                R.string.settings_value_goal_weight_target,
+                                BigDecimal.valueOf(it).stripTrailingZeros().toPlainString(),
+                            ),
+                        )
+                    } ?: plain(stringResource(R.string.settings_value_goal_weight))
+                }
+
+                else -> {
+                    values.goalMinutes?.let { plain(stringResource(R.string.settings_value_goal, it)) }
+                }
+            }
         }
 
         SettingsItem.WEEKLY_FREQUENCY -> {

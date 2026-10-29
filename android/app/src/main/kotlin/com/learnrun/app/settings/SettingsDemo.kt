@@ -13,6 +13,9 @@ data class SettingsSummary(
     val stage: Int? = null,
     val totalXp: Int? = null,
     val goalMinutes: Int? = null,
+    // 체중 줄이기 목표면 true. [targetWeightKg]가 있으면 "체중 줄이기 · 목표 OOkg"로 보인다.
+    val weightLoss: Boolean = false,
+    val targetWeightKg: Double? = null,
     val weeklyFrequency: Int? = null,
     val lastMeasuredOn: LocalDate? = null,
     val reminder: RunReminderSettings? = null,

@@ -58,7 +58,7 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     # 평소 약 230MB(알림 평가·provisioning). 256m에서 기동 때 두 번 OOM 재시작해 384m로 올렸다(2026-10-28).
-    mem_limit: 384m
+    mem_limit: 512m
     depends_on:
       - loki
       - prometheus

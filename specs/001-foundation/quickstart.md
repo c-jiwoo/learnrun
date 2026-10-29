@@ -38,8 +38,25 @@ compose 기본 DB·사용자·비밀번호는 모두 `learnrun`이다(`POSTGRES_
 | --- | --- |
 | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | compose PostgreSQL 접속 |
 | `LEARNRUN_GOOGLE_CLIENT_IDS` | ID token audience 검증용 Web client ID |
-| `LEARNRUN_JWT_SIGNING_KEY` | access/refresh JWT 서명 키 |
+| `LEARNRUN_JWT_SIGNING_KEY` | access/refresh JWT 서명 키(UTF-8 32바이트 이상). 로컬은 `openssl rand -hex 32` 같은 임의 값을 쓰고 개발·운영 서버 키를 쓰지 않는다 |
 | `LEARNRUN_FEEDBACK_PROVIDER=fake` | GMS 호출 비활성(research §7 임시 기본값) |
+
+### 로컬 서버 API를 curl로 부를 때 쓰는 토큰(`$TOKEN`·`$DEV_TOKEN`)
+
+다른 spec quickstart의 curl 예시는 `Authorization: Bearer $TOKEN`(009는 `$DEV_TOKEN`)을 쓴다. 로컬 서버는 Google 로그인 없이 `scripts/dev_token.py`로 받는다. 서버는 매 요청 `auth_sessions`·`users` 행을 다시 읽으므로, 스크립트가 compose PostgreSQL에 테스트 사용자(프로필·현재 문구 동의 포함)와 세션 행을 넣고 그 세션으로 서버 `JwtService`와 같은 HS256 access JWT(iss `learnrun`, sub, sid, `token_use=access`)를 서명한다. 서버가 migration을 적용한 뒤(bootRun 한 번) 쓴다.
+
+```bash
+# bootRun에 준 서명 키와 같은 값을 같은 셸에 둔다
+export LEARNRUN_JWT_SIGNING_KEY=<로컬 서버에 준 값>
+
+export TOKEN=$(python3 scripts/dev_token.py)                    # 새 테스트 사용자, 60분 유효
+export DEV_TOKEN=$TOKEN
+python3 scripts/dev_token.py --user-id <users.id>               # 앱으로 가입한 기존 사용자로 세션만 만든다
+python3 scripts/dev_token.py --no-consent --ttl-minutes 15      # 동의 없는 사용자, 15분
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/me/foundation
+```
+
+토큰은 stdout, 사용자·세션 id는 stderr로 나온다. 같은 테스트 사용자를 계속 쓰려면 stderr의 사용자 id를 `--user-id`로 넘긴다. compose를 쓰지 않으면 `--database-url postgresql://learnrun:learnrun@127.0.0.1:5432/learnrun`으로 로컬 `psql`을 쓴다. 개발 서버(`learn-run.run`)에는 쓰지 않는다. 그 서버 토큰은 앱 로그인으로만 받는다.
 
 ```bash
 # Android: 서버 없이 개발할 때
@@ -52,6 +69,8 @@ cd android
 # Android: 로컬 서버와 붙일 때(에뮬레이터는 10.0.2.2:8080)
 ./gradlew :app:installServerDebug -Plearnrun.apiBaseUrl=http://10.0.2.2:8080/api/v1/
 ```
+
+로컬 서버는 http라 debug 빌드만 `10.0.2.2`·`localhost`·`127.0.0.1`의 cleartext를 허용한다(`android/app/src/debug/res/xml/debug_network_security_config.xml`). 다른 주소의 http와 release·benchmark 빌드의 http는 막힌다. 실기기는 `adb reverse tcp:8080 tcp:8080` 뒤 `-Plearnrun.apiBaseUrl=http://127.0.0.1:8080/api/v1/`로 설치한다. 로컬 서버에서 Google 로그인까지 하려면 서버 `LEARNRUN_GOOGLE_CLIENT_IDS`에 `learnrun.googleServerClientId`와 같은 Web client ID를 준다.
 
 `fakeDebug`는 Room + FakeFoundationApi, `serverDebug`는 Room + Retrofit adapter다. 두 variant 모두 `core/fixtures`의 debug 메뉴로 샘플을 넣을 수 있다.
 

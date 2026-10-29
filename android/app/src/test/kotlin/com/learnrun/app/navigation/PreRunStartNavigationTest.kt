@@ -146,6 +146,15 @@ class PreRunStartNavigationTest {
     }
 
     @Test
+    fun `달리기 전 설정 화면에서는 하단 메뉴 아일랜드를 숨기고 홈으로 돌아오면 다시 보인다`() {
+        show()
+        composeRule.onNodeWithTag(NavigationTestTags.NAV_ISLAND).assertDoesNotExist()
+
+        composeRule.runOnUiThread { nav.popBackStack() }
+        composeRule.onNodeWithTag(NavigationTestTags.NAV_ISLAND).assertExists()
+    }
+
+    @Test
     fun `휴대폰 위치를 선택해도 GPS 준비 전에는 잠기고 준비 완료 후 선택값으로 시작한다`() {
         gps.value = GpsStatus.SEARCHING
         show(phonePosition = null)

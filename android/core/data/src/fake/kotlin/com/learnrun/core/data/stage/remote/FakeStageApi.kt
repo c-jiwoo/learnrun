@@ -1,5 +1,8 @@
+@file:UseSerializers(UuidSerializer::class)
+
 package com.learnrun.core.data.stage.remote
 
+import com.learnrun.core.data.network.FakeServerStore
 import com.learnrun.core.data.network.FoundationApi
 import com.learnrun.core.data.network.NetworkJson
 import com.learnrun.core.data.network.dto.BatchItemResultDto
@@ -7,12 +10,15 @@ import com.learnrun.core.data.network.dto.BatchResultDto
 import com.learnrun.core.data.network.dto.ErrorBodyDto
 import com.learnrun.core.data.network.dto.ErrorDto
 import com.learnrun.core.data.network.dto.RunDto
+import com.learnrun.core.data.network.dto.UuidSerializer
 import com.learnrun.core.domain.common.Clock
 import com.learnrun.core.domain.common.DomainResult
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.stage.LadderCalculator
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -29,11 +35,13 @@ import java.util.UUID
 /**
  * 004 wire 동작을 재현하는 fake. 참조는 로컬 Room이 아니라 계정에 연결된 FoundationApi에서 읽는다.
  * 서버의 전체 규칙 검증을 대신하지 않는다.
+ * [store]가 있으면 계정별 사다리·주간 가이드·mutation 영수증을 동기화 호출마다 파일에 남기고 만들 때 읽어 온다(S15P31E104-342).
  */
 class FakeStageApi(
     private val currentUserId: () -> Id?,
     private val foundationForAccount: (Id) -> FoundationApi?,
     private val clock: Clock,
+    private val store: FakeServerStore? = null,
 ) : StageApi {
     private data class Receipt(
         val body: JsonElement,
@@ -46,8 +54,40 @@ class FakeStageApi(
         val receipts: MutableMap<Pair<String, UUID>, Receipt> = mutableMapOf(),
     )
 
+    @Serializable
+    private data class StoredReceipt(
+        val scope: String,
+        val mutationId: UUID,
+        val body: JsonElement,
+        val successful: Map<Int, BatchItemResultDto>,
+    )
+
+    @Serializable
+    private data class StoredAccount(
+        val userId: UUID,
+        val ladders: List<StageLadderDto>,
+        val guides: List<WeeklyRunGuideDto>,
+        val receipts: List<StoredReceipt>,
+    )
+
+    @Serializable
+    private data class StoredState(
+        val accounts: List<StoredAccount>,
+    )
+
     private val accounts = mutableMapOf<Id, Account>()
     private val mutex = Mutex()
+
+    init {
+        store?.read(STORE_NAME, StoredState.serializer())?.accounts?.forEach { stored ->
+            val account = account(Id(stored.userId))
+            stored.ladders.forEach { account.ladders[it.id] = it }
+            stored.guides.forEach { account.guides[it.weekStart] = it }
+            stored.receipts.forEach {
+                account.receipts[it.scope to it.mutationId] = Receipt(it.body, it.successful.toMutableMap())
+            }
+        }
+    }
 
     /** 지연 호출은 지정 계정이 여전히 활성일 때만 실행한다. */
     fun forAccount(userId: Id): StageApi =
@@ -214,6 +254,7 @@ class FakeStageApi(
                         result
                     }
                 }
+            persist()
             Response.success(BatchResultDto(results))
         }
 
@@ -307,8 +348,26 @@ class FakeStageApi(
                         result
                     }
                 }
+            persist()
             Response.success(BatchResultDto(results))
         }
+
+    private fun persist() {
+        val state =
+            StoredState(
+                accounts.map { (user, account) ->
+                    StoredAccount(
+                        user.value,
+                        account.ladders.values.toList(),
+                        account.guides.values.toList(),
+                        account.receipts.map { (key, receipt) ->
+                            StoredReceipt(key.first, key.second, receipt.body, receipt.successful.toMap())
+                        },
+                    )
+                },
+            )
+        store?.write(STORE_NAME, StoredState.serializer(), state)
+    }
 
     private suspend fun authenticated(user: Id?): Boolean {
         if (user == null || currentUserId() != user) return false
@@ -394,4 +453,8 @@ class FakeStageApi(
                 .encodeToString(ErrorDto(ErrorBodyDto(code, code, "fake-stage")))
                 .toResponseBody("application/json".toMediaType()),
         )
+
+    private companion object {
+        const val STORE_NAME = "stage"
+    }
 }

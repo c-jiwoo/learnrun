@@ -16,6 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.learnrun.app.simulator.SimulatorSession.State
+import com.learnrun.app.simulator.judge.ComparisonMode
+import com.learnrun.app.simulator.judge.ComparisonReason
+import com.learnrun.app.simulator.judge.ExecutionJudgement
+import com.learnrun.app.simulator.judge.ItemResult
+import com.learnrun.app.simulator.judge.JudgementStatus
 import com.learnrun.core.designsystem.component.LearnRunCard
 import com.learnrun.core.designsystem.component.LearnRunChoiceButton
 import com.learnrun.core.designsystem.component.LearnRunChoiceGroup
@@ -23,6 +28,7 @@ import com.learnrun.core.designsystem.component.LearnRunPrimaryButton
 import com.learnrun.core.designsystem.component.LearnRunSecondaryButton
 import com.learnrun.core.designsystem.component.LearnRunToggle
 import com.learnrun.core.designsystem.format.LocalTimeFormatter
+import com.learnrun.core.designsystem.format.TimeFormatter
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.simulator.scenario.Fitness
 
@@ -39,6 +45,8 @@ data class SimulatorUiState(
     val selectedScenario: String?,
     val scenarioError: String?,
     val runner: RunnerDraft?,
+    // 고른 시나리오의 러너 값. [runner]와 다르면 기대 결과와 비교하지 않는다.
+    val scenarioRunner: RunnerDraft?,
     val speed: Int,
     val playback: State,
     val virtualAtMs: Long,
@@ -55,18 +63,33 @@ data class SimulatorUiState(
     // 웹에서 저장한 다음 실행용 코스(T070). 켜면 시나리오 코스 대신 쓴다.
     val preparedCourse: String? = null,
     val usePreparedCourse: Boolean = false,
+    // 로그인한 계정이 있다. 확인 전에는 null이다. 테스트 공간은 그 계정으로 연다.
+    val signedIn: Boolean? = null,
+    // 끝난 실행의 기대 결과 판정(FR-025). 판정 전이면 null이다.
+    val judgement: ExecutionJudgement? = null,
 ) {
     val running: Boolean get() = playback == State.PLAYING || playback == State.PAUSED
+
+    // 시뮬레이터가 아니라 본 앱에서 시작한 달리기가 진행 중이다. 끝나기 전에는 실행을 시작하지 않는다.
+    val appRunActive: Boolean
+        get() = runState != null && !running && playback != State.PREPARING && playback != State.RECOVERY_WAIT
+
     val canStart: Boolean
         get() =
             !running && playback != State.PREPARING && playback != State.RECOVERY_WAIT && selectedScenario != null &&
-                scenarioError == null
+                scenarioError == null && signedIn == true && !appRunActive
 }
 
 interface SimulatorActions {
     fun selectScenario(name: String)
 
     fun selectFitness(fitness: Fitness)
+
+    /** 러너 시작 값을 고른 시나리오 값으로 되돌린다. */
+    fun resetRunner()
+
+    /** 본 앱에서 진행 중인 달리기를 끝낸다. */
+    fun finishAppRun()
 
     fun adjustPace(deltaSecPerKm: Double)
 
@@ -103,6 +126,10 @@ object SimulatorTestTags {
     const val RECOVER = "simulator_recover"
     const val RECOVERY_RESUME = "simulator_recovery_resume"
     const val RECOVERY_FINISH = "simulator_recovery_finish"
+    const val RUNNER_CHANGES = "simulator_runner_changes"
+    const val RUNNER_RESET = "simulator_runner_reset"
+    const val FINISH_APP_RUN = "simulator_finish_app_run"
+    const val JUDGEMENT = "simulator_judgement"
 
     fun scenario(name: String) = "simulator_scenario_$name"
 }
@@ -132,6 +159,16 @@ fun SimulatorScreen(
         verticalArrangement = Arrangement.spacedBy(spacing.section),
     ) {
         Text(text = "러닝 시뮬레이터 (debug)", style = typography.headline, color = colors.textPrimary)
+
+        if (state.signedIn == false) {
+            LearnRunCard {
+                Text(
+                    text = "로그인한 계정이 없다. LearnRun 앱에서 로그인한 뒤 이 화면을 다시 연다.",
+                    style = typography.body,
+                    color = colors.cautionText,
+                )
+            }
+        }
 
         LearnRunCard {
             Text(text = "시나리오", style = typography.title, color = colors.textPrimary)
@@ -170,7 +207,23 @@ fun SimulatorScreen(
                 Adjuster("케이던스", "${runner.baseCadenceSpm.toInt()} spm", enabled = !state.running, minus = {
                     actions.adjustCadence(-CADENCE_STEP)
                 }, plus = { actions.adjustCadence(CADENCE_STEP) })
-                Text(text = "시작 값을 바꾸면 시나리오 기대 결과와 비교하지 않는다.", style = typography.caption, color = colors.textSecondary)
+                val changes = state.scenarioRunner?.let { runnerChanges(it, runner, time) }.orEmpty()
+                if (changes.isEmpty()) {
+                    Text(text = "시나리오 값 그대로다. 바꾸면 기대 결과와 비교하지 않는다.", style = typography.caption, color = colors.textSecondary)
+                } else {
+                    Text(
+                        text = "시나리오 값과 다름(기대 결과와 비교하지 않음): ${changes.joinToString()}",
+                        style = typography.bodySmall,
+                        color = colors.cautionText,
+                        modifier = Modifier.testTag(SimulatorTestTags.RUNNER_CHANGES),
+                    )
+                    LearnRunSecondaryButton(
+                        text = "시나리오 값으로 되돌리기",
+                        onClick = actions::resetRunner,
+                        enabled = !state.running,
+                        modifier = Modifier.testTag(SimulatorTestTags.RUNNER_RESET),
+                    )
+                }
                 state.preparedCourse?.let { course ->
                     LearnRunToggle(
                         label = "웹에서 준비한 코스 사용: $course",
@@ -244,6 +297,18 @@ fun SimulatorScreen(
                     )
                 }
             } else {
+                if (state.appRunActive) {
+                    Text(
+                        text = "본 앱 달리기(${state.runState})가 진행 중이다. 끝내야 실행을 시작할 수 있다. 끝낸 달리기는 본 앱 기록에 남는다.",
+                        style = typography.bodySmall,
+                        color = colors.cautionText,
+                    )
+                    LearnRunSecondaryButton(
+                        text = "본 앱 달리기 끝내기",
+                        onClick = actions::finishAppRun,
+                        modifier = Modifier.testTag(SimulatorTestTags.FINISH_APP_RUN),
+                    )
+                }
                 LearnRunPrimaryButton(
                     text = if (state.playback == State.PREPARING) "준비 중" else "실행 시작",
                     onClick = actions::start,
@@ -260,6 +325,8 @@ fun SimulatorScreen(
                 }
             }
         }
+
+        state.judgement?.let { JudgementCard(it) }
 
         LearnRunCard {
             LearnRunToggle(label = "웹 대시보드 서버", checked = state.serverOn, onCheckedChange = actions::setServer)
@@ -299,6 +366,96 @@ private fun Adjuster(
         LearnRunSecondaryButton(text = "+", onClick = plus, enabled = enabled, modifier = Modifier.weight(0.5f))
     }
 }
+
+// 끝난 실행의 기대 결과 판정. 실행 전 비교 안 함 표시는 러너 카드가 맡는다.
+@Composable
+private fun JudgementCard(judgement: ExecutionJudgement) {
+    val colors = LearnRunTheme.colors
+    val typography = LearnRunTheme.typography
+    val time = LocalTimeFormatter.current
+    LearnRunCard(modifier = Modifier.testTag(SimulatorTestTags.JUDGEMENT)) {
+        Text(text = "결과 판정 · ${judgement.status.label()}", style = typography.title, color = colors.textPrimary)
+        when (val comparison = judgement.comparison) {
+            is ComparisonMode.Disabled -> {
+                Text(
+                    text = "기대 결과와 비교하지 않았다: ${comparison.reasons.joinToString { it.label() }}",
+                    style = typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            }
+
+            ComparisonMode.Enabled -> {
+                judgement.firstMismatch?.let {
+                    Text(
+                        text = "최초 불일치 ${time.elapsed(it.atMs)} · ${it.id} · 기대 ${it.expected} · 실제 ${it.actual}",
+                        style = typography.bodySmall,
+                        color = colors.cautionText,
+                    )
+                }
+                judgement.items.forEach { item ->
+                    Text(
+                        text =
+                            "${item.result.label()} ${item.id}" +
+                                (item.reason?.takeIf { item.result != ItemResult.PASS }?.let { " · $it" } ?: ""),
+                        style = typography.bodySmall,
+                        color = if (item.result == ItemResult.FAIL) colors.cautionText else colors.textSecondary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun JudgementStatus.label(): String =
+    when (this) {
+        JudgementStatus.PASSED -> "모두 통과"
+        JudgementStatus.FAILED -> "실패 있음"
+        JudgementStatus.PARTIAL -> "일부 판정 불가"
+        JudgementStatus.NOT_COMPARED -> "비교 안 함"
+        JudgementStatus.NO_ASSERTIONS -> "기대 결과 없음"
+    }
+
+private fun ItemResult.label(): String =
+    when (this) {
+        ItemResult.PASS -> "통과"
+        ItemResult.FAIL -> "실패"
+        ItemResult.NOT_EVALUABLE -> "판정 불가"
+    }
+
+private fun ComparisonReason.label(): String =
+    when (this) {
+        is ComparisonReason.RunnerEdited -> "러너 값 변경(${fields.joinToString { runnerFieldLabel(it) }})"
+        ComparisonReason.PreparedCourse -> "준비 코스 사용"
+    }
+
+// RunnerEdited.fields는 웹 계약 값이라 그대로 두고, 화면에는 러너 카드와 같은 이름으로 보인다.
+private fun runnerFieldLabel(field: String): String =
+    when (field) {
+        "fitness" -> "체력"
+        "basePaceSecPerKm" -> "평소 페이스"
+        "maxHeartRateBpm" -> "최대 심박"
+        "baseCadenceSpm" -> "케이던스"
+        else -> field
+    }
+
+// 시나리오 값과 다른 러너 시작 값. "항목 시나리오 → 지금" 형식이다.
+private fun runnerChanges(
+    scenario: RunnerDraft,
+    current: RunnerDraft,
+    time: TimeFormatter,
+): List<String> =
+    buildList {
+        if (current.fitness != scenario.fitness) add("체력 ${scenario.fitness.label()} → ${current.fitness.label()}")
+        if (current.basePaceSecPerKm != scenario.basePaceSecPerKm) {
+            add("페이스 ${time.pace(scenario.basePaceSecPerKm)} → ${time.pace(current.basePaceSecPerKm)}")
+        }
+        if (current.maxHeartRateBpm != scenario.maxHeartRateBpm) {
+            add("최대 심박 ${scenario.maxHeartRateBpm.toInt()} → ${current.maxHeartRateBpm.toInt()}")
+        }
+        if (current.baseCadenceSpm != scenario.baseCadenceSpm) {
+            add("케이던스 ${scenario.baseCadenceSpm.toInt()} → ${current.baseCadenceSpm.toInt()}")
+        }
+    }
 
 private fun Fitness.label(): String =
     when (this) {

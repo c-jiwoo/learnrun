@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,8 +50,14 @@ data class LearnRunNavItem(
 )
 
 /**
- * 화면 아래에 떠 있는 하단 메뉴 아일랜드. 반투명 흰 알약 안에 항목을 나란히 두고, 고른 항목은 주요 색 키로 띄운다.
- * 화면 가장자리·아래 여백은 쓰는 쪽에서 정한다.
+ * 화면 위에 떠 있는 하단 메뉴 아일랜드가 화면 아래에서 가리는 높이(아래 여백·내비게이션 바 포함). 아일랜드 아래에 그리지 않는 화면에서는 0이다.
+ * 아일랜드 아래까지 그리는 화면은 바탕을 화면 끝까지 칠하고, 스크롤 안쪽 끝이나 아래 카드에서만 이 값만큼 피한다.
+ */
+val LocalNavIslandInset = compositionLocalOf { 0.dp }
+
+/**
+ * 화면 위에 떠 있는 하단 메뉴 아일랜드. 반투명 흰 알약 안에 항목을 나란히 두고, 고른 항목은 주요 색 키로 띄운다.
+ * 화면 가장자리·아래 여백은 쓰는 쪽에서 정하고, 가리는 높이는 [LocalNavIslandInset]으로 화면에 알린다.
  */
 @Composable
 fun LearnRunNavIsland(

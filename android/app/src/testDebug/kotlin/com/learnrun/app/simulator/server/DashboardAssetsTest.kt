@@ -36,7 +36,17 @@ class DashboardAssetsTest {
         // 런타임 CDN을 쓰지 않는다. OSM 타일만 HTTPS로 받는다.
         assertTrue(!index.body.contains("cdn.") && !index.body.contains("unpkg"))
         val scripts =
-            listOf("app.js", "map.js", "charts.js", "status.js", "controls.js", "gpx.js", "course.js").joinToString("\n") {
+            listOf(
+                "app.js",
+                "map.js",
+                "charts.js",
+                "status.js",
+                "controls.js",
+                "gpx.js",
+                "course.js",
+                "judgement.js",
+                "execution.js",
+            ).joinToString("\n") {
                 File(root, it).readText()
             }
         assertEquals(
@@ -57,5 +67,7 @@ class DashboardAssetsTest {
         // 설명 주석이 아니라 실제 사용을 본다.
         assertTrue(!app.contains("localStorage.") && !app.contains("sessionStorage.") && !app.contains("document.cookie"))
         assertTrue(!Regex("""[?&](token|sessionKey)=""").containsMatchIn(app))
+        // 연결 명령의 #token= 은 읽자마자 주소에서 지운다(T094).
+        assertTrue(app.contains("#token=") && app.contains("history.replaceState"))
     }
 }

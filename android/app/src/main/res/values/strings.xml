@@ -98,4 +98,6 @@
     <string name="watch_result_channel">워치 달리기 결과</string>
     <string name="watch_result_title">워치 달리기 결과가 도착했어요</string>
     <string name="watch_result_body">눌러서 결과를 확인해 보세요</string>
+    <string name="settings_value_goal_weight">체중 줄이기</string>
+    <string name="settings_value_goal_weight_target">체중 줄이기 · 목표 %1$skg</string>
 </resources>
