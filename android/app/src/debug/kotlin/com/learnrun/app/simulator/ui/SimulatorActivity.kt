@@ -14,6 +14,8 @@ import com.learnrun.app.simulator.SimulatorSession
 import com.learnrun.app.simulator.di.SimulatorServerFactory
 import com.learnrun.app.simulator.server.SimulatorServer
 import com.learnrun.app.simulator.storage.CourseStore
+import com.learnrun.core.data.auth.AuthRepositoryImpl
+import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.designsystem.theme.LearnRunTheme
 import com.learnrun.core.domain.fatigue.FatigueRuleSet
 import com.learnrun.core.domain.interval.IntervalRuleConfig
@@ -28,6 +30,7 @@ import com.learnrun.core.simulator.scenario.Scenario
 import com.learnrun.core.simulator.scenario.ScenarioParseResult
 import com.learnrun.core.simulator.scenario.ScenarioParser
 import com.learnrun.core.simulator.scenario.ScenarioResources
+import com.learnrun.core.simulator.scenario.VirtualRunner
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -88,6 +91,8 @@ class SimulatorViewModel
         private val session: SimulatorSession,
         private val servers: SimulatorServerFactory,
         private val courses: CourseStore,
+        private val auth: AuthRepositoryImpl,
+        private val databases: UserDatabaseProvider,
         reader: RunSessionReader,
     ) : ViewModel(),
         SimulatorActions {
@@ -100,6 +105,8 @@ class SimulatorViewModel
             val serverToken: String? = null,
             val serverError: String? = null,
             val usePreparedCourse: Boolean = false,
+            // 저장된 세션을 확인하기 전에는 null이다.
+            val signedIn: Boolean? = null,
         )
 
         private val local = MutableStateFlow(Local())
@@ -112,6 +119,7 @@ class SimulatorViewModel
                     selectedScenario = local.selected,
                     scenarioError = local.scenarioError,
                     runner = local.runner,
+                    scenarioRunner = local.scenario?.runner?.toDraft(),
                     speed = local.speed,
                     playback = status.state,
                     virtualAtMs = status.virtualAtMs,
@@ -125,11 +133,20 @@ class SimulatorViewModel
                     recoverable = local.scenario?.recovery != null && session.pendingRecovery() != null,
                     preparedCourse = prepared,
                     usePreparedCourse = local.usePreparedCourse && prepared != null,
+                    signedIn = local.signedIn,
                 )
             }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyState())
 
         init {
             session.enable()
+            viewModelScope.launch {
+                // 앱 프로세스가 이 화면부터 열리면 계정 DB가 닫혀 있다. 본 앱 시작 화면처럼 저장된 세션으로 연다.
+                // 테스트 공간에 들어가 있으면 이미 열려 있으므로 다시 열지 않는다.
+                if (databases.currentUserId() == null) auth.resumeSession()
+                auth.observeSession().collect { signed -> local.update { it.copy(signedIn = signed != null) } }
+            }
+            // 실행 전에 붙은 대시보드도 새 실행을 보게 한다.
+            viewModelScope.launch { session.stream.collect { stream -> server?.follow(stream) } }
             ScenarioResources.available().firstOrNull()?.let(::selectScenario)
         }
 
@@ -142,7 +159,7 @@ class SimulatorViewModel
                             selected = name,
                             scenario = parsed.scenario,
                             scenarioError = null,
-                            runner = RunnerDraft(runner.fitness, runner.basePaceSecPerKm, runner.maxHeartRateBpm, runner.baseCadenceSpm),
+                            runner = runner.toDraft(),
                             speed = parsed.scenario.initialSpeed,
                         )
                     }
@@ -171,6 +188,12 @@ class SimulatorViewModel
                     runner = it.runner?.copy(fitness = fitness, basePaceSecPerKm = preset.paceSecPerKm, baseCadenceSpm = preset.cadenceSpm),
                 )
             }
+        }
+
+        override fun resetRunner() = local.update { it.copy(runner = it.scenario?.runner?.toDraft()) }
+
+        override fun finishAppRun() {
+            viewModelScope.launch { session.finishAppRun() }
         }
 
         override fun adjustPace(deltaSecPerKm: Double) =
@@ -310,6 +333,7 @@ class SimulatorViewModel
                 selectedScenario = null,
                 scenarioError = null,
                 runner = null,
+                scenarioRunner = null,
                 speed = 10,
                 playback = SimulatorSession.State.DISABLED,
                 virtualAtMs = 0,
@@ -321,6 +345,8 @@ class SimulatorViewModel
                 serverToken = null,
                 serverError = null,
             )
+
+        private fun VirtualRunner.toDraft() = RunnerDraft(fitness, basePaceSecPerKm, maxHeartRateBpm, baseCadenceSpm)
 
         private companion object {
             const val MIN_PACE = 180.0

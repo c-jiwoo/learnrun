@@ -1,6 +1,7 @@
 package com.learnrun.app.simulator
 
 import com.learnrun.app.simulator.SimulatorSession.State
+import com.learnrun.app.simulator.server.ObservationEvent
 import com.learnrun.app.simulator.storage.ExecutionLogStore
 import com.learnrun.app.simulator.storage.InitialDataSeeder
 import com.learnrun.app.simulator.storage.SimulatorStorage
@@ -8,15 +9,19 @@ import com.learnrun.core.data.db.UserDatabaseProvider
 import com.learnrun.core.data.repository.ProfileRepositoryImpl
 import com.learnrun.core.data.repository.StageRepositoryImpl
 import com.learnrun.core.data.sync.OutboxWriter
+import com.learnrun.core.domain.common.DomainError
 import com.learnrun.core.domain.common.DomainResult
+import com.learnrun.core.domain.common.ValidationCodes
 import com.learnrun.core.domain.model.Id
 import com.learnrun.core.domain.model.RunId
+import com.learnrun.core.domain.model.RunMode
 import com.learnrun.core.domain.model.run.RunKind
 import com.learnrun.core.domain.stage.StageRuleEngineImpl
 import com.learnrun.core.domain.tracking.FinishReason
 import com.learnrun.core.domain.tracking.GuidanceRequest
 import com.learnrun.core.domain.tracking.GuidanceResult
 import com.learnrun.core.domain.tracking.GuidanceTicket
+import com.learnrun.core.domain.tracking.MetronomeView
 import com.learnrun.core.domain.tracking.RecoveryDecision
 import com.learnrun.core.domain.tracking.RecoveryPrompt
 import com.learnrun.core.domain.tracking.RunEvent
@@ -24,6 +29,7 @@ import com.learnrun.core.domain.tracking.RunSample
 import com.learnrun.core.domain.tracking.RunSessionController
 import com.learnrun.core.domain.tracking.RunSessionReader
 import com.learnrun.core.domain.tracking.RunSessionSnapshot
+import com.learnrun.core.domain.tracking.RunSessionState
 import com.learnrun.core.domain.tracking.RunStartRequest
 import com.learnrun.core.domain.tracking.VoiceGuidance
 import com.learnrun.core.fixtures.fake.FixedClock
@@ -41,7 +47,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -89,8 +94,13 @@ class SimulatorSessionTest {
         var installedAtStart: Boolean? = null
         var clockAtStart: Instant? = null
 
+        // 정하면 시작 요청을 기록만 하고 이 실패를 돌려준다.
+        var startFailure: DomainResult.Failure? = null
+        var finishes = 0
+
         override suspend fun start(request: RunStartRequest): DomainResult<RunId> {
             starts += request
+            startFailure?.let { return it }
             installedAtStart = SwitchableTrackingInputs.current() != null
             clockAtStart = SwitchableTrackingInputs.current()?.clock?.now()
             reader.events.emit(RunEvent.Started(request.start.runId!!))
@@ -102,6 +112,7 @@ class SimulatorSessionTest {
         override suspend fun resume() = DomainResult.Success(Unit)
 
         override suspend fun finish(reason: FinishReason): DomainResult<Unit> {
+            finishes++
             reader.events.emit(RunEvent.Finished(starts.lastOrNull()?.start?.runId ?: RECOVERED_RUN))
             return DomainResult.Success(Unit)
         }
@@ -122,7 +133,7 @@ class SimulatorSessionTest {
     }
 
     private class FakeReader : RunSessionReader {
-        override val snapshot: StateFlow<RunSessionSnapshot?> = MutableStateFlow(null)
+        override val snapshot = MutableStateFlow<RunSessionSnapshot?>(null)
         override val events = MutableSharedFlow<RunEvent>(extraBufferCapacity = 64)
         override val samples: SharedFlow<RunSample> = MutableSharedFlow()
     }
@@ -463,6 +474,89 @@ class SimulatorSessionTest {
         assertTrue(ExecutionLogStore(logRoot).lines(session.status.value.simulationId!!).none { it.contains("\"type\":\"input.batch\"") })
         assertNull(recovery.pending())
     }
+
+    // 본 앱 달리기가 진행 중이면 그 달리기의 DB를 닫지 않도록 저장 공간을 바꾸기 전에 멈춘다. 끝내면 다시 시작할 수 있다.
+    @Test
+    fun `본 앱 달리기 중에는 시작하지 않는다`() {
+        val scenario = load("normal-run")
+        val session = session(scenario)
+        session.enable()
+        controller.reader.snapshot.value = appRun()
+
+        runBlocking { session.start(scenario, speed = 60) }
+
+        assertEquals(State.FAILED, session.status.value.state)
+        assertEquals(SimulatorSession.APP_RUN_ACTIVE, session.status.value.message)
+        assertTrue(controller.starts.isEmpty())
+        assertNull(storage.currentNamespace)
+        assertNull(SwitchableTrackingInputs.current())
+
+        runBlocking { session.finishAppRun() }
+        assertEquals(1, controller.finishes)
+        controller.reader.snapshot.value = null
+        runBlocking { session.start(scenario, speed = 60) }
+        assertEquals(session.status.value.message, State.PLAYING, session.status.value.state)
+        runBlocking { session.stop() }
+        awaitState(session, State.STOPPED)
+    }
+
+    // 화면에 보이지 않는데 엔진이 남아 시작이 거절되면 그 사실을 알리고 운영 저장 공간으로 돌아간다.
+    @Test
+    fun `엔진만 남은 달리기는 따로 알린다`() {
+        val scenario = load("normal-run")
+        val session = session(scenario)
+        session.enable()
+        controller.startFailure = DomainResult.Failure(DomainError.Validation(ValidationCodes.NOT_ALLOWED, "runSession"))
+
+        runBlocking { session.start(scenario, speed = 60) }
+
+        assertEquals(State.FAILED, session.status.value.state)
+        assertEquals(SimulatorSession.APP_RUN_LEFT_OVER, session.status.value.message)
+        assertNull(storage.currentNamespace)
+        assertTrue(!storage.transmissionBlocked())
+        assertNull(SwitchableTrackingInputs.current())
+    }
+
+    // 종료 명령 결과는 달리기가 끝나 로그를 닫은 뒤에 올 수 있다. 닫힌 로그에 쓰다 앱이 죽지 않고 로그도 그대로다.
+    @Test
+    fun `닫은 실행 로그에 온 이벤트는 버린다`() {
+        val store = ExecutionLogStore(File(context.filesDir, "log-${UUID.randomUUID()}"))
+        val writer = store.open("sim-closed")
+        val event = ObservationEvent(1, 0, 0, "execution.finished", JsonObject(emptyMap()))
+        writer.append(event)
+        writer.close()
+
+        writer.append(event.copy(sequence = 2, type = "run.event"))
+
+        assertEquals(1, store.lines("sim-closed").size)
+    }
+
+    private fun appRun() =
+        RunSessionSnapshot(
+            runId = RECOVERED_RUN,
+            kind = RunKind.ASSESSMENT,
+            mode = RunMode.PHONE,
+            state = RunSessionState.RUNNING,
+            pauseKind = null,
+            stopped = false,
+            signalLost = false,
+            elapsedMs = 12_000,
+            movingMs = 12_000,
+            distanceMeters = 0.0,
+            currentPaceSecPerKm = null,
+            averagePaceSecPerKm = null,
+            paceState = null,
+            targetPace = null,
+            cadenceSpm = null,
+            cadenceSource = null,
+            heartRateBpm = null,
+            remaining = null,
+            goalCompleted = false,
+            currentSplitIndex = 0,
+            firstKilometer = false,
+            metronome = MetronomeView(false, 170),
+            policyView = null,
+        )
 
     @Test
     fun `실행 로그는 같은 id로 덮어쓰지 않는다`() {
