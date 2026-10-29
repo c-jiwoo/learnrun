@@ -186,7 +186,7 @@ Epic: S15P31E104-287
 - [x] T080 [US5] U5 리뷰 반영: spec US5 시나리오 4에서 세션 폐기를 빼고 이유를 적는다. research R14의 정렬 키(`sort_key`)·친구 요청 항목을 구현과 맞춘다 (T074 변경) (specs/016-admin-console/spec.md, specs/016-admin-console/research.md)
 - [x] T081 [US5] U5 리뷰 반영: 활동 조회가 실패해도 유저 상세는 그대로 두고 활동 섹션에만 오류를 보인다. 표 rowKey를 페이지·순번으로 바꿔 겹치지 않게 한다 (T078 변경) (web/features/admin/users/user-activity.tsx)
 - [x] T082 [US5] spec Clarifications·US5 시나리오 2·FR-034, research R14에 유저 상세 최근 로그와 로그 화면 유저 ID 필터를 적는다 (T075 변경) (specs/016-admin-console/spec.md, specs/016-admin-console/research.md) (S15P31E104-344)
-- [ ] T083 [US5] 로그 조회 모듈에 `userId` 필터(UUID 형식 검사, URL query 유지)와 단위 테스트 (T061 변경) (web/features/admin/observability/logs-query.ts, web/features/admin/observability/logs-query.test.ts) (S15P31E104-344)
+- [x] T083 [US5] 로그 조회 모듈에 `userId` 필터(UUID 형식 검사, URL query 유지)와 단위 테스트 (T061 변경) (web/features/admin/observability/logs-query.ts, web/features/admin/observability/logs-query.test.ts) (S15P31E104-344)
 - [ ] T084 [US5] 로그 화면: "유저 ID" 칸, 유저 ID면 유저 상세 API로 해시를 받아 거르고(없는 유저는 안내) 유저 상세 링크를 보인다. 펼친 줄에 "이 유저 로그만 보기" (T066 변경) (web/features/admin/logs/logs-page.tsx) (S15P31E104-344)
 - [ ] T085 [US5] 유저 상세 로그 섹션에 최근 24시간 로그 50줄(시각·수준·메시지) 표, Loki 오류는 섹션 안 안내 (T077 변경) (web/features/admin/users/user-logs.tsx, web/features/admin/users/user-detail.tsx) (S15P31E104-344)
 
