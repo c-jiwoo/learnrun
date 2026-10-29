@@ -130,15 +130,23 @@ class AppReplayInputDigestTest {
         val session = SimulatorSession(storage, seeder, provider, stages, Controller(reader), reader, NoVoice, ExecutionLogStore(logRoot))
         session.enable()
 
-        runBlocking { session.start(scenario, speed) }
-        assertEquals(session.status.value.message, SimulatorSession.State.PLAYING, session.status.value.state)
-        val deadline = System.currentTimeMillis() + WINDOW_MS / speed + 30_000
-        while (session.status.value.virtualAtMs < WINDOW_MS && System.currentTimeMillis() < deadline) Thread.sleep(100)
-        assertTrue("${speed}x가 가상 ${WINDOW_MS}ms에 닿지 못했다", session.status.value.virtualAtMs >= WINDOW_MS)
-        runBlocking { session.stop() }
-        val stopDeadline = System.currentTimeMillis() + 10_000
-        while (session.status.value.state != SimulatorSession.State.STOPPED && System.currentTimeMillis() < stopDeadline) Thread.sleep(50)
-        runBlocking { provider.lock() }
+        // assert가 실패해도 재생 코루틴이 DB lock·로그 삭제 뒤까지 돌지 않게 세션을 항상 멈춘다.
+        try {
+            runBlocking { session.start(scenario, speed) }
+            assertEquals(session.status.value.message, SimulatorSession.State.PLAYING, session.status.value.state)
+            val deadline = System.currentTimeMillis() + WINDOW_MS / speed + 30_000
+            while (session.status.value.virtualAtMs < WINDOW_MS && System.currentTimeMillis() < deadline) Thread.sleep(100)
+            assertTrue("${speed}x가 가상 ${WINDOW_MS}ms에 닿지 못했다", session.status.value.virtualAtMs >= WINDOW_MS)
+        } finally {
+            runBlocking { session.stop() }
+            val stopDeadline = System.currentTimeMillis() + 10_000
+            while (session.status.value.state != SimulatorSession.State.STOPPED &&
+                System.currentTimeMillis() < stopDeadline
+            ) {
+                Thread.sleep(50)
+            }
+            runBlocking { provider.lock() }
+        }
 
         val batches =
             ExecutionLogStore(logRoot)
