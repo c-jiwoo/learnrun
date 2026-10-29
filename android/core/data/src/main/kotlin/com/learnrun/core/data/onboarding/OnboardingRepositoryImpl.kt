@@ -102,7 +102,7 @@ class OnboardingRepositoryImpl
                                 writeProfile(db, userId, profile, storedProfile?.revision, storedProfile?.updatedAt, patch)
                             }.flatMap {
                                 // 002가 위에서 쓴 프로필 행 위에 011이 currentWeightKg를 바꾸도록 프로필을 쓴 뒤에 부른다.
-                                writeWeight(input, now)
+                                writeWeight(input, profile.currentWeightKg, now)
                             }.flatMap {
                                 progress.advance(input.step, now).map { it.withAnswer(input) }
                             }.map { saved ->
@@ -255,13 +255,18 @@ class OnboardingRepositoryImpl
             }
         }
 
-        /** 바깥 [transact] 안에서 부르므로 011의 withTransaction도 같은 트랜잭션에 묶이고, 실패하면 목표·진행 상태도 되돌아간다. */
+        /**
+         * 바깥 [transact] 안에서 부르므로 011의 withTransaction도 같은 트랜잭션에 묶이고, 실패하면 목표·진행 상태도 되돌아간다.
+         * 프로필 현재 체중과 같으면 기록을 새로 만들지 않는다. GOAL 단계를 다시 저장해도 같은 체중 기록이 쌓이지 않게 설정(GOAL_CHANGE)과 같은 규칙을 쓴다.
+         */
         private suspend fun writeWeight(
             input: OnboardingStepInput,
+            savedWeightKg: Double?,
             now: Instant,
         ): DomainResult<Unit> {
             if (input !is OnboardingStepInput.GoalAnswer || input.axis != Axis.WEIGHT) return DomainResult.Success(Unit)
             val weightKg = input.currentWeightKg ?: return validationFailure(ValidationCodes.REQUIRED, "currentWeightKg")
+            if (weightKg == savedWeightKg) return DomainResult.Success(Unit)
             return weightRecords
                 .addManual(ManualWeightInput(measuredAt = now, zoneId = clock.zoneId(), weightKg = weightKg), WeightEntryPoint.ONBOARDING)
                 .map { }
