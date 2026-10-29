@@ -258,6 +258,21 @@ class GoalViewModelTest {
             assertEquals("70", state.weight.currentKg)
             assertEquals("63", state.weight.targetKg)
             assertEquals("8", state.weight.periodWeeks)
+            assertNull(state.weight.defaultMeasuredOn)
+        }
+
+    @Test
+    fun `목표 단계를 저장하기 전이라도 프로필 체중이 있으면 Health Connect 기본값보다 먼저 쓴다`() =
+        runTest {
+            profiles.patch(ProfilePatch(experience = Patch.Set(Experience.NEW), currentWeightKg = Patch.Set(70.0)))
+            val notSaved = FakeOnboardingRepository(profiles, OnboardingFixtures.interruptedAt(OnboardingStep.RUN_ANSWER).progress)
+            val reader = FakeHealthWeightReader(WeightReading(69.8, LocalDate.of(2026, 10, 28)))
+
+            val state = GoalViewModel(notSaved, profiles, Optional.of(reader)).state.value
+
+            assertEquals(Axis.DURATION, state.axis)
+            assertEquals("70", state.weight.currentKg)
+            assertNull(state.weight.defaultMeasuredOn)
         }
 
     @Test
