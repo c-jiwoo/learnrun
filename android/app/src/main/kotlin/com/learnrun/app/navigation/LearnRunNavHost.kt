@@ -62,6 +62,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.learnrun.app.AppFeatureFlags
 import com.learnrun.app.R
+import com.learnrun.app.map.PreRunLocationMap
 import com.learnrun.app.settings.SettingsGroup
 import com.learnrun.app.settings.SettingsItem
 import com.learnrun.app.settings.SettingsScreen
@@ -1359,6 +1360,8 @@ private fun PreRunStart(
                 },
                 intervalSection = { IntervalPlanSection(plan = it) },
                 assessmentGuide = { FirstAssessmentGuideCard(plan = it) },
+                // 017 US5: 출발 전 지도에 지금 위치를 카카오맵(못 쓰면 지도 배경 없는 화면)으로 보인다.
+                map = { dot, tag, description, location, mapModifier -> PreRunLocationMap(dot, tag, description, location, mapModifier) },
             ),
         onBack = leave,
         onPermission = { kind ->
