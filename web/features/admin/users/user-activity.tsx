@@ -31,7 +31,9 @@ const KINDS: Record<ActivityKind, { label: string; tone: BadgeTone }> = {
   DEVICE_REGISTERED: { label: "기기 등록", tone: "neutral" },
 };
 
-const columns: Column<ActivityEvent>[] = [
+type Row = ActivityEvent & { key: string };
+
+const columns: Column<Row>[] = [
   { key: "occurredAt", header: "시각", render: (row) => formatDateTime(row.occurredAt) },
   {
     key: "kind",
@@ -68,8 +70,9 @@ export async function UserActivity({ userId, page }: { userId: string; page: num
       `/users/${encodeURIComponent(userId)}/activity?page=${page}`,
     );
   } catch (error) {
-    if (error instanceof AdminApiError && (error.status === 400 || error.status === 404)) {
-      return <ErrorState message={error.message} />;
+    // 활동만 못 불러온 것이라 상세 전체를 오류 화면으로 바꾸지 않는다. 401 redirect는 AdminApiError가 아니라 그대로 나간다.
+    if (error instanceof AdminApiError) {
+      return <ErrorState message={`활동을 불러오지 못했어요. ${error.message}`} />;
     }
     throw error;
   }
@@ -88,8 +91,8 @@ export async function UserActivity({ userId, page }: { userId: string; page: num
       <DataTable
         caption="활동 타임라인"
         columns={columns}
-        rows={result.items}
-        rowKey={(row) => `${row.occurredAt}-${row.kind}-${row.refId ?? row.detail ?? ""}`}
+        rows={result.items.map((item, index) => ({ ...item, key: `${result.page}-${index}` }))}
+        rowKey={(row) => row.key}
         empty={<EmptyState title="활동 기록이 없어요" />}
       />
       <Pagination

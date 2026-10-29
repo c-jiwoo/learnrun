@@ -184,7 +184,7 @@ Epic: S15P31E104-287
 - [x] T078 [US5] 활동 타임라인 화면: 유저 상세 아래 표(시각·종류 배지·설명), 페이지 이동, 불러오는 중·빈 결과·오류 상태 (web/features/admin/users/user-activity.tsx, web/app/(console)/admin/(shell)/users/[userId]/page.tsx)
 - [x] T079 [P] [US5] 문서: `infra/observability/README.md`에 access 로그 필드와 LogQL 예시, 감사 로그 화면의 종류 필터에 `VIEW_ACTIVITY` 라벨 (infra/observability/README.md, web/features/admin/audit/audit-page.tsx)
 - [x] T080 [US5] U5 리뷰 반영: spec US5 시나리오 4에서 세션 폐기를 빼고 이유를 적는다. research R14의 정렬 키(`sort_key`)·친구 요청 항목을 구현과 맞춘다 (T074 변경) (specs/016-admin-console/spec.md, specs/016-admin-console/research.md)
-- [ ] T081 [US5] U5 리뷰 반영: 활동 조회가 실패해도 유저 상세는 그대로 두고 활동 섹션에만 오류를 보인다. 표 rowKey를 페이지·순번으로 바꿔 겹치지 않게 한다 (T078 변경) (web/features/admin/users/user-activity.tsx)
+- [x] T081 [US5] U5 리뷰 반영: 활동 조회가 실패해도 유저 상세는 그대로 두고 활동 섹션에만 오류를 보인다. 표 rowKey를 페이지·순번으로 바꿔 겹치지 않게 한다 (T078 변경) (web/features/admin/users/user-activity.tsx)
 
 **Checkpoint**: 유저 상세에서 그 유저의 수집 정보·활동·API 요청 로그를 서버·DB 접속 없이 본다.
 
